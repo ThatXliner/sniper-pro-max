@@ -1,0 +1,325 @@
+import * as THREE from "three";
+import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
+import { GI_GLSL, SHADOW_GLSL, SunShadows, shared } from "./lighting";
+import type { Look } from "../world/kit";
+
+export interface Quality { scale: number; msaa: number; shadow: number; steps: number; ao: boolean }
+export const QUALITY = {
+  high: { scale: 1, msaa: 4, shadow: 6144, steps: 22, ao: true },
+  medium: { scale: 0.85, msaa: 4, shadow: 4096, steps: 14, ao: true },
+  low: { scale: 0.65, msaa: 2, shadow: 2048, steps: 8, ao: false },
+} satisfies Record<string, Quality>;
+export type QualityId = keyof typeof QUALITY;
+
+export const MAX_SMOKE = 6;
+const vert = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }`;
+const RECON = /* glsl */ `
+uniform mat4 uInvProj; uniform mat4 uInvView;
+vec3 viewAt( vec2 uv, float d ) { vec4 p = uInvProj * vec4( vec3( uv, d ) * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }
+float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }`;
+
+const pass = (frag: string, uniforms: Record<string, THREE.IUniform>) =>
+  new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false }));
+
+/** What the lens and the player's body are doing this frame. */
+export interface ScreenState {
+  /** 0 = no scope, 1 = eye fully behind the glass */
+  scope: number;
+  /** scope centre offset and eye-box shadow drift, in screen heights */
+  scopeX: number; scopeY: number;
+  scopeRadius: number;
+  hurt: number; heal: number; flash: number; blink: number; speed: number; dead: number;
+}
+export const screen: ScreenState = { scope: 0, scopeX: 0, scopeY: 0, scopeRadius: 0.43, hurt: 0, heal: 0, flash: 0, blink: 0, speed: 0, dead: 0 };
+
+export class Pipeline {
+  readonly renderer: THREE.WebGLRenderer;
+  shadows!: SunShadows;
+  readonly smoke = Array.from({ length: MAX_SMOKE }, () => new THREE.Vector4(0, -100, 0, 0));
+  private hdr!: THREE.WebGLRenderTarget;
+  private aoA!: THREE.WebGLRenderTarget; private aoB!: THREE.WebGLRenderTarget;
+  private vol!: THREE.WebGLRenderTarget; private volB!: THREE.WebGLRenderTarget;
+  private mips: THREE.WebGLRenderTarget[] = [];
+  private ups: THREE.WebGLRenderTarget[] = [];
+  private ao; private aoBlur; private volume; private volBlur; private down; private up; private final;
+  private size = new THREE.Vector2();
+  quality: Quality = QUALITY.high;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false, depth: false });
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    this.renderer.autoClear = true;
+    this.renderer.info.autoReset = false;
+
+    const rec = { uDepth: { value: null as THREE.Texture | null }, uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uFrame: { value: 0 } };
+    this.ao = pass(/* glsl */ `
+      varying vec2 vUv; uniform highp sampler2D uDepth; uniform mat4 uProj; uniform vec2 uRes; ${RECON}
+      void main() {
+        float d = texture2D( uDepth, vUv ).x;
+        if ( d > 0.99999 || d < 0.01 ) { gl_FragColor = vec4( 1.0, d, 0.0, 1.0 ); return; }
+        vec3 p = viewAt( vUv, d );
+        vec2 e = 1.0 / uRes;
+        vec3 l = viewAt( vUv - vec2( e.x, 0 ), texture2D( uDepth, vUv - vec2( e.x, 0 ) ).x ), r = viewAt( vUv + vec2( e.x, 0 ), texture2D( uDepth, vUv + vec2( e.x, 0 ) ).x );
+        vec3 b = viewAt( vUv - vec2( 0, e.y ), texture2D( uDepth, vUv - vec2( 0, e.y ) ).x ), t = viewAt( vUv + vec2( 0, e.y ), texture2D( uDepth, vUv + vec2( 0, e.y ) ).x );
+        vec3 dx = abs( l.z - p.z ) < abs( r.z - p.z ) ? p - l : r - p, dy = abs( b.z - p.z ) < abs( t.z - p.z ) ? p - b : t - p;
+        vec3 n = normalize( cross( dx, dy ) );
+        float R = 0.75, occ = 0.0, rot = ign( gl_FragCoord.xy ) * 6.2831853;
+        float px = min( R * uProj[1][1] * 0.5 / -p.z, 0.22 );
+        const int N = 14;
+        for ( int i = 0; i < N; i++ ) {
+          float f = ( float( i ) + 0.5 ) / float( N ), a = f * 6.2831853 * 3.0 + rot;
+          vec2 q = vUv + vec2( cos( a ) * uRes.y / uRes.x, sin( a ) ) * f * px;
+          float sd = texture2D( uDepth, q ).x;
+          if ( sd < 0.01 ) continue;
+          vec3 v = viewAt( q, sd ) - p;
+          float vv = dot( v, v ), vn = dot( v, n ) - 0.012 * -p.z * 0.08 - 0.008;
+          occ += max( 0.0, vn / ( sqrt( vv ) + 0.02 ) ) * smoothstep( R * R, 0.0, vv );
+        }
+        gl_FragColor = vec4( clamp( 1.0 - occ * 2.1 / float( N ), 0.0, 1.0 ), d, 0.0, 1.0 );
+      }`, { ...rec, uProj: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2() } });
+    this.aoBlur = pass(/* glsl */ `
+      varying vec2 vUv; uniform sampler2D uTex; uniform vec2 uDir; uniform mat4 uInvProj;
+      float lz( float d ) { vec4 p = uInvProj * vec4( 0.0, 0.0, d * 2.0 - 1.0, 1.0 ); return p.z / p.w; }
+      void main() {
+        vec2 c = texture2D( uTex, vUv ).xy; float z = lz( c.y ), s = 0.0, w = 0.0;
+        for ( int i = -3; i <= 3; i++ ) { vec2 t = texture2D( uTex, vUv + uDir * float( i ) ).xy; float k = exp( -float( i * i ) * 0.14 ) * step( abs( lz( t.y ) - z ), 0.12 + 0.02 * -z ); s += t.x * k; w += k; }
+        gl_FragColor = vec4( s / max( w, 1e-4 ), c.y, 0.0, 1.0 );
+      }`, { uTex: { value: null }, uDir: { value: new THREE.Vector2() }, uInvProj: rec.uInvProj });
+
+    this.volume = pass(/* glsl */ `
+      precision highp sampler3D; precision highp sampler2DShadow;
+      varying vec2 vUv; uniform highp sampler2D uDepth; uniform vec3 uCam; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform vec3 uFogTint; uniform float uDensity; uniform float uHeight; uniform float uShafts; uniform float uTime; uniform vec4 uSmoke[ ${MAX_SMOKE} ]; uniform vec3 uFlashPos; uniform vec3 uFlashCol; ${RECON} ${SHADOW_GLSL} ${GI_GLSL}
+      float h31( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
+      float vn( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
+        return mix( mix( mix( h31( i ), h31( i + vec3( 1, 0, 0 ) ), f.x ), mix( h31( i + vec3( 0, 1, 0 ) ), h31( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
+                    mix( mix( h31( i + vec3( 0, 0, 1 ) ), h31( i + vec3( 1, 0, 1 ) ), f.x ), mix( h31( i + vec3( 0, 1, 1 ) ), h31( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
+      float smokeAt( vec3 p ) {
+        float s = 0.0;
+        for ( int i = 0; i < ${MAX_SMOKE}; i++ ) {
+          if ( uSmoke[ i ].w <= 0.0 ) continue;
+          vec3 q = ( p - uSmoke[ i ].xyz ) / vec3( 1.0, 0.72, 1.0 ); float r = length( q ) / uSmoke[ i ].w;
+          if ( r > 1.25 ) continue;
+          float n = vn( p * 1.1 + vec3( 0, -uTime * 0.18, uTime * 0.07 ) ) * 0.6 + vn( p * 2.7 - vec3( uTime * 0.1, uTime * 0.25, 0 ) ) * 0.28 + vn( p * 6.1 ) * 0.12;
+          s = max( s, smoothstep( 1.0, 0.55, r + ( n - 0.5 ) * 0.85 ) );
+        }
+        return s;
+      }
+      void main() {
+        float d = min( texture2D( uDepth, vUv ).x, 0.999995 );
+        vec3 wp = ( uInvView * vec4( viewAt( vUv, d ), 1.0 ) ).xyz;
+        if ( d < 0.01 ) wp = uCam;
+        vec3 dir = wp - uCam; float len = length( dir ); dir /= max( len, 1e-4 );
+        float far = min( len, 78.0 ), T = 1.0; vec3 L = vec3( 0.0 );
+        float mu = dot( dir, uSunDir ), g = 0.62;
+        float hg = ( 1.0 - g * g ) / pow( 1.0 + g * g - 2.0 * g * mu, 1.5 ) * 0.0796 + 0.035;
+        float jit = ign( gl_FragCoord.xy );
+        for ( int i = 0; i < STEPS; i++ ) {
+          float a = ( float( i ) + jit ) / float( STEPS ), t = far * a * a, dt = far * 2.0 * a / float( STEPS );
+          vec3 p = uCam + dir * t;
+          float fog = uDensity * exp( -max( p.y, 0.0 ) / uHeight ), den = fog;
+          vec3 S = ( uSunCol * hg * uShafts * spmSunHard( p ) + spmGiFlat( p ) * 0.28 ) * uFogTint * fog;
+          float e = exp( -den * dt );
+          L += T * S * dt; T *= e;
+        }
+        /* smoke gets its own march through each cloud so it stays crisp */
+        for ( int k = 0; k < ${MAX_SMOKE}; k++ ) {
+          if ( uSmoke[ k ].w <= 0.0 || T < 0.02 ) continue;
+          vec3 oc = uCam - uSmoke[ k ].xyz; float R = uSmoke[ k ].w * 1.25, b = dot( oc, dir ), c = dot( oc, oc ) - R * R, h = b * b - c;
+          if ( h <= 0.0 ) continue; h = sqrt( h );
+          float t0 = max( -b - h, 0.0 ), t1 = min( -b + h, len );
+          if ( t1 <= t0 ) continue;
+          float dt = ( t1 - t0 ) / 14.0;
+          for ( int i = 0; i < 14; i++ ) {
+            vec3 p = uCam + dir * ( t0 + dt * ( float( i ) + jit ) );
+            float s = smokeAt( p ); if ( s < 0.01 ) continue;
+            float self = smokeAt( p + uSunDir * 0.55 );
+            float den = s * 2.6;
+            vec3 S = ( uSunCol * 0.17 * spmSunHard( p + uSunDir * 0.1 ) * exp( -self * 1.7 ) + spmGiFlat( p ) * 0.36 ) * vec3( 0.93, 0.95, 1.0 );
+            vec3 fv = uFlashPos - p; S += uFlashCol / ( 1.0 + dot( fv, fv ) ) * 0.05;
+            float e = exp( -den * dt );
+            L += T * S * ( 1.0 - e ); T *= e;
+          }
+        }
+        gl_FragColor = vec4( L, T );
+      }`, {
+      ...rec, ...shared, uCam: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Vector3() }, uFogTint: { value: new THREE.Vector3(1, 1, 1) }, uDensity: { value: 0.01 }, uHeight: { value: 8 }, uShafts: { value: 1 }, uSmoke: { value: this.smoke },
+      uFlashPos: { value: new THREE.Vector3() }, uFlashCol: { value: new THREE.Vector3() },
+    });
+    this.volBlur = pass(/* glsl */ `
+      varying vec2 vUv; uniform sampler2D uTex; uniform highp sampler2D uDepth; uniform vec2 uDir; uniform mat4 uInvProj;
+      float lz( float d ) { vec4 p = uInvProj * vec4( 0.0, 0.0, d * 2.0 - 1.0, 1.0 ); return -p.z / p.w; }
+      void main() {
+        float z = lz( texture2D( uDepth, vUv ).x ), w = 0.0; vec4 s = vec4( 0.0 );
+        for ( int i = -3; i <= 3; i++ ) { vec2 q = vUv + uDir * float( i ); float zi = lz( texture2D( uDepth, q ).x ); float k = exp( -float( i * i ) * 0.12 ) / ( 0.05 + abs( zi - z ) / ( z * 0.06 + 0.1 ) ); s += texture2D( uTex, q ) * k; w += k; }
+        gl_FragColor = s / w;
+      }`, { uTex: { value: null }, uDepth: rec.uDepth, uDir: { value: new THREE.Vector2() }, uInvProj: rec.uInvProj });
+
+    this.down = pass(/* glsl */ `
+      varying vec2 vUv; uniform sampler2D uTex; uniform vec2 uTexel; uniform float uFirst;
+      vec3 s( vec2 o ) { vec3 c = min( texture2D( uTex, vUv + o * uTexel ).rgb, vec3( 60.0 ) ); return uFirst > 0.5 ? c / ( 1.0 + max( c.r, max( c.g, c.b ) ) * 0.12 ) : c; }
+      void main() {
+        vec3 a = s( vec2( -2, 2 ) ), b = s( vec2( 0, 2 ) ), c = s( vec2( 2, 2 ) ), d = s( vec2( -2, 0 ) ), e = s( vec2( 0 ) ), f = s( vec2( 2, 0 ) ), g = s( vec2( -2, -2 ) ), h = s( vec2( 0, -2 ) ), i = s( vec2( 2, -2 ) );
+        vec3 j = s( vec2( -1, 1 ) ), k = s( vec2( 1, 1 ) ), l = s( vec2( -1, -1 ) ), m = s( vec2( 1, -1 ) );
+        gl_FragColor = vec4( e * 0.125 + ( a + c + g + i ) * 0.03125 + ( b + d + f + h ) * 0.0625 + ( j + k + l + m ) * 0.125, 1.0 );
+      }`, { uTex: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
+    this.up = pass(/* glsl */ `
+      varying vec2 vUv; uniform sampler2D uTex; uniform sampler2D uAdd; uniform vec2 uTexel;
+      void main() {
+        vec3 s = vec3( 0.0 );
+        for ( int x = -1; x <= 1; x++ ) for ( int y = -1; y <= 1; y++ ) s += texture2D( uTex, vUv + vec2( x, y ) * uTexel ).rgb * ( x == 0 ? 2.0 : 1.0 ) * ( y == 0 ? 2.0 : 1.0 );
+        gl_FragColor = vec4( mix( texture2D( uAdd, vUv ).rgb, s / 16.0, 0.62 ), 1.0 );
+      }`, { uTex: { value: null }, uAdd: { value: null }, uTexel: { value: new THREE.Vector2() } });
+
+    this.final = pass(/* glsl */ `
+      varying vec2 vUv;
+      uniform sampler2D uScene; uniform sampler2D uAo; uniform sampler2D uVol; uniform sampler2D uBloom; uniform sampler2D uSoft;
+      uniform float uExposure; uniform float uBloomK; uniform float uSat; uniform vec3 uLift; uniform vec3 uGain; uniform float uAspect; uniform float uTime; uniform float uAoK;
+      uniform float uScope; uniform vec2 uScopeAt; uniform float uScopeR; uniform float uHurt; uniform float uHeal; uniform float uFlash; uniform float uBlink; uniform float uSpeed; uniform float uDead;
+      vec3 world( vec2 uv ) {
+        vec3 c = texture2D( uScene, uv ).rgb; float ao = mix( 1.0, texture2D( uAo, uv ).x, uAoK );
+        float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+        c *= mix( ao, 1.0, smoothstep( 1.2, 5.0, l ) );
+        vec4 v = texture2D( uVol, uv );
+        return c * v.a + v.rgb;
+      }
+      /* AgX (Troy Sobotka), minimal fit by Benjamin Wrensch, punchy look */
+      vec3 agx( vec3 v ) {
+        const mat3 m = mat3( 0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104 );
+        v = clamp( ( log2( max( m * v, 1e-10 ) ) + 12.47393 ) / 16.5, 0.0, 1.0 );
+        vec3 x2 = v * v, x4 = x2 * x2;
+        v = 15.5 * x4 * x2 - 40.14 * x4 * v + 31.96 * x4 - 6.868 * x2 * v + 0.4298 * x2 + 0.1191 * v - 0.00232;
+        float l = dot( v, vec3( 0.2126, 0.7152, 0.0722 ) );
+        v = l + 1.2 * ( pow( max( v, 0.0 ), vec3( 1.3 ) ) * 1.05 - l );
+        const mat3 o = mat3( 1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116 );
+        return max( o * v, 0.0 );
+      }
+      float hash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+      void main() {
+        vec2 uv = vUv, c = uv - 0.5; float r2 = dot( c, c );
+        vec2 warp = c * ( uBlink * -0.32 * r2 * 2.0 );
+        uv += warp;
+        vec3 col;
+        float ca = 0.0012 * r2 * 4.0 + uBlink * 0.02 + uHurt * 0.004;
+        if ( uBlink > 0.01 || uSpeed > 0.01 ) {
+          col = vec3( 0.0 ); float k = uBlink * 0.16 + uSpeed * 0.018;
+          for ( int i = 0; i < 8; i++ ) { float f = ( float( i ) + hash( vUv + uTime ) ) / 8.0; col += world( uv - c * f * k * smoothstep( 0.02, 0.3, r2 ) ); }
+          col /= 8.0;
+        } else col = world( uv );
+        col.r = mix( col.r, world( uv + c * ca ).r, 0.8 ); col.b = mix( col.b, world( uv - c * ca ).b, 0.8 );
+        vec3 bloom = texture2D( uBloom, uv ).rgb;
+        col = mix( col, bloom, uBloomK );
+
+        float scopeMask = 1.0;
+        if ( uScope > 0.001 ) {
+          vec2 q = ( vUv - 0.5 ) * vec2( uAspect, 1.0 ) - uScopeAt; float r = length( q );
+          float inside = 1.0 - smoothstep( uScopeR - 0.002, uScopeR + 0.002, r );
+          vec3 soft = texture2D( uSoft, uv ).rgb * 0.34;
+          vec2 eye = q + uScopeAt * 2.6; float shade = 1.0 - smoothstep( uScopeR * 0.80, uScopeR * 1.0, length( eye ) );
+          float rim = smoothstep( uScopeR + 0.05, uScopeR + 0.046, r ) * ( 1.0 - inside );
+          float glint = pow( max( 0.0, dot( normalize( q + 1e-5 ), normalize( vec2( -0.6, 0.8 ) ) ) ), 6.0 );
+          vec3 body = vec3( 0.006 ) + vec3( 0.05, 0.055, 0.06 ) * glint * smoothstep( uScopeR + 0.05, uScopeR + 0.02, r );
+          vec3 lens = col * mix( 0.05, 1.0, shade ) * 1.04 + vec3( 0.01, 0.02, 0.035 ) * smoothstep( uScopeR * 0.7, uScopeR, r );
+          col = mix( col, mix( mix( soft, body, rim ), lens, inside ), uScope );
+          scopeMask = 1.0 - uScope;
+        }
+        col *= uExposure * ( 1.0 + uFlash * 0.6 );
+        col *= 1.0 - r2 * 0.42 * scopeMask;
+        col = agx( col );
+        col = col * uGain + uLift * ( 1.0 - col );
+        float l = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
+        col = mix( vec3( l ), col, uSat * ( 1.0 - uDead * 0.85 ) );
+        float edge = smoothstep( 0.12, 0.62, length( c * vec2( 1.0, 0.92 ) ) );
+        col = mix( col, col * vec3( 0.95, 0.3, 0.26 ) + vec3( 0.1, 0.0, 0.0 ) * l, edge * uHurt * 0.85 );
+        col += vec3( 0.1, 0.28, 0.2 ) * edge * uHeal * 0.35;
+        col += ( hash( vUv * 913.0 + fract( uTime ) ) - 0.5 ) * 0.022;
+        gl_FragColor = vec4( pow( max( col, 0.0 ), vec3( 1.0 ) ), 1.0 );
+      }`, {
+      uScene: { value: null }, uAo: { value: null }, uVol: { value: null }, uBloom: { value: null }, uSoft: { value: null }, uExposure: { value: 1 }, uBloomK: { value: 0.06 }, uSat: { value: 1 }, uLift: { value: new THREE.Vector3() }, uGain: { value: new THREE.Vector3(1, 1, 1) }, uAspect: { value: 1 }, uTime: shared.uTime, uAoK: { value: 1 },
+      uScope: { value: 0 }, uScopeAt: { value: new THREE.Vector2() }, uScopeR: { value: 0.43 }, uHurt: { value: 0 }, uHeal: { value: 0 }, uFlash: { value: 0 }, uBlink: { value: 0 }, uSpeed: { value: 0 }, uDead: { value: 0 },
+    });
+    this.setQuality("high");
+  }
+
+  setQuality(id: QualityId) {
+    this.quality = QUALITY[id];
+    this.shadows = new SunShadows(this.renderer, this.quality.shadow);
+    const m = this.volume.material as THREE.ShaderMaterial;
+    m.defines = { STEPS: this.quality.steps }; m.needsUpdate = true;
+    this.resize(true);
+  }
+
+  setLook(l: Look, sun: readonly number[]) {
+    const v = this.volume.material as THREE.ShaderMaterial, f = this.final.material as THREE.ShaderMaterial;
+    v.uniforms.uDensity!.value = l.fogDensity; v.uniforms.uHeight!.value = l.fogHeight; v.uniforms.uShafts!.value = l.shafts;
+    v.uniforms.uFogTint!.value.set(...l.fogTint); v.uniforms.uSunCol!.value.set(...(sun as [number, number, number]));
+    f.uniforms.uExposure!.value = l.exposure; f.uniforms.uBloomK!.value = l.bloom; f.uniforms.uSat!.value = l.saturation;
+    f.uniforms.uLift!.value.set(...l.lift); f.uniforms.uGain!.value.set(...l.gain);
+  }
+  setFlash(p: THREE.Vector3, k: number) {
+    const v = this.volume.material as THREE.ShaderMaterial;
+    v.uniforms.uFlashPos!.value.copy(p); v.uniforms.uFlashCol!.value.set(1, 0.7, 0.4).multiplyScalar(k);
+  }
+
+  resize(force = false) {
+    const el = this.renderer.domElement, w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight;
+    const dpr = Math.min(devicePixelRatio, 2) * this.quality.scale;
+    // about 1440p worth of pixels is plenty
+    const k = Math.min(1, Math.sqrt(3.7e6 / (w * h * dpr * dpr)));
+    const W = Math.max(2, Math.round(w * dpr * k)), H = Math.max(2, Math.round(h * dpr * k));
+    if (!force && this.size.x === W && this.size.y === H) return;
+    this.size.set(W, H);
+    this.renderer.setSize(W, H, false);
+    for (const t of [this.hdr, this.aoA, this.aoB, this.vol, this.volB, ...this.mips, ...this.ups]) t?.dispose();
+    const mk = (a: number, b: number, type: THREE.TextureDataType = THREE.HalfFloatType) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+    this.hdr = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: this.quality.msaa, depthBuffer: true });
+    this.hdr.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
+    this.aoA = mk(W / 2, H / 2); this.aoB = mk(W / 2, H / 2); this.vol = mk(W / 2, H / 2); this.volB = mk(W / 2, H / 2);
+    for (const t of [this.aoA, this.aoB]) t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter;
+    this.mips = []; this.ups = [];
+    for (let i = 1; i <= 6; i++) { this.mips.push(mk(W >> i, H >> i)); if (i < 6) this.ups.push(mk(W >> i, H >> i)); }
+  }
+
+  private run(q: FullScreenQuad, target: THREE.WebGLRenderTarget | null) { this.renderer.setRenderTarget(target); q.render(this.renderer); }
+
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) {
+    const r = this.renderer, U = (q: FullScreenQuad) => (q.material as THREE.ShaderMaterial).uniforms;
+    r.info.reset();
+    this.resize();
+    const { x: W, y: H } = this.size;
+    this.shadows.renderDynamic(scene, focus);
+    r.setRenderTarget(this.hdr);
+    r.render(scene, cam);
+
+    const inv = U(this.ao).uInvProj!.value as THREE.Matrix4;
+    inv.copy(cam.projectionMatrixInverse);
+    (U(this.ao).uInvView!.value as THREE.Matrix4).copy(cam.matrixWorld);
+    U(this.ao).uDepth!.value = this.hdr.depthTexture;
+    (U(this.ao).uProj!.value as THREE.Matrix4).copy(cam.projectionMatrix);
+    U(this.ao).uRes!.value.set(this.aoA.width, this.aoA.height);
+    if (this.quality.ao) {
+      this.run(this.ao, this.aoA);
+      U(this.aoBlur).uTex!.value = this.aoA.texture; U(this.aoBlur).uDir!.value.set(1 / this.aoA.width, 0); this.run(this.aoBlur, this.aoB);
+      U(this.aoBlur).uTex!.value = this.aoB.texture; U(this.aoBlur).uDir!.value.set(0, 1 / this.aoA.height); this.run(this.aoBlur, this.aoA);
+    }
+    U(this.volume).uCam!.value.setFromMatrixPosition(cam.matrixWorld);
+    this.run(this.volume, this.vol);
+    U(this.volBlur).uTex!.value = this.vol.texture; U(this.volBlur).uDir!.value.set(1 / this.vol.width, 0); this.run(this.volBlur, this.volB);
+    U(this.volBlur).uTex!.value = this.volB.texture; U(this.volBlur).uDir!.value.set(0, 1 / this.vol.height); this.run(this.volBlur, this.vol);
+
+    let src: THREE.Texture = this.hdr.texture, sw = W, sh = H;
+    this.mips.forEach((m, i) => {
+      U(this.down).uTex!.value = src; U(this.down).uTexel!.value.set(1 / sw, 1 / sh); U(this.down).uFirst!.value = i === 0 ? 1 : 0;
+      this.run(this.down, m); src = m.texture; sw = m.width; sh = m.height;
+    });
+    for (let i = this.ups.length - 1; i >= 0; i--) {
+      U(this.up).uTex!.value = src; U(this.up).uAdd!.value = this.mips[i]!.texture; U(this.up).uTexel!.value.set(1 / sw, 1 / sh);
+      this.run(this.up, this.ups[i]!); src = this.ups[i]!.texture; sw = this.ups[i]!.width; sh = this.ups[i]!.height;
+    }
+    const f = U(this.final);
+    f.uScene!.value = this.hdr.texture; f.uAo!.value = this.aoA.texture; f.uAoK!.value = this.quality.ao ? 1 : 0; f.uVol!.value = this.vol.texture; f.uBloom!.value = this.ups[0]!.texture; f.uSoft!.value = this.ups[2]!.texture;
+    f.uAspect!.value = W / H; f.uScope!.value = screen.scope; f.uScopeAt!.value.set(screen.scopeX, screen.scopeY); f.uScopeR!.value = screen.scopeRadius;
+    f.uHurt!.value = screen.hurt; f.uHeal!.value = screen.heal; f.uFlash!.value = screen.flash; f.uBlink!.value = screen.blink; f.uSpeed!.value = screen.speed; f.uDead!.value = screen.dead;
+    this.run(this.final, null);
+  }
+}

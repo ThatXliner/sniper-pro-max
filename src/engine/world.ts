@@ -1,0 +1,199 @@
+import * as THREE from "three";
+import { MeshBVH } from "three-mesh-bvh";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { buildKit } from "../world/build";
+import type { MapDef } from "../world/kit";
+import { SURFACE_IDS, surfaceOf, type Surface, type SurfaceId } from "../world/surfaces";
+import { propOf, type PropId } from "../world/props";
+import { LAYER, lit, shared } from "./lighting";
+import type { Pipeline } from "./pipeline";
+
+const texLoader = new THREE.TextureLoader();
+export const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const texCache = new Map<string, THREE.Texture>();
+const texWait: Promise<unknown>[] = [];
+
+export function surfaceMap(name: string, kind: "diff" | "nor" | "arm") {
+  const key = `${name}_${kind}`;
+  let t = texCache.get(key);
+  if (!t) {
+    let done!: () => void;
+    texWait.push(new Promise<void>((r) => (done = r)));
+    t = texLoader.load(`/tex/${key}.webp`, () => done(), undefined, () => done());
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+    if (kind === "diff") t.colorSpace = THREE.SRGBColorSpace;
+    texCache.set(key, t);
+  }
+  return t;
+}
+export const texturesReady = () => Promise.all(texWait);
+
+const materials = new Map<SurfaceId, THREE.MeshStandardMaterial>();
+function surfaceMaterial(id: SurfaceId) {
+  let m = materials.get(id);
+  if (m) return m;
+  const s: Surface = surfaceOf(id);
+  m = new THREE.MeshStandardMaterial({
+    color: s.tint ?? 0xffffff, map: surfaceMap(s.tex, "diff"), normalMap: surfaceMap(s.tex, "nor"), roughnessMap: surfaceMap(s.tex, "arm"), metalnessMap: surfaceMap(s.tex, "arm"), aoMap: surfaceMap(s.tex, "arm"),
+    metalness: 1, roughness: s.rough ?? 1, vertexColors: true, side: s.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
+  });
+  m.color.multiplyScalar(s.gain ?? 1);
+  if (id === "cloth") { m.map = null; m.metalness = 0; m.metalnessMap = null; m.normalScale.set(0.6, 0.6); }
+  if (s.emissive !== undefined) { m.map = null; m.color.set(0); m.emissive.set(s.emissive); m.emissiveIntensity = s.glow ?? 1; }
+  lit(m, "world", { grime: s.grime, cloth: id === "cloth" });
+  materials.set(id, m);
+  return m;
+}
+
+export interface RayHit { point: THREE.Vector3; normal: THREE.Vector3; distance: number; surface: SurfaceId }
+
+/** Static collision: raycasts for bullets and sight, capsule sweeps for bodies. */
+export class Collision {
+  readonly bvh: MeshBVH;
+  private surf: Uint8Array;
+  private clip: Uint8Array;
+  private ray = new THREE.Ray();
+  private tri = new THREE.Triangle();
+  private seg = new THREE.Line3(); private box = new THREE.Box3(); private a = new THREE.Vector3(); private b = new THREE.Vector3();
+  constructor(soup: { pos: number[]; surface: number[]; solid: number[] }) {
+    const keep: number[] = [];
+    soup.solid.forEach((s, i) => { if (s) keep.push(i); });
+    const pos = new Float32Array(keep.length * 9);
+    this.surf = new Uint8Array(keep.length); this.clip = new Uint8Array(keep.length);
+    keep.forEach((t, k) => { for (let i = 0; i < 9; i++) pos[k * 9 + i] = soup.pos[t * 9 + i]!; this.surf[k] = soup.surface[t]!; this.clip[k] = soup.solid[t] === 2 ? 1 : 0; });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    this.bvh = new MeshBVH(g, { indirect: true });
+  }
+  cast(o: THREE.Vector3, d: THREE.Vector3, far: number, near = 0, clips = false): RayHit | null {
+    this.ray.origin.copy(o); this.ray.direction.copy(d);
+    let start = near;
+    for (let i = 0; i < 4; i++) {
+      const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, start, far);
+      if (!h) return null;
+      const f = h.faceIndex!;
+      if (this.clip[f] && !clips) { start = h.distance + 0.01; continue; }
+      const n = h.face!.normal.clone(); if (n.dot(d) > 0) n.negate();
+      return { point: h.point.clone(), normal: n, distance: h.distance, surface: SURFACE_IDS[this.surf[f]!]! };
+    }
+    return null;
+  }
+  /** True when nothing solid lies between two points. */
+  clear(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    this.ray.origin.copy(a); this.ray.direction.subVectors(b, a);
+    const L = this.ray.direction.length(); if (L < 1e-3) return true;
+    this.ray.direction.divideScalar(L);
+    const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, L - 0.02);
+    return !h || this.clip[h.faceIndex!] === 1;
+  }
+  /** Pushes a vertical capsule (feet at `p`) out of the world. Returns the summed contact normal info. */
+  capsule(p: THREE.Vector3, radius: number, height: number, out: Contact): Contact {
+    out.ground = false; out.wall = false; out.ceil = false; out.groundN.set(0, 0, 0); out.wallN.set(0, 0, 0);
+    for (let it = 0; it < 4; it++) {
+      let moved = false;
+      this.seg.start.set(p.x, p.y + radius, p.z); this.seg.end.set(p.x, p.y + Math.max(radius + 0.01, height - radius), p.z);
+      this.box.setFromPoints([this.seg.start, this.seg.end]).expandByScalar(radius);
+      this.bvh.shapecast({
+        intersectsBounds: (b) => b.intersectsBox(this.box),
+        intersectsTriangle: (t: THREE.Triangle) => {
+          this.tri.copy(t);
+          const d = (t as unknown as { closestPointToSegment(s: THREE.Line3, a: THREE.Vector3, b: THREE.Vector3): number }).closestPointToSegment(this.seg, this.a, this.b);
+          if (d >= radius) return false;
+          const n = this.b.sub(this.a);
+          if (d < 1e-6) { this.tri.getNormal(n); } else n.divideScalar(d);
+          const push = radius - d;
+          this.seg.start.addScaledVector(n, push); this.seg.end.addScaledVector(n, push);
+          moved = true;
+          if (n.y > 0.64) { out.ground = true; out.groundN.add(n); } else if (n.y < -0.5) out.ceil = true; else { out.wall = true; out.wallN.add(n); }
+          return false;
+        },
+      });
+      p.set(this.seg.start.x, this.seg.start.y - radius, this.seg.start.z);
+      if (!moved) break;
+    }
+    if (out.wall) { out.wallN.y = 0; if (out.wallN.lengthSq() > 1e-6) out.wallN.normalize(); else out.wall = false; }
+    if (out.ground) out.groundN.normalize();
+    return out;
+  }
+}
+export interface Contact { ground: boolean; wall: boolean; ceil: boolean; groundN: THREE.Vector3; wallN: THREE.Vector3 }
+export const newContact = (): Contact => ({ ground: false, wall: false, ceil: false, groundN: new THREE.Vector3(), wallN: new THREE.Vector3() });
+
+export interface World { def: MapDef; group: THREE.Group; collision: Collision; sun: THREE.Vector3; bounds: THREE.Box3 }
+
+const propCache = new Map<PropId, Promise<THREE.Mesh[]>>();
+function propMeshes(id: PropId) {
+  let p = propCache.get(id);
+  if (!p) propCache.set(id, (p = gltf.loadAsync(`/models/${id}.glb`).then((g) => {
+    const def = propOf(id), out: THREE.Mesh[] = [];
+    g.scene.updateMatrixWorld(true);
+    const seen = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+    g.scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      let named: THREE.Object3D | null = o, ok = !def.nodes;
+      while (named && !ok) { if (def.nodes?.includes(named.name)) ok = true; named = named.parent; }
+      if (!ok) return;
+      let m = seen.get(o.material);
+      if (!m) { m = lit(o.material as THREE.MeshStandardMaterial, "prop"); if (m.transparent) { m.transparent = false; m.alphaTest = 0.5; } seen.set(o.material, m); }
+      const mesh = new THREE.Mesh(o.geometry, m); mesh.matrix.copy(o.matrixWorld); out.push(mesh);
+    });
+    return out;
+  })));
+  return p;
+}
+
+export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline): Promise<World> {
+  const kit = buildKit(def), group = new THREE.Group();
+  for (const [id, b] of kit.batches) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(b.nor, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(b.uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(b.col, 3));
+    g.setIndex(b.idx);
+    const m = new THREE.Mesh(g, surfaceMaterial(id));
+    m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
+    group.add(m);
+  }
+  const byProp = Map.groupBy(kit.props, (p) => p.id);
+  const baked = Promise.all([fetch(`/bake/${def.id}.json`).then((r) => r.json()), fetch(`/bake/${def.id}.bin`).then((r) => r.blob()).then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer())]);
+  await Promise.all([...byProp].map(async ([id, list]) => {
+    for (const src of await propMeshes(id)) {
+      const im = new THREE.InstancedMesh(src.geometry, src.material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion();
+      list.forEach((p, i) => im.setMatrixAt(i, m.compose(new THREE.Vector3(...p.pos), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw), new THREE.Vector3().setScalar(p.scale)).multiply(src.matrix)));
+      im.layers.enable(LAYER.staticShadow); im.matrixAutoUpdate = false; im.computeBoundingSphere();
+      group.add(im);
+    }
+  }));
+
+  const [meta, buf] = await baked;
+  const dim = meta.dim as [number, number, number], n = dim[0] * dim[1] * dim[2], data = new Uint16Array(buf);
+  (["uGiR", "uGiG", "uGiB"] as const).forEach((u, c) => {
+    const t = new THREE.Data3DTexture(data.slice(c * n * 4, (c + 1) * n * 4), ...dim);
+    t.type = THREE.HalfFloatType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+    shared[u].value?.dispose(); shared[u].value = t;
+  });
+  shared.uGiMin.value.set(...(meta.min as [number, number, number])); shared.uGiDim.value.set(...dim);
+  shared.uGiSize.value.set((dim[0] - 1) * meta.step, (dim[1] - 1) * meta.step, (dim[2] - 1) * meta.step);
+  const sky = meta.openSky as number[];
+  shared.uOpenSky.value = (0.2126 * sky[0]! + 0.7152 * sky[1]! + 0.0722 * sky[2]!) * 0.5;
+  const sun = new THREE.Vector3(...(meta.sun as [number, number, number]));
+  shared.uSunDir.value.copy(sun);
+
+  const hdr = await new HDRLoader().loadAsync(`/tex/${def.sky.hdr}.hdr`);
+  hdr.mapping = THREE.EquirectangularReflectionMapping;
+  const pm = new THREE.PMREMGenerator(pipe.renderer);
+  scene.environment = pm.fromEquirectangular(hdr).texture; pm.dispose();
+  scene.background = hdr;
+  scene.backgroundIntensity = def.sky.skyScale * 1.6; scene.environmentIntensity = def.sky.skyScale;
+  scene.backgroundRotation.y = scene.environmentRotation.y = meta.skyTurn as number;
+
+  const light = new THREE.DirectionalLight(new THREE.Color(...def.sky.sunColor), 1);
+  light.position.copy(sun); group.add(light);
+  scene.add(group);
+  await texturesReady();
+  pipe.setLook(def.look, def.sky.sunColor);
+  const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
+  pipe.shadows.renderStatic(scene, bounds);
+  return { def, group, collision: new Collision(kit.soup), sun, bounds };
+}

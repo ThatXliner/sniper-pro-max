@@ -1,0 +1,214 @@
+import * as THREE from "three";
+
+/** Uniforms every lit material shares. Mutate `.value`, never replace the holder. */
+export const shared = {
+  uGiR: { value: null as THREE.Data3DTexture | null },
+  uGiG: { value: null as THREE.Data3DTexture | null },
+  uGiB: { value: null as THREE.Data3DTexture | null },
+  uGiMin: { value: new THREE.Vector3() },
+  uGiSize: { value: new THREE.Vector3(1, 1, 1) },
+  uGiDim: { value: new THREE.Vector3(1, 1, 1) },
+  uOpenSky: { value: 1 },
+  uShStatic: { value: null as THREE.Texture | null },
+  uShDyn: { value: null as THREE.Texture | null },
+  uShStaticM: { value: new THREE.Matrix4() },
+  uShDynM: { value: new THREE.Matrix4() },
+  uShTexel: { value: new THREE.Vector2(1 / 4096, 1 / 2048) },
+  uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+  uTime: { value: 0 },
+  uVmProj: { value: new THREE.Matrix4() },
+};
+
+export const SHADOW_GLSL = /* glsl */ `
+uniform highp sampler2DShadow uShStatic;
+uniform highp sampler2DShadow uShDyn;
+uniform mat4 uShStaticM;
+uniform mat4 uShDynM;
+uniform vec2 uShTexel;
+float spmTap(highp sampler2DShadow m, vec3 c) { return texture(m, c); }
+/* 5x5 tent from nine bilinear taps */
+float spmTent(highp sampler2DShadow m, vec3 c, float texel) {
+  vec2 uv = c.xy / texel;
+  vec2 base = floor(uv + 0.5);
+  float s = uv.x + 0.5 - base.x, t = uv.y + 0.5 - base.y;
+  base = (base - 0.5) * texel;
+  vec3 uw = vec3(4.0 - 3.0 * s, 7.0, 1.0 + 3.0 * s), vw = vec3(4.0 - 3.0 * t, 7.0, 1.0 + 3.0 * t);
+  vec3 u = vec3((3.0 - 2.0 * s) / uw.x - 2.0, (3.0 + s) / uw.y, s / uw.z + 2.0) * texel;
+  vec3 v = vec3((3.0 - 2.0 * t) / vw.x - 2.0, (3.0 + t) / vw.y, t / vw.z + 2.0) * texel;
+  float sum = 0.0;
+  for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) sum += uw[i] * vw[j] * texture(m, vec3(base + vec2(u[i], v[j]), c.z));
+  return sum / 144.0;
+}
+bool spmInside(vec3 c) { return all(greaterThan(c, vec3(0.002))) && all(lessThan(c, vec3(0.998))); }
+float spmSun(vec3 p, vec3 n) {
+  float lit = 1.0;
+  vec3 a = (uShStaticM * vec4(p + n * 0.045, 1.0)).xyz;
+  if (spmInside(a)) lit = spmTent(uShStatic, vec3(a.xy, a.z - 0.0002), uShTexel.x);
+  if (lit > 0.0) {
+    vec3 b = (uShDynM * vec4(p + n * 0.03, 1.0)).xyz;
+    if (spmInside(b)) lit = min(lit, spmTent(uShDyn, vec3(b.xy, b.z - 0.0006), uShTexel.y));
+  }
+  return lit;
+}
+float spmSunHard(vec3 p) {
+  float lit = 1.0;
+  vec3 a = (uShStaticM * vec4(p, 1.0)).xyz;
+  if (spmInside(a)) lit = texture(uShStatic, a);
+  vec3 b = (uShDynM * vec4(p, 1.0)).xyz;
+  if (spmInside(b)) lit = min(lit, texture(uShDyn, b));
+  return lit;
+}`;
+
+export const GI_GLSL = /* glsl */ `
+uniform highp sampler3D uGiR;
+uniform highp sampler3D uGiG;
+uniform highp sampler3D uGiB;
+uniform vec3 uGiMin;
+uniform vec3 uGiSize;
+uniform vec3 uGiDim;
+vec3 spmGiUv(vec3 p) { return ((p - uGiMin) / uGiSize * (uGiDim - 1.0) + 0.5) / uGiDim; }
+vec3 spmGi(vec3 p, vec3 n) {
+  vec3 q = spmGiUv(p);
+  vec4 b = vec4(1.0, n);
+  return max(vec3(dot(texture(uGiR, q), b), dot(texture(uGiG, q), b), dot(texture(uGiB, q), b)), 0.0);
+}
+vec3 spmGiFlat(vec3 p) {
+  vec3 q = spmGiUv(p);
+  return vec3(texture(uGiR, q).x, texture(uGiG, q).x, texture(uGiB, q).x);
+}`;
+
+export type LitKind = "world" | "prop" | "actor" | "viewmodel";
+interface LitOpts { grime?: boolean; cloth?: boolean; objectDetail?: { map: THREE.Texture; scale: number; gain: number; mix: number }; extraFragment?: string; uniforms?: Record<string, THREE.IUniform> }
+
+const begin = THREE.ShaderChunk.lights_fragment_begin.replace(
+  "getDirectionalLightInfo( directionalLight, directLight );",
+  `getDirectionalLightInfo( directionalLight, directLight );
+   float spmLit = spmSun( vSpmPos, spmGeoN );
+   directLight.color *= spmLit;
+   #ifdef SPM_CLOTH
+     reflectedLight.directDiffuse += diffuseColor.rgb * directionalLight.color * 0.2 * max( 0.0, -dot( geometryNormal, directLight.direction ) ) * spmSun( vSpmPos + directLight.direction * 0.12, vec3( 0.0 ) );
+   #endif`,
+);
+
+/** Makes a standard material use the baked probes, the sun shadow maps and, for the gun, its own projection. */
+export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind, o: LitOpts = {}): T {
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, shared, o.uniforms ?? {});
+    if (o.objectDetail) s.uniforms.uDetail = { value: o.objectDetail.map };
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", `#include <common>
+        varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
+        ${kind === "viewmodel" ? "uniform mat4 uVmProj;" : ""}`)
+      .replace("#include <project_vertex>", `#include <project_vertex>
+        vec4 spmW = vec4( transformed, 1.0 );
+        vec3 spmN = objectNormal;
+        vSpmObj = position; vSpmObjN = normal;
+        #ifdef USE_INSTANCING
+          spmW = instanceMatrix * spmW; spmN = mat3( instanceMatrix ) * spmN;
+        #endif
+        vSpmPos = ( modelMatrix * spmW ).xyz;
+        vSpmN = normalize( mat3( modelMatrix ) * spmN );
+        ${kind === "viewmodel" ? "gl_Position = uVmProj * mvPosition; gl_Position.z = ( gl_Position.z / gl_Position.w * 0.004 - 0.994 ) * gl_Position.w;" : ""}`);
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", `#include <common>
+        varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
+        uniform float uOpenSky;
+        ${o.objectDetail ? "uniform sampler2D uDetail;" : ""}
+        ${SHADOW_GLSL}
+        ${GI_GLSL}
+        float spmHash( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
+        float spmNoise( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
+          return mix( mix( mix( spmHash( i ), spmHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( spmHash( i + vec3( 0, 1, 0 ) ), spmHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
+                      mix( mix( spmHash( i + vec3( 0, 0, 1 ) ), spmHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( spmHash( i + vec3( 0, 1, 1 ) ), spmHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+        vec3 spmGeoN = normalize( vSpmN ) * ( gl_FrontFacing ? 1.0 : -1.0 );
+        ${kind === "world" && !o.cloth ? `
+        float spmBig = spmNoise( vSpmPos * 0.37 ) * 0.65 + spmNoise( vSpmPos * 1.3 ) * 0.35;
+        diffuseColor.rgb *= mix( 0.8, 1.14, spmBig );` : ""}
+        ${o.grime ? `
+        float spmUp = 1.0 - abs( spmGeoN.y );
+        float spmLow = smoothstep( 1.1, 0.0, vSpmPos.y + spmNoise( vSpmPos * 2.1 ) * 0.7 - 0.25 ) * spmUp;
+        diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.6, 0.54, 0.47 ), spmLow * 0.75 );
+        float spmDrip = smoothstep( 0.62, 0.9, spmNoise( vec3( vSpmPos.x * 3.1, vSpmPos.y * 0.25, vSpmPos.z * 3.1 ) ) ) * spmUp;
+        diffuseColor.rgb *= 1.0 - 0.22 * spmDrip;` : ""}
+        ${o.objectDetail ? `
+        vec3 spmW3 = pow( abs( normalize( vSpmObjN ) ), vec3( 4.0 ) ); spmW3 /= spmW3.x + spmW3.y + spmW3.z;
+        vec3 spmD = texture2D( uDetail, vSpmObj.zy * ${o.objectDetail.scale.toFixed(2)} ).rgb * spmW3.x + texture2D( uDetail, vSpmObj.xz * ${o.objectDetail.scale.toFixed(2)} ).rgb * spmW3.y + texture2D( uDetail, vSpmObj.xy * ${o.objectDetail.scale.toFixed(2)} ).rgb * spmW3.z;
+        float spmDl = dot( spmD, vec3( 0.333 ) );
+        diffuseColor.rgb *= mix( 1.0, spmDl * ${o.objectDetail.gain.toFixed(2)}, ${o.objectDetail.mix.toFixed(2)} );` : ""}
+        ${o.extraFragment ?? ""}`)
+      .replace("#include <lights_fragment_begin>", begin)
+      .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>
+        vec3 spmWN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
+        irradiance = spmGi( vSpmPos + spmGeoN * 0.42, spmWN );
+        #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+          vec3 spmLocal = spmGiFlat( vSpmPos + spmGeoN * 0.5 );
+          float spmOpen = dot( spmLocal, vec3( 0.2126, 0.7152, 0.0722 ) ) / uOpenSky;
+          radiance = mix( spmLocal * 0.55, radiance, clamp( spmOpen * 1.4 - 0.15, 0.0, 1.0 ) );
+        #endif`);
+    if (o.cloth) s.fragmentShader = "#define SPM_CLOTH\n" + s.fragmentShader;
+  };
+  mat.customProgramCacheKey = () => JSON.stringify([kind, !!o.grime, !!o.cloth, o.objectDetail?.scale, o.objectDetail?.gain, o.extraFragment ?? ""]);
+  return mat;
+}
+
+/** Two orthographic sun maps: the whole level once, then a small one for things that move. */
+export class SunShadows {
+  private cam = new THREE.OrthographicCamera();
+  private dynCam = new THREE.OrthographicCamera();
+  private staticRT: THREE.WebGLRenderTarget;
+  private dynRT: THREE.WebGLRenderTarget;
+  private depth = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+  constructor(private r: THREE.WebGLRenderer, staticSize: number, private dynSize = 2048) {
+    this.staticRT = this.target(staticSize);
+    this.dynRT = this.target(dynSize);
+    shared.uShStatic.value = this.staticRT.depthTexture;
+    shared.uShDyn.value = this.dynRT.depthTexture;
+    shared.uShTexel.value.set(1 / staticSize, 1 / dynSize);
+  }
+  private target(n: number) {
+    const rt = new THREE.WebGLRenderTarget(n, n, { depthBuffer: true, generateMipmaps: false });
+    const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType);
+    d.compareFunction = THREE.LessEqualCompare;
+    d.minFilter = d.magFilter = THREE.LinearFilter;
+    rt.depthTexture = d;
+    return rt;
+  }
+  private aim(cam: THREE.OrthographicCamera, center: THREE.Vector3, half: number, depth: number, size: number, out: THREE.Matrix4) {
+    const dir = shared.uSunDir.value;
+    cam.left = cam.bottom = -half; cam.right = cam.top = half; cam.near = 0; cam.far = depth * 2;
+    cam.up.set(0, 1, 0);
+    cam.position.copy(center).addScaledVector(dir, depth);
+    cam.lookAt(center);
+    cam.updateMatrixWorld();
+    // snap to texels so moving shadows do not shimmer
+    const texel = (half * 2) / size, inv = cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+    const o = new THREE.Vector3().applyMatrix4(inv);
+    const dx = o.x - Math.round(o.x / texel) * texel, dy = o.y - Math.round(o.y / texel) * texel;
+    cam.position.add(new THREE.Vector3(dx, dy, 0).transformDirection(cam.matrixWorld).multiplyScalar(Math.hypot(dx, dy)));
+    cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+    out.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+  }
+  private draw(scene: THREE.Scene, cam: THREE.Camera, rt: THREE.WebGLRenderTarget, layer: number) {
+    const bg = scene.background, env = scene.environment, prev = this.r.getRenderTarget();
+    scene.background = null; scene.environment = null; scene.overrideMaterial = this.depth;
+    cam.layers.set(layer);
+    this.r.setRenderTarget(rt);
+    this.r.clear(true, true, false);
+    this.r.render(scene, cam);
+    this.r.setRenderTarget(prev);
+    scene.overrideMaterial = null; scene.background = bg; scene.environment = env;
+  }
+  renderStatic(scene: THREE.Scene, bounds: THREE.Box3) {
+    const c = bounds.getCenter(new THREE.Vector3());
+    this.aim(this.cam, c, bounds.getSize(new THREE.Vector3()).length() / 2 * 0.86, 120, this.staticRT.width, shared.uShStaticM.value);
+    this.draw(scene, this.cam, this.staticRT, LAYER.staticShadow);
+  }
+  renderDynamic(scene: THREE.Scene, focus: THREE.Vector3) {
+    this.aim(this.dynCam, focus, 34, 60, this.dynSize, shared.uShDynM.value);
+    this.draw(scene, this.dynCam, this.dynRT, LAYER.dynShadow);
+  }
+}
+
+export const LAYER = { main: 0, staticShadow: 1, dynShadow: 2 } as const;
