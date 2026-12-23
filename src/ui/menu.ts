@@ -9,7 +9,7 @@ const CREDITS = `
 <h2>Credits</h2>
 <p>Music by Kevin MacLeod (incompetech.com), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>: “Ibn Al-Noor”, “Desert City”, “Mesmerize”.</p>
 <p>Gunshots are real recordings from the Free Firearm Sound Library (CC0). Foley from OpenGameArt and Freesound contributors (CC0): Kenney, Fantozzi, Wdomino, Eipeiknip, Shamewap and others.</p>
-<p>Scanned surfaces, props, skies, the Redwood ’91 and the P-38 are from Poly Haven (CC0). The other rifles, the gloves and the soldiers were modelled for this game.</p>
+<p>Scanned surfaces, props, skies, the Mosin-Nagant and the Walther P38 are from Poly Haven (CC0). The other rifles, the gloves and the soldiers were modelled for this game.</p>
 <p>Built with three.js and three-mesh-bvh. Type is Archivo.</p>`;
 
 export class Menu {
@@ -59,7 +59,7 @@ export class Menu {
     const r = this.game.base, t: Tune = { ...STOCK, ...(this.s.tunes[r.id] ?? {}) }, flight = h("p", "flight"), shop = h("div", "shop", `<p class="blurb">${r.blurb}</p>`);
     const fly = () => { const q = tuned(r, this.s.tunes[r.id]), cm = Math.round(Math.tan(holdover(q, 60)) * 6000); flight.textContent = cm > 0 ? `Drops ${cm} cm at 60 m. Hold on the scope marks.` : "No bullet drop. Aim where they are."; }; fly(); shop.append(flight);
     for (const k of TUNE_RANGE) if (k.key !== "drop" || r.drop) shop.append(this.slider(k.label, t[k.key], k.min, k.max, 0.05, (v) => { this.s.tunes[r.id] = { ...STOCK, ...(this.s.tunes[r.id] ?? {}), [k.key]: v }; if (k.key === "drop") fly(); }, (v) => (v === 1 ? "stock" : v === 0 ? "none" : `×${v.toFixed(2)}`)));
-    const paints = h("div", "paints"); if (r.id !== "redwood") for (const p of PAINTS) { const b = h("button", (this.s.paints[r.id] ?? r.paint) === p ? "on" : "") as HTMLButtonElement; b.type = "button"; b.style.background = `#${p.toString(16).padStart(6, "0")}`; b.ariaLabel = `Paint ${p.toString(16)}`; b.onclick = () => { this.s.paints[r.id] = p; this.save(); this.click(); void this.game.vm.equip(this.game.base, p); this.render(); }; paints.append(b); }
+    const paints = h("div", "paints"); if (r.id !== "mosin") for (const p of PAINTS) { const b = h("button", (this.s.paints[r.id] ?? r.paint) === p ? "on" : "") as HTMLButtonElement; b.type = "button"; b.style.background = `#${p.toString(16).padStart(6, "0")}`; b.ariaLabel = `Paint ${p.toString(16)}`; b.onclick = () => { this.s.paints[r.id] = p; this.save(); this.click(); void this.game.vm.equip(this.game.base, p); this.render(); }; paints.append(b); }
     const reset = h("button", "link", "Back to stock") as HTMLButtonElement; reset.type = "button"; reset.onclick = () => { delete this.s.tunes[r.id]; delete this.s.paints[r.id]; this.save(); this.click(); void this.game.vm.equip(this.game.base, this.game.paint()); this.render(); };
     paints.append(reset); shop.append(paints); box.append(list, shop); return box;
   }

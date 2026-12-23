@@ -10,6 +10,7 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number)
   const weave = (scale: number, mix: number) => ({ map: surfaceMap("cloth", "diff"), scale, gain: 6.4, mix });
   switch (name) {
     case "paint": return std(paint, 0.52, 0.05, grain(5, 0.5));
+    case "wood": return lit(new THREE.MeshStandardMaterial({ color: paint, roughness: 0.42 }), kind, { objectDetail: { map: surfaceMap("woodLight", "diff"), scale: 3.2, gain: 4.2, mix: 0.75 } });
     case "steel": return std(0x8d9096, 0.34, 0.95, grain(7, 0.45));
     case "brass": return std(0xd9a441, 0.3, 1);
     case "rubber": return std(0x101112, 0.86);
@@ -53,7 +54,7 @@ const load = (f: string) => { let p = cache.get(f); if (!p) cache.set(f, (p = gl
 
 export async function loadGun(file: string, paint: number): Promise<GunModel> {
   if (file === "service_pistol") return loadPistol();
-  if (file === "bolt_action_rifle_7_62") return loadRedwood();
+  if (file === "bolt_action_rifle_7_62") return loadMosin();
   const root = (await load(file)).clone(true);
   const mats = dress(root, "viewmodel", paint);
   const v = (n: string) => root.getObjectByName(n)?.position.clone() ?? new THREE.Vector3();
@@ -82,7 +83,7 @@ async function loadPistol(): Promise<GunModel> {
   const g = await scanned("service_pistol", { service_pistol_pistol_a: "body", service_pistol_trigger_a: "body", service_pistol_hammer_a: "body", service_pistol_slide_a: "bolt" }, new THREE.Vector3(-0.005, 0, 0), 1.12);
   return { ...g, at: { muzzle: new THREE.Vector3(0, 0.066, -0.2), sight: new THREE.Vector3(0, 0.094, 0.05), fore: new THREE.Vector3(-0.01, -0.03, 0.015), eject: new THREE.Vector3(0.015, 0.075, -0.05), knob: new THREE.Vector3(-0.012, 0.075, 0.03) } };
 }
-async function loadRedwood(): Promise<GunModel> {
+async function loadMosin(): Promise<GunModel> {
   const g = await scanned("bolt_action_rifle_7_62", { bolt_action_rifle_7_62: "body", bolt_action_rifle_7_62_scope: "body", bolt_action_rifle_7_62_trigger: "body", bolt_action_rifle_7_62_bolt_a: "bolt", bolt_action_rifle_7_62_bolt_b: "bolt" }, new THREE.Vector3(0.32, 0, 0), 1);
   return { ...g, at: { muzzle: new THREE.Vector3(0, 0.055, -0.93), sight: new THREE.Vector3(0, 0.085, -0.055), fore: new THREE.Vector3(0, 0.02, -0.28), eject: new THREE.Vector3(0.02, 0.05, -0.1), knob: new THREE.Vector3(0.04, 0.03, -0.05) } };
 }

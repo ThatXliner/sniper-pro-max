@@ -26,7 +26,7 @@ export class ViewModel {
   async equip(r: Rifle, paint: number) {
     const key = r.model; this.shown = key; let p = this.models.get(key); if (!p) this.models.set(key, (p = loadGun(r.model, paint)));
     const g = await p; if (this.shown !== key) return;
-    if (this.gun) this.holder.remove(this.gun.root); this.gun = g; g.mats.paint?.color.set(paint); this.holder.add(g.root);
+    if (this.gun) this.holder.remove(this.gun.root); this.gun = g; (g.mats.wood ?? g.mats.paint)?.color.set(paint); this.holder.add(g.root);
   }
   kick(k: number, ads: number) { this.pos.push(v((Math.random() - 0.5) * 0.4 * k, 0.35 * k, 3.6 * k * (1 - ads * 0.4))); this.rot.push(v(9 * k * (1 - ads * 0.5), (Math.random() - 0.5) * 3 * k, (Math.random() - 0.5) * 7 * k)); }
   jolt(y: number) { this.pos.push(v(0, y, 0)); }
@@ -39,7 +39,7 @@ export class ViewModel {
     this.cam.aspect = cam.aspect; this.cam.fov = 30; this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
     if (g.bolt) { g.bolt.rotation.z = 0; g.bolt.position.set(0, 0, 0); }
     const a = -1.18 + Math.sin(t * 0.35) * 0.16, mid = (g.at.muzzle.z + 0.36) / 2;
-    this.holder.rotation.set(0.1, a, 0, "XYZ"); this.holder.position.set(0.4 * Math.min(1, cam.aspect / 1.78), 0.03 + Math.sin(t * 0.9) * 0.004, -2.15).add(v(0, -0.03, -mid).applyEuler(this.holder.rotation));
+    this.holder.rotation.set(0.1, a, 0, "XYZ"); this.holder.position.set(0.53 * Math.min(1, cam.aspect / 1.78), 0.03 + Math.sin(t * 0.9) * 0.004, -2.5).add(v(0, -0.03, -mid).applyEuler(this.holder.rotation));
   }
 
   update(dt: number, cam: THREE.PerspectiveCamera, p: Player, r: Rifle, ads: number, act: GunAct, look: { x: number; y: number }, sprinting: boolean, hidden: boolean) {

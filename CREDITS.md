@@ -16,7 +16,7 @@ Kevin MacLeod (https://incompetech.com), [CC BY 4.0](https://creativecommons.org
 [Poly Haven](https://polyhaven.com), CC0. The full list is in `tools/fetch-assets.ts`.
 
 ## Made for this game
-Longhaul, Skipjack, Metronome, Doorstop, the carbine, gloves and soldiers (`tools/blender/models.py`), both maps, and the sound mixes (`tools/audio/build.py`).
+The Intervention, AWP, Scout, Dragunov and Barrett, the carbine, gloves and soldiers (`tools/blender/models.py`), both maps, and the sound mixes (`tools/audio/build.py`).
 
 ## Type
 Archivo by Omnibus-Type, SIL Open Font License 1.1.
