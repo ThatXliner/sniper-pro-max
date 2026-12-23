@@ -1,11 +1,14 @@
+import { at as file } from "../engine/files";
 import { ACTIONS, bind, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
-import { DIFFICULTY, KNIVES, NADES, holdover, picture, rifleOf, SENS, TURN, saveSettings, type Settings } from "../game/config";
+import { DIFFICULTY, rifleOf, SENS, TURN, saveSettings, type Settings } from "../game/config";
 import type { Game, Phase, Result } from "../game/game";
+import type { Bench } from "../game/viewmodel";
 import { MAPS } from "../world/build";
 import { CharacterScreen, powerIcon } from "./character";
 import { button, h, slider } from "./dom";
-import { LoadoutScreen, partList } from "./loadout";
+import { glance } from "./glance";
+import { LoadoutScreen } from "./loadout";
 
 type Opt<T> = { v: T; label: string; note: string };
 
@@ -79,10 +82,10 @@ export class Menu {
   private toggle(label: string, v: boolean, set: (v: boolean) => void) { const l = h("label", "toggle", `<input type="checkbox" ${v ? "checked" : ""}/><span>${label}</span>`); l.querySelector("input")!.onchange = (e) => { set((e.target as HTMLInputElement).checked); this.save(); }; return l; }
 
   private rifles() {
-    const box = h("section", "rifles"), list = h("div", "list"), l = this.game.loadout, r = this.game.primary, cm = Math.round(Math.tan(holdover(r, 60)) * 6000);
+    const box = h("section", "rifles"), list = h("div", "list"), l = this.game.loadout, r = this.game.primary;
     this.s.loadouts.forEach((q, i) => list.append(button(i === this.s.pick ? "on" : "", rifleOf(q).name, () => this.pick(i))));
-    const shop = h("div", "shop", `<p class="blurb">${r.blurb}</p><p class="flight">${r.mag} rounds. Aims in ${r.ads.toFixed(2)} s, reloads in ${r.reload.toFixed(1)} s. ${cm > 0 ? `Drops ${cm} cm at 60 m.${picture(r) ? " Hold on the scope marks." : ""}` : "No bullet drop."}</p><p class="carry">${partList(l)}<br/>${KNIVES.find((k) => k.id === l.knife)?.name}, ${NADES[l.nade].name.toLowerCase()} grenades</p>`);
-    shop.append(button("edit", "Edit loadout", () => { this.click(); this.panel = "loadout"; this.bench.open(); this.render(); })); const who = characterOf(this.s.tool), cast = button("whoami", `${powerIcon(who)}<b>${who.name}</b><span>${who.power}${who.carry ? ` on ${this.game.key("tool")}` : ""}</span><u>Change character</u>`, () => { this.click(); this.panel = "character"; this.cast.open(); this.render(); });
+    const bench = (at?: Bench) => { this.click(); this.panel = "loadout"; this.bench.open(at); this.render(); }, shop = h("div", "shop"); if (this.phase === "paused") shop.append(h("div", "gun", `<img src="${file(`/ui/${l.rifle}.webp`)}" alt="" draggable="false"/>`)); shop.append(glance(l, r, bench));
+    shop.append(button("edit", "Edit loadout", () => bench())); const who = characterOf(this.s.tool), cast = button("whoami", `${powerIcon(who)}<b>${who.name}</b><span>${who.power}${who.carry ? ` on ${this.game.key("tool")}` : ""}</span><u>Change character</u>`, () => { this.click(); this.panel = "character"; this.cast.open(); this.render(); });
     if (this.phase !== "paused") shop.append(cast); box.append(list, shop); return box;
   }
   private kit() {

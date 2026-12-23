@@ -1,5 +1,5 @@
 import { at as file } from "../engine/files";
-import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SLOTS, STOCK, TUNE_RANGE, fade, fitted, holdover, pace, partsOf, plain, rifleOf, saveSettings, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
+import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SLOTS, STOCK, TUNE_RANGE, fade, fitted, holdover, pace, plain, rifleOf, saveSettings, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
 import type { Action } from "../engine/keys";
 import { FAR } from "../game/range";
 import { WALK } from "../game/player";
@@ -13,7 +13,7 @@ import { drawTarget, flip, verdict } from "./recoil";
 interface Stat<T> { label: string; of(t: T): number; text(t: T): string; span?: [worst: number, best: number] }
 const s2 = (n: number) => `${n.toFixed(2)} s`;
 /** How many rounds to the body put someone down at this range. */
-const hits = (r: Rifle, metres = 0) => Math.ceil(100 / (r.damage.torso * fade(r, metres)));
+export const hits = (r: Rifle, metres = 0) => Math.ceil(100 / (r.damage.torso * fade(r, metres)));
 const ACTION: Record<Rifle["action"], string> = { bolt: "Bolt-action", semi: "Semi-auto", auto: "Full auto", burst: "Three-round burst" };
 // ammunition and rate run from five rounds to seventy, so their bars grow by the root
 const GUN: Stat<Rifle>[] = [
@@ -50,8 +50,8 @@ const table = <T>(stats: Stat<T>[], now: T, next: T) => stats.map((s) => row(s, 
 
 interface Card { id: string; name: string; note: string; img?: string | undefined }
 const slotOf = (at: Bench) => SLOTS.find((s) => s.slot === at);
-/** The parts on a loadout in a few words. */
-export const partList = (l: Loadout) => partsOf(l.parts).map((p) => p.name).join(", ") || "No attachments";
+/** Which picture shows a part. Magazines have one for each gun. */
+export const partPicture = (id: string, rifle: string) => (rifle === "mosin" ? ({ extended: "mosin_mag", quickmag: "mosin_clip" } as Record<string, string>)[id] : id === "extended" || id === "quickmag" ? `mag-${rifle}-${id}` : undefined) ?? id;
 
 /** Pick a loadout, then a place on the gun, then what goes there. Pointing at a card tries it on. */
 export class LoadoutScreen {
@@ -79,8 +79,8 @@ export class LoadoutScreen {
     if (this.at === "knife") return { now: l.knife, list: KNIVES.map((k) => ({ id: k.id, name: k.name, note: k.blurb, img: k.id })) };
     if (this.at === "nade") return { now: l.nade, list: (["frag", "impact", "stun"] as const).map((k) => ({ id: k, name: NADES[k].name, note: NADES[k].note, img: k })) };
     if (!slot) return { now: "", list: [] };
-    const clip = r === "mosin", bare = slot.slot === "optic" ? `scope-${r}` : slot.slot === "mag" && !clip ? `mag-${r}` : undefined, magazine: Record<string, string> = clip ? { extended: "mosin_mag", quickmag: "mosin_clip" } : { extended: `mag-${r}-extended`, quickmag: `mag-${r}-quickmag` };
-    return { now: l.parts[slot.slot] ?? "", list: [{ id: "", name: slot.bare, note: slot.note, img: bare }, ...PARTS.filter((p) => p.slot === slot.slot).map((p) => ({ id: p.id, name: p.name, note: p.note, img: magazine[p.id] ?? p.id }))] };
+    const clip = r === "mosin", bare = slot.slot === "optic" ? `scope-${r}` : slot.slot === "mag" && !clip ? `mag-${r}` : undefined;
+    return { now: l.parts[slot.slot] ?? "", list: [{ id: "", name: slot.bare, note: slot.note, img: bare }, ...PARTS.filter((p) => p.slot === slot.slot).map((p) => ({ id: p.id, name: p.name, note: p.note, img: partPicture(p.id, r) }))] };
   }
 
   private compare(next = this.l) {
