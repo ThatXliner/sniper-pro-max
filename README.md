@@ -1,6 +1,6 @@
 # Sniper Pro Max
 
-An arcade sniper FPS for the browser. Every rifle is unlocked, a body shot kills at any range, and matches take about five minutes.
+An arcade sniper FPS for the browser. Every rifle is unlocked, a body shot kills at any range, and matches take about five minutes. Play against bots, or pick **Live** to play with other people, eight a side, with bots in the empty seats.
 
 ```sh
 bun install
@@ -21,7 +21,18 @@ Use Chrome or another browser with WebGL 2.
 | Materials | `src/world/surfaces.ts` |
 | Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures |
 | Loadout screen | `src/ui/loadout.ts` |
+| Live games: seats, scoring, what the server accepts | `server/room.ts` |
+| Live games: messages and round length | `src/net/protocol.ts` |
+| Live games: what your screen does with them | `src/net/live.ts` |
 | Sounds | `tools/audio/build.py` |
+
+## How live games work
+
+`bun run dev` also starts the live server on port 8102, and Vite passes `/live` through to it. One Bun process holds every room. It runs the bots, health, kills, score and clock 40 times a second, and sends everyone a picture 20 times a second.
+
+The shooter's own screen decides whether a shot hit, so you never have to lead for lag. The server then checks that the target was alive, on the other side and in the same life, and caps the damage at what the weapon can do. Bot bullets are judged on the screen of whoever they were fired at. This keeps honest players happy but only lightly guards against cheats.
+
+`/live/status` lists how many people are in open games on each map.
 
 ## After changing a map
 
@@ -36,7 +47,7 @@ bun run bake souk --rays 48 --step 1    # draft, about 30 seconds
 
 ## Deploying
 
-`deploy/deploy.sh` tests, builds and copies the game to big-mac, which serves it at https://guns.bryanhu.com. The host runs `deploy/server.py` as the vanityctl service `sniper-pro-max` on port 8101. If you change `server.py`, also run `vanityctl restart sniper-pro-max` there.
+`deploy/deploy.sh` tests, builds and copies the game to big-mac, which serves it at https://guns.bryanhu.com. The host runs the bundled `server/main.ts` under Bun as the vanityctl service `sniper-pro-max` on port 8101. The script restarts it only when the server code changed, because a restart ends every live game.
 
 ## Rebuilding assets
 

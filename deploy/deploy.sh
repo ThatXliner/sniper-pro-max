@@ -1,11 +1,17 @@
 #!/bin/sh
-# Builds the game here and copies it to big-mac, which serves it at guns.bryanhu.com.
+# Builds the game and its live server here and copies both to big-mac, which runs them at guns.bryanhu.com.
 set -eu
 cd "$(dirname "$0")/.."
 bun install --frozen-lockfile
 bun test
 bun run build
+bun build server/main.ts --target bun --outfile build/server.js
 ssh big-mac 'mkdir -p ~/Developer/sniper-pro-max/site'
-rsync -a deploy/server.py big-mac:Developer/sniper-pro-max/server.py
 rsync -a --delete dist/ big-mac:Developer/sniper-pro-max/site/
+# A restart ends every live game, so only do it for a new server.
+if [ -n "$(rsync -ac --itemize-changes build/server.js big-mac:Developer/sniper-pro-max/server.js)" ]; then
+  ssh big-mac 'PATH=$HOME/.local/bin:/opt/homebrew/bin:$PATH vanityctl restart sniper-pro-max'
+  sleep 4
+fi
 curl -fsS -o /dev/null -w 'guns.bryanhu.com %{http_code}\n' https://guns.bryanhu.com/
+curl -fsS -w '\n' https://guns.bryanhu.com/live/status
