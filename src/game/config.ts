@@ -1,3 +1,4 @@
+import type { Keys } from "../engine/keys";
 export interface Rifle {
   id: string; name: string; model: string; blurb: string;
   action: "bolt" | "semi" | "auto" | "burst";
@@ -106,7 +107,8 @@ export const TUNE_RANGE: { key: keyof Tune; label: string; min: number; max: num
 ];
 export const PAINTS = [0x5d6b52, 0x3f6f73, 0x77716a, 0x8b6a3f, 0x2b2d31, 0xd8d2c4, 0xa33b32, 0xd98a2b, 0x4a5a94, 0xc77fa0];
 
-export type Tool = "grapple" | "blink" | "none";
+/** A character's power. Characters are in characters.ts. */
+export type Tool = "grapple" | "blink" | "pulse" | "rush" | "updraft" | "none";
 export type Legs = "classic" | "flow";
 export type Difficulty = "chill" | "normal" | "sharp";
 export interface BotSkill { react: number; aim: number; settle: number; bullet: number; damage: number; assist: number; peek: number; enemies: number }
@@ -126,11 +128,12 @@ export interface Settings {
   loadouts: Loadout[]; /** index of the one you're using */ pick: number; /** guns this player has been handed a loadout for */ known: string[]; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean;
   tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; map: string; /** what other people call you */ name: string; /** a live game anyone can join, or one with a link */ room: "open" | "friends"; code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; volume: number; music: number; quality: "high" | "medium" | "low";
+  /** only the actions this player changed */ keys: Partial<Keys>;
   toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number;
 }
 const DEFAULTS: Settings = {
   loadouts: [], pick: 0, known: [], tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", map: "souk", name: "", room: "open", code: "",
-  sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, quality: "high", toggleAds: false, invertY: false, markers: true, dot: true, shake: 1,
+  sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, quality: "high", keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, shake: 1,
 };
 /** Radians turned per mouse count at sensitivity 1. */
 export const TURN = 0.0022;

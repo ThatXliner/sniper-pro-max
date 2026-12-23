@@ -77,7 +77,7 @@ vec3 spmGiFlat(vec3 p) {
   return vec3(texture(uGiR, q).x, texture(uGiG, q).x, texture(uGiB, q).x);
 }`;
 
-export type LitKind = "world" | "prop" | "actor" | "viewmodel";
+export type LitKind = "world" | "prop" | "actor" | "viewmodel" | "studio";
 interface LitOpts { grime?: boolean; cloth?: boolean; objectDetail?: { map: THREE.Texture; scale: number; gain: number; mix: number }; extraFragment?: string; uniforms?: Record<string, THREE.IUniform> }
 
 const begin = THREE.ShaderChunk.lights_fragment_begin.replace(
@@ -146,6 +146,14 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
           float spmOpen = dot( spmLocal, vec3( 0.2126, 0.7152, 0.0722 ) ) / uOpenSky;
           radiance = mix( spmLocal * 0.55, radiance, clamp( spmOpen * 1.4 - 0.15, 0.0, 1.0 ) );
         #endif`);
+    // Under the loadout lamp the map's own light would be wrong, so a key, a fill and two rims move with the camera.
+    if (kind === "studio") s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `
+        { vec3 v = normalize( vViewPosition ), k = normalize( vec3( -0.55, 0.75, 0.65 ) );
+          float key = max( 0.0, dot( normal, k ) * 0.8 + 0.2 ), fill = max( 0.0, dot( normal, normalize( vec3( 0.8, 0.1, 0.6 ) ) ) ), edge = pow( 1.0 - max( 0.0, dot( normal, v ) ), 3.0 );
+          float shine = pow( max( 0.0, dot( normal, normalize( k + v ) ) ), mix( 70.0, 8.0, roughnessFactor ) ) * mix( 0.6, 0.05, roughnessFactor );
+          outgoingLight = diffuseColor.rgb * ( vec3( 1.9, 1.7, 1.45 ) * key + vec3( 0.2, 0.3, 0.42 ) * fill + 0.1 ) + vec3( 1.6, 1.4, 1.1 ) * shine
+            + edge * ( vec3( 0.5, 0.36, 0.2 ) * max( 0.0, normal.x ) + vec3( 0.18, 0.28, 0.4 ) * max( 0.0, -normal.x ) + 0.05 ) + totalEmissiveRadiance; }
+        #include <opaque_fragment>`);
     if (o.cloth) s.fragmentShader = "#define SPM_CLOTH\n" + s.fragmentShader;
   };
   mat.customProgramCacheKey = () => JSON.stringify([kind, !!o.grime, !!o.cloth, o.objectDetail?.scale, o.objectDetail?.gain, o.extraFragment ?? ""]);

@@ -1,0 +1,32 @@
+import { beforeEach, expect, mock, test } from "bun:test";
+import * as THREE from "three";
+import { Collision } from "../src/engine/world";
+import type { Pipeline } from "../src/engine/pipeline";
+import type { Fx } from "../src/game/fx";
+import { CHARACTERS, characterOf } from "../src/game/characters";
+import type { Tool } from "../src/game/config";
+import { Player } from "../src/game/player";
+import { Kit } from "../src/world/kit";
+mock.module("../src/game/models", () => ({ loadGear: async () => ({ nade: () => new THREE.Object3D() }) }));
+const { Gadgets } = await import("../src/game/gadgets");
+
+const k = new Kit(); k.slab("cobble", -60, 60, -1, 0, -60, 60); const world = new Collision(k.soup), hand = new THREE.Vector3();
+let p: Player, went: string[] = []; beforeEach(() => { p = new Player(world); p.spawn(new THREE.Vector3(0, 0, 0), 0); went = []; });
+const carry = (tool: Tool) => { const g = new Gadgets(world, { smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, tool); g.onEvent = (e) => went.push(e); return g; };
+const wait = (g: InstanceType<typeof Gadgets>, s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) g.update(1 / 60, p, hand); };
+
+test("every power has its own character", () => { expect(new Set(CHARACTERS.map((c) => c.tool)).size).toBe(CHARACTERS.length); expect(new Set(CHARACTERS.map((c) => c.name)).size).toBe(CHARACTERS.length); });
+test("a pulse runs its time, then has to come back", () => {
+  const who = characterOf("pulse"), g = carry("pulse"); g.useTool(p); expect(went).toEqual(["pulse"]); expect(g.running).toBeGreaterThan(0); wait(g, who.lasts! + 0.05); expect(g.running).toBe(0);
+  g.useTool(p); expect(went).toEqual(["pulse", "empty"]); wait(g, who.refill + 0.1); g.useTool(p); expect(went.at(-1)).toBe("pulse");
+});
+test("a kill brings a power back sooner", () => { const who = characterOf("pulse"), g = carry("pulse"); g.useTool(p); wait(g, who.lasts!); g.reward(); wait(g, who.refill - who.perKill + 0.1); g.useTool(p); expect(went.at(-1)).toBe("pulse"); });
+test("kills keep a rush going", () => { const g = carry("rush"); g.useTool(p); wait(g, 4); g.reward(); wait(g, 1.5); expect(g.running).toBeGreaterThan(0); });
+test("an updraft lifts you about five metres, and holding jump floats you down", () => {
+  const drop = (hold: boolean) => {
+    p.spawn(new THREE.Vector3(0, 0, 0), 0); p.glider = true; const g = carry("updraft"); g.useTool(p); let top = 0, t = 0;
+    const down = new Set(hold ? ["jump"] : []), input = { down, hit: new Set(), take: () => false, axis: () => 0 };
+    for (; t < 12; t += 1 / 60) { p.update(1 / 60, input as never, 0, 1); top = Math.max(top, p.pos.y); if (t > 0.3 && p.pos.y < 0.05) break; } return { top, t };
+  };
+  const fall = drop(false), glide = drop(true); expect(fall.top).toBeGreaterThan(4); expect(fall.top).toBeLessThan(6); expect(glide.t).toBeGreaterThan(fall.t + 0.6);
+});

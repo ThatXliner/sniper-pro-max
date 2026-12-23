@@ -15,7 +15,7 @@ const RETICLE: Record<Rifle["scope"], string> = {
 };
 
 /** `veil` marks a visor glowing through smoke; it holds the visor's half-width as a share of half the screen height. */
-export interface Marker { pos: THREE.Vector3; alpha: number; veil?: number }
+export interface Marker { pos: THREE.Vector3; alpha: number; veil?: number; /** half a body's height the same way, for somebody seen through a wall */ body?: number }
 
 /** Range marks under the crosshair, placed where this round lands at each distance. Flat rifles get none. */
 function holds(r: Rifle, fov: number) {
@@ -52,7 +52,7 @@ export class Hud {
   scoreboard(on: boolean, html = "") { this.board.classList.toggle("on", on); if (on) this.set("board", this.board, html); }
   deadBy(t: string | null) { this.dead.classList.toggle("on", t !== null); if (t !== null) this.dead.innerHTML = t; }
 
-  update(s: { rifle: Rifle; ads: number; spread: number; /** null for a knife */ ammo: number | null; mag: number; stamina: number; /** share of the fuse burnt, 0 when nothing is cooking */ cook: number; reloading: number; hp: number; you: number; them: number; goal: number; clock: string; tools: { key: string; name: string; n: number; max: number; fill: number }[]; markers: Marker[]; target: string | null; cam: THREE.PerspectiveCamera; canHook: boolean; dot: boolean; chain: number }) {
+  update(s: { rifle: Rifle; ads: number; spread: number; /** null for a knife */ ammo: number | null; mag: number; stamina: number; /** share of the fuse burnt, 0 when nothing is cooking */ cook: number; reloading: number; hp: number; you: number; them: number; goal: number; clock: string; tools: { key: string; name: string; n: number; max: number; fill: number; run?: number }[]; markers: Marker[]; target: string | null; cam: THREE.PerspectiveCamera; canHook: boolean; dot: boolean; chain: number }) {
     const W = innerWidth, H = innerHeight, scoped = screen.scope;
     if (this.reticle !== s.rifle.scope) { this.reticle = s.rifle.scope; this.scope.innerHTML = `<svg viewBox="-100 -100 200 200">${RETICLE[s.rifle.scope]}<g></g></svg>`; this.last.hold = ""; }
     if (scoped > 0.5) this.set("hold", this.scope.querySelector("g")!, holds(s.rifle, s.cam.fov));
@@ -63,13 +63,13 @@ export class Hud {
     this.cook.style.opacity = s.cook > 0 ? "1" : "0"; this.cook.style.setProperty("--c", `${s.cook * 360}deg`); this.cook.classList.toggle("late", s.cook > 0.7); this.red.style.opacity = s.rifle.scope === "dot" && s.ads > 0.8 ? "1" : "0";
     this.ammo.style.setProperty("--r", String(Math.max(0, s.reloading)));
     this.ammo.classList.toggle("busy", s.reloading >= 0);
-    this.set("kit", this.kit, s.tools.map((t) => `<div class="tool ${t.n ? "" : "none"}"><kbd>${t.key}</kbd><span>${t.name}</span><u>${Array.from({ length: t.max }, (_, i) => `<i class="${i < t.n ? "on" : ""}" ${i === t.n ? `style="--f:${t.fill.toFixed(2)}"` : ""}></i>`).join("")}</u></div>`).join(""));
+    this.set("kit", this.kit, s.tools.map((t) => `<div class="tool ${t.n ? "" : "none"} ${t.run ? "lit" : ""}"><kbd>${t.key}</kbd><span>${t.name}</span><u>${Array.from({ length: t.max }, (_, i) => `<i class="${i < t.n ? "on" : ""}" ${t.run && i === 0 ? `style="--f:${Math.min(1, t.run).toFixed(2)}"` : i === t.n ? `style="--f:${t.fill.toFixed(2)}"` : ""}></i>`).join("")}</u></div>`).join(""));
     this.hp.style.opacity = s.hp < 99.5 ? "1" : "0"; (this.hp.firstChild as HTMLElement).style.scale = `${Math.max(0, s.hp / 100)} 1`;
     this.set("score", this.score, `<div class="t0"><b>${s.you}</b><i style="--p:${s.you / s.goal}"></i></div><time>${s.clock}</time><div class="t1"><i style="--p:${s.them / s.goal}"></i><b>${s.them}</b></div>`);
     (this.streak.firstChild as HTMLElement).style.scale = `${s.chain} 1`; this.streak.style.opacity = s.chain > 0 ? "1" : "0";
     this.set("name", this.name, s.target ? esc(s.target) : "");
     const v = new THREE.Vector3();
-    s.markers.forEach((m, i) => { let e = this.pool[i]; if (!e) { e = el("mk"); this.pool.push(e); this.marks.append(e); } v.copy(m.pos).project(s.cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { e.style.opacity = "0"; return; } e.style.opacity = String(m.alpha); e.classList.toggle("veil", m.veil !== undefined); if (m.veil) e.style.setProperty("--w", `${Math.max(7, m.veil * H)}px`); e.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px)`; });
+    s.markers.forEach((m, i) => { let e = this.pool[i]; if (!e) { e = el("mk"); this.pool.push(e); this.marks.append(e); } v.copy(m.pos).project(s.cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { e.style.opacity = "0"; return; } e.style.opacity = String(m.alpha); e.classList.toggle("veil", m.veil !== undefined); e.classList.toggle("body", !!m.body); if (m.body) e.style.setProperty("--w", `${Math.max(5, m.body * H)}px`); if (m.veil) e.style.setProperty("--w", `${Math.max(7, m.veil * H)}px`); e.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px)`; });
     for (let i = s.markers.length; i < this.pool.length; i++) this.pool[i]!.style.opacity = "0";
   }
 }

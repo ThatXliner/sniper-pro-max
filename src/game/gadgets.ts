@@ -4,6 +4,7 @@ import type { Pipeline } from "../engine/pipeline";
 import { LAYER, lit } from "../engine/lighting";
 import type { Fx } from "./fx";
 import type { Player } from "./player";
+import { characterOf } from "./characters";
 import { NADES, type NadeId, type Tool } from "./config";
 import { loadGear } from "./models";
 import { Smoke } from "./smoke";
@@ -19,22 +20,22 @@ function fly(world: Collision, pos: THREE.Vector3, vel: THREE.Vector3, dt: numbe
 }
 
 /** A refilling pocket: `n` charges, one back every `every` seconds. */
-export class Pocket { t = 0; n: number; constructor(readonly max: number, readonly every: number) { this.n = max; } tick(dt: number) { if (this.n >= this.max) { this.t = 0; return; } this.t += dt; if (this.t >= this.every) { this.t = 0; this.n++; } } use() { if (this.n <= 0) return false; this.n--; return true; } get fill() { return this.t / this.every; } }
+export class Pocket { t = 0; n: number; constructor(readonly max: number, readonly every: number) { this.n = max; } tick(dt: number) { if (this.n >= this.max) { this.t = 0; return; } this.t += dt; if (this.t >= this.every) { this.t = 0; this.n++; } } /** `s` seconds off the wait */ feed(s: number) { if (this.n < this.max) this.tick(s); } use() { if (this.n <= 0) return false; this.n--; return true; } get fill() { return this.t / this.every; } }
 
 export class Gadgets {
   readonly pockets: Record<NadeId, Pocket>;
   /** the grenade in your hand with its pin out */
   cooking: { kind: NadeId; t: number } | null = null;
-  tool: Pocket;
+  tool: Pocket; /** seconds left of a power that runs for a while */ running = 0;
   private cans: Can[] = []; private smoke: Smoke; private thrown = 0;
   private dots: THREE.InstancedMesh; private rope: THREE.Mesh; private claw: THREE.Mesh;
   private flying: { t: number; from: THREE.Vector3; to: THREE.Vector3 } | null = null;
   onBlast: (kind: NadeId, at: THREE.Vector3, cooked: number) => void = () => {};
-  onEvent: (e: "pin" | "throw" | "bounce" | "land" | "pop" | "shoot" | "bite" | "miss" | "blink" | "empty", at: THREE.Vector3) => void = () => {};
+  onEvent: (e: "pin" | "throw" | "bounce" | "land" | "pop" | "shoot" | "bite" | "miss" | "blink" | "pulse" | "rush" | "updraft" | "empty", at: THREE.Vector3) => void = () => {};
   /** your own throws, for telling others */ onThrow: (n: number, kind: NadeId, pos: THREE.Vector3, vel: THREE.Vector3) => void = () => {}; onBurst: (n: number, kind: NadeId, at: THREE.Vector3, cooked: number) => void = () => {};
   readonly group = new THREE.Group();
   constructor(private world: Collision, pipe: Pipeline, private fx: Fx, readonly kind: Tool) {
-    this.tool = kind === "blink" ? new Pocket(2, 5) : new Pocket(1, 3.2);
+    const who = characterOf(kind); this.tool = new Pocket(who.carry, who.refill);
     const steel = lit(new THREE.MeshStandardMaterial({ color: 0x24272b, metalness: 0.7, roughness: 0.45 }), "prop");
     this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6).translate(0, 0.5, 0), steel); this.claw = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 6), steel);
     this.rope.frustumCulled = this.claw.frustumCulled = false; this.rope.visible = this.claw.visible = false; this.group.add(this.rope, this.claw);
@@ -74,6 +75,9 @@ export class Gadgets {
       const from = p.blink(9.5); this.onEvent("blink", p.pos);
       for (let i = 0; i < 40; i++) this.fx.emit({ pos: from.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, Math.random() * 1.8, (Math.random() - 0.5) * 0.7)), vel: p.vel.clone().multiplyScalar(Math.random() * 0.5), color: 0x6fe3ff, life: 0.3 + Math.random() * 0.5, size: 0.05, glow: 4, drag: 3 });
       return from;
+    } else if (this.kind !== "none") {
+      if (this.running > 0 || !this.tool.use()) { this.onEvent("empty", p.pos); return null; }
+      this.running = characterOf(this.kind).lasts ?? 0; if (this.kind === "updraft") { p.lift(); this.fx.puff(p.pos, 0xe9e4d6, 26, 3.4, 0.5); } this.onEvent(this.kind, p.pos);
     }
     return null;
   }
@@ -84,7 +88,7 @@ export class Gadgets {
   foreignBurst(key: string, kind: NadeId, at: THREE.Vector3) { this.cans = this.cans.filter((c) => { if (c.key !== key) return true; this.group.remove(c.mesh); return false; }); if (kind === "smoke") this.cloud(at); }
   cloud(at: THREE.Vector3, age = 0) { const c = this.smoke.add(at, age); if (!age) { this.fx.puff(c, 0xe8e8ea, 24, 5, 1); this.onEvent("pop", c); } }
   update(dt: number, p: Player, hand: THREE.Vector3) {
-    for (const k of Object.values(this.pockets)) k.tick(dt); if (p.move.at !== "hook") this.tool.tick(dt);
+    for (const k of Object.values(this.pockets)) k.tick(dt); this.running = Math.max(0, this.running - dt); if (p.move.at !== "hook" && !this.running) this.tool.tick(dt);
     if (this.cooking) { this.cooking.t += dt; if (this.cooking.t >= NADES[this.cooking.kind].fuse) { const c = this.cooking; this.cooking = null; this.burst(c.kind, this.aim(p).pos, c.t); } }
     this.preview(p);
     this.cans = this.cans.filter((c) => {
@@ -111,5 +115,7 @@ export class Gadgets {
     for (let s = 0; s < 170 && i < ARC && t < n.fuse; s++) { const h = fly(this.world, pos, vel, 1 / 90); t += 1 / 90; if (h && (n.touch || ++hits > 1)) { this.dots.setMatrixAt(i++, m.compose(pos, q, new THREE.Vector3().setScalar(0.13))); break; } if (s % 6 === 5 && s > 6) this.dots.setMatrixAt(i++, m.compose(pos, q, new THREE.Vector3().setScalar(0.022 + 0.0045 * pos.distanceTo(p.pos)))); }
     this.dots.count = i; this.dots.instanceMatrix.needsUpdate = true;
   }
+  /** Kills feed your power. */
+  reward() { const who = characterOf(this.kind); if (this.kind === "rush" && this.running > 0) this.running += 1; else this.tool.feed(who.perKill); }
   canHook(p: Player) { return this.kind === "grapple" && this.tool.n > 0 && !!this.world.cast(p.eyePos(), p.dir(), HOOK_RANGE); }
 }

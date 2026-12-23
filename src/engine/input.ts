@@ -1,9 +1,5 @@
-export type Action = "forward" | "back" | "left" | "right" | "jump" | "sprint" | "slide" | "dive" | "reload" | "tool" | "smoke" | "nade" | "melee" | "primary" | "secondary" | "knife" | "swap" | "scores" | "fire" | "ads";
-const KEYS: Record<string, Action> = {
-  KeyW: "forward", ArrowUp: "forward", KeyS: "back", ArrowDown: "back", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right",
-  Space: "jump", ShiftLeft: "sprint", ShiftRight: "sprint", KeyC: "slide", ControlLeft: "slide", KeyX: "dive", KeyZ: "dive", KeyR: "reload", KeyQ: "tool", KeyE: "smoke", KeyG: "nade", KeyF: "melee", KeyV: "melee",
-  Digit1: "primary", Digit2: "secondary", Digit3: "knife", Tab: "scores",
-};
+import { keysFrom, type Action, type Keys } from "./keys";
+export type { Action } from "./keys";
 
 export class Input {
   readonly down = new Set<Action>();
@@ -12,18 +8,21 @@ export class Input {
   locked = false;
   /** Read the mouse before macOS or Windows applies its pointer curve. */
   raw = false;
-  private lockedAt = 0;
+  private lockedAt = 0; private jobs = new Map<string, Action>();
   onLock: (locked: boolean) => void = () => {};
-  constructor(private el: HTMLElement) {
+  /** Hands every key its job. */
+  setKeys(keys: Keys) { this.down.clear(); this.jobs = new Map(Object.entries(keys).flatMap(([a, codes]) => codes.map((c) => [c, a as Action] as const))); }
+  constructor(private el: HTMLElement, keys = keysFrom()) {
+    this.setKeys(keys);
     window.addEventListener("keydown", (e) => {
-      const a = KEYS[e.code];
+      const a = this.jobs.get(e.code);
       if (!a || !this.locked) return;
       e.preventDefault();
       if (!e.repeat) this.press(a);
     });
-    window.addEventListener("keyup", (e) => { const a = KEYS[e.code]; if (a) this.down.delete(a); });
-    el.addEventListener("mousedown", (e) => { if (!this.locked) { void this.lock(); return; } if (e.button === 0) this.press("fire"); if (e.button === 2) this.press("ads"); if (e.button === 1) { e.preventDefault(); this.press("tool"); } });
-    window.addEventListener("mouseup", (e) => { if (e.button === 0) this.down.delete("fire"); if (e.button === 2) this.down.delete("ads"); if (e.button === 1) this.down.delete("tool"); });
+    window.addEventListener("keyup", (e) => { const a = this.jobs.get(e.code); if (a) this.down.delete(a); });
+    el.addEventListener("mousedown", (e) => { if (!this.locked) { void this.lock(); return; } e.preventDefault(); const a = this.jobs.get(`Mouse${e.button}`); if (a) this.press(a); });
+    window.addEventListener("mouseup", (e) => { if (this.locked && e.button > 2) e.preventDefault(); const a = this.jobs.get(`Mouse${e.button}`); if (a) this.down.delete(a); });
     window.addEventListener("contextmenu", (e) => e.preventDefault());
     window.addEventListener("wheel", (e) => { if (this.locked) this.wheel += Math.sign(e.deltaY); }, { passive: true });
     window.addEventListener("mousemove", (e) => {

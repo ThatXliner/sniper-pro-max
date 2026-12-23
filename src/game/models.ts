@@ -5,7 +5,7 @@ import { partsOf, type Fitted, type NadeId } from "./config";
 
 type Mats = Record<string, THREE.MeshStandardMaterial>;
 
-function gearMaterial(name: string, kind: LitKind, paint: number, visor: number): THREE.MeshStandardMaterial {
+function gearMaterial(name: string, kind: LitKind, paint: number, visor: number, vest?: number): THREE.MeshStandardMaterial {
   const std = (color: number, roughness: number, metalness = 0, detail?: { map: THREE.Texture; scale: number; gain: number; mix: number }) => lit(new THREE.MeshStandardMaterial({ color, roughness, metalness }), kind, { objectDetail: detail });
   const grain = (scale: number, mix: number) => ({ map: surfaceMap("concrete", "diff"), scale, gain: 4.4, mix });
   const weave = (scale: number, mix: number) => ({ map: surfaceMap("cloth", "diff"), scale, gain: 6.4, mix });
@@ -20,8 +20,8 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number)
     case "lens": { const m = std(0x9fd8e6, 0.05); m.transparent = true; m.opacity = 0.1; m.depthWrite = false; return m; }
     case "cloth": return std(paint, 0.95, 0, weave(5, 0.7));
     case "sleeve": return std(0x4d5548, 0.95, 0, weave(9, 0.75));
-    case "vest": return std(new THREE.Color(paint).multiplyScalar(0.55).getHex(), 0.9, 0, weave(8, 0.6));
-    case "helmet": return std(new THREE.Color(paint).multiplyScalar(0.75).getHex(), 0.55, 0.05, grain(3, 0.5));
+    case "vest": return std(vest ?? new THREE.Color(paint).multiplyScalar(0.55).getHex(), 0.9, 0, weave(8, 0.6));
+    case "helmet": return std(vest ?? new THREE.Color(paint).multiplyScalar(0.75).getHex(), 0.55, 0.05, grain(3, 0.5));
     case "glove": return std(0x24262a, 0.78, 0, weave(14, 0.5));
     case "boot": return std(0x2a221c, 0.7, 0, grain(5, 0.6));
     case "visor": { const m = std(0x101010, 0.2); m.emissive.set(visor); m.emissiveIntensity = 5; return m; }
@@ -29,12 +29,12 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number)
   }
 }
 
-function dress(root: THREE.Object3D, kind: LitKind, paint = 0x4a4f45, visor = 0xff2d55): Mats {
+function dress(root: THREE.Object3D, kind: LitKind, paint = 0x4a4f45, visor = 0xff2d55, vest?: number): Mats {
   const mats: Mats = {};
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const n = (o.material as THREE.Material).name;
-    mats[n] ??= gearMaterial(n, kind, paint, visor);
+    mats[n] ??= gearMaterial(n, kind, paint, visor, vest);
     o.material = mats[n]!;
     o.frustumCulled = false;
     if (kind === "actor") o.layers.enable(LAYER.dynShadow);
@@ -143,4 +143,4 @@ export async function loadSoldier() {
   const src = await load("soldier"), carbine = await load("carbine");
   return { src, carbine };
 }
-export const dressActor = (o: THREE.Object3D, uniform: number, visor: number) => dress(o, "actor", uniform, visor);
+export const dressActor = (o: THREE.Object3D, uniform: number, visor: number, kind: LitKind = "actor", vest?: number) => dress(o, kind, uniform, visor, vest);

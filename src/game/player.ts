@@ -6,7 +6,9 @@ import type { Legs } from "./config";
 /** Speeds and heights are written in Roblox studs so they can be checked against Phantom Forces. An R6 character is 5 studs tall, which is 1.78 m here. */
 const STUD = 1.78 / 5;
 const G = 196.2 * STUD, JUMP = Math.sqrt(2 * G * 4 * STUD), RISE = JUMP / G, R = 0.34, STAND = 1.78, LOW = 1.0;
-const WALK = 14.5 * STUD, SPRINT = WALK * 1.4, AIM = WALK * 0.7, CROUCH = WALK * 0.55;
+/** Metres a second at a walk, before the gun's weight. */
+export const WALK = 14.5 * STUD;
+const SPRINT = WALK * 1.4, AIM = WALK * 0.7, CROUCH = WALK * 0.55;
 /** A slide needs this much of a run-up, starts at SLIDE and lets you go at walking pace. TOP is the most a chain can reach. */
 const RUNUP = WALK * 1.2, SLIDE = 34 * STUD, TOP = 44 * STUD;
 /** Carving: turn into the strafe key in the air, at least this fast (rad/s), and speed builds by CARVE m/s each second. */
@@ -15,6 +17,8 @@ const CARVE = 3, TURNING = 0.35;
 const HARD = 1.28, DRAIN = 0.3, SLIDE_COST = 0.26, DIVE_COST = 0.3, REFILL = 0.32, REST = 0.55;
 /** Pressing sprint again just after hopping out of a slide. */
 const KICK = 2.5 * STUD;
+/** An updraft clears five metres, and a glide falls this fast. */
+const LIFT = Math.sqrt(2 * G * 0.35 * 5), GLIDE = -2.4;
 const up = new THREE.Vector3(0, 1, 0);
 
 export type Move =
@@ -41,6 +45,10 @@ export class Player {
   hard = false;
   /** hard sprinting costs half as much with a knife out */
   light = false;
+  /** holding jump on the way down slows the fall */
+  glider = false;
+  /** how fast stamina comes back, as a multiple */
+  fresh = 1;
   onEvent: (e: MoveEvent, power: number) => void = () => {};
   private c = newContact();
   private crouched = false; private lastYaw = 0; private turn = 0; private carved = 0; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private stepAcc = 0; private dipV = 0;
@@ -74,7 +82,7 @@ export class Player {
       this.tapped = m.at === "ground" ? 0 : 9;
     }
     if (this.hard && (!sprint || this.stamina <= 0)) this.hard = false;
-    if (this.tireless) this.stamina = 1; else if (this.hard && this.move.at === "ground") { this.stamina = Math.max(0, this.stamina - DRAIN * (this.light ? 0.5 : 1) * dt); this.rest = REST; } else if ((this.rest -= dt) <= 0) this.stamina = Math.min(1, this.stamina + REFILL * dt);
+    if (this.tireless) this.stamina = 1; else if (this.hard && this.move.at === "ground") { this.stamina = Math.max(0, this.stamina - DRAIN * (this.light ? 0.5 : 1) * dt); this.rest = REST; } else if ((this.rest -= dt) <= 0) this.stamina = Math.min(1, this.stamina + REFILL * this.fresh * dt);
     if (inp?.take("slide")) this.lowTap(wish, mobility);
     if (inp?.take("dive")) this.dive(wish, mobility);
     const spun = Math.atan2(Math.sin(this.yaw - this.lastYaw), Math.cos(this.yaw - this.lastYaw)); this.lastYaw = this.yaw;
@@ -157,6 +165,7 @@ export class Player {
         const n = this.speed, keep = Math.min(s, Math.max(to, glide ? s : 0)); if (ahead > -0.3 * s && n > 0.1 && n < keep) { vel.x *= keep / n; vel.z *= keep / n; }
       }
       vel.y -= G * (m.flung ? 0.35 : 1) * dt;
+      if (this.glider && holdJump && vel.y < GLIDE && m.since > 0.2) vel.y += (GLIDE - vel.y) * (1 - Math.exp(-14 * dt));
       if (this.buffered > 0 && this.coyote > 0) this.jump();
       else if (this.buffered > 0 && this.tryMantle(wish)) return;
       else if (this.buffered > 0 && this.legs === "flow" && this.jumps > 0 && m.since > 0.08) { this.jumps--; this.jump(JUMP * 0.95); vel.addScaledVector(wish, 1.6); this.onEvent("double", 1); }
@@ -254,6 +263,8 @@ export class Player {
     this.move = { at: "mantle", since: 0, from: pos.clone(), to, dur: 0.17 + rise * 0.09, exit }; this.buffered = 0; this.onEvent("mantle", rise / 2); return true;
   }
 
+  /** Straight up, keeping your speed. Gravity goes easy until you land. */
+  lift() { this.vel.y = LIFT; this.crouched = this.slideNext = false; this.coyote = this.buffered = 0; this.jumps = 1; this.move = { at: "air", since: 0, dived: false, flung: true }; }
   hook(to: THREE.Vector3) { this.move = { at: "hook", since: 0, to, len: 0 }; this.vel.y = Math.max(this.vel.y, 3); this.onEvent("hook", 1); }
   releaseHook(boost: boolean) { if (this.move.at !== "hook") return; if (boost) this.vel.y = Math.max(this.vel.y, 0) + 5; this.buffered = 0; this.jumps = 1; this.move = { at: "air", since: 0.2, dived: false, flung: true }; this.onEvent("unhook", 1); }
 

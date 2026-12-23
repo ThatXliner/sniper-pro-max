@@ -13,7 +13,7 @@ class Spring { x = v(); private d = v(); constructor(private k: number, private 
 export type GunAct = { kind: "idle" } | { kind: "bolt"; t: number } | { kind: "reload"; t: number } | { kind: "draw"; t: number } | { kind: "swing"; t: number; n: number };
 
 /** What the loadout screen can look at. */
-export type Bench = Slot | "rifle" | "paint" | "knife" | "nade";
+export type Bench = Slot | "rifle" | "paint" | "recoil" | "who" | "knife" | "nade";
 /** Where a showcase camera stands: turned by yaw and pitch, `dist` metres off, with the gun `x`,`y` metres from the middle of the picture. */
 interface View { yaw: number; pitch: number; dist: number; x: number; y: number; at: THREE.Vector3 }
 
@@ -29,6 +29,8 @@ export class ViewModel {
   readonly muzzle = v(); readonly eject = v(); readonly offHand = v(); readonly laser = v();
   constructor() { this.root.add(this.holder); this.beam.frustumCulled = false; }
   async init() { this.hands = await loadHands(); this.holder.add(this.hands.right, this.hands.left, this.hands.sleeveR, this.hands.sleeveL); }
+  /** Your character's jacket, as far as you can see it. */
+  wear(cloth: number) { this.hands?.sleeveR.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; m?.color?.set(cloth).multiplyScalar(0.7); }); }
   /** Swap to a knife. The gun stays loaded underneath. */
   async wield(k: Knife) {
     this.shown = k.id; const g = await loadGear(); if (this.shown !== k.id || !this.hands) return;
@@ -70,6 +72,7 @@ export class ViewModel {
     if (!at) return { yaw: -1.18, pitch: 0.1, dist: 2.5, x: 0.53 * wide, y: 0.03, at: v(0, 0.03, mid) };
     if (at === "knife") return { yaw: 1.4, pitch: 0.12, dist: 1.15, x: 0, y: 0.05, at: v() }; if (at === "nade") return { yaw: 0.5, pitch: 0.25, dist: 0.5, x: 0, y: 0.02, at: v() };
     if (at === "rifle" || at === "paint") return { yaw: -1.42, pitch: 0.12, dist: Math.max(2.2, (0.36 - g.at.muzzle.z) * 1.9) / Math.min(1, wide * 1.05), x: 0, y: 0.13, at: v(0, 0.03, mid) };
+    if (at === "recoil") return { yaw: -1.5, pitch: 0.06, dist: Math.max(3, (0.36 - g.at.muzzle.z) * 2.7), x: 0, y: -0.52, at: v(0, 0.03, mid) }; if (at === "who") return this.look(null, wide);
     const p = this.spots()?.[at] ?? v(), [yaw, pitch, dist] = { optic: [-0.95, 0.24, 1.15], muzzle: [-1.95, 0.12, 0.95], under: [-1.2, -0.12, 1.15], mag: [-1.15, 0.02, 1.1] }[at] as [number, number, number];
     return { yaw, pitch, dist, x: 0, y: dist * 0.05, at: p };
   }
@@ -77,7 +80,7 @@ export class ViewModel {
   showcase(cam: THREE.PerspectiveCamera, t: number, dt: number, bench: Bench | null) {
     const g = this.gun, h = this.hands; if (!g || !h) return;
     for (const o of [h.left, h.right, h.sleeveL, h.sleeveR]) o.visible = false; this.beam.scale.z = 0.001;
-    this.root.visible = true; this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion);
+    this.root.visible = bench !== "who"; if (!this.root.visible) return; this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion);
     this.cam.aspect = cam.aspect; this.cam.fov = 30; this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
     if (g.bolt) { g.bolt.rotation.z = 0; g.bolt.position.set(0, 0, 0); }
     if (g.mag?.userData.base) { g.mag.position.copy(g.mag.userData.base as THREE.Vector3); g.mag.rotation.x = 0; } g.root.visible = !this.held;
@@ -85,7 +88,9 @@ export class ViewModel {
     if (bench !== this.lastBench) { Object.assign(this.spin, { x: 0, y: 0, zoom: 1 }); this.lastBench = bench; }
     const w = (this.view ??= to), k = cut ? 1 : 1 - Math.exp(-7 * dt); for (const n of ["yaw", "pitch", "dist", "x", "y"] as const) w[n] += (to[n] - w[n]) * k; w.at.lerp(to.at, k);
     const sway = bench ? 0.06 : 0.16; this.holder.rotation.set(THREE.MathUtils.clamp(w.pitch + this.spin.y, -1.3, 1.3), w.yaw + Math.sin(t * 0.35) * sway + this.spin.x, 0, "XYZ");
-    this.holder.position.set(w.x, w.y + Math.sin(t * 0.9) * 0.004 * (w.dist / 2.5), -w.dist * this.spin.zoom).sub(w.at.clone().applyEuler(this.holder.rotation)); this.holder.updateMatrix();
+    this.holder.position.set(w.x, w.y + Math.sin(t * 0.9) * 0.004 * (w.dist / 2.5), -w.dist * this.spin.zoom).sub(w.at.clone().applyEuler(this.holder.rotation));
+    // it still kicks when you try the recoil out
+    const kp = this.pos.step(dt, v()), kr = this.rot.step(dt, v()); this.holder.position.add(v(kp.z, kp.y, 0)); this.holder.rotation.z += kr.x * 0.16; this.holder.updateMatrix();
   }
 
   update(dt: number, cam: THREE.PerspectiveCamera, p: Player, r: Rifle, ads: number, act: GunAct, look: { x: number; y: number }, sprinting: boolean, hidden: boolean) {
