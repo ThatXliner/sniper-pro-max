@@ -78,6 +78,21 @@ describe("movement", () => {
     expect(low).toBeGreaterThan(6.5); expect(p.speed).toBeGreaterThan(11);
   });
   test("a strafe key without turning still dodges sideways out of a sprint jump", () => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, 0.05); i.down.delete("forward"); i.down.add("left"); run(p, i, 0.25); expect(p.vel.x).toBeLessThan(-4); });
+  const flatOut = () => { const q = sprintAt(); q.i.down.delete("sprint"); run(q.p, q.i, 0.05); q.i.tap("sprint"); run(q.p, q.i, 0.05); q.i.down.delete("sprint"); run(q.p, q.i, 0.05); q.i.tap("sprint"); run(q.p, q.i, 0.5); return q; };
+  test("double-tapping sprint runs flat out until the stamina goes, then it comes back", () => {
+    const { p, i } = flatOut(); expect(p.hard).toBe(true); expect(p.speed / STUD).toBeCloseTo(26, 0); expect(p.stamina).toBeLessThan(0.95); run(p, i, 3.5); expect(p.hard).toBe(false); expect(p.speed / STUD).toBeCloseTo(20.3, 0); run(p, i, 4); expect(p.stamina).toBe(1);
+  });
+  test("sprinting and hopping never cost stamina", () => { const { p, i } = sprintAt(); run(p, i, 2); i.tap("jump"); run(p, i, 2); expect(p.stamina).toBe(1); });
+  test("a tired slide has no push and a tired dive doesn't happen", () => {
+    const go = (stamina: number) => { const { p, i } = sprintAt(); p.stamina = stamina; i.tap("slide"); run(p, i, 0.1); return p.speed; }; expect(go(1) - go(0.05)).toBeGreaterThan(3);
+    const dive = (stamina: number) => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, 0.15); p.stamina = stamina; i.tap("dive"); let y = 0; run(p, i, 0.8, () => (y = Math.max(y, p.pos.y))); return y; }; expect(dive(1)).toBeGreaterThan(dive(0.05) + 0.3);
+  });
+  test("with stamina off nothing runs out", () => { const { p, i } = flatOut(); p.tireless = true; run(p, i, 6); expect(p.hard).toBe(true); expect(p.stamina).toBe(1); });
+  test("a super jump goes highest when pressed near the top of the jump", () => { const top = (wait: number) => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, wait); i.down.delete("jump"); i.tap("dive"); let y = 0; run(p, i, 1, () => (y = Math.max(y, p.pos.y))); return y; }; expect(top(0.17)).toBeGreaterThan(top(0.05) + 0.1); });
+  test("tapping sprint just after hopping out of a slide adds speed once", () => {
+    const hop = (tap: boolean) => { const { p, i } = sprintAt(); i.tap("slide"); run(p, i, 0.1); i.down.delete("sprint"); i.tap("jump"); run(p, i, 0.05); i.down.delete("jump"); if (tap) { i.tap("sprint"); run(p, i, 0.04); i.down.delete("sprint"); i.tap("sprint"); } run(p, i, 0.06); return p.speed; };
+    const gain = (hop(true) - hop(false)) / STUD; expect(gain).toBeGreaterThan(1.5); expect(gain).toBeLessThan(3.2);
+  });
   test("speed has a ceiling however you chain slides, dives, and hops", () => {
     let top = 0; hopping((q, i, t) => { const n = Math.round(t * 60); if (n % 14 === 0) i.tap("slide"); if (n % 23 === 0) i.tap("dive"); i.down.add("left"); q.yaw += 1.4 / 60; top = Math.max(top, q.speed); }, 12); expect(top).toBeLessThan(16);
   });
