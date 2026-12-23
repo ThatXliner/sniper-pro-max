@@ -1,12 +1,12 @@
 """Pictures of every rifle and part for the loadout screen, lit the same way, on nothing.
-Run after models.py: Blender --background --python tools/blender/icons.py"""
-import bpy, math, os, subprocess
+Run after models.py: Blender --background --python tools/blender/icons.py [-- ak47 frag ...]"""
+import bpy, math, os, subprocess, sys
 from mathutils import Quaternion, Vector
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."); OUT = os.path.join(ROOT, "public", "ui"); os.makedirs(OUT, exist_ok=True)
 COL = {"paint": (.09, .1, .09), "wood": (.2, .07, .025), "black": (.035, .036, .04), "steel": (.42, .43, .46), "rubber": (.02, .02, .02), "glass": (.02, .06, .14), "accent": (.85, .28, .05), "brass": (.75, .48, .14), "lens": (.2, .5, .6)}
-DYE = {"awp": (.075, .085, .045), "scout": (.15, .165, .18), "barrett": (.24, .185, .11), "frag": (.09, .12, .035), "kabar": (.18, .055, .02), "kukri": (.09, .025, .01)}
-RIFLES = {"intervention": "intervention", "awp": "awp", "scout": "scout", "mosin": "bolt_action_rifle_7_62", "dragunov": "dragunov", "barrett": "barrett"}
+DYE = {"awp": (.075, .085, .045), "scout": (.15, .165, .18), "barrett": (.24, .185, .11), "frag": (.09, .12, .035), "kabar": (.18, .055, .02), "kukri": (.09, .025, .01), "ak47": (.3, .125, .035), "m16": (.045, .047, .052), "ppsh": (.25, .1, .035)}
+RIFLES = {"intervention": "intervention", "awp": "awp", "scout": "scout", "mosin": "bolt_action_rifle_7_62", "dragunov": "dragunov", "barrett": "barrett", "ak47": "ak47", "m16": "m16", "ppsh": "ppsh"}
 GEAR = ["kabar", "karambit", "kukri", "frag", "impact", "stun", "suppressor", "brake", "reddot", "acog", "longscope", "bipod", "foregrip", "laser", "mosin_mag", "mosin_clip"]
 SIDE, THREEQ = Vector((-6, -.5, .9)), Vector((-5, -3.4, 2))
 
@@ -28,11 +28,11 @@ def scene(file, dye):
     sc.render.image_settings.color_mode = "RGBA"
     return sc, cam
 
-def shoot(sc, cam, objs, name, look, w=440, h=248, tall=1.0, span=None, roll=0):
+def shoot(sc, cam, objs, name, look, w=440, h=248, tall=1.0, span=None, roll=0, wide=1.0):
     """Frames just these objects and trims nothing, so every card shares one shape."""
     for o in bpy.data.objects:
         if o.type == "MESH": o.hide_render = o not in objs
-    for o in objs: o.scale.z = tall
+    for o in objs: o.scale.z = tall; o.scale.x = wide
     bpy.context.view_layer.update()
     rot = (-look).to_track_quat("-Z", "Y") @ Quaternion((0, 0, 1), math.radians(roll)); inv = rot.inverted(); p = [inv @ (o.matrix_world @ v.co) for o in objs for v in o.data.vertices]
     lo, hi = [Vector((f(v[i] for v in p) for i in range(3))) for f in (min, max)]; mid = rot @ ((lo + hi) / 2)
@@ -40,10 +40,12 @@ def shoot(sc, cam, objs, name, look, w=440, h=248, tall=1.0, span=None, roll=0):
     # lights follow the subject so a grenade is lit like a rifle
     sc.render.resolution_x, sc.render.resolution_y = w, h; png = f"/tmp/icon-{name}.png"; sc.render.filepath = png; bpy.ops.render.render(write_still=True)
     subprocess.run(["magick", png, "-quality", "86", "-define", "webp:alpha-quality=90", os.path.join(OUT, name + ".webp")], check=True); os.remove(png)
-    for o in objs: o.scale.z = 1
+    for o in objs: o.scale.z = o.scale.x = 1
 
 def family(o): return [q for q in [o, *o.children_recursive] if q.type == "MESH"]
+only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*RIFLES, *GEAR]
 for rid, file in RIFLES.items():
+    if rid not in only: continue
     sc, cam = scene(file, DYE.get(rid)); every = [o for o in bpy.data.objects if o.type == "MESH"]
     turn = lambda d: Vector((d.y, -d.x, d.z)) if rid == "mosin" else d  # scans face +X
     if rid == "mosin": every = [o for o in every if o.name.split("7_62")[-1] in ("", "_scope", "_trigger", "_bolt_a", "_bolt_b")]
@@ -52,8 +54,9 @@ for rid, file in RIFLES.items():
     if s: shoot(sc, cam, family(s), f"scope-{rid}", turn(THREEQ))
     m = bpy.data.objects.get("mag")
     span = m and max(m.dimensions.z * 1.45, m.dimensions.y) * 2.1
-    if m: [shoot(sc, cam, family(m), f"mag-{rid}{k}", THREEQ, tall=t, span=span) for k, t in (("", 1), ("-extended", 1.45), ("-quickmag", .8))]
+    if m: [shoot(sc, cam, family(m), f"mag-{rid}{k}", THREEQ, tall=t, span=span, wide=t if rid == "ppsh" else 1) for k, t in (("", 1), ("-extended", 1.2 if rid == "ppsh" else 1.45), ("-quickmag", .8))]
 for n in GEAR:
+    if n not in only: continue
     sc, cam = scene("gear", DYE.get(n)); o = bpy.data.objects[n]; o.location = (0, 0, 0); objs = [o]
     if n == "reddot": g = bpy.data.objects["reddot_glass"]; g.location = (0, 0, 0); objs.append(g)
     knife = n in ("kabar", "karambit", "kukri"); shoot(sc, cam, objs, n, SIDE if knife else THREEQ, roll=-90 if knife else 0)
