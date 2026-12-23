@@ -23,7 +23,7 @@ export class CharacterScreen {
     this.root.innerHTML = ""; const stage = h("div", "stage"), list = h("nav", "names");
     stage.onpointerdown = (e) => { this.drag = e.clientX; stage.setPointerCapture(e.pointerId); }; stage.onpointermove = (e) => { if (!stage.hasPointerCapture(e.pointerId)) return; this.game.turnCast((e.clientX - this.drag) * 0.01); this.drag = e.clientX; };
     for (const c of CHARACTERS) {
-      const b = button(c.tool === this.s.tool ? "on" : "", `<b>${c.name}</b><span>${c.power}</span>`, () => this.choose(c)); b.dataset.key = c.tool; b.setAttribute("aria-pressed", String(c.tool === this.s.tool));
+      const b = button(c.tool === this.s.tool ? "on" : "", `<b>${c.name}</b><span>${c.plain}</span>`, () => this.choose(c)); b.dataset.key = c.tool; b.setAttribute("aria-pressed", String(c.tool === this.s.tool));
       b.onpointerenter = b.onfocus = () => { this.show(c); this.game.meet(c.tool); }; list.append(b);
     }
     list.onpointerleave = () => { this.show(characterOf(this.s.tool)); this.game.meet(this.s.tool); };
