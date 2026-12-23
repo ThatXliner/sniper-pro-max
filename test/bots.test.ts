@@ -68,6 +68,13 @@ describe("a camper's spot", () => {
   test("someone killed by a grenade doesn't know where it came from", () => { const m = match("normal", nest); m.run(3); for (let i = 0; i < 8; i++) { m.run(0.6); m.squad.bots.find((x) => x.alive)?.hurt({ zone: "torso", point: nest, dir: v(0, 1, 0), damage: 999, from: m.me, weapon: NADES.frag.name, distance: 9, tags: null! }); } expect(m.squad.haunts[1].of(ME)).toBeUndefined(); });
   test("chill bots only ever throw smoke", () => { const m = match("chill", nest); m.run(3); m.farm(12); m.run(60, () => m.squad.haunts[1].sign(ME, nest)); expect(m.thrown.every((k) => k === "smoke")).toBe(true); });
 });
+test("a bot that loses you watches where you were, not where you are", () => {
+  const m = match("sharp", nest); let looked = 0, right = 0, cheated = 0; const off = (b: Bot, p: THREE.Vector3) => { const a = Math.atan2(-(p.x - b.pos.x), -(p.z - b.pos.z)) - b.yaw; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); };
+  for (let i = 0; i < 12; i++) {
+    m.me.pos.copy(nest); m.run(4); const knew = m.squad.bots.filter((b) => b.alive && b.seen), away = nest.clone().add(v(0, -60, i % 2 ? 45 : -45)); m.me.pos.copy(away); m.run(3);
+    for (const b of knew) if (b.alive && Math.hypot(b.vel.x, b.vel.z) < 0.5 && b.pos.distanceTo(nest) > 6) { looked++; if (off(b, nest) < 0.6) right++; if (off(b, away) < 0.25 && off(b, nest) > 0.6) cheated++; }
+  } expect(looked).toBeGreaterThan(3); expect(right / looked).toBeGreaterThan(0.8); expect(cheated).toBe(0);
+});
 test("never more scopes out than allowed, over a long match", () => { const m = match("sharp", nest); let most = 0; m.run(60, () => { most = Math.max(most, m.squad.bots.filter((b) => b.alive && scoped(b.held)).length); if (Math.random() < 0.05) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b, nest.clone().add(v(Math.random() * 60, 0, 0))); } }); expect(most).toBeLessThanOrEqual(SNIPERS); expect(most).toBeGreaterThan(0); });
 test("a bot that has to reload does it behind cover or on the move", () => { const m = match("normal", nest); let still = 0, busy = 0; m.run(90, () => { for (const b of m.squad.bots) if (b.alive && b.reload > 0) { busy++; if (b.brain.do === "peek") still++; } }); expect(busy).toBeGreaterThan(0); expect(still / busy).toBeLessThan(0.05); });
 for (const def of MAPS) test(`${def.id}: no bot freezes on an edge`, () => {
