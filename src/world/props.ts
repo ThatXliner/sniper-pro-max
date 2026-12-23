@@ -40,6 +40,14 @@ export const PROPS = {
   planter_pot_clay: { scale: 1.6, box: null, albedo: [0.4, 0.2, 0.1], impact: "tile" },
   classic_laptop: { box: null, albedo: [0.1, 0.1, 0.1], impact: "metal" },
   street_rat: { scale: 3, box: null, albedo: [0.05, 0.05, 0.05], impact: "cloth" },
+  // quarry
+  marble_bust_01: { box: null, albedo: [0.6, 0.58, 0.52], impact: "stone" },
+  horse_statue_01: { box: [0.05, 0.2, 0.04], albedo: [0.65, 0.65, 0.63], impact: "stone" },
+  portable_generator: { box: [0.41, 0.58, 0.28], albedo: [0.35, 0.25, 0.04], impact: "metal" },
+  hanging_industrial_lamp: { box: null, albedo: [0.3, 0.32, 0.25], impact: "metal" },
+  hand_truck: { box: null, albedo: [0.3, 0.05, 0.04], impact: "metal" },
+  old_tyre: { box: null, albedo: [0.03, 0.03, 0.03], impact: "cloth" },
+  portable_welding_cart: { box: [0.3, 1.5, 0.28], albedo: [0.1, 0.2, 0.08], impact: "metal" },
 } satisfies Record<string, PropDef>;
 
 export type PropId = keyof typeof PROPS;

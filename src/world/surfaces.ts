@@ -53,6 +53,10 @@ export const SURFACES = def({
   lampCool: { tex: "plaster", tile: 1, impact: "metal", soft: 1, emissive: 0xcfe6ff, glow: 7 },
   lampTeal: { tex: "plaster", tile: 1, impact: "metal", soft: 1, emissive: 0x3fe0d0, glow: 5 },
   lampAmber: { tex: "plaster", tile: 1, impact: "metal", soft: 1, emissive: 0xff9a3c, glow: 6 },
+  // quarry
+  marble: { tex: "marble", tile: 5, gain: 1.08, impact: "stone", soft: 0.08 },
+  marbleRaw: { tex: "marbleRaw", tile: 5.5, tint: 0xd2e2ff, gain: 1.45, impact: "stone", soft: 0.08 },
+  rubble: { tex: "rubble", tile: 3.2, tint: 0xeef0ff, gain: 1.85, impact: "sand", soft: 0.05 },
 });
 
 export type SurfaceId = keyof typeof SURFACES;

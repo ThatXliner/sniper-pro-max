@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node
 import { dirname, join } from "node:path";
 import { $ } from "bun";
 import sharp from "sharp";
+import { marble } from "./marble";
 
 const RAW = "assets-src/polyhaven";
 const HEADERS = { "User-Agent": "game-asset-fetch/1.0" };
@@ -15,6 +16,8 @@ export const SURFACES: Record<string, string> = {
   corrugated: "corrugated_iron_02", roof: "clay_roof_tiles_02", floorTile: "interior_tiles", concrete: "concrete_wall_007",
   slab: "hangar_concrete_floor", whiteTile: "long_white_tiles", panel: "blue_metal_plate", tread: "metal_plate",
   rubber: "rubber_tiles", granite: "granite_tile", profile: "box_profile_metal_sheet", cloth: "denim_fabric",
+  // quarry
+  marbleRaw: "marble_rock_02", rubble: "gravel_floor_02",
 };
 
 /** prop id -> [triangle budget ratio, texture size] */
@@ -27,8 +30,11 @@ const MODELS: Record<string, [number, number]> = {
   plastic_monobloc_chair_01: [0.4, 512], wooden_table_02: [0.6, 512], boombox: [0.5, 512], rubber_duck_toy: [0.4, 512],
   barrel_03: [0.6, 512], tool_cart: [0.4, 512], painted_wooden_bench: [0.6, 512], modular_airduct_rectangular_01: [0.6, 512],
   planter_pot_clay: [0.5, 512], classic_laptop: [0.5, 512],
+  // quarry
+  marble_bust_01: [0.4, 1024], horse_statue_01: [0.6, 1024], portable_generator: [0.35, 512], hanging_industrial_lamp: [0.4, 512],
+  hand_truck: [0.4, 512], old_tyre: [0.4, 512], portable_welding_cart: [0.4, 512],
 };
-const SKIES = ["kloofendal_38d_partly_cloudy_puresky", "qwantani_moonrise_puresky"];
+const SKIES = ["kloofendal_38d_partly_cloudy_puresky", "qwantani_moonrise_puresky", "kloofendal_48d_partly_cloudy_puresky"];
 
 async function get(url: string, dest: string) {
   if (existsSync(dest)) return;
@@ -68,12 +74,16 @@ async function model(id: string, [ratio, size]: [number, number]) {
   const dir = join(RAW, id, "gltf");
   await get(g.url, join(dir, "m.gltf"));
   for (const [rel, inc] of Object.entries<any>(g.include)) await get(inc.url, join(dir, rel));
-  await $`./node_modules/.bin/gltf-transform optimize ${join(dir, "m.gltf")} ${out} --compress meshopt --texture-compress webp --texture-size ${size} --simplify ${ratio < 1} --simplify-ratio ${ratio} --simplify-error 0.004 --join false --flatten false --instance false --palette false`.quiet();
+  // props never move, so a shape key is only a way to break instancing
+  const still = JSON.parse(readFileSync(join(dir, "m.gltf"), "utf8")); for (const m of still.meshes) { delete m.weights; for (const p of m.primitives) delete p.targets; }
+  const src = join(dir, "still.gltf"); writeFileSync(src, JSON.stringify(still));
+  await $`./node_modules/.bin/gltf-transform optimize ${src} ${out} --compress meshopt --texture-compress webp --texture-size ${size} --simplify ${ratio < 1} --simplify-ratio ${ratio} --simplify-error 0.004 --join false --flatten false --instance false --palette false`.quiet();
 }
 
 mkdirSync("public/tex", { recursive: true });
 mkdirSync("public/models", { recursive: true });
 const albedo = Object.fromEntries(await Promise.all(Object.entries(SURFACES).map(([n, id]) => surface(n, id))));
+albedo.marble = await marble();
 writeFileSync("src/world/albedo.json", JSON.stringify(albedo, null, 1));
 console.log("surfaces done");
 for (const [id, o] of Object.entries(MODELS)) {
