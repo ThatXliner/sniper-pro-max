@@ -26,6 +26,8 @@ export interface Result { won: boolean; you: number; them: number; score: Score;
 const GOAL = 75;
 /** Half-height of the view through a 1x scope. */
 const GLASS = 0.5625;
+/** How fast the picture moves under your hand while aiming, compared with hip fire. */
+const STEADY = 0.6;
 
 /** The person at the keyboard, as the bots and bullets see them. */
 class Self implements Actor {
@@ -295,8 +297,8 @@ export class Game {
     const hip = Math.tan(rad(s.view) / 2), glass = GLASS / ((this.zoomLevel ? r.zoom[1] : r.zoom[0]) * (1 + 0.12 * this.holdBreath)), speedK = THREE.MathUtils.clamp((p.vel.length() - 7.8) / 9, 0, 1);
     const tan = Math.pow(hip, 1 - e) * Math.pow(glass, e) * (1 + speedK * 0.08 * (1 - e) + this.fovKick * 0.008);
     this.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tan)); this.fovKick *= Math.exp(-9 * dt);
-    // A hand movement slides the picture the same distance at every step of zooming in.
-    const sens = TURN * s.sens * Math.pow((glass / Math.tan(rad(80) / 2)) * s.scopeSens, e); this.look.x = i.dx; this.look.y = i.dy;
+    // Aiming scales with zoom, so every scope feels alike, then slows by STEADY for finer control.
+    const sens = TURN * s.sens * Math.pow((glass / Math.tan(rad(80) / 2)) * STEADY * s.scopeSens, e); this.look.x = i.dx; this.look.y = i.dy;
     if (live) { p.yaw -= i.dx * sens; p.pitch = THREE.MathUtils.clamp(p.pitch - i.dy * sens * (s.invertY ? -1 : 1), -1.54, 1.54); }
     if (live) {
       if (i.take("tool")) { const from = this.gadgets.useTool(p); if (from) this.squad.dropDecoy(from); } p.tireless = !s.stamina; p.light = this.slot === 2;
