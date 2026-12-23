@@ -1,0 +1,10 @@
+window.stats={kills:0,see:0,frames:0,ttk:[],gap:[]};
+window.auto=(on,skill={turn:9,err:0.004,react:0.18})=>{ window.__a&&clearInterval(__a); if(!on)return; let tgt=null,seen=0,last=performance.now(),dir=1,wander=0;
+ const clr=(o,t)=>game.world.collision.clear(o,t); const V=game.player.pos.constructor;
+ window.__a=setInterval(()=>{ const g=game,p=g.player,now=performance.now(),dt=(now-last)/1000; last=now; if(g.phase!=='playing')return; const d=g.input.down; if(!g.self.alive){d.clear();return}
+  const eye=p.eyePos(); let best=null,bs=1e9; for(const b of g.squad.enemies){ if(!b.alive)continue; const h=b.head(new V()); if(!clr(eye,h))continue; const L=h.distanceTo(eye); const a=Math.atan2(-(h.x-eye.x),-(h.z-eye.z)); const off=Math.abs(Math.atan2(Math.sin(a-p.yaw),Math.cos(a-p.yaw))); const s=L*.02+off*2; if(s<bs){bs=s;best={b,h,a,L}} }
+  stats.frames++; if(best)stats.see++;
+  if(best){ if(tgt!==best.b){tgt=best.b;seen=now;} const pt=Math.atan2(best.h.y-eye.y,Math.hypot(best.h.x-eye.x,best.h.z-eye.z)); const dy=Math.atan2(Math.sin(best.a-p.yaw),Math.cos(best.a-p.yaw)); const k=1-Math.exp(-skill.turn*dt); p.yaw+=dy*k; p.pitch+=(pt-p.pitch)*k; d.add('ads'); d.delete('sprint'); d.delete('forward'); if(Math.sin(now/600)>0){d.add('left');d.delete('right')}else{d.add('right');d.delete('left')}
+    if(Math.abs(dy)<.01&&(now-seen)/1000>skill.react&&g.ads>0.95&&g.cool<=0){p.yaw+=(Math.random()-.5)*skill.err; g.input.press('fire');setTimeout(()=>g.input.release('fire'),30)} }
+  else { tgt=null; d.delete('ads'); d.delete('left');d.delete('right'); d.add('forward'); d.add('sprint'); if(now>wander){wander=now+900; let e=null,m=1e9; for(const b of g.squad.enemies)if(b.alive){const L=b.pos.distanceTo(p.pos);if(L<m){m=L;e=b}} if(e){ const path=g.nav.path(p.pos,e.pos); if(path&&path.length>1){window.__path=path;window.__i=0} } } const pa=window.__path; if(pa&&pa[window.__i]){ const q=pa[window.__i]; if(Math.hypot(q.x-p.pos.x,q.z-p.pos.z)<1)window.__i++; const a=Math.atan2(-(q.x-p.pos.x),-(q.z-p.pos.z)); p.yaw+=Math.atan2(Math.sin(a-p.yaw),Math.cos(a-p.yaw))*(1-Math.exp(-10*dt)); p.pitch*=.9 } }
+ },8) };
