@@ -443,12 +443,6 @@ def soldier():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "soldier.glb"), export_format="GLB", export_yup=True, export_apply=False, export_texcoords=False, export_skins=True, export_animations=False)
 
-def carbine():
-    """light gun the bots carry"""
-    reset(); Z = .04
-    b = [plate([(-.07, .065), (.36, .062), (.36, .02), (.14, .016), (-.07, .02)], -.019, .019, "black", .005), rod((0, .36, Z), (0, .52, Z), .009, .009, "steel", 10), rod((0, .5, Z), (0, .56, Z), .013, .013, "black", 10), plate([(-.07, .06), (-.29, .06), (-.3, -.05), (-.27, -.05), (-.19, .015), (-.07, .022)], -.015, .015, "black", .005), grip(-.045, .01, .025, .1, .026), plate([(.05, .02), (.115, .02), (.145, -.11), (.085, -.12)], -.012, .012, "steel", .003), rod((0, -.01, .09), (0, .09, .09), .018, .018, "black", 12), box((0, .04, .073), (.018, .06, .02), "black", .002)]
-    join(b, "carbine"); empty("muzzle", (0, .57, Z)); empty("fore", (0, .25, .0)); export("carbine.glb")
-
 # ---------------------------------------------------------------- gear: knives, grenades and rifle parts, each its own node in one file
 def blade(spine, edge, t, mat="steel", grind=.55):
     """spine and edge are matching (y,z) lists from guard to tip; flats run from the spine to `grind`, then taper to nothing"""
@@ -529,5 +523,5 @@ def parts():
 def gear(): reset(); knives(); grenades(); parts(); export("gear.glb")
 
 only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, hands, soldier, carbine, gear):
+for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, hands, soldier, gear):
     if not only or f.__name__ in only: f(); print("OK", f.__name__)

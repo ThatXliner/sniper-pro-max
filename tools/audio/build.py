@@ -57,9 +57,6 @@ shot("shot_wood", g("Mosin Nagant/M_26P.wav", 1.135), g("Mosin Nagant/M_21P.wav"
 shot("shot_semi", g("AR-15/D_24P.wav", .545), g("AR-15/D_32P.wav", .695), .97, .6, thump=(150, 55), tail=.4, lufs=-8)
 shot("shot_fifty", g("1917/B_16P.wav", .595), g("Arisaka/E_18P.wav", .355), .66, 1.5, thump=(105, 31), tail=.85, lufs=-5.5, dr=3)
 shot("shot_pistol", g("Walther PPQ/X_31P.wav", 1.075), g("Walther PPQ/X_39P.wav", 1.405), 1.02, .4, thump=(180, 70), tail=.28, lufs=-10, dr=1.5)
-for n, p, a, k in (("bot1", "SKS/U_19P.wav", 2.605, 1.0), ("bot2", "AR-15/D_32P.wav", .695, .94), ("bot3", "SKS/U_19P.wav", 8.015, 1.05)):
-    x = g(p, a, .8); b = drive(pk(flt(pitch(x, k), 90)), 1.8) * decay(len(pitch(x, k)), .16); out(n, wet(b, STREET, .3), -13, 80)
-x = g("Tikka/W_29P.wav", .565, 1.2); out("bot_mark", wet(drive(pk(pitch(x, .92)), 2), STREET, .6), -10, 80)
 for i, (p, a) in enumerate((("SKS/U_19P.wav", 2.605), ("Marlin 336/I_17P.wav", .595), ("Mosin Nagant/M_26P.wav", 6.095))): out(f"far{i + 1}", wet(flt(pk(g(p, a, .9)), 80, 1100), FAR, .9, .35), -20, 64)
 
 # handling
