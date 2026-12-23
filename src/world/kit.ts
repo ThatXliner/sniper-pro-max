@@ -58,6 +58,8 @@ export interface MapDef {
   /** where the title screen looks from */
   menu: { pos: V3; look: V3 };
   build(k: Kit): void;
+  /** how `water` surfaces behave: a sheltered pool unless told otherwise */
+  water?: "calm" | "rough";
 }
 
 interface BoxOpts { yaw?: number; tint?: number; solid?: boolean; bevel?: number; pitch?: number; roll?: number; cast?: boolean }

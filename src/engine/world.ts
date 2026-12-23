@@ -10,6 +10,7 @@ import { SURFACE_IDS, surfaceOf, type Surface, type SurfaceId } from "../world/s
 import { propOf, type PropId } from "../world/props";
 import { LAYER, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
+import { setWater, waterMaterial } from "./water";
 
 const texLoader = new THREE.TextureLoader();
 export const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -36,6 +37,7 @@ function surfaceMaterial(id: SurfaceId) {
   let m = materials.get(id);
   if (m) return m;
   const s: Surface = surfaceOf(id);
+  if (id === "water") { materials.set(id, (m = waterMaterial(s.tint ?? 0xffffff, s.rough ?? 0.06, surfaceMap("water", "nor")))); return m; }
   m = new THREE.MeshStandardMaterial({
     color: s.tint ?? 0xffffff, map: surfaceMap(s.tex, "diff"), normalMap: surfaceMap(s.tex, "nor"), roughnessMap: surfaceMap(s.tex, "arm"), metalnessMap: surfaceMap(s.tex, "arm"), aoMap: surfaceMap(s.tex, "arm"),
     metalness: 1, roughness: s.rough ?? 1, vertexColors: true, side: s.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
@@ -196,5 +198,6 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline)
   pipe.setLook(def.look, def.sky.sunColor);
   const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
   pipe.shadows.renderStatic(scene, bounds);
+  setWater(def);
   return { def, group, collision: new Collision(kit.soup), sun, bounds };
 }
