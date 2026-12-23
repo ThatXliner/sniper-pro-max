@@ -66,7 +66,8 @@ uniform highp sampler3D uGiB;
 uniform vec3 uGiMin;
 uniform vec3 uGiSize;
 uniform vec3 uGiDim;
-vec3 spmGiUv(vec3 p) { return ((p - uGiMin) / uGiSize * (uGiDim - 1.0) + 0.5) / uGiDim; }
+/* scenery past the baked box takes the open light above the map, or it would copy whatever the nearest edge has, often the inside of a wall */
+vec3 spmGiUv(vec3 p) { vec2 past = max(uGiMin.xz - p.xz, p.xz - uGiMin.xz - uGiSize.xz); p.y += max(0.0, max(past.x, past.y)) * 4.0; return ((p - uGiMin) / uGiSize * (uGiDim - 1.0) + 0.5) / uGiDim; }
 vec3 spmGi(vec3 p, vec3 n) {
   vec3 q = spmGiUv(p);
   vec4 b = vec4(1.0, n);
