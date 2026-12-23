@@ -1,6 +1,7 @@
 import { at as file } from "./files";
 import * as THREE from "three";
 import cues from "./cues.json";
+import { forget, keep, kept, level, type Own, type Slot } from "./own";
 
 const STREAMED = /^(music|amb)_/;
 const groups = new Map<string, string[]>();
@@ -14,7 +15,10 @@ export class Audio {
   private master!: GainNode; private world!: GainNode; private ui!: GainNode; private musicBus!: GainNode; private bedBus!: GainNode; private duck!: BiquadFilterNode; private under!: GainNode; tap: MediaStreamAudioDestinationNode | null = null;
   private last = new Map<string, number>(); private voices = 0; private tails = new Map<string, GainNode>();
   private track: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null; private bed: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null;
+  /** sounds this player picked to hear instead of ours */ readonly own = new Map<Slot, Own>();
   private vol = 0.8; private music = 0.45; private wanted: { music?: string; bed?: string } = {};
+
+  constructor() { void kept().then((all) => all.forEach(([slot, o]) => this.own.set(slot, o))).catch((e) => console.warn("own sounds", e)); }
 
   async start() {
     if (this.ctx) { void this.ctx.resume(); return; }
@@ -37,15 +41,17 @@ export class Audio {
   /** Pulls the world down for a moment, so what comes next stands clear of the gunshot. */
   dip(delay: number, to: number) { const c = this.ctx; if (!c) return; const g = this.under.gain, t = c.currentTime + delay; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, 0.012); g.setTargetAtTime(1, t + 0.16, 0.14); }
 
-  /** The answer to landing a hit. Only the headshot's note climbs with a streak, so its click and crunch are a cue of their own. */
-  hit(cue: "mark" | "kill" | "ding", delay = 0, rate = 1) { if (cue === "ding") this.play("crunch", { bus: "ui", delay, vary: 0.02 }); this.play(cue, { bus: "ui", delay, rate, vary: cue === "ding" ? 0 : 0.02 }); }
+  async adopt(slot: Slot, f: File) { this.own.set(slot, await keep(slot, f)); }
+  async disown(slot: Slot) { await forget(slot); this.own.delete(slot); }
+  /** The answer to landing a hit: the player's own sound if they picked one, or ours. Only our headshot note climbs with a streak. */
+  hit(slot: Slot, delay = 0, rate = 1) { const mine = this.own.has(slot); if (slot === "ding" && !mine) this.play("crunch", { bus: "ui", delay, vary: 0.02 }); this.play(slot, { bus: "ui", delay, rate: mine ? 1 : rate, vary: mine || slot === "ding" ? 0 : 0.02 }); }
 
   play(cue: string, o: PlayOpts = {}) {
     const c = this.ctx, list = groups.get(cue); if (!c || !list || c.state !== "running" || this.voices > 56) return;
     let pick = list[Math.floor(Math.random() * list.length)]!; if (list.length > 1 && this.last.get(cue) === list.indexOf(pick)) pick = list[(list.indexOf(pick) + 1) % list.length]!; this.last.set(cue, list.indexOf(pick));
-    const b = this.buf.get(pick); if (!b) return;
+    const mine = this.own.get(cue as Slot), b = mine?.buffer ?? this.buf.get(pick); if (!b) return;
     const s = c.createBufferSource(); s.buffer = b; const v = o.vary ?? 0.04; s.playbackRate.value = (o.rate ?? 1) * (1 + (Math.random() - 0.5) * 2 * v);
-    const g = c.createGain(); g.gain.value = o.gain ?? 1; let head: AudioNode = s;
+    const g = c.createGain(); g.gain.value = (o.gain ?? 1) * (mine ? level(mine, cue as Slot) : 1); let head: AudioNode = s;
     if (o.muffle) { const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 9000 * Math.pow(0.07, o.muffle); head.connect(f); head = f; }
     if (o.over) { this.tails.get(o.over)?.gain.setTargetAtTime(0, c.currentTime, 0.03); this.tails.set(o.over, g); }
     head.connect(g); let tail: AudioNode = g;

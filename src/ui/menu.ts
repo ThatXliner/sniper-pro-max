@@ -1,4 +1,5 @@
 import { at as file } from "../engine/files";
+import { SLOTS } from "../engine/own";
 import { ACTIONS, bind, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
 import { DIFFICULTY, rifleOf, SENS, TURN, saveSettings, type Settings } from "../game/config";
@@ -99,7 +100,17 @@ export class Menu {
     const s = this.s, g = this.game, d = h("section", "sheet", "<h2>Settings</h2>"), vol = () => g.audio.setVolume(s.volume, s.music), pct = (v: number) => `${Math.round(v * 100)}%`;
     d.append(this.slider("Mouse sensitivity", Math.log(s.sens), Math.log(SENS.min), Math.log(SENS.max), 0.005, (v) => (s.sens = +Math.exp(v).toPrecision(3)), (v) => `${Math.exp(v).toFixed(2)}, ${((TURN * Math.exp(v) * 180) / Math.PI).toFixed(3)}° per count`), this.matchTurn(), this.slider("Speed while aiming", s.scopeSens, 0.1, 2, 0.02, (v) => (s.scopeSens = v), pct), this.slider("Field of view", s.view, 60, 110, 1, (v) => (s.view = v), (v) => `${v}°`), this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.slider("Camera shake", s.shake, 0, 1.5, 0.05, (v) => (s.shake = v), pct),
       this.choice("Graphics", [{ v: "high", label: "High", note: "Everything on." }, { v: "medium", label: "Medium", note: "Slightly softer picture, thinner haze." }, { v: "low", label: "Low", note: "For laptops on battery." }], s.quality, (v) => { s.quality = v; g.pipe.setQuality(v); if (g.world) g.pipe.shadows.renderStatic(g.scene, g.world.bounds); }),
-      this.toggle("Mark enemies I can see", s.markers, (v) => (s.markers = v)), this.toggle("Centre dot when not scoped", s.dot, (v) => (s.dot = v)), this.toggle("Stamina for hard sprints, slides and dives", s.stamina, (v) => (s.stamina = v)), this.toggle("Right click toggles the scope", s.toggleAds, (v) => (s.toggleAds = v)), this.toggle("Raw mouse, ignoring the system pointer speed", s.rawMouse, (v) => { s.rawMouse = v; g.input.raw = v; }), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)));
+      this.toggle("Mark enemies I can see", s.markers, (v) => (s.markers = v)), this.toggle("Centre dot when not scoped", s.dot, (v) => (s.dot = v)), this.toggle("Stamina for hard sprints, slides and dives", s.stamina, (v) => (s.stamina = v)), this.toggle("Right click toggles the scope", s.toggleAds, (v) => (s.toggleAds = v)), this.toggle("Raw mouse, ignoring the system pointer speed", s.rawMouse, (v) => { s.rawMouse = v; g.input.raw = v; }), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)), this.sounds());
+    return d;
+  }
+  private sounds() {
+    const a = this.game.audio, d = h("div", "own", "<h3>Your own sounds</h3>"), say = h("p", "", "Pick a file from your computer to hear it in place of ours. It stays in this browser, and nobody else hears it."); d.append(say);
+    for (const { slot, label } of SLOTS) {
+      const mine = a.own.get(slot), row = h("div", "", `<span>${label}</span>`), name = h("small"), pick = document.createElement("input"); name.textContent = mine?.name ?? "Ours"; pick.type = "file"; pick.accept = "audio/*"; pick.hidden = true; pick.dataset.slot = slot;
+      const hear = async () => { await a.start(); a.hit(slot); }, attempt = async (f: () => Promise<void>) => { try { await f(); this.render(); return true; } catch (e) { say.textContent = (e as Error).message; return false; } };
+      pick.onchange = async () => { const f = pick.files?.[0]; if (f && await attempt(() => a.adopt(slot, f))) void hear(); };
+      row.append(name, button("link", "Play", () => void hear()), button("link", mine ? "Change" : "Choose", () => pick.click()), pick); if (mine) row.append(button("link", "Use ours", () => void attempt(() => a.disown(slot)))); d.append(row);
+    }
     return d;
   }
   /** Copies the feel of another game: the distance that turns you once there turns you once here. */

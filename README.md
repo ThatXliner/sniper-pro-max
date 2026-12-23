@@ -31,6 +31,7 @@ Use Chrome or another browser with WebGL 2.
 | Live games: messages and round length | `src/net/protocol.ts` |
 | Live games: what your screen does with them | `src/net/live.ts` |
 | Sounds | `tools/audio/build.py` |
+| Sounds players pick for themselves | `src/engine/own.ts` |
 
 ## How live games work
 
