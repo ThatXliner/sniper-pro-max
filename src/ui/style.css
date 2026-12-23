@@ -38,6 +38,7 @@ kbd { font: 700 .82em/1 Archivo; border: 1.5px solid currentColor; border-radius
 .paints { display: flex; gap: 8px; align-items: center; margin-top: 4px; } .paints button:not(.link) { width: 21px; height: 21px; border-radius: 50%; border: 1.5px solid #0006; transition: scale .15s; } .paints button:not(.link):hover { scale: 1.15; } .paints .on { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--bone); } .paints .link { margin-left: auto; font-size: 13px; white-space: nowrap; }
 .edit { justify-self: start; font-size: 17px; font-weight: 750; border-bottom: 2px solid var(--bone); padding-bottom: 2px; transition: color .15s, border-color .15s; } .edit:hover { color: var(--gold); border-color: var(--gold); }
 .kit-row { display: flex; flex-wrap: wrap; gap: 16px clamp(24px, 3vw, 52px); padding-right: 190px; }
+.menu:not([data-phase="paused"]) .kit-row > :first-child { flex-basis: 100%; } .menu:not([data-phase="paused"]) .kit-row > :first-child p { max-width: none; min-height: 0; }
 .choice { border: 0; padding: 0; min-width: 0; } .choice legend { padding: 0; font-size: 13px; color: var(--dim); margin-bottom: 3px; }
 .opts { display: flex; gap: 15px; } .opts button { font-size: 18px; font-weight: 700; color: #f6eee078; padding: 3px 0; border-bottom: 2px solid transparent; transition: color .15s; white-space: nowrap; } .opts button:hover { color: var(--bone); } .opts .on { color: var(--bone); border-color: var(--bone); }
 .choice p { font-size: 13px; color: var(--dim); margin-top: 5px; max-width: 25ch; min-height: 2.8em; text-wrap: balance; }
