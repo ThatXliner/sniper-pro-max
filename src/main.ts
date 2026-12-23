@@ -1,0 +1,27 @@
+import { loadSettings } from "./game/config";
+import { Game } from "./game/game";
+import { Menu } from "./ui/menu";
+import { MAPS } from "./world/build";
+
+const ui = document.querySelector("#ui")!, settings = loadSettings();
+if (!MAPS.some((m) => m.id === settings.map)) settings.map = MAPS[0]!.id;
+const game = new Game(document.querySelector("#view")!, settings);
+game.audio.setVolume(settings.volume, settings.music);
+const menu = new Menu(game, settings);
+ui.append(game.hud.root, menu.root);
+game.onPhase = (p, r) => menu.show(p, r);
+
+try {
+  await game.load(settings.map);
+  game.audio.playMusic("music_menu");
+  menu.show("menu");
+  addEventListener("pointerdown", () => void game.audio.start(), { once: true });
+  let last = performance.now();
+  const loop = (t: number) => { const dt = (t - last) / 1000; last = t; game.frame(dt); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector("#boot")!.classList.add("out")));
+  Object.assign(window, { game, menu, ready: true });
+} catch (e) {
+  document.querySelector("#boot span")!.textContent = `Could not start: ${(e as Error).message}. This needs a browser with WebGL 2.`;
+  throw e;
+}

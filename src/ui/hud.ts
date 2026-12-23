@@ -1,0 +1,63 @@
+import * as THREE from "three";
+import { screen } from "../engine/pipeline";
+import type { Rifle } from "../game/config";
+import type { Award } from "../game/score";
+
+const el = (cls: string, html = "", tag = "div") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+const RETICLE: Record<Rifle["scope"], string> = {
+  mildot: `<path d="M-100 0H-16M16 0H100M0 -100V-16M0 16V100"/><path class="thick" d="M-100 0H-46M46 0H100M0 46V100"/>${[-38, -31, -24, 24, 31, 38].map((x) => `<circle cx="${x}" cy="0" r=".7"/><circle cx="0" cy="${x}" r=".7"/>`).join("")}<circle class="dot" r=".62"/>`,
+  duplex: `<path d="M-100 0H100M0 -100V100"/><path class="thick" d="M-100 0H-40M40 0H100M0 40V100"/>`,
+  chevron: `<path class="hot" d="M-4.6 5.4L0 0L4.6 5.4"/><path d="M-100 0H-18M18 0H100M0 18V100"/><path d="M-3.4 12H3.4M-2.4 18H2.4M-1.6 24H1.6"/>`,
+  post: `<path class="post" d="M-1.5 100V3L0 0L1.5 3V100"/><path class="thick" d="M-100 0H-15M15 0H100"/>`,
+  none: "",
+};
+
+/** `veil` marks a visor glowing through smoke; it holds the visor's half-width as a share of half the screen height. */
+export interface Marker { pos: THREE.Vector3; alpha: number; veil?: number }
+
+export class Hud {
+  readonly root = el("hud");
+  private feed = el("feed"); private pops = el("pops"); private multi = el("multi"); private runEl = el("run"); private cross = el("cross", "<i></i><i></i><i></i><i></i><b></b>"); private hit = el("hit", "<i></i><i></i><i></i><i></i>");
+  private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>");
+  private pool: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
+  constructor() { this.root.append(this.marks, this.scope, this.cross, this.hit, this.arcs, this.name, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.hint, this.dead, this.board); }
+  private set(k: string, e: HTMLElement, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
+  private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
+  reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
+
+  hitmark(head: boolean, kill: boolean) { this.hit.className = `hit ${head ? "head" : ""} ${kill ? "kill" : ""}`; this.replay(this.hit, "go"); }
+  awards(a: Award[]) {
+    a.forEach((x, i) => { const p = el(`pop ${x.big ? "big" : ""}`, `<span>${esc(x.text)}</span><em>+${x.points}</em>`); p.style.animationDelay = `${i * 55}ms`; this.pops.append(p); setTimeout(() => p.remove(), 1900 + i * 55); });
+    while (this.pops.children.length > 7) this.pops.firstChild!.remove();
+  }
+  multikill(level: number, name: string) { this.multi.innerHTML = `<span data-l="${Math.min(6, level)}">${[...name].map((c, i) => `<b style="animation-delay:${i * 13}ms">${c === " " ? "&nbsp;" : esc(c)}</b>`).join("")}</span>`; this.replay(this.multi, "go"); }
+  runText(t: string) { this.runEl.textContent = t; this.replay(this.runEl, "go"); }
+  kill(a: { name: string; team: number; you?: boolean }, b: { name: string; team: number; you?: boolean }, gun: string, head: boolean) {
+    const n = (p: typeof a) => `<span class="t${p.team} ${p.you ? "you" : ""}">${esc(p.name)}</span>`, r = el(`row ${a.you || b.you ? "mine" : ""}`, `${n(a)}<i>${esc(gun)}${head ? '<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.4"/><path d="M6 0V4M6 8V12M0 6H4M8 6H12"/></svg>' : ""}</i>${n(b)}`);
+    this.feed.append(r); setTimeout(() => r.classList.add("out"), 4600); setTimeout(() => r.remove(), 5000); while (this.feed.children.length > 6) this.feed.firstChild!.remove();
+  }
+  hurtFrom(angle: number) { const a = el("arc"); a.style.rotate = `${angle}rad`; this.arcs.append(a); setTimeout(() => a.remove(), 900); }
+  tip(lines: string[]) { this.hint.innerHTML = lines.map((l, i) => `<p style="animation-delay:${i * 90}ms">${l}</p>`).join(""); }
+  scoreboard(on: boolean, html = "") { this.board.classList.toggle("on", on); if (on) this.set("board", this.board, html); }
+  deadBy(t: string | null) { this.dead.classList.toggle("on", t !== null); if (t !== null) this.dead.innerHTML = t; }
+
+  update(s: { rifle: Rifle; ads: number; spread: number; ammo: number; mag: number; reloading: number; hp: number; you: number; them: number; goal: number; clock: string; tools: { key: string; name: string; n: number; max: number; fill: number }[]; markers: Marker[]; target: string | null; cam: THREE.PerspectiveCamera; canHook: boolean; dot: boolean; chain: number }) {
+    const W = innerWidth, H = innerHeight, scoped = screen.scope;
+    if (this.reticle !== s.rifle.scope) { this.reticle = s.rifle.scope; this.scope.innerHTML = `<svg viewBox="-100 -100 200 200">${RETICLE[s.rifle.scope]}</svg>`; }
+    this.scope.style.opacity = String(scoped > 0.6 ? (scoped - 0.6) / 0.4 : 0); this.scope.style.transform = `translate(${screen.scopeX * H}px, ${-screen.scopeY * H}px)`;
+    this.cross.style.opacity = String(Math.max(0, 1 - s.ads * 2.2)); this.cross.style.setProperty("--s", `${Math.min(46, 5 + s.spread * (H / s.cam.fov) * 0.55)}px`); this.cross.classList.toggle("hook", s.canHook); this.cross.classList.toggle("nodot", !s.dot);
+    this.set("ammo", this.ammo, `<b class="${s.ammo <= s.mag * 0.25 ? "low" : ""}">${s.reloading >= 0 ? "–" : s.ammo}</b><span>${esc(s.rifle.name)}</span>`);
+    this.ammo.style.setProperty("--r", String(Math.max(0, s.reloading)));
+    this.ammo.classList.toggle("busy", s.reloading >= 0);
+    this.set("kit", this.kit, s.tools.map((t) => `<div class="tool ${t.n ? "" : "none"}"><kbd>${t.key}</kbd><span>${t.name}</span><u>${Array.from({ length: t.max }, (_, i) => `<i class="${i < t.n ? "on" : ""}" ${i === t.n ? `style="--f:${t.fill.toFixed(2)}"` : ""}></i>`).join("")}</u></div>`).join(""));
+    this.hp.style.opacity = s.hp < 99.5 ? "1" : "0"; (this.hp.firstChild as HTMLElement).style.scale = `${Math.max(0, s.hp / 100)} 1`;
+    this.set("score", this.score, `<div class="t0"><b>${s.you}</b><i style="--p:${s.you / s.goal}"></i></div><time>${s.clock}</time><div class="t1"><i style="--p:${s.them / s.goal}"></i><b>${s.them}</b></div>`);
+    (this.streak.firstChild as HTMLElement).style.scale = `${s.chain} 1`; this.streak.style.opacity = s.chain > 0 ? "1" : "0";
+    this.set("name", this.name, s.target ? esc(s.target) : "");
+    const v = new THREE.Vector3();
+    s.markers.forEach((m, i) => { let e = this.pool[i]; if (!e) { e = el("mk"); this.pool.push(e); this.marks.append(e); } v.copy(m.pos).project(s.cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { e.style.opacity = "0"; return; } e.style.opacity = String(m.alpha); e.classList.toggle("veil", m.veil !== undefined); if (m.veil) e.style.setProperty("--w", `${Math.max(7, m.veil * H)}px`); e.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px)`; });
+    for (let i = s.markers.length; i < this.pool.length; i++) this.pool[i]!.style.opacity = "0";
+  }
+}
