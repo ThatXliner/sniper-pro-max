@@ -135,4 +135,21 @@ def raw(name, x, lufs, br):
 raw("amb_souk", bed("souk", 28, .5, 2600, 9, 3), -30, 80)
 hum = sum(np.sin(2 * np.pi * f * np.arange(28 * SR) / SR + p) * a for f, a, p in ((50, .5, 0), (100, .3, 1), (150, .12, 2), (299.9, .04, 0)))[:, None].repeat(2, 1); raw("amb_annex", bed("annex", 28, .25, 700, 5, 8) + hum * .05, -31, 80)
 for n, f in (("music_souk", "Ibn Al-Noor"), ("music_menu", "Desert City"), ("music_annex", "Mesmerize")): raw(n, fade(load(SRC + f"music/{f}.mp3"), .02, 2), -20, 96)
+
+# knives, grenades and the suppressor. Added last so the noise every earlier cue is built from stays the same.
+GEAR = SRC + "gear/"; T2 = lambda L: np.arange(int(L * SR)) / SR
+boom, deb = load(GEAR + "m67.mp3"), load(GEAR + "debris.mp3", .09, 2.6)
+rubble = mix(2.4, *[(pk(load(f"{BFH}bfh1_{f}.ogg"))[:int(.6 * SR)], .22 + i * .19, .5 - i * .06) for i, f in enumerate(("rock_falling_02", "rock_breaking_02", "rock_hit_01", "rock_breaking_01", "rock_breaking_03"))])
+out("blast", wet(mix(2.6, (drive(pk(boom), 2.4), 0, .8), (drive(sub(95, 24, 1.2, .3), 3), 0, 1.1), (pk(noise(.03, 1500, 12000)), 0, .55), (flt(pk(deb), None, 5200) * decay(len(deb), .5), .01, .55), (rubble, 0, .35)), STREET, .8), -5, o=.5)
+out("blast_far", wet(mix(1.6, (flt(pk(boom), None, 900), 0, .8), (sub(80, 28, 1.0, .3), 0, .8)), FAR, 1.0, .5), -13, 80, o=.4)
+out("stun", wet(mix(1.4, (drive(pk(pitch(boom, 1.5)), 2.5), 0, .9), (pk(noise(.05, 2500, 15000)) * decay(int(.05 * SR), .015), 0, .8), (sub(160, 50, .4, .1), 0, .5)), STREET, .5), -7, o=.3)
+t = T2(3.2); out("ringing", ((np.sin(2 * np.pi * 3150 * t) + .5 * np.sin(2 * np.pi * 3171 * t)) * np.interp(t, [0, .05, 1.2, 3.2], [0, 1, .5, 0]))[:, None].repeat(2, 1), -24, 64, o=.8)
+out("pin", wet(mix(.4, (flt(pitch(pk(S(ar, 1.19, .1)), 1.5), 1500), 0, .6), (bell(3300, .3, .05, ((1, 1), (1.7, .6), (2.9, .3))), .07, .35), (flt(pitch(pk(S(ar, 1.26, .15)), 1.35), 900), .12, .5)), room, .08), -21, 64)
+for i, f in enumerate(("metal_hit_02", "metal_hit_05")): out(f"nade_bounce{i + 1}", mix(.4, (flt(pitch(pk(load(f"{BFH}bfh1_{f}.ogg"))[:int(.3 * SR)], 1.15), 300, 7000), 0, .6), (sub(260, 120, .06, .02), 0, .5)), -22, 64)
+sl, stb, uns = load(GEAR + "slash.mp3", .05), load(GEAR + "stab.mp3", .2), load(GEAR + "unsheathe.mp3", .02, .6)
+for i, (s, k) in enumerate(((4, 1.15), (7, 1.0), (9, 1.25))): out(f"knife_swing{i + 1}", mix(.35, (flt(pitch(sw(s), k), 500, 9000), 0, .9), (noise(.16, 2500, 9000) * np.interp(T2(.16), [0, .06, .16], [0, 1, 0])[:, None] * .12, .01, 1)), -20, 64, o=.08)
+out("knife_hit1", mix(.6, (pk(sl), 0, .8), (pk(stb), 0, .6), (drive(sub(170, 60, .14, .045), 2), .02, .7)), -11, 80); out("knife_hit2", mix(.6, (pitch(pk(stb), .92), 0, .9), (pitch(pk(sl), 1.12), .015, .6), (drive(sub(150, 55, .14, .045), 2), .02, .7)), -11, 80)
+out("knife_draw", mix(.5, (flt(pk(uns), 500), 0, .8), (flt(pk(sw(9)), None, 2500), 0, .25)), -23, 64)
+q = g("Savage 10 .300 Blackout/T_17P.wav", .855); q = flt(pk(pitch(q, .95)), 60, 2100) * decay(len(pitch(q, .95)), .06)
+out("shot_quiet", wet(mix(.8, (drive(q, 2), 0, .8), (sub(150, 60, .16, .05), 0, .6), (noise(.12, 900, 5200) * decay(int(.12 * SR), .03), .004, .16), (pk(a) * .5, .015, .35)), room, .2), -13.5, 96)
 json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]

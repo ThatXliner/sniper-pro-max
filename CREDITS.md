@@ -10,13 +10,13 @@ Kevin MacLeod (https://incompetech.com), [CC BY 4.0](https://creativecommons.org
 ## Sound, all CC0
 - [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library): every gunshot
 - OpenGameArt packs: 75 CC0 breaking/falling/hit SFX, Equipment clicks II and III, Fantozzi's footsteps, Glass break, Gun reload sounds, Swishes sound pack, Wind whoosh loop, Kenney's Interface sounds
-- Freesound: Wdomino (517118 and siblings, footsteps), Eipeiknip (210102, brass on concrete), GryffDavid (318964, shell casings), Shamewap (389681, cloth)
+- Freesound: Wdomino (517118 and siblings, footsteps), Eipeiknip (210102, brass on concrete), GryffDavid (318964, shell casings), Shamewap (389681, cloth), qubodup (67469, M67 grenade), FxKid2 (367622, debris), SypherZent (420674, cut), minituffy (385966, stab), Harrisando (466216, unsheathing)
 
 ## Textures, props, skies, and the bolt-action rifle and pistol scans
 [Poly Haven](https://polyhaven.com), CC0. The full list is in `tools/fetch-assets.ts`.
 
 ## Made for this game
-The Intervention, AWP, Scout, Dragunov and Barrett, the carbine, gloves and soldiers (`tools/blender/models.py`), both maps, and the sound mixes (`tools/audio/build.py`).
+The Intervention, AWP, Scout, Dragunov and Barrett, the knives, grenades and attachments, the carbine, gloves and soldiers (`tools/blender/models.py`), both maps, and the sound mixes (`tools/audio/build.py`).
 
 ## Type
 Archivo by Omnibus-Type, SIL Open Font License 1.1.
