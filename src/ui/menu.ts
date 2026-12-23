@@ -65,7 +65,7 @@ export class Menu {
   private kit() {
     const s = this.s, k = h("section", "kit-row");
     if (this.phase !== "paused") k.append(this.choice("Map", MAPS.map((m) => ({ v: m.id, label: m.name, note: m.blurb })), s.map, (v) => { s.map = v; }), this.choice("Match", [{ v: "skirmish", label: "First to 75", note: "Your six against their eight." }, { v: "endless", label: "Endless", note: "No score limit. Stay as long as you like." }], s.mode, (v) => { s.mode = v; }), this.choice("Bots", (["chill", "normal", "sharp"] as const).map((d) => ({ v: d, label: d[0]!.toUpperCase() + d.slice(1), note: DIFFICULTY[d].blurb })), s.difficulty, (v) => { s.difficulty = v; }));
-    k.append(this.choice("Legs", [{ v: "classic", label: "Classic", note: "Sprint, slide, dive, climb." }, { v: "flow", label: "Flow", note: "Adds wall running and a double jump." }], s.legs, (v) => { s.legs = v; }));
+    k.append(this.choice("Legs", [{ v: "classic", label: "Classic", note: "Sprint, slide, dive, hop, climb." }, { v: "flow", label: "Flow", note: "Adds wall running and a double jump." }], s.legs, (v) => { s.legs = v; }));
     if (this.phase !== "paused") k.append(this.choice("On Q", [{ v: "grapple", label: "Grapple", note: "Hook anything within 48 metres." }, { v: "blink", label: "Blink", note: "Shift 9 metres. They keep shooting where you were." }, { v: "none", label: "Nothing", note: "Just you and the rifle." }], s.tool, (v) => { s.tool = v; }));
     return k;
   }
@@ -76,7 +76,7 @@ export class Menu {
       this.toggle("Mark enemies I can see", s.markers, (v) => (s.markers = v)), this.toggle("Centre dot when not scoped", s.dot, (v) => (s.dot = v)), this.toggle("Right click toggles the scope", s.toggleAds, (v) => (s.toggleAds = v)), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)));
     return d;
   }
-  private controls() { const d = h("section", "sheet", "<h2>Controls</h2>"); d.append(h("div", "keys", [["WASD", "move"], ["Shift", "sprint, hold breath when scoped"], ["Space", "jump, climb ledges"], ["C", "slide, crouch, dive in the air"], ["Right click", "scope"], ["Wheel", "zoom when scoped, otherwise swap gun"], ["R", "reload"], ["1 2", "rifle, pistol"], ["Q", "grapple or blink"], ["G", "smoke"], ["Tab", "scores"]].map(([k, v]) => `<div><kbd>${k}</kbd>${v}</div>`).join(""))); return d; }
+  private controls() { const d = h("section", "sheet", "<h2>Controls</h2>"); d.append(h("div", "keys", [["WASD", "move"], ["Shift", "sprint, hold breath when scoped"], ["Space", "jump, climb ledges, hold to keep hopping"], ["C", "slide, crouch, dive in the air"], ["Right click", "scope"], ["Wheel", "zoom when scoped, otherwise swap gun"], ["R", "reload"], ["1 2", "rifle, pistol"], ["Q", "grapple or blink"], ["G", "smoke"], ["Tab", "scores"]].map(([k, v]) => `<div><kbd>${k}</kbd>${v}</div>`).join(""))); return d; }
   private report(r: Result) {
     const s = r.score, d = h("section", "report", `<h1>${r.won ? "You won" : "They won"}</h1><p class="line">${r.you} to ${r.them} in ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, "0")}</p>`);
     d.append(h("dl", "", [["Kills", s.kills], ["Headshots", s.kills ? `${s.heads} (${Math.round((s.heads / s.kills) * 100)}%)` : 0], ["Deaths", s.deaths], ["Accuracy", `${Math.round(s.accuracy * 100)}%`], ["Longest", `${Math.round(s.longest)} m`], ["Best run", s.best], ["Points", s.points.toLocaleString("en")]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(""))); return d;

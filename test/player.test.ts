@@ -40,6 +40,19 @@ describe("movement", () => {
     const go = (legs: "classic" | "flow") => { const p = at(2.6, 0, -14), i = pad(); p.legs = legs; let ran = false; i.down.add("forward").add("sprint").add("right"); run(p, i, 0.4); i.tap("jump"); run(p, i, 1.0, () => (ran ||= p.move.at === "wall")); return ran; };
     expect(go("classic")).toBe(false); expect(go("flow")).toBe(true);
   });
+  const hopping = (each: (p: Player, i: Pad, t: number) => void, seconds = 4) => { const p = at(0, 0, 50), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.6); i.tap("slide"); run(p, i, 0.1); i.down.delete("slide"); i.tap("jump"); let t = 0; run(p, i, seconds, () => each(p, i, (t += 1 / 60))); return p; };
+  test("holding jump chains hops without losing the slide's speed", () => {
+    let landings = 0; const p = hopping((q) => { q.onEvent = (e) => { if (e === "land") landings++; }; });
+    expect(landings).toBeGreaterThan(3); expect(p.speed).toBeGreaterThan(10.5);
+  });
+  test("letting go of jump ends the hops and friction takes the speed back", () => { const p = hopping((_, i, t) => { if (t > 1) i.down.delete("jump"); }); expect(p.move.at).toBe("ground"); expect(p.speed).toBeLessThan(9); });
+  test("turning into a strafe gains speed, holding it straight doesn't", () => {
+    const go = (turn: number) => hopping((q, i) => { i.down.delete("forward"); i.down.add("left"); q.yaw += turn / 60; }, 3).speed;
+    expect(go(1.4)).toBeGreaterThan(go(0) + 1); expect(go(3.5)).toBeGreaterThanOrEqual(go(0) - 0.1);
+  });
+  test("speed has a ceiling however you chain slides, dives, and hops", () => {
+    let top = 0; hopping((q, i, t) => { if (Math.round(t * 60) % 14 === 0) i.tap("slide"); i.down.delete("forward"); i.down.add("left"); q.yaw += 1.4 / 60; top = Math.max(top, q.speed); }, 12); expect(top).toBeLessThan(15);
+  });
   test("blink stops at walls instead of passing through", () => { const p = at(0, 0, -20, -Math.PI / 2); p.blink(9); expect(p.pos.x).toBeLessThan(4.8); expect(p.pos.x).toBeGreaterThan(4); });
 });
 

@@ -4,6 +4,8 @@ import { newContact, type Collision } from "../engine/world";
 import type { Legs } from "./config";
 
 const G = 20, JUMP = 6.9, R = 0.34, STAND = 1.78, LOW = 1.0;
+/** Slides, dives and hops can build speed up to TOP. STRAFE is how much sideways pull a turning hop may add. */
+const TOP = 14.5, STRAFE = 1.4;
 const WALK = 5.4, SPRINT = 8.3, CROUCH = 2.9, AIM = 3.7;
 const up = new THREE.Vector3(0, 1, 0);
 
@@ -59,17 +61,18 @@ export class Player {
     else if (this.move.at === "air" && !this.move.dived && (sprint || this.speed > 5) && wish.lengthSq() > 0) {
       // the old "super jump": dive early in the jump and it carries you
       const early = this.move.since < 0.28;
-      this.vel.addScaledVector(wish, 3.6 * mob);
+      const s = this.speed; this.vel.addScaledVector(wish, 3.6 * mob); this.limit(Math.max(s, TOP * mob));
       this.vel.y = Math.max(this.vel.y, 0) + (early ? 2.7 : 1.2);
       this.move.dived = true; this.onEvent("dive", 1);
     }
   }
   private startSlide(mob: number) {
     const s = this.speed, fresh = this.slideReady <= 0;
-    const to = fresh ? Math.max(s + 2.6, 11.4 * mob) : s;
+    const to = fresh ? Math.max(s, Math.min(TOP * mob, Math.max(s + 2.6, 11.4 * mob))) : s;
     this.vel.x *= to / s; this.vel.z *= to / s;
     this.slideReady = 0.85; this.move = { at: "slide", since: 0 }; this.onEvent("slide", fresh ? 1 : 0.5);
   }
+  private limit(top: number) { const s = this.speed; if (s > top) { this.vel.x *= top / s; this.vel.z *= top / s; } }
   private jump(vy = JUMP) { this.vel.y = vy; this.buffered = 0; this.coyote = 0; this.move = { at: "air", since: 0, dived: false }; this.onEvent("jump", 1); }
 
   private step(dt: number, wish: THREE.Vector3, fwd: number, side: number, sprint: boolean, low: boolean, aiming: number, mob: number, holdJump: boolean) {
@@ -103,9 +106,12 @@ export class Player {
       if (this.buffered > 0) this.jump(JUMP * 1.02);
       else if (ns < 4 || (!low && m.since > 0.25)) this.move = { at: "ground" };
     } else if (m.at === "air") {
-      const s = this.speed, cap = Math.max(s, 7.2 * mob);
-      vel.addScaledVector(wish, 24 * dt);
-      const n = this.speed; if (n > cap) { vel.x *= cap / n; vel.z *= cap / n; }
+      const s = this.speed, along = vel.x * wish.x + vel.z * wish.z, pull = Math.min(24 * dt, STRAFE - along);
+      // Pushing across your path while turning into it adds speed; pushing along it only steers.
+      const gain = pull > 0 && along >= 0 && s < TOP * mob ? Math.min(TOP * mob, Math.sqrt(s * s + 2 * along * pull + pull * pull)) : s;
+      const strafing = fwd === 0 && s > 7.2 * mob;
+      vel.addScaledVector(wish, strafing ? Math.max(0, pull) : 24 * dt); this.limit(Math.max(gain, 7.2 * mob));
+      const n = this.speed; if (strafing && n > 0.1 && n < s) { vel.x *= s / n; vel.z *= s / n; } // over-turning never costs speed
       vel.y -= G * (vel.y > 0 && !holdJump && !m.dived ? 1.35 : 1) * dt;
       if (this.buffered > 0 && this.coyote > 0) this.jump();
       else if (this.buffered > 0 && this.tryMantle(wish)) return;
@@ -148,9 +154,11 @@ export class Player {
     if (c.ground && !rising) {
       if (!this.grounded) {
         const dived = this.move.at === "air" && this.move.dived;
-        this.dipV -= Math.min(3.2, -vy * 0.24); this.jumps = 1; this.lastWall.set(0, 0, 0);
+        const hop = this.buffered > 0 || (holdJump && this.speed > 4);
+        this.dipV -= Math.min(3.2, -vy * 0.24) * (hop ? 0.4 : 1); this.jumps = 1; this.lastWall.set(0, 0, 0);
         this.onEvent("land", Math.min(1, -vy / 12));
         if ((low || dived) && this.speed > 5) this.startSlide(mob); else this.move = { at: "ground" };
+        if (hop) { const s = this.speed, top = TOP * mob; if (s > top) this.limit(top + (s - top) * 0.85); this.jump(); }
       }
       vel.y = Math.max(vel.y, -2);
     } else if (this.grounded) { this.coyote = wasGround ? 0.1 : 0; vel.y = Math.min(vel.y, 1); this.move = { at: "air", since: 0.05, dived: false }; }
