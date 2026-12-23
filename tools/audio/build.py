@@ -183,4 +183,20 @@ AK, AR, PP = (lambda f, at: g(f, at, .7)), lambda f, at: g(f"AR-15/{f}", at, .7)
 rapid("shot_ak", [(AK("AK-47/C_31P.wav", .35), AK("AK-47/C_28P.wav", .605)), (AK("AK-47/C_31P.wav", 4.41), AK("AK-47/C_28P.wav", 3.25)), (AK("AK-47/C_31P.wav", .35), AK("AK-47/C_28P.wav", 6.015))], .94, 1.0, (135, 46), -8, tail=.26, dr=2.6)
 rapid("shot_burst", [(AR("D_24P.wav", .54), AR("D_32P.wav", .695)), (AR("D_24P.wav", 3.905), AR("D_32P.wav", 5.64)), (AR("D_32P.wav", .695), AR("D_24P.wav", 3.905))], 1.1, .5, (175, 70), -9.5, tone=1.25, dr=1.7)
 rapid("shot_hose", [(PP(.96), PP(4.38)), (PP(4.38), PP(8.235)), (PP(8.235), PP(11.415)), (PP(11.415), PP(.96))], 1.06, .4, (200, 85), -11, tail=.16, dr=1.8, rattle=.14)
+
+# quarry: wind over the rims, cicadas in the cypresses, a chisel somewhere. Everything periodic fits the loop a whole number of times, so the seam is silent.
+def cicadas(L, seed):
+    r = np.random.default_rng(seed); n = int(L * SR); t = np.arange(n) / SR; y = np.zeros((n, 2))
+    for f, pan, swell in ((4300, .15, 2), (4720, .85, 3), (5150, .5, 5)):
+        tone = np.fft.irfft(np.fft.rfft(r.normal(size=n)) * np.exp(-((np.fft.rfftfreq(n, 1 / SR) - f) / 330) ** 2), n); rattle = .35 + .65 * np.clip(np.sin(2 * np.pi * round(L * (f / 118)) / L * t), 0, 1)
+        y += pk(tone)[:, None] * (rattle * (.25 + .75 * (.5 + .5 * np.sin(2 * np.pi * swell / L * t + f)) ** 2))[:, None] * np.array([1 - pan, pan])
+    return pk(y)
+def chisel(L, seed):
+    r = np.random.default_rng(seed); y = np.zeros((int(L * SR), 2)); hit = wet(mix(.35, (flt(pk(load(f"{BFH}bfh1_rock_hit_01.ogg"))[:int(.2 * SR)], 500, 5000), 0, .7), (bell(2350, .3, .04), 0, .25)), FAR, 1.0, .25)
+    for at in (3.1, 12.4, 13.0, 21.7):
+        for b in range(r.integers(4, 7)):
+            q = int((at + b * r.uniform(.5, .56)) * SR); y += np.roll(np.pad(hit, ((0, len(y) - len(hit)), (0, 0))), q, 0) * r.uniform(.5, 1)
+    return pk(y)
+raw("amb_quarry", bed("quarry", 28, .5, 2200, 6, 21) + cicadas(28, 4) * .05 + chisel(28, 6) * .07, -30, 80)
+raw("music_quarry", fade(load(SRC + "music/Beauty Flow.mp3"), .02, 2), -20, 96)
 json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]
