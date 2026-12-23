@@ -9,7 +9,9 @@ bun build server/main.ts --target bun --outfile build/server.js
 ssh big-mac 'mkdir -p ~/Developer/sniper-pro-max/site'
 rsync -a --delete dist/ big-mac:Developer/sniper-pro-max/site/
 # A restart ends every live game, so only do it for a new server.
-if [ -n "$(rsync -ac --itemize-changes build/server.js big-mac:Developer/sniper-pro-max/server.js)" ]; then
+sum=$(shasum -a 256 < build/server.js)
+if [ "$sum" != "$(ssh big-mac 'shasum -a 256 < ~/Developer/sniper-pro-max/server.js')" ]; then
+  rsync -a build/server.js big-mac:Developer/sniper-pro-max/server.js
   ssh big-mac 'PATH=$HOME/.local/bin:/opt/homebrew/bin:$PATH vanityctl restart sniper-pro-max'
   sleep 4
 fi
