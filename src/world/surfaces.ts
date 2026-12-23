@@ -48,6 +48,7 @@ export const SURFACES = def({
   rubber: { tex: "rubber", tile: 2.0, gain: 2.6, impact: "tile", soft: 0.2 },
   granite: { tex: "granite", tile: 2.4, rough: 0.6, impact: "tile", soft: 0.1 },
   profile: { tex: "profile", tile: 1.6, gain: 1.9, impact: "metal", soft: 0.3 },
+  water: { tex: "plaster", tile: 9, tint: 0x3f8f96, rough: 0.06, impact: "sand", soft: 0.05 },
   lampWarm: { tex: "plaster", tile: 1, impact: "metal", soft: 1, emissive: 0xffb469, glow: 9 },
   lampCool: { tex: "plaster", tile: 1, impact: "metal", soft: 1, emissive: 0xcfe6ff, glow: 7 },
   lampTeal: { tex: "plaster", tile: 1, impact: "metal", soft: 1, emissive: 0x3fe0d0, glow: 5 },
