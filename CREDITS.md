@@ -1,0 +1,22 @@
+# Credits
+
+## Music
+Kevin MacLeod (https://incompetech.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Trimmed, faded and level-matched.
+
+- "Desert City": title and end screens
+- "Ibn Al-Noor": Saffron Row
+- "Mesmerize": Night Shift
+
+## Sound, all CC0
+- [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library): every gunshot
+- OpenGameArt packs: 75 CC0 breaking/falling/hit SFX, Equipment clicks II and III, Fantozzi's footsteps, Glass break, Gun reload sounds, Swishes sound pack, Wind whoosh loop, Kenney's Interface sounds
+- Freesound: Wdomino (517118 and siblings, footsteps), Eipeiknip (210102, brass on concrete), GryffDavid (318964, shell casings), Shamewap (389681, cloth)
+
+## Textures, props, skies, and the bolt-action rifle and pistol scans
+[Poly Haven](https://polyhaven.com), CC0. The full list is in `tools/fetch-assets.ts`.
+
+## Made for this game
+Longhaul, Skipjack, Metronome, Doorstop, the carbine, gloves and soldiers (`tools/blender/models.py`), both maps, and the sound mixes (`tools/audio/build.py`).
+
+## Type
+Archivo by Omnibus-Type, SIL Open Font License 1.1.
