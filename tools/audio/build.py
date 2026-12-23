@@ -224,4 +224,7 @@ if not ONLY or "amb_freighter".startswith(ONLY):
 # this track has flat, dense drums, so the soft limiter takes 4 dB off; the finished file measures -20
 raw("music_freighter", fade(load(SRC + "music/Rising Tide.mp3"), .02, 2), -16.2, 96) if not ONLY or "music_freighter".startswith(ONLY) else meta.update(music_freighter="kept")
 meta.setdefault("amb_freighter", "kept")
+# stepping through the dark: a breath drawn in backwards over a sinking tone, cut off right as you leave
+V = T2(.46); draw = (V / .46)[:, None] ** 2.2 * np.interp(V, [0, .43, .46], [1, 1, 0])[:, None]
+out("veil", wet(mix(.7, (flt(pk(rng.normal(size=(len(V), 2))), 220, 2400) * draw, 0, .5), (np.sin(2 * np.pi * np.cumsum(150 - 95 * V / .46) / SR)[:, None].repeat(2, 1) * draw, 0, .8), (mix(.46, (pk(pitch(sw(2), .5)), 0, 1))[::-1] * draw, 0, .5), (mix(.46, (bell(1174.7, .4, .12), 0, 1))[::-1] * draw, 0, .12)), room, .3), -18, o=.12)
 json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]

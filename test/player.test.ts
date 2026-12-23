@@ -96,7 +96,14 @@ describe("movement", () => {
   test("speed has a ceiling however you chain slides, dives, and hops", () => {
     let top = 0; hopping((q, i, t) => { const n = Math.round(t * 60); if (n % 14 === 0) i.tap("slide"); if (n % 23 === 0) i.tap("dive"); i.down.add("left"); q.yaw += 1.4 / 60; top = Math.max(top, q.speed); }, 12); expect(top).toBeLessThan(16);
   });
-  test("blink stops at walls instead of passing through", () => { const p = at(0, 0, -20, -Math.PI / 2); p.blink(9); expect(p.pos.x).toBeLessThan(4.8); expect(p.pos.x).toBeGreaterThan(4); });
+  describe("stepping to a marked spot", () => {
+    const look = (x: number, y: number, z: number, to: [number, number, number]) => { const p = at(x, y, z), d = new THREE.Vector3(...to).sub(p.eyePos()).normalize(); p.pitch = Math.asin(d.y); p.yaw = Math.atan2(-d.x, -d.z); return p.landing(15); };
+    test("lands on the ground you look at", () => { const to = look(0, 0, 40, [3, 0, 32])!; expect(to.distanceTo(new THREE.Vector3(3, 0, 32))).toBeLessThan(0.2); });
+    test("looking at a wall lands in front of it, never through it", () => { const to = look(0, 0, -20, [5, 1.4, -20])!; expect(to.x).toBeLessThan(4.7); expect(to.x).toBeGreaterThan(3.5); });
+    test("looking just under a ledge lands on top of it", () => { const to = look(14, 0, 0, [20, 1.2, 0])!; expect(to.y).toBeCloseTo(1.6, 1); expect(to.x).toBeGreaterThan(20); });
+    test("looking at the sky falls back to the ground below, no further than the range", () => { const p = at(0, 0, 40); p.pitch = 0.5; const to = p.landing(15)!; expect(to.y).toBeCloseTo(0, 1); expect(to.distanceTo(p.pos)).toBeLessThan(15); });
+    test("arriving puts you there standing still", () => { const p = at(0, 0, 40), i = pad(), from = p.pos.clone(); i.down.add("forward").add("sprint"); run(p, i, 0.5); from.copy(p.pos); expect(p.stepTo(new THREE.Vector3(3, 0, 32)).distanceTo(from)).toBe(0); expect(p.speed).toBe(0); run(p, pad(), 0.2); expect(p.pos.distanceTo(new THREE.Vector3(3, 0, 32))).toBeLessThan(0.1); });
+  });
 });
 
 test("a fast mantle never lands you behind the edge of the map", () => {
@@ -111,7 +118,7 @@ for (const def of MAPS) test(`${def.id}: a random walk never falls out of the wo
   for (let s = 0; s < 40; s++) {
     const p = new Player(w), sp = def.spawns[s % 2 as 0 | 1][s % 6]!; p.legs = "flow"; p.spawn(new THREE.Vector3(...sp), s); let seed = s * 77 + 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const i = pad(); i.down.add("forward").add("sprint");
-    for (let n = 0; n < 60; n++) { p.yaw += (rnd() - 0.5) * 2.4; if (rnd() < 0.5) i.tap("jump"); if (rnd() < 0.4) i.tap("slide"); if (rnd() < 0.2) i.tap("dive"); if (rnd() < 0.2) p.blink(9); run(p, i, 0.4); i.down.delete("jump"); i.down.delete("slide"); }
+    for (let n = 0; n < 60; n++) { p.yaw += (rnd() - 0.5) * 2.4; if (rnd() < 0.5) i.tap("jump"); if (rnd() < 0.4) i.tap("slide"); if (rnd() < 0.2) i.tap("dive"); if (rnd() < 0.3) { p.pitch = (rnd() - 0.5) * 1.6; const to = p.landing(15); if (to) p.stepTo(to); } run(p, i, 0.4); i.down.delete("jump"); i.down.delete("slide"); }
     expect(p.pos.y).toBeGreaterThan(def.bounds.min[1] - 0.1); expect(p.pos.x).toBeGreaterThan(def.bounds.min[0]); expect(p.pos.x).toBeLessThan(def.bounds.max[0]); expect(Math.abs(p.pos.z)).toBeLessThan(56);
   }
 }, 30000);

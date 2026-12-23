@@ -14,7 +14,7 @@ import { Bullets } from "./bullets";
 import { DIFFICULTY, KNIVES, NADES, PISTOL, RIFLES, TURN, blastAt, fitted, inHand, picture, rapid, rifleOf, tuned, zeroLift, weaponOf, type Held, type Loadout, type NadeId, type Rifle, type Settings } from "./config";
 import { Fx } from "./fx";
 import { characterOf, DASH, PULSE, RUSH } from "./characters";
-import { Gadgets } from "./gadgets";
+import { FADE, Gadgets } from "./gadgets";
 import { fly } from "./lob";
 import { dressActor, heldModel, loadSoldier } from "./models";
 import { Nav } from "./nav";
@@ -63,7 +63,7 @@ export class Game {
   private fx!: Fx; private bullets!: Bullets; private gadgets!: Gadgets; private nav!: Nav; private rigs: Rig[] = []; private soldier: Awaited<ReturnType<typeof loadSoldier>> | null = null;
   private slot: 0 | 1 | 2 = 0; private ammo: [number, number, number] = [0, 0, 1]; /** what to go back to after a quick cut */ private back: 0 | 1 | null = null; /** what the knife key goes back to */ private lastGun: 0 | 1 = 0; private cuts = 0; private cookKey: "nade" | "smoke" = "nade"; private deaf = 0; private act: GunAct = { kind: "idle" }; private cool = 0; private pendingBolt = 0;
   private ads = 0; private adsHeld = false; private fullAt = -9; private zoomLevel = 0; private holdBreath = 0; private recoil = new Recoil(); /** 1 at the top of the drop into a match, 0 once you're down */ private drop = 0; private shake = 0; private fovKick = 0; private trigger = 0; /** shots left in the burst under way */ private burst = 0;
-  private slow = 0; private respawnIn = 0; private killer: Actor | null = null; private nemesis: Actor | null = null; private look = { x: 0, y: 0 }; private menuT = 0; private marks = new Map<Bot, number>(); private veiled = new Map<Bot, number>(); private markTick = 0; private glints = new Map<Bot, number>(); private fallRoll = 0; private hookLoop = 0; private frames: number[] = [];
+  private steps = 0; private guided = false; private slow = 0; private respawnIn = 0; private killer: Actor | null = null; private nemesis: Actor | null = null; private look = { x: 0, y: 0 }; private menuT = 0; private marks = new Map<Bot, number>(); private veiled = new Map<Bot, number>(); private markTick = 0; private glints = new Map<Bot, number>(); private fallRoll = 0; private hookLoop = 0; private frames: number[] = [];
 
   constructor(canvas: HTMLCanvasElement, public settings: Settings) {
     this.pipe = new Pipeline(canvas); this.input = new Input(canvas, keysFrom(settings.keys));
@@ -146,7 +146,7 @@ export class Game {
     this.kept?.();
     const live = this.live, s = this.settings, w = this.world!, skill = DIFFICULTY[s.difficulty];
     this.score = new Score(); this.you = this.them = 0; this.clock = 0; this.hud.reset(); this.killer = this.nemesis = null; this.marks.clear(); this.killsSeen = 0; this.lastKillAt = -9; this.fizz.clear(); this.pipe.smoke.forEach((q) => (q.w = 0));
-    this.scene.remove(this.gadgets.group); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, s.tool); this.scene.add(this.gadgets.group); this.gadgets.onEvent = (e, at) => this.onGadget(e, at); this.gadgets.onBlast = (k, at, cooked) => this.onBlast(k, at, cooked); this.back = null; this.deaf = 0;
+    this.scene.remove(this.gadgets.group); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, s.tool); this.scene.add(this.gadgets.group); this.gadgets.onEvent = (e, at) => this.onGadget(e, at); this.gadgets.onBlast = (k, at, cooked) => this.onBlast(k, at, cooked); this.gadgets.onStep = (from) => this.squad.dropDecoy(this.self, from); this.back = null; this.deaf = 0;
     if (live) { this.gadgets.onThrow = (n, k, p, v) => live.nade(n, k, p, v); this.gadgets.onBurst = (n, k, at, c) => live.burst(n, k, at, c); }
     this.rigs.forEach((r) => r.setVisible(false));
     this.self = new Self(this.player, (h) => this.onHurt(h), live?.id);
@@ -222,7 +222,7 @@ export class Game {
     else if (e === "slide") { a.play("slide", { gain: 1.1 * p + 0.3 }); this.fx.puff(this.player.pos, 0xd9c4a5, 10, 1.8, 0.3); } else if (e === "double") a.play("dive", { rate: 1.25 }); else if (e === "wall") a.play("land", { gain: 0.5 }); else if (e === "blink" || e === "hook" || e === "unhook") { /* gadget sounds cover these */ } else a.play(e);
   }
   private onGadget(e: string, at: THREE.Vector3) {
-    const a = this.audio; if (e === "throw" || e === "pin") a.play(e); else if (e === "bounce") a.play("nade_bounce", { at, vary: 0.1 }); else if (e === "land") this.squad.scare(at, 8, NADES.frag.fuse); else if (e === "pop") a.play("smoke_pop", { at }); else if (e === "shoot") a.play("hook_shoot"); else if (e === "bite") { a.play("hook_bite", { at, gain: 1.4 }); this.shake += 0.25; } else if (e === "blink") { a.play("blink"); screen.blink = 1; } else if (e === "pulse" || e === "rush" || e === "updraft") { a.play(`power_${e}`); if (e === "updraft") this.shake += 0.3; if (e === "pulse") for (let i = 0; i < 90; i++) { const y = i / 90 * Math.PI * 2, d = new THREE.Vector3(Math.cos(y), 0, Math.sin(y)); this.fx.emit({ pos: this.player.pos.clone().addScaledVector(d, 1).setY(this.player.pos.y + 0.5), vel: d.multiplyScalar(PULSE * 1.4), color: 0xb8ff6a, life: 0.65, size: 0.09, glow: 3, drag: 0.4 }); } } else a.play("dry", { gain: 0.6 });
+    const a = this.audio; if (e === "throw" || e === "pin") a.play(e); else if (e === "bounce") a.play("nade_bounce", { at, vary: 0.1 }); else if (e === "land") this.squad.scare(at, 8, NADES.frag.fuse); else if (e === "pop") a.play("smoke_pop", { at }); else if (e === "shoot") a.play("hook_shoot"); else if (e === "bite") { a.play("hook_bite", { at, gain: 1.4 }); this.shake += 0.25; } else if (e === "mark") { a.play("ui_click", { rate: 0.7, gain: 0.7 }); if (this.steps++ < 3) { this.guided = true; this.hud.tip([`${this.key("fire")} to go there`, `${this.key("ads")} to back out`]); } } else if (e === "fade") a.play("veil"); else if (e === "blink") { a.play("blink"); screen.blink = 1; } else if (e === "pulse" || e === "rush" || e === "updraft") { a.play(`power_${e}`); if (e === "updraft") this.shake += 0.3; if (e === "pulse") for (let i = 0; i < 90; i++) { const y = i / 90 * Math.PI * 2, d = new THREE.Vector3(Math.cos(y), 0, Math.sin(y)); this.fx.emit({ pos: this.player.pos.clone().addScaledVector(d, 1).setY(this.player.pos.y + 0.5), vel: d.multiplyScalar(PULSE * 1.4), color: 0xb8ff6a, life: 0.65, size: 0.09, glow: 3, drag: 0.4 }); } } else a.play("dry", { gain: 0.6 });
   }
   /** `told` when it was the server that said so. */
   private onHurt(h: Hit, told = false) {
@@ -230,7 +230,7 @@ export class Game {
     this.self.hitAt = this.now; screen.hurt = Math.min(1, screen.hurt + 0.12 + h.damage / 110); this.shake += 0.5; this.audio.play("hurt", { gain: 0.8 + h.damage / 60 });
     const d = Math.atan2(h.from.pos.x - this.player.pos.x, -(h.from.pos.z - this.player.pos.z)); this.hud.hurtFrom(d + this.player.yaw);
     if (this.self.hp <= 0) {
-      this.gadgets.toss(this.player, true); this.player.hard = false;
+      this.gadgets.toss(this.player, true); this.gadgets.mark = null; this.player.hard = false;
       const own = h.from === this.self; this.self.alive = false; this.self.deaths++; if (!own) h.from.kills++; this.score.died(); this.killer = own ? null : h.from; if (!own) this.nemesis = h.from; this.respawnIn = 1.7; this.player.releaseHook(false); this.audio.play("die"); this.audio.clarity(0.25); this.input.release("fire");
       this.hud.deadBy(own ? `<b>That was yours</b><span>${h.weapon}</span>` : `<b>${h.from.name}</b><span>${h.weapon}, ${Math.round(h.distance)} m</span>`); this.point(1, h.from, this.self, h.weapon, h.zone === "head");
     }
@@ -310,7 +310,7 @@ export class Game {
   /** Pulling pins, counting down and letting go. */
   private grenades(live: boolean) {
     const g = this.gadgets, i = this.input;
-    for (const [key, kind] of [["nade", this.loadout.nade], ["smoke", "smoke"]] as const) if (i.take(key) && live && !g.cooking && this.act.kind !== "swing" && g.pull(kind, this.player)) { this.cookKey = key; if (this.act.kind === "reload") this.act = { kind: "idle" }; this.pendingBolt = 0; }
+    for (const [key, kind] of [["nade", this.loadout.nade], ["smoke", "smoke"]] as const) if (i.take(key) && live && !g.busy && this.act.kind !== "swing" && g.pull(kind, this.player)) { this.cookKey = key; if (this.act.kind === "reload") this.act = { kind: "idle" }; this.pendingBolt = 0; }
     if (g.cooking && live) { const t = g.cooking.t; if (!i.down.has(this.cookKey) && t > 0.17) g.toss(this.player); else if (NADES[g.cooking.kind].damage && Math.floor(t) !== Math.floor(this.cookedTo) && t >= 1) this.audio.play("tick", { bus: "ui", rate: 0.8 + t * 0.12, vary: 0 }); this.cookedTo = t; }
     void this.vm.pin(g.cooking?.kind ?? null);
   }
@@ -346,7 +346,7 @@ export class Game {
 
   private guns(dt: number) {
     const i = this.input, r = this.rifle, live = this.self.alive; this.cool -= dt; this.trigger -= dt; this.recoil.cool(dt); if (!i.down.has("fire") && this.cool < -0.12) this.recoil.string = 0; if (i.take("fire")) this.trigger = 0.16;
-    const cooking = !!this.gadgets.cooking, stab = i.take("melee"), want = i.take("primary") ? 0 : i.take("secondary") ? 1 : i.take("knife") ? (this.slot === 2 && this.back === null ? this.lastGun : 2) : i.wheel && this.ads < 0.2 ? (this.slot === 0 ? 1 : 0) : this.slot;
+    const cooking = this.gadgets.busy, stab = i.take("melee"), want = i.take("primary") ? 0 : i.take("secondary") ? 1 : i.take("knife") ? (this.slot === 2 && this.back === null ? this.lastGun : 2) : i.wheel && this.ads < 0.2 ? (this.slot === 0 ? 1 : 0) : this.slot;
     if (live && stab && !cooking && this.act.kind !== "swing" && this.cool <= (this.slot === 2 ? 0 : 9)) { if (this.slot !== 2) { this.back = this.slot; this.slot = 2; this.ads = 0; this.pendingBolt = 0; this.hold(); } this.startCut(); }
     if (live && want !== this.slot && !(this.back !== null && want === 2) && this.act.kind !== "swing") { if (this.slot !== 2) this.lastGun = this.slot; this.slot = want; this.back = null; this.act = { kind: "draw", t: 0 }; this.pendingBolt = 0; this.cool = 0; this.ads = 0; this.hold(); this.audio.play(want === 2 ? "knife_draw" : "draw"); return; }
     if (this.ads > 0.5 && i.wheel && r.zoom[0] !== r.zoom[1]) { const z = i.wheel < 0 ? 1 : 0; if (z !== this.zoomLevel) { this.zoomLevel = z; this.audio.play("zoom"); } }
@@ -417,7 +417,7 @@ export class Game {
   private aim(dt: number, live: boolean, r: Rifle) {
     const { input: i, player: p, settings: s } = this;
     if (s.toggleAds) { if (i.take("ads")) this.adsHeld = !this.adsHeld; } else this.adsHeld = i.down.has("ads");
-    const wantAds = live && this.adsHeld && this.slot !== 2 && !this.gadgets.cooking && this.act.kind !== "draw" && !(this.act.kind === "reload" && !(this.act.warm && this.act.t >= SEAT)), was = this.ads;
+    const wantAds = live && this.adsHeld && this.slot !== 2 && !this.gadgets.busy && this.act.kind !== "draw" && !(this.act.kind === "reload" && !(this.act.warm && this.act.t >= SEAT)), was = this.ads;
     if (wantAds && this.act.kind === "reload") this.act = { kind: "idle" };
     this.ads = THREE.MathUtils.clamp(this.ads + (wantAds ? dt / r.ads : -dt / (r.ads * 0.7)), 0, 1); if (was < 0.62 && this.ads >= 0.62) this.fullAt = this.now; if (was === 0 && this.ads > 0) this.audio.play("scope_in"); if (was === 1 && this.ads < 1) this.audio.play("scope_out");
     const hold = this.ads > 0.9 && i.down.has("sprint"); this.holdBreath += ((hold ? 1 : 0) - this.holdBreath) * (1 - Math.exp(-7 * dt));
@@ -432,13 +432,20 @@ export class Game {
     return { e, speedK };
   }
 
+  /** While you pick a spot to step to, the trigger means go and the scope button means never mind. */
+  private choosing() {
+    const m = this.gadgets.mark, i = this.input; if (this.guided && (!m || m.going)) { this.guided = false; this.hud.tip([]); } if (!m) return;
+    if (i.take("fire")) { i.down.delete("fire"); this.gadgets.go(this.player); } if (i.take("ads")) { i.down.delete("ads"); if (!m.going) this.gadgets.mark = null; }
+    if (m.going) screen.blink = Math.max(screen.blink, 0.85 * Math.min(1, m.t / FADE) ** 2);
+  }
   private playFrame(dt: number) {
     const { input: i, player: p, settings: s } = this, live = this.self.alive, r = this.rifle; this.clock += dt;
     this.slow -= dt; const wdt = this.slow > 0 ? dt * 0.22 : dt;
+    if (live) this.choosing();
     const { e, speedK } = this.aim(dt, live, r);
     if (live) {
-      if (i.take("tool")) { const from = this.gadgets.useTool(p); if (from) this.squad.dropDecoy(this.self, from); } p.tireless = !s.stamina; p.glider = s.tool === "updraft"; p.fresh = s.tool === "none" ? 2 : 1; p.light = this.slot === 2;
-      p.update(dt, i, this.ads, r.move * this.dash);
+      if (i.take("tool")) this.gadgets.useTool(p); p.tireless = !s.stamina; p.glider = s.tool === "updraft"; p.fresh = s.tool === "none" ? 2 : 1; p.light = this.slot === 2;
+      p.update(dt, this.gadgets.mark?.going ? null : i, this.ads, r.move * this.dash);
       if (p.pos.y < -12) this.spawn();
       if (this.now - this.self.hitAt > 2.6 && this.self.hp < 100) { this.self.hp = Math.min(100, this.self.hp + 48 * dt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
     } else {

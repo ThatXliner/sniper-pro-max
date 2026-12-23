@@ -219,6 +219,7 @@ export class Pipeline {
         vec4 veil = texture2D( uVol, uv );
         col = mix( col, bloom, uBloomK * veil.a );
 
+        col = mix( col, col * vec3( 0.12, 0.14, 0.24 ), min( 1.0, uBlink * 1.1 ) * smoothstep( -0.05, 0.3, r2 ) );
         float scopeMask = 1.0;
         if ( uScope > 0.001 ) {
           vec2 q = ( vUv - 0.5 ) * vec2( uAspect, 1.0 ) - uScopeAt; float r = length( q );
