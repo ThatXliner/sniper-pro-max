@@ -1,4 +1,4 @@
-import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SLOTS, STOCK, TUNE_RANGE, holdover, partsOf, plain, rifleOf, saveSettings, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot } from "../game/config";
+import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SLOTS, STOCK, TUNE_RANGE, fade, holdover, pace, partsOf, plain, rifleOf, saveSettings, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot } from "../game/config";
 import type { Game } from "../game/game";
 import type { Bench } from "../game/viewmodel";
 import { button, h, slider } from "./dom";
@@ -6,10 +6,15 @@ import { button, h, slider } from "./dom";
 /** One line of the comparison. `span` runs from the worst end of the bar to the best; without it neither end is better. */
 interface Stat<T> { label: string; of(t: T): number; text(t: T): string; span?: [worst: number, best: number] }
 const s2 = (n: number) => `${n.toFixed(2)} s`;
+/** How many rounds to the body put someone down at this range. */
+const hits = (r: Rifle, metres = 0) => Math.ceil(100 / (r.damage.torso * fade(r, metres)));
+const ACTION: Record<Rifle["action"], string> = { bolt: "Bolt-action", semi: "Semi-auto", auto: "Full auto", burst: "Three-round burst" };
+// ammunition and rate run from five rounds to seventy, so their bars grow by the root
 const GUN: Stat<Rifle>[] = [
-  { label: "Rounds", of: (r) => r.mag, text: (r) => `${r.mag}`, span: [0, 15] },
-  { label: "Fires", of: (r) => 60 / r.cycle, text: (r) => `${Math.round(60 / r.cycle)} a minute`, span: [0, 260] },
-  { label: "Scopes in", of: (r) => r.ads, text: (r) => s2(r.ads), span: [0.42, 0.04] },
+  { label: "Body shots to kill", of: (r) => 1 / hits(r), text: (r) => (hits(r, 60) > hits(r) ? `${hits(r)}, or ${hits(r, 60)} far off` : `${hits(r)}`), span: [0, 1] },
+  { label: "Rounds", of: (r) => Math.sqrt(r.mag), text: (r) => `${r.mag}`, span: [0, 9] },
+  { label: "Fires", of: (r) => Math.sqrt(pace(r)), text: (r) => `${Math.round(pace(r))} a minute`, span: [0, 32] },
+  { label: "Aims in", of: (r) => r.ads, text: (r) => s2(r.ads), span: [0.42, 0.04] },
   { label: "Reloads", of: (r) => r.reload, text: (r) => s2(r.reload), span: [4, 0.6] },
   { label: "Moves", of: (r) => r.move, text: (r) => `${Math.round(r.move * 100)}%`, span: [0.78, 1.14] },
   { label: "Kicks", of: (r) => r.kick, text: (r) => `×${r.kick.toFixed(2)}`, span: [2.1, 0] },
@@ -61,7 +66,7 @@ export class LoadoutScreen {
   }
   private cards(): { now: string; list: Card[] } {
     const l = this.l, slot = slotOf(this.at), r = rifleOf(l).id;
-    if (this.at === "rifle") return { now: r, list: RIFLES.map((q) => ({ id: q.id, name: q.name, note: q.action === "bolt" ? "Bolt-action" : "Semi-auto", img: q.id })) };
+    if (this.at === "rifle") return { now: r, list: RIFLES.map((q) => ({ id: q.id, name: q.name, note: ACTION[q.action], img: q.id })) };
     if (this.at === "knife") return { now: l.knife, list: KNIVES.map((k) => ({ id: k.id, name: k.name, note: k.blurb, img: k.id })) };
     if (this.at === "nade") return { now: l.nade, list: (["frag", "impact", "stun"] as const).map((k) => ({ id: k, name: NADES[k].name, note: NADES[k].note, img: k })) };
     if (!slot) return { now: "", list: [] };

@@ -1,6 +1,6 @@
 # Sniper Pro Max
 
-An arcade sniper FPS for the browser. Every rifle is unlocked, a body shot kills at any range, and matches take about five minutes. Play against bots, or pick **Live** to play with other people, eight a side, with bots in the empty seats.
+An arcade sniper FPS for the browser. Every gun is unlocked, a sniper rifle kills with one body shot at any range, and matches take about five minutes. Three rapid-fire guns (AK-47, M16, PPSh-41) trade that for a held trigger. Play against bots, or pick **Live** to play with other people, eight a side, with bots in the empty seats.
 
 ```sh
 bun install

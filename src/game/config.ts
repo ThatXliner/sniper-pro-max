@@ -1,6 +1,10 @@
 export interface Rifle {
   id: string; name: string; model: string; blurb: string;
-  action: "bolt" | "semi";
+  action: "bolt" | "semi" | "auto" | "burst";
+  /** what holding the trigger does to a rapid-fire gun. `up` and `side` are degrees it walks off per shot at full kick, `bloom` degrees of spread each shot adds */
+  auto?: { up: number; side: number; bloom: number; /** shots per pull, and the wait after them */ burst?: number; pause?: number };
+  /** full damage up to the first distance, down to the last share of it at the second */
+  falloff?: [near: number, far: number, least: number];
   /** seconds between shots */
   cycle: number;
   mag: number; reload: number; ads: number;
@@ -25,6 +29,11 @@ export interface Rifle {
   suppressed?: boolean; laser?: boolean; bipod?: boolean;
 }
 /** True when aiming fills the screen with a scope picture. */
+/** Guns that need more than one hit but never stop firing. */
+export const rapid = (r: Rifle) => r.action === "auto" || r.action === "burst";
+/** Shots a minute with the trigger held down. */
+export const pace = (r: Rifle) => { const n = r.auto?.burst; return n ? (60 * n) / ((n - 1) * r.cycle + r.auto!.pause!) : 60 / r.cycle; };
+export const fade = (r: Pick<Rifle, "falloff">, metres: number) => { if (!r.falloff) return 1; const [near, far, least] = r.falloff; return 1 - (1 - least) * Math.min(1, Math.max(0, (metres - near) / (far - near))); };
 export const picture = (r: Rifle) => r.scope !== "none" && r.scope !== "dot";
 
 export const RIFLES: Rifle[] = [
@@ -34,20 +43,24 @@ export const RIFLES: Rifle[] = [
   { id: "mosin", name: "Mosin-Nagant", model: "bolt_action_rifle_7_62", blurb: "Five rounds, wooden stock, old glass. Slow bullet, so aim high and lead.", action: "bolt", cycle: 0.78, mag: 5, reload: 2.0, ads: 0.19, zoom: [3.5, 3.5], move: 1.02, velocity: 420, drop: 90, power: 2.2, kick: 1, damage: { head: 220, torso: 120, limb: 70 }, hipSpread: 1.8, scope: "post", sound: { shot: "shot_wood", pitch: 1, low: 0.75 }, paint: 0x7a4a2a },
   { id: "dragunov", name: "Dragunov SVD", model: "dragunov", blurb: "Semi-auto. Four shots a second, one per body.", action: "semi", cycle: 0.25, mag: 10, reload: 1.9, ads: 0.18, zoom: [3, 6], move: 1, velocity: 560, drop: 70, power: 1.6, kick: 0.62, damage: { head: 200, torso: 100, limb: 55 }, hipSpread: 1.8, scope: "chevron", sound: { shot: "shot_semi", pitch: 1.02, low: 0.55 }, paint: 0x5a3219 },
   { id: "barrett", name: "Barrett M82", model: "barrett", blurb: "Semi-auto .50 cal. Shoots straight through walls. Heavy, loud, kicks hard.", action: "semi", cycle: 1.05, mag: 10, reload: 3.1, ads: 0.32, zoom: [5, 10], move: 0.9, velocity: 1700, drop: 0, power: 9, kick: 1.8, damage: { head: 400, torso: 260, limb: 140 }, hipSpread: 3.2, scope: "mildot", sound: { shot: "shot_fifty", pitch: 0.92, low: 1.4 }, paint: 0x7d6c52 },
+  // Three of these on purpose. Each has its own trigger rhythm and its own range; another one has to bring a third thing, not other numbers.
+  { id: "ak47", name: "AK-47", model: "ak47", blurb: "Full auto. One to the head or three to the body. Climbs, so pull down or tap.", action: "auto", cycle: 0.1, mag: 30, reload: 2.2, ads: 0.17, zoom: [1.35, 1.35], move: 1, velocity: 620, drop: 55, power: 1.3, kick: 0.5, damage: { head: 125, torso: 36, limb: 26 }, hipSpread: 2.6, scope: "none", sound: { shot: "shot_ak", pitch: 1, low: 0.6 }, paint: 0x8c6032, auto: { up: 0.44, side: 0.3, bloom: 0.1 } },
+  { id: "m16", name: "M16", model: "m16", blurb: "Three-round burst. Land all three and they're down. One pull, one kill.", action: "burst", cycle: 0.066, mag: 30, reload: 2, ads: 0.17, zoom: [1.5, 1.5], move: 1, velocity: 800, drop: 65, power: 1, kick: 0.3, damage: { head: 70, torso: 34, limb: 24 }, hipSpread: 2.2, scope: "none", sound: { shot: "shot_burst", pitch: 1, low: 0.45 }, paint: 0x2f3236, auto: { up: 0.15, side: 0.12, bloom: 0.02, burst: 3, pause: 0.28 } },
+  { id: "ppsh", name: "PPSh-41", model: "ppsh", blurb: "Seventy-one rounds, very fast. Shreds a doorway, tickles across a street.", action: "auto", cycle: 0.06, mag: 71, reload: 2.9, ads: 0.15, zoom: [1.25, 1.25], move: 1.06, velocity: 480, drop: 50, power: 0.5, kick: 0.28, damage: { head: 44, torso: 23, limb: 17 }, hipSpread: 1.7, scope: "none", sound: { shot: "shot_hose", pitch: 1, low: 0.4 }, paint: 0x7a5630, auto: { up: 0.25, side: 0.55, bloom: 0.13 }, falloff: [14, 42, 0.45] },
 ];
 export const PISTOL: Rifle = { id: "pistol", name: "Walther P38", model: "service_pistol", blurb: "", action: "semi", cycle: 0.13, mag: 9, reload: 1.25, ads: 0.1, zoom: [1.25, 1.25], move: 1.1, velocity: 400, drop: 45, power: 0.6, kick: 0.4, damage: { head: 130, torso: 52, limb: 34 }, hipSpread: 1.0, scope: "none", sound: { shot: "shot_pistol", pitch: 1, low: 0.3 }, paint: 0x333333 };
 
 export type Slot = "optic" | "muzzle" | "under" | "mag";
 export interface Part { id: string; slot: Slot; name: string; note: string; fit(r: Rifle): Partial<Rifle> }
 export const SLOTS: { slot: Slot; label: string; bare: string; note: string }[] = [
-  { slot: "optic", label: "Optic", bare: "Stock scope", note: "The scope it came with." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
+  { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
   { slot: "under", label: "Under the barrel", bare: "Nothing", note: "Just your hand." }, { slot: "mag", label: "Magazine", bare: "Stock", note: "The usual one." },
 ];
 /** Every part gives something and costs something. */
 export const PARTS: Part[] = [
-  { id: "reddot", slot: "optic", name: "Red dot", note: "Almost no zoom, up in half the time.", fit: (r) => ({ scope: "dot", zoom: [1.35, 1.35], ads: r.ads * 0.5 }) },
-  { id: "acog", slot: "optic", name: "ACOG", note: "2×, quick to look through.", fit: (r) => ({ scope: "chevron", zoom: [2, 2], ads: r.ads * 0.72 }) },
-  { id: "longscope", slot: "optic", name: "Long range", note: "Up to twice the zoom. Slower to raise.", fit: (r) => ({ scope: "mildot", zoom: [r.zoom[0] * 1.5, Math.max(r.zoom[1], r.zoom[0] * 1.4) * 1.9], ads: r.ads * 1.2 }) },
+  { id: "reddot", slot: "optic", name: "Red dot", note: "Almost no zoom and a clear view. Quicker than a scope.", fit: (r) => ({ scope: "dot", zoom: [1.35, 1.35], ads: r.ads * (r.scope === "none" ? 0.95 : 0.5) }) },
+  { id: "acog", slot: "optic", name: "ACOG", note: "2×, quick to look through.", fit: (r) => ({ scope: "chevron", zoom: [2, 2], ads: r.ads * (r.scope === "none" ? 1.1 : 0.72) }) },
+  { id: "longscope", slot: "optic", name: "Long range", note: "Up to twice the zoom. Slower to raise.", fit: (r) => ({ scope: "mildot", zoom: [r.zoom[0] * 1.5, Math.max(r.zoom[1], r.zoom[0] * 1.4) * 1.9], ads: r.ads * (r.scope === "none" ? 1.6 : 1.2) }) },
   { id: "suppressor", slot: "muzzle", name: "Suppressor", note: "Quiet, no flash. They take longer to find you. Slower bullet.", fit: (r) => ({ suppressed: true, velocity: r.velocity * 0.85, notice: (r.notice ?? 0) + 0.45 }) },
   { id: "brake", slot: "muzzle", name: "Muzzle brake", note: "Half the kick. Loud, so they find you sooner.", fit: (r) => ({ kick: r.kick * 0.5, notice: (r.notice ?? 0) - 0.12 }) },
   { id: "bipod", slot: "under", name: "Bipod", note: "Crouch and stay put: no sway, little kick. Heavier.", fit: (r) => ({ bipod: true, move: r.move * 0.95 }) },
@@ -110,13 +123,13 @@ export const plain = (rifle: string): Loadout => ({ rifle, parts: {}, knife: "ka
 export const rifleOf = (l: Loadout) => RIFLES.find((r) => r.id === l.rifle) ?? RIFLES[0]!;
 
 export interface Settings {
-  loadouts: Loadout[]; /** index of the one you're using */ pick: number; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean;
+  loadouts: Loadout[]; /** index of the one you're using */ pick: number; /** guns this player has been handed a loadout for */ known: string[]; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean;
   tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; map: string; /** what other people call you */ name: string; /** a live game anyone can join, or one with a link */ room: "open" | "friends"; code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; volume: number; music: number; quality: "high" | "medium" | "low";
   toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number;
 }
 const DEFAULTS: Settings = {
-  loadouts: [], pick: 0, tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", map: "souk", name: "", room: "open", code: "",
+  loadouts: [], pick: 0, known: [], tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", map: "souk", name: "", room: "open", code: "",
   sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, quality: "high", toggleAds: false, invertY: false, markers: true, dot: true, shake: 1,
 };
 /** Radians turned per mouse count at sensitivity 1. */
@@ -124,18 +137,22 @@ export const TURN = 0.0022;
 const KEY = "sniper-pro-max";
 /** What the rifles were called before they were modelled on real ones, so saved picks and tuning carry over. */
 const RENAMED: Record<string, string> = { longhaul: "intervention", skipjack: "scout", redwood: "mosin", metronome: "dragunov", doorstop: "barrett" };
+/** Everyone who saved before `known` existed had these. */
+const FIRST = ["intervention", "awp", "scout", "mosin", "dragunov", "barrett"];
 export function loadSettings(): Settings {
   try {
     // before loadouts there was one saved rifle; it becomes the pick
     const { rifle, ...saved } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Settings> & { rifle?: string }, s: Settings = { ...DEFAULTS, ...saved }, now = (id: string) => RENAMED[id] ?? id;
     if (!s.loadouts.length) { s.loadouts = RIFLES.map((r) => plain(r.id)); s.pick = Math.max(0, RIFLES.findIndex((r) => r.id === now(rifle ?? ""))); }
+    // guns added since the last visit each get a loadout of their own, once
+    if (!s.known.length) s.known = FIRST; for (const r of RIFLES) if (!s.known.includes(r.id) && !s.loadouts.some((l) => l.rifle === r.id)) s.loadouts.push(plain(r.id)); s.known = RIFLES.map((r) => r.id);
     return { ...s, tunes: Object.fromEntries(Object.entries(s.tunes).map(([id, t]) => [now(id), t])) };
-  } catch { return { ...DEFAULTS, loadouts: RIFLES.map((r) => plain(r.id)) }; }
+  } catch { return { ...DEFAULTS, known: RIFLES.map((r) => r.id), loadouts: RIFLES.map((r) => plain(r.id)) }; }
 }
 export const saveSettings = (s: Settings) => localStorage.setItem(KEY, JSON.stringify(s));
 export function tuned(r: Rifle, tune: Partial<Tune> = {}): Rifle {
   const t = { ...STOCK, ...tune };
-  return { ...r, cycle: r.cycle / t.cycle, ads: r.ads / t.ads, move: r.move * t.move, kick: r.kick * t.kick, drop: r.drop * t.drop, zoom: [r.zoom[0] * t.zoom, r.zoom[1] * t.zoom] };
+  return { ...r, ...(r.auto?.pause ? { auto: { ...r.auto, pause: r.auto.pause / t.cycle } } : {}), cycle: r.cycle / t.cycle, ads: r.ads / t.ads, move: r.move * t.move, kick: r.kick * t.kick, drop: r.drop * t.drop, zoom: [r.zoom[0] * t.zoom, r.zoom[1] * t.zoom] };
 }
 
 /** Scopes are zeroed here: closer than this, just aim at them. */

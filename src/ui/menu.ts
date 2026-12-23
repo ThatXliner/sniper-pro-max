@@ -1,4 +1,4 @@
-import { DIFFICULTY, KNIVES, NADES, holdover, rifleOf, TURN, saveSettings, type Settings } from "../game/config";
+import { DIFFICULTY, KNIVES, NADES, holdover, picture, rifleOf, TURN, saveSettings, type Settings } from "../game/config";
 import type { Game, Phase, Result } from "../game/game";
 import { MAPS } from "../world/build";
 import { button, h, slider } from "./dom";
@@ -72,7 +72,7 @@ export class Menu {
   private rifles() {
     const box = h("section", "rifles"), list = h("div", "list"), l = this.game.loadout, r = this.game.primary, cm = Math.round(Math.tan(holdover(r, 60)) * 6000);
     this.s.loadouts.forEach((q, i) => list.append(button(i === this.s.pick ? "on" : "", rifleOf(q).name, () => this.pick(i))));
-    const shop = h("div", "shop", `<p class="blurb">${r.blurb}</p><p class="flight">${r.mag} rounds. Scopes in ${r.ads.toFixed(2)} s, reloads in ${r.reload.toFixed(1)} s. ${cm > 0 ? `Drops ${cm} cm at 60 m. Hold on the scope marks.` : "No bullet drop."}</p><p class="carry">${partList(l)}<br/>${KNIVES.find((k) => k.id === l.knife)?.name}, ${NADES[l.nade].name.toLowerCase()} grenades</p>`);
+    const shop = h("div", "shop", `<p class="blurb">${r.blurb}</p><p class="flight">${r.mag} rounds. Aims in ${r.ads.toFixed(2)} s, reloads in ${r.reload.toFixed(1)} s. ${cm > 0 ? `Drops ${cm} cm at 60 m.${picture(r) ? " Hold on the scope marks." : ""}` : "No bullet drop."}</p><p class="carry">${partList(l)}<br/>${KNIVES.find((k) => k.id === l.knife)?.name}, ${NADES[l.nade].name.toLowerCase()} grenades</p>`);
     shop.append(button("edit", "Edit loadout", () => { this.click(); this.panel = "loadout"; this.bench.open(); this.render(); })); box.append(list, shop); return box;
   }
   private kit() {

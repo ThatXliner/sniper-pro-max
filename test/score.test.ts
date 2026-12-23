@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { noTags } from "../src/game/actor";
-import { DIFFICULTY, RIFLES, STOCK, TUNE_RANGE, tuned } from "../src/game/config";
+import { DIFFICULTY, RIFLES, STOCK, TUNE_RANGE, rapid, tuned } from "../src/game/config";
 import { MULTI_WINDOW, Score } from "../src/game/score";
 
 const kill = (s: Score, now: number) => s.kill({ zone: "torso", distance: 20, tags: { ...noTags(), scoped: true, sinceScoped: 2 }, revenge: false, saved: false }, now);
@@ -11,7 +11,7 @@ test("quick kills chain into named multikills, slow ones don't", () => {
   expect(kill(s, 5 + MULTI_WINDOW + 0.1).multi).toBeNull();
 });
 test("dying ends the run", () => { const s = new Score(); kill(s, 0); kill(s, 1); s.died(); expect(kill(s, 1.5).multi).toBeNull(); expect(s.best).toBe(2); });
-test("every rifle kills with one shot to the body, however it is tuned", () => {
-  for (const r of RIFLES) for (const k of TUNE_RANGE) for (const v of [k.min, k.max]) expect(tuned(r, { ...STOCK, [k.key]: v }).damage.torso).toBeGreaterThanOrEqual(100);
+test("every sniper rifle kills with one shot to the body, however it is tuned", () => {
+  for (const r of RIFLES.filter((q) => !rapid(q))) for (const k of TUNE_RANGE) for (const v of [k.min, k.max]) expect(tuned(r, { ...STOCK, [k.key]: v }).damage.torso).toBeGreaterThanOrEqual(100);
 });
 test("each difficulty reacts faster than the last", () => { expect(DIFFICULTY.chill.react).toBeGreaterThan(DIFFICULTY.normal.react); expect(DIFFICULTY.normal.react).toBeGreaterThan(DIFFICULTY.sharp.react); });

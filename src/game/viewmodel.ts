@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { MOUNT, fit, loadGear, loadGun, loadHands, type GunModel } from "./models";
-import { picture, type Fitted, type Knife, type NadeId, type Rifle, type Slot } from "./config";
+import { picture, rapid, type Fitted, type Knife, type NadeId, type Rifle, type Slot } from "./config";
 import type { Player } from "./player";
 import { shared } from "../engine/lighting";
 
@@ -109,7 +109,7 @@ export class ViewModel {
     rot.add(v(-0.12, 0.1, -0.35).multiplyScalar(this.raise));
     let reload = 0;
     if (act.kind === "reload") { reload = seg(act.t, 0, 0.12) * (1 - seg(act.t, 0.86, 1)); target.add(v(-0.03, 0.02 - 0.03 * Math.sin(act.t * 9) * reload, 0.03).multiplyScalar(reload)); rot.add(v(0.22, 0.24, -0.36).multiplyScalar(reload)); }
-    if (act.kind === "bolt") { const w = seg(act.t, 0, 0.2) * (1 - seg(act.t, 0.75, 1)); rot.add(v(0.05, 0.1, 0.2).multiplyScalar(w)); target.add(v(-0.035, 0.05, 0.018 * Math.sin(act.t * Math.PI * 2)).multiplyScalar(w)); }
+    if (act.kind === "bolt" && !rapid(r)) { const w = seg(act.t, 0, 0.2) * (1 - seg(act.t, 0.75, 1)); rot.add(v(0.05, 0.1, 0.2).multiplyScalar(w)); target.add(v(-0.035, 0.05, 0.018 * Math.sin(act.t * Math.PI * 2)).multiplyScalar(w)); }
     if (act.kind === "draw") { const w = 1 - seg(act.t, 0, 1); target.y -= 0.26 * w; rot.x -= 0.9 * w; rot.z += 0.4 * w; }
     const lag = this.lag.step(dt, v(THREE.MathUtils.clamp(-look.y * 0.0022, -0.07, 0.07), THREE.MathUtils.clamp(-look.x * 0.0022, -0.09, 0.09), 0).multiplyScalar(1 - ads * 0.8));
     const kp = this.pos.step(dt, v()), kr = this.rot.step(dt, v());

@@ -3,9 +3,9 @@ import type { Collision } from "../engine/world";
 import { surfaceOf } from "../world/surfaces";
 import type { Actor, ShotTags } from "./actor";
 import type { Fx } from "./fx";
-import type { Rifle } from "./config";
+import { fade, type Rifle } from "./config";
 
-interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name">; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; mult: number; /** a person's rifle round: leaves a trail and goes through things */ rifle: boolean; /** who it can hurt here, when not everyone */ only: ((a: Actor) => boolean) | null; visual: THREE.Vector3 }
+interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name" | "falloff">; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; mult: number; /** a person's rifle round: leaves a trail and goes through things */ rifle: boolean; /** one of many, so it leaves only a glint */ light: boolean; /** who it can hurt here, when not everyone */ only: ((a: Actor) => boolean) | null; visual: THREE.Vector3 }
 
 export interface BulletHooks {
   onHit(b: { from: Actor; tags: ShotTags }, victim: Actor, zone: "head" | "torso" | "limb", point: THREE.Vector3, killed: boolean, distance: number): void;
@@ -20,9 +20,9 @@ export class Bullets {
   get count() { return this.live.length; }
   clear() { this.live = []; }
 
-  fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name">; slack: number; tags: ShotTags; color: number; mult?: number; drop?: number; rifle?: boolean; only?: (a: Actor) => boolean }) {
+  fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name" | "falloff">; slack: number; tags: ShotTags; color: number; mult?: number; drop?: number; rifle?: boolean; light?: boolean; only?: (a: Actor) => boolean }) {
     const d = o.dir.clone().normalize();
-    this.live.push({ p: o.origin.clone(), d, v: d.clone().multiplyScalar(o.speed), drop: o.drop ?? 0, power: o.power, from: o.from, gun: o.gun, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), start: o.muzzle.clone(), color: o.color, near: false, mult: o.mult ?? 1, rifle: o.rifle ?? o.from.human, only: o.only ?? null, visual: o.muzzle.clone() });
+    this.live.push({ p: o.origin.clone(), d, v: d.clone().multiplyScalar(o.speed), drop: o.drop ?? 0, power: o.power, from: o.from, gun: o.gun, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), start: o.muzzle.clone(), color: o.color, near: false, mult: o.mult ?? 1, rifle: o.rifle ?? o.from.human, light: o.light ?? false, only: o.only ?? null, visual: o.muzzle.clone() });
   }
 
   update(dt: number) {
@@ -49,7 +49,7 @@ export class Bullets {
         b.seen.add(first.a.id);
         const dist = b.start.distanceTo(first.point);
         if (b.from.human && !b.tags.smoke) b.tags.smoke = this.hooks.smokeOnLine(b.start, first.point);
-        const killed = first.a.hurt({ zone: first.zone, point: first.point, dir: b.d, damage: b.gun.damage[first.zone] * b.mult, from: b.from, weapon: b.gun.name, distance: dist, tags: b.tags });
+        const killed = first.a.hurt({ zone: first.zone, point: first.point, dir: b.d, damage: b.gun.damage[first.zone] * b.mult * fade(b.gun, dist), from: b.from, weapon: b.gun.name, distance: dist, tags: b.tags });
         this.hooks.onHit(b, first.a, first.zone, first.point, killed, dist);
         b.tags = { ...b.tags, bodies: b.tags.bodies + 1 };
         const step = reach * first.t; b.p.addScaledVector(b.d, step + 1e-3); left -= step; b.travelled += step; b.power -= 0.5;
@@ -71,7 +71,8 @@ export class Bullets {
       this.fx.impact(back.point, b.d, s.impact, 1);
       b.p.copy(back.point).addScaledVector(b.d, 0.01); left -= reach + thick; b.travelled += reach + thick;
     }
-    if (b.rifle) {
+    if (b.light) { const tail = b.p.clone().addScaledVector(b.d, -Math.min(b.travelled, 7)); this.fx.trail(tail, b.p, 0xffd9a0, 0.018, 0.035, false, 3); b.visual.copy(b.p); }
+    else if (b.rifle) {
       this.fx.trail(b.visual, b.p, 0xfff0d0, 0.022, 0.07, false, 5); this.fx.trail(b.visual, b.p, 0xd8d4cc, 0.02, 1.5, true, 0.5); b.visual.copy(b.p);
     } else { const tail = b.p.clone().addScaledVector(b.d, -Math.min(b.travelled, 3.4)); this.fx.trail(tail, b.p, b.color, 0.05, dt * 1.6, false, 9); }
     return alive && b.travelled < 320;
