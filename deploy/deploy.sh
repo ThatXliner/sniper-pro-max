@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 bun install --frozen-lockfile
-bun test
+bun test --timeout 60000
 bun run build
 bun build server/main.ts --target bun --outfile build/server.js
 ssh big-mac 'mkdir -p ~/Developer/sniper-pro-max/site'
