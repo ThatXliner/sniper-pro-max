@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 import { $ } from "bun";
 import sharp from "sharp";
 import { marble } from "./marble";
+import { duskSky } from "./dusk-sky";
+import { signs } from "./signs";
 
 const RAW = "assets-src/polyhaven";
 const HEADERS = { "User-Agent": "game-asset-fetch/1.0" };
@@ -18,6 +20,9 @@ export const SURFACES: Record<string, string> = {
   rubber: "rubber_tiles", granite: "granite_tile", profile: "box_profile_metal_sheet", cloth: "denim_fabric",
   // quarry
   marbleRaw: "marble_rock_02", rubble: "gravel_floor_02",
+  // Blue Hour
+  oldBrick: "red_bricks_04", tanBrick: "factory_brick", tarRoof: "tarred_gravel", asphalt: "asphalt_02", parquet: "herringbone_parquet",
+  terracotta: "terracotta_floor_tiles", rosePlaster: "red_plaster_weathered", flakedPlaster: "damaged_plaster", zinc: "worn_corrugated_iron",
 };
 
 /** prop id -> [triangle budget ratio, texture size] */
@@ -33,6 +38,10 @@ const MODELS: Record<string, [number, number]> = {
   // quarry
   marble_bust_01: [0.4, 1024], horse_statue_01: [0.6, 1024], portable_generator: [0.35, 512], hanging_industrial_lamp: [0.4, 512],
   hand_truck: [0.4, 512], old_tyre: [0.4, 512], portable_welding_cart: [0.4, 512],
+  // Blue Hour
+  trashbag: [0.4, 512], metal_trash_can: [0.4, 512], small_lpg_tank: [0.5, 512], plastic_crate_02: [0.4, 512],
+  outdoor_table_chair_set_01: [0.5, 512], electric_stove: [0.5, 512], watering_can_metal_01: [0.4, 512], garden_gnome: [0.3, 512],
+  concrete_cat_statue: [0.4, 512], painted_wooden_cabinet: [0.5, 512], sofa_02: [0.4, 512], wooden_ladder: [0.6, 512], football: [0.4, 256],
 };
 const SKIES = ["kloofendal_38d_partly_cloudy_puresky", "qwantani_moonrise_puresky", "kloofendal_48d_partly_cloudy_puresky"];
 
@@ -84,6 +93,7 @@ mkdirSync("public/tex", { recursive: true });
 mkdirSync("public/models", { recursive: true });
 const albedo = Object.fromEntries(await Promise.all(Object.entries(SURFACES).map(([n, id]) => surface(n, id))));
 albedo.marble = await marble();
+albedo.signs = await signs(); // Blue Hour
 writeFileSync("src/world/albedo.json", JSON.stringify(albedo, null, 1));
 console.log("surfaces done");
 for (const [id, o] of Object.entries(MODELS)) {
@@ -91,4 +101,6 @@ for (const [id, o] of Object.entries(MODELS)) {
 }
 console.log("models done");
 for (const s of SKIES) await get((await files(s)).hdri["2k"].hdr.url, `public/tex/${s}.hdr`);
+const dusk = join(RAW, "belfast_sunset_puresky", "2k.hdr"); // Blue Hour
+await get((await files("belfast_sunset_puresky")).hdri["2k"].hdr.url, dusk); duskSky(dusk, "public/tex/blue_hour.hdr");
 await $`du -sh public/tex public/models`;
