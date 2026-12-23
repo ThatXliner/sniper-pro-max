@@ -1,0 +1,40 @@
+export type Action = "forward" | "back" | "left" | "right" | "jump" | "sprint" | "slide" | "dive" | "reload" | "tool" | "smoke" | "nade" | "melee" | "primary" | "secondary" | "knife" | "scores" | "fire" | "ads";
+/** Which keys and mouse buttons do what. Codes are KeyboardEvent codes, or Mouse0 to Mouse4. */
+export type Keys = Record<Action, string[]>;
+
+/** Every action a key can be given, in the order the controls list shows them. */
+export const ACTIONS: { id: Action; label: string }[] = [
+  { id: "forward", label: "Forward" }, { id: "back", label: "Back" }, { id: "left", label: "Left" }, { id: "right", label: "Right" },
+  { id: "jump", label: "Jump, vault, hold to keep hopping" }, { id: "sprint", label: "Sprint, or hold breath when scoped" }, { id: "slide", label: "Slide from a sprint, otherwise crouch" }, { id: "dive", label: "Dive, or super jump near the top of a jump" },
+  { id: "fire", label: "Fire" }, { id: "ads", label: "Aim" }, { id: "reload", label: "Reload" }, { id: "melee", label: "Quick knife" }, { id: "tool", label: "Your character's power" },
+  { id: "nade", label: "Grenade. Hold to cook, let go to throw" }, { id: "smoke", label: "Smoke, held the same way" },
+  { id: "primary", label: "Main gun" }, { id: "secondary", label: "Pistol" }, { id: "knife", label: "Knife" }, { id: "scores", label: "Scores" },
+];
+/** Two keys can share a job, so changing one never leaves you without the other. */
+export const SLOTS_PER_ACTION = 2;
+export const DEFAULT_KEYS: Keys = {
+  forward: ["KeyW", "ArrowUp"], back: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"],
+  jump: ["Space"], sprint: ["ShiftLeft", "ShiftRight"], slide: ["KeyC", "ControlLeft"], dive: ["KeyX", "KeyZ"], fire: ["Mouse0"], ads: ["Mouse2"], reload: ["KeyR"], melee: ["KeyF", "KeyV"], tool: ["KeyQ", "Mouse1"],
+  nade: ["KeyG"], smoke: ["KeyE"], primary: ["Digit1"], secondary: ["Digit2"], knife: ["Digit3"], scores: ["Tab"],
+};
+
+/** Saved keys over the defaults. A key somebody gave a new job stays out of its old one. */
+export function keysFrom(saved: Partial<Keys> = {}): Keys {
+  const taken = new Set(Object.values(saved).flat());
+  return Object.fromEntries(ACTIONS.map(({ id }) => [id, saved[id] ? [...saved[id]!] : DEFAULT_KEYS[id].filter((c) => !taken.has(c))])) as Keys;
+}
+/** Puts `code` in one slot of an action and takes it off whatever had it. Returns the action that lost it. */
+export function bind(keys: Keys, action: Action, slot: number, code: string | null): Action | null {
+  let lost: Action | null = null; const at = code ? keys[action].indexOf(code) : -1;
+  if (at >= 0) { const mine = [...keys[action]]; [mine[at], mine[slot]] = [mine[slot]!, code!]; keys[action] = mine.filter(Boolean); return null; }
+  if (code) for (const { id } of ACTIONS) if (keys[id].includes(code)) { lost = id; keys[id] = keys[id].filter((c) => c !== code); }
+  const mine = [...keys[action]]; if (code) mine[Math.min(slot, mine.length)] = code; else mine.splice(slot, 1);
+  keys[action] = mine.slice(0, SLOTS_PER_ACTION); return lost;
+}
+
+const NAMES: Record<string, string> = {
+  Space: "Space", ShiftLeft: "Shift", ShiftRight: "Right Shift", ControlLeft: "Ctrl", ControlRight: "Right Ctrl", AltLeft: "Alt", AltRight: "Right Alt", MetaLeft: "Cmd", MetaRight: "Right Cmd", CapsLock: "Caps", Tab: "Tab", Enter: "Enter", Backspace: "Backspace",
+  ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/",
+  Mouse0: "Left click", Mouse1: "Middle click", Mouse2: "Right click", Mouse3: "Mouse 4", Mouse4: "Mouse 5",
+};
+export const keyName = (code: string | undefined) => (!code ? "none" : NAMES[code] ?? code.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "Num "));
