@@ -10,6 +10,9 @@ export class Input {
   private hit = new Set<Action>();
   dx = 0; dy = 0; wheel = 0;
   locked = false;
+  /** Read the mouse before macOS or Windows applies its pointer curve. */
+  raw = false;
+  private lockedAt = 0;
   onLock: (locked: boolean) => void = () => {};
   constructor(private el: HTMLElement) {
     window.addEventListener("keydown", (e) => {
@@ -24,19 +27,21 @@ export class Input {
     window.addEventListener("contextmenu", (e) => e.preventDefault());
     window.addEventListener("wheel", (e) => { if (this.locked) this.wheel += Math.sign(e.deltaY); }, { passive: true });
     window.addEventListener("mousemove", (e) => {
-      // Chrome occasionally reports one absurd jump right after locking
-      if (this.locked && Math.abs(e.movementX) < 600 && Math.abs(e.movementY) < 600) { this.dx += e.movementX; this.dy += e.movementY; }
+      // Chrome can report one absurd jump right after locking. Later on, big numbers are real flicks.
+      const settling = performance.now() - this.lockedAt < 150, big = Math.max(Math.abs(e.movementX), Math.abs(e.movementY)) > 300;
+      if (this.locked && !(settling && big)) { this.dx += e.movementX; this.dy += e.movementY; }
     });
     window.addEventListener("blur", () => this.down.clear());
-    document.addEventListener("pointerlockchange", () => { this.locked = document.pointerLockElement === el; if (!this.locked) this.down.clear(); this.onLock(this.locked); });
+    document.addEventListener("pointerlockchange", () => { this.locked = document.pointerLockElement === el; this.lockedAt = performance.now(); if (!this.locked) this.down.clear(); this.onLock(this.locked); });
   }
   press(a: Action) { this.down.add(a); this.hit.add(a); }
   release(a: Action) { this.down.delete(a); }
-  async lock() {
+  async lock(el = this.el) {
     // Chrome refuses to lock again for about a second after Escape, so keep asking for a moment.
-    for (let i = 0; i < 6 && document.pointerLockElement !== this.el; i++) {
-      try { await (this.el.requestPointerLock({ unadjustedMovement: i % 2 === 0 } as PointerLockOptions) as unknown as Promise<void>); return; }
-      catch { await new Promise((r) => setTimeout(r, 300)); }
+    let raw = this.raw;
+    for (let i = 0; i < 6 && document.pointerLockElement !== el; i++) {
+      try { await (el.requestPointerLock({ unadjustedMovement: raw } as PointerLockOptions) as unknown as Promise<void>); return; }
+      catch (e) { if ((e as DOMException).name === "NotSupportedError") raw = false; else await new Promise((r) => setTimeout(r, 300)); }
     }
   }
   /** True once per press. */
