@@ -9,7 +9,7 @@ import { mapById } from "../world/build";
 import { noTags, segSeg, type Actor, type Hit, type ShotTags } from "./actor";
 import { Squad, type Bot } from "./bots";
 import { Bullets } from "./bullets";
-import { DIFFICULTY, PISTOL, RIFLES, tuned, type Rifle, type Settings } from "./config";
+import { DIFFICULTY, PISTOL, RIFLES, tuned, zeroLift, type Rifle, type Settings } from "./config";
 import { Fx } from "./fx";
 import { Gadgets } from "./gadgets";
 import { dressActor, loadSoldier } from "./models";
@@ -163,9 +163,10 @@ export class Game {
   private fire() {
     const r = this.rifle, p = this.player, o = p.eyePos(), d = this.aimDir(), scoped = this.ads > 0.62;
     if (!scoped) { const s = THREE.MathUtils.degToRad(this.spread()), a = Math.random() * 6.28, k = Math.sqrt(Math.random()) * s, x = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), y = new THREE.Vector3().crossVectors(x, d); d.addScaledVector(x, Math.cos(a) * k).addScaledVector(y, Math.sin(a) * k).normalize(); }
+    const lift = new THREE.Vector3().crossVectors(new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion), d); d.addScaledVector(lift, zeroLift(r)).normalize();
     const tags: ShotTags = { ...noTags(), scoped: scoped || r.scope === "none", sinceScoped: r.scope === "none" ? 9 : this.now - this.fullAt, airborne: p.airborne, sliding: p.move.at === "slide" };
     const mz = scoped && r.scope !== "none" ? o.clone().addScaledVector(d, 0.9).add(new THREE.Vector3(0, -0.09, 0)) : this.vm.muzzle.clone();
-    this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, power: r.power, from: this.self, gun: r, slack: DIFFICULTY[this.settings.difficulty].assist, tags, color: 0xffffff });
+    this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, drop: r.drop, power: r.power, from: this.self, gun: r, slack: DIFFICULTY[this.settings.difficulty].assist, tags, color: 0xffffff });
     this.score.shot(); this.ammo[this.slot]--; this.cool = r.cycle; this.vm.kick(r.kick * (r.id === "pistol" ? 0.55 : 1), this.ads); this.recoilV.x += (0.55 + 0.75 * r.kick) * (scoped ? 0.8 : 1.15); this.recoilV.y += (Math.random() - 0.5) * 0.5 * r.kick; this.shake += 0.32 * r.kick; this.fovKick = 1.9 * r.kick; screen.flash = 0.5;
     this.fx.muzzle(mz, d, scoped && r.scope !== "none" ? 0.16 : r.id === "pistol" ? 0.6 : 0.75 + r.kick * 0.35); this.audio.play(r.sound.shot, { rate: r.sound.pitch, vary: 0.018 });
     if (r.action === "bolt" && this.ammo[0] > 0) this.pendingBolt = 0.1; else if (r.action === "semi") { this.act = { kind: "bolt", t: 0 }; this.eject(); }

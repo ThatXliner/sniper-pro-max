@@ -1,4 +1,4 @@
-import { DIFFICULTY, PAINTS, RIFLES, STOCK, TUNE_RANGE, saveSettings, type Settings, type Tune } from "../game/config";
+import { DIFFICULTY, PAINTS, RIFLES, STOCK, TUNE_RANGE, holdover, tuned, saveSettings, type Settings, type Tune } from "../game/config";
 import type { Game, Phase, Result } from "../game/game";
 import { MAPS } from "../world/build";
 
@@ -56,8 +56,9 @@ export class Menu {
   private rifles() {
     const box = h("section", "rifles"); const list = h("div", "list");
     for (const r of RIFLES) { const b = h("button", r.id === this.s.rifle ? "on" : "", r.name) as HTMLButtonElement; b.type = "button"; b.onclick = () => this.pickRifle(r.id); list.append(b); }
-    const r = this.game.base, t: Tune = { ...STOCK, ...(this.s.tunes[r.id] ?? {}) }, shop = h("div", "shop", `<p class="blurb">${r.blurb}</p>`);
-    for (const k of TUNE_RANGE) shop.append(this.slider(k.label, t[k.key], k.min, k.max, 0.05, (v) => { this.s.tunes[r.id] = { ...STOCK, ...(this.s.tunes[r.id] ?? {}), [k.key]: v }; }, (v) => (v === 1 ? "stock" : `×${v.toFixed(2)}`)));
+    const r = this.game.base, t: Tune = { ...STOCK, ...(this.s.tunes[r.id] ?? {}) }, flight = h("p", "flight"), shop = h("div", "shop", `<p class="blurb">${r.blurb}</p>`);
+    const fly = () => { const q = tuned(r, this.s.tunes[r.id]), cm = Math.round(Math.tan(holdover(q, 60)) * 6000); flight.textContent = cm > 0 ? `Drops ${cm} cm at 60 m. Hold on the scope marks.` : "No bullet drop. Aim where they are."; }; fly(); shop.append(flight);
+    for (const k of TUNE_RANGE) if (k.key !== "drop" || r.drop) shop.append(this.slider(k.label, t[k.key], k.min, k.max, 0.05, (v) => { this.s.tunes[r.id] = { ...STOCK, ...(this.s.tunes[r.id] ?? {}), [k.key]: v }; if (k.key === "drop") fly(); }, (v) => (v === 1 ? "stock" : v === 0 ? "none" : `×${v.toFixed(2)}`)));
     const paints = h("div", "paints"); if (r.id !== "redwood") for (const p of PAINTS) { const b = h("button", (this.s.paints[r.id] ?? r.paint) === p ? "on" : "") as HTMLButtonElement; b.type = "button"; b.style.background = `#${p.toString(16).padStart(6, "0")}`; b.ariaLabel = `Paint ${p.toString(16)}`; b.onclick = () => { this.s.paints[r.id] = p; this.save(); this.click(); void this.game.vm.equip(this.game.base, p); this.render(); }; paints.append(b); }
     const reset = h("button", "link", "Back to stock") as HTMLButtonElement; reset.type = "button"; reset.onclick = () => { delete this.s.tunes[r.id]; delete this.s.paints[r.id]; this.save(); this.click(); void this.game.vm.equip(this.game.base, this.game.paint()); this.render(); };
     paints.append(reset); shop.append(paints); box.append(list, shop); return box;

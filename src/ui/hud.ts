@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { screen } from "../engine/pipeline";
-import type { Rifle } from "../game/config";
+import { holdover, type Rifle } from "../game/config";
 import type { Award } from "../game/score";
 
 const el = (cls: string, html = "", tag = "div") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
@@ -9,13 +9,20 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const RETICLE: Record<Rifle["scope"], string> = {
   mildot: `<path d="M-100 0H-16M16 0H100M0 -100V-16M0 16V100"/><path class="thick" d="M-100 0H-46M46 0H100M0 46V100"/>${[-38, -31, -24, 24, 31, 38].map((x) => `<circle cx="${x}" cy="0" r=".7"/><circle cx="0" cy="${x}" r=".7"/>`).join("")}<circle class="dot" r=".62"/>`,
   duplex: `<path d="M-100 0H100M0 -100V100"/><path class="thick" d="M-100 0H-40M40 0H100M0 40V100"/>`,
-  chevron: `<path class="hot" d="M-4.6 5.4L0 0L4.6 5.4"/><path d="M-100 0H-18M18 0H100M0 18V100"/><path d="M-3.4 12H3.4M-2.4 18H2.4M-1.6 24H1.6"/>`,
-  post: `<path class="post" d="M-1.5 100V3L0 0L1.5 3V100"/><path class="thick" d="M-100 0H-15M15 0H100"/>`,
+  chevron: `<path class="hot" d="M-4.6 -5.4L0 0L4.6 -5.4"/><path d="M-100 0H-18M18 0H100M0 30V100"/>`,
+  post: `<path d="M-15 0H15M0 -6V30"/><path class="post" d="M-1.5 100V32L0 29L1.5 32V100"/><path class="thick" d="M-100 0H-15M15 0H100"/>`,
   none: "",
 };
 
 /** `veil` marks a visor glowing through smoke; it holds the visor's half-width as a share of half the screen height. */
 export interface Marker { pos: THREE.Vector3; alpha: number; veil?: number }
+
+/** Range marks under the crosshair, placed where this round lands at each distance. Flat rifles get none. */
+function holds(r: Rifle, fov: number) {
+  if (!r.drop) return "";
+  const unit = (100 * 0.5) / 0.43 / Math.tan((fov * Math.PI) / 360), y = [40, 60, 80].map((d) => Math.tan(holdover(r, d)) * unit), roomy = y[1]! - y[0]! > 3.2;
+  return y.map((v, i) => `<path d="M${i - 4} ${v.toFixed(1)}H${4 - i}"/>${roomy ? `<text x="6" y="${(v + 1.1).toFixed(1)}">${40 + i * 20}</text>` : ""}`).join("");
+}
 
 export class Hud {
   readonly root = el("hud");
@@ -23,7 +30,7 @@ export class Hud {
   private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>");
   private pool: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
   constructor() { this.root.append(this.marks, this.scope, this.cross, this.hit, this.arcs, this.name, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.hint, this.dead, this.board); }
-  private set(k: string, e: HTMLElement, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
+  private set(k: string, e: Element, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
   private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
   reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
 
@@ -45,7 +52,8 @@ export class Hud {
 
   update(s: { rifle: Rifle; ads: number; spread: number; ammo: number; mag: number; reloading: number; hp: number; you: number; them: number; goal: number; clock: string; tools: { key: string; name: string; n: number; max: number; fill: number }[]; markers: Marker[]; target: string | null; cam: THREE.PerspectiveCamera; canHook: boolean; dot: boolean; chain: number }) {
     const W = innerWidth, H = innerHeight, scoped = screen.scope;
-    if (this.reticle !== s.rifle.scope) { this.reticle = s.rifle.scope; this.scope.innerHTML = `<svg viewBox="-100 -100 200 200">${RETICLE[s.rifle.scope]}</svg>`; }
+    if (this.reticle !== s.rifle.scope) { this.reticle = s.rifle.scope; this.scope.innerHTML = `<svg viewBox="-100 -100 200 200">${RETICLE[s.rifle.scope]}<g></g></svg>`; this.last.hold = ""; }
+    if (scoped > 0.5) this.set("hold", this.scope.querySelector("g")!, holds(s.rifle, s.cam.fov));
     this.scope.style.opacity = String(scoped > 0.6 ? (scoped - 0.6) / 0.4 : 0); this.scope.style.transform = `translate(${screen.scopeX * H}px, ${-screen.scopeY * H}px)`;
     this.cross.style.opacity = String(Math.max(0, 1 - s.ads * 2.2)); this.cross.style.setProperty("--s", `${Math.min(46, 5 + s.spread * (H / s.cam.fov) * 0.55)}px`); this.cross.classList.toggle("hook", s.canHook); this.cross.classList.toggle("nodot", !s.dot);
     this.set("ammo", this.ammo, `<b class="${s.ammo <= s.mag * 0.25 ? "low" : ""}">${s.reloading >= 0 ? "–" : s.ammo}</b><span>${esc(s.rifle.name)}</span>`);

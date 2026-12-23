@@ -5,7 +5,7 @@ import type { Actor, ShotTags } from "./actor";
 import type { Fx } from "./fx";
 import type { Rifle } from "./config";
 
-interface Bullet { p: THREE.Vector3; d: THREE.Vector3; speed: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name">; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; mult: number; visual: THREE.Vector3 }
+interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name">; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; mult: number; visual: THREE.Vector3 }
 
 export interface BulletHooks {
   onHit(b: { from: Actor; tags: ShotTags }, victim: Actor, zone: "head" | "torso" | "limb", point: THREE.Vector3, killed: boolean, distance: number): void;
@@ -20,8 +20,9 @@ export class Bullets {
   get count() { return this.live.length; }
   clear() { this.live = []; }
 
-  fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name">; slack: number; tags: ShotTags; color: number; mult?: number }) {
-    this.live.push({ p: o.origin.clone(), d: o.dir.clone().normalize(), speed: o.speed, power: o.power, from: o.from, gun: o.gun, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), start: o.muzzle.clone(), color: o.color, near: false, mult: o.mult ?? 1, visual: o.muzzle.clone() });
+  fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name">; slack: number; tags: ShotTags; color: number; mult?: number; drop?: number }) {
+    const d = o.dir.clone().normalize();
+    this.live.push({ p: o.origin.clone(), d, v: d.clone().multiplyScalar(o.speed), drop: o.drop ?? 0, power: o.power, from: o.from, gun: o.gun, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), start: o.muzzle.clone(), color: o.color, near: false, mult: o.mult ?? 1, visual: o.muzzle.clone() });
   }
 
   update(dt: number) {
@@ -29,7 +30,10 @@ export class Bullets {
   }
 
   private advance(b: Bullet, dt: number): boolean {
-    let left = b.speed * dt, alive = true, guard = 0;
+    // Step along the chord of the true parabola, so the drop is the same at any frame rate.
+    b.d.copy(b.v); b.d.y -= (b.drop * dt) / 2; b.v.y -= b.drop * dt;
+    const pace = b.d.length(); b.d.divideScalar(pace);
+    let left = pace * dt, alive = true, guard = 0;
     const end = new THREE.Vector3();
     while (left > 1e-3 && alive && guard++ < 12) {
       const wall = this.world.cast(b.p, b.d, left), reach = wall ? wall.distance : left;
