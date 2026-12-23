@@ -12,7 +12,7 @@ import { GUN, MARK, Squad, type Bot, type Cast, type SquadHooks } from "./bots";
 import { Bullets } from "./bullets";
 import { DIFFICULTY, KNIVES, NADES, PISTOL, RIFLES, TURN, blastAt, fitted, inHand, picture, rapid, rifleOf, tuned, zeroLift, type Loadout, type NadeId, type Rifle, type Settings } from "./config";
 import { Fx } from "./fx";
-import { characterOf, PULSE, RUSH } from "./characters";
+import { characterOf, DASH, PULSE, RUSH } from "./characters";
 import { Gadgets } from "./gadgets";
 import { dressActor, loadSoldier } from "./models";
 import { Nav } from "./nav";
@@ -79,8 +79,10 @@ export class Game {
   /** In an open live game everyone's rifles are stock, apart from their parts. */
   get open() { return this.settings.mode === "live" && this.settings.room === "open"; }
   get rifle(): Rifle { return this.slot === 2 ? inHand(this.knife) : this.slot === 1 ? this.quick(PISTOL) : this.quick(this.primary); }
-  /** Everything your hands do is faster during a rush. */
-  private quick(r: Rifle): Rifle { return !this.kept && this.gadgets?.kind === "rush" && this.gadgets.running > 0 ? { ...tuned(r, { cycle: RUSH, ads: RUSH }), reload: r.reload / RUSH } : r; }
+  /** Everything your hands do is faster during a rush, and `dash` does the same for your legs. */
+  private quick(r: Rifle): Rifle { return this.rushing ? { ...tuned(r, { cycle: RUSH, ads: RUSH }), reload: r.reload / RUSH } : r; }
+  private get dash() { return this.rushing ? DASH : 1; }
+  private get rushing() { return !this.kept && this.gadgets?.kind === "rush" && this.gadgets.running > 0; }
   /** Puts the model of the current weapon in your hands, painted and with its parts on. */
   hold() { this.vm.wear(characterOf(this.settings.tool).cloth); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) void this.vm.wield(this.knife); else if (this.slot === 1) void this.vm.equip(PISTOL, PISTOL.paint); else void this.vm.equip(this.base, this.paint(), this.loadout.parts); }
   paint(r = this.base) { return this.settings.paints[r.id] ?? r.paint; }
@@ -411,7 +413,7 @@ export class Game {
     const { e, speedK } = this.aim(dt, live, r);
     if (live) {
       if (i.take("tool")) { const from = this.gadgets.useTool(p); if (from) this.squad.dropDecoy(this.self, from); } p.tireless = !s.stamina; p.glider = s.tool === "updraft"; p.fresh = s.tool === "none" ? 2 : 1; p.light = this.slot === 2;
-      p.update(dt, i, this.ads, r.move);
+      p.update(dt, i, this.ads, r.move * this.dash);
       if (p.pos.y < -12) this.spawn();
       if (this.now - this.self.hitAt > 2.6 && this.self.hp < 100) { this.self.hp = Math.min(100, this.self.hp + 48 * dt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
     } else {
@@ -453,7 +455,7 @@ export class Game {
     const pocket = (key: string, k: NadeId) => { const q = this.gadgets.pockets[k]; return { key, name: NADES[k].name, n: q.n, max: q.max, fill: q.fill }; }, tools: { key: string; name: string; n: number; max: number; fill: number; run?: number }[] = [pocket(this.key("nade"), this.loadout.nade), pocket(this.key("smoke"), "smoke")], cook = this.gadgets.cooking, who = characterOf(this.gadgets.kind), g = this.gadgets; if (g.kind !== "none") tools.unshift({ key: this.key("tool"), name: who.power, n: g.running > 0 ? 1 : g.tool.n, max: g.tool.max, fill: g.tool.fill, run: g.running / (who.lasts ?? 1) });
     if (g.kind === "pulse" && g.running > 0) for (const b of this.squad.enemies) if (b.alive && b.pos.distanceTo(p.pos) < PULSE) markers.push({ pos: b.chest(new THREE.Vector3()), alpha: Math.min(1, g.running * 2), body: 0.86 / eye.distanceTo(b.pos) / Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) });
     const left = Math.floor(this.clock), clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
-    this.hud.update({ rifle: r, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: this.slot === 2 && this.back === null ? r.move / this.primary.move - 1 : 0, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, reloading: this.act.kind === "reload" ? this.act.t : -1, seated: this.act.kind === "reload" && this.act.t >= SEAT, hp: this.self.hp, you: this.you, them: this.them, goal: this.settings.mode === "endless" ? Math.max(this.you, this.them, 1) : GOAL, clock, tools, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.chainAt(this.now) ? Math.max(0, 1 - (this.now - this.lastKillAt) / 4.5) : 0 });
+    this.hud.update({ rifle: r, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: (this.slot === 2 && this.back === null ? r.move / this.primary.move : 1) * this.dash - 1, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, reloading: this.act.kind === "reload" ? this.act.t : -1, seated: this.act.kind === "reload" && this.act.t >= SEAT, hp: this.self.hp, you: this.you, them: this.them, goal: this.settings.mode === "endless" ? Math.max(this.you, this.them, 1) : GOAL, clock, tools, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.chainAt(this.now) ? Math.max(0, 1 - (this.now - this.lastKillAt) / 4.5) : 0 });
     this.hud.scoreboard(this.input.down.has("scores"), this.input.down.has("scores") ? this.table() : "");
     if (this.score.kills !== this.killsSeen) { this.killsSeen = this.score.kills; this.lastKillAt = this.now; }
   }
