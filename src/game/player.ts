@@ -3,15 +3,17 @@ import type { Input } from "../engine/input";
 import { newContact, type Collision } from "../engine/world";
 import type { Legs } from "./config";
 
-const G = 20, JUMP = 6.9, R = 0.34, STAND = 1.78, LOW = 1.0;
-/** Slides, dives and hops can build speed up to TOP. STRAFE is how much sideways pull a turning hop may add. */
-const TOP = 14.5, STRAFE = 1.4;
-const WALK = 5.4, SPRINT = 8.3, CROUCH = 2.9, AIM = 3.7;
+/** Speeds and heights are written in Roblox studs so they can be checked against Phantom Forces. An R6 character is 5 studs tall, which is 1.78 m here. */
+const STUD = 1.78 / 5;
+const G = 196.2 * STUD, JUMP = Math.sqrt(2 * G * 4 * STUD), R = 0.34, STAND = 1.78, LOW = 1.0;
+const WALK = 14.5 * STUD, SPRINT = WALK * 1.4, AIM = WALK * 0.7, CROUCH = WALK * 0.55;
+/** A slide needs this much of a run-up, starts at SLIDE and lets you go at walking pace. TOP is the most a chain can reach. */
+const RUNUP = WALK * 1.2, SLIDE = 34 * STUD, TOP = 40 * STUD;
 const up = new THREE.Vector3(0, 1, 0);
 
 export type Move =
   | { at: "ground" }
-  | { at: "air"; since: number; dived: boolean }
+  | { at: "air"; since: number; dived: boolean; /** flung by the hook, so gravity goes easy until landing */ flung?: boolean }
   | { at: "slide"; since: number }
   | { at: "wall"; since: number; n: THREE.Vector3; side: 1 | -1 }
   | { at: "mantle"; since: number; from: THREE.Vector3; to: THREE.Vector3; dur: number; exit: THREE.Vector3 }
@@ -29,7 +31,7 @@ export class Player {
   legs: Legs = "classic";
   onEvent: (e: MoveEvent, power: number) => void = () => {};
   private c = newContact();
-  private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private stepAcc = 0; private dipV = 0;
+  private crouched = false; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private stepAcc = 0; private dipV = 0;
   private lastWall = new THREE.Vector3();
 
   constructor(public world: Collision) {}
@@ -41,41 +43,47 @@ export class Player {
   dir(out = new THREE.Vector3()) { return out.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
   eyePos(out = new THREE.Vector3()) { return out.set(this.pos.x, this.pos.y + this.eye, this.pos.z); }
 
-  spawn(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.move = { at: "air", since: 0, dived: true }; this.height = STAND; this.eye = 1.62; }
+  spawn(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.move = { at: "air", since: 0, dived: true }; this.height = STAND; this.eye = 1.62; this.crouched = this.slideNext = false; this.pace = 0; }
 
   update(dt: number, inp: Input | null, aiming: number, mobility: number) {
     const steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps;
     const fwd = inp ? inp.axis("back", "forward") : 0, side = inp ? inp.axis("left", "right") : 0;
     const wish = new THREE.Vector3(side * Math.cos(this.yaw) - fwd * Math.sin(this.yaw), 0, -side * Math.sin(this.yaw) - fwd * Math.cos(this.yaw));
     if (wish.lengthSq() > 0) wish.normalize();
-    const low = !!inp?.down.has("slide"), sprint = !!inp?.down.has("sprint") && fwd > 0 && aiming < 0.3;
+    const sprint = !!inp?.down.has("sprint") && fwd > 0 && aiming < 0.3;
     if (inp?.take("jump")) this.buffered = 0.13;
-    const tapLow = !!inp?.take("slide");
-    if (tapLow) this.lowTap(wish, sprint, mobility);
-    for (let i = 0; i < steps; i++) this.step(h, wish, fwd, side, sprint, low, aiming, mobility, !!inp?.down.has("jump"));
+    if (inp?.take("sprint")) { this.crouched = false; if (this.move.at === "slide" && this.move.since > 0.12) this.move = { at: "ground" }; }
+    if (inp?.take("slide")) this.lowTap(wish, mobility);
+    if (inp?.take("dive")) this.dive(wish, mobility);
+    for (let i = 0; i < steps; i++) this.step(h, wish, fwd, side, sprint, aiming, mobility, !!inp?.down.has("jump"));
     this.present(dt, side, aiming);
   }
 
-  private lowTap(wish: THREE.Vector3, sprint: boolean, mob: number) {
-    if (this.move.at === "ground" && this.speed > 4.6) this.startSlide(mob);
-    else if (this.move.at === "air" && !this.move.dived && (sprint || this.speed > 5) && wish.lengthSq() > 0) {
-      // the old "super jump": dive early in the jump and it carries you
-      const early = this.move.since < 0.28;
-      const s = this.speed; this.vel.addScaledVector(wish, 3.6 * mob); this.limit(Math.max(s, TOP * mob));
-      this.vel.y = Math.max(this.vel.y, 0) + (early ? 2.7 : 1.2);
-      this.move.dived = true; this.onEvent("dive", 1);
-    }
+  private lowTap(wish: THREE.Vector3, mob: number) {
+    if (this.move.at === "air") this.slideNext = !this.slideNext;
+    else if (this.move.at === "slide") { this.move = { at: "ground" }; this.crouched = true; }
+    else if (this.move.at === "ground") { if (Math.max(this.pace, this.speed) > RUNUP * mob) this.startSlide(wish, mob); else this.crouched = !this.crouched; }
   }
-  private startSlide(mob: number) {
-    const s = this.speed, fresh = this.slideReady <= 0;
-    const to = fresh ? Math.max(s, Math.min(TOP * mob, Math.max(s + 2.6, 11.4 * mob))) : s;
-    this.vel.x *= to / s; this.vel.z *= to / s;
-    this.slideReady = 0.85; this.move = { at: "slide", since: 0 }; this.onEvent("slide", fresh ? 1 : 0.5);
+  /** From a sprint this throws you forward. Within a moment of jumping it adds height instead, which is the super jump. */
+  private dive(wish: THREE.Vector3, mob: number) {
+    const m = this.move; if (wish.lengthSq() === 0 || (m.at !== "ground" && m.at !== "slide" && m.at !== "air") || (m.at === "air" && m.dived)) return;
+    if (m.at === "ground" && Math.max(this.pace, this.speed) <= RUNUP * mob) return;
+    const jumped = m.at === "air", s = Math.min(TOP * mob, Math.max(this.speed, 27 * STUD * mob));
+    this.vel.x = wish.x * s; this.vel.z = wish.z * s;
+    this.vel.y = jumped ? (m.since < 0.15 ? Math.max(this.vel.y, 0) + JUMP * 0.3 : this.vel.y) : JUMP * 0.85;
+    this.crouched = false; this.move = { at: "air", since: jumped ? m.since : 0, dived: true }; this.onEvent("dive", 1);
+  }
+  /** Goes the way you're holding, so letting go of sprint first lets you slide sideways or backwards. */
+  private startSlide(wish: THREE.Vector3, mob: number) {
+    const s = this.speed, fresh = this.slideReady <= 0, to = fresh ? Math.max(s, SLIDE * mob) : s;
+    const d = wish.lengthSq() > 0 ? wish : new THREE.Vector3(this.vel.x, 0, this.vel.z).normalize();
+    this.vel.x = d.x * to; this.vel.z = d.z * to; this.limit(TOP * mob); this.crouched = this.slideNext = false;
+    if (fresh) this.slideReady = 0.85; this.move = { at: "slide", since: 0 }; this.onEvent("slide", fresh ? 1 : 0.5);
   }
   private limit(top: number) { const s = this.speed; if (s > top) { this.vel.x *= top / s; this.vel.z *= top / s; } }
-  private jump(vy = JUMP) { this.vel.y = vy; this.buffered = 0; this.coyote = 0; this.move = { at: "air", since: 0, dived: false }; this.onEvent("jump", 1); }
+  private jump(vy = JUMP) { this.vel.y = vy; this.crouched = false; this.buffered = 0; this.coyote = 0; this.move = { at: "air", since: 0, dived: false }; this.onEvent("jump", 1); }
 
-  private step(dt: number, wish: THREE.Vector3, fwd: number, side: number, sprint: boolean, low: boolean, aiming: number, mob: number, holdJump: boolean) {
+  private step(dt: number, wish: THREE.Vector3, fwd: number, side: number, sprint: boolean, aiming: number, mob: number, holdJump: boolean) {
     const { vel, pos, c } = this, m = this.move;
     this.buffered -= dt; this.coyote -= dt; this.slideReady -= dt; this.wallLock -= dt;
     if (m.at !== "ground") (m as { since: number }).since += dt;
@@ -88,35 +96,36 @@ export class Player {
     }
 
     if (m.at === "ground") {
-      const crouched = low || this.height < STAND - 0.3;
-      const top = (crouched ? CROUCH : sprint ? SPRINT : THREE.MathUtils.lerp(WALK, AIM, aiming)) * mob;
-      const over = this.speed > top + 0.5 && wish.lengthSq() > 0, k = over ? 4.5 : wish.lengthSq() ? 13 : 11, e = 1 - Math.exp(-k * dt);
-      vel.x += (wish.x * top - vel.x) * e; vel.z += (wish.z * top - vel.z) * e;
+      const low = this.crouched || this.height < STAND - 0.3, top = (low ? CROUCH : sprint ? SPRINT : THREE.MathUtils.lerp(WALK, AIM, aiming)) * mob;
+      // Pace builds up and dies away; direction answers at once.
+      this.pace += (top - this.pace) * (1 - Math.exp(-(this.pace > top ? 7 : 11) * dt));
+      const over = this.speed > this.pace + 0.6 && wish.lengthSq() > 0, e = 1 - Math.exp(-(over ? 6 : 20) * dt);
+      vel.x += (wish.x * this.pace - vel.x) * e; vel.z += (wish.z * this.pace - vel.z) * e;
       this.hug(dt);
-      if (this.buffered > 0) this.jump();
+      if (this.buffered > 0 && !(fwd > 0 && this.tryMantle(wish, 1.45))) this.jump();
+      if (this.move.at === "mantle") return;
     } else if (m.at === "slide") {
-      const s = this.speed, drag = m.since < 0.22 ? 0.6 : 6.4;
-      const slope = c.ground ? c.groundN.x * vel.x + c.groundN.z * vel.z : 0;
-      const ns = Math.max(0, s - drag * dt + (slope > 0 ? 14 * slope / Math.max(s, 1) * dt : 0));
+      const s = this.speed, slope = c.ground ? c.groundN.x * vel.x + c.groundN.z * vel.z : 0;
+      const ns = Math.max(0, s - (m.since < 0.2 ? 1 : 8) * dt + (slope > 0 ? 14 * slope / Math.max(s, 1) * dt : 0));
       if (s > 0.01) {
+        // Holding sprint steers the slide. Letting go locks it straight so you can look around.
+        if (sprint) { const a = Math.atan2(vel.x * wish.z - vel.z * wish.x, vel.x * wish.x + vel.z * wish.z), r = THREE.MathUtils.clamp(a, -4 * dt, 4 * dt), x = vel.x; vel.x = x * Math.cos(r) - vel.z * Math.sin(r); vel.z = x * Math.sin(r) + vel.z * Math.cos(r); }
         vel.x *= ns / s; vel.z *= ns / s;
-        const steer = 2.1 * dt; vel.x += wish.x * steer; vel.z += wish.z * steer;
       }
-      this.hug(dt);
-      if (this.buffered > 0) this.jump(JUMP * 1.02);
-      else if (ns < 4 || (!low && m.since > 0.25)) this.move = { at: "ground" };
+      this.hug(dt); this.pace = Math.min(ns, SPRINT * mob);
+      if (this.buffered > 0) { if (!(fwd > 0 && this.tryMantle(wish, 1.45))) this.jump(); else return; }
+      else if (ns < WALK * mob) this.move = { at: "ground" };
     } else if (m.at === "air") {
-      const s = this.speed, along = vel.x * wish.x + vel.z * wish.z, pull = Math.min(24 * dt, STRAFE - along);
-      // Pushing across your path while turning into it adds speed; pushing along it only steers.
-      const gain = pull > 0 && along >= 0 && s < TOP * mob ? Math.min(TOP * mob, Math.sqrt(s * s + 2 * along * pull + pull * pull)) : s;
-      const strafing = fwd === 0 && s > 7.2 * mob;
-      vel.addScaledVector(wish, strafing ? Math.max(0, pull) : 24 * dt); this.limit(Math.max(gain, 7.2 * mob));
-      const n = this.speed; if (strafing && n > 0.1 && n < s) { vel.x *= s / n; vel.z *= s / n; } // over-turning never costs speed
-      vel.y -= G * (vel.y > 0 && !holdJump && !m.dived ? 1.35 : 1) * dt;
+      // You keep the speed you left the ground with and can bend it hard toward where you're holding.
+      if (wish.lengthSq() > 0) {
+        const s = this.speed, to = Math.max(s - 0.3 * dt, (sprint ? SPRINT : WALK) * mob), dx = wish.x * to - vel.x, dz = wish.z * to - vel.z, d = Math.hypot(dx, dz), k = Math.min(1, (42 * dt) / Math.max(d, 1e-4));
+        vel.x += dx * k; vel.z += dz * k;
+      }
+      vel.y -= G * (m.flung ? 0.35 : 1) * dt;
       if (this.buffered > 0 && this.coyote > 0) this.jump();
       else if (this.buffered > 0 && this.tryMantle(wish)) return;
       else if (this.buffered > 0 && this.legs === "flow" && this.jumps > 0 && m.since > 0.08) { this.jumps--; this.jump(JUMP * 0.95); vel.addScaledVector(wish, 1.6); this.onEvent("double", 1); }
-      if (holdJump && fwd > 0 && vel.y < 3.5 && this.move.at === "air" && this.tryMantle(wish)) return;
+      if (holdJump && fwd > 0 && vel.y < 7 && this.move.at === "air" && this.tryMantle(wish)) return;
     } else if (m.at === "wall") {
       vel.y += ((m.since < 0.25 ? 0.8 : -1.2) - vel.y) * (1 - Math.exp(-7 * dt)) - (m.since > 1.1 ? 9 * dt : 0);
       const along = new THREE.Vector3(vel.x, 0, vel.z).addScaledVector(m.n, -(vel.x * m.n.x + vel.z * m.n.z)); const want = Math.max(along.length(), 9.2 * mob);
@@ -127,14 +136,14 @@ export class Player {
       } else if (m.since > 1.6 || fwd <= 0) { this.wallLock = 0.35; this.move = { at: "air", since: 0.3, dived: false }; }
     } else {
       const to = new THREE.Vector3().subVectors(m.to, this.eyePos()), L = to.length(); to.divideScalar(L);
-      vel.addScaledVector(to, 46 * dt); vel.addScaledVector(wish, 12 * dt); vel.y -= G * 0.35 * dt;
+      vel.addScaledVector(to, 46 * dt); vel.addScaledVector(wish, 12 * dt); vel.y -= 7 * dt;
       const inward = vel.dot(to); if (inward < 0) vel.addScaledVector(to, -inward * Math.min(1, 6 * dt));
       vel.multiplyScalar(1 - 0.55 * dt); if (vel.length() > 21) vel.setLength(21);
       m.len = L;
       if (this.buffered > 0 || L < 2.1 || m.since > 2.6) { this.releaseHook(this.buffered > 0 || L < 2.1); }
     }
 
-    const wantLow = low || this.move.at === "slide" || (this.move.at === "air" && (this.move as { dived: boolean }).dived && this.height < STAND);
+    const wantLow = this.crouched || this.move.at === "slide" || (this.move.at === "air" && (this.move as { dived: boolean }).dived && this.height < STAND);
     if (wantLow) this.height = Math.max(LOW, this.height - 6 * dt);
     else if (this.height < STAND) {
       const nh = Math.min(STAND, this.height + 5 * dt), o = new THREE.Vector3(pos.x, pos.y + this.height - 0.1, pos.z);
@@ -154,16 +163,17 @@ export class Player {
     if (c.ground && !rising) {
       if (!this.grounded) {
         const dived = this.move.at === "air" && this.move.dived;
-        const hop = this.buffered > 0 || (holdJump && this.speed > 4);
-        this.dipV -= Math.min(3.2, -vy * 0.24) * (hop ? 0.4 : 1); this.jumps = 1; this.lastWall.set(0, 0, 0);
-        this.onEvent("land", Math.min(1, -vy / 12));
-        if ((low || dived) && this.speed > 5) this.startSlide(mob); else this.move = { at: "ground" };
-        if (hop) { const s = this.speed, top = TOP * mob; if (s > top) this.limit(top + (s - top) * 0.85); this.jump(); }
+        const hop = this.buffered > 0 || holdJump;
+        this.dipV -= Math.min(3.2, -vy * 0.11) * (hop ? 0.4 : 1); this.jumps = 1; this.lastWall.set(0, 0, 0);
+        this.onEvent("land", Math.min(1, -vy / 24)); this.pace = Math.min(this.speed, SPRINT * mob);
+        if ((this.slideNext || dived) && this.speed > WALK * mob) this.startSlide(wish, mob); else this.move = { at: "ground" };
+        this.slideNext = false;
+        if (hop) this.jump();
       }
       vel.y = Math.max(vel.y, -2);
     } else if (this.grounded) { this.coyote = wasGround ? 0.1 : 0; vel.y = Math.min(vel.y, 1); this.move = { at: "air", since: 0.05, dived: false }; }
 
-    if (this.legs === "flow" && this.move.at === "air" && this.wallLock <= 0 && fwd > 0 && vel.y < 5.5) this.tryWall(side);
+    if (this.legs === "flow" && this.move.at === "air" && this.wallLock <= 0 && fwd > 0 && vel.y < 11) this.tryWall(side);
     if (this.move.at === "wall") {
       const w = this.move, hit = this.world.cast(new THREE.Vector3(pos.x, pos.y + 1, pos.z), w.n.clone().negate(), R + 0.45);
       if (!hit || c.ground) { this.wallLock = 0.15; this.move = c.ground ? { at: "ground" } : { at: "air", since: 0.3, dived: false }; } else w.n.copy(hit.normal).setY(0).normalize();
@@ -193,24 +203,24 @@ export class Player {
     }
   }
 
-  private tryMantle(wish: THREE.Vector3): boolean {
+  private tryMantle(wish: THREE.Vector3, highest = 2.25): boolean {
     if (wish.lengthSq() === 0) return false;
     const { pos } = this, look = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); if (look.dot(wish) < 0.3) return false;
-    let wall = null; for (const h of [0.5, 1.0, 1.5]) { wall = this.world.cast(new THREE.Vector3(pos.x, pos.y + h, pos.z), look, R + 0.5); if (wall) break; }
+    let wall = null; for (const h of [0.5, 1.0, 1.5]) { wall = this.world.cast(new THREE.Vector3(pos.x, pos.y + h, pos.z), look, R + 0.5 + Math.max(0, this.speed - WALK) * 0.1); if (wall) break; }
     if (!wall || Math.abs(wall.normal.y) > 0.4) return false;
     const over = new THREE.Vector3(wall.point.x, pos.y + 2.35, wall.point.z).addScaledVector(look, 0.32);
     if (this.world.cast(new THREE.Vector3(pos.x, over.y, pos.z), look, 1.6, 0, true)) return false;
     const top = this.world.cast(over, new THREE.Vector3(0, -1, 0), 2.35);
     if (!top || top.normal.y < 0.75) return false;
-    const rise = top.point.y - pos.y; if (rise < 0.35 || rise > 2.25) return false;
+    const rise = top.point.y - pos.y; if (rise < 0.35 || rise > highest) return false;
     if (this.world.cast(new THREE.Vector3(top.point.x, top.point.y + 0.05, top.point.z), up, LOW)) return false;
     const to = top.point.clone(); to.y += 0.01;
-    const exit = look.multiplyScalar(Math.max(4.6, Math.min(8, this.speed)));
+    const exit = look.multiplyScalar(THREE.MathUtils.clamp(this.speed, WALK, SLIDE));
     this.move = { at: "mantle", since: 0, from: pos.clone(), to, dur: 0.17 + rise * 0.09, exit }; this.buffered = 0; this.onEvent("mantle", rise / 2); return true;
   }
 
   hook(to: THREE.Vector3) { this.move = { at: "hook", since: 0, to, len: 0 }; this.vel.y = Math.max(this.vel.y, 3); this.onEvent("hook", 1); }
-  releaseHook(boost: boolean) { if (this.move.at !== "hook") return; if (boost) this.vel.y = Math.max(this.vel.y, 0) + 5; this.buffered = 0; this.jumps = 1; this.move = { at: "air", since: 0.2, dived: false }; this.onEvent("unhook", 1); }
+  releaseHook(boost: boolean) { if (this.move.at !== "hook") return; if (boost) this.vel.y = Math.max(this.vel.y, 0) + 5; this.buffered = 0; this.jumps = 1; this.move = { at: "air", since: 0.2, dived: false, flung: true }; this.onEvent("unhook", 1); }
 
   /** Shifts the body up to `range` metres along the ground plane, stopping at walls. */
   blink(range: number): THREE.Vector3 {

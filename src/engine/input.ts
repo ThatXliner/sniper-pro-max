@@ -1,7 +1,7 @@
-export type Action = "forward" | "back" | "left" | "right" | "jump" | "sprint" | "slide" | "reload" | "tool" | "smoke" | "primary" | "secondary" | "swap" | "scores" | "fire" | "ads";
+export type Action = "forward" | "back" | "left" | "right" | "jump" | "sprint" | "slide" | "dive" | "reload" | "tool" | "smoke" | "primary" | "secondary" | "swap" | "scores" | "fire" | "ads";
 const KEYS: Record<string, Action> = {
   KeyW: "forward", ArrowUp: "forward", KeyS: "back", ArrowDown: "back", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right",
-  Space: "jump", ShiftLeft: "sprint", ShiftRight: "sprint", KeyC: "slide", ControlLeft: "slide", KeyX: "slide", KeyR: "reload", KeyE: "tool", KeyQ: "tool", KeyG: "smoke", KeyF: "smoke",
+  Space: "jump", ShiftLeft: "sprint", ShiftRight: "sprint", KeyC: "slide", ControlLeft: "slide", KeyX: "dive", KeyZ: "dive", KeyR: "reload", KeyE: "tool", KeyQ: "tool", KeyG: "smoke", KeyF: "smoke",
   Digit1: "primary", Digit2: "secondary", Tab: "scores",
 };
 

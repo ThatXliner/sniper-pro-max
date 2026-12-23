@@ -52,7 +52,7 @@ export class ViewModel {
     const hip = pistol ? v(0.12, -0.15, -0.4) : v(0.15, -0.205, -0.4), aim = v(-g.at.sight.x, -g.at.sight.y, -g.at.sight.z - (pistol ? 0.3 : 0.075));
     const target = hip.lerp(aim, ease(ads));
     target.add(v(Math.cos(b * 0.5) * 0.011 * amp * (1 + s), -Math.abs(Math.sin(b * 0.5)) * 0.012 * amp * (1 + s * 0.8), 0)).add(v(0.02 * s, -0.045 * s, 0.05 * s)).add(v(-0.035, -0.012, 0.02).multiplyScalar(this.slide * (1 - ads)));
-    target.y += p.dip * 0.05 - THREE.MathUtils.clamp(p.vel.y, -9, 7) * 0.0035 * (p.airborne ? 1 : 0) * (1 - ads * 0.7);
+    target.y += p.dip * 0.05 - THREE.MathUtils.clamp(p.vel.y, -18, 14) * 0.00175 * (p.airborne ? 1 : 0) * (1 - ads * 0.7);
     const breath = Math.sin(shared.uTime.value * 1.5) * 0.0016 * (1 - ads); target.y += breath;
     const rot = v(0.035 * (1 - ads) - 0.42 * s + this.slide * 0.06 * (1 - ads), 0.06 * (1 - ads) + 0.56 * s, 0.3 * s + this.slide * 0.42 * (1 - ads) + Math.cos(b * 0.5) * 0.018 * amp);
     let reload = 0;

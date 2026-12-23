@@ -25,17 +25,34 @@ beforeAll(() => {
 const at = (x: number, y: number, z: number, yaw = 0) => { const p = new Player(world); p.spawn(new THREE.Vector3(x, y, z), yaw); run(p, pad(), 0.3); return p; };
 
 describe("movement", () => {
-  test("sprinting settles at sprint speed on the floor", () => { const p = at(0, 0, 40), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 1); expect(p.speed).toBeCloseTo(8.3, 0); expect(Math.abs(p.pos.y)).toBeLessThan(0.03); });
-  test("sliding is faster than sprinting, and jumping out keeps the speed", () => {
-    const p = at(0, 0, 40), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.6); i.tap("slide"); run(p, i, 0.1); expect(p.move.at).toBe("slide"); expect(p.speed).toBeGreaterThan(10.5);
-    i.tap("jump"); run(p, i, 0.3); expect(p.move.at).toBe("air"); expect(p.speed).toBeGreaterThan(10);
+  // Published Phantom Forces numbers, in studs: base walk 14.5, sprint 1.4x, Roblox gravity 196.2. A 5-stud body is 1.78 m.
+  const STUD = 1.78 / 5, sprintAt = (z = 40) => { const p = at(0, 0, z), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.8); return { p, i }; };
+  test("walk and sprint speeds match Phantom Forces", () => {
+    const { p, i } = sprintAt(); expect(p.speed / STUD).toBeCloseTo(20.3, 0); i.down.delete("sprint"); run(p, i, 1); expect(p.speed / STUD).toBeCloseTo(14.5, 0); expect(Math.abs(p.pos.y)).toBeLessThan(0.03);
   });
-  test("diving early in a jump goes higher than a plain jump", () => {
-    const peak = (dive: boolean) => { const p = at(0, 0, 40), i = pad(); let y = 0; i.down.add("forward").add("sprint"); run(p, i, 0.5); i.tap("jump"); run(p, i, 0.1); if (dive) i.tap("slide"); run(p, i, 0.7, () => (y = Math.max(y, p.pos.y))); return y; };
-    expect(peak(false)).toBeGreaterThan(1); expect(peak(true)).toBeGreaterThan(peak(false) + 0.3);
+  test("a jump is up and down in about 0.4 s, however briefly you tap", () => {
+    const air = (hold: boolean) => { const p = at(0, 0, 40), i = pad(); let t = 0, y = 0; i.tap("jump"); run(p, i, 1 / 60); if (!hold) i.down.delete("jump"); while (p.airborne && t < 2) { run(p, i, 1 / 60, () => (y = Math.max(y, p.pos.y))); t += 1 / 60; if (t > 0.1) i.down.delete("jump"); } return { t, y }; };
+    for (const h of [true, false]) { expect(air(h).t).toBeGreaterThan(0.33); expect(air(h).t).toBeLessThan(0.47); expect(air(h).y).toBeCloseTo(4 * STUD, 0); }
+  });
+  test("changing direction on the ground answers within a tenth of a second", () => { const p = at(0, 0, 0), i = pad(); i.down.add("right"); run(p, i, 0.6); i.down.delete("right"); i.down.add("left"); run(p, i, 0.1); expect(p.vel.x).toBeLessThan(-2); });
+  test("one tap slides the whole way, without holding the key", () => {
+    const { p, i } = sprintAt(), z = p.pos.z; i.tap("slide"); run(p, i, 0.05); i.down.delete("slide"); expect(p.move.at).toBe("slide"); expect(p.speed).toBeGreaterThan(11); run(p, i, 0.5); expect(p.move.at).toBe("slide"); run(p, i, 0.6); expect(p.move.at).toBe("ground"); expect(z - p.pos.z).toBeGreaterThan(8);
+  });
+  test("holding sprint steers a slide, letting go keeps it straight, pressing it again cancels", () => {
+    const go = (hold: boolean) => { const { p, i } = sprintAt(); i.tap("slide"); if (!hold) i.down.delete("sprint"); run(p, i, 0.5, () => (p.yaw += 0.04)); return { p, i }; };
+    expect(go(true).p.vel.x).toBeLessThan(-4); const { p, i } = go(false); expect(Math.abs(p.vel.x)).toBeLessThan(0.5); i.tap("sprint"); run(p, i, 0.03); expect(p.move.at).toBe("ground");
+  });
+  test("letting go of sprint first lets you slide backwards", () => { const { p, i } = sprintAt(0); i.down.clear(); i.down.add("back"); i.tap("slide"); run(p, i, 0.1); expect(p.move.at).toBe("slide"); expect(p.vel.z).toBeGreaterThan(9); });
+  test("crouch toggles, and jumping or sprinting stands you up", () => {
+    for (const up of ["jump", "sprint"] as const) { const p = at(0, 0, 40), i = pad(); i.tap("slide"); run(p, i, 0.4); i.down.clear(); expect(p.bodyHeight).toBeLessThan(1.1); i.tap(up); run(p, i, 0.6); expect(p.bodyHeight).toBeGreaterThan(1.7); }
+  });
+  test("tapping slide in the air lands in a slide", () => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, 0.1); i.down.delete("jump"); i.tap("slide"); run(p, i, 0.45); expect(p.move.at).toBe("slide"); });
+  test("diving just after a jump goes higher than a plain jump", () => {
+    const peak = (dive: boolean) => { const { p, i } = sprintAt(); let y = 0; i.tap("jump"); run(p, i, 0.05); if (dive) i.tap("dive"); run(p, i, 0.6, () => (y = Math.max(y, p.pos.y))); return y; };
+    expect(peak(false)).toBeGreaterThan(1.2); expect(peak(true)).toBeGreaterThan(peak(false) + 0.4);
   });
   test("holding jump into a chest-high ledge climbs it", () => { const p = at(18.5, 0, 0, -Math.PI / 2), i = pad(); i.down.add("forward"); i.tap("jump"); run(p, i, 1); expect(p.pos.y).toBeCloseTo(1.6, 1); expect(p.pos.x).toBeGreaterThan(20); });
-  test("stairs can be sprinted up", () => { const p = at(-17, 0, 0, Math.PI / 2), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 1.5); expect(p.pos.y).toBeGreaterThan(3.9); });
+  test("stairs can be sprinted up", () => { const p = at(-17, 0, 0, Math.PI / 2), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 1.8); expect(p.pos.y).toBeGreaterThan(3.9); });
   test("wall running only happens with flow legs", () => {
     const go = (legs: "classic" | "flow") => { const p = at(2.6, 0, -14), i = pad(); p.legs = legs; let ran = false; i.down.add("forward").add("sprint").add("right"); run(p, i, 0.4); i.tap("jump"); run(p, i, 1.0, () => (ran ||= p.move.at === "wall")); return ran; };
     expect(go("classic")).toBe(false); expect(go("flow")).toBe(true);
@@ -45,23 +62,20 @@ describe("movement", () => {
     let landings = 0; const p = hopping((q) => { q.onEvent = (e) => { if (e === "land") landings++; }; });
     expect(landings).toBeGreaterThan(3); expect(p.speed).toBeGreaterThan(10.5);
   });
-  test("letting go of jump ends the hops and friction takes the speed back", () => { const p = hopping((_, i, t) => { if (t > 1) i.down.delete("jump"); }); expect(p.move.at).toBe("ground"); expect(p.speed).toBeLessThan(9); });
-  test("turning into a strafe gains speed, holding it straight doesn't", () => {
-    const go = (turn: number) => hopping((q, i) => { i.down.delete("forward"); i.down.add("left"); q.yaw += turn / 60; }, 3).speed;
-    expect(go(1.4)).toBeGreaterThan(go(0) + 1); expect(go(3.5)).toBeGreaterThanOrEqual(go(0) - 0.1);
-  });
+  test("letting go of jump ends the hops and friction takes the speed back", () => { const p = hopping((_, i, t) => { if (t > 1) i.down.delete("jump"); }); expect(p.move.at).toBe("ground"); expect(p.speed).toBeLessThan(7.6); });
+  test("a hop can be bent around a corner without losing its pace", () => { const p = hopping((q) => { q.yaw += 1.6 / 60; }, 1.5); expect(p.speed).toBeGreaterThan(9); expect(Math.sin(p.yaw) * p.vel.x + Math.cos(p.yaw) * p.vel.z).toBeLessThan(-p.speed * 0.95); });
   test("speed has a ceiling however you chain slides, dives, and hops", () => {
-    let top = 0; hopping((q, i, t) => { if (Math.round(t * 60) % 14 === 0) i.tap("slide"); i.down.delete("forward"); i.down.add("left"); q.yaw += 1.4 / 60; top = Math.max(top, q.speed); }, 12); expect(top).toBeLessThan(15);
+    let top = 0; hopping((q, i, t) => { const n = Math.round(t * 60); if (n % 14 === 0) i.tap("slide"); if (n % 23 === 0) i.tap("dive"); q.yaw += 1.4 / 60; top = Math.max(top, q.speed); }, 12); expect(top).toBeLessThan(14.5);
   });
   test("blink stops at walls instead of passing through", () => { const p = at(0, 0, -20, -Math.PI / 2); p.blink(9); expect(p.pos.x).toBeLessThan(4.8); expect(p.pos.x).toBeGreaterThan(4); });
 });
 
 for (const def of MAPS) test(`${def.id}: a random walk never falls out of the world`, () => {
   const w = new Collision(buildKit(def).soup);
-  for (let s = 0; s < 6; s++) {
+  for (let s = 0; s < 40; s++) {
     const p = new Player(w), sp = def.spawns[s % 2 as 0 | 1][s % 6]!; p.legs = "flow"; p.spawn(new THREE.Vector3(...sp), s); let seed = s * 77 + 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const i = pad(); i.down.add("forward").add("sprint");
-    for (let n = 0; n < 60; n++) { p.yaw += (rnd() - 0.5) * 2.4; if (rnd() < 0.5) i.tap("jump"); if (rnd() < 0.4) i.tap("slide"); if (rnd() < 0.2) p.blink(9); run(p, i, 0.4); i.down.delete("jump"); i.down.delete("slide"); }
-    expect(p.pos.y).toBeGreaterThan(-0.2); expect(p.pos.x).toBeGreaterThan(def.bounds.min[0]); expect(p.pos.x).toBeLessThan(def.bounds.max[0]); expect(Math.abs(p.pos.z)).toBeLessThan(56);
+    for (let n = 0; n < 60; n++) { p.yaw += (rnd() - 0.5) * 2.4; if (rnd() < 0.5) i.tap("jump"); if (rnd() < 0.4) i.tap("slide"); if (rnd() < 0.2) i.tap("dive"); if (rnd() < 0.2) p.blink(9); run(p, i, 0.4); i.down.delete("jump"); i.down.delete("slide"); }
+    expect(p.pos.y).toBeGreaterThan(def.bounds.min[1] - 0.1); expect(p.pos.x).toBeGreaterThan(def.bounds.min[0]); expect(p.pos.x).toBeLessThan(def.bounds.max[0]); expect(Math.abs(p.pos.z)).toBeLessThan(56);
   }
-});
+}, 30000);

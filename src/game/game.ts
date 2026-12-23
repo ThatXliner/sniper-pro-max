@@ -98,7 +98,7 @@ export class Game {
     this.slot = 0; this.ammo = [this.rifle.mag, PISTOL.mag]; void this.vm.equip(this.base, this.paint());
     this.spawn(true); this.setPhase("playing"); this.audio.playMusic(`music_${w.def.id}`); this.audio.playBed(`amb_${w.def.id}`);
     const tool = s.tool === "grapple" ? ["<kbd>Q</kbd> grapple. <kbd>Space</kbd> lets go with a hop"] : s.tool === "blink" ? ["<kbd>Q</kbd> blink the way you're moving"] : [];
-    this.hud.tip(["<kbd>C</kbd> while sprinting slides", "<kbd>C</kbd> in the air dives", "Hold <kbd>Space</kbd> to keep hopping. Turn with <kbd>A</kbd> or <kbd>D</kbd> to speed up", ...(s.legs === "flow" ? ["Jump at a wall to run along it"] : []), ...tool, "<kbd>G</kbd> smoke. You can see their visors through it"]); setTimeout(() => this.hud.tip([]), 14000);
+    this.hud.tip(["Tap <kbd>C</kbd> while sprinting to slide, then <kbd>Space</kbd> to carry the speed", "Tap <kbd>C</kbd> in the air to land in a slide", "<kbd>X</kbd> dives. Jump first for extra height", ...(s.legs === "flow" ? ["Jump at a wall to run along it"] : []), ...tool, "<kbd>G</kbd> smoke. You can see their visors through it"]); setTimeout(() => this.hud.tip([]), 14000);
   }
   resume() { this.player.legs = this.settings.legs; if (this.slot === 0) void this.vm.equip(this.base, this.paint()); this.ammo[0] = Math.min(this.ammo[0], this.base.mag); this.setPhase("playing"); }
   toMenu() { this.setPhase("menu"); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0 }); this.audio.clarity(1); this.audio.playMusic("music_menu"); void this.vm.equip(this.base, this.paint()); }
@@ -237,7 +237,7 @@ export class Game {
     }
     this.camera(dt, e, r); this.guns(dt); this.camera(0, e, r);
     this.gadgets.update(dt, p, this.vm.offHand); this.squad.update(wdt); this.bullets.update(wdt); this.fx.update(wdt);
-    this.vm.update(dt, this.cam, p, r, this.ads, this.act, this.look, live && i.down.has("sprint") && p.grounded && p.speed > 6.4 && p.move.at !== "slide" && this.trigger <= 0 && this.cool <= 0, !live || (r.scope !== "none" && screen.scope > 0.55));
+    this.vm.update(dt, this.cam, p, r, this.ads, this.act, this.look, live && i.down.has("sprint") && p.grounded && p.speed > 5.6 && p.move.at !== "slide" && this.trigger <= 0 && this.cool <= 0, !live || (r.scope !== "none" && screen.scope > 0.55));
     const k = (a: number) => Math.exp(-a * dt); screen.hurt = Math.max(screen.hurt * k(1.7), live ? Math.max(0, 0.45 - this.self.hp / 110) : 0.16); screen.heal *= k(3); screen.flash *= k(26); screen.blink *= k(7.5); screen.dead += ((live ? 0 : 1) - screen.dead) * (1 - k(6)); screen.speed = speedK * (1 - e);
     if (live) this.audio.clarity(0.45 + 0.55 * Math.min(1, this.self.hp / 45)); this.audio.listen(this.cam.position, this.aimDir());
     if (p.move.at === "hook") { this.hookLoop -= dt; if (this.hookLoop <= 0) { this.hookLoop = 0.09; this.audio.play("zoom", { gain: 0.5, rate: 0.8 + p.vel.length() / 30 }); } }
