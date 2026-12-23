@@ -2,11 +2,11 @@ import * as THREE from "three";
 import type { Collision } from "../engine/world";
 
 const HEFT = 16;
-/** Moves a thrown thing one short step, bouncing off whatever it meets, by the same rules as the grenades in gadgets.ts. Returns what it hit. */
-function step(world: Collision, pos: THREE.Vector3, vel: THREE.Vector3, dt: number) {
+/** Moves a thrown thing one short step, bouncing off whatever it meets. Returns what it hit, plus how hard. */
+export function step(world: Collision, pos: THREE.Vector3, vel: THREE.Vector3, dt: number) {
   vel.y -= HEFT * dt; const L = vel.length() * dt; if (L < 1e-5) return null;
   const h = world.cast(pos, vel.clone().normalize(), L + 0.04); if (!h) { pos.addScaledVector(vel, dt); return null; }
-  const into = -vel.dot(h.normal); pos.copy(h.point).addScaledVector(h.normal, 0.05); vel.addScaledVector(h.normal, 1.35 * into).multiplyScalar(0.55); if (h.normal.y > 0.6 && vel.lengthSq() < 0.5) vel.set(0, 0, 0); return h;
+  const into = -vel.dot(h.normal); pos.copy(h.point).addScaledVector(h.normal, 0.05); vel.addScaledVector(h.normal, 1.35 * into).multiplyScalar(0.55); if (h.normal.y > 0.6 && vel.lengthSq() < 0.5) vel.set(0, 0, 0); return { ...h, into };
 }
 /** The same thing for one frame. Returns the first floor it touched. */
 export function fly(world: Collision, pos: THREE.Vector3, vel: THREE.Vector3, dt: number) {

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Collision } from "../engine/world";
 import type { Pipeline } from "../engine/pipeline";
+import { step } from "./lob";
 import { LAYER, lit } from "../engine/lighting";
 import type { Fx } from "./fx";
 import type { Player } from "./player";
@@ -10,14 +11,7 @@ import { loadGear } from "./models";
 import { Smoke } from "./smoke";
 
 interface Can { kind: NadeId; mesh: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; /** seconds since the pin came out */ t: number; cooked: number; landed: boolean; n: number; /** set on a grenade somebody else threw */ key: string | null }
-const HOOK_RANGE = 48, HEFT = 16, ARC = 26;
-
-/** Moves a thrown thing one short step, bouncing off whatever it meets. Returns what it hit. */
-function fly(world: Collision, pos: THREE.Vector3, vel: THREE.Vector3, dt: number) {
-  vel.y -= HEFT * dt; const L = vel.length() * dt; if (L < 1e-5) return null;
-  const h = world.cast(pos, vel.clone().normalize(), L + 0.04); if (!h) { pos.addScaledVector(vel, dt); return null; }
-  const into = -vel.dot(h.normal); pos.copy(h.point).addScaledVector(h.normal, 0.05); vel.addScaledVector(h.normal, 1.35 * into).multiplyScalar(0.55); if (h.normal.y > 0.6 && vel.lengthSq() < 0.5) vel.set(0, 0, 0); return { ...h, into };
-}
+const HOOK_RANGE = 48, ARC = 26;
 
 /** A refilling pocket: `n` charges, one back every `every` seconds. */
 export class Pocket { t = 0; n: number; constructor(readonly max: number, readonly every: number) { this.n = max; } tick(dt: number) { if (this.n >= this.max) { this.t = 0; return; } this.t += dt; if (this.t >= this.every) { this.t = 0; this.n++; } } /** `s` seconds off the wait */ feed(s: number) { if (this.n < this.max) this.tick(s); } use() { if (this.n <= 0) return false; this.n--; return true; } get fill() { return this.t / this.every; } }
@@ -94,7 +88,7 @@ export class Gadgets {
     this.cans = this.cans.filter((c) => {
       const n = NADES[c.kind], steps = Math.max(1, Math.ceil(dt * 90)); let done = false;
       for (let i = 0; i < steps && !done; i++) {
-        const h = fly(this.world, c.mesh.position, c.vel, dt / steps); c.t += dt / steps; done = c.t >= n.fuse && !c.key;
+        const h = step(this.world, c.mesh.position, c.vel, dt / steps); c.t += dt / steps; done = c.t >= n.fuse && !c.key;
         if (!h) continue;
         if (c.key && n.touch) c.vel.set(0, 0, 0); c.spin.multiplyScalar(c.vel.lengthSq() ? 0.6 : 0); if (h.into > 1.5) this.onEvent("bounce", c.mesh.position);
         if (c.key) continue; if (n.touch && (c.kind !== "smoke" || h.normal.y > 0.6)) done = true; else if (!c.landed) { c.landed = true; if (n.damage) this.onEvent("land", c.mesh.position); }
@@ -112,7 +106,7 @@ export class Gadgets {
   private preview(p: Player) {
     this.dots.count = 0; if (!this.cooking) return;
     const { pos, vel } = this.aim(p), n = NADES[this.cooking.kind], m = new THREE.Matrix4(), q = new THREE.Quaternion(); let i = 0, t = this.cooking.t, hits = 0;
-    for (let s = 0; s < 170 && i < ARC && t < n.fuse; s++) { const h = fly(this.world, pos, vel, 1 / 90); t += 1 / 90; if (h && (n.touch || ++hits > 1)) { this.dots.setMatrixAt(i++, m.compose(pos, q, new THREE.Vector3().setScalar(0.13))); break; } if (s % 6 === 5 && s > 6) this.dots.setMatrixAt(i++, m.compose(pos, q, new THREE.Vector3().setScalar(0.022 + 0.0045 * pos.distanceTo(p.pos)))); }
+    for (let s = 0; s < 170 && i < ARC && t < n.fuse; s++) { const h = step(this.world, pos, vel, 1 / 90); t += 1 / 90; if (h && (n.touch || ++hits > 1)) { this.dots.setMatrixAt(i++, m.compose(pos, q, new THREE.Vector3().setScalar(0.13))); break; } if (s % 6 === 5 && s > 6) this.dots.setMatrixAt(i++, m.compose(pos, q, new THREE.Vector3().setScalar(0.022 + 0.0045 * pos.distanceTo(p.pos)))); }
     this.dots.count = i; this.dots.instanceMatrix.needsUpdate = true;
   }
   /** Kills feed your power. */
