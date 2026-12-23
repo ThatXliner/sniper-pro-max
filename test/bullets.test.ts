@@ -29,5 +29,5 @@ test("tunes saved before a slider existed still work", () => { const old = { cyc
 test("only the AWP and the .50 kill with a leg shot, every other rifle still drops you with a torso hit", () => { for (const r of RIFLES) { expect(r.damage.torso).toBeGreaterThanOrEqual(100); expect(r.damage.limb >= 100).toBe(["awp", "barrett"].includes(r.id)); } });
 test("picks and tuning saved under the old rifle names carry over", () => {
   const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => JSON.stringify({ rifle: "doorstop", tunes: { redwood: { drop: 0 } }, sens: 1.7 }) } as unknown as Storage;
-  try { const s = loadSettings(); expect(s.rifle).toBe("barrett"); expect(s.tunes.mosin!.drop).toBe(0); expect(s.sens).toBe(1.7); } finally { globalThis.localStorage = was; }
+  try { const s = loadSettings(); expect(s.loadouts[s.pick]!.rifle).toBe("barrett"); expect(s.tunes.mosin!.drop).toBe(0); expect(s.sens).toBe(1.7); } finally { globalThis.localStorage = was; }
 });

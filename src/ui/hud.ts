@@ -11,7 +11,7 @@ const RETICLE: Record<Rifle["scope"], string> = {
   duplex: `<path d="M-100 0H100M0 -100V100"/><path class="thick" d="M-100 0H-40M40 0H100M0 40V100"/>`,
   chevron: `<path class="hot" d="M-4.6 -5.4L0 0L4.6 -5.4"/><path d="M-100 0H-18M18 0H100M0 30V100"/>`,
   post: `<path d="M-15 0H15M0 -6V30"/><path class="post" d="M-1.5 100V32L0 29L1.5 32V100"/><path class="thick" d="M-100 0H-15M15 0H100"/>`,
-  none: "",
+  dot: "", none: "",
 };
 
 /** `veil` marks a visor glowing through smoke; it holds the visor's half-width as a share of half the screen height. */
@@ -27,9 +27,9 @@ function holds(r: Rifle, fov: number) {
 export class Hud {
   readonly root = el("hud");
   private feed = el("feed"); private pops = el("pops"); private multi = el("multi"); private runEl = el("run"); private cross = el("cross", "<i></i><i></i><i></i><i></i><b></b>"); private hit = el("hit", "<i></i><i></i><i></i><i></i>");
-  private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>");
+  private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private red = el("reddot"); private white = el("white");
   private pool: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
-  constructor() { this.root.append(this.marks, this.scope, this.cross, this.hit, this.arcs, this.name, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.hint, this.dead, this.board); }
+  constructor() { this.root.append(this.marks, this.scope, this.red, this.white, this.cook, this.stamina, this.cross, this.hit, this.arcs, this.name, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.hint, this.dead, this.board); }
   private set(k: string, e: Element, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
   private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
   reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
@@ -40,6 +40,8 @@ export class Hud {
     while (this.pops.children.length > 7) this.pops.firstChild!.remove();
   }
   multikill(level: number, name: string) { this.multi.innerHTML = `<span data-l="${Math.min(6, level)}">${[...name].map((c, i) => `<b style="animation-delay:${i * 13}ms">${c === " " ? "&nbsp;" : esc(c)}</b>`).join("")}</span>`; this.replay(this.multi, "go"); }
+  /** Whites the screen out, then lets it back in. `k` is how badly. */
+  blind(k: number) { this.white.getAnimations().forEach((a) => a.cancel()); this.white.animate([{ opacity: Math.min(1, k * 1.3) }, { opacity: Math.min(1, k * 1.2), offset: 0.35 * k }, { opacity: 0 }], { duration: 600 + 2800 * k, easing: "ease-in" }); }
   runText(t: string) { this.runEl.textContent = t; this.replay(this.runEl, "go"); }
   kill(a: { name: string; team: number; you?: boolean }, b: { name: string; team: number; you?: boolean }, gun: string, head: boolean) {
     const n = (p: typeof a) => `<span class="t${p.team} ${p.you ? "you" : ""}">${esc(p.name)}</span>`, r = el(`row ${a.you || b.you ? "mine" : ""}`, `${n(a)}<i>${esc(gun)}${head ? '<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.4"/><path d="M6 0V4M6 8V12M0 6H4M8 6H12"/></svg>' : ""}</i>${n(b)}`);
@@ -50,13 +52,15 @@ export class Hud {
   scoreboard(on: boolean, html = "") { this.board.classList.toggle("on", on); if (on) this.set("board", this.board, html); }
   deadBy(t: string | null) { this.dead.classList.toggle("on", t !== null); if (t !== null) this.dead.innerHTML = t; }
 
-  update(s: { rifle: Rifle; ads: number; spread: number; ammo: number; mag: number; reloading: number; hp: number; you: number; them: number; goal: number; clock: string; tools: { key: string; name: string; n: number; max: number; fill: number }[]; markers: Marker[]; target: string | null; cam: THREE.PerspectiveCamera; canHook: boolean; dot: boolean; chain: number }) {
+  update(s: { rifle: Rifle; ads: number; spread: number; /** null for a knife */ ammo: number | null; mag: number; stamina: number; /** share of the fuse burnt, 0 when nothing is cooking */ cook: number; reloading: number; hp: number; you: number; them: number; goal: number; clock: string; tools: { key: string; name: string; n: number; max: number; fill: number }[]; markers: Marker[]; target: string | null; cam: THREE.PerspectiveCamera; canHook: boolean; dot: boolean; chain: number }) {
     const W = innerWidth, H = innerHeight, scoped = screen.scope;
     if (this.reticle !== s.rifle.scope) { this.reticle = s.rifle.scope; this.scope.innerHTML = `<svg viewBox="-100 -100 200 200">${RETICLE[s.rifle.scope]}<g></g></svg>`; this.last.hold = ""; }
     if (scoped > 0.5) this.set("hold", this.scope.querySelector("g")!, holds(s.rifle, s.cam.fov));
     this.scope.style.opacity = String(scoped > 0.6 ? (scoped - 0.6) / 0.4 : 0); this.scope.style.transform = `translate(${screen.scopeX * H}px, ${-screen.scopeY * H}px)`;
     this.cross.style.opacity = String(Math.max(0, 1 - s.ads * 2.2)); this.cross.style.setProperty("--s", `${Math.min(46, 5 + s.spread * (H / s.cam.fov) * 0.55)}px`); this.cross.classList.toggle("hook", s.canHook); this.cross.classList.toggle("nodot", !s.dot);
-    this.set("ammo", this.ammo, `<b class="${s.ammo <= s.mag * 0.25 ? "low" : ""}">${s.reloading >= 0 ? "–" : s.ammo}</b><span>${esc(s.rifle.name)}</span>`);
+    this.set("ammo", this.ammo, `${s.ammo === null ? "" : `<b class="${s.ammo <= s.mag * 0.25 ? "low" : ""}">${s.reloading >= 0 ? "–" : s.ammo}</b>`}<span>${esc(s.rifle.name)}</span>`);
+    this.stamina.style.opacity = s.stamina < 0.995 ? "1" : "0"; this.stamina.classList.toggle("low", s.stamina < 0.26); (this.stamina.firstChild as HTMLElement).style.scale = `${s.stamina} 1`;
+    this.cook.style.opacity = s.cook > 0 ? "1" : "0"; this.cook.style.setProperty("--c", `${s.cook * 360}deg`); this.cook.classList.toggle("late", s.cook > 0.7); this.red.style.opacity = s.rifle.scope === "dot" && s.ads > 0.8 ? "1" : "0";
     this.ammo.style.setProperty("--r", String(Math.max(0, s.reloading)));
     this.ammo.classList.toggle("busy", s.reloading >= 0);
     this.set("kit", this.kit, s.tools.map((t) => `<div class="tool ${t.n ? "" : "none"}"><kbd>${t.key}</kbd><span>${t.name}</span><u>${Array.from({ length: t.max }, (_, i) => `<i class="${i < t.n ? "on" : ""}" ${i === t.n ? `style="--f:${t.fill.toFixed(2)}"` : ""}></i>`).join("")}</u></div>`).join(""));

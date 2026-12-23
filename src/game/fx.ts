@@ -100,6 +100,17 @@ export class Fx {
     for (let i = 0; i < 6 * k; i++) this.emit({ pos: p, vel: this.rv(0.6).addScaledVector(d, 1 + Math.random() * 4), color: 0xcfc6ba, life: 0.7 + Math.random() * 0.7, size: 0.1, grow: 0.9, alpha: 0.2, drag: 4, grav: -0.4 });
     this.flash.position.copy(p).addScaledVector(d, 0.15); this.flash.intensity = Math.max(this.flash.intensity, 26 * k);
   }
+  /** Fireball, dirt thrown up, sparks, a rolling skirt of dust and a scorch on the floor. */
+  explode(p: THREE.Vector3, k: number) {
+    for (let i = 0; i < 26 * k; i++) this.emit({ pos: p.clone().add(this.rv(0.35 * k)), vel: this.rv(5 * k).add(new THREE.Vector3(0, 2.6, 0)), color: i % 3 ? 0xff9a3c : 0xffe0a0, life: 0.12 + Math.random() * 0.2, size: 0.5 * k, grow: 4.5, glow: 6, drag: 7 });
+    for (let i = 0; i < 70 * k; i++) this.emit({ pos: p, vel: this.rv(11).add(new THREE.Vector3(0, 5, 0)), color: 0xffb45e, life: 0.25 + Math.random() * 0.6, size: 0.018, glow: 10, drag: 1.6, grav: 13, stretch: 0.03 });
+    for (let i = 0; i < 34 * k; i++) this.emit({ pos: p.clone().add(this.rv(0.4)), vel: this.rv(3.2).add(new THREE.Vector3(0, 2 + Math.random() * 5.5, 0)), color: i % 2 ? 0x4b443c : 0x7a6a56, life: 1 + Math.random() * 1.5, size: 0.45, grow: 1.5, alpha: 0.55, drag: 2.6, grav: -0.25 });
+    for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.28; this.emit({ pos: p, vel: new THREE.Vector3(Math.cos(a) * 9 * k, 0.5, Math.sin(a) * 9 * k), color: 0xb8a58a, life: 0.6 + Math.random() * 0.5, size: 0.3, grow: 1.8, alpha: 0.35, drag: 4.5 }); }
+    for (let i = 0; i < 16; i++) this.bit(2, p, this.rv(6).add(new THREE.Vector3(0, 5 + Math.random() * 4, 0)), new THREE.Vector3().setScalar(0.03 + Math.random() * 0.06), 3);
+    const floor = this.world.cast(p.clone().add(new THREE.Vector3(0, 0.1, 0)), new THREE.Vector3(0, -1, 0), 1.5);
+    if (floor) for (let i = 0; i < 5; i++) { this.holes.setMatrixAt(this.hi, new THREE.Matrix4().compose(floor.point.clone().addScaledVector(floor.normal, 0.007 + i * 0.001).add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.5)), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), floor.normal), new THREE.Vector3().setScalar((1 + Math.random()) * k))); this.hi = (this.hi + 1) % HOLES; } this.holes.instanceMatrix.needsUpdate = true;
+    this.flash.position.copy(p).add(new THREE.Vector3(0, 0.6, 0)); this.flash.intensity = 260 * k;
+  }
   puff(p: THREE.Vector3, color: number, n: number, spread: number, rise = 0.4) { for (let i = 0; i < n; i++) this.emit({ pos: p.clone().add(this.rv(0.15)), vel: this.rv(spread).add(new THREE.Vector3(0, rise, 0)), color, life: 0.4 + Math.random() * 0.5, size: 0.14, grow: 1, alpha: 0.32, drag: 4 }); }
 
   /** glow: hot streak that dies in a blink. vapour: the slow trail a rifle round leaves. */

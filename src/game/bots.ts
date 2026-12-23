@@ -34,6 +34,7 @@ export class Bot implements Actor {
   brain: Brain = { do: "dead", at: -99 };
   target: Actor | null = null; seen = false; heat = 0; react = 0; burst = 0; nextShot = 0; charge = 0;
   aim = 0; crouch = 0; phase = Math.random(); recoil = 0; flinch = 0; strafe = 0; strafeAt = 0; stride = 0; lastSeen = -99; nextLook = Math.random();
+  /** can't see until then */ blind = -9; /** running from a grenade */ flee: { from: THREE.Vector3; at: number; until: number } | null = null;
   fallen = new THREE.Vector3(); gunVel = new THREE.Vector3();
   constructor(readonly id: number, readonly name: string, readonly team: 0 | 1, readonly rig: Rig) { rig.setVisible(false); }
   head(o: THREE.Vector3) { return o.copy(this.rig.j.head).lerp(this.rig.j.neck, 0.45); }
@@ -62,6 +63,8 @@ export class Squad {
   bots: Bot[] = [];
   /** Where the player was before blinking. Bots keep shooting at it for a moment. */
   decoy: { pos: THREE.Vector3; until: number } | null = null;
+  /** Seconds added before they react to the player, from what is on the player's rifle. */
+  notice = 0;
   private taken = new Map<Post, Bot>(); private now = 0; private quiet = 0; private pathBudget = 0;
   private e = new THREE.Vector3(); private h = new THREE.Vector3(); private d = new THREE.Vector3();
   constructor(private def: MapDef, private world: Collision, private nav: Nav, private skill: BotSkill, private player: Actor & { eye(o: THREE.Vector3): THREE.Vector3 }, private bullets: Bullets, private hooks: SquadHooks, makeRig: (team: 0 | 1) => Rig, allies: number) {
@@ -85,7 +88,7 @@ export class Squad {
       if (v > bs) { bs = v; best = s; }
     }
     const n = this.nav.nearest(best); if (n < 0) return;
-    b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.heat = 0; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.charge = 0; b.flinch = 0;
+    b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.heat = 0; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.charge = 0; b.flinch = 0; b.blind = -9; b.flee = null;
     b.yaw = b.team === 1 ? Math.PI : 0; b.pitch = 0; b.brain = { do: "think" }; b.rig.setVisible(true);
   }
 
@@ -127,6 +130,11 @@ export class Squad {
       this.look(b, dt); this.act(b, dt); this.shoot(b, dt); this.animate(b, dt);
     }
   }
+  /** A grenade landed here. Enemies close enough to notice run after a beat, slower ones too late. */
+  scare(at: THREE.Vector3, radius: number, fuse: number) {
+    for (const b of this.enemies) if (b.alive && this.now > b.blind && b.pos.distanceTo(at) < radius && this.world.clear(b.head(new THREE.Vector3()), at.clone().add(new THREE.Vector3(0, 0.25, 0)))) b.flee = { from: at.clone(), at: this.now + 0.35 + this.skill.react * (0.5 + Math.random() * 1.2), until: this.now + fuse };
+  }
+  blind(b: Bot, seconds: number) { b.blind = this.now + seconds; b.target = null; b.seen = false; b.heat = b.charge = 0; b.flee = null; }
   dropDecoy(p: THREE.Vector3) { this.decoy = { pos: p.clone(), until: this.now + 1.3 }; for (const b of this.bots) if (b.target?.human) b.heat *= 0.3; }
 
   private dropGun(b: Bot, dt: number) {
@@ -136,6 +144,7 @@ export class Squad {
   }
 
   private look(b: Bot, dt: number) {
+    if (this.now < b.blind) { b.flinch = Math.max(b.flinch, 0.7); return; }
     b.nextLook -= dt;
     if (b.nextLook <= 0) {
       b.nextLook = 0.12 + Math.random() * 0.06;
@@ -153,7 +162,7 @@ export class Squad {
       };
       consider(this.player); for (const o of this.bots) consider(o);
       const t = best as Actor | null;
-      if (t && t !== b.target) { b.react = (this.skill.react + Math.random() * 0.35) * (b.team === 0 ? 1.3 : 1); b.heat = 0; }
+      if (t && t !== b.target) { b.react = (this.skill.react + Math.random() * 0.35) * (b.team === 0 ? 1.3 : 1) + (t.human ? this.notice : 0); b.heat = 0; }
       b.seen = !!t; if (t) { b.target = t; b.lastSeen = this.now; } else if (this.now - b.lastSeen > 1.2) b.target = null;
     }
     if (b.team === 1 && this.quiet > 0 && this.seenByPlayer(b.pos, 1.6)) this.quiet = 0;
@@ -179,10 +188,12 @@ export class Squad {
       if (L > 0.22) { want.divideScalar(L); speed = 2.9; } else if (br.post.crouch) crouch = 0.75;
       if (this.now > br.until) b.brain = Math.random() < 0.3 ? { do: "think" } : { do: "hide", post: br.post, until: this.now + (0.5 + Math.random() * 1.0) / Math.sqrt(this.skill.peek) };
     }
+    const blind = this.now < b.blind;
+    if (blind) { speed *= 0.25; crouch = 0.5; } else if (b.flee) { if (this.now > b.flee.until) { b.flee = null; b.brain = { do: "think" }; } else if (this.now > b.flee.at) { want.subVectors(b.pos, b.flee.from).setY(0).normalize(); speed = 5.8; crouch = 0; } }
     for (const o of this.bots) if (o !== b && o.alive) { const dx = b.pos.x - o.pos.x, dz = b.pos.z - o.pos.z, d2 = dx * dx + dz * dz; if (d2 < 0.7 && d2 > 1e-4 && Math.abs(b.pos.y - o.pos.y) < 1) { const k = (0.7 - d2) * 1.6; want.x += dx * k; want.z += dz * k; speed = Math.max(speed, 1.2); } }
     const e = 1 - Math.exp(-9 * dt); b.vel.x += (want.x * speed - b.vel.x) * e; b.vel.z += (want.z * speed - b.vel.z) * e;
     const next = this.d.set(b.pos.x + b.vel.x * dt, b.pos.y, b.pos.z + b.vel.z * dt), y = this.nav.floor(next);
-    if (y !== null) { b.pos.set(next.x, b.pos.y + (y - b.pos.y) * Math.min(1, 16 * dt), next.z); } else b.brain = { do: "think" };
+    if (y !== null) { b.pos.set(next.x, b.pos.y + (y - b.pos.y) * Math.min(1, 16 * dt), next.z); } else if (b.flee) { const s = b.pos.x * 7 + b.id; b.vel.set(Math.cos(s) * 3, 0, Math.sin(s) * 3); } else b.brain = { do: "think" };
     b.crouch += (crouch - b.crouch) * (1 - Math.exp(-8 * dt));
   }
 

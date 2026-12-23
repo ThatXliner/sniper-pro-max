@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { loadGun, loadHands, type GunModel } from "./models";
-import type { Rifle } from "./config";
+import { MOUNT, fit, loadGear, loadGun, loadHands, type GunModel } from "./models";
+import { picture, type Fitted, type Knife, type NadeId, type Rifle, type Slot } from "./config";
 import type { Player } from "./player";
 import { shared } from "../engine/lighting";
 
@@ -10,7 +10,12 @@ const seg = (t: number, a: number, b: number) => ease((t - a) / (b - a));
 /** critically-ish damped spring */
 class Spring { x = v(); private d = v(); constructor(private k: number, private c: number) {} push(p: THREE.Vector3) { this.d.add(p); } step(dt: number, to: THREE.Vector3) { const n = Math.ceil(dt / 0.008), h = dt / n; for (let i = 0; i < n; i++) { this.d.addScaledVector(v().subVectors(to, this.x), this.k * h).multiplyScalar(Math.exp(-this.c * h)); this.x.addScaledVector(this.d, h); } return this.x; } }
 
-export type GunAct = { kind: "idle" } | { kind: "bolt"; t: number } | { kind: "reload"; t: number } | { kind: "draw"; t: number };
+export type GunAct = { kind: "idle" } | { kind: "bolt"; t: number } | { kind: "reload"; t: number } | { kind: "draw"; t: number } | { kind: "swing"; t: number; n: number };
+
+/** What the loadout screen can look at. */
+export type Bench = Slot | "rifle" | "paint" | "knife" | "nade";
+/** Where a showcase camera stands: turned by yaw and pitch, `dist` metres off, with the gun `x`,`y` metres from the middle of the picture. */
+interface View { yaw: number; pitch: number; dist: number; x: number; y: number; at: THREE.Vector3 }
 
 /** First-person gun and hands: every motion is layered onto one transform, then the hands follow what they hold. */
 export class ViewModel {
@@ -20,41 +25,88 @@ export class ViewModel {
   private holder = new THREE.Group(); private hands: Awaited<ReturnType<typeof loadHands>> | null = null;
   private pos = new Spring(240, 22); private rot = new Spring(210, 17); private lag = new Spring(120, 13);
   private models = new Map<string, Promise<GunModel>>(); private sprint = 0; private slide = 0; private shown = "";
-  readonly muzzle = v(); readonly eject = v(); readonly offHand = v();
-  constructor() { this.root.add(this.holder); }
+  private blade: THREE.Object3D | null = null; private pinned: { kind: NadeId; mesh: THREE.Object3D } | null = null; private raise = 0; private tossed = 9; private lastVel = v(); private beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.35, depthWrite: false }));
+  readonly muzzle = v(); readonly eject = v(); readonly offHand = v(); readonly laser = v();
+  constructor() { this.root.add(this.holder); this.beam.frustumCulled = false; }
   async init() { this.hands = await loadHands(); this.holder.add(this.hands.right, this.hands.left, this.hands.sleeveR, this.hands.sleeveL); }
-  async equip(r: Rifle, paint: number) {
+  /** Swap to a knife. The gun stays loaded underneath. */
+  async wield(k: Knife) {
+    this.shown = k.id; const g = await loadGear(); if (this.shown !== k.id || !this.hands) return;
+    this.blade?.removeFromParent(); this.blade = g.take(k.id); const low = k.id === "karambit"; this.blade.position.set(0.003, low ? -0.01 : -0.018, -0.013); this.blade.rotation.x = low ? 0.95 : -0.7; this.hands.right.add(this.blade); if (this.gun) this.gun.root.visible = false;
+  }
+  /** What's in the left hand with its pin out, or null. */
+  async pin(kind: NadeId | null) {
+    if ((this.pinned?.kind ?? null) === kind) return; if (!kind) { this.pinned?.mesh.removeFromParent(); this.pinned = null; this.tossed = 0; return; }
+    const g = await loadGear(); if (!this.hands) return; this.pinned?.mesh.removeFromParent(); const mesh = g.nade(kind); mesh.position.set(0.004, kind === "smoke" || kind === "stun" ? 0.008 : -0.008, -0.01); this.hands.left.add(mesh); this.pinned = { kind, mesh };
+  }
+  async equip(r: Rifle, paint: number, parts: Fitted = {}) {
     const key = r.model; this.shown = key; let p = this.models.get(key); if (!p) this.models.set(key, (p = loadGun(r.model, paint)));
     const g = await p; if (this.shown !== key) return;
-    if (this.gun) this.holder.remove(this.gun.root); this.gun = g; (g.mats.wood ?? g.mats.paint)?.color.set(paint); this.holder.add(g.root);
+    if (this.gun) this.holder.remove(this.gun.root); await fit(g, key, parts); if (this.shown !== key) return;
+    this.blade?.removeFromParent(); this.blade = null; this.gun = g; g.root.visible = true; (g.mats.wood ?? g.mats.paint)?.color.set(paint); this.holder.add(g.root); if (g.laser) { this.beam.position.copy(g.laser); g.root.add(this.beam); } else this.beam.removeFromParent();
   }
   kick(k: number, ads: number) { this.pos.push(v((Math.random() - 0.5) * 0.4 * k, 0.35 * k, 3.6 * k * (1 - ads * 0.4))); this.rot.push(v(9 * k * (1 - ads * 0.5), (Math.random() - 0.5) * 3 * k, (Math.random() - 0.5) * 7 * k)); }
   jolt(y: number) { this.pos.push(v(0, y, 0)); }
 
-  /** Title screen: the rifle floats in front of the lens and turns slowly. */
-  showcase(cam: THREE.PerspectiveCamera, t: number) {
+  private held: THREE.Object3D | null = null; private heldId: string | null = null; private view: View | null = null; private lastBench: Bench | null = null;
+  /** Turned and zoomed by hand on the loadout screen. */
+  readonly spin = { x: 0, y: 0, zoom: 1 };
+  /** Shows a knife or grenade on its own in place of the rifle. */
+  async prop(id: string | null) {
+    this.heldId = id; const g = id ? await loadGear() : null; if (this.heldId !== id) return;
+    this.held?.removeFromParent(); this.held = null; if (!id || !g) return;
+    const o = g.take(id), box = new THREE.Box3().setFromObject(o); o.position.sub(box.getCenter(v())); this.held = new THREE.Group().add(o); this.held.userData.size = box.getSize(v()).length(); this.holder.add(this.held);
+  }
+  /** Middle of each place a part goes, in gun space. */
+  spots(): Record<Slot, THREE.Vector3> | null {
+    const g = this.gun, m = MOUNT[this.shown]; if (!g || !m) return null;
+    const mag = g.mag?.userData.base ?? g.mag?.position, well = this.shown === "bolt_action_rifle_7_62" ? v(0, -0.02, -0.1) : v(0, -0.05, 0).add(mag ?? v());
+    return { optic: v(0, m.rail[0] + 0.045, m.rail[1]), muzzle: g.at.muzzle.clone().add(v(0, 0, 0.06)), under: v(0, m.under[0] + 0.004, m.under[1]), mag: well };
+  }
+  /** Where a point on the gun lands on the screen, 0 to 1 from the top left. */
+  onScreen(p: THREE.Vector3) { const q = p.clone().applyMatrix4(this.holder.matrix).applyMatrix4(this.cam.projectionMatrix); return { x: q.x * 0.5 + 0.5, y: 0.5 - q.y * 0.5 }; }
+  private look(at: Bench | null, wide: number): View {
+    const g = this.gun!, mid = (g.at.muzzle.z + 0.36) / 2;
+    if (!at) return { yaw: -1.18, pitch: 0.1, dist: 2.5, x: 0.53 * wide, y: 0.03, at: v(0, 0.03, mid) };
+    if (at === "knife") return { yaw: 1.4, pitch: 0.12, dist: 1.15, x: 0, y: 0.05, at: v() }; if (at === "nade") return { yaw: 0.5, pitch: 0.25, dist: 0.5, x: 0, y: 0.02, at: v() };
+    if (at === "rifle" || at === "paint") return { yaw: -1.42, pitch: 0.12, dist: Math.max(2.2, (0.36 - g.at.muzzle.z) * 1.9) / Math.min(1, wide * 1.05), x: 0, y: 0.13, at: v(0, 0.03, mid) };
+    const p = this.spots()?.[at] ?? v(), [yaw, pitch, dist] = { optic: [-0.95, 0.24, 1.15], muzzle: [-1.95, 0.12, 0.95], under: [-1.2, -0.12, 1.15], mag: [-1.15, 0.02, 1.1] }[at] as [number, number, number];
+    return { yaw, pitch, dist, x: 0, y: dist * 0.05, at: p };
+  }
+  /** Title and loadout screens: the rifle hangs in front of the lens, and the view glides to whatever is being changed. */
+  showcase(cam: THREE.PerspectiveCamera, t: number, dt: number, bench: Bench | null) {
     const g = this.gun, h = this.hands; if (!g || !h) return;
-    for (const o of [h.left, h.right, h.sleeveL, h.sleeveR]) o.visible = false;
+    for (const o of [h.left, h.right, h.sleeveL, h.sleeveR]) o.visible = false; this.beam.scale.z = 0.001;
     this.root.visible = true; this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion);
     this.cam.aspect = cam.aspect; this.cam.fov = 30; this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
     if (g.bolt) { g.bolt.rotation.z = 0; g.bolt.position.set(0, 0, 0); }
-    const a = -1.18 + Math.sin(t * 0.35) * 0.16, mid = (g.at.muzzle.z + 0.36) / 2;
-    this.holder.rotation.set(0.1, a, 0, "XYZ"); this.holder.position.set(0.53 * Math.min(1, cam.aspect / 1.78), 0.03 + Math.sin(t * 0.9) * 0.004, -2.5).add(v(0, -0.03, -mid).applyEuler(this.holder.rotation));
+    if (g.mag?.userData.base) { g.mag.position.copy(g.mag.userData.base as THREE.Vector3); g.mag.rotation.x = 0; } g.root.visible = !this.held;
+    const to = this.look(bench, Math.min(1, cam.aspect / 1.78)), prop = (b: Bench | null) => b === "knife" || b === "nade", cut = !this.view || prop(bench) !== prop(this.lastBench) || (prop(bench) && bench !== this.lastBench);
+    if (bench !== this.lastBench) { Object.assign(this.spin, { x: 0, y: 0, zoom: 1 }); this.lastBench = bench; }
+    const w = (this.view ??= to), k = cut ? 1 : 1 - Math.exp(-7 * dt); for (const n of ["yaw", "pitch", "dist", "x", "y"] as const) w[n] += (to[n] - w[n]) * k; w.at.lerp(to.at, k);
+    const sway = bench ? 0.06 : 0.16; this.holder.rotation.set(THREE.MathUtils.clamp(w.pitch + this.spin.y, -1.3, 1.3), w.yaw + Math.sin(t * 0.35) * sway + this.spin.x, 0, "XYZ");
+    this.holder.position.set(w.x, w.y + Math.sin(t * 0.9) * 0.004 * (w.dist / 2.5), -w.dist * this.spin.zoom).sub(w.at.clone().applyEuler(this.holder.rotation)); this.holder.updateMatrix();
   }
 
   update(dt: number, cam: THREE.PerspectiveCamera, p: Player, r: Rifle, ads: number, act: GunAct, look: { x: number; y: number }, sprinting: boolean, hidden: boolean) {
     const g = this.gun, h = this.hands; if (!g || !h) return;
     for (const o of [h.left, h.right, h.sleeveL, h.sleeveR]) o.visible = true;
     this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion); this.root.visible = !hidden;
-    this.cam.aspect = cam.aspect; this.cam.fov = THREE.MathUtils.lerp(58, r.scope === "none" ? 44 : 50, ads); this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
+    this.cam.aspect = cam.aspect; this.cam.fov = THREE.MathUtils.lerp(58, picture(r) ? 50 : 44, ads); this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
     const k = 1 - Math.exp(-10 * dt); this.sprint += ((sprinting && act.kind === "idle" ? 1 : 0) - this.sprint) * k; this.slide += ((p.move.at === "slide" ? 1 : 0) - this.slide) * k;
     const s = this.sprint * (1 - ads), b = p.bob * 2.35, amp = p.bobAmp * (1 - ads * 0.86), pistol = r.id === "pistol";
+    // the gun has weight: speeding up, stopping and dodging all leave it a moment behind
+    const dv = v().subVectors(p.vel, this.lastVel); this.lastVel.copy(p.vel); dv.applyQuaternion(cam.quaternion.clone().invert()); if (dv.lengthSq() < 400) this.pos.push(v(THREE.MathUtils.clamp(-dv.x * 0.1, -0.5, 0.5), 0, THREE.MathUtils.clamp(-dv.z * 0.07, -0.4, 0.4)).multiplyScalar(1 - ads * 0.85));
+    this.raise += ((this.pinned ? 1 : 0) - this.raise) * (1 - Math.exp(-13 * dt)); this.tossed += dt;
+    if (this.blade) { this.knife(dt, p, act, look, s, b, amp); this.finish(cam, h, p); return; }
     const hip = pistol ? v(0.12, -0.15, -0.4) : v(0.15, -0.205, -0.4), aim = v(-g.at.sight.x, -g.at.sight.y, -g.at.sight.z - (pistol ? 0.3 : 0.075));
     const target = hip.lerp(aim, ease(ads));
     target.add(v(Math.cos(b * 0.5) * 0.011 * amp * (1 + s), -Math.abs(Math.sin(b * 0.5)) * 0.012 * amp * (1 + s * 0.8), 0)).add(v(0.02 * s, -0.045 * s, 0.05 * s)).add(v(-0.035, -0.012, 0.02).multiplyScalar(this.slide * (1 - ads)));
     target.y += p.dip * 0.05 - THREE.MathUtils.clamp(p.vel.y, -18, 14) * 0.00175 * (p.airborne ? 1 : 0) * (1 - ads * 0.7);
+    target.add(v(0.05, -0.05, 0.05).multiplyScalar(this.raise));
     const breath = Math.sin(shared.uTime.value * 1.5) * 0.0016 * (1 - ads); target.y += breath;
     const rot = v(0.035 * (1 - ads) - 0.42 * s + this.slide * 0.06 * (1 - ads), 0.06 * (1 - ads) + 0.56 * s, 0.3 * s + this.slide * 0.42 * (1 - ads) + Math.cos(b * 0.5) * 0.018 * amp);
+    rot.add(v(-0.12, 0.1, -0.35).multiplyScalar(this.raise));
     let reload = 0;
     if (act.kind === "reload") { reload = seg(act.t, 0, 0.12) * (1 - seg(act.t, 0.86, 1)); target.add(v(-0.03, 0.02 - 0.03 * Math.sin(act.t * 9) * reload, 0.03).multiplyScalar(reload)); rot.add(v(0.22, 0.24, -0.36).multiplyScalar(reload)); }
     if (act.kind === "bolt") { const w = seg(act.t, 0, 0.2) * (1 - seg(act.t, 0.75, 1)); rot.add(v(0.05, 0.1, 0.2).multiplyScalar(w)); target.add(v(-0.035, 0.05, 0.018 * Math.sin(act.t * Math.PI * 2)).multiplyScalar(w)); }
@@ -78,11 +130,40 @@ export class ViewModel {
     const magHold = g.mag ? g.mag.position.clone().add(v(0, -0.055, 0)) : g.at.fore.clone();
     h.left.position.copy(g.at.fore).lerp(magHold, leftOnMag); h.left.rotation.set(0.25 * leftOnMag, 0, 0.35 * leftOnMag + (pistol ? 0.5 : 0));
     const hook = p.move.at === "hook" ? 1 : 0; if (hook) { h.left.position.lerp(v(-0.24, 0.05, -0.3), 0.8); h.left.rotation.set(1, 0.2, 0.3); }
-    const inv = this.holder.quaternion.clone().invert(), arm = (sleeve: THREE.Object3D, hand: THREE.Object3D, wrist: THREE.Vector3, elbow: THREE.Vector3) => { sleeve.position.copy(wrist).applyEuler(hand.rotation as THREE.Euler).add(hand.position); const e = elbow.clone().sub(this.holder.position).applyQuaternion(inv).sub(sleeve.position).normalize(); sleeve.quaternion.setFromUnitVectors(v(0, 0, 1), e); };
-    arm(h.sleeveR, h.right, h.wristR, v(0.27, -0.36, 0.16)); arm(h.sleeveL, h.left, h.wristL, v(-0.2, -0.42, 0.02));
+    if (g.laser) this.beam.scale.z = 30 * (1 - ads * 0.9);
+    this.finish(cam, h, p, g);
+  }
+
+  /** A fist round the handle, and three cuts that follow on from each other. */
+  private knife(dt: number, p: Player, act: GunAct, look: { x: number; y: number }, s: number, b: number, amp: number) {
+    const h = this.hands!, back = this.shown === "karambit", pos = v(0.16, -0.17, -0.4), rot = back ? v(0.12, 0.3, -0.55) : v(-0.05, 0.28, 0.3);
+    pos.add(v(Math.cos(b * 0.5) * 0.02 * amp, -Math.abs(Math.sin(b * 0.5)) * 0.022 * amp, 0)).add(v(-0.02, -0.03, 0.05).multiplyScalar(s)); rot.x += 0.25 * s; rot.z += Math.cos(b * 0.5) * 0.12 * amp;
+    pos.y += p.dip * 0.05 - THREE.MathUtils.clamp(p.vel.y, -18, 14) * 0.00175 * (p.airborne ? 1 : 0) + Math.sin(shared.uTime.value * 1.5) * 0.002;
+    if (act.kind === "draw") { const w = 1 - seg(act.t, 0, 1); pos.y -= 0.24 * w; rot.x -= 1.1 * w; }
+    if (act.kind === "swing") {
+      const wind = seg(act.t, 0, 0.2) * (1 - seg(act.t, 0.2, 0.42)), cut = seg(act.t, 0.18, 0.42) * (1 - seg(act.t, 0.5, 1)), side = act.n % 2 ? -1 : 1;
+      if (act.n % 3 === 2) { pos.add(v(0.02, -0.01, 0.1).multiplyScalar(wind)).add(v(-0.13, 0.06, -0.22).multiplyScalar(cut)); rot.add(v(back ? 0.3 : -0.3, 0.12, back ? 0.5 : -0.25).multiplyScalar(cut)); }
+      else { pos.add(v(0.1 * side, 0.07, 0.04).multiplyScalar(wind)).add(v(side > 0 ? -0.26 : 0.03, side > 0 ? 0.0 : 0.07, -0.12).multiplyScalar(cut)); rot.add(v(0.12, -0.35 * side, -0.7 * side).multiplyScalar(wind)).add(v(-0.1, 0.4 * side, 1.25 * side).multiplyScalar(cut)); }
+    }
+    const lag = this.lag.step(dt, v(THREE.MathUtils.clamp(-look.y * 0.0022, -0.07, 0.07), THREE.MathUtils.clamp(-look.x * 0.0022, -0.09, 0.09), 0)), kp = this.pos.step(dt, v()), kr = this.rot.step(dt, v());
+    this.holder.position.copy(pos).add(kp).add(v(lag.y * 0.4, -lag.x * 0.3, 0)); this.holder.rotation.set(rot.x + kr.x * 0.1 + lag.x, rot.y + lag.y, rot.z - lag.y, "YXZ");
+    h.right.position.set(0, 0, 0); h.right.rotation.set(0, 0, 0); h.left.position.set(-0.4, -0.5, 0.2); h.left.rotation.set(0, 0, 0);
+  }
+
+  /** Grenade arm, sleeves and the points effects are drawn from. */
+  private finish(cam: THREE.PerspectiveCamera, h: NonNullable<ViewModel["hands"]>, p: Player, g?: GunModel) {
+    const inv = this.holder.quaternion.clone().invert();
+    const throwing = seg(this.tossed, 0, 0.09) * (1 - seg(this.tossed, 0.12, 0.34)), up = Math.max(ease(this.raise), throwing);
+    if (up > 0.01) {
+      const at = v(-0.17, -0.12, -0.36).add(v(0.05, 0.09, -0.24).multiplyScalar(throwing)).sub(this.holder.position).applyQuaternion(inv), turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55 - throwing * 1.3, -0.35, -0.55)).premultiply(inv);
+      h.left.position.lerp(at, up); h.left.quaternion.slerp(turn, up);
+    }
+    h.left.visible = h.sleeveL.visible = !!g || up > 0.02 || p.move.at === "hook"; if (!g && p.move.at === "hook") h.left.position.copy(v(-0.2, -0.02, -0.4).sub(this.holder.position).applyQuaternion(inv));
+    const arm = (sleeve: THREE.Object3D, hand: THREE.Object3D, wrist: THREE.Vector3, elbow: THREE.Vector3) => { sleeve.position.copy(wrist).applyQuaternion(hand.quaternion).add(hand.position); const e = elbow.clone().sub(this.holder.position).applyQuaternion(inv).sub(sleeve.position).normalize(); sleeve.quaternion.setFromUnitVectors(v(0, 0, 1), e); };
+    arm(h.sleeveR, h.right, h.wristR, g ? v(0.27, -0.36, 0.16) : v(0.34, -0.42, 0.12)); arm(h.sleeveL, h.left, h.wristL, v(-0.2, -0.42, 0.02));
     this.root.updateMatrixWorld(true);
     // the gun has its own lens; push its marker points through both so effects line up with the picture
     const out = (o: THREE.Vector3, to: THREE.Vector3, depth: number) => { to.copy(o).applyMatrix4(this.holder.matrix); const s2 = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)); to.set(to.x * s2 * depth, to.y * s2 * depth, to.z * depth).applyMatrix4(cam.matrixWorld); };
-    this.holder.updateMatrix(); out(g.at.muzzle, this.muzzle, 1); out(g.at.eject, this.eject, 1); out(h.left.position, this.offHand, 1);
+    this.holder.updateMatrix(); if (g) { out(g.at.muzzle, this.muzzle, 1); out(g.at.eject, this.eject, 1); if (g.laser) out(g.laser, this.laser, 1); } out(h.left.position, this.offHand, 1);
   }
 }

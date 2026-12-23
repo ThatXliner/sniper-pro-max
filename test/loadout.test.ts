@@ -1,0 +1,28 @@
+import { expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { KNIVES, NADES, PARTS, RIFLES, SLOTS, blastAt, fitted, loadSettings, picture, type Fitted } from "../src/game/config";
+
+const saved = (data: unknown) => { const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => (data === null ? null : JSON.stringify(data)) } as unknown as Storage; try { return loadSettings(); } finally { globalThis.localStorage = was; } };
+/** Every way to fill the four slots, empty included. */
+const kits = SLOTS.reduce<Fitted[]>((all, { slot }) => all.flatMap((f) => [f, ...PARTS.filter((p) => p.slot === slot).map((p) => ({ ...f, [slot]: p.id }))]), [{}]);
+
+test("a new player gets one plain loadout per rifle", () => { const s = saved(null); expect(s.loadouts.map((l) => l.rifle)).toEqual(RIFLES.map((r) => r.id)); expect(s.pick).toBe(0); expect(s.loadouts.every((l) => !Object.keys(l.parts).length)).toBe(true); });
+test("a save from before loadouts opens on the rifle it had picked", () => { const s = saved({ rifle: "mosin", sens: 1.3 }); expect(s.loadouts[s.pick]!.rifle).toBe("mosin"); expect(s.sens).toBe(1.3); });
+test("edited loadouts come back as they were left", () => { const mine = { rifle: "scout", parts: { optic: "reddot" }, knife: "kukri", nade: "stun" }, s = saved({ loadouts: [mine], pick: 0 }); expect(s.loadouts).toEqual([mine as (typeof s.loadouts)[number]]); });
+
+test("no mix of parts costs a rifle its one-shot body kill or breaks its numbers", () => {
+  expect(kits.length).toBe(4 * 3 * 4 * 3);
+  for (const r of RIFLES) for (const f of kits) { const q = fitted(r, f); expect(q.damage).toEqual(r.damage); expect(q.mag).toBeGreaterThanOrEqual(3); expect(Number.isInteger(q.mag)).toBe(true); for (const n of [q.ads, q.reload, q.move, q.velocity, q.kick, ...q.zoom]) expect(n).toBeGreaterThan(0); }
+});
+test("fitting parts leaves the stock rifle alone", () => { const r = RIFLES[0]!, before = JSON.stringify(r); fitted(r, { optic: "reddot", muzzle: "suppressor", under: "bipod", mag: "extended" }); expect(JSON.stringify(r)).toBe(before); });
+test("a part id in the wrong slot does nothing", () => { expect(fitted(RIFLES[0]!, { muzzle: "reddot" })).toEqual(RIFLES[0]!); });
+test("a red dot keeps the screen clear, other optics fill it", () => { const s = (o: string) => picture(fitted(RIFLES[0]!, { optic: o })); expect(s("reddot")).toBe(false); expect(s("acog")).toBe(true); expect(s("longscope")).toBe(true); });
+test("a suppressor buys time before you're found, a brake costs it", () => { const n = (m: string) => fitted(RIFLES[0]!, { muzzle: m }).notice!; expect(n("suppressor")).toBeGreaterThan(0.3); expect(n("brake")).toBeLessThan(0); });
+
+test("a frag kills close, hurts further out and stops at its edge", () => { expect(blastAt(NADES.frag, 2)).toBeGreaterThan(100); expect(blastAt(NADES.frag, 6)).toBeGreaterThan(20); expect(blastAt(NADES.frag, 6)).toBeLessThan(100); expect(blastAt(NADES.frag, 9)).toBe(0); });
+test("every knife kills in one cut from behind", () => { for (const k of KNIVES) expect(k.back).toBeGreaterThanOrEqual(100); });
+
+test("every card on the loadout screen has its picture", () => {
+  const own = RIFLES.flatMap((r) => [r.id, `scope-${r.id}`, ...(r.id === "mosin" ? [] : ["", "-extended", "-quickmag"].map((k) => `mag-${r.id}${k}`))]);
+  for (const n of [...own, "mosin_mag", "mosin_clip", ...KNIVES.map((k) => k.id), "frag", "impact", "stun", ...PARTS.filter((p) => p.slot !== "mag").map((p) => p.id)]) expect(existsSync(`public/ui/${n}.webp`) || n).toBe(true);
+});
