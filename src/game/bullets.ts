@@ -1,0 +1,75 @@
+import * as THREE from "three";
+import type { Collision } from "../engine/world";
+import { surfaceOf } from "../world/surfaces";
+import type { Actor, ShotTags } from "./actor";
+import type { Fx } from "./fx";
+import type { Rifle } from "./config";
+
+interface Bullet { p: THREE.Vector3; d: THREE.Vector3; speed: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name">; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; mult: number; visual: THREE.Vector3 }
+
+export interface BulletHooks {
+  onHit(b: { from: Actor; tags: ShotTags }, victim: Actor, zone: "head" | "torso" | "limb", point: THREE.Vector3, killed: boolean, distance: number): void;
+  onImpact(p: THREE.Vector3, kind: string, own: boolean): void;
+  onNearMiss(p: THREE.Vector3, d: THREE.Vector3): void;
+  smokeOnLine(a: THREE.Vector3, b: THREE.Vector3): boolean;
+}
+
+export class Bullets {
+  private live: Bullet[] = [];
+  constructor(private world: Collision, private fx: Fx, private actors: () => Actor[], private ear: () => THREE.Vector3, private hooks: BulletHooks) {}
+  get count() { return this.live.length; }
+  clear() { this.live = []; }
+
+  fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name">; slack: number; tags: ShotTags; color: number; mult?: number }) {
+    this.live.push({ p: o.origin.clone(), d: o.dir.clone().normalize(), speed: o.speed, power: o.power, from: o.from, gun: o.gun, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), start: o.muzzle.clone(), color: o.color, near: false, mult: o.mult ?? 1, visual: o.muzzle.clone() });
+  }
+
+  update(dt: number) {
+    this.live = this.live.filter((b) => this.advance(b, dt));
+  }
+
+  private advance(b: Bullet, dt: number): boolean {
+    let left = b.speed * dt, alive = true, guard = 0;
+    const end = new THREE.Vector3();
+    while (left > 1e-3 && alive && guard++ < 12) {
+      const wall = this.world.cast(b.p, b.d, left), reach = wall ? wall.distance : left;
+      end.copy(b.p).addScaledVector(b.d, reach);
+      let first: { a: Actor; t: number; zone: "head" | "torso" | "limb"; point: THREE.Vector3 } | null = null;
+      for (const a of this.actors()) {
+        if (!a.alive || b.seen.has(a.id) || a.team === b.from.team) continue;
+        const slack = b.hitSlack * Math.min(1.6, 0.35 + (b.travelled + a.pos.distanceTo(b.p)) / 45);
+        const h = a.trace(b.p, end, slack);
+        if (h && (!first || h.t < first.t)) first = { a, ...h };
+      }
+      if (first) {
+        b.seen.add(first.a.id);
+        const dist = b.start.distanceTo(first.point);
+        if (b.from.human && !b.tags.smoke) b.tags.smoke = this.hooks.smokeOnLine(b.start, first.point);
+        const killed = first.a.hurt({ zone: first.zone, point: first.point, dir: b.d, damage: b.gun.damage[first.zone] * b.mult, from: b.from, weapon: b.gun.name, distance: dist, tags: b.tags });
+        this.hooks.onHit(b, first.a, first.zone, first.point, killed, dist);
+        b.tags = { ...b.tags, bodies: b.tags.bodies + 1 };
+        const step = reach * first.t; b.p.addScaledVector(b.d, step + 1e-3); left -= step; b.travelled += step; b.power -= 0.5;
+        if (!b.from.human || b.power <= 0) alive = false;
+        continue;
+      }
+      if (!b.from.human && !b.near) {
+        const e = this.ear(), t = THREE.MathUtils.clamp(new THREE.Vector3().subVectors(e, b.p).dot(b.d), 0, reach), q = b.p.clone().addScaledVector(b.d, t);
+        if (t < reach && q.distanceTo(e) < 2.4) { b.near = true; if (b.from.team === 1) this.hooks.onNearMiss(q, b.d); }
+      }
+      if (!wall) { b.p.copy(end); b.travelled += reach; left = 0; break; }
+      const s = surfaceOf(wall.surface);
+      this.fx.impact(wall.point, wall.normal, s.impact, b.from.human ? Math.min(1.7, 0.6 + b.power * 0.25) : 0.5);
+      this.hooks.onImpact(wall.point, s.impact, b.from.human);
+      const inside = wall.point.clone().addScaledVector(b.d, 0.02), back = this.world.cast(inside, b.d, 2.5);
+      const thick = back ? back.distance + 0.02 : 99, cost = thick / s.soft;
+      if (!b.from.human || cost > b.power || !back) { b.p.copy(wall.point); alive = false; break; }
+      b.power -= cost; b.tags = { ...b.tags, walls: b.tags.walls + 1 };
+      this.fx.impact(back.point, b.d, s.impact, 1);
+      b.p.copy(back.point).addScaledVector(b.d, 0.01); left -= reach + thick; b.travelled += reach + thick;
+    }
+    if (b.from.human) {
+      this.fx.trail(b.visual, b.p, 0xfff0d0, 0.022, 0.07, false, 5); this.fx.trail(b.visual, b.p, 0xd8d4cc, 0.02, 1.5, true, 0.5); b.visual.copy(b.p);
+    } else { const tail = b.p.clone().addScaledVector(b.d, -Math.min(b.travelled, 3.4)); this.fx.trail(tail, b.p, b.color, 0.05, dt * 1.6, false, 9); }
+    return alive && b.travelled < 320;
+  }
+}

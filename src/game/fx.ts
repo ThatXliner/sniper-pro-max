@@ -1,0 +1,138 @@
+import * as THREE from "three";
+import { LAYER, lit, shared, GI_GLSL } from "../engine/lighting";
+import type { Collision } from "../engine/world";
+import type { Impact } from "../world/surfaces";
+
+const N = 1400, TRAILS = 90, HOLES = 160, BITS = 220;
+interface P { life: number; max: number; pos: THREE.Vector3; vel: THREE.Vector3; size: number; grow: number; color: THREE.Color; alpha: number; drag: number; grav: number; glow: number; stretch: number; rot: number }
+interface Bit { pos: THREE.Vector3; vel: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3; life: number; size: THREE.Vector3; kind: number; tink: boolean }
+
+const DUST: Record<Impact, [number, number]> = { stone: [0xd9c4a5, 0xb79f80], wood: [0xa9835a, 0x6d4d31], metal: [0xffc27a, 0x99a0a8], cloth: [0xe8dcc6, 0xcbb890], sand: [0xdfc094, 0xb79264], tile: [0xe6dccd, 0xb9aa98] };
+
+/** Everything short-lived: puffs, sparks, tracers, bullet holes, casings, visor shards. All pooled, four draw calls. */
+export class Fx {
+  readonly group = new THREE.Group();
+  readonly flash = new THREE.PointLight(0xffb066, 0, 14, 1.6);
+  private ps: P[] = Array.from({ length: N }, () => ({ life: 0, max: 1, pos: new THREE.Vector3(), vel: new THREE.Vector3(), size: 1, grow: 0, color: new THREE.Color(), alpha: 1, drag: 0, grav: 0, glow: 0, stretch: 0, rot: 0 }));
+  private pi = 0; private geo = new THREE.InstancedBufferGeometry();
+  private a = { pos: new Float32Array(N * 4), vel: new Float32Array(N * 4), col: new Float32Array(N * 4), misc: new Float32Array(N * 2) };
+  private trails: THREE.InstancedBufferGeometry; private ti = 0; private ta = new Float32Array(TRAILS * 3); private tb = new Float32Array(TRAILS * 3); private tc = new Float32Array(TRAILS * 4); private tt = new Float32Array(TRAILS * 2);
+  private holes: THREE.InstancedMesh; private hi = 0;
+  private bits: Bit[] = []; private bi = 0; private bitMeshes: THREE.InstancedMesh[] = [];
+  onTink: (p: THREE.Vector3) => void = () => {};
+
+  constructor(private world: Collision) {
+    const quad = new THREE.PlaneGeometry(1, 1);
+    this.geo.index = quad.index; this.geo.setAttribute("position", quad.attributes.position!);
+    const inst = (g: THREE.InstancedBufferGeometry, n: string, arr: Float32Array, k: number) => { const at = new THREE.InstancedBufferAttribute(arr, k); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, at); };
+    inst(this.geo, "iPos", this.a.pos, 4); inst(this.geo, "iVel", this.a.vel, 4); inst(this.geo, "iCol", this.a.col, 4); inst(this.geo, "iMisc", this.a.misc, 2);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: { ...shared }, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: `attribute vec4 iPos; attribute vec4 iVel; attribute vec4 iCol; attribute vec2 iMisc; varying vec2 vQ; varying vec4 vC; varying float vG; varying vec3 vW; varying float vSeed;
+        void main() { vQ = position.xy * 2.0; vC = iCol; vG = iMisc.x; vSeed = iMisc.y; vW = iPos.xyz; vec4 mv = viewMatrix * vec4( iPos.xyz, 1.0 ); vec3 v = mat3( viewMatrix ) * iVel.xyz; vec2 o;
+          if ( iVel.w > 0.0 ) { vec2 d = length( v.xy ) > 1e-4 ? normalize( v.xy ) : vec2( 0, 1 ); o = d * position.y * ( iPos.w + length( v.xy ) * iVel.w ) + vec2( -d.y, d.x ) * position.x * iPos.w; }
+          else { float c = cos( iMisc.y ), s = sin( iMisc.y ); o = mat2( c, s, -s, c ) * position.xy * iPos.w; }
+          mv.xy += o; gl_Position = iCol.a <= 0.0 ? vec4( 2.0, 2.0, 2.0, 1.0 ) : projectionMatrix * mv; }`,
+      fragmentShader: `varying vec2 vQ; varying vec4 vC; varying float vG; varying vec3 vW; varying float vSeed; ${GI_GLSL}
+        float h( vec2 p ) { return fract( sin( dot( p, vec2( 12.98, 78.23 ) ) ) * 43758.54 ); } float n( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h( i ), h( i + vec2( 1, 0 ) ), f.x ), mix( h( i + vec2( 0, 1 ) ), h( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+        void main() { float r = length( vQ ); if ( vG > 0.0 ) { float a = smoothstep( 1.0, 0.1, r ); gl_FragColor = vec4( vC.rgb * vG * a * vC.a, 0.0 ); return; }
+          float t = n( vQ * 2.0 + vSeed * 7.0 ) * 0.6 + n( vQ * 5.0 - vSeed * 3.0 ) * 0.4; float a = smoothstep( 1.0, 0.15, r + ( t - 0.5 ) * 0.9 ) * vC.a; gl_FragColor = vec4( vC.rgb * ( spmGiFlat( vW ) * 0.42 + 0.02 ) * a, a ); }`,
+    });
+    const pm = new THREE.Mesh(this.geo, mat); pm.frustumCulled = false; pm.renderOrder = 5; this.geo.instanceCount = N;
+
+    this.trails = new THREE.InstancedBufferGeometry(); this.trails.index = quad.index; this.trails.setAttribute("position", quad.attributes.position!);
+    inst(this.trails, "iA", this.ta, 3); inst(this.trails, "iB", this.tb, 3); inst(this.trails, "iC", this.tc, 4); inst(this.trails, "iT", this.tt, 2);
+    const tm = new THREE.Mesh(this.trails, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uTime: shared.uTime },
+      vertexShader: `attribute vec3 iA; attribute vec3 iB; attribute vec4 iC; attribute vec2 iT; varying vec2 vQ; varying vec4 vC; varying vec3 vP; varying float vT;
+        void main() { vQ = vec2( position.x * 2.0, position.y + 0.5 ); vC = iC; vT = iT.y; vec3 p = mix( iA, iB, vQ.y ); vP = p; vec3 d = normalize( iB - iA + 1e-5 ), e = normalize( cameraPosition - p ); vec3 s = normalize( cross( d, e ) );
+          float dist = length( cameraPosition - p ); p += s * position.x * max( iT.x, dist * 0.0012 ); gl_Position = iC.a <= 0.0 ? vec4( 2.0 ) : projectionMatrix * viewMatrix * vec4( p, 1.0 ); }`,
+      fragmentShader: `varying vec2 vQ; varying vec4 vC; varying vec3 vP; varying float vT; uniform float uTime;
+        float h( vec3 p ) { p = fract( p * 0.3183 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); } float n( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( mix( h( i ), h( i + vec3( 1, 0, 0 ) ), f.x ), mix( h( i + vec3( 0, 1, 0 ) ), h( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( h( i + vec3( 0, 0, 1 ) ), h( i + vec3( 1, 0, 1 ) ), f.x ), mix( h( i + vec3( 0, 1, 1 ) ), h( i + vec3( 1 ) ), f.x ), f.y ), f.z ); }
+        void main() { float e = 1.0 - abs( vQ.x ); if ( vT > 0.5 ) { float w = n( vP * 1.7 + vec3( 0, -uTime * 0.5, 0 ) ); float a = e * vC.a * smoothstep( 0.15, 0.75, w ) * smoothstep( 0.0, 0.03, vQ.y ); gl_FragColor = vec4( vC.rgb * a, a * 0.6 ); }
+          else { float a = e * e * vC.a * smoothstep( 0.0, 0.9, vQ.y ); gl_FragColor = vec4( vC.rgb * a, 0.0 ); } }`,
+    }));
+    tm.frustumCulled = false; tm.renderOrder = 6; this.trails.instanceCount = TRAILS;
+
+    const hole = new THREE.MeshStandardMaterial({ color: 0x120e0a, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    lit(hole, "prop", { extraFragment: `vec2 hq = vSpmObj.xy * 2.0; float hr = length( hq ), ha = atan( hq.y, hq.x ); float rag = 0.12 * sin( ha * 5.0 ) + 0.08 * sin( ha * 11.0 + 2.0 ); float core = smoothstep( 0.32, 0.22, hr ), halo = smoothstep( 1.0 + rag, 0.25, hr ); diffuseColor.rgb = mix( vec3( 0.32, 0.27, 0.21 ), diffuseColor.rgb, core ); diffuseColor.a *= max( core, halo * 0.55 );` });
+    this.holes = new THREE.InstancedMesh(quad, hole, HOLES); this.holes.frustumCulled = false; this.holes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < HOLES; i++) this.holes.setMatrixAt(i, zero);
+
+    const brass = lit(new THREE.MeshStandardMaterial({ color: 0xd8a03c, metalness: 1, roughness: 0.28 }), "prop");
+    const shard = lit(new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.15, emissive: 0xff2350, emissiveIntensity: 5 }), "prop"), chip = lit(new THREE.MeshStandardMaterial({ color: 0xb59b7b, roughness: 1 }), "prop");
+    this.bitMeshes = [new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), brass, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), shard, BITS), new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.7, 0.8), chip, BITS)];
+    for (const m of this.bitMeshes) { m.frustumCulled = false; m.layers.enable(LAYER.dynShadow); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < BITS; i++) m.setMatrixAt(i, zero); }
+    for (let i = 0; i < BITS; i++) this.bits.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), life: 0, size: new THREE.Vector3(), kind: 0, tink: false });
+    this.group.add(pm, tm, this.holes, ...this.bitMeshes, this.flash);
+  }
+
+  emit(o: Partial<Omit<P, "color" | "pos" | "vel" | "life">> & { pos: THREE.Vector3; vel?: THREE.Vector3; color: number; life: number }) {
+    const p = this.ps[this.pi]!; this.pi = (this.pi + 1) % N;
+    p.pos.copy(o.pos); if (o.vel) p.vel.copy(o.vel); else p.vel.set(0, 0, 0);
+    p.life = p.max = o.life; p.size = o.size ?? 0.2; p.grow = o.grow ?? 0; p.color.set(o.color); p.alpha = o.alpha ?? 1; p.drag = o.drag ?? 1; p.grav = o.grav ?? 0; p.glow = o.glow ?? 0; p.stretch = o.stretch ?? 0; p.rot = Math.random() * 6.28;
+  }
+  private rv(s: number, out = new THREE.Vector3()) { return out.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * s); }
+
+  impact(p: THREE.Vector3, n: THREE.Vector3, kind: Impact, power: number) {
+    const [a, b] = DUST[kind];
+    for (let i = 0; i < 7 * power; i++) this.emit({ pos: p, vel: this.rv(0.9).addScaledVector(n, 1 + Math.random() * 3.4 * power), color: Math.random() < 0.6 ? a : b, life: 0.5 + Math.random() * 0.8, size: 0.12, grow: 1.1, alpha: 0.55, drag: 4, grav: 0.6 });
+    const sparks = kind === "metal" ? 14 : kind === "stone" || kind === "tile" ? 4 : 0;
+    for (let i = 0; i < sparks; i++) this.emit({ pos: p, vel: this.rv(3).addScaledVector(n, 3 + Math.random() * 6), color: 0xffb45e, life: 0.16 + Math.random() * 0.25, size: 0.014, glow: 9, drag: 1.5, grav: 12, stretch: 0.028 });
+    if (kind !== "cloth" && kind !== "metal") for (let i = 0; i < 3 * power; i++) this.bit(2, p, this.rv(1.4).addScaledVector(n, 2 + Math.random() * 3), new THREE.Vector3().setScalar(0.014 + Math.random() * 0.03), 2.5);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * 6));
+    if (kind !== "cloth") { this.holes.setMatrixAt(this.hi, m.compose(p.clone().addScaledVector(n, 0.006), q, new THREE.Vector3().setScalar(0.14 + 0.1 * power))); this.holes.instanceMatrix.needsUpdate = true; this.hi = (this.hi + 1) % HOLES; }
+  }
+  bit(kind: 0 | 1 | 2, p: THREE.Vector3, v: THREE.Vector3, size: THREE.Vector3, life: number) { const b = this.bits[this.bi]!; this.bi = (this.bi + 1) % BITS; b.pos.copy(p); b.vel.copy(v); b.size.copy(size); b.life = life; b.kind = kind; b.tink = kind === 0; b.q.random(); this.rv(14, b.w); }
+
+  headshot(p: THREE.Vector3, d: THREE.Vector3, hex: number) {
+    for (let i = 0; i < 26; i++) this.bit(1, p, this.rv(3.2).addScaledVector(d, 2 + Math.random() * 6).add(new THREE.Vector3(0, 2.4, 0)), new THREE.Vector3(0.02 + Math.random() * 0.03, 0.03, 0.008), 3);
+    for (let i = 0; i < 26; i++) this.emit({ pos: p, vel: this.rv(4).addScaledVector(d, 4 * Math.random()), color: hex, life: 0.2 + Math.random() * 0.4, size: 0.03, glow: 7, drag: 3, grav: 5, stretch: 0.02 });
+    for (let i = 0; i < 9; i++) this.emit({ pos: p, vel: this.rv(0.8).addScaledVector(d, 1 + Math.random() * 3.4), color: 0x4a2a30, life: 0.5 + Math.random() * 0.5, size: 0.16, grow: 1.3, alpha: 0.5, drag: 5 });
+    this.emit({ pos: p, color: hex, life: 0.11, size: 1.5, glow: 4, grow: 6 });
+  }
+  body(p: THREE.Vector3, d: THREE.Vector3) {
+    for (let i = 0; i < 9; i++) this.emit({ pos: p, vel: this.rv(1).addScaledVector(d, Math.random() * 3), color: i % 2 ? 0x5d4f47 : 0x4a2a30, life: 0.4 + Math.random() * 0.4, size: 0.1, grow: 1.1, alpha: 0.5, drag: 5 });
+  }
+  muzzle(p: THREE.Vector3, d: THREE.Vector3, k: number) {
+    for (let i = 0; i < 5; i++) this.emit({ pos: p.clone().addScaledVector(d, i * 0.07 * k), color: 0xffc070, life: 0.045 + Math.random() * 0.03, size: (0.34 - i * 0.05) * k, glow: 11 });
+    for (let i = 0; i < 9 * k; i++) this.emit({ pos: p, vel: this.rv(2).addScaledVector(d, 6 + Math.random() * 12), color: 0xffa040, life: 0.1 + Math.random() * 0.12, size: 0.01, glow: 9, stretch: 0.02, drag: 4 });
+    for (let i = 0; i < 6 * k; i++) this.emit({ pos: p, vel: this.rv(0.6).addScaledVector(d, 1 + Math.random() * 4), color: 0xcfc6ba, life: 0.7 + Math.random() * 0.7, size: 0.1, grow: 0.9, alpha: 0.2, drag: 4, grav: -0.4 });
+    this.flash.position.copy(p).addScaledVector(d, 0.15); this.flash.intensity = Math.max(this.flash.intensity, 26 * k);
+  }
+  puff(p: THREE.Vector3, color: number, n: number, spread: number, rise = 0.4) { for (let i = 0; i < n; i++) this.emit({ pos: p.clone().add(this.rv(0.15)), vel: this.rv(spread).add(new THREE.Vector3(0, rise, 0)), color, life: 0.4 + Math.random() * 0.5, size: 0.14, grow: 1, alpha: 0.32, drag: 4 }); }
+
+  /** glow: hot streak that dies in a blink. vapour: the slow trail a rifle round leaves. */
+  trail(a: THREE.Vector3, b: THREE.Vector3, hex: number, width: number, life: number, vapour: boolean, strength = 1) {
+    const i = this.ti; this.ti = (this.ti + 1) % TRAILS; a.toArray(this.ta, i * 3); b.toArray(this.tb, i * 3);
+    const c = new THREE.Color(hex).multiplyScalar(strength); this.tc.set([c.r, c.g, c.b, 1], i * 4); this.tt.set([width, vapour ? 1 : 0], i * 2); this.trailLife[i] = this.trailMax[i] = life;
+  }
+  private trailLife = new Float32Array(TRAILS); private trailMax = new Float32Array(TRAILS).fill(1);
+
+  update(dt: number) {
+    const { a } = this;
+    this.ps.forEach((p, i) => {
+      if (p.life <= 0) { a.col[i * 4 + 3] = 0; return; }
+      p.life -= dt; p.vel.multiplyScalar(Math.exp(-p.drag * dt)); p.vel.y -= p.grav * dt; p.pos.addScaledVector(p.vel, dt); p.size += p.grow * dt;
+      const t = Math.max(0, p.life / p.max);
+      a.pos.set([p.pos.x, p.pos.y, p.pos.z, p.size], i * 4); a.vel.set([p.vel.x, p.vel.y, p.vel.z, p.stretch], i * 4); a.col.set([p.color.r, p.color.g, p.color.b, Math.max(0.0001, p.alpha * (p.glow ? t : t * (2 - t)))], i * 4); a.misc.set([p.glow, p.rot], i * 2);
+      if (p.life <= 0) a.col[i * 4 + 3] = 0;
+    });
+    for (const n of ["iPos", "iVel", "iCol", "iMisc"]) (this.geo.attributes[n] as THREE.BufferAttribute).needsUpdate = true;
+    for (let i = 0; i < TRAILS; i++) { if (this.trailLife[i]! <= 0) { this.tc[i * 4 + 3] = 0; continue; } this.trailLife[i]! -= dt; const t = Math.max(0, this.trailLife[i]! / this.trailMax[i]!); this.tc[i * 4 + 3] = this.tt[i * 2 + 1]! > 0.5 ? t * 0.55 : t; if (this.tt[i * 2 + 1]! > 0.5) this.tt[i * 2] = this.tt[i * 2]! + dt * 0.05; }
+    for (const n of ["iA", "iB", "iC", "iT"]) (this.trails.attributes[n] as THREE.BufferAttribute).needsUpdate = true;
+    const m = new THREE.Matrix4(), dq = new THREE.Quaternion(), step = new THREE.Vector3(), zero = new THREE.Vector3();
+    this.bits.forEach((b, i) => {
+      for (let k = 0; k < 3; k++) if (k !== b.kind || b.life <= 0) this.bitMeshes[k]!.setMatrixAt(i, m.compose(b.pos, b.q, zero));
+      if (b.life <= 0) return;
+      b.life -= dt; b.vel.y -= 13 * dt; const L = b.vel.length() * dt;
+      if (L > 1e-4) { const h = this.world.cast(b.pos, step.copy(b.vel).normalize(), L + 0.02);
+        if (h) { b.pos.copy(h.point).addScaledVector(h.normal, 0.012); b.vel.addScaledVector(h.normal, -1.42 * b.vel.dot(h.normal)).multiplyScalar(0.58); b.w.multiplyScalar(0.5); if (b.tink) { b.tink = false; this.onTink(b.pos); } if (b.vel.lengthSq() < 0.08) { b.vel.set(0, 0, 0); b.w.set(0, 0, 0); } }
+        else b.pos.addScaledVector(b.vel, dt); }
+      const w = b.w.length(); if (w > 0.01) b.q.premultiply(dq.setFromAxisAngle(step.copy(b.w).divideScalar(w), w * dt));
+      this.bitMeshes[b.kind]!.setMatrixAt(i, m.compose(b.pos, b.q, step.copy(b.size).multiplyScalar(Math.min(1, b.life * 3))));
+    });
+    for (const k of this.bitMeshes) k.instanceMatrix.needsUpdate = true;
+    this.flash.intensity *= Math.exp(-34 * dt); if (this.flash.intensity < 0.02) this.flash.intensity = 0;
+  }
+}

@@ -1,0 +1,29 @@
+import * as THREE from "three";
+import type { Zone } from "./rig";
+
+export interface Hit { zone: Zone; point: THREE.Vector3; dir: THREE.Vector3; damage: number; from: Actor; weapon: string; distance: number; tags: ShotTags }
+export interface ShotTags { scoped: boolean; sinceScoped: number; airborne: boolean; sliding: boolean; walls: number; smoke: boolean; bodies: number }
+export const noTags = (): ShotTags => ({ scoped: true, sinceScoped: 9, airborne: false, sliding: false, walls: 0, smoke: false, bodies: 0 });
+
+/** Anyone who can shoot or be shot. */
+export interface Actor {
+  id: number; name: string; team: 0 | 1; alive: boolean; human: boolean;
+  pos: THREE.Vector3; vel: THREE.Vector3;
+  kills: number; deaths: number; heads: number;
+  head(out: THREE.Vector3): THREE.Vector3;
+  chest(out: THREE.Vector3): THREE.Vector3;
+  /** first body part a segment crosses, or null */
+  trace(a: THREE.Vector3, b: THREE.Vector3, slack: number): { zone: Zone; t: number; point: THREE.Vector3 } | null;
+  hurt(h: Hit): boolean;
+}
+
+const u = new THREE.Vector3(), v = new THREE.Vector3(), w = new THREE.Vector3();
+/** Closest approach between segments p0-p1 and q0-q1: distance and how far along the first it happens. */
+export function segSeg(p0: THREE.Vector3, p1: THREE.Vector3, q0: THREE.Vector3, q1: THREE.Vector3): [dist: number, t: number] {
+  u.subVectors(p1, p0); v.subVectors(q1, q0); w.subVectors(p0, q0);
+  const a = u.dot(u), b = u.dot(v), c = v.dot(v), d = u.dot(w), e = v.dot(w), D = a * c - b * b;
+  let s = D < 1e-9 ? 0 : THREE.MathUtils.clamp((b * e - c * d) / D, 0, 1);
+  let t = c < 1e-9 ? 0 : (b * s + e) / c;
+  if (t < 0) { t = 0; s = a < 1e-9 ? 0 : THREE.MathUtils.clamp(-d / a, 0, 1); } else if (t > 1) { t = 1; s = a < 1e-9 ? 0 : THREE.MathUtils.clamp((b - d) / a, 0, 1); }
+  return [w.addScaledVector(u, s).addScaledVector(v, -t).length(), s];
+}

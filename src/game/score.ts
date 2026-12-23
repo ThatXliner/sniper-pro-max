@@ -1,0 +1,37 @@
+import type { ShotTags } from "./actor";
+import type { Zone } from "./rig";
+
+export interface Award { text: string; points: number; big?: boolean }
+export interface KillInfo { zone: Zone; distance: number; tags: ShotTags; revenge: boolean; saved: boolean }
+
+const MULTI = ["", "", "Double kill", "Triple kill", "Multi kill", "Mega kill", "Ultra kill", "Ultra kill", "Monster kill", "Monster kill", "Go outside"];
+const RUNS: Record<number, string> = { 5: "On a roll", 10: "Unbothered", 15: "Untouchable", 20: "Local legend", 30: "They're filing a report" };
+export const MULTI_WINDOW = 4.5;
+
+/** The player's running tally: turns kills into named awards. */
+export class Score {
+  points = 0; kills = 0; deaths = 0; heads = 0; shots = 0; hits = 0; best = 0; run = 0; longest = 0; bestMulti = 0;
+  private chain = 0; private lastKill = -99;
+  shot() { this.shots++; }
+  hit() { this.hits++; }
+  died() { this.deaths++; this.run = 0; this.chain = 0; }
+  chainAt(now: number) { return now - this.lastKill < MULTI_WINDOW ? this.chain : 0; }
+  kill(k: KillInfo, now: number): { awards: Award[]; multi: { level: number; name: string } | null; run: string | null } {
+    this.chain = now - this.lastKill < MULTI_WINDOW ? this.chain + 1 : 1; this.lastKill = now;
+    this.kills++; this.run++; this.best = Math.max(this.best, this.run); this.longest = Math.max(this.longest, k.distance); this.bestMulti = Math.max(this.bestMulti, this.chain);
+    const a: Award[] = [], t = k.tags, add = (text: string, points: number, big = false) => a.push({ text, points, big });
+    if (k.zone === "head") { this.heads++; add("Headshot", 150, true); } else add("Kill", 100);
+    if (t.bodies > 0) add(t.bodies > 1 ? `Collateral ×${t.bodies + 1}` : "Collateral", 150);
+    if (!t.scoped) add("No scope", 100); else if (t.sinceScoped < 0.28) add("Quickscope", 50);
+    if (t.walls > 0) add("Through the wall", 75);
+    if (t.smoke) add("Through smoke", 75);
+    if (t.airborne) add("Mid-air", 75); else if (t.sliding) add("Sliding", 50);
+    if (k.distance > 45) add(`${Math.round(k.distance)} m`, Math.round(k.distance));
+    if (k.saved) add("Saved a teammate", 50);
+    if (k.revenge) add("Payback", 50);
+    this.points += a.reduce((s, x) => s + x.points, 0);
+    const name = MULTI[Math.min(this.chain, MULTI.length - 1)]!; if (name) this.points += this.chain * 50;
+    return { awards: a, multi: name ? { level: this.chain, name } : null, run: RUNS[this.run] ?? null };
+  }
+  get accuracy() { return this.shots ? Math.min(1, this.hits / this.shots) : 0; }
+}

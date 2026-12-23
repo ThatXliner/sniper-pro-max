@@ -1,0 +1,79 @@
+import * as THREE from "three";
+import type { Collision } from "../engine/world";
+
+const CELL = 0.5, HEAD = 1.75;
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
+
+/** Walkable cells sampled straight from the collision mesh, so maps need no hand-made navmesh. */
+export class Nav {
+  x: number[] = []; y: number[] = []; z: number[] = [];
+  private col = new Map<number, number[]>();
+  private links: Int32Array; private cost: Float32Array;
+  private g: Float32Array; private from: Int32Array; private stamp: Int32Array; private run = 0;
+  private nx: number;
+  constructor(private world: Collision, private min: THREE.Vector3, max: THREE.Vector3) {
+    this.nx = Math.ceil((max.x - min.x) / CELL) + 2;
+    const nz = Math.ceil((max.z - min.z) / CELL), down = new THREE.Vector3(0, -1, 0), up = new THREE.Vector3(0, 1, 0), o = new THREE.Vector3(), d = new THREE.Vector3();
+    const ring = Array.from({ length: 8 }, (_, i) => new THREE.Vector3(Math.cos((i * Math.PI) / 4), 0, Math.sin((i * Math.PI) / 4)));
+    for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < this.nx - 2; ix++) {
+      const px = min.x + (ix + 0.5) * CELL, pz = min.z + (iz + 0.5) * CELL;
+      let top = max.y - 0.5;
+      for (let layer = 0; layer < 10; layer++) {
+        o.set(px, top, pz);
+        const h = world.cast(o, down, top + 1); if (!h) break;
+        top = h.point.y - 0.05;
+        if (h.normal.y < 0.7 || h.point.y > 6) continue;
+        o.set(px, h.point.y + 0.05, pz); if (world.cast(o, up, HEAD)) continue;
+        let ok = true;
+        for (const lift of [0.45, 1.2]) { o.set(px, h.point.y + lift, pz); for (const r of ring) if (world.cast(o, d.copy(r), 0.34)) { ok = false; break; } if (!ok) break; }
+        if (!ok) continue;
+        const i = this.x.length; this.x.push(px); this.y.push(h.point.y); this.z.push(pz);
+        const k = iz * this.nx + ix, c = this.col.get(k); if (c) c.push(i); else this.col.set(k, [i]);
+      }
+    }
+    const n = this.x.length; this.links = new Int32Array(n * 8).fill(-1); this.cost = new Float32Array(n);
+    this.col.forEach((cells, k) => { const ix = k % this.nx, iz = Math.floor(k / this.nx);
+      for (const i of cells) { let open = 0; DIRS.forEach(([dx, dz], di) => { for (const j of this.col.get((iz + dz) * this.nx + ix + dx) ?? []) if (Math.abs(this.y[j]! - this.y[i]!) < 0.42 * Math.hypot(dx, dz)) { this.links[i * 8 + di] = j; open++; break; } }); this.cost[i] = open < 8 ? 1.7 : 1; } });
+    // only keep the network that is reachable from the biggest region
+    const seen = new Int32Array(n).fill(-1); let best = -1, bestN = 0, id = 0;
+    for (let s = 0; s < n; s++) { if (seen[s]! >= 0) continue; const q = [s]; seen[s] = id; let c = 0; while (q.length) { const i = q.pop()!; c++; for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j >= 0 && seen[j]! < 0) { seen[j] = id; q.push(j); } } } if (c > bestN) { bestN = c; best = id; } id++; }
+    this.region = seen; this.main = best;
+    this.g = new Float32Array(n); this.from = new Int32Array(n); this.stamp = new Int32Array(n);
+  }
+  private region: Int32Array; private main: number;
+  get size() { return this.x.length; }
+
+  nearest(p: THREE.Vector3, reach = 5): number {
+    const cx = Math.floor((p.x - this.min.x) / CELL), cz = Math.floor((p.z - this.min.z) / CELL); let best = -1, bd = Infinity;
+    for (let r = 0; r <= reach; r++) {
+      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        for (const i of this.col.get((cz + dz) * this.nx + cx + dx) ?? []) { if (this.region[i] !== this.main) continue; const d = (this.x[i]! - p.x) ** 2 + (this.z[i]! - p.z) ** 2 + ((this.y[i]! - p.y) * 2.5) ** 2; if (d < bd) { bd = d; best = i; } } }
+      if (best >= 0 && bd < 1.5) break;
+    }
+    return best;
+  }
+
+  path(a: THREE.Vector3, b: THREE.Vector3): THREE.Vector3[] | null {
+    const s = this.nearest(a), t = this.nearest(b); if (s < 0 || t < 0) return null;
+    const run = ++this.run, heap: [number, number][] = [], H = (i: number) => Math.hypot(this.x[i]! - this.x[t]!, this.z[i]! - this.z[t]!, (this.y[i]! - this.y[t]!) * 1.5);
+    const push = (f: number, i: number) => { let c = heap.length; heap.push([f, i]); while (c > 0) { const p = (c - 1) >> 1; if (heap[p]![0] <= f) break; heap[c] = heap[p]!; c = p; } heap[c] = [f, i]; };
+    const pop = () => { const r = heap[0]!, l = heap.pop()!; if (heap.length) { let c = 0; for (;;) { let k = c * 2 + 1; if (k >= heap.length) break; if (k + 1 < heap.length && heap[k + 1]![0] < heap[k]![0]) k++; if (heap[k]![0] >= l[0]) break; heap[c] = heap[k]!; c = k; } heap[c] = l; } return r; };
+    this.g[s] = 0; this.from[s] = -1; this.stamp[s] = run; push(H(s), s);
+    let found = false, guard = 0;
+    while (heap.length && guard++ < 60000) {
+      const [f, i] = pop(); if (i === t) { found = true; break; } if (f > this.g[i]! + H(i) + 0.01) continue;
+      for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j < 0) continue; const ng = this.g[i]! + (di < 4 ? CELL : CELL * 1.414) * this.cost[j]!; if (this.stamp[j] !== run || ng < this.g[j]! - 1e-4) { this.stamp[j] = run; this.g[j] = ng; this.from[j] = i; push(ng + H(j), j); } }
+    }
+    if (!found) return null;
+    const raw: number[] = []; for (let i = t; i >= 0; i = this.from[i]!) raw.push(i); raw.reverse();
+    const out: THREE.Vector3[] = []; let k = 0;
+    while (k < raw.length - 1) { let far = k + 1; for (let m = Math.min(raw.length - 1, k + 16); m > k + 1; m -= 2) if (this.straight(raw[k]!, raw[m]!)) { far = m; break; } k = far; const i = raw[k]!; out.push(new THREE.Vector3(this.x[i]!, this.y[i]!, this.z[i]!)); }
+    return out;
+  }
+  private straight(a: number, b: number) {
+    const dx = this.x[b]! - this.x[a]!, dz = this.z[b]! - this.z[a]!, n = Math.ceil(Math.hypot(dx, dz) / 0.22); let y = this.y[a]!;
+    for (let s = 1; s <= n; s++) { const px = this.x[a]! + (dx * s) / n, pz = this.z[a]! + (dz * s) / n; const c = this.col.get(Math.floor((pz - this.min.z) / CELL) * this.nx + Math.floor((px - this.min.x) / CELL)); const hit = c?.find((i) => Math.abs(this.y[i]! - y) < 0.4); if (hit === undefined) return false; y = this.y[hit]!; }
+    return Math.abs(y - this.y[b]!) < 0.4;
+  }
+  floor(p: THREE.Vector3): number | null { const h = this.world.cast(new THREE.Vector3(p.x, p.y + 0.6, p.z), new THREE.Vector3(0, -1, 0), 1.6); return h ? h.point.y : null; }
+}
