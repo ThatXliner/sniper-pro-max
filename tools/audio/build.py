@@ -91,20 +91,20 @@ for i in range(3):
     # a dry crack with nothing under 500 Hz, so the gun keeps the low end and this cuts through over it
     out(f"head{i + 1}", wet(mix(.3, (t(flt(pitch(crack[i], 1.15), 700), .11), 0, 1.3), (pk(noise(.012, 2500, 12000)), 0, .75), (t(flt(pitch(anvil, .72 + .03 * i), 1500), .09), .004, .8), (t(flt(wetc[i], 500, 8000), .16), .016, .8)), room, .05), -12, o=.03)
     out(f"body{i + 1}", wet(mix(.4, (drive(sub(190, 58, .18, .055), 2.2), 0, .95), (t(flt(ht[i], None, 3200), .16), 0, .8), (t(flt(wetc[i], 250, 3600), .16), .012, .4), (pk(noise(.008, 1200, 6000)), 0, .3)), room, .1), -11.5)
-# The answer to a hit, in three steps close together: a click, a crunch 30 ms behind it, then for a headshot one high note that swells out of the crunch and rings on.
-# The ping is one struck piece of metal, slowed until its three loudest tones sit on D, A and F sharp, so a chain of kills climbs in tune.
+# The answer to a hit. All of it is recordings and plain tones: hiss in here comes out as static over the gun.
+# A body kill is low and blunt with nothing ringing. A headshot is a bright snap, then one high note that swells out of it and rings on. They share only the click.
 def hold(x, h, t): T = np.arange(len(x)) / SR; return x * np.where(T < h, 1, np.exp(-(T - h) / t))[:, None]
 def swell(f, L, rise, t): T = np.arange(int(L * SR)) / SR; return (np.sin(2 * np.pi * f * T) * np.where(T < rise, np.minimum(T / rise, 1) ** 2.2, np.exp(-(T - rise) / t)))[:, None].repeat(2, 1)
-hiss = lambda L, lo, hi, h, t: pk(hold(noise(L, lo, hi), h, t))
-grit = lambda lo, mid, h, t: [(hiss(.3, lo, mid, h, t), 0, .9), (hiss(.3, mid, 9500, h * .9, t), 0, 1.0), (pk(flt(crack[1], 300, 9000))[:int(.14 * SR)], 0, .8), (pk(flt(wetc[0], 300, 7000))[:int(.14 * SR)], .02, .85)]
 glitter = lambda at, g: [(swell(f, .12, .004, .025), at + a + k * .19, g * .5 ** k) for k in range(3) for f, a in ((10548, 0), (9397, .04))]
-click = drive(pk(mix(.02, (hiss(.014, 250, 1500, .008, .002), 0, .9), (hiss(.014, 2500, 16000, .008, .002), 0, .7), (t(flt(pitch(anvil, .72), 500), .014), 0, .6))), 3)
+bite = lambda x, d, *band: pk(drive(t(flt(x, *band), d), 3))  # squashed, so a recording's one sharp peak doesn't hide the rest of it
+click = drive(pk(mix(.02, (t(flt(pitch(anvil, .72), 400), .014), 0, 1), (t(flt(crack[1], 1500), .012), 0, .8), (t(pitch(ht[1], 1.6), .012), 0, .7))), 2.5)
+# The ping is one struck piece of metal, slowed until its three loudest tones sit on D, A and F sharp, so a chain of headshots climbs in tune.
 K = 2349.3 / 6360
 out("mark", click, -17, i=.0002, o=.002)
-out("kill", wet(mix(1, (click, 0, .9), (drive(sub(95, 34, .32, .07), 1.8), .04, .5), (pk(mix(.3, *grit(200, 2400, .07, .025))), .045, 1.0), (swell(1975.5, .9, .14, .1), .1, .014), (swell(3729.3, .9, .16, .12), .1, .014), *glitter(.2, .03)), room, .04), -12.5, o=.1)
+out("kill", wet(mix(.7, (click, 0, .5), (bite(pitch(ht[1], .85), .2, 120, 1500), .03, 1.0), (bite(pitch(ht[2], .7), .16, 150, 1100), .055, .7), (bite(pitch(wetc[0], .55), .16, 250, 1800), .04, .45), (drive(sub(230, 85, .2, .05), 2), .03, .6)), room, .06), -14, o=.08)
 # "crunch" and "ding" are one headshot in two files, because only the note climbs with a streak
-out("crunch", wet(mix(.4, (click, 0, 1.1), (pk(mix(.3, *grit(300, 2600, .095, .023), (sub(120, 52, .05, .015), 0, .6))), .03, 1.15)), room, .03), -13.5)
-out("ding", wet(mix(1, (pk(hold(flt(pitch(ping, K), 700)[:int(.6 * SR)], .08, .04)), .03, .12), (swell(2349.3, .9, .15, .085), .03, .3), (swell(2960, .4, .09, .03), .03, .14), (swell(4434.9, .4, .08, .04), .03, .12), (swell(3729.3, .9, .16, .12), .03, .018), *glitter(.255, .04)), room, .03), -14.5, o=.1)
+out("crunch", wet(mix(.4, (click, 0, 1.0), (bite(pitch(crack[1], .8), .13, 900), .03, .8), (bite(pitch(crack[0], .7), .11, 1200), .05, .5), (bite(wetc[1], .12, 1500), .035, .45)), room, .03), -13.5)
+out("ding", wet(mix(1.1, (pk(hold(flt(pitch(ping, K), 700)[:int(.6 * SR)], .06, .05)), .03, .3), (swell(2349.3, 1, .07, .13), .03, .55), (swell(2960, .5, .05, .05), .03, .2), (swell(4434.9, .6, .05, .08), .03, .2), *glitter(.255, .04)), room, .03), -11.5, o=.1)
 out("tick", mix(.16, (t(flt(pitch(anvil, .72), 1500), .1), 0, .75), (pk(noise(.004, 3000, 12000)), 0, .4)), -17)
 NOTE = lambda s: 293.66 * 2 ** (s / 12)
 CH = {"multi2": (0, 7, 12), "multi3": (3, 10, 15), "multi4": (5, 12, 17, 20), "multi5": (7, 14, 19, 22), "multi6": (10, 17, 22, 26, 29)}
