@@ -137,6 +137,8 @@ const DEFAULTS: Settings = {
 };
 /** Radians turned per mouse count at sensitivity 1. */
 export const TURN = 0.0022;
+/** Slowest and fastest mouse sensitivity. The fastest turns you right round in 95 counts. */
+export const SENS = { min: 0.02, max: 30 };
 const KEY = "sniper-pro-max";
 /** What the rifles were called before they were modelled on real ones, so saved picks and tuning carry over. */
 const RENAMED: Record<string, string> = { longhaul: "intervention", skipjack: "scout", redwood: "mosin", metronome: "dragunov", doorstop: "barrett" };

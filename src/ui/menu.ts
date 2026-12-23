@@ -1,6 +1,6 @@
 import { ACTIONS, bind, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
-import { DIFFICULTY, KNIVES, NADES, holdover, picture, rifleOf, TURN, saveSettings, type Settings } from "../game/config";
+import { DIFFICULTY, KNIVES, NADES, holdover, picture, rifleOf, SENS, TURN, saveSettings, type Settings } from "../game/config";
 import type { Game, Phase, Result } from "../game/game";
 import { MAPS } from "../world/build";
 import { CharacterScreen, powerIcon } from "./character";
@@ -94,7 +94,7 @@ export class Menu {
   }
   private settings() {
     const s = this.s, g = this.game, d = h("section", "sheet", "<h2>Settings</h2>"), vol = () => g.audio.setVolume(s.volume, s.music), pct = (v: number) => `${Math.round(v * 100)}%`;
-    d.append(this.slider("Mouse sensitivity", s.sens, 0.02, 4, 0.01, (v) => (s.sens = v), (v) => `${v.toFixed(2)}, ${((TURN * v * 180) / Math.PI).toFixed(3)}° per count`), this.matchTurn(), this.slider("Speed while aiming", s.scopeSens, 0.1, 2, 0.02, (v) => (s.scopeSens = v), pct), this.slider("Field of view", s.view, 60, 110, 1, (v) => (s.view = v), (v) => `${v}°`), this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.slider("Camera shake", s.shake, 0, 1.5, 0.05, (v) => (s.shake = v), pct),
+    d.append(this.slider("Mouse sensitivity", Math.log(s.sens), Math.log(SENS.min), Math.log(SENS.max), 0.005, (v) => (s.sens = +Math.exp(v).toPrecision(3)), (v) => `${Math.exp(v).toFixed(2)}, ${((TURN * Math.exp(v) * 180) / Math.PI).toFixed(3)}° per count`), this.matchTurn(), this.slider("Speed while aiming", s.scopeSens, 0.1, 2, 0.02, (v) => (s.scopeSens = v), pct), this.slider("Field of view", s.view, 60, 110, 1, (v) => (s.view = v), (v) => `${v}°`), this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.slider("Camera shake", s.shake, 0, 1.5, 0.05, (v) => (s.shake = v), pct),
       this.choice("Graphics", [{ v: "high", label: "High", note: "Everything on." }, { v: "medium", label: "Medium", note: "Slightly softer picture, thinner haze." }, { v: "low", label: "Low", note: "For laptops on battery." }], s.quality, (v) => { s.quality = v; g.pipe.setQuality(v); if (g.world) g.pipe.shadows.renderStatic(g.scene, g.world.bounds); }),
       this.toggle("Mark enemies I can see", s.markers, (v) => (s.markers = v)), this.toggle("Centre dot when not scoped", s.dot, (v) => (s.dot = v)), this.toggle("Stamina for hard sprints, slides and dives", s.stamina, (v) => (s.stamina = v)), this.toggle("Right click toggles the scope", s.toggleAds, (v) => (s.toggleAds = v)), this.toggle("Raw mouse, ignoring the system pointer speed", s.rawMouse, (v) => { s.rawMouse = v; g.input.raw = v; }), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)));
     return d;
@@ -104,7 +104,7 @@ export class Menu {
     const d = h("div", "match", "<p>To match Phantom Forces, find how far you slide the mouse there for one full turn. Then press this, slide it that far and click.</p>"), b = h("button", "link", "Match my turn") as HTMLButtonElement; b.type = "button";
     b.onclick = async () => {
       this.click(); b.textContent = "Slide sideways, then click"; const n = await this.game.input.measure(b);
-      if (n !== null && n >= 100) { this.s.sens = Math.min(4, Math.max(0.02, (Math.PI * 2) / (n * TURN))); this.save(); this.render(); } else b.textContent = n === null ? "Match my turn" : "Too short. Try again";
+      if (n !== null && n >= 100) { this.s.sens = Math.min(SENS.max, Math.max(SENS.min, (Math.PI * 2) / (n * TURN))); this.save(); this.render(); } else b.textContent = n === null ? "Match my turn" : "Too short. Try again";
     }; d.append(b); return d;
   }
   private controls() {
