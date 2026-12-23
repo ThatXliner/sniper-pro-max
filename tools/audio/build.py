@@ -156,6 +156,17 @@ def raw(name, x, lufs, br):
 raw("amb_souk", bed("souk", 28, .5, 2600, 9, 3), -30, 80)
 hum = sum(np.sin(2 * np.pi * f * np.arange(28 * SR) / SR + p) * a for f, a, p in ((50, .5, 0), (100, .3, 1), (150, .12, 2), (299.9, .04, 0)))[:, None].repeat(2, 1); raw("amb_annex", bed("annex", 28, .25, 700, 5, 8) + hum * .05, -31, 80)
 for n, f in (("music_souk", "Ibn Al-Noor"), ("music_menu", "Desert City"), ("music_annex", "Mesmerize")): raw(n, fade(load(SRC + f"music/{f}.mp3"), .02, 2), -20, 96)
+# Blue Hour: evening traffic, crickets on the roofs and a church bell a long way off
+def dusk(L=28):
+    r = np.random.default_rng(21); n = int(L * SR); T = np.arange(n) / SR; x = bed("rooftops", L, .3, 1200, 5, 21)
+    f = np.fft.rfftfreq(n, 1 / SR); hum = np.fft.irfft(np.fft.rfft(r.normal(size=(n, 2)), axis=0) * (np.exp(-((f - 90) / 70) ** 2))[:, None], n, axis=0); x += pk(hum) * .16 * (.75 + .25 * np.sin(2 * np.pi * 2 * T / L))[:, None]
+    for hz, rate, pan, a, ph in ((4310, 2.5, .25, .013, 0), (4680, 3.25, .8, .009, .3), (3970, 1.75, .55, .007, .6)):
+        chirp = (np.sin(np.pi * np.clip(((T * rate + ph) % 1) / .34, 0, 1)) ** 2) * (.5 + .5 * np.sin(2 * np.pi * 34 * T)) * (.6 + .4 * np.sin(2 * np.pi * (1 + int(ph * 5)) * T / L + ph * 9)); x += (np.sin(2 * np.pi * hz * T) * chirp * a)[:, None] * np.array([1 - pan, pan]) * 2
+    b = flt(wet(bell(311, 5, 1.6, ((1, 1), (2.0, .45), (2.4, .4), (3.0, .2), (.5, .5))), FAR, .8, .25), None, 1400)
+    for at in (9.0, 11.6): i = int(at * SR); x[i:i + len(b)] += pk(b)[:n - i] * .05
+    return x
+raw("amb_rooftops", dusk(), -30, 80); raw("music_rooftops", fade(load(SRC + "music/Bossa Antigua.mp3"), .02, 2), -20, 96)
+
 
 # knives, grenades and the suppressor. Added last so the noise every earlier cue is built from stays the same.
 GEAR = SRC + "gear/"; T2 = lambda L: np.arange(int(L * SR)) / SR

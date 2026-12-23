@@ -7,6 +7,7 @@ Kevin MacLeod (https://incompetech.com), [CC BY 4.0](https://creativecommons.org
 - "Ibn Al-Noor": Saffron Row
 - "Mesmerize": Night Shift
 - "Beauty Flow": White Noon
+- "Bossa Antigua": Blue Hour
 
 ## Sound, all CC0
 - [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library): every gunshot
