@@ -80,14 +80,26 @@ br = load(SRC + "foley/brass.mp3")
 for i, t in enumerate((.05, 2.32, 4.08, 7.61, 9.93)): out(f"brass{i + 1}", flt(pk(S(br, t, .75)), 900), -28, 64)
 
 # hits: the reason the game exists
-gl = [load(f"{BFH}bfh1_glass_breaking_0{i}.ogg") for i in (1, 3, 5)]; mt = [load(f"{BFH}bfh1_metal_hit_0{i}.ogg") for i in (1, 3, 4)]; ht = [load(f"{BFH}bfh1_hit_{i}.ogg") for i in ("03", "07", "11")]
+# Freesound recordings, all CC0, fetched the first time they're needed
+HITS = {"ping": "219/219024_4056007", "anvil": "270/270589_3094998", "celery": "574/574752_6970469", "pineapple": "385/385963_4705955", "neck": "144/144159_394245"}
+def rec(n):
+    p = f"{SRC}hits/{n}.mp3"; os.makedirs(SRC + "hits", exist_ok=True)
+    if not os.path.exists(p): subprocess.run(["curl", "-sfA", "asset-fetch", "-o", p, f"https://cdn.freesound.org/previews/{HITS[n]}-hq.mp3"], check=True)
+    return load(p)
+def frm(x, th=.25): """drops the quiet before the hit""" ; e = np.abs(x).max(1); return x[max(0, int(np.argmax(e > th * e.max())) - 48):]
+ht = [load(f"{BFH}bfh1_hit_{i}.ogg") for i in ("03", "07", "11")]; anvil, ping, celery = frm(rec("anvil")), frm(rec("ping")), rec("celery")
+crack = [frm(S(celery, a, .22)) for a in (.58, 1.2, 3.88)]; wetc = [frm(rec("pineapple")), frm(S(rec("neck"), .24, .3)), frm(pitch(rec("pineapple"), 1.18))]
+t = lambda x, d: pk(x[:int(d * SR)]) * decay(min(len(x), int(d * SR)), d * .4)
 for i in range(3):
-    t = lambda x, d: pk(x[:int(d * SR)]) * decay(min(len(x), int(d * SR)), d * .4)
-    out(f"head{i + 1}", wet(mix(.8, (drive(sub(330, 95, .16, .04), 2), 0, .85), (t(flt(pitch(mt[i], 1.25), 700), .4), .0, .75), (pk(noise(.012, 2500, 12000)), 0, .5), (t(flt(pitch(gl[i], 1.15), 1800), .5), .018, .42), (t(ht[i], .12), 0, .5)), room, .18), -9.5)
-    out(f"body{i + 1}", wet(mix(.35, (drive(sub(190, 70, .14, .045), 2), 0, .8), (t(flt(ht[i], None, 3200), .16), 0, .8), (pk(noise(.01, 1200, 6000)), 0, .3)), room, .1), -13)
-out("ding", mix(.7, (bell(1174.66, .7, .26), 0, .7), (bell(2349.3, .5, .12), 0, .25), (pk(noise(.004, 4000, 14000)), 0, .2)), -19)
-out("tick", mix(.12, (bell(1900, .12, .03, ((1, 1), (2.4, .4))), 0, .8), (pk(noise(.004, 3000, 12000)), 0, .4)), -21)
-out("kill", mix(.42, (bell(587.33, .42, .13, ((1, 1), (2, .5), (3, .2))), 0, .55), (bell(880, .36, .12, ((1, 1), (2, .4))), .055, .55), (sub(120, 60, .2, .07), 0, .5)), -19)
+    # one instant: a helmet's clink, a snap, then a wet crunch just behind it, over a short punch
+    out(f"head{i + 1}", wet(mix(.7, (t(flt(pitch(anvil, .6 + .03 * i), 900), .3), 0, 1.1), (t(flt(pitch(crack[i], 1.15), 900), .12), 0, 1.3), (pk(noise(.007, 2500, 12000)), 0, .7), (drive(sub(280, 74, .16, .04), 2.4), 0, .6), (t(ht[i], .12), 0, .55), (t(flt(wetc[i], 350, 7500), .26), .028, 1.1)), room, .16), -10)
+    out(f"body{i + 1}", wet(mix(.4, (drive(sub(190, 58, .18, .055), 2.2), 0, .95), (t(flt(ht[i], None, 3200), .16), 0, .8), (t(flt(wetc[i], 250, 3600), .16), .012, .4), (pk(noise(.008, 1200, 6000)), 0, .3)), room, .1), -11.5)
+# The answer to a kill. The ping is one struck piece of metal, slowed until its three loudest tones sit on D, A and F sharp, so a chain of kills climbs in tune.
+tone = lambda k, d: (lambda x: pk(x) * decay(len(x), d))(pitch(ping, k)[:int(1.1 * SR)]); K = 2349.3 / 6360
+thock = lambda g: [(drive(sub(150, 48, .26, .075), 2.4), 0, g), (t(flt(pitch(ht[1], .8), 60, 1800), .1), 0, g * .5)]
+out("ding", wet(mix(1.1, (tone(K, .34), 0, 1.25), (bell(1174.66, .9, .24, ((1, 1), (2, .4))), 0, .3), (bell(587.33, .6, .16), 0, .16), (pk(noise(.004, 4000, 14000)), 0, .25), *thock(.4)), STREET, .16), -12.5, o=.3)
+out("kill", wet(mix(.9, (flt(tone(K, .17), None, 4200), 0, .75), (bell(587.33, .6, .15, ((1, 1), (2, .5), (3, .15))), 0, .42), (pk(noise(.004, 2500, 9000)), 0, .2), *thock(.55)), STREET, .12), -12.5, o=.25)
+out("tick", mix(.16, (t(flt(pitch(anvil, .72), 1500), .1), 0, .75), (pk(noise(.004, 3000, 12000)), 0, .4)), -17)
 NOTE = lambda s: 293.66 * 2 ** (s / 12)
 CH = {"multi2": (0, 7, 12), "multi3": (3, 10, 15), "multi4": (5, 12, 17, 20), "multi5": (7, 14, 19, 22), "multi6": (10, 17, 22, 26, 29)}
 for j, (n, ch) in enumerate(CH.items()):

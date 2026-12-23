@@ -10,7 +10,7 @@ Kevin MacLeod (https://incompetech.com), [CC BY 4.0](https://creativecommons.org
 ## Sound, all CC0
 - [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library): every gunshot
 - OpenGameArt packs: 75 CC0 breaking/falling/hit SFX, Equipment clicks II and III, Fantozzi's footsteps, Glass break, Gun reload sounds, Swishes sound pack, Wind whoosh loop, Kenney's Interface sounds
-- Freesound: Wdomino (517118 and siblings, footsteps), Eipeiknip (210102, brass on concrete), GryffDavid (318964, shell casings), Shamewap (389681, cloth), qubodup (67469, M67 grenade), FxKid2 (367622, debris), SypherZent (420674, cut), minituffy (385966, stab), Harrisando (466216, unsheathing)
+- Freesound: Wdomino (517118 and siblings, footsteps), Eipeiknip (210102, brass on concrete), GryffDavid (318964, shell casings), Shamewap (389681, cloth), qubodup (67469, M67 grenade), FxKid2 (367622, debris), SypherZent (420674, cut), minituffy (385966, stab), Harrisando (466216, unsheathing), JarredGibb (219024, the ping when you get a kill), michorvath (270589, anvil), ericnorcross81 (574752, celery), minituffy (385963, pineapple), cinevid (144159, neck crack)
 
 ## Textures, props, skies, and the bolt-action rifle and pistol scans
 [Poly Haven](https://polyhaven.com), CC0. The full list is in `tools/fetch-assets.ts`.
