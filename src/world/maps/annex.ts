@@ -191,6 +191,7 @@ function build(k: Kit) {
   corridor(k); rooms(k, "w"); rooms(k, "e"); roof(k); station(k); yard(k);
   k.clip(-28, 26, 12, 13, -45, 45); k.clip(25.2, 28, 0, 13, -45, 45); k.clip(-13, 26, 6, 13, 43.4, 46); k.clip(-13, 26, 6, 13, -46, -43.4);
   for (const s of [-1, 1]) k.clip(-13, -12, HALL, 13, Math.min(s * 40, s * 45), Math.max(s * 40, s * 45));
+  k.clip(-31, -26.9, HALL, 13, -45, 45); for (const s of [-1, 1]) k.clip(-31, -12, HALL, 13, Math.min(s * 39.9, s * 45), Math.max(s * 39.9, s * 45)); // station roof
   for (const s of [-1, 1]) { k.wall("concrete", "z", -12.15, Math.min(s * 40, s * 44), Math.max(s * 40, s * 44), 0, HALL, T); }
 }
 
