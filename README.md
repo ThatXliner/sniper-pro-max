@@ -13,13 +13,14 @@ Use Chrome or another browser with WebGL 2.
 
 | You want to change | Edit |
 | --- | --- |
-| Rifle stats, bot difficulty, workshop sliders | `src/game/config.ts` |
+| Rifles, attachments, knives, grenades, bot difficulty, tuning sliders | `src/game/config.ts` |
 | Movement feel | `src/game/player.ts` |
 | Bot behaviour | `src/game/bots.ts` |
 | Kill names and points | `src/game/score.ts` |
 | Maps | `src/world/maps/`, then list the map in `src/world/build.ts` |
 | Materials | `src/world/surfaces.ts` |
-| Rifle and soldier models | `tools/blender/models.py` |
+| Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures |
+| Loadout screen | `src/ui/loadout.ts` |
 | Sounds | `tools/audio/build.py` |
 
 ## After changing a map
