@@ -1,0 +1,69 @@
+import albedo from "./albedo.json";
+
+export type Impact = "stone" | "wood" | "metal" | "cloth" | "sand" | "tile";
+
+export interface Surface {
+  /** texture set in public/tex */
+  tex: keyof typeof albedo;
+  /** metres covered by one texture repeat */
+  tile: number;
+  tint?: number;
+  /** brightens a scan that is darker than the material should be */
+  gain?: number;
+  rough?: number;
+  impact: Impact;
+  /** metres of this material one unit of bullet power can cross */
+  soft: number;
+  emissive?: number;
+  glow?: number;
+  doubleSide?: boolean;
+  /** outdoor walls collect dust near the ground */
+  grime?: boolean;
+}
+
+const def = <T extends Record<string, Surface>>(t: T) => t;
+
+export const SURFACES = def({
+  plaster: { tex: "plaster", tile: 2.6, tint: 0xe6f0ff, gain: 1.65, impact: "stone", soft: 0.12, grime: true },
+  clay: { tex: "plaster", tile: 3.1, tint: 0xf0ecea, gain: 1.35, impact: "stone", soft: 0.12, grime: true },
+  ochre: { tex: "ochre", tile: 2.4, tint: 0xf4f0ff, gain: 2.0, impact: "stone", soft: 0.12, grime: true },
+  blue: { tex: "blue", tile: 2.2, tint: 0xfff6f0, gain: 1.3, impact: "stone", soft: 0.12, grime: true },
+  sandstone: { tex: "sandstone", tile: 2.0, tint: 0xf4f6ff, gain: 1.25, impact: "stone", soft: 0.1, grime: true },
+  blocks: { tex: "blocks", tile: 3.0, tint: 0xfff2e8, gain: 1.7, impact: "stone", soft: 0.1, grime: true },
+  cobble: { tex: "cobble", tile: 2.4, tint: 0xfff0dc, gain: 1.15, impact: "stone", soft: 0.05 },
+  gravel: { tex: "gravel", tile: 2.5, tint: 0xe0ecff, gain: 1.4, impact: "sand", soft: 0.05 },
+  wood: { tex: "wood", tile: 1.6, gain: 1.9, impact: "wood", soft: 0.5 },
+  woodLight: { tex: "woodLight", tile: 1.6, tint: 0xf0f4ff, gain: 1.5, impact: "wood", soft: 0.5 },
+  shutter: { tex: "shutter", tile: 1.8, impact: "metal", soft: 0.2 },
+  corrugated: { tex: "corrugated", tile: 1.6, gain: 2.4, impact: "metal", soft: 0.3 },
+  roof: { tex: "roof", tile: 1.8, impact: "tile", soft: 0.2 },
+  floorTile: { tex: "floorTile", tile: 1.8, impact: "tile", soft: 0.1 },
+  cloth: { tex: "cloth", tile: 0.7, impact: "cloth", soft: 5, doubleSide: true },
+  concrete: { tex: "concrete", tile: 3.2, tint: 0xe2ecff, gain: 1.25, impact: "stone", soft: 0.1 },
+  slab: { tex: "slab", tile: 3.0, gain: 1.35, rough: 0.5, impact: "stone", soft: 0.1 },
+  whiteTile: { tex: "whiteTile", tile: 1.5, impact: "tile", soft: 0.12 },
+  panel: { tex: "panel", tile: 2.4, gain: 1.6, impact: "metal", soft: 0.2 },
+  enamel: { tex: "concrete", tile: 7, tint: 0xfffaf0, gain: 2.34, rough: 0.5, impact: "metal", soft: 0.2 },
+  tread: { tex: "tread", tile: 1.0, tint: 0xd8e2f0, impact: "metal", soft: 0.2 },
+  rubber: { tex: "rubber", tile: 2.0, gain: 2.6, impact: "tile", soft: 0.2 },
+  granite: { tex: "granite", tile: 2.4, rough: 0.6, impact: "tile", soft: 0.1 },
+  profile: { tex: "profile", tile: 1.6, gain: 1.9, impact: "metal", soft: 0.3 },
+  lampWarm: { tex: "plaster", tile: 1, impact: "metal", soft: 1, emissive: 0xffb469, glow: 9 },
+  lampCool: { tex: "plaster", tile: 1, impact: "metal", soft: 1, emissive: 0xcfe6ff, glow: 7 },
+  lampTeal: { tex: "plaster", tile: 1, impact: "metal", soft: 1, emissive: 0x3fe0d0, glow: 5 },
+  lampAmber: { tex: "plaster", tile: 1, impact: "metal", soft: 1, emissive: 0xff9a3c, glow: 6 },
+});
+
+export type SurfaceId = keyof typeof SURFACES;
+export const SURFACE_IDS = Object.keys(SURFACES) as SurfaceId[];
+export const surfaceOf = (id: SurfaceId): Surface => SURFACES[id];
+
+const lin = (c: number) => ((c / 255) <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+export const hexLinear = (h: number): [number, number, number] => [lin((h >> 16) & 255), lin((h >> 8) & 255), lin(h & 255)];
+export const surfaceAlbedo = (id: SurfaceId): [number, number, number] => {
+  const s = surfaceOf(id);
+  const a = albedo[s.tex] as number[];
+  const t = hexLinear(s.tint ?? 0xffffff);
+  const g = s.gain ?? 1;
+  return [a[0]! * t[0] * g, a[1]! * t[1] * g, a[2]! * t[2] * g];
+};

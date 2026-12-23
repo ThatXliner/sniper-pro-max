@@ -1,0 +1,352 @@
+import { SURFACES, SURFACE_IDS, hexLinear, surfaceAlbedo, surfaceOf, type Impact, type SurfaceId } from "./surfaces";
+import { propOf, type PropId } from "./props";
+
+type V3 = [number, number, number];
+type V2 = [number, number];
+
+/** Growable vertex streams for one surface; becomes a single draw call. */
+export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[] }
+
+export interface PropPlacement { id: PropId; pos: V3; yaw: number; scale: number }
+
+/** A spot a bot can fight from: it hides at `cover` and shoots from `peek`. */
+export interface Post { cover: V3; peek: V3; team?: 0 | 1; crouch?: boolean; marksman?: boolean }
+
+export interface PointLamp { pos: V3; color: V3; power: number; radius: number }
+
+/** Every static triangle in the map. The bake uses all of them; physics uses the solid ones. */
+export interface TriSoup {
+  pos: number[];
+  surface: number[];
+  albedo: number[];
+  solid: number[];
+}
+
+export interface SkySpec {
+  hdr: string;
+  /** compass direction the sun sits in: 0 is +z, positive turns toward +x */
+  sunAzimuth: number;
+  sunColor: V3;
+  skyScale: number;
+}
+
+export interface Look {
+  exposure: number;
+  fogDensity: number;
+  fogHeight: number;
+  fogTint: V3;
+  /** how strongly sun shafts show in the haze */
+  shafts: number;
+  lift: V3;
+  gain: V3;
+  saturation: number;
+  bloom: number;
+}
+
+export interface MapDef {
+  id: string;
+  name: string;
+  blurb: string;
+  bounds: { min: V3; max: V3 };
+  sky: SkySpec;
+  look: Look;
+  uniform: { enemy: number; friend: number };
+  /** lane waypoints from the player's side to the enemy side */
+  lanes: V3[][];
+  spawns: [V3[], V3[]];
+  posts: Post[];
+  /** where the title screen looks from */
+  menu: { pos: V3; look: V3 };
+  build(k: Kit): void;
+}
+
+interface BoxOpts { yaw?: number; tint?: number; solid?: boolean; bevel?: number; pitch?: number; roll?: number; cast?: boolean }
+export interface Opening { at: number; w: number; h: number; sill?: number }
+
+const rot = (yaw: number, pitch = 0, roll = 0) => {
+  const [cy, sy, cp, sp, cr, sr] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch), Math.cos(roll), Math.sin(roll)];
+  // R = Ry * Rx * Rz
+  return (x: number, y: number, z: number): V3 => {
+    const x1 = cr * x - sr * y, y1 = sr * x + cr * y;
+    const y2 = cp * y1 - sp * z, z2 = sp * y1 + cp * z;
+    return [cy * x1 + sy * z2, y2, -sy * x1 + cy * z2];
+  };
+};
+
+export class Kit {
+  batches = new Map<SurfaceId, Batch>();
+  soup: TriSoup = { pos: [], surface: [], albedo: [], solid: [] };
+  props: PropPlacement[] = [];
+  lamps: PointLamp[] = [];
+  private seed = 7;
+
+  rand(a = 0, b = 1) {
+    this.seed = (this.seed * 16807) % 2147483647;
+    return a + ((this.seed - 1) / 2147483646) * (b - a);
+  }
+  pick<T>(xs: readonly T[]): T { return xs[Math.floor(this.rand() * xs.length)]!; }
+
+  private batch(s: SurfaceId): Batch {
+    let b = this.batches.get(s);
+    if (!b) this.batches.set(s, (b = { pos: [], nor: [], uv: [], col: [], idx: [] }));
+    return b;
+  }
+
+  /** Adds a convex polygon with an explicit normal and per-vertex uv (metres). */
+  poly(s: SurfaceId, pts: V3[], n: V3, uv: V2[], tint = 0xffffff, solid = true, soup = true) {
+    const b = this.batch(s), base = b.pos.length / 3, tile = surfaceOf(s).tile, c = hexLinear(tint);
+    pts.forEach((p, i) => {
+      b.pos.push(...p); b.nor.push(...n); b.col.push(...c);
+      b.uv.push(uv[i]![0] / tile, uv[i]![1] / tile);
+    });
+    for (let i = 1; i < pts.length - 1; i++) b.idx.push(base, base + i, base + i + 1);
+    if (soup) for (let i = 1; i < pts.length - 1; i++) this.tri(s, pts[0]!, pts[i]!, pts[i + 1]!, c, solid);
+  }
+
+  private tri(s: SurfaceId, a: V3, b: V3, c: V3, tint: V3, solid: boolean, albedo?: V3) {
+    this.soup.pos.push(...a, ...b, ...c);
+    this.soup.surface.push(SURFACE_IDS.indexOf(s));
+    const al = albedo ?? surfaceAlbedo(s);
+    this.soup.albedo.push(al[0] * tint[0], al[1] * tint[1], al[2] * tint[2]);
+    this.soup.solid.push(solid ? 1 : 0);
+  }
+
+  /** Box centred on x,z with its base at y. Edges are chamfered so they catch the light. */
+  box(s: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, o: BoxOpts = {}) {
+    const R = rot(o.yaw ?? 0, o.pitch ?? 0, o.roll ?? 0);
+    const hw = w / 2, hh = h / 2, hd = d / 2, cy = y + hh;
+    const bv = Math.min(o.bevel ?? 0.025, w / 4, h / 4, d / 4);
+    const solid = o.solid ?? true, tint = o.tint ?? 0xffffff, c = hexLinear(tint);
+    const at = (lx: number, ly: number, lz: number): V3 => { const r = R(lx, ly, lz); return [x + r[0], cy + r[1], z + r[2]]; };
+    const free = !!(o.yaw || o.pitch || o.roll);
+    const uvOf = (axis: number, l: V3): V2 => {
+      const p: V3 = free ? [l[0] + x, l[1] + cy, l[2] + z] : [l[0] + x, l[1] + cy, l[2] + z];
+      return axis === 0 ? [p[2], p[1]] : axis === 1 ? [p[0], p[2]] : [p[0], p[1]];
+    };
+    const e: V3 = [hw, hh, hd];
+    for (let ax = 0; ax < 3; ax++) for (const sg of [1, -1]) {
+      const u = (ax + 1) % 3, v = (ax + 2) % 3;
+      const corner = (su: number, sv: number): V3 => { const l: V3 = [0, 0, 0]; l[ax] = sg * e[ax]!; l[u] = su * (e[u]! - bv); l[v] = sv * (e[v]! - bv); return l; };
+      const ls = sg > 0 ? [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)] : [corner(-1, -1), corner(-1, 1), corner(1, 1), corner(1, -1)];
+      const nl: V3 = [0, 0, 0]; nl[ax] = sg;
+      this.poly(s, ls.map((l) => at(...l)), R(...nl), ls.map((l) => uvOf(ax, l)), tint, solid, false);
+    }
+    if (bv > 0.004) this.chamfers(s, e, bv, at, R, tint, uvOf);
+    // physics and bake see the plain box
+    const P = (sx: number, sy: number, sz: number) => at(sx * hw, sy * hh, sz * hd);
+    const quads: [V3, V3, V3, V3][] = [
+      [P(1, -1, 1), P(1, -1, -1), P(1, 1, -1), P(1, 1, 1)], [P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1)],
+      [P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), P(-1, 1, -1)], [P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1)],
+      [P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)], [P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1)],
+    ];
+    for (const q of quads) { this.tri(s, q[0], q[1], q[2], c, solid); this.tri(s, q[0], q[2], q[3], c, solid); }
+  }
+
+  private chamfers(s: SurfaceId, e: V3, bv: number, at: (x: number, y: number, z: number) => V3, R: (x: number, y: number, z: number) => V3, tint: number, uvOf: (a: number, l: V3) => V2) {
+    for (let ax = 0; ax < 3; ax++) {
+      const u = (ax + 1) % 3, v = (ax + 2) % 3;
+      for (const su of [1, -1]) for (const sv of [1, -1]) {
+        const mk = (t: number, onU: boolean): V3 => {
+          const l: V3 = [0, 0, 0];
+          l[ax] = t * (e[ax]! - bv);
+          l[u] = su * (onU ? e[u]! : e[u]! - bv);
+          l[v] = sv * (onU ? e[v]! - bv : e[v]!);
+          return l;
+        };
+        let q = [mk(-1, true), mk(1, true), mk(1, false), mk(-1, false)];
+        if (su * sv > 0) q = q.reverse();
+        const nl: V3 = [0, 0, 0]; nl[u] = su * Math.SQRT1_2; nl[v] = sv * Math.SQRT1_2;
+        this.poly(s, q.map((l) => at(...l)), R(...nl), q.map((l) => uvOf(u, l)), tint, false, false);
+      }
+    }
+    for (const sx of [1, -1]) for (const sy of [1, -1]) for (const sz of [1, -1]) {
+      let q: V3[] = [[sx * e[0], sy * (e[1] - bv), sz * (e[2] - bv)], [sx * (e[0] - bv), sy * e[1], sz * (e[2] - bv)], [sx * (e[0] - bv), sy * (e[1] - bv), sz * e[2]]];
+      if (sx * sy * sz < 0) q = q.reverse();
+      const k = 1 / Math.sqrt(3);
+      this.poly(s, q.map((l) => at(...l)), R(sx * k, sy * k, sz * k), q.map((l) => uvOf(0, l)), tint, false, false);
+    }
+  }
+
+  /** Axis-aligned slab given by its extents. */
+  slab(s: SurfaceId, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, o: BoxOpts = {}) {
+    this.box(s, (x0 + x1) / 2, Math.min(y0, y1), (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), o);
+  }
+
+  /** Straight wall along x or z with rectangular openings cut out. `at` is the opening centre in world coordinates along the run. */
+  wall(s: SurfaceId, axis: "x" | "z", fixed: number, a: number, b: number, y0: number, y1: number, thick: number, openings: Opening[] = [], o: BoxOpts = {}) {
+    const put = (p0: number, p1: number, q0: number, q1: number) => {
+      if (p1 - p0 < 0.01 || q1 - q0 < 0.01) return;
+      const t = thick / 2;
+      if (axis === "x") this.slab(s, p0, p1, q0, q1, fixed - t, fixed + t, { bevel: 0, ...o });
+      else this.slab(s, fixed - t, fixed + t, q0, q1, p0, p1, { bevel: 0, ...o });
+    };
+    let cur = a;
+    for (const g of [...openings].sort((m, n) => m.at - n.at)) {
+      const l = g.at - g.w / 2, r = g.at + g.w / 2, sill = y0 + (g.sill ?? 0), top = Math.min(y1, sill + g.h);
+      put(cur, l, y0, y1);
+      put(l, r, y0, sill);
+      put(l, r, top, y1);
+      cur = r;
+    }
+    put(cur, b, y0, y1);
+  }
+
+  /** Pointed or round arch filling a rectangular gap from springing height to y1. Collides. */
+  arch(s: SurfaceId, axis: "x" | "z", fixed: number, center: number, w: number, spring: number, y1: number, thick: number, pointed = 0.25, tint = 0xffffff) {
+    const N = 14, half = w / 2, t = thick / 2;
+    const curve: V2[] = [];
+    for (let i = 0; i <= N; i++) {
+      const u = -Math.cos((Math.PI * i) / N);
+      const round = Math.sqrt(Math.max(0, 1 - u * u));
+      const h = round * half * 0.8 + pointed * (1 - Math.abs(u)) * half;
+      curve.push([center + u * half, Math.min(y1 - 0.05, spring + h)]);
+    }
+    const P = (p: number, y: number, side: number): V3 => (axis === "x" ? [p, y, fixed + side * t] : [fixed + side * t, y, p]);
+    const n = (side: number): V3 => (axis === "x" ? [0, 0, side] : [side, 0, 0]);
+    let run = 0;
+    for (let i = 0; i < N; i++) {
+      const [p0, h0] = curve[i]!, [p1, h1] = curve[i + 1]!;
+      for (const side of [1, -1]) {
+        const flip = (axis === "x") === (side > 0);
+        let q = [P(p0, h0, side), P(p1, h1, side), P(p1, y1, side), P(p0, y1, side)];
+        let uv: V2[] = [[p0, h0], [p1, h1], [p1, y1], [p0, y1]];
+        if (!flip) { q = q.reverse(); uv = uv.reverse(); }
+        this.poly(s, q, n(side), uv, tint);
+      }
+      const dx = p1 - p0, dy = h1 - h0, L = Math.hypot(dx, dy), a0 = run, a1 = (run += L);
+      const nn: V3 = axis === "x" ? [dy / L, -dx / L, 0] : [0, -dx / L, dy / L];
+      let q = [P(p0, h0, 1), P(p0, h0, -1), P(p1, h1, -1), P(p1, h1, 1)];
+      if (axis === "z") q = q.reverse();
+      this.poly(s, q, nn, axis === "z" ? [[t, a1], [-t, a1], [-t, a0], [t, a0]] : [[t, a0], [-t, a0], [-t, a1], [t, a1]], tint);
+    }
+  }
+
+  /** Stair flight rising along +dir. Drawn as steps, walked as a ramp. */
+  stairs(s: SurfaceId, x: number, y: number, z: number, dir: "x+" | "x-" | "z+" | "z-", width: number, run: number, rise: number, o: BoxOpts = {}) {
+    const n = Math.max(2, Math.round(rise / 0.2)), sr = run / n, sh = rise / n;
+    const sgn = dir[1] === "+" ? 1 : -1, ax = dir[0]!;
+    const at = (t: number, side: number, h: number): V3 => (ax === "x" ? [x + sgn * t, y + h, z + side] : [x + side, y + h, z + sgn * t]);
+    for (let i = 0; i < n; i++) {
+      const c = at(sr * (i + 0.5), 0, 0);
+      this.box(s, c[0], y, c[2], ax === "x" ? sr : width, sh * (i + 1), ax === "x" ? width : sr, { ...o, solid: false, bevel: 0.015 });
+    }
+    const hw = width / 2;
+    const c = hexLinear(o.tint ?? 0xffffff);
+    const a = at(0, -hw, 0), b = at(0, hw, 0), t0 = at(run, -hw, rise), t1 = at(run, hw, rise), g0 = at(run, -hw, 0), g1 = at(run, hw, 0);
+    for (const q of [[a, b, t1], [a, t1, t0], [g0, t0, t1], [g0, t1, g1], [a, t0, g0], [b, g1, t1]] as [V3, V3, V3][]) this.tri(s, q[0], q[1], q[2], c, true);
+  }
+
+  /** Cylinder or cone. */
+  cyl(s: SurfaceId, x: number, y: number, z: number, r0: number, r1: number, h: number, seg = 14, o: BoxOpts & { caps?: boolean } = {}) {
+    const tint = o.tint ?? 0xffffff, solid = o.solid ?? true;
+    const b = this.batch(s), base = b.pos.length / 3, tile = surfaceOf(s).tile, c = hexLinear(tint);
+    const R = rot(o.yaw ?? 0, o.pitch ?? 0, o.roll ?? 0);
+    const put = (lx: number, ly: number, lz: number): V3 => { const p = R(lx, ly, lz); return [x + p[0], y + p[1], z + p[2]]; };
+    const slope = (r0 - r1) / h, nl = Math.hypot(1, slope);
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      for (const [r, yy] of [[r0, 0], [r1, h]] as V2[]) {
+        b.pos.push(...put(ca * r, yy, sa * r)); b.nor.push(...R(ca / nl, slope / nl, sa / nl)); b.col.push(...c);
+        b.uv.push((a * Math.max(r0, r1)) / tile, yy / tile);
+      }
+    }
+    for (let i = 0; i < seg; i++) { const q = base + i * 2; b.idx.push(q, q + 1, q + 3, q, q + 3, q + 2); }
+    const ring = (r: number, yy: number) => Array.from({ length: seg }, (_, i): V3 => { const a = (i / seg) * Math.PI * 2; return put(Math.cos(a) * r, yy, Math.sin(a) * r); });
+    const lo = ring(r0, 0), hi = ring(r1, h);
+    if (o.caps !== false) {
+      if (r1 > 0.01) this.poly(s, [...hi].reverse(), R(0, 1, 0), [...hi].reverse().map((p) => [p[0], p[2]]), tint, false, false);
+      this.poly(s, lo, R(0, -1, 0), lo.map((p) => [p[0], p[2]]), tint, false, false);
+    }
+    for (let i = 0; i < seg; i++) {
+      const j = (i + 1) % seg;
+      this.tri(s, lo[i]!, hi[i]!, hi[j]!, c, solid); this.tri(s, lo[i]!, hi[j]!, lo[j]!, c, solid);
+      if (i > 0 && i < seg - 1) { this.tri(s, hi[0]!, hi[j]!, hi[i]!, c, solid); this.tri(s, lo[0]!, lo[i]!, lo[j]!, c, solid); }
+    }
+  }
+
+  /** Hemispherical dome. */
+  dome(s: SurfaceId, x: number, y: number, z: number, r: number, squash = 1, tint = 0xffffff, solid = true) {
+    const U = 20, V = 8, c = hexLinear(tint), b = this.batch(s), base = b.pos.length / 3, tile = surfaceOf(s).tile;
+    const P = (i: number, j: number): V3 => { const a = (i / U) * Math.PI * 2, e = (j / V) * Math.PI / 2; return [x + Math.cos(a) * Math.cos(e) * r, y + Math.sin(e) * r * squash, z + Math.sin(a) * Math.cos(e) * r]; };
+    for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) {
+      const p = P(i, j), nx = p[0] - x, ny = (p[1] - y) / (squash * squash), nz = p[2] - z, l = Math.hypot(nx, ny, nz) || 1;
+      b.pos.push(...p); b.nor.push(nx / l, ny / l, nz / l); b.col.push(...c); b.uv.push((i / U) * Math.PI * 2 * r / tile, (j / V) * r * 1.5 / tile);
+    }
+    for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) {
+      const q = base + j * (U + 1) + i;
+      b.idx.push(q, q + U + 1, q + U + 2, q, q + U + 2, q + 1);
+      this.tri(s, P(i, j), P(i, j + 1), P(i + 1, j + 1), c, solid); this.tri(s, P(i, j), P(i + 1, j + 1), P(i + 1, j), c, solid);
+    }
+  }
+
+  /** Hanging cloth between four corners with sag, optionally striped along its first edge. Never collides; bullets ignore it. */
+  drape(a: V3, b: V3, c: V3, d: V3, sag: number, tints: number[], stripes = 1) {
+    const U = Math.max(8, stripes), V = 8;
+    const at = (u: number, v: number): V3 => {
+      const l = (p: number, q: number, t: number) => p + (q - p) * t;
+      const s = 4 * u * (1 - u) * (0.35 + 0.65 * 4 * v * (1 - v)) * sag;
+      const ripple = Math.sin(u * 21 + v * 5) * 0.02;
+      return [0, 1, 2].map((i) => l(l(a[i]!, b[i]!, u), l(d[i]!, c[i]!, u), v) - (i === 1 ? s + ripple : 0)) as V3;
+    };
+    const nrm = (u: number, v: number): V3 => {
+      const e = 0.01, p = at(u, v), q = at(u + e, v), r = at(u, v + e);
+      const x: V3 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], y: V3 = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+      const n: V3 = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+      const L = Math.hypot(...n) || 1, f = n[1] < 0 ? -1 : 1;
+      return [(n[0] / L) * f, (n[1] / L) * f, (n[2] / L) * f];
+    };
+    const W = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), H = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]);
+    const B = this.batch("cloth"), tile = SURFACES.cloth.tile;
+    for (let i = 0; i < U; i++) {
+      const col = hexLinear(tints[Math.floor((i / U) * stripes) % tints.length]!), base = B.pos.length / 3;
+      for (let j = 0; j <= V; j++) for (const k of [0, 1]) {
+        const u = (i + k) / U, v = j / V;
+        B.pos.push(...at(u, v)); B.nor.push(...nrm(u, v)); B.col.push(...col); B.uv.push((u * W) / tile, (v * H) / tile);
+      }
+      for (let j = 0; j < V; j++) {
+        const q = base + j * 2;
+        B.idx.push(q, q + 2, q + 3, q, q + 3, q + 1);
+        const p = [at(i / U, j / V), at((i + 1) / U, j / V), at((i + 1) / U, (j + 1) / V), at(i / U, (j + 1) / V)] as const;
+        this.tri("cloth", p[0], p[1], p[2], col, false, [0.6, 0.6, 0.6]); this.tri("cloth", p[0], p[2], p[3], col, false, [0.6, 0.6, 0.6]);
+      }
+    }
+  }
+
+  /** Thin sagging cable. Dressing only. */
+  cable(a: V3, b: V3, sag: number, r = 0.012) {
+    const N = 10;
+    const p = (t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 4 * t * (1 - t) * sag, a[2] + (b[2] - a[2]) * t];
+    for (let i = 0; i < N; i++) {
+      const q = p(i / N), s = p((i + 1) / N), dx = s[0] - q[0], dy = s[1] - q[1], dz = s[2] - q[2], L = Math.hypot(dx, dy, dz);
+      this.box("rubber", (q[0] + s[0]) / 2, (q[1] + s[1]) / 2 - r, (q[2] + s[2]) / 2, r * 2, r * 2, L, { yaw: Math.atan2(dx, dz), pitch: -Math.asin(dy / L), solid: false, bevel: 0 });
+    }
+    return p;
+  }
+
+  prop(id: PropId, x: number, y: number, z: number, yaw = 0, scale = 1) {
+    const d = propOf(id), s = (d.scale ?? 1) * scale;
+    this.props.push({ id, pos: [x, y, z], yaw, scale: s });
+    if (!d.box) return;
+    const k = scale, [hw, h, hd] = d.box, R = rot(yaw);
+    const P = (sx: number, sy: number, sz: number): V3 => { const r = R(sx * hw * k, 0, sz * hd * k); return [x + r[0], y + sy * h * k, z + r[2]]; };
+    const id2 = IMPACT_SURFACE[d.impact];
+    for (const q of [
+      [P(1, 0, 1), P(1, 0, -1), P(1, 1, -1), P(1, 1, 1)], [P(-1, 0, -1), P(-1, 0, 1), P(-1, 1, 1), P(-1, 1, -1)],
+      [P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), P(-1, 1, -1)], [P(-1, 0, 1), P(1, 0, 1), P(1, 1, 1), P(-1, 1, 1)], [P(1, 0, -1), P(-1, 0, -1), P(-1, 1, -1), P(1, 1, -1)],
+    ] as V3[][]) { this.tri(id2, q[0]!, q[1]!, q[2]!, [1, 1, 1], true, d.albedo); this.tri(id2, q[0]!, q[2]!, q[3]!, [1, 1, 1], true, d.albedo); }
+  }
+
+  /** Invisible blocker that keeps players inside the map. */
+  clip(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) {
+    const n = this.soup.solid.length;
+    const save = this.batches;
+    this.batches = new Map();
+    this.slab("concrete", x0, x1, y0, y1, z0, z1, { bevel: 0 });
+    this.batches = save;
+    for (let i = n; i < this.soup.solid.length; i++) this.soup.solid[i] = 2;
+  }
+
+  lamp(pos: V3, hex: number, power: number, radius = 9) { this.lamps.push({ pos, color: hexLinear(hex), power, radius }); }
+}
+
+const IMPACT_SURFACE: Record<Impact, SurfaceId> = { stone: "concrete", wood: "woodLight", metal: "shutter", cloth: "cloth", sand: "gravel", tile: "floorTile" };

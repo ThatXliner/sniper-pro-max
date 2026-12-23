@@ -1,0 +1,46 @@
+import type { Impact } from "./surfaces";
+
+export interface PropDef {
+  /** GLB node names to keep; everything when omitted */
+  nodes?: string[];
+  scale?: number;
+  /** collider box in model space: half-width, height, half-depth, or null for walk-through dressing */
+  box: [number, number, number] | null;
+  albedo: [number, number, number];
+  impact: Impact;
+}
+
+export const PROPS = {
+  Barrel_01: { box: [0.27, 0.87, 0.27], albedo: [0.4, 0.04, 0.03], impact: "metal" },
+  barrel_03: { box: [0.31, 0.93, 0.31], albedo: [0.2, 0.12, 0.07], impact: "wood" },
+  wooden_crate_01: { box: [0.38, 0.33, 0.2], albedo: [0.2, 0.09, 0.04], impact: "wood" },
+  wooden_crate_02: { box: [0.26, 0.45, 0.56], albedo: [0.2, 0.1, 0.05], impact: "wood" },
+  potted_plant_02: { nodes: ["potted_plant_02_pot", "potted_plant_02_leaves"], box: [0.22, 0.36, 0.22], albedo: [0.15, 0.18, 0.06], impact: "wood" },
+  covered_car: { box: [0.85, 1.25, 2.1], albedo: [0.05, 0.06, 0.05], impact: "cloth" },
+  exterior_aircon_unit: { nodes: ["exterior_aircon_unit_rusted"], box: null, albedo: [0.4, 0.38, 0.34], impact: "metal" },
+  concrete_road_barrier: { box: [0.74, 0.82, 0.24], albedo: [0.4, 0.37, 0.3], impact: "stone" },
+  metal_office_desk: { box: [0.98, 0.78, 0.45], albedo: [0.12, 0.12, 0.13], impact: "metal" },
+  steel_frame_shelves_01: { scale: 0.1, box: [0.55, 2.1, 0.25], albedo: [0.2, 0.14, 0.09], impact: "wood" },
+  CoffeeCart_01: { nodes: ["CoffeeCart_01_cart", "CoffeeCart_01_mugs"], box: [0.66, 1.05, 0.4], albedo: [0.4, 0.4, 0.42], impact: "metal" },
+  Lantern_01: { box: null, albedo: [0.1, 0.07, 0.04], impact: "metal" },
+  lantern_chandelier_01: { box: null, albedo: [0.1, 0.07, 0.04], impact: "metal" },
+  wicker_basket_01: { scale: 1.5, box: null, albedo: [0.12, 0.08, 0.04], impact: "wood" },
+  brass_vase_03: { scale: 1.8, box: null, albedo: [0.5, 0.35, 0.12], impact: "metal" },
+  jug_01: { scale: 1.4, box: null, albedo: [0.4, 0.3, 0.2], impact: "tile" },
+  antique_ceramic_vase_01: { box: null, albedo: [0.3, 0.3, 0.35], impact: "tile" },
+  security_camera_01: { box: null, albedo: [0.5, 0.5, 0.5], impact: "metal" },
+  cardboard_box_01: { box: [0.19, 0.33, 0.23], albedo: [0.35, 0.22, 0.12], impact: "wood" },
+  utility_box_02: { box: [0.45, 1.1, 0.2], albedo: [0.3, 0.33, 0.3], impact: "metal" },
+  plastic_monobloc_chair_01: { box: null, albedo: [0.6, 0.6, 0.6], impact: "wood" },
+  wooden_table_02: { box: [0.56, 0.8, 0.34], albedo: [0.2, 0.1, 0.05], impact: "wood" },
+  boombox: { box: null, albedo: [0.1, 0.1, 0.1], impact: "metal" },
+  rubber_duck_toy: { box: null, albedo: [0.8, 0.6, 0.05], impact: "cloth" },
+  tool_cart: { box: [0.6, 0.94, 0.36], albedo: [0.3, 0.05, 0.04], impact: "metal" },
+  painted_wooden_bench: { box: [0.57, 0.45, 0.22], albedo: [0.3, 0.3, 0.28], impact: "wood" },
+  planter_pot_clay: { scale: 1.6, box: null, albedo: [0.4, 0.2, 0.1], impact: "tile" },
+  classic_laptop: { box: null, albedo: [0.1, 0.1, 0.1], impact: "metal" },
+  street_rat: { scale: 3, box: null, albedo: [0.05, 0.05, 0.05], impact: "cloth" },
+} satisfies Record<string, PropDef>;
+
+export type PropId = keyof typeof PROPS;
+export const propOf = (id: PropId): PropDef => PROPS[id];

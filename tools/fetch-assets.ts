@@ -1,0 +1,84 @@
+/** Downloads CC0 surfaces, props and skies from Poly Haven and packs them for the web. Idempotent: finished files are skipped. */
+import { existsSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { $ } from "bun";
+import sharp from "sharp";
+
+const RAW = "assets-src/polyhaven";
+const HEADERS = { "User-Agent": "game-asset-fetch/1.0" };
+
+/** surface name -> Poly Haven texture id */
+export const SURFACES: Record<string, string> = {
+  plaster: "patterned_clay_plaster", plasterB: "clay_plaster", ochre: "yellow_plaster", blue: "blue_plaster_wall",
+  sandstone: "white_sandstone_bricks_03", blocks: "large_sandstone_blocks_01", cobble: "cobblestone_floor_08",
+  gravel: "sandy_gravel_02", wood: "weathered_planks", woodLight: "wood_planks", shutter: "painted_metal_shutter",
+  corrugated: "corrugated_iron_02", roof: "clay_roof_tiles_02", floorTile: "interior_tiles", concrete: "concrete_wall_007",
+  slab: "hangar_concrete_floor", whiteTile: "long_white_tiles", panel: "blue_metal_plate", tread: "metal_plate",
+  rubber: "rubber_tiles", granite: "granite_tile", profile: "box_profile_metal_sheet", cloth: "denim_fabric",
+};
+
+/** prop id -> [triangle budget ratio, texture size] */
+const MODELS: Record<string, [number, number]> = {
+  bolt_action_rifle_7_62: [1, 2048], service_pistol: [1, 1024], Lantern_01: [0.4, 512], wicker_basket_01: [0.25, 512],
+  Barrel_01: [0.6, 512], wooden_crate_01: [0.6, 512], wooden_crate_02: [0.6, 512], potted_plant_02: [0.5, 1024], covered_car: [0.35, 1024],
+  exterior_aircon_unit: [0.5, 512], concrete_road_barrier: [0.4, 1024], metal_office_desk: [0.6, 512], steel_frame_shelves_01: [1, 512],
+  CoffeeCart_01: [0.35, 1024], street_rat: [0.4, 512], brass_vase_03: [0.4, 512], jug_01: [0.4, 512], antique_ceramic_vase_01: [0.4, 512],
+  lantern_chandelier_01: [0.4, 512], security_camera_01: [0.5, 512], cardboard_box_01: [0.6, 512], utility_box_02: [0.5, 512],
+  plastic_monobloc_chair_01: [0.4, 512], wooden_table_02: [0.6, 512], boombox: [0.5, 512], rubber_duck_toy: [0.4, 512],
+  barrel_03: [0.6, 512], tool_cart: [0.4, 512], painted_wooden_bench: [0.6, 512], modular_airduct_rectangular_01: [0.6, 512],
+  planter_pot_clay: [0.5, 512], classic_laptop: [0.5, 512],
+};
+const SKIES = ["kloofendal_38d_partly_cloudy_puresky", "qwantani_moonrise_puresky"];
+
+async function get(url: string, dest: string) {
+  if (existsSync(dest)) return;
+  mkdirSync(dirname(dest), { recursive: true });
+  const r = await fetch(url, { headers: HEADERS });
+  if (!r.ok) throw new Error(`${r.status} ${url}`);
+  writeFileSync(dest, new Uint8Array(await r.arrayBuffer()));
+}
+const files = async (id: string) => {
+  const p = join(RAW, id, "files.json");
+  await get(`https://api.polyhaven.com/files/${id}`, p);
+  return JSON.parse(readFileSync(p, "utf8"));
+};
+const pick = (f: any, keys: string[]) => keys.map((k) => f[k]).find(Boolean);
+
+async function surface(name: string, id: string) {
+  const f = await files(id);
+  const maps = { diff: pick(f, ["Diffuse", "diffuse", "diff", "col_1", "Color"]), nor: pick(f, ["nor_gl"]), arm: pick(f, ["arm"]) };
+  for (const [k, m] of Object.entries(maps)) {
+    if (!m) { console.warn(`  ${name}: no ${k}`); continue; }
+    const raw = join(RAW, id, `${k}.jpg`);
+    await get(m["1k"].jpg.url, raw);
+    const out = `public/tex/${name}_${k}.webp`;
+    if (!existsSync(out)) await sharp(raw).resize(1024, 1024).webp({ quality: k === "nor" ? 86 : 78 }).toFile(out);
+  }
+  const { channels } = await sharp(join(RAW, id, "diff.jpg")).stats();
+  const lin = channels.slice(0, 3).map((c) => +((c.mean / 255) ** 2.2).toFixed(4));
+  return [name, lin] as const;
+}
+
+async function model(id: string, [ratio, size]: [number, number]) {
+  const out = `public/models/${id}.glb`;
+  if (existsSync(out)) return;
+  const f = await files(id);
+  const g = f.gltf?.["1k"]?.gltf;
+  if (!g) { console.warn(`  no gltf: ${id}`); return; }
+  const dir = join(RAW, id, "gltf");
+  await get(g.url, join(dir, "m.gltf"));
+  for (const [rel, inc] of Object.entries<any>(g.include)) await get(inc.url, join(dir, rel));
+  await $`./node_modules/.bin/gltf-transform optimize ${join(dir, "m.gltf")} ${out} --compress meshopt --texture-compress webp --texture-size ${size} --simplify ${ratio < 1} --simplify-ratio ${ratio} --simplify-error 0.004 --join false --flatten false --instance false --palette false`.quiet();
+}
+
+mkdirSync("public/tex", { recursive: true });
+mkdirSync("public/models", { recursive: true });
+const albedo = Object.fromEntries(await Promise.all(Object.entries(SURFACES).map(([n, id]) => surface(n, id))));
+writeFileSync("src/world/albedo.json", JSON.stringify(albedo, null, 1));
+console.log("surfaces done");
+for (const [id, o] of Object.entries(MODELS)) {
+  try { await model(id, o); } catch (e: any) { console.warn(`  ${id}: ${e.message} ${e.stderr ?? ""}`); rmSync(`public/models/${id}.glb`, { force: true }); }
+}
+console.log("models done");
+for (const s of SKIES) await get((await files(s)).hdri["2k"].hdr.url, `public/tex/${s}.hdr`);
+await $`du -sh public/tex public/models`;
