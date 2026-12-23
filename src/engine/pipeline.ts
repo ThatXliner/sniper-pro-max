@@ -98,10 +98,10 @@ export class Pipeline {
         float s = 0.0;
         for ( int i = 0; i < ${MAX_SMOKE}; i++ ) {
           if ( uSmoke[ i ].w <= 0.0 ) continue;
-          vec3 q = ( p - uSmoke[ i ].xyz ) / vec3( 1.0, 0.72, 1.0 ); float r = length( q ) / uSmoke[ i ].w;
-          if ( r > 1.25 ) continue;
+          vec3 q = ( p - uSmoke[ i ].xyz ) / vec3( 1.0, 0.8, 1.0 ); float r = length( q ) / uSmoke[ i ].w;
+          if ( r > 1.12 ) continue; if ( r < 0.7 ) return 1.0;
           float n = vn( p * 1.1 + vec3( 0, -uTime * 0.18, uTime * 0.07 ) ) * 0.6 + vn( p * 2.7 - vec3( uTime * 0.1, uTime * 0.25, 0 ) ) * 0.28 + vn( p * 6.1 ) * 0.12;
-          s = max( s, smoothstep( 1.0, 0.55, r + ( n - 0.5 ) * 0.85 ) );
+          s = max( s, smoothstep( 1.0, 0.84, r + ( n - 0.5 ) * 0.34 ) );
         }
         return s;
       }
@@ -114,33 +114,40 @@ export class Pipeline {
         float mu = dot( dir, uSunDir ), g = 0.62;
         float hg = ( 1.0 - g * g ) / pow( 1.0 + g * g - 2.0 * g * mu, 1.5 ) * 0.0796 + 0.035;
         float jit = ign( gl_FragCoord.xy );
+        /* smoke gets its own march through each cloud so it stays crisp. It goes first, because haze behind a cloud must not shine through it */
+        float K = 1.0, front = 1e5; vec3 M = vec3( 0.0 );
+        for ( int k = 0; k < ${MAX_SMOKE}; k++ ) {
+          if ( uSmoke[ k ].w <= 0.0 || K < 0.02 ) continue;
+          vec3 oc = uCam - uSmoke[ k ].xyz; float R = uSmoke[ k ].w * 1.12, b = dot( oc, dir ), c = dot( oc, oc ) - R * R, h = b * b - c;
+          if ( h <= 0.0 ) continue; h = sqrt( h );
+          /* standing in it, you can make out what's within a few metres; from outside it's a wall */
+          float in_ = 1.0 - smoothstep( 0.85, 1.15, length( oc / vec3( 1.0, 0.8, 1.0 ) ) / uSmoke[ k ].w );
+          float t0 = max( -b - h, 0.0 ), t1 = min( min( -b + h, len ), t0 + mix( 40.0, 8.0, in_ ) );
+          if ( t1 <= t0 ) continue;
+          /* the wall of a cloud is all you can see of it, so spend the steps there */
+          for ( int i = 0; i < 18 && K > 0.004; i++ ) {
+            float u = ( float( i ) + jit ) / 18.0, dt = ( t1 - t0 ) * 2.0 * u / 18.0; vec3 p = uCam + dir * ( t0 + ( t1 - t0 ) * u * u );
+            float s = smokeAt( p ); if ( s < 0.01 ) continue;
+            float self = smokeAt( p + uSunDir * 0.55 );
+            float drift = vn( p * 0.9 + vec3( uTime * 0.16, -uTime * 0.1, uTime * 0.12 ) ) * 0.65 + vn( p * 2.3 - vec3( uTime * 0.2, 0, uTime * 0.13 ) ) * 0.35;
+            float den = s * 5.5 * mix( 1.0, smoothstep( 1.4, 6.0, t0 + ( t1 - t0 ) * u * u ) * mix( 0.45, 1.6, drift ), in_ );
+            vec3 S = ( uSunCol * 0.17 * spmSunHard( p + uSunDir * 0.1 ) * exp( -self * 1.7 ) + spmGiFlat( p ) * 0.36 ) * vec3( 0.93, 0.95, 1.0 ) * mix( 0.72, 1.24, drift );
+            vec3 fv = uFlashPos - p; S += uFlashCol / ( 1.0 + dot( fv, fv ) ) * 0.05;
+            float e = exp( -den * dt );
+            M += K * S * ( 1.0 - e ); K *= e; front = min( front, t0 );
+          }
+        }
+        float near = 1.0;
         for ( int i = 0; i < STEPS; i++ ) {
           float a = ( float( i ) + jit ) / float( STEPS ), t = far * a * a, dt = far * 2.0 * a / float( STEPS );
           vec3 p = uCam + dir * t;
           float fog = uDensity * exp( -max( p.y, 0.0 ) / uHeight ), den = fog;
           vec3 S = ( uSunCol * hg * uShafts * spmSunHard( p ) + spmGiFlat( p ) * 0.28 ) * uFogTint * fog;
           float e = exp( -den * dt );
-          L += T * S * dt; T *= e;
+          if ( t < front ) near = T * e;
+          L += T * S * dt * ( t < front ? 1.0 : K ); T *= e;
         }
-        /* smoke gets its own march through each cloud so it stays crisp */
-        for ( int k = 0; k < ${MAX_SMOKE}; k++ ) {
-          if ( uSmoke[ k ].w <= 0.0 || T < 0.02 ) continue;
-          vec3 oc = uCam - uSmoke[ k ].xyz; float R = uSmoke[ k ].w * 1.25, b = dot( oc, dir ), c = dot( oc, oc ) - R * R, h = b * b - c;
-          if ( h <= 0.0 ) continue; h = sqrt( h );
-          float t0 = max( -b - h, 0.0 ), t1 = min( -b + h, len );
-          if ( t1 <= t0 ) continue;
-          float dt = ( t1 - t0 ) / 14.0;
-          for ( int i = 0; i < 14; i++ ) {
-            vec3 p = uCam + dir * ( t0 + dt * ( float( i ) + jit ) );
-            float s = smokeAt( p ); if ( s < 0.01 ) continue;
-            float self = smokeAt( p + uSunDir * 0.55 );
-            float den = s * 2.6;
-            vec3 S = ( uSunCol * 0.17 * spmSunHard( p + uSunDir * 0.1 ) * exp( -self * 1.7 ) + spmGiFlat( p ) * 0.36 ) * vec3( 0.93, 0.95, 1.0 );
-            vec3 fv = uFlashPos - p; S += uFlashCol / ( 1.0 + dot( fv, fv ) ) * 0.05;
-            float e = exp( -den * dt );
-            L += T * S * ( 1.0 - e ); T *= e;
-          }
-        }
+        L += M * near; T *= K;
         gl_FragColor = vec4( L, T );
       }`, {
       ...rec, ...shared, uCam: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Vector3() }, uFogTint: { value: new THREE.Vector3(1, 1, 1) }, uDensity: { value: 0.01 }, uHeight: { value: 8 }, uShafts: { value: 1 }, uSmoke: { value: this.smoke },
@@ -208,13 +215,15 @@ export class Pipeline {
         } else col = world( uv );
         col.r = mix( col.r, world( uv + c * ca ).r, 0.8 ); col.b = mix( col.b, world( uv - c * ca ).b, 0.8 );
         vec3 bloom = texture2D( uBloom, uv ).rgb;
-        col = mix( col, bloom, uBloomK );
+        /* glow and blur are made from the scene without smoke or fog, so lay those over them again */
+        vec4 veil = texture2D( uVol, uv );
+        col = mix( col, bloom, uBloomK * veil.a );
 
         float scopeMask = 1.0;
         if ( uScope > 0.001 ) {
           vec2 q = ( vUv - 0.5 ) * vec2( uAspect, 1.0 ) - uScopeAt; float r = length( q );
           float inside = 1.0 - smoothstep( uScopeR - 0.002, uScopeR + 0.002, r );
-          vec3 soft = texture2D( uSoft, uv ).rgb * 0.34;
+          vec3 soft = ( texture2D( uSoft, uv ).rgb * veil.a + veil.rgb ) * 0.34;
           vec2 eye = q + uScopeAt * 2.6; float shade = 1.0 - smoothstep( uScopeR * 0.80, uScopeR * 1.0, length( eye ) );
           float rim = smoothstep( uScopeR + 0.05, uScopeR + 0.046, r ) * ( 1.0 - inside );
           float glint = pow( max( 0.0, dot( normalize( q + 1e-5 ), normalize( vec2( -0.6, 0.8 ) ) ) ), 6.0 );
