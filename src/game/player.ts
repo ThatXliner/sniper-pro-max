@@ -257,7 +257,7 @@ export class Player {
     let wall = null; for (const h of [0.5, 1.0, 1.5]) { wall = this.world.cast(new THREE.Vector3(pos.x, pos.y + h, pos.z), look, R + 0.5 + Math.max(0, this.speed - WALK) * 0.1); if (wall) break; }
     if (!wall || Math.abs(wall.normal.y) > 0.4) return false;
     const over = new THREE.Vector3(wall.point.x, pos.y + 2.35, wall.point.z).addScaledVector(look, 0.32);
-    if (this.world.cast(new THREE.Vector3(pos.x, over.y, pos.z), look, 1.6, 0, true)) return false;
+    if (this.world.cast(new THREE.Vector3(pos.x, over.y, pos.z), look, Math.max(1.6, wall.distance + 0.34), 0, true)) return false;
     const top = this.world.cast(over, new THREE.Vector3(0, -1, 0), 2.35);
     if (!top || top.normal.y < 0.75) return false;
     const rise = top.point.y - pos.y; if (rise < 0.35 || rise > highest) return false;
