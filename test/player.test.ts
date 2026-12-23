@@ -99,6 +99,13 @@ describe("movement", () => {
   test("blink stops at walls instead of passing through", () => { const p = at(0, 0, -20, -Math.PI / 2); p.blink(9); expect(p.pos.x).toBeLessThan(4.8); expect(p.pos.x).toBeGreaterThan(4); });
 });
 
+test("a fast mantle never lands you behind the edge of the map", () => {
+  const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); k.slab("cobble", 4, 10, 0, 1.6, -30, 30); k.clip(4.05, 10, -1, 14, -30, 30); const w = new Collision(k.soup);
+  for (let x = 1; x < 3.6; x += 0.1) for (let a = 0.05; a < 1.5; a += 0.05) {
+    const p = new Player(w), i = pad(), yaw = -a; p.spawn(new THREE.Vector3(x, 0.3, 0), yaw); p.vel.set(Math.sin(a) * 12, 3, -Math.cos(a) * 12); i.down.add("forward").add("sprint"); i.tap("jump"); run(p, i, 0.6); expect(p.pos.x).toBeLessThan(4.05);
+  }
+});
+
 for (const def of MAPS) test(`${def.id}: a random walk never falls out of the world`, () => {
   const w = new Collision(buildKit(def).soup);
   for (let s = 0; s < 40; s++) {
