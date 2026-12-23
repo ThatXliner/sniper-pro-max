@@ -9,8 +9,8 @@ export const slotFor = (name: string): Slot | null => (/head/i.test(name) ? "din
 
 /** Anything longer would pile up over a streak. */
 const LONGEST = 5;
-/** How loud our own sound in each slot is, measured the way `tools/audio/build.py` does it. */
-const LOUD: Record<Slot, number> = { mark: 0.141, kill: 0.237, ding: 0.224 };
+/** How loud each slot plays, as the RMS of its loudest 50 ms. A headshot stands well clear of a body kill. */
+const LOUD: Record<Slot, number> = { mark: 0.141, kill: 0.18, ding: 0.3 };
 export const level = (o: Pick<Own, "loud" | "peak">, slot: Slot) => Math.min(LOUD[slot] / Math.max(o.loud, 1e-4), 1 / Math.max(o.peak, 1e-4));
 
 export function measure(channels: Float32Array[], rate: number) {
