@@ -1,7 +1,7 @@
 import { at as file } from "./files";
 import * as THREE from "three";
 import cues from "./cues.json";
-import { forget, keep, kept, level, type Own, type Slot } from "./own";
+import { forget, keep, kept, level, measureBuffer, SLOTS, type Own, type Slot } from "./own";
 
 const STREAMED = /^(music|amb)_/;
 const groups = new Map<string, string[]>();
@@ -11,11 +11,11 @@ interface PlayOpts { gain?: number; rate?: number; vary?: number; at?: THREE.Vec
 
 /** Cues, positional voices, looping beds and streamed music. Nothing loads before the first click. */
 export class Audio {
-  private ctx: AudioContext | null = null; private buf = new Map<string, AudioBuffer>();
+  private ctx: AudioContext | null = null; private buf = new Map<string, { buffer: AudioBuffer; gain: number }>();
   private master!: GainNode; private world!: GainNode; private ui!: GainNode; private musicBus!: GainNode; private bedBus!: GainNode; private duck!: BiquadFilterNode; private under!: GainNode; tap: MediaStreamAudioDestinationNode | null = null;
   private last = new Map<string, number>(); private voices = 0; private tails = new Map<string, GainNode>();
   private track: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null; private bed: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null;
-  /** sounds this player picked to hear instead of ours */ readonly own = new Map<Slot, Own>();
+  /** sounds this player picked to override the defaults */ readonly own = new Map<Slot, Own>();
   private vol = 0.8; private music = 0.45; private wanted: { music?: string; bed?: string } = {};
 
   constructor() { void kept().then((all) => all.forEach(([slot, o]) => this.own.set(slot, o))).catch((e) => console.warn("own sounds", e)); }
@@ -30,7 +30,14 @@ export class Audio {
     this.world.connect(this.duck); this.bedBus.connect(this.duck); this.musicBus.connect(this.duck); this.duck.connect(this.under).connect(limit).connect(last); this.ui.connect(hits).connect(last); last.connect(this.master).connect(c.destination);
     document.addEventListener("visibilitychange", () => void (document.hidden ? c.suspend() : c.resume()));
     if (this.wanted.music) this.playMusic(this.wanted.music); if (this.wanted.bed) this.playBed(this.wanted.bed);
-    await Promise.all((cues as string[]).filter((n) => !STREAMED.test(n)).map(async (n) => { try { this.buf.set(n, await c.decodeAudioData(await (await fetch(file(`/audio/${n}.webm`))).arrayBuffer())); } catch (e) { console.warn("cue failed", n, e); } }));
+    await Promise.all((cues as string[]).filter((n) => !STREAMED.test(n)).map(async (n) => {
+      const hit = SLOTS.find(({ slot }) => slot === n);
+      try {
+        const response = await fetch(file(`/audio/${n}.${hit ? "wav" : "webm"}`));
+        const buffer = await c.decodeAudioData(await response.arrayBuffer());
+        this.buf.set(n, { buffer, gain: hit ? level(measureBuffer(buffer), hit.slot) : 1 });
+      } catch (e) { console.warn("cue failed", n, e); }
+    }));
   }
   get ready() { return this.buf.size > 0; }
   record() { if (!this.ctx) return null; this.tap = this.ctx.createMediaStreamDestination(); this.master.connect(this.tap); return this.tap.stream; }
@@ -43,15 +50,15 @@ export class Audio {
 
   async adopt(slot: Slot, f: File) { this.own.set(slot, await keep(slot, f)); }
   async disown(slot: Slot) { await forget(slot); this.own.delete(slot); }
-  /** The answer to landing a hit: the player's own sound if they picked one, or ours. Only our headshot note climbs with a streak; theirs plays as it is. */
-  hit(slot: Slot, delay = 0, rate = 1) { const mine = this.own.has(slot); if (slot === "ding" && !mine) this.play("crunch", { bus: "ui", delay, vary: 0.02 }); this.play(slot, { bus: "ui", delay, rate: mine && slot === "ding" ? 1 : rate, vary: mine || slot === "ding" ? 0 : 0.02 }); }
+  /** Use a single cue for each hit. Nonlethal head hits raise the marker's pitch. */
+  hit(slot: Slot, delay = 0, rate = 1) { this.play(slot, { bus: "ui", delay, rate, vary: 0 }); }
 
   play(cue: string, o: PlayOpts = {}) {
     const c = this.ctx, list = groups.get(cue); if (!c || !list || c.state !== "running" || this.voices > 56) return;
     let pick = list[Math.floor(Math.random() * list.length)]!; if (list.length > 1 && this.last.get(cue) === list.indexOf(pick)) pick = list[(list.indexOf(pick) + 1) % list.length]!; this.last.set(cue, list.indexOf(pick));
-    const mine = this.own.get(cue as Slot), b = mine?.buffer ?? this.buf.get(pick); if (!b) return;
-    const s = c.createBufferSource(); s.buffer = b; const v = o.vary ?? 0.04; s.playbackRate.value = (o.rate ?? 1) * (1 + (Math.random() - 0.5) * 2 * v);
-    const g = c.createGain(); g.gain.value = (o.gain ?? 1) * (mine ? level(mine, cue as Slot) : 1); let head: AudioNode = s;
+    const mine = this.own.get(cue as Slot), sound = mine ? { buffer: mine.buffer, gain: level(mine, cue as Slot) } : this.buf.get(pick); if (!sound) return;
+    const s = c.createBufferSource(); s.buffer = sound.buffer; const v = o.vary ?? 0.04; s.playbackRate.value = (o.rate ?? 1) * (1 + (Math.random() - 0.5) * 2 * v);
+    const g = c.createGain(); g.gain.value = (o.gain ?? 1) * sound.gain; let head: AudioNode = s;
     if (o.muffle) { const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 9000 * Math.pow(0.07, o.muffle); head.connect(f); head = f; }
     if (o.over) { this.tails.get(o.over)?.gain.setTargetAtTime(0, c.currentTime, 0.03); this.tails.set(o.over, g); }
     head.connect(g); let tail: AudioNode = g;

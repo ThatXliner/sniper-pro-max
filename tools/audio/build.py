@@ -35,7 +35,8 @@ def drive(x, k): return np.tanh(x * k) / np.tanh(k)
 def bell(f, L, t, parts=((1, 1), (2.76, .5), (5.4, .22), (8.9, .08))): n = int(L * SR); T = np.arange(n) / SR; return sum(a * np.sin(2 * np.pi * f * r * T) * np.exp(-T / (t / r ** .55)) for r, a in parts)[:, None].repeat(2, 1)
 def noise(L, lo, hi): return flt(rng.normal(size=(int(L * SR), 2)), lo, hi)
 
-meta = {}; ONLY = tuple(sys.argv[1:])
+# The hit feedback files are checked-in recordings (WAV).
+meta = dict.fromkeys(("mark", "kill", "ding"), "recording"); ONLY = tuple(sys.argv[1:])
 def out(name, x, lufs, br=112, i=.0004, o=.05, peak=.89):
     """short cues are levelled by their loudest 50 ms, which is what the ear judges them by"""
     if ONLY and not name.startswith(ONLY): meta[name] = "kept"; return
@@ -76,42 +77,18 @@ out("zoom", mix(.08, (pk(load(UI + "tick_001.ogg")), 0, 1)), -28)
 br = load(SRC + "foley/brass.mp3")
 for i, t in enumerate((.05, 2.32, 4.08, 7.61, 9.93)): out(f"brass{i + 1}", flt(pk(S(br, t, .75)), 900), -28, 64)
 
-# hits: the reason the game exists
-# Freesound recordings, all CC0, fetched the first time they're needed
-HITS = {"ping": "219/219024_4056007", "anvil": "270/270589_3094998", "celery": "574/574752_6970469", "pineapple": "385/385963_4705955", "neck": "144/144159_394245"}
-def rec(n):
-    p = f"{SRC}hits/{n}.mp3"; os.makedirs(SRC + "hits", exist_ok=True)
-    if not os.path.exists(p): subprocess.run(["curl", "-sfA", "asset-fetch", "-o", p, f"https://cdn.freesound.org/previews/{HITS[n]}-hq.mp3"], check=True)
-    return load(p)
-def frm(x, th=.25): """drops the quiet before the hit""" ; e = np.abs(x).max(1); return x[max(0, int(np.argmax(e > th * e.max())) - 48):]
-ht = [load(f"{BFH}bfh1_hit_{i}.ogg") for i in ("03", "07", "11")]; anvil, ping, celery = frm(rec("anvil")), frm(rec("ping")), rec("celery")
-crack = [frm(S(celery, a, .22)) for a in (.58, 1.2, 3.88)]; wetc = [frm(rec("pineapple")), frm(S(rec("neck"), .24, .3)), frm(pitch(rec("pineapple"), 1.18))]
-t = lambda x, d: pk(x[:int(d * SR)]) * decay(min(len(x), int(d * SR)), d * .4)
-for i in range(3):
-    # a dry crack with nothing under 500 Hz, so the gun keeps the low end and this cuts through over it
-    out(f"head{i + 1}", wet(mix(.3, (t(flt(pitch(crack[i], 1.15), 700), .11), 0, 1.3), (pk(noise(.012, 2500, 12000)), 0, .75), (t(flt(pitch(anvil, .72 + .03 * i), 1500), .09), .004, .8), (t(flt(wetc[i], 500, 8000), .16), .016, .8)), room, .05), -12, o=.03)
-    out(f"body{i + 1}", wet(mix(.4, (drive(sub(190, 58, .18, .055), 2.2), 0, .95), (t(flt(ht[i], None, 3200), .16), 0, .8), (t(flt(wetc[i], 250, 3600), .16), .012, .4), (pk(noise(.008, 1200, 6000)), 0, .3)), room, .1), -11.5)
-# The answer to a hit. All of it is recordings and plain tones: hiss in here comes out as static over the gun.
-# A body kill is low and blunt with nothing ringing. A headshot is a bright snap, then one high note that swells out of it and rings on. They share only the click.
-def hold(x, h, t): T = np.arange(len(x)) / SR; return x * np.where(T < h, 1, np.exp(-(T - h) / t))[:, None]
-def swell(f, L, rise, t): T = np.arange(int(L * SR)) / SR; return (np.sin(2 * np.pi * f * T) * np.where(T < rise, np.minimum(T / rise, 1) ** 2.2, np.exp(-(T - rise) / t)))[:, None].repeat(2, 1)
-glitter = lambda at, g: [(swell(f, .12, .004, .025), at + a + k * .19, g * .5 ** k) for k in range(3) for f, a in ((10548, 0), (9397, .04))]
-bite = lambda x, d, *band: pk(drive(t(flt(x, *band), d), 3))  # squashed, so a recording's one sharp peak doesn't hide the rest of it
-click = drive(pk(mix(.02, (t(flt(pitch(anvil, .72), 400), .014), 0, 1), (t(flt(crack[1], 1500), .012), 0, .8), (t(pitch(ht[1], 1.6), .012), 0, .7))), 2.5)
-# The ping is one struck piece of metal, slowed until its three loudest tones sit on D, A and F sharp, so a chain of headshots climbs in tune.
-K = 2349.3 / 6360
-out("mark", click, -17, i=.0002, o=.002)
-out("kill", wet(mix(.7, (click, 0, .5), (bite(pitch(ht[1], .85), .2, 120, 1500), .03, 1.0), (bite(pitch(ht[2], .7), .16, 150, 1100), .055, .7), (bite(pitch(wetc[0], .55), .16, 250, 1800), .04, .45), (drive(sub(230, 85, .2, .05), 2), .03, .6)), room, .06), -14, o=.08)
-# "crunch" and "ding" are one headshot in two files, because only the note climbs with a streak
-out("crunch", wet(mix(.4, (click, 0, 1.0), (bite(pitch(crack[1], .8), .13, 900), .03, .8), (bite(pitch(crack[0], .7), .11, 1200), .05, .5), (bite(wetc[1], .12, 1500), .035, .45)), room, .03), -13.5)
-out("ding", wet(mix(1.1, (pk(hold(flt(pitch(ping, K), 700)[:int(.6 * SR)], .06, .05)), .03, .3), (swell(2349.3, 1, .07, .13), .03, .55), (swell(2960, .5, .05, .05), .03, .2), (swell(4434.9, .6, .05, .08), .03, .2), *glitter(.255, .04)), room, .03), -11.5, o=.1)
-out("tick", mix(.16, (t(flt(pitch(anvil, .72), 1500), .1), 0, .75), (pk(noise(.004, 3000, 12000)), 0, .4)), -17)
+# grenade countdown tick
+def anvil_sample():
+    path = f"{SRC}hits/anvil.mp3"
+    if not os.path.exists(path):
+        os.makedirs(f"{SRC}hits", exist_ok=True)
+        subprocess.run(["curl", "-sfA", "asset-fetch", "-o", path, "https://cdn.freesound.org/previews/270/270589_3094998-hq.mp3"], check=True)
+    sample = load(path)
+    envelope = np.abs(sample).max(1)
+    return sample[max(0, int(np.argmax(envelope > .25 * envelope.max())) - 48):]
+anvil = flt(pitch(anvil_sample(), .72), 1500)[:int(.1 * SR)]
+out("tick", mix(.16, (pk(anvil) * decay(len(anvil), .04), 0, .75), (pk(noise(.004, 3000, 12000)), 0, .4)), -17)
 NOTE = lambda s: 293.66 * 2 ** (s / 12)
-CH = {"multi2": (0, 7, 12), "multi3": (3, 10, 15), "multi4": (5, 12, 17, 20), "multi5": (7, 14, 19, 22), "multi6": (10, 17, 22, 26, 29)}
-for j, (n, ch) in enumerate(CH.items()):
-    L = 1.1 + j * .22; saw = lambda f, L: flt(sum(np.sin(2 * np.pi * f * h * (np.arange(int(L * SR)) / SR) * d) / h for h in range(1, 9) for d in (.997, 1.003))[:, None].repeat(2, 1), 120, 1800 + j * 700)
-    parts = [(saw(NOTE(s) / 2, L) * decay(int(L * SR), .26 + j * .06), i * .045, .16) for i, s in enumerate(ch)] + [(bell(NOTE(s) * 2, L, .34), i * .045, .16) for i, s in enumerate(ch)]
-    out(n, wet(mix(L + .4, *parts, (drive(sub(150, 38, .7, .16 + j * .03), 2), 0, .5 + j * .08), (pk(flt(noise(.5, 3000, 12000))) * decay(int(.5 * SR), .09), 0, .05 + .02 * j)), STREET, .3), -15 + j * .6, o=.3)
 
 # world
 for n, src in dict(stone=("rock_hit_01", "rock_breaking_02", "rock_falling_02"), wood=("wood_hit_01", "wood_hit_02", "wood_hit_03"), metal=("metal_hit_02", "metal_hit_05", "metal_hit_06"), tile=("rock_breaking_01", "glass_hit_01", "rock_breaking_03")).items():

@@ -31,7 +31,7 @@ function seat(map: string, code: string, bots: string | null): Room | null {
 }
 
 interface Talk { map: string; code: string; name: string; bots: string | null; room: Room | null; guest: Guest | null; said: number; since: number }
-const TYPES: Record<string, string> = { js: "text/javascript", glb: "model/gltf-binary", webm: "audio/webm", webp: "image/webp", woff2: "font/woff2", json: "application/json", css: "text/css", html: "text/html; charset=utf-8", bin: "application/octet-stream", svg: "image/svg+xml", png: "image/png" };
+const TYPES: Record<string, string> = { js: "text/javascript", glb: "model/gltf-binary", wav: "audio/wav", webm: "audio/webm", webp: "image/webp", woff2: "font/woff2", json: "application/json", css: "text/css", html: "text/html; charset=utf-8", bin: "application/octet-stream", svg: "image/svg+xml", png: "image/png" };
 /** Static files with byte ranges, which browsers need to loop and seek streamed music. */
 function file(req: Request, path: string): Response {
   let at: string; try { at = resolve(root, `.${decodeURIComponent(path)}`); } catch { return new Response("Bad path", { status: 400 }); }

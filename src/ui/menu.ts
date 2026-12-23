@@ -17,6 +17,7 @@ const CREDITS = `
 <h2>Credits</h2>
 <p>Music by Kevin MacLeod (incompetech.com), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>: “Ibn Al-Noor”, “Desert City”, “Mesmerize”, “Beauty Flow”, “Bossa Antigua”, “Rising Tide”.</p>
 <p>Gunshots are real recordings from the Free Firearm Sound Library (CC0). Foley from OpenGameArt and Freesound contributors (CC0): Kenney, Fantozzi, Wdomino, Eipeiknip, Shamewap, qubodup, FxKid2, SypherZent, minituffy, Harrisando and others.</p>
+<p>Hit marker, kill and headshot sounds from Phantom Forces by StyLiS Studios.</p>
 <p>Scanned surfaces, props, skies, the Mosin-Nagant and the Walther P38 are from Poly Haven (CC0). The other rifles, the knives, the grenades, the attachments, the gloves and the soldiers were modelled for this game.</p>
 <p>Built with three.js and three-mesh-bvh. Type is Archivo.</p>`;
 
@@ -104,7 +105,7 @@ export class Menu {
     return d;
   }
   private sounds() {
-    const a = this.game.audio, d = h("div", "own", "<h3>Your own sounds</h3>"), say = h("p", "", "Hear your own files in place of ours. They stay in this browser, and nobody else hears them."), all = document.createElement("input"); all.type = "file"; all.accept = "audio/*"; all.multiple = true; all.hidden = true; all.dataset.slot = "all";
+    const a = this.game.audio, d = h("div", "own", "<h3>Your own sounds</h3>"), say = h("p", "", "Use your own files in place of the default sounds. Custom files stay in this browser."), all = document.createElement("input"); all.type = "file"; all.accept = "audio/*"; all.multiple = true; all.hidden = true; all.dataset.slot = "all";
     all.onchange = async () => {
       const files = [...(all.files ?? [])], lost = files.filter((f) => !slotFor(f.name)); let said = lost.length ? `Put “hit marker”, “kill” or “headshot” in the name of ${lost.map((f) => f.name).join(", ")}, or choose it below.` : "";
       for (const f of files) { const slot = slotFor(f.name); if (slot) try { await a.adopt(slot, f); } catch (e) { said = `${f.name}: ${(e as Error).message}`; } }
@@ -112,10 +113,10 @@ export class Menu {
     };
     d.append(say, button("link", "Choose all three at once", () => all.click()), all);
     for (const { slot, label } of SLOTS) {
-      const mine = a.own.get(slot), row = h("div", "", `<span>${label}</span>`), name = h("small"), pick = document.createElement("input"); name.textContent = mine?.name ?? "Ours"; pick.type = "file"; pick.accept = "audio/*"; pick.hidden = true; pick.dataset.slot = slot;
+      const mine = a.own.get(slot), row = h("div", "", `<span>${label}</span>`), name = h("small"), pick = document.createElement("input"); name.textContent = mine?.name ?? "Default"; pick.type = "file"; pick.accept = "audio/*"; pick.hidden = true; pick.dataset.slot = slot;
       const hear = async () => { await a.start(); a.hit(slot); }, attempt = async (f: () => Promise<void>) => { try { await f(); this.render(); return true; } catch (e) { say.textContent = (e as Error).message; return false; } };
       pick.onchange = async () => { const f = pick.files?.[0]; if (f && await attempt(() => a.adopt(slot, f))) void hear(); };
-      row.append(name, button("link", "Play", () => void hear()), button("link", mine ? "Change" : "Choose", () => pick.click()), pick); if (mine) row.append(button("link", "Use ours", () => void attempt(() => a.disown(slot)))); d.append(row);
+      row.append(name, button("link", "Play", () => void hear()), button("link", mine ? "Change" : "Choose", () => pick.click()), pick); if (mine) row.append(button("link", "Use default", () => void attempt(() => a.disown(slot)))); d.append(row);
     }
     return d;
   }

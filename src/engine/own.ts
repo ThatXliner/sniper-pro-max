@@ -19,13 +19,17 @@ export function measure(channels: Float32Array[], rate: number) {
   return { loud: Math.sqrt(most / Math.round(0.05 * rate)), peak };
 }
 
+export function measureBuffer(buffer: AudioBuffer) {
+  return measure(Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i)), buffer.sampleRate);
+}
+
 const done = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function store(mode: IDBTransactionMode) { const r = indexedDB.open("sniper-pro-max", 1); r.onupgradeneeded = () => r.result.createObjectStore("sounds"); return (await done(r)).transaction("sounds", mode).objectStore("sounds"); }
 async function read({ name, bytes }: Saved): Promise<Own> {
   // decoding empties the bytes it's given, and these still have to be saved
   const buffer = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes.slice(0)).catch(() => { throw new Error("That file isn't a sound this browser can play."); });
   if (buffer.duration > LONGEST) throw new Error(`Pick a sound under ${LONGEST} seconds.`);
-  return { name, buffer, ...measure(Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i)), buffer.sampleRate) };
+  return { name, buffer, ...measureBuffer(buffer) };
 }
 export async function keep(slot: Slot, f: File) { const s = { name: f.name, bytes: await f.arrayBuffer() }, o = await read(s); await done((await store("readwrite")).put(s, slot)); return o; }
 export async function forget(slot: Slot) { await done((await store("readwrite")).delete(slot)); }
