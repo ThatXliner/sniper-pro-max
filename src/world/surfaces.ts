@@ -57,6 +57,23 @@ export const SURFACES = def({
   marble: { tex: "marble", tile: 5, gain: 1.08, impact: "stone", soft: 0.08 },
   marbleRaw: { tex: "marbleRaw", tile: 5.5, tint: 0xd2e2ff, gain: 1.45, impact: "stone", soft: 0.08 },
   rubble: { tex: "rubble", tile: 3.2, tint: 0xeef0ff, gain: 1.85, impact: "sand", soft: 0.05 },
+  // Blue Hour
+  oldBrick: { tex: "oldBrick", tile: 2.4, tint: 0xd8f0ff, gain: 2.5, impact: "stone", soft: 0.12, grime: true },
+  tanBrick: { tex: "tanBrick", tile: 2.6, tint: 0xf4f0ff, gain: 1.5, impact: "stone", soft: 0.12, grime: true },
+  limewash: { tex: "concrete", tile: 5.5, tint: 0xf6f2ff, gain: 2.3, impact: "stone", soft: 0.12, grime: true },
+  rosePlaster: { tex: "rosePlaster", tile: 2.8, tint: 0xfff4f4, gain: 1.5, impact: "stone", soft: 0.12, grime: true },
+  flakedPlaster: { tex: "flakedPlaster", tile: 3.0, tint: 0xf4f4ff, gain: 1.6, impact: "stone", soft: 0.12, grime: true },
+  tarRoof: { tex: "tarRoof", tile: 2.6, tint: 0xf0f2ff, gain: 3.0, impact: "stone", soft: 0.05 },
+  asphalt: { tex: "asphalt", tile: 3.2, tint: 0xf0f2ff, gain: 1.7, rough: 0.8, impact: "stone", soft: 0.05 },
+  parquet: { tex: "parquet", tile: 1.7, gain: 1.2, rough: 0.8, impact: "wood", soft: 0.4 },
+  terracotta: { tex: "terracotta", tile: 1.8, tint: 0xf0f4ff, gain: 3.2, impact: "tile", soft: 0.1 },
+  zinc: { tex: "zinc", tile: 1.6, tint: 0xe4ecf8, gain: 1.5, impact: "metal", soft: 0.3 },
+  signs: { tex: "signs", tile: 1, gain: 1.7, impact: "metal", soft: 0.3 },
+  pane: { tex: "plaster", tile: 9, tint: 0x1c2430, rough: 0.07, impact: "tile", soft: 1 },
+  winWarm: { tex: "plaster", tile: 1, impact: "tile", soft: 1, emissive: 0xffa04e, glow: 2.6 },
+  winDim: { tex: "plaster", tile: 1, impact: "tile", soft: 1, emissive: 0xe0743a, glow: 0.9 },
+  winBlue: { tex: "plaster", tile: 1, impact: "tile", soft: 1, emissive: 0x6f9cff, glow: 1.8 },
+  neonRose: { tex: "plaster", tile: 1, impact: "tile", soft: 1, emissive: 0xff3f6c, glow: 8 },
 });
 
 export type SurfaceId = keyof typeof SURFACES;

@@ -48,6 +48,20 @@ export const PROPS = {
   hand_truck: { box: null, albedo: [0.3, 0.05, 0.04], impact: "metal" },
   old_tyre: { box: null, albedo: [0.03, 0.03, 0.03], impact: "cloth" },
   portable_welding_cart: { box: [0.3, 1.5, 0.28], albedo: [0.1, 0.2, 0.08], impact: "metal" },
+  // Blue Hour
+  trashbag: { scale: 1.35, box: null, albedo: [0.02, 0.02, 0.02], impact: "cloth" },
+  metal_trash_can: { nodes: ["metal_trash_can_rust", "metal_trash_can_rust_handle_left", "metal_trash_can_rust_handle_right", "metal_trash_can_rust_lid"], box: null, albedo: [0.2, 0.18, 0.16], impact: "metal" },
+  small_lpg_tank: { box: [0.19, 0.6, 0.19], albedo: [0.3, 0.05, 0.04], impact: "metal" },
+  plastic_crate_02: { box: null, albedo: [0.5, 0.3, 0.03], impact: "wood" },
+  outdoor_table_chair_set_01: { box: null, albedo: [0.3, 0.18, 0.08], impact: "wood" },
+  electric_stove: { box: [0.25, 0.86, 0.3], albedo: [0.5, 0.5, 0.48], impact: "metal" },
+  watering_can_metal_01: { box: null, albedo: [0.3, 0.3, 0.3], impact: "metal" },
+  garden_gnome: { box: null, albedo: [0.4, 0.3, 0.2], impact: "tile" },
+  concrete_cat_statue: { scale: 1.3, box: null, albedo: [0.3, 0.28, 0.22], impact: "stone" },
+  painted_wooden_cabinet: { box: [0.58, 1.16, 0.28], albedo: [0.4, 0.38, 0.32], impact: "wood" },
+  sofa_02: { box: [0.88, 0.66, 0.4], albedo: [0.05, 0.05, 0.05], impact: "cloth" },
+  wooden_ladder: { box: null, albedo: [0.2, 0.12, 0.06], impact: "wood" },
+  football: { nodes: ["football_inflated"], box: null, albedo: [0.4, 0.36, 0.3], impact: "cloth" },
 } satisfies Record<string, PropDef>;
 
 export type PropId = keyof typeof PROPS;
