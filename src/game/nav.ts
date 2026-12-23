@@ -75,5 +75,9 @@ export class Nav {
     for (let s = 1; s <= n; s++) { const px = this.x[a]! + (dx * s) / n, pz = this.z[a]! + (dz * s) / n; const c = this.col.get(Math.floor((pz - this.min.z) / CELL) * this.nx + Math.floor((px - this.min.x) / CELL)); const hit = c?.find((i) => Math.abs(this.y[i]! - y) < 0.4); if (hit === undefined) return false; y = this.y[hit]!; }
     return Math.abs(y - this.y[b]!) < 0.4;
   }
-  floor(p: THREE.Vector3): number | null { const h = this.world.cast(new THREE.Vector3(p.x, p.y + 0.6, p.z), new THREE.Vector3(0, -1, 0), 1.6); return h ? h.point.y : null; }
+  /** Height of the ground under p. A ray can slip through a crack between two pieces of the map, so a walkable cell there counts too. */
+  floor(p: THREE.Vector3): number | null {
+    const h = this.world.cast(new THREE.Vector3(p.x, p.y + 0.6, p.z), new THREE.Vector3(0, -1, 0), 1.6); if (h) return h.point.y;
+    const i = this.col.get(Math.floor((p.z - this.min.z) / CELL) * this.nx + Math.floor((p.x - this.min.x) / CELL))?.find((i) => Math.abs(this.y[i]! - p.y) < 0.6); return i === undefined ? null : this.y[i]!;
+  }
 }
