@@ -4,6 +4,9 @@ export type Slot = (typeof SLOTS)[number]["slot"];
 export interface Own { name: string; buffer: AudioBuffer; /** loudest 50 ms */ loud: number; peak: number }
 interface Saved { name: string; bytes: ArrayBuffer }
 
+/** Which sound a file is for, going by its name. */
+export const slotFor = (name: string): Slot | null => (/head/i.test(name) ? "ding" : /kill/i.test(name) ? "kill" : /hit|mark/i.test(name) ? "mark" : null);
+
 /** Anything longer would pile up over a streak. */
 const LONGEST = 5;
 /** How loud our own sound in each slot is, measured the way `tools/audio/build.py` does it. */

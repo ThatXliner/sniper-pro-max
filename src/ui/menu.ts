@@ -1,5 +1,5 @@
 import { at as file } from "../engine/files";
-import { SLOTS } from "../engine/own";
+import { SLOTS, slotFor } from "../engine/own";
 import { ACTIONS, bind, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
 import { DIFFICULTY, rifleOf, SENS, TURN, saveSettings, type Settings } from "../game/config";
@@ -104,7 +104,13 @@ export class Menu {
     return d;
   }
   private sounds() {
-    const a = this.game.audio, d = h("div", "own", "<h3>Your own sounds</h3>"), say = h("p", "", "Pick a file from your computer to hear it in place of ours. It stays in this browser, and nobody else hears it."); d.append(say);
+    const a = this.game.audio, d = h("div", "own", "<h3>Your own sounds</h3>"), say = h("p", "", "Hear your own files in place of ours. They stay in this browser, and nobody else hears them."), all = document.createElement("input"); all.type = "file"; all.accept = "audio/*"; all.multiple = true; all.hidden = true; all.dataset.slot = "all";
+    all.onchange = async () => {
+      const files = [...(all.files ?? [])], lost = files.filter((f) => !slotFor(f.name)); let said = lost.length ? `Put “hit marker”, “kill” or “headshot” in the name of ${lost.map((f) => f.name).join(", ")}, or choose it below.` : "";
+      for (const f of files) { const slot = slotFor(f.name); if (slot) try { await a.adopt(slot, f); } catch (e) { said = `${f.name}: ${(e as Error).message}`; } }
+      this.render(); if (said) this.root.querySelector(".own p")!.textContent = said; else { await a.start(); SLOTS.forEach(({ slot }, i) => a.hit(slot, i * 0.9)); }
+    };
+    d.append(say, button("link", "Choose all three at once", () => all.click()), all);
     for (const { slot, label } of SLOTS) {
       const mine = a.own.get(slot), row = h("div", "", `<span>${label}</span>`), name = h("small"), pick = document.createElement("input"); name.textContent = mine?.name ?? "Ours"; pick.type = "file"; pick.accept = "audio/*"; pick.hidden = true; pick.dataset.slot = slot;
       const hear = async () => { await a.start(); a.hit(slot); }, attempt = async (f: () => Promise<void>) => { try { await f(); this.render(); return true; } catch (e) { say.textContent = (e as Error).message; return false; } };
