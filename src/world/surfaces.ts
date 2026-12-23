@@ -60,6 +60,7 @@ export const SURFACES = def({
   // Blue Hour
   oldBrick: { tex: "oldBrick", tile: 2.4, tint: 0xd8f0ff, gain: 2.5, impact: "stone", soft: 0.12, grime: true },
   tanBrick: { tex: "tanBrick", tile: 2.6, tint: 0xf4f0ff, gain: 1.5, impact: "stone", soft: 0.12, grime: true },
+  sea: { tex: "plaster", tile: 260, tint: 0x4f7f96, rough: 0.2, impact: "sand", soft: 0.05 },
   limewash: { tex: "concrete", tile: 5.5, tint: 0xf6f2ff, gain: 2.3, impact: "stone", soft: 0.12, grime: true },
   rosePlaster: { tex: "rosePlaster", tile: 2.8, tint: 0xfff4f4, gain: 1.5, impact: "stone", soft: 0.12, grime: true },
   flakedPlaster: { tex: "flakedPlaster", tile: 3.0, tint: 0xf4f4ff, gain: 1.6, impact: "stone", soft: 0.12, grime: true },
