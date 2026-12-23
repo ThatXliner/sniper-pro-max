@@ -29,7 +29,7 @@ const GUN: Stat<Rifle>[] = [
 ];
 /** What a tuning slider means on this gun, in the units you'd feel. */
 const UNITS: Record<keyof Tune, (r: Rifle) => string> = {
-  cycle: (r) => `${Math.round(pace(r))} a minute`, ads: (r) => `${r.ads.toFixed(2)} s`, move: (r) => `${(r.move * WALK).toFixed(1)} m/s`, kick: (r) => `${flip(r).up.toFixed(1)}° a shot`,
+  cycle: (r) => `${Math.round(pace(r))} rpm`, ads: (r) => `${r.ads.toFixed(2)} s`, move: (r) => `${(r.move * WALK).toFixed(1)} m/s`, kick: (r) => `${flip(r).up.toFixed(1)}° a shot`,
   zoom: (r) => { const [a, b] = r.zoom.map((z) => +z.toFixed(1)); return a === b ? `${a}×` : `${a}× to ${b}×`; }, drop: (r) => (r.drop ? `${Math.round(Math.tan(holdover(r, 60)) * 6000)} cm at 60 m` : "none"),
 };
 const cuts = (n: number) => (n >= 100 ? "1 cut" : `${Math.ceil(100 / n)} cuts`);
