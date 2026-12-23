@@ -16,6 +16,8 @@ Use Chrome or another browser with WebGL 2.
 | Rifles, attachments, knives, grenades, bot difficulty, tuning sliders | `src/game/config.ts` |
 | Movement feel | `src/game/player.ts` |
 | Bot behaviour | `src/game/bots.ts` |
+| Which guns bots pick, how they work them, how hard they hit | `src/game/arsenal.ts` |
+| How bots learn you're camping | `src/game/haunts.ts` |
 | Kill names and points | `src/game/score.ts` |
 | Maps | `src/world/maps/`, then list the map in `src/world/build.ts` |
 | Materials | `src/world/surfaces.ts` |
@@ -58,3 +60,5 @@ bun run bake souk --rays 48 --step 1    # draft, about 30 seconds
 `bun run assets` downloads the Poly Haven sources into `assets-src/`, which git ignores. Sound rebuilds also need the packs named in `CREDITS.md` in that folder. The finished files are already in `public/`, so you only need this to change them.
 
 `/dev.html` shows the models and rig poses on their own. `tools/play.ts` runs scripted steps in headless Chrome and saves screenshots. `bun tools/record.ts tools/driver.js out.webm annex 45` records a bot playing, with sound.
+
+`bun tools/match.ts roam normal` plays a three-minute match in headless Chrome and prints how it went: kills, deaths, damage taken, how often enemies came near or aimed at you, and frame rate. Use `camp` instead of `roam` to sit on one spot. Run it before and after you change the bots.
