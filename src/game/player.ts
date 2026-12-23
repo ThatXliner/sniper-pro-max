@@ -8,7 +8,9 @@ const STUD = 1.78 / 5;
 const G = 196.2 * STUD, JUMP = Math.sqrt(2 * G * 4 * STUD), R = 0.34, STAND = 1.78, LOW = 1.0;
 const WALK = 14.5 * STUD, SPRINT = WALK * 1.4, AIM = WALK * 0.7, CROUCH = WALK * 0.55;
 /** A slide needs this much of a run-up, starts at SLIDE and lets you go at walking pace. TOP is the most a chain can reach. */
-const RUNUP = WALK * 1.2, SLIDE = 34 * STUD, TOP = 40 * STUD;
+const RUNUP = WALK * 1.2, SLIDE = 34 * STUD, TOP = 44 * STUD;
+/** Carving: turn into the strafe key in the air, at least this fast (rad/s), and speed builds by CARVE m/s each second. */
+const CARVE = 3, TURNING = 0.35;
 const up = new THREE.Vector3(0, 1, 0);
 
 export type Move =
@@ -31,7 +33,7 @@ export class Player {
   legs: Legs = "classic";
   onEvent: (e: MoveEvent, power: number) => void = () => {};
   private c = newContact();
-  private crouched = false; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private stepAcc = 0; private dipV = 0;
+  private crouched = false; private lastYaw = 0; private turn = 0; private carved = 0; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private stepAcc = 0; private dipV = 0;
   private lastWall = new THREE.Vector3();
 
   constructor(public world: Collision) {}
@@ -43,7 +45,7 @@ export class Player {
   dir(out = new THREE.Vector3()) { return out.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
   eyePos(out = new THREE.Vector3()) { return out.set(this.pos.x, this.pos.y + this.eye, this.pos.z); }
 
-  spawn(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.move = { at: "air", since: 0, dived: true }; this.height = STAND; this.eye = 1.62; this.crouched = this.slideNext = false; this.pace = 0; }
+  spawn(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.move = { at: "air", since: 0, dived: true }; this.height = STAND; this.eye = 1.62; this.crouched = this.slideNext = false; this.pace = 0; this.lastYaw = yaw; this.turn = 0; }
 
   update(dt: number, inp: Input | null, aiming: number, mobility: number) {
     const steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps;
@@ -55,7 +57,9 @@ export class Player {
     if (inp?.take("sprint")) { this.crouched = false; if (this.move.at === "slide" && this.move.since > 0.12) this.move = { at: "ground" }; }
     if (inp?.take("slide")) this.lowTap(wish, mobility);
     if (inp?.take("dive")) this.dive(wish, mobility);
-    for (let i = 0; i < steps; i++) this.step(h, wish, fwd, side, sprint, aiming, mobility, !!inp?.down.has("jump"));
+    const spun = Math.atan2(Math.sin(this.yaw - this.lastYaw), Math.cos(this.yaw - this.lastYaw)); this.lastYaw = this.yaw;
+    if (dt > 0) this.turn += (spun / dt - this.turn) * (1 - Math.exp(-18 * dt));
+    for (let i = 0; i < steps; i++) this.step(h, wish, fwd, side, sprint, aiming, mobility, spun / steps, !!inp?.down.has("jump"));
     this.present(dt, side, aiming);
   }
 
@@ -83,9 +87,9 @@ export class Player {
   private limit(top: number) { const s = this.speed; if (s > top) { this.vel.x *= top / s; this.vel.z *= top / s; } }
   private jump(vy = JUMP) { this.vel.y = vy; this.crouched = false; this.buffered = 0; this.coyote = 0; this.move = { at: "air", since: 0, dived: false }; this.onEvent("jump", 1); }
 
-  private step(dt: number, wish: THREE.Vector3, fwd: number, side: number, sprint: boolean, aiming: number, mob: number, holdJump: boolean) {
+  private step(dt: number, wish: THREE.Vector3, fwd: number, side: number, sprint: boolean, aiming: number, mob: number, spun: number, holdJump: boolean) {
     const { vel, pos, c } = this, m = this.move;
-    this.buffered -= dt; this.coyote -= dt; this.slideReady -= dt; this.wallLock -= dt;
+    this.buffered -= dt; this.coyote -= dt; this.slideReady -= dt; this.carved -= dt; this.wallLock -= dt;
     if (m.at !== "ground") (m as { since: number }).since += dt;
 
     if (m.at === "mantle") {
@@ -117,9 +121,17 @@ export class Player {
       else if (ns < WALK * mob) this.move = { at: "ground" };
     } else if (m.at === "air") {
       // You keep the speed you left the ground with and can bend it hard toward where you're holding.
-      if (wish.lengthSq() > 0) {
-        const s = this.speed, to = Math.max(s - 0.3 * dt, (sprint ? SPRINT : WALK) * mob), dx = wish.x * to - vel.x, dz = wish.z * to - vel.z, d = Math.hypot(dx, dz), k = Math.min(1, (42 * dt) / Math.max(d, 1e-4));
+      const into = -side * this.turn;
+      if (into > TURNING && fwd >= 0 && this.speed > WALK * mob) {
+        this.carved = 0.35;
+        const s = this.speed, to = s < TOP * mob ? Math.min(TOP * mob, s + CARVE * Math.min(1, into / 1.2) * dt) : s, k = to / s, x = vel.x, co = Math.cos(spun), si = Math.sin(spun);
+        vel.x = (x * co + vel.z * si) * k; vel.z = (vel.z * co - x * si) * k;
+      } else if (wish.lengthSq() > 0) {
+        // Mid-carve or at speed, a strafe key alone only nudges, so swapping sides doesn't throw you sideways or slow you down.
+        const s = this.speed, glide = fwd === 0 && (this.carved > 0 || Math.abs(this.turn) > TURNING || s > SPRINT * mob * 1.1), grip = glide ? 8 : 42, ahead = vel.x * wish.x + vel.z * wish.z, to = Math.max(s - 0.3 * dt, (sprint ? SPRINT : WALK) * mob), dx = wish.x * to - vel.x, dz = wish.z * to - vel.z, d = Math.hypot(dx, dz), k = Math.min(1, (grip * dt) / Math.max(d, 1e-4));
         vel.x += dx * k; vel.z += dz * k;
+        // Bending your path never costs speed. Pushing back against it does.
+        const n = this.speed, keep = Math.min(s, Math.max(to, glide ? s : 0)); if (ahead > -0.3 * s && n > 0.1 && n < keep) { vel.x *= keep / n; vel.z *= keep / n; }
       }
       vel.y -= G * (m.flung ? 0.35 : 1) * dt;
       if (this.buffered > 0 && this.coyote > 0) this.jump();

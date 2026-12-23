@@ -64,8 +64,22 @@ describe("movement", () => {
   });
   test("letting go of jump ends the hops and friction takes the speed back", () => { const p = hopping((_, i, t) => { if (t > 1) i.down.delete("jump"); }); expect(p.move.at).toBe("ground"); expect(p.speed).toBeLessThan(7.6); });
   test("a hop can be bent around a corner without losing its pace", () => { const p = hopping((q) => { q.yaw += 1.6 / 60; }, 1.5); expect(p.speed).toBeGreaterThan(9); expect(Math.sin(p.yaw) * p.vel.x + Math.cos(p.yaw) * p.vel.z).toBeLessThan(-p.speed * 0.95); });
+  const carve = (key: "left" | "right", turn: number, w: boolean, seconds = 3) => hopping((q, i) => { if (!w) i.down.delete("forward"); i.down.add(key); q.yaw += turn / 60; }, seconds);
+  test("turning into the strafe key builds speed, with or without forward held", () => {
+    const flat = hopping(() => {}, 3).speed; for (const w of [true, false]) { expect(carve("left", 1.4, w).speed).toBeGreaterThan(flat + 2); expect(carve("right", -1.4, w).speed).toBeGreaterThan(flat + 2); }
+  });
+  test("turning away from the strafe key builds nothing", () => { expect(carve("left", -1.4, true).speed).toBeLessThan(12.2); });
+  test("weaving side to side keeps building speed and heads forward", () => {
+    let t0 = 0; const p = hopping((q, i, t) => { t0 = t; const left = Math.sin(t * 5) > 0; i.down.delete("forward"); i.down.delete(left ? "right" : "left"); i.down.add(left ? "left" : "right"); q.yaw = Math.cos(t * 5) * -0.4 + 0.4; }, 2.5);
+    expect(t0).toBeGreaterThan(2); expect(p.speed).toBeGreaterThan(13); expect(p.vel.z).toBeLessThan(-9);
+  });
+  test("a plain sprint jump can be woven up to slide speed without holding forward", () => {
+    const { p, i } = sprintAt(50); i.tap("jump"); let t = 0, low = 99; run(p, i, 3, () => { t += 1 / 60; const left = Math.sin(t * 5) > 0; i.down.delete("forward"); i.down.delete(left ? "right" : "left"); i.down.add(left ? "left" : "right"); p.yaw = (1 - Math.cos(t * 5)) * 0.25; low = Math.min(low, p.speed); });
+    expect(low).toBeGreaterThan(6.5); expect(p.speed).toBeGreaterThan(11);
+  });
+  test("a strafe key without turning still dodges sideways out of a sprint jump", () => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, 0.05); i.down.delete("forward"); i.down.add("left"); run(p, i, 0.25); expect(p.vel.x).toBeLessThan(-4); });
   test("speed has a ceiling however you chain slides, dives, and hops", () => {
-    let top = 0; hopping((q, i, t) => { const n = Math.round(t * 60); if (n % 14 === 0) i.tap("slide"); if (n % 23 === 0) i.tap("dive"); q.yaw += 1.4 / 60; top = Math.max(top, q.speed); }, 12); expect(top).toBeLessThan(14.5);
+    let top = 0; hopping((q, i, t) => { const n = Math.round(t * 60); if (n % 14 === 0) i.tap("slide"); if (n % 23 === 0) i.tap("dive"); i.down.add("left"); q.yaw += 1.4 / 60; top = Math.max(top, q.speed); }, 12); expect(top).toBeLessThan(16);
   });
   test("blink stops at walls instead of passing through", () => { const p = at(0, 0, -20, -Math.PI / 2); p.blink(9); expect(p.pos.x).toBeLessThan(4.8); expect(p.pos.x).toBeGreaterThan(4); });
 });
