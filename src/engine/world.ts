@@ -86,8 +86,8 @@ export class Collision {
     this.ray.origin.copy(a); this.ray.direction.subVectors(b, a);
     const L = this.ray.direction.length(); if (L < 1e-3) return true;
     this.ray.direction.divideScalar(L);
-    const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, L - 0.02);
-    return !h || this.clip[h.faceIndex!] === 1;
+    // a clip volume hides nothing, but whatever stands behind it still does
+    for (let near = 0; ;) { const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, near, L - 0.02); if (!h) return true; if (!this.clip[h.faceIndex!]) return false; near = h.distance + 0.01; }
   }
   /** Pushes a vertical capsule (feet at `p`) out of the world. Returns the summed contact normal info. */
   capsule(p: THREE.Vector3, radius: number, height: number, out: Contact): Contact {
