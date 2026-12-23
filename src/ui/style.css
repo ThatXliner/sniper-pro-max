@@ -38,6 +38,7 @@ kbd { font: 700 .82em/1 Archivo; border: 1.5px solid currentColor; border-radius
 .menu footer { position: absolute; right: clamp(22px, 3.6vw, 64px); bottom: clamp(22px, 4.4vmin, 52px); }
 .play { background: var(--bone); color: var(--ink); font-size: 26px; font-weight: 800; font-stretch: 110%; letter-spacing: -.02em; padding: 17px 42px 18px; border-radius: 4px; transition: background .15s, scale .12s; } .play:hover { background: var(--gold); } .play:active { scale: .97; }
 .sheet { width: min(480px, 100%); overflow: auto; display: grid; gap: 15px; padding: 2px 18px 20px 2px; align-content: start; scrollbar-width: thin; scrollbar-color: #f6eee055 transparent; } .sheet h2 { font-size: 34px; font-weight: 800; letter-spacing: -.03em; } .credits p { max-width: 60ch; color: #f6eee0d9; }
+.match { display: grid; gap: 6px; justify-items: start; } .match p { font-size: 13.5px; color: var(--dim); } .match .link { color: var(--bone); text-decoration: underline; text-underline-offset: 3px; }
 .sheet .choice p { min-height: 0; max-width: none; }
 .toggle { display: flex; gap: 10px; align-items: center; font-weight: 600; cursor: pointer; } .toggle input { accent-color: var(--bone); width: 17px; height: 17px; }
 .keys { display: grid; gap: 13px; font-size: 16px; } .keys div { display: grid; grid-template-columns: 130px 1fr; align-items: baseline; } .keys kbd { justify-self: start; }

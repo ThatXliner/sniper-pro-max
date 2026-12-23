@@ -9,7 +9,7 @@ import { mapById } from "../world/build";
 import { noTags, segSeg, type Actor, type Hit, type ShotTags } from "./actor";
 import { Squad, type Bot } from "./bots";
 import { Bullets } from "./bullets";
-import { DIFFICULTY, PISTOL, RIFLES, tuned, zeroLift, type Rifle, type Settings } from "./config";
+import { DIFFICULTY, PISTOL, RIFLES, TURN, tuned, zeroLift, type Rifle, type Settings } from "./config";
 import { Fx } from "./fx";
 import { Gadgets } from "./gadgets";
 import { dressActor, loadSoldier } from "./models";
@@ -22,6 +22,8 @@ import { ViewModel, type GunAct } from "./viewmodel";
 export type Phase = "menu" | "playing" | "paused" | "over";
 export interface Result { won: boolean; you: number; them: number; score: Score; time: number }
 const GOAL = 75;
+/** Half-height of the view through a 1x scope. */
+const GLASS = 0.5625;
 
 /** The person at the keyboard, as the bots and bullets see them. */
 class Self implements Actor {
@@ -55,7 +57,7 @@ export class Game {
     this.pipe = new Pipeline(canvas); this.input = new Input(canvas);
     if (settings.quality !== "high") this.pipe.setQuality(settings.quality);
     this.scene.add(this.vm.root);
-    this.input.onLock = (l) => { if (!l && this.phase === "playing") this.setPhase("paused"); };
+    this.input.raw = settings.rawMouse; this.input.onLock = (l) => { if (!l && this.phase === "playing") this.setPhase("paused"); };
   }
   private setPhase(p: Phase, r?: Result) { this.phase = p; this.hud.root.classList.toggle("on", p === "playing"); this.onPhase(p, r); }
   get base(): Rifle { return RIFLES.find((r) => r.id === this.settings.rifle) ?? RIFLES[0]!; }
@@ -221,10 +223,13 @@ export class Game {
     const wantAds = live && this.adsHeld && this.act.kind !== "draw" && !(this.act.kind === "reload"), was = this.ads;
     this.ads = THREE.MathUtils.clamp(this.ads + (wantAds ? dt / r.ads : -dt / (r.ads * 0.7)), 0, 1); if (was < 0.62 && this.ads >= 0.62) this.fullAt = this.now; if (was === 0 && this.ads > 0) this.audio.play("scope_in"); if (was === 1 && this.ads < 1) this.audio.play("scope_out");
     const hold = this.ads > 0.9 && i.down.has("sprint"); this.holdBreath += ((hold ? 1 : 0) - this.holdBreath) * (1 - Math.exp(-7 * dt));
-    const e = this.ads * this.ads * (3 - 2 * this.ads), zoom = Math.pow((this.zoomLevel ? r.zoom[1] : r.zoom[0]) * (1 + 0.12 * this.holdBreath), e);
-    const vfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(s.fov) / 2) / (16 / 9)), speedK = THREE.MathUtils.clamp((p.vel.length() - 8.6) / 9, 0, 1), tan = (Math.tan(vfov / 2) * (1 + speedK * 0.13 * (1 - e) + this.fovKick * 0.008)) / zoom;
+    const e = this.ads * this.ads * (3 - 2 * this.ads), rad = THREE.MathUtils.degToRad;
+    // Scopes magnify from a fixed view, so a wide hip view doesn't shrink what you see through the glass.
+    const hip = Math.tan(rad(s.view) / 2), glass = GLASS / ((this.zoomLevel ? r.zoom[1] : r.zoom[0]) * (1 + 0.12 * this.holdBreath)), speedK = THREE.MathUtils.clamp((p.vel.length() - 7.8) / 9, 0, 1);
+    const tan = Math.pow(hip, 1 - e) * Math.pow(glass, e) * (1 + speedK * 0.08 * (1 - e) + this.fovKick * 0.008);
     this.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tan)); this.fovKick *= Math.exp(-9 * dt);
-    const sens = 0.0022 * s.sens * (1 + (Math.pow(1 / zoom, 0.95) * s.scopeSens - 1) * Math.min(1, e * 1.2)); this.look.x = i.dx; this.look.y = i.dy;
+    // A hand movement slides the picture the same distance at every step of zooming in.
+    const sens = TURN * s.sens * Math.pow((glass / Math.tan(rad(80) / 2)) * s.scopeSens, e); this.look.x = i.dx; this.look.y = i.dy;
     if (live) { p.yaw -= i.dx * sens; p.pitch = THREE.MathUtils.clamp(p.pitch - i.dy * sens * (s.invertY ? -1 : 1), -1.54, 1.54); }
     if (live) {
       if (i.take("tool")) { const from = this.gadgets.useTool(p); if (from) this.squad.dropDecoy(from); } if (i.take("smoke")) this.gadgets.throwSmoke(p);

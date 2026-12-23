@@ -1,4 +1,4 @@
-import { DIFFICULTY, PAINTS, RIFLES, STOCK, TUNE_RANGE, holdover, tuned, saveSettings, type Settings, type Tune } from "../game/config";
+import { DIFFICULTY, PAINTS, RIFLES, STOCK, TUNE_RANGE, holdover, tuned, TURN, saveSettings, type Settings, type Tune } from "../game/config";
 import type { Game, Phase, Result } from "../game/game";
 import { MAPS } from "../world/build";
 
@@ -72,10 +72,18 @@ export class Menu {
   }
   private settings() {
     const s = this.s, g = this.game, d = h("section", "sheet", "<h2>Settings</h2>"), vol = () => g.audio.setVolume(s.volume, s.music), pct = (v: number) => `${Math.round(v * 100)}`;
-    d.append(this.slider("Mouse sensitivity", s.sens, 0.1, 4, 0.02, (v) => (s.sens = v), (v) => v.toFixed(2)), this.slider("Scoped sensitivity", s.scopeSens, 0.3, 2, 0.02, (v) => (s.scopeSens = v), (v) => v.toFixed(2)), this.slider("Field of view", s.fov, 75, 120, 1, (v) => (s.fov = v), (v) => `${v}°`), this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.slider("Camera shake", s.shake, 0, 1.5, 0.05, (v) => (s.shake = v), pct),
+    d.append(this.slider("Mouse sensitivity", s.sens, 0.02, 4, 0.01, (v) => (s.sens = v), (v) => v.toFixed(2)), this.matchTurn(), this.slider("Scoped sensitivity", s.scopeSens, 0.3, 2, 0.02, (v) => (s.scopeSens = v), (v) => v.toFixed(2)), this.slider("Field of view", s.view, 60, 110, 1, (v) => (s.view = v), (v) => `${v}°`), this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.slider("Camera shake", s.shake, 0, 1.5, 0.05, (v) => (s.shake = v), pct),
       this.choice("Graphics", [{ v: "high", label: "High", note: "Everything on." }, { v: "medium", label: "Medium", note: "Slightly softer picture, thinner haze." }, { v: "low", label: "Low", note: "For laptops on battery." }], s.quality, (v) => { s.quality = v; g.pipe.setQuality(v); if (g.world) g.pipe.shadows.renderStatic(g.scene, g.world.bounds); }),
-      this.toggle("Mark enemies I can see", s.markers, (v) => (s.markers = v)), this.toggle("Centre dot when not scoped", s.dot, (v) => (s.dot = v)), this.toggle("Right click toggles the scope", s.toggleAds, (v) => (s.toggleAds = v)), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)));
+      this.toggle("Mark enemies I can see", s.markers, (v) => (s.markers = v)), this.toggle("Centre dot when not scoped", s.dot, (v) => (s.dot = v)), this.toggle("Right click toggles the scope", s.toggleAds, (v) => (s.toggleAds = v)), this.toggle("Raw mouse, ignoring the system pointer speed", s.rawMouse, (v) => { s.rawMouse = v; g.input.raw = v; }), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)));
     return d;
+  }
+  /** Copies the feel of another game: the distance that turns you once there turns you once here. */
+  private matchTurn() {
+    const d = h("div", "match", "<p>To match Phantom Forces, find how far you slide the mouse there for one full turn. Then press this, slide it that far and click.</p>"), b = h("button", "link", "Match my turn") as HTMLButtonElement; b.type = "button";
+    b.onclick = async () => {
+      this.click(); b.textContent = "Slide sideways, then click"; const n = await this.game.input.measure(b);
+      if (n !== null && n >= 100) { this.s.sens = Math.min(4, Math.max(0.02, (Math.PI * 2) / (n * TURN))); this.save(); this.render(); } else b.textContent = n === null ? "Match my turn" : "Too short. Try again";
+    }; d.append(b); return d;
   }
   private controls() { const d = h("section", "sheet", "<h2>Controls</h2>"); d.append(h("div", "keys", [["WASD", "move"], ["Shift", "sprint, hold breath when scoped"], ["Space", "jump, vault, hold to keep hopping"], ["C", "slide from a sprint, otherwise crouch"], ["X", "dive, or super jump right after jumping"], ["Right click", "scope"], ["Wheel", "zoom when scoped, otherwise swap gun"], ["R", "reload"], ["1 2", "rifle, pistol"], ["Q", "grapple or blink"], ["G", "smoke"], ["Tab", "scores"]].map(([k, v]) => `<div><kbd>${k}</kbd>${v}</div>`).join(""))); return d; }
   private report(r: Result) {

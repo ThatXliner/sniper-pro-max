@@ -44,6 +44,16 @@ export class Input {
       catch (e) { if ((e as DOMException).name === "NotSupportedError") raw = false; else await new Promise((r) => setTimeout(r, 300)); }
     }
   }
+  /** Counts sideways mouse travel, read the same way as in play, until the next click. Null if cancelled. */
+  async measure(el: HTMLElement): Promise<number | null> {
+    await this.lock(el); if (document.pointerLockElement !== el) return null;
+    return new Promise((done) => {
+      let sum = 0; const off = new AbortController(), end = (v: number | null) => { off.abort(); if (document.pointerLockElement === el) document.exitPointerLock(); done(v); };
+      document.addEventListener("mousemove", (e) => { sum += e.movementX; }, off);
+      document.addEventListener("mousedown", () => end(Math.abs(sum)), off);
+      document.addEventListener("pointerlockchange", () => { if (document.pointerLockElement !== el) end(null); }, off);
+    });
+  }
   /** True once per press. */
   take(a: Action) { return this.hit.delete(a); }
   axis(neg: Action, pos: Action) { return (this.down.has(pos) ? 1 : 0) - (this.down.has(neg) ? 1 : 0); }

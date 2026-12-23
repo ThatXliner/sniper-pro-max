@@ -57,13 +57,15 @@ export type Mode = "skirmish" | "endless";
 export interface Settings {
   rifle: string; tunes: Record<string, Tune>; paints: Record<string, number>;
   tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; map: string;
-  sens: number; scopeSens: number; fov: number; volume: number; music: number; quality: "high" | "medium" | "low";
+  sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; volume: number; music: number; quality: "high" | "medium" | "low";
   toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number;
 }
 const DEFAULTS: Settings = {
   rifle: "longhaul", tunes: {}, paints: {}, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", map: "souk",
-  sens: 1, scopeSens: 1, fov: 90, volume: 0.8, music: 0.45, quality: "high", toggleAds: false, invertY: false, markers: true, dot: true, shake: 1,
+  sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, quality: "high", toggleAds: false, invertY: false, markers: true, dot: true, shake: 1,
 };
+/** Radians turned per mouse count at sensitivity 1. */
+export const TURN = 0.0022;
 const KEY = "sniper-pro-max";
 export function loadSettings(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return { ...DEFAULTS }; }
