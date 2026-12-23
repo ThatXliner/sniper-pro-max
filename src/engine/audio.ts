@@ -5,13 +5,13 @@ const STREAMED = /^(music|amb)_/;
 const groups = new Map<string, string[]>();
 for (const c of cues as string[]) { if (STREAMED.test(c)) continue; const g = c.replace(/\d+$/, ""); for (const k of new Set([c, g])) groups.set(k, [...(groups.get(k) ?? []), c]); }
 
-interface PlayOpts { gain?: number; rate?: number; vary?: number; at?: THREE.Vector3; delay?: number; muffle?: number; bus?: "world" | "ui" }
+interface PlayOpts { gain?: number; rate?: number; vary?: number; at?: THREE.Vector3; delay?: number; muffle?: number; bus?: "world" | "ui"; /** a new sound with the same name here fades the last one out, so fast fire stays crisp */ over?: string }
 
 /** Cues, positional voices, looping beds and streamed music. Nothing loads before the first click. */
 export class Audio {
   private ctx: AudioContext | null = null; private buf = new Map<string, AudioBuffer>();
   private master!: GainNode; private world!: GainNode; private ui!: GainNode; private musicBus!: GainNode; private bedBus!: GainNode; private duck!: BiquadFilterNode; tap: MediaStreamAudioDestinationNode | null = null;
-  private last = new Map<string, number>(); private voices = 0;
+  private last = new Map<string, number>(); private voices = 0; private tails = new Map<string, GainNode>();
   private track: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null; private bed: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null;
   private vol = 0.8; private music = 0.45; private wanted: { music?: string; bed?: string } = {};
 
@@ -38,6 +38,7 @@ export class Audio {
     const s = c.createBufferSource(); s.buffer = b; const v = o.vary ?? 0.04; s.playbackRate.value = (o.rate ?? 1) * (1 + (Math.random() - 0.5) * 2 * v);
     const g = c.createGain(); g.gain.value = o.gain ?? 1; let head: AudioNode = s;
     if (o.muffle) { const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 9000 * Math.pow(0.07, o.muffle); head.connect(f); head = f; }
+    if (o.over) { this.tails.get(o.over)?.gain.setTargetAtTime(0, c.currentTime, 0.03); this.tails.set(o.over, g); }
     head.connect(g); let tail: AudioNode = g;
     if (o.at) { const p = c.createPanner(); p.panningModel = "HRTF"; p.distanceModel = "inverse"; p.refDistance = 5; p.rolloffFactor = 1.1; p.maxDistance = 200; p.positionX.value = o.at.x; p.positionY.value = o.at.y; p.positionZ.value = o.at.z; g.connect(p); tail = p; }
     tail.connect(o.bus === "ui" ? this.ui : this.world); s.start(c.currentTime + (o.delay ?? 0)); this.voices++; s.onended = () => { this.voices--; tail.disconnect(); };
