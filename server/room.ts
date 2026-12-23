@@ -46,6 +46,8 @@ export class Room {
     this.squad = new Squad(def, collision, nav, DIFFICULTY[difficulty], () => this.people, this.bullets, {
       shot: (b, round) => this.tell({ t: "shot", id: b.id, o: flat(round.origin), d: unit(round.dir), speed: r2(round.speed), w: b.gun.id, mult: round.mult, ...(b.gun.suppressed ? { quiet: true } : {}) }),
       arm: (b) => this.tell({ t: "hold", id: b.id, held: b.held }),
+      nade: (b, n, kind, p, v) => this.tell({ t: "nade", id: b.id, n, kind, p: flat(p), v: flat(v) }),
+      burst: (b, n, kind, at, damage) => { this.tell({ t: "burst", id: b.id, n, kind, p: flat(at), cooked: 0, damage }); if (kind === "smoke") this.smoke.add(at); },
       glint() {}, step() {}, smoked: (a, b) => this.smoke.blocks(a, b),
     }, () => new Bones(soldier), [SEATS, SEATS], true);
   }
@@ -77,7 +79,7 @@ export class Room {
     if (m.t === "me") { if (!g.alive) { if (!this.rest && this.now - g.diedAt > 1) { g.diedAt = this.now; g.send({ t: "away" }); } return; } g.pos.set(...m.p); g.vel.set(...m.v).clampLength(0, 60); g.yaw = m.yaw; g.pitch = m.pitch; g.tall = THREE.MathUtils.clamp(m.tall, 0.8, 1.8); g.aim = THREE.MathUtils.clamp(m.aim, 0, 1); g.air = m.air; g.notice = THREE.MathUtils.clamp(m.notice, -0.5, 1); }
     else if (m.t === "spawn") { if (this.rest || (!g.alive && this.now - g.diedAt < 0.4)) return; g.pos.set(...m.p); g.vel.set(0, 0, 0); g.hp = 100; g.alive = true; g.life++; g.decoy = null; }
     else if (m.t === "away") this.away(g);
-    else if (m.t === "shot") { this.tell({ t: "shot", id: g.id, o: m.o, d: m.d, speed: m.speed, w: m.w, drop: m.drop, quiet: m.quiet }, g); if (!m.quiet) for (const b of this.squad.bots) if (b.alive && b.team !== g.team && !b.target && b.pos.distanceTo(g.pos) < 40) b.nextLook = 0; }
+    else if (m.t === "shot") { this.tell({ t: "shot", id: g.id, o: m.o, d: m.d, speed: m.speed, w: m.w, drop: m.drop, quiet: m.quiet }, g); this.squad.heard(g, vec(m.o), vec(m.d).normalize(), m.quiet); }
     else if (m.t === "hold") { if (JSON.stringify(m.held) === JSON.stringify(g.held)) return; g.held = m.held; this.tell({ t: "hold", id: g.id, held: g.held }, g); }
     else if (m.t === "hit") this.hit(g, m);
     else if (m.t === "ouch") {

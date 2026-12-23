@@ -9,7 +9,7 @@ export class Nav {
   x: number[] = []; y: number[] = []; z: number[] = [];
   private col = new Map<number, number[]>();
   private links: Int32Array; private cost: Float32Array;
-  private g: Float32Array; private from: Int32Array; private stamp: Int32Array; private run = 0;
+  private g: Float32Array; private from: Int32Array; private stamp: Int32Array; /** the search that last finished with a cell */ private done: Int32Array; private run = 0;
   private nx: number;
   constructor(private world: Collision, private min: THREE.Vector3, max: THREE.Vector3) {
     this.nx = Math.ceil((max.x - min.x) / CELL) + 2;
@@ -38,7 +38,7 @@ export class Nav {
     const seen = new Int32Array(n).fill(-1); let best = -1, bestN = 0, id = 0;
     for (let s = 0; s < n; s++) { if (seen[s]! >= 0) continue; const q = [s]; seen[s] = id; let c = 0; while (q.length) { const i = q.pop()!; c++; for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j >= 0 && seen[j]! < 0) { seen[j] = id; q.push(j); } } } if (c > bestN) { bestN = c; best = id; } id++; }
     this.region = seen; this.main = best;
-    this.g = new Float32Array(n); this.from = new Int32Array(n); this.stamp = new Int32Array(n);
+    this.g = new Float32Array(n); this.from = new Int32Array(n); this.stamp = new Int32Array(n); this.done = new Int32Array(n);
   }
   private region: Int32Array; private main: number;
   get size() { return this.x.length; }
@@ -53,16 +53,18 @@ export class Nav {
     return best;
   }
 
-  path(a: THREE.Vector3, b: THREE.Vector3): THREE.Vector3[] | null {
+  /** @param toll how much worse than usual a step at x,z is, 1 or more, for keeping out of someone's view */
+  path(a: THREE.Vector3, b: THREE.Vector3, toll?: (x: number, z: number) => number): THREE.Vector3[] | null {
     const s = this.nearest(a), t = this.nearest(b); if (s < 0 || t < 0) return null;
-    const run = ++this.run, heap: [number, number][] = [], H = (i: number) => Math.hypot(this.x[i]! - this.x[t]!, this.z[i]! - this.z[t]!, (this.y[i]! - this.y[t]!) * 1.5);
+    // with a toll every step costs more than its length, so the guess of what's left has to grow too or the search spreads over the whole map
+    const run = ++this.run, heap: [number, number][] = [], far = toll ? 1.3 : 1, H = (i: number) => far * Math.hypot(this.x[i]! - this.x[t]!, this.z[i]! - this.z[t]!, (this.y[i]! - this.y[t]!) * 1.5);
     const push = (f: number, i: number) => { let c = heap.length; heap.push([f, i]); while (c > 0) { const p = (c - 1) >> 1; if (heap[p]![0] <= f) break; heap[c] = heap[p]!; c = p; } heap[c] = [f, i]; };
     const pop = () => { const r = heap[0]!, l = heap.pop()!; if (heap.length) { let c = 0; for (;;) { let k = c * 2 + 1; if (k >= heap.length) break; if (k + 1 < heap.length && heap[k + 1]![0] < heap[k]![0]) k++; if (heap[k]![0] >= l[0]) break; heap[c] = heap[k]!; c = k; } heap[c] = l; } return r; };
     this.g[s] = 0; this.from[s] = -1; this.stamp[s] = run; push(H(s), s);
     let found = false, guard = 0;
     while (heap.length && guard++ < 60000) {
-      const [f, i] = pop(); if (i === t) { found = true; break; } if (f > this.g[i]! + H(i) + 0.01) continue;
-      for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j < 0) continue; const ng = this.g[i]! + (di < 4 ? CELL : CELL * 1.414) * this.cost[j]!; if (this.stamp[j] !== run || ng < this.g[j]! - 1e-4) { this.stamp[j] = run; this.g[j] = ng; this.from[j] = i; push(ng + H(j), j); } }
+      const i = pop()[1]; if (i === t) { found = true; break; } if (this.done[i] === run) continue; this.done[i] = run;
+      for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j < 0 || this.done[j] === run) continue; const ng = this.g[i]! + (di < 4 ? CELL : CELL * 1.414) * this.cost[j]! * (toll ? toll(this.x[j]!, this.z[j]!) : 1); if (this.stamp[j] !== run || ng < this.g[j]! - 1e-4) { this.stamp[j] = run; this.g[j] = ng; this.from[j] = i; push(ng + H(j), j); } }
     }
     if (!found) return null;
     const raw: number[] = []; for (let i = t; i >= 0; i = this.from[i]!) raw.push(i); raw.reverse();

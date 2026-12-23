@@ -15,6 +15,7 @@ import { DIFFICULTY, KNIVES, NADES, PISTOL, RIFLES, TURN, blastAt, fitted, inHan
 import { Fx } from "./fx";
 import { characterOf, DASH, PULSE, RUSH } from "./characters";
 import { Gadgets } from "./gadgets";
+import { fly } from "./lob";
 import { dressActor, heldModel, loadSoldier } from "./models";
 import { Nav } from "./nav";
 import { Recoil, STILL } from "./recoil";
@@ -144,7 +145,7 @@ export class Game {
   start() {
     this.kept?.();
     const live = this.live, s = this.settings, w = this.world!, skill = DIFFICULTY[s.difficulty];
-    this.score = new Score(); this.you = this.them = 0; this.clock = 0; this.hud.reset(); this.killer = this.nemesis = null; this.marks.clear(); this.killsSeen = 0; this.lastKillAt = -9; this.pipe.smoke.forEach((q) => (q.w = 0));
+    this.score = new Score(); this.you = this.them = 0; this.clock = 0; this.hud.reset(); this.killer = this.nemesis = null; this.marks.clear(); this.killsSeen = 0; this.lastKillAt = -9; this.fizz.clear(); this.pipe.smoke.forEach((q) => (q.w = 0));
     this.scene.remove(this.gadgets.group); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, s.tool); this.scene.add(this.gadgets.group); this.gadgets.onEvent = (e, at) => this.onGadget(e, at); this.gadgets.onBlast = (k, at, cooked) => this.onBlast(k, at, cooked); this.back = null; this.deaf = 0;
     if (live) { this.gadgets.onThrow = (n, k, p, v) => live.nade(n, k, p, v); this.gadgets.onBurst = (n, k, at, c) => live.burst(n, k, at, c); }
     this.rigs.forEach((r) => r.setVisible(false));
@@ -157,6 +158,7 @@ export class Game {
     });
     const hooks: SquadHooks = {
       shot: (b) => this.report(b, b.rig.fwd, b.gun, !!b.gun.suppressed), arm: (b) => void this.arm(b),
+      nade: (b, n, kind, p, v) => this.lobbed(`${b.id}:${n}`, b, kind, p, v), burst: (b, n, kind, at, damage) => this.landed(`${b.id}:${n}`, b, kind, at, damage),
       glint: (b) => { const eye = this.player.eyePos(), k = 0.6 + b.charge * 1.1; this.fx.emit({ pos: b.rig.muzzle.clone().lerp(eye, 0.02), color: 0xffe0ea, life: 0.05, size: 0.35 * k + eye.distanceTo(b.pos) * 0.007 * k, glow: 5 * k }); if (b.charge > 0.7 && b.target?.human) this.fx.trail(b.rig.muzzle, eye.clone().add(new THREE.Vector3(0, -0.12, 0)), 0xff2a55, 0.006, 0.03, false, 1.4); if (this.now - (this.glints.get(b) ?? -9) > 2) { this.glints.set(b, this.now); if (b.target?.human) this.audio.play("glint", { gain: 1.1 }); } this.marks.set(b, this.now); },
       step: (b) => { if (b.pos.distanceTo(this.player.pos) < 17) this.audio.play("step", { at: b.pos, gain: b.team === 1 ? 1.5 : 0.6, vary: 0.09 }); },
       smoked: (a, b) => this.gadgets.blocks(a, b),
@@ -183,9 +185,9 @@ export class Game {
       },
       hurt: (from, m) => { if (!this.self.alive) return; this.self.hp = m.hp; this.onHurt({ zone: m.head ? "head" : "torso", point: this.player.eyePos(), dir: new THREE.Vector3(), damage: m.damage, from, weapon: m.gun, distance: from.pos.distanceTo(this.player.pos), tags: noTags() }, true); },
       kill: (k, x, gun, head) => { if (this.phase === "playing" || this.phase === "paused") this.hud.kill({ ...k, name: k.you ? "You" : k.name }, { ...x, name: x.you ? "You" : x.name }, gun, head); },
-      nade: (key, m) => this.gadgets.foreign(key, m.kind, v(m.p), v(m.v)),
+      nade: (key, m, b) => this.lobbed(key, b, m.kind, v(m.p), v(m.v)),
       // a stun from your own side leaves you alone
-      burst: (key, m, foe) => { this.gadgets.foreignBurst(key, m.kind, v(m.p)); if (m.kind !== "smoke") this.onBlast(m.kind, v(m.p), m.cooked, foe ? "foe" : "friend"); },
+      burst: (key, m, foe, b) => { if (b && m.damage !== undefined) { this.landed(key, b, m.kind, v(m.p), m.damage); return; } this.gadgets.foreignBurst(key, m.kind, v(m.p)); if (m.kind !== "smoke") this.onBlast(m.kind, v(m.p), m.cooked, foe ? "foe" : "friend"); },
       smoke: (at, age) => this.gadgets.cloud(at, age),
       away: () => { if (this.phase === "playing" && this.self.alive) this.spawn(); },
       over: () => { if (this.phase === "playing" || this.phase === "paused") { this.standing(); this.finish(); } },
@@ -295,6 +297,15 @@ export class Game {
     }
     const own = blastAt(n, d) * 0.75; if (own > 1 && seen && this.self.alive) this.self.hurt({ zone: "torso", point: eye, dir: eye.clone().sub(at).normalize(), damage: own, from: this.self, weapon: n.name, distance: d, tags });
   }
+  /** Bots' frags lying about, which blink so you can see one in time to leave. */
+  private fizz = new Map<string, { pos: THREE.Vector3; vel: THREE.Vector3; t: number }>();
+  private lobbed(key: string, b: Bot | undefined, kind: NadeId, p: THREE.Vector3, v: THREE.Vector3) { this.gadgets.foreign(key, kind, p.clone(), v.clone()); if (!b || b.real) return; this.audio.play("pin", { at: p, gain: 2 }); if (b.team === 1 && NADES[kind].damage) this.fizz.set(key, { pos: p.clone(), vel: v.clone(), t: 0 }); }
+  /** A bot's grenade went off. Only you can say what it did to you. */
+  private landed(key: string, b: Bot, kind: NadeId, at: THREE.Vector3, damage: number) {
+    this.fizz.delete(key); this.gadgets.foreignBurst(key, kind, at); if (kind === "smoke") return; this.onBlast(kind, at, 0, b.team ? "foe" : "friend");
+    const eye = this.player.eyePos(), chest = this.self.chest(new THREE.Vector3()), n = NADES[kind], d = Math.min(at.distanceTo(chest), at.distanceTo(this.player.pos)), hit = damage * Math.max(0, 1 - d / n.radius), from = at.clone().add(new THREE.Vector3(0, 0.3, 0));
+    if (b.team === 1 && hit > 1 && this.self.alive && (this.world!.collision.clear(from, eye) || this.world!.collision.clear(from, chest))) this.self.hurt({ zone: "torso", point: eye, dir: eye.clone().sub(at).normalize(), damage: hit, from: b, weapon: n.name, distance: d, tags: noTags() });
+  }
   private startCut() { this.act = { kind: "swing", t: 0, n: this.cuts++ }; this.cool = this.knife.swing; this.trigger = 0; this.audio.play("knife_swing", { vary: 0.08, rate: 0.5 / this.knife.swing > 1.5 ? 1.2 : 1 }); }
   /** Pulling pins, counting down and letting go. */
   private grenades(live: boolean) {
@@ -325,7 +336,7 @@ export class Game {
     } else { this.vm.kick(kick * (r.id === "pistol" ? 0.55 : 1), this.ads); this.shake += 0.32 * kick; this.fovKick = 1.9 * kick; screen.flash = r.suppressed ? 0.08 : 0.5; }
     this.fx.muzzle(mz, d, (tube ? 0.16 : r.id === "pistol" ? 0.6 : fast ? 0.45 : 0.75 + r.kick * 0.35) * (r.suppressed ? 0.18 : 1)); if (r.suppressed) this.audio.play("shot_quiet", { rate: r.sound.pitch * (1.12 - r.sound.low * 0.12), vary: 0.03, ...(fast ? { over: "you" } : {}) }); else this.audio.play(r.sound.shot, { rate: r.sound.pitch, vary: 0.018, ...(fast ? { over: "you" } : {}) });
     if (r.action === "bolt" && this.ammo[0] > 0) this.pendingBolt = 0.1; else if (r.action !== "bolt") { this.act = { kind: "bolt", t: 0 }; this.eject(); }
-    if (!r.suppressed && !this.live && !this.kept) for (const b of this.squad.enemies) if (b.alive && !b.target && b.pos.distanceTo(p.pos) < 40) b.nextLook = 0;
+    if (!this.kept) this.squad.heard(this.self, o, d, !!r.suppressed);
   }
   /** Bipod down: crouched, still and on the ground. */
   private braced(r: Rifle) { const p = this.player; return !!r.bipod && p.move.at === "ground" && p.bodyHeight < 1.3 && p.speed < 0.7; }
@@ -436,7 +447,9 @@ export class Game {
     }
     this.grenades(live); this.self.notice = r.notice ?? 0;
     this.camera(dt, e, r); this.guns(dt); this.camera(0, e, r);
-    this.gadgets.update(dt, p, this.vm.offHand); this.squad.update(wdt); this.bullets.update(wdt); this.fx.update(wdt);
+    this.gadgets.update(dt, p, this.vm.offHand); this.squad.update(wdt);
+    for (const [key, f] of this.fizz) { f.t += wdt; fly(this.world!.collision, f.pos, f.vel, wdt); if (f.t > 6) this.fizz.delete(key); else if (f.t % 0.24 < 0.12) this.fx.emit({ pos: f.pos.clone().add(new THREE.Vector3(0, 0.08, 0)), color: 0xff2a3c, life: 0.05, size: 0.16 + f.pos.distanceTo(p.pos) * 0.012, glow: 6 }); }
+    this.bullets.update(wdt); this.fx.update(wdt);
     this.vm.update(dt, this.cam, p, r, this.ads, this.act, this.look, live && i.down.has("sprint") && p.speed > 5.6 && p.move.at !== "slide" && this.trigger <= 0 && this.cool <= 0, !live || this.drop > 0.12 || (picture(r) && screen.scope > 0.55));
     if (live && r.laser && this.ads < 0.9) { const o = p.eyePos(), h = this.world!.collision.cast(o, this.aimDir(), 90); if (h) this.fx.emit({ pos: h.point.clone().addScaledVector(h.normal, 0.02), color: 0xff2030, life: 0.03, size: 0.02 + h.distance * 0.0028, glow: 9 }); }
     const k = (a: number) => Math.exp(-a * dt); screen.hurt = Math.max(screen.hurt * k(1.7), live ? Math.max(0, 0.45 - this.self.hp / 110) : 0.16); screen.heal *= k(3); screen.flash *= k(26); screen.blink *= k(7.5); screen.dead += ((live ? 0 : 1) - screen.dead) * (1 - k(6)); screen.speed = speedK * (1 - e);

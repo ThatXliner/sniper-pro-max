@@ -27,7 +27,8 @@ export type Down =
   | { t: "hurt"; from: number; hp: number; damage: number; gun: string; head: boolean }
   | { t: "kill"; k: number; v: number; life: number; gun: string; head: boolean; p: V; n: V; kills: number; deaths: number }
   | { t: "nade"; id: number; n: number; kind: NadeId; p: V; v: V }
-  | { t: "burst"; id: number; n: number; kind: NadeId; p: V; cooked: number }
+  /** `damage` is what a bot's does in the middle; people work out their own */
+  | { t: "burst"; id: number; n: number; kind: NadeId; p: V; cooked: number; damage?: number }
   /** the server gave up waiting for you and took you off the field */
   | { t: "away" }
   /** you were gone so long that your seat went to a bot */
