@@ -42,7 +42,7 @@ export class Menu {
   private click() { this.game.audio.play("ui_click", { bus: "ui" }); }
 
   private key(e: KeyboardEvent) {
-    if (this.phase === "playing" || (e.target as HTMLElement).tagName === "INPUT") return;
+    if (this.phase === "playing" || this.game.input.locked || (e.code === "Escape" && this.game.input.justFreed) || (e.target as HTMLElement).tagName === "INPUT") return;
     if (e.code === "Escape" && this.panel !== "none") { this.shut(); return; }
     if (e.code === "Space") { e.preventDefault(); if (!e.repeat && this.panel !== "controls") void this.play(); return; }
     if (this.panel === "loadout") { this.bench.key(e); return; } if (this.panel === "character") { this.cast.key(e); return; }

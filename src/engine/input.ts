@@ -33,6 +33,8 @@ export class Input {
     window.addEventListener("blur", () => this.down.clear());
     document.addEventListener("pointerlockchange", () => { this.locked = document.pointerLockElement === el; this.lockedAt = performance.now(); if (!this.locked) this.down.clear(); this.onLock(this.locked); });
   }
+  /** Escape both frees the mouse and reaches the page in some browsers, and it should only do the first. */
+  get justFreed() { return !this.locked && performance.now() - this.lockedAt < 300; }
   press(a: Action) { this.down.add(a); this.hit.add(a); }
   release(a: Action) { this.down.delete(a); }
   async lock(el = this.el) {

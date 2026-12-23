@@ -1,11 +1,13 @@
 import { at as file } from "../engine/files";
 import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SLOTS, STOCK, TUNE_RANGE, fade, fitted, holdover, pace, partsOf, plain, rifleOf, saveSettings, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
+import type { Action } from "../engine/keys";
+import { FAR } from "../game/range";
 import { WALK } from "../game/player";
 import { pattern, STILL } from "../game/recoil";
 import type { Game } from "../game/game";
 import type { Bench } from "../game/viewmodel";
 import { button, h, slider } from "./dom";
-import { RecoilTest, drawTarget, flip, verdict } from "./recoil";
+import { drawTarget, flip, verdict } from "./recoil";
 
 /** One line of the comparison. `span` runs from the worst end of the bar to the best; without it neither end is better. */
 interface Stat<T> { label: string; of(t: T): number; text(t: T): string; span?: [worst: number, best: number] }
@@ -53,10 +55,10 @@ export const partList = (l: Loadout) => partsOf(l.parts).map((p) => p.name).join
 
 /** Pick a loadout, then a place on the gun, then what goes there. Pointing at a card tries it on. */
 export class LoadoutScreen {
-  readonly root = h("section", "bench"); private at: Bench = "rifle"; private stats = h("dl", "stats"); private dots = new Map<Slot, HTMLElement>(); private drag: { x: number; y: number } | null = null; private test: RecoilTest | null = null;
+  readonly root = h("section", "bench"); private at: Bench = "rifle"; private stats = h("dl", "stats"); private dots = new Map<Slot, HTMLElement>(); private drag: { x: number; y: number } | null = null; private caption = h("p", "tally");
   constructor(private game: Game, private s: Settings, private leave: () => void, private play: () => void) {}
   open(at: Bench = "rifle") { this.at = at; this.game.onBench = () => this.place(); this.game.study(this.at); this.render(); }
-  close() { this.test?.stop(); this.test = null; if (this.game.bench) this.game.study(null); }
+  close() { if (this.game.bench) this.game.study(null); }
   key(e: KeyboardEvent) { const n = +e.key; if (n >= 1 && n <= this.s.loadouts.length) this.choose(n - 1); }
 
   private get l() { return this.game.loadout; }
@@ -90,7 +92,7 @@ export class LoadoutScreen {
 
   /** A small target under the numbers: where this build puts its shots, and where the one you're pointing at would. */
   private preview(now: Rifle, next: Rifle) {
-    if (this.at === "recoil") return; const b = button("mini", `<span>Recoil</span><canvas></canvas><small>${verdict(next, true)}</small>`, () => this.go("recoil")); b.dataset.key = "mini"; b.tabIndex = -1; this.stats.append(b);
+    const b = button("mini", `<span>Recoil</span><canvas></canvas><small>${verdict(next, true)}</small>`, () => this.go("recoil")); b.dataset.key = "mini"; b.tabIndex = -1; this.stats.append(b);
     const same = JSON.stringify([now.kick, now.hipSpread, now.cycle]) === JSON.stringify([next.kick, next.hipSpread, next.cycle]), set = (r: Rifle, color: string) => ({ holes: pattern(r, true), color, join: !!r.auto, ring: r.hipSpread * STILL });
     requestAnimationFrame(() => { const c = b.querySelector("canvas")!; if (c.isConnected) drawTarget(c, same ? [set(next, "#f6eee0")] : [set(now, "#f6eee066"), set(next, "#ffcf5c")], true); });
   }
@@ -109,23 +111,25 @@ export class LoadoutScreen {
     const rail = h("nav", "rail"), item = (at: Bench, label: string, value: string) => { const b = this.tag(button(at === this.at ? "on" : "", `<span>${label}</span>${value}`, () => this.go(at)), `rail-${at}`); const dot = () => this.dots.get(at as Slot); b.onpointerenter = () => dot()?.classList.add("lit"); b.onpointerleave = () => dot()?.classList.remove("lit"); rail.append(b); };
     item("rifle", "Rifle", r.name); for (const s of SLOTS) item(s.slot, s.label, PARTS.find((p) => p.id === l.parts[s.slot])?.name ?? s.bare); item("recoil", "Recoil", "Test it"); item("paint", "Paint and tuning", this.s.tunes[r.id] || this.s.paints[r.id] ? "Yours" : "Stock"); item("knife", "Knife", KNIVES.find((k) => k.id === l.knife)?.name ?? ""); item("nade", "Grenade", NADES[l.nade].name);
     rail.append(button("link", "Back to stock", () => { delete this.s.tunes[r.id]; delete this.s.paints[r.id]; this.change(plain(r.id)); }));
-    const stage = h("div", "stage"); stage.onpointerdown = (e) => { this.drag = { x: e.clientX, y: e.clientY }; stage.setPointerCapture(e.pointerId); }; stage.onpointerup = stage.onpointercancel = () => (this.drag = null);
+    const stage = h("div", "stage"); stage.onpointerdown = (e) => { if (this.at === "recoil") { void this.game.audio.start(); void this.game.input.lock(); return; } this.drag = { x: e.clientX, y: e.clientY }; stage.setPointerCapture(e.pointerId); }; stage.onpointerup = stage.onpointercancel = () => (this.drag = null);
     stage.onpointermove = (e) => { if (!this.drag) return; const q = this.game.vm.spin; q.x += (e.clientX - this.drag.x) * 0.008; q.y += (e.clientY - this.drag.y) * 0.006; this.drag = { x: e.clientX, y: e.clientY }; };
     stage.onwheel = (e) => { const q = this.game.vm.spin; q.zoom = Math.min(1.35, Math.max(0.5, q.zoom * Math.exp(e.deltaY * 0.0012))); };
     for (const s of SLOTS) { const d = button("dot", `<span>${s.label}</span>`, () => this.go(s.slot)); d.ariaLabel = s.label; d.tabIndex = -1; this.dots.set(s.slot, d); }
-    this.test?.stop(); this.test = this.at === "recoil" ? new RecoilTest(this.game, () => this.game.built(this.l)) : null; const tray = h("div", "tray"); if (this.at === "paint") tray.append(this.workshop());
+    this.root.classList.toggle("shooting", this.at === "recoil"); const tray = h("div", "tray"); if (this.at === "paint") tray.append(this.workshop());
     for (const c of list) {
       const b = this.tag(button(`card ${c.id === now ? "on" : ""}`, `${c.img ? `<img src="${file(`/ui/${c.img}.webp`)}" alt="" draggable="false"/>` : `<div class="bare"></div>`}<b>${c.name}</b><p>${c.note}</p>`, () => this.change(this.with(c.id))), `card-${c.id}`); b.setAttribute("aria-pressed", String(c.id === now));
       const on = () => { this.compare(this.with(c.id)); if (this.at !== "rifle") this.game.study(this.at, this.with(c.id)); }; b.onpointerenter = on; b.onfocus = on; tray.append(b);
     }
     tray.onpointerleave = () => { this.compare(); this.game.study(this.at); };
     const top = h("header"); top.append(button("link", "Back", () => { this.click(); this.leave(); }), tabs, button("play", this.game.phase === "paused" ? "Resume" : "Play", this.play));
-    this.compare(); this.root.append(stage, ...this.dots.values(), top, rail, this.stats, tray); if (this.test) this.root.append(this.test.root); this.place();
+    this.compare(); this.root.append(stage, ...this.dots.values(), top, rail, this.stats, tray); if (this.at === "recoil") this.root.append(this.caption); this.place();
     if (focus) this.root.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
   }
   private tag(b: HTMLButtonElement, key: string) { b.dataset.key = key; return b; }
   /** Keeps the dots on the gun as it turns. */
   private place() {
+    this.root.classList.toggle("held", this.at === "recoil" && this.game.input.locked);
+    if (this.at === "recoil") { const s = this.game.shots, cm = (m: number) => `${Math.round(m * 100)} cm`, k = (a: Action) => `<kbd>${this.game.key(a)}</kbd>`, html = s && s.fired > 1 ? `${s.fired} fired. ${cm(s.high)} high, ${cm(s.wide)} wide at ${FAR} m.` : this.game.input.locked ? `${k("ads")} aims, ${k("reload")} reloads onto a clean target. <kbd>Esc</kbd> puts it down.` : "Click to pick it up and shoot."; if (this.caption.innerHTML !== html) this.caption.innerHTML = html; }
     const spots = this.game.vm.spots(), show = this.at === "rifle" || this.at === "paint";
     for (const [slot, d] of this.dots) { d.classList.toggle("off", !show || !spots); if (show && spots) { const p = this.game.vm.onScreen(spots[slot]); d.style.transform = `translate(${p.x * innerWidth}px, ${p.y * innerHeight}px)`; } }
   }
