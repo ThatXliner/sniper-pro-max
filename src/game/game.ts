@@ -250,17 +250,15 @@ export class Game {
     if (killed) { this.audio.play("bodyfall", { at: v.pos, gain: 1, delay: 0.45, vary: 0.1 }); if (!from.human) { from.kills++; this.point(from.team, from, v, weapon, zone === "head"); } }
     if (!from.human) return;
     if (!tags.by) this.score.hit(); this.hud.hitmark(zone === "head", killed);
-    // A headshot waits for the gun's own crack to pass, then cracks and tinks as one thing. A body shot thuds at once and rings a beat later.
-    const far = Math.min(0.1, dist / 700), hear = zone === "head" ? 0.1 + far : Math.max(0.03, far), ring = hear + (zone === "head" ? 0.03 : 0.075);
-    if (zone === "head") this.audio.play("head", { gain: 1, delay: hear, bus: "ui", vary: 0.03 }); else { this.audio.play("body", { gain: 1, delay: hear, bus: "ui", vary: 0.06 }); }
-    if (!killed) { this.audio.play("tick", { bus: "ui", delay: hear }); return; }
+    // A kill waits for the gun's own crack to pass, so its click and crunch land in the clear.
+    const far = Math.min(0.1, dist / 700), head = zone === "head", hear = head || killed ? 0.1 + far : Math.max(0.03, far);
+    if (!killed) { this.audio.play(head ? "head" : "body", { delay: hear, bus: "ui", vary: head ? 0.03 : 0.06 }); this.audio.hit("mark", hear); return; }
     this.gadgets.reward(); this.self.kills++; if (zone === "head") this.self.heads++;
     const saved = !!bot.target && !bot.target.human && this.now - bot.lastSeen < 1;
     const r = this.score.kill({ zone, distance: dist, tags, revenge: this.nemesis === v, saved }, this.now); if (this.nemesis === v) this.nemesis = null;
     const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], step = scale[Math.min(scale.length - 1, this.score.chainAt(this.now) - 1)]!;
-    this.audio.dip(hear, zone === "head" ? 0.35 : 0.45);
-    if (zone === "head") { this.audio.play("ding", { bus: "ui", delay: ring, rate: 2 ** (Math.min(12, step) / 12), /* any higher is shrill */ vary: 0 }); if (!this.live) this.slow = 0.055; } else this.audio.play("kill", { bus: "ui", delay: ring, rate: 2 ** (step / 24), vary: 0 });
-    this.hud.awards(r.awards); if (r.multi) { this.hud.multikill(r.multi.level, r.multi.name); this.audio.play(`multi${Math.min(6, r.multi.level)}`, { bus: "ui", delay: ring + 0.11, vary: 0, gain: 0.85 }); } if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`);
+    this.audio.dip(hear, head ? 0.35 : 0.45); this.audio.hit(head ? "ding" : "kill", hear, head ? 2 ** (Math.min(12, step) / 12) /* any higher is shrill */ : 1); if (head && !this.live) this.slow = 0.055;
+    this.hud.awards(r.awards); if (r.multi) { this.hud.multikill(r.multi.level, r.multi.name); this.audio.play(`multi${Math.min(6, r.multi.level)}`, { bus: "ui", delay: hear + 0.2, vary: 0, gain: 0.85 }); } if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`);
     this.point(0, this.self, v, weapon, zone === "head");
   }
 

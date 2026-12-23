@@ -37,6 +37,9 @@ export class Audio {
   /** Pulls the world down for a moment, so what comes next stands clear of the gunshot. */
   dip(delay: number, to: number) { const c = this.ctx; if (!c) return; const g = this.under.gain, t = c.currentTime + delay; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, 0.012); g.setTargetAtTime(1, t + 0.16, 0.14); }
 
+  /** The answer to landing a hit. Only the headshot's note climbs with a streak, so its click and crunch are a cue of their own. */
+  hit(cue: "mark" | "kill" | "ding", delay = 0, rate = 1) { if (cue === "ding") this.play("crunch", { bus: "ui", delay, vary: 0.02 }); this.play(cue, { bus: "ui", delay, rate, vary: cue === "ding" ? 0 : 0.02 }); }
+
   play(cue: string, o: PlayOpts = {}) {
     const c = this.ctx, list = groups.get(cue); if (!c || !list || c.state !== "running" || this.voices > 56) return;
     let pick = list[Math.floor(Math.random() * list.length)]!; if (list.length > 1 && this.last.get(cue) === list.indexOf(pick)) pick = list[(list.indexOf(pick) + 1) % list.length]!; this.last.set(cue, list.indexOf(pick));
