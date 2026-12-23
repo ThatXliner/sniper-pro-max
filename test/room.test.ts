@@ -48,7 +48,7 @@ describe("a live room", () => {
   test("bots kill with guns you can pick", () => { const room = new Room("t", ground), a = enter(room, "a"); run(room, 90); const names = new Set(RIFLES.map((r) => r.name)), feed = a.got.filter((m) => m.t === "kill"); expect(feed.length).toBeGreaterThan(0); for (const m of feed) expect(names.has(m.gun)).toBe(true); for (const m of a.got) if (m.t === "shot") expect(RIFLES.some((r) => r.id === m.w)).toBe(true); });
   test("someone who goes quiet is taken off the field", () => { const room = new Room("t", ground), a = enter(room, "a"); far(room, a.g); run(room, 2.5); expect(a.g.alive).toBe(true); run(room, 1); expect(a.g.alive).toBe(false); expect(a.last("away")).toBeDefined(); expect(room.people.length).toBe(1); run(room, IDLE); expect(a.last("idle")).toBeDefined(); expect(room.people.length).toBe(0); });
   test("bots play on by themselves, at a cost one core can carry eight times over", () => {
-    const room = new Room("t", ground), a = enter(room, "a"); run(room, 5); const from = performance.now(); run(room, 30); const each = (performance.now() - from) / (30 * TICKS);
+    const room = new Room("t", ground), a = enter(room, "a"); run(room, 5); const from = performance.now(); run(room, 90); const each = (performance.now() - from) / (90 * TICKS);
     const bots = room.squad.bots.reduce((n, b) => n + b.kills, 0); console.log({ msPerTick: +each.toFixed(3), kills: bots, snapBytes: JSON.stringify(a.last("snap")).length }); expect(bots).toBeGreaterThan(0); expect(each * 8).toBeLessThan(1000 / TICKS);
   });
 });
