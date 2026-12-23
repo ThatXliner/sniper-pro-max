@@ -20,7 +20,10 @@ Use Chrome or another browser with WebGL 2.
 | Maps | `src/world/maps/`, then list the map in `src/world/build.ts` |
 | Materials | `src/world/surfaces.ts` |
 | Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures |
-| Loadout screen | `src/ui/loadout.ts` |
+| Loadout screen | `src/ui/loadout.ts`, with the recoil target in `src/ui/recoil.ts` |
+| Characters, one power each | `src/game/characters.ts` for the numbers, `src/game/gadgets.ts` for what they do |
+| Keys and their defaults | `src/engine/keys.ts` |
+| How guns kick | `src/game/recoil.ts`, shared by the match and the recoil target |
 | Live games: seats, scoring, what the server accepts | `server/room.ts` |
 | Live games: messages and round length | `src/net/protocol.ts` |
 | Live games: what your screen does with them | `src/net/live.ts` |
