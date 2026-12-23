@@ -210,4 +210,21 @@ def chisel(L, seed):
     return pk(y)
 raw("amb_quarry", bed("quarry", 28, .5, 2200, 6, 21) + cicadas(28, 4) * .05 + chisel(28, 6) * .07, -30, 80)
 raw("music_quarry", fade(load(SRC + "music/Beauty Flow.mp3"), .02, 2), -20, 96)
+# the freighter: rain on steel, the sea working along the hull, an engine far below. Kept last for the same reason.
+SEA = SRC + "sea/"
+def loop(x, L): c = 3 * SR; e = np.linspace(0, np.pi / 2, c)[:, None]; y = x[:int(L * SR)].copy(); y[:c] = x[:c] * np.sin(e) + x[int(L * SR):int(L * SR) + c] * np.cos(e); return y
+def tide(L):
+    r = np.random.default_rng(21); n = int((L + 3) * SR); w = [load(f) for f in sorted(glob.glob(SEA + "wave_*jasinski*.flac"))]; x = np.zeros((n, 2)); at = 0
+    while at < n:
+        s = flt(pitch(pk(w[r.integers(len(w))]), r.uniform(.55, .8)), 45, 3200) * r.uniform(.5, 1) * np.array([r.uniform(.5, 1), r.uniform(.5, 1)]); s = fade(s, .6, 1.5); m = min(len(s), n - at); x[at:at + m] += s[:m]; at += int(r.uniform(2.2, 4.5) * SR)
+    return x
+rms = lambda x, d: x * (10 ** (d / 20) / np.sqrt((x ** 2).mean()))
+if not ONLY or "amb_freighter".startswith(ONLY):
+    n = 31 * SR; T = np.arange(n) / SR; tl = lambda x: np.tile(x, (n // len(x) + 1, 1))[:n]
+    engine = (sum(np.sin(2 * np.pi * f * T + p) * a for f, a, p in ((31, .5, 0), (46.5, .35, 1), (62, .3, 2), (93, .12, .5))) * (1 + .25 * np.sin(2 * np.pi * 1.94 * T)))[:, None].repeat(2, 1)
+    storm = rms(flt(tl(load(SEA + "amb_rain2.flac", 8, 34)), 180, 9000), -27) + rms(flt(tl(load(SEA + "rain-gutter-loop_0.mp3")), 300, 6000), -38) + rms(tide(28), -29) + rms(engine, -33)
+    raw("amb_freighter", loop(storm, 28) + rms(bed("freighter", 28, .3, 900, 5, 13), -34), -30, 80)
+# this track has flat, dense drums, so the soft limiter takes 4 dB off; the finished file measures -20
+raw("music_freighter", fade(load(SRC + "music/Rising Tide.mp3"), .02, 2), -16.2, 96) if not ONLY or "music_freighter".startswith(ONLY) else meta.update(music_freighter="kept")
+meta.setdefault("amb_freighter", "kept")
 json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]
