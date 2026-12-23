@@ -18,6 +18,8 @@ const HARD = 1.28, DRAIN = 0.3, SLIDE_COST = 0.26, DIVE_COST = 0.3, REFILL = 0.3
 /** Pressing sprint again just after hopping out of a slide. */
 const KICK = 2.5 * STUD;
 /** An updraft clears five metres, and a glide falls this fast. */
+/** Metres a step covers. The view dips once in each. */
+const STEP = 2.15;
 const LIFT = Math.sqrt(2 * G * 0.35 * 5), GLIDE = -2.4;
 const up = new THREE.Vector3(0, 1, 0);
 
@@ -37,6 +39,7 @@ export class Player {
   yaw = 0; pitch = 0;
   move: Move = { at: "ground" };
   /** smoothed presentation values the camera and gun read */
+  /** where you are in your stride, in radians */ get gait() { return (this.bob / STEP) * Math.PI * 2; }
   eye = 1.62; roll = 0; dip = 0; bob = 0; bobAmp = 0;
   legs: Legs = "classic";
   /** 0 to 1. `tireless` keeps it full. */
@@ -224,8 +227,9 @@ export class Player {
     }
     if (this.grounded || this.move.at === "wall") {
       const s = this.speed;
-      if (this.move.at !== "slide") { this.stepAcc += s * dt; this.bob += s * dt; }
-      if (this.stepAcc > (sprint ? 2.5 : 2.0)) { this.stepAcc = 0; this.onEvent("step", Math.min(1, s / 8)); }
+      if (this.move.at !== "slide") this.bob += s * dt;
+      // a foot lands when the view is at its lowest, so what you hear is what you see
+      if (Math.floor(this.bob / STEP - 0.75) > this.stepAcc) { this.stepAcc = Math.floor(this.bob / STEP - 0.75); this.onEvent("step", Math.min(1, s / 8)); }
     }
   }
 

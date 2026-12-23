@@ -99,14 +99,14 @@ export class ViewModel {
     this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion); this.root.visible = !hidden;
     this.cam.aspect = cam.aspect; this.cam.fov = THREE.MathUtils.lerp(58, picture(r) ? 50 : 44, ads); this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
     const k = 1 - Math.exp(-10 * dt); this.sprint += ((sprinting && act.kind === "idle" ? 1 : 0) - this.sprint) * k; this.slide += ((p.move.at === "slide" ? 1 : 0) - this.slide) * k;
-    const s = this.sprint * (1 - ads), b = p.bob * 2.35, amp = p.bobAmp * (1 - ads * 0.86), pistol = r.id === "pistol";
+    const s = this.sprint * (1 - ads), b = p.gait, amp = p.bobAmp * (1 - ads * 0.86), pistol = r.id === "pistol";
     // the gun has weight: speeding up, stopping and dodging all leave it a moment behind
     const dv = v().subVectors(p.vel, this.lastVel); this.lastVel.copy(p.vel); dv.applyQuaternion(cam.quaternion.clone().invert()); if (dv.lengthSq() < 400) this.pos.push(v(THREE.MathUtils.clamp(-dv.x * 0.1, -0.5, 0.5), 0, THREE.MathUtils.clamp(-dv.z * 0.07, -0.4, 0.4)).multiplyScalar(1 - ads * 0.85));
     this.raise += ((this.pinned ? 1 : 0) - this.raise) * (1 - Math.exp(-13 * dt)); this.tossed += dt;
     if (this.blade) { this.knife(dt, p, act, look, s, b, amp); this.finish(cam, h, p); return; }
     const hip = pistol ? v(0.12, -0.15, -0.4) : v(0.15, -0.205, -0.4), aim = v(-g.at.sight.x, -g.at.sight.y, -g.at.sight.z - (pistol ? 0.3 : 0.075));
     const target = hip.lerp(aim, ease(ads));
-    target.add(v(Math.cos(b * 0.5) * 0.011 * amp * (1 + s), -Math.abs(Math.sin(b * 0.5)) * 0.012 * amp * (1 + s * 0.8), 0)).add(v(0.02 * s, -0.045 * s, 0.05 * s)).add(v(-0.035, -0.012, 0.02).multiplyScalar(this.slide * (1 - ads)));
+    target.add(v(Math.cos(b * 0.5) * 0.011 * amp * (1 + s), -Math.abs(Math.sin(b * 0.5)) * 0.012 * amp * (1 + s * 0.8), 0)).add(v(0.015 * s, -0.075 * s, 0.045 * s)).add(v(-0.035, -0.012, 0.02).multiplyScalar(this.slide * (1 - ads)));
     target.y += p.dip * 0.05 - THREE.MathUtils.clamp(p.vel.y, -18, 14) * 0.00175 * (p.airborne ? 1 : 0) * (1 - ads * 0.7);
     target.add(v(0.05, -0.05, 0.05).multiplyScalar(this.raise));
     const breath = Math.sin(shared.uTime.value * 1.5) * 0.0016 * (1 - ads); target.y += breath;

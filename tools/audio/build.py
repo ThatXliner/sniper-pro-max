@@ -106,6 +106,7 @@ for i, (s, k) in enumerate(((3, .62), (7, .7), (9, .8), (5, .66))): x = pitch(sw
 wind = load(glob.glob(SRC + "oga/wind-whoosh-loop/*loop.ogg")[0])
 n = int(.95 * SR); env = np.interp(np.arange(n) / SR, [0, .03, .2, .95], [0, 1, .7, 0])[:, None]; out("slide", mix(1, (flt(noise(.95, 250, 3400), 250) * env * .12, 0, 1), (pk(pitch(wind[:n * 2], 1.5)[:n]) * env, 0, .25), *[(pk(sand[i % 4]), .02 + i * .11, .4 * (1 - i / 9)) for i in range(7)]), -22)
 cloth = load(SRC + "foley/cloth.mp3"); c1, c2 = pk(S(cloth, 4.6, .5)), pk(S(cloth, 8.75, .5))
+[out(f"rustle{i + 1}", flt(pk(S(cloth, t, .24)), 260, 5200), -33, 64, i=.03, o=.12) for i, t in enumerate((4.6, 4.75, 8.75, 8.9))]
 out("jump", mix(.35, (flt(c1, 150, 4000), 0, .7), (pk(stone[0]), 0, .35)), -26, 64); out("land", mix(.4, (drive(sub(120, 55, .16, .05), 2), 0, .6), (pk(stone[1]), 0, .7), (pk(stone[4]), .035, .5), (flt(c2, 150, 4000), .01, .3)), -20, 72)
 out("dive", mix(.6, (flt(pitch(sw(7), .42), 120, 3000), 0, .8), (flt(c2, 150, 4000), .05, .5)), -21, 72); out("mantle", mix(.45, (flt(c1, 150, 4200), 0, .7), (pk(stone[2]), .06, .5), (pk(stone[3]), .22, .5)), -23, 72)
 out("hook_shoot", wet(mix(.5, (pk(load(f"{BFH}bfh1_metal_hit_03.ogg"))[:int(.2 * SR)], 0, .4), (drive(sub(420, 120, .12, .04), 2), 0, .5), (flt(pitch(sw(9), .5), 600, 9000), .01, .8)), room, .2), -17)
