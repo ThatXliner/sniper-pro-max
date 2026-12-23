@@ -43,8 +43,8 @@ export class Audio {
 
   async adopt(slot: Slot, f: File) { this.own.set(slot, await keep(slot, f)); }
   async disown(slot: Slot) { await forget(slot); this.own.delete(slot); }
-  /** The answer to landing a hit: the player's own sound if they picked one, or ours. Only our headshot note climbs with a streak. */
-  hit(slot: Slot, delay = 0, rate = 1) { const mine = this.own.has(slot); if (slot === "ding" && !mine) this.play("crunch", { bus: "ui", delay, vary: 0.02 }); this.play(slot, { bus: "ui", delay, rate: mine ? 1 : rate, vary: mine || slot === "ding" ? 0 : 0.02 }); }
+  /** The answer to landing a hit: the player's own sound if they picked one, or ours. Only our headshot note climbs with a streak; theirs plays as it is. */
+  hit(slot: Slot, delay = 0, rate = 1) { const mine = this.own.has(slot); if (slot === "ding" && !mine) this.play("crunch", { bus: "ui", delay, vary: 0.02 }); this.play(slot, { bus: "ui", delay, rate: mine && slot === "ding" ? 1 : rate, vary: mine || slot === "ding" ? 0 : 0.02 }); }
 
   play(cue: string, o: PlayOpts = {}) {
     const c = this.ctx, list = groups.get(cue); if (!c || !list || c.state !== "running" || this.voices > 56) return;

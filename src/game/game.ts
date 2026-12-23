@@ -252,7 +252,7 @@ export class Game {
     if (!tags.by) this.score.hit(); this.hud.hitmark(zone === "head", killed);
     // A kill waits for the gun's own crack to pass, so its click and crunch land in the clear.
     const far = Math.min(0.1, dist / 700), head = zone === "head", hear = head || killed ? 0.1 + far : Math.max(0.03, far);
-    if (!killed) { if (!this.audio.own.has("mark")) this.audio.play(head ? "head" : "body", { delay: hear, bus: "ui", vary: head ? 0.03 : 0.06 }); this.audio.hit("mark", hear); return; }
+    if (!killed) { if (!this.audio.own.has("mark")) this.audio.play(head ? "head" : "body", { delay: hear, bus: "ui", vary: head ? 0.03 : 0.06 }); this.audio.hit("mark", hear, head ? 1.5 : 1); return; }
     this.gadgets.reward(); this.self.kills++; if (zone === "head") this.self.heads++;
     const saved = !!bot.target && !bot.target.human && this.now - bot.lastSeen < 1;
     const r = this.score.kill({ zone, distance: dist, tags, revenge: this.nemesis === v, saved }, this.now); if (this.nemesis === v) this.nemesis = null;
