@@ -5,7 +5,7 @@ const [driver, out, map = "souk", secs = "40"] = process.argv.slice(2);
 const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on("pageerror", (e) => console.log("pageerror", e.message));
-await p.goto("http://localhost:5188/"); await p.waitForFunction("window.ready", null, { timeout: 60000 });
+await p.goto(`http://localhost:${process.env.PORT ?? 5188}/`); await p.waitForFunction("window.ready", null, { timeout: 60000 });
 const data = await p.evaluate(`(async () => {
   await game.audio.start(); game.settings.map = '${map}'; await game.load('${map}');
   const rec = new MediaRecorder(new MediaStream([...game.audio.record().getTracks(), ...document.querySelector('#view').captureStream(30).getVideoTracks()]), { mimeType: 'video/webm;codecs=vp9,opus', videoBitsPerSecond: 9e6, audioBitsPerSecond: 160000 }), parts = [];
