@@ -1,6 +1,9 @@
+import { ACTIONS, bind, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
+import { characterOf } from "../game/characters";
 import { DIFFICULTY, KNIVES, NADES, holdover, picture, rifleOf, TURN, saveSettings, type Settings } from "../game/config";
 import type { Game, Phase, Result } from "../game/game";
 import { MAPS } from "../world/build";
+import { CharacterScreen, powerIcon } from "./character";
 import { button, h, slider } from "./dom";
 import { LoadoutScreen, partList } from "./loadout";
 
@@ -15,9 +18,14 @@ const CREDITS = `
 
 export class Menu {
   readonly root = h("div", "menu");
-  private panel: "none" | "controls" | "settings" | "credits" | "loadout" = "none";
-  private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private trouble = ""; private online: Record<string, number> = {}; private bench: LoadoutScreen;
-  constructor(private game: Game, private s: Settings) { this.bench = new LoadoutScreen(game, s, () => this.shut(), () => void this.play()); game.onLost = (why) => { this.trouble = why; this.render(); }; this.invited(); void this.count(); setInterval(() => { if (this.phase === "menu" && s.mode === "live") void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => this.key(e)); }
+  private panel: "none" | "controls" | "settings" | "credits" | "loadout" | "character" = "none"; /** the key slot waiting to be told its new key */ private asking: { action: Action; slot: number } | null = null; private said = ""; private stale = false;
+  private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private trouble = ""; private online: Record<string, number> = {}; private bench: LoadoutScreen; private cast: CharacterScreen;
+  constructor(private game: Game, private s: Settings) { this.bench = new LoadoutScreen(game, s, () => this.shut(), () => void this.play()); this.cast = new CharacterScreen(game, s, () => { this.click(); this.shut(); }, () => void this.play()); game.onLost = (why) => { this.trouble = why; this.render(); }; this.invited(); void this.count(); setInterval(() => { if (this.phase === "menu" && s.mode === "live") void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) void this.freshen(); }); }
+  /** Notices when a newer build has gone live while this tab sat open. */
+  private async freshen() {
+    if (this.stale || this.phase === "playing" || !import.meta.env.PROD) return;
+    try { const mine = document.querySelector<HTMLScriptElement>("script[type=module][src]")?.getAttribute("src"), now = /<script[^>]+src="([^"]+)"/.exec(await (await fetch("/", { cache: "no-store" })).text())?.[1]; if (mine && now && mine !== now) { this.stale = true; if (this.panel === "none" && !this.busy) this.render(); } } catch { /* try again next time */ }
+  }
   /** Opens the game a link points at. */
   private invited() { const m = /^([a-z]+)-([a-z0-9]{4,12})$/.exec(new URLSearchParams(location.search).get("join") ?? ""); if (!m || !MAPS.some((x) => x.id === m[1])) return; Object.assign(this.s, { mode: "live", room: "friends", map: m[1], code: m[2] }); this.save(); history.replaceState(null, "", location.pathname); }
   private async count() { try { this.online = await (await fetch("/live/status")).json() as Record<string, number>; const e = this.root.querySelector(".online"); if (e) e.textContent = this.playing(); } catch { /* the number is a nicety */ } }
@@ -27,16 +35,17 @@ export class Menu {
     if (s.room === "open") { p.className = "online"; p.textContent = this.playing(); } else { const b = button("link", "Copy invite link", async () => { this.click(); const url = `${location.origin}/?join=${s.map}-${s.code}`; try { await navigator.clipboard.writeText(url); b.textContent = "Copied"; } catch { p.textContent = url; } }); f.append(b); }
     const n = h("label", "called", "<span>Your name</span>"), i = document.createElement("input"); i.maxLength = 16; i.placeholder = "Guest"; i.value = s.name; i.spellcheck = false; i.autocomplete = "off"; i.oninput = () => { s.name = i.value; this.save(); }; i.onkeydown = (e) => { if (e.key === "Enter") i.blur(); }; n.append(i); return [f, n];
   }
-  private shut() { this.bench.close(); this.panel = "none"; this.render(); }
+  private shut() { this.asking = null; this.bench.close(); this.panel = "none"; this.render(); }
 
-  show(p: Phase, r?: Result) { this.bench.close(); this.phase = p; this.result = r ?? null; this.panel = "none"; this.root.dataset.phase = p; this.root.classList.toggle("on", p !== "playing"); this.render(); }
+  show(p: Phase, r?: Result) { this.asking = null; this.bench.close(); this.phase = p; this.result = r ?? null; this.panel = "none"; this.root.dataset.phase = p; this.root.classList.toggle("on", p !== "playing"); this.render(); }
   private save() { saveSettings(this.s); }
   private click() { this.game.audio.play("ui_click", { bus: "ui" }); }
 
   private key(e: KeyboardEvent) {
     if (this.phase === "playing" || (e.target as HTMLElement).tagName === "INPUT") return;
     if (e.code === "Escape" && this.panel !== "none") { this.shut(); return; }
-    if (this.panel === "loadout") { this.bench.key(e); return; }
+    if (e.code === "Space") { e.preventDefault(); if (!e.repeat && this.panel !== "controls") void this.play(); return; }
+    if (this.panel === "loadout") { this.bench.key(e); return; } if (this.panel === "character") { this.cast.key(e); return; }
     if (this.phase === "menu" && this.panel === "none" && (e.code === "ArrowDown" || e.code === "ArrowUp")) { const n = this.s.loadouts.length; this.pick((this.s.pick + (e.code === "ArrowDown" ? 1 : n - 1)) % n); e.preventDefault(); }
     if (e.code === "Enter" && (e.target as HTMLElement).tagName !== "BUTTON") void this.play();
   }
@@ -73,19 +82,19 @@ export class Menu {
     const box = h("section", "rifles"), list = h("div", "list"), l = this.game.loadout, r = this.game.primary, cm = Math.round(Math.tan(holdover(r, 60)) * 6000);
     this.s.loadouts.forEach((q, i) => list.append(button(i === this.s.pick ? "on" : "", rifleOf(q).name, () => this.pick(i))));
     const shop = h("div", "shop", `<p class="blurb">${r.blurb}</p><p class="flight">${r.mag} rounds. Aims in ${r.ads.toFixed(2)} s, reloads in ${r.reload.toFixed(1)} s. ${cm > 0 ? `Drops ${cm} cm at 60 m.${picture(r) ? " Hold on the scope marks." : ""}` : "No bullet drop."}</p><p class="carry">${partList(l)}<br/>${KNIVES.find((k) => k.id === l.knife)?.name}, ${NADES[l.nade].name.toLowerCase()} grenades</p>`);
-    shop.append(button("edit", "Edit loadout", () => { this.click(); this.panel = "loadout"; this.bench.open(); this.render(); })); box.append(list, shop); return box;
+    shop.append(button("edit", "Edit loadout", () => { this.click(); this.panel = "loadout"; this.bench.open(); this.render(); })); const who = characterOf(this.s.tool), cast = button("whoami", `${powerIcon(who)}<b>${who.name}</b><span>${who.power}${who.carry ? ` on ${this.game.key("tool")}` : ""}</span><u>Change character</u>`, () => { this.click(); this.panel = "character"; this.cast.open(); this.render(); });
+    if (this.phase !== "paused") shop.append(cast); box.append(list, shop); return box;
   }
   private kit() {
     const s = this.s, k = h("section", "kit-row");
     if (this.phase !== "paused") k.append(this.choice("Map", MAPS.map((m) => ({ v: m.id, label: m.name, note: m.blurb })), s.map, (v) => { s.map = v; }), this.choice("Match", [{ v: "skirmish", label: "First to 75", note: "Your six against their eight." }, { v: "endless", label: "Endless", note: "No score limit. Stay as long as you like." }, { v: "live", label: "Live", note: "Real people, eight a side. Bots fill the empty seats." }], s.mode, (v) => { s.mode = v; if (v === "live") void this.count(); }), ...(s.mode === "live" ? this.live() : []));
     if (this.phase !== "paused" && !(s.mode === "live" && s.room === "open")) k.append(this.choice("Bots", (["chill", "normal", "sharp"] as const).map((d) => ({ v: d, label: d[0]!.toUpperCase() + d.slice(1), note: DIFFICULTY[d].blurb })), s.difficulty, (v) => { s.difficulty = v; }));
     k.append(this.choice("Legs", [{ v: "classic", label: "Classic", note: "Sprint, slide, dive, hop, climb." }, { v: "flow", label: "Flow", note: "Adds wall running and a double jump." }], s.legs, (v) => { s.legs = v; }));
-    if (this.phase !== "paused") k.append(this.choice("On Q", [{ v: "grapple", label: "Grapple", note: "Hook anything within 48 metres." }, { v: "blink", label: "Blink", note: "Shift 9 metres. They keep shooting where you were." }, { v: "none", label: "Nothing", note: "Just you and the rifle." }], s.tool, (v) => { s.tool = v; }));
     return k;
   }
   private settings() {
-    const s = this.s, g = this.game, d = h("section", "sheet", "<h2>Settings</h2>"), vol = () => g.audio.setVolume(s.volume, s.music), pct = (v: number) => `${Math.round(v * 100)}`;
-    d.append(this.slider("Mouse sensitivity", s.sens, 0.02, 4, 0.01, (v) => (s.sens = v), (v) => v.toFixed(2)), this.matchTurn(), this.slider("Speed while aiming", s.scopeSens, 0.1, 2, 0.02, (v) => (s.scopeSens = v), (v) => v.toFixed(2)), this.slider("Field of view", s.view, 60, 110, 1, (v) => (s.view = v), (v) => `${v}°`), this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.slider("Camera shake", s.shake, 0, 1.5, 0.05, (v) => (s.shake = v), pct),
+    const s = this.s, g = this.game, d = h("section", "sheet", "<h2>Settings</h2>"), vol = () => g.audio.setVolume(s.volume, s.music), pct = (v: number) => `${Math.round(v * 100)}%`;
+    d.append(this.slider("Mouse sensitivity", s.sens, 0.02, 4, 0.01, (v) => (s.sens = v), (v) => `${v.toFixed(2)}, ${((TURN * v * 180) / Math.PI).toFixed(3)}° per count`), this.matchTurn(), this.slider("Speed while aiming", s.scopeSens, 0.1, 2, 0.02, (v) => (s.scopeSens = v), pct), this.slider("Field of view", s.view, 60, 110, 1, (v) => (s.view = v), (v) => `${v}°`), this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.slider("Camera shake", s.shake, 0, 1.5, 0.05, (v) => (s.shake = v), pct),
       this.choice("Graphics", [{ v: "high", label: "High", note: "Everything on." }, { v: "medium", label: "Medium", note: "Slightly softer picture, thinner haze." }, { v: "low", label: "Low", note: "For laptops on battery." }], s.quality, (v) => { s.quality = v; g.pipe.setQuality(v); if (g.world) g.pipe.shadows.renderStatic(g.scene, g.world.bounds); }),
       this.toggle("Mark enemies I can see", s.markers, (v) => (s.markers = v)), this.toggle("Centre dot when not scoped", s.dot, (v) => (s.dot = v)), this.toggle("Stamina for hard sprints, slides and dives", s.stamina, (v) => (s.stamina = v)), this.toggle("Right click toggles the scope", s.toggleAds, (v) => (s.toggleAds = v)), this.toggle("Raw mouse, ignoring the system pointer speed", s.rawMouse, (v) => { s.rawMouse = v; g.input.raw = v; }), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)));
     return d;
@@ -98,22 +107,41 @@ export class Menu {
       if (n !== null && n >= 100) { this.s.sens = Math.min(4, Math.max(0.02, (Math.PI * 2) / (n * TURN))); this.save(); this.render(); } else b.textContent = n === null ? "Match my turn" : "Too short. Try again";
     }; d.append(b); return d;
   }
-  private controls() { const d = h("section", "sheet", "<h2>Controls</h2>"); d.append(h("div", "keys", [["WASD", "move"], ["Shift", "sprint, hold breath when scoped"], ["Shift Shift", "run flat out until your stamina goes"], ["Space", "jump, vault, hold to keep hopping"], ["A D", "turn into them while hopping to build speed"], ["C", "slide from a sprint, otherwise crouch"], ["X", "dive, or super jump near the top of a jump"], ["Right click", "scope"], ["Wheel", "zoom when scoped, otherwise swap gun"], ["R", "reload"], ["1 2 3", "rifle, pistol, knife"], ["F", "quick knife"], ["Q", "grapple or blink"], ["G", "grenade. Hold to cook, let go to throw"], ["E", "smoke, held the same way"], ["Tab", "scores"]].map(([k, v]) => `<div><kbd>${k}</kbd>${v}</div>`).join(""))); return d; }
+  private controls() {
+    const d = h("section", "sheet controls", "<h2>Controls</h2>"), keys = keysFrom(this.s.keys), list = h("div", "binds");
+    for (const { id, label } of ACTIONS) {
+      const row = h("div", "", `<span>${label}</span>`);
+      for (let slot = 0; slot < SLOTS_PER_ACTION; slot++) { const mine = this.asking?.action === id && this.asking.slot === slot, code = keys[id][slot], b = button(`${mine ? "ask" : ""} ${code ? "" : "none"}`, mine ? "Press a key" : code ? keyName(code) : "add", () => { this.said = ""; this.asking = { action: id, slot }; this.render(); }); b.ariaLabel = `${label}, ${code ? keyName(code) : "no key"}. Change`; row.append(b); }
+      list.append(row);
+    }
+    d.append(h("p", "say", this.asking ? "Press a key or mouse button. Esc cancels, Delete clears it." : this.said || "Click a key to change it."), list, h("p", "", "The wheel zooms when scoped and swaps guns otherwise. Tapping sprint twice runs flat out until your stamina goes."));
+    if (Object.keys(this.s.keys).length) d.append(button("link", "Back to the default keys", () => { this.s.keys = {}; this.said = ""; this.save(); this.game.input.setKeys(keysFrom()); this.click(); this.render(); })); return d;
+  }
+  /** The key somebody pressed for the slot they clicked. */
+  private answer(code: string, e: Event) {
+    e.preventDefault(); e.stopPropagation(); const { action, slot } = this.asking!; this.asking = null;
+    if (code !== "Escape") {
+      const keys = keysFrom(this.s.keys), clear = code === "Delete" || code === "Backspace", lost = bind(keys, action, slot, clear ? null : code), name = (a: Action) => ACTIONS.find((x) => x.id === a)!.label.split(/[,.]/)[0]!;
+      this.said = clear ? "" : lost ? `${keyName(code)} was ${name(lost)}.${keys[lost].length ? "" : " That has no key now."}` : ""; this.s.keys = keys; this.save(); this.game.input.setKeys(keys); this.click();
+    }
+    if (e.type === "mousedown") addEventListener("click", (c) => { c.preventDefault(); c.stopPropagation(); }, { capture: true, once: true }); setTimeout(() => this.render());
+  }
   private report(r: Result) {
     const s = r.score, d = h("section", "report", `<h1>${r.won ? "You won" : "They won"}</h1><p class="line">${r.you} to ${r.them} in ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, "0")}</p>`);
     d.append(h("dl", "", [["Kills", s.kills], ["Headshots", s.kills ? `${s.heads} (${Math.round((s.heads / s.kills) * 100)}%)` : 0], ["Deaths", s.deaths], ["Accuracy", `${Math.round(s.accuracy * 100)}%`], ["Longest", `${Math.round(s.longest)} m`], ["Best run", s.best], ["Points", s.points.toLocaleString("en")]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(""))); return d;
   }
 
   render() {
-    const r = this.root, p = this.phase; const scroll = r.querySelector(".sheet")?.scrollTop ?? 0; r.innerHTML = ""; r.classList.toggle("studio", this.panel === "loadout");
+    const r = this.root, p = this.phase; const scroll = r.querySelector(".sheet")?.scrollTop ?? 0; r.innerHTML = ""; r.classList.toggle("studio", this.panel === "loadout" || this.panel === "character"); if (this.panel === "character") { r.append(this.cast.root); return; }
     if (this.panel === "loadout") { r.append(this.bench.root); return; }
     const top = h("header", "", `<strong>Sniper Pro Max</strong>`), nav = h("nav");
     const link = (t: string, f: () => void, on = false) => { const b = h("button", `link ${on ? "on" : ""}`, t) as HTMLButtonElement; b.type = "button"; b.onclick = () => { this.click(); f(); }; nav.append(b); };
     const tog = (x: "controls" | "settings" | "credits") => () => { this.panel = this.panel === x ? "none" : x; this.render(); };
     if (p !== "menu") link("Leave match", () => { this.game.toMenu(); });
+    if (this.stale && p !== "paused") { link("Update ready. Reload", () => location.reload(), true); nav.lastElementChild!.classList.add("fresh"); }
     link("Controls", tog("controls"), this.panel === "controls"); link("Settings", tog("settings"), this.panel === "settings"); link("Credits", tog("credits"), this.panel === "credits"); top.append(nav); r.append(top);
     const main = h("main"); if (this.panel === "settings") main.append(this.settings()); else if (this.panel === "controls") main.append(this.controls()); else if (this.panel === "credits") main.append(h("section", "sheet credits", CREDITS)); else { if (p === "over" && this.result) main.append(this.report(this.result)); else { if (p === "paused") main.append(h("h1", "", "Paused")); main.append(this.rifles()); } main.append(this.kit()); } r.append(main);
-    const go = h("button", "play", p === "paused" ? "Resume" : p === "over" ? (this.game.live ? "Next round" : "Again") : "Play") as HTMLButtonElement; go.type = "button"; go.onclick = () => void this.play(); const foot = h("footer"); if (this.trouble) foot.append(h("p", "trouble", this.trouble)); foot.append(go); r.append(foot, h("div", "loader", "Setting the light"));
+    const go = h("button", "play", p === "paused" ? "Resume" : p === "over" ? (this.game.live ? "Next round" : "Again") : "Drop in") as HTMLButtonElement; go.type = "button"; go.onclick = () => void this.play(); const foot = h("footer"); if (this.trouble) foot.append(h("p", "trouble", this.trouble)); foot.append(go, h("p", "press", "<kbd>Space</kbd>")); r.append(foot, h("div", "loader", "Setting the light"));
     const sh = r.querySelector(".sheet"); if (sh) sh.scrollTop = scroll;
   }
 }
