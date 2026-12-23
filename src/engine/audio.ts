@@ -10,7 +10,7 @@ interface PlayOpts { gain?: number; rate?: number; vary?: number; at?: THREE.Vec
 /** Cues, positional voices, looping beds and streamed music. Nothing loads before the first click. */
 export class Audio {
   private ctx: AudioContext | null = null; private buf = new Map<string, AudioBuffer>();
-  private master!: GainNode; private world!: GainNode; private ui!: GainNode; private musicBus!: GainNode; private bedBus!: GainNode; private duck!: BiquadFilterNode; tap: MediaStreamAudioDestinationNode | null = null;
+  private master!: GainNode; private world!: GainNode; private ui!: GainNode; private musicBus!: GainNode; private bedBus!: GainNode; private duck!: BiquadFilterNode; private under!: GainNode; tap: MediaStreamAudioDestinationNode | null = null;
   private last = new Map<string, number>(); private voices = 0; private tails = new Map<string, GainNode>();
   private track: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null; private bed: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null;
   private vol = 0.8; private music = 0.45; private wanted: { music?: string; bed?: string } = {};
@@ -18,9 +18,11 @@ export class Audio {
   async start() {
     if (this.ctx) { void this.ctx.resume(); return; }
     const c = (this.ctx = new AudioContext({ latencyHint: "interactive" })), g = (v: number) => { const n = c.createGain(); n.gain.value = v; return n; };
-    const limit = c.createDynamicsCompressor(); limit.threshold.value = -5; limit.knee.value = 3; limit.ratio.value = 14; limit.attack.value = 0.002; limit.release.value = 0.12;
-    this.master = g(this.vol); this.world = g(1); this.ui = g(1); this.musicBus = g(this.music); this.bedBus = g(1); this.duck = c.createBiquadFilter(); this.duck.type = "lowpass"; this.duck.frequency.value = 20000;
-    this.world.connect(this.duck); this.bedBus.connect(this.duck); this.musicBus.connect(this.duck); this.duck.connect(limit); this.ui.connect(limit); limit.connect(this.master).connect(c.destination);
+    const limiter = (at: number, ratio: number) => { const n = c.createDynamicsCompressor(); n.threshold.value = at; n.knee.value = 3; n.ratio.value = ratio; n.attack.value = 0.002; n.release.value = 0.12; return n; };
+    // Your hits get their own limiter. Sharing one with the gun meant every shot pushed down the sound of what it hit.
+    const limit = limiter(-5, 14), hits = limiter(-4, 14), last = limiter(-3, 20);
+    this.master = g(this.vol); this.under = g(1); this.world = g(1); this.ui = g(1); this.musicBus = g(this.music); this.bedBus = g(1); this.duck = c.createBiquadFilter(); this.duck.type = "lowpass"; this.duck.frequency.value = 20000;
+    this.world.connect(this.duck); this.bedBus.connect(this.duck); this.musicBus.connect(this.duck); this.duck.connect(this.under).connect(limit).connect(last); this.ui.connect(hits).connect(last); last.connect(this.master).connect(c.destination);
     document.addEventListener("visibilitychange", () => void (document.hidden ? c.suspend() : c.resume()));
     if (this.wanted.music) this.playMusic(this.wanted.music); if (this.wanted.bed) this.playBed(this.wanted.bed);
     await Promise.all((cues as string[]).filter((n) => !STREAMED.test(n)).map(async (n) => { try { this.buf.set(n, await c.decodeAudioData(await (await fetch(`/audio/${n}.webm`)).arrayBuffer())); } catch (e) { console.warn("cue failed", n, e); } }));
@@ -30,6 +32,9 @@ export class Audio {
   setVolume(v: number, m: number) { this.vol = v; this.music = m; if (!this.ctx) return; this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03); this.musicBus.gain.setTargetAtTime(m, this.ctx.currentTime, 0.03); }
   /** 1 = clear, 0 = head under water. Used when hurt or dead. */
   clarity(k: number) { if (this.ctx) this.duck.frequency.setTargetAtTime(260 * Math.pow(20000 / 260, k), this.ctx.currentTime, 0.06); }
+
+  /** Pulls the world down for a moment, so what comes next stands clear of the gunshot. */
+  dip(delay: number, to: number) { const c = this.ctx; if (!c) return; const g = this.under.gain, t = c.currentTime + delay; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, 0.012); g.setTargetAtTime(1, t + 0.16, 0.14); }
 
   play(cue: string, o: PlayOpts = {}) {
     const c = this.ctx, list = groups.get(cue); if (!c || !list || c.state !== "running" || this.voices > 56) return;
