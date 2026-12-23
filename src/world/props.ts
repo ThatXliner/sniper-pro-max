@@ -62,6 +62,12 @@ export const PROPS = {
   sofa_02: { box: [0.88, 0.66, 0.4], albedo: [0.05, 0.05, 0.05], impact: "cloth" },
   wooden_ladder: { box: null, albedo: [0.2, 0.12, 0.06], impact: "wood" },
   football: { nodes: ["football_inflated"], box: null, albedo: [0.4, 0.36, 0.3], impact: "cloth" },
+  // freighter
+  lifebuoy: { box: null, albedo: [0.5, 0.08, 0.05], impact: "cloth" },
+  life_jacket: { box: null, albedo: [0.6, 0.2, 0.06], impact: "cloth" },
+  korean_fire_extinguisher_01: { box: null, albedo: [0.4, 0.04, 0.03], impact: "metal" },
+  metal_tool_chest: { box: [0.34, 0.36, 0.18], albedo: [0.35, 0.04, 0.03], impact: "metal" },
+  WetFloorSign_01: { box: null, albedo: [0.6, 0.5, 0.05], impact: "wood" },
 } satisfies Record<string, PropDef>;
 
 export type PropId = keyof typeof PROPS;

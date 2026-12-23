@@ -77,6 +77,12 @@ export const SURFACES = def({
   winDim: { tex: "plaster", tile: 1, impact: "tile", soft: 1, emissive: 0xe0743a, glow: 0.9 },
   winBlue: { tex: "plaster", tile: 1, impact: "tile", soft: 1, emissive: 0x6f9cff, glow: 1.8 },
   neonRose: { tex: "plaster", tile: 1, impact: "tile", soft: 1, emissive: 0xff3f6c, glow: 8 },
+  // freighter
+  shipPaint: { tex: "shipPaint", tile: 3.4, gain: 11, impact: "metal", soft: 0.3, weathered: 0 },
+  deckPaint: { tex: "plating", tile: 5.2, tint: 0xaee2ff, gain: 2.1, impact: "metal", soft: 0.1, weathered: 0 },
+  plating: { tex: "plating", tile: 3.6, gain: 1.5, impact: "metal", soft: 0.1, weathered: 0.01 },
+  stained: { tex: "stained", tile: 3.8, tint: 0xf0f4ff, gain: 1.15, impact: "metal", soft: 0.2, weathered: -0.1 },
+  chequer: { tex: "tread", tile: 1.0, tint: 0xa8c4ff, gain: 1.6, impact: "metal", soft: 0.2, weathered: -0.02 },
 });
 
 export type SurfaceId = keyof typeof SURFACES;

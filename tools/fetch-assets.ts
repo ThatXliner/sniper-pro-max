@@ -23,7 +23,11 @@ export const SURFACES: Record<string, string> = {
   // Blue Hour
   oldBrick: "red_bricks_04", tanBrick: "factory_brick", tarRoof: "tarred_gravel", asphalt: "asphalt_02", parquet: "herringbone_parquet",
   terracotta: "terracotta_floor_tiles", rosePlaster: "red_plaster_weathered", flakedPlaster: "damaged_plaster", zinc: "worn_corrugated_iron",
+  // freighter
+  shipPaint: "green_metal_rust", plating: "metal_plate_02", stained: "rusty_metal_02",
 };
+/** Stored in grey, so one scan of worn paint can take any colour. */
+const GREY = new Set(["shipPaint"]);
 
 /** prop id -> [triangle budget ratio, texture size] */
 const MODELS: Record<string, [number, number]> = {
@@ -42,8 +46,11 @@ const MODELS: Record<string, [number, number]> = {
   trashbag: [0.4, 512], metal_trash_can: [0.4, 512], small_lpg_tank: [0.5, 512], plastic_crate_02: [0.4, 512],
   outdoor_table_chair_set_01: [0.5, 512], electric_stove: [0.5, 512], watering_can_metal_01: [0.4, 512], garden_gnome: [0.3, 512],
   concrete_cat_statue: [0.4, 512], painted_wooden_cabinet: [0.5, 512], sofa_02: [0.4, 512], wooden_ladder: [0.6, 512], football: [0.4, 256],
+  // freighter
+  lifebuoy: [0.4, 512], life_jacket: [0.35, 512], korean_fire_extinguisher_01: [0.4, 512], metal_tool_chest: [0.4, 512],
+  WetFloorSign_01: [0.6, 512],
 };
-const SKIES = ["kloofendal_38d_partly_cloudy_puresky", "qwantani_moonrise_puresky", "kloofendal_48d_partly_cloudy_puresky"];
+const SKIES = ["kloofendal_38d_partly_cloudy_puresky", "qwantani_moonrise_puresky", "kloofendal_48d_partly_cloudy_puresky", "kloofendal_overcast_puresky"];
 
 async function get(url: string, dest: string) {
   if (existsSync(dest)) return;
@@ -67,10 +74,11 @@ async function surface(name: string, id: string) {
     const raw = join(RAW, id, `${k}.jpg`);
     await get(m["1k"].jpg.url, raw);
     const out = `public/tex/${name}_${k}.webp`;
-    if (!existsSync(out)) await sharp(raw).resize(1024, 1024).webp({ quality: k === "nor" ? 86 : 78 }).toFile(out);
+    if (!existsSync(out)) await sharp(raw).resize(1024, 1024).modulate({ saturation: k === "diff" && GREY.has(name) ? 0 : 1 }).webp({ quality: k === "nor" ? 86 : 78 }).toFile(out);
   }
   const { channels } = await sharp(join(RAW, id, "diff.jpg")).stats();
-  const lin = channels.slice(0, 3).map((c) => +((c.mean / 255) ** 2.2).toFixed(4));
+  let lin = channels.slice(0, 3).map((c) => +((c.mean / 255) ** 2.2).toFixed(4));
+  if (GREY.has(name)) lin = lin.map(() => +(0.2126 * lin[0]! + 0.7152 * lin[1]! + 0.0722 * lin[2]!).toFixed(4));
   return [name, lin] as const;
 }
 
