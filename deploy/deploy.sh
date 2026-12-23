@@ -13,7 +13,8 @@ sum=$(shasum -a 256 < build/server.js)
 if [ "$sum" != "$(ssh big-mac 'shasum -a 256 < ~/Developer/sniper-pro-max/server.js')" ]; then
   rsync -a build/server.js big-mac:Developer/sniper-pro-max/server.js
   ssh big-mac 'PATH=$HOME/.local/bin:/opt/homebrew/bin:$PATH vanityctl restart sniper-pro-max'
-  sleep 4
+  # It builds every map before it answers.
+  curl -sS -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors -f https://guns.bryanhu.com/live/status 2>/dev/null
 fi
 curl -fsS -o /dev/null -w 'guns.bryanhu.com %{http_code}\n' https://guns.bryanhu.com/
 curl -fsS -w '\n' https://guns.bryanhu.com/live/status
