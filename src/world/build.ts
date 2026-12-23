@@ -1,8 +1,9 @@
 import { Kit, type MapDef } from "./kit";
 import { annex } from "./maps/annex";
 import { souk } from "./maps/souk";
+import { quarry } from "./maps/quarry";
 
-export const MAPS: MapDef[] = [souk, annex];
+export const MAPS: MapDef[] = [souk, annex, quarry];
 export const mapById = (id: string) => MAPS.find((m) => m.id === id) ?? MAPS[0]!;
 
 export function buildKit(def: MapDef): Kit {
