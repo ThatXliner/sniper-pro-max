@@ -3,7 +3,7 @@ import type { Collision } from "../src/engine/world";
 import type { Hit, Person } from "../src/game/actor";
 import { Squad, type Bot } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, NADES, type Difficulty } from "../src/game/config";
+import { DIFFICULTY, NADES, RIFLES, type Difficulty, type Held } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import type { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
@@ -18,12 +18,12 @@ const vec = (v: V) => new THREE.Vector3(...v), flat = (v: THREE.Vector3): V => [
 const SILENT = 3;
 
 /** Joints for aiming and hit tests, with nobody to look at them. */
-class Bones extends Rig { constructor(src: THREE.Object3D) { super(src, new THREE.Object3D()); } override setVisible() { this.root.visible = false; } override startRagdoll() {} }
+class Bones extends Rig { constructor(src: THREE.Object3D) { super(src); } override setVisible() { this.root.visible = false; } override startRagdoll() {} }
 
 /** A person in a room. Where they are is their word; whether they live is the room's. */
 export class Guest implements Person {
   readonly human = true; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; life = 0; notice = 0; decoy: Person["decoy"] = null;
-  pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; diedAt = -9;
+  pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; diedAt = -9; held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint };
   constructor(readonly id: number, readonly name: string, readonly team: Team, readonly send: (m: Down) => void) {}
   eye(o: THREE.Vector3) { return o.set(this.pos.x, this.pos.y + this.tall - 0.16, this.pos.z); }
   head(o: THREE.Vector3) { return this.eye(o); }
@@ -40,17 +40,18 @@ export class Room {
     const { def, collision, nav, soldier } = ground, still = { impact() {}, trail() {} } as unknown as Fx;
     this.smoke = new Smoke(collision, Array.from({ length: 6 }, () => new THREE.Vector4()));
     this.bullets = new Bullets(collision, still, () => this.squad.bots, () => new THREE.Vector3(0, -999, 0), {
-      onHit: (b, v, zone, p, killed) => { if (killed) this.kill(b.from as Bot, v as Bot, "Carbine", zone === "head", p, new THREE.Vector3().subVectors(p, b.from.pos).normalize()); },
+      onHit: (b, v, zone, p, killed) => { if (killed) this.kill(b.from as Bot, v as Bot, b.gun.name, zone === "head", p, new THREE.Vector3().subVectors(p, b.from.pos).normalize()); },
       onImpact() {}, onNearMiss() {}, smokeOnLine: () => false,
     });
     this.squad = new Squad(def, collision, nav, DIFFICULTY[difficulty], () => this.people, this.bullets, {
-      shot: (b, marks, round) => { if (round) this.tell({ t: "shot", id: b.id, o: flat(round.origin), d: unit(round.dir), speed: round.speed, mult: round.mult, marks }); },
+      shot: (b, round) => this.tell({ t: "shot", id: b.id, o: flat(round.origin), d: unit(round.dir), speed: r2(round.speed), w: b.gun.id, mult: round.mult, ...(b.gun.suppressed ? { quiet: true } : {}) }),
+      arm: (b) => this.tell({ t: "hold", id: b.id, held: b.held }),
       glint() {}, step() {}, smoked: (a, b) => this.smoke.blocks(a, b),
     }, () => new Bones(soldier), [SEATS, SEATS], true);
   }
   get full() { return this.people.length >= SEATS * 2; }
   private tell(m: Down, but?: Guest) { for (const p of this.people) if (p !== but) p.send(m); }
-  private seats(): Seat[] { return [...this.people, ...this.squad.bots].map((a) => ({ id: a.id, name: a.name, team: a.team, real: a.human, kills: a.kills, deaths: a.deaths })); }
+  private seats(): Seat[] { return [...this.people, ...this.squad.bots].map((a) => ({ id: a.id, name: a.name, team: a.team, real: a.human, kills: a.kills, deaths: a.deaths, held: a.held })); }
   private count(team: Team) { return this.people.filter((p) => p.team === team).length; }
 
   join(name: string, send: (m: Down) => void, want?: Team): Guest {
@@ -77,11 +78,12 @@ export class Room {
     else if (m.t === "spawn") { if (this.rest || (!g.alive && this.now - g.diedAt < 0.4)) return; g.pos.set(...m.p); g.vel.set(0, 0, 0); g.hp = 100; g.alive = true; g.life++; g.decoy = null; }
     else if (m.t === "away") this.away(g);
     else if (m.t === "shot") { this.tell({ t: "shot", id: g.id, o: m.o, d: m.d, speed: m.speed, w: m.w, drop: m.drop, quiet: m.quiet }, g); if (!m.quiet) for (const b of this.squad.bots) if (b.alive && b.team !== g.team && !b.target && b.pos.distanceTo(g.pos) < 40) b.nextLook = 0; }
+    else if (m.t === "hold") { if (JSON.stringify(m.held) === JSON.stringify(g.held)) return; g.held = m.held; this.tell({ t: "hold", id: g.id, held: g.held }, g); }
     else if (m.t === "hit") this.hit(g, m);
     else if (m.t === "ouch") {
       const from = m.from === g.id ? g : this.squad.bots.find((b) => b.id === m.from); if (!from || !g.alive || (from !== g && from.team === g.team)) return;
       g.hitAt = this.now; const damage = m.dead ? 999 : THREE.MathUtils.clamp(m.damage, 0, 400);
-      if (g.hurt({ zone: m.head ? "head" : "torso", point: g.pos, dir: g.vel, damage, from, weapon: m.gun, distance: 0, tags: null! })) this.kill(from, g, from === g ? (Object.hasOwn(MOST, m.gun) ? m.gun : "Frag") : "Carbine", m.head, g.chest(new THREE.Vector3()), new THREE.Vector3().subVectors(g.pos, from.pos).normalize());
+      if (g.hurt({ zone: m.head ? "head" : "torso", point: g.pos, dir: g.vel, damage, from, weapon: m.gun, distance: 0, tags: null! })) this.kill(from, g, Object.hasOwn(MOST, m.gun) ? m.gun : from instanceof Guest ? "Frag" : from.gun.name, m.head, g.chest(new THREE.Vector3()), new THREE.Vector3().subVectors(g.pos, from.pos).normalize());
     }
     else if (m.t === "nade") this.tell({ t: "nade", id: g.id, n: m.n, kind: m.kind, p: m.p, v: m.v }, g);
     else if (m.t === "land") this.squad.scare(vec(m.p), 8, NADES.frag.fuse, g.team);

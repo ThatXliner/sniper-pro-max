@@ -8,13 +8,14 @@ import { loadWorld, texturesReady, type World } from "../engine/world";
 import { Hud, type Marker } from "../ui/hud";
 import { mapById } from "../world/build";
 import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from "./actor";
-import { GUN, MARK, Squad, type Bot, type Cast, type SquadHooks } from "./bots";
+import { drillOf } from "./arsenal";
+import { Squad, tracer, type Bot, type Cast, type SquadHooks } from "./bots";
 import { Bullets } from "./bullets";
-import { DIFFICULTY, KNIVES, NADES, PISTOL, RIFLES, TURN, blastAt, fitted, inHand, picture, rapid, rifleOf, tuned, zeroLift, type Loadout, type NadeId, type Rifle, type Settings } from "./config";
+import { DIFFICULTY, KNIVES, NADES, PISTOL, RIFLES, TURN, blastAt, fitted, inHand, picture, rapid, rifleOf, tuned, zeroLift, weaponOf, type Held, type Loadout, type NadeId, type Rifle, type Settings } from "./config";
 import { Fx } from "./fx";
 import { characterOf, DASH, PULSE, RUSH } from "./characters";
 import { Gadgets } from "./gadgets";
-import { dressActor, loadSoldier } from "./models";
+import { dressActor, heldModel, loadSoldier } from "./models";
 import { Nav } from "./nav";
 import { Recoil, STILL } from "./recoil";
 import { FAR, ShootingRange } from "./range";
@@ -84,14 +85,17 @@ export class Game {
   private get dash() { return this.rushing ? DASH : 1; }
   private get rushing() { return !this.kept && this.gadgets?.kind === "rush" && this.gadgets.running > 0; }
   /** Puts the model of the current weapon in your hands, painted and with its parts on. */
-  hold() { this.vm.wear(characterOf(this.settings.tool).cloth); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) void this.vm.wield(this.knife); else if (this.slot === 1) void this.vm.equip(PISTOL, PISTOL.paint); else void this.vm.equip(this.base, this.paint(), this.loadout.parts); }
+  hold() { this.vm.wear(characterOf(this.settings.tool).cloth); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) void this.vm.wield(this.knife); else if (this.slot === 1) void this.vm.equip(PISTOL, PISTOL.paint); else void this.vm.equip(this.base, this.paint(), this.loadout.parts); this.live?.hold(this.held); }
+  /** What's in your hands, as the others see it. */
+  private get held(): Held { return this.slot === 2 ? { id: this.knife.id, parts: {}, paint: 0 } : this.slot === 1 ? { id: PISTOL.id, parts: {}, paint: PISTOL.paint } : this.primed; }
+  private get primed(): Held { return { id: this.base.id, parts: this.loadout.parts, paint: this.paint() }; }
   paint(r = this.base) { return this.settings.paints[r.id] ?? r.paint; }
 
   private cast: { rig: Rig; tool: Settings["tool"] } | null = null; private castYaw = 0;
   /** Stands a character under the light. */
   meet(tool: Settings["tool"]) {
     if (this.bench !== "who") { this.study("who"); this.castYaw = 0; } if (this.cast?.tool === tool || !this.soldier) return;
-    const c = characterOf(tool), r = new Rig(this.soldier.src, this.soldier.carbine); dressActor(r.root, c.cloth, c.visor, "studio", c.vest); dressActor(r.gun, 0x222222, 0, "studio"); if (this.cast) this.scene.remove(this.cast.rig.root, this.cast.rig.gun); this.scene.add(r.root, r.gun); this.cast = { rig: r, tool };
+    const c = characterOf(tool), r = new Rig(this.soldier); dressActor(r.root, c.cloth, c.visor, "studio", c.vest); void heldModel(this.primed, "studio").then((m) => r.take(m)); if (this.cast) this.scene.remove(this.cast.rig.root, this.cast.rig.gun); this.scene.add(r.root, r.gun); this.cast = { rig: r, tool };
   }
   turnCast(by: number) { this.castYaw += by; }
 
@@ -115,9 +119,19 @@ export class Game {
     this.nav = new Nav(w.collision, w.bounds.min, w.bounds.max);
     this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool); this.scene.add(this.gadgets.group);
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
-    for (let i = 0; i < 16; i++) { const team = i < 9 ? 1 : 0, r = new Rig(s.src, s.carbine); dressActor(r.root, team ? w.def.uniform.enemy : w.def.uniform.friend, team ? 0xff1f52 : 0x2fd0ff); dressActor(r.gun, 0x222222, 0); r.setVisible(false); this.scene.add(r.root, r.gun); this.rigs.push(r); }
+    for (let i = 0; i < 16; i++) { const team = i < 9 ? 1 : 0, r = new Rig(s); dressActor(r.root, team ? w.def.uniform.enemy : w.def.uniform.friend, team ? 0xff1f52 : 0x2fd0ff); r.setVisible(false); this.scene.add(r.root, r.gun); this.rigs.push(r); }
     this.self = new Self(this.player, (h) => this.onHurt(h));
-    await this.vm.equip(this.base, this.paint(), this.loadout.parts); await texturesReady();
+    await this.vm.equip(this.base, this.paint(), this.loadout.parts); await texturesReady(); void this.stock();
+  }
+  /** Gets every gun ready to be carried by somebody else, so none of them stalls the match when it first turns up. */
+  private async stock() { const all = await Promise.all(RIFLES.map((r) => heldModel({ id: r.id, parts: {}, paint: r.paint }))), g = new THREE.Group(); g.add(...all.map((m) => m.root)); await this.pipe.renderer.compileAsync(g, this.cam, this.scene); }
+  /** Puts what a body carries into its hands, once the model is here. */
+  private async arm(b: Bot) { const h = b.held, m = await heldModel(h); if (b.held === h && this.squad.bots.includes(b)) b.rig.take(m); }
+  /** Anyone else's shot, as you see and hear it. */
+  private report(b: Bot, dir: THREE.Vector3, r: Rifle, quiet: boolean) {
+    const d = b.pos.distanceTo(this.player.pos), fast = rapid(r); this.fx.muzzle(b.rig.muzzle, dir, quiet ? 0.15 : fast ? 0.5 : 0.9);
+    // bots fire far more than people do, so they sit further back in the mix
+    this.audio.play(quiet ? "shot_quiet" : d > 60 ? "far" : r.sound.shot, { at: b.rig.muzzle, gain: (quiet ? 0.7 : 1.5) * (b.real ? 1 : fast ? 0.4 : 0.6), rate: r.sound.pitch, muffle: Math.min(0.5, d / 130), vary: 0.03, ...(fast ? { over: `gun${b.id}` } : {}) }); if (b.team === 1 && !quiet) this.marks.set(b, this.now);
   }
 
   /** Takes a seat in the live game the settings ask for, or keeps the one you have. */
@@ -136,13 +150,13 @@ export class Game {
     this.rigs.forEach((r) => r.setVisible(false));
     this.self = new Self(this.player, (h) => this.onHurt(h), live?.id);
     this.bullets = new Bullets(w.collision, this.fx, () => [this.self, ...this.squad.bots], () => this.player.eyePos(), {
-      onHit: (b, v, zone, p, killed, d) => this.onHit(b.from, b.tags, v, zone, p, killed, d),
+      onHit: (b, v, zone, p, killed, d) => this.onHit(b.from, b.tags, v, zone, p, killed, d, b.gun.name),
       onImpact: (p, kind, own) => { if (own || p.distanceTo(this.player.pos) < 22) this.audio.play(`hit_${kind}`, { at: p, gain: own ? 1 : 0.6, vary: 0.12 }); },
       onNearMiss: (p) => { this.audio.play("whiz", { at: p, gain: 0.9, vary: 0.14 }); this.shake += 0.12; },
       smokeOnLine: (a, b) => this.gadgets.blocks(a, b),
     });
     const hooks: SquadHooks = {
-      shot: (b, m) => { const d = b.pos.distanceTo(this.player.pos); this.fx.muzzle(b.rig.muzzle, b.rig.fwd, 0.55); this.audio.play(m ? "bot_mark" : d > 42 ? "far" : `bot${1 + (b.id % 3)}`, { at: b.rig.muzzle, gain: m ? 1.3 : d > 42 ? 1.6 : 0.75, muffle: Math.min(0.5, d / 130), vary: 0.05 }); if (b.team === 1) this.marks.set(b, this.now); },
+      shot: (b) => this.report(b, b.rig.fwd, b.gun, !!b.gun.suppressed), arm: (b) => void this.arm(b),
       glint: (b) => { const eye = this.player.eyePos(), k = 0.6 + b.charge * 1.1; this.fx.emit({ pos: b.rig.muzzle.clone().lerp(eye, 0.02), color: 0xffe0ea, life: 0.05, size: 0.35 * k + eye.distanceTo(b.pos) * 0.007 * k, glow: 5 * k }); if (b.charge > 0.7 && b.target?.human) this.fx.trail(b.rig.muzzle, eye.clone().add(new THREE.Vector3(0, -0.12, 0)), 0xff2a55, 0.006, 0.03, false, 1.4); if (this.now - (this.glints.get(b) ?? -9) > 2) { this.glints.set(b, this.now); if (b.target?.human) this.audio.play("glint", { gain: 1.1 }); } this.marks.set(b, this.now); },
       step: (b) => { if (b.pos.distanceTo(this.player.pos) < 17) this.audio.play("step", { at: b.pos, gain: b.team === 1 ? 1.5 : 0.6, vary: 0.09 }); },
       smoked: (a, b) => this.gadgets.blocks(a, b),
@@ -157,15 +171,15 @@ export class Game {
   }
   /** What a live game does to this screen. */
   private stage(hooks: SquadHooks, rig: Stage["rig"], free: Stage["free"]): Stage {
-    const v = (a: [number, number, number]) => new THREE.Vector3(...a), arms = new Map([...RIFLES, PISTOL].map((r) => [r.id, r]));
+    const v = (a: [number, number, number]) => new THREE.Vector3(...a);
     return {
       world: this.world!.collision, hooks, rig, free,
       round: (b, m) => {
-        const o = v(m.o), dir = v(m.d);
-        if (m.mult !== undefined) { this.bullets.fire({ origin: o, muzzle: o, dir, speed: m.speed, power: 0.4, from: b, gun: m.marks ? MARK : GUN, slack: 0, tags: noTags(), color: b.team === 1 ? 0xff5a3c : 0x59c8ff, mult: m.mult, only: (a) => a === this.self }); hooks.shot(b, !!m.marks); return; }
+        const o = v(m.o), dir = v(m.d), r = weaponOf(m.w) ?? PISTOL;
+        if (m.mult !== undefined) { this.bullets.fire({ origin: o, muzzle: o, dir, speed: m.speed, power: 0.4, from: b, gun: drillOf(r.id).round, slack: 0, tags: noTags(), ...tracer(b), mult: m.mult, only: (a) => a === this.self }); this.report(b, dir, r, !!m.quiet); return; }
         // whoever fired it says what it hit; here it's only something to see and hear
-        const r = arms.get(m.w ?? "") ?? PISTOL, d = b.pos.distanceTo(this.player.pos); this.bullets.fire({ origin: o, muzzle: b.rig.muzzle, dir, speed: m.speed, drop: m.drop ?? 0, power: r.power, from: b, gun: r, slack: 0, tags: noTags(), color: 0xffffff, rifle: true, light: rapid(r), only: () => false });
-        this.fx.muzzle(b.rig.muzzle, dir, m.quiet ? 0.15 : rapid(r) ? 0.5 : 0.9); this.audio.play(m.quiet ? "shot_quiet" : d > 60 ? "far" : r.sound.shot, { at: b.rig.muzzle, gain: m.quiet ? 0.7 : 1.5, rate: r.sound.pitch, muffle: Math.min(0.5, d / 130), vary: 0.03, ...(rapid(r) ? { over: `gun${b.id}` } : {}) }); if (b.team === 1 && !m.quiet) this.marks.set(b, this.now);
+        this.bullets.fire({ origin: o, muzzle: b.rig.muzzle, dir, speed: m.speed, drop: m.drop ?? 0, power: r.power, from: b, gun: r, slack: 0, tags: noTags(), color: 0xffffff, rifle: true, light: rapid(r), only: () => false });
+        this.report(b, dir, r, !!m.quiet);
       },
       hurt: (from, m) => { if (!this.self.alive) return; this.self.hp = m.hp; this.onHurt({ zone: m.head ? "head" : "torso", point: this.player.eyePos(), dir: new THREE.Vector3(), damage: m.damage, from, weapon: m.gun, distance: from.pos.distanceTo(this.player.pos), tags: noTags() }, true); },
       kill: (k, x, gun, head) => { if (this.phase === "playing" || this.phase === "paused") this.hud.kill({ ...k, name: k.you ? "You" : k.name }, { ...x, name: x.you ? "You" : x.name }, gun, head); },
@@ -227,11 +241,11 @@ export class Game {
   }
   private finish() { const won = this.you >= this.them; this.audio.play(won ? "win" : "lose"); this.audio.playMusic("music_menu"); this.slot = 0; this.hold(); void this.vm.pin(null); this.setPhase("over", { won, you: this.you, them: this.them, score: this.score, time: this.clock }); this.squad.bots.forEach((b) => b.rig.setVisible(false)); this.audio.clarity(1); document.exitPointerLock?.(); }
 
-  private onHit(from: Actor, tags: ShotTags, v: Actor, zone: Hit["zone"], p: THREE.Vector3, killed: boolean, dist: number, weapon = this.rifle.name) {
+  private onHit(from: Actor, tags: ShotTags, v: Actor, zone: Hit["zone"], p: THREE.Vector3, killed: boolean, dist: number, weapon: string) {
     if (v.human) return;
     const bot = v as Bot, dir = new THREE.Vector3().subVectors(p, from.pos).setY(0).normalize();
     if (zone === "head" && killed) this.fx.headshot(p, dir, bot.team === 1 ? 0xff1f52 : 0x2fd0ff); else this.fx.body(p, dir);
-    if (killed) { this.audio.play("bodyfall", { at: v.pos, gain: 1, delay: 0.45, vary: 0.1 }); if (!from.human) { from.kills++; this.point(from.team, from, v, "Carbine", zone === "head"); } }
+    if (killed) { this.audio.play("bodyfall", { at: v.pos, gain: 1, delay: 0.45, vary: 0.1 }); if (!from.human) { from.kills++; this.point(from.team, from, v, weapon, zone === "head"); } }
     if (!from.human) return;
     if (!tags.by) this.score.hit(); this.hud.hitmark(zone === "head", killed);
     // A headshot waits for the gun's own crack to pass, then cracks and tinks as one thing. A body shot thuds at once and rings a beat later.

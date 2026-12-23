@@ -2,7 +2,9 @@ import { at as file } from "../engine/files";
 import * as THREE from "three";
 import { gltf, surfaceMap } from "../engine/world";
 import { LAYER, lit, type LitKind } from "../engine/lighting";
-import { partsOf, type Fitted, type NadeId } from "./config";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { KNIVES, partsOf, weaponOf, type Fitted, type Held, type NadeId } from "./config";
+import type { HeldModel } from "./rig";
 
 type Mats = Record<string, THREE.MeshStandardMaterial>;
 
@@ -50,7 +52,7 @@ export interface GunModel {
   scope: THREE.Object3D | null;
   /** where the laser leaves the gun, if it has one */
   laser?: THREE.Vector3 | null;
-  mats: Mats;
+  mats: Mats; kind: LitKind;
   /** marker positions in gun space */
   at: { muzzle: THREE.Vector3; sight: THREE.Vector3; fore: THREE.Vector3; eject: THREE.Vector3; knob: THREE.Vector3 };
 }
@@ -58,17 +60,17 @@ export interface GunModel {
 const cache = new Map<string, Promise<THREE.Group>>();
 const load = (f: string) => { let p = cache.get(f); if (!p) cache.set(f, (p = gltf.loadAsync(file(`/models/${f}.glb`)).then((g) => g.scene as unknown as THREE.Group))); return p; };
 
-export async function loadGun(file: string, paint: number): Promise<GunModel> {
-  if (file === "service_pistol") return loadPistol();
-  if (file === "bolt_action_rifle_7_62") return loadMosin();
+export async function loadGun(file: string, paint: number, kind: LitKind = "viewmodel"): Promise<GunModel> {
+  if (file === "service_pistol") return loadPistol(kind);
+  if (file === "bolt_action_rifle_7_62") return loadMosin(kind);
   const root = (await load(file)).clone(true);
-  const mats = dress(root, "viewmodel", paint);
+  const mats = dress(root, kind, paint);
   const v = (n: string) => root.getObjectByName(n)?.position.clone() ?? new THREE.Vector3();
-  return { root, bolt: root.getObjectByName("bolt") ?? null, mag: root.getObjectByName("mag") ?? null, scope: root.getObjectByName("scope") ?? null, mats, at: { muzzle: v("muzzle"), sight: v("sight"), fore: v("fore"), eject: v("eject"), knob: v("knob") } };
+  return { root, bolt: root.getObjectByName("bolt") ?? null, mag: root.getObjectByName("mag") ?? null, scope: root.getObjectByName("scope") ?? null, mats, kind, at: { muzzle: v("muzzle"), sight: v("sight"), fore: v("fore"), eject: v("eject"), knob: v("knob") } };
 }
 
 /** Scanned guns come out of the library facing +X with their own textures; turn them to -Z and split the moving parts. */
-async function scanned(file: string, keep: Record<string, "body" | "bolt" | "mag" | "scope">, shift: THREE.Vector3, scale: number): Promise<{ root: THREE.Group; bolt: THREE.Group; mag: THREE.Group; scope: THREE.Group; mats: Mats }> {
+async function scanned(file: string, keep: Record<string, "body" | "bolt" | "mag" | "scope">, shift: THREE.Vector3, scale: number, kind: LitKind): Promise<{ root: THREE.Group; bolt: THREE.Group; mag: THREE.Group; scope: THREE.Group; mats: Mats; kind: LitKind }> {
   const src = (await load(file)).clone(true), root = new THREE.Group(), parts = { body: new THREE.Group(), bolt: new THREE.Group(), mag: new THREE.Group(), scope: new THREE.Group() }, mats: Mats = {};
   src.updateMatrixWorld(true);
   const turn = new THREE.Matrix4().makeRotationY(Math.PI / 2).scale(new THREE.Vector3(scale, scale, scale)).multiply(new THREE.Matrix4().makeTranslation(shift.x, shift.y, shift.z));
@@ -77,20 +79,20 @@ async function scanned(file: string, keep: Record<string, "body" | "bolt" | "mag
     let n: THREE.Object3D | null = o; while (n && !(n.name in keep)) n = n.parent;
     if (!n) return;
     const m = o.material as THREE.MeshStandardMaterial;
-    mats[m.uuid] ??= lit(m.clone(), "viewmodel");
+    mats[m.uuid] ??= lit(m.clone(), kind);
     const mesh = new THREE.Mesh(o.geometry, mats[m.uuid]);
     mesh.applyMatrix4(turn.clone().multiply(o.matrixWorld)); mesh.frustumCulled = false;
     parts[keep[n.name]!].add(mesh);
   });
   root.add(parts.body, parts.bolt, parts.mag, parts.scope);
-  return { root, bolt: parts.bolt, mag: parts.mag, scope: parts.scope, mats };
+  return { root, bolt: parts.bolt, mag: parts.mag, scope: parts.scope, mats, kind };
 }
-async function loadPistol(): Promise<GunModel> {
-  const g = await scanned("service_pistol", { service_pistol_pistol_a: "body", service_pistol_trigger_a: "body", service_pistol_hammer_a: "body", service_pistol_slide_a: "bolt" }, new THREE.Vector3(-0.005, 0, 0), 1.12);
+async function loadPistol(kind: LitKind): Promise<GunModel> {
+  const g = await scanned("service_pistol", { service_pistol_pistol_a: "body", service_pistol_trigger_a: "body", service_pistol_hammer_a: "body", service_pistol_slide_a: "bolt" }, new THREE.Vector3(-0.005, 0, 0), 1.12, kind);
   return { ...g, at: { muzzle: new THREE.Vector3(0, 0.066, -0.2), sight: new THREE.Vector3(0, 0.094, 0.05), fore: new THREE.Vector3(-0.01, -0.03, 0.015), eject: new THREE.Vector3(0.015, 0.075, -0.05), knob: new THREE.Vector3(-0.012, 0.075, 0.03) } };
 }
-async function loadMosin(): Promise<GunModel> {
-  const g = await scanned("bolt_action_rifle_7_62", { bolt_action_rifle_7_62: "body", bolt_action_rifle_7_62_scope: "scope", bolt_action_rifle_7_62_trigger: "body", bolt_action_rifle_7_62_bolt_a: "bolt", bolt_action_rifle_7_62_bolt_b: "bolt" }, new THREE.Vector3(0.32, 0, 0), 1);
+async function loadMosin(kind: LitKind): Promise<GunModel> {
+  const g = await scanned("bolt_action_rifle_7_62", { bolt_action_rifle_7_62: "body", bolt_action_rifle_7_62_scope: "scope", bolt_action_rifle_7_62_trigger: "body", bolt_action_rifle_7_62_bolt_a: "bolt", bolt_action_rifle_7_62_bolt_b: "bolt" }, new THREE.Vector3(0.32, 0, 0), 1, kind);
   return { ...g, at: { muzzle: new THREE.Vector3(0, 0.055, -0.93), sight: new THREE.Vector3(0, 0.085, -0.055), fore: new THREE.Vector3(0, 0.02, -0.28), eject: new THREE.Vector3(0.02, 0.05, -0.1), knob: new THREE.Vector3(0.04, 0.03, -0.05) } };
 }
 
@@ -115,7 +117,7 @@ export function loadGear(kind: LitKind = "viewmodel"): Promise<Gear> {
 }
 /** Bolts the chosen parts onto a rifle and moves its aiming point and muzzle to match. */
 export async function fit(g: GunModel, model: string, parts: Fitted) {
-  const gear = await loadGear(), m = MOUNT[model], base = (g.root.userData.stock ??= { muzzle: g.at.muzzle.clone(), sight: g.at.sight.clone(), fore: g.at.fore.clone() }) as Pick<GunModel["at"], "muzzle" | "sight" | "fore">;
+  const gear = await loadGear(g.kind), m = MOUNT[model], base = (g.root.userData.stock ??= { muzzle: g.at.muzzle.clone(), sight: g.at.sight.clone(), fore: g.at.fore.clone() }) as Pick<GunModel["at"], "muzzle" | "sight" | "fore">;
   for (const o of (g.root.userData.parts ?? []) as THREE.Object3D[]) o.removeFromParent();
   g.at.muzzle.copy(base.muzzle); g.at.sight.copy(base.sight); g.at.fore.copy(base.fore); g.laser = null; if (g.mag) g.mag.scale.setScalar(1);
   const on: THREE.Object3D[] = (g.root.userData.parts = []), put = (n: string, x: number, y: number, z: number, k = 1) => { const o = gear.take(n); o.position.set(x, y, z); o.scale.setScalar(k); g.root.add(o); on.push(o); return o; };
@@ -141,7 +143,29 @@ export async function loadHands() {
 }
 
 export async function loadSoldier() {
-  const src = await load("soldier"), carbine = await load("carbine");
-  return { src, carbine };
+  return load("soldier");
+}
+/** Everything visible under `root` as one mesh per material, with the lights and shadows of a thing in the world. */
+function flatten(root: THREE.Object3D): THREE.Group {
+  const by = new Map<THREE.Material, THREE.BufferGeometry[]>(), out = new THREE.Group(); root.updateMatrixWorld(true);
+  root.traverseVisible((o) => {
+    if (!(o instanceof THREE.Mesh)) return; const src = o.geometry as THREE.BufferGeometry, g = new THREE.BufferGeometry(), mat = o.material as THREE.MeshStandardMaterial;
+    // the files pack their numbers small; spelled out as floats, pieces from different files can be joined
+    for (const name of ["position", "normal", ...(mat.map ? ["uv"] : [])]) { const a = src.getAttribute(name), k = a.itemSize, f = new Float32Array(a.count * k); for (let i = 0; i < a.count; i++) for (let c = 0; c < k; c++) f[i * k + c] = a.getComponent(i, c); g.setAttribute(name, new THREE.BufferAttribute(f, k)); }
+    g.setIndex(src.index ? Array.from(src.index.array) : Array.from({ length: g.getAttribute("position").count }, (_, i) => i)); g.applyMatrix4(o.matrixWorld); by.set(mat, [...(by.get(mat) ?? []), g]);
+  });
+  for (const [mat, list] of by) { const m = new THREE.Mesh(mergeGeometries(list), mat); m.layers.enable(LAYER.dynShadow); out.add(m); }
+  return out;
+}
+const rack = new Map<string, Promise<HeldModel>>();
+/** What someone else is holding, with its parts and paint. Copies share their geometry. */
+export async function heldModel(h: Held, kind: LitKind = "actor"): Promise<HeldModel> {
+  const r = weaponOf(h.id)!, key = JSON.stringify([kind, h.id, partsOf(h.parts).map((p) => p.id), h.paint]); let m = rack.get(key);
+  if (!m) rack.set(key, (m = (async (): Promise<HeldModel> => {
+    if (KNIVES.some((k) => k.id === h.id)) { const gear = await loadGear(kind); return { root: flatten(gear.take(r.id)), grip: "blade", butt: 0, fore: new THREE.Vector3(), muzzle: new THREE.Vector3(0, 0.2, 0) }; }
+    const g = await loadGun(r.model, h.paint, kind); await fit(g, r.model, h.parts); const root = flatten(g.root);
+    return { root, grip: r.id === "pistol" ? "pistol" : "long", butt: new THREE.Box3().setFromObject(root).max.z, fore: g.at.fore, muzzle: g.at.muzzle };
+  })()));
+  const { root, ...rest } = await m; return { ...rest, root: root.clone(true) };
 }
 export const dressActor = (o: THREE.Object3D, uniform: number, visor: number, kind: LitKind = "actor", vest?: number) => dress(o, kind, uniform, visor, vest);

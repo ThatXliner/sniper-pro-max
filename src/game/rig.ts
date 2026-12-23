@@ -25,6 +25,9 @@ export const HITBOX: [Joint, Joint, number, Zone][] = [
   ["hipL", "knL", 0.095, "limb"], ["knL", "anL", 0.075, "limb"], ["hipR", "knR", 0.095, "limb"], ["knR", "anR", 0.075, "limb"],
 ];
 
+/** A gun, pistol or knife as other people see it, in the space the first-person models use: muzzle toward -z, grip just behind the middle. */
+export interface HeldModel { root: THREE.Object3D; grip: "long" | "pistol" | "blade"; /** how far behind the middle the stock ends */ butt: number; fore: THREE.Vector3; muzzle: THREE.Vector3 }
+
 export interface PoseInput {
   pos: THREE.Vector3; yaw: number; pitch: number;
   /** world velocity */
@@ -53,8 +56,13 @@ export function ik(a: THREE.Vector3, end: THREE.Vector3, l1: number, l2: number,
 export class Rig {
   readonly root: THREE.Object3D;
   readonly j = Object.fromEntries(JOINTS.map((n) => [n, V()])) as Skeleton;
-  readonly gun: THREE.Object3D;
+  /** follows the hands; what it holds is put there by `take` */
+  readonly gun = new THREE.Group();
+  /** what's in the hands. Its shape is all the pose needs, so a server can do without one */
+  private held: Omit<HeldModel, "root"> = { grip: "long", butt: 0.36, fore: new THREE.Vector3(0, 0, -0.27), muzzle: new THREE.Vector3(0, 0.05, -0.6) };
   readonly muzzle = V();
+  /** where rounds start: short of a long barrel's end, so none begins on the far side of a wall */
+  readonly breech = V();
   readonly fwd = V();
   private bones: Record<string, THREE.Bone> = {};
   private restQ: Record<string, THREE.Quaternion> = {};
@@ -65,8 +73,8 @@ export class Rig {
   private hipsParentInv = new THREE.Matrix4();
   private rag: Ragdoll | null = null;
 
-  constructor(src: THREE.Object3D, carbine: THREE.Object3D) {
-    this.root = SkeletonUtils.clone(src); this.gun = carbine.clone(true);
+  constructor(src: THREE.Object3D) {
+    this.root = SkeletonUtils.clone(src);
     this.root.updateMatrixWorld(true);
     this.root.traverse((o) => { if ((o as THREE.Bone).isBone) this.bones[o.name] = o as THREE.Bone; });
     for (const [n, b] of Object.entries(this.bones)) { this.restQ[n] = b.getWorldQuaternion(new THREE.Quaternion()); this.worldQ[n] = this.restQ[n]!.clone(); }
@@ -77,6 +85,8 @@ export class Rig {
     this.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.frustumCulled = false; });
   }
 
+  /** Swaps what the hands hold. */
+  take(m: HeldModel) { this.gun.clear(); this.gun.add(m.root); this.held = m; }
   setVisible(v: boolean) { this.root.visible = v; this.gun.visible = v; }
 
   pose(p: PoseInput) {
@@ -121,14 +131,20 @@ export class Rig {
       j[`to${s}`].set(foot.x + sx * 0.02, foot.y - 0.07 - toe * 0.25, foot.z - 0.17);
     }
 
-    // gun: shouldered when aiming, low ready when running
-    const g = shR.clone().add(L(-0.05, -0.03, 0.02)), aimDir = L(0.0, Math.sin(p.pitch), -Math.cos(p.pitch));
-    const low = L(-0.5, -0.42 + Math.sin(cyc * 2) * 0.05, -0.75).normalize();
-    const gd = low.lerp(aimDir, p.aim).normalize();
-    const gunPos = g.clone().addScaledVector(gd, 0.3 - p.recoil * 0.05).add(L(-0.02 * p.aim, -0.02 - 0.12 * (1 - p.aim), 0));
-    const gq = basis(L(0, 1, 0).addScaledVector(gd, -gd.y).normalize(), gd, new THREE.Quaternion());
-    const lp = gunPos.clone().addScaledVector(gd, 0.25);
-    j.wrR.copy(gunPos).addScaledVector(gd, -0.09).add(L(0.03, -0.04, 0)); j.wrL.copy(lp).addScaledVector(gd, -0.07).add(L(-0.04, -0.06, 0));
+    // a gun is shouldered when aiming and at a low ready when running; a pistol is held out in both hands, a knife low in one
+    const { grip, butt, fore, muzzle } = this.held, aimDir = L(0.0, Math.sin(p.pitch), -Math.cos(p.pitch)), bob = Math.sin(cyc * 2) * 0.05;
+    const gd = grip === "blade" ? L(0, 0.72, -0.7) : (grip === "pistol" ? L(-0.2, -0.75 + bob, -0.75) : L(-0.5, -0.42 + bob, -0.75)).normalize().lerp(aimDir, p.aim).normalize(), gunPos = shR.clone();
+    if (grip === "long") gunPos.add(L(-0.05, -0.03, 0.02)).addScaledVector(gd, butt - p.recoil * 0.05).add(L(-0.02 * p.aim, -0.02 - 0.12 * (1 - p.aim), 0));
+    else if (grip === "pistol") gunPos.add(L(-0.13, 0.03 - 0.2 * (1 - p.aim), 0)).addScaledVector(gd, 0.44 - p.recoil * 0.05);
+    else gunPos.add(L(-0.02, -0.33 + bob * 0.5, -0.3 - Math.sin(cyc) * 0.12 * run));
+    const gq = grip === "blade" ? new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.25, 0.1)) : basis(L(0, 1, 0).addScaledVector(gd, -gd.y).normalize(), gd, new THREE.Quaternion());
+    const on = (x: number, y: number, z: number) => L(x, y, z).applyQuaternion(gq).add(gunPos), reach = (this.len.upperArmL! + this.len.foreArmL!) * 0.97;
+    if (grip === "long") {
+      j.wrR.copy(on(0.03, -0.055, 0.13));
+      // the support hand goes to the handguard, or cups a drum, or gets as far along the gun as the arm lets it
+      const drum = fore.y < -0.1, x = drum ? -0.01 : -0.035, y = fore.y + (drum ? 0.015 : -0.025); let z = fore.z + (drum ? 0.02 : 0.07); j.wrL.copy(on(x, y, z)); for (let i = 0; i < 8 && j.wrL.distanceTo(shL) > reach; i++) j.wrL.copy(on(x, y, (z += 0.03)));
+    } else if (grip === "pistol") { j.wrR.copy(on(0.015, -0.045, 0.08)); j.wrL.copy(on(-0.045, -0.06, 0.07)); }
+    else { j.wrR.copy(gunPos).add(L(0.02, -0.02, 0.07)); j.wrL.copy(shL).add(L(-0.04, -0.4 - bob * 0.5, -0.2 + Math.sin(cyc) * 0.14 * run)); }
     ik(shR, j.wrR, this.len.upperArmR!, this.len.foreArmR!, L(0.65, -1, 0.35), j.elR); ik(shL, j.wrL, this.len.upperArmL!, this.len.foreArmL!, L(-0.5, -1, 0.1), j.elL);
     j.pelvis.copy(pel); j.chest.copy(ch); j.neck.copy(nk); j.head.copy(hd); j.shL.copy(shL); j.shR.copy(shR);
     for (const n of JOINTS) world(j[n]);
@@ -136,7 +152,7 @@ export class Rig {
     const hipF = V().set(0, 0, -1).applyQuaternion(Y), chF = V().set(0, 0, -1).applyQuaternion(cq).applyQuaternion(Y);
     this.apply(hipF, chF, this.fwd);
     this.gun.position.copy(world(gunPos)); this.gun.quaternion.copy(Y).multiply(gq);
-    this.muzzle.set(0, 0.04, -0.57).applyQuaternion(this.gun.quaternion).add(this.gun.position);
+    this.muzzle.copy(muzzle).applyQuaternion(this.gun.quaternion).add(this.gun.position); this.breech.set(0, 0.04, -0.5).applyQuaternion(this.gun.quaternion).add(this.gun.position);
   }
 
   /** Turns joint positions into bone rotations. */

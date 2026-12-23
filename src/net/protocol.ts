@@ -1,4 +1,4 @@
-import { KNIVES, NADES, PISTOL, RIFLES, type Difficulty, type NadeId } from "../game/config";
+import { KNIVES, NADES, PAINTS, PARTS, PISTOL, RIFLES, weaponOf, type Difficulty, type Fitted, type Held, type NadeId } from "../game/config";
 import type { Zone } from "../game/rig";
 
 /** Seats on each side. Bots keep whatever people don't fill. */
@@ -13,15 +13,17 @@ export type Team = 0 | 1;
 export type V = [number, number, number];
 /** One body in a picture of the match. */
 export type Body = [id: number, life: number, alive: 0 | 1, hp: number, x: number, y: number, z: number, yaw: number, pitch: number, vx: number, vy: number, vz: number, crouch: number, aim: number, air: 0 | 1, charge: number, target: number];
-export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; deaths: number }
+export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; deaths: number; /** what's in their hands */ held: Held }
 
 export type Down =
   | { t: "welcome"; id: number; team: Team; seats: Seat[]; smoke: [...V, number][]; /** seconds until the next round, 0 while one is on */ rest: number }
   | { t: "full" }
   | { t: "seats"; seats: Seat[] }
   | { t: "snap"; at: number; clock: number; score: [number, number]; b: Body[] }
-  /** a bot's round has `mult`, a person's has the weapon it came from */
-  | { t: "shot"; id: number; o: V; d: V; speed: number; mult?: number; marks?: boolean; w?: string; drop?: number; quiet?: boolean }
+  /** `w` is the gun's id. Only a bot's round has `mult` */
+  | { t: "shot"; id: number; o: V; d: V; speed: number; w: string; mult?: number; drop?: number; quiet?: boolean }
+  /** someone switched to something else */
+  | { t: "hold"; id: number; held: Held }
   | { t: "hurt"; from: number; hp: number; damage: number; gun: string; head: boolean }
   | { t: "kill"; k: number; v: number; life: number; gun: string; head: boolean; p: V; n: V; kills: number; deaths: number }
   | { t: "nade"; id: number; n: number; kind: NadeId; p: V; v: V }
@@ -44,7 +46,8 @@ export type Up =
   | { t: "nade"; n: number; kind: NadeId; p: V; v: V }
   | { t: "land"; p: V }
   | { t: "burst"; n: number; kind: NadeId; p: V; cooked: number }
-  | { t: "decoy"; p: V };
+  | { t: "decoy"; p: V }
+  | { t: "hold"; held: Held };
 
 /** The most one hit from each weapon can take, by the name it goes by in the feed. */
 export const MOST: Record<string, number> = Object.fromEntries([...[...RIFLES, PISTOL].map((r) => [r.name, r.damage.head]), ...KNIVES.map((k) => [k.name, k.back]), ...Object.values(NADES).map((n) => [n.name, n.damage])]);
@@ -56,19 +59,25 @@ export const isDifficulty = (s: unknown): s is Difficulty => s === "chill" || s 
 export const r2 = (n: number) => Math.round(n * 100) / 100;
 export const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-type Shape = Record<string, "num" | "vec" | "str" | "bool">;
+type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held">;
 const UP: Record<Up["t"], Shape> = {
   me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {},
   shot: { o: "vec", d: "vec", speed: "num", w: "str", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
-  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, decoy: { p: "vec" },
+  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, decoy: { p: "vec" }, hold: { held: "held" },
 };
 const num = (x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < 1e5;
-const fits = { num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean" };
+const fits = { num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id) };
+/** Keeps the parts that exist and go where they say, and a paint the game has, so nobody can make others load something odd. */
+export function cleanHeld(h: Held): Held {
+  const gun = RIFLES.find((r) => r.id === h.id), parts: Fitted = {}; if (!gun) return { id: h.id, parts, paint: 0 };
+  for (const p of PARTS) if (h.parts && Object.hasOwn(h.parts, p.slot) && h.parts[p.slot] === p.id) parts[p.slot] = p.id; return { id: h.id, parts, paint: PAINTS.includes(h.paint) ? h.paint : gun.paint };
+}
 /** Reads what a browser sent, keeping only messages of a known shape. */
 export function readUp(raw: string): Up | null {
   let m: Record<string, unknown>; try { m = JSON.parse(raw); } catch { return null; }
   if (!m || typeof m !== "object" || typeof m.t !== "string" || !Object.hasOwn(UP, m.t)) return null;
   for (const [k, kind] of Object.entries(UP[m.t as Up["t"]])) if (!fits[kind](m[k])) return null;
   if ("kind" in m && !Object.hasOwn(NADES, m.kind as string)) return null; if ("zone" in m && !["head", "torso", "limb"].includes(m.zone as string)) return null;
+  if ("held" in m) m.held = cleanHeld(m.held as Held);
   return m as unknown as Up;
 }

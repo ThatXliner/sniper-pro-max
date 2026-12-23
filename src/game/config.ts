@@ -82,6 +82,10 @@ export const KNIVES: Knife[] = [
 ];
 /** A knife in the shape the rest of the game expects from whatever you're holding. */
 export const inHand = (k: Knife): Rifle => ({ ...PISTOL, id: k.id, name: k.name, model: k.id, cycle: k.swing, mag: 1, move: k.move, kick: 0, hipSpread: 0 });
+/** What somebody has in their hands, as everyone else sees it: a rifle, the pistol or a knife. */
+export interface Held { id: string; parts: Fitted; paint: number }
+const HANDS = new Map([...RIFLES, PISTOL, ...KNIVES.map(inHand)].map((r) => [r.id, r]));
+export const weaponOf = (id: string) => HANDS.get(id);
 
 export type NadeId = "frag" | "impact" | "stun" | "smoke";
 export interface Nade { id: NadeId; name: string; note: string; /** seconds from pulling the pin */ fuse: number; /** goes off when it touches something */ touch: boolean; /** metres it reaches, and what it does at the centre */ radius: number; damage: number; carry: number; refill: number }

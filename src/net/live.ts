@@ -3,6 +3,7 @@ import type { Collision } from "../engine/world";
 import type { Hit, Person } from "../game/actor";
 import { Bot, animate, collapse, type Cast, type SquadHooks } from "../game/bots";
 import type { Rig } from "../game/rig";
+import type { Held } from "../game/config";
 import { BREAK, r2, r3, type Body, type Down, type Seat, type Team, type Up, type V } from "./protocol";
 
 /** Seconds the picture runs behind the server, so there is always a next one to glide toward. */
@@ -12,7 +13,7 @@ const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a)
 
 /** Someone in the match who is simulated elsewhere. Hitting them here takes effect at once, and the server is told. */
 class Puppet extends Bot {
-  /** when this screen last hurt them, and whether the server has agreed they're dead */ struck = -9; sure = true; /** the life that ended */ over = -1;
+  /** when this screen last hurt them, and whether the server has agreed they're dead */ struck = -9; sure = true; /** the life that ended */ over = -1; /** its hands have been given something */ armed = false;
   constructor(seat: Seat, team: Team, rig: Rig, private claim: (p: Puppet, h: Hit) => void) { super(seat.id, seat.name, team, rig); this.real = seat.real; this.kills = seat.kills; this.deaths = seat.deaths; }
   override hurt(h: Hit) { if (!this.alive) return false; this.claim(this, h); const dead = super.hurt(h); if (dead) this.over = this.life; return dead; }
 }
@@ -54,8 +55,9 @@ export class Live implements Cast {
   private seat(list: Seat[]) {
     this.roster = list; const s = this.stage; if (!s) return; const here = new Map(list.map((x) => [x.id, x]));
     this.bots = this.bots.filter((b) => { if (here.has(b.id)) return true; b.rig.setVisible(false); s.free(b.team, b.rig); return false; });
-    for (const x of list) { if (x.id === this.id) { if (this.who) { this.who.kills = x.kills; this.who.deaths = x.deaths; } continue; } const b = this.bots.find((o) => o.id === x.id); if (b) { b.kills = x.kills; b.deaths = x.deaths; } else this.bots.push(new Puppet(x, this.mine(x.team), s.rig(this.mine(x.team)), (p, h) => this.claim(p, h))); }
+    for (const x of list) { if (x.id === this.id) { if (this.who) { this.who.kills = x.kills; this.who.deaths = x.deaths; } continue; } let b = this.bots.find((o) => o.id === x.id); if (b) { b.kills = x.kills; b.deaths = x.deaths; } else this.bots.push((b = new Puppet(x, this.mine(x.team), s.rig(this.mine(x.team)), (p, h) => this.claim(p, h)))); this.arm(b, x.held); }
   }
+  private arm(b: Puppet, h: Held) { if (JSON.stringify(b.held) === JSON.stringify(h) && b.armed) return; b.armed = true; b.wear(h); this.stage!.hooks.arm(b); }
   private claim(p: Puppet, h: Hit) { if (!h.from.human) return; p.struck = this.t; p.sure = false; this.send({ t: "hit", v: p.id, life: p.life, zone: h.zone, damage: r2(h.damage), gun: h.weapon, p: flat(h.point), n: unit(h.dir) }); }
 
   private hear(m: Down) {
@@ -65,6 +67,7 @@ export class Live implements Cast {
     if (m.t === "snap") { this.score = m.score; this.clock = m.clock; this.snaps.push({ at: m.at, b: new Map(m.b.map((x) => [x[0], x])) }); if (this.snaps.length > 24) this.snaps.shift(); const gap = m.at - this.t; this.ahead = !Number.isFinite(this.ahead) || Math.abs(gap - this.ahead) > 0.5 ? gap : Math.max(gap, this.ahead - 0.002); }
     else if (m.t === "seats") this.seat(m.seats);
     else if (m.t === "shot") { const b = by(m.id); if (b?.alive) { b.recoil = 1; s.round(b, m); } }
+    else if (m.t === "hold") { const x = this.roster.find((q) => q.id === m.id), b = by(m.id); if (x) x.held = m.held; if (b) this.arm(b, m.held); }
     else if (m.t === "hurt") { const b = by(m.from); if (b) s.hurt(b, m); }
     else if (m.t === "kill") {
       const k = by(m.k), v = by(m.v), name = (b: Puppet | undefined, id: number) => { const x = this.roster.find((q) => q.id === id); return { name: x?.name ?? "Someone", team: b?.team ?? (0 as Team), you: id === this.id }; };
@@ -98,6 +101,7 @@ export class Live implements Cast {
   }
   scare(at: THREE.Vector3) { this.send({ t: "land", p: flat(at) }); }
   blind() { /* the server blinds its own bots when it hears the bang */ }
+  hold(held: Held) { this.send({ t: "hold", held }); }
   dropDecoy(_: Person, p: THREE.Vector3) { this.send({ t: "decoy", p: flat(p) }); }
 
   /** Where you are, at most thirty times a second. */

@@ -5,10 +5,10 @@ import type { Actor, ShotTags } from "./actor";
 import type { Fx } from "./fx";
 import { fade, type Rifle } from "./config";
 
-interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name" | "falloff">; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; mult: number; /** a person's rifle round: leaves a trail and goes through things */ rifle: boolean; /** one of many, so it leaves only a glint */ light: boolean; /** who it can hurt here, when not everyone */ only: ((a: Actor) => boolean) | null; visual: THREE.Vector3 }
+interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name" | "falloff">; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; mult: number; /** a person's rifle round: leaves a trail and goes through things */ rifle: boolean; /** one of many, so it leaves only a glint */ light: boolean; /** trails smoke behind its streak */ wake: boolean; /** who it can hurt here, when not everyone */ only: ((a: Actor) => boolean) | null; visual: THREE.Vector3 }
 
 export interface BulletHooks {
-  onHit(b: { from: Actor; tags: ShotTags }, victim: Actor, zone: "head" | "torso" | "limb", point: THREE.Vector3, killed: boolean, distance: number): void;
+  onHit(b: { from: Actor; tags: ShotTags; gun: { name: string } }, victim: Actor, zone: "head" | "torso" | "limb", point: THREE.Vector3, killed: boolean, distance: number): void;
   onImpact(p: THREE.Vector3, kind: string, own: boolean): void;
   onNearMiss(p: THREE.Vector3, d: THREE.Vector3): void;
   smokeOnLine(a: THREE.Vector3, b: THREE.Vector3): boolean;
@@ -20,9 +20,9 @@ export class Bullets {
   get count() { return this.live.length; }
   clear() { this.live = []; }
 
-  fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name" | "falloff">; slack: number; tags: ShotTags; color: number; mult?: number; drop?: number; rifle?: boolean; light?: boolean; only?: (a: Actor) => boolean }) {
+  fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name" | "falloff">; slack: number; tags: ShotTags; color: number; mult?: number; drop?: number; rifle?: boolean; light?: boolean; wake?: boolean; only?: (a: Actor) => boolean }) {
     const d = o.dir.clone().normalize();
-    this.live.push({ p: o.origin.clone(), d, v: d.clone().multiplyScalar(o.speed), drop: o.drop ?? 0, power: o.power, from: o.from, gun: o.gun, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), start: o.muzzle.clone(), color: o.color, near: false, mult: o.mult ?? 1, rifle: o.rifle ?? o.from.human, light: o.light ?? false, only: o.only ?? null, visual: o.muzzle.clone() });
+    this.live.push({ p: o.origin.clone(), d, v: d.clone().multiplyScalar(o.speed), drop: o.drop ?? 0, power: o.power, from: o.from, gun: o.gun, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), start: o.muzzle.clone(), color: o.color, near: false, mult: o.mult ?? 1, rifle: o.rifle ?? o.from.human, light: o.light ?? false, wake: o.wake ?? false, only: o.only ?? null, visual: o.muzzle.clone() });
   }
 
   update(dt: number) {
@@ -71,10 +71,13 @@ export class Bullets {
       this.fx.impact(back.point, b.d, s.impact, 1);
       b.p.copy(back.point).addScaledVector(b.d, 0.01); left -= reach + thick; b.travelled += reach + thick;
     }
-    if (b.light) { const tail = b.p.clone().addScaledVector(b.d, -Math.min(b.travelled, 7)); this.fx.trail(tail, b.p, 0xffd9a0, 0.018, 0.035, false, 3); b.visual.copy(b.p); }
+    if (b.light && b.rifle) { const tail = b.p.clone().addScaledVector(b.d, -Math.min(b.travelled, 7)); this.fx.trail(tail, b.p, 0xffd9a0, 0.018, 0.035, false, 3); b.visual.copy(b.p); }
     else if (b.rifle) {
       this.fx.trail(b.visual, b.p, 0xfff0d0, 0.022, 0.07, false, 5); this.fx.trail(b.visual, b.p, 0xd8d4cc, 0.02, 1.5, true, 0.5); b.visual.copy(b.p);
-    } else { const tail = b.p.clone().addScaledVector(b.d, -Math.min(b.travelled, 3.4)); this.fx.trail(tail, b.p, b.color, 0.05, dt * 1.6, false, 9); }
+    } else {
+      const tail = b.p.clone().addScaledVector(b.d, -Math.min(b.travelled, b.light ? 2.6 : 3.4)); this.fx.trail(tail, b.p, b.color, b.light ? 0.035 : 0.05, dt * 1.6, false, 9);
+      if (b.wake) { this.fx.trail(b.visual, b.p, 0xd8d4cc, 0.02, 0.9, true, 0.4); b.visual.copy(b.p); }
+    }
     return alive && b.travelled < 320;
   }
 }
