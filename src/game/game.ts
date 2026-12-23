@@ -17,6 +17,7 @@ import { Gadgets } from "./gadgets";
 import { dressActor, loadSoldier } from "./models";
 import { Nav } from "./nav";
 import { Recoil, STILL } from "./recoil";
+import { canShoot, OUT, READY, SEAT } from "./reload";
 import { Player } from "./player";
 import { Rig } from "./rig";
 import { studioWall } from "./studio";
@@ -147,7 +148,7 @@ export class Game {
     this.slot = 0; this.hold();
     this.spawn(true); this.setPhase("playing"); this.audio.playMusic(`music_${w.def.id}`); this.audio.playBed(`amb_${w.def.id}`);
     const who = characterOf(s.tool), k = (a: Action) => `<kbd>${this.key(a)}</kbd>`;
-    this.hud.tip([`Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Tap ${k("slide")} in the air to land in a slide`, `${k("dive")} dives. Press it near the top of a jump to go higher`, ...(s.stamina ? [`Double-tap ${k("sprint")} to run flat out`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it"] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("nade")} ${NADES[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("melee")} knife`]); setTimeout(() => this.hud.tip([]), 14000);
+    this.hud.tip([`Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Tap ${k("slide")} in the air to land in a slide`, `${k("dive")} dives. Press it near the top of a jump to go higher`, ...(s.stamina ? [`Double-tap ${k("sprint")} to run flat out`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it"] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("nade")} ${NADES[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("melee")} knife`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000);
   }
   /** What a live game does to this screen. */
   private stage(hooks: SquadHooks, rig: Stage["rig"], free: Stage["free"]): Stage {
@@ -321,15 +322,17 @@ export class Game {
     if (a.kind !== "idle") {
       const dur = a.kind === "draw" ? 0.3 : a.kind === "swing" ? this.knife.swing : a.kind === "reload" ? r.reload : r.action === "bolt" ? Math.max(0.16, r.cycle - 0.1) : Math.min(0.16, r.cycle * 0.95), was = a.t; a.t += dt / dur; const at = (k: number) => was < k && a.t >= k;
       if (a.kind === "bolt" && r.action === "bolt") { if (at(0.2)) this.audio.play("bolt_open", { rate: Math.max(0.9, Math.min(1.35, 0.95 / dur * 0.95)) }); if (at(0.42)) this.eject(); if (at(0.56)) this.audio.play("bolt_close", { rate: Math.max(0.9, Math.min(1.35, 0.95 / dur * 0.95)) }); }
-      if (a.kind === "reload") { if (at(0.16)) this.audio.play("mag_out"); if (at(0.46)) this.audio.play("mag_in"); if (r.action === "bolt" ? at(0.7) : at(0.72)) this.audio.play("bolt_open", { gain: 0.8 }); if (at(0.84)) { this.audio.play("bolt_close", { gain: 0.9 }); this.ammo[this.slot] = r.mag; } }
+      if (a.kind === "reload") { if (at(OUT)) this.audio.play("mag_out"); if (at(SEAT)) { this.audio.play("mag_in"); this.ammo[this.slot] = r.mag; } if (r.action === "bolt" ? at(0.7) : at(0.72)) this.audio.play("bolt_open", { gain: 0.8 }); if (at(READY)) this.audio.play("bolt_close", { gain: 0.9 }); }
       if (a.kind === "swing" && at(0.3) && live) this.cut();
       if (a.t >= 1) { this.act = { kind: "idle" }; if (a.kind === "swing" && this.back !== null) { this.slot = this.back; this.back = null; this.cool = 0; this.act = { kind: "draw", t: 0.25 }; this.hold(); } }
     }
     if (!live) { this.burst = 0; return; }
     if (this.slot === 2) { i.take("reload"); if (this.back === null && (this.trigger > 0 || i.down.has("fire")) && this.cool <= 0 && this.act.kind === "idle" && !cooking) this.startCut(); return; }
     const empty = this.ammo[this.slot]! <= 0;
-    if ((i.take("reload") || (empty && this.cool < 0.05)) && !cooking && this.act.kind !== "reload" && this.act.kind !== "draw" && this.ammo[this.slot]! < r.mag) { this.act = { kind: "reload", t: 0 }; this.pendingBolt = 0; }
-    const busy = cooking || this.act.kind === "draw" || (this.act.kind === "reload" && this.act.t < 0.84), held = this.trigger > 0 || (i.down.has("fire") && r.action !== "bolt" && r.id !== "pistol");
+    if ((i.take("reload") || (empty && this.cool < 0.05)) && !cooking && this.act.kind !== "reload" && this.act.kind !== "draw" && this.ammo[this.slot]! < r.mag) { this.act = { kind: "reload", t: 0, warm: !empty }; this.pendingBolt = 0; this.trigger = 0; }
+    // A reload stops for a fresh pull of the trigger. Fire held from before doesn't count, or you could never reload mid-spray.
+    const load = this.act.kind === "reload" ? this.act : null;
+    const busy = cooking || this.act.kind === "draw" || (!!load && !canShoot(load.t, load.warm)), held = this.trigger > 0 || (!(load && load.t < READY) && i.down.has("fire") && r.action !== "bolt" && r.id !== "pistol");
     if (busy || empty) this.burst = 0; else if (r.auto?.burst && !this.burst && held && this.cool <= 0) this.burst = r.auto.burst;
     const pull = held || this.burst > 0;
     if (pull && !busy && this.cool <= 0 && !empty) { this.trigger = 0; if (this.act.kind === "reload") this.act = { kind: "idle" }; this.fire(); } else if (this.trigger > 0 && empty) { this.trigger = 0; this.audio.play("dry"); }
@@ -359,7 +362,8 @@ export class Game {
     this.slow -= dt; const wdt = this.slow > 0 ? dt * 0.22 : dt;
     // aim
     if (s.toggleAds) { if (i.take("ads")) this.adsHeld = !this.adsHeld; } else this.adsHeld = i.down.has("ads");
-    const wantAds = live && this.adsHeld && this.slot !== 2 && !this.gadgets.cooking && this.act.kind !== "draw" && !(this.act.kind === "reload"), was = this.ads;
+    const wantAds = live && this.adsHeld && this.slot !== 2 && !this.gadgets.cooking && this.act.kind !== "draw" && !(this.act.kind === "reload" && !(this.act.warm && this.act.t >= SEAT)), was = this.ads;
+    if (wantAds && this.act.kind === "reload") this.act = { kind: "idle" };
     this.ads = THREE.MathUtils.clamp(this.ads + (wantAds ? dt / r.ads : -dt / (r.ads * 0.7)), 0, 1); if (was < 0.62 && this.ads >= 0.62) this.fullAt = this.now; if (was === 0 && this.ads > 0) this.audio.play("scope_in"); if (was === 1 && this.ads < 1) this.audio.play("scope_out");
     const hold = this.ads > 0.9 && i.down.has("sprint"); this.holdBreath += ((hold ? 1 : 0) - this.holdBreath) * (1 - Math.exp(-7 * dt));
     const e = this.ads * this.ads * (3 - 2 * this.ads), rad = THREE.MathUtils.degToRad;
@@ -414,7 +418,7 @@ export class Game {
     const pocket = (key: string, k: NadeId) => { const q = this.gadgets.pockets[k]; return { key, name: NADES[k].name, n: q.n, max: q.max, fill: q.fill }; }, tools: { key: string; name: string; n: number; max: number; fill: number; run?: number }[] = [pocket(this.key("nade"), this.loadout.nade), pocket(this.key("smoke"), "smoke")], cook = this.gadgets.cooking, who = characterOf(this.gadgets.kind), g = this.gadgets; if (g.kind !== "none") tools.unshift({ key: this.key("tool"), name: who.power, n: g.running > 0 ? 1 : g.tool.n, max: g.tool.max, fill: g.tool.fill, run: g.running / (who.lasts ?? 1) });
     if (g.kind === "pulse" && g.running > 0) for (const b of this.squad.enemies) if (b.alive && b.pos.distanceTo(p.pos) < PULSE) markers.push({ pos: b.chest(new THREE.Vector3()), alpha: Math.min(1, g.running * 2), body: 0.86 / eye.distanceTo(b.pos) / Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) });
     const left = Math.floor(this.clock), clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
-    this.hud.update({ rifle: r, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, reloading: this.act.kind === "reload" ? this.act.t : -1, hp: this.self.hp, you: this.you, them: this.them, goal: this.settings.mode === "endless" ? Math.max(this.you, this.them, 1) : GOAL, clock, tools, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.chainAt(this.now) ? Math.max(0, 1 - (this.now - this.lastKillAt) / 4.5) : 0 });
+    this.hud.update({ rifle: r, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, reloading: this.act.kind === "reload" ? this.act.t : -1, seated: this.act.kind === "reload" && this.act.t >= SEAT, hp: this.self.hp, you: this.you, them: this.them, goal: this.settings.mode === "endless" ? Math.max(this.you, this.them, 1) : GOAL, clock, tools, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.chainAt(this.now) ? Math.max(0, 1 - (this.now - this.lastKillAt) / 4.5) : 0 });
     this.hud.scoreboard(this.input.down.has("scores"), this.input.down.has("scores") ? this.table() : "");
     if (this.score.kills !== this.killsSeen) { this.killsSeen = this.score.kills; this.lastKillAt = this.now; }
   }

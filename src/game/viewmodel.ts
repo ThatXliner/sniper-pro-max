@@ -10,7 +10,7 @@ const seg = (t: number, a: number, b: number) => ease((t - a) / (b - a));
 /** critically-ish damped spring */
 class Spring { x = v(); private d = v(); constructor(private k: number, private c: number) {} push(p: THREE.Vector3) { this.d.add(p); } step(dt: number, to: THREE.Vector3) { const n = Math.ceil(dt / 0.008), h = dt / n; for (let i = 0; i < n; i++) { this.d.addScaledVector(v().subVectors(to, this.x), this.k * h).multiplyScalar(Math.exp(-this.c * h)); this.x.addScaledVector(this.d, h); } return this.x; } }
 
-export type GunAct = { kind: "idle" } | { kind: "bolt"; t: number } | { kind: "reload"; t: number } | { kind: "draw"; t: number } | { kind: "swing"; t: number; n: number };
+export type GunAct = { kind: "idle" } | { kind: "bolt"; t: number } | { kind: "reload"; t: number; /** a round was still in the chamber */ warm: boolean } | { kind: "draw"; t: number } | { kind: "swing"; t: number; n: number };
 
 /** What the loadout screen can look at. */
 export type Bench = Slot | "rifle" | "paint" | "recoil" | "who" | "knife" | "nade";
@@ -93,6 +93,7 @@ export class ViewModel {
     const kp = this.pos.step(dt, v()), kr = this.rot.step(dt, v()); this.holder.position.add(v(kp.z, kp.y, 0)); this.holder.rotation.z += kr.x * 0.16; this.holder.updateMatrix();
   }
 
+  private tuck = { pose: 0, mag: 0, hand: 0, t: 0 };
   update(dt: number, cam: THREE.PerspectiveCamera, p: Player, r: Rifle, ads: number, act: GunAct, look: { x: number; y: number }, sprinting: boolean, hidden: boolean) {
     const g = this.gun, h = this.hands; if (!g || !h) return;
     for (const o of [h.left, h.right, h.sleeveL, h.sleeveR]) o.visible = true;
@@ -112,8 +113,10 @@ export class ViewModel {
     const breath = Math.sin(shared.uTime.value * 1.5) * 0.0016 * (1 - ads); target.y += breath;
     const rot = v(0.035 * (1 - ads) - 0.42 * s + this.slide * 0.06 * (1 - ads), 0.06 * (1 - ads) + 0.56 * s, 0.3 * s + this.slide * 0.42 * (1 - ads) + Math.cos(b * 0.5) * 0.018 * amp);
     rot.add(v(-0.12, 0.1, -0.35).multiplyScalar(this.raise));
-    let reload = 0;
-    if (act.kind === "reload") { reload = seg(act.t, 0, 0.12) * (1 - seg(act.t, 0.86, 1)); target.add(v(-0.03, 0.02 - 0.03 * Math.sin(act.t * 9) * reload, 0.03).multiplyScalar(reload)); rot.add(v(0.22, 0.24, -0.36).multiplyScalar(reload)); }
+    // a reload cut short lets go of the pose over a few frames instead of snapping out of it
+    const left = act.kind === "draw" ? 0 : Math.exp(-15 * dt), T = this.tuck; T.pose *= left; T.mag *= left; T.hand *= left; let reload = T.pose;
+    if (act.kind === "reload") reload = T.pose = seg(act.t, 0, 0.12) * (1 - seg(act.t, 0.86, 1));
+    if (reload > 0.001) { const at = act.kind === "reload" ? (T.t = act.t) : T.t; target.add(v(-0.03, 0.02 - 0.03 * Math.sin(at * 9) * reload, 0.03).multiplyScalar(reload)); rot.add(v(0.22, 0.24, -0.36).multiplyScalar(reload)); }
     if (act.kind === "bolt" && !rapid(r)) { const w = seg(act.t, 0, 0.2) * (1 - seg(act.t, 0.75, 1)); rot.add(v(0.05, 0.1, 0.2).multiplyScalar(w)); target.add(v(-0.035, 0.05, 0.018 * Math.sin(act.t * Math.PI * 2)).multiplyScalar(w)); }
     if (act.kind === "draw") { const w = 1 - seg(act.t, 0, 1); target.y -= 0.26 * w; rot.x -= 0.9 * w; rot.z += 0.4 * w; }
     const lag = this.lag.step(dt, v(THREE.MathUtils.clamp(-look.y * 0.0022, -0.07, 0.07), THREE.MathUtils.clamp(-look.x * 0.0022, -0.09, 0.09), 0).multiplyScalar(1 - ads * 0.8));
@@ -125,7 +128,7 @@ export class ViewModel {
     const barrel = g.at.muzzle.y; let lift = 0, pull = 0, onBolt = 0, magDown = 0, leftOnMag = 0;
     const cyc = (t: number) => { onBolt = seg(t, 0.02, 0.18) * (1 - seg(t, 0.84, 1)); lift = seg(t, 0.17, 0.3) * (1 - seg(t, 0.68, 0.8)); pull = seg(t, 0.28, 0.46) * (1 - seg(t, 0.5, 0.68)); };
     if (r.action === "bolt") { if (act.kind === "bolt") cyc(act.t); if (act.kind === "reload") cyc((act.t - 0.66) / 0.3); } else { pull = act.kind === "bolt" ? Math.sin(Math.min(1, act.t * 2.4) * Math.PI) * 0.7 : act.kind === "reload" ? seg(act.t, 0.72, 0.78) * (1 - seg(act.t, 0.8, 0.83)) : 0; }
-    if (act.kind === "reload") { leftOnMag = seg(act.t, 0.08, 0.2) * (1 - seg(act.t, 0.6, 0.7)); magDown = seg(act.t, 0.2, 0.33) * (1 - seg(act.t, 0.4, 0.56)); }
+    if (act.kind !== "reload") { leftOnMag = T.hand; magDown = T.mag; } else { T.hand = leftOnMag = seg(act.t, 0.08, 0.2) * (1 - seg(act.t, 0.6, 0.7)); T.mag = magDown = seg(act.t, 0.2, 0.33) * (1 - seg(act.t, 0.4, 0.56)); }
     const travel = pistol ? 0.024 : r.action === "bolt" ? 0.085 : 0.05, ang = r.action === "bolt" ? lift * 1.05 : 0;
     if (g.bolt) { g.bolt.rotation.z = ang; g.bolt.position.set(Math.sin(ang) * barrel, barrel - Math.cos(ang) * barrel, pull * travel); }
     if (g.mag) { const base = (g.mag.userData.base ??= g.mag.position.clone()) as THREE.Vector3; g.mag.position.copy(base).add(v(-0.05 * magDown, -0.22 * magDown, 0.05 * magDown)); g.mag.rotation.x = magDown * 0.5; }
