@@ -1,6 +1,6 @@
 """Mixes the game's sound cues out of CC0 recordings (assets-src) plus a little synthesis.
-Run: uv run --with numpy --with scipy python tools/audio/build.py"""
-import subprocess, glob, os, json, numpy as np
+Run: uv run --with numpy --with scipy python tools/audio/build.py [names to write, all when left out]"""
+import subprocess, glob, os, sys, json, numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve, resample_poly
 SR = 48000; SRC = "assets-src/"; OUT = "public/audio/"; os.makedirs(OUT, exist_ok=True); rng = np.random.default_rng(4)
 GUN = SRC + "guns/Prepared SFX Library/"; BFH = glob.glob(SRC + "oga/75-cc0*/**/bfh1_hit_01.ogg", recursive=True)[0].replace("bfh1_hit_01.ogg", ""); UI = os.path.dirname(glob.glob(SRC + "oga/interface-sounds/**/toggle_001.ogg", recursive=True)[0]) + "/"
@@ -35,9 +35,10 @@ def drive(x, k): return np.tanh(x * k) / np.tanh(k)
 def bell(f, L, t, parts=((1, 1), (2.76, .5), (5.4, .22), (8.9, .08))): n = int(L * SR); T = np.arange(n) / SR; return sum(a * np.sin(2 * np.pi * f * r * T) * np.exp(-T / (t / r ** .55)) for r, a in parts)[:, None].repeat(2, 1)
 def noise(L, lo, hi): return flt(rng.normal(size=(int(L * SR), 2)), lo, hi)
 
-meta = {}
+meta = {}; ONLY = tuple(sys.argv[1:])
 def out(name, x, lufs, br=112, i=.0004, o=.05, peak=.89):
     """short cues are levelled by their loudest 50 ms, which is what the ear judges them by"""
+    if ONLY and not name.startswith(ONLY): meta[name] = "kept"; return
     x = fade(x, i, o); w = int(.05 * SR); e = np.sqrt(np.convolve((x ** 2).mean(1), np.ones(w) / w, "same").max()); x = x * (10 ** (lufs / 20) / (e + 1e-9))
     p = np.abs(x).max()
     if p > peak: x = np.tanh(x / peak * 1.0) * peak if p < peak * 3 else np.tanh(x / p * 2.2) * peak
@@ -130,6 +131,7 @@ def bed(name, L, base, hi, shots, seed):
         for b in range(r.integers(1, 5)): q = at + int(b * r.uniform(.1, .16) * SR); m = min(len(s), n - q); x[q:q + m] += s[:m]
     c = 3 * SR; e = np.linspace(0, np.pi / 2, c)[:, None]; y = x[:int(L * SR)].copy(); y[:c] = x[:c] * np.sin(e) + x[int(L * SR):int(L * SR) + c] * np.cos(e); return y
 def raw(name, x, lufs, br):
+    if ONLY and not name.startswith(ONLY): meta[name] = "kept"; return
     p = subprocess.run(["ffmpeg", "-nostats", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-af", "ebur128", "-f", "null", "-"], input=x.astype(np.float32).tobytes(), capture_output=True).stderr.decode(); i = float(p.split("I:")[-1].split("LUFS")[0]); x = np.tanh(x * 10 ** ((lufs - i) / 20))
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libopus", "-b:a", f"{br}k", f"{OUT}{name}.webm"], input=x.astype(np.float32).tobytes(), check=True); meta[name] = [round(len(x) / SR, 1), f"{i:.1f}->{lufs} LUFS"]
 raw("amb_souk", bed("souk", 28, .5, 2600, 9, 3), -30, 80)
@@ -152,4 +154,14 @@ out("knife_hit1", mix(.6, (pk(sl), 0, .8), (pk(stb), 0, .6), (drive(sub(170, 60,
 out("knife_draw", mix(.5, (flt(pk(uns), 500), 0, .8), (flt(pk(sw(9)), None, 2500), 0, .25)), -23, 64)
 q = g("Savage 10 .300 Blackout/T_17P.wav", .855); q = flt(pk(pitch(q, .95)), 60, 2100) * decay(len(pitch(q, .95)), .06)
 out("shot_quiet", wet(mix(.8, (drive(q, 2), 0, .8), (sub(150, 60, .16, .05), 0, .6), (noise(.12, 900, 5200) * decay(int(.12 * SR), .03), .004, .16), (pk(a) * .5, .015, .35)), room, .2), -13.5, 96)
+def rapid(name, takes, k, low, thump, lufs, tone=1.0, tail=.2, dr=2.0, rattle=.0):
+    """Automatic fire: short and tight, because the next shot is already on its way. One cue per take, so held fire never repeats itself."""
+    for i, (body, crack) in enumerate(takes):
+        b = drive(pk(flt(pitch(body, k), 55)), dr); c = pk(flt(pitch(crack, k * 1.04), 1100)); snap = noise(.016, 1800, 14000) * decay(int(.016 * SR), .003)
+        dry = mix(.8, (b * decay(len(b), .085), 0, .85), (c * decay(len(c), .035), 0, .6 * tone), (pk(snap), 0, .5 * tone), (sub(*thump, .3, .06), .001, low), (pk(a), .02, rattle))
+        out(f"{name}{i + 1}", wet(drive(dry, 1.6), STREET[:int(.9 * SR)], tail)[:int(1.3 * SR)], lufs, o=.3)
+AK, AR, PP = (lambda f, at: g(f, at, .7)), lambda f, at: g(f"AR-15/{f}", at, .7), lambda at: g("PPSh/P_30P.wav", at, .5)
+rapid("shot_ak", [(AK("AK-47/C_31P.wav", .35), AK("AK-47/C_28P.wav", .605)), (AK("AK-47/C_31P.wav", 4.41), AK("AK-47/C_28P.wav", 3.25)), (AK("AK-47/C_31P.wav", .35), AK("AK-47/C_28P.wav", 6.015))], .94, 1.0, (135, 46), -8, tail=.26, dr=2.6)
+rapid("shot_burst", [(AR("D_24P.wav", .54), AR("D_32P.wav", .695)), (AR("D_24P.wav", 3.905), AR("D_32P.wav", 5.64)), (AR("D_32P.wav", .695), AR("D_24P.wav", 3.905))], 1.1, .5, (175, 70), -9.5, tone=1.25, dr=1.7)
+rapid("shot_hose", [(PP(.96), PP(4.38)), (PP(4.38), PP(8.235)), (PP(8.235), PP(11.415)), (PP(11.415), PP(.96))], 1.06, .4, (200, 85), -11, tail=.16, dr=1.8, rattle=.14)
 json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]
