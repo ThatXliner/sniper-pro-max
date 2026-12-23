@@ -16,7 +16,7 @@ export class CharacterScreen {
     if (e.code === "ArrowDown") this.choose(CHARACTERS[(i + 1) % n]!); else if (e.code === "ArrowUp") this.choose(CHARACTERS[(i + n - 1) % n]!); else if (d >= 1 && d <= n) this.choose(CHARACTERS[d - 1]!); else return;
     e.preventDefault();
   }
-  private choose(c: Character) { this.s.tool = c.tool; saveSettings(this.s); this.game.audio.play(c.tool === "none" ? "ui_click" : c.tool === "grapple" ? "hook_shoot" : c.tool === "blink" ? "blink" : `power_${c.tool}`, { bus: "ui", gain: 0.6 }); this.game.meet(c.tool); this.render(); }
+  private choose(c: Character) { this.s.tool = c.tool; saveSettings(this.s); this.game.audio.play(c.tool === "none" ? "ui_click" : c.tool === "grapple" ? "hook_shoot" : c.tool === "blink" || c.tool === "shift" ? "blink" : `power_${c.tool}`, { bus: "ui", gain: 0.6 }); this.game.meet(c.tool); this.render(); }
   private show(c: Character) { this.card.innerHTML = `${powerIcon(c)}<h2>${c.power}</h2>${c.carry ? `<p class="on">Press <kbd>${this.game.key("tool")}</kbd></p>` : ""}<p>${c.does}</p><p>${c.also}</p><p class="wait">${wait(c)}</p>`; }
   render() {
     const at = document.activeElement as HTMLElement | null, focus = at && this.root.contains(at) ? at.dataset.key : undefined;

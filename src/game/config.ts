@@ -112,7 +112,7 @@ export const TUNE_RANGE: { key: keyof Tune; label: string; min: number; max: num
 export const PAINTS = [0x5d6b52, 0x3f6f73, 0x77716a, 0x8b6a3f, 0x2b2d31, 0xd8d2c4, 0xa33b32, 0xd98a2b, 0x4a5a94, 0xc77fa0];
 
 /** A character's power. Characters are in characters.ts. */
-export type Tool = "grapple" | "blink" | "pulse" | "rush" | "updraft" | "none";
+export type Tool = "grapple" | "blink" | "shift" | "pulse" | "rush" | "updraft" | "none";
 export type Legs = "classic" | "flow";
 export type Difficulty = "chill" | "normal" | "sharp";
 export interface BotSkill {

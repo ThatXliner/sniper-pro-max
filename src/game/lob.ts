@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Collision } from "../engine/world";
 
-const HEFT = 16;
+export const HEFT = 16;
 /** Moves a thrown thing one short step, bouncing off whatever it meets. Returns what it hit, plus how hard. */
 export function step(world: Collision, pos: THREE.Vector3, vel: THREE.Vector3, dt: number) {
   vel.y -= HEFT * dt; const L = vel.length() * dt; if (L < 1e-5) return null;

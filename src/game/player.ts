@@ -1,10 +1,13 @@
 import * as THREE from "three";
+import { HEFT } from "./lob";
 import type { Input } from "../engine/input";
 import { newContact, type Collision } from "../engine/world";
 import type { Legs } from "./config";
 
 /** Speeds and heights are written in Roblox studs so they can be checked against Phantom Forces. An R6 character is 5 studs tall, which is 1.78 m here. */
 const STUD = 1.78 / 5;
+/** A place to go, and the line that led there. */
+export interface Route { to: THREE.Vector3; path: THREE.Vector3[] }
 const LEDGE = 1.2, G = 196.2 * STUD, JUMP = Math.sqrt(2 * G * 4 * STUD), RISE = JUMP / G, R = 0.34, STAND = 1.78, LOW = 1.0;
 /** Metres a second at a walk, before the gun's weight. */
 export const WALK = 14.5 * STUD;
@@ -272,20 +275,31 @@ export class Player {
   hook(to: THREE.Vector3) { this.move = { at: "hook", since: 0, to, len: 0 }; this.vel.y = Math.max(this.vel.y, 3); this.onEvent("hook", 1); }
   releaseHook(boost: boolean) { if (this.move.at !== "hook") return; if (boost) this.vel.y = Math.max(this.vel.y, 0) + 5; this.buffered = 0; this.jumps = 1; this.move = { at: "air", since: 0.2, dived: false, flung: true }; this.onEvent("unhook", 1); }
 
-  /** Where you would stand if you stepped to what you're looking at, or null when there's no room there. A point just under a ledge means the top of it. */
-  landing(range: number): THREE.Vector3 | null {
-    const eye = this.eyePos(), d = this.dir(), down = new THREE.Vector3(0, -1, 0), hit = this.world.cast(eye, d, range, 0, true), t = newContact();
+  /** Throws a marker from your eye and finds where you'd stand when it comes down, or null when there's no room. Hitting a wall near its top means the top of it. */
+  lob(speed: number): Route | null {
+    const at = this.eyePos(), v = this.dir().multiplyScalar(speed), down = new THREE.Vector3(0, -1, 0), t = newContact(), path = [at.clone()], h = 1 / 60; let hit: ReturnType<Collision["cast"]> = null;
+    for (let n = 0; n < 200 && !hit; n++) { v.y -= HEFT * h; const L = v.length() * h; hit = this.world.cast(at, v.clone().normalize(), L, 0, true); if (!hit) path.push(at.addScaledVector(v, h).clone()); }
     // the first thing below, unless the edge of the map comes first
     const floor = (from: THREE.Vector3, deep: number) => { const any = this.world.cast(from, down, deep, 0, true), real = this.world.cast(from, down, deep); return real && any && real.distance - any.distance < 0.02 && real.normal.y > 0.7 ? real.point : null; };
     // rough stone is a thin skin, so being nudged off a wall mustn't come out on its far side
     const aside = (p: THREE.Vector3, q: THREE.Vector3) => { const go = q.clone().sub(p).setY(0), far = go.length(); if (far < 0.001) return true; go.divideScalar(far); return [0.35, 0.9, 1.5].every((y) => !this.world.cast(p.clone().setY(p.y + y), go, far, 0, true)); };
     const fits = (p: THREE.Vector3 | null) => { if (!p) return null; const q = p.clone().setY(p.y + 0.03); this.world.capsule(q, R, STAND, t); if (t.ceil || Math.hypot(q.x - p.x, q.z - p.z) > R + 0.1 || Math.abs(q.y - p.y) > 0.35) return null; const at = q.clone(); this.world.capsule(q, R, STAND, t); return !t.wall && !t.ceil && q.distanceTo(at) < 0.03 && aside(p, at) ? at : null; };
-    if (hit && hit.normal.y > 0.7) { const at = fits(floor(hit.point.clone().setY(hit.point.y + 0.3), 0.6)); if (at) return at; }
+    if (hit && hit.normal.y > 0.7) { const to = fits(floor(hit.point.clone().setY(hit.point.y + 0.3), 0.6)); if (to) return { to, path }; }
     if (hit && Math.abs(hit.normal.y) < 0.4) {
-      const over = hit.point.clone().addScaledVector(hit.normal, 0.1).setY(hit.point.y + LEDGE), into = hit.normal.clone().setY(0).normalize().negate();
-      if (!this.world.cast(hit.point.clone().addScaledVector(hit.normal, 0.1), new THREE.Vector3(0, 1, 0), LEDGE, 0, true) && !this.world.cast(over, into, R + 0.7, 0, true)) { const at = fits(floor(over.addScaledVector(into, R + 0.25), LEDGE + 0.1)); if (at) return at; }
+      const off = hit.point.clone().addScaledVector(hit.normal, 0.1), over = off.clone().setY(off.y + LEDGE), into = hit.normal.clone().setY(0).normalize().negate();
+      if (!this.world.cast(off, new THREE.Vector3(0, 1, 0), LEDGE, 0, true) && !this.world.cast(over, into, R + 0.7, 0, true)) { const to = fits(floor(over.addScaledVector(into, R + 0.25), LEDGE + 0.1)); if (to) return { to, path }; }
     }
-    for (let s = hit ? hit.distance - R - 0.05 : range; s > 1.2; s -= 0.5) { const at = fits(floor(eye.clone().addScaledVector(d, s), 14)); if (at) return at; } return null;
+    for (let n = path.length - 1; n > 0 && path[n]!.distanceTo(path[0]!) > 1.2; n -= 2) { const to = fits(floor(path[n]!, 14)); if (to) return { to, path: path.slice(0, n + 1) }; } return null;
+  }
+  /** Where a dash the way you're looking ends: level, over steps, and stopped by walls. */
+  along(range: number): Route | null {
+    const d = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), n = 40, probe = this.pos.clone(), t = newContact(), path: THREE.Vector3[] = []; let to: THREE.Vector3 | null = null; probe.y += 0.15;
+    for (let i = 0; i < n; i++) { const next = probe.clone().addScaledVector(d, range / n); this.world.capsule(next, R, LOW, t); if (t.wall && next.distanceTo(probe) < (range / n) * 0.4) break; probe.copy(next); to = probe.clone(); path.push(to); }
+    return to && to.distanceTo(this.pos) > 0.8 ? { to, path } : null;
+  }
+  /** Is there in an instant, carrying your speed the new way. Returns the spot left behind. */
+  dashTo(to: THREE.Vector3): THREE.Vector3 {
+    const from = this.pos.clone(), d = to.clone().sub(from).setY(0).normalize(), s = Math.max(this.speed, 7); this.pos.copy(to); this.vel.set(d.x * s, Math.max(this.vel.y, 1), d.z * s); this.move = { at: "air", since: 0.2, dived: false }; this.onEvent("blink", 1); return from;
   }
   /** Leaves here and arrives there, at rest. Returns the spot left behind. */
   stepTo(to: THREE.Vector3): THREE.Vector3 {
