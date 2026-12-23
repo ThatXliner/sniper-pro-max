@@ -11,6 +11,7 @@ import { propOf, type PropId } from "../world/props";
 import { LAYER, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
 import { setWater, waterMaterial } from "./water";
+import { setWeather, weathered } from "./weather";
 
 const texLoader = new THREE.TextureLoader();
 export const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -46,6 +47,7 @@ function surfaceMaterial(id: SurfaceId) {
   if (id === "cloth") { m.map = null; m.metalness = 0; m.metalnessMap = null; m.normalScale.set(0.6, 0.6); }
   if (s.emissive !== undefined) { m.map = null; m.color.set(0); m.emissive.set(s.emissive); m.emissiveIntensity = s.glow ?? 1; }
   lit(m, "world", { grime: s.grime, cloth: id === "cloth" });
+  if (s.weathered !== undefined) weathered(m, s.weathered);
   materials.set(id, m);
   return m;
 }
@@ -198,6 +200,6 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline)
   pipe.setLook(def.look, def.sky.sunColor);
   const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
   pipe.shadows.renderStatic(scene, bounds);
-  setWater(def);
+  setWater(def); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   return { def, group, collision: new Collision(kit.soup), sun, bounds };
 }

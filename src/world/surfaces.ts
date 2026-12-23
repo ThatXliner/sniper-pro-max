@@ -19,6 +19,8 @@ export interface Surface {
   doubleSide?: boolean;
   /** outdoor walls collect dust near the ground */
   grime?: boolean;
+  /** gets wet in the rain and rusts. Higher is rustier; 0 is freshly painted */
+  weathered?: number;
 }
 
 const def = <T extends Record<string, Surface>>(t: T) => t;

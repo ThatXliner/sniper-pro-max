@@ -60,6 +60,10 @@ export interface MapDef {
   build(k: Kit): void;
   /** how `water` surfaces behave: a sheltered pool unless told otherwise */
   water?: "calm" | "rough";
+  /** rain from 0 to 1, and which way the wind carries it in m/s along x and z */
+  weather?: { rain: number; wind: V2 };
+  /** things that sway. Each is built around its own pivot at 0,0,0 and hangs down from there. Dressing only. */
+  hanging?: { pivot: V3; length: number; /** radians */ swing: number; build(k: Kit): void }[];
 }
 
 interface BoxOpts { yaw?: number; tint?: number; solid?: boolean; bevel?: number; pitch?: number; roll?: number; cast?: boolean }
