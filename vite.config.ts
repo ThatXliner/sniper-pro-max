@@ -1,4 +1,8 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 /** PORT and LIVE_PORT let several checkouts run side by side */
 const port = Number(process.env.PORT ?? 5188), live = process.env.LIVE_PORT ?? "8102";
-export default defineConfig({ server: { port, strictPort: true, proxy: { "/live": { target: `http://127.0.0.1:${live}`, ws: true } } }, preview: { port }, build: { target: "es2022", chunkSizeWarningLimit: 2000 } });
+/** What each public file holds, for `src/engine/files.ts` */
+const hashes = () => Object.fromEntries(readdirSync("public", { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => { const p = `${f.parentPath}/${f.name}`; return [p.slice("public".length), createHash("sha256").update(readFileSync(p)).digest("base64url").slice(0, 8)]; }));
+export default defineConfig(({ command }) => ({ define: command === "build" ? { __FILES__: JSON.stringify(hashes()) } : {}, server: { port, strictPort: true, proxy: { "/live": { target: `http://127.0.0.1:${live}`, ws: true } } }, preview: { port }, build: { target: "es2022", chunkSizeWarningLimit: 2000 } }));

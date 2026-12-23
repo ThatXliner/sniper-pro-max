@@ -1,3 +1,4 @@
+import { at as file } from "../engine/files";
 import * as THREE from "three";
 import { gltf, surfaceMap } from "../engine/world";
 import { LAYER, lit, type LitKind } from "../engine/lighting";
@@ -55,7 +56,7 @@ export interface GunModel {
 }
 
 const cache = new Map<string, Promise<THREE.Group>>();
-const load = (f: string) => { let p = cache.get(f); if (!p) cache.set(f, (p = gltf.loadAsync(`/models/${f}.glb`).then((g) => g.scene as unknown as THREE.Group))); return p; };
+const load = (f: string) => { let p = cache.get(f); if (!p) cache.set(f, (p = gltf.loadAsync(file(`/models/${f}.glb`)).then((g) => g.scene as unknown as THREE.Group))); return p; };
 
 export async function loadGun(file: string, paint: number): Promise<GunModel> {
   if (file === "service_pistol") return loadPistol();

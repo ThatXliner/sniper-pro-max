@@ -1,3 +1,4 @@
+import { at as file } from "./files";
 import * as THREE from "three";
 import cues from "./cues.json";
 
@@ -25,7 +26,7 @@ export class Audio {
     this.world.connect(this.duck); this.bedBus.connect(this.duck); this.musicBus.connect(this.duck); this.duck.connect(this.under).connect(limit).connect(last); this.ui.connect(hits).connect(last); last.connect(this.master).connect(c.destination);
     document.addEventListener("visibilitychange", () => void (document.hidden ? c.suspend() : c.resume()));
     if (this.wanted.music) this.playMusic(this.wanted.music); if (this.wanted.bed) this.playBed(this.wanted.bed);
-    await Promise.all((cues as string[]).filter((n) => !STREAMED.test(n)).map(async (n) => { try { this.buf.set(n, await c.decodeAudioData(await (await fetch(`/audio/${n}.webm`)).arrayBuffer())); } catch (e) { console.warn("cue failed", n, e); } }));
+    await Promise.all((cues as string[]).filter((n) => !STREAMED.test(n)).map(async (n) => { try { this.buf.set(n, await c.decodeAudioData(await (await fetch(file(`/audio/${n}.webm`))).arrayBuffer())); } catch (e) { console.warn("cue failed", n, e); } }));
   }
   get ready() { return this.buf.size > 0; }
   record() { if (!this.ctx) return null; this.tap = this.ctx.createMediaStreamDestination(); this.master.connect(this.tap); return this.tap.stream; }
@@ -53,7 +54,7 @@ export class Audio {
     if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z; l.upY.value = 1; l.upZ.value = 0; }
     else { l.setPosition(p.x, p.y, p.z); l.setOrientation(f.x, f.y, f.z, 0, 1, 0); }
   }
-  private stream(name: string, bus: GainNode, fade: number) { const c = this.ctx!, el = new window.Audio(`/audio/${name}.webm`); el.loop = true; const gain = c.createGain(); gain.gain.value = 0; gain.gain.setTargetAtTime(1, c.currentTime, fade); c.createMediaElementSource(el).connect(gain).connect(bus); void el.play().catch(() => {}); return { el, gain, name }; }
+  private stream(name: string, bus: GainNode, fade: number) { const c = this.ctx!, el = new window.Audio(file(`/audio/${name}.webm`)); el.loop = true; const gain = c.createGain(); gain.gain.value = 0; gain.gain.setTargetAtTime(1, c.currentTime, fade); c.createMediaElementSource(el).connect(gain).connect(bus); void el.play().catch(() => {}); return { el, gain, name }; }
   private drop(t: { el: HTMLAudioElement; gain: GainNode } | null, fade: number) { if (!t || !this.ctx) return; t.gain.gain.cancelScheduledValues(this.ctx.currentTime); t.gain.gain.setTargetAtTime(0, this.ctx.currentTime, fade); setTimeout(() => { t.el.pause(); t.el.removeAttribute("src"); t.gain.disconnect(); }, fade * 5000); }
   playMusic(name: string) { this.wanted.music = name; if (!this.ctx || this.track?.name === name) return; this.drop(this.track, 0.6); this.track = this.stream(name, this.musicBus, 1.2); }
   playBed(name: string) { this.wanted.bed = name; if (!this.ctx || this.bed?.name === name) return; this.drop(this.bed, 0.6); this.bed = this.stream(name, this.bedBus, 0.8); }

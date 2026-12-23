@@ -1,3 +1,4 @@
+import { at as file } from "../engine/files";
 import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SLOTS, STOCK, TUNE_RANGE, fade, fitted, holdover, pace, partsOf, plain, rifleOf, saveSettings, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
 import { WALK } from "../game/player";
 import { pattern, STILL } from "../game/recoil";
@@ -114,7 +115,7 @@ export class LoadoutScreen {
     for (const s of SLOTS) { const d = button("dot", `<span>${s.label}</span>`, () => this.go(s.slot)); d.ariaLabel = s.label; d.tabIndex = -1; this.dots.set(s.slot, d); }
     this.test?.stop(); this.test = this.at === "recoil" ? new RecoilTest(this.game, () => this.game.built(this.l)) : null; const tray = h("div", "tray"); if (this.at === "paint") tray.append(this.workshop());
     for (const c of list) {
-      const b = this.tag(button(`card ${c.id === now ? "on" : ""}`, `${c.img ? `<img src="/ui/${c.img}.webp" alt="" draggable="false"/>` : `<div class="bare"></div>`}<b>${c.name}</b><p>${c.note}</p>`, () => this.change(this.with(c.id))), `card-${c.id}`); b.setAttribute("aria-pressed", String(c.id === now));
+      const b = this.tag(button(`card ${c.id === now ? "on" : ""}`, `${c.img ? `<img src="${file(`/ui/${c.img}.webp`)}" alt="" draggable="false"/>` : `<div class="bare"></div>`}<b>${c.name}</b><p>${c.note}</p>`, () => this.change(this.with(c.id))), `card-${c.id}`); b.setAttribute("aria-pressed", String(c.id === now));
       const on = () => { this.compare(this.with(c.id)); if (this.at !== "rifle") this.game.study(this.at, this.with(c.id)); }; b.onpointerenter = on; b.onfocus = on; tray.append(b);
     }
     tray.onpointerleave = () => { this.compare(); this.game.study(this.at); };

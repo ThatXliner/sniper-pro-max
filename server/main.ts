@@ -38,7 +38,7 @@ function file(req: Request, path: string): Response {
   if (at !== root && !at.startsWith(`${root}/`)) return new Response("Not found", { status: 404 }); if (path.endsWith("/")) at = join(at, "index.html");
   const stat = statSync(at, { throwIfNoEntry: false }); if (!stat?.isFile()) return new Response("Not found", { status: 404 });
   // Baked light has to match the geometry in the script, so it is always revalidated.
-  const tag = `"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`, cache = path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : /^\/(audio|tex|models|ui)\//.test(path) ? "public, max-age=3600" : "no-cache";
+  const tag = `"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`, cache = path.startsWith("/assets/") || new URL(req.url).searchParams.has("v") ? "public, max-age=31536000, immutable" : /^\/(audio|tex|models|ui)\//.test(path) ? "public, max-age=3600" : "no-cache";
   const headers: Record<string, string> = { "Content-Type": TYPES[at.split(".").at(-1)!] ?? "application/octet-stream", "Cache-Control": cache, "Accept-Ranges": "bytes", "X-Content-Type-Options": "nosniff", ETag: tag };
   if (req.headers.get("if-none-match") === tag) return new Response(null, { status: 304, headers });
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? ""), body = Bun.file(at);

@@ -1,3 +1,4 @@
+import { at as file } from "./files";
 import * as THREE from "three";
 import { MeshBVH } from "three-mesh-bvh";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -21,7 +22,7 @@ export function surfaceMap(name: string, kind: "diff" | "nor" | "arm") {
   if (!t) {
     let done!: () => void;
     texWait.push(new Promise<void>((r) => (done = r)));
-    t = texLoader.load(`/tex/${key}.webp`, () => done(), undefined, () => done());
+    t = texLoader.load(file(`/tex/${key}.webp`), () => done(), undefined, () => done());
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
     if (kind === "diff") t.colorSpace = THREE.SRGBColorSpace;
     texCache.set(key, t);
@@ -126,7 +127,7 @@ export interface World { def: MapDef; group: THREE.Group; collision: Collision; 
 const propCache = new Map<PropId, Promise<THREE.Mesh[]>>();
 function propMeshes(id: PropId) {
   let p = propCache.get(id);
-  if (!p) propCache.set(id, (p = gltf.loadAsync(`/models/${id}.glb`).then((g) => {
+  if (!p) propCache.set(id, (p = gltf.loadAsync(file(`/models/${id}.glb`)).then((g) => {
     const def = propOf(id), out: THREE.Mesh[] = [];
     g.scene.updateMatrixWorld(true);
     const seen = new Map<THREE.Material, THREE.MeshStandardMaterial>();
@@ -156,7 +157,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline)
     group.add(m);
   }
   const byProp = Map.groupBy(kit.props, (p) => p.id);
-  const baked = Promise.all([fetch(`/bake/${def.id}.json`).then((r) => r.json()), fetch(`/bake/${def.id}.bin`).then((r) => r.blob()).then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer())]);
+  const baked = Promise.all([fetch(file(`/bake/${def.id}.json`)).then((r) => r.json()), fetch(file(`/bake/${def.id}.bin`)).then((r) => r.blob()).then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer())]);
   await Promise.all([...byProp].map(async ([id, list]) => {
     for (const src of await propMeshes(id)) {
       const im = new THREE.InstancedMesh(src.geometry, src.material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion();
@@ -180,7 +181,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline)
   const sun = new THREE.Vector3(...(meta.sun as [number, number, number]));
   shared.uSunDir.value.copy(sun);
 
-  const hdr = await new HDRLoader().loadAsync(`/tex/${def.sky.hdr}.hdr`);
+  const hdr = await new HDRLoader().loadAsync(file(`/tex/${def.sky.hdr}.hdr`));
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   const pm = new THREE.PMREMGenerator(pipe.renderer);
   scene.environment = pm.fromEquirectangular(hdr).texture; pm.dispose();
