@@ -1,5 +1,5 @@
 import { at as file } from "../engine/files";
-import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SLOTS, STOCK, TUNE_RANGE, fade, fitted, holdover, pace, plain, rifleOf, saveSettings, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
+import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SLOTS, STOCK, TUNE_RANGE, fade, fitted, holdover, leastDrop, pace, plain, rifleOf, saveSettings, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
 import type { Action } from "../engine/keys";
 import { FAR } from "../game/range";
 import { WALK } from "../game/player";
@@ -29,8 +29,8 @@ const GUN: Stat<Rifle>[] = [
 ];
 /** What a tuning slider means on this gun, in the units you'd feel. */
 const UNITS: Record<keyof Tune, (r: Rifle) => string> = {
-  cycle: (r) => `${Math.round(pace(r))} shots a minute`, ads: (r) => `${r.ads.toFixed(2)} s`, move: (r) => `${(r.move * WALK).toFixed(1)} m/s`, kick: (r) => `${flip(r).up.toFixed(1)}° a shot`,
-  zoom: (r) => { const [a, b] = r.zoom.map((z) => +z.toFixed(1)); return a === b ? `${a}×` : `${a}× to ${b}×`; }, drop: (r) => `${Math.round(Math.tan(holdover(r, 60)) * 6000)} cm at 60 m`,
+  cycle: (r) => `${Math.round(pace(r))} a minute`, ads: (r) => `${r.ads.toFixed(2)} s`, move: (r) => `${(r.move * WALK).toFixed(1)} m/s`, kick: (r) => `${flip(r).up.toFixed(1)}° a shot`,
+  zoom: (r) => { const [a, b] = r.zoom.map((z) => +z.toFixed(1)); return a === b ? `${a}×` : `${a}× to ${b}×`; }, drop: (r) => (r.drop ? `${Math.round(Math.tan(holdover(r, 60)) * 6000)} cm at 60 m` : "none"),
 };
 const cuts = (n: number) => (n >= 100 ? "1 cut" : `${Math.ceil(100 / n)} cuts`);
 const BLADE: Stat<Knife>[] = [
@@ -100,7 +100,7 @@ export class LoadoutScreen {
   private workshop() {
     const r = rifleOf(this.l), t = { ...STOCK, ...(this.s.tunes[r.id] ?? {}) }, box = h("div", "workshop"), save = () => saveSettings(this.s), sliders = h("div", "sliders");
     if (r.id !== "mosin") { const paints = h("div", "paints"); for (const p of PAINTS) { const b = button(this.game.paint(r) === p ? "on" : "", "", () => { this.s.paints[r.id] = p; save(); this.go("paint"); }); b.style.background = `#${p.toString(16).padStart(6, "0")}`; b.ariaLabel = `Paint ${p.toString(16)}`; paints.append(b); } box.append(paints); }
-    for (const k of TUNE_RANGE) if (k.key !== "drop" || r.drop) sliders.append(slider(k.label, t[k.key], k.min, k.max, 0.05, (v) => { this.s.tunes[r.id] = { ...STOCK, ...(this.s.tunes[r.id] ?? {}), [k.key]: v }; this.compare(); }, (v) => { const say = UNITS[k.key], on = (x: number) => say(tuned(fitted(r, this.l.parts), { ...(this.s.tunes[r.id] ?? {}), [k.key]: x })); return on(v) + (Math.abs(v - 1) < 0.001 ? "" : ` <s>${on(1)}</s>`); }, save));
+    for (const k of TUNE_RANGE) sliders.append(slider(k.label, t[k.key], k.key === "drop" ? leastDrop(r) : k.min, k.max, 0.05, (v) => { this.s.tunes[r.id] = { ...STOCK, ...(this.s.tunes[r.id] ?? {}), [k.key]: v }; this.compare(); }, (v) => { const say = UNITS[k.key], on = (x: number) => say(tuned(fitted(r, this.l.parts), { ...(this.s.tunes[r.id] ?? {}), [k.key]: x })); return on(v) + (Math.abs(v - 1) < 0.001 ? "" : ` <s>${on(1)}</s>`); }, save));
     box.append(sliders); return box;
   }
 

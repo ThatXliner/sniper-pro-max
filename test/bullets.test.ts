@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import { noTags, type Actor } from "../src/game/actor";
 import { Bullets } from "../src/game/bullets";
-import { RIFLES, ZERO, fade, holdover, pace, rapid, tuned, zeroLift, type Rifle, loadSettings } from "../src/game/config";
+import { RIFLES, STOCK, ZERO, fade, holdover, pace, rapid, tuned, zeroLift, type Rifle, loadSettings } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { Kit } from "../src/world/kit";
 
@@ -25,6 +25,7 @@ test("the others are true at zero range and land on their scope marks beyond it"
 });
 test("drop doesn't depend on frame rate", () => { const r = rifle("mosin"); expect(under(r, 70, 30)).toBeCloseTo(under(r, 70, 240), 2); });
 test("turning the drop slider to nothing makes any rifle flat", () => { expect(Math.abs(under(tuned(rifle("mosin"), { drop: 0 }), 80, 60))).toBeLessThan(0.001); });
+test("a gun that shoots flat can be given drop, and has none until you ask", () => { for (const r of RIFLES.filter((q) => !q.drop)) { expect(tuned(r, STOCK).drop).toBe(0); expect(tuned(r, { drop: 0 }).drop).toBe(0); expect(under(tuned(r, { drop: 1.5 }), 60, 60)).toBeCloseTo(under(rifle("scout"), 60, 60), 1); } });
 test("tunes saved before a slider existed still work", () => { const old = { cycle: 1.5 } as Parameters<typeof tuned>[1]; expect(Number.isFinite(tuned(rifle("mosin"), old).drop)).toBe(true); });
 test("only the AWP and the .50 kill with a leg shot, every other sniper rifle still drops you with a torso hit", () => { for (const r of RIFLES.filter((q) => !rapid(q))) { expect(r.damage.torso).toBeGreaterThanOrEqual(100); expect(r.damage.limb >= 100).toBe(["awp", "barrett"].includes(r.id)); } });
 test("picks and tuning saved under the old rifle names carry over", () => {

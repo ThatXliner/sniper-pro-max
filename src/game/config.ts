@@ -162,9 +162,13 @@ export function loadSettings(): Settings {
   } catch { return { ...DEFAULTS, loadouts: RIFLES.map((r) => plain(r.id)) }; }
 }
 export const saveSettings = (s: Settings) => localStorage.setItem(KEY, JSON.stringify(s));
+/** The most drop you can give a gun that has none, for its speed: twice what the Scout has. */
+const SAG = (2 * 60) / 520 ** 2;
+/** A flat gun's slider starts at stock, because there's nothing to take away. */
+export const leastDrop = (r: Rifle) => (r.drop ? 0 : 1);
 export function tuned(r: Rifle, tune: Partial<Tune> = {}): Rifle {
   const t = { ...STOCK, ...tune };
-  return { ...r, ...(r.auto?.pause ? { auto: { ...r.auto, pause: r.auto.pause / t.cycle } } : {}), cycle: r.cycle / t.cycle, ads: r.ads / t.ads, move: r.move * t.move, kick: r.kick * t.kick, drop: r.drop * t.drop, zoom: [r.zoom[0] * t.zoom, r.zoom[1] * t.zoom] };
+  return { ...r, ...(r.auto?.pause ? { auto: { ...r.auto, pause: r.auto.pause / t.cycle } } : {}), cycle: r.cycle / t.cycle, ads: r.ads / t.ads, move: r.move * t.move, kick: r.kick * t.kick, drop: r.drop ? r.drop * t.drop : Math.max(0, t.drop - 1) * SAG * r.velocity ** 2, zoom: [r.zoom[0] * t.zoom, r.zoom[1] * t.zoom] };
 }
 
 /** Scopes are zeroed here: closer than this, just aim at them. */
