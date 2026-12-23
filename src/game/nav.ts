@@ -13,14 +13,14 @@ export class Nav {
   private nx: number;
   constructor(private world: Collision, private min: THREE.Vector3, max: THREE.Vector3) {
     this.nx = Math.ceil((max.x - min.x) / CELL) + 2;
-    const nz = Math.ceil((max.z - min.z) / CELL), down = new THREE.Vector3(0, -1, 0), up = new THREE.Vector3(0, 1, 0), o = new THREE.Vector3(), d = new THREE.Vector3();
+    const nz = Math.ceil((max.z - min.z) / CELL), floor = Math.min(-1, min.y + 1), down = new THREE.Vector3(0, -1, 0), up = new THREE.Vector3(0, 1, 0), o = new THREE.Vector3(), d = new THREE.Vector3();
     const ring = Array.from({ length: 8 }, (_, i) => new THREE.Vector3(Math.cos((i * Math.PI) / 4), 0, Math.sin((i * Math.PI) / 4)));
     for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < this.nx - 2; ix++) {
       const px = min.x + (ix + 0.5) * CELL, pz = min.z + (iz + 0.5) * CELL;
       let top = max.y - 0.5;
       for (let layer = 0; layer < 10; layer++) {
         o.set(px, top, pz);
-        const h = world.cast(o, down, top + 1); if (!h) break;
+        const h = world.cast(o, down, top - floor); if (!h) break;
         top = h.point.y - 0.05;
         if (h.normal.y < 0.7 || h.point.y > 6) continue;
         o.set(px, h.point.y + 0.05, pz); if (world.cast(o, up, HEAD)) continue;
