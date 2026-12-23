@@ -9,8 +9,13 @@ const kits = SLOTS.reduce<Fitted[]>((all, { slot }) => all.flatMap((f) => [f, ..
 test("a new player gets one plain loadout per rifle", () => { const s = saved(null); expect(s.loadouts.map((l) => l.rifle)).toEqual(RIFLES.map((r) => r.id)); expect(s.pick).toBe(0); expect(s.loadouts.every((l) => !Object.keys(l.parts).length)).toBe(true); });
 test("a save from before loadouts opens on the rifle it had picked", () => { const s = saved({ rifle: "mosin", sens: 1.3 }); expect(s.loadouts[s.pick]!.rifle).toBe("mosin"); expect(s.sens).toBe(1.3); });
 const mine = { rifle: "scout", parts: { optic: "reddot" }, knife: "kukri", nade: "stun" } as Loadout;
-test("edited loadouts come back as they were left", () => { const s = saved({ loadouts: [mine], pick: 0, known: RIFLES.map((r) => r.id) }); expect(s.loadouts).toEqual([mine]); });
-test("a returning player gets one loadout for each gun that is new to them, once", () => { const s = saved({ loadouts: [mine], pick: 0 }); expect(s.loadouts.map((l) => l.rifle)).toEqual(["scout", "ak47", "m16", "ppsh"]); expect(s.pick).toBe(0); expect(saved({ ...s, loadouts: s.loadouts.slice(0, 2) }).loadouts.length).toBe(2); });
+test("edited loadouts come back as they were left", () => { const s = saved({ loadouts: [mine], pick: 0 }); expect(s.loadouts[s.pick]).toEqual(mine); });
+const kit = (rifle: string, parts: Fitted = {}): Loadout => ({ rifle, parts, knife: "kabar", nade: "frag" });
+test("every gun is listed once, whatever was saved", () => { for (const loadouts of [[mine], [kit("m16"), kit("awp"), kit("m16")], [kit("gone")]]) for (const pick of [0, 2, 40]) expect(saved({ loadouts, pick }).loadouts.map((l) => l.rifle)).toEqual(RIFLES.map((r) => r.id)); });
+test("a gun that was listed twice keeps the kit in use, or else the one with more fitted", () => {
+  const plainer = kit("m16"), fuller = kit("m16", { optic: "acog", muzzle: "brake" }), m16 = (pick: number) => { const s = saved({ loadouts: [plainer, fuller, kit("awp")], pick }); return [s.loadouts[s.pick]!.rifle, s.loadouts.find((l) => l.rifle === "m16")]; };
+  expect(m16(0)).toEqual(["m16", plainer]); expect(m16(1)).toEqual(["m16", fuller]); expect(m16(2)).toEqual(["awp", fuller]);
+});
 
 test("no mix of parts costs a rifle any of its damage or breaks its numbers", () => {
   expect(kits.length).toBe(4 * 3 * 4 * 3);

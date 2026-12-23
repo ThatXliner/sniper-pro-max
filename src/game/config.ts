@@ -119,20 +119,20 @@ export const DIFFICULTY: Record<Difficulty, BotSkill & { blurb: string }> = {
 };
 export type Mode = "skirmish" | "endless" | "live";
 
-/** Everything you carry in. Tuning and paint belong to the rifle, so two loadouts with the same one share them. */
+/** A gun and everything you carry with it. There is exactly one for each gun. */
 export interface Loadout { rifle: string; parts: Fitted; knife: string; nade: Exclude<NadeId, "smoke"> }
 export const plain = (rifle: string): Loadout => ({ rifle, parts: {}, knife: "kabar", nade: "frag" });
 export const rifleOf = (l: Loadout) => RIFLES.find((r) => r.id === l.rifle) ?? RIFLES[0]!;
 
 export interface Settings {
-  loadouts: Loadout[]; /** index of the one you're using */ pick: number; /** guns this player has been handed a loadout for */ known: string[]; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean;
+  /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one you're using */ pick: number; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean;
   tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; map: string; /** what other people call you */ name: string; /** a live game anyone can join, or one with a link */ room: "open" | "friends"; code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; volume: number; music: number; quality: "high" | "medium" | "low";
   /** only the actions this player changed */ keys: Partial<Keys>;
   toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number;
 }
 const DEFAULTS: Settings = {
-  loadouts: [], pick: 0, known: [], tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", map: "souk", name: "", room: "open", code: "",
+  loadouts: [], pick: 0, tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", map: "souk", name: "", room: "open", code: "",
   sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, quality: "high", keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, shake: 1,
 };
 /** Radians turned per mouse count at sensitivity 1. */
@@ -142,17 +142,16 @@ export const SENS = { min: 0.02, max: 30 };
 const KEY = "sniper-pro-max";
 /** What the rifles were called before they were modelled on real ones, so saved picks and tuning carry over. */
 const RENAMED: Record<string, string> = { longhaul: "intervention", skipjack: "scout", redwood: "mosin", metronome: "dragunov", doorstop: "barrett" };
-/** Everyone who saved before `known` existed had these. */
-const FIRST = ["intervention", "awp", "scout", "mosin", "dragunov", "barrett"];
+const fuss = (l: Loadout) => Object.keys(l.parts).length + +(l.knife !== "kabar") + +(l.nade !== "frag");
 export function loadSettings(): Settings {
   try {
     // before loadouts there was one saved rifle; it becomes the pick
-    const { rifle, ...saved } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Settings> & { rifle?: string }, s: Settings = { ...DEFAULTS, ...saved }, now = (id: string) => RENAMED[id] ?? id;
-    if (!s.loadouts.length) { s.loadouts = RIFLES.map((r) => plain(r.id)); s.pick = Math.max(0, RIFLES.findIndex((r) => r.id === now(rifle ?? ""))); }
-    // guns added since the last visit each get a loadout of their own, once
-    if (!s.known.length) s.known = FIRST; for (const r of RIFLES) if (!s.known.includes(r.id) && !s.loadouts.some((l) => l.rifle === r.id)) s.loadouts.push(plain(r.id)); s.known = RIFLES.map((r) => r.id);
+    const { rifle, known: _, ...saved } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Settings> & { rifle?: string; known?: unknown }, s: Settings = { ...DEFAULTS, ...saved }, now = (id: string) => RENAMED[id] ?? id;
+    // a loadout's gun could once be swapped, leaving two of one gun and none of another; the one in use wins, then the one with the most done to it
+    const held = s.loadouts[s.pick], rank = (l: Loadout) => (l === held ? 99 : fuss(l));
+    s.pick = Math.max(0, RIFLES.findIndex((r) => r.id === (held?.rifle ?? now(rifle ?? "")))); s.loadouts = RIFLES.map((r) => s.loadouts.filter((l) => l.rifle === r.id).sort((a, b) => rank(b) - rank(a))[0] ?? plain(r.id));
     return { ...s, tunes: Object.fromEntries(Object.entries(s.tunes).map(([id, t]) => [now(id), t])) };
-  } catch { return { ...DEFAULTS, known: RIFLES.map((r) => r.id), loadouts: RIFLES.map((r) => plain(r.id)) }; }
+  } catch { return { ...DEFAULTS, loadouts: RIFLES.map((r) => plain(r.id)) }; }
 }
 export const saveSettings = (s: Settings) => localStorage.setItem(KEY, JSON.stringify(s));
 export function tuned(r: Rifle, tune: Partial<Tune> = {}): Rifle {
