@@ -16,8 +16,17 @@ const CREDITS = `
 export class Menu {
   readonly root = h("div", "menu");
   private panel: "none" | "controls" | "settings" | "credits" | "loadout" = "none";
-  private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private bench: LoadoutScreen;
-  constructor(private game: Game, private s: Settings) { this.bench = new LoadoutScreen(game, s, () => this.shut(), () => void this.play()); this.render(); window.addEventListener("keydown", (e) => this.key(e)); }
+  private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private trouble = ""; private online: Record<string, number> = {}; private bench: LoadoutScreen;
+  constructor(private game: Game, private s: Settings) { this.bench = new LoadoutScreen(game, s, () => this.shut(), () => void this.play()); game.onLost = (why) => { this.trouble = why; this.render(); }; this.invited(); void this.count(); setInterval(() => { if (this.phase === "menu" && s.mode === "live") void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => this.key(e)); }
+  /** Opens the game a link points at. */
+  private invited() { const m = /^([a-z]+)-([a-z0-9]{4,12})$/.exec(new URLSearchParams(location.search).get("join") ?? ""); if (!m || !MAPS.some((x) => x.id === m[1])) return; Object.assign(this.s, { mode: "live", room: "friends", map: m[1], code: m[2] }); this.save(); history.replaceState(null, "", location.pathname); }
+  private async count() { try { this.online = await (await fetch("/live/status")).json() as Record<string, number>; const e = this.root.querySelector(".online"); if (e) e.textContent = this.playing(); } catch { /* the number is a nicety */ } }
+  private playing() { const n = this.online[this.s.map] ?? 0; return n ? `${n} ${n === 1 ? "person" : "people"} on this map now.` : "Nobody on this map yet. Bots hold the seats."; }
+  private live() {
+    const s = this.s, f = this.choice("Live game", [{ v: "open", label: "Open", note: "" }, { v: "friends", label: "Friends", note: "Only people with your link." }], s.room, (v) => { s.room = v; if (v === "friends" && !s.code) s.code = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join(""); }), p = f.querySelector("p")!; f.classList.add("live");
+    if (s.room === "open") { p.className = "online"; p.textContent = this.playing(); } else { const b = button("link", "Copy invite link", async () => { this.click(); const url = `${location.origin}/?join=${s.map}-${s.code}`; try { await navigator.clipboard.writeText(url); b.textContent = "Copied"; } catch { p.textContent = url; } }); f.append(b); }
+    const n = h("label", "called", "<span>Your name</span>"), i = document.createElement("input"); i.maxLength = 16; i.placeholder = "Guest"; i.value = s.name; i.spellcheck = false; i.autocomplete = "off"; i.oninput = () => { s.name = i.value; this.save(); }; i.onkeydown = (e) => { if (e.key === "Enter") i.blur(); }; n.append(i); return [f, n];
+  }
   private shut() { this.bench.close(); this.panel = "none"; this.render(); }
 
   show(p: Phase, r?: Result) { this.bench.close(); this.phase = p; this.result = r ?? null; this.panel = "none"; this.root.dataset.phase = p; this.root.classList.toggle("on", p !== "playing"); this.render(); }
@@ -36,12 +45,20 @@ export class Menu {
   async play() {
     if (this.busy) return; this.busy = true;
     void this.game.audio.start().then(() => {});
-    const lock = this.game.input.lock();
+    void this.game.input.lock(); this.trouble = ""; this.root.querySelector(".trouble")?.remove();
     try {
       if (this.phase === "paused") this.game.resume();
-      else { if (this.game.world?.def.id !== this.s.map) { this.root.classList.add("loading"); await this.game.load(this.s.map); this.root.classList.remove("loading"); } this.game.start(); }
-      await lock;
-    } finally { this.busy = false; }
+      else { this.game.leaveOther(); if (this.game.world?.def.id !== this.s.map) { this.root.classList.add("loading"); await this.game.load(this.s.map); this.root.classList.remove("loading"); }
+        if (this.s.mode === "live") { if (!this.game.live) this.root.querySelector(".play")!.textContent = "Joining"; await this.game.join(); await this.nextRound(); }
+        this.game.start(); }
+    } catch (e) { this.root.classList.remove("loading"); this.trouble = (e as Error).message; document.exitPointerLock?.(); this.render(); } finally { this.busy = false; }
+  }
+
+  /** Counts down the break between rounds, if you arrive in one. */
+  private async nextRound() {
+    const go = this.root.querySelector(".play")!, live = this.game.live; let held = false;
+    while (live && live.rest > 0) { if (document.pointerLockElement) held = true; else if (held) throw new Error(""); go.textContent = `Next round in ${Math.ceil(live.rest)}`; await new Promise((r) => setTimeout(r, 100)); }
+    if (!this.game.live) throw new Error(this.trouble || "Lost the connection to that game.");
   }
 
   private choice<T extends string>(title: string, opts: Opt<T>[], cur: T, set: (v: T) => void) {
@@ -60,7 +77,8 @@ export class Menu {
   }
   private kit() {
     const s = this.s, k = h("section", "kit-row");
-    if (this.phase !== "paused") k.append(this.choice("Map", MAPS.map((m) => ({ v: m.id, label: m.name, note: m.blurb })), s.map, (v) => { s.map = v; }), this.choice("Match", [{ v: "skirmish", label: "First to 75", note: "Your six against their eight." }, { v: "endless", label: "Endless", note: "No score limit. Stay as long as you like." }], s.mode, (v) => { s.mode = v; }), this.choice("Bots", (["chill", "normal", "sharp"] as const).map((d) => ({ v: d, label: d[0]!.toUpperCase() + d.slice(1), note: DIFFICULTY[d].blurb })), s.difficulty, (v) => { s.difficulty = v; }));
+    if (this.phase !== "paused") k.append(this.choice("Map", MAPS.map((m) => ({ v: m.id, label: m.name, note: m.blurb })), s.map, (v) => { s.map = v; }), this.choice("Match", [{ v: "skirmish", label: "First to 75", note: "Your six against their eight." }, { v: "endless", label: "Endless", note: "No score limit. Stay as long as you like." }, { v: "live", label: "Live", note: "Real people, eight a side. Bots fill the empty seats." }], s.mode, (v) => { s.mode = v; if (v === "live") void this.count(); }), ...(s.mode === "live" ? this.live() : []));
+    if (this.phase !== "paused" && !(s.mode === "live" && s.room === "open")) k.append(this.choice("Bots", (["chill", "normal", "sharp"] as const).map((d) => ({ v: d, label: d[0]!.toUpperCase() + d.slice(1), note: DIFFICULTY[d].blurb })), s.difficulty, (v) => { s.difficulty = v; }));
     k.append(this.choice("Legs", [{ v: "classic", label: "Classic", note: "Sprint, slide, dive, hop, climb." }, { v: "flow", label: "Flow", note: "Adds wall running and a double jump." }], s.legs, (v) => { s.legs = v; }));
     if (this.phase !== "paused") k.append(this.choice("On Q", [{ v: "grapple", label: "Grapple", note: "Hook anything within 48 metres." }, { v: "blink", label: "Blink", note: "Shift 9 metres. They keep shooting where you were." }, { v: "none", label: "Nothing", note: "Just you and the rifle." }], s.tool, (v) => { s.tool = v; }));
     return k;
@@ -95,7 +113,7 @@ export class Menu {
     if (p !== "menu") link("Leave match", () => { this.game.toMenu(); });
     link("Controls", tog("controls"), this.panel === "controls"); link("Settings", tog("settings"), this.panel === "settings"); link("Credits", tog("credits"), this.panel === "credits"); top.append(nav); r.append(top);
     const main = h("main"); if (this.panel === "settings") main.append(this.settings()); else if (this.panel === "controls") main.append(this.controls()); else if (this.panel === "credits") main.append(h("section", "sheet credits", CREDITS)); else { if (p === "over" && this.result) main.append(this.report(this.result)); else { if (p === "paused") main.append(h("h1", "", "Paused")); main.append(this.rifles()); } main.append(this.kit()); } r.append(main);
-    const go = h("button", "play", p === "paused" ? "Resume" : p === "over" ? "Again" : "Play") as HTMLButtonElement; go.type = "button"; go.onclick = () => void this.play(); const foot = h("footer"); foot.append(go); r.append(foot, h("div", "loader", "Setting the light"));
+    const go = h("button", "play", p === "paused" ? "Resume" : p === "over" ? (this.game.live ? "Next round" : "Again") : "Play") as HTMLButtonElement; go.type = "button"; go.onclick = () => void this.play(); const foot = h("footer"); if (this.trouble) foot.append(h("p", "trouble", this.trouble)); foot.append(go); r.append(foot, h("div", "loader", "Setting the light"));
     const sh = r.querySelector(".sheet"); if (sh) sh.scrollTop = scroll;
   }
 }

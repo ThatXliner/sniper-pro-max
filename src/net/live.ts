@@ -1,0 +1,111 @@
+import * as THREE from "three";
+import type { Collision } from "../engine/world";
+import type { Hit, Person } from "../game/actor";
+import { Bot, animate, collapse, type Cast, type SquadHooks } from "../game/bots";
+import type { Rig } from "../game/rig";
+import { BREAK, r2, r3, type Body, type Down, type Seat, type Team, type Up, type V } from "./protocol";
+
+/** Seconds the picture runs behind the server, so there is always a next one to glide toward. */
+const BEHIND = 0.1;
+const flat = (v: THREE.Vector3): V => [r2(v.x), r2(v.y), r2(v.z)], unit = (v: THREE.Vector3): V => [r3(v.x), r3(v.y), r3(v.z)];
+const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+
+/** Someone in the match who is simulated elsewhere. Hitting them here takes effect at once, and the server is told. */
+class Puppet extends Bot {
+  /** when this screen last hurt them, and whether the server has agreed they're dead */ struck = -9; sure = true; /** the life that ended */ over = -1;
+  constructor(seat: Seat, team: Team, rig: Rig, private claim: (p: Puppet, h: Hit) => void) { super(seat.id, seat.name, team, rig); this.real = seat.real; this.kills = seat.kills; this.deaths = seat.deaths; }
+  override hurt(h: Hit) { if (!this.alive) return false; this.claim(this, h); const dead = super.hurt(h); if (dead) this.over = this.life; return dead; }
+}
+
+export interface Stage {
+  world: Collision; hooks: SquadHooks; rig(team: Team): Rig; free(team: Team, r: Rig): void;
+  /** somebody else fired */ round(b: Bot, m: Extract<Down, { t: "shot" }>): void;
+  /** the server says you were hit and what's left of you */ hurt(from: Bot, m: Extract<Down, { t: "hurt" }>): void;
+  /** the feed: ids already turned into names, sides as you see them */ kill(k: { name: string; team: Team; you: boolean }, v: { name: string; team: Team; you: boolean }, gun: string, head: boolean): void;
+  nade(key: string, m: Extract<Down, { t: "nade" }>): void; burst(key: string, m: Extract<Down, { t: "burst" }>, foe: boolean): void; smoke(at: THREE.Vector3, age: number): void;
+  away(): void; over(): void; round0(): void; lost(why: string): void;
+}
+
+/** A seat in a live game. Stands in for the bots a solo match would run itself. */
+export class Live implements Cast {
+  bots: Puppet[] = []; score: [number, number] = [0, 0]; clock = 0;
+  private stage: Stage | null = null; private early: Down[] = []; private snaps: { at: number; b: Map<number, Body> }[] = []; private ahead = -Infinity; private t = 0; private sent = 0; private who: Person | null = null; private closed = false; /** when the next round starts, on this machine's clock */ private next = 0;
+  private constructor(private ws: WebSocket, readonly id: number, /** which end of the map you're on */ readonly side: Team, private roster: Seat[], private clouds: [...V, number][], /** the game it belongs to */ readonly game: string) {}
+
+  /** Takes a seat, or says in plain words why it couldn't. */
+  static join(q: { map: string; room: string; name: string; bots: string }, game: string): Promise<Live> {
+    return new Promise((ok, no) => {
+      const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?${new URLSearchParams(q)}`); let live: Live | null = null;
+      const late = setTimeout(() => ws.close(), 6000);
+      ws.onmessage = (e) => { const m = JSON.parse(e.data as string) as Down; if (live) { live.hear(m); return; } if (m.t === "full") { no(new Error("That game is full.")); return; } if (m.t !== "welcome") return; clearTimeout(late); live = new Live(ws, m.id, m.team, m.seats, m.smoke, game); if (m.rest) live.next = performance.now() + m.rest * 1000; ok(live); };
+      ws.onclose = () => { clearTimeout(late); if (live) { if (!live.closed) { live.closed = true; live.stage?.lost("Lost the connection to that game."); } } else no(new Error("Couldn't reach the live server.")); };
+    });
+  }
+  get enemies() { return this.bots.filter((b) => b.team === 1); }
+  /** Seconds until the next round, 0 while one is on. */
+  get rest() { return this.closed ? 0 : Math.max(0, (this.next - performance.now()) / 1000); }
+  /** Sides as you see them: yours is always 0. */
+  mine(team: Team): Team { return team === this.side ? 0 : 1; }
+  private send(m: Up) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
+  close() { this.closed = true; this.ws.close(); if (this.stage) for (const b of this.bots) { b.rig.setVisible(false); this.stage.free(b.team, b.rig); } this.bots = []; }
+  /** Puts everyone on the field. */
+  enter(stage: Stage, me: Person) { this.who = me; this.stage = stage; this.bots = []; this.seat(this.roster); for (const [x, y, z, age] of this.clouds) stage.smoke(new THREE.Vector3(x, y, z), age); this.clouds = []; for (const m of this.early.splice(0)) this.hear(m); }
+
+  private seat(list: Seat[]) {
+    this.roster = list; const s = this.stage; if (!s) return; const here = new Map(list.map((x) => [x.id, x]));
+    this.bots = this.bots.filter((b) => { if (here.has(b.id)) return true; b.rig.setVisible(false); s.free(b.team, b.rig); return false; });
+    for (const x of list) { if (x.id === this.id) { if (this.who) { this.who.kills = x.kills; this.who.deaths = x.deaths; } continue; } const b = this.bots.find((o) => o.id === x.id); if (b) { b.kills = x.kills; b.deaths = x.deaths; } else this.bots.push(new Puppet(x, this.mine(x.team), s.rig(this.mine(x.team)), (p, h) => this.claim(p, h))); }
+  }
+  private claim(p: Puppet, h: Hit) { if (!h.from.human) return; p.struck = this.t; p.sure = false; this.send({ t: "hit", v: p.id, life: p.life, zone: h.zone, damage: r2(h.damage), gun: h.weapon, p: flat(h.point), n: unit(h.dir) }); }
+
+  private hear(m: Down) {
+    if (m.t === "over") this.next = performance.now() + BREAK * 1000; else if (m.t === "round") this.next = 0;
+    const s = this.stage; if (!s) { this.early.push(m); if (this.early.length > 400) this.early.shift(); return; }
+    const by = (id: number) => this.bots.find((b) => b.id === id);
+    if (m.t === "snap") { this.score = m.score; this.clock = m.clock; this.snaps.push({ at: m.at, b: new Map(m.b.map((x) => [x[0], x])) }); if (this.snaps.length > 24) this.snaps.shift(); const gap = m.at - this.t; this.ahead = !Number.isFinite(this.ahead) || Math.abs(gap - this.ahead) > 0.5 ? gap : Math.max(gap, this.ahead - 0.002); }
+    else if (m.t === "seats") this.seat(m.seats);
+    else if (m.t === "shot") { const b = by(m.id); if (b?.alive) { b.recoil = 1; s.round(b, m); } }
+    else if (m.t === "hurt") { const b = by(m.from); if (b) s.hurt(b, m); }
+    else if (m.t === "kill") {
+      const k = by(m.k), v = by(m.v), name = (b: Puppet | undefined, id: number) => { const x = this.roster.find((q) => q.id === id); return { name: x?.name ?? "Someone", team: b?.team ?? (0 as Team), you: id === this.id }; };
+      if (k) k.kills = m.kills; else if (m.k === this.id && this.who) this.who.kills = m.kills;
+      if (v) { if (v.alive && v.life === m.life) { v.over = v.life; Bot.prototype.hurt.call(v, { zone: m.head ? "head" : "torso", point: new THREE.Vector3(...m.p), dir: new THREE.Vector3(...m.n), damage: 9999, from: { human: true } as Person, weapon: m.gun, distance: 0, tags: null! }); } v.sure = true; v.deaths = m.deaths; }
+      s.kill(name(k, m.k), name(v, m.v), m.gun, m.head);
+    }
+    else if (m.t === "nade") s.nade(`${m.id}:${m.n}`, m); else if (m.t === "burst") s.burst(`${m.id}:${m.n}`, m, by(m.id)?.team !== 0);
+    else if (m.t === "away") s.away(); else if (m.t === "over") { this.score = m.score; s.over(); } else if (m.t === "round") s.round0(); else if (m.t === "idle") { this.closed = true; this.ws.close(); s.lost("You were away for a while, so your seat went to a bot."); }
+  }
+
+  update(dt: number) {
+    this.t += dt; const s = this.stage; if (!s || !this.snaps.length) return;
+    const now = this.t + this.ahead - BEHIND; while (this.snaps.length > 2 && this.snaps[1]!.at <= now) this.snaps.shift();
+    const a = this.snaps[0]!, z = this.snaps[1] ?? a, k = z.at > a.at ? THREE.MathUtils.clamp((now - a.at) / (z.at - a.at), 0, 1) : 1;
+    for (const b of this.bots) {
+      const q = z.b.get(b.id), p = a.b.get(b.id) ?? q; if (!p || !q) continue; const [, life, alive, hp] = q;
+      if (!b.alive) {
+        // back for a new life, or never dead: this screen called a kill the server didn't
+        if (alive && (life !== b.over || (!b.sure && this.t - b.struck > 1))) { b.alive = true; b.life = life; b.over = -1; b.sure = true; b.hp = hp; b.recoil = b.flinch = 0; b.pos.set(q[4], q[5], q[6]); b.rig.setVisible(true); }
+        else { if (b.rig.root.visible) collapse(b, dt, s.world); continue; }
+      }
+      // gone without a kill: they paused or dropped out
+      if (!alive && life === b.life) { b.alive = false; b.over = life; b.sure = true; b.rig.setVisible(false); continue; }
+      if (life !== b.life) b.life = life; if (this.t - b.struck > 0.5) b.hp = hp;
+      const jump = Math.hypot(q[4] - p[4], q[5] - p[5], q[6] - p[6]) > 4 || p[1] !== q[1], u = jump ? 1 : k, mix = (i: 4 | 5 | 6 | 8 | 9 | 10 | 11 | 12 | 13) => p[i] + (q[i] - p[i]) * u;
+      b.pos.set(mix(4), mix(5), mix(6)); b.vel.set(mix(9), mix(10), mix(11)); b.yaw = turn(p[7], q[7], u); b.pitch = mix(8); b.crouch = mix(12); b.aim = mix(13); b.air += (q[14] - b.air) * (1 - Math.exp(-14 * dt));
+      b.charge = q[15]; b.target = q[16] === this.id ? this.who : null; b.seen = !!b.target; if (b.target) b.lastSeen = this.t; if (b.charge > 0) s.hooks.glint(b);
+      animate(b, dt, s.hooks.step);
+    }
+  }
+  scare(at: THREE.Vector3) { this.send({ t: "land", p: flat(at) }); }
+  blind() { /* the server blinds its own bots when it hears the bang */ }
+  dropDecoy(_: Person, p: THREE.Vector3) { this.send({ t: "decoy", p: flat(p) }); }
+
+  /** Where you are, at most thirty times a second. */
+  me(p: { pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; pitch: number; tall: number; aim: number; air: boolean; notice: number }) { if (this.t - this.sent < 1 / 31) return; this.sent = this.t; this.send({ t: "me", p: flat(p.pos), v: flat(p.vel), yaw: r3(p.yaw), pitch: r3(p.pitch), tall: r2(p.tall), aim: r2(p.aim), air: p.air, notice: r2(p.notice) }); }
+  spawn(p: THREE.Vector3) { this.send({ t: "spawn", p: flat(p) }); }
+  leaveField() { this.send({ t: "away" }); }
+  shot(o: THREE.Vector3, d: THREE.Vector3, r: { id: string; velocity: number; drop: number; suppressed?: boolean }) { this.send({ t: "shot", o: flat(o), d: unit(d), speed: r.velocity, w: r.id, drop: r.drop, quiet: !!r.suppressed }); }
+  ouch(h: Hit, dead: boolean) { this.send({ t: "ouch", from: h.from.id, damage: r2(h.damage), gun: h.weapon, head: h.zone === "head", dead }); }
+  nade(n: number, kind: Extract<Up, { t: "nade" }>["kind"], p: THREE.Vector3, v: THREE.Vector3) { this.send({ t: "nade", n, kind, p: flat(p), v: flat(v) }); }
+  burst(n: number, kind: Extract<Up, { t: "burst" }>["kind"], p: THREE.Vector3, cooked: number) { this.send({ t: "burst", n, kind, p: flat(p), cooked: r2(cooked) }); }
+}

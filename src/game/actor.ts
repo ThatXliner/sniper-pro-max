@@ -17,6 +17,14 @@ export interface Actor {
   hurt(h: Hit): boolean;
 }
 
+/** Someone at a keyboard, as the bots see them. */
+export interface Person extends Actor {
+  readonly human: true;
+  eye(out: THREE.Vector3): THREE.Vector3;
+  /** seconds added before bots react to them, from what's on their rifle */ notice: number;
+  /** where they were before blinking; bots keep shooting at it for a moment */ decoy: { pos: THREE.Vector3; until: number } | null;
+}
+
 const u = new THREE.Vector3(), v = new THREE.Vector3(), w = new THREE.Vector3();
 /** Closest approach between segments p0-p1 and q0-q1: distance and how far along the first it happens. */
 export function segSeg(p0: THREE.Vector3, p1: THREE.Vector3, q0: THREE.Vector3, q1: THREE.Vector3): [dist: number, t: number] {

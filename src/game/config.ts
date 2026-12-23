@@ -102,7 +102,7 @@ export const DIFFICULTY: Record<Difficulty, BotSkill & { blurb: string }> = {
   normal: { react: 0.62, aim: 3.3, settle: 1.9, bullet: 100, damage: 13, assist: 0.04, peek: 1.15, enemies: 8, blurb: "They shoot back. Keep moving." },
   sharp: { react: 0.38, aim: 2.2, settle: 1.1, bullet: 135, damage: 18, assist: 0.012, peek: 0.85, enemies: 9, blurb: "Stand still and you're done." },
 };
-export type Mode = "skirmish" | "endless";
+export type Mode = "skirmish" | "endless" | "live";
 
 /** Everything you carry in. Tuning and paint belong to the rifle, so two loadouts with the same one share them. */
 export interface Loadout { rifle: string; parts: Fitted; knife: string; nade: Exclude<NadeId, "smoke"> }
@@ -111,12 +111,12 @@ export const rifleOf = (l: Loadout) => RIFLES.find((r) => r.id === l.rifle) ?? R
 
 export interface Settings {
   loadouts: Loadout[]; /** index of the one you're using */ pick: number; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean;
-  tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; map: string;
+  tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; map: string; /** what other people call you */ name: string; /** a live game anyone can join, or one with a link */ room: "open" | "friends"; code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; volume: number; music: number; quality: "high" | "medium" | "low";
   toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number;
 }
 const DEFAULTS: Settings = {
-  loadouts: [], pick: 0, tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", map: "souk",
+  loadouts: [], pick: 0, tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", map: "souk", name: "", room: "open", code: "",
   sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, quality: "high", toggleAds: false, invertY: false, markers: true, dot: true, shake: 1,
 };
 /** Radians turned per mouse count at sensitivity 1. */

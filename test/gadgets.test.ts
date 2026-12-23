@@ -27,7 +27,7 @@ test("dying with the pin out drops it at your feet", () => { g.pull("frag", p); 
 test("an impact grenade goes off on the wall it hits", () => { p.pos.z = -18; p.pitch = 0.12; g.pull("impact", p); g.toss(p); step(2.5); expect(went.length).toBe(1); expect(went[0]!.at.z).toBeCloseTo(-30, 0); expect(went[0]!.t).toBeLessThan(2.5); });
 test("you run out, then they refill one at a time", () => { for (let i = 0; i < NADES.frag.carry; i++) { expect(g.pull("frag", p)).toBe(true); g.toss(p); } expect(g.pull("frag", p)).toBe(false); step(NADES.frag.refill + 0.1); expect(g.pockets.frag.n).toBe(1); });
 test("smoke hides you across a street but not from someone beside you in it", () => {
-  p.pitch = -0.6; g.pull("smoke", p); g.toss(p); step(2.2); const c = (g as unknown as { clouds: { at: THREE.Vector3 }[] }).clouds[0]!.at, eye = c.clone();
+  p.pitch = -0.6; g.pull("smoke", p); g.toss(p); step(2.2); const c = (g as unknown as { smoke: { clouds: { at: THREE.Vector3 }[] } }).smoke.clouds[0]!.at, eye = c.clone();
   expect(g.blocks(eye.clone().add(v(0, 0, 14)), eye.clone().add(v(0, 0, -14)))).toBe(true); expect(g.blocks(eye.clone().add(v(12, 0, 14)), eye.clone().add(v(12, 0, -14)))).toBe(false);
   expect(g.blocks(eye, eye.clone().add(v(0, 0, 3)))).toBe(false); expect(g.blocks(eye, eye.clone().add(v(0, 0, 9)))).toBe(true); step(17); expect(g.blocks(eye.clone().add(v(0, 0, 14)), eye.clone().add(v(0, 0, -14)))).toBe(false);
 });

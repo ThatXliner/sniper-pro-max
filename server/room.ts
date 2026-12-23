@@ -1,0 +1,119 @@
+import * as THREE from "three";
+import type { Collision } from "../src/engine/world";
+import type { Hit, Person } from "../src/game/actor";
+import { Squad, type Bot } from "../src/game/bots";
+import { Bullets } from "../src/game/bullets";
+import { DIFFICULTY, NADES, type Difficulty } from "../src/game/config";
+import type { Fx } from "../src/game/fx";
+import type { Nav } from "../src/game/nav";
+import { Rig } from "../src/game/rig";
+import { Smoke } from "../src/game/smoke";
+import { BREAK, EVERY, GOAL, IDLE, MOST, SEATS, r2, r3, type Body, type Down, type Seat, type Team, type Up, type V } from "../src/net/protocol";
+import type { MapDef } from "../src/world/kit";
+
+/** A map as the server needs it. Shared by every room that plays on it. */
+export interface Ground { def: MapDef; collision: Collision; nav: Nav; soldier: THREE.Object3D }
+const vec = (v: V) => new THREE.Vector3(...v), flat = (v: THREE.Vector3): V => [r2(v.x), r2(v.y), r2(v.z)], unit = (v: THREE.Vector3): V => [r3(v.x), r3(v.y), r3(v.z)];
+/** Seconds without a word before someone counts as away. */
+const SILENT = 3;
+
+/** Joints for aiming and hit tests, with nobody to look at them. */
+class Bones extends Rig { constructor(src: THREE.Object3D) { super(src, new THREE.Object3D()); } override setVisible() { this.root.visible = false; } override startRagdoll() {} }
+
+/** A person in a room. Where they are is their word; whether they live is the room's. */
+export class Guest implements Person {
+  readonly human = true; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; life = 0; notice = 0; decoy: Person["decoy"] = null;
+  pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; diedAt = -9;
+  constructor(readonly id: number, readonly name: string, readonly team: Team, readonly send: (m: Down) => void) {}
+  eye(o: THREE.Vector3) { return o.set(this.pos.x, this.pos.y + this.tall - 0.16, this.pos.z); }
+  head(o: THREE.Vector3) { return this.eye(o); }
+  chest(o: THREE.Vector3) { return o.set(this.pos.x, this.pos.y + this.tall * 0.66, this.pos.z); }
+  /** Rounds are tested on the screen of whoever they're aimed at, never here. */
+  trace() { return null; }
+  hurt(h: Hit) { if (!this.alive) return false; this.hp -= h.damage; if (this.hp > 0) return false; this.alive = false; this.deaths++; return true; }
+}
+
+export class Room {
+  people: Guest[] = []; readonly squad: Squad; score: [number, number] = [0, 0]; clock = 0; /** seconds of the break left, 0 while playing */ rest = 0;
+  private bullets: Bullets; private smoke: Smoke; private now = 0; private ticks = 0; private nextId = 1000;
+  constructor(readonly key: string, readonly ground: Ground, difficulty: Difficulty = "normal") {
+    const { def, collision, nav, soldier } = ground, still = { impact() {}, trail() {} } as unknown as Fx;
+    this.smoke = new Smoke(collision, Array.from({ length: 6 }, () => new THREE.Vector4()));
+    this.bullets = new Bullets(collision, still, () => this.squad.bots, () => new THREE.Vector3(0, -999, 0), {
+      onHit: (b, v, zone, p, killed) => { if (killed) this.kill(b.from as Bot, v as Bot, "Carbine", zone === "head", p, new THREE.Vector3().subVectors(p, b.from.pos).normalize()); },
+      onImpact() {}, onNearMiss() {}, smokeOnLine: () => false,
+    });
+    this.squad = new Squad(def, collision, nav, DIFFICULTY[difficulty], () => this.people, this.bullets, {
+      shot: (b, marks, round) => { if (round) this.tell({ t: "shot", id: b.id, o: flat(round.origin), d: unit(round.dir), speed: round.speed, mult: round.mult, marks }); },
+      glint() {}, step() {}, smoked: (a, b) => this.smoke.blocks(a, b),
+    }, () => new Bones(soldier), [SEATS, SEATS], true);
+  }
+  get full() { return this.people.length >= SEATS * 2; }
+  private tell(m: Down, but?: Guest) { for (const p of this.people) if (p !== but) p.send(m); }
+  private seats(): Seat[] { return [...this.people, ...this.squad.bots].map((a) => ({ id: a.id, name: a.name, team: a.team, real: a.human, kills: a.kills, deaths: a.deaths })); }
+  private count(team: Team) { return this.people.filter((p) => p.team === team).length; }
+
+  join(name: string, send: (m: Down) => void, want?: Team): Guest {
+    const a = this.count(0), b = this.count(1), even: Team = a <= b ? 0 : 1, team = want !== undefined && this.count(want) < SEATS ? want : even;
+    const taken = new Set(this.seats().map((s) => s.name)); let n = name || "Guest"; for (let i = 2; taken.has(n); i++) n = `${name || "Guest"} ${i}`;
+    const g = new Guest(this.nextId++, n, team, send); g.heard = g.played = this.now; this.people.push(g); this.squad.drop(team);
+    send({ t: "welcome", id: g.id, team, seats: this.seats(), smoke: this.smoke.clouds.map((c) => [...flat(c.at), r2(c.t)]), rest: r2(this.rest) }); this.tell({ t: "seats", seats: this.seats() }, g);
+    return g;
+  }
+  leave(g: Guest) { const i = this.people.indexOf(g); if (i < 0) return; this.people.splice(i, 1); for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } this.squad.add(g.team); this.tell({ t: "seats", seats: this.seats() }); }
+
+  private kill(k: Guest | Bot, v: Guest | Bot, gun: string, head: boolean, p: THREE.Vector3, n: THREE.Vector3) {
+    if (this.rest) return;
+    // blowing yourself up is a point for the other side
+    if (k !== v) k.kills++; this.score[v.team ? 0 : 1]++; if (v instanceof Guest) v.diedAt = this.now;
+    this.tell({ t: "kill", k: k.id, v: v.id, life: v.life, gun, head, p: flat(p), n: unit(n), kills: k.kills, deaths: v.deaths });
+    if (Math.max(...this.score) >= GOAL) { this.rest = BREAK; this.bullets.clear(); this.tell({ t: "over", score: this.score }); for (const g of this.people) g.alive = false; }
+  }
+  private away(g: Guest) { g.alive = false; g.vel.set(0, 0, 0); for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } }
+
+  hear(g: Guest, m: Up) {
+    g.heard = this.now;
+    if (m.t === "me") { if (!g.alive) { if (!this.rest && this.now - g.diedAt > 1) { g.diedAt = this.now; g.send({ t: "away" }); } return; } g.pos.set(...m.p); g.vel.set(...m.v).clampLength(0, 60); g.yaw = m.yaw; g.pitch = m.pitch; g.tall = THREE.MathUtils.clamp(m.tall, 0.8, 1.8); g.aim = THREE.MathUtils.clamp(m.aim, 0, 1); g.air = m.air; g.notice = THREE.MathUtils.clamp(m.notice, -0.5, 1); }
+    else if (m.t === "spawn") { if (this.rest || (!g.alive && this.now - g.diedAt < 0.4)) return; g.pos.set(...m.p); g.vel.set(0, 0, 0); g.hp = 100; g.alive = true; g.life++; g.decoy = null; }
+    else if (m.t === "away") this.away(g);
+    else if (m.t === "shot") { this.tell({ t: "shot", id: g.id, o: m.o, d: m.d, speed: m.speed, w: m.w, drop: m.drop, quiet: m.quiet }, g); if (!m.quiet) for (const b of this.squad.bots) if (b.alive && b.team !== g.team && !b.target && b.pos.distanceTo(g.pos) < 40) b.nextLook = 0; }
+    else if (m.t === "hit") this.hit(g, m);
+    else if (m.t === "ouch") {
+      const from = m.from === g.id ? g : this.squad.bots.find((b) => b.id === m.from); if (!from || !g.alive || (from !== g && from.team === g.team)) return;
+      g.hitAt = this.now; const damage = m.dead ? 999 : THREE.MathUtils.clamp(m.damage, 0, 400);
+      if (g.hurt({ zone: m.head ? "head" : "torso", point: g.pos, dir: g.vel, damage, from, weapon: m.gun, distance: 0, tags: null! })) this.kill(from, g, from === g ? (Object.hasOwn(MOST, m.gun) ? m.gun : "Frag") : "Carbine", m.head, g.chest(new THREE.Vector3()), new THREE.Vector3().subVectors(g.pos, from.pos).normalize());
+    }
+    else if (m.t === "nade") this.tell({ t: "nade", id: g.id, n: m.n, kind: m.kind, p: m.p, v: m.v }, g);
+    else if (m.t === "land") this.squad.scare(vec(m.p), 8, NADES.frag.fuse, g.team);
+    else if (m.t === "burst") {
+      this.tell({ t: "burst", id: g.id, n: m.n, kind: m.kind, p: m.p, cooked: m.cooked }, g); const at = vec(m.p);
+      if (m.kind === "smoke") this.smoke.add(at);
+      if (m.kind === "stun") { at.y += 0.3; for (const b of this.squad.bots) if (b.alive && b.team !== g.team) { const h = b.head(new THREE.Vector3()), D = h.distanceTo(at); if (D < NADES.stun.radius && this.ground.collision.clear(at, h)) this.squad.blind(b, 3.6 - 1.6 * (D / NADES.stun.radius)); } }
+    }
+    else if (m.t === "decoy") this.squad.dropDecoy(g, vec(m.p));
+  }
+  /** Someone's screen says they hit someone. Believed, if it could have happened. */
+  private hit(g: Guest, m: Extract<Up, { t: "hit" }>) {
+    const v = [...this.people, ...this.squad.bots].find((a) => a.id === m.v), most = Object.hasOwn(MOST, m.gun) ? MOST[m.gun]! : 0;
+    // a round already in the air when its owner died still counts
+    if (this.rest || !v || !v.alive || v.team === g.team || v.life !== m.life || m.damage <= 0 || (!g.alive && this.now - g.diedAt > 1.5)) return;
+    const damage = Math.min(m.damage, most), point = vec(m.p), dir = vec(m.n), dead = v.hurt({ zone: m.zone, point, dir, damage, from: g, weapon: m.gun, distance: g.pos.distanceTo(v.pos), tags: null! });
+    if (v instanceof Guest) { v.hitAt = this.now; v.send({ t: "hurt", from: g.id, hp: Math.max(0, r2(v.hp)), damage: r2(damage), gun: m.gun, head: m.zone === "head" }); }
+    if (dead) { if (m.zone === "head") g.heads++; this.kill(g, v, m.gun, m.zone === "head", point, dir); }
+  }
+
+  tick(dt: number) {
+    if (!this.people.length) return; this.now += dt;
+    if (this.rest) { this.rest -= dt; if (this.rest <= 0) { this.rest = 0; this.score = [0, 0]; this.clock = 0; for (const a of [...this.people, ...this.squad.bots]) a.kills = a.deaths = 0; this.tell({ t: "round" }); this.tell({ t: "seats", seats: this.seats() }); } }
+    else {
+      this.clock += dt; this.smoke.update(dt); this.squad.update(dt); this.bullets.update(dt);
+      for (const g of this.people) { if (g.alive && this.now - g.heard > SILENT) { this.away(g); g.send({ t: "away" }); } if (g.alive && g.hp < 100 && this.now - g.hitAt > 2.6) g.hp = Math.min(100, g.hp + 48 * dt); }
+    }
+    for (const g of [...this.people]) if (g.alive) g.played = this.now; else if (this.now - g.played > IDLE) { g.send({ t: "idle" }); this.leave(g); }
+    if (this.ticks++ % EVERY === 0) this.tell({ t: "snap", at: r3(this.now), clock: r2(this.clock), score: this.score, b: this.picture() });
+  }
+  private picture(): Body[] {
+    return [...this.people.map((g): Body => [g.id, g.life, g.alive ? 1 : 0, Math.round(g.hp), ...flat(g.pos), r3(g.yaw), r3(g.pitch), ...flat(g.vel), r2(Math.min(1.1, (1.78 - g.tall) / 0.7)), r2(0.35 + 0.65 * g.aim), g.air ? 1 : 0, 0, 0]),
+      ...this.squad.bots.map((b): Body => [b.id, b.life, b.alive ? 1 : 0, Math.round(b.hp), ...flat(b.pos), r3(b.yaw), r3(b.pitch), ...flat(b.vel), r2(b.crouch), r2(b.aim), 0, r2(Math.max(0, b.charge)), b.target?.id ?? 0])];
+  }
+}
