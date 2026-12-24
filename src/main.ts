@@ -13,7 +13,7 @@ ui.append(game.hud.root, menu.root);
 const stats = new Stats(settings, () => game.score);
 game.onPhase = (p, r) => { menu.show(p, r); stats.phase(p); };
 // most people leave by closing the tab
-addEventListener("pagehide", () => stats.end());
+addEventListener("pagehide", () => stats.end(true));
 
 try {
   await game.load(settings.map);
