@@ -8,7 +8,7 @@ const N = 1400, TRAILS = 90, HOLES = 160, BITS = 220, RODS = 6, /** seconds a ra
 interface P { life: number; max: number; pos: THREE.Vector3; vel: THREE.Vector3; size: number; grow: number; color: THREE.Color; alpha: number; drag: number; grav: number; glow: number; stretch: number; rot: number }
 interface Bit { pos: THREE.Vector3; vel: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3; life: number; size: THREE.Vector3; kind: number; tink: boolean }
 
-const DUST: Record<Impact, [number, number]> = { stone: [0xd9c4a5, 0xb79f80], wood: [0xa9835a, 0x6d4d31], metal: [0xffc27a, 0x99a0a8], cloth: [0xe8dcc6, 0xcbb890], sand: [0xdfc094, 0xb79264], tile: [0xe6dccd, 0xb9aa98] };
+const DUST: Record<Impact, [number, number]> = { stone: [0xd9c4a5, 0xb79f80], wood: [0xa9835a, 0x6d4d31], metal: [0xffc27a, 0x99a0a8], cloth: [0xe8dcc6, 0xcbb890], sand: [0xdfc094, 0xb79264], tile: [0xe6dccd, 0xb9aa98], ice: [0xeaf6ff, 0xa9d4f2] };
 
 /** Everything short-lived: puffs, sparks, tracers, bullet holes, casings, visor shards. All pooled, a draw call each. */
 export class Fx {
@@ -87,8 +87,9 @@ export class Fx {
     for (let i = 0; i < 7 * power; i++) this.emit({ pos: p, vel: this.rv(0.9).addScaledVector(n, 1 + Math.random() * 3.4 * power), color: Math.random() < 0.6 ? a : b, life: 0.5 + Math.random() * 0.8, size: 0.12, grow: 1.1, alpha: 0.55, drag: 4, grav: 0.6 });
     const sparks = kind === "metal" ? 14 : kind === "stone" || kind === "tile" ? 4 : 0;
     for (let i = 0; i < sparks; i++) this.emit({ pos: p, vel: this.rv(3).addScaledVector(n, 3 + Math.random() * 6), color: 0xffb45e, life: 0.16 + Math.random() * 0.25, size: 0.014, glow: 9, drag: 1.5, grav: 12, stretch: 0.028 });
-    if (kind !== "cloth" && kind !== "metal") for (let i = 0; i < 3 * power; i++) this.bit(2, p, this.rv(1.4).addScaledVector(n, 2 + Math.random() * 3), new THREE.Vector3().setScalar(0.014 + Math.random() * 0.03), 2.5);
-    if (kind !== "cloth") this.hole(p, n, 0.14 + 0.1 * power);
+    if (kind !== "cloth" && kind !== "metal" && kind !== "ice") for (let i = 0; i < 3 * power; i++) this.bit(2, p, this.rv(1.4).addScaledVector(n, 2 + Math.random() * 3), new THREE.Vector3().setScalar(0.014 + Math.random() * 0.03), 2.5);
+    // a hole would be left hanging in the air once the ice is gone
+    if (kind !== "cloth" && kind !== "ice") this.hole(p, n, 0.14 + 0.1 * power);
   }
   private hole(p: THREE.Vector3, n: THREE.Vector3, size: number) {
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * 6));
@@ -97,7 +98,7 @@ export class Fx {
   /** All a BB does to a wall. */
   peck(p: THREE.Vector3, n: THREE.Vector3, kind: Impact) {
     for (let i = 0; i < 3; i++) this.emit({ pos: p, vel: this.rv(0.3).addScaledVector(n, 0.4 + Math.random()), color: DUST[kind][i % 2]!, life: 0.25 + Math.random() * 0.3, size: 0.03, grow: 0.35, alpha: 0.5, drag: 4 });
-    if (kind !== "cloth") this.hole(p, n, 0.035);
+    if (kind !== "cloth" && kind !== "ice") this.hole(p, n, 0.035);
   }
   /** A BB with no fight left in it, rolling off. */
   roll(p: THREE.Vector3, v: THREE.Vector3) { this.bit(0, p, v, new THREE.Vector3(0.007, 0.007, 0.007), 4); }

@@ -15,7 +15,7 @@ const seat = (id: number, team: 0 | 1, held: Held): Seat => ({ id, name: `p${id}
 function sit() {
   const me = { id: 1, human: true, alive: true, pos: new THREE.Vector3(), kills: 0, deaths: 0 } as unknown as Person, armed: string[] = [], cues: unknown[] = [], kills: string[] = [], trips: (string | null)[] = [];
   const stage = { rig: () => new Rig(soldier), free() {}, smoke() {}, trip: (_b: unknown, t: unknown, now?: string) => { if (now || !t) trips.push(now ?? null); }, kill: (_k: unknown, _v: unknown, gun: string) => kills.push(gun), hooks: { arm: (b: { held: Held }) => armed.push(b.held.id), cue: (b: { id: number }, kind: string, at: THREE.Vector3) => cues.push([b.id, kind, at.toArray()]) } } as unknown as Stage;
-  const live = new (Live as unknown as new (...a: unknown[]) => Live)({ readyState: 3 }, 1, 0, [seat(1, 0, awp), seat(2, 1, awp), seat(3, 0, awp)], [], "t"); live.enter(stage, me);
+  const live = new (Live as unknown as new (...a: unknown[]) => Live)({ readyState: 3 }, 1, 0, [seat(1, 0, awp), seat(2, 1, awp), seat(3, 0, awp)], [], [], "t"); live.enter(stage, me);
   return { live, armed, cues, kills, trips, hear: (m: Down) => (live as unknown as { hear(m: Down): void }).hear(m), who: (id: number) => live.bots.find((b) => b.id === id)! };
 }
 test("you see what others switch to, and nothing is redrawn when it hasn't changed", () => {

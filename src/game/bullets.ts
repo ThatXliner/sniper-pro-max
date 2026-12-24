@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { Collision, RayHit } from "../engine/world";
+import type { Block, Collision, RayHit } from "../engine/world";
 import { surfaceOf } from "../world/surfaces";
 import type { Actor, Hit, ShotTags } from "./actor";
 import type { Fx } from "./fx";
@@ -50,6 +50,7 @@ export interface BulletHooks {
   onImpact(p: THREE.Vector3, kind: string, own: boolean): void;
   onNearMiss(p: THREE.Vector3, d: THREE.Vector3): void;
   smokeOnLine(a: THREE.Vector3, b: THREE.Vector3): boolean;
+  /** a round met something that isn't the map, with this much left in it at that distance */ onBlock?(b: Block, damage: number, from: Actor): void;
 }
 
 export class Bullets {
@@ -128,6 +129,7 @@ export class Bullets {
         if (t < reach && q.distanceTo(e) < 2.4) { b.near = true; if (b.shell) b.shell.near = true; if (b.from.team === 1) this.hooks.onNearMiss(q, b.d); }
       }
       if (!wall) { b.p.copy(end); b.travelled += reach; left = 0; break; }
+      if (wall.block) this.hooks.onBlock?.(wall.block, b.gun.damage.torso * fade(b.gun, b.start.distanceTo(wall.point)), b.from);
       if (b.gun.bead) { const kept = this.bounce(b, wall, b.gun.bead.bounces); left = (left - reach) * kept; b.travelled += reach; alive = kept > 0; continue; }
       if (t) { b.thrown?.stick(wall.point, b.d, { n: wall.normal, who: null }); return false; }
       const s = surfaceOf(wall.surface);
