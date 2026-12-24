@@ -81,6 +81,13 @@ export class Player {
   eyePos(out = new THREE.Vector3()) { return out.set(this.pos.x, this.pos.y + this.eye, this.pos.z); }
 
   spawn(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.move = { at: "air", since: 0, dived: true }; this.height = STAND; this.eye = 1.62; this.crouched = this.slideNext = false; this.pace = 0; this.lastYaw = yaw; this.turn = 0; this.stamina = 1; this.hard = false; this.tapped = 9; }
+  /** Stands you here at once, at rest, with nothing left over from before. The same jump from the same spot always starts the same way. */
+  place(at: THREE.Vector3, yaw: number, pitch: number) {
+    this.spawn(at, yaw); this.pitch = pitch; this.move = { at: "ground" }; this.c = newContact(); this.jumps = 1; this.squeezed = false;
+    this.buffered = this.coyote = this.slideReady = this.carved = this.wallLock = this.flung = this.rest = this.kicks = this.roll = this.dip = this.dipV = this.bob = this.bobAmp = this.stepAcc = 0; this.lastWall.set(0, 0, 0); this.ram = { into: 0, ago: 9 }; this.shut.at.set(1e9, 0, 0);
+    // under something low you come back ducked, or you'd be shoved out of the floor
+    if (this.world.cast(new THREE.Vector3(at.x, at.y + LOW - 0.1, at.z), up, STAND - LOW + 0.1)) { this.height = LOW; this.eye = LOW - 0.16; }
+  }
   private spend(n: number) { if (this.tireless) return true; if (this.stamina < n) return false; this.stamina -= n; this.rest = REST; return true; }
 
   update(dt: number, inp: Input | null, aiming: number, mobility: number) {
