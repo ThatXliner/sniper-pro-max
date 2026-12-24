@@ -35,9 +35,9 @@ function pull(at: THREE.Vector3, foes: Bot[] = [], walls = new Kit(), fps = 60, 
 }
 const wall = (kind: SurfaceId, thick = 0.02) => { const k = new Kit(); k.slab(kind, -5, 5, -1, 4, -5 - thick, -5); return k; };
 
-test("it takes 34 BBs to the body to put somebody down, or nine to the helmet", () => {
-  for (const m of [3, 8, 15]) { const b = stand(m); let n = 0; while (b.alive && n < 99) { pull(chest(b), [b]); n++; } expect(n).toBe(34); }
-  const b = stand(4); let n = 0; while (b.alive && n < 99) { pull(brow(b), [b]); n++; } expect(n).toBe(9);
+test("it takes seven BBs to the body to put somebody down, or two to the helmet", () => {
+  for (const m of [3, 8, 15]) { const b = stand(m); let n = 0; while (b.alive && n < 99) { pull(chest(b), [b]); n++; } expect(n).toBe(7); }
+  const b = stand(4); let n = 0; while (b.alive && n < 99) { pull(brow(b), [b]); n++; } expect(n).toBe(2);
 });
 test("one in the eye kills from in front, and it's a headshot with a name of its own", () => {
   for (const fps of [30, 60, 144]) for (const m of [1.5, 4, 8, 14]) for (const away of [0, 0.5, -0.5]) {
@@ -65,5 +65,5 @@ test("a kill off a wall is a ricochet", () => {
   expect(hit).toMatchObject({ killed: true, tags: { bounces: 1 } }); const s = new Score(); expect(s.kill({ zone: "torso", distance: 8, tags: hit!.tags, revenge: false, saved: false, weapon: bb.name }, 1).awards.map((a) => a.text)).toEqual(["Kill", "Ricochet"]);
 });
 test("a live room believes a BB in the eye, and nothing worse", () => { expect(MOST[bb.name]).toBe(bb.bead!.eye); expect(MOST[bb.name]).toBeGreaterThanOrEqual(100); for (const r of SIDEARMS) if (!r.bead) expect(MOST[r.name]).toBe(r.damage.head * (r.pellets?.count ?? 1)); });
-test("it drops 3 cm at 10 m, 59 cm at 25 m and nearly 3 m at 50 m", () => { const low = (m: number) => Math.tan(holdover(bb, m)) * m; expect(low(10)).toBeCloseTo(0.028, 2); expect(low(25)).toBeCloseTo(0.588, 2); expect(low(50)).toBeCloseTo(2.92, 1); });
+test("it drops 1 cm at 10 m, 15 cm at 25 m and 73 cm at 50 m", () => { const low = (m: number) => Math.tan(holdover(bb, m)) * m; expect(low(10)).toBeCloseTo(0.007, 2); expect(low(25)).toBeCloseTo(0.147, 2); expect(low(50)).toBeCloseTo(0.727, 2); });
 test("650 BBs, and the lever between each", () => { expect(bb.mag).toBe(650); expect(manual(bb)).toBe(true); });
