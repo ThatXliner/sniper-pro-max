@@ -1,7 +1,7 @@
-import { blastAt, fade, holdover, type Nade, type Rifle } from "../game/config";
+import { blastAt, fade, type Nade, type Rifle } from "../game/config";
 import { h } from "./dom";
 
-const W = 380, H = 232, L = 58, R = 74, T = 6, B = 24, FAR = 100, MOST = 400;
+const W = 380, H = 206, L = 58, R = 74, T = 6, B = 24, FAR = 100, MOST = 400;
 /** One line on the graph. `cls` picks its colour. */
 interface Line { name: string; cls: "head" | "body" | "limb" | "was"; at(metres: number): number }
 const shots = (d: number) => Math.ceil(100 / d - 1e-9);
@@ -25,7 +25,7 @@ const zone = (r: Rifle, z: keyof Rifle["damage"]) => (m: number) => r.damage[z] 
 export function gunDamage(r: Rifle, was: Rifle | null) {
   const lines: Line[] = [{ name: "Head", cls: "head", at: zone(r, "head") }, { name: "Body", cls: "body", at: zone(r, "torso") }, { name: "Limbs", cls: "limb", at: zone(r, "limb") }], n = (d: number) => `${shots(d)}`; if (was && was.id !== r.id) lines.push({ name: was.name, cls: "was", at: zone(was, "torso") });
   const f = r.falloff, rest = lines[3] ? `Dashed: ${was!.name}, body` : f ? `Weaker past ${f[0]} m` : "The same at any distance";
-  return graph(lines, FAR, 6, (m) => { const [a, b, c] = lines.map((l) => n(l.at(m))), cm = Math.round(Math.tan(holdover(r, m)) * m * 100); return `${Math.round(m)} m: ${a} to the head, ${b} body, ${c} limbs${cm > 0 ? `. Drops ${cm} cm` : ""}`; }, rest, "Damage over range");
+  return graph(lines, FAR, 6, (m) => { const [a, b, c] = lines.map((l) => n(l.at(m))); return `${Math.round(m)} m: ${a} to the head, ${b} body, ${c} limbs`; }, rest, "Damage over range");
 }
 export function blastDamage(n: Nade, was: Nade | null) {
   if (!n.damage) return null; const lines: Line[] = [{ name: n.name, cls: "head", at: (m) => blastAt(n, m) }]; if (was && was.id !== n.id && was.damage) lines.push({ name: was.name, cls: "was", at: (m) => blastAt(was, m) });

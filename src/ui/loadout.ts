@@ -9,6 +9,7 @@ import type { Bench } from "../game/viewmodel";
 import { characterOf } from "../game/characters";
 import { powerIcon } from "./character";
 import { blastDamage, gunDamage } from "./damage";
+import { bulletDrop } from "./drop";
 import { button, h, slider } from "./dom";
 import { drawTarget, flip, verdict } from "./recoil";
 
@@ -92,7 +93,7 @@ export class LoadoutScreen {
   private compare(next = this.l) {
     const l = this.l, r = this.game.built(next), was = this.game.built(l), facts: (Node | null)[] = [], table = <T>(stats: Stat<T>[], now: T, then: T) => h("dl", "stats", stats.map((s) => row(s, now, then)).join(""));
     const [name, blurb] = this.at === "knife" ? [knifeOf(next).name, knifeOf(next).blurb] : this.at === "nade" ? [NADES[next.nade].name, NADES[next.nade].note] : [r.name, r.blurb]; this.title.innerHTML = `<h2>${name}</h2><p>${blurb}</p>`;
-    if (this.at === "knife") facts.push(table(BLADE, knifeOf(l), knifeOf(next))); else if (this.at === "nade") facts.push(blastDamage(NADES[next.nade], NADES[l.nade]), table(BOMB, NADES[l.nade], NADES[next.nade])); else facts.push(gunDamage(r, was), table(GUN, was, r));
+    if (this.at === "knife") facts.push(table(BLADE, knifeOf(l), knifeOf(next))); else if (this.at === "nade") facts.push(blastDamage(NADES[next.nade], NADES[l.nade]), table(BOMB, NADES[l.nade], NADES[next.nade])); else facts.push(gunDamage(r, was), table(GUN, was, r), bulletDrop(r, was));
     this.facts.replaceChildren(...facts.filter((x) => x !== null)); this.fill(next, was, r);
   }
   /** The places on the gun, each showing what's there. */
@@ -109,7 +110,7 @@ export class LoadoutScreen {
   private workshop() {
     const r = rifleOf(this.l), box = h("div", "workshop"), save = () => saveSettings(this.s), sliders = h("div", "sliders"), t = { ...STOCK, ...(this.s.tunes[r.id] ?? {}) };
     if (r.id !== "mosin") { const paints = h("div", "paints"); for (const p of PAINTS) { const b = button(this.game.paint(r) === p ? "on" : "", "", () => { this.s.paints[r.id] = p; save(); this.go("paint"); }); b.style.background = `#${p.toString(16).padStart(6, "0")}`; b.ariaLabel = `Paint ${p.toString(16)}`; paints.append(b); } box.append(paints); }
-    for (const k of TUNE_RANGE) sliders.append(slider(k.label, t[k.key], k.key === "drop" ? leastDrop(r) : k.min, k.max, 0.05, (v) => { this.s.tunes[r.id] = { ...STOCK, ...(this.s.tunes[r.id] ?? {}), [k.key]: v }; this.compare(); }, (v) => { const say = UNITS[k.key], on = (x: number) => say(tuned(fitted(r, this.l.parts), { ...(this.s.tunes[r.id] ?? {}), [k.key]: x })); return on(v) + (Math.abs(v - 1) < 0.001 ? "" : ` <s>${on(1)}</s>`); }, save));
+    for (const k of TUNE_RANGE) sliders.append(slider(k.label, t[k.key], k.key === "drop" ? leastDrop(r) : k.min, k.max, 0.05, (v) => { this.s.tunes[r.id] = { ...STOCK, ...(this.s.tunes[r.id] ?? {}), [k.key]: v }; this.compare(); }, (v) => { const say = UNITS[k.key], on = (x: number) => say(tuned(fitted(r, this.l.parts), { ...(this.s.tunes[r.id] ?? {}), [k.key]: x })); return on(v) + (Math.abs(v - 1) < 0.001 ? "" : ` <s>${on(1).replace(/ at .*/, "")}</s>`); }, save));
     box.append(sliders, button("link", "Back to stock", () => { delete this.s.tunes[r.id]; delete this.s.paints[r.id]; this.change(plain(r.id)); })); return box;
   }
   /** Shows a card on the right while you point at it. The gun itself waits a moment, so sweeping across doesn't swap nine of them. */
