@@ -12,8 +12,10 @@ test("quick kills chain into named multikills, slow ones don't", () => {
 });
 test("time spent reloading doesn't count against a streak", () => {
   const s = new Score(); kill(s, 0); expect(s.left(2)).toBeCloseTo(1 - 2 / MULTI_WINDOW); s.hold(3); expect(s.left(5)).toBeCloseTo(1 - 2 / MULTI_WINDOW); expect(kill(s, 7).multi?.name).toBe("Double kill");
+  // each kill is good for one reload, however many you do
+  for (let i = 0; i < 20; i++) s.hold(0.1, 1.5); expect(s.left(9)).toBeCloseTo(1 - 0.5 / MULTI_WINDOW); kill(s, 9); s.hold(1, 1.5); expect(s.left(10)).toBeCloseTo(1);
   // one that has already run out stays gone
-  expect(s.left(12)).toBe(0); s.hold(1); expect(kill(s, 13).multi).toBeNull();
+  expect(s.left(16)).toBe(0); s.hold(1); expect(kill(s, 17).multi).toBeNull();
 });
 test("dying ends the run", () => { const s = new Score(); kill(s, 0); kill(s, 1); s.died(); expect(kill(s, 1.5).multi).toBeNull(); expect(s.best).toBe(2); });
 test("every sniper rifle kills with one shot to the body, however it is tuned", () => {

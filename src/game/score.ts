@@ -11,17 +11,17 @@ export const MULTI_WINDOW = 4.5;
 /** The player's running tally: turns kills into named awards. */
 export class Score {
   points = 0; kills = 0; deaths = 0; heads = 0; shots = 0; hits = 0; best = 0; run = 0; longest = 0; bestMulti = 0; seconds = 0; /** times a chain got to three */ triples = 0; walls = 0; readonly guns: Record<string, { kills: number; heads: number }> = {};
-  private chain = 0; private lastKill = -99;
+  private chain = 0; private lastKill = -99; private held = 0;
   shot() { this.shots++; }
   /** One per shot, however many people it went through. Knives and grenades aren't shots. */
   hit(t: ShotTags) { if (!t.by && !t.bodies) this.hits++; }
   died() { this.deaths++; this.run = 0; this.chain = 0; }
-  /** Time that doesn't count against the chain. */
-  hold(dt: number) { this.lastKill += dt; }
+  /** Time that doesn't count against the chain. With a limit, that's all you get until your next kill. */
+  hold(dt: number, most = Infinity) { const n = Math.min(dt, most - this.held); if (n <= 0) return; this.lastKill += n; if (most < Infinity) this.held += n; }
   /** How much of the time to add to the chain is left, from 1 to 0. */
   left(now: number) { return this.chain ? Math.max(0, 1 - (now - this.lastKill) / MULTI_WINDOW) : 0; }
   kill(k: KillInfo, now: number): { awards: Award[]; multi: { level: number; name: string } | null; run: string | null } {
-    this.chain = now - this.lastKill < MULTI_WINDOW ? this.chain + 1 : 1; this.lastKill = now;
+    this.chain = now - this.lastKill < MULTI_WINDOW ? this.chain + 1 : 1; this.lastKill = now; this.held = 0;
     this.kills++; this.run++; this.best = Math.max(this.best, this.run); this.longest = Math.max(this.longest, k.distance); this.bestMulti = Math.max(this.bestMulti, this.chain);
     const g = (this.guns[k.weapon] ??= { kills: 0, heads: 0 }); g.kills++; if (k.zone === "head") g.heads++; if (this.chain === 3) this.triples++; if (k.tags.walls > 0) this.walls++;
     const a: Award[] = [], t = k.tags, add = (text: string, points: number, big = false) => a.push({ text, points, big });

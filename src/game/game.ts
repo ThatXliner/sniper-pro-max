@@ -420,8 +420,8 @@ export class Game {
   frame(raw: number) {
     if (!this.world) return;
     const real = Math.min(0.05, raw); this.now += real; shared.uTime.value += real;
-    // a reload, or a paused match, shouldn't cost you a streak
-    if (this.act.kind === "reload" || (this.phase === "paused" && !this.live)) this.score.hold(real);
+    // running dry shouldn't cost you a streak, but only once a kill, or you could reload forever to keep it. Topping up is your own choice
+    if (this.phase === "paused" && !this.live) this.score.hold(real); else if (this.act.kind === "reload" && !this.act.warm) this.score.hold(real, this.rifle.reload);
     if (raw > 0 && raw < 0.5) { this.frames.push(raw); if (this.frames.length > 240) this.frames.shift(); }
     this.cam.aspect = innerWidth / innerHeight;
     if (this.phase === "menu" || this.phase === "over" || (this.bench && this.phase === "paused")) this.menuFrame(real); else if (this.dismiss(), this.phase === "playing") this.playFrame(real); else if (this.live) this.squad.update(real);
