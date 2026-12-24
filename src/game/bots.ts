@@ -9,7 +9,7 @@ import { Haunts, type Haunt } from "./haunts";
 import { aimLob, fly } from "./lob";
 import type { Nav } from "./nav";
 import { eyed, HITBOX, Rig, type Zone } from "./rig";
-import { besides, crossing, hideaway, shoulder, type Sight } from "./tactics";
+import { crossing, shoulder, type Sight } from "./tactics";
 import { FRIGHT } from "./throws";
 
 const NAMES = [
@@ -23,18 +23,17 @@ type Brain =
   | { do: "hide"; post: Post; until: number }
   | { do: "peek"; post: Post; until: number; /** where to lean out to, and how low */ at: THREE.Vector3; low: number; /** steps out fast */ keen?: boolean; /** sliding out until then */ slide?: number }
   | { do: "bait"; post: Post; /** shows a shoulder here until `back` */ at: THREE.Vector3; back: number; /** then waits this long for a shot. Once one comes it's when to swing */ until: number; taken: boolean }
-  | { do: "blink"; /** steps out of the dark here, and when */ to: THREE.Vector3; at: number; /** where the camper is */ foe: THREE.Vector3 }
   | { do: "think" }
   | { do: "dead"; at: number };
 
-/** Things a bot does that you have to see or hear coming: pulls a pin, leaves cover in a slide or a jump, dashes, marks where it will teleport to, arrives. */
-export type Cue = "pin" | "slide" | "jump" | "dash" | "mark" | "blink";
+/** Things a bot does that you have to see or hear coming: pulls a pin, leaves cover in a slide or a jump. */
+export type Cue = "pin" | "slide" | "jump";
 export interface SquadHooks {
   shot(b: Bot, round: { origin: THREE.Vector3; dir: THREE.Vector3; speed: number; mult: number }): void;
   /** it has something else in its hands now */ arm(b: Bot): void;
   /** it let go of a grenade, and later that went off. `mult` is what it does in the middle */ nade(b: Bot, n: number, kind: NadeId, p: THREE.Vector3, v: THREE.Vector3): void; burst(b: Bot, n: number, kind: NadeId, at: THREE.Vector3, damage: number): void;
   /** its grenade caught an enemy bot */ hit(b: Bot, v: Bot, killed: boolean, at: THREE.Vector3): void;
-  /** `to` is where it ends up, `s` the seconds until it does */ cue(b: Bot, kind: Cue, at: THREE.Vector3, to?: THREE.Vector3, s?: number): void;
+  cue(b: Bot, kind: Cue, at: THREE.Vector3): void;
   glint(b: Bot): void;
   step(b: Bot): void;
   smoked(a: THREE.Vector3, b: THREE.Vector3): boolean;
@@ -50,7 +49,7 @@ export class Bot implements Actor {
   gunVel = new THREE.Vector3();
   /** what it carries, with the parts on, and how it works it */ held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; gun: Rifle = RIFLES[0]!; drill: Drill = drillOf(RIFLES[0]!.id); mag = 0; /** seconds until it's loaded again */ reload = 0;
   /** who last hurt it, and from where */ wound: { by: Actor; from: THREE.Vector3; weapon: string } | null = null; /** the last wound it did something about */ felt: Bot["wound"] = null; /** an enemy came into view and it hasn't decided what to do yet */ fresh = false; /** lost sight of someone and means to go after them */ chase = false; /** rounds that came close since it last moved on */ shy = 0; /** a place worth watching for a while */ mind: { at: THREE.Vector3; until: number } | null = null; /** a spot it was shot out of */ burnt: Post | null = null; /** where it last saw someone, and until when that matters */ lost: { at: THREE.Vector3; until: number } | null = null;
-  /** height off the ground in a jump, and how fast that's growing */ lift = 0; rise = 0; /** holding a frag with the pin out */ cook: { to: THREE.Vector3; who?: number; from: number; until: number } | null = null; /** about to dash away from here */ dodge: { from: THREE.Vector3; at: number } | null = null; /** when it last dashed, last tried a bait and last looked for somewhere to teleport */ dashed = -99; baited = -99; sought = -99;
+  /** height off the ground in a jump, and how fast that's growing */ lift = 0; rise = 0; /** holding a frag with the pin out */ cook: { to: THREE.Vector3; who?: number; from: number; until: number } | null = null; /** when it last tried a bait */ baited = -99;
   constructor(readonly id: number, readonly name: string, readonly team: 0 | 1, readonly rig: Rig) { rig.setVisible(false); }
   /** Puts something else in its hands. */
   wear(h: Held) { this.held = h; this.gun = fitted(weaponOf(h.id)!, h.parts); this.drill = drillOf(h.id); this.mag = this.gun.mag; this.reload = 0; }
@@ -105,10 +104,8 @@ export interface Cast {
 const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Seconds a frag burns after it leaves a bot's hand, and the least between two grenades from one side. */
 const FUSE = 3.6, NADE_GAP = 15;
-/** Metres a reload carries. Seconds a frag always lies there before it goes off, however long it was cooked, and a teleport marker stands before anyone comes out of it. */
-const EARSHOT = 17, LIE = 1.3, WARN = 1.2;
-/** Metres a dash and a teleport cover. Yours are about as good. */
-const DASH = 9.5, BLINK = 18;
+/** Metres a reload carries. Seconds a frag always lies there before it goes off, however long it was cooked. */
+const EARSHOT = 17, LIE = 1.3;
 /** How hard a jump starts and is pulled down, about as high as somebody's chest. */
 const HOP = 4.6, PULL = 14;
 
@@ -123,7 +120,7 @@ export class Squad implements Cast {
   private e = new THREE.Vector3(); private h = new THREE.Vector3(); private d = new THREE.Vector3();
   /** how much farther apart fights are here than on a map the size of a street, for scoped rifles and for the rest */ private reach: number; private near: number;
   /** what each side knows about where people keep killing it from */ readonly haunts: [Haunts, Haunts]; private rallied = [-99, -99]; private lobbed = [-99, -99]; private cans: { b: Bot; n: number; kind: NadeId; pos: THREE.Vector3; vel: THREE.Vector3; t: number; down: boolean; to: THREE.Vector3; /** who it was meant for */ who?: number }[] = []; private thrown = 0;
-  /** the last each side saw or heard of every enemy */ private sights = [new Map<number, Sight>(), new Map<number, Sight>()] as const; private blinked = [-99, -99]; /** one of each side firing at a corner while another goes round it */ private duo: [Duo | null, Duo | null] = [null, null];
+  /** the last each side saw or heard of every enemy */ private sights = [new Map<number, Sight>(), new Map<number, Sight>()] as const; /** one of each side firing at a corner while another goes round it */ private duo: [Duo | null, Duo | null] = [null, null];
   constructor(private def: MapDef, private world: Collision, private nav: Nav, private skill: BotSkill, /** never empty while this runs */ private people: () => Person[], private bullets: Bullets, private hooks: SquadHooks, private makeRig: (team: 0 | 1) => Rig, sizes: [number, number], /** true when people play on both sides, so neither side's bots go easy */ private even = false) {
     this.reach = def.wide?.reach ?? 1; this.near = Math.sqrt(this.reach); this.haunts = [new Haunts(skill.camp), new Haunts(skill.camp)];
     for (let i = 0; i < sizes[1]; i++) this.add(1); for (let i = 0; i < sizes[0]; i++) this.add(0);
@@ -156,7 +153,7 @@ export class Squad implements Cast {
     }
     const n = this.nav.nearest(best); if (n < 0) return;
     b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.life++; b.heat = 0; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.charge = 0; b.flinch = 0; b.blind = -9; b.flee = null;
-    b.wound = b.felt = b.mind = b.burnt = b.lost = null; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.lift = b.rise = 0; b.cook = b.dodge = null;
+    b.wound = b.felt = b.mind = b.burnt = b.lost = null; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.lift = b.rise = 0; b.cook = null;
     const was = b.held; b.wear(choose({ snipers: this.bots.filter((o) => o !== b && o.alive && o.team === b.team && scoped(o.held)).length, most: this.def.wide?.snipers, last: b.life > 1 ? was : null, push: !!this.hot(b) && Math.random() < 0.5 })); if (b.held !== was || b.life === 1) this.hooks.arm(b);
     b.yaw = b.team === 1 ? Math.PI : 0; b.pitch = 0; b.brain = { do: "think" }; b.rig.setVisible(true);
   }
@@ -253,7 +250,6 @@ export class Squad implements Cast {
       const along = c.dot(dir); if (along <= 2) continue; const off = c.addScaledVector(dir, -along).length(), br = b.brain; if (off < 1.1) this.spook(b); if (!craft) continue;
       // it fell for the shoulder, and has a bolt to work before the next one
       if (br.do === "bait" && !br.taken && off < 2.6 && cycle > 0.4) { br.taken = true; br.until = this.now + craft.quickest; }
-      if (craft.dash && off < 1.6 && b.brain.do !== "blink" && b.brain.do !== "bait" && this.now - b.dashed > craft.dash) b.dodge ??= { from: from.clone().setY(who.pos.y), at: this.now + craft.quickest };
     }
     if (near && craft) {
       this.sights[who.team ? 0 : 1].set(who.id, { at: from.clone().setY(who.pos.y), going: new THREE.Vector3(), t: this.now });
@@ -269,7 +265,7 @@ export class Squad implements Cast {
     for (const b of near.filter((b) => !b.seen && b.hp > 35 && this.free(b)).sort((p, q) => p.pos.distanceTo(who.pos) - q.pos.distanceTo(who.pos)).slice(0, 2)) if (Math.random() < c.punish) { b.lost = { at: who.pos.clone(), until: this.now + 6 }; this.push(b, who.pos); }
   }
   /** Able to drop what it's doing. */
-  private free(b: Bot) { return b.alive && b.reload <= 0 && !b.cook && !b.flee && this.now > b.blind && b.brain.do !== "blink"; }
+  private free(b: Bot) { return b.alive && b.reload <= 0 && !b.cook && !b.flee && this.now > b.blind; }
   /** Runs at where someone was seen or heard. `keep` makes some ground cost more, for going round. */
   private push(b: Bot, at: THREE.Vector3, keep: (x: number, z: number) => number = this.ways(b)) {
     const path = this.nav.path(b.pos, at, keep); this.pathBudget--; if (!path?.length || path.at(-1)!.distanceTo(at) > 4 || path.reduce((L, p, i) => L + p.distanceTo(path[i - 1] ?? b.pos), 0) > 45 * this.near) return false;
@@ -299,7 +295,7 @@ export class Squad implements Cast {
     for (const team of [0, 1] as const) {
       if (this.now - this.lobbed[team]! < (this.skill.craft?.gap ?? NADE_GAP)) continue; const b = this.bots[Math.floor(Math.random() * this.bots.length)]; if (!b?.alive || b.team !== team || b.target || b.reload > 0 || this.now < b.blind) continue;
       if (!this.skill.craft) { const t = this.eject(b); if (t) this.lob(b, t); continue; }
-      if (b.flee || b.cook || b.lift || b.brain.do === "bait" || b.brain.do === "blink") continue;
+      if (b.flee || b.cook || b.lift || b.brain.do === "bait") continue;
       // smoke before stepping into a street, then whoever has dug in, then whoever just ducked
       if (this.cross(b)) continue; const t = this.eject(b); if (t && this.sole(team, t) && this.ready(b, t)) continue; const f = this.flush(b); if (f) this.ready(b, f);
     }
@@ -402,7 +398,7 @@ export class Squad implements Cast {
     if (w && w !== b.felt) {
       b.felt = w; if (!b.target) { b.mind = { at: w.from, until: this.now + 2.5 }; b.nextLook = 0; }
       if (clever && (b.brain.do === "peek" || b.brain.do === "bait")) { b.brain = { do: "hide", post: b.brain.post, until: this.now + 0.7 + Math.random() }; return; }
-      if (clever && b.brain.do !== "hide" && b.brain.do !== "blink" && !(b.brain.do === "travel" && b.brain.bolt) && this.bolt(b, w.from)) return;
+      if (clever && b.brain.do !== "hide" && !(b.brain.do === "travel" && b.brain.bolt) && this.bolt(b, w.from)) return;
     }
     if (!b.fresh || !b.seen || !b.target || b.react > 0.12) return; b.fresh = false;
     // caught out in the open: dodge and shoot, or get behind something
@@ -439,27 +435,10 @@ export class Squad implements Cast {
     const c = this.skill.craft; if (!c || this.now - b.baited < 7 || Math.random() >= c.bait) return false; const foe = this.people().filter((p) => p.alive && p.team !== b.team).map((p) => this.sights[b.team].get(p.id)).find((s) => s && this.now - s.t < 7); if (!foe) return false;
     const at = shoulder(this.world, foe.at, new THREE.Vector3(...post.cover), new THREE.Vector3(...post.peek)); if (!at) return false; b.baited = this.now; b.brain = { do: "bait", post, at, back: this.now + 0.4 + at.distanceTo(b.pos) / 3.6, until: this.now + 1.7, taken: false }; b.mind = { at: foe.at, until: this.now + 4 }; return true;
   }
-  /** A round just missed it, so it's behind something before the next one. */
-  private dash(b: Bot, from: THREE.Vector3) {
-    if (!this.world.clear(from.clone().setY(from.y + 1.6), b.chest(this.h))) return;
-    const own = "post" in b.brain && b.brain.do !== "travel" ? b.brain.post : null, at = (p: Post) => new THREE.Vector3(...p.cover), posts = [...(own ? [own] : []), ...this.def.posts.filter((p) => !this.taken.has(p) && p !== b.burnt && at(p).distanceTo(b.pos) < DASH).sort((p, q) => at(p).distanceTo(b.pos) - at(q).distanceTo(b.pos))];
-    const was = b.pos.clone(), to = hideaway(this.world, this.nav, was, from, posts.map(at), DASH); if (!to || to.distanceTo(was) < 0.7) return; const post = posts.find((p) => at(p).equals(to));
-    b.pos.copy(to); b.lift = b.rise = 0; b.vel.set(0, 0, 0); b.dashed = this.now; b.nextShot = Math.max(b.nextShot, 0.4); b.charge = Math.min(b.charge, 0); this.release(b); if (post) this.taken.set(post, b); b.brain = post ? { do: "hide", post, until: this.now + 0.5 + Math.random() } : { do: "think" }; this.hooks.cue(b, "dash", was, to.clone());
-  }
-  /** Marks a spot beside a camper it was on its way to, then steps out of it. */
-  private blink(b: Bot, h: Haunt) {
-    b.sought = this.now; const to = besides(this.world, this.nav, b.pos, h, BLINK * this.near, this.hooks.smoked); if (!to) return;
-    this.blinked[b.team] = this.now; b.brain = { do: "blink", to, at: this.now + WARN, foe: h.at.clone() }; this.hooks.cue(b, "mark", b.pos.clone(), to.clone(), WARN);
-  }
-
   private act(b: Bot, dt: number) {
-    const craft = this.craft(b.team); if (b.dodge && this.now >= b.dodge.at) { const from = b.dodge.from; b.dodge = null; if (!b.flee && b.brain.do !== "blink" && this.now > b.blind) this.dash(b, from); }
-    if (b.chase && !b.target && b.brain.do !== "think" && b.brain.do !== "bait" && b.brain.do !== "blink" && b.reload <= 0 && this.pathBudget > 0 && !(b.brain.do === "travel" && b.brain.bolt)) this.hunt(b);
+    if (b.chase && !b.target && b.brain.do !== "think" && b.brain.do !== "bait" && b.reload <= 0 && this.pathBudget > 0 && !(b.brain.do === "travel" && b.brain.bolt)) this.hunt(b);
     const br = b.brain, after = br.do === "travel" && br.after !== undefined ? this.haunts[b.team].of(br.after) : undefined, want = new THREE.Vector3(); let speed = 0, crouch = 0;
-    if (craft?.teleport && after && !b.seen && this.now - this.blinked[b.team]! > craft.teleport && this.now - b.sought > 0.5 && this.now > b.blind && !b.flee && !b.cook) { this.blink(b, after); if (b.brain !== br) return; }
-    if (br.do === "blink") {
-      if (this.now >= br.at) { const was = b.pos.clone(); b.pos.copy(br.to); b.vel.set(0, 0, 0); b.target = null; b.seen = false; b.nextLook = 0; b.nextShot = Math.max(b.nextShot, 0.4); b.yaw = Math.atan2(-(br.foe.x - br.to.x), -(br.foe.z - br.to.z)); b.lost = { at: br.foe, until: this.now + 6 }; this.hooks.cue(b, "blink", was, br.to.clone()); if (!this.push(b, br.foe)) b.brain = { do: "think" }; return; }
-    } else if (br.do === "bait") {
+    if (br.do === "bait") {
       const g = br.taken || this.now > br.back ? this.d.set(...br.post.cover) : br.at; want.subVectors(g, b.pos).setY(0); const L = want.length(); if (L > 0.12) { want.divideScalar(L); speed = 3.6; }
       if (this.now > br.until) { if (br.taken) this.out(b, br.post, true); else b.brain = { do: "hide", post: br.post, until: this.now + 0.2 + Math.random() * 0.6 }; }
     }
@@ -510,7 +489,7 @@ export class Squad implements Cast {
 
   private shoot(b: Bot, dt: number) {
     const t = b.target, sp = Math.hypot(b.vel.x, b.vel.z); let ty: number, tp = 0; b.react -= dt; b.nextShot -= dt;
-    const { gun, drill } = b, marks = drill.charge > 0, pins = this.pins(b), busy = !!b.cook || (b.lift > 0 && b.rise > 0) || b.brain.do === "bait" || b.brain.do === "blink";
+    const { gun, drill } = b, marks = drill.charge > 0, pins = this.pins(b), busy = !!b.cook || (b.lift > 0 && b.rise > 0) || b.brain.do === "bait";
     if (b.reload > 0) { b.reload -= dt; if (b.reload <= 0) b.mag = gun.mag; } else if (b.mag <= 0 || (!t && b.mag < gun.mag * 0.4 && this.now - b.lastSeen > 2)) { b.reload = gun.reload; b.burst = 0; b.charge = 0; }
     if (t && (b.seen || this.now - b.lastSeen < (pins ? 2.5 : 0.8))) {
       const decoy = t.human ? (t as Person).decoy : null, c = decoy ? this.h.copy(decoy.pos).setY(decoy.pos.y + 1.2) : b.seen || !b.lost ? t.chest(this.h) : /* out of sight: the corner they went behind, not where they are now */ this.h.copy(b.lost.at).setY(b.lost.at.y + 1.2), from = b.rig.j.chest;

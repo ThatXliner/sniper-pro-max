@@ -18,7 +18,7 @@ Use Chrome or another browser with WebGL 2.
 | How long you wait after dying | `src/game/respawn.ts` |
 | Movement feel | `src/game/player.ts`. `bun tools/hop.ts` prints the speed through a sprint, jump, slide, sprint chain. `bun tools/snags.ts rooftops` lists the places where a runner gets caught on something they could step round |
 | Bot behaviour | `src/game/bots.ts` |
-| Where clever bots lean, smoke, dash and teleport to | `src/game/tactics.ts` |
+| Where clever bots lean and smoke | `src/game/tactics.ts` |
 | Which guns bots pick, how they work them, how hard they hit | `src/game/arsenal.ts` |
 | How bots learn you're camping | `src/game/haunts.ts` |
 | What a potato, a paintball and a firework do where they land | `src/game/throws.ts` for the rules, `src/game/mess.ts` for how it looks |
@@ -86,4 +86,4 @@ bun run bake souk --rays 48 --step 1    # draft, about 30 seconds
 
 `bun tools/match.ts roam normal` plays a three-minute match in headless Chrome and prints how it went: kills, deaths, damage taken, how often enemies came near or aimed at you, and frame rate. Use `camp` instead of `roam` to sit on one spot. Run it before and after you change the bots. For numbers that don't jump around, `bun tools/bots.ts 12` plays 12 minutes on every map at every difficulty without a browser. Put `SEED=1` in front to play the same matches again.
 
-The top two levels, Sweaty and Sweaty Pro Max, are hard because of what the bots do, not how fast they aim. Everything only they do is under `craft` in the `DIFFICULTY` table, and a level without `craft` does none of it. They never fire sooner than `craft.quickest` after seeing you, and only act on what their side has seen or heard. In solo your own side only gets the grenades, or it would win the match for you. Anything that would feel unfair if you missed it, such as a teleport or a dash, goes through the `cue` hook, which live games send to everyone.
+The top two levels, Sweaty and Sweaty Pro Max, are hard because of what the bots do, not how fast they aim. Everything only they do is under `craft` in the `DIFFICULTY` table, and a level without `craft` does none of it. No bot ever uses a character's power: those are only for people. They never fire sooner than `craft.quickest` after seeing you, and only act on what their side has seen or heard. In solo your own side only gets the grenades, or it would win the match for you. Anything that would feel unfair if you missed it, such as a pin being pulled, goes through the `cue` hook, which live games send to everyone.

@@ -37,7 +37,7 @@ export type Down =
   /** `damage` is what a bot's does in the middle; people work out their own */
   | { t: "burst"; id: number; n: number; kind: NadeId; p: V; cooked: number; damage?: number }
   /** a bot is up to something you should see or hear coming. `to` is where it ends up, `s` the seconds until it does */
-  | { t: "cue"; id: number; kind: Cue; p: V; to?: V; s?: number }
+  | { t: "cue"; id: number; kind: Cue; p: V }
   /** what somebody threw has landed. `on` is who it landed on, 0 for a wall, and `lit` is who sparkles now */
   | { t: "splat"; id: number; w: string; p: V; n: V; on: number; lit: number[] }
   /** the server gave up waiting for you and took you off the field */

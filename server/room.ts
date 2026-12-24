@@ -52,7 +52,7 @@ export class Room {
       nade: (b, n, kind, p, v) => this.tell({ t: "nade", id: b.id, n, kind, p: flat(p), v: flat(v) }),
       burst: (b, n, kind, at, damage) => { this.tell({ t: "burst", id: b.id, n, kind, p: flat(at), cooked: 0, damage }); if (kind === "smoke") this.smoke.add(at); },
       hit: (b, v, killed, at) => { if (killed) this.kill(b, v, NADES.frag.name, false, at, new THREE.Vector3().subVectors(at, b.pos).normalize()); },
-      cue: (b, kind, at, to, s) => this.tell({ t: "cue", id: b.id, kind, p: flat(at), ...(to ? { to: flat(to) } : {}), ...(s ? { s } : {}) }),
+      cue: (b, kind, at) => this.tell({ t: "cue", id: b.id, kind, p: flat(at) }),
       glint() {}, step() {}, smoked: (a, b) => this.smoke.blocks(a, b),
     }, () => new Bones(soldier), [this.rules.seats, this.rules.seats], true);
   }
