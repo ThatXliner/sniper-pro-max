@@ -1,5 +1,6 @@
 import { loadSettings } from "./game/config";
 import { Game } from "./game/game";
+import { Stats } from "./net/stats";
 import { Menu } from "./ui/menu";
 import { MAPS } from "./world/build";
 
@@ -9,7 +10,10 @@ const game = new Game(document.querySelector("#view")!, settings);
 game.audio.setVolume(settings.volume, settings.music);
 const menu = new Menu(game, settings);
 ui.append(game.hud.root, menu.root);
-game.onPhase = (p, r) => menu.show(p, r);
+const stats = new Stats(settings, () => game.score);
+game.onPhase = (p, r) => { menu.show(p, r); stats.phase(p); };
+// most people leave by closing the tab
+addEventListener("pagehide", () => stats.end());
 
 try {
   await game.load(settings.map);

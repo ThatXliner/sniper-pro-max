@@ -24,6 +24,7 @@ Use Chrome or another browser with WebGL 2.
 | Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures |
 | Loadout screen | `src/ui/loadout.ts`, with the recoil sketch in `src/ui/recoil.ts` beside the stats |
 | The gun in pictures on the menu | `src/ui/glance.ts` |
+| What gets counted in Umami (analytics.bryanhu.com) | `src/net/stats.ts`, tag in `index.html` |
 | Characters, one power each | `src/game/characters.ts` for the numbers, `src/game/gadgets.ts` for what they do |
 | Keys and their defaults | `src/engine/keys.ts` |
 | How guns kick | `src/game/recoil.ts`, shared by the match and the shooting range in `src/game/range.ts` |
