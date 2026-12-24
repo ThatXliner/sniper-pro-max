@@ -121,9 +121,9 @@ export interface BotSkill {
   /** damage in the middle of their frags; 0 and they only throw smoke */ frag: number; /** how often they do the clever thing: duck, move on, look where a shot came from */ wits: number;
 }
 export const DIFFICULTY: Record<Difficulty, BotSkill & { blurb: string }> = {
-  chill: { react: 0.95, aim: 4.6, settle: 2.8, bullet: 75, damage: 9, assist: 0.075, peek: 1.5, enemies: 8, camp: 6, push: 1, rally: 9, frag: 0, wits: 0.3, blurb: "Slow bullets, forgiving heads." },
-  normal: { react: 0.62, aim: 3.3, settle: 1.9, bullet: 100, damage: 13, assist: 0.04, peek: 1.15, enemies: 8, camp: 4, push: 2, rally: 6, frag: 55, wits: 0.6, blurb: "They shoot back. Keep moving." },
-  sharp: { react: 0.38, aim: 2.2, settle: 1.1, bullet: 135, damage: 18, assist: 0.012, peek: 0.85, enemies: 9, camp: 3, push: 2, rally: 3.5, frag: 75, wits: 0.9, blurb: "Stand still and you're done." },
+  chill: { react: 0.85, aim: 4.2, settle: 2.4, bullet: 80, damage: 10, assist: 0.075, peek: 1.5, enemies: 8, camp: 6, push: 1, rally: 9, frag: 0, wits: 0.45, blurb: "Slow bullets, forgiving heads." },
+  normal: { react: 0.42, aim: 2.7, settle: 1.1, bullet: 130, damage: 14, assist: 0.04, peek: 1.15, enemies: 9, camp: 4, push: 2, rally: 6, frag: 55, wits: 0.8, blurb: "They shoot back. Keep moving." },
+  sharp: { react: 0.26, aim: 1.9, settle: 0.7, bullet: 170, damage: 19, assist: 0.012, peek: 0.85, enemies: 9, camp: 3, push: 3, rally: 3.5, frag: 75, wits: 0.97, blurb: "Stand still and you're done." },
 };
 export type Mode = "skirmish" | "endless" | "live";
 
