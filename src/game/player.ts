@@ -366,16 +366,6 @@ export class Player {
     for (let d = far; d > 1.2; d -= 0.4) { const at = eye.clone().addScaledVector(look, d), to = fits(floor(at, range)); if (!to) continue; const path: THREE.Vector3[] = []; for (let y = at.y; y > to.y + 1.5; y -= 0.5) path.push(new THREE.Vector3(to.x, y, to.z)); return { to, path }; }
     return null;
   }
-  /** Where a dash the way you're looking ends: level, over steps, and stopped by walls. */
-  along(range: number): Route | null {
-    const d = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), n = 40, probe = this.pos.clone(), t = newContact(), path: THREE.Vector3[] = []; let to: THREE.Vector3 | null = null; probe.y += 0.15;
-    for (let i = 0; i < n; i++) { const next = probe.clone().addScaledVector(d, range / n); this.world.capsule(next, R, LOW, t); if (t.wall && next.distanceTo(probe) < (range / n) * 0.4) break; probe.copy(next); to = probe.clone(); path.push(to); }
-    return to && to.distanceTo(this.pos) > 0.8 ? { to, path } : null;
-  }
-  /** Is there in an instant, carrying your speed the new way. Returns the spot left behind. */
-  dashTo(to: THREE.Vector3): THREE.Vector3 {
-    const from = this.pos.clone(), d = to.clone().sub(from).setY(0).normalize(), s = Math.max(this.speed, 7); this.pos.copy(to); this.vel.set(d.x * s, Math.max(this.vel.y, 1), d.z * s); this.move = { at: "air", since: 0.2, dived: false }; this.onEvent("blink", 1); return from;
-  }
   /** Gives at the knees, as though you'd dropped into place. Only the picture feels it. */
   buckle(push: number) { this.dipV += push; }
   /** Leaves here and arrives there, at rest. Returns the spot left behind. */

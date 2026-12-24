@@ -215,9 +215,9 @@ if not ONLY or "amb_dunes".startswith(ONLY):
     raw("amb_dunes", rms(bed("dunes", 28, .5, 1500, 4, 34), -27) + loop(rms(hiss, -42) + rms(howl, -41), 28), -30, 80)
 raw("music_dunes", fade(load(SRC + "music/Finding the Balance.mp3"), .02, 2), -20, 96); meta.setdefault("amb_dunes", "kept")
 # stepping through the dark, all of it recordings at the speed they were made: a breath drawn in, a coat going past your ears, then your weight coming down and rolling away
-def freesound(n, group, user):
-    path = f"{SRC}shade/{n}.mp3"
-    if not os.path.exists(path): os.makedirs(f"{SRC}shade", exist_ok=True); subprocess.run(["curl", "-sfA", "game-asset-fetch/1.0", "-o", path, f"https://cdn.freesound.org/previews/{group}/{n}_{user}-hq.mp3"], check=True)
+def freesound(n, group, user, into="shade"):
+    path = f"{SRC}{into}/{n}.mp3"
+    if not os.path.exists(path): os.makedirs(f"{SRC}{into}", exist_ok=True); subprocess.run(["curl", "-sfA", "game-asset-fetch/1.0", "-o", path, f"https://cdn.freesound.org/previews/{group}/{n}_{user}-hq.mp3"], check=True)
     return load(path)
 gasp, blow, gale, coat, flap, thud, drum = (freesound(*q) for q in ((547906, 547, 4920550), (346237, 346, 5150944), (569109, 569, 10612333), (391448, 391, 7280678), (244982, 244, 3008343), (434876, 434, 1358210), (149966, 149, 2514850)))
 env = lambda x, *at: x * np.interp(np.arange(len(x)) / SR, *zip(*at))[:, None]
@@ -304,4 +304,11 @@ park, sparks = head(pk(flt(Q(328864, 3.1, 1.6), 45))), pk(flt(Q(238955, 2.95, .9
 out("firework_burst", wet(mix(2, (park, 0, 1), (short(sub(140, 48, .5, .1), .12), 0, .55), (sparks * lvl(.95, [0, .15, .6, .95], [0, 1, .8, 0]), .3, .4)), STREET, .2), -8, 128, o=.3)
 glass = pk(flt(Q(448334, .06, .12), 500)); out("rocket_in", wet(mix(.45, (T(.2, .2) * lvl(.2, [0, .12, .2], [0, .5, 0]), 0, .35), (short(pitch(glass, .55), .05), .19, .9), (pitch(knock, 1.1), .19, .3)), room, .14), -18.5, 80)
 out("lighter", mix(.7, (pk(flt(Q(423777, .09, .14), 500)), 0, 1), (flare * lvl(len(flare) / SR, [0, .05, .3, .5, .6], [0, .7, .5, 0, 0]), .12, .5)), -19, 80)
+# Shift's wall is ice, all of it recordings at the speed they were made: cracked by hand as it comes up, struck with a stone and with more ice, and icicles knocked off a rock face when it goes
+ICE = lambda n, user: freesound(n, n // 1000, user, "ice")
+cracked, creak, stone, puddle, chunk, broke, icicles = (ICE(*q) for q in ((342546, 3562222), (169897, 27124), (591152, 11076342), (557110, 3921235), (668786, 2397507), (719973, 14083205), (677718, 1934171)))
+out("wall_rise", mix(1.45, (pk(S(cracked, 3.95, 1.35)), 0, .9), (env(flt(pk(S(creak, 1.7, 1.2)), 120), (0, 0), (.15, 1), (.8, .7), (1.2, 0)), .02, .5)), -15, o=.25)
+for i, x in enumerate((stone, S(puddle, .04, .5), chunk)): out(f"hit_ice{i + 1}", pk(flt(x, 90)), -19, 80, o=.08)
+out("wall_break", mix(1.5, (pk(broke), 0, .9), (pk(S(icicles, 2.28, 1.1)), .03, .6), (pk(S(icicles, 5.0, .9)), .35, .35)), -12, o=.4)
+out("wall_melt", mix(1.3, (pk(S(icicles, 7.42, 1.3)), 0, .8), (flt(pk(S(creak, 9.3, 1.2)), 200), .05, .3)), -21, 96, o=.5)
 json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]

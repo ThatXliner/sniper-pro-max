@@ -38,6 +38,12 @@ Skip's teleport is cut and mixed from these, all CC0:
 - [Shirt Whoosh 1](https://freesound.org/people/saturdaysoundguy/sounds/391448/) by saturdaysoundguy, and [Short Wind/Air Woosh](https://freesound.org/people/NIKOKnecht/sounds/569109/) by NIKOKnecht: the rush through
 - [Thuds](https://freesound.org/people/Nic3_one/sounds/434876/) by Nic3_one, [Muffled Distant Explosion](https://freesound.org/people/NenadSimic/sounds/149966/) by NenadSimic, and [Wing Flap (Flag Flapping) 5a](https://freesound.org/people/ani_music/sounds/244982/) by ani_music: the landing
 
+Shift's wall is cut and mixed from these, all CC0 and all at the speed they were recorded:
+
+- [Ice cracking](https://freesound.org/people/timbreknight/sounds/342546/) by timbreknight, and [ice_cracking_01](https://freesound.org/people/Mooe/sounds/169897/) by Mooe: the wall coming up, and its creak as it melts
+- [rock hitting icy lake](https://freesound.org/people/ultraaxvii/sounds/591152/) by ultraaxvii, [Ice Piece Drop On Frozen Puddle](https://freesound.org/people/jakubp.jp/sounds/557110/) by jakubp.jp, and [ice break on ice](https://freesound.org/people/itinerantmonk108/sounds/668786/) by itinerantmonk108: bullets hitting it
+- [ICEBrk_Break04](https://freesound.org/people/InMotionAudio/sounds/719973/) by InMotionAudio, and [Breaking icicles 4](https://freesound.org/people/AugustSandberg/sounds/677718/) by AugustSandberg: a part shot down, and the wall going when its time is up
+
 ## How bodies move
 The strides are recordings of real people, retimed, evened out and cut down to the few numbers a body needs (`tools/motion.ts`):
 

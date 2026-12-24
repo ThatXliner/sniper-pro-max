@@ -41,7 +41,6 @@ test("leaving a match on the way clears it at once", () => { mark(); g.go(p); st
 test("changing who you are on the way stops the trip and keeps the charge spent", () => { mark(); g.go(p); step(0.3); g.become("rush"); g.rest(); step(CUT + 0.05); expect(g.trip).toBeNull(); expect(p.pos.length()).toBeLessThan(0.01); g.become("blink"); expect(g.tool.n).toBe(1); });
 test("backing out before you go costs nothing", () => { mark(); g.useTool(p); step(0.1); expect(g.tool.n).toBe(2); expect(g.trip).toBeNull(); expect(seen()).toBe(0); });
 test("the last of the smoke goes by itself", () => { mark(); g.go(p); step(FADE + 0.1); expect(seen()).toBeGreaterThan(0); step(END); expect(seen()).toBe(0); });
-test("a short dash still leaves nothing on the lens", () => { g.become("shift"); mark(); g.go(p); expect(said.at(-1)).toBe("dash"); expect(g.trip).toBeNull(); step(0.1); expect(seen()).toBe(0); });
 
 // ---- somebody else's
 test("somebody else's trip waits in the dark until they turn up", () => {
