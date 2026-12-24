@@ -7,7 +7,7 @@ const HOLD = 8, COOL = 9;
 export interface Haunt { /** where the killing is done from */ at: THREE.Vector3; /** which way you've been looking, flat, from where your kills fell */ watch: THREE.Vector3; kills: number; /** seconds since anyone saw or heard you there */ quiet: number }
 
 /**
- * What one side's bots know about where each person keeps killing them from.
+ * What one side's bots know about where each enemy keeps killing them from.
  * It holds only what they could have noticed: a teammate dying, a shot heard, a glimpse. Where you really are never reaches it.
  */
 export class Haunts {

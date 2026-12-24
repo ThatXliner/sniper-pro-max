@@ -3,6 +3,7 @@ import type { Collision } from "../engine/world";
 import type { Pipeline } from "../engine/pipeline";
 import { step } from "./lob";
 import { LAYER, lit } from "../engine/lighting";
+import type { Actor } from "./actor";
 import type { Fx } from "./fx";
 import type { Player, Route } from "./player";
 import { characterOf } from "./characters";
@@ -43,11 +44,20 @@ export class Gadgets {
     this.rope.frustumCulled = this.claw.frustumCulled = false; this.rope.visible = this.claw.visible = false; this.group.add(this.rope, this.claw);
     this.pockets = Object.fromEntries(Object.values(NADES).map((n) => [n.id, new Pocket(n.carry, n.refill)])) as Record<NadeId, Pocket>;
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: AMBER }), ARC); this.dots.frustumCulled = false; this.dots.count = 0; this.group.add(this.dots);
-    this.glow = new THREE.Color(who.visor).multiplyScalar(1.7);
-    const glow = new THREE.MeshBasicMaterial({ color: this.glow, side: THREE.DoubleSide }), ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.024, 6, 48).rotateX(Math.PI / 2), glow), post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.7, 5).translate(0, 0.85, 0), glow);
-    this.dial = new THREE.Mesh(new THREE.CircleGeometry(0.4, 3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(who.visor).multiplyScalar(0.8), wireframe: true })); this.spot.add(ring, post, this.dial); this.spot.visible = false; this.group.add(this.spot);
+    this.glow = new THREE.Color(who.visor).multiplyScalar(1.7); this.dial = this.beacon(this.spot, who.visor); this.spot.visible = false; this.group.add(this.spot);
     this.smoke = new Smoke(world, pipe.smoke);
   }
+  /** A ring, a post and a turning dial, where somebody is about to step out. */
+  private beacon(g: THREE.Group, hex: number, wide = 1, tall = 1.7) {
+    const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(1.7), side: THREE.DoubleSide }), ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.024 * wide, 6, 48).rotateX(Math.PI / 2), glow), post = new THREE.Mesh(new THREE.CylinderGeometry(0.012 * wide, 0.012 * wide, tall, 5).translate(0, tall / 2, 0), glow);
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(0.4, 3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(0.8), wireframe: true })); g.add(ring, post, dial); return dial;
+  }
+  private omens: { who: Actor; g: THREE.Group; dial: THREE.Mesh; t: number; s: number; hex: number }[] = [];
+  /** Somebody else is about to step out here, in `s` seconds. It goes if they die first. */
+  omen(who: Actor, to: THREE.Vector3, s: number, hex: number) { const g = new THREE.Group(), dial = this.beacon(g, hex, 3, 2.8); g.position.copy(to).setY(to.y + 0.03); this.group.add(g); this.omens.push({ who, g, dial, t: 0, s, hex }); }
+  /** Somebody else dashed from one place to the other, or stepped through the dark. */
+  streak(from: THREE.Vector3, to: THREE.Vector3, hex: number) { for (let i = 0; i <= 5; i++) this.wisps(from.clone().lerp(to, i / 5), 6, 0.4, true, hex); }
+  arrive(from: THREE.Vector3, to: THREE.Vector3, hex: number) { this.wisps(from, 14, 2.2, true, hex); this.wisps(to, 26, 2.2, true, hex); }
   /** Pull the pin. The fuse is running from here on. */
   pull(kind: NadeId, p: Player) { if (this.busy) return false; if (!this.pockets[kind].use()) { this.onEvent("empty", p.pos); return false; } this.cooking = { kind, t: 0 }; this.onEvent("pin", p.pos); return true; }
   private aim(p: Player) { const d = p.dir(); return { pos: p.eyePos().addScaledVector(d, 0.35).add(new THREE.Vector3(-Math.cos(p.yaw) * 0.2, -0.08, Math.sin(p.yaw) * 0.2)), vel: d.multiplyScalar(20).add(new THREE.Vector3(0, 3.4, 0)).addScaledVector(p.vel, 0.6) }; }
@@ -74,9 +84,9 @@ export class Gadgets {
     m.going = true; m.t = 0; this.onEvent("fade", p.pos);
   }
   /** Dark wisps, where somebody comes apart or together. Sparks only where you won't have your face in them. */
-  private wisps(at: THREE.Vector3, n: number, rise: number, sparks = false) {
+  private wisps(at: THREE.Vector3, n: number, rise: number, sparks = false, hex = characterOf(this.kind).visor) {
     const near = (w: number) => at.clone().add(new THREE.Vector3((Math.random() - 0.5) * w, Math.random() * 1.8, (Math.random() - 0.5) * w)), up = () => new THREE.Vector3((Math.random() - 0.5) * 0.8, rise * Math.random(), (Math.random() - 0.5) * 0.8);
-    for (let i = 0; i < n; i++) { this.fx.emit({ pos: near(0.6), vel: up(), color: 0x10131f, life: 0.35 + Math.random() * 0.5, size: 0.16, grow: 0.7, alpha: 0.5, drag: 2.5 }); if (sparks && i % 3 === 0) this.fx.emit({ pos: near(0.8), vel: up(), color: characterOf(this.kind).visor, life: 0.25 + Math.random() * 0.4, size: 0.035, glow: 4, drag: 2 }); }
+    for (let i = 0; i < n; i++) { this.fx.emit({ pos: near(0.6), vel: up(), color: 0x10131f, life: 0.35 + Math.random() * 0.5, size: 0.16, grow: 0.7, alpha: 0.5, drag: 2.5 }); if (sparks && i % 3 === 0) this.fx.emit({ pos: near(0.8), vel: up(), color: hex, life: 0.25 + Math.random() * 0.4, size: 0.035, glow: 4, drag: 2 }); }
   }
   private stepping(dt: number, p: Player) {
     const m = this.mark; this.spot.visible = !!m?.way; if (!m) return; m.t += dt;
@@ -110,6 +120,7 @@ export class Gadgets {
     for (const k of Object.values(this.pockets)) k.tick(dt); this.running = Math.max(0, this.running - dt); if (p.move.at !== "hook" && !this.running) this.tool.tick(dt);
     if (this.cooking) { this.cooking.t += dt; if (this.cooking.t >= NADES[this.cooking.kind].fuse) { const c = this.cooking; this.cooking = null; this.burst(c.kind, this.aim(p).pos, c.t); } }
     this.stepping(dt, p); this.preview(p);
+    this.omens = this.omens.filter((o) => { o.t += dt; if (o.t >= o.s || !o.who.alive) { this.group.remove(o.g); return false; } o.dial.rotation.y += dt * (2 + 12 * (o.t / o.s)); if (Math.random() < dt * 40) { this.wisps(o.who.pos, 2, 1.6); this.wisps(o.g.position, 2, 1.6, true, o.hex); } return true; });
     this.cans = this.cans.filter((c) => {
       const n = NADES[c.kind], steps = Math.max(1, Math.ceil(dt * 90)); let done = false;
       for (let i = 0; i < steps && !done; i++) {

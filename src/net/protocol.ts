@@ -1,4 +1,5 @@
 import { KNIVES, LEVELS, NADES, PAINTS, PARTS, PISTOL, RIFLES, weaponOf, type Difficulty, type Fitted, type Held, type NadeId } from "../game/config";
+import type { Cue } from "../game/bots";
 import type { Zone } from "../game/rig";
 import type { Totals } from "../game/totals";
 
@@ -33,6 +34,8 @@ export type Down =
   | { t: "nade"; id: number; n: number; kind: NadeId; p: V; v: V }
   /** `damage` is what a bot's does in the middle; people work out their own */
   | { t: "burst"; id: number; n: number; kind: NadeId; p: V; cooked: number; damage?: number }
+  /** a bot is up to something you should see or hear coming. `to` is where it ends up, `s` the seconds until it does */
+  | { t: "cue"; id: number; kind: Cue; p: V; to?: V; s?: number }
   /** the server gave up waiting for you and took you off the field */
   | { t: "away" }
   /** you were gone so long that your seat went to a bot */
@@ -54,6 +57,7 @@ export type Up =
   | { t: "land"; p: V }
   | { t: "burst"; n: number; kind: NadeId; p: V; cooked: number }
   | { t: "decoy"; p: V }
+  | { t: "reload" }
   | { t: "hold"; held: Held };
 
 /** The most one hit from each weapon can take, by the name it goes by in the feed. */
@@ -75,7 +79,7 @@ type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held">;
 const UP: Record<Up["t"], Shape> = {
   me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {},
   shot: { o: "vec", d: "vec", speed: "num", w: "str", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
-  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, decoy: { p: "vec" }, hold: { held: "held" },
+  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, decoy: { p: "vec" }, reload: {}, hold: { held: "held" },
 };
 const num = (x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < 1e5;
 const fits = { num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id) };

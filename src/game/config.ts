@@ -126,11 +126,20 @@ export const PAINTS = [0x5d6b52, 0x3f6f73, 0x77716a, 0x8b6a3f, 0x2b2d31, 0xd8d2c
 export type Tool = "grapple" | "blink" | "shift" | "pulse" | "rush" | "updraft" | "none";
 export type Legs = "classic" | "flow";
 export type Difficulty = "ducks" | "braindead" | "chill" | "normal" | "sharp" | "sweaty";
+/** What good players do besides shooting straight. A level without it does none of this. */
+export interface Craft {
+  /** the soonest one ever fires after it sees you, in seconds, however ready it was */ quickest: number;
+  /** least seconds between two grenades from one side, and the longest one holds a frag with the pin out */ gap: number; cook: number;
+  /** 0 to 1, how often one shows a shoulder to draw your shot, then swings out while you work the bolt */ bait: number; /** comes at you when it hears you reload, or steps out when it hears you fire something with a bolt to work */ punish: number; /** goes straight for whoever dropped the one beside it */ trade: number; /** leaves cover in a slide or a jump */ leap: number;
+  /** seconds before one can dash again, and before its side can teleport again. 0 and they can't */ dash: number; teleport: number;
+  /** one keeps you pinned while another goes round */ pairs: boolean;
+}
 export interface BotSkill {
   react: number; aim: number; settle: number; bullet: number; damage: number; assist: number; peek: number; enemies: number;
   /** kills from one spot before they come for you there */ camp: number; /** most that come at once, and the seconds between one setting off and the next */ push: number; rally: number;
   /** damage in the middle of their frags; 0 and they only throw smoke */ frag: number; /** 0 to 1, how often they do the clever thing: duck, move on, look where a shot came from */ wits: number;
   /** 0 to 1, how often one caught out dodges, takes cover or comes after you. At 0 it walks its route whatever happens */ fight: number;
+  craft?: Craft;
 }
 /** Easiest first, the way the menu shows them. */
 export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: string }> = {
@@ -139,7 +148,7 @@ export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: st
   chill: { name: "Chill", react: 0.62, aim: 3.3, settle: 1.9, bullet: 100, damage: 13, assist: 0.04, peek: 1.15, enemies: 8, camp: 4, push: 2, rally: 6, frag: 55, wits: 0.6, fight: 0, blurb: "They shoot back, but they won't dodge." },
   normal: { name: "Normal", react: 0.42, aim: 2.7, settle: 1.1, bullet: 130, damage: 14, assist: 0.04, peek: 1.15, enemies: 9, camp: 4, push: 2, rally: 6, frag: 55, wits: 0.8, fight: 0.8, blurb: "They dodge, hide and come looking." },
   sharp: { name: "Sharp", react: 0.26, aim: 1.9, settle: 0.7, bullet: 170, damage: 19, assist: 0.012, peek: 0.85, enemies: 9, camp: 3, push: 3, rally: 3.5, frag: 75, wits: 0.97, fight: 0.97, blurb: "Stand still and you're done." },
-  sweaty: { name: "Sweaty", react: 0.14, aim: 1.25, settle: 0.4, bullet: 240, damage: 19, assist: 0, peek: 0.65, enemies: 9, camp: 2, push: 4, rally: 2, frag: 90, wits: 1, fight: 1, blurb: "They've had six coffees." },
+  sweaty: { name: "Sweaty", react: 0.18, aim: 1.25, settle: 0.4, bullet: 240, damage: 19, assist: 0, peek: 0.65, enemies: 9, camp: 2, push: 4, rally: 2, frag: 90, wits: 1, fight: 1, craft: { quickest: 0.18, gap: 11, cook: 0, bait: 0.5, punish: 0.8, trade: 0.9, leap: 0.3, dash: 0, teleport: 0, pairs: false }, blurb: "They bait your shot and trade every kill." },
 };
 export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
 export type Mode = "skirmish" | "endless" | "live" | "duel";
