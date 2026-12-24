@@ -18,7 +18,7 @@ async function start(name: string, gun?: string) {
   const s = SCENES[name]!; if (rig) scene.remove(rig.root, rig.gun); rig = new Body(soldier); plain(rig.root); const id = gun ?? s.gun ?? "ak47", h: Held = { id, parts: {}, paint: GUNS.find((r) => r.id === id)?.paint ?? 0 }, m = await heldModel(h); plain(m.root); rig.take(m); scene.add(rig.root, rig.gun);
   who = new Actor(s, old); const a = who.me[0]!; mid.set(a.x, a.y, a.z); step(0); while (who.now < (s.from ?? 0) - 1e-6) step(STEP); return who.me.at(-1)!.t - who.now;
 }
-function step(dt: number) { const p = who.step(dt); rig.pose(p); mid.x = p.pos.x; mid.z = p.pos.z; mid.y += (p.pos.y - mid.y) * (dt ? 1 - Math.exp(-8 * dt) : 1); }
+function step(dt: number) { const p = who.step(dt); rig.pose(p); mid.x = p.pos.x; mid.z = p.pos.z; mid.y += (p.pos.y - mid.y) * (dt ? 1 - Math.exp(-40 * dt) : 1); }
 const cams = [v(3.1, 1.05, 0), v(1.5, 1.35, -2.8), v(-1.1, 1.5, 3)].map((at) => ({ at, cam: new THREE.PerspectiveCamera(38, 1, 0.05, 200) }));
 /** Draws it as it stands, from the side, ahead and behind. */
 function draw(size = 480, only?: number) {

@@ -4,6 +4,7 @@ import type { Action, Input } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
 import { Player } from "../src/game/player";
 import { ACTS, FLAG, MOVES, type Me } from "../src/game/tape";
+import { stances, standing, type Stance } from "../src/game/stance";
 import { Kit } from "../src/world/kit";
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -21,7 +22,7 @@ export function go(secs: number, way: (t: number) => { f?: number; s?: number; t
 }
 /** A real player's own legs, with keys pressed at set moments. */
 export function keys(secs: number, at: [number, number, number, number], press: [t: number, down: Action[], up?: Action[]][], look: (t: number) => number = () => at[3]): Me[] {
-  const p = new Player(world), down = new Set<Action>(), hit = new Set<Action>(), pad = { down, take: (a: Action) => hit.delete(a), axis: (n: Action, q: Action) => (down.has(q) ? 1 : 0) - (down.has(n) ? 1 : 0) } as unknown as Input, out: Me[] = []; p.tireless = true; p.place(v(at[0], at[1], at[2]), at[3], 0); let next = 0;
+  const p = new Player(world), down = new Set<Action>(), hit = new Set<Action>(), pad = { down, take: (a: Action) => hit.delete(a), axis: (n: Action, q: Action) => (down.has(q) ? 1 : 0) - (down.has(n) ? 1 : 0) } as unknown as Input, out: Me[] = []; p.tireless = true; p.legs = "flow"; p.place(v(at[0], at[1], at[2]), at[3], 0); let next = 0;
   for (let i = 0; i <= secs * 120; i++) { const t = i / 120; while (press[next] && press[next]![0] <= t) { for (const a of press[next]![1]) { down.add(a); hit.add(a); } for (const a of press[next]![2] ?? []) down.delete(a); next++; } p.yaw = look(t); p.update(1 / 120, pad, 0, 1); out.push(blank({ t, x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, turn: p.yaw, tall: p.bodyHeight, move: MOVES.indexOf(p.move.at), roll: p.roll })); } return out;
 }
 const ease = (a: number, b: number, t: number) => THREE.MathUtils.smoothstep(t, a, b), act = (kind: (typeof ACTS)[number], from: number, secs: number) => (t: number) => (t >= from && t <= from + secs ? { act: ACTS.indexOf(kind), at: (t - from) / secs } : {});
@@ -38,17 +39,17 @@ export const SCENES: Record<string, { me: () => Me[]; gun?: string; /** seconds 
   chain: { me: () => keys(3.6, [0, 0, 60, 0], [[0, run], [0.7, ["jump"]], [0.82, ["slide"], ["jump"]], [1.15, ["sprint"], ["slide"]], [1.3, ["jump"]], [1.42, ["slide"], ["jump"]], [1.75, ["sprint"], ["slide"]], [1.9, ["jump"]], [2, [], ["jump"]]]), from: 0.4 },
   wall: { me: () => keys(3, [4.3, 0, 18, 0], [[0, run], [0.6, ["jump"]], [0.7, [], ["jump"]], [1.9, ["jump"]], [2, [], ["jump"]]], (t) => (t < 0.9 ? -0.12 : 0)), from: 0.4 }, vault: { me: () => keys(2.4, [-20, 0, -1.6, 0], [[0, run], [0.5, ["jump"]], [1.1, [], ["jump"]]]), from: 0.2 },
   reload: { me: () => go(3, (t) => ({ ...act("reload", 0.4, 2)(t), aim: 0.2 })), gun: "ak47" }, runreload: { me: () => go(3, (t) => ({ f: 5.2, ...act("reload", 0.4, 2)(t) })), gun: "ak47" }, bolt: { me: () => go(2.4, (t) => ({ ...act("bolt", 0.6, 0.95)(t), aim: 1 })), gun: "awp", shots: [0.6] }, knife: { me: () => go(2.4, (t) => ({ f: 5.2, ...act("swing", 0.6, 0.5)(t) })), gun: "karambit" },
+  swing: { me: () => go(2.2, (t) => ({ ...act("swing", 0.3, 0.45)(t), ...(t > 1.1 && t < 1.55 ? { act: ACTS.indexOf("swing"), at: (t - 1.1) / 0.45, n: 1 } : {}) })), gun: "karambit" }, lunge: { me: () => go(1.4, (t) => act("lunge", 0.4, 0.5)(t)), gun: "musket" }, pump: { me: () => go(2.4, (t) => ({ ...act("bolt", 0.6, 0.8)(t), aim: 1 })), gun: "r870", shots: [0.5] }, ram: { me: () => go(7, act("reload", 0.4, 6)), gun: "musket" }, spud: { me: () => go(4, act("reload", 0.4, 3.2)), gun: "potato" }, pistolload: { me: () => go(2.2, act("reload", 0.4, 1.3)), gun: "deagle" }, draw: { me: () => go(1.4, act("draw", 0.2, 0.5)) },
   pistol: { me: () => go(4, (t) => ({ f: 5.2 * ease(0.4, 0.8, t), aim: ease(2.4, 2.6, t) })), gun: "deagle" },
 };
 
-/** Turns one of those into what a body is told, a frame at a time. */
+/** Turns one of those into what a body is told, a frame at a time, the same way a highlight does. */
 export class Actor {
-  now = 0; private phase = 0; private slide = 0; private air = 0; readonly me: Me[]; constructor(private scene: (typeof SCENES)[string], /** the body from before all this, which had to be told its stride */ private old = false) { this.me = scene.me(); }
+  now = 0; private phase = 0; readonly me: Me[]; private all: Stance[]; constructor(scene: (typeof SCENES)[string], /** the body from before all this, which had to be told its stride */ private old = false) { this.me = scene.me(); this.all = stances(this.me, (scene.shots ?? []).map((t) => ({ t }))); }
   get done() { return this.now >= this.me.at(-1)!.t; }
   step(dt: number) {
-    this.now += dt; const m = this.me[Math.min(this.me.length - 1, Math.round(this.now * 120))]!, at = MOVES[m.move], sp = Math.hypot(m.vx, m.vz), k = (r: number) => 1 - Math.exp(-r * dt), shot = this.scene.shots?.filter((t) => t <= this.now).at(-1);
-    this.slide += (+(at === "slide") - this.slide) * k(13); this.air += (+(at === "air" || at === "mantle") - this.air) * k(14); this.phase = sp < 0.3 ? 0 : at === "ground" || at === "wall" ? (this.phase + dt / (0.68 - 0.2 * Math.min(1, sp / 5.5))) % 1 : this.phase;
-    return { dt, pos: v(m.x, m.y, m.z), yaw: m.turn, pitch: m.tilt, vel: v(m.vx, m.vy, m.vz), ...(this.old && { phase: this.phase }), crouch: THREE.MathUtils.clamp((1.78 - m.tall) / 0.78, 0, 1) * (1 - this.slide), aim: m.ads, recoil: shot === undefined ? 0 : Math.exp(-14 * (this.now - shot)), air: this.air * (1 - this.slide), flinch: 0, slide: this.slide, tilt: at === "wall" ? m.roll * 2 : 0 };
+    this.now += dt; const i = Math.min(this.me.length - 1, Math.round(this.now * 120)), m = this.me[i]!, at = MOVES[m.move], sp = Math.hypot(m.vx, m.vz), s = this.all[i]!; if (!this.old) return standing(dt, m, s, s, 0);
+    this.phase = sp < 0.3 ? 0 : at === "ground" || at === "wall" ? (this.phase + dt / (0.68 - 0.2 * Math.min(1, sp / 5.5))) % 1 : this.phase; return { ...standing(dt, m, s, s, 0), phase: this.phase, reach: s.reach };
   }
 }
 

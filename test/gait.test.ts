@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { cadence, warp } from "../src/game/gait";
+import { Manner } from "../src/game/manner";
 import { HITBOX, JOINTS, Rig, type Joint } from "../src/game/rig";
 import { Actor, SCENES, soles } from "../tools/scenes";
 
@@ -39,3 +40,24 @@ test("limbs keep their length, whatever they do", () => {
   const long = (f: Frame, a: Joint, b: Joint) => f.j[a].distanceTo(f.j[b]), was = film("idle", 0)[0]!; for (const n of ["sprint", "strafe", "startstop", "slide", "jump", "chain"]) for (const f of film(n)) for (const [a, b] of [["hipL", "knL"], ["knL", "anL"], ["hipR", "knR"], ["knR", "anR"], ["shL", "elL"], ["elL", "wrL"], ["shR", "elR"], ["elR", "wrR"]] as const) expect(Math.abs(long(f, a, b) - long(was, a, b)), `${n} ${f.t} ${a}`).toBeLessThan(0.012);
 });
 test("the same second looks the same at 30 frames as at 144", () => { const at = (hz: number) => { const a = new Actor(SCENES.sprint!), r = new Rig(soldier); r.pose(a.step(0)); for (let i = 0; i < hz * 1.5; i++) r.pose(a.step(1 / hz)); return r; }, a = at(30), b = at(144); for (const n of ["head", "pelvis", "knL", "wrR"] as const) expect(a.j[n].distanceTo(b.j[n]), n).toBeLessThan(0.09); });
+
+const every = Object.keys(SCENES), away = (r: Rig, at: THREE.Vector3) => r.gun.worldToLocal(at.clone());
+test("a hand never lets go of what it holds", () => {
+  for (const n of every) for (const grip of ["long", "pistol", "blade"] as const) {
+    const a = new Actor(SCENES[n]!), r = new Rig(soldier), where = { long: new THREE.Vector3(0.03, -0.055, 0.13), pistol: new THREE.Vector3(0.015, -0.045, 0.08), blade: new THREE.Vector3(0.02, -0.02, 0.07) }[grip]; r.take({ root: new THREE.Group(), grip, butt: 0.36, fore: new THREE.Vector3(0, 0, -0.27), muzzle: new THREE.Vector3(0, 0.05, -0.6) });
+    while (!a.done) { const p = a.step(1 / 60); r.pose(p); r.gun.updateMatrixWorld(true); if (p.act === "bolt" || p.act === "reload") continue; expect(away(r, r.j.wrR).distanceTo(where), `${n} ${grip} ${a.now}`).toBeLessThan(0.02); }
+  }
+});
+test("nothing a body does snaps it from one pose to another", () => {
+  // told in metres a joint moves in a 120th of a second, next to a body that goes along with it. A hand in a slash is the quickest there is
+  for (const n of every) { const f = film(n, 0.05); for (const [j, most] of [["pelvis", 0.06], ["head", 0.09], ["knL", 0.23], ["knR", 0.23], ["wrL", 0.17], ["wrR", 0.17]] as const) { let top = 0; f.forEach((b, i) => { if (i) top = Math.max(top, b.j[j].clone().sub(b.pos).distanceTo(f[i - 1]!.j[j].clone().sub(f[i - 1]!.pos))); }); expect(top, `${n} ${j}`).toBeLessThan(most); } }
+});
+test("somebody can die halfway through anything", () => {
+  const floor = { cast: (o: THREE.Vector3, d: THREE.Vector3, far: number) => (d.y < -1e-6 && o.y / -d.y <= far ? { point: o.clone().addScaledVector(d, o.y / -d.y), normal: new THREE.Vector3(0, 1, 0) } : null) } as unknown as Parameters<Rig["stepRagdoll"]>[1];
+  for (const n of ["sprint", "slide", "dive", "jump", "reload", "swing"]) { const a = new Actor(SCENES[n]!), r = new Rig(soldier); while (a.now < 1) r.pose(a.step(1 / 60)); r.startRagdoll(new THREE.Vector3(0, 0, -5), r.j.head.clone(), new THREE.Vector3(1, 2, -9)); for (let i = 0; i < 240; i++) r.stepRagdoll(1 / 60, floor); for (const j of JOINTS) { expect(Number.isFinite(r.j[j].x + r.j[j].y + r.j[j].z), n).toBe(true); expect(r.j[j].y, `${n} ${j}`).toBeLessThan(1.2); } }
+});
+test("hands do what the gun needs after a shot", () => {
+  const vel = new THREE.Vector3(), bolt = { action: "bolt", cycle: 1.1, mag: 2, reload: 2 } as const, m = new Manner(), seen = new Set<string>(), go = (secs: number, recoil: number) => { for (let t = 0; t < secs; t += 1 / 60) { m.step(1 / 60, { vel, crouch: 0, air: 0, recoil: recoil * Math.exp(-14 * t) }, bolt); seen.add(m.act); } };
+  go(0.5, 0); expect([...seen]).toEqual(["idle"]); go(1.5, 1); expect(seen.has("bolt")).toBe(true); expect(m.act).toBe("idle"); go(1, 1); expect(m.act).toBe("reload"); go(1.5, 0); expect(m.act).toBe("idle"); m.throws(); m.step(1 / 60, { vel, crouch: 0, air: 0, recoil: 0 }, bolt); expect(m.act).toBe("throw");
+  vel.set(0, 0, -6.4); for (let i = 0; i < 40; i++) m.step(1 / 60, { vel, crouch: 1, air: 0, recoil: 0 }, bolt); expect(m.slide).toBeGreaterThan(0.95); vel.set(0, 0, -1.8); for (let i = 0; i < 40; i++) m.step(1 / 60, { vel, crouch: 1, air: 0, recoil: 0 }, bolt); expect(m.slide).toBeLessThan(0.05);
+});
