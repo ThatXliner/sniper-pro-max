@@ -17,8 +17,8 @@ const SWITCHES: { id: "safe" | "ammo" | "stamina" | "power" | "speed" | "slow"; 
 ];
 
 /** One little person for each bot. Press the fourth and there are four. */
-export function crowd(now: number, set: (n: number) => void) {
-  const f = h("fieldset", "choice crowd", "<legend>Bots</legend>"), row = h("div", "men"), none = button(now ? "" : "on", "None", () => set(0)); none.setAttribute("aria-pressed", String(!now)); row.append(none);
+export function crowd(now: number, set: (n: number) => void, /** a key that does the same as None */ key = "") {
+  const f = h("fieldset", "choice crowd", "<legend>Bots</legend>"), row = h("div", "men"), none = button(now ? "" : "on", `None${key}`, () => set(0)); none.setAttribute("aria-pressed", String(!now)); row.append(none);
   for (let n = 1; n <= FIELD; n++) { const b = button(n <= now ? "man on" : "man", MAN, () => set(n)); b.ariaLabel = `${n} ${n === 1 ? "bot" : "bots"}`; b.setAttribute("aria-pressed", String(n === now)); row.append(b); }
   f.append(row); return f;
 }
@@ -28,15 +28,17 @@ const TOOLS: { id: Tweak; label: string; art: string }[] = [
   { id: "spot", label: "Move the marker here", art: '<ellipse cx="12" cy="19" rx="7" ry="2.500"/><path d="M12 18.500c-3.800-4-5.500-6.700-5.500-9.500a5.500 5.500 0 0 1 11 0c0 2.800-1.700 5.500-5.500 9.500z"/><circle cx="12" cy="9" r="1.800"/>' },
   { id: "bot", label: "Put a bot where I look", art: '<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><circle cx="12" cy="8.200" r="2"/><path d="M8.800 17v-2.700q0-2 2-2h2.400q2 0 2 2V17"/>' },
 ];
+/** The key that does the same thing without stopping, if it has one. */
+export const cap = (game: Game, t: Tweak) => { const k = game.key(t); return k === "none" ? "" : `<kbd>${k}</kbd>`; };
 /** Those, as buttons. `go` drops you straight back in, and one that can't be done says why instead. */
 export function tools(game: Game, go: () => void) {
-  const row = h("div", "tools"); for (const t of TOOLS) { const b = button("", `${icon(t.art)}<b role="status">${t.label}</b>`, () => { const no = game.tweak(t.id); if (no) b.querySelector("b")!.textContent = no; else go(); }); row.append(b); } return row;
+  const row = h("div", "tools"); for (const t of TOOLS) { const b = button("", `${icon(t.art)}<b role="status">${t.label}</b>${cap(game, t.id)}`, () => { const no = game.tweak(t.id); if (no) b.querySelector("b")!.textContent = no; else go(); }); row.append(b); } return row;
 }
 /** What can be switched while it's paused. `redo` saves and draws the screen again. */
-export function switches(box: Sandbox, redo: () => void) {
+export function switches(game: Game, box: Sandbox, redo: () => void) {
   const on = (id: (typeof SWITCHES)[number]["id"]) => (id === "slow" ? box.slow : box.set[id]), flips = h("fieldset", "choice flips", "<legend>Switches</legend>"), row = h("div", "flip-row"), note = h("p");
-  for (const s of SWITCHES) { const b = button(on(s.id) ? "on" : "", `${icon(s.art)}<b>${s.label}</b>`, () => { if (s.id === "slow") box.slow = !box.slow; else box.set[s.id] = !box.set[s.id]; redo(); }); b.setAttribute("aria-pressed", String(on(s.id))); b.onpointerenter = b.onfocus = () => { note.textContent = s.note; }; row.append(b); }
+  for (const s of SWITCHES) { const b = button(on(s.id) ? "on" : "", `${icon(s.art)}<b>${s.label}</b>${s.id === "slow" ? cap(game, "slow") : ""}`, () => { if (s.id === "slow") box.slow = !box.slow; else box.set[s.id] = !box.set[s.id]; redo(); }); b.setAttribute("aria-pressed", String(on(s.id))); b.onpointerenter = b.onfocus = () => { note.textContent = s.note; }; row.append(b); }
   row.onpointerleave = () => { note.textContent = ""; }; flips.append(row, note); return flips;
 }
 /** What the corner of the screen says when you drop in. */
-export const TIPS = ["<kbd>Esc</kbd> has your marker, bots, slow motion and the rest"];
+export const TIPS = ["<kbd>Esc</kbd> has your marker, bots and slow motion, with a key for each"];

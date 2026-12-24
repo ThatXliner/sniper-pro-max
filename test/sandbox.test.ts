@@ -60,10 +60,10 @@ describe("what's saved", () => {
 describe("its keys", () => {
   test("keys saved before it keep every job they had", () => {
     const old = Object.fromEntries(Object.entries(DEFAULT_KEYS).filter(([a]) => !(TWEAKS as readonly string[]).includes(a))) as Partial<Record<Action, string[]>>; old.reload = ["KeyH"]; old.dive = ["KeyY", "KeyM"];
-    const k = keysFrom(old); for (const [a, codes] of Object.entries(old)) expect(k[a as Action]).toEqual(codes!);
+    const k = keysFrom(old); for (const [a, codes] of Object.entries(old)) expect(k[a as Action]).toEqual(codes!); expect([k.spot, k.return, k.slow]).toEqual([[], [], []]); expect(k.bot).toEqual(["KeyN"]);
     bind(k, "return", 0, "KeyU"); expect(keysFrom(k).return).toEqual(["KeyU"]);
   });
-  test("nobody has to learn any, since they start with none", () => { for (const t of TWEAKS) expect(keysFrom()[t]).toEqual([]); });
+  test("they're new keys, and leave K and L to the recorder", () => { const used = Object.entries(DEFAULT_KEYS).flatMap(([a, codes]) => codes.map((c) => [c, a] as const)); for (const t of TWEAKS) for (const c of DEFAULT_KEYS[t]) { expect(used.filter(([u]) => u === c).length).toBe(1); expect(["KeyK", "KeyL"]).not.toContain(c); } });
 });
 
 describe("the marker", () => {

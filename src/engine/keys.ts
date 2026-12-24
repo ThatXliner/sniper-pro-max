@@ -1,5 +1,5 @@
 export type Action = "forward" | "back" | "left" | "right" | "jump" | "sprint" | "slide" | "dive" | "reload" | "tool" | "smoke" | "nade" | "melee" | "primary" | "secondary" | "knife" | "scores" | "loadout" | "fire" | "ads" | "sight" | "record" | "keep" | Tweak;
-/** What only a sandbox does: save the marker, go back to it, stand a bot in view, clear the bots, slow motion. It's all in the paused menu, so none has a key until somebody gives it one. */
+/** What only a sandbox does: save the marker, go back to it, stand a bot in view, clear the bots, slow motion. */
 export const TWEAKS = ["spot", "return", "bot", "clear", "slow"] as const;
 export type Tweak = (typeof TWEAKS)[number];
 /** Which keys and mouse buttons do what. Codes are KeyboardEvent codes, or Mouse0 to Mouse4. */
@@ -20,7 +20,7 @@ export const DEFAULT_KEYS: Keys = {
   forward: ["KeyW", "ArrowUp"], back: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"],
   jump: ["Space"], sprint: ["ShiftLeft", "ShiftRight"], slide: ["KeyC", "ControlLeft"], dive: ["KeyX", "KeyZ"], fire: ["Mouse0"], ads: ["Mouse2"], sight: ["KeyT"], reload: ["KeyR"], melee: ["KeyF", "KeyV"], tool: ["KeyQ", "Mouse1"],
   nade: ["KeyG"], smoke: ["KeyE"], primary: ["Digit1"], secondary: ["Digit2"], knife: ["Digit3"], loadout: ["KeyB"], scores: ["Tab"], record: ["KeyK"], keep: ["KeyL"],
-  spot: [], return: [], bot: [], clear: [], slow: [],
+  spot: ["KeyY"], return: ["KeyH"], bot: ["KeyN"], clear: ["KeyJ"], slow: ["KeyM"],
 };
 
 /** Saved keys over the defaults. A key somebody gave a new job stays out of its old one. */
