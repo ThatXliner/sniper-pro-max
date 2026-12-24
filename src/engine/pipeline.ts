@@ -58,7 +58,7 @@ export class Pipeline {
       varying vec2 vUv; uniform highp sampler2D uDepth; uniform mat4 uProj; uniform vec2 uRes; ${RECON}
       void main() {
         float d = texture2D( uDepth, vUv ).x;
-        if ( d > 0.99999 || d < 0.01 ) { gl_FragColor = vec4( 1.0, d, 0.0, 1.0 ); return; }
+        if ( d > 0.99999 || d < 0.1 ) { gl_FragColor = vec4( 1.0, d, 0.0, 1.0 ); return; }
         vec3 p = viewAt( vUv, d );
         vec2 e = 1.0 / uRes;
         vec3 l = viewAt( vUv - vec2( e.x, 0 ), texture2D( uDepth, vUv - vec2( e.x, 0 ) ).x ), r = viewAt( vUv + vec2( e.x, 0 ), texture2D( uDepth, vUv + vec2( e.x, 0 ) ).x );
@@ -72,7 +72,7 @@ export class Pipeline {
           float f = ( float( i ) + 0.5 ) / float( N ), a = f * 6.2831853 * 3.0 + rot;
           vec2 q = vUv + vec2( cos( a ) * uRes.y / uRes.x, sin( a ) ) * f * px;
           float sd = texture2D( uDepth, q ).x;
-          if ( sd < 0.01 ) continue;
+          if ( sd < 0.1 ) continue;
           vec3 v = viewAt( q, sd ) - p;
           float vv = dot( v, v ), vn = dot( v, n ) - 0.012 * -p.z * 0.08 - 0.008;
           occ += max( 0.0, vn / ( sqrt( vv ) + 0.02 ) ) * smoothstep( R * R, 0.0, vv );
@@ -109,7 +109,7 @@ export class Pipeline {
       void main() {
         float d = min( texture2D( uDepth, vUv ).x, 0.999995 );
         vec3 wp = ( uInvView * vec4( viewAt( vUv, d ), 1.0 ) ).xyz;
-        if ( d < 0.01 ) wp = uCam;
+        if ( d < 0.1 ) wp = uCam;
         vec3 dir = wp - uCam; float len = length( dir ); dir /= max( len, 1e-4 );
         float far = min( len, 78.0 ), T = 1.0; vec3 L = vec3( 0.0 );
         float mu = dot( dir, uSunDir ), g = 0.62;

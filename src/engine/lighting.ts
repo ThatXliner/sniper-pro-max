@@ -111,7 +111,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         #endif
         vSpmPos = ( modelMatrix * spmW ).xyz;
         vSpmN = normalize( mat3( modelMatrix ) * spmN );
-        ${kind === "viewmodel" ? "gl_Position = uVmProj * mvPosition; gl_Position.z = ( gl_Position.z / gl_Position.w * 0.004 - 0.994 ) * gl_Position.w;" : ""}`);
+        ${kind === "viewmodel" ? /* in front of everything: the first tenth of the depth range, where the world would have to be within 7 cm of your eye. Any thinner a slice and a label fights the bottle it's on */ "gl_Position = uVmProj * mvPosition; gl_Position.z = gl_Position.z * 0.09 - 0.905 * gl_Position.w;" : ""}`);
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;

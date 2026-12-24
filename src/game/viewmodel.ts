@@ -88,7 +88,7 @@ export class ViewModel {
     const g = this.gun, h = this.hands; if (!g || !h) return;
     for (const o of [h.left, h.right, h.sleeveL, h.sleeveR]) o.visible = false; this.beam.scale.z = 0.001;
     this.root.visible = !!bench && bench !== "who"; if (!bench || bench === "who") { this.view = null; return; } this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion);
-    this.cam.aspect = cam.aspect; this.cam.fov = 30; this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
+    this.cam.aspect = cam.aspect; this.cam.fov = 30; this.cam.near = 0.05; this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
     if (g.bolt) { g.bolt.rotation.z = 0; g.bolt.position.set(0, 0, 0); } if (g.breech) this.breech(g, 0, 0); if (g.flint) this.works(g.flint, 1, 0, rodAt(0));
     if (g.mag?.userData.base) { g.mag.position.copy(g.mag.userData.base as THREE.Vector3); g.mag.rotation.x = 0; } g.root.visible = !this.held; if (g.stuff) this.rest(g.stuff, true);
     const to = this.look(bench, cam.aspect), prop = (b: Bench | null) => b === "knife" || b === "nade", cut = !this.view || prop(bench) !== prop(this.lastBench) || (prop(bench) && bench !== this.lastBench);
@@ -106,7 +106,7 @@ export class ViewModel {
     const g = this.gun, h = this.hands; if (!g || !h) return;
     for (const o of [h.left, h.right, h.sleeveL, h.sleeveR]) o.visible = true;
     this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion); this.root.visible = !hidden;
-    this.cam.aspect = cam.aspect; this.lens += ((picture(r) ? 50 : 44) - this.lens) * (1 - Math.exp(-14 * dt)); this.cam.fov = THREE.MathUtils.lerp(58, this.lens, ads); this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
+    this.cam.aspect = cam.aspect; this.lens += ((picture(r) ? 50 : 44) - this.lens) * (1 - Math.exp(-14 * dt)); this.cam.fov = THREE.MathUtils.lerp(58, this.lens, ads); this.cam.near = 0.01; this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
     const k = 1 - Math.exp(-10 * dt); this.sprint += ((sprinting && act.kind === "idle" ? 1 : 0) - this.sprint) * k; this.slide += ((p.move.at === "slide" ? 1 : 0) - this.slide) * k;
     const s = this.sprint * (1 - ads), b = p.gait, amp = p.bobAmp * (1 - ads * 0.86), pistol = !!r.handgun, pump = r.action === "pump", toy = r.action === "lever";
     // the gun has weight: speeding up, stopping and dodging all leave it a moment behind
