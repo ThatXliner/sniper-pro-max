@@ -41,7 +41,6 @@ export interface Rifle {
 export const manual = (r: Rifle) => r.action === "bolt" || r.action === "pump";
 /** Pellets in the head that make it a headshot. Up close that many also kill. Fewer count as body hits. */
 export const HEADFUL = 3;
-/** True when aiming fills the screen with a scope picture. */
 /** Guns that need more than one hit but never stop firing. */
 export const rapid = (r: Rifle) => r.action === "auto" || r.action === "burst";
 /** Seconds from one shot to the next, for a gun that isn't firing bursts. */
@@ -49,6 +48,14 @@ export const gap = (r: Rifle) => (r.action === "single" ? r.cycle - EARLY + r.re
 /** Shots a minute, as fast as it goes. */
 export const pace = (r: Rifle) => { const n = r.auto?.burst; return n ? (60 * n) / ((n - 1) * r.cycle + r.auto!.pause!) : 60 / gap(r); };
 export const fade = (r: Pick<Rifle, "falloff">, metres: number) => { if (!r.falloff) return 1; const [near, far, past, before = 1] = r.falloff; return before + (past - before) * Math.min(1, Math.max(0, (metres - near) / (far - near))); };
+/** What one pull does to somebody `metres` away when you aim it well: one bullet, or a whole shell. */
+export function harm(r: Rifle, zone: keyof Rifle["damage"], metres: number) {
+  const one = r.damage[zone] * fade(r, metres); if (!r.pellets) return one;
+  // the pellets fill a circle that grows with distance. A body catches a strip of it, a head only the middle, and about half of what misses the head lands below
+  const wide = Math.tan((r.pellets.cone * Math.PI) / 180) * metres, k = Math.min(1, 0.2 / wide), strip = (2 / Math.PI) * (Math.asin(k) + k * Math.sqrt(1 - k * k)); if (zone !== "head") return one * r.pellets.count * strip;
+  const share = Math.min(1, (0.165 / wide) ** 2); return r.pellets.count * fade(r, metres) * (r.damage.head * share + r.damage.torso * (1 - share) * strip * 0.65);
+}
+/** True when aiming fills the screen with a scope picture. */
 export const picture = (r: Rifle) => r.scope !== "none" && r.scope !== "dot";
 
 /** Three heavy, three light, three rapid, then the long one. The loadout screen counts on it, and numbers them in this order. */

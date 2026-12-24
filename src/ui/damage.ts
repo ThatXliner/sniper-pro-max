@@ -1,4 +1,4 @@
-import { blastAt, fade, type Nade, type Rifle } from "../game/config";
+import { blastAt, harm, type Nade, type Rifle } from "../game/config";
 import { h } from "./dom";
 
 const W = 380, H = 206, L = 58, R = 74, T = 6, B = 24, FAR = 100, MOST = 400;
@@ -20,7 +20,7 @@ function graph(lines: Line[], far: number, least: number, say: (m: number) => st
   svg.onpointermove = (e) => { const b = svg.getBoundingClientRect(), k = Math.min(b.width / W, b.height / H), x = (e.clientX - b.left - (b.width - W * k) / 2) / k, m = Math.min(far, Math.max(0, ((x - L) / (W - L - R)) * far)); at.style.opacity = "1"; at.style.transform = `translateX(${X(m)}px)`; dots.forEach((c, i) => { c.setAttribute("cy", `${Y(lines[i]!.at(m))}`); c.style.opacity = lines[i]!.at(m) < least ? "0" : "1"; }); note.textContent = say(m); };
   svg.onpointerleave = () => { at.style.opacity = "0"; note.textContent = rest; }; return f;
 }
-const zone = (r: Rifle, z: keyof Rifle["damage"]) => (m: number) => r.damage[z] * fade(r, m);
+const zone = (r: Rifle, z: keyof Rifle["damage"]) => (m: number) => harm(r, z, m);
 /** What a gun does to a head, a body and a limb from here to the far end of a map. The dashed line is the body damage of the one you have now. */
 export function gunDamage(r: Rifle, was: Rifle | null) {
   const lines: Line[] = [{ name: "Head", cls: "head", at: zone(r, "head") }, { name: "Body", cls: "body", at: zone(r, "torso") }, { name: "Limbs", cls: "limb", at: zone(r, "limb") }], n = (d: number) => `${shots(d)}`; if (was && was.id !== r.id) lines.push({ name: was.name, cls: "was", at: zone(was, "torso") });

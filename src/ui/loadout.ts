@@ -1,5 +1,5 @@
 import { at as file } from "../engine/files";
-import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SLOTS, STOCK, TUNE_RANGE, fade, fitted, holdover, leastDrop, pace, plain, rifleOf, saveSettings, slotsOf, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
+import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SLOTS, STOCK, TUNE_RANGE, fitted, harm, holdover, leastDrop, pace, plain, rifleOf, saveSettings, slotsOf, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
 import type { Action } from "../engine/keys";
 import { FAR } from "../game/range";
 import { WALK } from "../game/player";
@@ -19,8 +19,8 @@ import type { Totals } from "../game/totals";
 /** One line of the comparison. `span` runs from the worst end of the bar to the best; without it neither end is better. */
 interface Stat<T> { label: string; of(t: T): number; text(t: T): string; span?: [worst: number, best: number] }
 const s2 = (n: number) => `${n.toFixed(2)} s`;
-/** How many rounds to the body put someone down from this far. */
-export const hits = (r: Rifle, metres = 0) => Math.ceil(100 / (r.damage.torso * fade(r, metres)));
+/** How many shots to the body put someone down from this far. */
+export const hits = (r: Rifle, metres = 0) => Math.ceil(100 / harm(r, "torso", metres));
 const ACTION: Record<Rifle["action"], string> = { bolt: "Bolt-action", pump: "Pump-action", semi: "Semi-auto", auto: "Full auto", burst: "Three-round burst", single: "Single shot" };
 // ammunition and rate run from one round to seventy, so their bars grow by the root
 const GUN: Stat<Rifle>[] = [

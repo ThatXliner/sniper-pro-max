@@ -6,12 +6,13 @@ import { Collision } from "../src/engine/world";
 import { noTags, type Actor, type ShotTags } from "../src/game/actor";
 import { Bot, animate } from "../src/game/bots";
 import { Bullets, fan } from "../src/game/bullets";
-import { PISTOL, RIFLES, SIDEARMS, weaponOf, zeroLift, type Rifle } from "../src/game/config";
+import { PISTOL, RIFLES, SIDEARMS, harm, weaponOf, zeroLift, type Rifle } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { pattern } from "../src/game/recoil";
 import { Rig } from "../src/game/rig";
 import { Score } from "../src/game/score";
 import { MOST, readUp } from "../src/net/protocol";
+import { hits } from "../src/ui/loadout";
 import { Kit } from "../src/world/kit";
 
 let soldier: THREE.Object3D;
@@ -49,6 +50,12 @@ test("one pull of the shotgun is one shot and at most one hit, however many pell
     const b = stand(m), { hits, score } = pull(shotgun, at(b), [b], new Kit(), fps); expect(hits.length).toBe(1); expect(score.shots).toBe(1); expect(score.hits).toBe(1); expect(score.accuracy).toBe(1);
   }
   const miss = pull(shotgun, new THREE.Vector3(5, 1.5, -10), [stand(10)]); expect(miss.hits.length).toBe(0); expect(miss.score.accuracy).toBe(0);
+});
+test("the damage shown for the shotgun is a whole shell, and close to what really lands", () => {
+  for (const [at, zone] of [[chest, "torso"], [head, "head"]] as const) for (const m of [3, 8, 12, 15, 20, 30]) {
+    let sum = 0; for (let i = 0; i < 60; i++) { const b = stand(m); b.hp = 1000; pull(shotgun, at(b), [b]); sum += 1000 - b.hp; } const real = sum / 60, said = harm(shotgun, zone, m); expect(Math.abs(said - real)).toBeLessThan(Math.max(8, real * 0.16));
+  }
+  expect(harm(PISTOL, "torso", 50)).toBe(52); expect(hits(shotgun)).toBe(1); expect(hits(shotgun, 12)).toBe(1); expect(hits(shotgun, 20)).toBeGreaterThan(1);
 });
 test("two people caught by one shell are two people hit but still one shot that landed", () => {
   const a = stand(9, -0.2, 2), b = stand(9, 0.2, 3), { hits, score } = pull(shotgun, new THREE.Vector3(0, 1.2, -9), [a, b]);
