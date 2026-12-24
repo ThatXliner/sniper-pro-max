@@ -32,6 +32,8 @@ export function surfaceMap(name: string, kind: "diff" | "nor" | "arm") {
   }
   return t;
 }
+/** A fetch the boot screen's progress bar counts, like the files three.js loaders already report. */
+const counted = async <T>(url: string, read: (r: Response) => Promise<T>) => { THREE.DefaultLoadingManager.itemStart(url); try { return await read(await fetch(url)); } finally { THREE.DefaultLoadingManager.itemEnd(url); } };
 export const texturesReady = () => Promise.all(texWait);
 
 /** Sand seen from far off: the average of the scan, broken up by drifts tens of metres wide and streaks along the wind. */
@@ -175,7 +177,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline)
     group.add(m);
   }
   const byProp = Map.groupBy(kit.props, (p) => p.id);
-  const baked = Promise.all([fetch(file(`/bake/${def.id}.json`)).then((r) => r.json()), fetch(file(`/bake/${def.id}.bin`)).then((r) => r.blob()).then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer())]);
+  const baked = Promise.all([counted(file(`/bake/${def.id}.json`), (r) => r.json()), counted(file(`/bake/${def.id}.bin`), (r) => r.blob().then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()))]);
   await Promise.all([...byProp].map(async ([id, list]) => {
     for (const src of await propMeshes(id)) {
       const im = new THREE.InstancedMesh(src.geometry, src.material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion();
