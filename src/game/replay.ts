@@ -91,9 +91,11 @@ export class Replay {
 
   /** From outside, whatever left your own gun has to leave the one you can see. */
   private mine(p: THREE.Vector3) { if (this.view !== "film") return p; const m = between(this.story.me, this.t); return p.distanceToSquared(v(m.cx, m.cy, m.cz)) < 2.2 ? this.self.muzzle : p; }
+  /** A sound that comes a while after what made it, like a body landing, waits for the slow motion too. */
+  private late(v: Voice, t: number) { if (v.delay && !v.ui && this.view === "film") v.delay = this.film.lasts(t, t + v.delay); return v; }
   private happen(op: string, a: unknown[]) {
     const [who, what] = op.split(".") as [string, string], film = this.view === "film"; switch (op) {
-      case "sound": this.onSound(heard(a)); return;
+      case "sound": this.onSound(this.late(heard(a), this.t)); return;
       case "dip": this.onDip(a[0] as number, a[1] as number); return; case "can": case "shot": case "hit": case "kill": return;
       case "gadgets.cloud": if (!a[1]) this.fx.puff(this.rise(a[0] as THREE.Vector3), 0xe8e8ea, 24, 5, 1); return;
       case "vm.kick": this.vm.kick(a[0] as number, a[1] as number); return; case "vm.jolt": this.vm.jolt(a[0] as number); return;
@@ -159,7 +161,7 @@ export class Replay {
     for (const c of this.cans.values()) { const n = last(c.at, t), a = c.at[n], b = c.at[n + 1]; c.mesh.visible = !!a && (!!b || t - a.t < 0.05); if (!a) continue; const u = b ? (t - a.t) / (b.t - a.t) : 0; c.mesh.position.copy(a.p); if (b) c.mesh.position.lerp(b.p, u); c.mesh.rotation.set(a.x + (b ? (b.x - a.x) * u : 0), 0, a.z + (b ? (b.z - a.z) * u : 0)); }
     this.round.visible = !!shot?.bullet; if (shot?.bullet) { this.round.position.copy(shot.bullet); this.round.lookAt(shot.look); }
     const lens = { ...screen }, smoke = pipe.smoke.map((s) => s.clone()), thick = pipe.thick.slice(), time = shared.uTime.value, seen = hide.filter((o) => o.visible);
-    Object.assign(screen, film ? { scope: 0, scopeX: 0, scopeY: 0, hurt: 0, heal: 0, flash: 0, blink: 0, speed: 0, dead: 0 } : { scope: m.scope, scopeX: m.scopeX, scopeY: m.scopeY, hurt: m.hurt, heal: m.heal, flash: m.flash, blink: m.blink, speed: m.speed, dead: m.dead }); pipe.smoke.forEach((s, i) => s.copy(this.slots[i]!)); pipe.thick.set(this.thick); shared.uTime.value = t; for (const o of seen) o.visible = false; this.group.visible = true;
+    Object.assign(screen, film ? { scope: 0, scopeX: 0, scopeY: 0, hurt: 0, heal: 0, flash: 0, blink: 0, speed: 0, dead: 0 } : { scope: m.scope, scopeX: m.scopeX, scopeY: m.scopeY, hurt: m.hurt, heal: m.heal, flash: m.flash, blink: m.blink, speed: m.speed, dead: m.dead }); pipe.smoke.forEach((s, i) => s.copy(this.slots[i]!)); pipe.thick.set(this.thick); /* from outside, a smoke you stand in would white out the whole picture, so it's thin while you or the camera are in it */ if (film) for (let i = 0; i < MAX_SMOKE; i++) { const q = this.slots[i]!; if (q.w > 0) pipe.thick[i] = THREE.MathUtils.lerp(0.2, 1, THREE.MathUtils.smoothstep(Math.min(...[cam.position, m].map((p) => Math.hypot(p.x - q.x, (p.y - q.y) / 0.8, p.z - q.z))) / q.w, 0.9, 1.5)); } shared.uTime.value = t; for (const o of seen) o.visible = false; this.group.visible = true;
     pipe.setFlash(this.fx.flash.position, this.fx.flash.intensity); pipe.render(this.group.parent as THREE.Scene, cam, cam.position);
     this.group.visible = false; for (const o of seen) o.visible = true; Object.assign(screen, lens); pipe.smoke.forEach((s, i) => s.copy(smoke[i]!)); pipe.thick.set(thick); shared.uTime.value = time;
   }
@@ -167,11 +169,11 @@ export class Replay {
   get clear() { return this.clearAt(this.t); }
   clearAt(t: number) { return this.view === "film" ? 1 : between(this.story.me, t).clear; }
   /** A sound as the camera hears it, with its place measured from there. */
-  voice(e: Event): Voice { const v = heard(e.args); if (v.at) { this.place(e.t); v.at = v.at.clone().applyMatrix4(this.cam.matrixWorldInverse); } return v; }
+  voice(e: Event): Voice { const v = this.late(heard(e.args), e.t); if (v.at) { this.place(e.t); v.at = v.at.clone().applyMatrix4(this.cam.matrixWorldInverse); } return v; }
   /** What goes over the picture. `caption` is shown from the moment it was earned, a little before `to`. */
   over(caption: string, to: number): Look {
     const { t, story, roll } = this, m = between(story.me, t), film = this.view === "film", h = this.grasp(), r = h && this.sight(h.grip, m); let hit: Look["hit"] = null; const kills: Look["kills"] = []; for (const e of story.events) { if (e.t > t) break; if (e.op === "hit") hit = { at: e.t, head: !!e.args[0], kill: !!e.args[1] }; else if (e.op === "kill" && t - e.t < 4) kills.push({ at: e.t, who: roll.who, gun: e.args[0] as string, whom: e.args[1] as string, head: !!e.args[2] }); }
-    const at = Math.max(roll.from, to - AFTER - 0.02); return { gap: m.gap, cross: film ? 0 : m.cross, dot: !!(m.flags & FLAG.dot), scope: film ? 0 : m.scope, x: m.scopeX, y: m.scopeY, sight: r?.scope ?? "none", red: !film && !!(m.flags & FLAG.red), hit: film ? null : hit, kills, caption: caption && t >= at ? { text: caption, at } : null };
+    /* a hair before the hit is a long time once a camera flies along with the round */ const at = Math.max(roll.from, to - AFTER - (film ? 0 : 0.02)); return { gap: m.gap, cross: film ? 0 : m.cross, dot: !!(m.flags & FLAG.dot), scope: film ? 0 : m.scope, x: m.scopeX, y: m.scopeY, sight: r?.scope ?? "none", red: !film && !!(m.flags & FLAG.red), hit: film ? null : hit, kills, caption: caption && t >= at ? { text: caption, at } : null };
   }
   /** Gives back what it took from the graphics card, apart from what the game shares with it. */
   close() { this.group.removeFromParent(); this.group.traverse((o) => (o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.SkinnedMesh).skeleton.dispose()); this.fx.group.traverse((o) => (o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).dispose()); this.mess.group.traverse((o) => (o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).dispose()); }
