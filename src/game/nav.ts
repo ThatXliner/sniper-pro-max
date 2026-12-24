@@ -14,7 +14,7 @@ export class Nav {
   constructor(private world: Collision, private min: THREE.Vector3, max: THREE.Vector3) {
     this.nx = Math.ceil((max.x - min.x) / CELL) + 2;
     const nz = Math.ceil((max.z - min.z) / CELL), floor = Math.min(-1, min.y + 1), down = new THREE.Vector3(0, -1, 0), up = new THREE.Vector3(0, 1, 0), o = new THREE.Vector3(), d = new THREE.Vector3();
-    const ring = Array.from({ length: 8 }, (_, i) => new THREE.Vector3(Math.cos((i * Math.PI) / 4), 0, Math.sin((i * Math.PI) / 4)));
+    const space = new THREE.Box3(), ring = Array.from({ length: 8 }, (_, i) => new THREE.Vector3(Math.cos((i * Math.PI) / 4), 0, Math.sin((i * Math.PI) / 4)));
     for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < this.nx - 2; ix++) {
       const px = min.x + (ix + 0.5) * CELL, pz = min.z + (iz + 0.5) * CELL;
       let top = max.y - 0.5;
@@ -24,8 +24,9 @@ export class Nav {
         top = h.point.y - 0.05;
         if (h.normal.y < 0.7 || h.point.y > 6) continue;
         o.set(px, h.point.y + 0.05, pz); if (world.cast(o, up, HEAD)) continue;
-        let ok = true;
-        for (const lift of [0.45, 1.2]) { o.set(px, h.point.y + lift, pz); for (const r of ring) if (world.cast(o, d.copy(r), 0.34)) { ok = false; break; } if (!ok) break; }
+        // most of a map is open, and one look at the whole space is much quicker than sixteen rays
+        let ok = true; space.min.set(px - 0.35, h.point.y + 0.44, pz - 0.35); space.max.set(px + 0.35, h.point.y + 1.21, pz + 0.35);
+        if (!world.empty(space)) for (const lift of [0.45, 1.2]) { o.set(px, h.point.y + lift, pz); for (const r of ring) if (world.cast(o, d.copy(r), 0.34)) { ok = false; break; } if (!ok) break; }
         if (!ok) continue;
         const i = this.x.length; this.x.push(px); this.y.push(h.point.y); this.z.push(pz);
         const k = iz * this.nx + ix, c = this.col.get(k); if (c) c.push(i); else this.col.set(k, [i]);

@@ -92,6 +92,8 @@ export class Collision {
     // a clip volume hides nothing, but whatever stands behind it still does
     for (let near = 0; ;) { const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, near, L - 0.02); if (!h) return true; if (!this.clip[h.faceIndex!]) return false; near = h.distance + 0.01; }
   }
+  /** True when nothing at all is inside the box, clip volumes included. */
+  empty(b: THREE.Box3) { return !this.bvh.shapecast({ intersectsBounds: (n) => n.intersectsBox(b), intersectsTriangle: (t: THREE.Triangle) => b.intersectsTriangle(t) }); }
   /** Pushes a vertical capsule (feet at `p`) out of the world. Returns the summed contact normal info. */
   capsule(p: THREE.Vector3, radius: number, height: number, out: Contact): Contact {
     out.ground = false; out.wall = false; out.ceil = false; out.groundN.set(0, 0, 0); out.wallN.set(0, 0, 0);
