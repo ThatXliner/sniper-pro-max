@@ -61,7 +61,7 @@ export class Reel {
   /** Whether a clip worth keeping still has some seconds to go. */
   get rolling() { this.flush(); return !!this.clipper?.caption(this.now); }
   /** Play has stopped, for a moment or for good. `lost` when it can't be picked up where it was, as in a live match, which goes on without you. */
-  rest(lost: boolean) { if (!this.playing) return; this.flush(); this.clipper!.stop(this.now); if (lost) this.stop(); this.playing = false; this.tape.stop(); void this.write(); this.onChange(); }
+  rest(lost: boolean) { if (!this.playing) { /* you paused, and now you've left from there */ if (lost && this.since !== null) { this.stop(); void this.write(); this.onChange(); } return; } this.flush(); this.clipper!.stop(this.now); if (lost) this.stop(); this.playing = false; this.tape.stop(); void this.write(); this.onChange(); }
   carryOn(lost: boolean) { if (lost) this.fresh(); else this.tape.resume(); this.playing = true; }
   leave() { this.rest(true); }
 
