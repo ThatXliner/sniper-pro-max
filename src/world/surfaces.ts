@@ -19,6 +19,8 @@ export interface Surface {
   doubleSide?: boolean;
   /** outdoor walls collect dust near the ground */
   grime?: boolean;
+  /** drifts of it: the scan's ripples give way to broad patches before they can be seen to repeat */
+  dune?: boolean;
   /** gets wet in the rain and rusts. Higher is rustier; 0 is freshly painted */
   weathered?: number;
 }
@@ -77,6 +79,13 @@ export const SURFACES = def({
   winDim: { tex: "plaster", tile: 1, impact: "tile", soft: 1, emissive: 0xe0743a, glow: 0.9 },
   winBlue: { tex: "plaster", tile: 1, impact: "tile", soft: 1, emissive: 0x6f9cff, glow: 1.8 },
   neonRose: { tex: "plaster", tile: 1, impact: "tile", soft: 1, emissive: 0xff3f6c, glow: 8 },
+  // Empty Quarter
+  sand: { tex: "sand", tile: 4.2, tint: 0xf9d8b0, gain: 2.1, rough: 2, impact: "sand", soft: 0.05, dune: true },
+  grit: { tex: "grit", tile: 3.4, tint: 0xf2f0f4, gain: 1.55, rough: 2, impact: "sand", soft: 0.05, dune: true },
+  cracked: { tex: "cracked", tile: 3.2, tint: 0xf4ecec, gain: 1.6, impact: "sand", soft: 0.05 },
+  cliff: { tex: "cliff", tile: 4.6, tint: 0xb6daff, gain: 3.5, impact: "stone", soft: 0.05 },
+  butte: { tex: "cliff", tile: 95, tint: 0xc8d8ff, gain: 3.4, impact: "stone", soft: 0.05 },
+  mud: { tex: "mud", tile: 2.8, tint: 0xc6dfff, gain: 1.62, impact: "stone", soft: 0.12 },
   // freighter
   shipPaint: { tex: "shipPaint", tile: 3.4, gain: 11, impact: "metal", soft: 0.3, weathered: 0 },
   deckPaint: { tex: "plating", tile: 5.2, tint: 0xaee2ff, gain: 2.1, impact: "metal", soft: 0.1, weathered: 0 },

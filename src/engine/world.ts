@@ -11,6 +11,7 @@ import { propOf, type PropId } from "../world/props";
 import { LAYER, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
 import { setWater, waterMaterial } from "./water";
+import albedo from "../world/albedo.json";
 import { setWeather, weathered } from "./weather";
 
 const texLoader = new THREE.TextureLoader();
@@ -33,6 +34,13 @@ export function surfaceMap(name: string, kind: "diff" | "nor" | "arm") {
 }
 export const texturesReady = () => Promise.all(texWait);
 
+/** Sand seen from far off: the average of the scan, broken up by drifts tens of metres wide and streaks along the wind. */
+const DUNE = (mean: number[]) => /* glsl */ `{
+  float away = smoothstep( 9.0, 55.0, length( vViewPosition ) ), broad = spmNoise( vSpmPos * vec3( 0.045, 0.0, 0.021 ) ) * 0.6 + spmNoise( vSpmPos * vec3( 0.16, 0.0, 0.05 ) + 7.0 ) * 0.4, streak = spmNoise( vSpmPos * vec3( 1.9, 0.0, 0.22 ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * vec3( ${mean.map((v) => v.toFixed(4)).join(", ")} ) * mix( 0.92, 1.06, spmBig ), away );
+  diffuseColor.rgb *= mix( vec3( 0.84, 0.79, 0.74 ), vec3( 1.1, 1.11, 1.12 ), broad ) * mix( 0.95, 1.05, streak );
+}`;
+
 const materials = new Map<SurfaceId, THREE.MeshStandardMaterial>();
 function surfaceMaterial(id: SurfaceId) {
   let m = materials.get(id);
@@ -46,7 +54,7 @@ function surfaceMaterial(id: SurfaceId) {
   m.color.multiplyScalar(s.gain ?? 1);
   if (id === "cloth") { m.map = null; m.metalness = 0; m.metalnessMap = null; m.normalScale.set(0.6, 0.6); }
   if (s.emissive !== undefined) { m.map = null; m.color.set(0); m.emissive.set(s.emissive); m.emissiveIntensity = s.glow ?? 1; }
-  lit(m, "world", { grime: s.grime, cloth: id === "cloth" });
+  lit(m, "world", { grime: s.grime, cloth: id === "cloth", extraFragment: s.dune ? DUNE(albedo[s.tex] as number[]) : undefined });
   if (s.weathered !== undefined) weathered(m, s.weathered);
   materials.set(id, m);
   return m;

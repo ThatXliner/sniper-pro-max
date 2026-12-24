@@ -68,6 +68,11 @@ export const PROPS = {
   korean_fire_extinguisher_01: { box: null, albedo: [0.4, 0.04, 0.03], impact: "metal" },
   metal_tool_chest: { box: [0.34, 0.36, 0.18], albedo: [0.35, 0.04, 0.03], impact: "metal" },
   WetFloorSign_01: { box: null, albedo: [0.6, 0.5, 0.05], impact: "wood" },
+  // Empty Quarter
+  old_military_crate: { box: [0.9, 0.3, 0.48], albedo: [0.08, 0.09, 0.05], impact: "wood" },
+  metal_jerrycan: { box: null, albedo: [0.1, 0.1, 0.06], impact: "metal" },
+  quiver_tree_01: { box: [0.16, 1.5, 0.16], albedo: [0.25, 0.2, 0.12], impact: "wood" },
+  wild_rooibos_bush: { box: null, albedo: [0.12, 0.12, 0.05], impact: "wood" },
 } satisfies Record<string, PropDef>;
 
 export type PropId = keyof typeof PROPS;
