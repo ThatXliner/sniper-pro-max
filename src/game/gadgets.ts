@@ -11,8 +11,8 @@ import { loadGear } from "./models";
 import { Smoke } from "./smoke";
 
 interface Can { kind: NadeId; mesh: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; /** seconds since the pin came out */ t: number; cooked: number; landed: boolean; n: number; /** set on a grenade somebody else threw */ key: string | null }
-/** How hard Skip lobs the marker, which is about 15 m at most, and the seconds it takes to fade out first. */
-const LOB = 15; export const FADE = 0.42;
+/** How far away Skip can put the orb, in metres, and the seconds it takes to fade out first. */
+const REACH = 30; export const FADE = 0.42;
 /** How far Shift goes, in metres. */
 const SHIFT = 9.5;
 const HOOK_RANGE = 48, ARC = 26, AMBER = new THREE.Color(0xffc94a).multiplyScalar(2.2);
@@ -29,7 +29,7 @@ export class Gadgets {
   tool: Pocket; /** seconds left of a power that runs for a while */ running = 0;
   private cans: Can[] = []; private smoke: Smoke; private thrown = 0;
   private dots: THREE.InstancedMesh; private rope: THREE.Mesh; private claw: THREE.Mesh;
-  private spot = new THREE.Group(); private glow: THREE.Color; private dial: THREE.Mesh;
+  private spot = new THREE.Group(); private glow: THREE.Color; private dial: THREE.Mesh; private orb: THREE.Mesh;
   private flying: { t: number; from: THREE.Vector3; to: THREE.Vector3 } | null = null;
   /** you stepped through the dark, from here */ onStep: (from: THREE.Vector3) => void = () => {};
   onBlast: (kind: NadeId, at: THREE.Vector3, cooked: number) => void = () => {};
@@ -45,7 +45,7 @@ export class Gadgets {
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: AMBER }), ARC); this.dots.frustumCulled = false; this.dots.count = 0; this.group.add(this.dots);
     this.glow = new THREE.Color(who.visor).multiplyScalar(1.7);
     const glow = new THREE.MeshBasicMaterial({ color: this.glow, side: THREE.DoubleSide }), ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.024, 6, 48).rotateX(Math.PI / 2), glow), post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.7, 5).translate(0, 0.85, 0), glow);
-    this.dial = new THREE.Mesh(new THREE.CircleGeometry(0.4, 3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(who.visor).multiplyScalar(0.8), wireframe: true })); this.spot.add(ring, post, this.dial); this.spot.visible = false; this.group.add(this.spot);
+    this.dial = new THREE.Mesh(new THREE.CircleGeometry(0.4, 3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(who.visor).multiplyScalar(0.8), wireframe: true })); this.orb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), glow); this.orb.position.y = 1.7; this.orb.visible = kind === "blink"; this.spot.add(ring, post, this.dial, this.orb); this.spot.visible = false; this.group.add(this.spot);
     this.smoke = new Smoke(world, pipe.smoke);
   }
   /** Pull the pin. The fuse is running from here on. */
@@ -79,10 +79,10 @@ export class Gadgets {
     for (let i = 0; i < n; i++) { this.fx.emit({ pos: near(0.6), vel: up(), color: 0x10131f, life: 0.35 + Math.random() * 0.5, size: 0.16, grow: 0.7, alpha: 0.5, drag: 2.5 }); if (sparks && i % 3 === 0) this.fx.emit({ pos: near(0.8), vel: up(), color: characterOf(this.kind).visor, life: 0.25 + Math.random() * 0.4, size: 0.035, glow: 4, drag: 2 }); }
   }
   private stepping(dt: number, p: Player) {
-    const m = this.mark; this.spot.visible = !!m?.way; if (!m) return; m.t += dt;
-    if (!m.going) m.way = this.kind === "shift" ? p.along(SHIFT) : p.lob(LOB); else if (m.t < FADE) { this.wisps(p.pos, Math.random() < dt * 90 ? 3 : 0, 1.6); this.wisps(m.way!.to, Math.random() < dt * 60 ? 2 : 0, 1.6); }
+    const m = this.mark, shown = this.spot.visible; this.spot.visible = !!m?.way; if (!m) return; m.t += dt;
+    if (!m.going) m.way = this.kind === "shift" ? p.along(SHIFT) : p.point(REACH); else if (m.t < FADE) { this.wisps(p.pos, Math.random() < dt * 90 ? 3 : 0, 1.6); this.wisps(m.way!.to, Math.random() < dt * 60 ? 2 : 0, 1.6); }
     else { this.mark = null; this.spot.visible = false; const from = p.stepTo(m.way!.to); this.wisps(from, 26, 2.2, true); this.onEvent("blink", p.pos); this.onStep(from); return; }
-    if (m.way) { this.spot.position.copy(m.way.to).setY(m.way.to.y + 0.03); this.spot.scale.setScalar(m.going ? 1 - 0.6 * (m.t / FADE) : 1); this.dial.rotation.y += dt * (m.going ? 14 : 1.6); }
+    if (m.way) { const at = m.way.to.clone().setY(m.way.to.y + 0.03); this.spot.position.lerp(at, shown ? 1 - Math.exp(-30 * dt) : 1); this.orb.scale.setScalar(1 + 0.05 * at.distanceTo(p.pos)); this.spot.scale.setScalar(m.going ? 1 - 0.6 * (m.t / FADE) : 1); this.dial.rotation.y += dt * (m.going ? 14 : 1.6); }
   }
   useTool(p: Player) {
     if (this.kind === "grapple") {
@@ -131,9 +131,9 @@ export class Gadgets {
   private preview(p: Player) {
     this.dots.count = 0; const way = this.mark?.way; (this.dots.material as THREE.MeshBasicMaterial).color.copy(way ? this.glow : AMBER);
     if (way) {
-      // a dot every so often along the line, the lob's in the air from your free hand and the dash's on the ground
-      const low = this.kind === "shift", side = new THREE.Vector3(-Math.cos(p.yaw) * 0.5, -0.3, Math.sin(p.yaw) * 0.5), m = new THREE.Matrix4(), q = new THREE.Quaternion(), last = way.path.length - 1, every = Math.max(1, Math.ceil(last / (ARC - 2))); let i = 0;
-      for (let n = low ? 2 : 6; n <= last && i < ARC; n += low ? 3 : every) { const at = way.path[n]!.clone(); if (low) at.y -= 0.08; else at.addScaledVector(side, 1 - n / last); this.dots.setMatrixAt(i++, m.compose(at, q, new THREE.Vector3().setScalar((0.02 + 0.004 * at.distanceTo(p.pos)) * (this.mark!.going ? 1 - this.mark!.t / FADE : 1)))); }
+      // the dash's line runs along the ground, the orb's hangs from where you're looking to where you'd land
+      const low = this.kind === "shift", m = new THREE.Matrix4(), q = new THREE.Quaternion(), last = way.path.length - 1, every = Math.max(1, Math.ceil(last / (ARC - 2))); let i = 0;
+      for (let n = low ? 2 : 0; n <= last && i < ARC; n += low ? 3 : every) { const at = way.path[n]!.clone(); if (low) at.y -= 0.08; this.dots.setMatrixAt(i++, m.compose(at, q, new THREE.Vector3().setScalar((0.02 + 0.004 * at.distanceTo(p.pos)) * (this.mark!.going ? 1 - this.mark!.t / FADE : 1)))); }
       this.dots.count = i; this.dots.instanceMatrix.needsUpdate = true; return;
     }
     if (!this.cooking) return;
