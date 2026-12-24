@@ -125,7 +125,7 @@ export const PAINTS = [0x5d6b52, 0x3f6f73, 0x77716a, 0x8b6a3f, 0x2b2d31, 0xd8d2c
 /** A character's power. Characters are in characters.ts. */
 export type Tool = "grapple" | "blink" | "shift" | "pulse" | "rush" | "updraft" | "none";
 export type Legs = "classic" | "flow";
-export type Difficulty = "ducks" | "braindead" | "chill" | "normal" | "sharp" | "sweaty";
+export type Difficulty = "ducks" | "braindead" | "chill" | "normal" | "sharp" | "sweaty" | "promax";
 /** What good players do besides shooting straight. A level without it does none of this. */
 export interface Craft {
   /** the soonest one ever fires after it sees you, in seconds, however ready it was */ quickest: number;
@@ -149,6 +149,7 @@ export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: st
   normal: { name: "Normal", react: 0.42, aim: 2.7, settle: 1.1, bullet: 130, damage: 14, assist: 0.04, peek: 1.15, enemies: 9, camp: 4, push: 2, rally: 6, frag: 55, wits: 0.8, fight: 0.8, blurb: "They dodge, hide and come looking." },
   sharp: { name: "Sharp", react: 0.26, aim: 1.9, settle: 0.7, bullet: 170, damage: 19, assist: 0.012, peek: 0.85, enemies: 9, camp: 3, push: 3, rally: 3.5, frag: 75, wits: 0.97, fight: 0.97, blurb: "Stand still and you're done." },
   sweaty: { name: "Sweaty", react: 0.18, aim: 1.25, settle: 0.4, bullet: 240, damage: 19, assist: 0, peek: 0.65, enemies: 9, camp: 2, push: 4, rally: 2, frag: 90, wits: 1, fight: 1, craft: { quickest: 0.18, gap: 11, cook: 0, bait: 0.5, punish: 0.8, trade: 0.9, leap: 0.3, dash: 0, teleport: 0, pairs: false }, blurb: "They bait your shot and trade every kill." },
+  promax: { name: "Sweaty Pro Max", react: 0.18, aim: 1.25, settle: 0.4, bullet: 240, damage: 19, assist: 0, peek: 0.65, enemies: 9, camp: 2, push: 4, rally: 2, frag: 90, wits: 1, fight: 1, craft: { quickest: 0.18, gap: 6, cook: 1.3, bait: 0.6, punish: 0.95, trade: 1, leap: 0.4, dash: 5, teleport: 9, pairs: true }, blurb: "A good team. They dash and teleport too." },
 };
 export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
 export type Mode = "skirmish" | "endless" | "live" | "duel";

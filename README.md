@@ -16,6 +16,7 @@ Use Chrome or another browser with WebGL 2.
 | Rifles, attachments, knives, grenades, bot difficulty, tuning sliders | `src/game/config.ts` |
 | Movement feel | `src/game/player.ts`. `bun tools/hop.ts` compares a hop with one recorded in Phantom Forces |
 | Bot behaviour | `src/game/bots.ts` |
+| Where clever bots lean, smoke, dash and teleport to | `src/game/tactics.ts` |
 | Which guns bots pick, how they work them, how hard they hit | `src/game/arsenal.ts` |
 | How bots learn you're camping | `src/game/haunts.ts` |
 | Kill names and points | `src/game/score.ts` |
@@ -80,4 +81,6 @@ bun run bake souk --rays 48 --step 1    # draft, about 30 seconds
 
 `/dev.html` shows the models and rig poses on their own. `tools/play.ts` runs scripted steps in headless Chrome and saves screenshots. `bun tools/record.ts tools/driver.js out.webm annex 45` records a bot playing, with sound.
 
-`bun tools/match.ts roam normal` plays a three-minute match in headless Chrome and prints how it went: kills, deaths, damage taken, how often enemies came near or aimed at you, and frame rate. Use `camp` instead of `roam` to sit on one spot. Run it before and after you change the bots. For numbers that don't jump around, `bun tools/bots.ts 12` plays 12 minutes on every map at every difficulty without a browser.
+`bun tools/match.ts roam normal` plays a three-minute match in headless Chrome and prints how it went: kills, deaths, damage taken, how often enemies came near or aimed at you, and frame rate. Use `camp` instead of `roam` to sit on one spot. Run it before and after you change the bots. For numbers that don't jump around, `bun tools/bots.ts 12` plays 12 minutes on every map at every difficulty without a browser. Put `SEED=1` in front to play the same matches again.
+
+The top two levels, Sweaty and Sweaty Pro Max, are hard because of what the bots do, not how fast they aim. Everything only they do is under `craft` in the `DIFFICULTY` table, and a level without `craft` does none of it. They never fire sooner than `craft.quickest` after seeing you, and only act on what their side has seen or heard. In solo your own side only gets the grenades, or it would win the match for you. Anything that would feel unfair if you missed it, such as a teleport or a dash, goes through the `cue` hook, which live games send to everyone.
