@@ -353,6 +353,7 @@ export class Game {
     if (v.human) return;
     const bot = v as Bot, dir = new THREE.Vector3().subVectors(p, from.pos).setY(0).normalize();
     if (zone === "head" && killed) this.fx.headshot(p, dir, bot.team === 1 ? 0xff1f52 : 0x2fd0ff); else this.fx.body(p, dir);
+    if (this.coda > 0) return; // the match is over, so a late one only looks good
     if (killed) { this.audio.play("bodyfall", { at: v.pos, gain: 1, delay: 0.45, vary: 0.1 }); if (!from.human) { from.kills++; this.point(from.team, from, v, weapon, zone === "head"); } }
     if (!from.human) return;
     this.score.hit(tags); this.hud.hitmark(zone === "head", killed); this.reel.tape.note("hit", zone === "head", killed);
