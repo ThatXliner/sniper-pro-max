@@ -3,7 +3,7 @@ import { noTags } from "../src/game/actor";
 import { DIFFICULTY, LEVELS, RIFLES, STOCK, TUNE_RANGE, rapid, tuned } from "../src/game/config";
 import { MULTI_WINDOW, Score } from "../src/game/score";
 
-const kill = (s: Score, now: number) => s.kill({ zone: "torso", distance: 20, tags: { ...noTags(), scoped: true, sinceScoped: 2 }, revenge: false, saved: false }, now);
+const kill = (s: Score, now: number) => s.kill({ zone: "torso", distance: 20, tags: { ...noTags(), scoped: true, sinceScoped: 2 }, revenge: false, saved: false, weapon: "AWP" }, now);
 
 test("quick kills chain into named multikills, slow ones don't", () => {
   const s = new Score(); expect(kill(s, 0).multi).toBeNull();

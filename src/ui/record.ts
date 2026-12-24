@@ -1,0 +1,22 @@
+import type { Totals } from "../game/career";
+import type { Score } from "../game/score";
+import { h } from "./dom";
+
+type Tally = Pick<Totals, "seconds" | "kills" | "heads" | "deaths" | "shots" | "hits" | "points" | "triples" | "walls" | "longest" | "best" | "bestMulti">;
+const n = (v: number) => v.toLocaleString("en"), share = (a: number, of: number) => (of ? `${Math.round(Math.min(1, a / of) * 100)}%` : "–");
+const span = (s: number) => (s < 60 ? `${Math.floor(s)} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`);
+const ROWS: [string, (t: Tally) => string][] = [
+  ["Kills", (t) => n(t.kills)], ["Headshots", (t) => (t.heads ? `${n(t.heads)} (${share(t.heads, t.kills)})` : "0")], ["Shots that hit", (t) => share(t.hits, t.shots)],
+  ["Deaths", (t) => n(t.deaths)], ["Kills per death", (t) => (t.deaths ? (t.kills / t.deaths).toFixed(1) : "–")],
+  ["Best streak", (t) => n(t.best)], ["Biggest multi-kill", (t) => (t.bestMulti > 1 ? `×${t.bestMulti}` : "–")], ["Triple kills or better", (t) => n(t.triples)], ["Kills through walls", (t) => n(t.walls)], ["Longest kill", (t) => (t.longest ? `${Math.round(t.longest)} m` : "–")],
+  ["Points", (t) => n(t.points)], ["Time played", (t) => span(t.seconds)],
+];
+
+/** Your numbers: all time, with this match beside them when there is one. */
+export function record(all: Totals, match: Score | null) {
+  const d = h("section", "sheet record", "<h2>Your stats</h2>"); if (!all.kills && !all.shots && !all.deaths) { d.append(h("p", "", "Nothing here yet. Play a match and your numbers show up.")); return d; }
+  d.append(h("table", "", `<thead><tr><th></th>${match ? "<th>This match</th>" : ""}<th>All time</th></tr></thead><tbody>${ROWS.map(([label, of]) => `<tr><th>${label}</th>${match ? `<td>${of(match)}</td>` : ""}<td>${of(all)}</td></tr>`).join("")}${all.finished ? `<tr><th>Matches won</th>${match ? "<td></td>" : ""}<td>${n(all.won)} of ${n(all.finished)}</td></tr>` : ""}</tbody>`));
+  const guns = Object.entries(all.guns).sort((a, b) => b[1].kills - a[1].kills), top = guns[0]?.[1].kills ?? 1;
+  if (guns.length) d.append(h("h3", "", "Kills by weapon"), h("div", "guns", guns.map(([name, g]) => `<div style="--k:${g.kills / top};--h:${g.heads / top}"><span>${name}</span><b>${n(g.kills)}</b><small>${g.heads ? `${share(g.heads, g.kills)} headshots` : ""}</small><i></i></div>`).join("")));
+  d.append(h("p", "", "Kept in this browser, so another computer starts from zero.")); return d;
+}

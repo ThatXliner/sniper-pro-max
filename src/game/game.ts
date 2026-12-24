@@ -255,7 +255,7 @@ export class Game {
     if (!killed) { this.audio.hit("mark", hear, head ? 1.5 : 1); return; }
     this.gadgets.reward(); this.self.kills++; if (zone === "head") this.self.heads++;
     const saved = !!bot.target && !bot.target.human && this.now - bot.lastSeen < 1;
-    const r = this.score.kill({ zone, distance: dist, tags, revenge: this.nemesis === v, saved }, this.now); if (this.nemesis === v) this.nemesis = null;
+    const r = this.score.kill({ zone, distance: dist, tags, revenge: this.nemesis === v, saved, weapon }, this.now); if (this.nemesis === v) this.nemesis = null;
     this.audio.dip(hear, head ? 0.35 : 0.45); this.audio.hit(head ? "ding" : "kill", hear); if (head && !this.live) this.slow = 0.055;
     this.hud.awards(r.awards); if (r.multi) this.hud.multikill(r.multi.level, r.multi.name); if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`); else if (r.multi && this.score.run > Math.max(4, r.multi.level)) this.hud.runText(`${this.score.run} in a row`);
     this.point(0, this.self, v, weapon, zone === "head");
@@ -436,7 +436,7 @@ export class Game {
     if (m.going) screen.blink = Math.max(screen.blink, 0.85 * Math.min(1, m.t / FADE) ** 2);
   }
   private playFrame(dt: number) {
-    const { input: i, player: p, settings: s } = this, live = this.self.alive, r = this.rifle; this.clock += dt;
+    const { input: i, player: p, settings: s } = this, live = this.self.alive, r = this.rifle; this.clock += dt; this.score.seconds += dt;
     this.slow -= dt; const wdt = this.slow > 0 ? dt * 0.22 : dt;
     if (live) this.choosing();
     const { e, speedK } = this.aim(dt, live, r);

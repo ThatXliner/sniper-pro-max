@@ -3,6 +3,7 @@ import { SLOTS, slotFor } from "../engine/own";
 import { ACTIONS, bind, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
 import { DIFFICULTY, LEVELS, rifleOf, SENS, TURN, saveSettings, type Settings } from "../game/config";
+import type { Career } from "../game/career";
 import type { Game, Phase, Result } from "../game/game";
 import type { Bench } from "../game/viewmodel";
 import { MAPS } from "../world/build";
@@ -10,6 +11,7 @@ import { CharacterScreen, powerIcon } from "./character";
 import { button, h, slider } from "./dom";
 import { glance } from "./glance";
 import { LoadoutScreen } from "./loadout";
+import { record } from "./record";
 
 type Opt<T> = { v: T; label: string; note: string };
 
@@ -23,9 +25,9 @@ const CREDITS = `
 
 export class Menu {
   readonly root = h("div", "menu");
-  private panel: "none" | "controls" | "settings" | "credits" | "loadout" | "character" = "none"; /** the key slot waiting to be told its new key */ private asking: { action: Action; slot: number } | null = null; private said = ""; private stale = false;
+  private panel: "none" | "controls" | "settings" | "credits" | "stats" | "loadout" | "character" = "none"; /** the key slot waiting to be told its new key */ private asking: { action: Action; slot: number } | null = null; private said = ""; private stale = false;
   private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private trouble = ""; private online: Record<string, number> = {}; private bench: LoadoutScreen; private cast: CharacterScreen;
-  constructor(private game: Game, private s: Settings) { this.bench = new LoadoutScreen(game, s, () => this.shut(), () => void this.play()); this.cast = new CharacterScreen(game, s, () => { this.click(); this.shut(); }, () => void this.play()); game.onLost = (why) => { this.trouble = why; this.render(); }; this.invited(); void this.count(); setInterval(() => { if (this.phase === "menu" && s.mode === "live") void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) void this.freshen(); }); }
+  constructor(private game: Game, private s: Settings, private career: Career) { this.bench = new LoadoutScreen(game, s, () => this.shut(), () => void this.play()); this.cast = new CharacterScreen(game, s, () => { this.click(); this.shut(); }, () => void this.play()); game.onLost = (why) => { this.trouble = why; this.render(); }; this.invited(); void this.count(); setInterval(() => { if (this.phase === "menu" && s.mode === "live") void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) void this.freshen(); }); }
   /** Notices when a newer build has gone live while this tab sat open. */
   private async freshen() {
     if (this.stale || this.phase === "playing" || !import.meta.env.PROD) return;
@@ -157,11 +159,11 @@ export class Menu {
     if (this.panel === "loadout") { r.append(this.bench.root); return; }
     const top = h("header", "", `<strong>Sniper Pro Max</strong>`), nav = h("nav");
     const link = (t: string, f: () => void, on = false) => { const b = h("button", `link ${on ? "on" : ""}`, t) as HTMLButtonElement; b.type = "button"; b.onclick = () => { this.click(); f(); }; nav.append(b); };
-    const tog = (x: "controls" | "settings" | "credits") => () => { this.panel = this.panel === x ? "none" : x; this.render(); };
+    const tog = (x: "controls" | "settings" | "credits" | "stats") => () => { this.panel = this.panel === x ? "none" : x; this.render(); };
     if (p !== "menu") link("Leave match", () => { this.game.toMenu(); });
     if (this.stale && p !== "paused") { link("Update ready. Reload", () => location.reload(), true); nav.lastElementChild!.classList.add("fresh"); }
-    link("Controls", tog("controls"), this.panel === "controls"); link("Settings", tog("settings"), this.panel === "settings"); link("Credits", tog("credits"), this.panel === "credits"); top.append(nav); r.append(top);
-    const main = h("main"); if (this.panel === "settings") main.append(this.settings()); else if (this.panel === "controls") main.append(this.controls()); else if (this.panel === "credits") main.append(h("section", "sheet credits", CREDITS)); else { if (p === "over" && this.result) main.append(this.report(this.result)); else { if (p === "paused") main.append(h("h1", "", "Paused")); main.append(this.rifles()); } main.append(this.kit()); } r.append(main);
+    link("Stats", tog("stats"), this.panel === "stats"); link("Controls", tog("controls"), this.panel === "controls"); link("Settings", tog("settings"), this.panel === "settings"); link("Credits", tog("credits"), this.panel === "credits"); top.append(nav); r.append(top);
+    const main = h("main"); if (this.panel === "stats") main.append(record(this.career.totals, p === "menu" ? null : this.game.score)); else if (this.panel === "settings") main.append(this.settings()); else if (this.panel === "controls") main.append(this.controls()); else if (this.panel === "credits") main.append(h("section", "sheet credits", CREDITS)); else { if (p === "over" && this.result) main.append(this.report(this.result)); else { if (p === "paused") main.append(h("h1", "", "Paused")); main.append(this.rifles()); } main.append(this.kit()); } r.append(main);
     const go = h("button", "play", p === "paused" ? "Resume" : p === "over" ? (this.game.live ? "Next round" : "Again") : "Drop in") as HTMLButtonElement; go.type = "button"; go.onclick = () => void this.play(); const foot = h("footer"); if (this.trouble) foot.append(h("p", "trouble", this.trouble)); foot.append(go, h("p", "press", "<kbd>Space</kbd>")); r.append(foot, h("div", "loader", "Setting the light"));
     const sh = r.querySelector(".sheet"); if (sh) sh.scrollTop = scroll;
   }

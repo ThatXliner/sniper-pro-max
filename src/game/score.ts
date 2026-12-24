@@ -2,7 +2,7 @@ import type { ShotTags } from "./actor";
 import type { Zone } from "./rig";
 
 export interface Award { text: string; points: number; big?: boolean }
-export interface KillInfo { zone: Zone; distance: number; tags: ShotTags; revenge: boolean; saved: boolean }
+export interface KillInfo { zone: Zone; distance: number; tags: ShotTags; revenge: boolean; saved: boolean; /** what did it, by name */ weapon: string }
 
 const MULTI = ["", "", "Double kill", "Triple kill", "Multi kill", "Mega kill", "Ultra kill", "Ultra kill", "Monster kill", "Monster kill", "Go outside"];
 const RUNS: Record<number, string> = { 5: "On a roll", 10: "Unbothered", 15: "Untouchable", 20: "Local legend", 30: "They're filing a report" };
@@ -10,7 +10,7 @@ export const MULTI_WINDOW = 4.5;
 
 /** The player's running tally: turns kills into named awards. */
 export class Score {
-  points = 0; kills = 0; deaths = 0; heads = 0; shots = 0; hits = 0; best = 0; run = 0; longest = 0; bestMulti = 0;
+  points = 0; kills = 0; deaths = 0; heads = 0; shots = 0; hits = 0; best = 0; run = 0; longest = 0; bestMulti = 0; seconds = 0; /** times a chain got to three */ triples = 0; walls = 0; readonly guns: Record<string, { kills: number; heads: number }> = {};
   private chain = 0; private lastKill = -99;
   shot() { this.shots++; }
   hit() { this.hits++; }
@@ -19,6 +19,7 @@ export class Score {
   kill(k: KillInfo, now: number): { awards: Award[]; multi: { level: number; name: string } | null; run: string | null } {
     this.chain = now - this.lastKill < MULTI_WINDOW ? this.chain + 1 : 1; this.lastKill = now;
     this.kills++; this.run++; this.best = Math.max(this.best, this.run); this.longest = Math.max(this.longest, k.distance); this.bestMulti = Math.max(this.bestMulti, this.chain);
+    const g = (this.guns[k.weapon] ??= { kills: 0, heads: 0 }); g.kills++; if (k.zone === "head") g.heads++; if (this.chain === 3) this.triples++; if (k.tags.walls > 0) this.walls++;
     const a: Award[] = [], t = k.tags, add = (text: string, points: number, big = false) => a.push({ text, points, big });
     if (k.zone === "head") { this.heads++; add("Headshot", 150, true); } else if (t.by === "backstab") add("Backstab", 175, true); else if (t.by === "knife") add("Knifed", 150, true); else if (t.by) add("Blown up", 100); else add("Kill", 100);
     if (t.by === "cooked") add("Well cooked", 50);

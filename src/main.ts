@@ -1,3 +1,4 @@
+import { Career } from "./game/career";
 import { loadSettings } from "./game/config";
 import { Game } from "./game/game";
 import { Stats } from "./net/stats";
@@ -8,12 +9,12 @@ const ui = document.querySelector("#ui")!, settings = loadSettings();
 if (!MAPS.some((m) => m.id === settings.map)) settings.map = MAPS[0]!.id;
 const game = new Game(document.querySelector("#view")!, settings);
 game.audio.setVolume(settings.volume, settings.music);
-const menu = new Menu(game, settings);
+const career = new Career(), menu = new Menu(game, settings, career);
 ui.append(game.hud.root, menu.root);
 const stats = new Stats(settings, () => game.score);
-game.onPhase = (p, r) => { menu.show(p, r); stats.phase(p); };
+game.onPhase = (p, r) => { if (p !== "playing") career.bank(game.score, r?.won); menu.show(p, r); stats.phase(p); };
 // most people leave by closing the tab
-addEventListener("pagehide", () => stats.end(true));
+addEventListener("pagehide", () => { career.bank(game.score); stats.end(true); });
 
 try {
   await game.load(settings.map);
