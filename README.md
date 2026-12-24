@@ -29,7 +29,9 @@ Sandbox is the mode for practising. You're alone on any map with no clock and no
 | Your all-time stats | `src/game/career.ts` keeps them, `src/ui/record.ts` shows them |
 | Which moments get clipped, what they're worth and what they're called | `TABLE` in `src/game/moments.ts` |
 | Highlights: the reel after a match, the Highlights tab | `src/ui/reel.ts` |
-| Highlights: how clips are filmed, drawn over and saved | `src/engine/recorder.ts`, `tape.worker.ts`, `overlay.ts` and `mux.ts`. `bun tools/reel.ts` measures what filming costs |
+| Highlights: what gets written down while you play | `src/game/tape.ts`, and `src/game/reel.ts` for which parts are kept. `bun tools/reel.ts` measures what it costs |
+| Highlights: playing a clip back, and where the outside camera goes | `src/game/replay.ts` and `src/game/director.ts`, put on the page by `src/game/theatre.ts` |
+| Highlights: captions, video files, what's kept on this device | `src/engine/overlay.ts`, `save.ts` and `shelf.ts` |
 | Maps | `src/world/maps/`, then list the map in `src/world/build.ts` |
 | Materials | `src/world/surfaces.ts` |
 | Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures |
@@ -71,13 +73,15 @@ A passkey belongs to the host it was made on, so one made on localhost won't ope
 
 ## How highlights work
 
-The game films itself while you play, at 1280x720 and 30 frames a second, and forgets everything but the last few seconds. When something good happens it keeps those seconds and a little of what follows, and moments close together become one clip. The page only hands each picture to a worker. The worker draws the crosshair, hit marker, kill feed and caption on it, and encodes it. If a match starts running slow, filming stops until the next one.
+The game never films anything. While you play it writes down where everybody is, where you're looking and what happens, and forgets everything but the last half minute. When something good happens it keeps those seconds and a little of what follows, and moments close together become one clip. K records for as long as you like, up to two minutes, and L keeps the last 20 seconds.
 
-The best five clips play after the match. They're also kept in the browser's IndexedDB, up to 150 MB, and the weakest go first. Nothing is uploaded or counted.
+A clip is played back by the game itself, with its own bodies, guns, smoke and sounds, either through your eyes or from an outside camera. That camera is worked out for the whole clip before it starts, which is how it stays out of walls and seldom cuts. A video file is only made when you ask for one, a frame at a time, so a slow computer makes the same 1080p file as a fast one.
 
-Clips have the guns and the map in them but no music, so a cut never lands in the middle of a tune.
+Clips are kept in the browser's IndexedDB, up to 60 MB. When that's full the weakest of the game's own picks go first, and what you recorded yourself is never thrown out. Nothing is uploaded or counted.
 
-Filming needs WebCodecs. Without it there's no reel, no Highlights tab and no setting. A browser that can't write MP4 saves WebM.
+A clip only plays between the walls it was made in, so changing a map's geometry clears the clips from it. Changing the lists at the top of `tape.ts` clears every clip, since `FORMAT` is worked out from them.
+
+Video files have the guns and the map in them but no music. Without WebCodecs a file is recorded as the clip plays instead, and without `MediaRecorder` either there's no Save. A browser that can't write MP4 saves WebM.
 
 ## After changing a map
 
