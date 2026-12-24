@@ -5,7 +5,7 @@ import { Collision } from "../src/engine/world";
 import { segSeg, type Hit, type Person } from "../src/game/actor";
 import { Squad, type Bot } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, type Difficulty } from "../src/game/config";
+import { DIFFICULTY, LEVELS, type Difficulty } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
@@ -43,5 +43,5 @@ function play(map: (typeof MAPS)[number], world: Collision, nav: Nav, difficulty
   const m = secs / 60, pc = (n: number) => `${Math.round((100 * n) / fell.n)}%`;
   return { map: map.id, difficulty, "kills/min": +(me.kills / m).toFixed(1), "deaths per 100 kills": Math.round((100 * deaths) / me.kills), "best streak": best, "damage/min": Math.round(took / m), "their shots/min": Math.round(shots / m), "that hit": `${Math.round((100 * hits) / shots)}%`, "never saw you": pc(fell.blind), "never fired": pc(fell.silent), "walking along": pc(fell.strolling) };
 }
-const rows = []; for (const map of MAPS) { if (only && only !== "all" && !only.split(",").includes(map.id)) continue; const world = new Collision(buildKit(map).soup), nav = new Nav(world, v(map.bounds.min), v(map.bounds.max)); for (const d of ["chill", "normal", "sharp"] as const) if (!level || level === d) rows.push(play(map, world, nav, d, +minutes * 60)); }
+const rows = []; for (const map of MAPS) { if (only && only !== "all" && !only.split(",").includes(map.id)) continue; const world = new Collision(buildKit(map).soup), nav = new Nav(world, v(map.bounds.min), v(map.bounds.max)); for (const d of LEVELS) if (!level || level === d) rows.push(play(map, world, nav, d, +minutes * 60)); }
 console.table(rows);

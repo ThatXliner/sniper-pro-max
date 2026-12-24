@@ -2,7 +2,7 @@ import { at as file } from "../engine/files";
 import { SLOTS, slotFor } from "../engine/own";
 import { ACTIONS, bind, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
-import { DIFFICULTY, rifleOf, SENS, TURN, saveSettings, type Settings } from "../game/config";
+import { DIFFICULTY, LEVELS, rifleOf, SENS, TURN, saveSettings, type Settings } from "../game/config";
 import type { Game, Phase, Result } from "../game/game";
 import type { Bench } from "../game/viewmodel";
 import { MAPS } from "../world/build";
@@ -93,7 +93,7 @@ export class Menu {
   private kit() {
     const s = this.s, k = h("section", "kit-row");
     if (this.phase !== "paused") k.append(this.choice("Map", MAPS.map((m) => ({ v: m.id, label: m.name, note: m.blurb })), s.map, (v) => { s.map = v; }), this.choice("Match", [{ v: "skirmish", label: "First to 75", note: "Your six against their eight." }, { v: "endless", label: "Endless", note: "No score limit. Stay as long as you like." }, { v: "live", label: "Live", note: "Real people, eight a side. Bots fill the empty seats." }], s.mode, (v) => { s.mode = v; if (v === "live") void this.count(); }), ...(s.mode === "live" ? this.live() : []));
-    if (this.phase !== "paused" && !(s.mode === "live" && s.room === "open")) k.append(this.choice("Bots", (["chill", "normal", "sharp"] as const).map((d) => ({ v: d, label: d[0]!.toUpperCase() + d.slice(1), note: DIFFICULTY[d].blurb })), s.difficulty, (v) => { s.difficulty = v; }));
+    if (this.phase !== "paused" && !(s.mode === "live" && s.room === "open")) k.append(this.choice("Bots", LEVELS.map((d) => ({ v: d, label: DIFFICULTY[d].name, note: DIFFICULTY[d].blurb })), s.difficulty, (v) => { s.difficulty = v; }));
     k.append(this.choice("Legs", [{ v: "classic", label: "Classic", note: "Sprint, slide, dive, hop, climb." }, { v: "flow", label: "Flow", note: "Adds wall running and a double jump." }], s.legs, (v) => { s.legs = v; }));
     return k;
   }

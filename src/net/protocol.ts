@@ -1,4 +1,4 @@
-import { KNIVES, NADES, PAINTS, PARTS, PISTOL, RIFLES, weaponOf, type Difficulty, type Fitted, type Held, type NadeId } from "../game/config";
+import { KNIVES, LEVELS, NADES, PAINTS, PARTS, PISTOL, RIFLES, weaponOf, type Difficulty, type Fitted, type Held, type NadeId } from "../game/config";
 import type { Zone } from "../game/rig";
 
 /** Seats on each side. Bots keep whatever people don't fill. */
@@ -55,7 +55,7 @@ export const MOST: Record<string, number> = Object.fromEntries([...[...RIFLES, P
 
 export const cleanName = (s: unknown) => (typeof s === "string" ? s : "").replace(/[^\p{L}\p{N} _.\-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 16);
 export const cleanCode = (s: unknown) => (typeof s === "string" ? s : "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
-export const isDifficulty = (s: unknown): s is Difficulty => s === "chill" || s === "normal" || s === "sharp";
+export const isDifficulty = (s: unknown): s is Difficulty => LEVELS.includes(s as Difficulty);
 /** Two decimals is a centimetre, which is plenty. */
 export const r2 = (n: number) => Math.round(n * 100) / 100;
 export const r3 = (n: number) => Math.round(n * 1000) / 1000;

@@ -33,3 +33,4 @@ test("every card on the loadout screen has its picture", () => {
   const own = RIFLES.flatMap((r) => [r.id, `scope-${r.id}`, ...(r.id === "mosin" ? [] : ["", "-extended", "-quickmag"].map((k) => `mag-${r.id}${k}`))]);
   for (const n of [...own, "mosin_mag", "mosin_clip", ...KNIVES.map((k) => k.id), "frag", "impact", "stun", ...PARTS.filter((p) => p.slot !== "mag").map((p) => p.id)]) expect(existsSync(`public/ui/${n}.webp`) || n).toBe(true);
 });
+test("a difficulty that isn't one of ours falls back to normal", () => { expect(saved({ difficulty: "sweaty" }).difficulty).toBe("sweaty"); expect(saved({ difficulty: "nonsense" }).difficulty).toBe("normal"); });

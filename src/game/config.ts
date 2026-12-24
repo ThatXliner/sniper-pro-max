@@ -114,17 +114,23 @@ export const PAINTS = [0x5d6b52, 0x3f6f73, 0x77716a, 0x8b6a3f, 0x2b2d31, 0xd8d2c
 /** A character's power. Characters are in characters.ts. */
 export type Tool = "grapple" | "blink" | "shift" | "pulse" | "rush" | "updraft" | "none";
 export type Legs = "classic" | "flow";
-export type Difficulty = "chill" | "normal" | "sharp";
+export type Difficulty = "ducks" | "braindead" | "chill" | "normal" | "sharp" | "sweaty";
 export interface BotSkill {
   react: number; aim: number; settle: number; bullet: number; damage: number; assist: number; peek: number; enemies: number;
   /** kills from one spot before they come for you there */ camp: number; /** most that come at once, and the seconds between one setting off and the next */ push: number; rally: number;
-  /** damage in the middle of their frags; 0 and they only throw smoke */ frag: number; /** how often they do the clever thing: duck, move on, look where a shot came from */ wits: number;
+  /** damage in the middle of their frags; 0 and they only throw smoke */ frag: number; /** 0 to 1, how often they do the clever thing: duck, move on, look where a shot came from */ wits: number;
+  /** 0 to 1, how often one caught out dodges, takes cover or comes after you. At 0 it walks its route whatever happens */ fight: number;
 }
-export const DIFFICULTY: Record<Difficulty, BotSkill & { blurb: string }> = {
-  chill: { react: 0.85, aim: 4.2, settle: 2.4, bullet: 80, damage: 10, assist: 0.075, peek: 1.5, enemies: 8, camp: 6, push: 1, rally: 9, frag: 0, wits: 0.45, blurb: "Slow bullets, forgiving heads." },
-  normal: { react: 0.42, aim: 2.7, settle: 1.1, bullet: 130, damage: 14, assist: 0.04, peek: 1.15, enemies: 9, camp: 4, push: 2, rally: 6, frag: 55, wits: 0.8, blurb: "They shoot back. Keep moving." },
-  sharp: { react: 0.26, aim: 1.9, settle: 0.7, bullet: 170, damage: 19, assist: 0.012, peek: 0.85, enemies: 9, camp: 3, push: 3, rally: 3.5, frag: 75, wits: 0.97, blurb: "Stand still and you're done." },
+/** Easiest first, the way the menu shows them. */
+export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: string }> = {
+  ducks: { name: "Sitting ducks", react: 9, aim: 8, settle: 9, bullet: 60, damage: 0, assist: 0.075, peek: 20, enemies: 9, camp: 999, push: 0, rally: 99, frag: 0, wits: 0, fight: 0, blurb: "They stand there. Nobody shoots back." },
+  braindead: { name: "Braindead", react: 0.95, aim: 4.6, settle: 2.8, bullet: 75, damage: 9, assist: 0.075, peek: 1.5, enemies: 8, camp: 6, push: 1, rally: 9, frag: 0, wits: 0.3, fight: 0, blurb: "They stroll about and mostly miss." },
+  chill: { name: "Chill", react: 0.62, aim: 3.3, settle: 1.9, bullet: 100, damage: 13, assist: 0.04, peek: 1.15, enemies: 8, camp: 4, push: 2, rally: 6, frag: 55, wits: 0.6, fight: 0, blurb: "They shoot back, but they won't dodge." },
+  normal: { name: "Normal", react: 0.42, aim: 2.7, settle: 1.1, bullet: 130, damage: 14, assist: 0.04, peek: 1.15, enemies: 9, camp: 4, push: 2, rally: 6, frag: 55, wits: 0.8, fight: 0.8, blurb: "They dodge, hide and come looking." },
+  sharp: { name: "Sharp", react: 0.26, aim: 1.9, settle: 0.7, bullet: 170, damage: 19, assist: 0.012, peek: 0.85, enemies: 9, camp: 3, push: 3, rally: 3.5, frag: 75, wits: 0.97, fight: 0.97, blurb: "Stand still and you're done." },
+  sweaty: { name: "Sweaty", react: 0.14, aim: 1.25, settle: 0.4, bullet: 240, damage: 19, assist: 0, peek: 0.65, enemies: 9, camp: 2, push: 4, rally: 2, frag: 90, wits: 1, fight: 1, blurb: "They've had six coffees." },
 };
+export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
 export type Mode = "skirmish" | "endless" | "live";
 
 /** A gun and everything you carry with it. There is exactly one for each gun. */
@@ -155,6 +161,7 @@ export function loadSettings(): Settings {
   try {
     // before loadouts there was one saved rifle; it becomes the pick
     const { rifle, known: _, ...saved } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Settings> & { rifle?: string; known?: unknown }, s: Settings = { ...DEFAULTS, ...saved }, now = (id: string) => RENAMED[id] ?? id;
+    if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty;
     // a loadout's gun could once be swapped, leaving two of one gun and none of another; the one in use wins, then the one with the most done to it
     const held = s.loadouts[s.pick], rank = (l: Loadout) => (l === held ? 99 : fuss(l));
     s.pick = Math.max(0, RIFLES.findIndex((r) => r.id === (held?.rifle ?? now(rifle ?? "")))); s.loadouts = RIFLES.map((r) => s.loadouts.filter((l) => l.rifle === r.id).sort((a, b) => rank(b) - rank(a))[0] ?? plain(r.id));

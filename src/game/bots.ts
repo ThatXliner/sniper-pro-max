@@ -254,12 +254,12 @@ export class Squad implements Cast {
       };
       for (const p of this.people()) consider(p); for (const o of this.bots) consider(o);
       const t = best as Actor | null;
-      if (t && t !== b.target) { b.react = (this.skill.react + Math.random() * 0.35) * (b.team === 0 && !this.even ? 1.3 : 1) + (t.human ? (t as Person).notice : 0); b.heat = 0; b.fresh = true; b.chase = false;
+      if (t && t !== b.target) { b.react = (this.skill.react + Math.random() * Math.min(0.35, this.skill.react * 1.3)) * (b.team === 0 && !this.even ? 1.3 : 1) + (t.human ? (t as Person).notice : 0); b.heat = 0; b.fresh = true; b.chase = false;
         // already looking down the right line with the gun up, so it's quicker
-        const c = t.pos; if (b.aim > 0.5 && Math.abs(turn(Math.atan2(-(c.x - b.pos.x), -(c.z - b.pos.z)) - b.yaw)) < 0.35) b.react *= 0.7;
-        if (t.human && Math.random() < this.skill.wits) this.call(b, t);
+        const c = t.pos; if (this.skill.fight && b.aim > 0.5 && Math.abs(turn(Math.atan2(-(c.x - b.pos.x), -(c.z - b.pos.z)) - b.yaw)) < 0.35) b.react *= 0.7;
+        if (t.human && Math.random() < this.skill.fight) this.call(b, t);
       }
-      b.seen = !!t; if (t) { b.target = t; b.lastSeen = this.now; b.lost = { at: (t.human && (t as Person).decoy?.pos || t.pos).clone(), until: this.now + 10 }; if (t.human && !(t as Person).decoy) this.haunts[b.team].sign(t.id, t.pos); } else if (this.now - b.lastSeen > 1.2) { if (b.target?.human && b.target.alive && b.drill.charge === 0 && Math.random() < this.skill.wits) b.chase = true; b.target = null; }
+      b.seen = !!t; if (t) { b.target = t; b.lastSeen = this.now; b.lost = { at: (t.human && (t as Person).decoy?.pos || t.pos).clone(), until: this.now + 10 }; if (t.human && !(t as Person).decoy) this.haunts[b.team].sign(t.id, t.pos); } else if (this.now - b.lastSeen > 1.2) { if (b.target?.human && b.target.alive && b.drill.charge === 0 && Math.random() < this.skill.fight) b.chase = true; b.target = null; }
     }
     for (const p of this.people()) if (p.team !== b.team && this.quiet.get(p.id)! > 0 && this.sees(p, b.pos, 1.6)) this.quiet.set(p.id, 0);
   }
@@ -268,7 +268,7 @@ export class Squad implements Cast {
   private call(b: Bot, t: Actor) { for (const o of this.bots) if (o !== b && o.alive && o.team === b.team && !o.target && o.pos.distanceTo(b.pos) < 30) o.lost = { at: ((t as Person).decoy?.pos ?? t.pos).clone(), until: this.now + 6 }; }
   /** Decides, once each time, what to do about a hit it lived through or an enemy it met in the open. */
   private wake(b: Bot) {
-    if (this.now < b.blind || b.flee) return; const w = b.wound, clever = Math.random() < this.skill.wits;
+    if (!this.skill.fight || this.now < b.blind || b.flee) return; const w = b.wound, clever = Math.random() < this.skill.fight;
     if (w && w !== b.felt) {
       b.felt = w; if (!b.target) { b.mind = { at: w.from, until: this.now + 2.5 }; b.nextLook = 0; }
       if (clever && b.brain.do === "peek") { b.brain = { do: "hide", post: b.brain.post, until: this.now + 0.7 + Math.random() }; return; }
@@ -303,7 +303,7 @@ export class Squad implements Cast {
     else if (br.do === "duel") {
       const t = b.target; if (!t || !b.seen || b.reload > 0 || this.now > br.until) { if (!t || !this.bolt(b, t.pos)) b.brain = { do: "think" }; }
       else {
-        if (this.now > br.flip) { br.side = br.side === 1 ? -1 : 1; br.flip = this.now + 0.35 + Math.random() * 0.6; br.low = Math.random() < this.skill.wits * 0.25; }
+        if (this.now > br.flip) { br.side = br.side === 1 ? -1 : 1; br.flip = this.now + 0.35 + Math.random() * 0.6; br.low = Math.random() < this.skill.fight * 0.25; }
         const to = this.d.subVectors(t.pos, b.pos).setY(0), L = to.length(); to.divideScalar(L || 1); const step = () => want.set(-to.z * br.side, 0, to.x * br.side).addScaledVector(to, L > b.drill.range * 1.2 ? 0.5 : L < 7 ? -0.5 : 0).normalize(), open = () => this.nav.floor(this.h.copy(b.pos).addScaledVector(want, 0.8)) !== null;
         step(); speed = br.low ? 1.8 : 3.9; crouch = br.low ? 0.7 : 0; if (!open()) { br.side = br.side === 1 ? -1 : 1; step(); if (!open()) speed = 0; }
       }
@@ -313,7 +313,9 @@ export class Squad implements Cast {
       else {
         want.subVectors(p, b.pos).setY(0); const L = want.length();
         if (L < 0.35) br.i++; else { want.divideScalar(L); speed = br.bolt ? 5.9 : br.hunt && br.hunt.distanceTo(b.pos) < 12 ? 3.4 : b.seen && b.react <= 0 && b.reload <= 0 ? (after && b.target!.pos.distanceTo(b.pos) < 6 ? 1.2 : 3.1) : 5.3; }
-        br.stuck = b.vel.lengthSq() < 0.3 ? br.stuck + dt : 0; if (br.stuck > 1.1) b.brain = { do: "think" };
+        // a sitting duck stops where it is when it sees you
+        const duck = !this.skill.damage && b.seen && !!b.target?.human; if (duck) speed = 0;
+        br.stuck = !duck && b.vel.lengthSq() < 0.3 ? br.stuck + dt : 0; if (br.stuck > 1.1) b.brain = { do: "think" };
       }
     } else if (br.do === "hide") {
       const g = this.d.set(...br.post.cover); want.subVectors(g, b.pos).setY(0); const L = want.length(); if (L > 0.25) { want.divideScalar(L); speed = 3.4; }
@@ -323,7 +325,7 @@ export class Squad implements Cast {
     } else if (br.do === "peek") {
       want.subVectors(br.at, b.pos).setY(0); const L = want.length();
       if (L > 0.22) { want.divideScalar(L); speed = 2.9; } else crouch = br.low;
-      if (b.reload > 0) b.brain = { do: "hide", post: br.post, until: this.now + b.reload }; else if (this.now > br.until) b.brain = Math.random() < (this.now - b.lastSeen > 4 ? 0.55 : 0.25) ? { do: "think" } : { do: "hide", post: br.post, until: this.now + (0.5 + Math.random() * 1.0) / Math.sqrt(this.skill.peek) };
+      if (b.reload > 0) b.brain = { do: "hide", post: br.post, until: this.now + b.reload }; else if (this.now > br.until) b.brain = Math.random() < (!this.skill.fight ? 0.3 : this.now - b.lastSeen > 4 ? 0.55 : 0.25) ? { do: "think" } : { do: "hide", post: br.post, until: this.now + (0.5 + Math.random() * 1.0) / Math.sqrt(this.skill.peek) };
     }
     const blind = this.now < b.blind;
     if (blind) { speed *= 0.25; crouch = 0.5; } else if (b.flee) { if (this.now > b.flee.until) { b.flee = null; b.brain = { do: "think" }; } else if (this.now > b.flee.at) { want.subVectors(b.pos, b.flee.from).setY(0).normalize(); speed = 5.8; crouch = 0; } }
@@ -348,10 +350,10 @@ export class Squad implements Cast {
       const speed = marks ? 260 : this.skill.bullet * Math.sqrt(gun.velocity / 620), lead = (c.distanceTo(from) / speed) * 0.6; if (!decoy && b.seen) c.addScaledVector(t.vel, lead);
       const v = this.d.subVectors(c, from); ty = Math.atan2(-v.x, -v.z); tp = Math.atan2(v.y, Math.hypot(v.x, v.z));
       // it finds its aim fast on somebody standing, slower on a runner, and never on somebody hopping flat out
-      const pace = Math.min(1, Math.hypot(t.vel.x, t.vel.z) / 10); b.heat = THREE.MathUtils.clamp(b.heat + ((0.85 - 0.95 * pace) / this.skill.settle) * dt, 0, 1);
+      const run = Math.hypot(t.vel.x, t.vel.z); b.heat = THREE.MathUtils.clamp(b.heat + ((this.skill.fight ? 0.85 - 0.95 * Math.min(1, run / 10) : /* the easy ones only ever find somebody standing */ 0.75 - Math.min(1, run / 7.5)) / this.skill.settle) * dt, 0, 1);
       b.aim += ((b.reload > 0 ? 0.3 : 1) - b.aim) * (1 - Math.exp(-10 * dt));
       const off = Math.abs(Math.atan2(Math.sin(ty - b.yaw), Math.cos(ty - b.yaw)));
-      if (b.react <= 0 && (b.seen || (!marks && this.skill.wits > 0.5 && this.now - b.lastSeen < 0.5)) && off < 0.16 && b.reload <= 0) {
+      if (b.react <= 0 && (b.seen || (!marks && this.skill.fight > 0.5 && this.now - b.lastSeen < 0.5)) && off < 0.16 && b.reload <= 0 && this.skill.damage > 0) {
         const pulls = () => { b.burst = b.burst > 0 ? b.burst - 1 : drill.pull[0] + Math.floor(Math.random() * (drill.pull[1] - drill.pull[0] + 1)) - 1; this.fire(b, speed); }, rest = () => drill.rest[0] + Math.random() * (drill.rest[1] - drill.rest[0]);
         // the glint gives you time to move; steadying a scope on the run takes longer
         if (marks) { b.charge += dt * (sp > 2.5 ? 0.5 : 1); if (b.charge > 0) this.hooks.glint(b); if (b.charge > drill.charge && b.nextShot <= 0) { pulls(); b.charge = b.burst > 0 ? drill.charge - 0.5 : -rest(); } }
@@ -359,7 +361,7 @@ export class Squad implements Cast {
       }
     } else {
       const m = b.mind && this.now < b.mind.until ? b.mind.at : null, last = m ?? (b.lost && this.now < b.lost.until ? b.lost.at : null) ?? this.hot(b)?.h.at;
-      const wary = last && (b.brain.do === "peek" || b.brain.do === "hide" || (b.brain.do === "travel" && b.brain.hunt && last.distanceTo(b.pos) < 14));
+      const wary = this.skill.fight && last && (b.brain.do === "peek" || b.brain.do === "hide" || (b.brain.do === "travel" && b.brain.hunt && last.distanceTo(b.pos) < 14));
       b.charge = 0; b.heat = 0; ty = wary ? Math.atan2(-(last.x - b.pos.x), -(last.z - b.pos.z)) : m && (sp < 3.5 || b.mind!.until - this.now < 3) ? Math.atan2(-(m.x - b.pos.x), -(m.z - b.pos.z)) : sp > 0.8 ? Math.atan2(-b.vel.x, -b.vel.z)
         // it never knows where you really are: it watches the last place it has word of, or sweeps the far end of the map
         : last ? Math.atan2(-(last.x - b.pos.x), -(last.z - b.pos.z)) : (b.team === 1 ? Math.PI : 0) + Math.sin(this.now * 0.6 + b.id) * 0.8;

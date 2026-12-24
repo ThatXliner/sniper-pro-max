@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { noTags } from "../src/game/actor";
-import { DIFFICULTY, RIFLES, STOCK, TUNE_RANGE, rapid, tuned } from "../src/game/config";
+import { DIFFICULTY, LEVELS, RIFLES, STOCK, TUNE_RANGE, rapid, tuned } from "../src/game/config";
 import { MULTI_WINDOW, Score } from "../src/game/score";
 
 const kill = (s: Score, now: number) => s.kill({ zone: "torso", distance: 20, tags: { ...noTags(), scoped: true, sinceScoped: 2 }, revenge: false, saved: false }, now);
@@ -14,4 +14,4 @@ test("dying ends the run", () => { const s = new Score(); kill(s, 0); kill(s, 1)
 test("every sniper rifle kills with one shot to the body, however it is tuned", () => {
   for (const r of RIFLES.filter((q) => !rapid(q))) for (const k of TUNE_RANGE) for (const v of [k.min, k.max]) expect(tuned(r, { ...STOCK, [k.key]: v }).damage.torso).toBeGreaterThanOrEqual(100);
 });
-test("each difficulty reacts faster than the last", () => { expect(DIFFICULTY.chill.react).toBeGreaterThan(DIFFICULTY.normal.react); expect(DIFFICULTY.normal.react).toBeGreaterThan(DIFFICULTY.sharp.react); });
+test("each difficulty reacts faster than the last", () => { for (let i = 1; i < LEVELS.length; i++) expect(DIFFICULTY[LEVELS[i]!].react).toBeLessThan(DIFFICULTY[LEVELS[i - 1]!].react); });
