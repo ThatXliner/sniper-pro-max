@@ -1,6 +1,6 @@
 # Sniper Pro Max
 
-An arcade sniper FPS for the browser. Every gun is unlocked, a sniper rifle kills with one body shot at any range, and matches take about five minutes. Three rapid-fire guns (AK-47, M16, PPSh-41) trade that for a held trigger. The Sharps 1874 is the odd one out: one slow, heavy bullet that is weak up close and at full strength past 60 m. The Brown Bess is a flintlock musket from the 1700s, loaded by hand in about six seconds. One ball kills, if it goes where you aimed. Play against bots, or pick **Live** to play with other people, eight a side, with bots in the empty seats. Press B in a match, or a number key after you die, to pick the gun you come back with.
+An arcade sniper FPS for the browser. Every gun is unlocked, a sniper rifle kills with one body shot at any range, and matches take about five minutes. Three rapid-fire guns (AK-47, M16, PPSh-41) trade that for a held trigger. The Sharps 1874 is the odd one out: one slow, heavy bullet that is weak up close and at full strength past 60 m. The Brown Bess is a flintlock musket from the 1700s, loaded by hand in about six seconds. One ball kills, if it goes where you aimed. The potato cannon lobs one potato at a time and kills only on a direct hit. Two silly guns go in your second slot: a paintball gun whose fifth hit kills, and a firework that shows you people through walls but never kills a healthy one. Play against bots, or pick **Live** to play with other people, eight a side, with bots in the empty seats. Press B in a match, or a number key after you die, to pick the gun you come back with.
 
 ```sh
 bun install
@@ -20,6 +20,7 @@ Use Chrome or another browser with WebGL 2.
 | Bot behaviour | `src/game/bots.ts` |
 | Which guns bots pick, how they work them, how hard they hit | `src/game/arsenal.ts` |
 | How bots learn you're camping | `src/game/haunts.ts` |
+| What a potato, a paintball and a firework do where they land | `src/game/throws.ts` for the rules, `src/game/mess.ts` for how it looks |
 | Kill names and points | `src/game/score.ts` |
 | Your all-time stats | `src/game/career.ts` keeps them, `src/ui/record.ts` shows them |
 | Maps | `src/world/maps/`, then list the map in `src/world/build.ts` |
@@ -38,14 +39,14 @@ Use Chrome or another browser with WebGL 2.
 | Live games: seats, scoring, what the server accepts | `server/room.ts` |
 | Live games: messages and round length | `src/net/protocol.ts` |
 | Live games: what your screen does with them | `src/net/live.ts` |
-| Sounds | `tools/audio/build.py` |
+| Sounds | `tools/audio/build.py`. The potato cannon, paintball gun and firework are made in `tools/audio/silly.py` |
 | Sounds players pick for themselves | `src/engine/own.ts` |
 
 ## How live games work
 
 `bun run dev` also starts the live server on port 8102, and Vite passes `/live` through to it. One Bun process holds every room. It runs the bots, health, kills, score and clock 40 times a second, and sends everyone a picture 20 times a second.
 
-The shooter's own screen decides whether a shot hit, so you never have to lead for lag. The server then checks that the target was alive, on the other side and in the same life, and caps the damage at what the weapon can do. Bot bullets are judged on the screen of whoever they were fired at. This keeps honest players happy but only lightly guards against cheats.
+The shooter's own screen decides whether a shot hit, so you never have to lead for lag. The server then checks that the target was alive, on the other side and in the same life, and caps the damage at what the weapon can do. A potato, paintball or firework also lands on the shooter's screen. The server allows one landing for each shot, no farther off than it could have flown, and works out for itself who a firework lit up. Bot bullets are judged on the screen of whoever they were fired at. This keeps honest players happy but only lightly guards against cheats.
 
 A 1v1 is the same kind of room with one seat a side, set in `RULES` in `src/net/protocol.ts`. A bot holds the other seat until somebody takes it, and the score starts over whenever that happens.
 
