@@ -74,6 +74,7 @@ export class Player {
   get grounded() { return this.move.at === "ground" || this.move.at === "slide"; }
   get speed() { return Math.hypot(this.vel.x, this.vel.z); }
   get bodyHeight() { return this.height; }
+  /** crouching because they asked to */ get ducked() { return this.crouched; }
   get airborne() { return this.move.at === "air" || this.move.at === "wall" || this.move.at === "hook"; }
   /** down low and moving, on the floor or in the air */
   get sliding() { return this.move.at === "slide" || (this.move.at === "air" && this.slideNext); }

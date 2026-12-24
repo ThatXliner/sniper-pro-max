@@ -187,6 +187,7 @@ export interface Craft {
   /** least seconds between two grenades from one side, and the longest one holds a frag with the pin out */ gap: number; cook: number;
   /** 0 to 1, how often one shows a shoulder to draw your shot, then swings out while you work the bolt */ bait: number; /** comes at you when it hears you reload, or steps out when it hears you fire something with a bolt to work */ punish: number; /** goes straight for whoever dropped the one beside it */ trade: number; /** leaves cover in a slide or a jump */ leap: number;
   /** one keeps you pinned while another goes round */ pairs: boolean;
+  /** gets about on legs like yours, with everything they can do: footwork.ts */ legs?: boolean;
 }
 export interface BotSkill {
   react: number; aim: number; settle: number; bullet: number; damage: number; assist: number; peek: number; enemies: number;
@@ -203,7 +204,7 @@ export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: st
   normal: { name: "Normal", react: 0.42, aim: 2.7, settle: 1.1, bullet: 130, damage: 14, assist: 0, peek: 1.15, enemies: 9, camp: 4, push: 2, rally: 6, frag: 55, wits: 0.8, fight: 0.8, blurb: "They dodge, hide and come looking." },
   sharp: { name: "Sharp", react: 0.26, aim: 1.9, settle: 0.7, bullet: 170, damage: 19, assist: 0, peek: 0.85, enemies: 9, camp: 3, push: 3, rally: 3.5, frag: 75, wits: 0.97, fight: 0.97, blurb: "Stand still and you're done." },
   sweaty: { name: "Sweaty", react: 0.18, aim: 1.25, settle: 0.4, bullet: 240, damage: 19, assist: 0, peek: 0.65, enemies: 9, camp: 2, push: 4, rally: 2, frag: 90, wits: 1, fight: 1, craft: { quickest: 0.18, gap: 11, cook: 0, bait: 0.5, punish: 0.8, trade: 0.9, leap: 0.3, pairs: false }, blurb: "They bait your shot and trade every kill." },
-  promax: { name: "Sweaty Pro Max", react: 0.18, aim: 1.25, settle: 0.4, bullet: 240, damage: 19, assist: 0, peek: 0.65, enemies: 9, camp: 2, push: 4, rally: 2, frag: 90, wits: 1, fight: 1, craft: { quickest: 0.18, gap: 6, cook: 1.3, bait: 0.6, punish: 0.95, trade: 1, leap: 0.4, pairs: true }, blurb: "No showers. One group chat. It's about you." },
+  promax: { name: "Sweaty Pro Max", react: 0.18, aim: 1.25, settle: 0.4, bullet: 240, damage: 19, assist: 0, peek: 0.65, enemies: 9, camp: 2, push: 4, rally: 2, frag: 90, wits: 1, fight: 1, craft: { quickest: 0.18, gap: 6, cook: 1.3, bait: 0.6, punish: 0.95, trade: 1, leap: 0.4, pairs: true, legs: true }, blurb: "No showers. One group chat. It's about you." },
 };
 export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
 /** In the order the menu shows them. */
