@@ -82,6 +82,8 @@ export const SIDEARMS: Rifle[] = [
 ];
 /** Everything slot 2 can hold, the ones made for it first. */
 export const GUNS: Rifle[] = [...SIDEARMS, ...RIFLES];
+/** Seconds to bring a gun up. The slower one makes you walk, the longer it takes, and a pistol is always the quickest way out of an empty rifle. */
+export const drawTime = (r: Rifle) => (r.handgun ? 0.3 : Math.min(0.6, Math.max(0.36, 0.4 + (1.08 - r.move) * 1.1)));
 
 /** The gun as it aims through its main sight or, if it has one, the side sight. */
 export const sighted = (r: Rifle, side: boolean): Rifle => (side && r.side ? { ...r, ...r.side } : r);

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { GUNS, RIFLES, STOCK, loadSettings, type Settings } from "../src/game/config";
+import { GUNS, PISTOL, RIFLES, SIDEARMS, STOCK, drawTime, loadSettings, type Settings } from "../src/game/config";
 import { compare, outfit, picked, takeFirst, takeSecond } from "../src/game/outfit";
 
 const fresh = (over: Partial<Settings> = {}): Settings => { const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => null } as unknown as Storage; try { return { ...loadSettings(), ...over }; } finally { globalThis.localStorage = was; } };
@@ -40,4 +40,8 @@ test("a gun is set up the same in either slot", () => {
 test("a waiting second gun is named, and one that isn't new keeps quiet", () => {
   const s = fresh({ pick: at("awp") }), now = outfit(s), say = () => compare(now, outfit(s)); takeSecond(s, "m16"); expect(say()).toEqual({ changed: true, name: "AWP and M16" }); takeFirst(s, at("m16")); expect(say().name).toBe("M16 and AWP"); takeSecond(s, "pistol"); expect(say().name).toBe("M16");
   takeFirst(s, at("awp")); expect(say().changed).toBe(false); takeSecond(s, "m16"); const both = outfit(s); s.loadouts[at("m16")]!.parts.optic = "acog"; expect(compare(both, outfit(s)).name).toBe("AWP and M16 with your changes");
+});
+test("a pistol is the quickest gun to draw, the heaviest the slowest, and none is sluggish", () => {
+  const [p38, deagle, shotgun] = SIDEARMS as [typeof PISTOL, typeof PISTOL, typeof PISTOL], of = (id: string) => drawTime(RIFLES[at(id)]!); expect(drawTime(p38)).toBe(0.3); expect(drawTime(deagle)).toBe(0.3); for (const r of [shotgun, ...RIFLES]) { expect(drawTime(r)).toBeGreaterThan(0.35); expect(drawTime(r)).toBeLessThanOrEqual(0.6); }
+  expect(Math.max(...RIFLES.map(drawTime))).toBe(of("barrett")); expect(of("scout")).toBeLessThan(of("intervention")); expect(drawTime(shotgun)).toBeLessThan(of("awp"));
 });

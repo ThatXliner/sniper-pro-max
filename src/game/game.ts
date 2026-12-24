@@ -11,7 +11,7 @@ import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from
 import { drillOf } from "./arsenal";
 import { Squad, tracer, type Bot, type Cast, type SquadHooks } from "./bots";
 import { Bullets, fan, needed } from "./bullets";
-import { DIFFICULTY, GUNS, NADES, PISTOL, TURN, blastAt, forgiven, inHand, manual, picture, sighted, rapid, rifleOf, tuned, online, zeroLift, weaponOf, type Held, type Loadout, type NadeId, type Rifle, type Settings } from "./config";
+import { DIFFICULTY, GUNS, NADES, PISTOL, TURN, blastAt, drawTime, forgiven, inHand, manual, picture, sighted, rapid, rifleOf, tuned, online, zeroLift, weaponOf, type Held, type Loadout, type NadeId, type Rifle, type Settings } from "./config";
 import { Fx } from "./fx";
 import { characterOf, DASH, RUSH } from "./characters";
 import { FADE, Gadgets } from "./gadgets";
@@ -393,7 +393,7 @@ export class Game {
     if (this.pendingBolt > 0) { this.pendingBolt -= dt; if (this.pendingBolt <= 0) this.act = { kind: "bolt", t: 0 }; }
     const a = this.act;
     if (a.kind !== "idle") {
-      const dur = a.kind === "draw" ? 0.3 : a.kind === "swing" ? this.knife.swing : a.kind === "reload" ? r.reload : manual(r) ? Math.max(0.16, r.cycle - 0.1) : Math.min(0.16, r.cycle * 0.95), was = a.t; a.t += dt / dur; const at = (k: number) => was < k && a.t >= k;
+      const dur = a.kind === "draw" ? (this.slot === 2 ? 0.3 : drawTime(r)) : a.kind === "swing" ? this.knife.swing : a.kind === "reload" ? r.reload : manual(r) ? Math.max(0.16, r.cycle - 0.1) : Math.min(0.16, r.cycle * 0.95), was = a.t; a.t += dt / dur; const at = (k: number) => was < k && a.t >= k;
       if (a.kind === "bolt" && r.action === "bolt") { if (at(0.2)) this.audio.play("bolt_open", { rate: Math.max(0.9, Math.min(1.35, 0.95 / dur * 0.95)) }); if (at(0.42)) this.eject(); if (at(0.56)) this.audio.play("bolt_close", { rate: Math.max(0.9, Math.min(1.35, 0.95 / dur * 0.95)) }); }
       if (r.action === "pump") {
         const racking = a.kind === "bolt" ? [0.24, 0.38, 0.66] : a.kind === "reload" ? [0.62, 0.7, 0.77] : null; if (a.kind === "reload" && SHELLS.some(at)) this.audio.play("shell_in", { vary: 0.05 });
