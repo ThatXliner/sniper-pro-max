@@ -1,5 +1,3 @@
-import { DefaultLoadingManager } from "three";
-import { boot } from "./ui/boot";
 import { Career } from "./game/career";
 import { keysFrom } from "./engine/keys";
 import { loadSettings, onSettings, saveSettings } from "./game/config";
@@ -22,23 +20,19 @@ game.onPhase = (p, r) => { if (p !== "playing") career.bank(game.score, r?.won);
 // most people leave by closing the tab
 addEventListener("pagehide", () => { career.bank(game.score); stats.end(true); account.flush(); });
 
-// every file three.js loads counts, and so do the bake fetches in world.ts; the total grows as the map reveals what it needs
-DefaultLoadingManager.onProgress = (_url, loaded, total) => boot.progress(loaded, total);
-boot.expect(settings.map); boot.stage("Signing in", 0.06);
 try {
   // your own gun and keys if they come quickly, without holding the game up for a slow server
   await Promise.race([signedIn, new Promise((r) => setTimeout(r, 1500))]);
-  boot.stage("Setting the light", 0.08);
-  await game.load(settings.map); DefaultLoadingManager.onProgress = undefined;
+  await game.load(settings.map);
   game.audio.playMusic("music_menu");
   menu.show("menu");
   addEventListener("pointerdown", () => void game.audio.start(), { once: true });
   let last = performance.now();
   const loop = (t: number) => { const dt = (t - last) / 1000; last = t; game.frame(dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
-  requestAnimationFrame(() => requestAnimationFrame(() => boot.done()));
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector("#boot")!.classList.add("out")));
   Object.assign(window, { game, menu, ready: true });
 } catch (e) {
-  boot.fail(`Could not start: ${(e as Error).message}. This needs a browser with WebGL 2.`);
+  document.querySelector("#boot span")!.textContent = `Could not start: ${(e as Error).message}. This needs a browser with WebGL 2.`;
   throw e;
 }
