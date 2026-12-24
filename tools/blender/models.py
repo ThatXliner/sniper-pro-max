@@ -5,7 +5,7 @@ import bpy, bmesh, math, os, sys
 from mathutils import Vector, Matrix, Quaternion
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "public", "models")
-MATS = {"paint": (.25, .27, .24), "black": (.02, .02, .022), "steel": (.18, .18, .19), "nickel": (.55, .56, .58), "wood": (.3, .13, .06), "rubber": (.012, .012, .012), "glass": (.02, .03, .05), "lens": (.1, .2, .25), "accent": (.8, .3, .05), "brass": (.6, .4, .1), "hull": (.5, .03, .02),
+MATS = {"paint": (.25, .27, .24), "black": (.02, .02, .022), "steel": (.18, .18, .19), "nickel": (.55, .56, .58), "wood": (.3, .13, .06), "rubber": (.012, .012, .012), "glass": (.02, .03, .05), "lens": (.1, .2, .25), "accent": (.8, .3, .05), "brass": (.6, .4, .1), "hull": (.5, .03, .02), "paper": (.7, .62, .45),
         "cloth": (.2, .2, .2), "vest": (.08, .08, .08), "visor": (1, .1, .2), "glove": (.05, .05, .05), "sleeve": (.12, .13, .1), "skin": (.4, .25, .18), "boot": (.04, .03, .03), "helmet": (.1, .1, .1)}
 
 def reset():
@@ -460,6 +460,65 @@ def sharps():
         p += [rod((sx * .012, ry, sz), (sx * .0215, ry, sz), .0034, .0034, "brass", 14) for sx in (-1, 1)] + [rod((0, ry, sz + .012), (0, ry, sz + .0215), .0034, .0034, "brass", 14), rod((0, ry, sz + .0195), (0, ry, sz + .0245), .0058, .0058, "brass", 18)]
     join(p, "scope"); empty("sight", (0, y - .004, sz)); empty("muzzle", (0, .861, Z)); empty("eject", (.0, .07, Z + .02)); empty("fore", (0, .25, Z - .037)); empty("knob", (0, -.05, Z - .085)); empty("breech", (0, .108, Z)); export("sharps.glb")
 
+def musket():
+    """Brown Bess, the Short Land Pattern: walnut nearly to the muzzle, brass on everything that wears, a flint lock on the right, an iron ramrod in brass pipes underneath and a socket bayonet. Lock measured off museum photographs.
+    It's exported loaded: cock back, frizzen shut on the pan."""
+    reset(); Z = .05; b = []; right = lambda o, x: (o.data.transform(Matrix.Translation((x, 0, 0))), o)[1]; turn = lambda o, y, z, deg: o.data.transform(Matrix.Translation((0, y, z)) @ Matrix.Rotation(math.radians(deg), 4, "X") @ Matrix.Translation((0, -y, -z)))
+    # lock coordinates: along from the trigger, up from the middle of the bore
+    at = lambda pts: [(y, Z + z, *r) for y, z, *r in pts]
+    b += [lathe([(0, .0172), (.055, .0172), (.06, .0166), (.2, .0148), (.55, .0126), (.98, .0116), (1.01, .0118), (1.01, .0095)], .046, 0, Z, "steel", 36), rod((0, 1.0, Z), (0, 1.0563, Z), .0094, .0094, "rubber", 24, 0), lathe([(0, .0172), (.003, .0184), (.006, .0184), (.009, .0172)], .1, 0, Z, "steel", 36), strap(at([(.056, .0148, .005), (.03, .0128, .006), (.005, .0062, .005), (-.022, -.0028, .003)]), .0095, "steel", .0006)]
+    # stock: one piece from the nose to the wrist, then the butt with its comb cut off square and a rail running back along each side
+    b += [loft([(.956, Z - .0095, .0112, .0148), (.8, Z - .01, .0125, .0158), (.6, Z - .0105, .0135, .0168), (.4, Z - .0115, .0155, .0182), (.352, Z - .0155, .0195, .0196), (.31, Z - .018, .0215, .0205), (.22, Z - .0185, .0215, .0212), (.13, Z - .0185, .0235, .0222), (.05, Z - .0175, .0255, .0224), (-.005, Z - .021, .0265, .0208), (-.045, Z - .031, .0245, .018), (-.083, Z - .0455, .0225, .0168), (-.122, Z - .062, .0235, .0172), (-.165, Z - .079, .0265, .0186), (-.23, Z - .1, .0305, .0196), (-.31, Z - .1245, .0325, .02), (-.348, Z - .136, .0225, .0195)], "wood", square=.78),
+          loft([(-.118, Z - .0525, .0155, .0092), (-.122, Z - .054, .0185, .0118), (-.135, Z - .0575, .021, .0142), (-.2, Z - .0705, .0335, .0172), (-.28, Z - .086, .0495, .0198), (-.348, Z - .098, .0605, .0212)], "wood", square=.86)]
+    b += [loft([(.952, Z - .0095, .0117, .0153), (.962, Z - .0095, .0117, .0153), (.972, Z - .008, .0085, .0145), (.9745, Z - .0065, .006, .0135)], "brass", square=.78)]
+    # butt plate, its tongue let into the top of the comb
+    b += [plate([(-.347, Z - .0335), (-.354, Z - .036), (-.356, Z - .06), (-.3535, Z - .1), (-.355, Z - .14), (-.357, Z - .1585), (-.352, Z - .162), (-.347, Z - .158)], -.0215, .0215, "brass", .0035), strap([(-.352, Z - .0362, .0036), (-.3, Z - .0362, .0034), (-.262, Z - .0385, .0034), (-.24, Z - .043, .0022)], .021, "brass", .0014)]
+    for h in (Z - .052, Z - .146): b.append(rod((0, -.3535, h), (0, -.3585, h), .0042, .0036, "brass", 14))
+    # the guard, with a tail let into the wrist behind and an acorn in front
+    b += [strap(at([(-.175, -.1065, .0016), (-.13, -.0885, .003), (-.08, -.0675, .0036), (-.05, -.0585, .005), (-.037, -.0635, .0042), (-.03, -.08, .0034), (-.012, -.091, .0032), (.01, -.088, .0032), (.024, -.074, .0036), (.0305, -.056, .0055), (.034, -.0445, .0065)]), .0135, "brass", .0011), strap(at([(.03, -.043, .005), (.05, -.0428, .0042), (.085, -.042, .0034), (.098, -.0412, .0044), (.112, -.0405, .0014)]), .0125, "brass", .0009), strap(at([(-.052, -.0565, .004), (-.036, -.0575, .0038), (-.0235, -.0655, .0028), (-.0195, -.0735, .0018)]), .0085, "brass", .0007), strap(at([(.004, -.04, .007), (.001, -.056, .0055), (.0035, -.069, .0042), (.0095, -.077, .0028)]), .0068, "steel", .0009), box((0, .0, Z - .0465), (.0135, .06, .003), "brass", .0008)]
+    b += [right(plate(curve(at([(.13, -.012), (.1, -.0045), (.06, -.002), (.02, -.0045), (-.012, -.0125), (-.028, -.0215), (-.016, -.0275), (.012, -.0225), (.04, -.0165), (.075, -.018), (.105, -.0235), (.132, -.022), (.137, -.0165)]), 4), -.0008, .0008, "brass", .0005), -.0226)] + [rod((-.0225, y, Z + z), (-.0245, y, Z + z), .0036, .003, "steel", 14) for y, z in ((.118, -.0168), (.004, -.0125))]
+    o = lathe([(-.0012, .0085), (.0006, .0076)], 0, 0, 0, "brass", 24); o.data.transform(Matrix.Translation((0, -.066, Z - .0205)) @ Matrix.Rotation(math.radians(-68), 4, "X") @ Matrix.Diagonal((.8, 1, 1.9, 1))); b.append(o)
+    # ramrod pipes, the nearest running out along the belly of the stock
+    R = Z - .0255
+    for y0, y1 in ((.352, .398), (.53, .562), (.71, .742)): b.append(lathe([(0, .0068), (.0015, .0079), (.004, .0079), (.0055, .007), (y1 - y0 - .0055, .007), (y1 - y0 - .004, .0079), (y1 - y0 - .0015, .0079), (y1 - y0, .0066)], y0, 0, R, "brass", 20))
+    b += [strap([(.262, Z - .0392, .0008), (.29, Z - .0398, .003), (.33, Z - .0385, .0042), (.356, Z - .0325, .004)], .0105, "brass", .0006), lathe([(0, .0068), (.002, .008), (.005, .008), (.007, .007), (.07, .0074), (.09, .0092), (.096, .0112), (.0985, .0112), (.0985, .008)], .82, 0, R, "brass", 20)]
+    # sling loops
+    for y, z in ((.031, Z - .057), (.79, Z - .0235)): b += [rod((-.0165, y, z), (.0165, y, z), .0026, .0026, "steel", 12), strap([(y, z, .003), (y + .008, z - .012, .003), (y + .012, z - .026, .003)], .003, "steel", .0006, 4), rod((-.0155, y + .0125, z - .0272), (.0155, y + .0125, z - .0272), .0016, .0016, "steel", 10)]; b[-2].data.transform(Matrix.Translation((.015, 0, 0))); c = b[-2].copy(); c.data = b[-2].data.copy(); bpy.context.collection.objects.link(c); c.data.transform(Matrix.Translation((-.03, 0, 0))); b.append(c)
+    # the lock: plate, pan with its fence, and the spring that holds the frizzen up or down
+    b += [right(plate(curve(at([(.047, .0062), (.0176, .0057), (-.004, .0004), (-.0195, -.0062), (-.034, -.018), (-.022, -.0268), (-.0055, -.0296), (.0565, -.0288), (.118, -.0292), (.1325, -.0268), (.137, -.0195), (.132, -.0125), (.1, -.0072), (.0786, -.004), (.066, .0045)]), 4), -.002, .002, "steel", .0009), .0225)]
+    b += [plate(curve(at([(.049, .0125), (.0515, .0085), (.057, .0075), (.0815, .0068), (.0905, .005), (.092, -.001), (.084, -.0034), (.064, -.0042), (.053, .0002), (.048, .0075)]), 4), .0158, .0335, "steel", .0012), rod((.0335, .0875, Z + .0018), (.0357, .0875, Z + .0018), .0042, .0038, "steel", 18), box((.0265, .0655, Z + .0078), (.0098, .0135, .0012), "rubber", .0003)]
+    b += [right(strap(at([(.0765, -.0072, .0026), (.093, -.0118, .0032), (.118, -.0162, .0034), (.127, -.0192, .0034), (.1235, -.0222, .003), (.1, -.0212, .003), (.082, -.0208, .0034), (.0705, -.0208, .0045), (.0665, -.0208, .002)]), .0055, "steel", .0007, 5), .0272), rod((.024, .084, Z - .0212), (.0312, .084, Z - .0212), .0042, .0038, "steel", 16)] + [rod((.0235, y, Z + z), (.0251, y, Z + z), .0021, .0019, "steel", 12) for y, z in ((-.0016, -.0042), (-.003, -.0152), (.072, -.0118))]
+    # the front sight, which the bayonet also locks onto
+    b += [box((0, .9785, Z + .0158), (.0062, .0072, .0108), "steel", .0009)]
+    # bayonet: a socket round the muzzle, a neck, and a three-sided blade
+    bx, bz = .0325, Z - .006
+    b += [lathe([(0, .0122), (0, .0162), (.006, .0164), (.008, .0148), (.068, .0142), (.0735, .0153), (.0785, .015), (.0785, .0118)], .9845, 0, Z, "steel", 32), box((0, 1.0035, Z + .0148), (.0035, .036, .0028), "rubber", .0004), rod((0, 1.06, Z), (0, 1.0634, Z), .0098, .0098, "rubber", 24, 0)]
+    n = curve([(.0125, 1.05, Z - .003, .0078), (.021, 1.062, Z - .0045, .0062), (.0295, 1.0775, Z - .0058, .0056), (bx, 1.092, bz, .0066)], 6); bm = bmesh.new(); rings = []
+    for i, (x, y, z, r) in enumerate(n):
+        q = (Vector(n[min(len(n) - 1, i + 1)][:3]) - Vector(n[max(0, i - 1)][:3])).to_track_quat("Z", "X"); rings.append([bm.verts.new(Vector((x, y, z)) + q @ Vector((math.cos(j / 16 * math.tau) * r, math.sin(j / 16 * math.tau) * r, 0))) for j in range(16)])
+    for p, q in zip(rings, rings[1:]):
+        for i in range(16): bm.faces.new((p[i], p[(i + 1) % 16], q[(i + 1) % 16], q[i]))
+    b.append(mk("neck", bm, "steel")); bm = bmesh.new(); rings = []
+    for y, r in ((1.088, .0052), (1.094, .0112), (1.104, .0122), (1.2, .0108), (1.32, .0088), (1.42, .006), (1.455, .0034), (1.468, .0004)): rings.append([bm.verts.new((bx + math.cos(a) * r * k, y, bz + math.sin(a) * r * k)) for i in range(6) for a, k in [(math.radians(90 + i * 60), 1 if i % 2 == 0 else .42)]])
+    for p, q in zip(rings, rings[1:]):
+        for i in range(6): bm.faces.new((p[i], p[(i + 1) % 6], q[(i + 1) % 6], q[i]))
+    bm.faces.new(rings[0]); bm.faces.new(rings[-1]); b.append(mk("blade", bm, "steel", .0004, 1, angle=25)); join(b, "body")
+    # the cock: a swan's neck off a round body, and two jaws with a flint screwed between them
+    hy, hz = .018, Z - .0097; X = .0302
+    neck = right(plate(curve(at([(.0095, .0035), (.0215, .0095), (.0275, .0185), (.0285, .0285), (.0385, .0315), (.0465, .0285), (.0515, .0215), (.0605, .0128), (.047, .0172), (.043, .0115), (.0358, .0055), (.0342, -.0065), (.0315, -.0165), (.021, -.0238), (.0085, -.0215), (.0035, -.0115)]), 4), -.0033, .0033, "steel", .0012, [arc((.0388, Z + .0212), .0043, 0, 340, 14)]), X - .0025)
+    hm = [neck, rod((X, hy, hz), (X + .0035, hy, hz), .0072, .0062, "steel", 22, .0012), box((X + .0036, hy, hz), (.0006, .0014, .0105), "rubber", 0)]
+    hm += [box((X - .0035, .0562, Z + .0252), (.0165, .0265, .0044), "steel", .0014), right(strap(at([(.0325, .0275, .0062), (.0385, .0415, .0064), (.0435, .0525, .006), (.0465, .0575, .0066)]), .0062, "steel", .0012), X - .0035)]
+    turn(hm[3], .0562, Z + .0252, -37.3); o = plate(curve(at([(.0425, .0545), (.0535, .0455), (.0635, .0335), (.069, .0226), (.0605, .0305), (.0495, .0395), (.0425, .0495)]), 4), X - .0125, X + .0055, "steel", .0012); hm.append(o)
+    hm += [rod((X - .0035, .0455, Z + .024), (X - .0035, .0605, Z + .0515), .0033, .0033, "steel", 12), ring(0, 0, .0062, .0028, .0052, "steel", 18)]; hm[-1].data.transform(Matrix.Translation((X - .0035, .064, Z + .0578)) @ Matrix.Rotation(math.radians(90), 4, "Z")); hm.append(rod((X - .0035, .0585, Z + .0478), (X - .0035, .0612, Z + .0528), .0058, .0042, "steel", 16))
+    f = plate(at([(.0482, .0338), (.0548, .039), (.0745, .0205), (.0705, .0168)]), X - .0105, X + .0035, "black", .0012); hm.append(f)
+    o = join(hm, "hammer"); turn(o, hy, hz, 48); origin(o, (0, hy, hz))
+    # frizzen: a curved steel face standing on the lid of the pan
+    fy, fz = .0875, Z + .0018; o = join([right(strap(at([(.0798, .0262, .0045), (.0885, .033, .0038), (.102, .0438, .0032), (.1185, .0618, .0022)]), .0182, "steel", .0009), .0262), plate(curve(at([(.0812, .0292), (.0885, .0285), (.0948, .0165), (.0975, .0045), (.096, -.0082), (.0905, -.002), (.0832, -.0012), (.0845, .0075), (.0818, .0175)]), 4), .0185, .0325, "steel", .001), plate(at([(.0785, .0278), (.0832, .0285), (.0885, .0085), (.0838, .0062)]), .0165, .0352, "steel", .001)], "frizzen"); turn(o, fy, fz, 70); origin(o, (0, fy, fz))
+    o = join([lathe([(0, .0036), (.985, .0036), (1.0, .0046), (1.0125, .0066), (1.0165, .0066), (1.018, .0045)], .05, 0, R, "steel", 14)], "ramrod"); origin(o, (0, 1.068, R))
+    # a paper cartridge, twisted shut at the end you bite
+    o = join([lathe([(-.0215, .0022), (-.0195, .0062), (-.016, .0088), (.02, .0088), (.0225, .0062), (.026, .0024), (.034, .0034), (.04, .0052)], 0, 0, 0, "paper", 16), lathe([(-.0055, .009), (-.0045, .009)], 0, 0, 0, "wood", 16)], "round"); o.location = (.05, .06, Z + .03)
+    empty("sight", (0, -.24, Z + .032)); empty("stud", (0, .9785, Z + .0212)); empty("muzzle", (0, 1.066, Z)); empty("tip", (bx, 1.468, bz)); empty("pan", (.026, .065, Z + .012)); empty("eject", (.026, .065, Z + .012)); empty("fore", (0, .275, Z - .0385)); empty("knob", (.03, .0, Z + .04)); export("musket.glb")
+
 # ---------------------------------------------------------------- bodies out of capsules, fused by voxel remesh
 def blob(parts, mat, voxel, smooth=6, tris=4000, name="blob"):
     bm = bmesh.new()
@@ -651,5 +710,5 @@ def parts():
 def gear(): reset(); knives(); grenades(); parts(); export("gear.glb")
 
 only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, sharps, r870, deagle, hands, soldier, gear):
+for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, sharps, musket, r870, deagle, hands, soldier, gear):
     if not only or f.__name__ in only: f(); print("OK", f.__name__)
