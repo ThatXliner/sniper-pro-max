@@ -266,7 +266,7 @@ export class Game {
     if (zone === "head" && killed) this.fx.headshot(p, dir, bot.team === 1 ? 0xff1f52 : 0x2fd0ff); else this.fx.body(p, dir);
     if (killed) { this.audio.play("bodyfall", { at: v.pos, gain: 1, delay: 0.45, vary: 0.1 }); if (!from.human) { from.kills++; this.point(from.team, from, v, weapon, zone === "head"); } }
     if (!from.human) return;
-    if (!tags.by) this.score.hit(); this.hud.hitmark(zone === "head", killed);
+    this.score.hit(tags); this.hud.hitmark(zone === "head", killed);
     // A kill waits for the gun's own crack to pass, so its click and crunch land in the clear.
     const far = Math.min(0.1, dist / 700), head = zone === "head", hear = head || killed ? 0.1 + far : Math.max(0.03, far);
     if (!killed) { this.audio.hit("mark", hear, head ? 1.5 : 1); return; }

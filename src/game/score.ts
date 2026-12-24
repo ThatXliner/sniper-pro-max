@@ -13,7 +13,8 @@ export class Score {
   points = 0; kills = 0; deaths = 0; heads = 0; shots = 0; hits = 0; best = 0; run = 0; longest = 0; bestMulti = 0; seconds = 0; /** times a chain got to three */ triples = 0; walls = 0; readonly guns: Record<string, { kills: number; heads: number }> = {};
   private chain = 0; private lastKill = -99;
   shot() { this.shots++; }
-  hit() { this.hits++; }
+  /** One per shot, however many people it went through. Knives and grenades aren't shots. */
+  hit(t: ShotTags) { if (!t.by && !t.bodies) this.hits++; }
   died() { this.deaths++; this.run = 0; this.chain = 0; }
   chainAt(now: number) { return now - this.lastKill < MULTI_WINDOW ? this.chain : 0; }
   kill(k: KillInfo, now: number): { awards: Award[]; multi: { level: number; name: string } | null; run: string | null } {
