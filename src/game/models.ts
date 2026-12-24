@@ -19,6 +19,7 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number,
     case "nickel": return std(paint, 0.3, 0.45, grain(7, 0.3));
     case "brass": return std(0xd9a441, 0.3, 1);
     case "hull": return std(0xa3271b, 0.45);
+    case "paper": return std(0xc9b58c, 0.9);
     case "rubber": return std(0x101112, 0.86);
     case "glass": { const m = std(0x0a1420, 0.04, 0.2); m.emissive.set(0x0b1d33); m.emissiveIntensity = 0.5; return m; }
     case "accent": return std(0xe0662a, 0.5);
@@ -58,6 +59,8 @@ export interface GunModel {
   side?: THREE.Vector3 | null;
   /** the parts of a gun you load one round at a time */
   breech?: Record<"lever" | "block" | "hammer" | "round", THREE.Object3D> | null;
+  /** a flintlock's cock, the frizzen it strikes, the ramrod and a paper cartridge */
+  flint?: Record<"hammer" | "frizzen" | "ramrod" | "round", THREE.Object3D> & { /** where the priming goes off */ pan: THREE.Vector3; /** what you aim with */ stud: THREE.Vector3; /** the point of the bayonet */ tip: THREE.Vector3 } | null;
   mats: Mats; kind: LitKind;
   /** marker positions in gun space */
   at: { muzzle: THREE.Vector3; sight: THREE.Vector3; fore: THREE.Vector3; eject: THREE.Vector3; knob: THREE.Vector3 };
@@ -72,8 +75,8 @@ export async function loadGun(file: string, paint: number, kind: LitKind = "view
   const root = (await load(file)).clone(true);
   const mats = dress(root, kind, paint);
   const v = (n: string) => root.getObjectByName(n)?.position.clone() ?? new THREE.Vector3();
-  const [lever, block, hammer, round] = ["lever", "block", "hammer", "round"].map((n) => root.getObjectByName(n)); if (round) round.visible = false;
-  return { root, breech: lever && block && hammer && round ? { lever, block, hammer, round } : null, bolt: root.getObjectByName("bolt") ?? null, mag: root.getObjectByName("mag") ?? null, scope: root.getObjectByName("scope") ?? null, mats, kind, at: { muzzle: v("muzzle"), sight: v("sight"), fore: v("fore"), eject: v("eject"), knob: v("knob") } };
+  const [lever, block, hammer, round, frizzen, ramrod] = ["lever", "block", "hammer", "round", "frizzen", "ramrod"].map((n) => root.getObjectByName(n)); if (round) round.visible = false;
+  return { root, breech: lever && block && hammer && round ? { lever, block, hammer, round } : null, flint: frizzen && ramrod && hammer && round ? { hammer, frizzen, ramrod, round, pan: v("pan"), stud: v("stud"), tip: v("tip") } : null, bolt: root.getObjectByName("bolt") ?? null, mag: root.getObjectByName("mag") ?? null, scope: root.getObjectByName("scope") ?? null, mats, kind, at: { muzzle: v("muzzle"), sight: v("sight"), fore: v("fore"), eject: v("eject"), knob: v("knob") } };
 }
 
 /** Scanned guns come out of the library facing +X with their own textures; turn them to -Z and split the moving parts. */

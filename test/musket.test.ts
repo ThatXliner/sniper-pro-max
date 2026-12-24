@@ -1,0 +1,86 @@
+import { beforeAll, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { Collision } from "../src/engine/world";
+import { noTags, type Actor, type ShotTags } from "../src/game/actor";
+import { choose } from "../src/game/arsenal";
+import { Bot, animate } from "../src/game/bots";
+import { Bullets } from "../src/game/bullets";
+import { KNIVES, PARTS, RAMROD, RIFLES, fitted, gap, holdover, slotsOf, tuned, weaponOf, zeroLift } from "../src/game/config";
+import { COCKED, DRILL, Flintlock, RODDED, during } from "../src/game/flintlock";
+import type { Fx } from "../src/game/fx";
+import { Powder } from "../src/game/powder";
+import { Range } from "../src/game/recoil";
+import { Rig } from "../src/game/rig";
+import { Score } from "../src/game/score";
+import { MOST } from "../src/net/protocol";
+import { Kit } from "../src/world/kit";
+
+let soldier: THREE.Object3D;
+beforeAll(async () => { soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene; });
+const musket = RIFLES.find((r) => r.id === "musket")!, { wander, hang, bayonet } = musket.flint!, EYE = new THREE.Vector3(0, 1.62, 0), rad = THREE.MathUtils.degToRad;
+/** Somebody standing `metres` away, facing you. */
+function stand(metres: number, id = 2) { const b = new Bot(id, `b${id}`, 1, new Rig(soldier)); b.alive = true; b.pos.set(0, 0, -metres); b.yaw = Math.PI; animate(b, 1 / 60, () => {}); return b; }
+const chest = (b: Bot) => b.rig.j.chest.clone().lerp(b.rig.j.pelvis, 0.3);
+/** Lets one ball or ramrod go at a point and waits for it to land. `off` is degrees sideways and up. */
+function loose(r: typeof musket | typeof RAMROD, at: THREE.Vector3, foes: Bot[], { off = [0, 0], walls = new Kit() }: { off?: [number, number]; walls?: Kit } = {}) {
+  const hits: { who: Actor; killed: boolean; tags: ShotTags; weapon: string }[] = [], stuck: THREE.Vector3[] = [], me = { id: 1, human: true, team: 0, alive: true, pos: new THREE.Vector3() } as unknown as Actor; let steps = 0;
+  walls.slab("concrete", -60, 60, -2, -1, -90, 90);
+  const b = new Bullets(new Collision(walls.soup), { impact() {}, trail() {} } as unknown as Fx, () => foes, () => new THREE.Vector3(0, 999, 0), { onHit: (s, who, _z, _p, killed) => hits.push({ who, killed, tags: s.tags, weapon: s.gun.name }), onImpact() {}, onNearMiss() {}, smokeOnLine: () => false });
+  const dir = at.clone().sub(EYE).normalize(); dir.x += Math.tan(rad(off[0])); dir.y += Math.tan(rad(off[1])) + zeroLift(r);
+  b.fire({ origin: EYE, muzzle: EYE, dir, speed: r.velocity, drop: r.drop, power: r.power, from: me, gun: r, slack: 0, tags: { ...noTags(), ...(r === RAMROD ? { by: "ramrod" as const } : {}) }, color: 0, ...(r === RAMROD ? { thrown: { at: () => steps++, stick: (p: THREE.Vector3) => stuck.push(p.clone()) } } : {}) });
+  for (let i = 0; i < 300 && b.count; i++) b.update(1 / 60); return { hits, stuck, steps };
+}
+/** The share of well-aimed shots that kill, with the ball landing evenly all over the circle it wanders in. */
+function odds(metres: number) { const n = 400; let kills = 0; for (let i = 0; i < n; i++) { const b = stand(metres), at = chest(b), k = wander * Math.sqrt((i + 0.5) / n), a = i * 2.39996; at.y += Math.tan(holdover(musket, metres)) * metres; if (loose(musket, at, [b], { off: [Math.cos(a) * k, Math.sin(a) * k] }).hits[0]?.killed) kills++; } return kills / n; }
+
+test("one ball kills anywhere on the body at any range, and nearly kills through a limb", () => {
+  for (const m of [3, 25, 60, 90]) { const b = stand(m), at = chest(b); at.y += Math.tan(holdover(musket, m)) * m; expect(loose(musket, at, [b]).hits[0]).toMatchObject({ killed: true, weapon: "Brown Bess" }); }
+  expect(musket.damage.limb).toBeLessThan(100); expect(musket.damage.limb).toBeGreaterThan(80);
+});
+test("aimed perfectly it's sure inside a room, a fair bet at 25 m and a prayer at 60 m", () => {
+  expect(odds(6)).toBe(1); expect(odds(10)).toBeGreaterThan(0.93); const fair = odds(25); expect(fair).toBeGreaterThan(0.45); expect(fair).toBeLessThan(0.7); const prayer = odds(60); expect(prayer).toBeGreaterThan(0.05); expect(prayer).toBeLessThan(0.25);
+}, 30_000);
+test("the ball wanders as far with the gun at your shoulder as anywhere else", () => {
+  let s = 7; const rand = () => (s = (s * 16807) % 2147483647) / 2147483647, off = (aimed: boolean) => Array.from({ length: 300 }, () => { const g = new Range(musket, aimed, rand); g.step(1 / 60, true); const [h] = g.holes; return Math.hypot(h!.up, h!.right); });
+  const aimed = Math.max(...off(true)); expect(aimed).toBeGreaterThan(wander * 0.9); expect(aimed).toBeLessThanOrEqual(wander); expect(Math.max(...off(false))).toBeGreaterThan(wander * 1.5);
+});
+
+test("the shot leaves a moment after the pan flashes, and only once", () => {
+  for (const fps of [30, 60, 144]) { const lock = new Flintlock(); expect(lock.pull(null, true, hang)).toBe("ball"); expect(lock.lit).toBe(true); let t = 0, out: string | null = null; while (!out && t < 1) { t += 1 / fps; out = lock.burn(1 / fps); expect(lock.pull(null, true, hang) && t < hang - 1 / fps).toBeFalsy(); if (out) lock.douse(); } expect(out).toBe("ball"); expect(t).toBeGreaterThan(hang - 1e-6); expect(t).toBeLessThan(hang + 1 / fps + 1e-6); expect(lock.burn(1)).toBeNull(); }
+});
+test("dying between the flash and the shot keeps it from going off", () => { const lock = new Flintlock(); lock.pull(null, true, hang); lock.douse(); expect(lock.burn(1)).toBeNull(); });
+
+test("a drill that was stopped picks up at the step it was on, and firing starts it over", () => {
+  const lock = new Flintlock(); expect(lock.from).toBe(0);
+  for (const { step, end } of DRILL) { const [start] = during(step); for (const t of [start, (start + end) / 2, end - 1e-6]) { lock.drill(t); expect(lock.from).toBeCloseTo(start, 6); } }
+  lock.drill(COCKED); expect(lock.from).toBe(0); lock.drill(0.6); lock.pull(0.6, true, hang); lock.burn(1); expect(lock.from).toBe(0);
+});
+test("stopping never costs more than two seconds of the six", () => { for (const { step } of DRILL) { const [a, b] = during(step); expect(b).toBeGreaterThan(a); expect((b - a) * musket.reload).toBeLessThan(2); } expect(gap(musket)).toBeGreaterThan(5); expect(gap(musket)).toBeLessThan(6.3); });
+test("only a new pull while the ramrod is down the barrel sends the ramrod", () => {
+  const mid = (RODDED[0] + RODDED[1]) / 2, pull = (t: number, fresh: boolean) => new Flintlock().pull(t, fresh, hang);
+  expect(pull(mid, true)).toBe("ramrod"); expect(pull(mid, false)).toBeNull(); for (const t of [0, 0.2, RODDED[0] - 0.01, RODDED[1], COCKED - 0.01]) for (const fresh of [true, false]) expect(pull(t, fresh)).toBeNull(); expect(pull(COCKED, false)).toBe("ball");
+  const lock = new Flintlock(); lock.pull(mid, true, hang); expect(lock.burn(hang / 2)).toBeNull(); expect(lock.burn(hang)).toBe("ramrod");
+});
+
+test("the ramrod is slower than any bullet, kills everyone in its way and stays in the wall behind them", () => {
+  for (const r of RIFLES) expect(RAMROD.velocity).toBeLessThan(r.velocity / 2);
+  const wall = new Kit(); wall.slab("concrete", -5, 5, 0, 4, -16, -15); const a = stand(8), b = stand(10, 3), { hits, stuck, steps } = loose(RAMROD, chest(a), [a, b], { walls: wall });
+  expect(hits.map((h) => [h.who, h.killed, h.weapon])).toEqual([[a, true, "Ramrod"], [b, true, "Ramrod"]]); expect(stuck.length).toBe(1); expect(stuck[0]!.z).toBeCloseTo(-15, 2); expect(steps).toBeGreaterThan(8); for (const d of Object.values(RAMROD.damage)) expect(d).toBeGreaterThanOrEqual(100);
+});
+test("a ramrod or bayonet kill has an award of its own and leaves your accuracy alone", () => {
+  const kill = (by: ShotTags["by"], weapon: string) => { const s = new Score(), tags = { ...noTags(), ...(by ? { by } : {}) }; s.hit(tags); return { s, says: s.kill({ zone: "torso", distance: 12, tags, revenge: false, saved: false, weapon }, 0).awards.map((a) => a.text) }; };
+  const rod = kill("ramrod", "Ramrod"); expect(rod.says).toContain("Fired the ramrod"); expect(rod.s.hits).toBe(0); expect(rod.s.guns).toEqual({ Ramrod: { kills: 1, heads: 0 } }); expect(kill("bayonet", "Bayonet").says).toEqual(["Bayoneted"]); expect(kill("blast", "Frag").says).toEqual(["Blown up"]); expect(kill(undefined, "Brown Bess").says).toEqual(["Kill"]);
+});
+test("the bayonet reaches farther than any knife, is slower, and kills", () => { for (const k of KNIVES) { expect(bayonet.reach).toBeGreaterThan(k.reach); expect(bayonet.swing).toBeGreaterThan(k.swing); } expect(bayonet.front).toBeGreaterThanOrEqual(100); });
+
+test("nothing fits on it, whatever was saved, and tuning keeps its flint", () => { expect(slotsOf(musket)).toEqual([]); for (const p of PARTS) expect(fitted(musket, { [p.slot]: p.id })).toEqual(musket); expect(tuned(musket, { cycle: 2 }).flint).toEqual(musket.flint!); });
+test("its smoke clears by itself and uses none of the slots grenades do", () => {
+  const slots = Array.from({ length: 9 }, () => new THREE.Vector4(0, 0, 0, 0)), thick = new Float32Array(9).fill(1), powder = new Powder(new Collision(new Kit().soup), slots.slice(6), thick, 6), near = new THREE.Vector3(0, 1.6, 0), far = new THREE.Vector3(0, 1.6, -20);
+  powder.puff(new THREE.Vector3(0, 1.5, -1), new THREE.Vector3(0, 0, -1)); for (let i = 0; i < 30; i++) powder.update(1 / 60); expect(powder.hides(near, far)).toBe(true); expect(powder.hides(near, new THREE.Vector3(20, 1.6, 0))).toBe(false); expect(slots.slice(0, 6).every((s) => s.w === 0)).toBe(true);
+  for (let i = 0; i < 360; i++) powder.update(1 / 60); expect(powder.hides(near, far)).toBe(false); expect(slots.every((s) => s.w === 0)).toBe(true);
+});
+test("bots never carry one", () => { for (let i = 0; i < 3000; i++) expect(choose({ snipers: 0 }).id).not.toBe("musket"); });
+test("others can see it, and a server lets it do no more than it does", () => { expect(weaponOf("musket")).toBe(musket); expect([MOST["Brown Bess"], MOST.Ramrod, MOST.Bayonet]).toEqual([300, 300, 240]); });
+test("it has a model, a picture and all its sounds", () => { for (const f of ["models/musket.glb", "ui/musket.webp", ...["shot_musket", "flint", "bite", "prime", "frizzen", "pour", "rod_out", "rod_ram1", "rod_home", "cock", "rod_fly", "rod_land"].map((n) => `audio/${n}.webm`)]) expect(existsSync(`public/${f}`) || f).toBe(true); });

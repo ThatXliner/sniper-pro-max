@@ -1,11 +1,13 @@
 import type { Keys } from "../engine/keys";
-import { EARLY, READY } from "./reload";
+import { EARLY, loads } from "./reload";
 export interface Rifle {
   id: string; name: string; model: string; blurb: string;
   /** a `single` holds one round and loads the next by itself, so it fires as fast as it reloads */
   action: "bolt" | "pump" | "semi" | "auto" | "burst" | "single";
   /** a shell full of shot: `damage` is then what one pellet does, and they fly apart inside `cone` degrees either side of your aim */
   pellets?: { count: number; cone: number };
+  /** a smoothbore set off by a flint. The ball flies up to `wander` degrees off however well you aim, and leaves `hang` seconds after the pan flashes. The bayonet stands in for your knife */
+  flint?: { wander: number; hang: number; bayonet: Knife };
   /** held out in both hands, with no stock */
   handgun?: boolean;
   /** what holding the trigger does to a rapid-fire gun. `up` and `side` are degrees it walks off per shot at full kick, `bloom` degrees of spread each shot adds */
@@ -45,13 +47,13 @@ export const HEADFUL = 3;
 /** Guns that need more than one hit but never stop firing. */
 export const rapid = (r: Rifle) => r.action === "auto" || r.action === "burst";
 /** Seconds from one shot to the next, for a gun that isn't firing bursts. */
-export const gap = (r: Rifle) => (r.action === "single" ? r.cycle - EARLY + r.reload * READY : r.cycle);
+export const gap = (r: Rifle) => (r.action === "single" ? r.cycle - EARLY + r.reload * loads(r).ready : r.cycle);
 /** Shots a minute, as fast as it goes. */
 export const pace = (r: Rifle) => { const n = r.auto?.burst; return n ? (60 * n) / ((n - 1) * r.cycle + r.auto!.pause!) : 60 / gap(r); };
 export const fade = (r: Pick<Rifle, "falloff">, metres: number) => { if (!r.falloff) return 1; const [near, far, past, before = 1] = r.falloff; return before + (past - before) * Math.min(1, Math.max(0, (metres - near) / (far - near))); };
 export const picture = (r: Rifle) => r.scope !== "none" && r.scope !== "dot";
 
-/** Three heavy, three light, three rapid, then the long one. The loadout screen counts on it, and numbers them in this order. */
+/** Three heavy, three light, three rapid, then two long ones. The loadout screen counts on it, and numbers them in this order. */
 export const RIFLES: Rifle[] = [
   { id: "intervention", name: "Intervention", model: "intervention", blurb: "Bolt-action .408. Flat, fast bullet and a quick scope. The all-rounder.", action: "bolt", cycle: 0.95, mag: 7, reload: 2.3, ads: 0.24, zoom: [4.5, 9], move: 0.96, velocity: 1500, drop: 0, power: 3.2, kick: 1.25, damage: { head: 250, torso: 130, limb: 80 }, hipSpread: 2.6, scope: "mildot", sound: { shot: "shot_heavy", pitch: 1, low: 1 }, paint: 0x3d4145 },
   { id: "awp", name: "AWP", model: "awp", blurb: "Bolt-action .338. One hit kills anywhere, legs included. Slow to carry and cycle.", action: "bolt", cycle: 1.2, mag: 5, reload: 2.6, ads: 0.27, zoom: [4, 8], move: 0.92, velocity: 1600, drop: 0, power: 4.2, kick: 1.45, damage: { head: 400, torso: 220, limb: 110 }, hipSpread: 3, scope: "duplex", sound: { shot: "shot_heavy", pitch: 0.92, low: 1.15 }, paint: 0x474c35 },
@@ -65,7 +67,11 @@ export const RIFLES: Rifle[] = [
   { id: "ppsh", name: "PPSh-41", model: "ppsh", blurb: "Seventy-one rounds, very fast. Shreds a doorway, tickles across a street.", action: "auto", cycle: 0.06, mag: 71, reload: 2.9, ads: 0.15, zoom: [1.25, 1.25], move: 1.06, velocity: 480, drop: 50, power: 0.5, kick: 0.28, damage: { head: 44, torso: 23, limb: 17 }, hipSpread: 1.7, scope: "none", sound: { shot: "shot_hose", pitch: 1, low: 0.4 }, paint: 0x7a5630, auto: { up: 0.25, side: 0.55, bloom: 0.13 }, falloff: [14, 42, 0.45] },
   // the other way round from the rest: nothing much in a doorway, the most of any body shot but the big two down a long street
   { id: "sharps", name: "Sharps 1874", model: "sharps", blurb: "One big, slow bullet that hits harder the farther it flies. Aim high, and stay out of doorways.", action: "single", cycle: 0.3, mag: 1, reload: 1.4, ads: 0.28, zoom: [3, 6], move: 0.95, velocity: 180, drop: 35, power: 3.4, kick: 1.55, damage: { head: 300, torso: 150, limb: 85 }, hipSpread: 2.8, scope: "ladder", sound: { shot: "shot_sharps", pitch: 1, low: 1.35 }, paint: 0x744525, falloff: [15, 60, 1, 0.28] },
+  { id: "musket", name: "Brown Bess", model: "musket", blurb: "One lead ball and a great deal of smoke. It goes roughly where you point it.", action: "single", cycle: 0.3, mag: 1, reload: 6, ads: 0.26, zoom: [1.25, 1.25], move: 0.94, velocity: 170, drop: 20, power: 1.6, kick: 1.7, damage: { head: 300, torso: 180, limb: 90 }, hipSpread: 1.6, scope: "none", sound: { shot: "shot_musket", pitch: 1, low: 1.5 }, paint: 0x945a30,
+    flint: { wander: 0.9, hang: 0.12, bayonet: { id: "bayonet", name: "Bayonet", blurb: "", swing: 0.85, reach: 3.7, arc: 7, cleave: false, front: 130, back: 240, move: 1 } } },
 ];
+/** What leaves a musket when you fire before you've taken the ramrod out. */
+export const RAMROD = { id: "ramrod", name: "Ramrod", velocity: 75, drop: 14, power: 1, damage: { head: 300, torso: 200, limb: 150 } };
 export const PISTOL: Rifle = { id: "pistol", name: "Walther P38", model: "service_pistol", blurb: "Nine rounds as fast as you can click. Two to the body.", action: "semi", handgun: true, cycle: 0.13, mag: 9, reload: 1.25, ads: 0.1, zoom: [1.25, 1.25], move: 1.1, velocity: 400, drop: 45, power: 0.6, kick: 0.4, damage: { head: 130, torso: 52, limb: 34 }, hipSpread: 1.0, scope: "none", sound: { shot: "shot_pistol", pitch: 1, low: 0.3 }, paint: 0x333333 };
 /** Guns that only go in slot 2. The first is what you get if you never choose. */
 export const SIDEARMS: Rifle[] = [
@@ -85,8 +91,8 @@ export const SLOTS: { slot: Slot; label: string; bare: string; note: string }[] 
   { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "side", label: "Side sight", bare: "Nothing", note: "Only the main sight." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
   { slot: "under", label: "Under the barrel", bare: "Nothing", note: "Just your hand." }, { slot: "mag", label: "Magazine", bare: "Stock", note: "The usual one." },
 ];
-/** The places this gun takes a part. One that holds a single round has no magazine to swap. */
-export const slotsOf = (r: Pick<Rifle, "action">) => SLOTS.filter((s) => s.slot !== "mag" || r.action !== "single");
+/** The places this gun takes a part. One that holds a single round has no magazine to swap, and nothing made since fits a musket. */
+export const slotsOf = (r: Pick<Rifle, "action" | "flint">) => (r.flint ? [] : SLOTS.filter((s) => s.slot !== "mag" || r.action !== "single"));
 /** Every part gives something and costs something. */
 export const PARTS: Part[] = [
   // first, so they're timed against the bare gun whatever optic goes on after

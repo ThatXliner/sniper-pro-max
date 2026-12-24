@@ -3,7 +3,7 @@ import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SLOTS, STOCK, TUNE_RANGE, fade, f
 import { gunKey, gunOn, type Action } from "../engine/keys";
 import { FAR } from "../game/range";
 import { WALK } from "../game/player";
-import { pattern, STILL } from "../game/recoil";
+import { loose, pattern } from "../game/recoil";
 import type { Game } from "../game/game";
 import type { Bench } from "../game/viewmodel";
 import { characterOf } from "../game/characters";
@@ -58,7 +58,7 @@ const slotOf = (at: Bench) => SLOTS.find((s) => s.slot === at);
 export const partPicture = (id: string, rifle: string) => (rifle === "mosin" ? ({ extended: "mosin_mag", quickmag: "mosin_clip" } as Record<string, string>)[id] : id === "extended" || id === "quickmag" ? `mag-${rifle}-${id}` : undefined) ?? id;
 const picture = (img: string | undefined) => (img ? `<img src="${file(`/ui/${img}.webp`)}" alt="" draggable="false"/>` : `<i class="bare"></i>`);
 /** The guns by kind, each with where it stops in `RIFLES`. */
-const SHELVES: [name: string, end: number][] = [["Heavy", 3], ["Light", 6], ["Rapid", 9], ["Long", 10]];
+const SHELVES: [name: string, end: number][] = [["Heavy", 3], ["Light", 6], ["Rapid", 9], ["Long", 11]];
 const knifeOf = (l: Loadout) => KNIVES.find((k) => k.id === l.knife) ?? KNIVES[0]!;
 
 /** Everything you can carry on the left, what you're carrying on the right. Pressing a place on the gun turns the left into what fits there, and pointing at anything tries it on. */
@@ -106,7 +106,7 @@ export class LoadoutScreen {
     for (const s of slotsOf(r)) { const p = PARTS.find((q) => q.id === l.parts[s.slot]); tile(s.slot, s.slot === "under" ? "Under" : s.label, picture(p ? partPicture(p.id, l.rifle) : this.bare(s.slot, l.rifle)), s.slot === "side" && p ? p.name.replace(/^Side (.)/, (_, c: string) => c.toUpperCase()) : p?.name ?? s.bare); }
     const tuned = !!this.s.tunes[r.id] || this.s.paints[r.id] !== undefined; tile("paint", "Paint, tuning", `<i class="swatch" style="background:#${this.game.paint(r).toString(16).padStart(6, "0")}"></i>`, tuned ? "Yours" : "Stock");
     const canvas = tile("recoil", "Recoil", "<canvas></canvas>", "Try it").querySelector("canvas")!; canvas.title = verdict(r, true); if (here && focus) this.slots.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
-    const same = JSON.stringify([was.kick, was.hipSpread, was.cycle]) === JSON.stringify([r.kick, r.hipSpread, r.cycle]), set = (q: Rifle, color: string) => ({ holes: pattern(q, true), color, join: !!q.auto, ring: q.hipSpread * STILL });
+    const same = JSON.stringify([was.kick, was.hipSpread, was.cycle]) === JSON.stringify([r.kick, r.hipSpread, r.cycle]), set = (q: Rifle, color: string) => ({ holes: pattern(q, true), color, join: !!q.auto, ring: loose(q) });
     requestAnimationFrame(() => { if (canvas.isConnected) drawTarget(canvas, same ? [set(r, "#f6eee0")] : [set(was, "#f6eee066"), set(r, "#ffcf5c")], true); });
   }
 
@@ -122,7 +122,7 @@ export class LoadoutScreen {
   }
   private arsenal() {
     const box = h("div", "arsenal"), l = this.l, col = (name: string, cells: HTMLElement[]) => { const c = h("section", cells.length < 3 ? "wide" : "", `<h3>${name}</h3>`); c.append(...cells); box.append(c); };
-    SHELVES.forEach(([name, end], c) => { const first = SHELVES[c - 1]?.[1] ?? 0; col(name, RIFLES.slice(first, end).map((r, i) => { const n = first + i, set = this.s.loadouts[n]!, extra = SLOTS.flatMap((s) => PARTS.filter((p) => p.id === set.parts[s.slot])), b = this.tag(button(`cell ${set === l ? "on" : ""}`, `<kbd>${gunKey(n)}</kbd>${picture(r.id)}<b>${r.name}</b><span>${ACTION[r.action]}</span>${extra.length ? `<em title="${extra.map((p) => p.name).join(", ")}">${extra.map((p) => picture(partPicture(p.id, r.id))).join("")}</em>` : ""}`, () => this.choose(n)), `gun-${r.id}`); b.setAttribute("aria-pressed", String(set === l)); return this.card(b, set); })); });
+    SHELVES.forEach(([name, end], c) => { const first = SHELVES[c - 1]?.[1] ?? 0; col(name, RIFLES.slice(first, end).map((r, i) => { const n = first + i, set = this.s.loadouts[n]!, extra = SLOTS.flatMap((s) => PARTS.filter((p) => p.id === set.parts[s.slot])), b = this.tag(button(`cell ${set === l ? "on" : ""}`, `<kbd>${gunKey(n)}</kbd>${picture(r.id)}<b>${r.name}</b><span>${r.flint ? "Flintlock" : ACTION[r.action]}</span>${extra.length ? `<em title="${extra.map((p) => p.name).join(", ")}">${extra.map((p) => picture(partPicture(p.id, r.id))).join("")}</em>` : ""}`, () => this.choose(n)), `gun-${r.id}`); b.setAttribute("aria-pressed", String(set === l)); return this.card(b, set); })); });
     const c = characterOf(this.s.tool), who = this.who(), gear = (at: Bench, img: string, name: string, what: string) => { const b = this.tag(button("cell", `${picture(img)}<b>${name}</b><span>${what}</span>`, () => this.go(at)), `gear-${at}`); return b; };
     const me = button("cell", `${powerIcon(c)}<b>${c.name}</b><span>${c.power}</span>`, () => { this.click(); who?.(); }); me.disabled = !who; const more = h("section", "more"); more.append(gear("knife", l.knife, knifeOf(l).name, "Knife"), gear("nade", l.nade, NADES[l.nade].name, "Grenade"), me); box.append(more); return box;
   }

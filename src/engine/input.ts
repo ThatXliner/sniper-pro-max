@@ -61,6 +61,9 @@ export class Input {
   /** True once per press. */
   take(a: Action) { return this.hit.delete(a); }
   axis(neg: Action, pos: Action) { return (this.down.has(pos) ? 1 : 0) - (this.down.has(neg) ? 1 : 0); }
-  endFrame() { this.dx = this.dy = this.wheel = 0; this.hit.clear(); }
+  private kept = new Set<Action>();
+  /** Leaves presses for the next frame, when it's too soon to act on them. */
+  keep(...as: Action[]) { for (const a of as) if (this.hit.has(a)) this.kept.add(a); }
+  endFrame() { this.dx = this.dy = this.wheel = 0; this.hit.clear(); for (const a of this.kept) this.hit.add(a); this.kept.clear(); }
 }
 interface PointerLockOptions { unadjustedMovement?: boolean }

@@ -2,8 +2,9 @@ import * as THREE from "three";
 import { LAYER, lit, shared, GI_GLSL } from "../engine/lighting";
 import type { Collision } from "../engine/world";
 import type { Impact } from "../world/surfaces";
+import type { Thrown } from "./bullets";
 
-const N = 1400, TRAILS = 90, HOLES = 160, BITS = 220;
+const N = 1400, TRAILS = 90, HOLES = 160, BITS = 220, RODS = 6, /** seconds a ramrod stays where it landed */ STUCK = 9;
 interface P { life: number; max: number; pos: THREE.Vector3; vel: THREE.Vector3; size: number; grow: number; color: THREE.Color; alpha: number; drag: number; grav: number; glow: number; stretch: number; rot: number }
 interface Bit { pos: THREE.Vector3; vel: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3; life: number; size: THREE.Vector3; kind: number; tink: boolean }
 
@@ -19,6 +20,7 @@ export class Fx {
   private trails: THREE.InstancedBufferGeometry; private ti = 0; private ta = new Float32Array(TRAILS * 3); private tb = new Float32Array(TRAILS * 3); private tc = new Float32Array(TRAILS * 4); private tt = new Float32Array(TRAILS * 2);
   private holes: THREE.InstancedMesh; private hi = 0;
   private bits: Bit[] = []; private bi = 0; private bitMeshes: THREE.InstancedMesh[] = [];
+  private rods: { mesh: THREE.Mesh; life: number; /** seconds since it stuck, or -1 in the air */ stuck: number; lie: THREE.Quaternion }[] = []; private ri = 0;
   onTink: (p: THREE.Vector3) => void = () => {};
 
   constructor(private world: Collision) {
@@ -67,7 +69,10 @@ export class Fx {
     this.bitMeshes = [new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), brass, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), shard, BITS), new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.7, 0.8), chip, BITS), new THREE.InstancedMesh(shell, plastic, BITS)];
     for (const m of this.bitMeshes) { m.frustumCulled = false; m.layers.enable(LAYER.dynShadow); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < BITS; i++) m.setMatrixAt(i, zero); }
     for (let i = 0; i < BITS; i++) this.bits.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), life: 0, size: new THREE.Vector3(), kind: 0, tink: false });
-    this.group.add(pm, tm, this.holes, ...this.bitMeshes, this.flash);
+    // a musket's ramrod, tip at the origin and pointing along z. Twice as thick as it is in the hand, or nobody would see it
+    const rod = new THREE.LatheGeometry([[0, 0], [0.018, 0], [0.021, 0.014], [0.012, 0.045], [0.0105, 1.02], [0, 1.02]].map(([x, y]) => new THREE.Vector2(x, y)), 10).rotateX(-Math.PI / 2), steel = lit(new THREE.MeshStandardMaterial({ color: 0xd2d4d6, metalness: 0.3, roughness: 0.35, side: THREE.DoubleSide }), "prop");
+    for (let i = 0; i < RODS; i++) { const mesh = new THREE.Mesh(rod, steel); mesh.visible = false; mesh.layers.enable(LAYER.dynShadow); this.rods.push({ mesh, life: 0, stuck: -1, lie: new THREE.Quaternion() }); }
+    this.group.add(pm, tm, this.holes, ...this.bitMeshes, ...this.rods.map((r) => r.mesh), this.flash);
   }
 
   emit(o: Partial<Omit<P, "color" | "pos" | "vel" | "life">> & { pos: THREE.Vector3; vel?: THREE.Vector3; color: number; life: number }) {
@@ -102,6 +107,19 @@ export class Fx {
     for (let i = 0; i < 9 * k; i++) this.emit({ pos: p, vel: this.rv(2).addScaledVector(d, 6 + Math.random() * 12), color: 0xffa040, life: 0.1 + Math.random() * 0.12, size: 0.01, glow: 9, stretch: 0.02, drag: 4 });
     for (let i = 0; i < 6 * k; i++) this.emit({ pos: p, vel: this.rv(0.6).addScaledVector(d, 1 + Math.random() * 4), color: 0xcfc6ba, life: 0.7 + Math.random() * 0.7, size: 0.1, grow: 0.9, alpha: 0.2, drag: 4, grav: -0.4 });
     this.flash.position.copy(p).addScaledVector(d, 0.15); this.flash.intensity = Math.max(this.flash.intensity, 26 * k);
+  }
+  /** Priming going off in the pan: sparks off the flint, a lick of flame and a little white smoke going straight up. */
+  pan(p: THREE.Vector3) {
+    for (let i = 0; i < 14; i++) this.emit({ pos: p, vel: this.rv(1.1).add(new THREE.Vector3(0, 1.2, 0)), color: 0xffb45e, life: 0.08 + Math.random() * 0.16, size: 0.005, glow: 9, drag: 3, grav: 5, stretch: 0.02 });
+    for (let i = 0; i < 5; i++) this.emit({ pos: p, vel: this.rv(0.25).add(new THREE.Vector3(0, 0.5 + i * 0.22, 0)), color: i % 2 ? 0xffd9a0 : 0xffa040, life: 0.07 + Math.random() * 0.07, size: 0.07, glow: 8, grow: 0.3 });
+    for (let i = 0; i < 9; i++) this.emit({ pos: p, vel: this.rv(0.3).add(new THREE.Vector3(0, 0.6 + Math.random() * 0.9, 0)), color: 0xe9e6df, life: 0.7 + Math.random() * 0.8, size: 0.05, grow: 0.35, alpha: 0.4, drag: 3, grav: -0.3 });
+    this.flash.position.copy(p); this.flash.intensity = Math.max(this.flash.intensity, 7);
+  }
+  /** A ramrod for a bullet to carry. The oldest gives up its place. */
+  rod(): Thrown {
+    const r = this.rods[this.ri]!; this.ri = (this.ri + 1) % RODS; r.stuck = -1; const put = (p: THREE.Vector3, d: THREE.Vector3) => { r.lie.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d); r.mesh.position.copy(p); r.mesh.quaternion.copy(r.lie); r.mesh.scale.setScalar(1); r.mesh.visible = true; };
+    // in the air it lasts only as long as somebody keeps moving it
+    return { at: (p, d) => { put(p, d); r.life = 0.1; this.trail(p.clone().addScaledVector(d, -2.2), p, 0xffe6c0, 0.012, 0.03, false, 1.4); }, stick: (p, d) => { /* its own weight pulls the free end down */ put(p.clone().addScaledVector(d, 0.14), d.clone().add(new THREE.Vector3(0, 0.16, 0)).normalize()); r.life = STUCK; r.stuck = 0; } };
   }
   /** Fireball, dirt thrown up, sparks, a rolling skirt of dust and a scorch on the floor. */
   explode(p: THREE.Vector3, k: number) {
@@ -147,6 +165,11 @@ export class Fx {
       this.bitMeshes[b.kind]!.setMatrixAt(i, m.compose(b.pos, b.q, step.copy(b.size).multiplyScalar(Math.min(1, b.life * 3))));
     });
     for (const k of this.bitMeshes) k.instanceMatrix.needsUpdate = true;
+    for (const r of this.rods) {
+      if (r.life <= 0) { r.mesh.visible = false; continue; } r.life -= dt; if (r.stuck < 0) continue; r.stuck += dt;
+      // it hums where it struck
+      r.mesh.quaternion.copy(r.lie).multiply(dq.setFromAxisAngle(step.set(1, 0, 0), 0.1 * Math.exp(-2.6 * r.stuck) * Math.sin(70 * r.stuck))); r.mesh.scale.setScalar(Math.min(1, r.life * 3));
+    }
     this.flash.intensity *= Math.exp(-34 * dt); if (this.flash.intensity < 0.02) this.flash.intensity = 0;
   }
 }

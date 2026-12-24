@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Zone } from "./rig";
 
 export interface Hit { zone: Zone; point: THREE.Vector3; dir: THREE.Vector3; damage: number; from: Actor; weapon: string; distance: number; tags: ShotTags }
-export interface ShotTags { scoped: boolean; sinceScoped: number; airborne: boolean; sliding: boolean; walls: number; smoke: boolean; bodies: number; /** how it was done, when it wasn't a bullet */ by?: "knife" | "backstab" | "blast" | "cooked" }
+export interface ShotTags { scoped: boolean; sinceScoped: number; airborne: boolean; sliding: boolean; walls: number; smoke: boolean; bodies: number; /** how it was done, when it wasn't a bullet */ by?: "knife" | "bayonet" | "backstab" | "ramrod" | "blast" | "cooked" }
 export const noTags = (): ShotTags => ({ scoped: true, sinceScoped: 9, airborne: false, sliding: false, walls: 0, smoke: false, bodies: 0 });
 
 /** Anyone who can shoot or be shot. */

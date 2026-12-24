@@ -1,5 +1,5 @@
 import type { Rifle } from "../game/config";
-import { Recoil, STILL, pattern, type Hole } from "../game/recoil";
+import { loose, Recoil, pattern, type Hole } from "../game/recoil";
 
 const FAR = 25, deg = (m: number) => Math.atan(m / FAR) * 57.3;
 
@@ -12,8 +12,8 @@ export function flip(r: Rifle, aimed = true) {
 /** Climb and drift of a string nobody corrects, in degrees. */
 const spread = (h: Hole[]) => ({ up: Math.max(...h.map((q) => q.up)) - Math.min(...h.map((q) => q.up)), wide: Math.max(...h.map((q) => q.right)) - Math.min(...h.map((q) => q.right)) });
 export function verdict(r: Rifle, aimed: boolean) {
-  if (!aimed) return `Hip fire lands inside ${(r.hipSpread * STILL * 2).toFixed(1)}° standing still`;
-  const f = flip(r); if (!r.auto) return `Kicks ${f.up.toFixed(1)}° up, back on target in ${f.back.toFixed(2)} s`;
+  if (!aimed) return `Hip fire lands inside ${(loose(r) * 2).toFixed(1)}° standing still`;
+  const f = flip(r); if (r.flint) return `Kicks ${f.up.toFixed(1)}° up. The ball lands up to ${r.flint.wander}° off, however well you aim`; if (!r.auto) return `Kicks ${f.up.toFixed(1)}° up, back on target in ${f.back.toFixed(2)} s`;
   const p = pattern(r, true), s = spread(p); return `Climbs ${s.up.toFixed(1)}° over ${p.length} rounds, drifts ${s.wide.toFixed(1)}°`;
 }
 
