@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { Audio } from "../engine/audio";
 import { Input } from "../engine/input";
-import { keyName, keysFrom, type Action } from "../engine/keys";
+import { gunFor, keyName, keysFrom, type Action } from "../engine/keys";
 import { shared } from "../engine/lighting";
 import { MAX_SMOKE, Pipeline, screen } from "../engine/pipeline";
 import { loadWorld, texturesReady, type World } from "../engine/world";
@@ -233,7 +233,7 @@ export class Game {
 
   /** The row of guns is up, so number keys pick one for your next spawn. */
   private picking = false; private shutAt = Infinity;
-  private offer(on: boolean) { this.picking = on; this.shutAt = Infinity; this.input.onGun = on ? (i) => this.choose(i) : null; }
+  private offer(on: boolean) { this.picking = on; this.shutAt = Infinity; this.input.onGun = on ? (key) => this.choose(gunFor(key, this.settings.pick, this.settings.loadouts.length)) : null; }
   private choose(i: number) {
     if (!this.settings.loadouts[i] || (!this.self.alive && !this.wait.pick())) return;
     // it goes away by itself once you've picked, so the number keys are soon back to swapping weapons
