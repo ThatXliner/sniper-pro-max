@@ -120,7 +120,7 @@ export class Menu {
       k.append(modes, posters(s.map, (v) => { s.map = v; this.save(); this.click(); this.render(); })); if (online(s.mode)) opts.append(...this.live());
     }
     if (!(online(s.mode) && (paused || s.room === "open"))) opts.append(this.choice("Bots", LEVELS.map((d) => ({ v: d, label: DIFFICULTY[d].name, note: DIFFICULTY[d].blurb })), s.difficulty, (v) => { s.difficulty = v; }));
-    opts.append(this.choice("Legs", [{ v: "classic", label: "Classic", note: "Sprint, slide, dive, hop, climb." }, { v: "flow", label: "Flow", note: "Adds wall running and a double jump." }], s.legs, (v) => { s.legs = v; })); k.append(opts); return k;
+    opts.append(this.choice("Legs", [{ v: "classic", label: "Classic", note: "Sprint, slide, dive, hop, climb." }, { v: "flow", label: "Flow", note: "Adds wall running, jumping off walls and a double jump." }], s.legs, (v) => { s.legs = v; })); k.append(opts); return k;
   }
   private settings() {
     const s = this.s, g = this.game, d = h("section", "sheet", "<h2>Settings</h2>"), vol = () => g.audio.setVolume(s.volume, s.music), pct = (v: number) => `${Math.round(v * 100)}%`;

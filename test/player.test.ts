@@ -80,6 +80,19 @@ describe("movement", () => {
     const go = (legs: "classic" | "flow") => { const p = at(2.6, 0, -14), i = pad(); p.legs = legs; let ran = false; i.down.add("forward").add("sprint").add("right"); run(p, i, 0.4); i.tap("jump"); run(p, i, 1.0, () => (ran ||= p.move.at === "wall")); return ran; };
     expect(go("classic")).toBe(false); expect(go("flow")).toBe(true);
   });
+  describe("hopping off walls with flow legs", () => {
+    // two walls 4 m apart, facing each other
+    let alley: Collision; beforeAll(() => { const k = new Kit(); k.slab("cobble", -60, 60, -1, 0, -60, 60); k.slab("cobble", 2, 3, 0, 30, -60, 60); k.slab("cobble", -3, -2, 0, 30, -60, 60); alley = new Collision(k.soup); });
+    const enter = (yaw = -Math.PI / 2, legs: "classic" | "flow" = "flow") => { const p = new Player(alley), i = pad(), log: string[] = []; p.legs = legs; p.spawn(new THREE.Vector3(-1.5, 0, 40), yaw); p.onEvent = (e) => log.push(e); i.down.add("forward").add("sprint"); run(p, i, 0.2); return { p, i, log }; };
+    const press = (p: Player, i: Pad) => { i.tap("jump"); run(p, i, 1 / 60); i.down.delete("jump"); }, until = (p: Player, i: Pad, x: number) => { for (let n = 0; n < 120 && p.pos.x < x; n++) run(p, i, 1 / 60); };
+    test("jumping against a wall throws you off it and up", () => { const { p, i } = enter(); press(p, i); until(p, i, 1.3); press(p, i); expect(p.vel.x).toBeLessThan(-6); expect(p.vel.y).toBeGreaterThan(9); run(p, i, 0.2); expect(p.vel.x).toBeLessThan(-4); });
+    test("classic legs don't", () => { const { p, i, log } = enter(undefined, "classic"); press(p, i); until(p, i, 1.3); press(p, i); expect(p.vel.x).toBeGreaterThan(-1); expect(log).not.toContain("wall"); });
+    test("the speed you had along the wall stays", () => { const { p, i } = enter(-1.1); until(p, i, -0.2); press(p, i); const along = -p.vel.z; until(p, i, 1.25); press(p, i); run(p, i, 0.05); expect(p.vel.x).toBeLessThan(-4); expect(-p.vel.z).toBeGreaterThan(along - 0.6); });
+    test("pressing just before you touch still hops, without spending the double jump", () => { const { p, i, log } = enter(); press(p, i); until(p, i, 0.8); press(p, i); expect(log).not.toContain("wall"); run(p, i, 0.12); expect(log).toContain("wall"); expect(log).not.toContain("double"); });
+    const climb = (turn: boolean) => { const { p, i } = enter(); let top = 0, wait = 0; press(p, i); for (let n = 0; n < 480; n++) { wait--; if (wait < 0 && 2 - Math.abs(p.pos.x) < 0.7 && p.vel.x * p.pos.x >= 0) { press(p, i); wait = 9; if (turn) p.yaw += Math.PI; } else run(p, i, 1 / 60); top = Math.max(top, p.pos.y); } return top; };
+    test("wall to wall climbs, one wall alone runs out", () => { expect(climb(true)).toBeGreaterThan(8); expect(climb(false)).toBeLessThan(5.5); });
+    test("nothing to hop off out in the open", () => { const p = at(0, 0, 40), i = pad(); p.legs = "flow"; let off = 0; p.onEvent = (e) => { if (e === "wall") off++; }; i.down.add("forward").add("sprint"); press(p, i); run(p, i, 0.15); press(p, i); run(p, i, 0.2); expect(off).toBe(0); });
+  });
   const hopping = (each: (p: Player, i: Pad, t: number) => void, seconds = 4) => { const p = at(0, 0, 50), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.6); i.tap("slide"); run(p, i, 0.1); i.down.delete("slide"); i.tap("jump"); let t = 0; run(p, i, seconds, () => each(p, i, (t += 1 / 60))); return p; };
   test("holding jump chains hops without losing the slide's speed", () => {
     let landings = 0; const p = hopping((q) => { q.onEvent = (e) => { if (e === "land") landings++; }; });

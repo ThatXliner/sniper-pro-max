@@ -23,6 +23,8 @@ const HANG = 0.6;
 const CARVE = 3, TURNING = 0.35;
 /** Stamina, as shares of a full bar. Walking, sprinting and hopping are free; the hard sprint drains it and slides and dives each take a bite. */
 const HARD = 1.28, DRAIN = 0.3, SLIDE_COST = 0.26, PUSH_COST = 0.12, DIVE_COST = 0.3, REFILL = 0.32, REST = 0.55;
+/** Jumping off a wall: how fast it sends you away at least, and how much of each jump is left when you use the same wall again. */
+const SHOVE = 6.5, TIRED = 0.7;
 /** Pressing sprint again just after hopping out of a slide. */
 const KICK = 2.5 * STUD;
 /** An updraft clears five metres, and a glide falls this fast. */
@@ -63,7 +65,7 @@ export class Player {
   onEvent: (e: MoveEvent, power: number) => void = () => {};
   private c = newContact();
   private crouched = false; private lastYaw = 0; private turn = 0; private carved = 0; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private squeezed = false; private stepAcc = 0; private dipV = 0;
-  private lastWall = new THREE.Vector3(); private rest = 0; private tapped = 9;
+  private lastWall = new THREE.Vector3(); private rest = 0; private tapped = 9; private kicks = 0; /** seconds left of being thrown off a wall, when holding a key toward it can't pull you back */ private flung = 0; /** how fast you last ran into something, and how long ago */ private ram = { into: 0, ago: 9 };
 
   constructor(public world: Collision) {}
 
@@ -137,7 +139,7 @@ export class Player {
 
   private step(dt: number, wish: THREE.Vector3, fwd: number, side: number, sprint: boolean, aiming: number, mob: number, spun: number, holdJump: boolean) {
     const { vel, pos, c } = this, m = this.move;
-    this.buffered -= dt; this.coyote -= dt; this.slideReady -= dt; this.carved -= dt; this.wallLock -= dt;
+    this.buffered -= dt; this.coyote -= dt; this.slideReady -= dt; this.carved -= dt; this.wallLock -= dt; this.flung -= dt; this.ram.ago += dt;
     if (m.at !== "ground") (m as { since: number }).since += dt;
 
     if (m.at === "mantle") {
@@ -179,7 +181,7 @@ export class Player {
         vel.x = (x * co + vel.z * si) * k; vel.z = (vel.z * co - x * si) * k;
       } else if (wish.lengthSq() > 0) {
         // Mid-carve or at speed, a strafe key alone only nudges, so swapping sides doesn't throw you sideways or slow you down.
-        const s = this.speed, glide = fwd === 0 && (this.carved > 0 || Math.abs(this.turn) > TURNING || s > SPRINT * mob * 1.1), grip = glide ? 8 : 42, ahead = vel.x * wish.x + vel.z * wish.z, to = Math.max(s - 0.3 * dt, (sprint ? SPRINT : WALK) * mob), dx = wish.x * to - vel.x, dz = wish.z * to - vel.z, d = Math.hypot(dx, dz), k = Math.min(1, (grip * dt) / Math.max(d, 1e-4));
+        const s = this.speed, glide = fwd === 0 && (this.carved > 0 || Math.abs(this.turn) > TURNING || s > SPRINT * mob * 1.1), grip = glide || this.flung > 0 ? 8 : 42, ahead = vel.x * wish.x + vel.z * wish.z, to = Math.max(s - 0.3 * dt, (sprint ? SPRINT : WALK) * mob), dx = wish.x * to - vel.x, dz = wish.z * to - vel.z, d = Math.hypot(dx, dz), k = Math.min(1, (grip * dt) / Math.max(d, 1e-4));
         vel.x += dx * k; vel.z += dz * k;
         // Bending your path never costs speed. Pushing back against it does.
         const n = this.speed, keep = Math.min(s, Math.max(to, glide ? s : 0)); if (ahead > -0.3 * s && n > 0.1 && n < keep) { vel.x *= keep / n; vel.z *= keep / n; }
@@ -188,6 +190,7 @@ export class Player {
       if (this.glider && holdJump && vel.y < GLIDE && m.since > 0.2) vel.y += (GLIDE - vel.y) * (1 - Math.exp(-14 * dt));
       if (this.buffered > 0 && this.coyote > 0) this.jump();
       else if (this.buffered > 0 && this.tryMantle(wish)) return;
+      else if (this.buffered > 0 && this.legs === "flow" && m.since > 0.08 && this.kick(wish, mob)) { /* off the wall, or about to be */ }
       else if (this.buffered > 0 && this.legs === "flow" && this.jumps > 0 && m.since > 0.08) { this.jumps--; this.jump(JUMP * 0.95); vel.addScaledVector(wish, 1.6); this.onEvent("double", 1); }
       if (holdJump && fwd > 0 && vel.y < 7 && this.move.at === "air" && this.tryMantle(wish)) return;
     } else if (m.at === "wall") {
@@ -218,7 +221,7 @@ export class Player {
     const wasGround = this.grounded, vy = vel.y;
     this.world.capsule(pos, R, this.height, c);
     if (c.ceil && vel.y > 0) vel.y = 0;
-    if (c.wall) { const into = vel.x * c.wallN.x + vel.z * c.wallN.z; if (into < 0) { vel.x -= c.wallN.x * into; vel.z -= c.wallN.z * into; } }
+    if (c.wall) { const into = vel.x * c.wallN.x + vel.z * c.wallN.z; if (into < -2) this.ram = { into: -into, ago: 0 }; if (into < 0) { vel.x -= c.wallN.x * into; vel.z -= c.wallN.z * into; } }
     const rising = !this.grounded && vel.y > 1.5;
     if (!c.ground && wasGround && this.grounded && !rising) {
       const hit = this.world.cast(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), new THREE.Vector3(0, -1, 0), 0.72);
@@ -228,7 +231,7 @@ export class Player {
       if (!this.grounded) {
         const { dived, pushed, up } = this.move as Extract<Move, { at: "air" }>;
         const hop = this.buffered > 0 || holdJump;
-        this.dipV -= Math.min(3.2, -vy * 0.11) * (hop ? 0.4 : 1); this.jumps = 1; this.lastWall.set(0, 0, 0);
+        this.dipV -= Math.min(3.2, -vy * 0.11) * (hop ? 0.4 : 1); this.jumps = 1; this.kicks = 0; this.lastWall.set(0, 0, 0);
         this.onEvent("land", Math.min(1, -vy / 24)); this.pace = Math.min(this.speed, SPRINT * (this.hard ? HARD : 1) * mob);
         if ((this.slideNext || dived) && this.speed > WALK * mob) { this.startSlide(wish, mob, pushed); if (up) this.move = { at: "ground" }; } else this.move = { at: "ground" };
         this.slideNext = false;
@@ -266,6 +269,16 @@ export class Player {
       if (floor) continue;
       this.move = { at: "wall", since: 0, n: hit.normal.clone().setY(0).normalize(), side: s }; this.onEvent("wall", 1); return;
     }
+  }
+
+  /** Jumps off a wall beside, ahead or behind. The faster you hit it the faster you leave, and the speed you had along it stays. True when there was one, or is about to be, so the press isn't spent on a double jump just short of it. */
+  private kick(wish: THREE.Vector3, mob: number): boolean {
+    const { vel, pos } = this, s = this.speed, right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), heading = new THREE.Vector3(vel.x, 0, vel.z), o = new THREE.Vector3(pos.x, pos.y + 0.8, pos.z); let n: THREE.Vector3 | null = null, best = R + 0.4;
+    for (const d of [heading, wish, right, right.clone().negate(), new THREE.Vector3(-right.z, 0, right.x), new THREE.Vector3(right.z, 0, -right.x)]) { if (d.lengthSq() < 0.01) continue; const h = this.world.cast(o, d.clone().normalize(), best); if (h && Math.abs(h.normal.y) < 0.3) { n = h.normal.setY(0).normalize(); best = h.distance; } }
+    if (!n) { const soon = s > 3 && this.world.cast(o, heading.normalize(), best + s * this.buffered); return !!soon && Math.abs(soon.normal.y) < 0.3; }
+    const into = -(vel.x * n.x + vel.z * n.z), away = Math.max(SHOVE, -into, 0.9 * Math.max(into, this.ram.ago < 0.2 ? this.ram.into : 0)), same = n.dot(this.lastWall) > 0.9;
+    vel.addScaledVector(n, into + away); this.limit(Math.max(s, TOP * mob)); this.kicks = same ? this.kicks + 1 : 0; if (!same) this.jumps = 1;
+    this.lastWall.copy(n); this.slideNext = false; this.wallLock = 0.22; this.flung = 0.25; this.jump(JUMP * 1.05 * TIRED ** this.kicks); this.onEvent("wall", 1); return true;
   }
 
   private tryMantle(wish: THREE.Vector3, highest = 2.25): boolean {
