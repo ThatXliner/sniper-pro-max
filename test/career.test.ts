@@ -4,7 +4,7 @@ import { Career } from "../src/game/career";
 import { Score } from "../src/game/score";
 
 const shelf = (start?: string) => { let kept = start ?? null; return { getItem: () => kept, setItem: (_: string, v: string) => { kept = v; } }; };
-const kill = (s: Score, now: number, weapon = "AWP", head = true, distance = 20) => { s.shot(); s.hit(); s.kill({ zone: head ? "head" : "torso", distance, tags: noTags(), revenge: false, saved: false, weapon }, now); };
+const kill = (s: Score, now: number, weapon = "AWP", head = true, distance = 20) => { s.shot(); s.hit(noTags()); s.kill({ zone: head ? "head" : "torso", distance, tags: noTags(), revenge: false, saved: false, weapon }, now); };
 
 test("a match is counted once, however often it's saved", () => {
   const c = new Career(shelf()), s = new Score(); kill(s, 0); kill(s, 1); c.bank(s); c.bank(s); expect(c.totals.kills).toBe(2);

@@ -9,7 +9,7 @@ interface Bit { pos: THREE.Vector3; vel: THREE.Vector3; q: THREE.Quaternion; w: 
 
 const DUST: Record<Impact, [number, number]> = { stone: [0xd9c4a5, 0xb79f80], wood: [0xa9835a, 0x6d4d31], metal: [0xffc27a, 0x99a0a8], cloth: [0xe8dcc6, 0xcbb890], sand: [0xdfc094, 0xb79264], tile: [0xe6dccd, 0xb9aa98] };
 
-/** Everything short-lived: puffs, sparks, tracers, bullet holes, casings, visor shards. All pooled, four draw calls. */
+/** Everything short-lived: puffs, sparks, tracers, bullet holes, casings, visor shards. All pooled, a draw call each. */
 export class Fx {
   readonly group = new THREE.Group();
   readonly flash = new THREE.PointLight(0xffb066, 0, 14, 1.6);
@@ -60,8 +60,11 @@ export class Fx {
     const zero = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < HOLES; i++) this.holes.setMatrixAt(i, zero);
 
     const brass = lit(new THREE.MeshStandardMaterial({ color: 0xd8a03c, metalness: 1, roughness: 0.28 }), "prop");
+    const shell = new THREE.CylinderGeometry(0.5, 0.5, 1, 10, 4).toNonIndexed(), y = shell.attributes.position!, red = new THREE.Color(0xa3271b), gold = new THREE.Color(0xd8a03c), tint = new Float32Array(y.count * 3);
+    for (let i = 0; i < y.count; i++) { const t = i - (i % 3); (y.getY(t) + y.getY(t + 1) + y.getY(t + 2) < -0.75 ? gold : red).toArray(tint, i * 3); } shell.setAttribute("color", new THREE.BufferAttribute(tint, 3));
+    const plastic = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }), "prop");
     const shard = lit(new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.15, emissive: 0xff2350, emissiveIntensity: 5 }), "prop"), chip = lit(new THREE.MeshStandardMaterial({ color: 0xb59b7b, roughness: 1 }), "prop");
-    this.bitMeshes = [new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), brass, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), shard, BITS), new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.7, 0.8), chip, BITS)];
+    this.bitMeshes = [new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), brass, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), shard, BITS), new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.7, 0.8), chip, BITS), new THREE.InstancedMesh(shell, plastic, BITS)];
     for (const m of this.bitMeshes) { m.frustumCulled = false; m.layers.enable(LAYER.dynShadow); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < BITS; i++) m.setMatrixAt(i, zero); }
     for (let i = 0; i < BITS; i++) this.bits.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), life: 0, size: new THREE.Vector3(), kind: 0, tink: false });
     this.group.add(pm, tm, this.holes, ...this.bitMeshes, this.flash);
@@ -83,7 +86,7 @@ export class Fx {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * 6));
     if (kind !== "cloth") { this.holes.setMatrixAt(this.hi, m.compose(p.clone().addScaledVector(n, 0.006), q, new THREE.Vector3().setScalar(0.14 + 0.1 * power))); this.holes.instanceMatrix.needsUpdate = true; this.hi = (this.hi + 1) % HOLES; }
   }
-  bit(kind: 0 | 1 | 2, p: THREE.Vector3, v: THREE.Vector3, size: THREE.Vector3, life: number) { const b = this.bits[this.bi]!; this.bi = (this.bi + 1) % BITS; b.pos.copy(p); b.vel.copy(v); b.size.copy(size); b.life = life; b.kind = kind; b.tink = kind === 0; b.q.random(); this.rv(14, b.w); }
+  bit(kind: 0 | 1 | 2 | 3, p: THREE.Vector3, v: THREE.Vector3, size: THREE.Vector3, life: number) { const b = this.bits[this.bi]!; this.bi = (this.bi + 1) % BITS; b.pos.copy(p); b.vel.copy(v); b.size.copy(size); b.life = life; b.kind = kind; b.tink = kind === 0 || kind === 3; b.q.random(); this.rv(14, b.w); }
 
   headshot(p: THREE.Vector3, d: THREE.Vector3, hex: number) {
     for (let i = 0; i < 26; i++) this.bit(1, p, this.rv(3.2).addScaledVector(d, 2 + Math.random() * 6).add(new THREE.Vector3(0, 2.4, 0)), new THREE.Vector3(0.02 + Math.random() * 0.03, 0.03, 0.008), 3);
@@ -134,7 +137,7 @@ export class Fx {
     for (const n of ["iA", "iB", "iC", "iT"]) (this.trails.attributes[n] as THREE.BufferAttribute).needsUpdate = true;
     const m = new THREE.Matrix4(), dq = new THREE.Quaternion(), step = new THREE.Vector3(), zero = new THREE.Vector3();
     this.bits.forEach((b, i) => {
-      for (let k = 0; k < 3; k++) if (k !== b.kind || b.life <= 0) this.bitMeshes[k]!.setMatrixAt(i, m.compose(b.pos, b.q, zero));
+      for (let k = 0; k < this.bitMeshes.length; k++) if (k !== b.kind || b.life <= 0) this.bitMeshes[k]!.setMatrixAt(i, m.compose(b.pos, b.q, zero));
       if (b.life <= 0) return;
       b.life -= dt; b.vel.y -= 13 * dt; const L = b.vel.length() * dt;
       if (L > 1e-4) { const h = this.world.cast(b.pos, step.copy(b.vel).normalize(), L + 0.02);

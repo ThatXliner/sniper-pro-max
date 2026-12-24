@@ -1,0 +1,74 @@
+import { beforeAll, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { Collision } from "../src/engine/world";
+import { noTags, type Actor, type ShotTags } from "../src/game/actor";
+import { Bot, animate } from "../src/game/bots";
+import { Bullets } from "../src/game/bullets";
+import { PISTOL, RIFLES, SIDEARMS, weaponOf, zeroLift, type Rifle } from "../src/game/config";
+import type { Fx } from "../src/game/fx";
+import { Rig } from "../src/game/rig";
+import { Score } from "../src/game/score";
+import { MOST, readUp } from "../src/net/protocol";
+import { Kit } from "../src/world/kit";
+
+let soldier: THREE.Object3D;
+beforeAll(async () => { soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene; });
+const gun = (id: string) => SIDEARMS.find((r) => r.id === id)!, shotgun = gun("r870"), deagle = gun("deagle");
+const EYE = new THREE.Vector3(0, 1.62, 0);
+/** Somebody standing `metres` away, facing you. */
+function stand(metres: number, x = 0, id = 2) { const b = new Bot(id, `b${id}`, 1, new Rig(soldier)); b.alive = true; b.pos.set(x, 0, -metres); b.yaw = Math.PI; animate(b, 1 / 60, () => {}); return b; }
+const chest = (b: Bot) => b.rig.j.chest.clone().lerp(b.rig.j.pelvis, 0.3), head = (b: Bot) => b.head(new THREE.Vector3());
+
+/** Pulls the trigger once at a point and lets everything land. */
+function pull(r: Rifle, at: THREE.Vector3, foes: Bot[], walls = new Kit(), fps = 60) {
+  const hits: { who: Actor; zone: string; killed: boolean; tags: ShotTags }[] = [], marks: THREE.Vector3[] = [], score = new Score(), me = { id: 1, human: true, team: 0, alive: true, pos: new THREE.Vector3() } as unknown as Actor;
+  // something has to be in the world for rays to look at
+  walls.slab("concrete", -60, 60, -2, -1, -90, 90);
+  const fx = { impact: (p: THREE.Vector3) => marks.push(p.clone()), trail() {} } as unknown as Fx;
+  const b = new Bullets(new Collision(walls.soup), fx, () => foes, () => new THREE.Vector3(0, 999, 0), { onHit: (s, who, zone, _p, killed) => { hits.push({ who, zone, killed, tags: s.tags }); score.hit(s.tags); }, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false });
+  const dir = at.clone().sub(EYE).normalize(); dir.y += zeroLift(r); score.shot();
+  b.fire({ origin: EYE, muzzle: EYE, dir, speed: r.velocity, drop: r.drop, power: r.power, from: me, gun: r, slack: 0, tags: noTags(), color: 0 });
+  for (let i = 0; i < 2 * fps; i++) b.update(1 / fps);
+  return { hits, marks, score };
+}
+/** Trigger pulls it takes to put somebody down, and never more than nine. */
+function pulls(r: Rifle, metres: number, at = chest) { const b = stand(metres); let n = 0; while (b.alive && n < 9) { pull(r, at(b), [b]); n++; } return n; }
+/** The worst of a few tries, since pellets never fly quite the same way twice. */
+const tries = (f: () => number) => Array.from({ length: 12 }, f);
+
+test("the shotgun kills with one good shot up to 10 m, needs more past 14 m, and is no use past 30 m", () => {
+  for (const m of [2, 5, 10]) expect(Math.max(...tries(() => pulls(shotgun, m)))).toBe(1);
+  for (const m of [15, 20]) { const n = tries(() => pulls(shotgun, m)); expect(Math.min(...n)).toBeGreaterThan(1); expect(Math.max(...n)).toBeLessThan(6); }
+  for (const m of [31, 45]) expect(Math.min(...tries(() => pulls(shotgun, m)))).toBeGreaterThan(8);
+});
+test("one pull of the shotgun is one shot and at most one hit, however many pellets land", () => {
+  for (const fps of [30, 60, 144]) for (const m of [1.5, 4.3, 6.7, 9, 13, 18]) for (const at of [chest, head]) {
+    const b = stand(m), { hits, score } = pull(shotgun, at(b), [b], new Kit(), fps); expect(hits.length).toBe(1); expect(score.shots).toBe(1); expect(score.hits).toBe(1); expect(score.accuracy).toBe(1);
+  }
+  const miss = pull(shotgun, new THREE.Vector3(5, 1.5, -10), [stand(10)]); expect(miss.hits.length).toBe(0); expect(miss.score.accuracy).toBe(0);
+});
+test("two people caught by one shell are two people hit but still one shot that landed", () => {
+  const a = stand(9, -0.2, 2), b = stand(9, 0.2, 3), { hits, score } = pull(shotgun, new THREE.Vector3(0, 1.2, -9), [a, b]);
+  expect(new Set(hits.map((h) => h.who)).size).toBe(2); expect(hits.length).toBe(2); expect(score.hits).toBe(1); expect(hits.map((h) => h.tags.bodies)).toEqual([0, 1]);
+});
+test("a rifle round through two people is one shot that landed too", () => { const { hits, score } = pull(RIFLES[0]!, chest(stand(8)), [stand(8), stand(10, 0, 3)]); expect(hits.length).toBe(2); expect(score.hits).toBe(1); });
+test("three pellets in the head make it a headshot, and a shot at the body isn't one", () => {
+  for (let i = 0; i < 12; i++) { const a = stand(7), b = stand(7); expect(pull(shotgun, head(a), [a]).hits[0]).toMatchObject({ zone: "head", killed: true }); expect(pull(shotgun, chest(b), [b]).hits[0]).toMatchObject({ zone: "torso", killed: true }); }
+});
+test("a wall stops every pellet, and each leaves its own mark", () => {
+  const wall = new Kit(); wall.slab("concrete", -5, 5, 0, 4, -4, -3.8); const b = stand(8), { hits, marks } = pull(shotgun, chest(b), [b], wall); expect(hits.length).toBe(0); expect(b.hp).toBe(100);
+  expect(marks.length).toBe(shotgun.pellets!.count); for (const p of marks) expect(p.z).toBeCloseTo(-3.8, 2); expect(new Set(marks.map((p) => p.x.toFixed(3))).size).toBeGreaterThan(5);
+});
+test("half a wall stops half the pellets", () => {
+  const wall = new Kit(); wall.slab("concrete", 0, 5, 0, 4, -7, -6.8); const b = stand(7.6), { hits, marks } = pull(shotgun, chest(b).setX(0), [b], wall); expect(hits.length).toBe(1); expect(marks.length).toBeGreaterThan(1); expect(b.hp).toBeGreaterThan(0); expect(b.hp).toBeLessThan(100);
+});
+test("the Desert Eagle takes one to the head and two to the body, at any distance you'd use it", () => { for (const m of [3, 10, 20, 40]) { expect(pulls(deagle, m, head)).toBe(1); expect(pulls(deagle, m)).toBe(2); } });
+test("the Desert Eagle hits harder than the P38 and is slower to follow up", () => { expect(deagle.mag).toBe(7); expect(deagle.damage.limb * 2).toBeGreaterThanOrEqual(100); expect(PISTOL.damage.limb * 2).toBeLessThan(100); expect(deagle.cycle).toBeGreaterThan(PISTOL.cycle * 2); expect(deagle.kick).toBeGreaterThan(PISTOL.kick * 3); });
+test("every sidearm has a model, a picture and a sound", () => { for (const r of SIDEARMS) for (const f of [`models/${r.model}.glb`, `ui/${r.id}.webp`, `audio/${r.sound.shot}.webm`]) expect(existsSync(`public/${f}`) || f).toBe(true); });
+test("sidearms stay off the rifle rack but others can see them", () => {
+  for (const r of SIDEARMS) { expect(RIFLES).not.toContain(r); expect(weaponOf(r.id)).toBe(r); expect(readUp(JSON.stringify({ t: "hold", held: { id: r.id, parts: { optic: "acog" }, paint: 1 } }))).toEqual({ t: "hold", held: { id: r.id, parts: {}, paint: r.paint } }); }
+  // everything in one shell can land on one head
+  expect(MOST[shotgun.name]).toBe(shotgun.damage.head * shotgun.pellets!.count);
+});

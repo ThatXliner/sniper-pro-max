@@ -1,7 +1,11 @@
 import type { Keys } from "../engine/keys";
 export interface Rifle {
   id: string; name: string; model: string; blurb: string;
-  action: "bolt" | "semi" | "auto" | "burst";
+  action: "bolt" | "pump" | "semi" | "auto" | "burst";
+  /** a shell full of shot: `damage` is then what one pellet does, and they fly apart inside `cone` degrees either side of your aim */
+  pellets?: { count: number; cone: number };
+  /** held out in both hands, with no stock */
+  handgun?: boolean;
   /** what holding the trigger does to a rapid-fire gun. `up` and `side` are degrees it walks off per shot at full kick, `bloom` degrees of spread each shot adds */
   auto?: { up: number; side: number; bloom: number; /** shots per pull, and the wait after them */ burst?: number; pause?: number };
   /** full damage up to the first distance, down to the last share of it at the second */
@@ -31,6 +35,10 @@ export interface Rifle {
   /** a second sight leaning off the side of the rail, and how long that one takes to raise */
   side?: Pick<Rifle, "scope" | "zoom" | "ads">;
 }
+/** Guns you work by hand between shots. */
+export const manual = (r: Rifle) => r.action === "bolt" || r.action === "pump";
+/** Pellets in the head that make it a headshot. Up close that many also kill. Fewer count as body hits. */
+export const HEADFUL = 3;
 /** True when aiming fills the screen with a scope picture. */
 /** Guns that need more than one hit but never stop firing. */
 export const rapid = (r: Rifle) => r.action === "auto" || r.action === "burst";
@@ -52,7 +60,13 @@ export const RIFLES: Rifle[] = [
   { id: "m16", name: "M16", model: "m16", blurb: "Three-round burst. Land all three and they're down. One pull, one kill.", action: "burst", cycle: 0.066, mag: 30, reload: 2, ads: 0.17, zoom: [1.5, 1.5], move: 1, velocity: 800, drop: 65, power: 1, kick: 0.3, damage: { head: 70, torso: 34, limb: 24 }, hipSpread: 2.2, scope: "none", sound: { shot: "shot_burst", pitch: 1, low: 0.45 }, paint: 0x2f3236, auto: { up: 0.15, side: 0.12, bloom: 0.02, burst: 3, pause: 0.28 } },
   { id: "ppsh", name: "PPSh-41", model: "ppsh", blurb: "Seventy-one rounds, very fast. Shreds a doorway, tickles across a street.", action: "auto", cycle: 0.06, mag: 71, reload: 2.9, ads: 0.15, zoom: [1.25, 1.25], move: 1.06, velocity: 480, drop: 50, power: 0.5, kick: 0.28, damage: { head: 44, torso: 23, limb: 17 }, hipSpread: 1.7, scope: "none", sound: { shot: "shot_hose", pitch: 1, low: 0.4 }, paint: 0x7a5630, auto: { up: 0.25, side: 0.55, bloom: 0.13 }, falloff: [14, 42, 0.45] },
 ];
-export const PISTOL: Rifle = { id: "pistol", name: "Walther P38", model: "service_pistol", blurb: "", action: "semi", cycle: 0.13, mag: 9, reload: 1.25, ads: 0.1, zoom: [1.25, 1.25], move: 1.1, velocity: 400, drop: 45, power: 0.6, kick: 0.4, damage: { head: 130, torso: 52, limb: 34 }, hipSpread: 1.0, scope: "none", sound: { shot: "shot_pistol", pitch: 1, low: 0.3 }, paint: 0x333333 };
+export const PISTOL: Rifle = { id: "pistol", name: "Walther P38", model: "service_pistol", blurb: "Nine rounds as fast as you can click. Two to the body.", action: "semi", handgun: true, cycle: 0.13, mag: 9, reload: 1.25, ads: 0.1, zoom: [1.25, 1.25], move: 1.1, velocity: 400, drop: 45, power: 0.6, kick: 0.4, damage: { head: 130, torso: 52, limb: 34 }, hipSpread: 1.0, scope: "none", sound: { shot: "shot_pistol", pitch: 1, low: 0.3 }, paint: 0x333333 };
+/** Guns that only go in slot 2. The first is what you get if you never choose. */
+export const SIDEARMS: Rifle[] = [
+  PISTOL,
+  { id: "deagle", name: "Desert Eagle", model: "deagle", blurb: "Seven big .50 rounds. One to the head or two anywhere else. Kicks hard, so take your time.", action: "semi", handgun: true, cycle: 0.34, mag: 7, reload: 1.5, ads: 0.14, zoom: [1.35, 1.35], move: 1.06, velocity: 470, drop: 45, power: 1.4, kick: 1.7, damage: { head: 180, torso: 72, limb: 50 }, hipSpread: 1.6, scope: "none", sound: { shot: "shot_magnum", pitch: 1, low: 0.9 }, paint: 0x9a9da2 },
+  { id: "r870", name: "Remington 870", model: "r870", blurb: "Pump-action 12 gauge. One good shot kills up to 12 m, then it takes two or more. No use past 30 m.", action: "pump", pellets: { count: 9, cone: 0.95 }, cycle: 0.8, mag: 6, reload: 1.6, ads: 0.17, zoom: [1.25, 1.25], move: 1.04, velocity: 400, drop: 45, power: 0.3, kick: 1.5, damage: { head: 36, torso: 16, limb: 12 }, hipSpread: 1.4, scope: "none", sound: { shot: "shot_pump", pitch: 1, low: 1 }, paint: 0x7a4526, falloff: [9, 24, 0.12] },
+];
 
 /** The gun as it aims through its main sight or, if it has one, the side sight. */
 export const sighted = (r: Rifle, side: boolean): Rifle => (side && r.side ? { ...r, ...r.side } : r);
@@ -92,10 +106,10 @@ export const KNIVES: Knife[] = [
   { id: "kukri", name: "Kukri", blurb: "Long and slow. Cuts everyone in front of you.", swing: 0.72, reach: 2.9, arc: 42, cleave: true, front: 140, back: 260, move: 1.16 },
 ];
 /** A knife in the shape the rest of the game expects from whatever you're holding. */
-export const inHand = (k: Knife): Rifle => ({ ...PISTOL, id: k.id, name: k.name, model: k.id, cycle: k.swing, mag: 1, move: k.move, kick: 0, hipSpread: 0 });
-/** What somebody has in their hands, as everyone else sees it: a rifle, the pistol or a knife. */
+export const inHand = (k: Knife): Rifle => ({ ...PISTOL, handgun: false, id: k.id, name: k.name, model: k.id, cycle: k.swing, mag: 1, move: k.move, kick: 0, hipSpread: 0 });
+/** What somebody has in their hands, as everyone else sees it: a rifle, a sidearm or a knife. */
 export interface Held { id: string; parts: Fitted; paint: number }
-const HANDS = new Map([...RIFLES, PISTOL, ...KNIVES.map(inHand)].map((r) => [r.id, r]));
+const HANDS = new Map([...RIFLES, ...SIDEARMS, ...KNIVES.map(inHand)].map((r) => [r.id, r]));
 export const weaponOf = (id: string) => HANDS.get(id);
 
 export type NadeId = "frag" | "impact" | "stun" | "smoke";

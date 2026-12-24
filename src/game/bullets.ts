@@ -1,11 +1,17 @@
 import * as THREE from "three";
 import type { Collision, RayHit } from "../engine/world";
 import { surfaceOf } from "../world/surfaces";
-import type { Actor, ShotTags } from "./actor";
+import type { Actor, Hit, ShotTags } from "./actor";
 import type { Fx } from "./fx";
-import { fade, type Flight, type Rifle } from "./config";
+import { HEADFUL, fade, type Flight, type Rifle } from "./config";
 
-interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name" | "falloff">; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; mult: number; /** a person's rifle round: leaves a trail and goes through things */ rifle: boolean; /** one of many, so it leaves only a glint */ light: boolean; /** trails smoke behind its streak */ wake: boolean; /** who it can hurt here, when not everyone */ only: ((a: Actor) => boolean) | null; visual: THREE.Vector3 }
+type Gun = Pick<Rifle, "damage" | "name" | "falloff" | "pellets">;
+/** What one round or pellet did to somebody. */
+interface Blow { zone: Hit["zone"]; point: THREE.Vector3; dir: THREE.Vector3; /** how much of the gun's damage is left at this distance */ share: number; distance: number; tags: ShotTags }
+/** Everything out of one shotgun shell. The pellets fly and stop by themselves, but all that land on somebody add up to one hit. */
+interface Shell { from: Actor; gun: Gun; blows: Map<Actor, Blow[]>; /** people hit so far */ bodies: number; /** pellets that met a wall */ knocks: number; /** went past your ear */ near: boolean }
+
+interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; from: Actor; gun: Gun; /** the shell this pellet came out of */ shell: Shell | null; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; mult: number; /** a person's rifle round: leaves a trail and goes through things */ rifle: boolean; /** one of many, so it leaves only a glint */ light: boolean; /** trails smoke behind its streak */ wake: boolean; /** who it can hurt here, when not everyone */ only: ((a: Actor) => boolean) | null; visual: THREE.Vector3 }
 
 /** The far side of what a round has just met, and what getting there costs it. Null when it's too deep for any gun. */
 function punch(world: Collision, wall: RayHit, d: THREE.Vector3) { const back = world.cast(wall.point.clone().addScaledVector(d, 0.02), d, 2.5); if (!back) return null; const thick = back.distance + 0.02; return { point: back.point, thick, cost: thick / surfaceOf(wall.surface).soft }; }
@@ -21,6 +27,12 @@ export function needed(world: Collision, from: THREE.Vector3, to: THREE.Vector3,
   return sum;
 }
 
+/** Where a shell's pellets go. They fill the circle evenly, so a good shot never slips through a gap in the middle, but it's turned a new way each time. */
+function fan(dir: THREE.Vector3, { count, cone }: NonNullable<Rifle["pellets"]>) {
+  const x = new THREE.Vector3().crossVectors(dir, Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize(), y = new THREE.Vector3().crossVectors(x, dir), wide = Math.tan(THREE.MathUtils.degToRad(cone)), turn = Math.random() * Math.PI * 2;
+  return Array.from({ length: count }, (_, i) => { const a = turn + i * 2.4 + (Math.random() - 0.5) * 0.5, r = wide * Math.sqrt((i + Math.random()) / count); return dir.clone().addScaledVector(x, Math.cos(a) * r).addScaledVector(y, Math.sin(a) * r).normalize(); });
+}
+
 export interface BulletHooks {
   onHit(b: { from: Actor; tags: ShotTags; gun: { name: string } }, victim: Actor, zone: "head" | "torso" | "limb", point: THREE.Vector3, killed: boolean, distance: number): void;
   onImpact(p: THREE.Vector3, kind: string, own: boolean): void;
@@ -29,18 +41,32 @@ export interface BulletHooks {
 }
 
 export class Bullets {
-  private live: Bullet[] = [];
+  private live: Bullet[] = []; private shells: Shell[] = [];
   constructor(private world: Collision, private fx: Fx, private actors: () => Actor[], private ear: () => THREE.Vector3, private hooks: BulletHooks) {}
   get count() { return this.live.length; }
-  clear() { this.live = []; }
+  clear() { this.live = []; this.shells = []; }
 
-  fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name" | "falloff">; slack: number; tags: ShotTags; color: number; mult?: number; drop?: number; rifle?: boolean; light?: boolean; wake?: boolean; only?: (a: Actor) => boolean }) {
-    const d = o.dir.clone().normalize();
-    this.live.push({ p: o.origin.clone(), d, v: d.clone().multiplyScalar(o.speed), drop: o.drop ?? 0, power: o.power, from: o.from, gun: o.gun, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), start: o.muzzle.clone(), color: o.color, near: false, mult: o.mult ?? 1, rifle: o.rifle ?? o.from.human, light: o.light ?? false, wake: o.wake ?? false, only: o.only ?? null, visual: o.muzzle.clone() });
+  fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Gun; slack: number; tags: ShotTags; color: number; mult?: number; drop?: number; rifle?: boolean; light?: boolean; wake?: boolean; only?: (a: Actor) => boolean }) {
+    const aim = o.dir.clone().normalize(), shell: Shell | null = o.gun.pellets ? { from: o.from, gun: o.gun, blows: new Map(), bodies: 0, knocks: 0, near: false } : null; if (shell) this.shells.push(shell);
+    for (const d of o.gun.pellets ? fan(aim, o.gun.pellets) : [aim]) this.live.push({ p: o.origin.clone(), d, v: d.clone().multiplyScalar(o.speed), drop: o.drop ?? 0, power: o.power, from: o.from, gun: o.gun, shell, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), start: o.muzzle.clone(), color: o.color, near: false, mult: o.mult ?? 1, rifle: o.rifle ?? o.from.human, light: o.light ?? false, wake: o.wake ?? false, only: o.only ?? null, visual: o.muzzle.clone() });
   }
 
   update(dt: number) {
     this.live = this.live.filter((b) => this.advance(b, dt));
+    this.shells = this.shells.filter((s) => this.add(s));
+  }
+  private land(from: Actor, gun: Gun, a: Actor, b: Blow, damage = gun.damage[b.zone] * b.share) { const { share: _, ...rest } = b, killed = a.hurt({ ...rest, damage, from, weapon: gun.name }); this.hooks.onHit({ from, tags: b.tags, gun }, a, b.zone, b.point, killed, b.distance); }
+  /** Adds up a shell's pellets on each person, once the last that could still reach them has gone by. False when the shell is spent. */
+  private add(s: Shell): boolean {
+    const flying = this.live.filter((b) => b.shell === s);
+    for (const [a, blows] of s.blows) {
+      if (flying.some((b) => b.travelled < blows[0]!.distance + 1)) continue; s.blows.delete(a); if (!a.alive) continue;
+      // one or two strays in the head count as body hits, so luck never makes a kill out of a shot at the chest
+      if (blows.filter((b) => b.zone === "head").length < HEADFUL) for (const b of blows) if (b.zone === "head") b.zone = "torso";
+      const main = blows.find((b) => b.zone === "head") ?? blows.find((b) => b.zone === "torso") ?? blows[0]!;
+      this.land(s.from, s.gun, a, { ...main, tags: { ...main.tags, bodies: s.bodies++ } }, blows.reduce((n, b) => n + s.gun.damage[b.zone] * b.share, 0));
+    }
+    return flying.length > 0 || s.blows.size > 0;
   }
 
   private advance(b: Bullet, dt: number): boolean {
@@ -63,25 +89,26 @@ export class Bullets {
         b.seen.add(first.a.id);
         const dist = b.start.distanceTo(first.point);
         if (b.from.human && !b.tags.smoke) b.tags.smoke = this.hooks.smokeOnLine(b.start, first.point);
-        const killed = first.a.hurt({ zone: first.zone, point: first.point, dir: b.d, damage: b.gun.damage[first.zone] * b.mult * fade(b.gun, dist), from: b.from, weapon: b.gun.name, distance: dist, tags: b.tags });
-        this.hooks.onHit(b, first.a, first.zone, first.point, killed, dist);
+        const blow: Blow = { zone: first.zone, point: first.point, dir: b.d.clone(), share: b.mult * fade(b.gun, dist), distance: dist, tags: b.tags };
+        if (b.shell) b.shell.blows.set(first.a, [...(b.shell.blows.get(first.a) ?? []), blow]); else this.land(b.from, b.gun, first.a, blow);
         b.tags = { ...b.tags, bodies: b.tags.bodies + 1 };
         const step = reach * first.t; b.p.addScaledVector(b.d, step + 1e-3); left -= step; b.travelled += step; b.power -= 0.5;
         if (!b.from.human || b.power <= 0) alive = false;
         continue;
       }
-      if (!b.from.human && !b.near) {
+      if (!b.from.human && !b.near && !b.shell?.near) {
         const e = this.ear(), t = THREE.MathUtils.clamp(new THREE.Vector3().subVectors(e, b.p).dot(b.d), 0, reach), q = b.p.clone().addScaledVector(b.d, t);
-        if (t < reach && q.distanceTo(e) < 2.4) { b.near = true; if (b.from.team === 1) this.hooks.onNearMiss(q, b.d); }
+        if (t < reach && q.distanceTo(e) < 2.4) { b.near = true; if (b.shell) b.shell.near = true; if (b.from.team === 1) this.hooks.onNearMiss(q, b.d); }
       }
       if (!wall) { b.p.copy(end); b.travelled += reach; left = 0; break; }
       const s = surfaceOf(wall.surface);
-      this.fx.impact(wall.point, wall.normal, s.impact, b.rifle ? Math.min(1.7, 0.6 + b.power * 0.25) : 0.5);
-      this.hooks.onImpact(wall.point, s.impact, b.from.human);
+      this.fx.impact(wall.point, wall.normal, s.impact, b.shell ? 0.3 : b.rifle ? Math.min(1.7, 0.6 + b.power * 0.25) : 0.5);
+      // nine marks, but three knocks are as many as an ear picks out
+      if (!b.shell || b.shell.knocks++ < 3) this.hooks.onImpact(wall.point, s.impact, b.from.human);
       const back = b.rifle ? punch(this.world, wall, b.d) : null;
       if (!back || back.cost > b.power) { b.p.copy(wall.point); alive = false; break; }
       b.power -= back.cost; b.tags = { ...b.tags, walls: b.tags.walls + 1 };
-      this.fx.impact(back.point, b.d, s.impact, 1);
+      this.fx.impact(back.point, b.d, s.impact, b.shell ? 0.3 : 1);
       b.p.copy(back.point).addScaledVector(b.d, 0.01); left -= reach + back.thick; b.travelled += reach + back.thick;
     }
     if (b.light && b.rifle) { const tail = b.p.clone().addScaledVector(b.d, -Math.min(b.travelled, 7)); this.fx.trail(tail, b.p, 0xffd9a0, 0.018, 0.035, false, 3); b.visual.copy(b.p); }

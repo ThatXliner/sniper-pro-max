@@ -217,4 +217,11 @@ raw("music_dunes", fade(load(SRC + "music/Finding the Balance.mp3"), .02, 2), -2
 # stepping through the dark: a breath drawn in backwards over a sinking tone, cut off right as you leave
 V = T2(.46); draw = (V / .46)[:, None] ** 2.2 * np.interp(V, [0, .43, .46], [1, 1, 0])[:, None]
 out("veil", wet(mix(.7, (flt(pk(rng.normal(size=(len(V), 2))), 220, 2400) * draw, 0, .5), (np.sin(2 * np.pi * np.cumsum(150 - 95 * V / .46) / SR)[:, None].repeat(2, 1) * draw, 0, .8), (mix(.46, (pk(pitch(sw(2), .5)), 0, 1))[::-1] * draw, 0, .5), (mix(.46, (bell(1174.7, .4, .12), 0, 1))[::-1] * draw, 0, .12)), room, .3), -18, o=.12)
+# the sidearms: a twelve gauge that booms and gets racked, shells thumbed in one at a time, and a pistol that sounds like a small rifle
+shot("shot_pump", g("Model 12/K_17P.wav", .905), g("Mossberg/N_26P.wav", .785), .84, 1.35, thump=(120, 36), tail=.6, lufs=-6.5, tone=.8, dr=2.8)
+shot("shot_magnum", g("1911/A_34P.wav", 1.54), g("1911/A_42P.wav", .94), .8, 1.1, thump=(150, 44), tail=.46, lufs=-7.5, tone=1.1, dr=2.6)
+rail = lambda L: flt(noise(L, 700, 4200), 700) * np.sin(np.linspace(0, np.pi, int(L * SR)))[:, None] * .12
+out("pump_back", wet(mix(.3, (rail(.12), 0, .9), (pitch(a, .86), .0, .9), (sub(190, 85, .07, .025), .07, .35)), room, .14), -15.5)
+out("pump_fwd", wet(mix(.34, (rail(.1), 0, .9), (pitch(b, .86), .0, .95), (sub(200, 75, .08, .03), .06, .45)), room, .14), -14.5)
+for i, r in enumerate((.82, .76, .88)): out(f"shell_in{i + 1}", wet(mix(.3, (rail(.07), 0, .5), (pitch(pk(sb), r), 0, .8), (flt(pitch(pk(cl), r), 300), .05, .4), (sub(170, 90, .05, .018), .07, .3)), room, .1), -18.5, 80)
 json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]
