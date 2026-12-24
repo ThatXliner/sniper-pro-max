@@ -2,6 +2,7 @@ import { at as file } from "../engine/files";
 import * as THREE from "three";
 import { gltf, surfaceMap } from "../engine/world";
 import { LAYER, lit, type LitKind } from "../engine/lighting";
+import { clone as cloneRig } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { KNIVES, partsOf, weaponOf, type Fitted, type Held, type NadeId } from "./config";
 import type { HeldModel } from "./rig";
@@ -39,7 +40,8 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number,
     case "sleeve": return std(0x4d5548, 0.95, 0, weave(9, 0.75));
     case "vest": return std(vest ?? new THREE.Color(paint).multiplyScalar(0.55).getHex(), 0.9, 0, weave(8, 0.6));
     case "helmet": return std(vest ?? new THREE.Color(paint).multiplyScalar(0.75).getHex(), 0.55, 0.05, grain(3, 0.5));
-    case "glove": return std(0x24262a, 0.78, 0, weave(14, 0.5));
+    case "glove": return std(kind === "viewmodel" ? 0x67604f : 0x24262a, 0.82, 0, weave(14, 0.55));
+    case "hide": return std(0x453e34, 0.7, 0, grain(20, 0.4));
     case "boot": return std(0x2a221c, 0.7, 0, grain(5, 0.6));
     case "visor": { const m = std(0x101010, 0.2); m.emissive.set(visor); m.emissiveIntensity = 5; return m; }
     default: return std(0x1c1d20, 0.55, 0.1, grain(8, 0.4));
@@ -91,6 +93,7 @@ export async function loadGun(file: string, paint: number, kind: LitKind = "view
   const mats = dress(root, kind, paint);
   const v = (n: string) => root.getObjectByName(n)?.position.clone() ?? new THREE.Vector3();
   const [lever, block, hammer, round, frizzen, ramrod] = ["lever", "block", "hammer", "round", "frizzen", "ramrod"].map((n) => root.getObjectByName(n)); if (round) round.visible = false;
+  if (file === "r870") root.getObjectByName("mag")!.userData.shy = true;
   const [thong, tube, stream, port] = ["thong", "tube", "stream", "port"].map((n) => root.getObjectByName(n)), toy = lever && thong && tube && stream && port ? { lever, thong, tube, stream, port } : null; if (toy) toy.tube.visible = toy.stream.visible = false;
   const [spud, pod, rocket, lid] = ["spud", "pod", "rocket", "lid"].map((n) => root.getObjectByName(n)); if (pod) pod.visible = false;
   return { root, stuff: spud ? { what: "potato", load: spud, lid: null } : rocket ? { what: "firework", load: rocket, lid: null } : pod && lid ? { what: "paint", load: pod, lid } : null, breech: lever && block && hammer && round ? { lever, block, hammer, round } : null, flint: frizzen && ramrod && hammer && round ? { hammer, frizzen, ramrod, round, pan: v("pan"), stud: v("stud"), tip: v("tip") } : null, toy, bolt: root.getObjectByName("bolt") ?? null, mag: root.getObjectByName("mag") ?? null, scope: root.getObjectByName("scope") ?? null, mats, kind, at: { muzzle: v("muzzle"), sight: v("sight"), fore: v("fore"), eject: v("eject"), knob: v("knob") } };
@@ -116,6 +119,8 @@ async function scanned(file: string, keep: Record<string, "body" | "bolt" | "mag
 }
 async function loadPistol(kind: LitKind): Promise<GunModel> {
   const g = await scanned("service_pistol", { service_pistol_pistol_a: "body", service_pistol_trigger_a: "body", service_pistol_hammer_a: "body", service_pistol_slide_a: "bolt" }, new THREE.Vector3(-0.005, 0, 0), 1.12, kind);
+  // the scan has no magazine, so it gets one that lives inside the grip and only shows while it's being changed
+  const steel = lit(new THREE.MeshStandardMaterial({ color: 0x3a3b3f, roughness: 0.45, metalness: 0.7 }), kind); for (const [size, y, z] of [[[0.013, 0.09, 0.024], -0.008, 0], [[0.0165, 0.006, 0.033], -0.055, 0.001], [[0.008, 0.012, 0.018], 0.041, -0.003]] as const) { const m = new THREE.Mesh(new THREE.BoxGeometry(...size), steel); m.position.set(0, y, z); m.frustumCulled = false; g.mag.add(m); } g.mag.position.set(0, 0, 0.022); g.mag.rotation.x = 0; g.mag.userData.shy = true; g.mag.visible = false;
   return { ...g, at: { muzzle: new THREE.Vector3(0, 0.066, -0.2), sight: new THREE.Vector3(0, 0.094, 0.05), fore: new THREE.Vector3(-0.01, -0.03, 0.015), eject: new THREE.Vector3(0.015, 0.075, -0.05), knob: new THREE.Vector3(-0.012, 0.075, 0.03) } };
 }
 async function loadMosin(kind: LitKind): Promise<GunModel> {
@@ -160,18 +165,17 @@ export async function fit(g: GunModel, model: string, parts: Fitted) {
     if (p.slot === "muzzle") { const back = p.id === "suppressor" ? 0.012 : 0.03; put(p.id, base.muzzle.x, base.muzzle.y, base.muzzle.z + back, m.bore); g.at.muzzle.z += back - (p.id === "suppressor" ? 0.2 : 0.078) * (m.bore ?? 1); }
     if (p.slot === "under") { put(p.id, 0, m.under[0], m.under[1]); if (p.id === "laser") g.laser = gear.mark("laser_eye").add(new THREE.Vector3(0, ...m.under)); }
   }
-  if (model === "bolt_action_rifle_7_62") { if (has("extended") && g.mag) { const o = gear.take("mosin_mag"); o.position.set(0, -0.022, -0.1); g.mag.add(o); on.push(o); } return; }
+  if (model === "bolt_action_rifle_7_62") { /* a box if you fitted one, or else five on a strip that only shows on its way in */ if (g.mag) { const box = has("extended"), o = gear.take(box ? "mosin_mag" : "mosin_clip"); if (box) o.position.set(0, -0.022, -0.1); else { o.position.set(0, 0.034, -0.03); o.rotation.x = -Math.PI / 2; } g.mag.add(o); on.push(o); g.mag.visible = box; g.mag.userData.shy = !box; } return; }
   if (model === "ppsh") { if (g.mag) { const k = has("extended") ? 1.2 : has("quickmag") ? 0.8 : 1; g.mag.scale.set(k, k, 1); } return; }
   if (g.mag && has("extended")) g.mag.scale.y = 1.45; if (g.mag && has("quickmag")) g.mag.scale.y = 0.8;
 }
 
+/** One glove: the skin and every bone in it. */
+export interface HandRig { root: THREE.Object3D }
 export async function loadHands() {
-  const g = (await load("hands")).clone(true);
-  dress(g, "viewmodel");
-  const take = (n: string) => { const o = g.getObjectByName(n)!; o.removeFromParent(); return o; };
-  const p = (n: string) => g.getObjectByName(n)!.position.clone();
-  const wristR = p("wristR"), wristL = p("wristL"), sleeve = take("sleeve");
-  return { right: take("handR"), left: take("handL"), sleeveR: sleeve, sleeveL: sleeve.clone(true), wristR, wristL };
+  const g = cloneRig(await load("hands")); dress(g, "viewmodel");
+  const take = (n: string) => { const o = g.getObjectByName(n)!; o.removeFromParent(); return o; }, sleeve = take("sleeve");
+  return { right: { root: take("rigR") } as HandRig, left: { root: take("rigL") } as HandRig, sleeveR: sleeve, sleeveL: sleeve.clone(true) };
 }
 
 export async function loadSoldier() {
