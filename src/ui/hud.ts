@@ -20,10 +20,10 @@ export interface Marker { pos: THREE.Vector3; alpha: number; veil?: number; /** 
 const stone = (power: number) => `${Math.ceil(power * 10 - 0.01)} cm`;
 
 /** Range marks under the crosshair, placed where this round lands at each distance. Flat rifles get none. */
-function holds(r: Rifle, fov: number) {
+function holds(r: Rifle, fov: number, reach: number) {
   if (!r.drop) return "";
-  const unit = (100 * 0.5) / 0.43 / Math.tan((fov * Math.PI) / 360), y = [40, 60, 80].map((d) => Math.tan(holdover(r, d)) * unit), roomy = y[1]! - y[0]! > 3.2;
-  return y.map((v, i) => `<path d="M${i - 4} ${v.toFixed(1)}H${4 - i}"/>${roomy ? `<text x="6" y="${(v + 1.1).toFixed(1)}">${40 + i * 20}</text>` : ""}`).join("");
+  const unit = (100 * 0.5) / 0.43 / Math.tan((fov * Math.PI) / 360), marks = reach > 1.5 ? [80, 120, 160] : [40, 60, 80], y = marks.map((d) => Math.tan(holdover(r, d)) * unit), roomy = y[1]! - y[0]! > 3.2;
+  return y.map((v, i) => `<path d="M${i - 4} ${v.toFixed(1)}H${4 - i}"/>${roomy ? `<text x="6" y="${(v + 1.1).toFixed(1)}">${marks[i]}</text>` : ""}`).join("");
 }
 
 export class Hud {
@@ -58,10 +58,10 @@ export class Hud {
   scoreboard(on: boolean, html = "") { this.board.classList.toggle("on", on); if (on) this.set("board", this.board, html); }
   deadBy(t: string | null) { this.dead.classList.toggle("on", t !== null); if (t !== null) this.dead.innerHTML = t; }
 
-  update(s: { rifle: Rifle; ads: number; spread: number; /** null for a knife */ ammo: number | null; /** how much quicker you run with this out, as a share */ faster: number; mag: number; stamina: number; /** share of the fuse burnt, 0 when nothing is cooking */ cook: number; reloading: number; /** the full magazine is in, so the rest can be skipped */ seated: boolean; /** what your gun goes through, while sonar is showing you walls to shoot through */ through: number | null; /** what the sight key does, on a gun with two */ swap: string; hp: number; you: number; them: number; goal: number; clock: string; tools: { key: string; name: string; n: number; max: number; fill: number; run?: number }[]; markers: Marker[]; target: string | null; cam: THREE.PerspectiveCamera; canHook: boolean; dot: boolean; chain: number }) {
+  update(s: { rifle: Rifle; /** how much farther than usual people shoot here */ reach: number; ads: number; spread: number; /** null for a knife */ ammo: number | null; /** how much quicker you run with this out, as a share */ faster: number; mag: number; stamina: number; /** share of the fuse burnt, 0 when nothing is cooking */ cook: number; reloading: number; /** the full magazine is in, so the rest can be skipped */ seated: boolean; /** what your gun goes through, while sonar is showing you walls to shoot through */ through: number | null; /** what the sight key does, on a gun with two */ swap: string; hp: number; you: number; them: number; goal: number; clock: string; tools: { key: string; name: string; n: number; max: number; fill: number; run?: number }[]; markers: Marker[]; target: string | null; cam: THREE.PerspectiveCamera; canHook: boolean; dot: boolean; chain: number }) {
     const W = innerWidth, H = innerHeight, scoped = screen.scope;
     if (this.reticle !== s.rifle.scope) { this.reticle = s.rifle.scope; this.scope.innerHTML = `<svg viewBox="-100 -100 200 200">${RETICLE[s.rifle.scope]}<g></g></svg>`; this.last.hold = ""; }
-    if (scoped > 0.5) this.set("hold", this.scope.querySelector("g")!, holds(s.rifle, s.cam.fov));
+    if (scoped > 0.5) this.set("hold", this.scope.querySelector("g")!, holds(s.rifle, s.cam.fov, s.reach));
     this.scope.style.opacity = String(scoped > 0.6 ? (scoped - 0.6) / 0.4 : 0); this.scope.style.transform = `translate(${screen.scopeX * H}px, ${-screen.scopeY * H}px)`;
     this.cross.style.opacity = String(Math.max(0, 1 - s.ads * 2.2)); this.cross.style.setProperty("--s", `${Math.min(46, 5 + s.spread * (H / s.cam.fov) * 0.55)}px`); this.cross.classList.toggle("hook", s.canHook); this.cross.classList.toggle("nodot", !s.dot);
     this.set("ammo", this.ammo, `${s.ammo === null ? "" : `<b class="${s.ammo <= s.mag * 0.25 ? "low" : ""}">${s.reloading >= 0 && !s.seated ? "–" : s.ammo}</b>`}${s.faster > 0 ? `<em>${Math.round(s.faster * 100)}% faster</em>` : ""}${s.through !== null ? `<em class="through">Goes through ${stone(s.through)} of stone</em>` : ""}<span>${esc(s.rifle.name)}</span>${s.swap ? `<small>${s.swap}</small>` : ""}`);

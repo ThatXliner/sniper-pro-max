@@ -41,7 +41,7 @@ describe("what they carry", () => {
 let soldier: THREE.Object3D; const worlds = new Map<string, { world: Collision; nav: Nav }>();
 beforeAll(async () => {
   soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene;
-  for (const def of MAPS) { const world = new Collision(buildKit(def).soup); worlds.set(def.id, { world, nav: new Nav(world, v(...def.bounds.min), v(...def.bounds.max)) }); }
+  for (const def of MAPS) { const world = new Collision(buildKit(def).soup); worlds.set(def.id, { world, nav: new Nav(world, def) }); }
 });
 class Bones extends Rig { constructor() { super(soldier); } override setVisible() { this.root.visible = false; } override startRagdoll() {} }
 /** A match with one person in it who never gets hurt, on the spot given. */

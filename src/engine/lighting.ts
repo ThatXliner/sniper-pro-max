@@ -213,8 +213,8 @@ export class SunShadows {
     scene.overrideMaterial = null; scene.background = bg; scene.environment = env;
   }
   renderStatic(scene: THREE.Scene, bounds: THREE.Box3) {
-    const c = bounds.getCenter(new THREE.Vector3());
-    this.aim(this.cam, c, bounds.getSize(new THREE.Vector3()).length() / 2 * 0.86, 120, this.staticRT.width, shared.uShStaticM.value);
+    const c = bounds.getCenter(new THREE.Vector3()), half = bounds.getSize(new THREE.Vector3()).length() / 2 * 0.86;
+    this.aim(this.cam, c, half, Math.max(120, half * 1.3), this.staticRT.width, shared.uShStaticM.value);
     this.draw(scene, this.cam, this.staticRT, LAYER.staticShadow);
   }
   renderDynamic(scene: THREE.Scene, focus: THREE.Vector3) {

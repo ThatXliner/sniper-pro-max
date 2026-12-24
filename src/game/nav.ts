@@ -1,7 +1,11 @@
 import * as THREE from "three";
 import type { Collision } from "../engine/world";
+import type { MapDef } from "../world/kit";
 
-const CELL = 0.5, HEAD = 1.75;
+/** Metres between cells on an ordinary map, the highest ground worth walking on there, and the least room to stand up in. */
+const CELL = 0.5, ROOF = 6, HEAD = 1.75;
+/** The most a body steps up in half a metre. */
+const RISE = 0.42;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
 /** Walkable cells sampled straight from the collision mesh, so maps need no hand-made navmesh. */
@@ -10,8 +14,9 @@ export class Nav {
   private col = new Map<number, number[]>();
   private links: Int32Array; private cost: Float32Array;
   private g: Float32Array; private from: Int32Array; private stamp: Int32Array; /** the search that last finished with a cell */ private done: Int32Array; private run = 0;
-  private nx: number;
-  constructor(private world: Collision, private min: THREE.Vector3, max: THREE.Vector3) {
+  private nx: number; private min: THREE.Vector3; private cell: number;
+  constructor(private world: Collision, { bounds, wide }: Pick<MapDef, "bounds" | "wide">) {
+    const CELL = this.cell = wide?.cell ?? 0.5, roof = wide?.roof ?? ROOF, min = this.min = new THREE.Vector3(...bounds.min), max = new THREE.Vector3(...bounds.max);
     this.nx = Math.ceil((max.x - min.x) / CELL) + 2;
     const nz = Math.ceil((max.z - min.z) / CELL), floor = Math.min(-1, min.y + 1), down = new THREE.Vector3(0, -1, 0), up = new THREE.Vector3(0, 1, 0), o = new THREE.Vector3(), d = new THREE.Vector3();
     const space = new THREE.Box3(), ring = Array.from({ length: 8 }, (_, i) => new THREE.Vector3(Math.cos((i * Math.PI) / 4), 0, Math.sin((i * Math.PI) / 4)));
@@ -22,7 +27,7 @@ export class Nav {
         o.set(px, top, pz);
         const h = world.cast(o, down, top - floor); if (!h) break;
         top = h.point.y - 0.05;
-        if (h.normal.y < 0.7 || h.point.y > 6) continue;
+        if (h.normal.y < 0.7 || h.point.y > roof) continue;
         o.set(px, h.point.y + 0.05, pz); if (world.cast(o, up, HEAD)) continue;
         // most of a map is open, and one look at the whole space is much quicker than sixteen rays
         let ok = true; space.min.set(px - 0.35, h.point.y + 0.44, pz - 0.35); space.max.set(px + 0.35, h.point.y + 1.21, pz + 0.35);
@@ -34,18 +39,27 @@ export class Nav {
     }
     const n = this.x.length; this.links = new Int32Array(n * 8).fill(-1); this.cost = new Float32Array(n);
     this.col.forEach((cells, k) => { const ix = k % this.nx, iz = Math.floor(k / this.nx);
-      for (const i of cells) { let open = 0; DIRS.forEach(([dx, dz], di) => { for (const j of this.col.get((iz + dz) * this.nx + ix + dx) ?? []) if (Math.abs(this.y[j]! - this.y[i]!) < 0.42 * Math.hypot(dx, dz)) { this.links[i * 8 + di] = j; open++; break; } }); this.cost[i] = open < 8 ? 1.7 : 1; } });
+      for (const i of cells) { let open = 0; DIRS.forEach(([dx, dz], di) => { for (const j of this.col.get((iz + dz) * this.nx + ix + dx) ?? []) if (CELL > 0.5 && j < i ? /* asked already, from the other end */ this.links[j * 8 + (di < 4 ? di ^ 1 : 11 - di)] === i : this.step(i, j, RISE * Math.hypot(dx, dz))) { this.links[i * 8 + di] = j; open++; break; } }); this.cost[i] = open < 8 ? 1.7 : 1; } });
     // only keep the network that is reachable from the biggest region
     const seen = new Int32Array(n).fill(-1); let best = -1, bestN = 0, id = 0;
     for (let s = 0; s < n; s++) { if (seen[s]! >= 0) continue; const q = [s]; seen[s] = id; let c = 0; while (q.length) { const i = q.pop()!; c++; for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j >= 0 && seen[j]! < 0) { seen[j] = id; q.push(j); } } } if (c > bestN) { bestN = c; best = id; } id++; }
     this.region = seen; this.main = best;
     this.g = new Float32Array(n); this.from = new Int32Array(n); this.stamp = new Int32Array(n); this.done = new Int32Array(n);
   }
+  /** Whether you can walk from one cell to the next. Cells far enough apart to have a ledge or a thin wall between them get a closer look. */
+  private space = new THREE.Box3();
+  private step(i: number, j: number, rise: number) {
+    const dy = Math.abs(this.y[j]! - this.y[i]!), n = this.cell / CELL; if (dy >= rise * n) return false; if (n <= 1) return true;
+    const a = new THREE.Vector3(this.x[i]!, this.y[i]!, this.z[i]!), b = new THREE.Vector3(this.x[j]!, this.y[j]!, this.z[j]!), m = a.clone().lerp(b, 0.5); m.y = Math.max(a.y, b.y) + 0.6;
+    const h = this.world.cast(m, new THREE.Vector3(0, -1, 0), 2.2); if (!h || Math.abs(h.point.y - a.y) >= rise || Math.abs(h.point.y - b.y) >= rise) return false;
+    this.space.setFromPoints([a, b]).expandByVector(new THREE.Vector3(0.05, 0, 0.05)); this.space.min.y += 0.44; this.space.max.y += 1.21; if (this.world.empty(this.space)) return true;
+    return [0.45, 1.2].every((lift) => this.world.clear(a.clone().setY(a.y + lift), b.clone().setY(b.y + lift)));
+  }
   private region: Int32Array; private main: number;
   get size() { return this.x.length; }
 
   nearest(p: THREE.Vector3, reach = 5): number {
-    const cx = Math.floor((p.x - this.min.x) / CELL), cz = Math.floor((p.z - this.min.z) / CELL); let best = -1, bd = Infinity;
+    const CELL = this.cell, cx = Math.floor((p.x - this.min.x) / CELL), cz = Math.floor((p.z - this.min.z) / CELL); let best = -1, bd = Infinity;
     for (let r = 0; r <= reach; r++) {
       for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
         for (const i of this.col.get((cz + dz) * this.nx + cx + dx) ?? []) { if (this.region[i] !== this.main) continue; const d = (this.x[i]! - p.x) ** 2 + (this.z[i]! - p.z) ** 2 + ((this.y[i]! - p.y) * 2.5) ** 2; if (d < bd) { bd = d; best = i; } } }
@@ -58,12 +72,12 @@ export class Nav {
   path(a: THREE.Vector3, b: THREE.Vector3, toll?: (x: number, z: number) => number): THREE.Vector3[] | null {
     const s = this.nearest(a), t = this.nearest(b); if (s < 0 || t < 0) return null;
     // with a toll every step costs more than its length, so the guess of what's left has to grow too or the search spreads over the whole map
-    const run = ++this.run, heap: [number, number][] = [], far = toll ? 1.3 : 1, H = (i: number) => far * Math.hypot(this.x[i]! - this.x[t]!, this.z[i]! - this.z[t]!, (this.y[i]! - this.y[t]!) * 1.5);
+    const CELL = this.cell, run = ++this.run, heap: [number, number][] = [], far = toll ? 1.3 : 1, H = (i: number) => far * Math.hypot(this.x[i]! - this.x[t]!, this.z[i]! - this.z[t]!, (this.y[i]! - this.y[t]!) * 1.5);
     const push = (f: number, i: number) => { let c = heap.length; heap.push([f, i]); while (c > 0) { const p = (c - 1) >> 1; if (heap[p]![0] <= f) break; heap[c] = heap[p]!; c = p; } heap[c] = [f, i]; };
     const pop = () => { const r = heap[0]!, l = heap.pop()!; if (heap.length) { let c = 0; for (;;) { let k = c * 2 + 1; if (k >= heap.length) break; if (k + 1 < heap.length && heap[k + 1]![0] < heap[k]![0]) k++; if (heap[k]![0] >= l[0]) break; heap[c] = heap[k]!; c = k; } heap[c] = l; } return r; };
     this.g[s] = 0; this.from[s] = -1; this.stamp[s] = run; push(H(s), s);
     let found = false, guard = 0;
-    while (heap.length && guard++ < 60000) {
+    while (heap.length && guard++ < 90000) {
       const i = pop()[1]; if (i === t) { found = true; break; } if (this.done[i] === run) continue; this.done[i] = run;
       for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j < 0 || this.done[j] === run) continue; const ng = this.g[i]! + (di < 4 ? CELL : CELL * 1.414) * this.cost[j]! * (toll ? toll(this.x[j]!, this.z[j]!) : 1); if (this.stamp[j] !== run || ng < this.g[j]! - 1e-4) { this.stamp[j] = run; this.g[j] = ng; this.from[j] = i; push(ng + H(j), j); } }
     }
@@ -74,13 +88,13 @@ export class Nav {
     return out;
   }
   private straight(a: number, b: number) {
-    const dx = this.x[b]! - this.x[a]!, dz = this.z[b]! - this.z[a]!, n = Math.ceil(Math.hypot(dx, dz) / 0.22); let y = this.y[a]!;
-    for (let s = 1; s <= n; s++) { const px = this.x[a]! + (dx * s) / n, pz = this.z[a]! + (dz * s) / n; const c = this.col.get(Math.floor((pz - this.min.z) / CELL) * this.nx + Math.floor((px - this.min.x) / CELL)); const hit = c?.find((i) => Math.abs(this.y[i]! - y) < 0.4); if (hit === undefined) return false; y = this.y[hit]!; }
-    return Math.abs(y - this.y[b]!) < 0.4;
+    const CELL = this.cell, slack = 0.4 * Math.max(1, CELL / 0.8), dx = this.x[b]! - this.x[a]!, dz = this.z[b]! - this.z[a]!, n = Math.ceil(Math.hypot(dx, dz) / 0.22); let y = this.y[a]!;
+    for (let s = 1; s <= n; s++) { const px = this.x[a]! + (dx * s) / n, pz = this.z[a]! + (dz * s) / n; const c = this.col.get(Math.floor((pz - this.min.z) / CELL) * this.nx + Math.floor((px - this.min.x) / CELL)); const hit = c?.find((i) => Math.abs(this.y[i]! - y) < slack); if (hit === undefined) return false; y = this.y[hit]!; }
+    return Math.abs(y - this.y[b]!) < slack;
   }
   /** Height of the ground under p. A ray can slip through a crack between two pieces of the map, so a walkable cell there counts too. */
   floor(p: THREE.Vector3): number | null {
     const h = this.world.cast(new THREE.Vector3(p.x, p.y + 0.6, p.z), new THREE.Vector3(0, -1, 0), 1.6); if (h) return h.point.y;
-    const i = this.col.get(Math.floor((p.z - this.min.z) / CELL) * this.nx + Math.floor((p.x - this.min.x) / CELL))?.find((i) => Math.abs(this.y[i]! - p.y) < 0.6); return i === undefined ? null : this.y[i]!;
+    const CELL = this.cell, i = this.col.get(Math.floor((p.z - this.min.z) / CELL) * this.nx + Math.floor((p.x - this.min.x) / CELL))?.find((i) => Math.abs(this.y[i]! - p.y) < 0.6); return i === undefined ? null : this.y[i]!;
   }
 }

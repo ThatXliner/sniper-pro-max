@@ -55,7 +55,7 @@ class Self implements Person {
 }
 
 export class Game {
-  readonly pipe: Pipeline; readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(60, 1, 0.06, 420);
+  readonly pipe: Pipeline; readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(60, 1, 0.06, 1500);
   readonly audio = new Audio(); readonly input: Input; readonly hud = new Hud(); readonly vm = new ViewModel();
   phase: Phase = "menu"; world: World | null = null; player!: Player; self!: Self; squad!: Cast; /** the live game you're in, if you are */ live: Live | null = null; score = new Score();
   onPhase: (p: Phase, r?: Result) => void = () => {}; /** a match's tally is about to be thrown away */ onScore: (s: Score) => void = () => {}; /** thrown out of a live game */ onLost: (why: string) => void = () => {};
@@ -127,7 +127,7 @@ export class Game {
     if (this.world) { this.scene.remove(this.world.group); for (const r of this.rigs) this.scene.remove(r.root, r.gun); this.scene.remove(this.fx.group, this.gadgets.group); this.rigs = []; }
     const [w, s] = await Promise.all([loadWorld(mapById(id), this.scene, this.pipe), this.soldier ?? loadSoldier(), this.vm.gun ? null : this.vm.init()]);
     this.world = w; this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.scene.add(this.fx.group);
-    this.nav = new Nav(w.collision, w.bounds.min, w.bounds.max);
+    this.nav = new Nav(w.collision, w.def);
     this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool); this.scene.add(this.gadgets.group);
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
     for (let i = 0; i < 16; i++) { const team = i < 9 ? 1 : 0, r = new Rig(s); dressActor(r.root, team ? w.def.uniform.enemy : w.def.uniform.friend, team ? 0xff1f52 : 0x2fd0ff); r.setVisible(false); this.scene.add(r.root, r.gun); this.rigs.push(r); }
@@ -424,7 +424,7 @@ export class Game {
     const { e } = this.aim(dt, true, r); this.camera(dt, e, r); this.guns(dt); this.camera(0, e, r); if (this.act.kind === "reload") this.range!.done = true;
     this.range!.size(Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * 2 * FAR); this.fx.update(dt);
     this.vm.update(dt, this.cam, p, r, this.ads, this.act, this.look, false, picture(r) && screen.scope > 0.55, this.cant); Object.assign(screen, { hurt: 0, heal: 0, dead: 0, speed: 0, blink: 0 }); screen.flash *= Math.exp(-26 * dt); this.audio.listen(this.cam.position, this.aimDir());
-    this.hud.update({ rifle: r, ads: this.ads, spread: this.spread(), ammo: this.ammo[this.slot]!, faster: 0, mag: r.mag, stamina: 1, cook: 0, reloading: this.act.kind === "reload" ? this.act.t : -1, seated: this.act.kind === "reload" && this.act.t >= SEAT, through: null, swap: this.swap, hp: 100, you: 0, them: 0, goal: 1, clock: "", tools: [], markers: [], target: null, cam: this.cam, canHook: false, dot: this.settings.dot, chain: 0 }); this.onBench();
+    this.hud.update({ rifle: r, reach: 1, ads: this.ads, spread: this.spread(), ammo: this.ammo[this.slot]!, faster: 0, mag: r.mag, stamina: 1, cook: 0, reloading: this.act.kind === "reload" ? this.act.t : -1, seated: this.act.kind === "reload" && this.act.t >= SEAT, through: null, swap: this.swap, hp: 100, you: 0, them: 0, goal: 1, clock: "", tools: [], markers: [], target: null, cam: this.cam, canHook: false, dot: this.settings.dot, chain: 0 }); this.onBench();
   }
 
   /** Raises and lowers the gun, sets the zoom and turns your head. */
@@ -503,7 +503,7 @@ export class Game {
   }
 
   private drawHud(e: number, r: Rifle) {
-    const p = this.player, eye = p.eyePos(), markers: Marker[] = []; let target: string | null = null; const d = this.aimDir(), far = eye.clone().addScaledVector(d, 110);
+    const p = this.player, eye = p.eyePos(), markers: Marker[] = []; let target: string | null = null; const d = this.aimDir(), far = eye.clone().addScaledVector(d, 110 * (this.world!.def.wide?.reach ?? 1));
     if (this.markTick-- <= 0) { this.markTick = 4; const t = new THREE.Vector3(); for (const b of this.squad.enemies) if (b.alive && this.world!.collision.clear(eye, b.head(t))) { t.sub(eye); const L = t.length(); if (t.dot(d) / L <= 0.55) continue; if (this.gadgets.blocks(eye, b.head(t))) this.veiled.set(b, this.now); else this.marks.set(b, Math.max(this.marks.get(b) ?? 0, this.now - 0.5)); } }
     for (const [b, at] of this.marks) { const age = this.now - at; if (!b.alive || age > 1.4) { this.marks.delete(b); continue; } const h = b.head(new THREE.Vector3()); if (this.settings.markers) { h.y += 0.36 + eye.distanceTo(h) * 0.006 / (1 + e * 3); markers.push({ pos: h, alpha: Math.min(1, (1.4 - age) * 2) }); } if (segSeg(eye, far, b.rig.j.pelvis, b.rig.j.head)[0] < 0.7 && age < 0.7) target = b.name; }
     for (const [b, at] of this.veiled) { if (!b.alive || this.now - at > 0.12) this.veiled.delete(b); else markers.push({ pos: b.head(new THREE.Vector3()), alpha: 0.85, veil: 0.17 / eye.distanceTo(b.pos) / Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) }); }
@@ -512,7 +512,7 @@ export class Game {
     if (sonar) for (const b of this.squad.enemies) if (b.alive) { const head = b.head(new THREE.Vector3()), need = needed(this.world!.collision, eye, head, sonar), out = need > sonar.power, alpha = Math.min(1, g.running * 2), size = 1 / eye.distanceTo(head) / tan; markers.push({ pos: b.chest(new THREE.Vector3()), alpha, body: 0.86 * size, out }, { pos: head, alpha, skull: 0.135 * size, need, out }); }
     const seen = 2.5 - (this.now - this.pinged); if (seen > 0 && !sonar) for (const b of this.squad.enemies) if (b.alive) markers.push({ pos: b.chest(new THREE.Vector3()), alpha: Math.min(1, seen * 2), body: 0.86 / eye.distanceTo(b.pos) / tan });
     const left = Math.floor(this.clock), clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
-    this.hud.update({ rifle: r, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: (this.slot === 2 && this.back === null ? r.move / this.primary.move : 1) * this.dash - 1, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, reloading: this.act.kind === "reload" ? this.act.t : -1, seated: this.act.kind === "reload" && this.act.t >= SEAT, through: sonar && sonar.power, swap: this.swap, hp: this.self.hp, you: this.you, them: this.them, goal: this.settings.mode === "endless" ? Math.max(this.you, this.them, 1) : this.goal, clock, tools, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.chainAt(this.now) ? Math.max(0, 1 - (this.now - this.lastKillAt) / 4.5) : 0 });
+    this.hud.update({ rifle: r, reach: this.world!.def.wide?.reach ?? 1, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: (this.slot === 2 && this.back === null ? r.move / this.primary.move : 1) * this.dash - 1, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, reloading: this.act.kind === "reload" ? this.act.t : -1, seated: this.act.kind === "reload" && this.act.t >= SEAT, through: sonar && sonar.power, swap: this.swap, hp: this.self.hp, you: this.you, them: this.them, goal: this.settings.mode === "endless" ? Math.max(this.you, this.them, 1) : this.goal, clock, tools, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.chainAt(this.now) ? Math.max(0, 1 - (this.now - this.lastKillAt) / 4.5) : 0 });
     this.hud.scoreboard(this.input.down.has("scores"), this.input.down.has("scores") ? this.table() : "");
     if (this.score.kills !== this.killsSeen) { this.killsSeen = this.score.kills; this.lastKillAt = this.now; }
   }

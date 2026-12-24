@@ -91,6 +91,6 @@ export class Bullets {
       const tail = b.p.clone().addScaledVector(b.d, -Math.min(b.travelled, b.light ? 2.6 : 3.4)); this.fx.trail(tail, b.p, b.color, b.light ? 0.035 : 0.05, dt * 1.6, false, 9);
       if (b.wake) { this.fx.trail(b.visual, b.p, 0xd8d4cc, 0.02, 0.9, true, 0.4); b.visual.copy(b.p); }
     }
-    return alive && b.travelled < 320;
+    return alive && b.travelled < 420;
   }
 }

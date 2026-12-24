@@ -89,7 +89,7 @@ export class Pipeline {
 
     this.volume = pass(/* glsl */ `
       precision highp sampler3D; precision highp sampler2DShadow;
-      varying vec2 vUv; uniform highp sampler2D uDepth; uniform vec3 uCam; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform vec3 uFogTint; uniform float uDensity; uniform float uHeight; uniform float uShafts; uniform float uTime; uniform vec4 uSmoke[ ${MAX_SMOKE} ]; uniform vec3 uFlashPos; uniform vec3 uFlashCol; ${RECON} ${SHADOW_GLSL} ${GI_GLSL}
+      varying vec2 vUv; uniform highp sampler2D uDepth; uniform vec3 uCam; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform vec3 uFogTint; uniform float uDensity; uniform float uHeight; uniform float uShafts; uniform float uHaze; uniform float uGusts; uniform float uTime; uniform vec4 uSmoke[ ${MAX_SMOKE} ]; uniform vec3 uFlashPos; uniform vec3 uFlashCol; ${RECON} ${SHADOW_GLSL} ${GI_GLSL}
       float h31( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
       float vn( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
         return mix( mix( mix( h31( i ), h31( i + vec3( 1, 0, 0 ) ), f.x ), mix( h31( i + vec3( 0, 1, 0 ) ), h31( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
@@ -141,16 +141,22 @@ export class Pipeline {
         for ( int i = 0; i < STEPS; i++ ) {
           float a = ( float( i ) + jit ) / float( STEPS ), t = far * a * a, dt = far * 2.0 * a / float( STEPS );
           vec3 p = uCam + dir * t;
-          float fog = uDensity * exp( -max( p.y, 0.0 ) / uHeight ), den = fog;
+          float fog = uDensity * exp( -max( p.y, 0.0 ) / uHeight ), den;
+          if ( uGusts > 0.0 ) { vec3 w = vec3( p.x * 0.11 + uTime * 0.75, p.y * 0.3, p.z * 0.045 + uTime * 0.12 ); fog *= mix( 1.0, 3.2 * smoothstep( 0.42, 0.85, vn( w ) * 0.7 + vn( w * 3.1 ) * 0.3 ), uGusts ); }
+          den = fog;
           vec3 S = ( uSunCol * hg * uShafts * spmSunHard( p ) + spmGiFlat( p ) * 0.28 ) * uFogTint * fog;
           float e = exp( -den * dt );
           if ( t < front ) near = T * e;
           L += T * S * dt * ( t < front ? 1.0 : K ); T *= e;
         }
+        if ( uHaze > 0.0 && len > far ) {
+          float e = exp( -( min( d < 0.99999 ? len : 1e4, 1100.0 ) - far ) * uHaze * exp( -max( dir.y, 0.0 ) * 22.0 ) );
+          L += T * K * ( uSunCol * hg * 0.5 + spmGiFlat( uCam + vec3( 0.0, 12.0, 0.0 ) ) * 0.3 ) * uFogTint * ( 1.0 - e ); T *= e;
+        }
         L += M * near; T *= K;
         gl_FragColor = vec4( L, T );
       }`, {
-      ...rec, ...shared, uCam: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Vector3() }, uFogTint: { value: new THREE.Vector3(1, 1, 1) }, uDensity: { value: 0.01 }, uHeight: { value: 8 }, uShafts: { value: 1 }, uSmoke: { value: this.smoke },
+      ...rec, ...shared, uCam: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Vector3() }, uFogTint: { value: new THREE.Vector3(1, 1, 1) }, uDensity: { value: 0.01 }, uHeight: { value: 8 }, uShafts: { value: 1 }, uHaze: { value: 0 }, uGusts: { value: 0 }, uSmoke: { value: this.smoke },
       uFlashPos: { value: new THREE.Vector3() }, uFlashCol: { value: new THREE.Vector3() },
     });
     this.volBlur = pass(/* glsl */ `
@@ -261,7 +267,7 @@ export class Pipeline {
 
   setLook(l: Look, sun: readonly number[]) {
     const v = this.volume.material as THREE.ShaderMaterial, f = this.final.material as THREE.ShaderMaterial;
-    v.uniforms.uDensity!.value = l.fogDensity; v.uniforms.uHeight!.value = l.fogHeight; v.uniforms.uShafts!.value = l.shafts;
+    v.uniforms.uDensity!.value = l.fogDensity; v.uniforms.uHeight!.value = l.fogHeight; v.uniforms.uShafts!.value = l.shafts; v.uniforms.uHaze!.value = l.haze ?? 0; v.uniforms.uGusts!.value = l.gusts ?? 0;
     v.uniforms.uFogTint!.value.set(...l.fogTint); v.uniforms.uSunCol!.value.set(...(sun as [number, number, number]));
     f.uniforms.uExposure!.value = l.exposure; f.uniforms.uBloomK!.value = l.bloom; f.uniforms.uSat!.value = l.saturation;
     f.uniforms.uLift!.value.set(...l.lift); f.uniforms.uGain!.value.set(...l.gain);

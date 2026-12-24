@@ -41,6 +41,22 @@ export interface Look {
   gain: V3;
   saturation: number;
   bloom: number;
+  /** how fast things pale with distance past the near haze, per metre. Only a map with a far horizon needs it. */
+  haze?: number;
+  /** sand blowing along the ground, from 0 to 1 */
+  gusts?: number;
+}
+
+/** What changes on a map several times the size of a street. */
+export interface Wide {
+  /** metres between the spots bots can stand on */
+  cell: number;
+  /** highest ground they use */
+  roof: number;
+  /** how many times farther apart people fight than on the other maps */
+  reach: number;
+  /** scoped rifles one side's bots carry at a time */
+  snipers: number;
 }
 
 export interface MapDef {
@@ -50,6 +66,7 @@ export interface MapDef {
   bounds: { min: V3; max: V3 };
   sky: SkySpec;
   look: Look;
+  wide?: Wide;
   uniform: { enemy: number; friend: number };
   /** lane waypoints from the player's side to the enemy side */
   lanes: V3[][];
@@ -115,6 +132,21 @@ export class Kit {
     const al = albedo ?? surfaceAlbedo(s);
     this.soup.albedo.push(al[0] * tint[0], al[1] * tint[1], al[2] * tint[2]);
     this.soup.solid.push(solid ? 1 : 0);
+  }
+
+  /** Open ground: a grid of heights with rounded shading. `skip` leaves out the square whose near corner is x,z. */
+  field(s: SurfaceId, g: { x0: number; z0: number; step: number; nx: number; nz: number }, height: (x: number, z: number) => number, tint: (x: number, z: number, y: number, n: V3) => V3, o: { solid?: boolean; skip?: (x: number, z: number) => boolean } = {}) {
+    const b = this.batch(s), base = b.pos.length / 3, tile = surfaceOf(s).tile, e = g.step, at = (i: number, j: number): V3 => { const q = (base + j * (g.nx + 1) + i) * 3; return [b.pos[q]!, b.pos[q + 1]!, b.pos[q + 2]!]; };
+    for (let j = 0; j <= g.nz; j++) for (let i = 0; i <= g.nx; i++) {
+      const x = g.x0 + i * e, z = g.z0 + j * e, y = height(x, z), dx = height(x - e, z) - height(x + e, z), dz = height(x, z - e) - height(x, z + e), L = Math.hypot(dx, 2 * e, dz), n: V3 = [dx / L, (2 * e) / L, dz / L];
+      b.pos.push(x, y, z); b.nor.push(...n); b.uv.push(x / tile, z / tile); b.col.push(...tint(x, z, y, n));
+    }
+    for (let j = 0; j < g.nz; j++) for (let i = 0; i < g.nx; i++) {
+      if (o.skip?.(g.x0 + i * e, g.z0 + j * e)) continue;
+      const q = base + j * (g.nx + 1) + i, w = g.nx + 1, c = b.col.slice(q * 3, q * 3 + 3) as V3;
+      b.idx.push(q, q + w, q + w + 1, q, q + w + 1, q + 1);
+      this.tri(s, at(i, j), at(i, j + 1), at(i + 1, j + 1), c, o.solid ?? true); this.tri(s, at(i, j), at(i + 1, j + 1), at(i + 1, j), c, o.solid ?? true);
+    }
   }
 
   /** Box centred on x,z with its base at y. Edges are chamfered so they catch the light. */

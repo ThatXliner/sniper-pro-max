@@ -1,7 +1,6 @@
 /** Serves the built game and runs its live matches. `bun server/main.ts [--port 8101] [--root dist] [--db data/accounts.db]` */
 import { statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Collision } from "../src/engine/world";
 import { Nav } from "../src/game/nav";
@@ -16,7 +15,7 @@ const root = resolve(arg("root", "dist")), port = +arg("port", "8101"), hostname
 const ROOMS: Record<Kind, number> = { live: 8, duel: 16 }, SOCKETS = 80, TALK = 150;
 
 const soldier = (await new GLTFLoader().parseAsync(await Bun.file(join(root, "models/soldier.glb")).arrayBuffer(), "")).scene;
-const grounds = new Map<string, Ground>(MAPS.map((def) => { const collision = new Collision(buildKit(def).soup); return [def.id, { def, collision, nav: new Nav(collision, new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max)), soldier }]; }));
+const grounds = new Map<string, Ground>(MAPS.map((def) => { const collision = new Collision(buildKit(def).soup); return [def.id, { def, collision, nav: new Nav(collision, def), soldier }]; }));
 const rooms = new Map<string, Room>(), accounts = openAccounts(arg("db", join(root, "../data/accounts.db")));
 accounts.tidy(); setInterval(() => accounts.tidy(), 86_400_000);
 

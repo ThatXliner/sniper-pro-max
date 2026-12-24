@@ -1,5 +1,4 @@
 import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
-import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Room, type Ground, type Guest } from "../server/room";
 import { Collision } from "../src/engine/world";
@@ -14,7 +13,7 @@ setDefaultTimeout(60_000);
 let ground: Ground;
 beforeAll(async () => {
   const def = MAPS[0]!, collision = new Collision(buildKit(def).soup), soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene;
-  ground = { def, collision, nav: new Nav(collision, new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max)), soldier };
+  ground = { def, collision, nav: new Nav(collision, def), soldier };
 });
 const rifle = RIFLES[0]!;
 const enter = (room: Room, name: string) => { const got: Down[] = [], g = room.join(name, (m) => got.push(m)); return { g, got, last: <T extends Down["t"]>(t: T) => got.findLast((m): m is Extract<Down, { t: T }> => m.t === t) }; };

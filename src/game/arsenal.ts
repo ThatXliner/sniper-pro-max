@@ -37,10 +37,10 @@ export const scoped = (h: Held) => { const r = RIFLES.find((q) => q.id === h.id)
 const FITS: Record<"scoped" | "rapid", string[]> = { scoped: ["bipod", "brake", "extended", "quickmag"], rapid: ["reddot", "acog", "suppressor", "brake", "foregrip", "laser", "extended", "quickmag"] };
 
 /** Picks what a bot carries into its next life. Most keep what they had, the way people do. */
-export function choose(o: { /** scoped rifles its side already has out */ snipers: number; last?: Held | null; /** wants to get in close */ push?: boolean; rand?: () => number }): Held {
-  const rand = o.rand ?? Math.random, pick = <T>(xs: T[]) => xs[Math.min(xs.length - 1, Math.floor(rand() * xs.length))]!, full = o.snipers >= SNIPERS || !!o.push;
+export function choose(o: { /** scoped rifles its side already has out */ snipers: number; last?: Held | null; /** and the most it may have */ most?: number; /** wants to get in close */ push?: boolean; rand?: () => number }): Held {
+  const rand = o.rand ?? Math.random, pick = <T>(xs: T[]) => xs[Math.min(xs.length - 1, Math.floor(rand() * xs.length))]!, most = o.most ?? SNIPERS, full = o.snipers >= most || !!o.push;
   if (o.last && !(full && scoped(o.last)) && rand() < 0.6) return o.last;
-  const far = !full && rand() < 0.28, r = pick(RIFLES.filter(far ? picture : rapid)), kind = picture(r) ? "scoped" : "rapid", parts: Partial<Record<Slot, string>> = {};
+  const far = !full && rand() < 0.14 * most, r = pick(RIFLES.filter(far ? picture : rapid)), kind = picture(r) ? "scoped" : "rapid", parts: Partial<Record<Slot, string>> = {};
   if (rand() < 0.3) { const id = pick(FITS[kind]), p = PARTS.find((q) => q.id === id)!; parts[p.slot] = id; }
   return { id: r.id, parts, paint: rand() < 0.25 ? pick(PAINTS) : r.paint };
 }
