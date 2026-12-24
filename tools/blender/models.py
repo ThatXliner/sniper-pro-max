@@ -496,18 +496,27 @@ def grenades():
     # M84 stun: hex caps with holes through a thin body
     b = [stand(up([(-.05, .0165), (.05, .0165)], "black"))] + [stand(up([(z, .023), (z + .002, .025), (z + .012, .025), (z + .014, .023)], "steel", 6)) for z in (-.06, .046)] + [rod((math.cos(a / 6 * math.tau + .52) * .012, math.sin(a / 6 * math.tau + .52) * .012, z), (math.cos(a / 6 * math.tau + .52) * .0225, math.sin(a / 6 * math.tau + .52) * .0225, z), .0052, .0052, "black", 12, .0003) for a in range(6) for z in (-.026, 0, .026)] + [stand(up([(-.005, .017), (.005, .017)], "accent"))] + fuze(.062, .085); join(b, "stun")
 
+SIDE_DOT, SIDE_ACOG = .056, .046  # how far a side sight stands off the rail, enough to clear a scope
 def parts():
     """Optics sit on z=0 with the shooter behind them. Muzzle parts start at y=0. Under-barrel parts hang from z=0."""
     join([lathe([(0, .0125), (.003, .0172), (.012, .0172), (.014, .0185), (.02, .0195), (.196, .0195), (.2, .018), (.2, .006)], 0, 0, 0, "black", 32)] + [lathe([(0, .0197), (.0025, .0197)], .034 + i * .024, 0, 0, "rubber", 32) for i in range(7)], "suppressor")
     join(brake(0, 0, .0205, .078, 4, 1.08) + [box((0, .043, .0165), (.012, .046, .01), "black", .002)], "brake")
     # micro red dot: a hooded window with nothing in the way
     frame = [(-.0185, .012), (.0185, .012), (.0185, .036), (.0145, .043), (-.0145, .043), (-.0185, .036)]; win = [(-.0155, .0148), (.0155, .0148), (.0155, .035), (.0128, .0402), (-.0128, .0402), (-.0155, .035)]
-    f = plate(frame, .01, .024, "black", .0012, [win]); f.data.transform(Matrix.Rotation(math.radians(90), 4, "Z")); f.data.transform(Matrix.Translation((0, 0, 0)))
-    g = plate(win, .02, .0212, "lens", .0002); g.data.transform(Matrix.Rotation(math.radians(90), 4, "Z"))
-    join([f, box((0, .018, .007), (.034, .062, .013), "black", .003), box((0, .018, -.001), (.026, .05, .007), "steel", .0015), rod((.017, .02, .008), (.0215, .02, .008), .0075, .0075, "steel", 18)], "reddot"); join([g], "reddot_glass"); empty("reddot_sight", (0, 0, .0275))
+    def dot():
+        f = plate(frame, .01, .024, "black", .0012, [win]); g = plate(win, .02, .0212, "lens", .0002)
+        for o in (f, g): o.data.transform(Matrix.Rotation(math.radians(90), 4, "Z"))
+        return [f, box((0, .018, .007), (.034, .062, .013), "black", .003), box((0, .018, -.001), (.026, .05, .007), "steel", .0015), rod((.017, .02, .008), (.0215, .02, .008), .0075, .0075, "steel", 18)], [g]
+    b, g = dot(); join(b, "reddot"); join(g, "reddot_glass"); empty("reddot_sight", (0, 0, .0275))
     # ACOG: fat stubby body, fibre strip on top, tapered eyepiece
-    z = .034; b = [lathe([(0, .0145), (.002, .0165), (.016, .0165), (.03, .0135), (.05, .0145), (.072, .0215), (.128, .0235), (.13, .0225)], -.05, 0, z, "black", 32), lathe([(-.001, .0135), (.001, .0135)], -.05, 0, z, "glass"), lathe([(.129, .021), (.1315, .021)], -.05, 0, z, "glass"), plate([(-.03, 0), (.055, 0), (.06, .016), (.05, z - .012), (-.02, z - .012), (-.034, .012)], -.0125, .0125, "black", .003), box((0, .012, z + .021), (.013, .062, .008), "black", .002), box((0, .012, z + .0255), (.0045, .05, .0035), "accent", .001), rod((0, .004, z), (.024, .004, z), .008, .008, "black", 18), rod((.012, .014, .004), (.0225, .014, .004), .009, .009, "steel", 18)]
-    join(b, "acog"); empty("acog_sight", (0, -.054, z))
+    z = .034; acog = lambda: [lathe([(0, .0145), (.002, .0165), (.016, .0165), (.03, .0135), (.05, .0145), (.072, .0215), (.128, .0235), (.13, .0225)], -.05, 0, z, "black", 32), lathe([(-.001, .0135), (.001, .0135)], -.05, 0, z, "glass"), lathe([(.129, .021), (.1315, .021)], -.05, 0, z, "glass"), plate([(-.03, 0), (.055, 0), (.06, .016), (.05, z - .012), (-.02, z - .012), (-.034, .012)], -.0125, .0125, "black", .003), box((0, .012, z + .021), (.013, .062, .008), "black", .002), box((0, .012, z + .0255), (.0045, .05, .0035), "accent", .001), rod((0, .004, z), (.024, .004, z), .008, .008, "black", 18), rod((.012, .014, .004), (.0225, .014, .004), .009, .009, "steel", 18)]
+    join(acog(), "acog"); empty("acog_sight", (0, -.054, z))
+    # side sights stand on an arm; the game leans the whole thing over to the right of the rail
+    def lean(objs, lift, y0, y1):
+        for o in objs: o.data.transform(Matrix.Translation((0, 0, lift)))
+        y = (y0 + y1) / 2; return [box((0, y, lift / 2 - .003), (.013, y1 - y0, lift + .004), "black", .002), box((0, y, 0), (.03, y1 - y0 + .008, .011), "steel", .002), rod((-.018, y, .001), (.018, y, .001), .0042, .0042, "steel", 14)]
+    b, g = dot(); join(b + lean(b + g, SIDE_DOT, .002, .034), "sidedot"); join(g, "sidedot_glass"); empty("sidedot_sight", (0, 0, SIDE_DOT + .0275))
+    b = acog(); join(b + lean(b, SIDE_ACOG, -.014, .03), "sideacog"); empty("sideacog_sight", (0, -.054, SIDE_ACOG + z))
     # long-range: the big tube with a sunshade
     b0 = scope(-.2, .042, .46, .0178, .0315, turret=.0165, name="s1"); bpy.data.objects.remove(bpy.data.objects["sight"]); join([b0, lathe([(0, .0325), (.075, .0325), (.075, .0305)], .258, 0, .042, "black", 32), box((0, 0, -.001), (.026, .2, .007), "steel", .0015)], "longscope"); empty("longscope_sight", (0, -.204, .042))
     # under the barrel

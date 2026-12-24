@@ -27,7 +27,7 @@ const GUN: Stat<Rifle>[] = [
   { label: "Moves", of: (r) => r.move, text: (r) => `${(r.move * WALK).toFixed(1)} m/s`, span: [0.78, 1.14] },
   { label: "Bullet", of: (r) => r.velocity, text: (r) => `${Math.round(r.velocity)} m/s`, span: [250, 1750] },
   { label: "They spot you", of: (r) => r.notice ?? 0, text: (r) => (r.notice ? `${s2(Math.abs(r.notice))} ${r.notice > 0 ? "later" : "sooner"}` : "as usual"), span: [-0.25, 0.5] },
-  { label: "Zoom", of: (r) => r.zoom[1], text: (r) => { const [a, b] = r.zoom.map((z) => +z.toFixed(1)); return a === b ? `${a}×` : `${a}× to ${b}×`; } },
+  { label: "Zoom", of: (r) => r.zoom[1], text: (r) => { const [a, b] = r.zoom.map((z) => +z.toFixed(1)); return `${a === b ? `${a}×` : `${a}× to ${b}×`}${r.side ? `, side ${+r.side.zoom[0].toFixed(1)}×` : ""}`; } },
 ];
 /** What a tuning slider means on this gun, in the units you'd feel. */
 const UNITS: Record<keyof Tune, (r: Rifle) => string> = {
@@ -99,7 +99,7 @@ export class LoadoutScreen {
   private fill(l: Loadout, was: Rifle, r: Rifle) {
     const focus = (document.activeElement as HTMLElement | null)?.dataset.key, here = this.slots.contains(document.activeElement); this.slots.replaceChildren(); this.slots.hidden = this.at === "knife" || this.at === "nade";
     const tile = (at: Bench, label: string, art: string, value: string) => { const b = this.tag(button(at === this.at ? "on" : "", `${art}<span>${label}</span><b>${value}</b>`, () => this.go(at === this.at ? "rifle" : at)), `slot-${at}`), dot = () => this.dots.get(at as Slot); b.onpointerenter = () => dot()?.classList.add("lit"); b.onpointerleave = () => dot()?.classList.remove("lit"); this.slots.append(b); return b; };
-    for (const s of SLOTS) { const p = PARTS.find((q) => q.id === l.parts[s.slot]); tile(s.slot, s.slot === "under" ? "Under" : s.label, picture(p ? partPicture(p.id, l.rifle) : this.bare(s.slot, l.rifle)), p?.name ?? s.bare); }
+    for (const s of SLOTS) { const p = PARTS.find((q) => q.id === l.parts[s.slot]); tile(s.slot, s.slot === "under" ? "Under" : s.label, picture(p ? partPicture(p.id, l.rifle) : this.bare(s.slot, l.rifle)), s.slot === "side" && p ? p.name.replace(/^Side (.)/, (_, c: string) => c.toUpperCase()) : p?.name ?? s.bare); }
     const tuned = !!this.s.tunes[r.id] || this.s.paints[r.id] !== undefined; tile("paint", "Paint, tuning", `<i class="swatch" style="background:#${this.game.paint(r).toString(16).padStart(6, "0")}"></i>`, tuned ? "Yours" : "Stock");
     const canvas = tile("recoil", "Recoil", "<canvas></canvas>", "Try it").querySelector("canvas")!; canvas.title = verdict(r, true); if (here && focus) this.slots.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
     const same = JSON.stringify([was.kick, was.hipSpread, was.cycle]) === JSON.stringify([r.kick, r.hipSpread, r.cycle]), set = (q: Rifle, color: string) => ({ holes: pattern(q, true), color, join: !!q.auto, ring: q.hipSpread * STILL });
@@ -145,7 +145,7 @@ export class LoadoutScreen {
   /** Keeps the dots on the gun as it turns. */
   private place() {
     this.root.classList.toggle("held", this.at === "recoil" && this.game.input.locked);
-    if (this.at === "recoil") { const s = this.game.shots, cm = (m: number) => `${Math.round(m * 100)} cm`, k = (a: Action) => `<kbd>${this.game.key(a)}</kbd>`, html = s && s.fired > 1 ? `${s.fired} fired. ${cm(s.high)} high, ${cm(s.wide)} wide at ${FAR} m.` : this.game.input.locked ? `${k("ads")} aims, ${k("reload")} reloads onto a clean target. <kbd>Esc</kbd> puts it down.` : "Click to pick it up and shoot."; if (this.caption.innerHTML !== html) this.caption.innerHTML = html; }
+    if (this.at === "recoil") { const s = this.game.shots, cm = (m: number) => `${Math.round(m * 100)} cm`, k = (a: Action) => `<kbd>${this.game.key(a)}</kbd>`, html = s && s.fired > 1 ? `${s.fired} fired. ${cm(s.high)} high, ${cm(s.wide)} wide at ${FAR} m.` : this.game.input.locked ? `${k("ads")} aims, ${this.game.primary.side ? `${k("sight")} swaps sights, ` : ""}${k("reload")} reloads onto a clean target. <kbd>Esc</kbd> puts it down.` : "Click to pick it up and shoot."; if (this.caption.innerHTML !== html) this.caption.innerHTML = html; }
     const spots = this.game.vm.spots(), show = this.at === "rifle" || this.at === "paint";
     for (const [slot, d] of this.dots) { d.classList.toggle("off", !show || !spots); if (show && spots) { const p = this.game.vm.onScreen(spots[slot]); d.style.transform = `translate(${p.x * innerWidth}px, ${p.y * innerHeight}px)`; } }
   }

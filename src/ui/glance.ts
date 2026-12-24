@@ -32,7 +32,7 @@ const hands = (r: Rifle) => { const bar = (y: number, share: number, say: string
 /** What's on a gun and goes with it, in pictures. Pointing at one says what it is; pressing one takes you to where you change it. */
 export function gear(l: Loadout, go: (at: Bench) => void) {
   const box = h("div", "gear"), item = (at: Bench, label: string, img: string | undefined, name: string) => { const b = button(img ? "" : "empty", img ? `<img src="${file(`/ui/${img}.webp`)}" alt="" draggable="false"/>` : "<i></i>", () => go(at)); b.ariaLabel = `${label}: ${name}. Change`; b.dataset.say = name; box.append(b); };
-  for (const s of SLOTS) { const p = PARTS.find((q) => q.id === l.parts[s.slot]); item(s.slot, s.label, p && partPicture(p.id, l.rifle), p?.name ?? `Add ${s.slot === "optic" ? "an optic" : s.slot === "muzzle" ? "a muzzle" : s.slot === "under" ? "a grip" : "a magazine"}`); }
+  for (const s of SLOTS) { const p = PARTS.find((q) => q.id === l.parts[s.slot]); item(s.slot, s.label, p && partPicture(p.id, l.rifle), p?.name ?? `Add ${s.slot === "optic" ? "an optic" : s.slot === "side" ? "a side sight" : s.slot === "muzzle" ? "a muzzle" : s.slot === "under" ? "a grip" : "a magazine"}`); }
   item("knife", "Knife", l.knife, KNIVES.find((k) => k.id === l.knife)?.name ?? ""); item("nade", "Grenade", l.nade, NADES[l.nade].name); return box;
 }
 /** How a gun behaves, in pictures. */

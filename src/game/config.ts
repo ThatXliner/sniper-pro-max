@@ -28,6 +28,8 @@ export interface Rifle {
   /** seconds longer enemies need to work out where you are */
   notice?: number;
   suppressed?: boolean; laser?: boolean; bipod?: boolean;
+  /** a second sight leaning off the side of the rail, and how long that one takes to raise */
+  side?: Pick<Rifle, "scope" | "zoom" | "ads">;
 }
 /** True when aiming fills the screen with a scope picture. */
 /** Guns that need more than one hit but never stop firing. */
@@ -52,21 +54,29 @@ export const RIFLES: Rifle[] = [
 ];
 export const PISTOL: Rifle = { id: "pistol", name: "Walther P38", model: "service_pistol", blurb: "", action: "semi", cycle: 0.13, mag: 9, reload: 1.25, ads: 0.1, zoom: [1.25, 1.25], move: 1.1, velocity: 400, drop: 45, power: 0.6, kick: 0.4, damage: { head: 130, torso: 52, limb: 34 }, hipSpread: 1.0, scope: "none", sound: { shot: "shot_pistol", pitch: 1, low: 0.3 }, paint: 0x333333 };
 
-export type Slot = "optic" | "muzzle" | "under" | "mag";
+/** The gun as it aims through its main sight or, if it has one, the side sight. */
+export const sighted = (r: Rifle, side: boolean): Rifle => (side && r.side ? { ...r, ...r.side } : r);
+/** Both sights take this much longer to raise. */
+const raise = (r: Rifle, k: number): Partial<Rifle> => ({ ads: r.ads * k, ...(r.side ? { side: { ...r.side, ads: r.side.ads * k } } : {}) });
+
+export type Slot = "optic" | "side" | "muzzle" | "under" | "mag";
 export interface Part { id: string; slot: Slot; name: string; note: string; fit(r: Rifle): Partial<Rifle> }
 export const SLOTS: { slot: Slot; label: string; bare: string; note: string }[] = [
-  { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
+  { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "side", label: "Side sight", bare: "Nothing", note: "Only the main sight." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
   { slot: "under", label: "Under the barrel", bare: "Nothing", note: "Just your hand." }, { slot: "mag", label: "Magazine", bare: "Stock", note: "The usual one." },
 ];
 /** Every part gives something and costs something. */
 export const PARTS: Part[] = [
+  // first, so they're timed against the bare gun whatever optic goes on after
+  { id: "sidedot", slot: "side", name: "Side red dot", note: "A clear view for close range. The main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.1, side: { scope: "dot", zoom: [1.35, 1.35], ads: r.ads * (r.scope === "none" ? 0.95 : 0.55) } }) },
+  { id: "sideacog", slot: "side", name: "Side ACOG", note: "2× next to your main sight. Heavier, and slower to raise.", fit: (r) => ({ ads: r.ads * 1.15, move: r.move * 0.98, side: { scope: "chevron", zoom: [2, 2], ads: r.ads * (r.scope === "none" ? 1.15 : 0.78) } }) },
   { id: "reddot", slot: "optic", name: "Red dot", note: "Almost no zoom and a clear view. Quicker than a scope.", fit: (r) => ({ scope: "dot", zoom: [1.35, 1.35], ads: r.ads * (r.scope === "none" ? 0.95 : 0.5) }) },
   { id: "acog", slot: "optic", name: "ACOG", note: "2×, quick to look through.", fit: (r) => ({ scope: "chevron", zoom: [2, 2], ads: r.ads * (r.scope === "none" ? 1.1 : 0.72) }) },
   { id: "longscope", slot: "optic", name: "Long range", note: "Up to twice the zoom. Slower to raise.", fit: (r) => ({ scope: "mildot", zoom: [r.zoom[0] * 1.5, Math.max(r.zoom[1], r.zoom[0] * 1.4) * 1.9], ads: r.ads * (r.scope === "none" ? 1.6 : 1.2) }) },
   { id: "suppressor", slot: "muzzle", name: "Suppressor", note: "Quiet, no flash. They take longer to find you. Slower bullet.", fit: (r) => ({ suppressed: true, velocity: r.velocity * 0.85, notice: (r.notice ?? 0) + 0.45 }) },
   { id: "brake", slot: "muzzle", name: "Muzzle brake", note: "Half the kick. Loud, so they find you sooner.", fit: (r) => ({ kick: r.kick * 0.5, notice: (r.notice ?? 0) - 0.12 }) },
   { id: "bipod", slot: "under", name: "Bipod", note: "Crouch and stay put: no sway, little kick. Heavier.", fit: (r) => ({ bipod: true, move: r.move * 0.95 }) },
-  { id: "foregrip", slot: "under", name: "Foregrip", note: "Scopes in faster, kicks a little more.", fit: (r) => ({ ads: r.ads * 0.8, kick: r.kick * 1.12 }) },
+  { id: "foregrip", slot: "under", name: "Foregrip", note: "Scopes in faster, kicks a little more.", fit: (r) => ({ ...raise(r, 0.8), kick: r.kick * 1.12 }) },
   { id: "laser", slot: "under", name: "Laser", note: "Much tighter from the hip. They can see it too.", fit: (r) => ({ laser: true, hipSpread: r.hipSpread * 0.4, notice: (r.notice ?? 0) - 0.1 }) },
   { id: "extended", slot: "mag", name: "Extended", note: "More rounds. Slower reload.", fit: (r) => ({ mag: Math.ceil(r.mag * 1.5), reload: r.reload * 1.25 }) },
   { id: "quickmag", slot: "mag", name: "Quick mag", note: "Much faster reload. Fewer rounds.", fit: (r) => ({ mag: Math.max(3, Math.floor(r.mag * 0.75)), reload: r.reload * 0.58 }) },
@@ -198,7 +208,7 @@ const SAG = (2 * 60) / 520 ** 2;
 export const leastDrop = (r: Rifle) => (r.drop ? 0 : 1);
 export function tuned(r: Rifle, tune: Partial<Tune> = {}): Rifle {
   const t = { ...STOCK, ...tune };
-  return { ...r, ...(r.auto?.pause ? { auto: { ...r.auto, pause: r.auto.pause / t.cycle } } : {}), cycle: r.cycle / t.cycle, ads: r.ads / t.ads, move: r.move * t.move, kick: r.kick * t.kick, drop: r.drop ? r.drop * t.drop : Math.max(0, t.drop - 1) * SAG * r.velocity ** 2, zoom: [r.zoom[0] * t.zoom, r.zoom[1] * t.zoom] };
+  return { ...r, ...(r.auto?.pause ? { auto: { ...r.auto, pause: r.auto.pause / t.cycle } } : {}), cycle: r.cycle / t.cycle, ...raise(r, 1 / t.ads), move: r.move * t.move, kick: r.kick * t.kick, drop: r.drop ? r.drop * t.drop : Math.max(0, t.drop - 1) * SAG * r.velocity ** 2, zoom: [r.zoom[0] * t.zoom, r.zoom[1] * t.zoom] };
 }
 
 /** Scopes are zeroed here: closer than this, just aim at them. */

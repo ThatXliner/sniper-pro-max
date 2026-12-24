@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { KNIVES, NADES, PARTS, RIFLES, SLOTS, blastAt, fitted, loadSettings, picture, type Fitted, type Loadout } from "../src/game/config";
+import { KNIVES, NADES, PARTS, RIFLES, SLOTS, blastAt, fitted, loadSettings, picture, sighted, tuned, type Fitted, type Loadout } from "../src/game/config";
 
 const saved = (data: unknown) => { const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => (data === null ? null : JSON.stringify(data)) } as unknown as Storage; try { return loadSettings(); } finally { globalThis.localStorage = was; } };
-/** Every way to fill the four slots, empty included. */
+/** Every way to fill the slots, empty included. */
 const kits = SLOTS.reduce<Fitted[]>((all, { slot }) => all.flatMap((f) => [f, ...PARTS.filter((p) => p.slot === slot).map((p) => ({ ...f, [slot]: p.id }))]), [{}]);
 
 test("a new player gets one plain loadout per rifle", () => { const s = saved(null); expect(s.loadouts.map((l) => l.rifle)).toEqual(RIFLES.map((r) => r.id)); expect(s.pick).toBe(0); expect(s.loadouts.every((l) => !Object.keys(l.parts).length)).toBe(true); });
@@ -18,12 +18,21 @@ test("a gun that was listed twice keeps the kit in use, or else the one with mor
 });
 
 test("no mix of parts costs a rifle any of its damage or breaks its numbers", () => {
-  expect(kits.length).toBe(4 * 3 * 4 * 3);
+  expect(kits.length).toBe(4 * 3 * 3 * 4 * 3);
   for (const r of RIFLES) for (const f of kits) { const q = fitted(r, f); expect(q.damage).toEqual(r.damage); expect(q.mag).toBeGreaterThanOrEqual(3); expect(Number.isInteger(q.mag)).toBe(true); for (const n of [q.ads, q.reload, q.move, q.velocity, q.kick, ...q.zoom]) expect(n).toBeGreaterThan(0); }
 });
 test("fitting parts leaves the stock rifle alone", () => { const r = RIFLES[0]!, before = JSON.stringify(r); fitted(r, { optic: "reddot", muzzle: "suppressor", under: "bipod", mag: "extended" }); expect(JSON.stringify(r)).toBe(before); });
 test("a part id in the wrong slot does nothing", () => { expect(fitted(RIFLES[0]!, { muzzle: "reddot" })).toEqual(RIFLES[0]!); });
 test("a red dot keeps the screen clear, other optics fill it", () => { const s = (o: string) => picture(fitted(RIFLES[0]!, { optic: o })); expect(s("reddot")).toBe(false); expect(s("acog")).toBe(true); expect(s("longscope")).toBe(true); });
+test("a side sight leaves the scope alone and swaps in its own view", () => {
+  for (const r of RIFLES) for (const optic of ["", "longscope", "reddot"]) {
+    const one = fitted(r, { optic }), two = fitted(r, { optic, side: "sidedot" }), side = sighted(two, true); expect(sighted(two, false)).toBe(two); expect([two.scope, two.zoom]).toEqual([one.scope, one.zoom]); expect(two.ads).toBeGreaterThan(one.ads);
+    expect(side.scope).toBe("dot"); expect(side.damage).toEqual(r.damage); expect(side.ads).toBeLessThan(fitted(r, { side: "sidedot" }).ads);
+  }
+});
+test("the side sight is as quick whatever scope is next to it", () => { const t = (optic: string) => sighted(fitted(RIFLES[0]!, { optic, side: "sidedot" }), true).ads; expect(t("longscope")).toBeCloseTo(t(""), 9); expect(t("reddot")).toBeCloseTo(t(""), 9); });
+test("what quickens one sight quickens both", () => { const r = fitted(RIFLES[0]!, { side: "sideacog" }), k = (q: typeof r) => [q.ads / r.ads, q.side!.ads / r.side!.ads]; for (const q of [fitted(RIFLES[0]!, { side: "sideacog", under: "foregrip" }), tuned(r, { ads: 1.25 })]) for (const x of k(q)) expect(x).toBeCloseTo(0.8, 9); });
+test("a gun without a side sight has nothing to swap to", () => { const r = fitted(RIFLES[0]!, { optic: "acog" }); expect(sighted(r, true)).toBe(r); });
 test("a suppressor buys time before you're found, a brake costs it", () => { const n = (m: string) => fitted(RIFLES[0]!, { muzzle: m }).notice!; expect(n("suppressor")).toBeGreaterThan(0.3); expect(n("brake")).toBeLessThan(0); });
 
 test("a frag kills close, hurts further out and stops at its edge", () => { expect(blastAt(NADES.frag, 2)).toBeGreaterThan(100); expect(blastAt(NADES.frag, 6)).toBeGreaterThan(20); expect(blastAt(NADES.frag, 6)).toBeLessThan(100); expect(blastAt(NADES.frag, 9)).toBe(0); });

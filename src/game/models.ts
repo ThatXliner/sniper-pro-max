@@ -52,6 +52,8 @@ export interface GunModel {
   scope: THREE.Object3D | null;
   /** where the laser leaves the gun, if it has one */
   laser?: THREE.Vector3 | null;
+  /** aiming point of the side sight, if it has one. It leans over by `LEAN` */
+  side?: THREE.Vector3 | null;
   mats: Mats; kind: LitKind;
   /** marker positions in gun space */
   at: { muzzle: THREE.Vector3; sight: THREE.Vector3; fore: THREE.Vector3; eject: THREE.Vector3; knob: THREE.Vector3 };
@@ -102,6 +104,10 @@ export const MOUNT: Record<string, { rail: [y: number, z: number]; under: [y: nu
   bolt_action_rifle_7_62: { rail: [0.07, -0.02], under: [0.0, -0.42], bore: 0.8 }, dragunov: { rail: [0.078, -0.06], under: [0.011, -0.36], bore: 0.82 }, barrett: { rail: [0.1005, -0.02], under: [0.026, -0.44], bore: 1.2 },
   ak47: { rail: [0.0865, -0.02], under: [0.018, -0.29], bore: 0.8 }, m16: { rail: [0.0765, -0.01], under: [0.0265, -0.3], bore: 0.8 }, ppsh: { rail: [0.0715, -0.02], under: [0.0325, -0.27], bore: 0.95 },
 };
+/** How far a side sight leans to the right, so how far the gun rolls to bring it level. */
+export const LEAN = Math.PI / 4;
+/** Side sights sit this far in front of the middle of the rail, where a scope is only as thick as its tube. */
+export const AHEAD = 0.085;
 const DYE: Record<string, number> = { kabar: 0x6e3f22, kukri: 0x4a2716, frag: 0x4c5a2e, smoke: 0x5d6b52 };
 type Gear = { take(n: string): THREE.Object3D; nade(k: NadeId): THREE.Object3D; mark(n: string): THREE.Vector3 };
 const gears = new Map<LitKind, Promise<Gear>>();
@@ -119,12 +125,13 @@ export function loadGear(kind: LitKind = "viewmodel"): Promise<Gear> {
 export async function fit(g: GunModel, model: string, parts: Fitted) {
   const gear = await loadGear(g.kind), m = MOUNT[model], base = (g.root.userData.stock ??= { muzzle: g.at.muzzle.clone(), sight: g.at.sight.clone(), fore: g.at.fore.clone() }) as Pick<GunModel["at"], "muzzle" | "sight" | "fore">;
   for (const o of (g.root.userData.parts ?? []) as THREE.Object3D[]) o.removeFromParent();
-  g.at.muzzle.copy(base.muzzle); g.at.sight.copy(base.sight); g.at.fore.copy(base.fore); g.laser = null; if (g.mag) g.mag.scale.setScalar(1);
+  g.at.muzzle.copy(base.muzzle); g.at.sight.copy(base.sight); g.at.fore.copy(base.fore); g.laser = g.side = null; if (g.mag) g.mag.scale.setScalar(1);
   const on: THREE.Object3D[] = (g.root.userData.parts = []), put = (n: string, x: number, y: number, z: number, k = 1) => { const o = gear.take(n); o.position.set(x, y, z); o.scale.setScalar(k); g.root.add(o); on.push(o); return o; };
   const chosen = m ? partsOf(parts) : [], has = (id: string) => chosen.some((p) => p.id === id);
   const bare = !chosen.some((p) => p.slot === "optic"), post = g.root.getObjectByName("front"); if (g.scope) g.scope.visible = bare; if (post) post.visible = bare; if (!m) return;
   for (const p of chosen) {
     if (p.slot === "optic") { const [y, z] = m.rail, at = z - (p.id === "longscope" ? 0.07 : 0); put(p.id, 0, y, at); if (p.id === "reddot") put("reddot_glass", 0, y, at); g.at.sight.copy(gear.mark(`${p.id}_sight`)).add(new THREE.Vector3(0, y, at + (p.id === "reddot" ? 0.09 : 0))); }
+    if (p.slot === "side") { const at = new THREE.Vector3(0, m.rail[0], m.rail[1] - AHEAD), on = (n: string) => (put(n, at.x, at.y, at.z).rotation.z = -LEAN); on(p.id); if (p.id === "sidedot") on("sidedot_glass"); g.side = gear.mark(`${p.id}_sight`).applyAxisAngle(new THREE.Vector3(0, 0, 1), -LEAN).add(at); if (p.id === "sidedot") g.side.z += 0.09; }
     if (p.slot === "muzzle") { const back = p.id === "suppressor" ? 0.012 : 0.03; put(p.id, base.muzzle.x, base.muzzle.y, base.muzzle.z + back, m.bore); g.at.muzzle.z += back - (p.id === "suppressor" ? 0.2 : 0.078) * (m.bore ?? 1); }
     if (p.slot === "under") { put(p.id, 0, m.under[0], m.under[1]); if (p.id === "laser") g.laser = gear.mark("laser_eye").add(new THREE.Vector3(0, ...m.under)); }
   }

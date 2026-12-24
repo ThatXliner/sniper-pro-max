@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { MOUNT, fit, loadGear, loadGun, loadHands, type GunModel } from "./models";
+import { AHEAD, LEAN, MOUNT, fit, loadGear, loadGun, loadHands, type GunModel } from "./models";
 import { picture, type Fitted, type Knife, type NadeId, type Rifle, type Slot } from "./config";
 import type { Player } from "./player";
 import { shared } from "../engine/lighting";
@@ -63,7 +63,7 @@ export class ViewModel {
   spots(): Record<Slot, THREE.Vector3> | null {
     const g = this.gun, m = MOUNT[this.shown]; if (!g || !m) return null;
     const mag = g.mag?.userData.base ?? g.mag?.position, well = this.shown === "bolt_action_rifle_7_62" ? v(0, -0.02, -0.1) : v(0, -0.05, 0).add(mag ?? v());
-    return { optic: v(0, m.rail[0] + 0.045, m.rail[1]), muzzle: g.at.muzzle.clone().add(v(0, 0, 0.06)), under: v(0, m.under[0] + 0.004, m.under[1]), mag: well };
+    return { optic: v(0, m.rail[0] + 0.045, m.rail[1]), side: v(0.055, m.rail[0] + 0.055, m.rail[1] - AHEAD - 0.02), muzzle: g.at.muzzle.clone().add(v(0, 0, 0.06)), under: v(0, m.under[0] + 0.004, m.under[1]), mag: well };
   }
   /** Where a point on the gun lands on the screen, 0 to 1 from the top left. */
   onScreen(p: THREE.Vector3) { const q = p.clone().applyMatrix4(this.holder.matrix).applyMatrix4(this.cam.projectionMatrix); return { x: q.x * 0.5 + 0.5, y: 0.5 - q.y * 0.5 }; }
@@ -76,7 +76,7 @@ export class ViewModel {
     if (at === "knife") return view(1.4, 0.12, fit(0.42, 0.24)); if (at === "nade") return view(0.5, 0.25, fit(0.2, 0.17));
     if (at === "recoil") return view(-1.5, 0.06, Math.max(3, long * 2.7), v(0, 0.03, mid), -0.52);
     if (at === "rifle" || at === "paint" || at === "who") return view(-1.42, 0.12, fit(long * 1.06, 0.46), v(0, 0, mid));
-    const p = this.spots()?.[at] ?? v(), [yaw, pitch, wide] = { optic: [-0.95, 0.24, 0.62], muzzle: [-1.95, 0.12, 0.5], under: [-1.2, -0.12, 0.62], mag: [-1.15, 0.02, 0.6] }[at] as [number, number, number];
+    const p = this.spots()?.[at] ?? v(), [yaw, pitch, wide] = { optic: [-0.95, 0.24, 0.62], side: [-0.85, 0.3, 0.5], muzzle: [-1.95, 0.12, 0.5], under: [-1.2, -0.12, 0.62], mag: [-1.15, 0.02, 0.6] }[at] as [number, number, number];
     return view(yaw, pitch, fit(wide, 0.3), p);
   }
   /** The loadout screen: the gun hangs in front of the lens, and the view glides to whatever is being changed. */
@@ -96,26 +96,26 @@ export class ViewModel {
     const kp = this.pos.step(dt, v()), kr = this.rot.step(dt, v()); this.holder.position.add(v(kp.z, kp.y, 0)); this.holder.rotation.z += kr.x * 0.16; this.holder.updateMatrix();
   }
 
-  private tuck = { pose: 0, mag: 0, hand: 0, t: 0 };
-  update(dt: number, cam: THREE.PerspectiveCamera, p: Player, r: Rifle, ads: number, act: GunAct, look: { x: number; y: number }, sprinting: boolean, hidden: boolean) {
+  private lens = 50; private tuck = { pose: 0, mag: 0, hand: 0, t: 0 };
+  update(dt: number, cam: THREE.PerspectiveCamera, p: Player, r: Rifle, ads: number, act: GunAct, look: { x: number; y: number }, sprinting: boolean, hidden: boolean, /** 0 on the main sight, 1 on the side one */ cant = 0) {
     const g = this.gun, h = this.hands; if (!g || !h) return;
     for (const o of [h.left, h.right, h.sleeveL, h.sleeveR]) o.visible = true;
     this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion); this.root.visible = !hidden;
-    this.cam.aspect = cam.aspect; this.cam.fov = THREE.MathUtils.lerp(58, picture(r) ? 50 : 44, ads); this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
+    this.cam.aspect = cam.aspect; this.lens += ((picture(r) ? 50 : 44) - this.lens) * (1 - Math.exp(-14 * dt)); this.cam.fov = THREE.MathUtils.lerp(58, this.lens, ads); this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
     const k = 1 - Math.exp(-10 * dt); this.sprint += ((sprinting && act.kind === "idle" ? 1 : 0) - this.sprint) * k; this.slide += ((p.move.at === "slide" ? 1 : 0) - this.slide) * k;
     const s = this.sprint * (1 - ads), b = p.gait, amp = p.bobAmp * (1 - ads * 0.86), pistol = r.id === "pistol";
     // the gun has weight: speeding up, stopping and dodging all leave it a moment behind
     const dv = v().subVectors(p.vel, this.lastVel); this.lastVel.copy(p.vel); dv.applyQuaternion(cam.quaternion.clone().invert()); if (dv.lengthSq() < 400) this.pos.push(v(THREE.MathUtils.clamp(-dv.x * 0.1, -0.5, 0.5), 0, THREE.MathUtils.clamp(-dv.z * 0.07, -0.4, 0.4)).multiplyScalar(1 - ads * 0.85));
     this.raise += ((this.pinned ? 1 : 0) - this.raise) * (1 - Math.exp(-13 * dt)); this.tossed += dt;
     if (this.blade) { this.knife(dt, p, act, look, s, b, amp); this.finish(cam, h, p); return; }
-    const hip = pistol ? v(0.12, -0.15, -0.4) : v(0.15, -0.205, -0.4), aim = v(-g.at.sight.x, -g.at.sight.y, -g.at.sight.z - (pistol ? 0.3 : 0.075));
+    const hip = pistol ? v(0.12, -0.15, -0.4) : v(0.15, -0.205, -0.4), over = g.side ? ease(cant) : 0, eye = g.at.sight.clone().lerp(g.side ?? g.at.sight, over).applyAxisAngle(v(0, 0, 1), LEAN * over), aim = v(-eye.x, -eye.y, -eye.z - (pistol ? 0.3 : 0.075));
     const target = hip.lerp(aim, ease(ads));
     target.add(v(Math.cos(b * 0.5) * 0.011 * amp * (1 + s), -Math.abs(Math.sin(b * 0.5)) * 0.012 * amp * (1 + s * 0.8), 0)).add(v(0.015 * s, -0.075 * s, 0.045 * s)).add(v(-0.035, -0.012, 0.02).multiplyScalar(this.slide * (1 - ads)));
     target.y += p.dip * 0.05 - THREE.MathUtils.clamp(p.vel.y, -18, 14) * 0.00175 * (p.airborne ? 1 : 0) * (1 - ads * 0.7);
-    target.add(v(0.05, -0.05, 0.05).multiplyScalar(this.raise));
+    target.add(v(0.05, -0.05, 0.05).multiplyScalar(this.raise)).add(v(0.004, -0.014, 0.012).multiplyScalar(Math.sin(over * Math.PI) * ads));
     const breath = Math.sin(shared.uTime.value * 1.5) * 0.0016 * (1 - ads); target.y += breath;
     const rot = v(0.035 * (1 - ads) - 0.42 * s + this.slide * 0.06 * (1 - ads), 0.06 * (1 - ads) + 0.56 * s, 0.3 * s + this.slide * 0.42 * (1 - ads) + Math.cos(b * 0.5) * 0.018 * amp);
-    rot.add(v(-0.12, 0.1, -0.35).multiplyScalar(this.raise));
+    rot.add(v(-0.12, 0.1, -0.35).multiplyScalar(this.raise)); rot.z += LEAN * over * THREE.MathUtils.lerp(0.2, 1, ease(ads));
     // a reload cut short lets go of the pose over a few frames instead of snapping out of it
     const left = act.kind === "draw" ? 0 : Math.exp(-15 * dt), T = this.tuck; T.pose *= left; T.mag *= left; T.hand *= left; let reload = T.pose;
     if (act.kind === "reload") reload = T.pose = seg(act.t, 0, 0.12) * (1 - seg(act.t, 0.86, 1));

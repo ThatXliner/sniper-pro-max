@@ -7,7 +7,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."); OUT
 COL = {"paint": (.09, .1, .09), "wood": (.2, .07, .025), "black": (.035, .036, .04), "steel": (.42, .43, .46), "rubber": (.02, .02, .02), "glass": (.02, .06, .14), "accent": (.85, .28, .05), "brass": (.75, .48, .14), "lens": (.2, .5, .6)}
 DYE = {"awp": (.075, .085, .045), "scout": (.15, .165, .18), "barrett": (.24, .185, .11), "frag": (.09, .12, .035), "kabar": (.18, .055, .02), "kukri": (.09, .025, .01), "ak47": (.3, .125, .035), "m16": (.045, .047, .052), "ppsh": (.25, .1, .035)}
 RIFLES = {"intervention": "intervention", "awp": "awp", "scout": "scout", "mosin": "bolt_action_rifle_7_62", "dragunov": "dragunov", "barrett": "barrett", "ak47": "ak47", "m16": "m16", "ppsh": "ppsh"}
-GEAR = ["kabar", "karambit", "kukri", "frag", "impact", "stun", "suppressor", "brake", "reddot", "acog", "longscope", "bipod", "foregrip", "laser", "mosin_mag", "mosin_clip"]
+GEAR = ["kabar", "karambit", "kukri", "frag", "impact", "stun", "suppressor", "brake", "reddot", "acog", "longscope", "sidedot", "sideacog", "bipod", "foregrip", "laser", "mosin_mag", "mosin_clip"]
 SIDE, THREEQ = Vector((-6, -.5, .9)), Vector((-5, -3.4, 2))
 
 def scene(file, dye):
@@ -58,5 +58,6 @@ for rid, file in RIFLES.items():
 for n in GEAR:
     if n not in only: continue
     sc, cam = scene("gear", DYE.get(n)); o = bpy.data.objects[n]; o.location = (0, 0, 0); objs = [o]
-    if n == "reddot": g = bpy.data.objects["reddot_glass"]; g.location = (0, 0, 0); objs.append(g)
+    if n + "_glass" in bpy.data.objects: g = bpy.data.objects[n + "_glass"]; g.location = (0, 0, 0); objs.append(g)
+    if n.startswith("side"): [setattr(q, "rotation_mode", "XYZ") or setattr(q, "rotation_euler", (0, math.radians(45), 0)) for q in objs]
     knife = n in ("kabar", "karambit", "kukri"); shoot(sc, cam, objs, n, SIDE if knife else THREEQ, roll=-90 if knife else 0)
