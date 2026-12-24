@@ -78,7 +78,7 @@ test("half a wall stops half the pellets", () => {
 });
 test("the Desert Eagle takes one to the head and two to the body, at any distance you'd use it", () => { for (const m of [3, 10, 20, 40]) { expect(pulls(deagle, m, head)).toBe(1); expect(pulls(deagle, m)).toBe(2); } });
 test("the Desert Eagle hits harder than the P38 and is slower to follow up", () => { expect(deagle.mag).toBe(7); expect(deagle.damage.limb * 2).toBeGreaterThanOrEqual(100); expect(PISTOL.damage.limb * 2).toBeLessThan(100); expect(deagle.cycle).toBeGreaterThan(PISTOL.cycle * 2); expect(deagle.kick).toBeGreaterThan(PISTOL.kick * 3); });
-test("every sidearm has a model, a picture and a sound", () => { for (const r of SIDEARMS) for (const f of [`models/${r.model}.glb`, `ui/${r.id}.webp`, `audio/${r.sound.shot}.webm`]) expect(existsSync(`public/${f}`) || f).toBe(true); });
+test("every sidearm has a model, a picture and a sound", () => { for (const r of SIDEARMS) for (const f of [`models/${r.model}.glb`, `ui/${r.id}.webp`, `audio/${r.sound.shot}.webm`]) expect(existsSync(`public/${f}`) || existsSync(`public/${f.replace(".webm", "1.webm")}`) || f).toBe(true); });
 test("sidearms stay off the rifle rack but others can see them", () => {
   for (const r of SIDEARMS) { expect(RIFLES).not.toContain(r); expect(weaponOf(r.id)).toBe(r); expect(readUp(JSON.stringify({ t: "hold", held: { id: r.id, parts: { optic: "acog" }, paint: 1 } }))).toEqual({ t: "hold", held: { id: r.id, parts: {}, paint: r.paint } }); }
   // everything in one shell can land on one head
