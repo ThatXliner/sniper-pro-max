@@ -401,7 +401,7 @@ export class Game {
       }
       if (a.kind === "reload" && r.action === "single") { if (at(0.1)) this.audio.play("lever_open"); if (at(OUT + 0.04)) this.eject(); if (at(SEAT)) { this.audio.play("round_in"); this.ammo[this.slot] = r.mag; } if (at(0.62)) this.audio.play("lever_close"); }
       else if (a.kind === "reload" && at(SEAT)) this.ammo[this.slot] = r.mag;
-      if (a.kind === "reload" && r.action !== "pump") { if (at(OUT)) this.audio.play("mag_out"); if (at(SEAT)) this.audio.play("mag_in"); if (r.action === "bolt" ? at(0.7) : at(0.72)) this.audio.play("bolt_open", { gain: 0.8 }); if (at(READY)) this.audio.play("bolt_close", { gain: 0.9 }); }
+      if (a.kind === "reload" && r.action !== "pump" && r.action !== "single") { if (at(OUT)) this.audio.play("mag_out"); if (at(SEAT)) this.audio.play("mag_in"); if (r.action === "bolt" ? at(0.7) : at(0.72)) this.audio.play("bolt_open", { gain: 0.8 }); if (at(READY)) this.audio.play("bolt_close", { gain: 0.9 }); }
       if (a.kind === "swing" && at(0.3) && live) this.cut();
       if (a.t >= 1) { this.act = { kind: "idle" }; if (a.kind === "swing" && this.back !== null) { const to = this.back; this.back = null; this.cool = 0; this.act = { kind: "draw", t: 0.25 }; this.bring(to); } }
     }
