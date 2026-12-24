@@ -160,7 +160,7 @@ export class Menu {
   }
   /** Copies the feel of another game: the distance that turns you once there turns you once here. */
   private matchTurn() {
-    const d = h("div", "match", "<p>To match Phantom Forces, find how far you slide the mouse there for one full turn. Then press this, slide it that far and click.</p>"), b = h("button", "link", "Match my turn") as HTMLButtonElement; b.type = "button";
+    const d = h("div", "match", "<p>To match your favorite FPS game, find how far you slide the mouse there for one full turn. Then press this, slide it that far and click.</p>"), b = h("button", "link", "Match my turn") as HTMLButtonElement; b.type = "button";
     b.onclick = async () => {
       this.click(); b.textContent = "Slide sideways, then click"; const n = await this.game.input.measure(b);
       if (n !== null && n >= 100) { this.s.sens = Math.min(SENS.max, Math.max(SENS.min, (Math.PI * 2) / (n * TURN))); this.save(); this.render(); } else b.textContent = n === null ? "Match my turn" : "Too short. Try again";
