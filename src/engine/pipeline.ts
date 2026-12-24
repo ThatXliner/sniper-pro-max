@@ -142,7 +142,7 @@ export class Pipeline {
           float a = ( float( i ) + jit ) / float( STEPS ), t = far * a * a, dt = far * 2.0 * a / float( STEPS );
           vec3 p = uCam + dir * t;
           float fog = uDensity * exp( -max( p.y, 0.0 ) / uHeight ), den;
-          if ( uGusts > 0.0 ) { vec3 w = vec3( p.x * 0.11 + uTime * 0.75, p.y * 0.3, p.z * 0.045 + uTime * 0.12 ); fog *= mix( 1.0, 3.2 * smoothstep( 0.42, 0.85, vn( w ) * 0.7 + vn( w * 3.1 ) * 0.3 ), uGusts ); }
+          if ( uGusts > 0.0 ) { vec3 w = vec3( p.x * 0.11 + uTime * 0.75, p.y * 0.3, p.z * 0.045 + uTime * 0.12 ); fog *= mix( 1.0, 2.2 * smoothstep( 0.35, 0.9, vn( w ) * 0.7 + vn( w * 3.1 ) * 0.3 ), uGusts ); }
           den = fog;
           vec3 S = ( uSunCol * hg * uShafts * spmSunHard( p ) + spmGiFlat( p ) * 0.28 ) * uFogTint * fog;
           float e = exp( -den * dt );
