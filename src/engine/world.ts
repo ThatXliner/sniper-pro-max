@@ -142,7 +142,12 @@ function propMeshes(id: PropId) {
       while (named && !ok) { if (def.nodes?.includes(named.name)) ok = true; named = named.parent; }
       if (!ok) return;
       let m = seen.get(o.material);
-      if (!m) { m = lit(o.material as THREE.MeshStandardMaterial, "prop"); if (m.transparent) { m.transparent = false; m.alphaTest = 0.5; } seen.set(o.material, m); }
+      if (!m) {
+        const src = o.material as THREE.MeshPhysicalMaterial, glass = src.transmission > 0 && src.name.endsWith("_glass");
+        // glass that bends light makes three draw the whole map a second time, every frame, for the sake of a lamp
+        if (src.transmission > 0) src.transmission = 0;
+        m = lit(src, "prop"); if (glass) { m.transparent = true; m.opacity = 0.25; m.depthWrite = false; } else if (m.transparent) { m.transparent = false; m.alphaTest = 0.5; } seen.set(o.material, m);
+      }
       const mesh = new THREE.Mesh(o.geometry, m); mesh.matrix.copy(o.matrixWorld); out.push(mesh);
     });
     return out;
