@@ -75,8 +75,8 @@ export class Theatre {
     try {
       for (const c of clips) for (const e of read(await c.roll()).events) if (e.op === "sound") used.add(e.args[0] as string);
       const parts = clips.map((c) => async () => {
-        if (!(await this.ready(c, undefined, () => mine === this.turn && !signal.aborted))) throw new DOMException("", "AbortError"); game.audio.stage(true); canvas.width = SIZE.width; canvas.height = SIZE.height; const r = this.replay!, { times } = this, { onSound, onDip } = r, score = this.score(r, times); const sound = await game.audio.mix(score);
-        r.seek(times[0]!); return { frames: times.length, sound, draw: async (i: number) => { r.onSound = r.onDip = () => {}; r.advance(times[i]!); r.onSound = onSound; r.onDip = onDip; await r.settled; this.at = i; this.paint(); } };
+        if (!(await this.ready(c, undefined, () => mine === this.turn && !signal.aborted))) throw new DOMException("", "AbortError"); game.audio.stage(true); const r = this.replay!, { times } = this, { onSound, onDip } = r, score = this.score(r, times); const sound = await game.audio.mix(score);
+        /* sizing it wipes it, so that waits until there's a picture to put there */ canvas.width = SIZE.width; canvas.height = SIZE.height; r.seek(times[0]!); this.at = 0; this.paint(); return { frames: times.length, sound, draw: async (i: number) => { r.onSound = r.onDip = () => {}; r.advance(times[i]!); r.onSound = onSound; r.onDip = onDip; await r.settled; this.at = i; this.paint(); } };
       });
       return await save(canvas, parts, { title, credit: CREDIT.filter(([k]) => [...used].some((u) => k.test(u))).map(([, t]) => t).join(". "), signal, progress });
     } catch (e) { if (signal.aborted) return null; throw e; } finally {

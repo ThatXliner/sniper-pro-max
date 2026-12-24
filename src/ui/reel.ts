@@ -15,7 +15,7 @@ const seconds = (c: { from: number; to: number }) => `${Math.round(c.to - c.from
 /** Hands somebody a file. It never leaves this computer unless they send it. */
 function hand(file: Blob, name: string) { const a = document.createElement("a"), url = URL.createObjectURL(file); a.href = url; a.download = `${name.replace(/[^\p{L}\p{N} ,×-]/gu, "")}.${file.type.includes("mp4") ? "mp4" : "webm"}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
 /** A button that asks once more before it does something you can't take back. */
-const sure = (label: string, act: () => void) => { const b = button("link", label, () => { if (b.dataset.sure) act(); else { b.dataset.sure = "1"; b.textContent = "Press again to delete"; } }); b.onblur = () => { delete b.dataset.sure; b.textContent = label; }; return b; };
+const sure = (label: string, act: () => void) => { const b = button("link", label, () => { if (b.dataset.sure) act(); else { b.dataset.sure = "1"; b.textContent = "Press again"; } }); b.onblur = () => { delete b.dataset.sure; b.textContent = label; }; return b; };
 
 /** A screen with a bar under it, and the list of what's on. */
 class Screen {
