@@ -302,6 +302,16 @@ export class Kit {
     }
   }
 
+  /** A filled sack lying on its side: fat in the middle, pinched at the ends. Drawn only, so give it something plain to stop bullets with. */
+  sack(s: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, yaw: number, tint: number) {
+    const U = 10, V = 6, b = this.batch(s), base = b.pos.length / 3, tile = surfaceOf(s).tile, c = hexLinear(tint), R = rot(yaw), round = (a: number, p: number) => Math.sign(a) * Math.abs(a) ** p;
+    for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) {
+      const u = (j / V) * 2 - 1, a = (i / U) * Math.PI * 2, r = (1 - Math.abs(u) ** 3.2) ** 0.5 * 0.94 + 0.06, cy = round(Math.sin(a), 0.62), cz = round(Math.cos(a), 0.62), n = R(round(u, 5) * 1.6, Math.sin(a) / h, Math.cos(a) / d), L = Math.hypot(...n), p = R((u * w) / 2, (cy * r * h) / 2, (cz * r * d) / 2);
+      b.pos.push(x + p[0], y + h / 2 + p[1], z + p[2]); b.nor.push(n[0] / L, n[1] / L, n[2] / L); b.col.push(...c); b.uv.push((x + u * w * 0.5) / tile, (y + (i / U) * (h + d)) / tile);
+    }
+    for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const q = base + j * (U + 1) + i; b.idx.push(q, q + U + 2, q + 1, q, q + U + 1, q + U + 2); }
+  }
+
   /** Hemispherical dome. */
   dome(s: SurfaceId, x: number, y: number, z: number, r: number, squash = 1, tint = 0xffffff, solid = true) {
     const U = 20, V = 8, c = hexLinear(tint), b = this.batch(s), base = b.pos.length / 3, tile = surfaceOf(s).tile;
