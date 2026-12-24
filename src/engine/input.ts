@@ -8,6 +8,8 @@ export class Input {
   locked = false;
   /** Read the mouse before macOS or Windows applies its pointer curve. */
   raw = false;
+  /** Takes the number keys away from their usual jobs for as long as it's set. */
+  onNumber: ((n: number) => void) | null = null;
   private lockedAt = 0; private jobs = new Map<string, Action>();
   onLock: (locked: boolean) => void = () => {};
   /** Hands every key its job. */
@@ -15,6 +17,7 @@ export class Input {
   constructor(private el: HTMLElement, keys = keysFrom()) {
     this.setKeys(keys);
     window.addEventListener("keydown", (e) => {
+      const n = /^Digit(\d)$/.exec(e.code); if (n && this.onNumber && this.locked) { e.preventDefault(); if (!e.repeat) this.onNumber(+n[1]!); return; }
       const a = this.jobs.get(e.code);
       if (!a || !this.locked) return;
       e.preventDefault();

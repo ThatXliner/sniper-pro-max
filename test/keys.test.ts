@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { bind, DEFAULT_KEYS, keyName, keysFrom } from "../src/engine/keys";
+import { bind, DEFAULT_KEYS, keyName, keysFrom, nth } from "../src/engine/keys";
 
 test("a key only ever does one job", () => {
   const k = keysFrom(); expect(bind(k, "melee", 0, "KeyQ")).toBe("tool"); expect(k.melee).toEqual(["KeyQ", "KeyV"]); expect(k.tool).toEqual(["Mouse1"]);
@@ -8,3 +8,4 @@ test("a key only ever does one job", () => {
 test("saving one action keeps its key away from the default that had it", () => { const k = keysFrom({ reload: ["KeyE"] }); expect(k.reload).toEqual(["KeyE"]); expect(k.smoke).toEqual([]); expect(k.jump).toEqual(["Space"]); });
 test("a slot can be cleared, and a mouse button can fill it", () => { const k = keysFrom(); bind(k, "sprint", 1, null); expect(k.sprint).toEqual(["ShiftLeft"]); expect(bind(k, "sprint", 1, "Mouse3")).toBeNull(); expect(k.sprint).toEqual(["ShiftLeft", "Mouse3"]); expect(keyName("Mouse3")).toBe("Mouse 4"); });
 test("choosing the key it already has changes nothing", () => { const k = keysFrom(); expect(bind(k, "forward", 0, "KeyW")).toBeNull(); expect(k.forward).toContain("KeyW"); expect(k.forward).toContain("ArrowUp"); });
+test("0 is the tenth number key", () => { expect([1, 9, 0].map(nth)).toEqual([0, 8, 9]); });

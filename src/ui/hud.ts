@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { screen } from "../engine/pipeline";
-import { holdover, type Rifle } from "../game/config";
+import { holdover, type Loadout, type Rifle } from "../game/config";
 import type { Award } from "../game/score";
+import { rack } from "./lobby";
 
 const el = (cls: string, html = "", tag = "div") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -29,9 +30,9 @@ function holds(r: Rifle, fov: number, reach: number) {
 export class Hud {
   readonly root = el("hud");
   private feed = el("feed"); private pops = el("pops"); private multi = el("multi"); private runEl = el("run"); private cross = el("cross", "<i></i><i></i><i></i><i></i><b></b>"); private hit = el("hit", "<i></i><i></i><i></i><i></i>");
-  private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private red = el("reddot"); private white = el("white");
+  private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white");
   private pool: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
-  constructor() { this.root.append(this.marks, this.scope, this.red, this.white, this.cook, this.stamina, this.cross, this.hit, this.arcs, this.name, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.hint, this.dead, this.board); }
+  constructor() { this.root.append(this.marks, this.scope, this.red, this.white, this.cook, this.stamina, this.cross, this.hit, this.arcs, this.name, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.hint, this.dead, this.picker, this.board); this.picker.inert = true; }
   private set(k: string, e: Element, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
   private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
   reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
@@ -55,6 +56,11 @@ export class Hud {
   }
   hurtFrom(angle: number) { const a = el("arc"); a.style.rotate = `${angle}rad`; this.arcs.append(a); setTimeout(() => a.remove(), 900); }
   tip(lines: string[]) { this.hint.innerHTML = lines.map((l, i) => `<p style="animation-delay:${i * 90}ms">${l}</p>`).join(""); }
+  /** The guns you can spawn with next, along the bottom. `say` is the line above them, or null to put them away. */
+  guns(say: string | null, all: Loadout[], now: number) {
+    this.root.classList.toggle("picking", say !== null); if (say === null) return; this.set("say", this.picker.firstElementChild!, say);
+    if (this.last.guns !== `${now}`) { this.last.guns = `${now}`; this.picker.lastElementChild!.replaceWith(rack(all, now, () => {})); }
+  }
   scoreboard(on: boolean, html = "") { this.board.classList.toggle("on", on); if (on) this.set("board", this.board, html); }
   deadBy(t: string | null) { this.dead.classList.toggle("on", t !== null); if (t !== null) this.dead.innerHTML = t; }
 
