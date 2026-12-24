@@ -71,12 +71,12 @@ function run(W: Collision, start: THREE.Vector3, seed: number, secs: number) {
 }
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map((a) => new V(...a)), built = new Map<string, Collision>(), world = (id: string) => { let w = built.get(id); if (!w) built.set(id, (w = new Collision(buildKit(MAPS.find((m) => m.id === id)!).soup))); return w; };
 for (const def of MAPS) test(`the camera keeps up with a long run through ${def.name}, out of the walls and without cutting about`, () => {
-  const W = world(def.id), [x, y, z] = def.posts[0]!.peek, me = run(W, new V(x, y! + 0.02, z), 2, 30), f = new Film({ me, events: [] }, 0, me.at(-1)!.t, W), cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.06, 500); let lost = 0, worst = 0, walls = 0, n = 0;
+  const W = world(def.id), [x, y, z] = def.posts[0]!.peek, me = run(W, new V(x, y! + 0.02, z), 2, 30), f = new Film({ me, events: [] }, 0, me.at(-1)!.t, W), cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.06, 500); let lost = 0, worst = 0, walls = 0, n = 0, near = 0;
   for (let t = 0; t < me.at(-1)!.t; t += 1 / 30) {
     n++; const m = between(me, t), s = f.shot(t); cam.position.copy(s.pos); cam.lookAt(s.look); cam.fov = s.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const q = new V(m.x, m.y + m.tall * 0.6, m.z).project(cam), seen = Math.abs(q.x) < 0.95 && Math.abs(q.y) < 0.95 && q.z < 1 && [0.92, 0.55, 0.2].some((h) => W.clear(s.pos, new V(m.x, m.y + m.tall * h, m.z)));
-    lost = seen ? 0 : lost + 1 / 30; worst = Math.max(worst, lost); walls += +SIDES.some((d) => !!W.cast(s.pos, d, 0.06));
+    near += +(Math.hypot(s.pos.x - m.x, s.pos.y - m.y - m.tall * 0.6, s.pos.z - m.z) < 1); lost = seen ? 0 : lost + 1 / 30; worst = Math.max(worst, lost); walls += +SIDES.some((d) => !!W.cast(s.pos, d, 0.06));
   }
-  expect(worst).toBeLessThan(0.5); expect(walls / n).toBeLessThan(0.01); expect(f.cuts.length).toBeLessThan(5);
+  expect(worst).toBeLessThan(0.25); expect(near / n).toBeLessThan(0.02); expect(walls / n).toBeLessThan(0.01); expect(f.cuts.length).toBeLessThan(5);
 }, 30000);
 
 const open = { cast: () => null }, story = (me: Me[], kills: { t: number; at: THREE.Vector3; fired?: number; from?: THREE.Vector3 }[]) => ({ me, events: kills.flatMap(({ t, at: p, fired = t - 0.05, from = new V(0, 1.6, 0) }) => [{ t: fired, op: "shot" as const, args: [from, p.clone().sub(from).normalize(), 900, 0, true] }, { t, op: "kill" as const, args: ["AWP", "bob", true, 0, p, from] }]).sort((a, b) => a.t - b.t) }), still = Array.from({ length: 600 }, (_, i) => at(0, 0, 0, { t: i / 60 }));

@@ -54,7 +54,7 @@ export class Replay {
 
   /** Gets everything a clip needs, so nothing turns up late once it's playing. */
   async load(roll: Roll) {
-    const s = read(roll); if (!Replay.known(s)) throw new Error("This clip was made with things that are gone"); this.roll = roll; this.story = s; this.film = new Film(s, roll.from, roll.to, this.world.collision); this.stand();
+    const s = read(roll); if (!Replay.known(s)) throw new Error("This clip was made with things that are gone"); this.roll = roll; this.story = s; this.film = await Film.plan(s, roll.from, roll.to, this.world.collision); this.stand();
     for (const c of this.cans.values()) this.group.remove(c.mesh); this.cans.clear(); for (const e of s.events) if (e.op === "can") { const [n, kind, p, x, z] = e.args as [number, NadeId, THREE.Vector3, number, number]; let c = this.cans.get(n); if (!c) { const mesh = new THREE.Group(); mesh.visible = false; this.group.add(mesh); this.cans.set(n, (c = { mesh, kind, at: [] })); } c.at.push({ t: e.t, p, x, z }); }
     for (const r of this.selves.values()) this.group.remove(r.root, r.gun); this.selves.clear(); for (const { w } of s.wears) if (!this.selves.has(w)) { const who = characterOf(w as Tool), r = new Rig(this.soldier); dressActor(r.root, who.cloth, who.visor, "actor", who.vest); r.setVisible(false); this.group.add(r.root, r.gun); this.selves.set(w, r); } this.worn = "";
     this.guns.clear(); this.inHand = []; this.selfHeld = this.grip = this.pinned = ""; const want: Promise<unknown>[] = [...this.cans.values()].map((c) => loadGear("prop").then((g) => c.mesh.add(g.nade(c.kind)))); const get = (key: string, h: Held) => { want.push(heldModel(h).then((m) => this.guns.set(key, m))); };
