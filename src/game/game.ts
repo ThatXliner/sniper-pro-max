@@ -257,7 +257,7 @@ export class Game {
     const saved = !!bot.target && !bot.target.human && this.now - bot.lastSeen < 1;
     const r = this.score.kill({ zone, distance: dist, tags, revenge: this.nemesis === v, saved }, this.now); if (this.nemesis === v) this.nemesis = null;
     this.audio.dip(hear, head ? 0.35 : 0.45); this.audio.hit(head ? "ding" : "kill", hear); if (head && !this.live) this.slow = 0.055;
-    this.hud.awards(r.awards); if (r.multi) this.hud.multikill(r.multi.level, r.multi.name); if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`);
+    this.hud.awards(r.awards); if (r.multi) this.hud.multikill(r.multi.level, r.multi.name); if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`); else if (r.multi && this.score.run > Math.max(4, r.multi.level)) this.hud.runText(`${this.score.run} in a row`);
     this.point(0, this.self, v, weapon, zone === "head");
   }
 

@@ -39,7 +39,11 @@ export class Hud {
     a.forEach((x, i) => { const p = el(`pop ${x.big ? "big" : ""}`, `<span>${esc(x.text)}</span><em>+${x.points}</em>`); p.style.animationDelay = `${i * 55}ms`; this.pops.append(p); setTimeout(() => p.remove(), 1900 + i * 55); });
     while (this.pops.children.length > 7) this.pops.firstChild!.remove();
   }
-  multikill(level: number, name: string) { this.multi.innerHTML = `<span data-l="${Math.min(6, level)}">${[...name].map((c, i) => `<b style="animation-delay:${i * 13}ms">${c === " " ? "&nbsp;" : esc(c)}</b>`).join("")}</span>`; this.replay(this.multi, "go"); }
+  /** From four on the name stops saying how many, so the count goes with it. */
+  multikill(level: number, name: string) {
+    const many = level > 3; this.multi.innerHTML = `<span data-l="${Math.min(6, level)}">${[...name].map((c, i) => `<b style="animation-delay:${i * 13}ms">${c === " " ? "&nbsp;" : esc(c)}</b>`).join("")}${many ? `<em><b style="animation-delay:${name.length * 13 + 60}ms">×${level}</b></em>` : ""}</span>`;
+    this.multi.classList.toggle("many", many); this.replay(this.multi, "go");
+  }
   /** Whites the screen out, then lets it back in. `k` is how badly. */
   blind(k: number) { this.white.getAnimations().forEach((a) => a.cancel()); this.white.animate([{ opacity: Math.min(1, k * 1.3) }, { opacity: Math.min(1, k * 1.2), offset: 0.35 * k }, { opacity: 0 }], { duration: 600 + 2800 * k, easing: "ease-in" }); }
   runText(t: string) { this.runEl.textContent = t; this.replay(this.runEl, "go"); }
