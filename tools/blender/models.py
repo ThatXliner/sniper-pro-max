@@ -5,7 +5,7 @@ import bpy, bmesh, math, os, sys
 from mathutils import Vector, Matrix, Quaternion
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "public", "models")
-MATS = {"paint": (.25, .27, .24), "black": (.02, .02, .022), "steel": (.18, .18, .19), "nickel": (.55, .56, .58), "wood": (.3, .13, .06), "rubber": (.012, .012, .012), "glass": (.02, .03, .05), "lens": (.1, .2, .25), "accent": (.8, .3, .05), "brass": (.6, .4, .1), "hull": (.5, .03, .02),
+MATS = {"paint": (.25, .27, .24), "black": (.02, .02, .022), "steel": (.18, .18, .19), "nickel": (.55, .56, .58), "wood": (.3, .13, .06), "rubber": (.012, .012, .012), "glass": (.02, .03, .05), "lens": (.1, .2, .25), "accent": (.8, .3, .05), "brass": (.6, .4, .1), "hull": (.5, .03, .02), "blued": (.03, .035, .05), "leather": (.2, .07, .025), "copper": (.6, .2, .07),
         "cloth": (.2, .2, .2), "vest": (.08, .08, .08), "visor": (1, .1, .2), "glove": (.05, .05, .05), "sleeve": (.12, .13, .1), "skin": (.4, .25, .18), "boot": (.04, .03, .03), "helmet": (.1, .1, .1)}
 
 def reset():
@@ -460,6 +460,47 @@ def sharps():
         p += [rod((sx * .012, ry, sz), (sx * .0215, ry, sz), .0034, .0034, "brass", 14) for sx in (-1, 1)] + [rod((0, ry, sz + .012), (0, ry, sz + .0215), .0034, .0034, "brass", 14), rod((0, ry, sz + .0195), (0, ry, sz + .0245), .0058, .0058, "brass", 18)]
     join(p, "scope"); empty("sight", (0, y - .004, sz)); empty("muzzle", (0, .861, Z)); empty("eject", (.0, .07, Z + .02)); empty("fore", (0, .25, Z - .037)); empty("knob", (0, -.05, Z - .085)); empty("breech", (0, .108, Z)); export("sharps.glb")
 
+def bb():
+    """A lever-action BB rifle: a fat tin barrel with a tiny hole in it, a slab of walnut, one casting for the lever and trigger guard, and a leather thong on a saddle ring."""
+    reset(); Z = .05; K = .000582; P, T = traced(K, 655, 92 + Z / K); b = []; ball = lambda c, r, mat, n=12: (lambda bm: (bmesh.ops.create_uvsphere(bm, u_segments=n, v_segments=n * 2 // 3, radius=r, matrix=Matrix.Translation(c)), mk("p", bm, mat))[1])(bmesh.new())
+    y0, y1 = P(1128, 0)[0], P(1575, 0)[0]
+    # the receiver is one sheet folded round the barrel: round on top, flat down the sides
+    b += [lathe([(0, .0085), (.002, .0112), (y0 - P(606, 0)[0], .0112), (y0 - P(606, 0)[0] + .002, .0098)], P(606, 0)[0], 0, Z, "blued", 40), plate(curve(T((606, 90), (596, 100), (572, 124), (566, 138), (572, 152), (586, 160), (604, 160), (640, 150), (690, 141), (760, 135), (822, 130)), 5) + T((822, 92)), -.0118, .0118, "blued", .0022)]
+    b += [lathe([(0, .0103), (.012, .0103), (.014, .0096), (y1 - y0 - .022, .0096), (y1 - y0 - .021, .0101), (y1 - y0 - .001, .0101), (y1 - y0, .0096), (y1 - y0, .0082), (y1 - y0 - .004, .0078)], y0, 0, Z, "blued", 40), lathe([(0, .008), (.0012, .0074), (.0012, .0034), (.0022, .003), (.0022, .0021), (-.002, .0021)], y1 - .0042, 0, Z, "blued", 28), rod((0, y1 - .0034, Z), (0, y1 - .003, Z), .0021, .0021, "rubber", 12, 0)]
+    tz = P(0, 118)[1]; ty = P(1527, 0)[0]; b += [lathe([(0, .0036), (ty - y0 - .001, .0036), (ty - y0, .0028)], y0, 0, tz, "blued", 20), box((0, ty - .014, (tz + Z) / 2 - .002), (.0035, .008, .009), "blued", .0008)]
+    # the little door the BBs go in by
+    d = P(1470, 0)[0]; b += [box((-.0091, d, Z + .001), (.0016, .021, .0112), "blued", .0006), box((-.0099, d, Z + .001), (.0008, .015, .0014), "blued", .0003), rod((-.0088, d - .004, Z + .0088), (-.0088, d + .004, Z + .0088), .0014, .0014, "blued", 10)]
+    b += [rod((sx * .0112, *P(*q)), (sx * .0136, *P(*q)), .0037, .0034, "steel", 6, .0005) for q in ((656, 109), (585, 137)) for sx in (-1, 1)] + [rod((0, P(622, 0)[0], Z + .0105), (0, P(622, 0)[0], Z + .0128), .0028, .0024, "steel", 14)]
+    # stock and fore-end
+    st = plate(curve(T((598, 84), (560, 100), (515, 126), (470, 147), (440, 149), (405, 146), (370, 151), (325, 167), (200, 190), (60, 202)), 4) + T((38, 203), (29, 212), (30, 280), (35, 360), (44, 372), (60, 371)) + T((200, 330), (330, 292), (424, 262), (441, 275)) + curve(T((441, 275), (470, 244), (515, 207), (560, 184), (600, 168)), 4)[1:] + T((604, 158), (610, 92)), -.0158, .0158, "wood", .0085); b.append(st)
+    b += [plate(T((40, 205), (31, 212), (32, 280), (37, 360), (44, 369), (39, 372), (30, 364), (25, 280), (24, 210), (32, 201)), -.0145, .0145, "blued", .0012)]
+    f0, f1, fz = P(822, 0)[0], P(1130, 0)[0], P(0, 119)[1]; b += [loft([(f0, fz, .0152, .0176), (f0 + .03, fz - .0004, .0158, .0186), ((f0 + f1) / 2, fz - .0002, .0156, .0186), (f1 - .012, fz + .0004, .0148, .0178), (f1, fz + .001, .0136, .0164)], "wood", square=.66)]
+    # one band holds the wood on
+    by = P(1098, 0)[0]; hoop = [(math.sin(a) * .0112, Z + math.cos(a) * .0112) for a in [math.radians(-75 + 150 * i / 14) for i in range(15)]] + [(.0186, fz + .008), (.0192, fz), (.0186, fz - .0095), (.0135, fz - .0158), (-.0135, fz - .0158), (-.0186, fz - .0095), (-.0192, fz), (-.0186, fz + .008)]; mid = (Z + fz) / 2
+    b.append(prism([(x * 1.045, mid + (z - mid) * 1.045) for x, z in hoop], by - .0055, by + .0055, "copper", .0008)); b.append(rod((0, P(980, 0)[0], fz - .0148), (0, P(980, 0)[0], fz - .0172), .0036, .0032, "steel", 14))
+    # sights: a notch on a spring leaf you slide up a ramp, and a blade
+    r, H = P(865, 0)[0], Z + .0212; b += [strap([(P(968, 0)[0], Z + .0112, .0016), (P(930, 0)[0], Z + .0124, .0014), (P(890, 0)[0], Z + .0148, .0013), (r - .002, Z + .0166, .0013)], .0105, "blued", .0004), box((0, r + .014, Z + .0132), (.0045, .024, .004), "blued", .0006)]
+    b.append(carve(box((0, r - .002, Z + .0182), (.0185, .0022, .0064), "blued", .0006), [box((0, r - .002, H + .0004), (.0036, .02, .0052), "blued", 0)]))
+    b += [plate([(y1 - .035, Z + .0085), (y1 - .002, Z + .0085), (y1 - .002, Z + .0118), (y1 - .033, Z + .0112)], -.0042, .0042, "blued", .0008), plate([(y1 - .029, Z + .0105), (y1 - .004, Z + .0105), (y1 - .0065, H), (y1 - .0095, H)], -.0011, .0011, "blued", .0003)]
+    b.append(plate(T((714, 128), (820, 128)) + curve(T((820, 134), (790, 150), (745, 183), (728, 195)), 5) + T((722, 190), (714, 160)), -.0056, .0056, "blued", .0021))
+    b += [plate(T((650, 146), (672, 144), (668, 162), (671, 174), (678, 183), (672, 184), (662, 174), (656, 160)), -.0029, .0029, "blued", .0009)]
+    ry, rz = P(634, 0)[0], P(0, 121)[1]; b += [rod((-.0115, ry, rz), (-.0165, ry, rz), .0026, .0022, "steel", 14), ball((-.0168, ry, rz), .0034, "steel")]; o = ring(ry, rz, .0118, .0096, .0024, "steel", 28); o.data.transform(Matrix.Translation((-.0172, ry, rz - .0098)) @ Matrix.Rotation(math.radians(90), 4, "Z") @ Matrix.Translation((0, -ry, -rz))); b.append(o)
+    join(b, "body")
+    # lever and trigger guard swing as one piece on the front screw
+    pv = P(722, 0)[0], P(0, 146)[1]
+    guard = curve(T((710, 150), (703, 171), (688, 189), (666, 198), (645, 192), (636, 178), (637, 160)), 4) + T((640, 128), (706, 128)); loop = curve(T((606, 206), (560, 233), (520, 260), (497, 276), (484, 274), (478, 262), (492, 243), (530, 214), (575, 189), (604, 183), (606, 206)), 4)[:-1]
+    edge = [(pv[0] + math.cos(a) * .0075, pv[1] + math.sin(a) * .0075) for a in [math.radians(100 - 20 * i) for i in range(6)]] + curve(T((738, 188), (705, 206), (668, 217), (632, 216), (604, 229), (560, 252), (520, 277), (494, 291), (474, 286), (464, 266), (476, 240), (520, 205), (568, 178), (604, 167)), 4) + T((628, 172), (630, 146), (700, 137)); lv = plate(edge, -.0052, .0052, "blued", .0021, [guard, loop])
+    o = join([lv] + [rod((sx * .0045, *pv), (sx * .0078, *pv), .0044, .004, "steel", 6, .0005) for sx in (-1, 1)], "lever"); origin(o, (0, *pv))
+    # the thong hangs from its knot, so it can swing
+    ky, kz = ry, rz - .021; lace = lambda pts, r=.0016: [rod(p, q, r, r, "leather", 8, 0) for p, q in zip(curve(pts, 5), curve(pts, 5)[1:])]
+    q = [ball((-.0172, ky, kz), .0044, "leather"), ball((-.0172, ky + .0015, kz - .0055), .0034, "leather")] + lace([(-.0172, ky, kz), (-.0195, ky + .004, kz - .03), (-.0185, ky + .011, kz - .07), (-.02, ky + .013, kz - .1)]) + lace([(-.0172, ky, kz), (-.0168, ky - .006, kz - .03), (-.019, ky - .0075, kz - .062), (-.0172, ky - .014, kz - .088)])
+    for i in range(3): a, c = i / 3 * math.tau, .0042; q += lace([(-.0172 + math.cos(a) * c, ky + math.sin(a) * c, kz + .0015), (-.0172 + math.cos(a + 1) * .003, ky + math.sin(a + 1) * .003, kz + .006), (-.0172, ky, kz + .0095)], .0014)
+    o = join(q, "thong"); origin(o, (-.0172, ky, kz + .009))
+    # for topping up: a cardboard tube of BBs with a tin cap, lying along the barrel, and the stream that runs out of it
+    o = join([lathe([(0, .012), (0, .0152), (.0012, .0156), (.114, .0156), (.115, .0145)], -.085, 0, 0, "hull", 28), lathe([(0, .0158), (.004, .0158), (.0045, .0163), (.0105, .0163), (.012, .0135), (.0125, .006), (.024, .0042), (.024, .003)], .029, 0, 0, "steel", 28), lathe([(0, .0157), (0, .0159), (.02, .0159), (.02, .0157)], -.0, 0, 0, "brass", 28)], "tube"); origin(o, (0, 0, 0))
+    o = join([ball(((i * 7 % 5 - 2) * .00055, (i * 3 % 5 - 2) * .00055, -.004 * i), .0019, "copper", 8) for i in range(12)], "stream"); origin(o, (0, 0, 0))
+    empty("sight", (0, -.2, H - .0006)); empty("muzzle", (0, y1, Z)); empty("eject", (0, y1, Z)); empty("fore", (0, P(985, 0)[0], fz - .008)); empty("knob", (0, *P(520, 240))); empty("port", (-.0105, d, Z + .003)); export("bb.glb")
+
 # ---------------------------------------------------------------- bodies out of capsules, fused by voxel remesh
 def blob(parts, mat, voxel, smooth=6, tris=4000, name="blob"):
     bm = bmesh.new()
@@ -651,5 +692,5 @@ def parts():
 def gear(): reset(); knives(); grenades(); parts(); export("gear.glb")
 
 only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, sharps, r870, deagle, hands, soldier, gear):
+for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, sharps, r870, deagle, bb, hands, soldier, gear):
     if not only or f.__name__ in only: f(); print("OK", f.__name__)

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { AHEAD, LEAN, MOUNT, fit, loadGear, loadGun, loadHands, type GunModel } from "./models";
 import { picture, type Fitted, type Knife, type NadeId, type Rifle, type Slot } from "./config";
 import type { Player } from "./player";
-import { SEAT, SHELLS } from "./reload";
+import { POUR, SEAT, SHELLS } from "./reload";
 import { shared } from "../engine/lighting";
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -106,7 +106,7 @@ export class ViewModel {
     this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion); this.root.visible = !hidden;
     this.cam.aspect = cam.aspect; this.lens += ((picture(r) ? 50 : 44) - this.lens) * (1 - Math.exp(-14 * dt)); this.cam.fov = THREE.MathUtils.lerp(58, this.lens, ads); this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
     const k = 1 - Math.exp(-10 * dt); this.sprint += ((sprinting && act.kind === "idle" ? 1 : 0) - this.sprint) * k; this.slide += ((p.move.at === "slide" ? 1 : 0) - this.slide) * k;
-    const s = this.sprint * (1 - ads), b = p.gait, amp = p.bobAmp * (1 - ads * 0.86), pistol = !!r.handgun, pump = r.action === "pump";
+    const s = this.sprint * (1 - ads), b = p.gait, amp = p.bobAmp * (1 - ads * 0.86), pistol = !!r.handgun, pump = r.action === "pump", toy = r.action === "lever";
     // the gun has weight: speeding up, stopping and dodging all leave it a moment behind
     const dv = v().subVectors(p.vel, this.lastVel); this.lastVel.copy(p.vel); dv.applyQuaternion(cam.quaternion.clone().invert()); if (dv.lengthSq() < 400) this.pos.push(v(THREE.MathUtils.clamp(-dv.x * 0.1, -0.5, 0.5), 0, THREE.MathUtils.clamp(-dv.z * 0.07, -0.4, 0.4)).multiplyScalar(1 - ads * 0.85));
     this.raise += ((this.pinned ? 1 : 0) - this.raise) * (1 - Math.exp(-13 * dt)); this.tossed += dt;
@@ -122,9 +122,11 @@ export class ViewModel {
     // a reload cut short lets go of the pose over a few frames instead of snapping out of it
     const left = act.kind === "draw" ? 0 : Math.exp(-15 * dt), T = this.tuck; T.pose *= left; T.mag *= left; T.hand *= left; let reload = T.pose;
     if (act.kind === "reload") reload = T.pose = seg(act.t, 0, 0.12) * (1 - seg(act.t, 0.86, 1));
-    if (reload > 0.001) { const at = act.kind === "reload" ? (T.t = act.t) : T.t; target.add(v(-0.03, (pump ? 0.075 : 0.02) - 0.03 * Math.sin(at * 9) * reload, pump ? -0.05 : 0.03).multiplyScalar(reload)); rot.add(v(0.22, 0.24, pump ? -0.75 : -0.36).multiplyScalar(reload)); }
+    if (reload > 0.001 && toy) { target.add(v(-0.05, -0.1, -0.02).multiplyScalar(reload)); rot.add(v(0.62, 0.5, -0.3).multiplyScalar(reload)); }
+    else if (reload > 0.001) { const at = act.kind === "reload" ? (T.t = act.t) : T.t; target.add(v(-0.03, (pump ? 0.075 : 0.02) - 0.03 * Math.sin(at * 9) * reload, pump ? -0.05 : 0.03).multiplyScalar(reload)); rot.add(v(0.22, 0.24, pump ? -0.75 : -0.36).multiplyScalar(reload)); }
     if (act.kind === "bolt" && r.action === "bolt") { const w = seg(act.t, 0, 0.2) * (1 - seg(act.t, 0.75, 1)); rot.add(v(0.05, 0.1, 0.2).multiplyScalar(w)); target.add(v(-0.035, 0.05, 0.018 * Math.sin(act.t * Math.PI * 2)).multiplyScalar(w)); }
     if (act.kind === "bolt" && pump) { const w = seg(act.t, 0.05, 0.35) * (1 - seg(act.t, 0.6, 0.95)); rot.add(v(0.07, 0.05, 0.12).multiplyScalar(w)); target.add(v(-0.01, -0.012, 0.03 * Math.sin(act.t * Math.PI * 2)).multiplyScalar(w)); }
+    if (act.kind === "bolt" && toy) { const w = seg(act.t, 0, 0.3) * (1 - seg(act.t, 0.55, 1)); rot.add(v(0.08, 0.05, -0.22).multiplyScalar(w * (1 - ads * 0.75))); target.add(v(-0.01, 0.045, 0.01).multiplyScalar(w * (1 - ads * 0.75))); }
     if (act.kind === "draw") { const w = 1 - seg(act.t, 0, 1); target.y -= 0.26 * w; rot.x -= 0.9 * w; rot.z += 0.4 * w; }
     const lag = this.lag.step(dt, v(THREE.MathUtils.clamp(-look.y * 0.0022, -0.07, 0.07), THREE.MathUtils.clamp(-look.x * 0.0022, -0.09, 0.09), 0).multiplyScalar(1 - ads * 0.8));
     const kp = this.pos.step(dt, v()), kr = this.rot.step(dt, v());
@@ -153,6 +155,7 @@ export class ViewModel {
     h.left.position.copy(fore).lerp(magHold, leftOnMag); h.left.rotation.set(0.25 * leftOnMag, 0, 0.35 * leftOnMag + (pistol ? 0.5 : 0));
     const hook = p.move.at === "hook" ? 1 : 0; if (hook) { h.left.position.lerp(v(-0.24, 0.05, -0.3), 0.8); h.left.rotation.set(1, 0.2, 0.3); }
     if (g.breech) this.load(g, h, act);
+    if (g.toy) this.play(dt, g, h, act, reload, dv);
     if (g.laser) this.beam.scale.z = 30 * (1 - ads * 0.9);
     this.finish(cam, h, p, g);
   }
@@ -171,6 +174,20 @@ export class ViewModel {
     const chamber = g.root.getObjectByName("breech")!.position, away = seg(t, 0.04, 0.16) * (1 - seg(t, 0.2, 0.34)), at = seg(t, 0.08, 0.2) * (1 - seg(t, 0.5, 0.64)), push = seg(t, 0.36, SEAT);
     const back = chamber.clone().add(v(-0.004, 0.012, 0.085).multiplyScalar(1 - push)).add(v(-0.1, -0.24, 0.1).multiplyScalar(away)); round.visible = t > 0.16 && open > 0.3; round.position.copy(back); round.rotation.set(-0.16 * (1 - push), 0, 0);
     h.left.position.lerp(back.add(v(-0.03, 0.0, 0.03)), at); h.left.rotation.set(0.5 * at, 0.2 * at, -0.7 * at);
+  }
+
+  private swing = new Spring(90, 2.2);
+  /** Working a BB gun. The right hand throws the lever, the thong swings from its ring, and an empty one is topped up out of a cardboard tube held over the little door. */
+  private play(dt: number, g: GunModel, h: NonNullable<ViewModel["hands"]>, act: GunAct, pose: number, dv: THREE.Vector3) {
+    const { lever, thong, tube, stream, port } = g.toy!, open = act.kind === "bolt" ? seg(act.t, 0.02, 0.36) * (1 - seg(act.t, 0.48, 0.86)) : 0, inv = this.holder.quaternion.clone().premultiply(this.root.quaternion).invert(), down = v(0, -1, 0).applyQuaternion(inv);
+    lever.rotation.x = open * 0.95; const tail = v(0, -0.045, 0.075); h.right.position.add(tail.clone().sub(lever.position).applyAxisAngle(v(1, 0, 0), lever.rotation.x).add(lever.position).sub(tail)); h.right.rotation.x += 0.6 * open;
+    if (dv.lengthSq() < 400) this.swing.push(v(-dv.x * 0.6, 0, -dv.z * 0.6)); this.swing.push(v(0, 0, open * dt * 30)); thong.quaternion.setFromUnitVectors(v(0, -1, 0), down.clone().add(this.swing.step(dt, v()).clone().clampLength(0, 0.9)).normalize());
+    const held = act.kind === "reload" ? seg(act.t, 0.03, POUR[0]) * (1 - seg(act.t, POUR[1], 0.97)) : pose; tube.visible = held > 0.05; stream.visible = act.kind === "reload" && act.t > POUR[0] && act.t < POUR[1]; if (!tube.visible) return;
+    // the spout sits a little above the door, and the tube slopes up and away from it
+    const mouth = port.position.clone().addScaledVector(down, -0.05), slope = v(0.72, -0.5, -0.48).applyQuaternion(inv.multiply(this.root.quaternion)).normalize(), spout = 0.053, away = v(-0.16, -0.26, 0.12).multiplyScalar(1 - held), wag = Math.sin(shared.uTime.value * 23) * 0.0016 * held;
+    tube.quaternion.setFromUnitVectors(v(0, 0, -1), slope); tube.position.copy(mouth).addScaledVector(slope, -spout + wag).add(away);
+    stream.position.copy(mouth).addScaledVector(down, (shared.uTime.value * 0.7) % 0.004); stream.quaternion.setFromUnitVectors(v(0, -1, 0), down);
+    h.left.position.lerp(tube.position.clone().add(v(0, -0.008, 0.05).applyQuaternion(tube.quaternion)), held); h.left.quaternion.slerp(tube.quaternion, held);
   }
 
   /** A fist round the handle, and three cuts that follow on from each other. */

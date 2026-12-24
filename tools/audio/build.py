@@ -231,4 +231,14 @@ dry = mix(1.9, (a * decay(len(a), .3), 0, .8), (b * decay(len(b), .42), .012, .7
 out("lever_open", wet(mix(.34, (pk(S(ar, 1.19, .1)), 0, .45), (pitch(pk(sc[:int(.21 * SR)]), .82), .03, .9), (sub(150, 70, .08, .025), .12, .5)), room, .12), -16)
 out("round_in", wet(mix(.3, (pk(sb), 0, .75), (pk(bell(2350, .12, .03)), .015, .16), (pitch(pk(cl), .8), .05, .55)), room, .1), -18)
 out("lever_close", wet(mix(.5, (pitch(pk(sc[int(.19 * SR):]), .84), 0, 1), (sub(170, 60, .09, .03), .07, .55), (pk(S(ar, 1.19, .1)), .19, .5), (pk(S(ar, 1.26, .12)), .235, .4)), room, .12), -14.5)
+# the BB gun: a spring lets go, a puff of air, and six hundred copper balls shift about in a tin barrel. A ball is a spent case landing, pitched up until it's the size of a peppercorn.
+bbs = [pk(flt(pitch(S(br, t, .16), k), 2600))[:int(.05 * SR)] * decay(int(.05 * SR), .011) for t in (.05, 2.32, 4.08, 7.61, 9.93) for k in (2.1, 2.6, 3.1)]; dice = np.random.default_rng(650)
+def rattle(n, L, late): return mix(L + .06, *[(bbs[dice.integers(len(bbs))] * np.array([dice.uniform(.6, 1), dice.uniform(.6, 1)]), at, .5 * dice.uniform(.3, 1) * np.exp(-at / late)) for at in dice.uniform(0, L, n)])
+puff = noise(.12, 350, 3800) * decay(int(.12 * SR), .018); spring = bell(410, .3, .045, ((1, 1), (2.32, .6), (4.25, .35), (6.6, .15)))
+out("shot_bb", wet(mix(.5, (pk(puff), 0, .75), (spring, .004, .16), (sub(190, 85, .07, .022), 0, .5), (pitch(pk(sc[:int(.12 * SR)]), 1.7), .006, .12), (pk(rattle(16, .28, .12)), .03, .3)), room, .12), -18.5, 80)
+out("bb_open", wet(mix(.34, (pitch(pk(sc[:int(.21 * SR)]), 1.35), 0, .8), (pk(S(ar, 1.19, .1)), .03, .3), (pk(rattle(14, .2, .1)), .05, .3)), room, .1), -19.5, 80)
+out("bb_close", wet(mix(.34, (pitch(pk(sc[int(.19 * SR):]), 1.4), 0, .9), (sub(260, 120, .05, .016), .05, .3), (pk(rattle(12, .2, .08)), .07, .3)), room, .1), -18, 80)
+for i in range(3): out(f"bb_pour{i + 1}", wet(mix(.42, (pk(rattle(70, .34, 9)), 0, .8), (flt(noise(.36, 1800, 6000), 1800) * np.sin(np.linspace(0, np.pi, int(.36 * SR)))[:, None] * .04, 0, 1)), room, .15), -25, 80, i=.02, o=.1)
+for i, (n, k, hz) in enumerate((("02", 2.3, 5300), ("05", 2.6, 6100), ("06", 2.45, 4700))): out(f"hit_bb{i + 1}", wet(mix(.3, (flt(pitch(pk(load(f"{BFH}bfh1_metal_hit_{n}.ogg"))[:int(.4 * SR)], k), 2200)[:int(.12 * SR)] * decay(int(.12 * SR), .025), 0, .5), (bell(hz, .25, .035, ((1, 1), (1.62, .5), (2.4, .25))), 0, .35), (pk(noise(.003, 2500, 14000)), 0, .3)), STREET, .06)[:int(.8 * SR)], -21, 80, o=.3)
+out("hit_bb_soft", mix(.12, (flt(pk(sand[1]), 200, 1500)[:int(.09 * SR)] * decay(int(.09 * SR), .02), 0, .9)), -31, 64)
 json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]

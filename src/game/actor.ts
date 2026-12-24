@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Zone } from "./rig";
 
 export interface Hit { zone: Zone; point: THREE.Vector3; dir: THREE.Vector3; damage: number; from: Actor; weapon: string; distance: number; tags: ShotTags }
-export interface ShotTags { scoped: boolean; sinceScoped: number; airborne: boolean; sliding: boolean; walls: number; smoke: boolean; bodies: number; /** how it was done, when it wasn't a bullet */ by?: "knife" | "backstab" | "blast" | "cooked" }
+export interface ShotTags { scoped: boolean; sinceScoped: number; airborne: boolean; sliding: boolean; walls: number; smoke: boolean; bodies: number; /** walls it came back off, for a round that does */ bounces?: number; /** it went in at the eye */ eye?: boolean; /** how it was done, when it wasn't a bullet */ by?: "knife" | "backstab" | "blast" | "cooked" }
 export const noTags = (): ShotTags => ({ scoped: true, sinceScoped: 9, airborne: false, sliding: false, walls: 0, smoke: false, bodies: 0 });
 
 /** Anyone who can shoot or be shot. */
@@ -13,7 +13,7 @@ export interface Actor {
   head(out: THREE.Vector3): THREE.Vector3;
   chest(out: THREE.Vector3): THREE.Vector3;
   /** first body part a segment crosses, or null */
-  trace(a: THREE.Vector3, b: THREE.Vector3, slack: number): { zone: Zone; t: number; point: THREE.Vector3 } | null;
+  trace(a: THREE.Vector3, b: THREE.Vector3, slack: number): { zone: Zone; t: number; point: THREE.Vector3; /** it is a head, and right in the eye */ eye?: boolean } | null;
   hurt(h: Hit): boolean;
 }
 

@@ -25,11 +25,12 @@ export class Score {
     this.kills++; this.run++; this.best = Math.max(this.best, this.run); this.longest = Math.max(this.longest, k.distance); this.bestMulti = Math.max(this.bestMulti, this.chain);
     const g = (this.guns[k.weapon] ??= { kills: 0, heads: 0 }); g.kills++; if (k.zone === "head") g.heads++; if (this.chain === 3) this.triples++; if (k.tags.walls > 0) this.walls++;
     const a: Award[] = [], t = k.tags, add = (text: string, points: number, big = false) => a.push({ text, points, big });
-    if (k.zone === "head") { this.heads++; add("Headshot", 150, true); } else if (t.by === "backstab") add("Backstab", 175, true); else if (t.by === "knife") add("Knifed", 150, true); else if (t.by) add("Blown up", 100); else add("Kill", 100);
+    if (k.zone === "head") { this.heads++; if (t.eye) add("Shot your eye out", 250, true); else add("Headshot", 150, true); } else if (t.by === "backstab") add("Backstab", 175, true); else if (t.by === "knife") add("Knifed", 150, true); else if (t.by) add("Blown up", 100); else add("Kill", 100);
     if (t.by === "cooked") add("Well cooked", 50);
     if (t.bodies > 0) add(t.bodies > 1 ? `Collateral ×${t.bodies + 1}` : "Collateral", 150);
     if (t.by) { /* no scope to speak of */ } else if (!t.scoped) add("No scope", 100); else if (t.sinceScoped < 0.28) add("Quickscope", 50);
     if (t.walls > 0) add("Through the wall", 75);
+    if (t.bounces) add("Ricochet", 100);
     if (t.smoke) add("Through smoke", 75);
     if (t.airborne) add("Mid-air", 75); else if (t.sliding) add("Sliding", 50);
     if (k.distance > 45) add(`${Math.round(k.distance)} m`, Math.round(k.distance));

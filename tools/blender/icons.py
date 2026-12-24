@@ -4,10 +4,10 @@ import bpy, math, os, subprocess, sys
 from mathutils import Quaternion, Vector
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."); OUT = os.path.join(ROOT, "public", "ui"); os.makedirs(OUT, exist_ok=True)
-COL = {"paint": (.09, .1, .09), "wood": (.2, .07, .025), "black": (.035, .036, .04), "steel": (.42, .43, .46), "nickel": (.5, .51, .53), "rubber": (.02, .02, .02), "glass": (.02, .06, .14), "accent": (.85, .28, .05), "brass": (.75, .48, .14), "lens": (.2, .5, .6), "hull": (.4, .03, .02)}
-DYE = {"awp": (.075, .085, .045), "scout": (.15, .165, .18), "barrett": (.24, .185, .11), "frag": (.09, .12, .035), "kabar": (.18, .055, .02), "kukri": (.09, .025, .01), "ak47": (.3, .125, .035), "m16": (.045, .047, .052), "ppsh": (.25, .1, .035), "r870": (.21, .075, .028), "sharps": (.22, .085, .03)}
+COL = {"paint": (.09, .1, .09), "wood": (.2, .07, .025), "black": (.035, .036, .04), "steel": (.42, .43, .46), "nickel": (.5, .51, .53), "rubber": (.02, .02, .02), "glass": (.02, .06, .14), "accent": (.85, .28, .05), "brass": (.75, .48, .14), "lens": (.2, .5, .6), "hull": (.4, .03, .02), "blued": (.05, .06, .085), "leather": (.3, .12, .045), "copper": (.72, .27, .1)}
+DYE = {"awp": (.075, .085, .045), "scout": (.15, .165, .18), "barrett": (.24, .185, .11), "frag": (.09, .12, .035), "kabar": (.18, .055, .02), "kukri": (.09, .025, .01), "ak47": (.3, .125, .035), "m16": (.045, .047, .052), "ppsh": (.25, .1, .035), "r870": (.21, .075, .028), "sharps": (.22, .085, .03), "bb": (.24, .085, .03)}
 RIFLES = {"intervention": "intervention", "awp": "awp", "scout": "scout", "mosin": "bolt_action_rifle_7_62", "dragunov": "dragunov", "barrett": "barrett", "ak47": "ak47", "m16": "m16", "ppsh": "ppsh", "sharps": "sharps"}
-SIDEARMS = {"pistol": "service_pistol", "r870": "r870", "deagle": "deagle"}
+SIDEARMS = {"pistol": "service_pistol", "r870": "r870", "deagle": "deagle", "bb": "bb"}
 GEAR = ["kabar", "karambit", "kukri", "frag", "impact", "stun", "suppressor", "brake", "reddot", "acog", "longscope", "sidedot", "sideacog", "bipod", "foregrip", "laser", "mosin_mag", "mosin_clip"]
 SIDE, THREEQ = Vector((-6, -.5, .9)), Vector((-5, -3.4, 2))
 
@@ -19,7 +19,7 @@ def scene(file, dye):
         k = m.name.split(".")[0]
         if k not in COL: continue
         b = m.node_tree.nodes["Principled BSDF"].inputs; b["Base Color"].default_value = (*(dye if dye and k in ("paint", "wood") else COL[k]), 1)
-        b["Roughness"].default_value = {"steel": .3, "nickel": .3, "brass": .28, "glass": .08, "rubber": .8}.get(k, .45); b["Metallic"].default_value = 1 if k in ("steel", "nickel", "brass") else 0
+        b["Roughness"].default_value = {"steel": .3, "nickel": .3, "brass": .28, "glass": .08, "rubber": .8, "copper": .3, "leather": .75}.get(k, .45); b["Metallic"].default_value = 1 if k in ("steel", "nickel", "brass", "copper") else .6 if k == "blued" else 0
         if k == "lens": b["Alpha"].default_value = .25; m.surface_render_method = "BLENDED"
     w = bpy.data.worlds.new("w"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.5, .55, .62, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .3; sc.world = w
     for at, size, e, c in (((-3, -1, 4), 3, 210, (1, .93, .82)), ((-3.5, 3.5, .6), 1.5, 120, (.72, .85, 1)), ((3, 1, 2.5), 2, 200, (1, .8, .6))):
@@ -60,7 +60,7 @@ for rid, file in RIFLES.items():
 for n, file in SIDEARMS.items():
     if n not in only: continue
     sc, cam = scene(file, DYE.get(n)); scan = file.startswith("service")
-    shoot(sc, cam, [o for o in bpy.data.objects if o.type == "MESH" and (not scan or o.name.endswith("_a"))], n, turned(SIDE) if scan else SIDE, 640, 200)
+    shoot(sc, cam, [o for o in bpy.data.objects if o.type == "MESH" and o.name not in ("tube", "stream") and (not scan or o.name.endswith("_a"))], n, turned(SIDE) if scan else SIDE, 640, 200)
 for n in GEAR:
     if n not in only: continue
     sc, cam = scene("gear", DYE.get(n)); o = bpy.data.objects[n]; o.location = (0, 0, 0); objs = [o]

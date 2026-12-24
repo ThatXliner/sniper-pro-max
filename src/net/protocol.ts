@@ -59,7 +59,7 @@ export type Up =
   | { t: "hold"; held: Held };
 
 /** The most one hit from each weapon can take, by the name it goes by in the feed. */
-export const MOST: Record<string, number> = Object.fromEntries([...[...RIFLES, ...SIDEARMS].map((r) => [r.name, r.damage.head * (r.pellets?.count ?? 1)]), ...KNIVES.map((k) => [k.name, k.back]), ...Object.values(NADES).map((n) => [n.name, n.damage])]);
+export const MOST: Record<string, number> = Object.fromEntries([...[...RIFLES, ...SIDEARMS].map((r) => [r.name, r.bead?.eye ?? r.damage.head * (r.pellets?.count ?? 1)]), ...KNIVES.map((k) => [k.name, k.back]), ...Object.values(NADES).map((n) => [n.name, n.damage])]);
 
 export const cleanName = (s: unknown) => (typeof s === "string" ? s : "").replace(/[^\p{L}\p{N} _.\-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 16);
 /** An account's name, or null if it won't do. Two that differ only in capitals are the same. */

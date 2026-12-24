@@ -26,7 +26,7 @@ CC0 sound libraries:
 [Poly Haven](https://polyhaven.com), CC0. The full list is in `tools/fetch-assets.ts`.
 
 ## Made for this game
-The Intervention, AWP, Scout, Dragunov, Barrett, Sharps, Remington 870 and Desert Eagle, the knives, grenades and attachments, gloves and soldiers (`tools/blender/models.py`), the maps, the sawn marble (`tools/marble.ts`), and the sound mixes (`tools/audio/build.py`).
+The Intervention, AWP, Scout, Dragunov, Barrett, Sharps, Remington 870, Desert Eagle and BB gun, the knives, grenades and attachments, gloves and soldiers (`tools/blender/models.py`), the maps, the sawn marble (`tools/marble.ts`), and the sound mixes (`tools/audio/build.py`).
 
 ## Type
 Archivo by Omnibus-Type, SIL Open Font License 1.1.

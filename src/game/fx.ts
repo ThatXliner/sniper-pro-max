@@ -83,8 +83,23 @@ export class Fx {
     const sparks = kind === "metal" ? 14 : kind === "stone" || kind === "tile" ? 4 : 0;
     for (let i = 0; i < sparks; i++) this.emit({ pos: p, vel: this.rv(3).addScaledVector(n, 3 + Math.random() * 6), color: 0xffb45e, life: 0.16 + Math.random() * 0.25, size: 0.014, glow: 9, drag: 1.5, grav: 12, stretch: 0.028 });
     if (kind !== "cloth" && kind !== "metal") for (let i = 0; i < 3 * power; i++) this.bit(2, p, this.rv(1.4).addScaledVector(n, 2 + Math.random() * 3), new THREE.Vector3().setScalar(0.014 + Math.random() * 0.03), 2.5);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * 6));
-    if (kind !== "cloth") { this.holes.setMatrixAt(this.hi, m.compose(p.clone().addScaledVector(n, 0.006), q, new THREE.Vector3().setScalar(0.14 + 0.1 * power))); this.holes.instanceMatrix.needsUpdate = true; this.hi = (this.hi + 1) % HOLES; }
+    if (kind !== "cloth") this.hole(p, n, 0.14 + 0.1 * power);
+  }
+  private hole(p: THREE.Vector3, n: THREE.Vector3, size: number) {
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * 6));
+    this.holes.setMatrixAt(this.hi, new THREE.Matrix4().compose(p.clone().addScaledVector(n, 0.006), q, new THREE.Vector3().setScalar(size))); this.holes.instanceMatrix.needsUpdate = true; this.hi = (this.hi + 1) % HOLES;
+  }
+  /** All a BB does to a wall. */
+  peck(p: THREE.Vector3, n: THREE.Vector3, kind: Impact) {
+    for (let i = 0; i < 3; i++) this.emit({ pos: p, vel: this.rv(0.3).addScaledVector(n, 0.4 + Math.random()), color: DUST[kind][i % 2]!, life: 0.25 + Math.random() * 0.3, size: 0.03, grow: 0.35, alpha: 0.5, drag: 4 });
+    if (kind !== "cloth") this.hole(p, n, 0.035);
+  }
+  /** A BB with no fight left in it, rolling off. */
+  roll(p: THREE.Vector3, v: THREE.Vector3) { this.bit(0, p, v, new THREE.Vector3(0.007, 0.007, 0.007), 4); }
+  /** A copper ball on its way from `a` to `b`. It's drawn bigger the further off it is, so you can watch it all the way. */
+  bead(a: THREE.Vector3, b: THREE.Vector3, away: number, dt: number) {
+    const size = 0.006 + away * 0.009; this.emit({ pos: b, color: 0xd8743a, life: dt * 1.6, size: size * 1.3, alpha: 1 }); this.emit({ pos: b, color: 0xffa060, life: dt * 1.6, size, glow: 8 });
+    this.trail(a, b, 0xe08a4c, 0.004, 0.16, false, 1.8);
   }
   bit(kind: 0 | 1 | 2 | 3, p: THREE.Vector3, v: THREE.Vector3, size: THREE.Vector3, life: number) { const b = this.bits[this.bi]!; this.bi = (this.bi + 1) % BITS; b.pos.copy(p); b.vel.copy(v); b.size.copy(size); b.life = life; b.kind = kind; b.tink = kind === 0 || kind === 3; b.q.random(); this.rv(14, b.w); }
 

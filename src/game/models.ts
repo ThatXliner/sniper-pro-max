@@ -18,6 +18,9 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number,
     case "steel": return std(0x8d9096, 0.34, 0.95, grain(7, 0.45));
     case "nickel": return std(paint, 0.3, 0.45, grain(7, 0.3));
     case "brass": return std(0xd9a441, 0.3, 1);
+    case "blued": return std(0x272b34, 0.36, 0.75, grain(6, 0.35));
+    case "leather": return std(0x8a5a33, 0.85, 0, grain(20, 0.5));
+    case "copper": return std(0xc8743a, 0.32, 1);
     case "hull": return std(0xa3271b, 0.45);
     case "rubber": return std(0x101112, 0.86);
     case "glass": { const m = std(0x0a1420, 0.04, 0.2); m.emissive.set(0x0b1d33); m.emissiveIntensity = 0.5; return m; }
@@ -58,6 +61,8 @@ export interface GunModel {
   side?: THREE.Vector3 | null;
   /** the parts of a gun you load one round at a time */
   breech?: Record<"lever" | "block" | "hammer" | "round", THREE.Object3D> | null;
+  /** the parts of a BB gun, and the little door the BBs go in by. The tube they come in and the stream of them stay out of sight until you pour */
+  toy?: Record<"lever" | "thong" | "tube" | "stream" | "port", THREE.Object3D> | null;
   mats: Mats; kind: LitKind;
   /** marker positions in gun space */
   at: { muzzle: THREE.Vector3; sight: THREE.Vector3; fore: THREE.Vector3; eject: THREE.Vector3; knob: THREE.Vector3 };
@@ -73,7 +78,8 @@ export async function loadGun(file: string, paint: number, kind: LitKind = "view
   const mats = dress(root, kind, paint);
   const v = (n: string) => root.getObjectByName(n)?.position.clone() ?? new THREE.Vector3();
   const [lever, block, hammer, round] = ["lever", "block", "hammer", "round"].map((n) => root.getObjectByName(n)); if (round) round.visible = false;
-  return { root, breech: lever && block && hammer && round ? { lever, block, hammer, round } : null, bolt: root.getObjectByName("bolt") ?? null, mag: root.getObjectByName("mag") ?? null, scope: root.getObjectByName("scope") ?? null, mats, kind, at: { muzzle: v("muzzle"), sight: v("sight"), fore: v("fore"), eject: v("eject"), knob: v("knob") } };
+  const [thong, tube, stream, port] = ["thong", "tube", "stream", "port"].map((n) => root.getObjectByName(n)), toy = lever && thong && tube && stream && port ? { lever, thong, tube, stream, port } : null; if (toy) toy.tube.visible = toy.stream.visible = false;
+  return { root, breech: lever && block && hammer && round ? { lever, block, hammer, round } : null, toy, bolt: root.getObjectByName("bolt") ?? null, mag: root.getObjectByName("mag") ?? null, scope: root.getObjectByName("scope") ?? null, mats, kind, at: { muzzle: v("muzzle"), sight: v("sight"), fore: v("fore"), eject: v("eject"), knob: v("knob") } };
 }
 
 /** Scanned guns come out of the library facing +X with their own textures; turn them to -Z and split the moving parts. */

@@ -2,6 +2,8 @@
 export const OUT = 0.16, SEAT = 0.46, READY = 0.84;
 /** A shotgun is fed by hand instead: when each shell goes in. */
 export const SHELLS = [0.16, 0.31, SEAT];
+/** BBs are poured in: when the first ones run and when the last do. */
+export const POUR = [0.14, 0.86] as const;
 /** An empty gun starts loading this many seconds before it could have fired again. */
 export const EARLY = 0.05;
 /** Whether a trigger pull stops a reload and fires. `warm` means a round was left in the chamber when it started.
