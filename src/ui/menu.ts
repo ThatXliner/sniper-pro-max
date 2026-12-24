@@ -30,6 +30,7 @@ const CREDITS = `
 <p>Most other gunshots are real recordings from the Free Firearm Sound Library (CC0). Foley from OpenGameArt and Freesound contributors (CC0): Kenney, Fantozzi, Wdomino, Eipeiknip, Shamewap, qubodup, FxKid2, SypherZent, minituffy, Harrisando and others.</p>
 <p>Hit marker, kill and headshot sounds from Phantom Forces by StyLiS Studios.</p>
 <p>Scanned surfaces, props, skies, the Mosin-Nagant and the Walther P38 are from Poly Haven (CC0). The other rifles, the knives, the grenades, the attachments, the gloves and the soldiers were modelled for this game.</p>
+<p>People run the way real ones were recorded: walking and running from the <a href="https://accad.osu.edu/research/motion-lab/mocap-system-and-data" target="_blank" rel="noopener">Open Motion Project</a> by ACCAD, The Ohio State University, under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, going sideways from <a href="https://www.ianxmason.com/100style/" target="_blank" rel="noopener">The 100STYLE Dataset</a> by Ian Mason under CC BY 4.0, and sprinting from Quaternius (CC0). All of it is adapted.</p>
 <p>Built with three.js and three-mesh-bvh. Type is Archivo.</p>`;
 
 export class Menu {

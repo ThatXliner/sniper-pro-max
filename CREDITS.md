@@ -32,6 +32,13 @@ The firework's burst is cut and mixed from:
 - [Fireworks, Crackle, A](https://freesound.org/people/InspectorJ/sounds/328864/) by InspectorJ, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - [Fireworks Rocket](https://freesound.org/people/qubodup/sounds/238955/) by Iwan Gabovitch (qubodup), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 
+## How bodies move
+The strides are recordings of real people, retimed, evened out and cut down to the few numbers a body needs (`tools/motion.ts`):
+
+- Walking, running and running backwards: Male 1 from the [Open Motion Project](https://accad.osu.edu/research/motion-lab/mocap-system-and-data) by ACCAD, The Ohio State University, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Going sideways: [The 100STYLE Dataset](https://www.ianxmason.com/100style/) by Ian Mason, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Sprinting: [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) by Quaternius, CC0
+
 ## Textures, props, skies, and the bolt-action rifle and pistol scans
 [Poly Haven](https://polyhaven.com), CC0. The full list is in `tools/fetch-assets.ts`.
 
