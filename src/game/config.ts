@@ -178,8 +178,8 @@ export const TUNE_RANGE: { key: keyof Tune; label: string; min: number; max: num
 export const PAINTS = [0x5d6b52, 0x3f6f73, 0x77716a, 0x8b6a3f, 0x2b2d31, 0xd8d2c4, 0xa33b32, 0xd98a2b, 0x4a5a94, 0xc77fa0];
 
 /** A character's power. Characters are in characters.ts. */
-export type Tool = "grapple" | "blink" | "wall" | "pulse" | "rush" | "updraft" | "none";
-const TOOLS: readonly Tool[] = ["grapple", "blink", "wall", "pulse", "rush", "updraft", "none"];
+export type Tool = "grapple" | "blink" | "wall" | "pulse" | "updraft" | "none";
+const TOOLS: readonly Tool[] = ["grapple", "blink", "wall", "pulse", "updraft", "none"];
 /** What a power was called before, so whoever picked it still has its character. */
 const RETOOLED: Record<string, Tool> = { shift: "wall" };
 /** A power by whatever name it was saved or filmed under. */
