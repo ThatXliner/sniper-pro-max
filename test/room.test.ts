@@ -35,6 +35,11 @@ describe("a live room", () => {
     shoot(room, a.g, b.g); shoot(room, a.g, b.g); expect(b.g.alive).toBe(false); expect(a.g.kills).toBe(1); expect(room.score[a.g.team]).toBe(1); expect(a.last("kill")).toMatchObject({ k: a.g.id, v: b.g.id, gun: rifle.name, head: true });
     const friend = room.squad.bots.find((x) => x.team === a.g.team)!, was = friend.hp; shoot(room, a.g, friend); expect(friend.hp).toBe(was);
   });
+  test("health waits four seconds after a hit, then takes four more to fill up", () => {
+    const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), wait = (s: number) => { for (let i = 0; i < s * TICKS; i++) { b.g.heard = Infinity; room.tick(1 / TICKS); } }; far(room, a.g); far(room, b.g);
+    shoot(room, a.g, b.g, { damage: 90 }); const left = b.g.hp; expect(left).toBeLessThan(20); expect(left).toBeGreaterThan(0);
+    wait(3.8); expect(b.g.hp).toBe(left); wait(2.2); expect(b.g.hp).toBeGreaterThan(left + 40); expect(b.g.hp).toBeLessThan(100); wait(2.4); expect(b.g.hp).toBe(100);
+  });
   test("others are told somebody is on their way through the dark, but not where to, and not once they're dead", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), fade = readUp(JSON.stringify({ t: "fade", to: [1, 2, 3] }))!; far(room, a.g); far(room, b.g); room.hear(a.g, fade); expect(b.last("fade")).toEqual({ t: "fade", id: a.g.id }); expect(a.last("fade")).toBeUndefined();
     shoot(room, a.g, b.g); room.hear(b.g, fade); expect(a.last("fade")).toBeUndefined();
