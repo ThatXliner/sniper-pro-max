@@ -3,7 +3,8 @@ film.pilot = (p, W, io, { seed = 1, yaw = 0, game: g = null, aim = 15 } = {}) =>
   const { V, rand } = film.kit, r = rand(seed), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), D = 1 / 60, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const ride = 0.06 + r() * 0.16, glide = 0.48 + r() * 0.24, sway = 0.25 + r() * 0.35, brave = r();
   const look = { yaw, pitch: 0, vy: 0, vp: 0 }, S = { go: yaw, side: 0, hop: -9, jumpAt: -9, tuck: false, doubled: false, ran: 0, picked: 0, foe: null, since: 0, shot: -9, fired: 0, let: 0, tries: 0 }; let t = 0, was = "ground"; const been = [];
-  const ray = (a, d, y = 0.9) => { const h = W.cast(p.pos.clone().setY(p.pos.y + y), new V(-Math.sin(a), 0, -Math.cos(a)), d); return h ? h.distance : d; };
+  // the edge of the map is a wall nobody can see, and it counts as one
+  const ray = (a, d, y = 0.9) => { const h = W.cast(p.pos.clone().setY(p.pos.y + y), new V(-Math.sin(a), 0, -Math.cos(a)), d, 0, true); return h ? h.distance : d; };
   const floor = (a = 0, ahead = 0) => { const q = p.pos.clone().setY(p.pos.y + 0.5); q.x -= Math.sin(a) * ahead; q.z -= Math.cos(a) * ahead; const h = W.cast(q, new V(0, -1, 0), 30); return h ? h.distance - 0.5 : 30; };
   const tap = (a) => { io.press(a); S.up = [...(S.up ?? []), [t + 0.05, a]]; }, hold = (a, on) => { if (on && !io.down.has(a)) io.press(a); else if (!on && io.down.has(a)) io.release(a); };
   /** The way that stays open longest, without doubling back or crossing where it's been. */
