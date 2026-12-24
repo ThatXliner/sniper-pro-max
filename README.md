@@ -16,7 +16,7 @@ Use Chrome or another browser with WebGL 2.
 | Rifles, sidearms, attachments, knives, grenades, bot difficulty, tuning sliders | `src/game/config.ts` |
 | What you carry in a life, and when a change to it counts | `src/game/outfit.ts` copies your two guns, knife, grenade and character at each spawn |
 | How long you wait after dying | `src/game/respawn.ts` |
-| Movement feel | `src/game/player.ts`. `bun tools/hop.ts` prints the speed through a sprint, jump, slide, sprint chain |
+| Movement feel | `src/game/player.ts`. `bun tools/hop.ts` prints the speed through a sprint, jump, slide, sprint chain. `bun tools/snags.ts rooftops` lists the places where a runner gets caught on something they could step round |
 | Bot behaviour | `src/game/bots.ts` |
 | Where clever bots lean, smoke, dash and teleport to | `src/game/tactics.ts` |
 | Which guns bots pick, how they work them, how hard they hit | `src/game/arsenal.ts` |
