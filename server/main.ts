@@ -5,32 +5,34 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Collision } from "../src/engine/world";
 import { Nav } from "../src/game/nav";
-import { TICKS, cleanCode, cleanName, isDifficulty, readUp, type Down } from "../src/net/protocol";
+import { TICKS, cleanCode, cleanName, isDifficulty, isKind, readUp, type Down, type Kind } from "../src/net/protocol";
 import { MAPS, buildKit } from "../src/world/build";
 import { Room, type Ground, type Guest } from "./room";
 
 const arg = (name: string, or: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1]! : or; };
 const root = resolve(arg("root", "dist")), port = +arg("port", "8101"), hostname = arg("bind", "127.0.0.1");
 /** Enough for friends and strangers, not enough to melt the machine. */
-const ROOMS = 8, SOCKETS = 80, TALK = 150;
+const ROOMS: Record<Kind, number> = { live: 8, duel: 16 }, SOCKETS = 80, TALK = 150;
 
 const soldier = (await new GLTFLoader().parseAsync(await Bun.file(join(root, "models/soldier.glb")).arrayBuffer(), "")).scene;
 const grounds = new Map<string, Ground>(MAPS.map((def) => { const collision = new Collision(buildKit(def).soup); return [def.id, { def, collision, nav: new Nav(collision, new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max)), soldier }]; }));
 const rooms = new Map<string, Room>();
 
 /** Open games spill into another when one fills up. A private one is either there for you or full. */
-function seat(map: string, code: string, bots: string | null): Room | null {
-  const ground = grounds.get(map); if (!ground) return null;
-  for (let i = 1; i <= ROOMS; i++) {
-    const key = code === "open" ? `${map}:open:${i}` : `${map}:${code}`, room = rooms.get(key);
+function seat(kind: Kind, map: string, code: string, bots: string | null): Room | null {
+  const ground = grounds.get(map), at = `${kind}:${map}:${code}`; if (!ground) return null;
+  // somebody already there comes before an empty room
+  if (code === "open") for (const r of rooms.values()) if (r.key.startsWith(`${at}:`) && !r.full) return r;
+  for (let i = 1; i <= ROOMS[kind]; i++) {
+    const key = code === "open" ? `${at}:${i}` : at, room = rooms.get(key);
     if (room && !room.full) return room;
-    if (!room) { if (rooms.size >= ROOMS) return null; const made = new Room(key, ground, code !== "open" && isDifficulty(bots) ? bots : "normal"); rooms.set(key, made); return made; }
+    if (!room) { if ([...rooms.values()].filter((r) => r.kind === kind).length >= ROOMS[kind]) return null; const made = new Room(key, ground, code !== "open" && isDifficulty(bots) ? bots : "normal", kind); rooms.set(key, made); return made; }
     if (code !== "open") return null;
   }
   return null;
 }
 
-interface Talk { map: string; code: string; name: string; bots: string | null; room: Room | null; guest: Guest | null; said: number; since: number }
+interface Talk { kind: Kind; map: string; code: string; name: string; bots: string | null; room: Room | null; guest: Guest | null; said: number; since: number }
 const TYPES: Record<string, string> = { js: "text/javascript", glb: "model/gltf-binary", wav: "audio/wav", webm: "audio/webm", webp: "image/webp", woff2: "font/woff2", json: "application/json", css: "text/css", html: "text/html; charset=utf-8", bin: "application/octet-stream", svg: "image/svg+xml", png: "image/png" };
 /** Static files with byte ranges, which browsers need to loop and seek streamed music. */
 function file(req: Request, path: string): Response {
@@ -52,18 +54,18 @@ const server = Bun.serve<Talk>({
   port, hostname,
   fetch(req, srv) {
     const url = new URL(req.url), q = url.searchParams;
-    if (url.pathname === "/live/status") { const out: Record<string, number> = Object.fromEntries(MAPS.map((m) => [m.id, 0])); for (const r of rooms.values()) if (r.key.includes(":open:")) out[r.ground.def.id]! += r.people.length; return Response.json(out, { headers: { "Cache-Control": "no-store" } }); }
+    if (url.pathname === "/live/status") { const out: Record<string, number> = Object.fromEntries(MAPS.map((m) => [m.id, 0])), waiting: string[] = []; for (const r of rooms.values()) if (r.key.includes(":open:")) { if (r.kind === "live") out[r.ground.def.id]! += r.people.length; else if (!r.full) waiting.push(r.ground.def.id); } return Response.json({ ...out, waiting }, { headers: { "Cache-Control": "no-store" } }); }
     if (url.pathname === "/live") {
       const host = URL.parse(req.headers.get("origin") ?? "")?.host ?? ""; if (host !== req.headers.get("host") && !/^(localhost|127\.0\.0\.1)(:|$)/.test(host)) return new Response("Wrong site", { status: 403 });
       if (srv.pendingWebSockets >= SOCKETS) return new Response("Full", { status: 503 });
-      const data: Talk = { map: q.get("map") ?? "", code: cleanCode(q.get("room")) || "open", name: cleanName(q.get("name")), bots: q.get("bots"), room: null, guest: null, said: 0, since: 0 };
+      const kind = q.get("kind"), data: Talk = { kind: isKind(kind) ? kind : "live", map: q.get("map") ?? "", code: cleanCode(q.get("room")) || "open", name: cleanName(q.get("name")), bots: q.get("bots"), room: null, guest: null, said: 0, since: 0 };
       return srv.upgrade(req, { data }) ? undefined : new Response("Expected a WebSocket", { status: 426 });
     }
     return req.method === "GET" || req.method === "HEAD" ? file(req, url.pathname) : new Response("No", { status: 405 });
   },
   websocket: {
     maxPayloadLength: 2048, idleTimeout: 60, perMessageDeflate: true, backpressureLimit: 1 << 20, closeOnBackpressureLimit: true,
-    open(ws) { const d = ws.data, send = (m: Down) => void ws.send(JSON.stringify(m), true); d.room = seat(d.map, d.code, d.bots); if (!d.room) { send({ t: "full" }); ws.close(); return; } d.guest = d.room.join(d.name, send); },
+    open(ws) { const d = ws.data, send = (m: Down) => void ws.send(JSON.stringify(m), true); d.room = seat(d.kind, d.map, d.code, d.bots); if (!d.room) { send({ t: "full" }); ws.close(); return; } d.guest = d.room.join(d.name, send); },
     message(ws, raw) {
       const d = ws.data, now = performance.now(); if (now - d.since > 1000) { d.since = now; d.said = 0; } if (++d.said > TALK) { ws.close(1008, "Too much"); return; }
       const m = typeof raw === "string" ? readUp(raw) : null; if (m && d.room && d.guest) d.room.hear(d.guest, m);

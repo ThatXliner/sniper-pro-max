@@ -131,7 +131,9 @@ export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: st
   sweaty: { name: "Sweaty", react: 0.14, aim: 1.25, settle: 0.4, bullet: 240, damage: 19, assist: 0, peek: 0.65, enemies: 9, camp: 2, push: 4, rally: 2, frag: 90, wits: 1, fight: 1, blurb: "They've had six coffees." },
 };
 export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
-export type Mode = "skirmish" | "endless" | "live";
+export type Mode = "skirmish" | "endless" | "live" | "duel";
+/** Played on the server, with other people. */
+export const online = (m: Mode): m is "live" | "duel" => m === "live" || m === "duel";
 
 /** A gun and everything you carry with it. There is exactly one for each gun. */
 export interface Loadout { rifle: string; parts: Fitted; knife: string; nade: Exclude<NadeId, "smoke"> }

@@ -2,10 +2,11 @@ import { at as file } from "../engine/files";
 import { SLOTS, slotFor } from "../engine/own";
 import { ACTIONS, bind, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
-import { DIFFICULTY, LEVELS, rifleOf, SENS, TURN, saveSettings, type Settings } from "../game/config";
+import { DIFFICULTY, LEVELS, online, rifleOf, SENS, TURN, saveSettings, type Settings } from "../game/config";
 import type { Career } from "../game/career";
 import type { Game, Phase, Result } from "../game/game";
 import type { Bench } from "../game/viewmodel";
+import { RULES } from "../net/protocol";
 import { MAPS } from "../world/build";
 import { CharacterScreen, powerIcon } from "./character";
 import { button, h, slider } from "./dom";
@@ -26,20 +27,23 @@ const CREDITS = `
 export class Menu {
   readonly root = h("div", "menu");
   private panel: "none" | "controls" | "settings" | "credits" | "stats" | "loadout" | "character" = "none"; /** the key slot waiting to be told its new key */ private asking: { action: Action; slot: number } | null = null; private said = ""; private stale = false;
-  private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private trouble = ""; private online: Record<string, number> = {}; private bench: LoadoutScreen; private cast: CharacterScreen;
-  constructor(private game: Game, private s: Settings, private career: Career) { this.bench = new LoadoutScreen(game, s, () => this.shut(), () => void this.play()); this.cast = new CharacterScreen(game, s, () => { this.click(); this.shut(); }, () => void this.play()); game.onLost = (why) => { this.trouble = why; this.render(); }; this.invited(); void this.count(); setInterval(() => { if (this.phase === "menu" && s.mode === "live") void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) void this.freshen(); }); }
+  private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private trouble = ""; private people: { waiting?: string[] } & Record<string, unknown> = {}; private bench: LoadoutScreen; private cast: CharacterScreen;
+  constructor(private game: Game, private s: Settings, private career: Career) { this.bench = new LoadoutScreen(game, s, () => this.shut(), () => void this.play()); this.cast = new CharacterScreen(game, s, () => { this.click(); this.shut(); }, () => void this.play()); game.onLost = (why) => { this.trouble = why; this.render(); }; this.invited(); void this.count(); setInterval(() => { if (this.phase === "menu" && online(s.mode)) void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) void this.freshen(); }); }
   /** Notices when a newer build has gone live while this tab sat open. */
   private async freshen() {
     if (this.stale || this.phase === "playing" || !import.meta.env.PROD) return;
     try { const mine = document.querySelector<HTMLScriptElement>("script[type=module][src]")?.getAttribute("src"), now = /<script[^>]+src="([^"]+)"/.exec(await (await fetch("/", { cache: "no-store" })).text())?.[1]; if (mine && now && mine !== now) { this.stale = true; if (this.panel === "none" && !this.busy) this.render(); } } catch { /* try again next time */ }
   }
   /** Opens the game a link points at. */
-  private invited() { const m = /^([a-z]+)-([a-z0-9]{4,12})$/.exec(new URLSearchParams(location.search).get("join") ?? ""); if (!m || !MAPS.some((x) => x.id === m[1])) return; Object.assign(this.s, { mode: "live", room: "friends", map: m[1], code: m[2] }); this.save(); history.replaceState(null, "", location.pathname); }
-  private async count() { try { this.online = await (await fetch("/live/status")).json() as Record<string, number>; const e = this.root.querySelector(".online"); if (e) e.textContent = this.playing(); } catch { /* the number is a nicety */ } }
-  private playing() { const n = this.online[this.s.map] ?? 0; return n ? `${n} ${n === 1 ? "person" : "people"} on this map now.` : "Nobody on this map yet. Bots hold the seats."; }
+  private invited() { const m = /^([a-z]+)-([a-z0-9]{4,12})(-1v1)?$/.exec(new URLSearchParams(location.search).get("join") ?? ""); if (!m || !MAPS.some((x) => x.id === m[1])) return; Object.assign(this.s, { mode: m[3] ? "duel" : "live", room: "friends", map: m[1], code: m[2] }); this.save(); history.replaceState(null, "", location.pathname); }
+  private async count() { try { this.people = await (await fetch("/live/status")).json() as Menu["people"]; const e = this.root.querySelector(".online"); if (e) e.textContent = this.playing(); } catch { /* the number is a nicety */ } }
+  private playing() {
+    if (this.s.mode === "duel") { const w = this.people.waiting ?? [], on = MAPS.find((m) => w.includes(m.id)); return w.includes(this.s.map) ? "Somebody is waiting here now." : on ? `Somebody is waiting on ${on.name}.` : "Nobody is waiting yet. You get a bot until somebody turns up."; }
+    const n = Number(this.people[this.s.map] ?? 0); return n ? `${n} ${n === 1 ? "person" : "people"} on this map now.` : "Nobody on this map yet. Bots hold the seats.";
+  }
   private live() {
-    const s = this.s, f = this.choice("Live game", [{ v: "open", label: "Open", note: "" }, { v: "friends", label: "Friends", note: "Only people with your link." }], s.room, (v) => { s.room = v; if (v === "friends" && !s.code) s.code = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join(""); }), p = f.querySelector("p")!; f.classList.add("live");
-    if (s.room === "open") { p.className = "online"; p.textContent = this.playing(); } else { const b = button("link", "Copy invite link", async () => { this.click(); const url = `${location.origin}/?join=${s.map}-${s.code}`; try { await navigator.clipboard.writeText(url); b.textContent = "Copied"; } catch { p.textContent = url; } }); f.append(b); }
+    const s = this.s, duel = s.mode === "duel", f = this.choice(duel ? "Against" : "Live game", [{ v: "open", label: duel ? "Anyone" : "Open", note: "" }, { v: "friends", label: duel ? "A friend" : "Friends", note: duel ? "You get a bot until they open your link." : "Only people with your link." }], s.room, (v) => { s.room = v; if (v === "friends" && !s.code) s.code = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join(""); }), p = f.querySelector("p")!; f.classList.add("live");
+    if (s.room === "open") { p.className = "online"; p.textContent = this.playing(); } else { const b = button("link", "Copy invite link", async () => { this.click(); const url = `${location.origin}/?join=${s.map}-${s.code}${duel ? "-1v1" : ""}`; try { await navigator.clipboard.writeText(url); b.textContent = "Copied"; } catch { p.textContent = url; } }); f.append(b); }
     const n = h("label", "called", "<span>Your name</span>"), i = document.createElement("input"); i.maxLength = 16; i.placeholder = "Guest"; i.value = s.name; i.spellcheck = false; i.autocomplete = "off"; i.oninput = () => { s.name = i.value; this.save(); }; i.onkeydown = (e) => { if (e.key === "Enter") i.blur(); }; n.append(i); return [f, n];
   }
   private shut() { this.asking = null; this.bench.close(); this.panel = "none"; this.render(); }
@@ -65,7 +69,7 @@ export class Menu {
     try {
       if (this.phase === "paused") this.game.resume();
       else { this.game.leaveOther(); if (this.game.world?.def.id !== this.s.map) { this.root.classList.add("loading"); await this.game.load(this.s.map); this.root.classList.remove("loading"); }
-        if (this.s.mode === "live") { if (!this.game.live) this.root.querySelector(".play")!.textContent = "Joining"; await this.game.join(); await this.nextRound(); }
+        if (online(this.s.mode)) { if (!this.game.live) this.root.querySelector(".play")!.textContent = "Joining"; await this.game.join(); await this.nextRound(); }
         this.game.start(); }
     } catch (e) { this.root.classList.remove("loading"); this.trouble = (e as Error).message; document.exitPointerLock?.(); this.render(); } finally { this.busy = false; }
   }
@@ -94,8 +98,8 @@ export class Menu {
   }
   private kit() {
     const s = this.s, k = h("section", "kit-row");
-    if (this.phase !== "paused") k.append(this.choice("Map", MAPS.map((m) => ({ v: m.id, label: m.name, note: m.blurb })), s.map, (v) => { s.map = v; }), this.choice("Match", [{ v: "skirmish", label: "First to 75", note: "The first side there wins." }, { v: "endless", label: "Endless", note: "No score limit. Stay as long as you like." }, { v: "live", label: "Live", note: "Real people, eight a side. Bots fill the empty seats." }], s.mode, (v) => { s.mode = v; if (v === "live") void this.count(); }), ...(s.mode === "live" ? this.live() : []));
-    if (this.phase !== "paused" && !(s.mode === "live" && s.room === "open")) k.append(this.choice("Bots", LEVELS.map((d) => ({ v: d, label: DIFFICULTY[d].name, note: DIFFICULTY[d].blurb })), s.difficulty, (v) => { s.difficulty = v; }));
+    if (this.phase !== "paused") k.append(this.choice("Map", MAPS.map((m) => ({ v: m.id, label: m.name, note: m.blurb })), s.map, (v) => { s.map = v; }), this.choice("Match", [{ v: "skirmish", label: "First to 75", note: "The first side there wins." }, { v: "endless", label: "Endless", note: "No score limit. Stay as long as you like." }, { v: "live", label: "Live", note: "Real people, eight a side. Bots fill the empty seats." }, { v: "duel", label: "1v1", note: `Just you and one other. First to ${RULES.duel.goal}, guns untuned.` }], s.mode, (v) => { s.mode = v; if (online(v)) void this.count(); }), ...(online(s.mode) ? this.live() : []));
+    if (this.phase !== "paused" && !(online(s.mode) && s.room === "open")) k.append(this.choice("Bots", LEVELS.map((d) => ({ v: d, label: DIFFICULTY[d].name, note: DIFFICULTY[d].blurb })), s.difficulty, (v) => { s.difficulty = v; }));
     k.append(this.choice("Legs", [{ v: "classic", label: "Classic", note: "Sprint, slide, dive, hop, climb." }, { v: "flow", label: "Flow", note: "Adds wall running and a double jump." }], s.legs, (v) => { s.legs = v; }));
     return k;
   }
@@ -150,7 +154,7 @@ export class Menu {
     if (e.type === "mousedown") addEventListener("click", (c) => { c.preventDefault(); c.stopPropagation(); }, { capture: true, once: true }); setTimeout(() => this.render());
   }
   private report(r: Result) {
-    const s = r.score, d = h("section", "report", `<h1>${r.won ? "You won" : "They won"}</h1><p class="line">${r.you} to ${r.them} in ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, "0")}</p>`);
+    const s = r.score, d = h("section", "report", `<h1>${r.won ? "You won" : `${r.foe ?? "They"} won`}</h1><p class="line">${r.you} to ${r.them} in ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, "0")}</p>`);
     d.append(h("dl", "", [["Kills", s.kills], ["Headshots", s.kills ? `${s.heads} (${Math.round((s.heads / s.kills) * 100)}%)` : 0], ["Deaths", s.deaths], ["Accuracy", `${Math.round(s.accuracy * 100)}%`], ["Longest", `${Math.round(s.longest)} m`], ["Best run", s.best], ["Points", s.points.toLocaleString("en")]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(""))); return d;
   }
 

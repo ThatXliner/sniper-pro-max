@@ -41,7 +41,9 @@ Use Chrome or another browser with WebGL 2.
 
 The shooter's own screen decides whether a shot hit, so you never have to lead for lag. The server then checks that the target was alive, on the other side and in the same life, and caps the damage at what the weapon can do. Bot bullets are judged on the screen of whoever they were fired at. This keeps honest players happy but only lightly guards against cheats.
 
-`/live/status` lists how many people are in open games on each map.
+A 1v1 is the same kind of room with one seat a side, set in `RULES` in `src/net/protocol.ts`. A bot holds the other seat until somebody takes it, and the score starts over whenever that happens.
+
+`/live/status` lists how many people are in open games on each map, and which maps have somebody waiting for a 1v1.
 
 ## After changing a map
 

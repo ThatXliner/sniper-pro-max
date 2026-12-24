@@ -1,8 +1,11 @@
 import { KNIVES, LEVELS, NADES, PAINTS, PARTS, PISTOL, RIFLES, weaponOf, type Difficulty, type Fitted, type Held, type NadeId } from "../game/config";
 import type { Zone } from "../game/rig";
 
-/** Seats on each side. Bots keep whatever people don't fill. */
-export const SEATS = 8, GOAL = 75;
+/** Seats on each side, and the score that wins. Bots keep whatever people don't fill. */
+export const RULES = { live: { seats: 8, goal: 75 }, duel: { seats: 1, goal: 10 } }, SEATS = RULES.live.seats, GOAL = RULES.live.goal;
+export type Kind = keyof typeof RULES;
+/** In a duel, seconds without a shot before both of you see each other, and how long until it happens again. */
+export const QUIET = 20, AGAIN = 10;
 /** Steps the server takes each second, and how many of them go by between pictures sent out. */
 export const TICKS = 40, EVERY = 2;
 /** Seconds the score stays up before the next round. */
@@ -34,7 +37,9 @@ export type Down =
   /** you were gone so long that your seat went to a bot */
   | { t: "idle" }
   | { t: "over"; score: [number, number] }
-  | { t: "round" };
+  | { t: "round" }
+  /** nobody has fired in a while, so everyone gets a look at everyone */
+  | { t: "ping" };
 
 export type Up =
   | { t: "me"; p: V; v: V; yaw: number; pitch: number; tall: number; aim: number; air: boolean; notice: number }
@@ -55,6 +60,7 @@ export const MOST: Record<string, number> = Object.fromEntries([...[...RIFLES, P
 
 export const cleanName = (s: unknown) => (typeof s === "string" ? s : "").replace(/[^\p{L}\p{N} _.\-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 16);
 export const cleanCode = (s: unknown) => (typeof s === "string" ? s : "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
+export const isKind = (s: unknown): s is Kind => typeof s === "string" && Object.hasOwn(RULES, s);
 export const isDifficulty = (s: unknown): s is Difficulty => LEVELS.includes(s as Difficulty);
 /** Two decimals is a centimetre, which is plenty. */
 export const r2 = (n: number) => Math.round(n * 100) / 100;

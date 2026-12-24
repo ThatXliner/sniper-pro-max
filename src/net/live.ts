@@ -4,7 +4,7 @@ import type { Hit, Person } from "../game/actor";
 import { Bot, animate, collapse, type Cast, type SquadHooks } from "../game/bots";
 import type { Rig } from "../game/rig";
 import type { Held } from "../game/config";
-import { BREAK, r2, r3, type Body, type Down, type Seat, type Team, type Up, type V } from "./protocol";
+import { BREAK, r2, r3, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "./protocol";
 
 /** Seconds the picture runs behind the server, so there is always a next one to glide toward. */
 const BEHIND = 0.1;
@@ -24,7 +24,7 @@ export interface Stage {
   /** the server says you were hit and what's left of you */ hurt(from: Bot, m: Extract<Down, { t: "hurt" }>): void;
   /** the feed: ids already turned into names, sides as you see them */ kill(k: { name: string; team: Team; you: boolean }, v: { name: string; team: Team; you: boolean }, gun: string, head: boolean): void;
   nade(key: string, m: Extract<Down, { t: "nade" }>, by: Bot | undefined): void; burst(key: string, m: Extract<Down, { t: "burst" }>, foe: boolean, by: Bot | undefined): void; smoke(at: THREE.Vector3, age: number): void;
-  away(): void; over(): void; round0(): void; lost(why: string): void;
+  away(): void; over(): void; round0(): void; /** a look at everyone, because it's been quiet */ ping(): void; lost(why: string): void;
 }
 
 /** A seat in a live game. Stands in for the bots a solo match would run itself. */
@@ -34,7 +34,7 @@ export class Live implements Cast {
   private constructor(private ws: WebSocket, readonly id: number, /** which end of the map you're on */ readonly side: Team, private roster: Seat[], private clouds: [...V, number][], /** the game it belongs to */ readonly game: string) {}
 
   /** Takes a seat, or says in plain words why it couldn't. */
-  static join(q: { map: string; room: string; name: string; bots: string }, game: string): Promise<Live> {
+  static join(q: { kind: Kind; map: string; room: string; name: string; bots: string }, game: string): Promise<Live> {
     return new Promise((ok, no) => {
       const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?${new URLSearchParams(q)}`); let live: Live | null = null;
       const late = setTimeout(() => ws.close(), 6000);
@@ -76,7 +76,7 @@ export class Live implements Cast {
       s.kill(name(k, m.k), name(v, m.v), m.gun, m.head);
     }
     else if (m.t === "nade") s.nade(`${m.id}:${m.n}`, m, by(m.id)); else if (m.t === "burst") s.burst(`${m.id}:${m.n}`, m, by(m.id)?.team !== 0, by(m.id));
-    else if (m.t === "away") s.away(); else if (m.t === "over") { this.score = m.score; s.over(); } else if (m.t === "round") s.round0(); else if (m.t === "idle") { this.closed = true; this.ws.close(); s.lost("You were away for a while, so your seat went to a bot."); }
+    else if (m.t === "away") s.away(); else if (m.t === "over") { this.score = m.score; s.over(); } else if (m.t === "round") s.round0(); else if (m.t === "ping") s.ping(); else if (m.t === "idle") { this.closed = true; this.ws.close(); s.lost("You were away for a while, so your seat went to a bot."); }
   }
 
   update(dt: number) {
