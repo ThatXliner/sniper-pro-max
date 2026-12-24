@@ -40,10 +40,10 @@ function pulls(r: Rifle, metres: number, at = chest) { const b = stand(metres); 
 /** The worst of a few tries, since pellets never fly quite the same way twice. */
 const tries = (f: () => number) => Array.from({ length: 12 }, f);
 
-test("the shotgun kills with one good shot up to 10 m, needs more past 14 m, and is no use past 30 m", () => {
-  for (const m of [2, 5, 10]) expect(Math.max(...tries(() => pulls(shotgun, m)))).toBe(1);
-  for (const m of [15, 20]) { const n = tries(() => pulls(shotgun, m)); expect(Math.min(...n)).toBeGreaterThan(1); expect(Math.max(...n)).toBeLessThan(6); }
-  for (const m of [31, 45]) expect(Math.min(...tries(() => pulls(shotgun, m)))).toBeGreaterThan(8);
+test("the shotgun kills with one good shot up to 16 m, needs two at 25 m, and is no use across a street", () => {
+  for (const m of [2, 5, 10, 16]) expect(Math.max(...tries(() => pulls(shotgun, m)))).toBe(1);
+  { const n = tries(() => pulls(shotgun, 25)); expect(Math.min(...n)).toBeGreaterThan(1); expect(Math.max(...n)).toBeLessThan(4); }
+  for (const m of [45, 60]) expect(Math.min(...tries(() => pulls(shotgun, m)))).toBeGreaterThan(3);
 });
 test("one pull of the shotgun is one shot and at most one hit, however many pellets land", () => {
   for (const fps of [30, 60, 144]) for (const m of [1.5, 4.3, 6.7, 9, 13, 18]) for (const at of [chest, head]) {
