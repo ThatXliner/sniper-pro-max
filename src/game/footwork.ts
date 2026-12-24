@@ -37,6 +37,11 @@ export class Ground {
   readonly leaps: Leaps; legs: Legs = "classic"; now = 0; readonly banned = new Map<Link, number>();
   /** how often each thing happened, for `tools/legs.ts` */ readonly tally: Record<string, number> = {};
   constructor(readonly world: Collision, readonly nav: Nav, map: string, readonly floor: number) { this.leaps = leaps(nav, linksOf(map, nav)); }
+  /** places somebody has been caught on twice running, and until when everyone goes round them */ readonly bad: { x: number; y: number; z: number; until: number }[] = [];
+  /** `toll` with those in it. */
+  round(from: THREE.Vector3, toll?: (x: number, z: number) => number) {
+    const bad = this.bad.filter((b) => b.until > this.now && Math.abs(b.y - from.y) < 2.5 && Math.hypot(b.x - from.x, b.z - from.z) < 25); return bad.length ? (x: number, z: number) => (toll ? toll(x, z) : 1) * (bad.some((b) => Math.hypot(b.x - x, b.z - z) < 0.6) ? 25 : 1) : toll;
+  }
   count(what: string) { this.tally[what] = (this.tally[what] ?? 0) + 1; }
 }
 
@@ -44,7 +49,7 @@ export class Ground {
 export class Feet {
   readonly body: Player; private pad = new Pad(); private act: Generator<void, unknown> | null = null; trick: Trick | null = null;
   /** it has its head down and runs that way, so the gun is down and the eyes are ahead */ heading: number | null = null;
-  /** its way didn't work out, so it needs another */ lost = false; private o!: Order; private dt = 0; private t = 0; private next = 0; private beat = 0; private mood: Order["mood"] = "idle"; private at: unknown = null; private spent: unknown = null; private fled: unknown = null; private raced = -9; private caught = 0; private hopped = -9; private jam = 0; private high = 0; private went = -9; private strict = -9; private mark = new THREE.Vector3(); /** the bit of floor it backs off to when it has caught on something */ private nook: { at: THREE.Vector3; until: number } | null = null; private side = 1; private turn = 0; private coast = 0; private off = 0; private shaken = -9; private safe = new THREE.Vector3(); private home: THREE.Vector3 | null = null;
+  /** its way didn't work out, so it needs another */ lost = false; private o!: Order; private dt = 0; private t = 0; private next = 0; private beat = 0; private mood: Order["mood"] = "idle"; private at: unknown = null; private spent: unknown = null; private fled: unknown = null; private raced = -9; private caught = 0; private hopped = -9; private jam = 0; private high = 0; private went = -9; private crawl = -9; private strict = -9; private mark = new THREE.Vector3(); /** the bit of floor it backs off to when it has caught on something */ private nook: { at: THREE.Vector3; until: number } | null = null; private side = 1; private turn = 0; private coast = 0; private off = 0; private shaken = -9; private safe = new THREE.Vector3(); private home: THREE.Vector3 | null = null;
   /** what this one likes doing, so no two get about the same */ private taste: { chain: number; slide: number; hop: number; dive: number; climb: number; hard: number };
   constructor(private b: Bot, private g: Ground, private tell: (kind: Cue, at: THREE.Vector3) => void) {
     this.body = new Player(g.world); this.body.onEvent = (e, power) => this.heard(e, power); this.taste = this.born();
@@ -59,7 +64,7 @@ export class Feet {
   /** A way there that may jump, climb and drop. */
   path(to: THREE.Vector3, toll?: (x: number, z: number) => number) {
     // one that just missed walks if there's any way to
-    const { nav, leaps, banned, now, legs } = this.g, shy = now < this.shaken, { pos } = this.body, under = this.body.grounded ? null : this.g.world.cast(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), new THREE.Vector3(0, -1, 0), 9); return nav.path(under?.point ?? pos, to, toll, leaps, ({ cost, link }) => (shy || (banned.get(link) ?? 0) > now || (link.kind === "double" && legs !== "flow") ? 1e4 : cost * this.taste.climb));
+    const { nav, leaps, banned, now, legs } = this.g, shy = now < this.shaken, { pos } = this.body, under = this.body.grounded ? null : this.g.world.cast(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), new THREE.Vector3(0, -1, 0), 9); return nav.path(under?.point ?? pos, to, this.g.round(pos, toll), leaps, ({ cost, link }) => (shy || (banned.get(link) ?? 0) > now || (link.kind === "double" && legs !== "flow") ? 1e4 : cost * this.taste.climb));
   }
   /** Something heavy landed next to it. */
   knock(push: THREE.Vector3, up: number) { this.act = this.trick = null; this.body.knock(push, up); }
@@ -84,7 +89,7 @@ export class Feet {
   private mind(dt: number) {
     const { body, g } = this, { pos } = body; if (pos.y < g.floor) { g.count("fell"); this.back(); return; }
     // falling and not getting any lower: it's jammed between two slopes
-    if (!body.grounded) { this.jam = body.vel.y < -5 && Math.abs(this.high - pos.y) < 0.01 ? this.jam + dt : 0; this.high = pos.y; if (this.jam > 0.5) { this.jam = 0; g.count("rescued"); this.back(); } return; } const n = g.nav.nearest(pos, 1, g.leaps.open), near = n >= 0 && Math.hypot(g.nav.x[n]! - pos.x, g.nav.z[n]! - pos.z) < 0.9 && Math.abs(g.nav.y[n]! - pos.y) < 0.7;
+    if (!body.grounded) { this.jam = body.vel.y < -5 && Math.abs(this.high - pos.y) < 0.01 ? this.jam + dt : 0; this.high = pos.y; if (this.jam > 0.5) { this.jam = 0; g.count("rescued"); this.back(); } return; } const n = g.nav.nearest(pos, 1, g.leaps.open), near = n >= 0 && Math.hypot(g.nav.x[n]! - pos.x, g.nav.z[n]! - pos.z) < 1.15 && Math.abs(g.nav.y[n]! - pos.y) < 0.7;
     if (near) { this.off = 0; this.home = null; this.safe.set(g.nav.x[n]!, g.nav.y[n]!, g.nav.z[n]!); return; }
     if (this.act) return; this.off += dt; if (this.off > 0.4 && !this.home) { const m = g.nav.nearest(pos, 8, g.leaps.open); this.home = m < 0 ? this.safe.clone() : new THREE.Vector3(g.nav.x[m]!, g.nav.y[m]!, g.nav.z[m]!); g.count("strayed"); }
     if (this.off > 3) { g.count("rescued"); this.back(); }
@@ -107,15 +112,18 @@ export class Feet {
       if (body.grounded && (p.y - pos.y > 1 ? L < (p.y - pos.y) * 1.3 : pos.y - p.y > 1 && L < 0.4)) { this.lost = true; return; }
       // it only cuts a corner it can see round
       if (p.via || Math.abs(p.y - pos.y) > 1.6 || !(L < (this.t < this.strict ? 0.16 : 0.3) || (this.t > this.strict && (L < THREE.MathUtils.clamp(speed * 0.07, 0.35, 0.9) || past) && (!w.path[w.i + 1] || this.g.nav.open(pos, w.path[w.i + 1]!))))) {
+        if (flat(pos, this.mark) > 0.35 || this.t - this.went > 0.1) { this.mark.copy(pos); this.caught = 0; } this.caught += this.dt; this.went = this.t;
+        // something at head height is for going under
+        if (this.caught > 0.15 && this.t > this.crawl && body.grounded && this.beam(p.x - pos.x, p.z - pos.z)) { this.crawl = this.t + 1.1; this.mark.copy(pos); this.caught = 0; } if (this.t < this.crawl) { this.duck(p.x - pos.x, p.z - pos.z); if (this.caught > 0.6) this.snag(); return; }
         // something knee high in the way is for hopping over, and so is anything it's come to a stop against
-        if (flat(pos, this.mark) > 0.35 || this.t - this.went > 0.1) { this.mark.copy(pos); this.caught = 0; } this.caught += this.dt; this.went = this.t; if (body.grounded && body.move.at === "ground" && this.t > this.hopped && (this.caught > 0.22 || (o.run && this.kerb(p.x - pos.x, p.z - pos.z)))) { this.hopped = this.t + 0.4; this.pad.tap("jump"); } if (this.t < this.hopped - 0.2) this.pad.hold("jump");
+        if (body.grounded && body.move.at === "ground" && this.t > this.hopped && (this.caught > 0.22 || (o.run && this.kerb(p.x - pos.x, p.z - pos.z)))) { this.hopped = this.t + 0.4; this.pad.tap("jump"); } if (this.t < this.hopped - 0.2) this.pad.hold("jump");
         if (this.caught > 0.6) { this.snag(); return; }
         if (!up && (o.run || this.trick)) this.run(p.x - pos.x, p.z - pos.z); else this.walk(p.x - pos.x, p.z - pos.z); return; }
     }
   }
   /** Cutting a corner has left it wedged. It steps back onto open floor and takes the next few corners properly. Caught twice, it backs off further. */
   private snag() {
-    const { g, body } = this, { pos } = body, again = this.t < this.strict; this.g.count("caught"); this.caught = 0; const from = again ? pos.clone().addScaledVector(new THREE.Vector3(Math.sin(this.heading ?? this.b.yaw), 0, Math.cos(this.heading ?? this.b.yaw)), 1) : pos;
+    const { g, body } = this, { pos } = body, again = this.t < this.strict, yaw = this.heading ?? this.b.yaw; this.g.count("caught"); this.caught = 0; if (again) g.bad.push({ x: pos.x - Math.sin(yaw) * 0.6, y: pos.y, z: pos.z - Math.cos(yaw) * 0.6, until: g.now + 90 }); const from = again ? pos.clone().addScaledVector(new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), 1) : pos;
     const n = g.nav.nearest(from, 2, g.leaps.open); this.strict = this.t + 2.5; if (n < 0 || Math.abs(g.nav.y[n]! - pos.y) > 1.4) { this.lost = true; return; } this.nook = { at: new THREE.Vector3(g.nav.x[n]!, g.nav.y[n]!, g.nav.z[n]!), until: this.t + 0.7 };
   }
   /** Metres until it has to turn, how sharply, how far it goes on after that, and how far there is altogether. */
@@ -132,6 +140,9 @@ export class Feet {
   private kerb(x: number, z: number) {
     const { pos, speed } = this.body, L = Math.hypot(x, z) || 1, d = new THREE.Vector3(x / L, 0, z / L), at = (h: number) => this.g.world.cast(new THREE.Vector3(pos.x, pos.y + h, pos.z), d, Math.min(L, 0.36 + speed * 0.09), 0, true); const low = at(0.24); return !!low && low.normal.y < 0.3 && !at(1.1);
   }
+  /** Something ahead that's only in the way of its head. */
+  private beam(x: number, z: number) { const { pos } = this.body, L = Math.hypot(x, z) || 1, d = new THREE.Vector3(x / L, 0, z / L), at = (h: number) => this.g.world.cast(new THREE.Vector3(pos.x, pos.y + h, pos.z), d, 0.8, 0, true); return !!(at(1.3) ?? at(1.5) ?? at(1.7)) && !at(0.5) && !at(0.9); }
+  private duck(x: number, z: number) { if (!this.body.ducked && this.body.move.at === "ground") this.pad.tap("slide"); this.walk(x, z); }
   private quick() { return this.body.speed > RUNUP * this.b.gun.move; }
 
   /** Nothing clever: goes where it's told, or stands. */
