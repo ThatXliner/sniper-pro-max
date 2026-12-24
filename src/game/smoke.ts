@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import type { Collision } from "../engine/world";
+import { MIN_SOLID, NEAR, SOLID } from "../engine/pipeline";
 import { NADES } from "./config";
 
 export const LIFE = 16;
-const SQUASH = 0.8, /** metres you can still see inside a cloud */ NEAR = 3.5;
+const SQUASH = 0.8;
 interface Cloud { at: THREE.Vector3; t: number; slot: number }
 
 /** Smoke clouds as balls in a fixed set of slots, which the renderer draws and the bots can't see through. */
@@ -22,10 +23,10 @@ export class Smoke {
   blocks(a: THREE.Vector3, b: THREE.Vector3) {
     if (a.distanceTo(b) < NEAR) return false;
     return this.clouds.some((c) => {
-      const s = this.slots[c.slot]!; if (s.w < 1.2) return false;
+      const s = this.slots[c.slot]!; if (s.w < MIN_SOLID) return false;
       // squash space so the cloud is a ball, then ask how close the line comes to its middle
       const f = new THREE.Vector3(1, 1 / SQUASH, 1), q = new THREE.Vector3(s.x, s.y, s.z).multiply(f), a2 = a.clone().multiply(f), v = b.clone().multiply(f).sub(a2), t = THREE.MathUtils.clamp(q.clone().sub(a2).dot(v) / v.lengthSq(), 0, 1);
-      return a2.addScaledVector(v, t).distanceTo(q) < s.w * 0.86;
+      return a2.addScaledVector(v, t).distanceTo(q) < s.w * SOLID;
     });
   }
 }
