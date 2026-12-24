@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
-import { GI_GLSL, SHADOW_GLSL, SunShadows, shared } from "./lighting";
+import { GI_GLSL, NOISE_GLSL, SHADOW_GLSL, SunShadows, shared } from "./lighting";
 import type { Look } from "../world/kit";
+import type { Veil } from "../game/passage";
 
 export interface Quality { scale: number; msaa: number; shadow: number; steps: number; ao: boolean }
 export const QUALITY = {
@@ -30,8 +31,10 @@ export interface ScreenState {
   scopeX: number; scopeY: number;
   scopeRadius: number;
   hurt: number; heal: number; flash: number; blink: number; speed: number; dead: number;
+  /** the dark you're stepping through, and the colour that burns at its edges */
+  veil: Veil | null; tint: THREE.Color;
 }
-export const screen: ScreenState = { scope: 0, scopeX: 0, scopeY: 0, scopeRadius: 0.43, hurt: 0, heal: 0, flash: 0, blink: 0, speed: 0, dead: 0 };
+export const screen: ScreenState = { scope: 0, scopeX: 0, scopeY: 0, scopeRadius: 0.43, hurt: 0, heal: 0, flash: 0, blink: 0, speed: 0, dead: 0, veil: null, tint: new THREE.Color(0x6fe3ff) };
 
 export class Pipeline {
   readonly renderer: THREE.WebGLRenderer;
@@ -190,7 +193,34 @@ export class Pipeline {
       varying vec2 vUv;
       uniform sampler2D uScene; uniform sampler2D uAo; uniform sampler2D uVol; uniform sampler2D uBloom; uniform sampler2D uSoft;
       uniform float uExposure; uniform float uBloomK; uniform float uSat; uniform vec3 uLift; uniform vec3 uGain; uniform float uAspect; uniform float uTime; uniform float uAoK;
-      uniform float uScope; uniform vec2 uScopeAt; uniform float uScopeR; uniform float uHurt; uniform float uHeal; uniform float uFlash; uniform float uBlink; uniform float uSpeed; uniform float uDead;
+      uniform float uScope; uniform vec2 uScopeAt; uniform float uScopeR; uniform float uHurt; uniform float uHeal; uniform float uFlash; uniform float uBlink; uniform float uSpeed; uniform float uDead; uniform vec4 uVeil; uniform vec4 uVeilAt; uniform vec3 uTint; ${NOISE_GLSL}
+      /* The dark you step through: sheets of torn smoke that close over the picture from the side your hand is on, run past you while you travel, and tear open on wherever you've come out. Done last of all, in the colours you see, so it's as deep on a bright map as on a dark one */
+      vec3 shroud( vec3 col, vec2 p ) {
+        float drain = uVeil.x, close = uVeil.y, rush = uVeil.z, tear = uVeil.w, flow = uVeilAt.z, l = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
+        col = mix( col, vec3( l ) * vec3( 0.6, 0.72, 0.9 ), drain * 0.92 ) * ( 1.0 - 0.42 * drain );
+        vec2 q = p - uVeilAt.xy; float r = length( q ), L = log( r + 0.05 ); vec2 d0 = q / max( r, 1e-4 ), side = normalize( p + 1e-4 );
+        float sw = L * 0.95 + flow * 0.5, c = cos( sw ), s = sin( sw ); vec2 d = mat2( c, -s, s, c ) * d0;
+        float big = spmNoise( vec3( d * 1.7, L * 1.5 + flow * 1.6 ) ), mid = spmNoise( vec3( d * 4.3 + 7.0, L * 3.2 + flow * 2.6 + 3.0 ) ), fine = spmNoise( vec3( d * 11.0, L * 7.0 + flow * 4.4 ) );
+        float a = big * 0.55 + mid * 0.33 + fine * 0.12, b = big * 0.3 + mid * 0.42 + fine * 0.28;
+        float reach = mix( 1.42, -0.8, close ) + dot( side, vec2( 0.74, 0.67 ) ) * 0.42 * ( 1.0 - close );
+        float back = r + ( a - 0.5 ) * 1.5 - reach, front = r + ( b - 0.5 ) * 1.9 - reach - 0.2, veil_ = smoothstep( -0.2, 0.22, back ) * 0.88 * smoothstep( 0.0, 0.08, close ), wall = smoothstep( -0.03, 0.09, front ) * smoothstep( 0.0, 0.08, close );
+        /* a rip that starts tall and thin in the middle and is pulled wide */
+        float hole = 0.0, lip = 0.0;
+        if ( tear > 0.0 ) { float claw = spmNoise( vec3( d0 * 3.4, 4.0 + flow * 0.3 ) ) * 0.62 + spmNoise( vec3( d0 * 9.5, 9.0 ) ) * 0.38, m = length( p * vec2( mix( 2.1, 0.85, tear ), 1.0 ) ) * ( 0.62 + 1.05 * claw ) + ( b - 0.5 ) * 0.3 * tear, g = tear * 1.75 - m; hole = smoothstep( 0.0, 0.06, g ); lip = smoothstep( 0.1, 0.012, abs( g - 0.02 ) ) * ( 1.0 - tear ) * smoothstep( 0.25, 0.6, mid + 0.12 ); if ( hole >= 1.0 || veil_ + wall <= 0.0 ) return col + uTint * lip * 0.55; }
+        vec3 ink = vec3( 0.008, 0.011, 0.020 ), smoke = ink + vec3( 0.07, 0.092, 0.15 ) * pow( a, 2.0 ) * smoothstep( 0.0, 0.5, r ) * ( 1.0 - 0.6 * rush );
+        /* on the way there's one light, where you're going, and black rags of smoke streaming past in front of it */
+        if ( rush > 0.0 ) {
+          float tw = L * 0.42 - flow * 0.05, tc = cos( tw ), ts = sin( tw ); vec2 e = mat2( tc, -ts, ts, tc ) * d0;
+          float slow = spmNoise( vec3( e * 1.9, L * 1.25 + flow * 0.95 ) ) * 0.62 + spmNoise( vec3( e * 5.5 + 2.0, L * 2.1 + flow * 1.6 ) ) * 0.38, fast = spmNoise( vec3( e * 3.3 + 9.0, L * 1.5 + flow * 1.9 ) ) * 0.55 + spmNoise( vec3( e * 12.0, L * 2.6 + flow * 2.9 ) ) * 0.45, thread = pow( spmNoise( vec3( e * 27.0, L * 1.5 + flow * 2.0 + 5.0 ) ), 8.0 );
+          vec3 cold = mix( vec3( 0.2, 0.27, 0.42 ), uTint, 0.3 ), light = cold * ( exp( -r * mix( 7.0, 2.6, rush ) ) * ( 0.25 + 0.75 * rush ) + 0.16 * rush );
+          float end = smoothstep( 0.2, 0.0, r ), gap = mix( smoothstep( 0.62, 0.36, slow ), 1.0, end ), shred = mix( smoothstep( 0.60, 0.44, fast ), 1.0, end ); smoke += light * gap * mix( 0.12, 1.0, shred ) * mix( 0.55 + 0.75 * fine, 1.0, end );
+          smoke += uTint * rush * ( smoothstep( 0.05, 0.0, abs( fast - 0.52 ) ) * gap * 0.09 + thread * smoothstep( 0.1, 0.9, r ) * 0.75 );
+        }
+        col = mix( col, mix( col * 0.2, smoke, 0.72 ), veil_ * ( 1.0 - hole ) ); col = mix( col, smoke, wall * ( 1.0 - hole ) );
+        /* it burns where it's eating into the picture, here and there and never all the way round */
+        float burn = smoothstep( 0.5, 0.85, spmNoise( vec3( d * 2.6, L * 2.0 + flow * 2.2 + 11.0 ) ) ) * smoothstep( 0.0, 0.15, close ), edge = ( exp( -abs( front - 0.02 ) * 13.0 ) * 0.3 + exp( -abs( front ) * 60.0 ) * 0.3 * fine ) * burn;
+        return col + uTint * ( edge * ( 1.0 - hole ) + lip * 0.55 );
+      }
       vec3 world( vec2 uv ) {
         vec3 c = texture2D( uScene, uv ).rgb; float ao = mix( 1.0, texture2D( uAo, uv ).x, uAoK );
         float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
@@ -213,7 +243,9 @@ export class Pipeline {
       void main() {
         vec2 uv = vUv, c = uv - 0.5; float r2 = dot( c, c );
         vec2 warp = c * ( uBlink * -0.32 * r2 * 2.0 );
-        uv += warp;
+        uv += warp; vec2 heart = uVeilAt.xy / vec2( uAspect, 1.0 );
+        /* the world is drawn in toward where you're going, and springs back round you when you're there */
+        if ( uVeilAt.w > 0.0 ) uv += ( heart - c ) * uVeilAt.w * ( uVeil.y * ( 1.0 - uVeil.w ) * 0.34 * smoothstep( 0.0, 0.5, length( c - heart ) ) );
         vec3 col;
         float ca = 0.0012 * r2 * 4.0 + uBlink * 0.02 + uHurt * 0.004;
         if ( uBlink > 0.01 || uSpeed > 0.01 ) {
@@ -250,11 +282,12 @@ export class Pipeline {
         float edge = smoothstep( 0.12, 0.62, length( c * vec2( 1.0, 0.92 ) ) );
         col = mix( col, col * vec3( 0.95, 0.3, 0.26 ) + vec3( 0.1, 0.0, 0.0 ) * l, edge * uHurt * 0.85 );
         col += vec3( 0.1, 0.28, 0.2 ) * edge * uHeal * 0.35;
+        if ( uVeilAt.w > 0.0 ) col = mix( col, shroud( col, ( vUv - 0.5 ) * vec2( uAspect, 1.0 ) ), uVeilAt.w );
         col += ( hash( vUv * 913.0 + fract( uTime ) ) - 0.5 ) * 0.022;
         gl_FragColor = vec4( pow( max( col, 0.0 ), vec3( 1.0 ) ), 1.0 );
       }`, {
       uScene: { value: null }, uAo: { value: null }, uVol: { value: null }, uBloom: { value: null }, uSoft: { value: null }, uExposure: { value: 1 }, uBloomK: { value: 0.06 }, uSat: { value: 1 }, uLift: { value: new THREE.Vector3() }, uGain: { value: new THREE.Vector3(1, 1, 1) }, uAspect: { value: 1 }, uTime: shared.uTime, uAoK: { value: 1 },
-      uScope: { value: 0 }, uScopeAt: { value: new THREE.Vector2() }, uScopeR: { value: 0.43 }, uHurt: { value: 0 }, uHeal: { value: 0 }, uFlash: { value: 0 }, uBlink: { value: 0 }, uSpeed: { value: 0 }, uDead: { value: 0 },
+      uScope: { value: 0 }, uScopeAt: { value: new THREE.Vector2() }, uScopeR: { value: 0.43 }, uHurt: { value: 0 }, uHeal: { value: 0 }, uFlash: { value: 0 }, uBlink: { value: 0 }, uSpeed: { value: 0 }, uDead: { value: 0 }, uVeil: { value: new THREE.Vector4() }, uVeilAt: { value: new THREE.Vector4() }, uTint: { value: new THREE.Color() },
     });
     this.setQuality("high");
   }
@@ -338,7 +371,8 @@ export class Pipeline {
     const f = U(this.final);
     f.uScene!.value = this.hdr.texture; f.uAo!.value = this.aoA.texture; f.uAoK!.value = this.quality.ao ? 1 : 0; f.uVol!.value = this.vol.texture; f.uBloom!.value = this.ups[0]!.texture; f.uSoft!.value = this.ups[2]!.texture;
     f.uAspect!.value = W / H; f.uScope!.value = screen.scope; f.uScopeAt!.value.set(screen.scopeX, screen.scopeY); f.uScopeR!.value = screen.scopeRadius;
-    f.uHurt!.value = screen.hurt; f.uHeal!.value = screen.heal; f.uFlash!.value = screen.flash; f.uBlink!.value = screen.blink; f.uSpeed!.value = screen.speed; f.uDead!.value = screen.dead;
+    f.uHurt!.value = screen.hurt; f.uHeal!.value = screen.heal; f.uFlash!.value = screen.flash; /* the tape hears how dark it is as this too */ f.uBlink!.value = screen.veil ? 0 : screen.blink; f.uSpeed!.value = screen.speed; f.uDead!.value = screen.dead;
+    const v = screen.veil; if (v) { f.uVeil!.value.set(v.drain, v.close, v.rush, v.tear); f.uVeilAt!.value.set(v.x, v.y, v.flow, v.k); f.uTint!.value.copy(screen.tint).convertLinearToSRGB(); } else f.uVeilAt!.value.w = 0;
     this.run(this.final, null);
   }
 }
