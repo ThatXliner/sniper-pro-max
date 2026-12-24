@@ -1,4 +1,4 @@
-export type Action = "forward" | "back" | "left" | "right" | "jump" | "sprint" | "slide" | "dive" | "reload" | "tool" | "smoke" | "nade" | "melee" | "primary" | "secondary" | "knife" | "scores" | "loadout" | "fire" | "ads" | "sight";
+export type Action = "forward" | "back" | "left" | "right" | "jump" | "sprint" | "slide" | "dive" | "reload" | "tool" | "smoke" | "nade" | "melee" | "primary" | "secondary" | "knife" | "scores" | "loadout" | "fire" | "ads" | "sight" | "record" | "keep";
 /** Which keys and mouse buttons do what. Codes are KeyboardEvent codes, or Mouse0 to Mouse4. */
 export type Keys = Record<Action, string[]>;
 
@@ -8,14 +8,14 @@ export const ACTIONS: { id: Action; label: string }[] = [
   { id: "jump", label: "Jump, vault, hold to keep hopping" }, { id: "sprint", label: "Sprint, or hold breath when scoped" }, { id: "slide", label: "Slide from a sprint or in the air, otherwise crouch" }, { id: "dive", label: "Dive, or super jump near the top of a jump" },
   { id: "fire", label: "Fire" }, { id: "ads", label: "Aim" }, { id: "sight", label: "Swap between your main and side sight" }, { id: "reload", label: "Reload" }, { id: "melee", label: "Quick knife" }, { id: "tool", label: "Your character's power" },
   { id: "nade", label: "Grenade. Hold to cook, let go to throw" }, { id: "smoke", label: "Smoke, held the same way" },
-  { id: "primary", label: "Main gun" }, { id: "secondary", label: "Second gun" }, { id: "knife", label: "Knife" }, { id: "loadout", label: "Change loadout" }, { id: "scores", label: "Scores" },
+  { id: "primary", label: "Main gun" }, { id: "secondary", label: "Second gun" }, { id: "knife", label: "Knife" }, { id: "loadout", label: "Change loadout" }, { id: "scores", label: "Scores" }, { id: "record", label: "Start or stop recording" }, { id: "keep", label: "Keep the last 20 seconds" },
 ];
 /** Two keys can share a job, so changing one never leaves you without the other. */
 export const SLOTS_PER_ACTION = 2;
 export const DEFAULT_KEYS: Keys = {
   forward: ["KeyW", "ArrowUp"], back: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"],
   jump: ["Space"], sprint: ["ShiftLeft", "ShiftRight"], slide: ["KeyC", "ControlLeft"], dive: ["KeyX", "KeyZ"], fire: ["Mouse0"], ads: ["Mouse2"], sight: ["KeyT"], reload: ["KeyR"], melee: ["KeyF", "KeyV"], tool: ["KeyQ", "Mouse1"],
-  nade: ["KeyG"], smoke: ["KeyE"], primary: ["Digit1"], secondary: ["Digit2"], knife: ["Digit3"], loadout: ["KeyB"], scores: ["Tab"],
+  nade: ["KeyG"], smoke: ["KeyE"], primary: ["Digit1"], secondary: ["Digit2"], knife: ["Digit3"], loadout: ["KeyB"], scores: ["Tab"], record: ["KeyK"], keep: ["KeyL"],
 };
 
 /** Saved keys over the defaults. A key somebody gave a new job stays out of its old one. */

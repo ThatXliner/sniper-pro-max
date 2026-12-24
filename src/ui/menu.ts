@@ -67,12 +67,12 @@ export class Menu {
   /** The account has something new to say. Not worth losing what you're typing or doing over. */
   private news() { if (this.phase === "playing" || this.busy || this.asking || !["none", "stats", "account"].includes(this.panel) || (this.panel !== "account" && document.activeElement?.tagName === "INPUT")) return; this.render(); }
   /** There's more of the reel than there was. */
-  private reeled() { if (this.phase === "playing" || this.busy || this.asking) return; if (this.reel?.root.isConnected && this.game.reel.coming) this.reel.update(this.phase === "paused"); else if (this.panel === "none" && document.activeElement?.tagName !== "INPUT") this.render(); }
+  private reeled() { if (this.phase === "playing" || this.busy || this.asking) return; if (this.reel?.root.isConnected && this.game.reel.best.length) this.reel.update(this.phase === "paused"); else if (this.panel === "none" && document.activeElement?.tagName !== "INPUT") this.render(); }
   private skip() { this.watching = false; this.reel?.stop(); this.click(); this.render(); }
   /** The parts that show clips, fetched the first time they're wanted. */
-  private async films() { if (this.loading) return; this.loading = true; try { const m = await import("./reel"); this.reel = new m.ReelScreen(this.game, this.s, () => this.skip()); this.shelf = new m.Highlights(this.game, this.s); this.render(); } catch { /* a newer build has gone live; the rest of the menu still works */ } finally { this.loading = false; } }
+  private async films() { if (this.loading) return; this.loading = true; try { const [m, { Theatre }] = await Promise.all([import("./reel"), import("../game/theatre")]), t = new Theatre(this.game); this.reel = new m.ReelScreen(this.game, t, () => this.skip()); this.shelf = new m.Highlights(this.game, this.s, t); this.render(); } catch { /* a newer build has gone live; the rest of the menu still works */ } finally { this.loading = false; } }
   /** The reel, when there is one and you haven't skipped it. */
-  private screening() { if (!this.watching || !this.game.reel.coming) return null; if (!this.reel) { void this.films(); return null; } this.reel.update(this.phase === "paused"); return this.reel.root; }
+  private screening() { if (!this.watching || !this.game.reel.best.length) return null; if (!this.reel) { void this.films(); return null; } this.reel.update(this.phase === "paused"); return this.reel.root; }
   private kept() { if (!this.shelf) { void this.films(); return [h("section", "sheet shelf", "<h2>Highlights</h2>")]; } void this.shelf.open(); return [this.shelf.list, this.shelf.stage]; }
   /** Where your stats are kept. */
   private where() { const u = this.account.user, p = h("p", "", u ? "Kept on your account, wherever you play." : "Kept in this browser only. "); if (!u) p.append(button("link", "Sign in to keep them", () => { this.click(); this.go("account"); })); return p; }
@@ -96,7 +96,7 @@ export class Menu {
   async play(fresh = false) {
     if (this.busy) return;
     if (this.typed.trim() && this.phase !== "paused" && online(this.s.mode)) { const ok = this.enter(this.typed); if (ok) this.typed = ""; this.trouble = ok ? "" : "That isn't a room code."; this.render(); if (!ok) return; }
-    this.busy = true;
+    this.busy = true; this.reel?.stop(); this.shelf?.close();
     void this.game.audio.start().then(() => {});
     void this.game.input.lock(); this.trouble = ""; this.root.querySelector(".trouble")?.remove();
     try {
@@ -149,7 +149,7 @@ export class Menu {
     const s = this.s, g = this.game, d = h("section", "sheet", "<h2>Settings</h2>"), vol = () => g.audio.setVolume(s.volume, s.music), pct = (v: number) => `${Math.round(v * 100)}%`;
     d.append(this.slider("Mouse sensitivity", Math.log(s.sens), Math.log(SENS.min), Math.log(SENS.max), 0.005, (v) => (s.sens = +Math.exp(v).toPrecision(3)), (v) => `${Math.exp(v).toFixed(2)}, ${((TURN * Math.exp(v) * 180) / Math.PI).toFixed(3)}° per count`), this.matchTurn(), this.slider("Speed while aiming", s.scopeSens, 0.1, 2, 0.02, (v) => (s.scopeSens = v), pct), this.slider("Field of view", s.view, 60, 110, 1, (v) => (s.view = v), (v) => `${v}°`), this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.slider("Camera shake", s.shake, 0, 1.5, 0.05, (v) => (s.shake = v), pct),
       this.choice("Graphics", [{ v: "high", label: "High", note: "Everything on." }, { v: "medium", label: "Medium", note: "Slightly softer picture, thinner haze." }, { v: "low", label: "Low", note: "For laptops on battery." }], s.quality, (v) => { s.quality = v; g.pipe.setQuality(v); if (g.world) g.pipe.shadows.renderStatic(g.scene, g.world.bounds); }),
-      this.toggle("Mark enemies I can see", s.markers, (v) => (s.markers = v)), this.toggle("Centre dot when not scoped", s.dot, (v) => (s.dot = v)), this.toggle("Stamina for hard sprints, slides and dives", s.stamina, (v) => (s.stamina = v)), this.toggle("Right click toggles the scope", s.toggleAds, (v) => (s.toggleAds = v)), this.toggle("Raw mouse, ignoring the system pointer speed", s.rawMouse, (v) => { s.rawMouse = v; g.input.raw = v; }), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)), ...(g.reel.kind ? [this.toggle("Film my best moments while I play", s.clips, (v) => (s.clips = v))] : []), this.sounds());
+      this.toggle("Mark enemies I can see", s.markers, (v) => (s.markers = v)), this.toggle("Centre dot when not scoped", s.dot, (v) => (s.dot = v)), this.toggle("Stamina for hard sprints, slides and dives", s.stamina, (v) => (s.stamina = v)), this.toggle("Right click toggles the scope", s.toggleAds, (v) => (s.toggleAds = v)), this.toggle("Raw mouse, ignoring the system pointer speed", s.rawMouse, (v) => { s.rawMouse = v; g.input.raw = v; }), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)), this.toggle("Keep my best moments after a match", s.clips, (v) => (s.clips = v)), this.sounds());
     return d;
   }
   private sounds() {
@@ -203,7 +203,7 @@ export class Menu {
   /** The strip along the top: pages on the left, everything else on the right. */
   private bar() {
     const p = this.phase, a = this.account, bar = h("header", "bar", "<strong>Sniper Pro Max</strong>"), tabs = h("nav", "tabs"), rest = h("nav"), link = (to: HTMLElement, label: string, page: Menu["panel"], cls = "") => { const b = button(`link ${cls} ${this.panel === page ? "on" : ""}`, "", () => { this.click(); this.go(this.panel === page && to === rest ? "none" : page); }); b.textContent = label; if (this.panel === page) b.setAttribute("aria-current", "page"); to.append(b); };
-    link(tabs, p === "paused" ? "Match" : "Play", "none"); link(tabs, "Loadout", "loadout"); link(tabs, "Character", "character"); link(tabs, "Stats", "stats"); if (this.game.reel.kind) link(tabs, "Highlights", "highlights");
+    link(tabs, p === "paused" ? "Match" : "Play", "none"); link(tabs, "Loadout", "loadout"); link(tabs, "Character", "character"); link(tabs, "Stats", "stats"); link(tabs, "Highlights", "highlights");
     if (this.stale && p !== "paused") rest.append(button("link fresh", "Update ready. Reload", () => location.reload())); if (p !== "menu") rest.append(button("link", "Leave match", () => { this.click(); this.game.toMenu(); }));
     if (a.known) link(rest, a.user?.name ?? "Sign in", "account", a.offer || a.setup ? "fresh" : ""); link(rest, "Controls", "controls"); link(rest, "Settings", "settings"); link(rest, "Credits", "credits"); bar.append(tabs, rest); return bar;
   }

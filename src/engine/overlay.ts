@@ -1,6 +1,5 @@
 import type { Rifle } from "../game/config";
 import { RETICLE } from "../ui/reticle";
-import { FILM } from "./formats";
 
 /** What's drawn over the picture so it makes sense to somebody who wasn't there. Times are on the recording's clock. */
 export interface Look {
@@ -9,16 +8,17 @@ export interface Look {
   hit: { at: number; head: boolean; kill: boolean } | null; kills: { at: number; who: string; gun: string; whom: string; head: boolean }[];
   caption: { text: string; at: number; /** when it began to fade */ gone?: number } | null;
 }
-type Ink = OffscreenCanvasRenderingContext2D;
-const { width: W, height: H } = FILM, BONE = "#f6eee0", INK = "#17130f", FOE = "#ff3b66", GOLD = "#ffcf5c", TAU = Math.PI * 2;
+type Ink = CanvasRenderingContext2D;
+/** Everything is measured as if the picture were 720 lines tall. */
+const H = 720; let W = 1280; const BONE = "#f6eee0", INK = "#17130f", FOE = "#ff3b66", GOLD = "#ffcf5c", TAU = Math.PI * 2;
 const clamp = (v: number) => Math.min(1, Math.max(0, v)), font = (c: Ink, weight: number, px: number, wide = false) => { c.font = `${weight} ${px}px Archivo, system-ui, sans-serif`; if ("fontStretch" in c) c.fontStretch = wide ? "expanded" : "normal"; };
 
 /** The same lines the HUD draws, read out of its SVG once for each scope. */
 const lines = new Map<string, { path?: Path2D; ring?: [number, number, number]; cls: string }[]>();
 const reticle = (id: Rifle["scope"]) => { let l = lines.get(id); if (!l) lines.set(id, (l = [...RETICLE[id].matchAll(/<(path|circle)([^>]*)>/g)].map(([, tag, attrs]) => { const at = (k: string) => new RegExp(`\\b${k}="([^"]*)"`).exec(attrs!)?.[1] ?? "", cls = at("class"); return tag === "path" ? { path: new Path2D(at("d")), cls } : { ring: [+at("cx"), +at("cy"), +at("r")], cls }; }))); return l; };
 
-function scope(c: Ink, s: Look, z: number) {
-  c.save(); c.globalAlpha = clamp((s.scope - 0.6) / 0.4); c.translate(W / 2 + s.x * H * z, H / 2 - s.y * H * z); const k = (0.86 * H * z) / 200; c.scale(k, k); c.beginPath(); c.arc(0, 0, 99.2, 0, TAU); c.clip(); c.lineJoin = "round";
+function scope(c: Ink, s: Look) {
+  c.save(); c.globalAlpha = clamp((s.scope - 0.6) / 0.4); c.translate(W / 2 + s.x * H, H / 2 - s.y * H); const k = (0.86 * H) / 200; c.scale(k, k); c.beginPath(); c.arc(0, 0, 99.2, 0, TAU); c.clip(); c.lineJoin = "round";
   for (const { path, ring, cls } of reticle(s.sight)) {
     const red = cls === "hot" || cls === "dot"; c.fillStyle = c.strokeStyle = red ? "#ff3040" : "#0b0a09"; c.lineWidth = cls === "thick" ? 1.5 : cls === "hot" ? 0.8 : 0.36;
     if (ring) { c.beginPath(); c.arc(...ring, 0, TAU); c.fill(); } else if (cls === "post") c.fill(path!); else c.stroke(path!);
@@ -50,11 +50,8 @@ function caption(c: Ink, { text, at, gone }: NonNullable<Look["caption"]>, now: 
   font(c, 800, 52, true); const wide = c.measureText(text).width, k = Math.min(1, (W - 96) / wide) * (1.12 - 0.12 * out); c.translate(48, H - 52); c.scale(k, k); c.fillStyle = BONE; c.shadowColor = "#000b"; c.shadowBlur = 8; c.fillText(text, 0, 0); c.restore();
 }
 
-/** One finished frame: the game's picture filling 16:9, with everything above on top. */
-export function draw(c: Ink, pic: CanvasImageSource, w: number, h: number, s: Look, now: number) {
-  // a window that's nearly 16:9 loses a sliver, and one that's much squarer gets bars, so a scope is never cut off
-  const k = Math.min(Math.max(W / w, H / h), (H / h) * 1.12), z = (k * h) / H; if (w * k < W - 1) { c.fillStyle = "#0c0a08"; c.fillRect(0, 0, W, H); }
-  c.drawImage(pic, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k);
-  if (s.scope > 0.6) scope(c, s, z); if (s.cross > 0) cross(c, s); if (s.red) { c.fillStyle = "#ff2030"; c.beginPath(); c.arc(W / 2, H / 2, 3.4, 0, TAU); c.fill(); }
-  if (s.hit) hit(c, s.hit, now); feed(c, s.kills, now); if (s.caption) caption(c, s.caption, now);
+/** Draws all of it over a picture `w` by `h`. */
+export function draw(c: Ink, w: number, h: number, s: Look, now: number) {
+  W = (w / h) * H; c.save(); c.scale(h / H, h / H); if (s.scope > 0.6) scope(c, s); if (s.cross > 0) cross(c, s); if (s.red) { c.fillStyle = "#ff2030"; c.beginPath(); c.arc(W / 2, H / 2, 3.4, 0, TAU); c.fill(); }
+  if (s.hit) hit(c, s.hit, now); feed(c, s.kills, now); if (s.caption) caption(c, s.caption, now); c.restore();
 }

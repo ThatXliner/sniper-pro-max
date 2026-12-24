@@ -88,8 +88,8 @@ export function pick<T extends Ranked>(all: readonly T[], most: number, seconds:
   return out.sort((a, b) => a.from - b.from);
 }
 
-/** What has to go for the rest to fit in `room` bytes: the weakest first, and the older of two equals. */
-export function spill<T extends { worth: number; bytes: number; when: number }>(all: readonly T[], room: number): T[] {
+/** What has to go for the rest to fit in `room` bytes: the weakest first, and the older of two equals. Anything `mine` stays, and if it won't all fit even so, there's no answer. */
+export function spill<T extends { worth: number; bytes: number; when: number; mine: boolean }>(all: readonly T[], room: number): T[] | null {
   let over = all.reduce((s, c) => s + c.bytes, 0) - room; const out: T[] = [];
-  for (const c of [...all].sort((a, b) => a.worth - b.worth || a.when - b.when)) { if (over <= 0) break; over -= c.bytes; out.push(c); } return out;
+  for (const c of all.filter((q) => !q.mine).sort((a, b) => a.worth - b.worth || a.when - b.when)) { if (over <= 0) break; over -= c.bytes; out.push(c); } return over > 0 ? null : out;
 }

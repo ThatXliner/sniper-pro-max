@@ -41,6 +41,7 @@ export interface PoseInput {
   pos: THREE.Vector3; yaw: number; pitch: number;
   /** world velocity */
   vel: THREE.Vector3; phase: number; crouch: number; aim: number; recoil: number; air: number; flinch: number;
+  /** 0 to 1: down on one hip with the legs out in front */ slide?: number; /** radians the whole body leans to its left, along a wall */ tilt?: number; /** 0 to 1: the left arm up a rope to `rope` */ reach?: number; rope?: THREE.Vector3;
 }
 
 const up = new THREE.Vector3(0, 1, 0);
@@ -97,20 +98,22 @@ export class Rig {
   /** Swaps what the hands hold. */
   take(m: HeldModel) { this.gun.clear(); this.gun.add(m.root); this.held = m; }
   setVisible(v: boolean) { this.root.visible = v; this.gun.visible = v; }
+  /** Still on its way to the floor. */
+  get falling() { return !!this.rag && !this.rag.still; }
 
   pose(p: PoseInput) {
     this.rag = null;
     const { j, rest } = this, sp = Math.hypot(p.vel.x, p.vel.z);
     const Y = q2.setFromAxisAngle(up, p.yaw).clone(), inv = Y.clone().invert();
-    const lv = t1.set(p.vel.x, 0, p.vel.z).applyQuaternion(inv).clone(), dir = sp > 0.2 ? lv.clone().divideScalar(sp) : V();
+    const low = p.slide ?? 0, lv = t1.set(p.vel.x, 0, p.vel.z).applyQuaternion(inv).clone(), dir = sp > 0.2 ? lv.clone().divideScalar(sp) : V();
     const run = Math.min(1, sp / 5.5), T = 0.68 - 0.2 * run, stride = sp * T * 0.5;
     const cyc = p.phase * Math.PI * 2;
-    const drop = p.crouch * 0.4 + run * 0.045 + Math.abs(Math.sin(cyc)) * 0.035 * run - p.air * 0.02;
-    const lean = -dir.z * run * 0.16 * (1 - p.aim * 0.4) + p.crouch * 0.24, sway = Math.sin(cyc) * 0.022 * run;
+    const drop = p.crouch * 0.4 + run * 0.045 + Math.abs(Math.sin(cyc)) * 0.035 * run - p.air * 0.02, down = drop + ((rest.pelvis.y - 0.3) - drop) * low;
+    const lean = (-dir.z * run * 0.16 * (1 - p.aim * 0.4) + p.crouch * 0.24) * (1 - low) + dir.z * 0.55 * low, sway = Math.sin(cyc) * 0.022 * run;
     const world = (o: THREE.Vector3) => o.applyQuaternion(Y).add(p.pos);
     const L = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-    const pel = L(sway - dir.x * 0.03, rest.pelvis.y - drop, p.crouch * 0.1);
+    const pel = L(sway - dir.x * 0.03, rest.pelvis.y - down, p.crouch * 0.1);
     const spineLen = rest.chest.y - rest.pelvis.y, side = dir.x * run * 0.09;
     const ch = pel.clone().add(L(side * 0.5, Math.cos(lean) * spineLen, -Math.sin(lean) * spineLen));
     const nk = ch.clone().add(L(side * 0.4 - p.flinch * 0.05, 0.25 * Math.cos(lean * 1.3), -0.25 * Math.sin(lean * 1.3) + p.flinch * 0.1));
@@ -135,7 +138,9 @@ export class Rig {
         foot.set(sx * (0.1 - 0.03 * run) + dir.x * k * stride * 2 * 0.5, 0.1 + lift, dir.z * k * stride * 2 * 0.5 + p.crouch * 0.05);
       } else foot.set(sx * 0.15, 0.1, sx * -0.14 - p.crouch * 0.12 * sx);
       if (p.air > 0) foot.lerp(L(sx * 0.13, 0.32 + (s === "L" ? 0.16 : 0), s === "L" ? -0.16 : 0.24), p.air);
-      ik(hip, foot, this.len[`thigh${s}`]!, this.len[`shin${s}`]!, L(sx * 0.18, 0, -1), j[`kn${s}`]);
+      // one leg out ahead and the other tucked under it
+      if (low) foot.lerp(L(pel.x + sx * 0.1 + dir.x * (s === "R" ? 0.86 : 0.42), s === "R" ? 0.13 : 0.1, pel.z + dir.z * (s === "R" ? 0.86 : 0.42)), low);
+      ik(hip, foot, this.len[`thigh${s}`]!, this.len[`shin${s}`]!, L(sx * 0.18, low, -1), j[`kn${s}`]);
       const toe = Math.max(0, foot.y - 0.1) * 1.1;
       j[`to${s}`].set(foot.x + sx * 0.02, foot.y - 0.07 - toe * 0.25, foot.z - 0.17);
     }
@@ -154,8 +159,10 @@ export class Rig {
       const drum = fore.y < -0.1, x = drum ? -0.01 : -0.035, y = fore.y + (drum ? 0.015 : -0.025); let z = fore.z + (drum ? 0.02 : 0.07); j.wrL.copy(on(x, y, z)); for (let i = 0; i < 8 && j.wrL.distanceTo(shL) > reach; i++) j.wrL.copy(on(x, y, (z += 0.03)));
     } else if (grip === "pistol") { j.wrR.copy(on(0.015, -0.045, 0.08)); j.wrL.copy(on(-0.045, -0.06, 0.07)); }
     else { j.wrR.copy(gunPos).add(L(0.02, -0.02, 0.07)); j.wrL.copy(shL).add(L(-0.04, -0.4 - bob * 0.5, -0.2 + Math.sin(cyc) * 0.14 * run)); }
+    if (p.reach && p.rope) j.wrL.lerp(p.rope.clone().sub(p.pos).applyQuaternion(inv).sub(shL).setLength(reach).add(shL), p.reach);
     ik(shR, j.wrR, this.len.upperArmR!, this.len.foreArmR!, L(0.65, -1, 0.35), j.elR); ik(shL, j.wrL, this.len.upperArmL!, this.len.foreArmL!, L(-0.5, -1, 0.1), j.elL);
     j.pelvis.copy(pel); j.chest.copy(ch); j.neck.copy(nk); j.head.copy(hd); j.shL.copy(shL); j.shR.copy(shR);
+    if (p.tilt) Y.multiply(new THREE.Quaternion().setFromAxisAngle(L(0, 0, 1), p.tilt));
     for (const n of JOINTS) world(j[n]);
     this.fwd.copy(look).applyQuaternion(Y);
     const hipF = V().set(0, 0, -1).applyQuaternion(Y), chF = V().set(0, 0, -1).applyQuaternion(cq).applyQuaternion(Y);
@@ -192,7 +199,11 @@ export class Rig {
 
   stepRagdoll(dt: number, world: Collision) {
     if (!this.rag) return;
-    this.rag.step(dt, world);
+    this.rag.step(dt, world); this.drape();
+  }
+  /** Lies the way its joints say. */
+  lay(joints: readonly THREE.Vector3[]) { this.rag = null; JOINTS.forEach((n, i) => this.j[n].copy(joints[i]!)); this.drape(); }
+  private drape() {
     const { j } = this, r = t1.subVectors(j.shR, j.shL), hr = t2.subVectors(j.hipR, j.hipL);
     const spine = V().subVectors(j.neck, j.pelvis).normalize();
     const chF = V().crossVectors(spine, r).normalize(), hipF = V().crossVectors(spine, hr).normalize();
@@ -207,6 +218,7 @@ class Ragdoll {
   private prev: THREE.Vector3[]; private p: THREE.Vector3[];
   private links: [number, number, number, number][] = [];
   private asleep = 0;
+  get still() { return this.asleep > 0.6; }
   constructor(j: Skeleton, vel: THREE.Vector3, hit: THREE.Vector3, impulse: THREE.Vector3) {
     this.p = JOINTS.map((n) => j[n]);
     this.prev = this.p.map((q) => {
@@ -220,7 +232,7 @@ class Ragdoll {
     this.links.push([I("hipL"), I("anL"), 0.42, 0.86], [I("hipR"), I("anR"), 0.42, 0.86], [I("shL"), I("wrL"), 0.2, 0.52], [I("shR"), I("wrR"), 0.2, 0.52], [I("knL"), I("knR"), 0.13, 1.1], [I("toL"), I("knL"), 0.42, 0.56], [I("toR"), I("knR"), 0.42, 0.56], [I("wrL"), I("pelvis"), 0.18, 1.2], [I("wrR"), I("pelvis"), 0.18, 1.2]);
   }
   step(dt: number, world: Collision) {
-    if (this.asleep > 0.6) return;
+    if (this.still) return;
     const h = Math.min(dt, 1 / 40), d = V(), n = V();
     let motion = 0;
     this.p.forEach((q, i) => {

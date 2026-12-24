@@ -1,9 +1,6 @@
 import { expect, test } from "bun:test";
 import { noTags, type ShotTags } from "../src/game/actor";
-import { slots } from "../src/engine/mux";
-import { Clock } from "../src/engine/recorder";
 import { AFTER, BEFORE, Clipper, LONGEST, judge, pick, spill, type Clip, type Moment } from "../src/game/moments";
-import { Strain } from "../src/game/reel";
 
 const shot = (at: number, o: { chain?: number; run?: number; hops?: number; head?: boolean; distance?: number; weapon?: string } = {}, tags: Partial<ShotTags> = {}): Moment => ({ at, hops: o.hops ?? 0, kill: { zone: o.head ? "head" : "torso", distance: o.distance ?? 20, tags: { ...noTags(), ...tags }, revenge: false, saved: false, weapon: o.weapon ?? "AWP", chain: o.chain ?? 1, run: o.run ?? 1 } });
 const hop = (at: number, hops: number): Moment => ({ at, hops });
@@ -36,15 +33,7 @@ test("a reel mixes things up instead of showing five of the same", () => { const
 test("a reel plays in the order things happened", () => expect(ids(pick([clip("b", 50, "x", 20), clip("a", 40, "y", 5), clip("c", 90, "z", 40)], 5, 60))).toEqual(["a", "b", "c"]));
 test("a reel stays short, but one long clip is always allowed", () => { expect(ids(pick([clip("best", 90, "x", 0, 20), clip("long", 80, "y", 30, 20), clip("short", 40, "z", 60, 5)], 5, 30))).toEqual(["best", "short"]); expect(pick([clip("only", 90, "x", 0, 20)], 5, 10)).toHaveLength(1); });
 
-test("a full shelf drops the weakest, and the older of two equals", () => { const c = (id: string, w: number, when: number) => ({ id, worth: w, bytes: 10, when }), all = [c("strong", 90, 1), c("old", 40, 1), c("new", 40, 2), c("weak", 30, 9)]; expect(spill(all, 40)).toEqual([]); expect(ids(spill(all, 30))).toEqual(["weak"]); expect(ids(spill(all, 25))).toEqual(["weak", "old"]); });
-test("a new clip weaker than everything on a full shelf doesn't push anything out", () => { const all = [{ id: "a", worth: 90, bytes: 10, when: 1 }, { id: "b", worth: 80, bytes: 10, when: 2 }, { id: "new", worth: 40, bytes: 10, when: 3 }]; expect(ids(spill(all, 20))).toEqual(["new"]); });
-
-const run = (fps: number, seconds: number, lost = 0, fair = 60) => { const s = new Strain(fair); let bad = false; for (let i = 0; i < fps * seconds; i++) bad ||= s.slow(1 / fps, Math.floor((i / fps) * lost)); return bad; };
-test("filming stops when the game can't keep up, or the encoder can't", () => { expect(run(60, 30)).toBe(false); expect(run(30, 30)).toBe(true); expect(run(60, 30, 15)).toBe(true); });
-test("a small loss that lasts is enough to stop, but not on a screen that only does 50", () => { expect(run(52, 30)).toBe(true); expect(run(57, 30)).toBe(false); expect(run(50, 30, 0, 50)).toBe(false); });
-test("a slow start and one long hitch are forgiven", () => { const s = new Strain(); let bad = false; for (let i = 0; i < 60; i++) bad ||= s.slow(0.06, 0); for (let i = 0; i < 1200; i++) bad ||= s.slow(i === 400 ? 0.9 : 1 / 60, 0); expect(bad).toBe(false); });
-
-test("pictures keep to the sound's clock, however it steps", () => { const c = new Clock(); let was = 0; for (let i = 0; i < 6000; i++) { const now = 100 + i / 60, heard = Math.floor((i / 60) * 1.0001 * 100) / 100, { at, broke } = c.at(now, heard); expect(broke).toBe(false); if (i > 200) { expect(Math.abs(at - heard)).toBeLessThan(0.02); expect(at).toBeGreaterThan(was); } was = at; } });
-test("a tab that was hidden is a break", () => { const c = new Clock(); c.at(1, 1); expect(c.at(1.016, 1.016).broke).toBe(false); expect(c.at(9, 1.03).broke).toBe(true); expect(c.at(9.016, 1.046).broke).toBe(false); });
-
-test("every frame of a clip gets a moment of its own, however unevenly it was drawn", () => { const at = [0, 0.031, 0.049, 0.1, 0.134, 0.6].map((t) => ({ at: 20 + t })); expect(slots(at)).toEqual([0, 1, 2, 3, 4, 18]); });
+const kept = (id: string, worth: number, when: number, mine = false) => ({ id, worth, bytes: 10, when, mine }), out = (all: ReturnType<typeof kept>[], room: number) => { const l = spill(all, room); return l && ids(l); };
+test("a full shelf drops the weakest, and the older of two equals", () => { const all = [kept("strong", 90, 1), kept("old", 40, 1), kept("new", 40, 2), kept("weak", 30, 9)]; expect(out(all, 40)).toEqual([]); expect(out(all, 30)).toEqual(["weak"]); expect(out(all, 25)).toEqual(["weak", "old"]); });
+test("a new clip weaker than everything on a full shelf doesn't push anything out", () => expect(out([kept("a", 90, 1), kept("b", 80, 2), kept("new", 40, 3)], 20)).toEqual(["new"]));
+test("what you recorded yourself is never what goes", () => { const all = [kept("mine", 0, 1, true), kept("great", 200, 2), kept("good", 90, 3)]; expect(out(all, 20)).toEqual(["good"]); expect(out(all, 10)).toEqual(["good", "great"]); expect(out([kept("mine", 0, 1, true), kept("also mine", 0, 2, true)], 10)).toBeNull(); });

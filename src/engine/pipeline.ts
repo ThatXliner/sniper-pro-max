@@ -279,12 +279,13 @@ export class Pipeline {
     v.uniforms.uFlashPos!.value.copy(p); v.uniforms.uFlashCol!.value.set(1, 0.7, 0.4).multiplyScalar(k);
   }
 
+  /** draws at exactly this size, whatever the window is */ fixed: { w: number; h: number } | null = null;
   resize(force = false) {
     const el = this.renderer.domElement, w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight;
     const dpr = Math.min(devicePixelRatio, 2) * this.quality.scale;
     // about 1440p worth of pixels is plenty
     const k = Math.min(1, Math.sqrt(3.7e6 / (w * h * dpr * dpr)));
-    const W = Math.max(2, Math.round(w * dpr * k)), H = Math.max(2, Math.round(h * dpr * k));
+    const W = this.fixed?.w ?? Math.max(2, Math.round(w * dpr * k)), H = this.fixed?.h ?? Math.max(2, Math.round(h * dpr * k));
     if (!force && this.size.x === W && this.size.y === H) return;
     this.size.set(W, H);
     this.renderer.setSize(W, H, false);

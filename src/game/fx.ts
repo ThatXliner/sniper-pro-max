@@ -147,6 +147,8 @@ export class Fx {
     if (floor) for (let i = 0; i < 5; i++) { this.holes.setMatrixAt(this.hi, new THREE.Matrix4().compose(floor.point.clone().addScaledVector(floor.normal, 0.007 + i * 0.001).add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.5)), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), floor.normal), new THREE.Vector3().setScalar((1 + Math.random()) * k))); this.hi = (this.hi + 1) % HOLES; } this.holes.instanceMatrix.needsUpdate = true;
     this.flash.position.copy(p).add(new THREE.Vector3(0, 0.6, 0)); this.flash.intensity = 260 * k;
   }
+  /** A stun going off: a hard white light and a spray of sparks. */
+  stun(p: THREE.Vector3) { this.flash.position.copy(p); this.flash.intensity = 420; for (let i = 0; i < 40; i++) this.emit({ pos: p, vel: new THREE.Vector3().randomDirection().multiplyScalar(4 + Math.random() * 9), color: 0xffffff, life: 0.15 + Math.random() * 0.3, size: 0.03, glow: 14, drag: 4, stretch: 0.03 }); this.puff(p, 0xe8e8ea, 14, 3, 1); }
   puff(p: THREE.Vector3, color: number, n: number, spread: number, rise = 0.4) { for (let i = 0; i < n; i++) this.emit({ pos: p.clone().add(this.rv(0.15)), vel: this.rv(spread).add(new THREE.Vector3(0, rise, 0)), color, life: 0.4 + Math.random() * 0.5, size: 0.14, grow: 1, alpha: 0.32, drag: 4 }); }
 
   /** glow: hot streak that dies in a blink. vapour: the slow trail a rifle round leaves. */

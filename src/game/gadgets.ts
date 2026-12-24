@@ -21,14 +21,28 @@ const HOOK_RANGE = 48, ARC = 26, AMBER = new THREE.Color(0xffc94a).multiplyScala
 /** A refilling pocket: `n` charges, one back every `every` seconds. */
 export class Pocket { t = 0; n: number; constructor(readonly max: number, readonly every: number) { this.n = max; } tick(dt: number) { if (this.n >= this.max) { this.t = 0; return; } this.t += dt; if (this.t >= this.every) { this.t = 0; this.n++; } } /** `s` seconds off the wait */ feed(s: number) { if (this.n < this.max) this.tick(s); } use() { if (this.n <= 0) return false; this.n--; return true; } get fill() { return this.t / this.every; } }
 
+/** The grapple's rope, from a hand to whatever it bit. */
+export class Rope {
+  readonly group = new THREE.Group(); private rope: THREE.Mesh; private claw: THREE.Mesh;
+  constructor() { const steel = lit(new THREE.MeshStandardMaterial({ color: 0x24272b, metalness: 0.7, roughness: 0.45 }), "prop"); this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6).translate(0, 0.5, 0), steel); this.claw = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 6), steel); this.rope.frustumCulled = this.claw.frustumCulled = false; this.rope.visible = this.claw.visible = false; this.group.add(this.rope, this.claw); }
+  put(hand: THREE.Vector3, end: THREE.Vector3 | null) {
+    this.rope.visible = this.claw.visible = !!end; if (!end) return; const d = new THREE.Vector3().subVectors(end, hand), L = d.length(); d.divideScalar(L); this.rope.position.copy(hand); this.rope.scale.y = L; this.rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); this.claw.position.copy(end); this.claw.quaternion.copy(this.rope.quaternion);
+  }
+}
+/** A ring, a post and a turning dial, where you're about to step out. */
+export function beacon(g: THREE.Group, glow: THREE.Material, face: THREE.Material) {
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.024, 6, 48).rotateX(Math.PI / 2), glow), post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.7, 5).translate(0, 0.85, 0), glow);
+  const dial = new THREE.Mesh(new THREE.CircleGeometry(0.4, 3).rotateX(-Math.PI / 2), face); g.add(ring, post, dial); return dial;
+}
+
 export class Gadgets {
   readonly pockets: Record<NadeId, Pocket>;
   /** the grenade in your hand with its pin out */
   cooking: { kind: NadeId; t: number } | null = null;
   /** choosing where to go, or already on the way. `way` is null while there's nowhere to stand */ mark: { going: boolean; t: number; way: Route | null } | null = null;
   /** whose power it is */ kind: Tool = "none"; tool = new Pocket(0, 1); /** seconds left of a power that runs for a while */ running = 0; private charges = new Map<Tool, Pocket>();
-  private cans: Can[] = []; private smoke: Smoke; private thrown = 0;
-  private dots: THREE.InstancedMesh; private rope: THREE.Mesh; private claw: THREE.Mesh;
+  /** in the air or lying about */ cans: Can[] = []; /** where your rope ends, while it's out */ end: THREE.Vector3 | null = null; private smoke: Smoke; private thrown = 0;
+  private dots: THREE.InstancedMesh; private rope = new Rope();
   private spot = new THREE.Group(); private glow = new THREE.Color(); private ring = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); private face = new THREE.MeshBasicMaterial({ wireframe: true }); private dial: THREE.Mesh; private orb: THREE.Mesh;
   private flying: { t: number; from: THREE.Vector3; to: THREE.Vector3 } | null = null;
   /** you stepped through the dark, from here */ onStep: (from: THREE.Vector3) => void = () => {};
@@ -37,12 +51,10 @@ export class Gadgets {
   /** your own throws, for telling others */ onThrow: (n: number, kind: NadeId, pos: THREE.Vector3, vel: THREE.Vector3) => void = () => {}; onBurst: (n: number, kind: NadeId, at: THREE.Vector3, cooked: number) => void = () => {};
   readonly group = new THREE.Group();
   constructor(private world: Collision, pipe: Pipeline, private fx: Fx, kind: Tool) {
-    const steel = lit(new THREE.MeshStandardMaterial({ color: 0x24272b, metalness: 0.7, roughness: 0.45 }), "prop");
-    this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6).translate(0, 0.5, 0), steel); this.claw = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 6), steel);
-    this.rope.frustumCulled = this.claw.frustumCulled = false; this.rope.visible = this.claw.visible = false; this.group.add(this.rope, this.claw);
+    this.group.add(this.rope.group);
     this.pockets = Object.fromEntries(Object.values(NADES).map((n) => [n.id, new Pocket(n.carry, n.refill)])) as Record<NadeId, Pocket>;
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: AMBER }), ARC); this.dots.frustumCulled = false; this.dots.count = 0; this.group.add(this.dots);
-    this.dial = this.beacon(this.spot, this.ring, this.face); this.orb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), this.ring); this.orb.position.y = 1.7; this.spot.add(this.orb); this.spot.visible = false; this.group.add(this.spot);
+    this.dial = beacon(this.spot, this.ring, this.face); this.orb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), this.ring); this.orb.position.y = 1.7; this.spot.add(this.orb); this.spot.visible = false; this.group.add(this.spot);
     this.smoke = new Smoke(world, pipe.smoke.slice(0, MAX_SMOKE)); this.become(kind);
   }
   /** Gives you another character's power. What's already in the air stays there, and each character's charges are kept, so changing back and forth is no way to refill them. */
@@ -52,11 +64,6 @@ export class Gadgets {
   }
   /** A life ended, and whatever its hands were in the middle of ends with it. */
   rest() { this.cooking = this.mark = this.flying = null; this.running = 0; this.spot.visible = false; }
-  /** A ring, a post and a turning dial, where you're about to step out. */
-  private beacon(g: THREE.Group, glow: THREE.Material, face: THREE.Material) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.024, 6, 48).rotateX(Math.PI / 2), glow), post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.7, 5).translate(0, 0.85, 0), glow);
-    const dial = new THREE.Mesh(new THREE.CircleGeometry(0.4, 3).rotateX(-Math.PI / 2), face); g.add(ring, post, dial); return dial;
-  }
   /** Pull the pin. The fuse is running from here on. */
   pull(kind: NadeId, p: Player) { if (this.busy) return false; if (!this.pockets[kind].use()) { this.onEvent("empty", p.pos); return false; } this.cooking = { kind, t: 0 }; this.onEvent("pin", p.pos); return true; }
   private aim(p: Player) { const d = p.dir(); return { pos: p.eyePos().addScaledVector(d, 0.35).add(new THREE.Vector3(-Math.cos(p.yaw) * 0.2, -0.08, Math.sin(p.yaw) * 0.2)), vel: d.multiplyScalar(20).add(new THREE.Vector3(0, 3.4, 0)).addScaledVector(p.vel, 0.6) }; }
@@ -133,9 +140,10 @@ export class Gadgets {
     this.smoke.update(dt);
     let end: THREE.Vector3 | null = null;
     if (this.flying) { const f = this.flying, D = f.from.distanceTo(f.to); f.t += (dt * 130) / D; if (f.t >= 1) { this.flying = null; end = f.to; p.hook(f.to); this.onEvent("bite", f.to); this.fx.puff(f.to, 0xd9c4a5, 6, 1.4); } else end = f.from.clone().lerp(f.to, f.t); } else if (p.move.at === "hook") end = p.move.to;
-    this.rope.visible = this.claw.visible = !!end;
-    if (end) { const d = new THREE.Vector3().subVectors(end, hand), L = d.length(); d.divideScalar(L); this.rope.position.copy(hand); this.rope.scale.y = L; this.rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); this.claw.position.copy(end); this.claw.quaternion.copy(this.rope.quaternion); }
+    this.end = end; this.rope.put(hand, end);
   }
+  /** Where you're about to step out, while you choose. */
+  get goal() { return this.spot.visible ? this.spot.position : null; }
   /** Dots along the path the grenade in your hand would take. */
   private preview(p: Player) {
     this.dots.count = 0; const way = this.mark?.way; (this.dots.material as THREE.MeshBasicMaterial).color.copy(way ? this.glow : AMBER);
