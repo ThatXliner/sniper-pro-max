@@ -5,6 +5,7 @@ import { rooftops } from "./maps/rooftops";
 import { souk } from "./maps/souk";
 import { quarry } from "./maps/quarry";
 
+/** New maps go at the end, because room codes count on the order. */
 export const MAPS: MapDef[] = [souk, annex, quarry, rooftops, freighter];
 export const mapById = (id: string) => MAPS.find((m) => m.id === id) ?? MAPS[0]!;
 

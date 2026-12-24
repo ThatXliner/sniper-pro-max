@@ -46,6 +46,8 @@ The shooter's own screen decides whether a shot hit, so you never have to lead f
 
 A 1v1 is the same kind of room with one seat a side, set in `RULES` in `src/net/protocol.ts`. A bot holds the other seat until somebody takes it, and the score starts over whenever that happens.
 
+Any live game or 1v1 can be private. Its room code is six characters: the first says which map and kind, the rest keep strangers out. `src/net/invite.ts` makes and reads them.
+
 `/live/status` lists how many people are in open games on each map, and which maps have somebody waiting for a 1v1.
 
 ## How accounts work

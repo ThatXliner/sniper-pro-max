@@ -1,0 +1,12 @@
+import { expect, test } from "bun:test";
+import { freshCode, readInvite, roomCode, type Invite } from "../src/net/invite";
+import { cleanCode } from "../src/net/protocol";
+import { MAPS } from "../src/world/build";
+
+test("a room code brings you to the same game, however it's typed", () => {
+  for (const { id } of MAPS) for (const kind of ["live", "duel"] as const) { const to: Invite = { kind, map: id, code: freshCode() }, c = roomCode(to); expect(c).toMatch(/^[A-Z2-9]{6}$/); expect(cleanCode(to.code)).toBe(to.code); for (const typed of [c, c.toLowerCase(), ` ${c.slice(0, 3)} ${c.slice(3)} `, `${c.slice(0, 3)}-${c.slice(3)}`, `https://guns.bryanhu.com/?join=${c}`, `come play https://guns.bryanhu.com/?join=${c}&x=1`]) expect(readInvite(typed)).toEqual(to); }
+});
+test("links made before room codes still open", () => { expect(readInvite("souk-abc234")).toEqual({ kind: "live", map: "souk", code: "abc234" }); expect(readInvite("https://guns.bryanhu.com/?join=freighter-abc234-1v1")).toEqual({ kind: "duel", map: "freighter", code: "abc234" }); expect(readInvite(roomCode({ kind: "live", map: "souk", code: "abc234" }))?.code).toBe("abc234"); });
+test("anything else isn't a room", () => { for (const t of ["", "hey", "zzzzzz", "0abcde", "https://guns.bryanhu.com/", "!!!"]) expect(readInvite(t)).toBeNull(); });
+// people have codes written down, so a new map goes at the end of the list
+test("codes keep meaning the same map", () => { expect(["souk", "annex", "quarry", "rooftops", "freighter"].map((map) => roomCode({ kind: "live", map, code: "" })).join("")).toBe("ACEGJ"); });
