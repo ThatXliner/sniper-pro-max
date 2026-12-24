@@ -146,7 +146,7 @@ export class Rig {
     for (const q of [hipQ, chestQ, backQ, headQ]) q.premultiply(Y);
     this.worldQ.hips!.copy(hipQ).multiply(this.restQ.hips!); this.worldQ.spine!.copy(backQ).multiply(this.restQ.spine!); this.worldQ.chest!.copy(chestQ).multiply(this.restQ.chest!); this.core("head", j.neck, j.head, rest.neck, rest.head, this.fwd);
     for (const i of [0, 1] as const) {
-      const s = i ? "R" : "L", o = LEG[i], foot = j[`an${s}`], was = a1.copy(foot); { /* a foot going past its own hip goes under it, or the knee would have to turn inside out */ const h = j[`hip${s}`], low = h.y + 0.4 - 0.76 * Math.exp(-((foot.x - h.x) ** 2 + (foot.z - h.z) ** 2) / 0.25); foot.y = min(foot.y, max(low, base.y + HIGH)); } const pole = dir.set(r[o + 3]!, r[o + 4]!, r[o + 5]!).applyQuaternion(Y); this.hinge(this.bend[i], pole, j[`hip${s}`], foot, fresh ? 9 : 15 * dt); ease(j[`hip${s}`], foot, LL, gait.feet[i]!.down ? 0.022 : 0.05); ik(j[`hip${s}`], foot, this.len[`thigh${s}`]!, this.len[`shin${s}`]!, pole, j[`kn${s}`]); j[`to${s}`].add(foot).sub(was);
+      const s = i ? "R" : "L", o = LEG[i], foot = j[`an${s}`], was = a1.copy(foot); { /* a foot going past its own hip goes under it, or the knee would have to turn inside out */ const h = j[`hip${s}`], low = h.y + 0.4 - 0.76 * Math.exp(-((foot.x - h.x) ** 2 + (foot.z - h.z) ** 2) / 0.25); foot.y = min(foot.y, max(low, base.y + HIGH)); } const pole = dir.set(r[o + 3]!, r[o + 4]!, r[o + 5]!).applyQuaternion(Y); this.hinge(this.bend[i], pole, j[`hip${s}`], foot, fresh ? 9 : 15 * dt); ease(j[`hip${s}`], foot, LL, 0.03); ik(j[`hip${s}`], foot, this.len[`thigh${s}`]!, this.len[`shin${s}`]!, pole, j[`kn${s}`]); j[`to${s}`].add(foot).sub(was);
       this.sole(gait.feet[i]!, a2, a3); this.bone(`thigh${s}`, j[`hip${s}`], j[`kn${s}`], pole); this.bone(`shin${s}`, j[`kn${s}`], foot, pole); this.bone(`foot${s}`, foot, j[`to${s}`], footUp);
     }
     this.arms(); this.put();
@@ -159,7 +159,7 @@ export class Rig {
   }
   /** The ankle and the toes of a foot, from where it belongs on the ground and how it's tipped. It rolls over the ball going up and over the heel coming down. */
   private sole(f: Foot, ankle: THREE.Vector3, toe: THREE.Vector3) {
-    const s = sin(f.pitch), c = cos(f.pitch), x = -sin(f.yaw), z = -cos(f.yaw); ahead.set(x * c, -s, z * c); footUp.set(x * s, c, z * s); const pivot = f.pitch > 0 ? BALL : -HEEL;
+    const s = sin(f.pitch), c = cos(f.pitch), x = -sin(f.yaw), z = -cos(f.yaw); ahead.set(x * c, -s, z * c); footUp.set(x * s, c, z * s); const pivot = (BALL + HEEL) * smooth(-0.12, 0.12, f.pitch) - HEEL;
     ankle.set(f.at.x + x * pivot, f.at.y, f.at.z + z * pivot).addScaledVector(ahead, -pivot).addScaledVector(footUp, HIGH); toe.copy(ankle).addScaledVector(ahead, 0.17).addScaledVector(footUp, -0.07);
   }
 
