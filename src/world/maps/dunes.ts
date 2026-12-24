@@ -1,5 +1,5 @@
 import type { Kit, MapDef, Post } from "../kit";
-import { block8, flat, rig, tube } from "../shapes";
+import { block8, flat, rig, tube, unseen } from "../shapes";
 import { flight, railing } from "../steelwork";
 import type { SurfaceId } from "../surfaces";
 
@@ -8,8 +8,8 @@ type Side = 1 | -1;
 
 /** The ground is mirrored about z = 0, so both teams climb the same dunes. What stands on it isn't. */
 const EDGE = 104, END = 153;
-/** The mound the fort stands on, and the ledge you shoot from inside its walls. */
-const MOUND = 2.4, WALK = 2.3;
+/** How high the town lies, and how far the bunker's mound stands above that. */
+const TOWN = 0.12, KNOLL = 1.5;
 const TEAL = 0x3a7f84, CREAM = 0xd8d2c2, BURNT = 0x5b4a3e, OLIVE = 0x6f7052, RUST = 0x9a5a3a, TIN = 0x9b9a92;
 
 const posts: Post[] = [], lanes: V3[][] = [], spawns: [V3[], V3[]] = [[], []];
@@ -28,9 +28,26 @@ const wadiDepth = (z: number) => 3.3 * smooth(108, 88, Math.abs(z));
 const ridge = (x: number) => 111 + 4 * Math.sin(x / 19 + 0.6) + 2.2 * Math.sin(x / 8.3);
 const gap = (x: number, c: number, w: number) => smooth(w * 0.55, w * 1.9, Math.abs(x - c));
 /** Dunes in the open: middle of the crest, half its length, height. */
-const DUNES = [[-35, 66, 25, 4.6], [47, 82, 22, 4.8], [-92, 48, 17, 5], [84, 62, 19, 4.4], [5, 88, 15, 3.4], [-14, 38, 15, 2.8], [45, 40, 13, 2.8], [-90, 12, 13, 3.6], [82, 12, 12, 2.6]] as const;
+const DUNES = [[-35, 66, 25, 4.6], [47, 82, 22, 4.8], [-92, 48, 17, 5], [84, 62, 19, 4.4], [5, 88, 15, 3.4], [-90, 12, 13, 3.6], [82, 12, 12, 2.6]] as const;
 /** Ground levelled to stand something on: x, z, radius, how far it takes to fade out, height. Mirrored. */
-const PADS = [[-40, 0, 17, 12, 0.3], [1, 61, 13, 9, 0.7], [84, 31, 10, 7, 0.4], [0, 0, 25, 13, MOUND]] as const;
+const PADS = [[-40, 0, 17, 12, 0.3], [1, 61, 13, 9, 0.3], [84, 31, 10, 7, 0.4]] as const;
+
+/** The ditch, as x, z and height of its floor along the middle: the long one, then the ramps out of it. DW is half its width. */
+const DEEP = TOWN - 2.35, DW = 1.75, DITCH: V3[][] = [
+  [[4.5, 48, TOWN], [1, 39, DEEP], [-5, 30, DEEP], [-8, 19, DEEP], [-8.5, 7, DEEP], [-6.5, -5, DEEP], [-1, -16, DEEP], [6, -25, DEEP], [11, -33, DEEP], [15.5, -42, TOWN]],
+  [[-8.3, 13, DEEP], [-10.4, 13.3, DEEP], [-18.9, 14.6, TOWN]], [[-6.7, 24, DEEP], [-4.6, 23.8, DEEP], [3.8, 23, TOWN]], [[-3.6, -11, DEEP], [-1.6, -10.3, DEEP], [6.6, -7.5, TOWN]], [[1, -18.6, DEEP], [-1.1, -19, DEEP], [-9.4, -20.6, TOWN]],
+];
+/** How far a point is from the middle of the ditch, and the floor there. */
+function ditch(x: number, z: number, ways = DITCH) {
+  let d = 99, y = TOWN; for (const way of ways) for (let i = 0; i < way.length - 1; i++) { const [ax, az, ay] = way[i]!, [bx, bz, by] = way[i + 1]!, L = (bx - ax) ** 2 + (bz - az) ** 2, t = clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / L), q = Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t), h = mix(ay, by, t), past = (t <= 0 && i === 0 || t >= 1 && i === way.length - 2) && Math.abs(h - TOWN) < 0.01, e = past ? q + DW : q; if (e < d) d = e; if (e < DW) y = Math.min(y, h); }
+  return { d, y };
+}
+const ditchTo = (x: number, z: number, ways = DITCH) => ditch(x, z, ways).d;
+/** 1 in town, falling to 0 outside it. */
+const inTown = (x: number, z: number) => 1 - smooth(0, 14, Math.hypot(Math.max(Math.abs(x - 11) - 36, 0), Math.max(Math.abs(z) - 55, 0)));
+/** 1 under a house and right next to it. */
+const under = (x: number, z: number) => HOUSES.some((h) => { const c = Math.cos(h.yaw), s = Math.sin(h.yaw), u = x - h.x, v = z - h.z; return Math.abs(c * u - s * v) < h.w / 2 + 3 && Math.abs(s * u + c * v) < h.d / 2 + 2; });
+const knoll = (x: number, z: number) => { const k = KNOLL * (1 - smooth(5.6, 11, Math.hypot(x - 4, z - 3))); return k > 0 ? k * smooth(3.5, 7, ditchTo(x, z)) : 0; };
 
 /** Wind carries sand up the long side and drops it down the short one, which here always faces the middle of the map. */
 const slope = (out: number, crest: number, H: number, back: number) => { const u = out - crest; return H <= 0 ? 0 : u > 0 ? H * Math.max(0, 1 - u / back) ** 1.4 : Math.max(0, H + u * 0.6); };
@@ -50,12 +67,13 @@ function sandHeight(x: number, z: number) {
   const a = Math.abs(z), r = Math.abs(x - roadX(z)); let y = base(x, z), d = slope(a, ridge(x), 9.4 * (0.84 + 0.16 * Math.sin(x / 27 + 2)) * gap(x, roadX(108), 8) * gap(x, wadiX(108), 8.5), 31);
   for (const [cx, cz, half, h] of DUNES) { const v = (x - cx) / half; if (Math.abs(v) < 1) d = over(d, slope(a, cz + v * v * half * 0.35 + 1.4 * Math.sin(x / 6 + cx), h * (1 - v * v) ** 0.8, h * 4.4)); }
   y += d * Math.max(smooth(6, 13, Math.abs(x - wadiX(z))), smooth(90, 98, a));
-  y = mix(y, -0.07 + (noise(x / 5, z / 9) - 0.5) * 0.5, 1 - smooth(3.6, 11, r));
+  const t = inTown(x, z); if (t > 0) { const near = 1 - smooth(4, 7, ditchTo(x, z)); y = mix(y, TOWN + knoll(x, z) + (under(x, z) ? -0.12 : mix((noise(x / 7, z / 7) - 0.56) * 0.62, 0.02, near)), t); }
+  y = mix(y, -0.07 + (noise(x / 5, z / 9) - 0.5) * 0.5, 1 - smooth(3.6, t > 0.5 ? 6 : 11, r));
   for (const [px, pz, rad, fade, h] of PADS) { const t = 1 - smooth(rad, rad + fade, Math.hypot(x - px, a - pz)); if (t > 0) y = mix(y, h + (noise(x / 6, z / 6) - 0.5) * 0.16, t); }
   return y + erg(x, z);
 }
 /** Hard gravelly ground. It shows wherever the sand lies thin. */
-const hardHeight = (x: number, z: number) => { let y = base(x, z) + (noise(x / 19 + 40, z / 19) - 0.5) * 1.1 - 0.05; for (const [px, pz, rad, fade, h] of PADS) y = mix(y, h - 0.12 + (noise(x / 9 + 3, z / 9) - 0.45) * 0.3, 1 - smooth(rad, rad + fade, Math.hypot(x - px, Math.abs(z) - pz))); return y; };
+const hardHeight = (x: number, z: number) => { let y = base(x, z) + (noise(x / 19 + 40, z / 19) - 0.5) * 1.1 - 0.05; const t = inTown(x, z); if (t > 0) y = mix(y, TOWN + knoll(x, z) - 0.07 + (noise(x / 9 + 3, z / 9) - 0.5) * 0.1 - 0.6 * (1 - smooth(5, 10, ditchTo(x, z))), t); for (const [px, pz, rad, fade, h] of PADS) y = mix(y, h - 0.12 + (noise(x / 9 + 3, z / 9) - 0.45) * 0.3, 1 - smooth(rad, rad + fade, Math.hypot(x - px, Math.abs(z) - pz))); return y; };
 const bedHeight = (x: number, z: number) => { const d = wadiDepth(z); return (noise(x / 33, z / 33) - 0.5) * 1.7 - d + 0.12 + (noise(x / 7, z / 7) - 0.5) * 0.5 - (1 - d / 3.3) * 0.9; };
 const ROAD = 0.09;
 
@@ -72,7 +90,8 @@ const outer = sheet(-352, -352, FAR, 88, 88, sandHeight);
 /** Along the seam the fine grid borrows the coarse one's heights, or there would be cracks between them. */
 const sand = sheet(-IN[0], -IN[1], 2, IN[0], IN[1], (x, z) => (Math.abs(x) >= IN[0] || Math.abs(z) >= IN[1] ? outer.height(x, z) : sandHeight(x, z)));
 const hard = sheet(-IN[0], -IN[1], 4, IN[0] / 2, IN[1] / 2, hardHeight), bed = sheet(-88, -110, 2, 22, 110, bedHeight);
-const ground = (x: number, z: number) => Math.max(sand.height(x, z), hard.height(x, z), Math.abs(x + 66) < 21 && Math.abs(z) < 109 ? bed.height(x, z) : -99, Math.abs(x - roadX(z)) < 3.1 ? ROAD : -99);
+const cut = (x: number, z: number, half: number) => Math.abs(x) < 30 && Math.abs(z) < 60 && ditchTo(x, z) < DW + 0.3 + half * 1.415;
+const ground = (x: number, z: number) => (Math.abs(x) < 24 && Math.abs(z) < 50 && ditchTo(x, z) < DW ? ditch(x, z).y : Math.max(sand.height(x, z), hard.height(x, z), Math.abs(x + 66) < 21 && Math.abs(z) < 109 ? bed.height(x, z) : -99, Math.abs(x - roadX(z)) < 3.1 ? ROAD : -99));
 const on = (x: number, z: number, up = 0): V3 => [x, ground(x, z) + up, z];
 /** Lowest ground under something, so no corner of it hangs in the air. */
 const sit = (x: number, z: number, r: number) => Math.min(...[[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => ground(x + a! * r, z + b! * r)));
@@ -81,9 +100,11 @@ function land(k: Kit) {
   const pale: V3 = [1.04, 1.03, 1], deep: V3 = [0.86, 0.66, 0.5];
   // fresh sand on the slip faces is redder, crests are bleached
   const tint = (x: number, z: number, y: number, n: V3): V3 => { const t = clamp((0.985 - n[1]) * 5) * 0.75 + (noise(x / 21 + 2, z / 21) - 0.5) * 0.3 - clamp(y / 30) * 0.25, u = clamp(t); return [0, 1, 2].map((i) => mix(pale[i]!, deep[i]!, u)) as V3; };
-  k.field("sand", sand.grid, sand.height, tint);
+  k.field("sand", sand.grid, sand.height, tint, { skip: (x, z) => cut(x + 1, z + 1, 1) });
+  // round the ditch the same ground again in small squares, so the hole in it can follow the walls
+  k.field("sand", { x0: -24, z0: -50, step: 0.5, nx: 96, nz: 204 }, sand.height, tint, { skip: (x, z) => !cut(Math.floor(x / 2) * 2 + 1, Math.floor(z / 2) * 2 + 1, 1) || cut(x + 0.25, z + 0.25, 0) });
   k.field("sand", outer.grid, outer.height, tint, { solid: false, skip: (x, z) => x >= -IN[0] && x < IN[0] && z >= -IN[1] && z < IN[1] });
-  k.field("grit", hard.grid, hard.height, (x, z) => { const v = 0.82 + 0.3 * noise(x / 14, z / 14 + 8); return [v, v, v]; }, { skip: (x, z) => Math.abs(x) > 104 || Math.abs(z) > 156 });
+  k.field("grit", hard.grid, hard.height, (x, z) => { const v = 0.82 + 0.3 * noise(x / 14, z / 14 + 8); return [v, v, v]; }, { skip: (x, z) => Math.abs(x) > 104 || Math.abs(z) > 156 || cut(x + 2, z + 2, 2) });
   k.field("cracked", bed.grid, bed.height, (x, z) => { const v = 0.85 + 0.3 * noise(x / 9, z / 9); return [v, v * 0.98, v * 0.95]; });
   for (let z = -170; z < 170; z += 4) {
     const a = roadX(z), b = roadX(z + 4), lift = (q: number) => ROAD + Math.max(0, Math.abs(q) - 146) * 0.1;
@@ -159,51 +180,107 @@ function ruin(k: Kit, x0: number, z0: number, x1: number, z1: number, h: number,
 const barrels = (k: Kit, x: number, z: number, n: number) => { for (let i = 0; i < n; i++) { const a = i * 2.2 + x, q = i ? 0.68 : 0; k.prop("Barrel_01", ...on(x + Math.cos(a) * q, z + Math.sin(a) * q), a); } };
 const crates = (k: Kit, x: number, z: number, yaw = 0) => { const r = rig(k, x, ground(x, z), z, yaw); for (const [u, y, d] of [[-0.95, 0, 0], [0.95, 0, 0.1], [-0.1, 0.62, 0]] as const) { r.box("wood", u, y, d, 1.8, 0.6, 0.98, { bevel: 0.02, tint: 0xa9a884 }); for (const e of [-0.6, 0.6]) r.box("wood", u + e, y + 0.02, d, 0.1, 0.56, 1.02, { solid: false, bevel: 0.01, tint: 0x8d8c6c }); } };
 
-// ---------------------------------------------------------------- the fort
+// ---------------------------------------------------------------- the town
 
-function fort(k: Kit) {
-  const F = MOUND, top = WALK + 1.15, X = 20, Z = 15, m = { tint: 0xfaf4ee, bevel: 0 };
-  claim(0, 0, 30);
-  for (const f of [1, -1] as const) {
-    const gate = f * -6;
-    k.wall("mud", "x", f * Z, -X, X, F - 1.2, F + top, 1, [{ at: gate, w: 3.6, h: 4.2, sill: 0 }], m);
-    k.arch("mud", "x", f * Z, gate, 3.6, F + 2.1, F + top + 0.02, 1, 0.3, 0xfaf4ee); k.box("mud", gate, F + top, f * Z, 5.4, 1.1, 1.3, { tint: 0xf3ebe2, bevel: 0.05 });
-    // merlons to stand behind, gaps to shoot through
-    for (let x = -X + 2.6, i = 0; x < X - 2; x += 1.9, i++) if (Math.abs(x - gate) > 3.3 && hash(i, f) > 0.14) k.box("mud", x, F + top - 0.05, f * Z, 1.05, 0.72, 0.95, { bevel: 0.07, tint: k.pick([0xffffff, 0xf3ebe2]) });
-    // the ends of the roof beams, which is where the scaffolding goes when it needs replastering
-    for (const h of [1.5, 2.75]) for (let x = -X + 3.4; x < X - 3; x += 1.55) if (Math.abs(x - gate) > 2.6) k.cyl("wood", x, F + h, f * (Z + 0.3), 0.055, 0.05, 0.62, 6, { pitch: f * Math.PI / 2, solid: false, tint: 0xa08a6c }); for (const s of [1, -1]) for (const h of [2, 3.4]) for (let i = 0; i < 9; i++) { const g = (i / 9) * 6.28 + h; k.cyl("wood", s * X + Math.cos(g) * 2.2, F + h, f * Z + Math.sin(g) * 2.2, 0.055, 0.05, 0.75, 6, { yaw: Math.PI / 2 - g, pitch: Math.PI / 2, solid: false, tint: 0xa08a6c }); }
-    // the walk behind them, on the end away from the gate
-    const a = f * -1.2, b = f * 17.4, lo = Math.min(a, b), hi = Math.max(a, b), z = f * (Z - 1.9), sx = f * 9;
-    k.slab("mud", lo, hi, F + WALK - 0.24, F + WALK, z - 1.45, z + 1.45, m); for (let x = lo + 0.35; x <= hi; x += (hi - lo - 0.7) / 4) k.box("mud", x, F - 0.4, z - f * 1.1, 0.5, WALK + 0.2, 0.5, m); for (let x = lo + 0.5; x < hi; x += 0.9) tube(k, "wood", [x, F + WALK - 0.34, z - 1.75], [x, F + WALK - 0.34, z + 1.4], 0.07, 0xb39a7c);
-    k.stairs("mud", sx, F, f * (Z - 3.35 - 4.3), f > 0 ? "z+" : "z-", 2.2, 4.3, WALK, { tint: 0xf3ebe2 });
-    for (const x of [f * 0.6, f * 5.6, f * 13.3]) post([x, F + WALK, z - f * 0.7], [x + f * 0.95, F + WALK, z + f * 0.7], { marksman: true, crouch: true });
-    // either end: a gap where the wall came down
-    for (const s of [1, -1] as const) {
-      ruin(k, s * X, f * (Z - 0.4), s * X, f * 4.2, top, [], 0.35); k.cyl("mud", s * X, F - 1.5, f * Z, 2.9, 2.35, top + 3, 16, { tint: 0xf6eee6 });
-      for (let i = 0; i < 8; i++) { const g = (i / 8) * 6.28; k.box("mud", s * X + Math.cos(g) * 2, F + top + 1.45, f * Z + Math.sin(g) * 2, 0.6, 0.6, 0.6, { yaw: -g, bevel: 0.06, tint: 0xf3ebe2 }); }
-      for (let i = 0; i < 9; i++) { const q = k.rand(0.2, 0.5); k.box("mud", s * (X + k.rand(-1.6, 1.6)), F - 0.12, f * k.rand(3, 4.8), q, q * 0.8, q, { yaw: k.rand(0, 3), roll: k.rand(-0.4, 0.4), solid: false, bevel: 0.05 }); }
-      post([s * (X - 1.3), F, f * 5.6], [s * (X - 1.1), F, f * 3.2], { team: f > 0 ? 0 : 1 });
-      post([s * (X + 1.4), F, f * 6.4], [s * (X + 1.5), F, f * 3.1], { team: f > 0 ? 0 : 1 });
+const WASH = [0xfaf0e2, 0xf0e2cc, 0xffeedb, 0xe9dcc8], MAROON = 0x8a4038, GREEN = 0x5a705c;
+interface Hole { /** metres from the start of the wall to the middle of it */ at: number; w: number; h: number; sill: number }
+/** Wall between two points of a rig, with holes in it. */
+function panel(r: ReturnType<typeof rig>, s: SurfaceId, x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, holes: Hole[], tint: number, thick = 0.36) {
+  const L = Math.hypot(x1 - x0, z1 - z0), along = Math.abs(x1 - x0) > Math.abs(z1 - z0), put = (a: number, b: number, lo: number, hi: number) => { if (b - a < 0.02 || hi - lo < 0.02) return; const m = (a + b) / 2 / L; r.box(s, x0 + (x1 - x0) * m, lo, z0 + (z1 - z0) * m, along ? b - a : thick, hi - lo, along ? thick : b - a, { tint, bevel: 0 }); };
+  let u = 0; for (const o of [...holes].sort((p, q) => p.at - q.at)) { put(u, o.at - o.w / 2, y0, y1); put(o.at - o.w / 2, o.at + o.w / 2, y0, y0 + o.sill); put(o.at - o.w / 2, o.at + o.w / 2, y0 + o.sill + o.h, y1); u = o.at + o.w / 2; } put(u, L, y0, y1);
+}
+/** Steps against a wall, drawn as steps and walked as a ramp, with a landing at the top. */
+function steps(k: Kit, r: ReturnType<typeof rig>, x: number, z: number, f: Side, y: number, rise: number, w: number, tint: number, s: SurfaceId = "mud") {
+  const run = rise * 1.3, n = Math.round(rise / 0.2);
+  for (let i = 0; i < n; i++) r.box(s, x, y - 0.1, z + (f * run * (i + 0.5)) / n, w, (rise * (i + 1)) / n + 0.1, run / n, { tint, solid: false, bevel: 0.015 });
+  unseen(k, () => { const a = f > 0 ? z : z - run, b = a + run, h = w / 2, lo = f > 0 ? y : y + rise, hi = f > 0 ? y + rise : y; block8(k, s, [r.at(x - h, y - 0.3, a), r.at(x + h, y - 0.3, a), r.at(x + h, y - 0.3, b), r.at(x - h, y - 0.3, b), r.at(x - h, lo, a), r.at(x + h, lo, a), r.at(x + h, hi, b), r.at(x - h, hi, b)]); });
+  r.box(s, x, y - 0.3, z + f * (run + 0.9), w, rise + 0.3, 1.8, { tint, bevel: 0 }); return z + f * (run + 0.9);
+}
+interface House { x: number; z: number; w: number; d: number; yaw: number; /** the side the steps are on, and which way they climb */ side: Side; up: Side; tall?: boolean; /** steps to the very top */ top?: boolean; band?: number; brick?: boolean }
+/** Flat-roofed houses. You can run through every one of them and get onto every roof. */
+const HOUSES: House[] = [
+  { x: 14.5, z: 40, w: 12, d: 9.4, yaw: 0.1, side: 1, up: 1, tall: true, top: true, band: MAROON }, { x: 16, z: 22, w: 9, d: 8.6, yaw: -0.09, side: -1, up: -1 },
+  { x: -20.5, z: 34, w: 11, d: 9.6, yaw: 0.19, side: 1, up: 1, tall: true, band: GREEN }, { x: -18, z: 52, w: 9.4, d: 8.4, yaw: -0.14, side: -1, up: 1, brick: true },
+  { x: 42, z: 47, w: 11.4, d: 9.6, yaw: -0.11, side: 1, up: 1, tall: true, top: true }, { x: 42.5, z: 28, w: 11, d: 8.6, yaw: 0.1, side: 1, up: 1, band: MAROON, brick: true },
+  { x: 12.8, z: -15.5, w: 7.6, d: 8.4, yaw: 0.08, side: -1, up: 1, band: GREEN }, { x: 1.5, z: -45, w: 11.6, d: 9.4, yaw: -0.09, side: -1, up: -1, tall: true, top: true },
+  { x: -15.5, z: -32, w: 11, d: 9.6, yaw: 0.14, side: -1, up: -1, tall: true, band: MAROON }, { x: -19, z: -52, w: 9.4, d: 8.6, yaw: -0.18, side: 1, up: -1 },
+  { x: 36.5, z: -27, w: 11.4, d: 9.6, yaw: 0.08, side: 1, up: -1, tall: true, top: true, brick: true }, { x: 38, z: -47, w: 10, d: 8.6, yaw: -0.1, side: 1, up: -1, band: GREEN }, { x: 41, z: -9, w: 9.4, d: 8.4, yaw: 0.03, side: 1, up: -1 },
+];
+const STOREY = 3.1, LIP = 0.72;
+function house(k: Kit, o: House) {
+  const { w, d, side: s, up: f } = o, F = TOWN + 0.12, H = F + STOREY, r = rig(k, o.x, 0, o.z, o.yaw), X = w / 2, Z = d / 2, m: SurfaceId = o.brick ? "plaster" : "mud", tint = o.brick ? k.pick([0xd9bf98, 0xcdb28c]) : k.pick(WASH), q = w * 0.24, door = (at: number): Hole => ({ at, w: 2.1, h: 2.35, sill: 0 }), window = (at: number): Hole => ({ at, w: 1.5, h: 1.15, sill: 1.02 });
+  claim(o.x, o.z, Math.max(w, d) / 2 + 2);
+  r.box(m, 0, F - 0.7, 0, w - 0.1, 0.7, d - 0.1, { tint: 0xcdbb9f, bevel: 0 });
+  for (const g of [1, -1] as const) panel(r, m, -X - 0.18, g * Z, X + 0.18, g * Z, F - 0.6, H, [{ ...door(X + 0.18 - g * q), h: 2.95 }, { ...window(X + 0.18 + g * q), sill: 1.62 }], tint);
+  for (const g of [1, -1] as const) panel(r, m, g * X, -Z, g * X, Z, F - 0.6, H, g === s ? [] : [{ ...window(Z), sill: 1.62 }], tint);
+  // lintels and sills, painted band
+  for (const g of [1, -1] as const) { r.box("wood", -g * q, F + 2.35, g * Z, 2.6, 0.16, 0.44, { solid: false, tint: 0x9a8468 }); r.box("wood", g * q, F + 2.17, g * Z, 1.9, 0.13, 0.44, { solid: false, tint: 0x9a8468 }); if (o.band) for (const [a, b] of [[-X - 0.02, -g * q - 1.06], [-g * q + 1.06, X + 0.02]] as const) { const lo = Math.min(a, b), hi = Math.max(a, b); r.box("plaster", (lo + hi) / 2, F - 0.5, g * (Z + 0.19), hi - lo, 1.38, 0.03, { solid: false, bevel: 0, tint: o.band }); } }
+  if (o.band) r.box("plaster", -s * (X + 0.19), F - 0.5, 0, 0.03, 1.38, d + 0.4, { solid: false, bevel: 0, tint: o.band });
+  // the roof, its lip, and the way up
+  r.box(m, 0, H - 0.24, 0, w + 0.34, 0.24, d + 0.34, { tint, bevel: 0 }); for (let i = 0; i < 5; i++) r.tube("wood", [-X + 1 + (i * (w - 2)) / 4, H - 0.36, -Z - 0.45], [-X + 1 + (i * (w - 2)) / 4, H - 0.36, Z + 0.45], 0.075, 0xa08a6c);
+  const run = STOREY * 1.3, base = F - 0.12, land = steps(k, r, s * (X + 0.18 + 0.95), f * (Z - 1.8 - run - 0.05), f, base, H - base, 1.9, tint, m), gap: Hole = { at: Z + land, w: 1.9, h: LIP, sill: 0 };
+  const ux = o.tall ? -s * (X - w * 0.24) : 0, uw = w * 0.48, edge = -s * X + s * uw;
+  const lip = (x0: number, z0: number, x1: number, z1: number, y: number, holes: Hole[] = []) => { const e = z0 === z1 ? 0.15 : 0; panel(r, m, x0 - e, z0, x1 + e, z1, y, y + LIP, holes, tint, 0.3); };
+  for (const g of [1, -1] as const) { if (o.tall) lip(Math.min(edge, s * X), g * Z, Math.max(edge, s * X), g * Z, H); else lip(-X, g * Z, X, g * Z, H); } lip(s * X, -Z, s * X, Z, H, [gap]); if (!o.tall) lip(-s * X, -Z, -s * X, Z, H);
+  const team = (g: Side): 0 | 1 => { const [, , pz] = r.at(0, 0, g); return pz > o.z ? 0 : 1; }, at = (x: number, y: number, z: number): V3 => r.at(x, y, z);
+  // indoors you shoot out of the windows and doors
+  for (const g of [1, -1] as const) { post(at(g * q + g * 1.35, F, g * (Z - 1.1)), at(g * q, F, g * (Z - 0.95)), { team: team(g) === 0 ? 1 : 0 }); post(at(-g * q - g * 1.7, F, g * (Z - 1.1)), at(-g * q, F, g * (Z - 0.7)), { team: team(g) === 0 ? 1 : 0 }); }
+  const free_ = o.tall ? s * (X - w * 0.13) : 0;
+  for (const g of [1, -1] as const) if (!(o.tall && g === f)) post(at(free_ + (o.tall ? 0 : -g * w * 0.2), H, g * (Z - 2.4)), at(free_ + (o.tall ? 0 : -g * w * 0.2), H, g * (Z - 0.85)), { marksman: true, crouch: true, team: team(g) === 0 ? 1 : 0 });
+  if (!o.tall) { const tx = -s * (X - 1.4), tz = -f * (Z - 1.4); r.tube("shipPaint", [tx, H + 0.35, tz], [tx, H + 1.45, tz], 0.55, TIN, true, 18); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) r.box("stained", tx + a * 0.35, H, tz + b * 0.35, 0.07, 0.4, 0.07, { solid: false }); r.box("wood", s * 0.6, H, -f * (Z - 0.9), 1.4, 0.5, 0.8, { tint: 0xa9a884, bevel: 0.02 }); return; }
+  // a second storey on the half away from the steps
+  const U = H + 2.85, ud = f * (Z - 1.5); for (const g of [1, -1] as const) panel(r, m, ux - uw / 2 - 0.18, g * Z, ux + uw / 2 + 0.18, g * Z, H, U, [window(uw / 2 + 0.18)], tint);
+  panel(r, m, -s * X, -Z, -s * X, Z, H, U, [window(Z)], tint); panel(r, m, edge, -Z, edge, Z, H, U, [{ at: Z + ud, w: 2, h: 2.3, sill: 0 }], tint);
+  r.box(m, ux, U - 0.22, 0, uw + 0.36, 0.22, d + 0.36, { tint, bevel: 0 }); for (const g of [1, -1] as const) { lip(ux - uw / 2, g * Z, ux + uw / 2, g * Z, U); post(at(ux + 1.3, H, g * (Z - 1.1)), at(ux, H, g * (Z - 0.9)), { marksman: true, team: team(g) === 0 ? 1 : 0 }); } lip(-s * X, -Z, -s * X, Z, U);
+  if (!o.top) { lip(edge, -Z, edge, Z, U); r.box("shipPaint", ux, U, 0, 1.5, 0.9, 1.2, { tint: TIN, bevel: 0.05 }); return; }
+  const l2 = steps(k, r, edge + s * 1.08, f * (Z - 2.8), f === 1 ? -1 : 1, H, U - H, 1.7, tint, m); lip(edge, -Z, edge, Z, U, [{ at: Z + l2, w: 1.8, h: LIP, sill: 0 }]);
+  for (const g of [1, -1] as const) post(at(ux, U, g * (Z - 2.4)), at(ux, U, g * (Z - 0.85)), { marksman: true, crouch: true, team: team(g) === 0 ? 1 : 0 });
+}
+/** Concrete ditch through the middle of town: a way across that nobody on a roof can see into, unless they're standing over it. */
+function trench(k: Kit) {
+  const G = TOWN; for (const way of DITCH) for (let i = 0; i < way.length - 1; i++) {
+    const [ax, az, ay] = way[i]!, [bx, bz, by] = way[i + 1]!, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, nx = uz, nz = -ux, n = Math.max(1, Math.round(L / 0.5)), p = (t: number, o: number, y: number): V3 => [ax + ux * t + nx * o, y, az + uz * t + nz * o], fl = (t: number) => mix(ay, by, clamp(t / L));
+    flat(k, "concrete", [p(0, -DW - 0.1, ay), p(L, -DW - 0.1, by), p(L, DW + 0.1, by), p(0, DW + 0.1, ay)], 0xe8cfae);
+    // a sill where it comes out, over the edge of the sand
+    for (const [end, t, s] of [[ay, 0, -1], [by, L, 1]] as const) if (end === TOWN) { const [a, b] = [t - 0.25, t + s * 1.1].sort((g, h) => g - h) as [number, number]; flat(k, "concrete", [p(a, -DW - 0.6, TOWN + 0.05), p(b, -DW - 0.6, TOWN + 0.05), p(b, DW + 0.6, TOWN + 0.05), p(a, DW + 0.6, TOWN + 0.05)], 0xe8cfae); }
+    if (i) flat(k, "concrete", Array.from({ length: 14 }, (_, j): V3 => [ax + Math.cos((j / 14) * 6.283) * (DW + 0.1), ay - 0.006, az - Math.sin((j / 14) * 6.283) * (DW + 0.1)]), 0xe8cfae);
+    for (const s of [1, -1] as const) for (let j = 0; j < n; j++) {
+      const t0 = (j * L) / n - (j ? 0 : 0.3), t1 = ((j + 1) * L) / n + (j === n - 1 ? 0.3 : 0), mid = p((t0 + t1) / 2, s * (DW + 0.2), 0); if (DITCH.some((w) => w !== way && ditchTo(mid[0], mid[2], [w]) < DW - 0.22)) continue;
+      const slab = (o0: number, o1: number, lo0: number, lo1: number, hi: number, tint: number) => { const [a, b] = s > 0 ? [o0, o1] : [-o1, -o0]; block8(k, "concrete", [p(t0, a, lo0), p(t0, b, lo0), p(t1, b, lo1), p(t1, a, lo1), p(t0, a, hi), p(t0, b, hi), p(t1, b, hi), p(t1, a, hi)], tint); };
+      slab(DW, DW + 0.35, fl(t0) - 0.4, fl(t1) - 0.4, G + 0.3, j % 6 ? 0xe6cdaa : 0xd8bf9c); if (!DITCH.some((w) => w !== way && ditchTo(mid[0] + nx * s * 0.45, mid[2] + nz * s * 0.45, [w]) < DW + 0.6)) slab(DW + 0.3, DW + 1, G - 0.5, G - 0.5, G + 0.13, 0xefd8b6);
     }
-    post([gate + 2.9, F, f * (Z - 1.4)], [gate + 0.9, F, f * (Z - 1)]); post([gate - 2.8, F, f * (Z + 1.5)], [gate - 0.8, F, f * (Z + 1.3)]);
+    if (i) { const s: Side = i % 2 ? 1 : -1; post([ax + nx * s * 1.05 + ux * 1.7, ay, az + nz * s * 1.05 + uz * 1.7], [ax - nx * s * 0.4, ay, az - nz * s * 0.4]); post([ax - nx * s * 1.05 - ux * 1.7, ay, az - nz * s * 1.05 - uz * 1.7], [ax + nx * s * 0.4, ay, az + nz * s * 0.4]); }
   }
-  // the keep: one room you can run through, and a roof that sees everything
-  const hw = 5.5, hd = 4.5, up = 3.45;
-  for (const f of [1, -1] as const) {
-    k.wall("mud", "x", f * hd, -hw - 0.3, hw + 0.3, F - 0.4, F + up, 0.6, [{ at: f * 2.4, w: 2.4, h: 2.45, sill: 0.4 }, { at: f * -2.6, w: 1.1, h: 0.9, sill: 1.5 }], m);
-    k.wall("mud", "z", f * hw, -hd, hd, F - 0.4, F + up, 0.6, [{ at: f * -1.2, w: 1.1, h: 0.9, sill: 1.5 }], m);
-    k.wall("mud", "x", f * (hd + 0.05), -hw - 0.2, hw + 0.2, F + up, F + up + 0.95, 0.4, [{ at: f * 1.9, w: 1.2, h: 0.6, sill: 0.4 }, { at: f * -2.6, w: 1.2, h: 0.6, sill: 0.4 }], m);
-    post([f * 1.9, F + up, f * (hd - 2.2)], [f * 1.9, F + up, f * (hd - 0.75)], { marksman: true, crouch: true, team: f > 0 ? 0 : 1 }); post([f * -4.2, F + up, f * (hd - 2)], [f * -2.6, F + up, f * (hd - 0.75)], { marksman: true, crouch: true, team: f > 0 ? 0 : 1 });
-    post([f * 4.3, F, f * (hd - 1.3)], [f * 2.5, F, f * (hd - 0.9)], { team: f > 0 ? 0 : 1 });
-  }
-  k.slab("mud", -hw - 0.3, hw + 0.3, F + up - 0.3, F + up, -hd - 0.25, hd + 0.25, m);
-  k.wall("mud", "z", -hw - 0.05, -hd, hd, F + up, F + up + 0.95, 0.4, [], m); k.wall("mud", "z", hw + 0.05, -hd, 1.6, F + up, F + up + 0.95, 0.4, [], m);
-  k.stairs("mud", hw + 1.4, F, -4.2, "z+", 2.1, 6, up, { tint: 0xf3ebe2 }); k.slab("mud", hw + 0.3, hw + 2.45, F - 0.4, F + up, 1.8, hd, m);
-  k.prop("wooden_table_02", -3.6, F + 0.05, 0.4, 0.4); k.prop("jug_01", -3.5, F + 0.85, 0.3); k.prop("Lantern_01", -3.9, F + 0.85, 0.6, 1);
-  // courtyard: a dry well, a market stall nobody came back for
-  k.cyl("mud", -12.5, F - 0.2, 0.5, 1.25, 1.2, 1.1, 18, { tint: 0xefe4d8 }); k.cyl("rubber", -12.5, F + 0.86, 0.5, 0.95, 0.95, 0.06, 18, { solid: false, tint: 0x111111 }); for (const e of [-1, 1]) k.box("wood", -12.5, F, 0.5 + e * 1.3, 0.16, 2.5, 0.16, { solid: false }); tube(k, "wood", [-12.5, F + 2.4, -1], [-12.5, F + 2.4, 2], 0.07); both(-12.5, 0.5, 1.4, 1.6, { crouch: true });
-  crates(k, -13.6, -8.6, 0.2); barrels(k, 14.6, 5, 3); k.prop("quiver_tree_01", 13.6, F - 0.05, -1.4, 1, 1.5); k.prop("quiver_tree_01", -16.4, F - 0.05, 7.6, 4, 1.25);
-  for (const [px, pz] of [[11.2, 5.4], [16.4, 5.4], [11.2, 9], [16.4, 9]] as const) k.box("wood", px, F - 0.1, pz, 0.12, 2.5, 0.12, { solid: false }); k.drape([11, F + 2.35, 5.2], [16.6, F + 2.4, 5.2], [16.6, F + 2.25, 9.2], [11, F + 2.3, 9.2], 0.35, [0xb8452f, 0xe6d8bd], 10);
+  for (const [x, z, yaw] of [[-8.3, 7, 0], [2.4, -20.5, -0.72], [-6.6, 27, 0.4]] as const) { const r = rig(k, x, G, z, yaw); r.box("concrete", 0, 0.1, 0, 6, 0.22, 2.8, { tint: 0xe2caa8, bevel: 0.03 }); for (const e of [1, -1]) r.box("concrete", e * 3.4, -0.1, 0, 1, 0.3, 2.8, { tint: 0xe2caa8, bevel: 0.05 }); }
+}
+/** Tall blast walls with a foot, dropped in a row by a crane. */
+function blast(k: Kit, x: number, z: number, n: number, yaw: number) {
+  const r = rig(k, x, 0, z, yaw); for (let i = 0; i < n; i++) { const u = (i - (n - 1) / 2) * 1.26, e = r.at(u, 0, 0), y = sit(e[0], e[2], 0.5) - 0.06, lean = (hash(i + x, z) - 0.5) * 0.05, t = k.pick([0xe6d4b8, 0xd8c6aa, 0xf0dfc4]); r.box("concrete", u, y, 0, 1.2, 3.1, 0.24, { tint: t, bevel: 0.03, pitch: lean }); r.box("concrete", u, y, 0, 1.2, 0.42, 0.78, { tint: t, bevel: 0.1 }); for (const c of [0.9, 2.3]) r.box("stained", u, y + c, 0, 0.1, 0.16, 0.27, { solid: false, bevel: 0, tint: 0x5f564c }); }
+  const [hw, hd] = spread(n * 0.63, 0.4, yaw); both(x, z, hw, hd);
+}
+/** What was the tallest house in town: two storeys of wall, half of the upper floor, no roof. */
+function shell(k: Kit, x: number, z: number) {
+  const y = TOWN; ruin(k, x - 6, z - 5, x + 6, z - 5, 5.6, [3, 9], 0.45); ruin(k, x - 6, z + 5, x + 6, z + 5, 5.4, [3.4, 8.6], 0.5); ruin(k, x - 6, z - 5, x - 6, z + 5, 5.8, [6.6], 0.5); ruin(k, x + 6, z - 5, x + 6, z + 5, 4.6, [3], 0.6); claim(x, z, 8);
+  k.slab("mud", x - 0.4, x + 5.8, y + 2.85, y + 3.1, z - 4.8, z + 0.6, { tint: 0xf6eee6, bevel: 0 }); for (const [a, b] of [[-0.1, 0.2], [5.4, 0.2], [-0.1, -4.4]] as const) k.box("mud", x + a, y - 0.3, z + b, 0.5, 3.2, 0.5, { tint: 0xf6eee6, bevel: 0 }); for (let i = 0; i < 5; i++) tube(k, "wood", [x - 1 - k.rand(0, 1), y + 2.75, z - 4.2 + i * 1.1], [x + 5.8, y + 2.75, z - 4.2 + i * 1.1], 0.08, 0xa08a6c);
+  k.stairs("mud", x - 4.75, y, z - 3.9, "z+", 1.8, 3.9, 3.1, { tint: 0xf6eee6 }); k.slab("mud", x - 5.7, x - 0.3, y + 2.85, y + 3.1, z, z + 1.9, { tint: 0xf6eee6, bevel: 0 }); k.box("mud", x - 0.7, y - 0.3, z + 1.5, 0.5, 3.2, 0.5, { tint: 0xf6eee6, bevel: 0 });
+  post([x + 3.4, y + 3.1, z - 2.4], [x + 3, y + 3.1, z - 4], { marksman: true, team: 0 }); post([x - 2.4, y + 3.1, z + 0.6], [x - 1.4, y + 3.1, z + 1.3], { marksman: true, team: 1 }); post([x + 4.4, y, z + 3.6], [x + 2.6, y, z + 4]); post([x - 1.2, y, z - 3.6], [x - 2.9, y, z - 4]);
+  for (let i = 0; i < 16; i++) { const g = k.rand(0.2, 0.6), a = k.rand(0, 6.28), q = k.rand(5, 8.5), px = x + Math.cos(a) * q * 1.1, pz = z + Math.sin(a) * q; k.box("mud", px, ground(px, pz) - g * 0.3, pz, g * 1.3, g * 0.8, g, { yaw: k.rand(0, 6), roll: k.rand(-0.4, 0.4), solid: false, bevel: 0.05 }); }
+}
+function bunker(k: Kit, x: number, z: number) {
+  const y = TOWN + KNOLL, r = rig(k, x, 0, z, 0.2), slot = (at: number): Hole => ({ at, w: 2.2, h: 0.5, sill: 1.75 }), t = 0xffdcb4; claim(x, z, 6);
+  r.box("concrete", 0, y - 0.7, 0, 7.2, 0.76, 5.6, { tint: t, bevel: 0 }); for (const g of [1, -1] as const) { panel(r, "concrete", -3.6, g * 2.8, 3.6, g * 2.8, y - 0.6, y + 2.5, [{ at: 3.6 - g * 2.1, w: 2, h: 2.75, sill: 0 }, slot(3.6 + g * 1.3)], t, 0.5); panel(r, "concrete", g * 3.6, -2.8, g * 3.6, 2.8, y - 0.6, y + 2.5, [slot(2.8)], t, 0.5); }
+  r.box("concrete", 0, y + 2.4, 0, 8.1, 0.36, 6.5, { tint: t, bevel: 0.07 }); r.box("plaster", 0, y + 2.45, 3.27, 8.05, 0.2, 0.02, { solid: false, tint: MAROON, bevel: 0 }); r.box("plaster", 0, y + 2.45, -3.27, 8.05, 0.2, 0.02, { solid: false, tint: MAROON, bevel: 0 });
+  for (const g of [1, -1] as const) { post(r.at(g * 2.6, y + 0.06, g * 0.6), r.at(g * 1.3, y + 0.06, g * 1.75), { team: g > 0 ? 1 : 0 }); guard(x, z, 4, 3.2, g, g); }
+}
+function town(k: Kit) {
+  for (const h of HOUSES) house(k, h); trench(k); bunker(k, 4, 3); shell(k, 42, 9);
+  for (const [x, z, n, a] of [[-14, 21, 4, 0.1], [6.5, 31, 3, -0.2], [27.5, 36.8, 3, 1.5], [21.5, 9, 3, 1.35], [-13, -8, 4, 0.25], [6, -34.5, 3, 0.3], [26.5, -38, 3, 1.7], [33, -13.5, 3, 0.1], [34, 18.5, 3, -0.1], [-30, -44, 3, 0.2], [-31, 45, 3, -0.2], [50, -36, 3, 0.4], [51.5, 37.5, 2, 0.2]] as const) blast(k, x, z, n, a);
+  for (const [x, z, a] of [[8.5, 14.5, 0.3], [-10.5, 41, 1], [31.5, 40, 0.2], [-1, -31, 0.4], [-25, -22, 1.2], [47, 18.4, 0.1], [29.5, -17.5, 1.5]] as const) if (free(x, z, 1.4)) { crates(k, x, z, a); both(x, z, 1.8, 1.2, { crouch: true }); }
+  for (const [x, z, n] of [[9.6, 35, 3], [35.4, 33.4, 2], [-8, -26, 3], [18.5, -8, 2], [30.6, -34, 3], [-27.5, 28, 2]] as const) barrels(k, x, z, n);
+  // shade over an alley, washing over another, and a tank that got this far and no further
+  for (const [x, z, a, c] of [[23, 24, 0, 0xb8452f], [-10.2, 35.6, 0.2, 0x3a7f84], [32, -45, 0, 0xb8452f], [-7, -38, 0.1, 0xc79a3e]] as const) { const r = rig(k, x, TOWN, z, a); for (const [u, d] of [[-1.7, -1.6], [1.7, -1.6], [1.7, 1.6], [-1.7, 1.6]] as const) r.tube("wood", [u, -0.2, d], [u, 2.6, d], 0.05, 0xa08a6c); k.drape(r.at(-1.9, 2.65, -1.8), r.at(1.9, 2.55, -1.8), r.at(1.9, 2.4, 1.8), r.at(-1.9, 2.5, 1.8), 0.3, [c, 0xe6d8bd], 8); r.box("wood", 0, 0, 0, 2.6, 0.85, 1, { tint: 0xa08a6c, bevel: 0.03 }); both(x, z, 1.4, 0.7, { crouch: true }); }
+  tank(k, -1.5, 13.5, 0.9, 0.5, 0x6d745c); tank(k, 17, -29.5, 2.2, -0.5);
+  for (const [x, z] of [[-13, 27], [22.5, -53], [28, 55], [-27, -40]] as const) k.prop("quiver_tree_01", ...on(x, z, -0.06), x, 1.4);
 }
 
 // ---------------------------------------------------------------- the plane that didn't make it
@@ -382,11 +459,11 @@ function mesas(k: Kit) { [[0.35, 620, 80, 75], [0.8, 820, 50, 120], [1.45, 720, 
 
 function build(k: Kit) {
   posts.length = lanes.length = taken.length = turn = 0; spawns[0].length = spawns[1].length = 0;
-  land(k); fort(k); plane(k); road(k); pipeline(k); oil(k); archway(k);
+  land(k); town(k); plane(k); road(k); pipeline(k); oil(k); archway(k);
   for (const f of [1, -1] as const) { hamlet(k, f); nests(k, f); camp(k, f); }
-  crag(k, -80, 26, 2.8, 4.2); crag(k, -82, -28, 2.6, 4); crag(k, 47, 22, 2.4, 3.4); crag(k, 46, -20, 2.5, 3.6); scatter(k); mesas(k);
+  crag(k, -80, 26, 2.8, 4.2); crag(k, -82, -28, 2.6, 4); scatter(k); mesas(k);
   const path = (xs: ((z: number) => number)): V3[] => [132, 112, 90, 66, 44, 22, 0, -22, -44, -66, -90, -112, -132].map((z) => on(xs(z), z));
-  lanes.push(path(wadiX), path((z) => roadX(z) - 4.4), path((z) => 66 + 2 * Math.sin(z / 30)), [[-6, 131], [-20, 97], [-17, 76], [-12.6, 50], [-8, 28], [-6, 13], [0, 7.4], [6, -13], [8, -28], [-13, -50], [-17, -76], [-20, -97], [-6, -131]].map(([x, z]) => on(x!, z!)), [[-48, 131], [-50, 106], [-52, 84], [-50, 54], [-50, 26], [-46, 4], [-52, -30], [-50, -54], [-52, -84], [-50, -106], [-48, -131]].map(([x, z]) => on(x!, z!)));
+  lanes.push(path(wadiX), path((z) => roadX(z) - 4.4), path((z) => 66 + 2 * Math.sin(z / 30)), [[-6, 131], [-20, 97], [-17, 76], [-12.6, 62], [4.5, 48.5]].map(([x, z]) => on(x!, z!)).concat(DITCH[0]!.slice(1, -1).map(([x, z, y]): V3 => [x, y, z]), [[15.5, -42.5], [14, -57], [-17, -76], [-20, -97], [-6, -131]].map(([x, z]) => on(x!, z!))), [[-48, 131], [-50, 106], [-52, 84], [-50, 54], [-50, 26], [-46, 4], [-52, -30], [-50, -54], [-52, -84], [-50, -106], [-48, -131]].map(([x, z]) => on(x!, z!)));
   for (const f of [1, -1] as const) for (const [x, z] of [[-3, 143], [10, 144], [-20, 142], [28, 145], [-46, 142.5], [54, 143]] as const) spawns[f > 0 ? 0 : 1].push(on(x, f * z));
   k.clip(-EDGE - 3, -EDGE, -6, 30, -170, 170); k.clip(EDGE, EDGE + 3, -6, 30, -170, 170); for (const f of [1, -1]) k.clip(-EDGE, EDGE, -6, 30, f > 0 ? END : -END - 3, f > 0 ? END + 3 : -END);
 }
@@ -394,7 +471,7 @@ function build(k: Kit) {
 export const dunes: MapDef = {
   id: "dunes",
   name: "Empty Quarter",
-  blurb: "Three hundred metres of open desert. Pick a dune, mind the drop, take the long shot.",
+  blurb: "A desert town between two dunes. Hold a roof, run the trench, or shoot over all of it.",
   bounds: { min: [-105, -5, -154], max: [105, 17, 154] },
   sky: { hdr: "syferfontein_18d_clear_puresky", sunAzimuth: 1.3, sunColor: [13.5, 10.2, 6.6], skyScale: 1.05 },
   look: { exposure: 0.64, fogDensity: 0.002, fogHeight: 5, fogTint: [1.1, 0.98, 0.84], shafts: 0.7, lift: [0, 0.002, 0.008], gain: [1.02, 1, 0.98], saturation: 1.08, bloom: 0.06, haze: 0.0011, gusts: 0.7 },
@@ -403,6 +480,6 @@ export const dunes: MapDef = {
   lanes,
   spawns,
   posts,
-  menu: { pos: [-31, 12.6, 113], look: [-6, 1, 0] },
+  menu: { pos: [-17, 13.5, 70], look: [6, 0, 0] },
   build,
 };
