@@ -24,6 +24,9 @@ Use Chrome or another browser with WebGL 2.
 | What a potato, a paintball and a firework do where they land | `src/game/throws.ts` for the rules, `src/game/mess.ts` for how it looks |
 | Kill names and points | `src/game/score.ts` |
 | Your all-time stats | `src/game/career.ts` keeps them, `src/ui/record.ts` shows them |
+| Which moments get clipped, what they're worth and what they're called | `TABLE` in `src/game/moments.ts` |
+| Highlights: the reel after a match, the Highlights tab | `src/ui/reel.ts` |
+| Highlights: how clips are filmed, drawn over and saved | `src/engine/recorder.ts`, `tape.worker.ts`, `overlay.ts` and `mux.ts`. `bun tools/reel.ts` measures what filming costs |
 | Maps | `src/world/maps/`, then list the map in `src/world/build.ts` |
 | Materials | `src/world/surfaces.ts` |
 | Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures |
@@ -62,6 +65,16 @@ An account is a name and one or more passkeys, with no email or password. It liv
 Each browser keeps its own tally and never rewrites it. What it gains goes up in batches, and the account adds each batch once, so a lost reply or a second tab can't count a kill twice. Signing in on a browser with stats the account hasn't seen asks before adding them. Settings are simpler: the last ones saved anywhere win, and signing in where they differ asks which to keep.
 
 A passkey belongs to the host it was made on, so one made on localhost won't open an account on guns.bryanhu.com.
+
+## How highlights work
+
+The game films itself while you play, at 1280x720 and 30 frames a second, and forgets everything but the last few seconds. When something good happens it keeps those seconds and a little of what follows, and moments close together become one clip. The page only hands each picture to a worker. The worker draws the crosshair, hit marker, kill feed and caption on it, and encodes it. If a match starts running slow, filming stops until the next one.
+
+The best five clips play after the match. They're also kept in the browser's IndexedDB, up to 150 MB, and the weakest go first. Nothing is uploaded or counted.
+
+Clips have the guns and the map in them but no music, so a cut never lands in the middle of a tune.
+
+Filming needs WebCodecs. Without it there's no reel, no Highlights tab and no setting. A browser that can't write MP4 saves WebM.
 
 ## After changing a map
 
