@@ -261,4 +261,5 @@ out("cock", wet(mix(.4, (scrape(.12, 900, 4000), 0, .12), (pitch(pk(S(ar, 1.19, 
 # a metre of steel leaving sideways, and then finding something
 f = T2(.7); out("rod_fly", wet(mix(.8, (pk(pitch(sw(7), .55))[:int(.7 * SR)], 0, .5), (flt(noise(.7, 400, 4200), 400) * ((.5 + .5 * np.sin(2 * np.pi * 21 * f)) ** 2 * np.interp(f, [0, .04, .7], [0, 1, 0]))[:, None], 0, .9), (bell(620, .7, .3), 0, .12)), STREET, .2), -16, 80, o=.2)
 f = T2(1.3); out("rod_land", wet(mix(1.4, (bf("metal_hit_06", .35), 0, .7), (bf("wood_hit_03", .25), .003, .5), (bell(410, 1.3, .42) * (.6 + .4 * np.cos(2 * np.pi * 13 * f * (1 + .15 * f)))[:, None], .004, .42), (sub(180, 70, .1, .03), 0, .5)), STREET, .16), -14, 80, o=.3)
-json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]
+# silly.py makes a few more, which stay on the list
+CUES = "src/engine/cues.json"; more = {n for n in json.load(open(CUES)) if n not in meta and os.path.exists(f"{OUT}{n}.webm")}; json.dump(sorted(more | set(meta)), open(CUES, "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]
