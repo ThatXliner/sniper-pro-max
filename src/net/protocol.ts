@@ -1,4 +1,4 @@
-import { KNIVES, LEVELS, NADES, PAINTS, PARTS, PISTOL, RIFLES, weaponOf, type Difficulty, type Fitted, type Held, type NadeId } from "../game/config";
+import { KNIVES, LEVELS, NADES, PAINTS, PARTS, PISTOL, RIFLES, slotsOf, weaponOf, type Difficulty, type Fitted, type Held, type NadeId } from "../game/config";
 import type { Zone } from "../game/rig";
 import type { Totals } from "../game/totals";
 
@@ -82,7 +82,7 @@ const fits = { num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x
 /** Keeps the parts that exist and go where they say, and a paint the game has, so nobody can make others load something odd. */
 export function cleanHeld(h: Held): Held {
   const gun = RIFLES.find((r) => r.id === h.id), parts: Fitted = {}; if (!gun) return { id: h.id, parts, paint: 0 };
-  for (const p of PARTS) if (h.parts && Object.hasOwn(h.parts, p.slot) && h.parts[p.slot] === p.id) parts[p.slot] = p.id; return { id: h.id, parts, paint: PAINTS.includes(h.paint) ? h.paint : gun.paint };
+  const slots = slotsOf(gun); for (const p of PARTS) if (slots.some((s) => s.slot === p.slot) && h.parts && Object.hasOwn(h.parts, p.slot) && h.parts[p.slot] === p.id) parts[p.slot] = p.id; return { id: h.id, parts, paint: PAINTS.includes(h.paint) ? h.paint : gun.paint };
 }
 /** Reads what a browser sent, keeping only messages of a known shape. */
 export function readUp(raw: string): Up | null {

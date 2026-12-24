@@ -1,5 +1,5 @@
 import { at as file } from "../engine/files";
-import { KNIVES, NADES, PARTS, SLOTS, holdover, type Loadout, type Rifle } from "../game/config";
+import { KNIVES, NADES, PARTS, gap, holdover, rifleOf, slotsOf, type Loadout, type Rifle } from "../game/config";
 import { pattern, STILL } from "../game/recoil";
 import type { Bench } from "../game/viewmodel";
 import { button, h } from "./dom";
@@ -10,7 +10,7 @@ const SPAN = 2, W = 96, H = 52;
 /** When each round leaves if you hold or mash the trigger, in seconds, for the first `SPAN` of them. */
 export function beats(r: Rifle) {
   const out: number[] = [], n = r.auto?.burst; let t = 0, shots = 0;
-  while (t < SPAN - 1e-6 && shots < r.mag) { out.push(t); shots++; t += n && shots % n === 0 ? r.auto!.pause! : r.cycle; }
+  while (t < SPAN - 1e-6 && (shots < r.mag || r.action === "single")) { out.push(t); shots++; t += n && shots % n === 0 ? r.auto!.pause! : gap(r); }
   return out;
 }
 const svg = (inner: string) => `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${inner}</svg>`;
@@ -32,14 +32,14 @@ const hands = (r: Rifle) => { const bar = (y: number, share: number, say: string
 /** What's on a gun and goes with it, in pictures. Pointing at one says what it is; pressing one takes you to where you change it. */
 export function gear(l: Loadout, go: (at: Bench) => void) {
   const box = h("div", "gear"), item = (at: Bench, label: string, img: string | undefined, name: string) => { const b = button(img ? "" : "empty", img ? `<img src="${file(`/ui/${img}.webp`)}" alt="" draggable="false"/>` : "<i></i>", () => go(at)); b.ariaLabel = `${label}: ${name}. Change`; b.dataset.say = name; box.append(b); };
-  for (const s of SLOTS) { const p = PARTS.find((q) => q.id === l.parts[s.slot]); item(s.slot, s.label, p && partPicture(p.id, l.rifle), p?.name ?? `Add ${s.slot === "optic" ? "an optic" : s.slot === "side" ? "a side sight" : s.slot === "muzzle" ? "a muzzle" : s.slot === "under" ? "a grip" : "a magazine"}`); }
+  for (const s of slotsOf(rifleOf(l))) { const p = PARTS.find((q) => q.id === l.parts[s.slot]); item(s.slot, s.label, p && partPicture(p.id, l.rifle), p?.name ?? `Add ${s.slot === "optic" ? "an optic" : s.slot === "side" ? "a side sight" : s.slot === "muzzle" ? "a muzzle" : s.slot === "under" ? "a grip" : "a magazine"}`); }
   item("knife", "Knife", l.knife, KNIVES.find((k) => k.id === l.knife)?.name ?? ""); item("nade", "Grenade", l.nade, NADES[l.nade].name); return box;
 }
 /** How a gun behaves, in pictures. */
 export function glance(r: Rifle) {
-  const dials = h("div", "dials"), n = hits(r), shots = beats(r).length, cm = Math.max(0, Math.round(Math.tan(holdover(r, 60)) * 6000));
+  const dials = h("div", "dials"), near = hits(r), n = hits(r, 100), from = Array.from({ length: 100 }, (_, m) => m).find((m) => hits(r, m) === n), shots = beats(r).length, cm = Math.max(0, Math.round(Math.tan(holdover(r, 60)) * 6000));
   const dial = (art: string, say: string) => { const f = h("figure", "", `${art}${say ? `<figcaption>${say}</figcaption>` : ""}`); dials.append(f); return f; };
-  dial(body(n), `Kills in ${n} shot${n > 1 ? "s" : ""}`); dial(rhythm(r), `${shots} shots in ${SPAN} s`); dial(magazine(r.mag), `${r.mag} rounds`);
+  /* one that hits harder far off says how far; one that fades says what it does up close */ dial(body(Math.min(near, n)), n < near ? `Kills in ${n} shot${n > 1 ? "s" : ""} past ${from} m` : `Kills in ${near} shot${near > 1 ? "s" : ""}`); dial(rhythm(r), `${shots} shots in ${SPAN} s`); dial(magazine(r.mag), `${r.mag} round${r.mag > 1 ? "s" : ""}`);
   const kick = dial("<canvas></canvas>", "Recoil").querySelector("canvas")!; dial(flight(cm), cm ? `Drops ${cm}&nbsp;cm at&nbsp;60&nbsp;m` : "No bullet drop"); dial(hands(r), "");
   requestAnimationFrame(() => { if (kick.isConnected) drawTarget(kick, [{ holes: pattern(r, true), color: "#ffcf5c", join: !!r.auto, ring: r.hipSpread * STILL }], true); });
   return dials;

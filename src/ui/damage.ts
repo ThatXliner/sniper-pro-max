@@ -15,7 +15,7 @@ function graph(lines: Line[], far: number, least: number, say: (m: number) => st
     ${edges.slice(1).map((d, i) => `<rect class="band${i ? "" : " kill"}" x="${L}" y="${Y(edges[i]!).toFixed(1)}" width="${W - L - R}" height="${(Y(d) - Y(edges[i]!)).toFixed(1)}"/><text class="dim" x="${L - 7}" y="${((Y(d) + Y(edges[i]!)) / 2 + 4).toFixed(1)}" text-anchor="end">${names[i]}</text>`).join("")}
     ${[0, 1, 2, 3, 4].map((i) => `<text class="dim" x="${X(i * step)}" y="${H - 7}" text-anchor="middle">${+(i * step).toFixed(1)}${i === 4 ? " m" : ""}</text>`).join("")}
     ${[...lines].reverse().map((l) => `<path class="${l.cls}" d="${path(l)}"/>`).join("")}
-    ${end.map(({ l, y }) => `<text x="${W - R + 9}" y="${y.toFixed(1)}">${l.name}</text><text class="dim" x="${W - R + 9}" y="${(y + 11.5).toFixed(1)}">${l.at(0) - l.at(far) > 0.5 ? `${Math.round(l.at(0))} to ${Math.round(l.at(far))}` : Math.round(l.at(0))}</text>`).join("")}
+    ${end.map(({ l, y }) => `<text x="${W - R + 9}" y="${y.toFixed(1)}">${l.name}</text><text class="dim" x="${W - R + 9}" y="${(y + 11.5).toFixed(1)}">${Math.abs(l.at(0) - l.at(far)) > 0.5 ? `${Math.round(l.at(0))} to ${Math.round(l.at(far))}` : Math.round(l.at(0))}</text>`).join("")}
     <g class="at"><path d="M0 ${T}V${H - B}"/>${lines.map((l) => `<circle class="${l.cls}" r="3.5"/>`).join("")}</g></svg>`), svg = f.querySelector("svg")!, at = f.querySelector<SVGGElement>(".at")!, note = f.querySelector("span")!, dots = [...f.querySelectorAll("circle")];
   svg.onpointermove = (e) => { const b = svg.getBoundingClientRect(), k = Math.min(b.width / W, b.height / H), x = (e.clientX - b.left - (b.width - W * k) / 2) / k, m = Math.min(far, Math.max(0, ((x - L) / (W - L - R)) * far)); at.style.opacity = "1"; at.style.transform = `translateX(${X(m)}px)`; dots.forEach((c, i) => { c.setAttribute("cy", `${Y(lines[i]!.at(m))}`); c.style.opacity = lines[i]!.at(m) < least ? "0" : "1"; }); note.textContent = say(m); };
   svg.onpointerleave = () => { at.style.opacity = "0"; note.textContent = rest; }; return f;
@@ -24,7 +24,7 @@ const zone = (r: Rifle, z: keyof Rifle["damage"]) => (m: number) => r.damage[z] 
 /** What a gun does to a head, a body and a limb from here to the far end of a map. The dashed line is the body damage of the one you have now. */
 export function gunDamage(r: Rifle, was: Rifle | null) {
   const lines: Line[] = [{ name: "Head", cls: "head", at: zone(r, "head") }, { name: "Body", cls: "body", at: zone(r, "torso") }, { name: "Limbs", cls: "limb", at: zone(r, "limb") }], n = (d: number) => `${shots(d)}`; if (was && was.id !== r.id) lines.push({ name: was.name, cls: "was", at: zone(was, "torso") });
-  const f = r.falloff, rest = lines[3] ? `Dashed: ${was!.name}, body` : f ? `Weaker past ${f[0]} m` : "The same at any distance";
+  const f = r.falloff, rest = lines[3] ? `Dashed: ${was!.name}, body` : f ? (f[2] > (f[3] ?? 1) ? `Weak up close, full past ${f[1]} m` : `Weaker past ${f[0]} m`) : "The same at any distance";
   return graph(lines, FAR, 6, (m) => { const [a, b, c] = lines.map((l) => n(l.at(m))); return `${Math.round(m)} m: ${a} to the head, ${b} body, ${c} limbs`; }, rest, "Damage over range");
 }
 export function blastDamage(n: Nade, was: Nade | null) {

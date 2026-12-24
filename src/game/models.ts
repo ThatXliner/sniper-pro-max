@@ -54,6 +54,8 @@ export interface GunModel {
   laser?: THREE.Vector3 | null;
   /** aiming point of the side sight, if it has one. It leans over by `LEAN` */
   side?: THREE.Vector3 | null;
+  /** the parts of a gun you load one round at a time */
+  breech?: Record<"lever" | "block" | "hammer" | "round", THREE.Object3D> | null;
   mats: Mats; kind: LitKind;
   /** marker positions in gun space */
   at: { muzzle: THREE.Vector3; sight: THREE.Vector3; fore: THREE.Vector3; eject: THREE.Vector3; knob: THREE.Vector3 };
@@ -68,7 +70,8 @@ export async function loadGun(file: string, paint: number, kind: LitKind = "view
   const root = (await load(file)).clone(true);
   const mats = dress(root, kind, paint);
   const v = (n: string) => root.getObjectByName(n)?.position.clone() ?? new THREE.Vector3();
-  return { root, bolt: root.getObjectByName("bolt") ?? null, mag: root.getObjectByName("mag") ?? null, scope: root.getObjectByName("scope") ?? null, mats, kind, at: { muzzle: v("muzzle"), sight: v("sight"), fore: v("fore"), eject: v("eject"), knob: v("knob") } };
+  const [lever, block, hammer, round] = ["lever", "block", "hammer", "round"].map((n) => root.getObjectByName(n)); if (round) round.visible = false;
+  return { root, breech: lever && block && hammer && round ? { lever, block, hammer, round } : null, bolt: root.getObjectByName("bolt") ?? null, mag: root.getObjectByName("mag") ?? null, scope: root.getObjectByName("scope") ?? null, mats, kind, at: { muzzle: v("muzzle"), sight: v("sight"), fore: v("fore"), eject: v("eject"), knob: v("knob") } };
 }
 
 /** Scanned guns come out of the library facing +X with their own textures; turn them to -Z and split the moving parts. */
@@ -102,7 +105,7 @@ async function loadMosin(kind: LitKind): Promise<GunModel> {
 export const MOUNT: Record<string, { rail: [y: number, z: number]; under: [y: number, z: number]; bore?: number }> = {
   intervention: { rail: [0.0915, -0.04], under: [0.027, -0.47], bore: 1.02 }, awp: { rail: [0.0765, -0.04], under: [-0.002, -0.35], bore: 1.02 }, scout: { rail: [0.0665, -0.02], under: [0.009, -0.3], bore: 0.82 },
   bolt_action_rifle_7_62: { rail: [0.07, -0.02], under: [0.0, -0.42], bore: 0.8 }, dragunov: { rail: [0.078, -0.06], under: [0.011, -0.36], bore: 0.82 }, barrett: { rail: [0.1005, -0.02], under: [0.026, -0.44], bore: 1.2 },
-  ak47: { rail: [0.0865, -0.02], under: [0.018, -0.29], bore: 0.8 }, m16: { rail: [0.0765, -0.01], under: [0.0265, -0.3], bore: 0.8 }, ppsh: { rail: [0.0715, -0.02], under: [0.0325, -0.27], bore: 0.95 },
+  ak47: { rail: [0.0865, -0.02], under: [0.018, -0.29], bore: 0.8 }, m16: { rail: [0.0765, -0.01], under: [0.0265, -0.3], bore: 0.8 }, ppsh: { rail: [0.0715, -0.02], under: [0.0325, -0.27], bore: 0.95 }, sharps: { rail: [0.0685, -0.15], under: [0.0205, -0.31], bore: 1 },
 };
 /** How far a side sight leans to the right, so how far the gun rolls to bring it level. */
 export const LEAN = Math.PI / 4;

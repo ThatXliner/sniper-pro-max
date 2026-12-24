@@ -1,5 +1,5 @@
 import { at as file } from "../engine/files";
-import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SLOTS, STOCK, TUNE_RANGE, fitted, holdover, leastDrop, pace, plain, rifleOf, saveSettings, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
+import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SLOTS, STOCK, TUNE_RANGE, fade, fitted, holdover, leastDrop, pace, plain, rifleOf, saveSettings, slotsOf, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
 import type { Action } from "../engine/keys";
 import { FAR } from "../game/range";
 import { WALK } from "../game/player";
@@ -10,16 +10,17 @@ import { characterOf } from "../game/characters";
 import { powerIcon } from "./character";
 import { blastDamage, gunDamage } from "./damage";
 import { bulletDrop } from "./drop";
+import { gunOn, KEYS } from "./lobby";
 import { button, h, slider } from "./dom";
 import { drawTarget, flip, verdict } from "./recoil";
 
 /** One line of the comparison. `span` runs from the worst end of the bar to the best; without it neither end is better. */
 interface Stat<T> { label: string; of(t: T): number; text(t: T): string; span?: [worst: number, best: number] }
 const s2 = (n: number) => `${n.toFixed(2)} s`;
-/** How many rounds to the body put someone down up close. */
-export const hits = (r: Rifle) => Math.ceil(100 / r.damage.torso);
-const ACTION: Record<Rifle["action"], string> = { bolt: "Bolt-action", semi: "Semi-auto", auto: "Full auto", burst: "Three-round burst" };
-// ammunition and rate run from five rounds to seventy, so their bars grow by the root
+/** How many rounds to the body put someone down from this far. */
+export const hits = (r: Rifle, metres = 0) => Math.ceil(100 / (r.damage.torso * fade(r, metres)));
+const ACTION: Record<Rifle["action"], string> = { bolt: "Bolt-action", semi: "Semi-auto", auto: "Full auto", burst: "Three-round burst", single: "Single shot" };
+// ammunition and rate run from one round to seventy, so their bars grow by the root
 const GUN: Stat<Rifle>[] = [
   { label: "Rounds", of: (r) => Math.sqrt(r.mag), text: (r) => `${r.mag}`, span: [0, 9] },
   { label: "Fires", of: (r) => Math.sqrt(pace(r)), text: (r) => `${Math.round(pace(r))} a minute`, span: [0, 32] },
@@ -55,7 +56,8 @@ const slotOf = (at: Bench) => SLOTS.find((s) => s.slot === at);
 /** Which picture shows a part. Magazines have one for each gun. */
 export const partPicture = (id: string, rifle: string) => (rifle === "mosin" ? ({ extended: "mosin_mag", quickmag: "mosin_clip" } as Record<string, string>)[id] : id === "extended" || id === "quickmag" ? `mag-${rifle}-${id}` : undefined) ?? id;
 const picture = (img: string | undefined) => (img ? `<img src="${file(`/ui/${img}.webp`)}" alt="" draggable="false"/>` : `<i class="bare"></i>`);
-const COLUMNS = ["Heavy", "Light", "Rapid"];
+/** The guns by kind, each with where it stops in `RIFLES`. */
+const SHELVES: [name: string, end: number][] = [["Heavy", 3], ["Light", 6], ["Rapid", 9], ["Long", 10]];
 const knifeOf = (l: Loadout) => KNIVES.find((k) => k.id === l.knife) ?? KNIVES[0]!;
 
 /** Everything you can carry on the left, what you're carrying on the right. Pressing a place on the gun turns the left into what fits there, and pointing at anything tries it on. */
@@ -64,14 +66,14 @@ export class LoadoutScreen {
   constructor(private game: Game, private s: Settings, /** opens the character screen, when there is one to open */ private who: () => (() => void) | null) { addEventListener("resize", () => this.measure()); }
   open(at: Bench = "rifle") { this.at = at; this.game.onBench = () => this.place(); this.render(); this.game.study(at); }
   close() { clearTimeout(this.trying); if (this.game.bench) this.game.study(null); }
-  key(e: KeyboardEvent) { const n = +e.key; if (n >= 1 && n <= this.s.loadouts.length) this.choose(n - 1); }
+  key(e: KeyboardEvent) { const n = gunOn(e.key, this.s.loadouts.length); if (n >= 0) this.choose(n); }
   /** One step out: from a part to all the guns. False when there's nowhere left to step. */
   back() { if (this.at === "rifle") return false; this.go("rifle"); return true; }
 
   private get l() { return this.game.loadout; }
   private click() { this.game.audio.play("ui_click", { bus: "ui" }); }
   private go(at: Bench) { this.at = at; this.click(); this.render(); this.game.study(at); }
-  private choose(i: number) { this.s.pick = i; saveSettings(this.s); this.click(); this.render(); this.game.study(this.at); }
+  private choose(i: number) { this.s.pick = i; const slot = slotOf(this.at); if (slot && !slotsOf(rifleOf(this.l)).includes(slot)) this.at = "rifle"; saveSettings(this.s); this.click(); this.render(); this.game.study(this.at); }
   private change(l: Loadout) { this.s.loadouts[this.s.pick] = l; saveSettings(this.s); this.game.audio.play(this.at === "knife" ? "knife_draw" : this.at === "nade" ? "pin" : slotOf(this.at) ? "mag_in" : "ui_click", { bus: "ui" }); this.render(); this.game.study(this.at); }
 
   /** What you would be carrying with this card pressed. */
@@ -100,7 +102,7 @@ export class LoadoutScreen {
   private fill(l: Loadout, was: Rifle, r: Rifle) {
     const focus = (document.activeElement as HTMLElement | null)?.dataset.key, here = this.slots.contains(document.activeElement); this.slots.replaceChildren(); this.slots.hidden = this.at === "knife" || this.at === "nade";
     const tile = (at: Bench, label: string, art: string, value: string) => { const b = this.tag(button(at === this.at ? "on" : "", `${art}<span>${label}</span><b>${value}</b>`, () => this.go(at === this.at ? "rifle" : at)), `slot-${at}`), dot = () => this.dots.get(at as Slot); b.onpointerenter = () => dot()?.classList.add("lit"); b.onpointerleave = () => dot()?.classList.remove("lit"); this.slots.append(b); return b; };
-    for (const s of SLOTS) { const p = PARTS.find((q) => q.id === l.parts[s.slot]); tile(s.slot, s.slot === "under" ? "Under" : s.label, picture(p ? partPicture(p.id, l.rifle) : this.bare(s.slot, l.rifle)), s.slot === "side" && p ? p.name.replace(/^Side (.)/, (_, c: string) => c.toUpperCase()) : p?.name ?? s.bare); }
+    for (const s of slotsOf(r)) { const p = PARTS.find((q) => q.id === l.parts[s.slot]); tile(s.slot, s.slot === "under" ? "Under" : s.label, picture(p ? partPicture(p.id, l.rifle) : this.bare(s.slot, l.rifle)), s.slot === "side" && p ? p.name.replace(/^Side (.)/, (_, c: string) => c.toUpperCase()) : p?.name ?? s.bare); }
     const tuned = !!this.s.tunes[r.id] || this.s.paints[r.id] !== undefined; tile("paint", "Paint, tuning", `<i class="swatch" style="background:#${this.game.paint(r).toString(16).padStart(6, "0")}"></i>`, tuned ? "Yours" : "Stock");
     const canvas = tile("recoil", "Recoil", "<canvas></canvas>", "Try it").querySelector("canvas")!; canvas.title = verdict(r, true); if (here && focus) this.slots.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
     const same = JSON.stringify([was.kick, was.hipSpread, was.cycle]) === JSON.stringify([r.kick, r.hipSpread, r.cycle]), set = (q: Rifle, color: string) => ({ holes: pattern(q, true), color, join: !!q.auto, ring: q.hipSpread * STILL });
@@ -113,13 +115,13 @@ export class LoadoutScreen {
     for (const k of TUNE_RANGE) sliders.append(slider(k.label, t[k.key], k.key === "drop" ? leastDrop(r) : k.min, k.max, 0.05, (v) => { this.s.tunes[r.id] = { ...STOCK, ...(this.s.tunes[r.id] ?? {}), [k.key]: v }; this.compare(); }, (v) => { const say = UNITS[k.key], on = (x: number) => say(tuned(fitted(r, this.l.parts), { ...(this.s.tunes[r.id] ?? {}), [k.key]: x })); return on(v) + (Math.abs(v - 1) < 0.001 ? "" : ` <s>${on(1).replace(/ at .*/, "")}</s>`); }, save));
     box.append(sliders, button("link", "Back to stock", () => { delete this.s.tunes[r.id]; delete this.s.paints[r.id]; this.change(plain(r.id)); })); return box;
   }
-  /** Shows a card on the right while you point at it. The gun itself waits a moment, so sweeping across doesn't swap nine of them. */
+  /** Shows a card on the right while you point at it. The gun itself waits a moment, so sweeping across doesn't swap ten of them. */
   private card(b: HTMLButtonElement, l: Loadout) {
     const on = () => { this.compare(l); clearTimeout(this.trying); this.trying = window.setTimeout(() => this.game.study(this.at, l), 70); }; b.onpointerenter = on; b.onfocus = () => { if (b.matches(":focus-visible")) on(); }; return b;
   }
   private arsenal() {
-    const box = h("div", "arsenal"), l = this.l, col = (name: string, cells: HTMLElement[]) => { const c = h("section", "", `<h3>${name}</h3>`); c.append(...cells); box.append(c); };
-    COLUMNS.forEach((name, c) => col(name, RIFLES.slice(c * 3, c * 3 + 3).map((r, i) => { const n = c * 3 + i, set = this.s.loadouts[n]!, extra = Object.keys(set.parts).length, b = this.tag(button(`cell ${set === l ? "on" : ""}`, `<kbd>${n + 1}</kbd>${picture(r.id)}<b>${r.name}</b><span>${ACTION[r.action]}</span>${extra ? `<em title="${extra} part${extra > 1 ? "s" : ""} fitted">${"<i></i>".repeat(extra)}</em>` : ""}`, () => this.choose(n)), `gun-${r.id}`); b.setAttribute("aria-pressed", String(set === l)); return this.card(b, set); })));
+    const box = h("div", "arsenal"), l = this.l, col = (name: string, cells: HTMLElement[]) => { const c = h("section", cells.length < 3 ? "wide" : "", `<h3>${name}</h3>`); c.append(...cells); box.append(c); };
+    SHELVES.forEach(([name, end], c) => { const first = SHELVES[c - 1]?.[1] ?? 0; col(name, RIFLES.slice(first, end).map((r, i) => { const n = first + i, set = this.s.loadouts[n]!, extra = Object.keys(set.parts).length, b = this.tag(button(`cell ${set === l ? "on" : ""}`, `<kbd>${KEYS[n]}</kbd>${picture(r.id)}<b>${r.name}</b><span>${ACTION[r.action]}</span>${extra ? `<em title="${extra} part${extra > 1 ? "s" : ""} fitted">${"<i></i>".repeat(extra)}</em>` : ""}`, () => this.choose(n)), `gun-${r.id}`); b.setAttribute("aria-pressed", String(set === l)); return this.card(b, set); })); });
     const c = characterOf(this.s.tool), who = this.who(), gear = (at: Bench, img: string, name: string, what: string) => { const b = this.tag(button("cell", `${picture(img)}<b>${name}</b><span>${what}</span>`, () => this.go(at)), `gear-${at}`); return b; };
     const me = button("cell", `${powerIcon(c)}<b>${c.name}</b><span>${c.power}</span>`, () => { this.click(); who?.(); }); me.disabled = !who; const more = h("section", "more"); more.append(gear("knife", l.knife, knifeOf(l).name, "Knife"), gear("nade", l.nade, NADES[l.nade].name, "Grenade"), me); box.append(more); return box;
   }
@@ -129,7 +131,7 @@ export class LoadoutScreen {
     const stage = h("div", "stage"); stage.onpointerdown = (e) => { if (this.at === "recoil") { void this.game.audio.start(); void this.game.input.lock(); return; } this.drag = { x: e.clientX, y: e.clientY }; stage.setPointerCapture(e.pointerId); }; stage.onpointerup = stage.onpointercancel = () => (this.drag = null);
     stage.onpointermove = (e) => { if (!this.drag) return; const q = this.game.vm.spin; q.x += (e.clientX - this.drag.x) * 0.008; q.y += (e.clientY - this.drag.y) * 0.006; this.drag = { x: e.clientX, y: e.clientY }; };
     stage.onwheel = (e) => { const q = this.game.vm.spin; q.zoom = Math.min(1.35, Math.max(0.5, q.zoom * Math.exp(e.deltaY * 0.0012))); };
-    for (const s of SLOTS) { const d = button("dot", `<span>${s.label}</span>`, () => this.go(s.slot)); d.ariaLabel = s.label; d.tabIndex = -1; this.dots.set(s.slot, d); }
+    for (const s of slotsOf(rifleOf(this.l))) { const d = button("dot", `<span>${s.label}</span>`, () => this.go(s.slot)); d.ariaLabel = s.label; d.tabIndex = -1; this.dots.set(s.slot, d); }
     this.root.classList.toggle("shooting", this.at === "recoil");
     if (this.at === "rifle") pick.append(this.arsenal()); else if (this.at !== "recoil") {
       const { now, list, title } = this.cards(), top = h("header"), tray = h("div", "tray"); top.append(this.tag(button("link", "All guns", () => this.go("rifle")), "all"), h("h3", "", title)); if (this.at === "paint") tray.append(this.workshop());
