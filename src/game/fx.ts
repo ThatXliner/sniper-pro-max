@@ -32,7 +32,7 @@ export class Fx {
       transparent: true, depthWrite: false, uniforms: { ...shared }, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: `attribute vec4 iPos; attribute vec4 iVel; attribute vec4 iCol; attribute vec2 iMisc; varying vec2 vQ; varying vec4 vC; varying float vG; varying vec3 vW; varying float vSeed;
         void main() { vQ = position.xy * 2.0; vC = iCol; vG = iMisc.x; vSeed = iMisc.y; vW = iPos.xyz; vec4 mv = viewMatrix * vec4( iPos.xyz, 1.0 ); vec3 v = mat3( viewMatrix ) * iVel.xyz; vec2 o;
-          if ( iVel.w > 0.0 ) { vec2 d = length( v.xy ) > 1e-4 ? normalize( v.xy ) : vec2( 0, 1 ); o = d * position.y * ( iPos.w + length( v.xy ) * iVel.w ) + vec2( -d.y, d.x ) * position.x * iPos.w; }
+          if ( iVel.w > 0.0 ) { vec2 d = length( v.xy ) > 1e-4 ? normalize( v.xy ) : vec2( 0, 1 ); o = d * position.y * ( iPos.w + length( v.xy ) * iVel.w ) + vec2( d.y, -d.x ) * position.x * iPos.w; }
           else { float c = cos( iMisc.y ), s = sin( iMisc.y ); o = mat2( c, s, -s, c ) * position.xy * iPos.w; }
           mv.xy += o; gl_Position = iCol.a <= 0.0 ? vec4( 2.0, 2.0, 2.0, 1.0 ) : projectionMatrix * mv; }`,
       fragmentShader: `varying vec2 vQ; varying vec4 vC; varying float vG; varying vec3 vW; varying float vSeed; ${GI_GLSL}
