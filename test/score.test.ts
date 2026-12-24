@@ -10,6 +10,11 @@ test("quick kills chain into named multikills, slow ones don't", () => {
   expect(kill(s, 1).multi?.name).toBe("Double kill"); for (const t of [2, 3, 4]) kill(s, t); expect(kill(s, 5).multi?.name).toBe("Ultra kill");
   expect(kill(s, 5 + MULTI_WINDOW + 0.1).multi).toBeNull();
 });
+test("time spent reloading doesn't count against a streak", () => {
+  const s = new Score(); kill(s, 0); expect(s.left(2)).toBeCloseTo(1 - 2 / MULTI_WINDOW); s.hold(3); expect(s.left(5)).toBeCloseTo(1 - 2 / MULTI_WINDOW); expect(kill(s, 7).multi?.name).toBe("Double kill");
+  // one that has already run out stays gone
+  expect(s.left(12)).toBe(0); s.hold(1); expect(kill(s, 13).multi).toBeNull();
+});
 test("dying ends the run", () => { const s = new Score(); kill(s, 0); kill(s, 1); s.died(); expect(kill(s, 1.5).multi).toBeNull(); expect(s.best).toBe(2); });
 test("every sniper rifle kills with one shot to the body, however it is tuned", () => {
   for (const r of RIFLES.filter((q) => !rapid(q))) for (const k of TUNE_RANGE) for (const v of [k.min, k.max]) expect(tuned(r, { ...STOCK, [k.key]: v }).damage.torso).toBeGreaterThanOrEqual(100);

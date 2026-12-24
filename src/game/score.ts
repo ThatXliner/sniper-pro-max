@@ -16,7 +16,10 @@ export class Score {
   /** One per shot, however many people it went through. Knives and grenades aren't shots. */
   hit(t: ShotTags) { if (!t.by && !t.bodies) this.hits++; }
   died() { this.deaths++; this.run = 0; this.chain = 0; }
-  chainAt(now: number) { return now - this.lastKill < MULTI_WINDOW ? this.chain : 0; }
+  /** Time that doesn't count against the chain. */
+  hold(dt: number) { this.lastKill += dt; }
+  /** How much of the time to add to the chain is left, from 1 to 0. */
+  left(now: number) { return this.chain ? Math.max(0, 1 - (now - this.lastKill) / MULTI_WINDOW) : 0; }
   kill(k: KillInfo, now: number): { awards: Award[]; multi: { level: number; name: string } | null; run: string | null } {
     this.chain = now - this.lastKill < MULTI_WINDOW ? this.chain + 1 : 1; this.lastKill = now;
     this.kills++; this.run++; this.best = Math.max(this.best, this.run); this.longest = Math.max(this.longest, k.distance); this.bestMulti = Math.max(this.bestMulti, this.chain);
