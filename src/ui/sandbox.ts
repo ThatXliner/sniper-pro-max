@@ -1,4 +1,4 @@
-import type { Action, Tweak } from "../engine/keys";
+import type { Tweak } from "../engine/keys";
 import { FIELD } from "../game/config";
 import type { Game } from "../game/game";
 import type { Sandbox } from "../game/sandbox";
@@ -22,15 +22,21 @@ export function crowd(now: number, set: (n: number) => void) {
   for (let n = 1; n <= FIELD; n++) { const b = button(n <= now ? "man on" : "man", MAN, () => set(n)); b.ariaLabel = `${n} ${n === 1 ? "bot" : "bots"}`; b.setAttribute("aria-pressed", String(n === now)); row.append(b); }
   f.append(row); return f;
 }
-/** What a paused sandbox has that a match doesn't. `redo` saves and draws the screen again, `go` drops you back in. */
-export function panel(game: Game, box: Sandbox, redo: () => void, go: () => void) {
-  const on = (id: (typeof SWITCHES)[number]["id"]) => (id === "slow" ? box.slow : box.set[id]), key = (a: Action) => { const k = game.key(a); return k === "none" ? "" : `<kbd>${k}</kbd>`; };
-  const flips = h("fieldset", "choice flips", "<legend>Switches</legend>"), row = h("div", "flip-row"), note = h("p");
+/** What you'd stop for: the marker, and standing a bot somewhere. */
+const TOOLS: { id: Tweak; label: string; art: string }[] = [
+  { id: "return", label: "Back to the marker", art: '<ellipse cx="12" cy="18" rx="8.500" ry="3.200"/><path d="M12 3v11.500M7.800 10.500 12 14.700l4.200-4.200"/>' },
+  { id: "spot", label: "Move the marker here", art: '<ellipse cx="12" cy="19" rx="7" ry="2.500"/><path d="M12 18.500c-3.800-4-5.500-6.700-5.500-9.500a5.500 5.500 0 0 1 11 0c0 2.800-1.700 5.500-5.500 9.500z"/><circle cx="12" cy="9" r="1.800"/>' },
+  { id: "bot", label: "Put a bot where I look", art: '<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><circle cx="12" cy="8.200" r="2"/><path d="M8.800 17v-2.700q0-2 2-2h2.400q2 0 2 2V17"/>' },
+];
+/** Those, as buttons. `go` drops you straight back in, and one that can't be done says why instead. */
+export function tools(game: Game, go: () => void) {
+  const row = h("div", "tools"); for (const t of TOOLS) { const b = button("", `${icon(t.art)}<b role="status">${t.label}</b>`, () => { const no = game.tweak(t.id); if (no) b.querySelector("b")!.textContent = no; else go(); }); row.append(b); } return row;
+}
+/** What can be switched while it's paused. `redo` saves and draws the screen again. */
+export function switches(box: Sandbox, redo: () => void) {
+  const on = (id: (typeof SWITCHES)[number]["id"]) => (id === "slow" ? box.slow : box.set[id]), flips = h("fieldset", "choice flips", "<legend>Switches</legend>"), row = h("div", "flip-row"), note = h("p");
   for (const s of SWITCHES) { const b = button(on(s.id) ? "on" : "", `${icon(s.art)}<b>${s.label}</b>`, () => { if (s.id === "slow") box.slow = !box.slow; else box.set[s.id] = !box.set[s.id]; redo(); }); b.setAttribute("aria-pressed", String(on(s.id))); b.onpointerenter = b.onfocus = () => { note.textContent = s.note; }; row.append(b); }
-  row.onpointerleave = () => { note.textContent = ""; }; flips.append(row, note);
-  const deeds = h("div", "deeds"), deed = (t: Tweak, label: string, then: () => void) => deeds.append(button("", `${key(t)}<span>${label}</span>`, () => { game.tweak(t); then(); }));
-  deed("spot", "Move the marker here", redo); deed("return", "Back to the marker", go); deed("bot", "Bot where I'm looking", redo); deed("clear", "Clear the bots", redo);
-  return [flips, deeds];
+  row.onpointerleave = () => { note.textContent = ""; }; flips.append(row, note); return flips;
 }
 /** What the corner of the screen says when you drop in. */
-export const tips = (k: (a: Action) => string) => [`${k("return")} puts you back on the marker`, `${k("spot")} moves the marker to where you are`, `${k("bot")} stands a bot where you're looking, ${k("clear")} clears them out`, `${k("slow")} is slow motion`, `<kbd>Esc</kbd> has the rest`];
+export const TIPS = ["<kbd>Esc</kbd> has your marker, bots, slow motion and the rest"];

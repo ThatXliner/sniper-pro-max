@@ -18,7 +18,7 @@ import { LoadoutScreen } from "./loadout";
 import { posters, rack } from "./lobby";
 import { record, tally } from "./record";
 import type { Highlights, ReelScreen } from "./reel";
-import { crowd, panel } from "./sandbox";
+import { crowd, switches, tools } from "./sandbox";
 
 type Opt<T> = { v: T; label: string; note: string };
 
@@ -145,7 +145,7 @@ export class Menu {
     }
     if (!(online(s.mode) && (paused || s.room === "open"))) opts.append(this.choice(sandbox ? "How good they are" : "Bots", LEVELS.map((d) => ({ v: d, label: DIFFICULTY[d].name, note: DIFFICULTY[d].blurb })), levelOf(s), (v) => { if (box) box.train(v); else if (sandbox) s.sandbox.level = v; else s.difficulty = v; }));
     const legs = this.choice("Legs", [{ v: "classic", label: "Classic", note: "Sprint, slide, dive, hop, climb." }, { v: "flow", label: "Flow", note: "Adds wall running, jumping off walls and a double jump." }], s.legs, (v) => { s.legs = v; }); opts.append(legs);
-    if (sandbox) { const redo = () => { this.save(); this.click(); this.render(); }; opts.prepend(crowd(box?.count ?? s.sandbox.bots, (n) => { if (box) box.crowd(n); else s.sandbox.bots = n; redo(); }), legs); if (box) opts.append(...panel(this.game, box, redo, () => void this.play())); }
+    if (sandbox) { const redo = () => { this.save(); this.click(); this.render(); }; opts.prepend(crowd(box?.count ?? s.sandbox.bots, (n) => { if (box) box.crowd(n); else s.sandbox.bots = n; redo(); }), legs); if (box) { opts.prepend(tools(this.game, () => void this.play())); opts.append(switches(box, redo)); } }
     k.append(opts); return k;
   }
   private settings() {

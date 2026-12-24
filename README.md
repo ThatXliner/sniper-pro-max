@@ -9,7 +9,7 @@ bun run dev      # http://localhost:5188
 
 Use Chrome or another browser with WebGL 2.
 
-Sandbox is the mode for practising. You're alone on any map with no clock and no score, and nothing you do there is recorded. Stand bots where you like, change your gun or your legs without dying, and save a marker to run the same line again.
+Sandbox is the mode for practising. You're alone on any map with no clock and no score, and nothing you do there is recorded. Stand bots where you like, change your gun or your legs without dying, and save a marker to run the same line again. It's all in the menu when you press Esc.
 
 ## Where to change things
 
@@ -25,7 +25,7 @@ Sandbox is the mode for practising. You're alone on any map with no clock and no
 | How bots learn you're camping | `src/game/haunts.ts` |
 | What a potato, a paintball and a firework do where they land | `src/game/throws.ts` for the rules, `src/game/mess.ts` for how it looks |
 | Kill names and points | `src/game/score.ts` |
-| The sandbox: marker, bots, switches | `src/game/sandbox.ts` for the rules, `src/ui/sandbox.ts` for its part of the paused screen. Its keys are `TWEAKS` in `src/engine/keys.ts` |
+| The sandbox: marker, bots, switches | `src/game/sandbox.ts` for the rules, `src/ui/sandbox.ts` for its part of the paused screen. Players can give its tools keys: `TWEAKS` in `src/engine/keys.ts` |
 | Your all-time stats | `src/game/career.ts` keeps them, `src/ui/record.ts` shows them |
 | Which moments get clipped, what they're worth and what they're called | `TABLE` in `src/game/moments.ts` |
 | Highlights: the reel after a match, the Highlights tab | `src/ui/reel.ts` |

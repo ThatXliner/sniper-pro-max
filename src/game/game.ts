@@ -6,7 +6,7 @@ import { shared } from "../engine/lighting";
 import { MAX_SMOKE, Pipeline, screen } from "../engine/pipeline";
 import { loadWorld, texturesReady, type World } from "../engine/world";
 import { Hud, type Marker } from "../ui/hud";
-import { tips } from "../ui/sandbox";
+import { TIPS } from "../ui/sandbox";
 import { mapById } from "../world/build";
 import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from "./actor";
 import { drillOf } from "./arsenal";
@@ -202,7 +202,7 @@ export class Game {
     this.player.legs = s.legs; this.player.onEvent = (ev, p) => this.onMove(ev, p);
     this.spawn(true); this.setPhase("playing"); this.audio.playMusic(`music_${w.def.id}`); this.audio.playBed(`amb_${w.def.id}`);
     const who = characterOf(s.tool), k = (a: Action) => `<kbd>${this.key(a)}</kbd>`;
-    this.hud.tip(this.sandbox ? tips(k) : [...(this.primary.side ? [`${k("sight")} swaps between your main and side sight, even while aiming`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} dives. Press it near the top of a jump to go higher`, ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.stamina ? [`Double-tap ${k("sprint")} to run flat out`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("loadout")} picks another gun for your next spawn`, `${k("nade")} ${NADES[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
+    this.hud.tip(this.sandbox ? TIPS : [...(this.primary.side ? [`${k("sight")} swaps between your main and side sight, even while aiming`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} dives. Press it near the top of a jump to go higher`, ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.stamina ? [`Double-tap ${k("sprint")} to run flat out`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("loadout")} picks another gun for your next spawn`, `${k("nade")} ${NADES[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
   }
   /** What a live game does to this screen. */
   private stage(hooks: SquadHooks, rig: Stage["rig"], free: Stage["free"]): Stage {
@@ -278,13 +278,13 @@ export class Game {
   private refit() { if (!this.self.alive || !this.next.changed) return; this.player.releaseHook(false); this.dress(); this.audio.play("draw"); }
   /** Back to the marker, from anywhere, dead or not. */
   private toSpot() { if (!this.self.alive) { this.spawn(); return; } this.gadgets.rest(); this.sandbox!.back(this.player); this.self.hp = 100; this.shake = this.drop = 0; }
-  /** What the sandbox keys do, and the same buttons on the paused screen. */
-  tweak(t: Tweak) {
-    const b = this.sandbox, p = this.player; if (!b) return; let say = "";
-    if (t === "return") this.toSpot(); else if (t === "spot") say = b.save(p) ? "Marker moved here" : "No floor under you";
-    else if (t === "bot") { const how = b.put(p); if (how !== "stood") say = how === "full" ? `That's all ${FIELD}` : how === "taken" ? "Somebody's already there" : "Nobody can stand there"; } else if (t === "clear") { if (b.count) b.crowd(0); }
+  /** What the sandbox tools on the paused screen do, and any key you've given them. Says why when it can't. */
+  tweak(t: Tweak): string {
+    const b = this.sandbox, p = this.player; let say = "", no = ""; if (!b) return no;
+    if (t === "return") this.toSpot(); else if (t === "spot") { if (b.save(p)) say = "Marker moved here"; else no = "No floor under you"; }
+    else if (t === "bot") { const how = b.put(p); if (how !== "stood") no = how === "full" ? `That's all ${FIELD}` : how === "taken" ? "Somebody's already there" : "Nobody can stand there"; } else if (t === "clear") { if (b.count) b.crowd(0); }
     else { b.slow = !b.slow; say = b.slow ? "Slow motion" : "Full speed"; }
-    this.audio.play("ui_click", { bus: "ui" }); if (say) this.hud.runText(say);
+    this.audio.play("ui_click", { bus: "ui" }); if (say || no) this.hud.runText(say || no); return no;
   }
   private tinker() {
     const b = this.sandbox; this.self.least = b?.least ?? -Infinity; if (!b) return;
