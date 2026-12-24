@@ -32,6 +32,12 @@ The firework's burst is cut and mixed from:
 - [Fireworks, Crackle, A](https://freesound.org/people/InspectorJ/sounds/328864/) by InspectorJ, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - [Fireworks Rocket](https://freesound.org/people/qubodup/sounds/238955/) by Iwan Gabovitch (qubodup), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 
+Skip's teleport is cut and mixed from these, all CC0:
+
+- [Quick deep breath](https://freesound.org/people/abrmy/sounds/547906/) by abrmy, and [blowing](https://freesound.org/people/helhel/sounds/346237/) by helhel: the breath going in
+- [Shirt Whoosh 1](https://freesound.org/people/saturdaysoundguy/sounds/391448/) by saturdaysoundguy, and [Short Wind/Air Woosh](https://freesound.org/people/NIKOKnecht/sounds/569109/) by NIKOKnecht: the rush through
+- [Thuds](https://freesound.org/people/Nic3_one/sounds/434876/) by Nic3_one, [Muffled Distant Explosion](https://freesound.org/people/NenadSimic/sounds/149966/) by NenadSimic, and [Wing Flap (Flag Flapping) 5a](https://freesound.org/people/ani_music/sounds/244982/) by ani_music: the landing
+
 ## How bodies move
 The strides are recordings of real people, retimed, evened out and cut down to the few numbers a body needs (`tools/motion.ts`):
 
