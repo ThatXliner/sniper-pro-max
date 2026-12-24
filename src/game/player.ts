@@ -17,6 +17,8 @@ const RUNUP = WALK * 1.2, SLIDE = 34 * STUD, TOP = 44 * STUD;
 const BLEED = 2.5;
 /** What a push in the air adds when you're already near slide speed, so each link of a chain is faster than the last. */
 const PUSH = 5 * STUD;
+/** The most you're moved aside, in metres, to get past the end of something. Enough when your middle is a hand's width wide of the gap. */
+const SLIP = 0.55;
 /** Gravity on the way up in a super jump. */
 const HANG = 0.6;
 /** Carving: turn into the strafe key in the air, at least this fast (rad/s), and speed builds by CARVE m/s each second. */
@@ -31,7 +33,7 @@ const KICK = 2.5 * STUD;
 /** Metres a step covers. The view dips once in each. */
 const STEP = 2.15;
 const LIFT = Math.sqrt(2 * G * 0.35 * 5), GLIDE = -2.4;
-const up = new THREE.Vector3(0, 1, 0);
+const up = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 
 export type Move =
   | { at: "ground" }
@@ -63,7 +65,7 @@ export class Player {
   /** how fast stamina comes back, as a multiple */
   fresh = 1;
   onEvent: (e: MoveEvent, power: number) => void = () => {};
-  private c = newContact();
+  private c = newContact(); private spare = newContact(); /** where you last found no way past, and which way you were heading */ private shut = { at: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3() };
   private crouched = false; private lastYaw = 0; private turn = 0; private carved = 0; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private squeezed = false; private stepAcc = 0; private dipV = 0;
   private lastWall = new THREE.Vector3(); private rest = 0; private tapped = 9; private kicks = 0; /** seconds left of being thrown off a wall, when holding a key toward it can't pull you back */ private flung = 0; /** how fast you last ran into something, and how long ago */ private ram = { into: 0, ago: 9 };
 
@@ -217,11 +219,11 @@ export class Player {
       if (!this.world.cast(o, up, nh - this.height + 0.12)) this.height = nh; else this.squeezed = true;
     }
 
-    pos.addScaledVector(vel, dt);
+    pos.addScaledVector(vel, dt); const run = vel.x * wish.x + vel.z * wish.z;
     const wasGround = this.grounded, vy = vel.y;
     this.world.capsule(pos, R, this.height, c);
     if (c.ceil && vel.y > 0) vel.y = 0;
-    if (c.wall) { const into = vel.x * c.wallN.x + vel.z * c.wallN.z; if (into < -2) this.ram = { into: -into, ago: 0 }; if (into < 0) { vel.x -= c.wallN.x * into; vel.z -= c.wallN.z * into; } }
+    if (c.wall) { const into = vel.x * c.wallN.x + vel.z * c.wallN.z; if (into < -2) this.ram = { into: -into, ago: 0 }; if (into < 0) { vel.x -= c.wallN.x * into; vel.z -= c.wallN.z * into; } if (run > 0.05 && aiming < 0.5 && !this.crouched && (this.grounded || this.move.at === "air") && vel.x * wish.x + vel.z * wish.z < run * 0.6) this.slip(wish, Math.max(run, WALK * mob)); }
     const rising = !this.grounded && vel.y > 1.5;
     if (!c.ground && wasGround && this.grounded && !rising) {
       const hit = this.world.cast(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), new THREE.Vector3(0, -1, 0), 0.72);
@@ -251,6 +253,20 @@ export class Player {
       // a foot lands when the view is at its lowest, so what you hear is what you see
       if (Math.floor(this.bob / STEP - 0.75) > this.stepAcc) { this.stepAcc = Math.floor(this.bob / STEP - 0.75); this.onEvent("step", Math.min(1, s / 8)); }
     }
+  }
+
+  /** You ran into the end of a rail, a post or the edge of a door, and there's room beside it. Goes round it at the speed you had, or a walk if you were already stopped against it, by whichever side is nearer and doesn't drop you off anything. */
+  private slip(d: THREE.Vector3, run: number) {
+    const p = new THREE.Vector3(), { pos, spare: t, shut } = this; if (shut.at.distanceToSquared(pos) < 0.0004 && shut.d.dot(d) > 0.999) return;
+    for (let a = 0.06; a <= SLIP; a += 0.06) for (const g of [1, -1]) {
+      const x = -d.z * g, z = d.x * g; let ok = true;
+      // a wide wall is ruled out by a ray, which is far cheaper than trying your whole body
+      if (this.world.cast(p.set(pos.x + x * a, pos.y + 0.9, pos.z + z * a), d, R + 0.4)) continue;
+      for (const on of [0.15, 0, 0.3, 0.45]) { p.set(pos.x + x * a + d.x * on, pos.y + 0.03, pos.z + z * a + d.z * on); const px = p.x, pz = p.z; this.world.capsule(p, R, this.height, t); if (Math.hypot(p.x - px, p.z - pz) > 0.02) { ok = false; break; } }
+      if (!ok || (this.grounded && !this.world.cast(p.setY(p.y + 0.4), DOWN, 1.1))) continue;
+      this.vel.x = (x * 0.95 + d.x * 0.3) * run; this.vel.z = (z * 0.95 + d.z * 0.3) * run; return;
+    }
+    shut.at.copy(pos); shut.d.copy(d);
   }
 
   /** Keeps ground velocity parallel to the slope so ramps neither slow you down nor launch you. */

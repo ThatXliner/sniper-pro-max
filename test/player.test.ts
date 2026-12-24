@@ -148,6 +148,17 @@ describe("movement", () => {
   });
 });
 
+describe("getting past the end of something", () => {
+  // a rail across the way at two heights, like the ones on the fire stairs, ending at x = 0; you're running at it toward -z
+  const rail = () => { const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); for (const y of [0.5, 0.92]) k.slab("cobble", -20, 0, y - 0.022, y + 0.022, -0.022, 0.022); return new Collision(k.soup); };
+  const go = (w: Collision, x: number, z: number, s: number, held: Action[] = ["forward", "sprint"], aim = 0) => { const p = new Player(w), i = pad(); p.spawn(new THREE.Vector3(x, 0.02, z), 0); for (const a of held) i.down.add(a); for (let t = 0; t < s; t += 1 / 60) p.update(1 / 60, i as unknown as Input, aim, 1); return p; };
+  test("sprinting into the end of a rail carries you round it", () => { const w = rail(), clear = go(w, 3, 6, 1.5).pos.z; for (let x = -0.18; x < 0.34; x += 0.05) { const p = go(w, x, 6, 1.5); expect(p.pos.z).toBeLessThan(clear + 1); expect(Math.abs(p.pos.x - x)).toBeLessThan(0.7); } });
+  test("so does walking off from a standstill against it", () => { for (let x = -0.18; x < 0.34; x += 0.05) expect(go(rail(), x, 0.4, 1, ["forward"]).pos.z).toBeLessThan(-1); });
+  test("the middle of a rail still stops you where you hit it", () => { const p = go(rail(), -5, 6, 2); expect(p.pos.z).toBeGreaterThan(0.3); expect(p.pos.x).toBeCloseTo(-5, 2); });
+  test("aiming or crouched, you stay where you put yourself", () => { expect(go(rail(), 0, 0.4, 1, ["forward"], 1).pos.z).toBeGreaterThan(0.1); const p = new Player(rail()), i = pad(); p.spawn(new THREE.Vector3(0, 0.02, 0.4), 0); run(p, i, 0.2); i.tap("slide"); run(p, i, 0.4); i.down.add("forward"); run(p, i, 1); expect(p.bodyHeight).toBeLessThan(1.1); expect(p.pos.z).toBeGreaterThan(0.1); });
+  test("it never takes you over an edge to get past", () => { const k = new Kit(); k.slab("cobble", -30, 0.05, -1, 0, -30, 30); k.slab("cobble", -30, 30, -9, -8, -30, 30); k.slab("cobble", -20, 0, 0, 3, -0.1, 0.1); const p = go(new Collision(k.soup), -0.1, 3, 2); expect(p.pos.y).toBeGreaterThan(-0.1); expect(p.pos.z).toBeGreaterThan(0.3); });
+});
+
 test("a fast mantle never lands you behind the edge of the map", () => {
   const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); k.slab("cobble", 4, 10, 0, 1.6, -30, 30); k.clip(4.05, 10, -1, 14, -30, 30); const w = new Collision(k.soup);
   for (let x = 1; x < 3.6; x += 0.1) for (let a = 0.05; a < 1.5; a += 0.05) {
