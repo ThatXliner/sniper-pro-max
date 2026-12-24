@@ -1,6 +1,6 @@
 import { at as file } from "../engine/files";
 import { SLOTS, slotFor } from "../engine/own";
-import { ACTIONS, bind, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
+import { ACTIONS, bind, gunOn, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
 import { DIFFICULTY, LEVELS, online, SENS, TURN, saveSettings, type Settings } from "../game/config";
 import type { Account } from "../net/account";
@@ -14,7 +14,7 @@ import { CharacterScreen, powerIcon } from "./character";
 import { button, h, slider } from "./dom";
 import { gear, glance } from "./glance";
 import { LoadoutScreen } from "./loadout";
-import { gunOn, posters, rack } from "./lobby";
+import { posters, rack } from "./lobby";
 import { record, tally } from "./record";
 
 type Opt<T> = { v: T; label: string; note: string };
@@ -68,11 +68,13 @@ export class Menu {
   private click() { this.game.audio.play("ui_click", { bus: "ui" }); }
 
   private key(e: KeyboardEvent) {
+    // Ctrl or Cmd with - or 0 is the browser's own zoom
+    if (e.ctrlKey || e.metaKey) return;
     if (this.phase === "playing" || this.game.input.locked || (e.code === "Escape" && this.game.input.justFreed) || (e.target as HTMLElement).tagName === "INPUT") return;
     if (e.code === "Escape" && this.panel !== "none") { if (this.panel !== "loadout" || !this.bench.back()) this.go("none"); return; }
     if (e.code === "Space") { e.preventDefault(); if (!e.repeat && this.panel !== "controls") void this.play(); return; }
     if (this.panel === "loadout") { this.bench.key(e); return; } if (this.panel === "character") { this.cast.key(e); return; }
-    if (this.panel === "none") { const n = this.s.loadouts.length, d = gunOn(e.key, n), by = e.code === "ArrowRight" ? 1 : e.code === "ArrowLeft" ? n - 1 : 0; if (d >= 0) this.pick(d); else if (by) { this.pick((this.s.pick + by) % n); e.preventDefault(); } }
+    if (this.panel === "none") { const n = this.s.loadouts.length, d = gunOn(e.code, n), by = e.code === "ArrowRight" ? 1 : e.code === "ArrowLeft" ? n - 1 : 0; if (d >= 0) this.pick(d); else if (by) { this.pick((this.s.pick + by) % n); e.preventDefault(); } }
     if (e.code === "Enter" && (e.target as HTMLElement).tagName !== "BUTTON") void this.play();
   }
   private pick(i: number) { this.s.pick = i; this.save(); this.click(); this.game.hold(); this.render(); }
