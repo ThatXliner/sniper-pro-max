@@ -15,7 +15,7 @@ import { button, h, slider } from "./dom";
 import { gear, glance } from "./glance";
 import { LoadoutScreen } from "./loadout";
 import { posters, rack } from "./lobby";
-import { record } from "./record";
+import { record, tally } from "./record";
 
 type Opt<T> = { v: T; label: string; note: string };
 
@@ -31,7 +31,7 @@ export class Menu {
   readonly root = h("div", "menu");
   private panel: "none" | "controls" | "settings" | "credits" | "stats" | "account" | "loadout" | "character" = "none"; /** the key slot waiting to be told its new key */ private asking: { action: Action; slot: number } | null = null; private said = ""; private stale = false;
   private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private trouble = ""; /** a friend's room code, not used yet */ private typed = ""; private people: { waiting?: string[] } & Record<string, unknown> = {}; private bench: LoadoutScreen; private cast: CharacterScreen;
-  constructor(private game: Game, private s: Settings, private account: Account) { account.onChange = () => this.news(); this.bench = new LoadoutScreen(game, s, () => (this.phase === "paused" ? null : () => this.go("character"))); this.cast = new CharacterScreen(game, s); game.onLost = (why) => { this.trouble = why; this.render(); }; this.invited(); void this.count(); setInterval(() => { if (this.phase === "menu" && online(s.mode)) void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) void this.freshen(); }); }
+  constructor(private game: Game, private s: Settings, private account: Account) { account.onChange = () => this.news(); this.bench = new LoadoutScreen(game, s, () => (this.phase === "paused" ? null : () => this.go("character")), () => account.totals); this.cast = new CharacterScreen(game, s); game.onLost = (why) => { this.trouble = why; this.render(); }; this.invited(); void this.count(); setInterval(() => { if (this.phase === "menu" && online(s.mode)) void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) void this.freshen(); }); }
   /** Notices when a newer build has gone live while this tab sat open. */
   private async freshen() {
     if (this.stale || this.phase === "playing" || !import.meta.env.PROD) return;
@@ -110,7 +110,7 @@ export class Menu {
   private you() {
     const d = h("section", "yours"), r = this.game.primary, l = this.game.loadout, who = characterOf(this.s.tool), paused = this.phase === "paused", bench = (at?: Bench) => { this.click(); this.go("loadout", at); };
     if (paused) d.append(h("div", "gun", `<img src="${file(`/ui/${l.rifle}.webp`)}" alt="" draggable="false"/>`)); else d.append(button("whoami", `${powerIcon(who)}<b>${who.name}</b><span>${who.power}${who.carry ? ` on ${this.game.key("tool")}` : ""}</span>`, () => { this.click(); this.go("character"); }));
-    d.append(h("h2", "", r.name), paused ? glance(r) : h("p", "", r.blurb), gear(l, bench), button("edit", "Edit loadout", () => bench())); return d;
+    d.append(h("h2", "", r.name), h("p", "tally-of", tally(this.account.totals, r.name)), paused ? glance(r) : h("p", "", r.blurb), gear(l, bench), button("edit", "Edit loadout", () => bench())); return d;
   }
   private setup() {
     const s = this.s, k = h("section", "setup"), opts = h("div", "more"), paused = this.phase === "paused";

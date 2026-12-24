@@ -11,7 +11,9 @@ import { powerIcon } from "./character";
 import { blastDamage, gunDamage } from "./damage";
 import { bulletDrop } from "./drop";
 import { button, h, slider } from "./dom";
+import { tally } from "./record";
 import { drawTarget, flip, verdict } from "./recoil";
+import type { Totals } from "../game/totals";
 
 /** One line of the comparison. `span` runs from the worst end of the bar to the best; without it neither end is better. */
 interface Stat<T> { label: string; of(t: T): number; text(t: T): string; span?: [worst: number, best: number] }
@@ -61,7 +63,7 @@ const knifeOf = (l: Loadout) => KNIVES.find((k) => k.id === l.knife) ?? KNIVES[0
 /** Everything you can carry on the left, what you're carrying on the right. Pressing a place on the gun turns the left into what fits there, and pointing at anything tries it on. */
 export class LoadoutScreen {
   readonly root = h("section", "bench"); private at: Bench = "rifle"; private title = h("div", "title"); private hole = h("div", "hole"); private slots = h("nav", "slots"); private facts = h("div", "facts"); private dots = new Map<Slot, HTMLElement>(); private drag: { x: number; y: number } | null = null; private caption = h("p", "tally"); private trying = 0;
-  constructor(private game: Game, private s: Settings, /** opens the character screen, when there is one to open */ private who: () => (() => void) | null) { addEventListener("resize", () => this.measure()); }
+  constructor(private game: Game, private s: Settings, /** opens the character screen, when there is one to open */ private who: () => (() => void) | null, private totals: () => Totals) { addEventListener("resize", () => this.measure()); }
   open(at: Bench = "rifle") { this.at = at; this.game.onBench = () => this.place(); this.render(); this.game.study(at); }
   close() { clearTimeout(this.trying); if (this.game.bench) this.game.study(null); }
   key(e: KeyboardEvent) { const n = +e.key; if (n >= 1 && n <= this.s.loadouts.length) this.choose(n - 1); }
@@ -92,7 +94,7 @@ export class LoadoutScreen {
   /** Fills the right side with `next`, set against what you carry now. */
   private compare(next = this.l) {
     const l = this.l, r = this.game.built(next), was = this.game.built(l), facts: (Node | null)[] = [], table = <T>(stats: Stat<T>[], now: T, then: T) => h("dl", "stats", stats.map((s) => row(s, now, then)).join(""));
-    const [name, blurb] = this.at === "knife" ? [knifeOf(next).name, knifeOf(next).blurb] : this.at === "nade" ? [NADES[next.nade].name, NADES[next.nade].note] : [r.name, r.blurb]; this.title.innerHTML = `<h2>${name}</h2><p>${blurb}</p>`;
+    const [name, blurb] = this.at === "knife" ? [knifeOf(next).name, knifeOf(next).blurb] : this.at === "nade" ? [NADES[next.nade].name, NADES[next.nade].note] : [r.name, r.blurb]; this.title.innerHTML = `<h2>${name}</h2><p>${blurb}</p><p class="tally-of">${tally(this.totals(), name)}</p>`;
     if (this.at === "knife") facts.push(table(BLADE, knifeOf(l), knifeOf(next))); else if (this.at === "nade") facts.push(blastDamage(NADES[next.nade], NADES[l.nade]), table(BOMB, NADES[l.nade], NADES[next.nade])); else facts.push(gunDamage(r, was), table(GUN, was, r), bulletDrop(r, was));
     this.facts.replaceChildren(...facts.filter((x) => x !== null)); this.fill(next, was, r);
   }
