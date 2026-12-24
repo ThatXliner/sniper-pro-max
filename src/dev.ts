@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { Pipeline } from "./engine/pipeline";
 import { loadWorld, texturesReady } from "./engine/world";
 import { shared } from "./engine/lighting";
-import { KNIVES, PISTOL, RIFLES, type Held } from "./game/config";
+import { KNIVES, RIFLES, SIDEARMS, type Held } from "./game/config";
 import { loadGun, loadHands, loadSoldier, dressActor, heldModel } from "./game/models";
 import { Rig } from "./game/rig";
 import { mapById } from "./world/build";
@@ -17,7 +17,7 @@ for (let i = 0; i < 6; i++) { const r = new Rig(s); dressActor(r.root, i % 2 ? w
 const poses: [number, number, number, number, number][] = [[0, 0, 0, 1, 0], [5.5, 0, 0.2, 0, 0], [5.5, 0, 0.7, 1, 0], [0, 0, 0, 1, 1], [0, 3, 0.35, 1, 0], [3, 0, 0.1, 1, 0]];
 const pose = (r: Rig, i: number) => { const [f, sd, ph, aim, cr] = poses[i]!; r.pose({ pos: new THREE.Vector3(-3 + i * 1.2, 0.02, 30), yaw: Math.PI + 0.5 * (i % 3 - 1), pitch: 0, vel: new THREE.Vector3(sd, 0, f).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.5 * (i % 3 - 1)), phase: ph, crouch: cr, aim, recoil: 0, air: 0, flinch: 0 }); };
 rigs.forEach(pose);
-const plain = (id: string): Held => ({ id, parts: {}, paint: RIFLES.find((r) => r.id === id)?.paint ?? 0 }), all = [...RIFLES, PISTOL, ...KNIVES].map((r) => r.id);
+const plain = (id: string): Held => ({ id, parts: {}, paint: [...RIFLES, ...SIDEARMS].find((r) => r.id === id)?.paint ?? 0 }), all = [...RIFLES, ...SIDEARMS, ...KNIVES].map((r) => r.id);
 await Promise.all(rigs.map(async (r, i) => r.take(await heldModel(plain(all[i]!)))));
 Object.assign(window, {
   rigs, w, THREE, all,
