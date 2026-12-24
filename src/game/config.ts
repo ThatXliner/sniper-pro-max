@@ -233,11 +233,11 @@ export interface Settings {
   tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; sandbox: SandboxSetup; map: string; /** what other people call you */ name: string; /** a live game anyone can join, or one with a link */ room: "open" | "friends"; code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; volume: number; music: number; quality: "high" | "medium" | "low";
   /** only the actions this player changed */ keys: Partial<Keys>;
-  toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number;
+  toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number; /** keep your best moments after a match */ clips: boolean;
 }
 const DEFAULTS: Settings = {
   loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, map: "souk", name: "", room: "open", code: "",
-  sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, quality: "high", keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, shake: 1,
+  sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, quality: "high", keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, shake: 1, clips: true,
 };
 /** Radians turned per mouse count at sensitivity 1. */
 export const TURN = 0.0022;

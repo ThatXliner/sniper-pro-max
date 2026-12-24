@@ -4,18 +4,10 @@ import type { Loadout, Rifle } from "../game/config";
 import type { Award } from "../game/score";
 import { rack } from "./lobby";
 import { holds } from "./holds";
+import { RETICLE } from "./reticle";
 
 const el = (cls: string, html = "", tag = "div") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-
-const RETICLE: Record<Rifle["scope"], string> = {
-  mildot: `<path d="M-100 0H-16M16 0H100M0 -100V-16M0 16V100"/><path class="thick" d="M-100 0H-46M46 0H100M0 46V100"/>${[-38, -31, -24, 24, 31, 38].map((x) => `<circle cx="${x}" cy="0" r=".7"/><circle cx="0" cy="${x}" r=".7"/>`).join("")}<circle class="dot" r=".62"/>`,
-  duplex: `<path d="M-100 0H100M0 -100V100"/><path class="thick" d="M-100 0H-40M40 0H100M0 40V100"/>`,
-  chevron: `<path class="hot" d="M-4.6 -5.4L0 0L4.6 -5.4"/><path d="M-100 0H-18M18 0H100M0 30V100"/>`,
-  post: `<path d="M-15 0H15M0 -6V30"/><path class="post" d="M-1.5 100V32L0 29L1.5 32V100"/><path class="thick" d="M-100 0H-15M15 0H100"/>`,
-  ladder: `<path d="M-100 0H100M0 -100V100"/><path class="thick" d="M-100 0H-58M58 0H100"/>`,
-  dot: "", none: "",
-};
 
 /** One big wet splat: a middle with nothing to see through it, a ragged edge, drips and drops. */
 const FACE = (() => {
@@ -32,9 +24,9 @@ const stone = (power: number) => `${Math.ceil(power * 10 - 0.01)} cm`;
 export class Hud {
   readonly root = el("hud");
   private feed = el("feed"); private pops = el("pops"); private multi = el("multi"); private runEl = el("run"); private cross = el("cross", "<i></i><i></i><i></i><i></i><b></b>"); private hit = el("hit", "<i></i><i></i><i></i><i></i>");
-  private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private speedo = el("speedo"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE);
+  private tape = el("tape"); private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private speedo = el("speedo"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE);
   private pool: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
-  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.marks, this.scope, this.red, this.cross, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.speedo, this.hint, this.dead, this.picker, this.board); this.picker.inert = true; }
+  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.speedo, this.hint, this.dead, this.picker, this.board); this.picker.inert = true; }
   private set(k: string, e: Element, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
   private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
   reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
@@ -53,6 +45,8 @@ export class Hud {
   blind(k: number) { this.white.getAnimations().forEach((a) => a.cancel()); this.white.animate([{ opacity: Math.min(1, k * 1.3) }, { opacity: Math.min(1, k * 1.2), offset: 0.35 * k }, { opacity: 0 }], { duration: 600 + 2800 * k, easing: "ease-in" }); }
   /** Paint all over your view. It stays put for a moment, then runs down and off. */
   paint(ink: number, seconds: number) { const e = this.face, all = (seconds + 0.6) * 1000; e.style.color = `#${ink.toString(16).padStart(6, "0")}`; e.getAnimations().forEach((a) => a.cancel()); e.animate([{ opacity: 1, transform: "scale(1.08)" }, { opacity: 1, transform: "none", offset: 60 / all }, { opacity: 1, transform: "translateY(2%)", offset: (seconds * 1000) / all, easing: "ease-in" }, { opacity: 0, transform: "translateY(26%) scaleY(1.25)" }], all); }
+  /** The red dot while you're recording, and how long it's been going. */
+  taking(t: number | null) { this.set("tape", this.tape, t === null ? "" : `<i></i>${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`); }
   runText(t: string) { this.runEl.textContent = t; this.replay(this.runEl, "go"); }
   kill(a: { name: string; team: number; you?: boolean }, b: { name: string; team: number; you?: boolean }, gun: string, head: boolean) {
     const n = (p: typeof a) => `<span class="t${p.team} ${p.you ? "you" : ""}">${esc(p.name)}</span>`, r = el(`row ${a.you || b.you ? "mine" : ""}`, `${n(a)}<i>${esc(gun)}${head ? '<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.4"/><path d="M6 0V4M6 8V12M0 6H4M8 6H12"/></svg>' : ""}</i>${n(b)}`);

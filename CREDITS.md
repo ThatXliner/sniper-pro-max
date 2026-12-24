@@ -40,3 +40,6 @@ The Intervention, AWP, Scout, Dragunov, Barrett, Sharps, Brown Bess, Remington 8
 
 ## Type
 Archivo by Omnibus-Type, SIL Open Font License 1.1.
+
+## Code
+Clips are written with [Mediabunny](https://mediabunny.dev) by Vanilagy, MPL 2.0.

@@ -4,7 +4,7 @@ import { MeshBVH } from "three-mesh-bvh";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { buildKit } from "../world/build";
+import { buildKit, stamp } from "../world/build";
 import type { MapDef } from "../world/kit";
 import { SURFACE_IDS, surfaceOf, type Surface, type SurfaceId } from "../world/surfaces";
 import { propOf, type PropId } from "../world/props";
@@ -135,7 +135,7 @@ export class Collision {
 export interface Contact { ground: boolean; wall: boolean; ceil: boolean; groundN: THREE.Vector3; wallN: THREE.Vector3 }
 export const newContact = (): Contact => ({ ground: false, wall: false, ceil: false, groundN: new THREE.Vector3(), wallN: new THREE.Vector3() });
 
-export interface World { def: MapDef; group: THREE.Group; collision: Collision; sun: THREE.Vector3; bounds: THREE.Box3 }
+export interface World { def: MapDef; group: THREE.Group; collision: Collision; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number }
 
 const propCache = new Map<PropId, Promise<THREE.Mesh[]>>();
 function propMeshes(id: PropId) {
@@ -215,5 +215,5 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline)
   const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
   pipe.shadows.renderStatic(scene, bounds);
   setWater(def); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
-  return { def, group, collision: new Collision(kit.soup), sun, bounds };
+  return { def, group, collision: new Collision(kit.soup), sun, bounds, stamp: stamp(kit) };
 }

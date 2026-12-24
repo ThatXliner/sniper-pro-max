@@ -43,7 +43,7 @@ export type Move =
   | { at: "mantle"; since: number; from: THREE.Vector3; to: THREE.Vector3; dur: number; exit: THREE.Vector3; /** tucked up small, to go through a window */ low?: boolean }
   | { at: "hook"; since: number; to: THREE.Vector3; len: number };
 
-export type MoveEvent = "jump" | "land" | "slide" | "tuck" | "dive" | "step" | "mantle" | "wall" | "hook" | "unhook" | "double" | "blink";
+export type MoveEvent = "jump" | "land" | "slide" | "tuck" | "dive" | "step" | "mantle" | "wall" | /** off a wall: 1, or 0 when it's the one you just used */ "walljump" | "hook" | "unhook" | "double" | "blink";
 
 export class Player {
   pos = new THREE.Vector3();
@@ -209,7 +209,7 @@ export class Player {
       if (along.lengthSq() > 0.01) along.setLength(want);
       vel.x = along.x - m.n.x * 1.5; vel.z = along.z - m.n.z * 1.5;
       if (this.buffered > 0) {
-        this.lastWall.copy(m.n); vel.x += m.n.x * 7.5; vel.z += m.n.z * 7.5; this.wallLock = 0.22; this.jumps = 1; this.jump(JUMP * 1.05);
+        this.lastWall.copy(m.n); vel.x += m.n.x * 7.5; vel.z += m.n.z * 7.5; this.wallLock = 0.22; this.jumps = 1; this.jump(JUMP * 1.05); this.onEvent("walljump", 1);
       } else if (m.since > 1.6 || fwd <= 0) { this.wallLock = 0.35; this.move = { at: "air", since: 0.3, dived: false }; }
     } else {
       const to = new THREE.Vector3().subVectors(m.to, this.eyePos()), L = to.length(); to.divideScalar(L);
@@ -302,7 +302,7 @@ export class Player {
     if (!n) { const soon = s > 3 && this.world.cast(o, heading.normalize(), best + s * this.buffered); return !!soon && Math.abs(soon.normal.y) < 0.3; }
     const into = -(vel.x * n.x + vel.z * n.z), away = Math.max(SHOVE, -into, 0.9 * Math.max(into, this.ram.ago < 0.2 ? this.ram.into : 0)), same = n.dot(this.lastWall) > 0.9;
     vel.addScaledVector(n, into + away); this.limit(Math.max(s, TOP * mob)); this.kicks = same ? this.kicks + 1 : 0; if (!same) this.jumps = 1;
-    this.lastWall.copy(n); this.slideNext = false; this.wallLock = 0.22; this.flung = 0.25; this.jump(JUMP * 1.05 * TIRED ** this.kicks); this.onEvent("wall", 1); return true;
+    this.lastWall.copy(n); this.slideNext = false; this.wallLock = 0.22; this.flung = 0.25; this.jump(JUMP * 1.05 * TIRED ** this.kicks); this.onEvent("wall", 1); this.onEvent("walljump", +!same); return true;
   }
 
   private tryMantle(wish: THREE.Vector3, highest = 2.25): boolean {

@@ -7,8 +7,10 @@ export interface KillInfo { zone: Zone; distance: number; tags: ShotTags; reveng
 const MULTI = ["", "", "Double kill", "Triple kill", "Multi kill", "Mega kill", "Ultra kill", "Ultra kill", "Monster kill", "Monster kill", "Go outside"];
 const RUNS: Record<number, string> = { 5: "On a roll", 10: "Unbothered", 15: "Untouchable", 20: "Local legend", 30: "They're filing a report" };
 /** What it's called when one of these gets a body shot. */
-const DONE: Record<string, string> = { "Potato cannon": "Mashed", "Paintball gun": "Painted" };
+export const DONE: Record<string, string> = { "Potato cannon": "Mashed", "Paintball gun": "Painted" };
 export const MULTI_WINDOW = 4.5;
+/** What this many quick kills are called. */
+export const chainName = (n: number) => MULTI[Math.min(n, MULTI.length - 1)]!;
 
 /** The player's running tally: turns kills into named awards. */
 export class Score {
@@ -41,8 +43,10 @@ export class Score {
     if (k.saved) add("Saved a teammate", 50);
     if (k.revenge) add("Payback", 50);
     this.points += a.reduce((s, x) => s + x.points, 0);
-    const name = MULTI[Math.min(this.chain, MULTI.length - 1)]!; if (name) this.points += this.chain * 50;
+    const name = chainName(this.chain); if (name) this.points += this.chain * 50;
     return { awards: a, multi: name ? { level: this.chain, name } : null, run: RUNS[this.run] ?? null };
   }
+  /** Kills in the chain you're on. */
+  get chained() { return this.chain; }
   get accuracy() { return this.shots ? Math.min(1, this.hits / this.shots) : 0; }
 }
