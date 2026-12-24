@@ -1,6 +1,6 @@
 import { at as file } from "../engine/files";
 import { SLOTS, slotFor } from "../engine/own";
-import { ACTIONS, bind, gunFor, gunOn, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
+import { ACTIONS, bind, gunOn, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
 import { DIFFICULTY, LEVELS, online, SENS, TURN, saveSettings, weaponOf, type Settings } from "../game/config";
 import type { Account } from "../net/account";
@@ -77,7 +77,7 @@ export class Menu {
     if (e.code === "Escape" && this.panel !== "none") { if (this.panel !== "loadout" || !this.bench.back()) this.go("none"); return; }
     if (e.code === "Space") { e.preventDefault(); if (!e.repeat && this.panel !== "controls") void this.play(); return; }
     if (this.panel === "loadout") { this.bench.key(e); return; } if (this.panel === "character") { this.cast.key(e); return; }
-    if (this.panel === "none") { const n = this.s.loadouts.length, d = gunFor(gunOn(e.code), this.s.pick, n), by = e.code === "ArrowRight" ? 1 : e.code === "ArrowLeft" ? n - 1 : 0; if (d >= 0) this.pick(d); else if (by) { this.pick((this.s.pick + by) % n); e.preventDefault(); } }
+    if (this.panel === "none") { const n = this.s.loadouts.length, d = gunOn(e.code), by = e.code === "ArrowRight" ? 1 : e.code === "ArrowLeft" ? n - 1 : 0; if (this.s.loadouts[d]) this.pick(d); else if (by) { this.pick((this.s.pick + by) % n); e.preventDefault(); } }
     if (e.code === "Enter" && (e.target as HTMLElement).tagName !== "BUTTON") void this.play();
   }
   private pick(i: number) { takeFirst(this.s, i); this.click(); this.game.hold(); this.render(); }

@@ -1,6 +1,6 @@
 import { at as file } from "../engine/files";
 import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SIDEARMS, SLOTS, STOCK, TUNE_RANGE, fitted, harm, holdover, leastDrop, pace, plain, rifleOf, saveSettings, slotsOf, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
-import { gunFor, gunKey, gunOn, type Action } from "../engine/keys";
+import { gunKey, gunOn, type Action } from "../engine/keys";
 import { FAR } from "../game/range";
 import { WALK } from "../game/player";
 import { loose, pattern } from "../game/recoil";
@@ -59,7 +59,7 @@ const slotOf = (at: Bench) => SLOTS.find((s) => s.slot === at);
 export const partPicture = (id: string, rifle: string) => (rifle === "mosin" ? ({ extended: "mosin_mag", quickmag: "mosin_clip" } as Record<string, string>)[id] : id === "extended" || id === "quickmag" ? `mag-${rifle}-${id}` : undefined) ?? id;
 const picture = (img: string | undefined) => (img ? `<img src="${file(`/ui/${img}.webp`)}" alt="" draggable="false"/>` : `<i class="bare"></i>`);
 /** The guns by kind, each with where it stops in `RIFLES`. */
-const SHELVES: [name: string, end: number][] = [["Heavy", 3], ["Light", 6], ["Rapid", 9], ["Long", 10], ["Silly", 12]];
+const SHELVES: [name: string, end: number][] = [["Heavy", 3], ["Light", 6], ["Rapid", 9], ["Single", 12]];
 const knifeOf = (l: Loadout) => KNIVES.find((k) => k.id === l.knife) ?? KNIVES[0]!;
 
 /** Everything you can carry on the left, what you're carrying on the right. Pressing a place on the gun turns the left into what fits there, and pointing at anything tries it on. */
@@ -68,7 +68,7 @@ export class LoadoutScreen {
   constructor(private game: Game, private s: Settings, /** opens the character screen, when there is one to open */ private who: () => (() => void) | null, private totals: () => Totals) { addEventListener("resize", () => this.measure()); }
   open(at: Bench = "rifle") { this.at = at; this.two = at === "second"; this.game.onBench = () => this.place(); this.render(); this.game.study(at); }
   close() { clearTimeout(this.trying); if (this.game.bench) this.game.study(null); }
-  key(e: KeyboardEvent) { const n = gunFor(gunOn(e.code), this.s.pick, this.s.loadouts.length); if (n >= 0 && !this.two) this.choose(n); }
+  key(e: KeyboardEvent) { const n = gunOn(e.code); if (this.s.loadouts[n] && !this.two) this.choose(n); }
   /** One step out: from a part to its gun, then to all the guns. False when there's nowhere left to step. */
   back() { if (this.at === "rifle") return false; this.go(this.at === "second" ? "rifle" : this.home); return true; }
 
@@ -124,8 +124,8 @@ export class LoadoutScreen {
     const on = () => { this.compare(l); clearTimeout(this.trying); this.trying = window.setTimeout(() => this.game.study(this.at, l), 70); }; b.onpointerenter = on; b.onfocus = () => { if (b.matches(":focus-visible")) on(); }; return b;
   }
   private arsenal() {
-    const box = h("div", "arsenal"), l = this.l, col = (name: string, cells: HTMLElement[]) => { const c = h("section", cells.length < 3 ? "low" : "", `<h3>${name}</h3>`); c.style.setProperty("--n", `${cells.length}`); c.append(...cells); box.append(c); };
-    SHELVES.forEach(([name, end], c) => { const first = SHELVES[c - 1]?.[1] ?? 0; col(name, RIFLES.slice(first, end).map((r, i) => { const n = first + i, set = this.s.loadouts[n]!, extra = SLOTS.flatMap((s) => PARTS.filter((p) => p.id === set.parts[s.slot])), b = this.tag(button(`cell ${set === l ? "on" : ""}`, `<kbd>${gunKey(n)}</kbd>${picture(r.id)}<b>${r.name}</b><span>${r.flint ? "Flintlock" : ACTION[r.action]}</span>${extra.length ? `<em title="${extra.map((p) => p.name).join(", ")}">${extra.map((p) => picture(partPicture(p.id, r.id))).join("")}</em>` : ""}`, () => this.choose(n)), `gun-${r.id}`); b.setAttribute("aria-pressed", String(set === l)); return this.card(b, set); })); });
+    const box = h("div", "arsenal"), l = this.l, col = (name: string, cells: HTMLElement[], low: boolean) => { const c = h("section", low ? "low" : "", `<h3>${name}</h3>`); c.style.setProperty("--n", `${cells.length}`); c.append(...cells); box.append(c); };
+    SHELVES.forEach(([name, end], c) => { const first = SHELVES[c - 1]?.[1] ?? 0; col(name, RIFLES.slice(first, end).map((r, i) => { const n = first + i, set = this.s.loadouts[n]!, extra = SLOTS.flatMap((s) => PARTS.filter((p) => p.id === set.parts[s.slot])), b = this.tag(button(`cell ${set === l ? "on" : ""}`, `<kbd>${gunKey(n)}</kbd>${picture(r.id)}<b>${r.name}</b><span>${r.flint ? "Flintlock" : ACTION[r.action]}</span>${extra.length ? `<em title="${extra.map((p) => p.name).join(", ")}">${extra.map((p) => picture(partPicture(p.id, r.id))).join("")}</em>` : ""}`, () => this.choose(n)), `gun-${r.id}`); b.setAttribute("aria-pressed", String(set === l)); return this.card(b, set); }), c > 2); });
     const c = characterOf(this.s.tool), who = this.who(), gear = (at: Bench, img: string, name: string, what: string) => { const b = this.tag(button("cell", `${picture(img)}<b>${name}</b><span>${what}</span>`, () => this.go(at)), `gear-${at}`); return b; };
     const me = button("cell", `${powerIcon(c)}<b>${c.name}</b><span>${c.power}</span>`, () => { this.click(); who?.(); }); me.disabled = !who; const more = h("section", "more"), two = rifleOf(plain(this.s.second)); more.append(gear("second", two.id, two.name, "Second gun"), gear("knife", l.knife, knifeOf(l).name, "Knife"), gear("nade", l.nade, NADES[l.nade].name, "Grenade"), me); box.append(more); return box;
   }
