@@ -29,7 +29,7 @@ const CREDITS = `
 <p>The firework is remixed from “Fireworks, Crackle, A” by <a href="https://freesound.org/people/InspectorJ/sounds/328864/" target="_blank" rel="noopener">InspectorJ</a> under CC BY 4.0, and “Fireworks Rocket” by <a href="https://freesound.org/people/qubodup/sounds/238955/" target="_blank" rel="noopener">Iwan Gabovitch</a> under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</p>
 <p>Most other gunshots are real recordings from the Free Firearm Sound Library (CC0). Foley from OpenGameArt and Freesound contributors (CC0): Kenney, Fantozzi, Wdomino, Eipeiknip, Shamewap, qubodup, FxKid2, SypherZent, minituffy, Harrisando and others.</p>
 <p>Hit marker, kill and headshot sounds from Phantom Forces by StyLiS Studios.</p>
-<p>Scanned surfaces, props, skies, the Mosin-Nagant and the Walther P38 are from Poly Haven (CC0). The other rifles, the knives, the grenades, the attachments, the gloves and the soldiers were modelled for this game.</p>
+<p>Scanned surfaces, props, skies, the Mosin-Nagant and the Walther P38 are from Poly Haven (CC0). The other rifles, the knives, the grenades, the attachments, the gloves and the soldiers were modelled for this game. The hands inside the gloves are from Blender Studio's Human Base Meshes (CC0).</p>
 <p>Built with three.js and three-mesh-bvh. Type is Archivo.</p>`;
 
 export class Menu {
