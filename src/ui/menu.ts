@@ -31,7 +31,7 @@ export class Menu {
   readonly root = h("div", "menu");
   private panel: "none" | "controls" | "settings" | "credits" | "stats" | "account" | "loadout" | "character" = "none"; /** the key slot waiting to be told its new key */ private asking: { action: Action; slot: number } | null = null; private said = ""; private stale = false;
   private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private trouble = ""; /** a friend's room code, not used yet */ private typed = ""; private people: { waiting?: string[] } & Record<string, unknown> = {}; private bench: LoadoutScreen; private cast: CharacterScreen;
-  constructor(private game: Game, private s: Settings, private account: Account) { account.onChange = () => this.news(); this.bench = new LoadoutScreen(game, s, () => (this.phase === "paused" ? null : () => this.go("character")), () => account.totals); this.cast = new CharacterScreen(game, s); game.onLost = (why) => { this.trouble = why; this.render(); }; this.invited(); void this.count(); setInterval(() => { if (this.phase === "menu" && online(s.mode)) void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) void this.freshen(); }); }
+  constructor(private game: Game, private s: Settings, private account: Account) { account.onChange = () => this.news(); this.bench = new LoadoutScreen(game, s, () => () => this.go("character"), () => account.totals); this.cast = new CharacterScreen(game, s); game.onLost = (why) => { this.trouble = why; this.render(); }; this.invited(); void this.count(); setInterval(() => { if (this.phase === "menu" && online(s.mode)) void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) void this.freshen(); }); }
   /** Notices when a newer build has gone live while this tab sat open. */
   private async freshen() {
     if (this.stale || this.phase === "playing" || !import.meta.env.PROD) return;
@@ -77,14 +77,15 @@ export class Menu {
   }
   private pick(i: number) { this.s.pick = i; this.save(); this.click(); this.game.hold(); this.render(); }
 
-  async play() {
+  /** `fresh` leaves a paused match by way of a spawn, with whatever you've picked. */
+  async play(fresh = false) {
     if (this.busy) return;
     if (this.typed.trim() && this.phase !== "paused" && online(this.s.mode)) { const ok = this.enter(this.typed); if (ok) this.typed = ""; this.trouble = ok ? "" : "That isn't a room code."; this.render(); if (!ok) return; }
     this.busy = true;
     void this.game.audio.start().then(() => {});
     void this.game.input.lock(); this.trouble = ""; this.root.querySelector(".trouble")?.remove();
     try {
-      if (this.phase === "paused") this.game.resume();
+      if (this.phase === "paused") this.game.resume(fresh);
       else { this.game.leaveOther(); if (this.game.world?.def.id !== this.s.map) { this.root.classList.add("loading"); await this.game.load(this.s.map); this.root.classList.remove("loading"); }
         if (online(this.s.mode)) { if (!this.game.live) this.root.querySelector(".play")!.textContent = "Joining"; await this.game.join(); await this.nextRound(); }
         this.game.start(); }
@@ -112,9 +113,14 @@ export class Menu {
     if (paused) d.append(h("div", "gun", `<img src="${file(`/ui/${l.rifle}.webp`)}" alt="" draggable="false"/>`)); else d.append(button("whoami", `${powerIcon(who)}<b>${who.name}</b><span>${who.power}${who.carry ? ` on ${this.game.key("tool")}` : ""}</span>`, () => { this.click(); this.go("character"); }));
     d.append(h("h2", "", r.name), h("p", "tally-of", tally(this.account.totals, r.name)), paused ? glance(r) : h("p", "", r.blurb), gear(l, bench), button("edit", "Edit loadout", () => bench())); return d;
   }
+  /** What a paused match says first: whether you'll come back with something else. */
+  private halt() {
+    const d = h("section", "halt", "<h1>Paused</h1>"), { changed, name } = this.game.next, live = !!this.game.live; if (!changed) return d;
+    d.append(h("p", "", live ? `You'll come back with <b>${name}</b>.` : `Waiting for your next spawn: <b>${name}</b>.`)); if (!live) d.append(button("solid", "Respawn with it", () => void this.play(true))); return d;
+  }
   private setup() {
     const s = this.s, k = h("section", "setup"), opts = h("div", "more"), paused = this.phase === "paused";
-    if (paused) k.append(h("h1", "", "Paused")); else if (this.phase === "over" && this.result) k.append(this.report(this.result));
+    if (paused) k.append(this.halt()); else if (this.phase === "over" && this.result) k.append(this.report(this.result));
     if (!paused) {
       const modes = this.choice("Match", [{ v: "skirmish", label: `First to ${RULES.live.goal}`, note: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.` }, { v: "endless", label: "Endless", note: "No score limit. Stay as long as you like." }, { v: "live", label: "Live", note: `Real people, eight a side. First to ${RULES.live.goal}, or ahead after ${RULES.live.limit / 60} minutes. Bots fill the empty seats.` }, { v: "duel", label: "1v1", note: `Just you and one other. First to ${RULES.duel.goal}, guns untuned.` }], s.mode, (v) => { s.mode = v; if (online(v)) void this.count(); }); modes.classList.add("modes");
       k.append(modes, posters(s.map, (v) => { s.map = v; this.save(); this.click(); this.render(); })); if (online(s.mode)) opts.append(...this.live());
@@ -180,7 +186,7 @@ export class Menu {
   /** The strip along the top: pages on the left, everything else on the right. */
   private bar() {
     const p = this.phase, a = this.account, bar = h("header", "bar", "<strong>Sniper Pro Max</strong>"), tabs = h("nav", "tabs"), rest = h("nav"), link = (to: HTMLElement, label: string, page: Menu["panel"], cls = "") => { const b = button(`link ${cls} ${this.panel === page ? "on" : ""}`, "", () => { this.click(); this.go(this.panel === page && to === rest ? "none" : page); }); b.textContent = label; if (this.panel === page) b.setAttribute("aria-current", "page"); to.append(b); };
-    link(tabs, p === "paused" ? "Match" : "Play", "none"); link(tabs, "Loadout", "loadout"); if (p !== "paused") link(tabs, "Character", "character"); link(tabs, "Stats", "stats");
+    link(tabs, p === "paused" ? "Match" : "Play", "none"); link(tabs, "Loadout", "loadout"); link(tabs, "Character", "character"); link(tabs, "Stats", "stats");
     if (this.stale && p !== "paused") rest.append(button("link fresh", "Update ready. Reload", () => location.reload())); if (p !== "menu") rest.append(button("link", "Leave match", () => { this.click(); this.game.toMenu(); }));
     if (a.known) link(rest, a.user?.name ?? "Sign in", "account", a.offer || a.setup ? "fresh" : ""); link(rest, "Controls", "controls"); link(rest, "Settings", "settings"); link(rest, "Credits", "credits"); bar.append(tabs, rest); return bar;
   }

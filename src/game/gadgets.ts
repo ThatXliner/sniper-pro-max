@@ -26,28 +26,33 @@ export class Gadgets {
   /** the grenade in your hand with its pin out */
   cooking: { kind: NadeId; t: number } | null = null;
   /** choosing where to go, or already on the way. `way` is null while there's nowhere to stand */ mark: { going: boolean; t: number; way: Route | null } | null = null;
-  tool: Pocket; /** seconds left of a power that runs for a while */ running = 0;
+  /** whose power it is */ kind: Tool = "none"; tool = new Pocket(0, 1); /** seconds left of a power that runs for a while */ running = 0; private charges = new Map<Tool, Pocket>();
   private cans: Can[] = []; private smoke: Smoke; private thrown = 0;
   private dots: THREE.InstancedMesh; private rope: THREE.Mesh; private claw: THREE.Mesh;
-  private spot = new THREE.Group(); private glow: THREE.Color; private dial: THREE.Mesh; private orb: THREE.Mesh;
+  private spot = new THREE.Group(); private glow = new THREE.Color(); private ring = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); private face = new THREE.MeshBasicMaterial({ wireframe: true }); private dial: THREE.Mesh; private orb: THREE.Mesh;
   private flying: { t: number; from: THREE.Vector3; to: THREE.Vector3 } | null = null;
   /** you stepped through the dark, from here */ onStep: (from: THREE.Vector3) => void = () => {};
   onBlast: (kind: NadeId, at: THREE.Vector3, cooked: number) => void = () => {};
   onEvent: (e: "pin" | "throw" | "bounce" | "land" | "pop" | "shoot" | "bite" | "miss" | "blink" | "mark" | "fade" | "dash" | "pulse" | "rush" | "updraft" | "empty", at: THREE.Vector3) => void = () => {};
   /** your own throws, for telling others */ onThrow: (n: number, kind: NadeId, pos: THREE.Vector3, vel: THREE.Vector3) => void = () => {}; onBurst: (n: number, kind: NadeId, at: THREE.Vector3, cooked: number) => void = () => {};
   readonly group = new THREE.Group();
-  constructor(private world: Collision, pipe: Pipeline, private fx: Fx, readonly kind: Tool) {
-    const who = characterOf(kind); this.tool = new Pocket(who.carry, who.refill);
+  constructor(private world: Collision, pipe: Pipeline, private fx: Fx, kind: Tool) {
     const steel = lit(new THREE.MeshStandardMaterial({ color: 0x24272b, metalness: 0.7, roughness: 0.45 }), "prop");
     this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6).translate(0, 0.5, 0), steel); this.claw = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 6), steel);
     this.rope.frustumCulled = this.claw.frustumCulled = false; this.rope.visible = this.claw.visible = false; this.group.add(this.rope, this.claw);
     this.pockets = Object.fromEntries(Object.values(NADES).map((n) => [n.id, new Pocket(n.carry, n.refill)])) as Record<NadeId, Pocket>;
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: AMBER }), ARC); this.dots.frustumCulled = false; this.dots.count = 0; this.group.add(this.dots);
-    this.glow = new THREE.Color(who.visor).multiplyScalar(1.7);
-    const glow = new THREE.MeshBasicMaterial({ color: this.glow, side: THREE.DoubleSide }), ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.024, 6, 48).rotateX(Math.PI / 2), glow), post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.7, 5).translate(0, 0.85, 0), glow);
-    this.dial = new THREE.Mesh(new THREE.CircleGeometry(0.4, 3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(who.visor).multiplyScalar(0.8), wireframe: true })); this.orb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), glow); this.orb.position.y = 1.7; this.orb.visible = kind === "blink"; this.spot.add(ring, post, this.dial, this.orb); this.spot.visible = false; this.group.add(this.spot);
-    this.smoke = new Smoke(world, pipe.smoke);
+    const glow = this.ring, ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.024, 6, 48).rotateX(Math.PI / 2), glow), post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.7, 5).translate(0, 0.85, 0), glow);
+    this.dial = new THREE.Mesh(new THREE.CircleGeometry(0.4, 3).rotateX(-Math.PI / 2), this.face); this.orb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), glow); this.orb.position.y = 1.7; this.spot.add(ring, post, this.dial, this.orb); this.spot.visible = false; this.group.add(this.spot);
+    this.smoke = new Smoke(world, pipe.smoke); this.become(kind);
   }
+  /** Gives you another character's power. What's already in the air stays there, and each character's charges are kept, so changing back and forth is no way to refill them. */
+  become(kind: Tool) {
+    const who = characterOf(kind); this.kind = kind; this.tool = this.charges.get(kind) ?? new Pocket(who.carry, who.refill); this.charges.set(kind, this.tool);
+    this.glow.set(who.visor).multiplyScalar(1.7); this.ring.color.copy(this.glow); this.face.color.set(who.visor).multiplyScalar(0.8); this.orb.visible = kind === "blink";
+  }
+  /** A life ended, and whatever its hands were in the middle of ends with it. */
+  rest() { this.cooking = this.mark = this.flying = null; this.running = 0; this.spot.visible = false; }
   /** Pull the pin. The fuse is running from here on. */
   pull(kind: NadeId, p: Player) { if (this.busy) return false; if (!this.pockets[kind].use()) { this.onEvent("empty", p.pos); return false; } this.cooking = { kind, t: 0 }; this.onEvent("pin", p.pos); return true; }
   private aim(p: Player) { const d = p.dir(); return { pos: p.eyePos().addScaledVector(d, 0.35).add(new THREE.Vector3(-Math.cos(p.yaw) * 0.2, -0.08, Math.sin(p.yaw) * 0.2)), vel: d.multiplyScalar(20).add(new THREE.Vector3(0, 3.4, 0)).addScaledVector(p.vel, 0.6) }; }
@@ -107,7 +112,7 @@ export class Gadgets {
   foreignBurst(key: string, kind: NadeId, at: THREE.Vector3) { this.cans = this.cans.filter((c) => { if (c.key !== key) return true; this.group.remove(c.mesh); return false; }); if (kind === "smoke") this.cloud(at); }
   cloud(at: THREE.Vector3, age = 0) { const c = this.smoke.add(at, age); if (!age) { this.fx.puff(c, 0xe8e8ea, 24, 5, 1); this.onEvent("pop", c); } }
   update(dt: number, p: Player, hand: THREE.Vector3) {
-    for (const k of Object.values(this.pockets)) k.tick(dt); this.running = Math.max(0, this.running - dt); if (p.move.at !== "hook" && !this.running) this.tool.tick(dt);
+    for (const k of Object.values(this.pockets)) k.tick(dt); this.running = Math.max(0, this.running - dt); for (const c of this.charges.values()) if (c !== this.tool || (p.move.at !== "hook" && !this.running)) c.tick(dt);
     if (this.cooking) { this.cooking.t += dt; if (this.cooking.t >= NADES[this.cooking.kind].fuse) { const c = this.cooking; this.cooking = null; this.burst(c.kind, this.aim(p).pos, c.t); } }
     this.stepping(dt, p); this.preview(p);
     this.cans = this.cans.filter((c) => {

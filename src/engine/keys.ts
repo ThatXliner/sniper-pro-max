@@ -1,4 +1,4 @@
-export type Action = "forward" | "back" | "left" | "right" | "jump" | "sprint" | "slide" | "dive" | "reload" | "tool" | "smoke" | "nade" | "melee" | "primary" | "secondary" | "knife" | "scores" | "fire" | "ads" | "sight";
+export type Action = "forward" | "back" | "left" | "right" | "jump" | "sprint" | "slide" | "dive" | "reload" | "tool" | "smoke" | "nade" | "melee" | "primary" | "secondary" | "knife" | "scores" | "loadout" | "fire" | "ads" | "sight";
 /** Which keys and mouse buttons do what. Codes are KeyboardEvent codes, or Mouse0 to Mouse4. */
 export type Keys = Record<Action, string[]>;
 
@@ -8,14 +8,14 @@ export const ACTIONS: { id: Action; label: string }[] = [
   { id: "jump", label: "Jump, vault, hold to keep hopping" }, { id: "sprint", label: "Sprint, or hold breath when scoped" }, { id: "slide", label: "Slide from a sprint or in the air, otherwise crouch" }, { id: "dive", label: "Dive, or super jump near the top of a jump" },
   { id: "fire", label: "Fire" }, { id: "ads", label: "Aim" }, { id: "sight", label: "Swap between your main and side sight" }, { id: "reload", label: "Reload" }, { id: "melee", label: "Quick knife" }, { id: "tool", label: "Your character's power" },
   { id: "nade", label: "Grenade. Hold to cook, let go to throw" }, { id: "smoke", label: "Smoke, held the same way" },
-  { id: "primary", label: "Main gun" }, { id: "secondary", label: "Pistol" }, { id: "knife", label: "Knife" }, { id: "scores", label: "Scores" },
+  { id: "primary", label: "Main gun" }, { id: "secondary", label: "Pistol" }, { id: "knife", label: "Knife" }, { id: "loadout", label: "Change loadout" }, { id: "scores", label: "Scores" },
 ];
 /** Two keys can share a job, so changing one never leaves you without the other. */
 export const SLOTS_PER_ACTION = 2;
 export const DEFAULT_KEYS: Keys = {
   forward: ["KeyW", "ArrowUp"], back: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"],
   jump: ["Space"], sprint: ["ShiftLeft", "ShiftRight"], slide: ["KeyC", "ControlLeft"], dive: ["KeyX", "KeyZ"], fire: ["Mouse0"], ads: ["Mouse2"], sight: ["KeyT"], reload: ["KeyR"], melee: ["KeyF", "KeyV"], tool: ["KeyQ", "Mouse1"],
-  nade: ["KeyG"], smoke: ["KeyE"], primary: ["Digit1"], secondary: ["Digit2"], knife: ["Digit3"], scores: ["Tab"],
+  nade: ["KeyG"], smoke: ["KeyE"], primary: ["Digit1"], secondary: ["Digit2"], knife: ["Digit3"], loadout: ["KeyB"], scores: ["Tab"],
 };
 
 /** Saved keys over the defaults. A key somebody gave a new job stays out of its old one. */
@@ -31,6 +31,9 @@ export function bind(keys: Keys, action: Action, slot: number, code: string | nu
   const mine = [...keys[action]]; if (code) mine[Math.min(slot, mine.length)] = code; else mine.splice(slot, 1);
   keys[action] = mine.slice(0, SLOTS_PER_ACTION); return lost;
 }
+
+/** Which gun a number key picks: 1 is the first and 0 the tenth. */
+export const nth = (digit: number) => (digit + 9) % 10;
 
 const NAMES: Record<string, string> = {
   Space: "Space", ShiftLeft: "Shift", ShiftRight: "Right Shift", ControlLeft: "Ctrl", ControlRight: "Right Ctrl", AltLeft: "Alt", AltRight: "Right Alt", MetaLeft: "Cmd", MetaRight: "Right Cmd", CapsLock: "Caps", Tab: "Tab", Enter: "Enter", Backspace: "Backspace",

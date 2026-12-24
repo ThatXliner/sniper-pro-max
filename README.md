@@ -1,6 +1,6 @@
 # Sniper Pro Max
 
-An arcade sniper FPS for the browser. Every gun is unlocked, a sniper rifle kills with one body shot at any range, and matches take about five minutes. Three rapid-fire guns (AK-47, M16, PPSh-41) trade that for a held trigger. Play against bots, or pick **Live** to play with other people, eight a side, with bots in the empty seats.
+An arcade sniper FPS for the browser. Every gun is unlocked, a sniper rifle kills with one body shot at any range, and matches take about five minutes. Three rapid-fire guns (AK-47, M16, PPSh-41) trade that for a held trigger. Play against bots, or pick **Live** to play with other people, eight a side, with bots in the empty seats. Press B in a match, or a number key after you die, to pick the gun you come back with.
 
 ```sh
 bun install
@@ -14,6 +14,8 @@ Use Chrome or another browser with WebGL 2.
 | You want to change | Edit |
 | --- | --- |
 | Rifles, attachments, knives, grenades, bot difficulty, tuning sliders | `src/game/config.ts` |
+| What you carry in a life, and when a change to it counts | `src/game/outfit.ts` copies your loadout and character at each spawn |
+| How long you wait after dying | `src/game/respawn.ts` |
 | Movement feel | `src/game/player.ts`. `bun tools/hop.ts` prints the speed through a sprint, jump, slide, sprint chain |
 | Bot behaviour | `src/game/bots.ts` |
 | Which guns bots pick, how they work them, how hard they hit | `src/game/arsenal.ts` |
@@ -23,7 +25,7 @@ Use Chrome or another browser with WebGL 2.
 | Maps | `src/world/maps/`, then list the map in `src/world/build.ts` |
 | Materials | `src/world/surfaces.ts` |
 | Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures |
-| Front page | `src/ui/menu.ts`, with the map posters and the row of guns in `src/ui/lobby.ts`. `bun tools/posters.ts` retakes the posters |
+| Front page | `src/ui/menu.ts`, with the map posters and the row of guns in `src/ui/lobby.ts`. The same row comes up in a match from `src/ui/hud.ts`. `bun tools/posters.ts` retakes the posters |
 | Loadout screen | `src/ui/loadout.ts`, with the damage graph in `src/ui/damage.ts` and the recoil sketch in `src/ui/recoil.ts` |
 | The gun in pictures on the paused screen | `src/ui/glance.ts` |
 | Accounts: passkeys, sessions, what the server keeps | `server/accounts.ts` |

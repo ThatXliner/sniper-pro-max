@@ -30,3 +30,16 @@ test("an updraft lifts you about five metres, and holding jump floats you down",
   };
   const fall = drop(false), glide = drop(true); expect(fall.top).toBeGreaterThan(4); expect(fall.top).toBeLessThan(6); expect(glide.t).toBeGreaterThan(fall.t + 0.6);
 });
+test("changing character keeps what's in the air and gives you the other power", () => {
+  const slots = Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)), g = new Gadgets(world, { smoke: slots } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "none"), eye = new THREE.Vector3(0, 1.7, 0), blasts: string[] = []; g.onBlast = (k) => blasts.push(k);
+  g.cloud(new THREE.Vector3(0, 0, -10)); wait(g, 2); g.pull("frag", p); g.toss(p); g.become("rush"); expect(g.blocks(eye, new THREE.Vector3(0, 1.7, -20))).toBe(true); wait(g, 0.1); expect(g.blocks(eye, new THREE.Vector3(0, 1.7, -20))).toBe(true);
+  g.useTool(p); expect(g.running).toBeGreaterThan(0); wait(g, 4); expect(blasts).toEqual(["frag"]);
+});
+test("changing back and forth doesn't refill a power", () => {
+  const g = carry("rush"); g.useTool(p); g.rest(); g.become("pulse"); expect(g.tool.n).toBe(1); g.become("rush"); expect(g.tool.n).toBe(0); g.useTool(p); expect(went.at(-1)).toBe("empty");
+  g.become("pulse"); wait(g, characterOf("rush").refill + 0.1); g.become("rush"); expect(g.tool.n).toBe(1);
+});
+test("a new life starts with nothing half done", () => {
+  for (const c of CHARACTERS) { p.spawn(new THREE.Vector3(0, 0, 0), 0); p.pitch = -0.5; const g = carry(c.tool); g.useTool(p); g.rest(); wait(g, 1); expect([g.running, g.mark, g.busy, p.move.at === "hook"]).toEqual([0, null, false, false]); expect(p.pos.length()).toBeLessThan(c.tool === "updraft" ? 9 : 0.1); }
+  const g = carry("none"); g.pull("frag", p); g.rest(); expect(g.busy).toBe(false); wait(g, 5); expect(went).not.toContain("land");
+});
