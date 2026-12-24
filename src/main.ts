@@ -14,7 +14,7 @@ game.audio.setVolume(settings.volume, settings.music);
 const career = new Career(), account = new Account(career, settings, (p) => { Object.assign(settings, p); saveSettings(settings); game.input.setKeys(keysFrom(settings.keys)); if (game.world) game.hold(); }), menu = new Menu(game, settings, account);
 career.onBank = () => void account.sync(); onSettings.add(() => account.changed()); const signedIn = account.refresh();
 ui.append(game.hud.root, menu.root);
-const stats = new Stats(settings, () => game.score);
+void game.reel.probe(); const stats = new Stats(settings, () => game.score);
 game.onScore = (s) => career.bank(s);
 game.onPhase = (p, r) => { if (p !== "playing") career.bank(game.score, r?.won); menu.show(p, r); stats.phase(p); };
 // most people leave by closing the tab

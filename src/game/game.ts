@@ -19,10 +19,12 @@ import { FADE, Gadgets } from "./gadgets";
 import { fly } from "./lob";
 import { dressActor, heldModel, loadSoldier } from "./models";
 import { Mess } from "./mess";
+import { AFTER } from "./moments";
 import { Nav } from "./nav";
 import { Powder } from "./powder";
 import { built, compare, outfit, picked, takeFirst, type Outfit } from "./outfit";
 import { Recoil, STILL } from "./recoil";
+import { Reel } from "./reel";
 import { FAR, ShootingRange } from "./range";
 import { canShoot, EARLY, loads, OUT, POUR, READY, SEAT, SHELLS } from "./reload";
 import { Respawn } from "./respawn";
@@ -68,7 +70,7 @@ class Self implements Person {
 
 export class Game {
   readonly pipe: Pipeline; readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(60, 1, 0.06, 1500);
-  readonly audio = new Audio(); readonly input: Input; readonly hud = new Hud(); readonly vm = new ViewModel();
+  readonly audio = new Audio(); readonly input: Input; readonly hud = new Hud(); readonly reel: Reel; readonly vm = new ViewModel();
   phase: Phase = "menu"; world: World | null = null; player!: Player; self!: Self; squad!: Cast; /** the live game you're in, if you are */ live: Live | null = null; score = new Score();
   onPhase: (p: Phase, r?: Result) => void = () => {}; /** a match's tally is about to be thrown away */ onScore: (s: Score) => void = () => {}; /** thrown out of a live game */ onLost: (why: string) => void = () => {};
   you = 0; them = 0; clock = 0; now = 0;
@@ -78,12 +80,12 @@ export class Game {
   private steps = 0; private guided = false; private slow = 0; private wait = new Respawn(); private killer: Actor | null = null; private nemesis: Actor | null = null; private look = { x: 0, y: 0 }; private menuT = 0; private marks = new Map<Bot, number>(); private veiled = new Map<Bot, number>(); private markTick = 0; private glints = new Map<Bot, number>(); private fallRoll = 0; private hookLoop = 0; private frames: number[] = [];
 
   constructor(canvas: HTMLCanvasElement, public settings: Settings) {
-    this.outfit = outfit(settings); this.pipe = new Pipeline(canvas); this.input = new Input(canvas, keysFrom(settings.keys));
+    this.outfit = outfit(settings); this.pipe = new Pipeline(canvas); this.input = new Input(canvas, keysFrom(settings.keys)); this.reel = new Reel(this.audio, settings);
     if (settings.quality !== "high") this.pipe.setQuality(settings.quality);
     this.scene.add(this.vm.root);
     this.input.raw = settings.rawMouse; this.input.onLock = (l) => { if (!l && this.phase === "playing") { this.setPhase("paused"); this.live?.leaveField(); if (this.live) this.self.alive = false; } };
   }
-  private setPhase(p: Phase, r?: Result) { this.phase = p; if (p !== "playing") this.offer(false); this.hud.root.classList.toggle("on", p === "playing"); this.onPhase(p, r); }
+  private setPhase(p: Phase, r?: Result) { if (p === "menu") this.reel.leave(); else if (p !== "playing") this.reel.finish(p === "over"); this.phase = p; if (p !== "playing") this.offer(false); this.hud.root.classList.toggle("on", p === "playing"); this.onPhase(p, r); }
   /** What you carry in this life. Everything about play reads this, and `loadout`, `base` and `primary` are for the menus, which show what's saved. */
   private outfit: Outfit;
   /** What you'd come back with if you spawned now. */
@@ -138,7 +140,7 @@ export class Game {
   }
 
   async load(id: string) {
-    if (this.world?.def.id === id) return; this.kept?.();
+    if (this.world?.def.id === id) return; this.kept?.(); this.wrap();
     if (this.world) { this.scene.remove(this.world.group); for (const r of this.rigs) this.scene.remove(r.root, r.gun); this.scene.remove(this.fx.group, this.mess.group, this.gadgets.group); this.rigs = []; }
     const [w, s] = await Promise.all([loadWorld(mapById(id), this.scene, this.pipe), this.soldier ?? loadSoldier(), this.vm.gun ? null : this.vm.init()]);
     this.world = w; this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
@@ -168,7 +170,7 @@ export class Game {
   leaveOther() { if (this.live && this.live.game !== this.wanted) { this.live.close(); this.live = null; } }
 
   start() {
-    this.kept?.();
+    this.kept?.(); this.wrap(); this.reel.begin(this.world!.def.id);
     const live = this.live, s = this.settings, w = this.world!, skill = DIFFICULTY[s.difficulty];
     this.score = new Score(); this.you = this.them = 0; this.clock = 0; this.hud.reset(); this.killer = this.nemesis = null; this.marks.clear(); this.pinged = -9; this.fizz.clear(); this.lit.clear(); this.mess.clear(); this.powder.clear(); this.pipe.smoke.forEach((q) => (q.w = 0));
     this.scene.remove(this.gadgets.group); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, s.tool); this.scene.add(this.gadgets.group); this.gadgets.onEvent = (e, at) => this.onGadget(e, at); this.gadgets.onBlast = (k, at, cooked) => this.onBlast(k, at, cooked); this.gadgets.onStep = (from) => this.squad.dropDecoy(this.self, from); this.back = null; this.deaf = 0;
@@ -209,7 +211,7 @@ export class Game {
         this.report(b, dir, r, !!m.quiet);
       },
       hurt: (from, m) => { if (!this.self.alive) return; this.self.hp = m.hp; this.onHurt({ zone: m.head ? "head" : "torso", point: this.player.eyePos(), dir: new THREE.Vector3(), damage: m.damage, from, weapon: m.gun, distance: from.pos.distanceTo(this.player.pos), tags: noTags() }, true); },
-      kill: (k, x, gun, head) => { if (this.phase === "playing" || this.phase === "paused") this.hud.kill({ ...k, name: k.you ? "You" : k.name }, { ...x, name: x.you ? "You" : x.name }, gun, head); },
+      kill: (k, x, gun, head) => { if (this.phase === "playing" || this.phase === "paused") this.mine = !!k.you; if (this.phase === "playing" || this.phase === "paused") this.hud.kill({ ...k, name: k.you ? "You" : k.name }, { ...x, name: x.you ? "You" : x.name }, gun, head); },
       nade: (key, m, b) => this.lobbed(key, b, m.kind, v(m.p), v(m.v)),
       // a stun from your own side leaves you alone
       burst: (key, m, foe, b) => { if (b && m.damage !== undefined) { this.landed(key, b, m.kind, v(m.p), m.damage); return; } this.gadgets.foreignBurst(key, m.kind, v(m.p)); if (m.kind !== "smoke") this.onBlast(m.kind, v(m.p), m.cooked, foe ? "foe" : "friend"); },
@@ -245,8 +247,8 @@ export class Game {
   /** Reads the score off the server, with your side first. */
   private standing() { const l = this.live; if (!l) return; this.you = l.score[l.side]; this.them = l.score[l.side ? 0 : 1]; this.clock = l.clock; }
   /** Back into the match. `fresh` puts you at a spawn with whatever you've picked, and nobody scores for it. A live game always does that, because pausing took you off the field. */
-  resume(fresh = false) { this.kept?.(); if (this.live || fresh) this.spawn(); this.player.legs = this.settings.legs; this.hold(); this.setPhase("playing"); if (!this.self.alive) this.offer(true); }
-  toMenu() { this.live?.close(); this.live = null; this.setPhase("menu"); this.slot = 0; void this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0 }); this.audio.clarity(1); this.audio.playMusic("music_menu"); this.hold(); }
+  resume(fresh = false) { this.kept?.(); if (this.live || fresh) this.spawn(); this.player.legs = this.settings.legs; this.hold(); this.reel.carryOn(); this.setPhase("playing"); if (!this.self.alive) this.offer(true); }
+  toMenu() { this.coda = 0; this.live?.close(); this.live = null; this.setPhase("menu"); this.slot = 0; void this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0 }); this.audio.clarity(1); this.audio.playMusic("music_menu"); this.hold(); }
 
   /** The row of guns is up, so number keys pick one for your next spawn. */
   private picking = false; private shutAt = Infinity;
@@ -282,8 +284,8 @@ export class Game {
   key(a: Action) { return keyName(keysFrom(this.settings.keys)[a][0]); }
   private onMove(e: string, p: number) {
     const a = this.audio;
-    if (e === "step") { a.play("step", { gain: 0.4 + 0.5 * p, vary: 0.08 }); if (p > 0.8) a.play("rustle", { gain: 0.8, vary: 0.12 }); } else if (e === "land") { a.play("land", { gain: 0.35 + p }); this.vm.jolt(-0.5 - p); this.shake += p * 0.3; if (p > 0.4) this.fx.puff(this.player.pos, 0xd9c4a5, 8, 1.6, 0.2); }
-    else if (e === "slide") { a.play("slide", { gain: 1.1 * p + 0.3 }); this.fx.puff(this.player.pos, 0xd9c4a5, 10, 1.8, 0.3); } else if (e === "tuck") { a.play("dive", { rate: 1.12 }); this.fovKick = Math.max(this.fovKick, 5); } else if (e === "double") a.play("dive", { rate: 1.25 }); else if (e === "wall") a.play("land", { gain: 0.5 }); else if (e === "blink" || e === "hook" || e === "unhook") { /* gadget sounds cover these */ } else a.play(e);
+    if (e === "land") this.reel.land(); if (e === "step") { a.play("step", { gain: 0.4 + 0.5 * p, vary: 0.08 }); if (p > 0.8) a.play("rustle", { gain: 0.8, vary: 0.12 }); } else if (e === "land") { a.play("land", { gain: 0.35 + p }); this.vm.jolt(-0.5 - p); this.shake += p * 0.3; if (p > 0.4) this.fx.puff(this.player.pos, 0xd9c4a5, 8, 1.6, 0.2); }
+    else if (e === "slide") { a.play("slide", { gain: 1.1 * p + 0.3 }); this.fx.puff(this.player.pos, 0xd9c4a5, 10, 1.8, 0.3); } else if (e === "tuck") { a.play("dive", { rate: 1.12 }); this.fovKick = Math.max(this.fovKick, 5); } else if (e === "double") a.play("dive", { rate: 1.25 }); else if (e === "wall") a.play("land", { gain: 0.5 }); else if (e === "walljump") this.reel.hop(p > 0); else if (e === "blink" || e === "hook" || e === "unhook") { /* gadget sounds cover these */ } else a.play(e);
   }
   private onGadget(e: string, at: THREE.Vector3) {
     const a = this.audio; if (e === "throw" || e === "pin") a.play(e); else if (e === "bounce") a.play("nade_bounce", { at, vary: 0.1 }); else if (e === "land") this.squad.scare(at, 8, NADES.frag.fuse); else if (e === "pop") a.play("smoke_pop", { at }); else if (e === "shoot") a.play("hook_shoot"); else if (e === "bite") { a.play("hook_bite", { at, gain: 1.4 }); this.shake += 0.25; } else if (e === "mark") { a.play("ui_click", { rate: 0.7, gain: 0.7 }); if (this.steps++ < 3) { this.guided = true; this.hud.tip([`${this.key("fire")} to go there`, `${this.key("ads")} to back out`]); } } else if (e === "fade") a.play("veil"); else if (e === "blink" || e === "dash") { a.play("blink", { rate: e === "dash" ? 1.2 : 0.85 }); screen.blink = e === "dash" ? 0.7 : 1; } else if (e === "pulse" || e === "rush" || e === "updraft") { a.play(`power_${e}`); if (e === "updraft") this.shake += 0.3; if (e === "pulse") for (let i = 0; i < 90; i++) { const y = i / 90 * Math.PI * 2, d = new THREE.Vector3(Math.cos(y), 0, Math.sin(y)); this.fx.emit({ pos: this.player.pos.clone().addScaledVector(d, 1).setY(this.player.pos.y + 0.5), vel: d.multiplyScalar(63), color: 0xb8ff6a, life: 0.65, size: 0.09, glow: 3, drag: 0.4 }); } } else a.play("dry", { gain: 0.6 });
@@ -303,10 +305,21 @@ export class Game {
   private point(team: 0 | 1, k: Actor, v: Actor, gun: string, head: boolean) {
     if (this.live) return; // the server keeps score, and its feed arrives a moment later
     this.hud.kill({ name: k.name, team: k.team, you: k.human }, { name: v.name, team: v.team, you: v.human }, gun, head);
-    if (team === 0) this.you++; else this.them++;
+    this.mine = k.human; if (team === 0) this.you++; else this.them++;
     this.settle();
   }
-  private finish() { const won = this.you >= this.them; this.audio.play(won ? "win" : "lose"); this.audio.playMusic("music_menu"); this.slot = 0; this.hold(); void this.vm.pin(null); this.setPhase("over", { won, you: this.you, them: this.them, score: this.score, time: this.clock, ...(this.settings.mode === "duel" ? { foe: this.squad.enemies[0]?.name } : {}) }); this.squad.bots.forEach((b) => b.rig.setVisible(false)); this.audio.clarity(1); document.exitPointerLock?.(); }
+  /** the last kill of the match was yours */ private mine = false; /** seconds of the match still playing out behind the results */ private coda = 0;
+  private finish() {
+    const won = this.you >= this.them; if (won && this.mine) this.reel.won(); this.audio.play(won ? "win" : "lose"); this.audio.playMusic("music_menu"); this.audio.clarity(1); this.coda = this.reel.rolling ? AFTER + 0.2 : 0; if (!this.coda) this.clearField();
+    this.setPhase("over", { won, you: this.you, them: this.them, score: this.score, time: this.clock, ...(this.settings.mode === "duel" ? { foe: this.squad.enemies[0]?.name } : {}) }); document.exitPointerLock?.();
+  }
+  private clearField() { this.slot = 0; this.hold(); void this.vm.pin(null); this.squad.bots.forEach((b) => b.rig.setVisible(false)); }
+  private wrap() { if (this.coda <= 0) return; this.coda = 0; this.clearField(); }
+  /** The last kill falls and the smoke clears behind the results, so the clip of it has an ending. Nobody can hurt you any more. */
+  private codaFrame(dt: number) {
+    this.coda -= dt; this.self.alive = false; const r = this.rifle, p = this.player, scoped = picture(r) && screen.scope > 0.55; this.camera(dt, this.ads * this.ads * (3 - 2 * this.ads), r); this.powder.update(dt); this.squad.update(dt); this.bullets.update(dt); this.mess.update(dt); this.fx.update(dt);
+    this.vm.update(dt, this.cam, p, r, this.ads, this.act, { x: 0, y: 0 }, false, scoped, this.cant); screen.flash *= Math.exp(-26 * dt); screen.hurt *= Math.exp(-1.7 * dt); this.audio.listen(this.cam.position, this.aimDir()); if (this.coda <= 0) { this.coda = 1; this.wrap(); }
+  }
 
   private onHit(from: Actor, tags: ShotTags, v: Actor, zone: Hit["zone"], p: THREE.Vector3, killed: boolean, dist: number, weapon: string) {
     if (v.human) return;
@@ -314,13 +327,13 @@ export class Game {
     if (zone === "head" && killed) this.fx.headshot(p, dir, bot.team === 1 ? 0xff1f52 : 0x2fd0ff); else this.fx.body(p, dir);
     if (killed) { this.audio.play("bodyfall", { at: v.pos, gain: 1, delay: 0.45, vary: 0.1 }); if (!from.human) { from.kills++; this.point(from.team, from, v, weapon, zone === "head"); } }
     if (!from.human) return;
-    this.score.hit(tags); this.hud.hitmark(zone === "head", killed);
+    this.score.hit(tags); this.hud.hitmark(zone === "head", killed); this.reel.hit(zone === "head", killed);
     // A kill waits for the gun's own crack to pass, so its click and crunch land in the clear.
     const far = Math.min(0.1, dist / 700), head = zone === "head", hear = head || killed ? 0.1 + far : Math.max(0.03, far);
     if (!killed) { this.audio.hit("mark", hear, head ? 1.5 : 1); return; }
     this.gadgets.reward(); this.self.kills++; if (zone === "head") this.self.heads++;
     const saved = !!bot.target && !bot.target.human && this.now - bot.lastSeen < 1;
-    const r = this.score.kill({ zone, distance: dist, tags, revenge: this.nemesis === v, saved, weapon }, this.now); if (this.nemesis === v) this.nemesis = null;
+    const info = { zone, distance: dist, tags, revenge: this.nemesis === v, saved, weapon }, r = this.score.kill(info, this.now); this.reel.kill({ ...info, tags: { ...tags }, chain: this.score.chained, run: this.score.run }, v.name); if (this.nemesis === v) this.nemesis = null;
     this.audio.dip(hear, head ? 0.35 : 0.45); this.audio.hit(head ? "ding" : "kill", hear); if (head && !this.live) this.slow = 0.055;
     this.hud.awards(r.awards); if (r.multi) this.hud.multikill(r.multi.level, r.multi.name); if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`); else if (r.multi && this.score.run > Math.max(4, r.multi.level)) this.hud.runText(`${this.score.run} in a row`);
     this.point(0, this.self, v, weapon, zone === "head");
@@ -493,13 +506,18 @@ export class Game {
   // ---- frame -------------------------------------------------------------
   frame(raw: number) {
     if (!this.world) return;
-    const real = Math.min(0.05, raw); this.now += real; shared.uTime.value += real;
+    const real = Math.min(0.05, raw); this.now += real; this.reel.tick(); shared.uTime.value += real;
     // running dry shouldn't cost you a streak, but only once a kill, or you could reload forever to keep it. Topping up is your own choice
     if (this.phase === "paused" && !this.live) this.score.hold(real); else if (this.act.kind === "reload" && !this.act.warm) this.score.hold(real, this.rifle.reload);
     if (raw > 0 && raw < 0.5) { this.frames.push(raw); if (this.frames.length > 240) this.frames.shift(); }
     this.cam.aspect = innerWidth / innerHeight;
-    if (this.phase === "menu" || this.phase === "over" || (this.bench && this.phase === "paused")) this.menuFrame(real); else if (this.dismiss(), this.phase === "playing") this.playFrame(real); else if (this.live) this.squad.update(real);
-    this.pipe.setFlash(this.fx.flash.position, this.fx.flash.intensity); this.pipe.render(this.scene, this.cam, this.cam.position); this.input.endFrame();
+    if (this.bench) this.wrap();
+    if (this.phase === "over" && this.coda > 0) this.codaFrame(real); else if (this.phase === "menu" || this.phase === "over" || (this.bench && this.phase === "paused")) this.menuFrame(real); else if (this.dismiss(), this.phase === "playing") this.playFrame(real); else if (this.live) this.squad.update(real);
+    this.pipe.setFlash(this.fx.flash.position, this.fx.flash.intensity); this.pipe.render(this.scene, this.cam, this.cam.position); this.film(raw); this.input.endFrame();
+  }
+  /** Hands the picture to the reel, with what the HUD would have drawn on it. */
+  private film(raw: number) {
+    if (!this.reel.filming) return; const r = this.rifle, alive = this.self.alive || this.coda > 0; this.reel.film(this.pipe.renderer.domElement, raw, this.phase === "playing" || this.coda > 0 || (this.phase === "paused" && !this.bench), this.score.left(this.now) > 0, { gap: Math.min(46, 5 + this.spread() * (720 / this.cam.fov) * 0.55), cross: alive ? Math.max(0, 1 - this.ads * 2.2) : 0, dot: this.settings.dot, scope: alive ? screen.scope : 0, x: screen.scopeX, y: screen.scopeY, sight: r.scope, red: alive && r.scope === "dot" && this.ads > 0.8 });
   }
   get fps() { return this.frames.length / this.frames.reduce((a, b) => a + b, 0.0001); }
 
