@@ -100,7 +100,7 @@ export class Rig {
   constructor(src: THREE.Object3D) {
     this.root = SkeletonUtils.clone(src);
     this.root.updateMatrixWorld(true);
-    this.root.traverse((o) => { if ((o as THREE.Bone).isBone) this.bones[o.name] = o as THREE.Bone; });
+    this.root.traverse((o) => { if ((o as THREE.Bone).isBone) { this.bones[o.name] = o as THREE.Bone; /* nobody asks a bone for its angles, and working them out was a quarter of a pose */ (o.quaternion as THREE.Quaternion & { _onChange(f: () => void): void })._onChange(() => {}); } });
     for (const [n, b] of Object.entries(this.bones)) { this.restQ[n] = b.getWorldQuaternion(new THREE.Quaternion()); this.worldQ[n] = this.restQ[n]!.clone(); }
     const tip: Record<string, [number, number, number]> = { head: [0, 1.8, -0.01], footL: [-0.13, 0.03, -0.15], footR: [0.13, 0.03, -0.15] };
     for (const n of JOINTS) { const [b, end] = FROM[n]; if (end) this.rest[n].set(...tip[b]!); else this.bones[b]!.getWorldPosition(this.rest[n]); }
