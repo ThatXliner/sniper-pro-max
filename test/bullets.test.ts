@@ -24,13 +24,13 @@ const rifle = (id: string) => RIFLES.find((r) => r.id === id)!;
 
 test("flat rifles hit the crosshair at any distance", () => { for (const id of ["intervention", "barrett"]) for (const d of [10, 40, 90]) expect(Math.abs(under(rifle(id), d, 60))).toBeLessThan(0.001); });
 test("the others are true at zero range and land on their scope marks beyond it", () => {
-  for (const r of RIFLES.filter((q) => q.drop)) { expect(Math.abs(under(r, ZERO, 60))).toBeLessThan(0.01); for (const d of [40, 60, 80]) expect(under(r, d, 60)).toBeCloseTo(Math.tan(holdover(r, d)) * d, 1); expect(under(r, 60, 60)).toBeGreaterThan(0.1); }
+  for (const r of RIFLES.filter((q) => q.drop && !q.throws)) { expect(Math.abs(under(r, ZERO, 60))).toBeLessThan(0.01); for (const d of [40, 60, 80]) expect(under(r, d, 60)).toBeCloseTo(Math.tan(holdover(r, d)) * d, 1); expect(under(r, 60, 60)).toBeGreaterThan(0.1); }
 });
 test("drop doesn't depend on frame rate", () => { const r = rifle("mosin"); expect(under(r, 70, 30)).toBeCloseTo(under(r, 70, 240), 2); });
 test("turning the drop slider to nothing makes any rifle flat", () => { expect(Math.abs(under(tuned(rifle("mosin"), { drop: 0 }), 80, 60))).toBeLessThan(0.001); });
 test("a gun that shoots flat can be given drop, and has none until you ask", () => { for (const r of RIFLES.filter((q) => !q.drop)) { expect(tuned(r, STOCK).drop).toBe(0); expect(tuned(r, { drop: 0 }).drop).toBe(0); expect(under(tuned(r, { drop: 1.5 }), 60, 60)).toBeCloseTo(under(rifle("scout"), 60, 60), 1); } });
 test("tunes saved before a slider existed still work", () => { const old = { cycle: 1.5 } as Parameters<typeof tuned>[1]; expect(Number.isFinite(tuned(rifle("mosin"), old).drop)).toBe(true); });
-test("only the AWP and the .50 kill with a leg shot, every other sniper rifle still drops you with a torso hit", () => { for (const r of RIFLES.filter((q) => !rapid(q))) { expect(r.damage.torso).toBeGreaterThanOrEqual(100); expect(r.damage.limb >= 100).toBe(["awp", "barrett"].includes(r.id)); } });
+test("only the AWP and the .50 kill with a leg shot, every other sniper rifle still drops you with a torso hit", () => { for (const r of RIFLES.filter((q) => !rapid(q) && !q.throws)) { expect(r.damage.torso).toBeGreaterThanOrEqual(100); expect(r.damage.limb >= 100).toBe(["awp", "barrett"].includes(r.id)); } });
 test("picks and tuning saved under the old rifle names carry over", () => {
   const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => JSON.stringify({ rifle: "doorstop", tunes: { redwood: { drop: 0 } }, sens: 1.7 }) } as unknown as Storage;
   try { const s = loadSettings(); expect(s.loadouts[s.pick]!.rifle).toBe("barrett"); expect(s.tunes.mosin!.drop).toBe(0); expect(s.sens).toBe(1.7); } finally { globalThis.localStorage = was; }
@@ -62,8 +62,8 @@ test("what sonar says a wall costs is thickness over softness, and the thickest 
 });
 test("sonar agrees with the bullet on every map", () => {
   for (const def of MAPS) {
-    const world = new Collision(buildKit(def).soup), at = def.posts.map((p) => new THREE.Vector3(p.peek[0]!, p.peek[1]! + 1.6, p.peek[2]!)); let shots = 0, walls = 0, wrong = 0;
-    for (const [i, a] of at.entries()) for (const [j, h] of at.entries()) { if (i === j || a.distanceTo(h) < 4) continue; const r = RIFLES[(i * 7 + j) % RIFLES.length]!, need = needed(world, a, h, r), got = reaches(world, a, h, r); shots++; if (got && need > 0) walls++; if (got !== need <= r.power) wrong++; }
+    const world = new Collision(buildKit(def).soup), guns = RIFLES.filter((r) => !r.throws), at = def.posts.map((p) => new THREE.Vector3(p.peek[0]!, p.peek[1]! + 1.6, p.peek[2]!)); let shots = 0, walls = 0, wrong = 0;
+    for (const [i, a] of at.entries()) for (const [j, h] of at.entries()) { if (i === j || a.distanceTo(h) < 4) continue; const r = guns[(i * 7 + j) % guns.length]!, need = needed(world, a, h, r), got = reaches(world, a, h, r); shots++; if (got && need > 0) walls++; if (got !== need <= r.power) wrong++; }
     console.log(def.id, { shots, walls, wrong }); expect(walls).toBeGreaterThan(5); expect(wrong / shots).toBeLessThan(0.003);
   }
 }, 60_000);

@@ -7,7 +7,7 @@ const X = (m: number) => L + (m / FAR) * (W - L - R), Y = (up: number) => TOP + 
 const low = (r: Rifle, m: number) => Math.tan(holdover(r, m)) * m;
 /** What a shot at the head finds after falling this far. */
 const lands = (d: number) => (d < 0.14 ? "the head" : d < 0.62 ? "the chest" : d < 0.88 ? "the belly" : d < EYE ? "the legs" : "the dirt");
-const cm = (d: number) => `${Math.round(d * 100)} cm`;
+const cm = (d: number) => (d < 10 ? `${Math.round(d * 100)} cm` : `${Math.round(d)} m`);
 const man = (m: number) => `<g class="soft" transform="translate(${X(m)} 0)"><circle cy="${Y(EYE)}" r="3.9"/><rect x="-6.5" y="${Y(1.5)}" width="13" height="${0.68 * TALL}" rx="2.5"/><rect x="-5.6" y="${Y(0.8)}" width="5" height="${0.8 * TALL}" rx="1.2"/><rect x=".6" y="${Y(0.8)}" width="5" height="${0.8 * TALL}" rx="1.2"/></g>`;
 const path = (r: Rifle) => { let p = ""; for (let i = 0; i <= 160; i++) { const m = (i / 160) * FAR, y = Y(EYE - low(r, m)); p += `${p ? "L" : "M"}${X(m).toFixed(1)} ${Math.min(y, GROUND).toFixed(1)}`; if (y >= GROUND) break; } return p; };
 

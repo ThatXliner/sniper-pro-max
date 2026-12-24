@@ -40,7 +40,7 @@ export function glance(r: Rifle) {
   const dials = h("div", "dials"), near = hits(r), n = hits(r, 100), from = Array.from({ length: 100 }, (_, m) => m).find((m) => hits(r, m) === n), shots = beats(r).length, cm = Math.max(0, Math.round(Math.tan(holdover(r, 60)) * 6000));
   const dial = (art: string, say: string) => { const f = h("figure", "", `${art}${say ? `<figcaption>${say}</figcaption>` : ""}`); dials.append(f); return f; };
   /* one that hits harder far off says how far; one that fades says what it does up close, and a shotgun says so too */ dial(body(Math.min(near, n)), n < near ? `Kills in ${n} shot${n > 1 ? "s" : ""} past ${from} m` : `Kills in ${near} shot${near > 1 ? "s" : ""}${r.pellets ? " up close" : ""}`); dial(rhythm(r), `${shots} shot${shots > 1 ? "s" : ""} in ${SPAN} s`); dial(magazine(r.mag), `${r.mag} round${r.mag > 1 ? "s" : ""}`);
-  const kick = dial("<canvas></canvas>", "Recoil").querySelector("canvas")!; dial(flight(cm), cm ? `Drops ${cm}&nbsp;cm at&nbsp;60&nbsp;m` : "No bullet drop"); dial(hands(r), "");
+  const kick = dial("<canvas></canvas>", "Recoil").querySelector("canvas")!; dial(flight(cm), cm ? `Drops ${cm < 1000 ? `${cm}&nbsp;cm` : `${Math.round(cm / 100)}&nbsp;m`} at&nbsp;60&nbsp;m` : "No bullet drop"); dial(hands(r), "");
   requestAnimationFrame(() => { if (kick.isConnected) drawTarget(kick, [{ holes: pattern(r, true), color: "#ffcf5c", join: !!r.auto, ring: loose(r) }], true); });
   return dials;
 }
