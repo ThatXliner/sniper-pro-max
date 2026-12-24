@@ -168,14 +168,14 @@ const squash = async (b: Blob, how: CompressionStream | DecompressionStream) => 
 function comb(a: Uint8Array, wide: number) { const out = new Uint8Array(a.length), rows = a.length / wide; for (let c = 0, n = 0; c < wide; c++) for (let r = 0, was = 0; r < rows; r++) { const v = a[r * wide + c]!; out[n++] = v - was; was = v; } return out; }
 function uncomb(a: Uint8Array, wide: number) { const out = new Uint8Array(a.length), rows = a.length / wide; for (let c = 0, n = 0; c < wide; c++) for (let r = 0, was = 0; r < rows; r++) out[r * wide + c] = was = (was + a[n++]!) & 255; return out; }
 const TRACKS = [["me", ME.length * 4, Float32Array], ["bodies", BODY.length * 2, Int16Array], ["falls", FALL * 2, Int16Array], ["log", 4, Float32Array]] as const;
-/** A roll as one small file. */
-export async function pack({ pieces, ...roll }: Roll): Promise<Blob> {
+/** A roll squashed small. Bytes and not a Blob, since Safari won't keep a Blob in a private window. */
+export async function pack({ pieces, ...roll }: Roll): Promise<Uint8Array<ArrayBuffer>> {
   const head = new TextEncoder().encode(JSON.stringify({ ...roll, pieces: pieces.map(({ from, words, start, ...p }) => ({ from, words, start, n: TRACKS.map(([k]) => p[k].byteLength) })) })), parts: Uint8Array<ArrayBuffer>[] = [new Uint8Array(new Uint32Array([head.length]).buffer), head];
   for (const [k, wide] of TRACKS) { const all = new Uint8Array(pieces.reduce((n, p) => n + p[k].byteLength, 0)); let n = 0; for (const p of pieces) { all.set(new Uint8Array(p[k].buffer), n); n += p[k].byteLength; } parts.push(comb(all, wide)); }
-  return new Blob([await squash(new Blob(parts), new CompressionStream("gzip"))]);
+  return squash(new Blob(parts), new CompressionStream("gzip"));
 }
-export async function unpack(b: Blob): Promise<Roll> {
-  const raw = await squash(b, new DecompressionStream("gzip")), long = new DataView(raw.buffer).getUint32(0, true), { pieces, ...roll } = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + long))) as Omit<Roll, "pieces"> & { pieces: (Pick<Piece, "from" | "words" | "start"> & { n: number[] })[] }, out = pieces.map(({ n: _, ...p }) => ({ ...p })) as Piece[]; let at = 4 + long;
+export async function unpack(b: Uint8Array<ArrayBuffer>): Promise<Roll> {
+  const raw = await squash(new Blob([b]), new DecompressionStream("gzip")), long = new DataView(raw.buffer).getUint32(0, true), { pieces, ...roll } = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + long))) as Omit<Roll, "pieces"> & { pieces: (Pick<Piece, "from" | "words" | "start"> & { n: number[] })[] }, out = pieces.map(({ n: _, ...p }) => ({ ...p })) as Piece[]; let at = 4 + long;
   TRACKS.forEach(([k, wide, Type], i) => { const sum = pieces.reduce((n, p) => n + p.n[i]!, 0), all = uncomb(raw.subarray(at, at + sum), wide); at += sum; let n = 0; pieces.forEach((p, q) => { (out[q] as unknown as Record<string, unknown>)[k] = new Type(all.slice(n, n + p.n[i]!).buffer); n += p.n[i]!; }); });
   return { ...roll, pieces: out };
 }
