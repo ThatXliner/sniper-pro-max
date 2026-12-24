@@ -150,7 +150,7 @@ export class LoadoutScreen {
   /** Keeps the dots on the gun as it turns. */
   private place() {
     this.root.classList.toggle("held", this.at === "recoil" && this.game.input.locked);
-    if (this.at === "recoil") { const s = this.game.shots, cm = (m: number) => `${Math.round(m * 100)} cm`, k = (a: Action) => `<kbd>${this.game.key(a)}</kbd>`, html = s && s.fired > 1 ? `${s.fired} fired. ${cm(s.high)} high, ${cm(s.wide)} wide at ${FAR} m.` : this.game.input.locked ? `${k("ads")} aims, ${this.game.primary.side ? `${k("sight")} swaps sights, ` : ""}${k("reload")} reloads onto a clean target. <kbd>Esc</kbd> puts it down.` : "Click to pick it up and shoot."; if (this.caption.innerHTML !== html) this.caption.innerHTML = html; }
+    if (this.at === "recoil") { const s = this.game.shots, cm = (m: number) => `${Math.round(m * 100)} cm`, k = (a: Action) => `<kbd>${this.game.key(a)}</kbd>`, html = s && (s.fired > 1 || s.wide > 0) ? `${s.fired} fired. ${cm(s.high)} high, ${cm(s.wide)} wide at ${FAR} m.` : this.game.input.locked ? `${k("ads")} aims, ${this.game.primary.side ? `${k("sight")} swaps sights, ` : ""}${k("reload")} reloads onto a clean target. <kbd>Esc</kbd> puts it down.` : "Click to pick it up and shoot."; if (this.caption.innerHTML !== html) this.caption.innerHTML = html; }
     const spots = this.game.vm.spots(), show = this.at === "rifle" || this.at === "paint";
     for (const [slot, d] of this.dots) { d.classList.toggle("off", !show || !spots); if (show && spots) { const p = this.game.vm.onScreen(spots[slot]); d.style.transform = `translate(${p.x * innerWidth}px, ${p.y * innerHeight}px)`; } }
   }

@@ -10,7 +10,7 @@ import { mapById } from "../world/build";
 import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from "./actor";
 import { drillOf } from "./arsenal";
 import { Squad, tracer, type Bot, type Cast, type SquadHooks } from "./bots";
-import { Bullets, needed } from "./bullets";
+import { Bullets, fan, needed } from "./bullets";
 import { DIFFICULTY, NADES, PISTOL, RIFLES, TURN, blastAt, forgiven, inHand, manual, picture, saveSettings, sighted, rapid, rifleOf, tuned, online, zeroLift, weaponOf, type Held, type Loadout, type NadeId, type Rifle, type Settings } from "./config";
 import { Fx } from "./fx";
 import { characterOf, DASH, RUSH } from "./characters";
@@ -359,7 +359,7 @@ export class Game {
   private fire() {
     const r = this.rifle, p = this.player, o = p.eyePos(), d = this.aimDir(), scoped = this.ads > 0.62, fast = r.auto, wide = scoped ? this.recoil.heat : this.spread();
     if (wide > 0) { const s = THREE.MathUtils.degToRad(wide), a = Math.random() * 6.28, k = Math.sqrt(Math.random()) * s, x = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), y = new THREE.Vector3().crossVectors(x, d); d.addScaledVector(x, Math.cos(a) * k).addScaledVector(y, Math.sin(a) * k).normalize(); }
-    if (this.kept) this.range!.hit(o.clone().sub(p.pos), d);
+    if (this.kept) this.range!.hit(o.clone().sub(p.pos), r.pellets ? fan(d, r.pellets) : [d]);
     const lift = new THREE.Vector3().crossVectors(new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion), d); d.addScaledVector(lift, zeroLift(r)).normalize();
     const tags: ShotTags = { ...noTags(), scoped: scoped || r.scope === "none" || !!fast, sinceScoped: r.scope === "none" || fast ? 9 : this.now - this.fullAt, airborne: p.airborne, sliding: p.move.at === "slide" };
     const tube = scoped && picture(r), mz = tube ? o.clone().addScaledVector(d, 0.9).add(new THREE.Vector3(0, -0.09, 0)) : this.vm.muzzle.clone();
@@ -438,7 +438,7 @@ export class Game {
 
   private range: ShootingRange | null = null; private kept: (() => void) | null = null;
   /** Rounds on the target, for the screen around it. */
-  get shots() { return this.range && this.kept ? { fired: this.range.holes.length, mag: this.rifle.mag, ...this.range.spread } : null; }
+  get shots() { return this.range && this.kept ? { fired: this.range.fired, mag: this.rifle.mag, ...this.range.spread } : null; }
   /** Hands you the loadout's gun in front of a target. Whatever you were doing in a match waits until you leave. */
   private enterRange() {
     if (!this.kept) {

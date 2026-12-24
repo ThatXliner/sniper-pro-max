@@ -5,9 +5,10 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Collision } from "../src/engine/world";
 import { noTags, type Actor, type ShotTags } from "../src/game/actor";
 import { Bot, animate } from "../src/game/bots";
-import { Bullets } from "../src/game/bullets";
+import { Bullets, fan } from "../src/game/bullets";
 import { PISTOL, RIFLES, SIDEARMS, weaponOf, zeroLift, type Rifle } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
+import { pattern } from "../src/game/recoil";
 import { Rig } from "../src/game/rig";
 import { Score } from "../src/game/score";
 import { MOST, readUp } from "../src/net/protocol";
@@ -60,6 +61,10 @@ test("three pellets in the head make it a headshot, and a shot at the body isn't
 test("a wall stops every pellet, and each leaves its own mark", () => {
   const wall = new Kit(); wall.slab("concrete", -5, 5, 0, 4, -4, -3.8); const b = stand(8), { hits, marks } = pull(shotgun, chest(b), [b], wall); expect(hits.length).toBe(0); expect(b.hp).toBe(100);
   expect(marks.length).toBe(shotgun.pellets!.count); for (const p of marks) expect(p.z).toBeCloseTo(-3.8, 2); expect(new Set(marks.map((p) => p.x.toFixed(3))).size).toBeGreaterThan(5);
+});
+test("a shell makes nine holes, all inside its cone", () => {
+  const p = pattern(shotgun, true); expect(p.length).toBe(9); for (const h of p) expect(Math.hypot(h.up, h.right)).toBeLessThan(shotgun.pellets!.cone);
+  const all = fan(new THREE.Vector3(0, 0, -1), shotgun.pellets!); expect(all.length).toBe(9); for (const d of all) expect(THREE.MathUtils.radToDeg(d.angleTo(new THREE.Vector3(0, 0, -1)))).toBeLessThanOrEqual(shotgun.pellets!.cone + 1e-6);
 });
 test("half a wall stops half the pellets", () => {
   const wall = new Kit(); wall.slab("concrete", 0, 5, 0, 4, -7, -6.8); const b = stand(7.6), { hits, marks } = pull(shotgun, chest(b).setX(0), [b], wall); expect(hits.length).toBe(1); expect(marks.length).toBeGreaterThan(1); expect(b.hp).toBeGreaterThan(0); expect(b.hp).toBeLessThan(100);

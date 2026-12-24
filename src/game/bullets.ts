@@ -28,7 +28,7 @@ export function needed(world: Collision, from: THREE.Vector3, to: THREE.Vector3,
 }
 
 /** Where a shell's pellets go. They fill the circle evenly, so a good shot never slips through a gap in the middle, but it's turned a new way each time. */
-function fan(dir: THREE.Vector3, { count, cone }: NonNullable<Rifle["pellets"]>) {
+export function fan(dir: THREE.Vector3, { count, cone }: NonNullable<Rifle["pellets"]>) {
   const x = new THREE.Vector3().crossVectors(dir, Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize(), y = new THREE.Vector3().crossVectors(x, dir), wide = Math.tan(THREE.MathUtils.degToRad(cone)), turn = Math.random() * Math.PI * 2;
   return Array.from({ length: count }, (_, i) => { const a = turn + i * 2.4 + (Math.random() - 0.5) * 0.5, r = wide * Math.sqrt((i + Math.random()) / count); return dir.clone().addScaledVector(x, Math.cos(a) * r).addScaledVector(y, Math.sin(a) * r).normalize(); });
 }
