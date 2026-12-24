@@ -1,0 +1,41 @@
+import { expect, test } from "bun:test";
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { cadence, warp } from "../src/game/gait";
+import { HITBOX, JOINTS, Rig, type Joint } from "../src/game/rig";
+import { Actor, SCENES, soles } from "../tools/scenes";
+
+const soldier = (await new GLTFLoader().parseAsync(await Bun.file(`${import.meta.dir}/../public/models/soldier.glb`).arrayBuffer(), "")).scene, HZ = 120;
+type Frame = { t: number; pos: THREE.Vector3; j: Record<Joint, THREE.Vector3>; phase: number };
+const film = (name: string, from = SCENES[name]!.from ?? 0.2): Frame[] => { const a = new Actor(SCENES[name]!), r = new Rig(soldier), out: Frame[] = []; r.pose(a.step(0)); while (!a.done) { const p = a.step(1 / HZ); r.pose(p); if (a.now > from) out.push({ t: a.now, pos: p.pos, phase: r.gait.phase, j: Object.fromEntries(JOINTS.map((n) => [n, r.j[n].clone()])) as Frame["j"] }); } return out; };
+const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length, spread = (a: number[]) => Math.max(...a) - Math.min(...a);
+/** Centimetres a second a foot slips while it's on the ground. */
+const slips = (f: Frame[]) => f.slice(1).flatMap((b, i) => (["L", "R"] as const).flatMap((s) => { const a = f[i]!, p = soles(a.j[`an${s}`], a.j[`to${s}`]), q = soles(b.j[`an${s}`], b.j[`to${s}`]), k = q[0].y < q[1].y ? 0 : 1; return q[k].y - b.pos.y < 0.008 && p[k].y - a.pos.y < 0.008 ? [Math.hypot(q[k].x - p[k].x, q[k].z - p[k].z) * HZ * 100] : []; }));
+/** The hardest a joint is thrown about, in m/s², next to a body that goes along with it. */
+const jerk = (f: Frame[], j: Joint) => Math.max(...f.slice(2).map((c, i) => { const at = (x: Frame) => x.j[j].clone().sub(x.pos); return at(c).addScaledVector(at(f[i + 1]!), -2).add(at(f[i]!)).length() * HZ * HZ; }));
+
+test("feet stay where they're put", () => { for (const n of ["walk", "jog", "run", "sprint", "back", "side", "diagonal", "curve", "crouchwalk"]) { const s = slips(film(n)); expect(s.length, n).toBeGreaterThan(40); expect(mean(s), n).toBeLessThan(6); } });
+test("no foot goes through the floor", () => { for (const n of ["walk", "run", "sprint", "startstop", "strafe", "turn", "idle", "crouch"]) for (const f of film(n)) for (const s of ["L", "R"] as const) for (const p of soles(f.j[`an${s}`], f.j[`to${s}`])) expect(p.y - f.pos.y, `${n} ${f.t}`).toBeGreaterThan(-0.03); });
+test("a run goes round without a jolt, through the end of the loop too", () => {
+  for (const n of ["walk", "jog", "run", "sprint"]) { const f = film(n); expect(f.some((x, i) => i > 0 && x.phase < f[i - 1]!.phase), n).toBe(true); for (const [j, most] of [["pelvis", 60], ["head", 60], ["knL", 700], ["anL", 700], ["wrL", 80]] as const) expect(jerk(f, j), `${n} ${j}`).toBeLessThan(most); }
+});
+test("a runner drives a knee up and kicks a heel up behind", () => {
+  const f = film("sprint"), knee = Math.max(...f.map((x) => x.pos.z - x.j.knL.z)), heel = Math.max(...f.filter((x) => x.j.anL.z > x.pos.z + 0.2).map((x) => x.j.anL.y - x.pos.y)); expect(knee).toBeGreaterThan(0.3); expect(heel).toBeGreaterThan(0.45);
+  // hips one way, shoulders the other
+  const hips = f.map((x) => x.j.hipR.z - x.j.hipL.z), arms = f.map((x) => x.j.shR.z - x.j.shL.z), h = mean(hips), a = mean(arms); expect(mean(hips.map((x, i) => (x - h) * (arms[i]! - a)))).toBeLessThan(0);
+});
+test("strides get longer first and then quicker, and nothing jumps on the way", () => { let was = cadence(0.3), long = 0; for (let v = 0.4; v < 16; v += 0.1) { const s = cadence(v); expect(Math.abs(s - was)).toBeLessThan(0.06); expect(s).toBeLessThanOrEqual(was + 1e-9); expect(v * s).toBeGreaterThan(long); long = v * s; was = s; } });
+test("clips are bent in time without a corner or a step back", () => { for (const [end, off] of [[0.2, 0.42], [0.42, 0.15], [0.3, 0.3]] as const) { expect(warp(end, end, off)).toBeCloseTo(off, 6); expect(warp(0.5 + end, end, off)).toBeCloseTo(0.5 + off, 6); for (let u = 0; u < 0.998; u += 0.001) { const a = warp(u, end, off), b = warp(u + 0.001, end, off), c = warp(u + 0.002, end, off); expect(b).toBeGreaterThan(a); if (u < 0.997) expect(Math.abs(c - 2 * b + a)).toBeLessThan(4e-4); } } });
+
+test("a head is where it always was, and easy to follow", () => {
+  const stood = film("idle", 0), low = film("crouch", 2).filter((f) => f.t < 3); expect(mean(stood.map((f) => f.j.head.y))).toBeCloseTo(1.8, 1); expect(mean(low.map((f) => f.j.head.y))).toBeGreaterThan(1.3); expect(mean(low.map((f) => f.j.head.y))).toBeLessThan(1.5); expect(spread(stood.map((f) => f.j.head.y))).toBeLessThan(0.03);
+  const off = film("strafe"); expect(spread(off.map((f) => f.j.head.y))).toBeLessThan(0.09); expect(spread(off.map((f) => f.j.head.x - f.pos.x))).toBeLessThan(0.09); expect(spread(film("sprint").map((f) => f.j.head.y))).toBeLessThan(0.07);
+});
+test("the head you see is the head you hit", () => {
+  const r = new Rig(soldier), a = new Actor(SCENES.sprint!), skull = HITBOX.find((h) => h[3] === "head")!; for (let i = 0; i < 90; i++) r.pose(a.step(1 / 60)); r.root.updateMatrixWorld(true);
+  const bone = r.root.getObjectByName("head")!; expect(bone.getWorldPosition(new THREE.Vector3()).distanceTo(r.j[skull[0]])).toBeLessThan(0.02);
+});
+test("limbs keep their length, whatever they do", () => {
+  const long = (f: Frame, a: Joint, b: Joint) => f.j[a].distanceTo(f.j[b]), was = film("idle", 0)[0]!; for (const n of ["sprint", "strafe", "startstop", "slide", "jump", "chain"]) for (const f of film(n)) for (const [a, b] of [["hipL", "knL"], ["knL", "anL"], ["hipR", "knR"], ["knR", "anR"], ["shL", "elL"], ["elL", "wrL"], ["shR", "elR"], ["elR", "wrR"]] as const) expect(Math.abs(long(f, a, b) - long(was, a, b)), `${n} ${f.t} ${a}`).toBeLessThan(0.012);
+});
+test("the same second looks the same at 30 frames as at 144", () => { const at = (hz: number) => { const a = new Actor(SCENES.sprint!), r = new Rig(soldier); r.pose(a.step(0)); for (let i = 0; i < hz * 1.5; i++) r.pose(a.step(1 / hz)); return r; }, a = at(30), b = at(144); for (const n of ["head", "pelvis", "knL", "wrR"] as const) expect(a.j[n].distanceTo(b.j[n]), n).toBeLessThan(0.09); });

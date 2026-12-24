@@ -76,12 +76,11 @@ export class Bot implements Actor {
   }
 }
 
-/** One frame of a living body: strides, recoil and the pose they add up to. */
+/** One frame of a living body: recoil, the pose and the sound of each foot as it comes down. */
 export function animate(b: Bot, dt: number, onStep: (b: Bot) => void) {
-  const sp = Math.hypot(b.vel.x, b.vel.z), before = b.phase; b.phase = (b.phase + dt / (0.68 - 0.2 * Math.min(1, sp / 5.5))) % 1; if (sp < 0.3) b.phase = 0;
-  if (sp > 1.5 && b.air < 0.5 && (b.phase < before || (before < 0.5 && b.phase >= 0.5))) onStep(b);
   b.recoil *= Math.exp(-14 * dt); b.flinch *= Math.exp(-7 * dt);
-  b.rig.pose({ pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, phase: b.phase, crouch: b.crouch, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch });
+  b.rig.pose({ dt, pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, crouch: b.crouch, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch });
+  const before = b.phase; b.phase = b.rig.gait.phase; if (b.air < 0.5 && Math.hypot(b.vel.x, b.vel.z) > 1.5 && (b.phase < before - 0.5 || (before < 0.5 && b.phase >= 0.5))) onStep(b);
 }
 /** One frame of a dead one: the body settles and the gun falls. */
 export function collapse(b: Bot, dt: number, world: Collision) {
