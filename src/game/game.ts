@@ -11,7 +11,7 @@ import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from
 import { drillOf } from "./arsenal";
 import { Squad, tracer, type Bot, type Cast, type SquadHooks } from "./bots";
 import { Bullets, needed } from "./bullets";
-import { DIFFICULTY, KNIVES, NADES, PISTOL, RIFLES, TURN, blastAt, fitted, forgiven, inHand, picture, sighted, rapid, rifleOf, tuned, online, zeroLift, weaponOf, type Held, type Loadout, type NadeId, type Rifle, type Settings } from "./config";
+import { DIFFICULTY, KNIVES, NADES, PISTOL, RIFLES, TURN, blastAt, fitted, forgiven, inHand, manual, picture, sighted, rapid, rifleOf, tuned, online, zeroLift, weaponOf, type Held, type Loadout, type NadeId, type Rifle, type Settings } from "./config";
 import { Fx } from "./fx";
 import { characterOf, DASH, RUSH } from "./characters";
 import { FADE, Gadgets } from "./gadgets";
@@ -20,7 +20,7 @@ import { dressActor, heldModel, loadSoldier } from "./models";
 import { Nav } from "./nav";
 import { Recoil, STILL } from "./recoil";
 import { FAR, ShootingRange } from "./range";
-import { canShoot, OUT, READY, SEAT } from "./reload";
+import { canShoot, OUT, READY, SEAT, SHELLS } from "./reload";
 import { Player } from "./player";
 import { Rig } from "./rig";
 import { STUDIO, studioWall } from "./studio";
@@ -80,17 +80,19 @@ export class Game {
   built(l: Loadout): Rifle { const r = rifleOf(l); return tuned(fitted(r, l.parts), this.open ? {} : this.settings.tunes[r.id]); }
   /** In an open live game everyone's rifles are stock, apart from their parts. */
   get open() { const s = this.settings; return s.mode === "duel" || (s.mode === "live" && s.room === "open"); }
+  /** The gun in slot 2. */
+  sidearm = PISTOL;
   /** What's in your hands, looking through whichever sight is up. */
   get rifle(): Rifle { return sighted(this.gun, this.cant > 0.5); }
-  private get gun(): Rifle { return this.slot === 2 ? inHand(this.knife) : this.slot === 1 ? this.quick(PISTOL) : this.quick(this.primary); }
+  private get gun(): Rifle { return this.slot === 2 ? inHand(this.knife) : this.slot === 1 ? this.quick(this.sidearm) : this.quick(this.primary); }
   /** Everything your hands do is faster during a rush, and `dash` does the same for your legs. */
   private quick(r: Rifle): Rifle { return this.rushing ? { ...tuned(r, { cycle: RUSH, ads: RUSH }), reload: r.reload / RUSH } : r; }
   private get dash() { return this.rushing ? DASH : 1; }
   private get rushing() { return !this.kept && this.gadgets?.kind === "rush" && this.gadgets.running > 0; }
   /** Puts the model of the current weapon in your hands, painted and with its parts on. */
-  hold() { this.vm.wear(characterOf(this.settings.tool).cloth); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) void this.vm.wield(this.knife); else if (this.slot === 1) void this.vm.equip(PISTOL, PISTOL.paint); else void this.vm.equip(this.base, this.paint(), this.loadout.parts); this.live?.hold(this.held); }
+  hold() { this.vm.wear(characterOf(this.settings.tool).cloth); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) void this.vm.wield(this.knife); else if (this.slot === 1) void this.vm.equip(this.sidearm, this.sidearm.paint); else void this.vm.equip(this.base, this.paint(), this.loadout.parts); this.live?.hold(this.held); }
   /** What's in your hands, as the others see it. */
-  private get held(): Held { return this.slot === 2 ? { id: this.knife.id, parts: {}, paint: 0 } : this.slot === 1 ? { id: PISTOL.id, parts: {}, paint: PISTOL.paint } : this.primed; }
+  private get held(): Held { return this.slot === 2 ? { id: this.knife.id, parts: {}, paint: 0 } : this.slot === 1 ? { id: this.sidearm.id, parts: {}, paint: this.sidearm.paint } : this.primed; }
   private get primed(): Held { return { id: this.base.id, parts: this.loadout.parts, paint: this.paint() }; }
   paint(r = this.base) { return this.settings.paints[r.id] ?? r.paint; }
 
@@ -190,7 +192,7 @@ export class Game {
         const o = v(m.o), dir = v(m.d), r = weaponOf(m.w) ?? PISTOL;
         if (m.mult !== undefined) { this.bullets.fire({ origin: o, muzzle: o, dir, speed: m.speed, power: 0.4, from: b, gun: drillOf(r.id).round, slack: 0, tags: noTags(), ...tracer(b), mult: m.mult, only: (a) => a === this.self }); this.report(b, dir, r, !!m.quiet); return; }
         // whoever fired it says what it hit; here it's only something to see and hear
-        this.bullets.fire({ origin: o, muzzle: b.rig.muzzle, dir, speed: m.speed, drop: m.drop ?? 0, power: r.power, from: b, gun: r, slack: 0, tags: noTags(), color: 0xffffff, rifle: true, light: rapid(r), only: () => false });
+        this.bullets.fire({ origin: o, muzzle: b.rig.muzzle, dir, speed: m.speed, drop: m.drop ?? 0, power: r.power, from: b, gun: r, slack: 0, tags: noTags(), color: 0xffffff, rifle: true, light: rapid(r) || !!r.pellets, only: () => false });
         this.report(b, dir, r, !!m.quiet);
       },
       hurt: (from, m) => { if (!this.self.alive) return; this.self.hp = m.hp; this.onHurt({ zone: m.head ? "head" : "torso", point: this.player.eyePos(), dir: new THREE.Vector3(), damage: m.damage, from, weapon: m.gun, distance: from.pos.distanceTo(this.player.pos), tags: noTags() }, true); },
@@ -221,7 +223,7 @@ export class Game {
     const side = this.live?.side ?? 0, sp = this.world!.def.spawns[side], opts = sp.map((s) => new THREE.Vector3(...s)); let best = opts[0]!, bs = -Infinity;
     if (!first) for (const p of this.world!.def.posts) if (p.team === side) opts.push(new THREE.Vector3(...p.cover));
     for (const p of opts) { let v = Math.random() * 2; for (const e of this.squad.enemies) if (e.alive) { const d = e.pos.distanceTo(p); if (d < 24) v -= (24 - d) * 0.5; if (d < 60 && this.world!.collision.clear(new THREE.Vector3(p.x, p.y + 1.6, p.z), e.head(new THREE.Vector3()))) v -= 5; } if (this.killer) v -= Math.abs(p.distanceTo(this.killer.pos) - 38) * 0.04; if (v > bs) { bs = v; best = p; } }
-    this.player.spawn(new THREE.Vector3(best.x, best.y + 0.05, best.z), this.faceFrom(best)); this.self.alive = true; this.self.hp = 100; this.ads = 0; this.adsHeld = false; this.recoil.reset(); this.ammo = [this.primary.mag, PISTOL.mag, 1]; this.back = null; this.side = false; this.cant = 0; this.act = { kind: "draw", t: 0 }; this.cool = 0; this.pendingBolt = 0; this.burst = 0; this.drop = first ? 1 : 0; this.fallRoll = 0; this.hud.deadBy(null); this.audio.clarity(1); this.audio.play("draw"); this.live?.spawn(this.player.pos);
+    this.player.spawn(new THREE.Vector3(best.x, best.y + 0.05, best.z), this.faceFrom(best)); this.self.alive = true; this.self.hp = 100; this.ads = 0; this.adsHeld = false; this.recoil.reset(); this.ammo = [this.primary.mag, this.sidearm.mag, 1]; this.back = null; this.side = false; this.cant = 0; this.act = { kind: "draw", t: 0 }; this.cool = 0; this.pendingBolt = 0; this.burst = 0; this.drop = first ? 1 : 0; this.fallRoll = 0; this.hud.deadBy(null); this.audio.clarity(1); this.audio.play("draw"); this.live?.spawn(this.player.pos);
   }
 
   /** Come back looking at the fight: toward the three nearest living enemies. */
@@ -336,9 +338,9 @@ export class Game {
     if (wide > 0) { const s = THREE.MathUtils.degToRad(wide), a = Math.random() * 6.28, k = Math.sqrt(Math.random()) * s, x = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), y = new THREE.Vector3().crossVectors(x, d); d.addScaledVector(x, Math.cos(a) * k).addScaledVector(y, Math.sin(a) * k).normalize(); }
     if (this.kept) this.range!.hit(o.clone().sub(p.pos), d);
     const lift = new THREE.Vector3().crossVectors(new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion), d); d.addScaledVector(lift, zeroLift(r)).normalize();
-    const tags: ShotTags = { ...noTags(), scoped: scoped || r.scope === "none" || r.id === "pistol" || !!fast, sinceScoped: r.scope === "none" || fast ? 9 : this.now - this.fullAt, airborne: p.airborne, sliding: p.move.at === "slide" };
+    const tags: ShotTags = { ...noTags(), scoped: scoped || r.scope === "none" || !!fast, sinceScoped: r.scope === "none" || fast ? 9 : this.now - this.fullAt, airborne: p.airborne, sliding: p.move.at === "slide" };
     const tube = scoped && picture(r), mz = tube ? o.clone().addScaledVector(d, 0.9).add(new THREE.Vector3(0, -0.09, 0)) : this.vm.muzzle.clone();
-    if (!this.kept) { this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, drop: r.drop, power: r.power, from: this.self, gun: r, /* a near miss counts for a shot you lined up, not for a spray that climbed past an ear */ slack: fast ? 0 : forgiven(this.settings.mode, this.settings.difficulty), tags, color: 0xffffff, light: !!fast }); this.live?.shot(o, d, r); this.score.shot(); }
+    if (!this.kept) { this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, drop: r.drop, power: r.power, from: this.self, gun: r, /* a near miss counts for a shot you lined up, not for a spray that climbed past an ear or a stray pellet */ slack: fast || r.pellets ? 0 : forgiven(this.settings.mode, this.settings.difficulty), tags, color: 0xffffff, light: !!fast || !!r.pellets }); this.live?.shot(o, d, r); this.score.shot(); }
     const kick = r.kick * (this.braced(r) ? 0.35 : 1), move = this.recoil.shot(r, kick, scoped); this.ammo[this.slot]--;
     // carry the part of a frame that was left over, or the rate would depend on the frame rate
     this.cool = r.cycle + (fast ? THREE.MathUtils.clamp(this.cool, -0.017, 0) : 0);
@@ -347,14 +349,14 @@ export class Game {
       // some of the climb comes back by itself; the rest is yours to pull down
       const deg = Math.PI / 180; p.pitch = Math.min(1.54, p.pitch + move.up * deg); p.yaw -= move.right * deg;
       this.vm.kick(kick * 0.6, this.ads); this.shake += 0.16 * kick; this.fovKick = Math.max(this.fovKick, kick); screen.flash = Math.max(screen.flash, r.suppressed ? 0.02 : 0.08);
-    } else { this.vm.kick(kick * (r.id === "pistol" ? 0.55 : 1), this.ads); this.shake += 0.32 * kick; this.fovKick = 1.9 * kick; screen.flash = r.suppressed ? 0.08 : 0.5; }
-    this.fx.muzzle(mz, d, (tube ? 0.16 : r.id === "pistol" ? 0.6 : fast ? 0.45 : 0.75 + r.kick * 0.35) * (r.suppressed ? 0.18 : 1)); if (r.suppressed) this.audio.play("shot_quiet", { rate: r.sound.pitch * (1.12 - r.sound.low * 0.12), vary: 0.03, ...(fast ? { over: "you" } : {}) }); else this.audio.play(r.sound.shot, { rate: r.sound.pitch, vary: 0.018, ...(fast ? { over: "you" } : {}) });
-    if (r.action === "bolt" && this.ammo[0] > 0) this.pendingBolt = 0.1; else if (r.action !== "bolt") { this.act = { kind: "bolt", t: 0 }; this.eject(); }
+    } else { this.vm.kick(kick * (r.handgun ? 0.55 : 1), this.ads); this.shake += 0.32 * kick; this.fovKick = 1.9 * kick; screen.flash = r.suppressed ? 0.08 : 0.5; }
+    this.fx.muzzle(mz, d, (tube ? 0.16 : r.handgun ? 0.44 + r.kick * 0.4 : fast ? 0.45 : 0.75 + r.kick * 0.35) * (r.suppressed ? 0.18 : 1)); if (r.suppressed) this.audio.play("shot_quiet", { rate: r.sound.pitch * (1.12 - r.sound.low * 0.12), vary: 0.03, ...(fast ? { over: "you" } : {}) }); else this.audio.play(r.sound.shot, { rate: r.sound.pitch, vary: 0.018, ...(fast ? { over: "you" } : {}) });
+    if (manual(r)) { if (this.ammo[this.slot]! > 0) this.pendingBolt = 0.1; } else { this.act = { kind: "bolt", t: 0 }; this.eject(); }
     if (!this.kept) this.squad.heard(this.self, o, d, !!r.suppressed);
   }
   /** Bipod down: crouched, still and on the ground. */
   private braced(r: Rifle) { const p = this.player; return !!r.bipod && p.move.at === "ground" && p.bodyHeight < 1.3 && p.speed < 0.7; }
-  private eject() { const fast = !!this.rifle.auto, v = new THREE.Vector3((fast ? 3.2 : 1.5) + Math.random(), 1.7 + Math.random() * 0.8, fast ? -0.6 : 0.5).applyQuaternion(this.cam.quaternion).add(this.player.vel), big = this.slot ? 0 : this.rifle.kick; this.fx.bit(0, this.vm.eject, v, new THREE.Vector3(0.011 + big * 0.003, 0.03 + big * 0.022, 0.011 + big * 0.003).multiplyScalar(fast ? 0.5 : 1), 5); }
+  private eject() { const fast = !!this.rifle.auto, v = new THREE.Vector3((fast ? 3.2 : 1.5) + Math.random(), 1.7 + Math.random() * 0.8, fast ? -0.6 : 0.5).applyQuaternion(this.cam.quaternion).add(this.player.vel), big = this.rifle === PISTOL ? 0 : this.rifle.kick * (this.rifle.handgun ? 0.2 : 1); this.fx.bit(this.rifle.pellets ? 3 : 0, this.vm.eject, v, this.rifle.pellets ? new THREE.Vector3(0.022, 0.065, 0.022) : new THREE.Vector3(0.011 + big * 0.003, 0.03 + big * 0.022, 0.011 + big * 0.003).multiplyScalar(fast ? 0.5 : 1), 5); }
   spread() { const p = this.player; return this.rifle.hipSpread * (p.airborne ? 1.7 : p.move.at === "slide" ? 0.8 : STILL + p.speed * 0.07) * (1 - this.ads * 0.8) + this.recoil.heat; }
   private aimDir() { return new THREE.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion); }
 
@@ -367,9 +369,14 @@ export class Game {
     if (this.pendingBolt > 0) { this.pendingBolt -= dt; if (this.pendingBolt <= 0) this.act = { kind: "bolt", t: 0 }; }
     const a = this.act;
     if (a.kind !== "idle") {
-      const dur = a.kind === "draw" ? 0.3 : a.kind === "swing" ? this.knife.swing : a.kind === "reload" ? r.reload : r.action === "bolt" ? Math.max(0.16, r.cycle - 0.1) : Math.min(0.16, r.cycle * 0.95), was = a.t; a.t += dt / dur; const at = (k: number) => was < k && a.t >= k;
+      const dur = a.kind === "draw" ? 0.3 : a.kind === "swing" ? this.knife.swing : a.kind === "reload" ? r.reload : manual(r) ? Math.max(0.16, r.cycle - 0.1) : Math.min(0.16, r.cycle * 0.95), was = a.t; a.t += dt / dur; const at = (k: number) => was < k && a.t >= k;
       if (a.kind === "bolt" && r.action === "bolt") { if (at(0.2)) this.audio.play("bolt_open", { rate: Math.max(0.9, Math.min(1.35, 0.95 / dur * 0.95)) }); if (at(0.42)) this.eject(); if (at(0.56)) this.audio.play("bolt_close", { rate: Math.max(0.9, Math.min(1.35, 0.95 / dur * 0.95)) }); }
-      if (a.kind === "reload") { if (at(OUT)) this.audio.play("mag_out"); if (at(SEAT)) { this.audio.play("mag_in"); this.ammo[this.slot] = r.mag; } if (r.action === "bolt" ? at(0.7) : at(0.72)) this.audio.play("bolt_open", { gain: 0.8 }); if (at(READY)) this.audio.play("bolt_close", { gain: 0.9 }); }
+      if (r.action === "pump") {
+        const racking = a.kind === "bolt" ? [0.24, 0.38, 0.66] : a.kind === "reload" ? [0.62, 0.7, 0.77] : null; if (a.kind === "reload" && SHELLS.some(at)) this.audio.play("shell_in", { vary: 0.05 });
+        if (racking) { if (at(racking[0]!)) this.audio.play("pump_back"); if (at(racking[1]!) && !(a.kind === "reload" && a.warm)) this.eject(); if (at(racking[2]!)) this.audio.play("pump_fwd"); }
+      }
+      if (a.kind === "reload" && at(SEAT)) this.ammo[this.slot] = r.mag;
+      if (a.kind === "reload" && r.action !== "pump") { if (at(OUT)) this.audio.play("mag_out"); if (at(SEAT)) this.audio.play("mag_in"); if (r.action === "bolt" ? at(0.7) : at(0.72)) this.audio.play("bolt_open", { gain: 0.8 }); if (at(READY)) this.audio.play("bolt_close", { gain: 0.9 }); }
       if (a.kind === "swing" && at(0.3) && live) this.cut();
       if (a.t >= 1) { this.act = { kind: "idle" }; if (a.kind === "swing" && this.back !== null) { this.slot = this.back; this.back = null; this.cool = 0; this.act = { kind: "draw", t: 0.25 }; this.hold(); } }
     }
@@ -379,7 +386,7 @@ export class Game {
     if ((i.take("reload") || (empty && this.cool < 0.05)) && !cooking && this.act.kind !== "reload" && this.act.kind !== "draw" && this.ammo[this.slot]! < r.mag) { this.act = { kind: "reload", t: 0, warm: !empty }; this.pendingBolt = 0; this.trigger = 0; }
     // A reload stops for a fresh pull of the trigger. Fire held from before doesn't count, or you could never reload mid-spray.
     const load = this.act.kind === "reload" ? this.act : null;
-    const busy = cooking || this.act.kind === "draw" || (!!load && !canShoot(load.t, load.warm)), held = this.trigger > 0 || (!(load && load.t < READY) && i.down.has("fire") && r.action !== "bolt" && r.id !== "pistol");
+    const busy = cooking || this.act.kind === "draw" || (!!load && !canShoot(load.t, load.warm)), held = this.trigger > 0 || (!(load && load.t < READY) && i.down.has("fire") && !manual(r) && !r.handgun);
     if (busy || empty) this.burst = 0; else if (r.auto?.burst && !this.burst && held && this.cool <= 0) this.burst = r.auto.burst;
     const pull = held || this.burst > 0;
     if (pull && !busy && this.cool <= 0 && !empty) { this.trigger = 0; if (this.act.kind === "reload") this.act = { kind: "idle" }; this.fire(); } else if (this.trigger > 0 && empty) { this.trigger = 0; this.audio.play("dry"); }
@@ -416,7 +423,7 @@ export class Game {
       const stand = new Player(w.collision), [x, y, z] = w.def.menu.pos; stand.spawn(new THREE.Vector3(x, y - 1.62, z), 0); stand.move = { at: "ground" }; this.player = stand; this.self = new Self(stand, () => {}); this.self.alive = true; this.fallRoll = 0; this.drop = 0;
       this.range ??= new ShootingRange(); this.range.group.position.copy(stand.pos); this.scene.add(this.range.group); this.fx.group.visible = true; this.hud.root.classList.add("range");
     }
-    this.range!.clear(); this.recoil.reset(); this.slot = 0; this.back = null; this.ammo = [this.primary.mag, PISTOL.mag, 1]; this.act = { kind: "draw", t: 0 }; this.ads = this.cool = this.pendingBolt = this.burst = this.trigger = this.zoomLevel = this.cant = 0; this.adsHeld = this.side = false;
+    this.range!.clear(); this.recoil.reset(); this.slot = 0; this.back = null; this.ammo = [this.primary.mag, this.sidearm.mag, 1]; this.act = { kind: "draw", t: 0 }; this.ads = this.cool = this.pendingBolt = this.burst = this.trigger = this.zoomLevel = this.cant = 0; this.adsHeld = this.side = false;
   }
   private rangeFrame(dt: number) {
     const { input: i, player: p } = this, r = this.rifle; for (const a of ["melee", "knife", "tool", "nade", "smoke"] as const) i.take(a);

@@ -16,7 +16,9 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number,
     case "paint": return std(paint, 0.52, 0.05, grain(5, 0.5));
     case "wood": return lit(new THREE.MeshStandardMaterial({ color: paint, roughness: 0.42 }), kind, { objectDetail: { map: surfaceMap("woodLight", "diff"), scale: 3.2, gain: 4.2, mix: 0.75 } });
     case "steel": return std(0x8d9096, 0.34, 0.95, grain(7, 0.45));
+    case "nickel": return std(paint, 0.3, 0.45, grain(7, 0.3));
     case "brass": return std(0xd9a441, 0.3, 1);
+    case "hull": return std(0xa3271b, 0.45);
     case "rubber": return std(0x101112, 0.86);
     case "glass": { const m = std(0x0a1420, 0.04, 0.2); m.emissive.set(0x0b1d33); m.emissiveIntensity = 0.5; return m; }
     case "accent": return std(0xe0662a, 0.5);
@@ -171,7 +173,7 @@ export async function heldModel(h: Held, kind: LitKind = "actor"): Promise<HeldM
   if (!m) rack.set(key, (m = (async (): Promise<HeldModel> => {
     if (KNIVES.some((k) => k.id === h.id)) { const gear = await loadGear(kind); return { root: flatten(gear.take(r.id)), grip: "blade", butt: 0, fore: new THREE.Vector3(), muzzle: new THREE.Vector3(0, 0.2, 0) }; }
     const g = await loadGun(r.model, h.paint, kind); await fit(g, r.model, h.parts); const root = flatten(g.root);
-    return { root, grip: r.id === "pistol" ? "pistol" : "long", butt: new THREE.Box3().setFromObject(root).max.z, fore: g.at.fore, muzzle: g.at.muzzle };
+    return { root, grip: r.handgun ? "pistol" : "long", butt: new THREE.Box3().setFromObject(root).max.z, fore: g.at.fore, muzzle: g.at.muzzle };
   })()));
   const { root, ...rest } = await m; return { ...rest, root: root.clone(true) };
 }
