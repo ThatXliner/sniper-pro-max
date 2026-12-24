@@ -52,6 +52,11 @@ describe("a live room", () => {
     const bots = room.squad.bots.reduce((n, b) => n + b.kills, 0); console.log({ msPerTick: +each.toFixed(3), kills: bots, snapBytes: JSON.stringify(a.last("snap")).length }); expect(bots).toBeGreaterThan(0); expect(each * 8).toBeLessThan(1000 / TICKS);
   });
 });
+test("someone taken off the field for a hiccup can always get back on", () => {
+  const room = new Room("t", ground), a = enter(room, "a"); far(room, a.g); run(room, 3.5); expect(a.g.alive).toBe(false);
+  // what they sent before they heard arrives first
+  room.hear(a.g, { t: "me", p: [0, -50, 0], v: [0, 0, 0], yaw: 0, pitch: 0, tall: 1.78, aim: 0, air: false, notice: 0 }); run(room, 0.1); far(room, a.g); expect(a.g.alive).toBe(true);
+});
 test("junk from the wire is dropped", () => {
   for (const bad of ["", "null", "[]", "{", '{"t":"constructor"}', '{"t":"me"}', '{"t":"spawn","p":[1,2]}', '{"t":"spawn","p":[1,2,1e999]}', '{"t":"spawn","p":[1,2,"3"]}', '{"t":"burst","n":1,"kind":"toString","p":[0,0,0],"cooked":0}', '{"t":"hold"}', '{"t":"hold","held":null}', '{"t":"hold","held":{"id":"toString"}}', '{"t":"hold","held":{"id":["awp"]}}']) expect(readUp(bad)).toBeNull();
   expect(readUp('{"t":"spawn","p":[1,2,3]}')).toEqual({ t: "spawn", p: [1, 2, 3] }); expect(cleanName("  <b>Zoë</b>  ")).toBe("bZoëb");

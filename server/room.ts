@@ -23,7 +23,7 @@ class Bones extends Rig { constructor(src: THREE.Object3D) { super(src); } overr
 /** A person in a room. Where they are is their word; whether they live is the room's. */
 export class Guest implements Person {
   readonly human = true; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; life = 0; notice = 0; decoy: Person["decoy"] = null;
-  pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; diedAt = -9; held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint };
+  pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; diedAt = -9; /** when they were last told to come back */ told = -9; held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint };
   constructor(readonly id: number, readonly name: string, readonly team: Team, readonly send: (m: Down) => void) {}
   eye(o: THREE.Vector3) { return o.set(this.pos.x, this.pos.y + this.tall - 0.16, this.pos.z); }
   head(o: THREE.Vector3) { return this.eye(o); }
@@ -73,10 +73,12 @@ export class Room {
     if (Math.max(...this.score) >= GOAL) { this.rest = BREAK; this.bullets.clear(); this.tell({ t: "over", score: this.score }); for (const g of this.people) g.alive = false; }
   }
   private away(g: Guest) { g.alive = false; g.vel.set(0, 0, 0); for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } }
+  /** Takes someone off the field and asks them to come back in at a spawn. */
+  private recall(g: Guest) { this.away(g); g.told = this.now; g.send({ t: "away" }); }
 
   hear(g: Guest, m: Up) {
     g.heard = this.now;
-    if (m.t === "me") { if (!g.alive) { if (!this.rest && this.now - g.diedAt > 1) { g.diedAt = this.now; g.send({ t: "away" }); } return; } g.pos.set(...m.p); g.vel.set(...m.v).clampLength(0, 60); g.yaw = m.yaw; g.pitch = m.pitch; g.tall = THREE.MathUtils.clamp(m.tall, 0.8, 1.8); g.aim = THREE.MathUtils.clamp(m.aim, 0, 1); g.air = m.air; g.notice = THREE.MathUtils.clamp(m.notice, -0.5, 1); }
+    if (m.t === "me") { if (!g.alive) { if (!this.rest && this.now - Math.max(g.diedAt, g.told) > 1) this.recall(g); return; } g.pos.set(...m.p); g.vel.set(...m.v).clampLength(0, 60); g.yaw = m.yaw; g.pitch = m.pitch; g.tall = THREE.MathUtils.clamp(m.tall, 0.8, 1.8); g.aim = THREE.MathUtils.clamp(m.aim, 0, 1); g.air = m.air; g.notice = THREE.MathUtils.clamp(m.notice, -0.5, 1); }
     else if (m.t === "spawn") { if (this.rest || (!g.alive && this.now - g.diedAt < 0.4)) return; g.pos.set(...m.p); g.vel.set(0, 0, 0); g.hp = 100; g.alive = true; g.life++; g.decoy = null; }
     else if (m.t === "away") this.away(g);
     else if (m.t === "shot") { this.tell({ t: "shot", id: g.id, o: m.o, d: m.d, speed: m.speed, w: m.w, drop: m.drop, quiet: m.quiet }, g); this.squad.heard(g, vec(m.o), vec(m.d).normalize(), m.quiet); }
@@ -111,7 +113,7 @@ export class Room {
     if (this.rest) { this.rest -= dt; if (this.rest <= 0) { this.rest = 0; this.score = [0, 0]; this.clock = 0; for (const a of [...this.people, ...this.squad.bots]) a.kills = a.deaths = 0; this.tell({ t: "round" }); this.tell({ t: "seats", seats: this.seats() }); } }
     else {
       this.clock += dt; this.smoke.update(dt); this.squad.update(dt); this.bullets.update(dt);
-      for (const g of this.people) { if (g.alive && this.now - g.heard > SILENT) { this.away(g); g.send({ t: "away" }); } if (g.alive && g.hp < 100 && this.now - g.hitAt > 2.6) g.hp = Math.min(100, g.hp + 48 * dt); }
+      for (const g of this.people) { if (g.alive && this.now - g.heard > SILENT) this.recall(g); if (g.alive && g.hp < 100 && this.now - g.hitAt > 2.6) g.hp = Math.min(100, g.hp + 48 * dt); }
     }
     for (const g of [...this.people]) if (g.alive) g.played = this.now; else if (this.now - g.played > IDLE) { g.send({ t: "idle" }); this.leave(g); }
     if (this.ticks++ % EVERY === 0) this.tell({ t: "snap", at: r3(this.now), clock: r2(this.clock), score: this.score, b: this.picture() });
