@@ -11,7 +11,7 @@ import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from
 import { drillOf } from "./arsenal";
 import { Squad, tracer, type Bot, type Cast, type SquadHooks } from "./bots";
 import { Bullets, needed } from "./bullets";
-import { DIFFICULTY, KNIVES, NADES, PISTOL, RIFLES, TURN, blastAt, fitted, inHand, picture, sighted, rapid, rifleOf, tuned, online, zeroLift, weaponOf, type Held, type Loadout, type NadeId, type Rifle, type Settings } from "./config";
+import { DIFFICULTY, KNIVES, NADES, PISTOL, RIFLES, TURN, blastAt, fitted, forgiven, inHand, picture, sighted, rapid, rifleOf, tuned, online, zeroLift, weaponOf, type Held, type Loadout, type NadeId, type Rifle, type Settings } from "./config";
 import { Fx } from "./fx";
 import { characterOf, DASH, RUSH } from "./characters";
 import { FADE, Gadgets } from "./gadgets";
@@ -338,7 +338,7 @@ export class Game {
     const lift = new THREE.Vector3().crossVectors(new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion), d); d.addScaledVector(lift, zeroLift(r)).normalize();
     const tags: ShotTags = { ...noTags(), scoped: scoped || r.scope === "none" || r.id === "pistol" || !!fast, sinceScoped: r.scope === "none" || fast ? 9 : this.now - this.fullAt, airborne: p.airborne, sliding: p.move.at === "slide" };
     const tube = scoped && picture(r), mz = tube ? o.clone().addScaledVector(d, 0.9).add(new THREE.Vector3(0, -0.09, 0)) : this.vm.muzzle.clone();
-    if (!this.kept) { this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, drop: r.drop, power: r.power, from: this.self, gun: r, /* a near miss counts for a shot you lined up, not for a spray that climbed past an ear */ slack: fast ? 0 : /* the same for everyone when strangers or duels are involved */ DIFFICULTY[this.open ? "normal" : this.settings.difficulty].assist, tags, color: 0xffffff, light: !!fast }); this.live?.shot(o, d, r); this.score.shot(); }
+    if (!this.kept) { this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, drop: r.drop, power: r.power, from: this.self, gun: r, /* a near miss counts for a shot you lined up, not for a spray that climbed past an ear */ slack: fast ? 0 : forgiven(this.settings.mode, this.settings.difficulty), tags, color: 0xffffff, light: !!fast }); this.live?.shot(o, d, r); this.score.shot(); }
     const kick = r.kick * (this.braced(r) ? 0.35 : 1), move = this.recoil.shot(r, kick, scoped); this.ammo[this.slot]--;
     // carry the part of a frame that was left over, or the rate would depend on the frame rate
     this.cool = r.cycle + (fast ? THREE.MathUtils.clamp(this.cool, -0.017, 0) : 0);

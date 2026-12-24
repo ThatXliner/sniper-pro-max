@@ -137,14 +137,16 @@ export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: st
   ducks: { name: "Sitting ducks", react: 9, aim: 8, settle: 9, bullet: 60, damage: 0, assist: 0.075, peek: 20, enemies: 9, camp: 999, push: 0, rally: 99, frag: 0, wits: 0, fight: 0, blurb: "They stand there. Nobody shoots back." },
   braindead: { name: "Braindead", react: 0.95, aim: 4.6, settle: 2.8, bullet: 75, damage: 9, assist: 0.075, peek: 1.5, enemies: 8, camp: 6, push: 1, rally: 9, frag: 0, wits: 0.3, fight: 0, blurb: "They stroll about and mostly miss." },
   chill: { name: "Chill", react: 0.62, aim: 3.3, settle: 1.9, bullet: 100, damage: 13, assist: 0.04, peek: 1.15, enemies: 8, camp: 4, push: 2, rally: 6, frag: 55, wits: 0.6, fight: 0, blurb: "They shoot back, but they won't dodge." },
-  normal: { name: "Normal", react: 0.42, aim: 2.7, settle: 1.1, bullet: 130, damage: 14, assist: 0.04, peek: 1.15, enemies: 9, camp: 4, push: 2, rally: 6, frag: 55, wits: 0.8, fight: 0.8, blurb: "They dodge, hide and come looking." },
-  sharp: { name: "Sharp", react: 0.26, aim: 1.9, settle: 0.7, bullet: 170, damage: 19, assist: 0.012, peek: 0.85, enemies: 9, camp: 3, push: 3, rally: 3.5, frag: 75, wits: 0.97, fight: 0.97, blurb: "Stand still and you're done." },
+  normal: { name: "Normal", react: 0.42, aim: 2.7, settle: 1.1, bullet: 130, damage: 14, assist: 0, peek: 1.15, enemies: 9, camp: 4, push: 2, rally: 6, frag: 55, wits: 0.8, fight: 0.8, blurb: "They dodge, hide and come looking." },
+  sharp: { name: "Sharp", react: 0.26, aim: 1.9, settle: 0.7, bullet: 170, damage: 19, assist: 0, peek: 0.85, enemies: 9, camp: 3, push: 3, rally: 3.5, frag: 75, wits: 0.97, fight: 0.97, blurb: "Stand still and you're done." },
   sweaty: { name: "Sweaty", react: 0.14, aim: 1.25, settle: 0.4, bullet: 240, damage: 19, assist: 0, peek: 0.65, enemies: 9, camp: 2, push: 4, rally: 2, frag: 90, wits: 1, fight: 1, blurb: "They've had six coffees." },
 };
 export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
 export type Mode = "skirmish" | "endless" | "live" | "duel";
 /** Played on the server, with other people. */
 export const online = (m: Mode): m is "live" | "duel" => m === "live" || m === "duel";
+/** How far a lined-up shot may miss by and still count, in metres at about 30 m. Never any against other people, whatever level their bots are. */
+export const forgiven = (m: Mode, d: Difficulty) => (online(m) ? 0 : DIFFICULTY[d].assist);
 
 /** A gun and everything you carry with it. There is exactly one for each gun. */
 export interface Loadout { rifle: string; parts: Fitted; knife: string; nade: Exclude<NadeId, "smoke"> }
