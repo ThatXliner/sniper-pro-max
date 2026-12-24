@@ -98,9 +98,9 @@ export class Feet {
   private walk(x: number, z: number) { this.pad.steer(x, z, this.b.yaw); }
   /** Head down that way. The gun comes up again when this stops being called. */
   private run(x: number, z: number, look = facing(x, z)) { this.heading = look; if (this.body.ducked) this.pad.tap("sprint"); this.pad.steer(x, z, this.b.yaw); this.pad.hold("sprint"); }
-  /** On along its way, ticking off the corners as it passes them. */
-  private along() {
-    const { o, body } = this, { pos, speed } = body, w = o.way; if (!w) { if (o.want.lengthSq()) this.run(o.want.x, o.want.z); return; }
+  /** On along its way, ticking off the corners as it passes them. With the gun `up` it goes there without looking where. */
+  private along(up = false) {
+    const { o, body } = this, { pos, speed } = body, w = o.way; if (!w) { if (o.want.lengthSq()) this[up ? "walk" : "run"](o.want.x, o.want.z); return; }
     for (let p = w.path[w.i]; p; p = w.path[++w.i]) {
       const L = flat(p, pos), was = w.path[w.i - 1], past = was && L < 1.6 && (p.x - pos.x) * (p.x - was.x) + (p.z - pos.z) * (p.z - was.z) < 0;
       // it came down off whatever its way went along the top of, or is up on it
@@ -110,7 +110,7 @@ export class Feet {
         // something knee high in the way is for hopping over, and so is anything it's come to a stop against
         if (flat(pos, this.mark) > 0.35 || this.t - this.went > 0.1) { this.mark.copy(pos); this.caught = 0; } this.caught += this.dt; this.went = this.t; if (body.grounded && body.move.at === "ground" && this.t > this.hopped && (this.caught > 0.22 || (o.run && this.kerb(p.x - pos.x, p.z - pos.z)))) { this.hopped = this.t + 0.4; this.pad.tap("jump"); } if (this.t < this.hopped - 0.2) this.pad.hold("jump");
         if (this.caught > 0.6) { this.snag(); return; }
-        if (o.run || this.trick) this.run(p.x - pos.x, p.z - pos.z); else this.walk(p.x - pos.x, p.z - pos.z); return; }
+        if (!up && (o.run || this.trick)) this.run(p.x - pos.x, p.z - pos.z); else this.walk(p.x - pos.x, p.z - pos.z); return; }
     }
   }
   /** Cutting a corner has left it wedged. It steps back onto open floor and takes the next few corners properly. Caught twice, it backs off further. */
@@ -198,7 +198,7 @@ export class Feet {
   }
   /** Stays down for so long, steering, and gets up before it would run into something or past where it's going. */
   private *ride(secs: number, home = false) {
-    const { body, pad } = this; for (const until = this.t + secs; body.move.at === "slide"; ) { const a = this.ahead(), stop = a.total < Math.max(0.5, body.speed * 0.06); if (!this.o.run && !stop) return; this.along(); if (this.t > until || stop || (a.straight < 0.9 && a.bend > 1)) { pad.tap(stop && home && this.o.low ? "slide" : "sprint"); yield; return; } yield; }
+    const { body, pad } = this; for (const until = this.t + secs; body.move.at === "slide"; ) { const a = this.ahead(), stop = a.total < Math.max(0.5, body.speed * 0.06); if (!this.o.run && !stop) return; /* somebody's looking, and a slide leaves both hands for the gun */ this.along(this.b.seen && this.b.reload <= 0); if (this.t > until || stop || (a.straight < 0.9 && a.bend > 1)) { pad.tap(stop && home && this.o.low ? "slide" : "sprint"); yield; return; } yield; }
   }
   private *slide(home = false, hop = false) {
     this.along(); this.pad.tap("slide"); yield; yield* this.ride(home ? 9 : hop ? 0.2 + Math.random() * 0.25 : 0.45 + Math.random() * 0.5, home); if (!hop || !this.o.run || this.ahead().straight < 6) return;
