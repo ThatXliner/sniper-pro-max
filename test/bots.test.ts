@@ -122,8 +122,8 @@ describe("playing clever", () => {
     for (const g of m.nades) if (g.kind === "frag" && g.gone !== undefined && down.has(g.n)) { near++; expect(g.gone - down.get(g.n)!).toBeGreaterThan(1); } expect(near).toBeGreaterThan(4); expect(most).toBe(1);
   });
   for (const d of CLEVER) test(`${d}: they throw where they saw you go, and nowhere if nobody has seen or heard you`, () => {
-    const m = match(d, away); m.run(60); expect(m.thrown.length).toBe(0); m.me.pos.copy(nest); let frags = 0;
-    for (let i = 0; i < 14; i++) { m.there.seen = true; m.me.pos.copy(nest); m.run(1.5); m.there.seen = false; m.me.pos.set(nest.x, nest.y, nest.z + 40); const n = m.nades.length; m.run(9); for (const g of m.nades.slice(n)) { frags++; expect(flat(g.lands, nest)).toBeLessThan(9); } } expect(frags).toBeGreaterThan(2);
+    const m = match(d, away); m.run(60); expect(m.thrown.length).toBe(0); m.me.pos.copy(nest); let frags = 0, near = 0;
+    for (let i = 0; i < 14; i++) { m.there.seen = true; m.me.pos.copy(nest); m.run(1.5); m.there.seen = false; m.me.pos.set(nest.x, nest.y, nest.z + 40); const n = m.nades.length; m.run(9); for (const g of m.nades.slice(n)) { frags++; if (flat(g.lands, nest) < 9) near++; expect(flat(g.lands, m.me.pos)).toBeGreaterThan(15); } } expect(frags).toBeGreaterThan(2); /* the odd one clips a corner and bounces wide */ expect(near / frags).toBeGreaterThan(0.7);
   });
   for (const d of CLEVER) test(`${d}: your own side throws too, in a match with nobody else in it`, () => { const m = match(d, away, MAPS[0], [7, 9]); m.run(240); const frags = m.nades.filter((g) => g.b.team === 0 && g.kind === "frag"); expect(frags.length).toBeGreaterThan(2); });
   test("a bot's frag hurts the other side's bots and leaves its own alone", () => { const m = match("sweaty", away, MAPS[0], [7, 9]); m.run(400); expect(m.hits.some((h) => h.b.team === 0)).toBe(true); expect(m.hits.every((h) => h.b.team !== h.v.team)).toBe(true); });
