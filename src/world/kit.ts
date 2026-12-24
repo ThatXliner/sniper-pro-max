@@ -397,4 +397,4 @@ export class Kit {
   lamp(pos: V3, hex: number, power: number, radius = 9) { this.lamps.push({ pos, color: hexLinear(hex), power, radius }); }
 }
 
-const IMPACT_SURFACE: Record<Impact, SurfaceId> = { stone: "concrete", wood: "woodLight", metal: "shutter", cloth: "cloth", sand: "gravel", tile: "floorTile" };
+const IMPACT_SURFACE: Record<Impact, SurfaceId> = { stone: "concrete", wood: "woodLight", metal: "shutter", cloth: "cloth", sand: "gravel", tile: "floorTile", ice: "ice" };

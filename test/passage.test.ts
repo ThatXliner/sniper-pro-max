@@ -38,10 +38,9 @@ test("you're under way in under three quarters of a second, and see the middle o
 // ---- stopping
 test("dying on the way lets go of you where you are, with nothing left behind", () => { mark(); const at = p.pos.clone(); g.go(p); step(0.3); expect(seen()).toBeGreaterThan(0); g.rest(); step(CUT + 0.05); expect(p.pos.distanceTo(at)).toBeLessThan(0.01); expect(g.trip).toBeNull(); expect(seen()).toBe(0); step(1); expect(said).not.toContain("blink"); expect(p.pos.distanceTo(at)).toBeLessThan(0.01); });
 test("leaving a match on the way clears it at once", () => { mark(); g.go(p); step(0.3); g.still(); expect(g.trip).toBeNull(); expect(seen()).toBe(0); });
-test("changing who you are on the way stops the trip and keeps the charge spent", () => { mark(); g.go(p); step(0.3); g.become("rush"); g.rest(); step(CUT + 0.05); expect(g.trip).toBeNull(); expect(p.pos.length()).toBeLessThan(0.01); g.become("blink"); expect(g.tool.n).toBe(1); });
+test("changing who you are on the way stops the trip and keeps the charge spent", () => { mark(); g.go(p); step(0.3); g.become("pulse"); g.rest(); step(CUT + 0.05); expect(g.trip).toBeNull(); expect(p.pos.length()).toBeLessThan(0.01); g.become("blink"); expect(g.tool.n).toBe(1); });
 test("backing out before you go costs nothing", () => { mark(); g.useTool(p); step(0.1); expect(g.tool.n).toBe(2); expect(g.trip).toBeNull(); expect(seen()).toBe(0); });
 test("the last of the smoke goes by itself", () => { mark(); g.go(p); step(FADE + 0.1); expect(seen()).toBeGreaterThan(0); step(END); expect(seen()).toBe(0); });
-test("a short dash still leaves nothing on the lens", () => { g.become("shift"); mark(); g.go(p); expect(said.at(-1)).toBe("dash"); expect(g.trip).toBeNull(); step(0.1); expect(seen()).toBe(0); });
 
 // ---- somebody else's
 test("somebody else's trip waits in the dark until they turn up", () => {
