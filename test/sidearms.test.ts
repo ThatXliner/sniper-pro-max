@@ -5,12 +5,14 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Collision } from "../src/engine/world";
 import { noTags, type Actor, type ShotTags } from "../src/game/actor";
 import { Bot, animate } from "../src/game/bots";
-import { Bullets } from "../src/game/bullets";
-import { PISTOL, RIFLES, SIDEARMS, weaponOf, zeroLift, type Rifle } from "../src/game/config";
+import { Bullets, fan } from "../src/game/bullets";
+import { PISTOL, RIFLES, SIDEARMS, harm, weaponOf, zeroLift, type Rifle } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
+import { pattern } from "../src/game/recoil";
 import { Rig } from "../src/game/rig";
 import { Score } from "../src/game/score";
 import { MOST, readUp } from "../src/net/protocol";
+import { hits } from "../src/ui/loadout";
 import { Kit } from "../src/world/kit";
 
 let soldier: THREE.Object3D;
@@ -49,6 +51,12 @@ test("one pull of the shotgun is one shot and at most one hit, however many pell
   }
   const miss = pull(shotgun, new THREE.Vector3(5, 1.5, -10), [stand(10)]); expect(miss.hits.length).toBe(0); expect(miss.score.accuracy).toBe(0);
 });
+test("the damage shown for the shotgun is a whole shell, and close to what really lands", () => {
+  for (const [at, zone] of [[chest, "torso"], [head, "head"]] as const) for (const m of [3, 8, 12, 15, 20, 30]) {
+    let sum = 0; for (let i = 0; i < 60; i++) { const b = stand(m); b.hp = 1000; pull(shotgun, at(b), [b]); sum += 1000 - b.hp; } const real = sum / 60, said = harm(shotgun, zone, m); expect(Math.abs(said - real)).toBeLessThan(Math.max(8, real * 0.16));
+  }
+  expect(harm(PISTOL, "torso", 50)).toBe(52); expect(hits(shotgun)).toBe(1); expect(hits(shotgun, 12)).toBe(1); expect(hits(shotgun, 20)).toBeGreaterThan(1);
+});
 test("two people caught by one shell are two people hit but still one shot that landed", () => {
   const a = stand(9, -0.2, 2), b = stand(9, 0.2, 3), { hits, score } = pull(shotgun, new THREE.Vector3(0, 1.2, -9), [a, b]);
   expect(new Set(hits.map((h) => h.who)).size).toBe(2); expect(hits.length).toBe(2); expect(score.hits).toBe(1); expect(hits.map((h) => h.tags.bodies)).toEqual([0, 1]);
@@ -60,6 +68,10 @@ test("three pellets in the head make it a headshot, and a shot at the body isn't
 test("a wall stops every pellet, and each leaves its own mark", () => {
   const wall = new Kit(); wall.slab("concrete", -5, 5, 0, 4, -4, -3.8); const b = stand(8), { hits, marks } = pull(shotgun, chest(b), [b], wall); expect(hits.length).toBe(0); expect(b.hp).toBe(100);
   expect(marks.length).toBe(shotgun.pellets!.count); for (const p of marks) expect(p.z).toBeCloseTo(-3.8, 2); expect(new Set(marks.map((p) => p.x.toFixed(3))).size).toBeGreaterThan(5);
+});
+test("a shell makes nine holes, all inside its cone", () => {
+  const p = pattern(shotgun, true); expect(p.length).toBe(9); for (const h of p) expect(Math.hypot(h.up, h.right)).toBeLessThan(shotgun.pellets!.cone);
+  const all = fan(new THREE.Vector3(0, 0, -1), shotgun.pellets!); expect(all.length).toBe(9); for (const d of all) expect(THREE.MathUtils.radToDeg(d.angleTo(new THREE.Vector3(0, 0, -1)))).toBeLessThanOrEqual(shotgun.pellets!.cone + 1e-6);
 });
 test("half a wall stops half the pellets", () => {
   const wall = new Kit(); wall.slab("concrete", 0, 5, 0, 4, -7, -6.8); const b = stand(7.6), { hits, marks } = pull(shotgun, chest(b).setX(0), [b], wall); expect(hits.length).toBe(1); expect(marks.length).toBeGreaterThan(1); expect(b.hp).toBeGreaterThan(0); expect(b.hp).toBeLessThan(100);

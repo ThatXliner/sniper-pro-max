@@ -2,9 +2,10 @@ import { at as file } from "../engine/files";
 import { SLOTS, slotFor } from "../engine/own";
 import { ACTIONS, bind, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
-import { DIFFICULTY, LEVELS, online, SENS, TURN, saveSettings, type Settings } from "../game/config";
+import { DIFFICULTY, LEVELS, online, rifleOf, SENS, TURN, saveSettings, type Settings } from "../game/config";
 import type { Account } from "../net/account";
 import type { Game, Phase, Result } from "../game/game";
+import { setupOf, takeFirst } from "../game/outfit";
 import type { Bench } from "../game/viewmodel";
 import { freshCode, readInvite, roomCode } from "../net/invite";
 import { RULES } from "../net/protocol";
@@ -75,7 +76,7 @@ export class Menu {
     if (this.panel === "none") { const n = this.s.loadouts.length, d = gunOn(e.key, n), by = e.code === "ArrowRight" ? 1 : e.code === "ArrowLeft" ? n - 1 : 0; if (d >= 0) this.pick(d); else if (by) { this.pick((this.s.pick + by) % n); e.preventDefault(); } }
     if (e.code === "Enter" && (e.target as HTMLElement).tagName !== "BUTTON") void this.play();
   }
-  private pick(i: number) { this.s.pick = i; this.save(); this.click(); this.game.hold(); this.render(); }
+  private pick(i: number) { takeFirst(this.s, i); this.click(); this.game.hold(); this.render(); }
 
   /** `fresh` leaves a paused match by way of a spawn, with whatever you've picked. */
   async play(fresh = false) {
@@ -111,8 +112,10 @@ export class Menu {
   private you() {
     const d = h("section", "yours"), r = this.game.primary, l = this.game.loadout, who = characterOf(this.s.tool), paused = this.phase === "paused", bench = (at?: Bench) => { this.click(); this.go("loadout", at); };
     if (paused) d.append(h("div", "gun", `<img src="${file(`/ui/${l.rifle}.webp`)}" alt="" draggable="false"/>`)); else d.append(button("whoami", `${powerIcon(who)}<b>${who.name}</b><span>${who.power}${who.carry ? ` on ${this.game.key("tool")}` : ""}</span>`, () => { this.click(); this.go("character"); }));
-    d.append(h("h2", "", r.name), h("p", "tally-of", tally(this.account.totals, r.name)), paused ? glance(r) : h("p", "", r.blurb), gear(l, bench), button("edit", "Edit loadout", () => bench())); return d;
+    d.append(h("h2", "", r.name), h("p", "tally-of", tally(this.account.totals, r.name)), paused ? glance(r) : h("p", "", r.blurb), gear(l, bench), this.other(() => bench("second")), button("edit", "Edit loadout", () => bench())); return d;
   }
+  /** The gun in slot 2, in one line. */
+  private other(go: () => void) { const r = rifleOf(setupOf(this.s, this.s.second)), b = button("other", `<img src="${file(`/ui/${r.id}.webp`)}" alt="" draggable="false"/><span>Second gun</span><b>${r.name}</b>`, go); b.ariaLabel = `Second gun: ${r.name}. Change`; return b; }
   /** What a paused match says first: whether you'll come back with something else. */
   private halt() {
     const d = h("section", "halt", "<h1>Paused</h1>"), { changed, name } = this.game.next, live = !!this.game.live; if (!changed) return d;

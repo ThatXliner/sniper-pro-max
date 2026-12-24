@@ -14,7 +14,7 @@ Use Chrome or another browser with WebGL 2.
 | You want to change | Edit |
 | --- | --- |
 | Rifles, sidearms, attachments, knives, grenades, bot difficulty, tuning sliders | `src/game/config.ts` |
-| What you carry in a life, and when a change to it counts | `src/game/outfit.ts` copies your loadout and character at each spawn |
+| What you carry in a life, and when a change to it counts | `src/game/outfit.ts` copies your two guns, knife, grenade and character at each spawn |
 | How long you wait after dying | `src/game/respawn.ts` |
 | Movement feel | `src/game/player.ts`. `bun tools/hop.ts` prints the speed through a sprint, jump, slide, sprint chain |
 | Bot behaviour | `src/game/bots.ts` |
@@ -80,6 +80,6 @@ bun run bake souk --rays 48 --step 1    # draft, about 30 seconds
 
 `bun run assets` downloads the Poly Haven sources into `assets-src/`, which git ignores. Sound rebuilds also need the packs named in `CREDITS.md` in that folder. The finished files are already in `public/`, so you only need this to change them.
 
-`/dev.html` shows the models and rig poses on their own. While developing, `/?slot2=r870` or `/?slot2=deagle` puts the shotgun or the Desert Eagle in slot 2. `tools/play.ts` runs scripted steps in headless Chrome and saves screenshots. `bun tools/record.ts tools/driver.js out.webm annex 45` records a bot playing, with sound.
+`/dev.html` shows the models and rig poses on their own. `tools/play.ts` runs scripted steps in headless Chrome and saves screenshots. `bun tools/record.ts tools/driver.js out.webm annex 45` records a bot playing, with sound.
 
 `bun tools/match.ts roam normal` plays a three-minute match in headless Chrome and prints how it went: kills, deaths, damage taken, how often enemies came near or aimed at you, and frame rate. Use `camp` instead of `roam` to sit on one spot. Run it before and after you change the bots. For numbers that don't jump around, `bun tools/bots.ts 12` plays 12 minutes on every map at every difficulty without a browser.

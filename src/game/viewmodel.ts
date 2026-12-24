@@ -14,7 +14,7 @@ class Spring { x = v(); private d = v(); constructor(private k: number, private 
 export type GunAct = { kind: "idle" } | { kind: "bolt"; t: number } | { kind: "reload"; t: number; /** a round was still in the chamber */ warm: boolean } | { kind: "draw"; t: number } | { kind: "swing"; t: number; n: number };
 
 /** What the loadout screen can look at. */
-export type Bench = Slot | "rifle" | "paint" | "recoil" | "who" | "knife" | "nade";
+export type Bench = Slot | "rifle" | "paint" | "recoil" | "who" | "second" | "knife" | "nade";
 /** Where a showcase camera stands: turned by yaw and pitch, `dist` metres off, with the gun `x`,`y` metres from the middle of the picture. */
 interface View { yaw: number; pitch: number; dist: number; x: number; y: number; at: THREE.Vector3 }
 
@@ -25,7 +25,7 @@ export class ViewModel {
   gun: GunModel | null = null;
   private holder = new THREE.Group(); private hands: Awaited<ReturnType<typeof loadHands>> | null = null;
   private pos = new Spring(240, 22); private rot = new Spring(210, 17); private lag = new Spring(120, 13);
-  private models = new Map<string, Promise<GunModel>>(); private sprint = 0; private slide = 0; private shown = "";
+  private models = new Map<string, Promise<GunModel>>(); private sprint = 0; private slide = 0; private shown = ""; /** where the gun ends behind your hand, and how much height it wants on the loadout screen */ private rear = 0.36; private tall = 0.46;
   private blade: THREE.Object3D | null = null; private pinned: { kind: NadeId; mesh: THREE.Object3D } | null = null; private raise = 0; private tossed = 9; private lastVel = v(); private beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.35, depthWrite: false }));
   readonly muzzle = v(); readonly eject = v(); readonly offHand = v(); readonly laser = v();
   constructor() { this.root.add(this.holder); this.beam.frustumCulled = false; }
@@ -42,11 +42,12 @@ export class ViewModel {
     if ((this.pinned?.kind ?? null) === kind) return; if (!kind) { this.pinned?.mesh.removeFromParent(); this.pinned = null; this.tossed = 0; return; }
     const g = await loadGear(); if (!this.hands) return; this.pinned?.mesh.removeFromParent(); const mesh = g.nade(kind); mesh.position.set(0.004, kind === "smoke" || kind === "stun" ? 0.008 : -0.008, -0.01); this.hands.left.add(mesh); this.pinned = { kind, mesh };
   }
+  /** Fetches a gun you may want soon, so it's there the moment you reach for it. */
+  ready(r: Rifle, paint: number) { let p = this.models.get(r.model); if (!p) this.models.set(r.model, (p = loadGun(r.model, paint))); return p; }
   async equip(r: Rifle, paint: number, parts: Fitted = {}) {
-    const key = r.model; this.shown = key; let p = this.models.get(key); if (!p) this.models.set(key, (p = loadGun(r.model, paint)));
-    const g = await p; if (this.shown !== key) return;
+    const key = r.model; this.shown = key; const g = await this.ready(r, paint); if (this.shown !== key) return;
     if (this.gun) this.holder.remove(this.gun.root); await fit(g, key, parts); if (this.shown !== key) return;
-    this.blade?.removeFromParent(); this.blade = null; this.gun = g; g.root.visible = true; (g.mats.wood ?? g.mats.nickel ?? g.mats.paint)?.color.set(paint); this.holder.add(g.root); if (g.laser) { this.beam.position.copy(g.laser); g.root.add(this.beam); } else this.beam.removeFromParent();
+    this.blade?.removeFromParent(); this.blade = null; this.gun = g; [this.rear, this.tall] = r.handgun ? [0.07, 0.24] : [0.36, 0.46]; g.root.visible = true; (g.mats.wood ?? g.mats.nickel ?? g.mats.paint)?.color.set(paint); this.holder.add(g.root); if (g.laser) { this.beam.position.copy(g.laser); g.root.add(this.beam); } else this.beam.removeFromParent();
   }
   kick(k: number, ads: number) { this.cocked = 0; this.pos.push(v((Math.random() - 0.5) * 0.4 * k, 0.35 * k, 3.6 * k * (1 - ads * 0.4))); this.rot.push(v(9 * k * (1 - ads * 0.5), (Math.random() - 0.5) * 3 * k, (Math.random() - 0.5) * 7 * k)); }
   jolt(y: number) { this.pos.push(v(0, y, 0)); }
@@ -71,12 +72,12 @@ export class ViewModel {
   /** The part of the screen the loadout page leaves for the gun: its middle, from -1 to 1 each way, and its share of the width and height. */
   readonly frame = { x: 0, y: 0, w: 1, h: 1 };
   private look(at: Bench, aspect: number): View {
-    const g = this.gun!, mid = (g.at.muzzle.z + 0.36) / 2, long = 0.36 - g.at.muzzle.z, half = Math.tan(THREE.MathUtils.degToRad(15)), f = at === "recoil" ? { x: 0, y: 0, w: 1, h: 1 } : this.frame;
+    const g = this.gun!, mid = (g.at.muzzle.z + this.rear) / 2, long = this.rear - g.at.muzzle.z, half = Math.tan(THREE.MathUtils.degToRad(15)), f = at === "recoil" ? { x: 0, y: 0, w: 1, h: 1 } : this.frame;
     // far enough back for something this wide and tall to fit
     const fit = (w: number, h: number) => Math.max(w / (2 * half * aspect * f.w), h / (2 * half * f.h)), view = (yaw: number, pitch: number, dist: number, at = v(), drop = 0): View => ({ yaw, pitch, dist, x: f.x * half * aspect * dist, y: f.y * half * dist + drop, at });
     if (at === "knife") return view(1.4, 0.12, fit(0.42, 0.24)); if (at === "nade") return view(0.5, 0.25, fit(0.2, 0.17));
     if (at === "recoil") return view(-1.5, 0.06, Math.max(3, long * 2.7), v(0, 0.03, mid), -0.52);
-    if (at === "rifle" || at === "paint" || at === "who") return view(-1.42, 0.12, fit(long * 1.06, 0.46), v(0, 0, mid));
+    if (at === "rifle" || at === "paint" || at === "who" || at === "second") return view(-1.42, 0.12, fit(long * 1.06, this.tall), v(0, 0, mid));
     const p = this.spots()?.[at] ?? v(), [yaw, pitch, wide] = { optic: [-0.95, 0.24, 0.62], side: [-0.85, 0.3, 0.5], muzzle: [-1.95, 0.12, 0.5], under: [-1.2, -0.12, 0.62], mag: [-1.15, 0.02, 0.6] }[at] as [number, number, number];
     return view(yaw, pitch, fit(wide, 0.3), p);
   }

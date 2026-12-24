@@ -50,6 +50,8 @@ export class Range {
 }
 /** The same string of shots every time, for comparing one gun or part with another. */
 export function pattern(gun: Rifle, aimed: boolean, rounds = gun.auto ? Math.min(gun.mag, 15) : Math.min(gun.mag, 5)): Hole[] {
+  // a shell is one shot with a hole for every pellet
+  if (gun.pellets) { const { count, cone } = gun.pellets; return Array.from({ length: count }, (_, i) => { const d = cone * Math.sqrt((i + 0.5) / count); return { up: Math.sin(i * 2.4) * d, right: Math.cos(i * 2.4) * d, at: 0 }; }); }
   let s = 11; const g = new Range(gun, aimed, () => (s = (s * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 6000 && g.rounds < rounds; i++) g.step(1 / 120, true);
   return g.holes;

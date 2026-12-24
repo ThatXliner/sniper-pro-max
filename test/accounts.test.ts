@@ -76,6 +76,8 @@ test("signed out, not JSON, or too big: nothing is kept", async () => {
 test("every weapon's name survives the trip", () => { const names = [...RIFLES, ...SIDEARMS, ...KNIVES, ...Object.values(NADES)].map((w) => w.name); expect(Object.keys(readTotals({ guns: Object.fromEntries(names.map((n) => [n, { kills: 1, heads: 0 }])) }).guns)).toEqual(names); });
 test("a setup reads back the same, and a broken one can't break the game", () => {
   const p = stockPrefs(); p.sens = 3; p.loadouts[2]!.nade = "stun" as never; expect(JSON.stringify(readPrefs(JSON.parse(JSON.stringify(p))))).toBe(JSON.stringify(p)); expect(apart(p, stockPrefs())).toEqual(["loadouts", "sensitivity"]);
+  // the second gun goes along, and like the first it's never worth asking about
+  const q = { ...stockPrefs(), second: "r870" }; expect(readPrefs(q).second).toBe("r870"); expect(apart(q, stockPrefs())).toEqual([]); const { second: _, ...old } = q; expect(readPrefs(old).second).toBe("pistol"); for (const second of ["nope", "intervention", 7, null, ["awp"]]) expect(readPrefs({ ...q, second }).second).toBe("pistol");
   for (const bad of [null, 5, [], { sens: "fast", loadouts: null, keys: [] }, { loadouts: [null, 3] }, { tunes: 4, difficulty: "god" }]) expect(apart(readPrefs(bad), stockPrefs())).toEqual([]);
 });
 

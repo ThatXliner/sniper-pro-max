@@ -13,6 +13,7 @@ function body() {
 /** A lit room with a target at the far end. The match's own aiming and firing drive it; this only shows where the rounds land. */
 export class ShootingRange {
   readonly group = new THREE.Group(); readonly holes: THREE.Vector2[] = [];
+  /** pulls of the trigger. A shell makes nine holes */ fired = 0;
   /** The magazine is spent. Its holes stay up to look at until the next round. */
   done = false;
   private marks = new THREE.Group(); private ring = new THREE.CircleGeometry(1, 24); private dot = new THREE.CircleGeometry(0.58, 20);
@@ -36,15 +37,15 @@ export class ShootingRange {
     const walls = new THREE.Mesh(new THREE.BoxGeometry(16, 6, 13), room); walls.position.set(0, 3, -3.5); const plate = new THREE.Mesh(new THREE.ShapeGeometry(body(), 24), new THREE.MeshBasicMaterial({ color: 0x2a2420 })); plate.position.z = 0.02 - FAR;
     this.marks.position.z = 0.03 - FAR; this.group.add(walls, plate, this.marks); this.group.traverse((o) => (o.frustumCulled = false));
   }
-  /** A round leaves `eye` along `dir`. Both are in the room's own space. */
-  hit(eye: THREE.Vector3, dir: THREE.Vector3) {
-    if (this.done) this.clear(); if (dir.z > -0.2) return; const t = (-FAR - eye.z) / dir.z, at = new THREE.Vector2(eye.x + dir.x * t, eye.y + dir.y * t); this.holes.push(at);
-    for (const m of this.marks.children) (m.children[0] as THREE.Mesh).material = this.old;
+  /** One shot leaves `eye` along `dirs`: a bullet, or every pellet in a shell. All in the room's own space. */
+  hit(eye: THREE.Vector3, dirs: THREE.Vector3[]) { if (this.done) this.clear(); if (dirs[0]!.z > -0.2) return; this.fired++; for (const m of this.marks.children) (m.children[0] as THREE.Mesh).material = this.old; for (const d of dirs) this.mark(eye, d); }
+  private mark(eye: THREE.Vector3, dir: THREE.Vector3) {
+    const t = (-FAR - eye.z) / dir.z, at = new THREE.Vector2(eye.x + dir.x * t, eye.y + dir.y * t); this.holes.push(at);
     const m = new THREE.Group(), rim = new THREE.Mesh(this.ring, this.fresh), hole = new THREE.Mesh(this.dot, this.dark); hole.position.z = 0.002; m.add(rim, hole); m.position.set(at.x, at.y, this.holes.length * 0.0004); this.marks.add(m);
   }
-  clear() { this.done = false; this.holes.length = 0; this.marks.clear(); }
+  clear() { this.done = false; this.fired = 0; this.holes.length = 0; this.marks.clear(); }
   /** Marks keep a readable size on screen, however far you're zoomed. `tall` is the height of the view in metres at the target. */
   size(tall: number) { const r = Math.max(0.006, tall * 0.0062); for (const m of this.marks.children) m.scale.set(r, r, 1); }
-  /** How far apart the rounds landed, in metres. */
+  /** How far apart the holes are, in metres. */
   get spread() { const x = this.holes.map((h) => h.x), y = this.holes.map((h) => h.y); return { high: Math.max(...y) - Math.min(...y), wide: Math.max(...x) - Math.min(...x) }; }
 }

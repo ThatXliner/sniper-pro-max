@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { KNIVES, NADES, PARTS, RIFLES, SLOTS, blastAt, fitted, loadSettings, picture, sighted, tuned, type Fitted, type Loadout } from "../src/game/config";
+import { KNIVES, NADES, PARTS, RIFLES, SIDEARMS, SLOTS, blastAt, fitted, loadSettings, picture, sighted, slotsOf, tuned, type Fitted, type Loadout } from "../src/game/config";
 import { gunOn } from "../src/ui/lobby";
 
 const saved = (data: unknown) => { const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => (data === null ? null : JSON.stringify(data)) } as unknown as Storage; try { return loadSettings(); } finally { globalThis.localStorage = was; } };
@@ -17,6 +17,8 @@ test("a save from before the tenth gun keeps every kit and gains a plain one", (
   const nine = RIFLES.slice(0, 9).map((r, i) => kit(r.id, i % 2 ? { optic: "acog" } : { mag: "extended" })), s = saved({ loadouts: nine, pick: 4 });
   expect(s.loadouts.slice(0, 9)).toEqual(nine); expect(s.loadouts[9]).toEqual(kit("sharps")); expect(s.pick).toBe(4);
 });
+test("a save from before slot 2 could change gets the P38 and keeps the rest", () => { const s = saved({ loadouts: [mine], pick: 0, tunes: { scout: { cycle: 2 } }, paints: { scout: 5 }, sens: 2 }); expect(s.second).toBe("pistol"); expect(s.loadouts[s.pick]).toEqual(mine); expect([s.tunes, s.paints, s.sens]).toEqual([{ scout: { cycle: 2 } } as never, { scout: 5 }, 2]); });
+test("a saved second gun comes back, unless it's gone or already in slot 1", () => { const two = (second: unknown, pick = 0) => saved({ loadouts: RIFLES.map((r) => kit(r.id)), pick, second }).second; for (const id of ["r870", "deagle", "awp", "sharps"]) expect(two(id)).toBe(id); for (const bad of ["intervention", "gone", "kabar", 4, null]) expect(two(bad)).toBe("pistol"); expect(two("awp", 1)).toBe("pistol"); });
 test("a gun that was listed twice keeps the kit in use, or else the one with more fitted", () => {
   const plainer = kit("m16"), fuller = kit("m16", { optic: "acog", muzzle: "brake" }), m16 = (pick: number) => { const s = saved({ loadouts: [plainer, fuller, kit("awp")], pick }); return [s.loadouts[s.pick]!.rifle, s.loadouts.find((l) => l.rifle === "m16")]; };
   expect(m16(0)).toEqual(["m16", plainer]); expect(m16(1)).toEqual(["m16", fuller]); expect(m16(2)).toEqual(["awp", fuller]);
@@ -27,6 +29,7 @@ test("no mix of parts costs a rifle any of its damage or breaks its numbers", ()
   for (const r of RIFLES) for (const f of kits) { const q = fitted(r, f); expect(q.damage).toEqual(r.damage); if (r.action === "single") expect(q.mag).toBe(1); else expect(q.mag).toBeGreaterThanOrEqual(3); expect(Number.isInteger(q.mag)).toBe(true); for (const n of [q.ads, q.reload, q.move, q.velocity, q.kick, ...q.zoom]) expect(n).toBeGreaterThan(0); }
 });
 test("fitting parts leaves the stock rifle alone", () => { const r = RIFLES[0]!, before = JSON.stringify(r); fitted(r, { optic: "reddot", muzzle: "suppressor", under: "bipod", mag: "extended" }); expect(JSON.stringify(r)).toBe(before); });
+test("sidearms take no parts", () => { for (const r of SIDEARMS) { expect(slotsOf(r)).toEqual([]); expect(fitted(r, { optic: "acog", mag: "extended" })).toEqual(r); } });
 test("a part id in the wrong slot does nothing", () => { expect(fitted(RIFLES[0]!, { muzzle: "reddot" })).toEqual(RIFLES[0]!); });
 test("a red dot keeps the screen clear, other optics fill it", () => { const s = (o: string) => picture(fitted(RIFLES[0]!, { optic: o })); expect(s("reddot")).toBe(false); expect(s("acog")).toBe(true); expect(s("longscope")).toBe(true); });
 test("a side sight leaves the scope alone and swaps in its own view", () => {
