@@ -14,7 +14,7 @@ Use Chrome or another browser with WebGL 2.
 | You want to change | Edit |
 | --- | --- |
 | Rifles, attachments, knives, grenades, bot difficulty, tuning sliders | `src/game/config.ts` |
-| Movement feel | `src/game/player.ts` |
+| Movement feel | `src/game/player.ts`. `bun tools/hop.ts` compares a hop with one recorded in Phantom Forces |
 | Bot behaviour | `src/game/bots.ts` |
 | Which guns bots pick, how they work them, how hard they hit | `src/game/arsenal.ts` |
 | How bots learn you're camping | `src/game/haunts.ts` |

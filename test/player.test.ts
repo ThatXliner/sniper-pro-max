@@ -5,6 +5,7 @@ import type { Action, Input } from "../src/engine/input";
 import { Player } from "../src/game/player";
 import { buildKit, MAPS } from "../src/world/build";
 import { Kit } from "../src/world/kit";
+import { hop, THEIRS } from "../tools/hop";
 
 const pad = () => {
   const down = new Set<Action>(), hit = new Set<Action>();
@@ -25,14 +26,14 @@ beforeAll(() => {
 const at = (x: number, y: number, z: number, yaw = 0) => { const p = new Player(world); p.spawn(new THREE.Vector3(x, y, z), yaw); run(p, pad(), 0.3); return p; };
 
 describe("movement", () => {
-  // Published Phantom Forces numbers, in studs: base walk 14.5, sprint 1.4x, Roblox gravity 196.2. A 5-stud body is 1.78 m.
+  // Published Phantom Forces numbers, in studs: base walk 14.5, sprint 1.4x. A 5-stud body is 1.78 m.
   const STUD = 1.78 / 5, sprintAt = (z = 40) => { const p = at(0, 0, z), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.8); return { p, i }; };
   test("walk and sprint speeds match Phantom Forces", () => {
     const { p, i } = sprintAt(); expect(p.speed / STUD).toBeCloseTo(20.3, 0); i.down.delete("sprint"); run(p, i, 1); expect(p.speed / STUD).toBeCloseTo(14.5, 0); expect(Math.abs(p.pos.y)).toBeLessThan(0.03);
   });
-  test("a jump is up and down in about 0.4 s, however briefly you tap", () => {
+  test("a jump is up and down in about half a second, however briefly you tap", () => {
     const air = (hold: boolean) => { const p = at(0, 0, 40), i = pad(); let t = 0, y = 0; i.tap("jump"); run(p, i, 1 / 60); if (!hold) i.down.delete("jump"); while (p.airborne && t < 2) { run(p, i, 1 / 60, () => (y = Math.max(y, p.pos.y))); t += 1 / 60; if (t > 0.1) i.down.delete("jump"); } return { t, y }; };
-    for (const h of [true, false]) { expect(air(h).t).toBeGreaterThan(0.33); expect(air(h).t).toBeLessThan(0.47); expect(air(h).y).toBeCloseTo(4 * STUD, 0); }
+    for (const h of [true, false]) { expect(air(h).t).toBeGreaterThan(0.42); expect(air(h).t).toBeLessThan(0.54); expect(air(h).y).toBeCloseTo(4 * STUD, 0); }
   });
   test("changing direction on the ground answers within a tenth of a second", () => { const p = at(0, 0, 0), i = pad(); i.down.add("right"); run(p, i, 0.6); i.down.delete("right"); i.down.add("left"); run(p, i, 0.1); expect(p.vel.x).toBeLessThan(-2); });
   test("one tap slides the whole way, without holding the key", () => {
@@ -47,6 +48,13 @@ describe("movement", () => {
     for (const up of ["jump", "sprint"] as const) { const p = at(0, 0, 40), i = pad(); i.tap("slide"); run(p, i, 0.4); i.down.clear(); expect(p.bodyHeight).toBeLessThan(1.1); i.tap(up); run(p, i, 0.6); expect(p.bodyHeight).toBeGreaterThan(1.7); }
   });
   test("tapping slide in the air lands in a slide", () => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, 0.1); i.down.delete("jump"); i.tap("slide"); run(p, i, 0.45); expect(p.move.at).toBe("slide"); });
+  test("a hop follows the one recorded in Phantom Forces", () => { const h = hop(); for (const [t, speed] of THEIRS) expect(Math.abs(h.at(t).speed - speed)).toBeLessThan(0.1); });
+  test("hops chain: each tap in the air keeps the burst going, until the stamina's gone", () => {
+    const { p, i } = sprintAt(55), run0 = p.speed, z = p.pos.z; let air = 9; p.onEvent = (e) => { if (e === "jump") air = 0; }; i.tap("jump"); let low = 9;
+    run(p, i, 3, () => { air++; if (air === 2) i.down.delete("slide"); if (air === 5) i.tap("slide"); if (p.pos.z < z - 6) low = Math.min(low, p.speed / run0); }); expect(low).toBeGreaterThan(1.3);
+  });
+  test("coming out of a slide with sprint held never drops below a run", () => { const { p, i } = sprintAt(), run0 = p.speed; i.tap("slide"); let low = 99; run(p, i, 1.6, () => (low = Math.min(low, p.speed))); expect(p.move.at).toBe("ground"); expect(low).toBeGreaterThan(run0 * 0.95); });
+  test("a super jump goes twice as high as a jump", () => { const { p, i } = sprintAt(); let y = 0; i.tap("jump"); run(p, i, 0.2); i.tap("dive"); run(p, i, 0.6, () => (y = Math.max(y, p.pos.y))); expect(y / (4 * STUD)).toBeCloseTo(2, 0); });
   test("diving just after a jump goes higher than a plain jump", () => {
     const peak = (dive: boolean) => { const { p, i } = sprintAt(); let y = 0; i.tap("jump"); run(p, i, 0.05); if (dive) i.tap("dive"); run(p, i, 0.6, () => (y = Math.max(y, p.pos.y))); return y; };
     expect(peak(false)).toBeGreaterThan(1.2); expect(peak(true)).toBeGreaterThan(peak(false) + 0.4);
