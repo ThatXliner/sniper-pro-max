@@ -18,7 +18,7 @@ film.pilot = (p, W, io, { seed = 1, yaw = 0, game: g = null, aim = 15 } = {}) =>
   /** A head, where it will be when the round gets there, seen by eyes that trail their own turning. */
   const lead = (b) => { const e = p.eyePos(), q = b.head(new V()), n = g.rifle, d = q.distanceTo(e), late = 1.7 / aim; q.addScaledVector(b.vel, d / n.velocity); const now = q.clone(); q.addScaledVector(b.vel, late).addScaledVector(p.vel, -late); q.y += (n.drop * d * (d - 25)) / (2 * n.velocity ** 2); now.y += (n.drop * d * (d - 25)) / (2 * n.velocity ** 2); const at = (x) => { const v = x.clone().sub(e); return { yaw: Math.atan2(-v.x, -v.z), pitch: Math.atan2(v.y, Math.hypot(v.x, v.z)) }; }; return { to: at(q), now: at(now), d }; };
   pick(); S.go = yaw;
-  return { S, look, step() {
+  return { S, look, lead, step() {
     if (S.up) { S.up = S.up.filter(([at, a]) => { if (t < at) return true; if (a !== "sprint") io.release(a); return false; }); }
     const m = p.move, at = m.at, air = at === "air", s = p.speed; if (Math.round(t * 60) % 20 === 0) been.push([p.pos.x, p.pos.z]);
     if (at !== was) { if (at === "ground" || at === "slide") { S.tuck = false; S.doubled = false; S.side = 0; S.ran = t; } was = at; }
@@ -26,7 +26,7 @@ film.pilot = (p, W, io, { seed = 1, yaw = 0, game: g = null, aim = 15 } = {}) =>
     // caught on something, or slowed to a walk: get going some other way
     if (s < 5 && t > 0.4 && at !== "mantle") S.stuck = (S.stuck ?? 0) + 1; else S.stuck = 0; if (S.stuck > 6 && at !== "wall") { S.stuck = 0; been.push([p.pos.x - Math.sin(S.go) * 5, p.pos.z - Math.cos(S.go) * 5], [p.pos.x - Math.sin(S.go) * 5, p.pos.z - Math.cos(S.go) * 5], [p.pos.x - Math.sin(S.go) * 5, p.pos.z - Math.cos(S.go) * 5]); pick(); if (at === "ground") { tap("jump"); S.hop = t; } }
     // hands
-    if (at === "wall" && m.since > ride) { S.side = m.side; S.hop = t; S.tuck = false; tap("jump"); }
+    if (S.still) S.stuck = 0; else if (at === "wall" && m.since > ride) { S.side = m.side; S.hop = t; S.tuck = false; tap("jump"); }
     else if (air && m.since > 0.1 && t - S.hop > 0.15) {
       const h = Math.atan2(-p.vel.x, -p.vel.z), near = s > 2 ? ray(h, 0.74 + s * 0.03, 0.8) < 0.73 + s * 0.03 : false, below = floor();
       if (near && p.vel.y < 9) { const q = W.cast(p.pos.clone().setY(p.pos.y + 0.8), new V(-Math.sin(h), 0, -Math.cos(h)), 1.6); if (q && Math.abs(q.normal.y) < 0.3) { const right = q.normal.x * Math.cos(S.go) - q.normal.z * Math.sin(S.go); S.side = right > 0 ? -1 : 1; } S.hop = t; S.tuck = false; tap("jump"); }
@@ -38,7 +38,7 @@ film.pilot = (p, W, io, { seed = 1, yaw = 0, game: g = null, aim = 15 } = {}) =>
     const leaning = S.side && t - S.hop < 0.36, way = S.go + (leaning ? S.side * 0.8 : 0);
     // eyes
     let want = { yaw: S.go + (leaning ? S.side * sway : 0), pitch: clamp(p.vel.y * 0.012, -0.12, 0.2) + 0.02 }, w = 7, z = 0.95;
-    if (g) {
+    if (S.eyes) { want = S.eyes(); w = S.quick ?? aim; z = 0.85; } else if (g && !S.busy) {
       if (S.foe && (!S.foe.alive || t - S.since > 0.85)) { if (S.let === 0) S.let = t + 0.14; if (t >= S.let) { S.foe = null; S.let = 0; hold("ads", false); S.rest = t; } }
       // gone behind something: let go of them, and get on with it
       if (S.foe?.alive) { S.lost = W.clear(p.eyePos(), S.foe.head(new V())) ? 0 : (S.lost ?? 0) + D; if (S.lost > 0.12) { S.foe = null; S.let = 0; S.lost = 0; hold("ads", false); S.rest = t; } }

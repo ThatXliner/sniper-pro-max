@@ -9,7 +9,7 @@ const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--u
 p.on("pageerror", (e) => console.log("pageerror", e.message)); p.on("console", (m) => { if (m.text().startsWith("!")) console.log(m.text()); });
 await p.route("**/analytics.bryanhu.com/**", (r) => r.abort());
 await p.addInitScript(here("clock.js")); await p.goto(`http://localhost:${process.env.PORT ?? 5188}/`); await p.waitForFunction("window.ready", null, { timeout: 90000 });
-await p.evaluate(here("stage.js")); await p.evaluate("film.staged"); await p.evaluate(here("pilot.js")); await p.evaluate("menu.root.style.display = 'none'; document.querySelector('#boot')?.remove(); document.head.insertAdjacentHTML('beforeend', '<style>.kit, .stamina { display: none !important } .bare .hud { visibility: hidden }</style>')");
+await p.evaluate(here("stage.js")); await p.evaluate("film.staged"); await p.evaluate(here("pilot.js")); await p.evaluate(here("tactics.js")); await p.evaluate("menu.root.style.display = 'none'; document.querySelector('#boot')?.remove(); document.head.insertAdjacentHTML('beforeend', '<style>.kit, .stamina { display: none !important } .bare .hud { visibility: hidden }</style>')");
 for (const name of want) {
   const s = SHOTS[name]!, go = JSON.stringify({ ...s, from: s.start });
   await p.evaluate(`(async () => { film.on = false; await game.load('${s.map}'); await film.setup(${go}); ${s.js ? `((g) => { ${s.js} })(game);` : ""} })()`);
