@@ -9,17 +9,20 @@ film.staged = (async () => {
   game.audio.play = (cue, o = {}) => f.log.push({ t: f.clip, cue, ...o, at: o.at ? o.at.toArray() : undefined }); game.audio.dip = (delay, to) => f.log.push({ t: f.clip, dip: to, delay }); game.audio.playMusic = game.audio.playBed = () => {};
 
   f.setup = async (s) => {
-    Math.random = rand; f.freeze(); seed(s.seed ?? 1); const g = game, set = g.settings;
-    Object.assign(set, { map: s.map, difficulty: "normal", mode: "skirmish", tool: s.tool ?? "none", view: s.view ?? 80, second: s.second ?? "pistol", shake: 1, markers: s.markers ?? false }); set.pick = set.loadouts.findIndex((l) => l.rifle === (s.gun ?? "intervention")); set.loadouts[set.pick].parts = s.parts ?? {};
+    Math.random = rand; f.freeze(); /* the same start every time, or a fight wouldn't go the same way twice */ f.t = 1e7; f.q = []; if (s.flow) Object.assign(game, { now: 100, ads: 0, shake: 0, fovKick: 0, steps: 0, markTick: 0, fallRoll: 0, adsHeld: false, slow: 0, holdBreath: 0, pendingBolt: 0, trigger: 0, burst: 0, cant: 0 }), game.input.down.clear(), game.input.hit?.clear?.(), game.recoil.reset(); seed(s.seed ?? 1); const g = game, set = g.settings;
+    Object.assign(set, { map: s.map, difficulty: s.level ?? "normal", mode: "skirmish", legs: s.legs ?? "classic", stamina: !s.flow, tool: s.tool ?? "none", view: s.view ?? 80, second: s.second ?? "pistol", shake: 1, markers: s.markers ?? false }); set.pick = set.loadouts.findIndex((l) => l.rifle === (s.gun ?? "intervention")); set.loadouts[set.pick].parts = s.parts ?? {};
     await g.load(s.map); g.start(); f.q = []; g.hud.tip([]); g.hud.runText(""); g.clock = s.clock ?? 60; g.you = s.you ?? 0; g.them = s.them ?? 0; g.drop = 0; g.fx.update(9);
     await g.vm.equip(g.rifle, undefined, set.loadouts[set.pick].parts); g.hold();
     f.cast = (s.cast ?? []).map((c) => ({ ...c, s: 0 })); const free = { 0: g.squad.bots.filter((b) => b.team === 0), 1: g.squad.enemies.slice() };
-    for (const b of g.squad.bots) { b.alive = false; b.pos.set(0, -50, 0); b.rig.setVisible(false); b.brain = { do: "dead", at: 1e9 }; }
+    if (!s.flow) for (const b of g.squad.bots) { b.alive = false; b.pos.set(0, -50, 0); b.rig.setVisible(false); b.brain = { do: "dead", at: 1e9 }; }
+    // or a real match: a few of them start somewhere along the way, and from then on they think for themselves
+    else { const N = g.nav, R = f.kit.rand((s.seed ?? 1) * 7919), foes = g.squad.enemies; f.real ??= g.squad.update; for (const b of g.squad.bots) { b.alive = false; b.pos.set(0, -50, 0); b.rig.setVisible(false); b.brain = { do: "dead", at: g.squad.now + (b.team ? 1 : 1e9) }; }
+      foes.slice(0, s.foes ?? 7).forEach((b, i) => { for (let k = 0; k < 4000; k++) { const c = Math.floor(R() * N.size), w = s.flow.path[Math.min(s.flow.path.length - 1, 2 + Math.floor(((i + R()) / (s.foes ?? 7)) * s.flow.path.length))]; if (N.region[c] !== N.main) continue; const d = Math.hypot(N.x[c] - w[0], N.z[c] - w[2]); if (d > 20 || d < 5 || Math.hypot(N.x[c] - s.at[0], N.z[c] - s.at[2]) < 11 || Math.abs(N.y[c] - w[1]) > 8) continue; b.pos.set(N.x[c], N.y[c], N.z[c]); b.vel.set(0, 0, 0); b.alive = true; b.hp = 100; b.rig.rag = null; b.rig.setVisible(true); b.brain = { do: "think" }; b.target = null; break; } }); }
     for (const c of f.cast) { const b = (c.b = free[c.team ?? 1].shift()); b.wear({ id: c.gun ?? "ak47", parts: {}, paint: 0x3d4145 }); await g.arm(b); b.alive = true; b.hp = c.hp ?? 100; b.path = c.path.map((p) => v(p)); b.pos.copy(b.path[0]); b.rig.rag = null; b.rig.setVisible(true); b.phase = 0.3; b.aim = c.aim ?? 0; f.walk(c, 0); }
-    g.squad.update = (dt) => { for (const c of f.cast) f.walk(c, dt); };
-    g.player.spawn(v(s.at, 0.02), 0); g.self.alive = true; g.self.hp = 100; g.act = { kind: "idle" }; g.cool = 0; g.input.down.clear(); if (s.slot === 1) { g.slot = 1; g.hold(); await new Promise((r) => { void g.vm.ready; f.on = false; setTimeout(r, 700); }); f.on = true; }
+    if (!s.flow) g.squad.update = (dt) => { for (const c of f.cast) f.walk(c, dt); }; else delete g.squad.update;
+    g.player.legs = s.legs ?? "classic"; g.player.spawn(v(s.at, 0.02), s.flow?.yaw ?? 0); g.self.alive = true; g.self.hp = 100; g.act = { kind: "idle" }; g.cool = 0; g.input.down.clear(); if (s.slot === 1) { g.slot = 1; g.hold(); await new Promise((r) => { void g.vm.ready; f.on = false; setTimeout(r, 700); }); f.on = true; }
     f.s = s; f.stiff = s.stiff ?? 9; const p = g.player; f.look = { yaw: 0, pitch: 0, vy: 0, vp: 0 }; const start = f.angle(s.from ?? { cast: 0 }); f.look.yaw = p.yaw = start.yaw; f.look.pitch = p.pitch = start.pitch; f.clip = 0; f.log = []; f.ears = []; f.done = new Set(); f.goal = s.from ?? { cast: 0 };
-    for (let i = 0; i < 40; i++) p.update(D, null, 0, 1); if (s.warm) for (let i = 0; i < s.warm; i++) f.step(); f.log = []; f.ears = []; f.clip = 0; f.done = new Set(); return p.pos.toArray();
+    for (let i = 0; i < 40; i++) p.update(D, null, 0, 1); if (s.warm) for (let i = 0; i < s.warm; i++) f.step(); f.log = []; f.ears = []; f.clip = 0; f.done = new Set(); if (s.flow) { p.yaw = s.flow.yaw; p.pitch = 0; f.pilotNow = f.pilot(p, g.world.collision, g.input, { ...s.flow, game: g }); f.kills = []; const S = g.score; S.kill = (k, now) => { const o = Object.getPrototypeOf(S).kill.call(S, k, now); f.kills.push({ t: +f.clip.toFixed(2), d: +k.distance.toFixed(0), said: o.awards.map((a) => a.text).join("+"), at: p.move.at }); return o; }; } return p.pos.toArray();
   };
   /** Somebody walks their path. `c.go` is when they set off, and at the end they stand there. */
   f.walk = (c, dt) => {
@@ -37,11 +40,14 @@ film.staged = (async () => {
   f.step = () => {
     const g = game, i = g.input, p = g.player, L = f.look;
     for (const [k, [t, what, arg]] of f.s.do.entries()) if (f.clip >= t - 1e-6 && !f.done.has(k)) { f.done.add(k); if (what === "look") { f.goal = arg; if (arg.stiff) f.stiff = arg.stiff; } else if (what === "press") i.press(arg); else if (what === "tap") { i.press(arg); f.q.push({ id: 0, at: f.t + 60, run: () => i.release(arg) }); } else if (what === "release") i.release(arg); else if (what === "js") new Function("g", "f", arg)(g, f); }
+    if (f.s.flow) { const l = f.pilotNow.step(); p.yaw = l.yaw; p.pitch = l.pitch; } else {
     // a hand turns like a spring: quick off the mark, a touch past, then settles
     const to = f.angle(f.goal), w = f.stiff, z = f.s.damp ?? 0.82; for (let n = 0; n < 4; n++) { const h = D / 4; L.vy += (w * w * wrap(to.yaw - L.yaw) - 2 * z * w * L.vy) * h; L.vp += (w * w * (to.pitch - L.pitch) - 2 * z * w * L.vp) * h; L.yaw += L.vy * h; L.pitch += L.vp * h; }
-    const dy = wrap(L.yaw - p.yaw), dp = L.pitch - p.pitch; p.yaw += dy; p.pitch += dp; g.vm.root.scale.setScalar(f.bare ? 1e-4 : 1); g.frame(D); f.tick(1000 * D);
+    const dy = wrap(L.yaw - p.yaw), dp = L.pitch - p.pitch; p.yaw += dy; p.pitch += dp; } g.vm.root.scale.setScalar(f.bare ? 1e-4 : 1); g.frame(D); f.tick(1000 * D);
     const c = g.cam.position, d = new V(0, 0, -1).applyQuaternion(g.cam.quaternion); f.ears.push([...c.toArray(), ...d.toArray()]); f.clip += D;
   };
+  /** Plays a real fight without filming it, and says how it went. */
+  f.play = async (secs) => { /* guns are handed out between frames, as they are when it's drawn */ const ch = new MessageChannel(), breathe = () => new Promise((r) => { ch.port1.onmessage = r; ch.port2.postMessage(0); }); const g = game, p = g.player; let slow = 0, fast = 0, n = 0, low = 100, scoped = 0, moves = []; const ev = p.onEvent; p.onEvent = (e, k) => { moves.push([+f.clip.toFixed(2), e]); ev(e, k); }; while (f.clip < secs - 1e-6) { f.step(); await breathe(); n++; fast += p.speed; if (f.clip > 0.5 && p.speed < 4.5 && p.move.at !== "mantle") slow++; low = Math.min(low, g.self.hp); if (g.ads > 0.5) scoped++; if (!g.self.alive) break; } p.onEvent = ev; return { kills: f.kills, scoped, shots: f.pilotNow.S.tries, slow, mean: +(fast / n).toFixed(1), low: Math.round(low), died: !g.self.alive, secs: +f.clip.toFixed(1), moves: moves.filter((m) => ["slide", "wall", "double", "mantle"].includes(m[1])) }; };
   /** Plays a stretch without drawing it anywhere, and says who died and when. */
   f.dry = (secs) => { const out = [], up = f.cast.map(() => true); while (f.clip < secs) { f.step(); f.cast.forEach((c, k) => { if (up[k] && !c.b.alive) { up[k] = false; out.push({ cast: k, t: +f.clip.toFixed(2) }); } }); } return { out, awards: game.score.points, at: game.player.pos.toArray().map((x) => +x.toFixed(1)) }; };
 })()

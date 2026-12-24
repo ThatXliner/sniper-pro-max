@@ -1,7 +1,7 @@
 /** What happens in each shot. Times are seconds from when the shot is set up, and `from` to `to` is the stretch that's kept. Places come from `find.ts`. */
 type V3 = [number, number, number];
 export interface Extra { path: V3[]; speed?: number; go?: number; hp?: number; aim?: number; crouch?: number; look?: V3; gun?: string }
-export interface Shot { map: string; gun?: string; second?: string; slot?: 0 | 1; at: V3; from: number; to: number; seed?: number; stiff?: number; damp?: number; you?: number; them?: number; clock?: number; start?: object; tool?: string; js?: string; view?: number; /** no HUD and no gun */ bare?: boolean; cast: Extra[]; do: [at: number, what: "look" | "press" | "tap" | "release" | "js", arg: unknown][] }
+export interface Shot { map: string; gun?: string; second?: string; slot?: 0 | 1; at: V3; from: number; to: number; seed?: number; stiff?: number; damp?: number; you?: number; them?: number; clock?: number; start?: object; tool?: string; legs?: "flow"; level?: string; foes?: number; /** played by `pilot.js` in a real match, from this roll of the dice */ flow?: { seed: number; yaw: number; path: number[][] }; js?: string; view?: number; /** no HUD and no gun */ bare?: boolean; cast: Extra[]; do: [at: number, what: "look" | "press" | "tap" | "release" | "js", arg: unknown][] }
 
 export const SHOTS: Record<string, Shot> = {
   // sprint, slide, jump, and shoot from the top of it
