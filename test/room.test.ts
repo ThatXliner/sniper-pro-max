@@ -90,7 +90,7 @@ describe("a duel", () => {
     expect(a.g.alive).toBe(false); expect(seen(a.got, "away")).toBe(1); run(room, 0.05); room.hear(a.g, { ...me, p: [0, -50, 0], v: [0, 0, 0] }); far(room, a.g); expect(a.g.alive).toBe(true); expect(seen(a.got, "away")).toBe(1);
     far(room, b.g); shoot(room, b.g, a.g); expect(room.score[b.g.team]).toBe(1); room.leave(a.g); expect(room.score).toEqual([0, 0]); expect(b.last("round")).toBeDefined();
   });
-  test("first to ten takes it, and the next one starts by itself", () => {
+  test("first to the goal takes it, and the next one starts by itself", () => {
     const room = duel(), a = enter(room, "a"), b = enter(room, "b"); for (let i = 0; i < RULES.duel.goal; i++) { expect(b.last("over")).toBeUndefined(); run(room, 0.5); far(room, a.g); far(room, b.g); shoot(room, a.g, b.g); }
     expect(b.last("over")!.score[a.g.team]).toBe(RULES.duel.goal); run(room, BREAK + 0.2); expect(room.score).toEqual([0, 0]);
   });
@@ -111,4 +111,16 @@ test("junk from the wire is dropped", () => {
   // a known gun with nonsense on it comes through as the plain gun
   expect(readUp('{"t":"hold","held":{"id":"awp","parts":{"optic":"suppressor","muzzle":"brake","x":"y"},"paint":-1,"extra":1}}')).toEqual({ t: "hold", held: { id: "awp", parts: { muzzle: "brake" }, paint: RIFLES[1]!.paint } }); expect(readUp('{"t":"hold","held":{"id":"kabar","parts":5}}')).toEqual({ t: "hold", held: { id: "kabar", parts: {}, paint: 0 } });
   expect(readUp('{"t":"hold","held":{"id":"sharps","parts":{"optic":"acog","mag":"extended"},"paint":-1}}')).toEqual({ t: "hold", held: { id: "sharps", parts: { optic: "acog" }, paint: RIFLES.find((r) => r.id === "sharps")!.paint } }); // it holds one round, so there's no magazine to swap
+});
+
+test("a duel that runs out of time goes to whoever is ahead", () => {
+  const room = new Room("t", ground, "ducks", "duel"), a = enter(room, "a"), b = enter(room, "b"); run(room, 0.5); far(room, a.g); far(room, b.g); shoot(room, a.g, b.g);
+  expect(b.last("over")).toBeUndefined(); room.clock = RULES.duel.limit; run(room, 0.1);
+  expect(b.last("over")!.score[a.g.team]).toBe(1);
+});
+
+test("a duel that is level when time runs out goes to sudden death", () => {
+  const room = new Room("t", ground, "ducks", "duel"), a = enter(room, "a"), b = enter(room, "b"); room.clock = RULES.duel.limit; run(room, 0.5);
+  expect(b.last("over")).toBeUndefined(); far(room, a.g); far(room, b.g); shoot(room, a.g, b.g);
+  expect(b.last("over")!.score[a.g.team]).toBe(1);
 });
