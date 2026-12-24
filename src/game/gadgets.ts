@@ -158,6 +158,8 @@ export class Gadgets {
     for (let s = 0; s < 170 && i < ARC && t < n.fuse; s++) { const h = step(this.world, pos, vel, 1 / 90); t += 1 / 90; if (h && (n.touch || ++hits > 1)) { this.dots.setMatrixAt(i++, m.compose(pos, q, new THREE.Vector3().setScalar(0.13))); break; } if (s % 6 === 5 && s > 6) this.dots.setMatrixAt(i++, m.compose(pos, q, new THREE.Vector3().setScalar(0.022 + 0.0045 * pos.distanceTo(p.pos)))); }
     this.dots.count = i; this.dots.instanceMatrix.needsUpdate = true;
   }
+  /** Every pocket full, right now. */
+  refill() { for (const q of [...Object.values(this.pockets), ...this.charges.values()]) { q.n = q.max; q.t = 0; } }
   /** Kills feed your power. */
   reward() { const who = characterOf(this.kind); if (this.kind === "rush" && this.running > 0) this.running += 1; else this.tool.feed(who.perKill); }
   canHook(p: Player) { return this.kind === "grapple" && this.tool.n > 0 && !!this.world.cast(p.eyePos(), p.dir(), HOOK_RANGE); }

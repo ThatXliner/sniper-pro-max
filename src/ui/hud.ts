@@ -24,16 +24,16 @@ const stone = (power: number) => `${Math.ceil(power * 10 - 0.01)} cm`;
 export class Hud {
   readonly root = el("hud");
   private feed = el("feed"); private pops = el("pops"); private multi = el("multi"); private runEl = el("run"); private cross = el("cross", "<i></i><i></i><i></i><i></i><b></b>"); private hit = el("hit", "<i></i><i></i><i></i><i></i>");
-  private tape = el("tape"); private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE);
+  private tape = el("tape"); private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private speedo = el("speedo"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE);
   private pool: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
-  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.hint, this.dead, this.picker, this.board); this.picker.inert = true; }
+  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.speedo, this.hint, this.dead, this.picker, this.board); this.picker.inert = true; }
   private set(k: string, e: Element, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
   private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
   reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
 
   hitmark(head: boolean, kill: boolean) { this.hit.className = `hit ${head ? "head" : ""} ${kill ? "kill" : ""}`; this.replay(this.hit, "go"); }
   awards(a: Award[]) {
-    a.forEach((x, i) => { const p = el(`pop ${x.big ? "big" : ""}`, `<span>${esc(x.text)}</span><em>+${x.points}</em>`); p.style.animationDelay = `${i * 55}ms`; this.pops.append(p); setTimeout(() => p.remove(), 1900 + i * 55); });
+    a.forEach((x, i) => { const p = el(`pop ${x.big ? "big" : ""}`, `<span>${esc(x.text)}</span>${x.points ? `<em>+${x.points}</em>` : ""}`); p.style.animationDelay = `${i * 55}ms`; this.pops.append(p); setTimeout(() => p.remove(), 1900 + i * 55); });
     while (this.pops.children.length > 7) this.pops.firstChild!.remove();
   }
   /** From four on the name stops saying how many, so the count goes with it. */
@@ -59,6 +59,8 @@ export class Hud {
     this.root.classList.toggle("picking", say !== null); if (say === null) return; this.set("say", this.picker.firstElementChild!, say);
     if (this.last.guns !== `${now}`) { this.last.guns = `${now}`; this.picker.lastElementChild!.replaceWith(rack(all, now, () => {})); }
   }
+  /** How fast you're going, in a sandbox. The best turns gold once it beats the time before. */
+  pace(s: { now: number; best: number; last: number } | null) { this.set("pace", this.speedo, s ? `<b>${s.now.toFixed(1)}</b> m/s<span class="${s.last && s.best > s.last ? "top" : ""}">best <b>${s.best.toFixed(1)}</b></span>${s.last ? `<span>last <b>${s.last.toFixed(1)}</b></span>` : ""}` : ""); }
   scoreboard(on: boolean, html = "") { this.board.classList.toggle("on", on); if (on) this.set("board", this.board, html); }
   deadBy(t: string | null) { this.dead.classList.toggle("on", t !== null); if (t !== null) this.dead.innerHTML = t; }
 

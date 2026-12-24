@@ -19,13 +19,13 @@ export interface Cut extends Clip { when: number; map: string; /** you recorded 
 /** Keeps the good parts of a match, and whatever you ask it to. Nothing here draws: a clip is what happened, and `replay.ts` plays it. */
 export class Reel {
   readonly tape: Tape; /** the best of this match so far, in the order they happened, and then what you recorded */ clips: Cut[] = []; takes: Cut[] = []; /** something about them changed */ onChange: () => void = () => {}; /** a short line for the screen */ onSay: (text: string) => void = () => {}; /** what went wrong putting something away, if anything did */ trouble = "";
-  private clipper: Clipper | null = null; private map = ""; private shape = 0; private match = 0; private made = 0; private playing = false; private since: number | null = null; private all: Moment[] = []; private stored = new Set<Cut>(); private writing: Promise<void> | null = null;
+  private clipper: Clipper | null = null; private map = ""; private shape = 0; private match = 0; private made = 0; private playing = false; private picks = true; private since: number | null = null; private all: Moment[] = []; private stored = new Set<Cut>(); private writing: Promise<void> | null = null;
   private waiting: Omit<Moment, "at">[] = []; private hops = 0; private hopAt = -9; private landAt = 0;
   constructor(audio: Audio, private settings: Settings, rigs: () => readonly Rig[]) { this.tape = new Tape(rigs); audio.ear = (v) => { if (this.playing) this.tape.heard(v); }; audio.dipped = (delay, to) => { if (this.playing) this.tape.note("dip", delay, to); }; }
   private get now() { return this.tape.now; }
 
   /** A match is starting. The last one's clips are put away first, however quickly you went again. */
-  begin(map: string, shape: number) { this.leave(); const old = [...this.clips, ...this.takes]; void this.write(old); this.clips = []; this.takes = []; this.stored.clear(); this.trouble = ""; this.map = map; this.shape = shape; this.fresh(); this.match = Date.now(); this.made = 0; this.playing = true; this.onChange(); }
+  begin(map: string, shape: number, /** look for good moments, and not only what's asked for */ picks = true) { this.leave(); this.picks = picks; const old = [...this.clips, ...this.takes]; void this.write(old); this.clips = []; this.takes = []; this.stored.clear(); this.trouble = ""; this.map = map; this.shape = shape; this.fresh(); this.match = Date.now(); this.made = 0; this.playing = true; this.onChange(); }
   /** Nothing before this can be joined to what comes after. */
   private fresh() { this.waiting = []; this.all = []; this.hops = 0; this.hopAt = -9; this.tape.begin(); this.clipper = new Clipper((c) => this.cut(c)); }
   /** Call at the start of a frame of play, before anything happens in it. */
@@ -43,7 +43,7 @@ export class Reel {
   kill(kill: NonNullable<Moment["kill"]>) { const flying = this.now - this.hopAt < FLIGHT && (this.landAt < this.hopAt || this.now - this.landAt < LANDED); this.waiting.push({ hops: flying ? this.hops : 0, kill }); }
   /** Your last kill won it. */
   won() { this.flush(); this.clipper?.won(); }
-  private flush() { for (const w of this.waiting) { const m = { ...w, at: this.now }; this.all.push(m); if (this.settings.clips) this.clipper!.add(m); } this.waiting = []; }
+  private flush() { for (const w of this.waiting) { const m = { ...w, at: this.now }; this.all.push(m); if (this.picks && this.settings.clips) this.clipper!.add(m); } this.waiting = []; }
 
   // ---- recording by hand --------------------------------------------------
   /** Seconds you've been recording, or null when you aren't. */
@@ -56,7 +56,7 @@ export class Reel {
   private take(from: number, to: number) { const did = this.all.filter((m) => m.at >= from && m.at <= to), { caption, kind } = judge(did), c = this.roll({ id: "", from, to, worth: 0, kind, caption: caption || "On the move" }, true); if (c) { this.takes.push(c); this.onChange(); } }
 
   // ---- cutting ------------------------------------------------------------
-  private roll(c: Clip, mine: boolean): Cut | null { const at = this.tape.cut(c.from, c.to); if (!at) return null; return { ...c, from: at.from, id: `${this.match.toString(36)}-${++this.made}`, mine, when: Date.now(), map: this.map, roll: { map: this.map, shape: this.shape, format: FORMAT, tool: this.settings.tool, who: this.settings.name.trim() || "You", ...at } }; }
+  private roll(c: Clip, mine: boolean): Cut | null { const at = this.tape.cut(c.from, c.to); if (!at) return null; return { ...c, from: at.from, id: `${this.match.toString(36)}-${++this.made}`, mine, when: Date.now(), map: this.map, roll: { map: this.map, shape: this.shape, format: FORMAT, who: this.settings.name.trim() || "You", ...at } }; }
   private cut(c: Clip) { const k = this.roll(c, false); if (!k) return; this.clips = pick([...this.clips, k], HELD.most, HELD.seconds); this.onChange(); }
   /** Whether a clip worth keeping still has some seconds to go. */
   get rolling() { this.flush(); return !!this.clipper?.caption(this.now); }

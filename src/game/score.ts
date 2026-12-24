@@ -15,6 +15,7 @@ export const chainName = (n: number) => MULTI[Math.min(n, MULTI.length - 1)]!;
 /** The player's running tally: turns kills into named awards. */
 export class Score {
   points = 0; kills = 0; deaths = 0; heads = 0; shots = 0; hits = 0; best = 0; run = 0; longest = 0; bestMulti = 0; seconds = 0; /** times a chain got to three */ triples = 0; walls = 0; readonly guns: Record<string, { kills: number; heads: number }> = {};
+  constructor(/** played in a sandbox, so none of it is ever kept */ readonly practice = false) {}
   private chain = 0; private lastKill = -99; private held = 0;
   shot() { this.shots++; }
   /** One per shot, however many people it went through. Knives, grenades and ramrods aren't shots. */
