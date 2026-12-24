@@ -23,6 +23,8 @@ function graph(lines: Line[], far: number, least: number, say: (m: number) => st
 const zone = (r: Rifle, z: keyof Rifle["damage"]) => (m: number) => harm(r, z, m);
 /** What a gun does to a head, a body and a limb from here to the far end of a map. The dashed line is the body damage of the one you have now. */
 export function gunDamage(r: Rifle, was: Rifle | null) {
+  // a firework hurts the same however far it flew. What counts is how near it goes off
+  const t = r.throws; if (t?.what === "firework") { const at = (m: number) => r.damage.torso * Math.max(0, 1 - m / t.burst); return graph([{ name: r.name, cls: "head", at }], 8, 6, (m) => `${m.toFixed(1)} m: ${at(m) ? `${Math.round(at(m))} damage, and they sparkle` : "safe"}`, `Lights up everyone within ${t.burst} m`, "Damage from the burst"); }
   const lines: Line[] = [{ name: "Head", cls: "head", at: zone(r, "head") }, { name: "Body", cls: "body", at: zone(r, "torso") }, { name: "Limbs", cls: "limb", at: zone(r, "limb") }], n = (d: number) => `${shots(d)}`; if (was && was.id !== r.id) lines.push({ name: was.name, cls: "was", at: zone(was, "torso") });
   const f = r.falloff, rest = lines[3] ? `Dashed: ${was!.name}, body` : f ? (f[2] > (f[3] ?? 1) ? `Weak up close, full past ${f[1]} m` : `Weaker past ${f[0]} m`) : "The same at any distance";
   return graph(lines, FAR, 6, (m) => { const [a, b, c] = lines.map((l) => n(l.at(m))); return `${Math.round(m)} m: ${a} to the head, ${b} body, ${c} limbs`; }, rest, "Damage over range");
