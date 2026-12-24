@@ -159,7 +159,7 @@ export class Game {
     await this.vm.equip(this.base, this.paint(), this.loadout.parts); await texturesReady(); void this.stock();
   }
   /** Gets every gun ready to be carried by somebody else, so none of them stalls the match when it first turns up. */
-  private async stock() { const all = await Promise.all(GUNS.map((r) => heldModel({ id: r.id, parts: {}, paint: r.paint }))), g = new THREE.Group(); g.add(...all.map((m) => m.root)); await this.pipe.renderer.compileAsync(g, this.cam, this.scene); }
+  private async stock() { const all = await Promise.all(GUNS.map((r) => heldModel({ id: r.id, parts: {}, paint: r.paint }))), g = new THREE.Group(); g.add(...all.map((m) => m.root)); const shade = this.shade!, held = await heldModel(this.held); shade.take(held); for (const o of [g, shade.group, this.vm.root]) await this.pipe.renderer.compileAsync(o, this.cam, this.scene); }
   /** Puts what a body carries into its hands, once the model is here. */
   private async arm(b: Bot) { const h = b.held, m = await heldModel(h); if (b.held === h && this.squad.bots.includes(b)) { b.rig.take(m); this.reel.tape.arm(b.rig, h); } }
   /** Anyone else's shot, as you see and hear it. */
