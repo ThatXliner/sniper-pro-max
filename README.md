@@ -25,6 +25,9 @@ Use Chrome or another browser with WebGL 2.
 | Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures |
 | Loadout screen | `src/ui/loadout.ts`, with the recoil sketch in `src/ui/recoil.ts` beside the stats |
 | The gun in pictures on the menu | `src/ui/glance.ts` |
+| Accounts: passkeys, sessions, what the server keeps | `server/accounts.ts` |
+| Accounts: sending stats, asking what to merge | `src/net/account.ts`, panel in `src/ui/account.ts` |
+| Which settings an account carries | `YOURS` in `src/game/config.ts` |
 | What gets counted in Umami (analytics.bryanhu.com) | `src/net/stats.ts`, tag in `index.html` |
 | Characters, one power each | `src/game/characters.ts` for the numbers, `src/game/gadgets.ts` for what they do |
 | Keys and their defaults | `src/engine/keys.ts` |
@@ -44,6 +47,14 @@ The shooter's own screen decides whether a shot hit, so you never have to lead f
 A 1v1 is the same kind of room with one seat a side, set in `RULES` in `src/net/protocol.ts`. A bot holds the other seat until somebody takes it, and the score starts over whenever that happens.
 
 `/live/status` lists how many people are in open games on each map, and which maps have somebody waiting for a 1v1.
+
+## How accounts work
+
+An account is a name and one or more passkeys, with no email or password. It lives in SQLite at `data/accounts.db`, beside the built site rather than in it, so a deploy never touches it. `deploy/deploy.sh` saves a copy as `accounts.db.bak` before it restarts the server.
+
+Each browser keeps its own tally and never rewrites it. What it gains goes up in batches, and the account adds each batch once, so a lost reply or a second tab can't count a kill twice. Signing in on a browser with stats the account hasn't seen asks before adding them. Settings are simpler: the last ones saved anywhere win, and signing in where they differ asks which to keep.
+
+A passkey belongs to the host it was made on, so one made on localhost won't open an account on guns.bryanhu.com.
 
 ## After changing a map
 

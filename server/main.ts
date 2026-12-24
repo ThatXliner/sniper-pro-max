@@ -1,4 +1,4 @@
-/** Serves the built game and runs its live matches. `bun server/main.ts [--port 8101] [--root dist]` */
+/** Serves the built game and runs its live matches. `bun server/main.ts [--port 8101] [--root dist] [--db data/accounts.db]` */
 import { statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import * as THREE from "three";
@@ -7,6 +7,7 @@ import { Collision } from "../src/engine/world";
 import { Nav } from "../src/game/nav";
 import { TICKS, cleanCode, cleanName, isDifficulty, isKind, readUp, type Down, type Kind } from "../src/net/protocol";
 import { MAPS, buildKit } from "../src/world/build";
+import { openAccounts } from "./accounts";
 import { Room, type Ground, type Guest } from "./room";
 
 const arg = (name: string, or: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1]! : or; };
@@ -16,7 +17,8 @@ const ROOMS: Record<Kind, number> = { live: 8, duel: 16 }, SOCKETS = 80, TALK = 
 
 const soldier = (await new GLTFLoader().parseAsync(await Bun.file(join(root, "models/soldier.glb")).arrayBuffer(), "")).scene;
 const grounds = new Map<string, Ground>(MAPS.map((def) => { const collision = new Collision(buildKit(def).soup); return [def.id, { def, collision, nav: new Nav(collision, new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max)), soldier }]; }));
-const rooms = new Map<string, Room>();
+const rooms = new Map<string, Room>(), accounts = openAccounts(arg("db", join(root, "../data/accounts.db")));
+accounts.tidy(); setInterval(() => accounts.tidy(), 86_400_000);
 
 /** Open games spill into another when one fills up. A private one is either there for you or full. */
 function seat(kind: Kind, map: string, code: string, bots: string | null): Room | null {
@@ -51,7 +53,7 @@ function file(req: Request, path: string): Response {
 }
 
 const server = Bun.serve<Talk>({
-  port, hostname,
+  port, hostname, maxRequestBodySize: 1 << 16,
   fetch(req, srv) {
     const url = new URL(req.url), q = url.searchParams;
     if (url.pathname === "/live/status") { const out: Record<string, number> = Object.fromEntries(MAPS.map((m) => [m.id, 0])), waiting: string[] = []; for (const r of rooms.values()) if (r.key.includes(":open:")) { if (r.kind === "live") out[r.ground.def.id]! += r.people.length; else if (!r.full) waiting.push(r.ground.def.id); } return Response.json({ ...out, waiting }, { headers: { "Cache-Control": "no-store" } }); }
@@ -61,6 +63,8 @@ const server = Bun.serve<Talk>({
       const kind = q.get("kind"), data: Talk = { kind: isKind(kind) ? kind : "live", map: q.get("map") ?? "", code: cleanCode(q.get("room")) || "open", name: cleanName(q.get("name")), bots: q.get("bots"), room: null, guest: null, said: 0, since: 0 };
       return srv.upgrade(req, { data }) ? undefined : new Response("Expected a WebSocket", { status: 426 });
     }
+    // everyone arrives through the tunnel, which says where from
+    const api = accounts.handle(req, req.headers.get("cf-connecting-ip") ?? srv.requestIP(req)?.address ?? ""); if (api) return api;
     return req.method === "GET" || req.method === "HEAD" ? file(req, url.pathname) : new Response("No", { status: 405 });
   },
   websocket: {

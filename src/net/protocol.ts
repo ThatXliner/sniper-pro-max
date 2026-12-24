@@ -1,5 +1,6 @@
 import { KNIVES, LEVELS, NADES, PAINTS, PARTS, PISTOL, RIFLES, weaponOf, type Difficulty, type Fitted, type Held, type NadeId } from "../game/config";
 import type { Zone } from "../game/rig";
+import type { Totals } from "../game/totals";
 
 /** Seats on each side, and the score that wins. Bots keep whatever people don't fill. */
 export const RULES = { live: { seats: 8, goal: 75 }, duel: { seats: 1, goal: 10 } }, SEATS = RULES.live.seats, GOAL = RULES.live.goal;
@@ -59,6 +60,10 @@ export type Up =
 export const MOST: Record<string, number> = Object.fromEntries([...[...RIFLES, PISTOL].map((r) => [r.name, r.damage.head]), ...KNIVES.map((k) => [k.name, k.back]), ...Object.values(NADES).map((n) => [n.name, n.damage])]);
 
 export const cleanName = (s: unknown) => (typeof s === "string" ? s : "").replace(/[^\p{L}\p{N} _.\-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 16);
+/** An account's name, or null if it won't do. Two that differ only in capitals are the same. */
+export const cleanUser = (s: unknown) => (typeof s === "string" && /^[A-Za-z0-9_-]{3,16}$/.test(s) ? s : null);
+/** What an account holds. `prefs` is as some browser sent it, so read it with `readPrefs`. */
+export interface Mine { user: { name: string; passkeys: number }; totals: Totals; prefs: unknown }
 export const cleanCode = (s: unknown) => (typeof s === "string" ? s : "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
 export const isKind = (s: unknown): s is Kind => typeof s === "string" && Object.hasOwn(RULES, s);
 export const isDifficulty = (s: unknown): s is Difficulty => LEVELS.includes(s as Difficulty);

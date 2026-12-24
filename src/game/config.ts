@@ -159,18 +159,38 @@ const KEY = "sniper-pro-max";
 /** What the rifles were called before they were modelled on real ones, so saved picks and tuning carry over. */
 const RENAMED: Record<string, string> = { longhaul: "intervention", skipjack: "scout", redwood: "mosin", metronome: "dragunov", doorstop: "barrett" };
 const fuss = (l: Loadout) => Object.keys(l.parts).length + +(l.knife !== "kabar") + +(l.nade !== "frag");
-export function loadSettings(): Settings {
-  try {
-    // before loadouts there was one saved rifle; it becomes the pick
-    const { rifle, known: _, ...saved } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Settings> & { rifle?: string; known?: unknown }, s: Settings = { ...DEFAULTS, ...saved }, now = (id: string) => RENAMED[id] ?? id;
-    if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty;
-    // a loadout's gun could once be swapped, leaving two of one gun and none of another; the one in use wins, then the one with the most done to it
-    const held = s.loadouts[s.pick], rank = (l: Loadout) => (l === held ? 99 : fuss(l));
-    s.pick = Math.max(0, RIFLES.findIndex((r) => r.id === (held?.rifle ?? now(rifle ?? "")))); s.loadouts = RIFLES.map((r) => s.loadouts.filter((l) => l.rifle === r.id).sort((a, b) => rank(b) - rank(a))[0] ?? plain(r.id));
-    return { ...s, tunes: Object.fromEntries(Object.entries(s.tunes).map(([id, t]) => [now(id), t])) };
-  } catch { return { ...DEFAULTS, loadouts: RIFLES.map((r) => plain(r.id)) }; }
+/** Fills in what's missing and brings old names up to date. */
+function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown }): Settings {
+  // before loadouts there was one saved rifle; it becomes the pick
+  const { rifle, known: _, ...saved } = raw, s: Settings = { ...structuredClone(DEFAULTS), ...saved }, now = (id: string) => RENAMED[id] ?? id;
+  if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty;
+  // a loadout's gun could once be swapped, leaving two of one gun and none of another; the one in use wins, then the one with the most done to it
+  const held = s.loadouts[s.pick], rank = (l: Loadout) => (l === held ? 99 : fuss(l));
+  s.pick = Math.max(0, RIFLES.findIndex((r) => r.id === (held?.rifle ?? now(rifle ?? "")))); s.loadouts = RIFLES.map((r) => s.loadouts.filter((l) => l.rifle === r.id).sort((a, b) => rank(b) - rank(a))[0] ?? plain(r.id));
+  return { ...s, tunes: Object.fromEntries(Object.entries(s.tunes).map(([id, t]) => [now(id), t])) };
 }
-export const saveSettings = (s: Settings) => localStorage.setItem(KEY, JSON.stringify(s));
+export function loadSettings(): Settings {
+  try { return tidy(JSON.parse(localStorage.getItem(KEY) ?? "{}")); } catch { return { ...DEFAULTS, loadouts: RIFLES.map((r) => plain(r.id)) }; }
+}
+/** Things to do whenever settings are saved. */
+export const onSettings = new Set<() => void>();
+export const saveSettings = (s: Settings) => { localStorage.setItem(KEY, JSON.stringify(s)); for (const f of onSettings) f(); };
+
+/** The settings that belong to you and not to the computer, so an account carries them. Picture quality and volume stay behind. */
+const YOURS = ["loadouts", "pick", "tunes", "paints", "stamina", "tool", "legs", "difficulty", "name", "sens", "scopeSens", "view", "keys", "toggleAds", "invertY", "markers", "dot", "shake"] as const;
+export type Prefs = Pick<Settings, (typeof YOURS)[number]>;
+export const prefsOf = (s: Settings): Prefs => structuredClone(Object.fromEntries(YOURS.map((k) => [k, s[k]]))) as Prefs;
+export const stockPrefs = () => prefsOf(tidy({}));
+/** A setup somebody's browser sent, keeping what is the right kind of thing. */
+export function readPrefs(raw: unknown): Prefs {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>, kind = (v: unknown) => (Array.isArray(v) ? "array" : v === null ? "null" : typeof v);
+  try { return prefsOf(tidy(Object.fromEntries(YOURS.filter((k) => kind(o[k]) === kind(DEFAULTS[k])).map((k) => [k, o[k]])))); } catch { return stockPrefs(); }
+}
+/** What sets two setups apart, in a player's words. Which gun was last out and how good the bots are don't count. */
+export function apart(a: Prefs, b: Prefs): string[] {
+  const parts: [string, (keyof Prefs)[]][] = [["loadouts", ["loadouts", "tunes", "paints"]], ["character", ["tool", "legs"]], ["keys", ["keys"]], ["sensitivity", ["sens", "scopeSens"]], ["name", ["name"]], ["other settings", ["stamina", "view", "toggleAds", "invertY", "markers", "dot", "shake"]]];
+  return parts.filter(([, ks]) => ks.some((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))).map(([what]) => what);
+}
 /** The most drop you can give a gun that has none, for its speed: twice what the Scout has. */
 const SAG = (2 * 60) / 520 ** 2;
 /** A flat gun's slider starts at stock, because there's nothing to take away. */
