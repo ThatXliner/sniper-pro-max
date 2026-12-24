@@ -208,6 +208,12 @@ if not ONLY or "amb_freighter".startswith(ONLY):
 # this track has flat, dense drums, so the soft limiter takes 4 dB off; the finished file measures -20
 raw("music_freighter", fade(load(SRC + "music/Rising Tide.mp3"), .02, 2), -16.2, 96) if not ONLY or "music_freighter".startswith(ONLY) else meta.update(music_freighter="kept")
 meta.setdefault("amb_freighter", "kept")
+# open desert: wind over a crest, slow and hollow, with sand hissing along the ground when it gusts
+if not ONLY or "amb_dunes".startswith(ONLY):
+    n = 31 * SR; T = np.arange(n) / SR; r = np.random.default_rng(33); gust = (.45 + .3 * np.sin(2 * np.pi * T / 15.5 + 1) + .25 * np.sin(2 * np.pi * T / 6.2 + 4))[:, None]
+    hiss = flt(r.normal(size=(n, 2)), 2600, 9000) * gust ** 3 * (.7 + .3 * np.sin(2 * np.pi * 2.3 * T + 2 * np.sin(T)))[:, None]; howl = sum(flt(r.normal(size=(n, 2)), f * .97, f * 1.03) * (np.clip(np.sin(2 * np.pi * T / p + q), 0, 1) ** 2)[:, None] for f, p, q in ((310, 15.5, .6), (415, 10.33, 2.5), (520, 31, 4)))
+    raw("amb_dunes", rms(bed("dunes", 28, .5, 1500, 4, 34), -27) + loop(rms(hiss, -42) + rms(howl, -41), 28), -30, 80)
+raw("music_dunes", fade(load(SRC + "music/Finding the Balance.mp3"), .02, 2), -20, 96); meta.setdefault("amb_dunes", "kept")
 # stepping through the dark: a breath drawn in backwards over a sinking tone, cut off right as you leave
 V = T2(.46); draw = (V / .46)[:, None] ** 2.2 * np.interp(V, [0, .43, .46], [1, 1, 0])[:, None]
 out("veil", wet(mix(.7, (flt(pk(rng.normal(size=(len(V), 2))), 220, 2400) * draw, 0, .5), (np.sin(2 * np.pi * np.cumsum(150 - 95 * V / .46) / SR)[:, None].repeat(2, 1) * draw, 0, .8), (mix(.46, (pk(pitch(sw(2), .5)), 0, 1))[::-1] * draw, 0, .5), (mix(.46, (bell(1174.7, .4, .12), 0, 1))[::-1] * draw, 0, .12)), room, .3), -18, o=.12)

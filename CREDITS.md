@@ -9,6 +9,7 @@ Kevin MacLeod (https://incompetech.com), [CC BY 4.0](https://creativecommons.org
 - "Beauty Flow": White Noon
 - "Bossa Antigua": Blue Hour
 - "Rising Tide": Dirty Weather
+- "Finding the Balance": Empty Quarter
 
 ## Sound
 
