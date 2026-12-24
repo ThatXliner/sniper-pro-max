@@ -1,12 +1,12 @@
 """Builds the rifles, knives, grenades, rifle parts, first-person gloves and the rigged soldier.
 Run: Blender --background --python tools/blender/models.py [-- awp barrett ...]
 Blender axes: barrel/facing +Y, up +Z, right +X. glTF export turns that into -Z forward, +Y up."""
-import bpy, bmesh, math, os, sys
-from mathutils import Vector, Matrix, Quaternion, geometry
+import bpy, bmesh, json, math, os, subprocess, sys
+from mathutils import Vector, Matrix, Quaternion, geometry, kdtree
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "public", "models")
 MATS = {"paint": (.25, .27, .24), "black": (.02, .02, .022), "steel": (.18, .18, .19), "nickel": (.55, .56, .58), "wood": (.3, .13, .06), "rubber": (.012, .012, .012), "glass": (.02, .03, .05), "lens": (.1, .2, .25), "accent": (.8, .3, .05), "brass": (.6, .4, .1), "hull": (.5, .03, .02), "blued": (.03, .035, .05), "leather": (.2, .07, .025), "copper": (.6, .2, .07), "paper": (.7, .62, .45), "primer": (.16, .05, .32), "spud": (.42, .27, .12), "striped": (.85, .82, .74), "bottle": (.02, .2, .06), "smoky": (.05, .055, .065), "ball_a": (.9, .06, .25), "ball_b": (.95, .5, .03), "ball_c": (.04, .45, .9),
-        "cloth": (.2, .2, .2), "vest": (.08, .08, .08), "visor": (1, .1, .2), "glove": (.05, .05, .05), "sleeve": (.12, .13, .1), "skin": (.4, .25, .18), "boot": (.04, .03, .03), "helmet": (.1, .1, .1)}
+        "cloth": (.2, .2, .2), "vest": (.08, .08, .08), "visor": (1, .1, .2), "glove": (.05, .05, .05), "hide": (.09, .085, .08), "sleeve": (.12, .13, .1), "skin": (.4, .25, .18), "boot": (.04, .03, .03), "helmet": (.1, .1, .1)}
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -693,22 +693,71 @@ def poly_line(pts, r):
     return [(pts[i], pts[i + 1], r[i], r[i + 1]) for i in range(len(pts) - 1)]
 
 def hands():
-    reset(); F = .0098
-    R = [((.03, -.082, -.012), (.036, -.01, .004), .024, .019), ((.026, -.075, -.022), (.036, -.005, -.026), .021, .018), ((.02, -.07, .004), (.0, -.045, .022), .019, .014)]
-    for z, k in ((.0, 1.02), (-.022, 1), (-.0425, .9)): R += poly_line([(.04, .0, z), (.034, .034, z - .001), (.008, .05, z - .002), (-.022, .042, z - .002), (-.031, .018, z)], [F * 1.12 * k, F * 1.05 * k, F * k, F * .95 * k, F * .86 * k])
-    R += poly_line([(.037, -.005, .02), (.034, .035, .026), (.024, .064, .022), (.011, .08, .014)], [F * 1.12, F * 1.03, F * .97, F * .86])
-    R += poly_line([(.008, -.05, .02), (-.02, -.038, .028), (-.031, -.008, .027), (-.029, .02, .022)], [F * 1.45, F * 1.25, F * 1.1, F * .92])
-    a = blob(R, "glove", .0022, 4, 5200, "handR")
-    pads = [box((.052, .002 - .0, z), (.006, .02, .015), "rubber", .002) for z in (.001, -.021, -.041)] + [box((.05, -.045, -.012), (.007, .04, .035), "rubber", .003)]
-    cuff = rod((.03, -.082, -.014), (.032, -.112, -.018), .0285, .031, "rubber", 24, .003); join([a, cuff] + pads, "handR"); origin(bpy.data.objects["handR"], (0, 0, 0)); empty("wristR", (.032, -.105, -.018))
-    P = [((-.045, -.075, -.062), (-.006, -.005, -.05), .023, .02), ((-.03, -.085, -.066), (-.004, -.035, -.05), .022, .018), ((-.04, -.045, -.05), (-.02, .025, -.048), .017, .016)]
-    for y, k in ((.036, .98), (.0135, 1.03), (-.009, 1), (-.0305, .88)): P += poly_line([(-.012, y, -.047), (.021, y + .004, -.043), (.0405, y + .006, -.018), (.036, y + .006, .008)], [F * 1.2 * k, F * 1.08 * k, F * k, F * .86 * k])
-    P += poly_line([(-.032, -.03, -.05), (-.043, .0, -.03), (-.044, .028, -.008), (-.038, .046, .006)], [F * 1.5, F * 1.3, F * 1.1, F * .92])
-    c = blob(P, "glove", .0022, 4, 5200, "handL"); cuff = rod((-.04, -.09, -.066), (-.05, -.118, -.072), .028, .031, "rubber", 24, .003); pad = [box((.036, y, -.04), (.014, .013, .006), "rubber", .002) for y in (.04, .018, -.005)]
-    join([c, cuff] + pad, "handL"); origin(bpy.data.objects["handL"], (0, 0, 0)); empty("wristL", (-.049, -.112, -.071))
+    """A pair of gloves with a bone in every finger joint, on the hand from hand.json. Fingers point along +Y, the palm faces down and is at 0.
+    A bone's own X bends it: less than nothing closes the finger, on either hand."""
+    reset(); src = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hand.json"))); at = lambda x, y, z: Vector((-(x - .005), -(z + .07), -(y - .012)))
+    J = {"arm": [at(.002, 0, .004), at(.002, 0, .074)], "palm": [at(.002, 0, .004), at(.012, -.002, -.09)]}
+    for n, pts in dict(index=((.0373, -.003, -.1146), (.045, -.0008, -.1416), (.0511, .0071, -.1671), (.0535, .012, -.19)), middle=((.0115, -.004, -.1164), (.0141, -.0015, -.1492), (.0173, .0078, -.18), (.0181, .013, -.2047)), ring=((-.0113, -.0004, -.1126), (-.0136, .0024, -.1463), (-.0129, .0132, -.1701), (-.0118, .02, -.195)), little=((-.0345, .0077, -.1033), (-.0438, .0109, -.1287), (-.0484, .0159, -.1458), (-.0518, .0205, -.167))).items():
+        # a finger starts at the knuckle, behind where the skin parts
+        p = [at(*q) for q in pts]; p[0] += (p[0] - p[1]).normalized() * .017; J[n] = p
+    J["thumb"] = [at(.024, .012, -.022), at(.0575, .018, -.063), at(.0754, .0234, -.0909), at(.0888, .0255, -.114)]
+    def glove(side):
+        k = 1 if side == "R" else -1; flip = lambda p: Vector((p.x * k, p.y, p.z)); bm = bmesh.new(); vs = [bm.verts.new(flip(Vector(p))) for p in src["v"]]
+        for f in src["f"]: bm.faces.new([vs[i] for i in (f if k > 0 else f[::-1])])
+        a = mk("hand" + side, bm, "glove"); sub = a.modifiers.new("s", "SUBSURF"); sub.levels = sub.render_levels = 1; apply(a)
+        me = a.data; me.materials.append(bpy.data.materials["hide"]); me.materials.append(bpy.data.materials["rubber"])
+        # cloth has some thickness, and nails don't show through it
+        tips = [flip(J[n][-1]) for n in ("index", "middle", "ring", "little", "thumb")]; bm = bmesh.new(); bm.from_mesh(me)
+        for _ in range(5): bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if min((v.co - t).length for t in tips) < .019], factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        bm.normal_update(); mv = {v: v.normal * (.0022 if min((v.co - t).length for t in tips) < .019 else .0016) for v in bm.verts}
+        for v, d in mv.items(): v.co += d
+        bm.to_mesh(me); bm.free()
+        arm = bpy.data.objects.new("rig" + side, bpy.data.armatures.new("rig" + side)); bpy.context.collection.objects.link(arm); bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode="EDIT"); eb = arm.data.edit_bones
+        def bone(name, h, t, up, parent):
+            b = eb.new(name + side); b.head, b.tail = flip(h), flip(t); b.align_roll(Vector((up.x * k, up.y, up.z))); b.parent = parent; return b
+        root = eb.new("root" + side); root.head, root.tail = (0, 0, 0), (0, .03, 0); root.use_deform = False; palm = bone("palm", *J["palm"], Vector((0, 0, 1)), root); bone("arm", *J["arm"], Vector((0, 0, 1)), root)
+        for n in ("index", "middle", "ring", "little", "thumb"):
+            up, last = Vector((-.62, .1, .78)) if n == "thumb" else Vector((0, 0, 1)), palm
+            for i in range(3): last = bone(n + str(i), J[n][i], J[n][i + 1], up, last)
+        bpy.ops.object.mode_set(mode="OBJECT"); bpy.ops.object.select_all(action="DESELECT"); a.select_set(True); arm.select_set(True); bpy.context.view_layer.objects.active = arm; bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+        # pads and straps are cut from the glove itself and raised, so they bend with it
+        web = flip(J["middle"][0]).y
+        def patch(want, high, mat, hard=True):
+            o = a.copy(); o.data = a.data.copy(); bpy.context.collection.objects.link(o); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if not want(f.calc_center_median(), f.normal)], context="FACES")
+            for _ in range(9 if not hard else 2): bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if v.is_boundary], factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+            bm.normal_update(); skin = [v for v in bm.verts]; r = bmesh.ops.extrude_face_region(bm, geom=bm.faces[:]); up = [v for v in r["geom"] if isinstance(v, bmesh.types.BMVert)]; base = {v: v.normal.copy() for v in up}; edge = {v for v in up if any(len(f.verts) == 4 and abs(f.normal.dot(base[v])) < .5 for f in v.link_faces)}
+            bm.normal_update()
+            for v in up: v.co += base[v] * high * (.6 if v in edge and hard else 1)
+            for v in skin: v.co -= v.normal * .0003
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); o.data.materials.clear(); o.data.materials.append(bpy.data.materials[mat])
+            for q in o.data.polygons: q.material_index = 0; q.use_smooth = True
+            return o
+        tree = kdtree.KDTree(len(me.vertices)); [tree.insert(v.co, v.index) for v in me.vertices]; tree.balance()
+        def dome(f, r):
+            """A hard cap over a knuckle, which follows the skin under it."""
+            c = flip(J[f][0]) + Vector((0, -.003, 0)); q = max((v for v in me.vertices if (v.co - c).to_2d().length < .004), key=lambda v: v.co.z); up = (q.normal + Vector((0, .12, .4))).normalized(); bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=10, radius=1)
+            m = Matrix.Translation(q.co - up * .0016) @ up.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Matrix.Diagonal((r * .92, r * 1.12, .0052, 1)); bmesh.ops.transform(bm, matrix=m, verts=bm.verts); o = mk("dome", bm, "rubber")
+            for g in a.vertex_groups: o.vertex_groups.new(name=g.name)
+            for v in o.data.vertices:
+                for g in me.vertices[tree.find(v.co)[1]].groups: o.vertex_groups[g.group].add([v.index], g.weight, "REPLACE")
+            return o
+        def along(p, n, i, lo, hi):
+            s, e = flip(J[n][i]), flip(J[n][i + 1]); d = e - s; u = (p - s).dot(d) / d.length_squared; return lo < u < hi and ((p - s) - d * u).length < .013
+        four = ("index", "middle", "ring", "little"); extra = [
+            *(dome(f, r) for f, r in zip(four, (.0098, .0104, .0098, .0086))),
+            patch(lambda p, n: n.z > .3 and any(along(p, f, 0, .42, .84) for f in four), .0018, "rubber"), patch(lambda p, n: n.z > .3 and any(along(p, f, 1, .24, .84) for f in four), .0014, "rubber"),
+            patch(lambda p, n: n.z < -.25 and -.05 < p.y < web - .012, .0007, "hide", hard=False), patch(lambda p, n: any(along(p, f, i, lo, hi) for f in four for i, lo, hi in ((1, .15, .85), (2, .2, 1.3))) and n.z < -.35, .0005, "hide", hard=False),
+            patch(lambda p, n: -.112 < p.y < -.083, .0026, "rubber"), patch(lambda p, n: -.106 < p.y < -.089 and n.z > .1, .0042, "hide")]
+        for o in extra: o.select_set(True)
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in extra + [a]: o.select_set(True)
+        bpy.context.view_layer.objects.active = a; bpy.ops.object.join(); a.name = a.data.name = "hand" + side; bpy.ops.object.vertex_group_limit_total(limit=4)
+    glove("R"); glove("L")
     # sleeve runs from the wrist at the origin back along -Y
-    s = blob([((0, .012, 0), (0, -.09, 0), .034, .04), ((0, -.09, 0), (0, -.36, .0), .041, .056)] + [((math.cos(i * 2.4) * .006, -.03 - i * .035, math.sin(i * 2.4) * .006), (math.cos(i * 2.4 + 2) * .008, -.05 - i * .035, math.sin(i * 2.4 + 2) * .008), .038 + i * .0021, .037 + i * .002) for i in range(9)], "sleeve", .0045, 2, 3200, "sleeve")
-    export("hands.glb")
+    blob([((0, .012, 0), (0, -.09, 0), .034, .04), ((0, -.09, 0), (0, -.36, .0), .041, .056)] + [((math.cos(i * 2.4) * .006, -.03 - i * .035, math.sin(i * 2.4) * .006), (math.cos(i * 2.4 + 2) * .008, -.05 - i * .035, math.sin(i * 2.4 + 2) * .008), .038 + i * .0021, .037 + i * .002) for i in range(9)], "sleeve", .0045, 2, 3200, "sleeve")
+    bpy.ops.object.select_all(action="SELECT"); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "hands.glb"), export_format="GLB", export_yup=True, export_texcoords=False, export_animations=False, export_skins=True, export_all_influences=False)
+    # normals and bone weights don't need whole floats. Positions do, or the leather's grain would change size
+    path = os.path.join(OUT, "hands.glb"); subprocess.run([os.path.join(os.path.dirname(__file__), "../../node_modules/.bin/gltf-transform"), "quantize", path, path, "--pattern", "{NORMAL,WEIGHTS_0}"], check=True)
 
 def soldier():
     reset()

@@ -35,7 +35,10 @@ Sandbox is the mode for practising. You're alone on any map with no clock and no
 | Maps | `src/world/maps/`, then list the map in `src/world/build.ts` |
 | Materials | `src/world/surfaces.ts` |
 | How bodies run, jump and slide, as others see them | `src/game/gait.ts` for legs, `src/game/handling.ts` for hands working a gun, and `src/game/rig.ts` for the rest. `bun tools/strides.ts` prints how far feet slip, how much heads bob and what a pose costs. `PORT=5173 bun tools/moves.ts out run,sprint` films the moves in `tools/scenes.ts` while `bunx vite` runs. `bun tools/motion.ts` rebuilds the recorded strides |
-| Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures |
+| How your gun sits, sways, runs and kicks | `src/game/viewmodel.ts`, on the curves and springs in `src/game/ease.ts`. `bun tools/hands.ts` films any gun doing anything, in the real game, as a video and a strip of stills |
+| What your hands do in a reload, a bolt pull or a draw | `src/game/acts.ts`. The muzzleloader's drill is in `src/game/drill.ts` |
+| Where each hand holds each gun | `src/game/hands.ts`, which closes the fingers until they touch |
+| Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures. The bare hand it puts a glove on comes from `tools/blender/hand.py` |
 | Front page | `src/ui/menu.ts`, with the map posters and the row of guns in `src/ui/lobby.ts`. The same row comes up in a match from `src/ui/hud.ts`. `bun tools/posters.ts` retakes the posters |
 | Loadout screen | `src/ui/loadout.ts`, with the damage graph in `src/ui/damage.ts` and the recoil sketch in `src/ui/recoil.ts` |
 | The gun in pictures on the paused screen | `src/ui/glance.ts` |

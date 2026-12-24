@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from "bun:test";
+import { afterAll, beforeEach, expect, mock, test } from "bun:test";
 import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import type { Pipeline } from "../src/engine/pipeline";
@@ -7,7 +7,8 @@ import { CHARACTERS, characterOf } from "../src/game/characters";
 import type { Tool } from "../src/game/config";
 import { Player } from "../src/game/player";
 import { Kit } from "../src/world/kit";
-mock.module("../src/game/models", () => ({ loadGear: async () => ({ nade: () => new THREE.Object3D() }) }));
+const models = { ...(await import("../src/game/models")) }; mock.module("../src/game/models", () => ({ loadGear: async () => ({ nade: () => new THREE.Object3D() }) }));
+afterAll(() => { mock.module("../src/game/models", () => models); }); // it would stay for every test after these
 const { Gadgets } = await import("../src/game/gadgets");
 
 const k = new Kit(); k.slab("cobble", -60, 60, -1, 0, -60, 60); const world = new Collision(k.soup), hand = new THREE.Vector3();
