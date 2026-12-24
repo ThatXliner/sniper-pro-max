@@ -206,11 +206,22 @@ export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: st
   promax: { name: "Sweaty Pro Max", react: 0.18, aim: 1.25, settle: 0.4, bullet: 240, damage: 19, assist: 0, peek: 0.65, enemies: 9, camp: 2, push: 4, rally: 2, frag: 90, wits: 1, fight: 1, craft: { quickest: 0.18, gap: 6, cook: 1.3, bait: 0.6, punish: 0.95, trade: 1, leap: 0.4, pairs: true }, blurb: "No showers. One group chat. It's about you." },
 };
 export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
-export type Mode = "skirmish" | "endless" | "live" | "duel";
+/** In the order the menu shows them. */
+export const MODES = ["skirmish", "endless", "sandbox", "live", "duel"] as const;
+export type Mode = (typeof MODES)[number];
+/** No clock and nobody wins. You stop when you've had enough. */
+export const untimed = (m: Mode) => m === "endless" || m === "sandbox";
 /** Played on the server, with other people. */
 export const online = (m: Mode): m is "live" | "duel" => m === "live" || m === "duel";
 /** How far a lined-up shot may miss by and still count, in metres at about 30 m. Never any against other people, whatever level their bots are. */
 export const forgiven = (m: Mode, d: Difficulty) => (online(m) ? 0 : DIFFICULTY[d].assist);
+
+/** The most bots a sandbox holds, as many as there are bodies for on their side. */
+export const FIELD = 9;
+/** How a sandbox is set up. It has its own bots, so a lazy afternoon in here leaves your matches as hard as they were. */
+export interface SandboxSetup { bots: number; level: Difficulty; /** you can't die */ safe: boolean; ammo: boolean; stamina: boolean; /** no wait for your power or grenades */ power: boolean; /** your speed on screen */ speed: boolean }
+/** How good the bots are in the mode you've picked. */
+export const levelOf = (s: Pick<Settings, "mode" | "difficulty" | "sandbox">) => (s.mode === "sandbox" ? s.sandbox.level : s.difficulty);
 
 /** A gun and everything you carry with it. There is exactly one for each gun. */
 export interface Loadout { rifle: string; parts: Fitted; knife: string; nade: Exclude<NadeId, "smoke"> }
@@ -219,13 +230,13 @@ export const rifleOf = (l: Loadout) => GUNS.find((r) => r.id === l.rifle) ?? RIF
 
 export interface Settings {
   /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the sidearm in slot 2, whichever rifle is in slot 1 */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean;
-  tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; map: string; /** what other people call you */ name: string; /** a live game anyone can join, or one with a link */ room: "open" | "friends"; code: string;
+  tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; sandbox: SandboxSetup; map: string; /** what other people call you */ name: string; /** a live game anyone can join, or one with a link */ room: "open" | "friends"; code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; volume: number; music: number; quality: "high" | "medium" | "low";
   /** only the actions this player changed */ keys: Partial<Keys>;
   toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number;
 }
 const DEFAULTS: Settings = {
-  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", map: "souk", name: "", room: "open", code: "",
+  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, map: "souk", name: "", room: "open", code: "",
   sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, quality: "high", keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, shake: 1,
 };
 /** Radians turned per mouse count at sensitivity 1. */
@@ -240,7 +251,8 @@ const fuss = (l: Loadout) => Object.keys(l.parts).length + +(l.knife !== "kabar"
 function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown }): Settings {
   // before loadouts there was one saved rifle; it becomes the pick
   const { rifle, known: _, ...saved } = raw, s: Settings = { ...structuredClone(DEFAULTS), ...saved }, now = (id: string) => RENAMED[id] ?? id;
-  if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty;
+  if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty; if (!MODES.includes(s.mode)) s.mode = DEFAULTS.mode;
+  const box: SandboxSetup = { ...DEFAULTS.sandbox, ...saved.sandbox }; s.sandbox = { ...box, bots: Math.min(FIELD, Math.max(0, Math.floor(box.bots) || 0)), level: LEVELS.includes(box.level) ? box.level : DEFAULTS.sandbox.level };
   // a loadout's gun could once be swapped, leaving two of one gun and none of another; the one in use wins, then the one with the most done to it
   const held = s.loadouts[s.pick], rank = (l: Loadout) => (l === held ? 99 : fuss(l));
   s.pick = Math.max(0, RIFLES.findIndex((r) => r.id === (held?.rifle ?? now(rifle ?? "")))); s.loadouts = RIFLES.map((r) => s.loadouts.filter((l) => l.rifle === r.id).sort((a, b) => rank(b) - rank(a))[0] ?? plain(r.id));
@@ -248,7 +260,7 @@ function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown }): Set
   return { ...s, tunes: Object.fromEntries(Object.entries(s.tunes).map(([id, t]) => [now(id), t])) };
 }
 export function loadSettings(): Settings {
-  try { return tidy(JSON.parse(localStorage.getItem(KEY) ?? "{}")); } catch { return { ...DEFAULTS, loadouts: RIFLES.map((r) => plain(r.id)) }; }
+  try { return tidy(JSON.parse(localStorage.getItem(KEY) ?? "{}")); } catch { return { ...structuredClone(DEFAULTS), loadouts: RIFLES.map((r) => plain(r.id)) }; }
 }
 /** Things to do whenever settings are saved. */
 export const onSettings = new Set<() => void>();
