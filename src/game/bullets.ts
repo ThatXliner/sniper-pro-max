@@ -1,11 +1,25 @@
 import * as THREE from "three";
-import type { Collision } from "../engine/world";
+import type { Collision, RayHit } from "../engine/world";
 import { surfaceOf } from "../world/surfaces";
 import type { Actor, ShotTags } from "./actor";
 import type { Fx } from "./fx";
-import { fade, type Rifle } from "./config";
+import { fade, type Flight, type Rifle } from "./config";
 
 interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; from: Actor; gun: Pick<Rifle, "damage" | "name" | "falloff">; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; mult: number; /** a person's rifle round: leaves a trail and goes through things */ rifle: boolean; /** one of many, so it leaves only a glint */ light: boolean; /** trails smoke behind its streak */ wake: boolean; /** who it can hurt here, when not everyone */ only: ((a: Actor) => boolean) | null; visual: THREE.Vector3 }
+
+/** The far side of what a round has just met, and what getting there costs it. Null when it's too deep for any gun. */
+function punch(world: Collision, wall: RayHit, d: THREE.Vector3) { const back = world.cast(wall.point.clone().addScaledVector(d, 0.02), d, 2.5); if (!back) return null; const thick = back.distance + 0.02; return { point: back.point, thick, cost: thick / surfaceOf(wall.surface).soft }; }
+/** The power a round needs to get from one point to another through whatever is between them, along the arc it would really fly. */
+export function needed(world: Collision, from: THREE.Vector3, to: THREE.Vector3, r: Flight): number {
+  const D = from.distanceTo(to), time = D / r.velocity, steps = r.drop ? Math.ceil(D / 8) : 1, p = from.clone(), end = new THREE.Vector3(), d = new THREE.Vector3(); let sum = 0;
+  for (let i = 1; i <= steps; i++) {
+    const k = i / steps; end.lerpVectors(from, to, k); end.y += (r.drop * time * time * k * (1 - k)) / 2;
+    let left = d.subVectors(end, p).length(); d.divideScalar(left);
+    for (let wall; left > 1e-3 && (wall = world.cast(p, d, left)); ) { const w = punch(world, wall, d); if (!w) return Infinity; sum += w.cost; p.copy(w.point).addScaledVector(d, 0.01); left -= wall.distance + w.thick + 0.01; }
+    if (left > 0) p.copy(end);
+  }
+  return sum;
+}
 
 export interface BulletHooks {
   onHit(b: { from: Actor; tags: ShotTags; gun: { name: string } }, victim: Actor, zone: "head" | "torso" | "limb", point: THREE.Vector3, killed: boolean, distance: number): void;
@@ -64,12 +78,11 @@ export class Bullets {
       const s = surfaceOf(wall.surface);
       this.fx.impact(wall.point, wall.normal, s.impact, b.rifle ? Math.min(1.7, 0.6 + b.power * 0.25) : 0.5);
       this.hooks.onImpact(wall.point, s.impact, b.from.human);
-      const inside = wall.point.clone().addScaledVector(b.d, 0.02), back = this.world.cast(inside, b.d, 2.5);
-      const thick = back ? back.distance + 0.02 : 99, cost = thick / s.soft;
-      if (!b.rifle || cost > b.power || !back) { b.p.copy(wall.point); alive = false; break; }
-      b.power -= cost; b.tags = { ...b.tags, walls: b.tags.walls + 1 };
+      const back = b.rifle ? punch(this.world, wall, b.d) : null;
+      if (!back || back.cost > b.power) { b.p.copy(wall.point); alive = false; break; }
+      b.power -= back.cost; b.tags = { ...b.tags, walls: b.tags.walls + 1 };
       this.fx.impact(back.point, b.d, s.impact, 1);
-      b.p.copy(back.point).addScaledVector(b.d, 0.01); left -= reach + thick; b.travelled += reach + thick;
+      b.p.copy(back.point).addScaledVector(b.d, 0.01); left -= reach + back.thick; b.travelled += reach + back.thick;
     }
     if (b.light && b.rifle) { const tail = b.p.clone().addScaledVector(b.d, -Math.min(b.travelled, 7)); this.fx.trail(tail, b.p, 0xffd9a0, 0.018, 0.035, false, 3); b.visual.copy(b.p); }
     else if (b.rifle) {

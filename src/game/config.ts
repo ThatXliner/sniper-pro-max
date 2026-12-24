@@ -180,7 +180,7 @@ export function tuned(r: Rifle, tune: Partial<Tune> = {}): Rifle {
 
 /** Scopes are zeroed here: closer than this, just aim at them. */
 export const ZERO = 25;
-type Flight = Pick<Rifle, "drop" | "velocity">;
+export type Flight = Pick<Rifle, "drop" | "velocity">;
 /** Angle the barrel is tilted up so the round crosses the crosshair at ZERO. */
 export const zeroLift = (r: Flight) => (r.drop * ZERO) / (2 * r.velocity ** 2);
 /** Angle below the crosshair where the round lands at `d` metres. */

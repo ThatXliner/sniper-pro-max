@@ -15,7 +15,9 @@ const RETICLE: Record<Rifle["scope"], string> = {
 };
 
 /** `veil` marks a visor glowing through smoke; it holds the visor's half-width as a share of half the screen height. */
-export interface Marker { pos: THREE.Vector3; alpha: number; veil?: number; /** half a body's height the same way, for somebody seen through a wall */ body?: number }
+export interface Marker { pos: THREE.Vector3; alpha: number; veil?: number; /** half a body's height the same way, for somebody seen through a wall */ body?: number; /** and the radius of their head */ skull?: number; /** power it takes to reach that head */ need?: number; /** which is more than your gun has */ out?: boolean }
+/** Power as the centimetres of stone it goes through, which is how players see it. */
+const stone = (power: number) => `${Math.ceil(power * 10 - 0.01)} cm`;
 
 /** Range marks under the crosshair, placed where this round lands at each distance. Flat rifles get none. */
 function holds(r: Rifle, fov: number) {
@@ -56,13 +58,13 @@ export class Hud {
   scoreboard(on: boolean, html = "") { this.board.classList.toggle("on", on); if (on) this.set("board", this.board, html); }
   deadBy(t: string | null) { this.dead.classList.toggle("on", t !== null); if (t !== null) this.dead.innerHTML = t; }
 
-  update(s: { rifle: Rifle; ads: number; spread: number; /** null for a knife */ ammo: number | null; /** how much quicker you run with this out, as a share */ faster: number; mag: number; stamina: number; /** share of the fuse burnt, 0 when nothing is cooking */ cook: number; reloading: number; /** the full magazine is in, so the rest can be skipped */ seated: boolean; hp: number; you: number; them: number; goal: number; clock: string; tools: { key: string; name: string; n: number; max: number; fill: number; run?: number }[]; markers: Marker[]; target: string | null; cam: THREE.PerspectiveCamera; canHook: boolean; dot: boolean; chain: number }) {
+  update(s: { rifle: Rifle; ads: number; spread: number; /** null for a knife */ ammo: number | null; /** how much quicker you run with this out, as a share */ faster: number; mag: number; stamina: number; /** share of the fuse burnt, 0 when nothing is cooking */ cook: number; reloading: number; /** the full magazine is in, so the rest can be skipped */ seated: boolean; /** what your gun goes through, while sonar is showing you walls to shoot through */ through: number | null; hp: number; you: number; them: number; goal: number; clock: string; tools: { key: string; name: string; n: number; max: number; fill: number; run?: number }[]; markers: Marker[]; target: string | null; cam: THREE.PerspectiveCamera; canHook: boolean; dot: boolean; chain: number }) {
     const W = innerWidth, H = innerHeight, scoped = screen.scope;
     if (this.reticle !== s.rifle.scope) { this.reticle = s.rifle.scope; this.scope.innerHTML = `<svg viewBox="-100 -100 200 200">${RETICLE[s.rifle.scope]}<g></g></svg>`; this.last.hold = ""; }
     if (scoped > 0.5) this.set("hold", this.scope.querySelector("g")!, holds(s.rifle, s.cam.fov));
     this.scope.style.opacity = String(scoped > 0.6 ? (scoped - 0.6) / 0.4 : 0); this.scope.style.transform = `translate(${screen.scopeX * H}px, ${-screen.scopeY * H}px)`;
     this.cross.style.opacity = String(Math.max(0, 1 - s.ads * 2.2)); this.cross.style.setProperty("--s", `${Math.min(46, 5 + s.spread * (H / s.cam.fov) * 0.55)}px`); this.cross.classList.toggle("hook", s.canHook); this.cross.classList.toggle("nodot", !s.dot);
-    this.set("ammo", this.ammo, `${s.ammo === null ? "" : `<b class="${s.ammo <= s.mag * 0.25 ? "low" : ""}">${s.reloading >= 0 && !s.seated ? "–" : s.ammo}</b>`}${s.faster > 0 ? `<em>${Math.round(s.faster * 100)}% faster</em>` : ""}<span>${esc(s.rifle.name)}</span>`);
+    this.set("ammo", this.ammo, `${s.ammo === null ? "" : `<b class="${s.ammo <= s.mag * 0.25 ? "low" : ""}">${s.reloading >= 0 && !s.seated ? "–" : s.ammo}</b>`}${s.faster > 0 ? `<em>${Math.round(s.faster * 100)}% faster</em>` : ""}${s.through !== null ? `<em class="through">Goes through ${stone(s.through)} of stone</em>` : ""}<span>${esc(s.rifle.name)}</span>`);
     this.stamina.style.opacity = s.stamina < 0.995 ? "1" : "0"; this.stamina.classList.toggle("low", s.stamina < 0.26); (this.stamina.firstChild as HTMLElement).style.scale = `${s.stamina} 1`;
     this.cook.style.opacity = s.cook > 0 ? "1" : "0"; this.cook.style.setProperty("--c", `${s.cook * 360}deg`); this.cook.classList.toggle("late", s.cook > 0.7); this.red.style.opacity = s.rifle.scope === "dot" && s.ads > 0.8 ? "1" : "0";
     this.ammo.style.setProperty("--r", String(Math.max(0, s.reloading)));
@@ -73,7 +75,7 @@ export class Hud {
     (this.streak.firstChild as HTMLElement).style.scale = `${s.chain} 1`; this.streak.style.opacity = s.chain > 0 ? "1" : "0";
     this.set("name", this.name, s.target ? esc(s.target) : "");
     const v = new THREE.Vector3();
-    s.markers.forEach((m, i) => { let e = this.pool[i]; if (!e) { e = el("mk"); this.pool.push(e); this.marks.append(e); } v.copy(m.pos).project(s.cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { e.style.opacity = "0"; return; } e.style.opacity = String(m.alpha); e.classList.toggle("veil", m.veil !== undefined); e.classList.toggle("body", !!m.body); if (m.body) e.style.setProperty("--w", `${Math.max(5, m.body * H)}px`); if (m.veil) e.style.setProperty("--w", `${Math.max(7, m.veil * H)}px`); e.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px)`; });
+    s.markers.forEach((m, i) => { let e = this.pool[i]; if (!e) { e = el("mk"); this.pool.push(e); this.marks.append(e); } v.copy(m.pos).project(s.cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { e.style.opacity = "0"; return; } e.style.opacity = String(m.alpha); e.classList.toggle("veil", m.veil !== undefined); e.classList.toggle("body", !!m.body); if (m.body) e.style.setProperty("--w", `${Math.max(4, m.body * H / 2)}px`); e.classList.toggle("skull", !!m.skull); e.classList.toggle("out", !!m.out); e.dataset.need = m.need ? (m.need === Infinity ? "Too thick" : stone(m.need)) : ""; if (m.skull) e.style.setProperty("--w", `${Math.max(4, m.skull * H / 2)}px`); if (m.veil) e.style.setProperty("--w", `${Math.max(7, m.veil * H)}px`); e.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px)`; });
     for (let i = s.markers.length; i < this.pool.length; i++) this.pool[i]!.style.opacity = "0";
   }
 }
