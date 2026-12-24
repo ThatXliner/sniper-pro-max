@@ -2,7 +2,7 @@ import { at as file } from "../engine/files";
 import { SLOTS, slotFor } from "../engine/own";
 import { ACTIONS, bind, gunOn, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
-import { DIFFICULTY, LEVELS, online, SENS, TURN, saveSettings, weaponOf, type Settings } from "../game/config";
+import { DIFFICULTY, LEVELS, levelOf, online, SENS, TURN, saveSettings, weaponOf, type Settings } from "../game/config";
 import type { Account } from "../net/account";
 import type { Game, Phase, Result } from "../game/game";
 import { takeFirst } from "../game/outfit";
@@ -17,6 +17,7 @@ import { gear, glance } from "./glance";
 import { LoadoutScreen } from "./loadout";
 import { posters, rack } from "./lobby";
 import { record, tally } from "./record";
+import { crowd, panel } from "./sandbox";
 
 type Opt<T> = { v: T; label: string; note: string };
 
@@ -126,14 +127,16 @@ export class Menu {
     d.append(h("p", "", live ? `You'll come back with <b>${name}</b>.` : `Waiting for your next spawn: <b>${name}</b>.`)); if (!live) d.append(button("solid", "Respawn with it", () => void this.play(true))); return d;
   }
   private setup() {
-    const s = this.s, k = h("section", "setup"), opts = h("div", "more"), paused = this.phase === "paused";
-    if (paused) k.append(this.halt()); else if (this.phase === "over" && this.result) k.append(this.report(this.result));
+    const s = this.s, k = h("section", "setup"), opts = h("div", "more"), paused = this.phase === "paused", box = paused ? this.game.sandbox : null, sandbox = s.mode === "sandbox";
+    if (box) k.append(h("h1", "", "Paused")); else if (paused) k.append(this.halt()); else if (this.phase === "over" && this.result) k.append(this.report(this.result));
     if (!paused) {
-      const modes = this.choice("Match", [{ v: "skirmish", label: `First to ${RULES.live.goal}`, note: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.` }, { v: "endless", label: "Endless", note: "No score limit. Stay as long as you like." }, { v: "live", label: "Live", note: `Real people, eight a side. First to ${RULES.live.goal}, or ahead after ${RULES.live.limit / 60} minutes. Bots fill the empty seats.` }, { v: "duel", label: "1v1", note: `Just you and one other. First to ${RULES.duel.goal} in ${RULES.duel.limit / 60} minutes, guns untuned.` }], s.mode, (v) => { s.mode = v; if (online(v)) void this.count(); }); modes.classList.add("modes");
+      const modes = this.choice("Match", [{ v: "skirmish", label: `First to ${RULES.live.goal}`, note: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.` }, { v: "endless", label: "Endless", note: "No score limit. Stay as long as you like." }, { v: "sandbox", label: "Sandbox", note: "Just you and the map. No clock, no score, no way to lose." }, { v: "live", label: "Live", note: `Real people, eight a side. First to ${RULES.live.goal}, or ahead after ${RULES.live.limit / 60} minutes. Bots fill the empty seats.` }, { v: "duel", label: "1v1", note: `Just you and one other. First to ${RULES.duel.goal} in ${RULES.duel.limit / 60} minutes, guns untuned.` }], s.mode, (v) => { s.mode = v; if (online(v)) void this.count(); }); modes.classList.add("modes");
       k.append(modes, posters(s.map, (v) => { s.map = v; this.save(); this.click(); this.render(); })); if (online(s.mode)) opts.append(...this.live());
     }
-    if (!(online(s.mode) && (paused || s.room === "open"))) opts.append(this.choice("Bots", LEVELS.map((d) => ({ v: d, label: DIFFICULTY[d].name, note: DIFFICULTY[d].blurb })), s.difficulty, (v) => { s.difficulty = v; }));
-    opts.append(this.choice("Legs", [{ v: "classic", label: "Classic", note: "Sprint, slide, dive, hop, climb." }, { v: "flow", label: "Flow", note: "Adds wall running, jumping off walls and a double jump." }], s.legs, (v) => { s.legs = v; })); k.append(opts); return k;
+    if (!(online(s.mode) && (paused || s.room === "open"))) opts.append(this.choice(sandbox ? "How good they are" : "Bots", LEVELS.map((d) => ({ v: d, label: DIFFICULTY[d].name, note: DIFFICULTY[d].blurb })), levelOf(s), (v) => { if (box) box.train(v); else if (sandbox) s.sandbox.level = v; else s.difficulty = v; }));
+    const legs = this.choice("Legs", [{ v: "classic", label: "Classic", note: "Sprint, slide, dive, hop, climb." }, { v: "flow", label: "Flow", note: "Adds wall running, jumping off walls and a double jump." }], s.legs, (v) => { s.legs = v; }); opts.append(legs);
+    if (sandbox) { const redo = () => { this.save(); this.click(); this.render(); }; opts.prepend(crowd(box?.count ?? s.sandbox.bots, (n) => { if (box) box.crowd(n); else s.sandbox.bots = n; redo(); }), legs); if (box) opts.append(...panel(this.game, box, redo, () => void this.play())); }
+    k.append(opts); return k;
   }
   private settings() {
     const s = this.s, g = this.game, d = h("section", "sheet", "<h2>Settings</h2>"), vol = () => g.audio.setVolume(s.volume, s.music), pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -193,15 +196,15 @@ export class Menu {
   /** The strip along the top: pages on the left, everything else on the right. */
   private bar() {
     const p = this.phase, a = this.account, bar = h("header", "bar", "<strong>Sniper Pro Max</strong>"), tabs = h("nav", "tabs"), rest = h("nav"), link = (to: HTMLElement, label: string, page: Menu["panel"], cls = "") => { const b = button(`link ${cls} ${this.panel === page ? "on" : ""}`, "", () => { this.click(); this.go(this.panel === page && to === rest ? "none" : page); }); b.textContent = label; if (this.panel === page) b.setAttribute("aria-current", "page"); to.append(b); };
-    link(tabs, p === "paused" ? "Match" : "Play", "none"); link(tabs, "Loadout", "loadout"); link(tabs, "Character", "character"); link(tabs, "Stats", "stats");
-    if (this.stale && p !== "paused") rest.append(button("link fresh", "Update ready. Reload", () => location.reload())); if (p !== "menu") rest.append(button("link", "Leave match", () => { this.click(); this.game.toMenu(); }));
+    link(tabs, p !== "paused" ? "Play" : this.game.sandbox ? "Sandbox" : "Match", "none"); link(tabs, "Loadout", "loadout"); link(tabs, "Character", "character"); link(tabs, "Stats", "stats");
+    if (this.stale && p !== "paused") rest.append(button("link fresh", "Update ready. Reload", () => location.reload())); if (p !== "menu") rest.append(button("link", this.game.sandbox ? "Leave" : "Leave match", () => { this.click(); this.game.toMenu(); }));
     if (a.known) link(rest, a.user?.name ?? "Sign in", "account", a.offer || a.setup ? "fresh" : ""); link(rest, "Controls", "controls"); link(rest, "Settings", "settings"); link(rest, "Credits", "credits"); bar.append(tabs, rest); return bar;
   }
   render() {
     const r = this.root, p = this.phase, studio = this.panel === "loadout" || this.panel === "character", scroll = (r.querySelector(".sheet") ?? r.querySelector("main"))?.scrollTop ?? 0; r.innerHTML = ""; r.classList.toggle("studio", studio); r.classList.toggle("reading", !studio && this.panel !== "none");
     const bar = this.bar(), go = button("play", p === "paused" ? "Resume" : p === "over" ? (this.game.live ? "Next round" : "Again") : "Drop in", () => void this.play()); go.title = "Space"; r.append(bar);
     if (studio) { bar.append(go); r.append(this.panel === "loadout" ? this.bench.root : this.cast.root); this.bench.measure(); return; }
-    const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "controls" ? [this.controls()] : this.panel === "credits" ? [h("section", "sheet credits", CREDITS)] : [this.setup(), this.you()]));
+    const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" || this.game.score.practice ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "controls" ? [this.controls()] : this.panel === "credits" ? [h("section", "sheet credits", CREDITS)] : [this.setup(), this.you()]));
     const foot = h("footer"); if (this.trouble) foot.append(h("p", "trouble", this.trouble)); foot.append(rack(this.s.loadouts, this.s.pick, (i) => this.pick(i)), go); r.append(main, foot, h("div", "loader", "Setting the light"));
     (r.querySelector(".sheet") ?? main).scrollTop = scroll;
   }
