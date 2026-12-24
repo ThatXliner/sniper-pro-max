@@ -241,24 +241,36 @@ out("bb_close", wet(mix(.34, (pitch(pk(sc[int(.19 * SR):]), 1.4), 0, .9), (sub(2
 for i in range(3): out(f"bb_pour{i + 1}", wet(mix(.42, (pk(rattle(70, .34, 9)), 0, .8), (flt(noise(.36, 1800, 6000), 1800) * np.sin(np.linspace(0, np.pi, int(.36 * SR)))[:, None] * .04, 0, 1)), room, .15), -25, 80, i=.02, o=.1)
 for i, (n, k, hz) in enumerate((("02", 2.3, 5300), ("05", 2.6, 6100), ("06", 2.45, 4700))): out(f"hit_bb{i + 1}", wet(mix(.3, (flt(pitch(pk(load(f"{BFH}bfh1_metal_hit_{n}.ogg"))[:int(.4 * SR)], k), 2200)[:int(.12 * SR)] * decay(int(.12 * SR), .025), 0, .5), (bell(hz, .25, .035, ((1, 1), (1.62, .5), (2.4, .25))), 0, .35), (pk(noise(.003, 2500, 14000)), 0, .3)), STREET, .06)[:int(.8 * SR)], -21, 80, o=.3)
 out("hit_bb_soft", mix(.12, (flt(pk(sand[1]), 200, 1500)[:int(.09 * SR)] * decay(int(.09 * SR), .02), 0, .9)), -31, 64)
-# the Brown Bess: the same two black powder recordings lower still, with nothing sharp on top. A smoothbore has no crack to it, only a boom that rolls away. It has to land all at once, because the pan has already kept you waiting
-head = lambda z: z[max(0, int(np.argmax(np.abs(z).max(1) > .35 * np.abs(z).max())) - 96):]; a, b = head(drive(pk(flt(pitch(x, .47), 34, 3600)), 2.6)), head(drive(pk(flt(pitch(y, .42), 28, 1100)), 2.4))
-dry = mix(2.1, (a * decay(len(a), .24), 0, 1), (b * decay(len(b), .3), .004, .8), (pk(noise(.35, 220, 2400) * decay(int(.35 * SR), .07)), 0, .75), (sub(118, 38, .7, .17), .001, 1.2)); out("shot_musket", wet(wet(drive(dry, 1.7), STREET, .4), FAR, .55)[:int(3.4 * SR)], -5, o=.7)
+# the Brown Bess, out of recordings of real ones: a shot across a field, two 1770 flintlocks close up, and one more for its weight. It has to land all at once, because the pan has already kept you waiting
+M = lambda n, a=0, d=None: load(glob.glob(f"{SRC}musket/{n}_*.mp3")[0], a, d)
+head = lambda z: z[max(0, int(np.argmax(np.abs(z).max(1) > .3 * np.abs(z).max())) - 24):]
+field, near, close, heavy = (head(pk(flt(M(n, a, d), lo))) for n, a, d, lo in ((125932, 39.6, .8, 40), (128977, .18, .9, 45), (128979, .18, 1.2, 60), (347647, .215, .8, 38)))
+boom = mix(1.6, (field * decay(len(field), .12), 0, 1), (flt(near, 90) * decay(len(near), .09), 0, .9), (flt(close, 140) * decay(len(close), .1), 0, .8), (flt(heavy, None, 1400) * decay(len(heavy), .05), 0, .5), (sub(135, 50, .5, .06), 0, .4))
+# the field answers twice, duller each time, and then it all rolls off
+roll = mix(3, (boom, 0, 1), (flt(boom, 90, 1700), .21, .13), (flt(boom, 80, 900), .47, .1)); out("shot_musket", wet(drive(roll, 1.5), STREET, .2)[:int(3.6 * SR)] + mix(3.6, (flt(fftconvolve(roll, FAR, axes=0), 70), .03, .24)), -5, o=.8)
 bf = lambda f, L=.5: pk(load(f"{BFH}bfh1_{f}.ogg"))[:int(L * SR)]; T3 = lambda L, *k: np.interp(T2(L), *k)[:, None]
-def grains(L, n, lo, hi, seed): r = np.random.default_rng(seed); x = np.zeros((int(L * SR), 2)); [x.__setitem__(slice(q, q + 40), x[q:q + 40] + r.normal(size=(40, 1)) * np.hanning(40)[:, None] * r.uniform(.2, 1) * np.array([r.uniform(.6, 1), r.uniform(.6, 1)])) for q in r.integers(0, len(x) - 40, n)]; return pk(flt(x, lo, hi))
 # a metre of closed tube answers whatever goes on inside it
-pipe = np.zeros((int(.09 * SR), 2)); pipe[[int(k * .0061 * SR) for k in range(14)]] = np.array([(-.72) ** k for k in range(14)])[:, None]; tube = lambda x: pk(flt(fftconvolve(x, pipe, axes=0), 70, 5200)); scrape = lambda L, lo, hi: pk(flt(noise(L, lo, hi) * (.55 + .45 * np.sin(2 * np.pi * 63 * T2(L)))[:, None] * np.sin(np.linspace(0, np.pi, int(L * SR)))[:, None] ** .6, lo))
-# the cock falls, steel skids down the frizzen, and the pan goes up with a hiss that the shot cuts across
-out("flint", wet(mix(.42, (pitch(pk(S(ar, 1.26, .2)), .9), 0, .7), (flt(bf("metal_hit_04", .12), 1800), .012, .45), (scrape(.05, 3000, 12000), .012, .4), (noise(.34, 900, 7500) * T3(.34, [0, .02, .1, .34], [0, 1, .5, 0]), .03, .85), (flt(noise(.3, 120, 700), 120) * T3(.3, [0, .03, .3], [0, 1, 0]), .03, .5)), room, .15), -13.5)
-out("bite", mix(.4, (pk(flt(noise(.2, 1600, 9000) * grains(.2, 420, 300, 9000, 5), 1200)), .02, .8), (flt(pitch(c1, 1.3), 900, 8000), 0, .5), (pk(flt(noise(.05, 2200, 9000), 2200)) * T3(.05, [0, .04, .05], [.1, 1, 0]), .19, .7)), -25, 64)
-out("prime", mix(.5, (grains(.4, 170, 2500, 11000, 6) * T3(.4, [0, .05, .4], [0, 1, .2]), .02, .8), (flt(c2, 900, 6000), 0, .16)), -28, 64)
-out("frizzen", wet(mix(.24, (pitch(pk(S(ar, 1.19, .1)), .95), 0, .8), (flt(bf("metal_hit_05", .16), 900) * decay(int(.16 * SR), .035), .004, .55), (bell(1870, .2, .035), .004, .15)), room, .12), -18)
-out("pour", mix(.75, (tube(grains(.6, 420, 700, 9000, 7) * T3(.6, [0, .06, .45, .6], [0, 1, .7, 0])), .02, .8), (flt(pitch(c1, .9), 700, 7000), .38, .4)), -24, 64)
-out("rod_out", wet(mix(.45, (scrape(.24, 1400, 9000), 0, .55), (rail(.24), 0, .5), (bell(1240, .4, .11, ((1, 1), (1.93, .5), (3.2, .3))) * T3(.4, [0, .2, .4], [0, 1, .6]), .04, .3), (flt(bf("metal_hit_03", .15), 1500), .22, .22)), room, .16), -19)
-for i, (L, k) in enumerate(((.2, 1), (.15, .92), (.17, .96))): out(f"rod_ram{i + 1}", wet(mix(.5, (tube(scrape(L, 500, 5000)), 0, .5), (tube(drive(sub(190 * k, 70 * k, .12, .035), 2)), L - .01, .9), (pitch(bf("wood_hit_02", .2), .8 * k), L - .01, .45), (bell(930 * k, .3, .06), L - .008, .16)), room, .14), -16)
-out("rod_home", wet(mix(.45, (scrape(.2, 1200, 8000), 0, .5), (rail(.2), 0, .5), (flt(bf("metal_hit_03", .16), 700), .2, .45), (pitch(bf("wood_hit_01", .16), 1.1), .2, .5)), room, .14), -18)
-out("cock", wet(mix(.4, (scrape(.12, 900, 4000), 0, .12), (pitch(pk(S(ar, 1.19, .1)), .72), .03, .4), (pitch(pk(S(ar, 1.26, .2)), .74), .14, 1), (sub(230, 95, .06, .02), .145, .4)), room, .14), -15.5)
+pipe = np.zeros((int(.09 * SR), 2)); pipe[[int(k * .0061 * SR) for k in range(14)]] = np.array([(-.72) ** k for k in range(14)])[:, None]; tube = lambda x: pk(flt(fftconvolve(x, pipe, axes=0), 70, 5200))
+# its lock: the real clack from just before one of those shots, over the lock of a 1777 Charleville, then a match flaring for the pan
+lock, snap, flare = pk(flt(M(128979, .012, .15), 250)), pk(flt(M(648749, .01, .11), 180)), pk(flt(M(462111, .42, .6), 300))
+out("flint", wet(mix(.66, (lock * decay(len(lock), .05), 0, .8), (snap * decay(len(snap), .035), 0, .55), (flare * T3(len(flare) / SR, [0, .03, .12, .45, .6], [.2, 1, .7, .08, 0]), .025, .6)), room, .15), -11.5, o=.15)
+# two heavy clicks, half cock and then full
+tick = [pk(flt(M(505197, a, .13), 300)) for a in (4.165, 4.325)]; steel = [pk(flt(M(648750, a, .07), 220)) * decay(int(.07 * SR), .02) for a in (.018, .068)]
+out("cock", wet(mix(.5, (pitch(tick[0], .72), 0, .6), (pitch(steel[0], .8), .004, .4), (pitch(tick[1], .62), .17, 1), (pitch(steel[1], .7), .174, .8), (sub(210, 90, .06, .02), .175, .35)), room, .16), -14)
+out("frizzen", wet(mix(.3, (pitch(steel[0], 1.12), 0, 1), (pitch(tick[1], .9), .002, .4)), room, .15), -16)
+# teeth in a paper cartridge, then powder: a pinch in the pan, the rest down the barrel
+tear, salt = pk(flt(M(804974, .2, 1), 500)), pk(flt(M(137259, 3, 5), 900)); T = lambda a, L: pk(tear[int(a * SR):int((a + L) * SR)])
+out("bite", mix(.42, (T(.1, .16) * T3(.16, [0, .02, .16], [0, 1, .3]), 0, .7), (T(.5, .17) * T3(.17, [0, .1, .16, .17], [.2, 1, .6, 0]), .15, 1)), -21, 80)
+grain = lambda a, L: pk(salt[int(a * SR):int((a + L) * SR)])
+out("prime", mix(.5, (flt(grain(.2, .42), 1100, 8500, 3) * T3(.42, [0, .05, .3, .42], [0, 1, .6, 0]), .02, .9)), -24, 80)
+out("pour", mix(.85, (tube(grain(1, .75))[:int(.75 * SR)] * T3(.75, [0, .08, .55, .75], [0, 1, .7, 0]), .02, .9), (flt(grain(1, .75), 2500) * T3(.75, [0, .08, .3, .75], [0, .5, .15, 0]), .02, .6), (pk(flt(M(406555, 0, .12), 200)) * decay(int(.12 * SR), .02), .7, .25)), -19.5, 80)
+# the ramrod: a steel rod drawn along a pipe, a bolt sliding home, and a rod struck on a tube for each time it hits the ball
+ring = [pk(flt(M(415146, a, .42), 700)) for a in (.86, 3.42, 5.3)]; slide, seat = pk(flt(M(391794, 8.85, .72), 400)), pk(flt(M(391794, 9.56, .2), 200)); knock = pk(flt(M(406555, 0, .3), 60))
+swell = lambda x, L, at=.75: pk(x[:int(L * SR)]) * T3(L, [0, L * at, L], [.12, 1, 0])
+out("rod_out", wet(mix(.6, (swell(slide, .3), 0, .55), (pitch(ring[0], .8) * T3(len(pitch(ring[0], .8)) / SR, [0, .16, .5], [.05, 1, 0]), .05, .75), (bell(1240, .4, .1, ((1, 1), (1.93, .5), (3.2, .3))), .24, .1)), room, .16), -16.5)
+for i, (L, k) in enumerate(((.2, 1), (.15, .92), (.17, .96))): out(f"rod_ram{i + 1}", wet(mix(.6, (tube(swell(slide[int(i * .1 * SR):], L, .9)), 0, .24), (flt(pitch(knock, .62 * k), 130), L - .01, 1), (tube(pitch(knock, .8 * k)), L - .01, .5), (sub(190 * k, 80 * k, .1, .022), L - .01, .4), (pitch(ring[i], 1.1 * k)[:int(.3 * SR)] * decay(int(.3 * SR), .07), L, .14)), room, .16), -13.5)
+out("rod_home", wet(mix(.6, (swell(slide, .24), 0, .38), (pitch(ring[1], .9) * decay(len(pitch(ring[1], .9)), .1), .03, .3), (pitch(seat, .75), .22, .9), (pitch(knock, .9), .22, .5)), room, .15), -15.5)
 # a metre of steel leaving sideways, and then finding something
-f = T2(.7); out("rod_fly", wet(mix(.8, (pk(pitch(sw(7), .55))[:int(.7 * SR)], 0, .5), (flt(noise(.7, 400, 4200), 400) * ((.5 + .5 * np.sin(2 * np.pi * 21 * f)) ** 2 * np.interp(f, [0, .04, .7], [0, 1, 0]))[:, None], 0, .9), (bell(620, .7, .3), 0, .12)), STREET, .2), -16, 80, o=.2)
-f = T2(1.3); out("rod_land", wet(mix(1.4, (bf("metal_hit_06", .35), 0, .7), (bf("wood_hit_03", .25), .003, .5), (bell(410, 1.3, .42) * (.6 + .4 * np.cos(2 * np.pi * 13 * f * (1 + .15 * f)))[:, None], .004, .42), (sub(180, 70, .1, .03), 0, .5)), STREET, .16), -14, 80, o=.3)
+f = T2(.7); out("rod_fly", wet(mix(.8, (pk(flt(pitch(sw(7), .55), 180))[:int(.7 * SR)], 0, .5), (flt(noise(.7, 400, 4200), 400) * ((.5 + .5 * np.sin(2 * np.pi * 21 * f)) ** 2 * np.interp(f, [0, .04, .7], [0, 1, 0]))[:, None], 0, .7), (pitch(ring[2], .7) * decay(len(pitch(ring[2], .7)), .2), 0, .3)), STREET, .2), -16, 80, o=.2)
+fall = pk(flt(M(389680, 1.4, .6), 200)); out("rod_land", wet(mix(1.4, (pitch(fall, .72), 0, .9), (pitch(knock, .6), 0, .6), (pitch(fall, .8) * decay(len(pitch(fall, .8)), .15), .42, .25)), STREET, .2), -13, 96, o=.3)
 json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]
