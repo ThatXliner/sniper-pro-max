@@ -31,6 +31,8 @@ export type Down =
   | { t: "shot"; id: number; o: V; d: V; speed: number; w: string; drop?: number; quiet?: boolean }
   /** someone switched to something else */
   | { t: "hold"; id: number; held: Held }
+  /** somebody is on their way through the dark. Where to is theirs to know until they're there */
+  | { t: "fade"; id: number }
   | { t: "hurt"; from: number; hp: number; damage: number; gun: string; head: boolean }
   | { t: "kill"; k: number; v: number; life: number; gun: string; head: boolean; p: V; n: V; kills: number; deaths: number }
   | { t: "nade"; id: number; n: number; kind: NadeId; p: V; v: V }
@@ -64,7 +66,8 @@ export type Up =
   | { t: "reload" }
   /** where something this player threw has landed */
   | { t: "splat"; w: string; p: V; n: V; on: number }
-  | { t: "hold"; held: Held };
+  | { t: "hold"; held: Held }
+  | { t: "fade" };
 
 /** The most one hit from each weapon can take, by the name it goes by in the feed. */
 export const MOST: Record<string, number> = Object.fromEntries([...[...RIFLES, ...SIDEARMS].map((r) => [r.name, r.bead?.eye ?? r.damage.head * (r.pellets?.count ?? 1)]), ...[...KNIVES, ...RIFLES.flatMap((r) => r.flint?.bayonet ?? [])].map((k) => [k.name, k.back]), [RAMROD.name, RAMROD.damage.head], ...Object.values(NADES).map((n) => [n.name, n.damage])]);
@@ -85,7 +88,7 @@ type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held">;
 const UP: Record<Up["t"], Shape> = {
   me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {},
   shot: { o: "vec", d: "vec", speed: "num", w: "str", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
-  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, decoy: { p: "vec" }, reload: {}, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" },
+  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, decoy: { p: "vec" }, reload: {}, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, fade: {},
 };
 const num = (x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < 1e5;
 const fits = { num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id) };

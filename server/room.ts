@@ -97,6 +97,7 @@ export class Room {
     else if (m.t === "reload") { if (g.alive) this.squad.reloading(g); }
     else if (m.t === "splat") this.splat(g, m);
     else if (m.t === "hold") { if (JSON.stringify(m.held) === JSON.stringify(g.held)) return; g.held = m.held; this.tell({ t: "hold", id: g.id, held: g.held }, g); }
+    else if (m.t === "fade") { if (g.alive) this.tell({ t: "fade", id: g.id }, g); }
     else if (m.t === "hit") this.hit(g, m);
     else if (m.t === "ouch") {
       const from = m.from === g.id ? g : this.squad.bots.find((b) => b.id === m.from); if (!from || !g.alive || (from !== g && from.team === g.team)) return;
