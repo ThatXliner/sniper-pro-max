@@ -25,6 +25,14 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number,
     case "paper": return std(0xc9b58c, 0.9);
     case "rubber": return std(0x101112, 0.86);
     case "glass": { const m = std(0x0a1420, 0.04, 0.2); m.emissive.set(0x0b1d33); m.emissiveIntensity = 0.5; return m; }
+    case "primer": return std(0x6a3fa0, 0.6);
+    case "spud": return std(0xb98848, 0.8, 0, grain(9, 0.35));
+    case "striped": return std(0xf4efe2, 0.85);
+    case "bottle": { const m = std(0x1f6b34, 0.08, 0.1); m.transparent = true; m.opacity = 0.72; return m; }
+    case "smoky": { const m = std(0x2a2d33, 0.12); m.transparent = true; m.opacity = 0.38; m.depthWrite = false; return m; }
+    case "ball_a": return std(0xff2f86, 0.3);
+    case "ball_b": return std(0xffb81f, 0.3);
+    case "ball_c": return std(0x23b7ff, 0.3);
     case "accent": return std(0xe0662a, 0.5);
     case "lens": { const m = std(0x9fd8e6, 0.05); m.transparent = true; m.opacity = 0.1; m.depthWrite = false; return m; }
     case "cloth": return std(paint, 0.95, 0, weave(5, 0.7));
@@ -66,6 +74,8 @@ export interface GunModel {
   toy?: Record<"lever" | "thong" | "tube" | "stream" | "port", THREE.Object3D> | null;
   /** a flintlock's cock, the frizzen it strikes, the ramrod and a paper cartridge */
   flint?: Record<"hammer" | "frizzen" | "ramrod" | "round", THREE.Object3D> & { /** where the priming goes off */ pan: THREE.Vector3; /** what you aim with */ stud: THREE.Vector3; /** the point of the bayonet */ tip: THREE.Vector3 } | null;
+  /** what a silly gun throws, a separate piece so it can leave, and a hopper's lid */
+  stuff?: { what: "potato" | "paint" | "firework"; load: THREE.Object3D; lid: THREE.Object3D | null } | null;
   mats: Mats; kind: LitKind;
   /** marker positions in gun space */
   at: { muzzle: THREE.Vector3; sight: THREE.Vector3; fore: THREE.Vector3; eject: THREE.Vector3; knob: THREE.Vector3 };
@@ -82,7 +92,8 @@ export async function loadGun(file: string, paint: number, kind: LitKind = "view
   const v = (n: string) => root.getObjectByName(n)?.position.clone() ?? new THREE.Vector3();
   const [lever, block, hammer, round, frizzen, ramrod] = ["lever", "block", "hammer", "round", "frizzen", "ramrod"].map((n) => root.getObjectByName(n)); if (round) round.visible = false;
   const [thong, tube, stream, port] = ["thong", "tube", "stream", "port"].map((n) => root.getObjectByName(n)), toy = lever && thong && tube && stream && port ? { lever, thong, tube, stream, port } : null; if (toy) toy.tube.visible = toy.stream.visible = false;
-  return { root, breech: lever && block && hammer && round ? { lever, block, hammer, round } : null, flint: frizzen && ramrod && hammer && round ? { hammer, frizzen, ramrod, round, pan: v("pan"), stud: v("stud"), tip: v("tip") } : null, toy, bolt: root.getObjectByName("bolt") ?? null, mag: root.getObjectByName("mag") ?? null, scope: root.getObjectByName("scope") ?? null, mats, kind, at: { muzzle: v("muzzle"), sight: v("sight"), fore: v("fore"), eject: v("eject"), knob: v("knob") } };
+  const [spud, pod, rocket, lid] = ["spud", "pod", "rocket", "lid"].map((n) => root.getObjectByName(n)); if (pod) pod.visible = false;
+  return { root, stuff: spud ? { what: "potato", load: spud, lid: null } : rocket ? { what: "firework", load: rocket, lid: null } : pod && lid ? { what: "paint", load: pod, lid } : null, breech: lever && block && hammer && round ? { lever, block, hammer, round } : null, flint: frizzen && ramrod && hammer && round ? { hammer, frizzen, ramrod, round, pan: v("pan"), stud: v("stud"), tip: v("tip") } : null, toy, bolt: root.getObjectByName("bolt") ?? null, mag: root.getObjectByName("mag") ?? null, scope: root.getObjectByName("scope") ?? null, mats, kind, at: { muzzle: v("muzzle"), sight: v("sight"), fore: v("fore"), eject: v("eject"), knob: v("knob") } };
 }
 
 /** Scanned guns come out of the library facing +X with their own textures; turn them to -Z and split the moving parts. */

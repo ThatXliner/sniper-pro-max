@@ -32,11 +32,13 @@ export function bind(keys: Keys, action: Action, slot: number, code: string | nu
   keys[action] = mine.slice(0, SLOTS_PER_ACTION); return lost;
 }
 
-/** The keys that pick a gun, in the order the guns are shown: the row of numbers, then the key next to 0. */
-const GUNS = "1234567890-";
-export const gunKey = (i: number) => GUNS[i] ?? "";
-/** Which gun a key picks, going by where it sits on the keyboard, or -1. */
-export const gunOn = (code: string, guns = GUNS.length) => { const i = GUNS.indexOf(code === "Minus" ? "-" : /^(?:Digit|Numpad)(\d)$/.exec(code)?.[1] ?? "none"); return i < guns ? i : -1; };
+/** The keys that pick a gun, in the order the guns are shown: the row of numbers, then the key next to 0. The silly guns all share that last one. */
+const GUNS = "1234567890-"; export const SHARED = GUNS.length - 1;
+export const gunKey = (i: number) => GUNS[Math.min(i, SHARED)] ?? "";
+/** Which of those keys this is, going by where it sits on the keyboard, or -1. */
+export const gunOn = (code: string) => GUNS.indexOf(code === "Minus" ? "-" : /^(?:Digit|Numpad)(\d)$/.exec(code)?.[1] ?? "none");
+/** Which gun a key picks when you have `now` of `guns`, or -1. The shared key moves to the next of its guns each time. */
+export const gunFor = (key: number, now: number, guns: number) => (key >= guns ? -1 : key === SHARED && now >= SHARED ? SHARED + ((now - SHARED + 1) % (guns - SHARED)) : key);
 
 const NAMES: Record<string, string> = {
   Space: "Space", ShiftLeft: "Shift", ShiftRight: "Right Shift", ControlLeft: "Ctrl", ControlRight: "Right Ctrl", AltLeft: "Alt", AltRight: "Right Alt", MetaLeft: "Cmd", MetaRight: "Right Cmd", CapsLock: "Caps", Tab: "Tab", Enter: "Enter", Backspace: "Backspace",

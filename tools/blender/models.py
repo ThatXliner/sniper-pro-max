@@ -5,7 +5,7 @@ import bpy, bmesh, math, os, sys
 from mathutils import Vector, Matrix, Quaternion
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "public", "models")
-MATS = {"paint": (.25, .27, .24), "black": (.02, .02, .022), "steel": (.18, .18, .19), "nickel": (.55, .56, .58), "wood": (.3, .13, .06), "rubber": (.012, .012, .012), "glass": (.02, .03, .05), "lens": (.1, .2, .25), "accent": (.8, .3, .05), "brass": (.6, .4, .1), "hull": (.5, .03, .02), "blued": (.03, .035, .05), "leather": (.2, .07, .025), "copper": (.6, .2, .07), "paper": (.7, .62, .45),
+MATS = {"paint": (.25, .27, .24), "black": (.02, .02, .022), "steel": (.18, .18, .19), "nickel": (.55, .56, .58), "wood": (.3, .13, .06), "rubber": (.012, .012, .012), "glass": (.02, .03, .05), "lens": (.1, .2, .25), "accent": (.8, .3, .05), "brass": (.6, .4, .1), "hull": (.5, .03, .02), "blued": (.03, .035, .05), "leather": (.2, .07, .025), "copper": (.6, .2, .07), "paper": (.7, .62, .45), "primer": (.16, .05, .32), "spud": (.42, .27, .12), "striped": (.85, .82, .74), "bottle": (.02, .2, .06), "smoky": (.05, .055, .065), "ball_a": (.9, .06, .25), "ball_b": (.95, .5, .03), "ball_c": (.04, .45, .9),
         "cloth": (.2, .2, .2), "vest": (.08, .08, .08), "visor": (1, .1, .2), "glove": (.05, .05, .05), "sleeve": (.12, .13, .1), "skin": (.4, .25, .18), "boot": (.04, .03, .03), "helmet": (.1, .1, .1)}
 
 def reset():
@@ -560,6 +560,101 @@ def musket():
     o = join([lathe([(-.0215, .0022), (-.0195, .0062), (-.016, .0088), (.02, .0088), (.0225, .0062), (.026, .0024), (.034, .0034), (.04, .0052)], 0, 0, 0, "paper", 16), lathe([(-.0055, .009), (-.0045, .009)], 0, 0, 0, "wood", 16)], "round"); o.location = (.05, .06, Z + .03)
     empty("sight", (0, -.24, Z + .032)); empty("stud", (0, .9785, Z + .0212)); empty("muzzle", (0, 1.066, Z)); empty("tip", (bx, 1.468, bz)); empty("pan", (.026, .065, Z + .012)); empty("eject", (.026, .065, Z + .012)); empty("fore", (0, .275, Z - .0385)); empty("knob", (.03, .0, Z + .04)); export("musket.glb")
 
+def lump(c, r, mat, seed=0, name="p", rough=.09):
+    """A potato: an egg nobody measured."""
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=1)
+    for v in bm.verts:
+        a, b, k = v.co.x * 2.1 + seed, v.co.y * 2.7 - seed, v.co.z * 2.3 + seed * .5; n = 1 + rough * (math.sin(a) * math.cos(b) + math.sin(b * 1.7 + k) * .6)
+        v.co = Vector((v.co.x * r[0] * n + c[0], v.co.y * r[1] * n + c[1], v.co.z * r[2] * n + c[2]))
+    return mk(name, bm, mat)
+
+def potato():
+    """A potato cannon out of the plumbing aisle: a long thin pipe, a reducer, a fat chamber with a screw cap on the back, purple primer round every joint, and a barbecue lighter to set it off. It's loaded from the front."""
+    reset(); Z = .062; b = []; pipe = lambda y0, y1, r, mat="paint": lathe([(0, r - .004), (0, r), (y1 - y0, r), (y1 - y0, r - .004), (y1 - y0 - .05, r - .004)], y0, 0, Z, mat, 40)
+    socket = lambda y0, y1, r: lathe([(0, r - .003), (.0015, r), (y1 - y0 - .0015, r), (y1 - y0, r - .003)], y0, 0, Z, "paint", 40)
+    b += [pipe(.26, .93, .0265), rod((0, .8, Z), (0, .9285, Z), .0222, .0222, "rubber", 32, 0), pipe(-.2, .16, .05), socket(.125, .185, .0555), lathe([(0, .0555), (.006, .0545), (.05, .034), (.056, .0325), (.1, .0325), (.1015, .03)], .184, 0, Z, "paint", 40), socket(-.215, -.155, .0555)]
+    # primer runs, and nobody wipes it off
+    b += [lathe([(0, r - .001), (.001, r + .0008), (w, r + .0007), (w + .001, r - .001)], y, 0, Z, "primer", 40) for y, r, w in ((.1185, .05, .0075), (.2845, .0265, .008), (-.156, .05, .0085))]
+    for y, r, n in ((.112, .0504, 3), (.292, .0268, 2), (-.146, .0504, 3)):
+        for i in range(n): a = math.radians(38 + i * 71); b.append(rod((math.cos(a) * r, y, Z + math.sin(a) * r), (math.cos(a) * r, y + (-.022 if y == .112 else .02) * (1 + i * .5), Z + math.sin(a) * r), .0016, .0009, "primer", 8, 0))
+    # what it says on the pipe
+    for i, (y, w) in enumerate(((.42, .018), (.445, .024), (.476, .012), (.502, .03), (.62, .018), (.645, .024), (.676, .012), (.702, .03))): b.append(box((-.0262, y, Z + .004), (.0012, w, .0042), "black", 0))
+    # tape where it split once, and the clamps that hold the handles on
+    b += [lathe([(0, .0272), (.0004, .0279), (.055, .0282), (.0554, .0272)], .545, 0, Z, "steel", 40)]
+    for y, r in ((-.112, .0508), (.005, .0508), (.2, .0555)): b += [lathe([(0, r), (0, r + .0014), (.011, r + .0014), (.011, r)], y, 0, Z, "steel", 40), box((r + .0035, y + .0055, Z - .012), (.008, .009, .017), "steel", .001), rod((r + .004, y + .0055, Z - .02), (r + .004, y + .0055, Z - .027), .0036, .0036, "steel", 6, .0004)]
+    b += [box((0, -.05, Z - .054), (.026, .15, .013), "leather", .003), grip(-.035, .002, .03, .112, .03, "leather"), box((0, .243, Z - .04), (.026, .06, .02), "leather", .004), plate([(.222, .015), (.264, .015), (.258, -.03), (.262, -.075), (.255, -.09), (.229, -.09), (.223, -.075), (.228, -.03)], -.014, .014, "leather", .007)]
+    # the lighter: a red button in a black barrel, and two wires to a pair of screws in the chamber
+    b += [rod((0, .003, -.012), (0, .047, -.004), .0105, .0105, "black", 20), rod((0, -.008, -.014), (0, .003, -.012), .0072, .0072, "hull", 20)]
+    for sx in (-1, 1): b += [rod((0, .045 + sx * .001, -.004), (sx * .03, .066, .004), .0017, .0017, "hull" if sx > 0 else "black", 8, 0), rod((sx * .03, .066, .004), (sx * .049, .06, .04), .0017, .0017, "hull" if sx > 0 else "black", 8, 0), rod((sx * .049, .06, .04), (sx * .0535, .055, Z), .0017, .0017, "hull" if sx > 0 else "black", 8, 0), rod((sx * .045, .055, Z), (sx * .056, .055, Z), .0042, .0042, "steel", 6, .0005)]
+    # two bent nails do for sights
+    b += [rod((0, -.09, Z + .05), (0, -.09, Z + .0905), .0016, .0016, "steel", 8, 0), ring(-.09, Z + .097, .0082, .0062, .0022, "steel", 24), rod((0, .895, Z + .026), (0, .895, Z + .097), .0016, .0012, "steel", 8, 0), lathe([(0, .0268), (0, .028), (.008, .028), (.008, .0268)], .891, 0, Z, "steel", 40)]
+    b += [lathe([(0, .02), (0, .056), (.004, .0595), (.034, .0595), (.036, .057), (.036, .046), (.06, .046), (.06, .03)], -.252, 0, Z, "paint", 40), box((0, -.257, Z), (.022, .012, .05), "paint", .003)] + [box((math.cos(i / 16 * math.tau) * .0595, -.233, Z + math.sin(i / 16 * math.tau) * .0595), (.005, .026, .005), "paint", .001) for i in range(16)]; join(b, "body")
+    # one in the end, ready to go
+    o = lump((0, 0, 0), (.0285, .046, .0275), "spud", 1.3, "spud"); o.location = (0, .938, Z)
+    empty("sight", (0, -.26, Z + .097)); empty("muzzle", (0, .935, Z)); empty("eject", (0, .935, Z)); empty("fore", (0, .243, -.012)); empty("knob", (0, -.09, 0)); export("potato.glb")
+
+def egg(c, r, mat, seg=28, name="p"):
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=seg // 2 + 2, radius=1)
+    for v in bm.verts: v.co = Vector([v.co[i] * r[i] + c[i] for i in range(3)])
+    return mk(name, bm, mat)
+
+def balls(spots, r=.0086): return [egg(p, (r, r, r), "ball_" + "abc"[i % 3], 10) for i, p in enumerate(spots)]
+
+def paintball():
+    """A rental marker: a stubby tube of a body, a long thin barrel full of holes, a see-through hopper of paintballs leaning off the right so you can aim past it, and an air tank for a stock."""
+    reset(); Z = .052; b = []; H = Vector((.071, .1, .143))
+    # two tubes one over the other in one casting, with a rail along the top
+    b += [prism([(-.0165, .014), (-.0185, .03), (-.0185, .058), (-.013, .0705), (.013, .0705), (.0185, .058), (.0185, .03), (.0165, .014)], -.085, .205, "paint", .003), lathe([(0, .012), (.003, .0145), (.02, .0145), (.022, .012)], -.107, 0, Z, "black", 28), box((0, .06, .0725), (.013, .25, .006), "black", .001)]
+    b += [box((0, -.06 + i * .0135, .0765), (.013, .0075, .004), "black", .0006) for i in range(19)] + [box((sx * .0186, .02 + i * .03, .031), (.0022, .017, .0045), "black", .0006) for sx in (-1, 1) for i in range(5)] + [plate([(-.07, .05), (.185, .05), (.18, .054), (-.066, .054)], sx * .0187 - .0005, sx * .0187 + .0005, "striped", .0002) for sx in (-1, 1)]
+    # barrel: a step down, then a spiral of vents and a fat tip
+    b += [lathe([(0, .0165), (.02, .0165), (.026, .0125), (.2, .0108), (.31, .0108), (.313, .0132), (.334, .0132), (.336, .012), (.336, .0092), (.3, .0092)], .203, 0, Z, "blued", 32)]
+    for i in range(22): a = i * .9; y = .385 + i * .0052; b.append(rod((math.cos(a) * .0098, y, Z + math.sin(a) * .0098), (math.cos(a) * .0113, y, Z + math.sin(a) * .0113), .0026, .0026, "rubber", 10, 0))
+    # grip, a guard for two fingers, two-finger trigger
+    b += [grip(-.045, .014, .028, .112, .03, "rubber"), plate([(-.03, .016), (.078, .016), (.078, -.004), (.07, -.034), (-.026, -.034), (-.034, -.02)], -.0065, .0065, "black", .0015, [[(-.022, .02), (.071, .02), (.071, -.004), (.0645, -.0285), (-.02, -.0285), (-.024, -.018)]]), plate(curve([(.028, .016), (.02, .0), (.0215, -.012), (.018, -.025), (.0215, -.026), (.0265, -.012), (.026, .0), (.036, .016)], 4), -.004, .004, "steel", .001)]
+    # foregrip
+    b += [lathe([(0, .0125), (.004, .0145), (.012, .0132), (.05, .0148), (.09, .0138), (.1, .0155), (.106, .0125)], 0, 0, 0, "rubber", 24)]; b[-1].data.transform(Matrix.Translation((0, .165, .018)) @ Matrix.Rotation(math.radians(-90), 4, "X"))
+    # air: the block under the grip, the regulator and a tank out the back
+    A = -.108; b += [box((0, -.1, A + .004), (.024, .07, .02), "black", .003)]; tank = [lathe([(0, .0125), (.022, .0125), (.024, .0155), (.04, .0155), (.042, .012), (.05, .012)], .0, 0, 0, "brass", 24), lathe([(.046, .012), (.054, .02), (.068, .034), (.084, .0405), (.1, .042), (.235, .042), (.252, .0395), (.266, .031), (.274, .016), (.276, .004)], .0, 0, 0, "hull", 36), lathe([(.125, .0421), (.125, .0424), (.165, .0424), (.165, .0421)], 0, 0, 0, "striped", 36), rod((.0, .032, .014), (.0, .032, .026), .009, .009, "steel", 20)]
+    for o in tank: o.data.transform(Matrix.Translation((0, -.13, A + .004)) @ Matrix.Rotation(math.radians(180), 4, "Z") @ Matrix.Rotation(math.radians(-5), 4, "X"))
+    b += tank + [rod((0, -.1, A + .012), (0, -.072, A + .03), .004, .004, "steel", 12)]
+    # feed neck and hopper
+    b += [rod((.012, .105, .058), (.04, .103, .084), .0135, .0135, "black", 24), rod((.038, .103, .082), (H.x, .1, .108), .0145, .0165, "black", 24), rod((.031, .1032, .0756), (.038, .1028, .0822), .0172, .0172, "steel", 24)]
+    rnd = __import__("random").Random(4); spots = []
+    while len(spots) < 74:
+        p = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, .16))); q = H + Vector((p.x * .031, p.y * .083, p.z * .041))
+        if p.length < 1 and all((q - s).length > .0128 for s in spots): spots.append(q)
+        elif rnd.random() < .0004: break
+    b += balls(spots) + [egg(H, (.0405, .0945, .05), "smoky", 36), lathe([(0, .0408), (0, .0418), (.004, .0418), (.004, .0408)], -.002, 0, 0, "black", 40)]; b[-1].data.transform(Matrix.Translation(H) @ Matrix.Scale(1.21, 4, (0, 0, 1)) @ Matrix.Translation((0, 0, 0)))
+    # what you look over: a notch at the back, a post at the front
+    S = .0925; b += [box((sx * .0062, -.052, S - .0055), (.0058, .006, .013), "black", .0006) for sx in (-1, 1)] + [box((0, -.052, S - .0125), (.0182, .007, .006), "black", .0006), box((0, .19, S - .0095), (.0034, .005, .017), "black", .0004), egg((0, .1885, S - .0015), (.0024, .0024, .0024), "accent", 10)]
+    join(b, "body")
+    o = join([rod((-.0165, .02, Z), (-.031, .02, Z), .0036, .0036, "steel", 14), rod((-.031, .02, Z), (-.036, .02, Z), .0062, .0062, "steel", 18)], "bolt")
+    o = join([egg((H.x, H.y, H.z + .0475), (.024, .05, .0085), "black", 28), box((H.x, H.y - .05, H.z + .047), (.014, .012, .004), "black", .001)], "lid"); origin(o, (H.x, H.y + .048, H.z + .044))
+    # a tube of a hundred more, held upside down over the open lid
+    P = H + Vector((0, 0, .064)); pod = [rod(P, P + Vector((0, 0, .15)), .0225, .0225, "smoky", 28), rod(P + Vector((0, 0, .148)), P + Vector((0, 0, .156)), .0238, .0238, "black", 28), rod(P + Vector((0, 0, -.001)), P + Vector((0, 0, .007)), .0238, .0238, "black", 28)] + balls([P + Vector((math.cos(i * 2.1) * .0118, math.sin(i * 2.1) * .0118, .012 + i * .0056)) for i in range(23)])
+    o = join(pod, "pod"); origin(o, P)
+    empty("sight", (0, -.2, S)); empty("muzzle", (0, .539, Z)); empty("eject", (.02, .1, Z)); empty("fore", (0, .165, -.045)); empty("knob", (-.033, .02, Z)); export("paintball.glb")
+
+def firework():
+    """A rocket on a stick in an empty wine bottle, taped to a bit of wood somebody has sawn into a pistol."""
+    reset(); Z = .066; b = []
+    b += [loft([(-.085, .012, .017, .0165), (-.05, .013, .019, .018), (.04, .012, .0165, .017), (.15, .015, .0125, .015), (.165, .016, .0105, .0135)], "wood", 28, .7), loft([(-.0, 0, .0205, .015), (.055, 0, .021, .0165), (.095, 0, .024, .0175), (.112, 0, .022, .016)], "wood", 24, .8)]; b[-1].data.transform(Matrix.Translation((0, -.05, .012)) @ Matrix.Rotation(math.radians(-107), 4, "X"))
+    # the bottle, open towards them
+    b += [lathe([(0, .02), (.001, .034), (.006, .0375), (.125, .0375), (.15, .033), (.172, .02), (.186, .0148), (.238, .0138), (.239, .0165), (.25, .0165), (.252, .0145), (.252, .0112), (.19, .0112)], -.09, 0, Z, "bottle", 40), lathe([(0, .0377), (0, .038), (.062, .038), (.062, .0377)], -.052, 0, Z, "paper", 40), lathe([(0, .0381), (0, .0383), (.006, .0383), (.006, .0381)], -.044, 0, Z, "hull", 40), lathe([(0, .0381), (0, .0383), (.004, .0383), (.004, .0381)], .0, 0, Z, "hull", 40)]
+    # tape round the lot, twice, and one wrap at the neck
+    wrap = lambda y, w, top, low, half: prism(curve([(0, top), (half * .8, top - .012), (half, top - .036), (half * .72, low + .02), (half * .5, low), (0, low - .001), (-half * .5, low), (-half * .72, low + .02), (-half, top - .036), (-half * .8, top - .012), (0, top)], 5)[:-1], y, y + w, "steel", .0006)
+    b += [wrap(-.074, .019, Z + .0392, -.007, .0392), wrap(.018, .02, Z + .0392, -.006, .0392), wrap(.112, .02, Z + .0165, .0, .0185)]
+    # a nail for a trigger, a bent bit of wire to aim through
+    b += [rod((0, .006, .0), (0, .001, -.024), .0022, .0018, "steel", 10, 0), rod((0, -.0645, Z + .038), (0, -.0645, Z + .0585), .0013, .0013, "steel", 8, 0), ring(-.0645, Z + .0635, .0062, .0045, .0018, "steel", 20)]
+    join(b, "body")
+    # rocket: paper tube in stripes, a yellow cone, a fuse, and the stick down the bottle's neck
+    y0 = .185; r = [lathe([(i * .0155, .0192), (i * .0155 + .0155, .0192)], y0, .0, Z + .0135, "hull" if i % 2 else "striped", 32) for i in range(8)]
+    r += [lathe([(0, .0245), (.002, .0245), (.052, .0012), (.054, .0002)], y0 + .124, 0, Z + .0135, "accent", 32), rod((0, y0 - .001, Z + .0135), (0, y0 + .001, Z + .0135), .0168, .0168, "black", 28), box((0, y0 - .06, Z - .0075), (.0056, .37, .0056), "leather", .0006)]
+    fuse = curve([(0, .0, .0), (.006, -.014, .004), (.016, -.02, .014), (.024, -.014, .022)], 5); r += [rod((p[0], y0 + p[1], Z + .0135 + p[2]), (q[0], y0 + q[1], Z + .0135 + q[2]), .0013, .0013, "primer", 6, 0) for p, q in zip(fuse, fuse[1:])]
+    r += [lathe([(0, .0194), (0, .0197), (.009, .0197), (.009, .0194)], y0 + .057, 0, Z + .0135, "brass", 32)]
+    o = join(r, "rocket"); origin(o, (0, y0, Z))
+    empty("sight", (0, -.0645, Z + .0635)); empty("muzzle", (0, y0 + .1, Z + .0135)); empty("eject", (0, .16, Z)); empty("fore", (-.01, -.015, -.03)); empty("knob", (0, -.09, 0)); export("firework.glb")
+
 # ---------------------------------------------------------------- bodies out of capsules, fused by voxel remesh
 def blob(parts, mat, voxel, smooth=6, tris=4000, name="blob"):
     bm = bmesh.new()
@@ -751,5 +846,5 @@ def parts():
 def gear(): reset(); knives(); grenades(); parts(); export("gear.glb")
 
 only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, sharps, musket, r870, deagle, bb, hands, soldier, gear):
+for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, sharps, musket, potato, r870, deagle, bb, paintball, firework, hands, soldier, gear):
     if not only or f.__name__ in only: f(); print("OK", f.__name__)

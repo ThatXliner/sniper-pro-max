@@ -31,7 +31,7 @@ The musket also uses recordings licensed under [CC BY 4.0](https://creativecommo
 [Poly Haven](https://polyhaven.com), CC0. The full list is in `tools/fetch-assets.ts`.
 
 ## Made for this game
-The Intervention, AWP, Scout, Dragunov, Barrett, Sharps, Brown Bess, Remington 870, Desert Eagle and BB gun, the knives, grenades and attachments, gloves and soldiers (`tools/blender/models.py`), the maps, the sawn marble (`tools/marble.ts`), and the sound mixes (`tools/audio/build.py`).
+The Intervention, AWP, Scout, Dragunov, Barrett, Sharps, Brown Bess, Remington 870, Desert Eagle, BB gun, potato cannon, paintball gun and firework, the knives, grenades and attachments, gloves and soldiers (`tools/blender/models.py`), the maps, the sawn marble (`tools/marble.ts`), the sound mixes (`tools/audio/build.py`), and every sound of the potato cannon, paintball gun and firework, synthesized from scratch (`tools/audio/silly.py`).
 
 ## Type
 Archivo by Omnibus-Type, SIL Open Font License 1.1.

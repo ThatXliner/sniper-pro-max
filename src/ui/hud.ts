@@ -17,17 +17,24 @@ const RETICLE: Record<Rifle["scope"], string> = {
   dot: "", none: "",
 };
 
+/** One big wet splat: a middle with nothing to see through it, a ragged edge, drips and drops. */
+const FACE = (() => {
+  let s = 5; const rand = () => (s = (s * 16807) % 2147483647) / 2147483647, dot = (x: number, y: number, r: number) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"/>`;
+  const edge = Array.from({ length: 46 }, (_, i) => { const a = (i / 46) * Math.PI * 2, k = 0.92 + rand() * 0.3; return dot(80 + Math.cos(a) * 66 * k, 45 + Math.sin(a) * 34 * k, 6 + rand() * 8); }), drops = Array.from({ length: 34 }, () => { const a = rand() * 6.28, k = 1.2 + rand() * 0.4; return dot(80 + Math.cos(a) * 66 * k, 45 + Math.sin(a) * 34 * k, 0.6 + rand() * 2.4); }), drips = [28, 47, 66, 91, 108, 131].map((x) => { const y = 72 + rand() * 14; return `<path d="M${x - 2.6} 50V${y}a2.6 2.6 0 0 0 5.2 0V50z"/>`; });
+  return `<svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><g fill="currentColor"><ellipse cx="80" cy="45" rx="70" ry="37"/>${edge.join("")}${drops.join("")}${drips.join("")}</g><g fill="#fff" opacity=".22">${[[52, 22, 12, 2.4], [104, 17, 7, 1.6], [33, 38, 2, 5], [118, 60, 9, 1.8]].map(([x, y, a, b]) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}"/>`).join("")}</g><radialGradient id="wet"><stop stop-opacity=".2"/><stop offset="1" stop-opacity="0"/></radialGradient><g fill="url(#wet)"><ellipse cx="72" cy="60" rx="62" ry="24"/><ellipse cx="116" cy="34" rx="32" ry="17"/><ellipse cx="38" cy="30" rx="26" ry="13"/></g></svg>`;
+})();
+
 /** `veil` marks a visor glowing through smoke; it holds the visor's half-width as a share of half the screen height. */
-export interface Marker { pos: THREE.Vector3; alpha: number; veil?: number; /** half a body's height the same way, for somebody seen through a wall */ body?: number; /** and the radius of their head */ skull?: number; /** power it takes to reach that head */ need?: number; /** which is more than your gun has */ out?: boolean }
+export interface Marker { pos: THREE.Vector3; alpha: number; veil?: number; /** half a body's height the same way, for somebody seen through a wall */ body?: number; /** and the radius of their head */ skull?: number; /** power it takes to reach that head */ need?: number; /** which is more than your gun has */ out?: boolean; /** a firework caught them */ spark?: boolean }
 /** Power as the centimetres of stone it goes through, which is how players see it. */
 const stone = (power: number) => `${Math.ceil(power * 10 - 0.01)} cm`;
 
 export class Hud {
   readonly root = el("hud");
   private feed = el("feed"); private pops = el("pops"); private multi = el("multi"); private runEl = el("run"); private cross = el("cross", "<i></i><i></i><i></i><i></i><b></b>"); private hit = el("hit", "<i></i><i></i><i></i><i></i>");
-  private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white");
+  private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE);
   private pool: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
-  constructor() { this.root.append(this.marks, this.scope, this.red, this.white, this.cook, this.stamina, this.cross, this.hit, this.arcs, this.name, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.hint, this.dead, this.picker, this.board); this.picker.inert = true; }
+  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.marks, this.scope, this.red, this.cross, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.hint, this.dead, this.picker, this.board); this.picker.inert = true; }
   private set(k: string, e: Element, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
   private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
   reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
@@ -44,6 +51,8 @@ export class Hud {
   }
   /** Whites the screen out, then lets it back in. `k` is how badly. */
   blind(k: number) { this.white.getAnimations().forEach((a) => a.cancel()); this.white.animate([{ opacity: Math.min(1, k * 1.3) }, { opacity: Math.min(1, k * 1.2), offset: 0.35 * k }, { opacity: 0 }], { duration: 600 + 2800 * k, easing: "ease-in" }); }
+  /** Paint all over your view. It stays put for a moment, then runs down and off. */
+  paint(ink: number, seconds: number) { const e = this.face, all = (seconds + 0.6) * 1000; e.style.color = `#${ink.toString(16).padStart(6, "0")}`; e.getAnimations().forEach((a) => a.cancel()); e.animate([{ opacity: 1, transform: "scale(1.08)" }, { opacity: 1, transform: "none", offset: 60 / all }, { opacity: 1, transform: "translateY(2%)", offset: (seconds * 1000) / all, easing: "ease-in" }, { opacity: 0, transform: "translateY(26%) scaleY(1.25)" }], all); }
   runText(t: string) { this.runEl.textContent = t; this.replay(this.runEl, "go"); }
   kill(a: { name: string; team: number; you?: boolean }, b: { name: string; team: number; you?: boolean }, gun: string, head: boolean) {
     const n = (p: typeof a) => `<span class="t${p.team} ${p.you ? "you" : ""}">${esc(p.name)}</span>`, r = el(`row ${a.you || b.you ? "mine" : ""}`, `${n(a)}<i>${esc(gun)}${head ? '<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.4"/><path d="M6 0V4M6 8V12M0 6H4M8 6H12"/></svg>' : ""}</i>${n(b)}`);
@@ -76,7 +85,7 @@ export class Hud {
     (this.streak.firstChild as HTMLElement).style.scale = `${s.chain} 1`; this.streak.style.opacity = s.chain > 0 ? "1" : "0"; for (const e of [this.streak, this.name]) e.classList.toggle("over", scoped > 0.5 && s.rifle.scope === "ladder");
     this.set("name", this.name, s.target ? esc(s.target) : "");
     const v = new THREE.Vector3();
-    s.markers.forEach((m, i) => { let e = this.pool[i]; if (!e) { e = el("mk"); this.pool.push(e); this.marks.append(e); } v.copy(m.pos).project(s.cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { e.style.opacity = "0"; return; } e.style.opacity = String(m.alpha); e.classList.toggle("veil", m.veil !== undefined); e.classList.toggle("body", !!m.body); if (m.body) e.style.setProperty("--w", `${Math.max(4, m.body * H / 2)}px`); e.classList.toggle("skull", !!m.skull); e.classList.toggle("out", !!m.out); e.dataset.need = m.need ? (m.need === Infinity ? "Too thick" : stone(m.need)) : ""; if (m.skull) e.style.setProperty("--w", `${Math.max(4, m.skull * H / 2)}px`); if (m.veil) e.style.setProperty("--w", `${Math.max(7, m.veil * H)}px`); e.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px)`; });
+    s.markers.forEach((m, i) => { let e = this.pool[i]; if (!e) { e = el("mk"); this.pool.push(e); this.marks.append(e); } v.copy(m.pos).project(s.cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { e.style.opacity = "0"; return; } e.style.opacity = String(m.alpha); e.classList.toggle("veil", m.veil !== undefined); e.classList.toggle("body", !!m.body); if (m.body) e.style.setProperty("--w", `${Math.max(4, m.body * H / 2)}px`); e.classList.toggle("spark", !!m.spark); e.classList.toggle("skull", !!m.skull); e.classList.toggle("out", !!m.out); e.dataset.need = m.need ? (m.need === Infinity ? "Too thick" : stone(m.need)) : ""; if (m.skull) e.style.setProperty("--w", `${Math.max(4, m.skull * H / 2)}px`); if (m.veil) e.style.setProperty("--w", `${Math.max(7, m.veil * H)}px`); e.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px)`; });
     for (let i = s.markers.length; i < this.pool.length; i++) this.pool[i]!.style.opacity = "0";
   }
 }

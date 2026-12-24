@@ -90,7 +90,7 @@ export class ViewModel {
     this.root.visible = !!bench && bench !== "who"; if (!bench || bench === "who") { this.view = null; return; } this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion);
     this.cam.aspect = cam.aspect; this.cam.fov = 30; this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
     if (g.bolt) { g.bolt.rotation.z = 0; g.bolt.position.set(0, 0, 0); } if (g.breech) this.breech(g, 0, 0); if (g.flint) this.works(g.flint, 1, 0, rodAt(0));
-    if (g.mag?.userData.base) { g.mag.position.copy(g.mag.userData.base as THREE.Vector3); g.mag.rotation.x = 0; } g.root.visible = !this.held;
+    if (g.mag?.userData.base) { g.mag.position.copy(g.mag.userData.base as THREE.Vector3); g.mag.rotation.x = 0; } g.root.visible = !this.held; if (g.stuff) this.rest(g.stuff, true);
     const to = this.look(bench, cam.aspect), prop = (b: Bench | null) => b === "knife" || b === "nade", cut = !this.view || prop(bench) !== prop(this.lastBench) || (prop(bench) && bench !== this.lastBench);
     if (bench !== this.lastBench) { Object.assign(this.spin, { x: 0, y: 0, zoom: 1 }); this.lastBench = bench; }
     const w = (this.view ??= to), k = cut ? 1 : 1 - Math.exp(-7 * dt); for (const n of ["yaw", "pitch", "dist", "x", "y"] as const) w[n] += (to[n] - w[n]) * k; w.at.lerp(to.at, k);
@@ -127,6 +127,7 @@ export class ViewModel {
     if (reload > 0.001 && toy) { target.add(v(-0.05, -0.1, -0.02).multiplyScalar(reload)); rot.add(v(0.62, 0.5, -0.3).multiplyScalar(reload)); }
     else if (reload > 0.001) { const at = act.kind === "reload" ? (T.t = act.t) : T.t; target.add(v(-0.03, (pump ? 0.075 : 0.02) - 0.03 * Math.sin(at * 9) * reload, pump ? -0.05 : 0.03).multiplyScalar(reload)); rot.add(v(0.22, 0.24, pump ? -0.75 : -0.36).multiplyScalar(reload)); }
     if (g.flint) this.brace(dt, g, act, ease(ads), s, target, rot);
+    if (g.stuff?.what === "potato") { this.upright = act.kind === "reload" ? seg(act.t, 0.02, 0.17) * (1 - seg(act.t, 0.5, 0.64)) : this.upright * left; target.lerp(v(0.04, -0.99, -0.24), this.upright); rot.lerp(v(1.16, 0.1, 0.1), this.upright); }
     if (act.kind === "bolt" && r.action === "bolt") { const w = seg(act.t, 0, 0.2) * (1 - seg(act.t, 0.75, 1)); rot.add(v(0.05, 0.1, 0.2).multiplyScalar(w)); target.add(v(-0.035, 0.05, 0.018 * Math.sin(act.t * Math.PI * 2)).multiplyScalar(w)); }
     if (act.kind === "bolt" && pump) { const w = seg(act.t, 0.05, 0.35) * (1 - seg(act.t, 0.6, 0.95)); rot.add(v(0.07, 0.05, 0.12).multiplyScalar(w)); target.add(v(-0.01, -0.012, 0.03 * Math.sin(act.t * Math.PI * 2)).multiplyScalar(w)); }
     if (act.kind === "bolt" && toy) { const w = seg(act.t, 0, 0.3) * (1 - seg(act.t, 0.55, 1)); rot.add(v(0.08, 0.05, -0.22).multiplyScalar(w * (1 - ads * 0.75))); target.add(v(-0.01, 0.045, 0.01).multiplyScalar(w * (1 - ads * 0.75))); }
@@ -157,7 +158,7 @@ export class ViewModel {
     const magHold = feed ? feed : g.mag ? g.mag.position.clone().add(v(0, -0.055, 0)) : g.at.fore.clone(), fore = g.at.fore.clone(); if (pump) fore.z += pull * travel;
     h.left.position.copy(fore).lerp(magHold, leftOnMag); h.left.rotation.set(0.25 * leftOnMag, 0, 0.35 * leftOnMag + (pistol ? 0.5 : 0));
     const hook = p.move.at === "hook" ? 1 : 0; if (hook) { h.left.position.lerp(v(-0.24, 0.05, -0.3), 0.8); h.left.rotation.set(1, 0.2, 0.3); }
-    if (g.breech) this.load(g, h, act); if (g.flint) this.drill(dt, g, h, act);
+    if (g.stuff) this.stuff(g.stuff, h, act); if (g.breech) this.load(g, h, act); if (g.flint) this.drill(dt, g, h, act);
     if (g.toy) this.play(dt, g, h, act, reload, dv);
     if (g.laser) this.beam.scale.z = 30 * (1 - ads * 0.9);
     this.finish(cam, h, p, g);
@@ -177,6 +178,26 @@ export class ViewModel {
     const chamber = g.root.getObjectByName("breech")!.position, away = seg(t, 0.04, 0.16) * (1 - seg(t, 0.2, 0.34)), at = seg(t, 0.08, 0.2) * (1 - seg(t, 0.5, 0.64)), push = seg(t, 0.36, SEAT);
     const back = chamber.clone().add(v(-0.004, 0.012, 0.085).multiplyScalar(1 - push)).add(v(-0.1, -0.24, 0.1).multiplyScalar(away)); round.visible = t > 0.16 && open > 0.3; round.position.copy(back); round.rotation.set(-0.16 * (1 - push), 0, 0);
     h.left.position.lerp(back.add(v(-0.03, 0.0, 0.03)), at); h.left.rotation.set(0.5 * at, 0.2 * at, -0.7 * at);
+  }
+
+  /** There's something in it to fire. */
+  loaded = true; private upright = 0;
+  private rest({ what, load, lid }: NonNullable<GunModel["stuff"]>, there: boolean) { const at = (load.userData.rest ??= load.position.clone()) as THREE.Vector3; load.position.copy(at); load.rotation.set(0, 0, 0); load.visible = there && what !== "paint"; if (lid) lid.rotation.x = 0; return at; }
+  /** Loading a silly gun. The left hand brings a potato up to the muzzle and shoves it down, then sprays the back end. Or it empties a pod of paintballs into the hopper. Or it drops another firework in the bottle and lights it. */
+  private stuff(g: NonNullable<GunModel["stuff"]>, h: NonNullable<ViewModel["hands"]>, act: GunAct) {
+    const at = this.rest(g, this.loaded), { what, load, lid } = g; if (act.kind !== "reload") return; const t = act.t, away = 1 - seg(t, 0.1, 0.27), hold = seg(t, 0.03, 0.16);
+    if (what === "potato") {
+      const push = seg(t, 0.29, 0.44); load.visible = t > 0.08; load.position.copy(at).add(v(-0.16, -0.05, 0.32).multiplyScalar(away)).add(v(0, 0, -0.11).multiplyScalar(1 - push)); load.rotation.set(0.5 * away, 1.2 * away, 0);
+      h.left.position.lerp(load.position.clone().add(v(-0.012, -0.012, -0.06)), hold * (1 - seg(t, 0.47, 0.58))); h.left.rotation.set(1.1 * hold * (1 - seg(t, 0.47, 0.58)), 0, 0);
+      // then round to the back with the hairspray
+      const back = seg(t, 0.56, 0.64) * (1 - seg(t, 0.76, 0.86)); h.left.position.lerp(v(-0.075, 0.07 + Math.sin(t * 90) * 0.004, 0.2), back); h.left.rotation.z += 0.7 * back; return;
+    }
+    if (what === "firework") {
+      const push = seg(t, 0.29, 0.44); load.visible = t > 0.08; load.position.copy(at).add(v(-0.12, -0.24, 0.16).multiplyScalar(away)).add(v(0, 0, -0.17).multiplyScalar(1 - push)); load.rotation.x = 0.7 * away;
+      h.left.position.lerp(load.position.clone().add(v(-0.02, -0.016, 0.05)), hold * (1 - seg(t, 0.47, 0.58))); const light = seg(t, 0.58, 0.66) * (1 - seg(t, 0.74, 0.84)); h.left.position.lerp(at.clone().add(v(-0.03, -0.045, 0.09)), light); h.left.rotation.x += 0.4 * light; return;
+    }
+    const pour = seg(t, 0.17, 0.25) * (1 - seg(t, 0.5, 0.6)); lid!.rotation.x = -1.9 * seg(t, 0.07, 0.15) * (1 - seg(t, 0.6, 0.68)); load.visible = t > 0.1 && t < 0.62; load.position.copy(at).add(v(-0.16, -0.2, 0.05).multiplyScalar(1 - pour)).add(v(0, Math.sin(t * 70) * 0.004 * pour, 0)); load.rotation.set(0, 0, 0.9 * (1 - pour));
+    h.left.position.lerp(load.position.clone().add(v(-0.045, 0.02, 0)), hold * (1 - seg(t, 0.6, 0.7))); h.left.rotation.z += 0.5 * pour;
   }
 
   private swing = new Spring(90, 2.2);
@@ -244,7 +265,7 @@ export class ViewModel {
       h.left.position.lerp(at, up); h.left.quaternion.slerp(turn, up);
     }
     h.left.visible = h.sleeveL.visible = !!g || up > 0.02 || p.move.at === "hook"; if (!g && p.move.at === "hook") h.left.position.copy(v(-0.2, -0.02, -0.4).sub(this.holder.position).applyQuaternion(inv));
-    const arm = (sleeve: THREE.Object3D, hand: THREE.Object3D, wrist: THREE.Vector3, elbow: THREE.Vector3) => { sleeve.position.copy(wrist).applyQuaternion(hand.quaternion).add(hand.position); const e = elbow.clone().sub(this.holder.position).applyQuaternion(inv).sub(sleeve.position); /* reaching up a musket shows where the sleeve would end */ sleeve.scale.z = g?.flint ? Math.max(1, e.length() / 0.36) : 1; sleeve.quaternion.setFromUnitVectors(v(0, 0, 1), e.normalize()); };
+    const arm = (sleeve: THREE.Object3D, hand: THREE.Object3D, wrist: THREE.Vector3, elbow: THREE.Vector3) => { sleeve.position.copy(wrist).applyQuaternion(hand.quaternion).add(hand.position); const e = elbow.clone().sub(this.holder.position).applyQuaternion(inv).sub(sleeve.position); /* reaching up a long barrel shows where the sleeve would end */ sleeve.scale.z = g?.flint || g?.stuff ? Math.max(1, e.length() / 0.36) : 1; sleeve.quaternion.setFromUnitVectors(v(0, 0, 1), e.normalize()); };
     arm(h.sleeveR, h.right, h.wristR, g ? v(0.27, -0.36, 0.16) : v(0.34, -0.42, 0.12)); arm(h.sleeveL, h.left, h.wristL, v(-0.2, -0.42, 0.02));
     this.root.updateMatrixWorld(true);
     // the gun has its own lens; push its marker points through both so effects line up with the picture

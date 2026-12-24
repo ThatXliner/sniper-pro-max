@@ -10,6 +10,7 @@ import { aimLob, fly } from "./lob";
 import type { Nav } from "./nav";
 import { eyed, HITBOX, Rig, type Zone } from "./rig";
 import { besides, crossing, hideaway, shoulder, type Sight } from "./tactics";
+import { FRIGHT } from "./throws";
 
 const NAMES = [
   ["mango_supply", "Dorian", "xX_toast_Xx", "PixelPilgrim", "lowkey_gary", "Sundial", "bread.exe", "Okonkwo", "mildly_salty", "NoScopeNora"],
@@ -95,6 +96,7 @@ export interface Cast {
   update(dt: number): void;
   /** A grenade from `team` landed here. */ scare(at: THREE.Vector3, radius: number, fuse: number, team?: 0 | 1): void;
   blind(b: Bot, seconds: number): void;
+  /** Something heavy landed next to it. */ stagger(b: Bot, push: THREE.Vector3): void;
   dropDecoy(who: Person, p: THREE.Vector3): void;
   /** Someone fired from here, this way, and can't fire again for `cycle` seconds. */ heard(who: Person, from: THREE.Vector3, dir: THREE.Vector3, quiet: boolean, cycle: number): void;
   /** Someone started to reload. */ reloading(who: Person): void;
@@ -353,7 +355,8 @@ export class Squad implements Cast {
   scare(at: THREE.Vector3, radius: number, fuse: number, team: 0 | 1 = 0) {
     for (const b of this.bots) if (b.team !== team && b.alive && this.now > b.blind && b.pos.distanceTo(at) < radius && this.world.clear(b.head(new THREE.Vector3()), at.clone().add(new THREE.Vector3(0, 0.25, 0)))) b.flee = { from: at.clone(), at: this.now + 0.35 + this.skill.react * (0.5 + Math.random() * 1.2), until: this.now + fuse };
   }
-  blind(b: Bot, seconds: number) { b.blind = this.now + seconds; b.target = null; b.seen = false; b.heat = b.charge = 0; b.flee = null; }
+  stagger(b: Bot, push: THREE.Vector3) { b.vel.add(push); b.flinch = 1; b.heat = b.charge = b.burst = 0; b.react = Math.max(b.react, FRIGHT); }
+  blind(b: Bot, seconds: number) { b.blind = Math.max(b.blind, this.now + seconds); b.target = null; b.seen = false; b.heat = b.charge = 0; b.flee = null; }
   dropDecoy(who: Person, p: THREE.Vector3) { who.decoy = { pos: p.clone(), until: this.now + 1.3 }; for (const b of this.bots) if (b.target === who) b.heat *= 0.3; }
 
   private look(b: Bot, dt: number) {

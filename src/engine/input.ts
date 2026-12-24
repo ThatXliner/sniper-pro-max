@@ -9,7 +9,7 @@ export class Input {
   /** Read the mouse before macOS or Windows applies its pointer curve. */
   raw = false;
   /** Takes the keys that pick a gun away from their usual jobs for as long as it's set. */
-  onGun: ((i: number) => void) | null = null;
+  onGun: ((key: number) => void) | null = null;
   private lockedAt = 0; private jobs = new Map<string, Action>();
   onLock: (locked: boolean) => void = () => {};
   /** Hands every key its job. */
