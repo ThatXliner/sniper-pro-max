@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, mock, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, mock, setDefaultTimeout, test } from "bun:test";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { bind, DEFAULT_KEYS, keysFrom, TWEAKS, type Action } from "../src/engine/keys";
@@ -20,7 +20,8 @@ import { Score } from "../src/game/score";
 import { Stats } from "../src/net/stats";
 import { buildKit, MAPS } from "../src/world/build";
 import { Kit } from "../src/world/kit";
-mock.module("../src/game/models", () => ({ loadGear: async () => ({ nade: () => new THREE.Object3D() }) }));
+const models = { ...(await import("../src/game/models")) }; mock.module("../src/game/models", () => ({ loadGear: async () => ({ nade: () => new THREE.Object3D() }) }));
+afterAll(() => { mock.module("../src/game/models", () => models); }); // it would stay for every test after these
 const { Gadgets } = await import("../src/game/gadgets");
 
 setDefaultTimeout(60_000);

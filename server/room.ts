@@ -47,7 +47,7 @@ export class Room {
       onImpact() {}, onNearMiss() {}, smokeOnLine: () => false,
     });
     this.squad = new Squad(def, collision, nav, DIFFICULTY[difficulty], () => this.people, this.bullets, {
-      shot: (b, round) => { this.quiet = 0; this.tell({ t: "shot", id: b.id, o: flat(round.origin), d: unit(round.dir), speed: r2(round.speed), w: b.gun.id, mult: round.mult, ...(b.gun.suppressed ? { quiet: true } : {}) }); },
+      shot: (b, round) => { this.quiet = 0; this.tell({ t: "shot", id: b.id, o: flat(round.origin), d: unit(round.dir), speed: r2(round.speed), drop: b.gun.drop, w: b.gun.id, ...(b.gun.suppressed ? { quiet: true } : {}) }); },
       arm: (b) => this.tell({ t: "hold", id: b.id, held: b.held }),
       nade: (b, n, kind, p, v) => this.tell({ t: "nade", id: b.id, n, kind, p: flat(p), v: flat(v) }),
       burst: (b, n, kind, at, damage) => { this.tell({ t: "burst", id: b.id, n, kind, p: flat(at), cooked: 0, damage }); if (kind === "smoke") this.smoke.add(at); },

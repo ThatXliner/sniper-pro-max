@@ -1,3 +1,4 @@
+import { Glove, holdsOf } from "./game/hands";
 import * as THREE from "three";
 import { Pipeline } from "./engine/pipeline";
 import { loadWorld, texturesReady } from "./engine/world";
@@ -26,7 +27,7 @@ Object.assign(window, {
   rag(n: number) { rigs.forEach((r) => r.startRagdoll(new THREE.Vector3(0, 0, 3), r.j.head.clone(), new THREE.Vector3(1, 2, -9))); for (let i = 0; i < n; i++) rigs.forEach((r) => r.stepRagdoll(1 / 60, w.collision)); rigs.forEach((r) => (r.gun.visible = false)); },
   async gun(name: string, x = 0.3, y = 1.4, z = 28.5, ry = 1.2, hands = false) {
     show.clear(); const g = await loadGun(name, 0x5d6b52); show.add(g.root); g.root.position.set(x, y, z); g.root.rotation.y = ry;
-    if (hands) { const h = await loadHands(); g.root.add(h.right, h.left, h.sleeveR, h.sleeveL); h.left.position.copy(g.at.fore); h.sleeveR.position.copy(h.wristR); h.sleeveL.position.copy(h.wristL).add(g.at.fore); }
+    if (hands) { const h = await loadHands(), R = new Glove(h.right, 1), L = new Glove(h.left, -1), at = holdsOf(g, name, {}, R, L); for (const [q, o] of [[R, at.grip], [L, at.fore]] as const) { g.root.add(q.root); q.root.position.copy(o.pos); q.root.quaternion.copy(o.quat); q.bend(o.curl); } }
     await texturesReady();
   },
   look(x: number, y: number, z: number, tx: number, ty: number, tz: number, fov = 75) { cam.fov = fov; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); cam.updateMatrixWorld(); shared.uVmProj.value.copy(cam.projectionMatrix); pipe.render(scene, cam, cam.position); }, ready: true });

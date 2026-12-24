@@ -28,15 +28,19 @@ describe("what they remember of your spot", () => {
   test("it knows which way you've been shooting, and one person's spot isn't another's", () => { const h = farm(5); expect(h.of(ME)!.watch.z).toBeCloseTo(-1, 5); expect(h.heat(2)).toBe(0); });
 });
 
+describe("what they fire", () => {
+  for (const d of LEVELS.filter((l) => DIFFICULTY[l].shoots)) test(`${d}: a bot's round is its gun's round, the same as yours`, () => {
+    const m = match(d, nest); m.run(40); expect(m.rounds.length).toBeGreaterThan(0);
+    for (const o of m.rounds) { const g = (o.from as Bot).gun; expect(o).toMatchObject({ speed: g.velocity, drop: g.drop, power: g.power, gun: g }); expect(o.gun.damage).toBe(g.damage); }
+  });
+  test("sitting ducks never fire", () => { const m = match("ducks", nest); m.run(40); expect(m.rounds.length).toBe(0); });
+});
+
 describe("what they carry", () => {
   test("only guns you can pick, with parts that exist", () => { for (let i = 0; i < 500; i++) { const h = choose({ snipers: 0 }); expect(RIFLES.some((r) => r.id === h.id)).toBe(true); for (const [slot, id] of Object.entries(h.parts)) expect(PARTS.some((p) => p.id === id && p.slot === slot)).toBe(true); } });
   test("no more scopes than allowed, and nobody rushes with one", () => { const keen = { id: "awp", parts: {}, paint: 0 }; for (let i = 0; i < 300; i++) { expect(scoped(choose({ snipers: SNIPERS, last: keen }))).toBe(false); expect(scoped(choose({ snipers: 0, push: true, last: keen }))).toBe(false); } });
   test("every gun turns up, and most keep theirs from one life to the next", () => { const seen = new Set<string>(); let kept = 0; for (let i = 0; i < 2000; i++) { const h = choose({ snipers: 0 }); seen.add(h.id); if (choose({ snipers: 0, last: h }) === h) kept++; } expect([...seen].sort()).toEqual(RIFLES.filter((r) => !r.flint && !r.throws).map((r) => r.id).sort()); expect(kept / 2000).toBeGreaterThan(0.5); expect(kept / 2000).toBeLessThan(0.75); });
-  test("no single round from a bot kills you, even in the head on sharp", () => { for (const r of RIFLES) for (const d of Object.values(DIFFICULTY)) expect(drillOf(r.id).round.damage.head * d.damage).toBeLessThan(90); });
-  test("every scope gives you over a second's warning, and no rapid gun out-damages another", () => {
-    for (const r of RIFLES) expect(drillOf(r.id).charge).toBe(rapid(r) ? 0 : 1.25);
-    const pace = RIFLES.filter(rapid).map((r) => { const d = drillOf(r.id), n = (d.pull[0] + d.pull[1]) / 2, pulls = r.mag / n; return (r.mag * d.round.damage.torso) / (pulls * ((n - 1) * r.cycle + (d.rest[0] + d.rest[1]) / 2) + r.reload); }); expect(Math.max(...pace) - Math.min(...pace)).toBeLessThan(0.01);
-  });
+  test("every scope gives you over a second's warning, and nothing else does", () => { for (const r of RIFLES) expect(drillOf(r.id).charge).toBe(rapid(r) ? 0 : 1.25); });
 });
 
 let soldier: THREE.Object3D; const worlds = new Map<string, { world: Collision; nav: Nav }>();
@@ -49,11 +53,11 @@ class Bones extends Rig { constructor() { super(soldier); } override setVisible(
 function match(difficulty: Difficulty, at: THREE.Vector3, map = MAPS[0]!, sizes: [number, number] = [0, 8], skill: BotSkill = DIFFICULTY[difficulty]) {
   const { world, nav } = worlds.get(map.id)!, thrown: NadeId[] = [], nades: { b: Bot; n: number; kind: NadeId; p: THREE.Vector3; lands: THREE.Vector3; t: number; gone?: number }[] = [], cues: { b: Bot; kind: Cue; at: THREE.Vector3; t: number }[] = [], shots: { b: Bot; t: number }[] = [], hits: { b: Bot; v: Bot }[] = [], there = { seen: true }, y = (up: number) => (there.seen ? me.pos.y + up : -60), clock = { t: 0 }, me = { id: ME, name: "You", team: 0, human: true, alive: true, kills: 0, deaths: 0, heads: 0, notice: 0, decoy: null, pos: at.clone(), vel: v(0, 0, 0), eye: (o: THREE.Vector3) => o.copy(me.pos).setY(y(1.62)), head: (o: THREE.Vector3) => me.eye(o), chest: (o: THREE.Vector3) => o.copy(me.pos).setY(y(1.17)), trace: () => null, hurt: () => false } as unknown as Person;
   const hooks: SquadHooks = { shot: (b) => shots.push({ b, t: clock.t }), arm() {}, nade: (b, n, kind, p, vel) => { thrown.push(kind); const q = p.clone(), u = vel.clone(); let lands: THREE.Vector3 | null = null; for (let i = 0; i < 200 && !lands; i++) lands = fly(world, q, u, 1 / 40); nades.push({ b, n, kind, p, lands: lands ?? q, t: clock.t }); }, burst: (_b, n) => { nades.find((g) => g.n === n)!.gone = clock.t; }, hit: (b, o) => hits.push({ b, v: o }), cue: (b, kind, from) => cues.push({ b, kind, at: from.clone(), t: clock.t }), glint() {}, step() {}, smoked: () => false }, still = { impact() {}, trail() {} } as unknown as Fx;
-  const bullets = new Bullets(world, still, () => squad.bots, () => v(0, -999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false }), squad: Squad = new Squad(map, world, nav, skill, () => [me], bullets, hooks, () => new Bones(), sizes);
+  const bullets = new Bullets(world, still, () => squad.bots, () => v(0, -999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false }), squad: Squad = new Squad(map, world, nav, skill, () => [me], bullets, hooks, () => new Bones(), sizes), rounds: Parameters<Bullets["fire"]>[0][] = [], fire = bullets.fire.bind(bullets); bullets.fire = (o) => { rounds.push(o); fire(o); };
   const run = (s: number, each: () => void = () => {}) => { for (let i = 0; i < s * 40; i++) { clock.t += 1 / 40; squad.update(1 / 40); bullets.update(1 / 40); each(); } };
   const kill = (b: Bot, from = me.pos) => { const was = me.pos.clone(); me.pos.copy(from); b.hurt({ zone: "torso", point: b.pos.clone(), dir: v(0, 0, -1), damage: 999, from: me, weapon: "Intervention", distance: 30, tags: null! }); me.pos.copy(was); };
   const coming = () => squad.bots.filter((b) => b.alive && b.brain.do === "travel" && b.brain.after !== undefined);
-  return { squad, me, run, kill, coming, thrown, nades, cues, shots, hits, there, clock, world, nav, farm: (n: number) => { for (let i = 0; i < n; i++) { run(0.6); const b = squad.bots.find((x) => x.alive); if (b) kill(b); } } };
+  return { squad, me, rounds, run, kill, coming, thrown, nades, cues, shots, hits, there, clock, world, nav, farm: (n: number) => { for (let i = 0; i < n; i++) { run(0.6); const b = squad.bots.find((x) => x.alive); if (b) kill(b); } } };
 }
 const nest = v(...MAPS[0]!.lanes[0]![1]!);
 describe("a camper's spot", () => {

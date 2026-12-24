@@ -27,8 +27,8 @@ export type Down =
   | { t: "full" }
   | { t: "seats"; seats: Seat[] }
   | { t: "snap"; at: number; clock: number; score: [number, number]; b: Body[] }
-  /** `w` is the gun's id. Only a bot's round has `mult` */
-  | { t: "shot"; id: number; o: V; d: V; speed: number; w: string; mult?: number; drop?: number; quiet?: boolean }
+  /** `w` is the gun's id */
+  | { t: "shot"; id: number; o: V; d: V; speed: number; w: string; drop?: number; quiet?: boolean }
   /** someone switched to something else */
   | { t: "hold"; id: number; held: Held }
   | { t: "hurt"; from: number; hp: number; damage: number; gun: string; head: boolean }
