@@ -91,9 +91,11 @@ export class Replay {
 
   /** From outside, whatever left your own gun has to leave the one you can see. */
   private mine(p: THREE.Vector3) { if (this.view !== "film") return p; const m = between(this.story.me, this.t); return p.distanceToSquared(v(m.cx, m.cy, m.cz)) < 2.2 ? this.self.muzzle : p; }
+  /** A sound that comes a while after what made it, like a body landing, waits for the slow motion too. */
+  private late(v: Voice, t: number) { if (v.delay && !v.ui && this.view === "film") v.delay = this.film.lasts(t, t + v.delay); return v; }
   private happen(op: string, a: unknown[]) {
     const [who, what] = op.split(".") as [string, string], film = this.view === "film"; switch (op) {
-      case "sound": this.onSound(heard(a)); return;
+      case "sound": this.onSound(this.late(heard(a), this.t)); return;
       case "dip": this.onDip(a[0] as number, a[1] as number); return; case "can": case "shot": case "hit": case "kill": return;
       case "gadgets.cloud": if (!a[1]) this.fx.puff(this.rise(a[0] as THREE.Vector3), 0xe8e8ea, 24, 5, 1); return;
       case "vm.kick": this.vm.kick(a[0] as number, a[1] as number); return; case "vm.jolt": this.vm.jolt(a[0] as number); return;
@@ -167,7 +169,7 @@ export class Replay {
   get clear() { return this.clearAt(this.t); }
   clearAt(t: number) { return this.view === "film" ? 1 : between(this.story.me, t).clear; }
   /** A sound as the camera hears it, with its place measured from there. */
-  voice(e: Event): Voice { const v = heard(e.args); if (v.at) { this.place(e.t); v.at = v.at.clone().applyMatrix4(this.cam.matrixWorldInverse); } return v; }
+  voice(e: Event): Voice { const v = this.late(heard(e.args), e.t); if (v.at) { this.place(e.t); v.at = v.at.clone().applyMatrix4(this.cam.matrixWorldInverse); } return v; }
   /** What goes over the picture. `caption` is shown from the moment it was earned, a little before `to`. */
   over(caption: string, to: number): Look {
     const { t, story, roll } = this, m = between(story.me, t), film = this.view === "film", h = this.grasp(), r = h && this.sight(h.grip, m); let hit: Look["hit"] = null; const kills: Look["kills"] = []; for (const e of story.events) { if (e.t > t) break; if (e.op === "hit") hit = { at: e.t, head: !!e.args[0], kill: !!e.args[1] }; else if (e.op === "kill" && t - e.t < 4) kills.push({ at: e.t, who: roll.who, gun: e.args[0] as string, whom: e.args[1] as string, head: !!e.args[2] }); }
