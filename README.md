@@ -40,7 +40,7 @@ Use Chrome or another browser with WebGL 2.
 | Live games: seats, scoring, what the server accepts | `server/room.ts` |
 | Live games: messages and round length | `src/net/protocol.ts` |
 | Live games: what your screen does with them | `src/net/live.ts` |
-| Sounds | `tools/audio/build.py`. The potato cannon, paintball gun and firework are made in `tools/audio/silly.py` |
+| Sounds | `tools/audio/build.py` |
 | Sounds players pick for themselves | `src/engine/own.ts` |
 
 ## How live games work

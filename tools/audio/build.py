@@ -273,5 +273,28 @@ out("rod_home", wet(mix(.6, (swell(slide, .24), 0, .38), (pitch(ring[1], .9) * d
 # a metre of steel leaving sideways, and then finding something
 f = T2(.7); out("rod_fly", wet(mix(.8, (pk(flt(pitch(sw(7), .55), 180))[:int(.7 * SR)], 0, .5), (flt(noise(.7, 400, 4200), 400) * ((.5 + .5 * np.sin(2 * np.pi * 21 * f)) ** 2 * np.interp(f, [0, .04, .7], [0, 1, 0]))[:, None], 0, .7), (pitch(ring[2], .7) * decay(len(pitch(ring[2], .7)), .2), 0, .3)), STREET, .2), -16, 80, o=.2)
 fall = pk(flt(M(389680, 1.4, .6), 200)); out("rod_land", wet(mix(1.4, (pitch(fall, .72), 0, .9), (pitch(knock, .6), 0, .6), (pitch(fall, .8) * decay(len(pitch(fall, .8)), .15), .42, .25)), STREET, .2), -13, 96, o=.3)
-# silly.py makes a few more, which stay on the list
-CUES = "src/engine/cues.json"; more = {n for n in json.load(open(CUES)) if n not in meta and os.path.exists(f"{OUT}{n}.webm")}; json.dump(sorted(more | set(meta)), open(CUES, "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]
+# ---- the silly guns, out of the real thing wherever somebody has recorded it
+Q = lambda n, a=0, d=None: load(glob.glob(f"{SRC}silly/{n}_*.mp3")[0], a, d)
+short = lambda x, t: x * decay(len(x), t); lvl = lambda L, *k: T3(L, *k)
+# the potato cannon: a balloon bursting at the far end of a metre of pipe, with a stage cannon under it for weight and the gas following it out
+pop, gas = pk(Q(458398, .005, .34)), [pk(flt(Q(753109, a, .17), 350)) for a in (.12, .508)]; kb = head(pk(flt(Q(448002, .1, .9), 45, 1600)))
+out("shot_potato", wet(mix(1, (tube(pitch(pop, .42)), 0, 1), (pitch(pop, .6), 0, .35), (short(kb, .1), .001, .55), (short(sub(150, 82, .4, .12), .12), 0, .5), (short(gas[0], .06), .03, .16)), STREET, .16), -8, o=.2)
+squash, toms = pk(flt(Q(500912, 0, .6), 60)), [pk(flt(Q(178156, a, .3), 200)) for a in (1.9, 2.84)]
+for i, (k, tom) in enumerate(zip((.72, .82), toms)): out(f"potato_hit{i + 1}", wet(mix(.8, (short(pitch(squash, k), .12), 0, 1), (tom, .05, .4), (sub(170, 60, .2, .045), 0, .5)), room, .2), -11.5, o=.1)
+out("potato_in", wet(mix(.75, (pitch(toms[0], .7) * lvl(len(pitch(toms[0], .7)) / SR, [0, .1, .3, .43], [.1, .7, 1, 0]), 0, .45), (tube(short(pitch(pop, .5), .05)), .37, .8), (pitch(knock, .7), .37, .35)), room, .12), -17)
+out("hairspray", mix(.55, (pk(flt(Q(516815, .8, .5), 500)) * lvl(.5, [0, .03, .42, .5], [0, 1, .9, 0]), .02, .8)), -22, 80)
+zip1, zip2 = pk(flt(Q(467204, .375, .16), 400)), pk(flt(Q(467204, 4.03, .16), 400)); out("igniter", wet(mix(.26, (zip2, 0, .5), (zip1, .09, 1)), room, .08), -18, 80)
+# the paintball gun: gas let go in a hurry, and the clack of a real one's bolt
+clack, lid = pk(flt(Q(708619, 2.872, .2), 180)), [pk(flt(Q(708619, a, .2), 250)) for a in (.432, 6.187)]
+for i, k in enumerate((1, 1.06, .95)): out(f"shot_paint{i + 1}", wet(mix(.32, (short(pitch(gas[i % 2][int(.012 * SR):], k), .028), 0, .8), (short(pitch(pop, .95 * k), .016), 0, .6), (short(pitch(clack, 1.25 * k), .03), .012, .7), (sub(260 * k, 110, .08, .02), 0, .35)), room, .16), -13.5, 96)
+for i, k in enumerate((1.35, 1.55, 1.2)): out(f"paint_hit{i + 1}", wet(mix(.3, (short(pitch(squash, k), .035), 0, 1), (pk(flt(Q(521957, .3, .1), 150)), .004, .5)), room, .12), -14.5, 80)
+out("lid_open", wet(mix(.24, (pitch(lid[0], 1.1), 0, 1)), room, .1), -19, 80); out("lid_close", wet(mix(.26, (pitch(lid[1], .9), 0, 1), (sub(200, 100, .06, .02), 0, .3)), room, .1), -17, 80)
+balls = pk(flt(Q(448334, .19, .95), 300, 7000)); out("paint_pour", mix(.85, (pitch(balls, 1.15) * lvl(len(pitch(balls, 1.15)) / SR, [0, .08, .6, .83], [.2, 1, .8, 0]), 0, .9)), -18.5, 80)
+# the firework: one real rocket leaving, another one's whistle, and a third going off over a park
+off = pk(flt(Q(840511, .22, 1.1), 200)); out("shot_firework", wet(mix(1.1, (off * lvl(1.1, [0, .01, .25, 1.1], [.5, 1, .55, 0]), 0, .9), (pk(flt(Q(238955, .42, .35), 250)) * lvl(.35, [0, .02, .35], [.4, 1, 0]), 0, .6), (sub(190, 70, .2, .05), 0, .3)), STREET, .1), -13, o=.2)
+fly = pitch(pk(flt(Q(186933, .02, 1.4), 900)), .84); out("whistle", fly * lvl(len(fly) / SR, [0, .05, .5, .6, 1.1, 1.5, len(fly) / SR], [.3, .55, .9, 3, 5, 6, 0]), -19, 96)
+park, sparks = head(pk(flt(Q(328864, 3.1, 1.6), 45))), pk(flt(Q(238955, 2.95, .95), 1500))
+out("firework_burst", wet(mix(2, (park, 0, 1), (short(sub(140, 48, .5, .1), .12), 0, .55), (sparks * lvl(.95, [0, .15, .6, .95], [0, 1, .8, 0]), .3, .4)), STREET, .2), -8, 128, o=.3)
+glass = pk(flt(Q(448334, .06, .12), 500)); out("rocket_in", wet(mix(.45, (T(.2, .2) * lvl(.2, [0, .12, .2], [0, .5, 0]), 0, .35), (short(pitch(glass, .55), .05), .19, .9), (pitch(knock, 1.1), .19, .3)), room, .14), -18.5, 80)
+out("lighter", mix(.7, (pk(flt(Q(423777, .09, .14), 500)), 0, 1), (flare * lvl(len(flare) / SR, [0, .05, .3, .5, .6], [0, .7, .5, 0, 0]), .12, .5)), -19, 80)
+json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]
