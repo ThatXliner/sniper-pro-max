@@ -18,7 +18,7 @@ interface Stat<T> { label: string; of(t: T): number; text(t: T): string; span?: 
 const s2 = (n: number) => `${n.toFixed(2)} s`;
 /** How many rounds to the body put someone down up close. */
 export const hits = (r: Rifle) => Math.ceil(100 / r.damage.torso);
-const ACTION: Record<Rifle["action"], string> = { bolt: "Bolt-action", semi: "Semi-auto", auto: "Full auto", burst: "Three-round burst" };
+const ACTION: Record<Rifle["action"], string> = { bolt: "Bolt-action", pump: "Pump-action", semi: "Semi-auto", auto: "Full auto", burst: "Three-round burst" };
 // ammunition and rate run from five rounds to seventy, so their bars grow by the root
 const GUN: Stat<Rifle>[] = [
   { label: "Rounds", of: (r) => Math.sqrt(r.mag), text: (r) => `${r.mag}`, span: [0, 9] },
