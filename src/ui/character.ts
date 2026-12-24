@@ -9,7 +9,7 @@ const wait = (c: Character) => (c.carry ? `${c.carry === 1 ? "One charge" : `${c
 /** Pick who you play as. Pointing at a name puts them under the light. */
 export class CharacterScreen {
   readonly root = h("section", "bench cast"); private card = h("div", "stats who"); private drag = 0;
-  constructor(private game: Game, private s: Settings, private leave: () => void, private play: () => void) {}
+  constructor(private game: Game, private s: Settings) {}
   open() { this.game.meet(this.s.tool); this.render(); }
   key(e: KeyboardEvent) {
     const i = CHARACTERS.findIndex((c) => c.tool === this.s.tool), n = CHARACTERS.length, d = +e.key;
@@ -27,7 +27,6 @@ export class CharacterScreen {
       b.onpointerenter = b.onfocus = () => { this.show(c); this.game.meet(c.tool); }; list.append(b);
     }
     list.onpointerleave = () => { this.show(characterOf(this.s.tool)); this.game.meet(this.s.tool); };
-    const top = h("header"); top.append(button("link", "Back", this.leave), h("strong", "", "Choose your character"), button("play", "Play", this.play));
-    this.show(characterOf(this.s.tool)); this.root.append(stage, top, list, this.card); if (focus) this.root.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
+    this.show(characterOf(this.s.tool)); this.root.append(stage, list, this.card); if (focus) this.root.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
   }
 }

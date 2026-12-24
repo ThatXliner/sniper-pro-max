@@ -23,8 +23,9 @@ Use Chrome or another browser with WebGL 2.
 | Maps | `src/world/maps/`, then list the map in `src/world/build.ts` |
 | Materials | `src/world/surfaces.ts` |
 | Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures |
-| Loadout screen | `src/ui/loadout.ts`, with the recoil sketch in `src/ui/recoil.ts` beside the stats |
-| The gun in pictures on the menu | `src/ui/glance.ts` |
+| Front page | `src/ui/menu.ts`, with the map posters and the row of guns in `src/ui/lobby.ts`. `bun tools/posters.ts` retakes the posters |
+| Loadout screen | `src/ui/loadout.ts`, with the damage graph in `src/ui/damage.ts` and the recoil sketch in `src/ui/recoil.ts` |
+| The gun in pictures on the paused screen | `src/ui/glance.ts` |
 | Accounts: passkeys, sessions, what the server keeps | `server/accounts.ts` |
 | Accounts: sending stats, asking what to merge | `src/net/account.ts`, panel in `src/ui/account.ts` |
 | Which settings an account carries | `YOURS` in `src/game/config.ts` |

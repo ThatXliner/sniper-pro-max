@@ -17,6 +17,8 @@ export const shared = {
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uTime: { value: 0 },
   uVmProj: { value: new THREE.Matrix4() },
+  /** 1 while the gun you hold hangs on the loadout screen, under its lamp */
+  uStudio: { value: 0 },
 };
 
 export const SHADOW_GLSL = /* glsl */ `
@@ -113,7 +115,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
-        uniform float uOpenSky;
+        uniform float uOpenSky; uniform float uStudio;
         ${o.objectDetail ? "uniform sampler2D uDetail;" : ""}
         ${SHADOW_GLSL}
         ${GI_GLSL}
@@ -148,12 +150,13 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
           radiance = mix( spmLocal * 0.55, radiance, clamp( spmOpen * 1.4 - 0.15, 0.0, 1.0 ) );
         #endif`);
     // Under the loadout lamp the map's own light would be wrong, so a key, a fill and two rims move with the camera.
-    if (kind === "studio") s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `
+    if (kind === "studio" || kind === "viewmodel") s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `
         { vec3 v = normalize( vViewPosition ), k = normalize( vec3( -0.55, 0.75, 0.65 ) );
           float key = max( 0.0, dot( normal, k ) * 0.8 + 0.2 ), fill = max( 0.0, dot( normal, normalize( vec3( 0.8, 0.1, 0.6 ) ) ) ), edge = pow( 1.0 - max( 0.0, dot( normal, v ) ), 3.0 );
           float shine = pow( max( 0.0, dot( normal, normalize( k + v ) ) ), mix( 70.0, 8.0, roughnessFactor ) ) * mix( 0.6, 0.05, roughnessFactor );
-          outgoingLight = diffuseColor.rgb * ( vec3( 1.9, 1.7, 1.45 ) * key + vec3( 0.2, 0.3, 0.42 ) * fill + 0.1 ) + vec3( 1.6, 1.4, 1.1 ) * shine
-            + edge * ( vec3( 0.5, 0.36, 0.2 ) * max( 0.0, normal.x ) + vec3( 0.18, 0.28, 0.4 ) * max( 0.0, -normal.x ) + 0.05 ) + totalEmissiveRadiance; }
+          vec3 lamp = diffuseColor.rgb * ( vec3( 1.9, 1.7, 1.45 ) * key + vec3( 0.2, 0.3, 0.42 ) * fill + 0.1 ) + vec3( 1.6, 1.4, 1.1 ) * shine
+            + edge * ( vec3( 0.5, 0.36, 0.2 ) * max( 0.0, normal.x ) + vec3( 0.18, 0.28, 0.4 ) * max( 0.0, -normal.x ) + 0.05 ) + totalEmissiveRadiance;
+          outgoingLight = ${kind === "studio" ? "lamp" : "mix( outgoingLight, lamp, uStudio )"}; }
         #include <opaque_fragment>`);
     if (o.cloth) s.fragmentShader = "#define SPM_CLOTH\n" + s.fragmentShader;
   };

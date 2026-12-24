@@ -67,27 +67,30 @@ export class ViewModel {
   }
   /** Where a point on the gun lands on the screen, 0 to 1 from the top left. */
   onScreen(p: THREE.Vector3) { const q = p.clone().applyMatrix4(this.holder.matrix).applyMatrix4(this.cam.projectionMatrix); return { x: q.x * 0.5 + 0.5, y: 0.5 - q.y * 0.5 }; }
-  private look(at: Bench | null, wide: number): View {
-    const g = this.gun!, mid = (g.at.muzzle.z + 0.36) / 2;
-    if (!at) return { yaw: -1.18, pitch: 0.1, dist: 2.5, x: 0.53 * wide, y: 0.03, at: v(0, 0.03, mid) };
-    if (at === "knife") return { yaw: 1.4, pitch: 0.12, dist: 1.15, x: 0, y: 0.05, at: v() }; if (at === "nade") return { yaw: 0.5, pitch: 0.25, dist: 0.5, x: 0, y: 0.02, at: v() };
-    if (at === "rifle" || at === "paint") return { yaw: -1.42, pitch: 0.12, dist: Math.max(2.2, (0.36 - g.at.muzzle.z) * 1.9) / Math.min(1, wide * 1.05), x: 0, y: 0.13, at: v(0, 0.03, mid) };
-    if (at === "recoil") return { yaw: -1.5, pitch: 0.06, dist: Math.max(3, (0.36 - g.at.muzzle.z) * 2.7), x: 0, y: -0.52, at: v(0, 0.03, mid) }; if (at === "who") return this.look(null, wide);
-    const p = this.spots()?.[at] ?? v(), [yaw, pitch, dist] = { optic: [-0.95, 0.24, 1.15], muzzle: [-1.95, 0.12, 0.95], under: [-1.2, -0.12, 1.15], mag: [-1.15, 0.02, 1.1] }[at] as [number, number, number];
-    return { yaw, pitch, dist, x: 0, y: dist * 0.05, at: p };
+  /** The part of the screen the loadout page leaves for the gun: its middle, from -1 to 1 each way, and its share of the width and height. */
+  readonly frame = { x: 0, y: 0, w: 1, h: 1 };
+  private look(at: Bench, aspect: number): View {
+    const g = this.gun!, mid = (g.at.muzzle.z + 0.36) / 2, long = 0.36 - g.at.muzzle.z, half = Math.tan(THREE.MathUtils.degToRad(15)), f = at === "recoil" ? { x: 0, y: 0, w: 1, h: 1 } : this.frame;
+    // far enough back for something this wide and tall to fit
+    const fit = (w: number, h: number) => Math.max(w / (2 * half * aspect * f.w), h / (2 * half * f.h)), view = (yaw: number, pitch: number, dist: number, at = v(), drop = 0): View => ({ yaw, pitch, dist, x: f.x * half * aspect * dist, y: f.y * half * dist + drop, at });
+    if (at === "knife") return view(1.4, 0.12, fit(0.42, 0.24)); if (at === "nade") return view(0.5, 0.25, fit(0.2, 0.17));
+    if (at === "recoil") return view(-1.5, 0.06, Math.max(3, long * 2.7), v(0, 0.03, mid), -0.52);
+    if (at === "rifle" || at === "paint" || at === "who") return view(-1.42, 0.12, fit(long * 1.06, 0.46), v(0, 0, mid));
+    const p = this.spots()?.[at] ?? v(), [yaw, pitch, wide] = { optic: [-0.95, 0.24, 0.62], muzzle: [-1.95, 0.12, 0.5], under: [-1.2, -0.12, 0.62], mag: [-1.15, 0.02, 0.6] }[at] as [number, number, number];
+    return view(yaw, pitch, fit(wide, 0.3), p);
   }
-  /** Title and loadout screens: the rifle hangs in front of the lens, and the view glides to whatever is being changed. */
+  /** The loadout screen: the gun hangs in front of the lens, and the view glides to whatever is being changed. */
   showcase(cam: THREE.PerspectiveCamera, t: number, dt: number, bench: Bench | null) {
     const g = this.gun, h = this.hands; if (!g || !h) return;
     for (const o of [h.left, h.right, h.sleeveL, h.sleeveR]) o.visible = false; this.beam.scale.z = 0.001;
-    this.root.visible = bench !== "who"; if (!this.root.visible) return; this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion);
+    this.root.visible = !!bench && bench !== "who"; if (!bench || bench === "who") { this.view = null; return; } this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion);
     this.cam.aspect = cam.aspect; this.cam.fov = 30; this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
     if (g.bolt) { g.bolt.rotation.z = 0; g.bolt.position.set(0, 0, 0); }
     if (g.mag?.userData.base) { g.mag.position.copy(g.mag.userData.base as THREE.Vector3); g.mag.rotation.x = 0; } g.root.visible = !this.held;
-    const to = this.look(bench, Math.min(1, cam.aspect / 1.78)), prop = (b: Bench | null) => b === "knife" || b === "nade", cut = !this.view || prop(bench) !== prop(this.lastBench) || (prop(bench) && bench !== this.lastBench);
+    const to = this.look(bench, cam.aspect), prop = (b: Bench | null) => b === "knife" || b === "nade", cut = !this.view || prop(bench) !== prop(this.lastBench) || (prop(bench) && bench !== this.lastBench);
     if (bench !== this.lastBench) { Object.assign(this.spin, { x: 0, y: 0, zoom: 1 }); this.lastBench = bench; }
     const w = (this.view ??= to), k = cut ? 1 : 1 - Math.exp(-7 * dt); for (const n of ["yaw", "pitch", "dist", "x", "y"] as const) w[n] += (to[n] - w[n]) * k; w.at.lerp(to.at, k);
-    const sway = bench ? 0.06 : 0.16; this.holder.rotation.set(THREE.MathUtils.clamp(w.pitch + this.spin.y, -1.3, 1.3), w.yaw + Math.sin(t * 0.35) * sway + this.spin.x, 0, "XYZ");
+    const sway = 0.06; this.holder.rotation.set(THREE.MathUtils.clamp(w.pitch + this.spin.y, -1.3, 1.3), w.yaw + Math.sin(t * 0.35) * sway + this.spin.x, 0, "XYZ");
     this.holder.position.set(w.x, w.y + Math.sin(t * 0.9) * 0.004 * (w.dist / 2.5), -w.dist * this.spin.zoom).sub(w.at.clone().applyEuler(this.holder.rotation));
     // it still kicks when you try the recoil out
     const kp = this.pos.step(dt, v()), kr = this.rot.step(dt, v()); this.holder.position.add(v(kp.z, kp.y, 0)); this.holder.rotation.z += kr.x * 0.16; this.holder.updateMatrix();
