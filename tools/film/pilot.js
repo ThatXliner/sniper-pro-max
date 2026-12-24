@@ -1,7 +1,7 @@
 /* Somebody who plays: runs, slides, hops off walls and shoots whoever comes into view, deciding afresh each frame. It only ever presses keys and turns its head, so everything it does a person could. */
 film.pilot = (p, W, io, { seed = 1, yaw = 0, game: g = null, aim = 15 } = {}) => {
   const { V, rand } = film.kit, r = rand(seed), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), D = 1 / 60, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-  const ride = 0.06 + r() * 0.16, glide = 0.26 + r() * 0.2, sway = 0.25 + r() * 0.35, brave = r();
+  const ride = 0.06 + r() * 0.16, glide = 0.48 + r() * 0.24, sway = 0.25 + r() * 0.35, brave = r();
   const look = { yaw, pitch: 0, vy: 0, vp: 0 }, S = { go: yaw, side: 0, hop: -9, jumpAt: -9, tuck: false, doubled: false, ran: 0, picked: 0, foe: null, since: 0, shot: -9, fired: 0, let: 0, tries: 0 }; let t = 0, was = "ground"; const been = [];
   const ray = (a, d, y = 0.9) => { const h = W.cast(p.pos.clone().setY(p.pos.y + y), new V(-Math.sin(a), 0, -Math.cos(a)), d); return h ? h.distance : d; };
   const floor = (a = 0, ahead = 0) => { const q = p.pos.clone().setY(p.pos.y + 0.5); q.x -= Math.sin(a) * ahead; q.z -= Math.cos(a) * ahead; const h = W.cast(q, new V(0, -1, 0), 30); return h ? h.distance - 0.5 : 30; };
@@ -30,9 +30,9 @@ film.pilot = (p, W, io, { seed = 1, yaw = 0, game: g = null, aim = 15 } = {}) =>
       const h = Math.atan2(-p.vel.x, -p.vel.z), near = s > 2 ? ray(h, 0.74 + s * 0.03, 0.8) < 0.73 + s * 0.03 : false, below = floor();
       if (near && p.vel.y < 9) { const q = W.cast(p.pos.clone().setY(p.pos.y + 0.8), new V(-Math.sin(h), 0, -Math.cos(h)), 1.6); if (q && Math.abs(q.normal.y) < 0.3) { const right = q.normal.x * Math.cos(S.go) - q.normal.z * Math.sin(S.go); S.side = right > 0 ? -1 : 1; } S.hop = t; S.tuck = false; tap("jump"); }
       else if (!S.doubled && p.vel.y < -3 && (below > 2.4 || (ahead < 4 && brave > 0.4)) && t - S.hop > 0.3) { S.doubled = true; S.hop = t; tap("jump"); }
-      else if (!S.tuck && t - S.hop > 0.22 && (below < 2.2 || p.vel.y < 0) && Math.min(ray(S.go + 1.57, 3), ray(S.go - 1.57, 3)) > 1.4) { S.tuck = true; tap("slide"); }
+      else if (!S.tuck && t - S.hop > 0.22 && ((below < 2.2 && p.vel.y < 0) || (p.vel.y < 0 && Math.min(ray(S.go + 1.57, 3), ray(S.go - 1.57, 3)) > 1.4))) { S.tuck = true; tap("slide"); }
     } else if (at === "slide" && m.since > glide) { tap("jump"); S.hop = t; }
-    else if (at === "ground" && t > 0.3) { if (S.foe && t - S.ran > 0.05) { S.ran = t + 0.3; tap(s > 6.4 ? "slide" : "jump"); if (s <= 6.4) S.hop = t; } else if (ahead < 2.2) { if (t - S.hop > 0.35) { tap("jump"); S.hop = t; } } else if (t - S.ran > 0.16 && s > 6.4) { S.ran = t + 0.5; if (S.n = (S.n ?? 0) + 1, S.n % 3 === 0) { tap("jump"); S.hop = t; } else tap("slide"); } }
+    else if (at === "ground" && t > 0.3) { if (S.foe && t - S.ran > 0.05) { S.ran = t + 0.3; tap(s > 6.4 ? "slide" : "jump"); if (s <= 6.4) S.hop = t; } else if (ahead < 2.2) { if (t - S.hop > 0.35) { tap("jump"); S.hop = t; } } else if (t - S.ran > 0.16 && s > 6.4) { S.ran = t + 0.5; tap("slide"); } }
     // which way to lean: over to the far wall after a hop, then along again
     const leaning = S.side && t - S.hop < 0.36, way = S.go + (leaning ? S.side * 0.8 : 0);
     // eyes
@@ -60,7 +60,9 @@ film.flows = async ({ n = 10, seed = 1, secs = 40, len = 8, low = -99, high = 99
     for (let f = 0; f < len * 60; f++) { const l = P.step(); p.yaw = l.yaw; p.pitch = l.pitch; p.update(D, io, 0, 0.98); hit.clear(); path.push(p.pos.toArray()); if (f > 30) { fast += p.speed; if (p.speed < 5 && p.move.at !== "mantle") slow++; } if (slow > 24 || p.pos.y < -20) break; }
     if (path.length < len * 60) continue; const c = (k) => ev.filter((e) => e[1] === k).length, walls = c("wall"), ys = path.map((q) => q[1]), kinds = ["slide", "wall", "double", "mantle", "tuck"].filter((k) => c(k)).length; let turns = 0, last = null; for (const e of ev) if (["slide", "wall", "double", "mantle", "jump"].includes(e[1])) { if (e[1] !== last) turns++; last = e[1]; }
     let area = 0; const cells = new Set(path.map((q) => Math.round(q[0] / 5) + "," + Math.round(q[2] / 5))); area = cells.size;
-    all.push({ score: Math.min(walls, 14) * 1.2 + kinds * 3 + Math.min(turns, 24) * 0.4 + (fast / path.length) * 1.5 + area * 0.5 - slow * 0.3 + (Math.max(...ys) - Math.min(...ys)) * 0.4, at: at.toArray().map((x) => +x.toFixed(2)), yaw: +yaw.toFixed(3), seed: sd, count: Object.fromEntries(["slide", "wall", "double", "mantle", "tuck", "jump"].map((k) => [k, c(k)])), mean: +(fast / path.length).toFixed(1), slow, rise: +(Math.max(...ys) - Math.min(...ys)).toFixed(1), path: path.filter((_, k) => k % 30 === 0).map((q) => q.map((x) => +x.toFixed(1))) });
+    all.push({ score: Math.min(walls, 14) * 1.2 + kinds * 3 + film.links(ev) * 1.2 + (fast / path.length) * 1.5 + area * 0.5 - slow * 0.3 + (Math.max(...ys) - Math.min(...ys)) * 0.4, at: at.toArray().map((x) => +x.toFixed(2)), yaw: +yaw.toFixed(3), seed: sd, count: Object.fromEntries(["slide", "wall", "double", "mantle", "tuck", "jump"].map((k) => [k, c(k)])), mean: +(fast / path.length).toFixed(1), slow, rise: +(Math.max(...ys) - Math.min(...ys)).toFixed(1), path: path.filter((_, k) => k % 30 === 0).map((q) => q.map((x) => +x.toFixed(1))) });
   }
   const kept = []; for (const o of all.sort((a, b) => b.score - a.score)) { if (kept.some((k) => Math.hypot(k.at[0] - o.at[0], k.at[2] - o.at[2]) < 7)) continue; kept.push(o); if (kept.length >= n) break; } return { tried, whole: all.length, kept };
 };
+// how often a slide leads into another move, or another move into a slide
+film.links = (moves) => { const n = moves.map((m) => m[1]).filter((k) => ["slide", "wall", "double", "mantle"].includes(k)); return n.filter((k, i) => i && (k === "slide") !== (n[i - 1] === "slide")).length; };
