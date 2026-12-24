@@ -7,7 +7,10 @@ import type { Legs } from "./config";
 const STUD = 1.78 / 5;
 /** A place to go, and the line that led there. */
 export interface Route { to: THREE.Vector3; path: THREE.Vector3[] }
-const LEDGE = 1.2, G = 196.2 * STUD, JUMP = Math.sqrt(2 * G * 4 * STUD), RISE = JUMP / G, R = 0.34, STAND = 1.78, LOW = 1.0, ASIDE = [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4, 0.5, -0.5];
+const LEDGE = 1.2, G = 196.2 * STUD;
+/** How fast a jump leaves the ground, in metres a second. */
+export const JUMP = Math.sqrt(2 * G * 4 * STUD);
+const RISE = JUMP / G, R = 0.34, STAND = 1.78, LOW = 1.0, ASIDE = [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4, 0.5, -0.5];
 /** Metres a second at a walk, before the gun's weight. */
 export const WALK = 14.5 * STUD;
 const SPRINT = WALK * 1.4, AIM = WALK * 0.7, CROUCH = WALK * 0.55;
