@@ -149,6 +149,32 @@ describe("movement", () => {
   });
 });
 
+describe("getting past the end of something", () => {
+  // a rail across the way at two heights, like the ones on the fire stairs, ending at x = 0; you're running at it toward -z
+  const rail = () => { const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); for (const y of [0.5, 0.92]) k.slab("cobble", -20, 0, y - 0.022, y + 0.022, -0.022, 0.022); return new Collision(k.soup); };
+  const go = (w: Collision, x: number, z: number, s: number, held: Action[] = ["forward", "sprint"], aim = 0) => { const p = new Player(w), i = pad(); p.spawn(new THREE.Vector3(x, 0.02, z), 0); for (const a of held) i.down.add(a); for (let t = 0; t < s; t += 1 / 60) p.update(1 / 60, i as unknown as Input, aim, 1); return p; };
+  test("sprinting into the end of a rail carries you round it", () => { const w = rail(), clear = go(w, 3, 6, 1.5).pos.z; for (let x = -0.18; x < 0.34; x += 0.05) { const p = go(w, x, 6, 1.5); expect(p.pos.z).toBeLessThan(clear + 1); expect(Math.abs(p.pos.x - x)).toBeLessThan(0.7); } });
+  test("so does walking off from a standstill against it", () => { for (let x = -0.18; x < 0.34; x += 0.05) expect(go(rail(), x, 0.4, 1, ["forward"]).pos.z).toBeLessThan(-1); });
+  test("the middle of a rail still stops you where you hit it", () => { const p = go(rail(), -5, 6, 2); expect(p.pos.z).toBeGreaterThan(0.3); expect(p.pos.x).toBeCloseTo(-5, 2); });
+  test("aiming or crouched, you stay where you put yourself", () => { expect(go(rail(), 0, 0.4, 1, ["forward"], 1).pos.z).toBeGreaterThan(0.1); const p = new Player(rail()), i = pad(); p.spawn(new THREE.Vector3(0, 0.02, 0.4), 0); run(p, i, 0.2); i.tap("slide"); run(p, i, 0.4); i.down.add("forward"); run(p, i, 1); expect(p.bodyHeight).toBeLessThan(1.1); expect(p.pos.z).toBeGreaterThan(0.1); });
+  test("it never takes you over an edge to get past", () => { const k = new Kit(); k.slab("cobble", -30, 0.05, -1, 0, -30, 30); k.slab("cobble", -30, 30, -9, -8, -30, 30); k.slab("cobble", -20, 0, 0, 3, -0.1, 0.1); const p = go(new Collision(k.soup), -0.1, 3, 2); expect(p.pos.y).toBeGreaterThan(-0.1); expect(p.pos.z).toBeGreaterThan(0.3); });
+});
+
+describe("climbing out of a window", () => {
+  // you're indoors at z > 0, in front of a wall that goes on up, with one gap in it: `w` wide, from `lo` to `hi`
+  const room = (lo = 1, hi = 2.2, w = 1, more?: (k: Kit) => void) => { const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); k.slab("cobble", -20, -w / 2, 0, 5, -0.2, 0.2); k.slab("cobble", w / 2, 20, 0, 5, -0.2, 0.2); k.slab("cobble", -w / 2, w / 2, 0, lo, -0.2, 0.2); k.slab("cobble", -w / 2, w / 2, hi, 5, -0.2, 0.2); more?.(k); return new Collision(k.soup); };
+  const jump = (c: Collision, x = 0, z = 0.9, yaw = 0, s = 1.4) => { const p = new Player(c), i = pad(); p.spawn(new THREE.Vector3(x, 0.02, z), yaw); run(p, pad(), 0.2); i.down.add("forward"); i.tap("jump"); run(p, i, s); return p; };
+  test("jumping at it takes you out the other side, back on your feet", () => { for (const [lo, hi] of [[0.5, 1.7], [1, 2.1], [1.1, 2.7], [1.8, 3]] as const) { const p = jump(room(lo, hi)); run(p, pad(), 0.6); expect(p.pos.z).toBeLessThan(-1); expect(p.pos.y).toBeLessThan(0.1); expect(p.bodyHeight).toBeGreaterThan(1.7); } });
+  test("so does being a bit off to one side, or at an angle", () => { for (const x of [-0.5, -0.25, 0.25, 0.5]) expect(jump(room(), x).pos.z).toBeLessThan(-1); for (const yaw of [-0.4, 0.4]) expect(jump(room(), 0, 0.7, yaw).pos.z).toBeLessThan(-1); });
+  test("and running at it from across the room", () => { const p = new Player(room()), i = pad(); p.spawn(new THREE.Vector3(0, 0.02, 6), 0); i.down.add("forward").add("sprint"); run(p, i, 0.7); i.tap("jump"); run(p, i, 1); expect(p.pos.z).toBeLessThan(-1); });
+  test("walking into it without jumping keeps you in", () => { const p = new Player(room()), i = pad(); p.spawn(new THREE.Vector3(0, 0.02, 0.9), 0); i.down.add("forward"); run(p, i, 1.4); expect(p.pos.z).toBeGreaterThan(0.4); });
+  test("a gap you wouldn't fit through keeps you in, and so do bars, glass, and the edge of the map", () => {
+    const shut = [room(1, 1.8), room(1, 2.2, 0.5), room(1, 2.2, 1, (k) => k.slab("cobble", -0.02, 0.02, 1, 2.2, -0.02, 0.02)), room(1, 2.2, 1, (k) => k.slab("cobble", -0.5, 0.5, 1, 2.2, -0.01, 0.01)), room(1, 2.2, 1, (k) => k.clip(-20, 20, 0, 9, -9, -0.3))];
+    for (const c of shut) for (const x of [-0.3, 0, 0.3]) expect(jump(c, x, 0.9, 0, 2).pos.z).toBeGreaterThan(0.2);
+  });
+  test("you're never left standing with your head in the wall", () => { for (let hi = 2.1; hi < 3; hi += 0.1) { const c = room(1, hi), p = new Player(c), i = pad(); p.spawn(new THREE.Vector3(0, 0.02, 0.9), 0); run(p, pad(), 0.2); i.down.add("forward"); i.tap("jump"); run(p, i, 1.4); expect(p.pos.z).toBeLessThan(-1); } });
+});
+
 test("a fast mantle never lands you behind the edge of the map", () => {
   const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); k.slab("cobble", 4, 10, 0, 1.6, -30, 30); k.clip(4.05, 10, -1, 14, -30, 30); const w = new Collision(k.soup);
   for (let x = 1; x < 3.6; x += 0.1) for (let a = 0.05; a < 1.5; a += 0.05) {

@@ -2,7 +2,7 @@
 Run: Blender --background --python tools/blender/models.py [-- awp barrett ...]
 Blender axes: barrel/facing +Y, up +Z, right +X. glTF export turns that into -Z forward, +Y up."""
 import bpy, bmesh, math, os, sys
-from mathutils import Vector, Matrix, Quaternion
+from mathutils import Vector, Matrix, Quaternion, geometry
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "public", "models")
 MATS = {"paint": (.25, .27, .24), "black": (.02, .02, .022), "steel": (.18, .18, .19), "nickel": (.55, .56, .58), "wood": (.3, .13, .06), "rubber": (.012, .012, .012), "glass": (.02, .03, .05), "lens": (.1, .2, .25), "accent": (.8, .3, .05), "brass": (.6, .4, .1), "hull": (.5, .03, .02), "blued": (.03, .035, .05), "leather": (.2, .07, .025), "copper": (.6, .2, .07), "paper": (.7, .62, .45), "primer": (.16, .05, .32), "spud": (.42, .27, .12), "striped": (.85, .82, .74), "bottle": (.02, .2, .06), "smoky": (.05, .055, .065), "ball_a": (.9, .06, .25), "ball_b": (.95, .5, .03), "ball_c": (.04, .45, .9),
@@ -423,6 +423,17 @@ def loft(rings, mat, seg=28, square=.8, name="p"):
         for i in range(seg): bm.faces.new((a[i], a[(i + 1) % seg], b[(i + 1) % seg], b[i]))
     bm.faces.new(vs[0]); bm.faces.new(vs[-1]); return mk(name, bm, mat, .0008, 2, angle=50)
 
+def band(outline, y0, y1, t, mat):
+    """Tape or paper round something: a hollow strip `t` thick. outline: (x, z) in order, all the way round"""
+    n = len(outline); out = []
+    for i in range(n): a, b = Vector(outline[i - 1]), Vector(outline[(i + 1) % n]); d = (b - a).normalized(); out.append((outline[i][0] + d.y * t, outline[i][1] - d.x * t))
+    bm = bmesh.new(); vs = [[bm.verts.new((x, y, z)) for x, z in pts] for pts, y in ((out, y0), (out, y1), (outline, y1), (outline, y0))]
+    for a, b in zip(vs, vs[1:] + vs[:1]):
+        for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    return mk("p", bm, mat, t * .3, 1)
+
+def circle(r, z, n=40): return [(math.cos(i / n * math.tau) * r, z + math.sin(i / n * math.tau) * r) for i in range(n)]
+
 def octagon(pts, y, z, mat):
     """A lathe with eight sides, one of them flat on top."""
     o = lathe([(a, r / math.cos(math.pi / 8)) for a, r in pts], 0, 0, 0, mat, 8); o.data.transform(Matrix.Translation((0, y, z)) @ Matrix.Rotation(math.pi / 8, 4, "Y")); return o
@@ -640,10 +651,13 @@ def firework():
     reset(); Z = .066; b = []
     b += [loft([(-.085, .012, .017, .0165), (-.05, .013, .019, .018), (.04, .012, .0165, .017), (.15, .015, .0125, .015), (.165, .016, .0105, .0135)], "wood", 28, .7), loft([(-.0, 0, .0205, .015), (.055, 0, .021, .0165), (.095, 0, .024, .0175), (.112, 0, .022, .016)], "wood", 24, .8)]; b[-1].data.transform(Matrix.Translation((0, -.05, .012)) @ Matrix.Rotation(math.radians(-107), 4, "X"))
     # the bottle, open towards them
-    b += [lathe([(0, .02), (.001, .034), (.006, .0375), (.125, .0375), (.15, .033), (.172, .02), (.186, .0148), (.238, .0138), (.239, .0165), (.25, .0165), (.252, .0145), (.252, .0112), (.19, .0112)], -.09, 0, Z, "bottle", 40), lathe([(0, .0377), (0, .038), (.062, .038), (.062, .0377)], -.052, 0, Z, "paper", 40), lathe([(0, .0381), (0, .0383), (.006, .0383), (.006, .0381)], -.044, 0, Z, "hull", 40), lathe([(0, .0381), (0, .0383), (.004, .0383), (.004, .0381)], .0, 0, Z, "hull", 40)]
-    # tape round the lot, twice, and one wrap at the neck
-    wrap = lambda y, w, top, low, half: prism(curve([(0, top), (half * .8, top - .012), (half, top - .036), (half * .72, low + .02), (half * .5, low), (0, low - .001), (-half * .5, low), (-half * .72, low + .02), (-half, top - .036), (-half * .8, top - .012), (0, top)], 5)[:-1], y, y + w, "steel", .0006)
-    b += [wrap(-.074, .019, Z + .0392, -.007, .0392), wrap(.018, .02, Z + .0392, -.006, .0392), wrap(.112, .02, Z + .0165, .0, .0185)]
+    b += [lathe([(0, .02), (.001, .034), (.006, .0375), (.125, .0375), (.15, .033), (.172, .02), (.186, .0148), (.238, .0138), (.239, .0165), (.25, .0165), (.252, .0145), (.252, .0112), (.19, .0112)], -.09, 0, Z, "bottle", 40)]
+    b += [band(circle(.0376, Z), -.052, .01, .0003, "paper"), band(circle(.0379, Z), -.044, -.038, .0003, "hull"), band(circle(.0379, Z), 0, .004, .0003, "hull")]
+    # tape round the lot, twice, and one wrap at the neck, pulled tight over the bottle and the wood under it
+    def wrap(y, w, r, z, hz, hx):
+        f = lambda v: math.copysign(abs(v) ** .7, v); q = circle(r, Z) + [(f(math.cos(i / 40 * math.tau)) * hx, z + f(math.sin(i / 40 * math.tau)) * hz) for i in range(40)]
+        return band([q[i] for i in geometry.convex_hull_2d([Vector(v) for v in q])], y, y + w, .0009, "steel")
+    b += [wrap(-.074, .019, .0376, .0125, .0186, .0178), wrap(.018, .02, .0376, .0125, .0176, .0176), wrap(.112, .02, .0147, .014, .0145, .0162)]
     # a nail for a trigger, a bent bit of wire to aim through
     b += [rod((0, .006, .0), (0, .001, -.024), .0022, .0018, "steel", 10, 0), rod((0, -.0645, Z + .038), (0, -.0645, Z + .0585), .0013, .0013, "steel", 8, 0), ring(-.0645, Z + .0635, .0062, .0045, .0018, "steel", 20)]
     join(b, "body")

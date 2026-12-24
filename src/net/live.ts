@@ -77,7 +77,7 @@ export class Live implements Cast {
       s.kill(name(k, m.k), name(v, m.v), m.gun, m.head);
     }
     else if (m.t === "nade") s.nade(`${m.id}:${m.n}`, m, by(m.id)); else if (m.t === "burst") s.burst(`${m.id}:${m.n}`, m, by(m.id)?.team !== 0, by(m.id));
-    else if (m.t === "cue") { const b = by(m.id); if (b?.alive) s.hooks.cue(b, m.kind, new THREE.Vector3(...m.p), m.to && new THREE.Vector3(...m.to), m.s); }
+    else if (m.t === "cue") { const b = by(m.id); if (b?.alive) s.hooks.cue(b, m.kind, new THREE.Vector3(...m.p)); }
     else if (m.t === "splat") { const b = by(m.id); if (b || m.id === this.id) s.splat(b ?? null, m); }
     else if (m.t === "away") s.away(); else if (m.t === "over") { this.score = m.score; s.over(); } else if (m.t === "round") s.round0(); else if (m.t === "ping") s.ping(); else if (m.t === "idle") { this.closed = true; this.ws.close(); s.lost("You were away for a while, so your seat went to a bot."); }
   }

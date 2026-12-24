@@ -1,6 +1,6 @@
 import { at as file } from "../engine/files";
 import { SLOTS, slotFor } from "../engine/own";
-import { ACTIONS, bind, gunFor, gunOn, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
+import { ACTIONS, bind, gunOn, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
 import { DIFFICULTY, LEVELS, online, SENS, TURN, saveSettings, weaponOf, type Settings } from "../game/config";
 import type { Account } from "../net/account";
@@ -87,7 +87,7 @@ export class Menu {
     if (e.code === "Escape" && this.watching && this.reel?.root.isConnected) { this.skip(); return; }
     if (e.code === "Space") { e.preventDefault(); if (!e.repeat && this.panel !== "controls") void this.play(); return; }
     if (this.panel === "loadout") { this.bench.key(e); return; } if (this.panel === "character") { this.cast.key(e); return; }
-    if (this.panel === "none") { const n = this.s.loadouts.length, d = gunFor(gunOn(e.code), this.s.pick, n), by = e.code === "ArrowRight" ? 1 : e.code === "ArrowLeft" ? n - 1 : 0; if (d >= 0) this.pick(d); else if (by) { this.pick((this.s.pick + by) % n); e.preventDefault(); } }
+    if (this.panel === "none") { const n = this.s.loadouts.length, d = gunOn(e.code), by = e.code === "ArrowRight" ? 1 : e.code === "ArrowLeft" ? n - 1 : 0; if (this.s.loadouts[d]) this.pick(d); else if (by) { this.pick((this.s.pick + by) % n); e.preventDefault(); } }
     if (e.code === "Enter" && (e.target as HTMLElement).tagName !== "BUTTON") void this.play();
   }
   private pick(i: number) { takeFirst(this.s, i); this.click(); this.game.hold(); this.render(); }
@@ -139,7 +139,7 @@ export class Menu {
     const s = this.s, k = h("section", "setup"), opts = h("div", "more"), paused = this.phase === "paused";
     if (paused) k.append(this.halt()); else if (this.phase === "over" && this.result) k.append(this.report(this.result));
     if (!paused) {
-      const modes = this.choice("Match", [{ v: "skirmish", label: `First to ${RULES.live.goal}`, note: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.` }, { v: "endless", label: "Endless", note: "No score limit. Stay as long as you like." }, { v: "live", label: "Live", note: `Real people, eight a side. First to ${RULES.live.goal}, or ahead after ${RULES.live.limit / 60} minutes. Bots fill the empty seats.` }, { v: "duel", label: "1v1", note: `Just you and one other. First to ${RULES.duel.goal}, guns untuned.` }], s.mode, (v) => { s.mode = v; if (online(v)) void this.count(); }); modes.classList.add("modes");
+      const modes = this.choice("Match", [{ v: "skirmish", label: `First to ${RULES.live.goal}`, note: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.` }, { v: "endless", label: "Endless", note: "No score limit. Stay as long as you like." }, { v: "live", label: "Live", note: `Real people, eight a side. First to ${RULES.live.goal}, or ahead after ${RULES.live.limit / 60} minutes. Bots fill the empty seats.` }, { v: "duel", label: "1v1", note: `Just you and one other. First to ${RULES.duel.goal} in ${RULES.duel.limit / 60} minutes, guns untuned.` }], s.mode, (v) => { s.mode = v; if (online(v)) void this.count(); }); modes.classList.add("modes");
       k.append(modes, posters(s.map, (v) => { s.map = v; this.save(); this.click(); this.render(); })); if (online(s.mode)) opts.append(...this.live());
     }
     if (!(online(s.mode) && (paused || s.room === "open"))) opts.append(this.choice("Bots", LEVELS.map((d) => ({ v: d, label: DIFFICULTY[d].name, note: DIFFICULTY[d].blurb })), s.difficulty, (v) => { s.difficulty = v; }));
@@ -170,7 +170,7 @@ export class Menu {
   }
   /** Copies the feel of another game: the distance that turns you once there turns you once here. */
   private matchTurn() {
-    const d = h("div", "match", "<p>To match Phantom Forces, find how far you slide the mouse there for one full turn. Then press this, slide it that far and click.</p>"), b = h("button", "link", "Match my turn") as HTMLButtonElement; b.type = "button";
+    const d = h("div", "match", "<p>To match your favorite FPS game, find how far you slide the mouse there for one full turn. Then press this, slide it that far and click.</p>"), b = h("button", "link", "Match my turn") as HTMLButtonElement; b.type = "button";
     b.onclick = async () => {
       this.click(); b.textContent = "Slide sideways, then click"; const n = await this.game.input.measure(b);
       if (n !== null && n >= 100) { this.s.sens = Math.min(SENS.max, Math.max(SENS.min, (Math.PI * 2) / (n * TURN))); this.save(); this.render(); } else b.textContent = n === null ? "Match my turn" : "Too short. Try again";

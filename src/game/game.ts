@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { Audio } from "../engine/audio";
 import { Input } from "../engine/input";
-import { gunFor, keyName, keysFrom, type Action } from "../engine/keys";
+import { keyName, keysFrom, type Action } from "../engine/keys";
 import { shared } from "../engine/lighting";
 import { MAX_SMOKE, Pipeline, screen } from "../engine/pipeline";
 import { loadWorld, texturesReady, type World } from "../engine/world";
@@ -186,7 +186,7 @@ export class Game {
     const hooks: SquadHooks = {
       shot: (b) => this.report(b, b.rig.fwd, b.gun, !!b.gun.suppressed), arm: (b) => void this.arm(b),
       nade: (b, n, kind, p, v) => this.lobbed(`${b.id}:${n}`, b, kind, p, v), burst: (b, n, kind, at, damage) => this.landed(`${b.id}:${n}`, b, kind, at, damage),
-      hit: (b, v, killed, at) => this.onHit(b, noTags(), v, "torso", at, killed, b.pos.distanceTo(v.pos), NADES.frag.name), cue: (b, kind, at, to, s) => this.onCue(b, kind, at, to ?? at, s),
+      hit: (b, v, killed, at) => this.onHit(b, noTags(), v, "torso", at, killed, b.pos.distanceTo(v.pos), NADES.frag.name), cue: (_b, kind, at) => this.onCue(kind, at),
       glint: (b) => { const eye = this.player.eyePos(), k = 0.6 + b.charge * 1.1; this.fx.emit({ pos: b.rig.muzzle.clone().lerp(eye, 0.02), color: 0xffe0ea, life: 0.05, size: 0.35 * k + eye.distanceTo(b.pos) * 0.007 * k, glow: 5 * k }); if (b.charge > 0.7 && b.target?.human) this.fx.trail(b.rig.muzzle, eye.clone().add(new THREE.Vector3(0, -0.12, 0)), 0xff2a55, 0.006, 0.03, false, 1.4); if (this.now - (this.glints.get(b) ?? -9) > 2) { this.glints.set(b, this.now); if (b.target?.human) this.audio.play("glint", { gain: 1.1 }); } this.marks.set(b, this.now); },
       step: (b) => { if (b.pos.distanceTo(this.player.pos) < 17) this.audio.play("step", { at: b.pos, gain: b.team === 1 ? 1.5 : 0.6, vary: 0.09 }); },
       smoked: (a, b) => this.gadgets.blocks(a, b),
@@ -228,12 +228,8 @@ export class Game {
     };
   }
   /** Something a bot does that would feel unfair if you couldn't see or hear it coming. */
-  private onCue(b: Bot, kind: Cue, at: THREE.Vector3, to: THREE.Vector3, s = 0) {
-    const a = this.audio, g = this.gadgets, hex = b.team === 1 ? 0xff1f52 : 0x2fd0ff;
-    if (kind === "pin") a.play("pin", { at, gain: 2 }); else if (kind === "jump" || kind === "slide") { if (at.distanceTo(this.player.pos) < 24) a.play(kind, { at, gain: 1.2 }); if (kind === "slide") this.fx.puff(at, 0xd9c4a5, 10, 1.8, 0.3); }
-    else if (kind === "dash") { g.streak(at, to, hex); a.play("blink", { at: to, rate: 1.2, gain: 1.4 }); this.marks.set(b, this.now); }
-    else if (kind === "mark") { g.omen(b, to, s, hex); a.play("veil", { at: to, gain: 2 }); if (b.team === 1 && this.self.alive && to.distanceTo(this.player.pos) < 24) this.hud.runText(`Teleport ${this.where(to)}`); }
-    else { g.arrive(at, to, hex); a.play("blink", { at: to, rate: 0.85, gain: 2 }); this.marks.set(b, this.now); }
+  private onCue(kind: Cue, at: THREE.Vector3) {
+    const a = this.audio; if (kind === "pin") a.play("pin", { at, gain: 2 }); else { if (at.distanceTo(this.player.pos) < 24) a.play(kind, { at, gain: 1.2 }); if (kind === "slide") this.fx.puff(at, 0xd9c4a5, 10, 1.8, 0.3); }
   }
   /** when a quiet duel last showed you both to each other */ private pinged = -9;
   /** Says who you're up against in a duel. */
@@ -252,7 +248,7 @@ export class Game {
 
   /** The row of guns is up, so number keys pick one for your next spawn. */
   private picking = false; private shutAt = Infinity;
-  private offer(on: boolean) { this.picking = on; this.shutAt = Infinity; this.input.onGun = on ? (key) => this.choose(gunFor(key, this.settings.pick, this.settings.loadouts.length)) : null; }
+  private offer(on: boolean) { this.picking = on; this.shutAt = Infinity; this.input.onGun = on ? (key) => { if (this.settings.loadouts[key]) this.choose(key); } : null; }
   private choose(i: number) {
     if (!this.settings.loadouts[i] || (!this.self.alive && !this.wait.pick())) return;
     // it goes away by itself once you've picked, so the number keys are soon back to swapping weapons
