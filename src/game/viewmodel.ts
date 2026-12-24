@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { AHEAD, LEAN, MOUNT, fit, loadGear, loadGun, loadHands, type GunModel } from "./models";
 import { picture, type Fitted, type Knife, type NadeId, type Rifle, type Slot } from "./config";
 import type { Player } from "./player";
+import { handAt, HALF, lockAt, PAPER, rodAt, stance, steadyAt } from "./drill";
+import { COCKED, during, rodded, type Lock } from "./flintlock";
 import { POUR, SEAT, SHELLS } from "./reload";
 import { shared } from "../engine/lighting";
 
@@ -11,7 +13,7 @@ const seg = (t: number, a: number, b: number) => ease((t - a) / (b - a));
 /** critically-ish damped spring */
 class Spring { x = v(); private d = v(); constructor(private k: number, private c: number) {} push(p: THREE.Vector3) { this.d.add(p); } step(dt: number, to: THREE.Vector3) { const n = Math.ceil(dt / 0.008), h = dt / n; for (let i = 0; i < n; i++) { this.d.addScaledVector(v().subVectors(to, this.x), this.k * h).multiplyScalar(Math.exp(-this.c * h)); this.x.addScaledVector(this.d, h); } return this.x; } }
 
-export type GunAct = { kind: "idle" } | { kind: "bolt"; t: number } | { kind: "reload"; t: number; /** a round was still in the chamber */ warm: boolean } | { kind: "draw"; t: number } | { kind: "swing"; t: number; n: number };
+export type GunAct = { kind: "idle" } | { kind: "bolt"; t: number } | { kind: "reload"; t: number; /** a round was still in the chamber */ warm: boolean } | { kind: "draw"; t: number } | { kind: "swing"; t: number; n: number } | { kind: "lunge"; t: number };
 
 /** What the loadout screen can look at. */
 export type Bench = Slot | "rifle" | "paint" | "recoil" | "who" | "second" | "knife" | "nade";
@@ -27,7 +29,7 @@ export class ViewModel {
   private pos = new Spring(240, 22); private rot = new Spring(210, 17); private lag = new Spring(120, 13);
   private models = new Map<string, Promise<GunModel>>(); private sprint = 0; private slide = 0; private shown = ""; /** where the gun ends behind your hand, and how much height it wants on the loadout screen */ private rear = 0.36; private tall = 0.46;
   private blade: THREE.Object3D | null = null; private pinned: { kind: NadeId; mesh: THREE.Object3D } | null = null; private raise = 0; private tossed = 9; private lastVel = v(); private beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.35, depthWrite: false }));
-  readonly muzzle = v(); readonly eject = v(); readonly offHand = v(); readonly laser = v();
+  readonly muzzle = v(); /** where a flintlock's priming goes off */ readonly pan = v(); readonly eject = v(); readonly offHand = v(); readonly laser = v();
   constructor() { this.root.add(this.holder); this.beam.frustumCulled = false; }
   async init() { this.hands = await loadHands(); this.holder.add(this.hands.right, this.hands.left, this.hands.sleeveR, this.hands.sleeveL); }
   /** Your character's jacket, as far as you can see it. */
@@ -72,7 +74,7 @@ export class ViewModel {
   /** The part of the screen the loadout page leaves for the gun: its middle, from -1 to 1 each way, and its share of the width and height. */
   readonly frame = { x: 0, y: 0, w: 1, h: 1 };
   private look(at: Bench, aspect: number): View {
-    const g = this.gun!, mid = (g.at.muzzle.z + this.rear) / 2, long = this.rear - g.at.muzzle.z, half = Math.tan(THREE.MathUtils.degToRad(15)), f = at === "recoil" ? { x: 0, y: 0, w: 1, h: 1 } : this.frame;
+    const g = this.gun!, end = (g.flint?.tip ?? g.at.muzzle).z, mid = (end + this.rear) / 2, long = this.rear - end, half = Math.tan(THREE.MathUtils.degToRad(15)), f = at === "recoil" ? { x: 0, y: 0, w: 1, h: 1 } : this.frame;
     // far enough back for something this wide and tall to fit
     const fit = (w: number, h: number) => Math.max(w / (2 * half * aspect * f.w), h / (2 * half * f.h)), view = (yaw: number, pitch: number, dist: number, at = v(), drop = 0): View => ({ yaw, pitch, dist, x: f.x * half * aspect * dist, y: f.y * half * dist + drop, at });
     if (at === "knife") return view(1.4, 0.12, fit(0.42, 0.24)); if (at === "nade") return view(0.5, 0.25, fit(0.2, 0.17));
@@ -87,7 +89,7 @@ export class ViewModel {
     for (const o of [h.left, h.right, h.sleeveL, h.sleeveR]) o.visible = false; this.beam.scale.z = 0.001;
     this.root.visible = !!bench && bench !== "who"; if (!bench || bench === "who") { this.view = null; return; } this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion);
     this.cam.aspect = cam.aspect; this.cam.fov = 30; this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
-    if (g.bolt) { g.bolt.rotation.z = 0; g.bolt.position.set(0, 0, 0); } if (g.breech) this.breech(g, 0, 0);
+    if (g.bolt) { g.bolt.rotation.z = 0; g.bolt.position.set(0, 0, 0); } if (g.breech) this.breech(g, 0, 0); if (g.flint) this.works(g.flint, 1, 0, rodAt(0));
     if (g.mag?.userData.base) { g.mag.position.copy(g.mag.userData.base as THREE.Vector3); g.mag.rotation.x = 0; } g.root.visible = !this.held;
     const to = this.look(bench, cam.aspect), prop = (b: Bench | null) => b === "knife" || b === "nade", cut = !this.view || prop(bench) !== prop(this.lastBench) || (prop(bench) && bench !== this.lastBench);
     if (bench !== this.lastBench) { Object.assign(this.spin, { x: 0, y: 0, zoom: 1 }); this.lastBench = bench; }
@@ -121,9 +123,10 @@ export class ViewModel {
     rot.add(v(-0.12, 0.1, -0.35).multiplyScalar(this.raise)); rot.z += LEAN * over * THREE.MathUtils.lerp(0.2, 1, ease(ads));
     // a reload cut short lets go of the pose over a few frames instead of snapping out of it
     const left = act.kind === "draw" ? 0 : Math.exp(-15 * dt), T = this.tuck; T.pose *= left; T.mag *= left; T.hand *= left; let reload = T.pose;
-    if (act.kind === "reload") reload = T.pose = seg(act.t, 0, 0.12) * (1 - seg(act.t, 0.86, 1));
+    if (act.kind === "reload" && !g.flint) reload = T.pose = seg(act.t, 0, 0.12) * (1 - seg(act.t, 0.86, 1));
     if (reload > 0.001 && toy) { target.add(v(-0.05, -0.1, -0.02).multiplyScalar(reload)); rot.add(v(0.62, 0.5, -0.3).multiplyScalar(reload)); }
     else if (reload > 0.001) { const at = act.kind === "reload" ? (T.t = act.t) : T.t; target.add(v(-0.03, (pump ? 0.075 : 0.02) - 0.03 * Math.sin(at * 9) * reload, pump ? -0.05 : 0.03).multiplyScalar(reload)); rot.add(v(0.22, 0.24, pump ? -0.75 : -0.36).multiplyScalar(reload)); }
+    if (g.flint) this.brace(dt, g, act, ease(ads), s, target, rot);
     if (act.kind === "bolt" && r.action === "bolt") { const w = seg(act.t, 0, 0.2) * (1 - seg(act.t, 0.75, 1)); rot.add(v(0.05, 0.1, 0.2).multiplyScalar(w)); target.add(v(-0.035, 0.05, 0.018 * Math.sin(act.t * Math.PI * 2)).multiplyScalar(w)); }
     if (act.kind === "bolt" && pump) { const w = seg(act.t, 0.05, 0.35) * (1 - seg(act.t, 0.6, 0.95)); rot.add(v(0.07, 0.05, 0.12).multiplyScalar(w)); target.add(v(-0.01, -0.012, 0.03 * Math.sin(act.t * Math.PI * 2)).multiplyScalar(w)); }
     if (act.kind === "bolt" && toy) { const w = seg(act.t, 0, 0.3) * (1 - seg(act.t, 0.55, 1)); rot.add(v(0.08, 0.05, -0.22).multiplyScalar(w * (1 - ads * 0.75))); target.add(v(-0.01, 0.045, 0.01).multiplyScalar(w * (1 - ads * 0.75))); }
@@ -154,7 +157,7 @@ export class ViewModel {
     const magHold = feed ? feed : g.mag ? g.mag.position.clone().add(v(0, -0.055, 0)) : g.at.fore.clone(), fore = g.at.fore.clone(); if (pump) fore.z += pull * travel;
     h.left.position.copy(fore).lerp(magHold, leftOnMag); h.left.rotation.set(0.25 * leftOnMag, 0, 0.35 * leftOnMag + (pistol ? 0.5 : 0));
     const hook = p.move.at === "hook" ? 1 : 0; if (hook) { h.left.position.lerp(v(-0.24, 0.05, -0.3), 0.8); h.left.rotation.set(1, 0.2, 0.3); }
-    if (g.breech) this.load(g, h, act);
+    if (g.breech) this.load(g, h, act); if (g.flint) this.drill(dt, g, h, act);
     if (g.toy) this.play(dt, g, h, act, reload, dv);
     if (g.laser) this.beam.scale.z = 30 * (1 - ads * 0.9);
     this.finish(cam, h, p, g);
@@ -190,6 +193,32 @@ export class ViewModel {
     h.left.position.lerp(tube.position.clone().add(v(0, -0.008, 0.05).applyQuaternion(tube.quaternion)), held); h.left.quaternion.slerp(tube.quaternion, held);
   }
 
+  /** What a flintlock has to show for itself, from the game. */
+  lock: Lock = { done: 1, lit: false, rod: "home" };
+  private stand = { w: 0, at: stance(0) }; private lockwork = [1, 0]; private wrist = { w: 0, at: handAt(0), left: 0 };
+  /** Follows the drill's stances, always gliding, so it can be picked up or dropped at any step. The bayonet goes in along the way you're looking. */
+  private brace(dt: number, g: GunModel, act: GunAct, aimed: number, s: number, target: THREE.Vector3, rot: THREE.Vector3) {
+    // aiming, the muzzle comes up until the stud stands on the breech. From the hip it swings in, or all that length would be hidden behind itself
+    const { stud } = g.flint!, eye = g.at.sight; rot.x += aimed * Math.atan((eye.y - stud.y) / -stud.z); rot.add(v(0.05, 0.14, 0).multiplyScalar((1 - aimed) * (1 - s))); target.add(v(0.02, 0, 0).multiplyScalar(1 - aimed));
+    const S = this.stand, on = act.kind === "reload" && act.t < COCKED, k = 1 - Math.exp(-13 * dt); if (on) { const to = stance(act.t); if (S.w < 0.02) S.at = to; else S.at = S.at.map((v, i) => v + (to[i]! - v) * k); } S.w += (+on - S.w) * (1 - Math.exp(-(on ? 11 : 9) * dt));
+    const [x, y, z, a, b, c] = S.at as [number, number, number, number, number, number]; target.lerp(v(x, y, z), S.w); rot.lerp(v(a, b, c), S.w);
+    if (act.kind === "lunge") { const back = seg(act.t, 0, 0.2) * (1 - seg(act.t, 0.2, 0.34)), out = seg(act.t, 0.18, 0.34) * (1 - seg(act.t, 0.46, 0.95)); target.add(v(0, 0.02, 0.12).multiplyScalar(back)).add(v(-0.1, 0.06, -0.3).multiplyScalar(out)); rot.add(v(0.02, 0.05, 0.1).multiplyScalar(back)).add(v(-0.03, 0.02, -0.12).multiplyScalar(out)); }
+  }
+  private works({ hammer, frizzen, ramrod }: NonNullable<GunModel["flint"]>, cock: number, open: number, [along, lift, side, turn]: number[]) {
+    hammer.rotation.x = -(1 - cock) * 0.84; frizzen.rotation.x = -open * 1.22; ramrod.rotation.y = turn!; ramrod.position.set(side! - Math.sin(turn!) * HALF, 0.05 + lift!, -along! - Math.cos(turn!) * HALF);
+  }
+  /** The right hand does everything, and the left slides up the barrel to hold it still. */
+  private drill(dt: number, g: GunModel, h: NonNullable<ViewModel["hands"]>, act: GunAct) {
+    const f = g.flint!, { done, lit, rod } = this.lock, on = act.kind === "reload" && act.t < COCKED, t = on ? act.t : done, L = this.lockwork, W = this.wrist;
+    const to = lit ? [0, 1] : lockAt(t), k = 1 - Math.exp(-(lit ? 90 : 30) * dt); L[0]! += (to[0]! - L[0]!) * k; L[1]! += (to[1]! - L[1]!) * k;
+    this.works(f, L[0]!, L[1]!, rodAt(rod === "barrel" || (!on && rodded(t)) ? 0.7 : on ? t : 0)); f.ramrod.visible = rod !== "gone" || t >= during("pour")[1];
+    // a new one comes up from below
+    if (on && rod === "gone" && t < 0.499) { const u = seg(t, 0.42, 0.499); f.ramrod.position.add(v(0.3, 0, 0.9).multiplyScalar(1 - u)); }
+    const q = 1 - Math.exp(-24 * dt); W.w += (+on - W.w) * (1 - Math.exp(-(on ? 24 : 12) * dt)); if (on) { const a = handAt(t); if (W.w < 0.3) W.at = a; else W.at = W.at.map((v, i) => v + (a[i]! - v) * q); W.left += (steadyAt(t)[0]! - W.left) * q; } else W.left *= 1 - q;
+    const [x, y, z, a, b, c] = W.at as [number, number, number, number, number, number]; h.right.position.lerp(v(x, y, z), W.w); h.right.rotation.set(a * W.w, b * W.w, c * W.w); h.left.position.lerp(v(0, 0.02, -0.86), W.left);
+    f.round.visible = on && t > PAPER[0] && t < PAPER[1]; if (f.round.visible) { f.round.position.set(0.0, 0.03, -0.03).applyQuaternion(h.right.quaternion).add(h.right.position); f.round.quaternion.copy(h.right.quaternion); }
+  }
+
   /** A fist round the handle, and three cuts that follow on from each other. */
   private knife(dt: number, p: Player, act: GunAct, look: { x: number; y: number }, s: number, b: number, amp: number) {
     const h = this.hands!, back = this.shown === "karambit", pos = v(0.16, -0.17, -0.4), rot = back ? v(0.12, 0.3, -0.55) : v(-0.05, 0.28, 0.3);
@@ -215,11 +244,11 @@ export class ViewModel {
       h.left.position.lerp(at, up); h.left.quaternion.slerp(turn, up);
     }
     h.left.visible = h.sleeveL.visible = !!g || up > 0.02 || p.move.at === "hook"; if (!g && p.move.at === "hook") h.left.position.copy(v(-0.2, -0.02, -0.4).sub(this.holder.position).applyQuaternion(inv));
-    const arm = (sleeve: THREE.Object3D, hand: THREE.Object3D, wrist: THREE.Vector3, elbow: THREE.Vector3) => { sleeve.position.copy(wrist).applyQuaternion(hand.quaternion).add(hand.position); const e = elbow.clone().sub(this.holder.position).applyQuaternion(inv).sub(sleeve.position).normalize(); sleeve.quaternion.setFromUnitVectors(v(0, 0, 1), e); };
+    const arm = (sleeve: THREE.Object3D, hand: THREE.Object3D, wrist: THREE.Vector3, elbow: THREE.Vector3) => { sleeve.position.copy(wrist).applyQuaternion(hand.quaternion).add(hand.position); const e = elbow.clone().sub(this.holder.position).applyQuaternion(inv).sub(sleeve.position); /* reaching up a musket shows where the sleeve would end */ sleeve.scale.z = g?.flint ? Math.max(1, e.length() / 0.36) : 1; sleeve.quaternion.setFromUnitVectors(v(0, 0, 1), e.normalize()); };
     arm(h.sleeveR, h.right, h.wristR, g ? v(0.27, -0.36, 0.16) : v(0.34, -0.42, 0.12)); arm(h.sleeveL, h.left, h.wristL, v(-0.2, -0.42, 0.02));
     this.root.updateMatrixWorld(true);
     // the gun has its own lens; push its marker points through both so effects line up with the picture
     const out = (o: THREE.Vector3, to: THREE.Vector3, depth: number) => { to.copy(o).applyMatrix4(this.holder.matrix); const s2 = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)); to.set(to.x * s2 * depth, to.y * s2 * depth, to.z * depth).applyMatrix4(cam.matrixWorld); };
-    this.holder.updateMatrix(); if (g) { out(g.at.muzzle, this.muzzle, 1); out(g.at.eject, this.eject, 1); if (g.laser) out(g.laser, this.laser, 1); } out(h.left.position, this.offHand, 1);
+    this.holder.updateMatrix(); if (g) { out(g.at.muzzle, this.muzzle, 1); out(g.at.eject, this.eject, 1); if (g.flint) out(g.flint.pan, this.pan, 1); if (g.laser) out(g.laser, this.laser, 1); } out(h.left.position, this.offHand, 1);
   }
 }

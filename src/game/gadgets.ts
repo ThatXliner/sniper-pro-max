@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Collision } from "../engine/world";
-import type { Pipeline } from "../engine/pipeline";
+import { MAX_SMOKE, type Pipeline } from "../engine/pipeline";
 import { step } from "./lob";
 import { LAYER, lit } from "../engine/lighting";
 import type { Fx } from "./fx";
@@ -44,7 +44,7 @@ export class Gadgets {
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: AMBER }), ARC); this.dots.frustumCulled = false; this.dots.count = 0; this.group.add(this.dots);
     const glow = this.ring, ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.024, 6, 48).rotateX(Math.PI / 2), glow), post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.7, 5).translate(0, 0.85, 0), glow);
     this.dial = new THREE.Mesh(new THREE.CircleGeometry(0.4, 3).rotateX(-Math.PI / 2), this.face); this.orb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), glow); this.orb.position.y = 1.7; this.spot.add(ring, post, this.dial, this.orb); this.spot.visible = false; this.group.add(this.spot);
-    this.smoke = new Smoke(world, pipe.smoke); this.become(kind);
+    this.smoke = new Smoke(world, pipe.smoke.slice(0, MAX_SMOKE)); this.become(kind);
   }
   /** Gives you another character's power. What's already in the air stays there, and each character's charges are kept, so changing back and forth is no way to refill them. */
   become(kind: Tool) {

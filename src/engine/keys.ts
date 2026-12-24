@@ -32,8 +32,11 @@ export function bind(keys: Keys, action: Action, slot: number, code: string | nu
   keys[action] = mine.slice(0, SLOTS_PER_ACTION); return lost;
 }
 
-/** Which gun a number key picks: 1 is the first and 0 the tenth. */
-export const nth = (digit: number) => (digit + 9) % 10;
+/** The keys that pick a gun, in the order the guns are shown: the row of numbers, then the key next to 0. */
+const GUNS = "1234567890-";
+export const gunKey = (i: number) => GUNS[i] ?? "";
+/** Which gun a key picks, going by where it sits on the keyboard, or -1. */
+export const gunOn = (code: string, guns = GUNS.length) => { const i = GUNS.indexOf(code === "Minus" ? "-" : /^(?:Digit|Numpad)(\d)$/.exec(code)?.[1] ?? "none"); return i < guns ? i : -1; };
 
 const NAMES: Record<string, string> = {
   Space: "Space", ShiftLeft: "Shift", ShiftRight: "Right Shift", ControlLeft: "Ctrl", ControlRight: "Right Ctrl", AltLeft: "Alt", AltRight: "Right Alt", MetaLeft: "Cmd", MetaRight: "Right Cmd", CapsLock: "Caps", Tab: "Tab", Enter: "Enter", Backspace: "Backspace",

@@ -11,7 +11,8 @@ export const QUALITY = {
 } satisfies Record<string, Quality>;
 export type QualityId = keyof typeof QUALITY;
 
-export const MAX_SMOKE = 6;
+export const MAX_SMOKE = 6, /** and banks of powder smoke, in the slots after them */ MAX_POWDER = 3;
+const CLOUDS = MAX_SMOKE + MAX_POWDER;
 const vert = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }`;
 const RECON = /* glsl */ `
 uniform mat4 uInvProj; uniform mat4 uInvView;
@@ -35,7 +36,7 @@ export const screen: ScreenState = { scope: 0, scopeX: 0, scopeY: 0, scopeRadius
 export class Pipeline {
   readonly renderer: THREE.WebGLRenderer;
   shadows!: SunShadows;
-  readonly smoke = Array.from({ length: MAX_SMOKE }, () => new THREE.Vector4(0, -100, 0, 0));
+  readonly smoke = Array.from({ length: CLOUDS }, () => new THREE.Vector4(0, -100, 0, 0)); /** how solid each cloud is, from 1 to 0 */ readonly thick = new Float32Array(CLOUDS).fill(1);
   private hdr!: THREE.WebGLRenderTarget;
   private aoA!: THREE.WebGLRenderTarget; private aoB!: THREE.WebGLRenderTarget;
   private vol!: THREE.WebGLRenderTarget; private volB!: THREE.WebGLRenderTarget;
@@ -89,19 +90,19 @@ export class Pipeline {
 
     this.volume = pass(/* glsl */ `
       precision highp sampler3D; precision highp sampler2DShadow;
-      varying vec2 vUv; uniform highp sampler2D uDepth; uniform vec3 uCam; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform vec3 uFogTint; uniform float uDensity; uniform float uHeight; uniform float uShafts; uniform float uHaze; uniform float uGusts; uniform float uTime; uniform vec4 uSmoke[ ${MAX_SMOKE} ]; uniform vec3 uFlashPos; uniform vec3 uFlashCol; ${RECON} ${SHADOW_GLSL} ${GI_GLSL}
+      varying vec2 vUv; uniform highp sampler2D uDepth; uniform vec3 uCam; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform vec3 uFogTint; uniform float uDensity; uniform float uHeight; uniform float uShafts; uniform float uHaze; uniform float uGusts; uniform float uTime; uniform vec4 uSmoke[ ${CLOUDS} ]; uniform float uThick[ ${CLOUDS} ]; uniform vec3 uFlashPos; uniform vec3 uFlashCol; ${RECON} ${SHADOW_GLSL} ${GI_GLSL}
       float h31( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
       float vn( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
         return mix( mix( mix( h31( i ), h31( i + vec3( 1, 0, 0 ) ), f.x ), mix( h31( i + vec3( 0, 1, 0 ) ), h31( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
                     mix( mix( h31( i + vec3( 0, 0, 1 ) ), h31( i + vec3( 1, 0, 1 ) ), f.x ), mix( h31( i + vec3( 0, 1, 1 ) ), h31( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
       float smokeAt( vec3 p ) {
         float s = 0.0;
-        for ( int i = 0; i < ${MAX_SMOKE}; i++ ) {
+        for ( int i = 0; i < ${CLOUDS}; i++ ) {
           if ( uSmoke[ i ].w <= 0.0 ) continue;
           vec3 q = ( p - uSmoke[ i ].xyz ) / vec3( 1.0, 0.8, 1.0 ); float r = length( q ) / uSmoke[ i ].w;
-          if ( r > 1.12 ) continue; if ( r < 0.7 ) return 1.0;
+          if ( r > 1.12 ) continue; if ( r < 0.7 && uThick[ i ] >= 1.0 ) return 1.0;
           float n = vn( p * 1.1 + vec3( 0, -uTime * 0.18, uTime * 0.07 ) ) * 0.6 + vn( p * 2.7 - vec3( uTime * 0.1, uTime * 0.25, 0 ) ) * 0.28 + vn( p * 6.1 ) * 0.12;
-          s = max( s, smoothstep( 1.0, 0.84, r + ( n - 0.5 ) * 0.34 ) );
+          /* a thin one goes ragged before it's gone */ s = max( s, uThick[ i ] * uThick[ i ] * smoothstep( 1.0, 0.84, r + ( n - 0.5 ) * 0.34 + ( 1.0 - uThick[ i ] ) * n ) );
         }
         return s;
       }
@@ -116,7 +117,7 @@ export class Pipeline {
         float jit = ign( gl_FragCoord.xy );
         /* smoke gets its own march through each cloud so it stays crisp. It goes first, because haze behind a cloud must not shine through it */
         float K = 1.0, front = 1e5; vec3 M = vec3( 0.0 );
-        for ( int k = 0; k < ${MAX_SMOKE}; k++ ) {
+        for ( int k = 0; k < ${CLOUDS}; k++ ) {
           if ( uSmoke[ k ].w <= 0.0 || K < 0.02 ) continue;
           vec3 oc = uCam - uSmoke[ k ].xyz; float R = uSmoke[ k ].w * 1.12, b = dot( oc, dir ), c = dot( oc, oc ) - R * R, h = b * b - c;
           if ( h <= 0.0 ) continue; h = sqrt( h );
@@ -132,6 +133,7 @@ export class Pipeline {
             float drift = vn( p * 0.9 + vec3( uTime * 0.16, -uTime * 0.1, uTime * 0.12 ) ) * 0.65 + vn( p * 2.3 - vec3( uTime * 0.2, 0, uTime * 0.13 ) ) * 0.35;
             float den = s * 5.5 * mix( 1.0, smoothstep( 1.4, 6.0, t0 + ( t1 - t0 ) * u * u ) * mix( 0.45, 1.6, drift ), in_ );
             vec3 S = ( uSunCol * 0.17 * spmSunHard( p + uSunDir * 0.1 ) * exp( -self * 1.7 ) + spmGiFlat( p ) * 0.36 ) * vec3( 0.93, 0.95, 1.0 ) * mix( 0.72, 1.24, drift );
+            /* burnt powder is thinner and a good deal whiter */ if ( k >= ${MAX_SMOKE} ) { S *= 1.5; den *= 0.6; }
             vec3 fv = uFlashPos - p; S += uFlashCol / ( 1.0 + dot( fv, fv ) ) * 0.05;
             float e = exp( -den * dt );
             M += K * S * ( 1.0 - e ); K *= e; front = min( front, t0 );
@@ -156,7 +158,7 @@ export class Pipeline {
         L += M * near; T *= K;
         gl_FragColor = vec4( L, T );
       }`, {
-      ...rec, ...shared, uCam: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Vector3() }, uFogTint: { value: new THREE.Vector3(1, 1, 1) }, uDensity: { value: 0.01 }, uHeight: { value: 8 }, uShafts: { value: 1 }, uHaze: { value: 0 }, uGusts: { value: 0 }, uSmoke: { value: this.smoke },
+      ...rec, ...shared, uCam: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Vector3() }, uFogTint: { value: new THREE.Vector3(1, 1, 1) }, uDensity: { value: 0.01 }, uHeight: { value: 8 }, uShafts: { value: 1 }, uHaze: { value: 0 }, uGusts: { value: 0 }, uSmoke: { value: this.smoke }, uThick: { value: this.thick },
       uFlashPos: { value: new THREE.Vector3() }, uFlashCol: { value: new THREE.Vector3() },
     });
     this.volBlur = pass(/* glsl */ `

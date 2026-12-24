@@ -26,6 +26,8 @@ export class Recoil {
 }
 /** Hip spread in degrees while standing still. Moving, jumping and firing widen it. */
 export const STILL = 0.55;
+/** How far off a shot from the hip can go while you stand still, in degrees. */
+export const loose = (r: Rifle) => r.hipSpread * STILL + (r.flint?.wander ?? 0);
 
 export interface Hole { up: number; right: number; at: number }
 /** Fires a gun at a target on paper: hold the trigger for `rounds` and never correct. */
@@ -40,7 +42,7 @@ export class Range {
     const burst = r.auto?.burst; if (burst && !this.left && trigger && this.cool <= 0) this.left = burst;
     const go = this.left > 0 || (trigger && (!!r.auto || manual(r) || r.action === "semi" || r.action === "single"));
     if (go && this.cool <= 0 && this.holes.length < r.mag) {
-      const wide = this.aimed ? this.recoil.heat : r.hipSpread * STILL + this.recoil.heat, a = this.rand() * Math.PI * 2, d = Math.sqrt(this.rand()) * wide;
+      const wide = (this.aimed ? (r.flint?.wander ?? 0) : loose(r)) + this.recoil.heat, a = this.rand() * Math.PI * 2, d = Math.sqrt(this.rand()) * wide;
       this.holes.push({ up: this.up + this.recoil.up + Math.sin(a) * d, right: this.right + this.recoil.right + Math.cos(a) * d, at: this.t });
       const m = this.recoil.shot(r, r.kick, this.aimed); this.up += m.up; this.right += m.right;
       this.cool = r.cycle + Math.max(-0.017, Math.min(0, this.cool)); if (this.left && --this.left === 0) this.cool = r.auto?.pause ?? r.cycle;

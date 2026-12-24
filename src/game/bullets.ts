@@ -11,7 +11,10 @@ interface Blow { zone: Hit["zone"]; point: THREE.Vector3; dir: THREE.Vector3; /*
 /** Everything out of one shotgun shell. The pellets fly and stop by themselves, but all that land on somebody add up to one hit. */
 interface Shell { from: Actor; gun: Gun; blows: Map<Actor, Blow[]>; /** people hit so far */ bodies: number; /** pellets that met a wall */ knocks: number; /** went past your ear */ near: boolean }
 
-interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; from: Actor; gun: Gun; /** the shell this pellet came out of */ shell: Shell | null; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; mult: number; /** a person's rifle round: leaves a trail and goes through things */ rifle: boolean; /** one of many, so it leaves only a glint */ light: boolean; /** trails smoke behind its streak */ wake: boolean; /** who it can hurt here, when not everyone */ only: ((a: Actor) => boolean) | null; visual: THREE.Vector3; /** how far the muzzle is from the eye that aimed it */ aside: THREE.Vector3 }
+/** Something solid enough to see in the air, and to stay where it lands. */
+export interface Thrown { at(p: THREE.Vector3, d: THREE.Vector3): void; stick(p: THREE.Vector3, d: THREE.Vector3): void }
+
+interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; from: Actor; gun: Gun; /** the shell this pellet came out of */ shell: Shell | null; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; mult: number; /** a person's rifle round: leaves a trail and goes through things */ rifle: boolean; /** one of many, so it leaves only a glint */ light: boolean; /** trails smoke behind its streak */ wake: boolean; /** who it can hurt here, when not everyone */ only: ((a: Actor) => boolean) | null; visual: THREE.Vector3; /** how far the muzzle is from the eye that aimed it */ aside: THREE.Vector3; /** drawn instead of a trail. Goes through people and stops at the first wall */ thrown: Thrown | null }
 
 /** The far side of what a round has just met, and what getting there costs it. Null when it's too deep for any gun. */
 function punch(world: Collision, wall: RayHit, d: THREE.Vector3) { const back = world.cast(wall.point.clone().addScaledVector(d, 0.02), d, 2.5); if (!back) return null; const thick = back.distance + 0.02; return { point: back.point, thick, cost: thick / surfaceOf(wall.surface).soft }; }
@@ -49,9 +52,9 @@ export class Bullets {
   get count() { return this.live.length; }
   clear() { this.live = []; this.shells = []; }
 
-  fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Gun; slack: number; tags: ShotTags; color: number; mult?: number; drop?: number; rifle?: boolean; light?: boolean; wake?: boolean; only?: (a: Actor) => boolean }) {
+  fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Gun; slack: number; tags: ShotTags; color: number; mult?: number; drop?: number; rifle?: boolean; light?: boolean; wake?: boolean; thrown?: Thrown; only?: (a: Actor) => boolean }) {
     const aim = o.dir.clone().normalize(), shell: Shell | null = o.gun.pellets ? { from: o.from, gun: o.gun, blows: new Map(), bodies: 0, knocks: 0, near: false } : null; if (shell) this.shells.push(shell);
-    for (const d of o.gun.pellets ? fan(aim, o.gun.pellets) : [aim]) this.live.push({ p: o.origin.clone(), d, v: d.clone().multiplyScalar(o.speed), drop: o.drop ?? 0, power: o.power, from: o.from, gun: o.gun, shell, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), start: o.muzzle.clone(), color: o.color, near: false, mult: o.mult ?? 1, rifle: o.rifle ?? o.from.human, light: o.light ?? false, wake: o.wake ?? false, only: o.only ?? null, visual: o.muzzle.clone(), aside: o.muzzle.clone().sub(o.origin) });
+    for (const d of o.gun.pellets ? fan(aim, o.gun.pellets) : [aim]) this.live.push({ p: o.origin.clone(), d, v: d.clone().multiplyScalar(o.speed), drop: o.drop ?? 0, power: o.power, from: o.from, gun: o.gun, shell, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), start: o.muzzle.clone(), color: o.color, near: false, mult: o.mult ?? 1, rifle: o.rifle ?? o.from.human, light: o.light ?? false, wake: o.wake ?? false, only: o.only ?? null, visual: o.muzzle.clone(), aside: o.muzzle.clone().sub(o.origin), thrown: o.thrown ?? null });
   }
 
   update(dt: number) {
@@ -105,7 +108,7 @@ export class Bullets {
         if (b.shell) b.shell.blows.set(first.a, [...(b.shell.blows.get(first.a) ?? []), blow]); else if (b.gun.bead && first.eye) this.land(b.from, b.gun, first.a, { ...blow, tags: { ...b.tags, eye: true } }, b.gun.bead.eye * blow.share); else this.land(b.from, b.gun, first.a, blow);
         b.tags = { ...b.tags, bodies: b.tags.bodies + 1 };
         const step = reach * first.t; b.p.addScaledVector(b.d, step + 1e-3); left -= step; b.travelled += step; b.power -= 0.5;
-        if (!b.from.human || b.power <= 0) alive = false;
+        if (!b.thrown && (!b.from.human || b.power <= 0)) alive = false;
         continue;
       }
       if (!b.from.human && !b.near && !b.shell?.near) {
@@ -118,13 +121,15 @@ export class Bullets {
       this.fx.impact(wall.point, wall.normal, s.impact, b.shell ? 0.3 : b.rifle ? Math.min(1.7, 0.6 + b.power * 0.25) : 0.5);
       // nine marks, but three knocks are as many as an ear picks out
       if (!b.shell || b.shell.knocks++ < 3) this.hooks.onImpact(wall.point, s.impact, b.from.human);
-      const back = b.rifle ? punch(this.world, wall, b.d) : null;
+      b.thrown?.stick(wall.point, b.d); const back = b.rifle && !b.thrown ? punch(this.world, wall, b.d) : null;
       if (!back || back.cost > b.power) { b.p.copy(wall.point); alive = false; break; }
       b.power -= back.cost; b.tags = { ...b.tags, walls: b.tags.walls + 1 };
       this.fx.impact(back.point, b.d, s.impact, b.shell ? 0.3 : 1);
       b.p.copy(back.point).addScaledVector(b.d, 0.01); left -= reach + back.thick; b.travelled += reach + back.thick;
     }
     if (b.gun.bead) { const at = b.p.clone().addScaledVector(b.aside, Math.max(0, 1 - b.travelled / 8)); this.fx.bead(b.visual, at, this.ear().distanceTo(at), dt); b.visual.copy(at); }
+    else // it leaves from the barrel, and is on your line of sight a few metres out
+    if (b.thrown) { if (alive) b.thrown.at(b.p.clone().lerp(b.visual, Math.max(0, 1 - b.travelled / 7)), b.d); b.visual.addScaledVector(b.d, pace * dt); }
     else if (b.light && b.rifle) { const tail = b.p.clone().addScaledVector(b.d, -Math.min(b.travelled, 7)); this.fx.trail(tail, b.p, 0xffd9a0, 0.018, 0.035, false, 3); b.visual.copy(b.p); }
     else if (b.rifle) {
       this.fx.trail(b.visual, b.p, 0xfff0d0, 0.022, 0.07, false, 5); this.fx.trail(b.visual, b.p, 0xd8d4cc, 0.02, 1.5, true, 0.5); b.visual.copy(b.p);

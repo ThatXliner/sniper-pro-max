@@ -1,4 +1,4 @@
-import { KNIVES, LEVELS, NADES, PAINTS, PARTS, RIFLES, SIDEARMS, slotsOf, weaponOf, type Difficulty, type Fitted, type Held, type NadeId } from "../game/config";
+import { KNIVES, LEVELS, NADES, PAINTS, PARTS, RAMROD, RIFLES, SIDEARMS, slotsOf, weaponOf, type Difficulty, type Fitted, type Held, type NadeId } from "../game/config";
 import type { Zone } from "../game/rig";
 import type { Totals } from "../game/totals";
 
@@ -59,7 +59,7 @@ export type Up =
   | { t: "hold"; held: Held };
 
 /** The most one hit from each weapon can take, by the name it goes by in the feed. */
-export const MOST: Record<string, number> = Object.fromEntries([...[...RIFLES, ...SIDEARMS].map((r) => [r.name, r.bead?.eye ?? r.damage.head * (r.pellets?.count ?? 1)]), ...KNIVES.map((k) => [k.name, k.back]), ...Object.values(NADES).map((n) => [n.name, n.damage])]);
+export const MOST: Record<string, number> = Object.fromEntries([...[...RIFLES, ...SIDEARMS].map((r) => [r.name, r.bead?.eye ?? r.damage.head * (r.pellets?.count ?? 1)]), ...[...KNIVES, ...RIFLES.flatMap((r) => r.flint?.bayonet ?? [])].map((k) => [k.name, k.back]), [RAMROD.name, RAMROD.damage.head], ...Object.values(NADES).map((n) => [n.name, n.damage])]);
 
 export const cleanName = (s: unknown) => (typeof s === "string" ? s : "").replace(/[^\p{L}\p{N} _.\-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 16);
 /** An account's name, or null if it won't do. Two that differ only in capitals are the same. */

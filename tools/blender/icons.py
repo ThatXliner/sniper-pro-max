@@ -5,8 +5,8 @@ from mathutils import Quaternion, Vector
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."); OUT = os.path.join(ROOT, "public", "ui"); os.makedirs(OUT, exist_ok=True)
 COL = {"paint": (.09, .1, .09), "wood": (.2, .07, .025), "black": (.035, .036, .04), "steel": (.42, .43, .46), "nickel": (.5, .51, .53), "rubber": (.02, .02, .02), "glass": (.02, .06, .14), "accent": (.85, .28, .05), "brass": (.75, .48, .14), "lens": (.2, .5, .6), "hull": (.4, .03, .02), "blued": (.05, .06, .085), "leather": (.3, .12, .045), "copper": (.72, .27, .1)}
-DYE = {"awp": (.075, .085, .045), "scout": (.15, .165, .18), "barrett": (.24, .185, .11), "frag": (.09, .12, .035), "kabar": (.18, .055, .02), "kukri": (.09, .025, .01), "ak47": (.3, .125, .035), "m16": (.045, .047, .052), "ppsh": (.25, .1, .035), "r870": (.21, .075, .028), "sharps": (.22, .085, .03), "bb": (.24, .085, .03)}
-RIFLES = {"intervention": "intervention", "awp": "awp", "scout": "scout", "mosin": "bolt_action_rifle_7_62", "dragunov": "dragunov", "barrett": "barrett", "ak47": "ak47", "m16": "m16", "ppsh": "ppsh", "sharps": "sharps"}
+DYE = {"awp": (.075, .085, .045), "scout": (.15, .165, .18), "barrett": (.24, .185, .11), "frag": (.09, .12, .035), "kabar": (.18, .055, .02), "kukri": (.09, .025, .01), "ak47": (.3, .125, .035), "m16": (.045, .047, .052), "ppsh": (.25, .1, .035), "r870": (.21, .075, .028), "sharps": (.22, .085, .03), "bb": (.24, .085, .03), "musket": (.23, .085, .028)}
+RIFLES = {"intervention": "intervention", "awp": "awp", "scout": "scout", "mosin": "bolt_action_rifle_7_62", "dragunov": "dragunov", "barrett": "barrett", "ak47": "ak47", "m16": "m16", "ppsh": "ppsh", "sharps": "sharps", "musket": "musket"}
 SIDEARMS = {"pistol": "service_pistol", "r870": "r870", "deagle": "deagle", "bb": "bb"}
 GEAR = ["kabar", "karambit", "kukri", "frag", "impact", "stun", "suppressor", "brake", "reddot", "acog", "longscope", "sidedot", "sideacog", "bipod", "foregrip", "laser", "mosin_mag", "mosin_clip"]
 SIDE, THREEQ = Vector((-6, -.5, .9)), Vector((-5, -3.4, 2))
