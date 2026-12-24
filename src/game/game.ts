@@ -116,21 +116,23 @@ export class Game {
   private get primed(): Held { return { id: this.base.id, parts: this.loadout.parts, paint: this.paint() }; }
   paint(r = this.base) { return this.settings.paints[r.id] ?? r.paint; }
 
-  private cast: { rig: Rig; tool: Settings["tool"]; lit: "actor" | "studio"; armed: string; since: number } | null = null; private castYaw = 0; private meeting: Settings["tool"] = "none";
+  private cast: { rig: Rig; tool: Settings["tool"]; lit: "actor" | "studio"; armed: string; since: number; came: number } | null = null; private castYaw = 0; private meeting: Settings["tool"] = "none";
   /** Has a character under the light on their own screen. */
   meet(tool: Settings["tool"]) { this.meeting = tool; if (this.bench !== "who") { this.study("who"); this.castYaw = 0; } }
   /** Puts a character in front of the lens with your gun: in the map's own light on the front page, under the lamp on their own. */
   private stand(tool: Settings["tool"], lit: "actor" | "studio") {
-    if (!this.soldier) return; if (this.cast && (this.cast.tool !== tool || this.cast.lit !== lit)) this.dismiss();
-    if (!this.cast) { const who = characterOf(tool), rig = new Rig(this.soldier); dressActor(rig.root, who.cloth, who.visor, lit, who.vest); this.scene.add(rig.root, rig.gun); this.cast = { rig, tool, lit, armed: "", since: -9 }; }
+    if (!this.soldier) return; const home = lit === "actor"; if (this.cast && (this.cast.tool !== tool || this.cast.lit !== lit)) this.dismiss();
+    if (!this.cast) { const who = characterOf(tool), rig = new Rig(this.soldier); dressActor(rig.root, who.cloth, who.visor, lit, who.vest); this.scene.add(rig.root, rig.gun); this.cast = { rig, tool, lit, armed: "", since: -9, came: this.menuT }; if (!home) this.shades.group.visible = true; }
     const c = this.cast, held = this.primed, key = JSON.stringify(held); if (c.armed !== key) { c.since = c.armed ? this.menuT : -9; c.armed = key; void heldModel(held, lit).then((m) => { if (c.armed === key) c.rig.take(m); }); }
-    const { cam, menuT: t } = this, home = lit === "actor", f = this.aimDir(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), side = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), pos = cam.position.clone();
+    const { cam, menuT: t } = this, f = this.aimDir(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), side = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), pos = cam.position.clone();
     // on the front page the frame cuts them off at the thigh, so nobody sees there's no floor
     if (home) { const d = 1.95, half = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * d; pos.addScaledVector(f, d).addScaledVector(side, 0.27 * half * cam.aspect).addScaledVector(up, 0.54 * half); pos.y -= 1.7; } else pos.addScaledVector(f, 3.05).add(new THREE.Vector3(0, -1.08, 0));
     const raise = 1 - Math.exp(-6 * (t - c.since)), turn = home ? 0.16 + Math.sin(t * 0.23) * 0.05 : 0.35 + this.castYaw;
     c.rig.pose({ pos, yaw: Math.atan2(-f.x, -f.z) + Math.PI + turn, pitch: (home ? -0.32 : -0.5) - 0.3 * (1 - raise) + Math.sin(t * 0.9) * 0.02, vel: new THREE.Vector3(), dt: Infinity, crouch: 0.05 + Math.sin(t * 1.5) * 0.012, aim: 0.55 * raise, recoil: 0, air: 0, flinch: 0 });
+    // Skip turns up on their own screen the way they turn up anywhere
+    if (!home && tool === "blink") this.shades.show(c.rig, { s: FADE - 0.12 + t - c.came, from: pos.clone().setY(-500), to: pos, cut: null }, pos.y);
   }
-  private dismiss() { if (this.cast) this.scene.remove(this.cast.rig.root, this.cast.rig.gun); this.cast = null; }
+  private dismiss() { if (!this.cast) return; this.shades.show(this.cast.rig, null); this.scene.remove(this.cast.rig.root, this.cast.rig.gun); this.cast = null; }
   turnCast(by: number) { this.castYaw += by; }
 
   /** What the loadout screen is looking at, or null when it's closed. */
