@@ -9,7 +9,6 @@ import { Hud, type Marker } from "../ui/hud";
 import { TIPS } from "../ui/sandbox";
 import { mapById } from "../world/build";
 import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from "./actor";
-import { drillOf } from "./arsenal";
 import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { DIFFICULTY, FIELD, GUNS, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, forgiven, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, tuned, online, untimed, zeroLift, weaponOf, type Flight, type Held, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
@@ -212,7 +211,7 @@ export class Game {
       world: this.world!.collision, hooks, rig, free,
       round: (b, m) => {
         const o = v(m.o), dir = v(m.d), rod = m.w === RAMROD.id, r = (rod ? GUNS.find((q) => q.flint) : weaponOf(m.w)) ?? PISTOL;
-        if (m.mult !== undefined) { this.bullets.fire({ origin: o, muzzle: o, dir, speed: m.speed, power: 0.4, from: b, gun: drillOf(r.id).round, slack: 0, tags: noTags(), ...tracer(b), mult: m.mult, only: (a) => a === this.self }); this.report(b, dir, r, !!m.quiet); return; }
+        if (!b.real) { this.bullets.fire({ origin: o, muzzle: o, dir, speed: m.speed, drop: m.drop ?? 0, power: b.gun.power, from: b, gun: b.gun, slack: 0, tags: noTags(), ...tracer(b), only: (a) => a === this.self }); this.report(b, dir, r, !!m.quiet); return; }
         // whoever fired it says what it hit; here it's only something to see and hear
         this.bullets.fire({ origin: o, muzzle: b.rig.muzzle, dir, speed: m.speed, drop: m.drop ?? 0, power: r.power, from: b, gun: r, slack: 0, tags: noTags(), color: 0xffffff, rifle: true, light: rapid(r) || !!r.pellets, only: () => false, ...(rod ? { thrown: this.rod() } : r.throws ? { thrown: this.toss(b, r) } : {}) });
         this.report(b, dir, r, !!m.quiet);
