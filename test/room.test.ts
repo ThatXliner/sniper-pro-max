@@ -67,6 +67,13 @@ describe("a live room", () => {
     }
     for (const k of ["pin", "slide", "jump"] as const) expect(kinds).toContain(k); expect(up).toBeGreaterThan(0);
   });
+  test("bots at the top get about on your legs, and everyone is told enough to draw it", () => {
+    const room = new Room("t", ground, "promax"), a = enter(room, "a"); far(room, a.g); /* time spent on this, not time spent waiting for a busy machine. A tick has 25 ms */ const t0 = process.cpuUsage().user; run(room, 60); const ms = (process.cpuUsage().user - t0) / 1000 / (60 * 40); console.log({ promaxMsPerTick: +ms.toFixed(3) }); expect(ms).toBeLessThan(10);
+    for (const b of room.squad.bots) expect(b.feet).not.toBe(null); const was = new Map<number, number[]>(); let slid = 0, up = 0, jumped = 0, seen = 0;
+    for (const m of a.got) if (m.t === "snap") for (const b of m.b) { if (!room.squad.bots.some((o) => o.id === b[0]) || !b[2]) continue; const last = was.get(b[0]), sp = Math.hypot(b[9], b[11]); seen++; if (b[12] > 0.5 && sp > 4.8 && !b[14]) slid++; if (b[14]) up++; if (last && last[1] === b[1] && last[2] && Math.hypot(b[4] - last[4]!, b[6] - last[6]!) > 1.6) jumped++; was.set(b[0], b as unknown as number[]); }
+    expect(slid / seen).toBeGreaterThan(0.01); expect(up / seen).toBeGreaterThan(0.03); expect(jumped / seen).toBeLessThan(0.001);
+    for (const m of a.got) if (m.t === "cue") expect(["pin", "slide", "jump"]).toContain(m.kind);
+  });
   test("a reload is heard on the server", () => { expect(readUp('{"t":"reload"}')).toEqual({ t: "reload" }); const room = new Room("t", ground, "sweaty"), a = enter(room, "a"); run(room, 5); let came = 0; for (let i = 0; i < 30; i++) { run(room, 1); const b = room.squad.bots.find((x) => x.alive && x.team !== a.g.team)!; room.hear(a.g, { t: "spawn", p: [b.pos.x, b.pos.y, b.pos.z] }); room.hear(a.g, { t: "reload" }); if (room.squad.bots.some((o) => o.team !== a.g.team && o.brain.do === "travel" && o.brain.rush)) came++; room.hear(a.g, { t: "away" }); } expect(came).toBeGreaterThan(3); });
   test("someone who goes quiet is taken off the field", () => { const room = new Room("t", ground), a = enter(room, "a"); far(room, a.g); run(room, 2.5); expect(a.g.alive).toBe(true); run(room, 1); expect(a.g.alive).toBe(false); expect(a.last("away")).toBeDefined(); expect(room.people.length).toBe(1); run(room, IDLE); expect(a.last("idle")).toBeDefined(); expect(room.people.length).toBe(0); });
   test("bots play on by themselves, at a cost one core can carry eight times over", () => {

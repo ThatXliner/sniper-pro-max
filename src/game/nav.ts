@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Collision } from "../engine/world";
 import type { MapDef } from "../world/kit";
+import type { Leaps, Way } from "./links";
 
 /** Metres between cells on an ordinary map, the highest ground worth walking on there, and the least room to stand up in. */
 const CELL = 0.5, ROOF = 6, HEAD = 1.75;
@@ -55,22 +56,25 @@ export class Nav {
     this.space.setFromPoints([a, b]).expandByVector(new THREE.Vector3(0.05, 0, 0.05)); this.space.min.y += 0.44; this.space.max.y += 1.21; if (this.world.empty(this.space)) return true;
     return [0.45, 1.2].every((lift) => this.world.clear(a.clone().setY(a.y + lift), b.clone().setY(b.y + lift)));
   }
-  private region: Int32Array; private main: number;
+  /** which piece of floor each cell is part of, and the biggest one, which everybody walks on */ readonly region: Int32Array; readonly main: number;
   get size() { return this.x.length; }
 
-  nearest(p: THREE.Vector3, reach = 5): number {
+  /** @param also other pieces of floor that count, or true for all of them
+   * @param tilt how much worse a metre up or down is than a metre along */
+  nearest(p: THREE.Vector3, reach = 5, also?: Set<number> | true, tilt = 2.5): number {
     const CELL = this.cell, cx = Math.floor((p.x - this.min.x) / CELL), cz = Math.floor((p.z - this.min.z) / CELL); let best = -1, bd = Infinity;
     for (let r = 0; r <= reach; r++) {
       for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-        for (const i of this.col.get((cz + dz) * this.nx + cx + dx) ?? []) { if (this.region[i] !== this.main) continue; const d = (this.x[i]! - p.x) ** 2 + (this.z[i]! - p.z) ** 2 + ((this.y[i]! - p.y) * 2.5) ** 2; if (d < bd) { bd = d; best = i; } } }
+        for (const i of this.col.get((cz + dz) * this.nx + cx + dx) ?? []) { if (this.region[i] !== this.main && also !== true && !also?.has(this.region[i]!)) continue; const d = (this.x[i]! - p.x) ** 2 + (this.z[i]! - p.z) ** 2 + ((this.y[i]! - p.y) * tilt) ** 2; if (d < bd) { bd = d; best = i; } } }
       if (best >= 0 && bd < 1.5) break;
     }
     return best;
   }
 
-  /** @param toll how much worse than usual a step at x,z is, 1 or more, for keeping out of someone's view */
-  path(a: THREE.Vector3, b: THREE.Vector3, toll?: (x: number, z: number) => number): THREE.Vector3[] | null {
-    const s = this.nearest(a), t = this.nearest(b); if (s < 0 || t < 0) return null;
+  /** @param toll how much worse than usual a step at x,z is, 1 or more, for keeping out of someone's view
+   * @param leaps jumps and climbs it may use as well, for somebody who can do them. `ease` is what one costs, 1 for the time it takes */
+  path(a: THREE.Vector3, b: THREE.Vector3, toll?: (x: number, z: number) => number, leaps?: Leaps, ease: (l: { cost: number; link: NonNullable<Way["via"]> }) => number = (l) => l.cost): Way[] | null {
+    const s = leaps ? this.nearest(a, 5, leaps.open, 10) : this.nearest(a), t = this.nearest(b), via = new Map<number, NonNullable<Way["via"]>>(); if (s < 0 || t < 0) return null;
     // with a toll every step costs more than its length, so the guess of what's left has to grow too or the search spreads over the whole map
     const CELL = this.cell, run = ++this.run, heap: [number, number][] = [], far = toll ? 1.3 : 1, H = (i: number) => far * Math.hypot(this.x[i]! - this.x[t]!, this.z[i]! - this.z[t]!, (this.y[i]! - this.y[t]!) * 1.5);
     const push = (f: number, i: number) => { let c = heap.length; heap.push([f, i]); while (c > 0) { const p = (c - 1) >> 1; if (heap[p]![0] <= f) break; heap[c] = heap[p]!; c = p; } heap[c] = [f, i]; };
@@ -79,14 +83,20 @@ export class Nav {
     let found = false, guard = 0;
     while (heap.length && guard++ < 90000) {
       const i = pop()[1]; if (i === t) { found = true; break; } if (this.done[i] === run) continue; this.done[i] = run;
-      for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j < 0 || this.done[j] === run) continue; const ng = this.g[i]! + (di < 4 ? CELL : CELL * 1.414) * this.cost[j]! * (toll ? toll(this.x[j]!, this.z[j]!) : 1); if (this.stamp[j] !== run || ng < this.g[j]! - 1e-4) { this.stamp[j] = run; this.g[j] = ng; this.from[j] = i; push(ng + H(j), j); } }
+      for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j < 0 || this.done[j] === run) continue; const ng = this.g[i]! + (di < 4 ? CELL : CELL * 1.414) * this.cost[j]! * (toll ? toll(this.x[j]!, this.z[j]!) : 1); if (this.stamp[j] !== run || ng < this.g[j]! - 1e-4) { this.stamp[j] = run; this.g[j] = ng; this.from[j] = i; if (leaps) via.delete(j); push(ng + H(j), j); } }
+      for (const l of leaps?.from.get(i) ?? []) { const j = l.to, ng = this.g[i]! + ease(l) * (toll ? toll(this.x[j]!, this.z[j]!) : 1); if (this.done[j] !== run && (this.stamp[j] !== run || ng < this.g[j]! - 1e-4)) { this.stamp[j] = run; this.g[j] = ng; this.from[j] = i; via.set(j, l.link); push(ng + H(j), j); } }
     }
     if (!found) return null;
     const raw: number[] = []; for (let i = t; i >= 0; i = this.from[i]!) raw.push(i); raw.reverse();
-    const out: THREE.Vector3[] = []; let k = 0;
-    while (k < raw.length - 1) { let far = k + 1; for (let m = Math.min(raw.length - 1, k + 16); m > k + 1; m -= 2) if (this.straight(raw[k]!, raw[m]!)) { far = m; break; } k = far; const i = raw[k]!; out.push(new THREE.Vector3(this.x[i]!, this.y[i]!, this.z[i]!)); }
+    const out: Way[] = []; let k = 0;
+    while (k < raw.length - 1) {
+      const jump = via.get(raw[k + 1]!); if (jump) { const from: Way = jump.from.clone(); from.via = jump; out.push(from, jump.to.clone()); k++; continue; }
+      let last = Math.min(raw.length - 1, k + 16); if (via.size) for (let m = k + 1; m <= last; m++) if (via.has(raw[m]!)) last = m - 1;
+      let far = k + 1; for (let m = last; m > k + 1; m -= 2) if (this.straight(raw[k]!, raw[m]!)) { far = m; break; } k = far; const i = raw[k]!; out.push(new THREE.Vector3(this.x[i]!, this.y[i]!, this.z[i]!)); }
     return out;
   }
+  /** Whether there's floor to walk on all the way from `a` to `b` in a straight line. */
+  open(a: THREE.Vector3, b: THREE.Vector3) { const s = this.nearest(a, 1, true), t = this.nearest(b, 1, true); return s >= 0 && t >= 0 && Math.hypot(this.x[t]! - b.x, this.z[t]! - b.z) < this.cell && Math.abs(this.y[t]! - b.y) < 0.8 && this.straight(s, t); }
   private straight(a: number, b: number) {
     const CELL = this.cell, slack = 0.4 * Math.max(1, CELL / 0.8), dx = this.x[b]! - this.x[a]!, dz = this.z[b]! - this.z[a]!, n = Math.ceil(Math.hypot(dx, dz) / 0.22); let y = this.y[a]!;
     for (let s = 1; s <= n; s++) { const px = this.x[a]! + (dx * s) / n, pz = this.z[a]! + (dz * s) / n; const c = this.col.get(Math.floor((pz - this.min.z) / CELL) * this.nx + Math.floor((px - this.min.x) / CELL)); const hit = c?.find((i) => Math.abs(this.y[i]! - y) < slack); if (hit === undefined) return false; y = this.y[hit]!; }

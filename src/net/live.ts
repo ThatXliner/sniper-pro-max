@@ -99,7 +99,7 @@ export class Live implements Cast {
       if (!alive && life === b.life) { b.alive = false; b.over = life; b.sure = true; b.rig.setVisible(false); continue; }
       if (life !== b.life) { b.life = life; b.manner = new Manner(); } if (this.t - b.struck > 0.5) b.hp = hp;
       const jump = Math.hypot(q[4] - p[4], q[5] - p[5], q[6] - p[6]) > 4 || p[1] !== q[1], u = jump ? 1 : k, mix = (i: 4 | 5 | 6 | 8 | 9 | 10 | 11 | 12 | 13) => p[i] + (q[i] - p[i]) * u;
-      b.pos.set(mix(4), mix(5), mix(6)); b.vel.set(mix(9), mix(10), mix(11)); b.yaw = turn(p[7], q[7], u); b.pitch = mix(8); b.crouch = mix(12); b.aim = mix(13); b.air += (q[14] - b.air) * (1 - Math.exp(-14 * dt));
+      b.pos.set(mix(4), mix(5), mix(6)); b.vel.set(mix(9), mix(10), mix(11)); b.yaw = turn(p[7], q[7], u); b.pitch = mix(8); b.crouch = mix(12); b.aim = mix(13); const was = b.air; b.air += (q[14] - b.air) * (1 - Math.exp(-14 * dt)); if (!b.real && was > 0.6 && b.air <= 0.6) s.hooks.cue(b, "land", b.pos);
       b.charge = q[15]; b.target = q[16] === this.id ? this.who : null; b.seen = !!b.target; if (b.target) b.lastSeen = this.t; if (b.charge > 0) s.hooks.glint(b);
       animate(b, dt, s.hooks.step);
     }

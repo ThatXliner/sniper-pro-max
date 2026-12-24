@@ -189,7 +189,7 @@ export class Game {
     const hooks: SquadHooks = {
       shot: (b) => this.report(b, b.rig.fwd, b.gun, !!b.gun.suppressed), arm: (b) => void this.arm(b),
       nade: (b, n, kind, p, v) => this.lobbed(`${b.id}:${n}`, b, kind, p, v), burst: (b, n, kind, at, damage) => this.landed(`${b.id}:${n}`, b, kind, at, damage),
-      hit: (b, v, killed, at) => this.onHit(b, noTags(), v, "torso", at, killed, b.pos.distanceTo(v.pos), NADES.frag.name), cue: (_b, kind, at) => this.onCue(kind, at),
+      hit: (b, v, killed, at) => this.onHit(b, noTags(), v, "torso", at, killed, b.pos.distanceTo(v.pos), NADES.frag.name), cue: (b, kind, at) => this.onCue(kind, at, b.team === 1),
       glint: (b) => { const eye = this.player.eyePos(), k = 0.6 + b.charge * 1.1; this.fx.emit({ pos: b.rig.muzzle.clone().lerp(eye, 0.02), color: 0xffe0ea, life: 0.05, size: 0.35 * k + eye.distanceTo(b.pos) * 0.007 * k, glow: 5 * k }); if (b.charge > 0.7 && b.target?.human) this.fx.trail(b.rig.muzzle, eye.clone().add(new THREE.Vector3(0, -0.12, 0)), 0xff2a55, 0.006, 0.03, false, 1.4); if (this.now - (this.glints.get(b) ?? -9) > 2) { this.glints.set(b, this.now); if (b.target?.human) this.audio.play("glint", { gain: 1.1 }); } this.marks.set(b, this.now); },
       step: (b) => { if (b.pos.distanceTo(this.player.pos) < 17) this.audio.play("step", { at: b.pos, gain: b.team === 1 ? 1.5 : 0.6, vary: 0.09 }); },
       smoked: (a, b) => this.gadgets.blocks(a, b),
@@ -199,7 +199,7 @@ export class Game {
       const people = [this.self], box = s.mode === "sandbox" ? s.sandbox : null, squad = this.squad = new Squad(w.def, w.collision, this.nav, skill, () => people, this.bullets, hooks, rig, box ? [0, box.bots] : [6, skill.enemies]);
       if (box) { this.sandbox = new Sandbox(box, w.collision, this.nav, squad, this.spots, w.def.id, (b) => { b.rig.setVisible(false); spare[1].push(b.rig); }); this.scene.add(this.sandbox.group); this.hud.root.classList.add("sandbox"); }
     }
-    this.player.legs = s.legs; this.player.onEvent = (ev, p) => this.onMove(ev, p);
+    this.player.legs = s.legs; if (this.squad instanceof Squad) this.squad.legs = s.legs; this.player.onEvent = (ev, p) => this.onMove(ev, p);
     this.spawn(true); this.setPhase("playing"); this.audio.playMusic(`music_${w.def.id}`); this.audio.playBed(`amb_${w.def.id}`);
     const who = characterOf(s.tool), k = (a: Action) => `<kbd>${this.key(a)}</kbd>`;
     this.hud.tip(this.sandbox ? TIPS : [...(this.primary.side ? [`${k("sight")} swaps between your main and side sight, even while aiming`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} dives. Press it near the top of a jump to go higher`, ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.stamina ? [`Double-tap ${k("sprint")} to run flat out`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("loadout")} picks another gun for your next spawn`, `${k("nade")} ${NADES[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
@@ -234,8 +234,8 @@ export class Game {
     };
   }
   /** Something a bot does that would feel unfair if you couldn't see or hear it coming. */
-  private onCue(kind: Cue, at: THREE.Vector3) {
-    const a = this.audio; if (kind === "pin") a.play("pin", { at, gain: 2 }); else { if (at.distanceTo(this.player.pos) < 24) a.play(kind, { at, gain: 1.2 }); if (kind === "slide") this.fx.puff(at, 0xd9c4a5, 10, 1.8, 0.3); }
+  private onCue(kind: Cue, at: THREE.Vector3, foe: boolean) {
+    const a = this.audio; if (kind === "pin") a.play("pin", { at, gain: 2 }); else { if (at.distanceTo(this.player.pos) < 24) a.play(kind, { at, gain: foe ? 1.2 : 0.6 }); if (kind === "slide") this.fx.puff(at, 0xd9c4a5, 10, 1.8, 0.3); }
   }
   /** when a quiet duel last showed you both to each other */ private pinged = -9;
   /** Says who you're up against in a duel. */
@@ -249,7 +249,7 @@ export class Game {
   /** Reads the score off the server, with your side first. */
   private standing() { const l = this.live; if (!l) return; this.you = l.score[l.side]; this.them = l.score[l.side ? 0 : 1]; this.clock = l.clock; }
   /** Back into the match. `fresh` puts you at a spawn with whatever you've picked, and nobody scores for it. A live game always does that, because pausing took you off the field. */
-  resume(fresh = false) { this.kept?.(); if (this.live || fresh) this.spawn(); else if (this.sandbox) this.refit(); this.player.legs = this.settings.legs; this.hold(); this.reel.carryOn(!!this.live); this.setPhase("playing"); if (!this.self.alive) this.offer(true); }
+  resume(fresh = false) { this.kept?.(); if (this.live || fresh) this.spawn(); else if (this.sandbox) this.refit(); this.player.legs = this.settings.legs; if (this.squad instanceof Squad) this.squad.legs = this.settings.legs; this.hold(); this.reel.carryOn(!!this.live); this.setPhase("playing"); if (!this.self.alive) this.offer(true); }
   /** The sandbox is over, and takes its marker and its switches with it. */
   private shutBox() { this.sandbox?.group.removeFromParent(); this.sandbox = null; this.hud.root.classList.remove("sandbox"); }
   toMenu() { this.coda = 0; this.live?.close(); this.live = null; this.shutBox(); this.setPhase("menu"); this.slot = 0; void this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0 }); this.audio.clarity(1); this.audio.playMusic("music_menu"); this.hold(); }

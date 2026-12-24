@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { THROW, type Act } from "./manner";
+import { THROW, grip, type Act } from "./manner";
 import { JUMP } from "./player";
 import type { PoseInput } from "./rig";
 import { ACTS, FLAG, MOVES, last, type Me } from "./tape";
@@ -23,7 +23,7 @@ export const deaths = (me: readonly Me[]) => me.filter((m, i) => i > 0 && !(m.fl
 export function standing(dt: number, m: Me, a: Stance, b: Stance, u: number, hands?: { act: Act; at: number }): PoseInput {
   const mix = (k: Exclude<keyof Stance, "edge">) => a[k] + (b[k] - a[k]) * u, slide = mix("slide"), climb = a.edge ? mix("climb") : 0;
   // over a ledge the left hand goes down on it
-  const rope = a.edge ? a.edge.clone().add(new THREE.Vector3(-0.24, 0.04, 0.05).applyAxisAngle(new THREE.Vector3(0, 1, 0), m.turn)) : new THREE.Vector3(m.hx, m.hy, m.hz);
+  const rope = a.edge ? grip(a.edge, m.turn) : new THREE.Vector3(m.hx, m.hy, m.hz);
   return { dt, pos: new THREE.Vector3(m.x, m.y, m.z), yaw: m.turn, pitch: THREE.MathUtils.clamp(m.tilt, -0.9, 0.9), vel: new THREE.Vector3(m.vx, m.vy, m.vz), crouch: THREE.MathUtils.clamp((1.78 - m.tall) / 0.78, 0, 1) * (1 - slide), aim: mix("aim"), recoil: mix("recoil"), air: mix("air"), flinch: 0, slide, dive: mix("dive"), tilt: MOVES[m.move] === "wall" ? m.roll * 2 : 0, reach: Math.max(climb, mix("reach")), rope, climb, act: hands?.act ?? ACTS[m.act]!, at: hands?.at ?? m.at, n: m.n };
 }
 /** How far through a throw it is, `since` seconds after the thing left the hand, or before it does. */
