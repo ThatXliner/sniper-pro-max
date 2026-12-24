@@ -5,7 +5,7 @@ import bpy, bmesh, math, os, sys
 from mathutils import Vector, Matrix, Quaternion
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "public", "models")
-MATS = {"paint": (.25, .27, .24), "black": (.02, .02, .022), "steel": (.18, .18, .19), "wood": (.3, .13, .06), "rubber": (.012, .012, .012), "glass": (.02, .03, .05), "lens": (.1, .2, .25), "accent": (.8, .3, .05), "brass": (.6, .4, .1),
+MATS = {"paint": (.25, .27, .24), "black": (.02, .02, .022), "steel": (.18, .18, .19), "nickel": (.55, .56, .58), "wood": (.3, .13, .06), "rubber": (.012, .012, .012), "glass": (.02, .03, .05), "lens": (.1, .2, .25), "accent": (.8, .3, .05), "brass": (.6, .4, .1), "hull": (.5, .03, .02),
         "cloth": (.2, .2, .2), "vest": (.08, .08, .08), "visor": (1, .1, .2), "glove": (.05, .05, .05), "sleeve": (.12, .13, .1), "skin": (.4, .25, .18), "boot": (.04, .03, .03), "helmet": (.1, .1, .1)}
 
 def reset():
@@ -265,10 +265,11 @@ def ring(y, z, r, hole, t, mat="black", n=20):
     c = lambda q: [(math.cos(i / n * math.tau) * q, math.sin(i / n * math.tau) * q) for i in range(n)]
     o = plate(c(r), -t / 2, t / 2, mat, .0003, [c(hole)]); o.data.transform(Matrix.Translation((0, y, z)) @ Matrix.Rotation(math.radians(90), 4, "Z")); return o
 
-def carve(o, cutters):
-    """Cuts real holes, so you see what's behind them."""
+def carve(o, cutters, flat=False):
+    """Cuts real holes, so you see what's behind them. `flat` keeps the light even across the big faces that were cut into."""
     for c in cutters:
         m = o.modifiers.new("c", "BOOLEAN"); m.object = c; m.operation = "DIFFERENCE"; m.solver = "EXACT"; apply(o); bpy.data.objects.remove(c)
+    if flat: o.data.set_sharp_from_angle(angle=math.radians(40)); w = o.modifiers.new("w", "WEIGHTED_NORMAL"); w.keep_sharp = True; w.weight = 100
     return o
 
 def ak47():
@@ -340,6 +341,65 @@ def ppsh():
     o = join(m + rounds(.0855, Z - .016, .024, .04), "mag"); origin(o, (0, .0855, Z - .03))
     join([box((0, .05, Z + .0225), (.02, .03, .009), "black", .002), box((0, .041, Z + .03), (.0205, .003, .014), "black", .0008)] + [box((sx * .0074, .041, H - .0012), (.0056, .003, .0085), "black", .0006) for sx in (-1, 1)], "scope")
     empty("sight", (0, -.19, H)); empty("muzzle", (0, .42, Z)); empty("eject", (.0, .045, Z + .022)); empty("fore", (0, .088, Z - .19)); export("ppsh.glb")
+
+def traced(k, x0, y0):
+    """Turns points read off a side-on photo into (y, z) outlines: k metres to a pixel, with the gun's origin at x0, y0."""
+    P = lambda x, y: ((x - x0) * k, (y0 - y) * k); return P, lambda *pts: [P(*q) for q in pts]
+
+def prism(profile, y0, y1, mat, bevel=.0015):
+    """extrudes an (x,z) section along the barrel"""
+    o = plate(profile, y0, y1, mat, bevel); o.data.transform(Matrix.Rotation(math.radians(90), 4, "Z")); return o
+
+def r870():
+    """Remington 870: a plain barrel over a fat magazine tube, a slab of a receiver, a walnut stock and the ribbed pump."""
+    reset(); Z = .05; K = .00077; P, T = traced(K, 445, 26 + Z / K); b = []
+    r = plate(T((431, 29), (455, 20), (500, 13), (665, 12), (665, 83), (440, 79), (431, 62)), -.0155, .0155, "black", .0045); py = P(602, 0)[0]
+    b.append(carve(r, [box((.02, py, Z - .0025), (.022, .068, .019), "black", 0), box((0, P(585, 0)[0], P(0, 83)[1]), (.019, .085, .02), "black", 0)], True))
+    b += [box((.006, py + .01, Z - .0025), (.002, .09, .024), "black", 0), rod((-.0158, P(512, 0)[0], P(0, 60)[1]), (.0158, P(512, 0)[0], P(0, 60)[1]), .0026, .0026, "steel", 12), rod((-.0158, P(452, 0)[0], P(0, 60)[1]), (.0158, P(452, 0)[0], P(0, 60)[1]), .0026, .0026, "steel", 12)]
+    # barrel, its ring round the tube, and a bead on a post
+    y0, y1, ty, tz = P(664, 0)[0], P(1275, 0)[0], P(1012, 0)[0], P(0, 65)[1]; H = Z + .0235
+    b += [lathe([(0, .0138), (.03, .0136), (.06, .0118), (y1 - y0 - .001, .0108), (y1 - y0, .0102), (y1 - y0, .0092), (y1 - y0 - .05, .0092)], y0, 0, Z, "black", 36), rod((0, y1 - .049, Z), (0, y1 - .05, Z), .0093, .0093, "rubber", 20), plate([(y1 - .03, Z + .008), (y1 - .008, Z + .008), (y1 - .011, H - .0025), (y1 - .018, H - .0025)], -.0016, .0016, "black", .0006)]
+    bead = bmesh.new(); bmesh.ops.create_uvsphere(bead, u_segments=16, v_segments=12, radius=.0026, matrix=Matrix.Translation((0, y1 - .0145, H))); b.append(mk("p", bead, "brass"))
+    b += [rod((0, y0, tz), (0, ty, tz), .0128, .0128, "steel", 28), lathe([(0, .0128), (.001, .0162), (.012, .0162), (.0155, .014), (.017, .0085), (.017, .002)], ty, 0, tz, "black", 32), plate([(ty - .013, tz), (ty - .001, tz), (ty - .001, Z), (ty - .013, Z)], -.0065, .0065, "black", .002), lathe([(0, .0128), (.001, .0152), (.011, .0152), (.012, .0128)], ty - .0125, 0, tz, "black", 28)]
+    for i in range(16): a = i / 16 * math.tau; b.append(rod((math.cos(a) * .0162, ty + .002, tz + math.sin(a) * .0162), (math.cos(a) * .0162, ty + .011, tz + math.sin(a) * .0162), .0008, .0008, "black", 6, 0))
+    b += [plate(T((436, 76), (556, 76), (550, 84), (520, 92), (506, 106), (488, 115), (458, 115), (442, 104), (437, 90)), -.0068, .0068, "black", .002, [T((450, 84), (506, 84), (500, 100), (486, 109), (460, 109), (448, 98))]), plate(T((468, 82), (478, 82), (473, 95), (478, 106), (471, 107), (466, 95)), -.0032, .0032, "steel", .001), rod((-.0085, P(447, 0)[0], P(0, 84)[1]), (.0085, P(447, 0)[0], P(0, 84)[1]), .0034, .0034, "steel", 14)]
+    b += [plate(T((438, 25), (400, 36), (335, 59), (305, 60), (50, 84), (47, 222), (150, 183), (278, 132), (320, 142), (346, 148), (362, 135), (378, 111), (402, 90), (438, 78)), -.0205, .0205, "wood", .0125), plate(T((56, 82), (30, 84), (20, 98), (12, 236), (52, 220)), -.0197, .0197, "rubber", .007)]
+    join(b, "body")
+    # everything the pump drags with it: the wood, two bars into the receiver, and the bolt behind the port
+    f0, f1, fb = P(781, 0)[0], P(1008, 0)[0], P(0, 92)[1]; w = prism([(-.0195, Z - .002), (-.0215, Z - .012), (-.0215, fb + .012), (-.013, fb), (.013, fb), (.0215, fb + .012), (.0215, Z - .012), (.0195, Z - .002)], f0, f1, "wood", .004)
+    w = carve(w, [join([box((sx * .0225, f0 + .024 + i * (f1 - f0 - .05) / 17, fb + .022), (.0046, .0036, .034), "wood", 0) for i in range(18) for sx in (-1, 1)], "cut")])
+    join([w] + [box((sx * .0137, (f0 + y0) / 2 - .012, tz + .011), (.0022, f0 - y0 + .04, .007), "steel", .0005) for sx in (-1, 1)] + [box((.0105, py, Z - .0025), (.004, .0665, .018), "steel", .001)], "bolt")
+    # the shell in your hand while you load; the rest of the time it hides in the receiver
+    y = P(585, 0)[0]; z = P(0, 58)[1]; o = join([lathe([(0, .0085), (0, .0113), (.0014, .0113), (.0016, .0103), (.017, .0103)], y - .032, 0, z, "brass", 24), lathe([(0, .0101), (.044, .0101), (.047, .0085), (.047, .001)], y - .015, 0, z, "hull", 24)], "mag"); origin(o, (0, y, z))
+    empty("sight", (0, -.16, H)); empty("muzzle", (0, y1, Z)); empty("eject", (.022, py, Z)); empty("fore", (0, (f0 + f1) / 2, fb - .005)); empty("knob", (0, py, Z)); export("r870.glb")
+
+def deagle():
+    """Desert Eagle: a slab-sided slide, a barrel you can see along the top, and a grip as fat as the rounds."""
+    reset(); K = .000256; P, T = traced(K, 373, 344); b = []; g = P(0, 165)[1]
+    zs = lambda *q: [(x, P(0, y)[1]) for x, y in q]; mirror = lambda half: half + [(-x, z) for x, z in half[::-1]]
+    b += [plate(T((52, 246), (62, 231), (150, 222), (172, 212), (1108, 199), (1160, 199), (1196, 206), (1190, 268), (1165, 272), (760, 276), (705, 288), (690, 300), (600, 262), (520, 262), (478, 285), (452, 330), (446, 372), (462, 398), (440, 470), (418, 610), (430, 668), (425, 676), (95, 652), (83, 640), (83, 622), (120, 520), (215, 345), (227, 322), (205, 302), (150, 299), (70, 300)), -.0145, .0145, "nickel", .0035)]
+    b += [plate(T((700, 262), (694, 302), (678, 326), (677, 400), (664, 411), (560, 404), (500, 394), (456, 392), (444, 330), (470, 276), (520, 256), (620, 256)), -.0068, .0068, "nickel", .0022, [T((548, 269), (606, 269), (640, 286), (652, 312), (652, 364), (546, 367), (506, 352), (478, 322), (486, 292), (512, 274))]), plate(T((500, 262), (545, 264), (518, 290), (516, 320), (532, 348), (548, 362), (536, 365), (512, 346), (498, 318), (497, 285)), -.0036, .0036, "nickel", .0012)]
+    # barrel: a rib along the top, scooped sides and a square block at the muzzle
+    m0, m1, mb = P(540, 0)[0], P(1212, 0)[0], P(1106, 0)[0]; side = zs((.0128, 205), (.0128, 152), (.0088, 128), (.0066, 112), (.0066, 91))
+    b += [prism(mirror(side), m0, m1 - .01, "nickel", .0008), plate(T((1106, 138), (1112, 92), (1203, 91), (1216, 128), (1207, 196), (1106, 200)), -.0062, .0062, "nickel", .0015)]
+    b += [prism(mirror(zs((.0165, 201), (.0165, 150), (.0125, 130), (.0066, 112), (.0066, 91))), mb, m1 - .001, "nickel", .0016), rod((0, m1 - .004, g), (0, m1 + .0006, g), .0092, .0092, "nickel", 28), rod((0, m1 - .003, g), (0, m1 + .0011, g), .0066, .0066, "rubber", 24)]
+    for i in range(9): y = P(700 + i * 48, 0)[0]; b.append(box((0, y, P(0, 88.5)[1]), (.0132, .0068, .0022), "nickel", .0005))
+    b += [plate(T((1128, 88), (1176, 88), (1172, 77), (1160, 74)), -.0016, .0016, "black", .0005)]
+    # grip: one wrap of rubber with a badge, pins and the magazine catch
+    b += [plate(T((282, 219), (326, 221), (332, 252), (447, 256), (447, 300), (420, 332), (421, 362), (428, 384), (362, 614), (320, 594), (270, 580), (215, 576), (165, 583), (120, 600), (83, 626), (102, 535), (216, 345), (240, 300)), -.0182, .0182, "rubber", .0065)]
+    for sx in (-1, 1):
+        d = lambda x, y, r, a, c, mat="nickel", seg=20: rod((sx * a, *P(x, y)), (sx * c, *P(x, y)), r, r, mat, seg, .0004)
+        b += [d(287, 412, .0112, .0175, .0187, "black", 28), d(287, 412, .0092, .0175, .0191, "rubber", 28), d(466, 343, .0042, .0135, .0158), d(466, 343, .0026, .015, .0163, "black"), d(660, 252, .0034, .0135, .0156, "black"), d(513, 241, .002, .0135, .015, "black"), box((sx * .015, *P(640, 216)), (.0024, .021, .0052), "nickel", .001), box((sx * .015, *P(1168, 210)), (.0014, .006, .005), "black", .001)]
+    join(b, "body")
+    # slide: the block at the back, thin arms along the barrel, slanted grooves, sights and the safety on both sides
+    s = plate(T((170, 214), (206, 146), (250, 82), (270, 73), (549, 73), (552, 118), (566, 142), (588, 150), (1100, 136), (1104, 197), (700, 206)), -.0168, .0168, "nickel", .0022)
+    s = carve(s, [prism(mirror(zs((.0131, 215), (.0131, 150), (.0131, 60))), P(556, 0)[0], P(1140, 0)[0], "nickel", 0)], True)
+    p = [s] + [plate(T((x, 201), (x + 7, 201), (x + 35, 98), (x + 28, 98)), sx * .0166 - .0004, sx * .0166 + .0004, "black", 0) for x in range(236, 512, 25) for sx in (-1, 1)]
+    for sx in (-1, 1): p += [rod((sx * .016, *P(277, 117)), (sx * .0196, *P(277, 117)), .0076, .0072, "nickel", 24, .0006), rod((sx * .0194, *P(277, 117)), (sx * .0199, *P(277, 117)), .0042, .0042, "black", 20, 0), plate(T((282, 98), (352, 80), (374, 92), (366, 118), (326, 152), (300, 142)), sx * .0182 - .0016, sx * .0182 + .0016, "nickel", .001)]
+    p += [box((0, *P(290, 70)), (.027, .011, .0036), "black", .0008)] + [box((sx * .0056, *P(290, 63.5)), (.0066, .008, .0034), "black", .0006) for sx in (-1, 1)]
+    join(p + [plate(T((144, 140), (156, 130), (196, 136), (206, 150), (192, 210), (172, 210), (152, 172)), -.004, .004, "nickel", .001)], "bolt"); empty("knob", (0, *P(300, 120)))
+    y, z = P(300, 640); o = join([plate(T((150, 658), (400, 662), (438, 682), (437, 708), (410, 722), (176, 722), (150, 692)), -.0132, .0132, "black", .002), plate(T((130, 668), (395, 668), (470, 330), (310, 330)), -.0115, .0115, "steel", .002)] + rounds(*P(392, 326), .03, .038), "mag"); origin(o, (0, y, z))
+    empty("sight", (0, P(290, 0)[0], P(0, 62)[1])); empty("muzzle", (0, m1, g)); empty("eject", (.012, *P(500, 90))); empty("fore", (-.01, P(330, 0)[0], P(0, 470)[1])); export("deagle.glb")
 
 # ---------------------------------------------------------------- bodies out of capsules, fused by voxel remesh
 def blob(parts, mat, voxel, smooth=6, tris=4000, name="blob"):
@@ -532,5 +592,5 @@ def parts():
 def gear(): reset(); knives(); grenades(); parts(); export("gear.glb")
 
 only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, hands, soldier, gear):
+for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, r870, deagle, hands, soldier, gear):
     if not only or f.__name__ in only: f(); print("OK", f.__name__)
