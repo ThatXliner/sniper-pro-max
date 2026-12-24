@@ -1,13 +1,13 @@
 import * as THREE from "three";
 import type { Input } from "../engine/input";
-import { newContact, type Collision } from "../engine/world";
+import { newContact, type Collision, type RayHit } from "../engine/world";
 import type { Legs } from "./config";
 
 /** Speeds and heights are written in Roblox studs so they can be checked against Phantom Forces. An R6 character is 5 studs tall, which is 1.78 m here. `bun tools/hop.ts` prints how the chain plays out. */
 const STUD = 1.78 / 5;
 /** A place to go, and the line that led there. */
 export interface Route { to: THREE.Vector3; path: THREE.Vector3[] }
-const LEDGE = 1.2, G = 196.2 * STUD, JUMP = Math.sqrt(2 * G * 4 * STUD), RISE = JUMP / G, R = 0.34, STAND = 1.78, LOW = 1.0;
+const LEDGE = 1.2, G = 196.2 * STUD, JUMP = Math.sqrt(2 * G * 4 * STUD), RISE = JUMP / G, R = 0.34, STAND = 1.78, LOW = 1.0, ASIDE = [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4, 0.5, -0.5];
 /** Metres a second at a walk, before the gun's weight. */
 export const WALK = 14.5 * STUD;
 const SPRINT = WALK * 1.4, AIM = WALK * 0.7, CROUCH = WALK * 0.55;
@@ -40,7 +40,7 @@ export type Move =
   | { at: "air"; since: number; dived: boolean; /** a dive off a jump, which hangs on the way up */ high?: boolean; /** already sliding, and had the push for it */ pushed?: boolean; /** sprint was pressed since, so land running */ up?: boolean; /** jumped out of a slide, so a sprint tap adds a kick */ slid?: boolean; /** flung by the hook, so gravity goes easy until landing */ flung?: boolean }
   | { at: "slide"; since: number }
   | { at: "wall"; since: number; n: THREE.Vector3; side: 1 | -1 }
-  | { at: "mantle"; since: number; from: THREE.Vector3; to: THREE.Vector3; dur: number; exit: THREE.Vector3 }
+  | { at: "mantle"; since: number; from: THREE.Vector3; to: THREE.Vector3; dur: number; exit: THREE.Vector3; /** tucked up small, to go through a window */ low?: boolean }
   | { at: "hook"; since: number; to: THREE.Vector3; len: number };
 
 export type MoveEvent = "jump" | "land" | "slide" | "tuck" | "dive" | "step" | "mantle" | "wall" | "hook" | "unhook" | "double" | "blink";
@@ -145,6 +145,7 @@ export class Player {
     if (m.at !== "ground") (m as { since: number }).since += dt;
 
     if (m.at === "mantle") {
+      if (m.low) this.height = Math.max(LOW, this.height - 9 * dt);
       const t = Math.min(1, m.since / m.dur), y = Math.min(1, t * 1.45), xz = Math.max(0, (t - 0.32) / 0.68);
       pos.set(THREE.MathUtils.lerp(m.from.x, m.to.x, xz), THREE.MathUtils.lerp(m.from.y, m.to.y, 1 - (1 - y) ** 2), THREE.MathUtils.lerp(m.from.z, m.to.z, xz));
       if (t >= 1) { vel.copy(m.exit); this.move = { at: "ground" }; }
@@ -303,14 +304,32 @@ export class Player {
     let wall = null; for (const h of [0.5, 1.0, 1.5]) { wall = this.world.cast(new THREE.Vector3(pos.x, pos.y + h, pos.z), look, R + 0.5 + Math.max(0, this.speed - WALK) * 0.1); if (wall) break; }
     if (!wall || Math.abs(wall.normal.y) > 0.4) return false;
     const over = new THREE.Vector3(wall.point.x, pos.y + 2.35, wall.point.z).addScaledVector(look, 0.32);
-    if (this.world.cast(new THREE.Vector3(pos.x, over.y, pos.z), look, Math.max(1.6, Math.hypot(over.x - pos.x, over.z - pos.z) + R), 0, true)) return false;
-    const top = this.world.cast(over, new THREE.Vector3(0, -1, 0), 2.35);
-    if (!top || top.normal.y < 0.75) return false;
+    if (this.world.cast(new THREE.Vector3(pos.x, over.y, pos.z), look, Math.max(1.6, Math.hypot(over.x - pos.x, over.z - pos.z) + R), 0, true)) return this.climbOut(wall, look, highest);
+    const top = this.world.cast(over, DOWN, 2.35);
+    if (!top || top.normal.y < 0.75) return this.climbOut(wall, look, highest);
     const rise = top.point.y - pos.y; if (rise < 0.35 || rise > highest) return false;
-    if (this.world.cast(new THREE.Vector3(top.point.x, top.point.y + 0.05, top.point.z), up, LOW)) return false;
+    // no room to stand up there: go right through if you can, or stay tucked if you at least fit
+    const head = this.world.cast(new THREE.Vector3(top.point.x, top.point.y + 0.05, top.point.z), up, STAND), low = !!head; if (head && (this.climbOut(wall, look, highest) || head.distance < LOW)) return this.move.at === "mantle";
     const to = top.point.clone(); to.y += 0.01;
     const exit = look.multiplyScalar(THREE.MathUtils.clamp(this.speed, WALK, SLIDE));
-    this.move = { at: "mantle", since: 0, from: pos.clone(), to, dur: 0.17 + rise * 0.09, exit }; this.buffered = 0; this.onEvent("mantle", rise / 2); return true;
+    this.move = { at: "mantle", since: 0, from: pos.clone(), to, dur: 0.17 + rise * 0.09, exit, low }; this.buffered = 0; this.onEvent("mantle", rise / 2); return true;
+  }
+
+  /** There's wall overhead, so there's no getting on top. But a window with room for you crouched will do: over the sill and out the other side, from up to half a metre off its middle. */
+  private climbOut(wall: RayHit, look: THREE.Vector3, highest: number): boolean {
+    const { pos, spare: t } = this, d = wall.normal.clone().setY(0).normalize().negate(); if (look.dot(d) < 0.7) return false;
+    const p = new THREE.Vector3(), face = (wall.point.x - pos.x) * d.x + (wall.point.z - pos.z) * d.z, at = (side: number, on: number, y: number) => p.set(pos.x - d.z * side + d.x * on, y, pos.z + d.x * side + d.z * on);
+    const fits = (side: number, on: number, y: number) => { at(side, on, y); const { x, z } = p; this.world.capsule(p, R, LOW, t); return Math.hypot(p.x - x, p.z - z) < 0.02 && !t.ceil; };
+    const clear = (side: number, h: number) => !this.world.cast(at(side, 0, pos.y + h), d, face + 0.9, 0, true);
+    // anything you'd fit through is wide and tall enough for one of these to find, so a plain wall costs little
+    for (let h = 0.6; h < highest + 0.5; h += 0.4) if ([0, 0.5, -0.5].some((side) => clear(side, h))) for (const side of ASIDE) {
+      if (!clear(side, h)) continue;
+      const sill = this.world.cast(at(side, face + 0.05, pos.y + h), DOWN, h, 0, true), y = sill ? sill.point.y + 0.02 : 0; if (!sill || sill.normal.y < 0.75 || y - pos.y < 0.35 || y - pos.y > highest) continue;
+      let deep = 0.05; while (deep < 0.8 && this.world.cast(at(side, face + deep, pos.y + h), DOWN, pos.y + h - y + 0.1, 0, true)) deep += 0.05;
+      // room for all of you from here to clear of the wall
+      if (deep >= 0.8 || ![0, face, face + deep, face + deep + R + 0.05].every((on) => fits(side, on, y))) continue;
+      const rise = y - pos.y, to = at(side, face + deep, y).clone(); this.move = { at: "mantle", since: 0, from: pos.clone(), to, dur: 0.19 + rise * 0.09, exit: d.multiplyScalar(THREE.MathUtils.clamp(this.speed, WALK, SLIDE)), low: true }; this.buffered = 0; this.onEvent("mantle", rise / 2); return true;
+    } return false;
   }
 
   /** Straight up, keeping your speed. Gravity goes easy until you land. */
