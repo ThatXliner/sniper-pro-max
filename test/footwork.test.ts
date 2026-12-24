@@ -3,7 +3,6 @@ import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import type { Bot, Squad } from "../src/game/bots";
 import { DIFFICULTY, LEVELS, type Legs } from "../src/game/config";
-import { gliding } from "../src/game/footwork";
 import { KINDS, TRIALS, attempt, leaps, linksOf } from "../src/game/links";
 import { Nav } from "../src/game/nav";
 import { Pad, facing } from "../src/game/pad";
@@ -62,7 +61,7 @@ describe("what they do with them", () => {
   test("no other level has any of it", () => {
     const { world, nav } = worlds.get("souk")!; for (const d of LEVELS) { expect(!!DIFFICULTY[d].craft?.legs).toBe(d === "promax"); if (d === "promax") continue; let moved = 0; play(SOUK, world, nav, d, 15, (s) => { s.legs = "flow"; expect(Object.keys(s.tally).length).toBe(0); for (const b of s.bots) { expect(b.feet).toBe(null); expect(["mantle", "wall"]).not.toContain(b.move); moved = Math.max(moved, Math.hypot(b.vel.x, b.vel.z)); } }); expect(moved).toBeLessThan(10); }
   });
-  test("changing the level in the middle gives them legs or takes them away", () => { const { world, nav } = worlds.get("souk")!; let t = 0; play(SOUK, world, nav, "sweaty", 12, (s, dt) => { const was = t; t += dt; if (was < 4 && t >= 4) s.train(DIFFICULTY.promax); if (was < 8 && t >= 8) s.train(DIFFICULTY.sweaty); if (t > 4.1 && t < 7.9) for (const b of s.bots) if (b.alive) expect(b.feet).not.toBe(null); if (t > 8.1) for (const b of s.bots) if (b.alive) { expect(b.feet).toBe(null); expect(b.slide).toBe(0); } }); expect(t).toBeGreaterThan(11); });
+  test("changing the level in the middle gives them legs or takes them away", () => { const { world, nav } = worlds.get("souk")!; let t = 0; play(SOUK, world, nav, "sweaty", 12, (s, dt) => { const was = t; t += dt; if (was < 4 && t >= 4) s.train(DIFFICULTY.promax); if (was < 8 && t >= 8) s.train(DIFFICULTY.sweaty); if (t > 4.1 && t < 7.9) for (const b of s.bots) if (b.alive) expect(b.feet).not.toBe(null); if (t > 8.1) for (const b of s.bots) if (b.alive) { expect(b.feet).toBe(null); } }); expect(t).toBeGreaterThan(11); });
   for (const def of MAPS) test(`${def.id}: nobody gets stuck, goes out of bounds or falls out of the world`, () => {
     const { min, max } = def.bounds, last = new Map<Bot, { x: number; z: number; life: number; t: number }>(); let worst = 0, out = 0;
     const s = watch(def, 60, (b, dt) => {
@@ -71,4 +70,3 @@ describe("what they do with them", () => {
     }); expect(out).toBe(0); expect(worst).toBeLessThan(5); expect(s.tally.rescued ?? 0).toBeLessThanOrEqual(1); expect(s.tally.fell ?? 0).toBeLessThanOrEqual(1);
   });
 });
-test("somebody online is on their hip when they're low and quick, and crouching when they're low and slow", () => { expect(gliding(1, 9)).toBe(true); expect(gliding(1, 2)).toBe(false); expect(gliding(0, 9)).toBe(false); });

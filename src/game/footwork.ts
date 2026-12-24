@@ -78,8 +78,7 @@ export class Feet {
     if (pad.down.has("sprint")) this.raced = this.t;
     const was = body.pos.clone(); body.yaw = b.yaw; body.update(dt, pad.input, b.aim, b.gun.move);
     this.mind(dt); b.pos.copy(body.pos); if (body.move.at === "mantle") b.vel.subVectors(body.pos, was).divideScalar(dt || 1); else b.vel.copy(body.vel);
-    const slides = +(body.move.at === "slide"); b.slide += (slides - b.slide) * smooth(13, dt); b.air += (+(body.airborne || body.move.at === "mantle") - b.air) * smooth(14, dt); b.crouch = THREE.MathUtils.clamp((1.78 - body.bodyHeight) / 0.78, 0, 1);
-    b.tilt += ((body.move.at === "wall" ? body.move.side * 0.38 : 0) - b.tilt) * smooth(9, dt);
+    b.air += (+(body.airborne || body.move.at === "mantle") - b.air) * smooth(14, dt); b.crouch = THREE.MathUtils.clamp((1.78 - body.bodyHeight) / 0.78, 0, 1);
   }
   /** Keeps it on the map. Somewhere without a floor it knows, it heads for the nearest that has one, and only if all that fails is it put back. */
   private mind(dt: number) {
@@ -247,5 +246,3 @@ export class Feet {
 const UP = new THREE.Vector3(0, 1, 0);
 /** How fast a body turns when it has these legs. */
 export const TURN = FLICK;
-/** A body that's down and going this fast is on its hip, not crouching. For anybody known only by where they are and how tall. */
-export const gliding = (crouch: number, speed: number) => crouch > 0.75 && speed > 4.2;

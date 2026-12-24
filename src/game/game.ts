@@ -126,7 +126,7 @@ export class Game {
     // on the front page the frame cuts them off at the thigh, so nobody sees there's no floor
     if (home) { const d = 1.95, half = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * d; pos.addScaledVector(f, d).addScaledVector(side, 0.27 * half * cam.aspect).addScaledVector(up, 0.54 * half); pos.y -= 1.7; } else pos.addScaledVector(f, 3.05).add(new THREE.Vector3(0, -1.08, 0));
     const raise = 1 - Math.exp(-6 * (t - c.since)), turn = home ? 0.16 + Math.sin(t * 0.23) * 0.05 : 0.35 + this.castYaw;
-    c.rig.pose({ pos, yaw: Math.atan2(-f.x, -f.z) + Math.PI + turn, pitch: (home ? -0.32 : -0.5) - 0.3 * (1 - raise) + Math.sin(t * 0.9) * 0.02, vel: new THREE.Vector3(), phase: 0, crouch: 0.05 + Math.sin(t * 1.5) * 0.012, aim: 0.55 * raise, recoil: 0, air: 0, flinch: 0 });
+    c.rig.pose({ pos, yaw: Math.atan2(-f.x, -f.z) + Math.PI + turn, pitch: (home ? -0.32 : -0.5) - 0.3 * (1 - raise) + Math.sin(t * 0.9) * 0.02, vel: new THREE.Vector3(), dt: Infinity, crouch: 0.05 + Math.sin(t * 1.5) * 0.012, aim: 0.55 * raise, recoil: 0, air: 0, flinch: 0 });
   }
   private dismiss() { if (this.cast) this.scene.remove(this.cast.rig.root, this.cast.rig.gun); this.cast = null; }
   turnCast(by: number) { this.castYaw += by; }

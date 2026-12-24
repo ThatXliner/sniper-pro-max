@@ -196,7 +196,7 @@ export async function heldModel(h: Held, kind: LitKind = "actor"): Promise<HeldM
   if (!m) rack.set(key, (m = (async (): Promise<HeldModel> => {
     if (KNIVES.some((k) => k.id === h.id)) { const gear = await loadGear(kind); return { root: flatten(gear.take(r.id)), grip: "blade", butt: 0, fore: new THREE.Vector3(), muzzle: new THREE.Vector3(0, 0.2, 0) }; }
     const g = await loadGun(r.model, h.paint, kind); await fit(g, r.model, h.parts); const root = flatten(g.root);
-    return { root, grip: r.handgun ? "pistol" : "long", butt: new THREE.Box3().setFromObject(root).max.z, fore: g.at.fore, muzzle: g.at.muzzle };
+    return { root, grip: r.handgun ? "pistol" : "long", butt: new THREE.Box3().setFromObject(root).max.z, fore: g.at.fore, muzzle: g.at.muzzle, gun: r };
   })()));
   const { root, ...rest } = await m; return { ...rest, root: root.clone(true) };
 }

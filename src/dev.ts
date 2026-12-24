@@ -15,7 +15,7 @@ const s = await loadSoldier();
 const rigs: Rig[] = [];
 for (let i = 0; i < 6; i++) { const r = new Rig(s); dressActor(r.root, i % 2 ? w.def.uniform.friend : w.def.uniform.enemy, i % 2 ? 0x35d6ff : 0xff2350); scene.add(r.root, r.gun); rigs.push(r); }
 const poses: [number, number, number, number, number][] = [[0, 0, 0, 1, 0], [5.5, 0, 0.2, 0, 0], [5.5, 0, 0.7, 1, 0], [0, 0, 0, 1, 1], [0, 3, 0.35, 1, 0], [3, 0, 0.1, 1, 0]];
-const pose = (r: Rig, i: number) => { const [f, sd, ph, aim, cr] = poses[i]!; r.pose({ pos: new THREE.Vector3(-3 + i * 1.2, 0.02, 30), yaw: Math.PI + 0.5 * (i % 3 - 1), pitch: 0, vel: new THREE.Vector3(sd, 0, f).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.5 * (i % 3 - 1)), phase: ph, crouch: cr, aim, recoil: 0, air: 0, flinch: 0 }); };
+const pose = (r: Rig, i: number) => { const [f, sd, ph, aim, cr] = poses[i]!; r.pose({ pos: new THREE.Vector3(-3 + i * 1.2, 0.02, 30), yaw: Math.PI + 0.5 * (i % 3 - 1), pitch: 0, vel: new THREE.Vector3(sd, 0, f).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.5 * (i % 3 - 1)), dt: Infinity, phase: ph, crouch: cr, aim, recoil: 0, air: 0, flinch: 0 }); };
 rigs.forEach(pose);
 const plain = (id: string): Held => ({ id, parts: {}, paint: [...RIFLES, ...SIDEARMS].find((r) => r.id === id)?.paint ?? 0 }), all = [...RIFLES, ...SIDEARMS, ...KNIVES].map((r) => r.id);
 await Promise.all(rigs.map(async (r, i) => r.take(await heldModel(plain(all[i]!)))));

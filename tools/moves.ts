@@ -1,0 +1,16 @@
+/** Films bodies on the bare floor of moves.html: `PORT=5271 bun tools/moves.ts out run,sprint [--before] [--slow 4] [--size 480] [--gun awp]`. Writes a video and a strip of stills for each. */
+import { mkdirSync, rmSync } from "node:fs";
+import { $ } from "bun";
+import { chromium } from "playwright-core";
+import sharp from "sharp";
+const [out = "playtest", names = ""] = process.argv.slice(2), opt = (n: string, d: string) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]!; }, slow = +opt("slow", "1"), size = +opt("size", "480"), gun = opt("gun", ""), before = process.argv.includes("--before"), CELLS = 10, ROWS = 2, /** frames from one still to the next, 0 to spread them over the whole of it */ every = +opt("every", "0"), /** pictures only, which is much quicker */ stills = process.argv.includes("--stills"), film = !stills;
+const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] }), p = await b.newPage(); p.on("pageerror", (e) => console.log("pageerror", e.message, e.stack?.slice(0, 500))); p.on("console", (m) => { if (m.type() === "error") console.log(m.text().slice(0, 500)); });
+await p.goto(`http://localhost:${process.env.PORT ?? 5188}/moves.html${before ? "?before" : ""}`); await p.waitForFunction("window.ready", null, { timeout: 60000 }); mkdirSync(out, { recursive: true });
+for (const name of names ? names.split(",") : ((await p.evaluate("scenes")) as string[])) {
+  const secs = (await p.evaluate(`start(${JSON.stringify(name)}, ${JSON.stringify(gun || undefined)})`)) as number, dir = `${out}/.${name}`, total = Math.floor(secs * 60 * slow), gap = every || Math.max(1, Math.floor(total / (CELLS * ROWS))), all = Array.from({ length: CELLS * ROWS }, (_, i) => Math.min(total - 1, i * gap)), n = film ? total : all.at(-1)! + 1, tag = `${name}${gun ? `-${gun}` : ""}${slow > 1 ? "-slow" : ""}`; rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
+  for (let i = 0; i < n; i++) { const want = film || all.includes(i), url: string = (await p.evaluate(`step(${1 / 60 / slow}), ${want ? `draw(${size})` : "''"}`)) as string; if (want) await Bun.write(`${dir}/${String(i).padStart(4, "0")}.jpg`, Uint8Array.from(Buffer.from(url.split(",")[1]!, "base64"))); }
+  if (film) await $`ffmpeg -loglevel error -y -framerate 60 -i ${dir}/%04d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p ${out}/${tag}.mp4`; const w = Math.round(size * 0.6), h = Math.round(size * 0.9), left = [0, size, size * 2].map((x) => x + Math.round((size - w) / 2)), layers: { input: Buffer; left: number; top: number }[] = [];
+  for (const [i, f] of all.entries()) for (let c = 0; c < 3; c++) layers.push({ input: await sharp(`${dir}/${String(f).padStart(4, "0")}.jpg`).extract({ left: left[c]!, top: Math.round(size * 0.05), width: w, height: h }).resize(192).toBuffer(), left: (i % CELLS) * 192, top: (Math.floor(i / CELLS) * 3 + c) * Math.round((192 * h) / w) });
+  await sharp({ create: { width: CELLS * 192, height: ROWS * 3 * Math.round((192 * h) / w), channels: 3, background: "#222" } }).composite(layers).jpeg({ quality: 86 }).toFile(`${out}/${tag}.jpg`); rmSync(dir, { recursive: true, force: true }); console.log(`${out}/${tag}.jpg`);
+}
+await b.close();

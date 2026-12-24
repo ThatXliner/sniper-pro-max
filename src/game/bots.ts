@@ -9,6 +9,7 @@ import { Feet, Ground, TURN, type Exit, type MoveName, type Order } from "./foot
 import { Haunts, type Haunt } from "./haunts";
 import { aimLob, fly } from "./lob";
 import type { Way } from "./links";
+import { Manner, grip } from "./manner";
 import type { Nav } from "./nav";
 import { eyed, HITBOX, Rig, type Zone } from "./rig";
 import { crossing, shoulder, type Sight } from "./tactics";
@@ -48,16 +49,18 @@ export class Bot implements Actor {
   pos = new THREE.Vector3(0, -50, 0); vel = new THREE.Vector3(); yaw = 0; pitch = 0;
   brain: Brain = { do: "dead", at: -99 };
   target: Actor | null = null; seen = false; heat = 0; react = 0; burst = 0; nextShot = 0; charge = 0;
-  aim = 0; crouch = 0; phase = Math.random(); recoil = 0; flinch = 0; strafe = 0; strafeAt = 0; stride = 0; lastSeen = -99; nextLook = Math.random();
+  aim = 0; crouch = 0; manner = new Manner(); /** somebody else moves it, and all that's known is what they send */ readonly puppet: boolean = false; phase = Math.random(); recoil = 0; flinch = 0; strafe = 0; strafeAt = 0; stride = 0; lastSeen = -99; nextLook = Math.random();
   /** can't see until then */ blind = -9; /** running from a grenade */ flee: { from: THREE.Vector3; at: number; until: number } | null = null;
   gunVel = new THREE.Vector3();
   /** what it carries, with the parts on, and how it works it */ held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; gun: Rifle = RIFLES[0]!; drill: Drill = drillOf(RIFLES[0]!.id); mag = 0; /** seconds until it's loaded again */ reload = 0;
   /** who last hurt it, and from where */ wound: { by: Actor; from: THREE.Vector3; weapon: string } | null = null; /** the last wound it did something about */ felt: Bot["wound"] = null; /** an enemy came into view and it hasn't decided what to do yet */ fresh = false; /** lost sight of someone and means to go after them */ chase = false; /** rounds that came close since it last moved on */ shy = 0; /** a place worth watching for a while */ mind: { at: THREE.Vector3; until: number } | null = null; /** a spot it was shot out of */ burnt: Post | null = null; /** where it last saw someone, and until when that matters */ lost: { at: THREE.Vector3; until: number } | null = null;
   /** height off the ground in a jump, and how fast that's growing */ lift = 0; rise = 0; /** holding a frag with the pin out */ cook: { to: THREE.Vector3; who?: number; from: number; until: number } | null = null; /** when it last tried a bait */ baited = -99; /** where somebody stood it. It holds that spot and comes back to it */ home: { at: THREE.Vector3; yaw: number } | null = null;
-  /** 0 to 1: down on one hip */ slide = 0; /** radians it leans to its left, along a wall */ tilt = 0; /** legs like yours, at the level that has them */ feet: Feet | null = null;
+  /** legs like yours, at the level that has them */ feet: Feet | null = null;
   constructor(readonly id: number, readonly name: string, readonly team: 0 | 1, readonly rig: Rig) { rig.setVisible(false); }
   /** What its body is doing, by the names in tape.ts. */
-  get move(): MoveName { return this.feet ? this.feet.name : this.lift ? "air" : this.slide > 0.5 ? "slide" : "ground"; }
+  get move(): MoveName { return this.feet ? this.feet.name : this.lift ? "air" : this.manner.slide > 0.5 ? "slide" : "ground"; }
+  /** The move it's in the middle of, when it knows better than its manner could guess. */
+  get doing() { return this.feet?.body.move ?? null; }
   /** Off the ground. */
   get aloft() { return this.lift > 0 || !!this.feet?.airborne; }
   /** Puts something else in its hands. */
@@ -83,12 +86,12 @@ export class Bot implements Actor {
   }
 }
 
-/** One frame of a living body: strides, recoil and the pose they add up to. */
+/** One frame of a living body: recoil, the pose and the sound of each foot as it comes down. */
 export function animate(b: Bot, dt: number, onStep: (b: Bot) => void) {
-  const sp = Math.hypot(b.vel.x, b.vel.z), before = b.phase; b.phase = (b.phase + dt / (0.68 - 0.2 * Math.min(1, sp / 5.5))) % 1; if (sp < 0.3) b.phase = 0;
-  if (sp > 1.5 && b.air < 0.5 && b.slide < 0.5 && (b.phase < before || (before < 0.5 && b.phase >= 0.5))) onStep(b);
   b.recoil *= Math.exp(-14 * dt); b.flinch *= Math.exp(-7 * dt);
-  b.rig.pose({ pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, phase: b.phase, crouch: b.crouch * (1 - b.slide), aim: b.aim, recoil: b.recoil, air: b.air * (1 - b.slide), flinch: b.flinch, slide: b.slide, tilt: b.tilt });
+  const m = b.manner; m.step(dt, b, b.gun, b.reload > 0 ? b.reload : b.puppet ? undefined : 0);
+  b.rig.pose({ dt, pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, crouch: b.crouch * (1 - m.slide), slide: m.slide, dive: m.dive, tilt: m.tilt, climb: m.climb, reach: m.climb, rope: m.edge ? grip(m.edge, b.yaw) : undefined, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch, act: m.act, at: m.at });
+  const before = b.phase; b.phase = b.rig.gait.phase; if (b.air < 0.5 && !(m.slide > 0.5 && (b.feet || b.puppet)) && Math.hypot(b.vel.x, b.vel.z) > 1.5 && (b.phase < before - 0.5 || (before < 0.5 && b.phase >= 0.5))) onStep(b);
 }
 /** One frame of a dead one: the body settles and the gun falls. */
 export function collapse(b: Bot, dt: number, world: Collision) {
@@ -145,7 +148,7 @@ export class Squad implements Cast {
   train(skill: BotSkill) { this.skill = skill; this.haunts[0] = new Haunts(skill.camp); this.haunts[1] = new Haunts(skill.camp); this.duo = [null, null]; for (const b of this.bots) { if (b.alive) this.shoe(b); if (b.brain.do === "bait") b.brain = { do: "think" }; } }
   /** Gives it legs like yours, or takes them off it, whichever this level says. */
   private shoe(b: Bot) {
-    if (!this.skill.craft?.legs) { if (b.feet) { b.feet = null; b.slide = b.tilt = 0; b.brain = { do: "think" }; } return; }
+    if (!this.skill.craft?.legs) { if (b.feet) { b.feet = null; b.brain = { do: "think" }; } return; }
     this.ground ??= new Ground(this.world, this.nav, this.def.id, this.def.bounds.min[1] - 3); b.lift = b.rise = 0; b.feet ??= new Feet(b, this.ground, (kind, at) => this.hooks.cue(b, kind, at)); b.feet.place(b.pos, b.yaw);
   }
   /** How often its legs did each thing, for the reports. */
@@ -176,9 +179,9 @@ export class Squad implements Cast {
     }
     const n = this.nav.nearest(b.home?.at ?? best); if (n < 0) return;
     b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.life++; b.heat = 0; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.charge = 0; b.flinch = 0; b.blind = -9; b.flee = null;
-    b.wound = b.felt = b.mind = b.burnt = b.lost = null; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.lift = b.rise = 0; b.cook = null;
+    b.wound = b.felt = b.mind = b.burnt = b.lost = null; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.lift = b.rise = 0; b.cook = null; b.manner = new Manner();
     const was = b.held; b.wear(choose({ snipers: this.bots.filter((o) => o !== b && o.alive && o.team === b.team && scoped(o.held)).length, most: this.def.wide?.snipers, last: b.life > 1 ? was : null, push: !!this.hot(b) && Math.random() < 0.5 })); if (b.held !== was || b.life === 1) this.hooks.arm(b);
-    b.yaw = b.home?.yaw ?? (b.team === 1 ? Math.PI : 0); b.pitch = 0; b.brain = { do: "think" }; b.slide = b.tilt = 0; this.shoe(b); b.rig.setVisible(true);
+    b.yaw = b.home?.yaw ?? (b.team === 1 ? Math.PI : 0); b.pitch = 0; b.brain = { do: "think" }; this.shoe(b); b.rig.setVisible(true);
   }
 
   private release(b: Bot) { for (const [p, o] of this.taken) if (o === b) this.taken.delete(p); }
@@ -359,12 +362,12 @@ export class Squad implements Cast {
   /** Holds a frag for a bit first, if that still leaves time to run from it once it lands. */
   private ready(b: Bot, t: Throw) {
     const v = aimLob(this.world, this.hand(b), t.to), c = this.skill.craft!; if (!v) return false; const cook = t.kind === "frag" ? Math.min(c.cook, FUSE - LIE - Math.hypot(t.to.x - b.pos.x, t.to.z - b.pos.z) / Math.hypot(v.x, v.z)) : 0;
-    if (cook < 0.25) return this.lob(b, t); this.lobbed[b.team] = this.now; b.cook = { to: t.to, who: t.who, from: this.now, until: this.now + cook }; this.hooks.cue(b, "pin", b.pos); return true;
+    if (cook < 0.25) return this.lob(b, t); this.lobbed[b.team] = this.now; b.cook = { to: t.to, who: t.who, from: this.now, until: this.now + cook }; b.manner.pulls(); this.hooks.cue(b, "pin", b.pos); return true;
   }
   private hand(b: Bot) { return b.head(new THREE.Vector3()).add(new THREE.Vector3(0, 0.25, 0)); }
   private lob(b: Bot, { kind, to, who }: Throw, cooked = 0) {
     const pos = this.hand(b), vel = aimLob(this.world, pos, to); if (!vel) return false;
-    const n = 1e6 + this.thrown++; this.lobbed[b.team] = this.now; b.nextShot = Math.max(b.nextShot, 0.9); this.hooks.nade(b, n, kind, pos, vel); this.cans.push({ b, n, kind, pos, vel: vel.clone(), t: cooked, down: false, to, who }); return true;
+    const n = 1e6 + this.thrown++; this.lobbed[b.team] = this.now; b.nextShot = Math.max(b.nextShot, 0.9); b.manner.throws(); this.hooks.nade(b, n, kind, pos, vel); this.cans.push({ b, n, kind, pos, vel: vel.clone(), t: cooked, down: false, to, who }); return true;
   }
   /** What a frag does to the bots on the other side. People find out for themselves. */
   private blast(by: Bot, at: THREE.Vector3) {
