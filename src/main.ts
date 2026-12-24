@@ -11,7 +11,7 @@ const ui = document.querySelector("#ui")!, settings = loadSettings();
 if (!MAPS.some((m) => m.id === settings.map)) settings.map = MAPS[0]!.id;
 const game = new Game(document.querySelector("#view")!, settings);
 game.audio.setVolume(settings.volume, settings.music);
-// until the loadout can choose one: ?slot2=r870 or ?slot2=deagle, on a developer's machine only
+// until the loadout can choose one: ?slot2=r870, ?slot2=deagle or ?slot2=bb, on a developer's machine only
 if (import.meta.env.DEV) game.sidearm = SIDEARMS.find((r) => r.id === new URLSearchParams(location.search).get("slot2")) ?? game.sidearm;
 const career = new Career(), account = new Account(career, settings, (p) => { Object.assign(settings, p); saveSettings(settings); game.input.setKeys(keysFrom(settings.keys)); if (game.world) game.hold(); }), menu = new Menu(game, settings, account);
 career.onBank = () => void account.sync(); onSettings.add(() => account.changed()); const signedIn = account.refresh();

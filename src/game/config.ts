@@ -3,9 +3,11 @@ import { EARLY, READY } from "./reload";
 export interface Rifle {
   id: string; name: string; model: string; blurb: string;
   /** a `single` holds one round and loads the next by itself, so it fires as fast as it reloads */
-  action: "bolt" | "pump" | "semi" | "auto" | "burst" | "single";
+  action: "bolt" | "pump" | "lever" | "semi" | "auto" | "burst" | "single";
   /** a shell full of shot: `damage` is then what one pellet does, and they fly apart inside `cone` degrees either side of your aim */
   pellets?: { count: number; cone: number };
+  /** it fires a little ball instead of a bullet. You can watch it go, it goes through nothing and it comes back off anything hard. `eye` is the damage in one soft spot on the face, `bounces` how many knocks it takes before it only rolls */
+  bead?: { eye: number; bounces: number };
   /** held out in both hands, with no stock */
   handgun?: boolean;
   /** what holding the trigger does to a rapid-fire gun. `up` and `side` are degrees it walks off per shot at full kick, `bloom` degrees of spread each shot adds */
@@ -22,6 +24,8 @@ export interface Rifle {
   velocity: number;
   /** how hard the round is pulled down, in m/s²; 0 flies flat */
   drop: number;
+  /** where the round meets the crosshair, in metres, when that isn't `ZERO` */
+  zero?: number;
   /** how much wall a round can chew through */
   power: number;
   kick: number;
@@ -38,7 +42,7 @@ export interface Rifle {
   side?: Pick<Rifle, "scope" | "zoom" | "ads">;
 }
 /** Guns you work by hand between shots. */
-export const manual = (r: Rifle) => r.action === "bolt" || r.action === "pump";
+export const manual = (r: Rifle) => r.action === "bolt" || r.action === "pump" || r.action === "lever";
 /** Pellets in the head that make it a headshot. Up close that many also kill. Fewer count as body hits. */
 export const HEADFUL = 3;
 /** True when aiming fills the screen with a scope picture. */
@@ -72,6 +76,7 @@ export const SIDEARMS: Rifle[] = [
   PISTOL,
   { id: "deagle", name: "Desert Eagle", model: "deagle", blurb: "Seven big .50 rounds. One to the head or two anywhere else. Kicks hard, so take your time.", action: "semi", handgun: true, cycle: 0.34, mag: 7, reload: 1.5, ads: 0.14, zoom: [1.35, 1.35], move: 1.06, velocity: 470, drop: 45, power: 1.4, kick: 1.7, damage: { head: 180, torso: 72, limb: 50 }, hipSpread: 1.6, scope: "none", sound: { shot: "shot_magnum", pitch: 1, low: 0.9 }, paint: 0x9a9da2 },
   { id: "r870", name: "Remington 870", model: "r870", blurb: "Pump-action 12 gauge. One good shot kills up to 12 m, then it takes two or more. No use past 30 m.", action: "pump", pellets: { count: 9, cone: 0.95 }, cycle: 0.8, mag: 6, reload: 1.6, ads: 0.17, zoom: [1.25, 1.25], move: 1.04, velocity: 400, drop: 45, power: 0.3, kick: 1.5, damage: { head: 36, torso: 16, limb: 12 }, hipSpread: 1.4, scope: "none", sound: { shot: "shot_pump", pitch: 1, low: 1 }, paint: 0x7a4526, falloff: [9, 24, 0.12] },
+  { id: "bb", name: "BB gun", model: "bb", blurb: "650 BBs. It takes 34 to the body, or one in the eye.", action: "lever", bead: { eye: 150, bounces: 2 }, cycle: 0.45, mag: 650, reload: 6, ads: 0.12, zoom: [1.25, 1.25], move: 1.1, velocity: 85, drop: 20, zero: 8, power: 0, kick: 0.08, damage: { head: 12, torso: 3, limb: 2 }, hipSpread: 1, scope: "none", sound: { shot: "shot_bb", pitch: 1, low: 0 }, paint: 0xa3643a, suppressed: true, notice: 0.6 },
 ];
 
 /** The gun as it aims through its main sight or, if it has one, the side sight. */
@@ -235,10 +240,10 @@ export function tuned(r: Rifle, tune: Partial<Tune> = {}): Rifle {
   return { ...r, ...(r.auto?.pause ? { auto: { ...r.auto, pause: r.auto.pause / t.cycle } } : {}), cycle: r.cycle / t.cycle, ...(r.action === "single" ? { reload: r.reload / t.cycle } : {}), ...raise(r, 1 / t.ads), move: r.move * t.move, kick: r.kick * t.kick, drop: r.drop ? r.drop * t.drop : Math.max(0, t.drop - 1) * SAG * r.velocity ** 2, zoom: [r.zoom[0] * t.zoom, r.zoom[1] * t.zoom] };
 }
 
-/** Scopes are zeroed here: closer than this, just aim at them. */
+/** Most guns are zeroed here: closer than this, just aim at them. */
 export const ZERO = 25;
-export type Flight = Pick<Rifle, "drop" | "velocity">;
-/** Angle the barrel is tilted up so the round crosses the crosshair at ZERO. */
-export const zeroLift = (r: Flight) => (r.drop * ZERO) / (2 * r.velocity ** 2);
+export type Flight = Pick<Rifle, "drop" | "velocity" | "zero">;
+/** Angle the barrel is tilted up so the round crosses the crosshair where it's zeroed. */
+export const zeroLift = (r: Flight) => (r.drop * (r.zero ?? ZERO)) / (2 * r.velocity ** 2);
 /** Angle below the crosshair where the round lands at `d` metres. */
-export const holdover = (r: Flight, d: number) => (r.drop * (d - ZERO)) / (2 * r.velocity ** 2);
+export const holdover = (r: Flight, d: number) => (r.drop * (d - (r.zero ?? ZERO))) / (2 * r.velocity ** 2);

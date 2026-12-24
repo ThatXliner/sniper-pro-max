@@ -8,7 +8,7 @@ import { NADES, fitted, rapid, weaponOf, RIFLES, type BotSkill, type Held, type 
 import { Haunts, type Haunt } from "./haunts";
 import { aimLob, fly } from "./lob";
 import type { Nav } from "./nav";
-import { HITBOX, Rig, type Zone } from "./rig";
+import { eyed, HITBOX, Rig, type Zone } from "./rig";
 
 const NAMES = [
   ["mango_supply", "Dorian", "xX_toast_Xx", "PixelPilgrim", "lowkey_gary", "Sundial", "bread.exe", "Okonkwo", "mildly_salty", "NoScopeNora"],
@@ -53,7 +53,7 @@ export class Bot implements Actor {
     let best: { zone: Zone; t: number; point: THREE.Vector3 } | null = null, rank = 9;
     // a round that clips both skull and shoulder counts as the skull
     for (const [p, q, r, zone] of HITBOX) { const [d, t] = segSeg(a, b, j[p], j[q]); if (d > r + (zone === "head" ? slack : slack * 0.5)) continue; const k = zone === "head" ? 0 : zone === "torso" ? 1 : 2; if (k < rank) { rank = k; best = { zone, t, point: a.clone().lerp(b, t) }; } }
-    return best;
+    return best && { ...best, eye: best.zone === "head" && eyed(this.rig, a, b) };
   }
   hurt(h: Hit) {
     if (!this.alive) return false;

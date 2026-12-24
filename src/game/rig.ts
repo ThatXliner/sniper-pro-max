@@ -25,6 +25,15 @@ export const HITBOX: [Joint, Joint, number, Zone][] = [
   ["hipL", "knL", 0.095, "limb"], ["knL", "anL", 0.075, "limb"], ["hipR", "knR", 0.095, "limb"], ["knR", "anR", 0.075, "limb"],
 ];
 
+/** The soft spot: `up` metres above the neck and `out` in front of it, half `wide` across and half `high` tall. It only counts from in front. */
+export const EYES = { up: 0.135, out: 0.13, wide: 0.045, high: 0.02, front: 0.6 };
+/** Whether the line from `a` to `b` goes in at the eyes. */
+export function eyed({ j, fwd }: Pick<Rig, "j" | "fwd">, a: THREE.Vector3, b: THREE.Vector3): boolean {
+  const tall = V().subVectors(j.head, j.neck).normalize(), out = fwd.clone().addScaledVector(tall, -fwd.dot(tall)).normalize(), at = j.neck.clone().addScaledVector(tall, EYES.up).addScaledVector(out, EYES.out), d = V().subVectors(b, a).normalize(), into = -d.dot(out);
+  if (into < EYES.front) return false;
+  const off = a.clone().sub(at); off.addScaledVector(d, off.dot(out) / into); return Math.hypot(off.dot(V().crossVectors(tall, out)) / EYES.wide, off.dot(tall) / EYES.high) < 1;
+}
+
 /** A gun, pistol or knife as other people see it, in the space the first-person models use: muzzle toward -z, grip just behind the middle. */
 export interface HeldModel { root: THREE.Object3D; grip: "long" | "pistol" | "blade"; /** how far behind the middle the stock ends */ butt: number; fore: THREE.Vector3; muzzle: THREE.Vector3 }
 
