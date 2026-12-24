@@ -3,7 +3,7 @@ import type { Collision } from "../src/engine/world";
 import type { Hit, Person } from "../src/game/actor";
 import { Squad, type Bot } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, NADES, RIFLES, type Difficulty, type Held } from "../src/game/config";
+import { DIFFICULTY, NADES, RIFLES, weaponOf, type Difficulty, type Held } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import type { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
@@ -48,6 +48,8 @@ export class Room {
       arm: (b) => this.tell({ t: "hold", id: b.id, held: b.held }),
       nade: (b, n, kind, p, v) => this.tell({ t: "nade", id: b.id, n, kind, p: flat(p), v: flat(v) }),
       burst: (b, n, kind, at, damage) => { this.tell({ t: "burst", id: b.id, n, kind, p: flat(at), cooked: 0, damage }); if (kind === "smoke") this.smoke.add(at); },
+      hit: (b, v, killed, at) => { if (killed) this.kill(b, v, NADES.frag.name, false, at, new THREE.Vector3().subVectors(at, b.pos).normalize()); },
+      cue: (b, kind, at, to, s) => this.tell({ t: "cue", id: b.id, kind, p: flat(at), ...(to ? { to: flat(to) } : {}), ...(s ? { s } : {}) }),
       glint() {}, step() {}, smoked: (a, b) => this.smoke.blocks(a, b),
     }, () => new Bones(soldier), [this.rules.seats, this.rules.seats], true);
   }
@@ -88,7 +90,8 @@ export class Room {
     if (m.t === "me") { if (!g.alive) { if (!this.rest && this.now - Math.max(g.diedAt, g.told) > 1) this.recall(g); return; } g.pos.set(...m.p); g.vel.set(...m.v).clampLength(0, 60); g.yaw = m.yaw; g.pitch = m.pitch; g.tall = THREE.MathUtils.clamp(m.tall, 0.8, 1.8); g.aim = THREE.MathUtils.clamp(m.aim, 0, 1); g.air = m.air; g.notice = THREE.MathUtils.clamp(m.notice, -0.5, 1); }
     else if (m.t === "spawn") { if (this.rest || (!g.alive && this.now - g.diedAt < 0.4)) return; g.pos.set(...m.p); g.vel.set(0, 0, 0); g.hp = 100; g.alive = true; g.life++; g.decoy = null; }
     else if (m.t === "away") this.away(g);
-    else if (m.t === "shot") { this.quiet = 0; this.tell({ t: "shot", id: g.id, o: m.o, d: m.d, speed: m.speed, w: m.w, drop: m.drop, quiet: m.quiet }, g); this.squad.heard(g, vec(m.o), vec(m.d).normalize(), m.quiet); }
+    else if (m.t === "shot") { this.quiet = 0; this.tell({ t: "shot", id: g.id, o: m.o, d: m.d, speed: m.speed, w: m.w, drop: m.drop, quiet: m.quiet }, g); this.squad.heard(g, vec(m.o), vec(m.d).normalize(), m.quiet, weaponOf(m.w)?.cycle ?? 0); }
+    else if (m.t === "reload") { if (g.alive) this.squad.reloading(g); }
     else if (m.t === "hold") { if (JSON.stringify(m.held) === JSON.stringify(g.held)) return; g.held = m.held; this.tell({ t: "hold", id: g.id, held: g.held }, g); }
     else if (m.t === "hit") this.hit(g, m);
     else if (m.t === "ouch") {
@@ -127,6 +130,6 @@ export class Room {
   }
   private picture(): Body[] {
     return [...this.people.map((g): Body => [g.id, g.life, g.alive ? 1 : 0, Math.round(g.hp), ...flat(g.pos), r3(g.yaw), r3(g.pitch), ...flat(g.vel), r2(Math.min(1.1, (1.78 - g.tall) / 0.7)), r2(0.35 + 0.65 * g.aim), g.air ? 1 : 0, 0, 0]),
-      ...this.squad.bots.map((b): Body => [b.id, b.life, b.alive ? 1 : 0, Math.round(b.hp), ...flat(b.pos), r3(b.yaw), r3(b.pitch), ...flat(b.vel), r2(b.crouch), r2(b.aim), 0, r2(Math.max(0, b.charge)), b.target?.id ?? 0])];
+      ...this.squad.bots.map((b): Body => [b.id, b.life, b.alive ? 1 : 0, Math.round(b.hp), ...flat(b.pos), r3(b.yaw), r3(b.pitch), ...flat(b.vel), r2(b.crouch), r2(b.aim), b.lift ? 1 : 0, r2(Math.max(0, b.charge)), b.target?.id ?? 0])];
   }
 }

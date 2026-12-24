@@ -4,11 +4,12 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Collision } from "../src/engine/world";
 import type { Person } from "../src/game/actor";
 import { SNIPERS, choose, drillOf, scoped } from "../src/game/arsenal";
-import { Squad, type Bot, type SquadHooks } from "../src/game/bots";
+import { Squad, type Bot, type Cue, type SquadHooks } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, NADES, PARTS, RIFLES, rapid, type Difficulty, type NadeId } from "../src/game/config";
+import { DIFFICULTY, LEVELS, NADES, PARTS, RIFLES, rapid, type BotSkill, type Difficulty, type NadeId } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { Haunts, SPOT } from "../src/game/haunts";
+import { fly } from "../src/game/lob";
 import { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
 import { MAPS, buildKit } from "../src/world/build";
@@ -44,15 +45,15 @@ beforeAll(async () => {
   for (const def of MAPS) { const world = new Collision(buildKit(def).soup); worlds.set(def.id, { world, nav: new Nav(world, def) }); }
 });
 class Bones extends Rig { constructor() { super(soldier); } override setVisible() { this.root.visible = false; } override startRagdoll() {} }
-/** A match with one person in it who never gets hurt, on the spot given. */
-function match(difficulty: Difficulty, at: THREE.Vector3, map = MAPS[0]!) {
-  const { world, nav } = worlds.get(map.id)!, thrown: NadeId[] = [], me = { id: ME, name: "You", team: 0, human: true, alive: true, kills: 0, deaths: 0, heads: 0, notice: 0, decoy: null, pos: at.clone(), vel: v(0, 0, 0), eye: (o: THREE.Vector3) => o.copy(me.pos).setY(me.pos.y + 1.62), head: (o: THREE.Vector3) => me.eye(o), chest: (o: THREE.Vector3) => o.copy(me.pos).setY(me.pos.y + 1.17), trace: () => null, hurt: () => false } as unknown as Person;
-  const hooks: SquadHooks = { shot() {}, arm() {}, nade: (_b, _n, kind) => thrown.push(kind), burst() {}, glint() {}, step() {}, smoked: () => false }, still = { impact() {}, trail() {} } as unknown as Fx;
-  const bullets = new Bullets(world, still, () => squad.bots, () => v(0, -999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false }), squad: Squad = new Squad(map, world, nav, DIFFICULTY[difficulty], () => [me], bullets, hooks, () => new Bones(), [0, 8]);
-  const run = (s: number, each: () => void = () => {}) => { for (let i = 0; i < s * 40; i++) { squad.update(1 / 40); bullets.update(1 / 40); each(); } };
+/** A match with one person in it who never gets hurt, on the spot given. `seen` false hides their body and leaves the rest. */
+function match(difficulty: Difficulty, at: THREE.Vector3, map = MAPS[0]!, sizes: [number, number] = [0, 8], skill: BotSkill = DIFFICULTY[difficulty]) {
+  const { world, nav } = worlds.get(map.id)!, thrown: NadeId[] = [], nades: { b: Bot; n: number; kind: NadeId; p: THREE.Vector3; lands: THREE.Vector3; t: number; gone?: number }[] = [], cues: { b: Bot; kind: Cue; at: THREE.Vector3; to?: THREE.Vector3; s?: number; t: number }[] = [], shots: { b: Bot; t: number }[] = [], hits: { b: Bot; v: Bot }[] = [], there = { seen: true }, y = (up: number) => (there.seen ? me.pos.y + up : -60), clock = { t: 0 }, me = { id: ME, name: "You", team: 0, human: true, alive: true, kills: 0, deaths: 0, heads: 0, notice: 0, decoy: null, pos: at.clone(), vel: v(0, 0, 0), eye: (o: THREE.Vector3) => o.copy(me.pos).setY(y(1.62)), head: (o: THREE.Vector3) => me.eye(o), chest: (o: THREE.Vector3) => o.copy(me.pos).setY(y(1.17)), trace: () => null, hurt: () => false } as unknown as Person;
+  const hooks: SquadHooks = { shot: (b) => shots.push({ b, t: clock.t }), arm() {}, nade: (b, n, kind, p, vel) => { thrown.push(kind); const q = p.clone(), u = vel.clone(); let lands: THREE.Vector3 | null = null; for (let i = 0; i < 200 && !lands; i++) lands = fly(world, q, u, 1 / 40); nades.push({ b, n, kind, p, lands: lands ?? q, t: clock.t }); }, burst: (_b, n) => { nades.find((g) => g.n === n)!.gone = clock.t; }, hit: (b, o) => hits.push({ b, v: o }), cue: (b, kind, from, to, s) => cues.push({ b, kind, at: from.clone(), to, s, t: clock.t }), glint() {}, step() {}, smoked: () => false }, still = { impact() {}, trail() {} } as unknown as Fx;
+  const bullets = new Bullets(world, still, () => squad.bots, () => v(0, -999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false }), squad: Squad = new Squad(map, world, nav, skill, () => [me], bullets, hooks, () => new Bones(), sizes);
+  const run = (s: number, each: () => void = () => {}) => { for (let i = 0; i < s * 40; i++) { clock.t += 1 / 40; squad.update(1 / 40); bullets.update(1 / 40); each(); } };
   const kill = (b: Bot, from = me.pos) => { const was = me.pos.clone(); me.pos.copy(from); b.hurt({ zone: "torso", point: b.pos.clone(), dir: v(0, 0, -1), damage: 999, from: me, weapon: "Intervention", distance: 30, tags: null! }); me.pos.copy(was); };
   const coming = () => squad.bots.filter((b) => b.alive && b.brain.do === "travel" && b.brain.after !== undefined);
-  return { squad, me, run, kill, coming, thrown, farm: (n: number) => { for (let i = 0; i < n; i++) { run(0.6); const b = squad.bots.find((x) => x.alive); if (b) kill(b); } } };
+  return { squad, me, run, kill, coming, thrown, nades, cues, shots, hits, there, clock, world, nav, farm: (n: number) => { for (let i = 0; i < n; i++) { run(0.6); const b = squad.bots.find((x) => x.alive); if (b) kill(b); } } };
 }
 const nest = v(...MAPS[0]!.lanes[0]![1]!);
 describe("a camper's spot", () => {
@@ -89,4 +90,67 @@ test("a bot that has to reload does it behind cover or on the move", () => { con
 for (const def of MAPS) test(`${def.id}: no bot freezes on an edge`, () => {
   const m = match("normal", v(...def.lanes[0]![1]!), def), last = new Map<Bot, { at: THREE.Vector3; t: number }>(); let worst = 0;
   m.run(90, () => { for (const b of m.squad.bots) { const l = last.get(b); if (!b.alive || b.brain.do === "hide" || b.brain.do === "peek" || !l || l.at.distanceTo(b.pos) > 0.4) { last.set(b, { at: b.pos.clone(), t: 0 }); continue; } l.t += 1 / 40; worst = Math.max(worst, l.t); } }); expect(worst).toBeLessThan(6);
+});
+
+/** Levels that play with their heads, and the ones that don't. */
+const CLEVER = ["sweaty", "promax"] as const, PLAIN = LEVELS.filter((d) => !DIFFICULTY[d].craft), away = v(0, -60, 0);
+const flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Plays until something happens, or gives up. */
+const until = (m: ReturnType<typeof match>, seconds: number, happens: () => boolean) => { for (let i = 0; i < seconds * 40; i++) { m.run(1 / 40); if (happens()) return true; } return false; };
+describe("playing clever", () => {
+  test("only the top two levels do any of it", () => {
+    expect(PLAIN).toEqual(["ducks", "braindead", "chill", "normal", "sharp"]);
+    for (const d of PLAIN) { const m = match(d, nest, MAPS[0], [6, 8]); m.run(45, () => { for (const b of m.squad.bots) if (b.alive && (b.lift || b.cook || b.dodge || b.brain.do === "bait" || b.brain.do === "blink" || (b.brain.do === "travel" && (b.brain.rush || b.brain.hold)))) throw new Error(`${d}: ${b.brain.do}`); if (Math.random() < 0.05) m.squad.reloading(m.me); if (Math.random() < 0.03) { const b = m.squad.enemies.find((x) => x.alive); if (b) m.kill(b); } }); expect(m.cues.length).toBe(0); expect(m.nades.filter((g) => g.b.team === 0).length).toBe(0); }
+  });
+  for (const d of CLEVER) test(`${d}: nobody fires sooner than ${DIFFICULTY[d].craft!.quickest} s after seeing you, however loud your gun`, () => {
+    const m = match(d, nest), since = new Map<Bot, number>(), last = new Map<Bot, number>(), took: number[] = []; m.me.notice = -0.22; let counted = 0;
+    for (let i = 0; i < 90; i++) { m.there.seen = i % 3 < 2; m.run(0.7, () => {
+      for (; counted < m.shots.length; counted++) { const s = m.shots[counted]!; if (s.b.seen && since.has(s.b)) { took.push(s.t - since.get(s.b)!); since.delete(s.b); } }
+      for (const b of m.squad.bots) { const sees = b.alive && b.seen; if (sees && !(m.clock.t - last.get(b)! < 0.3)) since.set(b, m.clock.t); if (sees) last.set(b, m.clock.t); else if (!b.alive) { since.delete(b); last.delete(b); } }
+    }); } expect(took.length).toBeGreaterThan(20); expect(Math.min(...took)).toBeGreaterThanOrEqual(DIFFICULTY[d].craft!.quickest - 1e-6); expect(Math.min(...took)).toBeLessThan(0.35);
+  });
+  for (const d of CLEVER) test(`${d}: never two frags at you at once, and each lies there long enough to leave`, () => {
+    const { craft, ...rest } = DIFFICULTY[d], m = match(d, nest, MAPS[0], [0, 8], { ...rest, craft: { ...craft!, gap: 0 } }), down = new Map<number, number>(); let most = 0, near = 0;
+    for (let i = 0; i < 40; i++) { m.there.seen = i % 2 === 0; m.run(m.there.seen ? 1.2 : 3.5, () => { const live = m.nades.filter((g) => g.kind === "frag" && g.gone === undefined && flat(g.lands, m.me.pos) < NADES.frag.radius); most = Math.max(most, live.length); for (const g of m.nades) if (g.kind === "frag" && !down.has(g.n) && g.p.distanceTo(g.lands) < 0.6) down.set(g.n, m.clock.t); }); }
+    for (const g of m.nades) if (g.kind === "frag" && g.gone !== undefined && down.has(g.n)) { near++; expect(g.gone - down.get(g.n)!).toBeGreaterThan(1); } expect(near).toBeGreaterThan(4); expect(most).toBe(1);
+  });
+  for (const d of CLEVER) test(`${d}: they throw where they saw you go, and nowhere if nobody has seen or heard you`, () => {
+    const m = match(d, away); m.run(60); expect(m.thrown.length).toBe(0); m.me.pos.copy(nest); let frags = 0;
+    for (let i = 0; i < 14; i++) { m.there.seen = true; m.me.pos.copy(nest); m.run(1.5); m.there.seen = false; m.me.pos.set(nest.x, nest.y, nest.z + 40); const n = m.nades.length; m.run(9); for (const g of m.nades.slice(n)) { frags++; expect(flat(g.lands, nest)).toBeLessThan(9); } } expect(frags).toBeGreaterThan(2);
+  });
+  for (const d of CLEVER) test(`${d}: your own side throws too, in a match with nobody else in it`, () => { const m = match(d, away, MAPS[0], [7, 9]); m.run(240); const frags = m.nades.filter((g) => g.b.team === 0 && g.kind === "frag"); expect(frags.length).toBeGreaterThan(2); });
+  test("a bot's frag hurts the other side's bots and leaves its own alone", () => { const m = match("sweaty", away, MAPS[0], [7, 9]); m.run(400); expect(m.hits.some((h) => h.b.team === 0)).toBe(true); expect(m.hits.every((h) => h.b.team !== h.v.team)).toBe(true); });
+  test("smoke goes down before they cross a street you've been killing on", () => {
+    let waited = 0, between = 0; for (let i = 0; i < 20 && waited < 10; i++) { const m = match("sweaty", nest); m.run(3); m.farm(5); const h = m.squad.haunts[1].of(ME); if (!h) continue; const at = h.at.clone(), watch = h.watch.clone(); let n = m.nades.length;
+      m.run(30, () => { m.squad.haunts[1].sign(ME, nest); for (; n < m.nades.length; n++) { const g = m.nades[n]!; if (g.kind !== "smoke" || g.b.brain.do !== "travel" || !g.b.brain.hold) continue; waited++; const to = g.lands.clone().sub(at).setY(0), L = to.length(); if (to.dot(watch) / L > 0.7 && !m.world.clear(at.clone().setY(at.y + 1.5), g.b.pos.clone().setY(g.b.pos.y + 1.2))) between++; } }); }
+    expect(waited).toBeGreaterThan(3); expect(between / waited).toBeGreaterThan(0.6);
+  });
+  /** Somebody showing a shoulder, and the shot they wanted. */
+  const baited = (cycle: number) => { for (let i = 0; i < 12; i++) { const m = match("sweaty", nest); let b: Bot | undefined; if (!until(m, 60, () => !!(b = m.squad.bots.find((x) => x.alive && x.brain.do === "bait")))) continue; const post = (b!.brain as { post: { peek: number[] } }).post, from = nest.clone().setY(nest.y + 1.6); m.run(0.2); if (b!.brain.do !== "bait") continue; m.squad.heard(m.me, from, b!.chest(v(0, 0, 0)).add(v(0, 0.9, 0)).sub(from).normalize(), false, cycle); return { m, b: b!, post, swung: until(m, 0.4, () => b!.brain.do === "peek") }; } throw new Error("nobody ever tried it"); };
+  test("a shoulder draws your shot, then they swing out before a bolt is worked", () => { const s = baited(0.95); expect(s.swung).toBe(true); expect((s.b.brain as { keen?: boolean }).keen).toBe(true); });
+  test("they don't swing into a gun that's still firing", () => { expect(baited(0.1).swung).toBe(false); });
+  test("the shoulder is all there is to see", () => { let shown = 0, head = 0; const m = match("promax", nest); m.run(150, () => { for (const b of m.squad.bots) if (b.alive && b.brain.do === "bait" && !b.brain.taken && m.clock.t > 0 && b.pos.distanceTo(b.brain.at) < 0.15) { shown++; if (m.world.clear(m.me.eye(v(0, 0, 0)), b.brain.at.clone().setY(b.pos.y + 1.35))) head++; } }); expect(shown).toBeGreaterThan(0); expect(head / shown).toBeLessThan(0.1); });
+  test("drop one and somebody near and free comes straight for you", () => {
+    let n = 0, came = 0; for (let i = 0; i < 25; i++) { const m = match("promax", nest); m.there.seen = false; m.run(6); const b = m.squad.bots.find((x) => x.alive)!, coming = (o: Bot) => (o.brain.do === "travel" && !!o.brain.rush && o.brain.hunt!.distanceTo(nest) < 1) || (o.brain.do === "peek" && !!o.brain.keen), free = m.squad.bots.filter((o) => o !== b && o.alive && !o.target && !o.flee && !o.cook && o.reload <= 0 && o.pos.distanceTo(b.pos) < 26 && !coming(o)); if (!free.length) continue; n++; m.kill(b); m.run(0.1); if (free.some(coming)) came++; }
+    expect(n).toBeGreaterThan(10); expect(came / n).toBeGreaterThan(0.7);
+  });
+  test("work a bolt in view of their cover and they step out together, but not into a gun that's still firing", () => {
+    const out = (d: Difficulty, cycle: number) => { let most = 0; for (let i = 0; i < 25; i++) { const m = match(d, nest); m.there.seen = false; m.run(7); const keen = () => m.squad.bots.filter((b) => b.alive && b.brain.do === "peek" && b.brain.keen).length, was = keen(); m.squad.heard(m.me, nest.clone().setY(nest.y + 1.6), v(0, 1, 0), false, cycle); most = Math.max(most, keen() - was); } return most; };
+    expect(out("promax", 0.95)).toBeGreaterThan(1); expect(out("sweaty", 0.95)).toBeGreaterThan(0); expect(out("promax", 0.1)).toBe(0); expect(out("sharp", 0.95)).toBe(0);
+  });
+  test("reload where they can hear it and they push, and across the map they don't", () => {
+    let near = 0, came = 0; for (let i = 0; i < 20; i++) { const m = match("sweaty", away); m.run(6); const b = m.squad.bots.find((x) => x.alive && x.reload <= 0)!, n = m.nav.nearest(b.pos.clone().add(v(5, 0, 5))); m.there.seen = false; m.me.pos.set(m.nav.x[n]!, m.nav.y[n]!, m.nav.z[n]!); m.squad.reloading(m.me); near++; if (m.squad.bots.some((o) => o.brain.do === "travel" && o.brain.rush && o.brain.hunt!.distanceTo(m.me.pos) < 1)) came++; }
+    expect(came / near).toBeGreaterThan(0.6); const m = match("sweaty", away); m.run(6); m.squad.reloading(m.me); expect(m.squad.bots.some((o) => o.brain.do === "travel" && o.brain.rush)).toBe(false);
+  });
+  for (const d of CLEVER) test(`${d}: some come out sliding and some jumping, and they land where they can stand`, () => { const m = match(d, nest); let low = 9, high = 0; m.run(60, () => { for (const b of m.squad.bots) if (b.alive) { const g = m.nav.floor(b.pos.clone().setY(b.pos.y - b.lift)); if (g === null) continue; const h = b.head(v(0, 0, 0)).y - g; low = Math.min(low, h); high = Math.max(high, h); if (b.lift) expect(b.lift).toBeLessThan(0.9); } }); expect(m.cues.some((c) => c.kind === "slide")).toBe(true); expect(m.cues.some((c) => c.kind === "jump")).toBe(true); expect(high - low).toBeGreaterThan(0.8); });
+  test("a shot that just misses sends a pro behind cover, and only sweaty ones stay put", () => {
+    const miss = (d: Difficulty) => { let n = 0, gone = 0, safe = 0; for (let i = 0; i < 14; i++) { const m = match(d, nest); m.run(5); m.there.seen = false; const from = nest.clone().setY(nest.y + 1.6), b = m.squad.bots.find((x) => x.alive && m.world.clear(from, x.chest(v(0, 0, 0)))); if (!b) continue; n++; m.squad.heard(m.me, from, b.chest(v(0, 0, 0)).add(v(0, 0.8, 0)).sub(from).normalize(), false, 0.95); const was = m.cues.length; m.run(0.15); expect(m.cues.slice(was).some((c) => c.kind === "dash" && c.b === b)).toBe(false); m.run(0.1); const c = m.cues.slice(was).find((c) => c.kind === "dash" && c.b === b); if (c) { gone++; if (!m.world.clear(from, c.to!.clone().setY(c.to!.y + 1.5))) safe++; } } return { n, gone, safe }; };
+    const pro = miss("promax"); expect(pro.n).toBeGreaterThan(5); expect(pro.gone / pro.n).toBeGreaterThan(0.4); expect(pro.safe).toBe(pro.gone); expect(miss("sweaty").gone).toBe(0);
+  });
+  test("a teleport shows its marker for over a second first, in view of the spot it's meant for", () => {
+    let came = 0; for (let i = 0; i < 6 && came < 2; i++) { const m = match("promax", nest); m.run(3); m.farm(7); m.there.seen = false; m.run(40, () => m.squad.haunts[1].sign(ME, nest));
+      for (const c of m.cues.filter((c) => c.kind === "blink")) { came++; const mark = m.cues.find((k) => k.kind === "mark" && k.b === c.b && k.to!.equals(c.to!) && k.t < c.t); expect(mark).toBeDefined(); expect(c.t - mark!.t).toBeGreaterThan(1); expect(c.t - mark!.t).toBeCloseTo(mark!.s!, 1); expect(flat(c.to!, nest)).toBeGreaterThan(5); } } expect(came).toBeGreaterThan(0);
+    const m = match("sweaty", nest); m.run(3); m.farm(7); m.run(30, () => m.squad.haunts[1].sign(ME, nest)); expect(m.cues.some((c) => c.kind === "mark" || c.kind === "blink")).toBe(false);
+  });
+  test("while one has you in its sights another comes round", () => { const pairs = (d: Difficulty) => { let n = 0; for (let i = 0; i < 8; i++) { const m = match(d, nest); m.run(12, () => { if (m.squad.bots.some((b) => b.alive && b.seen && b.target === m.me) && m.squad.bots.some((o) => o.alive && !o.seen && o.brain.do === "travel" && o.brain.rush)) n++; }); } return n; }; expect(pairs("promax")).toBeGreaterThan(20); expect(pairs("sweaty")).toBe(0); });
 });

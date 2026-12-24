@@ -21,7 +21,7 @@ test("dying ends the run", () => { const s = new Score(); kill(s, 0); kill(s, 1)
 test("every sniper rifle kills with one shot to the body, however it is tuned", () => {
   for (const r of RIFLES.filter((q) => !rapid(q))) for (const k of TUNE_RANGE) for (const v of [k.min, k.max]) expect(tuned(r, { ...STOCK, [k.key]: v }).damage.torso).toBeGreaterThanOrEqual(100);
 });
-test("each difficulty reacts faster than the last", () => { for (let i = 1; i < LEVELS.length; i++) expect(DIFFICULTY[LEVELS[i]!].react).toBeLessThan(DIFFICULTY[LEVELS[i - 1]!].react); });
+test("each difficulty reacts faster than the last, until they're as quick as a good player", () => { for (let i = 1; i < LEVELS.length; i++) { const now = DIFFICULTY[LEVELS[i]!].react, was = DIFFICULTY[LEVELS[i - 1]!].react; if (was > 0.18) expect(now).toBeLessThan(was); expect(now).toBeGreaterThanOrEqual(0.18); } });
 test("near misses count up to chill, and from normal up you have to hit them", () => {
   for (const m of ["skirmish", "endless"] as const) expect(LEVELS.map((d) => forgiven(m, d))).toEqual([0.075, 0.075, 0.04, ...LEVELS.slice(3).map(() => 0)]);
 });

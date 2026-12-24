@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { KNIVES, NADES, PARTS, RIFLES, SIDEARMS, SLOTS, blastAt, fitted, loadSettings, picture, sighted, slotsOf, tuned, type Fitted, type Loadout } from "../src/game/config";
+import { KNIVES, LEVELS, NADES, PARTS, RIFLES, SIDEARMS, SLOTS, blastAt, fitted, loadSettings, picture, sighted, slotsOf, tuned, type Fitted, type Loadout } from "../src/game/config";
 import { gunKey, gunOn } from "../src/engine/keys";
 
 const saved = (data: unknown) => { const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => (data === null ? null : JSON.stringify(data)) } as unknown as Storage; try { return loadSettings(); } finally { globalThis.localStorage = was; } };
@@ -51,5 +51,5 @@ test("every card on the loadout screen has its picture", () => {
   const own = RIFLES.flatMap((r) => [r.id, ...(slotsOf(r).length ? [`scope-${r.id}`] : []), ...(r.id === "mosin" || r.action === "single" ? [] : ["", "-extended", "-quickmag"].map((k) => `mag-${r.id}${k}`))]);
   for (const n of [...own, "mosin_mag", "mosin_clip", ...KNIVES.map((k) => k.id), "frag", "impact", "stun", ...PARTS.filter((p) => p.slot !== "mag").map((p) => p.id)]) expect(existsSync(`public/ui/${n}.webp`) || n).toBe(true);
 });
-test("a difficulty that isn't one of ours falls back to normal", () => { expect(saved({ difficulty: "sweaty" }).difficulty).toBe("sweaty"); expect(saved({ difficulty: "nonsense" }).difficulty).toBe("normal"); });
+test("a difficulty that isn't one of ours falls back to normal", () => { for (const d of LEVELS) expect(saved({ difficulty: d }).difficulty).toBe(d); expect(saved({ difficulty: "nonsense" }).difficulty).toBe("normal"); });
 test("every gun has a key of its own", () => { expect(new Set(RIFLES.map((_, i) => gunKey(i))).size).toBe(RIFLES.length); expect(gunOn("Digit0", 9)).toBe(-1); });
