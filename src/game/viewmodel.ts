@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { AHEAD, LEAN, MOUNT, fit, loadGear, loadGun, loadHands, type GunModel } from "./models";
 import { picture, type Fitted, type Knife, type NadeId, type Rifle, type Slot } from "./config";
 import type { Player } from "./player";
-import { SHELLS } from "./reload";
+import { SEAT, SHELLS } from "./reload";
 import { shared } from "../engine/lighting";
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -48,7 +48,7 @@ export class ViewModel {
     if (this.gun) this.holder.remove(this.gun.root); await fit(g, key, parts); if (this.shown !== key) return;
     this.blade?.removeFromParent(); this.blade = null; this.gun = g; g.root.visible = true; (g.mats.wood ?? g.mats.nickel ?? g.mats.paint)?.color.set(paint); this.holder.add(g.root); if (g.laser) { this.beam.position.copy(g.laser); g.root.add(this.beam); } else this.beam.removeFromParent();
   }
-  kick(k: number, ads: number) { this.pos.push(v((Math.random() - 0.5) * 0.4 * k, 0.35 * k, 3.6 * k * (1 - ads * 0.4))); this.rot.push(v(9 * k * (1 - ads * 0.5), (Math.random() - 0.5) * 3 * k, (Math.random() - 0.5) * 7 * k)); }
+  kick(k: number, ads: number) { this.cocked = 0; this.pos.push(v((Math.random() - 0.5) * 0.4 * k, 0.35 * k, 3.6 * k * (1 - ads * 0.4))); this.rot.push(v(9 * k * (1 - ads * 0.5), (Math.random() - 0.5) * 3 * k, (Math.random() - 0.5) * 7 * k)); }
   jolt(y: number) { this.pos.push(v(0, y, 0)); }
 
   private held: THREE.Object3D | null = null; private heldId: string | null = null; private view: View | null = null; private lastBench: Bench | null = null;
@@ -86,7 +86,7 @@ export class ViewModel {
     for (const o of [h.left, h.right, h.sleeveL, h.sleeveR]) o.visible = false; this.beam.scale.z = 0.001;
     this.root.visible = !!bench && bench !== "who"; if (!bench || bench === "who") { this.view = null; return; } this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion);
     this.cam.aspect = cam.aspect; this.cam.fov = 30; this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
-    if (g.bolt) { g.bolt.rotation.z = 0; g.bolt.position.set(0, 0, 0); }
+    if (g.bolt) { g.bolt.rotation.z = 0; g.bolt.position.set(0, 0, 0); } if (g.breech) this.breech(g, 0, 0);
     if (g.mag?.userData.base) { g.mag.position.copy(g.mag.userData.base as THREE.Vector3); g.mag.rotation.x = 0; } g.root.visible = !this.held;
     const to = this.look(bench, cam.aspect), prop = (b: Bench | null) => b === "knife" || b === "nade", cut = !this.view || prop(bench) !== prop(this.lastBench) || (prop(bench) && bench !== this.lastBench);
     if (bench !== this.lastBench) { Object.assign(this.spin, { x: 0, y: 0, zoom: 1 }); this.lastBench = bench; }
@@ -97,6 +97,7 @@ export class ViewModel {
     const kp = this.pos.step(dt, v()), kr = this.rot.step(dt, v()); this.holder.position.add(v(kp.z, kp.y, 0)); this.holder.rotation.z += kr.x * 0.16; this.holder.updateMatrix();
   }
 
+  /** 1 with the hammer back, 0 once it has fallen */ private cocked = 1;
   private lens = 50; private tuck = { pose: 0, mag: 0, hand: 0, t: 0 };
   update(dt: number, cam: THREE.PerspectiveCamera, p: Player, r: Rifle, ads: number, act: GunAct, look: { x: number; y: number }, sprinting: boolean, hidden: boolean, /** 0 on the main sight, 1 on the side one */ cant = 0) {
     const g = this.gun, h = this.hands; if (!g || !h) return;
@@ -150,8 +151,25 @@ export class ViewModel {
     const magHold = feed ? feed : g.mag ? g.mag.position.clone().add(v(0, -0.055, 0)) : g.at.fore.clone(), fore = g.at.fore.clone(); if (pump) fore.z += pull * travel;
     h.left.position.copy(fore).lerp(magHold, leftOnMag); h.left.rotation.set(0.25 * leftOnMag, 0, 0.35 * leftOnMag + (pistol ? 0.5 : 0));
     const hook = p.move.at === "hook" ? 1 : 0; if (hook) { h.left.position.lerp(v(-0.24, 0.05, -0.3), 0.8); h.left.rotation.set(1, 0.2, 0.3); }
+    if (g.breech) this.load(g, h, act);
     if (g.laser) this.beam.scale.z = 30 * (1 - ads * 0.9);
     this.finish(cam, h, p, g);
+  }
+
+  /** Puts the lever `open` from 0 to 1, which takes the block down with it, and the hammer where it was left. */
+  private breech(g: GunModel, open: number, cocked: number) {
+    const { lever, block, hammer, round } = g.breech!, rest = (block.userData.rest ??= block.position.clone()) as THREE.Vector3; lever.rotation.x = open * 1.15; block.position.copy(rest).add(v(0, -0.034 * ease(open), 0)); hammer.rotation.x = cocked * 0.62; round.visible = false;
+  }
+  /** Loading a single-shot: the right hand throws the lever while the left brings a cartridge up and thumbs it in, then the lever comes home and the hammer goes back. */
+  private load(g: GunModel, h: NonNullable<ViewModel["hands"]>, act: GunAct) {
+    if (act.kind !== "reload") { if (act.kind === "draw") this.cocked = 1; this.breech(g, 0, this.cocked); return; }
+    const t = act.t, open = seg(t, 0.08, 0.2) * (1 - seg(t, 0.54, 0.68)), cock = seg(t, 0.7, 0.79), { round, lever } = g.breech!; this.breech(g, open, (this.cocked = cock));
+    // the lever's tail, where the fingers sit, and how far it has swung from the grip
+    const tail = v(0, -0.035, 0.05), swing = tail.clone().sub(lever.position).applyAxisAngle(v(1, 0, 0), lever.rotation.x).add(lever.position).sub(tail), thumb = seg(t, 0.66, 0.72) * (1 - seg(t, 0.79, 0.87));
+    h.right.position.add(swing).add(v(0.012, 0.045, -0.012).multiplyScalar(thumb)); h.right.rotation.x += 0.5 * open - 0.25 * thumb;
+    const chamber = g.root.getObjectByName("breech")!.position, away = seg(t, 0.04, 0.16) * (1 - seg(t, 0.2, 0.34)), at = seg(t, 0.08, 0.2) * (1 - seg(t, 0.5, 0.64)), push = seg(t, 0.36, SEAT);
+    const back = chamber.clone().add(v(-0.004, 0.012, 0.085).multiplyScalar(1 - push)).add(v(-0.1, -0.24, 0.1).multiplyScalar(away)); round.visible = t > 0.16 && open > 0.3; round.position.copy(back); round.rotation.set(-0.16 * (1 - push), 0, 0);
+    h.left.position.lerp(back.add(v(-0.03, 0.0, 0.03)), at); h.left.rotation.set(0.5 * at, 0.2 * at, -0.7 * at);
   }
 
   /** A fist round the handle, and three cuts that follow on from each other. */

@@ -90,4 +90,5 @@ test("junk from the wire is dropped", () => {
   expect(readUp('{"t":"spawn","p":[1,2,3]}')).toEqual({ t: "spawn", p: [1, 2, 3] }); expect(cleanName("  <b>Zoë</b>  ")).toBe("bZoëb");
   // a known gun with nonsense on it comes through as the plain gun
   expect(readUp('{"t":"hold","held":{"id":"awp","parts":{"optic":"suppressor","muzzle":"brake","x":"y"},"paint":-1,"extra":1}}')).toEqual({ t: "hold", held: { id: "awp", parts: { muzzle: "brake" }, paint: RIFLES[1]!.paint } }); expect(readUp('{"t":"hold","held":{"id":"kabar","parts":5}}')).toEqual({ t: "hold", held: { id: "kabar", parts: {}, paint: 0 } });
+  expect(readUp('{"t":"hold","held":{"id":"sharps","parts":{"optic":"acog","mag":"extended"},"paint":-1}}')).toEqual({ t: "hold", held: { id: "sharps", parts: { optic: "acog" }, paint: RIFLES.find((r) => r.id === "sharps")!.paint } }); // it holds one round, so there's no magazine to swap
 });

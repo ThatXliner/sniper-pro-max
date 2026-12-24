@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { screen } from "../engine/pipeline";
-import { holdover, type Loadout, type Rifle } from "../game/config";
+import type { Loadout, Rifle } from "../game/config";
 import type { Award } from "../game/score";
 import { rack } from "./lobby";
+import { holds } from "./holds";
 
 const el = (cls: string, html = "", tag = "div") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -12,6 +13,7 @@ const RETICLE: Record<Rifle["scope"], string> = {
   duplex: `<path d="M-100 0H100M0 -100V100"/><path class="thick" d="M-100 0H-40M40 0H100M0 40V100"/>`,
   chevron: `<path class="hot" d="M-4.6 -5.4L0 0L4.6 -5.4"/><path d="M-100 0H-18M18 0H100M0 30V100"/>`,
   post: `<path d="M-15 0H15M0 -6V30"/><path class="post" d="M-1.5 100V32L0 29L1.5 32V100"/><path class="thick" d="M-100 0H-15M15 0H100"/>`,
+  ladder: `<path d="M-100 0H100M0 -100V100"/><path class="thick" d="M-100 0H-58M58 0H100"/>`,
   dot: "", none: "",
 };
 
@@ -19,13 +21,6 @@ const RETICLE: Record<Rifle["scope"], string> = {
 export interface Marker { pos: THREE.Vector3; alpha: number; veil?: number; /** half a body's height the same way, for somebody seen through a wall */ body?: number; /** and the radius of their head */ skull?: number; /** power it takes to reach that head */ need?: number; /** which is more than your gun has */ out?: boolean }
 /** Power as the centimetres of stone it goes through, which is how players see it. */
 const stone = (power: number) => `${Math.ceil(power * 10 - 0.01)} cm`;
-
-/** Range marks under the crosshair, placed where this round lands at each distance. Flat rifles get none. */
-function holds(r: Rifle, fov: number, reach: number) {
-  if (!r.drop) return "";
-  const unit = (100 * 0.5) / 0.43 / Math.tan((fov * Math.PI) / 360), marks = reach > 1.5 ? [80, 120, 160] : [40, 60, 80], y = marks.map((d) => Math.tan(holdover(r, d)) * unit), roomy = y[1]! - y[0]! > 3.2;
-  return y.map((v, i) => `<path d="M${i - 4} ${v.toFixed(1)}H${4 - i}"/>${roomy ? `<text x="6" y="${(v + 1.1).toFixed(1)}">${marks[i]}</text>` : ""}`).join("");
-}
 
 export class Hud {
   readonly root = el("hud");
@@ -78,7 +73,7 @@ export class Hud {
     this.set("kit", this.kit, s.tools.map((t) => `<div class="tool ${t.n ? "" : "none"} ${t.run ? "lit" : ""}"><kbd>${t.key}</kbd><span>${t.name}</span><u>${Array.from({ length: t.max }, (_, i) => `<i class="${i < t.n ? "on" : ""}" ${t.run && i === 0 ? `style="--f:${Math.min(1, t.run).toFixed(2)}"` : i === t.n ? `style="--f:${t.fill.toFixed(2)}"` : ""}></i>`).join("")}</u></div>`).join(""));
     this.hp.style.opacity = s.hp < 99.5 ? "1" : "0"; (this.hp.firstChild as HTMLElement).style.scale = `${Math.max(0, s.hp / 100)} 1`;
     this.set("score", this.score, `<div class="t0"><b>${s.you}</b><i style="--p:${s.you / s.goal}"></i></div><time class="${s.hurry ? "hurry" : ""}">${s.clock}</time><div class="t1"><i style="--p:${s.them / s.goal}"></i><b>${s.them}</b></div>`);
-    (this.streak.firstChild as HTMLElement).style.scale = `${s.chain} 1`; this.streak.style.opacity = s.chain > 0 ? "1" : "0";
+    (this.streak.firstChild as HTMLElement).style.scale = `${s.chain} 1`; this.streak.style.opacity = s.chain > 0 ? "1" : "0"; for (const e of [this.streak, this.name]) e.classList.toggle("over", scoped > 0.5 && s.rifle.scope === "ladder");
     this.set("name", this.name, s.target ? esc(s.target) : "");
     const v = new THREE.Vector3();
     s.markers.forEach((m, i) => { let e = this.pool[i]; if (!e) { e = el("mk"); this.pool.push(e); this.marks.append(e); } v.copy(m.pos).project(s.cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { e.style.opacity = "0"; return; } e.style.opacity = String(m.alpha); e.classList.toggle("veil", m.veil !== undefined); e.classList.toggle("body", !!m.body); if (m.body) e.style.setProperty("--w", `${Math.max(4, m.body * H / 2)}px`); e.classList.toggle("skull", !!m.skull); e.classList.toggle("out", !!m.out); e.dataset.need = m.need ? (m.need === Infinity ? "Too thick" : stone(m.need)) : ""; if (m.skull) e.style.setProperty("--w", `${Math.max(4, m.skull * H / 2)}px`); if (m.veil) e.style.setProperty("--w", `${Math.max(7, m.veil * H)}px`); e.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px)`; });

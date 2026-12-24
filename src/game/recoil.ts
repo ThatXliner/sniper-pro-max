@@ -38,7 +38,7 @@ export class Range {
     const r = this.gun, before = this.holes.length; this.t += dt; this.cool -= dt; this.recoil.cool(dt); this.recoil.settle(dt);
     if (!trigger && this.cool < -0.12) { this.recoil.string = 0; const k = Math.exp(-7 * dt); this.up *= k; this.right *= k; }
     const burst = r.auto?.burst; if (burst && !this.left && trigger && this.cool <= 0) this.left = burst;
-    const go = this.left > 0 || (trigger && (!!r.auto || manual(r) || r.action === "semi"));
+    const go = this.left > 0 || (trigger && (!!r.auto || manual(r) || r.action === "semi" || r.action === "single"));
     if (go && this.cool <= 0 && this.holes.length < r.mag) {
       const wide = this.aimed ? this.recoil.heat : r.hipSpread * STILL + this.recoil.heat, a = this.rand() * Math.PI * 2, d = Math.sqrt(this.rand()) * wide;
       this.holes.push({ up: this.up + this.recoil.up + Math.sin(a) * d, right: this.right + this.recoil.right + Math.cos(a) * d, at: this.t });

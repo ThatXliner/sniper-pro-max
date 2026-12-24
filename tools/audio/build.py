@@ -224,4 +224,11 @@ rail = lambda L: flt(noise(L, 700, 4200), 700) * np.sin(np.linspace(0, np.pi, in
 out("pump_back", wet(mix(.3, (rail(.12), 0, .9), (pitch(a, .86), .0, .9), (sub(190, 85, .07, .025), .07, .35)), room, .14), -15.5)
 out("pump_fwd", wet(mix(.34, (rail(.1), 0, .9), (pitch(b, .86), .0, .95), (sub(200, 75, .08, .03), .06, .45)), room, .14), -14.5)
 for i, r in enumerate((.82, .76, .88)): out(f"shell_in{i + 1}", wet(mix(.3, (rail(.07), 0, .5), (pitch(pk(sb), r), 0, .8), (flt(pitch(pk(cl), r), 300), .05, .4), (sub(170, 90, .05, .018), .07, .3)), room, .1), -18.5, 80)
+# the Sharps: black powder pushes where smokeless cracks, so it's a lever gun slowed down, with a second, lower thump under it and a roll that takes its time to leave
+x = g("Marlin 336/I_17P.wav", .595, 1.6); y = g("1917/B_16P.wav", .595, 1.6); a, b = drive(pk(flt(pitch(x, .56), 38, 5200)), 2.6), drive(pk(flt(pitch(y, .5), 32, 1500)), 2.2)
+dry = mix(1.9, (a * decay(len(a), .3), 0, .8), (b * decay(len(b), .42), .012, .7), (pk(noise(.03, 900, 6500) * decay(int(.03 * SR), .008)), 0, .28), (sub(92, 27, .9, .24), .003, 1.35)); out("shot_sharps", wet(wet(drive(dry, 1.6), STREET, .5), FAR, .7)[:int(3 * SR)], -5.5, o=.5)
+# its lever: a latch, a swing and a heavy block landing at the bottom, then the same the other way with the hammer coming back after it
+out("lever_open", wet(mix(.34, (pk(S(ar, 1.19, .1)), 0, .45), (pitch(pk(sc[:int(.21 * SR)]), .82), .03, .9), (sub(150, 70, .08, .025), .12, .5)), room, .12), -16)
+out("round_in", wet(mix(.3, (pk(sb), 0, .75), (pk(bell(2350, .12, .03)), .015, .16), (pitch(pk(cl), .8), .05, .55)), room, .1), -18)
+out("lever_close", wet(mix(.5, (pitch(pk(sc[int(.19 * SR):]), .84), 0, 1), (sub(170, 60, .09, .03), .07, .55), (pk(S(ar, 1.19, .1)), .19, .5), (pk(S(ar, 1.26, .12)), .235, .4)), room, .12), -14.5)
 json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]

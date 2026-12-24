@@ -1,15 +1,17 @@
 import type { Keys } from "../engine/keys";
+import { EARLY, READY } from "./reload";
 export interface Rifle {
   id: string; name: string; model: string; blurb: string;
-  action: "bolt" | "pump" | "semi" | "auto" | "burst";
+  /** a `single` holds one round and loads the next by itself, so it fires as fast as it reloads */
+  action: "bolt" | "pump" | "semi" | "auto" | "burst" | "single";
   /** a shell full of shot: `damage` is then what one pellet does, and they fly apart inside `cone` degrees either side of your aim */
   pellets?: { count: number; cone: number };
   /** held out in both hands, with no stock */
   handgun?: boolean;
   /** what holding the trigger does to a rapid-fire gun. `up` and `side` are degrees it walks off per shot at full kick, `bloom` degrees of spread each shot adds */
   auto?: { up: number; side: number; bloom: number; /** shots per pull, and the wait after them */ burst?: number; pause?: number };
-  /** full damage up to the first distance, down to the last share of it at the second */
-  falloff?: [near: number, far: number, least: number];
+  /** the share of its damage a round does past the second distance, and up to the first when that isn't all of it. In between it slides from one to the other */
+  falloff?: [near: number, far: number, past: number, before?: number];
   /** seconds between shots */
   cycle: number;
   mag: number; reload: number; ads: number;
@@ -26,7 +28,7 @@ export interface Rifle {
   damage: { head: number; torso: number; limb: number };
   hipSpread: number;
   /** what you see when aiming: a scope picture, a red dot in a window, or bare sights */
-  scope: "duplex" | "mildot" | "chevron" | "post" | "dot" | "none";
+  scope: "duplex" | "mildot" | "chevron" | "post" | "ladder" | "dot" | "none";
   sound: { shot: string; pitch: number; low: number };
   paint: number;
   /** seconds longer enemies need to work out where you are */
@@ -42,12 +44,14 @@ export const HEADFUL = 3;
 /** True when aiming fills the screen with a scope picture. */
 /** Guns that need more than one hit but never stop firing. */
 export const rapid = (r: Rifle) => r.action === "auto" || r.action === "burst";
-/** Shots a minute with the trigger held down. */
-export const pace = (r: Rifle) => { const n = r.auto?.burst; return n ? (60 * n) / ((n - 1) * r.cycle + r.auto!.pause!) : 60 / r.cycle; };
-export const fade = (r: Pick<Rifle, "falloff">, metres: number) => { if (!r.falloff) return 1; const [near, far, least] = r.falloff; return 1 - (1 - least) * Math.min(1, Math.max(0, (metres - near) / (far - near))); };
+/** Seconds from one shot to the next, for a gun that isn't firing bursts. */
+export const gap = (r: Rifle) => (r.action === "single" ? r.cycle - EARLY + r.reload * READY : r.cycle);
+/** Shots a minute, as fast as it goes. */
+export const pace = (r: Rifle) => { const n = r.auto?.burst; return n ? (60 * n) / ((n - 1) * r.cycle + r.auto!.pause!) : 60 / gap(r); };
+export const fade = (r: Pick<Rifle, "falloff">, metres: number) => { if (!r.falloff) return 1; const [near, far, past, before = 1] = r.falloff; return before + (past - before) * Math.min(1, Math.max(0, (metres - near) / (far - near))); };
 export const picture = (r: Rifle) => r.scope !== "none" && r.scope !== "dot";
 
-/** Three heavy, three light, three rapid. The loadout screen counts on it, and numbers them in this order. */
+/** Three heavy, three light, three rapid, then the long one. The loadout screen counts on it, and numbers them in this order. */
 export const RIFLES: Rifle[] = [
   { id: "intervention", name: "Intervention", model: "intervention", blurb: "Bolt-action .408. Flat, fast bullet and a quick scope. The all-rounder.", action: "bolt", cycle: 0.95, mag: 7, reload: 2.3, ads: 0.24, zoom: [4.5, 9], move: 0.96, velocity: 1500, drop: 0, power: 3.2, kick: 1.25, damage: { head: 250, torso: 130, limb: 80 }, hipSpread: 2.6, scope: "mildot", sound: { shot: "shot_heavy", pitch: 1, low: 1 }, paint: 0x3d4145 },
   { id: "awp", name: "AWP", model: "awp", blurb: "Bolt-action .338. One hit kills anywhere, legs included. Slow to carry and cycle.", action: "bolt", cycle: 1.2, mag: 5, reload: 2.6, ads: 0.27, zoom: [4, 8], move: 0.92, velocity: 1600, drop: 0, power: 4.2, kick: 1.45, damage: { head: 400, torso: 220, limb: 110 }, hipSpread: 3, scope: "duplex", sound: { shot: "shot_heavy", pitch: 0.92, low: 1.15 }, paint: 0x474c35 },
@@ -59,6 +63,8 @@ export const RIFLES: Rifle[] = [
   { id: "ak47", name: "AK-47", model: "ak47", blurb: "Full auto. One to the head or three to the body. Climbs, so pull down or tap.", action: "auto", cycle: 0.1, mag: 30, reload: 2.2, ads: 0.17, zoom: [1.35, 1.35], move: 1, velocity: 620, drop: 55, power: 1.3, kick: 0.5, damage: { head: 125, torso: 36, limb: 26 }, hipSpread: 2.6, scope: "none", sound: { shot: "shot_ak", pitch: 1, low: 0.6 }, paint: 0x8c6032, auto: { up: 0.44, side: 0.3, bloom: 0.1 } },
   { id: "m16", name: "M16", model: "m16", blurb: "Three-round burst. Land all three and they're down. One pull, one kill.", action: "burst", cycle: 0.066, mag: 30, reload: 2, ads: 0.17, zoom: [1.5, 1.5], move: 1, velocity: 800, drop: 65, power: 1, kick: 0.3, damage: { head: 70, torso: 34, limb: 24 }, hipSpread: 2.2, scope: "none", sound: { shot: "shot_burst", pitch: 1, low: 0.45 }, paint: 0x2f3236, auto: { up: 0.15, side: 0.12, bloom: 0.02, burst: 3, pause: 0.28 } },
   { id: "ppsh", name: "PPSh-41", model: "ppsh", blurb: "Seventy-one rounds, very fast. Shreds a doorway, tickles across a street.", action: "auto", cycle: 0.06, mag: 71, reload: 2.9, ads: 0.15, zoom: [1.25, 1.25], move: 1.06, velocity: 480, drop: 50, power: 0.5, kick: 0.28, damage: { head: 44, torso: 23, limb: 17 }, hipSpread: 1.7, scope: "none", sound: { shot: "shot_hose", pitch: 1, low: 0.4 }, paint: 0x7a5630, auto: { up: 0.25, side: 0.55, bloom: 0.13 }, falloff: [14, 42, 0.45] },
+  // the other way round from the rest: nothing much in a doorway, the most of any body shot but the big two down a long street
+  { id: "sharps", name: "Sharps 1874", model: "sharps", blurb: "One big, slow bullet that hits harder the farther it flies. Aim high, and stay out of doorways.", action: "single", cycle: 0.3, mag: 1, reload: 1.4, ads: 0.28, zoom: [3, 6], move: 0.95, velocity: 180, drop: 35, power: 3.4, kick: 1.55, damage: { head: 300, torso: 150, limb: 85 }, hipSpread: 2.8, scope: "ladder", sound: { shot: "shot_sharps", pitch: 1, low: 1.35 }, paint: 0x744525, falloff: [15, 60, 1, 0.28] },
 ];
 export const PISTOL: Rifle = { id: "pistol", name: "Walther P38", model: "service_pistol", blurb: "Nine rounds as fast as you can click. Two to the body.", action: "semi", handgun: true, cycle: 0.13, mag: 9, reload: 1.25, ads: 0.1, zoom: [1.25, 1.25], move: 1.1, velocity: 400, drop: 45, power: 0.6, kick: 0.4, damage: { head: 130, torso: 52, limb: 34 }, hipSpread: 1.0, scope: "none", sound: { shot: "shot_pistol", pitch: 1, low: 0.3 }, paint: 0x333333 };
 /** Guns that only go in slot 2. The first is what you get if you never choose. */
@@ -79,6 +85,8 @@ export const SLOTS: { slot: Slot; label: string; bare: string; note: string }[] 
   { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "side", label: "Side sight", bare: "Nothing", note: "Only the main sight." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
   { slot: "under", label: "Under the barrel", bare: "Nothing", note: "Just your hand." }, { slot: "mag", label: "Magazine", bare: "Stock", note: "The usual one." },
 ];
+/** The places this gun takes a part. One that holds a single round has no magazine to swap. */
+export const slotsOf = (r: Pick<Rifle, "action">) => SLOTS.filter((s) => s.slot !== "mag" || r.action !== "single");
 /** Every part gives something and costs something. */
 export const PARTS: Part[] = [
   // first, so they're timed against the bare gun whatever optic goes on after
@@ -97,7 +105,7 @@ export const PARTS: Part[] = [
 ];
 export type Fitted = Partial<Record<Slot, string>>;
 export const partsOf = (f: Fitted = {}) => PARTS.filter((p) => f[p.slot] === p.id);
-export const fitted = (r: Rifle, f?: Fitted): Rifle => partsOf(f).reduce((q, p) => ({ ...q, ...p.fit(q) }), r);
+export const fitted = (r: Rifle, f?: Fitted): Rifle => partsOf(f).filter((p) => slotsOf(r).some((s) => s.slot === p.slot)).reduce((q, p) => ({ ...q, ...p.fit(q) }), r);
 
 export interface Knife { id: string; name: string; blurb: string; /** seconds per swing */ swing: number; reach: number; /** half-angle of the cut, in degrees */ arc: number; /** cuts everyone in the arc instead of the first */ cleave: boolean; front: number; back: number; move: number }
 export const KNIVES: Knife[] = [
@@ -224,7 +232,7 @@ const SAG = (2 * 60) / 520 ** 2;
 export const leastDrop = (r: Rifle) => (r.drop ? 0 : 1);
 export function tuned(r: Rifle, tune: Partial<Tune> = {}): Rifle {
   const t = { ...STOCK, ...tune };
-  return { ...r, ...(r.auto?.pause ? { auto: { ...r.auto, pause: r.auto.pause / t.cycle } } : {}), cycle: r.cycle / t.cycle, ...raise(r, 1 / t.ads), move: r.move * t.move, kick: r.kick * t.kick, drop: r.drop ? r.drop * t.drop : Math.max(0, t.drop - 1) * SAG * r.velocity ** 2, zoom: [r.zoom[0] * t.zoom, r.zoom[1] * t.zoom] };
+  return { ...r, ...(r.auto?.pause ? { auto: { ...r.auto, pause: r.auto.pause / t.cycle } } : {}), cycle: r.cycle / t.cycle, ...(r.action === "single" ? { reload: r.reload / t.cycle } : {}), ...raise(r, 1 / t.ads), move: r.move * t.move, kick: r.kick * t.kick, drop: r.drop ? r.drop * t.drop : Math.max(0, t.drop - 1) * SAG * r.velocity ** 2, zoom: [r.zoom[0] * t.zoom, r.zoom[1] * t.zoom] };
 }
 
 /** Scopes are zeroed here: closer than this, just aim at them. */

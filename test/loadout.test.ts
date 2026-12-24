@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { KNIVES, NADES, PARTS, RIFLES, SLOTS, blastAt, fitted, loadSettings, picture, sighted, tuned, type Fitted, type Loadout } from "../src/game/config";
+import { gunOn } from "../src/ui/lobby";
 
 const saved = (data: unknown) => { const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => (data === null ? null : JSON.stringify(data)) } as unknown as Storage; try { return loadSettings(); } finally { globalThis.localStorage = was; } };
 /** Every way to fill the slots, empty included. */
@@ -12,6 +13,10 @@ const mine = { rifle: "scout", parts: { optic: "reddot" }, knife: "kukri", nade:
 test("edited loadouts come back as they were left", () => { const s = saved({ loadouts: [mine], pick: 0 }); expect(s.loadouts[s.pick]).toEqual(mine); });
 const kit = (rifle: string, parts: Fitted = {}): Loadout => ({ rifle, parts, knife: "kabar", nade: "frag" });
 test("every gun is listed once, whatever was saved", () => { for (const loadouts of [[mine], [kit("m16"), kit("awp"), kit("m16")], [kit("gone")]]) for (const pick of [0, 2, 40]) expect(saved({ loadouts, pick }).loadouts.map((l) => l.rifle)).toEqual(RIFLES.map((r) => r.id)); });
+test("a save from before the tenth gun keeps every kit and gains a plain one", () => {
+  const nine = RIFLES.slice(0, 9).map((r, i) => kit(r.id, i % 2 ? { optic: "acog" } : { mag: "extended" })), s = saved({ loadouts: nine, pick: 4 });
+  expect(s.loadouts.slice(0, 9)).toEqual(nine); expect(s.loadouts[9]).toEqual(kit("sharps")); expect(s.pick).toBe(4);
+});
 test("a gun that was listed twice keeps the kit in use, or else the one with more fitted", () => {
   const plainer = kit("m16"), fuller = kit("m16", { optic: "acog", muzzle: "brake" }), m16 = (pick: number) => { const s = saved({ loadouts: [plainer, fuller, kit("awp")], pick }); return [s.loadouts[s.pick]!.rifle, s.loadouts.find((l) => l.rifle === "m16")]; };
   expect(m16(0)).toEqual(["m16", plainer]); expect(m16(1)).toEqual(["m16", fuller]); expect(m16(2)).toEqual(["awp", fuller]);
@@ -19,7 +24,7 @@ test("a gun that was listed twice keeps the kit in use, or else the one with mor
 
 test("no mix of parts costs a rifle any of its damage or breaks its numbers", () => {
   expect(kits.length).toBe(4 * 3 * 3 * 4 * 3);
-  for (const r of RIFLES) for (const f of kits) { const q = fitted(r, f); expect(q.damage).toEqual(r.damage); expect(q.mag).toBeGreaterThanOrEqual(3); expect(Number.isInteger(q.mag)).toBe(true); for (const n of [q.ads, q.reload, q.move, q.velocity, q.kick, ...q.zoom]) expect(n).toBeGreaterThan(0); }
+  for (const r of RIFLES) for (const f of kits) { const q = fitted(r, f); expect(q.damage).toEqual(r.damage); if (r.action === "single") expect(q.mag).toBe(1); else expect(q.mag).toBeGreaterThanOrEqual(3); expect(Number.isInteger(q.mag)).toBe(true); for (const n of [q.ads, q.reload, q.move, q.velocity, q.kick, ...q.zoom]) expect(n).toBeGreaterThan(0); }
 });
 test("fitting parts leaves the stock rifle alone", () => { const r = RIFLES[0]!, before = JSON.stringify(r); fitted(r, { optic: "reddot", muzzle: "suppressor", under: "bipod", mag: "extended" }); expect(JSON.stringify(r)).toBe(before); });
 test("a part id in the wrong slot does nothing", () => { expect(fitted(RIFLES[0]!, { muzzle: "reddot" })).toEqual(RIFLES[0]!); });
@@ -39,7 +44,8 @@ test("a frag kills close, hurts further out and stops at its edge", () => { expe
 test("every knife kills in one cut from behind", () => { for (const k of KNIVES) expect(k.back).toBeGreaterThanOrEqual(100); });
 
 test("every card on the loadout screen has its picture", () => {
-  const own = RIFLES.flatMap((r) => [r.id, `scope-${r.id}`, ...(r.id === "mosin" ? [] : ["", "-extended", "-quickmag"].map((k) => `mag-${r.id}${k}`))]);
+  const own = RIFLES.flatMap((r) => [r.id, `scope-${r.id}`, ...(r.id === "mosin" || r.action === "single" ? [] : ["", "-extended", "-quickmag"].map((k) => `mag-${r.id}${k}`))]);
   for (const n of [...own, "mosin_mag", "mosin_clip", ...KNIVES.map((k) => k.id), "frag", "impact", "stun", ...PARTS.filter((p) => p.slot !== "mag").map((p) => p.id)]) expect(existsSync(`public/ui/${n}.webp`) || n).toBe(true);
 });
 test("a difficulty that isn't one of ours falls back to normal", () => { expect(saved({ difficulty: "sweaty" }).difficulty).toBe("sweaty"); expect(saved({ difficulty: "nonsense" }).difficulty).toBe("normal"); });
+test("every gun has a number key, the tenth on 0", () => { expect(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].map((k) => gunOn(k, RIFLES.length))).toEqual(RIFLES.map((_, i) => i)); for (const k of ["", "a", "10", "Enter"]) expect(gunOn(k, RIFLES.length)).toBe(-1); expect(gunOn("0", 9)).toBe(-1); });

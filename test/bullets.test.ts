@@ -3,19 +3,21 @@ import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import { noTags, segSeg, type Actor } from "../src/game/actor";
 import { Bullets, needed } from "../src/game/bullets";
-import { RIFLES, STOCK, ZERO, fade, holdover, pace, rapid, tuned, zeroLift, type Rifle, loadSettings } from "../src/game/config";
+import { EARLY, READY } from "../src/game/reload";
+import { PARTS, RIFLES, STOCK, ZERO, fade, fitted, gap, holdover, pace, rapid, tuned, zeroLift, type Rifle, loadSettings } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
+import { GLASS, RUNGS, holds, ladder } from "../src/ui/holds";
 import { MAPS, buildKit } from "../src/world/build";
 import { Kit } from "../src/world/kit";
 
-/** Fires level with the zeroed scope at a wall and reports how far under the crosshair it lands. */
-function under(r: Rifle, metres: number, fps: number) {
-  const k = new Kit(); k.slab("concrete", -20, 20, -20, 20, -metres - 1, -metres);
+/** Fires level with the zeroed scope, or tilted up by `raised` radians, at a wall and reports how far below you it lands. */
+function under(r: Rifle, metres: number, fps: number, raised = 0) {
+  const k = new Kit(); k.slab("concrete", -20, 20, -90, 20, -metres - 1, -metres);
   let y = NaN; const fx = { impact() {}, trail() {} } as unknown as Fx, me = { id: 1, human: true, team: 0, alive: true } as unknown as Actor;
   const b = new Bullets(new Collision(k.soup), fx, () => [], () => new THREE.Vector3(), { onHit() {}, onImpact: (p) => { if (Number.isNaN(y)) y = p.y; }, onNearMiss() {}, smokeOnLine: () => false });
-  const o = new THREE.Vector3(), a = zeroLift(r);
+  const o = new THREE.Vector3(), a = zeroLift(r) + raised;
   b.fire({ origin: o, muzzle: o, dir: new THREE.Vector3(0, Math.sin(a), -Math.cos(a)), speed: r.velocity, drop: r.drop, power: r.power, from: me, gun: r, slack: 0, tags: noTags(), color: 0 });
-  for (let i = 0; i < fps && Number.isNaN(y); i++) b.update(1 / fps);
+  for (let i = 0; i < 4 * fps && Number.isNaN(y); i++) b.update(1 / fps);
   return -y;
 }
 const rifle = (id: string) => RIFLES.find((r) => r.id === id)!;
@@ -48,9 +50,10 @@ test("the fire rate slider speeds up the wait between bursts too", () => { const
 function reaches(world: Collision, from: THREE.Vector3, head: THREE.Vector3, r: Rifle) {
   let got = false; const me = { id: 1, human: true, team: 0, alive: true } as unknown as Actor, foe = { id: 2, team: 1, alive: true, pos: head, trace: (a: THREE.Vector3, b: THREE.Vector3) => { const [d, t] = segSeg(a, b, head, head.clone().setY(head.y + 0.01)); return d < 0.135 ? { zone: "head", t, point: a.clone().lerp(b, t) } : null; }, hurt: () => (got = true) } as unknown as Actor;
   const b = new Bullets(world, { impact() {}, trail() {} } as unknown as Fx, () => [foe], () => new THREE.Vector3(0, 999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false });
-  const dir = head.clone().sub(from).normalize(), up = (r.drop * from.distanceTo(head)) / (2 * r.velocity ** 2); dir.y += up;
+  // a slow round takes long enough to fall that the first guess at its flight time is short, so close in on it
+  const dir = new THREE.Vector3(); for (let i = 0, t = from.distanceTo(head) / r.velocity; i < 6; i++) { dir.subVectors(head, from); dir.y += (r.drop * t * t) / 2; t = dir.length() / r.velocity; } dir.normalize();
   b.fire({ origin: from, muzzle: from, dir, speed: r.velocity, drop: r.drop, power: r.power, from: me, gun: r, slack: 0, tags: noTags(), color: 0 });
-  for (let i = 0; i < 90 && b.count; i++) b.update(1 / 60);
+  for (let i = 0; i < 150 && b.count; i++) b.update(1 / 60);
   return got;
 }
 test("what sonar says a wall costs is thickness over softness, and the thickest stop everything", () => {
@@ -64,3 +67,38 @@ test("sonar agrees with the bullet on every map", () => {
     console.log(def.id, { shots, walls, wrong }); expect(walls).toBeGreaterThan(5); expect(wrong / shots).toBeLessThan(0.003);
   }
 }, 60_000);
+
+test("the Sharps can't kill up close and kills anywhere on the body far off", () => {
+  const r = rifle("sharps"), at = (m: number) => ({ head: r.damage.head * fade(r, m), torso: r.damage.torso * fade(r, m) });
+  for (const m of [1, 8, 15]) expect(at(m).head).toBeLessThan(100); expect(at(5).torso).toBeLessThan(50);
+  expect(at(25).head).toBeGreaterThanOrEqual(100); expect(at(25).torso).toBeLessThan(100); for (const m of [60, 100, 300]) expect(at(m).torso).toBeGreaterThanOrEqual(100);
+});
+test("the Sharps never hits softer for being farther away, and no other gun hits harder for it", () => {
+  for (const r of RIFLES) for (let m = 1; m <= 300; m++) { const more = fade(r, m) - fade(r, m - 1); if (r.id === "sharps") expect(more).toBeGreaterThanOrEqual(0); else expect(more).toBeLessThanOrEqual(0); }
+});
+test("a bullet in flight carries the damage for how far it went", () => {
+  const r = rifle("sharps"), took = (m: number) => {
+    let hurt = 0; const me = { id: 1, human: true, team: 0, alive: true } as unknown as Actor, foe = { id: 2, team: 1, alive: true, pos: new THREE.Vector3(0, 0, -m), trace: (a: THREE.Vector3, b: THREE.Vector3) => (a.z > -m && b.z <= -m ? { zone: "head", t: (a.z + m) / (a.z - b.z), point: a.clone().lerp(b, (a.z + m) / (a.z - b.z)) } : null), hurt: (h: { damage: number }) => { hurt = h.damage; return true; } } as unknown as Actor;
+    const b = new Bullets(new Collision(new Kit().soup), { impact() {}, trail() {} } as unknown as Fx, () => [foe], () => new THREE.Vector3(0, 999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false }), o = new THREE.Vector3();
+    b.fire({ origin: o, muzzle: o, dir: new THREE.Vector3(0, 0, -1), speed: r.velocity, power: r.power, from: me, gun: r, slack: 0, tags: noTags(), color: 0 }); for (let i = 0; i < 120 && b.count; i++) b.update(1 / 60); return hurt;
+  };
+  expect(took(5)).toBeCloseTo(84, 0); expect(took(100)).toBeCloseTo(300, 0); expect(took(35)).toBeGreaterThan(took(20));
+});
+test("put a mark of the ladder on a head at that distance and the bullet meets it, at every zoom and drop setting", () => {
+  const stock = rifle("sharps");
+  for (const r of [stock, tuned(stock, { drop: 0.5 }), tuned(stock, { drop: 2 }), tuned(stock, { zoom: 1.5 }), fitted(stock, { muzzle: "suppressor" })]) for (const zoom of r.zoom) {
+    const tan = 0.5625 / zoom, fov = (2 * Math.atan(tan) * 180) / Math.PI, marks = ladder(r, fov); expect(marks.length).toBeGreaterThan(1);
+    // back from a height on the picture to an angle, the way your eye does it
+    for (const { metres, y } of marks) expect(Math.abs(under(r, metres, 60, Math.atan((y / 100) * 2 * GLASS * tan)))).toBeLessThan(0.13);
+  }
+});
+test("a ladder mark is never drawn off the glass, and a gun with its drop turned off has none", () => {
+  const r = rifle("sharps"), fov = 12; for (const { y } of ladder(r, fov)) { expect(y).toBeGreaterThan(0); expect(y).toBeLessThan(100); }
+  expect(ladder(tuned(r, { drop: 0 }), fov)).toEqual([]); expect(holds(tuned(r, { drop: 0 }), fov, 1)).toBe(""); expect(RUNGS).toEqual([...RUNGS].sort((a, b) => a - b));
+});
+test("a single shot waits for its reload, so the fire rate counts it", () => {
+  const r = rifle("sharps"); expect(gap(r)).toBeCloseTo(r.cycle - EARLY + READY * r.reload, 5); expect(gap(r)).toBeLessThan(1.5); expect(pace(r)).toBeCloseTo(60 / gap(r), 3); expect(gap(tuned(r, { cycle: 2 }))).toBeLessThan(gap(r) * 0.6);
+});
+test("a gun that holds one round takes no magazine, whatever was saved for it", () => {
+  const r = rifle("sharps"); for (const p of PARTS.filter((q) => q.slot === "mag")) { const f = fitted(r, { mag: p.id }); expect(f.mag).toBe(1); expect(f.reload).toBe(r.reload); expect(fitted(rifle("awp"), { mag: p.id }).mag).not.toBe(rifle("awp").mag); }
+});

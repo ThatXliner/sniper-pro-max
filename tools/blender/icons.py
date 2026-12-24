@@ -5,8 +5,8 @@ from mathutils import Quaternion, Vector
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."); OUT = os.path.join(ROOT, "public", "ui"); os.makedirs(OUT, exist_ok=True)
 COL = {"paint": (.09, .1, .09), "wood": (.2, .07, .025), "black": (.035, .036, .04), "steel": (.42, .43, .46), "nickel": (.5, .51, .53), "rubber": (.02, .02, .02), "glass": (.02, .06, .14), "accent": (.85, .28, .05), "brass": (.75, .48, .14), "lens": (.2, .5, .6), "hull": (.4, .03, .02)}
-DYE = {"awp": (.075, .085, .045), "scout": (.15, .165, .18), "barrett": (.24, .185, .11), "frag": (.09, .12, .035), "kabar": (.18, .055, .02), "kukri": (.09, .025, .01), "ak47": (.3, .125, .035), "m16": (.045, .047, .052), "ppsh": (.25, .1, .035), "r870": (.21, .075, .028)}
-RIFLES = {"intervention": "intervention", "awp": "awp", "scout": "scout", "mosin": "bolt_action_rifle_7_62", "dragunov": "dragunov", "barrett": "barrett", "ak47": "ak47", "m16": "m16", "ppsh": "ppsh"}
+DYE = {"awp": (.075, .085, .045), "scout": (.15, .165, .18), "barrett": (.24, .185, .11), "frag": (.09, .12, .035), "kabar": (.18, .055, .02), "kukri": (.09, .025, .01), "ak47": (.3, .125, .035), "m16": (.045, .047, .052), "ppsh": (.25, .1, .035), "r870": (.21, .075, .028), "sharps": (.22, .085, .03)}
+RIFLES = {"intervention": "intervention", "awp": "awp", "scout": "scout", "mosin": "bolt_action_rifle_7_62", "dragunov": "dragunov", "barrett": "barrett", "ak47": "ak47", "m16": "m16", "ppsh": "ppsh", "sharps": "sharps"}
 SIDEARMS = {"pistol": "service_pistol", "r870": "r870", "deagle": "deagle"}
 GEAR = ["kabar", "karambit", "kukri", "frag", "impact", "stun", "suppressor", "brake", "reddot", "acog", "longscope", "sidedot", "sideacog", "bipod", "foregrip", "laser", "mosin_mag", "mosin_clip"]
 SIDE, THREEQ = Vector((-6, -.5, .9)), Vector((-5, -3.4, 2))
@@ -48,7 +48,7 @@ def family(o): return [q for q in [o, *o.children_recursive] if q.type == "MESH"
 only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*RIFLES, *SIDEARMS, *GEAR]
 for rid, file in RIFLES.items():
     if rid not in only: continue
-    sc, cam = scene(file, DYE.get(rid)); every = [o for o in bpy.data.objects if o.type == "MESH"]
+    sc, cam = scene(file, DYE.get(rid)); every = [o for o in bpy.data.objects if o.type == "MESH" and o.name != "round"]
     turn = turned if rid == "mosin" else lambda d: d
     if rid == "mosin": every = [o for o in every if o.name.split("7_62")[-1] in ("", "_scope", "_trigger", "_bolt_a", "_bolt_b")]
     shoot(sc, cam, every, rid, turn(SIDE), 640, 200)

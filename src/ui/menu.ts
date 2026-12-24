@@ -14,7 +14,7 @@ import { CharacterScreen, powerIcon } from "./character";
 import { button, h, slider } from "./dom";
 import { gear, glance } from "./glance";
 import { LoadoutScreen } from "./loadout";
-import { posters, rack } from "./lobby";
+import { gunOn, posters, rack } from "./lobby";
 import { record, tally } from "./record";
 
 type Opt<T> = { v: T; label: string; note: string };
@@ -72,7 +72,7 @@ export class Menu {
     if (e.code === "Escape" && this.panel !== "none") { if (this.panel !== "loadout" || !this.bench.back()) this.go("none"); return; }
     if (e.code === "Space") { e.preventDefault(); if (!e.repeat && this.panel !== "controls") void this.play(); return; }
     if (this.panel === "loadout") { this.bench.key(e); return; } if (this.panel === "character") { this.cast.key(e); return; }
-    if (this.panel === "none") { const n = this.s.loadouts.length, d = +e.key, by = e.code === "ArrowRight" ? 1 : e.code === "ArrowLeft" ? n - 1 : 0; if (d >= 1 && d <= n) this.pick(d - 1); else if (by) { this.pick((this.s.pick + by) % n); e.preventDefault(); } }
+    if (this.panel === "none") { const n = this.s.loadouts.length, d = gunOn(e.key, n), by = e.code === "ArrowRight" ? 1 : e.code === "ArrowLeft" ? n - 1 : 0; if (d >= 0) this.pick(d); else if (by) { this.pick((this.s.pick + by) % n); e.preventDefault(); } }
     if (e.code === "Enter" && (e.target as HTMLElement).tagName !== "BUTTON") void this.play();
   }
   private pick(i: number) { this.s.pick = i; this.save(); this.click(); this.game.hold(); this.render(); }

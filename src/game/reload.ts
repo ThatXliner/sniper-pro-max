@@ -2,6 +2,8 @@
 export const OUT = 0.16, SEAT = 0.46, READY = 0.84;
 /** A shotgun is fed by hand instead: when each shell goes in. */
 export const SHELLS = [0.16, 0.31, SEAT];
+/** An empty gun starts loading this many seconds before it could have fired again. */
+export const EARLY = 0.05;
 /** Whether a trigger pull stops a reload and fires. `warm` means a round was left in the chamber when it started.
  *  Swapping guns, the knife and grenades stop one at any time, and the magazine counts as soon as it clicks in. */
 export const canShoot = (t: number, warm: boolean) => warm || t >= READY;

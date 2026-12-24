@@ -1,4 +1,4 @@
-import { PARTS, PAINTS, PISTOL, RIFLES, picture, rapid, weaponOf, type Held, type Rifle, type Slot } from "./config";
+import { PARTS, PAINTS, PISTOL, RIFLES, picture, rapid, slotsOf, weaponOf, type Held, type Rifle, type Slot } from "./config";
 
 /** How a bot works a gun. All of it follows from the gun, so one added to RIFLES needs nothing here. */
 export interface Drill {
@@ -25,7 +25,7 @@ export function drillOf(id: string): Drill {
   } else {
     // a quick semi-auto follows its first round with a second, so each does less
     const twice = r.cycle < 0.4, torso = twice ? 2.2 : HEAVY;
-    d = { range: 46, pull: twice ? [2, 2] : [1, 1], rest: [0.6, 0.6 + r.cycle * 0.5], charge: 1.25, round: { name: r.name, damage: { head: torso * 1.24, torso, limb: torso * 0.7 } } };
+    d = { range: 46, pull: twice ? [2, 2] : [1, 1], rest: [0.6, 0.6 + r.cycle * 0.5], charge: 1.25, round: { name: r.name, falloff: r.falloff, damage: { head: torso * 1.24, torso, limb: torso * 0.7 } } };
   }
   drills.set(id, d); return d;
 }
@@ -41,6 +41,6 @@ export function choose(o: { /** scoped rifles its side already has out */ sniper
   const rand = o.rand ?? Math.random, pick = <T>(xs: T[]) => xs[Math.min(xs.length - 1, Math.floor(rand() * xs.length))]!, most = o.most ?? SNIPERS, full = o.snipers >= most || !!o.push;
   if (o.last && !(full && scoped(o.last)) && rand() < 0.6) return o.last;
   const far = !full && rand() < 0.14 * most, r = pick(RIFLES.filter(far ? picture : rapid)), kind = picture(r) ? "scoped" : "rapid", parts: Partial<Record<Slot, string>> = {};
-  if (rand() < 0.3) { const id = pick(FITS[kind]), p = PARTS.find((q) => q.id === id)!; parts[p.slot] = id; }
+  if (rand() < 0.3) { const slots = slotsOf(r).map((s) => s.slot), id = pick(FITS[kind].filter((q) => slots.includes(PARTS.find((p) => p.id === q)!.slot))), p = PARTS.find((q) => q.id === id)!; parts[p.slot] = id; }
   return { id: r.id, parts, paint: rand() < 0.25 ? pick(PAINTS) : r.paint };
 }
