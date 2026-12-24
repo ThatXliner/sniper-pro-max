@@ -341,6 +341,65 @@ def ppsh():
     join([box((0, .05, Z + .0225), (.02, .03, .009), "black", .002), box((0, .041, Z + .03), (.0205, .003, .014), "black", .0008)] + [box((sx * .0074, .041, H - .0012), (.0056, .003, .0085), "black", .0006) for sx in (-1, 1)], "scope")
     empty("sight", (0, -.19, H)); empty("muzzle", (0, .42, Z)); empty("eject", (.0, .045, Z + .022)); empty("fore", (0, .088, Z - .19)); export("ppsh.glb")
 
+def curve(pts, n=8):
+    """A smooth line through every point."""
+    q = [pts[0], *pts, pts[-1]]; out = []
+    for a, b, c, d in zip(q, q[1:], q[2:], q[3:]):
+        for i in range(n): t = i / n; out.append(tuple(.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3) for k in range(len(b))))
+    return out + [pts[-1]]
+
+def strap(pts, w, mat, bevel=.001, n=8):
+    """A bent flat bar. pts: (y, z, thickness)"""
+    c = curve(pts, n); a, b = [], []
+    for i, (y, z, t) in enumerate(c):
+        p, q = c[max(0, i - 1)], c[min(len(c) - 1, i + 1)]; d = Vector((q[0] - p[0], q[1] - p[1])).normalized() * (t / 2); a.append((y - d.y, z + d.x)); b.append((y + d.y, z - d.x))
+    return plate(a + b[::-1], -w / 2, w / 2, mat, bevel)
+
+def loft(rings, mat, seg=28, square=.8, name="p"):
+    """Carved wood: (y, middle, half height, half width) from one end to the other. `square` is 1 for an oval, less for flatter sides."""
+    bm = bmesh.new(); vs = []; f = lambda v: math.copysign(abs(v) ** square, v)
+    for y, z, hz, hx in curve(rings, 5): vs.append([bm.verts.new((f(math.cos(i / seg * math.tau)) * hx, y, z + f(math.sin(i / seg * math.tau)) * hz)) for i in range(seg)])
+    for a, b in zip(vs, vs[1:]):
+        for i in range(seg): bm.faces.new((a[i], a[(i + 1) % seg], b[(i + 1) % seg], b[i]))
+    bm.faces.new(vs[0]); bm.faces.new(vs[-1]); return mk(name, bm, mat, .0008, 2, angle=50)
+
+def octagon(pts, y, z, mat):
+    """A lathe with eight sides, one of them flat on top."""
+    o = lathe([(a, r / math.cos(math.pi / 8)) for a, r in pts], 0, 0, 0, mat, 8); o.data.transform(Matrix.Translation((0, y, z)) @ Matrix.Rotation(math.pi / 8, 4, "Y")); return o
+
+def sharps():
+    """Sharps 1874: heavy octagon barrel, a tall box of a receiver with the hammer outside on the right, a trigger guard that is also the lever, and a brass telescope as long as the barrel."""
+    reset(); Z = .05; b = []; tube = lambda y, z, r: rod((-.05, y, z), (.05, y, z), r, r, "steel", 40, 0)
+    b += [octagon([(0, .0168), (.012, .0168), (.018, .0158), (.755, .0128), (.755, .0072)], .104, Z, "black"), rod((0, .846, Z), (0, .8593, Z), .0072, .0072, "rubber", 16), rod((0, .1, Z), (0, .1036, Z), .0085, .0085, "rubber", 20)]
+    # the receiver, open from top to bottom where the block slides, with a scoop behind it to lay the round in
+    r = carve(plate([(.105, Z + .0185), (.054, Z + .0185), (.046, Z + .012), (.028, Z + .003), (-.018, Z - .017), (-.075, Z - .042), (-.075, Z - .052), (-.02, Z - .052), (.045, Z - .05), (.098, Z - .05), (.105, Z - .043)], -.0195, .0195, "steel", .0022), [box((0, .0775, Z), (.0235, .029, .16), "steel", 0), rod((0, .1, Z + .0015), (0, -.045, Z + .0135), .0105, .0125, "steel", 24, 0)]); b.append(r)
+    b += [box((sx * .0197, .0985, Z - .0125), (.0022, .012, .06), "steel", .0008) for sx in (-1, 1)] + [rod((-.0212, .062, Z - .035), (-.019, .062, Z - .035), .0034, .0034, "steel", 14)]
+    # lock plate, tapering back into the wrist
+    b += [plate(curve([(.052, Z - .004), (.05, Z - .043), (.02, Z - .047), (-.03, Z - .061), (-.082, Z - .074), (-.093, Z - .067), (-.086, Z - .057), (-.03, Z - .031), (.02, Z - .006), (.052, Z - .004)], 5)[:-1], .0185, .0222, "steel", .0009)] + [rod((.021, y, Z + z), (.0232, y, Z + z), .003, .003, "steel", 12) for y, z in ((-.074, -.064), (-.012, -.043))]
+    stock = loft([(.012, Z - .032, .0165, .0175), (-.03, Z - .0445, .0185, .0172), (-.078, Z - .06, .018, .0165), (-.108, Z - .066, .0215, .0172), (-.135, Z - .069, .031, .0185), (-.2, Z - .083, .0415, .0205), (-.29, Z - .1, .0555, .0215), (-.385, Z - .118, .071, .0215)], "wood"); heel = tube(-.545, Z - .122, .1822)
+    b += [carve(stock, [heel]), plate(arc((-.545, Z - .122), .1862, 23.5, -23, 18) + arc((-.545, Z - .122), .181, -23.5, 24, 18), -.0208, .0208, "steel", .0012), box((0, -.352, Z - .0445), (.013, .034, .0035), "steel", .0012), strap([(-.06, Z - .0372, .004), (-.08, Z - .0428, .004), (-.104, Z - .0445, .003), (-.112, Z - .0442, .0014)], .0125, "steel", .0006)]
+    b += [loft([(.106, Z - .015, .0195, .0205), (.13, Z - .0155, .018, .0198), (.24, Z - .0145, .0165, .0188), (.352, Z - .013, .015, .0178)], "wood", square=.72), loft([(.352, Z - .013, .0151, .0179), (.366, Z - .013, .0151, .0179), (.38, Z - .0095, .0115, .0168), (.385, Z - .007, .0085, .0158)], "brass", square=.72)]
+    for y in (.165, .3): b.append(rod((0, y, Z - .032), (0, y, Z - .0285), .0045, .0045, "brass", 16))
+    # two triggers, the front one set by the back
+    b += [strap([(y, Z - .046, .005), (y - .001, Z - .062, .0045), (y + .005, Z - .074, .003), (y + .012, Z - .079, .002)], .0055, "steel", .0007, 5) for y in (.003, -.021)] + [box((0, -.012, Z - .0525), (.013, .085, .003), "steel", .0008)]
+    b += [box((0, .826, Z + .0145), (.0085, .016, .004), "black", .001), plate([(.818, Z + .015), (.834, Z + .015), (.831, Z + .0225), (.822, Z + .024)], -.0009, .0009, "brass", .0004)]
+    join(b, "body")
+    lv = join([strap([(.094, Z - .046, .0135), (.075, Z - .056, .009), (.052, Z - .078, .0055), (.028, Z - .099, .0048), (.0, Z - .1055, .0048), (-.026, Z - .0975, .0048), (-.037, Z - .083, .0046), (-.044, Z - .0775, .0046), (-.053, Z - .0795, .0042), (-.058, Z - .086, .005)], .0125, "steel", .0016), rod((-.0125, .094, Z - .044), (.0125, .094, Z - .044), .0075, .0075, "steel", 20)], "lever"); origin(lv, (0, .094, Z - .044))
+    bl = join([carve(box((0, .0775, Z - .0135), (.0228, .0282, .061), "steel", .001), [rod((0, .1, Z + .019), (0, .05, Z + .021), .0075, .009, "steel", 20, 0)]), rod((0, .0637, Z + .0025), (0, .0622, Z + .0025), .0032, .0032, "black", 12)], "block"); origin(bl, (0, .0775, Z - .0135))
+    # the hammer: round at the pivot, a nose that reaches over the block, a tall spur to thumb back
+    hy, hz = .033, Z - .0215; hm = [rod((.0222, hy, hz), (.0305, hy, hz), .0118, .0112, "steel", 28, .0012), rod((.03, hy, hz), (.0322, hy, hz), .0046, .0046, "black", 14, .0004)]
+    s = strap([(hy - .002, hz, .017), (hy - .001, hz + .016, .0145), (hy + .006, hz + .03, .0135), (hy + .005, hz + .043, .0105), (hy - .004, hz + .053, .0062), (hy - .011, hz + .063, .0042), (hy - .02, hz + .069, .003)], .0092, "steel", .0016); s.data.transform(Matrix.Translation((.0268, 0, 0))); n = strap([(hy + .004, hz + .037, .015), (hy + .018, hz + .043, .012), (hy + .031, hz + .0385, .008)], .0092, "steel", .0016); n.data.transform(Matrix.Translation((.0268, 0, 0)))
+    hm += [s, n, box((.0205, hy + .028, hz + .039), (.0135, .0075, .009), "steel", .0016)] + [box((.0268, hy - .0125 - i * .0028, hz + .0655 + i * .0018), (.0112, .0012, .0022), "steel", .0004) for i in range(3)]; o = join(hm, "hammer"); origin(o, (0, hy, hz))
+    r = .0071; o = join([rod((0, 0, 0), (0, .002, 0), r * 1.16, r * 1.16, "brass", 20, .0003), rod((0, .002, 0), (0, .058, 0), r, r * .95, "brass", 20, .0003), lathe([(0, r * .9), (.008, r * .88), (.015, r * .7), (.0185, r * .35)], .058, 0, 0, "black", 20)], "round"); o.location = (0, .108, Z)
+    # the telescope: a brass tube no thicker than a thumb, held at both ends by steel mounts
+    y, sz, L, t = -.098, Z + .053, .745, .0094
+    p = [lathe([(0, .0098), (0, .0126), (.004, .0134), (.03, .0134), (.034, .0122), (.05, .0108), (.054, t), (L - .05, t), (L - .046, t * 1.1), (L - .003, t * 1.1), (L, t * 1.02), (L, t * .84)], y, 0, sz, "brass", 32), lathe([(-.0008, .0104), (.002, .0104)], y, 0, sz, "glass"), lathe([(L - .003, t * .86), (L + .0006, t * .86)], y, 0, sz, "glass")]
+    p += [lathe([(0, t), (.0012, t * 1.13), (.006, t * 1.13), (.0072, t)], y + q, 0, sz, "brass", 32) for q in (.16, .4, .52)]
+    for ry, h in ((.126, 1), (.6, 1)):
+        p += [ring(ry, sz, .0148, t + .0002, .011, "steel", 28), plate([(ry - .013, Z + .0115), (ry + .013, Z + .0115), (ry + .0115, Z + .021), (ry + .0055, sz - .011), (ry - .0055, sz - .011), (ry - .0115, Z + .021)], -.0062, .0062, "steel", .0012), box((0, ry, Z + .0155), (.0215, .028, .0055), "steel", .001)]
+        p += [rod((sx * .012, ry, sz), (sx * .0215, ry, sz), .0034, .0034, "brass", 14) for sx in (-1, 1)] + [rod((0, ry, sz + .012), (0, ry, sz + .0215), .0034, .0034, "brass", 14), rod((0, ry, sz + .0195), (0, ry, sz + .0245), .0058, .0058, "brass", 18)]
+    join(p, "scope"); empty("sight", (0, y - .004, sz)); empty("muzzle", (0, .861, Z)); empty("eject", (.0, .07, Z + .02)); empty("fore", (0, .25, Z - .037)); empty("knob", (0, -.05, Z - .085)); empty("breech", (0, .108, Z)); export("sharps.glb")
+
 # ---------------------------------------------------------------- bodies out of capsules, fused by voxel remesh
 def blob(parts, mat, voxel, smooth=6, tris=4000, name="blob"):
     bm = bmesh.new()
@@ -532,5 +591,5 @@ def parts():
 def gear(): reset(); knives(); grenades(); parts(); export("gear.glb")
 
 only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, hands, soldier, gear):
+for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, sharps, hands, soldier, gear):
     if not only or f.__name__ in only: f(); print("OK", f.__name__)
