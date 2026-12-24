@@ -217,4 +217,11 @@ raw("music_dunes", fade(load(SRC + "music/Finding the Balance.mp3"), .02, 2), -2
 # stepping through the dark: a breath drawn in backwards over a sinking tone, cut off right as you leave
 V = T2(.46); draw = (V / .46)[:, None] ** 2.2 * np.interp(V, [0, .43, .46], [1, 1, 0])[:, None]
 out("veil", wet(mix(.7, (flt(pk(rng.normal(size=(len(V), 2))), 220, 2400) * draw, 0, .5), (np.sin(2 * np.pi * np.cumsum(150 - 95 * V / .46) / SR)[:, None].repeat(2, 1) * draw, 0, .8), (mix(.46, (pk(pitch(sw(2), .5)), 0, 1))[::-1] * draw, 0, .5), (mix(.46, (bell(1174.7, .4, .12), 0, 1))[::-1] * draw, 0, .12)), room, .3), -18, o=.12)
+# the Sharps: black powder pushes where smokeless cracks, so it's a lever gun slowed down, with a second, lower thump under it and a roll that takes its time to leave
+x = g("Marlin 336/I_17P.wav", .595, 1.6); y = g("1917/B_16P.wav", .595, 1.6); a, b = drive(pk(flt(pitch(x, .56), 38, 5200)), 2.6), drive(pk(flt(pitch(y, .5), 32, 1500)), 2.2)
+dry = mix(1.9, (a * decay(len(a), .3), 0, .8), (b * decay(len(b), .42), .012, .7), (pk(noise(.03, 900, 6500) * decay(int(.03 * SR), .008)), 0, .28), (sub(92, 27, .9, .24), .003, 1.35)); out("shot_sharps", wet(wet(drive(dry, 1.6), STREET, .5), FAR, .7)[:int(3 * SR)], -5.5, o=.5)
+# its lever: a latch, a swing and a heavy block landing at the bottom, then the same the other way with the hammer coming back after it
+out("lever_open", wet(mix(.34, (pk(S(ar, 1.19, .1)), 0, .45), (pitch(pk(sc[:int(.21 * SR)]), .82), .03, .9), (sub(150, 70, .08, .025), .12, .5)), room, .12), -16)
+out("round_in", wet(mix(.3, (pk(sb), 0, .75), (pk(bell(2350, .12, .03)), .015, .16), (pitch(pk(cl), .8), .05, .55)), room, .1), -18)
+out("lever_close", wet(mix(.5, (pitch(pk(sc[int(.19 * SR):]), .84), 0, 1), (sub(170, 60, .09, .03), .07, .55), (pk(S(ar, 1.19, .1)), .19, .5), (pk(S(ar, 1.26, .12)), .235, .4)), room, .12), -14.5)
 json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]
