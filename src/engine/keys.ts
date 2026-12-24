@@ -5,7 +5,7 @@ export type Keys = Record<Action, string[]>;
 /** Every action a key can be given, in the order the controls list shows them. */
 export const ACTIONS: { id: Action; label: string }[] = [
   { id: "forward", label: "Forward" }, { id: "back", label: "Back" }, { id: "left", label: "Left" }, { id: "right", label: "Right" },
-  { id: "jump", label: "Jump, vault, hold to keep hopping" }, { id: "sprint", label: "Sprint, or hold breath when scoped" }, { id: "slide", label: "Slide from a sprint, otherwise crouch" }, { id: "dive", label: "Dive, or super jump near the top of a jump" },
+  { id: "jump", label: "Jump, vault, hold to keep hopping" }, { id: "sprint", label: "Sprint, or hold breath when scoped" }, { id: "slide", label: "Slide from a sprint or in the air, otherwise crouch" }, { id: "dive", label: "Dive, or super jump near the top of a jump" },
   { id: "fire", label: "Fire" }, { id: "ads", label: "Aim" }, { id: "sight", label: "Swap between your main and side sight" }, { id: "reload", label: "Reload" }, { id: "melee", label: "Quick knife" }, { id: "tool", label: "Your character's power" },
   { id: "nade", label: "Grenade. Hold to cook, let go to throw" }, { id: "smoke", label: "Smoke, held the same way" },
   { id: "primary", label: "Main gun" }, { id: "secondary", label: "Pistol" }, { id: "knife", label: "Knife" }, { id: "scores", label: "Scores" },
