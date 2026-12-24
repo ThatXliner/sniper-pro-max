@@ -8,7 +8,7 @@ import type { Fx } from "../src/game/fx";
 import type { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
 import { Smoke } from "../src/game/smoke";
-import { AGAIN, BREAK, EVERY, IDLE, MOST, QUIET, RULES, r2, r3, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "../src/net/protocol";
+import { AGAIN, BREAK, EVERY, IDLE, MOST, QUIET, RULES, r2, r3, settled, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "../src/net/protocol";
 import type { MapDef } from "../src/world/kit";
 
 /** A map as the server needs it. Shared by every room that plays on it. */
@@ -67,6 +67,7 @@ export class Room {
   }
   leave(g: Guest) { const i = this.people.indexOf(g); if (i < 0) return; this.people.splice(i, 1); for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } this.squad.add(g.team); this.tell({ t: "seats", seats: this.seats() }); if (this.kind === "duel" && this.people.length && !this.rest) this.fresh(); }
   /** Everything back to nothing. */
+  private settle() { if (this.rest || !settled(this.rules, ...this.score, this.clock)) return; this.rest = BREAK; this.bullets.clear(); this.tell({ t: "over", score: this.score }); for (const g of this.people) g.alive = false; }
   private begin() { this.rest = this.clock = this.quiet = 0; this.score = [0, 0]; for (const a of [...this.people, ...this.squad.bots]) a.kills = a.deaths = 0; this.tell({ t: "round" }); this.tell({ t: "seats", seats: this.seats() }); }
   /** The other side of a duel changed hands, so what came before doesn't count and everyone starts from a spawn. */
   private fresh() { this.bullets.clear(); this.begin(); for (const g of this.people) this.recall(g); }
@@ -78,7 +79,7 @@ export class Room {
     // blowing yourself up is a point for the other side
     if (k !== v) k.kills++; this.score[v.team ? 0 : 1]++; if (v instanceof Guest) v.diedAt = this.now;
     this.tell({ t: "kill", k: k.id, v: v.id, life: v.life, gun, head, p: flat(p), n: unit(n), kills: k.kills, deaths: v.deaths });
-    if (Math.max(...this.score) >= this.rules.goal) { this.rest = BREAK; this.bullets.clear(); this.tell({ t: "over", score: this.score }); for (const g of this.people) g.alive = false; }
+    this.settle();
   }
   private away(g: Guest) { g.alive = false; g.vel.set(0, 0, 0); for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } }
 
@@ -118,7 +119,7 @@ export class Room {
     if (!this.people.length) return; this.now += dt;
     if (this.rest) { this.rest -= dt; if (this.rest <= 0) this.begin(); }
     else {
-      this.clock += dt; if (this.kind === "duel" && (this.quiet += dt) > QUIET) { this.quiet -= AGAIN; this.tell({ t: "ping" }); } this.smoke.update(dt); this.squad.update(dt); this.bullets.update(dt);
+      this.clock += dt; if (this.kind === "duel" && (this.quiet += dt) > QUIET) { this.quiet -= AGAIN; this.tell({ t: "ping" }); } this.smoke.update(dt); this.squad.update(dt); this.bullets.update(dt); this.settle();
       for (const g of this.people) { if (g.alive && this.now - g.heard > SILENT) this.recall(g); if (g.alive && g.hp < 100 && this.now - g.hitAt > 2.6) g.hp = Math.min(100, g.hp + 48 * dt); }
     }
     for (const g of [...this.people]) if (g.alive) g.played = this.now; else if (this.now - g.played > IDLE) { g.send({ t: "idle" }); this.leave(g); }

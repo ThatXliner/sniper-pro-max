@@ -2,9 +2,11 @@ import { KNIVES, LEVELS, NADES, PAINTS, PARTS, PISTOL, RIFLES, weaponOf, type Di
 import type { Zone } from "../game/rig";
 import type { Totals } from "../game/totals";
 
-/** Seats on each side, and the score that wins. Bots keep whatever people don't fill. */
-export const RULES = { live: { seats: 8, goal: 75 }, duel: { seats: 1, goal: 10 } }, SEATS = RULES.live.seats, GOAL = RULES.live.goal;
+/** Seats on each side, the score that wins, and how many seconds there are to get it. Bots keep whatever people don't fill. */
+export const RULES = { live: { seats: 8, goal: 40, limit: 300 }, duel: { seats: 1, goal: 10, limit: Infinity } }, SEATS = RULES.live.seats, GOAL = RULES.live.goal;
 export type Kind = keyof typeof RULES;
+/** Somebody got there, or time ran out with one side ahead. A tie at the end goes on until the next kill. */
+export const settled = (r: { goal: number; limit: number }, a: number, b: number, clock: number) => Math.max(a, b) >= r.goal || (clock >= r.limit && a !== b);
 /** In a duel, seconds without a shot before both of you see each other, and how long until it happens again. */
 export const QUIET = 20, AGAIN = 10;
 /** Steps the server takes each second, and how many of them go by between pictures sent out. */

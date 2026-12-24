@@ -25,11 +25,13 @@ import { Player } from "./player";
 import { Rig } from "./rig";
 import { STUDIO, studioWall } from "./studio";
 import { Score } from "./score";
-import { GOAL, RULES } from "../net/protocol";
+import { RULES, settled } from "../net/protocol";
 import { Live, type Stage } from "../net/live";
 import { ViewModel, type Bench, type GunAct } from "./viewmodel";
 import { surfaceOf } from "../world/surfaces";
 
+/** The clock turns red with this many seconds to go. */
+const HURRY = 30;
 export type Phase = "menu" | "playing" | "paused" | "over";
 export interface Result { won: boolean; you: number; them: number; score: Score; time: number; /** who you fought, in a duel */ foe?: string }
 /** Half-height of the view through a 1x scope. */
@@ -211,7 +213,10 @@ export class Game {
   private facing() { const foe = this.squad.enemies[0]; if (this.settings.mode === "duel" && this.live && foe) this.hud.runText((foe as Bot).real ? `You against ${foe.name}. First to ${this.goal}.` : `Warming up on ${foe.name}, a bot, until somebody joins.`); }
   /** Which way to turn, and how far off it is. */
   private where(at: THREE.Vector3) { const p = this.player, x = at.x - p.pos.x, z = at.z - p.pos.z, a = Math.atan2(-x, -z) - p.yaw, turn = Math.atan2(Math.sin(a), Math.cos(a)), side = Math.abs(turn) < 0.8 ? "ahead" : Math.abs(turn) > 2.35 ? "behind you" : turn > 0 ? "on your left" : "on your right"; return `${Math.round(Math.hypot(x, z))} m ${side}`; }
-  private get goal() { return this.settings.mode === "duel" ? RULES.duel.goal : GOAL; }
+  private get rules() { return this.settings.mode === "duel" ? RULES.duel : RULES.live; }
+  private get goal() { return this.rules.goal; }
+  /** Ends a match against bots once somebody has won it. The server ends live ones. */
+  private settle() { if (this.settings.mode !== "skirmish" || this.phase !== "playing" || !settled(this.rules, this.you, this.them, this.clock)) return false; this.finish(); return true; }
   /** Reads the score off the server, with your side first. */
   private standing() { const l = this.live; if (!l) return; this.you = l.score[l.side]; this.them = l.score[l.side ? 0 : 1]; this.clock = l.clock; }
   resume() { this.kept?.(); if (this.live) this.spawn(); this.player.legs = this.settings.legs; this.hold(); this.ammo[0] = Math.min(this.ammo[0], this.primary.mag); this.setPhase("playing"); }
@@ -256,7 +261,7 @@ export class Game {
     if (this.live) return; // the server keeps score, and its feed arrives a moment later
     this.hud.kill({ name: k.name, team: k.team, you: k.human }, { name: v.name, team: v.team, you: v.human }, gun, head);
     if (team === 0) this.you++; else this.them++;
-    if (this.settings.mode === "skirmish" && this.phase === "playing" && (this.you >= GOAL || this.them >= GOAL)) this.finish();
+    this.settle();
   }
   private finish() { const won = this.you >= this.them; this.audio.play(won ? "win" : "lose"); this.audio.playMusic("music_menu"); this.slot = 0; this.hold(); void this.vm.pin(null); this.setPhase("over", { won, you: this.you, them: this.them, score: this.score, time: this.clock, ...(this.settings.mode === "duel" ? { foe: this.squad.enemies[0]?.name } : {}) }); this.squad.bots.forEach((b) => b.rig.setVisible(false)); this.audio.clarity(1); document.exitPointerLock?.(); }
 
@@ -424,7 +429,7 @@ export class Game {
     const { e } = this.aim(dt, true, r); this.camera(dt, e, r); this.guns(dt); this.camera(0, e, r); if (this.act.kind === "reload") this.range!.done = true;
     this.range!.size(Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * 2 * FAR); this.fx.update(dt);
     this.vm.update(dt, this.cam, p, r, this.ads, this.act, this.look, false, picture(r) && screen.scope > 0.55, this.cant); Object.assign(screen, { hurt: 0, heal: 0, dead: 0, speed: 0, blink: 0 }); screen.flash *= Math.exp(-26 * dt); this.audio.listen(this.cam.position, this.aimDir());
-    this.hud.update({ rifle: r, reach: 1, ads: this.ads, spread: this.spread(), ammo: this.ammo[this.slot]!, faster: 0, mag: r.mag, stamina: 1, cook: 0, reloading: this.act.kind === "reload" ? this.act.t : -1, seated: this.act.kind === "reload" && this.act.t >= SEAT, through: null, swap: this.swap, hp: 100, you: 0, them: 0, goal: 1, clock: "", tools: [], markers: [], target: null, cam: this.cam, canHook: false, dot: this.settings.dot, chain: 0 }); this.onBench();
+    this.hud.update({ rifle: r, reach: 1, ads: this.ads, spread: this.spread(), ammo: this.ammo[this.slot]!, faster: 0, mag: r.mag, stamina: 1, cook: 0, reloading: this.act.kind === "reload" ? this.act.t : -1, seated: this.act.kind === "reload" && this.act.t >= SEAT, through: null, swap: this.swap, hp: 100, you: 0, them: 0, goal: 1, clock: "", hurry: false, tools: [], markers: [], target: null, cam: this.cam, canHook: false, dot: this.settings.dot, chain: 0 }); this.onBench();
   }
 
   /** Raises and lowers the gun, sets the zoom and turns your head. */
@@ -456,7 +461,7 @@ export class Game {
     if (m.going) screen.blink = Math.max(screen.blink, 0.85 * Math.min(1, m.t / FADE) ** 2);
   }
   private playFrame(dt: number) {
-    const { input: i, player: p, settings: s } = this, live = this.self.alive, r = this.rifle; this.clock += dt; this.score.seconds += dt;
+    const { input: i, player: p, settings: s } = this, live = this.self.alive, r = this.rifle; this.clock += dt; this.score.seconds += dt; if (this.settle()) return;
     this.slow -= dt; const wdt = this.slow > 0 ? dt * 0.22 : dt;
     if (live) this.choosing();
     const { e, speedK } = this.aim(dt, live, r);
@@ -511,12 +516,13 @@ export class Game {
     const sonar = g.kind === "pulse" && g.running > 0 ? (this.slot === 2 ? this.primary : r) : null, tan = Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2));
     if (sonar) for (const b of this.squad.enemies) if (b.alive) { const head = b.head(new THREE.Vector3()), need = needed(this.world!.collision, eye, head, sonar), out = need > sonar.power, alpha = Math.min(1, g.running * 2), size = 1 / eye.distanceTo(head) / tan; markers.push({ pos: b.chest(new THREE.Vector3()), alpha, body: 0.86 * size, out }, { pos: head, alpha, skull: 0.135 * size, need, out }); }
     const seen = 2.5 - (this.now - this.pinged); if (seen > 0 && !sonar) for (const b of this.squad.enemies) if (b.alive) markers.push({ pos: b.chest(new THREE.Vector3()), alpha: Math.min(1, seen * 2), body: 0.86 / eye.distanceTo(b.pos) / tan });
-    const left = Math.floor(this.clock), clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
-    this.hud.update({ rifle: r, reach: this.world!.def.wide?.reach ?? 1, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: (this.slot === 2 && this.back === null ? r.move / this.primary.move : 1) * this.dash - 1, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, reloading: this.act.kind === "reload" ? this.act.t : -1, seated: this.act.kind === "reload" && this.act.t >= SEAT, through: sonar && sonar.power, swap: this.swap, hp: this.self.hp, you: this.you, them: this.them, goal: this.settings.mode === "endless" ? Math.max(this.you, this.them, 1) : this.goal, clock, tools, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.chainAt(this.now) ? Math.max(0, 1 - (this.now - this.lastKillAt) / 4.5) : 0 });
+    const limit = this.settings.mode === "endless" ? Infinity : this.rules.limit, left = limit - this.clock, shown = Math.max(0, limit < Infinity ? Math.ceil(left) : Math.floor(this.clock)), over = left <= 0, clock = over ? "Next kill wins" : `${Math.floor(shown / 60)}:${String(shown % 60).padStart(2, "0")}`;
+    if (left <= HURRY && this.leftWas > HURRY && !over) this.hud.runText(`${HURRY} seconds left`); this.leftWas = left;
+    this.hud.update({ rifle: r, reach: this.world!.def.wide?.reach ?? 1, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: (this.slot === 2 && this.back === null ? r.move / this.primary.move : 1) * this.dash - 1, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, reloading: this.act.kind === "reload" ? this.act.t : -1, seated: this.act.kind === "reload" && this.act.t >= SEAT, through: sonar && sonar.power, swap: this.swap, hp: this.self.hp, you: this.you, them: this.them, goal: this.settings.mode === "endless" ? Math.max(this.you, this.them, 1) : this.goal, clock, hurry: left <= HURRY, tools, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.chainAt(this.now) ? Math.max(0, 1 - (this.now - this.lastKillAt) / 4.5) : 0 });
     this.hud.scoreboard(this.input.down.has("scores"), this.input.down.has("scores") ? this.table() : "");
     if (this.score.kills !== this.killsSeen) { this.killsSeen = this.score.kills; this.lastKillAt = this.now; }
   }
-  private killsSeen = 0; private lastKillAt = -9;
+  /** seconds left when last looked */ private leftWas = 0; private killsSeen = 0; private lastKillAt = -9;
   table() {
     const col = (t: 0 | 1) => [...(t === 0 ? [this.self as Actor] : []), ...this.squad.bots.filter((b) => b.team === t)].sort((a, b) => b.kills - a.kills).map((a) => `<tr class="${a.human ? "you" : (a as Bot).real ? "real" : ""}"><td>${a.name}</td><td>${a.kills}</td><td>${a.deaths}</td></tr>`).join("");
     return `<table class="t0"><tr><th>Your side</th><th>K</th><th>D</th></tr>${col(0)}</table><table class="t1"><tr><th>Their side</th><th>K</th><th>D</th></tr>${col(1)}</table>`;

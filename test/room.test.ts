@@ -34,6 +34,11 @@ describe("a live room", () => {
     shoot(room, a.g, b.g); shoot(room, a.g, b.g); expect(b.g.alive).toBe(false); expect(a.g.kills).toBe(1); expect(room.score[a.g.team]).toBe(1); expect(a.last("kill")).toMatchObject({ k: a.g.id, v: b.g.id, gun: rifle.name, head: true });
     const friend = room.squad.bots.find((x) => x.team === a.g.team)!, was = friend.hp; shoot(room, a.g, friend); expect(friend.hp).toBe(was);
   });
+  test("when time runs out the side ahead wins, and a tie goes on until the next kill", () => {
+    const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), late = () => { (room as unknown as { clock: number }).clock = RULES.live.limit; }; far(room, a.g); far(room, b.g); room.score = [3, 3]; late(); run(room, 0.1); expect(a.last("over")).toBeUndefined();
+    far(room, a.g); far(room, b.g); shoot(room, a.g, b.g); expect(a.last("over")!.score[a.g.team]).toBe(4);
+    const next = new Room("t", ground), c = enter(next, "c"); (next as unknown as { clock: number }).clock = RULES.live.limit - 0.05; next.score = [2, 1]; run(next, 0.02); expect(c.last("over")).toBeUndefined(); run(next, 0.1); expect(c.last("over")!.score).toEqual([2, 1]);
+  });
   test("the round ends at the goal and a fresh one starts by itself", () => {
     const room = new Room("t", ground), a = enter(room, "a"); run(room, 0.1); far(room, a.g); room.score[a.g.team] = GOAL - 1; const v = room.squad.bots.find((x) => x.team !== a.g.team && x.alive)!;
     shoot(room, a.g, v); expect(a.last("over")!.score[a.g.team]).toBe(GOAL); far(room, a.g); expect(a.g.alive).toBe(false);
