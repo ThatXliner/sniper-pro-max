@@ -34,6 +34,7 @@ Sandbox is the mode for practising. You're alone on any map with no clock and no
 | Highlights: captions, video files, what's kept on this device | `src/engine/overlay.ts`, `save.ts` and `shelf.ts` |
 | Maps | `src/world/maps/`, then list the map in `src/world/build.ts` |
 | Materials | `src/world/surfaces.ts` |
+| How bodies run, jump and slide, as others see them | `src/game/gait.ts` for legs, `src/game/handling.ts` for hands working a gun, and `src/game/rig.ts` for the rest. `bun tools/strides.ts` prints how far feet slip, how much heads bob and what a pose costs. `PORT=5173 bun tools/moves.ts out run,sprint` films the moves in `tools/scenes.ts` while `bunx vite` runs. `bun tools/motion.ts` rebuilds the recorded strides |
 | Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures |
 | Front page | `src/ui/menu.ts`, with the map posters and the row of guns in `src/ui/lobby.ts`. The same row comes up in a match from `src/ui/hud.ts`. `bun tools/posters.ts` retakes the posters |
 | Loadout screen | `src/ui/loadout.ts`, with the damage graph in `src/ui/damage.ts` and the recoil sketch in `src/ui/recoil.ts` |
@@ -100,9 +101,9 @@ bun run bake souk --rays 48 --step 1    # draft, about 30 seconds
 
 ## Rebuilding assets
 
-`bun run assets` downloads the Poly Haven sources into `assets-src/`, which git ignores. Sound rebuilds also need the packs named in `CREDITS.md` in that folder. The finished files are already in `public/`, so you only need this to change them.
+`bun run assets` downloads the Poly Haven sources into `assets-src/`, which git ignores. `bun tools/motion.ts` and sound rebuilds also need the packs named in `CREDITS.md` in that folder. The finished files are already in `public/`, so you only need this to change them.
 
-`/dev.html` shows the models and rig poses on their own. `tools/play.ts` runs scripted steps in headless Chrome and saves screenshots. `bun tools/record.ts tools/driver.js out.webm annex 45` records a bot playing, with sound.
+`/dev.html` shows the models and rig poses on their own, and `/moves.html` is an empty floor for bodies to move about on. `tools/play.ts` runs scripted steps in headless Chrome and saves screenshots. `bun tools/record.ts tools/driver.js out.webm annex 45` records a bot playing, with sound.
 
 `bun tools/match.ts roam normal` plays a three-minute match in headless Chrome and prints how it went: kills, deaths, damage taken, how often enemies came near or aimed at you, and frame rate. Use `camp` instead of `roam` to sit on one spot. Run it before and after you change the bots. For numbers that don't jump around, `bun tools/bots.ts 12` plays 12 minutes on every map at every difficulty without a browser. Put `SEED=1` in front to play the same matches again.
 

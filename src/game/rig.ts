@@ -1,6 +1,11 @@
 import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { Collision } from "../engine/world";
+import type { Rifle } from "./config";
+import { Gait, type Foot } from "./gait";
+import { job, work, type Hand } from "./handling";
+import type { Act } from "./manner";
+import { ARM, CHEST, HIP, LEG, PEL } from "./motion";
 
 const V = () => new THREE.Vector3();
 export const JOINTS = ["pelvis", "chest", "neck", "head", "shL", "elL", "wrL", "shR", "elR", "wrR", "hipL", "knL", "anL", "toL", "hipR", "knR", "anR", "toR"] as const;
@@ -35,17 +40,23 @@ export function eyed({ j, fwd }: Pick<Rig, "j" | "fwd">, a: THREE.Vector3, b: TH
 }
 
 /** A gun, pistol or knife as other people see it, in the space the first-person models use: muzzle toward -z, grip just behind the middle. */
-export interface HeldModel { root: THREE.Object3D; grip: "long" | "pistol" | "blade"; /** how far behind the middle the stock ends */ butt: number; fore: THREE.Vector3; muzzle: THREE.Vector3 }
+export interface HeldModel { root: THREE.Object3D; grip: "long" | "pistol" | "blade"; /** how far behind the middle the stock ends */ butt: number; fore: THREE.Vector3; muzzle: THREE.Vector3; /** how it's worked and loaded */ gun?: Rifle }
 
 export interface PoseInput {
-  pos: THREE.Vector3; yaw: number; pitch: number;
+  /** seconds since the last one. With Infinity it's put straight into the pose, however it stood before */ dt: number; pos: THREE.Vector3; yaw: number; pitch: number;
   /** world velocity */
-  vel: THREE.Vector3; phase: number; crouch: number; aim: number; recoil: number; air: number; flinch: number;
-  /** 0 to 1: down on one hip with the legs out in front */ slide?: number; /** radians the whole body leans to its left, along a wall */ tilt?: number; /** 0 to 1: the left arm up a rope to `rope` */ reach?: number; rope?: THREE.Vector3;
+  vel: THREE.Vector3; crouch: number; aim: number; recoil: number; air: number; flinch: number;
+  /** 0 to 1: down on one hip with the legs out in front */ slide?: number; /** 0 to 1: flat out through the air */ dive?: number; /** radians the whole body leans to its left, along a wall */ tilt?: number; /** 0 to 1: tipped forward over a ledge, on that hand */ climb?: number; /** where it was in its stride, 0 to 1, when that was written down */ phase?: number; /** 0 to 1: the left arm up to `rope`, a hook's end or a ledge */ reach?: number; rope?: THREE.Vector3;
+  /** what the hands are doing, how far through it they are and, for a slash, which one it is */ act?: Act; at?: number; n?: number;
 }
 
 const up = new THREE.Vector3(0, 1, 0);
 const m1 = new THREE.Matrix4(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), t1 = V(), t2 = V(), t3 = V(), t4 = V(), t5 = V();
+/** Kept between calls, so that a pose leaves nothing behind to clear up. */
+const Y = new THREE.Quaternion(), hipQ = new THREE.Quaternion(), backQ = new THREE.Quaternion(), chestQ = new THREE.Quaternion(), headQ = new THREE.Quaternion(), aimQ = new THREE.Quaternion(), restQ1 = new THREE.Quaternion(), look = V(), dir = V(), to = V(), at = V(), a1 = V(), a2 = V(), a3 = V(), footUp = V(), ahead = V(), base = V();
+const smooth = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x, a, b), { sin, cos, max, min } = Math;
+/** A turn, given as an axis as long as its angle. */
+const spin = (x: number, y: number, z: number, out: THREE.Quaternion) => { const L = Math.hypot(x, y, z); return L < 1e-6 ? out.identity() : out.setFromAxisAngle(t1.set(x / L, y / L, z / L), L); };
 const basis = (d: THREE.Vector3, fwd: THREE.Vector3, out: THREE.Quaternion) => {
   const y = t3.copy(d).normalize(), x = t4.crossVectors(fwd, y).normalize(), z = t5.crossVectors(x, y).normalize();
   return out.setFromRotationMatrix(m1.makeBasis(x, y, z));
@@ -63,6 +74,9 @@ export function ik(a: THREE.Vector3, end: THREE.Vector3, l1: number, l2: number,
   mid.copy(a).addScaledVector(d, x).addScaledVector(p, h);
 }
 
+/** Pulls `end` in as a limb of length `l` gets close to straight, so that it never snaps out to full length. */
+function ease(a: THREE.Vector3, end: THREE.Vector3, l: number, soft: number) { const L = end.distanceTo(a), slack = soft * l, knee = l * 0.998 - slack; if (L > knee) end.sub(a).multiplyScalar((knee + slack * (1 - Math.exp((knee - L) / slack))) / L).add(a); }
+
 export class Rig {
   readonly root: THREE.Object3D;
   readonly j = Object.fromEntries(JOINTS.map((n) => [n, V()])) as Skeleton;
@@ -79,18 +93,19 @@ export class Rig {
   private restDir: Record<string, THREE.Vector3> = {};
   private rest = Object.fromEntries(JOINTS.map((n) => [n, V()])) as Skeleton;
   private worldQ: Record<string, THREE.Quaternion> = {};
-  private len: Record<string, number> = {};
+  private len: Record<string, number> = {}; /** what turns a leg bone's own rest into one that runs straight */ private fix: Record<string, THREE.Quaternion> = {};
   private hipsParentInv = new THREE.Matrix4();
   private rag: Ragdoll | null = null;
 
   constructor(src: THREE.Object3D) {
     this.root = SkeletonUtils.clone(src);
     this.root.updateMatrixWorld(true);
-    this.root.traverse((o) => { if ((o as THREE.Bone).isBone) this.bones[o.name] = o as THREE.Bone; });
+    this.root.traverse((o) => { if ((o as THREE.Bone).isBone) { this.bones[o.name] = o as THREE.Bone; /* nobody asks a bone for its angles, and working them out was a quarter of a pose */ (o.quaternion as THREE.Quaternion & { _onChange(f: () => void): void })._onChange(() => {}); } });
     for (const [n, b] of Object.entries(this.bones)) { this.restQ[n] = b.getWorldQuaternion(new THREE.Quaternion()); this.worldQ[n] = this.restQ[n]!.clone(); }
     const tip: Record<string, [number, number, number]> = { head: [0, 1.8, -0.01], footL: [-0.13, 0.03, -0.15], footR: [0.13, 0.03, -0.15] };
     for (const n of JOINTS) { const [b, end] = FROM[n]; if (end) this.rest[n].set(...tip[b]!); else this.bones[b]!.getWorldPosition(this.rest[n]); }
     for (const [b, a, c] of LIMBS) { this.restDir[b] = V().subVectors(this.rest[c], this.rest[a]).normalize(); this.len[b] = this.rest[a].distanceTo(this.rest[c]); }
+    for (const [b, , , par] of LIMBS) if (par !== "chest" && !b.includes("Arm")) this.fix[b] = basis(this.restDir[b]!, b.startsWith("foot") ? up : AHEAD, new THREE.Quaternion()).invert().multiply(this.restQ[b]!);
     this.hipsParentInv.copy(this.bones.hips!.parent!.matrixWorld).invert();
     this.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.frustumCulled = false; });
   }
@@ -101,98 +116,94 @@ export class Rig {
   /** Still on its way to the floor. */
   get falling() { return !!this.rag && !this.rag.still; }
 
+  readonly gait = new Gait(); private posed = false; private was = V(); private sag = 0; private gunAt = V(); private gunQ = new THREE.Quaternion(); private busy = job(); private bend = [new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, -1)] as const;
   pose(p: PoseInput) {
-    this.rag = null;
-    const { j, rest } = this, sp = Math.hypot(p.vel.x, p.vel.z);
-    const Y = q2.setFromAxisAngle(up, p.yaw).clone(), inv = Y.clone().invert();
-    const low = p.slide ?? 0, lv = t1.set(p.vel.x, 0, p.vel.z).applyQuaternion(inv).clone(), dir = sp > 0.2 ? lv.clone().divideScalar(sp) : V();
-    const run = Math.min(1, sp / 5.5), T = 0.68 - 0.2 * run, stride = sp * T * 0.5;
-    const cyc = p.phase * Math.PI * 2;
-    const drop = p.crouch * 0.4 + run * 0.045 + Math.abs(Math.sin(cyc)) * 0.035 * run - p.air * 0.02, down = drop + ((rest.pelvis.y - 0.3) - drop) * low;
-    const lean = (-dir.z * run * 0.16 * (1 - p.aim * 0.4) + p.crouch * 0.24) * (1 - low) + dir.z * 0.55 * low, sway = Math.sin(cyc) * 0.022 * run;
-    const world = (o: THREE.Vector3) => o.applyQuaternion(Y).add(p.pos);
-    const L = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    const fresh = p.dt === Infinity || !!this.rag || !this.posed || this.was.distanceToSquared(p.pos) > 6, dt = fresh ? 0 : p.dt, { j, rest, gait } = this, r = gait.row; this.rag = null; this.posed = true; this.was.copy(p.pos); gait.update(p, dt, fresh);
+    const { aim, flinch } = p, { air, slide, dive, tilt, crouch } = gait.in, sp = gait.go.length(), free = max(dive, min(1, slide + air * 0.8)), on = 1 - max(dive, min(1, slide + air)), k = (rate: number) => (fresh ? 1 : 1 - Math.exp(-rate * dt)); Y.setFromAxisAngle(up, p.yaw);
 
-    const pel = L(sway - dir.x * 0.03, rest.pelvis.y - down, p.crouch * 0.1);
-    const spineLen = rest.chest.y - rest.pelvis.y, side = dir.x * run * 0.09;
-    const ch = pel.clone().add(L(side * 0.5, Math.cos(lean) * spineLen, -Math.sin(lean) * spineLen));
-    const nk = ch.clone().add(L(side * 0.4 - p.flinch * 0.05, 0.25 * Math.cos(lean * 1.3), -0.25 * Math.sin(lean * 1.3) + p.flinch * 0.1));
-    const look = L(0, Math.sin(p.pitch), -Math.cos(p.pitch));
-    const hd = nk.clone().add(L(p.aim * 0.03, 0.275, -0.035 - Math.sin(-p.pitch) * 0.05));
-    // blade the chest toward the gun when aiming
-    const twist = -0.42 * p.aim + Math.sin(cyc) * 0.12 * run * (1 - p.aim);
-    const cq = new THREE.Quaternion().setFromAxisAngle(up, twist);
-    const at = (r: THREE.Vector3) => L(r.x, 0, r.z).applyQuaternion(cq);
-    const shY = rest.shL.y - rest.chest.y;
-    const spine = nk.clone().sub(ch).normalize();
-    const shL = ch.clone().addScaledVector(spine, shY).add(at(rest.shL)), shR = ch.clone().addScaledVector(spine, shY).add(at(rest.shR));
+    // ---- hips, back and head: the recorded motion, leaning into whatever the speed is doing
+    const give = on * (1 - 0.6 * aim), lean = clamp(gait.drag.y, -4, 4) * 0.055 * give - 0.24 * crouch * (1 - slide), bank = -clamp(gait.drag.x, -4, 4) * 0.05 * give, busy = work(this.busy, p.act ?? "idle", p.at ?? 0, p.n ?? 0, this.held.grip === "long", this.held.muzzle, this.held.butt, this.held.gun), calm = 1 - 0.7 * aim, over = p.climb ?? 0, breath = sin(gait.breath * 1.7) * 0.014 * (1 - gait.moving) * on;
+    spin(r[PEL]! + lean * 0.45 - 0.3 * over, r[PEL + 1]!, r[PEL + 2]! * (1 - 0.4 * aim) + bank * 0.5 + tilt * 0.7, hipQ);
+    spin(r[CHEST]! * (1 - 0.35 * aim * on) + lean - 0.45 * over + breath + (flinch * 0.16 + p.recoil * 0.05) * on, r[CHEST + 1]! * calm + busy.twist - 0.42 * aim * (1 - dive) + flinch * 0.12, r[CHEST + 2]! * calm + bank + tilt * 0.9, chestQ); backQ.slerpQuaternions(hipQ, chestQ, 0.5);
+    j.pelvis.set(r[HIP]! * (1 - 0.5 * aim), rest.pelvis.y + r[HIP + 1]! + gait.dip - 0.4 * crouch * (1 - slide), r[HIP + 2]! + 0.1 * crouch * (1 - slide));
+    j.chest.set(0, rest.chest.y - rest.pelvis.y, 0).applyQuaternion(backQ).add(j.pelvis); j.neck.set(0, 0.25, 0).applyQuaternion(chestQ).add(j.chest);
+    // a head stays where eyes can use it, and the hips move about under it
+    const nod = lean * 1.3, run = min(1, sp / 5.5), steady = 1 - free, sx = (0.3 + 0.55 * aim) * steady, sy = (0.35 + 0.55 * aim) * steady, hx = -j.neck.x * sx, hy = (rest.pelvis.y - 0.4 * crouch - 0.055 * run + gait.dip * 0.6 + 0.56 * cos(nod) - j.neck.y) * sy, hz = (0.1 * crouch + 0.56 * sin(nod) - 0.09 * run * (1 - 0.4 * aim) * Math.sign(-gait.go.y || 1) - j.neck.z) * sx * 0.7;
+    for (const n of ["pelvis", "chest", "neck"] as const) { j[n].x += hx; j[n].y += hy; j[n].z += hz; }
+    headQ.identity().slerp(chestQ, 0.12 * steady + 0.5 * free); j.head.set(0.03 * aim, 0.275, -0.035 + sin(p.pitch) * 0.05).applyQuaternion(headQ).add(j.neck); look.set(0, sin(p.pitch), -cos(p.pitch));
+    for (const s of ["shL", "shR"] as const) j[s].subVectors(rest[s], rest.chest).applyQuaternion(chestQ).add(j.chest); for (const s of ["hipL", "hipR"] as const) j[s].subVectors(rest[s], rest.pelvis).applyQuaternion(hipQ).add(j.pelvis);
 
-    const legs = [["L", -1, 0], ["R", 1, 0.5]] as const;
-    for (const [s, sx, off] of legs) {
-      const hip = j[`hip${s}`].set(pel.x + sx * 0.1, pel.y - 0.02, pel.z), f = (p.phase + off) % 1;
-      const foot = j[`an${s}`];
-      if (sp > 0.2) {
-        const st = f < 0.5, u = st ? f * 2 : (f - 0.5) * 2;
-        const k = st ? 0.5 - u : -0.5 + (u * u * (3 - 2 * u));
-        const lift = st ? 0 : Math.sin(u * Math.PI) * (0.1 + 0.26 * run);
-        foot.set(sx * (0.1 - 0.03 * run) + dir.x * k * stride * 2 * 0.5, 0.1 + lift, dir.z * k * stride * 2 * 0.5 + p.crouch * 0.05);
-      } else foot.set(sx * 0.15, 0.1, sx * -0.14 - p.crouch * 0.12 * sx);
-      if (p.air > 0) foot.lerp(L(sx * 0.13, 0.32 + (s === "L" ? 0.16 : 0), s === "L" ? -0.16 : 0.24), p.air);
-      // one leg out ahead and the other tucked under it
-      if (low) foot.lerp(L(pel.x + sx * 0.1 + dir.x * (s === "R" ? 0.86 : 0.42), s === "R" ? 0.13 : 0.1, pel.z + dir.z * (s === "R" ? 0.86 : 0.42)), low);
-      ik(hip, foot, this.len[`thigh${s}`]!, this.len[`shin${s}`]!, L(sx * 0.18, low, -1), j[`kn${s}`]);
-      const toe = Math.max(0, foot.y - 0.1) * 1.1;
-      j[`to${s}`].set(foot.x + sx * 0.02, foot.y - 0.07 - toe * 0.25, foot.z - 0.17);
+    // ---- legs, from the hips to wherever the feet are. If one can't get there the hips come down to it
+    const LL = this.len.thighL! + this.len.shinL!; let need = 0; gait.feet.forEach((f, i) => {
+      const s = i ? "R" : "L", h = at.copy(j[`hip${s}`]).applyQuaternion(Y).add(p.pos), a = j[`an${s}`], short = () => { this.sole(f, a, j[`to${s}`]); return h.y - a.y - Math.sqrt(max(0.05, (LL * 0.978) ** 2 - (h.x - a.x) ** 2 - (h.z - a.z) ** 2)); };
+      const own = f.pitch, late = f.down && gait.moving > 0.5 && (f.at.x - h.x) * p.vel.x + (f.at.z - h.z) * p.vel.z < 0 ? Math.asin(clamp(short() / BALL, 0, 0.95)) : 0; f.peel += (late - f.peel) * k(late > f.peel ? 40 : 14); f.pitch = own + f.peel; const n = short(); if (f.down) need = max(need, n);
+    });
+    this.sag += (need - this.sag) * k(need > this.sag ? 30 : 12); base.copy(p.pos); base.y -= DROP * (1 - Math.exp(-max(0, this.sag) / DROP)); const world = (o: THREE.Vector3) => o.applyQuaternion(Y).add(base);
+
+    this.hold(p, fresh ? 0 : dt, fresh, sp);
+    for (const n of UPPER) world(j[n]); world(this.gun.position.copy(this.gunAt)); this.gun.quaternion.copy(Y).multiply(this.gunQ);
+    this.muzzle.copy(this.held.muzzle).applyQuaternion(this.gun.quaternion).add(this.gun.position); this.breech.set(0, 0.04, -0.5).applyQuaternion(this.gun.quaternion).add(this.gun.position); this.fwd.copy(look).applyQuaternion(Y);
+    for (const q of [hipQ, chestQ, backQ, headQ]) q.premultiply(Y);
+    this.worldQ.hips!.copy(hipQ).multiply(this.restQ.hips!); this.worldQ.spine!.copy(backQ).multiply(this.restQ.spine!); this.worldQ.chest!.copy(chestQ).multiply(this.restQ.chest!); this.core("head", j.neck, j.head, rest.neck, rest.head, this.fwd);
+    for (const i of [0, 1] as const) {
+      const s = i ? "R" : "L", o = LEG[i], foot = j[`an${s}`], was = a1.copy(foot); { /* a foot going past its own hip goes under it, or the knee would have to turn inside out */ const h = j[`hip${s}`], low = h.y + 0.4 - 0.76 * Math.exp(-((foot.x - h.x) ** 2 + (foot.z - h.z) ** 2) / 0.25); foot.y = min(foot.y, max(low, base.y + HIGH)); } const pole = dir.set(r[o + 3]!, r[o + 4]!, r[o + 5]!).applyQuaternion(Y); this.hinge(this.bend[i], pole, j[`hip${s}`], foot, fresh ? 9 : 15 * dt); ease(j[`hip${s}`], foot, LL, 0.03); ik(j[`hip${s}`], foot, this.len[`thigh${s}`]!, this.len[`shin${s}`]!, pole, j[`kn${s}`]); j[`to${s}`].add(foot).sub(was);
+      this.sole(gait.feet[i]!, a2, a3); this.bone(`thigh${s}`, j[`hip${s}`], j[`kn${s}`], pole); this.bone(`shin${s}`, j[`kn${s}`], foot, pole); this.bone(`foot${s}`, foot, j[`to${s}`], footUp);
     }
-
-    // a gun is shouldered when aiming and at a low ready when running; a pistol is held out in both hands, a knife low in one
-    const { grip, butt, fore, muzzle } = this.held, aimDir = L(0.0, Math.sin(p.pitch), -Math.cos(p.pitch)), bob = Math.sin(cyc * 2) * 0.05;
-    const gd = grip === "blade" ? L(0, 0.72, -0.7) : (grip === "pistol" ? L(-0.2, -0.75 + bob, -0.75) : L(-0.5, -0.42 + bob, -0.75)).normalize().lerp(aimDir, p.aim).normalize(), gunPos = shR.clone();
-    if (grip === "long") gunPos.add(L(-0.05, -0.03, 0.02)).addScaledVector(gd, butt - p.recoil * 0.05).add(L(-0.02 * p.aim, -0.02 - 0.12 * (1 - p.aim), 0));
-    else if (grip === "pistol") gunPos.add(L(-0.13, 0.03 - 0.2 * (1 - p.aim), 0)).addScaledVector(gd, 0.44 - p.recoil * 0.05);
-    else gunPos.add(L(-0.02, -0.33 + bob * 0.5, -0.3 - Math.sin(cyc) * 0.12 * run));
-    const gq = grip === "blade" ? new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.25, 0.1)) : basis(L(0, 1, 0).addScaledVector(gd, -gd.y).normalize(), gd, new THREE.Quaternion());
-    const on = (x: number, y: number, z: number) => L(x, y, z).applyQuaternion(gq).add(gunPos), reach = (this.len.upperArmL! + this.len.foreArmL!) * 0.97;
-    if (grip === "long") {
-      j.wrR.copy(on(0.03, -0.055, 0.13));
-      // the support hand goes to the handguard, or cups a drum, or gets as far along the gun as the arm lets it
-      const drum = fore.y < -0.1, x = drum ? -0.01 : -0.035, y = fore.y + (drum ? 0.015 : -0.025); let z = fore.z + (drum ? 0.02 : 0.07); j.wrL.copy(on(x, y, z)); for (let i = 0; i < 8 && j.wrL.distanceTo(shL) > reach; i++) j.wrL.copy(on(x, y, (z += 0.03)));
-    } else if (grip === "pistol") { j.wrR.copy(on(0.015, -0.045, 0.08)); j.wrL.copy(on(-0.045, -0.06, 0.07)); }
-    else { j.wrR.copy(gunPos).add(L(0.02, -0.02, 0.07)); j.wrL.copy(shL).add(L(-0.04, -0.4 - bob * 0.5, -0.2 + Math.sin(cyc) * 0.14 * run)); }
-    if (p.reach && p.rope) j.wrL.lerp(p.rope.clone().sub(p.pos).applyQuaternion(inv).sub(shL).setLength(reach).add(shL), p.reach);
-    ik(shR, j.wrR, this.len.upperArmR!, this.len.foreArmR!, L(0.65, -1, 0.35), j.elR); ik(shL, j.wrL, this.len.upperArmL!, this.len.foreArmL!, L(-0.5, -1, 0.1), j.elL);
-    j.pelvis.copy(pel); j.chest.copy(ch); j.neck.copy(nk); j.head.copy(hd); j.shL.copy(shL); j.shR.copy(shR);
-    if (p.tilt) Y.multiply(new THREE.Quaternion().setFromAxisAngle(L(0, 0, 1), p.tilt));
-    for (const n of JOINTS) world(j[n]);
-    this.fwd.copy(look).applyQuaternion(Y);
-    const hipF = V().set(0, 0, -1).applyQuaternion(Y), chF = V().set(0, 0, -1).applyQuaternion(cq).applyQuaternion(Y);
-    this.apply(hipF, chF, this.fwd);
-    this.gun.position.copy(world(gunPos)); this.gun.quaternion.copy(Y).multiply(gq);
-    this.muzzle.copy(muzzle).applyQuaternion(this.gun.quaternion).add(this.gun.position); this.breech.set(0, 0.04, -0.5).applyQuaternion(this.gun.quaternion).add(this.gun.position);
+    this.arms(); this.put();
+  }
+  /** Turns a knee round to where it should point no quicker than a leg can roll, whichever way the pose comes at it. `was` is kept as the body sees it. */
+  private hinge(was: THREE.Vector3, pole: THREE.Vector3, hip: THREE.Vector3, foot: THREE.Vector3, most: number) {
+    const leg = a2.subVectors(foot, hip).normalize(), want = pole.addScaledVector(leg, -pole.dot(leg)), old = a3.copy(was).applyQuaternion(Y); old.addScaledVector(leg, -old.dot(leg));
+    if (want.lengthSq() < 1e-4) want.copy(old); want.normalize(); if (old.lengthSq() > 1e-4) { old.normalize(); const by = Math.atan2(leg.dot(t1.crossVectors(old, want)), old.dot(want)); if (Math.abs(by) > most) want.copy(old).applyAxisAngle(leg, Math.sign(by) * most); }
+    was.copy(want).applyQuaternion(q2.copy(Y).invert());
+  }
+  /** The ankle and the toes of a foot, from where it belongs on the ground and how it's tipped. It rolls over the ball going up and over the heel coming down. */
+  private sole(f: Foot, ankle: THREE.Vector3, toe: THREE.Vector3) {
+    const s = sin(f.pitch), c = cos(f.pitch), x = -sin(f.yaw), z = -cos(f.yaw); ahead.set(x * c, -s, z * c); footUp.set(x * s, c, z * s); const pivot = (BALL + HEEL) * smooth(-0.12, 0.12, f.pitch) - HEEL;
+    ankle.set(f.at.x + x * pivot, f.at.y, f.at.z + z * pivot).addScaledVector(ahead, -pivot).addScaledVector(footUp, HIGH); toe.copy(ankle).addScaledVector(ahead, 0.17).addScaledVector(footUp, -0.07);
   }
 
-  /** Turns joint positions into bone rotations. */
-  private apply(hipF: THREE.Vector3, chF: THREE.Vector3, headF: THREE.Vector3) {
-    const { j, rest, restQ, worldQ, bones } = this;
-    const restF = t2.set(0, 0, -1).clone(), core = (bone: string, a: THREE.Vector3, b: THREE.Vector3, ra: THREE.Vector3, rb: THREE.Vector3, f: THREE.Vector3) => {
-      const to = basis(V().subVectors(b, a), f, new THREE.Quaternion()), from = basis(V().subVectors(rb, ra), restF, new THREE.Quaternion());
-      worldQ[bone]!.copy(to.multiply(from.invert())).multiply(restQ[bone]!);
-    };
-    core("hips", j.pelvis, j.chest, rest.pelvis, rest.chest, hipF);
-    core("chest", j.chest, j.neck, rest.chest, rest.neck, chF);
-    worldQ.spine!.copy(worldQ.hips!).multiply(q1.copy(restQ.hips!).invert()).slerp(worldQ.chest!.clone().multiply(q1.copy(restQ.chest!).invert()), 0.5).multiply(restQ.spine!);
-    core("head", j.neck, j.head, rest.neck, rest.head, headF);
-    for (const [b, a, c, par] of LIMBS) {
-      const delta = q1.copy(worldQ[par]!).multiply(q2.copy(restQ[par]!).invert()).clone();
-      const from = this.restDir[b]!.clone().applyQuaternion(delta), to = V().subVectors(j[c], j[a]).normalize();
-      worldQ[b]!.setFromUnitVectors(from, to).multiply(delta).multiply(restQ[b]!);
-    }
-    for (const s of ["L", "R"]) worldQ[`hand${s}`]!.copy(worldQ[`foreArm${s}`]!).multiply(q1.copy(restQ[`foreArm${s}`]!).invert()).multiply(restQ[`hand${s}`]!);
-    bones.hips!.position.copy(j.pelvis).applyMatrix4(this.hipsParentInv);
-    for (const n of BONE_ORDER) {
-      const b = bones[n]!, p = b.parent as THREE.Object3D, pq = worldQ[p.name] ?? p.getWorldQuaternion(new THREE.Quaternion());
-      b.quaternion.copy(q1.copy(pq).invert().multiply(worldQ[n]!));
-    }
+  /** Where the gun is, and the hands on it: at the shoulder to aim, low when there's nobody about, across the chest at a run. A pistol or a knife leaves the arms free to swing. */
+  private hold(p: PoseInput, dt: number, fresh: boolean, sp: number) {
+    const { j, len, busy, held: { grip, butt, fore } } = this, aim = p.aim * (1 - busy.move), { air, slide, dive } = this.gait.in, r = this.gait.row, rush = max(smooth(3, 5.4, sp), min(1, air + slide)) * (1 - aim), arm = (len.upperArmL! + len.foreArmL!) * 0.985, { shL, shR, wrL, wrR } = j;
+    const aimed = to.set(0, sin(p.pitch), -cos(p.pitch)); if (p.recoil) aimed.y += p.recoil * 0.035;
+    if (grip === "blade") dir.set(0, 0.72, -0.7); else { dir.set(grip === "pistol" ? -0.2 : -0.5, grip === "pistol" ? -0.75 : -0.42, -0.75).normalize(); if (rush) { a1.set(-0.62, 0.52, -0.6).lerp(a2.set(-0.3, 0.3, -0.9), slide).lerp(a2.set(-0.12, 1, -0.2), dive).normalize().applyQuaternion(chestQ); if (grip === "pistol") a1.set(-0.12, -0.25, -0.96).applyQuaternion(chestQ); dir.lerp(a1, rush).normalize(); } dir.lerp(aimed, aim).normalize(); } if (busy.move && grip !== "blade") dir.lerp(a1.copy(busy.dir).applyQuaternion(chestQ), busy.move).normalize();
+    if (grip === "long") { at.copy(shR); a1.set(-0.05 - 0.02 * aim, -0.05 - 0.12 * (1 - aim), 0.02).addScaledVector(dir, butt - p.recoil * 0.05); if (rush) a1.lerp(a2.set(-0.09, -0.25, -0.23 + (r[ARM[1] + 2]! - r[ARM[0] + 2]!) * 0.13).lerp(a3.set(-0.02, -0.26, -0.26), slide).lerp(a3.set(-0.1, 0.22, -0.28), dive).applyQuaternion(chestQ), rush); at.add(a1); }
+    else if (grip === "pistol") at.copy(shR).add(a1.set(-0.13, 0.03 - 0.2 * (1 - aim), 0)).addScaledVector(dir, 0.44 - p.recoil * 0.05); else at.copy(shR).add(a1.set(-0.02, -0.33, -0.3));
+    if (busy.move) { at.lerp(a1.copy(busy.at).applyQuaternion(chestQ).add(shR), busy.move); /* a gun stood on its butt stands on the ground */ if (dir.y > 0.8) at.y = max(at.y, butt + 0.03); }
+    if (grip === "blade") { aimQ.setFromEuler(BLADE); if (busy.move) aimQ.slerp(basis(a1.set(0, 1, 0), a2.copy(busy.dir).applyQuaternion(chestQ), restQ1).premultiply(q2.setFromAxisAngle(a3.set(0, 0, -1), busy.roll)), busy.move); } else basis(a1.set(0, 1, dir.y > 0.8 ? 1 : 0).addScaledVector(dir, -a1.dot(dir)).normalize(), dir, aimQ);
+    if (busy.roll && grip !== "blade") aimQ.multiply(q2.setFromAxisAngle(a3.set(0, 0, -1), busy.roll));
+    // free arms swing the way they were recorded
+    const loose = grip === "long" ? 0 : grip === "blade" ? max(this.gait.moving, rush) * (1 - aim) * (1 - busy.move) : rush * (1 - busy.move), swing = (i: 0 | 1, out: THREE.Vector3) => out.set(r[ARM[i]]!, r[ARM[i] + 1]!, r[ARM[i] + 2]!).applyQuaternion(chestQ).add(i ? shR : shL);
+    if (loose) { swing(1, a1); a2.copy(grip === "blade" ? KNIFE : PISTOL).applyQuaternion(aimQ); at.lerp(a1.sub(a2), loose); }
+    // it's heavy, so it follows the body a moment late. Not when it's aimed
+    const hasty = p.act === "swing" || p.act === "lunge" ? 3 : 1, late = 1 - aim * aim, q = fresh ? 1 : 1 - Math.exp(-dt * 24 * hasty); this.gunAt.lerp(at, max(q, 1 - late)); this.gunQ.slerp(aimQ, max(fresh ? 1 : 1 - Math.exp(-dt * 17 * hasty), 1 - late));
+    const spot = (x: number, y: number, z: number, out: THREE.Vector3) => out.set(x, y, z).applyQuaternion(this.gunQ).add(this.gunAt);
+    // a hand can't let go of what it holds, so past the end of the arm the gun comes back with it
+    const held = (wr: THREE.Vector3) => { const L = a1.subVectors(wr, shR).length(); if (L > arm) { a1.multiplyScalar(arm / L - 1); wr.add(a1); this.gunAt.add(a1); } };
+    if (grip === "long") {
+      spot(0.03, -0.055, 0.13, wrR); held(wrR); const drum = fore.y < -0.1, x = drum ? -0.01 : -0.035, y = fore.y + (drum ? 0.015 : -0.025), z = fore.z + (drum ? 0.02 : 0.07);
+      // the support hand goes to the handguard, or cups a drum, or gets as far along the gun as the arm lets it
+      const off = spot(x, y, z, wrL).sub(shL), way = a1.set(0, 0, 1).applyQuaternion(this.gunQ), near = -off.dot(way), back = near - Math.sqrt(max(0, near * near - off.lengthSq() + arm * arm)); wrL.add(shL).addScaledVector(way, clamp((back + Math.hypot(back, 0.02)) / 2, 0, 0.32));
+    } else { wrR.copy(grip === "blade" ? KNIFE : PISTOL).applyQuaternion(this.gunQ).add(this.gunAt); held(wrR); if (grip === "pistol") spot(-0.045, -0.06, 0.07, wrL); else wrL.copy(shL).add(a1.set(-0.04, -0.4, -0.2)); if (loose) wrL.lerp(swing(0, a1), loose); }
+    const put = (h: Hand, wr: THREE.Vector3, sh: THREE.Vector3) => { if (h.off) wr.lerp(spot(h.gun.x, h.gun.y, h.gun.z, a1).lerp(a2.copy(h.body).applyQuaternion(chestQ).add(sh), h.away), h.off); }; put(busy.right, wrR, shR); put(busy.left, wrL, shL);
+    const brace = slide * (1 - aim) * (1 - busy.left.off); if (brace) wrL.lerp(a1.set(-0.44, 0.09, 0.42), brace);
+    if (p.reach && p.rope) wrL.lerp(a1.copy(p.rope).sub(p.pos).applyQuaternion(q2.copy(Y).invert()).sub(shL).clampLength(0, arm).add(shL), p.reach);
+    const pole = (i: 0 | 1, x: number, y: number, z: number, w: number) => dir.set(x, y, z).lerp(a1.set(r[ARM[i] + 3]!, r[ARM[i] + 4]!, r[ARM[i] + 5]!).applyQuaternion(chestQ), w);
+    ik(shR, wrR, len.upperArmR!, len.foreArmR!, pole(1, 0.65, -1, 0.35, loose), j.elR); ik(shL, wrL, len.upperArmL!, len.foreArmL!, pole(0, -0.5 - brace, -1 + brace, 0.1 + brace * 0.6, loose), j.elL);
+  }
+
+  /** Turns a part of the back so it runs from `a` to `b` and faces `f`. */
+  private core(bone: string, a: THREE.Vector3, b: THREE.Vector3, ra: THREE.Vector3, rb: THREE.Vector3, f: THREE.Vector3) { basis(a1.subVectors(b, a), f, this.worldQ[bone]!).multiply(basis(a1.subVectors(rb, ra), AHEAD, restQ1).invert()).multiply(this.restQ[bone]!); }
+  /** Turns a leg bone to run from `a` to `b` with its front to `f`. */
+  private bone(b: string, a: THREE.Vector3, c: THREE.Vector3, f: THREE.Vector3) { basis(a1.subVectors(c, a), f, this.worldQ[b]!).multiply(this.fix[b]!); }
+  /** A limb turned the least it can be from where its parent left it. */
+  private limb([b, a, c, par]: (typeof LIMBS)[number]) { const { j, restQ, worldQ } = this, delta = q1.copy(worldQ[par]!).multiply(q2.copy(restQ[par]!).invert()); a1.copy(this.restDir[b]!).applyQuaternion(delta); worldQ[b]!.setFromUnitVectors(a1, a2.subVectors(j[c], j[a]).normalize()).multiply(delta).multiply(restQ[b]!); }
+  private arms() { for (let i = 0; i < 4; i++) this.limb(LIMBS[i]!); for (const [h, f] of HANDS) this.worldQ[h]!.copy(this.worldQ[f]!).multiply(q1.copy(this.restQ[f]!).invert()).multiply(this.restQ[h]!); }
+  /** Hands the bones over to be drawn. */
+  private put() {
+    const { bones, worldQ } = this; bones.hips!.position.copy(this.j.pelvis).applyMatrix4(this.hipsParentInv);
+    for (const n of BONE_ORDER) { const b = bones[n]!, p = b.parent as THREE.Object3D; b.quaternion.copy(q1.copy(worldQ[p.name] ?? p.getWorldQuaternion(q2)).invert().multiply(worldQ[n]!)); }
   }
 
   startRagdoll(vel: THREE.Vector3, hit: THREE.Vector3, impulse: THREE.Vector3) { this.rag = new Ragdoll(this.j, vel, hit, impulse); }
@@ -208,9 +219,19 @@ export class Rig {
     const spine = V().subVectors(j.neck, j.pelvis).normalize();
     const chF = V().crossVectors(spine, r).normalize(), hipF = V().crossVectors(spine, hr).normalize();
     if (chF.lengthSq() < 0.1) chF.set(0, 0, -1); if (hipF.lengthSq() < 0.1) hipF.copy(chF);
-    this.apply(hipF, chF, chF);
+    const { rest, worldQ, restQ } = this;
+    this.core("hips", j.pelvis, j.chest, rest.pelvis, rest.chest, hipF); this.core("chest", j.chest, j.neck, rest.chest, rest.neck, chF); this.core("head", j.neck, j.head, rest.neck, rest.head, chF);
+    worldQ.spine!.copy(worldQ.hips!).multiply(q1.copy(restQ.hips!).invert()).slerp(q2.copy(worldQ.chest!).multiply(restQ1.copy(restQ.chest!).invert()), 0.5).multiply(restQ.spine!);
+    for (let i = 4; i < LIMBS.length; i++) this.limb(LIMBS[i]!); this.arms(); this.put();
   }
 }
+const UPPER = ["pelvis", "chest", "neck", "head", "shL", "elL", "wrL", "shR", "elR", "wrR", "hipL", "hipR"] as const, HANDS = [["handL", "foreArmL"], ["handR", "foreArmR"]] as const, AHEAD = new THREE.Vector3(0, 0, -1), clamp = THREE.MathUtils.clamp;
+/** The most a long reach pulls the body down, so that a head stays where it's being aimed at. */
+const DROP = 0.05;
+/** Metres from the ankle: down to the ground, on to the ball of the foot and back to the heel. */
+const HIGH = 0.1, BALL = 0.13, HEEL = 0.065;
+/** Where the right wrist is on a pistol, and on a knife and how that's held. */
+const PISTOL = new THREE.Vector3(0.015, -0.045, 0.08), KNIFE = new THREE.Vector3(0.02, -0.02, 0.07), BLADE = new THREE.Euler(-0.7, 0.25, 0.1);
 const BONE_ORDER = ["hips", "spine", "chest", "head", "upperArmL", "foreArmL", "handL", "upperArmR", "foreArmR", "handR", "thighL", "shinL", "footL", "thighR", "shinR", "footR"];
 
 /** Point-mass ragdoll. The points are the rig's own joints, so there is nothing to translate between living and dead. */
