@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { GUNS, PISTOL, RIFLES, SIDEARMS, STOCK, drawTime, loadSettings, type Settings } from "../src/game/config";
-import { compare, outfit, picked, takeFirst, takeSecond } from "../src/game/outfit";
+import { PISTOL, RIFLES, SIDEARMS, STOCK, drawTime, loadSettings, type Settings } from "../src/game/config";
+import { compare, outfit, takeFirst, takeSecond } from "../src/game/outfit";
 
 const fresh = (over: Partial<Settings> = {}): Settings => { const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => null } as unknown as Storage; try { return { ...loadSettings(), ...over }; } finally { globalThis.localStorage = was; } };
 globalThis.localStorage ??= { getItem: () => null, setItem() {} } as unknown as Storage;
@@ -28,18 +28,13 @@ test("taking parts off and putting them back isn't a change", () => {
 });
 
 const carry = (s: Settings) => outfit(s).guns.map((c) => c.gun.id);
-test("you start with the P38 in slot 2, and can put anything there but the gun in slot 1", () => {
-  const s = fresh(); expect(carry(s)).toEqual(["intervention", "pistol"]); for (const r of GUNS) if (r.id !== "intervention") { takeSecond(s, r.id); expect(carry(s)).toEqual(["intervention", r.id]); takeSecond(s, "intervention"); expect(carry(s)).toEqual(["intervention", r.id]); }
-});
-test("picking the gun in slot 2 for slot 1 swaps them", () => { const s = fresh(); takeFirst(s, at("m16")); takeSecond(s, "awp"); takeFirst(s, at("awp")); expect(carry(s)).toEqual(["awp", "m16"]); takeFirst(s, at("m16")); expect(carry(s)).toEqual(["m16", "awp"]); takeFirst(s, at("scout")); expect(carry(s)).toEqual(["scout", "awp"]); });
-test("no string of picks ever puts one gun in both slots", () => { const s = fresh(); for (let i = 0, n = 7; i < 2000; i++) { n = (n * 16807) % 2147483647; if (n % 2) takeFirst(s, n % RIFLES.length); else takeSecond(s, GUNS[n % GUNS.length]!.id); const [a, b] = carry(s); expect(a).not.toBe(b); expect(picked(s).rifle).toBe(a!); } });
-test("a gun is set up the same in either slot", () => {
-  const s = fresh(), l = s.loadouts[at("m16")]!; l.parts = { optic: "acog", muzzle: "suppressor" }; s.tunes.m16 = { ...STOCK, cycle: 2 }; s.paints.m16 = 0xffffff; takeSecond(s, "m16"); const second = outfit(s).guns[1]; takeFirst(s, at("m16")); expect(outfit(s).guns[0]).toEqual(second); expect(second.gun.suppressed).toBe(true);
-  for (const over of [{ mode: "duel" }, { mode: "live", room: "open" }] as const) { takeSecond(Object.assign(s, over), "m16"); takeFirst(s, at("awp")); takeSecond(s, "m16"); const { gun, parts } = outfit(s).guns[1]; expect(gun.cycle).toBe(RIFLES[at("m16")]!.cycle); expect(parts).toEqual({ optic: "acog", muzzle: "suppressor" }); }
+test("you start with the P38 in slot 2, and only a sidearm can go there", () => {
+  const s = fresh(); expect(carry(s)).toEqual(["intervention", "pistol"]); for (const r of SIDEARMS) { takeSecond(s, r.id); for (const q of RIFLES) { takeSecond(s, q.id); expect(carry(s)).toEqual(["intervention", r.id]); } }
+  takeFirst(s, at("m16")); expect(carry(s)).toEqual(["m16", SIDEARMS.at(-1)!.id]);
 });
 test("a waiting second gun is named, and one that isn't new keeps quiet", () => {
-  const s = fresh({ pick: at("awp") }), now = outfit(s), say = () => compare(now, outfit(s)); takeSecond(s, "m16"); expect(say()).toEqual({ changed: true, name: "AWP and M16" }); takeFirst(s, at("m16")); expect(say().name).toBe("M16 and AWP"); takeSecond(s, "pistol"); expect(say().name).toBe("M16");
-  takeFirst(s, at("awp")); expect(say().changed).toBe(false); takeSecond(s, "m16"); const both = outfit(s); s.loadouts[at("m16")]!.parts.optic = "acog"; expect(compare(both, outfit(s)).name).toBe("AWP and M16 with your changes");
+  const s = fresh({ pick: at("awp") }), now = outfit(s), say = () => compare(now, outfit(s)); takeSecond(s, "r870"); expect(say()).toEqual({ changed: true, name: "AWP and Remington 870" }); takeFirst(s, at("m16")); expect(say().name).toBe("M16 and Remington 870"); takeSecond(s, "pistol"); expect(say().name).toBe("M16");
+  takeFirst(s, at("awp")); expect(say().changed).toBe(false);
 });
 test("a pistol is the quickest gun to draw, the heaviest the slowest, and none is sluggish", () => {
   const [p38, deagle, shotgun] = SIDEARMS as [typeof PISTOL, typeof PISTOL, typeof PISTOL], of = (id: string) => drawTime(RIFLES[at(id)]!); expect(drawTime(p38)).toBe(0.3); expect(drawTime(deagle)).toBe(0.3); for (const r of [shotgun, ...RIFLES]) { expect(drawTime(r)).toBeGreaterThan(0.35); expect(drawTime(r)).toBeLessThanOrEqual(0.6); }

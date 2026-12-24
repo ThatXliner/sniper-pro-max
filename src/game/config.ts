@@ -74,13 +74,13 @@ export const RIFLES: Rifle[] = [
   { id: "sharps", name: "Sharps 1874", model: "sharps", blurb: "One big, slow bullet that hits harder the farther it flies. Aim high, and stay out of doorways.", action: "single", cycle: 0.3, mag: 1, reload: 1.4, ads: 0.28, zoom: [3, 6], move: 0.95, velocity: 180, drop: 35, power: 3.4, kick: 1.55, damage: { head: 300, torso: 150, limb: 85 }, hipSpread: 2.8, scope: "ladder", sound: { shot: "shot_sharps", pitch: 1, low: 1.35 }, paint: 0x744525, falloff: [15, 60, 1, 0.28] },
 ];
 export const PISTOL: Rifle = { id: "pistol", name: "Walther P38", model: "service_pistol", blurb: "Nine rounds as fast as you can click. Two to the body.", action: "semi", handgun: true, cycle: 0.13, mag: 9, reload: 1.25, ads: 0.1, zoom: [1.25, 1.25], move: 1.1, velocity: 400, drop: 45, power: 0.6, kick: 0.4, damage: { head: 130, torso: 52, limb: 34 }, hipSpread: 1.0, scope: "none", sound: { shot: "shot_pistol", pitch: 1, low: 0.3 }, paint: 0x333333 };
-/** Guns that only go in slot 2. The first is what you get if you never choose. */
+/** The guns for slot 2, and only there. The first is what you get if you never choose. */
 export const SIDEARMS: Rifle[] = [
   PISTOL,
   { id: "deagle", name: "Desert Eagle", model: "deagle", blurb: "Seven big .50 rounds. One to the head or two anywhere else. Kicks hard, so take your time.", action: "semi", handgun: true, cycle: 0.34, mag: 7, reload: 1.5, ads: 0.14, zoom: [1.35, 1.35], move: 1.06, velocity: 470, drop: 45, power: 1.4, kick: 1.7, damage: { head: 180, torso: 72, limb: 50 }, hipSpread: 1.6, scope: "none", sound: { shot: "shot_magnum", pitch: 1, low: 0.9 }, paint: 0x9a9da2 },
   { id: "r870", name: "Remington 870", model: "r870", blurb: "Pump-action 12 gauge. One good shot kills up to 12 m, then it takes two or more. No use past 30 m.", action: "pump", pellets: { count: 9, cone: 0.95 }, cycle: 0.8, mag: 6, reload: 1.6, ads: 0.17, zoom: [1.25, 1.25], move: 1.04, velocity: 400, drop: 45, power: 0.3, kick: 1.5, damage: { head: 36, torso: 16, limb: 12 }, hipSpread: 1.4, scope: "none", sound: { shot: "shot_pump", pitch: 1, low: 1 }, paint: 0x7a4526, falloff: [9, 24, 0.12] },
 ];
-/** Everything slot 2 can hold, the ones made for it first. */
+/** Every gun in the game. */
 export const GUNS: Rifle[] = [...SIDEARMS, ...RIFLES];
 /** Seconds to bring a gun up. The slower one makes you walk, the longer it takes, and a pistol is always the quickest way out of an empty rifle. */
 export const drawTime = (r: Rifle) => (r.handgun ? 0.3 : Math.min(0.6, Math.max(0.36, 0.4 + (1.08 - r.move) * 1.1)));
@@ -187,7 +187,7 @@ export const plain = (rifle: string): Loadout => ({ rifle, parts: {}, knife: "ka
 export const rifleOf = (l: Loadout) => GUNS.find((r) => r.id === l.rifle) ?? RIFLES[0]!;
 
 export interface Settings {
-  /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the gun in slot 2, whichever rifle is in slot 1. Never the same one */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean;
+  /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the sidearm in slot 2, whichever rifle is in slot 1 */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean;
   tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; map: string; /** what other people call you */ name: string; /** a live game anyone can join, or one with a link */ room: "open" | "friends"; code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; volume: number; music: number; quality: "high" | "medium" | "low";
   /** only the actions this player changed */ keys: Partial<Keys>;
@@ -213,7 +213,7 @@ function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown }): Set
   // a loadout's gun could once be swapped, leaving two of one gun and none of another; the one in use wins, then the one with the most done to it
   const held = s.loadouts[s.pick], rank = (l: Loadout) => (l === held ? 99 : fuss(l));
   s.pick = Math.max(0, RIFLES.findIndex((r) => r.id === (held?.rifle ?? now(rifle ?? "")))); s.loadouts = RIFLES.map((r) => s.loadouts.filter((l) => l.rifle === r.id).sort((a, b) => rank(b) - rank(a))[0] ?? plain(r.id));
-  if (s.second === RIFLES[s.pick]!.id || !GUNS.some((r) => r.id === s.second)) s.second = PISTOL.id;
+  if (!SIDEARMS.some((r) => r.id === s.second)) s.second = PISTOL.id;
   return { ...s, tunes: Object.fromEntries(Object.entries(s.tunes).map(([id, t]) => [now(id), t])) };
 }
 export function loadSettings(): Settings {

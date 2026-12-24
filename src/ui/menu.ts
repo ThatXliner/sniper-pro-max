@@ -2,10 +2,10 @@ import { at as file } from "../engine/files";
 import { SLOTS, slotFor } from "../engine/own";
 import { ACTIONS, bind, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
-import { DIFFICULTY, LEVELS, online, rifleOf, SENS, TURN, saveSettings, type Settings } from "../game/config";
+import { DIFFICULTY, LEVELS, online, SENS, TURN, saveSettings, weaponOf, type Settings } from "../game/config";
 import type { Account } from "../net/account";
 import type { Game, Phase, Result } from "../game/game";
-import { setupOf, takeFirst } from "../game/outfit";
+import { takeFirst } from "../game/outfit";
 import type { Bench } from "../game/viewmodel";
 import { freshCode, readInvite, roomCode } from "../net/invite";
 import { RULES } from "../net/protocol";
@@ -115,7 +115,7 @@ export class Menu {
     d.append(h("h2", "", r.name), h("p", "tally-of", tally(this.account.totals, r.name)), paused ? glance(r) : h("p", "", r.blurb), gear(l, bench), this.other(() => bench("second")), button("edit", "Edit loadout", () => bench())); return d;
   }
   /** The gun in slot 2, in one line. */
-  private other(go: () => void) { const r = rifleOf(setupOf(this.s, this.s.second)), b = button("other", `<img src="${file(`/ui/${r.id}.webp`)}" alt="" draggable="false"/><span>Second gun</span><b>${r.name}</b>`, go); b.ariaLabel = `Second gun: ${r.name}. Change`; return b; }
+  private other(go: () => void) { const r = weaponOf(this.s.second)!, b = button("other", `<img src="${file(`/ui/${r.id}.webp`)}" alt="" draggable="false"/><span>Second gun</span><b>${r.name}</b>`, go); b.ariaLabel = `Second gun: ${r.name}. Change`; return b; }
   /** What a paused match says first: whether you'll come back with something else. */
   private halt() {
     const d = h("section", "halt", "<h1>Paused</h1>"), { changed, name } = this.game.next, live = !!this.game.live; if (!changed) return d;
