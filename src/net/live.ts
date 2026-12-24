@@ -24,6 +24,7 @@ export interface Stage {
   /** the server says you were hit and what's left of you */ hurt(from: Bot, m: Extract<Down, { t: "hurt" }>): void;
   /** the feed: ids already turned into names, sides as you see them */ kill(k: { name: string; team: Team; you: boolean }, v: { name: string; team: Team; you: boolean }, gun: string, head: boolean): void;
   nade(key: string, m: Extract<Down, { t: "nade" }>, by: Bot | undefined): void; burst(key: string, m: Extract<Down, { t: "burst" }>, foe: boolean, by: Bot | undefined): void; smoke(at: THREE.Vector3, age: number): void;
+  /** something somebody threw has landed, your own too: that one only says who sparkles */ splat(by: Bot | null, m: Extract<Down, { t: "splat" }>): void;
   away(): void; over(): void; round0(): void; /** a look at everyone, because it's been quiet */ ping(): void; lost(why: string): void;
 }
 
@@ -76,6 +77,7 @@ export class Live implements Cast {
       s.kill(name(k, m.k), name(v, m.v), m.gun, m.head);
     }
     else if (m.t === "nade") s.nade(`${m.id}:${m.n}`, m, by(m.id)); else if (m.t === "burst") s.burst(`${m.id}:${m.n}`, m, by(m.id)?.team !== 0, by(m.id));
+    else if (m.t === "splat") { const b = by(m.id); if (b || m.id === this.id) s.splat(b ?? null, m); }
     else if (m.t === "away") s.away(); else if (m.t === "over") { this.score = m.score; s.over(); } else if (m.t === "round") s.round0(); else if (m.t === "ping") s.ping(); else if (m.t === "idle") { this.closed = true; this.ws.close(); s.lost("You were away for a while, so your seat went to a bot."); }
   }
 
@@ -101,6 +103,7 @@ export class Live implements Cast {
   }
   scare(at: THREE.Vector3) { this.send({ t: "land", p: flat(at) }); }
   blind() { /* the server blinds its own bots when it hears the bang */ }
+  stagger() { /* and shoves them about */ }
   heard() { /* the server hears it too, from the shot itself */ }
   hold(held: Held) { this.send({ t: "hold", held }); }
   dropDecoy(_: Person, p: THREE.Vector3) { this.send({ t: "decoy", p: flat(p) }); }
@@ -110,6 +113,7 @@ export class Live implements Cast {
   spawn(p: THREE.Vector3) { this.send({ t: "spawn", p: flat(p) }); }
   leaveField() { this.send({ t: "away" }); }
   shot(o: THREE.Vector3, d: THREE.Vector3, r: { id: string; velocity: number; drop: number; suppressed?: boolean }) { this.send({ t: "shot", o: flat(o), d: unit(d), speed: r.velocity, w: r.id, drop: r.drop, quiet: !!r.suppressed }); }
+  splat(w: string, p: THREE.Vector3, n: THREE.Vector3, on: number) { this.send({ t: "splat", w, p: flat(p), n: unit(n), on }); }
   ouch(h: Hit, dead: boolean) { this.send({ t: "ouch", from: h.from.id, damage: r2(h.damage), gun: h.weapon, head: h.zone === "head", dead }); }
   nade(n: number, kind: Extract<Up, { t: "nade" }>["kind"], p: THREE.Vector3, v: THREE.Vector3) { this.send({ t: "nade", n, kind, p: flat(p), v: flat(v) }); }
   burst(n: number, kind: Extract<Up, { t: "burst" }>["kind"], p: THREE.Vector3, cooked: number) { this.send({ t: "burst", n, kind, p: flat(p), cooked: r2(cooked) }); }

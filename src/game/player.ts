@@ -299,6 +299,8 @@ export class Player {
 
   /** Straight up, keeping your speed. Gravity goes easy until you land. */
   lift() { this.vel.y = LIFT; this.crouched = this.slideNext = false; this.coyote = this.buffered = 0; this.jumps = 1; this.move = { at: "air", since: 0, dived: false, flung: true }; }
+  /** Something heavy landed next to you. It takes you off your feet, or the floor would stop you at once. */
+  knock(push: THREE.Vector3, up: number) { this.vel.add(push); if (!this.grounded) return; this.vel.y = up; this.move = { at: "air", since: 0.05, dived: false }; }
   hook(to: THREE.Vector3) { this.move = { at: "hook", since: 0, to, len: 0 }; this.vel.y = Math.max(this.vel.y, 3); this.onEvent("hook", 1); }
   releaseHook(boost: boolean) { if (this.move.at !== "hook") return; if (boost) this.vel.y = Math.max(this.vel.y, 0) + 5; this.buffered = 0; this.jumps = 1; this.move = { at: "air", since: 0.2, dived: false, flung: true }; this.onEvent("unhook", 1); }
 

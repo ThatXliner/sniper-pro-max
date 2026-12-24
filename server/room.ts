@@ -1,19 +1,22 @@
 import * as THREE from "three";
 import type { Collision } from "../src/engine/world";
 import type { Hit, Person } from "../src/game/actor";
-import { Squad, type Bot } from "../src/game/bots";
+import { Bot, Squad } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, NADES, RIFLES, type Difficulty, type Held } from "../src/game/config";
+import { DIFFICULTY, NADES, RIFLES, weaponOf, type Difficulty, type Held } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import type { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
 import { Smoke } from "../src/game/smoke";
+import { blinds, caught, SHOVE, thrower } from "../src/game/throws";
 import { AGAIN, BREAK, EVERY, IDLE, MOST, QUIET, RULES, r2, r3, settled, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "../src/net/protocol";
 import type { MapDef } from "../src/world/kit";
 
 /** A map as the server needs it. Shared by every room that plays on it. */
 export interface Ground { def: MapDef; collision: Collision; nav: Nav; soldier: THREE.Object3D }
 const vec = (v: V) => new THREE.Vector3(...v), flat = (v: THREE.Vector3): V => [r2(v.x), r2(v.y), r2(v.z)], unit = (v: THREE.Vector3): V => [r3(v.x), r3(v.y), r3(v.z)];
+/** Metres a splat may be from where its shot could have got to, for a slow line. */
+const STRAY = 6;
 /** Seconds without a word before someone counts as away. */
 const SILENT = 3;
 
@@ -23,7 +26,7 @@ class Bones extends Rig { constructor(src: THREE.Object3D) { super(src); } overr
 /** A person in a room. Where they are is their word; whether they live is the room's. */
 export class Guest implements Person {
   readonly human = true; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; life = 0; notice = 0; decoy: Person["decoy"] = null;
-  pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; diedAt = -9; /** when they were last told to come back */ told = -9; held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint };
+  pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; diedAt = -9; /** when they were last told to come back */ told = -9; /** what they've thrown that hasn't landed yet */ thrown: { w: string; at: number; o: THREE.Vector3 }[] = []; held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint };
   constructor(readonly id: number, readonly name: string, readonly team: Team, readonly send: (m: Down) => void) {}
   eye(o: THREE.Vector3) { return o.set(this.pos.x, this.pos.y + this.tall - 0.16, this.pos.z); }
   head(o: THREE.Vector3) { return this.eye(o); }
@@ -88,7 +91,8 @@ export class Room {
     if (m.t === "me") { if (!g.alive) { if (!this.rest && this.now - Math.max(g.diedAt, g.told) > 1) this.recall(g); return; } g.pos.set(...m.p); g.vel.set(...m.v).clampLength(0, 60); g.yaw = m.yaw; g.pitch = m.pitch; g.tall = THREE.MathUtils.clamp(m.tall, 0.8, 1.8); g.aim = THREE.MathUtils.clamp(m.aim, 0, 1); g.air = m.air; g.notice = THREE.MathUtils.clamp(m.notice, -0.5, 1); }
     else if (m.t === "spawn") { if (this.rest || (!g.alive && this.now - g.diedAt < 0.4)) return; g.pos.set(...m.p); g.vel.set(0, 0, 0); g.hp = 100; g.alive = true; g.life++; g.decoy = null; }
     else if (m.t === "away") this.away(g);
-    else if (m.t === "shot") { this.quiet = 0; this.tell({ t: "shot", id: g.id, o: m.o, d: m.d, speed: m.speed, w: m.w, drop: m.drop, quiet: m.quiet }, g); this.squad.heard(g, vec(m.o), vec(m.d).normalize(), m.quiet); }
+    else if (m.t === "shot") { this.quiet = 0; if (weaponOf(m.w)?.throws) { g.thrown.push({ w: m.w, at: this.now, o: vec(m.o) }); if (g.thrown.length > 60) g.thrown.shift(); } this.tell({ t: "shot", id: g.id, o: m.o, d: m.d, speed: m.speed, w: m.w, drop: m.drop, quiet: m.quiet }, g); this.squad.heard(g, vec(m.o), vec(m.d).normalize(), m.quiet); }
+    else if (m.t === "splat") this.splat(g, m);
     else if (m.t === "hold") { if (JSON.stringify(m.held) === JSON.stringify(g.held)) return; g.held = m.held; this.tell({ t: "hold", id: g.id, held: g.held }, g); }
     else if (m.t === "hit") this.hit(g, m);
     else if (m.t === "ouch") {
@@ -105,6 +109,14 @@ export class Room {
     }
     else if (m.t === "decoy") this.squad.dropDecoy(g, vec(m.p));
   }
+  /** Something thrown has landed. Each shot lands once, and no farther off than it could have flown. Who it catches is worked out here, from where everyone is. */
+  private splat(g: Guest, m: Extract<Up, { t: "splat" }>) {
+    const r = weaponOf(m.w), t = r?.throws, i = g.thrown.findIndex((s) => s.w === m.w); if (!r || !t || i < 0 || this.rest) return;
+    const [shot] = g.thrown.splice(i, 1), p = vec(m.p), n = vec(m.n).normalize(), all = [...this.people, ...this.squad.bots]; if (p.distanceTo(shot!.o) > (this.now - shot!.at) * r.velocity * 1.3 + STRAY) return;
+    const near = caught(t, p, n, all.filter((a) => a.team !== g.team), this.ground.collision);
+    if (t.what === "potato") for (const c of near) if (c.who instanceof Bot) this.squad.stagger(c.who, c.push.multiplyScalar(SHOVE * c.near));
+    this.tell({ t: "splat", id: g.id, w: m.w, p: m.p, n: unit(n), on: all.some((a) => a.id === m.on) ? m.on : 0, lit: t.what === "firework" ? near.map((c) => c.who.id) : [] });
+  }
   /** Someone's screen says they hit someone. Believed, if it could have happened. */
   private hit(g: Guest, m: Extract<Up, { t: "hit" }>) {
     const v = [...this.people, ...this.squad.bots].find((a) => a.id === m.v), most = Object.hasOwn(MOST, m.gun) ? MOST[m.gun]! : 0;
@@ -112,6 +124,7 @@ export class Room {
     if (this.rest || !v || !v.alive || v.team === g.team || v.life !== m.life || m.damage <= 0 || (!g.alive && this.now - g.diedAt > 1.5)) return;
     const damage = Math.min(m.damage, most), point = vec(m.p), dir = vec(m.n), dead = v.hurt({ zone: m.zone, point, dir, damage, from: g, weapon: m.gun, distance: g.pos.distanceTo(v.pos), tags: null! });
     if (v instanceof Guest) { v.hitAt = this.now; v.send({ t: "hurt", from: g.id, hp: Math.max(0, r2(v.hp)), damage: r2(damage), gun: m.gun, head: m.zone === "head" }); }
+    const dark = blinds(thrower(m.gun)?.throws, m.zone === "head"); if (dark && !dead && v instanceof Bot) this.squad.blind(v, dark);
     if (dead) { if (m.zone === "head") g.heads++; this.kill(g, v, m.gun, m.zone === "head", point, dir); }
   }
 

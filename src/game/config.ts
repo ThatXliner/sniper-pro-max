@@ -1,5 +1,11 @@
 import type { Keys } from "../engine/keys";
 import { EARLY, loads } from "./reload";
+/** What a silly gun throws. It flies slowly enough to watch and is done at the first person or wall it meets. `girth` is about how thick it is, in metres. */
+export type Throw = { girth: number } & (
+  | { what: "potato"; /** it knocks about anyone this many metres from where it lands */ near: number }
+  | { what: "paint"; /** seconds you can't see for with one in the face */ blind: number }
+  /** the gun's damage is what the burst does in the middle, and there's no other */
+  | { what: "firework"; /** metres it reaches */ burst: number; /** seconds they sparkle afterwards */ glow: number; /** seconds until it goes off by itself */ fuse: number });
 export interface Rifle {
   id: string; name: string; model: string; blurb: string;
   /** a `single` holds one round and loads the next by itself, so it fires as fast as it reloads */
@@ -10,6 +16,8 @@ export interface Rifle {
   bead?: { eye: number; bounces: number };
   /** a smoothbore set off by a flint. The ball flies up to `wander` degrees off however well you aim, and leaves `hang` seconds after the pan flashes. The bayonet stands in for your knife */
   flint?: { wander: number; hang: number; bayonet: Knife };
+  /** something other than a bullet comes out */
+  throws?: Throw;
   /** held out in both hands, with no stock */
   handgun?: boolean;
   /** what holding the trigger does to a rapid-fire gun. `up` and `side` are degrees it walks off per shot at full kick, `bloom` degrees of spread each shot adds */
@@ -64,7 +72,7 @@ export function harm(r: Rifle, zone: keyof Rifle["damage"], metres: number) {
 /** True when aiming fills the screen with a scope picture. */
 export const picture = (r: Rifle) => r.scope !== "none" && r.scope !== "dot";
 
-/** Three heavy, three light, three rapid, then two long ones. The loadout screen counts on it, and numbers them in this order. */
+/** Three heavy, three light, three rapid, a long one, then the silly ones. The loadout screen counts on it, and numbers them in this order. */
 export const RIFLES: Rifle[] = [
   { id: "intervention", name: "Intervention", model: "intervention", blurb: "Bolt-action .408. Flat, fast bullet and a quick scope. The all-rounder.", action: "bolt", cycle: 0.95, mag: 7, reload: 2.3, ads: 0.24, zoom: [4.5, 9], move: 0.96, velocity: 1500, drop: 0, power: 3.2, kick: 1.25, damage: { head: 250, torso: 130, limb: 80 }, hipSpread: 2.6, scope: "mildot", sound: { shot: "shot_heavy", pitch: 1, low: 1 }, paint: 0x3d4145 },
   { id: "awp", name: "AWP", model: "awp", blurb: "Bolt-action .338. One hit kills anywhere, legs included. Slow to carry and cycle.", action: "bolt", cycle: 1.2, mag: 5, reload: 2.6, ads: 0.27, zoom: [4, 8], move: 0.92, velocity: 1600, drop: 0, power: 4.2, kick: 1.45, damage: { head: 400, torso: 220, limb: 110 }, hipSpread: 3, scope: "duplex", sound: { shot: "shot_heavy", pitch: 0.92, low: 1.15 }, paint: 0x474c35 },
@@ -107,8 +115,8 @@ export const SLOTS: { slot: Slot; label: string; bare: string; note: string }[] 
   { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "side", label: "Side sight", bare: "Nothing", note: "Only the main sight." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
   { slot: "under", label: "Under the barrel", bare: "Nothing", note: "Just your hand." }, { slot: "mag", label: "Magazine", bare: "Stock", note: "The usual one." },
 ];
-/** The places this gun takes a part. One that holds a single round has no magazine to swap, a sidearm stays as it is, and nothing made since fits a musket. */
-export const slotsOf = (r: Pick<Rifle, "id" | "action" | "flint">) => (r.flint || SIDEARMS.some((q) => q.id === r.id) ? [] : SLOTS.filter((s) => s.slot !== "mag" || r.action !== "single"));
+/** The places this gun takes a part. One that holds a single round has no magazine to swap, a sidearm stays as it is, and nothing you can buy fits a silly gun. */
+export const slotsOf = (r: Pick<Rifle, "id" | "action" | "flint" | "throws">) => (r.flint || r.throws || SIDEARMS.some((q) => q.id === r.id) ? [] : SLOTS.filter((s) => s.slot !== "mag" || r.action !== "single"));
 /** Every part gives something and costs something. */
 export const PARTS: Part[] = [
   // first, so they're timed against the bare gun whatever optic goes on after
