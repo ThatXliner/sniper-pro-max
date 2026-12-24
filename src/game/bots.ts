@@ -7,6 +7,7 @@ import { choose, drillOf, scoped, type Drill } from "./arsenal";
 import { NADES, blastAt, fitted, rapid, weaponOf, RIFLES, type BotSkill, type Held, type NadeId, type Rifle } from "./config";
 import { Haunts, type Haunt } from "./haunts";
 import { aimLob, fly } from "./lob";
+import { Manner } from "./manner";
 import type { Nav } from "./nav";
 import { eyed, HITBOX, Rig, type Zone } from "./rig";
 import { crossing, shoulder, type Sight } from "./tactics";
@@ -46,7 +47,7 @@ export class Bot implements Actor {
   pos = new THREE.Vector3(0, -50, 0); vel = new THREE.Vector3(); yaw = 0; pitch = 0;
   brain: Brain = { do: "dead", at: -99 };
   target: Actor | null = null; seen = false; heat = 0; react = 0; burst = 0; nextShot = 0; charge = 0;
-  aim = 0; crouch = 0; phase = Math.random(); recoil = 0; flinch = 0; strafe = 0; strafeAt = 0; stride = 0; lastSeen = -99; nextLook = Math.random();
+  aim = 0; crouch = 0; manner = new Manner(); /** somebody else moves it, and all that's known is what they send */ readonly puppet: boolean = false; phase = Math.random(); recoil = 0; flinch = 0; strafe = 0; strafeAt = 0; stride = 0; lastSeen = -99; nextLook = Math.random();
   /** can't see until then */ blind = -9; /** running from a grenade */ flee: { from: THREE.Vector3; at: number; until: number } | null = null;
   gunVel = new THREE.Vector3();
   /** what it carries, with the parts on, and how it works it */ held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; gun: Rifle = RIFLES[0]!; drill: Drill = drillOf(RIFLES[0]!.id); mag = 0; /** seconds until it's loaded again */ reload = 0;
@@ -79,7 +80,8 @@ export class Bot implements Actor {
 /** One frame of a living body: recoil, the pose and the sound of each foot as it comes down. */
 export function animate(b: Bot, dt: number, onStep: (b: Bot) => void) {
   b.recoil *= Math.exp(-14 * dt); b.flinch *= Math.exp(-7 * dt);
-  b.rig.pose({ dt, pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, crouch: b.crouch, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch });
+  const m = b.manner; m.step(dt, b, b.gun, b.reload > 0 ? b.reload : b.puppet ? undefined : 0);
+  b.rig.pose({ dt, pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, crouch: b.crouch * (1 - m.slide), slide: m.slide, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch, act: m.act, at: m.at });
   const before = b.phase; b.phase = b.rig.gait.phase; if (b.air < 0.5 && Math.hypot(b.vel.x, b.vel.z) > 1.5 && (b.phase < before - 0.5 || (before < 0.5 && b.phase >= 0.5))) onStep(b);
 }
 /** One frame of a dead one: the body settles and the gun falls. */
@@ -158,7 +160,7 @@ export class Squad implements Cast {
     }
     const n = this.nav.nearest(b.home?.at ?? best); if (n < 0) return;
     b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.life++; b.heat = 0; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.charge = 0; b.flinch = 0; b.blind = -9; b.flee = null;
-    b.wound = b.felt = b.mind = b.burnt = b.lost = null; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.lift = b.rise = 0; b.cook = null;
+    b.wound = b.felt = b.mind = b.burnt = b.lost = null; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.lift = b.rise = 0; b.cook = null; b.manner = new Manner();
     const was = b.held; b.wear(choose({ snipers: this.bots.filter((o) => o !== b && o.alive && o.team === b.team && scoped(o.held)).length, most: this.def.wide?.snipers, last: b.life > 1 ? was : null, push: !!this.hot(b) && Math.random() < 0.5 })); if (b.held !== was || b.life === 1) this.hooks.arm(b);
     b.yaw = b.home?.yaw ?? (b.team === 1 ? Math.PI : 0); b.pitch = 0; b.brain = { do: "think" }; b.rig.setVisible(true);
   }
@@ -341,12 +343,12 @@ export class Squad implements Cast {
   /** Holds a frag for a bit first, if that still leaves time to run from it once it lands. */
   private ready(b: Bot, t: Throw) {
     const v = aimLob(this.world, this.hand(b), t.to), c = this.skill.craft!; if (!v) return false; const cook = t.kind === "frag" ? Math.min(c.cook, FUSE - LIE - Math.hypot(t.to.x - b.pos.x, t.to.z - b.pos.z) / Math.hypot(v.x, v.z)) : 0;
-    if (cook < 0.25) return this.lob(b, t); this.lobbed[b.team] = this.now; b.cook = { to: t.to, who: t.who, from: this.now, until: this.now + cook }; this.hooks.cue(b, "pin", b.pos); return true;
+    if (cook < 0.25) return this.lob(b, t); this.lobbed[b.team] = this.now; b.cook = { to: t.to, who: t.who, from: this.now, until: this.now + cook }; b.manner.pulls(); this.hooks.cue(b, "pin", b.pos); return true;
   }
   private hand(b: Bot) { return b.head(new THREE.Vector3()).add(new THREE.Vector3(0, 0.25, 0)); }
   private lob(b: Bot, { kind, to, who }: Throw, cooked = 0) {
     const pos = this.hand(b), vel = aimLob(this.world, pos, to); if (!vel) return false;
-    const n = 1e6 + this.thrown++; this.lobbed[b.team] = this.now; b.nextShot = Math.max(b.nextShot, 0.9); this.hooks.nade(b, n, kind, pos, vel); this.cans.push({ b, n, kind, pos, vel: vel.clone(), t: cooked, down: false, to, who }); return true;
+    const n = 1e6 + this.thrown++; this.lobbed[b.team] = this.now; b.nextShot = Math.max(b.nextShot, 0.9); b.manner.throws(); this.hooks.nade(b, n, kind, pos, vel); this.cans.push({ b, n, kind, pos, vel: vel.clone(), t: cooked, down: false, to, who }); return true;
   }
   /** What a frag does to the bots on the other side. People find out for themselves. */
   private blast(by: Bot, at: THREE.Vector3) {

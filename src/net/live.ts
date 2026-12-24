@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Collision } from "../engine/world";
 import type { Hit, Person } from "../game/actor";
 import { Bot, animate, collapse, type Cast, type SquadHooks } from "../game/bots";
+import { Manner } from "../game/manner";
 import type { Rig } from "../game/rig";
 import type { Held } from "../game/config";
 import { BREAK, r2, r3, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "./protocol";
@@ -13,6 +14,7 @@ const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a)
 
 /** Someone in the match who is simulated elsewhere. Hitting them here takes effect at once, and the server is told. */
 class Puppet extends Bot {
+  override readonly puppet = true;
   /** when this screen last hurt them, and whether the server has agreed they're dead */ struck = -9; sure = true; /** the life that ended */ over = -1; /** its hands have been given something */ armed = false;
   constructor(seat: Seat, team: Team, rig: Rig, private claim: (p: Puppet, h: Hit) => void) { super(seat.id, seat.name, team, rig); this.real = seat.real; this.kills = seat.kills; this.deaths = seat.deaths; }
   override hurt(h: Hit) { if (!this.alive) return false; this.claim(this, h); const dead = super.hurt(h); if (dead) this.over = this.life; return dead; }
@@ -76,8 +78,8 @@ export class Live implements Cast {
       if (v) { if (v.alive && v.life === m.life) { v.over = v.life; Bot.prototype.hurt.call(v, { zone: m.head ? "head" : "torso", point: new THREE.Vector3(...m.p), dir: new THREE.Vector3(...m.n), damage: 9999, from: { human: true, pos: k?.pos ?? this.who!.pos } as Person, weapon: m.gun, distance: 0, tags: null! }); } v.sure = true; v.deaths = m.deaths; }
       s.kill(name(k, m.k), name(v, m.v), m.gun, m.head);
     }
-    else if (m.t === "nade") s.nade(`${m.id}:${m.n}`, m, by(m.id)); else if (m.t === "burst") s.burst(`${m.id}:${m.n}`, m, by(m.id)?.team !== 0, by(m.id));
-    else if (m.t === "cue") { const b = by(m.id); if (b?.alive) s.hooks.cue(b, m.kind, new THREE.Vector3(...m.p)); }
+    else if (m.t === "nade") { by(m.id)?.manner.throws(); s.nade(`${m.id}:${m.n}`, m, by(m.id)); } else if (m.t === "burst") s.burst(`${m.id}:${m.n}`, m, by(m.id)?.team !== 0, by(m.id));
+    else if (m.t === "cue") { const b = by(m.id); if (b?.alive && m.kind === "pin") b.manner.pulls(); if (b?.alive) s.hooks.cue(b, m.kind, new THREE.Vector3(...m.p)); }
     else if (m.t === "splat") { const b = by(m.id); if (b || m.id === this.id) s.splat(b ?? null, m); }
     else if (m.t === "away") s.away(); else if (m.t === "over") { this.score = m.score; s.over(); } else if (m.t === "round") s.round0(); else if (m.t === "ping") s.ping(); else if (m.t === "idle") { this.closed = true; this.ws.close(); s.lost("You were away for a while, so your seat went to a bot."); }
   }
@@ -90,12 +92,12 @@ export class Live implements Cast {
       const q = z.b.get(b.id), p = a.b.get(b.id) ?? q; if (!p || !q) continue; const [, life, alive, hp] = q;
       if (!b.alive) {
         // back for a new life, or never dead: this screen called a kill the server didn't
-        if (alive && (life !== b.over || (!b.sure && this.t - b.struck > 1))) { b.alive = true; b.life = life; b.over = -1; b.sure = true; b.hp = hp; b.recoil = b.flinch = 0; b.pos.set(q[4], q[5], q[6]); b.rig.setVisible(true); }
+        if (alive && (life !== b.over || (!b.sure && this.t - b.struck > 1))) { b.alive = true; b.life = life; b.manner = new Manner(); b.over = -1; b.sure = true; b.hp = hp; b.recoil = b.flinch = 0; b.pos.set(q[4], q[5], q[6]); b.rig.setVisible(true); }
         else { if (b.rig.root.visible) collapse(b, dt, s.world); continue; }
       }
       // gone without a kill: they paused or dropped out
       if (!alive && life === b.life) { b.alive = false; b.over = life; b.sure = true; b.rig.setVisible(false); continue; }
-      if (life !== b.life) b.life = life; if (this.t - b.struck > 0.5) b.hp = hp;
+      if (life !== b.life) { b.life = life; b.manner = new Manner(); } if (this.t - b.struck > 0.5) b.hp = hp;
       const jump = Math.hypot(q[4] - p[4], q[5] - p[5], q[6] - p[6]) > 4 || p[1] !== q[1], u = jump ? 1 : k, mix = (i: 4 | 5 | 6 | 8 | 9 | 10 | 11 | 12 | 13) => p[i] + (q[i] - p[i]) * u;
       b.pos.set(mix(4), mix(5), mix(6)); b.vel.set(mix(9), mix(10), mix(11)); b.yaw = turn(p[7], q[7], u); b.pitch = mix(8); b.crouch = mix(12); b.aim = mix(13); b.air += (q[14] - b.air) * (1 - Math.exp(-14 * dt));
       b.charge = q[15]; b.target = q[16] === this.id ? this.who : null; b.seen = !!b.target; if (b.target) b.lastSeen = this.t; if (b.charge > 0) s.hooks.glint(b);
