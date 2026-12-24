@@ -108,7 +108,7 @@ export class Menu {
 
   /** Who you are and what you're holding, beside them. */
   private you() {
-    const d = h("section", "you"), r = this.game.primary, l = this.game.loadout, who = characterOf(this.s.tool), paused = this.phase === "paused", bench = (at?: Bench) => { this.click(); this.go("loadout", at); };
+    const d = h("section", "yours"), r = this.game.primary, l = this.game.loadout, who = characterOf(this.s.tool), paused = this.phase === "paused", bench = (at?: Bench) => { this.click(); this.go("loadout", at); };
     if (paused) d.append(h("div", "gun", `<img src="${file(`/ui/${l.rifle}.webp`)}" alt="" draggable="false"/>`)); else d.append(button("whoami", `${powerIcon(who)}<b>${who.name}</b><span>${who.power}${who.carry ? ` on ${this.game.key("tool")}` : ""}</span>`, () => { this.click(); this.go("character"); }));
     d.append(h("h2", "", r.name), paused ? glance(r) : h("p", "", r.blurb), gear(l, bench), button("edit", "Edit loadout", () => bench())); return d;
   }
