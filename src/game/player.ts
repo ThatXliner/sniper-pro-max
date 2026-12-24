@@ -376,6 +376,8 @@ export class Player {
   dashTo(to: THREE.Vector3): THREE.Vector3 {
     const from = this.pos.clone(), d = to.clone().sub(from).setY(0).normalize(), s = Math.max(this.speed, 7); this.pos.copy(to); this.vel.set(d.x * s, Math.max(this.vel.y, 1), d.z * s); this.move = { at: "air", since: 0.2, dived: false }; this.onEvent("blink", 1); return from;
   }
+  /** Gives at the knees, as though you'd dropped into place. Only the picture feels it. */
+  buckle(push: number) { this.dipV += push; }
   /** Leaves here and arrives there, at rest. Returns the spot left behind. */
   stepTo(to: THREE.Vector3): THREE.Vector3 {
     const from = this.pos.clone(); this.pos.copy(to); this.vel.set(0, 0, 0); this.crouched = this.slideNext = false; this.buffered = 0; this.move = { at: "ground" }; this.onEvent("blink", 1); return from;

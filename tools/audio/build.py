@@ -214,9 +214,16 @@ if not ONLY or "amb_dunes".startswith(ONLY):
     hiss = flt(r.normal(size=(n, 2)), 2600, 9000) * gust ** 3 * (.7 + .3 * np.sin(2 * np.pi * 2.3 * T + 2 * np.sin(T)))[:, None]; howl = sum(flt(r.normal(size=(n, 2)), f * .97, f * 1.03) * (np.clip(np.sin(2 * np.pi * T / p + q), 0, 1) ** 2)[:, None] for f, p, q in ((310, 15.5, .6), (415, 10.33, 2.5), (520, 31, 4)))
     raw("amb_dunes", rms(bed("dunes", 28, .5, 1500, 4, 34), -27) + loop(rms(hiss, -42) + rms(howl, -41), 28), -30, 80)
 raw("music_dunes", fade(load(SRC + "music/Finding the Balance.mp3"), .02, 2), -20, 96); meta.setdefault("amb_dunes", "kept")
-# stepping through the dark: a breath drawn in backwards over a sinking tone, cut off right as you leave
-V = T2(.46); draw = (V / .46)[:, None] ** 2.2 * np.interp(V, [0, .43, .46], [1, 1, 0])[:, None]
-out("veil", wet(mix(.7, (flt(pk(rng.normal(size=(len(V), 2))), 220, 2400) * draw, 0, .5), (np.sin(2 * np.pi * np.cumsum(150 - 95 * V / .46) / SR)[:, None].repeat(2, 1) * draw, 0, .8), (mix(.46, (pk(pitch(sw(2), .5)), 0, 1))[::-1] * draw, 0, .5), (mix(.46, (bell(1174.7, .4, .12), 0, 1))[::-1] * draw, 0, .12)), room, .3), -18, o=.12)
+# stepping through the dark, all of it recordings at the speed they were made: a breath drawn in, a coat going past your ears, then your weight coming down and rolling away
+def freesound(n, group, user):
+    path = f"{SRC}shade/{n}.mp3"
+    if not os.path.exists(path): os.makedirs(f"{SRC}shade", exist_ok=True); subprocess.run(["curl", "-sfA", "game-asset-fetch/1.0", "-o", path, f"https://cdn.freesound.org/previews/{group}/{n}_{user}-hq.mp3"], check=True)
+    return load(path)
+gasp, blow, gale, coat, flap, thud, drum = (freesound(*q) for q in ((547906, 547, 4920550), (346237, 346, 5150944), (569109, 569, 10612333), (391448, 391, 7280678), (244982, 244, 3008343), (434876, 434, 1358210), (149966, 149, 2514850)))
+env = lambda x, *at: x * np.interp(np.arange(len(x)) / SR, *zip(*at))[:, None]
+out("veil", mix(.72, (env(flt(pk(S(gasp, 1.45, .56)), 180), (0, .25), (.45, 1), (.56, .1)), .04, .8), (env(flt(pk(S(blow, .6, .66)), 120, 2200), (0, .1), (.6, 1), (.66, 0)), 0, .2), (env(flt(pk(S(gale, .8, .62)), 250), (0, .1), (.55, 1), (.62, .2)), .06, .55)), -19, o=.08)
+out("through", mix(.52, (pk(S(coat, .42, .4)), 0, .9), (pk(S(coat, 2.16, .34)), .1, .8), (env(flt(pk(S(gale, 1.25, .5)), 300), (0, .1), (.2, 1), (.3, .9), (.5, 0)), 0, .7)), -17, 80, o=.12)
+out("arrive", mix(1.7, (pk(S(thud, .535, .5)), 0, .8), (env(flt(pk(S(drum, 0, 1.68)), 34), (0, 1), (.6, .8), (1.68, .5)), .012, .85), (flt(pk(flap), 160), .015, .4), (env(flt(pk(S(gale, 1.55, 1.1)), 220, 5000), (0, 0), (.08, 1), (1.1, .4)), .05, .32)), -14.5, o=.6)
 # the sidearms: a twelve gauge that booms and gets racked, shells thumbed in one at a time, and a pistol that sounds like a small rifle
 shot("shot_pump", g("Model 12/K_17P.wav", .905), g("Mossberg/N_26P.wav", .785), .84, 1.35, thump=(120, 36), tail=.6, lufs=-6.5, tone=.8, dr=2.8)
 shot("shot_magnum", g("1911/A_34P.wav", 1.54), g("1911/A_42P.wav", .94), .8, 1.1, thump=(150, 44), tail=.46, lufs=-7.5, tone=1.1, dr=2.6)

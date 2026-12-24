@@ -17,6 +17,8 @@ export const shared = {
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uTime: { value: 0 },
   uVmProj: { value: new THREE.Matrix4() },
+  /** the hand the dark gathers in, as your eye sees it, and how much of your gun has gone into it. Then the colour that burns at the edges, and how far the dark has spread */
+  uVmGone: { value: new THREE.Vector4() }, uVmInk: { value: new THREE.Vector4() },
   /** 1 while the gun you hold hangs on the loadout screen, under its lamp */
   uStudio: { value: 0 },
 };
@@ -80,6 +82,16 @@ vec3 spmGiFlat(vec3 p) {
   return vec3(texture(uGiR, q).x, texture(uGiG, q).x, texture(uGiB, q).x);
 }`;
 
+export const NOISE_GLSL = /* glsl */ `
+        float spmHash( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
+        float spmNoise( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
+          return mix( mix( mix( spmHash( i ), spmHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( spmHash( i + vec3( 0, 1, 0 ) ), spmHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
+                      mix( mix( spmHash( i + vec3( 0, 0, 1 ) ), spmHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( spmHash( i + vec3( 0, 1, 1 ) ), spmHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`;
+/** A body on its way into shadow or out of it. `uBand` is the part that's shadow, from its feet at 0 to the top of its head at 1, then how high its feet are and whether any of this is going on. */
+export const BAND_GLSL = /* glsl */ `
+        uniform vec4 uBand; uniform vec3 uBandTint; uniform float uTime;
+        float spmBand( vec3 p ) { return ( p.y - uBand.z ) / 1.85 + ( spmNoise( vec3( p.x * 5.0, p.y * 2.6 - uTime * 2.2, p.z * 5.0 ) ) * 0.62 + spmNoise( vec3( p.x * 15.0, p.y * 8.0 - uTime * 3.5, p.z * 15.0 ) ) * 0.38 - 0.5 ) * 0.5; }`;
+
 export type LitKind = "world" | "prop" | "actor" | "viewmodel" | "studio";
 interface LitOpts { grime?: boolean; cloth?: boolean; objectDetail?: { map: THREE.Texture; scale: number; gain: number; mix: number }; extraFragment?: string; uniforms?: Record<string, THREE.IUniform> }
 
@@ -95,13 +107,14 @@ const begin = THREE.ShaderChunk.lights_fragment_begin.replace(
 
 /** Makes a standard material use the baked probes, the sun shadow maps and, for the gun, its own projection. */
 export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind, o: LitOpts = {}): T {
+  const body = kind === "actor" || kind === "studio"; if (body) bands.set(mat, { kind, o, uBand: { value: new THREE.Vector4() }, uBandTint: { value: new THREE.Color() } });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, o.uniforms ?? {});
+    Object.assign(s.uniforms, shared, o.uniforms ?? {}); if (body) { const { uBand, uBandTint } = bands.get(mat)!; Object.assign(s.uniforms, { uBand, uBandTint }); }
     if (o.objectDetail) s.uniforms.uDetail = { value: o.objectDetail.map };
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `#include <common>
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
-        ${kind === "viewmodel" ? "uniform mat4 uVmProj;" : ""}`)
+        ${kind === "viewmodel" ? "uniform mat4 uVmProj; uniform vec4 uVmGone;" : ""}`)
       .replace("#include <project_vertex>", `#include <project_vertex>
         vec4 spmW = vec4( transformed, 1.0 );
         vec3 spmN = objectNormal;
@@ -111,7 +124,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         #endif
         vSpmPos = ( modelMatrix * spmW ).xyz;
         vSpmN = normalize( mat3( modelMatrix ) * spmN );
-        ${kind === "viewmodel" ? /* in front of everything: the first tenth of the depth range, where the world would have to be within 7 cm of your eye. Any thinner a slice and a label fights the bottle it's on */ "gl_Position = uVmProj * mvPosition; gl_Position.z = gl_Position.z * 0.09 - 0.905 * gl_Position.w;" : ""}`);
+        ${kind === "viewmodel" ? /* in front of everything: the first tenth of the depth range, where the world would have to be within 7 cm of your eye. Any thinner a slice and a label fights the bottle it's on */ "if ( uVmGone.w > 0.0 ) { vec3 toHand = uVmGone.xyz - mvPosition.xyz; mvPosition.xyz += toHand * uVmGone.w * uVmGone.w * 0.55 * smoothstep( 0.06, 0.5, length( toHand ) ); } gl_Position = uVmProj * mvPosition; gl_Position.z = gl_Position.z * 0.09 - 0.905 * gl_Position.w;" : ""}`);
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
@@ -119,10 +132,8 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         ${o.objectDetail ? "uniform sampler2D uDetail;" : ""}
         ${SHADOW_GLSL}
         ${GI_GLSL}
-        float spmHash( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
-        float spmNoise( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
-          return mix( mix( mix( spmHash( i ), spmHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( spmHash( i + vec3( 0, 1, 0 ) ), spmHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
-                      mix( mix( spmHash( i + vec3( 0, 0, 1 ) ), spmHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( spmHash( i + vec3( 0, 1, 1 ) ), spmHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`)
+        ${NOISE_GLSL}${body ? BAND_GLSL : ""}
+        ${kind === "viewmodel" ? "uniform vec4 uVmGone; uniform vec4 uVmInk;" : ""}`)
       .replace("#include <map_fragment>", `#include <map_fragment>
         vec3 spmGeoN = normalize( vSpmN ) * ( gl_FrontFacing ? 1.0 : -1.0 );
         ${kind === "world" && !o.cloth ? `
@@ -158,10 +169,30 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
             + edge * ( vec3( 0.5, 0.36, 0.2 ) * max( 0.0, normal.x ) + vec3( 0.18, 0.28, 0.4 ) * max( 0.0, -normal.x ) + 0.05 ) + totalEmissiveRadiance;
           outgoingLight = ${kind === "studio" ? "lamp" : "mix( outgoingLight, lamp, uStudio )"}; }
         #include <opaque_fragment>`);
+    // Shadow takes a body from the feet up, and your gun from its far ends in toward the hand.
+    if (body) s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `
+        if ( uBand.w > 0.0 ) { float b = spmBand( vSpmPos ), e = min( abs( b - uBand.x ), abs( b - uBand.y ) ); if ( b > uBand.x && b < uBand.y ) discard;
+          outgoingLight = outgoingLight * smoothstep( 0.02, 0.16, e ) + uBandTint * ( smoothstep( 0.035, 0.0, e ) * 2.4 + smoothstep( 0.14, 0.0, e ) * 0.12 ); }
+        #include <opaque_fragment>`);
+    if (kind === "viewmodel") s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `
+        if ( uVmInk.w > 0.0 ) { vec3 p = -vViewPosition; float d = distance( p, uVmGone.xyz ), n = spmNoise( vSpmObj * 26.0 + uVmGone.w * 2.0 ) * 0.62 + spmNoise( vSpmObj * 70.0 ) * 0.38, far = mix( 0.78, -0.2, uVmGone.w ) - d + ( n - 0.5 ) * 0.34; if ( uVmGone.w > 0.0 && far < 0.0 ) discard;
+          float soak = smoothstep( 0.0, 0.1, uVmInk.w * 1.05 - d + ( n - 0.5 ) * 0.26 ), vein = soak * ( 1.0 - soak ) * 4.0, burn = uVmGone.w > 0.0 ? smoothstep( 0.03, 0.0, far ) : 0.0, rim = pow( 1.0 - max( 0.0, dot( normal, normalize( vViewPosition ) ) ), 3.0 );
+          outgoingLight = mix( outgoingLight, vec3( 0.004, 0.006, 0.011 ) + uVmInk.rgb * rim * 0.16, soak ) + uVmInk.rgb * ( vein * 0.3 * smoothstep( 0.35, 0.7, n ) + burn * 0.9 ); }
+        #include <opaque_fragment>`);
     if (o.cloth) s.fragmentShader = "#define SPM_CLOTH\n" + s.fragmentShader;
   };
   mat.customProgramCacheKey = () => JSON.stringify([kind, !!o.grime, !!o.cloth, o.objectDetail?.scale, o.objectDetail?.gain, o.extraFragment ?? ""]);
   return mat;
+}
+
+const bands = new WeakMap<THREE.Material, { kind: LitKind; o: LitOpts; uBand: { value: THREE.Vector4 }; uBandTint: { value: THREE.Color } }>(), mine = new WeakMap<THREE.Mesh, THREE.Material>();
+/** Turns part of a body into shadow, from `lo` to `hi`, or gives all of it back. Two people can carry the same gun in the same paint, so whoever is fading gets a material of their own first. */
+export function band(root: THREE.Object3D, at: { lo: number; hi: number; feet: number; tint: THREE.Color } | null) {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return; let b = bands.get(m.material as THREE.Material); if (!b) return;
+    if (at && !(m as THREE.SkinnedMesh).isSkinnedMesh && mine.get(m) !== m.material) { const own = lit((m.material as THREE.MeshStandardMaterial).clone(), b.kind, b.o); mine.set(m, own); m.material = own; b = bands.get(own)!; }
+    if (at) { b.uBand.value.set(at.lo, at.hi, at.feet, 1); b.uBandTint.value.copy(at.tint); } else b.uBand.value.w = 0;
+  });
 }
 
 /** Two orthographic sun maps: the whole level once, then a small one for things that move. */

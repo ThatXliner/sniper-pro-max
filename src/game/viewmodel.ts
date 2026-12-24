@@ -9,6 +9,9 @@ import { handAt, HALF, lockAt, PAPER, rodAt, stance, steadyAt } from "./drill";
 import { COCKED, during, rodded, type Lock } from "./flintlock";
 import { POUR, SEAT } from "./reload";
 import { shared } from "../engine/lighting";
+import { screen } from "../engine/pipeline";
+import { grab } from "./passage";
+import { Murk } from "./shade";
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const ease = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
@@ -19,7 +22,7 @@ const mix = (a: Hold, b: Hold, w: number) => { a.pos.lerp(b.pos, w); a.quat.sler
 const at = (pos: THREE.Vector3, quat: THREE.Quaternion, curl: readonly number[] = SHAPE.easy): Hold => ({ pos, quat, curl: [...curl], on: null });
 const SLAM = (u: number) => u * u;
 /** Round a knife's handle, up in front of you with nothing in it, and round a grenade. */
-const FIST = at(v(), facing([-1, 0.1, -0.25], [-0.15, 0.2, -1]), SHAPE.fist), GUARD = facing([0.8, 0.1, -0.5], [0.35, 0.5, -0.8]), COOK = facing([0.55, 0.35, -0.75], [0.3, 0.95, 0.2]), BALL = [...[0, 1, 2, 3].flatMap((i) => [0.85 + i * 0.05, 0.85, 0.45, 0.06 * (1.5 - i)]), 0.15, -0.4, 0.1, 0.55, 0.5];
+const FIST = at(v(), facing([-1, 0.1, -0.25], [-0.15, 0.2, -1]), SHAPE.fist), GUARD = facing([0.8, 0.1, -0.5], [0.35, 0.5, -0.8]), COOK = facing([0.55, 0.35, -0.75], [0.3, 0.95, 0.2]), CLAW = facing([0.35, 0.25, 0.9], [0.25, 1, -0.2]), CLENCH = facing([0.75, 0.1, 0.65], [0.2, 1, -0.35]), HOOKED = [...[0, 1, 2, 3].flatMap((i) => [0.35 + i * 0.07, 0.75, 0.6, 0.12 * (1.5 - i)]), 0.05, 0.1, -0.1, 0.3, 0.45], BALL = [...[0, 1, 2, 3].flatMap((i) => [0.85 + i * 0.05, 0.85, 0.45, 0.06 * (1.5 - i)]), 0.15, -0.4, 0.1, 0.55, 0.5];
 const TMP2 = { set(from: THREE.Vector3, inv: THREE.Quaternion) { return at(v(-0.2, -0.02, -0.4).sub(from).applyQuaternion(inv), OUT_THERE.quat.clone().premultiply(inv), SHAPE.easy); } };
 /** Down where your pockets are, and thrown up at the hook. */
 const AWAY = at(v(-0.16, -0.4, 0.12), facing([0.5, 0.8, 0], [0.2, 0.4, -1]), SHAPE.reach), AWAY_R = at(v(0.2, -0.36, 0.1), facing([-0.5, 0.8, 0], [-0.2, 0.4, -1]), SHAPE.reach), OUT_THERE = at(v(-0.24, 0.05, -0.3), facing([0.3, -0.5, -0.8], [0.1, 1, -0.3]), SHAPE.easy);
@@ -39,9 +42,9 @@ export class ViewModel {
   private holder = new THREE.Group(); private hands: { R: Glove; L: Glove; sleeveR: THREE.Object3D; sleeveL: THREE.Object3D } | null = null; private holds = { grip: hold(), fore: hold() } as ReturnType<typeof holdsOf>;
   private pos = new Spring(240, 22); private rot = new Spring(210, 17); private lag = new Spring(120, 13); private jerk = v();
   private models = new Map<string, Promise<GunModel>>(); private shown = ""; /** where the gun ends behind your hand, and how much height it wants on the loadout screen */ private rear = 0.36; private tall = 0.46;
-  private blade: THREE.Object3D | null = null; private pinned: { kind: NadeId; mesh: THREE.Object3D } | null = null; private raise = 0; private tossed = 9; private lastVel = v(); private beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.35, depthWrite: false }));
+  private blade: THREE.Object3D | null = null; private pinned: { kind: NadeId; mesh: THREE.Object3D } | null = null; private raise = 0; private tossed = 9; /** how far through a trip in the dark you are, in seconds, or less than 0 */ trip = -1; private murk = new Murk(); private took = grab(9); private lastVel = v(); private beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.35, depthWrite: false }));
   readonly muzzle = v(); /** where a flintlock's priming goes off */ readonly pan = v(); readonly eject = v(); readonly offHand = v(); readonly laser = v();
-  constructor() { this.root.add(this.holder); this.beam.frustumCulled = false; }
+  constructor() { this.root.add(this.holder, this.murk.mesh); this.beam.frustumCulled = false; }
   async init() { const h = await loadHands(); this.hands = { R: new Glove(h.right, 1), L: new Glove(h.left, -1), sleeveR: h.sleeveR, sleeveL: h.sleeveL }; this.holder.add(this.hands.R.root, this.hands.L.root, h.sleeveR, h.sleeveL); }
   /** Your character's jacket, as far as you can see it. */
   wear(cloth: number) { this.hands?.sleeveR.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; m?.color?.set(cloth).multiplyScalar(0.7); }); }
@@ -105,7 +108,7 @@ export class ViewModel {
   /** The loadout screen: the gun hangs in front of the lens, and the view glides to whatever is being changed. */
   showcase(cam: THREE.PerspectiveCamera, t: number, dt: number, bench: Bench | null) {
     const g = this.gun, h = this.hands; if (!g || !h) return;
-    this.drop(); for (const o of [h.L.root, h.R.root, h.sleeveL, h.sleeveR]) o.visible = false; this.beam.scale.z = 0.001;
+    this.drop(); this.murk.mesh.visible = false; shared.uVmGone.value.w = shared.uVmInk.value.w = 0; for (const o of [h.L.root, h.R.root, h.sleeveL, h.sleeveR]) o.visible = false; this.beam.scale.z = 0.001;
     this.root.visible = !!bench && bench !== "who"; if (!bench || bench === "who") { this.view = null; return; } this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion);
     this.cam.aspect = cam.aspect; this.cam.fov = 30; this.cam.near = 0.05; this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
     if (g.bolt) { g.bolt.rotation.z = 0; g.bolt.position.set(0, 0, 0); } if (g.breech) this.breech(g, 0, 0); if (g.flint) this.works(g.flint, 1, 0, rodAt(0));
@@ -140,11 +143,11 @@ export class ViewModel {
     this.cam.aspect = cam.aspect; this.lens += ((picture(r) ? 50 : 44) - this.lens) * (1 - Math.exp(-14 * dt)); this.cam.fov = THREE.MathUtils.lerp(58, this.lens, ads); this.cam.near = 0.01; this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
     const last = this.act, fresh = act.kind !== last.kind || ("t" in act && "t" in last && act.t < last.t - 1e-6), from = fresh || !("t" in last) ? -1 : last.t; this.act = { ...act }; if (fresh) this.script = act.kind === "idle" ? null : scriptFor(r, act.kind, this.lasts(r, act.kind), this.clip);
     this.away(dt, (fresh && act.kind === "draw") || (!!this.blade && g.root.visible)); this.stir(dt, cam, p, ads, sprinting && act.kind === "idle", hidden);
-    this.raise += ((this.pinned ? 1 : 0) - this.raise) * (1 - Math.exp(-13 * dt)); this.tossed += dt;
+    this.raise += ((this.pinned ? 1 : 0) - this.raise) * (1 - Math.exp(-13 * dt)); this.tossed += dt; this.took = grab(this.trip < 0 ? 9 : this.trip); const lift = Math.max(this.raise, this.took.up);
     if (this.blade) { this.knife(dt, p, act, look); this.finish(dt, cam, p, fresh); this.was = { move: p.move.at, hidden }; return; }
     const e = ease(ads), free = 1 - e, pistol = !!r.handgun, over = g.side ? ease(cant) : 0, eye = g.at.sight.clone().lerp(g.side ?? g.at.sight, over).applyAxisAngle(v(0, 0, 1), LEAN * over);
     const target = (pistol ? v(0.12, -0.15, -0.4) : v(0.15, -0.205, -0.4)).lerp(v(-eye.x, -eye.y, -eye.z - (pistol ? 0.3 : 0.075)), e), rot = v(0.035 * (1 - ads), 0.06 * (1 - ads), LEAN * over * THREE.MathUtils.lerp(0.2, 1, e));
-    target.add(v(0.004, -0.014, 0.012).multiplyScalar(Math.sin(over * Math.PI) * ads)).add(v(0.05, -0.05, 0.05).multiplyScalar(this.raise)); rot.add(v(-0.12, 0.1, -0.35).multiplyScalar(this.raise));
+    target.add(v(0.004, -0.014, 0.012).multiplyScalar(Math.sin(over * Math.PI) * ads)).add(v(0.05, -0.05, 0.05).multiplyScalar(lift)); rot.add(v(-0.12, 0.1, -0.35).multiplyScalar(lift));
     this.carry(p, ads, pistol, target, rot);
     // what the job in hand adds. Aiming, the gun hardly moves for it
     const t = "t" in act ? act.t : 0, s = this.script, calm = act.kind === "bolt" ? 1 - ads * 0.72 : 1, still = act.kind === "draw" && fresh; if (still) { this.body.reset(); this.works2.reset(); this.hand.R.reset(); this.hand.L.reset(); }
@@ -302,6 +305,11 @@ export class ViewModel {
   private finish(dt: number, cam: THREE.PerspectiveCamera, p: Player, cut: boolean, g?: GunModel) {
     const h = this.hands!, inv = this.holder.quaternion.clone().invert(), sm = this.hand, near = (a: Hold, s: Settle) => { const o = s.out; if (a.quat.x * o[3]! + a.quat.y * o[4]! + a.quat.z * o[5]! + a.quat.w * o[6]! < 0) a.quat.set(-a.quat.x, -a.quat.y, -a.quat.z, -a.quat.w); }, { R, L } = this.want, up = Math.max(ease(this.raise), 1 - seg(this.tossed, 0.16, 0.42)), out = seg(this.tossed, 0, 0.08, OUT) * (1 - seg(this.tossed, 0.08, 0.36));
     if (up > 0.001) { const thrown = this.pinned ? 0 : out; TMP.pos.set(-0.17 + 0.07 * thrown, -0.13 + 0.09 * thrown, -0.36 - 0.24 * thrown).sub(this.holder.position).applyQuaternion(inv); TMP.quat.setFromEuler(new THREE.Euler(-1.1 * thrown, 0.2 * thrown, 0)).multiply(COOK).premultiply(inv); for (let i = 0; i < JOINTS; i++) TMP.curl[i] = this.pinned ? BALL[i]! : SHAPE.open[i]!; mix(L, TMP, up); }
+    const { up: comes, shut, ink, gone } = this.took; if (comes > 0.001) {
+      // up open in front of you, then shut on it and drawn in
+      const shake = shut * (1 - shut) * 4 + 0.35 * shut, T = shared.uTime.value; TMP.pos.set(-0.1 + 0.03 * shut + Math.sin(T * 61) * 0.0012 * shake, -0.075 - 0.035 * shut + Math.sin(T * 47 + 1) * 0.0012 * shake, -0.34 + 0.05 * shut).sub(this.holder.position).applyQuaternion(inv);
+      TMP.quat.copy(CLAW).slerp(CLENCH, shut).premultiply(inv); for (let i = 0; i < JOINTS; i++) TMP.curl[i] = HOOKED[i]! + (SHAPE.fist[i]! - HOOKED[i]!) * shut; mix(L, TMP, comes);
+    }
     if (!g && p.move.at === "hook") mix(L, TMP2.set(this.holder.position, inv), 1);
     const set = (a: Hold, s: Settle, glove: Glove, sleeve: THREE.Object3D, side: 1 | -1) => {
       near(a, s); const o = s.step(dt, [a.pos.x, a.pos.y, a.pos.z, a.quat.x, a.quat.y, a.quat.z, a.quat.w, ...a.curl], cut), { root } = glove; root.position.set(o[0]!, o[1]!, o[2]!); root.quaternion.set(o[3]!, o[4]!, o[5]!, o[6]!); glove.bend(o.subarray(7)); root.visible = sleeve.visible = true;
@@ -311,6 +319,7 @@ export class ViewModel {
       sleeve.position.copy(wrist).addScaledVector(lies, 0.045); /* reaching up a long barrel shows where the sleeve would end */ sleeve.scale.z = Math.max(1, (far * 1.15 + 0.12) / 0.36); sleeve.quaternion.setFromUnitVectors(v(0, 0, 1), lies);
     };
     set(R, sm.R, h.R, h.sleeveR, 1); set(L, sm.L, h.L, h.sleeveL, -1);
+    { this.holder.updateMatrix(); const hand = TMP.pos.set(0, 0.01, -0.03).applyQuaternion(h.L.root.quaternion).add(h.L.root.position).applyMatrix4(this.holder.matrix); this.murk.put(this.trip, hand, screen.tint); shared.uVmGone.value.set(hand.x, hand.y, hand.z, gone); shared.uVmInk.value.set(screen.tint.r, screen.tint.g, screen.tint.b, ink); }
     this.root.updateMatrixWorld(true);
     // the gun has its own lens; push its marker points through both so effects line up with the picture
     const mark = (o: THREE.Vector3, to: THREE.Vector3, depth: number) => { to.copy(o).applyMatrix4(this.holder.matrix); const s2 = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)); to.set(to.x * s2 * depth, to.y * s2 * depth, to.z * depth).applyMatrix4(cam.matrixWorld); };

@@ -35,6 +35,10 @@ describe("a live room", () => {
     shoot(room, a.g, b.g); shoot(room, a.g, b.g); expect(b.g.alive).toBe(false); expect(a.g.kills).toBe(1); expect(room.score[a.g.team]).toBe(1); expect(a.last("kill")).toMatchObject({ k: a.g.id, v: b.g.id, gun: rifle.name, head: true });
     const friend = room.squad.bots.find((x) => x.team === a.g.team)!, was = friend.hp; shoot(room, a.g, friend); expect(friend.hp).toBe(was);
   });
+  test("others are told somebody is on their way through the dark, but not where to, and not once they're dead", () => {
+    const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), fade = readUp(JSON.stringify({ t: "fade", to: [1, 2, 3] }))!; far(room, a.g); far(room, b.g); room.hear(a.g, fade); expect(b.last("fade")).toEqual({ t: "fade", id: a.g.id }); expect(a.last("fade")).toBeUndefined();
+    shoot(room, a.g, b.g); room.hear(b.g, fade); expect(a.last("fade")).toBeUndefined();
+  });
   test("when time runs out the side ahead wins, and a tie goes on until the next kill", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), late = () => { (room as unknown as { clock: number }).clock = RULES.live.limit; }; far(room, a.g); far(room, b.g); room.score = [3, 3]; late(); run(room, 0.1); expect(a.last("over")).toBeUndefined();
     far(room, a.g); far(room, b.g); shoot(room, a.g, b.g); expect(a.last("over")!.score[a.g.team]).toBe(4);
