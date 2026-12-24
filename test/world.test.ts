@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
+import * as THREE from "three";
+import { Collision } from "../src/engine/world";
 import { MAPS, buildKit } from "../src/world/build";
+import { Kit } from "../src/world/kit";
 
 for (const def of MAPS) test(`${def.id}: every face points the way its normals say`, () => {
   const k = buildKit(def);
@@ -19,3 +22,5 @@ for (const def of MAPS) test(`${def.id}: every face points the way its normals s
   console.log(def.id, { tris, soup: k.soup.solid.length, props: k.props.length, posts: def.posts.length, bad, per });
   expect(bad).toBe(0);
 });
+
+test("a wall behind a run of railings is still a wall", () => { const k = new Kit(); for (let i = 1; i < 9; i++) k.clip(-2, 2, -2, 2, -i - 0.1, -i); k.slab("concrete", -9, 9, -9, 9, -11, -10); expect(new Collision(k.soup).cast(new THREE.Vector3(), new THREE.Vector3(0, 0, -1), 50)!.distance).toBeCloseTo(10, 3); });

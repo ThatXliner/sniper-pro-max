@@ -74,8 +74,8 @@ export class Collision {
   }
   cast(o: THREE.Vector3, d: THREE.Vector3, far: number, near = 0, clips = false): RayHit | null {
     this.ray.origin.copy(o); this.ray.direction.copy(d);
-    let start = near;
-    for (let i = 0; i < 4; i++) {
+    // however many clip volumes are in the way, whatever stands behind them still counts
+    for (let start = near; ;) {
       const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, start, far);
       if (!h) return null;
       const f = h.faceIndex!;
@@ -83,7 +83,6 @@ export class Collision {
       const n = h.face!.normal.clone(); if (n.dot(d) > 0) n.negate();
       return { point: h.point.clone(), normal: n, distance: h.distance, surface: SURFACE_IDS[this.surf[f]!]! };
     }
-    return null;
   }
   /** True when nothing solid lies between two points. */
   clear(a: THREE.Vector3, b: THREE.Vector3): boolean {
