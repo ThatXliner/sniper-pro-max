@@ -80,6 +80,8 @@ export const SIDEARMS: Rifle[] = [
   { id: "deagle", name: "Desert Eagle", model: "deagle", blurb: "Seven big .50 rounds. One to the head or two anywhere else. Kicks hard, so take your time.", action: "semi", handgun: true, cycle: 0.34, mag: 7, reload: 1.5, ads: 0.14, zoom: [1.35, 1.35], move: 1.06, velocity: 470, drop: 45, power: 1.4, kick: 1.7, damage: { head: 180, torso: 72, limb: 50 }, hipSpread: 1.6, scope: "none", sound: { shot: "shot_magnum", pitch: 1, low: 0.9 }, paint: 0x9a9da2 },
   { id: "r870", name: "Remington 870", model: "r870", blurb: "Pump-action 12 gauge. One good shot kills up to 12 m, then it takes two or more. No use past 30 m.", action: "pump", pellets: { count: 9, cone: 0.95 }, cycle: 0.8, mag: 6, reload: 1.6, ads: 0.17, zoom: [1.25, 1.25], move: 1.04, velocity: 400, drop: 45, power: 0.3, kick: 1.5, damage: { head: 36, torso: 16, limb: 12 }, hipSpread: 1.4, scope: "none", sound: { shot: "shot_pump", pitch: 1, low: 1 }, paint: 0x7a4526, falloff: [9, 24, 0.12] },
 ];
+/** Everything slot 2 can hold, the ones made for it first. */
+export const GUNS: Rifle[] = [...SIDEARMS, ...RIFLES];
 
 /** The gun as it aims through its main sight or, if it has one, the side sight. */
 export const sighted = (r: Rifle, side: boolean): Rifle => (side && r.side ? { ...r, ...r.side } : r);
@@ -92,8 +94,8 @@ export const SLOTS: { slot: Slot; label: string; bare: string; note: string }[] 
   { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "side", label: "Side sight", bare: "Nothing", note: "Only the main sight." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
   { slot: "under", label: "Under the barrel", bare: "Nothing", note: "Just your hand." }, { slot: "mag", label: "Magazine", bare: "Stock", note: "The usual one." },
 ];
-/** The places this gun takes a part. One that holds a single round has no magazine to swap. */
-export const slotsOf = (r: Pick<Rifle, "action">) => SLOTS.filter((s) => s.slot !== "mag" || r.action !== "single");
+/** The places this gun takes a part. One that holds a single round has no magazine to swap, and a sidearm stays as it is. */
+export const slotsOf = (r: Pick<Rifle, "id" | "action">) => (SIDEARMS.some((q) => q.id === r.id) ? [] : SLOTS.filter((s) => s.slot !== "mag" || r.action !== "single"));
 /** Every part gives something and costs something. */
 export const PARTS: Part[] = [
   // first, so they're timed against the bare gun whatever optic goes on after
@@ -180,17 +182,17 @@ export const forgiven = (m: Mode, d: Difficulty) => (online(m) ? 0 : DIFFICULTY[
 /** A gun and everything you carry with it. There is exactly one for each gun. */
 export interface Loadout { rifle: string; parts: Fitted; knife: string; nade: Exclude<NadeId, "smoke"> }
 export const plain = (rifle: string): Loadout => ({ rifle, parts: {}, knife: "kabar", nade: "frag" });
-export const rifleOf = (l: Loadout) => RIFLES.find((r) => r.id === l.rifle) ?? RIFLES[0]!;
+export const rifleOf = (l: Loadout) => GUNS.find((r) => r.id === l.rifle) ?? RIFLES[0]!;
 
 export interface Settings {
-  /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one you're using */ pick: number; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean;
+  /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the gun in slot 2, whichever rifle is in slot 1. Never the same one */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean;
   tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; map: string; /** what other people call you */ name: string; /** a live game anyone can join, or one with a link */ room: "open" | "friends"; code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; volume: number; music: number; quality: "high" | "medium" | "low";
   /** only the actions this player changed */ keys: Partial<Keys>;
   toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number;
 }
 const DEFAULTS: Settings = {
-  loadouts: [], pick: 0, tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", map: "souk", name: "", room: "open", code: "",
+  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", map: "souk", name: "", room: "open", code: "",
   sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, quality: "high", keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, shake: 1,
 };
 /** Radians turned per mouse count at sensitivity 1. */
@@ -209,6 +211,7 @@ function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown }): Set
   // a loadout's gun could once be swapped, leaving two of one gun and none of another; the one in use wins, then the one with the most done to it
   const held = s.loadouts[s.pick], rank = (l: Loadout) => (l === held ? 99 : fuss(l));
   s.pick = Math.max(0, RIFLES.findIndex((r) => r.id === (held?.rifle ?? now(rifle ?? "")))); s.loadouts = RIFLES.map((r) => s.loadouts.filter((l) => l.rifle === r.id).sort((a, b) => rank(b) - rank(a))[0] ?? plain(r.id));
+  if (s.second === RIFLES[s.pick]!.id || !GUNS.some((r) => r.id === s.second)) s.second = PISTOL.id;
   return { ...s, tunes: Object.fromEntries(Object.entries(s.tunes).map(([id, t]) => [now(id), t])) };
 }
 export function loadSettings(): Settings {
@@ -219,7 +222,7 @@ export const onSettings = new Set<() => void>();
 export const saveSettings = (s: Settings) => { localStorage.setItem(KEY, JSON.stringify(s)); for (const f of onSettings) f(); };
 
 /** The settings that belong to you and not to the computer, so an account carries them. Picture quality and volume stay behind. */
-const YOURS = ["loadouts", "pick", "tunes", "paints", "stamina", "tool", "legs", "difficulty", "name", "sens", "scopeSens", "view", "keys", "toggleAds", "invertY", "markers", "dot", "shake"] as const;
+const YOURS = ["loadouts", "pick", "second", "tunes", "paints", "stamina", "tool", "legs", "difficulty", "name", "sens", "scopeSens", "view", "keys", "toggleAds", "invertY", "markers", "dot", "shake"] as const;
 export type Prefs = Pick<Settings, (typeof YOURS)[number]>;
 export const prefsOf = (s: Settings): Prefs => structuredClone(Object.fromEntries(YOURS.map((k) => [k, s[k]]))) as Prefs;
 export const stockPrefs = () => prefsOf(tidy({}));
@@ -228,7 +231,7 @@ export function readPrefs(raw: unknown): Prefs {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>, kind = (v: unknown) => (Array.isArray(v) ? "array" : v === null ? "null" : typeof v);
   try { return prefsOf(tidy(Object.fromEntries(YOURS.filter((k) => kind(o[k]) === kind(DEFAULTS[k])).map((k) => [k, o[k]])))); } catch { return stockPrefs(); }
 }
-/** What sets two setups apart, in a player's words. Which gun was last out and how good the bots are don't count. */
+/** What sets two setups apart, in a player's words. Which guns were last out and how good the bots are don't count. */
 export function apart(a: Prefs, b: Prefs): string[] {
   const parts: [string, (keyof Prefs)[]][] = [["loadouts", ["loadouts", "tunes", "paints"]], ["character", ["tool", "legs"]], ["keys", ["keys"]], ["sensitivity", ["sens", "scopeSens"]], ["name", ["name"]], ["other settings", ["stamina", "view", "toggleAds", "invertY", "markers", "dot", "shake"]]];
   return parts.filter(([, ks]) => ks.some((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))).map(([what]) => what);
