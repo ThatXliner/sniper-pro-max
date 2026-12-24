@@ -53,9 +53,12 @@ export class Film {
   }
   private me(t: number) { return between(this.story.me, t); }
 
-  /** The best long shot gets a camera that goes along with the bullet. */
+  /** The best long shots get a camera that goes along with the bullet, so long as they're well apart. */
   private pickRide() {
-    const good = this.kills.filter((k) => { const long = k.from.distanceTo(k.at); return k.ridden && long > RIDE && k.t - k.fired < 1.6 && sees(this.walls, k.from, k.at) && k.fired > this.from + 0.4; }), k = good.sort((a, b) => b.from.distanceTo(b.at) - a.from.distanceTo(a.at))[0]; if (!k) return;
+    const good = this.kills.filter((k) => { const long = k.from.distanceTo(k.at); return k.ridden && long > RIDE && k.t - k.fired < 1.6 && sees(this.walls, k.from, k.at) && k.fired > this.from + 0.4; });
+    for (const k of good.sort((a, b) => b.from.distanceTo(b.at) - a.from.distanceTo(a.at))) if (this.rides.length < 3 && this.rides.every((r) => Math.abs(r.k.t - k.t) > 4.5)) this.ride(k); this.rides.sort((a, b) => a.from - b.from);
+  }
+  private ride(k: Kill) {
     const dir = k.at.clone().sub(k.from), long = dir.length(), side = v().crossVectors(dir.normalize(), UP).normalize(); let best: { side: THREE.Vector3; stop: number } | null = null;
     // beside the line and a bit above it, on whichever side has the room
     for (const s of [0.32, -0.32, 0]) { const off = side.clone().multiplyScalar(s).addScaledVector(UP, 0.24), a = k.from.clone().addScaledVector(dir, 1.6).add(off), free = room(this.walls, a, dir, long); if (free > long - 9 && (!best || free > best.stop + 1.5)) best = { side: off, stop: Math.min(free, long - 5.2) + 1.6 }; }
