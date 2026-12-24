@@ -111,7 +111,10 @@ export class Rig {
   }
 
   /** Swaps what the hands hold. */
+  get holding(): HeldModel | null { const root = this.gun.children[0]; return root ? { ...this.held, root } : null; }
   take(m: HeldModel) { this.gun.clear(); this.gun.add(m.root); this.held = m; }
+  /** Stands exactly as another one does. */
+  mimic(r: Rig) { for (const n of BONE_ORDER) this.bones[n]!.quaternion.copy(r.bones[n]!.quaternion); this.bones.hips!.position.copy(r.bones.hips!.position); this.gun.position.copy(r.gun.position); this.gun.quaternion.copy(r.gun.quaternion); }
   setVisible(v: boolean) { this.root.visible = v; this.gun.visible = v; }
   /** Still on its way to the floor. */
   get falling() { return !!this.rag && !this.rag.still; }
