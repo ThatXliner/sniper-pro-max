@@ -131,6 +131,6 @@ for (const def of MAPS) test(`${def.id}: a random walk never falls out of the wo
     const p = new Player(w), sp = def.spawns[s % 2 as 0 | 1][s % 6]!; p.legs = "flow"; p.spawn(new THREE.Vector3(...sp), s); let seed = s * 77 + 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const i = pad(); i.down.add("forward").add("sprint");
     for (let n = 0; n < 60; n++) { p.yaw += (rnd() - 0.5) * 2.4; if (rnd() < 0.5) i.tap("jump"); if (rnd() < 0.4) i.tap("slide"); if (rnd() < 0.2) i.tap("dive"); if (rnd() < 0.3) { p.pitch = (rnd() - 0.5) * 1.6; if (rnd() < 0.5) { const way = p.lob(15); if (way) p.stepTo(way.to); } else { const way = p.along(9.5); if (way) p.dashTo(way.to); } } run(p, i, 0.4); i.down.delete("jump"); i.down.delete("slide"); }
-    expect(p.pos.y).toBeGreaterThan(def.bounds.min[1] - 0.1); expect(p.pos.x).toBeGreaterThan(def.bounds.min[0]); expect(p.pos.x).toBeLessThan(def.bounds.max[0]); expect(Math.abs(p.pos.z)).toBeLessThan(56);
+    expect(p.pos.y).toBeGreaterThan(def.bounds.min[1] - 0.1); expect(p.pos.x).toBeGreaterThan(def.bounds.min[0]); expect(p.pos.x).toBeLessThan(def.bounds.max[0]); expect(p.pos.z).toBeGreaterThan(def.bounds.min[2]); expect(p.pos.z).toBeLessThan(def.bounds.max[2]);
   }
 }, 30000);
