@@ -216,7 +216,8 @@ export class Game {
   private get goal() { return this.settings.mode === "duel" ? RULES.duel.goal : GOAL; }
   /** Reads the score off the server, with your side first. */
   private standing() { const l = this.live; if (!l) return; this.you = l.score[l.side]; this.them = l.score[l.side ? 0 : 1]; this.clock = l.clock; }
-  resume() { this.kept?.(); if (this.live) this.spawn(); this.player.legs = this.settings.legs; this.hold(); this.setPhase("playing"); if (!this.self.alive) this.offer(true); }
+  /** Back into the match. `fresh` puts you at a spawn with whatever you've picked, and nobody scores for it. A live game always does that, because pausing took you off the field. */
+  resume(fresh = false) { this.kept?.(); if (this.live || fresh) this.spawn(); this.player.legs = this.settings.legs; this.hold(); this.setPhase("playing"); if (!this.self.alive) this.offer(true); }
   toMenu() { this.live?.close(); this.live = null; this.setPhase("menu"); this.slot = 0; void this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0 }); this.audio.clarity(1); this.audio.playMusic("music_menu"); this.hold(); }
 
   /** The row of guns is up, so number keys pick one for your next spawn. */
