@@ -12,18 +12,23 @@ await p.evaluate(`(async () => {
   // the camera trails whoever it follows and never sits inside a wall
   const busy = (b) => (b.alive ? (b.move !== "ground" ? 3 : 0) + Math.hypot(b.vel.x, b.vel.z) * 0.3 + (b.feet?.trick ? 2 : 0) : -9);
   const chase = (dt) => {
-    since += dt; const foes = g.squad.enemies, best = [...foes].sort((a, b) => busy(b) - busy(a))[0]; if (!who || (!who.alive && (since += dt * 2) > 2.5) || (since > 6 && busy(who) < 1 && busy(best) > 3)) { who = best; since = 0; first = true; }
+    since += dt; const foes = g.squad.enemies, best = [...foes].sort((a, b) => busy(b) - busy(a))[0]; if (!who || (!who.alive && (since += dt * 2) > 2.5) || (since > 2.5 && busy(who) < 2.5 && busy(best) > 3.5)) { who = best; since = 0; first = true; }
     const c = who.pos.clone().setY(who.pos.y + 1.2), sp = Math.hypot(who.vel.x, who.vel.z); if (sp > 2) { const y = Math.atan2(-who.vel.x, -who.vel.z); yaw = first ? y : yaw + Math.atan2(Math.sin(y - yaw), Math.cos(y - yaw)) * (1 - Math.exp(-2.2 * dt)); }
     let far = 0, pick = 0; for (const a of [0.45, -0.45, 0.1, 0.9, -0.9]) { const d = new V(Math.sin(yaw + a), 0.32, Math.cos(yaw + a)).normalize(), h = w.cast(c, d, 5.2, 0, true), L = h ? h.distance - 0.3 : 5.2; if (L > far + 0.6) { far = L; pick = a; } } want.copy(c).addScaledVector(new V(Math.sin(yaw + pick), 0.32, Math.cos(yaw + pick)).normalize(), Math.max(0.8, far));
     const k = first ? 1 : 1 - Math.exp(-7 * dt); at.lerp(want, k); look.lerp(c, first ? 1 : 1 - Math.exp(-14 * dt)); first = false; const back = tmp.subVectors(at, look), L = back.length(), h = w.cast(look, back.normalize(), L, 0, true); cam.position.copy(look).addScaledVector(back, h ? Math.max(0.5, h.distance - 0.25) : L); cam.lookAt(look); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   };
   if (!eyes) g.pipe.render = (s, _c, f) => { g.vm.root.visible = false; draw(s, cam, cam.position); };
-  let home = 0; window.log = []; window.step = (dt) => {
+  let home = 0, bored = 0; window.log = []; window.step = (dt) => {
     const pl = g.player, d = g.input.down; g.self.hp = 100; if (g.self.alive) g.self.hurt = () => false; if (!g.self.alive) { d.clear(); g.spawn(true); }
     if (eyes) {
       // stands in the open and turns to look, no faster than a hand would
-      const eye = pl.eyePos(), seen = g.squad.enemies.filter((b) => b.alive && b.pos.distanceTo(pl.pos) < 26 && Math.abs(b.pos.y - pl.pos.y) < 6 && w.clear(eye, b.head(new V()))).sort((a, b) => a.pos.distanceTo(pl.pos) - b.pos.distanceTo(pl.pos)); if (!watched?.alive || !seen.includes(watched)) watched = seen[0] ?? null;
-      if (watched) { const t = watched.chest(new V()).sub(eye), y = Math.atan2(-t.x, -t.z), k = 1 - Math.exp(-9 * dt); pl.yaw += Math.atan2(Math.sin(y - pl.yaw), Math.cos(y - pl.yaw)) * k; pl.pitch += (Math.atan2(t.y, Math.hypot(t.x, t.z)) - pl.pitch) * k; d.delete("forward"); }
+      const eye = pl.eyePos(), seen = g.squad.enemies.filter((b) => b.alive && b.pos.distanceTo(pl.pos) < 26 && Math.abs(b.pos.y - pl.pos.y) < 6 && w.clear(eye, b.head(new V())) && w.clear(eye, b.chest(new V()))).sort((a, b) => a.pos.distanceTo(pl.pos) - b.pos.distanceTo(pl.pos)); if (!watched?.alive || !seen.includes(watched)) watched = seen[0] ?? null;
+      if (watched) { const t = watched.chest(new V()).sub(eye), y = Math.atan2(-t.x, -t.z), k = 1 - Math.exp(-9 * dt); pl.yaw += Math.atan2(Math.sin(y - pl.yaw), Math.cos(y - pl.yaw)) * k; pl.pitch += (Math.atan2(t.y, Math.hypot(t.x, t.z)) - pl.pitch) * k; d.delete("forward"); bored = 0; }
+      else if ((bored += dt) > 1.2) {
+        // nobody about: over to somewhere with one of them out in the open in front of it
+        bored = 0; const from = (q) => new V(q[0], q[1] + 1.6, q[2]), all = [...g.world.def.lanes.flat(), ...g.world.def.posts.map((o) => o.peek)], shows = all.flatMap((q) => g.squad.enemies.filter((b) => { const L = b.alive ? b.pos.distanceTo(from(q)) : 0; return L > 8 && L < 18 && w.clear(from(q), b.chest(new V())) && w.clear(from(q), b.pos.clone().setY(b.pos.y + 0.4)); }).map((b) => ({ q, b, n: busy(b) }))).sort((a, b) => b.n - a.n)[0];
+        if (shows) { const { q, b } = shows; home = Math.atan2(-(b.pos.x - q[0]), -(b.pos.z - q[2])); pl.spawn(new V(q[0], q[1] + 0.1, q[2]), home); }
+      }
       else { pl.yaw += Math.atan2(Math.sin(home - pl.yaw), Math.cos(home - pl.yaw)) * (1 - Math.exp(-3 * dt)); pl.pitch *= 0.95; }
     } else { chase(dt); }
     frame(dt); if (who) log.push([who.id, who.brain.do, who.move, who.feet?.trick, Math.hypot(who.vel.x, who.vel.z).toFixed(1)].join(" "));
