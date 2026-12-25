@@ -141,7 +141,8 @@ export class Gadgets {
   foreignBurst(key: string, kind: NadeId, at: THREE.Vector3) { this.cans = this.cans.filter((c) => { if (c.key !== key) return true; this.group.remove(c.mesh); return false; }); if (kind === "smoke") this.cloud(at); }
   cloud(at: THREE.Vector3, age = 0) { const c = this.smoke.add(at, age); if (!age) { this.fx.puff(c, 0xe8e8ea, 24, 5, 1); this.onEvent("pop", c); } }
   update(dt: number, p: Player, hand: THREE.Vector3) {
-    for (const k of Object.values(this.pockets)) k.tick(dt); this.running = Math.max(0, this.running - dt); for (const c of this.charges.values()) if (c !== this.tool || !this.running) c.tick(dt);
+    for (const k of Object.values(this.pockets)) k.tick(dt); this.running = Math.max(0, this.running - dt); // Reel gets a burst of swings, not a life in the air, so hooks wait for the ground
+    for (const c of this.charges.values()) if (c !== this.tool || (!this.running && (this.kind !== "grapple" || p.grounded))) c.tick(dt);
     if (this.cooking) { this.cooking.t += dt; if (this.cooking.t >= NADES[this.cooking.kind].fuse) { const c = this.cooking; this.cooking = null; this.burst(c.kind, this.aim(p).pos, c.t); } }
     this.stepping(dt, p); this.preview(p);
     this.cans = this.cans.filter((c) => {

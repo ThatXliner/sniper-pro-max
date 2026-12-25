@@ -50,7 +50,11 @@ test("anybody who was Jitter is somebody who still exists", () => {
 test("hooking again on the way swings you into the next one, and the same spot or open sky lets go", () => {
   const k = new Kit(); k.slab("cobble", -60, 60, -1, 0, -60, 60); k.slab("cobble", -20, 20, 0, 20, -41, -40); k.slab("cobble", 40, 41, 0, 20, -60, 60); const street = new Collision(k.soup), still = { down: new Set(), hit: new Set(), take: () => false, axis: () => 0 };
   const start = () => { p = new Player(street); p.spawn(new THREE.Vector3(0, 0, 0), 0); p.pitch = 0.2; const g = new Gadgets(street, { smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "grapple"), run = (s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) { p.update(1 / 60, still as never, 0, 1); g.update(1 / 60, p, hand); } }; g.useTool(p); run(0.6); expect(p.move.at).toBe("hook"); return { g, run }; };
-  const a = start(), first = (p.move as { to: THREE.Vector3 }).to; p.yaw = -Math.PI / 2; a.g.useTool(p); expect(p.move.at).toBe("hook"); a.run(0.5); expect(p.move.at).toBe("hook"); expect((p.move as { to: THREE.Vector3 }).to.distanceTo(first)).toBeGreaterThan(20); expect(a.g.tool.n).toBe(1); a.run(1); expect(a.g.tool.n).toBe(2);
+  const a = start(), first = (p.move as { to: THREE.Vector3 }).to; p.yaw = -Math.PI / 2; a.g.useTool(p); expect(p.move.at).toBe("hook"); a.run(0.5); expect(p.move.at).toBe("hook"); expect((p.move as { to: THREE.Vector3 }).to.distanceTo(first)).toBeGreaterThan(20); expect(a.g.tool.n).toBe(1);
   const b = start(); b.g.useTool(p); expect(p.move.at).toBe("air"); expect(b.g.tool.n).toBe(2);
   const c = start(); p.pitch = 1.5; c.g.useTool(p); expect(p.move.at).toBe("air"); expect(c.g.tool.n).toBe(2);
+});
+test("hooks wait for the ground before they come back, unless you get a kill", () => {
+  const who = characterOf("grapple"), g = carry("grapple"); g.tool.n = 0; p.move = { at: "air", since: 0, dived: false }; wait(g, who.refill * 3); expect(g.tool.n).toBe(0); g.reward(); expect(g.tool.n).toBe(1);
+  p.move = { at: "ground" }; wait(g, who.refill + 0.1); expect(g.tool.n).toBe(2);
 });
