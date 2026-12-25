@@ -1,5 +1,5 @@
 import { characterOf } from "./characters";
-import { KNIVES, SIDEARMS, fitted, partsOf, plain, rifleOf, saveSettings, tuned, type Fitted, type Knife, type Loadout, type Rifle, type Settings, type Tool } from "./config";
+import { KNIVES, SIDEARMS, fitted, partsFor, plain, rifleOf, saveSettings, tuned, type Fitted, type Knife, type Loadout, type Rifle, type Settings, type Tool } from "./config";
 
 export interface Carried { /** with its parts and tuning on */ gun: Rifle; parts: Fitted; paint: number }
 /** What you carry for one life. It's a copy, so nothing you change in a menu reaches it until you next spawn. */
@@ -14,7 +14,7 @@ export function takeFirst(s: Settings, i: number) { if (!s.loadouts[i]) return; 
 /** Puts a sidearm in slot 2. */
 export function takeSecond(s: Settings, id: string) { if (!SIDEARMS.some((r) => r.id === id)) return; s.second = id; saveSettings(s); }
 export function outfit(s: Settings): Outfit {
-  const l = picked(s), carried = (q: Loadout): Carried => { const r = rifleOf(q); return { gun: built(s, q), parts: Object.fromEntries(partsOf(q.parts).map((p) => [p.slot, p.id])), paint: s.paints[r.id] ?? r.paint }; };
+  const l = picked(s), carried = (q: Loadout): Carried => { const r = rifleOf(q); return { gun: built(s, q), parts: Object.fromEntries(partsFor(r, q.parts).map((p) => [p.slot, p.id])), paint: s.paints[r.id] ?? r.paint }; };
   return { guns: [carried(l), carried(plain(s.second))], knife: KNIVES.find((k) => k.id === l.knife) ?? KNIVES[0]!, nade: l.nade, tool: s.tool };
 }
 /** What `next` is called beside what you carry now, and whether it's any different. The second gun is only named when it changes. */

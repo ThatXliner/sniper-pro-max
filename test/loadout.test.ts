@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { KNIVES, LEVELS, NADES, PARTS, RIFLES, SIDEARMS, SLOTS, blastAt, fitted, loadSettings, partsOf, picture, readPrefs, sighted, slotsOf, tuned, type Fitted, type Loadout } from "../src/game/config";
+import { KNIVES, LEVELS, NADES, PARTS, RIFLES, SIDEARMS, SLOTS, blastAt, fitted, loadSettings, partsFor, partsOf, picture, readPrefs, sighted, slotsOf, takes, tuned, type Fitted, type Loadout } from "../src/game/config";
 import { DEFAULT_KEYS, gunKey, gunOn } from "../src/engine/keys";
+import { cleanHeld } from "../src/net/protocol";
+import { choose } from "../src/game/arsenal";
 
 const saved = (data: unknown) => { const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => (data === null ? null : JSON.stringify(data)) } as unknown as Storage; try { return loadSettings(); } finally { globalThis.localStorage = was; } };
 /** Every way to fill the slots, empty included. */
@@ -56,7 +58,7 @@ test("sidearms take no parts", () => { for (const r of SIDEARMS) { expect(slotsO
 test("a part id in the wrong slot does nothing", () => { expect(fitted(RIFLES[0]!, { muzzle: "reddot" })).toEqual(RIFLES[0]!); });
 test("a red dot keeps the screen clear, other optics fill it", () => { const s = (o: string) => picture(fitted(RIFLES[0]!, { optic: o })); expect(s("reddot")).toBe(false); expect(s("acog")).toBe(true); expect(s("longscope")).toBe(true); });
 test("a side sight leaves the scope alone and swaps in its own view", () => {
-  for (const r of RIFLES.filter((r) => slotsOf(r).some((s) => s.slot === "optic"))) for (const optic of ["", "longscope", "reddot"]) {
+  for (const r of RIFLES.filter((r) => takes(r, PARTS.find((p) => p.id === "sidedot")!))) for (const optic of ["", "longscope", "reddot"]) {
     const one = fitted(r, { optic }), two = fitted(r, { optic, under: "sidedot" }), side = sighted(two, true); expect(sighted(two, false)).toBe(two); expect([two.scope, two.zoom]).toEqual([one.scope, one.zoom]); expect(two.ads).toBeGreaterThan(one.ads);
     expect(side.scope).toBe("dot"); expect(side.damage).toEqual(r.damage); expect(side.ads).toBeLessThan(fitted(r, { under: "sidedot" }).ads);
   }
@@ -83,3 +85,30 @@ test("every card on the loadout screen has its picture", () => {
 test("a difficulty that isn't one of ours falls back to normal", () => { for (const d of LEVELS) expect(saved({ difficulty: d }).difficulty).toBe(d); expect(saved({ difficulty: "nonsense" }).difficulty).toBe("normal"); });
 test("every gun has a key of its own", () => { const keys = RIFLES.map((_, i) => gunKey(i)); expect(keys.every(Boolean)).toBe(true); expect(new Set(keys).size).toBe(RIFLES.length); expect(gunOn("KeyQ")).toBe(-1); });
 test("the key for the 13th gun does nothing else unless you say so", () => { const n = RIFLES.findIndex((r) => r.id === "bfg50"); expect(n).toBe(12); expect(gunOn("BracketLeft")).toBe(n); expect(gunKey(n)).toBe("["); expect(Object.values(DEFAULT_KEYS).flat()).not.toContain("BracketLeft"); });
+const mosin = RIFLES.find((r) => r.id === "mosin")!, refused = ["sidedot", "sideacog", "quickmag"];
+test("the Mosin takes no side sights and no quick mag", () => {
+  for (const f of [{ under: "sidedot" }, { under: "sideacog" }, { side: "sidedot" }, { mag: "quickmag" }, { under: "sideacog", mag: "quickmag" }] as Fitted[]) expect(fitted(mosin, f)).toEqual(mosin);
+  expect(fitted(mosin, { under: "sidedot", mag: "extended" })).toEqual(fitted(mosin, { mag: "extended" }));
+  expect(fitted(mosin, { mag: "extended" }).mag).toBeGreaterThan(mosin.mag);
+  expect(partsFor(mosin, { under: "sidedot", mag: "quickmag", muzzle: "brake" }).map((p) => p.id)).toEqual(["brake"]);
+  expect(PARTS.filter((p) => takes(mosin, p)).map((p) => p.id).filter((id) => refused.includes(id))).toEqual([]);
+  // every other gun with those slots still takes them
+  for (const r of RIFLES.filter((r) => r !== mosin && slotsOf(r).some((s) => s.slot === "mag"))) expect(fitted(r, { under: "sidedot" }).side).toBeDefined();
+});
+test("a saved Mosin with a side dot and a quick mag comes back bare in those slots", () => {
+  const loadouts = [kit("mosin", { under: "sidedot", mag: "quickmag", muzzle: "brake" }), kit("awp", { under: "sidedot", mag: "quickmag" })];
+  for (const s of [saved({ loadouts, pick: 0 }), readPrefs({ loadouts, pick: 0 })]) {
+    expect(s.loadouts.find((l) => l.rifle === "mosin")).toEqual(kit("mosin", { muzzle: "brake" }));
+    expect(s.loadouts.find((l) => l.rifle === "awp")).toEqual(kit("awp", { under: "sidedot", mag: "quickmag" }));
+  }
+  expect(saved({ loadouts: [kit("mosin", { side: "sideacog", mag: "extended" })], pick: 0 }).loadouts.find((l) => l.rifle === "mosin")).toEqual(kit("mosin", { mag: "extended" }));
+});
+test("someone else's Mosin with a side dot and a quick mag arrives without them", () => {
+  expect(cleanHeld({ id: "mosin", parts: { under: "sidedot", mag: "quickmag", muzzle: "brake" }, paint: mosin.paint })).toEqual({ id: "mosin", parts: { muzzle: "brake" }, paint: mosin.paint });
+  expect(cleanHeld({ id: "mosin", parts: { side: "sideacog" }, paint: mosin.paint }).parts).toEqual({});
+  expect(cleanHeld({ id: "awp", parts: { side: "sideacog", mag: "quickmag" }, paint: 0 }).parts).toEqual({ side: "sideacog", mag: "quickmag" });
+});
+test("a bot never carries a Mosin with a part it refuses", () => {
+  let seed = 1; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 4000; i++) { const h = choose({ snipers: 0, rand }); if (h.id === "mosin") expect(Object.values(h.parts).filter((id) => refused.includes(id!))).toEqual([]); }
+});

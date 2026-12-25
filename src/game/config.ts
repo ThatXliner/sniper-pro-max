@@ -40,6 +40,10 @@ export interface Rifle {
   zero?: number;
   /** how much wall a round can chew through */
   power: number;
+  /** the only parts it takes, by id, when it's that choosy */
+  only?: string[];
+  /** parts that have a slot on it but don't suit it, by id */
+  refuses?: string[];
   kick: number;
   /** what a very big round does on top of its kick: the view jumps `up` times as far and takes up to `slow` times as long to come back down, and its blast lifts dust off the ground from as high as `dust` metres */
   blow?: { up: number; slow: number; dust: number };
@@ -91,7 +95,7 @@ export const RIFLES: Rifle[] = [
   { id: "awp", name: "AWP", model: "awp", blurb: "Bolt-action .338 for the middle distance. From 25 to 55 m, one to the body kills. Handier than the Intervention.", action: "bolt", cycle: 0.85, mag: 7, reload: 2.6, ads: 0.24, zoom: [4, 8], move: 0.96, velocity: 1200, drop: 0, power: 2.6, kick: 1.45, damage: { head: 250, torso: 110, limb: 65 }, hipSpread: 3, scope: "duplex", sound: { shot: "shot_heavy", pitch: 0.92, low: 1.15 }, paint: 0x474c35, falloff: [[24, 0.86], [25, 1], [55, 1], [56, 0.75]] },
   { id: "barrett", name: "Barrett M82", model: "barrett", blurb: "Semi-auto .50 cal. One to the body kills up to 140 m, or through a thin wall up to 80 m. Heavy and slow at everything, so set up first.", action: "semi", cycle: 1.05, mag: 10, reload: 3.6, ads: 0.36, zoom: [5, 10], move: 0.87, velocity: 1700, drop: 0, power: 4.5, kick: 1.8, blow: { up: 1.6, slow: 3, dust: 2.2 }, heft: 1, damage: { head: 300, torso: 160, limb: 85 }, hipSpread: 3.2, scope: "mildot", sound: { shot: "shot_fifty", pitch: 1, low: 2, works: "fifty" }, paint: 0x7d6c52, falloff: [[80, 1], [160, 0.5]] },
   { id: "scout", name: "Scout", model: "scout", blurb: "The fastest there is, to run with, scope and cycle. Heads kill at any range. Bodies take two, or three far off.", action: "bolt", cycle: 0.52, mag: 10, reload: 1.7, ads: 0.13, zoom: [2.8, 5], move: 1.08, velocity: 520, drop: 60, power: 1.4, kick: 0.7, damage: { head: 200, torso: 66, limb: 40 }, hipSpread: 1.2, scope: "chevron", sound: { shot: "shot_light", pitch: 1.05, low: 0.45 }, paint: 0x666c72, falloff: [[40, 1], [90, 0.745]] },
-  { id: "mosin", name: "Mosin-Nagant", model: "bolt_action_rifle_7_62", blurb: "Slow bullet, so aim high and lead. Heads kill at any range, and one to the body finishes anyone who's hurt.", action: "bolt", cycle: 0.78, mag: 5, reload: 2.0, ads: 0.19, zoom: [3.5, 3.5], move: 1.02, velocity: 420, drop: 90, power: 3, kick: 1, damage: { head: 220, torso: 97, limb: 62 }, hipSpread: 1.8, scope: "post", sound: { shot: "shot_wood", pitch: 1, low: 0.75 }, paint: 0x7a4a2a, falloff: [[40, 1], [90, 0.94]] },
+  { id: "mosin", name: "Mosin-Nagant", model: "bolt_action_rifle_7_62", blurb: "Slow bullet, so aim high and lead. Heads kill at any range, and one to the body finishes anyone who's hurt.", action: "bolt", cycle: 0.78, mag: 5, reload: 2.0, ads: 0.19, zoom: [3.5, 3.5], move: 1.02, velocity: 420, drop: 90, power: 3, kick: 1, damage: { head: 220, torso: 97, limb: 62 }, hipSpread: 1.8, scope: "post", sound: { shot: "shot_wood", pitch: 1, low: 0.75 }, paint: 0x7a4a2a, falloff: [[40, 1], [90, 0.94]], refuses: ["sidedot", "sideacog", "quickmag"] },
   { id: "dragunov", name: "Dragunov SVD", model: "dragunov", blurb: "Semi-auto, four shots a second. Two hits if one's to the head, three if not.", action: "semi", cycle: 0.25, mag: 10, reload: 1.9, ads: 0.18, zoom: [3, 6], move: 1, velocity: 560, drop: 70, power: 1.6, kick: 0.62, damage: { head: 85, torso: 45, limb: 30 }, hipSpread: 1.8, scope: "chevron", sound: { shot: "shot_semi", pitch: 1.02, low: 0.55 }, paint: 0x5a3219 },
   // Three of these on purpose. Each has its own trigger rhythm and its own range; another one has to bring a third thing, not other numbers.
   { id: "ak47", name: "AK-47", model: "ak47", blurb: "Full auto. One to the head up to 40 m, or three to the body up close. Climbs, so pull down or tap.", action: "auto", cycle: 0.1, mag: 30, reload: 2.2, ads: 0.17, zoom: [1.35, 1.35], move: 1, velocity: 620, drop: 55, power: 1.3, kick: 0.5, damage: { head: 125, torso: 36, limb: 26 }, hipSpread: 2.6, scope: "none", sound: { shot: "shot_ak", pitch: 1, low: 0.6 }, paint: 0x8c6032, auto: { up: 0.44, side: 0.3, bloom: 0.1 }, falloff: [[20, 1], [50, 0.7]] },
@@ -100,6 +104,7 @@ export const RIFLES: Rifle[] = [
   // the other way round from the rest: nothing much in a doorway, the most of any body shot but the big two down a long street
   { id: "sharps", name: "Sharps 1874", model: "sharps", blurb: "One big, slow bullet that hits harder the farther it flies. Aim high, and stay out of doorways.", action: "single", cycle: 0.3, mag: 1, reload: 1.4, ads: 0.28, zoom: [3, 6], move: 0.95, velocity: 180, drop: 35, power: 3.4, kick: 1.55, damage: { head: 300, torso: 150, limb: 85 }, hipSpread: 2.8, scope: "ladder", sound: { shot: "shot_sharps", pitch: 1, low: 1.35 }, paint: 0x744525, falloff: [[15, 0.28], [60, 1]] },
   { id: "musket", name: "Brown Bess", model: "musket", blurb: "One lead ball and a great deal of smoke. It goes roughly where you point it.", action: "single", cycle: 0.3, mag: 1, reload: 6, ads: 0.26, zoom: [1.25, 1.25], move: 0.94, velocity: 170, drop: 20, power: 1.6, kick: 1.7, damage: { head: 300, torso: 180, limb: 90 }, hipSpread: 1.6, scope: "none", sound: { shot: "shot_musket", pitch: 1, low: 1.5 }, paint: 0x945a30,
+    only: ["laser", "tracker"],
     flint: { wander: 0.9, hang: 0.12, bayonet: { id: "bayonet", name: "Bayonet", blurb: "", swing: 0.85, reach: 3.7, arc: 7, cleave: false, front: 130, back: 240, move: 1 } } },
   { id: "potato", name: "Potato cannon", model: "potato", blurb: "One potato, lobbed. A direct hit kills. A near miss only knocks them about.", action: "single", throws: { what: "potato", girth: 0.06, near: 3 }, cycle: 0.3, mag: 1, reload: 3.2, ads: 0.24, zoom: [1.25, 1.25], move: 0.96, velocity: 60, drop: 16, zero: 12, power: 0, kick: 1.2, damage: { head: 200, torso: 150, limb: 110 }, hipSpread: 1.8, scope: "none", sound: { shot: "shot_potato", pitch: 1, low: 0 }, paint: 0xe4e1d6 },
   // the one for walls: nothing else may have more `power`, and three seconds between shots is what that costs
@@ -128,17 +133,17 @@ export const sighted = (r: Rifle, side: boolean): Rifle => (side && r.side ? { .
 const raise = (r: Rifle, k: number): Partial<Rifle> => ({ ads: r.ads * k, ...(r.side ? { side: { ...r.side, ads: r.side.ads * k } } : {}) });
 
 export type Slot = "optic" | "muzzle" | "under" | "mag";
-export interface Part { id: string; slot: Slot; name: string; note: string; canted?: true; fit(r: Rifle): Partial<Rifle> }
+export interface Part { id: string; slot: Slot; name: string; note: string; canted?: true; /** goes only on a gun whose `only` names it */ listed?: true; fit(r: Rifle): Partial<Rifle> }
 export const SLOTS: { slot: Slot; label: string; bare: string; note: string }[] = [
   { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
   { slot: "under", label: "Under", bare: "Nothing", note: "No extra attachment." }, { slot: "mag", label: "Magazine", bare: "Stock", note: "The usual one." },
 ];
 /** The places this gun takes a part. One that holds a single round has no magazine to swap, a sidearm stays as it is, and nothing you can buy fits a silly gun. Nothing made since fits a musket either, but it gets one slot for the joke: a laser or a ballistic tracker, taped on. */
 export const slotsOf = (r: Pick<Rifle, "id" | "action" | "flint" | "throws">) => (r.throws || SIDEARMS.some((q) => q.id === r.id) ? [] : r.flint ? SLOTS.filter((s) => s.slot === "under") : SLOTS.filter((s) => s.slot !== "mag" || r.action !== "single"));
-/** The only parts a musket takes. The tracker goes on nothing else. */
-const TAPED = ["laser", "tracker"];
-/** Whether this gun takes this part: it has the slot, and a musket's slot holds only what can be taped on. */
-export const takes = (r: Pick<Rifle, "id" | "action" | "flint" | "throws">, p: Part) => slotsOf(r).some((s) => s.slot === p.slot) && (r.flint ? TAPED.includes(p.id) : p.id !== "tracker");
+/** Whether this gun takes this part: it has the slot, the part is on its list if it keeps one (and a part that waits to be listed is), and it doesn't refuse it. */
+export const takes = (r: Pick<Rifle, "id" | "action" | "flint" | "throws" | "only" | "refuses">, p: Part) => slotsOf(r).some((s) => s.slot === p.slot) && (r.only ? r.only.includes(p.id) : !p.listed) && !r.refuses?.includes(p.id);
+/** The parts of a kit that this gun takes. */
+export const partsFor = (r: Parameters<typeof takes>[0], f?: Fitted) => partsOf(f).filter((p) => takes(r, p));
 /** Every part gives something and costs something. */
 export const PARTS: Part[] = [
   // first, so they're timed against the bare gun whatever optic goes on after
@@ -152,7 +157,7 @@ export const PARTS: Part[] = [
   { id: "bipod", slot: "under", name: "Bipod", note: "Crouch and stay put: no sway, little kick. Heavier.", fit: (r) => ({ bipod: true, move: r.move * 0.95 }) },
   { id: "foregrip", slot: "under", name: "Foregrip", note: "Scopes in faster, kicks a little more.", fit: (r) => ({ ...raise(r, 0.8), kick: r.kick * 1.12 }) },
   { id: "laser", slot: "under", name: "Laser", note: "Much tighter from the hip. They can see it too.", fit: (r) => ({ laser: true, hipSpread: r.hipSpread * 0.4, notice: (r.notice ?? 0) - 0.1 }) },
-  { id: "tracker", slot: "under", name: "Ballistic tracker", note: "Draws where each ball really went, and where it landed. Heavier to raise.", fit: (r) => ({ tracker: true, ads: r.ads * 1.15, move: r.move * 0.97 }) },
+  { id: "tracker", slot: "under", listed: true, name: "Ballistic tracker", note: "Draws where each ball really went, and where it landed. Heavier to raise.", fit: (r) => ({ tracker: true, ads: r.ads * 1.15, move: r.move * 0.97 }) },
   { id: "extended", slot: "mag", name: "Extended", note: "More rounds. Slower reload.", fit: (r) => ({ mag: Math.ceil(r.mag * 1.5), reload: r.reload * 1.25 }) },
   { id: "quickmag", slot: "mag", name: "Quick mag", note: "Much faster reload. Fewer rounds.", fit: (r) => ({ mag: Math.max(3, Math.floor(r.mag * 0.75)), reload: r.reload * 0.58 }) },
 ];
@@ -163,7 +168,7 @@ export const partsOf = (f: Fitted = {}) => {
   const side = cantedPart(f.under) ?? cantedPart(f.side);
   return PARTS.filter((p) => p.canted ? p === side : f[p.slot] === p.id);
 };
-export const fitted = (r: Rifle, f?: Fitted): Rifle => partsOf(f).filter((p) => takes(r, p)).reduce((q, p) => ({ ...q, ...p.fit(q) }), r);
+export const fitted = (r: Rifle, f?: Fitted): Rifle => partsFor(r, f).reduce((q, p) => ({ ...q, ...p.fit(q) }), r);
 
 export interface Knife { id: string; name: string; blurb: string; /** seconds per swing */ swing: number; reach: number; /** half-angle of the cut, in degrees */ arc: number; /** cuts everyone in the arc instead of the first */ cleave: boolean; front: number; back: number; move: number }
 export const KNIVES: Knife[] = [

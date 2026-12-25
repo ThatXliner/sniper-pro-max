@@ -4,7 +4,7 @@ import { gltf, surfaceMap } from "../engine/world";
 import { LAYER, lit, type LitKind } from "../engine/lighting";
 import { clone as cloneRig } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { KNIVES, partsOf, weaponOf, type Fitted, type Held, type NadeId, type Tool } from "./config";
+import { KNIVES, RIFLES, partsFor, partsOf, weaponOf, type Fitted, type Held, type NadeId, type Tool } from "./config";
 import type { HeldModel } from "./rig";
 
 type Mats = Record<string, THREE.MeshStandardMaterial>;
@@ -162,7 +162,7 @@ export async function fit(g: GunModel, model: string, parts: Fitted) {
   for (const o of (g.root.userData.parts ?? []) as THREE.Object3D[]) o.removeFromParent();
   g.at.muzzle.copy(base.muzzle); g.at.sight.copy(base.sight); g.at.fore.copy(base.fore); g.laser = g.side = null; if (g.mag) g.mag.scale.setScalar(1);
   const on: THREE.Object3D[] = (g.root.userData.parts = []), put = (n: string, x: number, y: number, z: number, k = 1) => { const o = gear.take(n); o.position.set(x, y, z); o.scale.setScalar(k); g.root.add(o); on.push(o); return o; };
-  const chosen = m ? partsOf(parts) : [], has = (id: string) => chosen.some((p) => p.id === id);
+  const gun = RIFLES.find((r) => r.model === model), chosen = m ? (gun ? partsFor(gun, parts) : partsOf(parts)) : [], has = (id: string) => chosen.some((p) => p.id === id);
   const bare = !chosen.some((p) => p.slot === "optic"), post = g.root.getObjectByName("front"); if (g.scope) g.scope.visible = bare; if (post) post.visible = bare; if (!m) return;
   for (const p of chosen) {
     if (p.slot === "optic") { const [y, z] = m.rail, at = z - (p.id === "longscope" ? 0.07 : 0); put(p.id, 0, y, at); if (p.id === "reddot") put("reddot_glass", 0, y, at); g.at.sight.copy(gear.mark(`${p.id}_sight`)).add(new THREE.Vector3(0, y, at + (p.id === "reddot" ? 0.09 : 0))); }
@@ -170,7 +170,7 @@ export async function fit(g: GunModel, model: string, parts: Fitted) {
     if (p.slot === "muzzle") { const back = p.id === "suppressor" ? 0.012 : 0.03; put(p.id, base.muzzle.x, base.muzzle.y, base.muzzle.z + back, m.bore); g.at.muzzle.z += back - (p.id === "suppressor" ? 0.2 : 0.078) * (m.bore ?? 1); }
     if (p.slot === "under" && !p.canted) { const node = model === "musket" && p.id === "laser" ? "musket_laser" : p.id; put(node, 0, m.under[0], m.under[1]); if (p.id === "laser") g.laser = gear.mark(`${node}_eye`).add(new THREE.Vector3(0, ...m.under)); }
   }
-  if (model === "bolt_action_rifle_7_62") { /* a box if you fitted one, or else five on a strip that only shows on its way in */ if (g.mag) { const box = has("extended"), o = gear.take(box ? "mosin_mag" : "mosin_clip"); if (box) o.position.set(0, -0.022, -0.1); else { o.position.set(0, 0.034, -0.03); o.rotation.x = -Math.PI / 2; } g.mag.add(o); on.push(o); g.mag.visible = box; g.mag.userData.shy = !box; } return; }
+  if (model === "bolt_action_rifle_7_62") { /* a box if you fitted one, or else five on a strip that only shows on its way in */ if (g.mag) { const box = has("extended"), o = gear.take(box ? "mosin_mag" : "mosin_clip"); if (box) o.position.set(0, 0.002, -0.115); else { o.position.set(0, 0.034, -0.03); o.rotation.x = -Math.PI / 2; } g.mag.add(o); on.push(o); g.mag.visible = box; g.mag.userData.shy = !box; } return; }
   if (model === "ppsh") { if (g.mag) { const k = has("extended") ? 1.2 : has("quickmag") ? 0.8 : 1; g.mag.scale.set(k, k, 1); } return; }
   if (g.mag && has("extended")) g.mag.scale.y = 1.45; if (g.mag && has("quickmag")) g.mag.scale.y = 0.8;
 }
