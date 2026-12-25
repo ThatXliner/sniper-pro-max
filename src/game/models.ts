@@ -131,7 +131,7 @@ async function loadMosin(kind: LitKind): Promise<GunModel> {
 /** How each rifle takes parts: where its rail and handguard are, and how big a part looks right on it. In gun space, like `at`. */
 export const MOUNT: Record<string, { rail: [y: number, z: number]; under: [y: number, z: number]; bore?: number }> = {
   intervention: { rail: [0.0915, -0.04], under: [0.027, -0.47], bore: 1.02 }, awp: { rail: [0.0765, -0.04], under: [-0.002, -0.35], bore: 1.02 }, scout: { rail: [0.0665, -0.02], under: [0.009, -0.3], bore: 0.82 },
-  bolt_action_rifle_7_62: { rail: [0.07, -0.02], under: [0.0, -0.42], bore: 0.8 }, dragunov: { rail: [0.078, -0.06], under: [0.011, -0.36], bore: 0.82 }, barrett: { rail: [0.1005, -0.02], under: [0.026, -0.44], bore: 1.2 },
+  bolt_action_rifle_7_62: { rail: [0.07, -0.02], under: [0.026, -0.45], bore: 0.8 }, dragunov: { rail: [0.078, -0.06], under: [0.011, -0.36], bore: 0.82 }, barrett: { rail: [0.1005, -0.02], under: [0.026, -0.44], bore: 1.2 },
   ak47: { rail: [0.0865, -0.02], under: [0.018, -0.29], bore: 0.8 }, m16: { rail: [0.0765, -0.01], under: [0.0265, -0.3], bore: 0.8 }, ppsh: { rail: [0.0715, -0.02], under: [0.0325, -0.27], bore: 0.95 }, sharps: { rail: [0.0685, -0.15], under: [0.0205, -0.31], bore: 1 },
 };
 /** How far a side sight leans to the right, so how far the gun rolls to bring it level. */
