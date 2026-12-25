@@ -59,6 +59,16 @@ Shift's wall is cut and mixed from these, all CC0 and all at the speed they were
 - [rock hitting icy lake](https://freesound.org/people/ultraaxvii/sounds/591152/) by ultraaxvii, [Ice Piece Drop On Frozen Puddle](https://freesound.org/people/jakubp.jp/sounds/557110/) by jakubp.jp, and [ice break on ice](https://freesound.org/people/itinerantmonk108/sounds/668786/) by itinerantmonk108: bullets hitting it
 - [ICEBrk_Break04](https://freesound.org/people/InMotionAudio/sounds/719973/) by InMotionAudio, and [Breaking icicles 4](https://freesound.org/people/AugustSandberg/sounds/677718/) by AugustSandberg: a part shot down, and the wall going when its time is up
 
+The melee weapons are trimmed, filtered and level-matched from these, all at the speed they were recorded. CC0 unless marked:
+
+- [Swinging a Large Knife or Sword](https://freesound.org/people/MoveAwayPodcast/sounds/555732/) by MoveAwayPodcast, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the machete's swing
+- [Swoosh](https://freesound.org/people/pasdepoisson/sounds/201216/) by pasdepoisson, a baseball bat swung past the mic: the bat's swing
+- [Medium Stick Whooshes, Multiple Takes 01](https://freesound.org/people/HECKFRICKER/sounds/728718/) by HECKFRICKER: the hammer's swing
+- [Whoosh - Long Bamboo stick - OS ST 13](https://freesound.org/people/Sadiquecat/sounds/855844/) by Sadiquecat, and [Short Whoosh, 13x](https://freesound.org/people/Kinoton/sounds/427979/) by Kinoton: the stick's swing
+- [Close Combat Baseball Bat Head Hits Multiple](https://freesound.org/people/cjfilmmaker/sounds/328317/) by cjfilmmaker, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), over [Punches and hits](https://freesound.org/people/DSPena/sounds/241950/) by DSPena: the bat's hit
+- [Hammer hitting body](https://freesound.org/people/davethefxguy/sounds/515860/) by davethefxguy: the hammer's hit
+- [Wooden Stick Whacks Medicine Ball](https://freesound.org/people/bmacphail/sounds/569541/) by bmacphail, and [Stick Hits the Head](https://freesound.org/people/maatre/sounds/735436/) by maatre: the stick's hit
+
 ## How bodies move
 The strides are recordings of real people, retimed, evened out and cut down to the few numbers a body needs (`tools/motion.ts`):
 

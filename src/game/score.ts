@@ -33,7 +33,7 @@ export class Score {
     this.kills++; this.run++; this.best = Math.max(this.best, this.run); this.longest = Math.max(this.longest, k.distance); this.bestMulti = Math.max(this.bestMulti, this.chain);
     const g = this.gun(k.weapon); g.kills++; if (k.zone === "head") g.heads++; if (this.chain === 3) this.triples++; if (k.tags.walls > 0) this.walls++;
     const a: Award[] = [], t = k.tags, add = (text: string, points: number, big = false) => a.push({ text, points, big });
-    if (k.zone === "head") { this.heads++; if (t.eye) add("Shot your eye out", 250, true); else add("Headshot", 150, true); } else if (t.by === "backstab") add("Backstab", 175, true); else if (t.by === "knife") add("Knifed", 150, true); else if (t.by === "bayonet") add("Bayoneted", 150, true); else if (t.by === "blast" || t.by === "cooked") add("Blown up", 100); else if (t.by === "firework") add("Went out with a bang", 150, true); else add(DONE[k.weapon] ?? "Kill", 100);
+    if (k.zone === "head") { this.heads++; if (t.eye) add("Shot your eye out", 250, true); else add("Headshot", 150, true); } else if (t.by === "backstab") add("Backstab", 175, true); else if (t.by === "knife") add("Knifed", 150, true); else if (t.by === "blunt") add("Clubbed", 150, true); else if (t.by === "bayonet") add("Bayoneted", 150, true); else if (t.by === "blast" || t.by === "cooked") add("Blown up", 100); else if (t.by === "firework") add("Went out with a bang", 150, true); else add(DONE[k.weapon] ?? "Kill", 100);
     if (t.by === "ramrod") add("Fired the ramrod", 200, true);
     if (t.by === "cooked") add("Well cooked", 50);
     if (t.bodies > 0) add(t.bodies > 1 ? `Collateral ×${t.bodies + 1}` : "Collateral", 150);
