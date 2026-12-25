@@ -3,6 +3,7 @@ import type { Collision } from "../engine/world";
 import { BAND_GLSL, LAYER, NOISE_GLSL, band, shared } from "../engine/lighting";
 import { IN, OUT, seg } from "./ease";
 import { FADE, apart, over, risen, strength, taken, type Trip } from "./passage";
+import { wear } from "./models";
 import { Rig, type HeldModel, type PoseInput } from "./rig";
 
 /** Shadow with light burning at its edges: what it covers goes dark, and what it adds glows. */
@@ -28,7 +29,7 @@ function cards(n: number, seeds: THREE.InstancedBufferAttribute, kinds: THREE.In
 class Figure {
   readonly rig: Rig; private u = { uBand: { value: new THREE.Vector4() }, uBandTint: { value: new THREE.Color() }, uRise: { value: 0 }, uApart: { value: 0 }, uTime: shared.uTime }; private skin: THREE.Material; private eyes: THREE.Material; private casts = false;
   constructor(soldier: THREE.Object3D, tint: THREE.Color) {
-    this.u.uBandTint.value.copy(tint); this.skin = this.dark(false); this.eyes = this.dark(true); this.rig = new Rig(soldier);
+    this.u.uBandTint.value.copy(tint); this.skin = this.dark(false); this.eyes = this.dark(true); this.rig = new Rig(soldier); /* only one of them goes through the dark */ wear(this.rig.root, "blink");
     this.rig.root.traverse((o) => { if (o instanceof THREE.Mesh) o.material = (o.material as THREE.Material).name === "visor" ? this.eyes : this.skin; }); this.rig.setVisible(false);
   }
   private dark(eyes: boolean) {

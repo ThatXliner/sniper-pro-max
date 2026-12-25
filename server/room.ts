@@ -4,7 +4,7 @@ import type { Hit, Person } from "../src/game/actor";
 import { cleanLevel } from "../src/game/level";
 import { Bot, Squad } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, HEAL, NADES, RIFLES, healed, weaponOf, type Difficulty, type Held } from "../src/game/config";
+import { DIFFICULTY, HEAL, NADES, RIFLES, healed, weaponOf, type Difficulty, type Held, type Tool } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import type { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
@@ -30,7 +30,7 @@ class Bones extends Rig { constructor(src: THREE.Object3D) { super(src); } overr
 /** A person in a room. Where they are is their word; whether they live is the room's. */
 export class Guest implements Person {
   readonly human = true; level = 0; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; life = 0; notice = 0; decoy: Person["decoy"] = null;
-  pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; diedAt = -9; /** when they last raised a wall */ walled = -9; /** when they were last told to come back */ told = -9; /** what they've thrown that hasn't landed yet */ thrown: { w: string; at: number; o: THREE.Vector3 }[] = []; held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint };
+  pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; diedAt = -9; /** when they last raised a wall */ walled = -9; /** when they were last told to come back */ told = -9; /** what they've thrown that hasn't landed yet */ thrown: { w: string; at: number; o: THREE.Vector3 }[] = []; held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; /** whose clothes they have on, once they've said */ tool?: Tool;
   constructor(readonly id: number, readonly name: string, readonly team: Team, readonly send: (m: Down) => void) {}
   eye(o: THREE.Vector3) { return o.set(this.pos.x, this.pos.y + this.tall - 0.16, this.pos.z); }
   head(o: THREE.Vector3) { return this.eye(o); }
@@ -64,7 +64,7 @@ export class Room {
   private get rules() { return RULES[this.kind]; }
   get full() { return this.people.length >= this.rules.seats * 2; }
   private tell(m: Down, but?: Guest) { for (const p of this.people) if (p !== but) p.send(m); }
-  private seats(): Seat[] { return [...this.people, ...this.squad.bots].map((a) => ({ id: a.id, name: a.name, team: a.team, real: a.human, kills: a.kills, deaths: a.deaths, held: a.held, ...(a instanceof Guest && a.level ? { level: a.level } : {}) })); }
+  private seats(): Seat[] { return [...this.people, ...this.squad.bots].map((a) => ({ id: a.id, name: a.name, team: a.team, real: a.human, kills: a.kills, deaths: a.deaths, held: a.held, ...(a instanceof Guest && a.level ? { level: a.level } : {}), ...(a instanceof Guest && a.tool ? { tool: a.tool } : {}) })); }
   private count(team: Team) { return this.people.filter((p) => p.team === team).length; }
 
   join(name: string, send: (m: Down) => void, want?: Team, level = 0): Guest {
@@ -103,6 +103,7 @@ export class Room {
     else if (m.t === "splat") this.splat(g, m);
     else if (m.t === "lv") { const n = cleanLevel(m.n); if (n !== g.level) { g.level = n; this.tell({ t: "level", id: g.id, n }); } }
     else if (m.t === "hold") { if (JSON.stringify(m.held) === JSON.stringify(g.held)) return; g.held = m.held; this.tell({ t: "hold", id: g.id, held: g.held }, g); }
+    else if (m.t === "wear") { if (m.tool === g.tool) return; g.tool = m.tool; this.tell({ t: "wear", id: g.id, tool: m.tool }, g); }
     else if (m.t === "fade") { if (g.alive) this.tell({ t: "fade", id: g.id }, g); }
     else if (m.t === "hit") this.hit(g, m);
     else if (m.t === "ouch") {
