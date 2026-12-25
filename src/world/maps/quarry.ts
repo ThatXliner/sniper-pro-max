@@ -376,6 +376,8 @@ function trolley(k: Kit, x: number, z: number) {
 function rack(k: Kit, x: number, z: number, tints: number[]) {
   const L = 3.1; for (const d of [-1.2, 1.2]) { for (const e of [-1, 1]) bar(k, "enamel", [x + e * 0.62, 0.1, z + d], [x, 2.0, z + d], 0.09, 0.09, DARK); k.box("enamel", x, 0.04, z + d, 1.55, 0.12, 0.14, { tint: DARK }); }
   for (const e of [-1, 1]) for (let i = 0; i < 6; i++) { const h = k.rand(1.55, 1.85), l = L - k.rand(0, 0.5); k.box("marble", x + e * (0.33 + i * 0.062), 0.16, z + k.rand(-0.1, 0.1), 0.03, h, l, { roll: e * 0.2, tint: tints[i % tints.length], bevel: 0.004 }); }
+  // the slabs lean in over the gap between them, so anyone who slid in under them couldn't stand up or get out again
+  k.clip(x - 0.15, x + 0.15, 0, 1, z - 1.2, z + 1.2);
 }
 /** Someone here has been using the offcuts. */
 function sculptor(k: Kit) {

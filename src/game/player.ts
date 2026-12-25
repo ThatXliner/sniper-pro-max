@@ -13,6 +13,8 @@ export const JUMP = Math.sqrt(2 * G * 4 * STUD);
 const RISE = JUMP / G, R = 0.34, STAND = 1.78, LOW = 1.0, ASIDE = [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4, 0.5, -0.5];
 /** Metres a second at a walk, before the gun's weight. */
 export const WALK = 14.5 * STUD;
+/** how far the body reaches out from its middle */
+export const BODY_RADIUS = R;
 const SPRINT = WALK * 1.4, AIM = WALK * 0.7, CROUCH = WALK * 0.55;
 /** A slide needs this much of a run-up, starts at SLIDE and lets you go at walking pace. TOP is the most a chain can reach. */
 const RUNUP = WALK * 1.2, SLIDE = 34 * STUD, TOP = 44 * STUD;

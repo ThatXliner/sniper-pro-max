@@ -5,7 +5,7 @@ import type { Legs } from "./config";
 import { leaps, linksOf, perform, type Leaps, type Link, type Way } from "./links";
 import type { Nav } from "./nav";
 import { FLICK, Pad, facing, turned } from "./pad";
-import { Player, WALK, type MoveEvent } from "./player";
+import { BODY_RADIUS, Player, WALK, type MoveEvent } from "./player";
 import { STILL } from "./recoil";
 import type { MOVES } from "./tape";
 
@@ -94,10 +94,12 @@ export class Feet {
     if (this.act) return; this.off += dt; if (this.off > 0.4 && !this.home) { const m = this.way(); this.home = m < 0 ? this.safe.clone() : new THREE.Vector3(g.nav.x[m]!, g.nav.y[m]!, g.nav.z[m]!); g.count("strayed"); }
     if (this.off > 3) { g.count("rescued"); this.back(); }
   }
-  /** The nearest floor it knows that it can walk straight out over, knees to head, since the nearest of all can be on the far side of a wall it climbed. */
+  /** The nearest floor it knows that it can walk straight out over, knees to head, since the nearest of all can be on the far side of a wall it climbed. It can't be any higher than a step, and it has to have room for a body all the way down onto it, since the nearest of all can be right over its head or right under whatever it's standing on. */
   private way() {
-    const { nav, world, leaps } = this.g, { pos } = this.body, a = new THREE.Vector3(), b = new THREE.Vector3();
-    return nav.nearest(pos, 8, leaps.open, 2.5, (i) => [0.3, 0.9, 1.4].every((h) => world.clear(a.set(pos.x, pos.y + h, pos.z), b.set(nav.x[i]!, pos.y + h, nav.z[i]!))));
+    const { nav, world, leaps } = this.g, { pos } = this.body, a = new THREE.Vector3(), b = new THREE.Vector3(), drop = new THREE.Box3();
+    const over = (i: number) => [0.3, 0.9, 1.4].every((h) => world.clear(a.set(pos.x, pos.y + h, pos.z), b.set(nav.x[i]!, pos.y + h, nav.z[i]!)));
+    const down = (i: number) => { const x = nav.x[i]!, y = nav.y[i]!, z = nav.z[i]!; return y < pos.y + 0.45 && world.empty(drop.set(a.set(x - BODY_RADIUS, y + 0.45, z - BODY_RADIUS), b.set(x + BODY_RADIUS, Math.max(pos.y, y + 0.45) + 0.3, z + BODY_RADIUS))); };
+    return nav.nearest(pos, 8, leaps.open, 2.5, (i) => over(i) && down(i));
   }
   private back() { const { stamina } = this.body; this.body.place(this.safe, this.b.yaw, 0); this.body.stamina = stamina; this.act = this.trick = this.home = null; this.off = 0; this.shaken = this.g.now + SHAKEN; }
   private heard(e: MoveEvent, power: number) {
@@ -176,8 +178,10 @@ export class Feet {
     if (o.mood === "peek" && o.peek?.how) { const { how, at } = o.peek; o.peek.how = undefined; return how === "slide" ? this.start("across", this.across(at)) : how === "pop" ? this.start("pop", this.pop(at)) : this.start("hop", this.hop(at.x - body.pos.x, at.z - body.pos.z)); }
     if (o.mood === "hide") { if (!begun || !o.cover || !o.gaze) return null; const L = flat(o.cover, body.pos); return L > 1.3 && stamina > SLIDE && r < 0.6 ? this.start("across", this.across(o.cover, o.low)) : null; }
     if (o.mood === "duel") return this.dodge();
-    if (!w || !o.run) return null;
+    if (!w) return null;
+    // a jump or a climb on its way is the only way on, so it goes at a walk too
     const p = w.path[w.i]; if (p?.via && flat(p, body.pos) < 0.5 && Math.abs(p.y - body.pos.y) < 0.6) return this.start("link", this.link(p.via));
+    if (!o.run) return null;
     if (!this.quick()) return null; const a = this.ahead();
     // slides into the cover it's running for
     if (o.home && this.spent !== w && a.total > 3 && a.total < 7 && a.straight > a.total * 0.75 && stamina > SLIDE) { this.spent = w; return r < (o.mood === "bolt" ? 0.95 : taste.slide) ? (stamina > DIVE && Math.random() < taste.dive * (o.mood === "bolt" ? 1.2 : 0.4) && a.total > 5 ? this.start("dive", this.dive(...this.toward(p!))) : this.start("slide", this.slide(true))) : null; }
