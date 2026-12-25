@@ -12,7 +12,7 @@ import { Career } from "../src/game/career";
 import { DIFFICULTY, FIELD, forgiven, levelOf, loadSettings, MODES, NADES, online, plain, prefsOf, RIFLES, untimed, type Difficulty, type Mode, type SandboxSetup, type Settings } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { Nav } from "../src/game/nav";
-import { stockOnly } from "../src/game/outfit";
+import { tunable } from "../src/game/outfit";
 import { Player } from "../src/game/player";
 import { Rig } from "../src/game/rig";
 import { Sandbox, type Spot } from "../src/game/sandbox";
@@ -32,8 +32,8 @@ const run = (p: Player, i: ReturnType<typeof pad>, s: number, each?: () => void)
 
 describe("the mode", () => {
   test("it's offline, untimed and fully yours, and the others are as they were", () => {
-    const say = (m: Mode) => [online(m), untimed(m), stockOnly({ mode: m, room: "open" }), forgiven(m, "chill") > 0];
-    expect(Object.fromEntries(MODES.map((m) => [m, say(m)]))).toEqual({ skirmish: [false, false, false, true], endless: [false, true, false, true], sandbox: [false, true, false, true], live: [true, false, true, false], duel: [true, false, true, false] });
+    const say = (m: Mode) => [online(m), untimed(m), tunable({ mode: m }), forgiven(m, "chill") > 0];
+    expect(Object.fromEntries(MODES.map((m) => [m, say(m)]))).toEqual({ skirmish: [false, false, false, true], endless: [false, true, false, true], sandbox: [false, true, true, true], live: [true, false, false, false], duel: [true, false, false, false] });
   });
   test("its bots are its own, so your matches stay as hard as you left them", () => { const s = { difficulty: "sharp" as const, sandbox: setup({ level: "ducks" }) }; expect(MODES.map((mode) => levelOf({ ...s, mode }))).toEqual(["sharp", "sharp", "ducks", "sharp", "sharp"]); });
   test("nothing you do in it is recorded, even if you've picked another mode by the time it's saved", () => {

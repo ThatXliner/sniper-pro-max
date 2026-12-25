@@ -4,10 +4,10 @@ import { KNIVES, SIDEARMS, fitted, partsFor, plain, rifleOf, saveSettings, tuned
 export interface Carried { /** with its parts and tuning on */ gun: Rifle; parts: Fitted; paint: number }
 /** What you carry for one life. It's a copy, so nothing you change in a menu reaches it until you next spawn. */
 export interface Outfit { /** by slot */ guns: [Carried, Carried]; knife: Knife; nade: Loadout["nade"]; tool: Tool }
-/** In an open live game everyone's guns are stock, apart from their parts. */
-export const stockOnly = (s: Pick<Settings, "mode" | "room">) => s.mode === "duel" || (s.mode === "live" && s.room === "open");
-/** A loadout's gun with its parts and tuning applied. */
-export const built = (s: Settings, l: Loadout): Rifle => { const r = rifleOf(l); return tuned(fitted(r, l.parts), stockOnly(s) ? {} : s.tunes[r.id]); };
+/** Tuning is a sandbox toy. In every other mode a gun handles the same for everyone, apart from its parts. */
+export const tunable = (s: Pick<Settings, "mode">) => s.mode === "sandbox";
+/** A loadout's gun with its parts on, and its tuning where that counts. */
+export const built = (s: Settings, l: Loadout): Rifle => { const r = rifleOf(l); return tuned(fitted(r, l.parts), tunable(s) ? s.tunes[r.id] : {}); };
 export const picked = (s: Settings): Loadout => s.loadouts[s.pick] ?? s.loadouts[0]!;
 /** Puts a rifle in slot 1. */
 export function takeFirst(s: Settings, i: number) { if (!s.loadouts[i]) return; s.pick = i; saveSettings(s); }

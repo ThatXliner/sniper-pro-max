@@ -5,7 +5,7 @@ import { FAR } from "../game/range";
 import { WALK } from "../game/player";
 import { loose, pattern } from "../game/recoil";
 import type { Game } from "../game/game";
-import { takeFirst, takeSecond } from "../game/outfit";
+import { takeFirst, takeSecond, tunable } from "../game/outfit";
 import type { Bench } from "../game/viewmodel";
 import { characterOf } from "../game/characters";
 import { powerIcon } from "./character";
@@ -91,7 +91,7 @@ export class LoadoutScreen {
     if (this.at === "knife") return { title: "Knife", now: l.knife, list: KNIVES.map((k) => ({ id: k.id, name: k.name, note: k.blurb, img: k.id })) };
     if (this.at === "nade") return { title: "Grenade", now: l.nade, list: (["frag", "impact", "stun"] as const).map((k) => ({ id: k, name: NADES[k].name, note: NADES[k].note, img: k })) };
     if (this.at === "second") return { title: "Second gun", now: l.rifle, list: SIDEARMS.map((q) => ({ id: q.id, name: q.name, note: q.blurb, img: q.id })) };
-    if (!slot) return { title: "Paint and tuning", now: "", list: [] };
+    if (!slot) return { title: tunable(this.s) ? "Paint and tuning" : "Paint", now: "", list: [] };
     return { title: slot.label, now: l.parts[slot.slot] ?? "", list: [{ id: "", name: slot.bare, note: slot.note, img: this.bare(slot.slot, r) }, ...PARTS.filter((p) => p.slot === slot.slot && takes(rifleOf(l), p)).map((p) => ({ id: p.id, name: p.name, note: p.note, img: partPicture(p.id, r) }))] };
   }
   private bare(slot: Slot, rifle: string) { return slot === "optic" ? `scope-${rifle}` : slot === "mag" && rifle !== "mosin" ? `mag-${rifle}` : undefined; }
@@ -108,17 +108,17 @@ export class LoadoutScreen {
     const focus = (document.activeElement as HTMLElement | null)?.dataset.key, here = this.slots.contains(document.activeElement); this.slots.replaceChildren(); this.slots.hidden = this.at === "knife" || this.at === "nade"; const parts = slotsOf(r);
     const tile = (at: Bench, label: string, art: string, value: string) => { const b = this.tag(button(at === this.at ? "on" : "", `${art}<span>${label}</span><b>${value}</b>`, () => this.go(at === this.at ? this.home : at)), `slot-${at}`), dot = () => this.dots.get(at as Slot); b.onpointerenter = () => dot()?.classList.add("lit"); b.onpointerleave = () => dot()?.classList.remove("lit"); this.slots.append(b); return b; };
     for (const s of parts) { const p = partsFor(r, l.parts).find((q) => q.slot === s.slot); tile(s.slot, s.label, picture(p ? partPicture(p.id, l.rifle) : this.bare(s.slot, l.rifle)), p?.name ?? s.bare); }
-    const tuned = !!this.s.tunes[r.id] || this.s.paints[r.id] !== undefined; if (parts.length && !r.flint) tile("paint", "Paint, tuning", `<i class="swatch" style="background:#${this.game.paint(r).toString(16).padStart(6, "0")}"></i>`, tuned ? "Yours" : "Stock");
+    const tunes = tunable(this.s), mine = (tunes && !!this.s.tunes[r.id]) || this.s.paints[r.id] !== undefined; if (parts.length && !r.flint && (tunes || r.id !== "mosin")) tile("paint", tunes ? "Paint, tuning" : "Paint", `<i class="swatch" style="background:#${this.game.paint(r).toString(16).padStart(6, "0")}"></i>`, mine ? "Yours" : "Stock");
     const canvas = tile("recoil", "Recoil", "<canvas></canvas>", "Try it").querySelector("canvas")!; canvas.title = verdict(r, true); if (here && focus) this.slots.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
     const same = JSON.stringify([was.kick, was.hipSpread, was.cycle]) === JSON.stringify([r.kick, r.hipSpread, r.cycle]), set = (q: Rifle, color: string) => ({ holes: pattern(q, true), color, join: !!q.auto, ring: loose(q) });
     requestAnimationFrame(() => { if (canvas.isConnected) drawTarget(canvas, same ? [set(r, "#f6eee0")] : [set(was, "#f6eee066"), set(r, "#ffcf5c")], true); });
   }
 
   private workshop() {
-    const r = rifleOf(this.l), box = h("div", "workshop"), save = () => saveSettings(this.s), sliders = h("div", "sliders"), t = { ...STOCK, ...(this.s.tunes[r.id] ?? {}) };
+    const r = rifleOf(this.l), tunes = tunable(this.s), box = h("div", "workshop"), save = () => saveSettings(this.s), sliders = h("div", "sliders"), t = { ...STOCK, ...(this.s.tunes[r.id] ?? {}) };
     if (r.id !== "mosin") { const paints = h("div", "paints"); for (const p of PAINTS) { const b = button(this.game.paint(r) === p ? "on" : "", "", () => { this.s.paints[r.id] = p; save(); this.go("paint"); }); b.style.background = `#${p.toString(16).padStart(6, "0")}`; b.ariaLabel = `Paint ${p.toString(16)}`; paints.append(b); } box.append(paints); }
-    for (const k of TUNE_RANGE) if (k.key !== "drop" || r.drop) sliders.append(slider(k.label, t[k.key], k.min, k.max, 0.05, (v) => { this.s.tunes[r.id] = { ...STOCK, ...(this.s.tunes[r.id] ?? {}), [k.key]: v }; this.compare(); }, (v) => { const say = UNITS[k.key], on = (x: number) => say(tuned(fitted(r, this.l.parts), { ...(this.s.tunes[r.id] ?? {}), [k.key]: x })); return on(v) + (Math.abs(v - 1) < 0.001 ? "" : ` <s>${on(1).replace(/ at .*/, "")}</s>`); }, save));
-    box.append(sliders, button("link", "Back to stock", () => { delete this.s.tunes[r.id]; delete this.s.paints[r.id]; this.change(plain(r.id)); })); return box;
+    if (tunes) for (const k of TUNE_RANGE) if (k.key !== "drop" || r.drop) sliders.append(slider(k.label, t[k.key], k.min, k.max, 0.05, (v) => { this.s.tunes[r.id] = { ...STOCK, ...(this.s.tunes[r.id] ?? {}), [k.key]: v }; this.compare(); }, (v) => { const say = UNITS[k.key], on = (x: number) => say(tuned(fitted(r, this.l.parts), { ...(this.s.tunes[r.id] ?? {}), [k.key]: x })); return on(v) + (Math.abs(v - 1) < 0.001 ? "" : ` <s>${on(1).replace(/ at .*/, "")}</s>`); }, save));
+    box.append(tunes ? sliders : h("p", "", "You can tune how a gun handles in Sandbox. Everywhere else it handles the same for everyone."), button("link", "Back to stock", () => { if (tunes) delete this.s.tunes[r.id]; delete this.s.paints[r.id]; this.change(plain(r.id)); })); return box;
   }
   /** Shows a card on the right while you point at it. The gun itself waits a moment, so sweeping across doesn't swap ten of them. */
   private card(b: HTMLButtonElement, l: Loadout) {

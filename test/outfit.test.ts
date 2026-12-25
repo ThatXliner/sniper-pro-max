@@ -7,15 +7,15 @@ globalThis.localStorage ??= { getItem: () => null, setItem() {} } as unknown as 
 const at = (id: string) => RIFLES.findIndex((r) => r.id === id);
 
 test("nothing you change in a menu reaches the life you're in", () => {
-  const s = fresh({ pick: at("m16") }), now = outfit(s), before = structuredClone(now), l = s.loadouts[s.pick]!;
+  const s = fresh({ mode: "sandbox", pick: at("m16") }), now = outfit(s), before = structuredClone(now), l = s.loadouts[s.pick]!;
   l.parts.muzzle = "suppressor"; l.knife = "kukri"; l.nade = "stun"; s.tunes.m16 = { ...STOCK, cycle: 2 }; s.paints.m16 = 0xffffff; s.tool = "pulse"; expect(now).toEqual(before);
   const next = outfit(s); expect(next.guns[0].gun.suppressed).toBe(true); expect(next.guns[0].gun.cycle).toBeCloseTo(before.guns[0].gun.cycle / 2, 9); expect([next.knife.id, next.nade, next.guns[0].paint, next.tool]).toEqual(["kukri", "stun", 0xffffff, "pulse"]);
   s.pick = at("awp"); expect(now).toEqual(before); expect(outfit(s).guns[0].gun.id).toBe("awp");
   takeSecond(s, "r870"); expect(now).toEqual(before); expect(outfit(s).guns[1].gun.id).toBe("r870");
 });
-test("open live games and duels leave tuning behind but keep parts", () => {
+test("tuning only counts in sandbox, and parts count everywhere", () => {
   const tuned = { tunes: { m16: { ...STOCK, cycle: 2 } }, pick: at("m16") }, cycle = (over: Partial<Settings>) => { const s = fresh({ ...tuned, ...over }); s.loadouts[s.pick]!.parts.mag = "extended"; const [{ gun }] = outfit(s).guns; expect(gun.mag).toBe(45); return gun.cycle; }, stock = RIFLES[at("m16")]!.cycle;
-  expect(cycle({ mode: "live", room: "open" })).toBe(stock); expect(cycle({ mode: "duel", room: "friends" })).toBe(stock); expect(cycle({ mode: "live", room: "friends" })).toBeCloseTo(stock / 2, 9); expect(cycle({ mode: "skirmish" })).toBeCloseTo(stock / 2, 9);
+  expect(cycle({ mode: "sandbox" })).toBeCloseTo(stock / 2, 9); for (const mode of ["skirmish", "endless", "live", "duel"] as const) for (const room of ["open", "friends"] as const) expect(cycle({ mode, room })).toBe(stock);
 });
 test("a waiting change says what's coming", () => {
   const s = fresh({ pick: at("awp"), tool: "grapple" }), now = outfit(s), say = () => compare(now, outfit(s)); expect(say().changed).toBe(false);
