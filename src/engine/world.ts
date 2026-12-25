@@ -165,7 +165,7 @@ function propMeshes(id: PropId) {
   return p;
 }
 
-export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string) => void = () => {}): Promise<World> {
+export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, last?: boolean) => void = () => {}): Promise<World> {
   const kit = buildKit(def), group = new THREE.Group();
   for (const [id, b] of kit.batches) {
     const g = new THREE.BufferGeometry();
@@ -213,7 +213,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   const light = new THREE.DirectionalLight(new THREE.Color(...def.sky.sunColor), 1);
   light.position.copy(sun); group.add(light);
   scene.add(group);
-  stage("Waiting on textures"); await texturesReady(); stage("Building the map");
+  stage("Waiting on textures"); await texturesReady(); stage("Building the map", true);
   pipe.setLook(def.look, def.sky.sunColor);
   const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
   pipe.shadows.renderStatic(scene, bounds);

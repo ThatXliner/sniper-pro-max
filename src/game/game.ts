@@ -147,7 +147,7 @@ export class Game {
   }
 
   /** Told what the game is busy with once it has stopped waiting on downloads, so the boot screen can say so. */
-  onStage: (text: string) => void = () => {};
+  onStage: (text: string, last?: boolean) => void = () => {};
   /** `after` runs once the map's own files are in, and before the guns for everyone else start downloading, which nothing waits for. */
   async load(id: string, after = () => {}) {
     if (this.world?.def.id === id) return; this.kept?.(); this.wrap();
