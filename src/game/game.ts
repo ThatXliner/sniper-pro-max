@@ -15,6 +15,7 @@ import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
 import { DIFFICULTY, earnsXp, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, type Flight, type Held, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
+import { Entrance, arrival } from "./entrance";
 import { Fx } from "./fx";
 import { characterOf } from "./characters";
 import { Gadgets } from "./gadgets";
@@ -117,22 +118,25 @@ export class Game {
   paint(r = this.base) { return this.settings.paints[r.id] ?? r.paint; }
 
   private cast: { rig: Rig; tool: Settings["tool"]; lit: "actor" | "studio"; armed: string; since: number; came: number } | null = null; private castYaw = 0; private meeting: Settings["tool"] = "none";
-  /** Has a character under the light on their own screen. */
-  meet(tool: Settings["tool"]) { this.meeting = tool; if (this.bench !== "who") { this.study("who"); this.castYaw = 0; } }
+  private grand: Entrance | null = null; /** set by people who asked their computer for less movement */ private calm = matchMedia("(prefers-reduced-motion: reduce)"); private get entrance() { if (!this.grand) { this.grand = new Entrance(this.fx); this.scene.add(this.grand.group); } return this.grand; }
+  /** Has a character under the light on their own screen. `again` has them turn up once more if they're already there. */
+  meet(tool: Settings["tool"], again = false) { this.meeting = tool; if (again && this.cast?.tool === tool && this.menuT - this.cast.came > 1.2) this.cast.came = this.menuT; if (this.bench !== "who") { this.study("who"); this.castYaw = 0; } }
   /** Puts a character in front of the lens with your gun: in the map's own light on the front page, under the lamp on their own. */
   private stand(tool: Settings["tool"], lit: "actor" | "studio") {
     if (!this.soldier) return; const home = lit === "actor"; if (this.cast && (this.cast.tool !== tool || this.cast.lit !== lit)) this.dismiss();
-    if (!this.cast) { const who = characterOf(tool), rig = new Rig(this.soldier); dressActor(rig.root, who.cloth, who.visor, lit, who.vest, tool); this.scene.add(rig.root, rig.gun); this.cast = { rig, tool, lit, armed: "", since: -9, came: this.menuT }; if (!home) this.shades.group.visible = true; }
+    if (!this.cast) { const who = characterOf(tool), rig = new Rig(this.soldier); dressActor(rig.root, who.cloth, who.visor, lit, who.vest, tool); this.scene.add(rig.root, rig.gun); this.cast = { rig, tool, lit, armed: "", since: -9, came: this.menuT }; if (!home) this.shades.group.visible = this.fx.group.visible = true; }
     const c = this.cast, held = this.primed, key = JSON.stringify(held); if (c.armed !== key) { c.since = c.armed ? this.menuT : -9; c.armed = key; void heldModel(held, lit).then((m) => { if (c.armed === key) c.rig.take(m); }); }
     const { cam, menuT: t } = this, f = this.aimDir(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), side = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), pos = cam.position.clone();
     // on the front page the frame cuts them off at the thigh, so nobody sees there's no floor
     if (home) { const d = 1.95, half = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * d; pos.addScaledVector(f, d).addScaledVector(side, 0.27 * half * cam.aspect).addScaledVector(up, 0.54 * half); pos.y -= 1.7; } else pos.addScaledVector(f, 3.05).add(new THREE.Vector3(0, -1.08, 0));
     const raise = 1 - Math.exp(-6 * (t - c.since)), turn = home ? 0.16 + Math.sin(t * 0.23) * 0.05 : 0.35 + this.castYaw;
-    c.rig.pose({ pos, yaw: Math.atan2(-f.x, -f.z) + Math.PI + turn, pitch: (home ? -0.32 : -0.5) - 0.3 * (1 - raise) + Math.sin(t * 0.9) * 0.02, vel: new THREE.Vector3(), dt: Infinity, crouch: 0.05 + Math.sin(t * 1.5) * 0.012, aim: 0.55 * raise, recoil: 0, air: 0, flinch: 0 });
+    const s = home || this.calm.matches ? 9 : t - c.came, a = arrival(tool, s), mark = pos.clone(); pos.addScaledVector(side, a.across).y += a.up;
+    c.rig.pose({ pos, yaw: Math.atan2(-f.x, -f.z) + Math.PI + turn + a.turn, pitch: (home ? -0.32 : -0.5) - 0.3 * (1 - raise) + Math.sin(t * 0.9) * 0.02, vel: new THREE.Vector3(), dt: Infinity, aim: 0.55 * raise, recoil: 0, air: 0, flinch: 0, ...a.pose, crouch: 0.05 + Math.sin(t * 1.5) * 0.012 + (a.pose.crouch ?? 0), ...(a.pose.reach ? { rope: this.entrance.hook(mark) } : {}) });
+    if (home) return; if (tool !== "blink") { c.rig.setVisible(a.shown); this.entrance.show(tool, s, c.rig, mark, side, f.clone().setY(0).normalize().negate()); }
     // Skip turns up on their own screen the way they turn up anywhere
-    if (!home && tool === "blink") this.shades.show(c.rig, { s: FADE - 0.12 + t - c.came, from: pos.clone().setY(-500), to: pos, cut: null }, pos.y);
+    else this.shades.show(c.rig, { s: FADE - 0.12 + t - c.came, from: pos.clone().setY(-500), to: pos, cut: null }, pos.y);
   }
-  private dismiss() { if (!this.cast) return; this.shades.show(this.cast.rig, null); this.scene.remove(this.cast.rig.root, this.cast.rig.gun); this.cast = null; }
+  private dismiss() { if (!this.cast) return; this.shades.show(this.cast.rig, null); this.grand?.off(); this.scene.remove(this.cast.rig.root, this.cast.rig.gun); this.cast = null; }
   turnCast(by: number) { this.castYaw += by; }
 
   /** What the loadout screen is looking at, or null when it's closed. */
@@ -154,7 +158,7 @@ export class Game {
     if (this.world) { this.scene.remove(this.world.group); for (const r of this.rigs) this.scene.remove(r.root, r.gun); this.scene.remove(this.fx.group, this.mess.group, this.gadgets.group, this.shades.group); this.rigs = []; }
     /* your gun and the gear its parts come from are only fitted once the world is in, but they download now, beside it (their loaders cache the result) */ void this.vm.ready(this.base, this.paint()); void loadGear();
     const [w, s] = await Promise.all([loadWorld(mapById(id), this.scene, this.pipe, this.onStage), this.soldier ?? loadSoldier(), (this.vm.gun ? Promise.resolve() : this.vm.init()).then(() => this.vm.equip(this.base, this.paint(), this.loadout.parts))]);
-    this.world = w; this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
+    this.world = w; this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.grand?.group.removeFromParent(); this.grand = null; this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
     this.nav = new Nav(w.collision, w.def);
     this.shade ??= new Shade(s, characterOf("blink").visor); this.shades = new Shades(s, characterOf("blink").visor, w.collision); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool, this.shade); this.scene.add(this.gadgets.group, this.shades.group);
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
