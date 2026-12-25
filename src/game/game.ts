@@ -19,7 +19,7 @@ import { Fx } from "./fx";
 import { characterOf } from "./characters";
 import { Gadgets } from "./gadgets";
 import { fly } from "./lob";
-import { dressActor, heldModel, loadSoldier } from "./models";
+import { dressActor, heldModel, loadGear, loadSoldier } from "./models";
 import { Mess } from "./mess";
 import { AFTER } from "./moments";
 import { Nav } from "./nav";
@@ -144,17 +144,21 @@ export class Game {
     if (at) void this.vm.equip(r, this.paint(r), l.parts); else this.hold(); if (at === "recoil") this.enterRange(l.rifle === this.settings.second ? 1 : 0);
   }
 
-  async load(id: string) {
+  /** Told what the game is busy with once it has stopped waiting on downloads, so the boot screen can say so. */
+  onStage: (text: string, last?: boolean) => void = () => {};
+  /** `after` runs once the map's own files are in, and before the guns for everyone else start downloading, which nothing waits for. */
+  async load(id: string, after = () => {}) {
     if (this.world?.def.id === id) return; this.kept?.(); this.wrap();
     if (this.world) { this.scene.remove(this.world.group); for (const r of this.rigs) this.scene.remove(r.root, r.gun); this.scene.remove(this.fx.group, this.mess.group, this.gadgets.group, this.shades.group); this.rigs = []; }
-    const [w, s] = await Promise.all([loadWorld(mapById(id), this.scene, this.pipe), this.soldier ?? loadSoldier(), this.vm.gun ? null : this.vm.init()]);
+    /* your gun and the gear its parts come from are only fitted once the world is in, but they download now, beside it (their loaders cache the result) */ void this.vm.ready(this.base, this.paint()); void loadGear();
+    const [w, s] = await Promise.all([loadWorld(mapById(id), this.scene, this.pipe, this.onStage), this.soldier ?? loadSoldier(), (this.vm.gun ? Promise.resolve() : this.vm.init()).then(() => this.vm.equip(this.base, this.paint(), this.loadout.parts))]);
     this.world = w; this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
     this.nav = new Nav(w.collision, w.def);
     this.shade ??= new Shade(s, characterOf("blink").visor); this.shades = new Shades(s, characterOf("blink").visor, w.collision); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool, this.shade); this.scene.add(this.gadgets.group, this.shades.group);
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
     for (let i = 0; i < 16; i++) { const team = i < 9 ? 1 : 0, r = new Rig(s); dressActor(r.root, team ? w.def.uniform.enemy : w.def.uniform.friend, team ? 0xff1f52 : 0x2fd0ff); r.setVisible(false); this.scene.add(r.root, r.gun); this.rigs.push(r); }
     this.self = new Self(this.player, (h) => this.onHurt(h));
-    await this.vm.equip(this.base, this.paint(), this.loadout.parts); await texturesReady(); void this.stock();
+    await texturesReady(); after(); void this.stock();
   }
   /** Gets every gun ready to be carried by somebody else, so none of them stalls the match when it first turns up. */
   private async stock() { const all = await Promise.all(GUNS.map((r) => heldModel({ id: r.id, parts: {}, paint: r.paint }))), g = new THREE.Group(); g.add(...all.map((m) => m.root)); const shade = this.shade!, held = await heldModel(this.held); shade.take(held); for (const o of [g, shade.group, this.vm.root]) await this.pipe.renderer.compileAsync(o, this.cam, this.scene); }
