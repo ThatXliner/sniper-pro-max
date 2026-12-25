@@ -564,6 +564,8 @@ export class Game {
     else if (a.kind !== "idle") {
       const dur = a.kind === "draw" ? (this.slot === 2 ? 0.3 : drawTime(r)) : a.kind === "swing" ? this.knife.swing : a.kind === "lunge" ? r.flint!.bayonet.swing : a.kind === "reload" ? r.reload : manual(r) ? Math.max(0.16, r.cycle - 0.1) : Math.min(0.16, r.cycle * 0.95), was = a.t; a.t += dt / dur; const at = (k: number) => was < k && a.t >= k;
       if (a.kind === "bolt" && r.action === "bolt") { if (at(0.2)) this.audio.play("bolt_open", { rate: boltRate(dur) }); if (at(0.42)) this.eject(); if (at(0.56)) this.audio.play("bolt_close", { rate: boltRate(dur) }); }
+      // a semi-auto .50 still throws a heavy bolt back and slams it home, so the gap after each shot is heard, not just felt
+      else if (a.kind === "bolt" && r.action === "semi" && r.sound.works === "fifty" && at(0.05)) { this.audio.play("fifty_open", { gain: 0.55, rate: 1.25, vary: 0.03 }); this.audio.play("fifty_close", { gain: 0.6, rate: 1.2, vary: 0.03, delay: 0.09 }); }
       if (r.action === "pump") {
         const racking = a.kind === "bolt" ? [0.24, 0.38, 0.66] : a.kind === "reload" ? [0.62, 0.7, 0.77] : null; if (a.kind === "reload" && SHELLS.some(at)) this.audio.play("shell_in", { vary: 0.05 });
         if (racking) { if (at(racking[0]!)) this.audio.play("pump_back"); if (at(racking[1]!) && !(a.kind === "reload" && a.warm)) this.eject(); if (at(racking[2]!)) this.audio.play("pump_fwd"); }
