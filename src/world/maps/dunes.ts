@@ -481,5 +481,12 @@ export const dunes: MapDef = {
   spawns,
   posts,
   menu: { pos: [-17, 13.5, 70], look: [6, 0, 0] },
+  // wind over two crests, the wrecked plane and the derrick groaning in it
+  ambience: [
+    { cue: "wind", at: [-35, 6, 66], radius: 42, gain: 0.9 },
+    { cue: "wind", at: [47, 6, -82], radius: 42, gain: 0.9 },
+    { cue: "creak", at: [-40, 2.5, 0], radius: 24, gain: 0.8 },
+    { cue: "creak", at: [95, 13, 6], radius: 28, gain: 0.5 },
+  ],
   build,
 };
