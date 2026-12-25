@@ -141,8 +141,9 @@ export class Collision {
   }
   /** True when nothing at all is inside the box, clip volumes included. */
   empty(b: THREE.Box3) { return !this.blocks.some((k) => { const r = Math.hypot(k.wide, k.deep); return b.max.y > k.y && b.min.y < k.y + k.tall && b.max.x > k.x - r && b.min.x < k.x + r && b.max.z > k.z - r && b.min.z < k.z + r; }) && !this.bvh.shapecast({ intersectsBounds: (n) => n.intersectsBox(b), intersectsTriangle: (t: THREE.Triangle) => b.intersectsTriangle(t) }); }
-  /** Pushes a vertical capsule (feet at `p`) out of the world. Returns the summed contact normal info. */
-  capsule(p: THREE.Vector3, radius: number, height: number, out: Contact): Contact {
+  /** Pushes a vertical capsule (feet at `p`) out of the world. Returns the summed contact normal info.
+   * @param clips false to pass through clip volumes, as bots that walk the grid always have */
+  capsule(p: THREE.Vector3, radius: number, height: number, out: Contact, clips = true): Contact {
     out.ground = false; out.wall = false; out.ceil = false; out.groundN.set(0, 0, 0); out.wallN.set(0, 0, 0);
     for (let it = 0; it < 4; it++) {
       let moved = false;
@@ -150,7 +151,8 @@ export class Collision {
       this.box.setFromPoints([this.seg.start, this.seg.end]).expandByScalar(radius);
       this.bvh.shapecast({
         intersectsBounds: (b) => b.intersectsBox(this.box),
-        intersectsTriangle: (t: THREE.Triangle) => {
+        intersectsTriangle: (t: THREE.Triangle, i: number) => {
+          if (!clips && this.clip[i]) return false;
           this.tri.copy(t);
           const d = (t as unknown as { closestPointToSegment(s: THREE.Line3, a: THREE.Vector3, b: THREE.Vector3): number }).closestPointToSegment(this.seg, this.a, this.b);
           if (d >= radius) return false;
