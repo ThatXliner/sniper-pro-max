@@ -89,7 +89,7 @@ export class ViewModel {
   spots(): Record<Slot, THREE.Vector3> | null {
     const g = this.gun, m = MOUNT[this.shown]; if (!g || !m) return null;
     const mag = g.mag?.userData.base ?? g.mag?.position, well = this.shown === "bolt_action_rifle_7_62" ? v(0, -0.02, -0.1) : v(0, -0.05, 0).add(mag ?? v());
-    return { optic: v(0, m.rail[0] + 0.045, m.rail[1]), side: v(0.055, m.rail[0] + 0.055, m.rail[1] - AHEAD - 0.02), muzzle: g.at.muzzle.clone().add(v(0, 0, 0.06)), under: v(0, m.under[0] + 0.004, m.under[1]), mag: well };
+    return { optic: v(0, m.rail[0] + 0.045, m.rail[1]), muzzle: g.at.muzzle.clone().add(v(0, 0, 0.06)), under: g.side ? v(0.055, m.rail[0] + 0.055, m.rail[1] - AHEAD - 0.02) : v(0, m.under[0] + 0.004, m.under[1]), mag: well };
   }
   /** Where a point on the gun lands on the screen, 0 to 1 from the top left. */
   onScreen(p: THREE.Vector3) { const q = p.clone().applyMatrix4(this.holder.matrix).applyMatrix4(this.cam.projectionMatrix); return { x: q.x * 0.5 + 0.5, y: 0.5 - q.y * 0.5 }; }
@@ -102,7 +102,7 @@ export class ViewModel {
     if (at === "knife") return view(1.4, 0.12, fit(0.42, 0.24)); if (at === "nade") return view(0.5, 0.25, fit(0.2, 0.17));
     if (at === "recoil") return view(-1.5, 0.06, Math.max(3, long * 2.7), v(0, 0.03, mid), -0.52);
     if (at === "rifle" || at === "paint" || at === "who" || at === "second") return view(-1.42, 0.12, fit(long * 1.06, this.tall), v(0, 0, mid));
-    const p = this.spots()?.[at] ?? v(), [yaw, pitch, wide] = { optic: [-0.95, 0.24, 0.62], side: [-0.85, 0.3, 0.5], muzzle: [-1.95, 0.12, 0.5], under: [-1.2, -0.12, 0.62], mag: [-1.15, 0.02, 0.6] }[at] as [number, number, number];
+    const p = this.spots()?.[at] ?? v(), [yaw, pitch, wide] = { optic: [-0.95, 0.24, 0.62], muzzle: [-1.95, 0.12, 0.5], under: g.side ? [-0.85, 0.3, 0.5] : [-1.2, -0.12, 0.62], mag: [-1.15, 0.02, 0.6] }[at] as [number, number, number];
     return view(yaw, pitch, fit(wide, 0.3), p);
   }
   /** The loadout screen: the gun hangs in front of the lens, and the view glides to whatever is being changed. */

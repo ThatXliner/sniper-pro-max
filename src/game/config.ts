@@ -112,19 +112,19 @@ export const sighted = (r: Rifle, side: boolean): Rifle => (side && r.side ? { .
 /** Both sights take this much longer to raise. */
 const raise = (r: Rifle, k: number): Partial<Rifle> => ({ ads: r.ads * k, ...(r.side ? { side: { ...r.side, ads: r.side.ads * k } } : {}) });
 
-export type Slot = "optic" | "side" | "muzzle" | "under" | "mag";
-export interface Part { id: string; slot: Slot; name: string; note: string; fit(r: Rifle): Partial<Rifle> }
+export type Slot = "optic" | "muzzle" | "under" | "mag";
+export interface Part { id: string; slot: Slot; name: string; note: string; canted?: true; fit(r: Rifle): Partial<Rifle> }
 export const SLOTS: { slot: Slot; label: string; bare: string; note: string }[] = [
-  { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "side", label: "Side sight", bare: "Nothing", note: "Only the main sight." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
-  { slot: "under", label: "Under the barrel", bare: "Nothing", note: "Just your hand." }, { slot: "mag", label: "Magazine", bare: "Stock", note: "The usual one." },
+  { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
+  { slot: "under", label: "Under", bare: "Nothing", note: "No extra attachment." }, { slot: "mag", label: "Magazine", bare: "Stock", note: "The usual one." },
 ];
 /** The places this gun takes a part. One that holds a single round has no magazine to swap, a sidearm stays as it is, and nothing you can buy fits a silly gun. */
 export const slotsOf = (r: Pick<Rifle, "id" | "action" | "flint" | "throws">) => (r.flint || r.throws || SIDEARMS.some((q) => q.id === r.id) ? [] : SLOTS.filter((s) => s.slot !== "mag" || r.action !== "single"));
 /** Every part gives something and costs something. */
 export const PARTS: Part[] = [
   // first, so they're timed against the bare gun whatever optic goes on after
-  { id: "sidedot", slot: "side", name: "Side red dot", note: "A clear view for close range. The main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.1, side: { scope: "dot", zoom: [1.35, 1.35], ads: r.ads * (r.scope === "none" ? 0.95 : 0.55) } }) },
-  { id: "sideacog", slot: "side", name: "Side ACOG", note: "2× next to your main sight. Heavier, and slower to raise.", fit: (r) => ({ ads: r.ads * 1.15, move: r.move * 0.98, side: { scope: "chevron", zoom: [2, 2], ads: r.ads * (r.scope === "none" ? 1.15 : 0.78) } }) },
+  { id: "sidedot", slot: "under", canted: true, name: "Side red dot", note: "A clear view for close range. The main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.1, side: { scope: "dot", zoom: [1.35, 1.35], ads: r.ads * (r.scope === "none" ? 0.95 : 0.55) } }) },
+  { id: "sideacog", slot: "under", canted: true, name: "Side ACOG", note: "2× next to your main sight. Heavier, and slower to raise.", fit: (r) => ({ ads: r.ads * 1.15, move: r.move * 0.98, side: { scope: "chevron", zoom: [2, 2], ads: r.ads * (r.scope === "none" ? 1.15 : 0.78) } }) },
   { id: "reddot", slot: "optic", name: "Red dot", note: "Almost no zoom and a clear view. Quicker than a scope.", fit: (r) => ({ scope: "dot", zoom: [1.35, 1.35], ads: r.ads * (r.scope === "none" ? 0.95 : 0.5) }) },
   { id: "acog", slot: "optic", name: "ACOG", note: "2×, quick to look through.", fit: (r) => ({ scope: "chevron", zoom: [2, 2], ads: r.ads * (r.scope === "none" ? 1.1 : 0.72) }) },
   { id: "longscope", slot: "optic", name: "Long range", note: "Up to twice the zoom. Slower to raise.", fit: (r) => ({ scope: "mildot", zoom: [r.zoom[0] * 1.5, Math.max(r.zoom[1], r.zoom[0] * 1.4) * 1.9], ads: r.ads * (r.scope === "none" ? 1.6 : 1.2) }) },
@@ -136,8 +136,13 @@ export const PARTS: Part[] = [
   { id: "extended", slot: "mag", name: "Extended", note: "More rounds. Slower reload.", fit: (r) => ({ mag: Math.ceil(r.mag * 1.5), reload: r.reload * 1.25 }) },
   { id: "quickmag", slot: "mag", name: "Quick mag", note: "Much faster reload. Fewer rounds.", fit: (r) => ({ mag: Math.max(3, Math.floor(r.mag * 0.75)), reload: r.reload * 0.58 }) },
 ];
-export type Fitted = Partial<Record<Slot, string>>;
-export const partsOf = (f: Fitted = {}) => PARTS.filter((p) => f[p.slot] === p.id);
+/** Live messages and older recordings use `side` for a canted sight. */
+export type Fitted = Partial<Record<Slot, string>> & { side?: string };
+const cantedPart = (id: string | undefined) => PARTS.find((p) => p.canted && p.id === id);
+export const partsOf = (f: Fitted = {}) => {
+  const side = cantedPart(f.under) ?? cantedPart(f.side);
+  return PARTS.filter((p) => p.canted ? p === side : f[p.slot] === p.id);
+};
 export const fitted = (r: Rifle, f?: Fitted): Rifle => partsOf(f).filter((p) => slotsOf(r).some((s) => s.slot === p.slot)).reduce((q, p) => ({ ...q, ...p.fit(q) }), r);
 
 export interface Knife { id: string; name: string; blurb: string; /** seconds per swing */ swing: number; reach: number; /** half-angle of the cut, in degrees */ arc: number; /** cuts everyone in the arc instead of the first */ cleave: boolean; front: number; back: number; move: number }
@@ -268,6 +273,12 @@ function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown }): Set
   // a loadout's gun could once be swapped, leaving two of one gun and none of another; the one in use wins, then the one with the most done to it
   const held = s.loadouts[s.pick], rank = (l: Loadout) => (l === held ? 99 : fuss(l));
   s.pick = Math.max(0, RIFLES.findIndex((r) => r.id === (held?.rifle ?? now(rifle ?? "")))); s.loadouts = RIFLES.map((r) => s.loadouts.filter((l) => l.rifle === r.id).sort((a, b) => rank(b) - rank(a))[0] ?? plain(r.id));
+  s.loadouts = s.loadouts.map((l) => {
+    if (l.parts?.side === undefined) return l;
+    const { side, ...parts } = l.parts;
+    if (!PARTS.some((p) => p.slot === "under" && p.id === parts.under) && cantedPart(side)) parts.under = side;
+    return { ...l, parts };
+  });
   if (!SIDEARMS.some((r) => r.id === s.second)) s.second = PISTOL.id;
   return { ...s, tunes: Object.fromEntries(Object.entries(s.tunes).map(([id, t]) => [now(id), t])) };
 }

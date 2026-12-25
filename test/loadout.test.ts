@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { KNIVES, LEVELS, NADES, PARTS, RIFLES, SIDEARMS, SLOTS, blastAt, fitted, loadSettings, picture, sighted, slotsOf, tuned, type Fitted, type Loadout } from "../src/game/config";
+import { KNIVES, LEVELS, NADES, PARTS, RIFLES, SIDEARMS, SLOTS, blastAt, fitted, loadSettings, partsOf, picture, readPrefs, sighted, slotsOf, tuned, type Fitted, type Loadout } from "../src/game/config";
 import { gunKey, gunOn } from "../src/engine/keys";
 
 const saved = (data: unknown) => { const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => (data === null ? null : JSON.stringify(data)) } as unknown as Storage; try { return loadSettings(); } finally { globalThis.localStorage = was; } };
@@ -19,14 +19,36 @@ test("a save from before the tenth gun keeps every kit and gains a plain one", (
 });
 test("a save from before slot 2 could change gets the P38 and keeps the rest", () => { const s = saved({ loadouts: [mine], pick: 0, tunes: { scout: { cycle: 2 } }, paints: { scout: 5 }, sens: 2 }); expect(s.second).toBe("pistol"); expect(s.loadouts[s.pick]).toEqual(mine); expect([s.tunes, s.paints, s.sens]).toEqual([{ scout: { cycle: 2 } } as never, { scout: 5 }, 2]); });
 test("a saved second gun comes back, unless it's gone or a rifle", () => { const two = (second: unknown) => saved({ loadouts: RIFLES.map((r) => kit(r.id)), pick: 0, second }).second; for (const id of ["r870", "deagle", "pistol"]) expect(two(id)).toBe(id); for (const bad of ["intervention", "awp", "gone", "kabar", 4, null]) expect(two(bad)).toBe("pistol"); });
-test("ten saved kits stay as they were next to a new, plain musket", () => { const ten = RIFLES.slice(0, 10).map((r) => kit(r.id, { side: "sidedot" })), s = saved({ loadouts: ten, pick: 9 }); expect(s.loadouts.slice(0, 10)).toEqual(ten); expect(s.loadouts[10]).toEqual(kit("musket")); expect(s.pick).toBe(9); });
+test("saved and synced canted sights move to Under when it has room", () => {
+  const loadouts = [
+    kit("intervention", { side: "sidedot", mag: "extended" }),
+    kit("awp", { side: "sideacog", under: "laser" }),
+    kit("barrett", { under: "sideacog" }),
+  ];
+  for (const s of [saved({ loadouts, pick: 1 }), readPrefs({ loadouts, pick: 1 })]) {
+    expect(s.loadouts.slice(0, 3)).toEqual([
+      kit("intervention", { under: "sidedot", mag: "extended" }),
+      kit("awp", { under: "laser" }),
+      kit("barrett", { under: "sideacog" }),
+    ]);
+    expect(s.loadouts[s.pick]!.rifle).toBe("awp");
+    expect(s.loadouts.find((l) => l.rifle === "musket")).toEqual(kit("musket"));
+  }
+});
+
+test("Under contains both canted sights and the existing attachments", () => {
+  expect(SLOTS.map((s) => s.slot)).toEqual(["optic", "muzzle", "under", "mag"]);
+  expect(PARTS.filter((p) => p.slot === "under").map((p) => p.id)).toEqual(["sidedot", "sideacog", "bipod", "foregrip", "laser"]);
+  expect(partsOf({ side: "sidedot", under: "foregrip" }).map((p) => p.id)).toEqual(["sidedot", "foregrip"]);
+  expect(partsOf({ side: "sidedot", under: "sideacog" }).map((p) => p.id)).toEqual(["sideacog"]);
+});
 test("a gun that was listed twice keeps the kit in use, or else the one with more fitted", () => {
   const plainer = kit("m16"), fuller = kit("m16", { optic: "acog", muzzle: "brake" }), m16 = (pick: number) => { const s = saved({ loadouts: [plainer, fuller, kit("awp")], pick }); return [s.loadouts[s.pick]!.rifle, s.loadouts.find((l) => l.rifle === "m16")]; };
   expect(m16(0)).toEqual(["m16", plainer]); expect(m16(1)).toEqual(["m16", fuller]); expect(m16(2)).toEqual(["awp", fuller]);
 });
 
 test("no mix of parts costs a rifle any of its damage or breaks its numbers", () => {
-  expect(kits.length).toBe(4 * 3 * 3 * 4 * 3);
+  expect(kits.length).toBe(4 * 3 * 6 * 3);
   for (const r of RIFLES) for (const f of kits) { const q = fitted(r, f); expect(q.damage).toEqual(r.damage); if (r.action === "single") expect(q.mag).toBe(1); else expect(q.mag).toBeGreaterThanOrEqual(3); expect(Number.isInteger(q.mag)).toBe(true); for (const n of [q.ads, q.reload, q.move, q.velocity, q.kick, ...q.zoom]) expect(n).toBeGreaterThan(0); }
 });
 test("fitting parts leaves the stock rifle alone", () => { const r = RIFLES[0]!, before = JSON.stringify(r); fitted(r, { optic: "reddot", muzzle: "suppressor", under: "bipod", mag: "extended" }); expect(JSON.stringify(r)).toBe(before); });
@@ -35,12 +57,19 @@ test("a part id in the wrong slot does nothing", () => { expect(fitted(RIFLES[0]
 test("a red dot keeps the screen clear, other optics fill it", () => { const s = (o: string) => picture(fitted(RIFLES[0]!, { optic: o })); expect(s("reddot")).toBe(false); expect(s("acog")).toBe(true); expect(s("longscope")).toBe(true); });
 test("a side sight leaves the scope alone and swaps in its own view", () => {
   for (const r of RIFLES.filter((r) => slotsOf(r).length)) for (const optic of ["", "longscope", "reddot"]) {
-    const one = fitted(r, { optic }), two = fitted(r, { optic, side: "sidedot" }), side = sighted(two, true); expect(sighted(two, false)).toBe(two); expect([two.scope, two.zoom]).toEqual([one.scope, one.zoom]); expect(two.ads).toBeGreaterThan(one.ads);
-    expect(side.scope).toBe("dot"); expect(side.damage).toEqual(r.damage); expect(side.ads).toBeLessThan(fitted(r, { side: "sidedot" }).ads);
+    const one = fitted(r, { optic }), two = fitted(r, { optic, under: "sidedot" }), side = sighted(two, true); expect(sighted(two, false)).toBe(two); expect([two.scope, two.zoom]).toEqual([one.scope, one.zoom]); expect(two.ads).toBeGreaterThan(one.ads);
+    expect(side.scope).toBe("dot"); expect(side.damage).toEqual(r.damage); expect(side.ads).toBeLessThan(fitted(r, { under: "sidedot" }).ads);
   }
 });
-test("the side sight is as quick whatever scope is next to it", () => { const t = (optic: string) => sighted(fitted(RIFLES[0]!, { optic, side: "sidedot" }), true).ads; expect(t("longscope")).toBeCloseTo(t(""), 9); expect(t("reddot")).toBeCloseTo(t(""), 9); });
-test("what quickens one sight quickens both", () => { const r = fitted(RIFLES[0]!, { side: "sideacog" }), k = (q: typeof r) => [q.ads / r.ads, q.side!.ads / r.side!.ads]; for (const q of [fitted(RIFLES[0]!, { side: "sideacog", under: "foregrip" }), tuned(r, { ads: 1.25 })]) for (const x of k(q)) expect(x).toBeCloseTo(0.8, 9); });
+test("the side sight is as quick whatever scope is next to it", () => { const t = (optic: string) => sighted(fitted(RIFLES[0]!, { optic, under: "sidedot" }), true).ads; expect(t("longscope")).toBeCloseTo(t(""), 9); expect(t("reddot")).toBeCloseTo(t(""), 9); });
+test("tuning quickens both sights and switching to a foregrip removes the canted sight", () => {
+  const r = fitted(RIFLES[0]!, { under: "sideacog" }), q = tuned(r, { ads: 1.25 });
+  expect(q.ads / r.ads).toBeCloseTo(0.8, 9);
+  expect(q.side!.ads / r.side!.ads).toBeCloseTo(0.8, 9);
+  const grip = fitted(RIFLES[0]!, { under: "foregrip" });
+  expect(grip.side).toBeUndefined();
+  expect(grip.ads / RIFLES[0]!.ads).toBeCloseTo(0.8, 9);
+});
 test("a gun without a side sight has nothing to swap to", () => { const r = fitted(RIFLES[0]!, { optic: "acog" }); expect(sighted(r, true)).toBe(r); });
 test("a suppressor buys time before you're found, a brake costs it", () => { const n = (m: string) => fitted(RIFLES[0]!, { muzzle: m }).notice!; expect(n("suppressor")).toBeGreaterThan(0.3); expect(n("brake")).toBeLessThan(0); });
 
