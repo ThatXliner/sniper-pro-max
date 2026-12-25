@@ -42,7 +42,7 @@ export class Hud {
   }
   /** `unit` follows each number, to say the points also count toward your level. */
   awards(a: Award[], unit = "") {
-    a.forEach((x, i) => { const p = el(`pop ${x.big ? "big" : ""}`, `<span>${esc(x.text)}</span>${x.points ? `<em>+${x.points}${unit}</em>` : ""}`); p.style.animationDelay = `${i * 55}ms`; this.pops.append(p); setTimeout(() => p.remove(), 1900 + i * 55); });
+    a.forEach((x, i) => { const p = el(`pop ${x.big ? "big" : ""} ${i ? "" : "first"}`, `${x.points ? `<em>[+${x.points}${unit}]</em>` : ""}<span>${esc(x.text)}</span>`); p.style.animationDelay = `${i * 55}ms`; this.pops.append(p); setTimeout(() => p.remove(), 1900 + i * 55); });
     while (this.pops.children.length > 7) this.pops.firstChild!.remove();
   }
   /** From four on the name stops saying how many, so the count goes with it. */

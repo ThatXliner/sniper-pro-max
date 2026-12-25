@@ -2,11 +2,11 @@ import { Watch } from "../game/level";
 import { badge } from "./badge";
 import { h } from "./dom";
 
-/** A small note in the corner when you reach a new level. It never takes input. */
-export function levelUp(xp: () => number, account: () => string | null) {
+/** Says so at the top of the screen when you reach a new level. It never takes input. */
+export function levelUp(xp: () => number, /** XP earned so far this match */ earned: () => number, account: () => string | null) {
   const root = h("div", "levelup"); root.setAttribute("role", "status"); let timer: ReturnType<typeof setTimeout> | undefined;
   const watch = new Watch(xp, account, (n) => {
-    clearTimeout(timer); root.innerHTML = `${badge(n)}<span><b>Level ${n}</b><small>Level up</small></span>`; root.classList.remove("on"); void root.offsetWidth; root.classList.add("on");
+    clearTimeout(timer); root.innerHTML = `<b>Level up</b>${badge(n)}${earned() ? `<small>+${earned().toLocaleString("en")} XP this match</small>` : ""}`; root.classList.remove("on"); void root.offsetWidth; root.classList.add("on");
     timer = setTimeout(() => root.classList.remove("on"), 3800);
   });
   return { root, watch };
