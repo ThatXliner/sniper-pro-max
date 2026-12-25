@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { noTags } from "../src/game/actor";
+import { Career } from "../src/game/career";
+import { Score } from "../src/game/score";
 import { cleanLevel, levelFor, progress, startOf, tierOf, TOP, Watch } from "../src/game/level";
 
 /** XP in one typical match on Normal. */
@@ -30,4 +33,11 @@ test("signing in or out is not a level-up, but banking a match that crosses a le
   xp = startOf(5) - 1; w.rebase(); xp = startOf(5) + 10; w.bank(); expect(ups).toEqual([5]); w.bank(); expect(ups).toEqual([5]);
   xp = startOf(5) + 20; w.bank(); xp = startOf(9) + 1; w.bank(); expect(ups).toEqual([5, 9]); xp = 0; w.bank(); expect(ups).toEqual([5, 9]);
 });
+test("a level crossed mid-match is told once, and banking the match doesn't tell it again", () => {
+  const store = new Map<string, string>(), career = new Career({ getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) }), score = new Score(), ups: number[] = [];
+  const xp = () => career.totals.xp + career.pending(score), w = new Watch(xp, () => null, (n) => ups.push(n)); career.onBank = () => w.bank();
+  while (xp() < startOf(2)) { score.kill({ zone: "head", distance: 20, tags: noTags(), revenge: false, saved: false, weapon: "AWP" }, score.kills * 10); w.bank(); }
+  const reached = xp(); expect(ups).toEqual([2]); expect(career.totals.xp).toBe(0); career.bank(score); expect(ups).toEqual([2]); expect([xp(), career.totals.xp, career.pending(score)]).toEqual([reached, reached, 0]);
+});
+test("practice earns nothing toward the level shown", () => { const s = new Score(true); s.kill({ zone: "head", distance: 20, tags: noTags(), revenge: false, saved: false, weapon: "AWP" }, 0); expect(new Career({ getItem: () => null, setItem: () => {} }).pending(s)).toBe(0); });
 test("kills count toward your level from Normal up", () => { const { earnsXp, LEVELS } = require("../src/game/config"); expect(LEVELS.filter(earnsXp)).toEqual(["normal", "sharp", "sweaty", "promax"]); });

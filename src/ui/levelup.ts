@@ -2,7 +2,7 @@ import { Watch } from "../game/level";
 import { badge } from "./badge";
 import { h } from "./dom";
 
-/** A small note in the corner when banking a match raises your level. It never takes input. */
+/** A small note in the corner when you reach a new level. It never takes input. */
 export function levelUp(xp: () => number, account: () => string | null) {
   const root = h("div", "levelup"); root.setAttribute("role", "status"); let timer: ReturnType<typeof setTimeout> | undefined;
   const watch = new Watch(xp, account, (n) => {
