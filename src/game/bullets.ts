@@ -48,7 +48,7 @@ export function fan(dir: THREE.Vector3, { count, cone }: NonNullable<Rifle["pell
 export interface BulletHooks {
   onHit(b: { from: Actor; tags: ShotTags; gun: Gun }, victim: Actor, zone: "head" | "torso" | "limb", point: THREE.Vector3, killed: boolean, distance: number): void;
   onImpact(p: THREE.Vector3, kind: string, own: boolean): void;
-  onNearMiss(p: THREE.Vector3, d: THREE.Vector3): void;
+  onNearMiss(p: THREE.Vector3, d: THREE.Vector3, speed: number): void;
   smokeOnLine(a: THREE.Vector3, b: THREE.Vector3): boolean;
   /** a round met something that isn't the map, with this much left in it at that distance */ onBlock?(b: Block, damage: number, from: Actor): void;
 }
@@ -126,7 +126,7 @@ export class Bullets {
       }
       if (!b.from.human && !b.near && !b.shell?.near) {
         const e = this.ear(), t = THREE.MathUtils.clamp(new THREE.Vector3().subVectors(e, b.p).dot(b.d), 0, reach), q = b.p.clone().addScaledVector(b.d, t);
-        if (t < reach && q.distanceTo(e) < 2.4) { b.near = true; if (b.shell) b.shell.near = true; if (b.from.team === 1) this.hooks.onNearMiss(q, b.d); }
+        if (t < reach && q.distanceTo(e) < 2.4) { b.near = true; if (b.shell) b.shell.near = true; if (b.from.team === 1) this.hooks.onNearMiss(q, b.d, b.v.length()); }
       }
       if (!wall) { b.p.copy(end); b.travelled += reach; left = 0; break; }
       if (wall.block) this.hooks.onBlock?.(wall.block, b.gun.damage.torso * fade(b.gun, b.start.distanceTo(wall.point)), b.from);

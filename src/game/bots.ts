@@ -56,6 +56,7 @@ export class Bot implements Actor {
   /** who last hurt it, and from where */ wound: { by: Actor; from: THREE.Vector3; weapon: string } | null = null; /** the last wound it did something about */ felt: Bot["wound"] = null; /** an enemy came into view and it hasn't decided what to do yet */ fresh = false; /** lost sight of someone and means to go after them */ chase = false; /** rounds that came close since it last moved on */ shy = 0; /** a place worth watching for a while */ mind: { at: THREE.Vector3; until: number } | null = null; /** a spot it was shot out of */ burnt: Post | null = null; /** where it last saw someone, and until when that matters */ lost: { at: THREE.Vector3; until: number } | null = null;
   /** height off the ground in a jump, and how fast that's growing */ lift = 0; rise = 0; /** holding a frag with the pin out */ cook: { to: THREE.Vector3; who?: number; from: number; until: number } | null = null; /** when it last tried a bait */ baited = -99; /** where somebody stood it. It holds that spot and comes back to it */ home: { at: THREE.Vector3; yaw: number } | null = null;
   /** legs like yours, at the level that has them */ feet: Feet | null = null;
+  /** where a wall has held it up, for how long, and until when it walks through one */ snag = { at: new THREE.Vector3(), held: 0, free: -9 };
   constructor(readonly id: number, readonly name: string, readonly team: 0 | 1, readonly rig: Rig) { rig.setVisible(false); }
   /** What its body is doing, by the names in tape.ts. */
   get move(): MoveName { return this.feet ? this.feet.name : this.lift ? "air" : this.manner.slide > 0.5 ? "slide" : "ground"; }
@@ -122,6 +123,8 @@ const EARSHOT = 17, LIE = 1.3;
 const HOP = 4.6, PULL = 14;
 /** The body walls keep out: as wide as yours, from above the tallest step to the top of the head. */
 const GIRTH = 0.3, SHIN = 0.45, CROWN = 1.75;
+/** Seconds a way has held it against something before it gives up on it, and seconds it then walks through. The grid runs a few ways along a handrail, where nobody fits, and a way there would leave it standing for good. */
+const HELD = 0.6, LET = 1;
 
 /** `who` is the one it's meant for. */
 interface Throw { kind: NadeId; to: THREE.Vector3; who?: number }
@@ -515,9 +518,11 @@ export class Squad implements Cast {
     const e = 1 - Math.exp(-9 * dt); b.vel.x += (want.x * speed - b.vel.x) * e; b.vel.z += (want.z * speed - b.vel.z) * e;
     // these legs go where the floor is, and nothing else stops them, so a wall has to. One that came up around it lets it out
     if (this.world.walled(b.pos.x + b.vel.x * dt, b.pos.z + b.vel.z * dt, 0.3, b.pos.y) && !this.world.walled(b.pos.x, b.pos.z, 0.3, b.pos.y)) b.vel.set(0, 0, 0);
-    const g = b.pos.y - b.lift, next = this.d.set(b.pos.x + b.vel.x * dt, g + SHIN, b.pos.z + b.vel.z * dt), c = this.world.capsule(next, GIRTH, CROWN - SHIN, this.c); next.y = g;
-    if (c.wall) { const into = b.vel.x * c.wallN.x + b.vel.z * c.wallN.z; if (into < 0) { b.vel.x -= c.wallN.x * into; b.vel.z -= c.wallN.z * into; } }
-    const y = this.nav.floor(next); if (b.lift) { b.rise -= PULL * dt; b.lift = Math.max(0, b.lift + b.rise * dt); }
+    const g = b.pos.y - b.lift, next = this.d.set(b.pos.x + b.vel.x * dt, g + SHIN, b.pos.z + b.vel.z * dt), sn = b.snag;
+    if (this.now >= sn.free) { const c = this.world.capsule(next, GIRTH, CROWN - SHIN, this.c, false);
+      if (c.wall) { const into = b.vel.x * c.wallN.x + b.vel.z * c.wallN.z; if (into < 0) { b.vel.x -= c.wallN.x * into; b.vel.z -= c.wallN.z * into; } }
+      if (!c.wall || speed < 0.5 || b.brain.do !== "travel" || Math.hypot(next.x - sn.at.x, next.z - sn.at.z) > 0.15) { sn.at.copy(next); sn.held = 0; } else if ((sn.held += dt) > HELD) { sn.held = 0; sn.free = this.now + LET; } }
+    next.y = g; const y = this.nav.floor(next); if (b.lift) { b.rise -= PULL * dt; b.lift = Math.max(0, b.lift + b.rise * dt); }
     if (y !== null) { b.pos.set(next.x, g + (y - g) * Math.min(1, 16 * dt) + b.lift, next.z); } else if (b.flee) { const s = b.pos.x * 7 + b.id; b.vel.set(Math.cos(s) * 3, 0, Math.sin(s) * 3); }
     // cut a corner over nothing: back onto the walkable cell beside it, or every new plan would step off the same edge
     else { const n = this.nav.nearest(b.pos); if (n >= 0) b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.lift = 0; b.brain = { do: "think" }; }

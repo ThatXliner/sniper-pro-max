@@ -1,4 +1,5 @@
 import type { Kit, MapDef, Opening, Post } from "../kit";
+import { SPACES } from "../../engine/space";
 import type { PropId } from "../props";
 
 const posts: Post[] = [];
@@ -197,6 +198,7 @@ function build(k: Kit) {
 
 export const annex: MapDef = {
   id: "annex",
+  reverb: SPACES.annex!,
   name: "Night Shift",
   blurb: "Rooms off one long corridor, a metro platform, a cold yard.",
   bounds: { min: [-27.5, -1.6, -44], max: [26, 9.5, 44] },
@@ -214,5 +216,11 @@ export const annex: MapDef = {
   ],
   posts,
   menu: { pos: [-14.4, 1.7, 27], look: [-17, 1.9, 0] },
+  // the platform's electrics, the yard's floodlight generator, and air handling over the corridor
+  ambience: [
+    { cue: "metro", at: [-19.5, 2.5, 0], radius: 26, gain: 0.9 },
+    { cue: "generator", at: [24.2, 0.9, 12], radius: 18, gain: 0.8 },
+    { cue: "aircon", at: [0, 3.3, -14], radius: 14, gain: 0.6 },
+  ],
   build,
 };

@@ -1,4 +1,5 @@
 import type { Kit, MapDef, Opening, Post } from "../kit";
+import { SPACES } from "../../engine/space";
 import type { SurfaceId } from "../surfaces";
 
 const SAILS = [0xe0a85a, 0x4f9d98, 0xefe6d2, 0x5a74ad, 0xd08f5c, 0x7fb8b0, 0xe9d7ae];
@@ -250,6 +251,7 @@ function build(k: Kit) {
 
 export const souk: MapDef = {
   id: "souk",
+  reverb: SPACES.souk!,
   name: "Saffron Row",
   blurb: "One long market street, doors on both sides. Watch the arches.",
   bounds: { min: [-22, -0.5, -56], max: [20, 9.5, 56] },
@@ -267,5 +269,12 @@ export const souk: MapDef = {
   ],
   posts,
   menu: { pos: [-2.4, 1.75, 34.5], look: [0.6, 2.05, 20] },
+  // the fountain square, a crowd at each end of the stalls, and the units on the alley wall
+  ambience: [
+    { cue: "fountain", at: [0, 1.2, 0], radius: 18, gain: 1 },
+    { cue: "crowd", at: [4.4, 1.7, -20], radius: 24, gain: 0.8 },
+    { cue: "crowd", at: [-4.4, 1.7, 33], radius: 24, gain: 0.8 },
+    { cue: "aircon", at: [18.4, 3.1, 3], radius: 10, gain: 0.6 },
+  ],
   build,
 };

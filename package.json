@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "assets": "bun tools/fetch-assets.ts",
+    "irs": "bun tools/fetch-irs.ts",
     "bake": "bun tools/bake.ts",
     "test": "bun test"
   },

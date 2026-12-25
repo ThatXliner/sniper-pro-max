@@ -1,4 +1,5 @@
 import type { Kit, MapDef, Opening, Post } from "../kit";
+import { SPACES } from "../../engine/space";
 import type { PropId } from "../props";
 import { SIGNS, SIGN_SHEET, type SignId } from "../signs";
 import type { SurfaceId } from "../surfaces";
@@ -799,6 +800,7 @@ const SPAWN: V3[] = [[-3, 0, 44], [3, 0, 44.5], [-15.5, 0, 46.5], [-20.5, 0, 45]
 
 export const rooftops: MapDef = {
   id: "rooftops",
+  reverb: SPACES.rooftops!,
   name: "Blue Hour",
   blurb: "Jump the roofs, cut through the flats, race the last light.",
   bounds: { min: [-25, -7.2, -51], max: [25, 10, 51] },
@@ -809,5 +811,12 @@ export const rooftops: MapDef = {
   spawns: [SPAWN, SPAWN.map((p): V3 => [-p[0], p[1], -p[2]])],
   posts,
   menu: { pos: [13, 7.2, 17], look: [-8.5, 3.6, -4.5] },
+  // traffic in the two street canyons, and the units on the roofs (the plan is point-symmetric, so each has a twin)
+  ambience: [
+    { cue: "traffic", at: [-8.2, ST, 12], radius: 32, gain: 0.8 },
+    { cue: "traffic", at: [8.2, ST, -12], radius: 32, gain: 0.8 },
+    { cue: "aircon", at: [-13, 2.6, 19.4], radius: 12, gain: 0.6 },
+    { cue: "aircon", at: [13, 2.6, -19.4], radius: 12, gain: 0.6 },
+  ],
   build,
 };

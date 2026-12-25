@@ -1,4 +1,5 @@
 import type { Kit, MapDef, Opening, Post } from "../kit";
+import { SPACES } from "../../engine/space";
 import type { PropId } from "../props";
 import type { SurfaceId } from "../surfaces";
 import { CAN_H, FT20, FT40, barrier, container, flight, lashing, letters, paint, railing, rod, shade, textWidth, unseen, type Can } from "../steelwork";
@@ -396,6 +397,7 @@ function build(k: Kit) {
 
 export const freighter: MapDef = {
   id: "freighter",
+  reverb: SPACES.freighter!,
   name: "Dirty Weather",
   blurb: "Container canyons, an open hold, and a sea that wants you.",
   bounds: { min: [-17, -1.6, -57], max: [17, 11.5, 57] },
@@ -422,5 +424,12 @@ export const freighter: MapDef = {
   ],
   posts,
   menu: { pos: [13.4, 4.1, 35.4], look: [6, 3.4, 0] },
+  // the engine under the accommodation block, the sea slapping the hull from each side, containers shifting over the hold
+  ambience: [
+    { cue: "engine", at: [0, 1, 40], radius: 34, gain: 0.9 },
+    { cue: "waves", at: [14.9, SEA + 2, -12], radius: 22, gain: 0.9 },
+    { cue: "waves", at: [-14.9, SEA + 2, 14], radius: 22, gain: 0.9 },
+    { cue: "creak", at: [0, HOLD + 1, -5], radius: 24, gain: 0.7 },
+  ],
   build,
 };

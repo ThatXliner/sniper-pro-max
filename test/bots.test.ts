@@ -157,16 +157,17 @@ describe("playing clever", () => {
   test("while one has you in its sights another comes round", () => { const pairs = (d: Difficulty) => { let n = 0; for (let i = 0; i < 8; i++) { const m = match(d, nest); m.run(12, () => { if (m.squad.bots.some((b) => b.alive && b.seen && b.target === m.me) && m.squad.bots.some((o) => o.alive && !o.seen && o.brain.do === "travel" && o.brain.rush)) n++; }); } return n; }; expect(pairs("promax")).toBeGreaterThan(20); expect(pairs("sweaty")).toBe(0); });
 });
 
+// a wall stands from the waist to over the head. Railings are thin enough for the grid to miss, so now and then a way runs along one and the bot has to be let through
 describe("walls", () => {
   const ROUND = Array.from({ length: 8 }, (_, i) => v(Math.cos((i * Math.PI) / 4), 0, Math.sin((i * Math.PI) / 4)));
   for (const [map, d] of [["annex", "braindead"], ["annex", "sweaty"], ["souk", "sweaty"], ["rooftops", "chill"]] as const) test(`${map}, ${d}: nobody walks into or through one`, () => {
-    const def = MAPS.find((x) => x.id === map)!, m = match(d, v(...def.lanes[0]![1]!), def), last = new Map<Bot, { p: THREE.Vector3; life: number }>(), through: string[] = [];
+    const def = MAPS.find((x) => x.id === map)!, m = match(d, v(...def.lanes[0]![1]!), def), last = new Map<Bot, { p: THREE.Vector3; life: number }>(), through: string[] = [], lets = new Set<string>();
     m.run(45, () => {
       if (Math.round(m.clock.t * 40) % 400 === 0) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b); }
-      for (const b of m.squad.bots) { const was = last.get(b); last.set(b, { p: b.pos.clone(), life: b.life }); if (b.feet || !b.alive || !was || was.life !== b.life || Math.abs(b.pos.y - was.p.y) > 0.3) continue;
-        const y = Math.max(b.pos.y, was.p.y) + 0.9; if (!m.world.clear(v(was.p.x, y, was.p.z), v(b.pos.x, y, b.pos.z))) through.push(`${b.brain.do} ${b.pos.toArray().map((n) => n.toFixed(2))}`);
-        else if (ROUND.some((r) => m.world.cast(v(b.pos.x, y, b.pos.z), r, 0.2))) through.push(`${b.brain.do} in a wall at ${b.pos.toArray().map((n) => n.toFixed(2))}`); }
+      for (const b of m.squad.bots) { const was = last.get(b); last.set(b, { p: b.pos.clone(), life: b.life }); if (b.snag.free > 0) lets.add(`${b.id} ${b.snag.free}`); if (b.feet || !b.alive || !was || was.life !== b.life || Math.abs(b.pos.y - was.p.y) > 0.3 || b.snag.free > m.clock.t - 0.05) continue;
+        const y = Math.max(b.pos.y, was.p.y), LIFTS = [0.9, 1.6]; if (LIFTS.every((h) => !m.world.clear(v(was.p.x, y + h, was.p.z), v(b.pos.x, y + h, b.pos.z)))) through.push(`${b.brain.do} ${b.pos.toArray().map((n) => n.toFixed(2))}`);
+        else if (ROUND.some((r) => LIFTS.every((h) => m.world.cast(v(b.pos.x, y + h, b.pos.z), r, 0.2)))) through.push(`${b.brain.do} in a wall at ${b.pos.toArray().map((n) => n.toFixed(2))}`); }
     });
-    expect(through).toEqual([]);
+    expect(through).toEqual([]); expect(lets.size).toBeLessThan(15);
   });
 });

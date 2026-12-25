@@ -1,4 +1,5 @@
 import type { Kit, MapDef, Post } from "../kit";
+import { SPACES } from "../../engine/space";
 import { block8, flat, rig, tube, unseen } from "../shapes";
 import { flight, railing } from "../steelwork";
 import type { SurfaceId } from "../surfaces";
@@ -470,6 +471,7 @@ function build(k: Kit) {
 
 export const dunes: MapDef = {
   id: "dunes",
+  reverb: SPACES.dunes!,
   name: "Empty Quarter",
   blurb: "A desert town between two dunes. Hold a roof, run the trench, or shoot over all of it.",
   bounds: { min: [-105, -5, -154], max: [105, 17, 154] },
@@ -481,5 +483,12 @@ export const dunes: MapDef = {
   spawns,
   posts,
   menu: { pos: [-17, 13.5, 70], look: [6, 0, 0] },
+  // wind over two crests, the wrecked plane and the derrick groaning in it
+  ambience: [
+    { cue: "wind", at: [-35, 6, 66], radius: 42, gain: 0.9 },
+    { cue: "wind", at: [47, 6, -82], radius: 42, gain: 0.9 },
+    { cue: "creak", at: [-40, 2.5, 0], radius: 24, gain: 0.8 },
+    { cue: "creak", at: [95, 13, 6], radius: 28, gain: 0.5 },
+  ],
   build,
 };
