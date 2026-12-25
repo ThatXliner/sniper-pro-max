@@ -317,7 +317,7 @@ out("fifty_open", wet(mix(.5, (pk(flt(S(handle, .06, .36), 120)), 0, 1), (clunk,
 out("fifty_close", wet(mix(.6, (pk(flt(S(handle, .43, .5), 120)), 0, 1), (iron, .045, .5), (clunk, .05, .6)), room, .12), -13)
 out("fifty_out", wet(mix(.5, (pk(S(gr, .11, .25)), 0, .7), (pk(flt(S(box, .08, .3), 200)), .03, .5), (clunk, .065, .5)), room, .1), -17.5)
 out("fifty_in", wet(mix(.6, (pk(flt(S(box, .33, .12), 200)), 0, .4), (pk(S(gr, 1.26, .3)), .09, .7), (iron, .11, .7), (clunk, .115, 1)), room, .12), -13)
-# the BFG 50: a real Barrett from twenty feet away and an M82A1 on a wooden deck, with the crack taken down, laid over the Barrett's own shot. Both get a thud for the shove and a far explosion rolling under them
+# the BFG 50, underneath: a real Barrett from twenty feet away and an M82A1 on a wooden deck, with the crack taken down, laid over the Barrett's own shot. Both get a thud for the shove and a far explosion rolling under them
 def biquad(x, f, db, shelf=False):
     """one band of an equaliser, the same sums a browser's does"""
     A, w = 10 ** (db / 40), 2 * np.pi * f / SR; c = np.cos(w)
@@ -335,7 +335,11 @@ real = deepen(pk(real) + .8 * flt(pk(real), None, 320, 1), 3, .6); real /= loude
 # the Barrett's shot rings on, so its treble is cut short and its body a little
 under = pitch(deepen(load(OUT + "shot_fifty.webm"), 2.6, .5), .92); under /= loudest(under); T = np.arange(len(under))[:, None] / SR; die = lambda hold, t: np.exp(-np.maximum(0, T - hold) / t)
 under = flt(flt(under, None, 1200), None, 1200) * die(.09, .303) + flt(flt(under, 1200), 1200) * die(.05, .07)
-out("shot_bfg", mix(3, (real, 0, 1), (under, 0, 1)), -5.5, 128, o=.6)
+muffled = mix(3, (real, 0, 1), (under, 0, 1)); muffled /= loudest(muffled)
+# on top of that: the Barrett's shot slowed down to sound bigger, a real Barrett's crack and bark so it reads as a gun, and the thud's shove, with 30% of the muffled mix above under it
+crack = head(pk(flt(deck, 60))); bite = pk(flt(crack, 1500, None, 4)) * decay(len(crack), .045); bark2 = head(pk(flt(deck2, 60))); bark2 = pk(flt(bark2 * np.exp(-np.maximum(0, np.arange(len(bark2)) / SR - .08) / .3)[:, None], 250, 7000))
+deeper = drive(mix(3, (pk(pitch(head(load(OUT + "shot_fifty.webm")), .86)), 0, 1), (bite, 0, .42), (bark2, .001, .5), (pk(flt(head(pk(S(thud, .5, .5))), None, 300)), 0, .4)), 1.3); deeper /= loudest(deeper)
+out("shot_bfg", mix(3, (deeper, 0, 1), (muffled, 0, .3)), -5.5, 128, o=.6)
 # the level-up: brass, then celesta and piano over it for sparkle, all recordings, built by its own script
 if not ONLY or "levelup".startswith(ONLY): subprocess.run([sys.executable, "tools/audio/levelup_inst.py", "brass-sparkle", OUT + "levelup.webm"], check=True); meta["levelup"] = [1.44, "brass-sparkle"]
 else: meta["levelup"] = "kept"
