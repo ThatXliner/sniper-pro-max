@@ -336,14 +336,14 @@ real = deepen(pk(real) + .8 * flt(pk(real), None, 320, 1), 3, .6); real /= loude
 under = pitch(deepen(load(OUT + "shot_fifty.webm"), 2.6, .5), .92); under /= loudest(under); T = np.arange(len(under))[:, None] / SR; die = lambda hold, t: np.exp(-np.maximum(0, T - hold) / t)
 under = flt(flt(under, None, 1200), None, 1200) * die(.09, .303) + flt(flt(under, 1200), 1200) * die(.05, .07)
 out("shot_bfg", mix(3, (real, 0, 1), (under, 0, 1)), -5.5, 128, o=.6)
-# the level-up: a glockenspiel run that climbs C6, E6, G6, C7 and ends on G7 at .36 s, which is when the green flash hits. frubu's set (77122, CC0) for the climb and sgossner's (2475994, CC0) for the top note, every one at the pitch it was played. A kick and a timpani hit sit under the top note only
+# the level-up: one low C as the toast appears, then E G B C F# struck together at .36 s, which is when the green flash hits (a C major 7 sharp 11, the F# on top and ringing out). One glockenspiel, hollandm's chromatic set (5309408, CC0), every note at the pitch it was played. A kick and a timpani hit sit under the chord
 CH = lambda n, user=2475994: freesound(n, n // 1000, user, "chime")
-FR = lambda n: CH(n, 77122)
-c6, e6, g6, c7 = (FR(n) for n in (161554, 161573, 161558, 161551)); g7, kick, timp = (CH(n) for n in (373369, 373379, 373935))
+HM = lambda n: CH(n, 5309408)
+c6, e6, g6, b6, c7, fs7 = (HM(n) for n in (693343, 693349, 693356, 693340, 693344, 693352)); kick, timp = (CH(n) for n in (373379, 373935))
 def strike(x): m = np.abs(x).max(1); return x[int(np.argmax(m > .2 * m.max())):]
-def step(x, ring): x = pk(S(strike(x), 0, ring)); return x * lvl(ring, [0, ring * .3, ring], [1, .4, 0])
-LAND, GAP = .36, .09
+def held(x, ring): x = pk(S(strike(x), 0, ring)); return x * lvl(ring, [0, ring * .3, ring], [1, .45, 0])
+LAND, ROLL = .36, .003
 thump = flt(pk(S(strike(kick), 0, .5)), 45, 220) * lvl(.5, [0, .3, .5], [1, .5, 0]); boom = flt(pk(S(strike(timp), 0, .45)), 60, 420) * lvl(.45, [0, .05, .45], [1, .6, 0])
-climb = [(c6, .22), (e6, .27), (g6, .33), (c7, .4)]
-out("levelup", mix(1.44, *[(step(x, .3), LAND - GAP * (len(climb) - i), g) for i, (x, g) in enumerate(climb)], (pk(strike(g7)), LAND, 1.0), (thump, LAND, .5), (boom, LAND, .3)), -19, 96, o=.6)
+chord = [(e6, .5, .5), (g6, .5, .55), (b6, .55, .55), (c7, .6, .6)]
+out("levelup", mix(1.44, (held(c6, .3), 0, .4), *[(held(x, r), LAND + i * ROLL, g) for i, (x, r, g) in enumerate(chord)], (pk(strike(fs7)), LAND + 4 * ROLL, 1.0), (thump, LAND, .5), (boom, LAND, .3)), -19, 96, o=.6)
 json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]
