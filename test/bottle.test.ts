@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { KNIVES, inHand, shatters, weaponOf } from "../src/game/config";
-import { Bottle, SWIG, Swing, blunt, canSwing, smashAfter } from "../src/game/melee";
+import cues from "../src/engine/cues.json";
+import { Bottle, SWIG, Swing, blunt, burpAfter, canSwing, smashAfter } from "../src/game/melee";
 
 const bottle = KNIVES.find((k) => k.id === "bottle")!;
 
@@ -51,3 +52,8 @@ test("a bottle is picked up as a bottle and takes its own time to reload, while 
   for (const k of KNIVES) if (k !== bottle) expect(inHand(k).reload).not.toBe(bottle.reload!);
 });
 test("its blurb says what it's like and has no figures in it", () => { expect(bottle.blurb).not.toMatch(/\d/); });
+test("about one burp in five is a really long one, and both kinds have several recordings to pick from", () => {
+  const n = 20000, long = Array.from({ length: n }, () => burpAfter()).filter((c) => c === "bottle_burp_long").length / n; expect(long).toBeGreaterThan(0.18); expect(long).toBeLessThan(0.22);
+  expect(burpAfter(0)).toBe("bottle_burp_long"); expect(burpAfter(0.99)).toBe("bottle_burp");
+  for (const name of ["bottle_burp", "bottle_burp_long"]) expect(cues.filter((c) => c.replace(/\d+$/, "") === name).length).toBeGreaterThanOrEqual(name === "bottle_burp" ? 4 : 2);
+});

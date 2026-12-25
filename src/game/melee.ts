@@ -30,6 +30,10 @@ export const blunt = (k: Pick<Knife, "style">) => !!k.style && k.style !== "blad
  * then it comes up, is drunk, flipped and caught.
  */
 export const SWIG = { wind: [0, 0.08], toss: 0.105, reach: [0.15, 0.232], swap: 0.245, rise: [0.268, 0.429], pop: 0.411, tip: [0.429, 0.518], glugs: [0.518, 0.589, 0.661], untip: [0.67, 0.723], burp: 0.701, lower: 0.723, flip: [0.75, 0.933], catch: 0.933 } as const;
+/** How often the burp after a swig is a really long one, which may still be going after the bottle is caught. */
+export const LONG_BURP = 0.2;
+/** The sound of the burp after a swig, given a roll from 0 to 1: one of the short ones, or now and then one of the long ones. */
+export const burpAfter = (roll = Math.random()) => (roll < LONG_BURP ? "bottle_burp_long" : "bottle_burp");
 /** How long after the neck leaves the hand it smashes somewhere off to the side, in seconds: sooner when there's a wall close by. */
 export const smashAfter = (metres: number) => Math.min(0.45, 0.25 + 0.03 * metres);
 /** A bottle in somebody's hand: whole until it kills, then a jagged neck that can't hit anything until they've drunk a new one and caught it by the neck. */

@@ -374,8 +374,12 @@ GLS = BFH; BOT = SRC + "oga/qubodup-bottle-and-drink-sounds/"; smash = load(SRC 
 for i, (n, a, g) in enumerate((("06", 0, .5), ("01", .02, .6), ("04", .05, .45))): out(f"bottle_break{i + 1}", mix(1.2, (pk(flt(load(GLS + f"bfh1_glass_breaking_{n}.ogg"), 200)), 0, 1), (pk(flt(S(smash, a, 1.1), 300)), 0, g)), -9, 112, o=.4)
 out("bottle_pop", pk(flt(load(BOT + "bottle-open-02.flac"), 120)), -17, 96, o=.08)
 for i, (sw, sh) in enumerate((("02", "12"), ("03", "13"), ("04", "08"))): out(f"bottle_glug{i + 1}", mix(.8, (pk(flt(load(BOT + f"swallow-{sw}.flac"), 80)), 0, 1), (pk(flt(load(BOT + f"bottle-shake-{sh}.flac"), 150)), 0, .35)), -19, 96, o=.1)
-# and after the swallows, a big real burp (riippumattog, Freesound 815339, CC0), only cut and levelled
-burp = freesound(815339, 815, 15115102, "burp"); out("bottle_burp", pk(flt(burp[int(.15 * SR):int(1.05 * SR)], 70)), -12, 96, o=.12)
+# and after the swallows, a real burp, a different person's each time, only cut and levelled to sound as loud as each other (all on Freesound, CC0):
+# riippumattog 815339, DavetasticDave 863684 (after an energy drink), kulppari 345273, mmaruska 170487, SamuelGremaud 426739
+BURP = lambda n, user, a, d: pk(flt(S(freesound(n, n // 1000, user, "burp"), a, d), 70))
+for i, (n, user, a, d, db) in enumerate(((815339, 15115102, .15, .9, -12), (863684, 12152019, 1.18, 1.22, -13.6), (345273, 6207303, 0, .55, -14.6), (170487, 3046049, .27, .48, -14), (426739, 8031303, .07, .43, -11)), 1): out(f"bottle_burp{i}", BURP(n, user, a, d), db, 96, o=.12)
+# now and then a really long one, as it was let out, never stretched: 1000kcirtap 323650 (a beer burp and the breath after), MisterDerp 321048 and 671209
+for i, (n, user, a, d, db) in enumerate(((323650, 3284078, 0, 2.35, -18), (321048, 2210538, .37, 1.65, -15.3), (671209, 2210538, .33, 4.57, -14.2)), 1): out(f"bottle_burp_long{i}", BURP(n, user, a, d), db, 96, o=.3)
 # reaching down for the next bottle: a real cloth rustle (Shamewap, Freesound 389681, CC0), only cut and levelled
 out("bottle_reach", pk(flt(S(cloth, 4.6, .55), 200, 5200)), -27, 64, i=.03, o=.15)
 out("bottle_catch", mix(.35, (pk(flt(load(GLS + "bfh1_glass_hit_02.ogg"), 200)), 0, .8), (pk(flt(load(BOT + "bottle-shake-03.flac"), 100)), 0, .6)), -17, 96, o=.1)

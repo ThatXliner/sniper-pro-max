@@ -17,7 +17,7 @@ import { aims, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, PACKS, earnsXp, FIE
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Fx } from "./fx";
-import { Bottle, SWIG, Swing, blunt, canSwing, smashAfter } from "./melee";
+import { Bottle, SWIG, Swing, blunt, burpAfter, canSwing, smashAfter } from "./melee";
 import { Tracker } from "./tracker";
 import { aimMark } from "./aimpoint";
 import { characterOf } from "./characters";
@@ -477,7 +477,7 @@ export class Game {
     if (at(SWIG.reach[0])) this.audio.play("bottle_reach", { vary: 0.05 });
     if (at(SWIG.pop)) this.audio.play("bottle_pop", { vary: 0.03 });
     for (const g of SWIG.glugs) if (at(g)) this.audio.play("bottle_glug", { vary: 0.05 });
-    if (at(SWIG.burp)) this.audio.play("bottle_burp", { gain: 1.2, vary: 0.04 });
+    if (at(SWIG.burp)) this.audio.play(burpAfter(), { gain: 1.2, vary: 0.04 });
     if (this.bottle.drank(was, a.t)) this.audio.play("bottle_catch", { vary: 0.03 });
     if (a.t >= 1) this.act = { kind: "idle" };
   }

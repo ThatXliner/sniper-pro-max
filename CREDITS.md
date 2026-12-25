@@ -76,7 +76,9 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [Wooden Stick Whacks Medicine Ball](https://freesound.org/people/bmacphail/sounds/569541/) by bmacphail, and [Stick Hits the Head](https://freesound.org/people/maatre/sounds/735436/) by maatre: the stick's hit
 - Glass break, from the OpenGameArt pack, and the glass breaking and hitting in the 75 CC0 breaking, falling and hit SFX, both CC0: the bottle going to pieces and the clink of the catch
 - [Bottle and drink sounds](https://opengameart.org/content/bottle-and-drink-sounds) by qubodup (Iwan Gabovitch), CC0: the cap, the swallows and the liquid moving that go with them
-- [burp sound effect](https://freesound.org/s/815339/) by riippumattog, CC0: the burp after the bottle's drink
+- [burp sound effect](https://freesound.org/s/815339/) by riippumattog, CC0: one of the burps after the bottle's drink
+- [Monster Energy Burp](https://freesound.org/s/863684/) by DavetasticDave, [belch.wav](https://freesound.org/s/345273/) by kulppari, [Belch.wav](https://freesound.org/s/170487/) by mmaruska and [BURP - 1](https://freesound.org/s/426739/) by SamuelGremaud, all CC0: the other burps after the bottle's drink
+- [Long burp / Langer Rülps.wav](https://freesound.org/s/323650/) by 1000kcirtap, and [Medium Belch.wav](https://freesound.org/s/321048/) and [Long Gross Belch 2.wav](https://freesound.org/s/671209/) by MisterDerp, all CC0: the really long burp that now and then comes after the bottle's drink
 - [cloth](https://freesound.org/s/389681/) by Shamewap, CC0 (the same recording as the footsteps' rustle): the hand rummaging at a hip for the next bottle
 
 ## How bodies move
