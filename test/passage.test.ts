@@ -22,7 +22,7 @@ let p: Player, g: Gadgets, shade: Shade, said: string[], decoys: THREE.Vector3[]
 const step = (s: number, dt = 1 / 60) => { for (let t = 0; t < s - 1e-6; t += dt) g.update(dt, p, hand); }, seen = () => { let n = 0; shade.group.traverseVisible((o) => { if (o instanceof THREE.Mesh) n++; }); return n; };
 beforeEach(() => {
   p = new Player(world); p.spawn(v(0, 0, 0), 0); p.pitch = -0.2; shade = new Shade(soldier, 0x6fe3ff); said = []; decoys = [];
-  g = new Gadgets(world, { smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "blink", shade); g.onEvent = (e) => said.push(e); g.onStep = (from) => decoys.push(from);
+  g = new Gadgets(world, { room: new Float32Array(400), smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "blink", shade); g.onEvent = (e) => said.push(e); g.onStep = (from) => decoys.push(from);
 });
 const mark = () => { g.useTool(p); step(0.2); return g.goal!.clone(); };
 

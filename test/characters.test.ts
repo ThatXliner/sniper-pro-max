@@ -13,7 +13,7 @@ const { Gadgets } = await import("../src/game/gadgets");
 
 const k = new Kit(); k.slab("cobble", -60, 60, -1, 0, -60, 60); const world = new Collision(k.soup), hand = new THREE.Vector3();
 let p: Player, went: string[] = []; beforeEach(() => { p = new Player(world); p.spawn(new THREE.Vector3(0, 0, 0), 0); went = []; });
-const carry = (tool: Tool) => { const g = new Gadgets(world, { smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, tool); g.onEvent = (e) => went.push(e); return g; };
+const carry = (tool: Tool) => { const g = new Gadgets(world, { room: new Float32Array(400), smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, tool); g.onEvent = (e) => went.push(e); return g; };
 const wait = (g: InstanceType<typeof Gadgets>, s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) g.update(1 / 60, p, hand); };
 
 test("every power has its own character", () => { expect(new Set(CHARACTERS.map((c) => c.tool)).size).toBe(CHARACTERS.length); expect(new Set(CHARACTERS.map((c) => c.name)).size).toBe(CHARACTERS.length); });
@@ -31,7 +31,7 @@ test("an updraft lifts you about eight metres, and holding jump floats you down"
   const fall = drop(false), glide = drop(true); expect(fall.top).toBeGreaterThan(7.5); expect(fall.top).toBeLessThan(8.5); expect(glide.t).toBeGreaterThan(fall.t + 0.6);
 });
 test("changing character keeps what's in the air and gives you the other power", () => {
-  const slots = Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)), g = new Gadgets(world, { smoke: slots } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "none"), eye = new THREE.Vector3(0, 1.7, 0), blasts: string[] = []; g.onBlast = (k) => blasts.push(k);
+  const slots = Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)), g = new Gadgets(world, { room: new Float32Array(400), smoke: slots } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "none"), eye = new THREE.Vector3(0, 1.7, 0), blasts: string[] = []; g.onBlast = (k) => blasts.push(k);
   g.cloud(new THREE.Vector3(0, 0, -10)); wait(g, 2); g.pull("frag", p); g.toss(p); g.become("pulse"); expect(g.blocks(eye, new THREE.Vector3(0, 1.7, -20))).toBe(true); wait(g, 0.1); expect(g.blocks(eye, new THREE.Vector3(0, 1.7, -20))).toBe(true);
   g.useTool(p); expect(g.running).toBeGreaterThan(0); wait(g, 4); expect(blasts).toEqual(["frag"]);
 });
@@ -49,7 +49,7 @@ test("anybody who was Jitter is somebody who still exists", () => {
 });
 test("hooking again on the way swings you into the next one, and the same spot or open sky lets go", () => {
   const k = new Kit(); k.slab("cobble", -60, 60, -1, 0, -60, 60); k.slab("cobble", -20, 20, 0, 20, -41, -40); k.slab("cobble", 40, 41, 0, 20, -60, 60); const street = new Collision(k.soup), still = { down: new Set(), hit: new Set(), take: () => false, axis: () => 0 };
-  const start = () => { p = new Player(street); p.spawn(new THREE.Vector3(0, 0, 0), 0); p.pitch = 0.2; const g = new Gadgets(street, { smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "grapple"), run = (s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) { p.update(1 / 60, still as never, 0, 1); g.update(1 / 60, p, hand); } }; g.useTool(p); run(0.6); expect(p.move.at).toBe("hook"); return { g, run }; };
+  const start = () => { p = new Player(street); p.spawn(new THREE.Vector3(0, 0, 0), 0); p.pitch = 0.2; const g = new Gadgets(street, { room: new Float32Array(400), smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "grapple"), run = (s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) { p.update(1 / 60, still as never, 0, 1); g.update(1 / 60, p, hand); } }; g.useTool(p); run(0.6); expect(p.move.at).toBe("hook"); return { g, run }; };
   const a = start(), first = (p.move as { to: THREE.Vector3 }).to; p.yaw = -Math.PI / 2; a.g.useTool(p); expect(p.move.at).toBe("hook"); a.run(0.5); expect(p.move.at).toBe("hook"); expect((p.move as { to: THREE.Vector3 }).to.distanceTo(first)).toBeGreaterThan(20); expect(a.g.tool.n).toBe(1);
   const b = start(); b.g.useTool(p); expect(p.move.at).toBe("air"); expect(b.g.tool.n).toBe(2);
   const c = start(); p.pitch = 1.5; c.g.useTool(p); expect(p.move.at).toBe("air"); expect(c.g.tool.n).toBe(2);
