@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { KNIVES, RIFLES, weaponOf } from "../src/game/config";
 import { Swing, blunt } from "../src/game/melee";
+import { TWINS, beatenBy, bestAt, pairs, paysWith, sluggish } from "../tools/melee";
 
 const knife = (id: string) => KNIVES.find((k) => k.id === id)!;
 type Foe = { b: string };
@@ -33,9 +34,9 @@ test("a cleaving weapon hits everyone in the arc, and whoever steps in later, ea
 test("each swing starts clean", () => { const a = new Swing<string>(knife("kukri")), b = new Swing<string>(knife("kukri")); expect(a.take([{ b: "x" }])).toHaveLength(1); expect(b.take([{ b: "x" }])).toHaveLength(1); });
 test("a window is a real part of the swing, and a knife stays out longer than the single frame it used to", () => { for (const k of KNIVES) { expect(k.window[0]).toBeGreaterThanOrEqual(0); expect(k.window[1]).toBeLessThanOrEqual(1); expect(k.window[1] - k.window[0]).toBeGreaterThan(0.4); } });
 
-test("the machete reaches a little past a kabar and stays open longer than any other blade", () => {
+test("the machete reaches past every other blade and stays open longer than any other weapon", () => {
   const m = knife("machete"), len = (k: typeof m) => k.window[1] - k.window[0];
-  expect(m.reach).toBeGreaterThan(knife("kabar").reach); expect(m.reach).toBeLessThan(knife("kukri").reach + 0.01);
+  for (const id of ["kabar", "karambit", "kukri"]) expect(m.reach).toBeGreaterThan(knife(id).reach);
   for (const k of KNIVES) if (k !== m) expect(len(m)).toBeGreaterThan(len(k));
 });
 test("a hammer ends it at the head and not in one anywhere else; a bat and a stick sweep", () => {
@@ -48,3 +49,11 @@ test("nothing is faster in the air than a bayonet is far, and every weapon can b
   const bayonet = RIFLES.find((r) => r.id === "musket")!.flint!.bayonet; expect(bayonet.window[0]).toBeLessThan(bayonet.window[1]);
   for (const k of KNIVES) { expect(weaponOf(k.id)?.blade).toBe(k); expect(k.back).toBeGreaterThanOrEqual(Math.max(k.front, k.head ?? 0)); }
 });
+
+test("every weapon in the knife slot is the one to pick for something, and pays for it somewhere", () => { for (const k of KNIVES) { expect([k.id, bestAt(k).length]).not.toEqual([k.id, 0]); expect([k.id, paysWith(k).length]).not.toEqual([k.id, 0]); } });
+test("no weapon in the knife slot is a twin of another, or beaten by one on every count", () => {
+  for (const p of pairs()) expect([p.a.id, p.b.id, p.d >= TWINS]).toEqual([p.a.id, p.b.id, true]);
+  for (const k of KNIVES) expect([k.id, beatenBy(k).map((o) => o.id)]).toEqual([k.id, []]);
+});
+test("pulling the knife never slows you down, and nothing takes long to swing", () => { expect(sluggish()).toEqual([]); });
+test("the karambit runs fastest of all; the bat is the heaviest to carry", () => { const by = [...KNIVES].sort((a, b) => b.move - a.move); expect(by[0]!.id).toBe("karambit"); expect(by.at(-1)!.id).toBe("bat"); });
