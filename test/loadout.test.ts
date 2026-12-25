@@ -112,8 +112,8 @@ test("a frag kills close, hurts further out and stops at its edge", () => { expe
 test("every knife kills in one cut from behind", () => { for (const k of KNIVES) expect(k.back).toBeGreaterThanOrEqual(100); });
 
 test("every card on the loadout screen has its picture", () => {
-  const own = RIFLES.flatMap((r) => [r.id, ...(slotsOf(r).some((s) => s.slot === "optic") ? [`scope-${r.id}`] : []), ...(r.id === "mosin" || r.action === "single" ? [] : ["", "-extended", "-quickmag"].map((k) => `mag-${r.id}${k}`))]);
-  for (const n of [...own, "mosin_mag", "mosin_clip", ...KNIVES.map((k) => k.id), "frag", "impact", "stun", "musket_laser", ...PARTS.filter((p) => p.slot !== "mag").map((p) => p.id)]) expect(existsSync(`public/ui/${n}.webp`) || n).toBe(true);
+  const own = RIFLES.flatMap((r) => [r.id, ...(slotsOf(r).some((s) => s.slot === "optic") ? [`scope-${r.id}`] : []), ...(takes(r, PARTS.find((p) => p.id === "ironless")!) ? [`ironless-${r.id}`] : []), ...(r.id === "mosin" || r.action === "single" ? [] : ["", "-extended", "-quickmag"].map((k) => `mag-${r.id}${k}`))]);
+  for (const n of [...own, "mosin_mag", "mosin_clip", ...KNIVES.map((k) => k.id), "frag", "impact", "stun", "musket_laser", ...PARTS.filter((p) => p.slot !== "mag" && p.id !== "ironless").map((p) => p.id)]) expect(existsSync(`public/ui/${n}.webp`) || n).toBe(true);
 });
 test("a difficulty that isn't one of ours falls back to normal", () => { for (const d of LEVELS) expect(saved({ difficulty: d }).difficulty).toBe(d); expect(saved({ difficulty: "nonsense" }).difficulty).toBe("normal"); });
 test("every gun has a key of its own", () => { const keys = RIFLES.map((_, i) => gunKey(i)); expect(keys.every(Boolean)).toBe(true); expect(new Set(keys).size).toBe(RIFLES.length); expect(gunOn("KeyQ")).toBe(-1); });
