@@ -7,7 +7,7 @@ import { clamp, Glide, IN, IO, OUT, seg, Settle, Spring } from "./ease";
 import type { Player } from "./player";
 import { handAt, HALF, lockAt, PAPER, rodAt, stance, steadyAt } from "./drill";
 import { COCKED, during, rodded, type Lock } from "./flintlock";
-import { BREAK, POUR, SEAT } from "./reload";
+import { BREAK, POD, POUR, ROCKET, SEAT, SPUD } from "./reload";
 import { SWIG } from "./melee";
 import { shared } from "../engine/lighting";
 import { screen } from "../engine/pipeline";
@@ -251,19 +251,19 @@ export class ViewModel {
   private rest({ what, load, lid }: NonNullable<GunModel["stuff"]>, there: boolean) { const at = (load.userData.rest ??= load.position.clone()) as THREE.Vector3; load.position.copy(at); load.rotation.set(0, 0, 0); load.visible = there && what !== "paint"; if (lid) lid.rotation.x = 0; return at; }
   /** Loading a silly gun. The left hand brings a potato up to the muzzle and shoves it down, then sprays the back end. Or it empties a pod of paintballs into the hopper. Or it drops another firework in the bottle and lights it. */
   private stuff(g: NonNullable<GunModel["stuff"]>, act: GunAct) {
-    const home = this.rest(g, this.loaded), { what, load, lid } = g, { L } = this.want; if (act.kind !== "reload") return; const t = act.t, away = 1 - seg(t, 0.1, 0.27, OUT), take = seg(t, 0.03, 0.14), held = () => this.find("load", TMP);
+    const home = this.rest(g, this.loaded), { what, load, lid } = g, { L } = this.want; if (act.kind !== "reload") return; const t = act.t, { take, up } = what === "firework" ? ROCKET : SPUD, away = 1 - seg(t, up[0], up[1], OUT), held = () => this.find("load", TMP);
     if (what === "potato") {
-      const push = seg(t, 0.3, 0.44, SLAM); load.visible = t > 0.08; load.position.copy(home).add(v(-0.16, -0.05, 0.32).multiplyScalar(away)).add(v(0, 0, -0.11).multiplyScalar(1 - push)); load.rotation.set(0.5 * away, 1.2 * away, 0);
-      mix(L, held(), take * (1 - seg(t, 0.46, 0.56)));
+      const { push, go, spray } = SPUD, shove = seg(t, push[0], push[1], SLAM); load.visible = t > 0.08; load.position.copy(home).add(v(-0.16, -0.05, 0.32).multiplyScalar(away)).add(v(0, 0, -0.11).multiplyScalar(1 - shove)); load.rotation.set(0.5 * away, 1.2 * away, 0);
+      mix(L, held(), seg(t, take[0], take[1]) * (1 - seg(t, go[0], go[1])));
       // then round to the back with the hairspray
-      const back = seg(t, 0.55, 0.63) * (1 - seg(t, 0.76, 0.87)); mix(L, at(v(-0.09, 0.075 + Math.sin(t * 90) * 0.003, 0.25), facing([0.7, 0, -0.7], [0.1, 0.95, 0.1]), SHAPE.fist), back); return;
+      const back = seg(t, spray[0], spray[1]) * (1 - seg(t, spray[2], spray[3])); mix(L, at(v(-0.09, 0.075 + Math.sin(t * 90) * 0.003, 0.25), facing([0.7, 0, -0.7], [0.1, 0.95, 0.1]), SHAPE.fist), back); return;
     }
     if (what === "firework") {
-      const push = seg(t, 0.3, 0.44, SLAM); load.visible = t > 0.08; load.position.copy(home).add(v(-0.12, -0.24, 0.16).multiplyScalar(away)).add(v(0, 0, -0.17).multiplyScalar(1 - push)); load.rotation.x = 0.7 * away;
-      mix(L, held(), take * (1 - seg(t, 0.47, 0.57))); mix(L, this.pinch("L", home.clone().add(v(-0.012, -0.012, 0.06)), facing([0.8, 0.5, 0], [0.4, 0.2, -1])), seg(t, 0.57, 0.65) * (1 - seg(t, 0.74, 0.85))); return;
+      const { push, go, light } = ROCKET, shove = seg(t, push[0], push[1], SLAM); load.visible = t > 0.08; load.position.copy(home).add(v(-0.12, -0.24, 0.16).multiplyScalar(away)).add(v(0, 0, -0.17).multiplyScalar(1 - shove)); load.rotation.x = 0.7 * away;
+      mix(L, held(), seg(t, take[0], take[1]) * (1 - seg(t, go[0], go[1]))); mix(L, this.pinch("L", home.clone().add(v(...ROCKET.fuse)), facing([0.8, 0.5, 0], [0.4, 0.2, -1])), seg(t, light[0], light[1]) * (1 - seg(t, light[2], light[3]))); return;
     }
-    const pour = seg(t, 0.17, 0.25, OUT) * (1 - seg(t, 0.5, 0.6)); lid!.rotation.x = -1.9 * seg(t, 0.07, 0.13, OUT) * (1 - seg(t, 0.6, 0.67, SLAM)); load.visible = t > 0.1 && t < 0.62; load.position.copy(home).add(v(-0.16, -0.2, 0.05).multiplyScalar(1 - pour)).add(v(0, Math.sin(t * 70) * 0.004 * pour, 0)); load.rotation.set(0, 0, 0.9 * (1 - pour));
-    mix(L, held(), take * (1 - seg(t, 0.6, 0.72)));
+    const { pour: p } = POD, pour = seg(t, p[0], p[1], OUT) * (1 - seg(t, p[2], p[3])); lid!.rotation.x = -POD.open * seg(t, POD.lid[0], POD.lid[1], OUT) * (1 - seg(t, POD.lid[2], POD.lid[3], SLAM)); load.visible = t > 0.1 && t < 0.62; load.position.copy(home).add(v(-0.16, -0.2, 0.05).multiplyScalar(1 - pour)).add(v(0, Math.sin(t * 70) * 0.004 * pour, 0)); load.rotation.set(0, 0, 0.9 * (1 - pour));
+    mix(L, held(), seg(t, POD.take[0], POD.take[1]) * (1 - seg(t, POD.go[0], POD.go[1])));
   }
 
   private swing = new Spring(90, 2.2); private tube = { w: 0 };

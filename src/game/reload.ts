@@ -11,6 +11,12 @@ export const LEVER_UP = 0.62;
 export const BREAK = { open: 0.12, out: [0.2, 0.26], in: [0.32, SEAT], shut: 0.74, angle: 0.62 } as const;
 /** BBs are poured in: when the first ones run and when the last do. */
 export const POUR = [0.14, 0.86] as const;
+/** A potato cannon's reload, as shares of it: a potato is taken in hand and brought up to the muzzle, shoved down, let go of, and then the back end gets a spray, the can coming and going. */
+export const SPUD = { take: [0.03, 0.14], up: [0.1, 0.27], push: [0.3, 0.44], go: [0.46, 0.56], spray: [0.55, 0.63, 0.76, 0.87] } as const;
+/** A firework's: the same, but slid into the bottle, and then a hand at its fuse to light it. The fuse is `fuse` metres from where the firework sits, in the gun's own space. */
+export const ROCKET = { take: [0.03, 0.14], up: [0.1, 0.27], push: [0.3, 0.44], go: [0.47, 0.57], light: [0.57, 0.65, 0.74, 0.85], fuse: [-0.012, -0.012, 0.06] } as const;
+/** A paintball gun's: the hopper's lid opens and shuts, a pod is held from `take` to `go`, and tipped up over the hopper and down again by `pour`. The lid opens `open` radians. */
+export const POD = { lid: [0.07, 0.13, 0.6, 0.67], open: 1.9, take: [0.03, 0.14], pour: [0.17, 0.25, 0.5, 0.6], go: [0.6, 0.72] } as const;
 /** An empty gun starts loading this many seconds before it could have fired again. */
 export const EARLY = 0.05;
 /** Whether a trigger pull stops a reload and fires. `warm` means a round was left in the chamber when it started.
