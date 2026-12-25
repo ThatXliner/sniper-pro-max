@@ -25,7 +25,7 @@ export class Swing<T> {
 export const blunt = (k: Pick<Knife, "style">) => !!k.style && k.style !== "blade";
 
 /** When, as fractions of the drink-and-flip that fits a fresh bottle, each part of it happens. */
-export const SWIG = { pop: 0.1, glugs: [0.27, 0.38, 0.49], lower: 0.58, flip: [0.62, 0.9], catch: 0.9 } as const;
+export const SWIG = { pop: 0.1, glugs: [0.27, 0.38, 0.49], burp: 0.55, lower: 0.58, flip: [0.62, 0.9], catch: 0.9 } as const;
 /** A bottle in somebody's hand: whole until it kills, then a jagged neck that can't hit anything until they've drunk a new one and caught it by the neck. */
 export class Bottle {
   /** the neck is all that's left */ broken = false;

@@ -466,6 +466,7 @@ export class Game {
     const was = a.t, at = (k: number) => was < k && a.t >= k; a.t += dt / this.gun.reload;
     if (at(SWIG.pop)) this.audio.play("bottle_pop", { vary: 0.03 });
     for (const g of SWIG.glugs) if (at(g)) this.audio.play("bottle_glug", { vary: 0.05 });
+    if (at(SWIG.burp)) this.audio.play("bottle_burp", { gain: 1.2, vary: 0.04 });
     if (this.bottle.drank(was, a.t)) this.audio.play("bottle_catch", { vary: 0.03 });
     if (a.t >= 1) this.act = { kind: "idle" };
   }
@@ -595,9 +596,9 @@ export class Game {
     }
     if (!live) { this.burst = 0; return; }
     if (this.slot === 2) {
-      // a broken bottle is drunk down and replaced by the reload key or a fresh press; a whole one is swung
-      const tap = i.take("reload"), free = this.back === null && this.act.kind === "idle" && !cooking;
-      if (free && !canSwing(this.knife, this.bottle) && (tap || this.trigger > 0)) this.startDrink();
+      // a broken bottle is drunk down and replaced as soon as the swing that broke it is over; a whole one is swung
+      i.take("reload"); const free = this.back === null && this.act.kind === "idle" && !cooking;
+      if (free && !canSwing(this.knife, this.bottle)) this.startDrink();
       else if (free && canSwing(this.knife, this.bottle) && (this.trigger > 0 || i.down.has("fire")) && this.cool <= 0) { this.startCut(); this.chop(0, 0); }
       return;
     }
