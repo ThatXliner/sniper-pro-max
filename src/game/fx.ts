@@ -65,8 +65,8 @@ export class Fx {
     const shell = new THREE.CylinderGeometry(0.5, 0.5, 1, 10, 4).toNonIndexed(), y = shell.attributes.position!, red = new THREE.Color(0xa3271b), gold = new THREE.Color(0xd8a03c), tint = new Float32Array(y.count * 3);
     for (let i = 0; i < y.count; i++) { const t = i - (i % 3); (y.getY(t) + y.getY(t + 1) + y.getY(t + 2) < -0.75 ? gold : red).toArray(tint, i * 3); } shell.setAttribute("color", new THREE.BufferAttribute(tint, 3));
     const plastic = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }), "prop");
-    const shard = lit(new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.15, emissive: 0xff2350, emissiveIntensity: 5 }), "prop"), chip = lit(new THREE.MeshStandardMaterial({ color: 0xb59b7b, roughness: 1 }), "prop");
-    this.bitMeshes = [new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), brass, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), shard, BITS), new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.7, 0.8), chip, BITS), new THREE.InstancedMesh(shell, plastic, BITS)];
+    const glass = lit(new THREE.MeshStandardMaterial({ color: 0xe0ac55, roughness: 0.06, metalness: 0.1, emissive: 0x4a2a08, emissiveIntensity: 0.6, transparent: true, opacity: 0.78, side: THREE.DoubleSide }), "prop"), shard = lit(new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.15, emissive: 0xff2350, emissiveIntensity: 5 }), "prop"), chip = lit(new THREE.MeshStandardMaterial({ color: 0xb59b7b, roughness: 1 }), "prop");
+    this.bitMeshes = [new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), brass, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), shard, BITS), new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.7, 0.8), chip, BITS), new THREE.InstancedMesh(shell, plastic, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), glass, BITS)];
     for (const m of this.bitMeshes) { m.frustumCulled = false; m.layers.enable(LAYER.dynShadow); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < BITS; i++) m.setMatrixAt(i, zero); }
     for (let i = 0; i < BITS; i++) this.bits.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), life: 0, size: new THREE.Vector3(), kind: 0, tink: false });
     // a musket's ramrod, tip at the origin and pointing along z. Twice as thick as it is in the hand, or nobody would see it
@@ -107,8 +107,14 @@ export class Fx {
     const size = 0.006 + away * 0.009; this.emit({ pos: b, color: 0xd8743a, life: dt * 1.6, size: size * 1.3, alpha: 1 }); this.emit({ pos: b, color: 0xffa060, life: dt * 1.6, size, glow: 8 });
     this.trail(a, b, 0xe08a4c, 0.004, 0.16, false, 1.8);
   }
-  bit(kind: 0 | 1 | 2 | 3, p: THREE.Vector3, v: THREE.Vector3, size: THREE.Vector3, life: number) { const b = this.bits[this.bi]!; this.bi = (this.bi + 1) % BITS; b.pos.copy(p); b.vel.copy(v); b.size.copy(size); b.life = life; b.kind = kind; b.tink = kind === 0 || kind === 3; b.q.random(); this.rv(14, b.w); }
+  bit(kind: 0 | 1 | 2 | 3 | 4, p: THREE.Vector3, v: THREE.Vector3, size: THREE.Vector3, life: number) { const b = this.bits[this.bi]!; this.bi = (this.bi + 1) % BITS; b.pos.copy(p); b.vel.copy(v); b.size.copy(size); b.life = life; b.kind = kind; b.tink = kind === 0 || kind === 3; b.q.random(); this.rv(14, b.w); }
 
+  /** A bottle going to pieces on somebody: slivers of glass thrown the way the blow went, a spray of what was left in it, and a glitter. */
+  shatter(p: THREE.Vector3, d: THREE.Vector3) {
+    for (let i = 0; i < 40; i++) this.bit(4, p, this.rv(2.6).addScaledVector(d, 1 + Math.random() * 4).add(new THREE.Vector3(0, 1.6, 0)), new THREE.Vector3(0.02 + Math.random() * 0.045, 0.008 + Math.random() * 0.016, 0.016 + Math.random() * 0.03), 2.8);
+    for (let i = 0; i < 18; i++) this.emit({ pos: p, vel: this.rv(2.2).addScaledVector(d, 1.5 + 4 * Math.random()), color: 0xfff1c4, life: 0.25 + Math.random() * 0.4, size: 0.02, glow: 6, drag: 2, grav: 7, stretch: 0.012 });
+    for (let i = 0; i < 8; i++) this.emit({ pos: p, vel: this.rv(1).addScaledVector(d, 1 + Math.random() * 2.4), color: 0xc9902f, life: 0.3 + Math.random() * 0.3, size: 0.07, grow: 0.8, alpha: 0.4, drag: 4, grav: 2 });
+  }
   headshot(p: THREE.Vector3, d: THREE.Vector3, hex: number) {
     for (let i = 0; i < 26; i++) this.bit(1, p, this.rv(3.2).addScaledVector(d, 2 + Math.random() * 6).add(new THREE.Vector3(0, 2.4, 0)), new THREE.Vector3(0.02 + Math.random() * 0.03, 0.03, 0.008), 3);
     for (let i = 0; i < 26; i++) this.emit({ pos: p, vel: this.rv(4).addScaledVector(d, 4 * Math.random()), color: hex, life: 0.2 + Math.random() * 0.4, size: 0.03, glow: 7, drag: 3, grav: 5, stretch: 0.02 });

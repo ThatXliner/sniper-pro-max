@@ -353,6 +353,12 @@ heads, punches, thigh, ball, crown = MEL(328317, 5045665), MEL(241950, 2931583),
 for i, (a, b) in enumerate(((4.1, 4.6), (5.0, 12.6), (5.8, 3.15))): out(f"bat_hit{i + 1}", mix(.5, (pk(flt(take(heads, a, .45), 60)), 0, .85), (pk(flt(take(punches, b, .3), 50, 4000)), 0, .7)), -10, 96, o=.2)
 for i, a in enumerate((16.35, 17.25, 21.4)): out(f"hammer_hit{i + 1}", pk(flt(take(thigh, a, .26), 50, 2600, 4)), -11, 96, o=.14)
 for i, (x, a) in enumerate(((ball, 1.75), (ball, 3.05), (crown, 0))): out(f"stick_hit{i + 1}", pk(flt(take(x, a, .3), 70)), -11.5, 96, o=.16)
+# a glass bottle, recordings at the speed they were made: real breaks (OpenGameArt's Glass break under the 75 CC0 breaking SFX), a cap coming off, swallows with the liquid moving under them, glass knocking on glass for the catch
+GLS = BFH; BOT = SRC + "oga/qubodup-bottle-and-drink-sounds/"; smash = load(SRC + "oga/glass-break/glass_breaking.wav")
+for i, (n, a, g) in enumerate((("06", 0, .5), ("01", .02, .6), ("04", .05, .45))): out(f"bottle_break{i + 1}", mix(1.2, (pk(flt(load(GLS + f"bfh1_glass_breaking_{n}.ogg"), 200)), 0, 1), (pk(flt(S(smash, a, 1.1), 300)), 0, g)), -9, 112, o=.4)
+out("bottle_pop", pk(flt(load(BOT + "bottle-open-02.flac"), 120)), -17, 96, o=.08)
+for i, (sw, sh) in enumerate((("02", "12"), ("03", "13"), ("04", "08"))): out(f"bottle_glug{i + 1}", mix(.8, (pk(flt(load(BOT + f"swallow-{sw}.flac"), 80)), 0, 1), (pk(flt(load(BOT + f"bottle-shake-{sh}.flac"), 150)), 0, .35)), -19, 96, o=.1)
+out("bottle_catch", mix(.35, (pk(flt(load(GLS + "bfh1_glass_hit_02.ogg"), 200)), 0, .8), (pk(flt(load(BOT + "bottle-shake-03.flac"), 100)), 0, .6)), -17, 96, o=.1)
 # the level-up: brass, then celesta and piano over it for sparkle, all recordings, built by its own script
 if not ONLY or "levelup".startswith(ONLY): subprocess.run([sys.executable, "tools/audio/levelup_inst.py", "brass-sparkle", OUT + "levelup.webm"], check=True); meta["levelup"] = [1.44, "brass-sparkle"]
 else: meta["levelup"] = "kept"

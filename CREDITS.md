@@ -68,6 +68,8 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [Close Combat Baseball Bat Head Hits Multiple](https://freesound.org/people/cjfilmmaker/sounds/328317/) by cjfilmmaker, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), over [Punches and hits](https://freesound.org/people/DSPena/sounds/241950/) by DSPena: the bat's hit
 - [Hammer hitting body](https://freesound.org/people/davethefxguy/sounds/515860/) by davethefxguy: the hammer's hit
 - [Wooden Stick Whacks Medicine Ball](https://freesound.org/people/bmacphail/sounds/569541/) by bmacphail, and [Stick Hits the Head](https://freesound.org/people/maatre/sounds/735436/) by maatre: the stick's hit
+- Glass break, from the OpenGameArt pack, and the glass breaking and hitting in the 75 CC0 breaking, falling and hit SFX, both CC0: the bottle going to pieces and the clink of the catch
+- [Bottle and drink sounds](https://opengameart.org/content/bottle-and-drink-sounds) by qubodup (Iwan Gabovitch), CC0: the cap, the swallows and the liquid moving that go with them
 
 ## How bodies move
 The strides are recordings of real people, retimed, evened out and cut down to the few numbers a body needs (`tools/motion.ts`):
