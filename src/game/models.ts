@@ -88,12 +88,12 @@ export interface GunModel {
 const cache = new Map<string, Promise<THREE.Group>>();
 const load = (f: string) => { let p = cache.get(f), u = file(`/models/${f}.glb`); if (!p) cache.set(f, (p = gltf.loadAsync(u, streaming(u)).then((g) => g.scene as unknown as THREE.Group))); return p; };
 
-/** The Bess has no sights, so it gets a small blade on the bayonet lug and a notch on the tang, tops level with the eye, which sits above the lock so the lock hangs low in the view. Moves `stud` and `sight` to the tops. */
-const SIGHTS = { front: { up: 0.011, base: 0.062, wide: 0.0025, deep: 0.007 }, rear: { z: 0.12, top: 0.14, notch: 0.136, base: 0.06, wide: 0.01, ear: 0.002, deep: 0.01 } };
+/** The Bess has no sights, so it gets a small blade on the bayonet lug and a notch plate on a stalk over the breech, tops level with the eye, which sits above the lock so the lock hangs low in the view. Moves `stud` and `sight` to the tops. */
+const SIGHTS = { front: { up: 0.011, base: 0.062, wide: 0.0025, deep: 0.007 }, rear: { z: 0.02, top: 0.128, notch: 0.124, plate: 0.12, base: 0.06, wide: 0.019, ear: 0.004, stem: 0.005, deep: 0.008 } };
 function sights(root: THREE.Object3D, mats: Mats, stud: THREE.Vector3, sight: THREE.Vector3) {
-  const bit = (w: number, top: number, base: number, d: number, x: number, z: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, top - base, d), mats.steel); o.position.set(x, (top + base) / 2, z); o.frustumCulled = false; root.add(o); };
+  const bit = (w: number, top: number, base: number, d: number, x: number, z: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, top - base, d), mats.black); o.position.set(x, (top + base) / 2, z); o.frustumCulled = false; root.add(o); };
   const f = SIGHTS.front, r = SIGHTS.rear; stud.y += f.up; bit(f.wide, stud.y, f.base, f.deep, stud.x, stud.z);
-  bit(r.wide, r.notch, r.base, r.deep, 0, r.z); for (const x of [-1, 1]) bit(r.ear, r.top, r.base, r.deep, x * (r.wide - r.ear) / 2, r.z);
+  bit(r.stem, r.plate, r.base, r.deep, 0, r.z); bit(r.wide, r.notch, r.plate, r.deep, 0, r.z); for (const x of [-1, 1]) bit(r.ear, r.top, r.notch, r.deep, x * (r.wide - r.ear) / 2, r.z);
   sight.set(0, r.top, r.z);
 }
 
