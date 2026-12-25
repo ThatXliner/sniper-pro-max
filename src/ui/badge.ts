@@ -15,7 +15,7 @@ export function badge(level: number) {
 /** Your level, how far through it you are, and what's left. With `gain`, the bar starts where this match found it and fills. */
 export function rank(xp: number, gain = 0) {
   const now = progress(xp), was = gain > 0 ? progress(Math.max(0, xp - gain)) : now, up = now.level > was.level, n = (v: number) => Math.ceil(v).toLocaleString("en");
-  const d = h("div", `rank${gain > 0 ? " gained" : ""}`, `${badge(now.level)}<div><b>Level ${now.level}</b>${gain > 0 ? `<span class="gain">+${n(gain)} XP${up ? `. Up from ${was.level}` : ""}</span>` : ""}<div class="xp" role="progressbar" aria-label="Progress to level ${now.level + 1}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(now.frac * 100)}"><i style="--p:${up ? 0 : was.frac}"></i></div><small>${n(now.left)} XP to level ${now.level + 1}</small></div>`);
+  const d = h("div", `rank${gain > 0 ? " gained" : ""}${up ? " up" : ""}`, `${badge(now.level)}<div><b>Level ${now.level}</b>${gain > 0 ? `<span class="gain">+${n(gain)} XP${up ? `. Up from ${was.level}` : ""}</span>` : ""}<div class="xp" role="progressbar" aria-label="Progress to level ${now.level + 1}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(now.frac * 100)}"><i style="--p:${up ? 0 : was.frac}"></i></div><small>${n(now.left)} XP to level ${now.level + 1}</small></div>`);
   if (gain > 0) requestAnimationFrame(() => requestAnimationFrame(() => d.querySelector<HTMLElement>(".xp i")?.style.setProperty("--p", String(now.frac))));
   else d.querySelector<HTMLElement>(".xp i")!.style.setProperty("--p", String(now.frac));
   return d;
