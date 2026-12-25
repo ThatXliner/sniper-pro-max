@@ -488,7 +488,7 @@ export class Game {
     const g = this.gadgets, i = this.input;
     for (const [key, kind] of [["nade", this.outfit.nade], ["smoke", "smoke"]] as const) if (i.take(key) && live && !g.busy && !this.cutting && (kind === "drink" ? g.drink(this.player) : g.pull(kind, this.player))) { this.cookKey = key; if (this.act.kind === "reload") this.act = { kind: "idle" }; this.pendingBolt = 0; }
     if (g.cooking && live) { const t = g.cooking.t; if (!i.down.has(this.cookKey) && t > 0.17) g.toss(this.player); else if (NADES[g.cooking.kind].damage && Math.floor(t) !== Math.floor(this.cookedTo) && t >= 1) this.audio.play("tick", { bus: "ui", rate: 0.8 + t * 0.12, vary: 0 }); this.cookedTo = t; }
-    void this.vm.pin(g.cooking?.kind ?? (g.sipping === null ? null : "drink")); this.vm.sip = g.sipping === null ? -1 : g.sipping / DRINK.sip; this.reel.tape.pin(g.cooking?.kind ?? null);
+    const held = g.cooking?.kind ?? (g.sipping === null ? null : "drink"); void this.vm.pin(held); this.vm.sip = g.sipping === null ? -1 : g.sipping / DRINK.sip; this.reel.tape.pin(held);
   }
   private cookedTo = 0;
 

@@ -105,7 +105,7 @@ export class Tape {
   carry(g: Grip) { const w = JSON.stringify(g); if (w === this.held) return; this.held = w; this.note("hold", w); }
   /** Whose clothes you have on. */
   wear(t: Tool) { if (t === this.worn) return; this.worn = t; this.note("wear", t); }
-  pin(k: NadeId | null) { const w = k ?? ""; if (w === this.pinned) return; this.pinned = w; this.note("pin", w); }
+  pin(k: NadeId | "drink" | null) { const w = k ?? ""; if (w === this.pinned) return; this.pinned = w; this.note("pin", w); }
 
   // ---- things --------------------------------------------------------------
   private word(w: string) { let i = this.index.get(w); if (i === undefined) this.index.set(w, (i = this.words.push(w) - 1)); return i; }

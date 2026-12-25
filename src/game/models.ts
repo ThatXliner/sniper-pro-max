@@ -273,7 +273,11 @@ const rack = new Map<string, Promise<HeldModel>>();
 export async function heldModel(h: Held, kind: LitKind = "actor"): Promise<HeldModel> {
   const r = weaponOf(h.id)!, key = JSON.stringify([kind, h.id, partsOf(h.parts).map((p) => p.id), h.paint]); let m = rack.get(key);
   if (!m) rack.set(key, (m = (async (): Promise<HeldModel> => {
-    if (KNIVES.some((k) => k.id === h.id)) { const gear = await loadGear(kind); return { root: flatten(gear.take(r.id)), grip: "blade", butt: 0, fore: new THREE.Vector3(), muzzle: new THREE.Vector3(0, 0.2, 0) }; }
+    if (KNIVES.some((k) => k.id === h.id)) {
+      // one that breaks carries its broken neck too, for the rig to swap in
+      const gear = await loadGear(kind), whole = flatten(gear.take(r.id)), root = r.blade?.breaks ? new THREE.Group().add(Object.assign(whole, { name: "whole" }), Object.assign(flatten(gear.take(`${r.id}_broken`)), { name: "neck", visible: false })) : whole;
+      return { root, grip: "blade", butt: 0, fore: new THREE.Vector3(), muzzle: new THREE.Vector3(0, 0.2, 0), gun: r };
+    }
     const g = await loadGun(r.model, h.paint, kind); await fit(g, r.model, h.parts); const root = flatten(g.root);
     return { root, grip: r.handgun ? "pistol" : "long", butt: new THREE.Box3().setFromObject(root).max.z, fore: g.at.fore, muzzle: g.at.muzzle, gun: r };
   })()));

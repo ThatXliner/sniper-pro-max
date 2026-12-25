@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Rifle } from "./config";
 import type { Act } from "./manner";
+import { SWIG } from "./melee";
 import { BREAK, SHUT } from "./reload";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), S = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
@@ -9,20 +10,26 @@ const bump = (a: number, b: number, c: number, d: number, x: number) => S(a, b, 
 /** Where a hand is when it's off its usual place: on the gun, on the body, or on its way between the two. */
 export interface Hand { /** how far it has left */ off: number; /** a spot on the gun, in its own space */ gun: THREE.Vector3; /** 0 at that spot, 1 at `body` */ away: number; /** from its own shoulder, as the chest sees it */ body: THREE.Vector3 }
 /** What a job does to the pose. The gun's place is from the right shoulder, as the chest sees it. */
-export interface Job { /** how much of the gun's usual place it gives up */ move: number; at: THREE.Vector3; dir: THREE.Vector3; /** radians the gun leans over, clockwise as its owner sees it */ roll: number; /** radians the chest turns, to the left */ twist: number; left: Hand; right: Hand }
+export interface Job { /** how much of the gun's usual place it gives up */ move: number; at: THREE.Vector3; dir: THREE.Vector3; /** which way a blade's length runs, upright to the body, for as much as `move` */ up: THREE.Vector3; /** radians the gun leans over, clockwise as its owner sees it */ roll: number; /** radians the chest turns, to the left */ twist: number; /** radians the head tips back, to drink */ tip: number; /** radians whatever the left hand holds is tipped back to the mouth */ sup: number; /** what a bottle is held by: 0 its neck, 1 its body */ body: number; left: Hand; right: Hand }
 const hand = (): Hand => ({ off: 0, gun: V(), away: 0, body: V() });
-export const job = (): Job => ({ move: 0, at: V(), dir: V(0, 0, -1), roll: 0, twist: 0, left: hand(), right: hand() });
+export const job = (): Job => ({ move: 0, at: V(), dir: V(0, 0, -1), up: V(0, 1, 0), roll: 0, twist: 0, tip: 0, sup: 0, body: 0, left: hand(), right: hand() });
 
 /** Works out where hands and gun are, `t` of the way through something. `long` is false for a pistol, `out` is written over. */
 export function work(out: Job, act: Act, t: number, n: number, long: boolean, muzzle: THREE.Vector3, butt: number, g?: Rifle): Job {
-  const { left: L, right: R, at, dir } = out; out.move = out.roll = out.twist = L.off = L.away = R.off = R.away = 0;
+  const { left: L, right: R, at, dir } = out; out.move = out.roll = out.twist = out.tip = out.sup = out.body = L.off = L.away = R.off = R.away = 0; out.up.set(0, 1, 0);
   switch (act) {
     case "bolt": {
       if (g?.action === "pump") { L.off = bump(0, 0.12, 0.8, 1, t); L.gun.set(-0.035, -0.02, -0.3 + 0.13 * bump(0.12, 0.38, 0.48, 0.78, t)); out.roll = 0.12 * bump(0, 0.2, 0.7, 1, t); break; }
       R.off = bump(0, 0.2, 0.82, 1, t); if (g?.action === "lever") { const down = bump(0.12, 0.4, 0.5, 0.82, t); R.gun.set(0.02, -0.06 - 0.12 * down, 0.12 - 0.1 * down); break; }
       out.roll = 0.28 * bump(0, 0.25, 0.75, 1, t); R.gun.set(0.06, 0.035 + 0.035 * bump(0.18, 0.3, 0.72, 0.82, t), 0.02 + 0.13 * bump(0.28, 0.45, 0.54, 0.72, t)); break;
     }
+    case "sip": {
+      // up in front of the chest, a jolt as it cracks, then tipped back to the mouth with the head until it's empty, and down again: the beats of the one you see in your own hand
+      const crack = Math.sin(Math.PI * S(0.22, 0.34, t)), back = S(0.34, 0.52, t) * (1 - S(0.86, 1, t)); L.off = L.away = bump(0, 0.18, 0.9, 1, t);
+      L.body.set(0.13 + 0.04 * back, -0.22 + 0.31 * back + 0.02 * crack, -0.3 + 0.07 * back); out.sup = 1.9 * back - 0.15 * crack; out.tip = 0.6 * back; break;
+    }
     case "reload": {
+      if (g?.blade?.breaks) { swig(out, t); break; }
       out.move = bump(0, 0.1, 0.88, 1, t); if (g?.flint) { muzzleLoad(out, t, muzzle, butt); break; }
       if (g?.throws || g?.action === "single") {
         // nothing to change: whatever it fires goes in by hand, down the front or in at the breech
@@ -44,7 +51,7 @@ export function work(out: Job, act: Act, t: number, n: number, long: boolean, mu
     }
     case "swing": {
       const style = g?.blade?.style;
-      if (style === "bat" || style === "stick") { /* both hands on it, wound up behind the shoulder and swept across level */ const wind = bump(0, 0.22, 0.24, 0.46, t), cut = S(0.22, 0.52, t) * (1 - S(0.62, 1, t)); out.move = bump(0, 0.12, 0.7, 1, t); at.set(-0.06 + 0.2 * wind - 0.3 * cut, -0.14 + 0.06 * wind, -0.34 + 0.1 * wind - 0.14 * cut); dir.set(0.6 * wind - 0.8 * cut, 0.5 - 0.35 * cut, -0.6 - 0.3 * cut).normalize(); out.roll = 0.5 * wind - 1.1 * cut; out.twist = 0.7 * wind * -1 + 0.9 * cut; break; }
+      if (style === "bat" || style === "stick" || style === "bottle") { /* wound up behind the shoulder and swept across level */ const wind = bump(0, 0.22, 0.24, 0.46, t), cut = S(0.22, 0.52, t) * (1 - S(0.62, 1, t)); out.move = bump(0, 0.12, 0.7, 1, t); at.set(-0.06 + 0.2 * wind - 0.3 * cut, -0.14 + 0.06 * wind, -0.34 + 0.1 * wind - 0.14 * cut); dir.set(0.6 * wind - 0.8 * cut, 0.5 - 0.35 * cut, -0.6 - 0.3 * cut).normalize(); out.roll = 0.5 * wind - 1.1 * cut; out.twist = 0.7 * wind * -1 + 0.9 * cut; break; }
       if (style === "hammer") { /* up over the head, then brought down */ const wind = bump(0, 0.22, 0.24, 0.42, t), cut = S(0.22, 0.46, t) * (1 - S(0.6, 1, t)); out.move = bump(0, 0.12, 0.7, 1, t); at.set(-0.08, -0.04 + 0.3 * wind - 0.26 * cut, -0.28 + 0.06 * wind - 0.12 * cut); dir.set(-0.1, 0.9 * wind + 0.2 * (1 - wind) - 1.1 * cut, -0.5 - 0.5 * cut).normalize(); out.twist = 0.2 * wind; break; }
       const way = n % 2 ? -1 : 1, wind = bump(0, 0.18, 0.2, 0.42, t), cut = S(0.2, 0.46, t) * (1 - S(0.6, 1, t)); out.move = bump(0, 0.12, 0.62, 1, t); at.set(-0.06 + 0.26 * wind * way - 0.34 * cut * way, -0.1 + 0.16 * wind - 0.14 * cut, -0.3 + 0.14 * wind - 0.24 * cut); dir.set(-0.7 * cut * way + 0.5 * wind * way, 0.25, -0.8).normalize(); out.roll = -0.9 * way * cut; out.twist = (0.55 * cut - 0.4 * wind) * way; break;
     }
@@ -52,6 +59,23 @@ export function work(out: Job, act: Act, t: number, n: number, long: boolean, mu
   }
   return out;
 }
+/** A bottle that went to pieces, by the beats of the one you see in your own hand (`SWIG`): the neck cocked back by the ear and flung out to the right, the hand down to the hip for a fresh one,
+ * up in front by its body, tipped up to the mouth with the head back for the swallows, down again and flipped end over end to be caught by the neck. `up` is turned `a` radians forward from upright. */
+function swig(out: Job, t: number) {
+  const { at, up, dir } = out, { wind: w, toss, reach, rise, tip: tp, untip, flip } = SWIG, k = (a: number, b: number) => S(a, b, t), pose = (x: number, y: number, z: number, a: number, u: number) => { if (u <= 0) return; at.lerp(V2.set(x, y, z), u); A = A + (a - A) * u; };
+  let A = 0.3; at.set(0.04, -0.1, -0.2); out.move = bump(0, 0.03, 0.97, 1, t);
+  pose(0.06, 0.16, 0.12, -0.9, k(w[0], w[1]));
+  pose(0.32, 0.04, -0.3, 0.9, k(w[1], toss + 0.01));
+  pose(0.02, -0.56, 0.06, 2.6, k(reach[0], reach[1]));
+  pose(-0.1, -0.12, -0.3, Math.PI, k(rise[0], rise[1]));
+  // a little more of the bottle goes up with each swallow
+  pose(-0.15, 0.22, -0.25, 0.62 - 0.2 * k(tp[1], untip[0]), k(tp[0], tp[1]));
+  pose(-0.06, -0.1, -0.32, Math.PI, k(untip[0], untip[1] + 0.02));
+  const spin = k(flip[0], flip[1] - 0.02); A -= 3 * Math.PI * spin; at.y += 0.12 * Math.sin(Math.PI * spin);
+  pose(0.04, -0.1, -0.2, 0.3 - 2 * Math.PI, k(SWIG.catch, 1));
+  up.set(0, Math.cos(A), -Math.sin(A)); dir.set(0, -Math.sin(A), -Math.cos(A)); out.tip = 0.7 * k(tp[0], tp[1]) * (1 - k(untip[0], untip[1])); out.body = k(SWIG.swap, rise[0]) * (1 - k(SWIG.catch - 0.06, SWIG.catch));
+}
+const V2 = V();
 /** A musket, by the book: prime the pan, stand it on its butt, ram the ball home, bring it up and cock it. It keeps the same time as the hands you see on your own (`drill.ts`). */
 function muzzleLoad(out: Job, t: number, muzzle: THREE.Vector3, butt: number) {
   const { left: L, right: R, at, dir } = out, up = bump(0.26, 0.33, 0.85, 0.9, t), bite = bump(0.02, 0.06, 0.11, 0.15, t); at.set(-0.12, -0.2, -0.24).lerp(STOOD.set(-0.22, butt - 1.36, -0.4), up); dir.set(-0.4, 0.12, -0.9).lerp(UP, up).normalize(); out.roll = 0.35 * (1 - up);

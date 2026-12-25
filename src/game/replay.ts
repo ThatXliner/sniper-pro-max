@@ -7,7 +7,7 @@ import type { World } from "../engine/world";
 import type { Actor } from "./actor";
 import type { Bot } from "./bots";
 import { characterOf } from "./characters";
-import { KNIVES, sighted, weaponOf, type Held, type NadeId, type Rifle, type Tool } from "./config";
+import { DRINK, KNIVES, sighted, weaponOf, type Held, type NadeId, type Rifle, type Tool } from "./config";
 import { Film, frames } from "./director";
 import type { Lock } from "./flintlock";
 import { Fx } from "./fx";
@@ -43,7 +43,7 @@ export class Replay {
   /** makes a sound, at a moment of the match */ onSound: (v: Voice) => void = () => {}; onDip: (delay: number, to: number) => void = () => {};
   film!: Film; story!: Story; t = 0; private roll!: Roll; private guns = new Map<string, HeldModel>(); private rigs: Rig[] = []; private inHand: string[] = []; /** what each body has on */ private clad: Kit[] = []; private self: Rig; /** one of you for everybody you were */ private selves = new Map<string, Rig>(); private selfHeld = ""; private stances: Stance[] = []; private tosses: Toss[] = []; private manners: { life: number; t: number; it: Manner }[] = []; private deaths: Me[] = []; private fell = -1;
   private fx: Fx; private mess: Mess; private slots = Array.from({ length: 9 }, () => new THREE.Vector4(0, -100, 0, 0)); private thick = new Float32Array(9).fill(1); private room = new Float32Array(MAX_SMOKE * ROOM); private powder: Powder; private smoke: Smoke; private vm = new ViewModel(); private rope = new Rope(); private ice = new Ice(); /** where each wall in the clip stands */ private plans = new Map<Story["walls"][number], Plan | null>(); /** the wall you're choosing a place for */ private choosing: Plan | null = null; private shade: Shade; private shades: Shades; private trips: Passage[] = []; private theirs: Theirs[] = []; private figured: Passage | null = null; private shaped = ""; private cans = new Map<number, { mesh: THREE.Group; kind: NadeId; at: { t: number; p: THREE.Vector3; x: number; z: number }[] }>();
-  private next = 0; private flying = new Map<number, ReturnType<Fx["rod"]>["at"] | ReturnType<Mess["fly"]>>(); private rods = new Map<number, ReturnType<Fx["rod"]>>(); private grip = ""; private pinned = ""; private worn = ""; private round: THREE.Mesh; private busy: Promise<unknown> = Promise.resolve(); private who: { rig: Rig; life: number; human: false }[] = [];
+  private next = 0; private flying = new Map<number, ReturnType<Fx["rod"]>["at"] | ReturnType<Mess["fly"]>>(); private rods = new Map<number, ReturnType<Fx["rod"]>>(); private grip = ""; private pinned = ""; private palmed = ""; private palmOn: Rig | null = null; private worn = ""; private round: THREE.Mesh; private busy: Promise<unknown> = Promise.resolve(); private who: { rig: Rig; life: number; human: false }[] = [];
 
   static async on(world: World, pipe: Pipeline) { const r = new Replay(world, pipe, await loadSoldier()); await r.vm.init(); return r; }
   private constructor(readonly world: World, private pipe: Pipeline, private soldier: THREE.Object3D) {
@@ -70,10 +70,10 @@ export class Replay {
     this.plans = new Map(s.walls.map((w) => [w, plan(this.world.collision.bare, w.p, w.yaw)])); this.shades.off(); this.figured = null; this.shaped = "";
     for (const c of this.cans.values()) this.group.remove(c.mesh); this.cans.clear(); for (const e of s.events) if (e.op === "can") { const [n, kind, p, x, z] = e.args as [number, NadeId, THREE.Vector3, number, number]; let c = this.cans.get(n); if (!c) { const mesh = new THREE.Group(); mesh.visible = false; this.group.add(mesh); this.cans.set(n, (c = { mesh, kind, at: [] })); } c.at.push({ t: e.t, p, x, z }); }
     this.tosses = [...this.cans.values()].flatMap(({ at: [a] }) => { const by = a && this.near(a.t, a.p); return by === undefined || !a ? [] : [{ t: a.t, who: by }]; });
-    for (const r of this.selves.values()) r.setVisible(false); for (const { w } of s.wears) if (!this.selves.has(w)) { const who = characterOf(w as Tool), r = new Rig(this.soldier); dressActor(r.root, who.cloth, who.visor, "actor", who.vest, who.tool); r.setVisible(false); this.group.add(r.root, r.gun); this.selves.set(w, r); } this.worn = "";
-    this.guns.clear(); this.inHand = []; this.selfHeld = this.grip = this.pinned = ""; const want: Promise<unknown>[] = [...this.cans.values()].map((c) => loadGear("prop").then((g) => c.mesh.add(g.nade(c.kind)))); const get = (key: string, h: Held) => { want.push(heldModel(h).then((m) => this.guns.set(key, m))); };
+    for (const r of this.selves.values()) r.setVisible(false); for (const { w } of s.wears) if (!this.selves.has(w)) { const who = characterOf(w as Tool), r = new Rig(this.soldier); dressActor(r.root, who.cloth, who.visor, "actor", who.vest, who.tool); r.setVisible(false); this.group.add(r.root, r.gun, r.palm); this.selves.set(w, r); } this.worn = "";
+    this.guns.clear(); this.inHand = []; this.selfHeld = this.grip = this.pinned = this.palmed = ""; const want: Promise<unknown>[] = [...this.cans.values()].map((c) => loadGear("prop").then((g) => c.mesh.add(g.nade(c.kind)))); const get = (key: string, h: Held) => { want.push(heldModel(h).then((m) => this.guns.set(key, m))); };
     for (const [rig, all] of s.arms) for (const { w } of all) get(`${rig} ${w}`, JSON.parse(w) as Held); for (const { w } of s.holds) if (w) { const g = JSON.parse(w) as Grip; get(`me ${w}`, "knife" in g ? { id: g.knife, parts: {}, paint: 0 } : { id: g.gun.id, parts: g.parts, paint: g.paint }); if (!("knife" in g)) want.push(this.vm.ready(g.gun, g.paint)); }
-    await Promise.all(want); this.seek(roll.from); await this.busy;
+    await Promise.all(want); const gun = s.holds.map((h) => h.w && (JSON.parse(h.w) as Grip)).find((g) => g && "gun" in g); if (gun && "gun" in gun) await this.vm.equip(gun.gun, gun.paint, gun.parts); this.seek(roll.from); await this.busy;
   }
   /** Whoever stood where something was thrown from. */
   private near(t: number, p: THREE.Vector3) {
@@ -153,7 +153,7 @@ export class Replay {
     }
     const end = m.hx || m.hy || m.hz ? v(m.hx, m.hy, m.hz) : null; this.choosing = !film && m.sk === 3 ? plan(this.world.collision.bare, v(m.sx, m.sy, m.sz), m.yaw) : null; this.dark(m, h && this.guns.get(`me ${h.key}`), h?.key ?? "");
     if (h && h.key !== this.grip) { this.grip = h.key; const g = h.grip; this.busy = "knife" in g ? this.vm.wield(KNIVES.find((k) => k.id === g.knife)!) : this.vm.equip(g.gun, g.paint, g.parts); }
-    const pin = this.story.pins[Math.max(0, last(this.story.pins, this.t))]!.w; if (pin !== this.pinned) { this.pinned = pin; void this.vm.pin((pin || null) as NadeId | null); }
+    const { w: pin, sip } = this.pin(); if (pin !== this.pinned) { this.pinned = pin; void this.vm.pin((pin || null) as NadeId | "drink" | null); } this.vm.sip = sip; this.palm(pin);
     if (!film && h) { this.look(m); this.vm.loaded = !!(m.flags & FLAG.loaded); this.vm.lock = { done: m.done, lit: !!(m.flags & FLAG.lit), rod: (["home", "barrel", "gone"] as Lock["rod"][])[m.rod]! }; const r = this.sight(h.grip, m); if (r) this.vm.update(dt, this.cam, this.legs(m), r, m.ads, this.act(m), { x: m.lookX, y: m.lookY }, !!(m.flags & FLAG.sprint), !!(m.flags & FLAG.hidden), m.cant); } else this.vm.root.visible = false;
     this.rope.put(film ? this.self.j.wrL : this.vm.offHand, end);
   }
@@ -168,9 +168,13 @@ export class Replay {
   /** The lens as you go through the dark, with the place you're headed for in the middle of it. */
   private lens(m: Me) { const t = this.trip(this.t); if (!t) return null; const at = headed(t.to.clone().setY(t.to.y + 1.4).applyMatrix4(this.cam.matrixWorldInverse), m.fov); return veil(t, at.x, at.y); }
   private standAs(dt: number, m: Me, a: Stance, b: Stance, t0: number, t1?: number) {
-    const u = t1 && t1 > t0 ? clamp((this.t - t0) / (t1 - t0), 0, 1) : 0, toss = this.tosses.find((o) => o.who === -1 && Math.abs(o.t - this.t) < THROW), pin = this.story.pins[Math.max(0, last(this.story.pins, this.t))]!.w;
-    this.self.pose(standing(dt, m, a, b, u, (toss && throwing(this.t - toss.t, LEFT)) ?? (pin ? { act: "cook", at: 0 } : undefined)));
+    const u = t1 && t1 > t0 ? clamp((this.t - t0) / (t1 - t0), 0, 1) : 0, toss = this.tosses.find((o) => o.who === -1 && Math.abs(o.t - this.t) < THROW), { w: pin, sip } = this.pin();
+    this.self.pose(standing(dt, m, a, b, u, (toss && throwing(this.t - toss.t, LEFT)) ?? (sip >= 0 ? { act: "sip", at: sip } : pin ? { act: "cook", at: 0 } : undefined)));
   }
+  /** What your left hand had hold of, and how far through the can you were when it was one, or -1. */
+  private pin() { const { pins } = this.story, p = pins[Math.max(0, last(pins, this.t))]!; return { w: p.w, sip: p.w === "drink" ? clamp((this.t - p.t) / DRINK.sip, 0, 1) : -1 }; }
+  /** Puts what your left hand holds in the hand you can see from outside. */
+  private palm(w: string) { if (w === this.palmed && this.palmOn === this.self) return; this.palmed = w; this.palmOn = this.self; const hand = this.self.palm; for (const r of this.selves.values()) r.palm.clear(); if (w) this.busy = Promise.all([this.busy, loadGear("prop").then((g) => { if (this.palmed === w) hand.clear().add(g.nade(w as NadeId | "drink")); })]); }
   private act(m: Me): GunAct { const kind = ACTS[m.act]!; return kind === "idle" ? { kind } : kind === "reload" ? { kind, t: m.at, warm: !!(m.flags & FLAG.warm) } : kind === "swing" ? { kind, t: m.at, n: m.n } : { kind, t: m.at }; }
   /** As much of you as your hands need to know. */
   private legs(m: Me) { const at = MOVES[m.move]!; return { move: { at } as Move, gait: m.gait, bobAmp: m.amp, dip: m.dip, vel: v(m.vx, m.vy, m.vz), airborne: at === "air" || at === "wall" || at === "hook" } as Player; }

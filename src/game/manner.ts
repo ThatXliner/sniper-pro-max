@@ -3,7 +3,7 @@ import type { Rifle } from "./config";
 import type { Move } from "./player";
 
 /** What hands can be busy with. */
-export type Act = "idle" | "bolt" | "reload" | "draw" | "swing" | "lunge" | "cook" | "throw";
+export type Act = "idle" | "bolt" | "reload" | "draw" | "swing" | "lunge" | "cook" | "throw" | "sip";
 /** Seconds a throw takes, and how far into it the thing leaves the hand. */
 export const THROW = 0.55, GONE = 0.42;
 /** Guns that have to be worked by hand after every shot. */
