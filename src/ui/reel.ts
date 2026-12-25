@@ -1,7 +1,7 @@
-import { NO_ROOM, ROOM, rollOf, shelf, toss, type Kept } from "../engine/shelf";
+import { NO_ROOM, ROOM, rollOf, shelf, sift, toss, type Kept } from "../engine/shelf";
 import { savable } from "../engine/save";
 import type { Action } from "../engine/keys";
-import type { Settings } from "../game/config";
+import { ORDERS, saveSettings, type Settings } from "../game/config";
 import type { Game } from "../game/game";
 import type { Cut } from "../game/reel";
 import { Gone, type Showing, type Theatre } from "../game/theatre";
@@ -24,7 +24,8 @@ class Screen {
   constructor(readonly t: Theatre, private onward: boolean, /** it can't be played any more */ private gone: (it: Item) => void) {
     Object.assign(this.bar, { type: "range", min: "0", max: "1", step: "any", ariaLabel: "Where in the clip" }); this.bar.oninput = () => this.t.seek(+this.bar.value); this.bar.onchange = () => this.bar.blur(); const line = h("label", "slider"), side = h("div", "opts"); line.append(this.bar); side.append(this.eyes, this.film); this.ctl.append(line, this.clock, side); this.root.append(this.ctl, this.acts);
   }
-  get now() { return this.items[this.at]; }
+  /** what's on, even when the list has been narrowed down past it */
+  get now() { return this.items[this.at] ?? (this.t.canvas.parentElement === this.root ? ((this.t.now as Item | null) ?? undefined) : undefined); }
   /** Takes a new list without disturbing what's playing. */
   set(items: Item[]) {
     const old = new Map(this.items.map((i) => [i.id, i])), on = this.now?.id; this.items = items.map((i) => old.get(i.id) ?? i); this.at = on ? this.items.findIndex((i) => i.id === on) : -1;
@@ -72,17 +73,25 @@ export class ReelScreen {
 /** The best of every match and everything you recorded, on a page of its own: names on the left, the one you picked on the right. */
 export class Highlights {
   readonly list = h("section", "sheet shelf"); private p: Screen; private all: Kept[] = [];
+  private find = Object.assign(document.createElement("input"), { type: "search", placeholder: "Search", ariaLabel: "Search highlights", spellcheck: false, autocomplete: "off" }); private orders = h("div", "opts"); private tools = h("div", "find"); private none = h("p", "", "No highlights match.");
   constructor(private game: Game, private s: Settings, t: Theatre) {
+    this.orders.append(...ORDERS.map((o) => button("", { best: "Best", new: "Newest", old: "Oldest", name: "Name" }[o], () => { s.order = o; saveSettings(s); this.show(); })));
+    this.find.oninput = () => this.show(); this.find.onkeydown = (e) => { if (e.key !== "Escape") return; if (this.find.value) { this.find.value = ""; this.show(); } else this.find.blur(); }; this.tools.append(this.find, this.orders);
     this.p = new Screen(t, false, (it) => void this.drop([it.id], `${place(it.map)} has changed since that clip, so it's gone`));
     this.p.buttons = () => { const { p } = this, it = p.now, k = this.all.find((c) => c.id === it?.id); return it && k ? [savable() && button("link", "Save video", () => void p.save([it], it.caption)), button("link", "Full screen", () => p.full()), sure("Delete", () => void this.drop([it.id])), h("small", "", `${seconds(it)}, ${mb(k.bytes)}`)] : []; };
   }
   get stage() { return this.p.root; }
-  async open() { try { await this.game.reel.written; this.all = await shelf(); this.draw(); if (this.p.items.length && this.p.at < 0) void this.p.play(0); } catch (e) { console.warn("highlights", e); this.list.replaceChildren(h("h2", "", "Highlights"), h("p", "", "This browser won't let the game keep files, so there's nowhere to put them.")); this.stage.hidden = true; } }
+  async open() { try { await this.game.reel.written; this.all = await shelf(); this.draw(); if (this.p.items.length && !this.p.now) void this.p.play(0); } catch (e) { console.warn("highlights", e); this.list.replaceChildren(h("h2", "", "Highlights"), h("p", "", "This browser won't let the game keep files, so there's nowhere to put them.")); this.stage.hidden = true; } }
   close() { this.p.stop(); }
   private draw(said = "") {
-    const { all, list } = this, say = (t: string) => h("p", "", t), top = list.scrollTop, k = (a: Action) => this.game.key(a), trouble = said || this.game.reel.trouble; this.stage.hidden = !all.length; this.p.set(all.map((c) => ({ id: c.id, caption: c.caption, note: `${place(c.map)}, ${day(c.when)}`, kind: c.kind, mine: c.mine, map: c.map, from: c.from, to: c.to, roll: () => rollOf(c) })));
+    const { all, list } = this, say = (t: string) => h("p", "", t), top = list.scrollTop, k = (a: Action) => this.game.key(a), trouble = said || this.game.reel.trouble; this.stage.hidden = !all.length; this.show(false);
     list.replaceChildren(h("h2", "", "Highlights"), ...(trouble ? [h("p", "trouble", trouble)] : []), say(`${all.length ? "Your best moments, kept on this device only." : "Nothing here yet. Do something good in a match and it shows up."} Press ${k("record")} while you play to record something yourself, or ${k("keep")} to keep the last 20 seconds.`), ...(this.s.clips ? [] : [say("The game isn't picking any by itself. You can turn that on in Settings.")]),
-      ...(all.length ? [this.p.list, say(`${mb(all.reduce((n, c) => n + c.bytes, 0))} of ${mb(ROOM)}. When it's full, the weakest go, but never yours.`)] : []), ...(all.length > 1 ? [sure("Delete all", () => void this.drop(all.map((c) => c.id)))] : [])); list.scrollTop = top; this.p.draw();
+      ...(all.length > 1 ? [this.tools] : []), ...(all.length ? [this.p.list, this.none, say(`${mb(all.reduce((n, c) => n + c.bytes, 0))} of ${mb(ROOM)}. When it's full, the weakest go, but never yours.`)] : []), ...(all.length > 1 ? [sure("Delete all", () => void this.drop(all.map((c) => c.id)))] : [])); list.scrollTop = top; this.p.draw();
   }
-  private async drop(ids: string[], said = "") { const next = Math.max(0, this.p.at); await toss(ids); if (this.game.reel.trouble === NO_ROOM) this.game.reel.trouble = ""; this.p.stop(); this.all = this.all.filter((c) => !ids.includes(c.id)); this.draw(said); if (this.all.length) void this.p.play(Math.min(next, this.all.length - 1)); }
+  /** Lists the ones the search finds, in the order picked. */
+  private show(draw = true) {
+    const { p, s, all } = this, [...by] = this.orders.children; p.set(sift(all, all.length > 1 ? this.find.value : "", s.order).map((c) => ({ id: c.id, caption: c.caption, note: `${place(c.map)}, ${day(c.when)}`, kind: c.kind, mine: c.mine, map: c.map, from: c.from, to: c.to, roll: () => rollOf(c) })));
+    this.none.hidden = !!p.items.length; by.forEach((b, i) => { b.className = s.order === ORDERS[i] ? "on" : ""; b.ariaPressed = String(s.order === ORDERS[i]); }); if (draw) p.draw();
+  }
+  private async drop(ids: string[], said = "") { const next = Math.max(0, this.p.at); await toss(ids); if (this.game.reel.trouble === NO_ROOM) this.game.reel.trouble = ""; this.p.stop(); this.all = this.all.filter((c) => !ids.includes(c.id)); this.draw(said); if (this.p.items.length) void this.p.play(Math.min(next, this.p.items.length - 1)); }
 }

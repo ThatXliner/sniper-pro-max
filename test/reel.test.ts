@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import * as THREE from "three";
 import type { Audio } from "../src/engine/audio";
 import { keysFrom } from "../src/engine/keys";
-import { put, rollOf, shelf } from "../src/engine/shelf";
+import { put, rollOf, shelf, sift } from "../src/engine/shelf";
 import { Collision } from "../src/engine/world";
 import type { Bot } from "../src/game/bots";
 import type { Settings } from "../src/game/config";
@@ -73,6 +73,10 @@ test("your own recordings stay when the shelf is full, and it says so when they 
 });
 test("a browser with less room than that still never costs you a recording", async () => { rows.clear(); limit.at = Infinity; await put(some("mine", 0, true)); await put(some("weak", 40, false)); const { bytes } = [...rows.values()][0]!; limit.at = bytes * 2.2; expect(await put(some("mine2", 0, true))).toBe(true); expect((await names()).sort()).toEqual(["mine", "mine2"]); expect(await put(some("mine3", 0, true))).toBe(false); expect((await names()).sort()).toEqual(["mine", "mine2"]); limit.at = Infinity; });
 test("a clip from an older version of the game is cleared away instead of shown", async () => { rows.clear(); await put(some("fine", 50, false)); const old = some("old", 90, true); old.roll = { ...old.roll, format: FORMAT + 1 }; await put(old); await put(some("lost", 60, false, { map: "atlantis" })); expect(await names()).toEqual(["fine"]); expect(rows.size).toBe(1); expect((await rollOf((await shelf())[0]!)).map).toBe("souk"); });
+
+const kept = [{ id: "a", caption: "Go outside, 15 in a row", map: "souk", when: 300 }, { id: "b", caption: "Headshot at 412 m", map: "quarry", when: 100 }, { id: "c", caption: "go outside, 3 in a row", map: "annex", when: 200 }, { id: "d", caption: "Collateral", map: "souk", when: 400 }], ids = (c: { id: string }[]) => c.map((k) => k.id);
+test("the search finds clips by their name or their map's, whatever the case, and every word has to be there", () => { expect(ids(sift(kept, "OUTSIDE", "best"))).toEqual(["a", "c"]); expect(ids(sift(kept, "saffron", "best"))).toEqual(["a", "d"]); expect(ids(sift(kept, "  outside  night ", "best"))).toEqual(["c"]); expect(ids(sift(kept, "", "best"))).toEqual(["a", "b", "c", "d"]); expect(sift(kept, "nobody", "best")).toEqual([]); });
+test("highlights sort best first as they come, by date either way, or by name with numbers counted", () => { expect(ids(sift(kept, "", "best"))).toEqual(["a", "b", "c", "d"]); expect(ids(sift(kept, "", "new"))).toEqual(["d", "a", "c", "b"]); expect(ids(sift(kept, "", "old"))).toEqual(["b", "c", "a", "d"]); expect(ids(sift(kept, "", "name"))).toEqual(["d", "c", "a", "b"]); expect(ids(sift(kept, "outside", "new"))).toEqual(["a", "c"]); expect(ids(kept)).toEqual(["a", "b", "c", "d"]); });
 
 // ---- the camera
 const film: { kit: object; pilot?: (...a: unknown[]) => { step(): { yaw: number; pitch: number } } } = { kit: { V, rand: (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; } } }; new Function("film", readFileSync(new URL("../tools/film/pilot.js", import.meta.url), "utf8"))(film);

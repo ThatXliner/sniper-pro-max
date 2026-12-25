@@ -1,5 +1,6 @@
 import { spill } from "../game/moments";
 import { FORMAT, pack, unpack } from "../game/tape";
+import type { Order } from "../game/config";
 import type { Cut } from "../game/reel";
 import { MAPS } from "../world/build";
 
@@ -18,6 +19,11 @@ const all = async () => (await done((await store("readonly")).getAll())) as Kept
 export async function shelf(): Promise<Kept[]> {
   const every = await all(), old = every.filter((k) => k.format !== FORMAT || !MAPS.some((m) => m.id === k.map)); if (old.length) await toss(old.map((k) => k.id));
   return every.filter((k) => !old.includes(k)).sort((a, b) => +b.mine - +a.mine || (a.mine ? b.when - a.when : b.worth - a.worth || b.when - a.when));
+}
+/** The ones with every word of `find` in their name or their map's, in the order asked for. Best keeps the order they came in. */
+export function sift<T extends Pick<Kept, "caption" | "map" | "when">>(clips: T[], find: string, order: Order): T[] {
+  const words = find.toLowerCase().split(/\s+/).filter(Boolean), out = clips.filter((c) => { const said = `${c.caption} ${MAPS.find((m) => m.id === c.map)?.name ?? ""}`.toLowerCase(); return words.every((w) => said.includes(w)); });
+  return order === "new" ? out.sort((a, b) => b.when - a.when) : order === "old" ? out.sort((a, b) => a.when - b.when) : order === "name" ? out.sort((a, b) => a.caption.localeCompare(b.caption, "en", { numeric: true, sensitivity: "base" }) || b.when - a.when) : out;
 }
 export async function toss(ids: string[]) { const s = await store("readwrite"); await Promise.all(ids.map((id) => done(s.delete(id)))); }
 /** Puts a clip away and clears out whatever no longer fits. False when one of yours can't go in without losing another of yours. */
