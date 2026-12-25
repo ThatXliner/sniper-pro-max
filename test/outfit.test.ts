@@ -8,8 +8,8 @@ const at = (id: string) => RIFLES.findIndex((r) => r.id === id);
 
 test("nothing you change in a menu reaches the life you're in", () => {
   const s = fresh({ pick: at("m16") }), now = outfit(s), before = structuredClone(now), l = s.loadouts[s.pick]!;
-  l.parts.muzzle = "suppressor"; l.knife = "kukri"; l.nade = "stun"; s.tunes.m16 = { ...STOCK, cycle: 2 }; s.paints.m16 = 0xffffff; s.tool = "rush"; expect(now).toEqual(before);
-  const next = outfit(s); expect(next.guns[0].gun.suppressed).toBe(true); expect(next.guns[0].gun.cycle).toBeCloseTo(before.guns[0].gun.cycle / 2, 9); expect([next.knife.id, next.nade, next.guns[0].paint, next.tool]).toEqual(["kukri", "stun", 0xffffff, "rush"]);
+  l.parts.muzzle = "suppressor"; l.knife = "kukri"; l.nade = "stun"; s.tunes.m16 = { ...STOCK, cycle: 2 }; s.paints.m16 = 0xffffff; s.tool = "pulse"; expect(now).toEqual(before);
+  const next = outfit(s); expect(next.guns[0].gun.suppressed).toBe(true); expect(next.guns[0].gun.cycle).toBeCloseTo(before.guns[0].gun.cycle / 2, 9); expect([next.knife.id, next.nade, next.guns[0].paint, next.tool]).toEqual(["kukri", "stun", 0xffffff, "pulse"]);
   s.pick = at("awp"); expect(now).toEqual(before); expect(outfit(s).guns[0].gun.id).toBe("awp");
   takeSecond(s, "r870"); expect(now).toEqual(before); expect(outfit(s).guns[1].gun.id).toBe("r870");
 });

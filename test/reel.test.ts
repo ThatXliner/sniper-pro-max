@@ -11,7 +11,7 @@ import { Film, frames } from "../src/game/director";
 import { Player } from "../src/game/player";
 import { BACK, LONGEST_TAKE, Reel, type Cut } from "../src/game/reel";
 import { JOINTS, type Rig } from "../src/game/rig";
-import { FLAG, FORMAT, MOVES, between, pack, read, unpack, type Body, type Me } from "../src/game/tape";
+import { FLAG, FORMAT, MOVES, between, pack, read, soundNames, unpack, type Body, type Me } from "../src/game/tape";
 import { MAPS, buildKit } from "../src/world/build";
 
 const V = THREE.Vector3, at = (x = 0, y = 0, z = 0, o: Partial<Me> = {}) => new Proxy({ x, y, z, cx: x, cy: y + 1.6, cz: z, tall: 1.78, fov: 60, flags: FLAG.alive, clear: 1, ...o } as Me, { get: (m, k) => (m as unknown as Record<string | symbol, number>)[k] ?? 0 });
@@ -37,8 +37,19 @@ test("K records and L keeps, unless you gave those keys to something else", () =
 // ---- the tape
 test("what comes back out of a file is what went in", async () => {
   const j = Object.fromEntries(JOINTS.map((n, i) => [n, new V(i, i / 3, -i)])), rig = { root: { visible: true }, falling: true, j, gun: { position: new V(1, 2, 3), quaternion: new THREE.Quaternion(0, 0.6, 0, 0.8) } } as unknown as Rig, bot = { rig, life: 1, alive: true, pos: new V(10, 1, -4), vel: new V(3, 0, 0), yaw: 3, pitch: 0.1, phase: 0.5, crouch: 0, aim: 1, recoil: 0, air: 0, flinch: 0 } as unknown as Bot;
-  const { reel, audio, play } = match({ name: "Ana" }, (t) => at(Math.sin(t) * 9, t, 3), [bot]); reel.tape.arm(rig, { id: "awp", parts: {}, paint: 2 }); play(4, (t) => { bot.pos.x = 10 + t; if (t > 3) bot.alive = false; if (Math.abs(t - 2) < 0.005) audio.ear!({ pick: "shot_awp", gain: 1.5, rate: 1, delay: 0, muffle: 0, ui: false, at: new V(4, 5, 6) }); }); reel.keep();
+  const { reel, audio, play } = match({ name: "Ana" }, (t) => at(Math.sin(t) * 9, t, 3), [bot]); reel.tape.arm(rig, { id: "awp", parts: {}, paint: 2 });
+  play(4, (t) => {
+    bot.pos.x = 10 + t; if (t > 3) bot.alive = false;
+    if (Math.abs(t - 2) < 0.005) {
+      reel.tape.note("fx.emit", { pos: new V(), color: 0xff0000 });
+      reel.tape.note("fx.impact", new V(), new V(0, 1, 0), "stone", 1);
+      reel.tape.note("gadgets.wall", new V(1, 0, 2), 0.5, "7:1", 0, 0);
+      audio.ear!({ pick: "shot_awp", gain: 1.5, rate: 1, delay: 0, muffle: 0, ui: false, at: new V(4, 5, 6) });
+    }
+  });
+  reel.keep();
   const roll = reel.takes[0]!.roll, a = read(roll), b = read(await unpack(await pack(roll))); expect(b.me).toEqual(a.me); expect(b.events).toEqual(a.events); expect([...b.bodies]).toEqual([...a.bodies]); expect([...b.falls]).toEqual([...a.falls]); expect(b.roll.who).toBe("Ana");
+  expect([...soundNames(b.roll)]).toEqual(["shot_awp"]);
   expect(between(b.me, 2.5).x).toBeCloseTo(Math.sin(2.5) * 9, 2); expect(between(b.me, 2.5).y).toBeCloseTo(2.5, 2); const heard = b.events.find((e) => e.op === "sound")!; expect(heard.t).toBeCloseTo(2, 1); expect(heard.args[0]).toBe("shot_awp"); expect((heard.args[8] as THREE.Vector3).toArray()).toEqual([4, 5, 6]);
   const seen = b.bodies.get(0)!, died = seen.find((r) => !r.state)!; expect(died.t).toBeCloseTo(3, 1); expect(seen[0]!.x).toBeCloseTo(10, 1); expect(b.falls.get(0)![0]!.j[4]!.x).toBeCloseTo(4, 2); expect(b.arms.get(0)!.at(-1)!.w).toContain("awp");
 });
@@ -46,7 +57,7 @@ test("a quiet twenty seconds is well under a quarter of a megabyte, and memory s
 test("nothing slides you across the map when you're put somewhere else at once", () => { const { reel, play } = match({}, (t) => at(t < 3 ? 0 : 80)); play(6); reel.keep(); const { me } = read(reel.takes[0]!.roll); for (let t = 2.5; t < 3.5; t += 0.003) expect([0, 80]).toContain(between(me, t).x); });
 
 test("slow motion plays back at the speed it happened, and takes no more room", () => { const run = (step: number) => { const audio = {} as Audio, reel = new Reel(audio, { clips: true, name: "" } as Settings, () => []); reel.begin("souk", 7); let t = 0; for (; t < 10; t += step) { reel.tick(step); reel.frame(at(t * 5), [], false); } reel.keep(); return reel.takes[0]!; }, a = run(1 / 60), b = run(0.3 / 60); expect(long(b)).toBeCloseTo(long(a), 1); for (const c of [a, b]) expect(between(read(c.roll).me, 6).x).toBeCloseTo(30, 0); expect(read(b.roll).me.length).toBeLessThan(10 * 131); });
-test("a gun or a character you change in the middle changes in the clip, even while paused", () => { const { reel, play } = match(); reel.tape.carry({ knife: "a" }); reel.tape.wear("rush"); play(3); reel.tape.carry({ knife: "b" }); play(3); reel.rest(false); reel.tape.wear("blink"); reel.tape.carry({ knife: "c" }); reel.carryOn(false); play(3); reel.keep(); const s = read(reel.takes[0]!.roll); expect(s.holds.map((h) => h.w).filter(Boolean).map((w) => JSON.parse(w).knife)).toEqual(["a", "b", "c"]); expect(s.wears.map((h) => h.w).filter(Boolean)).toEqual(["rush", "blink"]); expect(s.holds.at(-1)!.t).toBeCloseTo(6, 1); });
+test("a gun or a character you change in the middle changes in the clip, even while paused", () => { const { reel, play } = match(); reel.tape.carry({ knife: "a" }); reel.tape.wear("pulse"); play(3); reel.tape.carry({ knife: "b" }); play(3); reel.rest(false); reel.tape.wear("blink"); reel.tape.carry({ knife: "c" }); reel.carryOn(false); play(3); reel.keep(); const s = read(reel.takes[0]!.roll); expect(s.holds.map((h) => h.w).filter(Boolean).map((w) => JSON.parse(w).knife)).toEqual(["a", "b", "c"]); expect(s.wears.map((h) => h.w).filter(Boolean)).toEqual(["pulse", "blink"]); expect(s.holds.at(-1)!.t).toBeCloseTo(6, 1); });
 test("a sandbox keeps what you record and picks nothing by itself", () => { const { reel, play } = match(); reel.begin("souk", 7, false); play(20, (t) => { if (Math.abs(t - 5) < 0.005) for (let i = 0; i < 6; i++) reel.hop(true); }); reel.record(); play(5); reel.record(); reel.leave(); expect(reel.clips).toHaveLength(0); expect(reel.best).toHaveLength(1); });
 
 // ---- the shelf

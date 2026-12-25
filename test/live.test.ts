@@ -15,7 +15,7 @@ const seat = (id: number, team: 0 | 1, held: Held): Seat => ({ id, name: `p${id}
 function sit() {
   const me = { id: 1, human: true, alive: true, pos: new THREE.Vector3(), kills: 0, deaths: 0 } as unknown as Person, armed: string[] = [], cues: unknown[] = [], kills: string[] = [], trips: (string | null)[] = [];
   const stage = { rig: () => new Rig(soldier), free() {}, smoke() {}, trip: (_b: unknown, t: unknown, now?: string) => { if (now || !t) trips.push(now ?? null); }, kill: (_k: unknown, _v: unknown, gun: string) => kills.push(gun), hooks: { arm: (b: { held: Held }) => armed.push(b.held.id), cue: (b: { id: number }, kind: string, at: THREE.Vector3) => cues.push([b.id, kind, at.toArray()]) } } as unknown as Stage;
-  const live = new (Live as unknown as new (...a: unknown[]) => Live)({ readyState: 3 }, 1, 0, [seat(1, 0, awp), seat(2, 1, awp), seat(3, 0, awp)], [], "t"); live.enter(stage, me);
+  const live = new (Live as unknown as new (...a: unknown[]) => Live)({ readyState: 3 }, 1, 0, [seat(1, 0, awp), seat(2, 1, awp), seat(3, 0, awp)], [], [], "t"); live.enter(stage, me);
   return { live, armed, cues, kills, trips, hear: (m: Down) => (live as unknown as { hear(m: Down): void }).hear(m), who: (id: number) => live.bots.find((b) => b.id === id)! };
 }
 test("you see what others switch to, and nothing is redrawn when it hasn't changed", () => {
@@ -31,4 +31,9 @@ test("somebody else's trip starts when you're told, ends where they turn up, and
   const run = (secs: number) => { for (let i = 0; i < secs * 60; i++) { t += 1 / 60; if (i % 3 === 0) s.hear({ t: "snap", at: t, clock: t, score: [0, 0], b: [at(2, x), at(3, 0)] }); s.live.update(1 / 60); } };
   run(0.5); s.hear({ t: "fade", id: 2 }); run(0.66); expect(s.trips).toEqual(["gone"]); x = 20; run(0.3); expect(s.trips).toEqual(["gone", "here"]); expect(s.who(2).pos.x).toBe(20); run(2); expect(s.trips).toEqual(["gone", "here", null]);
   s.hear({ t: "fade", id: 2 }); run(0.2); s.hear({ t: "seats", seats: [seat(1, 0, awp), seat(3, 0, awp)] }); expect(s.trips.at(-1)).toBeNull(); expect(s.trips).toHaveLength(5);
+});
+test("you see the level somebody says they are, and it follows them when it changes. Bots and silent browsers show none", () => {
+  const s = sit(); s.hear({ t: "seats", seats: [seat(1, 0, awp), { ...seat(2, 1, awp), level: 31 }, seat(3, 0, awp)] }); expect([2, 3].map((id) => s.live.levelOf(id))).toEqual([31, 0]);
+  s.hear({ t: "level", id: 3, n: 8 }); s.hear({ t: "level", id: 99, n: 8 }); expect([2, 3, 99].map((id) => s.live.levelOf(id))).toEqual([31, 8, 0]);
+  s.hear({ t: "seats", seats: [seat(1, 0, awp), { ...seat(2, 1, awp), level: 32 }, seat(3, 0, awp)] }); expect([2, 3].map((id) => s.live.levelOf(id))).toEqual([32, 0]);
 });

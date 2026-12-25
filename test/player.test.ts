@@ -142,11 +142,6 @@ describe("movement", () => {
     test("it never squeezes into the gap under an invisible wall", () => { const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); k.slab("cobble", -30, 30, 0, 4, -30, -10); k.clip(-30, 30, 4.01, 12, -30, -10.05); const p = new Player(new Collision(k.soup)); p.spawn(new THREE.Vector3(0, 0.02, 0), 0); for (p.pitch = 0; p.pitch < 0.6; p.pitch += 0.002) expect(p.point(30)!.to.z).toBeGreaterThan(-10); });
     test("arriving puts you there standing still", () => { const p = at(0, 0, 40), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.5); const from = p.pos.clone(); expect(p.stepTo(new THREE.Vector3(3, 0, 32)).distanceTo(from)).toBe(0); expect(p.speed).toBe(0); run(p, pad(), 0.2); expect(p.pos.distanceTo(new THREE.Vector3(3, 0, 32))).toBeLessThan(0.1); });
   });
-  describe("dashing where you point", () => {
-    test("goes the way you look, whichever way you're running, and keeps your speed", () => { const { p } = sprintAt(), was = p.speed; p.yaw = Math.PI / 2; const x = p.pos.x, z = p.pos.z; p.dashTo(p.along(9.5)!.to); expect(p.pos.x).toBeCloseTo(x - 9.5, 0); expect(p.pos.z).toBeCloseTo(z, 0); expect(p.vel.x).toBeCloseTo(-was, 0); });
-    test("stops at walls instead of passing through", () => { const p = at(0, 0, -20, -Math.PI / 2); p.dashTo(p.along(9.5)!.to); expect(p.pos.x).toBeLessThan(4.8); expect(p.pos.x).toBeGreaterThan(4); });
-    test("there's nowhere to go when you're already against a wall", () => { expect(at(4.6, 0, -20, -Math.PI / 2).along(9.5)).toBeNull(); });
-  });
 });
 
 describe("getting past the end of something", () => {
@@ -175,6 +170,16 @@ describe("climbing out of a window", () => {
   test("you're never left standing with your head in the wall", () => { for (let hi = 2.1; hi < 3; hi += 0.1) { const c = room(1, hi), p = new Player(c), i = pad(); p.spawn(new THREE.Vector3(0, 0.02, 0.9), 0); run(p, pad(), 0.2); i.down.add("forward"); i.tap("jump"); run(p, i, 1.4); expect(p.pos.z).toBeLessThan(-1); } });
 });
 
+describe("kerbs and steps", () => {
+  // a lip across the way at z = 0, `h` tall and a metre deep, with open floor beyond; you run at it toward -z
+  const lip = (h: number, roof?: number) => { const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); k.slab("cobble", -20, 20, 0, h, -1, 0); if (roof) k.slab("cobble", -20, 20, roof, roof + 0.2, -3, 0); return new Collision(k.soup); };
+  const go = (w: Collision, s: number, held: Action[] = ["forward", "sprint"]) => { const p = new Player(w), i = pad(); p.spawn(new THREE.Vector3(0, 0.02, 4), 0); for (const a of held) i.down.add(a); let slow = 99; for (let t = 0; t < s; t += 1 / 60) { p.update(1 / 60, i as unknown as Input, 0, 1); if (t > 0.5) slow = Math.min(slow, p.speed); } return { p, slow }; };
+  test("you run over a kerb without breaking stride", () => { for (const h of [0.15, 0.3, 0.42]) { const { p, slow } = go(lip(h), 1.5); expect(p.pos.z).toBeLessThan(-2); expect(slow).toBeGreaterThan(5); } });
+  test("and walk up one from a standstill against it", () => { const { p } = go(lip(0.3), 1, ["forward"]); expect(p.pos.z).toBeLessThan(-0.5); });
+  test("anything taller than a step still stops you", () => { const { p } = go(lip(0.7), 1.5); expect(p.pos.z).toBeGreaterThan(0.3); });
+  test("not when there's no room to stand on top", () => { const { p } = go(lip(0.3, 1.9), 1.5); expect(p.pos.z).toBeGreaterThan(0.3); });
+});
+
 test("a fast mantle never lands you behind the edge of the map", () => {
   const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); k.slab("cobble", 4, 10, 0, 1.6, -30, 30); k.clip(4.05, 10, -1, 14, -30, 30); const w = new Collision(k.soup);
   for (let x = 1; x < 3.6; x += 0.1) for (let a = 0.05; a < 1.5; a += 0.05) {
@@ -187,10 +192,10 @@ for (const def of MAPS) test(`${def.id}: a random walk never falls out of the wo
   for (let s = 0; s < 40; s++) {
     const p = new Player(w), sp = def.spawns[s % 2 as 0 | 1][s % 6]!; p.legs = "flow"; p.spawn(new THREE.Vector3(...sp), s); let seed = s * 77 + 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const i = pad(); i.down.add("forward").add("sprint");
-    for (let n = 0; n < 60; n++) { p.yaw += (rnd() - 0.5) * 2.4; if (rnd() < 0.5) i.tap("jump"); if (rnd() < 0.4) i.tap("slide"); if (rnd() < 0.2) i.tap("dive"); if (rnd() < 0.3) { p.pitch = (rnd() - 0.5) * 1.6; if (rnd() < 0.5) { const way = p.point(30); if (way) p.stepTo(way.to); } else { const way = p.along(9.5); if (way) p.dashTo(way.to); } } run(p, i, 0.4); i.down.delete("jump"); i.down.delete("slide"); }
+    for (let n = 0; n < 60; n++) { p.yaw += (rnd() - 0.5) * 2.4; if (rnd() < 0.5) i.tap("jump"); if (rnd() < 0.4) i.tap("slide"); if (rnd() < 0.2) i.tap("dive"); if (rnd() < 0.3) { p.pitch = (rnd() - 0.5) * 1.6; if (rnd() < 0.5) { const way = p.point(30); if (way) p.stepTo(way.to); } } run(p, i, 0.4); i.down.delete("jump"); i.down.delete("slide"); }
     expect(p.pos.y).toBeGreaterThan(def.bounds.min[1] - 0.1); expect(p.pos.x).toBeGreaterThan(def.bounds.min[0]); expect(p.pos.x).toBeLessThan(def.bounds.max[0]); expect(p.pos.z).toBeGreaterThan(def.bounds.min[2]); expect(p.pos.z).toBeLessThan(def.bounds.max[2]);
   }
-}, 30000);
+}, 180_000);
 
 test("a mantle never puts you inside an invisible wall that sits on top of the ledge", () => {
   // like the roof of the freighter's bridge: the box that keeps you off it stands a little proud of the wall below

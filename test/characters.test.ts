@@ -4,7 +4,7 @@ import { Collision } from "../src/engine/world";
 import type { Pipeline } from "../src/engine/pipeline";
 import type { Fx } from "../src/game/fx";
 import { CHARACTERS, characterOf } from "../src/game/characters";
-import type { Tool } from "../src/game/config";
+import { loadSettings, toolOf, type Tool } from "../src/game/config";
 import { Player } from "../src/game/player";
 import { Kit } from "../src/world/kit";
 const models = { ...(await import("../src/game/models")) }; mock.module("../src/game/models", () => ({ loadGear: async () => ({ nade: () => new THREE.Object3D() }) }));
@@ -22,25 +22,35 @@ test("a pulse runs its time, then has to come back", () => {
   g.useTool(p); expect(went).toEqual(["pulse", "empty"]); wait(g, who.refill + 0.1); g.useTool(p); expect(went.at(-1)).toBe("pulse");
 });
 test("a kill brings a power back sooner", () => { const who = characterOf("pulse"), g = carry("pulse"); g.useTool(p); wait(g, who.lasts!); g.reward(); wait(g, who.refill - who.perKill + 0.1); g.useTool(p); expect(went.at(-1)).toBe("pulse"); });
-test("kills keep a rush going", () => { const g = carry("rush"); g.useTool(p); wait(g, 4); g.reward(); wait(g, 1.5); expect(g.running).toBeGreaterThan(0); });
-test("an updraft lifts you about five metres, and holding jump floats you down", () => {
+test("an updraft lifts you about eight metres, and holding jump floats you down", () => {
   const drop = (hold: boolean) => {
     p.spawn(new THREE.Vector3(0, 0, 0), 0); p.glider = true; const g = carry("updraft"); g.useTool(p); let top = 0, t = 0;
     const down = new Set(hold ? ["jump"] : []), input = { down, hit: new Set(), take: () => false, axis: () => 0 };
     for (; t < 12; t += 1 / 60) { p.update(1 / 60, input as never, 0, 1); top = Math.max(top, p.pos.y); if (t > 0.3 && p.pos.y < 0.05) break; } return { top, t };
   };
-  const fall = drop(false), glide = drop(true); expect(fall.top).toBeGreaterThan(4); expect(fall.top).toBeLessThan(6); expect(glide.t).toBeGreaterThan(fall.t + 0.6);
+  const fall = drop(false), glide = drop(true); expect(fall.top).toBeGreaterThan(7.5); expect(fall.top).toBeLessThan(8.5); expect(glide.t).toBeGreaterThan(fall.t + 0.6);
 });
 test("changing character keeps what's in the air and gives you the other power", () => {
   const slots = Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)), g = new Gadgets(world, { smoke: slots } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "none"), eye = new THREE.Vector3(0, 1.7, 0), blasts: string[] = []; g.onBlast = (k) => blasts.push(k);
-  g.cloud(new THREE.Vector3(0, 0, -10)); wait(g, 2); g.pull("frag", p); g.toss(p); g.become("rush"); expect(g.blocks(eye, new THREE.Vector3(0, 1.7, -20))).toBe(true); wait(g, 0.1); expect(g.blocks(eye, new THREE.Vector3(0, 1.7, -20))).toBe(true);
+  g.cloud(new THREE.Vector3(0, 0, -10)); wait(g, 2); g.pull("frag", p); g.toss(p); g.become("pulse"); expect(g.blocks(eye, new THREE.Vector3(0, 1.7, -20))).toBe(true); wait(g, 0.1); expect(g.blocks(eye, new THREE.Vector3(0, 1.7, -20))).toBe(true);
   g.useTool(p); expect(g.running).toBeGreaterThan(0); wait(g, 4); expect(blasts).toEqual(["frag"]);
 });
 test("changing back and forth doesn't refill a power", () => {
-  const g = carry("rush"); g.useTool(p); g.rest(); g.become("pulse"); expect(g.tool.n).toBe(1); g.become("rush"); expect(g.tool.n).toBe(0); g.useTool(p); expect(went.at(-1)).toBe("empty");
-  g.become("pulse"); wait(g, characterOf("rush").refill + 0.1); g.become("rush"); expect(g.tool.n).toBe(1);
+  const g = carry("pulse"); g.useTool(p); g.rest(); g.become("updraft"); expect(g.tool.n).toBe(2); g.become("pulse"); expect(g.tool.n).toBe(0); g.useTool(p); expect(went.at(-1)).toBe("empty");
+  g.become("updraft"); wait(g, characterOf("pulse").refill + 0.1); g.become("pulse"); expect(g.tool.n).toBe(1);
 });
 test("a new life starts with nothing half done", () => {
   for (const c of CHARACTERS) { p.spawn(new THREE.Vector3(0, 0, 0), 0); p.pitch = -0.5; const g = carry(c.tool); g.useTool(p); g.rest(); wait(g, 1); expect([g.running, g.mark, g.busy, p.move.at === "hook"]).toEqual([0, null, false, false]); expect(p.pos.length()).toBeLessThan(c.tool === "updraft" ? 9 : 0.1); }
   const g = carry("none"); g.pull("frag", p); g.rest(); expect(g.busy).toBe(false); wait(g, 5); expect(went).not.toContain("land");
+});
+test("anybody who was Jitter is somebody who still exists", () => {
+  expect(toolOf("rush")).toBeNull(); expect(CHARACTERS.some((c) => c.name === "Jitter")).toBe(false); const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => JSON.stringify({ tool: "rush" }) } as unknown as Storage;
+  try { expect(loadSettings().tool).toBe("grapple"); } finally { globalThis.localStorage = was; }
+});
+test("hooking again on the way swings you into the next one, and the same spot or open sky lets go", () => {
+  const k = new Kit(); k.slab("cobble", -60, 60, -1, 0, -60, 60); k.slab("cobble", -20, 20, 0, 20, -41, -40); k.slab("cobble", 40, 41, 0, 20, -60, 60); const street = new Collision(k.soup), still = { down: new Set(), hit: new Set(), take: () => false, axis: () => 0 };
+  const start = () => { p = new Player(street); p.spawn(new THREE.Vector3(0, 0, 0), 0); p.pitch = 0.2; const g = new Gadgets(street, { smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "grapple"), run = (s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) { p.update(1 / 60, still as never, 0, 1); g.update(1 / 60, p, hand); } }; g.useTool(p); run(0.6); expect(p.move.at).toBe("hook"); return { g, run }; };
+  const a = start(), first = (p.move as { to: THREE.Vector3 }).to; p.yaw = -Math.PI / 2; a.g.useTool(p); expect(p.move.at).toBe("hook"); a.run(0.5); expect(p.move.at).toBe("hook"); expect((p.move as { to: THREE.Vector3 }).to.distanceTo(first)).toBeGreaterThan(20); expect(a.g.tool.n).toBe(1); a.run(1); expect(a.g.tool.n).toBe(2);
+  const b = start(); b.g.useTool(p); expect(p.move.at).toBe("air"); expect(b.g.tool.n).toBe(2);
+  const c = start(); p.pitch = 1.5; c.g.useTool(p); expect(p.move.at).toBe("air"); expect(c.g.tool.n).toBe(2);
 });

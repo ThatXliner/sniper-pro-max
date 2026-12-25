@@ -1,15 +1,17 @@
 import * as THREE from "three";
 import type { Score } from "../engine/audio";
 import { draw } from "../engine/overlay";
-import { SIZE, save } from "../engine/save";
+import { SIZE, save, type Part } from "../engine/save";
 import { mapById } from "../world/build";
+import type { Film } from "./director";
 import type { Game } from "./game";
 import type { Clip } from "./moments";
 import { Replay, type View } from "./replay";
-import { read, type Roll } from "./tape";
+import { soundNames, type Roll, type Story } from "./tape";
 
 /** A clip that can be put on. `from` and `to` are the part of it you want. */
 export interface Showing extends Pick<Clip, "id" | "caption" | "kind" | "from" | "to"> { map: string; mine: boolean; roll: () => Promise<Roll> }
+interface Prepared { story: Story; film: Film }
 /** What looks best from outside. Anything else is about what you saw. */
 const OUTSIDE = new Set(["", "wall jump", "multi", "air", "slide", "firework", "ramrod", "silly", "blast", "collateral"]);
 const RATE = 60, /** as sharp as a clip on the page gets */ MOST = 1920;
@@ -20,6 +22,7 @@ const CREDIT: [RegExp, string][] = [[/^(shot_musket|flint|frizzen|cock)$/, "Musk
 export class Theatre {
   readonly canvas = document.createElement("canvas"); playing = false; /** something moved on: the time, the clip, or whether it's playing */ onTick: () => void = () => {}; onEnd: () => void = () => {};
   private c = this.canvas.getContext("2d", { alpha: false })!; private replay: Replay | null = null; private still = document.createElement("canvas"); private times: number[] = []; private at = 0; private on: Showing | null = null; private open = false; private stale = true; private turn = 0; private line: Promise<unknown> = Promise.resolve(); private views = new Map<string, View>();
+  private prepared: Prepared | null = null;
   constructor(private game: Game) { this.canvas.className = "screen"; this.canvas.width = 1280; this.canvas.height = 720; this.still.className = "still"; }
 
   get now() { return this.on; }
@@ -36,15 +39,26 @@ export class Theatre {
   /** Why a clip from another map can't go on right now, if it can't. */
   barred(c: Showing) { const g = this.game; return c.map === g.world?.def.id || (!g.live && g.phase !== "paused") ? "" : `That one's on ${mapById(c.map).name}. Leave the match to watch it`; }
   /** Gets the clip ready on the stage. Everything waits its turn, so quick clicks can't mix two clips up. */
-  private ready(c: Showing, view: View | undefined, still: () => boolean): Promise<boolean> {
+  private ready(c: Showing, view: View | undefined, still: () => boolean, source?: Roll | Prepared): Promise<boolean> {
     const go = async () => {
       if (!still()) return false; const g = this.game; if (g.world!.def.id !== c.map) { this.drop(); await g.load(c.map); if (!still()) return false; } this.raise(); if (this.replay?.world !== g.world) { this.drop(); this.replay = await Replay.on(g.world!, g.pipe); this.replay.onSound = (v) => g.audio.again(v); this.replay.onDip = (delay, to) => g.audio.againDip(delay, to); } if (!still()) return false;
-      const r = this.replay!, roll = await c.roll(); if (!Replay.fits(roll, g.world!.stamp)) throw new Gone(); if (!r.group.parent) g.scene.add(r.group); await r.load(roll); r.view = view ?? this.views.get(c.id) ?? (OUTSIDE.has(c.kind) || r.film.grand ? "film" : "eyes"); this.times = r.frames(c.from, c.to, RATE); this.on = c; return still();
+      const r = this.replay!, cached = this.on === c && this.prepared ? this.prepared : source;
+      const prepared = cached && "story" in cached ? cached : undefined;
+      const roll = prepared?.story.roll ?? (cached && "pieces" in cached ? cached : await c.roll());
+      if (!still()) return false;
+      const story = roll.shape === r.world.stamp && (prepared?.story ?? Replay.inspect(roll, r.world.stamp));
+      if (!story) throw new Gone();
+      if (!r.group.parent) g.scene.add(r.group);
+      if (!prepared || r.story !== story || r.film !== prepared.film) await r.load(story, prepared?.film);
+      if (!still()) return false;
+      r.view = view ?? this.views.get(c.id) ?? (OUTSIDE.has(c.kind) || r.film.grand ? "film" : "eyes");
+      this.times = r.frames(c.from, c.to, RATE); this.on = c; this.prepared = { story, film: r.film };
+      return true;
     }; const p = this.line.then(go); this.line = p.catch(() => {}); return p;
   }
 
   /** Puts a clip on. False if something else was asked for before it was ready. */
-  async play(c: Showing, view?: View): Promise<boolean> { const mine = ++this.turn; this.playing = false; if (!(await this.ready(c, view, () => mine === this.turn))) return false; this.go(0); this.playing = true; this.onTick(); return true; }
+  async play(c: Showing, view?: View, prepared?: Prepared): Promise<boolean> { const mine = ++this.turn; this.playing = false; if (!(await this.ready(c, view, () => mine === this.turn, prepared))) return false; this.go(0); this.playing = true; this.onTick(); return true; }
   /** Goes to a frame. */
   private go(n: number) { const r = this.replay!; this.game.audio.stage(false); this.game.audio.stage(true); this.at = n; r.seek(this.times[Math.floor(n)] ?? 0); this.stale = true; }
   toggle() { if (!this.on) return; if (!this.playing && this.at >= this.times.length - 1) this.go(0); this.playing = !this.playing; this.onTick(); }
@@ -64,23 +78,39 @@ export class Theatre {
   private paint() { const { game, canvas: { width: w, height: h }, c, on } = this, r = this.replay!; game.pipe.fixed = { w, h }; r.draw(w / h, game.actors); c.drawImage(game.pipe.renderer.domElement, 0, 0, w, h); draw(c, w, h, r.over(on!.mine ? "" : on!.caption, on!.to), r.t); }
 
   /** Gives the game its canvas back. */
-  stop() { this.turn++; this.saving?.abort(); this.playing = false; this.on = null; if (!this.open) return; this.open = false; const { game } = this; game.show = null; game.pipe.fixed = null; game.pipe.resize(); game.audio.stage(false); this.still.remove(); this.replay?.group.removeFromParent(); if (this.replay?.world !== game.world) this.drop(); }
-  private drop() { this.replay?.close(); this.replay = null; this.on = null; }
+  stop() { this.turn++; this.saving?.abort(); this.playing = false; this.on = this.prepared = null; if (!this.open) return; this.open = false; const { game } = this; game.show = null; game.pipe.fixed = null; game.pipe.resize(); game.audio.stage(false); this.still.remove(); this.replay?.group.removeFromParent(); if (this.replay?.world !== game.world) this.drop(); }
+  private drop() { this.replay?.close(); this.replay = this.on = this.prepared = null; }
 
   // ---- files ----------------------------------------------------------------
   /** making a file right now */ saving: AbortController | null = null;
   /** Makes a video of some clips, one after the other. Nothing, if it was called off. */
   async save(clips: Showing[], title: string, progress: (done: number) => void): Promise<Blob | null> {
-    if (this.saving) return null; const back = this.on, was = this.moment, mine = ++this.turn, stop = (this.saving = new AbortController()), { signal } = stop, used = new Set<string>(), { game, canvas } = this; this.playing = false;
+    if (this.saving) return null; const back = this.on, prepared = this.prepared, was = this.moment, mine = ++this.turn, stop = (this.saving = new AbortController()), { signal } = stop, used = new Set<string>(), { game, canvas } = this; this.playing = false;
     try {
-      for (const c of clips) for (const e of read(await c.roll()).events) if (e.op === "sound") used.add(e.args[0] as string);
-      const parts = clips.map((c) => async () => {
-        if (!(await this.ready(c, undefined, () => mine === this.turn && !signal.aborted))) throw new DOMException("", "AbortError"); game.audio.stage(true); const r = this.replay!, { times } = this, { onSound, onDip } = r, score = this.score(r, times); const sound = await game.audio.mix(score);
-        /* sizing it wipes it, so that waits until there's a picture to put there */ canvas.width = SIZE.width; canvas.height = SIZE.height; r.seek(times[0]!); this.at = 0; this.paint(); return { frames: times.length, sound, draw: async (i: number) => { r.onSound = r.onDip = () => {}; r.advance(times[i]!); r.onSound = onSound; r.onDip = onDip; await r.settled; this.at = i; this.paint(); } };
-      });
+      const parts: (() => Promise<Part>)[] = [];
+      for (const c of clips) {
+        signal.throwIfAborted();
+        const cached = c === back ? prepared : null, roll = cached?.story.roll ?? await c.roll();
+        for (const name of soundNames(roll)) used.add(name);
+        parts.push(async () => {
+          if (!(await this.ready(c, undefined, () => mine === this.turn && !signal.aborted, cached ?? roll))) throw new DOMException("", "AbortError");
+          game.audio.stage(true);
+          const r = this.replay!, { times } = this, { onSound, onDip } = r, score = this.score(r, times);
+          r.seek(times[0]!);
+          return { frames: times.length, sound: () => game.audio.mix(score), draw: async (i: number) => {
+            r.onSound = r.onDip = () => {};
+            try { r.advance(times[i]!); } finally { r.onSound = onSound; r.onDip = onDip; }
+            await r.settled;
+            signal.throwIfAborted();
+            if (canvas.width !== SIZE.width) canvas.width = SIZE.width;
+            if (canvas.height !== SIZE.height) canvas.height = SIZE.height;
+            this.at = i; this.paint();
+          } };
+        });
+      }
       return await save(canvas, parts, { title, credit: CREDIT.filter(([k]) => [...used].some((u) => k.test(u))).map(([, t]) => t).join(". "), signal, progress });
     } catch (e) { if (signal.aborted) return null; throw e; } finally {
-      this.saving = null; if (mine === this.turn && back) void this.play(back).then((ok) => { if (ok) { this.playing = false; this.go(Math.max(0, this.times.findIndex((q) => q >= was))); this.onTick(); } });
+      this.saving = null; if (mine === this.turn && back) void this.play(back, undefined, prepared ?? undefined).then((ok) => { if (ok) { this.playing = false; this.go(Math.max(0, this.times.findIndex((q) => q >= was))); this.onTick(); } }).catch((e) => console.warn("highlights", e));
     }
   }
   /** Every sound in a clip, at the time it falls on screen, placed as the camera hears it. */

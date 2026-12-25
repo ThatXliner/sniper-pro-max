@@ -22,6 +22,8 @@ const BLEED = 2.5;
 const PUSH = 5 * STUD;
 /** The most you're moved aside, in metres, to get past the end of something. Enough when your middle is a hand's width wide of the gap. */
 const SLIP = 0.55;
+/** The tallest kerb, step or lip of trim you walk up without a jump. */
+const RISER = 0.45, /** how far short of a step's face your middle is when your foot rests on its edge */ EDGE = 0.2;
 /** Gravity on the way up in a super jump. */
 const HANG = 0.6;
 /** Carving: turn into the strafe key in the air, at least this fast (rad/s), and speed builds by CARVE m/s each second. */
@@ -32,10 +34,10 @@ const HARD = 1.28, DRAIN = 0.3, SLIDE_COST = 0.26, PUSH_COST = 0.12, DIVE_COST =
 const SHOVE = 6.5, TIRED = 0.7;
 /** Pressing sprint again just after hopping out of a slide. */
 const KICK = 2.5 * STUD;
-/** An updraft clears five metres, and a glide falls this fast. */
+/** An updraft clears eight metres, and a glide falls this fast. */
 /** Metres a step covers. The view dips once in each. */
 const STEP = 2.15;
-const LIFT = Math.sqrt(2 * G * 0.35 * 5), GLIDE = -2.4;
+const LIFT = Math.sqrt(2 * G * 0.35 * 8), GLIDE = -2.4;
 const up = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 
 export type Move =
@@ -68,7 +70,7 @@ export class Player {
   /** how fast stamina comes back, as a multiple */
   fresh = 1;
   onEvent: (e: MoveEvent, power: number) => void = () => {};
-  private c = newContact(); private spare = newContact(); /** where you last found no way past, and which way you were heading */ private shut = { at: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3() };
+  private c = newContact(); private spare = newContact(); private from = new THREE.Vector3(); /** where you last found no way past, and which way you were heading */ private shut = { at: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3() };
   private crouched = false; private lastYaw = 0; private turn = 0; private carved = 0; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private squeezed = false; private stepAcc = 0; private dipV = 0;
   private lastWall = new THREE.Vector3(); private rest = 0; private tapped = 9; private kicks = 0; /** seconds left of being thrown off a wall, when holding a key toward it can't pull you back */ private flung = 0; /** how fast you last ran into something, and how long ago */ private ram = { into: 0, ago: 9 };
 
@@ -236,14 +238,16 @@ export class Player {
       if (!this.world.cast(o, up, nh - this.height + 0.12)) this.height = nh; else this.squeezed = true;
     }
 
-    pos.addScaledVector(vel, dt); const run = vel.x * wish.x + vel.z * wish.z;
+    const from = this.from.copy(pos); pos.addScaledVector(vel, dt); const run = vel.x * wish.x + vel.z * wish.z;
     const wasGround = this.grounded, vy = vel.y;
     this.world.capsule(pos, R, this.height, c);
+    if (c.wall && wasGround && this.stepUp(from, wish)) { c.wall = false; c.ground = true; c.groundN.set(0, 1, 0); }
     if (c.ceil && vel.y > 0) vel.y = 0;
     if (c.wall) { const into = vel.x * c.wallN.x + vel.z * c.wallN.z; if (into < -2) this.ram = { into: -into, ago: 0 }; if (into < 0) { vel.x -= c.wallN.x * into; vel.z -= c.wallN.z * into; } if (run > 0.05 && aiming < 0.5 && !this.crouched && (this.grounded || this.move.at === "air") && vel.x * wish.x + vel.z * wish.z < run * 0.6) this.slip(wish, Math.max(run, WALK * mob)); }
     const rising = !this.grounded && vel.y > 1.5;
     if (!c.ground && wasGround && this.grounded && !rising) {
-      const hit = this.world.cast(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), new THREE.Vector3(0, -1, 0), 0.72);
+      // the front of your foot as well as your middle, so a step you're halfway onto doesn't drop you back off it
+      const s = this.speed, ahead = s > 0.3 ? (R * 0.8) / s : 0, hit = [this.world.cast(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), DOWN, 0.72), ahead ? this.world.cast(new THREE.Vector3(pos.x + vel.x * ahead, pos.y + 0.3, pos.z + vel.z * ahead), DOWN, 0.72) : null].reduce((a, b) => (b && b.normal.y > 0.64 && (!a || b.point.y > a.point.y) ? b : a));
       if (hit && hit.normal.y > 0.64) { pos.y = this.stepDown(hit.point.y); c.ground = true; c.groundN.copy(hit.normal); }
     }
     if (c.ground && !rising) {
@@ -270,6 +274,23 @@ export class Player {
       // a foot lands when the view is at its lowest, so what you hear is what you see
       if (Math.floor(this.bob / STEP - 0.75) > this.stepAcc) { this.stepAcc = Math.floor(this.bob / STEP - 0.75); this.onEvent("step", Math.min(1, s / 8)); }
     }
+  }
+
+  /** On the ground and into something no taller than RISER with room on top: your feet roll up over its edge, as they would up a ramp, keeping your pace. */
+  private stepUp(from: THREE.Vector3, wish: THREE.Vector3): boolean {
+    const { pos, vel, spare: t } = this, s = Math.hypot(vel.x, vel.z), d = s > 0.3 ? new THREE.Vector3(vel.x / s, 0, vel.z / s) : wish.clone().setY(0), p = new THREE.Vector3();
+    if (d.lengthSq() < 0.25) return false; d.normalize();
+    // the face you hit, low down, and how far off it is
+    const face = this.world.cast(p.set(from.x, from.y + 0.06, from.z), d, R + 0.3); if (!face) return false;
+    const n = face.normal.clone().setY(0); if (n.lengthSq() < 0.01) return false; n.normalize(); const into = -d.dot(n); if (into < 0.2) return false;
+    const reach = face.distance + 0.04, top = this.world.cast(p.set(from.x + d.x * reach, from.y + RISER + 0.02, from.z + d.z * reach), DOWN, RISER + 0.02);
+    if (!top || top.normal.y < 0.75 || top.point.y - from.y < 0.04) return false;
+    // rest the foot on the edge, EDGE short of the face, so it reads as ground and carries you on up
+    const gap = (from.x - face.point.x) * n.x + (from.z - face.point.z) * n.z, go = (gap - EDGE) / into, moved = Math.hypot(pos.x - from.x, pos.z - from.z);
+    if (go > moved + 0.15) return false;
+    p.set(from.x + d.x * Math.max(0, go), top.point.y + Math.sqrt(R * R - EDGE * EDGE) + 0.004 - R, from.z + d.z * Math.max(0, go)); const px = p.x, pz = p.z, py = p.y; this.world.capsule(p, R, this.height, t);
+    if (t.ceil || Math.hypot(p.x - px, p.z - pz) > 0.03 || p.y < py - 0.01) return false;
+    this.eye -= p.y - from.y; pos.copy(p); vel.y = Math.max(vel.y, 0); return true;
   }
 
   /** You ran into the end of a rail, a post or the edge of a door, and there's room beside it. Goes round it at the speed you had, or a walk if you were already stopped against it, by whichever side is nearer and doesn't drop you off anything. */
@@ -372,16 +393,6 @@ export class Player {
     }
     for (let d = far; d > 1.2; d -= 0.4) { const at = eye.clone().addScaledVector(look, d), to = fits(floor(at, range)); if (!to) continue; const path: THREE.Vector3[] = []; for (let y = at.y; y > to.y + 1.5; y -= 0.5) path.push(new THREE.Vector3(to.x, y, to.z)); return { to, path }; }
     return null;
-  }
-  /** Where a dash the way you're looking ends: level, over steps, and stopped by walls. */
-  along(range: number): Route | null {
-    const d = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), n = 40, probe = this.pos.clone(), t = newContact(), path: THREE.Vector3[] = []; let to: THREE.Vector3 | null = null; probe.y += 0.15;
-    for (let i = 0; i < n; i++) { const next = probe.clone().addScaledVector(d, range / n); this.world.capsule(next, R, LOW, t); if (t.wall && next.distanceTo(probe) < (range / n) * 0.4) break; probe.copy(next); to = probe.clone(); path.push(to); }
-    return to && to.distanceTo(this.pos) > 0.8 ? { to, path } : null;
-  }
-  /** Is there in an instant, carrying your speed the new way. Returns the spot left behind. */
-  dashTo(to: THREE.Vector3): THREE.Vector3 {
-    const from = this.pos.clone(), d = to.clone().sub(from).setY(0).normalize(), s = Math.max(this.speed, 7); this.pos.copy(to); this.vel.set(d.x * s, Math.max(this.vel.y, 1), d.z * s); this.move = { at: "air", since: 0.2, dived: false }; this.onEvent("blink", 1); return from;
   }
   /** Gives at the knees, as though you'd dropped into place. Only the picture feels it. */
   buckle(push: number) { this.dipV += push; }

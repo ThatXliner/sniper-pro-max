@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { Collision } from "../engine/world";
+import { newContact, type Collision } from "../engine/world";
 import type { MapDef, Post } from "../world/kit";
 import { noTags, segSeg, type Actor, type Hit, type Person } from "./actor";
 import type { Bullets } from "./bullets";
@@ -120,6 +120,8 @@ const FUSE = 3.6, NADE_GAP = 15;
 const EARSHOT = 17, LIE = 1.3;
 /** How hard a jump starts and is pulled down, about as high as somebody's chest. */
 const HOP = 4.6, PULL = 14;
+/** The body walls keep out: as wide as yours, from above the tallest step to the top of the head. */
+const GIRTH = 0.3, SHIN = 0.45, CROWN = 1.75;
 
 /** `who` is the one it's meant for. */
 interface Throw { kind: NadeId; to: THREE.Vector3; who?: number }
@@ -129,7 +131,7 @@ interface Duo { pin: Bot; move: Bot; until: number }
 export class Squad implements Cast {
   bots: Bot[] = [];
   private taken = new Map<Post, Bot>(); private now = 0; /** seconds since each person last had an enemy in view */ private quiet = new Map<number, number>(); private made = 0; private pathBudget = 0;
-  private e = new THREE.Vector3(); private h = new THREE.Vector3(); private d = new THREE.Vector3();
+  private e = new THREE.Vector3(); private h = new THREE.Vector3(); private d = new THREE.Vector3(); private c = newContact();
   /** how much farther apart fights are here than on a map the size of a street, for scoped rifles and for the rest */ private reach: number; private near: number;
   /** what each side knows about where people keep killing it from */ readonly haunts: [Haunts, Haunts]; private rallied = [-99, -99]; private lobbed = [-99, -99]; private cans: { b: Bot; n: number; kind: NadeId; pos: THREE.Vector3; vel: THREE.Vector3; t: number; down: boolean; to: THREE.Vector3; /** who it was meant for */ who?: number }[] = []; private thrown = 0;
   /** the last each side saw or heard of every enemy */ private sights = [new Map<number, Sight>(), new Map<number, Sight>()] as const; /** one of each side firing at a corner while another goes round it */ private duo: [Duo | null, Duo | null] = [null, null];
@@ -154,7 +156,12 @@ export class Squad implements Cast {
   /** How often its legs did each thing, for the reports. */
   get tally() { return this.ground?.tally ?? {}; }
   /** The way there, with the jumps and climbs in it if it has the legs. */
-  private way(b: Bot, to: THREE.Vector3, toll?: (x: number, z: number) => number): Way[] | null { return b.feet ? b.feet.path(to, toll) : this.nav.path(b.pos, to, toll); }
+  private way(b: Bot, to: THREE.Vector3, toll?: (x: number, z: number) => number): Way[] | null { const round = this.round(toll); return b.feet ? b.feet.path(to, round) : this.nav.path(b.pos, to, round); }
+  /** `toll` with whatever stands on the map just now in it, so a way goes round a wall while there is a way round. */
+  private round(toll?: (x: number, z: number) => number) { const w = this.world; return w.blocks.length ? (x: number, z: number) => (toll ? toll(x, z) : 1) * (w.walled(x, z, 0.6) ? 60 : 1) : toll; }
+  /** Something went up or came down. Whoever was on their way through there thinks again. */
+  private stirred = 0;
+  private barred() { if (this.stirred === this.world.stirred) return; this.stirred = this.world.stirred; for (const b of this.bots) { const br = b.brain; if (!b.alive || br.do !== "travel") continue; let from = b.pos; for (let i = br.i; i < br.path.length; i++) { const to = br.path[i]!; if (!this.world.clear(this.h.copy(from).setY(from.y + 0.9), this.d.copy(to).setY(to.y + 0.9)) && this.world.bare.clear(this.h, this.d)) { b.brain = { do: "think" }; break; } from = to; } } }
   /** Gives up one seat, a dead bot's if there is one. */
   drop(team: 0 | 1) { const mine = this.bots.filter((b) => b.team === team), b = mine.find((o) => !o.alive) ?? mine.at(-1); if (!b) return null; this.release(b); this.bots.splice(this.bots.indexOf(b), 1); for (const o of this.bots) if (o.target === b) { o.target = null; o.seen = false; } return b; }
   /** The person a bot's plans revolve around: the nearest one alive, enemies first. */
@@ -229,7 +236,7 @@ export class Squad implements Cast {
   }
 
   update(dt: number) {
-    this.now += dt; this.pathBudget = 2; if (this.ground) { this.ground.now = this.now; this.ground.legs = this.legs; }
+    this.now += dt; this.pathBudget = 2; this.barred(); if (this.ground) { this.ground.now = this.now; this.ground.legs = this.legs; }
     for (const p of this.people()) { this.quiet.set(p.id, (this.quiet.get(p.id) ?? 0) + dt); if (p.decoy && p.decoy.until < this.now) p.decoy = null; if (!p.alive) for (const h of this.haunts) h.forget(p.id); }
     for (const h of this.haunts) h.update(dt); if (this.skill.craft) this.keep(); this.nades(dt);
     for (const b of this.bots) {
@@ -506,7 +513,11 @@ export class Squad implements Cast {
     for (const o of this.bots) if (o !== b && o.alive) { const dx = b.pos.x - o.pos.x, dz = b.pos.z - o.pos.z, d2 = dx * dx + dz * dz; if (d2 < 0.7 && d2 > 1e-4 && Math.abs(b.pos.y - o.pos.y) < 1) { const k = (0.7 - d2) * 1.6; want.x += dx * k; want.z += dz * k; speed = Math.max(speed, 1.2); } }
     if (b.feet) { this.tread(b, b.feet, want, speed, crouch, dt); return; }
     const e = 1 - Math.exp(-9 * dt); b.vel.x += (want.x * speed - b.vel.x) * e; b.vel.z += (want.z * speed - b.vel.z) * e;
-    const g = b.pos.y - b.lift, next = this.d.set(b.pos.x + b.vel.x * dt, g, b.pos.z + b.vel.z * dt), y = this.nav.floor(next); if (b.lift) { b.rise -= PULL * dt; b.lift = Math.max(0, b.lift + b.rise * dt); }
+    // these legs go where the floor is, and nothing else stops them, so a wall has to. One that came up around it lets it out
+    if (this.world.walled(b.pos.x + b.vel.x * dt, b.pos.z + b.vel.z * dt, 0.3, b.pos.y) && !this.world.walled(b.pos.x, b.pos.z, 0.3, b.pos.y)) b.vel.set(0, 0, 0);
+    const g = b.pos.y - b.lift, next = this.d.set(b.pos.x + b.vel.x * dt, g + SHIN, b.pos.z + b.vel.z * dt), c = this.world.capsule(next, GIRTH, CROWN - SHIN, this.c); next.y = g;
+    if (c.wall) { const into = b.vel.x * c.wallN.x + b.vel.z * c.wallN.z; if (into < 0) { b.vel.x -= c.wallN.x * into; b.vel.z -= c.wallN.z * into; } }
+    const y = this.nav.floor(next); if (b.lift) { b.rise -= PULL * dt; b.lift = Math.max(0, b.lift + b.rise * dt); }
     if (y !== null) { b.pos.set(next.x, g + (y - g) * Math.min(1, 16 * dt) + b.lift, next.z); } else if (b.flee) { const s = b.pos.x * 7 + b.id; b.vel.set(Math.cos(s) * 3, 0, Math.sin(s) * 3); }
     // cut a corner over nothing: back onto the walkable cell beside it, or every new plan would step off the same edge
     else { const n = this.nav.nearest(b.pos); if (n >= 0) b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.lift = 0; b.brain = { do: "think" }; }

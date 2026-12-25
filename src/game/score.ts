@@ -14,7 +14,7 @@ export const chainName = (n: number) => MULTI[Math.min(n, MULTI.length - 1)]!;
 
 /** The player's running tally: turns kills into named awards. */
 export class Score {
-  points = 0; kills = 0; deaths = 0; heads = 0; shots = 0; hits = 0; best = 0; run = 0; longest = 0; bestMulti = 0; seconds = 0; /** times a chain got to three */ triples = 0; walls = 0; readonly guns: Record<string, { kills: number; heads: number }> = {};
+  points = 0; /** the points that count toward your level */ xp = 0; kills = 0; deaths = 0; heads = 0; shots = 0; hits = 0; best = 0; run = 0; longest = 0; bestMulti = 0; seconds = 0; /** times a chain got to three */ triples = 0; walls = 0; readonly guns: Record<string, { kills: number; heads: number }> = {};
   constructor(/** played in a sandbox, so none of it is ever kept */ readonly practice = false) {}
   private chain = 0; private lastKill = -99; private held = 0;
   shot() { this.shots++; }
@@ -25,7 +25,7 @@ export class Score {
   hold(dt: number, most = Infinity) { const n = Math.min(dt, most - this.held); if (n <= 0) return; this.lastKill += n; if (most < Infinity) this.held += n; }
   /** How much of the time to add to the chain is left, from 1 to 0. */
   left(now: number) { return this.chain ? Math.max(0, 1 - (now - this.lastKill) / MULTI_WINDOW) : 0; }
-  kill(k: KillInfo, now: number): { awards: Award[]; multi: { level: number; name: string } | null; run: string | null } {
+  kill(k: KillInfo, now: number, /** whether this kill counts toward your level */ earns = true): { awards: Award[]; multi: { level: number; name: string } | null; run: string | null } {
     this.chain = now - this.lastKill < MULTI_WINDOW ? this.chain + 1 : 1; this.lastKill = now; this.held = 0;
     this.kills++; this.run++; this.best = Math.max(this.best, this.run); this.longest = Math.max(this.longest, k.distance); this.bestMulti = Math.max(this.bestMulti, this.chain);
     const g = (this.guns[k.weapon] ??= { kills: 0, heads: 0 }); g.kills++; if (k.zone === "head") g.heads++; if (this.chain === 3) this.triples++; if (k.tags.walls > 0) this.walls++;
@@ -42,8 +42,7 @@ export class Score {
     if (k.distance > 45) add(`${Math.round(k.distance)} m`, Math.round(k.distance));
     if (k.saved) add("Saved a teammate", 50);
     if (k.revenge) add("Payback", 50);
-    this.points += a.reduce((s, x) => s + x.points, 0);
-    const name = chainName(this.chain); if (name) this.points += this.chain * 50;
+    const name = chainName(this.chain), got = a.reduce((s, x) => s + x.points, 0) + (name ? this.chain * 50 : 0); this.points += got; if (earns) this.xp += got;
     return { awards: a, multi: name ? { level: this.chain, name } : null, run: RUNS[this.run] ?? null };
   }
   /** Kills in the chain you're on. */

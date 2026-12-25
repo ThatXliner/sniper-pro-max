@@ -89,7 +89,7 @@ export class Feet {
   private mind(dt: number) {
     const { body, g } = this, { pos } = body; if (pos.y < g.floor) { g.count("fell"); this.back(); return; }
     // falling and not getting any lower: it's jammed between two slopes
-    if (!body.grounded) { this.jam = body.vel.y < -5 && Math.abs(this.high - pos.y) < 0.01 ? this.jam + dt : 0; this.high = pos.y; if (this.jam > 0.5) { this.jam = 0; g.count("rescued"); this.back(); } return; } const n = g.nav.nearest(pos, 1, g.leaps.open), near = n >= 0 && Math.hypot(g.nav.x[n]! - pos.x, g.nav.z[n]! - pos.z) < 1.15 && Math.abs(g.nav.y[n]! - pos.y) < 0.7;
+    if (!body.grounded) { this.jam = body.vel.y < -5 && Math.abs(this.high - pos.y) < 0.01 ? this.jam + dt : 0; this.high = pos.y; /* one that hops all the way back is hardly ever on the floor, so the time it has runs in the air too */ if (this.home) this.off += dt; if (this.jam > 0.5 || this.off > 3) { this.jam = 0; g.count("rescued"); this.back(); } return; } const n = g.nav.nearest(pos, 1, g.leaps.open), near = n >= 0 && Math.hypot(g.nav.x[n]! - pos.x, g.nav.z[n]! - pos.z) < 1.15 && Math.abs(g.nav.y[n]! - pos.y) < 0.7;
     if (near) { this.off = 0; this.home = null; this.safe.set(g.nav.x[n]!, g.nav.y[n]!, g.nav.z[n]!); return; }
     if (this.act) return; this.off += dt; if (this.off > 0.4 && !this.home) { const m = this.way(); this.home = m < 0 ? this.safe.clone() : new THREE.Vector3(g.nav.x[m]!, g.nav.y[m]!, g.nav.z[m]!); g.count("strayed"); }
     if (this.off > 3) { g.count("rescued"); this.back(); }
