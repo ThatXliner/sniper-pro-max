@@ -67,7 +67,7 @@ const row = <T>(s: Stat<T>, now: T, next: T) => {
 interface Card { id: string; name: string; note: string; img?: string | undefined }
 const slotOf = (at: Bench) => SLOTS.find((s) => s.slot === at);
 /** Which picture shows a part. Magazines have one for each gun. */
-export const partPicture = (id: string, rifle: string) => (rifle === "musket" && id === "laser" ? "musket_laser" : id === "ironless" ? `ironless-${rifle}` : id === "straight" ? (rifle === "mosin" ? "mosin_mag" : `mag-${rifle}`) : rifle === "mosin" ? ({ extended: "mosin_mag", quickmag: "mosin_clip" } as Record<string, string>)[id] : id === "extended" || id === "quickmag" ? `mag-${rifle}-${id}` : undefined) ?? id;
+export const partPicture = (id: string, rifle: string) => (rifle === "musket" && id === "laser" ? "musket_laser" : id === "irons" ? `irons-${rifle}` : id === "straight" ? (rifle === "mosin" ? "mosin_mag" : `mag-${rifle}`) : rifle === "mosin" ? ({ extended: "mosin_mag", quickmag: "mosin_clip" } as Record<string, string>)[id] : id === "extended" || id === "quickmag" ? `mag-${rifle}-${id}` : undefined) ?? id;
 const picture = (img: string | undefined) => (img ? `<img src="${file(`/ui/${img}.webp`)}" alt="" draggable="false"/>` : `<i class="bare"></i>`);
 /** The guns by kind, each with where it stops in `RIFLES`. */
 const SHELVES: [name: string, end: number][] = [["Heavy", 3], ["Light", 6], ["Rapid", 9], ["Single", 13]];

@@ -100,7 +100,7 @@ test("a musket's tracker and sight choice survive the network and a bad part doe
   expect(send({ under: "tracker" })).toEqual({ under: "tracker" }); expect(send({ under: "laser" })).toEqual({ under: "laser" }); expect(send({ under: "bipod", optic: "acog", mag: "extended", muzzle: "brake" })).toEqual({});
   expect(cleanHeld({ id: "awp", parts: { under: "tracker" }, paint: 0 }).parts).toEqual({});
   const up = readUp(JSON.stringify({ t: "hold", held: { id: "musket", parts: { under: "tracker" }, paint: musket.paint } }))!; expect((up as { held: { parts: object } }).held.parts).toEqual({ under: "tracker" });
-  expect(send({ optic: "noirons", under: "laser" })).toEqual({ optic: "noirons", under: "laser" }); expect(send({ optic: "ironless" })).toEqual({}); expect(cleanHeld({ id: "awp", parts: { optic: "noirons" }, paint: 0 }).parts).toEqual({});
+  expect(send({ optic: "noirons", under: "laser" })).toEqual({ optic: "noirons", under: "laser" }); expect(send({ optic: "irons" })).toEqual({}); expect(cleanHeld({ id: "awp", parts: { optic: "noirons" }, paint: 0 }).parts).toEqual({});
   const bare = readUp(JSON.stringify({ t: "hold", held: { id: "musket", parts: { optic: "noirons", under: "tracker" }, paint: musket.paint } }))!; expect((bare as { held: { parts: object } }).held.parts).toEqual({ optic: "noirons", under: "tracker" });
 });
 test("the tracker writes down the flight, ending where the ball came down", () => {

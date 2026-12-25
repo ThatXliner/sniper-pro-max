@@ -116,8 +116,8 @@ test("a frag kills close, hurts further out and stops at its edge", () => { expe
 test("every knife kills in one cut from behind", () => { for (const k of KNIVES) expect(k.back).toBeGreaterThanOrEqual(100); });
 
 test("every card on the loadout screen has its picture", () => {
-  const own = RIFLES.flatMap((r) => [r.id, ...(slotsOf(r).some((s) => s.slot === "optic") ? [`scope-${r.id}`] : []), ...(takes(r, PARTS.find((p) => p.id === "ironless")!) ? [`ironless-${r.id}`] : []), ...(r.id === "mosin" || r.action === "single" ? [] : ["", "-extended", "-quickmag"].map((k) => `mag-${r.id}${k}`))]);
-  for (const n of [...own, "mosin_mag", "mosin_clip", ...KNIVES.map((k) => k.id), "frag", "impact", "stun", "musket_laser", ...PARTS.filter((p) => p.slot !== "mag" && p.id !== "ironless").map((p) => p.id)]) expect(existsSync(`public/ui/${n}.webp`) || n).toBe(true);
+  const own = RIFLES.flatMap((r) => [r.id, ...(slotsOf(r).some((s) => s.slot === "optic") ? [`scope-${r.id}`] : []), ...(takes(r, PARTS.find((p) => p.id === "irons")!) ? [`irons-${r.id}`] : []), ...(r.id === "mosin" || r.action === "single" ? [] : ["", "-extended", "-quickmag"].map((k) => `mag-${r.id}${k}`))]);
+  for (const n of [...own, "mosin_mag", "mosin_clip", ...KNIVES.map((k) => k.id), "frag", "impact", "stun", "musket_laser", ...PARTS.filter((p) => p.slot !== "mag" && p.id !== "irons").map((p) => p.id)]) expect(existsSync(`public/ui/${n}.webp`) || n).toBe(true);
 });
 test("a difficulty that isn't one of ours falls back to normal", () => { for (const d of LEVELS) expect(saved({ difficulty: d }).difficulty).toBe(d); expect(saved({ difficulty: "nonsense" }).difficulty).toBe("normal"); });
 test("every gun has a key of its own", () => { const keys = RIFLES.map((_, i) => gunKey(i)); expect(keys.every(Boolean)).toBe(true); expect(new Set(keys).size).toBe(RIFLES.length); expect(gunOn("KeyQ")).toBe(-1); });
@@ -150,26 +150,26 @@ test("a bot never carries a Mosin with a part it refuses", () => {
   for (let i = 0; i < 4000; i++) { const h = choose({ snipers: 0, rand }); if (h.id === "mosin") expect(Object.values(h.parts).filter((id) => refused.includes(id!))).toEqual([]); }
 });
 
-const ironless = PARTS.find((p) => p.id === "ironless")!;
+const irons = PARTS.find((p) => p.id === "irons")!;
 test("Irons is a clean view: no glass, almost no zoom, quicker than the scope", () => {
-  const awp = RIFLES.find((r) => r.id === "awp")!, r = fitted(awp, { optic: "ironless" });
+  const awp = RIFLES.find((r) => r.id === "awp")!, r = fitted(awp, { optic: "irons" });
   expect(r.scope).toBe("none"); expect(picture(r)).toBe(false); expect(r.zoom).toEqual([1.1, 1.1]); expect(r.ads).toBeCloseTo(awp.ads * 0.4);
   expect(r.ads).toBeLessThan(fitted(awp, { optic: "reddot" }).ads * 1.01);
 });
 test("Irons goes only on guns that have a scope to take off", () => {
-  for (const r of RIFLES.filter((r) => slotsOf(r).some((s) => s.slot === "optic"))) expect(takes(r, ironless)).toBe(r.scope !== "none");
-  const bare = RIFLES.find((r) => r.id === "m16")!; expect(fitted(bare, { optic: "ironless" })).toEqual(bare);
+  for (const r of RIFLES.filter((r) => slotsOf(r).some((s) => s.slot === "optic"))) expect(takes(r, irons)).toBe(r.scope !== "none");
+  const bare = RIFLES.find((r) => r.id === "m16")!; expect(fitted(bare, { optic: "irons" })).toEqual(bare);
 });
 test("the Mosin goes without its scope and still refuses what it refused", () => {
-  const f: Fitted = { optic: "ironless", under: "sidedot", mag: "quickmag", muzzle: "brake" };
-  expect(partsFor(mosin, f).map((p) => p.id)).toEqual(["ironless", "brake"]);
-  expect(fitted(mosin, f)).toEqual(fitted(mosin, { optic: "ironless", muzzle: "brake" }));
+  const f: Fitted = { optic: "irons", under: "sidedot", mag: "quickmag", muzzle: "brake" };
+  expect(partsFor(mosin, f).map((p) => p.id)).toEqual(["irons", "brake"]);
+  expect(fitted(mosin, f)).toEqual(fitted(mosin, { optic: "irons", muzzle: "brake" }));
   for (const id of refused) expect(takes(mosin, PARTS.find((p) => p.id === id)!)).toBe(false);
-  expect(cleanHeld({ id: "mosin", parts: f, paint: mosin.paint }).parts).toEqual({ optic: "ironless", muzzle: "brake" });
-  expect(cleanHeld({ id: "scout", parts: { optic: "ironless" }, paint: 0 }).parts).toEqual({ optic: "ironless" });
-  expect(cleanHeld({ id: "ak47", parts: { optic: "ironless" }, paint: 0 }).parts).toEqual({});
+  expect(cleanHeld({ id: "mosin", parts: f, paint: mosin.paint }).parts).toEqual({ optic: "irons", muzzle: "brake" });
+  expect(cleanHeld({ id: "scout", parts: { optic: "irons" }, paint: 0 }).parts).toEqual({ optic: "irons" });
+  expect(cleanHeld({ id: "ak47", parts: { optic: "irons" }, paint: 0 }).parts).toEqual({});
 });
-test("a gun that has taken Irons keeps it when asked again with its fitted numbers", () => { const r = fitted(mosin, { optic: "ironless" }); expect(takes(r, ironless)).toBe(true); expect(partsFor(r, { optic: "ironless" }).map((p) => p.id)).toEqual(["ironless"]); });
+test("a gun that has taken Irons keeps it when asked again with its fitted numbers", () => { const r = fitted(mosin, { optic: "irons" }); expect(takes(r, irons)).toBe(true); expect(partsFor(r, { optic: "irons" }).map((p) => p.id)).toEqual(["irons"]); });
 test("descriptions give a weapon its character, and no number but its caliber or how it fires, because the rest go stale when it's rebalanced", () => {
   for (const w of [...RIFLES, ...SIDEARMS, ...KNIVES]) expect(w.blurb.replace(/\.\d+|\d\.\d+|\d+ (mm|gauge)|three-round burst|two barrels/gi, "")).not.toMatch(/\d|\b(two|three|four|five|six|seven|eight|nine|ten|seconds?|metres?|half|twice|double)\b/i);
 });

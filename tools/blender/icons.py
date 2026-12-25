@@ -9,7 +9,7 @@ DYE = {"awp": (.075, .085, .045), "scout": (.15, .165, .18), "barrett": (.24, .1
 RIFLES = {"intervention": "intervention", "awp": "awp", "scout": "scout", "mosin": "bolt_action_rifle_7_62", "dragunov": "dragunov", "barrett": "barrett", "ak47": "ak47", "m16": "m16", "ppsh": "ppsh", "sharps": "sharps", "musket": "musket", "potato": "potato", "bfg50": "bfg50"}
 SIDEARMS = {"pistol": "service_pistol", "r870": "r870", "coach": "coach", "deagle": "deagle", "bb": "bb", "paintball": "paintball", "firework": "firework"}
 GEAR = ["kabar", "karambit", "kukri", "machete", "bat", "hammer", "hockey_stick", "bottle", "frag", "impact", "stun", "suppressor", "brake", "reddot", "acog", "longscope", "sidedot", "sideacog", "notchside", "ghostside", "bipod", "foregrip", "laser", "mosin_mag", "mosin_clip", "musket_laser", "tracker"]
-IRONLESS = ["intervention", "awp", "barrett", "scout", "mosin", "dragunov", "sharps", "bfg50"]  # the guns that came with a scope to take off
+IRONS = ["intervention", "awp", "barrett", "scout", "mosin", "dragunov", "sharps", "bfg50"]  # the guns that came with a scope to take off
 SIDE, THREEQ = Vector((-6, -.5, .9)), Vector((-5, -3.4, 2))
 
 def scene(file, dye):
@@ -67,7 +67,7 @@ for rid, file in RIFLES.items():
     s = next((o for o in bpy.data.objects if o.name in ("scope", "bolt_action_rifle_7_62_scope")), None)
     if s: shoot(sc, cam, family(s), f"scope-{rid}", turn(THREEQ))
     # Irons: the gun with its scope off, close on where the scope sat
-    if s and rid in IRONLESS: scope = family(s); ps = [o.matrix_world @ v.co for o in scope for v in o.data.vertices]; shoot(sc, cam, [o for o in every if o not in scope], f"ironless-{rid}", turn(THREEQ), span=.55, at=sum(ps, Vector()) / len(ps) - Vector((0, 0, .05)))
+    if s and rid in IRONS: scope = family(s); ps = [o.matrix_world @ v.co for o in scope for v in o.data.vertices]; shoot(sc, cam, [o for o in every if o not in scope], f"irons-{rid}", turn(THREEQ), span=.55, at=sum(ps, Vector()) / len(ps) - Vector((0, 0, .05)))
     if rid == "musket": bess(sc, cam, every)
     m = bpy.data.objects.get("mag")
     span = m and max(m.dimensions.z * 1.45, m.dimensions.y) * 2.1
