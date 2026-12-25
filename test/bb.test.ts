@@ -64,6 +64,6 @@ test("a kill off a wall is a ricochet", () => {
   for (let x = 3; x < 12 && !hit; x += 0.1) hit = pull(new THREE.Vector3(2, 1.3, -x), [b], k).hits[0];
   expect(hit).toMatchObject({ killed: true, tags: { bounces: 1 } }); const s = new Score(); expect(s.kill({ zone: "torso", distance: 8, tags: hit!.tags, revenge: false, saved: false, weapon: bb.name }, 1).awards.map((a) => a.text)).toEqual(["Kill", "Ricochet"]);
 });
-test("a live room believes a BB in the eye, and nothing worse", () => { expect(MOST[bb.name]).toBe(bb.bead!.eye); expect(MOST[bb.name]).toBeGreaterThanOrEqual(100); for (const r of SIDEARMS) if (!r.bead) expect(MOST[r.name]).toBe(r.damage.head * (r.pellets?.count ?? 1)); });
+test("a live room believes a BB in the eye, and nothing worse", () => { expect(MOST[bb.name]).toBe(bb.bead!.eye); expect(MOST[bb.name]).toBeGreaterThanOrEqual(100); for (const r of SIDEARMS) if (!r.bead) expect(MOST[r.name]).toBe(r.damage.head * (r.pellets?.count ?? 1) * (r.both ? r.mag : 1)); });
 test("it drops 1 cm at 10 m, 15 cm at 25 m and 73 cm at 50 m", () => { const low = (m: number) => Math.tan(holdover(bb, m)) * m; expect(low(10)).toBeCloseTo(0.007, 2); expect(low(25)).toBeCloseTo(0.147, 2); expect(low(50)).toBeCloseTo(0.727, 2); });
 test("650 BBs, and the lever between each", () => { expect(bb.mag).toBe(650); expect(manual(bb)).toBe(true); });

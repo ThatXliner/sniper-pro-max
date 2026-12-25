@@ -13,7 +13,7 @@ import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from
 import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
-import { aims, DIFFICULTY, DRINK, PACKS, earnsXp, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
+import { aims, blastOf, shotOf, DIFFICULTY, DRINK, PACKS, earnsXp, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Fx } from "./fx";
@@ -87,7 +87,7 @@ export class Game {
   you = 0; them = 0; clock = 0; now = 0;
   private fx!: Fx; private mess!: Mess; private powder!: Powder; private bullets!: Bullets; private tracker = new Tracker(); private gadgets!: Gadgets; private nav!: Nav; private rigs: Rig[] = []; private shade: Shade | null = null; private shades!: Shades; private soldier: Awaited<ReturnType<typeof loadSoldier>> | null = null;
   private slot: 0 | 1 | 2 = 0; private ammo: [number, number, number] = [0, 0, 1]; /** what to go back to after a quick cut */ private back: 0 | 1 | null = null; /** what the knife key goes back to */ private lastGun: 0 | 1 = 0; private cuts = 0; private cookKey: "nade" | "smoke" = "nade"; private deaf = 0; private act: GunAct = { kind: "idle" }; private cool = 0; private pendingBolt = 0; /** the insides of a musket, for each slot that might hold one */ private locks = [0, 1, 2].map(() => new Flintlock());
-  private ads = 0; private adsHeld = false; private fullAt = -9; /** by slot: which end of its zoom each gun was left on */ private zooms = [0, 0, 0]; /** by slot: the side sight is the one you want */ private sides = [false, false, false]; /** 0 with the main sight in line, 1 with the side one */ private cant = 0; private holdBreath = 0; private recoil = new Recoil(); /** 1 at the top of the drop into a match, 0 once you're down */ private drop = 0; private shake = 0; private fovKick = 0; private trigger = 0; /** shots left in the burst under way */ private burst = 0;
+  private ads = 0; private adsHeld = false; private fullAt = -9; /** by slot: which end of its zoom each gun was left on */ private zooms = [0, 0, 0]; /** by slot: the side sight is the one you want */ private sides = [false, false, false]; /** by slot: both barrels at once, on the guns that have two */ private volleys = [false, false, false]; /** 0 with the main sight in line, 1 with the side one */ private cant = 0; private holdBreath = 0; private recoil = new Recoil(); /** 1 at the top of the drop into a match, 0 once you're down */ private drop = 0; private shake = 0; private fovKick = 0; private trigger = 0; /** shots left in the burst under way */ private burst = 0;
   /** When the last kill's ding or kill sound plays, on `performance.now()`'s clock. A level-up waits for it. */ felt = 0; private steps = 0; private guided = false; private thawed = ""; private slow = 0; private wait = new Respawn(); private killer: Actor | null = null; private nemesis: Actor | null = null; private look = { x: 0, y: 0 }; private menuT = 0; private marks = new Map<Bot, number>(); private markTick = 0; private glints = new Map<Bot, number>(); private fallRoll = 0; private hookLoop = 0; private frames: number[] = [];
 
   constructor(canvas: HTMLCanvasElement, public settings: Settings) {
@@ -180,10 +180,12 @@ export class Game {
   /** Puts what a body carries into its hands, once the model is here. */
   private async arm(b: Bot) { const h = b.held, m = await heldModel(h); if (b.held === h && this.squad.bots.includes(b)) { b.rig.take(m); this.reel.tape.arm(b.rig, h); } }
   /** Anyone else's shot, as you see and hear it. */
+  /** The barrels of a gun fired together land a hair apart and one lower, so it sounds like more than a louder shot. */
+  private stack(r: Rifle, o: { at?: THREE.Vector3; muffle?: number }) { for (let i = 1; i < (r.sound.stack ?? 1); i++) this.audio.play(r.sound.shot, { ...o, rate: r.sound.pitch * (1 - 0.1 * i), gain: 1.2, delay: 0.012 * i, vary: 0.03 }); }
   private report(b: Bot, dir: THREE.Vector3, r: Rifle, quiet: boolean) {
     const d = b.pos.distanceTo(this.player.pos), fast = rapid(r); if (r.throws) this.whoosh(r.throws.what, b, b.rig.muzzle, dir); else if (!r.bead) this.fx.muzzle(b.rig.muzzle, dir, quiet ? 0.15 : fast ? 0.5 : 0.9); if (r.flint) this.powder.puff(b.rig.muzzle, dir); if (r.blow && !quiet && d < 60) this.fx.billow(b.rig.muzzle, dir, r.blow.dust);
     // bots fire far more than people do, so they sit further back in the mix
-    this.audio.play(r.bead || r.throws ? r.sound.shot : quiet ? "shot_quiet" : d > 60 ? "far" : r.sound.shot, { at: b.rig.muzzle, gain: (quiet ? 0.7 : 1.5) * (b.real ? 1 : fast ? 0.4 : 0.6), rate: r.sound.pitch, muffle: Math.min(0.5, d / 130), vary: 0.03, ...(fast ? { over: `gun${b.id}` } : {}) }); if (b.team === 1 && !quiet) this.marks.set(b, this.now);
+    this.audio.play(r.bead || r.throws ? r.sound.shot : quiet ? "shot_quiet" : d > 60 ? "far" : r.sound.shot, { at: b.rig.muzzle, gain: (quiet ? 0.7 : 1.5) * (b.real ? 1 : fast ? 0.4 : 0.6), rate: r.sound.pitch, muffle: Math.min(0.5, d / 130), vary: 0.03, ...(fast ? { over: `gun${b.id}` } : {}) }); if (!quiet && !r.bead && !r.throws && d <= 60) this.stack(r, { at: b.rig.muzzle, muffle: Math.min(0.5, d / 130) }); if (b.team === 1 && !quiet) this.marks.set(b, this.now);
   }
 
   /** All the points you've ever banked, for the number beside your name. Cosmetic */ xp: () => number = () => 0;
@@ -228,7 +230,7 @@ export class Game {
     this.player.legs = s.legs; if (this.squad instanceof Squad) this.squad.legs = s.legs; this.player.onEvent = (ev, p) => this.onMove(ev, p);
     this.spawn(true); this.setPhase("playing"); this.audio.playMusic(`music_${w.def.id}`); this.audio.playBed(`amb_${w.def.id}`); this.audio.ambience(w.def.ambience ?? []); this.audio.setSpace(w.def.reverb, (o, d, far) => w.collision.cast(o, d, far));
     const who = characterOf(s.tool), k = (a: Action) => `<kbd>${this.key(a)}</kbd>`;
-    this.hud.tip(this.sandbox ? TIPS : [...(this.primary.side ? [`${k("sight")} swaps between your main and backup sight, even while aiming`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} dives. Press it near the top of a jump to go higher`, ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.stamina ? [`Double-tap ${k("sprint")} to run flat out`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("loadout")} picks another gun for your next spawn`, this.loadout.nade === "drink" ? `${k("nade")} drinks your energy drink, ${k("smoke")} throws smoke` : `${k("nade")} ${PACKS[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut, or hold it to keep the knife out`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
+    this.hud.tip(this.sandbox ? TIPS : [...(this.primary.side ? [`${k("sight")} swaps between your main and backup sight, even while aiming`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} dives. Press it near the top of a jump to go higher`, ...(blastOf(this.primary) ? [`${k("barrels")} fires both barrels of the ${this.primary.name} at once. It kicks like a mule and leaves you reloading`] : []), ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.stamina ? [`Double-tap ${k("sprint")} to run flat out`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("loadout")} picks another gun for your next spawn`, this.loadout.nade === "drink" ? `${k("nade")} drinks your energy drink, ${k("smoke")} throws smoke` : `${k("nade")} ${PACKS[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut, or hold it to keep the knife out`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
   }
   /** What a live game does to this screen. */
   private stage(hooks: SquadHooks, rig: Stage["rig"], free: Stage["free"]): Stage {
@@ -300,7 +302,7 @@ export class Game {
   /** Hands you what you've picked, loaded, with nothing left over from what you were doing. */
   private dress() {
     const had = this.outfit.guns.map((c) => c.gun.id), zooms = this.zooms; this.outfit = outfit(this.settings); this.zooms = [...this.outfit.guns.map((c) => zooms[had.indexOf(c.gun.id)] ?? 0), 0]; this.gadgets.become(this.outfit.tool); this.gadgets.rest(); this.slot = this.lastGun = 0; this.hold(); { const c = this.outfit.guns[1]; void this.vm.ready(c.gun, c.paint, c.parts); }
-    this.ads = 0; this.adsHeld = false; this.recoil.reset(); this.fill(); this.locks = this.locks.map(() => new Flintlock()); this.back = null; this.sides = [false, false, false]; this.cant = 0; this.act = { kind: "draw", t: 0 }; this.cool = 0; this.pendingBolt = 0; this.burst = 0; this.trigger = 0;
+    this.ads = 0; this.adsHeld = false; this.recoil.reset(); this.fill(); this.locks = this.locks.map(() => new Flintlock()); this.back = null; this.sides = [false, false, false]; this.volleys = [false, false, false]; this.cant = 0; this.act = { kind: "draw", t: 0 }; this.cool = 0; this.pendingBolt = 0; this.burst = 0; this.trigger = 0;
   }
   /** Changes you on the spot, still moving, without a life in between. */
   private refit() { if (!this.self.alive || !this.next.changed) return; this.player.releaseHook(false); this.dress(); this.audio.play("draw"); }
@@ -489,11 +491,11 @@ export class Game {
     const lift = new THREE.Vector3().crossVectors(new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion), d); return d.addScaledVector(lift, zeroLift(r)).normalize();
   }
   private fire() {
-    const r = this.rifle, p = this.player, o = p.eyePos(), scoped = this.ads > 0.62, fast = r.auto, d = this.leaves(scoped ? this.recoil.heat + (r.flint?.wander ?? 0) : this.spread(), r);
+    const base = this.rifle, { gun: r, spent } = shotOf(base, this.volleys[this.slot]!, this.ammo[this.slot]!), p = this.player, o = p.eyePos(), scoped = this.ads > 0.62, fast = r.auto, d = this.leaves(scoped ? this.recoil.heat + (r.flint?.wander ?? 0) : this.spread(), r);
     const tags: ShotTags = { ...noTags(), scoped: scoped || r.scope === "none" || !!fast, sinceScoped: r.scope === "none" || fast ? 9 : this.now - this.fullAt, airborne: p.airborne, sliding: p.move.at === "slide" };
     const tube = scoped && picture(r), mz = tube ? o.clone().addScaledVector(d, 0.9).add(new THREE.Vector3(0, -0.09, 0)) : this.vm.muzzle.clone();
     if (!this.kept) { this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, drop: r.drop, power: r.power, from: this.self, gun: r, /* a near miss counts for a shot you lined up, not for a spray that climbed past an ear or a stray pellet */ slack: r.throws ? r.throws.girth : fast || r.pellets || r.bead ? 0 : forgiven(this.settings.mode, levelOf(this.settings)), tags, color: 0xffffff, light: !!fast || !!r.pellets, ...(r.throws ? { thrown: this.toss(this.self, r) } : r.tracker ? { trace: this.tracker.follow(mz, d) } : {}) }); this.reel.tape.note("shot", mz, d, r.velocity, r.drop, !r.pellets && !r.throws && !r.bead); this.live?.shot(o, d, r); /* a firework isn't meant to hit anybody, so it can't miss */ if (r.throws?.what !== "firework") this.score.shot(r.name); if (this.score.shots < 2) this.hud.tip([]); /* the tips cover the fight */ }
-    const kick = r.kick * (this.braced(r) ? 0.35 : 1), /* how much a big round throws you about is up to the shake setting */ much = Math.min(1, this.settings.shake), up = lift(r, much), move = this.recoil.shot(r, kick, scoped, much); if (!this.endless(r)) this.ammo[this.slot]--;
+    const kick = r.kick * (this.braced(r) ? 0.35 : 1), /* how much a big round throws you about is up to the shake setting */ much = Math.min(1, this.settings.shake), up = lift(r, much), move = this.recoil.shot(r, kick, scoped, much); if (!this.endless(base)) this.ammo[this.slot]! -= spent;
     // carry the part of a frame that was left over, or the rate would depend on the frame rate
     this.cool = r.cycle + (fast ? THREE.MathUtils.clamp(this.cool, -0.017, 0) : 0);
     if (fast) {
@@ -502,7 +504,7 @@ export class Game {
       const deg = Math.PI / 180; p.pitch = Math.min(1.54, p.pitch + move.up * deg); p.yaw -= move.right * deg;
       this.vm.kick(kick * 0.6, this.ads); this.shake += 0.16 * kick; this.fovKick = Math.max(this.fovKick, kick); screen.flash = Math.max(screen.flash, r.suppressed ? 0.02 : 0.08);
     } else { this.vm.kick(kick * (r.handgun ? 0.55 : 1), this.ads); this.shake += 0.32 * kick * up; this.fovKick = 1.9 * kick * up; screen.flash = r.bead || r.throws ? 0 : r.suppressed ? 0.08 : 0.5; }
-    if (r.throws) this.whoosh(r.throws.what, this.self, mz, d); else if (!r.bead) this.fx.muzzle(mz, d, (tube ? 0.16 : r.handgun ? 0.44 + r.kick * 0.4 : fast ? 0.45 : 0.75 + r.kick * 0.35) * (r.suppressed ? 0.18 : 1)); if (r.suppressed && !r.bead && !r.throws) this.audio.play("shot_quiet", { rate: r.sound.pitch * (1.12 - r.sound.low * 0.12), vary: 0.03, ...(fast ? { over: "you" } : {}) }); else this.audio.play(r.sound.shot, { rate: r.sound.pitch, vary: 0.018, ...(fast ? { over: "you" } : {}) });
+    if (r.throws) this.whoosh(r.throws.what, this.self, mz, d); else if (!r.bead) this.fx.muzzle(mz, d, (tube ? 0.16 : r.handgun ? 0.44 + r.kick * 0.4 : fast ? 0.45 : 0.75 + r.kick * 0.35) * (r.suppressed ? 0.18 : 1)); if (r.suppressed && !r.bead && !r.throws) this.audio.play("shot_quiet", { rate: r.sound.pitch * (1.12 - r.sound.low * 0.12), vary: 0.03, ...(fast ? { over: "you" } : {}) }); else { this.audio.play(r.sound.shot, { rate: r.sound.pitch, vary: 0.018, ...(fast ? { over: "you" } : {}) }); this.stack(r, {}); }
     if (r.blow && !r.suppressed) this.fx.billow(mz, d, r.blow.dust);
     if (manual(r)) { if (this.ammo[this.slot]! > 0) this.pendingBolt = 0.1; } else if (r.action !== "single" && r.action !== "break") { this.act = { kind: "bolt", t: 0 }; if (!r.throws) this.eject(); }
     if (r.flint) this.smoulder(mz, d);
@@ -679,6 +681,7 @@ export class Game {
   /** Raises and lowers the gun, sets the zoom and turns your head. */
   private aim(dt: number, live: boolean, r: Rifle) {
     const { input: i, player: p, settings: s } = this, gun = this.gun;
+    if (i.take("barrels") && live && blastOf(gun)) { const on = (this.volleys[this.slot] = !this.volleys[this.slot]); this.audio.play("scope_in", { rate: on ? 0.8 : 1.1 }); }
     if (i.take("sight") && live && gun.side) { const on = (this.sides[this.slot] = !this.sides[this.slot]); this.audio.play("scope_in", { rate: on ? 1.25 : 1.1 }); }
     // bringing a sight across takes about as long as raising it, so a light one is no way round a heavy one
     const to = this.sides[this.slot] && gun.side ? 1 : 0, was2 = this.cant, step = dt / Math.max(0.14, 0.8 * sighted(gun, !!to).ads); this.cant += THREE.MathUtils.clamp(to - this.cant, -step, step); if (was2 > 0.5 !== this.cant > 0.5) this.fullAt = this.now;
@@ -747,7 +750,7 @@ export class Game {
   /** How far along a reload is. A musket's says which step it's on, since that's what a pull of the trigger depends on. */
   private loading(r: Rifle) { const a = this.act; return a.kind === "reload" ? { reloading: a.t, seated: a.t >= loads(r).seat || r.action === "lever", step: r.flint ? stepAt(a.t).say : "" } : { reloading: -1, seated: false, step: "" }; }
   /** What the sight key would do now, for the corner of the screen. */
-  private get swap() { return this.gun.side ? `<kbd>${this.key("sight")}</kbd> ${this.sides[this.slot] ? "Main" : "Backup"} sight` : ""; }
+  private get swap() { return blastOf(this.gun) ? `<kbd>${this.key("barrels")}</kbd> ${this.volleys[this.slot] ? "Both barrels" : "One barrel"}` : this.gun.side ? `<kbd>${this.key("sight")}</kbd> ${this.sides[this.slot] ? "Main" : "Backup"} sight` : ""; }
 
   private camera(dt: number, e: number, r: Rifle) {
     const p = this.player, s = this.settings, t = shared.uTime.value;

@@ -1,7 +1,7 @@
 // Prints every gun's kill math side by side, then checks the two rules the roster is tuned to:
 // every gun feels distinct, and the game stays fast (light on its feet, quick to scope and reload) apart from a few heavy guns.
 // bun run balance
-import { GUNS, gap, harm, type Rifle } from "../src/game/config";
+import { GUNS, blastOf, gap, harm, type Rifle } from "../src/game/config";
 
 /** The guns allowed to be slow. Everything else has to stay inside the limits below. */
 const HEAVY = new Set(["barrett", "bfg50"]);
@@ -10,6 +10,8 @@ const SLUGGISH = { move: 0.93, ads: 0.28, reload: 3 };
 const TWINS = 0.35;
 /** A gun needs to be among this many best on at least one axis, or nothing makes you pick it. */
 const TOP = 3;
+/** Arm's length, in metres. */
+const POINT = 4;
 const HP = 100, RANGES = [10, 40, 90], ZONES = ["head", "torso", "limb"] as const;
 const silly = (r: Rifle) => !!(r.throws || r.bead || r.flint);
 const hits = (r: Rifle, zone: (typeof ZONES)[number], m: number) => { const d = harm(r, zone, m); return d <= 0 ? Infinity : Math.ceil(HP / d - 1e-9); };
@@ -19,6 +21,8 @@ const ttk = (r: Rifle, zone: (typeof ZONES)[number], m: number) => { const n = h
 /** Each axis reads so that bigger is better for whoever holds the gun. */
 const AXES: Record<string, (r: Rifle) => number> = {
   close: (r) => -ttk(r, "torso", 10),
+  /** the most one pull can do to somebody at arm's length, counting the way a gun fires every barrel at once. Past the 100 it takes, this is what makes a gun scary rather than quicker */
+  point: (r) => Math.max(harm(r, "torso", POINT), harm(blastOf(r) ?? r, "torso", POINT)),
   mid: (r) => -ttk(r, "torso", 40),
   far: (r) => -ttk(r, "torso", 90),
   forgive: (r) => -hits(r, "limb", 40),
