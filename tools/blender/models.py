@@ -5,7 +5,7 @@ import bpy, bmesh, json, math, os, subprocess, sys
 from mathutils import Vector, Matrix, Quaternion, geometry, kdtree
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "public", "models")
-MATS = {"paint": (.25, .27, .24), "black": (.02, .02, .022), "steel": (.18, .18, .19), "nickel": (.55, .56, .58), "wood": (.3, .13, .06), "rubber": (.012, .012, .012), "glass": (.02, .03, .05), "lens": (.1, .2, .25), "accent": (.8, .3, .05), "brass": (.6, .4, .1), "hull": (.5, .03, .02), "blued": (.03, .035, .05), "leather": (.2, .07, .025), "copper": (.6, .2, .07), "paper": (.7, .62, .45), "tape": (.36, .37, .39), "screen": (.1, .75, 1), "primer": (.16, .05, .32), "spud": (.42, .27, .12), "striped": (.85, .82, .74), "bottle": (.02, .2, .06), "smoky": (.05, .055, .065), "ball_a": (.9, .06, .25), "ball_b": (.95, .5, .03), "ball_c": (.04, .45, .9),
+MATS = {"paint": (.25, .27, .24), "black": (.02, .02, .022), "steel": (.18, .18, .19), "nickel": (.55, .56, .58), "wood": (.3, .13, .06), "rubber": (.012, .012, .012), "glass": (.02, .03, .05), "lens": (.1, .2, .25), "accent": (.8, .3, .05), "brass": (.6, .4, .1), "hull": (.5, .03, .02), "blued": (.03, .035, .05), "leather": (.2, .07, .025), "copper": (.6, .2, .07), "paper": (.7, .62, .45), "tape": (.94, .68, .16), "screen": (.1, .75, 1), "primer": (.16, .05, .32), "spud": (.42, .27, .12), "striped": (.85, .82, .74), "bottle": (.02, .2, .06), "smoky": (.05, .055, .065), "ball_a": (.9, .06, .25), "ball_b": (.95, .5, .03), "ball_c": (.04, .45, .9),
         "cloth": (.2, .2, .2), "vest": (.08, .08, .08), "visor": (1, .1, .2), "glove": (.05, .05, .05), "hide": (.09, .085, .08), "sleeve": (.12, .13, .1), "skin": (.4, .25, .18), "boot": (.04, .03, .03), "helmet": (.1, .1, .1)}
 
 def reset():
@@ -1071,19 +1071,44 @@ def parts():
     join(b, "bipod")
     join([box((0, 0, -.005), (.026, .062, .01), "black", .002), plate([(-.02, -.008), (.02, -.008), (.0165, -.03), (.02, -.05), (.0165, -.085), (.012, -.095), (-.012, -.095), (-.0165, -.085), (-.02, -.05), (-.0165, -.03)], -.0145, .0145, "black", .006)] + [box((0, 0, -.028 - i * .013), (.0305, .034, .003), "rubber", .001) for i in range(5)], "foregrip")
     join([box((0, 0, -.004), (.024, .05, .008), "steel", .0015), box((0, 0, -.019), (.032, .07, .024), "black", .004), rod((-.007, .03, -.019), (-.007, .0375, -.019), .0062, .0062, "steel", 18), rod((.0085, .03, -.019), (.0085, .037, -.019), .0045, .0045, "accent", 14)], "laser"); empty("laser_eye", (-.007, .038, -.019))
-    # Brown Bess: nothing was made to fit a musket, so these are taped on. Origin is the belly of the forestock at y .46 on the musket (.0205 below the bore line).
-    # The stock there is about .03 wide and .035 tall with its middle .018 above the origin; each band is an oval round the stock and the part together, a little crooked.
-    def tape(y, w, cz, rz, tilt, rx=.0172, cx=0):
-        o = lathe([(0, 1), (0, 1 + .0009 / rx), (w, 1 + .0009 / rx), (w, 1)], y, 0, 0, "tape", 32); o.data.transform(Matrix.Translation((cx, 0, cz)) @ Matrix.Diagonal((rx, 1, rz, 1)))
-        o.data.transform(Matrix.Translation((cx, y + w / 2, cz)) @ Matrix.Rotation(math.radians(tilt), 4, "X") @ Matrix.Translation((-cx, -(y + w / 2), -cz))); return o
-    def bands(bottom): cz, rz = (.036 + bottom) / 2, (.036 - bottom) / 2 + .0008; return [tape(-.027, .01, cz, rz, 6), tape(.015, .0105, cz, rz, -5), tape(-.006, .008, cz, rz, 14)]
-    join([box((0, 0, -.003), (.024, .05, .008), "steel", .0015), box((0, 0, -.0165), (.03, .07, .022), "black", .004), rod((-.007, .035, -.0165), (-.007, .0405, -.0165), .0062, .0062, "steel", 18), rod((.008, .035, -.0165), (.008, .0395, -.0165), .0045, .0045, "accent", 14)] + bands(-.0275), "musket_laser"); empty("musket_laser_eye", (-.007, .041, -.0165))
-    # the tracker is a phone: a slab with rounded corners and a lit screen, laid on the upper right shoulder of the forestock facing up and back at you, a little crooked, with tape round it and the stock
+    # Brown Bess: nothing was made to fit a musket, so these are stuck on with sticky tape. Origin is the belly of the forestock at y .46 on the musket (.0205 below the bore line).
+    # The stock there is an oval about .03 wide and .035 tall, its middle .0183 above the origin. Each strip follows that oval and the part's own outline, a little crooked, and the end of it comes unstuck.
+    SA, SB, SC = .0149, .0177, .0183
+    def oval(a0, a1, off, n=18): return [((SA + off) * math.cos(math.radians(a0 + (a1 - a0) * k / n)), SC + (SB + off) * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
+    def strip(path, y0, y1, w, flap=0, name="p"):
+        """a thin flat ribbon along a loop of (x, z) points that drifts from y0 to y1 as it goes round; the last stretch peels away from the surface"""
+        pts = [path[0]]
+        for a, b in zip(path, path[1:]):
+            d = math.dist(a, b)
+            for k in range(1, max(1, int(d / .0016)) + 1): pts.append((a[0] + (b[0] - a[0]) * k / max(1, int(d / .0016)), a[1] + (b[1] - a[1]) * k / max(1, int(d / .0016))))
+        mid = (sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts)); bm = bmesh.new(); rows = []; n = len(pts); tail = max(1, int(flap / .0016))
+        for i, (x, z) in enumerate(pts):
+            lift = flap * ((i - (n - tail)) / tail) ** 1.6 * .45 if flap and i >= n - tail else 0; r = Vector((x - mid[0], z - mid[1])).normalized(); y = y0 + (y1 - y0) * i / (n - 1) + (lift * 1.2)
+            c = Vector((x + r.x * lift, y, z + r.y * lift)); rows.append((bm.verts.new(c - Vector((0, w / 2, 0))), bm.verts.new(c + Vector((0, w / 2, 0)))))
+        for (a, b), (c, d) in zip(rows, rows[1:]): bm.faces.new((a, b, d, c))
+        return mk(name, bm, "tape", 0, 1, False)
+    # under the forestock: round the oval, down the sides of the laser and across its bottom
+    def laser_loop(off): w = .0158 + off; return oval(233.8, -53.8, off) + [(.0125 + off, .0013 + off), (w, -.0045), (w, -.0278 - off), (-w, -.0278 - off), (-w, -.0045), (-.0125 - off, .0013 + off)]
+    taped = [strip(laser_loop(.0007), -.032, -.02, .011, .016), strip(laser_loop(.0014), .024, .01, .0105), strip(laser_loop(.0021), -.012, .004, .0075, .012)]
+    join([box((0, 0, -.003), (.024, .05, .008), "steel", .0015), box((0, 0, -.0165), (.03, .07, .022), "black", .004), rod((-.007, .035, -.0165), (-.007, .0405, -.0165), .0062, .0062, "steel", 18), rod((.008, .035, -.0165), (.008, .0395, -.0165), .0045, .0045, "accent", 14)] + taped, "musket_laser"); empty("musket_laser_eye", (-.007, .041, -.0165))
+    # the tracker is a phone standing on its end, screen to the back, in a clamp block on a pad against the right of the forestock. Its screen glows and shows a little arc
     def rounded(l, h, r): return arc((l / 2 - r, h / 2 - r), r, 0, 90, 5) + arc((-l / 2 + r, h / 2 - r), r, 90, 180, 5) + arc((-l / 2 + r, -h / 2 + r), r, 180, 270, 5) + arc((l / 2 - r, -h / 2 + r), r, 270, 360, 5)
-    ph = [plate(rounded(.075, .036, .006), 0, .0065, "black", .0012), plate(rounded(.069, .0305, .004), .0064, .0071, "screen", .0002)]
-    ph += [rod((.0071, -.026 + .052 * k / 7, -.007 + .02 * math.sin(math.pi * (k / 7) ** .85)), (.0071, -.026 + .052 * (k + 1) / 7, -.007 + .02 * math.sin(math.pi * ((k + 1) / 7) ** .85)), .0007, .0007, "accent", 6, 0) for k in range(7)] + [rod((.0071, .0265, -.0075), (.0078, .0265, -.0075), .0018, .0018, "accent", 10, 0), rod((.0071, -.0335, .0125), (.0074, -.0335, .0125), .0016, .0016, "black", 10, 0)]
-    for o in ph: o.data.transform(Matrix.Translation((.0155, 0, .0308)) @ Matrix.Rotation(math.radians(-40.1), 4, "Y") @ Matrix.Rotation(math.radians(8), 4, "X"))
-    join(ph + [tape(-.026, .01, .0247, .0258, 7, .0228, .006), tape(.02, .0105, .0247, .0258, -6, .0228, .006), tape(-.004, .008, .0247, .0258, 15, .0228, .006)], "tracker")
+    PY, PX, PZ = -.02, .056, .015
+    face = lambda poly, t0, t1, mat, bev: (lambda o: (o.data.transform(Matrix.Rotation(math.radians(90), 4, "Z")), o)[1])(plate(poly, t0, t1, mat, bev))
+    ph = [face(rounded(.052, .1, .007), -.004, .004, "black", .0012), face(rounded(.046, .091, .005), -.0049, -.0039, "screen", .0002)]
+    ph += [rod((-.018 + .036 * k / 7, -.0052, -.022 + .034 * math.sin(math.pi * (k / 7) ** .85)), (-.018 + .036 * (k + 1) / 7, -.0052, -.022 + .034 * math.sin(math.pi * ((k + 1) / 7) ** .85)), .0009, .0009, "accent", 6, 0) for k in range(7)]
+    ph += [rod((.018, -.0052, -.022), (.018, -.0058, -.022), .0026, .0026, "accent", 10, 0), rod((0, -.0045, .042), (0, -.0049, .042), .0028, .0028, "black", 10, 0), box((0, -.0045, .0455), (.014, .0008, .0022), "black", .0003)]
+    for o in ph: o.data.transform(Matrix.Translation((PX, PY, PZ)) @ Matrix.Translation((-.03, 0, .03)) @ Matrix.Rotation(math.radians(5), 4, "Y") @ Matrix.Translation((.03, 0, -.03)))
+    clamp = [box((.0172, PY, .0175), (.004, .05, .025), "black", .0008), box((.034, PY, .0315), (.036, .03, .027), "black", .0025)] + [rod((.026 + .016 * k, PY - .0151, .0315), (.026 + .016 * k, PY - .0166, .0315), .0036, .0036, "steel", 12, 0) for k in range(2)]
+    def pad_loop(off): return oval(41, 311.5, off) + [(.0192 + off, .005 - off), (.0192 + off, .03 + off)]
+    def block_loop(off):
+        y0, y1, z0, z1 = PY - .015 - off, PY + .015 + off, .018 - off, .045 + off; return [(y0, z0), (y1, z0), (y1, z1), (y0, z1), (y0, z0 + .004)]
+    bpts = block_loop(.0007); bm = bmesh.new(); rows = []
+    for (y, z) in [q for a, b in zip(bpts, bpts[1:]) for q in [(a[0] + (b[0] - a[0]) * k / 8, a[1] + (b[1] - a[1]) * k / 8) for k in range(8)]]:
+        x = .0345 + (y - PY) * .15; rows.append((bm.verts.new((x - .0055, y, z)), bm.verts.new((x + .0055, y, z))))
+    for (a, b), (c, d) in zip(rows, rows[1:]): bm.faces.new((a, b, d, c))
+    bpath = mk("p", bm, "tape", 0, 1, False); bpath.data.transform(Matrix.Translation((.004, 0, 0)))
+    join(ph + clamp + [bpath, strip(pad_loop(.0007), -.045, -.034, .0105, .016), strip(pad_loop(.0014), -.004, -.016, .0095)], "tracker")
     join([lathe([(-.05, 0), (-.05, 1), (.05, 1), (.05, 0)], 0, 0, 0, "wood", 32)], "stock_stub"); o = bpy.data.objects["stock_stub"]; o.data.transform(Matrix.Translation((0, 0, .0183)) @ Matrix.Diagonal((.0149, 1, .0177, 1)))
     # the Mosin loads from the top, so it gets a box to hang underneath and a five-round clip
     mag(0, 0, .02, .072, .085, .012, "mosin_mag"); round_ = lambda y: [rod((0, y, 0), (0, y, .04), .0062, .0058, "brass", 16), rod((0, y, .04), (0, y, .047), .0058, .0042, "brass", 16), rod((0, y, .047), (0, y, .0555), .0042, .0042, "brass", 16), rod((0, y, .0555), (0, y, .074), .004, .0008, "steel", 16)]

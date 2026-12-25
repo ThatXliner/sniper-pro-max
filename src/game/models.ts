@@ -36,7 +36,7 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number,
     case "ball_c": return std(0x23b7ff, 0.3);
     case "accent": return std(0xe0662a, 0.5);
     case "screen": { const m = std(0x0b2a3a, 0.2); m.emissive.set(0x35d6ff); m.emissiveIntensity = 1.4; return m; }
-    case "tape": return std(0x8b8e92, 0.62);
+    case "tape": { const m = std(0xf0b52e, 0.16); m.transparent = true; m.opacity = 0.74; m.depthWrite = false; m.side = THREE.DoubleSide; return m; }
     case "lens": { const m = std(0x9fd8e6, 0.05); m.transparent = true; m.opacity = 0.1; m.depthWrite = false; return m; }
     case "cloth": return std(paint, 0.95, 0, weave(5, 0.7));
     case "sleeve": return std(0x4d5548, 0.95, 0, weave(9, 0.75));
