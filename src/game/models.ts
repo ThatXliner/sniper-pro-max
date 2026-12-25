@@ -165,7 +165,8 @@ export async function fit(g: GunModel, model: string, parts: Fitted) {
   const gun = RIFLES.find((r) => r.model === model), chosen = m ? (gun ? partsFor(gun, parts) : partsOf(parts)) : [], has = (id: string) => chosen.some((p) => p.id === id);
   const bare = !chosen.some((p) => p.slot === "optic"), post = g.root.getObjectByName("front"); if (g.scope) g.scope.visible = bare; if (post) post.visible = bare; if (!m) return;
   for (const p of chosen) {
-    if (p.slot === "optic") { const [y, z] = m.rail, at = z - (p.id === "longscope" ? 0.07 : 0); put(p.id, 0, y, at); if (p.id === "reddot") put("reddot_glass", 0, y, at); g.at.sight.copy(gear.mark(`${p.id}_sight`)).add(new THREE.Vector3(0, y, at + (p.id === "reddot" ? 0.09 : 0))); }
+    if (p.id === "ironless") g.at.sight.y = m.rail[0] + 0.016;
+    else if (p.slot === "optic") { const [y, z] = m.rail, at = z - (p.id === "longscope" ? 0.07 : 0); put(p.id, 0, y, at); if (p.id === "reddot") put("reddot_glass", 0, y, at); g.at.sight.copy(gear.mark(`${p.id}_sight`)).add(new THREE.Vector3(0, y, at + (p.id === "reddot" ? 0.09 : 0))); }
     if (p.alt === "side") { const at = new THREE.Vector3(0, m.rail[0], m.rail[1] - AHEAD), on = (n: string) => (put(n, at.x, at.y, at.z).rotation.z = -LEAN); on(p.id); if (p.id === "sidedot") on("sidedot_glass"); g.lean = LEAN; g.side = gear.mark(`${p.id}_sight`).applyAxisAngle(new THREE.Vector3(0, 0, 1), -LEAN).add(at); if (p.id === "sidedot") g.side.z += 0.09; }
     if (p.alt === "up") { put(p.id, 0, m.rail[0], m.rail[1]); g.side = gear.mark(`${p.id}_sight`).add(new THREE.Vector3(0, m.rail[0], m.rail[1])); }
     if (p.slot === "muzzle") { const back = p.id === "suppressor" ? 0.012 : 0.03; put(p.id, base.muzzle.x, base.muzzle.y, base.muzzle.z + back, m.bore); g.at.muzzle.z += back - (p.id === "suppressor" ? 0.2 : 0.078) * (m.bore ?? 1); }

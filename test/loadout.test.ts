@@ -50,7 +50,7 @@ test("a gun that was listed twice keeps the kit in use, or else the one with mor
 });
 
 test("no mix of parts costs a rifle any of its damage or breaks its numbers", () => {
-  expect(kits.length).toBe(4 * 3 * 11 * 3);
+  expect(kits.length).toBe(5 * 3 * 11 * 3);
   for (const r of RIFLES) for (const f of kits) { const q = fitted(r, f); expect(q.damage).toEqual(r.damage); if (r.action === "single") expect(q.mag).toBe(1); else expect(q.mag).toBeGreaterThanOrEqual(3); expect(Number.isInteger(q.mag)).toBe(true); for (const n of [q.ads, q.reload, q.move, q.velocity, q.kick, ...q.zoom]) expect(n).toBeGreaterThan(0); }
 });
 test("fitting parts leaves the stock rifle alone", () => { const r = RIFLES[0]!, before = JSON.stringify(r); fitted(r, { optic: "reddot", muzzle: "suppressor", under: "bipod", mag: "extended" }); expect(JSON.stringify(r)).toBe(before); });
@@ -145,3 +145,24 @@ test("a bot never carries a Mosin with a part it refuses", () => {
   let seed = 1; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 4000; i++) { const h = choose({ snipers: 0, rand }); if (h.id === "mosin") expect(Object.values(h.parts).filter((id) => refused.includes(id!))).toEqual([]); }
 });
+
+const ironless = PARTS.find((p) => p.id === "ironless")!;
+test("Ironless is a clean view: no glass, almost no zoom, quicker than the scope", () => {
+  const awp = RIFLES.find((r) => r.id === "awp")!, r = fitted(awp, { optic: "ironless" });
+  expect(r.scope).toBe("none"); expect(picture(r)).toBe(false); expect(r.zoom).toEqual([1.1, 1.1]); expect(r.ads).toBeCloseTo(awp.ads * 0.4);
+  expect(r.ads).toBeLessThan(fitted(awp, { optic: "reddot" }).ads * 1.01);
+});
+test("Ironless goes only on guns that have a scope to take off", () => {
+  for (const r of RIFLES.filter((r) => slotsOf(r).some((s) => s.slot === "optic"))) expect(takes(r, ironless)).toBe(r.scope !== "none");
+  const bare = RIFLES.find((r) => r.id === "m16")!; expect(fitted(bare, { optic: "ironless" })).toEqual(bare);
+});
+test("the Mosin goes without its scope and still refuses what it refused", () => {
+  const f: Fitted = { optic: "ironless", under: "sidedot", mag: "quickmag", muzzle: "brake" };
+  expect(partsFor(mosin, f).map((p) => p.id)).toEqual(["ironless", "brake"]);
+  expect(fitted(mosin, f)).toEqual(fitted(mosin, { optic: "ironless", muzzle: "brake" }));
+  for (const id of refused) expect(takes(mosin, PARTS.find((p) => p.id === id)!)).toBe(false);
+  expect(cleanHeld({ id: "mosin", parts: f, paint: mosin.paint }).parts).toEqual({ optic: "ironless", muzzle: "brake" });
+  expect(cleanHeld({ id: "scout", parts: { optic: "ironless" }, paint: 0 }).parts).toEqual({ optic: "ironless" });
+  expect(cleanHeld({ id: "ak47", parts: { optic: "ironless" }, paint: 0 }).parts).toEqual({});
+});
+test("a gun that has taken Ironless keeps it when asked again with its fitted numbers", () => { const r = fitted(mosin, { optic: "ironless" }); expect(takes(r, ironless)).toBe(true); expect(partsFor(r, { optic: "ironless" }).map((p) => p.id)).toEqual(["ironless"]); });

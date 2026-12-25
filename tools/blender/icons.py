@@ -8,7 +8,7 @@ COL = {"paint": (.09, .1, .09), "wood": (.2, .07, .025), "black": (.035, .036, .
 DYE = {"awp": (.075, .085, .045), "scout": (.15, .165, .18), "barrett": (.24, .185, .11), "frag": (.09, .12, .035), "kabar": (.18, .055, .02), "kukri": (.09, .025, .01), "ak47": (.3, .125, .035), "m16": (.045, .047, .052), "ppsh": (.25, .1, .035), "r870": (.21, .075, .028), "sharps": (.22, .085, .03), "bfg50": (.075, .08, .09), "bb": (.24, .085, .03), "musket": (.23, .085, .028), "potato": (.72, .7, .62), "paintball": (.03, .13, .5), "firework": (.36, .19, .08)}
 RIFLES = {"intervention": "intervention", "awp": "awp", "scout": "scout", "mosin": "bolt_action_rifle_7_62", "dragunov": "dragunov", "barrett": "barrett", "ak47": "ak47", "m16": "m16", "ppsh": "ppsh", "sharps": "sharps", "musket": "musket", "potato": "potato", "bfg50": "bfg50"}
 SIDEARMS = {"pistol": "service_pistol", "r870": "r870", "deagle": "deagle", "bb": "bb", "paintball": "paintball", "firework": "firework"}
-GEAR = ["kabar", "karambit", "kukri", "frag", "impact", "stun", "suppressor", "brake", "reddot", "acog", "longscope", "sidedot", "sideacog", "notchup", "ghostup", "notchside", "ghostside", "bipod", "foregrip", "laser", "mosin_mag", "mosin_clip", "musket_laser", "tracker"]
+GEAR = ["kabar", "karambit", "kukri", "frag", "impact", "stun", "suppressor", "brake", "reddot", "acog", "longscope", "ironless", "sidedot", "sideacog", "notchup", "ghostup", "notchside", "ghostside", "bipod", "foregrip", "laser", "mosin_mag", "mosin_clip", "musket_laser", "tracker"]
 SIDE, THREEQ = Vector((-6, -.5, .9)), Vector((-5, -3.4, 2))
 
 def scene(file, dye):
@@ -63,6 +63,10 @@ for n, file in SIDEARMS.items():
     shoot(sc, cam, [o for o in bpy.data.objects if o.type == "MESH" and o.name not in ("tube", "stream", "pod") and (not scan or o.name.endswith("_a"))], n, turned(SIDE) if scan else SIDE, 640, 200)
 for n in GEAR:
     if n not in only: continue
+    if n == "ironless":  # no part to show: the scout with its scope off, close on the bare receiver
+        sc, cam = scene("scout", DYE.get("scout")); s = bpy.data.objects["scope"]; gun = [o for o in bpy.data.objects if o.type == "MESH" and o not in family(s)]
+        for o in family(s): o.hide_render = True
+        shoot(sc, cam, gun, n, THREEQ, span=.5); continue
     sc, cam = scene("gear", DYE.get(n)); o = bpy.data.objects[n]; o.location = (0, 0, 0); objs = [o]
     if n + "_glass" in bpy.data.objects: g = bpy.data.objects[n + "_glass"]; g.location = (0, 0, 0); objs.append(g)
     if n in ("musket_laser", "tracker"): s = bpy.data.objects["stock_stub"]; s.location = (0, 0, 0); objs.append(s)
