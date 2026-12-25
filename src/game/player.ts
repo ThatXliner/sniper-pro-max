@@ -280,6 +280,8 @@ export class Player {
     const n = face.normal.clone().setY(0); if (n.lengthSq() < 0.01) return false; n.normalize(); const into = -d.dot(n); if (into < 0.2) return false;
     const reach = face.distance + 0.04, top = this.world.cast(p.set(from.x + d.x * reach, from.y + RISER + 0.02, from.z + d.z * reach), DOWN, RISER + 0.02);
     if (!top || top.normal.y < 0.75 || top.point.y - from.y < 0.04) return false;
+    // a low wall or the foot of a railing with a drop behind it keeps you in, as it always did
+    for (const on of [0.35, 0.8]) if (!this.world.cast(p.set(face.point.x + d.x * on, top.point.y + 0.3, face.point.z + d.z * on), DOWN, 1.3)) return false;
     // rest the foot on the edge, EDGE short of the face, so it reads as ground and carries you on up
     const gap = (from.x - face.point.x) * n.x + (from.z - face.point.z) * n.z, go = (gap - EDGE) / into, moved = Math.hypot(pos.x - from.x, pos.z - from.z);
     if (go > moved + 0.15) return false;
