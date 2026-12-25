@@ -37,13 +37,12 @@ def noise(L, lo, hi): return flt(rng.normal(size=(int(L * SR), 2)), lo, hi)
 
 # The hit feedback files are checked-in recordings (WAV).
 meta = dict.fromkeys(("mark", "kill", "ding"), "recording"); ONLY = tuple(sys.argv[1:])
-def level(x, lufs, peak=.89):
-    w = int(.05 * SR); e = np.sqrt(np.convolve((x ** 2).mean(1), np.ones(w) / w, "same").max()); x = x * (10 ** (lufs / 20) / (e + 1e-9)); p = np.abs(x).max()
-    return x if p <= peak else np.tanh(x / peak * 1.0) * peak if p < peak * 3 else np.tanh(x / p * 2.2) * peak
 def out(name, x, lufs, br=112, i=.0004, o=.05, peak=.89):
     """short cues are levelled by their loudest 50 ms, which is what the ear judges them by"""
     if ONLY and not name.startswith(ONLY): meta[name] = "kept"; return
-    x = level(fade(x, i, o), lufs, peak)
+    x = fade(x, i, o); w = int(.05 * SR); e = np.sqrt(np.convolve((x ** 2).mean(1), np.ones(w) / w, "same").max()); x = x * (10 ** (lufs / 20) / (e + 1e-9))
+    p = np.abs(x).max()
+    if p > peak: x = np.tanh(x / peak * 1.0) * peak if p < peak * 3 else np.tanh(x / p * 2.2) * peak
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libopus", "-b:a", f"{br}k", f"{OUT}{name}.webm"], input=x.astype(np.float32).tobytes(), check=True)
     meta[name] = [round(len(x) / SR, 2), round(20 * np.log10(np.abs(x).max()), 1)]
 
@@ -319,11 +318,11 @@ out("fifty_close", wet(mix(.6, (pk(flt(S(handle, .43, .5), 120)), 0, 1), (iron, 
 out("fifty_out", wet(mix(.5, (pk(S(gr, .11, .25)), 0, .7), (pk(flt(S(box, .08, .3), 200)), .03, .5), (clunk, .065, .5)), room, .1), -17.5)
 out("fifty_in", wet(mix(.6, (pk(flt(S(box, .33, .12), 200)), 0, .4), (pk(S(gr, 1.26, .3)), .09, .7), (iron, .11, .7), (clunk, .115, 1)), room, .12), -13)
 # the BFG 50: a real Barrett from twenty feet away and an M82A1 on a wooden deck, with the crack taken down, laid over the Barrett's own shot. Both get a thud for the shove and a far explosion rolling under them
-def biquad(x, f, db, shelf=None):
+def biquad(x, f, db, shelf=False):
     """one band of an equaliser, the same sums a browser's does"""
     A, w = 10 ** (db / 40), 2 * np.pi * f / SR; c = np.cos(w)
     if not shelf: a = np.sin(w) / 1.8; b, d = [1 + a * A, -2 * c, 1 - a * A], [1 + a / A, -2 * c, 1 - a / A]
-    else: k = np.sin(w) * np.sqrt(2 * A); way = 1 if shelf == "high" else -1; c *= way; b, d = [A * (A + 1 + (A - 1) * c + k), -2 * A * way * (A - 1 + (A + 1) * c), A * (A + 1 + (A - 1) * c - k)], [A + 1 - (A - 1) * c + k, 2 * way * (A - 1 - (A + 1) * c), A + 1 - (A - 1) * c - k]
+    else: k = np.sin(w) * np.sqrt(2 * A); b, d = [A * (A + 1 + (A - 1) * c + k), -2 * A * (A - 1 + (A + 1) * c), A * (A + 1 + (A - 1) * c - k)], [A + 1 - (A - 1) * c + k, 2 * (A - 1 - (A + 1) * c), A + 1 - (A - 1) * c - k]
     return sosfilt([[v / d[0] for v in b + d]], x, axis=0)
 def loudest(x): return np.sqrt(np.convolve((x ** 2).mean(1), np.ones(2400) / 2400, "same").max())
 bark = head(pk(flt(S(field, 25.2, 1.9), 45))); crack = flt(bark, 1500) * decay(len(bark), .035); warm = lambda x: flt(flt(x, None, 900, 1), None, 5000, 1)
@@ -332,15 +331,11 @@ shove, roll = head(pk(S(thud, .5, .5))), env(pk(flt(S(drum, 0, 2.2), 28, 160)), 
 real = drive(mix(2.5, (pk(bark), 0, .5), (pk(crack), 0, .4), (pk(body), .002, .45), (pk(body2), .012, .2), (shove, 0, 1), (roll, .008, 1.5)), 1.5)
 push = pk(flt(S(thud, .5, .5), None, 400)); push = push[int(np.argmax(np.abs(push).max(1) > .2)):]; far = drum[int(np.argmax(np.abs(drum).max(1) > .1 * np.abs(drum).max())):]; far = env(pk(flt(far[:int(2.4 * SR)], 28, 220)), (0, .4), (.04, 1), (.5, .8), (1.1, .35), (2.4, 0))
 deepen = lambda x, L, tail: pk(fade(drive(mix(L, (pk(x), 0, 1), (push, .002, .6), (far, .012, .9)), 1.3), .0004, tail))
-real = deepen(pk(real) + .8 * flt(pk(real), None, 320, 1), 3, .6); real /= loudest(real); real = biquad(biquad(real, 3681, -10), 6134, -13.5, "high")
+real = deepen(pk(real) + .8 * flt(pk(real), None, 320, 1), 3, .6); real /= loudest(real); real = biquad(biquad(real, 3681, -10), 6134, -13.5, True)
 # the Barrett's shot rings on, so its treble is cut short and its body a little
 under = pitch(deepen(load(OUT + "shot_fifty.webm"), 2.6, .5), .92); under /= loudest(under); T = np.arange(len(under))[:, None] / SR; die = lambda hold, t: np.exp(-np.maximum(0, T - hold) / t)
 under = flt(flt(under, None, 1200), None, 1200) * die(.09, .303) + flt(flt(under, 1200), 1200) * die(.05, .07)
-dry = level(fade(mix(4.5, (real, 0, 1), (under, 0, 1)), .0004, 2.1), -5.5)
-# then a gorge and a reactor hall ring under it, kept dark, and the whole thing gets more weight
-unit = lambda x: x / np.sqrt((x ** 2).sum()); each = lambda x: x / np.sqrt((x ** 2).sum(0)); rung = lambda name: unit(fftconvolve(flt(dry[:3 * SR], 70, 3200), each(load(OUT + name + ".webm")), axes=0)) * np.sqrt((dry ** 2).sum())
-ring = fade(mix(4.5, (rung("ir_open"), .03, .6), (rung("ir_hall"), .045, 1)), .0004, 1.2)
-out("shot_bfg", biquad(biquad(dry + .7 * ring, 94, 6, "low"), 439, 8.5), 20 * np.log10(loudest(load(OUT + "shot_fifty.webm"))), 128, o=.6, peak=.99)
+out("shot_bfg", mix(3, (real, 0, 1), (under, 0, 1)), -5.5, 128, o=.6)
 # the level-up: one low C as the toast appears, then E G B C F# struck together at .36 s, which is when the green flash hits (a C major 7 sharp 11, the F# on top and ringing out). One glockenspiel, hollandm's chromatic set (5309408, CC0), every note at the pitch it was played. A kick and a timpani hit sit under the chord
 CH = lambda n, user=2475994: freesound(n, n // 1000, user, "chime")
 HM = lambda n: CH(n, 5309408)
