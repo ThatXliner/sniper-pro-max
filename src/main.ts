@@ -16,7 +16,7 @@ if (!MAPS.some((m) => m.id === settings.map)) settings.map = MAPS[0]!.id;
 const game = new Game(document.querySelector("#view")!, settings);
 game.audio.setVolume(settings.volume, settings.music);
 const career = new Career(), account = new Account(career, settings, (p) => { Object.assign(settings, p); saveSettings(settings); game.input.setKeys(keysFrom(settings.keys)); if (game.world) game.hold(); }), menu = new Menu(game, settings, account);
-game.xp = () => account.totals.points; const up = levelUp(game.xp, () => account.user?.name ?? null), told = account.onChange; account.onChange = () => { up.watch.rebase(); told(); };
+game.xp = () => account.totals.xp; const up = levelUp(game.xp, () => account.user?.name ?? null), told = account.onChange; account.onChange = () => { up.watch.rebase(); told(); };
 career.onBank = () => { up.watch.bank(); game.live?.level(levelFor(game.xp())); void account.sync(); }; onSettings.add(() => account.changed()); const signedIn = account.refresh();
 ui.append(game.hud.root, menu.root, up.root);
 const stats = new Stats(settings, () => game.score);
