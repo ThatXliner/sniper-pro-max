@@ -159,8 +159,8 @@ export class ViewModel {
     this.away(dt, (fresh && act.kind === "draw") || (!!this.blade && g.root.visible)); this.stir(dt, cam, p, ads, sprinting && act.kind === "idle", hidden);
     this.raise += ((this.pinned ? 1 : 0) - this.raise) * (1 - Math.exp(-13 * dt)); this.tossed += dt; this.took = grab(this.trip < 0 ? 9 : this.trip); const lift = Math.max(this.raise, this.took.up);
     if (this.blade) { this.knife(dt, p, act, look); this.finish(dt, cam, p, fresh); this.was = { move: p.move.at, hidden }; return; }
-    const e = ease(ads), free = 1 - e, pistol = !!r.handgun, over = g.side ? ease(cant) : 0, lean = (g.lean ?? 0) * over, eye = g.at.sight.clone().lerp(g.side ?? g.at.sight, over).applyAxisAngle(v(0, 0, 1), lean), bare = !!(g.flint && r.tracker);
-    // with the tracker on, the Bess has no sights: it's held level and low, its top line just under the crosshair
+    const e = ease(ads), free = 1 - e, pistol = !!r.handgun, over = g.side ? ease(cant) : 0, lean = (g.lean ?? 0) * over, eye = g.at.sight.clone().lerp(g.side ?? g.at.sight, over).applyAxisAngle(v(0, 0, 1), lean), bare = !!(g.flint && r.bare);
+    // without its irons the Bess is held level and low, its top line just under the crosshair
     if (g.flint?.irons) g.flint.irons.visible = !bare; if (bare) eye.y += BARE; else if (g.flint) eye.applyAxisAngle(v(1, 0, 0), level(g));
     const target = (pistol ? v(0.12, -0.15, -0.4) : v(0.15, -0.205, -0.4)).lerp(v(-eye.x, -eye.y, -eye.z - (pistol ? 0.3 : g.flint ? 0.24 : 0.075)), e), rot = v(0.035 * (1 - ads), 0.06 * (1 - ads), lean * THREE.MathUtils.lerp(0.2, 1, e));
     target.add(v(0.004, -0.014, 0.012).multiplyScalar(Math.sin(over * Math.PI) * ads)).add(v(0.05, -0.05, 0.05).multiplyScalar(lift)); rot.add(v(-0.12, 0.1, -0.35).multiplyScalar(lift));
