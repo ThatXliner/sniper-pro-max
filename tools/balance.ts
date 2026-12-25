@@ -1,7 +1,7 @@
 // Prints every gun's kill math side by side, then checks the two rules the roster is tuned to:
 // every gun feels distinct, and the game stays fast (light on its feet, quick to scope and reload) apart from a few heavy guns.
 // bun run balance
-import { GUNS, blastOf, gap, harm, type Rifle } from "../src/game/config";
+import { GUNS, SIDEARMS, blastOf, gap, harm, type Rifle } from "../src/game/config";
 
 /** The guns allowed to be slow. Everything else has to stay inside the limits below. */
 const HEAVY = new Set(["barrett", "bfg50"]);
@@ -70,9 +70,16 @@ const best = (r: Rifle) => Object.entries(norm).filter(([, f]) => serious.filter
 console.log(`\nwhat each gun is among the ${TOP} best at:`);
 for (const r of serious) { const b = best(r); console.log(`  ${b.length ? " " : "✗"} ${r.name.padEnd(14)} ${b.join(", ") || "nothing"}`); }
 
+// the second slot is a choice of its own: each sidearm has to be the one to take for something, against the others you could take instead
+const seconds = SIDEARMS.filter((r) => !silly(r)), bestSecond = (r: Rifle) => Object.entries(AXES).filter(([, f]) => seconds.filter((o) => o !== r && f(o) >= f(r)).length === 0).map(([k]) => k);
+console.log("\nwhat each second gun is the best of the second guns at (the ones with a * have a trick of their own):");
+for (const r of seconds) { const b = bestSecond(r); console.log(`  ${b.length ? " " : "✗"} ${r.name.padEnd(14)} ${b.join(", ") || "nothing"}`); }
+
 const slow = serious.filter((r) => !HEAVY.has(r.id)).flatMap((r) => [
   r.move < SLUGGISH.move && `${r.name} moves at ${r.move} (floor ${SLUGGISH.move})`,
   r.ads > SLUGGISH.ads && `${r.name} takes ${r.ads}s to scope (limit ${SLUGGISH.ads})`,
   r.reload > SLUGGISH.reload && `${r.name} takes ${r.reload}s to reload (limit ${SLUGGISH.reload})`,
 ].filter((x): x is string => !!x));
 console.log(`\nsluggish outside ${[...HEAVY].join(" and ")}:`); console.log(slow.length ? slow.map((x) => `  ✗ ${x}`).join("\n") : "  none");
+
+console.log("\n\nKNIFE SLOT\n"); (await import("./melee")).report();
