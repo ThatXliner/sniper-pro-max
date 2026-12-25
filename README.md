@@ -63,4 +63,10 @@ It's written in TypeScript with [three.js](https://threejs.org), and Bun runs th
 
 ## Credits
 
-The music is by Kevin MacLeod. The sounds, scans and recorded movement come from many generous people, all listed in [CREDITS.md](CREDITS.md) with their licences.
+The music is by Kevin MacLeod. The sounds, scans and recorded movement come from many generous people, all listed in [CREDITS.md](CREDITS.md) with their licenses.
+
+## License
+
+The code, and everything [CREDITS.md](CREDITS.md) lists as made for this game, is under the [GNU AGPL v3](LICENSE). You can use and change it, but if you share your version or let people play it online, you have to share its source under the same license.
+
+Music, sounds, scans and other work by other people keep their own licenses, listed in [CREDITS.md](CREDITS.md). The hit marker, kill and headshot sounds belong to StyLiS Studios and aren't covered by this license.
