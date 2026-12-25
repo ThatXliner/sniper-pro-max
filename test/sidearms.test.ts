@@ -1,4 +1,4 @@
-import { beforeAll, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -7,7 +7,7 @@ import { noTags, type Actor, type ShotTags } from "../src/game/actor";
 import { Bot, animate } from "../src/game/bots";
 import { Bullets, fan } from "../src/game/bullets";
 import { scriptFor } from "../src/game/acts";
-import { PISTOL, RIFLES, SIDEARMS, blastOf, harm, shotOf, weaponOf, zeroLift, type Rifle } from "../src/game/config";
+import { PISTOL, RIFLES, SIDEARMS, blastOf, harm, shotOf, through, toKill, ttk, weaponOf, zeroLift, type Rifle } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { pattern } from "../src/game/recoil";
 import { BREAK, READY, SEAT, canShoot } from "../src/game/reload";
@@ -79,18 +79,31 @@ test("half a wall stops half the pellets", () => {
   const mean = (half: boolean) => { let sum = 0; for (let i = 0; i < 40; i++) { const wall = new Kit(); if (half) wall.slab("concrete", 0, 5, 0, 4, -7, -6.8); const b = stand(7.6); b.hp = 1000; const { hits, marks } = pull(shotgun, chest(b).setX(0), [b], wall); expect(hits.length).toBe(1); if (half) expect(marks.length).toBeGreaterThan(1); sum += 1000 - b.hp; } return sum / 40; };
   const share = mean(true) / mean(false); expect(share).toBeGreaterThan(0.35); expect(share).toBeLessThan(0.65);
 });
-test("the Desert Eagle takes one to the head and two to the body, at any distance you'd use it", () => { for (const m of [3, 10, 20, 35]) { expect(pulls(deagle, m, head)).toBe(1); expect(pulls(deagle, m)).toBe(2); } });
-test("the Desert Eagle hits harder than the P38 and is slower to follow up", () => { expect(deagle.mag).toBe(7); expect(deagle.damage.limb * 2).toBeGreaterThanOrEqual(100); expect(PISTOL.damage.limb * 2).toBeLessThan(100); expect(deagle.cycle).toBeGreaterThan(PISTOL.cycle * 2); expect(deagle.kick).toBeGreaterThan(PISTOL.kick * 3); });
 test("every sidearm has a model, a picture and a sound", () => { for (const r of SIDEARMS) for (const f of [`models/${r.model}.glb`, `ui/${r.id}.webp`, `audio/${r.sound.shot}.webm`]) expect(existsSync(`public/${f}`) || existsSync(`public/${f.replace(".webm", "1.webm")}`) || f).toBe(true); });
 test("sidearms stay off the rifle rack but others can see them", () => {
   for (const r of SIDEARMS) { expect(RIFLES).not.toContain(r); expect(weaponOf(r.id)).toBe(r); expect(readUp(JSON.stringify({ t: "hold", held: { id: r.id, parts: { optic: "acog" }, paint: 1 } }))).toEqual({ t: "hold", held: { id: r.id, parts: {}, paint: r.paint } }); }
   // everything in one shell can land on one head
   expect(MOST[shotgun.name]).toBe(shotgun.damage.head * shotgun.pellets!.count);
 });
-test("pistols fade with distance, so neither kills a head across the map, and both drop more than any sniper but the Sharps", () => {
-  expect(harm(PISTOL, "head", 25)).toBeGreaterThanOrEqual(100); expect(harm(PISTOL, "head", 40)).toBeLessThan(100); expect(harm(deagle, "head", 45)).toBeGreaterThanOrEqual(100); expect(harm(deagle, "head", 60)).toBeLessThan(100);
-  for (const m of [5, 20, 40, 60]) expect(harm(deagle, "torso", m)).toBeGreaterThan(harm(PISTOL, "torso", m));
-  for (const r of RIFLES.filter((q) => q.scope !== "none" && q.id !== "sharps")) for (const p of [PISTOL, deagle]) expect(p.velocity).toBeLessThan(r.velocity);
+describe("Desert Eagle: the .50 pistol that hits hard and goes through cover", () => {
+  test("the Desert Eagle takes one to the head and two to the body, at any distance you'd use it", () => { for (const m of [3, 10, 20, 35]) { expect(pulls(deagle, m, head)).toBe(1); expect(pulls(deagle, m)).toBe(2); } });
+  test("it gets through more wall than any other sidearm, as much as the Mosin, and two to the body still kill behind 10 cm of stone that stops the P38", () => {
+    for (const r of SIDEARMS) if (r !== deagle) expect(r.power).toBeLessThan(deagle.power); expect(deagle.power).toBeGreaterThanOrEqual(RIFLES.find((r) => r.id === "mosin")!.power);
+    expect(2 * harm(deagle, "torso", 10) * through(1, deagle.power)).toBeGreaterThanOrEqual(100); expect(PISTOL.power).toBeLessThan(1);
+  });
+  test("every round hits harder than the P38's and two to the legs kill, but it's slower to follow up and kicks far more", () => {
+    for (const m of [5, 20, 40, 60]) expect(harm(deagle, "torso", m)).toBeGreaterThan(harm(PISTOL, "torso", m)); expect(toKill(deagle, "limb", 0)).toBe(2); expect(toKill(PISTOL, "limb", 0)).toBeGreaterThan(2);
+    expect(deagle.cycle).toBeGreaterThan(PISTOL.cycle * 2); expect(deagle.kick).toBeGreaterThan(PISTOL.kick * 3);
+  });
+  test("one to the head kills farther off than with the P38", () => { const far = (r: Rifle) => Array.from({ length: 300 }, (_, m) => m).filter((m) => toKill(r, "head", m) === 1).at(-1)!; expect(far(deagle)).toBeGreaterThan(far(PISTOL)); });
+});
+
+describe("Walther P38: the quick little pistol for when plan A runs dry", () => {
+  test("it kills a body sooner than the Desert Eagle at any range", () => { for (const m of [0, 10, 20, 40, 60]) expect(ttk(PISTOL, "torso", m)).toBeLessThan(ttk(deagle, "torso", m)); });
+  test("it fades with distance like the Desert Eagle, so neither kills a head across the map, and both drop more than any sniper but the Sharps", () => {
+    for (const r of [PISTOL, deagle]) { expect(toKill(r, "head", 20)).toBe(1); expect(toKill(r, "head", 90)).toBeGreaterThan(1); }
+    for (const r of RIFLES.filter((q) => q.scope !== "none" && q.id !== "sharps")) for (const p of [PISTOL, deagle]) expect(p.velocity).toBeLessThan(r.velocity);
+  });
 });
 test("the coach gun puts somebody down with one barrel up close, beats the pump there, and is worse than it past mid range", () => {
   for (const m of [2, 5, 8]) expect(Math.max(...tries(() => pulls(coach, m)))).toBe(1);

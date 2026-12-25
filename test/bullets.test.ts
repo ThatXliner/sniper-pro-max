@@ -1,10 +1,10 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import { noTags, segSeg, type Actor } from "../src/game/actor";
 import { Bullets, needed } from "../src/game/bullets";
 import { EARLY, READY } from "../src/game/reload";
-import { GUNS, PARTS, RAMROD, RIFLES, ZERO, fade, fitted, gap, holdover, pace, picture, rapid, tuned, zeroLift, type Rifle, loadSettings, through } from "../src/game/config";
+import { GUNS, PARTS, RAMROD, RIFLES, ZERO, fade, fitted, gap, harm, holdover, pace, picture, rapid, toKill, ttk, tuned, volley, zeroLift, type Rifle, loadSettings, through } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { GLASS, RUNGS, holds, ladder } from "../src/ui/holds";
 import { MAPS, buildKit } from "../src/world/build";
@@ -37,7 +37,7 @@ test("a round loses 3% for each centimetre of concrete, less in wood or from a .
     const k = new Kit(), r = rifle(id); let hurt = 0; if (thick) k.slab(surface, -9, 9, -9, 9, -5 - thick, -5);
     const me = { id: 1, human: true, team: 0, alive: true } as unknown as Actor, foe = { id: 2, team: 1, alive: true, pos: new THREE.Vector3(0, 0, -20), trace: (a: THREE.Vector3, b: THREE.Vector3) => (a.z > -20 && b.z <= -20 ? { zone: "torso", t: (a.z + 20) / (a.z - b.z), point: new THREE.Vector3(0, 0, -20) } : null), hurt: (h: { damage: number }) => { hurt = h.damage; return false; } } as unknown as Actor;
     const b = new Bullets(new Collision(k.soup), { impact() {}, trail() {} } as unknown as Fx, () => [foe], () => new THREE.Vector3(0, 999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false }), o = new THREE.Vector3();
-    b.fire({ origin: o, muzzle: o, dir: new THREE.Vector3(0, 0, -1), speed: r.velocity, power: r.power, from: me, gun: r, slack: 0, tags: noTags(), color: 0 }); for (let i = 0; i < 60 && b.count; i++) b.update(1 / 60); return hurt / r.damage.torso;
+    b.fire({ origin: o, muzzle: o, dir: new THREE.Vector3(0, 0, -1), speed: r.velocity, power: r.power, from: me, gun: r, slack: 0, tags: noTags(), color: 0 }); for (let i = 0; i < 60 && b.count; i++) b.update(1 / 60); return hurt / harm(r, "torso", 20);
   };
   expect(did("concrete", 0)).toBe(1); expect(did("concrete", 0.1)).toBeCloseTo(0.7, 2); expect(did("wood", 0.1)).toBeCloseTo(0.94, 2); expect(did("concrete", 0.4, "barrett")).toBeCloseTo(0.7, 2); expect(did("concrete", 0.4, "bfg50")).toBeCloseTo(0.89, 2); expect(did("concrete", 0.4)).toBe(0); expect(did("concrete", 0.2, "scout")).toBe(0);
 });
@@ -46,8 +46,8 @@ test("picks and tuning saved under the old rifle names carry over", () => {
   try { const s = loadSettings(); expect(s.loadouts[s.pick]!.rifle).toBe("barrett"); expect(s.tunes.mosin!.drop).toBe(0); expect(s.sens).toBe(1.7); } finally { globalThis.localStorage = was; }
 });
 
-test("damage fades between two distances and nowhere else", () => { const r = rifle("ppsh"); expect(fade(r, 5)).toBe(1); expect(fade(r, 14)).toBe(1); expect(fade(r, 28)).toBeCloseTo(0.725, 2); expect(fade(r, 200)).toBeCloseTo(0.45, 5); expect(fade(rifle("dragunov"), 300)).toBe(1); });
-test("the fire rate slider speeds up the wait between bursts too", () => { const r = rifle("m16"); expect(pace(tuned(r, { cycle: 2 }))).toBeCloseTo(pace(r) * 2, 3); expect(r.auto!.pause).toBe(0.28); });
+test("damage fades between two distances and nowhere else", () => { const r = { falloff: [[14, 1], [42, 0.45]] as [number, number][] }; expect(fade(r, 5)).toBe(1); expect(fade(r, 14)).toBe(1); expect(fade(r, 28)).toBeCloseTo(0.725, 5); expect(fade(r, 200)).toBeCloseTo(0.45, 5); expect(fade({}, 300)).toBe(1); });
+test("the fire rate slider speeds up the wait between bursts too", () => { const r = rifle("m16"); expect(pace(tuned(r, { cycle: 2 }))).toBeCloseTo(pace(r) * 2, 3); });
 
 /** Aims a real round so it would meet the head with nothing in the way, and says whether it got there. */
 function reaches(world: Collision, from: THREE.Vector3, head: THREE.Vector3, r: Rifle) {
@@ -78,7 +78,7 @@ test("a bullet in flight carries the damage for how far it went", () => {
     const b = new Bullets(new Collision(new Kit().soup), { impact() {}, trail() {} } as unknown as Fx, () => [foe], () => new THREE.Vector3(0, 999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false }), o = new THREE.Vector3();
     b.fire({ origin: o, muzzle: o, dir: new THREE.Vector3(0, 0, -1), speed: r.velocity, power: r.power, from: me, gun: r, slack: 0, tags: noTags(), color: 0 }); for (let i = 0; i < 120 && b.count; i++) b.update(1 / 60); return hurt;
   };
-  expect(took(5)).toBeCloseTo(84, 0); expect(took(100)).toBeCloseTo(300, 0); expect(took(35)).toBeGreaterThan(took(20));
+  for (const m of [5, 35, 100]) expect(took(m)).toBeCloseTo(r.damage.head * fade(r, m), 0); expect(took(35)).toBeGreaterThan(took(20));
 });
 test("put a mark of the ladder on a head at that distance and the bullet meets it, at every zoom and drop setting", () => {
   const stock = rifle("sharps");
@@ -97,4 +97,140 @@ test("a single shot waits for its reload, so the fire rate counts it", () => {
 });
 test("a gun that holds one round takes no magazine, whatever was saved for it", () => {
   const r = rifle("sharps"); for (const p of PARTS.filter((q) => q.slot === "mag")) { const f = fitted(r, { mag: p.id }); expect(f.mag).toBe(1); expect(f.reload).toBe(r.reload); expect(fitted(rifle("awp"), { mag: p.id }).mag).not.toBe(rifle("awp").mag); }
+});
+
+// What each gun is for. Each test sets a gun against the others or against a kind of fight, so a rebalance that keeps the gun's character keeps them passing.
+const takes = (id: string, zone: "head" | "torso" | "limb", m: number) => toKill(rifle(id), zone, m);
+const body = (id: string, m: number) => ttk(rifle(id), "torso", m);
+/** Every metre from point blank to across Dunes. */
+const EVERY = Array.from({ length: 291 }, (_, m) => m);
+/** The farthest a body dies to one round, or -1 when it never does. */
+const reach = (id: string) => EVERY.filter((m) => takes(id, "torso", m) === 1).at(-1) ?? -1;
+const scoped = RIFLES.filter((r) => picture(r) && !r.throws);
+/** A Saffron Row house as wall cost, thickness over softness: stone outside, a plaster partition in the middle. */
+const STONE = 0.42 / 0.1, PARTITION = 0.25 / 0.12, SLANT = 1 / Math.cos(Math.PI / 4);
+
+describe("Intervention: the plain sniper, with a sweet spot in the middle distances", () => {
+  test("one body shot kills only in its sweet spot, from about 30 m to about 80 m; closer or farther a body takes two", () => {
+    for (const m of [0, 10, 20]) expect(takes("intervention", "torso", m)).toBe(2);
+    for (const m of [35, 55, 75]) expect(takes("intervention", "torso", m)).toBe(1);
+    for (const m of [95, 150, 290]) expect(takes("intervention", "torso", m)).toBe(2);
+  });
+  test("its damage climbs into the sweet spot and falls away past it, and a head dies to one round anywhere", () => {
+    const r = rifle("intervention"); expect(fade(r, 0)).toBeLessThan(fade(r, 50)); expect(fade(r, 150)).toBeLessThan(fade(r, 50));
+    for (const m of EVERY) expect(takes("intervention", "head", m)).toBe(1);
+  });
+  test("in the far half of its sweet spot it kills a body sooner than any other scoped gun", () => { for (const m of [60, 70, 80]) for (const r of scoped) if (r.id !== "intervention") expect(body("intervention", m)).toBeLessThan(ttk(r, "torso", m)); });
+  test("it handles slower than the AWP, but its bullet is faster and gets through more", () => { const i = rifle("intervention"), a = rifle("awp"); expect(i.ads).toBeGreaterThan(a.ads); expect(i.move).toBeLessThan(a.move); expect(i.velocity).toBeGreaterThan(a.velocity); expect(i.power).toBeGreaterThan(a.power); });
+});
+
+describe("AWP: the medium-range quickscope sniper", () => {
+  test("it's the quickest scoped gun to kill a body at 40 m", () => { for (const r of scoped) if (r.id !== "awp") expect(body("awp", 40)).toBeLessThan(ttk(r, "torso", 40)); });
+  test("one body shot kills out to about 55 m and two past that, and a head dies to one anywhere", () => {
+    for (const m of [0, 25, 50]) expect(takes("awp", "torso", m)).toBe(1); for (const m of [60, 90, 290]) expect(takes("awp", "torso", m)).toBe(2);
+    for (const m of EVERY) expect(takes("awp", "head", m)).toBe(1);
+  });
+  test("it scopes in quicker and carries lighter than the Intervention and both .50s", () => { for (const id of ["intervention", "barrett", "bfg50"]) { expect(rifle("awp").ads).toBeLessThan(rifle(id).ads); expect(rifle("awp").move).toBeGreaterThan(rifle(id).move); } });
+});
+
+describe("Barrett M82: the semi-auto .50, all firepower and the heaviest to handle", () => {
+  test("it fires again far sooner than the other big snipers, and holds more rounds than the BFG 50", () => {
+    const b = rifle("barrett"); expect(b.action).toBe("semi"); for (const id of ["intervention", "awp", "bfg50"]) expect(gap(b)).toBeLessThan(gap(rifle(id)) / 1.5); expect(b.mag).toBeGreaterThan(rifle("bfg50").mag);
+  });
+  test("one body shot kills up close and across a street, a body takes two farther off, and a head dies to one anywhere", () => {
+    for (const m of [0, 20, 40]) expect(takes("barrett", "torso", m)).toBe(1); for (const m of [50, 90, 290]) expect(takes("barrett", "torso", m)).toBe(2);
+    for (const m of EVERY) expect(takes("barrett", "head", m)).toBe(1);
+  });
+  test("it gets through more wall than anything but the BFG 50, and two quick shots kill a body behind a Saffron Row house wall, even at an angle", () => {
+    const b = rifle("barrett"); for (const r of GUNS) if (r !== b && r.id !== "bfg50") expect(r.power).toBeLessThan(b.power);
+    expect(b.power).toBeGreaterThan(STONE * SLANT); for (const m of [0, 20, 40]) expect(2 * b.damage.torso * fade(b, m) * through(STONE * SLANT, b.power)).toBeGreaterThanOrEqual(100);
+  });
+  test("it's the slowest scoped gun to raise and to carry", () => { const b = rifle("barrett"); for (const r of scoped) if (r !== b) { expect(r.ads).toBeLessThan(b.ads); expect(r.move).toBeGreaterThan(b.move); } });
+});
+
+describe("BFG 50: one round, one perfect shot, and the most wall", () => {
+  test("a head dies to one round anywhere, a body out to about 180 m, and a leg never", () => {
+    for (const m of EVERY) { expect(takes("bfg50", "head", m)).toBe(1); expect(takes("bfg50", "limb", m)).toBeGreaterThan(1); }
+    for (const m of [0, 100, 170]) expect(takes("bfg50", "torso", m)).toBe(1); for (const m of [190, 290]) expect(takes("bfg50", "torso", m)).toBe(2);
+  });
+  test("its body shot reaches farther than the Barrett's, the AWP's or the Intervention's", () => { for (const id of ["barrett", "awp", "intervention"]) expect(reach("bfg50")).toBeGreaterThan(reach(id)); });
+  test("it kicks harder than every other gun, since you come off the scope to work its bolt anyway", () => { const bfg = rifle("bfg50"); for (const r of GUNS) if (r !== bfg) expect(r.kick).toBeLessThan(bfg.kick); });
+  test("it handles better than the Barrett: quicker to raise and lighter to carry", () => { const bfg = rifle("bfg50"), b = rifle("barrett"); expect(bfg.ads).toBeLessThan(b.ads); expect(bfg.move).toBeGreaterThan(b.move); });
+  test("it gets through a wall that stops every other gun, and pays for it in time between shots", () => {
+    const bfg = rifle("bfg50"), k = new Kit(); k.slab("concrete", -9, 9, -9, 9, -5.9, -5); const world = new Collision(k.soup), past = GUNS.filter((r) => !r.throws && !r.bead && reaches(world, new THREE.Vector3(), new THREE.Vector3(0, 0, -20), r));
+    expect(past).toEqual([bfg]); for (const r of GUNS) if (r !== bfg) expect(r.power).toBeLessThan(bfg.power);
+    for (const r of scoped) if (r !== bfg) expect(gap(r)).toBeLessThan(gap(bfg) / 1.4);
+  });
+  test("only the BFG 50 gets through a whole Saffron Row house, and it still kills the body behind it", () => {
+    const bfg = rifle("bfg50"), house = STONE * 2 + PARTITION; for (const r of GUNS) if (r !== bfg) expect(r.power).toBeLessThan(house);
+    expect(bfg.power).toBeGreaterThan(house * 1.2); expect(bfg.damage.torso * through(house * 1.2, bfg.power)).toBeGreaterThanOrEqual(100);
+  });
+});
+
+describe("Scout: the headshot gun, quickest to scope and to run with", () => {
+  test("a head dies to one round anywhere, and past point blank a body takes two however far", () => { for (const m of EVERY) expect(takes("scout", "head", m)).toBe(1); for (const m of [15, 40, 100, 290]) expect(takes("scout", "torso", m)).toBe(2); });
+  test("it's the quickest scoped gun to raise and to run with, and the quickest bolt", () => {
+    const s = rifle("scout"); for (const r of scoped) if (r !== s) { expect(s.move).toBeGreaterThan(r.move); expect(s.ads).toBeLessThan(r.ads); if (r.action === "bolt") expect(s.cycle).toBeLessThan(r.cycle); }
+  });
+  test("it kills with a head shot sooner than the Dragunov at any range", () => { for (const m of [10, 40, 90, 200]) expect(ttk(rifle("scout"), "head", m)).toBeLessThan(ttk(rifle("dragunov"), "head", m)); });
+});
+
+describe("Dragunov SVD: the semi-auto body-shot gun", () => {
+  test("two to the body kill at any range, and one to the head never does", () => { for (const m of EVERY) { expect(takes("dragunov", "torso", m)).toBe(2); expect(takes("dragunov", "head", m)).toBe(2); } });
+  test("a head and a leg kill in two too", () => { const { head, limb } = rifle("dragunov").damage; expect(head + limb).toBeGreaterThanOrEqual(100); });
+  test("it fires again sooner than any other scoped gun", () => { for (const r of scoped) if (r.id !== "dragunov") expect(gap(rifle("dragunov"))).toBeLessThan(gap(r)); });
+  test("it kills a body sooner than the Scout at any range, but it's slower to raise and holds more rounds", () => {
+    const d = rifle("dragunov"), s = rifle("scout"); for (const m of [10, 40, 90, 200]) expect(body("dragunov", m)).toBeLessThan(body("scout", m)); expect(d.ads).toBeGreaterThan(s.ads); expect(d.mag).toBeGreaterThan(s.mag);
+  });
+});
+
+describe("Mosin-Nagant: the light rifle that hits hard and drops", () => {
+  test("one body shot kills only up close; past that it falls just short", () => {
+    const does = (m: number) => harm(rifle("mosin"), "torso", m); for (const m of [0, 10]) expect(takes("mosin", "torso", m)).toBe(1); for (const m of [17, 40, 100, 290]) { expect(does(m)).toBeGreaterThan(90); expect(does(m)).toBeLessThan(100); }
+  });
+  test("nothing as light to carry hits a body harder", () => { const m = rifle("mosin"); for (const r of RIFLES.filter((q) => q !== m && !q.throws && q.move >= m.move)) for (const d of [10, 40, 90]) expect(harm(r, "torso", d)).toBeLessThan(harm(m, "torso", d)); });
+  test("it gets through more than twice the wall the Scout does", () => { expect(rifle("mosin").power).toBeGreaterThan(rifle("scout").power * 2); });
+});
+
+describe("Sharps 1874: one slow bullet that hits harder the farther it flies", () => {
+  test("it can't kill up close and kills anywhere on the body far off", () => {
+    const r = rifle("sharps"), at = (m: number) => ({ head: harm(r, "head", m), torso: harm(r, "torso", m) });
+    for (const m of [1, 8, 15]) expect(at(m).head).toBeLessThan(100); expect(at(5).torso).toBeLessThan(50);
+    expect(at(25).head).toBeGreaterThanOrEqual(100); expect(at(25).torso).toBeLessThan(100); for (const m of [60, 100, 300]) expect(at(m).torso).toBeGreaterThanOrEqual(100);
+  });
+  test("far across Dunes it's the only scoped gun that still kills a body in one", () => { for (const r of scoped) expect(toKill(r, "torso", 250) === 1).toBe(r.id === "sharps"); });
+});
+
+describe("AK-47: the full-auto all-rounder", () => {
+  test("one to the head kills across a street, and it takes two far off", () => { for (const m of [0, 20, 35]) expect(takes("ak47", "head", m)).toBe(1); for (const m of [60, 200]) expect(takes("ak47", "head", m)).toBe(2); });
+  test("up close it kills a body sooner than the M16, and it keeps firing faster", () => { for (const m of [0, 10, 20]) expect(body("ak47", m)).toBeLessThan(body("m16", m)); expect(pace(rifle("ak47"))).toBeGreaterThan(pace(rifle("m16"))); });
+  test("far off it kills a body sooner than the M16 again, which needs a second burst there", () => { for (const m of [90, 150]) expect(body("ak47", m)).toBeLessThan(body("m16", m)); });
+});
+
+describe("M16: the three-round burst that owns the middle distances", () => {
+  test("one burst to the body kills out to about 50 m, and at any range with one round of it to the head", () => {
+    const r = rifle("m16"), n = r.auto!.burst!, burst = (m: number, heads: number) => harm(r, "head", m) * heads + harm(r, "torso", m) * (n - heads);
+    for (const m of [0, 25, 45]) expect(burst(m, 0)).toBeGreaterThanOrEqual(100); for (const m of [60, 90, 200]) expect(burst(m, 0)).toBeLessThan(100); for (const m of EVERY) expect(burst(m, 1)).toBeGreaterThanOrEqual(100);
+  });
+  test("across a street it kills a body sooner than the AK", () => { for (const m of [30, 40, 50]) expect(body("m16", m)).toBeLessThan(body("ak47", m)); });
+  test("one round to the head never kills on its own, and it's the slowest rapid-fire gun to keep shooting", () => { for (const m of EVERY) expect(takes("m16", "head", m)).toBeGreaterThan(1); for (const r of RIFLES.filter(rapid)) if (r.id !== "m16") expect(pace(rifle("m16"))).toBeLessThan(pace(r)); });
+});
+
+describe("PPSh-41: the hose for a room", () => {
+  test("up close it kills a body sooner than the AK, and past that the AK wins", () => { for (const m of [0, 10, 15]) expect(body("ppsh", m)).toBeLessThan(body("ak47", m)); for (const m of [25, 40]) expect(body("ppsh", m)).toBeGreaterThan(body("ak47", m)); });
+  test("it fires the fastest of the rapid-fire guns from the biggest magazine", () => { const p = rifle("ppsh"); for (const r of RIFLES.filter(rapid)) if (r !== p) { expect(pace(p)).toBeGreaterThan(pace(r)); expect(p.mag).toBeGreaterThan(r.mag); } });
+  test("across a street it does very little", () => { expect(volley(rifle("ppsh"), takes("ppsh", "torso", 45))).toBeGreaterThan(volley(rifle("ak47"), takes("ak47", "torso", 45)) * 1.5); });
+});
+
+describe("the roster", () => {
+  test("every sniper but the Dragunov kills with one to the head at any range", () => { for (const m of EVERY) for (const id of ["intervention", "awp", "barrett", "bfg50", "scout", "mosin"]) expect(takes(id, "head", m)).toBe(1); });
+  test("the rapid-fire guns are the AK, the M16 and the PPSh, and none kills a body with one round", () => { expect(RIFLES.filter(rapid).map((r) => r.id)).toEqual(["ak47", "m16", "ppsh"]); for (const r of RIFLES.filter(rapid)) expect(toKill(r, "torso", 0)).toBeGreaterThan(1); });
+  test("how far one body shot kills sets the snipers apart, and none kills with one to the leg", () => {
+    expect(reach("dragunov")).toBe(-1); expect(reach("scout")).toBeLessThan(reach("mosin"));
+    for (const id of ["barrett", "awp"]) { expect(reach(id)).toBeGreaterThan(reach("mosin")); expect(reach(id)).toBeLessThan(reach("intervention")); } expect(reach("intervention")).toBeLessThan(reach("bfg50"));
+    for (const r of scoped) expect(toKill(r, "limb", 40)).toBeGreaterThan(1);
+  });
+  test("only the Sharps hits harder all the way out, and the Intervention only into its sweet spot; every other gun never hits harder for being farther away", () => {
+    for (const r of GUNS) for (let m = 1; m <= 300; m++) { const more = fade(r, m) - fade(r, m - 1); if (r.id === "sharps" || (r.id === "intervention" && m <= 30)) expect(more).toBeGreaterThanOrEqual(-1e-9); else expect(more).toBeLessThanOrEqual(1e-9); }
+  });
 });
