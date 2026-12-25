@@ -17,6 +17,8 @@ import { WALL, Walls, plan, spot, type Plan } from "./wall";
 interface Can { kind: NadeId; mesh: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; /** seconds since the pin came out */ t: number; cooked: number; landed: boolean; n: number; /** set on a grenade somebody else threw */ key: string | null }
 /** How far away Skip can put the orb, in metres. */
 const REACH = 30;
+/** Looking this near to where your rope already is, in metres, isn't asking for another. */
+const SAME = 5;
 const HOOK_RANGE = 48, ARC = 26, AMBER = new THREE.Color(0xffc94a).multiplyScalar(2.2);
 
 
@@ -117,9 +119,10 @@ export class Gadgets {
   }
   useTool(p: Player) {
     if (this.kind === "grapple") {
-      if (p.move.at === "hook") { p.releaseHook(true); return; }
       if (this.flying) return;
-      const o = p.eyePos(), hit = this.world.cast(o, p.dir(), HOOK_RANGE);
+      // on a rope already, the next one takes over when it bites. With nothing new to hook, you just let go
+      const o = p.eyePos(), hit = this.world.cast(o, p.dir(), HOOK_RANGE), m = p.move;
+      if (m.at === "hook" && (!hit || !this.tool.n || hit.point.distanceTo(m.to) < SAME)) { p.releaseHook(true); return; }
       if (!hit) { this.onEvent("miss", p.pos); return; }
       if (!this.tool.use()) { this.onEvent("empty", p.pos); return; }
       this.flying = { t: 0, from: o.clone(), to: hit.point.clone().addScaledVector(hit.normal, 0.05) }; this.onEvent("shoot", p.pos);
@@ -138,7 +141,7 @@ export class Gadgets {
   foreignBurst(key: string, kind: NadeId, at: THREE.Vector3) { this.cans = this.cans.filter((c) => { if (c.key !== key) return true; this.group.remove(c.mesh); return false; }); if (kind === "smoke") this.cloud(at); }
   cloud(at: THREE.Vector3, age = 0) { const c = this.smoke.add(at, age); if (!age) { this.fx.puff(c, 0xe8e8ea, 24, 5, 1); this.onEvent("pop", c); } }
   update(dt: number, p: Player, hand: THREE.Vector3) {
-    for (const k of Object.values(this.pockets)) k.tick(dt); this.running = Math.max(0, this.running - dt); for (const c of this.charges.values()) if (c !== this.tool || (p.move.at !== "hook" && !this.running)) c.tick(dt);
+    for (const k of Object.values(this.pockets)) k.tick(dt); this.running = Math.max(0, this.running - dt); for (const c of this.charges.values()) if (c !== this.tool || !this.running) c.tick(dt);
     if (this.cooking) { this.cooking.t += dt; if (this.cooking.t >= NADES[this.cooking.kind].fuse) { const c = this.cooking; this.cooking = null; this.burst(c.kind, this.aim(p).pos, c.t); } }
     this.stepping(dt, p); this.preview(p);
     this.cans = this.cans.filter((c) => {

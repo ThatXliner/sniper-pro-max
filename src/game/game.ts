@@ -238,7 +238,7 @@ export class Game {
       },
       smoke: (at, age) => this.gadgets.cloud(at, age), wall: (key, at, yaw, age, gone) => this.gadgets.wall(at, yaw, key, age, gone), chip: (c) => { this.gadgets.walls.chip(c); },
       // heard from where they stand, which is also how a clip knows who went
-      trip: (b, t, now) => { this.shades.show(b.rig, t, b.pos.y); if (now === "gone") this.audio.play("veil", { at: b.pos.clone(), gain: 1.1 }); else if (now === "here") this.audio.play("arrive", { at: b.pos.clone(), gain: 1.3 }); },
+      trip: (b, t, now) => { this.shades.show(b.rig, t, b.pos.y); if (now === "gone") this.audio.play("veil", { at: b.pos.clone(), gain: 1.1 }); else if (now === "here") this.audio.play("arrive", { at: b.pos.clone(), gain: 0.5 }); },
       away: () => { if (this.phase === "playing" && this.self.alive) this.spawn(); },
       over: () => { if (this.phase === "playing" || this.phase === "paused") { this.standing(); this.finish(); } },
       round0: () => { this.onScore(this.score); this.score = new Score(); this.pinged = -9; if (this.phase === "playing") setTimeout(() => this.facing()); },

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Block, Collision } from "../engine/world";
 
 /** Shift's wall: metres away it can go up, how many parts stand side by side, half the width and half the depth of one, how tall it gets, seconds it takes to rise and seconds it stands, and the damage one part takes before it breaks. */
-export const WALL = { reach: 10, parts: 4, wide: 1, deep: 0.25, tall: 3, rise: 0.3, life: 10, hp: 400 };
+export const WALL = { reach: 10, parts: 4, wide: 1, deep: 0.25, tall: 3, rise: 2, life: 10, hp: 400 };
 /** How far under where you're looking the ground may be. */
 export const FALL = 12;
 /** Where a wall goes: the middle of its foot, the way whoever raised it was facing, and for each part where it stands and how tall it can get there, or null where there's nothing to stand on. */
@@ -60,7 +60,11 @@ export class Walls {
   /** A bit for each part of a wall that's broken. */
   gone(w: Wall) { return w.parts.reduce((n, q, i) => (q || !w.plan.parts[i] ? n : n | (1 << i)), 0); }
   update(dt: number) {
-    this.list = this.list.filter((w) => { w.t += dt; if (w.t >= WALL.life) w.parts.forEach((_, i) => this.drop(w, i, "time")); else if (w.t - dt < WALL.rise) w.parts.forEach((q, i) => { if (q) q.block.tall = Math.max(0.02, w.plan.parts[i]!.tall * Math.min(1, w.t / WALL.rise)); }); return w.parts.some((q) => q); });
+    this.list = this.list.filter((w) => {
+      w.t += dt; if (w.t >= WALL.life) w.parts.forEach((_, i) => this.drop(w, i, "time")); else if (w.t - dt < WALL.rise) w.parts.forEach((q, i) => { if (q) q.block.tall = Math.max(0.02, w.plan.parts[i]!.tall * Math.min(1, w.t / WALL.rise)); });
+      // it starts too low to be in anyone's way, so whoever is headed over it has to look again once it isn't
+      if (w.t >= WALL.rise / 2 && w.t - dt < WALL.rise / 2) this.world.stir(); return w.parts.some((q) => q);
+    });
   }
   clear() { for (const w of this.list) for (const q of w.parts) if (q) this.world.blocks.splice(this.world.blocks.indexOf(q.block), 1); this.list = []; this.world.stir(); }
 }
