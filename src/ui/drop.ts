@@ -18,7 +18,7 @@ export function bulletDrop(r: Rifle, was: Rifle) {
     ${MEN.map(man).join("")}<path class="ground" d="M0 ${GROUND}H${W}"/><path class="sight" d="M${L} ${Y(EYE)}H${W}"/>
     ${other ? `<path class="was" d="${path(was)}"/>` : ""}<path class="shot" d="${path(r)}"/>
     ${/* the path only ever comes down, so on the near side of somebody it's above the label, unless it's about to land */ MEN.map((m) => { const d = low(r, m), hit = d < EYE, near = d < 1.15; return `${hit ? `<circle cx="${X(m)}" cy="${Y(EYE - d).toFixed(1)}" r="3.5"/>` : ""}<text x="${X(m) + (near ? -11 : 11)}" y="${GROUND - 7}" class="${hit ? "" : "miss"}" text-anchor="${near ? "end" : "start"}">${flat ? "" : cm(d)}</text><text class="dim" x="${X(m)}" y="${H - 4}" text-anchor="middle">${m} m</text>`; }).join("")}
-    <g class="at"><path d="M0 0V${GROUND}"/><circle r="3.5"/></g></svg>`), svg = f.querySelector("svg")!, at = f.querySelector<SVGGElement>(".at")!, dot = at.querySelector("circle")!, note = f.querySelector("span")!;
-  svg.onpointermove = (e) => { const b = svg.getBoundingClientRect(), m = Math.min(FAR, Math.max(1, (((e.clientX - b.left) / b.width) * W - L) / (W - L - R) * FAR)), d = low(r, m); at.style.opacity = "1"; at.style.transform = `translateX(${X(m)}px)`; dot.setAttribute("cy", `${Math.min(GROUND, Y(EYE - d))}`); note.textContent = `${Math.round(m)} m: ${d < 0.01 ? "dead on" : `${cm(d)} low, hits ${lands(d)}`}`; };
-  svg.onpointerleave = () => { at.style.opacity = "0"; note.textContent = rest; }; return f;
+    <circle class="at" r="3.5"/></svg>`), svg = f.querySelector("svg")!, dot = f.querySelector<SVGCircleElement>(".at")!;
+  svg.onpointermove = (e) => { const b = svg.getBoundingClientRect(), m = Math.min(FAR, Math.max(1, (((e.clientX - b.left) / b.width) * W - L) / (W - L - R) * FAR)), d = low(r, m); dot.style.opacity = "1"; dot.setAttribute("cx", `${X(m)}`); dot.setAttribute("cy", `${Math.min(GROUND, Y(EYE - d))}`); };
+  svg.onpointerleave = () => (dot.style.opacity = "0"); return f;
 }
