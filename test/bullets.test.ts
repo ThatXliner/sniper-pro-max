@@ -4,7 +4,7 @@ import { Collision } from "../src/engine/world";
 import { noTags, segSeg, type Actor } from "../src/game/actor";
 import { Bullets, needed } from "../src/game/bullets";
 import { EARLY, READY } from "../src/game/reload";
-import { GUNS, PARTS, RIFLES, STOCK, ZERO, fade, fitted, gap, holdover, pace, picture, rapid, tuned, zeroLift, type Rifle, loadSettings, sweet, through } from "../src/game/config";
+import { GUNS, PARTS, RAMROD, RIFLES, ZERO, fade, fitted, gap, holdover, pace, picture, rapid, tuned, zeroLift, type Rifle, loadSettings, sweet, through } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { GLASS, RUNGS, holds, ladder } from "../src/ui/holds";
 import { MAPS, buildKit } from "../src/world/build";
@@ -22,13 +22,15 @@ function under(r: Rifle, metres: number, fps: number, raised = 0) {
 }
 const rifle = (id: string) => RIFLES.find((r) => r.id === id)!;
 
-test("flat rifles hit the crosshair at any distance", () => { for (const id of ["intervention", "barrett"]) for (const d of [10, 40, 90]) expect(Math.abs(under(rifle(id), d, 60))).toBeLessThan(0.001); });
-test("the others are true at zero range and land on their scope marks beyond it", () => {
-  for (const r of RIFLES.filter((q) => q.drop && !q.throws)) { expect(Math.abs(under(r, ZERO, 60))).toBeLessThan(0.01); for (const d of [40, 60, 80]) expect(under(r, d, 60)).toBeCloseTo(Math.tan(holdover(r, d)) * d, 1); expect(under(r, 60, 60)).toBeGreaterThan(0.1); }
+test("the four big snipers hardly drop: a head you aim at is still a head at 90 m", () => { for (const id of ["intervention", "awp", "barrett", "bfg50"]) for (const d of [10, 40, 90]) expect(Math.abs(under(rifle(id), d, 60))).toBeLessThan(0.14); });
+test("their scopes get no range marks on top of the crosshair, and the Scout keeps its own", () => { for (const id of ["intervention", "awp", "barrett", "bfg50"]) expect(holds(rifle(id), 9, 1)).toBe(""); expect(holds(rifle("scout"), 30, 1)).not.toBe(""); });
+test("every gun is true at zero range and lands on its scope marks beyond it", () => {
+  for (const r of RIFLES.filter((q) => q.drop && !q.throws)) { expect(Math.abs(under(r, ZERO, 60))).toBeLessThan(0.01); for (const d of [40, 60, 80]) expect(under(r, d, 60)).toBeCloseTo(Math.tan(holdover(r, d)) * d, 1); expect(under(r, 60, 60)).toBeGreaterThan(0.01); }
 });
 test("drop doesn't depend on frame rate", () => { const r = rifle("mosin"); expect(under(r, 70, 30)).toBeCloseTo(under(r, 70, 240), 2); });
 test("turning the drop slider to nothing makes any rifle flat", () => { expect(Math.abs(under(tuned(rifle("mosin"), { drop: 0 }), 80, 60))).toBeLessThan(0.001); });
-test("a gun that shoots flat can be given drop, and has none until you ask", () => { for (const r of RIFLES.filter((q) => !q.drop)) { expect(tuned(r, STOCK).drop).toBe(0); expect(tuned(r, { drop: 0 }).drop).toBe(0); expect(under(tuned(r, { drop: 1.5 }), 60, 60)).toBeCloseTo(under(rifle("scout"), 60, 60), 1); } });
+test("one gravity pulls on everything but a firework", () => { for (const r of [...GUNS, RAMROD]) expect(r.drop).toBe(r.id === "firework" ? 0 : rifle("scout").drop); });
+test("the Mosin's round flies just like the Scout's, so what you learn on one works on the other", () => { const m = rifle("mosin"), s = rifle("scout"); for (const d of [30, 60, 100, 150]) { expect(under(m, d, 60)).toBeCloseTo(under(s, d, 60), 5); expect(d / m.velocity).toBe(d / s.velocity); } });
 test("tunes saved before a slider existed still work", () => { const old = { cycle: 1.5 } as Parameters<typeof tuned>[1]; expect(Number.isFinite(tuned(rifle("mosin"), old).drop)).toBe(true); });
 /** Hits it takes to put someone down from this far, all in one place. */
 const takes = (id: string, zone: "head" | "torso" | "limb", m: number) => Math.ceil(100 / (rifle(id).damage[zone] * fade(rifle(id), m)) - 1e-9);
@@ -86,8 +88,9 @@ test("what sonar says a wall costs is thickness over softness, and the thickest 
   expect(cost("concrete")).toBe(0); expect(cost("concrete", 0.3)).toBeCloseTo(3, 2); expect(cost("wood", 0.3)).toBeCloseTo(0.6, 2); expect(cost("concrete", 0.2, 0.1)).toBeCloseTo(3, 2); expect(cost("concrete", 3)).toBe(Infinity);
 });
 test("sonar agrees with the bullet on every map", () => {
+  // 1.61, because some ledges are exactly 1.6 m up, and a shot along the top of one comes down to rounding
   for (const def of MAPS) {
-    const world = new Collision(buildKit(def).soup), guns = RIFLES.filter((r) => !r.throws), at = def.posts.map((p) => new THREE.Vector3(p.peek[0]!, p.peek[1]! + 1.6, p.peek[2]!)); let shots = 0, walls = 0, wrong = 0;
+    const world = new Collision(buildKit(def).soup), guns = RIFLES.filter((r) => !r.throws), at = def.posts.map((p) => new THREE.Vector3(p.peek[0]!, p.peek[1]! + 1.61, p.peek[2]!)); let shots = 0, walls = 0, wrong = 0;
     for (const [i, a] of at.entries()) for (const [j, h] of at.entries()) { if (i === j || a.distanceTo(h) < 4) continue; const r = guns[(i * 7 + j) % guns.length]!, need = needed(world, a, h, r), got = reaches(world, a, h, r); shots++; if (got && need > 0) walls++; if (got !== need <= r.power) wrong++; }
     console.log(def.id, { shots, walls, wrong }); expect(walls).toBeGreaterThan(5); expect(wrong / shots).toBeLessThan(0.003);
   }

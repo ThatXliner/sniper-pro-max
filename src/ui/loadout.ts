@@ -1,5 +1,5 @@
 import { at as file } from "../engine/files";
-import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SIDEARMS, SLOTS, STOCK, TUNE_RANGE, fitted, harm, holdover, leastDrop, pace, partsFor, plain, rifleOf, saveSettings, slotsOf, takes, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
+import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SIDEARMS, SLOTS, STOCK, TUNE_RANGE, fitted, harm, holdover, pace, partsFor, plain, rifleOf, saveSettings, slotsOf, takes, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
 import { gunKey, gunOn, type Action } from "../engine/keys";
 import { FAR } from "../game/range";
 import { WALK } from "../game/player";
@@ -117,7 +117,7 @@ export class LoadoutScreen {
   private workshop() {
     const r = rifleOf(this.l), box = h("div", "workshop"), save = () => saveSettings(this.s), sliders = h("div", "sliders"), t = { ...STOCK, ...(this.s.tunes[r.id] ?? {}) };
     if (r.id !== "mosin") { const paints = h("div", "paints"); for (const p of PAINTS) { const b = button(this.game.paint(r) === p ? "on" : "", "", () => { this.s.paints[r.id] = p; save(); this.go("paint"); }); b.style.background = `#${p.toString(16).padStart(6, "0")}`; b.ariaLabel = `Paint ${p.toString(16)}`; paints.append(b); } box.append(paints); }
-    for (const k of TUNE_RANGE) sliders.append(slider(k.label, t[k.key], k.key === "drop" ? leastDrop(r) : k.min, k.max, 0.05, (v) => { this.s.tunes[r.id] = { ...STOCK, ...(this.s.tunes[r.id] ?? {}), [k.key]: v }; this.compare(); }, (v) => { const say = UNITS[k.key], on = (x: number) => say(tuned(fitted(r, this.l.parts), { ...(this.s.tunes[r.id] ?? {}), [k.key]: x })); return on(v) + (Math.abs(v - 1) < 0.001 ? "" : ` <s>${on(1).replace(/ at .*/, "")}</s>`); }, save));
+    for (const k of TUNE_RANGE) if (k.key !== "drop" || r.drop) sliders.append(slider(k.label, t[k.key], k.min, k.max, 0.05, (v) => { this.s.tunes[r.id] = { ...STOCK, ...(this.s.tunes[r.id] ?? {}), [k.key]: v }; this.compare(); }, (v) => { const say = UNITS[k.key], on = (x: number) => say(tuned(fitted(r, this.l.parts), { ...(this.s.tunes[r.id] ?? {}), [k.key]: x })); return on(v) + (Math.abs(v - 1) < 0.001 ? "" : ` <s>${on(1).replace(/ at .*/, "")}</s>`); }, save));
     box.append(sliders, button("link", "Back to stock", () => { delete this.s.tunes[r.id]; delete this.s.paints[r.id]; this.change(plain(r.id)); })); return box;
   }
   /** Shows a card on the right while you point at it. The gun itself waits a moment, so sweeping across doesn't swap ten of them. */

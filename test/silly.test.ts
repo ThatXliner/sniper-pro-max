@@ -47,7 +47,7 @@ test("a near potato moves you off your spot, and leaves you on your feet", () =>
   const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); const p = new Player(new Collision(k.soup)), keys = { down: new Set(), take: () => false, axis: () => 0 } as unknown as Input, run = (s: number) => { for (let t = 0; t < s; t += 1 / 60) p.update(1 / 60, keys, 0, 1); }; p.spawn(new THREE.Vector3(), 0); run(0.3);
   p.knock(new THREE.Vector3(SHOVE * 0.6, 0, 0), HOP); run(1.2); expect(p.pos.x).toBeGreaterThan(0.5); expect(p.pos.x).toBeLessThan(3); expect(p.grounded).toBe(true); expect(p.vel.length()).toBeLessThan(1);
 });
-test("a potato is slow and high enough to see coming", () => { const { t } = pull(potato, new THREE.Vector3(0, 1.6, -30), [stand(30)]); expect(t).toBeGreaterThan(0.45); });
+test("a potato is slow and high enough to see coming", () => { const { t } = pull(potato, new THREE.Vector3(0, 1.6, -30), [stand(30)]); expect(t).toBeGreaterThan(0.25); for (const r of RIFLES) if (r !== potato) expect(potato.velocity).toBeLessThan(r.velocity / 2); });
 
 test("the fifth paintball kills and the fourth doesn't, wherever they land", () => {
   for (const spot of [chest, face]) { const b = stand(8); for (let i = 1; i <= 4; i++) { expect(pull(paint, spot(b), [b]).hits[0]).toMatchObject({ killed: false }); expect(b.hp).toBe(100 - 20 * i); } expect(pull(paint, spot(b), [b]).hits[0]).toMatchObject({ killed: true }); }

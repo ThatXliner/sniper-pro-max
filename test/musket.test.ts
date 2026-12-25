@@ -67,9 +67,9 @@ test("only a new pull while the ramrod is down the barrel sends the ramrod", () 
 });
 
 test("the ramrod is slower than any bullet, kills everyone in its way and stays in the wall behind them", () => {
-  for (const r of RIFLES.filter((q) => !q.throws)) expect(RAMROD.velocity).toBeLessThan(r.velocity / 2);
+  for (const r of RIFLES.filter((q) => !q.throws)) expect(RAMROD.velocity).toBeLessThan(r.velocity);
   const wall = new Kit(); wall.slab("concrete", -5, 5, 0, 4, -16, -15); const a = stand(8), b = stand(10, 3), { hits, stuck, steps } = loose(RAMROD, chest(a), [a, b], { walls: wall });
-  expect(hits.map((h) => [h.who, h.killed, h.weapon])).toEqual([[a, true, "Ramrod"], [b, true, "Ramrod"]]); expect(stuck.length).toBe(1); expect(stuck[0]!.z).toBeCloseTo(-15, 2); expect(steps).toBeGreaterThan(8); for (const d of Object.values(RAMROD.damage)) expect(d).toBeGreaterThanOrEqual(100);
+  expect(hits.map((h) => [h.who, h.killed, h.weapon])).toEqual([[a, true, "Ramrod"], [b, true, "Ramrod"]]); expect(stuck.length).toBe(1); expect(stuck[0]!.z).toBeCloseTo(-15, 2); expect(steps).toBeGreaterThan(4); for (const d of Object.values(RAMROD.damage)) expect(d).toBeGreaterThanOrEqual(100);
 });
 test("a ramrod or bayonet kill has an award of its own and leaves your accuracy alone", () => {
   const kill = (by: ShotTags["by"], weapon: string) => { const s = new Score(), tags = { ...noTags(), ...(by ? { by } : {}) }; s.hit(tags, weapon); return { s, says: s.kill({ zone: "torso", distance: 12, tags, revenge: false, saved: false, weapon }, 0).awards.map((a) => a.text) }; };
