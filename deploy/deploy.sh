@@ -7,7 +7,10 @@ bun test --timeout 60000
 bun run build
 bun build server/main.ts --target bun --outfile build/server.js
 ssh big-mac 'mkdir -p ~/Developer/sniper-pro-max/site'
-rsync -a --delete dist/ big-mac:Developer/sniper-pro-max/site/
+# Upload the new bundles first, and keep the hashed bundles that open tabs still use.
+rsync -a dist/assets/ big-mac:Developer/sniper-pro-max/site/assets/
+rsync -a --delete --exclude='/assets/' --exclude='/index.html' dist/ big-mac:Developer/sniper-pro-max/site/
+rsync -a --checksum dist/index.html big-mac:Developer/sniper-pro-max/site/index.html
 # A restart ends every live game, so only do it for a new server.
 sum=$(shasum -a 256 < build/server.js)
 if [ "$sum" != "$(ssh big-mac 'shasum -a 256 < ~/Developer/sniper-pro-max/server.js')" ]; then
