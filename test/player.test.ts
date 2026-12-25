@@ -142,11 +142,6 @@ describe("movement", () => {
     test("it never squeezes into the gap under an invisible wall", () => { const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); k.slab("cobble", -30, 30, 0, 4, -30, -10); k.clip(-30, 30, 4.01, 12, -30, -10.05); const p = new Player(new Collision(k.soup)); p.spawn(new THREE.Vector3(0, 0.02, 0), 0); for (p.pitch = 0; p.pitch < 0.6; p.pitch += 0.002) expect(p.point(30)!.to.z).toBeGreaterThan(-10); });
     test("arriving puts you there standing still", () => { const p = at(0, 0, 40), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.5); const from = p.pos.clone(); expect(p.stepTo(new THREE.Vector3(3, 0, 32)).distanceTo(from)).toBe(0); expect(p.speed).toBe(0); run(p, pad(), 0.2); expect(p.pos.distanceTo(new THREE.Vector3(3, 0, 32))).toBeLessThan(0.1); });
   });
-  describe("dashing where you point", () => {
-    test("goes the way you look, whichever way you're running, and keeps your speed", () => { const { p } = sprintAt(), was = p.speed; p.yaw = Math.PI / 2; const x = p.pos.x, z = p.pos.z; p.dashTo(p.along(9.5)!.to); expect(p.pos.x).toBeCloseTo(x - 9.5, 0); expect(p.pos.z).toBeCloseTo(z, 0); expect(p.vel.x).toBeCloseTo(-was, 0); });
-    test("stops at walls instead of passing through", () => { const p = at(0, 0, -20, -Math.PI / 2); p.dashTo(p.along(9.5)!.to); expect(p.pos.x).toBeLessThan(4.8); expect(p.pos.x).toBeGreaterThan(4); });
-    test("there's nowhere to go when you're already against a wall", () => { expect(at(4.6, 0, -20, -Math.PI / 2).along(9.5)).toBeNull(); });
-  });
 });
 
 describe("getting past the end of something", () => {
@@ -197,7 +192,7 @@ for (const def of MAPS) test(`${def.id}: a random walk never falls out of the wo
   for (let s = 0; s < 40; s++) {
     const p = new Player(w), sp = def.spawns[s % 2 as 0 | 1][s % 6]!; p.legs = "flow"; p.spawn(new THREE.Vector3(...sp), s); let seed = s * 77 + 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const i = pad(); i.down.add("forward").add("sprint");
-    for (let n = 0; n < 60; n++) { p.yaw += (rnd() - 0.5) * 2.4; if (rnd() < 0.5) i.tap("jump"); if (rnd() < 0.4) i.tap("slide"); if (rnd() < 0.2) i.tap("dive"); if (rnd() < 0.3) { p.pitch = (rnd() - 0.5) * 1.6; if (rnd() < 0.5) { const way = p.point(30); if (way) p.stepTo(way.to); } else { const way = p.along(9.5); if (way) p.dashTo(way.to); } } run(p, i, 0.4); i.down.delete("jump"); i.down.delete("slide"); }
+    for (let n = 0; n < 60; n++) { p.yaw += (rnd() - 0.5) * 2.4; if (rnd() < 0.5) i.tap("jump"); if (rnd() < 0.4) i.tap("slide"); if (rnd() < 0.2) i.tap("dive"); if (rnd() < 0.3) { p.pitch = (rnd() - 0.5) * 1.6; if (rnd() < 0.5) { const way = p.point(30); if (way) p.stepTo(way.to); } } run(p, i, 0.4); i.down.delete("jump"); i.down.delete("slide"); }
     expect(p.pos.y).toBeGreaterThan(def.bounds.min[1] - 0.1); expect(p.pos.x).toBeGreaterThan(def.bounds.min[0]); expect(p.pos.x).toBeLessThan(def.bounds.max[0]); expect(p.pos.z).toBeGreaterThan(def.bounds.min[2]); expect(p.pos.z).toBeLessThan(def.bounds.max[2]);
   }
 }, 30000);

@@ -177,10 +177,17 @@ export const TUNE_RANGE: { key: keyof Tune; label: string; min: number; max: num
 ];
 export const PAINTS = [0x5d6b52, 0x3f6f73, 0x77716a, 0x8b6a3f, 0x2b2d31, 0xd8d2c4, 0xa33b32, 0xd98a2b, 0x4a5a94, 0xc77fa0];
 
-/** Health starts coming back this many seconds after the last hit, at this much a second. */
-export const HEAL = { after: 4, rate: 25 };
+/** Health starts coming back this many seconds after the last hit, and from nothing to full takes this many more. */
+export const HEAL = { after: 5, full: 6 };
+/** Health after another `dt` seconds of healing. It climbs a parabola, so the more you have the faster the rest comes. */
+export const healed = (hp: number, dt: number) => Math.min(100, 100 * (Math.sqrt(Math.max(0, hp) / 100) + dt / HEAL.full) ** 2);
 /** A character's power. Characters are in characters.ts. */
-export type Tool = "grapple" | "blink" | "shift" | "pulse" | "rush" | "updraft" | "none";
+export type Tool = "grapple" | "blink" | "wall" | "pulse" | "updraft" | "none";
+const TOOLS: readonly Tool[] = ["grapple", "blink", "wall", "pulse", "updraft", "none"];
+/** What a power was called before, so whoever picked it still has its character. */
+const RETOOLED: Record<string, Tool> = { shift: "wall" };
+/** A power by whatever name it was saved or filmed under. */
+export const toolOf = (name: unknown): Tool | null => { const t = RETOOLED[name as string] ?? name; return TOOLS.includes(t as Tool) ? (t as Tool) : null; };
 export type Legs = "classic" | "flow";
 export type Difficulty = "ducks" | "braindead" | "chill" | "normal" | "sharp" | "sweaty" | "promax";
 /** What good players do besides shooting straight. A level without it does none of this. */
@@ -254,7 +261,7 @@ const fuss = (l: Loadout) => Object.keys(l.parts).length + +(l.knife !== "kabar"
 function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown }): Settings {
   // before loadouts there was one saved rifle; it becomes the pick
   const { rifle, known: _, ...saved } = raw, s: Settings = { ...structuredClone(DEFAULTS), ...saved }, now = (id: string) => RENAMED[id] ?? id;
-  if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty; if (!MODES.includes(s.mode)) s.mode = DEFAULTS.mode;
+  s.tool = toolOf(s.tool) ?? DEFAULTS.tool; if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty; if (!MODES.includes(s.mode)) s.mode = DEFAULTS.mode;
   const box: SandboxSetup = { ...DEFAULTS.sandbox, ...saved.sandbox }; s.sandbox = { ...box, bots: Math.min(FIELD, Math.max(0, Math.floor(box.bots) || 0)), level: LEVELS.includes(box.level) ? box.level : DEFAULTS.sandbox.level };
   // a loadout's gun could once be swapped, leaving two of one gun and none of another; the one in use wins, then the one with the most done to it
   const held = s.loadouts[s.pick], rank = (l: Loadout) => (l === held ? 99 : fuss(l));

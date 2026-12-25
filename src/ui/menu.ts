@@ -12,6 +12,7 @@ import { RULES } from "../net/protocol";
 import { MAPS } from "../world/build";
 import { accountPanel } from "./account";
 import { CharacterScreen, powerIcon } from "./character";
+import { rank } from "./badge";
 import { button, h, slider } from "./dom";
 import { gear, glance } from "./glance";
 import { LoadoutScreen } from "./loadout";
@@ -28,6 +29,7 @@ const CREDITS = `
 <p>The Brown Bess is real flintlocks, recorded by <a href="https://freesound.org/people/aaronsiler/sounds/128979/" target="_blank" rel="noopener">aaronsiler</a> and <a href="https://freesound.org/people/J8054/sounds/648749/" target="_blank" rel="noopener">J8054</a> and remixed, under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
 <p>The firework is remixed from “Fireworks, Crackle, A” by <a href="https://freesound.org/people/InspectorJ/sounds/328864/" target="_blank" rel="noopener">InspectorJ</a> under CC BY 4.0, and “Fireworks Rocket” by <a href="https://freesound.org/people/qubodup/sounds/238955/" target="_blank" rel="noopener">Iwan Gabovitch</a> under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</p>
 <p>Skip’s teleport is real breaths, coats and thuds, recorded by abrmy, helhel, saturdaysoundguy, NIKOKnecht, Nic3_one, NenadSimic and ani_music on Freesound (CC0).</p>
+<p>Shift’s wall is real ice being cracked, struck and broken, recorded by timbreknight, Mooe, ultraaxvii, jakubp.jp, itinerantmonk108, InMotionAudio and AugustSandberg on Freesound (CC0).</p>
 <p>Most other gunshots are real recordings from the Free Firearm Sound Library (CC0). Foley from OpenGameArt and Freesound contributors (CC0): Kenney, Fantozzi, Wdomino, Eipeiknip, Shamewap, qubodup, FxKid2, SypherZent, minituffy, Harrisando and others.</p>
 <p>Hit marker, kill and headshot sounds from Phantom Forces by StyLiS Studios.</p>
 <p>Scanned surfaces, props, skies, the Mosin-Nagant and the Walther P38 are from Poly Haven (CC0). The other rifles, the knives, the grenades, the attachments, the gloves and the soldiers were modelled for this game. The hands inside the gloves are from Blender Studio's Human Base Meshes (CC0).</p>
@@ -129,7 +131,7 @@ export class Menu {
   private you() {
     const d = h("section", "yours"), r = this.game.primary, l = this.game.loadout, who = characterOf(this.s.tool), paused = this.phase === "paused", bench = (at?: Bench) => { this.click(); this.go("loadout", at); };
     if (paused) d.append(h("div", "gun", `<img src="${file(`/ui/${l.rifle}.webp`)}" alt="" draggable="false"/>`)); else d.append(button("whoami", `${powerIcon(who)}<b>${who.name}</b><span>${who.power}${who.carry ? ` on ${this.game.key("tool")}` : ""}</span>`, () => { this.click(); this.go("character"); }));
-    d.append(h("h2", "", r.name), h("p", "tally-of", tally(this.account.totals, r.name)), paused ? glance(r) : h("p", "", r.blurb), gear(l, bench), this.other(() => bench("second")), button("edit", "Edit loadout", () => bench())); return d;
+    if (!paused && this.phase !== "over") d.prepend(rank(this.account.totals.points)); d.append(h("h2", "", r.name), h("p", "tally-of", tally(this.account.totals, r.name)), paused ? glance(r) : h("p", "", r.blurb), gear(l, bench), this.other(() => bench("second")), button("edit", "Edit loadout", () => bench())); return d;
   }
   /** The gun in slot 2, in one line. */
   private other(go: () => void) { const r = weaponOf(this.s.second)!, b = button("other", `<img src="${file(`/ui/${r.id}.webp`)}" alt="" draggable="false"/><span>Second gun</span><b>${r.name}</b>`, go); b.ariaLabel = `Second gun: ${r.name}. Change`; return b; }
@@ -202,7 +204,8 @@ export class Menu {
   }
   private report(r: Result) {
     const s = r.score, d = h("section", "report", `<h1>${r.won ? "You won" : `${r.foe ?? "They"} won`}</h1><p class="line">${r.you} to ${r.them} in ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, "0")}</p>`);
-    d.append(h("dl", "", [["Kills", s.kills], ["Headshots", s.kills ? `${s.heads} (${Math.round((s.heads / s.kills) * 100)}%)` : 0], ["Deaths", s.deaths], ["Accuracy", `${Math.round(s.accuracy * 100)}%`], ["Longest", `${Math.round(s.longest)} m`], ["Best run", s.best], ["Points", s.points.toLocaleString("en")]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(""))); return d;
+    d.append(h("dl", "", [["Kills", s.kills], ["Headshots", s.kills ? `${s.heads} (${Math.round((s.heads / s.kills) * 100)}%)` : 0], ["Deaths", s.deaths], ["Accuracy", `${Math.round(s.accuracy * 100)}%`], ["Longest", `${Math.round(s.longest)} m`], ["Best run", s.best], ["Points", s.points.toLocaleString("en")]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")));
+    if (!s.practice) d.append(rank(this.account.totals.points, s.points)); return d;
   }
 
   /** The strip along the top: pages on the left, everything else on the right. */

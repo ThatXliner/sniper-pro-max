@@ -2,6 +2,7 @@ import { KNIVES, LEVELS, NADES, PAINTS, PARTS, RAMROD, RIFLES, SIDEARMS, slotsOf
 import type { Cue } from "../game/bots";
 import type { Zone } from "../game/rig";
 import type { Totals } from "../game/totals";
+import type { Chip } from "../game/wall";
 
 /** Seats on each side, the score that wins, and how many seconds there are to get it. Bots keep whatever people don't fill. */
 export const RULES = { live: { seats: 8, goal: 50, limit: 300 }, duel: { seats: 1, goal: 3, limit: 180 } }, SEATS = RULES.live.seats, GOAL = RULES.live.goal;
@@ -20,10 +21,10 @@ export type Team = 0 | 1;
 export type V = [number, number, number];
 /** One body in a picture of the match. */
 export type Body = [id: number, life: number, alive: 0 | 1, hp: number, x: number, y: number, z: number, yaw: number, pitch: number, vx: number, vy: number, vz: number, crouch: number, aim: number, air: 0 | 1, charge: number, target: number];
-export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; deaths: number; /** what's in their hands */ held: Held }
+export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; deaths: number; /** what's in their hands */ held: Held; /** how much they've played, as they say. Missing for bots and for browsers that don't send it */ level?: number }
 
 export type Down =
-  | { t: "welcome"; id: number; team: Team; seats: Seat[]; smoke: [...V, number][]; /** seconds until the next round, 0 while one is on */ rest: number }
+  | { t: "welcome"; id: number; team: Team; seats: Seat[]; smoke: [...V, number][]; /** walls standing: what each is called, where, which way it faces, how old it is and a bit for each part that's gone */ walls: [key: string, ...V, yaw: number, age: number, gone: number][]; /** seconds until the next round, 0 while one is on */ rest: number }
   | { t: "full" }
   | { t: "seats"; seats: Seat[] }
   | { t: "snap"; at: number; clock: number; score: [number, number]; b: Body[] }
@@ -31,6 +32,8 @@ export type Down =
   | { t: "shot"; id: number; o: V; d: V; speed: number; w: string; drop?: number; quiet?: boolean }
   /** someone switched to something else */
   | { t: "hold"; id: number; held: Held }
+  /** somebody's level changed */
+  | { t: "level"; id: number; n: number }
   /** somebody is on their way through the dark. Where to is theirs to know until they're there */
   | { t: "fade"; id: number }
   | { t: "hurt"; from: number; hp: number; damage: number; gun: string; head: boolean }
@@ -38,6 +41,9 @@ export type Down =
   | { t: "nade"; id: number; n: number; kind: NadeId; p: V; v: V }
   /** `damage` is what a bot's does in the middle; people work out their own */
   | { t: "burst"; id: number; n: number; kind: NadeId; p: V; cooked: number; damage?: number }
+  /** somebody raised a wall, and somebody took a piece out of one */
+  | { t: "wall"; id: number; n: number; p: V; yaw: number }
+  | ({ t: "chip" } & Chip)
   /** a bot is up to something you should see or hear coming. `to` is where it ends up, `s` the seconds until it does */
   | { t: "cue"; id: number; kind: Cue; p: V }
   /** what somebody threw has landed. `on` is who it landed on, 0 for a wall, and `lit` is who sparkles now */
@@ -62,11 +68,16 @@ export type Up =
   | { t: "nade"; n: number; kind: NadeId; p: V; v: V }
   | { t: "land"; p: V }
   | { t: "burst"; n: number; kind: NadeId; p: V; cooked: number }
+  | { t: "wall"; n: number; p: V; yaw: number }
+  /** what this player's own rounds and grenades did to a wall */
+  | ({ t: "chip" } & Chip)
   | { t: "decoy"; p: V }
   | { t: "reload" }
   /** where something this player threw has landed */
   | { t: "splat"; w: string; p: V; n: V; on: number }
   | { t: "hold"; held: Held }
+  /** your level, which is yours to say and nobody's to rely on */
+  | { t: "lv"; n: number }
   | { t: "fade" };
 
 /** The most one hit from each weapon can take, by the name it goes by in the feed. */
@@ -88,7 +99,7 @@ type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held">;
 const UP: Record<Up["t"], Shape> = {
   me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {},
   shot: { o: "vec", d: "vec", speed: "num", w: "str", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
-  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, decoy: { p: "vec" }, reload: {}, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, fade: {},
+  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, decoy: { p: "vec" }, reload: {}, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, fade: {},
 };
 const num = (x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < 1e5;
 const fits = { num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id) };

@@ -6,6 +6,7 @@ import { Manner } from "../game/manner";
 import { Crossing, over, type Trip } from "../game/passage";
 import type { Rig } from "../game/rig";
 import type { Held } from "../game/config";
+import type { Chip } from "../game/wall";
 import { BREAK, r2, r3, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "./protocol";
 
 /** Seconds the picture runs behind the server, so there is always a next one to glide toward. */
@@ -26,7 +27,7 @@ export interface Stage {
   /** somebody else fired */ round(b: Bot, m: Extract<Down, { t: "shot" }>): void;
   /** the server says you were hit and what's left of you */ hurt(from: Bot, m: Extract<Down, { t: "hurt" }>): void;
   /** the feed: ids already turned into names, sides as you see them */ kill(k: { name: string; team: Team; you: boolean }, v: { name: string; team: Team; you: boolean }, gun: string, head: boolean): void;
-  nade(key: string, m: Extract<Down, { t: "nade" }>, by: Bot | undefined): void; burst(key: string, m: Extract<Down, { t: "burst" }>, foe: boolean, by: Bot | undefined): void; smoke(at: THREE.Vector3, age: number): void;
+  nade(key: string, m: Extract<Down, { t: "nade" }>, by: Bot | undefined): void; burst(key: string, m: Extract<Down, { t: "burst" }>, foe: boolean, by: Bot | undefined): void; smoke(at: THREE.Vector3, age: number): void; wall(key: string, at: THREE.Vector3, yaw: number, age?: number, gone?: number): void; chip(c: Chip): void;
   /** something somebody threw has landed, your own too: that one only says who sparkles */ splat(by: Bot | null, m: Extract<Down, { t: "splat" }>): void;
   /** somebody on their way through the dark, as far as they've got, or null once it's over */ trip(b: Bot, t: Trip | null, now?: "gone" | "here"): void;
   away(): void; over(): void; round0(): void; /** a look at everyone, because it's been quiet */ ping(): void; lost(why: string): void;
@@ -36,14 +37,14 @@ export interface Stage {
 export class Live implements Cast {
   bots: Puppet[] = []; score: [number, number] = [0, 0]; clock = 0;
   private stage: Stage | null = null; private early: Down[] = []; private snaps: { at: number; b: Map<number, Body> }[] = []; private ahead = -Infinity; private t = 0; private sent = 0; private who: Person | null = null; private closed = false; /** when the next round starts, on this machine's clock */ private next = 0;
-  private constructor(private ws: WebSocket, readonly id: number, /** which end of the map you're on */ readonly side: Team, private roster: Seat[], private clouds: [...V, number][], /** the game it belongs to */ readonly game: string) {}
+  private constructor(private ws: WebSocket, readonly id: number, /** which end of the map you're on */ readonly side: Team, private roster: Seat[], private clouds: [...V, number][], private walls: Extract<Down, { t: "welcome" }>["walls"], /** the game it belongs to */ readonly game: string) {}
 
   /** Takes a seat, or says in plain words why it couldn't. */
-  static join(q: { kind: Kind; map: string; room: string; name: string; bots: string }, game: string): Promise<Live> {
+  static join(q: { kind: Kind; map: string; room: string; name: string; bots: string; lv: string }, game: string): Promise<Live> {
     return new Promise((ok, no) => {
       const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?${new URLSearchParams(q)}`); let live: Live | null = null;
       const late = setTimeout(() => ws.close(), 6000);
-      ws.onmessage = (e) => { const m = JSON.parse(e.data as string) as Down; if (live) { live.hear(m); return; } if (m.t === "full") { no(new Error("That game is full.")); return; } if (m.t !== "welcome") return; clearTimeout(late); live = new Live(ws, m.id, m.team, m.seats, m.smoke, game); if (m.rest) live.next = performance.now() + m.rest * 1000; ok(live); };
+      ws.onmessage = (e) => { const m = JSON.parse(e.data as string) as Down; if (live) { live.hear(m); return; } if (m.t === "full") { no(new Error("That game is full.")); return; } if (m.t !== "welcome") return; clearTimeout(late); live = new Live(ws, m.id, m.team, m.seats, m.smoke, m.walls, game); if (m.rest) live.next = performance.now() + m.rest * 1000; ok(live); };
       ws.onclose = () => { clearTimeout(late); if (live) { if (!live.closed) { live.closed = true; live.stage?.lost("Lost the connection to that game."); } } else no(new Error("Couldn't reach the live server.")); };
     });
   }
@@ -55,7 +56,7 @@ export class Live implements Cast {
   private send(m: Up) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
   close() { this.closed = true; this.ws.close(); if (this.stage) for (const b of this.bots) { this.lost(b); b.rig.setVisible(false); this.stage.free(b.team, b.rig); } this.bots = []; }
   /** Puts everyone on the field. */
-  enter(stage: Stage, me: Person) { this.who = me; this.stage = stage; this.bots = []; this.seat(this.roster); for (const [x, y, z, age] of this.clouds) stage.smoke(new THREE.Vector3(x, y, z), age); this.clouds = []; for (const m of this.early.splice(0)) this.hear(m); }
+  enter(stage: Stage, me: Person) { this.who = me; this.stage = stage; this.bots = []; this.seat(this.roster); for (const [x, y, z, age] of this.clouds) stage.smoke(new THREE.Vector3(x, y, z), age); this.clouds = []; for (const [key, x, y, z, yaw, age, gone] of this.walls.splice(0)) stage.wall(key, new THREE.Vector3(x, y, z), yaw, age, gone); for (const m of this.early.splice(0)) this.hear(m); }
 
   private seat(list: Seat[]) {
     this.roster = list; const s = this.stage; if (!s) return; const here = new Map(list.map((x) => [x.id, x]));
@@ -73,6 +74,7 @@ export class Live implements Cast {
     if (m.t === "snap") { this.score = m.score; this.clock = m.clock; this.snaps.push({ at: m.at, b: new Map(m.b.map((x) => [x[0], x])) }); if (this.snaps.length > 24) this.snaps.shift(); const gap = m.at - this.t; this.ahead = !Number.isFinite(this.ahead) || Math.abs(gap - this.ahead) > 0.5 ? gap : Math.max(gap, this.ahead - 0.002); }
     else if (m.t === "seats") this.seat(m.seats);
     else if (m.t === "shot") { const b = by(m.id); if (b?.alive) { b.recoil = 1; s.round(b, m); } }
+    else if (m.t === "level") { const x = this.roster.find((q) => q.id === m.id); if (x) x.level = m.n; }
     else if (m.t === "hold") { const x = this.roster.find((q) => q.id === m.id), b = by(m.id); if (x) x.held = m.held; if (b) this.arm(b, m.held); }
     else if (m.t === "fade") { const b = by(m.id); if (b?.alive) { b.away = new Crossing(b.pos, BEHIND); s.trip(b, b.away.trip, "gone"); } }
     else if (m.t === "hurt") { const b = by(m.from); if (b) s.hurt(b, m); }
@@ -83,6 +85,7 @@ export class Live implements Cast {
       s.kill(name(k, m.k), name(v, m.v), m.gun, m.head);
     }
     else if (m.t === "nade") { by(m.id)?.manner.throws(); s.nade(`${m.id}:${m.n}`, m, by(m.id)); } else if (m.t === "burst") s.burst(`${m.id}:${m.n}`, m, by(m.id)?.team !== 0, by(m.id));
+    else if (m.t === "wall") s.wall(`${m.id}:${m.n}`, new THREE.Vector3(...m.p), m.yaw); else if (m.t === "chip") s.chip({ key: m.key, i: m.i, damage: m.damage });
     else if (m.t === "cue") { const b = by(m.id); if (b?.alive && m.kind === "pin") b.manner.pulls(); if (b?.alive) s.hooks.cue(b, m.kind, new THREE.Vector3(...m.p)); }
     else if (m.t === "splat") { const b = by(m.id); if (b || m.id === this.id) s.splat(b ?? null, m); }
     else if (m.t === "away") s.away(); else if (m.t === "over") { this.score = m.score; s.over(); } else if (m.t === "round") s.round0(); else if (m.t === "ping") s.ping(); else if (m.t === "idle") { this.closed = true; this.ws.close(); s.lost("You were away for a while, so your seat went to a bot."); }
@@ -115,6 +118,10 @@ export class Live implements Cast {
   heard() { /* the server hears it too, from the shot itself */ }
   reloading() { this.send({ t: "reload" }); }
   hold(held: Held) { this.send({ t: "hold", held }); }
+  /** Says what level you are now. */
+  level(n: number) { this.send({ t: "lv", n }); }
+  /** What somebody says their level is, or 0 for a bot or somebody who doesn't. */
+  levelOf(id: number) { return this.roster.find((x) => x.id === id)?.level ?? 0; }
   dropDecoy(_: Person, p: THREE.Vector3) { this.send({ t: "decoy", p: flat(p) }); }
 
   /** Where you are, at most thirty times a second. */
@@ -126,5 +133,7 @@ export class Live implements Cast {
   splat(w: string, p: THREE.Vector3, n: THREE.Vector3, on: number) { this.send({ t: "splat", w, p: flat(p), n: unit(n), on }); }
   ouch(h: Hit, dead: boolean) { this.send({ t: "ouch", from: h.from.id, damage: r2(h.damage), gun: h.weapon, head: h.zone === "head", dead }); }
   nade(n: number, kind: Extract<Up, { t: "nade" }>["kind"], p: THREE.Vector3, v: THREE.Vector3) { this.send({ t: "nade", n, kind, p: flat(p), v: flat(v) }); }
+  wall(n: number, at: THREE.Vector3, yaw: number) { this.send({ t: "wall", n, p: flat(at), yaw }); }
+  chip(c: Chip) { this.send({ t: "chip", ...c }); }
   burst(n: number, kind: Extract<Up, { t: "burst" }>["kind"], p: THREE.Vector3, cooked: number) { this.send({ t: "burst", n, kind, p: flat(p), cooked: r2(cooked) }); }
 }

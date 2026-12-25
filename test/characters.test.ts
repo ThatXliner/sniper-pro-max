@@ -4,7 +4,7 @@ import { Collision } from "../src/engine/world";
 import type { Pipeline } from "../src/engine/pipeline";
 import type { Fx } from "../src/game/fx";
 import { CHARACTERS, characterOf } from "../src/game/characters";
-import type { Tool } from "../src/game/config";
+import { loadSettings, toolOf, type Tool } from "../src/game/config";
 import { Player } from "../src/game/player";
 import { Kit } from "../src/world/kit";
 const models = { ...(await import("../src/game/models")) }; mock.module("../src/game/models", () => ({ loadGear: async () => ({ nade: () => new THREE.Object3D() }) }));
@@ -22,7 +22,6 @@ test("a pulse runs its time, then has to come back", () => {
   g.useTool(p); expect(went).toEqual(["pulse", "empty"]); wait(g, who.refill + 0.1); g.useTool(p); expect(went.at(-1)).toBe("pulse");
 });
 test("a kill brings a power back sooner", () => { const who = characterOf("pulse"), g = carry("pulse"); g.useTool(p); wait(g, who.lasts!); g.reward(); wait(g, who.refill - who.perKill + 0.1); g.useTool(p); expect(went.at(-1)).toBe("pulse"); });
-test("kills keep a rush going", () => { const g = carry("rush"); g.useTool(p); wait(g, 4); g.reward(); wait(g, 1.5); expect(g.running).toBeGreaterThan(0); });
 test("an updraft lifts you about six metres, and holding jump floats you down", () => {
   const drop = (hold: boolean) => {
     p.spawn(new THREE.Vector3(0, 0, 0), 0); p.glider = true; const g = carry("updraft"); g.useTool(p); let top = 0, t = 0;
@@ -33,14 +32,18 @@ test("an updraft lifts you about six metres, and holding jump floats you down", 
 });
 test("changing character keeps what's in the air and gives you the other power", () => {
   const slots = Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)), g = new Gadgets(world, { smoke: slots } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "none"), eye = new THREE.Vector3(0, 1.7, 0), blasts: string[] = []; g.onBlast = (k) => blasts.push(k);
-  g.cloud(new THREE.Vector3(0, 0, -10)); wait(g, 2); g.pull("frag", p); g.toss(p); g.become("rush"); expect(g.blocks(eye, new THREE.Vector3(0, 1.7, -20))).toBe(true); wait(g, 0.1); expect(g.blocks(eye, new THREE.Vector3(0, 1.7, -20))).toBe(true);
+  g.cloud(new THREE.Vector3(0, 0, -10)); wait(g, 2); g.pull("frag", p); g.toss(p); g.become("pulse"); expect(g.blocks(eye, new THREE.Vector3(0, 1.7, -20))).toBe(true); wait(g, 0.1); expect(g.blocks(eye, new THREE.Vector3(0, 1.7, -20))).toBe(true);
   g.useTool(p); expect(g.running).toBeGreaterThan(0); wait(g, 4); expect(blasts).toEqual(["frag"]);
 });
 test("changing back and forth doesn't refill a power", () => {
-  const g = carry("rush"); g.useTool(p); g.rest(); g.become("pulse"); expect(g.tool.n).toBe(1); g.become("rush"); expect(g.tool.n).toBe(0); g.useTool(p); expect(went.at(-1)).toBe("empty");
-  g.become("pulse"); wait(g, characterOf("rush").refill + 0.1); g.become("rush"); expect(g.tool.n).toBe(1);
+  const g = carry("pulse"); g.useTool(p); g.rest(); g.become("updraft"); expect(g.tool.n).toBe(2); g.become("pulse"); expect(g.tool.n).toBe(0); g.useTool(p); expect(went.at(-1)).toBe("empty");
+  g.become("updraft"); wait(g, characterOf("pulse").refill + 0.1); g.become("pulse"); expect(g.tool.n).toBe(1);
 });
 test("a new life starts with nothing half done", () => {
   for (const c of CHARACTERS) { p.spawn(new THREE.Vector3(0, 0, 0), 0); p.pitch = -0.5; const g = carry(c.tool); g.useTool(p); g.rest(); wait(g, 1); expect([g.running, g.mark, g.busy, p.move.at === "hook"]).toEqual([0, null, false, false]); expect(p.pos.length()).toBeLessThan(c.tool === "updraft" ? 9 : 0.1); }
   const g = carry("none"); g.pull("frag", p); g.rest(); expect(g.busy).toBe(false); wait(g, 5); expect(went).not.toContain("land");
+});
+test("anybody who was Jitter is somebody who still exists", () => {
+  expect(toolOf("rush")).toBeNull(); expect(CHARACTERS.some((c) => c.name === "Jitter")).toBe(false); const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => JSON.stringify({ tool: "rush" }) } as unknown as Storage;
+  try { expect(loadSettings().tool).toBe("grapple"); } finally { globalThis.localStorage = was; }
 });
