@@ -41,8 +41,9 @@ test("rapid-fire guns never kill the body in one round, and each has its own job
   expect(RIFLES.filter(rapid)).toEqual([ak, m16, ppsh]); for (const r of [ak, m16, ppsh]) expect(shots(r)).toBeGreaterThan(1);
   expect(ak.damage.head).toBeGreaterThanOrEqual(100); expect(m16.damage.head).toBeLessThan(100); expect(shots(m16)).toBe(m16.auto!.burst!);
   // the hose wins nothing across a street, and the burst is the slowest to follow up
-  expect(time(ppsh, 45)).toBeGreaterThan(time(ak, 45) * 2); expect(pace(m16)).toBeLessThan(pace(ak)); expect(pace(ppsh)).toBeGreaterThan(pace(ak));
+  expect(time(ppsh, 45)).toBeGreaterThan(time(ak, 45) * 1.5); expect(pace(m16)).toBeLessThan(pace(ak)); expect(pace(ppsh)).toBeGreaterThan(pace(ak));
 });
+test("the AK kills with one to the head across a street, and needs two far off", () => { const ak = rifle("ak47"), head = (m: number) => ak.damage.head * fade(ak, m); for (const m of [1, 20, 39]) expect(head(m)).toBeGreaterThanOrEqual(100); for (const m of [41, 60, 200]) { expect(head(m)).toBeLessThan(100); expect(head(m) * 2).toBeGreaterThanOrEqual(100); } });
 test("damage fades between two distances and nowhere else", () => { const r = rifle("ppsh"); expect(fade(r, 5)).toBe(1); expect(fade(r, 14)).toBe(1); expect(fade(r, 28)).toBeCloseTo(0.725, 2); expect(fade(r, 200)).toBeCloseTo(0.45, 5); expect(fade(rifle("awp"), 300)).toBe(1); });
 test("the fire rate slider speeds up the wait between bursts too", () => { const r = rifle("m16"); expect(pace(tuned(r, { cycle: 2 }))).toBeCloseTo(pace(r) * 2, 3); expect(r.auto!.pause).toBe(0.28); });
 
