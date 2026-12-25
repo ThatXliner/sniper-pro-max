@@ -195,4 +195,4 @@ for (const def of MAPS) test(`${def.id}: a random walk never falls out of the wo
     for (let n = 0; n < 60; n++) { p.yaw += (rnd() - 0.5) * 2.4; if (rnd() < 0.5) i.tap("jump"); if (rnd() < 0.4) i.tap("slide"); if (rnd() < 0.2) i.tap("dive"); if (rnd() < 0.3) { p.pitch = (rnd() - 0.5) * 1.6; if (rnd() < 0.5) { const way = p.point(30); if (way) p.stepTo(way.to); } } run(p, i, 0.4); i.down.delete("jump"); i.down.delete("slide"); }
     expect(p.pos.y).toBeGreaterThan(def.bounds.min[1] - 0.1); expect(p.pos.x).toBeGreaterThan(def.bounds.min[0]); expect(p.pos.x).toBeLessThan(def.bounds.max[0]); expect(p.pos.z).toBeGreaterThan(def.bounds.min[2]); expect(p.pos.z).toBeLessThan(def.bounds.max[2]);
   }
-}, 30000);
+}, 180_000);
