@@ -42,6 +42,6 @@ test("a level crossed mid-match is told once, and banking the match doesn't tell
 test("practice earns nothing toward the level shown", () => { const s = new Score(true); s.kill({ zone: "head", distance: 20, tags: noTags(), revenge: false, saved: false, weapon: "AWP" }, 0); expect(new Career({ getItem: () => null, setItem: () => {} }).pending(s)).toBe(0); });
 test("kills count toward your level from Normal up", () => { const { earnsXp, LEVELS } = require("../src/game/config"); expect(LEVELS.filter(earnsXp)).toEqual(["normal", "sharp", "sweaty", "promax"]); });
 test("the level-up chime is a cue that ships and stays small", () => {
-  const { existsSync, statSync } = require("node:fs"); expect(require("../src/engine/cues.json")).toContain("levelup");
+  const { existsSync, statSync } = require("node:fs"); expect(JSON.parse(require("node:fs").readFileSync("src/engine/cues.json", "utf8"))).toContain("levelup");
   expect(existsSync("public/audio/levelup.webm")).toBe(true); expect(statSync("public/audio/levelup.webm").size).toBeLessThan(60_000);
 });
