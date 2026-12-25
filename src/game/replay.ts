@@ -172,7 +172,7 @@ export class Replay {
   /** What your left hand had hold of, and how far through the can you were when it was one, or -1. */
   private pin() { const { pins } = this.story, p = pins[Math.max(0, last(pins, this.t))]!; return { w: p.w, sip: p.w === "drink" ? clamp((this.t - p.t) / DRINK.sip, 0, 1) : -1 }; }
   /** Puts what your left hand holds in the hand you can see from outside. */
-  private palm(w: string) { if (w === this.palmed && this.palmOn === this.self) return; this.palmed = w; this.palmOn = this.self; const hand = this.self.palm; for (const r of this.selves.values()) r.palm.clear(); if (w) this.busy = Promise.all([this.busy, loadGear("prop").then((g) => { if (this.palmed === w) hand.clear().add(g.nade(w as NadeId | "drink")); })]); }
+  private palm(w: string) { if (w === this.palmed && this.palmOn === this.self) return; this.palmed = w; this.palmOn = this.self; const me = this.self; for (const r of this.selves.values()) r.grasp(null); if (w) this.busy = Promise.all([this.busy, loadGear("prop").then((g) => { if (this.palmed === w) me.grasp(g.nade(w as NadeId | "drink")); })]); }
   private act(m: Me): GunAct { const kind = ACTS[m.act]!; return kind === "idle" ? { kind } : kind === "reload" ? { kind, t: m.at, warm: !!(m.flags & FLAG.warm) } : kind === "swing" ? { kind, t: m.at, n: m.n } : { kind, t: m.at }; }
   /** As much of you as your hands need to know. */
   private legs(m: Me) { const at = MOVES[m.move]!; return { move: { at } as Move, gait: m.gait, bobAmp: m.amp, dip: m.dip, vel: v(m.vx, m.vy, m.vz), airborne: at === "air" || at === "wall" || at === "hook" } as Player; }

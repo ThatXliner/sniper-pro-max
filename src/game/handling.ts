@@ -68,14 +68,17 @@ function swig(out: Job, t: number) {
   pose(0.32, 0.04, -0.3, 0.9, k(w[1], toss + 0.01));
   pose(0.02, -0.56, 0.06, 2.6, k(reach[0], reach[1]));
   pose(-0.1, -0.12, -0.3, Math.PI, k(rise[0], rise[1]));
-  // a little more of the bottle goes up with each swallow
-  pose(-0.15, 0.22, -0.25, 0.62 - 0.2 * k(tp[1], untip[0]), k(tp[0], tp[1]));
+  // its mouth at the lips, and a little more of it goes up with each swallow
+  const sw = 0.85 - 0.2 * k(tp[1], untip[0]); pose(LIPS.x, LIPS.y + MOUTH * Math.cos(sw), LIPS.z - MOUTH * Math.sin(sw), sw, k(tp[0], tp[1]));
   pose(-0.06, -0.1, -0.32, Math.PI, k(untip[0], untip[1] + 0.02));
-  const spin = k(flip[0], flip[1] - 0.02); A -= 3 * Math.PI * spin; at.y += 0.12 * Math.sin(Math.PI * spin);
+  // the hand lets go for the flip and waits under it
+  const spin = k(flip[0], flip[1] - 0.02), R = out.right; R.off = R.away = bump(flip[0], flip[0] + 0.03, flip[1] - 0.03, flip[1], t); R.body.set(at.x, at.y - 0.07, at.z + 0.02); A -= 3 * Math.PI * spin; at.y += 0.12 * Math.sin(Math.PI * spin);
   pose(0.04, -0.1, -0.2, 0.3 - 2 * Math.PI, k(SWIG.catch, 1));
   up.set(0, Math.cos(A), -Math.sin(A)); dir.set(0, -Math.sin(A), -Math.cos(A)); out.tip = 0.7 * k(tp[0], tp[1]) * (1 - k(untip[0], untip[1])); out.body = k(SWIG.swap, rise[0]) * (1 - k(SWIG.catch - 0.06, SWIG.catch));
 }
-const V2 = V();
+const V2 = V(), LIPS = V(-0.19, 0.2, -0.05);
+/** Metres up a bottle from where its neck is held to where its body is, and from there to its mouth. */
+export const BELLY = 0.09, MOUTH = BELLY + 0.05;
 /** A musket, by the book: prime the pan, stand it on its butt, ram the ball home, bring it up and cock it. It keeps the same time as the hands you see on your own (`drill.ts`). */
 function muzzleLoad(out: Job, t: number, muzzle: THREE.Vector3, butt: number) {
   const { left: L, right: R, at, dir } = out, up = bump(0.26, 0.33, 0.85, 0.9, t), bite = bump(0.02, 0.06, 0.11, 0.15, t); at.set(-0.12, -0.2, -0.24).lerp(STOOD.set(-0.22, butt - 1.36, -0.4), up); dir.set(-0.4, 0.12, -0.9).lerp(UP, up).normalize(); out.roll = 0.35 * (1 - up);

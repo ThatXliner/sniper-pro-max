@@ -2,7 +2,9 @@ import { expect, test } from "bun:test";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { cadence, warp } from "../src/game/gait";
+import { KNIVES, inHand } from "../src/game/config";
 import { Manner } from "../src/game/manner";
+import { SWIG } from "../src/game/melee";
 import { HITBOX, JOINTS, Rig, type Joint } from "../src/game/rig";
 import { Actor, SCENES, soles } from "../tools/scenes";
 
@@ -42,11 +44,21 @@ test("limbs keep their length, whatever they do", () => {
 test("the same second looks the same at 30 frames as at 144", () => { const at = (hz: number) => { const a = new Actor(SCENES.sprint!), r = new Rig(soldier); r.pose(a.step(0)); for (let i = 0; i < hz * 1.5; i++) r.pose(a.step(1 / hz)); return r; }, a = at(30), b = at(144); for (const n of ["head", "pelvis", "knL", "wrR"] as const) expect(a.j[n].distanceTo(b.j[n]), n).toBeLessThan(0.09); });
 
 const every = Object.keys(SCENES), away = (r: Rig, at: THREE.Vector3) => r.gun.worldToLocal(at.clone());
+/** The middle of the right fist, five centimetres on from the wrist the way the hand points. */
+const fist = (r: Rig) => new THREE.Vector3(0, 0.05, 0).applyQuaternion(r.root.getObjectByName("handR")!.getWorldQuaternion(new THREE.Quaternion())).add(r.j.wrR);
 test("a hand never lets go of what it holds", () => {
   for (const n of every) for (const grip of ["long", "pistol", "blade"] as const) {
-    const a = new Actor(SCENES[n]!), r = new Rig(soldier), where = { long: new THREE.Vector3(0.03, -0.055, 0.13), pistol: new THREE.Vector3(0.015, -0.045, 0.08), blade: new THREE.Vector3(0.02, -0.02, 0.07) }[grip]; r.take({ root: new THREE.Group(), grip, butt: 0.36, fore: new THREE.Vector3(0, 0, -0.27), muzzle: new THREE.Vector3(0, 0.05, -0.6) });
-    while (!a.done) { const p = a.step(1 / 60); r.pose(p); r.gun.updateMatrixWorld(true); if (p.act === "bolt" || p.act === "reload") continue; expect(away(r, r.j.wrR).distanceTo(where), `${n} ${grip} ${a.now}`).toBeLessThan(0.02); }
+    const a = new Actor(SCENES[n]!), r = new Rig(soldier), where = { long: new THREE.Vector3(0.03, -0.055, 0.13), pistol: new THREE.Vector3(0.015, -0.045, 0.08), blade: new THREE.Vector3() }[grip]; r.take({ root: new THREE.Group(), grip, butt: 0.36, fore: new THREE.Vector3(0, 0, -0.27), muzzle: new THREE.Vector3(0, 0.05, -0.6) });
+    while (!a.done) { const p = a.step(1 / 60); r.pose(p); r.gun.updateMatrixWorld(true); r.root.updateMatrixWorld(true); if (p.act === "bolt" || p.act === "reload") continue; expect(away(r, grip === "blade" ? fist(r) : r.j.wrR).distanceTo(where), `${n} ${grip} ${a.now}`).toBeLessThan(0.02); }
   }
+});
+test("a bottle stays in the fist right through a swig, but for the flip", () => {
+  const r = new Rig(soldier), gun = inHand(KNIVES.find((k) => k.id === "bottle")!), pose = { pos: new THREE.Vector3(), yaw: 0.4, pitch: 0, vel: new THREE.Vector3(), crouch: 0, aim: 0, recoil: 0, air: 0, flinch: 0, act: "reload" as const }; r.take({ root: new THREE.Group(), grip: "blade", butt: 0, fore: new THREE.Vector3(), muzzle: new THREE.Vector3(0, 0.2, 0), gun });
+  r.pose({ ...pose, dt: Infinity, at: 0 }); for (let t = 0; t <= 1; t += 1 / 240) { r.pose({ ...pose, dt: 2.8 / 240, at: t }); r.root.updateMatrixWorld(true); r.gun.updateMatrixWorld(true); if (t > SWIG.flip[0] && t < SWIG.flip[1]) continue; expect(away(r, fist(r)).length(), `${t}`).toBeLessThan(0.01); }
+});
+test("what the left hand holds is held round its middle", () => {
+  const r = new Rig(soldier), can = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.12).translate(0, 0.06, 0)); r.grasp(can); r.pose({ pos: new THREE.Vector3(), yaw: 0, pitch: 0, vel: new THREE.Vector3(), dt: Infinity, crouch: 0, aim: 0, recoil: 0, air: 0, flinch: 0, act: "sip", at: 0.6 }); r.palm.updateMatrixWorld(true);
+  const middle = new THREE.Box3().setFromObject(r.palm).getCenter(new THREE.Vector3()), hand = new THREE.Vector3(0, 0.05, 0).applyQuaternion(r.root.getObjectByName("handL")!.getWorldQuaternion(new THREE.Quaternion())).add(r.j.wrL); expect(middle.distanceTo(hand)).toBeLessThan(0.005);
 });
 test("nothing a body does snaps it from one pose to another", () => {
   // told in metres a joint moves in a 120th of a second, next to a body that goes along with it. A hand in a slash is the quickest there is
