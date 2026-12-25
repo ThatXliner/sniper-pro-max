@@ -13,6 +13,8 @@ export const QUALITY = {
 export type QualityId = keyof typeof QUALITY;
 
 export const MAX_SMOKE = 6, /** and banks of powder smoke, in the slots after them */ MAX_POWDER = 3;
+/** A smoke is solid to bots and to the eye alike: nothing shows down a line that passes this share of its radius from the middle, unless the line is shorter than NEAR metres or the cloud is under MIN_SOLID across */
+export const SOLID = 0.86, NEAR = 3.5, MIN_SOLID = 1.2;
 const CLOUDS = MAX_SMOKE + MAX_POWDER;
 const vert = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }`;
 const RECON = /* glsl */ `
@@ -119,10 +121,13 @@ export class Pipeline {
         float hg = ( 1.0 - g * g ) / pow( 1.0 + g * g - 2.0 * g * mu, 1.5 ) * 0.0796 + 0.035;
         float jit = ign( gl_FragCoord.xy );
         /* smoke gets its own march through each cloud so it stays crisp. It goes first, because haze behind a cloud must not shine through it */
-        float K = 1.0, front = 1e5; vec3 M = vec3( 0.0 );
+        float K = 1.0, front = 1e5; vec3 M = vec3( 0.0 ); bool solid = false;
         for ( int k = 0; k < ${CLOUDS}; k++ ) {
-          if ( uSmoke[ k ].w <= 0.0 || K < 0.02 ) continue;
-          vec3 oc = uCam - uSmoke[ k ].xyz; float R = uSmoke[ k ].w * 1.12, b = dot( oc, dir ), c = dot( oc, oc ) - R * R, h = b * b - c;
+          if ( uSmoke[ k ].w <= 0.0 ) continue;
+          vec3 oc = uCam - uSmoke[ k ].xyz;
+          /* from outside, a grenade's cloud hides whoever is in or behind it outright, glowing visors too */
+          if ( k < ${MAX_SMOKE} && uThick[ k ] >= 1.0 && uSmoke[ k ].w >= ${MIN_SOLID.toFixed(2)} && len > ${NEAR.toFixed(2)} ) { vec3 sq = oc / vec3( 1.0, 0.8, 1.0 ), v = dir * len / vec3( 1.0, 0.8, 1.0 ); float r = uSmoke[ k ].w * ${SOLID.toFixed(3)}; solid = solid || ( dot( sq, sq ) > r * r && length( sq + v * clamp( -dot( sq, v ) / dot( v, v ), 0.0, 1.0 ) ) < r ); }
+          if ( K < 0.02 ) continue; float R = uSmoke[ k ].w * 1.12, b = dot( oc, dir ), c = dot( oc, oc ) - R * R, h = b * b - c;
           if ( h <= 0.0 ) continue; h = sqrt( h );
           /* standing in it, you can make out what's within a few metres; from outside it's a wall */
           float in_ = 1.0 - smoothstep( 0.85, 1.15, length( oc / vec3( 1.0, 0.8, 1.0 ) ) / uSmoke[ k ].w );
@@ -142,6 +147,7 @@ export class Pipeline {
             M += K * S * ( 1.0 - e ); K *= e; front = min( front, t0 );
           }
         }
+        /* what light got through, it fills with the smoke's own colour */ if ( solid ) { M += K * M / max( 1.0 - K, 1e-4 ); K = 0.0; }
         float near = 1.0;
         for ( int i = 0; i < STEPS; i++ ) {
           float a = ( float( i ) + jit ) / float( STEPS ), t = far * a * a, dt = far * 2.0 * a / float( STEPS );
