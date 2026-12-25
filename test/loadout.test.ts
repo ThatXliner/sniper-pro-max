@@ -151,12 +151,12 @@ test("a bot never carries a Mosin with a part it refuses", () => {
 });
 
 const ironless = PARTS.find((p) => p.id === "ironless")!;
-test("Ironless is a clean view: no glass, almost no zoom, quicker than the scope", () => {
+test("Irons is a clean view: no glass, almost no zoom, quicker than the scope", () => {
   const awp = RIFLES.find((r) => r.id === "awp")!, r = fitted(awp, { optic: "ironless" });
   expect(r.scope).toBe("none"); expect(picture(r)).toBe(false); expect(r.zoom).toEqual([1.1, 1.1]); expect(r.ads).toBeCloseTo(awp.ads * 0.4);
   expect(r.ads).toBeLessThan(fitted(awp, { optic: "reddot" }).ads * 1.01);
 });
-test("Ironless goes only on guns that have a scope to take off", () => {
+test("Irons goes only on guns that have a scope to take off", () => {
   for (const r of RIFLES.filter((r) => slotsOf(r).some((s) => s.slot === "optic"))) expect(takes(r, ironless)).toBe(r.scope !== "none");
   const bare = RIFLES.find((r) => r.id === "m16")!; expect(fitted(bare, { optic: "ironless" })).toEqual(bare);
 });
@@ -169,7 +169,7 @@ test("the Mosin goes without its scope and still refuses what it refused", () =>
   expect(cleanHeld({ id: "scout", parts: { optic: "ironless" }, paint: 0 }).parts).toEqual({ optic: "ironless" });
   expect(cleanHeld({ id: "ak47", parts: { optic: "ironless" }, paint: 0 }).parts).toEqual({});
 });
-test("a gun that has taken Ironless keeps it when asked again with its fitted numbers", () => { const r = fitted(mosin, { optic: "ironless" }); expect(takes(r, ironless)).toBe(true); expect(partsFor(r, { optic: "ironless" }).map((p) => p.id)).toEqual(["ironless"]); });
+test("a gun that has taken Irons keeps it when asked again with its fitted numbers", () => { const r = fitted(mosin, { optic: "ironless" }); expect(takes(r, ironless)).toBe(true); expect(partsFor(r, { optic: "ironless" }).map((p) => p.id)).toEqual(["ironless"]); });
 test("descriptions give a weapon its character, and no number but its caliber or how it fires, because the rest go stale when it's rebalanced", () => {
   for (const w of [...RIFLES, ...SIDEARMS, ...KNIVES]) expect(w.blurb.replace(/\.\d+|\d\.\d+|\d+ (mm|gauge)|three-round burst|two barrels/gi, "")).not.toMatch(/\d|\b(two|three|four|five|six|seven|eight|nine|ten|seconds?|metres?|half|twice|double)\b/i);
 });

@@ -66,7 +66,7 @@ for rid, file in RIFLES.items():
     shoot(sc, cam, every, rid, turn(SIDE), 640, 200)
     s = next((o for o in bpy.data.objects if o.name in ("scope", "bolt_action_rifle_7_62_scope")), None)
     if s: shoot(sc, cam, family(s), f"scope-{rid}", turn(THREEQ))
-    # Ironless: the gun with its scope off, close on where the scope sat
+    # Irons: the gun with its scope off, close on where the scope sat
     if s and rid in IRONLESS: scope = family(s); ps = [o.matrix_world @ v.co for o in scope for v in o.data.vertices]; shoot(sc, cam, [o for o in every if o not in scope], f"ironless-{rid}", turn(THREEQ), span=.55, at=sum(ps, Vector()) / len(ps) - Vector((0, 0, .05)))
     if rid == "musket": bess(sc, cam, every)
     m = bpy.data.objects.get("mag")

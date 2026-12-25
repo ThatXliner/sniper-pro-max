@@ -185,7 +185,7 @@ export function loadGear(kind: LitKind = "viewmodel"): Promise<Gear> {
   });
   gears.set(kind, g); return g;
 }
-/** Ironless: a hooded post near the muzzle and a solid U-notch blade over the receiver, tops level with the eye, so the aim runs over the post tip, through the notch. */
+/** Irons: a hooded post near the muzzle and a solid U-notch blade over the receiver, tops level with the eye, so the aim runs over the post tip, through the notch. */
 /** How far back the gun's top reaches along its middle, from `low` up: the end of the receiver nearest the eye. */
 function tail(g: GunModel, low: number, skip: THREE.Object3D[]) {
   g.root.updateMatrixWorld(true); const back = new THREE.Matrix4().copy(g.root.matrixWorld).invert(), p = new THREE.Vector3(); let z = -Infinity;
