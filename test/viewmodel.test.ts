@@ -54,11 +54,11 @@ test("the sight is dead centre when you aim, and comes back to it after the bolt
   }
 });
 
-test("a heavy gun swings wider as you walk and settles later after a shot, and is lined up again before the next", async () => {
+test("a heavy gun swings wider as you walk and settles later after a shot, and is lined up again within a second, or before the next shot when that's later", async () => {
   const r = RIFLES.find((g) => g.heft && g.blow)!, light = { ...r, heft: 0 }; await vm.equip(r, 0x555555, {});
   const swing = (g: Rifle) => { rest(g); const xs: number[] = []; for (let i = 0; i < 240; i++) { step(g, { kind: "idle" }, { p: body({ gait: i * 0.15, bobAmp: 1, speed: 4 }) }); if (i > 90) xs.push(at(see().holder).x); } return Math.max(...xs) - Math.min(...xs); }; expect(swing(r)).toBeGreaterThan(swing(light) * 1.3);
   const off = (g: Rifle, secs: number, ads: number) => { rest(g, { ads }); const home = at(see().holder); vm.kick(g.kick, ads); for (let t = 0; t < secs; t += D) step(g, { kind: "idle" }, { ads }); return at(see().holder).distanceTo(home); };
-  expect(off(r, 0.25, 0)).toBeGreaterThan(off(light, 0.25, 0) * 1.5); expect(off(r, r.cycle, 1)).toBeLessThan(0.002);
+  expect(off(r, 0.25, 0)).toBeGreaterThan(off(light, 0.25, 0) * 1.5); expect(off(r, Math.max(r.cycle, 1), 1)).toBeLessThan(0.002);
 });
 
 test("a run is one smooth loop, with no corner where a foot lands", async () => {

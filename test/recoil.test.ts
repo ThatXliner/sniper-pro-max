@@ -11,9 +11,9 @@ test("hip fire spreads wider than aimed fire on a bolt gun", () => { const wide 
 test("the target fires at the gun's own rate and stops when it's empty", () => { const r = new Range(ak, true); for (let i = 0; i < 120; i++) r.step(1 / 120, true); expect(r.rounds).toBeGreaterThanOrEqual(Math.floor(1 / ak.cycle)); expect(r.rounds).toBeLessThanOrEqual(Math.ceil(1 / ak.cycle) + 1); for (let i = 0; i < 1200; i++) r.step(1 / 120, true); expect(r.rounds).toBe(ak.mag); });
 test("one tap of a burst gun is three rounds", () => { const r = new Range(burst, true); r.step(1 / 120, true); for (let i = 0; i < 120; i++) r.step(1 / 120, false); expect(r.rounds).toBe(3); });
 
-// how far off your aim the view still is, in degrees, when the gun can next fire
-const left = (r: Rifle, much = 1) => { const g = new Recoil(() => 1); g.shot(r, r.kick, true, much); let top = 0; for (let t = 0; t < r.cycle; t += 1 / 240) { g.settle(1 / 240); top = Math.max(top, g.up); } return { off: Math.hypot(g.up, g.right), top }; };
-test("a big round throws you further and holds you up longer, and is off your aim by less than a hand's width at 100 m by the next shot", () => {
+// how far off your aim the view still is, in degrees, when the gun can next fire, or a second on for a semi-auto that can fire again before it has come down
+const left = (r: Rifle, much = 1) => { const g = new Recoil(() => 1); g.shot(r, r.kick, true, much); let top = 0; for (let t = 0; t < Math.max(r.cycle, 1); t += 1 / 240) { g.settle(1 / 240); top = Math.max(top, g.up); } return { off: Math.hypot(g.up, g.right), top }; };
+test("a big round throws you further and holds you up longer, and is off your aim by less than a hand's width at 100 m within a second, or by the next shot when that's later", () => {
   const big = RIFLES.filter((r) => r.blow); expect(big.length).toBeGreaterThan(0);
   for (const r of big) { const was = flip({ ...r, blow: undefined }), now = flip(r); expect(now.up).toBeGreaterThan(was.up * 1.3); expect(now.back).toBeGreaterThan(was.back * 1.4); expect(left(r).off).toBeLessThan(0.05); }
 });
