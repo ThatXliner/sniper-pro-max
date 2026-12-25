@@ -186,7 +186,7 @@ export const PARTS: Part[] = [
   { id: "laser", slot: "under", name: "Laser", note: "Much tighter from the hip. They can see it too.", fit: (r) => ({ laser: true, hipSpread: r.hipSpread * 0.4, notice: (r.notice ?? 0) - 0.1 }) },
   { id: "tracker", slot: "under", listed: true, name: "Ballistic tracker", note: "Scoped in, marks where to aim for the head you're looking at. Heavy and lopsided: slower to raise, kicks harder.", fit: (r) => ({ tracker: true, ads: r.ads * 1.15, move: r.move * 0.97, kick: r.kick * 1.25 }) },
   { id: "extended", slot: "mag", name: "Extended", note: "More rounds. Slower reload.", fit: (r) => ({ mag: Math.ceil(r.mag * 1.5), reload: r.reload * 1.25 }) },
-  { id: "straight", slot: "mag", bolt: true, name: "Straight-pull bolt", note: "Work the bolt without leaving the scope. Holds fewer rounds, and takes the place of a bigger magazine.", fit: (r) => ({ straight: true, mag: Math.max(3, Math.floor(r.mag * 0.7)) }) },
+  { id: "straight", slot: "mag", bolt: true, name: "Straight-pull bolt", note: "Work the bolt without leaving the scope. Holds fewer rounds.", fit: (r) => ({ straight: true, mag: Math.max(3, Math.floor(r.mag * 0.7)) }) },
   { id: "quickmag", slot: "mag", name: "Quick mag", note: "Much faster reload. Fewer rounds.", fit: (r) => ({ mag: Math.max(3, Math.floor(r.mag * 0.75)), reload: r.reload * 0.58 }) },
 ];
 /** Live messages and older recordings use `side` for the extra sight. */
