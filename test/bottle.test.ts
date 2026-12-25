@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { KNIVES, inHand, shatters, weaponOf } from "../src/game/config";
-import { Bottle, SWIG, Swing, blunt, canSwing } from "../src/game/melee";
+import { Bottle, SWIG, Swing, blunt, canSwing, smashAfter } from "../src/game/melee";
 
 const bottle = KNIVES.find((k) => k.id === "bottle")!;
 
@@ -26,6 +26,10 @@ test("the reload restores it at the catch, and not a moment before", () => {
 });
 test("drinking a bottle when you hold a whole one changes nothing, and a fresh one is whole", () => {
   const b = new Bottle(); expect(b.drank(0, 1)).toBe(false); expect(b.whole).toBe(true); b.struck(true); b.fresh(); expect(b.whole).toBe(true);
+});
+test("the neck is thrown, not dropped: a wind-up you can see, a quick whip, then it smashes somewhere a moment later", () => {
+  const secs = (f: number) => f * bottle.reload!; expect(secs(SWIG.wind[1] - SWIG.wind[0])).toBeGreaterThan(0.15); expect(secs(SWIG.toss - SWIG.wind[1])).toBeLessThan(0.12); expect(SWIG.toss).toBeGreaterThan(SWIG.wind[1]);
+  for (const m of [0, 1, 4, 8, 40]) { expect(smashAfter(m)).toBeGreaterThanOrEqual(0.25); expect(smashAfter(m)).toBeLessThanOrEqual(0.45); } expect(smashAfter(1)).toBeLessThan(smashAfter(6));
 });
 test("the reload goes in order: neck let go, hand down, a fresh bottle, up, a pop, glugs, then the flip, then the catch", () => {
   const { toss, reach, swap, rise, pop, tip, glugs, untip, burp, lower, flip, catch: caught } = SWIG;

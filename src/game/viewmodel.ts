@@ -312,10 +312,14 @@ export class ViewModel {
     pos.add(v(Math.cos(a) * (0.013 + 0.022 * s) * w - 0.02 * s, (Math.sin(g - 0.35) + 0.2 * Math.sin(2 * g - 1.4)) * (0.008 + 0.011 * s) * w - 0.03 * s, 0.05 * s + Math.sin(a - 0.4) * 0.05 * s)); rot.x += 0.25 * s + Math.sin(a - 0.5) * 0.16 * s; rot.z += Math.cos(a - 0.6) * (0.07 + 0.08 * s) * w + 0.3 * low; rot.y += Math.cos(a - 0.4) * 0.05 * w;
     pos.y += p.dip * 0.05 - this.fall.v * 0.0026 + Math.sin(T * 1.5) * 0.002 - 0.02 * low; rot.x += this.fall.v * 0.004 + Math.sin(T * 1.5 - 0.7) * 0.006;
     if (act.kind === "draw") { const k = 1 - seg(act.t, 0, 0.8, OUT); pos.y -= 0.26 * k; pos.x += 0.05 * k; rot.x -= 1.3 * k; rot.z -= 0.5 * k; }
-    this.drink = this.style === "bottle" && act.kind === "reload" ? act.t : -1;
+    const drank = this.drink; this.drink = this.style === "bottle" && act.kind === "reload" ? act.t : -1;
     if (this.drink >= 0) {
-      // the neck is let go and falls; the hand goes down to the hip, out of view, and rummages; it comes up with a fresh bottle by its body, tips it back to the mouth, and brings it down to be flipped
-      const t = this.drink, { reach, rise, tip: tp, untip: ut } = SWIG, down = seg(t, reach[0], reach[1], IO) * (1 - seg(t, rise[0], rise[1], OUT)), lift = seg(t, rise[0], rise[1], OUT) * (1 - seg(t, SWIG.catch - 0.02, 0.99, IN)), tip = seg(t, tp[0], tp[1], IO) * (1 - seg(t, ut[0], ut[1], IO)), rummage = Math.sin(t * 150) * seg(t, reach[1], reach[1] + 0.01) * (1 - seg(t, rise[0] - 0.01, rise[0])), toss = Math.sin(Math.PI * seg(t, SWIG.flip[0], SWIG.flip[1], IO)), kick = seg(t, SWIG.catch - 0.02, SWIG.catch + 0.03, OUT) * (1 - seg(t, SWIG.catch + 0.03, 1));
+      // the wrist cocks the neck back by the shoulder and the arm whips it out to the right, the whole view rolling after it; the hand goes down to the hip, out of view, and rummages;
+      // it comes up with a fresh bottle by its body, tips it back to the mouth, and brings it down to be flipped
+      const t = this.drink, { wind: wd, toss: go, reach, rise, tip: tp, untip: ut } = SWIG, wind = seg(t, wd[0], wd[1], OUT) * (1 - seg(t, wd[1], go, IN)), whip = seg(t, wd[1] + 0.005, go + 0.01, IN) * (1 - seg(t, go + 0.02, reach[1], IO));
+      pos.add(v(0.08, 0.15, 0.12).multiplyScalar(wind)).add(v(0.2, 0.06, -0.18).multiplyScalar(whip)); rot.add(v(0.95, -0.3, -0.45).multiplyScalar(wind)).add(v(-0.75, -0.55, -0.8).multiplyScalar(whip));
+      if (drank < go && t >= go && !this.loaded) { this.nudge.push(1.6, 0.6, -1.4); this.tilt.push(-6, 0, -30); }
+      const down = seg(t, reach[0], reach[1], IO) * (1 - seg(t, rise[0], rise[1], OUT)), lift = seg(t, rise[0], rise[1], OUT) * (1 - seg(t, SWIG.catch - 0.02, 0.99, IN)), tip = seg(t, tp[0], tp[1], IO) * (1 - seg(t, ut[0], ut[1], IO)), rummage = Math.sin(t * 150) * seg(t, reach[1], reach[1] + 0.01) * (1 - seg(t, rise[0] - 0.01, rise[0])), toss = Math.sin(Math.PI * seg(t, SWIG.flip[0], SWIG.flip[1], IO)), kick = seg(t, SWIG.catch - 0.02, SWIG.catch + 0.03, OUT) * (1 - seg(t, SWIG.catch + 0.03, 1));
       pos.y += -0.62 * down + 0.1 * lift + 0.04 * toss - 0.03 * kick + 0.012 * rummage; pos.x += 0.14 * down - 0.1 * lift; pos.z += 0.08 * down + 0.02 * lift; rot.x += 0.45 * lift + 1.0 * tip + 0.12 * kick - 0.5 * down; rot.z += -0.3 * lift * (1 - tip);
     }
     if (act.kind === "swing" && this.style !== "blade") {
@@ -328,7 +332,7 @@ export class ViewModel {
     }
     const lag = this.lag.step(dt, clamp(-look.y * 0.0022, -0.07, 0.07), clamp(-look.x * 0.0022, -0.09, 0.09)), kp = this.pos.step(dt), kr = this.rot.step(dt), np = this.nudge.step(dt), nr = this.tilt.step(dt);
     this.holder.position.copy(pos).add(kp).add(np).add(v(lag.y * 0.4, -lag.x * 0.3, 0)); this.holder.rotation.set(rot.x + (kr.x + nr.x) * 0.1 + lag.x, rot.y + lag.y, rot.z + nr.z * 0.1 - lag.y, "YXZ");
-    const { R, L } = this.want; copy(R, FIST); if (this.drink >= 0) { const open = Math.max(seg(this.drink, SWIG.flip[0] - 0.02, SWIG.flip[0] + 0.05) * (1 - seg(this.drink, SWIG.catch - 0.06, SWIG.catch)), seg(this.drink, SWIG.toss - 0.01, SWIG.toss + 0.015) * (1 - seg(this.drink, SWIG.reach[0], SWIG.reach[1]))); for (let i = 0; i < JOINTS; i++) R.curl[i] = FIST.curl[i]! + (SHAPE.open[i]! - FIST.curl[i]!) * 0.7 * open; }
+    const { R, L } = this.want; copy(R, FIST); if (this.drink >= 0) { const open = Math.max(seg(this.drink, SWIG.flip[0] - 0.02, SWIG.flip[0] + 0.05) * (1 - seg(this.drink, SWIG.catch - 0.06, SWIG.catch)), seg(this.drink, SWIG.toss - 0.004, SWIG.toss + 0.008) * (1 - seg(this.drink, SWIG.reach[0], SWIG.reach[1]))); for (let i = 0; i < JOINTS; i++) R.curl[i] = FIST.curl[i]! + (SHAPE.open[i]! - FIST.curl[i]!) * 0.7 * open; }
     const inv = this.holder.quaternion.clone().invert(); L.pos.set(-0.19, -0.205 - 0.05 * s - (act.kind === "swing" ? 0.13 * Math.sin(Math.PI * clamp(act.t, 0, 1)) : 0), -0.4).add(v(-Math.cos(a) * 0.02 * s, Math.sin(g) * 0.008 * w, -Math.sin(a - 0.4) * 0.06 * s)).sub(this.holder.position).applyQuaternion(inv); L.quat.copy(GUARD).premultiply(inv); for (let i = 0; i < JOINTS; i++) L.curl[i] = SHAPE.easy[i]! * 1.5;
   }
 
@@ -336,8 +340,8 @@ export class ViewModel {
   private seatBottle(hand: THREE.Quaternion, dt: number) {
     const bottle = this.blade, stub = this.stub; if (!bottle || !stub || !this.hands) return;
     const t = this.drink, thrown = !this.loaded && t >= SWIG.toss && t < SWIG.swap;
-    // the neck leaves the hand and falls on its own, out of the bottom of the view; the fresh bottle is only shown once the hand is down out of view
-    if (thrown) { if (!this.flung) { stub.updateWorldMatrix(true, false); this.root.attach(stub); this.flung = { vel: v(0.45, 0.5, -0.1), spin: v(7, 4, -9) }; } const f = this.flung; f.vel.y -= 7 * dt; stub.position.addScaledVector(f.vel, dt); stub.rotateX(f.spin.x * dt); stub.rotateY(f.spin.y * dt); stub.rotateZ(f.spin.z * dt); }
+    // the neck leaves the hand flying, tumbles up and away to the right and drops out of view; the fresh bottle is only shown once the hand is down out of view
+    if (thrown) { if (!this.flung) { stub.updateWorldMatrix(true, false); this.root.attach(stub); this.flung = { vel: v(3.1, 2.5, -2.3), spin: v(21, 7, -26) }; } const f = this.flung; f.vel.y -= 9.8 * dt; stub.position.addScaledVector(f.vel, dt); stub.rotateX(f.spin.x * dt); stub.rotateY(f.spin.y * dt); stub.rotateZ(f.spin.z * dt); }
     else if (this.flung) { this.flung = null; this.hands.R.root.add(stub); stub.position.copy(bottle.position); stub.rotation.set(0, 0, Math.PI / 2); }
     const whole = this.loaded || t >= SWIG.swap; bottle.visible = whole; stub.visible = !whole && (t < 0 || thrown);
     if (t < 0) { bottle.position.set(0, -0.024, -0.034); bottle.rotation.set(0, 0, Math.PI / 2); return; }

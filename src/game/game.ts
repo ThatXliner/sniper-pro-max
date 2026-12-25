@@ -17,7 +17,7 @@ import { aims, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, PACKS, earnsXp, FIE
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Fx } from "./fx";
-import { Bottle, SWIG, Swing, blunt, canSwing } from "./melee";
+import { Bottle, SWIG, Swing, blunt, canSwing, smashAfter } from "./melee";
 import { Tracker } from "./tracker";
 import { aimMark } from "./aimpoint";
 import { characterOf } from "./characters";
@@ -463,9 +463,17 @@ export class Game {
   private startCut() { const k = this.knife; if (!canSwing(k, this.bottle)) return; this.act = { kind: "swing", t: 0, n: this.cuts++ }; this.swung = new Swing(k); this.cool = k.swing; this.trigger = 0; this.audio.play(k.sound?.swing ?? "knife_swing", { vary: 0.08, rate: k.sound ? 1 : 0.5 / k.swing > 1.5 ? 1.2 : 1 }); }
   /** Bringing up a fresh bottle to drink and flip round. */
   private startDrink() { this.act = { kind: "reload", t: 0, warm: false }; this.trigger = 0; this.cool = 0; }
+  /** The broken neck flung away: a swish as it leaves the hand, and a moment later it smashes on whatever it hits off to your right, or the ground past it. */
+  private litter() {
+    const p = this.player, eye = p.eyePos(), way = new THREE.Vector3(Math.cos(p.yaw) * 0.8 - Math.sin(p.yaw) * 0.6, -0.15, -Math.sin(p.yaw) * 0.8 - Math.cos(p.yaw) * 0.6).normalize(), hit = this.world!.collision.cast(eye, way, 8);
+    const spot = hit ? hit.point.clone().addScaledVector(way, -0.1) : eye.clone().addScaledVector(way, 7).setY(p.pos.y + 0.05);
+    this.audio.play("hammer_swing", { gain: 0.35, vary: 0.06 }); this.shake += 0.15;
+    this.audio.play("bottle_break", { at: spot, delay: smashAfter(spot.distanceTo(eye)), gain: 0.65, muffle: 0.3, vary: 0.06 });
+  }
   /** The drink and the flip, which the bottle is whole again at the end of. */
   private drinking(a: Extract<GunAct, { kind: "reload" }>, dt: number) {
     const was = a.t, at = (k: number) => was < k && a.t >= k; a.t += dt / this.gun.reload;
+    if (at(SWIG.toss) && !this.bottle.whole) this.litter();
     if (at(SWIG.reach[0])) this.audio.play("bottle_reach", { vary: 0.05 });
     if (at(SWIG.pop)) this.audio.play("bottle_pop", { vary: 0.03 });
     for (const g of SWIG.glugs) if (at(g)) this.audio.play("bottle_glug", { vary: 0.05 });
