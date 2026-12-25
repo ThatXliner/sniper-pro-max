@@ -12,6 +12,8 @@ export interface Rifle {
   action: "bolt" | "pump" | "lever" | "semi" | "auto" | "burst" | "single" | "break";
   /** a `single` whose breech is shut by a bolt you turn and pull, where the others have a lever or none */
   turnbolt?: true;
+  /** a bolt you work without lifting your eye from the sight, so a shot doesn't knock you out of the scope */
+  straight?: true;
   /** a shell full of shot: `damage` is then what one pellet does, and they fly apart inside `cone` degrees either side of your aim */
   pellets?: { count: number; cone: number };
   /** a `break` that can also let off every barrel at once, as one blast with all its shells' pellets and a kick to match, leaving it empty */
@@ -95,6 +97,8 @@ export function harm(r: Rifle, zone: keyof Rifle["damage"], metres: number) {
 }
 /** True when aiming fills the screen with a scope picture. */
 export const picture = (r: Rifle) => r.scope !== "none" && r.scope !== "dot";
+/** Whether working the bolt after a shot takes your eye off the sight. A bolt-action gun does it unless its bolt is straight-pull; every other action is worked without a break in the aim. `cycling` is the bolt being worked, or about to be. */
+export const unscopes = (r: Rifle, cycling: boolean) => cycling && r.action === "bolt" && !r.straight;
 /** Whether you can aim this far into a reload. The Sharps keeps its scope up so you can watch its slow bullet land, but a bolt you work by hand takes your eye away until it's shut. */
 export const aims = (r: Rifle, t: number, warm: boolean) => (r.turnbolt ? t >= SHUT : (r.action === "single" && picture(r)) || (warm && t >= SEAT));
 
@@ -145,7 +149,7 @@ export const sighted = (r: Rifle, side: boolean): Rifle => (side && r.side ? { .
 const raise = (r: Rifle, k: number): Partial<Rifle> => ({ ads: r.ads * k, ...(r.side ? { side: { ...r.side, ads: r.side.ads * k } } : {}) });
 
 export type Slot = "optic" | "muzzle" | "under" | "mag";
-export interface Part { id: string; slot: Slot; name: string; note: string; /** an extra sight you swap to, canted off the side of the rail */ alt?: "side"; /** goes only on a gun whose `only` names it */ listed?: true; /** takes the stock scope off, so only a gun that has one takes it */ unscopes?: true; fit(r: Rifle): Partial<Rifle> }
+export interface Part { id: string; slot: Slot; name: string; note: string; /** an extra sight you swap to, canted off the side of the rail */ alt?: "side"; /** goes only on a gun whose `only` names it */ listed?: true; /** fits only a bolt-action gun, and never the turn-bolt one whose heavy kick is the reason you have to leave the scope */ bolt?: true; /** takes the stock scope off, so only a gun that has one takes it */ unscopes?: true; fit(r: Rifle): Partial<Rifle> }
 export const SLOTS: { slot: Slot; label: string; bare: string; note: string }[] = [
   { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
   { slot: "under", label: "Under", bare: "Nothing", note: "No extra attachment." }, { slot: "mag", label: "Magazine", bare: "Stock", note: "The usual one." },
@@ -153,7 +157,7 @@ export const SLOTS: { slot: Slot; label: string; bare: string; note: string }[] 
 /** The places this gun takes a part. One that holds a single round has no magazine to swap, a sidearm stays as it is, and nothing you can buy fits a silly gun. Nothing made since fits a musket either, but it gets one slot for the joke, a laser or a ballistic tracker taped on, and you choose whether it keeps its sights. */
 export const slotsOf = (r: Pick<Rifle, "id" | "action" | "flint" | "throws">) => (r.throws || SIDEARMS.some((q) => q.id === r.id) ? [] : r.flint ? SLOTS.filter((s) => s.slot === "optic" || s.slot === "under") : SLOTS.filter((s) => s.slot !== "mag" || r.action !== "single"));
 /** Whether this gun takes this part: it has the slot, the part is on its list if it keeps one (and a part that waits to be listed is), and it doesn't refuse it. */
-export const takes = (r: Pick<Rifle, "id" | "action" | "flint" | "throws" | "only" | "refuses">, p: Part) => slotsOf(r).some((s) => s.slot === p.slot) && (r.only ? r.only.includes(p.id) : !p.listed) && !r.refuses?.includes(p.id) && !(p.unscopes && GUNS.find((g) => g.id === r.id)?.scope === "none");
+export const takes = (r: Pick<Rifle, "id" | "action" | "turnbolt" | "flint" | "throws" | "only" | "refuses">, p: Part) => slotsOf(r).some((s) => s.slot === p.slot) && (r.only ? r.only.includes(p.id) : !p.listed) && !r.refuses?.includes(p.id) && !(p.bolt && (r.action !== "bolt" || r.turnbolt)) && !(p.unscopes && GUNS.find((g) => g.id === r.id)?.scope === "none");
 /** The parts of a kit that this gun takes. */
 export const partsFor = (r: Parameters<typeof takes>[0], f?: Fitted) => partsOf(f).filter((p) => takes(r, p));
 /** Every part gives something and costs something. */
@@ -176,6 +180,7 @@ export const PARTS: Part[] = [
   { id: "laser", slot: "under", name: "Laser", note: "Much tighter from the hip. They can see it too.", fit: (r) => ({ laser: true, hipSpread: r.hipSpread * 0.4, notice: (r.notice ?? 0) - 0.1 }) },
   { id: "tracker", slot: "under", listed: true, name: "Ballistic tracker", note: "Scoped in, marks where to aim for the head you're looking at. Heavy and lopsided: slower to raise, kicks harder.", fit: (r) => ({ tracker: true, ads: r.ads * 1.15, move: r.move * 0.97, kick: r.kick * 1.25 }) },
   { id: "extended", slot: "mag", name: "Extended", note: "More rounds. Slower reload.", fit: (r) => ({ mag: Math.ceil(r.mag * 1.5), reload: r.reload * 1.25 }) },
+  { id: "straight", slot: "mag", bolt: true, name: "Straight-pull bolt", note: "Work the bolt without leaving the scope. Holds fewer rounds, and takes the place of a bigger magazine.", fit: (r) => ({ straight: true, mag: Math.max(3, Math.floor(r.mag * 0.7)) }) },
   { id: "quickmag", slot: "mag", name: "Quick mag", note: "Much faster reload. Fewer rounds.", fit: (r) => ({ mag: Math.max(3, Math.floor(r.mag * 0.75)), reload: r.reload * 0.58 }) },
 ];
 /** Live messages and older recordings use `side` for the extra sight. */

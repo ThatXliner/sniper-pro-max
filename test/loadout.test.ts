@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import { KNIVES, LEVELS, NADES, PARTS, RIFLES, SIDEARMS, SLOTS, blastAt, fitted, loadSettings, partsFor, partsOf, picture, readPrefs, sighted, slotsOf, takes, tuned, type Fitted, type Loadout } from "../src/game/config";
+import { aims, KNIVES, LEVELS, NADES, PARTS, RIFLES, SIDEARMS, SLOTS, blastAt, fitted, loadSettings, partsFor, partsOf, picture, readPrefs, sighted, slotsOf, takes, tuned, type Fitted, type Loadout } from "../src/game/config";
 import { DEFAULT_KEYS, gunKey, gunOn } from "../src/engine/keys";
 import { cleanHeld } from "../src/net/protocol";
 import { choose } from "../src/game/arsenal";
@@ -50,7 +50,7 @@ test("a gun that was listed twice keeps the kit in use, or else the one with mor
 });
 
 test("no mix of parts costs a rifle any of its damage or breaks its numbers", () => {
-  expect(kits.length).toBe(6 * 3 * 9 * 3);
+  expect(kits.length).toBe(6 * 3 * 9 * 4);
   for (const r of RIFLES) for (const f of kits) { const q = fitted(r, f); expect(q.damage).toEqual(r.damage); if (r.action === "single") expect(q.mag).toBe(1); else expect(q.mag).toBeGreaterThanOrEqual(3); expect(Number.isInteger(q.mag)).toBe(true); for (const n of [q.ads, q.reload, q.move, q.velocity, q.kick, ...q.zoom]) expect(n).toBeGreaterThan(0); }
 });
 test("fitting parts leaves the stock rifle alone", () => { const r = RIFLES[0]!, before = JSON.stringify(r); fitted(r, { optic: "reddot", muzzle: "suppressor", under: "bipod", mag: "extended" }); expect(JSON.stringify(r)).toBe(before); });
@@ -176,4 +176,26 @@ test("descriptions give a weapon its character, and no number but its caliber or
 test("the gun balance form on GitHub lists every gun in the game", () => {
   const form = Bun.YAML.parse(readFileSync(new URL("../.github/ISSUE_TEMPLATE/gun-balance.yml", import.meta.url), "utf8")) as { body: { id?: string; attributes: { options?: string[] } }[] };
   expect(form.body.find((x) => x.id === "gun")!.attributes.options).toEqual([...RIFLES, ...SIDEARMS].map((r) => r.name));
+});
+
+test("the straight-pull bolt fits only bolt-action guns, and costs magazine", () => {
+  const part = PARTS.find((p) => p.id === "straight")!;
+  for (const r of RIFLES) expect(takes(r, part)).toBe(slotsOf(r).some((s) => s.slot === "mag") && r.action === "bolt" && !r.refuses?.includes("straight"));
+  expect(RIFLES.filter((r) => takes(r, part)).length).toBeGreaterThan(0);
+  for (const r of RIFLES.filter((q) => takes(q, part))) { const f = fitted(r, { mag: "straight" }); expect(f.straight).toBe(true); expect(f.mag).toBeLessThan(r.mag); expect(f.mag).toBeGreaterThanOrEqual(3); }
+  expect(fitted(RIFLES.find((r) => r.action === "semi")!, { mag: "straight" }).straight).toBeUndefined();
+  expect(part.note).not.toMatch(/\d/);
+});
+test("saves and net messages keep a straight-pull bolt on a bolt gun and drop it elsewhere", () => {
+  const bolt = RIFLES.find((r) => r.id === "awp")!, semi = RIFLES.find((r) => r.action === "semi")!;
+  expect(saved({ loadouts: [kit("awp", { mag: "straight" })], pick: 0 }).loadouts.find((l) => l.rifle === "awp")!.parts).toEqual({ mag: "straight" });
+  expect(saved({ loadouts: [kit(semi.id, { mag: "straight" })], pick: 0 }).loadouts.find((l) => l.rifle === semi.id)!.parts).toEqual({});
+  expect(cleanHeld({ id: bolt.id, parts: { mag: "straight" }, paint: bolt.paint }).parts).toEqual({ mag: "straight" });
+  expect(cleanHeld({ id: semi.id, parts: { mag: "straight" }, paint: semi.paint }).parts).toEqual({});
+});
+test("the BFG 50 never takes the straight-pull bolt, so its reload still takes you out of the scope", () => {
+  const bfg = RIFLES.find((r) => r.id === "bfg50")!, part = PARTS.find((p) => p.id === "straight")!;
+  expect(takes(bfg, part)).toBe(false); expect(takes({ ...bfg, action: "bolt" }, part)).toBe(false);
+  expect(partsFor(bfg, { mag: "straight" })).toEqual([]); expect(cleanHeld({ id: "bfg50", parts: { mag: "straight" }, paint: bfg.paint }).parts).toEqual({});
+  expect(aims(bfg, 0, false)).toBe(false);
 });
