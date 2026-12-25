@@ -311,12 +311,31 @@ for i, x in enumerate((stone, S(puddle, .04, .5), chunk)): out(f"hit_ice{i + 1}"
 out("wall_break", mix(1.5, (pk(broke), 0, .9), (pk(S(icicles, 2.28, 1.1)), .03, .6), (pk(S(icicles, 5.0, .9)), .35, .35)), -12, o=.4)
 out("wall_melt", mix(1.3, (pk(S(icicles, 7.42, 1.3)), 0, .8), (flt(pk(S(creak, 9.3, 1.2)), 200), .05, .3)), -21, 96, o=.5)
 # the .50's reload, at the speed it was recorded: the M82A1's own charging handle, a box magazine going in, and a clunk with some iron behind it
-handle, box = (freesound(n, n // 1000, 71257, "fifty") for n in (855598, 855601))
+handle, box, deck, deck2, field = (freesound(n, n // 1000, u, "fifty") for n, u in ((855598, 71257), (855601, 71257), (855597, 71257), (855596, 71257), (169170, 1050391)))
 clunk, iron = head(pk(S(thud, 2.0, .3))), pk(flt(S(load(glob.glob(f"{SRC}musket/391794_*.mp3")[0]), 9.56, .2), 150))
 out("fifty_open", wet(mix(.5, (pk(flt(S(handle, .06, .36), 120)), 0, 1), (clunk, .1, .3)), room, .1), -15)
 out("fifty_close", wet(mix(.6, (pk(flt(S(handle, .43, .5), 120)), 0, 1), (iron, .045, .5), (clunk, .05, .6)), room, .12), -13)
 out("fifty_out", wet(mix(.5, (pk(S(gr, .11, .25)), 0, .7), (pk(flt(S(box, .08, .3), 200)), .03, .5), (clunk, .065, .5)), room, .1), -17.5)
 out("fifty_in", wet(mix(.6, (pk(flt(S(box, .33, .12), 200)), 0, .4), (pk(S(gr, 1.26, .3)), .09, .7), (iron, .11, .7), (clunk, .115, 1)), room, .12), -13)
+# the BFG 50: a real Barrett from twenty feet away and an M82A1 on a wooden deck, with the crack taken down, laid over the Barrett's own shot. Both get a thud for the shove and a far explosion rolling under them
+def biquad(x, f, db, shelf=False):
+    """one band of an equaliser, the same sums a browser's does"""
+    A, w = 10 ** (db / 40), 2 * np.pi * f / SR; c = np.cos(w)
+    if not shelf: a = np.sin(w) / 1.8; b, d = [1 + a * A, -2 * c, 1 - a * A], [1 + a / A, -2 * c, 1 - a / A]
+    else: k = np.sin(w) * np.sqrt(2 * A); b, d = [A * (A + 1 + (A - 1) * c + k), -2 * A * (A - 1 + (A + 1) * c), A * (A + 1 + (A - 1) * c - k)], [A + 1 - (A - 1) * c + k, 2 * (A - 1 - (A + 1) * c), A + 1 - (A - 1) * c - k]
+    return sosfilt([[v / d[0] for v in b + d]], x, axis=0)
+def loudest(x): return np.sqrt(np.convolve((x ** 2).mean(1), np.ones(2400) / 2400, "same").max())
+bark = head(pk(flt(S(field, 25.2, 1.9), 45))); crack = flt(bark, 1500) * decay(len(bark), .035); warm = lambda x: flt(flt(x, None, 900, 1), None, 5000, 1)
+bark, body, body2 = env(warm(bark), (0, 1), (.2, .9), (.235, .4), (.34, .35), (.4, .7), (1.2, .6), (1.88, 0)), env(warm(pk(flt(deck[:int(2.1 * SR)], 50))), (0, 1), (.07, 1), (.3, .45), (1.2, .3), (2.1, 0)), env(warm(pk(flt(deck2[:int(2.4 * SR)], 50, 2500))), (0, 1), (.3, .6), (1.4, .3), (2.4, 0))
+shove, roll = head(pk(S(thud, .5, .5))), env(pk(flt(S(drum, 0, 2.2), 28, 160)), (0, .5), (.03, 1), (.35, .85), (.9, .3), (2.2, 0))
+real = drive(mix(2.5, (pk(bark), 0, .5), (pk(crack), 0, .4), (pk(body), .002, .45), (pk(body2), .012, .2), (shove, 0, 1), (roll, .008, 1.5)), 1.5)
+push = pk(flt(S(thud, .5, .5), None, 400)); push = push[int(np.argmax(np.abs(push).max(1) > .2)):]; far = drum[int(np.argmax(np.abs(drum).max(1) > .1 * np.abs(drum).max())):]; far = env(pk(flt(far[:int(2.4 * SR)], 28, 220)), (0, .4), (.04, 1), (.5, .8), (1.1, .35), (2.4, 0))
+deepen = lambda x, L, tail: pk(fade(drive(mix(L, (pk(x), 0, 1), (push, .002, .6), (far, .012, .9)), 1.3), .0004, tail))
+real = deepen(pk(real) + .8 * flt(pk(real), None, 320, 1), 3, .6); real /= loudest(real); real = biquad(biquad(real, 3681, -10), 6134, -13.5, True)
+# the Barrett's shot rings on, so its treble is cut short and its body a little
+under = pitch(deepen(load(OUT + "shot_fifty.webm"), 2.6, .5), .92); under /= loudest(under); T = np.arange(len(under))[:, None] / SR; die = lambda hold, t: np.exp(-np.maximum(0, T - hold) / t)
+under = flt(flt(under, None, 1200), None, 1200) * die(.09, .303) + flt(flt(under, 1200), 1200) * die(.05, .07)
+out("shot_bfg", mix(3, (real, 0, 1), (under, 0, 1)), -5.5, 128, o=.6)
 # the level-up: a glockenspiel run that climbs C6, E6, G6, C7 and ends on G7 at .36 s, which is when the green flash hits. frubu's set (77122, CC0) for the climb and sgossner's (2475994, CC0) for the top note, every one at the pitch it was played. A kick and a timpani hit sit under the top note only
 CH = lambda n, user=2475994: freesound(n, n // 1000, user, "chime")
 FR = lambda n: CH(n, 77122)

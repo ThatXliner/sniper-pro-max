@@ -41,10 +41,11 @@ The firework's burst is cut and mixed from:
 - [Fireworks, Crackle, A](https://freesound.org/people/InspectorJ/sounds/328864/) by InspectorJ, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - [Fireworks Rocket](https://freesound.org/people/qubodup/sounds/238955/) by Iwan Gabovitch (qubodup), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 
-The .50 cal's reload is cut and mixed from these, all CC0 and all at the speed they were recorded:
+The .50 cals' reloads and the BFG 50's shot are cut and mixed from these, all CC0. The shot is laid over the Barrett's:
 
 - [The M82A1's charging handle](https://freesound.org/people/qubodup/sounds/855598/) and [a box magazine going into a sniper rifle](https://freesound.org/people/qubodup/sounds/855601/) by qubodup, from footage by the National Guard Marksmanship Training Center
-- [Thuds](https://freesound.org/people/Nic3_one/sounds/434876/) by Nic3_one: the clunk of the magazine
+- [Thuds](https://freesound.org/people/Nic3_one/sounds/434876/) by Nic3_one and [Muffled Distant Explosion](https://freesound.org/people/NenadSimic/sounds/149966/) by NenadSimic: the clunk of the magazine, and the shove and the roll under the shot
+- [50CaliberOnePigRoast2012](https://freesound.org/people/kvgarlic/sounds/169170/) by kvgarlic, and Barrett M82A1 Sniper Shot [5](https://freesound.org/people/qubodup/sounds/855596/) and [6](https://freesound.org/people/qubodup/sounds/855597/) by qubodup: the BFG's shot
 
 Skip's teleport is cut and mixed from these, all CC0:
 
