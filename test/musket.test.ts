@@ -84,7 +84,7 @@ test("one slot, and only a laser or the tracker fits it, whatever was saved; tun
   expect(fitted(musket, { under: "laser" }).laser).toBe(true); expect(fitted(musket, { under: "tracker" }).tracker).toBe(true); expect(fitted(musket, { under: "tracker" }).laser).toBeUndefined();
   expect(tuned(fitted(musket, { under: "tracker" }), { cycle: 2 }).flint).toEqual(musket.flint!);
 });
-test("the tracker has a cost, and goes on no other gun", () => { expect(fitted(musket, { under: "tracker" }).ads).toBeGreaterThan(musket.ads); for (const r of RIFLES.filter((r) => r.id !== "musket")) expect(fitted(r, { under: "tracker" }).tracker).toBeUndefined(); });
+test("the tracker has a cost, and goes on no other gun", () => { expect(fitted(musket, { under: "tracker" }).ads).toBeGreaterThan(musket.ads); expect(fitted(musket, { under: "tracker" }).kick).toBeGreaterThan(musket.kick); for (const r of RIFLES.filter((r) => r.id !== "musket")) expect(fitted(r, { under: "tracker" }).tracker).toBeUndefined(); });
 test("a musket's tracker survives the network and a bad part doesn't", () => {
   const send = (parts: object) => cleanHeld({ id: "musket", parts, paint: musket.paint }).parts;
   expect(send({ under: "tracker" })).toEqual({ under: "tracker" }); expect(send({ under: "laser" })).toEqual({ under: "laser" }); expect(send({ under: "bipod", optic: "acog", mag: "extended", muzzle: "brake" })).toEqual({});
