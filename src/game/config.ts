@@ -59,7 +59,7 @@ export interface Rifle {
   notice?: number;
   /** how far off, in metres, a shot can be heard when it's more than most guns */
   loud?: number;
-  suppressed?: boolean; laser?: boolean; bipod?: boolean; /** shows a yellow dot where the ball will land, and draws where each ball went */ tracker?: boolean;
+  suppressed?: boolean; laser?: boolean; bipod?: boolean; /** marks where to aim for each head in view, and draws where each ball went */ tracker?: boolean;
   /** a second sight, canted off the side of the rail or standing on top of it, and how long that one takes to raise */
   side?: Pick<Rifle, "scope" | "zoom" | "ads">;
 }
@@ -172,7 +172,7 @@ export const PARTS: Part[] = [
   { id: "bipod", slot: "under", name: "Bipod", note: "Crouch and stay put: no sway, little kick. Heavier.", fit: (r) => ({ bipod: true, move: r.move * 0.95 }) },
   { id: "foregrip", slot: "under", name: "Foregrip", note: "Scopes in faster, kicks a little more.", fit: (r) => ({ ...raise(r, 0.8), kick: r.kick * 1.12 }) },
   { id: "laser", slot: "under", name: "Laser", note: "Much tighter from the hip. They can see it too.", fit: (r) => ({ laser: true, hipSpread: r.hipSpread * 0.4, notice: (r.notice ?? 0) - 0.1 }) },
-  { id: "tracker", slot: "under", listed: true, name: "Ballistic tracker", note: "A yellow dot where the ball will land. Heavy and lopsided: slower to raise, kicks harder.", fit: (r) => ({ tracker: true, ads: r.ads * 1.15, move: r.move * 0.97, kick: r.kick * 1.25 }) },
+  { id: "tracker", slot: "under", listed: true, name: "Ballistic tracker", note: "Scoped in, marks where to aim for each head you can see. Heavy and lopsided: slower to raise, kicks harder.", fit: (r) => ({ tracker: true, ads: r.ads * 1.15, move: r.move * 0.97, kick: r.kick * 1.25 }) },
   { id: "extended", slot: "mag", name: "Extended", note: "More rounds. Slower reload.", fit: (r) => ({ mag: Math.ceil(r.mag * 1.5), reload: r.reload * 1.25 }) },
   { id: "quickmag", slot: "mag", name: "Quick mag", note: "Much faster reload. Fewer rounds.", fit: (r) => ({ mag: Math.max(3, Math.floor(r.mag * 0.75)), reload: r.reload * 0.58 }) },
 ];

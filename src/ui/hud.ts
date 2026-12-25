@@ -23,18 +23,23 @@ const stone = (power: number) => `${Math.ceil(power * 10 - 0.01)} cm`;
 
 export class Hud {
   readonly root = el("hud");
-  private feed = el("feed"); private pops = el("pops"); private multi = el("multi"); private runEl = el("run"); private cross = el("cross", "<i></i><i></i><i></i><i></i><b></b>"); private hit = el("hit", "<i></i><i></i><i></i><i></i>"); private land = el("land");
+  private feed = el("feed"); private pops = el("pops"); private multi = el("multi"); private runEl = el("run"); private cross = el("cross", "<i></i><i></i><i></i><i></i><b></b>"); private hit = el("hit", "<i></i><i></i><i></i><i></i>"); private aims = el("aims");
   private tape = el("tape"); private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private speedo = el("speedo"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE); private lvl = el("lvl off", "<b></b><u><i></i></u><b></b>"); private atLevel = 0;
-  private pool: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
-  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.land, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.lvl, this.speedo, this.hint, this.dead, this.picker, this.board); this.picker.inert = true; }
+  private pool: HTMLElement[] = []; private pins: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
+  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.aims, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.lvl, this.speedo, this.hint, this.dead, this.picker, this.board); this.picker.inert = true; }
   private set(k: string, e: Element, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
   private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
   reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
 
-  /** The yellow dot where a ball would come down, or nothing at all when `at` is null or off the screen. */
-  landing(at: THREE.Vector3 | null, cam: THREE.Camera) {
-    const v = at ? at.clone().project(cam) : null, on = !!v && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; this.land.style.opacity = on ? "1" : "0";
-    if (v && on) this.land.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px)`;
+  /** A small diamond at each of `at`, the spot on screen to put the crosshair. Pooled, and any spare is put away. */
+  aim(at: THREE.Vector3[], cam: THREE.Camera) {
+    const v = new THREE.Vector3(); let n = 0;
+    for (const p of at) {
+      v.copy(p).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
+      let e = this.pins[n]; if (!e) { e = el("aim"); this.pins.push(e); this.aims.append(e); } n++;
+      e.style.opacity = "1"; e.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px)`;
+    }
+    for (let i = n; i < this.pins.length; i++) this.pins[i]!.style.opacity = "0";
   }
   hitmark(head: boolean, kill: boolean) { this.hit.className = `hit ${head ? "head" : ""} ${kill ? "kill" : ""}`; this.replay(this.hit, "go"); }
   /** The level bar along the bottom, filled from your total XP. Null puts it away. */

@@ -11,13 +11,14 @@ import { TIPS } from "../ui/sandbox";
 import { mapById } from "../world/build";
 import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from "./actor";
 import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
-import { Bullets, fan, lands, needed, type Thrown } from "./bullets";
+import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
 import { aims, DIFFICULTY, earnsXp, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, type Flight, type Held, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Fx } from "./fx";
 import { Tracker } from "./tracker";
+import { aimMarks } from "./aimpoint";
 import { characterOf } from "./characters";
 import { Gadgets } from "./gadgets";
 import { fly } from "./lob";
@@ -733,8 +734,7 @@ export class Game {
     if (!sonar) for (const [who, { until, ours }] of this.lit) if (ours && who.team === 1) markers.push({ pos: who.chest(new THREE.Vector3()), alpha: Math.min(1, (until - this.now) * 2), body: 0.86 / eye.distanceTo(who.pos) / tan, spark: true });
     const limit = untimed(this.settings.mode) ? Infinity : this.rules.limit, left = limit - this.clock, shown = Math.max(0, limit < Infinity ? Math.ceil(left) : Math.floor(this.clock)), over = left <= 0, clock = over ? "Next kill wins" : `${Math.floor(shown / 60)}:${String(shown % 60).padStart(2, "0")}`;
     if (left <= HURRY && this.leftWas > HURRY && !over) this.hud.runText(`${HURRY} seconds left`); this.leftWas = left;
-    /* the dot is the ball's centre path with no wander, so it doesn't jump around as you aim */
-    this.hud.landing(r.tracker && this.slot !== 2 && this.act.kind !== "reload" && this.act.kind !== "draw" ? lands(this.world!.collision, eye, d.clone().addScaledVector(new THREE.Vector3().crossVectors(new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion), d), zeroLift(r)).normalize(), r) : null, this.cam);
+    this.hud.aim(r.tracker && this.slot !== 2 && this.ads > 0.62 && this.act.kind !== "reload" && this.act.kind !== "draw" ? aimMarks(this.world!.collision, this.cam, eye, this.squad.enemies, this.self.team, r, 150 * (this.world!.def.wide?.reach ?? 1)) : [], this.cam);
     this.hud.update({ rifle: r, reach: this.world!.def.wide?.reach ?? 1, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: (this.slot === 2 && this.back === null ? r.move / this.outfit.guns[this.lastGun].gun.move : 1) - 1, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, ...this.loading(r), through: sonar && sonar.power, swap: this.swap, hp: this.self.hp, you: this.you, them: this.them, goal: untimed(this.settings.mode) ? Math.max(this.you, this.them, 1) : this.goal, clock, hurry: left <= HURRY, tools, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.left(this.now) });
     this.hud.guns(this.picking ? this.offerText : null, this.settings.loadouts, this.settings.pick);
     this.hud.pace(this.sandbox?.set.speed ? { now: p.speed, best: this.sandbox.best, last: this.sandbox.last } : null);

@@ -6,7 +6,7 @@ import { Collision } from "../src/engine/world";
 import { noTags, type Actor, type ShotTags } from "../src/game/actor";
 import { choose } from "../src/game/arsenal";
 import { Bot, animate } from "../src/game/bots";
-import { Bullets, lands } from "../src/game/bullets";
+import { Bullets } from "../src/game/bullets";
 import { LINGER, Tracker, landing } from "../src/game/tracker";
 import { cleanHeld, readUp } from "../src/net/protocol";
 import { KNIVES, PARTS, RAMROD, RIFLES, fitted, gap, holdover, slotsOf, tuned, weaponOf, zeroLift } from "../src/game/config";
@@ -15,6 +15,7 @@ import type { Fx } from "../src/game/fx";
 import { Powder } from "../src/game/powder";
 import { Range } from "../src/game/recoil";
 import { Rig } from "../src/game/rig";
+import { aimFor, aimMarks } from "../src/game/aimpoint";
 import { Score } from "../src/game/score";
 import { MOST } from "../src/net/protocol";
 import { Kit } from "../src/world/kit";
@@ -111,17 +112,47 @@ test("bots never carry one", () => { for (let i = 0; i < 3000; i++) expect(choos
 test("others can see it, and a server lets it do no more than it does", () => { expect(weaponOf("musket")).toBe(musket); expect([MOST["Brown Bess"], MOST.Ramrod, MOST.Bayonet]).toEqual([300, 300, 240]); });
 test("it has a model, a picture and all its sounds", () => { for (const f of ["models/musket.glb", "ui/musket.webp", ...["shot_musket", "flint", "bite", "prime", "frizzen", "pour", "rod_out", "rod_ram1", "rod_home", "cock", "rod_fly", "rod_land"].map((n) => `audio/${n}.webm`)]) expect(existsSync(`public/${f}`) || f).toBe(true); });
 
-test("the tracker's dot is where a ball fired now really lands, whatever the range or pitch", () => {
-  const fit = fitted(musket, { under: "tracker" });
-  expect(fit.tracker).toBe(true);
-  for (const [metres, pitch] of [[25, 0], [40, 0], [80, 3], [120, -4], [60, 8]] as const) {
-    const walls = new Kit(); walls.slab("concrete", -200, 200, -2, -1, -300, 300); walls.slab("concrete", -200, 200, -2, 200, -metres - 1, -metres);
-    const world = new Collision(walls.soup), dir = new THREE.Vector3(0, Math.tan(rad(pitch)), -1).normalize(); dir.y += zeroLift(musket);
-    const dot = lands(world, EYE, dir, musket)!, flown: THREE.Vector3[] = [];
-    const me = { id: 1, human: true, team: 0, alive: true, pos: new THREE.Vector3() } as unknown as Actor;
-    const b = new Bullets(world, { impact: (p: THREE.Vector3) => flown.push(p.clone()), trail() {} } as unknown as Fx, () => [], () => new THREE.Vector3(0, 999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false });
-    b.fire({ origin: EYE, muzzle: EYE, dir, speed: musket.velocity, drop: musket.drop, power: musket.power, from: me, gun: musket, slack: 0, tags: noTags(), color: 0 });
-    for (let i = 0; i < 600 && b.count; i++) b.update(1 / 60);
-    expect(flown.length).toBe(1); expect(dot.distanceTo(flown[0]!)).toBeLessThan(0.15);
+/** Fires one ball the way a real shot leaves when you aim along `aim`, wander off, at a bot that keeps walking at `pace` m/s sideways. The zone it hit, or null. */
+function shoot(world: Collision, foe: Bot, aim: THREE.Vector3, pace = 0) {
+  const zones: string[] = [], me = { id: 1, human: true, team: 0, alive: true, pos: new THREE.Vector3() } as unknown as Actor;
+  const b = new Bullets(world, { impact() {}, trail() {} } as unknown as Fx, () => [foe], () => new THREE.Vector3(0, 999, 0), { onHit: (_s, _who, zone) => zones.push(zone), onImpact() {}, onNearMiss() {}, smokeOnLine: () => false });
+  const right = new THREE.Vector3().crossVectors(aim, new THREE.Vector3(0, 1, 0)).normalize(), dir = aim.clone().addScaledVector(new THREE.Vector3().crossVectors(right, aim), zeroLift(musket)).normalize();
+  b.fire({ origin: EYE, muzzle: EYE, dir, speed: musket.velocity, drop: musket.drop, power: musket.power, from: me, gun: musket, slack: 0, tags: noTags(), color: 0 });
+  for (let i = 0; i < 600 && b.count; i++) { foe.pos.x += pace / 60; animate(foe, 1 / 60, () => {}); b.update(1 / 60); }
+  return zones[0] ?? null;
+}
+const openGround = () => { const walls = new Kit(); walls.slab("concrete", -200, 200, -2, -1, -300, 300); return new Collision(walls.soup); };
+
+test("firing along the tracker's aim puts the ball through a still head, at any range or height", () => {
+  const fit = fitted(musket, { under: "tracker" }), world = openGround(); expect(fit.tracker).toBe(true);
+  for (const metres of [20, 50, 90]) for (const up of [0, 1.2, -0.8]) {
+    const foe = stand(metres); foe.pos.y = up; animate(foe, 1 / 60, () => {}); const sol = aimFor(EYE, foe.head(new THREE.Vector3()), foe.vel, fit)!;
+    expect(sol).not.toBeNull(); expect(shoot(world, foe, sol.dir)).toBe("head");
+    expect(foe.rig.j.head.y).toBeGreaterThan(0); // the model is standing there
   }
+});
+test("and leads one that walks sideways at a steady pace", () => {
+  const fit = fitted(musket, { under: "tracker" }), world = openGround();
+  for (const [metres, pace] of [[30, 2.5], [60, -3], [90, 3.5]] as const) {
+    const foe = stand(metres); foe.vel.set(pace, 0, 0); const sol = aimFor(EYE, foe.head(new THREE.Vector3()), foe.vel, fit)!;
+    expect(sol.time).toBeGreaterThan(metres / musket.velocity * 0.99); expect(Math.sign(sol.at.x)).toBe(Math.sign(pace));
+    expect(shoot(world, foe, sol.dir, pace)).toBe("head");
+  }
+});
+test("the aim is higher the further off the head is, and sits at the head up close", () => {
+  const fit = fitted(musket, { under: "tracker" }), angle = (m: number) => { const foe = stand(m), h = foe.head(new THREE.Vector3()), sol = aimFor(EYE, h, foe.vel, fit)!; return Math.asin(sol.dir.y) - Math.atan2(h.y - EYE.y, m); };
+  expect(angle(90)).toBeGreaterThan(angle(20)); expect(angle(20)).toBeGreaterThan(-0.01);
+});
+
+test("a marker is for an enemy you can see: not a teammate, not one behind a wall, not one behind you or too far off", () => {
+  const fit = fitted(musket, { under: "tracker" }), cam = new THREE.PerspectiveCamera(50, 16 / 9); cam.position.copy(EYE); cam.updateMatrixWorld();
+  const open = openGround(), walled = new Kit(); walled.slab("concrete", -200, 200, -2, -1, -300, 300); walled.slab("concrete", -5, 5, 0, 6, -31, -30);
+  const wall = new Collision(walled.soup), foe = stand(60), behind = stand(-20, 4), far = stand(200, 5);
+  expect(aimMarks(open, cam, EYE, [foe], 0, fit, 150).length).toBe(1);
+  expect(aimMarks(open, cam, EYE, [foe], 1, fit, 150)).toEqual([]); // foe is on team 1, so to a team 1 shooter it is a teammate
+  expect(aimMarks(open, cam, EYE, [behind, far], 0, fit, 150)).toEqual([]);
+  expect(aimMarks(wall, cam, EYE, [foe], 0, fit, 150)).toEqual([]);
+  const side = stand(60, 6); side.pos.x = 60; animate(side, 1 / 60, () => {}); expect(aimMarks(open, cam, EYE, [side], 0, fit, 150)).toEqual([]);
+  const dead = stand(60, 7); dead.alive = false; expect(aimMarks(open, cam, EYE, [dead], 0, fit, 150)).toEqual([]);
+  const [at] = aimMarks(open, cam, EYE, [foe], 0, fit, 150); expect(at!.y).toBeGreaterThan(foe.head(new THREE.Vector3()).y); // held over the head, for the drop
 });
