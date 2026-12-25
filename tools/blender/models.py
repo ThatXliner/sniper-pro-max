@@ -1154,20 +1154,23 @@ def parts():
     # side sights stand on an arm; the game leans the whole thing over to the right of the rail
     def lean(objs, lift, y0, y1):
         for o in objs: o.data.transform(Matrix.Translation((0, 0, lift)))
-        y = (y0 + y1) / 2; return [box((0, y, lift / 2 - .003), (.013, y1 - y0, lift + .004), "black", .002), box((0, y, 0), (.03, y1 - y0 + .008, .011), "steel", .002), rod((-.018, y, .001), (.018, y, .001), .0042, .0042, "steel", 14)]
+        y = (y0 + y1) / 2; return [box((0, y, lift / 2 - .003), (.009, y1 - y0, lift + .004), "black", .0015), box((0, y, 0), (.03, y1 - y0 + .008, .011), "steel", .002), rod((-.018, y, .001), (.018, y, .001), .0042, .0042, "steel", 14)]
     b, g = dot(); join(b + lean(b + g, SIDE_DOT, .002, .034), "sidedot"); join(g, "sidedot_glass"); empty("sidedot_sight", (0, 0, SIDE_DOT + .0275))
     b = acog(); join(b + lean(b, SIDE_ACOG, -.014, .03), "sideacog"); empty("sideacog_sight", (0, -.054, SIDE_ACOG + z))
-    # iron sights: a rear sight at y=0 and a front sight IRON_LEN ahead, both set so the eye looks along z=rise. Open notch and post, or a ghost ring with a post between ears
+    # iron sights: a rear sight at y=0 and a front sight IRON_LEN ahead, both set so the eye looks along z=rise. Thin blades on slim stalks, so all you see is the
+    # notch or ring, the post, and a narrow stem under each: a notch plate with shoulders level with the post tip, or a thin ring round it with wings either side
     def irons(ring, rise, bar):
         circ = lambda r: [(math.cos(i / 28 * math.tau) * r, math.sin(i / 28 * math.tau) * r) for i in range(28)]; lo = -rise
+        stem = lambda y, top, w, d: box((0, y, (lo + top) / 2), (w, d, top - lo), "black", .0006)
+        post = [box((0, IRON_LEN, -.0035), (.0018, .003, .007), "steel", .0003)]
         if ring:
-            r = plate(circ(.0125), -.0023, .0023, "black", .0006, [circ(.0072)]); r.data.transform(Matrix.Rotation(math.radians(90), 4, "Z"))
-            rear = [r, box((0, 0, (lo - .0105) / 2), (.009, .0046, rise - .0105), "black", .0012)]
-            front = [box((0, IRON_LEN, (lo - .008) / 2), (.012, .016, rise - .008), "black", .002), box((0, IRON_LEN, -.0075), (.0034, .004, .015), "steel", .0006)] + [box((sx * .0082, IRON_LEN, -.0015), (.003, .012, .0155), "black", .0008) for sx in (-1, 1)]
+            r = plate(circ(.0078), -.001, .001, "black", .0003, [circ(.006)]); r.data.transform(Matrix.Rotation(math.radians(90), 4, "Z"))
+            rear = [r, stem(0, -.0074, .0042, .0035)]
+            front = [stem(IRON_LEN, -.0075, .0048, .006), box((0, IRON_LEN, -.0078), (.0124, .004, .0016), "black", .0004)] + post + [box((sx * .0056, IRON_LEN, -.0042), (.0012, .004, .0072), "black", .0003) for sx in (-1, 1)]
         else:
-            rear = [box((0, 0, (lo - .007) / 2), (.022, .0075, rise - .007), "black", .0012)] + [box((sx * .0075, 0, -.0005), (.007, .0075, .0105), "black", .0008) for sx in (-1, 1)]
-            front = [box((0, IRON_LEN, (lo - .008) / 2), (.012, .016, rise - .008), "black", .002), box((0, IRON_LEN, -.0055), (.0042, .005, .0125), "steel", .0008), box((0, IRON_LEN, -.0005), (.0022, .0035, .0035), "accent", .0004)]
-        base = [box((0, y, lo), (.03, .03, .01), "steel", .0015) for y in (0, IRON_LEN)] + ([box((0, IRON_LEN / 2, lo), (.014, IRON_LEN, .009), "steel", .0012)] if bar else [])
+            rear = [stem(0, -.006, .0042, .0035), box((0, 0, -.00525), (.013, .0025, .0015), "black", .0003)] + [box((sx * .00395, 0, -.00225), (.0052, .0025, .0045), "black", .0003) for sx in (-1, 1)]
+            front = [stem(IRON_LEN, -.007, .0048, .006)] + post + [box((0, IRON_LEN - .0017, -.0011), (.0018, .0006, .0018), "accent", .0002)]
+        base = [box((0, y, lo), (.022, .02, .008), "steel", .0012) for y in (0, IRON_LEN)] + ([box((0, IRON_LEN / 2, lo), (.01, IRON_LEN, .007), "steel", .001)] if bar else [])
         objs = rear + front + base
         for o in objs: o.data.transform(Matrix.Translation((0, 0, rise)))
         return objs
