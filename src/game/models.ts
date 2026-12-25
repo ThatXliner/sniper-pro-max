@@ -153,7 +153,7 @@ export const MOUNT: Record<string, { rail: [y: number, z: number]; under: [y: nu
 export const LEAN = Math.PI / 4;
 /** Side sights sit this far in front of the middle of the rail, where a scope is only as thick as its tube. */
 export const AHEAD = 0.085;
-const DYE: Record<string, number> = { kabar: 0x6e3f22, kukri: 0x4a2716, frag: 0x4c5a2e, smoke: 0x5d6b52 };
+const DYE: Record<string, number> = { kabar: 0x6e3f22, kukri: 0x4a2716, machete: 0x2e2218, bat: 0xc89a5b, hammer: 0x8a5a2b, hockey_stick: 0xb48a52, frag: 0x4c5a2e, smoke: 0x5d6b52 };
 type Gear = { take(n: string): THREE.Object3D; nade(k: NadeId): THREE.Object3D; mark(n: string): THREE.Vector3 };
 const gears = new Map<LitKind, Promise<Gear>>();
 /** Knives, grenades and rifle parts, handed out as fresh copies. */
