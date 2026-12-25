@@ -56,12 +56,18 @@ export class Replay {
   }
   get length() { return this.roll.to - this.roll.from; }
   /** Every gun it's asked for still exists, and it was made between these very walls. */
-  static fits(r: Roll, shape: number) { return r.format === FORMAT && r.shape === shape && Replay.known(read(r)); }
+  static inspect(r: Roll, shape: number): Story | null {
+    if (r.format !== FORMAT || r.shape !== shape) return null;
+    const s = read(r);
+    return Replay.known(s) ? s : null;
+  }
   private static known(s: Story) { return s.me.length > 2 && [...s.arms.values()].flat().every((a) => !!weaponOf((JSON.parse(a.w) as Held).id)) && s.holds.every((h) => { if (!h.w) return true; const g = JSON.parse(h.w) as Grip; return "knife" in g ? KNIVES.some((k) => k.id === g.knife) : !!weaponOf(g.gun.id); }) && s.wears.length > 0; }
 
   /** Gets everything a clip needs, so nothing turns up late once it's playing. */
-  async load(roll: Roll) {
-    const s = read(roll); if (!Replay.known(s)) throw new Error("This clip was made with things that are gone"); this.roll = roll; this.story = s; this.film = await Film.plan(s, roll.from, roll.to, this.world.collision); this.stances = stances(s.me, s.events.filter((e) => e.op === "shot")); this.deaths = deaths(s.me); this.trips = passages(s); this.theirs = crossings(s); this.plans = new Map(s.walls.map((w) => [w, plan(this.world.collision.bare, w.p, w.yaw)])); this.shades.off(); this.figured = null; this.shaped = "";
+  async load(s: Story, film?: Film) {
+    const { roll } = s;
+    this.roll = roll; this.story = s; this.film = film ?? await Film.plan(s, roll.from, roll.to, this.world.collision); this.stances = stances(s.me, s.events.filter((e) => e.op === "shot")); this.deaths = deaths(s.me); this.trips = passages(s); this.theirs = crossings(s);
+    this.plans = new Map(s.walls.map((w) => [w, plan(this.world.collision.bare, w.p, w.yaw)])); this.shades.off(); this.figured = null; this.shaped = "";
     for (const c of this.cans.values()) this.group.remove(c.mesh); this.cans.clear(); for (const e of s.events) if (e.op === "can") { const [n, kind, p, x, z] = e.args as [number, NadeId, THREE.Vector3, number, number]; let c = this.cans.get(n); if (!c) { const mesh = new THREE.Group(); mesh.visible = false; this.group.add(mesh); this.cans.set(n, (c = { mesh, kind, at: [] })); } c.at.push({ t: e.t, p, x, z }); }
     this.tosses = [...this.cans.values()].flatMap(({ at: [a] }) => { const by = a && this.near(a.t, a.p); return by === undefined || !a ? [] : [{ t: a.t, who: by }]; });
     for (const r of this.selves.values()) r.setVisible(false); for (const { w } of s.wears) if (!this.selves.has(w)) { const who = characterOf(w as Tool), r = new Rig(this.soldier); dressActor(r.root, who.cloth, who.visor, "actor", who.vest); r.setVisible(false); this.group.add(r.root, r.gun); this.selves.set(w, r); } this.worn = "";

@@ -1,5 +1,5 @@
 /** A clip on its way into a file: how many frames, what it sounds like, and a way to put one frame on the canvas. */
-export interface Part { frames: number; sound: AudioBuffer; draw(i: number): void | Promise<void> }
+export interface Part { frames: number; sound(): Promise<AudioBuffer>; draw(i: number): void | Promise<void> }
 export const SIZE = { width: 1920, height: 1080 }, RATE = 60; const BITS = 12_000_000, SOUND = 192_000;
 /** Whether there's any way at all to make a video here. */
 export const savable = () => "VideoEncoder" in globalThis || "MediaRecorder" in globalThis;
@@ -15,8 +15,23 @@ export async function save(canvas: HTMLCanvasElement, parts: (() => Promise<Part
   out.addVideoTrack(video, { frameRate: RATE }); out.addAudioTrack(audio); let started = false, n = 0;
   try {
     for (const [k, part] of parts.entries()) {
-      const p = await part(); o.signal.throwIfAborted(); if (!started) { out.setMetadataTags({ title: o.title, ...(o.credit ? { comment: o.credit } : {}) }); await out.start(); started = true; } await audio.add(p.sound);
-      for (let i = 0; i < p.frames; i++) { await p.draw(i); await video.add(n++ / RATE, 1 / RATE); if (i % 2) await breathe(); o.signal.throwIfAborted(); o.progress((k + i / p.frames) / parts.length); }
+      const p = await part(); o.signal.throwIfAborted(); if (!started) { out.setMetadataTags({ title: o.title, ...(o.credit ? { comment: o.credit } : {}) }); await out.start(); started = true; }
+      let active = true, failure: { error: unknown } | undefined;
+      // Draw the frames while the offline audio graph mixes this clip.
+      const mixed = p.sound().then(async (buffer) => {
+        if (active && !o.signal.aborted) await audio.add(buffer);
+      }).catch((error) => { failure = { error }; });
+      try {
+        for (let i = 0; i < p.frames; i++) {
+          o.signal.throwIfAborted();
+          if (failure) throw failure.error;
+          await p.draw(i); await video.add(n++ / RATE, 1 / RATE); if (i % 2) await breathe();
+          o.progress((k + i / p.frames) / parts.length);
+        }
+        await mixed;
+        o.signal.throwIfAborted();
+        if (failure) throw failure.error;
+      } finally { active = false; }
     }
     await out.finalize(); return new Blob([target.buffer!], { type: avc ? "video/mp4" : "video/webm" });
   } catch (e) { await out.cancel().catch(() => {}); throw e; }
@@ -28,7 +43,7 @@ async function live(canvas: HTMLCanvasElement, parts: (() => Promise<Part>)[], o
   const c = new AudioContext({ sampleRate: 48000 }), ear = c.createMediaStreamDestination(), film = canvas.captureStream(RATE), rec = new MediaRecorder(new MediaStream([...film.getVideoTracks(), ...ear.stream.getAudioTracks()]), { mimeType: type, videoBitsPerSecond: BITS, audioBitsPerSecond: SOUND }), got: Blob[] = []; rec.ondataavailable = (e) => { if (e.data.size) got.push(e.data); }; const over = new Promise((ok) => (rec.onstop = ok));
   try {
     await c.resume(); for (const [k, part] of parts.entries()) {
-      const p = await part(); o.signal.throwIfAborted(); await p.draw(0); if (rec.state === "inactive") rec.start(1000); else rec.resume(); const s = c.createBufferSource(); s.buffer = p.sound; s.connect(ear); const t0 = c.currentTime + 0.02; s.start(t0);
+      const p = await part(), sound = await p.sound(); o.signal.throwIfAborted(); await p.draw(0); if (rec.state === "inactive") rec.start(1000); else rec.resume(); const s = c.createBufferSource(); s.buffer = sound; s.connect(ear); const t0 = c.currentTime + 0.02; s.start(t0);
       for (let i = 0; i < p.frames; i = Math.max(i + 1, Math.floor((c.currentTime - t0) * RATE))) { await p.draw(i); await new Promise(requestAnimationFrame); o.signal.throwIfAborted(); o.progress((k + i / p.frames) / parts.length); } rec.pause(); s.stop();
     }
     rec.stop(); await over; return new Blob(got, { type: type.split(";")[0]! });

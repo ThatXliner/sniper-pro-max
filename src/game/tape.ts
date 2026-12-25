@@ -31,6 +31,7 @@ const OPS = { ...FIRST, "gadgets.wall": "vnwnn", crack: "wn" } as const;
 export type Op = keyof typeof OPS;
 const NAMES = Object.keys(OPS) as Op[], CODE = Object.fromEntries(NAMES.map((n, i) => [n, i])) as Record<Op, number>;
 const SPARK = ["life", "size", "grow", "alpha", "drag", "grav", "glow", "stretch"] as const, BLANK = [0, 0.2, 0, 1, 1, 0, 0, 0];
+const LOG_WIDTH = NAMES.map((op) => [...OPS[op]].reduce((n, arg) => n + (arg === "v" ? 3 : arg === "e" ? 7 + SPARK.length : 1), 2));
 /** Metres, turns and everything else, squeezed into two bytes each. */
 const AT = 200, TURN = 32767 / Math.PI, ANY = 1000, SQUEEZE: Partial<Record<(typeof BODY)[number], number>> = { t: 1, rig: 1, life: 1, state: 1, x: AT, y: AT, z: AT, yaw: TURN };
 
@@ -136,6 +137,16 @@ const O = new THREE.Vector3();
 export const size = (p: Piece) => p.me.byteLength + p.bodies.byteLength + p.falls.byteLength + p.log.byteLength + p.words.reduce((n, w) => n + w.length * 2, 0);
 
 // ---- reading it back --------------------------------------------------------
+/** The cues used in a roll, for video credits. The actor and effect rows can stay packed. */
+export function* soundNames(roll: Roll) {
+  for (const { log, words } of roll.pieces) for (let i = 0; i < log.length; ) {
+    const code = log[i]!, width = LOG_WIDTH[code];
+    if (!width || i + width > log.length) throw new Error("Invalid event in clip");
+    if (code === CODE.sound) yield words[log[i + 2]!]!;
+    i += width;
+  }
+}
+
 export interface Event { t: number; op: Op; args: unknown[] }
 /** A roll laid out by time, on the match's own clock. */
 export interface Story { roll: Roll; me: Me[]; bodies: Map<number, Body[]>; falls: Map<number, { t: number; j: THREE.Vector3[]; gun: THREE.Vector3; turn: THREE.Quaternion }[]>; events: Event[]; holds: { t: number; w: string }[]; pins: { t: number; w: string }[]; wears: { t: number; w: string }[]; arms: Map<number, { t: number; w: string }[]>; clouds: { p: THREE.Vector3; at: number; /** it was already up, so this is its middle */ up: boolean }[]; walls: (Raised & { /** parts shot down since, and when */ cracks: { t: number; i: number }[] })[] }
