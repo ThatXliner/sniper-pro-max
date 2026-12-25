@@ -8,6 +8,7 @@ import { Game } from "./game/game";
 import { Stats } from "./net/stats";
 import { Menu } from "./ui/menu";
 import { levelUp } from "./ui/levelup";
+import { GAP } from "./ui/hold";
 import { levelFor } from "./game/level";
 import { MAPS } from "./world/build";
 
@@ -16,7 +17,7 @@ if (!MAPS.some((m) => m.id === settings.map)) settings.map = MAPS[0]!.id;
 const game = new Game(document.querySelector("#view")!, settings);
 game.audio.setVolume(settings.volume, settings.music);
 const career = new Career(), account = new Account(career, settings, (p) => { Object.assign(settings, p); saveSettings(settings); game.input.setKeys(keysFrom(settings.keys)); if (game.world) game.hold(); }), menu = new Menu(game, settings, account);
-game.xp = () => account.totals.xp + career.pending(game.score); const up = levelUp(game.xp, () => game.score.xp, () => account.user?.name ?? null, (small) => game.audio.play("levelup", { bus: "ui", gain: small ? 0.55 : 1, vary: 0 })), told = account.onChange; account.onChange = () => { up.watch.rebase(); told(); showLevel(); };
+game.xp = () => account.totals.xp + career.pending(game.score); const up = levelUp(game.xp, () => game.score.xp, () => account.user?.name ?? null, (small) => game.audio.play("levelup", { bus: "ui", gain: small ? 0.55 : 1, vary: 0 }), () => Math.max(game.felt + GAP, game.hud.textUntil)), told = account.onChange; account.onChange = () => { up.rebase(); told(); showLevel(); };
 const showLevel = () => game.hud.level(game.levelling ? game.xp() : null), moved = () => { up.watch.bank(); game.live?.level(levelFor(game.xp())); showLevel(); };
 career.onBank = () => { moved(); void account.sync(); }; game.onXp = moved; onSettings.add(() => account.changed()); const signedIn = account.refresh();
 ui.append(game.hud.root, menu.root, up.root);

@@ -51,7 +51,10 @@ export class Hud {
     while (this.pops.children.length > 7) this.pops.firstChild!.remove();
   }
   /** From four on the name stops saying how many, so the count goes with it. */
+  /** When the multi-kill text and the run line will have faded, on `performance.now()`'s clock, matching their 2 s and 2.6 s animations. The level-up waits for it. */
+  textUntil = 0;
   multikill(level: number, name: string) {
+    this.textUntil = Math.max(this.textUntil, performance.now() + 2000);
     const many = level > 3; this.multi.innerHTML = `<span data-l="${Math.min(6, level)}">${[...name].map((c, i) => `<b style="animation-delay:${i * 13}ms">${c === " " ? "&nbsp;" : esc(c)}</b>`).join("")}${many ? `<em><b style="animation-delay:${name.length * 13 + 60}ms">×${level}</b></em>` : ""}</span>`;
     this.multi.classList.toggle("many", many); this.replay(this.multi, "go");
   }
@@ -61,7 +64,7 @@ export class Hud {
   paint(ink: number, seconds: number) { const e = this.face, all = (seconds + 0.6) * 1000; e.style.color = `#${ink.toString(16).padStart(6, "0")}`; e.getAnimations().forEach((a) => a.cancel()); e.animate([{ opacity: 1, transform: "scale(1.08)" }, { opacity: 1, transform: "none", offset: 60 / all }, { opacity: 1, transform: "translateY(2%)", offset: (seconds * 1000) / all, easing: "ease-in" }, { opacity: 0, transform: "translateY(26%) scaleY(1.25)" }], all); }
   /** The red dot while you're recording, and how long it's been going. */
   taking(t: number | null) { this.set("tape", this.tape, t === null ? "" : `<i></i>${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`); }
-  runText(t: string) { this.runEl.textContent = t; this.replay(this.runEl, "go"); }
+  runText(t: string) { this.textUntil = Math.max(this.textUntil, performance.now() + 2600); this.runEl.textContent = t; this.replay(this.runEl, "go"); }
   kill(a: { name: string; team: number; you?: boolean }, b: { name: string; team: number; you?: boolean }, gun: string, head: boolean) {
     const n = (p: typeof a) => `<span class="t${p.team} ${p.you ? "you" : ""}">${esc(p.name)}</span>`, r = el(`row ${a.you || b.you ? "mine" : ""}`, `${n(a)}<i>${esc(gun)}${head ? '<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.4"/><path d="M6 0V4M6 8V12M0 6H4M8 6H12"/></svg>' : ""}</i>${n(b)}`);
     this.feed.append(r); setTimeout(() => r.classList.add("out"), 4600); setTimeout(() => r.remove(), 5000); while (this.feed.children.length > 6) this.feed.firstChild!.remove();
