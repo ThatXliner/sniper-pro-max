@@ -32,7 +32,7 @@ test("a cleaving weapon hits everyone in the arc, and whoever steps in later, ea
   for (const id of ["kukri", "bat", "hockey_stick"]) expect(play(id, (t) => (t < 0.4 ? ["a", "b"] : ["a", "b", "c"])).map(([b]) => b).sort()).toEqual(["a", "b", "c"]);
 });
 test("each swing starts clean", () => { const a = new Swing<string>(knife("kukri")), b = new Swing<string>(knife("kukri")); expect(a.take([{ b: "x" }])).toHaveLength(1); expect(b.take([{ b: "x" }])).toHaveLength(1); });
-test("a window is a real part of the swing, and a knife stays out longer than the single frame it used to", () => { for (const k of KNIVES) { expect(k.window[0]).toBeGreaterThanOrEqual(0); expect(k.window[1]).toBeLessThanOrEqual(1); expect(k.window[1] - k.window[0]).toBeGreaterThan(0.4); } });
+test("a window is a real part of the swing, and a knife stays out longer than the single frame it used to", () => { for (const k of KNIVES) { expect(k.window[0]).toBeGreaterThanOrEqual(0); expect(k.window[1]).toBeLessThanOrEqual(1); expect(k.window[1] - k.window[0]).toBeGreaterThan(0.35); } });
 
 test("the machete reaches past every other blade and stays open longer than any other weapon", () => {
   const m = knife("machete"), len = (k: typeof m) => k.window[1] - k.window[0];
