@@ -95,6 +95,12 @@ export function harm(r: Rifle, zone: keyof Rifle["damage"], metres: number) {
   if (zone !== "head") return (one * r.pellets.count * caught(0.27)) / (1 + (wide / 1.1) ** 2);
   const share = Math.min(1, (0.16 / wide) ** 2); return r.pellets.count * fade(r, metres) * (r.damage.head * share + r.damage.torso * (1 - share) * caught(0.24) * Math.min(0.7, 0.2 / wide));
 }
+/** Hits it takes to put somebody down from `metres` away, all in one `zone`. */
+export const toKill = (r: Rifle, zone: keyof Rifle["damage"], metres: number) => { const d = harm(r, zone, metres); return d <= 0 ? Infinity : Math.ceil(100 / d - 1e-9); };
+/** Seconds from the first shot to the `n`th, fired as fast as the gun goes. A burst gun waits out its pause after every burst. */
+export const volley = (r: Rifle, n: number) => { const b = r.auto?.burst; return b ? Math.floor((n - 1) / b) * ((b - 1) * r.cycle + r.auto!.pause!) + ((n - 1) % b) * r.cycle : (n - 1) * gap(r); };
+/** Seconds from deciding to shoot somebody `metres` away to them being down: raise the sight, fire every shot it takes into `zone`, and let the last one land. */
+export const ttk = (r: Rifle, zone: keyof Rifle["damage"], metres: number) => { const n = toKill(r, zone, metres); return n === Infinity ? Infinity : r.ads + volley(r, n) + metres / r.velocity; };
 /** True when aiming fills the screen with a scope picture. */
 export const picture = (r: Rifle) => r.scope !== "none" && r.scope !== "dot";
 /** Whether working the bolt after a shot takes your eye off the sight. A bolt-action gun does it unless its bolt is straight-pull; every other action is worked without a break in the aim. `cycling` is the bolt being worked, or about to be. */

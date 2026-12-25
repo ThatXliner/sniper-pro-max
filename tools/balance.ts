@@ -1,7 +1,7 @@
 // Prints every gun's kill math side by side, then checks the two rules the roster is tuned to:
 // every gun feels distinct, and the game stays fast (light on its feet, quick to scope and reload) apart from a few heavy guns.
 // bun run balance
-import { GUNS, blastOf, gap, harm, type Rifle } from "../src/game/config";
+import { GUNS, blastOf, gap, harm, pace, toKill as hits, ttk, type Rifle } from "../src/game/config";
 
 /** The guns allowed to be slow. Everything else has to stay inside the limits below. */
 const HEAVY = new Set(["barrett", "bfg50"]);
@@ -14,9 +14,6 @@ const TOP = 3;
 const POINT = 4;
 const HP = 100, RANGES = [10, 40, 90], ZONES = ["head", "torso", "limb"] as const;
 const silly = (r: Rifle) => !!(r.throws || r.bead || r.flint);
-const hits = (r: Rifle, zone: (typeof ZONES)[number], m: number) => { const d = harm(r, zone, m); return d <= 0 ? Infinity : Math.ceil(HP / d - 1e-9); };
-/** seconds from deciding to shoot to them being down: raise the sight, fire every shot it takes, and let the last one land */
-const ttk = (r: Rifle, zone: (typeof ZONES)[number], m: number) => { const n = hits(r, zone, m); return n === Infinity ? Infinity : r.ads + (n - 1) * gap(r) + m / r.velocity; };
 
 /** Each axis reads so that bigger is better for whoever holds the gun. */
 const AXES: Record<string, (r: Rifle) => number> = {
@@ -27,7 +24,8 @@ const AXES: Record<string, (r: Rifle) => number> = {
   far: (r) => -ttk(r, "torso", 90),
   forgive: (r) => -hits(r, "limb", 40),
   raise: (r) => -r.ads,
-  followup: (r) => -gap(r),
+  // a burst gun counts its pause too, so this is the average wait per round
+  followup: (r) => -60 / pace(r),
   mobility: (r) => r.move,
   bullet: (r) => r.velocity,
   walls: (r) => r.power,
@@ -55,7 +53,7 @@ const lines = GUNS.map((r) => [
 const widths = head.map((h, i) => Math.max(h.length, ...lines.map((l) => l[i]!.length)));
 console.log(row(head, widths)); console.log(widths.map((w) => "-".repeat(w)).join("  "));
 for (const l of lines) console.log(row(l, widths));
-console.log(`\nhits: shots to kill at ${HP} hp, head/torso/limb. ttk: ads + follow-ups + travel, torso. budget: sum of ${Object.keys(AXES).length} axes (${Object.keys(AXES).join(", ")}), each a 0..1 rank among the guns without a *.`);
+console.log(`\nhits: shots to kill at ${HP} hp, head/torso/limb. ttk: ads + follow-ups (a burst waits out its pause) + travel, torso. budget: sum of ${Object.keys(AXES).length} axes (${Object.keys(AXES).join(", ")}), each a 0..1 rank among the guns without a *.`);
 
 const pairs: { a: Rifle; b: Rifle; d: number; same: string[] }[] = [];
 for (let i = 0; i < serious.length; i++) for (let j = i + 1; j < serious.length; j++) {
