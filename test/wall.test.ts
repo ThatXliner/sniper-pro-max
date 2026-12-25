@@ -7,7 +7,7 @@ import { Collision, newContact } from "../src/engine/world";
 import { noTags, type Actor } from "../src/game/actor";
 import { Bullets, needed } from "../src/game/bullets";
 import { characterOf } from "../src/game/characters";
-import { NADES, blastAt, loadSettings, toolOf, weaponOf } from "../src/game/config";
+import { NADES, blastAt, harm, loadSettings, toolOf, weaponOf } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { step } from "../src/game/lob";
 import { Nav } from "../src/game/nav";
@@ -61,7 +61,7 @@ test("rounds stop on it, however much the gun goes through", () => {
   up(); for (const id of ["barrett", "awp", "ak47"]) { const s = shoot(rifle(id)); expect(s.flying).toBe(0); expect(s.chips.length).toBe(1); } expect(needed(world, v(0, 1.5, 0), v(0, 1.5, -20), rifle("barrett"))).toBeGreaterThan(rifle("barrett").power * 10);
 });
 test("enough fire takes one part down and leaves the rest standing", () => {
-  const w = up(), gun = rifle("intervention"), shots = Math.ceil(WALL.hp / gun.damage.torso); for (let i = 0; i < shots - 1; i++) shoot(gun, v(1, 1.5, 0)); expect(broke).toEqual([]); expect(shoot(gun, v(1, 1.5, 0)).chips[0]).toMatchObject({ key: "1:1", i: 2 });
+  const w = up(), gun = rifle("intervention"), shots = Math.ceil(WALL.hp / harm(gun, "torso", 10)); for (let i = 0; i < shots - 1; i++) shoot(gun, v(1, 1.5, 0)); expect(broke).toEqual([]); expect(shoot(gun, v(1, 1.5, 0)).chips[0]).toMatchObject({ key: "1:1", i: 2 });
   expect(broke).toEqual([[2, "shot"]]); expect(w.parts.map((q) => !!q)).toEqual([true, true, false, true]); expect(walls.gone(w)).toBe(4); expect(shoot(gun, v(1, 1.5, 0)).flying).toBe(0); expect(world.clear(v(1, 1.5, 0), v(1, 1.5, -20))).toBe(true); expect(world.clear(v(-1, 1.5, 0), v(-1, 1.5, -20))).toBe(false);
 });
 test("a shotgun's pellets all count, and a BB hardly does", () => { up(); const pump = shoot(rifle("r870")); expect(pump.chips.length).toBeGreaterThan(5); expect(shoot(rifle("bb")).chips.reduce((n, c) => n + c.damage, 0)).toBeLessThan(20); });
@@ -76,7 +76,7 @@ test("where you look is where it goes: the ground, the foot of a house, or under
   const eye = v(0, 1.62, 0), at = (pitch: number, yaw = 0) => spot(map, eye, v(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)));
   expect(at(-0.2)!.z).toBeCloseTo(-1.62 / Math.tan(0.2), 1); expect(at(0)!.z).toBeCloseTo(-WALL.reach, 1); expect(at(0)!.y).toBeCloseTo(0, 2); const eye2 = v(0, 1.62, -23); expect(spot(map, eye2, v(0, 0.1, -1).normalize())!.z).toBeCloseTo(-30 + WALL.deep + 0.1, 1); expect(spot(map, v(15, 1.62, 0), v(1, 0, 0))).toBeNull();
 });
-test("somebody who joins late gets the wall as it stands", () => { const w = up(); for (let i = 0; i < Math.ceil(WALL.hp / rifle("intervention").damage.torso); i++) shoot(rifle("intervention"), v(3, 1.5, 0)); tick(2); const there = map.apart(), late = new Walls(there), copy = late.raise(w.key, w.plan.at, w.plan.yaw, w.t, walls.gone(w))!; expect(copy.parts.map((q) => !!q)).toEqual([true, true, true, false]); expect(copy.parts[0]!.block.tall).toBe(WALL.tall); for (let t = 0; t < WALL.life - w.t + 0.05; t += 1 / 60) late.update(1 / 60); expect(there.blocks.length).toBe(0); });
+test("somebody who joins late gets the wall as it stands", () => { const w = up(); for (let i = 0; i < Math.ceil(WALL.hp / harm(rifle("intervention"), "torso", 10)); i++) shoot(rifle("intervention"), v(3, 1.5, 0)); tick(2); const there = map.apart(), late = new Walls(there), copy = late.raise(w.key, w.plan.at, w.plan.yaw, w.t, walls.gone(w))!; expect(copy.parts.map((q) => !!q)).toEqual([true, true, true, false]); expect(copy.parts[0]!.block.tall).toBe(WALL.tall); for (let t = 0; t < WALL.life - w.t + 0.05; t += 1 / 60) late.update(1 / 60); expect(there.blocks.length).toBe(0); });
 
 test("Shift looks where the wall should go, lets go, and waits for it to melt before the next one comes back", () => {
   const p = new Player(world); p.spawn(v(0, 0, 0), 0); p.pitch = -0.2; const g = new Gadgets(world, pipe, fx, "wall"), said: string[] = [], told: number[] = []; g.onEvent = (e) => said.push(e); g.onWall = (n) => told.push(n); const wait = (s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) g.update(1 / 60, p, v(0, 0, 0)); }, who = characterOf("wall");

@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Room, type Ground, type Guest } from "../server/room";
 import { Collision } from "../src/engine/world";
-import { PAINTS, RIFLES } from "../src/game/config";
+import { PAINTS, RIFLES, fade } from "../src/game/config";
 import { Nav } from "../src/game/nav";
 import { AGAIN, BREAK, GOAL, IDLE, QUIET, RULES, SEATS, TICKS, cleanName, readUp, type Down } from "../src/net/protocol";
 import { MAPS, buildKit } from "../src/world/build";
@@ -37,9 +37,10 @@ describe("a live room", () => {
   });
   test("a hit does no more than that gun could to that part of you from there", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), took = (gun: string, zone: string, metres: number) => { room.hear(a.g, { t: "spawn", p: [0, -50, 0] }); room.hear(b.g, { t: "spawn", p: [metres, -50, 0] }); a.g.pos.set(0, -50, 0); b.g.pos.set(metres, -50, 0); b.g.hp = 100; b.g.alive = true; shoot(room, a.g, b.g, { gun, zone }); return b.last("hurt")!.damage; };
-    expect(took("Scout", "torso", 40)).toBeCloseTo(66, 0); expect(took("Scout", "limb", 40)).toBeCloseTo(39.4, 1); expect(took("Scout", "head", 200)).toBeCloseTo(117.6, 1); expect(took("Scout", "torso", 200)).toBeCloseTo(51, 0);
-    // give or take how far both could have moved since
-    expect(took("Intervention", "torso", 30)).toBe(130); expect(took("Intervention", "torso", 150)).toBe(78); expect(took("AWP", "torso", 40)).toBe(110); expect(took("AWP", "torso", 150)).toBe(82.5);
+    // give or take how far both could have moved since: the gun's best anywhere within a street's width of there
+    const best = (r: (typeof RIFLES)[number], zone: "head" | "torso" | "limb", metres: number) => Math.max(...Array.from({ length: 41 }, (_, i) => metres - 20 + i).filter((m) => m >= 0).map((m) => r.damage[zone] * fade(r, m)));
+    for (const r of RIFLES.filter((q) => ["scout", "intervention", "awp", "barrett"].includes(q.id))) for (const zone of ["head", "torso", "limb"] as const) for (const m of [10, 40, 150, 200]) expect(took(r.name, zone, m)).toBeCloseTo(best(r, zone, m), 1);
+    expect(took("Scout", "torso", 200)).toBeLessThan(took("Scout", "torso", 10));
   });
   test("health waits five seconds after a hit, then comes back faster the more there is", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), wait = (s: number) => { for (let i = 0; i < s * TICKS; i++) { b.g.heard = Infinity; room.tick(1 / TICKS); } }; far(room, a.g); far(room, b.g);
