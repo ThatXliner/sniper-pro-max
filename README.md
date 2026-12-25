@@ -48,7 +48,7 @@ Sandbox is the mode for practising. You're alone on any map with no clock and no
 | Accounts: sending stats, asking what to merge | `src/net/account.ts`, panel in `src/ui/account.ts` |
 | Which settings an account carries | `YOURS` in `src/game/config.ts` |
 | What gets counted in Umami (analytics.bryanhu.com) | `src/net/stats.ts`, tag in `index.html` |
-| Characters, one power each | `src/game/characters.ts` for the numbers, `src/game/gadgets.ts` for what they do |
+| Characters, one power each | `src/game/characters.ts` for the numbers, `src/game/gadgets.ts` for what they do. What each wears is a kit in `soldier()` in `tools/blender/models.py`, put on a body by `dressActor` in `src/game/models.ts` |
 | Keys and their defaults | `src/engine/keys.ts` |
 | How guns kick | `src/game/recoil.ts`, shared by the match and the shooting range in `src/game/range.ts` |
 | Live games: seats, scoring, what the server accepts | `server/room.ts` |

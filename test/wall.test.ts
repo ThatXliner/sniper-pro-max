@@ -12,6 +12,7 @@ import type { Fx } from "../src/game/fx";
 import { step } from "../src/game/lob";
 import { Nav } from "../src/game/nav";
 import { Player } from "../src/game/player";
+import type { Rig } from "../src/game/rig";
 import { Tape, read } from "../src/game/tape";
 import { WALL, Walls, plan, spot, type Chip } from "../src/game/wall";
 import { TICKS, readUp, type Down } from "../src/net/protocol";
@@ -93,6 +94,11 @@ test("a clip keeps the walls that were up when it starts, the ones raised in it,
   g.wall.call(g, ...([v(1, 0, 2), 0.5, "7:1"] as unknown as [])); play(0.5); tape.note("crack", "7:1", 2); play(3); g.wall.call(g, ...([v(5, 0, 5), 1, "7:2"] as unknown as [])); play(1);
   const whole = read({ map: "", shape: 0, format: 0, who: "", ...tape.cut(0, 9)! }).walls; expect(whole.map((w) => [w.key, Math.floor(w.at * 2) / 2, w.gone, w.cracks.map((c) => c.i)])).toEqual([["7:1", 2, 0, [2]], ["7:2", 5.5, 0, []]]);
   const late = read({ map: "", shape: 0, format: 0, who: "", ...tape.cut(6.6, 9)! }).walls; expect(late[0]).toMatchObject({ key: "7:1", gone: 4, yaw: 0.5 }); expect(late[0]!.at).toBeCloseTo(2, 0); expect(late[0]!.p.z).toBe(2);
+});
+test("a clip knows whose clothes each body had on, from before it starts and as they change", () => {
+  const rigs = [{}, {}, {}] as Rig[], tape = new Tape(() => rigs), play = (s: number) => { for (let t = 0; t < s - 1e-6; t += 0.05) { tape.tick(0.05); tape.frame({} as never); } }, worn = (from: number, rig: number, t: number) => { const all = read({ map: "", shape: 0, format: 0, who: "", ...tape.cut(from, 9)! }).suits.get(rig); return all?.findLast((x) => x.t <= t)?.w ?? "plain"; };
+  tape.begin(); tape.suit(rigs[1]!, "grapple"); play(4); tape.suit(rigs[1]!, "pulse"); tape.suit(rigs[2]!, "blink"); play(2); tape.suit(rigs[2]!, "plain"); play(3);
+  expect([worn(0, 0, 1), worn(0, 1, 1), worn(0, 1, 5), worn(0, 2, 1), worn(0, 2, 5), worn(0, 2, 8)]).toEqual(["plain", "grapple", "pulse", "plain", "blink", "plain"]); expect([worn(6.5, 1, 7), worn(6.5, 2, 7)]).toEqual(["pulse", "plain"]);
 });
 
 let ground: Ground;

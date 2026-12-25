@@ -1,5 +1,6 @@
-import { KNIVES, LEVELS, NADES, PAINTS, PARTS, RAMROD, RIFLES, SIDEARMS, slotsOf, weaponOf, type Difficulty, type Fitted, type Held, type NadeId } from "../game/config";
+import { KNIVES, LEVELS, NADES, PAINTS, PARTS, RAMROD, RIFLES, SIDEARMS, slotsOf, weaponOf, type Difficulty, type Fitted, type Held, type NadeId, type Tool } from "../game/config";
 import type { Cue } from "../game/bots";
+import { CHARACTERS } from "../game/characters";
 import type { Zone } from "../game/rig";
 import type { Totals } from "../game/totals";
 import type { Chip } from "../game/wall";
@@ -21,7 +22,7 @@ export type Team = 0 | 1;
 export type V = [number, number, number];
 /** One body in a picture of the match. */
 export type Body = [id: number, life: number, alive: 0 | 1, hp: number, x: number, y: number, z: number, yaw: number, pitch: number, vx: number, vy: number, vz: number, crouch: number, aim: number, air: 0 | 1, charge: number, target: number];
-export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; deaths: number; /** what's in their hands */ held: Held; /** how much they've played, as they say. Missing for bots and for browsers that don't send it */ level?: number }
+export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; deaths: number; /** what's in their hands */ held: Held; /** how much they've played, as they say. Missing for bots and for browsers that don't send it */ level?: number; /** whose clothes they have on. A bot has nobody's */ tool?: Tool }
 
 export type Down =
   | { t: "welcome"; id: number; team: Team; seats: Seat[]; smoke: [...V, number][]; /** walls standing: what each is called, where, which way it faces, how old it is and a bit for each part that's gone */ walls: [key: string, ...V, yaw: number, age: number, gone: number][]; /** seconds until the next round, 0 while one is on */ rest: number }
@@ -34,6 +35,8 @@ export type Down =
   | { t: "hold"; id: number; held: Held }
   /** somebody's level changed */
   | { t: "level"; id: number; n: number }
+  /** someone came back as somebody else */
+  | { t: "wear"; id: number; tool: Tool }
   /** somebody is on their way through the dark. Where to is theirs to know until they're there */
   | { t: "fade"; id: number }
   | { t: "hurt"; from: number; hp: number; damage: number; gun: string; head: boolean }
@@ -78,6 +81,7 @@ export type Up =
   | { t: "hold"; held: Held }
   /** your level, which is yours to say and nobody's to rely on */
   | { t: "lv"; n: number }
+  | { t: "wear"; tool: Tool }
   | { t: "fade" };
 
 /** The most one hit from each weapon can take, by the name it goes by in the feed. */
@@ -95,14 +99,14 @@ export const isDifficulty = (s: unknown): s is Difficulty => LEVELS.includes(s a
 export const r2 = (n: number) => Math.round(n * 100) / 100;
 export const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held">;
+type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held" | "tool">;
 const UP: Record<Up["t"], Shape> = {
   me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {},
   shot: { o: "vec", d: "vec", speed: "num", w: "str", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
-  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, decoy: { p: "vec" }, reload: {}, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, fade: {},
+  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, decoy: { p: "vec" }, reload: {}, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {},
 };
 const num = (x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < 1e5;
-const fits = { num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id) };
+const fits = { num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id), tool: (x: unknown) => CHARACTERS.some((c) => c.tool === x) };
 /** Keeps the parts that exist and go where they say, and a paint the game has, so nobody can make others load something odd. */
 export function cleanHeld(h: Held): Held {
   const gun = RIFLES.find((r) => r.id === h.id), parts: Fitted = {}; if (!gun) return { id: h.id, parts, paint: SIDEARMS.find((r) => r.id === h.id)?.paint ?? 0 };

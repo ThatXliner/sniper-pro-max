@@ -1,15 +1,24 @@
 import { expect, test } from "bun:test";
+import { noTags } from "../src/game/actor";
+import { Career } from "../src/game/career";
+import { Score } from "../src/game/score";
 import { cleanLevel, levelFor, progress, startOf, tierOf, TOP, Watch } from "../src/game/level";
 
-test("you start at level 1, and the first few levels come fast", () => { expect(levelFor(0)).toBe(1); expect(levelFor(startOf(2) - 1)).toBe(1); expect(levelFor(startOf(2))).toBe(2); expect(startOf(2)).toBeLessThan(400); });
-test("each level costs about 7% more than the last, and the landmarks are where they were promised", () => {
-  expect(Math.round(startOf(50) / 1000)).toBe(144); expect(startOf(100) / 1e6).toBeCloseTo(4.78, 1);
-  for (const n of [5, 30, 120]) expect((startOf(n + 2) - startOf(n + 1)) / (startOf(n + 1) - startOf(n))).toBeCloseTo(2 ** 0.1, 1);
+/** XP in one typical match on Normal. */
+const MATCH = 5550;
+test("you start at level 1, and the first few levels come about two a match", () => { expect(levelFor(0)).toBe(1); expect(levelFor(startOf(2) - 1)).toBe(1); expect(levelFor(startOf(2))).toBe(2); for (let n = 1; n <= 6; n++) expect((startOf(n + 1) - startOf(n)) / MATCH).toBeLessThan(0.7); });
+test("the landmarks are where they were promised", () => {
+  for (const [level, played] of [[10, 6], [20, 22], [50, 155]] as const) expect(Math.round(startOf(level) / MATCH)).toBe(played);
+});
+test("each level costs more than the last until it settles at five matches", () => {
+  const cost = (n: number) => startOf(n + 1) - startOf(n);
+  for (let n = 2; n < 80; n++) expect(cost(n)).toBeGreaterThanOrEqual(cost(n - 1) - 1); // each start is rounded
+  for (const n of [80, 255, 256, 1000, 1e6]) expect(Math.abs(cost(n) - 5 * MATCH)).toBeLessThanOrEqual(1);
 });
 test("a level begins exactly at its start and the point before belongs to the one below, all the way up", () => {
-  for (let n = 1; n <= TOP; n++) { expect(levelFor(startOf(n))).toBe(n); if (n > 1) expect(levelFor(startOf(n) - 1)).toBe(n - 1); expect(startOf(n + 1)).toBeGreaterThan(startOf(n)); }
+  for (const n of [...Array.from({ length: 1000 }, (_, i) => i + 1), 1e4, 1e6, TOP - 1, TOP]) { expect(Number.isInteger(startOf(n))).toBe(true); expect(levelFor(startOf(n))).toBe(n); if (n > 1) expect(levelFor(startOf(n) - 1)).toBe(n - 1); expect(startOf(n + 1)).toBeGreaterThan(startOf(n)); }
 });
-test("junk and huge totals still give a level", () => { for (const v of [-5, NaN, -Infinity, undefined, null, "9000"] as number[]) expect(levelFor(v)).toBe(1); expect(levelFor(Infinity)).toBe(1); expect(levelFor(1e30)).toBe(TOP); expect(TOP).toBeGreaterThan(250); });
+test("junk and huge totals still give a level", () => { for (const v of [-5, NaN, -Infinity, undefined, null, "9000"] as number[]) expect(levelFor(v)).toBe(1); expect(levelFor(Infinity)).toBe(1); expect(levelFor(1e30)).toBe(TOP); expect(TOP).toBeGreaterThan(1e7); });
 test("progress says how far through a level you are", () => {
   const a = progress(startOf(10)); expect([a.level, a.into, a.frac]).toEqual([10, 0, 0]); const b = progress(startOf(11) - 1); expect(b.level).toBe(10); expect(b.left).toBe(1); expect(b.frac).toBeLessThan(1);
   expect(progress(0)).toMatchObject({ level: 1, into: 0, frac: 0 }); expect(progress(NaN).level).toBe(1);
@@ -24,4 +33,11 @@ test("signing in or out is not a level-up, but banking a match that crosses a le
   xp = startOf(5) - 1; w.rebase(); xp = startOf(5) + 10; w.bank(); expect(ups).toEqual([5]); w.bank(); expect(ups).toEqual([5]);
   xp = startOf(5) + 20; w.bank(); xp = startOf(9) + 1; w.bank(); expect(ups).toEqual([5, 9]); xp = 0; w.bank(); expect(ups).toEqual([5, 9]);
 });
+test("a level crossed mid-match is told once, and banking the match doesn't tell it again", () => {
+  const store = new Map<string, string>(), career = new Career({ getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) }), score = new Score(), ups: number[] = [];
+  const xp = () => career.totals.xp + career.pending(score), w = new Watch(xp, () => null, (n) => ups.push(n)); career.onBank = () => w.bank();
+  while (xp() < startOf(2)) { score.kill({ zone: "head", distance: 20, tags: noTags(), revenge: false, saved: false, weapon: "AWP" }, score.kills * 10); w.bank(); }
+  const reached = xp(); expect(ups).toEqual([2]); expect(career.totals.xp).toBe(0); career.bank(score); expect(ups).toEqual([2]); expect([xp(), career.totals.xp, career.pending(score)]).toEqual([reached, reached, 0]);
+});
+test("practice earns nothing toward the level shown", () => { const s = new Score(true); s.kill({ zone: "head", distance: 20, tags: noTags(), revenge: false, saved: false, weapon: "AWP" }, 0); expect(new Career({ getItem: () => null, setItem: () => {} }).pending(s)).toBe(0); });
 test("kills count toward your level from Normal up", () => { const { earnsXp, LEVELS } = require("../src/game/config"); expect(LEVELS.filter(earnsXp)).toEqual(["normal", "sharp", "sweaty", "promax"]); });
