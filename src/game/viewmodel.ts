@@ -56,7 +56,7 @@ export class ViewModel {
   private holder = new THREE.Group(); private hands: { R: Glove; L: Glove; sleeveR: THREE.Object3D; sleeveL: THREE.Object3D } | null = null; private holds = { grip: hold(), fore: hold() } as ReturnType<typeof holdsOf>;
   private pos = new Spring(240, 22); private rot = new Spring(210, 17); private lag = new Spring(120, 13); private jerk = v();
   private models = new Map<string, Promise<GunModel>>(); private shown = ""; /** where the gun ends behind your hand, and how much height it wants on the loadout screen */ private rear = 0.36; private tall = 0.46;
-  private blade: THREE.Object3D | null = null; private style: Style = "blade"; private pinned: { kind: NadeId; mesh: THREE.Object3D } | null = null; private raise = 0; private tossed = 9; /** how far through a trip in the dark you are, in seconds, or less than 0 */ trip = -1; private murk = new Murk(); private took = grab(9); private lastVel = v(); private beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.35, depthWrite: false }));
+  private blade: THREE.Object3D | null = null; private style: Style = "blade"; private pinned: { kind: NadeId | "drink"; mesh: THREE.Object3D } | null = null; /** how far through a can you are, from 0 to 1, or less than 0 with none */ sip = -1; private raise = 0; private tossed = 9; /** how far through a trip in the dark you are, in seconds, or less than 0 */ trip = -1; private murk = new Murk(); private took = grab(9); private lastVel = v(); private beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.35, depthWrite: false }));
   readonly muzzle = v(); /** where a flintlock's priming goes off */ readonly pan = v(); readonly eject = v(); readonly offHand = v(); readonly laser = v();
   constructor() { this.root.add(this.holder, this.murk.mesh); this.beam.frustumCulled = false; }
   async init() { const h = await loadHands(); this.hands = { R: new Glove(h.right, 1), L: new Glove(h.left, -1), sleeveR: h.sleeveR, sleeveL: h.sleeveL }; this.holder.add(this.hands.R.root, this.hands.L.root, h.sleeveR, h.sleeveL); }
@@ -68,9 +68,9 @@ export class ViewModel {
     this.blade?.removeFromParent(); this.blade = g.take(k.id); const low = k.id === "karambit"; this.blade.position.set(0, -0.024, -0.034); this.blade.rotation.set(0, 0, low ? -Math.PI / 2 : Math.PI / 2); this.hands.R.root.add(this.blade); if (this.gun) this.gun.root.visible = false;
   }
   /** What's in the left hand with its pin out, or null. */
-  async pin(kind: NadeId | null) {
-    if ((this.pinned?.kind ?? null) === kind) return; if (!kind) { this.pinned?.mesh.removeFromParent(); this.pinned = null; this.tossed = 0; return; }
-    const g = await loadGear(); if (!this.hands) return; this.pinned?.mesh.removeFromParent(); const mesh = g.nade(kind); mesh.position.set(0.004, -0.032, -0.024); mesh.rotation.set(0, 0, -Math.PI / 2); this.hands.L.root.add(mesh); this.pinned = { kind, mesh };
+  async pin(kind: NadeId | "drink" | null) {
+    if ((this.pinned?.kind ?? null) === kind) return; if (!kind) { const drunk = this.pinned?.kind === "drink"; this.pinned?.mesh.removeFromParent(); this.pinned = null; this.tossed = drunk ? 9 : 0; return; }
+    const g = await loadGear(); if (!this.hands) return; this.pinned?.mesh.removeFromParent(); const mesh = g.nade(kind); mesh.position.set(0.004, -0.032, -0.024); mesh.rotation.set(0, 0, -Math.PI / 2); if (kind === "drink") { mesh.position.set(0.004, -0.06, -0.01); mesh.rotation.set(-Math.PI / 2, 0, 0); } this.hands.L.root.add(mesh); this.pinned = { kind, mesh };
   }
   /** Fetches a gun you may want soon, so it's there the moment you reach for it. Say what's fitted to it, and how you hold it is worked out now too, and not in the middle of a fight. */
   ready(r: Rifle, paint: number, parts?: Fitted) {
@@ -97,7 +97,7 @@ export class ViewModel {
   async prop(id: string | null) {
     this.heldId = id; const g = id ? await loadGear() : null; if (this.heldId !== id) return;
     this.held?.removeFromParent(); this.held = null; if (!id || !g) return;
-    const o = g.take(id), box = new THREE.Box3().setFromObject(o); o.position.sub(box.getCenter(v())); this.held = new THREE.Group().add(o); this.held.userData.size = box.getSize(v()).length(); this.holder.add(this.held);
+    const o = id === "drink" ? g.nade(id) : g.take(id), box = new THREE.Box3().setFromObject(o); o.position.sub(box.getCenter(v())); this.held = new THREE.Group().add(o); this.held.userData.size = box.getSize(v()).length(); this.holder.add(this.held);
   }
   /** Middle of each place a part goes, in gun space. */
   spots(): Record<Slot, THREE.Vector3> | null {
@@ -113,7 +113,7 @@ export class ViewModel {
     const g = this.gun!, end = (g.flint?.tip ?? g.at.muzzle).z, mid = (end + this.rear) / 2, long = this.rear - end, half = Math.tan(THREE.MathUtils.degToRad(15)), f = at === "recoil" ? { x: 0, y: 0, w: 1, h: 1 } : this.frame;
     // far enough back for something this wide and tall to fit
     const fit = (w: number, h: number) => Math.max(w / (2 * half * aspect * f.w), h / (2 * half * f.h)), view = (yaw: number, pitch: number, dist: number, at = v(), drop = 0): View => ({ yaw, pitch, dist, x: f.x * half * aspect * dist, y: f.y * half * dist + drop, at });
-    if (at === "knife") return view(1.4, 0.12, fit(0.42, 0.24)); if (at === "nade") return view(0.5, 0.25, fit(0.2, 0.17));
+    if (at === "knife") return view(1.4, 0.12, fit(0.42, 0.24)); if (at === "nade") { const k = this.heldId === "drink" ? 1.9 : 1; return view(0.5, 0.25, fit(0.2 * k, 0.17 * k)); }
     if (at === "recoil") return view(-1.5, 0.06, Math.max(3, long * 2.7), v(0, 0.03, mid), -0.52);
     if (at === "rifle" || at === "paint" || at === "who" || at === "second") return view(-1.42, 0.12, fit(long * 1.06, this.tall), v(0, 0, mid));
     const p = this.spots()?.[at] ?? v(), [yaw, pitch, wide] = { optic: [-0.95, 0.24, 0.62], muzzle: [-1.95, 0.12, 0.5], under: g.side ? [-0.85, 0.3, 0.5] : [-1.2, -0.12, 0.62], mag: [-1.15, 0.02, 0.6] }[at] as [number, number, number];
@@ -325,6 +325,12 @@ export class ViewModel {
   private finish(dt: number, cam: THREE.PerspectiveCamera, p: Player, cut: boolean, g?: GunModel) {
     const h = this.hands!, inv = this.holder.quaternion.clone().invert(), sm = this.hand, near = (a: Hold, s: Settle) => { const o = s.out; if (a.quat.x * o[3]! + a.quat.y * o[4]! + a.quat.z * o[5]! + a.quat.w * o[6]! < 0) a.quat.set(-a.quat.x, -a.quat.y, -a.quat.z, -a.quat.w); }, { R, L } = this.want, up = Math.max(ease(this.raise), 1 - seg(this.tossed, 0.16, 0.42)), out = seg(this.tossed, 0, 0.08, OUT) * (1 - seg(this.tossed, 0.08, 0.36));
     if (up > 0.001) { const thrown = this.pinned ? 0 : out; TMP.pos.set(-0.17 + 0.07 * thrown, -0.13 + 0.09 * thrown, -0.36 - 0.24 * thrown).sub(this.holder.position).applyQuaternion(inv); TMP.quat.setFromEuler(new THREE.Euler(-1.1 * thrown, 0.2 * thrown, 0)).multiply(COOK).premultiply(inv); for (let i = 0; i < JOINTS; i++) TMP.curl[i] = this.pinned ? BALL[i]! : SHAPE.open[i]!; mix(L, TMP, up); }
+    if (this.sip >= 0 && this.pinned?.kind === "drink") {
+      // up in front of you, a jolt as it cracks, then tipped back to your mouth until it's empty, and down again
+      const s = this.sip, bring = seg(s, 0, 0.22), crack = Math.sin(Math.PI * seg(s, 0.22, 0.34)), back = seg(s, 0.34, 0.52) * (1 - seg(s, 0.86, 1));
+      TMP.pos.set(-0.13 + 0.13 * back, -0.12 + 0.07 * back + 0.02 * crack, -0.33 + 0.04 * back).sub(this.holder.position).applyQuaternion(inv);
+      TMP.quat.setFromEuler(new THREE.Euler(1.6 * back - 0.12 * crack, 0, 0.1 * crack)).multiply(COOK).premultiply(inv); for (let i = 0; i < JOINTS; i++) TMP.curl[i] = BALL[i]!; mix(L, TMP, bring);
+    }
     const { up: comes, shut, ink, gone } = this.took; if (comes > 0.001) {
       // up open in front of you, then shut on it and drawn in
       const shake = shut * (1 - shut) * 4 + 0.35 * shut, T = shared.uTime.value; TMP.pos.set(-0.1 + 0.03 * shut + Math.sin(T * 61) * 0.0012 * shake, -0.075 - 0.035 * shut + Math.sin(T * 47 + 1) * 0.0012 * shake, -0.34 + 0.05 * shut).sub(this.holder.position).applyQuaternion(inv);

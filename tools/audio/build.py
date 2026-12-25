@@ -365,6 +365,10 @@ out("break_open", mix(.34, (coach(858548), 0, 1)), -16)
 for i, n in enumerate((858578, 858582)): out(f"break_out{i + 1}", mix(.26, (coach(n), 0, 1)), -20)
 for i, n in enumerate((858558, 858562, 858566)): out(f"break_in{i + 1}", mix(.28, (coach(n), 0, 1)), -17.5)
 out("break_close", mix(.32, (coach(858547), 0, 1)), -14.5)
+# the energy drink: a cap cracking with its hiss, and swallows, all recordings by qubodup (CC0, OpenGameArt "bottle and drink sounds")
+CAN = lambda n: load(SRC + f"oga/qubodup-bottle-and-drink-sounds/{n}.flac")
+for i, n in enumerate(("03", "02"), 1): out(f"can_crack{i}", pk(CAN(f"bottle-open-{n}")), -20, 96, o=.12)
+for i in range(1, 5): out(f"can_gulp{i}", pk(CAN(f"swallow-0{i}")), -22, 96, o=.06)
 # the level-up: brass, then celesta and piano over it for sparkle, all recordings, built by its own script
 if not ONLY or "levelup".startswith(ONLY): subprocess.run([sys.executable, "tools/audio/levelup_inst.py", "brass-sparkle", OUT + "levelup.webm"], check=True); meta["levelup"] = [1.44, "brass-sparkle"]
 else: meta["levelup"] = "kept"

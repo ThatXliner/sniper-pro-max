@@ -35,6 +35,8 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number,
     case "ball_b": return std(0xffb81f, 0.3);
     case "ball_c": return std(0x23b7ff, 0.3);
     case "accent": return std(0xe0662a, 0.5);
+    case "can": return std(0x0e7d78, 0.3, 0.55, grain(9, 0.2));
+    case "canband": return std(0xd8ef4b, 0.36, 0.3);
     case "screen": { const m = std(0x0b2a3a, 0.2); m.emissive.set(0x35d6ff); m.emissiveIntensity = 1.4; return m; }
     case "tape": { const m = std(0xf0b52e, 0.16); m.transparent = true; m.opacity = 0.74; m.depthWrite = false; m.side = THREE.DoubleSide; return m; }
     case "lens": { const m = std(0x9fd8e6, 0.05); m.transparent = true; m.opacity = 0.1; m.depthWrite = false; return m; }
@@ -160,7 +162,16 @@ export const LEAN = Math.PI / 4;
 /** Side sights sit this far in front of the middle of the rail, where a scope is only as thick as its tube. */
 export const AHEAD = 0.085;
 const DYE: Record<string, number> = { kabar: 0x6e3f22, kukri: 0x4a2716, machete: 0x2e2218, bat: 0xc89a5b, hammer: 0x8a5a2b, hockey_stick: 0xb48a52, frag: 0x4c5a2e, smoke: 0x5d6b52 };
-type Gear = { take(n: string): THREE.Object3D; nade(k: NadeId): THREE.Object3D; mark(n: string): THREE.Vector3 };
+type Gear = { take(n: string): THREE.Object3D; nade(k: NadeId | "drink"): THREE.Object3D; mark(n: string): THREE.Vector3 };
+/** A tall can of nobody's brand, 12 cm high and standing on its base: teal, with a pale band round the middle and an aluminium lid. */
+function can(): THREE.Object3D {
+  const g = new THREE.Group(), part = (name: string, geo: THREE.BufferGeometry) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial()); m.material.name = name; g.add(m); return m; }, lathe = (pts: [r: number, y: number][]) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 32);
+  part("can", lathe([[0, 0.002], [0.0235, 0.002], [0.027, 0.006], [0.0328, 0.014], [0.0332, 0.112], [0.0295, 0.117], [0.0262, 0.1185]]));
+  part("canband", lathe([[0.0334, 0.04], [0.0334, 0.078]]));
+  part("steel", lathe([[0.0262, 0.1185], [0.0268, 0.1203], [0.0242, 0.1203], [0.0238, 0.1187], [0, 0.1187]]));
+  part("steel", new THREE.BoxGeometry(0.017, 0.0009, 0.011).translate(0, 0.1211, 0.004)); part("steel", new THREE.TorusGeometry(0.0045, 0.0012, 5, 12).rotateX(Math.PI / 2).translate(0, 0.1211, 0.0105));
+  g.name = "drink"; return g;
+}
 const gears = new Map<LitKind, Promise<Gear>>();
 /** Knives, grenades and rifle parts, handed out as fresh copies. */
 export function loadGear(kind: LitKind = "viewmodel"): Promise<Gear> {
@@ -168,7 +179,8 @@ export function loadGear(kind: LitKind = "viewmodel"): Promise<Gear> {
   g = load("gear").then((src) => {
     const all = src.clone(true); for (const o of [...all.children]) dress(o, kind, DYE[o.name] ?? 0x4a4f45);
     const take = (n: string) => { const o = all.getObjectByName(n)!.clone(true); o.position.set(0, 0, 0); return o; };
-    return { take, nade: take, mark: (n: string) => all.getObjectByName(n)!.position.clone() };
+    const drink = can(); dress(drink, kind, 0);
+    return { take, nade: (k) => (k === "drink" ? drink.clone(true) : take(k)), mark: (n: string) => all.getObjectByName(n)!.position.clone() };
   });
   gears.set(kind, g); return g;
 }
