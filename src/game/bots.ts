@@ -110,7 +110,7 @@ export interface Cast {
   blind(b: Bot, seconds: number): void;
   /** Something heavy landed next to it. */ stagger(b: Bot, push: THREE.Vector3): void;
   dropDecoy(who: Person, p: THREE.Vector3): void;
-  /** Someone fired from here, this way, and can't fire again for `cycle` seconds. */ heard(who: Person, from: THREE.Vector3, dir: THREE.Vector3, quiet: boolean, cycle: number): void;
+  /** Someone fired from here, this way, and can't fire again for `cycle` seconds. Whoever is within `earshot` metres hears it. */ heard(who: Person, from: THREE.Vector3, dir: THREE.Vector3, earshot: number, cycle: number): void;
   /** Someone started to reload. */ reloading(who: Person): void;
 }
 /** The short way round to an angle. */
@@ -279,11 +279,11 @@ export class Squad implements Cast {
     const br = b.brain; if ((br.do !== "hide" && br.do !== "bait" && br.do !== "peek") || !this.world.clear(at.clone().setY(at.y + 1.5), this.h.set(...br.post.peek).setY(br.post.peek[1] + 1.5))) return false;
     this.out(b, br.post, true); return true;
   }
-  heard(who: Person, from: THREE.Vector3, dir: THREE.Vector3, quiet: boolean, cycle: number) {
+  heard(who: Person, from: THREE.Vector3, dir: THREE.Vector3, earshot: number, cycle: number) {
     let near = false; const craft = this.skill.craft;
     for (const b of this.bots) {
       if (!b.alive || b.team === who.team) continue; const c = b.chest(this.h).sub(from), D = c.length();
-      if (!quiet && D < 40) { near = true; if (!b.target) { b.nextLook = 0; if (Math.random() < this.skill.wits * 0.5) b.mind = { at: from.clone(), until: this.now + 2 }; } }
+      if (D < earshot) { near = true; if (!b.target) { b.nextLook = 0; if (Math.random() < this.skill.wits * 0.5) b.mind = { at: from.clone(), until: this.now + 2 }; } }
       const along = c.dot(dir); if (along <= 2) continue; const off = c.addScaledVector(dir, -along).length(), br = b.brain; if (off < 1.1) this.spook(b); if (!craft) continue;
       // it fell for the shoulder, and has a bolt to work before the next one
       if (br.do === "bait" && !br.taken && off < 2.6 && cycle > 0.4) { br.taken = true; br.until = this.now + craft.quickest; }

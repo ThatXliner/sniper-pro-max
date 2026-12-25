@@ -6,7 +6,7 @@ import type { Person } from "../src/game/actor";
 import { SNIPERS, choose, drillOf, scoped } from "../src/game/arsenal";
 import { Squad, type Bot, type Cue, type SquadHooks } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, LEVELS, NADES, PARTS, RIFLES, rapid, type BotSkill, type Difficulty, type NadeId } from "../src/game/config";
+import { DIFFICULTY, LEVELS, NADES, PARTS, RIFLES, earshot, fitted, rapid, type BotSkill, type Difficulty, type NadeId } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { Haunts, SPOT } from "../src/game/haunts";
 import { fly } from "../src/game/lob";
@@ -110,9 +110,18 @@ const until = (m: ReturnType<typeof match>, seconds: number, happens: () => bool
 for (const d of LEVELS) test(`${d}: they only ever get about on foot, camped on and shot at or not`, () => {
   const m = match(d, nest, MAPS[0], [6, 8]), last = new Map<Bot, { at: THREE.Vector3; life: number }>(), from = nest.clone().setY(nest.y + 1.6); let far = 0; m.run(3); m.farm(7);
   m.run(60, () => {
-    if (Math.random() < 0.05) m.squad.haunts[1].sign(ME, nest); if (Math.random() < 0.05) { const b = m.squad.enemies.find((x) => x.alive && m.world.clear(from, x.chest(v(0, 0, 0)))); if (b) m.squad.heard(m.me, from, b.chest(v(0, 0, 0)).add(v(0, 0.8, 0)).sub(from).normalize(), false, 0.95); }
+    if (Math.random() < 0.05) m.squad.haunts[1].sign(ME, nest); if (Math.random() < 0.05) { const b = m.squad.enemies.find((x) => x.alive && m.world.clear(from, x.chest(v(0, 0, 0)))); if (b) m.squad.heard(m.me, from, b.chest(v(0, 0, 0)).add(v(0, 0.8, 0)).sub(from).normalize(), 40, 0.95); }
     for (const b of m.squad.bots) { const l = last.get(b); if (b.alive && l?.life === b.life) far = Math.max(far, flat(b.pos, l.at)); if (b.alive) last.set(b, { at: b.pos.clone(), life: b.life }); else last.delete(b); }
   }); expect(far).toBeGreaterThan(0.05); /* one that strays off the floor is put back on it, under a metre away */ expect(far).toBeLessThan(1.5);
+});
+test("the .50s are heard from farther off than other guns, and nothing is heard through a suppressor", () => {
+  const gun = (id: string, ...parts: string[]) => fitted(RIFLES.find((r) => r.id === id)!, Object.fromEntries(parts.map((p) => ["muzzle", p]))), far = (r: ReturnType<typeof gun>) => earshot(r, r.suppressed);
+  expect([far(gun("scout")), far(gun("barrett")), far(gun("bfg50")), far(gun("bfg50", "suppressor"))]).toEqual([40, 60, 80, 0]);
+  const m = match("sharp", away); m.run(3); let turned = 0;
+  for (const b of m.squad.enemies.filter((x) => x.alive && !x.target)) for (const r of [gun("scout"), gun("barrett"), gun("bfg50"), gun("bfg50", "suppressor")]) for (const metres of [5, 35, 55, 75, 95]) {
+    b.nextLook = 9; m.squad.heard(m.me, b.chest(v(0, 0, 0)).add(v(0, metres, 0)), v(0, 1, 0), far(r), r.cycle); expect(b.nextLook === 0).toBe(metres < far(r)); turned++;
+  }
+  expect(turned).toBeGreaterThan(0);
 });
 describe("playing clever", () => {
   test("only the top two levels do any of it", () => {
@@ -143,7 +152,7 @@ describe("playing clever", () => {
     expect(waited).toBeGreaterThan(3); expect(between / waited).toBeGreaterThan(0.6);
   });
   /** Somebody showing a shoulder, and the shot they wanted. */
-  const baited = (cycle: number) => { for (let i = 0; i < 12; i++) { const m = match("sweaty", nest); let b: Bot | undefined; if (!until(m, 60, () => !!(b = m.squad.bots.find((x) => x.alive && x.brain.do === "bait")))) continue; const post = (b!.brain as { post: { peek: number[] } }).post, from = nest.clone().setY(nest.y + 1.6); m.run(0.2); if (b!.brain.do !== "bait") continue; m.squad.heard(m.me, from, b!.chest(v(0, 0, 0)).add(v(0, 0.9, 0)).sub(from).normalize(), false, cycle); return { m, b: b!, post, swung: until(m, 0.4, () => b!.brain.do === "peek") }; } throw new Error("nobody ever tried it"); };
+  const baited = (cycle: number) => { for (let i = 0; i < 12; i++) { const m = match("sweaty", nest); let b: Bot | undefined; if (!until(m, 60, () => !!(b = m.squad.bots.find((x) => x.alive && x.brain.do === "bait")))) continue; const post = (b!.brain as { post: { peek: number[] } }).post, from = nest.clone().setY(nest.y + 1.6); m.run(0.2); if (b!.brain.do !== "bait") continue; m.squad.heard(m.me, from, b!.chest(v(0, 0, 0)).add(v(0, 0.9, 0)).sub(from).normalize(), 40, cycle); return { m, b: b!, post, swung: until(m, 0.4, () => b!.brain.do === "peek") }; } throw new Error("nobody ever tried it"); };
   test("a shoulder draws your shot, then they swing out before a bolt is worked", () => { const s = baited(0.95); expect(s.swung).toBe(true); expect((s.b.brain as { keen?: boolean }).keen).toBe(true); });
   test("they don't swing into a gun that's still firing", () => { expect(baited(0.1).swung).toBe(false); });
   test("the shoulder is all there is to see", () => { let shown = 0, head = 0; const m = match("promax", nest); m.run(150, () => { for (const b of m.squad.bots) if (b.alive && b.brain.do === "bait" && !b.brain.taken && m.clock.t > 0 && b.pos.distanceTo(b.brain.at) < 0.15) { shown++; if (m.world.clear(m.me.eye(v(0, 0, 0)), b.brain.at.clone().setY(b.pos.y + 1.35))) head++; } }); expect(shown).toBeGreaterThan(0); expect(head / shown).toBeLessThan(0.1); });
@@ -152,7 +161,7 @@ describe("playing clever", () => {
     expect(n).toBeGreaterThan(10); expect(came / n).toBeGreaterThan(0.7);
   });
   test("work a bolt in view of their cover and they step out together, but not into a gun that's still firing", () => {
-    const out = (d: Difficulty, cycle: number) => { let most = 0; for (let i = 0; i < 25; i++) { const m = match(d, nest); m.there.seen = false; m.run(7); const keen = () => m.squad.bots.filter((b) => b.alive && b.brain.do === "peek" && b.brain.keen).length, was = keen(); m.squad.heard(m.me, nest.clone().setY(nest.y + 1.6), v(0, 1, 0), false, cycle); most = Math.max(most, keen() - was); } return most; };
+    const out = (d: Difficulty, cycle: number) => { let most = 0; for (let i = 0; i < 25; i++) { const m = match(d, nest); m.there.seen = false; m.run(7); const keen = () => m.squad.bots.filter((b) => b.alive && b.brain.do === "peek" && b.brain.keen).length, was = keen(); m.squad.heard(m.me, nest.clone().setY(nest.y + 1.6), v(0, 1, 0), 40, cycle); most = Math.max(most, keen() - was); } return most; };
     expect(out("promax", 0.95)).toBeGreaterThan(1); expect(out("sweaty", 0.95)).toBeGreaterThan(0); expect(out("promax", 0.1)).toBe(0); expect(out("sharp", 0.95)).toBe(0);
   });
   test("reload where they can hear it and they push, and across the map they don't", () => {

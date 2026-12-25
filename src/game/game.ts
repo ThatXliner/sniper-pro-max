@@ -13,7 +13,7 @@ import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from
 import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
 import { Bullets, fan, lands, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
-import { DIFFICULTY, earnsXp, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, type Flight, type Held, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
+import { DIFFICULTY, earnsXp, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, type Flight, type Held, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Fx } from "./fx";
@@ -475,7 +475,7 @@ export class Game {
     if (r.blow && !r.suppressed) this.fx.billow(mz, d, r.blow.dust);
     if (manual(r)) { if (this.ammo[this.slot]! > 0) this.pendingBolt = 0.1; } else if (r.action !== "single") { this.act = { kind: "bolt", t: 0 }; if (!r.throws) this.eject(); }
     if (r.flint) this.smoulder(mz, d);
-    if (!this.kept) this.squad.heard(this.self, o, d, !!r.suppressed, r.cycle);
+    if (!this.kept) this.squad.heard(this.self, o, d, earshot(r, r.suppressed), r.cycle);
   }
   /** The flint comes down and the pan flashes. The shot itself follows, along whatever you're aiming at by then. */
   private strike() { this.trigger = 0; this.cool = this.rifle.flint!.hang; this.act = { kind: "idle" }; this.fx.pan(this.vm.pan); this.audio.play("flint", { vary: 0.03 }); }
@@ -486,7 +486,7 @@ export class Game {
     const r = this.rifle, p = this.player, o = p.eyePos(), d = this.leaves(this.spread(), RAMROD), mz = this.vm.muzzle.clone(); this.vm.kick(r.kick * 0.8, 0); this.shake += 0.5; this.fovKick = 2.4; screen.flash = 0.35; this.cool = r.cycle;
     this.fx.muzzle(mz, d, 1); this.audio.play(r.sound.shot, { rate: 1.12, vary: 0.018 }); this.audio.play("rod_fly", { vary: 0.05 }); this.smoulder(mz, d); if (this.kept) return;
     this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: RAMROD.velocity, drop: RAMROD.drop, power: RAMROD.power, from: this.self, gun: RAMROD, slack: forgiven(this.settings.mode, levelOf(this.settings)), tags: { ...noTags(), by: "ramrod", airborne: p.airborne, sliding: p.move.at === "slide" }, color: 0, thrown: this.rod() });
-    this.live?.shot(o, d, RAMROD); this.squad.heard(this.self, o, d, false, r.cycle);
+    this.live?.shot(o, d, RAMROD); this.squad.heard(this.self, o, d, earshot(r, false), r.cycle);
   }
   // ---- silly guns ---------------------------------------------------------
   /** Everyone a firework has caught, and whether it was one of yours, so you see them through walls. */

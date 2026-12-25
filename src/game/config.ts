@@ -57,6 +57,8 @@ export interface Rifle {
   paint: number;
   /** seconds longer enemies need to work out where you are */
   notice?: number;
+  /** how far off, in metres, a shot can be heard when it's more than most guns */
+  loud?: number;
   suppressed?: boolean; laser?: boolean; bipod?: boolean; /** shows a yellow dot where the ball will land, and draws where each ball went */ tracker?: boolean;
   /** a second sight, canted off the side of the rail or standing on top of it, and how long that one takes to raise */
   side?: Pick<Rifle, "scope" | "zoom" | "ads">;
@@ -93,7 +95,7 @@ export const picture = (r: Rifle) => r.scope !== "none" && r.scope !== "dot";
 export const RIFLES: Rifle[] = [
   { id: "intervention", name: "Intervention", model: "intervention", blurb: "Bolt-action .408. One to the body kills up to 100 m. Flat, fast bullet, and no bad distance.", action: "bolt", cycle: 0.95, mag: 7, reload: 2.3, ads: 0.27, zoom: [4.5, 9], move: 0.93, velocity: 1650, drop: 0, power: 3.2, kick: 1.25, damage: { head: 250, torso: 130, limb: 80 }, hipSpread: 2.6, scope: "mildot", sound: { shot: "shot_heavy", pitch: 1, low: 1 }, paint: 0x3d4145, falloff: [[70, 1], [122, 0.6]] },
   { id: "awp", name: "AWP", model: "awp", blurb: "Bolt-action .338 for the middle distance. From 25 to 55 m, one to the body kills. Handier than the Intervention.", action: "bolt", cycle: 0.85, mag: 7, reload: 2.6, ads: 0.24, zoom: [4, 8], move: 0.96, velocity: 1200, drop: 0, power: 2.6, kick: 1.45, damage: { head: 250, torso: 110, limb: 65 }, hipSpread: 3, scope: "duplex", sound: { shot: "shot_heavy", pitch: 0.92, low: 1.15 }, paint: 0x474c35, falloff: [[24, 0.86], [25, 1], [55, 1], [56, 0.75]] },
-  { id: "barrett", name: "Barrett M82", model: "barrett", blurb: "Semi-auto .50 cal. One to the body kills up to 140 m, or through a thin wall up to 80 m. Heavy and slow at everything, so set up first.", action: "semi", cycle: 1.05, mag: 10, reload: 3.6, ads: 0.36, zoom: [5, 10], move: 0.87, velocity: 1700, drop: 0, power: 4.5, kick: 1.8, blow: { up: 1.6, slow: 3, dust: 2.2 }, heft: 1, damage: { head: 300, torso: 160, limb: 85 }, hipSpread: 3.2, scope: "mildot", sound: { shot: "shot_fifty", pitch: 1, low: 1.5, works: "fifty" }, paint: 0x7d6c52, falloff: [[80, 1], [160, 0.5]] },
+  { id: "barrett", name: "Barrett M82", model: "barrett", blurb: "Semi-auto .50 cal. One to the body kills up to 140 m, or through a thin wall up to 80 m. Heavy and slow at everything, so set up first.", action: "semi", cycle: 1.05, mag: 10, reload: 3.6, ads: 0.36, zoom: [5, 10], move: 0.87, velocity: 1700, drop: 0, power: 4.5, kick: 1.8, blow: { up: 1.6, slow: 3, dust: 2.2 }, heft: 1, damage: { head: 300, torso: 160, limb: 85 }, loud: 60, hipSpread: 3.2, scope: "mildot", sound: { shot: "shot_fifty", pitch: 1, low: 1.5, works: "fifty" }, paint: 0x7d6c52, falloff: [[80, 1], [160, 0.5]] },
   { id: "scout", name: "Scout", model: "scout", blurb: "The fastest there is, to run with, scope and cycle. Heads kill at any range. Bodies take two, or three far off.", action: "bolt", cycle: 0.52, mag: 10, reload: 1.7, ads: 0.13, zoom: [2.8, 5], move: 1.08, velocity: 520, drop: 60, power: 1.4, kick: 0.7, damage: { head: 200, torso: 66, limb: 40 }, hipSpread: 1.2, scope: "chevron", sound: { shot: "shot_light", pitch: 1.05, low: 0.45 }, paint: 0x666c72, falloff: [[40, 1], [90, 0.745]] },
   { id: "mosin", name: "Mosin-Nagant", model: "bolt_action_rifle_7_62", blurb: "Slow bullet, so aim high and lead. Heads kill at any range, and one to the body finishes anyone who's hurt.", action: "bolt", cycle: 0.78, mag: 5, reload: 2.0, ads: 0.19, zoom: [3.5, 3.5], move: 1.02, velocity: 420, drop: 90, power: 3, kick: 1, damage: { head: 220, torso: 97, limb: 62 }, hipSpread: 1.8, scope: "post", sound: { shot: "shot_wood", pitch: 1, low: 0.75 }, paint: 0x7a4a2a, falloff: [[40, 1], [90, 0.94]], refuses: ["sidedot", "sideacog", "notchside", "ghostside", "quickmag"] },
   { id: "dragunov", name: "Dragunov SVD", model: "dragunov", blurb: "Semi-auto, four shots a second. Two hits if one's to the head, three if not.", action: "semi", cycle: 0.25, mag: 10, reload: 1.9, ads: 0.18, zoom: [3, 6], move: 1, velocity: 560, drop: 70, power: 1.6, kick: 0.62, damage: { head: 85, torso: 45, limb: 30 }, hipSpread: 1.8, scope: "chevron", sound: { shot: "shot_semi", pitch: 1.02, low: 0.55 }, paint: 0x5a3219 },
@@ -108,7 +110,7 @@ export const RIFLES: Rifle[] = [
     flint: { wander: 0.9, hang: 0.12, bayonet: { id: "bayonet", name: "Bayonet", blurb: "", swing: 0.85, reach: 3.7, arc: 7, cleave: false, front: 130, back: 240, move: 1 } } },
   { id: "potato", name: "Potato cannon", model: "potato", blurb: "One potato, lobbed. A direct hit kills. A near miss only knocks them about.", action: "single", throws: { what: "potato", girth: 0.06, near: 3 }, cycle: 0.3, mag: 1, reload: 3.2, ads: 0.24, zoom: [1.25, 1.25], move: 0.96, velocity: 60, drop: 16, zero: 12, power: 0, kick: 1.2, damage: { head: 200, torso: 150, limb: 110 }, hipSpread: 1.8, scope: "none", sound: { shot: "shot_potato", pitch: 1, low: 0 }, paint: 0xe4e1d6 },
   // the one for walls: nothing else may have more `power`, and three seconds between shots is what that costs
-  { id: "bfg50", name: "BFG 50", model: "bfg50", blurb: "Single-shot .50 cal. Goes through more wall than anything else. Three seconds between shots, so make it count.", action: "single", turnbolt: true, cycle: 0.3, mag: 1, reload: 3.3, ads: 0.4, zoom: [5, 10], move: 0.84, velocity: 1800, drop: 0, power: 6, kick: 2.1, damage: { head: 400, torso: 300, limb: 90 }, hipSpread: 3.6, scope: "mildot", sound: { shot: "shot_bfg", pitch: 1, low: 1.5, works: "fifty" }, paint: 0x4a4d52 },
+  { id: "bfg50", name: "BFG 50", model: "bfg50", blurb: "Single-shot .50 cal. Goes through more wall than anything else. Three seconds between shots, so make it count.", action: "single", turnbolt: true, cycle: 0.3, mag: 1, reload: 3.3, ads: 0.4, zoom: [5, 10], move: 0.84, velocity: 1800, drop: 0, power: 6, kick: 2.1, damage: { head: 400, torso: 300, limb: 90 }, loud: 80, hipSpread: 3.6, scope: "mildot", sound: { shot: "shot_bfg", pitch: 1, low: 1.5, works: "fifty" }, paint: 0x4a4d52 },
 ];
 /** What leaves a musket when you fire before you've taken the ramrod out. */
 export const RAMROD = { id: "ramrod", name: "Ramrod", velocity: 75, drop: 14, power: 1, damage: { head: 300, torso: 200, limb: 150 } };
@@ -158,7 +160,7 @@ export const PARTS: Part[] = [
   { id: "reddot", slot: "optic", name: "Red dot", note: "Almost no zoom and a clear view. Quicker than a scope.", fit: (r) => ({ scope: "dot", zoom: [1.35, 1.35], ads: r.ads * (r.scope === "none" ? 0.95 : 0.5) }) },
   { id: "acog", slot: "optic", name: "ACOG", note: "2×, quick to look through.", fit: (r) => ({ scope: "chevron", zoom: [2, 2], ads: r.ads * (r.scope === "none" ? 1.1 : 0.72) }) },
   { id: "longscope", slot: "optic", name: "Long range", note: "Up to twice the zoom. Slower to raise.", fit: (r) => ({ scope: "mildot", zoom: [r.zoom[0] * 1.5, Math.max(r.zoom[1], r.zoom[0] * 1.4) * 1.9], ads: r.ads * (r.scope === "none" ? 1.6 : 1.2) }) },
-  { id: "suppressor", slot: "muzzle", name: "Suppressor", note: "Quiet, no flash. They take longer to find you. Slower bullet.", fit: (r) => ({ suppressed: true, velocity: r.velocity * 0.85, notice: (r.notice ?? 0) + 0.45 }) },
+  { id: "suppressor", slot: "muzzle", name: "Suppressor", note: "They can't hear you fire, and take longer to find you. No flash. Slower bullet.", fit: (r) => ({ suppressed: true, velocity: r.velocity * 0.85, notice: (r.notice ?? 0) + 0.45 }) },
   { id: "brake", slot: "muzzle", name: "Muzzle brake", note: "Half the kick. Loud, so they find you sooner.", fit: (r) => ({ kick: r.kick * 0.5, notice: (r.notice ?? 0) - 0.12 }) },
   { id: "bipod", slot: "under", name: "Bipod", note: "Crouch and stay put: no sway, little kick. Heavier.", fit: (r) => ({ bipod: true, move: r.move * 0.95 }) },
   { id: "foregrip", slot: "under", name: "Foregrip", note: "Scopes in faster, kicks a little more.", fit: (r) => ({ ...raise(r, 0.8), kick: r.kick * 1.12 }) },
@@ -187,6 +189,8 @@ export const inHand = (k: Knife): Rifle => ({ ...PISTOL, handgun: false, id: k.i
 /** What somebody has in their hands, as everyone else sees it: a rifle, a sidearm or a knife. */
 export interface Held { id: string; parts: Fitted; paint: number }
 const HANDS = new Map([...RIFLES, ...SIDEARMS, ...KNIVES.map(inHand)].map((r) => [r.id, r]));
+/** How far away enemies hear this gun fire, in metres. Nobody hears a suppressed one. */
+export const earshot = (r: Pick<Rifle, "loud"> | undefined, quiet: boolean | undefined) => (quiet ? 0 : (r?.loud ?? 40));
 export const weaponOf = (id: string) => HANDS.get(id);
 
 export type NadeId = "frag" | "impact" | "stun" | "smoke";

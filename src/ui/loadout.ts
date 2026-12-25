@@ -1,5 +1,5 @@
 import { at as file } from "../engine/files";
-import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SIDEARMS, SLOTS, STOCK, TUNE_RANGE, fitted, harm, holdover, leastDrop, pace, partsFor, plain, rifleOf, saveSettings, slotsOf, takes, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
+import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SIDEARMS, SLOTS, STOCK, TUNE_RANGE, earshot, fitted, harm, holdover, leastDrop, pace, partsFor, plain, rifleOf, saveSettings, slotsOf, takes, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
 import { gunKey, gunOn, type Action } from "../engine/keys";
 import { FAR } from "../game/range";
 import { WALK } from "../game/player";
@@ -31,6 +31,7 @@ const GUN: Stat<Rifle>[] = [
   { label: "Moves", of: (r) => r.move, text: (r) => `${(r.move * WALK).toFixed(1)} m/s`, span: [0.78, 1.14] },
   { label: "Bullet", of: (r) => r.velocity, text: (r) => `${Math.round(r.velocity)} m/s`, span: [250, 1750] },
   { label: "They spot you", of: (r) => r.notice ?? 0, text: (r) => (r.notice ? `${s2(Math.abs(r.notice))} ${r.notice > 0 ? "later" : "sooner"}` : "as usual"), span: [-0.25, 0.5] },
+  { label: "They hear you", of: (r) => earshot(r, r.suppressed), text: (r) => (earshot(r, r.suppressed) ? `from ${earshot(r, r.suppressed)} m` : "never"), span: [85, 0] },
   { label: "Zoom", of: (r) => r.zoom[1], text: (r) => { const [a, b] = r.zoom.map((z) => +z.toFixed(1)); return `${a === b ? `${a}×` : `${a}× to ${b}×`}${r.side ? `, side ${+r.side.zoom[0].toFixed(1)}×` : ""}`; } },
 ];
 /** What a tuning slider means on this gun, in the units you'd feel. */
