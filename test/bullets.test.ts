@@ -203,17 +203,19 @@ describe("Sharps 1874: one slow bullet that hits harder the farther it flies", (
 
 describe("AK-47: the full-auto all-rounder", () => {
   test("one to the head kills across a street, and it takes two far off", () => { for (const m of [0, 20, 35]) expect(takes("ak47", "head", m)).toBe(1); for (const m of [60, 200]) expect(takes("ak47", "head", m)).toBe(2); });
-  test("up close it kills a body sooner than the M16, and it keeps firing faster", () => { for (const m of [0, 10, 20]) expect(body("ak47", m)).toBeLessThan(body("m16", m)); expect(pace(rifle("ak47"))).toBeGreaterThan(pace(rifle("m16"))); });
-  test("far off it kills a body sooner than the M16 again, which needs a second burst there", () => { for (const m of [90, 150]) expect(body("ak47", m)).toBeLessThan(body("m16", m)); });
+  test("it climbs far harder than the M16, and keeps firing faster", () => { const a = rifle("ak47"), m = rifle("m16"); expect(a.auto!.up).toBeGreaterThan(m.auto!.up * 2); expect(a.kick).toBeGreaterThan(m.kick); expect(pace(a)).toBeGreaterThan(pace(m)); });
 });
 
-describe("M16: the three-round burst that owns the middle distances", () => {
-  test("one burst to the body kills out to about 50 m, and at any range with one round of it to the head", () => {
-    const r = rifle("m16"), n = r.auto!.burst!, burst = (m: number, heads: number) => harm(r, "head", m) * heads + harm(r, "torso", m) * (n - heads);
-    for (const m of [0, 25, 45]) expect(burst(m, 0)).toBeGreaterThanOrEqual(100); for (const m of [60, 90, 200]) expect(burst(m, 0)).toBeLessThan(100); for (const m of EVERY) expect(burst(m, 1)).toBeGreaterThanOrEqual(100);
+describe("M16: the AK's punch in a burst, for steady hands", () => {
+  test("every round hits as hard as the AK's at any range, so the only differences are the burst and the climb", () => {
+    const a = rifle("ak47"), m = rifle("m16"); for (const d of EVERY) for (const zone of ["head", "torso", "limb"] as const) expect(harm(m, zone, d)).toBeCloseTo(harm(a, zone, d), 6);
+    expect(m.ads).toBe(a.ads); expect(m.velocity).toBe(a.velocity); expect(m.power).toBe(a.power);
   });
-  test("across a street it kills a body sooner than the AK", () => { for (const m of [30, 40, 50]) expect(body("m16", m)).toBeLessThan(body("ak47", m)); });
-  test("one round to the head never kills on its own, and it's the slowest rapid-fire gun to keep shooting", () => { for (const m of EVERY) expect(takes("m16", "head", m)).toBeGreaterThan(1); for (const r of RIFLES.filter(rapid)) if (r.id !== "m16") expect(pace(rifle("m16"))).toBeLessThan(pace(r)); });
+  test("it barely climbs, so a whole burst stays on target, and one burst to the body kills up close", () => {
+    const r = rifle("m16"), n = r.auto!.burst!; expect(n).toBeGreaterThan(1); expect(r.auto!.up).toBeLessThan(rifle("ak47").auto!.up / 2);
+    for (const d of [0, 10, 20]) expect(harm(r, "torso", d) * n).toBeGreaterThanOrEqual(100);
+  });
+  test("it's the slowest rapid-fire gun to keep shooting", () => { for (const r of RIFLES.filter(rapid)) if (r.id !== "m16") expect(pace(rifle("m16"))).toBeLessThan(pace(r)); });
 });
 
 describe("PPSh-41: the hose for a room", () => {

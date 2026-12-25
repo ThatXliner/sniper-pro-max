@@ -29,6 +29,8 @@ const AXES: Record<string, (r: Rifle) => number> = {
   mobility: (r) => r.move,
   bullet: (r) => r.velocity,
   walls: (r) => r.power,
+  // how far it climbs per round on full auto, or how hard one shot kicks otherwise: steady hands want this low
+  steady: (r) => -(r.auto?.up ?? r.kick),
 };
 
 const fix = (v: number, d = 2) => (v === Infinity ? "—" : v.toFixed(d));
