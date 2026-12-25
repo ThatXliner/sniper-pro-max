@@ -55,7 +55,7 @@ test("the damage shown for the shotgun is a whole shell, and close to what reall
   for (const [at, zone] of [[chest, "torso"], [head, "head"]] as const) for (const m of [3, 8, 12, 15, 20, 30]) {
     let sum = 0; for (let i = 0; i < 60; i++) { const b = stand(m); b.hp = 1000; pull(shotgun, at(b), [b]); sum += 1000 - b.hp; } const real = sum / 60, said = harm(shotgun, zone, m); expect(Math.abs(said - real)).toBeLessThan(Math.max(8, real * 0.16));
   }
-  expect(harm(PISTOL, "torso", 50)).toBe(52); expect(hits(shotgun)).toBe(1); expect(hits(shotgun, 12)).toBe(1); expect(hits(shotgun, 20)).toBeGreaterThan(1);
+  expect(harm(PISTOL, "torso", 10)).toBe(52); expect(hits(shotgun)).toBe(1); expect(hits(shotgun, 12)).toBe(1); expect(hits(shotgun, 20)).toBeGreaterThan(1);
 });
 test("two people caught by one shell are two people hit but still one shot that landed", () => {
   const a = stand(9, -0.2, 2), b = stand(9, 0.2, 3), { hits, score } = pull(shotgun, new THREE.Vector3(0, 1.2, -9), [a, b]);
@@ -76,11 +76,16 @@ test("a shell makes nine holes, all inside its cone", () => {
 test("half a wall stops half the pellets", () => {
   const wall = new Kit(); wall.slab("concrete", 0, 5, 0, 4, -7, -6.8); const b = stand(7.6), { hits, marks } = pull(shotgun, chest(b).setX(0), [b], wall); expect(hits.length).toBe(1); expect(marks.length).toBeGreaterThan(1); expect(b.hp).toBeGreaterThan(0); expect(b.hp).toBeLessThan(100);
 });
-test("the Desert Eagle takes one to the head and two to the body, at any distance you'd use it", () => { for (const m of [3, 10, 20, 40]) { expect(pulls(deagle, m, head)).toBe(1); expect(pulls(deagle, m)).toBe(2); } });
+test("the Desert Eagle takes one to the head and two to the body, at any distance you'd use it", () => { for (const m of [3, 10, 20, 35]) { expect(pulls(deagle, m, head)).toBe(1); expect(pulls(deagle, m)).toBe(2); } });
 test("the Desert Eagle hits harder than the P38 and is slower to follow up", () => { expect(deagle.mag).toBe(7); expect(deagle.damage.limb * 2).toBeGreaterThanOrEqual(100); expect(PISTOL.damage.limb * 2).toBeLessThan(100); expect(deagle.cycle).toBeGreaterThan(PISTOL.cycle * 2); expect(deagle.kick).toBeGreaterThan(PISTOL.kick * 3); });
 test("every sidearm has a model, a picture and a sound", () => { for (const r of SIDEARMS) for (const f of [`models/${r.model}.glb`, `ui/${r.id}.webp`, `audio/${r.sound.shot}.webm`]) expect(existsSync(`public/${f}`) || existsSync(`public/${f.replace(".webm", "1.webm")}`) || f).toBe(true); });
 test("sidearms stay off the rifle rack but others can see them", () => {
   for (const r of SIDEARMS) { expect(RIFLES).not.toContain(r); expect(weaponOf(r.id)).toBe(r); expect(readUp(JSON.stringify({ t: "hold", held: { id: r.id, parts: { optic: "acog" }, paint: 1 } }))).toEqual({ t: "hold", held: { id: r.id, parts: {}, paint: r.paint } }); }
   // everything in one shell can land on one head
   expect(MOST[shotgun.name]).toBe(shotgun.damage.head * shotgun.pellets!.count);
+});
+test("pistols fade with distance, so neither kills a head across the map, and both drop more than any sniper but the Sharps", () => {
+  expect(harm(PISTOL, "head", 25)).toBeGreaterThanOrEqual(100); expect(harm(PISTOL, "head", 40)).toBeLessThan(100); expect(harm(deagle, "head", 45)).toBeGreaterThanOrEqual(100); expect(harm(deagle, "head", 60)).toBeLessThan(100);
+  for (const m of [5, 20, 40, 60]) expect(harm(deagle, "torso", m)).toBeGreaterThan(harm(PISTOL, "torso", m));
+  for (const r of RIFLES.filter((q) => q.scope !== "none" && q.id !== "sharps")) for (const p of [PISTOL, deagle]) expect(p.velocity).toBeLessThan(r.velocity);
 });
