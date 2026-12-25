@@ -1,11 +1,19 @@
 /** A flex and nothing more: how much you've played, as a number. Nothing in the game reads it. */
-const BASE = 5000, STEP = 10, MOST = 1e12;
+/** XP in one typical match on Normal. */
+const MATCH = 5550, MOST = 1e12;
+/** How many matches it takes to get from level `n` to the next: two levels a match at first, settling at five matches a level. */
+const matches = (n: number) => 0.4 + 4.6 / (1 + Math.exp(-(n - 20) / 5));
+/** Matches played by the time each level starts, `PLAYED[0]` being level 1. Past the end of this a level costs the same to within a float. */
+const PLAYED = [0]; for (let n = 1; n < 256; n++) PLAYED.push(PLAYED[n - 1]! + matches(n));
+const LAST = PLAYED.length, END = PLAYED[LAST - 1]!, EACH = matches(LAST);
 /** The XP a level starts at. Whole numbers, so a level never starts between two points. */
-export const startOf = (level: number) => (level > 1 ? Math.ceil(BASE * (2 ** ((Math.min(level, 1e4) - 1) / STEP) - 1)) : 0);
-/** One more level for every 7% more XP than the last. Never below 1, and junk counts as nothing. */
+export const startOf = (level: number) => (level > 1 ? Math.round(MATCH * (level <= LAST ? PLAYED[level - 1]! : END + EACH * (level - LAST))) : 0);
+/** Never below 1, and junk counts as nothing. */
 export function levelFor(xp: number) {
-  const x = Number.isFinite(xp) && xp > 0 ? Math.min(xp, MOST) : 0; let n = 1 + Math.floor(STEP * Math.log2(1 + x / BASE));
-  // the log can land a hair either side of a boundary the inverse puts on the other
+  const x = Number.isFinite(xp) && xp > 0 ? Math.min(xp, MOST) : 0, m = x / MATCH; let n: number;
+  if (m >= END) n = LAST + Math.floor((m - END) / EACH);
+  else { let lo = 0, hi = LAST - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (PLAYED[mid]! <= m) lo = mid; else hi = mid - 1; } n = lo + 1; }
+  // rounding a start to whole XP can move a boundary a hair either way
   while (x >= startOf(n + 1)) n++; while (n > 1 && x < startOf(n)) n--; return n;
 }
 /** The highest level anyone's total can reach, which is what a level sent over the wire is held to. */

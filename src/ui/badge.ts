@@ -4,7 +4,7 @@ import { h } from "./dom";
 /** One outline per tier, then the same five again with a second rim, then with wings: the shape says how far up you are even where colour can't. */
 const SHAPES = ["M20 2a18 18 0 1 0 .01 0z", "M20 1 39 20 20 39 1 20z", "M20 2 35.6 11v18L20 38 4.4 29V11z", "M5 4h30v17c0 9-7 14-15 17C12 35 5 30 5 21z", "M12 2h16l10 10v16L28 38H12L2 28V12z"];
 const WINGS = "M0 20 6 13v14zM40 20l-6-7v14z", CROWN = "M13 6 15 0l5 4 5-4 2 6z";
-const size = (n: number) => (n < 10 ? 21 : n < 100 ? 18 : n < 1000 ? 14.5 : 11.5);
+const size = (n: number) => (n < 10 ? 21 : n < 100 ? 18 : n < 1000 ? 14.5 : Math.min(11.5, 46 / String(n).length));
 
 /** Your level as a small emblem, as HTML. Looks up every ten levels, then every hundred. */
 export function badge(level: number) {

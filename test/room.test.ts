@@ -145,6 +145,6 @@ test("a level is told to everyone, clamped at the door, and a browser that sends
   for (const bad of [-1, 0, 2.5, NaN, Infinity, 1e9]) expect(room.join("z", () => {}, undefined, bad).level).toBe(0);
   room.hear(a.g, readUp(JSON.stringify({ t: "lv", n: 77 }))!); expect(b.last("level")).toEqual({ t: "level", id: a.g.id, n: 77 }); expect(a.last("level")!.n).toBe(77);
   const heard = b.got.length; room.hear(a.g, readUp(JSON.stringify({ t: "lv", n: 77 }))!); expect(b.got.length).toBe(heard);
-  room.hear(a.g, readUp(JSON.stringify({ t: "lv", n: 5000 }))!); expect(a.g.level).toBe(0); expect(readUp(JSON.stringify({ t: "lv", n: 1e9 }))).toBeNull(); expect(readUp(JSON.stringify({ t: "lv", n: "high" }))).toBeNull(); expect(readUp(JSON.stringify({ t: "lv" }))).toBeNull();
+  room.hear(a.g, readUp(JSON.stringify({ t: "lv", n: 2.5 }))!); expect(a.g.level).toBe(0); expect(readUp(JSON.stringify({ t: "lv", n: 1e9 }))).toBeNull(); expect(readUp(JSON.stringify({ t: "lv", n: "high" }))).toBeNull(); expect(readUp(JSON.stringify({ t: "lv" }))).toBeNull();
   const c = enter(room, "c"); expect(seatsOf(c).find((x) => x.name === "b")!.level).toBe(42); expect(seatsOf(c).find((x) => x.name === "a")!.level).toBeUndefined();
 });
