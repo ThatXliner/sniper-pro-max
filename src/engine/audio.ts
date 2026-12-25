@@ -1,16 +1,17 @@
 import { at as file } from "./files";
 import * as THREE from "three";
 import cues from "./cues.json";
+import { OCCLUDE_FROM, bend, shade, travel } from "./acoustics";
 import { forget, keep, kept, level, measureBuffer, SLOTS, type Own, type Slot } from "./own";
 
 const STREAMED = /^(music|amb)_/;
 const groups = new Map<string, string[]>();
 for (const c of cues as string[]) { if (STREAMED.test(c)) continue; const g = c.replace(/\d+$/, ""); for (const k of new Set([c, g])) groups.set(k, [...(groups.get(k) ?? []), c]); }
 
-interface PlayOpts { gain?: number; rate?: number; vary?: number; at?: THREE.Vector3; delay?: number; muffle?: number; bus?: "world" | "ui"; /** a new sound with the same name here fades the last one out, so fast fire stays crisp */ over?: string }
+interface PlayOpts { gain?: number; rate?: number; vary?: number; at?: THREE.Vector3; delay?: number; muffle?: number; bus?: "world" | "ui"; /** a new sound with the same name here fades the last one out, so fast fire stays crisp */ over?: string; /** reaches you at once: no travel time, no wall in the way. For a bullet's crack as it passes you */ instant?: boolean; /** the speed of what it comes off, for a pitch that slides as it goes by */ passing?: number }
 
 /** One sound, with everything left to chance already settled, so it can be played again exactly. */
-export interface Voice { pick: string; gain: number; rate: number; delay: number; muffle: number; ui: boolean; over?: string; at?: THREE.Vector3 }
+export interface Voice { pick: string; gain: number; rate: number; delay: number; muffle: number; ui: boolean; over?: string; at?: THREE.Vector3; /** playback rate at the start and the end, for a sound that goes by. Not kept in a saved clip. */ bend?: [number, number] }
 interface Sound { buffer: AudioBuffer; gain: number }
 
 const limiter = (c: BaseAudioContext, at: number, ratio: number) => { const n = c.createDynamicsCompressor(); n.threshold.value = at; n.knee.value = 3; n.ratio.value = ratio; n.attack.value = 0.002; n.release.value = 0.12; return n; };
@@ -26,9 +27,9 @@ const murk = (k: number) => 260 * Math.pow(20000 / 260, k);
 const dip = ({ under: { gain: g } }: Desk, t: number, to: number) => { g.setTargetAtTime(to, t, 0.012); g.setTargetAtTime(1, t + 0.16, 0.14); };
 /** Puts one sound through the desk, `now` being when it was asked for. */
 function speak(c: BaseAudioContext, d: Desk, { buffer, gain: loud }: Sound, v: Voice, now: number) {
-  const s = c.createBufferSource(), g = gain(c, v.gain * loud); s.buffer = buffer; s.playbackRate.value = v.rate; let head: AudioNode = s;
+  const s = c.createBufferSource(), g = gain(c, v.gain * loud); s.buffer = buffer; s.playbackRate.value = v.rate; if (v.bend) { const t = now + v.delay, end = t + buffer.duration / v.rate; s.playbackRate.setValueAtTime(v.rate * v.bend[0], t); s.playbackRate.linearRampToValueAtTime(v.rate * v.bend[1], end); } let head: AudioNode = s;
   if (v.muffle) { const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 9000 * Math.pow(0.07, v.muffle); head.connect(f); head = f; }
-  if (v.over) { d.tails.get(v.over)?.gain.setTargetAtTime(0, now, 0.03); d.tails.set(v.over, g); }
+  if (v.over) { d.tails.get(v.over)?.gain.setTargetAtTime(0, now + v.delay, 0.03); d.tails.set(v.over, g); }
   head.connect(g); let tail: AudioNode = g;
   if (v.at) { const p = c.createPanner(); p.panningModel = "HRTF"; p.distanceModel = "inverse"; p.refDistance = 5; p.rolloffFactor = 1.1; p.maxDistance = 200; p.positionX.value = v.at.x; p.positionY.value = v.at.y; p.positionZ.value = v.at.z; g.connect(p); tail = p; }
   tail.connect(v.ui ? d.ui : d.world); s.start(now + v.delay); return { s, tail };
@@ -81,7 +82,9 @@ export class Audio {
   play(cue: string, o: PlayOpts = {}) {
     const list = groups.get(cue); if (!list || this.hush) return;
     let pick = list[Math.floor(Math.random() * list.length)]!; if (list.length > 1 && this.last.get(cue) === list.indexOf(pick)) pick = list[(list.indexOf(pick) + 1) % list.length]!; this.last.set(cue, list.indexOf(pick));
-    const v: Voice = { pick, gain: o.gain ?? 1, rate: (o.rate ?? 1) * (1 + (Math.random() - 0.5) * 2 * (o.vary ?? 0.04)), delay: o.delay ?? 0, muffle: o.muffle ?? 0, ui: o.bus === "ui", over: o.over, at: o.at }; this.ear?.(v); this.say(v);
+    let delay = o.delay ?? 0, { muffle, gain } = { muffle: o.muffle ?? 0, gain: o.gain ?? 1 };
+    if (o.at && o.bus !== "ui" && !o.instant) { const d = o.at.distanceTo(this.eye); delay += travel(d); if (d > OCCLUDE_FROM && this.sees && !this.sees(this.eye, this.near.lerpVectors(o.at, this.eye, 0.3 / d))) ({ muffle, gain } = shade(muffle, gain, true)); }
+    const v: Voice = { pick, gain, rate: (o.rate ?? 1) * (1 + (Math.random() - 0.5) * 2 * (o.vary ?? 0.04)), delay, muffle, ui: o.bus === "ui", over: o.over, at: o.at, ...(o.passing ? { bend: bend(o.passing) } : {}) }; this.ear?.(v); this.say(v);
   }
   private sound(pick: string): Sound | undefined { const mine = this.own.get(pick as Slot); return mine ? { buffer: mine.buffer, gain: level(mine, pick as Slot) } : this.buf.get(pick); }
   private say(v: Voice) { const c = this.ctx, sound = this.sound(v.pick); if (!c || !sound || c.state !== "running" || this.voices > 56) return; const { s, tail } = speak(c, this.desk, sound, v, c.currentTime); this.voices++; s.onended = () => { this.voices--; tail.disconnect(); }; return s; }
@@ -99,7 +102,9 @@ export class Audio {
     if (bed) { const s = c.createBufferSource(); s.buffer = bed; s.loop = true; s.connect(d.bed); s.start(0, Math.min(8, bed.duration / 2)); }
     o.clear.forEach(({ t, k }, i) => { if (i) d.duck.frequency.setTargetAtTime(murk(k), t, 0.06); else d.duck.frequency.value = murk(k); }); for (const { t, to } of o.dips) dip(d, t, to); for (const { t, v } of o.voices) { const s = this.sound(v.pick); if (s) speak(c, d, s, v, t); } return c.startRendering();
   }
+  /** whether the first point can see the second, to tell what a wall stands in front of. Set once a map is up. */ sees: ((from: THREE.Vector3, to: THREE.Vector3) => boolean) | null = null; private eye = new THREE.Vector3(); /** short of the source, so the ground under a footstep or the wall a round hit doesn't count as in the way */ private near = new THREE.Vector3();
   listen(p: THREE.Vector3, f: THREE.Vector3) {
+    this.eye.copy(p);
     const l = this.ctx?.listener; if (!l) return;
     if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z; l.upY.value = 1; l.upZ.value = 0; }
     else { l.setPosition(p.x, p.y, p.z); l.setOrientation(f.x, f.y, f.z, 0, 1, 0); }
