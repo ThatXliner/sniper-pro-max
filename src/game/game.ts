@@ -13,7 +13,7 @@ import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from
 import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
-import { DIFFICULTY, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, type Flight, type Held, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
+import { DIFFICULTY, earnsXp, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, type Flight, type Held, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Fx } from "./fx";
 import { characterOf } from "./characters";
@@ -238,7 +238,7 @@ export class Game {
       },
       smoke: (at, age) => this.gadgets.cloud(at, age), wall: (key, at, yaw, age, gone) => this.gadgets.wall(at, yaw, key, age, gone), chip: (c) => { this.gadgets.walls.chip(c); },
       // heard from where they stand, which is also how a clip knows who went
-      trip: (b, t, now) => { this.shades.show(b.rig, t, b.pos.y); if (now === "gone") this.audio.play("veil", { at: b.pos.clone(), gain: 1.1 }); else if (now === "here") this.audio.play("arrive", { at: b.pos.clone(), gain: 1.3 }); },
+      trip: (b, t, now) => { this.shades.show(b.rig, t, b.pos.y); if (now === "gone") this.audio.play("veil", { at: b.pos.clone(), gain: 1.1 }); else if (now === "here") this.audio.play("arrive", { at: b.pos.clone(), gain: 0.5 }); },
       away: () => { if (this.phase === "playing" && this.self.alive) this.spawn(); },
       over: () => { if (this.phase === "playing" || this.phase === "paused") { this.standing(); this.finish(); } },
       round0: () => { this.onScore(this.score); this.score = new Score(); this.pinged = -9; if (this.phase === "playing") setTimeout(() => this.facing()); },
@@ -375,7 +375,7 @@ export class Game {
     if (!killed) { this.audio.hit("mark", hear, head ? 1.5 : 1); return; }
     this.gadgets.reward(); this.self.kills++; if (zone === "head") this.self.heads++;
     const saved = !!bot.target && !bot.target.human && this.now - bot.lastSeen < 1;
-    const info = { zone, distance: dist, tags, revenge: this.nemesis === v, saved, weapon }, r = this.score.kill(info, this.now); this.reel.kill({ ...info, tags: { ...tags }, chain: this.score.chained, run: this.score.run }); this.reel.tape.note("kill", weapon, v.name, zone === "head", this.rigs.indexOf(bot.rig), p, from.pos.clone().setY(from.pos.y + 1.5), this.score.chained); if (this.nemesis === v) this.nemesis = null;
+    const info = { zone, distance: dist, tags, revenge: this.nemesis === v, saved, weapon }, r = this.score.kill(info, this.now, bot.real || earnsXp(levelOf(this.settings))); this.reel.kill({ ...info, tags: { ...tags }, chain: this.score.chained, run: this.score.run }); this.reel.tape.note("kill", weapon, v.name, zone === "head", this.rigs.indexOf(bot.rig), p, from.pos.clone().setY(from.pos.y + 1.5), this.score.chained); if (this.nemesis === v) this.nemesis = null;
     this.audio.dip(hear, head ? 0.35 : 0.45); this.audio.hit(head ? "ding" : "kill", hear); if (head && !this.live) this.slow = 0.055;
     this.hud.awards(this.sandbox ? r.awards.map((a) => ({ ...a, points: 0 })) : r.awards); if (r.multi) this.hud.multikill(r.multi.level, r.multi.name); if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`); else if (r.multi && this.score.run > Math.max(4, r.multi.level)) this.hud.runText(`${this.score.run} in a row`);
     this.point(0, this.self, v, weapon, zone === "head");

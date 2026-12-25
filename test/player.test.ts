@@ -177,6 +177,7 @@ describe("kerbs and steps", () => {
   test("you run over a kerb without breaking stride", () => { for (const h of [0.15, 0.3, 0.42]) { const { p, slow } = go(lip(h), 1.5); expect(p.pos.z).toBeLessThan(-2); expect(slow).toBeGreaterThan(5); } });
   test("and walk up one from a standstill against it", () => { const { p } = go(lip(0.3), 1, ["forward"]); expect(p.pos.z).toBeLessThan(-0.5); });
   test("anything taller than a step still stops you", () => { const { p } = go(lip(0.7), 1.5); expect(p.pos.z).toBeGreaterThan(0.3); });
+  test("but a low wall with a drop behind it still keeps you in", () => { const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -0.2, 30); k.slab("cobble", -30, 30, -9, -8, -30, 30); k.slab("cobble", -20, 20, 0, 0.3, -0.25, 0); const { p } = go(new Collision(k.soup), 2); expect(p.pos.y).toBeGreaterThan(-0.1); expect(p.pos.z).toBeGreaterThan(0.3); });
   test("not when there's no room to stand on top", () => { const { p } = go(lip(0.3, 1.9), 1.5); expect(p.pos.z).toBeGreaterThan(0.3); });
 });
 

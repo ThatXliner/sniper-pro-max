@@ -24,3 +24,4 @@ test("signing in or out is not a level-up, but banking a match that crosses a le
   xp = startOf(5) - 1; w.rebase(); xp = startOf(5) + 10; w.bank(); expect(ups).toEqual([5]); w.bank(); expect(ups).toEqual([5]);
   xp = startOf(5) + 20; w.bank(); xp = startOf(9) + 1; w.bank(); expect(ups).toEqual([5, 9]); xp = 0; w.bank(); expect(ups).toEqual([5, 9]);
 });
+test("kills count toward your level from Normal up", () => { const { earnsXp, LEVELS } = require("../src/game/config"); expect(LEVELS.filter(earnsXp)).toEqual(["normal", "sharp", "sweaty", "promax"]); });

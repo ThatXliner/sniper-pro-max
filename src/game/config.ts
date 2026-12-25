@@ -216,6 +216,8 @@ export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: st
   promax: { name: "Sweaty Pro Max", react: 0.18, aim: 5.5, settle: 1.5, shoots: true, assist: 0, peek: 0.65, enemies: 9, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, craft: { quickest: 0.18, gap: 6, cook: 1.3, bait: 0.6, punish: 0.95, trade: 1, leap: 0.4, pairs: true, legs: true }, blurb: "No showers. One group chat. It's about you." },
 };
 export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
+/** Kills on bots this good count toward your level. Easier ones are for warming up. */
+export const earnsXp = (d: Difficulty) => LEVELS.indexOf(d) >= LEVELS.indexOf("normal");
 /** In the order the menu shows them. */
 export const MODES = ["skirmish", "endless", "sandbox", "live", "duel"] as const;
 export type Mode = (typeof MODES)[number];

@@ -41,8 +41,9 @@ test("it stands eight metres wide and three tall across your view, a part at a t
   for (const x of [-3.9, -2, 0, 2, 3.9]) expect(world.cast(v(x, 1.5, 0), v(0, 0, -1), 50)!.distance).toBeCloseTo(10 - WALL.deep, 2);
   expect(world.cast(v(4.2, 1.5, 0), v(0, 0, -1), 50)!.distance).toBeCloseTo(30, 1); expect(world.cast(v(0, 2.9, 0), v(0, 0, -1), 50)!.block).toBeDefined(); expect(world.cast(v(0, 3.1, 0), v(0, 0, -1), 50)!.block).toBeUndefined();
 });
-test("turned, it still faces whoever raised it", () => { walls.raise("1:1", v(-20, 0, 0), Math.PI / 2); tick(0.4); expect(world.cast(v(0, 1, 3.5), v(-1, 0, 0), 50)!.distance).toBeCloseTo(20 - WALL.deep, 2); expect(world.cast(v(0, 1, 4.5), v(-1, 0, 0), 50)).toBeNull(); });
-test("it comes up out of the ground in a third of a second", () => { const w = walls.raise("1:1", v(0, 0, -10), 0)!; expect(w.parts[0]!.block.tall).toBeLessThan(0.1); tick(WALL.rise / 2); expect(w.parts[0]!.block.tall).toBeCloseTo(WALL.tall / 2, 0); tick(WALL.rise); expect(w.parts[0]!.block.tall).toBe(WALL.tall); });
+test("turned, it still faces whoever raised it", () => { walls.raise("1:1", v(-20, 0, 0), Math.PI / 2); tick(WALL.rise + 0.1); expect(world.cast(v(0, 1, 3.5), v(-1, 0, 0), 50)!.distance).toBeCloseTo(20 - WALL.deep, 2); expect(world.cast(v(0, 1, 4.5), v(-1, 0, 0), 50)).toBeNull(); });
+test("it takes its time coming up, and can be shot and seen over until it has", () => { const w = walls.raise("1:1", v(0, 0, -10), 0)!; expect(w.parts[0]!.block.tall).toBeLessThan(0.1); tick(WALL.rise / 2); expect(w.parts[0]!.block.tall).toBeCloseTo(WALL.tall / 2, 0); expect(world.clear(v(0, 1.7, 0), v(0, 1.7, -20))).toBe(true); tick(WALL.rise); expect(world.clear(v(0, 1.7, 0), v(0, 1.7, -20))).toBe(false); expect(w.parts[0]!.block.tall).toBe(WALL.tall); });
+test("anyone planning a way through hears about it again once it's tall enough to stop them", () => { walls.raise("1:1", v(0, 0, -10), 0); const told = world.stirred; tick(WALL.rise); expect(world.stirred).toBe(told + 1); expect(world.clear(v(0, 0.9, 0), v(0, 0.9, -20))).toBe(false); });
 test("nobody sees through it, from either side, and the map alone never knew it was there", () => {
   const a = v(0, 1.6, 0), b = v(0, 1.6, -20); expect(world.clear(a, b)).toBe(true); up(); expect(world.clear(a, b)).toBe(false); expect(world.clear(b, a)).toBe(false); expect(world.clear(a, v(0, 4.5, -20))).toBe(true); expect(world.bare.clear(a, b)).toBe(true); expect(map.clear(a, b)).toBe(true);
 });
@@ -52,7 +53,7 @@ test("you can't walk through it, round the end is fine, and it gives way when it
 });
 test("one that comes up under you lifts you onto it", () => {
   const p = new Player(world); p.spawn(v(-1, 0, -10), 0); walls.raise("1:1", v(0, 0, -10), 0);
-  tick(1, () => p.update(1 / 60, pad() as never, 0, 1)); expect(p.pos.y).toBeCloseTo(WALL.tall, 1); expect(p.grounded).toBe(true);
+  tick(WALL.rise + 0.5, () => p.update(1 / 60, pad() as never, 0, 1)); expect(p.pos.y).toBeCloseTo(WALL.tall, 1); expect(p.grounded).toBe(true);
 });
 test("a body pressed against its side is pushed straight back out", () => { up(); const p = v(0, 0, -10 + WALL.deep + 0.1), c = world.capsule(p, 0.35, 1.78, newContact()); expect(c.wall).toBe(true); expect(c.wallN.z).toBeCloseTo(1, 3); expect(p.z).toBeCloseTo(-10 + WALL.deep + 0.35, 3); });
 test("rounds stop on it, however much the gun goes through", () => {
@@ -80,7 +81,7 @@ test("Shift looks where the wall should go, lets go, and waits for it to melt be
   const p = new Player(world); p.spawn(v(0, 0, 0), 0); p.pitch = -0.2; const g = new Gadgets(world, pipe, fx, "wall"), said: string[] = [], told: number[] = []; g.onEvent = (e) => said.push(e); g.onWall = (n) => told.push(n); const wait = (s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) g.update(1 / 60, p, v(0, 0, 0)); }, who = characterOf("wall");
   g.useTool(p); wait(0.1); expect(g.busy).toBe(true); expect(g.goal!.z).toBeCloseTo(-1.62 / Math.tan(0.2), 0); expect(world.blocks.length).toBe(0); g.useTool(p); expect(g.mark).toBeNull(); expect(g.tool.n).toBe(who.carry);
   g.useTool(p); /* off the edge of the map */ p.pos.x = 15; p.yaw = -Math.PI / 2; p.pitch = 0; wait(0.1); expect(g.goal).toBeNull(); g.go(p); expect(said.at(-1)).toBe("miss"); p.pos.x = 0; p.yaw = 0; expect(g.mark).toBeNull(); expect(g.tool.n).toBe(who.carry); g.useTool(p); p.pitch = -0.2; wait(0.1); g.go(p); expect(said.at(-1)).toBe("wall"); expect(told).toEqual([1]); expect(g.mark).toBeNull(); expect(g.tool.n).toBe(who.carry - 1); expect(world.blocks.length).toBe(WALL.parts);
-  wait(1); expect(world.clear(p.eyePos(), v(0, 1.6, -25))).toBe(false); g.useTool(p); expect(said.at(-1)).toBe("empty"); wait(WALL.life + who.refill - 1.5); expect(g.tool.n).toBe(who.carry - 1); wait(1); expect(g.tool.n).toBe(who.carry); expect(world.blocks.length).toBe(0);
+  wait(WALL.rise); expect(world.clear(p.eyePos(), v(0, 1.6, -25))).toBe(false); g.useTool(p); expect(said.at(-1)).toBe("empty"); wait(WALL.life + who.refill - WALL.rise - 0.5); expect(g.tool.n).toBe(who.carry - 1); wait(1); expect(g.tool.n).toBe(who.carry); expect(world.blocks.length).toBe(0);
   g.useTool(p); wait(0.1); g.go(p); g.still(); expect(world.blocks.length).toBe(0);
 });
 test("anybody who picked the dash still has Shift", () => {
