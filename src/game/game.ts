@@ -15,11 +15,12 @@ import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
 import { DIFFICULTY, earnsXp, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, type Flight, type Held, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
+import { Entrance, arrival } from "./entrance";
 import { Fx } from "./fx";
 import { characterOf } from "./characters";
 import { Gadgets } from "./gadgets";
 import { fly } from "./lob";
-import { dressActor, heldModel, loadGear, loadSoldier } from "./models";
+import { dressActor, heldModel, loadGear, loadSoldier, type Kit } from "./models";
 import { Mess } from "./mess";
 import { AFTER } from "./moments";
 import { Nav } from "./nav";
@@ -79,7 +80,7 @@ export class Game {
   readonly pipe: Pipeline; readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(60, 1, 0.06, 1500);
   readonly audio = new Audio(); readonly input: Input; readonly hud = new Hud(); readonly reel: Reel; readonly vm = new ViewModel();
   phase: Phase = "menu"; world: World | null = null; player!: Player; self!: Self; squad!: Cast; /** the live game you're in, if you are */ live: Live | null = null; /** the sandbox, the same way */ sandbox: Sandbox | null = null; private spots = new Map<string, Spot>(); score = new Score();
-  onPhase: (p: Phase, r?: Result) => void = () => {}; /** a match's tally is about to be thrown away */ onScore: (s: Score) => void = () => {}; /** thrown out of a live game */ onLost: (why: string) => void = () => {};
+  onPhase: (p: Phase, r?: Result) => void = () => {}; /** a match's tally is about to be thrown away */ onScore: (s: Score) => void = () => {}; /** a kill just earned XP */ onXp: () => void = () => {}; /** thrown out of a live game */ onLost: (why: string) => void = () => {};
   you = 0; them = 0; clock = 0; now = 0;
   private fx!: Fx; private mess!: Mess; private powder!: Powder; private bullets!: Bullets; private gadgets!: Gadgets; private nav!: Nav; private rigs: Rig[] = []; private shade: Shade | null = null; private shades!: Shades; private soldier: Awaited<ReturnType<typeof loadSoldier>> | null = null;
   private slot: 0 | 1 | 2 = 0; private ammo: [number, number, number] = [0, 0, 1]; /** what to go back to after a quick cut */ private back: 0 | 1 | null = null; /** what the knife key goes back to */ private lastGun: 0 | 1 = 0; private cuts = 0; private cookKey: "nade" | "smoke" = "nade"; private deaf = 0; private act: GunAct = { kind: "idle" }; private cool = 0; private pendingBolt = 0; /** the insides of a musket, for each slot that might hold one */ private locks = [0, 1, 2].map(() => new Flintlock());
@@ -92,6 +93,8 @@ export class Game {
     this.scene.add(this.vm.root);
     this.input.raw = settings.rawMouse; this.input.onLock = (l) => { if (!l && this.phase === "playing") { this.setPhase("paused"); this.live?.leaveField(); if (this.live) this.self.alive = false; } };
   }
+  /** Whether anybody you can shoot here counts toward your level. Real people always do. */
+  get levelling() { return !this.score.practice && (!!this.live || earnsXp(levelOf(this.settings))); }
   private setPhase(p: Phase, r?: Result) { if (p === "menu") this.reel.leave(); else if (p !== "playing" && !this.coda) this.reel.rest(p === "over" || !!this.live); this.phase = p; if (p !== "playing") { this.offer(false); /* a key you were holding is let go of by the pause, which isn't asking for a wall */ if (this.gadgets?.mark?.to === "wall") this.gadgets.mark = null; } this.hud.root.classList.toggle("on", p === "playing"); this.onPhase(p, r); }
   /** What you carry in this life. Everything about play reads this, and `loadout`, `base` and `primary` are for the menus, which show what's saved. */
   private outfit: Outfit;
@@ -106,7 +109,7 @@ export class Game {
   get rifle(): Rifle { return sighted(this.gun, this.cant > 0.5); }
   private get gun(): Rifle { return this.slot === 2 ? inHand(this.knife) : this.outfit.guns[this.slot].gun; }
   /** Puts the model of the current weapon in your hands, painted and with its parts on. Between matches that's whatever is saved. */
-  hold() { if (!this.kept && this.phase !== "playing" && this.phase !== "paused") this.outfit = outfit(this.settings); const o = this.outfit; this.vm.wear(characterOf(o.tool).cloth); this.reel.tape.wear(o.tool); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) { void this.vm.wield(this.knife); this.reel.tape.carry({ knife: this.knife.id }); } else { const c = o.guns[this.slot]; void this.vm.equip(c.gun, c.paint, c.parts); this.reel.tape.carry(c); } this.live?.hold(this.held); const shade = this.shade; if (shade) void heldModel(this.held).then((m) => shade.take(m)); }
+  hold() { if (!this.kept && this.phase !== "playing" && this.phase !== "paused") this.outfit = outfit(this.settings); const o = this.outfit; this.vm.wear(characterOf(o.tool).cloth); this.reel.tape.wear(o.tool); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) { void this.vm.wield(this.knife); this.reel.tape.carry({ knife: this.knife.id }); } else { const c = o.guns[this.slot]; void this.vm.equip(c.gun, c.paint, c.parts); this.reel.tape.carry(c); } this.live?.hold(this.held); this.live?.wear(o.tool); const shade = this.shade; if (shade) void heldModel(this.held).then((m) => shade.take(m)); }
   /** Brings up another slot, looking through whichever sight that gun was left on. */
   private bring(slot: 0 | 1 | 2) { this.slot = slot; this.ads = this.pendingBolt = this.recoil.string = 0; this.cant = this.sides[slot] && this.gun.side ? 1 : 0; this.hold(); if (this.kept) this.range!.clear(); }
   /** What's in your hands, as the others see it. */
@@ -115,22 +118,25 @@ export class Game {
   paint(r = this.base) { return this.settings.paints[r.id] ?? r.paint; }
 
   private cast: { rig: Rig; tool: Settings["tool"]; lit: "actor" | "studio"; armed: string; since: number; came: number } | null = null; private castYaw = 0; private meeting: Settings["tool"] = "none";
-  /** Has a character under the light on their own screen. */
-  meet(tool: Settings["tool"]) { this.meeting = tool; if (this.bench !== "who") { this.study("who"); this.castYaw = 0; } }
+  private grand: Entrance | null = null; /** set by people who asked their computer for less movement */ private calm = matchMedia("(prefers-reduced-motion: reduce)"); private get entrance() { if (!this.grand) { this.grand = new Entrance(this.fx); this.scene.add(this.grand.group); } return this.grand; }
+  /** Has a character under the light on their own screen. `again` has them turn up once more if they're already there. */
+  meet(tool: Settings["tool"], again = false) { this.meeting = tool; if (again && this.cast?.tool === tool && this.menuT - this.cast.came > 1.2) this.cast.came = this.menuT; if (this.bench !== "who") { this.study("who"); this.castYaw = 0; } }
   /** Puts a character in front of the lens with your gun: in the map's own light on the front page, under the lamp on their own. */
   private stand(tool: Settings["tool"], lit: "actor" | "studio") {
     if (!this.soldier) return; const home = lit === "actor"; if (this.cast && (this.cast.tool !== tool || this.cast.lit !== lit)) this.dismiss();
-    if (!this.cast) { const who = characterOf(tool), rig = new Rig(this.soldier); dressActor(rig.root, who.cloth, who.visor, lit, who.vest); this.scene.add(rig.root, rig.gun); this.cast = { rig, tool, lit, armed: "", since: -9, came: this.menuT }; if (!home) this.shades.group.visible = true; }
+    if (!this.cast) { const who = characterOf(tool), rig = new Rig(this.soldier); dressActor(rig.root, who.cloth, who.visor, lit, who.vest, tool); this.scene.add(rig.root, rig.gun); this.cast = { rig, tool, lit, armed: "", since: -9, came: this.menuT }; if (!home) this.shades.group.visible = this.fx.group.visible = true; }
     const c = this.cast, held = this.primed, key = JSON.stringify(held); if (c.armed !== key) { c.since = c.armed ? this.menuT : -9; c.armed = key; void heldModel(held, lit).then((m) => { if (c.armed === key) c.rig.take(m); }); }
     const { cam, menuT: t } = this, f = this.aimDir(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), side = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), pos = cam.position.clone();
     // on the front page the frame cuts them off at the thigh, so nobody sees there's no floor
     if (home) { const d = 1.95, half = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * d; pos.addScaledVector(f, d).addScaledVector(side, 0.27 * half * cam.aspect).addScaledVector(up, 0.54 * half); pos.y -= 1.7; } else pos.addScaledVector(f, 3.05).add(new THREE.Vector3(0, -1.08, 0));
     const raise = 1 - Math.exp(-6 * (t - c.since)), turn = home ? 0.16 + Math.sin(t * 0.23) * 0.05 : 0.35 + this.castYaw;
-    c.rig.pose({ pos, yaw: Math.atan2(-f.x, -f.z) + Math.PI + turn, pitch: (home ? -0.32 : -0.5) - 0.3 * (1 - raise) + Math.sin(t * 0.9) * 0.02, vel: new THREE.Vector3(), dt: Infinity, crouch: 0.05 + Math.sin(t * 1.5) * 0.012, aim: 0.55 * raise, recoil: 0, air: 0, flinch: 0 });
+    const s = home || this.calm.matches ? 9 : t - c.came, a = arrival(tool, s), mark = pos.clone(); pos.addScaledVector(side, a.across).y += a.up;
+    c.rig.pose({ pos, yaw: Math.atan2(-f.x, -f.z) + Math.PI + turn + a.turn, pitch: (home ? -0.32 : -0.5) - 0.3 * (1 - raise) + Math.sin(t * 0.9) * 0.02, vel: new THREE.Vector3(), dt: Infinity, aim: 0.55 * raise, recoil: 0, air: 0, flinch: 0, ...a.pose, crouch: 0.05 + Math.sin(t * 1.5) * 0.012 + (a.pose.crouch ?? 0), ...(a.pose.reach ? { rope: this.entrance.hook(mark) } : {}) });
+    if (home) return; if (tool !== "blink") { c.rig.setVisible(a.shown); this.entrance.show(tool, s, c.rig, mark, side, f.clone().setY(0).normalize().negate()); }
     // Skip turns up on their own screen the way they turn up anywhere
-    if (!home && tool === "blink") this.shades.show(c.rig, { s: FADE - 0.12 + t - c.came, from: pos.clone().setY(-500), to: pos, cut: null }, pos.y);
+    else this.shades.show(c.rig, { s: FADE - 0.12 + t - c.came, from: pos.clone().setY(-500), to: pos, cut: null }, pos.y);
   }
-  private dismiss() { if (!this.cast) return; this.shades.show(this.cast.rig, null); this.scene.remove(this.cast.rig.root, this.cast.rig.gun); this.cast = null; }
+  private dismiss() { if (!this.cast) return; this.shades.show(this.cast.rig, null); this.grand?.off(); this.scene.remove(this.cast.rig.root, this.cast.rig.gun); this.cast = null; }
   turnCast(by: number) { this.castYaw += by; }
 
   /** What the loadout screen is looking at, or null when it's closed. */
@@ -152,16 +158,18 @@ export class Game {
     if (this.world) { this.scene.remove(this.world.group); for (const r of this.rigs) this.scene.remove(r.root, r.gun); this.scene.remove(this.fx.group, this.mess.group, this.gadgets.group, this.shades.group); this.rigs = []; }
     /* your gun and the gear its parts come from are only fitted once the world is in, but they download now, beside it (their loaders cache the result) */ void this.vm.ready(this.base, this.paint()); void loadGear();
     const [w, s] = await Promise.all([loadWorld(mapById(id), this.scene, this.pipe, this.onStage), this.soldier ?? loadSoldier(), (this.vm.gun ? Promise.resolve() : this.vm.init()).then(() => this.vm.equip(this.base, this.paint(), this.loadout.parts))]);
-    this.world = w; this.audio.sees = (a, b) => w.collision.clear(a, b); this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
+    this.world = w; this.audio.sees = (a, b) => w.collision.clear(a, b); this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.grand?.group.removeFromParent(); this.grand = null; this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
     this.nav = new Nav(w.collision, w.def);
     this.shade ??= new Shade(s, characterOf("blink").visor); this.shades = new Shades(s, characterOf("blink").visor, w.collision); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool, this.shade); this.scene.add(this.gadgets.group, this.shades.group);
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
-    for (let i = 0; i < 16; i++) { const team = i < 9 ? 1 : 0, r = new Rig(s); dressActor(r.root, team ? w.def.uniform.enemy : w.def.uniform.friend, team ? 0xff1f52 : 0x2fd0ff); r.setVisible(false); this.scene.add(r.root, r.gun); this.rigs.push(r); }
+    for (let i = 0; i < 16; i++) { const r = new Rig(s); this.rigs.push(r); this.suit(r, "plain"); r.setVisible(false); this.scene.add(r.root, r.gun); }
     this.self = new Self(this.player, (h) => this.onHurt(h));
     await texturesReady(); after(); void this.stock();
   }
   /** Gets every gun ready to be carried by somebody else, so none of them stalls the match when it first turns up. */
   private async stock() { const all = await Promise.all(GUNS.map((r) => heldModel({ id: r.id, parts: {}, paint: r.paint }))), g = new THREE.Group(); g.add(...all.map((m) => m.root)); const shade = this.shade!, held = await heldModel(this.held); shade.take(held); for (const o of [g, shade.group, this.vm.root]) await this.pipe.renderer.compileAsync(o, this.cam, this.scene); }
+  /** Dresses one of the bodies on the field: in its side's colours, and in the shape of whoever it is. */
+  private suit(r: Rig, kit: Kit) { const foe = this.rigs.indexOf(r) < 9, u = this.world!.def.uniform; dressActor(r.root, foe ? u.enemy : u.friend, foe ? 0xff1f52 : 0x2fd0ff, "actor", undefined, kit); this.reel.tape.suit(r, kit); }
   /** Puts what a body carries into its hands, once the model is here. */
   private async arm(b: Bot) { const h = b.held, m = await heldModel(h); if (b.held === h && this.squad.bots.includes(b)) { b.rig.take(m); this.reel.tape.arm(b.rig, h); } }
   /** Anyone else's shot, as you see and hear it. */
@@ -219,7 +227,7 @@ export class Game {
   private stage(hooks: SquadHooks, rig: Stage["rig"], free: Stage["free"]): Stage {
     const v = (a: [number, number, number]) => new THREE.Vector3(...a);
     return {
-      world: this.world!.collision, hooks, rig, free,
+      world: this.world!.collision, hooks, rig, free, dress: (b, tool) => this.suit(b.rig, tool ?? "plain"),
       round: (b, m) => {
         const o = v(m.o), dir = v(m.d), rod = m.w === RAMROD.id, r = (rod ? GUNS.find((q) => q.flint) : weaponOf(m.w)) ?? PISTOL;
         if (!b.real) { this.bullets.fire({ origin: o, muzzle: o, dir, speed: m.speed, drop: m.drop ?? 0, power: b.gun.power, from: b, gun: b.gun, slack: 0, tags: noTags(), ...tracer(b), only: (a) => a === this.self }); this.report(b, dir, r, !!m.quiet); return; }
@@ -375,9 +383,12 @@ export class Game {
     if (!killed) { this.audio.hit("mark", hear, head ? 1.5 : 1); return; }
     this.gadgets.reward(); this.self.kills++; if (zone === "head") this.self.heads++;
     const saved = !!bot.target && !bot.target.human && this.now - bot.lastSeen < 1;
-    const info = { zone, distance: dist, tags, revenge: this.nemesis === v, saved, weapon }, r = this.score.kill(info, this.now, bot.real || earnsXp(levelOf(this.settings))); this.reel.kill({ ...info, tags: { ...tags }, chain: this.score.chained, run: this.score.run }); this.reel.tape.note("kill", weapon, v.name, zone === "head", this.rigs.indexOf(bot.rig), p, from.pos.clone().setY(from.pos.y + 1.5), this.score.chained); if (this.nemesis === v) this.nemesis = null;
+    const info = { zone, distance: dist, tags, revenge: this.nemesis === v, saved, weapon }, had = this.score.xp, r = this.score.kill(info, this.now, bot.real || earnsXp(levelOf(this.settings))); this.reel.kill({ ...info, tags: { ...tags }, chain: this.score.chained, run: this.score.run }); this.reel.tape.note("kill", weapon, v.name, zone === "head", this.rigs.indexOf(bot.rig), p, from.pos.clone().setY(from.pos.y + 1.5), this.score.chained); if (this.nemesis === v) this.nemesis = null;
     this.audio.dip(hear, head ? 0.35 : 0.45); this.audio.hit(head ? "ding" : "kill", hear); if (head && !this.live) this.slow = 0.055;
-    this.hud.awards(this.sandbox ? r.awards.map((a) => ({ ...a, points: 0 })) : r.awards); if (r.multi) this.hud.multikill(r.multi.level, r.multi.name); if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`); else if (r.multi && this.score.run > Math.max(4, r.multi.level)) this.hud.runText(`${this.score.run} in a row`);
+    const earned = this.score.practice ? 0 : this.score.xp - had;
+    // the chain's bonus has no line of its own among the awards, and the XP shown has to add up to what the bar gains
+    const bonus = earned - r.awards.reduce((n, a) => n + a.points, 0);
+    if (earned) { this.hud.awards(bonus > 0 ? [...r.awards, { text: "Chain bonus", points: bonus }] : r.awards, " XP"); this.onXp(); } else this.hud.awards(this.sandbox ? r.awards.map((a) => ({ ...a, points: 0 })) : r.awards); if (r.multi) this.hud.multikill(r.multi.level, r.multi.name); if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`); else if (r.multi && this.score.run > Math.max(4, r.multi.level)) this.hud.runText(`${this.score.run} in a row`);
     this.point(0, this.self, v, weapon, zone === "head");
   }
 

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { screen } from "../engine/pipeline";
 import type { Loadout, Rifle } from "../game/config";
+import { progress } from "../game/level";
 import type { Award } from "../game/score";
 import { rack } from "./lobby";
 import { holds } from "./holds";
@@ -23,16 +24,25 @@ const stone = (power: number) => `${Math.ceil(power * 10 - 0.01)} cm`;
 export class Hud {
   readonly root = el("hud");
   private feed = el("feed"); private pops = el("pops"); private multi = el("multi"); private runEl = el("run"); private cross = el("cross", "<i></i><i></i><i></i><i></i><b></b>"); private hit = el("hit", "<i></i><i></i><i></i><i></i>");
-  private tape = el("tape"); private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private speedo = el("speedo"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE);
+  private tape = el("tape"); private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private speedo = el("speedo"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE); private lvl = el("lvl off", "<b></b><u><i></i></u><b></b>"); private atLevel = 0;
   private pool: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
-  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.speedo, this.hint, this.dead, this.picker, this.board); this.picker.inert = true; }
+  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.hp, this.lvl, this.speedo, this.hint, this.dead, this.picker, this.board); this.picker.inert = true; }
   private set(k: string, e: Element, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
   private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
   reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
 
   hitmark(head: boolean, kill: boolean) { this.hit.className = `hit ${head ? "head" : ""} ${kill ? "kill" : ""}`; this.replay(this.hit, "go"); }
-  awards(a: Award[]) {
-    a.forEach((x, i) => { const p = el(`pop ${x.big ? "big" : ""}`, `<span>${esc(x.text)}</span>${x.points ? `<em>+${x.points}</em>` : ""}`); p.style.animationDelay = `${i * 55}ms`; this.pops.append(p); setTimeout(() => p.remove(), 1900 + i * 55); });
+  /** The level bar along the bottom, filled from your total XP. Null puts it away. */
+  level(xp: number | null) {
+    this.lvl.classList.toggle("off", xp === null); if (xp === null) return;
+    const at = progress(xp), [from, bar, to] = this.lvl.children as unknown as [HTMLElement, HTMLElement, HTMLElement];
+    // a new level starts from empty, rather than running the bar backwards
+    this.lvl.classList.toggle("snap", at.level !== this.atLevel); this.atLevel = at.level;
+    from.textContent = String(at.level); to.textContent = String(at.level + 1); (bar.firstChild as HTMLElement).style.scale = `${at.frac} 1`;
+  }
+  /** `unit` follows each number, to say the points also count toward your level. */
+  awards(a: Award[], unit = "") {
+    a.forEach((x, i) => { const p = el(`pop ${x.big ? "big" : ""} ${i ? "" : "first"}`, `${x.points ? `<em>[+${x.points}${unit}]</em>` : ""}<span>${esc(x.text)}</span>`); p.style.animationDelay = `${i * 55}ms`; this.pops.append(p); setTimeout(() => p.remove(), 1900 + i * 55); });
     while (this.pops.children.length > 7) this.pops.firstChild!.remove();
   }
   /** From four on the name stops saying how many, so the count goes with it. */

@@ -16,12 +16,13 @@ if (!MAPS.some((m) => m.id === settings.map)) settings.map = MAPS[0]!.id;
 const game = new Game(document.querySelector("#view")!, settings);
 game.audio.setVolume(settings.volume, settings.music);
 const career = new Career(), account = new Account(career, settings, (p) => { Object.assign(settings, p); saveSettings(settings); game.input.setKeys(keysFrom(settings.keys)); if (game.world) game.hold(); }), menu = new Menu(game, settings, account);
-game.xp = () => account.totals.xp; const up = levelUp(game.xp, () => account.user?.name ?? null), told = account.onChange; account.onChange = () => { up.watch.rebase(); told(); };
-career.onBank = () => { up.watch.bank(); game.live?.level(levelFor(game.xp())); void account.sync(); }; onSettings.add(() => account.changed()); const signedIn = account.refresh();
+game.xp = () => account.totals.xp + career.pending(game.score); const up = levelUp(game.xp, () => game.score.xp, () => account.user?.name ?? null), told = account.onChange; account.onChange = () => { up.watch.rebase(); told(); showLevel(); };
+const showLevel = () => game.hud.level(game.levelling ? game.xp() : null), moved = () => { up.watch.bank(); game.live?.level(levelFor(game.xp())); showLevel(); };
+career.onBank = () => { moved(); void account.sync(); }; game.onXp = moved; onSettings.add(() => account.changed()); const signedIn = account.refresh();
 ui.append(game.hud.root, menu.root, up.root);
 const stats = new Stats(settings, () => game.score);
 game.onScore = (s) => career.bank(s);
-game.onPhase = (p, r) => { if (p !== "playing") career.bank(game.score, r?.won); menu.show(p, r); stats.phase(p); };
+game.onPhase = (p, r) => { if (p !== "playing") career.bank(game.score, r?.won); menu.show(p, r); stats.phase(p); if (p === "playing") showLevel(); };
 // most people leave by closing the tab
 addEventListener("pagehide", () => { career.bank(game.score); stats.end(true); account.flush(); });
 
