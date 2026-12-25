@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { LAYER, lit, shared, GI_GLSL } from "../engine/lighting";
 import type { Collision } from "../engine/world";
-import type { Impact } from "../world/surfaces";
+import { surfaceOf, type Impact } from "../world/surfaces";
 import type { Thrown } from "./bullets";
 
 const N = 1400, TRAILS = 90, HOLES = 160, BITS = 220, RODS = 6, /** seconds a ramrod stays where it landed */ STUCK = 9;
@@ -123,6 +123,12 @@ export class Fx {
     for (let i = 0; i < 9 * k; i++) this.emit({ pos: p, vel: this.rv(2).addScaledVector(d, 6 + Math.random() * 12), color: 0xffa040, life: 0.1 + Math.random() * 0.12, size: 0.01, glow: 9, stretch: 0.02, drag: 4 });
     for (let i = 0; i < 6 * k; i++) this.emit({ pos: p, vel: this.rv(0.6).addScaledVector(d, 1 + Math.random() * 4), color: 0xcfc6ba, life: 0.7 + Math.random() * 0.7, size: 0.1, grow: 0.9, alpha: 0.2, drag: 4, grav: -0.4 });
     this.flash.position.copy(p).addScaledVector(d, 0.15); this.flash.intensity = Math.max(this.flash.intensity, 26 * k);
+  }
+  /** Blast from a big round rolling dust out along the ground under it, more the lower the gun is. Whatever has none to give stays clean. */
+  billow(p: THREE.Vector3, d: THREE.Vector3, reach: number) {
+    const floor = this.world.cast(p, new THREE.Vector3(0, -1, 0), reach); if (!floor) return; const kind = surfaceOf(floor.surface).impact; if (kind === "metal" || kind === "cloth" || kind === "ice") return;
+    const k = 1 - floor.distance / reach, flat = new THREE.Vector3(d.x, 0, d.z).normalize(), at = floor.point.clone().addScaledVector(flat, 0.9), n = Math.round(26 + 30 * k);
+    for (let i = 0; i < n; i++) { const a = (i / n) * 6.28 + Math.random() * 0.3, out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), far = 1 + Math.random() * 5; this.emit({ pos: at.clone().addScaledVector(out, 0.3).add(new THREE.Vector3(0, 0.08, 0)), vel: out.multiplyScalar(far).addScaledVector(flat, 1.6).add(new THREE.Vector3(0, 0.2 + Math.random() * 0.5, 0)), color: DUST[kind][i % 2]!, life: 0.8 + Math.random() * 0.8, size: 0.2, grow: 0.75, alpha: 0.3 + 0.28 * k, drag: 3, grav: -0.05 }); }
   }
   /** Priming going off in the pan: sparks off the flint, a lick of flame and a little white smoke going straight up. */
   pan(p: THREE.Vector3) {

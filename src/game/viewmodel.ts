@@ -148,13 +148,13 @@ export class ViewModel {
     const e = ease(ads), free = 1 - e, pistol = !!r.handgun, over = g.side ? ease(cant) : 0, eye = g.at.sight.clone().lerp(g.side ?? g.at.sight, over).applyAxisAngle(v(0, 0, 1), LEAN * over);
     const target = (pistol ? v(0.12, -0.15, -0.4) : v(0.15, -0.205, -0.4)).lerp(v(-eye.x, -eye.y, -eye.z - (pistol ? 0.3 : 0.075)), e), rot = v(0.035 * (1 - ads), 0.06 * (1 - ads), LEAN * over * THREE.MathUtils.lerp(0.2, 1, e));
     target.add(v(0.004, -0.014, 0.012).multiplyScalar(Math.sin(over * Math.PI) * ads)).add(v(0.05, -0.05, 0.05).multiplyScalar(lift)); rot.add(v(-0.12, 0.1, -0.35).multiplyScalar(lift));
-    this.carry(p, ads, pistol, target, rot);
+    const heft = r.heft ?? 0, slack = dt / (1 + 0.45 * heft); this.carry(p, ads, pistol, target, rot, heft);
     // what the job in hand adds. Aiming, the gun hardly moves for it
     const t = "t" in act ? act.t : 0, s = this.script, calm = act.kind === "bolt" ? 1 - ads * 0.72 : 1, still = act.kind === "draw" && fresh; if (still) { this.body.reset(); this.works2.reset(); this.hand.R.reset(); this.hand.L.reset(); }
     const off = this.body.step(dt, s ? s.gun(t).map((n) => n * calm) : NONE, fresh && !still); target.add(v(off[0], off[1], off[2])); rot.add(v(off[3], off[4], off[5]));
     if (s) for (const [k, push, twist] of s.beats) if (from < k && t >= k && (from >= 0 || k > 0.02)) { this.nudge.push(push[0] * calm, push[1] * calm, push[2] * calm); this.tilt.push(twist[0] * calm, twist[1] * calm, twist[2] * calm); }
     if (g.flint) this.brace(dt, g, act, e, this.run.v * free, target, rot);
-    const lag = this.lag.step(dt, THREE.MathUtils.clamp(-look.y * 0.0022, -0.07, 0.07) * (1 - ads * 0.8), THREE.MathUtils.clamp(-look.x * 0.0022, -0.09, 0.09) * (1 - ads * 0.8)), kp = this.pos.step(dt), kr = this.rot.step(dt), np = this.nudge.step(dt), nr = this.tilt.step(dt);
+    const lag = this.lag.step(slack, THREE.MathUtils.clamp(-look.y * 0.0022, -0.07, 0.07) * (1 - ads * 0.8), THREE.MathUtils.clamp(-look.x * 0.0022, -0.09, 0.09) * (1 - ads * 0.8)), kp = this.pos.step(slack), kr = this.rot.step(slack), np = this.nudge.step(slack), nr = this.tilt.step(slack);
     this.holder.position.copy(target).add(kp).add(np).add(v(lag.y * 0.28, -lag.x * 0.2, 0)); this.holder.rotation.set(rot.x + (kr.x + nr.x) * 0.1 + lag.x, rot.y + (kr.y + nr.y) * 0.1 + lag.y, rot.z + (kr.z + nr.z) * 0.1 - lag.y * 0.7, "YXZ");
 
     // moving parts first, then the hands that hold them
@@ -183,8 +183,8 @@ export class ViewModel {
     if (!hidden && this.was.move !== at) { if (at === "slide") { this.nudge.push(-0.25 * loose, -0.55 * loose, 0.4 * loose); this.tilt.push(-4 * loose, 0, 8 * loose); } else if (at === "air" && p.vel.y > 2) { this.nudge.push(0, -0.75 * hop, 0.15 * hop); this.tilt.push(-6 * hop, 0, 1.5 * hop); } else if (at === "wall") this.tilt.push(3 * loose, 0, -6 * loose * Math.sign(cam.rotation.z)); }
   }
   /** Where your legs put the gun. A stride is two steps: the gun swings across once and drops twice, just after each foot lands, and its lean follows the swing a little late, as anything with weight does. */
-  private carry(p: Player, ads: number, pistol: boolean, at: THREE.Vector3, rot: THREE.Vector3) {
-    const free = 1 - ease(ads), s = this.run.v * free, w = this.stride.v * (1 - ads * 0.86), g = p.gait, a = g * 0.5, T = shared.uTime.value, sin = Math.sin, cos = Math.cos;
+  private carry(p: Player, ads: number, pistol: boolean, at: THREE.Vector3, rot: THREE.Vector3, /** a heavy gun swings wider, unless you're aiming it */ heft: number) {
+    const free = 1 - ease(ads), s = this.run.v * free, big = 1 + 0.6 * heft * free, w = this.stride.v * (1 - ads * 0.86) * big, g = p.gait, a = g * 0.5, T = shared.uTime.value, sin = Math.sin, cos = Math.cos;
     // a sine with a little of its octave falls quicker than it rises and has no corner anywhere
     const down = (lag: number) => sin(g - lag) + 0.14 * sin(2 * (g - lag) - 0.7), W = w * (1 - 0.35 * s), S = w * s;
     at.x += cos(a) * 0.0085 * W + cos(a) * 0.024 * S; at.y += down(0.35) * 0.0048 * W + down(0.35) * 0.0108 * S - 0.004 * W; at.z += sin(g - 0.9) * 0.0022 * W + sin(g - 1.1) * 0.009 * S;
@@ -194,7 +194,7 @@ export class ViewModel {
     at.add(v(-0.045 * low, -0.004 * low, 0.028 * low)); rot.add(v(0.05 * low, 0.05 * low, 0.44 * low)); at.add(v(0.012 * fly, -0.02 * fly, -0.03 * fly)); rot.add(v(0.09 * fly, 0.05 * fly, -0.16 * fly)); at.add(v(-0.03 * wall, 0.012 * Math.abs(wall), 0.03 * Math.abs(wall))); rot.add(v(0.13 * Math.abs(wall), 0, -0.2 * wall)); at.add(v(0.03 * climb, -0.07 * climb, 0.05 * climb)); rot.add(v(-0.22 * climb, 0.25 * climb, 0.3 * climb));
     at.y += p.dip * 0.05 - y * 0.0026; rot.x += (y * 0.0055 + p.dip * 0.12) * free;
     // breathing, which never quite repeats
-    at.y += (sin(T * 1.5) * 0.0019 + sin(T * 0.67 + 1) * 0.0009) * free; at.x += sin(T * 0.83) * 0.0011 * free; rot.x += sin(T * 1.5 - 0.7) * 0.0034 * free; rot.z += sin(T * 0.71) * 0.0042 * free; rot.y += sin(T * 0.53 + 2) * 0.003 * free;
+    const air = free * big; at.y += (sin(T * 1.5) * 0.0019 + sin(T * 0.67 + 1) * 0.0009) * air; at.x += sin(T * 0.83) * 0.0011 * air; rot.x += sin(T * 1.5 - 0.7) * 0.0034 * air; rot.z += sin(T * 0.71) * 0.0042 * air; rot.y += sin(T * 0.53 + 2) * 0.003 * air;
   }
   /** A hold as it is this instant, on whatever part it's on. */
   private find(name: Stop["hold"], out: Hold, right = false): Hold {

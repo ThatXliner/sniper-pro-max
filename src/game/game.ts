@@ -28,7 +28,7 @@ import { Nav } from "./nav";
 import { FADE, LANDING, headed, hushed, inked, veil } from "./passage";
 import { Powder } from "./powder";
 import { built, compare, outfit, picked, takeFirst, type Outfit } from "./outfit";
-import { Recoil, STILL } from "./recoil";
+import { lift, Recoil, STILL } from "./recoil";
 import { Reel } from "./reel";
 import { ACTS, FLAG, MOVES } from "./tape";
 import { FAR, ShootingRange } from "./range";
@@ -175,7 +175,7 @@ export class Game {
   private async arm(b: Bot) { const h = b.held, m = await heldModel(h); if (b.held === h && this.squad.bots.includes(b)) { b.rig.take(m); this.reel.tape.arm(b.rig, h); } }
   /** Anyone else's shot, as you see and hear it. */
   private report(b: Bot, dir: THREE.Vector3, r: Rifle, quiet: boolean) {
-    const d = b.pos.distanceTo(this.player.pos), fast = rapid(r); if (r.throws) this.whoosh(r.throws.what, b, b.rig.muzzle, dir); else if (!r.bead) this.fx.muzzle(b.rig.muzzle, dir, quiet ? 0.15 : fast ? 0.5 : 0.9); if (r.flint) this.powder.puff(b.rig.muzzle, dir);
+    const d = b.pos.distanceTo(this.player.pos), fast = rapid(r); if (r.throws) this.whoosh(r.throws.what, b, b.rig.muzzle, dir); else if (!r.bead) this.fx.muzzle(b.rig.muzzle, dir, quiet ? 0.15 : fast ? 0.5 : 0.9); if (r.flint) this.powder.puff(b.rig.muzzle, dir); if (r.blow && !quiet && d < 60) this.fx.billow(b.rig.muzzle, dir, r.blow.dust);
     // bots fire far more than people do, so they sit further back in the mix
     this.audio.play(r.bead || r.throws ? r.sound.shot : quiet ? "shot_quiet" : d > 60 ? "far" : r.sound.shot, { at: b.rig.muzzle, gain: (quiet ? 0.7 : 1.5) * (b.real ? 1 : fast ? 0.4 : 0.6), rate: r.sound.pitch, muffle: Math.min(0.5, d / 130), vary: 0.03, ...(fast ? { over: `gun${b.id}` } : {}) }); if (b.team === 1 && !quiet) this.marks.set(b, this.now);
   }
@@ -332,9 +332,11 @@ export class Game {
 
   /** What to press for an action, as printed on the key. */
   key(a: Action) { return keyName(keysFrom(this.settings.keys)[a][0]); }
+  /** How much the gun in your hands weighs you down, or 0 with it put away. */
+  private get heft() { return this.slot === 2 ? 0 : (this.rifle.heft ?? 0); }
   private onMove(e: string, p: number) {
     const a = this.audio;
-    if (e === "land") this.reel.land(); if (e === "step") { a.play("step", { gain: 0.4 + 0.5 * p, vary: 0.08 }); if (p > 0.8) a.play("rustle", { gain: 0.8, vary: 0.12 }); } else if (e === "land") { a.play("land", { gain: 0.35 + p }); this.vm.jolt(-0.5 - p); this.shake += p * 0.3; if (p > 0.4) this.fx.puff(this.player.pos, 0xd9c4a5, 8, 1.6, 0.2); }
+    if (e === "land") this.reel.land(); if (e === "step") { const heft = this.heft; a.play("step", { gain: (0.4 + 0.5 * p) * (1 + 0.4 * heft), vary: 0.08 }); if (p > 0.8 || heft) a.play("rustle", { gain: 0.8 + 0.5 * heft, vary: 0.12 }); } else if (e === "land") { a.play("land", { gain: 0.35 + p }); this.vm.jolt(-0.5 - p); this.shake += p * 0.3; if (p > 0.4) this.fx.puff(this.player.pos, 0xd9c4a5, 8, 1.6, 0.2); }
     else if (e === "slide") { a.play("slide", { gain: 1.1 * p + 0.3 }); this.fx.puff(this.player.pos, 0xd9c4a5, 10, 1.8, 0.3); } else if (e === "tuck") { a.play("dive", { rate: 1.12 }); this.fovKick = Math.max(this.fovKick, 5); } else if (e === "double") a.play("dive", { rate: 1.25 }); else if (e === "wall") a.play("land", { gain: 0.5 }); else if (e === "walljump") this.reel.hop(p > 0); else if (e === "blink" || e === "hook" || e === "unhook") { /* gadget sounds cover these */ } else a.play(e);
   }
   private onGadget(e: string, at: THREE.Vector3) {
@@ -460,7 +462,7 @@ export class Game {
     const tags: ShotTags = { ...noTags(), scoped: scoped || r.scope === "none" || !!fast, sinceScoped: r.scope === "none" || fast ? 9 : this.now - this.fullAt, airborne: p.airborne, sliding: p.move.at === "slide" };
     const tube = scoped && picture(r), mz = tube ? o.clone().addScaledVector(d, 0.9).add(new THREE.Vector3(0, -0.09, 0)) : this.vm.muzzle.clone();
     if (!this.kept) { this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, drop: r.drop, power: r.power, from: this.self, gun: r, /* a near miss counts for a shot you lined up, not for a spray that climbed past an ear or a stray pellet */ slack: r.throws ? r.throws.girth : fast || r.pellets || r.bead ? 0 : forgiven(this.settings.mode, levelOf(this.settings)), tags, color: 0xffffff, light: !!fast || !!r.pellets, ...(r.throws ? { thrown: this.toss(this.self, r) } : r.tracker ? { trace: this.tracker.follow(mz, d) } : {}) }); this.reel.tape.note("shot", mz, d, r.velocity, r.drop, !r.pellets && !r.throws && !r.bead); this.live?.shot(o, d, r); /* a firework isn't meant to hit anybody, so it can't miss */ if (r.throws?.what !== "firework") this.score.shot(r.name); if (this.score.shots < 2) this.hud.tip([]); /* the tips cover the fight */ }
-    const kick = r.kick * (this.braced(r) ? 0.35 : 1), move = this.recoil.shot(r, kick, scoped); if (!this.endless(r)) this.ammo[this.slot]--;
+    const kick = r.kick * (this.braced(r) ? 0.35 : 1), /* how much a big round throws you about is up to the shake setting */ much = Math.min(1, this.settings.shake), up = lift(r, much), move = this.recoil.shot(r, kick, scoped, much); if (!this.endless(r)) this.ammo[this.slot]--;
     // carry the part of a frame that was left over, or the rate would depend on the frame rate
     this.cool = r.cycle + (fast ? THREE.MathUtils.clamp(this.cool, -0.017, 0) : 0);
     if (fast) {
@@ -468,8 +470,9 @@ export class Game {
       // some of the climb comes back by itself; the rest is yours to pull down
       const deg = Math.PI / 180; p.pitch = Math.min(1.54, p.pitch + move.up * deg); p.yaw -= move.right * deg;
       this.vm.kick(kick * 0.6, this.ads); this.shake += 0.16 * kick; this.fovKick = Math.max(this.fovKick, kick); screen.flash = Math.max(screen.flash, r.suppressed ? 0.02 : 0.08);
-    } else { this.vm.kick(kick * (r.handgun ? 0.55 : 1), this.ads); this.shake += 0.32 * kick; this.fovKick = 1.9 * kick; screen.flash = r.bead || r.throws ? 0 : r.suppressed ? 0.08 : 0.5; }
+    } else { this.vm.kick(kick * (r.handgun ? 0.55 : 1), this.ads); this.shake += 0.32 * kick * up; this.fovKick = 1.9 * kick * up; screen.flash = r.bead || r.throws ? 0 : r.suppressed ? 0.08 : 0.5; }
     if (r.throws) this.whoosh(r.throws.what, this.self, mz, d); else if (!r.bead) this.fx.muzzle(mz, d, (tube ? 0.16 : r.handgun ? 0.44 + r.kick * 0.4 : fast ? 0.45 : 0.75 + r.kick * 0.35) * (r.suppressed ? 0.18 : 1)); if (r.suppressed && !r.bead && !r.throws) this.audio.play("shot_quiet", { rate: r.sound.pitch * (1.12 - r.sound.low * 0.12), vary: 0.03, ...(fast ? { over: "you" } : {}) }); else this.audio.play(r.sound.shot, { rate: r.sound.pitch, vary: 0.018, ...(fast ? { over: "you" } : {}) });
+    if (r.blow && !r.suppressed) this.fx.billow(mz, d, r.blow.dust);
     if (manual(r)) { if (this.ammo[this.slot]! > 0) this.pendingBolt = 0.1; } else if (r.action !== "single") { this.act = { kind: "bolt", t: 0 }; if (!r.throws) this.eject(); }
     if (r.flint) this.smoulder(mz, d);
     if (!this.kept) this.squad.heard(this.self, o, d, !!r.suppressed, r.cycle);
@@ -542,7 +545,7 @@ export class Game {
       else if (a.kind === "reload" && r.turnbolt) { if (at(THROWN)) this.audio.play("bolt_open", { vary: 0.02 }); if (at(THROWN + 0.04)) this.eject(); if (at(SEAT)) { this.audio.play("round_in"); this.ammo[this.slot] = r.mag; } if (at(SHUT)) this.audio.play("bolt_close", { vary: 0.02 }); }
       else if (a.kind === "reload" && r.action === "single") { if (at(0.1)) this.audio.play("lever_open"); if (at(OUT + 0.04)) this.eject(); if (at(SEAT)) { this.audio.play("round_in"); this.ammo[this.slot] = r.mag; } if (at(0.62)) this.audio.play("lever_close"); }
       else if (a.kind === "reload" && r.action !== "lever" && at(SEAT)) this.ammo[this.slot] = r.mag;
-      if (a.kind === "reload" && r.action !== "pump" && r.action !== "lever" && r.action !== "single" && !r.flint && !r.throws) { const strip = this.vm.clip; if (!strip && at(OUT)) this.audio.play("mag_out"); if (at(SEAT)) this.audio.play(strip ? "round_in" : "mag_in"); /* an M16 is only slapped shut */ if (r.id !== "m16" && at(strip ? STRIP : r.action === "bolt" ? 0.7 : 0.72)) this.audio.play("bolt_open", { gain: 0.8 }); if (at(READY)) this.audio.play("bolt_close", { gain: 0.9 }); }
+      if (a.kind === "reload" && r.action !== "pump" && r.action !== "lever" && r.action !== "single" && !r.flint && !r.throws) { const strip = this.vm.clip, own = r.sound.works, bolt = own ?? "bolt", mag = own ?? "mag"; if (!strip && at(OUT)) this.audio.play(`${mag}_out`); if (at(SEAT)) this.audio.play(strip ? "round_in" : `${mag}_in`); /* an M16 is only slapped shut */ if (r.id !== "m16" && at(strip ? STRIP : r.action === "bolt" ? 0.7 : 0.72)) this.audio.play(`${bolt}_open`, { gain: 0.8 }); if (at(READY)) this.audio.play(`${bolt}_close`, { gain: 0.9 }); }
       if (a.kind === "swing" && at(0.3) && live) this.cut(); if (a.kind === "lunge" && at(0.32) && live) this.cut(r.flint!.bayonet);
       if (a.t >= 1) {
         this.act = { kind: "idle" };
@@ -710,7 +713,7 @@ export class Game {
       this.shake = Math.min(1.4, this.shake * Math.exp(-7.5 * dt)); 
     }
     const sway = r.scope === "none" ? 0 : (this.braced(r) ? 0.06 : picture(r) ? 1 : 0.4) * e * (1 - 0.92 * this.holdBreath) * (0.35 + Math.min(1, p.speed / 6) * 0.5) * 0.0021, sk = this.shake * this.shake * 0.02 * s.shake * (1 - e * 0.55), deg = Math.PI / 180;
-    const bobY = Math.sin(p.gait) * 0.02 * p.bobAmp * (1 - e * 0.85), pitch = p.pitch + this.recoil.up * deg + (Math.sin(t * 1.13) + Math.sin(t * 2.31) * 0.4) * sway + (Math.random() - 0.5) * sk, yaw = p.yaw - this.recoil.right * deg + (Math.cos(t * 0.83) + Math.sin(t * 1.71) * 0.4) * sway + (Math.random() - 0.5) * sk;
+    const bobY = Math.sin(p.gait) * 0.02 * (1 + 0.5 * this.heft) * p.bobAmp * (1 - e * 0.85), pitch = p.pitch + this.recoil.up * deg + (Math.sin(t * 1.13) + Math.sin(t * 2.31) * 0.4) * sway + (Math.random() - 0.5) * sk, yaw = p.yaw - this.recoil.right * deg + (Math.cos(t * 0.83) + Math.sin(t * 1.71) * 0.4) * sway + (Math.random() - 0.5) * sk;
     this.cam.position.copy(p.eyePos()); this.cam.position.y += bobY + p.dip * 0.22 - this.fallRoll * 1.1; this.cam.rotation.set(pitch, yaw, p.roll * (1 - e * 0.6) + this.fallRoll, "YXZ"); this.cam.updateProjectionMatrix();
     if (this.drop > 0) { const d = this.drop * this.drop * (3 - 2 * this.drop); this.cam.position.addScaledVector(new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw)), d * 9).setY(this.cam.position.y + d * 24); this.cam.rotation.x -= d * 1.05; }
     this.cam.updateMatrixWorld();

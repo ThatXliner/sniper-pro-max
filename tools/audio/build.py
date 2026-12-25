@@ -56,7 +56,7 @@ shot("shot_heavy", g("Tikka/W_24P.wav", .745), g("Tikka/W_29P.wav", .565), .88, 
 shot("shot_light", g("Savage 10 .300 Blackout/T_17P.wav", .855), g("Savage 10 .300 Blackout/T_27P.wav", .945), 1.08, .45, thump=(170, 62), tail=.32, lufs=-9.5, dr=1.6)
 shot("shot_wood", g("Mosin Nagant/M_26P.wav", 1.135), g("Mosin Nagant/M_21P.wav", 1.025), .96, .85, tail=.6, lufs=-7)
 shot("shot_semi", g("AR-15/D_24P.wav", .545), g("AR-15/D_32P.wav", .695), .97, .6, thump=(150, 55), tail=.4, lufs=-8)
-shot("shot_fifty", g("1917/B_16P.wav", .595), g("Arisaka/E_18P.wav", .355), .66, 1.5, thump=(105, 31), tail=.85, lufs=-5.5, dr=3)
+noise(.02, 1800, 14000)  # the .50 used to be mixed here. This keeps the noise in every cue after it the same
 shot("shot_pistol", g("Walther PPQ/X_31P.wav", 1.075), g("Walther PPQ/X_39P.wav", 1.405), 1.02, .4, thump=(180, 70), tail=.28, lufs=-10, dr=1.5)
 for i, (p, a) in enumerate((("SKS/U_19P.wav", 2.605), ("Marlin 336/I_17P.wav", .595), ("Mosin Nagant/M_26P.wav", 6.095))): out(f"far{i + 1}", wet(flt(pk(g(p, a, .9)), 80, 1100), FAR, .9, .35), -20, 64)
 
@@ -310,4 +310,17 @@ out("wall_rise", mix(1.45, (pk(S(cracked, 3.95, 1.35)), 0, .9), (env(flt(pk(S(cr
 for i, x in enumerate((stone, S(puddle, .04, .5), chunk)): out(f"hit_ice{i + 1}", pk(flt(x, 90)), -19, 80, o=.08)
 out("wall_break", mix(1.5, (pk(broke), 0, .9), (pk(S(icicles, 2.28, 1.1)), .03, .6), (pk(S(icicles, 5.0, .9)), .35, .35)), -12, o=.4)
 out("wall_melt", mix(1.3, (pk(S(icicles, 7.42, 1.3)), 0, .8), (flt(pk(S(creak, 9.3, 1.2)), 200), .05, .3)), -21, 96, o=.5)
+# the .50, all of it recordings at the speed they were made: a Barrett from twenty feet away, an M82A1 on a wooden deck for its body, a thud for the shove and an explosion a long way off rolling under it
+FIFTY = lambda n, user: freesound(n, n // 1000, user, "fifty")
+field, deck, deck2, handle, box = (FIFTY(*q) for q in ((169170, 1050391), (855597, 71257), (855596, 71257), (855598, 71257), (855601, 71257)))
+bark = head(pk(flt(S(field, 25.2, 1.9), 45))); crack = flt(bark, 1500) * decay(len(bark), .035); warm = lambda x: flt(flt(x, None, 900, 1), None, 5000, 1)
+bark, body, body2 = env(warm(bark), (0, 1), (.2, .9), (.235, .4), (.34, .35), (.4, .7), (1.2, .6), (1.88, 0)), env(warm(pk(flt(deck[:int(2.1 * SR)], 50))), (0, 1), (.07, 1), (.3, .45), (1.2, .3), (2.1, 0)), env(warm(pk(flt(deck2[:int(2.4 * SR)], 50, 2500))), (0, 1), (.3, .6), (1.4, .3), (2.4, 0))
+shove, roll = head(pk(S(thud, .5, .5))), env(pk(flt(S(drum, 0, 2.2), 28, 160)), (0, .5), (.03, 1), (.35, .85), (.9, .3), (2.2, 0))
+out("shot_fifty", drive(mix(2.5, (pk(bark), 0, .5), (pk(crack), 0, .4), (pk(body), .002, .45), (pk(body2), .012, .2), (shove, 0, 1), (roll, .008, 1.5)), 1.5), -3.6, 128, o=.6)
+# its reload: the M82A1's own charging handle, a box magazine going in, and a clunk with some iron behind it
+clunk, iron = head(pk(S(thud, 2.0, .3))), pk(flt(S(load(glob.glob(f"{SRC}musket/391794_*.mp3")[0]), 9.56, .2), 150))
+out("fifty_open", wet(mix(.5, (pk(flt(S(handle, .06, .36), 120)), 0, 1), (clunk, .1, .3)), room, .1), -15)
+out("fifty_close", wet(mix(.6, (pk(flt(S(handle, .43, .5), 120)), 0, 1), (iron, .045, .5), (clunk, .05, .6)), room, .12), -13)
+out("fifty_out", wet(mix(.5, (pk(S(gr, .11, .25)), 0, .7), (pk(flt(S(box, .08, .3), 200)), .03, .5), (clunk, .065, .5)), room, .1), -17.5)
+out("fifty_in", wet(mix(.6, (pk(flt(S(box, .33, .12), 200)), 0, .4), (pk(S(gr, 1.26, .3)), .09, .7), (iron, .11, .7), (clunk, .115, 1)), room, .12), -13)
 json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]
