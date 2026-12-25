@@ -197,3 +197,19 @@ for (const def of MAPS) test(`${def.id}: a random walk never falls out of the wo
     expect(p.pos.y).toBeGreaterThan(def.bounds.min[1] - 0.1); expect(p.pos.x).toBeGreaterThan(def.bounds.min[0]); expect(p.pos.x).toBeLessThan(def.bounds.max[0]); expect(p.pos.z).toBeGreaterThan(def.bounds.min[2]); expect(p.pos.z).toBeLessThan(def.bounds.max[2]);
   }
 }, 180_000);
+
+test("a mantle never puts you inside an invisible wall that sits on top of the ledge", () => {
+  // like the roof of the freighter's bridge: the box that keeps you off it stands a little proud of the wall below
+  const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); k.slab("cobble", 4, 10, 0, 2.6, -30, 30); k.clip(3.65, 10, 2.6, 8, -30, 30); const w = new Collision(k.soup);
+  for (let x = 3.3; x < 3.7; x += 0.03) for (const lean of [-0.3, 0, 0.3]) {
+    const p = new Player(w), i = pad(); p.spawn(new THREE.Vector3(x, 0.02, 0), -Math.PI / 2 + lean); run(p, pad(), 0.2); i.down.add("forward"); i.tap("jump"); run(p, i, 0.2); i.tap("jump"); run(p, i, 1.2); expect(p.pos.y).toBeLessThan(1);
+  }
+});
+test("running or sliding off the end of a step never throws you sideways", () => {
+  // a kerb a third of a metre high that ends at x = 0; you run along it near its front edge and off the end, where the edge you were hanging over would end up inside you
+  const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); k.slab("cobble", -10, 0, 0, 0.33, 0, 10); const w = new Collision(k.soup);
+  for (let z = -0.3; z < 0.31; z += 0.02) for (const slide of [false, true]) {
+    const p = new Player(w), i = pad(); p.spawn(new THREE.Vector3(-3, 0.4, z), -Math.PI / 2); run(p, pad(), 0.3); i.down.add("forward").add("sprint"); let worst = 0; const was = p.pos.clone();
+    run(p, i, 1.2, () => { if (slide && p.pos.x > -0.6 && p.move.at === "ground") i.tap("slide"); worst = Math.max(worst, Math.hypot(p.pos.x - was.x, p.pos.z - was.z) - p.speed / 60); was.copy(p.pos); }); expect(worst).toBeLessThan(0.05);
+  }
+});

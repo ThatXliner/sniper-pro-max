@@ -60,12 +60,13 @@ export class Nav {
   get size() { return this.x.length; }
 
   /** @param also other pieces of floor that count, or true for all of them
-   * @param tilt how much worse a metre up or down is than a metre along */
-  nearest(p: THREE.Vector3, reach = 5, also?: Set<number> | true, tilt = 2.5): number {
+   * @param tilt how much worse a metre up or down is than a metre along
+   * @param fits leaves out cells it says no to */
+  nearest(p: THREE.Vector3, reach = 5, also?: Set<number> | true, tilt = 2.5, fits?: (i: number) => boolean): number {
     const CELL = this.cell, cx = Math.floor((p.x - this.min.x) / CELL), cz = Math.floor((p.z - this.min.z) / CELL); let best = -1, bd = Infinity;
     for (let r = 0; r <= reach; r++) {
       for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-        for (const i of this.col.get((cz + dz) * this.nx + cx + dx) ?? []) { if (this.region[i] !== this.main && also !== true && !also?.has(this.region[i]!)) continue; const d = (this.x[i]! - p.x) ** 2 + (this.z[i]! - p.z) ** 2 + ((this.y[i]! - p.y) * tilt) ** 2; if (d < bd) { bd = d; best = i; } } }
+        for (const i of this.col.get((cz + dz) * this.nx + cx + dx) ?? []) { if (this.region[i] !== this.main && also !== true && !also?.has(this.region[i]!)) continue; const d = (this.x[i]! - p.x) ** 2 + (this.z[i]! - p.z) ** 2 + ((this.y[i]! - p.y) * tilt) ** 2; if (d < bd && (!fits || fits(i))) { bd = d; best = i; } } }
       if (best >= 0 && bd < 1.5) break;
     }
     return best;
