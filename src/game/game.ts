@@ -11,7 +11,7 @@ import { mapById } from "../world/build";
 import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from "./actor";
 import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
-import { DIFFICULTY, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, forgiven, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, type Flight, type Held, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
+import { DIFFICULTY, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, type Flight, type Held, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Fx } from "./fx";
 import { characterOf } from "./characters";
@@ -648,7 +648,7 @@ export class Game {
       if (i.take("tool")) this.gadgets.useTool(p); p.tireless = !s.stamina || !!this.sandbox?.set.stamina; p.glider = tool === "updraft"; p.fresh = tool === "none" ? 2 : 1; p.light = this.slot === 2;
       p.update(dt, this.gadgets.going ? null : i, this.ads, r.move);
       if (p.pos.y < -12) { if (this.sandbox) this.toSpot(); else this.spawn(); } this.sandbox?.track(p);
-      if (this.now - this.self.hitAt > HEAL.after && this.self.hp < 100) { this.self.hp = Math.min(100, this.self.hp + HEAL.rate * dt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
+      if (this.now - this.self.hitAt > HEAL.after && this.self.hp < 100) { this.self.hp = healed(this.self.hp, dt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
     } else {
       p.update(dt, null, 0, 1); this.fallRoll += (0.9 - this.fallRoll) * (1 - Math.exp(-5 * dt)); if (this.killer) { const d = new THREE.Vector3().subVectors(this.killer.chest(new THREE.Vector3()), p.pos), y = Math.atan2(-d.x, -d.z); p.yaw += Math.atan2(Math.sin(y - p.yaw), Math.cos(y - p.yaw)) * (1 - Math.exp(-4 * dt)); }
       const jump = i.take("jump"), fire = i.take("fire"); if (this.wait.step(dt, jump || fire)) this.spawn();

@@ -3,7 +3,7 @@ import type { Collision } from "../src/engine/world";
 import type { Hit, Person } from "../src/game/actor";
 import { Bot, Squad } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, HEAL, NADES, RIFLES, weaponOf, type Difficulty, type Held } from "../src/game/config";
+import { DIFFICULTY, HEAL, NADES, RIFLES, healed, weaponOf, type Difficulty, type Held } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import type { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
@@ -143,7 +143,7 @@ export class Room {
     if (this.rest) { this.rest -= dt; if (this.rest <= 0) this.begin(); }
     else {
       this.clock += dt; if (this.kind === "duel" && (this.quiet += dt) > QUIET) { this.quiet -= AGAIN; this.tell({ t: "ping" }); } this.smoke.update(dt); this.walls.update(dt); this.squad.update(dt); this.bullets.update(dt); this.settle();
-      for (const g of this.people) { if (g.alive && this.now - g.heard > SILENT) this.recall(g); if (g.alive && g.hp < 100 && this.now - g.hitAt > HEAL.after) g.hp = Math.min(100, g.hp + HEAL.rate * dt); }
+      for (const g of this.people) { if (g.alive && this.now - g.heard > SILENT) this.recall(g); if (g.alive && g.hp < 100 && this.now - g.hitAt > HEAL.after) g.hp = healed(g.hp, dt); }
     }
     for (const g of [...this.people]) if (g.alive) g.played = this.now; else if (this.now - g.played > IDLE) { g.send({ t: "idle" }); this.leave(g); }
     if (this.ticks++ % EVERY === 0) this.tell({ t: "snap", at: r3(this.now), clock: r2(this.clock), score: this.score, b: this.picture() });

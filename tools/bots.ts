@@ -5,7 +5,7 @@ import { Collision } from "../src/engine/world";
 import { segSeg, type Hit, type Person } from "../src/game/actor";
 import { Squad, type Bot } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, LEVELS, NADES, type Difficulty, type NadeId } from "../src/game/config";
+import { DIFFICULTY, HEAL, LEVELS, NADES, healed, type Difficulty, type NadeId } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
@@ -36,7 +36,7 @@ export function play(map: (typeof MAPS)[number], world: Collision, nav: Nav, dif
   for (; now < secs; now += STEP) {
     squad.update(STEP); watch(squad, STEP); bullets.update(STEP); smoke.update(STEP); for (const b of squad.bots) if (b.alive && b.target === me) knew.add(key(b));
     if (!me.alive) { if (now > back) { const s = [...map.spawns[0]].sort((a, b) => Math.min(...squad.enemies.map((o) => o.pos.distanceTo(v(b)))) - Math.min(...squad.enemies.map((o) => o.pos.distanceTo(v(a)))))[0]!; pos.copy(v(post ? post.cover : s)); hp = 100; me.alive = true; path = []; } continue; }
-    if (now - hurtAt > 2.6) hp = Math.min(100, hp + 48 * STEP); me.eye(e); const seen = squad.enemies.filter((b) => b.alive && (b === foe || Math.abs(off(b.pos)) < 1 || b.pos.distanceTo(pos) < 7 || now - hurtAt < 1.5) && !smoke.blocks(e, b.head(h)) && (world.clear(e, h) || (CAMP && (world.clear(e, b.rig.j.shL) || world.clear(e, b.rig.j.shR))))).sort((a, b) => a.pos.distanceTo(pos) - b.pos.distanceTo(pos)); let speed = 7.2; want.set(0, 0, 0);
+    if (now - hurtAt > HEAL.after) hp = healed(hp, STEP); me.eye(e); const seen = squad.enemies.filter((b) => b.alive && (b === foe || Math.abs(off(b.pos)) < 1 || b.pos.distanceTo(pos) < 7 || now - hurtAt < 1.5) && !smoke.blocks(e, b.head(h)) && (world.clear(e, h) || (CAMP && (world.clear(e, b.rig.j.shL) || world.clear(e, b.rig.j.shR))))).sort((a, b) => a.pos.distanceTo(pos) - b.pos.distanceTo(pos)); let speed = 7.2; want.set(0, 0, 0);
     if (!foe?.alive || !seen.includes(foe)) { foe = seen[0] ?? null; aimed = 0; }
     if (foe) {
       look(foe.pos); if (Math.abs(off(foe.pos)) < 0.15) aimed += STEP; if (now > flip) { side = -side; flip = now + 0.6; } const to = h.subVectors(foe.pos, pos).setY(0).normalize(); want.set(-to.z * side, 0, to.x * side); speed = 4.2; if (post) speed = 0;
