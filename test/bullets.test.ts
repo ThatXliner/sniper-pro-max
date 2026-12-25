@@ -36,7 +36,7 @@ test("a headshot kills at any range with every sniper but the Dragunov", () => {
 test("the BFG 50 kills with one to the head or body at any range, and never with one to the leg", () => { for (const m of [0, 50, 100, 290]) { expect(takes("bfg50", "head", m)).toBe(1); expect(takes("bfg50", "torso", m)).toBe(1); expect(takes("bfg50", "limb", m)).toBe(2); } });
 test("how far one shot to the body kills is each sniper's own", () => {
   const kills = (id: string) => Array.from({ length: 290 }, (_, m) => m).filter((m) => takes(id, "torso", m) === 1);
-  for (const id of ["scout", "dragunov", "mosin"]) expect(kills(id)).toEqual([]); expect(kills("awp")).toEqual(Array.from({ length: 31 }, (_, i) => 25 + i)); expect(RIFLES.filter(sweet).map((r) => r.id)).toEqual(["awp"]); expect(sweet(rifle("awp"))).toEqual([25, 55]);
+  for (const id of ["scout", "dragunov", "mosin"]) expect(kills(id)).toEqual([]); expect(kills("awp")).toEqual(Array.from({ length: 31 }, (_, i) => 25 + i)); expect(RIFLES.filter(sweet).map((r) => r.id)).toEqual(["awp"]); expect(sweet(rifle("awp"))).toEqual([25, 55]); for (let m = 1; m <= 100; m++) expect(Math.abs(fade(rifle("awp"), m) - fade(rifle("awp"), m - 1))).toBeLessThan(0.011);
   for (const [id, far] of [["barrett", 140], ["intervention", 100]] as const) { expect(kills(id)[0]).toBe(0); expect(Math.abs(kills(id).at(-1)! - far)).toBeLessThanOrEqual(1); }
   for (const id of ["scout", "dragunov", "mosin", "awp", "intervention", "barrett"]) expect(takes(id, "limb", 40)).toBeGreaterThan(1);
 });
