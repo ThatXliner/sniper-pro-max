@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { AHEAD, LEAN, MOUNT, fit, loadGear, loadGun, loadHands, type GunModel } from "./models";
+import { AHEAD, MOUNT, fit, loadGear, loadGun, loadHands, type GunModel } from "./models";
 import { drawTime, manual, picture, type Fitted, type Knife, type NadeId, type Rifle, type Slot } from "./config";
 import { scriptFor, type Script, type Stop } from "./acts";
 import { Glove, JOINTS, SHAPE, facing, hold, holdsOf, type Hold } from "./hands";
@@ -89,7 +89,7 @@ export class ViewModel {
   spots(): Record<Slot, THREE.Vector3> | null {
     const g = this.gun, m = MOUNT[this.shown]; if (!g || !m) return null;
     const mag = g.mag?.userData.base ?? g.mag?.position, well = this.shown === "bolt_action_rifle_7_62" ? v(0, -0.02, -0.1) : v(0, -0.05, 0).add(mag ?? v());
-    return { optic: v(0, m.rail[0] + 0.045, m.rail[1]), muzzle: g.at.muzzle.clone().add(v(0, 0, 0.06)), under: g.side ? v(0.055, m.rail[0] + 0.055, m.rail[1] - AHEAD - 0.02) : v(0, m.under[0] + 0.004, m.under[1]), mag: well };
+    return { optic: v(0, m.rail[0] + 0.045, m.rail[1]), muzzle: g.at.muzzle.clone().add(v(0, 0, 0.06)), under: g.side ? (g.lean ? v(0.055, m.rail[0] + 0.055, m.rail[1] - AHEAD - 0.02) : v(0, m.rail[0] + 0.07, m.rail[1] - 0.08)) : v(0, m.under[0] + 0.004, m.under[1]), mag: well };
   }
   /** Where a point on the gun lands on the screen, 0 to 1 from the top left. */
   onScreen(p: THREE.Vector3) { const q = p.clone().applyMatrix4(this.holder.matrix).applyMatrix4(this.cam.projectionMatrix); return { x: q.x * 0.5 + 0.5, y: 0.5 - q.y * 0.5 }; }
@@ -145,8 +145,8 @@ export class ViewModel {
     this.away(dt, (fresh && act.kind === "draw") || (!!this.blade && g.root.visible)); this.stir(dt, cam, p, ads, sprinting && act.kind === "idle", hidden);
     this.raise += ((this.pinned ? 1 : 0) - this.raise) * (1 - Math.exp(-13 * dt)); this.tossed += dt; this.took = grab(this.trip < 0 ? 9 : this.trip); const lift = Math.max(this.raise, this.took.up);
     if (this.blade) { this.knife(dt, p, act, look); this.finish(dt, cam, p, fresh); this.was = { move: p.move.at, hidden }; return; }
-    const e = ease(ads), free = 1 - e, pistol = !!r.handgun, over = g.side ? ease(cant) : 0, eye = g.at.sight.clone().lerp(g.side ?? g.at.sight, over).applyAxisAngle(v(0, 0, 1), LEAN * over);
-    const target = (pistol ? v(0.12, -0.15, -0.4) : v(0.15, -0.205, -0.4)).lerp(v(-eye.x, -eye.y, -eye.z - (pistol ? 0.3 : 0.075)), e), rot = v(0.035 * (1 - ads), 0.06 * (1 - ads), LEAN * over * THREE.MathUtils.lerp(0.2, 1, e));
+    const e = ease(ads), free = 1 - e, pistol = !!r.handgun, over = g.side ? ease(cant) : 0, lean = (g.lean ?? 0) * over, eye = g.at.sight.clone().lerp(g.side ?? g.at.sight, over).applyAxisAngle(v(0, 0, 1), lean);
+    const target = (pistol ? v(0.12, -0.15, -0.4) : v(0.15, -0.205, -0.4)).lerp(v(-eye.x, -eye.y, -eye.z - (pistol ? 0.3 : 0.075)), e), rot = v(0.035 * (1 - ads), 0.06 * (1 - ads), lean * THREE.MathUtils.lerp(0.2, 1, e));
     target.add(v(0.004, -0.014, 0.012).multiplyScalar(Math.sin(over * Math.PI) * ads)).add(v(0.05, -0.05, 0.05).multiplyScalar(lift)); rot.add(v(-0.12, 0.1, -0.35).multiplyScalar(lift));
     const heft = r.heft ?? 0, slack = dt / (1 + 0.45 * heft); this.carry(p, ads, pistol, target, rot, heft);
     // what the job in hand adds. Aiming, the gun hardly moves for it

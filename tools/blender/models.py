@@ -1077,6 +1077,7 @@ def grenades():
     # M84 stun: hex caps with holes through a thin body
     b = [stand(up([(-.05, .0165), (.05, .0165)], "black"))] + [stand(up([(z, .023), (z + .002, .025), (z + .012, .025), (z + .014, .023)], "steel", 6)) for z in (-.06, .046)] + [rod((math.cos(a / 6 * math.tau + .52) * .012, math.sin(a / 6 * math.tau + .52) * .012, z), (math.cos(a / 6 * math.tau + .52) * .0225, math.sin(a / 6 * math.tau + .52) * .0225, z), .0052, .0052, "black", 12, .0003) for a in range(6) for z in (-.026, 0, .026)] + [stand(up([(-.005, .017), (.005, .017)], "accent"))] + fuze(.062, .085); join(b, "stun")
 
+IRON_LEN, IRON_UP, IRON_SIDE, IRON_EYE = .17, .086, .07, .035  # eye relief behind the rear sight; sight radius; how high a top-mounted pair stands to clear any optic; and how far a side pair stands off the rail
 SIDE_DOT, SIDE_ACOG = .056, .046  # how far a side sight stands off the rail, enough to clear a scope
 def parts():
     """Optics sit on z=0 with the shooter behind them. Muzzle parts start at y=0. Under-barrel parts hang from z=0."""
@@ -1098,6 +1099,23 @@ def parts():
         y = (y0 + y1) / 2; return [box((0, y, lift / 2 - .003), (.013, y1 - y0, lift + .004), "black", .002), box((0, y, 0), (.03, y1 - y0 + .008, .011), "steel", .002), rod((-.018, y, .001), (.018, y, .001), .0042, .0042, "steel", 14)]
     b, g = dot(); join(b + lean(b + g, SIDE_DOT, .002, .034), "sidedot"); join(g, "sidedot_glass"); empty("sidedot_sight", (0, 0, SIDE_DOT + .0275))
     b = acog(); join(b + lean(b, SIDE_ACOG, -.014, .03), "sideacog"); empty("sideacog_sight", (0, -.054, SIDE_ACOG + z))
+    # iron sights: a rear sight at y=0 and a front sight IRON_LEN ahead, both set so the eye looks along z=IRON_UP. Open notch and post, or a ghost ring with a post between ears
+    def irons(ring, rise, bar):
+        circ = lambda r: [(math.cos(i / 28 * math.tau) * r, math.sin(i / 28 * math.tau) * r) for i in range(28)]; lo = -rise
+        if ring:
+            r = plate(circ(.0125), -.0023, .0023, "black", .0006, [circ(.0072)]); r.data.transform(Matrix.Rotation(math.radians(90), 4, "Z"))
+            rear = [r, box((0, 0, (lo - .0105) / 2), (.009, .0046, rise - .0105), "black", .0012)]
+            front = [box((0, IRON_LEN, (lo - .008) / 2), (.012, .016, rise - .008), "black", .002), box((0, IRON_LEN, -.0075), (.0034, .004, .015), "steel", .0006)] + [box((sx * .0082, IRON_LEN, -.0015), (.003, .012, .0155), "black", .0008) for sx in (-1, 1)]
+        else:
+            rear = [box((0, 0, (lo - .007) / 2), (.022, .0075, rise - .007), "black", .0012)] + [box((sx * .0075, 0, -.0005), (.007, .0075, .0105), "black", .0008) for sx in (-1, 1)]
+            front = [box((0, IRON_LEN, (lo - .008) / 2), (.012, .016, rise - .008), "black", .002), box((0, IRON_LEN, -.0055), (.0042, .005, .0125), "steel", .0008), box((0, IRON_LEN, -.0005), (.0022, .0035, .0035), "accent", .0004)]
+        base = [box((0, y, lo), (.03, .03, .01), "steel", .0015) for y in (0, IRON_LEN)] + ([box((0, IRON_LEN / 2, lo), (.014, IRON_LEN, .009), "steel", .0012)] if bar else [])
+        objs = rear + front + base
+        for o in objs: o.data.transform(Matrix.Translation((0, 0, rise)))
+        return objs
+    for n, ring in (("notch", False), ("ghost", True)):
+        join(irons(ring, IRON_UP, False), n + "up"); empty(n + "up_sight", (0, -IRON_EYE, IRON_UP))
+        join(irons(ring, IRON_SIDE, True), n + "side"); empty(n + "side_sight", (0, -IRON_EYE, IRON_SIDE))
     # long-range: the big tube with a sunshade
     b0 = scope(-.2, .042, .46, .0178, .0315, turret=.0165, name="s1"); bpy.data.objects.remove(bpy.data.objects["sight"]); join([b0, lathe([(0, .0325), (.075, .0325), (.075, .0305)], .258, 0, .042, "black", 32), box((0, 0, -.001), (.026, .2, .007), "steel", .0015)], "longscope"); empty("longscope_sight", (0, -.204, .042))
     # under the barrel

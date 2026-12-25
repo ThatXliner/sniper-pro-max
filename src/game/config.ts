@@ -58,7 +58,7 @@ export interface Rifle {
   /** seconds longer enemies need to work out where you are */
   notice?: number;
   suppressed?: boolean; laser?: boolean; bipod?: boolean; /** draws where each ball really went */ tracker?: boolean;
-  /** a second sight leaning off the side of the rail, and how long that one takes to raise */
+  /** a second sight, canted off the side of the rail or standing on top of it, and how long that one takes to raise */
   side?: Pick<Rifle, "scope" | "zoom" | "ads">;
 }
 /** Guns you work by hand between shots. */
@@ -95,7 +95,7 @@ export const RIFLES: Rifle[] = [
   { id: "awp", name: "AWP", model: "awp", blurb: "Bolt-action .338 for the middle distance. From 25 to 55 m, one to the body kills. Handier than the Intervention.", action: "bolt", cycle: 0.85, mag: 7, reload: 2.6, ads: 0.24, zoom: [4, 8], move: 0.96, velocity: 1200, drop: 0, power: 2.6, kick: 1.45, damage: { head: 250, torso: 110, limb: 65 }, hipSpread: 3, scope: "duplex", sound: { shot: "shot_heavy", pitch: 0.92, low: 1.15 }, paint: 0x474c35, falloff: [[24, 0.86], [25, 1], [55, 1], [56, 0.75]] },
   { id: "barrett", name: "Barrett M82", model: "barrett", blurb: "Semi-auto .50 cal. One to the body kills up to 140 m, or through a thin wall up to 80 m. Heavy and slow at everything, so set up first.", action: "semi", cycle: 1.05, mag: 10, reload: 3.6, ads: 0.36, zoom: [5, 10], move: 0.87, velocity: 1700, drop: 0, power: 4.5, kick: 1.8, blow: { up: 1.6, slow: 3, dust: 2.2 }, heft: 1, damage: { head: 300, torso: 160, limb: 85 }, hipSpread: 3.2, scope: "mildot", sound: { shot: "shot_fifty", pitch: 1, low: 2, works: "fifty" }, paint: 0x7d6c52, falloff: [[80, 1], [160, 0.5]] },
   { id: "scout", name: "Scout", model: "scout", blurb: "The fastest there is, to run with, scope and cycle. Heads kill at any range. Bodies take two, or three far off.", action: "bolt", cycle: 0.52, mag: 10, reload: 1.7, ads: 0.13, zoom: [2.8, 5], move: 1.08, velocity: 520, drop: 60, power: 1.4, kick: 0.7, damage: { head: 200, torso: 66, limb: 40 }, hipSpread: 1.2, scope: "chevron", sound: { shot: "shot_light", pitch: 1.05, low: 0.45 }, paint: 0x666c72, falloff: [[40, 1], [90, 0.745]] },
-  { id: "mosin", name: "Mosin-Nagant", model: "bolt_action_rifle_7_62", blurb: "Slow bullet, so aim high and lead. Heads kill at any range, and one to the body finishes anyone who's hurt.", action: "bolt", cycle: 0.78, mag: 5, reload: 2.0, ads: 0.19, zoom: [3.5, 3.5], move: 1.02, velocity: 420, drop: 90, power: 3, kick: 1, damage: { head: 220, torso: 97, limb: 62 }, hipSpread: 1.8, scope: "post", sound: { shot: "shot_wood", pitch: 1, low: 0.75 }, paint: 0x7a4a2a, falloff: [[40, 1], [90, 0.94]], refuses: ["sidedot", "sideacog", "quickmag"] },
+  { id: "mosin", name: "Mosin-Nagant", model: "bolt_action_rifle_7_62", blurb: "Slow bullet, so aim high and lead. Heads kill at any range, and one to the body finishes anyone who's hurt.", action: "bolt", cycle: 0.78, mag: 5, reload: 2.0, ads: 0.19, zoom: [3.5, 3.5], move: 1.02, velocity: 420, drop: 90, power: 3, kick: 1, damage: { head: 220, torso: 97, limb: 62 }, hipSpread: 1.8, scope: "post", sound: { shot: "shot_wood", pitch: 1, low: 0.75 }, paint: 0x7a4a2a, falloff: [[40, 1], [90, 0.94]], refuses: ["sidedot", "sideacog", "notchside", "ghostside", "quickmag"] },
   { id: "dragunov", name: "Dragunov SVD", model: "dragunov", blurb: "Semi-auto, four shots a second. Two hits if one's to the head, three if not.", action: "semi", cycle: 0.25, mag: 10, reload: 1.9, ads: 0.18, zoom: [3, 6], move: 1, velocity: 560, drop: 70, power: 1.6, kick: 0.62, damage: { head: 85, torso: 45, limb: 30 }, hipSpread: 1.8, scope: "chevron", sound: { shot: "shot_semi", pitch: 1.02, low: 0.55 }, paint: 0x5a3219 },
   // Three of these on purpose. Each has its own trigger rhythm and its own range; another one has to bring a third thing, not other numbers.
   { id: "ak47", name: "AK-47", model: "ak47", blurb: "Full auto. One to the head up to 40 m, or three to the body up close. Climbs, so pull down or tap.", action: "auto", cycle: 0.1, mag: 30, reload: 2.2, ads: 0.17, zoom: [1.35, 1.35], move: 1, velocity: 620, drop: 55, power: 1.3, kick: 0.5, damage: { head: 125, torso: 36, limb: 26 }, hipSpread: 2.6, scope: "none", sound: { shot: "shot_ak", pitch: 1, low: 0.6 }, paint: 0x8c6032, auto: { up: 0.44, side: 0.3, bloom: 0.1 }, falloff: [[20, 1], [50, 0.7]] },
@@ -127,13 +127,13 @@ export const GUNS: Rifle[] = [...SIDEARMS, ...RIFLES];
 /** Seconds to bring a gun up. The slower one makes you walk, the longer it takes, and a pistol is always the quickest way out of an empty rifle. */
 export const drawTime = (r: Rifle) => (r.handgun ? 0.3 : Math.min(0.6, Math.max(0.36, 0.4 + (1.08 - r.move) * 1.1)));
 
-/** The gun as it aims through its main sight or, if it has one, the side sight. */
+/** The gun as it aims through its main sight or, if it has one, the other sight. */
 export const sighted = (r: Rifle, side: boolean): Rifle => (side && r.side ? { ...r, ...r.side } : r);
 /** Both sights take this much longer to raise. */
 const raise = (r: Rifle, k: number): Partial<Rifle> => ({ ads: r.ads * k, ...(r.side ? { side: { ...r.side, ads: r.side.ads * k } } : {}) });
 
 export type Slot = "optic" | "muzzle" | "under" | "mag";
-export interface Part { id: string; slot: Slot; name: string; note: string; canted?: true; /** goes only on a gun whose `only` names it */ listed?: true; fit(r: Rifle): Partial<Rifle> }
+export interface Part { id: string; slot: Slot; name: string; note: string; /** an extra sight you swap to: canted off the side of the rail, or standing up on top of it */ alt?: "side" | "up"; /** goes only on a gun whose `only` names it */ listed?: true; fit(r: Rifle): Partial<Rifle> }
 export const SLOTS: { slot: Slot; label: string; bare: string; note: string }[] = [
   { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
   { slot: "under", label: "Under", bare: "Nothing", note: "No extra attachment." }, { slot: "mag", label: "Magazine", bare: "Stock", note: "The usual one." },
@@ -147,8 +147,13 @@ export const partsFor = (r: Parameters<typeof takes>[0], f?: Fitted) => partsOf(
 /** Every part gives something and costs something. */
 export const PARTS: Part[] = [
   // first, so they're timed against the bare gun whatever optic goes on after
-  { id: "sidedot", slot: "under", canted: true, name: "Side red dot", note: "A clear view for close range. The main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.1, side: { scope: "dot", zoom: [1.35, 1.35], ads: r.ads * (r.scope === "none" ? 0.95 : 0.55) } }) },
-  { id: "sideacog", slot: "under", canted: true, name: "Side ACOG", note: "2× next to your main sight. Heavier, and slower to raise.", fit: (r) => ({ ads: r.ads * 1.15, move: r.move * 0.98, side: { scope: "chevron", zoom: [2, 2], ads: r.ads * (r.scope === "none" ? 1.15 : 0.78) } }) },
+  { id: "sidedot", slot: "under", alt: "side", name: "Side red dot", note: "A clear view for close range. The main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.1, side: { scope: "dot", zoom: [1.35, 1.35], ads: r.ads * (r.scope === "none" ? 0.95 : 0.55) } }) },
+  { id: "sideacog", slot: "under", alt: "side", name: "Side ACOG", note: "2× next to your main sight. Heavier, and slower to raise.", fit: (r) => ({ ads: r.ads * 1.15, move: r.move * 0.98, side: { scope: "chevron", zoom: [2, 2], ads: r.ads * (r.scope === "none" ? 1.15 : 0.78) } }) },
+  // iron sights: no glass, no picture, you look down the real thing. The ring is the quicker, the notch the tighter
+  { id: "notchup", slot: "under", alt: "up", name: "Notch irons", note: "Open notch and post on top of the rail. A bit closer, and quick to raise. The main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.06, side: { scope: "none", zoom: [1.15, 1.15], ads: r.ads * (r.scope === "none" ? 0.92 : 0.42) } }) },
+  { id: "ghostup", slot: "under", alt: "up", name: "Ghost ring", note: "A ring and a post on top of the rail. The quickest to raise, a wider view. The main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.05, side: { scope: "none", zoom: [1.1, 1.1], ads: r.ads * (r.scope === "none" ? 0.82 : 0.32) } }) },
+  { id: "notchside", slot: "under", alt: "side", name: "Side notch irons", note: "Notch and post, canted to the side. A bit closer. Heavier, and the main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.04, move: r.move * 0.99, side: { scope: "none", zoom: [1.15, 1.15], ads: r.ads * (r.scope === "none" ? 0.95 : 0.46) } }) },
+  { id: "ghostside", slot: "under", alt: "side", name: "Side ghost ring", note: "Ring and post, canted to the side. The quickest to raise, a wider view. Heavier, and the main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.04, move: r.move * 0.99, side: { scope: "none", zoom: [1.1, 1.1], ads: r.ads * (r.scope === "none" ? 0.85 : 0.36) } }) },
   { id: "reddot", slot: "optic", name: "Red dot", note: "Almost no zoom and a clear view. Quicker than a scope.", fit: (r) => ({ scope: "dot", zoom: [1.35, 1.35], ads: r.ads * (r.scope === "none" ? 0.95 : 0.5) }) },
   { id: "acog", slot: "optic", name: "ACOG", note: "2×, quick to look through.", fit: (r) => ({ scope: "chevron", zoom: [2, 2], ads: r.ads * (r.scope === "none" ? 1.1 : 0.72) }) },
   { id: "longscope", slot: "optic", name: "Long range", note: "Up to twice the zoom. Slower to raise.", fit: (r) => ({ scope: "mildot", zoom: [r.zoom[0] * 1.5, Math.max(r.zoom[1], r.zoom[0] * 1.4) * 1.9], ads: r.ads * (r.scope === "none" ? 1.6 : 1.2) }) },
@@ -161,12 +166,12 @@ export const PARTS: Part[] = [
   { id: "extended", slot: "mag", name: "Extended", note: "More rounds. Slower reload.", fit: (r) => ({ mag: Math.ceil(r.mag * 1.5), reload: r.reload * 1.25 }) },
   { id: "quickmag", slot: "mag", name: "Quick mag", note: "Much faster reload. Fewer rounds.", fit: (r) => ({ mag: Math.max(3, Math.floor(r.mag * 0.75)), reload: r.reload * 0.58 }) },
 ];
-/** Live messages and older recordings use `side` for a canted sight. */
+/** Live messages and older recordings use `side` for the extra sight. */
 export type Fitted = Partial<Record<Slot, string>> & { side?: string };
-const cantedPart = (id: string | undefined) => PARTS.find((p) => p.canted && p.id === id);
+const altPart = (id: string | undefined) => PARTS.find((p) => p.alt && p.id === id);
 export const partsOf = (f: Fitted = {}) => {
-  const side = cantedPart(f.under) ?? cantedPart(f.side);
-  return PARTS.filter((p) => p.canted ? p === side : f[p.slot] === p.id);
+  const side = altPart(f.under) ?? altPart(f.side);
+  return PARTS.filter((p) => p.alt ? p === side : f[p.slot] === p.id);
 };
 export const fitted = (r: Rifle, f?: Fitted): Rifle => partsFor(r, f).reduce((q, p) => ({ ...q, ...p.fit(q) }), r);
 
@@ -301,7 +306,7 @@ function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown }): Set
   s.loadouts = s.loadouts.map((l) => {
     if (l.parts?.side === undefined) return l;
     const { side, ...parts } = l.parts;
-    if (!PARTS.some((p) => p.slot === "under" && p.id === parts.under) && cantedPart(side)) parts.under = side;
+    if (!PARTS.some((p) => p.slot === "under" && p.id === parts.under) && altPart(side)) parts.under = side;
     return { ...l, parts };
   });
   // a part that doesn't go on the gun it was saved for is dropped

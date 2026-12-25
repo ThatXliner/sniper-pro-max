@@ -118,7 +118,7 @@ const fits = { num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x
 /** Keeps the parts that exist and go where they say, and a paint the game has, so nobody can make others load something odd. */
 export function cleanHeld(h: Held): Held {
   const gun = RIFLES.find((r) => r.id === h.id), parts: Fitted = {}; if (!gun) return { id: h.id, parts, paint: SIDEARMS.find((r) => r.id === h.id)?.paint ?? 0 };
-  for (const p of partsFor(gun, { ...h.parts })) parts[p.canted ? "side" : p.slot] = p.id;
+  for (const p of partsFor(gun, { ...h.parts })) parts[p.alt ? "side" : p.slot] = p.id;
   return { id: h.id, parts, paint: PAINTS.includes(h.paint) ? h.paint : gun.paint };
 }
 /** Reads what a browser sent, keeping only messages of a known shape. */

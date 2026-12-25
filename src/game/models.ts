@@ -70,8 +70,8 @@ export interface GunModel {
   scope: THREE.Object3D | null;
   /** where the laser leaves the gun, if it has one */
   laser?: THREE.Vector3 | null;
-  /** aiming point of the side sight, if it has one. It leans over by `LEAN` */
-  side?: THREE.Vector3 | null;
+  /** aiming point of the extra sight, if it has one, and how far it leans over to the right: `LEAN` for a side sight, 0 for one on top */
+  side?: THREE.Vector3 | null; lean?: number;
   /** the parts of a gun you load one round at a time */
   breech?: Record<"lever" | "block" | "hammer" | "round", THREE.Object3D> | null;
   /** the parts of a BB gun, and the little door the BBs go in by. The tube they come in and the stream of them stay out of sight until you pour */
@@ -160,15 +160,16 @@ export function loadGear(kind: LitKind = "viewmodel"): Promise<Gear> {
 export async function fit(g: GunModel, model: string, parts: Fitted) {
   const gear = await loadGear(g.kind), m = MOUNT[model], base = (g.root.userData.stock ??= { muzzle: g.at.muzzle.clone(), sight: g.at.sight.clone(), fore: g.at.fore.clone() }) as Pick<GunModel["at"], "muzzle" | "sight" | "fore">;
   for (const o of (g.root.userData.parts ?? []) as THREE.Object3D[]) o.removeFromParent();
-  g.at.muzzle.copy(base.muzzle); g.at.sight.copy(base.sight); g.at.fore.copy(base.fore); g.laser = g.side = null; if (g.mag) g.mag.scale.setScalar(1);
+  g.at.muzzle.copy(base.muzzle); g.at.sight.copy(base.sight); g.at.fore.copy(base.fore); g.laser = g.side = null; g.lean = 0; if (g.mag) g.mag.scale.setScalar(1);
   const on: THREE.Object3D[] = (g.root.userData.parts = []), put = (n: string, x: number, y: number, z: number, k = 1) => { const o = gear.take(n); o.position.set(x, y, z); o.scale.setScalar(k); g.root.add(o); on.push(o); return o; };
   const gun = RIFLES.find((r) => r.model === model), chosen = m ? (gun ? partsFor(gun, parts) : partsOf(parts)) : [], has = (id: string) => chosen.some((p) => p.id === id);
   const bare = !chosen.some((p) => p.slot === "optic"), post = g.root.getObjectByName("front"); if (g.scope) g.scope.visible = bare; if (post) post.visible = bare; if (!m) return;
   for (const p of chosen) {
     if (p.slot === "optic") { const [y, z] = m.rail, at = z - (p.id === "longscope" ? 0.07 : 0); put(p.id, 0, y, at); if (p.id === "reddot") put("reddot_glass", 0, y, at); g.at.sight.copy(gear.mark(`${p.id}_sight`)).add(new THREE.Vector3(0, y, at + (p.id === "reddot" ? 0.09 : 0))); }
-    if (p.canted) { const at = new THREE.Vector3(0, m.rail[0], m.rail[1] - AHEAD), on = (n: string) => (put(n, at.x, at.y, at.z).rotation.z = -LEAN); on(p.id); if (p.id === "sidedot") on("sidedot_glass"); g.side = gear.mark(`${p.id}_sight`).applyAxisAngle(new THREE.Vector3(0, 0, 1), -LEAN).add(at); if (p.id === "sidedot") g.side.z += 0.09; }
+    if (p.alt === "side") { const at = new THREE.Vector3(0, m.rail[0], m.rail[1] - AHEAD), on = (n: string) => (put(n, at.x, at.y, at.z).rotation.z = -LEAN); on(p.id); if (p.id === "sidedot") on("sidedot_glass"); g.lean = LEAN; g.side = gear.mark(`${p.id}_sight`).applyAxisAngle(new THREE.Vector3(0, 0, 1), -LEAN).add(at); if (p.id === "sidedot") g.side.z += 0.09; }
+    if (p.alt === "up") { put(p.id, 0, m.rail[0], m.rail[1]); g.side = gear.mark(`${p.id}_sight`).add(new THREE.Vector3(0, m.rail[0], m.rail[1])); }
     if (p.slot === "muzzle") { const back = p.id === "suppressor" ? 0.012 : 0.03; put(p.id, base.muzzle.x, base.muzzle.y, base.muzzle.z + back, m.bore); g.at.muzzle.z += back - (p.id === "suppressor" ? 0.2 : 0.078) * (m.bore ?? 1); }
-    if (p.slot === "under" && !p.canted) { const node = model === "musket" && p.id === "laser" ? "musket_laser" : p.id; put(node, 0, m.under[0], m.under[1]); if (p.id === "laser") g.laser = gear.mark(`${node}_eye`).add(new THREE.Vector3(0, ...m.under)); }
+    if (p.slot === "under" && !p.alt) { const node = model === "musket" && p.id === "laser" ? "musket_laser" : p.id; put(node, 0, m.under[0], m.under[1]); if (p.id === "laser") g.laser = gear.mark(`${node}_eye`).add(new THREE.Vector3(0, ...m.under)); }
   }
   if (model === "bolt_action_rifle_7_62") { /* a box if you fitted one, or else five on a strip that only shows on its way in */ if (g.mag) { const box = has("extended"), o = gear.take(box ? "mosin_mag" : "mosin_clip"); if (box) o.position.set(0, 0.002, -0.115); else { o.position.set(0, 0.034, -0.03); o.rotation.x = -Math.PI / 2; } g.mag.add(o); on.push(o); g.mag.visible = box; g.mag.userData.shy = !box; } return; }
   if (model === "ppsh") { if (g.mag) { const k = has("extended") ? 1.2 : has("quickmag") ? 0.8 : 1; g.mag.scale.set(k, k, 1); } return; }
