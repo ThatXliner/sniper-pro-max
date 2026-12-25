@@ -152,7 +152,7 @@ export class Game {
     if (this.world) { this.scene.remove(this.world.group); for (const r of this.rigs) this.scene.remove(r.root, r.gun); this.scene.remove(this.fx.group, this.mess.group, this.gadgets.group, this.shades.group); this.rigs = []; }
     /* your gun and the gear its parts come from are only fitted once the world is in, but they download now, beside it (their loaders cache the result) */ void this.vm.ready(this.base, this.paint()); void loadGear();
     const [w, s] = await Promise.all([loadWorld(mapById(id), this.scene, this.pipe, this.onStage), this.soldier ?? loadSoldier(), (this.vm.gun ? Promise.resolve() : this.vm.init()).then(() => this.vm.equip(this.base, this.paint(), this.loadout.parts))]);
-    this.world = w; this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
+    this.world = w; this.audio.sees = (a, b) => w.collision.clear(a, b); this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
     this.nav = new Nav(w.collision, w.def);
     this.shade ??= new Shade(s, characterOf("blink").visor); this.shades = new Shades(s, characterOf("blink").visor, w.collision); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool, this.shade); this.scene.add(this.gadgets.group, this.shades.group);
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
@@ -192,7 +192,7 @@ export class Game {
     this.bullets = new Bullets(w.collision, this.fx, () => [this.self, ...this.squad.bots], () => this.player.eyePos(), {
       onHit: (b, v, zone, p, killed, d) => { this.onHit(b.from, b.tags, v, zone, p, killed, d, b.gun.name); const dark = blinds(b.gun.throws, zone === "head"); if (dark && !killed && !v.human) this.squad.blind(v as Bot, dark); },
       onImpact: (p, kind, own) => { if (own || p.distanceTo(this.player.pos) < 22) this.audio.play(`hit_${kind}`, { at: p, gain: own ? 1 : 0.6, vary: 0.12 }); },
-      onNearMiss: (p) => { this.audio.play("whiz", { at: p, gain: 0.9, vary: 0.14 }); this.shake += 0.12; },
+      onNearMiss: (p, _d, speed) => { this.audio.play("whiz", { at: p, gain: 0.9, vary: 0.14, instant: true, passing: speed }); this.shake += 0.12; },
       smokeOnLine: (a, b) => this.gadgets.blocks(a, b),
       // in a live game each wall is worn down by whoever's rounds they are: yours here, a bot's on the server
       onBlock: (b, damage, from) => { if (live && from !== this.self) return; const c = this.gadgets.walls.hurt(b, damage); if (c) live?.chip(c); },
