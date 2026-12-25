@@ -5,7 +5,7 @@ import type { Actor, Hit, ShotTags } from "./actor";
 import type { Fx } from "./fx";
 import { HEADFUL, fade, through, type Flight, type Rifle } from "./config";
 
-type Gun = Pick<Rifle, "damage" | "name" | "falloff" | "pellets" | "bead" | "throws">;
+type Gun = Pick<Rifle, "damage" | "name" | "falloff" | "pellets" | "bead" | "throws" | "power">;
 /** What one round or pellet did to somebody. */
 interface Blow { zone: Hit["zone"]; point: THREE.Vector3; dir: THREE.Vector3; /** how much of the gun's damage is left at this distance, after any walls */ share: number; distance: number; tags: ShotTags }
 /** Everything out of one shotgun shell. The pellets fly and stop by themselves, but all that land on somebody add up to one hit. */
@@ -120,7 +120,7 @@ export class Bullets {
         b.seen.add(first.a.id);
         const dist = b.start.distanceTo(first.point);
         if (b.from.human && !b.tags.smoke) b.tags.smoke = this.hooks.smokeOnLine(b.start, first.point);
-        const blow: Blow = { zone: first.zone, point: first.point, dir: b.d.clone(), share: fade(b.gun, dist) * through(b.spent), distance: dist, tags: b.tags };
+        const blow: Blow = { zone: first.zone, point: first.point, dir: b.d.clone(), share: fade(b.gun, dist) * through(b.spent, b.gun.power), distance: dist, tags: b.tags };
         if (t) { if (t.what !== "firework") this.land(b.from, b.gun, first.a, blow); b.p.copy(first.point); b.thrown?.stick(first.point, b.d, { n: b.d.clone().negate(), who: first.a }); return false; }
         if (b.shell) b.shell.blows.set(first.a, [...(b.shell.blows.get(first.a) ?? []), blow]); else if (b.gun.bead && first.eye) this.land(b.from, b.gun, first.a, { ...blow, tags: { ...b.tags, eye: true } }, b.gun.bead.eye * blow.share); else this.land(b.from, b.gun, first.a, blow);
         b.tags = { ...b.tags, bodies: b.tags.bodies + 1 };
@@ -133,7 +133,7 @@ export class Bullets {
         if (t < reach && q.distanceTo(e) < 2.4) { b.near = true; if (b.shell) b.shell.near = true; if (b.from.team === 1) this.hooks.onNearMiss(q, b.d, b.v.length()); }
       }
       if (!wall) { b.p.copy(end); b.travelled += reach; left = 0; break; }
-      if (wall.block) this.hooks.onBlock?.(wall.block, b.gun.damage.torso * fade(b.gun, b.start.distanceTo(wall.point)) * through(b.spent), b.from);
+      if (wall.block) this.hooks.onBlock?.(wall.block, b.gun.damage.torso * fade(b.gun, b.start.distanceTo(wall.point)) * through(b.spent, b.gun.power), b.from);
       if (b.gun.bead) { const kept = this.bounce(b, wall, b.gun.bead.bounces); left = (left - reach) * kept; b.travelled += reach; alive = kept > 0; continue; }
       if (t) { b.thrown?.stick(wall.point, b.d, { n: wall.normal, who: null }); return false; }
       const s = surfaceOf(wall.surface);
