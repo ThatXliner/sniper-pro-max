@@ -820,6 +820,7 @@ def soldier():
         for p in h.data.polygons: p.use_smooth = True
         return g(h, "head")
     slim = lambda: visor(((1.636, .089), (1.641, .097), (1.673, .099), (1.678, .091)))
+    ring = lambda z, rx, ry, r, mat, bone, wide=None, seg=6: g(hose([(math.sin(a) * rx, math.cos(a) * ry - .008, z) for a in [i / 12 * math.tau for i in range(12)]], r, mat, seg, wide=wide, closed=True), bone)
     belt = lambda mat="black", w=.045: g(hose([torso(a, 1.03, .007) for a in range(0, 360, 20)], .006, mat, 6, wide=w, closed=True), "hips")
 
     # ---- what everybody has: a balaclava, gloves and boots
@@ -836,6 +837,9 @@ def soldier():
     for x in (-.085, 0, .085): g(box((x, .152, 1.2), (.074, .05, .13), "vest", .01), "chest"); g(box((x, .176, 1.255), (.076, .01, .035), "black", .004), "chest")
     g(box((.1, .14, 1.4), (.055, .035, .09), "black", .008), "chest"); g(rod((.12, .14, 1.44), (.125, .13, 1.57), .004, .003, "black", 8), "chest")
     g(box((0, -.185, 1.33), (.26, .12, .33), "vest", .035), "chest"); g(box((0, -.25, 1.27), (.2, .05, .16), "vest", .02), "chest")
+    # a bedroll on top of the pack, so there's something behind the shoulders from the front
+    g(rod((-.18, -.2, 1.545), (.18, -.2, 1.545), .062, .062, "vest", 12), "chest")
+    for x in (-.11, .11): g(rod((x - .012, -.2, 1.545), (x + .012, -.2, 1.545), .066, .066, "black", 12), "chest")
     g(box((0, 0, 1.02), (.33, .255, .05), "black", .01), "hips")
     for sx in (-1, 1): g(box((sx * .17, .01, .98), (.05, .11, .12), "vest", .014), "hips")
     shell([((0, -.012, 1.72), (0, -.01, 1.735), .124, .122), ((0, -.04, 1.67), (0, -.02, 1.7), .115, .118)], "helmet", ((0, .16, 1.585), (.4, .25, .2)), 1500)
@@ -846,94 +850,95 @@ def soldier():
         g(blob([((sx * .115, .062, .53), (sx * .115, .062, .49), .056, .052)], "black", .01, 2, 320), f"shin{s}")
         g(blob([((sx * .2, -.01, 1.45), (sx * .25, -.015, 1.4), .078, .068)], "vest", .012, 3, 360), f"upperArm{s}")
 
-    # ---- Nobody: nothing but a belt
+    # ---- Nobody: a collar, cuffs and a belt
     kit[0] = "none"
-    slim(); belt()
+    slim(); belt(); ring(1.545, .088, .08, .026, "black", "chest")
+    for sx, s in sides: g(rod((sx * .5, .01, 1.097), (sx * .53, .017, 1.066), .047, .044, "black", 10), f"foreArm{s}")
 
-    # ---- Reel: a cable rig. A drum and a launcher on each hip, the gas that drives them across the back, and the straps that take the pull
+    # ---- Reel: a cable rig. A drum and a launcher on each hip, the gas that drives them slung across the back, and the straps that take the pull
     kit[0] = "grapple"
-    slim(); belt("vest", .06)
-    g(hose([(math.sin(a) * .101, math.cos(a) * .101 - .002, 1.712 - .012 * math.cos(a)) for a in [i / 14 * math.tau for i in range(14)]], .005, "vest", 6, wide=.034, closed=True), "head")
+    slim(); belt("black", .06); ring(1.712, .101, .101, .005, "black", "head", wide=.034)
+    # the ends of the headband fly out behind
+    g(sheet([[(-.045, -.095, 1.735), (.045, -.095, 1.735)], [(-.06, -.22, 1.72), (.05, -.22, 1.7)], [(-.075, -.36, 1.64), (.03, -.36, 1.61)], [(-.085, -.47, 1.52), (.005, -.46, 1.5)]], "black", .012), "head")
     for sx, s in sides:
-        g(sheet([[(sx * .008, -.1, 1.722), (sx * .03, -.1, 1.7)], [(sx * .03, -.17, 1.7), (sx * .06, -.165, 1.672)], [(sx * .05, -.25, 1.63), (sx * .09, -.24, 1.6)]], "vest", .008), "head")
         t = [i / 8 for i in range(9)]; top = [(sx * .13, -.05, 1.5), (sx * .135, 0, 1.52), (sx * .13, .05, 1.5)]
-        g(hose(top + [torso(sx * (38 - 100 * k), 1.45 - .4 * k, .008) for k in t], .005, "vest", 6, wide=.034), trunk)
-        g(hose([torso(sx * 148, 1.45 - .4 * k, .008) for k in t[::2]], .005, "vest", 6, wide=.034), trunk)
+        g(hose(top + [torso(sx * (38 - 100 * k), 1.45 - .4 * k, .008) for k in t], .006, "black", 6, wide=.04), trunk)
+        g(hose([torso(sx * 148, 1.45 - .4 * k, .008) for k in t[::2]], .006, "black", 6, wide=.04), trunk)
         for z, r in ((.84, .103), (.7, .092)):
-            cx = sx * (.1 + (.93 - z) * .0375); g(hose([(cx + math.cos(a) * r, math.sin(a) * r + .006, z) for a in [i / 12 * math.tau for i in range(12)]], .005, "vest", 6, wide=.03, closed=True, about=(cx, .006)), f"thigh{s}")
-        g(hose([(sx * .197, .005, 1.0), (sx * .205, .006, .92), (sx * .211, .006, .84), (sx * .2, .006, .7)], .005, "vest", 6, wide=.03), lambda p, s=s: {"hips": 1} if p.z > .95 else {f"thigh{s}": 1})
-        g(rod((sx * .186, -.03, .99), (sx * .262, -.03, .99), .096, .096, "steel", 14), "hips"); g(rod((sx * .262, -.03, .99), (sx * .278, -.03, .99), .06, .05, "black", 12), "hips"); g(rod((sx * .278, -.03, 1.03), (sx * .3, -.03, 1.035), .009, .009, "black", 6), "hips")
-        g(rod((sx * .228, .03, 1.04), (sx * .236, .2, 1.06), .027, .023, "black", 10), "hips"); g(rod((sx * .236, .2, 1.06), (sx * .237, .228, 1.063), .032, .032, "steel", 10), "hips"); g(rod((sx * .237, .228, 1.063), (sx * .24, .29, 1.07), .016, .002, "steel", 8), "hips")
-        g(hose([(sx * .2, -.2, 1.1), (sx * .25, -.17, 1.09), (sx * .27, -.1, 1.07), (sx * .255, -.05, 1.06)], .012, "black", 6), "hips")
-        g(egg((sx * .235, -.2, 1.15), (.05, .062, .062), "steel", 12), "hips")
-    g(rod((-.235, -.2, 1.15), (.235, -.2, 1.15), .062, .062, "steel", 12), "hips"); g(rod((.28, -.2, 1.15), (.31, -.2, 1.15), .018, .018, "black", 8), "hips"); g(box((0, -.14, 1.13), (.2, .05, .1), "black", .006), "hips")
-    for x in (-.12, .12): g(rod((x - .014, -.2, 1.15), (x + .014, -.2, 1.15), .067, .067, "black", 12), "hips")
-    g(box((0, .128, 1.262), (.05, .018, .05), "steel", .004), "spine")
+            cx = sx * (.1 + (.93 - z) * .0375); g(hose([(cx + math.cos(a) * r, math.sin(a) * r + .006, z) for a in [i / 12 * math.tau for i in range(12)]], .006, "black", 6, wide=.036, closed=True, about=(cx, .006)), f"thigh{s}")
+        g(hose([(sx * .197, .005, 1.0), (sx * .205, .006, .92), (sx * .211, .006, .84), (sx * .2, .006, .7)], .006, "black", 6, wide=.036), lambda p, s=s: {"hips": 1} if p.z > .95 else {f"thigh{s}": 1})
+        g(rod((sx * .186, -.03, .99), (sx * .28, -.03, .99), .118, .118, "steel", 16), "hips"); g(rod((sx * .28, -.03, .99), (sx * .3, -.03, .99), .07, .06, "black", 12), "hips"); g(rod((sx * .3, -.03, 1.04), (sx * .325, -.03, 1.045), .011, .011, "black", 6), "hips")
+        g(rod((sx * .236, .04, 1.05), (sx * .25, .27, 1.085), .036, .03, "black", 10), "hips"); g(rod((sx * .25, .27, 1.085), (sx * .252, .3, 1.09), .042, .042, "steel", 10), "hips"); g(rod((sx * .252, .3, 1.09), (sx * .256, .385, 1.102), .02, .003, "steel", 8), "hips")
+        for a in (0, 120, 240): g(turned(rod((0, 0, .02), (.0, -.035, .05), .006, .002, "steel", 5), (sx * .253, .33, 1.094), a, "Y"), "hips")
+    # one long bottle from the left hip to over the right shoulder
+    A, Z = Vector((-.2, -.205, 1.12)), Vector((.215, -.215, 1.63)); g(rod(A, Z, .066, .066, "steel", 12), "chest"); g(egg(Z, (.066, .066, .066), "steel", 12), "chest"); g(egg(A, (.066, .066, .066), "steel", 12), "chest"); g(rod(Z + (Z - A) * .09, Z + (Z - A) * .15, .02, .02, "black", 8), "chest")
+    for k in (.28, .7): g(rod(A + (Z - A) * (k - .025), A + (Z - A) * (k + .025), .072, .072, "black", 12, 0), "chest")
+    g(hose([A + (Z - A) * .05, (-.27, -.15, 1.1), (-.29, -.09, 1.06)], .013, "black", 6), "hips"); g(box((0, .128, 1.262), (.06, .02, .06), "steel", .004), "spine")
 
-    # ---- Skip: a hood, a long coat and a belt of lights
+    # ---- Skip: a hood, a long coat and the balls that open the way, in cups on the belt
     kit[0] = "blink"
     visor(((1.632, .092), (1.638, .1), (1.676, .102), (1.682, .094)))
-    shell([((0, -.012, 1.69), (0, -.012, 1.705), .122, .12), ((0, -.03, 1.6), (0, -.02, 1.66), .112, .116), ((0, -.04, 1.74), (0, -.15, 1.815), .095, .028)], "vest", ((0, .17, 1.64), (.172, .25, .17)), 1100)
-    g(sheet([[((.118 + .03 * j) * math.sin(math.radians(a)), (.1 + .03 * j) * math.cos(math.radians(a)) - .012, 1.58 - .05 * j) for a in range(-160, 161, 32)] for j in range(3)], "vest", .014), lambda p: {"chest": 1})
+    shell([((0, -.012, 1.69), (0, -.012, 1.705), .122, .12), ((0, -.03, 1.6), (0, -.02, 1.66), .112, .116), ((0, -.05, 1.73), (0, -.165, 1.745), .092, .034)], "vest", ((0, .17, 1.64), (.172, .25, .17)), 1100)
+    g(sheet([[((.118 + .03 * j) * math.sin(math.radians(a)), (.1 + .03 * j) * math.cos(math.radians(a)) - .012, 1.58 - .05 * j) for a in range(-160, 161, 32)] for j in range(3)], "vest", .014), "chest")
     for sx, s in sides:
-        rows = [[((.2 + .017 * j) * math.sin(a) * sx, (.137 + .016 * j) * math.cos(a) - .004 - .006 * j, 1.07 - .123 * j) for a in [math.radians(12 + 165 * i / 9) for i in range(10)]] for j in range(5)]
-        g(sheet(rows, "vest", .014), lambda p, s=s: {f"thigh{s}": .8 * ramp(p.z, .98, .58), "hips": 1 - .8 * ramp(p.z, .98, .58)})
+        # the front of each half goes where its leg goes, and the back hangs from the hips
+        rows = [[((.2 + .02 * j) * math.sin(a) * sx, (.137 + .02 * j) * math.cos(a) - .004 - .006 * j, 1.07 - .123 * j) for a in [math.radians(20 + 157 * i / 9) for i in range(10)]] for j in range(5)]
+        g(sheet(rows, "vest", .014), lambda p, s=s: (lambda k: {f"thigh{s}": k, "hips": 1 - k})((.95 if p.y > -.03 else .55) * ramp(p.z, 1.0, .72)))
         g(sheet([[torso(sx * a, z, .024) for a in (5, 30, 60, 90, 120, 150, 180)] for z in (1.07, 1.2, 1.33, 1.46)], "vest", .012), trunk)
-    belt("black", .05)
-    for a in (-150, -100, -52, 52, 100, 150): g(egg(torso(a, 1.035, .03), (.034, .034, .034), "visor", 10), "hips"); g(rod(torso(a, 1.035, .0), torso(a, 1.035, .022), .026, .03, "black", 8), "hips")
+        g(egg((sx * .205, -.01, 1.455), (.092, .1, .07), "vest", 10), "chest")
+    belt("black", .06)
+    for a in (-128, -64, 64, 128): g(egg(torso(a, 1.04, .05), (.056, .056, .056), "visor", 12), "hips"); g(rod(torso(a, 1.04, -.01), torso(a, 1.04, .04), .04, .052, "black", 10), "hips"); c = torso(a, 1.04, .05); g(hose([(c[0] + math.cos(q) * .058, c[1] + math.sin(q) * .058, c[2]) for q in [i / 10 * math.tau for i in range(10)]], .009, "black", 6, closed=True, about=c[:2]), "hips")
 
-    # ---- Shift: the heavy one. A tank of cold on the back, plate on the shoulders and fists to match
+    # ---- Shift: the heavy one. Two tanks of cold on the back, plate on the shoulders and fists to match
     kit[0] = "wall"
     shell([((0, -.012, 1.72), (0, -.01, 1.735), .13, .128), ((0, -.03, 1.63), (0, -.015, 1.7), .124, .127)], "helmet", ((0, .16, 1.655), (.19, .25, .046)), 1400)
     visor(((1.634, .104), (1.639, .112), (1.671, .112), (1.676, .104)), 62)
-    g(box((0, .112, 1.595), (.09, .05, .05), "black", .012), "head"); g(hose([(math.sin(a) * .135, math.cos(a) * .125 - .01, 1.535) for a in [i / 12 * math.tau for i in range(12)]], .03, "vest", 6, closed=True), "chest")
+    g(box((0, .112, 1.595), (.09, .05, .05), "black", .012), "head"); ring(1.535, .135, .125, .03, "vest", "chest")
     v = blob([((-.11, 0, 1.42), (.11, 0, 1.42), .148, .148), ((-.1, 0, 1.17), (.1, 0, 1.17), .145, .145), ((-.11, 0, 1.3), (.11, 0, 1.3), .152, .152)], "vest", .016, 3, 1100, "vest"); squash(v, (0, 0, 1.3), (1.03, .98, 1)); g(v, "chest")
     g(box((0, .165, 1.36), (.24, .04, .16), "helmet", .014), "chest"); g(box((0, 0, 1.02), (.36, .27, .07), "black", .012), "hips")
-    # two tanks, tall enough that their tops stand either side of the neck
+    # two tanks with cooling fins, tall enough that their tops stand either side of the neck
     for x in (-.108, .108):
-        g(rod((x, -.24, 1.12), (x, -.24, 1.58), .092, .092, "steel", 12), "chest"); g(egg((x, -.24, 1.58), (.092, .092, .07), "steel", 12), "chest"); g(egg((x, -.24, 1.12), (.092, .092, .05), "steel", 12), "chest"); g(rod((x, -.24, 1.645), (x, -.24, 1.675), .022, .022, "black", 8), "chest")
-        for z in (1.22, 1.46): g(rod((x, -.24, z - .015), (x, -.24, z + .015), .097, .097, "black", 12), "chest")
+        g(rod((x, -.24, 1.12), (x, -.24, 1.58), .088, .088, "steel", 12), "chest"); g(egg((x, -.24, 1.58), (.088, .088, .07), "steel", 10), "chest"); g(egg((x, -.24, 1.12), (.088, .088, .05), "steel", 10), "chest"); g(rod((x, -.24, 1.645), (x, -.24, 1.675), .022, .022, "black", 8), "chest")
+        for i in range(5): g(rod((x, -.24, 1.2 + i * .08), (x, -.24, 1.22 + i * .08), .104, .104, "black", 10, 0), "chest")
     g(hose([(.108, -.24, 1.665), (.17, -.19, 1.66), (.225, -.08, 1.6), (.22, .06, 1.52), (.17, .14, 1.42)], .016, "black", 6), "chest")
     for sx, s in sides:
-        g(egg((sx * .255, -.012, 1.485), (.122, .122, .09), "helmet", 12), "chest"); g(box((sx * .3, -.012, 1.545), (.14, .2, .022), "helmet", .01), "chest"); g(egg((sx * .295, -.012, 1.42), (.08, .105, .075), "helmet", 10), f"upperArm{s}")
-        g(rod((sx * .395, -.016, 1.208), (sx * .53, .016, 1.066), .074, .066, "helmet", 10), f"foreArm{s}"); g(rod((sx * .43, -.008, 1.17), (sx * .455, -.002, 1.144), .079, .079, "black", 10), f"foreArm{s}"); g(box((sx * .59, .04, 1.0), (.075, .09, .075), "helmet", .014), f"hand{s}")
-        g(blob([((sx * .115, .066, .54), (sx * .115, .066, .48), .064, .058)], "black", .011, 2, 300), f"shin{s}"); g(box((sx * .117, .06, .33), (.1, .035, .3), "helmet", .014), f"shin{s}")
-        g(box((sx * .196, .005, .79), (.03, .13, .22), "helmet", .012), f"thigh{s}")
+        g(egg((sx * .262, -.012, 1.5), (.14, .135, .085), "helmet", 12), "chest"); g(egg((sx * .285, -.012, 1.44), (.115, .125, .075), "helmet", 12), "chest"); g(egg((sx * .3, -.012, 1.385), (.085, .11, .07), "helmet", 10), f"upperArm{s}")
+        g(rod((sx * .395, -.016, 1.208), (sx * .53, .016, 1.066), .078, .07, "helmet", 10), f"foreArm{s}"); g(rod((sx * .43, -.008, 1.17), (sx * .455, -.002, 1.144), .084, .084, "black", 10), f"foreArm{s}"); g(box((sx * .59, .04, 1.0), (.08, .095, .08), "helmet", .014), f"hand{s}")
+        g(blob([((sx * .115, .066, .54), (sx * .115, .066, .48), .07, .064)], "black", .011, 2, 300), f"shin{s}"); g(rod((sx * .117, .0, .44), (sx * .12, -.012, .2), .092, .085, "helmet", 10), f"shin{s}")
+        g(box((sx * .125, .04, .075), (.125, .3, .1), "helmet", .02), f"foot{s}"); g(box((sx * .2, .005, .79), (.04, .14, .24), "helmet", .014), f"thigh{s}")
 
-    # ---- Sonar: ears, a dish and the set that listens
+    # ---- Sonar: ears, a dish held up to the sky and the set that listens
     kit[0] = "pulse"
     slim(); belt()
     for sx, s in sides:
         g(rod((sx * .092, -.002, 1.655), (sx * .142, -.002, 1.655), .052, .046, "black", 12), "head"); g(rod((sx * .142, -.002, 1.655), (sx * .15, -.002, 1.655), .03, .026, "steel", 10), "head")
         g(hose([torso(sx * 40, 1.2, .008), torso(sx * 40, 1.33, .008), torso(sx * 38, 1.45, .008), (sx * .13, .04, 1.505), (sx * .13, -.05, 1.5), torso(sx * 150, 1.44, .008)], .006, "black", 6, wide=.045), "chest")
-        g(blob([((sx * .115, .062, .53), (sx * .115, .062, .49), .056, .052)], "black", .01, 2, 300), f"shin{s}")
     g(hose([(math.sin(a) * .112, -.004, 1.655 + math.cos(a) * .122) for a in [math.radians(-66 + 132 * i / 8) for i in range(9)]], .007, "black", 6, wide=.03, about=(0, -1)), "head")
     g(hose([(-.13, .0, 1.63), (-.125, .07, 1.6), (-.07, .115, 1.585)], .005, "black", 5), "head"); g(egg((-.06, .118, 1.585), (.014, .012, .012), "black", 8), "head")
-    g(rod((.135, -.01, 1.69), (.15, -.04, 1.9), .006, .004, "black", 6), "head"); g(egg((.15, -.04, 1.905), (.012, .012, .012), "steel", 8), "head")
     g(box((0, -.2, 1.3), (.27, .13, .34), "vest", .02), "chest"); g(box((0, -.272, 1.34), (.2, .02, .12), "black", .006), "chest"); g(box((.08, .14, 1.3), (.09, .05, .1), "vest", .01), "chest"); g(box((-.085, .14, 1.31), (.07, .04, .08), "black", .008), "chest")
     for i in range(3): g(rod((-.07 + i * .05, -.285, 1.38), (-.07 + i * .05, -.297, 1.38), .012, .01, "steel", 8), "chest")
-    # the dish looks over the left shoulder
-    D = (-.21, -.22, 1.6); g(rod((-.1, -.21, 1.44), D, .012, .012, "black", 6), "chest")
-    g(turned(lathe([(0, .012), (.006, .07), (.022, .112), (.036, .136), (.04, .136), (.03, .112), (.014, .07), (.008, .012)], 0, 0, 0, "steel", 16), D, -28), "chest"); g(turned(rod((0, .005, 0), (0, .085, 0), .006, .004, "black", 6), D, -28), "chest"); g(turned(egg((0, .09, 0), (.014, .014, .014), "black", 8), D, -28), "chest")
+    # the whip stands on the set, not on the head, and leans back so it stays under the top of a helmet
+    g(rod((.1, -.24, 1.47), (.13, -.34, 1.86), .011, .008, "black", 6), "chest"); g(egg((.131, -.343, 1.87), (.026, .026, .026), "steel", 8), "chest")
+    # the dish, on a mast out past the left shoulder and tipped up, so it is never edge-on and never lost against the head
+    D = (-.275, -.25, 1.6); g(hose([(-.1, -.23, 1.44), (-.22, -.25, 1.47), D], .014, "black", 6), "chest")
+    for part in (lathe([(0, .014), (.008, .07), (.027, .115), (.045, .14), (.05, .14), (.038, .115), (.018, .07), (.012, .014)], 0, 0, 0, "steel", 16), rod((0, .005, 0), (0, .11, 0), .007, .005, "black", 6), egg((0, .115, 0), (.018, .018, .018), "black", 8)): g(turned(turned(part, (0, 0, 0), 55), D, 35, "Z"), "chest")
     g(turned(box((0, 0, 0), (.085, .06, .016), "black", .004), (-.455, -.002, 1.16), -47, "Y"), "foreArmL")
 
-    # ---- Gust: light. Two fans to go up on, and a glider folded behind the shoulders to come down on
+    # ---- Gust: light. Two fans to go up on, and a glider furled on its two spars to come down on
     kit[0] = "updraft"
-    shell([((0, -.012, 1.7), (0, -.012, 1.715), .112, .11), ((0, -.03, 1.63), (0, -.02, 1.68), .104, .108)], "vest", ((0, .17, 1.6), (.4, .25, .17)), 800)
-    g(hose([(math.sin(a) * .114, math.cos(a) * .114 - .012, 1.66) for a in [i / 14 * math.tau for i in range(14)]], .005, "black", 6, wide=.03, closed=True), "head")
+    shell([((0, -.012, 1.7), (0, -.012, 1.715), .112, .11), ((0, -.03, 1.63), (0, -.02, 1.68), .104, .108)], "black", ((0, .17, 1.6), (.4, .25, .17)), 800)
     for sx, s in sides:
         g(rod((sx * .043, .085, 1.657), (sx * .043, .112, 1.657), .04, .037, "black", 12), "head"); g(rod((sx * .043, .112, 1.657), (sx * .043, .117, 1.657), .031, .029, "visor", 12), "head")
-        g(box((sx * .108, -.005, 1.61), (.02, .08, .09), "vest", .008), "head")
+        g(box((sx * .108, -.005, 1.61), (.02, .08, .09), "black", .008), "head")
         g(hose([torso(sx * 35, 1.22, .008), torso(sx * 35, 1.35, .008), torso(sx * 36, 1.45, .008), (sx * .13, .04, 1.505), (sx * .13, -.05, 1.5), torso(sx * 150, 1.44, .008)], .006, "black", 6, wide=.04), "chest")
-        C = (sx * .135, -.235, 1.25); g(turned(band(circle(.104, 0, 16), -.05, .05, .014, "helmet"), C, 118), "chest"); g(turned(rod((0, -.03, 0), (0, .03, 0), .026, .02, "black", 8), C, 118), "chest")
-        for i in range(3): g(turned(turned(box((.05, 0, 0), (.09, .006, .034), "black", .002), (0, 0, 0), i * 120 + 20, "Y"), C, 118), "chest")
-        # the glider: a spar and the cloth furled along it
-        g(hose([(sx * .09, -.215, 1.2), (sx * .23, -.27, 1.5), (sx * .36, -.315, 1.76)], .012, "black", 6), "chest")
-        g(sheet([[(sx * .09, -.215, 1.2), (sx * .04, -.24, 1.3)], [(sx * .23, -.27, 1.5), (sx * .1, -.285, 1.52)], [(sx * .36, -.315, 1.76), (sx * .25, -.32, 1.69)]], "cloth", .022), "chest")
-    g(box((0, -.185, 1.36), (.2, .09, .2), "vest", .02), "chest"); g(hose([torso(a, 1.3, .008) for a in range(-150, 151, 25)], .006, "black", 6, wide=.04), "chest"); belt()
-    # a scarf, with its end over one shoulder
-    g(hose([(math.sin(a) * .1, math.cos(a) * .09 - .008, 1.545 + .012 * math.sin(a * 2)) for a in [i / 12 * math.tau for i in range(12)]], .034, "cloth", 7, closed=True), "chest")
-    g(sheet([[(-.09, -.07, 1.55), (-.03, -.1, 1.56)], [(-.14, -.15, 1.47), (-.07, -.18, 1.48)], [(-.16, -.2, 1.33), (-.08, -.23, 1.34)]], "cloth", .014), "chest")
+        # a fan in a deep shroud, blowing down and a little back
+        C = (sx * .15, -.26, 1.16); g(turned(band(circle(.115, 0, 16), -.07, .07, .03, "helmet"), C, 110), "chest"); g(turned(rod((0, -.05, 0), (0, .05, 0), .034, .026, "black", 8), C, 110), "chest")
+        for i in range(4): g(turned(turned(box((.06, 0, 0), (.1, .008, .045), "black", 0), (0, 0, 0), i * 90 + 20, "Y"), C, 110), "chest")
+        # a spar, with the cloth rolled along it and tied down
+        A, Z = Vector((sx * .07, -.24, 1.3)), Vector((sx * .34, -.42, 1.84)); g(rod(A, Z, .014, .012, "black", 6), "chest"); g(rod(A + (Z - A) * .1, A + (Z - A) * .92, .046, .04, "cloth", 10), "chest")
+        for k in (.2, .5, .8): g(rod(A + (Z - A) * (k - .02), A + (Z - A) * (k + .02), .05, .049, "black", 10, 0), "chest")
+    g(box((0, -.2, 1.3), (.22, .11, .3), "vest", .02), "chest"); g(hose([torso(a, 1.3, .008) for a in range(-150, 151, 25)], .006, "black", 6, wide=.04), "chest"); belt()
+    ring(1.545, .1, .09, .034, "cloth", "chest", seg=7)
 
     arm = bpy.data.armatures.new("rig"); ao = bpy.data.objects.new("rig", arm); bpy.context.collection.objects.link(ao)
     bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode="EDIT")
