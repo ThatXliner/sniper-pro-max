@@ -156,6 +156,24 @@ export function loadGear(kind: LitKind = "viewmodel"): Promise<Gear> {
   });
   gears.set(kind, g); return g;
 }
+/** Ironless: a hooded post near the muzzle and a solid U-notch blade over the receiver, tops level with the eye, so the aim runs over the post tip, through the notch. */
+/** How far back the gun's top reaches along its middle, from `low` up: the end of the receiver nearest the eye. */
+function tail(g: GunModel, low: number, skip: THREE.Object3D[]) {
+  g.root.updateMatrixWorld(true); const back = new THREE.Matrix4().copy(g.root.matrixWorld).invert(), p = new THREE.Vector3(); let z = -Infinity;
+  g.root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o === g.scope || skip.includes(o)) return; for (let a: THREE.Object3D | null = o; a && a !== g.root; a = a.parent) if (a === g.scope) return;
+    const at = o.geometry.getAttribute("position"), to = new THREE.Matrix4().multiplyMatrices(back, o.matrixWorld);
+    for (let i = 0; i < at.count; i++) { p.fromBufferAttribute(at, i).applyMatrix4(to); if (p.y >= low && Math.abs(p.x) < 0.015 && p.z > z) z = p.z; }
+  });
+  return z;
+}
+function irons(g: GunModel, like: THREE.Object3D, m: { rail: [y: number, z: number] }, muzzleZ: number, on: THREE.Object3D[]) {
+  let paint: THREE.Material | undefined; like.traverse((o) => { if (o instanceof THREE.Mesh) paint ??= o.material as THREE.Material; });
+  const y = m.rail[0] + 0.014, rear = tail(g, m.rail[0] - 0.012, on) - 0.006, bit = (w: number, h: number, d: number, x: number, top: number, z: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), paint); o.frustumCulled = false; o.position.set(x, top - h / 2, z); g.root.add(o); on.push(o); };
+  bit(0.006, y - 0.04, 0.006, 0, y, muzzleZ + 0.1); for (const x of [-0.0065, 0.0065]) bit(0.002, 0.012, 0.01, x, y, muzzleZ + 0.1);
+  bit(0.03, 0.02, 0.012, 0, y - 0.01, rear); for (const x of [-0.0115, 0.0115]) bit(0.007, 0.01, 0.012, x, y, rear);
+  g.at.sight.set(0, y, rear + 0.11);
+}
 /** Bolts the chosen parts onto a rifle and moves its aiming point and muzzle to match. */
 export async function fit(g: GunModel, model: string, parts: Fitted) {
   const gear = await loadGear(g.kind), m = MOUNT[model], base = (g.root.userData.stock ??= { muzzle: g.at.muzzle.clone(), sight: g.at.sight.clone(), fore: g.at.fore.clone() }) as Pick<GunModel["at"], "muzzle" | "sight" | "fore">;
@@ -163,9 +181,9 @@ export async function fit(g: GunModel, model: string, parts: Fitted) {
   g.at.muzzle.copy(base.muzzle); g.at.sight.copy(base.sight); g.at.fore.copy(base.fore); g.laser = g.side = null; g.lean = 0; if (g.mag) g.mag.scale.setScalar(1);
   const on: THREE.Object3D[] = (g.root.userData.parts = []), put = (n: string, x: number, y: number, z: number, k = 1) => { const o = gear.take(n); o.position.set(x, y, z); o.scale.setScalar(k); g.root.add(o); on.push(o); return o; };
   const gun = RIFLES.find((r) => r.model === model), chosen = m ? (gun ? partsFor(gun, parts) : partsOf(parts)) : [], has = (id: string) => chosen.some((p) => p.id === id);
-  const bare = !chosen.some((p) => p.slot === "optic"), post = g.root.getObjectByName("front"); if (g.scope) g.scope.visible = bare; if (post) post.visible = bare; if (!m) return;
+  const bare = !chosen.some((p) => p.slot === "optic"), post = g.root.getObjectByName("front"); if (g.scope) g.scope.visible = bare; if (post) post.visible = bare || has("ironless"); if (!m) return;
   for (const p of chosen) {
-    if (p.id === "ironless") g.at.sight.y = m.rail[0] + 0.016;
+    if (p.id === "ironless") irons(g, gear.take("suppressor"), m, base.muzzle.z, on);
     else if (p.slot === "optic") { const [y, z] = m.rail, at = z - (p.id === "longscope" ? 0.07 : 0); put(p.id, 0, y, at); if (p.id === "reddot") put("reddot_glass", 0, y, at); g.at.sight.copy(gear.mark(`${p.id}_sight`)).add(new THREE.Vector3(0, y, at + (p.id === "reddot" ? 0.09 : 0))); }
     if (p.alt === "side") { const at = new THREE.Vector3(0, m.rail[0], m.rail[1] - AHEAD), on = (n: string) => (put(n, at.x, at.y, at.z).rotation.z = -LEAN); on(p.id); if (p.id === "sidedot") on("sidedot_glass"); g.lean = LEAN; g.side = gear.mark(`${p.id}_sight`).applyAxisAngle(new THREE.Vector3(0, 0, 1), -LEAN).add(at); if (p.id === "sidedot") g.side.z += 0.09; }
     if (p.alt === "up") { put(p.id, 0, m.rail[0], m.rail[1]); g.side = gear.mark(`${p.id}_sight`).add(new THREE.Vector3(0, m.rail[0], m.rail[1])); }
