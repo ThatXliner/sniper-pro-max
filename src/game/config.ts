@@ -139,7 +139,7 @@ export const sighted = (r: Rifle, side: boolean): Rifle => (side && r.side ? { .
 const raise = (r: Rifle, k: number): Partial<Rifle> => ({ ads: r.ads * k, ...(r.side ? { side: { ...r.side, ads: r.side.ads * k } } : {}) });
 
 export type Slot = "optic" | "muzzle" | "under" | "mag";
-export interface Part { id: string; slot: Slot; name: string; note: string; /** an extra sight you swap to: canted off the side of the rail, or standing up on top of it */ alt?: "side" | "up"; /** goes only on a gun whose `only` names it */ listed?: true; /** takes the stock scope off, so only a gun that has one takes it */ unscopes?: true; fit(r: Rifle): Partial<Rifle> }
+export interface Part { id: string; slot: Slot; name: string; note: string; /** an extra sight you swap to, canted off the side of the rail */ alt?: "side"; /** goes only on a gun whose `only` names it */ listed?: true; /** takes the stock scope off, so only a gun that has one takes it */ unscopes?: true; fit(r: Rifle): Partial<Rifle> }
 export const SLOTS: { slot: Slot; label: string; bare: string; note: string }[] = [
   { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
   { slot: "under", label: "Under", bare: "Nothing", note: "No extra attachment." }, { slot: "mag", label: "Magazine", bare: "Stock", note: "The usual one." },
@@ -153,11 +153,9 @@ export const partsFor = (r: Parameters<typeof takes>[0], f?: Fitted) => partsOf(
 /** Every part gives something and costs something. */
 export const PARTS: Part[] = [
   // first, so they're timed against the bare gun whatever optic goes on after
-  { id: "sidedot", slot: "under", alt: "side", name: "Side red dot", note: "A clear view for close range. The main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.1, side: { scope: "dot", zoom: [1.35, 1.35], ads: r.ads * (r.scope === "none" ? 0.95 : 0.55) } }) },
+  { id: "sidedot", slot: "under", alt: "side", name: "Side red dot", note: "A clear view for close range. A little heavier, and the main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.1, move: r.move * 0.99, side: { scope: "dot", zoom: [1.35, 1.35], ads: r.ads * (r.scope === "none" ? 0.95 : 0.55) } }) },
   { id: "sideacog", slot: "under", alt: "side", name: "Side ACOG", note: "2× next to your main sight. Heavier, and slower to raise.", fit: (r) => ({ ads: r.ads * 1.15, move: r.move * 0.98, side: { scope: "chevron", zoom: [2, 2], ads: r.ads * (r.scope === "none" ? 1.15 : 0.78) } }) },
-  // iron sights: no glass, no picture, you look down the real thing. The ring is the quicker, the notch the tighter
-  { id: "notchup", slot: "under", alt: "up", name: "Notch irons", note: "Open notch and post on top of the rail. A bit closer, and quick to raise. The main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.06, side: { scope: "none", zoom: [1.15, 1.15], ads: r.ads * (r.scope === "none" ? 0.92 : 0.42) } }) },
-  { id: "ghostup", slot: "under", alt: "up", name: "Ghost ring", note: "A ring and a post on top of the rail. The quickest to raise, a wider view. The main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.05, side: { scope: "none", zoom: [1.1, 1.1], ads: r.ads * (r.scope === "none" ? 0.82 : 0.32) } }) },
+  // canted iron sights: no glass, no picture, you look down the real thing. The ring is the quicker, the notch the tighter
   { id: "notchside", slot: "under", alt: "side", name: "Side notch irons", note: "Notch and post, canted to the side. A bit closer. Heavier, and the main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.04, move: r.move * 0.99, side: { scope: "none", zoom: [1.15, 1.15], ads: r.ads * (r.scope === "none" ? 0.95 : 0.46) } }) },
   { id: "ghostside", slot: "under", alt: "side", name: "Side ghost ring", note: "Ring and post, canted to the side. The quickest to raise, a wider view. Heavier, and the main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.04, move: r.move * 0.99, side: { scope: "none", zoom: [1.1, 1.1], ads: r.ads * (r.scope === "none" ? 0.85 : 0.36) } }) },
   { id: "ironless", slot: "optic", unscopes: true, name: "Ironless", note: "Take the scope off. A clean, open view, quick to raise, but no zoom.", fit: (r) => ({ scope: "none", zoom: [1.1, 1.1], ads: r.ads * 0.4 }) },
@@ -318,8 +316,8 @@ function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown }): Set
     if (!PARTS.some((p) => p.slot === "under" && p.id === parts.under) && altPart(side)) parts.under = side;
     return { ...l, parts };
   });
-  // a part that doesn't go on the gun it was saved for is dropped
-  for (const l of s.loadouts) for (const p of PARTS) if (l.parts[p.slot] === p.id && !takes(rifleOf(l), p)) delete l.parts[p.slot];
+  // a part that's gone from the game, or doesn't go on the gun it was saved for, is dropped
+  for (const l of s.loadouts) for (const slot of Object.keys(l.parts) as Slot[]) { const p = PARTS.find((q) => q.slot === slot && q.id === l.parts[slot]); if (!p || !takes(rifleOf(l), p)) delete l.parts[slot]; }
   if (!SIDEARMS.some((r) => r.id === s.second)) s.second = PISTOL.id;
   return { ...s, tunes: Object.fromEntries(Object.entries(s.tunes).map(([id, t]) => [now(id), t])) };
 }

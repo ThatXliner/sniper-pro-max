@@ -40,7 +40,7 @@ test("saved and synced canted sights move to Under when it has room", () => {
 
 test("Under contains the extra sights and the existing attachments", () => {
   expect(SLOTS.map((s) => s.slot)).toEqual(["optic", "muzzle", "under", "mag"]);
-  expect(PARTS.filter((p) => p.slot === "under").map((p) => p.id)).toEqual(["sidedot", "sideacog", "notchup", "ghostup", "notchside", "ghostside", "bipod", "foregrip", "laser", "tracker"]);
+  expect(PARTS.filter((p) => p.slot === "under").map((p) => p.id)).toEqual(["sidedot", "sideacog", "notchside", "ghostside", "bipod", "foregrip", "laser", "tracker"]);
   expect(partsOf({ side: "sidedot", under: "foregrip" }).map((p) => p.id)).toEqual(["sidedot", "foregrip"]);
   expect(partsOf({ side: "sidedot", under: "sideacog" }).map((p) => p.id)).toEqual(["sideacog"]);
 });
@@ -50,7 +50,7 @@ test("a gun that was listed twice keeps the kit in use, or else the one with mor
 });
 
 test("no mix of parts costs a rifle any of its damage or breaks its numbers", () => {
-  expect(kits.length).toBe(5 * 3 * 11 * 3);
+  expect(kits.length).toBe(5 * 3 * 9 * 3);
   for (const r of RIFLES) for (const f of kits) { const q = fitted(r, f); expect(q.damage).toEqual(r.damage); if (r.action === "single") expect(q.mag).toBe(1); else expect(q.mag).toBeGreaterThanOrEqual(3); expect(Number.isInteger(q.mag)).toBe(true); for (const n of [q.ads, q.reload, q.move, q.velocity, q.kick, ...q.zoom]) expect(n).toBeGreaterThan(0); }
 });
 test("fitting parts leaves the stock rifle alone", () => { const r = RIFLES[0]!, before = JSON.stringify(r); fitted(r, { optic: "reddot", muzzle: "suppressor", under: "bipod", mag: "extended" }); expect(JSON.stringify(r)).toBe(before); });
@@ -72,7 +72,7 @@ test("tuning quickens both sights and switching to a foregrip removes the canted
   expect(grip.side).toBeUndefined();
   expect(grip.ads / RIFLES[0]!.ads).toBeCloseTo(0.8, 9);
 });
-const IRONS = ["notchup", "ghostup", "notchside", "ghostside"];
+const IRONS = ["notchside", "ghostside"];
 test("iron sights are a clear view down the gun: no glass, a little zoom, and very quick", () => {
   for (const r of RIFLES.filter((r) => slotsOf(r).length && !r.flint)) for (const optic of ["", "acog", "longscope"]) for (const id of IRONS.filter((id) => takes(r, PARTS.find((p) => p.id === id)!))) {
     const two = fitted(r, { optic, under: id }), one = fitted(r, { optic }), side = sighted(two, true);
@@ -81,15 +81,19 @@ test("iron sights are a clear view down the gun: no glass, a little zoom, and ve
     if (r.scope !== "none") expect(side.ads).toBeLessThan(r.ads * 0.5);
   }
 });
-test("a ghost ring is quicker than a notch and post, whichever way it's mounted", () => {
+test("a ghost ring is quicker than a notch and post, with a wider view", () => {
   const r = RIFLES[0]!, t = (id: string) => sighted(fitted(r, { under: id }), true).ads;
-  expect(t("ghostup")).toBeLessThan(t("notchup")); expect(t("ghostside")).toBeLessThan(t("notchside"));
-  expect(sighted(fitted(r, { under: "ghostup" }), true).zoom[0]).toBeLessThan(sighted(fitted(r, { under: "notchup" }), true).zoom[0]);
+  expect(t("ghostside")).toBeLessThan(t("notchside"));
+  expect(sighted(fitted(r, { under: "ghostside" }), true).zoom[0]).toBeLessThan(sighted(fitted(r, { under: "notchside" }), true).zoom[0]);
 });
-test("every extra sight costs the main sight some speed, and only one fits Under", () => {
-  for (const id of ["sidedot", "sideacog", ...IRONS]) expect(fitted(RIFLES[0]!, { under: id }).ads).toBeGreaterThan(RIFLES[0]!.ads);
-  expect(partsOf({ under: "ghostup" }).map((p) => p.alt)).toEqual(["up"]); expect(partsOf({ under: "ghostside" }).map((p) => p.alt)).toEqual(["side"]);
-  expect(partsOf({ under: "notchup", side: "ghostside" }).map((p) => p.id)).toEqual(["notchup"]);
+test("irons stand on the rail only as the optic: a saved top-mounted pair comes off", () => {
+  for (const id of ["notchup", "ghostup"]) expect(saved({ loadouts: [kit("scout", { under: id, mag: "extended" })], pick: 0 }).loadouts.find((l) => l.rifle === "scout")).toEqual(kit("scout", { mag: "extended" }));
+  expect(PARTS.filter((p) => p.slot === "under" && p.alt).every((p) => p.alt === "side")).toBe(true);
+});
+test("every side sight slows your aim and your feet a little, and only one fits Under", () => {
+  for (const p of PARTS.filter((p) => p.alt)) { const q = fitted(RIFLES[0]!, { under: p.id }); expect(q.ads).toBeGreaterThan(RIFLES[0]!.ads); expect(q.move).toBeLessThan(RIFLES[0]!.move); }
+  expect(partsOf({ under: "ghostside" }).map((p) => p.alt)).toEqual(["side"]);
+  expect(partsOf({ under: "notchside", side: "ghostside" }).map((p) => p.id)).toEqual(["notchside"]);
   expect(fitted(RIFLES[0]!, { under: "bipod" }).side).toBeUndefined();
 });
 test("iron sights saved apart from Under move to it, and survive a trip over the wire", () => {

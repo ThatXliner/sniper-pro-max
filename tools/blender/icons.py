@@ -8,7 +8,7 @@ COL = {"paint": (.09, .1, .09), "wood": (.2, .07, .025), "black": (.035, .036, .
 DYE = {"awp": (.075, .085, .045), "scout": (.15, .165, .18), "barrett": (.24, .185, .11), "frag": (.09, .12, .035), "kabar": (.18, .055, .02), "kukri": (.09, .025, .01), "ak47": (.3, .125, .035), "m16": (.045, .047, .052), "ppsh": (.25, .1, .035), "r870": (.21, .075, .028), "sharps": (.22, .085, .03), "bfg50": (.075, .08, .09), "bb": (.24, .085, .03), "musket": (.23, .085, .028), "potato": (.72, .7, .62), "paintball": (.03, .13, .5), "firework": (.36, .19, .08)}
 RIFLES = {"intervention": "intervention", "awp": "awp", "scout": "scout", "mosin": "bolt_action_rifle_7_62", "dragunov": "dragunov", "barrett": "barrett", "ak47": "ak47", "m16": "m16", "ppsh": "ppsh", "sharps": "sharps", "musket": "musket", "potato": "potato", "bfg50": "bfg50"}
 SIDEARMS = {"pistol": "service_pistol", "r870": "r870", "deagle": "deagle", "bb": "bb", "paintball": "paintball", "firework": "firework"}
-GEAR = ["kabar", "karambit", "kukri", "frag", "impact", "stun", "suppressor", "brake", "reddot", "acog", "longscope", "sidedot", "sideacog", "notchup", "ghostup", "notchside", "ghostside", "bipod", "foregrip", "laser", "mosin_mag", "mosin_clip", "musket_laser", "tracker"]
+GEAR = ["kabar", "karambit", "kukri", "frag", "impact", "stun", "suppressor", "brake", "reddot", "acog", "longscope", "sidedot", "sideacog", "notchside", "ghostside", "bipod", "foregrip", "laser", "mosin_mag", "mosin_clip", "musket_laser", "tracker"]
 IRONLESS = ["intervention", "awp", "barrett", "scout", "mosin", "dragunov", "sharps", "bfg50"]  # the guns that came with a scope to take off
 SIDE, THREEQ = Vector((-6, -.5, .9)), Vector((-5, -3.4, 2))
 
