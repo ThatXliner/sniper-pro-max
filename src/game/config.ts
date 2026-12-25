@@ -18,6 +18,7 @@ export interface Rifle {
   bead?: { eye: number; bounces: number };
   /** a smoothbore set off by a flint. The ball flies up to `wander` degrees off however well you aim, and leaves `hang` seconds after the pan flashes. The bayonet stands in for your knife */
   flint?: { wander: number; hang: number; bayonet: Knife };
+  /** what it is when it's a knife or something like one */ blade?: Knife;
   /** something other than a bullet comes out */
   throws?: Throw;
   /** held out in both hands, with no stock */
@@ -111,7 +112,7 @@ export const RIFLES: Rifle[] = [
   { id: "sharps", name: "Sharps 1874", model: "sharps", blurb: "One big, slow bullet that hits harder the farther it flies. Aim high, and stay out of doorways.", action: "single", cycle: 0.3, mag: 1, reload: 1.4, ads: 0.28, zoom: [3, 6], move: 0.95, velocity: 236, drop: GRAVITY, power: 3.4, kick: 1.55, damage: { head: 300, torso: 150, limb: 85 }, hipSpread: 2.8, scope: "ladder", sound: { shot: "shot_sharps", pitch: 1, low: 1.35 }, paint: 0x744525, falloff: [[15, 0.28], [60, 1]] },
   { id: "musket", name: "Brown Bess", model: "musket", blurb: "One lead ball and a great deal of smoke. It goes roughly where you point it.", action: "single", cycle: 0.3, mag: 1, reload: 6, ads: 0.26, zoom: [1.25, 1.25], move: 0.94, velocity: 294, drop: GRAVITY, power: 1.6, kick: 1.7, damage: { head: 300, torso: 180, limb: 90 }, hipSpread: 1.6, scope: "none", sound: { shot: "shot_musket", pitch: 1, low: 1.5 }, paint: 0x945a30,
     only: ["laser", "tracker"],
-    flint: { wander: 0.9, hang: 0.12, bayonet: { id: "bayonet", name: "Bayonet", blurb: "", swing: 0.85, reach: 3.7, arc: 7, cleave: false, front: 130, back: 240, move: 1 } } },
+    flint: { wander: 0.9, hang: 0.12, bayonet: { id: "bayonet", name: "Bayonet", blurb: "", swing: 0.85, reach: 3.7, arc: 7, cleave: false, front: 130, back: 240, move: 1, window: [0.1, 0.5] } } },
   { id: "potato", name: "Potato cannon", model: "potato", blurb: "It's a potato, and it's coming in fast. Nobody wants that on their gravestone.", action: "single", throws: { what: "potato", girth: 0.06, near: 3 }, cycle: 0.3, mag: 1, reload: 3.2, ads: 0.24, zoom: [1.25, 1.25], move: 0.96, velocity: 116, drop: GRAVITY, zero: 12, power: 0, kick: 1.2, damage: { head: 200, torso: 150, limb: 110 }, hipSpread: 1.8, scope: "none", sound: { shot: "shot_potato", pitch: 1, low: 0 }, paint: 0xe4e1d6 },
   // the one for walls: nothing else may have more `power`, and three seconds between shots is what that costs
   { id: "bfg50", name: "BFG 50", model: "bfg50", blurb: "A .50 cal this big doesn't care much about walls. It only holds a single round, so take your time and make it a good one.", action: "single", turnbolt: true, cycle: 0.3, mag: 1, reload: 3.3, ads: 0.4, zoom: [5, 10], move: 0.84, velocity: 1800, drop: GRAVITY, power: 6, kick: 2.1, damage: { head: 400, torso: 300, limb: 90 }, loud: 80, hipSpread: 3.6, scope: "mildot", sound: { shot: "shot_bfg", pitch: 1, low: 1.5, works: "fifty" }, paint: 0x4a4d52 },
@@ -182,14 +183,28 @@ export const partsOf = (f: Fitted = {}) => {
 };
 export const fitted = (r: Rifle, f?: Fitted): Rifle => partsFor(r, f).reduce((q, p) => ({ ...q, ...p.fit(q) }), r);
 
-export interface Knife { id: string; name: string; blurb: string; /** seconds per swing */ swing: number; reach: number; /** half-angle of the cut, in degrees */ arc: number; /** cuts everyone in the arc instead of the first */ cleave: boolean; front: number; back: number; move: number }
+/** How a hand works the thing: a knife cuts across and thrusts, a bat sweeps level, a hammer comes down from above, a stick sweeps low and long. */
+export type Style = "blade" | "bat" | "hammer" | "stick";
+export interface Knife {
+  id: string; name: string; blurb: string; /** seconds per swing */ swing: number; reach: number; /** half-angle of the cut, in degrees */ arc: number; /** cuts everyone in the arc instead of the first */ cleave: boolean;
+  /** damage to a body in front, to a body from behind, and to a head when that isn't the same as the body */ front: number; back: number; head?: number; move: number;
+  /** The part of the swing it hurts in, as fractions of `swing`. Whoever the arc crosses while it's open is hit, once per swing. */
+  window: [open: number, close: number];
+  /** how it's swung; a knife when left out */ style?: Style;
+  /** metres a second it shoves whoever it hits back */ push?: number;
+  /** what it sounds like when it isn't a knife: the cue of a swing, and of a hit. Blunt things don't cut. */ sound?: { swing: string; hit: string };
+}
 export const KNIVES: Knife[] = [
-  { id: "kabar", name: "KA-BAR", blurb: "Plain, dependable, and all the knife most people need.", swing: 0.5, reach: 2.3, arc: 16, cleave: false, front: 120, back: 240, move: 1.22 },
-  { id: "karambit", name: "Karambit", blurb: "Quick and nasty. Much happier behind someone than in front of them.", swing: 0.26, reach: 2.0, arc: 14, cleave: false, front: 60, back: 240, move: 1.28 },
-  { id: "kukri", name: "Kukri", blurb: "Long and slow. Cuts everyone in front of you.", swing: 0.72, reach: 2.9, arc: 42, cleave: true, front: 140, back: 260, move: 1.16 },
+  { id: "kabar", name: "KA-BAR", blurb: "Plain, dependable, and all the knife most people need.", swing: 0.5, reach: 2.3, arc: 16, cleave: false, front: 120, back: 240, move: 1.22, window: [0, 0.6] },
+  { id: "karambit", name: "Karambit", blurb: "Quick and nasty. Much happier behind someone than in front of them.", swing: 0.26, reach: 2.0, arc: 14, cleave: false, front: 60, back: 240, move: 1.28, window: [0, 0.65] },
+  { id: "kukri", name: "Kukri", blurb: "Long and slow. Cuts everyone in front of you.", swing: 0.72, reach: 2.9, arc: 42, cleave: true, front: 140, back: 260, move: 1.16, window: [0, 0.6] },
+  { id: "machete", name: "Machete", blurb: "A knife with ambition. Reaches farther, and stays dangerous for nearly the whole swing.", swing: 0.58, reach: 2.65, arc: 20, cleave: false, front: 130, back: 250, move: 1.2, window: [0, 0.8] },
+  { id: "bat", name: "Baseball bat", blurb: "Slow, heavy, and it sweeps the whole room. Whoever it finds knows about it.", swing: 0.8, reach: 3.05, arc: 56, cleave: true, front: 100, back: 200, head: 150, move: 1.08, window: [0.12, 0.7], style: "bat", sound: { swing: "bat_swing", hit: "bat_hit" } },
+  { id: "hammer", name: "Hammer", blurb: "Short and quick. A hit to the head is the end of it.", swing: 0.4, reach: 1.9, arc: 13, cleave: false, front: 55, back: 120, head: 120, move: 1.25, window: [0, 0.6], style: "hammer", sound: { swing: "hammer_swing", hit: "hammer_hit" } },
+  { id: "hockey_stick", name: "Hockey stick", blurb: "Long reach and a wide sweep, and whoever it hits goes backwards.", swing: 0.62, reach: 3.2, arc: 46, cleave: true, front: 70, back: 160, move: 1.12, window: [0.08, 0.7], style: "stick", push: 5, sound: { swing: "stick_swing", hit: "stick_hit" } },
 ];
 /** A knife in the shape the rest of the game expects from whatever you're holding. */
-export const inHand = (k: Knife): Rifle => ({ ...PISTOL, handgun: false, id: k.id, name: k.name, model: k.id, cycle: k.swing, mag: 1, move: k.move, kick: 0, hipSpread: 0 });
+export const inHand = (k: Knife): Rifle => ({ ...PISTOL, handgun: false, id: k.id, name: k.name, model: k.id, blade: k, cycle: k.swing, mag: 1, move: k.move, kick: 0, hipSpread: 0 });
 /** What somebody has in their hands, as everyone else sees it: a rifle, a sidearm or a knife. */
 export interface Held { id: string; parts: Fitted; paint: number }
 const HANDS = new Map([...RIFLES, ...SIDEARMS, ...KNIVES.map(inHand)].map((r) => [r.id, r]));

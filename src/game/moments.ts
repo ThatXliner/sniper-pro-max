@@ -30,7 +30,7 @@ const TABLE: { kind: string; n: (m: Moment, k: Kill) => number; worth: (n: numbe
   { kind: "silly", n: (_, k) => +(k.weapon in DONE && k.zone !== "head"), worth: () => 55, say: (_, k) => DONE[k.weapon]! },
   { kind: "wallbang", n: (_, k) => k.tags.walls, worth: () => 55, say: () => "Through the wall" },
   { kind: "no scope", n: (_, k) => +(!k.tags.by && !k.tags.scoped), worth: (_, k) => 45 + k.distance / 2, say: () => "No scope" },
-  { kind: "blade", n: (_, k) => +(k.tags.by === "backstab" || k.tags.by === "knife" || k.tags.by === "bayonet"), worth: () => 45, say: (_, k) => (k.tags.by === "backstab" ? "Backstab" : k.tags.by === "knife" ? "Knifed" : "Bayoneted") },
+  { kind: "blade", n: (_, k) => +(k.tags.by === "backstab" || k.tags.by === "knife" || k.tags.by === "blunt" || k.tags.by === "bayonet"), worth: () => 45, say: (_, k) => (k.tags.by === "backstab" ? "Backstab" : k.tags.by === "knife" ? "Knifed" : k.tags.by === "blunt" ? "Clubbed" : "Bayoneted") },
   { kind: "air", n: (m, k) => +(k.tags.airborne && !m.hops), worth: () => 40, say: () => "Mid-air" },
   { kind: "slide", n: (_, k) => +(k.tags.sliding && !k.tags.airborne), worth: () => 35, say: () => "Sliding" },
   { kind: "quickscope", n: (_, k) => +(!k.tags.by && k.tags.scoped && k.tags.sinceScoped < 0.28), worth: () => 25, say: () => "Quickscope" },
