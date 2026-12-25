@@ -17,7 +17,7 @@ import { aims, DIFFICULTY, DRINK, PACKS, earnsXp, FIELD, GUNS, HEAL, NADES, PIST
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Fx } from "./fx";
-import { Bottle, DRINK, Swing, blunt, canSwing } from "./melee";
+import { Bottle, SWIG, Swing, blunt, canSwing } from "./melee";
 import { Tracker } from "./tracker";
 import { aimMark } from "./aimpoint";
 import { characterOf } from "./characters";
@@ -464,8 +464,8 @@ export class Game {
   /** The drink and the flip, which the bottle is whole again at the end of. */
   private drinking(a: Extract<GunAct, { kind: "reload" }>, dt: number) {
     const was = a.t, at = (k: number) => was < k && a.t >= k; a.t += dt / this.gun.reload;
-    if (at(DRINK.pop)) this.audio.play("bottle_pop", { vary: 0.03 });
-    for (const g of DRINK.glugs) if (at(g)) this.audio.play("bottle_glug", { vary: 0.05 });
+    if (at(SWIG.pop)) this.audio.play("bottle_pop", { vary: 0.03 });
+    for (const g of SWIG.glugs) if (at(g)) this.audio.play("bottle_glug", { vary: 0.05 });
     if (this.bottle.drank(was, a.t)) this.audio.play("bottle_catch", { vary: 0.03 });
     if (a.t >= 1) this.act = { kind: "idle" };
   }

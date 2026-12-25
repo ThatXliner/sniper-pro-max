@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { KNIVES, inHand, shatters, weaponOf } from "../src/game/config";
-import { Bottle, DRINK, Swing, blunt, canSwing } from "../src/game/melee";
+import { Bottle, SWIG, Swing, blunt, canSwing } from "../src/game/melee";
 
 const bottle = KNIVES.find((k) => k.id === "bottle")!;
 
@@ -21,14 +21,14 @@ test("a swing with a whole bottle does hit, and is done at the first person it f
 });
 test("the reload restores it at the catch, and not a moment before", () => {
   const b = new Bottle(); b.struck(true); let t = 0, caught = -1;
-  while (t < 1) { const was = t; t = Math.min(1, t + 1 / 60 / bottle.reload!); if (b.drank(was, t) && caught < 0) caught = t; if (t < DRINK.catch) expect(b.whole).toBe(false); }
-  expect(caught).toBeGreaterThanOrEqual(DRINK.catch); expect(caught).toBeLessThan(DRINK.catch + 0.05); expect(b.whole).toBe(true); expect(canSwing(bottle, b)).toBe(true);
+  while (t < 1) { const was = t; t = Math.min(1, t + 1 / 60 / bottle.reload!); if (b.drank(was, t) && caught < 0) caught = t; if (t < SWIG.catch) expect(b.whole).toBe(false); }
+  expect(caught).toBeGreaterThanOrEqual(SWIG.catch); expect(caught).toBeLessThan(SWIG.catch + 0.05); expect(b.whole).toBe(true); expect(canSwing(bottle, b)).toBe(true);
 });
 test("drinking a bottle when you hold a whole one changes nothing, and a fresh one is whole", () => {
   const b = new Bottle(); expect(b.drank(0, 1)).toBe(false); expect(b.whole).toBe(true); b.struck(true); b.fresh(); expect(b.whole).toBe(true);
 });
 test("the drink goes in order: a pop, glugs, then the flip, then the catch", () => {
-  const { pop, glugs, lower, flip, catch: caught } = DRINK;
+  const { pop, glugs, lower, flip, catch: caught } = SWIG;
   expect([pop, ...glugs, lower, flip[0], flip[1], caught].every((x, i, a) => i === 0 || x >= a[i - 1]!)).toBe(true); expect(caught).toBeLessThan(1);
 });
 test("it's a club by the neck that counts as Clubbed, and it's the only weapon that breaks", () => {

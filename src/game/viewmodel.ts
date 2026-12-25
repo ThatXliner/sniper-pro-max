@@ -8,7 +8,7 @@ import type { Player } from "./player";
 import { handAt, HALF, lockAt, PAPER, rodAt, stance, steadyAt } from "./drill";
 import { COCKED, during, rodded, type Lock } from "./flintlock";
 import { BREAK, POUR, SEAT } from "./reload";
-import { DRINK } from "./melee";
+import { SWIG } from "./melee";
 import { shared } from "../engine/lighting";
 import { screen } from "../engine/pipeline";
 import { grab } from "./passage";
@@ -315,7 +315,7 @@ export class ViewModel {
     this.drink = this.style === "bottle" && act.kind === "reload" ? act.t : -1;
     if (this.drink >= 0) {
       // the old neck falls out of the hand, a fresh bottle comes up by its body, is tipped back to the mouth, and comes down to be flipped
-      const t = this.drink, low = 1 - seg(t, 0, 0.07, OUT), lift = seg(t, 0.06, 0.2, OUT) * (1 - seg(t, DRINK.catch - 0.02, 0.99, IN)), tip = seg(t, 0.2, 0.32, IO) * (1 - seg(t, 0.5, 0.58, IO)), toss = Math.sin(Math.PI * seg(t, DRINK.flip[0], DRINK.flip[1], IO)), kick = seg(t, DRINK.catch - 0.02, DRINK.catch + 0.03, OUT) * (1 - seg(t, DRINK.catch + 0.03, 1));
+      const t = this.drink, low = 1 - seg(t, 0, 0.07, OUT), lift = seg(t, 0.06, 0.2, OUT) * (1 - seg(t, SWIG.catch - 0.02, 0.99, IN)), tip = seg(t, 0.2, 0.32, IO) * (1 - seg(t, 0.5, 0.58, IO)), toss = Math.sin(Math.PI * seg(t, SWIG.flip[0], SWIG.flip[1], IO)), kick = seg(t, SWIG.catch - 0.02, SWIG.catch + 0.03, OUT) * (1 - seg(t, SWIG.catch + 0.03, 1));
       pos.y += -0.3 * low + 0.1 * lift + 0.04 * toss - 0.03 * kick; pos.x += -0.1 * lift - 0.08 * low; pos.z += 0.02 * lift; rot.x += 0.45 * lift + 1.0 * tip + 0.12 * kick; rot.z += -0.3 * lift * (1 - tip);
     }
     if (act.kind === "swing" && this.style !== "blade") {
@@ -328,7 +328,7 @@ export class ViewModel {
     }
     const lag = this.lag.step(dt, clamp(-look.y * 0.0022, -0.07, 0.07), clamp(-look.x * 0.0022, -0.09, 0.09)), kp = this.pos.step(dt), kr = this.rot.step(dt), np = this.nudge.step(dt), nr = this.tilt.step(dt);
     this.holder.position.copy(pos).add(kp).add(np).add(v(lag.y * 0.4, -lag.x * 0.3, 0)); this.holder.rotation.set(rot.x + (kr.x + nr.x) * 0.1 + lag.x, rot.y + lag.y, rot.z + nr.z * 0.1 - lag.y, "YXZ");
-    const { R, L } = this.want; copy(R, FIST); if (this.drink >= 0) { const open = seg(this.drink, DRINK.flip[0] - 0.02, DRINK.flip[0] + 0.05) * (1 - seg(this.drink, DRINK.catch - 0.06, DRINK.catch)); for (let i = 0; i < JOINTS; i++) R.curl[i] = FIST.curl[i]! + (SHAPE.open[i]! - FIST.curl[i]!) * 0.7 * open; }
+    const { R, L } = this.want; copy(R, FIST); if (this.drink >= 0) { const open = seg(this.drink, SWIG.flip[0] - 0.02, SWIG.flip[0] + 0.05) * (1 - seg(this.drink, SWIG.catch - 0.06, SWIG.catch)); for (let i = 0; i < JOINTS; i++) R.curl[i] = FIST.curl[i]! + (SHAPE.open[i]! - FIST.curl[i]!) * 0.7 * open; }
     const inv = this.holder.quaternion.clone().invert(); L.pos.set(-0.19, -0.205 - 0.05 * s - (act.kind === "swing" ? 0.13 * Math.sin(Math.PI * clamp(act.t, 0, 1)) : 0), -0.4).add(v(-Math.cos(a) * 0.02 * s, Math.sin(g) * 0.008 * w, -Math.sin(a - 0.4) * 0.06 * s)).sub(this.holder.position).applyQuaternion(inv); L.quat.copy(GUARD).premultiply(inv); for (let i = 0; i < JOINTS; i++) L.curl[i] = SHAPE.easy[i]! * 1.5;
   }
 
@@ -338,7 +338,7 @@ export class ViewModel {
     const t = this.drink, whole = this.loaded || t >= 0.06; bottle.visible = whole; stub.visible = !whole && t < 0.06;
     if (t < 0) { bottle.position.set(0, -0.024, -0.034); bottle.rotation.set(0, 0, Math.PI / 2); return; }
     // held by its body until the flip, by its neck after: where on the bottle the hand is
-    const body = 1 - seg(t, DRINK.catch - 0.1, DRINK.catch - 0.01), u = seg(t, DRINK.flip[0], DRINK.flip[1] - 0.02, IO), spin = (Math.PI + 3 * Math.PI * u) * FLIP.way;
+    const body = 1 - seg(t, SWIG.catch - 0.1, SWIG.catch - 0.01), u = seg(t, SWIG.flip[0], SWIG.flip[1] - 0.02, IO), spin = (Math.PI + 3 * Math.PI * u) * FLIP.way;
     const q = new THREE.Quaternion().setFromAxisAngle(FLIP.axis.clone().applyQuaternion(hand.clone().invert()), spin).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)).multiply(new THREE.Quaternion().setFromAxisAngle(v(0, 0, 1), 0)));
     const grip = v(0, FLIP.body * body, 0).applyQuaternion(q); bottle.quaternion.copy(q); bottle.position.set(0, -0.024, -0.034).sub(grip);
   }
