@@ -77,7 +77,7 @@ export interface GunModel {
   /** the parts of a BB gun, and the little door the BBs go in by. The tube they come in and the stream of them stay out of sight until you pour */
   toy?: Record<"lever" | "thong" | "tube" | "stream" | "port", THREE.Object3D> | null;
   /** a flintlock's cock, the frizzen it strikes, the ramrod and a paper cartridge */
-  flint?: Record<"hammer" | "frizzen" | "ramrod" | "round", THREE.Object3D> & { /** where the priming goes off */ pan: THREE.Vector3; /** what you aim with */ stud: THREE.Vector3; /** the point of the bayonet */ tip: THREE.Vector3 } | null;
+  flint?: Record<"hammer" | "frizzen" | "ramrod" | "round", THREE.Object3D> & { /** where the priming goes off */ pan: THREE.Vector3; /** the top of the front sight, what you aim with */ stud: THREE.Vector3; /** the point of the bayonet */ tip: THREE.Vector3 } | null;
   /** what a silly gun throws, a separate piece so it can leave, and a hopper's lid */
   stuff?: { what: "potato" | "paint" | "firework"; load: THREE.Object3D; lid: THREE.Object3D | null } | null;
   mats: Mats; kind: LitKind;
@@ -88,6 +88,15 @@ export interface GunModel {
 const cache = new Map<string, Promise<THREE.Group>>();
 const load = (f: string) => { let p = cache.get(f), u = file(`/models/${f}.glb`); if (!p) cache.set(f, (p = gltf.loadAsync(u, streaming(u)).then((g) => g.scene as unknown as THREE.Group))); return p; };
 
+/** The Bess has no sights, so it gets a small blade on the bayonet lug and a notch on the tang, tops level with the eye, which sits above the lock so the lock hangs low in the view. Moves `stud` and `sight` to the tops. */
+const SIGHTS = { front: { up: 0.011, base: 0.062, wide: 0.0025, deep: 0.007 }, rear: { z: 0.12, top: 0.14, notch: 0.136, base: 0.06, wide: 0.01, ear: 0.002, deep: 0.01 } };
+function sights(root: THREE.Object3D, mats: Mats, stud: THREE.Vector3, sight: THREE.Vector3) {
+  const bit = (w: number, top: number, base: number, d: number, x: number, z: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, top - base, d), mats.steel); o.position.set(x, (top + base) / 2, z); o.frustumCulled = false; root.add(o); };
+  const f = SIGHTS.front, r = SIGHTS.rear; stud.y += f.up; bit(f.wide, stud.y, f.base, f.deep, stud.x, stud.z);
+  bit(r.wide, r.notch, r.base, r.deep, 0, r.z); for (const x of [-1, 1]) bit(r.ear, r.top, r.base, r.deep, x * (r.wide - r.ear) / 2, r.z);
+  sight.set(0, r.top, r.z);
+}
+
 export async function loadGun(file: string, paint: number, kind: LitKind = "viewmodel"): Promise<GunModel> {
   if (file === "service_pistol") return loadPistol(kind);
   if (file === "bolt_action_rifle_7_62") return loadMosin(kind);
@@ -95,12 +104,13 @@ export async function loadGun(file: string, paint: number, kind: LitKind = "view
   const mats = dress(root, kind, paint);
   const v = (n: string) => root.getObjectByName(n)?.position.clone() ?? new THREE.Vector3();
   const [lever, block, hammer, round, frizzen, ramrod] = ["lever", "block", "hammer", "round", "frizzen", "ramrod"].map((n) => root.getObjectByName(n)); if (round) round.visible = false;
+  const stud = v("stud"), sight = v("sight"); if (frizzen && ramrod) sights(root, mats, stud, sight);
   // a bolt gun's loose round is handled the way a magazine is: carried in, and out of sight the rest of the time
   const bolt = root.getObjectByName("bolt") ?? null, loose = bolt && round ? round : null; if (loose) loose.userData.shy = true;
   if (file === "r870") root.getObjectByName("mag")!.userData.shy = true;
   const [thong, tube, stream, port] = ["thong", "tube", "stream", "port"].map((n) => root.getObjectByName(n)), toy = lever && thong && tube && stream && port ? { lever, thong, tube, stream, port } : null; if (toy) toy.tube.visible = toy.stream.visible = false;
   const [spud, pod, rocket, lid] = ["spud", "pod", "rocket", "lid"].map((n) => root.getObjectByName(n)); if (pod) pod.visible = false;
-  return { root, stuff: spud ? { what: "potato", load: spud, lid: null } : rocket ? { what: "firework", load: rocket, lid: null } : pod && lid ? { what: "paint", load: pod, lid } : null, breech: lever && block && hammer && round ? { lever, block, hammer, round } : null, flint: frizzen && ramrod && hammer && round ? { hammer, frizzen, ramrod, round, pan: v("pan"), stud: v("stud"), tip: v("tip") } : null, toy, bolt, mag: root.getObjectByName("mag") ?? loose, scope: root.getObjectByName("scope") ?? null, mats, kind, at: { muzzle: v("muzzle"), sight: v("sight"), fore: v("fore"), eject: v("eject"), knob: v("knob") } };
+  return { root, stuff: spud ? { what: "potato", load: spud, lid: null } : rocket ? { what: "firework", load: rocket, lid: null } : pod && lid ? { what: "paint", load: pod, lid } : null, breech: lever && block && hammer && round ? { lever, block, hammer, round } : null, flint: frizzen && ramrod && hammer && round ? { hammer, frizzen, ramrod, round, pan: v("pan"), stud, tip: v("tip") } : null, toy, bolt, mag: root.getObjectByName("mag") ?? loose, scope: root.getObjectByName("scope") ?? null, mats, kind, at: { muzzle: v("muzzle"), sight, fore: v("fore"), eject: v("eject"), knob: v("knob") } };
 }
 
 /** Scanned guns come out of the library facing +X with their own textures; turn them to -Z and split the moving parts. */

@@ -15,6 +15,8 @@ import { Murk } from "./shade";
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const ease = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+/** How far a musket noses up for its front sight to stand level with its rear one, both seen from the eye. */
+const level = (g: GunModel) => { const { stud } = g.flint!, eye = g.at.sight; return Math.atan2(eye.y - stud.y, eye.z - stud.z); };
 const NONE = [0, 0, 0, 0, 0, 0], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), NOTURN = new THREE.Quaternion(), TMP = hold();
 const copy = (a: Hold, b: Hold) => { a.pos.copy(b.pos); a.quat.copy(b.quat); for (let i = 0; i < JOINTS; i++) a.curl[i] = b.curl[i]!; return a; };
 /** Takes a hand `w` of the way to another hold. */
@@ -145,7 +147,7 @@ export class ViewModel {
     this.away(dt, (fresh && act.kind === "draw") || (!!this.blade && g.root.visible)); this.stir(dt, cam, p, ads, sprinting && act.kind === "idle", hidden);
     this.raise += ((this.pinned ? 1 : 0) - this.raise) * (1 - Math.exp(-13 * dt)); this.tossed += dt; this.took = grab(this.trip < 0 ? 9 : this.trip); const lift = Math.max(this.raise, this.took.up);
     if (this.blade) { this.knife(dt, p, act, look); this.finish(dt, cam, p, fresh); this.was = { move: p.move.at, hidden }; return; }
-    const e = ease(ads), free = 1 - e, pistol = !!r.handgun, over = g.side ? ease(cant) : 0, lean = (g.lean ?? 0) * over, eye = g.at.sight.clone().lerp(g.side ?? g.at.sight, over).applyAxisAngle(v(0, 0, 1), lean);
+    const e = ease(ads), free = 1 - e, pistol = !!r.handgun, over = g.side ? ease(cant) : 0, lean = (g.lean ?? 0) * over, eye = g.at.sight.clone().lerp(g.side ?? g.at.sight, over).applyAxisAngle(v(0, 0, 1), lean); if (g.flint) eye.applyAxisAngle(v(1, 0, 0), level(g));
     const target = (pistol ? v(0.12, -0.15, -0.4) : v(0.15, -0.205, -0.4)).lerp(v(-eye.x, -eye.y, -eye.z - (pistol ? 0.3 : 0.075)), e), rot = v(0.035 * (1 - ads), 0.06 * (1 - ads), lean * THREE.MathUtils.lerp(0.2, 1, e));
     target.add(v(0.004, -0.014, 0.012).multiplyScalar(Math.sin(over * Math.PI) * ads)).add(v(0.05, -0.05, 0.05).multiplyScalar(lift)); rot.add(v(-0.12, 0.1, -0.35).multiplyScalar(lift));
     const heft = r.heft ?? 0, slack = dt / (1 + 0.45 * heft); this.carry(p, ads, pistol, target, rot, heft);
@@ -262,8 +264,8 @@ export class ViewModel {
   private stand = { w: new Glide(19), at: stance(0) }; private lockwork = [1, 0]; private wrist = { w: new Glide(25), at: handAt(0), left: 0 };
   /** Follows the drill's stances, always gliding, so it can be picked up or dropped at any step. The bayonet goes in along the way you're looking. */
   private brace(dt: number, g: GunModel, act: GunAct, aimed: number, s: number, target: THREE.Vector3, rot: THREE.Vector3) {
-    // aiming, the muzzle comes up until the stud stands on the breech. From the hip it swings in, or all that length would be hidden behind itself
-    const { stud } = g.flint!, eye = g.at.sight; rot.x += aimed * Math.atan((eye.y - stud.y) / -stud.z); rot.add(v(0.05, 0.14, 0).multiplyScalar((1 - aimed) * (1 - s))); target.add(v(0.02, 0, 0).multiplyScalar(1 - aimed));
+    // aiming, the muzzle comes up until the front sight stands level with the rear one. From the hip it swings in, or all that length would be hidden behind itself
+    rot.x += aimed * level(g); rot.add(v(0.05, 0.14, 0).multiplyScalar((1 - aimed) * (1 - s))); target.add(v(0.02, 0, 0).multiplyScalar(1 - aimed));
     const S = this.stand, on = act.kind === "reload" && act.t < COCKED, k = 1 - Math.exp(-13 * dt); if (on) { const to = stance(act.t); if (S.w.v < 0.02) S.at = to; else S.at = S.at.map((v, i) => v + (to[i]! - v) * k); } S.w.step(dt, +on);
     const [x, y, z, a, b, c] = S.at as [number, number, number, number, number, number]; target.lerp(v(x, y, z), S.w.v); rot.lerp(v(a, b, c), S.w.v);
     if (act.kind === "lunge") { const back = seg(act.t, 0, 0.2) * (1 - seg(act.t, 0.2, 0.34)), out = seg(act.t, 0.18, 0.34) * (1 - seg(act.t, 0.46, 0.95)); target.add(v(0, 0.02, 0.12).multiplyScalar(back)).add(v(-0.1, 0.06, -0.3).multiplyScalar(out)); rot.add(v(0.02, 0.05, 0.1).multiplyScalar(back)).add(v(-0.03, 0.02, -0.12).multiplyScalar(out)); }
