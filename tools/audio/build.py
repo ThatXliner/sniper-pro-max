@@ -317,11 +317,14 @@ out("fifty_open", wet(mix(.5, (pk(flt(S(handle, .06, .36), 120)), 0, 1), (clunk,
 out("fifty_close", wet(mix(.6, (pk(flt(S(handle, .43, .5), 120)), 0, 1), (iron, .045, .5), (clunk, .05, .6)), room, .12), -13)
 out("fifty_out", wet(mix(.5, (pk(S(gr, .11, .25)), 0, .7), (pk(flt(S(box, .08, .3), 200)), .03, .5), (clunk, .065, .5)), room, .1), -17.5)
 out("fifty_in", wet(mix(.6, (pk(flt(S(box, .33, .12), 200)), 0, .4), (pk(S(gr, 1.26, .3)), .09, .7), (iron, .11, .7), (clunk, .115, 1)), room, .12), -13)
-# the level-up: sgossner's sampled glockenspiel (CC0), every note at the pitch it was played, landing as a chord at .35 s, which is when the green flash hits. A kick and a timpani hit under it give it weight without being heard as notes
-CH = lambda n: freesound(n, n // 1000, 2475994, "chime")
-c6, g6, c7, g7, kick, timp = (CH(n) for n in (373364, 373368, 373365, 373369, 373379, 373935))
+# the level-up: a glockenspiel run that climbs C6, E6, G6, C7 and ends on G7 at .36 s, which is when the green flash hits. frubu's set (77122, CC0) for the climb and sgossner's (2475994, CC0) for the top note, every one at the pitch it was played. A kick and a timpani hit sit under the top note only
+CH = lambda n, user=2475994: freesound(n, n // 1000, user, "chime")
+FR = lambda n: CH(n, 77122)
+c6, e6, g6, c7 = (FR(n) for n in (161554, 161573, 161558, 161551)); g7, kick, timp = (CH(n) for n in (373369, 373379, 373935))
 def strike(x): m = np.abs(x).max(1); return x[int(np.argmax(m > .2 * m.max())):]
-LAND = .35
+def step(x, ring): x = pk(S(strike(x), 0, ring)); return x * lvl(ring, [0, ring * .3, ring], [1, .4, 0])
+LAND, GAP = .36, .09
 thump = flt(pk(S(strike(kick), 0, .5)), 45, 220) * lvl(.5, [0, .3, .5], [1, .5, 0]); boom = flt(pk(S(strike(timp), 0, .45)), 60, 420) * lvl(.45, [0, .05, .45], [1, .6, 0])
-out("levelup", mix(1.44, (pk(strike(g6)), LAND - .15, .38), (pk(strike(c6)), LAND, .85), (pk(strike(c7)), LAND, .6), (pk(strike(g7)), LAND + .012, .4), (thump, LAND, .55), (boom, LAND, .35)), -19, 96, o=.6)
+climb = [(c6, .22), (e6, .27), (g6, .33), (c7, .4)]
+out("levelup", mix(1.44, *[(step(x, .3), LAND - GAP * (len(climb) - i), g) for i, (x, g) in enumerate(climb)], (pk(strike(g7)), LAND, 1.0), (thump, LAND, .5), (boom, LAND, .3)), -19, 96, o=.6)
 json.dump(sorted(meta), open("src/engine/cues.json", "w")); print(len(meta), "cues"); [print(k, v) for k, v in meta.items()]
