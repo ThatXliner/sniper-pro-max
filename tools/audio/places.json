@@ -1,0 +1,112 @@
+{
+  "fountain": {
+    "url": "https://cdn.freesound.org/previews/415/415027_639300-hq.mp3",
+    "sha256": "316e6430f6b6d7881c49ed93e762cef74288a2b8e74cf352d95ca154561f8ee8",
+    "title": "small fountain",
+    "author": "roman_cgr",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/roman_cgr/sounds/415027/",
+    "start": 2,
+    "len": 20,
+    "xfade": 2
+  },
+  "crowd": {
+    "url": "https://cdn.freesound.org/previews/704/704777_5287430-hq.mp3",
+    "sha256": "bf09752e0e9e8db1c023a405dad725b0c35d5d0f5ed9b5b14125390ecf04e708",
+    "title": "Esperaza market crowd binaural (France)",
+    "author": "Sadiquecat",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/Sadiquecat/sounds/704777/",
+    "start": 26,
+    "len": 22,
+    "xfade": 2.5
+  },
+  "aircon": {
+    "url": "https://cdn.freesound.org/previews/515/515859_6142149-hq.mp3",
+    "sha256": "eef6db3822d28d2a4bcb2b228f7ddceba94f182b050e18ce67e83ded6fdbc313",
+    "title": "Air Conditioner Fan Hum",
+    "author": "MATRIXXX_",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/MATRIXXX_/sounds/515859/",
+    "start": 10,
+    "len": 18,
+    "xfade": 0.4
+  },
+  "generator": {
+    "url": "https://cdn.freesound.org/previews/516/516759_3874107-hq.mp3",
+    "sha256": "8832b5748d917221c531c182812cf83e575b1fcaece14fc19d733b20a5f83a9b",
+    "title": "Small Diesel Generator",
+    "author": "jameswrowles",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/jameswrowles/sounds/516759/",
+    "start": 40,
+    "len": 18,
+    "xfade": 0.5
+  },
+  "wind": {
+    "url": "https://cdn.freesound.org/previews/216/216892_1661766-hq.mp3",
+    "sha256": "64c429bbb40eb9e6cb1e7a874078d538190a8a3a59c8bbe8ee17aa179e332b24",
+    "title": "Wind howling and blowing in a field in Texas, close",
+    "author": "felix.blume",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/felix.blume/sounds/216892/",
+    "start": 150,
+    "len": 26,
+    "xfade": 3
+  },
+  "engine": {
+    "url": "https://cdn.freesound.org/previews/74/74915_271213-hq.mp3",
+    "sha256": "3b792f6a02cbf19d314de702abe3050ecedc07a0662d496d6e1c8f9e034077ee",
+    "title": "ferry engine room2",
+    "author": "mrmayo",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/mrmayo/sounds/74915/",
+    "start": 5,
+    "len": 20,
+    "xfade": 0.5
+  },
+  "waves": {
+    "url": "https://cdn.freesound.org/previews/551/551436_3879577-hq.mp3",
+    "sha256": "7854ab1b93d307c5966897f32b913d71da9feab655be60bef9aad293d2ff8525",
+    "title": "Choppy waves against a ship's bow",
+    "author": "tiennotg",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/tiennotg/sounds/551436/",
+    "start": 0,
+    "len": 18,
+    "xfade": 2.5
+  },
+  "creak": {
+    "url": "https://cdn.freesound.org/previews/555/555134_6970469-hq.mp3",
+    "sha256": "1b96b73d042d6090d5fa4c689cae47ac01757fb20f9237401141864b99dba851",
+    "title": "Two Barges Rubbing Against One-Another In Choppy Water",
+    "author": "ericnorcross81",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/ericnorcross81/sounds/555134/",
+    "start": 0,
+    "len": 26,
+    "xfade": 2.5
+  },
+  "traffic": {
+    "url": "https://cdn.freesound.org/previews/371/371261_2138324-hq.mp3",
+    "sha256": "a124651340cf16b0ab11cf1dec0470f2ac4e6d33faab66e1c7a1659de7dede0c",
+    "title": "Rooftop city neighbourhood sunset, distant traffic",
+    "author": "risto_alcinov",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/risto_alcinov/sounds/371261/",
+    "start": 10,
+    "len": 24,
+    "xfade": 2.5
+  },
+  "metro": {
+    "url": "https://cdn.freesound.org/previews/450/450899_612689-hq.mp3",
+    "sha256": "49d9abacc253ec4ae0cbb44df99749e8e08b1b49e3656970e5b8cebe6a0ca3e0",
+    "title": "metro subway Montreal electric hum with fluorescent light",
+    "author": "kyles",
+    "license": "CC0 1.0",
+    "page": "https://freesound.org/people/kyles/sounds/450899/",
+    "start": 5,
+    "len": 20,
+    "xfade": 0.5
+  }
+}

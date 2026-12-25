@@ -422,5 +422,12 @@ export const freighter: MapDef = {
   ],
   posts,
   menu: { pos: [13.4, 4.1, 35.4], look: [6, 3.4, 0] },
+  // the engine under the accommodation block, the sea slapping the hull from each side, containers shifting over the hold
+  ambience: [
+    { cue: "engine", at: [0, 1, 40], radius: 34, gain: 0.9 },
+    { cue: "waves", at: [14.9, SEA + 2, -12], radius: 22, gain: 0.9 },
+    { cue: "waves", at: [-14.9, SEA + 2, 14], radius: 22, gain: 0.9 },
+    { cue: "creak", at: [0, HOLD + 1, -5], radius: 24, gain: 0.7 },
+  ],
   build,
 };

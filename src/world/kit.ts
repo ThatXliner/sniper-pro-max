@@ -1,4 +1,5 @@
 import { SURFACES, SURFACE_IDS, hexLinear, surfaceAlbedo, surfaceOf, type Impact, type SurfaceId } from "./surfaces";
+import type { Emitter } from "../engine/ambience";
 import { propOf, type PropId } from "./props";
 
 type V3 = [number, number, number];
@@ -79,6 +80,8 @@ export interface MapDef {
   water?: "calm" | "rough";
   /** rain from 0 to 1, and which way the wind carries it in m/s along x and z */
   weather?: { rain: number; wind: V2 };
+  /** sounds that come from places in the map, over the flat bed */
+  ambience?: Emitter[];
   /** things that sway. Each is built around its own pivot at 0,0,0 and hangs down from there. Dressing only. */
   hanging?: { pivot: V3; length: number; /** radians */ swing: number; build(k: Kit): void }[];
 }

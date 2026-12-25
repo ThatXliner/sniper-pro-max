@@ -534,5 +534,12 @@ export const quarry: MapDef = {
   ],
   posts,
   menu: { pos: [2.2, 4.7, 44.6], look: [-4, -0.4, 0] },
+  // a generator in the pit and one on the bench, wind across the west rim, the crane groaning in it
+  ambience: [
+    { cue: "generator", at: [4.9, PIT + 0.6, 9.3], radius: 20, gain: 0.9 },
+    { cue: "generator", at: [-31.8, BENCH + 0.6, 9.5], radius: 16, gain: 0.7 },
+    { cue: "wind", at: [-20, RIM + 3, 0], radius: 30, gain: 0.8 },
+    { cue: "creak", at: [13, 8, 0], radius: 22, gain: 0.5 },
+  ],
   build,
 };
