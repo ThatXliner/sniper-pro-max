@@ -3,6 +3,7 @@ import { statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Collision } from "../src/engine/world";
+import { cleanLevel } from "../src/game/level";
 import { Nav } from "../src/game/nav";
 import { TICKS, cleanCode, cleanName, isDifficulty, isKind, readUp, type Down, type Kind } from "../src/net/protocol";
 import { MAPS, buildKit } from "../src/world/build";
@@ -33,7 +34,7 @@ function seat(kind: Kind, map: string, code: string, bots: string | null): Room 
   return null;
 }
 
-interface Talk { kind: Kind; map: string; code: string; name: string; bots: string | null; room: Room | null; guest: Guest | null; said: number; since: number }
+interface Talk { kind: Kind; map: string; code: string; name: string; level: number; bots: string | null; room: Room | null; guest: Guest | null; said: number; since: number }
 const TYPES: Record<string, string> = { js: "text/javascript", glb: "model/gltf-binary", wav: "audio/wav", webm: "audio/webm", webp: "image/webp", woff2: "font/woff2", json: "application/json", css: "text/css", html: "text/html; charset=utf-8", bin: "application/octet-stream", svg: "image/svg+xml", png: "image/png" };
 /** Static files with byte ranges, which browsers need to loop and seek streamed music. */
 function file(req: Request, path: string): Response {
@@ -59,7 +60,7 @@ const server = Bun.serve<Talk>({
     if (url.pathname === "/live") {
       const host = URL.parse(req.headers.get("origin") ?? "")?.host ?? ""; if (host !== req.headers.get("host") && !/^(localhost|127\.0\.0\.1)(:|$)/.test(host)) return new Response("Wrong site", { status: 403 });
       if (srv.pendingWebSockets >= SOCKETS) return new Response("Full", { status: 503 });
-      const kind = q.get("kind"), data: Talk = { kind: isKind(kind) ? kind : "live", map: q.get("map") ?? "", code: cleanCode(q.get("room")) || "open", name: cleanName(q.get("name")), bots: q.get("bots"), room: null, guest: null, said: 0, since: 0 };
+      const kind = q.get("kind"), data: Talk = { kind: isKind(kind) ? kind : "live", map: q.get("map") ?? "", code: cleanCode(q.get("room")) || "open", name: cleanName(q.get("name")), level: cleanLevel(q.get("lv")), bots: q.get("bots"), room: null, guest: null, said: 0, since: 0 };
       return srv.upgrade(req, { data }) ? undefined : new Response("Expected a WebSocket", { status: 426 });
     }
     // everyone arrives through the tunnel, which says where from
@@ -68,7 +69,7 @@ const server = Bun.serve<Talk>({
   },
   websocket: {
     maxPayloadLength: 2048, idleTimeout: 60, perMessageDeflate: true, backpressureLimit: 1 << 20, closeOnBackpressureLimit: true,
-    open(ws) { const d = ws.data, send = (m: Down) => void ws.send(JSON.stringify(m), true); d.room = seat(d.kind, d.map, d.code, d.bots); if (!d.room) { send({ t: "full" }); ws.close(); return; } d.guest = d.room.join(d.name, send); },
+    open(ws) { const d = ws.data, send = (m: Down) => void ws.send(JSON.stringify(m), true); d.room = seat(d.kind, d.map, d.code, d.bots); if (!d.room) { send({ t: "full" }); ws.close(); return; } d.guest = d.room.join(d.name, send, undefined, d.level); },
     message(ws, raw) {
       const d = ws.data, now = performance.now(); if (now - d.since > 1000) { d.since = now; d.said = 0; } if (++d.said > TALK) { ws.close(1008, "Too much"); return; }
       const m = typeof raw === "string" ? readUp(raw) : null; if (m && d.room && d.guest) d.room.hear(d.guest, m);
