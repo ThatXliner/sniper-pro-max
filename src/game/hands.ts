@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { MeshBVH } from "three-mesh-bvh";
 import type { GunModel, HandRig } from "./models";
-import { MOUNT } from "./models";
+import { MOUNT, SHELL_GUNS } from "./models";
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 type V3 = readonly [number, number, number];
@@ -97,7 +97,7 @@ const drum = (b: THREE.Box3, z: number): Pick<Grip, "at" | "palm" | "fingers" | 
 export function holdsOf(g: GunModel, model: string, parts: { under?: string }, R: Glove, L: Glove): Holds {
   const { root, at, bolt, mag } = g, home = root.parent; root.removeFromParent(); root.position.set(0, 0, 0); root.quaternion.identity(); root.updateMatrixWorld(true);
   const bones = [bolt, mag, g.breech?.lever, g.breech?.block, g.breech?.hammer, g.breech?.round, g.toy?.lever, g.toy?.thong, g.toy?.tube, g.toy?.stream, g.flint?.hammer, g.flint?.frizzen, g.flint?.ramrod, g.flint?.round, g.stuff?.load, g.stuff?.lid].filter((o): o is THREE.Object3D => !!o), out = {} as Holds;
-  const put = (n: HoldName, hand: Glove, grip: Grip) => { out[n] = grasp(hand, root, grip, bones); }, box = mag ? new THREE.Box3().setFromObject(mag) : null, pump = model === "r870", small = model === "service_pistol" || model === "deagle" || model === "firework";
+  const put = (n: HoldName, hand: Glove, grip: Grip) => { out[n] = grasp(hand, root, grip, bones); }, box = mag ? new THREE.Box3().setFromObject(mag) : null, pump = SHELL_GUNS.has(model), small = model === "service_pistol" || model === "deagle" || model === "firework";
   const m = MOUNT[model];
   // right hand: the web high on the back of the grip, three fingers round it, one for the trigger
   put("grip", R, { at: small ? [0.012, -0.034, 0.034] : [0.016, -0.045, 0.074], palm: [-1, 0, -0.42], fingers: [-0.35, -0.22, -1], from: [...TRIGGER, ...four(0.12, 0.2, 0.1).slice(4), 0, 0, 0, 0, 0.1], still: [0] });

@@ -7,7 +7,7 @@ import { clamp, Glide, IN, IO, OUT, seg, Settle, Spring } from "./ease";
 import type { Player } from "./player";
 import { handAt, HALF, lockAt, PAPER, rodAt, stance, steadyAt } from "./drill";
 import { COCKED, during, rodded, type Lock } from "./flintlock";
-import { POUR, SEAT } from "./reload";
+import { BREAK, POUR, SEAT } from "./reload";
 import { shared } from "../engine/lighting";
 import { screen } from "../engine/pipeline";
 import { grab } from "./passage";
@@ -39,6 +39,8 @@ const TMP2 = { set(from: THREE.Vector3, inv: THREE.Quaternion) { return at(v(-0.
 /** Down where your pockets are, and thrown up at the hook. */
 const AWAY = at(v(-0.16, -0.4, 0.12), facing([0.5, 0.8, 0], [0.2, 0.4, -1]), SHAPE.reach), AWAY_R = at(v(0.2, -0.36, 0.1), facing([-0.5, 0.8, 0], [-0.2, 0.4, -1]), SHAPE.reach), OUT_THERE = at(v(-0.24, 0.05, -0.3), facing([0.3, -0.5, -0.8], [0.1, 1, -0.3]), SHAPE.easy);
 
+/** Drops a break-action's barrels `open` radians about their pin: the muzzle end goes down, the breech end comes up. */
+const swing = (o: THREE.Object3D, pin: THREE.Vector3, open: number) => { o.rotation.set(-open, 0, 0); o.position.copy(pin).sub(pin.clone().applyEuler(o.rotation)); };
 export type GunAct = { kind: "idle" } | { kind: "bolt"; t: number } | { kind: "reload"; t: number; /** a round was still in the chamber */ warm: boolean } | { kind: "draw"; t: number } | { kind: "swing"; t: number; n: number } | { kind: "lunge"; t: number };
 
 /** What the loadout screen can look at. */
@@ -174,7 +176,8 @@ export class ViewModel {
     // moving parts first, then the hands that hold them
     const quick = act.kind === "bolt" && !manual(r) ? Math.sin(Math.min(1, act.t * 2.4) * Math.PI) * 0.7 : 0, [up, back] = s?.bolt?.(t) ?? [0, quick], m = s?.mag?.(t) ?? NONE, parts = this.works2.step(dt, [up!, back!, ...m], fresh && !still);
     const barrel = g.at.muzzle.y, turns = r.action === "bolt" || r.turnbolt, travel = pistol ? 0.014 + 0.012 * r.kick : r.turnbolt ? 0.128 : turns ? 0.085 : 0.05, ang = turns ? parts[0]! * 1.05 : 0;
-    if (g.bolt) { g.bolt.rotation.z = ang; g.bolt.position.set(Math.sin(ang) * barrel, barrel - Math.cos(ang) * barrel, Math.max(0, parts[1]!) * travel); }
+    if (g.bolt && g.hinge) swing(g.bolt, g.hinge, parts[0]! * BREAK.angle);
+    else if (g.bolt) { g.bolt.rotation.z = ang; g.bolt.position.set(Math.sin(ang) * barrel, barrel - Math.cos(ang) * barrel, Math.max(0, parts[1]!) * travel); }
     if (g.mag) { const base = (g.mag.userData.base ??= g.mag.position.clone()) as THREE.Vector3; g.mag.position.set(base.x + parts[2]!, base.y + parts[3]!, base.z + parts[4]!); g.mag.rotation.set(parts[5]!, parts[6]!, parts[7]!); if (g.mag.userData.shy) g.mag.visible = !!s?.shows?.some(([a, b]) => t > a && t < b); }
     const { R, L } = this.want; this.reach(R, s?.right, t); this.reach(L, s?.left, t);
     if (p.move.at === "hook") mix(L, OUT_THERE, 0.8);

@@ -1,7 +1,7 @@
 import type { Rifle } from "./config";
 import type { HoldName } from "./hands";
 import { clamp, IN, IO, LINE, OUT, PAST, track, type Ease, type Track } from "./ease";
-import { POUR, SEAT, SHELLS, SHUT, THROWN } from "./reload";
+import { BREAK, POUR, SEAT, SHELLS, SHUT, THROWN } from "./reload";
 
 type V3 = readonly [number, number, number];
 /** A hand stays on `hold` from `at` until `till`, then sets off for the next stop. `arc` is how far it swings wide on the way in, and `off` how far from the hold it is. */
@@ -17,7 +17,7 @@ export interface Script {
 }
 const HALF: Ease = (u) => u * u, still = [0, 0, 0, 0, 0, 0] as const, stay = (hold: Stop["hold"]): Stop[] => [{ hold, at: 0, till: 1 }];
 /** Where in a second of sound the loudest knock is, so what you see lands on what you hear. */
-const HEARD = { open: 0.11, close: 0.05, latch: 0.1, out: 0.07, in: 0.12, round: 0.13, back: 0.13, forth: 0.06 };
+const HEARD = { open: 0.11, close: 0.05, latch: 0.1, out: 0.07, in: 0.12, round: 0.13, back: 0.13, forth: 0.06, drop: 0.01, shell: 0.135, snap: 0.065 };
 /** When the bolt is thrown to load from a strip: first, since nothing goes in till it's open. */
 export const STRIP = 0.1;
 /** The bolt's own sounds are played faster on a fast gun. */
@@ -100,6 +100,20 @@ function feed(dur: number, r: Rifle): Script {
     beats: [...SHELLS.map((s): Beat => [s, [0, 0.45, 0], [5, 0, -4]]), [back, [0, 0.1, 0.8], [9, 0, 3]], [home, [0, -0.05, -0.9], [-10, 0, -4]]],
   };
 }
+/** Where a shell sits in a barrel once the barrels have dropped open, as far from where it rests in the closed gun as its chamber moved: forward, down and tipped with them. Worked out from the pin and the chambers in `coach` in `tools/blender/models.py`. */
+const CHAMBER = [-0.0142, -0.0122, -BREAK.angle] as const, BARREL = 0.0128;
+/** The thumb lever goes over and the barrels drop; the empties come out, a shell goes into each barrel from the hand that fetched it, and the barrels are swung up shut again with the left hand under the forend. */
+function breakOpen(dur: number, r: Rifle): Script {
+  const open = BREAK.open + HEARD.drop / dur, dropped = open + 0.045, knock = BREAK.shut + HEARD.snap / dur, w = 0.75 + r.kick * 0.25, arrive = BREAK.in.map((k) => k + HEARD.shell / dur), [y, z, tip] = CHAMBER;
+  const low: readonly number[] = [-0.075, -0.24, 0.09, 0.5, 0, 0.3], keys = arrive.flatMap((a, i) => { const x = (i ? 1 : -1) * BARREL, from = i ? arrive[i - 1]! + 0.03 : a - 0.2; return [[from, [x - 0.06, ...low.slice(1)], i ? IO : LINE], [a - 0.05, [x, y + 0.035, z + 0.05, tip + 0.3, 0, 0.05], IO], [a, [x, y, z, tip, 0, 0], HALF], [a + 0.03, [x, y, z, tip, 0, 0], OUT]] as const; });
+  return {
+    bolt: track([open - 0.005, [0, 0]], [dropped, [1, 0], OUT], [knock - 0.055, [1, 0]], [knock, [0, 0], HALF]),
+    mag: track(...keys), shows: arrive.map((a, i) => [i ? arrive[i - 1]! + 0.03 : a - 0.2, a + 0.03] as const),
+    gun: track([0, still], [0.03, [0, -0.012, 0.006, -0.03, 0, 0.05], OUT], [0.11, [-0.045, 0.1, -0.03, 0.22, 0.2, -0.72]], [arrive[1]! + 0.04, [-0.045, 0.1, -0.03, 0.22, 0.2, -0.72]], [knock - 0.11, [-0.025, 0.04, -0.004, 0.09, 0.07, -0.06]], [knock - 0.02, [-0.02, 0.03, 0.01, 0.1, 0.06, 0.02], HALF], [knock + 0.012, [-0.012, 0.01, -0.03 * w, -0.02, 0.03, 0.04], IN], [0.93, [0, -0.005, 0.003, -0.012, 0, -0.014]], [1, still]),
+    left: [{ hold: "fore", at: 0, till: open + 0.03 }, { hold: "mag", at: open + 0.09, till: arrive[1]! + 0.03, arc: [-0.06, -0.06, 0.02] }, { hold: "fore", at: knock - 0.15, till: 1, arc: [-0.05, -0.05, 0] }], right: stay("grip"),
+    beats: [[open, [0, 0.14, 0.12], [9, 0, 2]], ...arrive.map((a): Beat => [a, [0, 0.45, 0], [5, 0, -4]]), [knock, [0, -0.06, -0.95 * w], [-11 * w, 0, -4]]],
+  };
+}
 /** A pose held for the length of a job that has its own moving parts. */
 const pose = (at: readonly number[], from: number, to: number): Track => track([0, still], [from * 0.4, at.map((v) => v * -0.06), OUT], [from, at], [to, at], [1, still]);
 function lever(dur: number, r: Rifle): Script {
@@ -120,6 +134,6 @@ export function scriptFor(r: Rifle, kind: string, dur: number, /** it loads from
   else if (kind !== "reload" || r.flint) s = IDLE;
   else if (r.throws) s = { ...IDLE, gun: r.throws.what === "potato" ? track([0, still], [0.05, [0, -0.015, 0.01, -0.05, 0, 0.04], OUT], [0.18, [-0.11, -0.785, 0.16, 1.125, 0.04, 0.1]], [0.29, [-0.11, -0.785, 0.16, 1.125, 0.04, 0.1]], [0.44, [-0.11, -0.815, 0.16, 1.1, 0.04, 0.1], IN], [0.5, [-0.11, -0.785, 0.16, 1.125, 0.04, 0.1], OUT], [0.63, [-0.03, 0.02, 0.03, 0.16, 0.2, -0.3]], [0.84, [-0.03, 0.02, 0.03, 0.16, 0.2, -0.3]], [0.95, [0, -0.007, 0, -0.015, 0, 0.02]], [1, still]) : pose(r.throws.what === "paint" ? [-0.05, -0.05, -0.01, 0.2, 0.26, -0.36] : [-0.04, 0.02, 0.03, 0.26, 0.22, -0.3], 0.12, 0.86), beats: r.throws.what === "potato" ? [[0.44, [0, -0.6, 0], [3, 0, 0]], [0.8, [0, 0, 0.2], [2, 0, 0]]] : r.throws.what === "firework" ? [[0.44, [0, -0.1, 0.5], [6, 0, 0]]] : [[0.12, [0, -0.1, 0], [0, 0, 3]], [0.68, [0, -0.35, 0], [2, 0, -5]]] };
   else if (r.action === "lever") s = { ...IDLE, gun: pose([-0.05, -0.1, -0.02, 0.62, 0.5, -0.3], 0.1, POUR[1] + 0.02) };
-  else s = r.turnbolt ? breechload(dur, r) : r.action === "single" ? lever(dur, r) : r.action === "pump" ? feed(dur, r) : r.handgun ? swapClip(dur, r) : clip ? strip(dur, r) : swapMag(dur, r);
+  else s = r.turnbolt ? breechload(dur, r) : r.action === "single" ? lever(dur, r) : r.action === "pump" ? feed(dur, r) : r.action === "break" ? breakOpen(dur, r) : r.handgun ? swapClip(dur, r) : clip ? strip(dur, r) : swapMag(dur, r);
   made.set(key, s); return s;
 }

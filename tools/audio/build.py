@@ -357,6 +357,14 @@ heads, punches, thigh, ball, crown = MEL(328317, 5045665), MEL(241950, 2931583),
 for i, (a, b) in enumerate(((4.1, 4.6), (5.0, 12.6), (5.8, 3.15))): out(f"bat_hit{i + 1}", mix(.5, (pk(flt(take(heads, a, .45), 60)), 0, .85), (pk(flt(take(punches, b, .3), 50, 4000)), 0, .7)), -10, 96, o=.2)
 for i, a in enumerate((16.35, 17.25, 21.4)): out(f"hammer_hit{i + 1}", pk(flt(take(thigh, a, .26), 50, 2600, 4)), -11, 96, o=.14)
 for i, (x, a) in enumerate(((ball, 1.75), (ball, 3.05), (crown, 0))): out(f"stick_hit{i + 1}", pk(flt(take(x, a, .3), 70)), -11.5, 96, o=.16)
+# the double-barrel, all of it recordings at the speed they were made and cut, never pitched or built up. The shots are three cuts from two close-range side-by-side shotguns by moosegravy (CC0), each with the loudest sample inside its first 20 ms. The break, the shells and the close are a Stoeger Coach Gun from smill.and.welson (CC BY 4.0)
+duo, duo2 = freesound(435405, 435, 6138164, "break"), freesound(435403, 435, 6138164, "break")
+for i, (x, at, L) in enumerate(((duo, .5484, 1.0), (duo2, .3271, .85), (duo2, 1.2454, 1.4))): out(f"shot_break{i + 1}", wet(S(x, at - .005, L), STREET, .12), -6, o=.3)
+coach = lambda n: pk(freesound(n, 858, 15125049, "break"))
+out("break_open", mix(.34, (coach(858548), 0, 1)), -16)
+for i, n in enumerate((858578, 858582)): out(f"break_out{i + 1}", mix(.26, (coach(n), 0, 1)), -20)
+for i, n in enumerate((858558, 858562, 858566)): out(f"break_in{i + 1}", mix(.28, (coach(n), 0, 1)), -17.5)
+out("break_close", mix(.32, (coach(858547), 0, 1)), -14.5)
 # the level-up: brass, then celesta and piano over it for sparkle, all recordings, built by its own script
 if not ONLY or "levelup".startswith(ONLY): subprocess.run([sys.executable, "tools/audio/levelup_inst.py", "brass-sparkle", OUT + "levelup.webm"], check=True); meta["levelup"] = [1.44, "brass-sparkle"]
 else: meta["levelup"] = "kept"

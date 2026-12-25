@@ -35,7 +35,7 @@ import { Reel } from "./reel";
 import { ACTS, FLAG, MOVES } from "./tape";
 import { FAR, ShootingRange } from "./range";
 import { boltRate, STRIP } from "./acts";
-import { canShoot, EARLY, loads, OUT, POUR, READY, SEAT, SHELLS, SHUT, THROWN } from "./reload";
+import { BREAK, canShoot, EARLY, loads, OUT, POUR, READY, SEAT, SHELLS, SHUT, THROWN } from "./reload";
 import { Respawn } from "./respawn";
 import { Player } from "./player";
 import { Rig } from "./rig";
@@ -485,7 +485,7 @@ export class Game {
     } else { this.vm.kick(kick * (r.handgun ? 0.55 : 1), this.ads); this.shake += 0.32 * kick * up; this.fovKick = 1.9 * kick * up; screen.flash = r.bead || r.throws ? 0 : r.suppressed ? 0.08 : 0.5; }
     if (r.throws) this.whoosh(r.throws.what, this.self, mz, d); else if (!r.bead) this.fx.muzzle(mz, d, (tube ? 0.16 : r.handgun ? 0.44 + r.kick * 0.4 : fast ? 0.45 : 0.75 + r.kick * 0.35) * (r.suppressed ? 0.18 : 1)); if (r.suppressed && !r.bead && !r.throws) this.audio.play("shot_quiet", { rate: r.sound.pitch * (1.12 - r.sound.low * 0.12), vary: 0.03, ...(fast ? { over: "you" } : {}) }); else this.audio.play(r.sound.shot, { rate: r.sound.pitch, vary: 0.018, ...(fast ? { over: "you" } : {}) });
     if (r.blow && !r.suppressed) this.fx.billow(mz, d, r.blow.dust);
-    if (manual(r)) { if (this.ammo[this.slot]! > 0) this.pendingBolt = 0.1; } else if (r.action !== "single") { this.act = { kind: "bolt", t: 0 }; if (!r.throws) this.eject(); }
+    if (manual(r)) { if (this.ammo[this.slot]! > 0) this.pendingBolt = 0.1; } else if (r.action !== "single" && r.action !== "break") { this.act = { kind: "bolt", t: 0 }; if (!r.throws) this.eject(); }
     if (r.flint) this.smoulder(mz, d);
     if (!this.kept) this.squad.heard(this.self, o, d, earshot(r, r.suppressed), r.cycle);
   }
@@ -547,6 +547,11 @@ export class Game {
         const racking = a.kind === "bolt" ? [0.24, 0.38, 0.66] : a.kind === "reload" ? [0.62, 0.7, 0.77] : null; if (a.kind === "reload" && SHELLS.some(at)) this.audio.play("shell_in", { vary: 0.05 });
         if (racking) { if (at(racking[0]!)) this.audio.play("pump_back"); if (at(racking[1]!) && !(a.kind === "reload" && a.warm)) this.eject(); if (at(racking[2]!)) this.audio.play("pump_fwd"); }
       }
+      if (a.kind === "reload" && r.action === "break") {
+        const works = r.sound.works ?? "break"; if (at(BREAK.open)) this.audio.play(`${works}_open`, { vary: 0.02 });
+        for (const k of BREAK.out) if (at(k)) { this.audio.play(`${works}_out`, { vary: 0.04 }); this.eject(); }
+        for (const k of BREAK.in) if (at(k)) this.audio.play(`${works}_in`, { vary: 0.04 }); if (at(BREAK.shut)) this.audio.play(`${works}_close`, { vary: 0.02 });
+      }
       if (r.action === "lever") {
         if (a.kind === "bolt") { if (at(0.08)) this.audio.play("bb_open", { vary: 0.03 }); if (at(0.6)) this.audio.play("bb_close", { vary: 0.03 }); }
         // they run in a few at a time, and you can shoot with whatever is in there
@@ -557,7 +562,7 @@ export class Game {
       else if (a.kind === "reload" && r.turnbolt) { const bolt = r.sound.works ?? "bolt"; if (at(THROWN)) this.audio.play(`${bolt}_open`, { vary: 0.02 }); if (at(THROWN + 0.04)) this.eject(); if (at(SEAT)) { this.audio.play("round_in"); this.ammo[this.slot] = r.mag; } if (at(SHUT)) this.audio.play(`${bolt}_close`, { vary: 0.02 }); }
       else if (a.kind === "reload" && r.action === "single") { if (at(0.1)) this.audio.play("lever_open"); if (at(OUT + 0.04)) this.eject(); if (at(SEAT)) { this.audio.play("round_in"); this.ammo[this.slot] = r.mag; } if (at(0.62)) this.audio.play("lever_close"); }
       else if (a.kind === "reload" && r.action !== "lever" && at(SEAT)) this.ammo[this.slot] = r.mag;
-      if (a.kind === "reload" && r.action !== "pump" && r.action !== "lever" && r.action !== "single" && !r.flint && !r.throws) { const strip = this.vm.clip, own = r.sound.works, bolt = own ?? "bolt", mag = own ?? "mag"; if (!strip && at(OUT)) this.audio.play(`${mag}_out`); if (at(SEAT)) this.audio.play(strip ? "round_in" : `${mag}_in`); /* an M16 is only slapped shut */ if (r.id !== "m16" && at(strip ? STRIP : r.action === "bolt" ? 0.7 : 0.72)) this.audio.play(`${bolt}_open`, { gain: 0.8 }); if (at(READY)) this.audio.play(`${bolt}_close`, { gain: 0.9 }); }
+      if (a.kind === "reload" && r.action !== "pump" && r.action !== "lever" && r.action !== "single" && r.action !== "break" && !r.flint && !r.throws) { const strip = this.vm.clip, own = r.sound.works, bolt = own ?? "bolt", mag = own ?? "mag"; if (!strip && at(OUT)) this.audio.play(`${mag}_out`); if (at(SEAT)) this.audio.play(strip ? "round_in" : `${mag}_in`); /* an M16 is only slapped shut */ if (r.id !== "m16" && at(strip ? STRIP : r.action === "bolt" ? 0.7 : 0.72)) this.audio.play(`${bolt}_open`, { gain: 0.8 }); if (at(READY)) this.audio.play(`${bolt}_close`, { gain: 0.9 }); }
       if (a.kind === "swing" || a.kind === "lunge") this.chop(was, a.t);
       if (a.t >= 1) {
         this.act = { kind: "idle" };
@@ -572,11 +577,11 @@ export class Game {
     if (!live) { this.burst = 0; return; }
     if (this.slot === 2) { i.take("reload"); if (this.back === null && (this.trigger > 0 || i.down.has("fire")) && this.cool <= 0 && this.act.kind === "idle" && !cooking) { this.startCut(); this.chop(0, 0); } return; }
     const empty = this.ammo[this.slot]! <= 0;
-    if ((i.take("reload") || (empty && this.cool < EARLY)) && !cooking && !this.cutting && this.act.kind !== "reload" && this.act.kind !== "draw" && (this.ammo[this.slot]! < r.mag || this.endless(r))) { this.act = { kind: "reload", t: r.flint ? lock.from : 0, warm: !empty }; this.pendingBolt = 0; this.trigger = 0; if (!this.kept) this.squad.reloading(this.self); }
+    if ((i.take("reload") || (empty && this.cool < EARLY)) && !cooking && !this.cutting && this.act.kind !== "reload" && this.act.kind !== "draw" && (this.ammo[this.slot]! < r.mag || this.endless(r))) { this.act = { kind: "reload", t: r.flint ? lock.from : 0, /* a break-action lies open the whole time, and can't be fired */ warm: !empty && r.action !== "break" }; this.pendingBolt = 0; this.trigger = 0; if (!this.kept) this.squad.reloading(this.self); }
     // A reload stops for a fresh pull of the trigger. Fire held from before doesn't count, or you could never reload mid-spray.
     const load = this.act.kind === "reload" ? this.act : null, { ready } = loads(r);
     if (r.flint && load && load.t < ready && !cooking && lock.pull(load.t, fresh, r.flint.hang)) { this.strike(); return; }
-    const busy = cooking || this.cutting || this.act.kind === "draw" || (!!load && !canShoot(load.t, load.warm, ready)), held = this.trigger > 0 || (!(load && load.t < ready) && i.down.has("fire") && !manual(r) && r.action !== "single" && !r.handgun);
+    const busy = cooking || this.cutting || this.act.kind === "draw" || (!!load && !canShoot(load.t, load.warm, ready)), held = this.trigger > 0 || (!(load && load.t < ready) && i.down.has("fire") && !manual(r) && r.action !== "single" && r.action !== "break" && !r.handgun);
     if (busy || empty) this.burst = 0; else if (r.auto?.burst && !this.burst && held && this.cool <= 0) this.burst = r.auto.burst;
     const pull = held || this.burst > 0;
     if (pull && !busy && this.cool <= 0 && !empty) { this.trigger = 0; if (this.act.kind === "reload") this.act = { kind: "idle" }; if (r.flint) { lock.pull(null, true, r.flint.hang); this.strike(); } else this.fire(); } else if (this.trigger > 0 && empty && /* it's always loading its next one */ r.action !== "single") { this.trigger = 0; this.audio.play("dry"); }

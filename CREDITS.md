@@ -36,6 +36,11 @@ The musket also uses recordings licensed under [CC BY 4.0](https://creativecommo
 - aaronsiler: [musket 1](https://freesound.org/people/aaronsiler/sounds/128977/) and [musket 3](https://freesound.org/people/aaronsiler/sounds/128979/), a flintlock from 1770
 - J8054: [musket_fire_1](https://freesound.org/people/J8054/sounds/648750/) and [musket_fire_2](https://freesound.org/people/J8054/sounds/648749/), the lock of a 1777 Charleville
 
+The Coach Gun's sounds are recordings, cut and levelled and never pitched or built up (`tools/audio/build.py`):
+
+- Its shots are cut from [Two close range shots](https://freesound.org/people/moosegravy/sounds/435405/) and [Two close range shots2](https://freesound.org/people/moosegravy/sounds/435403/) by moosegravy, side-by-side shotguns shot at pheasants, CC0
+- Its break, empties, shells and close are the Stoeger Coach Gun from TheFirearmGuy's *1H1S1R Ep 18* by smill.and.welson, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Break (1) Open [Composite]](https://freesound.org/people/smill.and.welson/sounds/858548/), [Break (1) Close](https://freesound.org/people/smill.and.welson/sounds/858547/), [Bullet Pull (1) [133ms]](https://freesound.org/people/smill.and.welson/sounds/858578/) and [(2) [100ms]](https://freesound.org/people/smill.and.welson/sounds/858582/), and Bullet Insert [(1)](https://freesound.org/people/smill.and.welson/sounds/858558/), [(2)](https://freesound.org/people/smill.and.welson/sounds/858562/) and [(3)](https://freesound.org/people/smill.and.welson/sounds/858566/), all [133ms]
+
 The firework's burst is cut and mixed from:
 
 - [Fireworks, Crackle, A](https://freesound.org/people/InspectorJ/sounds/328864/) by InspectorJ, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
@@ -83,7 +88,7 @@ The strides are recordings of real people, retimed, evened out and cut down to t
 The shape under the gloves is the realistic hand from Blender Studio's [Human Base Meshes](https://www.blender.org/download/demo-files/#assets), CC0.
 
 ## Made for this game
-The Intervention, AWP, Scout, Dragunov, Barrett, Sharps, BFG 50, Brown Bess, Remington 870, Desert Eagle, BB gun, potato cannon, paintball gun and firework, the knives, grenades and attachments, gloves and soldiers (`tools/blender/models.py`), the maps, the sawn marble (`tools/marble.ts`), and the sound mixes (`tools/audio/build.py`).
+The Intervention, AWP, Scout, Dragunov, Barrett, Sharps, BFG 50, Brown Bess, Remington 870, Coach Gun, Desert Eagle, BB gun, potato cannon, paintball gun and firework, the knives, grenades and attachments, gloves and soldiers (`tools/blender/models.py`), the maps, the sawn marble (`tools/marble.ts`), and the sound mixes (`tools/audio/build.py`).
 
 ## Type
 Archivo by Omnibus-Type, SIL Open Font License 1.1.

@@ -6,9 +6,11 @@ import { Collision } from "../src/engine/world";
 import { noTags, type Actor, type ShotTags } from "../src/game/actor";
 import { Bot, animate } from "../src/game/bots";
 import { Bullets, fan } from "../src/game/bullets";
+import { scriptFor } from "../src/game/acts";
 import { PISTOL, RIFLES, SIDEARMS, harm, weaponOf, zeroLift, type Rifle } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { pattern } from "../src/game/recoil";
+import { BREAK, READY, SEAT, canShoot } from "../src/game/reload";
 import { Rig } from "../src/game/rig";
 import { Score } from "../src/game/score";
 import { MOST, readUp } from "../src/net/protocol";
@@ -17,7 +19,7 @@ import { Kit } from "../src/world/kit";
 
 let soldier: THREE.Object3D;
 beforeAll(async () => { soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene; });
-const gun = (id: string) => SIDEARMS.find((r) => r.id === id)!, shotgun = gun("r870"), deagle = gun("deagle");
+const gun = (id: string) => SIDEARMS.find((r) => r.id === id)!, shotgun = gun("r870"), coach = gun("coach"), deagle = gun("deagle");
 const EYE = new THREE.Vector3(0, 1.62, 0);
 /** Somebody standing `metres` away, facing you. */
 function stand(metres: number, x = 0, id = 2) { const b = new Bot(id, `b${id}`, 1, new Rig(soldier)); b.alive = true; b.pos.set(x, 0, -metres); b.yaw = Math.PI; animate(b, 1 / 60, () => {}); return b; }
@@ -89,4 +91,17 @@ test("pistols fade with distance, so neither kills a head across the map, and bo
   expect(harm(PISTOL, "head", 25)).toBeGreaterThanOrEqual(100); expect(harm(PISTOL, "head", 40)).toBeLessThan(100); expect(harm(deagle, "head", 45)).toBeGreaterThanOrEqual(100); expect(harm(deagle, "head", 60)).toBeLessThan(100);
   for (const m of [5, 20, 40, 60]) expect(harm(deagle, "torso", m)).toBeGreaterThan(harm(PISTOL, "torso", m));
   for (const r of RIFLES.filter((q) => q.scope !== "none" && q.id !== "sharps")) for (const p of [PISTOL, deagle]) expect(p.velocity).toBeLessThan(r.velocity);
+});
+test("the coach gun puts somebody down with one barrel up close, beats the pump there, and is worse than it past mid range", () => {
+  for (const m of [2, 5, 8]) expect(Math.max(...tries(() => pulls(coach, m)))).toBe(1);
+  for (const m of [3, 6, 9]) expect(harm(coach, "torso", m)).toBeGreaterThan(harm(shotgun, "torso", m));
+  for (const m of [18, 25, 40]) expect(harm(coach, "torso", m)).toBeLessThan(harm(shotgun, "torso", m));
+  for (const m of [45, 60]) expect(Math.min(...tries(() => pulls(coach, m)))).toBeGreaterThan(5);
+});
+test("one pull of the coach gun is one barrel: one shot and at most one hit", () => { for (const m of [2, 5, 9]) { const b = stand(m), { hits, score } = pull(coach, chest(b), [b]); expect(hits.length).toBe(1); expect(score.shots).toBe(1); expect(score.hits).toBe(1); } expect(coach.action).toBe("break"); expect(coach.mag).toBe(2); expect(coach.pellets!.count).toBeGreaterThan(shotgun.pellets!.count); });
+test("the coach gun is opened, emptied, fed a shell a barrel and shut in that order, and can't be fired while it lies open", () => {
+  const order = [BREAK.open, ...BREAK.out, ...BREAK.in, BREAK.shut, READY]; expect(order).toEqual([...order].sort((a, b) => a - b)); expect(new Set(order).size).toBe(order.length); expect<number>(BREAK.in.length).toBe(coach.mag); expect<number>(BREAK.in.at(-1)!).toBe(SEAT); expect<number>(BREAK.out.length).toBe(coach.mag);
+  for (const t of [0, BREAK.open, SEAT, BREAK.shut]) expect(canShoot(t, false)).toBe(false);
+  const s = scriptFor(coach, "reload", coach.reload); expect(s.bolt!(0)[0]).toBe(0); for (const t of [...BREAK.out, ...BREAK.in]) expect(s.bolt!(t)[0]).toBe(1); expect(s.bolt!(1)[0]).toBe(0);
+  expect(s.shows).toHaveLength(coach.mag); expect(scriptFor(coach, "bolt", 0.1).bolt).toBeUndefined();
 });
