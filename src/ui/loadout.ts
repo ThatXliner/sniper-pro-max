@@ -41,8 +41,9 @@ const UNITS: Record<keyof Tune, (r: Rifle) => string> = {
 };
 const cuts = (n: number) => (n >= 100 ? "1 cut" : `${Math.ceil(100 / n)} cuts`);
 const BLADE: Stat<Knife>[] = [
-  { label: "Swings", of: (k) => k.swing, text: (k) => s2(k.swing), span: [0.9, 0.15] }, { label: "Reaches", of: (k) => k.reach, text: (k) => `${k.reach.toFixed(1)} m`, span: [1.4, 3.1] },
-  { label: "Kills from the front", of: (k) => 1 / Math.ceil(100 / k.front), text: (k) => cuts(k.front), span: [0, 1] }, { label: "Kills from behind", of: () => 1, text: (k) => cuts(k.back), span: [0, 1] },
+  { label: "Swings", of: (k) => k.swing, text: (k) => s2(k.swing), span: [0.9, 0.15] }, { label: "Reaches", of: (k) => k.reach, text: (k) => `${k.reach.toFixed(1)} m`, span: [1.4, 3.3] },
+  { label: "Kills from the front", of: (k) => 1 / Math.ceil(100 / k.front), text: (k) => cuts(k.front), span: [0, 1] }, { label: "Kills at the head", of: (k) => 1 / Math.ceil(100 / (k.head ?? k.front)), text: (k) => cuts(k.head ?? k.front), span: [0, 1] }, { label: "Kills from behind", of: () => 1, text: (k) => cuts(k.back), span: [0, 1] },
+  { label: "Hurts for", of: (k) => (k.window[1] - k.window[0]) * k.swing, text: (k) => s2((k.window[1] - k.window[0]) * k.swing), span: [0.1, 0.5] },
   { label: "Moves", of: (k) => k.move, text: (k) => `${(k.move * WALK).toFixed(1)} m/s`, span: [0.9, 1.3] },
 ];
 const BOMB: Stat<Nade>[] = [
