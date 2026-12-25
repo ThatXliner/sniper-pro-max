@@ -23,11 +23,17 @@ function graph(lines: Line[], far: number, least: number, say: (m: number) => st
 }
 const zone = (r: Rifle, z: keyof Rifle["damage"]) => (m: number) => harm(r, z, m);
 /** What a gun does to a head, a body and a limb from here to the far end of a map. The dashed line is the body damage of the one you have now. */
+/** How a falloff reads in words: weak up close and full farther out, full in a band, or full and then weaker. */
+function falls(f: NonNullable<Rifle["falloff"]>) {
+  const top = Math.max(...f.map(([, s]) => s)), from = f.find(([, s]) => s === top)![0], to = f.findLast(([, s]) => s === top)![0];
+  if (f[0]![1] < top && f.at(-1)![1] < top) return `Full from ${from} to ${to} m`;
+  return f[0]![1] < top ? `Weak up close, full past ${from} m` : `Weaker past ${to} m`;
+}
 export function gunDamage(r: Rifle, was: Rifle | null) {
   // a firework hurts the same however far it flew. What counts is how near it goes off
   const t = r.throws; if (t?.what === "firework") { const at = (m: number) => r.damage.torso * Math.max(0, 1 - m / t.burst); return graph([{ name: r.name, cls: "head", at }], 8, 6, (m) => `${m.toFixed(1)} m: ${at(m) ? `${whole(at(m))} damage, and they sparkle` : "safe"}`, `Lights up everyone within ${t.burst} m`, "Damage from the burst"); }
   const lines: Line[] = [{ name: "Head", cls: "head", at: zone(r, "head") }, { name: "Body", cls: "body", at: zone(r, "torso") }, { name: "Limbs", cls: "limb", at: zone(r, "limb") }]; if (was && was.id !== r.id) lines.push({ name: was.name, cls: "was", at: zone(was, "torso") });
-  const f = r.falloff, rest = lines[3] ? `Dashed: ${was!.name}, body` : f ? (f.at(-1)![1] > f[0]![1] ? `Weak up close, full past ${f.at(-1)![0]} m` : `Weaker past ${f[0]![0]} m`) : "The same at any distance";
+  const f = r.falloff, rest = lines[3] ? `Dashed: ${was!.name}, body` : f ? falls(f) : "The same at any distance";
   return graph(lines, FAR, 6, (m) => { const [a, b, c] = lines.map((l) => whole(l.at(m))); return `${Math.round(m)} m: ${a} head / ${b} body / ${c} limb`; }, rest, "Damage over range");
 }
 export function blastDamage(n: Nade, was: Nade | null) {

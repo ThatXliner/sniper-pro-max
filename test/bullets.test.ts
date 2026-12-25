@@ -110,24 +110,24 @@ const scoped = RIFLES.filter((r) => picture(r) && !r.throws);
 /** A Saffron Row house as wall cost, thickness over softness: stone outside, a plaster partition in the middle. */
 const STONE = 0.42 / 0.1, PARTITION = 0.25 / 0.12, SLANT = 1 / Math.cos(Math.PI / 4);
 
-describe("Intervention: the plain sniper, with a sweet spot in the middle distances", () => {
-  test("one body shot kills only in its sweet spot, from about 30 m to about 80 m; closer or farther a body takes two", () => {
-    for (const m of [0, 10, 20]) expect(takes("intervention", "torso", m)).toBe(2);
-    for (const m of [35, 55, 75]) expect(takes("intervention", "torso", m)).toBe(1);
+describe("Intervention: the plain sniper, the same near or far until it tires", () => {
+  test("one body shot kills from point blank out to about 80 m, and a body takes two past that", () => {
+    for (const m of [0, 10, 40, 75]) expect(takes("intervention", "torso", m)).toBe(1);
     for (const m of [95, 150, 290]) expect(takes("intervention", "torso", m)).toBe(2);
   });
-  test("its damage climbs into the sweet spot and falls away past it, and a head dies to one round anywhere", () => {
-    const r = rifle("intervention"); expect(fade(r, 0)).toBeLessThan(fade(r, 50)); expect(fade(r, 150)).toBeLessThan(fade(r, 50));
+  test("its damage holds steady and then only falls away, and a head dies to one round anywhere", () => {
+    const r = rifle("intervention"); expect(fade(r, 0)).toBe(fade(r, 50)); expect(fade(r, 150)).toBeLessThan(fade(r, 50));
     for (const m of EVERY) expect(takes("intervention", "head", m)).toBe(1);
   });
-  test("in the far half of its sweet spot it kills a body sooner than any other scoped gun", () => { for (const m of [60, 70, 80]) for (const r of scoped) if (r.id !== "intervention") expect(body("intervention", m)).toBeLessThan(ttk(r, "torso", m)); });
+  test("past the AWP's reach and out to about 80 m it kills a body sooner than any other scoped gun", () => { for (const m of [60, 70, 80]) for (const r of scoped) if (r.id !== "intervention") expect(body("intervention", m)).toBeLessThan(ttk(r, "torso", m)); });
   test("it handles slower than the AWP, but its bullet is faster and gets through more", () => { const i = rifle("intervention"), a = rifle("awp"); expect(i.ads).toBeGreaterThan(a.ads); expect(i.move).toBeLessThan(a.move); expect(i.velocity).toBeGreaterThan(a.velocity); expect(i.power).toBeGreaterThan(a.power); });
 });
 
-describe("AWP: the medium-range quickscope sniper", () => {
+describe("AWP: the medium-range quickscope sniper, with a sweet spot", () => {
   test("it's the quickest scoped gun to kill a body at 40 m", () => { for (const r of scoped) if (r.id !== "awp") expect(body("awp", 40)).toBeLessThan(ttk(r, "torso", 40)); });
-  test("one body shot kills out to about 55 m and two past that, and a head dies to one anywhere", () => {
-    for (const m of [0, 25, 50]) expect(takes("awp", "torso", m)).toBe(1); for (const m of [60, 90, 290]) expect(takes("awp", "torso", m)).toBe(2);
+  test("one body shot kills only in its sweet spot, from about 15 m to about 55 m; closer or farther a body takes two, and a head dies to one anywhere", () => {
+    for (const m of [0, 8]) expect(takes("awp", "torso", m)).toBe(2); for (const m of [18, 30, 50]) expect(takes("awp", "torso", m)).toBe(1); for (const m of [60, 90, 290]) expect(takes("awp", "torso", m)).toBe(2);
+    const r = rifle("awp"); expect(fade(r, 0)).toBeLessThan(fade(r, 30)); expect(fade(r, 90)).toBeLessThan(fade(r, 30));
     for (const m of EVERY) expect(takes("awp", "head", m)).toBe(1);
   });
   test("it scopes in quicker and carries lighter than the Intervention and both .50s", () => { for (const id of ["intervention", "barrett", "bfg50"]) { expect(rifle("awp").ads).toBeLessThan(rifle(id).ads); expect(rifle("awp").move).toBeGreaterThan(rifle(id).move); } });
@@ -230,7 +230,7 @@ describe("the roster", () => {
     for (const id of ["barrett", "awp"]) { expect(reach(id)).toBeGreaterThan(reach("mosin")); expect(reach(id)).toBeLessThan(reach("intervention")); } expect(reach("intervention")).toBeLessThan(reach("bfg50"));
     for (const r of scoped) expect(toKill(r, "limb", 40)).toBeGreaterThan(1);
   });
-  test("only the Sharps hits harder all the way out, and the Intervention only into its sweet spot; every other gun never hits harder for being farther away", () => {
-    for (const r of GUNS) for (let m = 1; m <= 300; m++) { const more = fade(r, m) - fade(r, m - 1); if (r.id === "sharps" || (r.id === "intervention" && m <= 30)) expect(more).toBeGreaterThanOrEqual(-1e-9); else expect(more).toBeLessThanOrEqual(1e-9); }
+  test("only the Sharps hits harder all the way out, and the AWP only into its sweet spot; every other gun never hits harder for being farther away", () => {
+    for (const r of GUNS) for (let m = 1; m <= 300; m++) { const more = fade(r, m) - fade(r, m - 1); if (r.id === "sharps" || (r.id === "awp" && m <= 20)) expect(more).toBeGreaterThanOrEqual(-1e-9); else expect(more).toBeLessThanOrEqual(1e-9); }
   });
 });
