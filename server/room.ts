@@ -11,7 +11,7 @@ import { Rig } from "../src/game/rig";
 import { Smoke } from "../src/game/smoke";
 import { blinds, caught, SHOVE, thrower } from "../src/game/throws";
 import { FALL, WALL, Walls } from "../src/game/wall";
-import { AGAIN, BREAK, EVERY, IDLE, MOST, QUIET, RULES, r2, r3, settled, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "../src/net/protocol";
+import { AGAIN, BREAK, EVERY, IDLE, MOST, QUIET, most, RULES, r2, r3, settled, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "../src/net/protocol";
 import type { MapDef } from "../src/world/kit";
 
 /** A map as the server needs it. Shared by every room that plays on it. */
@@ -132,10 +132,11 @@ export class Room {
   }
   /** Someone's screen says they hit someone. Believed, if it could have happened. */
   private hit(g: Guest, m: Extract<Up, { t: "hit" }>) {
-    const v = [...this.people, ...this.squad.bots].find((a) => a.id === m.v), most = Object.hasOwn(MOST, m.gun) ? MOST[m.gun]! : 0;
+    const v = [...this.people, ...this.squad.bots].find((a) => a.id === m.v);
     // a round already in the air when its owner died still counts
     if (this.rest || !v || !v.alive || v.team === g.team || v.life !== m.life || m.damage <= 0 || (!g.alive && this.now - g.diedAt > 1.5)) return;
-    const damage = Math.min(m.damage, most), point = vec(m.p), dir = vec(m.n), dead = v.hurt({ zone: m.zone, point, dir, damage, from: g, weapon: m.gun, distance: g.pos.distanceTo(v.pos), tags: null! });
+    const distance = g.pos.distanceTo(v.pos), damage = Math.min(m.damage, most(m.gun, m.zone, distance)); if (damage <= 0) return;
+    const point = vec(m.p), dir = vec(m.n), dead = v.hurt({ zone: m.zone, point, dir, damage, from: g, weapon: m.gun, distance, tags: null! });
     if (v instanceof Guest) { v.hitAt = this.now; v.send({ t: "hurt", from: g.id, hp: Math.max(0, r2(v.hp)), damage: r2(damage), gun: m.gun, head: m.zone === "head" }); }
     const dark = blinds(thrower(m.gun)?.throws, m.zone === "head"); if (dark && !dead && v instanceof Bot) this.squad.blind(v, dark);
     if (dead) { if (m.zone === "head") g.heads++; this.kill(g, v, m.gun, m.zone === "head", point, dir); }

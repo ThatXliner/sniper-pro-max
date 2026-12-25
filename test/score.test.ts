@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { noTags } from "../src/game/actor";
-import { DIFFICULTY, LEVELS, RIFLES, STOCK, TUNE_RANGE, forgiven, rapid, tuned } from "../src/game/config";
+import { DIFFICULTY, LEVELS, RIFLES, STOCK, TUNE_RANGE, forgiven, tuned } from "../src/game/config";
 import { MULTI_WINDOW, Score } from "../src/game/score";
 
 const kill = (s: Score, now: number) => s.kill({ zone: "torso", distance: 20, tags: { ...noTags(), scoped: true, sinceScoped: 2 }, revenge: false, saved: false, weapon: "AWP" }, now);
@@ -18,8 +18,10 @@ test("time spent reloading doesn't count against a streak", () => {
   expect(s.left(16)).toBe(0); s.hold(1); expect(kill(s, 17).multi).toBeNull();
 });
 test("dying ends the run", () => { const s = new Score(); kill(s, 0); kill(s, 1); s.died(); expect(kill(s, 1.5).multi).toBeNull(); expect(s.best).toBe(2); });
-test("every sniper rifle kills with one shot to the body, however it is tuned", () => {
-  for (const r of RIFLES.filter((q) => !rapid(q))) for (const k of TUNE_RANGE) for (const v of [k.min, k.max]) expect(tuned(r, { ...STOCK, [k.key]: v }).damage.torso).toBeGreaterThanOrEqual(100);
+test("tuning a gun never changes its damage", () => { for (const r of RIFLES) for (const k of TUNE_RANGE) for (const v of [k.min, k.max]) { const q = tuned(r, { ...STOCK, [k.key]: v }); expect(q.damage).toEqual(r.damage); expect(q.falloff).toEqual(r.falloff); } });
+test("a body kill in a gun's sweet spot says so, and nothing else does", () => {
+  const says = (weapon: string, distance: number, zone: "torso" | "head" = "torso") => new Score().kill({ zone, distance, tags: noTags(), revenge: false, saved: false, weapon }, 0).awards.some((a) => a.text === "Sweet spot");
+  expect(says("AWP", 40)).toBe(true); expect(says("AWP", 10)).toBe(false); expect(says("AWP", 70)).toBe(false); expect(says("AWP", 40, "head")).toBe(false); expect(says("Mosin-Nagant", 60)).toBe(true); expect(says("Mosin-Nagant", 30)).toBe(false); expect(says("Intervention", 40)).toBe(false);
 });
 test("each difficulty reacts faster than the last, until they're as quick as a good player", () => { for (let i = 1; i < LEVELS.length; i++) { const now = DIFFICULTY[LEVELS[i]!].react, was = DIFFICULTY[LEVELS[i - 1]!].react; if (was > 0.18) expect(now).toBeLessThan(was); expect(now).toBeGreaterThanOrEqual(0.18); } });
 test("near misses count up to chill, and from normal up you have to hit them", () => {

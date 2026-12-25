@@ -1,3 +1,4 @@
+import { RIFLES, sweet } from "./config";
 import type { ShotTags } from "./actor";
 import type { Zone } from "./rig";
 import { noGun, type Guns } from "./totals";
@@ -38,6 +39,7 @@ export class Score {
     if (t.by === "cooked") add("Well cooked", 50);
     if (t.bodies > 0) add(t.bodies > 1 ? `Collateral ×${t.bodies + 1}` : "Collateral", 150);
     if (t.by) { /* no scope to speak of */ } else if (!t.scoped) add("No scope", 100); else if (t.sinceScoped < 0.28) add("Quickscope", 50);
+    const r = RIFLES.find((q) => q.name === k.weapon), best = r && sweet(r); if (best && !t.by && k.zone === "torso" && k.distance >= best[0] && k.distance <= best[1]) add("Sweet spot", 50);
     if (t.walls > 0) add("Through the wall", 75);
     if (t.bounces) add("Ricochet", 100);
     if (t.smoke) add("Through smoke", 75);

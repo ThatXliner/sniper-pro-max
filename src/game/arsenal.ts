@@ -14,7 +14,7 @@ export function drillOf(id: string): Drill {
   const r = weaponOf(id) ?? PISTOL;
   if (rapid(r)) {
     const n = r.auto?.burst, pull: Drill["pull"] = n ? [n, n] : [Math.round(0.26 / r.cycle), Math.round(0.46 / r.cycle)], rest: Drill["rest"] = [0.55, 1.3];
-    d = { range: r.falloff ? r.falloff[0] : n ? 30 : 22, pull, rest, charge: 0 };
+    d = { range: r.falloff ? r.falloff[0]![0] : n ? 30 : 22, pull, rest, charge: 0 };
   } else {
     // a quick semi-auto follows its first round with a second
     const twice = r.cycle < 0.4;

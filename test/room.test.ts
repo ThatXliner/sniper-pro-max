@@ -35,6 +35,12 @@ describe("a live room", () => {
     shoot(room, a.g, b.g); shoot(room, a.g, b.g); expect(b.g.alive).toBe(false); expect(a.g.kills).toBe(1); expect(room.score[a.g.team]).toBe(1); expect(a.last("kill")).toMatchObject({ k: a.g.id, v: b.g.id, gun: rifle.name, head: true });
     const friend = room.squad.bots.find((x) => x.team === a.g.team)!, was = friend.hp; shoot(room, a.g, friend); expect(friend.hp).toBe(was);
   });
+  test("a hit does no more than that gun could to that part of you from there", () => {
+    const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), took = (gun: string, zone: string, metres: number) => { room.hear(a.g, { t: "spawn", p: [0, -50, 0] }); room.hear(b.g, { t: "spawn", p: [metres, -50, 0] }); a.g.pos.set(0, -50, 0); b.g.pos.set(metres, -50, 0); b.g.hp = 100; b.g.alive = true; shoot(room, a.g, b.g, { gun, zone }); return b.last("hurt")!.damage; };
+    expect(took("Scout", "torso", 20)).toBe(66); expect(took("Scout", "limb", 20)).toBe(40); expect(took("Scout", "head", 200)).toBeCloseTo(149, 1); expect(took("Scout", "torso", 200)).toBeLessThan(50);
+    // give or take how far both could have moved since
+    expect(took("Intervention", "torso", 30)).toBe(130); expect(took("Intervention", "torso", 150)).toBe(78); expect(took("AWP", "torso", 40)).toBe(110); expect(took("AWP", "torso", 150)).toBe(82.5);
+  });
   test("health waits five seconds after a hit, then comes back faster the more there is", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), wait = (s: number) => { for (let i = 0; i < s * TICKS; i++) { b.g.heard = Infinity; room.tick(1 / TICKS); } }; far(room, a.g); far(room, b.g);
     shoot(room, a.g, b.g, { damage: 90 }); const left = b.g.hp; expect(left).toBeLessThan(20); expect(left).toBeGreaterThan(0);
