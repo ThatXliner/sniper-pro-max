@@ -198,13 +198,22 @@ export const earshot = (r: Pick<Rifle, "loud"> | undefined, quiet: boolean | und
 export const weaponOf = (id: string) => HANDS.get(id);
 
 export type NadeId = "frag" | "impact" | "stun" | "smoke";
-export interface Nade { id: NadeId; name: string; note: string; /** seconds from pulling the pin */ fuse: number; /** goes off when it touches something */ touch: boolean; /** metres it reaches, and what it does at the centre */ radius: number; damage: number; carry: number; refill: number }
+/** Anything you can carry a few of that comes back on a timer. */
+export interface Pack<I extends string = string> { id: I; name: string; note: string; carry: number; refill: number }
+export interface Nade extends Pack<NadeId> { /** seconds from pulling the pin */ fuse: number; /** goes off when it touches something */ touch: boolean; /** metres it reaches, and what it does at the centre */ radius: number; damage: number }
 export const NADES: Record<NadeId, Nade> = {
   frag: { id: "frag", name: "Frag", note: "Four-second fuse. They run from it, so hold G to cook it.", fuse: 4, touch: false, radius: 9, damage: 190, carry: 2, refill: 14 },
   impact: { id: "impact", name: "Impact", note: "Goes off when it touches anything. Smaller blast.", fuse: 6, touch: true, radius: 5.5, damage: 165, carry: 2, refill: 14 },
   stun: { id: "stun", name: "Stun", note: "Blinds anyone facing it for three seconds. You too.", fuse: 2, touch: false, radius: 15, damage: 0, carry: 2, refill: 10 },
   smoke: { id: "smoke", name: "Smoke", note: "", fuse: 2.6, touch: true, radius: 6.2, damage: 0, carry: 2, refill: 14 },
 };
+/** A can that does nothing to anyone: you drink it and move a little better for a while. Every multiplier is 1 for stock. */
+export interface Drink extends Pack<"drink"> { /** seconds with both hands on the can */ sip: number; /** seconds the buzz lasts once it's down */ lasts: number; /** seconds to build up to it, and to wear off */ ease: number; /** how much faster you run */ speed: number; /** how much quicker you pick up speed, bend in the air and steer a slide */ agile: number; /** how much wider the picture opens */ view: number }
+export const DRINK: Drink = { id: "drink", name: "Energy drink", note: "Cracks open with a hiss. A few swallows and you're quicker on your feet, and the world looks wider.", sip: 1.9, lasts: 12, ease: 1.2, speed: 1.1, agile: 1.3, view: 1.14, carry: 2, refill: 25 };
+/** What the grenade slot can hold: something to throw, or a can to drink. */
+export type NadeSlot = Exclude<NadeId, "smoke"> | "drink";
+/** Everything with a pocket, thrown or drunk. */
+export const PACKS: Record<NadeId | "drink", Pack> = { ...NADES, drink: DRINK };
 /** Full damage in the middle, nothing at the edge. */
 export const blastAt = (n: Nade, d: number) => n.damage * Math.max(0, 1 - d / n.radius);
 
@@ -280,7 +289,7 @@ export interface SandboxSetup { bots: number; level: Difficulty; /** you can't d
 export const levelOf = (s: Pick<Settings, "mode" | "difficulty" | "sandbox">) => (s.mode === "sandbox" ? s.sandbox.level : s.difficulty);
 
 /** A gun and everything you carry with it. There is exactly one for each gun. */
-export interface Loadout { rifle: string; parts: Fitted; knife: string; nade: Exclude<NadeId, "smoke"> }
+export interface Loadout { rifle: string; parts: Fitted; knife: string; nade: NadeSlot }
 export const plain = (rifle: string): Loadout => ({ rifle, parts: {}, knife: "kabar", nade: "frag" });
 export const rifleOf = (l: Loadout) => GUNS.find((r) => r.id === l.rifle) ?? RIFLES[0]!;
 

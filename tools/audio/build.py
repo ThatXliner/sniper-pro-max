@@ -336,6 +336,10 @@ real = deepen(pk(real) + .8 * flt(pk(real), None, 320, 1), 3, .6); real /= loude
 under = pitch(deepen(load(OUT + "shot_fifty.webm"), 2.6, .5), .92); under /= loudest(under); T = np.arange(len(under))[:, None] / SR; die = lambda hold, t: np.exp(-np.maximum(0, T - hold) / t)
 under = flt(flt(under, None, 1200), None, 1200) * die(.09, .303) + flt(flt(under, 1200), 1200) * die(.05, .07)
 out("shot_bfg", mix(3, (real, 0, 1), (under, 0, 1)), -5.5, 128, o=.6)
+# the energy drink: a cap cracking with its hiss, and swallows, all recordings by qubodup (CC0, OpenGameArt "bottle and drink sounds")
+CAN = lambda n: load(SRC + f"oga/qubodup-bottle-and-drink-sounds/{n}.flac")
+for i, n in enumerate(("03", "02"), 1): out(f"can_crack{i}", pk(CAN(f"bottle-open-{n}")), -20, 96, o=.12)
+for i in range(1, 5): out(f"can_gulp{i}", pk(CAN(f"swallow-0{i}")), -22, 96, o=.06)
 # the level-up: brass, then celesta and piano over it for sparkle, all recordings, built by its own script
 if not ONLY or "levelup".startswith(ONLY): subprocess.run([sys.executable, "tools/audio/levelup_inst.py", "brass-sparkle", OUT + "levelup.webm"], check=True); meta["levelup"] = [1.44, "brass-sparkle"]
 else: meta["levelup"] = "kept"

@@ -1,5 +1,5 @@
 import { at as file } from "../engine/files";
-import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SIDEARMS, SLOTS, STOCK, TUNE_RANGE, fitted, harm, holdover, pace, partsFor, plain, rifleOf, saveSettings, slotsOf, takes, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
+import { KNIVES, NADES, PACKS, PAINTS, PARTS, RIFLES, SIDEARMS, SLOTS, STOCK, TUNE_RANGE, fitted, harm, holdover, pace, partsFor, plain, rifleOf, saveSettings, slotsOf, takes, tuned, type Knife, type Loadout, type Nade, type Pack, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
 import { gunKey, gunOn, type Action } from "../engine/keys";
 import { FAR } from "../game/range";
 import { WALK } from "../game/player";
@@ -49,6 +49,12 @@ const BOMB: Stat<Nade>[] = [
   { label: "Goes off", of: (n) => (n.touch ? 0 : n.fuse), text: (n) => (n.touch ? "on touch" : `after ${n.fuse} s`) }, { label: "Reaches", of: (n) => n.radius, text: (n) => `${n.radius} m`, span: [0, 16] },
   { label: "Kills within", of: (n) => (n.damage ? n.radius * (1 - 100 / n.damage) : 0), text: (n) => (n.damage ? `${(n.radius * (1 - 100 / n.damage)).toFixed(1)} m` : "doesn't"), span: [0, 6] }, { label: "You carry", of: (n) => n.carry, text: (n) => `${n.carry}`, span: [0, 3] },
 ];
+/** What a can does for you, set beside whatever it replaces. */
+const BUZZ: Stat<Pack>[] = [
+  { label: "Lasts", of: (n) => ("lasts" in n ? (n.lasts as number) : 0), text: (n) => ("lasts" in n ? `${n.lasts} s` : "nothing"), span: [0, 16] }, { label: "Runs", of: (n) => ("speed" in n ? (n.speed as number) : 1), text: (n) => ("speed" in n ? `${Math.round(((n.speed as number) - 1) * 100)}% faster` : "as usual"), span: [1, 1.2] },
+  { label: "You carry", of: (n) => n.carry, text: (n) => `${n.carry}`, span: [0, 3] },
+];
+const thrown = (id: Loadout["nade"]): Nade | null => (id === "drink" ? null : NADES[id]);
 const row = <T>(s: Stat<T>, now: T, next: T) => {
   const at = (t: T) => (s.span ? Math.min(1, Math.max(0.02, (s.of(t) - s.span[0]) / (s.span[1] - s.span[0]))) * 100 : 0), a = at(now), b = at(next), changed = Math.abs(s.of(now) - s.of(next)) > 1e-4, side = !changed || !s.span ? "" : b > a ? "up" : "down";
   return `<div class="stat ${side}"><dt>${s.label}</dt><dd>${s.text(next)}</dd>${s.span ? `<i style="--a:${Math.min(a, b)}%;--b:${Math.max(a, b)}%"></i>` : ""}</div>`;
@@ -89,7 +95,7 @@ export class LoadoutScreen {
   private cards(): { now: string; list: Card[]; title: string } {
     const l = this.l, slot = slotOf(this.at), r = rifleOf(l).id;
     if (this.at === "knife") return { title: "Knife", now: l.knife, list: KNIVES.map((k) => ({ id: k.id, name: k.name, note: k.blurb, img: k.id })) };
-    if (this.at === "nade") return { title: "Grenade", now: l.nade, list: (["frag", "impact", "stun"] as const).map((k) => ({ id: k, name: NADES[k].name, note: NADES[k].note, img: k })) };
+    if (this.at === "nade") return { title: "Grenade", now: l.nade, list: (["frag", "impact", "stun", "drink"] as const).map((k) => ({ id: k, name: PACKS[k].name, note: PACKS[k].note, img: k })) };
     if (this.at === "second") return { title: "Second gun", now: l.rifle, list: SIDEARMS.map((q) => ({ id: q.id, name: q.name, note: q.blurb, img: q.id })) };
     if (!slot) return { title: tunable(this.s) ? "Paint and tuning" : "Paint", now: "", list: [] };
     return { title: slot.label, now: l.parts[slot.slot] ?? "", list: [{ id: "", name: slot.bare, note: slot.note, img: this.bare(slot.slot, r) }, ...PARTS.filter((p) => p.slot === slot.slot && takes(rifleOf(l), p)).map((p) => ({ id: p.id, name: p.name, note: p.note, img: partPicture(p.id, r) }))] };
@@ -99,8 +105,8 @@ export class LoadoutScreen {
   /** Fills the right side with `next`, set against what you carry now. */
   private compare(next = this.l) {
     const l = this.l, r = this.game.built(next), was = this.game.built(l), facts: (Node | null)[] = [], table = <T>(stats: Stat<T>[], now: T, then: T) => h("dl", "stats", stats.map((s) => row(s, now, then)).join(""));
-    const [name, blurb] = this.at === "knife" ? [knifeOf(next).name, knifeOf(next).blurb] : this.at === "nade" ? [NADES[next.nade].name, NADES[next.nade].note] : [r.name, r.blurb]; this.title.innerHTML = `<h2>${name}</h2><p>${blurb}</p><p class="tally-of">${tally(this.totals(), name)}</p>`;
-    if (this.at === "knife") facts.push(table(BLADE, knifeOf(l), knifeOf(next))); else if (this.at === "nade") facts.push(blastDamage(NADES[next.nade], NADES[l.nade]), table(BOMB, NADES[l.nade], NADES[next.nade])); else facts.push(gunDamage(r, was), table(GUN, was, r), bulletDrop(r, was));
+    const [name, blurb] = this.at === "knife" ? [knifeOf(next).name, knifeOf(next).blurb] : this.at === "nade" ? [PACKS[next.nade].name, PACKS[next.nade].note] : [r.name, r.blurb]; this.title.innerHTML = `<h2>${name}</h2><p>${blurb}</p><p class="tally-of">${tally(this.totals(), name)}</p>`;
+    if (this.at === "knife") facts.push(table(BLADE, knifeOf(l), knifeOf(next))); else if (this.at === "nade") { const was = thrown(l.nade), to = thrown(next.nade); if (to) facts.push(blastDamage(to, was), table(BOMB, was ?? to, to)); else facts.push(table(BUZZ, PACKS[l.nade], PACKS[next.nade])); } else facts.push(gunDamage(r, was), table(GUN, was, r), bulletDrop(r, was));
     this.facts.replaceChildren(...facts.filter((x) => x !== null)); this.fill(next, was, r);
   }
   /** The places on the gun, each showing what's there. */
@@ -128,7 +134,7 @@ export class LoadoutScreen {
     const box = h("div", "arsenal"), l = this.l, col = (name: string, cells: HTMLElement[], low: boolean) => { const c = h("section", low ? "low" : "", `<h3>${name}</h3>`); c.style.setProperty("--n", `${cells.length}`); c.append(...cells); box.append(c); };
     SHELVES.forEach(([name, end], c) => { const first = SHELVES[c - 1]?.[1] ?? 0; col(name, RIFLES.slice(first, end).map((r, i) => { const n = first + i, set = this.s.loadouts[n]!, extra = partsFor(r, set.parts), b = this.tag(button(`cell ${set === l ? "on" : ""}`, `<kbd>${gunKey(n)}</kbd>${picture(r.id)}<b>${r.name}</b><span>${r.flint ? "Flintlock" : ACTION[r.action]}</span>${extra.length ? `<em title="${extra.map((p) => p.name).join(", ")}">${extra.map((p) => picture(partPicture(p.id, r.id))).join("")}</em>` : ""}`, () => this.choose(n)), `gun-${r.id}`); b.setAttribute("aria-pressed", String(set === l)); return this.card(b, set); }), c > 2); });
     const c = characterOf(this.s.tool), who = this.who(), gear = (at: Bench, img: string, name: string, what: string) => { const b = this.tag(button("cell", `${picture(img)}<b>${name}</b><span>${what}</span>`, () => this.go(at)), `gear-${at}`); return b; };
-    const me = button("cell", `${powerIcon(c)}<b>${c.name}</b><span>${c.power}</span>`, () => { this.click(); who?.(); }); me.disabled = !who; const more = h("section", "more"), two = rifleOf(plain(this.s.second)); more.append(gear("second", two.id, two.name, "Second gun"), gear("knife", l.knife, knifeOf(l).name, "Knife"), gear("nade", l.nade, NADES[l.nade].name, "Grenade"), me); box.append(more); return box;
+    const me = button("cell", `${powerIcon(c)}<b>${c.name}</b><span>${c.power}</span>`, () => { this.click(); who?.(); }); me.disabled = !who; const more = h("section", "more"), two = rifleOf(plain(this.s.second)); more.append(gear("second", two.id, two.name, "Second gun"), gear("knife", l.knife, knifeOf(l).name, "Knife"), gear("nade", l.nade, PACKS[l.nade].name, "Grenade"), me); box.append(more); return box;
   }
 
   render() {

@@ -69,6 +69,10 @@ export class Player {
   glider = false;
   /** how fast stamina comes back, as a multiple */
   fresh = 1;
+  /** a multiple on how fast you go, on top of what the gun in your hands allows */
+  haste = 1;
+  /** a multiple on how quickly you pick up speed, bend it in the air and steer a slide */
+  agile = 1;
   onEvent: (e: MoveEvent, power: number) => void = () => {};
   private c = newContact(); private spare = newContact(); private from = new THREE.Vector3(); /** where you last found no way past, and which way you were heading */ private shut = { at: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3() };
   private crouched = false; private lastYaw = 0; private turn = 0; private carved = 0; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private squeezed = false; private stepAcc = 0; private dipV = 0;
@@ -97,12 +101,13 @@ export class Player {
   private spend(n: number) { if (this.tireless) return true; if (this.stamina < n) return false; this.stamina -= n; this.rest = REST; return true; }
 
   update(dt: number, inp: Input | null, aiming: number, mobility: number) {
+    mobility *= this.haste;
     const steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps;
     const fwd = inp ? inp.axis("back", "forward") : 0, side = inp ? inp.axis("left", "right") : 0;
     const wish = new THREE.Vector3(side * Math.cos(this.yaw) - fwd * Math.sin(this.yaw), 0, -side * Math.sin(this.yaw) - fwd * Math.cos(this.yaw));
     if (wish.lengthSq() > 0) wish.normalize();
     const sprint = !!inp?.down.has("sprint") && fwd > 0 && aiming < 0.3;
-    if (inp?.take("jump")) this.buffered = 0.13;
+    if (inp?.take("jump")) this.buffered = 0.13 * this.agile;
     this.tapped += dt;
     if (inp?.take("sprint")) {
       this.crouched = false; const m = this.move;
@@ -173,8 +178,8 @@ export class Player {
     if (m.at === "ground") {
       const low = this.crouched || this.squeezed, top = (low ? CROUCH : sprint ? SPRINT * (this.hard ? HARD : 1) : THREE.MathUtils.lerp(WALK, AIM, aiming)) * mob;
       // Pace builds up and dies away; direction answers at once.
-      this.pace += (top - this.pace) * (1 - Math.exp(-(this.pace > top ? 7 : 11) * dt));
-      const s = this.speed, ahead = s > 0.1 ? (vel.x * wish.x + vel.z * wish.z) / s : 0, over = s > this.pace + 0.6 && ahead > 0, to = over ? s : this.pace, e = 1 - Math.exp(-20 * dt);
+      this.pace += (top - this.pace) * (1 - Math.exp(-(this.pace > top ? 7 : 11 * this.agile) * dt));
+      const s = this.speed, ahead = s > 0.1 ? (vel.x * wish.x + vel.z * wish.z) / s : 0, over = s > this.pace + 0.6 && ahead > 0, to = over ? s : this.pace, e = 1 - Math.exp(-20 * this.agile * dt);
       vel.x += (wish.x * to - vel.x) * e; vel.z += (wish.z * to - vel.z) * e;
       // Speed from a slide steers like a run and fades slowly. The harder you turn, the more of it goes.
       if (over) { const n = this.speed, k = (this.pace + (s - this.pace) * Math.exp(-THREE.MathUtils.lerp(20, BLEED, ahead) * dt)) / n; vel.x *= k; vel.z *= k; }
@@ -186,7 +191,7 @@ export class Player {
       const ns = Math.max(0, s - (m.since < 0.2 ? 1 : 8) * dt + (slope > 0 ? 14 * slope / Math.max(s, 1) * dt : 0));
       if (s > 0.01) {
         // Holding sprint steers the slide. Letting go locks it straight so you can look around.
-        if (sprint) { const a = Math.atan2(vel.x * wish.z - vel.z * wish.x, vel.x * wish.x + vel.z * wish.z), r = THREE.MathUtils.clamp(a, -4 * dt, 4 * dt), x = vel.x; vel.x = x * Math.cos(r) - vel.z * Math.sin(r); vel.z = x * Math.sin(r) + vel.z * Math.cos(r); }
+        if (sprint) { const a = Math.atan2(vel.x * wish.z - vel.z * wish.x, vel.x * wish.x + vel.z * wish.z), r = THREE.MathUtils.clamp(a, -4 * this.agile * dt, 4 * this.agile * dt), x = vel.x; vel.x = x * Math.cos(r) - vel.z * Math.sin(r); vel.z = x * Math.sin(r) + vel.z * Math.cos(r); }
         vel.x *= ns / s; vel.z *= ns / s;
       }
       this.hug(dt); this.pace = Math.min(ns, SPRINT * mob);
@@ -202,7 +207,7 @@ export class Player {
         vel.x = (x * co + vel.z * si) * k; vel.z = (vel.z * co - x * si) * k;
       } else if (wish.lengthSq() > 0) {
         // Mid-carve or at speed, a strafe key alone only nudges, so swapping sides doesn't throw you sideways or slow you down.
-        const s = this.speed, glide = fwd === 0 && (this.carved > 0 || Math.abs(this.turn) > TURNING || s > SPRINT * mob * 1.1), grip = glide || this.flung > 0 ? 8 : 42, ahead = vel.x * wish.x + vel.z * wish.z, to = Math.max(s - 0.3 * dt, (sprint ? SPRINT : WALK) * mob), dx = wish.x * to - vel.x, dz = wish.z * to - vel.z, d = Math.hypot(dx, dz), k = Math.min(1, (grip * dt) / Math.max(d, 1e-4));
+        const s = this.speed, glide = fwd === 0 && (this.carved > 0 || Math.abs(this.turn) > TURNING || s > SPRINT * mob * 1.1), grip = glide || this.flung > 0 ? 8 : 42 * this.agile, ahead = vel.x * wish.x + vel.z * wish.z, to = Math.max(s - 0.3 * dt, (sprint ? SPRINT : WALK) * mob), dx = wish.x * to - vel.x, dz = wish.z * to - vel.z, d = Math.hypot(dx, dz), k = Math.min(1, (grip * dt) / Math.max(d, 1e-4));
         vel.x += dx * k; vel.z += dz * k;
         // Bending your path never costs speed. Pushing back against it does.
         const n = this.speed, keep = Math.min(s, Math.max(to, glide ? s : 0)); if (ahead > -0.3 * s && n > 0.1 && n < keep) { vel.x *= keep / n; vel.z *= keep / n; }
@@ -261,7 +266,7 @@ export class Player {
         if (hop) this.jump();
       }
       vel.y = Math.max(vel.y, -2);
-    } else if (this.grounded) { this.coyote = wasGround ? 0.1 : 0; vel.y = Math.min(vel.y, 1); this.move = { at: "air", since: 0.05, dived: false }; }
+    } else if (this.grounded) { this.coyote = wasGround ? 0.1 * this.agile : 0; vel.y = Math.min(vel.y, 1); this.move = { at: "air", since: 0.05, dived: false }; }
 
     if (this.legs === "flow" && this.move.at === "air" && this.wallLock <= 0 && fwd > 0 && vel.y < 11) this.tryWall(side);
     if (this.move.at === "wall") {
