@@ -1,5 +1,5 @@
 import type { Keys } from "../engine/keys";
-import { EARLY, loads } from "./reload";
+import { EARLY, loads, SEAT, SHUT } from "./reload";
 /** What a silly gun throws. It flies slowly enough to watch and is done at the first person or wall it meets. `girth` is about how thick it is, in metres. */
 export type Throw = { girth: number } & (
   | { what: "potato"; /** it knocks about anyone this many metres from where it lands */ near: number }
@@ -90,6 +90,8 @@ export function harm(r: Rifle, zone: keyof Rifle["damage"], metres: number) {
 }
 /** True when aiming fills the screen with a scope picture. */
 export const picture = (r: Rifle) => r.scope !== "none" && r.scope !== "dot";
+/** Whether you can aim this far into a reload. The Sharps keeps its scope up so you can watch its slow bullet land, but a bolt you work by hand takes your eye away until it's shut. */
+export const aims = (r: Rifle, t: number, warm: boolean) => (r.turnbolt ? t >= SHUT : (r.action === "single" && picture(r)) || (warm && t >= SEAT));
 
 /** Three heavy, three light, three rapid, a long one, the silly ones, then whatever came later, so a gun never loses its key. The loadout screen counts on it, and numbers them in this order. */
 export const RIFLES: Rifle[] = [

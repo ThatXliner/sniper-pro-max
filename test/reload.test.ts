@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
 import cues from "../src/engine/cues.json";
-import { RIFLES, SIDEARMS } from "../src/game/config";
-import { canShoot, READY, SEAT } from "../src/game/reload";
+import { aims, RIFLES, SIDEARMS } from "../src/game/config";
+import { canShoot, READY, SEAT, SHUT } from "../src/game/reload";
 test("a round in the chamber can always be fired", () => { for (const t of [0, SEAT, READY]) expect(canShoot(t, true)).toBe(true); });
 test("a gun that ran dry has to be cocked before it fires", () => { expect(canShoot(SEAT, false)).toBe(false); expect(canShoot(READY, false)).toBe(true); });
 test("a gun with its own reload sounds has all four of them", () => { for (const r of [...RIFLES, ...SIDEARMS]) if (r.sound.works) for (const k of ["out", "in", "open", "close"]) expect(cues).toContain(`${r.sound.works}_${k}`); });
+test("the BFG 50 can't be aimed until its bolt is shut, and the Sharps still can all the way through", () => {
+  const gun = (id: string) => RIFLES.find((r) => r.id === id)!; for (const t of [0, 0.3, SEAT, SHUT - 0.01]) { expect(aims(gun("bfg50"), t, false)).toBe(false); expect(aims(gun("bfg50"), t, true)).toBe(false); expect(aims(gun("sharps"), t, false)).toBe(true); }
+  expect(aims(gun("bfg50"), SHUT, false)).toBe(true); expect(aims(gun("barrett"), READY, false)).toBe(false); expect(aims(gun("barrett"), SEAT, true)).toBe(true);
+});

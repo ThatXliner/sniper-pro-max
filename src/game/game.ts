@@ -13,7 +13,7 @@ import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from
 import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
 import { Bullets, fan, lands, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
-import { DIFFICULTY, earnsXp, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, type Flight, type Held, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
+import { aims, DIFFICULTY, earnsXp, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, type Flight, type Held, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Fx } from "./fx";
@@ -641,8 +641,8 @@ export class Game {
     const to = this.sides[this.slot] && gun.side ? 1 : 0, was2 = this.cant, step = dt / Math.max(0.14, 0.8 * sighted(gun, !!to).ads); this.cant += THREE.MathUtils.clamp(to - this.cant, -step, step); if (was2 > 0.5 !== this.cant > 0.5) this.fullAt = this.now;
     if (s.toggleAds) { if (i.take("ads")) this.adsHeld = !this.adsHeld; } else this.adsHeld = i.down.has("ads");
     // a single-shot is worked with your eye at the scope, or you'd never see where the last one came down
-    const watch = r.action === "single" && picture(r), wantAds = live && this.adsHeld && this.slot !== 2 && !this.gadgets.busy && !this.cutting && this.act.kind !== "draw" && !(this.act.kind === "reload" && !watch && !(this.act.warm && this.act.t >= SEAT)), was = this.ads;
-    if (wantAds && !watch && this.act.kind === "reload") this.act = { kind: "idle" };
+    const wantAds = live && this.adsHeld && this.slot !== 2 && !this.gadgets.busy && !this.cutting && this.act.kind !== "draw" && !(this.act.kind === "reload" && !aims(r, this.act.t, this.act.warm)), was = this.ads;
+    if (wantAds && r.action !== "single" && this.act.kind === "reload") this.act = { kind: "idle" };
     this.ads = THREE.MathUtils.clamp(this.ads + (wantAds ? dt / r.ads : -dt / (r.ads * 0.7)), 0, 1); if (was < 0.62 && this.ads >= 0.62) this.fullAt = this.now; if (was === 0 && this.ads > 0) this.audio.play("scope_in"); if (was === 1 && this.ads < 1) this.audio.play("scope_out");
     const hold = this.ads > 0.9 && i.down.has("sprint"); this.holdBreath += ((hold ? 1 : 0) - this.holdBreath) * (1 - Math.exp(-7 * dt));
     const e = this.ads * this.ads * (3 - 2 * this.ads), rad = THREE.MathUtils.degToRad;
