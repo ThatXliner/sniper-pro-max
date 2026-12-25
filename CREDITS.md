@@ -24,6 +24,12 @@ CC0 sound libraries:
 
 - Positional ambience (fountain, market crowd, air conditioner, generator, wind, engine room, waves, hull creak, traffic, station hum), all CC0 recordings from Freesound, cut into loops and level-matched by `tools/audio/places.py`: roman_cgr ([415027](https://freesound.org/people/roman_cgr/sounds/415027/), fountain), Sadiquecat ([704777](https://freesound.org/people/Sadiquecat/sounds/704777/), market crowd), MATRIXXX_ ([515859](https://freesound.org/people/MATRIXXX_/sounds/515859/), air conditioner), jameswrowles ([516759](https://freesound.org/people/jameswrowles/sounds/516759/), diesel generator), felix.blume ([216892](https://freesound.org/people/felix.blume/sounds/216892/), wind), mrmayo ([74915](https://freesound.org/people/mrmayo/sounds/74915/), ferry engine room), tiennotg ([551436](https://freesound.org/people/tiennotg/sounds/551436/), waves on a hull), ericnorcross81 ([555134](https://freesound.org/people/ericnorcross81/sounds/555134/), barges rubbing), risto_alcinov ([371261](https://freesound.org/people/risto_alcinov/sounds/371261/), distant traffic), kyles ([450899](https://freesound.org/people/kyles/sounds/450899/), metro station hum)
 
+Each map's reverb convolves the world's sounds with real impulse responses from [OpenAIR](https://www.openair.hosting.york.ac.uk/), Audio Lab, University of York, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Trimmed, with the direct sound removed and the tail faded (`tools/fetch-irs.ts`):
+
+- [Troller's Gill](https://webfiles.york.ac.uk/OPENAIR/IRs/trollers-gill/): the open air, a limestone gorge
+- [Falkland Palace Royal Tennis Court](https://webfiles.york.ac.uk/OPENAIR/IRs/falkland-palace-royal-tennis-court/): rooms and under cover
+- [R1 Nuclear Reactor Hall](https://webfiles.york.ac.uk/OPENAIR/IRs/r1-nuclear-reactor-hall/): the freighter, a hall of concrete and steel
+
 The musket also uses recordings licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut up, mixed and pitched:
 
 - aaronsiler: [musket 1](https://freesound.org/people/aaronsiler/sounds/128977/) and [musket 3](https://freesound.org/people/aaronsiler/sounds/128979/), a flintlock from 1770

@@ -1,4 +1,5 @@
 import type { Kit, MapDef, Opening, Post } from "../kit";
+import { SPACES } from "../../engine/space";
 import type { PropId } from "../props";
 import type { SurfaceId } from "../surfaces";
 import { CAN_H, FT20, FT40, barrier, container, flight, lashing, letters, paint, railing, rod, shade, textWidth, unseen, type Can } from "../steelwork";
@@ -396,6 +397,7 @@ function build(k: Kit) {
 
 export const freighter: MapDef = {
   id: "freighter",
+  reverb: SPACES.freighter!,
   name: "Dirty Weather",
   blurb: "Container canyons, an open hold, and a sea that wants you.",
   bounds: { min: [-17, -1.6, -57], max: [17, 11.5, 57] },

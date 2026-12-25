@@ -1,6 +1,7 @@
 import { SURFACES, SURFACE_IDS, hexLinear, surfaceAlbedo, surfaceOf, type Impact, type SurfaceId } from "./surfaces";
 import type { Emitter } from "../engine/ambience";
 import { propOf, type PropId } from "./props";
+import type { Space } from "../engine/space";
 
 type V3 = [number, number, number];
 type V2 = [number, number];
@@ -63,6 +64,8 @@ export interface Wide {
 export interface MapDef {
   id: string;
   name: string;
+  /** how sound rings here, in the open and under cover */
+  reverb: Space;
   blurb: string;
   bounds: { min: V3; max: V3 };
   sky: SkySpec;

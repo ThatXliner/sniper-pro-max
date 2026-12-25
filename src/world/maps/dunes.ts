@@ -1,4 +1,5 @@
 import type { Kit, MapDef, Post } from "../kit";
+import { SPACES } from "../../engine/space";
 import { block8, flat, rig, tube, unseen } from "../shapes";
 import { flight, railing } from "../steelwork";
 import type { SurfaceId } from "../surfaces";
@@ -470,6 +471,7 @@ function build(k: Kit) {
 
 export const dunes: MapDef = {
   id: "dunes",
+  reverb: SPACES.dunes!,
   name: "Empty Quarter",
   blurb: "A desert town between two dunes. Hold a roof, run the trench, or shoot over all of it.",
   bounds: { min: [-105, -5, -154], max: [105, 17, 154] },

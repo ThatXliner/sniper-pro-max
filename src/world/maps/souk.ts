@@ -1,4 +1,5 @@
 import type { Kit, MapDef, Opening, Post } from "../kit";
+import { SPACES } from "../../engine/space";
 import type { SurfaceId } from "../surfaces";
 
 const SAILS = [0xe0a85a, 0x4f9d98, 0xefe6d2, 0x5a74ad, 0xd08f5c, 0x7fb8b0, 0xe9d7ae];
@@ -250,6 +251,7 @@ function build(k: Kit) {
 
 export const souk: MapDef = {
   id: "souk",
+  reverb: SPACES.souk!,
   name: "Saffron Row",
   blurb: "One long market street, doors on both sides. Watch the arches.",
   bounds: { min: [-22, -0.5, -56], max: [20, 9.5, 56] },

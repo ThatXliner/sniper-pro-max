@@ -1,4 +1,5 @@
 import type { Kit, MapDef, Opening, Post } from "../kit";
+import { SPACES } from "../../engine/space";
 import { bar, flat, patch, rig, tube, unseen } from "../shapes";
 
 type V3 = [number, number, number];
@@ -515,6 +516,7 @@ function build(k: Kit) {
 
 export const quarry: MapDef = {
   id: "quarry",
+  reverb: SPACES.quarry!,
   name: "White Noon",
   blurb: "A marble quarry in full sun. Long shots from the rims, close fights in the stone.",
   bounds: { min: [-33.5, -7.6, -56], max: [27.5, 9.2, 56] },

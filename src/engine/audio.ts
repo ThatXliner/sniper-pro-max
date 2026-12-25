@@ -4,6 +4,7 @@ import cues from "./cues.json";
 import { OCCLUDE_FROM, bend, shade, travel } from "./acoustics";
 import { Places, type Emitter } from "./ambience";
 import { forget, keep, kept, level, measureBuffer, SLOTS, type Own, type Slot } from "./own";
+import { CLIP_SHUT, dress, Probe, rig, rooms, spaceOfBed, SPACES, type Cast, type IrName, type Space } from "./space";
 
 /** The bed sits back so the places stand out of it. */
 const BED = 0.7;
@@ -22,8 +23,8 @@ const gain = (c: BaseAudioContext, v: number) => { const n = c.createGain(); n.g
 /** The desk everything goes through, the same for playing live and for a saved clip. */
 function desk(c: BaseAudioContext) {
   // Your hits get their own limiter. Sharing one with the gun meant every shot pushed down the sound of what it hit.
-  const out = limiter(c, -3, 20), under = gain(c, 1), world = gain(c, 1), ui = gain(c, 1), bed = gain(c, 1), duck = c.createBiquadFilter(); duck.type = "lowpass"; duck.frequency.value = 20000;
-  world.connect(duck); bed.connect(duck); duck.connect(under).connect(limiter(c, -5, 14)).connect(out); ui.connect(limiter(c, -4, 14)).connect(out); return { world, ui, bed, duck, under, out, tails: new Map<string, GainNode>() };
+  const out = limiter(c, -3, 20), under = gain(c, 1), world = gain(c, 1), ui = gain(c, 1), bed = gain(c, 1), duck = c.createBiquadFilter(), room = rig(c); duck.type = "lowpass"; duck.frequency.value = 20000;
+  world.connect(duck); world.connect(room.send); room.out.connect(duck); bed.connect(duck); duck.connect(under).connect(limiter(c, -5, 14)).connect(out); ui.connect(limiter(c, -4, 14)).connect(out); return { world, ui, bed, duck, under, out, room, tails: new Map<string, GainNode>() };
 }
 type Desk = ReturnType<typeof desk>;
 const murk = (k: number) => 260 * Math.pow(20000 / 260, k);
@@ -38,6 +39,8 @@ function speak(c: BaseAudioContext, d: Desk, { buffer, gain: loud }: Sound, v: V
   tail.connect(v.ui ? d.ui : d.world); s.start(now + v.delay); return { s, tail };
 }
 
+const ir = (n: IrName) => fetch(file(`/audio/${n}.webm`)).then((r) => r.arrayBuffer());
+
 /** What a saved clip sounds like: sounds, moments the world drops away, and how clearly you heard it, all in seconds from the start. Places are where they were from the camera. */
 export interface Score { seconds: number; bed: string; voices: { t: number; v: Voice }[]; dips: { t: number; to: number }[]; clear: { t: number; k: number }[] }
 
@@ -48,6 +51,7 @@ export class Audio {
   private track: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null; private bed: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null;
   /** sounds this player picked to override the defaults */ readonly own = new Map<Slot, Own>();
   private vol = 0.8; private music = 0.45; private wanted: { music?: string; bed?: string; places?: readonly Emitter[] } = {}; private places: Places | null = null;
+  private space: Space = SPACES.souk!; private shut = 0; private irs = new Map<IrName, AudioBuffer>(); private cast: Cast | null = null; private probe = new Probe();
 
   constructor() { void kept().then((all) => all.forEach(([slot, o]) => this.own.set(slot, o))).catch((e) => console.warn("own sounds", e)); }
 
@@ -56,7 +60,7 @@ export class Audio {
   private async open() {
     const c = (this.ctx = new AudioContext({ latencyHint: "interactive" })), d = (this.desk = desk(c)); this.master = gain(c, this.vol); this.musicBus = gain(c, this.music); this.musicBus.connect(d.duck); d.out.connect(this.master).connect(c.destination);
     document.addEventListener("visibilitychange", () => void (document.hidden ? c.suspend() : c.resume()));
-    if (this.wanted.music) this.playMusic(this.wanted.music); if (this.wanted.bed) this.playBed(this.wanted.bed); if (this.wanted.places) this.ambience(this.wanted.places);
+    if (this.wanted.music) this.playMusic(this.wanted.music); if (this.wanted.bed) this.playBed(this.wanted.bed); if (this.wanted.places) this.ambience(this.wanted.places); void this.furnish();
     await Promise.all((cues as string[]).filter((n) => !STREAMED.test(n)).map(async (n) => {
       const hit = SLOTS.find(({ slot }) => slot === n);
       try {
@@ -66,6 +70,13 @@ export class Audio {
       } catch (e) { console.warn("cue failed", n, e); }
     }));
   }
+  /** How the world rings, and what to ask about the roof and walls around you to know how much. */
+  setSpace(space: Space, cast: Cast | null) { this.space = space; this.cast = cast; this.shut = 0; this.probe = new Probe(); void this.furnish(); }
+  /** Back to the open, with nothing to ask. */
+  outside() { this.cast = null; this.enclose(0); }
+  private async furnish() { const c = this.ctx, space = this.space; if (!c) return; const irs = await rooms(c, space, ir); if (this.space === space && this.ctx === c) { this.irs = irs; dress(this.desk.room, space, this.shut, irs, c.currentTime, 0.001, true); } }
+  /** 0 in the open to 1 closed in, moving there over a third of a second. */
+  enclose(k: number) { this.shut = k; if (this.ctx && this.irs.size) dress(this.desk.room, this.space, k, this.irs, this.ctx.currentTime, 0.35, false); }
   get ready() { return this.buf.size > 0; }
   record() { if (!this.ctx) return null; this.tap = this.ctx.createMediaStreamDestination(); this.master.connect(this.tap); return this.tap.stream; }
   setVolume(v: number, m: number) { this.vol = v; this.music = m; if (!this.ctx) return; this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03); if (!this.hush) this.musicBus.gain.setTargetAtTime(m, this.ctx.currentTime, 0.03); }
@@ -101,7 +112,7 @@ export class Audio {
   againClear(k: number) { if (Math.abs(k - this.clear) > 0.01) this.muddy(k); }
   /** The whole sound of a clip at once, without the music, which has to be credited wherever it goes. */
   async mix(o: Score): Promise<AudioBuffer> {
-    await this.start(); const rate = 48000, c = new OfflineAudioContext(2, Math.ceil(o.seconds * rate), rate), d = desk(c); d.out.connect(c.destination); const bed = await fetch(file(`/audio/${o.bed}.webm`)).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).catch(() => null);
+    await this.start(); const rate = 48000, c = new OfflineAudioContext(2, Math.ceil(o.seconds * rate), rate), d = desk(c); d.out.connect(c.destination); const space = spaceOfBed(o.bed); dress(d.room, space, CLIP_SHUT, await rooms(c, space, ir), 0, 0.001, true); const bed = await fetch(file(`/audio/${o.bed}.webm`)).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).catch(() => null);
     if (bed) { const s = c.createBufferSource(); s.buffer = bed; s.loop = true; s.connect(d.bed); s.start(0, Math.min(8, bed.duration / 2)); }
     o.clear.forEach(({ t, k }, i) => { if (i) d.duck.frequency.setTargetAtTime(murk(k), t, 0.06); else d.duck.frequency.value = murk(k); }); for (const { t, to } of o.dips) dip(d, t, to); for (const { t, v } of o.voices) { const s = this.sound(v.pick); if (s) speak(c, d, s, v, t); } return c.startRendering();
   }
@@ -110,6 +121,7 @@ export class Audio {
     this.eye.copy(p);
     const l = this.ctx?.listener; if (!l) return;
     this.places?.hear([p.x, p.y, p.z]);
+    if (this.cast) { const k = this.probe.tick(this.ctx!.currentTime, p, this.cast); if (k !== null) this.enclose(k); }
     if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z; l.upY.value = 1; l.upZ.value = 0; }
     else { l.setPosition(p.x, p.y, p.z); l.setOrientation(f.x, f.y, f.z, 0, 1, 0); }
   }
