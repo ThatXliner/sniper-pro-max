@@ -9,7 +9,7 @@ import { Feet, Ground, TURN, type Exit, type MoveName, type Order } from "./foot
 import { Haunts, type Haunt } from "./haunts";
 import { aimLob, fly } from "./lob";
 import type { Way } from "./links";
-import { Manner, grip } from "./manner";
+import { Manner, grip, type Deed } from "./manner";
 import type { Nav } from "./nav";
 import { eyed, HITBOX, Rig, type Zone } from "./rig";
 import { crossing, shoulder, type Sight } from "./tactics";
@@ -65,7 +65,7 @@ export class Bot implements Actor {
   /** Off the ground. */
   get aloft() { return this.lift > 0 || !!this.feet?.airborne; }
   /** Puts something else in its hands. */
-  wear(h: Held) { this.held = h; this.gun = fitted(weaponOf(h.id)!, h.parts); this.drill = drillOf(h.id); this.mag = this.gun.mag; this.reload = 0; }
+  wear(h: Held) { this.held = h; this.manner.broken = false; this.gun = fitted(weaponOf(h.id)!, h.parts); this.drill = drillOf(h.id); this.mag = this.gun.mag; this.reload = 0; }
   head(o: THREE.Vector3) { return o.copy(this.rig.j.head).lerp(this.rig.j.neck, 0.45); }
   chest(o: THREE.Vector3) { return o.copy(this.rig.j.chest); }
   trace(a: THREE.Vector3, b: THREE.Vector3, slack: number) {
@@ -91,7 +91,7 @@ export class Bot implements Actor {
 export function animate(b: Bot, dt: number, onStep: (b: Bot) => void) {
   b.recoil *= Math.exp(-14 * dt); b.flinch *= Math.exp(-7 * dt);
   const m = b.manner; m.step(dt, b, b.gun, b.reload > 0 ? b.reload : b.puppet ? undefined : 0);
-  b.rig.pose({ dt, pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, crouch: b.crouch * (1 - m.slide), slide: m.slide, dive: m.dive, tilt: m.tilt, climb: m.climb, reach: m.climb, rope: m.edge ? grip(m.edge, b.yaw) : undefined, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch, act: m.act, at: m.at });
+  b.rig.pose({ dt, pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, crouch: b.crouch * (1 - m.slide), slide: m.slide, dive: m.dive, tilt: m.tilt, climb: m.climb, reach: m.climb, rope: m.edge ? grip(m.edge, b.yaw) : undefined, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch, act: m.act, at: m.at, n: m.n, broken: m.broken });
   const before = b.phase; b.phase = b.rig.gait.phase; if (b.air < 0.5 && !(m.slide > 0.5 && (b.feet || b.puppet)) && Math.hypot(b.vel.x, b.vel.z) > 1.5 && (b.phase < before - 0.5 || (before < 0.5 && b.phase >= 0.5))) onStep(b);
 }
 /** One frame of a dead one: the body settles and the gun falls. */
@@ -111,7 +111,7 @@ export interface Cast {
   /** Something heavy landed next to it. */ stagger(b: Bot, push: THREE.Vector3): void;
   dropDecoy(who: Person, p: THREE.Vector3): void;
   /** Someone fired from here, this way, and can't fire again for `cycle` seconds. Whoever is within `earshot` metres hears it. */ heard(who: Person, from: THREE.Vector3, dir: THREE.Vector3, earshot: number, cycle: number): void;
-  /** Someone started to reload. */ reloading(who: Person): void;
+  /** Someone's hands started on something. */ did(who: Person, d: Deed): void;
 }
 /** The short way round to an angle. */
 const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -295,6 +295,8 @@ export class Squad implements Cast {
     }
     if (near) this.haunts[who.team ? 0 : 1].sign(who.id, who.pos);
   }
+  /** A reload is all they listen for. */
+  did(who: Person, d: Deed) { if (d === "reload") this.reloading(who); }
   /** Heard with an empty gun, so the two nearest who aren't busy come running. */
   reloading(who: Person) {
     const c = this.skill.craft; if (!c) return; const near = this.bots.filter((b) => b.alive && b.team !== who.team && b.pos.distanceTo(who.pos) < EARSHOT); if (!near.length) return;
@@ -372,7 +374,7 @@ export class Squad implements Cast {
   /** Holds a frag for a bit first, if that still leaves time to run from it once it lands. */
   private ready(b: Bot, t: Throw) {
     const v = aimLob(this.world, this.hand(b), t.to), c = this.skill.craft!; if (!v) return false; const cook = t.kind === "frag" ? Math.min(c.cook, FUSE - LIE - Math.hypot(t.to.x - b.pos.x, t.to.z - b.pos.z) / Math.hypot(v.x, v.z)) : 0;
-    if (cook < 0.25) return this.lob(b, t); this.lobbed[b.team] = this.now; b.cook = { to: t.to, who: t.who, from: this.now, until: this.now + cook }; b.manner.pulls(); this.hooks.cue(b, "pin", b.pos); return true;
+    if (cook < 0.25) return this.lob(b, t); this.lobbed[b.team] = this.now; b.cook = { to: t.to, who: t.who, from: this.now, until: this.now + cook }; b.manner.pulls(t.kind); this.hooks.cue(b, "pin", b.pos); return true;
   }
   private hand(b: Bot) { return b.head(new THREE.Vector3()).add(new THREE.Vector3(0, 0.25, 0)); }
   private lob(b: Bot, { kind, to, who }: Throw, cooked = 0) {

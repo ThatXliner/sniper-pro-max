@@ -1,6 +1,7 @@
 import { KNIVES, LEVELS, NADES, PAINTS, RAMROD, RIFLES, SIDEARMS, fade, partsFor, weaponOf, type Difficulty, type Fitted, type Held, type NadeId, type Tool } from "../game/config";
 import type { Cue } from "../game/bots";
 import { CHARACTERS } from "../game/characters";
+import { DEEDS, type Deed } from "../game/manner";
 import type { Zone } from "../game/rig";
 import type { Totals } from "../game/totals";
 import type { Chip } from "../game/wall";
@@ -33,6 +34,8 @@ export type Down =
   | { t: "shot"; id: number; o: V; d: V; speed: number; w: string; drop?: number; quiet?: boolean }
   /** someone switched to something else */
   | { t: "hold"; id: number; held: Held }
+  /** somebody's hands started on something */
+  | { t: "act"; id: number; a: Deed }
   /** somebody's level changed */
   | { t: "level"; id: number; n: number }
   /** someone came back as somebody else */
@@ -75,7 +78,8 @@ export type Up =
   /** what this player's own rounds and grenades did to a wall */
   | ({ t: "chip" } & Chip)
   | { t: "decoy"; p: V }
-  | { t: "reload" }
+  /** your hands started on something */
+  | { t: "act"; a: Deed }
   /** where something this player threw has landed */
   | { t: "splat"; w: string; p: V; n: V; on: number }
   | { t: "hold"; held: Held }
@@ -107,14 +111,14 @@ export const isDifficulty = (s: unknown): s is Difficulty => LEVELS.includes(s a
 export const r2 = (n: number) => Math.round(n * 100) / 100;
 export const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held" | "tool">;
+type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held" | "tool" | "deed">;
 const UP: Record<Up["t"], Shape> = {
   me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {},
   shot: { o: "vec", d: "vec", speed: "num", w: "str", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
-  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, decoy: { p: "vec" }, reload: {}, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {},
+  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, decoy: { p: "vec" }, act: { a: "deed" }, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {},
 };
 const num = (x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < 1e5;
-const fits = { num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id), tool: (x: unknown) => CHARACTERS.some((c) => c.tool === x) };
+const fits = { num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id), tool: (x: unknown) => CHARACTERS.some((c) => c.tool === x), deed: (x: unknown) => DEEDS.includes(x as Deed) };
 /** Keeps the parts that exist and go where they say, and a paint the game has, so nobody can make others load something odd. */
 export function cleanHeld(h: Held): Held {
   const gun = RIFLES.find((r) => r.id === h.id), parts: Fitted = {}; if (!gun) return { id: h.id, parts, paint: SIDEARMS.find((r) => r.id === h.id)?.paint ?? 0 };

@@ -35,6 +35,7 @@ import { Reel } from "./reel";
 import { ACTS, FLAG, MOVES } from "./tape";
 import { FAR, ShootingRange } from "./range";
 import { boltRate, STRIP } from "./acts";
+import type { Deed } from "./manner";
 import { BREAK, canShoot, EARLY, LEVER_UP, loads, OUT, POUR, READY, SEAT, SHELLS, SHUT, THROWN } from "./reload";
 import { Respawn } from "./respawn";
 import { Player } from "./player";
@@ -162,14 +163,14 @@ export class Game {
   /** `after` runs once the map's own files are in, and before the guns for everyone else start downloading, which nothing waits for. */
   async load(id: string, after = () => {}) {
     if (this.world?.def.id === id) return; this.kept?.(); this.wrap();
-    if (this.world) { this.scene.remove(this.world.group); for (const r of this.rigs) this.scene.remove(r.root, r.gun); this.scene.remove(this.fx.group, this.mess.group, this.gadgets.group, this.shades.group, this.tracker.group); this.rigs = []; }
+    if (this.world) { this.scene.remove(this.world.group); for (const r of this.rigs) this.scene.remove(r.root, r.gun, r.palm); this.scene.remove(this.fx.group, this.mess.group, this.gadgets.group, this.shades.group, this.tracker.group); this.rigs = []; }
     /* your gun and the gear its parts come from are only fitted once the world is in, but they download now, beside it (their loaders cache the result) */ void this.vm.ready(this.base, this.paint()); void loadGear();
     const [w, s] = await Promise.all([loadWorld(mapById(id), this.scene, this.pipe, this.onStage), this.soldier ?? loadSoldier(), (this.vm.gun ? Promise.resolve() : this.vm.init()).then(() => this.vm.equip(this.base, this.paint(), this.loadout.parts))]);
     this.world = w; this.audio.sees = (a, b) => w.collision.clear(a, b); this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.grand?.group.removeFromParent(); this.grand = null; this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group, this.tracker.group); this.tracker.clear(); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
     this.nav = new Nav(w.collision, w.def);
     this.shade ??= new Shade(s, characterOf("blink").visor); this.shades = new Shades(s, characterOf("blink").visor, w.collision); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool, this.shade); this.scene.add(this.gadgets.group, this.shades.group);
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
-    for (let i = 0; i < 16; i++) { const r = new Rig(s); this.rigs.push(r); this.suit(r, "plain"); r.setVisible(false); this.scene.add(r.root, r.gun); }
+    for (let i = 0; i < 16; i++) { const r = new Rig(s); this.rigs.push(r); this.suit(r, "plain"); r.setVisible(false); this.scene.add(r.root, r.gun, r.palm); }
     this.self = new Self(this.player, (h) => this.onHurt(h));
     await texturesReady(); after(); void this.stock();
   }
@@ -460,9 +461,11 @@ export class Game {
     const eye = this.player.eyePos(), chest = this.self.chest(new THREE.Vector3()), n = NADES[kind], d = Math.min(at.distanceTo(chest), at.distanceTo(this.player.pos)), hit = damage * Math.max(0, 1 - d / n.radius), from = at.clone().add(new THREE.Vector3(0, 0.3, 0));
     if (b.team === 1 && hit > 1 && this.self.alive && (this.world!.collision.clear(from, eye) || this.world!.collision.clear(from, chest))) this.self.hurt({ zone: "torso", point: eye, dir: eye.clone().sub(at).normalize(), damage: hit, from: b, weapon: n.name, distance: d, tags: noTags() });
   }
-  private startCut() { const k = this.knife; if (!canSwing(k, this.bottle)) return; this.act = { kind: "swing", t: 0, n: this.cuts++ }; this.swung = new Swing(k); this.cool = k.swing; this.trigger = 0; this.audio.play(k.sound?.swing ?? "knife_swing", { vary: 0.08, rate: k.sound ? 1 : 0.5 / k.swing > 1.5 ? 1.2 : 1 }); }
+  private startCut() { const k = this.knife; if (!canSwing(k, this.bottle)) return; this.act = { kind: "swing", t: 0, n: this.cuts++ }; this.did("swing"); this.swung = new Swing(k); this.cool = k.swing; this.trigger = 0; this.audio.play(k.sound?.swing ?? "knife_swing", { vary: 0.08, rate: k.sound ? 1 : 0.5 / k.swing > 1.5 ? 1.2 : 1 }); }
   /** Bringing up a fresh bottle to drink and flip round. */
-  private startDrink() { this.act = { kind: "reload", t: 0, warm: false }; this.trigger = 0; this.cool = 0; }
+  private startDrink() { this.act = { kind: "reload", t: 0, warm: false }; this.trigger = 0; this.cool = 0; this.did("swig"); }
+  /** Tells everyone else what your hands just started on. */
+  private did(d: Deed) { if (!this.kept) this.squad.did(this.self, d); }
   /** The broken neck flung away: a swish as it leaves the hand, and a moment later it smashes on whatever it hits off to your right, or the ground past it. */
   private litter() {
     const p = this.player, eye = p.eyePos(), way = new THREE.Vector3(Math.cos(p.yaw) * 0.8 - Math.sin(p.yaw) * 0.6, -0.15, -Math.sin(p.yaw) * 0.8 - Math.cos(p.yaw) * 0.6).normalize(), hit = this.world!.collision.cast(eye, way, 8);
@@ -486,11 +489,15 @@ export class Game {
   /** Pulling pins, counting down and letting go. */
   private grenades(live: boolean) {
     const g = this.gadgets, i = this.input;
-    for (const [key, kind] of [["nade", this.outfit.nade], ["smoke", "smoke"]] as const) if (i.take(key) && live && !g.busy && !this.cutting && (kind === "drink" ? g.drink(this.player) : g.pull(kind, this.player))) { this.cookKey = key; if (this.act.kind === "reload") this.act = { kind: "idle" }; this.pendingBolt = 0; }
+    for (const [key, kind] of [["nade", this.outfit.nade], ["smoke", "smoke"]] as const) if (i.take(key) && live && !g.busy && !this.cutting && (kind === "drink" ? g.drink(this.player) : g.pull(kind, this.player))) { this.did(kind); this.cookKey = key; if (this.act.kind === "reload") this.act = { kind: "idle" }; this.pendingBolt = 0; }
     if (g.cooking && live) { const t = g.cooking.t; if (!i.down.has(this.cookKey) && t > 0.17) g.toss(this.player); else if (NADES[g.cooking.kind].damage && Math.floor(t) !== Math.floor(this.cookedTo) && t >= 1) this.audio.play("tick", { bus: "ui", rate: 0.8 + t * 0.12, vary: 0 }); this.cookedTo = t; }
     const held = g.cooking?.kind ?? (g.sipping === null ? null : "drink"); void this.vm.pin(held); this.vm.sip = g.sipping === null ? -1 : g.sipping / DRINK.sip; this.reel.tape.pin(held);
   }
   private cookedTo = 0;
+  /** Puts in everybody else's left hand whatever they have hold of. */
+  private palms() {
+    for (const b of this.squad.bots) { const w = b.alive ? b.manner.palm : null, hand = b.rig.palm; if (hand.userData.w === w) continue; hand.userData.w = w; hand.clear(); if (w) void loadGear("actor").then((g) => { if (hand.userData.w === w) hand.add(g.nade(w)); }); }
+  }
 
   // ---- shooting ----------------------------------------------------------
   /** Which way a round leaves: somewhere within `wide` degrees of your aim, and tilted up to be true at the range the sights are set for. */
@@ -564,7 +571,7 @@ export class Game {
     const lock = this.locks[this.slot]!; if (!live) lock.douse();
     if (lock.lit) { i.keep("melee", "primary", "secondary", "knife"); this.trigger = 0; const out = lock.burn(dt); if (out === "ball") this.fire(); else if (out) this.launch(); return; }
     const cooking = this.gadgets.busy, stab = i.take("melee"), want = i.take("primary") ? 0 : i.take("secondary") ? 1 : i.take("knife") ? (this.slot === 2 && this.back === null ? this.lastGun : 2) : i.wheel && this.ads < 0.2 ? (this.slot === 0 ? 1 : 0) : this.slot;
-    if (live && stab && r.flint && !cooking && !this.cutting) { this.act = { kind: "lunge", t: 0 }; this.swung = new Swing(r.flint.bayonet); this.cool = r.flint.bayonet.swing; this.trigger = this.ads = 0; this.audio.play("knife_swing", { vary: 0.06, rate: 0.8 }); }
+    if (live && stab && r.flint && !cooking && !this.cutting) { this.act = { kind: "lunge", t: 0 }; this.did("lunge"); this.swung = new Swing(r.flint.bayonet); this.cool = r.flint.bayonet.swing; this.trigger = this.ads = 0; this.audio.play("knife_swing", { vary: 0.06, rate: 0.8 }); }
     else if (live && stab && !cooking && !this.cutting && this.cool <= (this.slot === 2 ? 0 : 9) && (this.slot === 2 || canSwing(this.knife, this.bottle))) { if (this.slot !== 2) { this.back = this.slot; this.bring(2); } this.startCut(); }
     if (live && want !== this.slot && !(this.back !== null && want === 2) && !this.cutting) { if (this.slot !== 2) this.lastGun = this.slot; this.back = null; this.act = { kind: "draw", t: 0 }; this.cool = 0; this.bring(want); this.audio.play(want === 2 ? "knife_draw" : "draw"); return; }
     if (this.ads > 0.5 && i.wheel && r.zoom[0] !== r.zoom[1]) { const z = i.wheel < 0 ? 1 : 0; if (z !== this.zooms[this.slot]) { this.zooms[this.slot] = z; this.audio.play("zoom"); } }
@@ -616,7 +623,7 @@ export class Game {
       return;
     }
     const empty = this.ammo[this.slot]! <= 0;
-    if ((i.take("reload") || (empty && this.cool < EARLY)) && !cooking && !this.cutting && this.act.kind !== "reload" && this.act.kind !== "draw" && (this.ammo[this.slot]! < r.mag || this.endless(r))) { this.act = { kind: "reload", t: r.flint ? lock.from : 0, /* a break-action lies open the whole time, and can't be fired */ warm: !empty && r.action !== "break" }; this.pendingBolt = 0; this.trigger = 0; if (!this.kept) this.squad.reloading(this.self); }
+    if ((i.take("reload") || (empty && this.cool < EARLY)) && !cooking && !this.cutting && this.act.kind !== "reload" && this.act.kind !== "draw" && (this.ammo[this.slot]! < r.mag || this.endless(r))) { this.act = { kind: "reload", t: r.flint ? lock.from : 0, /* a break-action lies open the whole time, and can't be fired */ warm: !empty && r.action !== "break" }; this.pendingBolt = 0; this.trigger = 0; this.did("reload"); }
     // A reload stops for a fresh pull of the trigger. Fire held from before doesn't count, or you could never reload mid-spray.
     const load = this.act.kind === "reload" ? this.act : null, { ready } = loads(r);
     if (r.flint && load && load.t < ready && !cooking && lock.pull(load.t, fresh, r.flint.hang)) { this.strike(); return; }
@@ -641,7 +648,7 @@ export class Game {
   /** The match is still playing out behind the results. */
   get winding() { return this.coda > 0; }
   /** Everything of the match's that a clip would have in its way. */
-  get actors(): THREE.Object3D[] { return [...(this.sandbox ? [this.sandbox.group] : []), this.vm.root, this.fx.group, this.mess.group, this.gadgets.group, this.shades.group, ...this.rigs.flatMap((r) => [r.root, r.gun]), ...(this.cast ? [this.cast.rig.root, this.cast.rig.gun] : [])]; }
+  get actors(): THREE.Object3D[] { return [...(this.sandbox ? [this.sandbox.group] : []), this.vm.root, this.fx.group, this.mess.group, this.gadgets.group, this.shades.group, ...this.rigs.flatMap((r) => [r.root, r.gun, r.palm]), ...(this.cast ? [this.cast.rig.root, this.cast.rig.gun] : [])]; }
   /** Draws something else in place of the game, such as a clip, for as long as it's set. */
   show: ((dt: number) => void) | null = null;
   /** Writes down what this frame was made of, so it can be played again. */
@@ -746,7 +753,7 @@ export class Game {
     // whatever you just spawned with, not what you had when the frame began
     r = this.rifle; const { lit } = this.locks[this.slot]!; if (lit) i.keep("nade", "smoke"); this.grenades(live && !lit); this.self.notice = r.notice ?? 0;
     this.camera(dt, e, r); this.guns(dt); this.camera(0, e, r);
-    this.gadgets.update(dt, p, this.vm.offHand); this.powder.update(wdt); this.squad.update(wdt);
+    this.gadgets.update(dt, p, this.vm.offHand); this.powder.update(wdt); this.squad.update(wdt); this.palms();
     for (const [key, f] of this.fizz) { f.t += wdt; fly(this.world!.collision, f.pos, f.vel, wdt); if (f.t > 6) this.fizz.delete(key); else if (f.t % 0.24 < 0.12) this.fx.emit({ pos: f.pos.clone().add(new THREE.Vector3(0, 0.08, 0)), color: 0xff2a3c, life: 0.05, size: 0.16 + f.pos.distanceTo(p.pos) * 0.012, glow: 6 }); }
     this.bullets.update(wdt); for (const [who, s] of this.lit) if (!who.alive || this.now > s.until) this.lit.delete(who); else if (!who.human) this.mess.glitter(who as Bot, s.ink, wdt); this.mess.update(wdt); this.fx.update(wdt); this.tracker.update(wdt, this.cam.position);
     this.vm.loaded = this.chambered; this.vm.lock = this.locks[this.slot]!.seen(this.ammo[this.slot]! > 0); { const t = this.gadgets.trip; this.vm.trip = t && t.cut === null ? t.s : -1; } this.sprinting = live && i.down.has("sprint") && p.speed > 5.6 && !p.sliding && this.trigger <= 0 && this.cool <= 0; this.vm.update(dt, this.cam, p, r, this.ads, this.act, this.look, this.sprinting, !live || this.drop > 0.12 || (picture(r) && screen.scope > 0.55), this.cant);
