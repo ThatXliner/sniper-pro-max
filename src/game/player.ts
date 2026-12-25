@@ -147,6 +147,11 @@ export class Player {
     this.vel.x = d.x * to; this.vel.z = d.z * to; this.limit(TOP * mob); this.crouched = this.slideNext = false;
     if (fresh) this.slideReady = 0.85; this.move = { at: "slide", since: 0 }; this.onEvent("slide", fresh || pushed ? 1 : 0.5);
   }
+  /** How far down toward `floor` a body walking off an edge can go this step. Dropped straight to the floor, the edge it was hanging over would be inside it, and getting pushed back out would throw it sideways. */
+  private stepDown(floor: number) {
+    const { pos } = this, at = new THREE.Vector3(), fits = (y: number) => { at.set(pos.x, y, pos.z); this.world.capsule(at, R, this.height, this.spare); return Math.hypot(at.x - pos.x, at.z - pos.z) < 1e-3; };
+    if (fits(floor)) return floor; let lo = floor, hi = pos.y; for (let i = 0; i < 6; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; } return hi;
+  }
   private limit(top: number) { const s = this.speed; if (s > top) { this.vel.x *= top / s; this.vel.z *= top / s; } }
   private jump(vy = JUMP) { this.vel.y = vy; this.crouched = false; this.buffered = 0; this.coyote = 0; this.move = { at: "air", since: 0, dived: false, slid: this.move.at === "slide" }; this.onEvent("jump", 1); }
 
@@ -239,7 +244,7 @@ export class Player {
     const rising = !this.grounded && vel.y > 1.5;
     if (!c.ground && wasGround && this.grounded && !rising) {
       const hit = this.world.cast(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), new THREE.Vector3(0, -1, 0), 0.72);
-      if (hit && hit.normal.y > 0.64) { pos.y = hit.point.y; c.ground = true; c.groundN.copy(hit.normal); }
+      if (hit && hit.normal.y > 0.64) { pos.y = this.stepDown(hit.point.y); c.ground = true; c.groundN.copy(hit.normal); }
     }
     if (c.ground && !rising) {
       if (!this.grounded) {
@@ -321,7 +326,9 @@ export class Player {
     const rise = top.point.y - pos.y; if (rise < 0.35 || rise > highest) return false;
     // no room to stand up there: go right through if you can, or stay tucked if you at least fit
     const head = this.world.cast(new THREE.Vector3(top.point.x, top.point.y + 0.05, top.point.z), up, STAND), low = !!head; if (head && (this.climbOut(wall, look, highest) || head.distance < LOW)) return this.move.at === "mantle";
-    const to = top.point.clone(); to.y += 0.01;
+    // a mantle carries you through anything on the way, so it ends where you fit, and never somewhere the map keeps everyone out of
+    const to = top.point.clone(); to.y += 0.01; this.world.capsule(to, R, low ? LOW : this.height, this.spare);
+    if (this.world.fenced(new THREE.Vector3(to.x, to.y + 1, to.z))) return false;
     const exit = look.multiplyScalar(THREE.MathUtils.clamp(this.speed, WALK, SLIDE));
     this.move = { at: "mantle", since: 0, from: pos.clone(), to, dur: 0.17 + rise * 0.09, exit, low }; this.buffered = 0; this.onEvent("mantle", rise / 2); return true;
   }

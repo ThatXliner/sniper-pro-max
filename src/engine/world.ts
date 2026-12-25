@@ -100,6 +100,17 @@ export class Collision {
     // a clip volume hides nothing, but whatever stands behind it still does
     for (let near = 0; ;) { const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, near, L - 0.02); if (!h) return true; if (!this.clip[h.faceIndex!]) return false; near = h.distance + 0.01; }
   }
+  /** True when `p` is inside a clip volume. They're closed boxes, so straight up from inside one there are more of their faces to leave through than to come in by, however they overlap. */
+  fenced(p: THREE.Vector3): boolean {
+    this.ray.origin.copy(p); this.ray.direction.set(0, 1, 0); const at = this.bvh.geometry.attributes.position!, counted: { d: number; f: number }[] = []; let depth = 0;
+    const corner = (f: number, i: number) => `${at.getX(f * 3 + i)},${at.getY(f * 3 + i)},${at.getZ(f * 3 + i)}`, edge = (a: number, b: number) => [0, 1, 2].filter((i) => [0, 1, 2].some((j) => corner(a, i) === corner(b, j))).length >= 2;
+    for (const h of this.bvh.raycast(this.ray, THREE.DoubleSide, 0, 100)) {
+      const f = h.faceIndex!; if (!this.clip[f]) continue;
+      // a ray through the edge between one face's two triangles hits both
+      if (counted.some((c) => Math.abs(c.d - h.distance) < 1e-4 && edge(c.f, f))) continue; counted.push({ d: h.distance, f }); depth += h.face!.normal.y > 0 ? 1 : -1;
+    }
+    return depth > 0;
+  }
   /** True when nothing at all is inside the box, clip volumes included. */
   empty(b: THREE.Box3) { return !this.bvh.shapecast({ intersectsBounds: (n) => n.intersectsBox(b), intersectsTriangle: (t: THREE.Triangle) => b.intersectsTriangle(t) }); }
   /** Pushes a vertical capsule (feet at `p`) out of the world. Returns the summed contact normal info. */

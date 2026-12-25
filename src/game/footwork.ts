@@ -91,8 +91,13 @@ export class Feet {
     // falling and not getting any lower: it's jammed between two slopes
     if (!body.grounded) { this.jam = body.vel.y < -5 && Math.abs(this.high - pos.y) < 0.01 ? this.jam + dt : 0; this.high = pos.y; if (this.jam > 0.5) { this.jam = 0; g.count("rescued"); this.back(); } return; } const n = g.nav.nearest(pos, 1, g.leaps.open), near = n >= 0 && Math.hypot(g.nav.x[n]! - pos.x, g.nav.z[n]! - pos.z) < 1.15 && Math.abs(g.nav.y[n]! - pos.y) < 0.7;
     if (near) { this.off = 0; this.home = null; this.safe.set(g.nav.x[n]!, g.nav.y[n]!, g.nav.z[n]!); return; }
-    if (this.act) return; this.off += dt; if (this.off > 0.4 && !this.home) { const m = g.nav.nearest(pos, 8, g.leaps.open); this.home = m < 0 ? this.safe.clone() : new THREE.Vector3(g.nav.x[m]!, g.nav.y[m]!, g.nav.z[m]!); g.count("strayed"); }
+    if (this.act) return; this.off += dt; if (this.off > 0.4 && !this.home) { const m = this.way(); this.home = m < 0 ? this.safe.clone() : new THREE.Vector3(g.nav.x[m]!, g.nav.y[m]!, g.nav.z[m]!); g.count("strayed"); }
     if (this.off > 3) { g.count("rescued"); this.back(); }
+  }
+  /** The nearest floor it knows that it can walk straight out over, knees to head, since the nearest of all can be on the far side of a wall it climbed. */
+  private way() {
+    const { nav, world, leaps } = this.g, { pos } = this.body, a = new THREE.Vector3(), b = new THREE.Vector3();
+    return nav.nearest(pos, 8, leaps.open, 2.5, (i) => [0.3, 0.9, 1.4].every((h) => world.clear(a.set(pos.x, pos.y + h, pos.z), b.set(nav.x[i]!, pos.y + h, nav.z[i]!))));
   }
   private back() { const { stamina } = this.body; this.body.place(this.safe, this.b.yaw, 0); this.body.stamina = stamina; this.act = this.trick = this.home = null; this.off = 0; this.shaken = this.g.now + SHAKEN; }
   private heard(e: MoveEvent, power: number) {
