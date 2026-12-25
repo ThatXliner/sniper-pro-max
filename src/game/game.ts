@@ -79,7 +79,7 @@ export class Game {
   readonly pipe: Pipeline; readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(60, 1, 0.06, 1500);
   readonly audio = new Audio(); readonly input: Input; readonly hud = new Hud(); readonly reel: Reel; readonly vm = new ViewModel();
   phase: Phase = "menu"; world: World | null = null; player!: Player; self!: Self; squad!: Cast; /** the live game you're in, if you are */ live: Live | null = null; /** the sandbox, the same way */ sandbox: Sandbox | null = null; private spots = new Map<string, Spot>(); score = new Score();
-  onPhase: (p: Phase, r?: Result) => void = () => {}; /** a match's tally is about to be thrown away */ onScore: (s: Score) => void = () => {}; /** thrown out of a live game */ onLost: (why: string) => void = () => {};
+  onPhase: (p: Phase, r?: Result) => void = () => {}; /** a match's tally is about to be thrown away */ onScore: (s: Score) => void = () => {}; /** a kill just earned XP */ onXp: () => void = () => {}; /** thrown out of a live game */ onLost: (why: string) => void = () => {};
   you = 0; them = 0; clock = 0; now = 0;
   private fx!: Fx; private mess!: Mess; private powder!: Powder; private bullets!: Bullets; private gadgets!: Gadgets; private nav!: Nav; private rigs: Rig[] = []; private shade: Shade | null = null; private shades!: Shades; private soldier: Awaited<ReturnType<typeof loadSoldier>> | null = null;
   private slot: 0 | 1 | 2 = 0; private ammo: [number, number, number] = [0, 0, 1]; /** what to go back to after a quick cut */ private back: 0 | 1 | null = null; /** what the knife key goes back to */ private lastGun: 0 | 1 = 0; private cuts = 0; private cookKey: "nade" | "smoke" = "nade"; private deaf = 0; private act: GunAct = { kind: "idle" }; private cool = 0; private pendingBolt = 0; /** the insides of a musket, for each slot that might hold one */ private locks = [0, 1, 2].map(() => new Flintlock());
@@ -92,6 +92,8 @@ export class Game {
     this.scene.add(this.vm.root);
     this.input.raw = settings.rawMouse; this.input.onLock = (l) => { if (!l && this.phase === "playing") { this.setPhase("paused"); this.live?.leaveField(); if (this.live) this.self.alive = false; } };
   }
+  /** Whether anybody you can shoot here counts toward your level. Real people always do. */
+  get levelling() { return !this.score.practice && (!!this.live || earnsXp(levelOf(this.settings))); }
   private setPhase(p: Phase, r?: Result) { if (p === "menu") this.reel.leave(); else if (p !== "playing" && !this.coda) this.reel.rest(p === "over" || !!this.live); this.phase = p; if (p !== "playing") { this.offer(false); /* a key you were holding is let go of by the pause, which isn't asking for a wall */ if (this.gadgets?.mark?.to === "wall") this.gadgets.mark = null; } this.hud.root.classList.toggle("on", p === "playing"); this.onPhase(p, r); }
   /** What you carry in this life. Everything about play reads this, and `loadout`, `base` and `primary` are for the menus, which show what's saved. */
   private outfit: Outfit;
@@ -377,9 +379,12 @@ export class Game {
     if (!killed) { this.audio.hit("mark", hear, head ? 1.5 : 1); return; }
     this.gadgets.reward(); this.self.kills++; if (zone === "head") this.self.heads++;
     const saved = !!bot.target && !bot.target.human && this.now - bot.lastSeen < 1;
-    const info = { zone, distance: dist, tags, revenge: this.nemesis === v, saved, weapon }, r = this.score.kill(info, this.now, bot.real || earnsXp(levelOf(this.settings))); this.reel.kill({ ...info, tags: { ...tags }, chain: this.score.chained, run: this.score.run }); this.reel.tape.note("kill", weapon, v.name, zone === "head", this.rigs.indexOf(bot.rig), p, from.pos.clone().setY(from.pos.y + 1.5), this.score.chained); if (this.nemesis === v) this.nemesis = null;
+    const info = { zone, distance: dist, tags, revenge: this.nemesis === v, saved, weapon }, had = this.score.xp, r = this.score.kill(info, this.now, bot.real || earnsXp(levelOf(this.settings))); this.reel.kill({ ...info, tags: { ...tags }, chain: this.score.chained, run: this.score.run }); this.reel.tape.note("kill", weapon, v.name, zone === "head", this.rigs.indexOf(bot.rig), p, from.pos.clone().setY(from.pos.y + 1.5), this.score.chained); if (this.nemesis === v) this.nemesis = null;
     this.audio.dip(hear, head ? 0.35 : 0.45); this.audio.hit(head ? "ding" : "kill", hear); if (head && !this.live) this.slow = 0.055;
-    this.hud.awards(this.sandbox ? r.awards.map((a) => ({ ...a, points: 0 })) : r.awards); if (r.multi) this.hud.multikill(r.multi.level, r.multi.name); if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`); else if (r.multi && this.score.run > Math.max(4, r.multi.level)) this.hud.runText(`${this.score.run} in a row`);
+    const earned = this.score.practice ? 0 : this.score.xp - had;
+    // the chain's bonus has no line of its own among the awards, and the XP shown has to add up to what the bar gains
+    const bonus = earned - r.awards.reduce((n, a) => n + a.points, 0);
+    if (earned) { this.hud.awards(bonus > 0 ? [...r.awards, { text: "Chain bonus", points: bonus }] : r.awards, " XP"); this.onXp(); } else this.hud.awards(this.sandbox ? r.awards.map((a) => ({ ...a, points: 0 })) : r.awards); if (r.multi) this.hud.multikill(r.multi.level, r.multi.name); if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`); else if (r.multi && this.score.run > Math.max(4, r.multi.level)) this.hud.runText(`${this.score.run} in a row`);
     this.point(0, this.self, v, weapon, zone === "head");
   }
 
