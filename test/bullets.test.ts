@@ -168,7 +168,7 @@ describe("BFG 50: one round, one perfect shot, and the most wall", () => {
 });
 
 describe("Scout: the headshot gun, quickest to scope and to run with", () => {
-  test("a head dies to one round anywhere, and past point blank a body takes two however far", () => { for (const m of EVERY) expect(takes("scout", "head", m)).toBe(1); for (const m of [15, 40, 100, 290]) expect(takes("scout", "torso", m)).toBe(2); });
+  test("a head dies to one round anywhere, and a body takes three however near or far, so it punishes a miss harder than the Mosin", () => { for (const m of EVERY) { expect(takes("scout", "head", m)).toBe(1); expect(takes("scout", "torso", m)).toBe(3); expect(takes("scout", "torso", m)).toBeGreaterThan(takes("mosin", "torso", m)); } });
   test("it's the quickest scoped gun to raise and to run with, and the quickest bolt", () => {
     const s = rifle("scout"); for (const r of scoped) if (r !== s) { expect(s.move).toBeGreaterThan(r.move); expect(s.ads).toBeLessThan(r.ads); if (r.action === "bolt") expect(s.cycle).toBeLessThan(r.cycle); }
   });
