@@ -519,9 +519,11 @@ export class Squad implements Cast {
     // these legs go where the floor is, and nothing else stops them, so a wall has to. One that came up around it lets it out
     if (this.world.walled(b.pos.x + b.vel.x * dt, b.pos.z + b.vel.z * dt, 0.3, b.pos.y) && !this.world.walled(b.pos.x, b.pos.z, 0.3, b.pos.y)) b.vel.set(0, 0, 0);
     const g = b.pos.y - b.lift, next = this.d.set(b.pos.x + b.vel.x * dt, g + SHIN, b.pos.z + b.vel.z * dt), sn = b.snag;
-    if (this.now >= sn.free) { const c = this.world.capsule(next, GIRTH, CROWN - SHIN, this.c, false);
-      if (c.wall) { const into = b.vel.x * c.wallN.x + b.vel.z * c.wallN.z; if (into < 0) { b.vel.x -= c.wallN.x * into; b.vel.z -= c.wallN.z * into; } }
-      if (!c.wall || speed < 0.5 || b.brain.do !== "travel" || Math.hypot(next.x - sn.at.x, next.z - sn.at.z) > 0.15) { sn.at.copy(next); sn.held = 0; } else if ((sn.held += dt) > HELD) { sn.held = 0; sn.free = this.now + LET; } }
+    if (this.now >= sn.free) { const x = next.x, z = next.z, c = this.world.capsule(next, GIRTH, CROWN - SHIN, this.c, false);
+      // anything that pushes it back across the floor holds it up, bar the edge of a step it's climbing. A stair's underside or a hull's curve counts as a ceiling, and a wall on each side reads as no wall at all, yet left at full speed against either it stands there for good
+      const px = next.x - x, pz = next.z - z, push = Math.hypot(px, pz), held = push > 1e-4 && !(c.ground && !c.wall && !c.ceil);
+      if (held) { const into = (b.vel.x * px + b.vel.z * pz) / push; if (into < 0) { b.vel.x -= (px / push) * into; b.vel.z -= (pz / push) * into; } }
+      if (!held || speed < 0.5 || b.brain.do !== "travel" || Math.hypot(next.x - sn.at.x, next.z - sn.at.z) > 0.15) { sn.at.copy(next); sn.held = 0; } else if ((sn.held += dt) > HELD) { sn.held = 0; sn.free = this.now + LET; } }
     next.y = g; const y = this.nav.floor(next); if (b.lift) { b.rise -= PULL * dt; b.lift = Math.max(0, b.lift + b.rise * dt); }
     if (y !== null) { b.pos.set(next.x, g + (y - g) * Math.min(1, 16 * dt) + b.lift, next.z); } else if (b.flee) { const s = b.pos.x * 7 + b.id; b.vel.set(Math.cos(s) * 3, 0, Math.sin(s) * 3); }
     // cut a corner over nothing: back onto the walkable cell beside it, or every new plan would step off the same edge
