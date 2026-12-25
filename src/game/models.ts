@@ -5,6 +5,7 @@ import { LAYER, lit, type LitKind } from "../engine/lighting";
 import { clone as cloneRig } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { KNIVES, RIFLES, partsFor, partsOf, weaponOf, type Fitted, type Held, type NadeId, type Tool } from "./config";
+import { FLAME, GRIP } from "./handling";
 import type { HeldModel } from "./rig";
 
 type Mats = Record<string, THREE.MeshStandardMaterial>;
@@ -36,6 +37,10 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number,
     case "ball_b": return std(0xffb81f, 0.3);
     case "ball_c": return std(0x23b7ff, 0.3);
     case "accent": return std(0xe0662a, 0.5);
+    case "lacquer": return std(0xc23f7c, 0.28, 0.6);
+    case "lighter": return std(0xd8342c, 0.35);
+    case "flame": { const m = std(0xffb347, 0.5); m.emissive.set(0xff8a1f); m.emissiveIntensity = 4; m.transparent = true; m.opacity = 0.85; m.depthWrite = false; return m; }
+    case "mist": { const m = std(0xf2f4f8, 0.9); m.transparent = true; m.opacity = 0.3; m.depthWrite = false; return m; }
     case "can": return std(0x0e7d78, 0.3, 0.55, grain(9, 0.2));
     case "canband": return std(0xd8ef4b, 0.36, 0.3);
     case "screen": { const m = std(0x0b2a3a, 0.2); m.emissive.set(0x35d6ff); m.emissiveIntensity = 1.4; return m; }
@@ -278,10 +283,47 @@ export async function heldModel(h: Held, kind: LitKind = "actor"): Promise<HeldM
       const gear = await loadGear(kind), whole = flatten(gear.take(r.id)), root = r.blade?.breaks ? new THREE.Group().add(Object.assign(whole, { name: "whole" }), Object.assign(flatten(gear.take(`${r.id}_broken`)), { name: "neck", visible: false })) : whole;
       return { root, grip: "blade", butt: 0, fore: new THREE.Vector3(), muzzle: new THREE.Vector3(0, 0.2, 0), gun: r };
     }
-    const g = await loadGun(r.model, h.paint, kind); await fit(g, r.model, h.parts); const root = flatten(g.root);
-    return { root, grip: r.handgun ? "pistol" : "long", butt: new THREE.Box3().setFromObject(root).max.z, fore: g.at.fore, muzzle: g.at.muzzle, gun: r };
+    const g = await loadGun(r.model, h.paint, kind); await fit(g, r.model, h.parts); const load = loading(g, kind), root = flatten(g.root); if (load) root.add(...load.parts);
+    return { root, grip: r.handgun ? "pistol" : "long", butt: new THREE.Box3().setFromObject(root).max.z, fore: g.at.fore, muzzle: g.at.muzzle, feed: load?.feed, gun: r };
   })()));
   const { root, ...rest } = await m; return { ...rest, root: root.clone(true) };
+}
+/** `o` as one mesh per material, turning about `about` in the gun's own space, and named. */
+function piece(o: THREE.Object3D, about: THREE.Vector3, name: string): THREE.Group {
+  o.visible = true; const g = flatten(o); o.visible = false; for (const m of g.children) (m as THREE.Mesh).geometry.translate(-about.x, -about.y, -about.z); g.position.copy(about); g.name = name; return g;
+}
+/** A silly gun's reload as somebody else sees it: what it fires, a piece of its own so it can be out of the gun, a hopper's lid that opens, and what the left fist brings, each held where `GRIP` says and hidden until it's wanted.
+ * Hides all of them on `g`, and says where they go in. */
+function loading(g: GunModel, kind: LitKind): { parts: THREE.Object3D[]; feed: THREE.Vector3 } | null {
+  const { stuff, toy } = g; if (!stuff && !toy) return null; g.root.updateMatrixWorld(true);
+  const held = (o: THREE.Object3D, feed: THREE.Vector3, name: keyof typeof GRIP) => { const p = piece(o, feed.clone().add(GRIP[name]), name); p.position.set(0, 0, 0); p.visible = false; return p; };
+  if (toy) {
+    const feed = toy.port.position.clone(), d = GRIP.tube.clone().normalize().negate(), tube = toy.tube; tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), d); tube.position.copy(feed).addScaledVector(d, -SPOUT); g.root.updateMatrixWorld(true);
+    return { feed, parts: [held(tube, feed, "tube"), stream(5, 0.0024, ["copper"], kind, feed, d.clone().multiplyScalar(-0.007), "bbs")] };
+  }
+  const { what, load, lid } = stuff!, feed = load.position.clone(), parts: THREE.Object3D[] = [];
+  if (what === "paint") { parts.push(held(load, feed, "pod"), piece(lid!, lid!.position.clone(), "lid"), stream(4, 0.0085, ["ball_a", "ball_b", "ball_c"], kind, feed, new THREE.Vector3(0, 0.017, 0), "balls")); return { feed, parts }; }
+  parts.push(held(load, feed, what === "potato" ? "potato" : "rocket"), piece(load, feed, "load"));
+  parts.push(what === "potato" ? spray(kind) : lighter(kind)); return { feed, parts };
+}
+/** Metres from the middle of the BB gun's cardboard tube, as modelled, to its spout. */
+const SPOUT = 0.053;
+/** `n` balls `r` across, laid from `at` one `step` after another, for what pours. It moves on by `step` and back again as it runs. */
+function stream(n: number, r: number, mats: string[], kind: LitKind, at: THREE.Vector3, step: THREE.Vector3, name: string): THREE.Group {
+  const g = new THREE.Group(); for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), new THREE.MeshStandardMaterial()); m.material.name = mats[i % mats.length]!; m.position.copy(step).multiplyScalar(i); g.add(m); }
+  dress(g, kind); g.position.copy(at); g.name = name; g.visible = false; g.userData = { at: at.clone(), step: step.clone() }; return g;
+}
+/** A can of hairspray held round its middle, upright to the gun, its nozzle to the right and a mist off it. */
+function spray(kind: LitKind): THREE.Group {
+  const g = new THREE.Group(), part = (name: string, geo: THREE.BufferGeometry) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial()); m.material.name = name; g.add(m); return m; }, lathe = (pts: [r: number, y: number][]) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 24);
+  part("lacquer", lathe([[0, -0.085], [0.024, -0.085], [0.026, -0.08], [0.026, 0.06], [0.02, 0.07], [0, 0.072]])); part("striped", lathe([[0.019, 0.066], [0.02, 0.09], [0.012, 0.1], [0, 0.1]])); part("black", new THREE.BoxGeometry(0.012, 0.01, 0.01).translate(0.012, 0.094, 0));
+  const mist = part("mist", new THREE.ConeGeometry(0.035, 0.14, 12, 1, true).rotateZ(Math.PI / 2 + 0.35).translate(0.084, 0.07, 0)); mist.name = "flow"; mist.visible = false; dress(g, kind); g.name = "spray"; g.visible = false; return g;
+}
+/** A lighter held in the fist, its flame `FLAME` above the fist's middle. */
+function lighter(kind: LitKind): THREE.Group {
+  const g = new THREE.Group(), part = (name: string, geo: THREE.BufferGeometry) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial()); m.material.name = name; g.add(m); return m; };
+  part("lighter", new THREE.BoxGeometry(0.025, 0.08, 0.013).translate(0, 0.02, 0)); part("steel", new THREE.BoxGeometry(0.025, 0.014, 0.013).translate(0, 0.066, 0));
+  const flame = part("flame", new THREE.ConeGeometry(0.007, 0.03, 8).translate(0, FLAME + 0.006, 0)); flame.name = "flow"; flame.visible = false; dress(g, kind); g.name = "lighter"; g.visible = false; return g;
 }
 /** Puts a kit on a body in these colours. In a match the colours are the side's, and the kit says who it is. */
 export const dressActor = (o: THREE.Object3D, uniform: number, visor: number, kind: LitKind = "actor", vest?: number, kit: Kit = "plain") => { wear(o, kit); return dress(o, kind, uniform, visor, vest); };

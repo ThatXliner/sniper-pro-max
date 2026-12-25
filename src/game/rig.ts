@@ -4,7 +4,7 @@ import type { Collision } from "../engine/world";
 import type { Rifle } from "./config";
 import { Gait, type Foot } from "./gait";
 import { SWIG } from "./melee";
-import { BELLY, job, work, type Hand, type Job } from "./handling";
+import { BELLY, job, work, type Hand, type Job, type Load, type Prop } from "./handling";
 import type { Act } from "./manner";
 import { ARM, CHEST, HIP, LEG, PEL } from "./motion";
 
@@ -41,7 +41,7 @@ export function eyed({ j, fwd }: Pick<Rig, "j" | "fwd">, a: THREE.Vector3, b: TH
 }
 
 /** A gun, pistol or knife as other people see it, in the space the first-person models use: muzzle toward -z, grip just behind the middle. */
-export interface HeldModel { root: THREE.Object3D; grip: "long" | "pistol" | "blade"; /** how far behind the middle the stock ends */ butt: number; fore: THREE.Vector3; muzzle: THREE.Vector3; /** how it's worked and loaded */ gun?: Rifle }
+export interface HeldModel { root: THREE.Object3D; grip: "long" | "pistol" | "blade"; /** how far behind the middle the stock ends */ butt: number; fore: THREE.Vector3; muzzle: THREE.Vector3; /** where what it fires goes in, if that isn't the muzzle */ feed?: THREE.Vector3; /** how it's worked and loaded */ gun?: Rifle }
 
 export interface PoseInput {
   /** seconds since the last one. With Infinity it's put straight into the pose, however it stood before */ dt: number; pos: THREE.Vector3; yaw: number; pitch: number;
@@ -115,7 +115,8 @@ export class Rig {
 
   /** Swaps what the hands hold. */
   get holding(): HeldModel | null { const root = this.gun.children[0]; return root ? { ...this.held, root } : null; }
-  take(m: HeldModel) { this.gun.clear(); this.gun.add(m.root); this.held = m; const whole = m.root.getObjectByName("whole"), neck = m.root.getObjectByName("neck"); this.glass = whole && neck ? { whole, neck } : null; }
+  take(m: HeldModel) { this.gun.clear(); this.gun.add(m.root); this.held = m; const whole = m.root.getObjectByName("whole"), neck = m.root.getObjectByName("neck"); this.glass = whole && neck ? { whole, neck } : null; this.kit = Object.fromEntries(KIT.map((n) => [n, m.root.getObjectByName(n)]).filter(([, o]) => o)); }
+  /** what a silly gun's reload shows, by name, if it has any */ private kit: Partial<Record<(typeof KIT)[number], THREE.Object3D>> = {};
   /** a bottle, whole and broken */ private glass: { whole: THREE.Object3D; neck: THREE.Object3D } | null = null; /** its neck in the air, thrown away */ private flung: { o: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number } | null = null; private swig = -1;
   /** Stands exactly as another one does. */
   mimic(r: Rig) { for (const n of BONE_ORDER) this.bones[n]!.quaternion.copy(r.bones[n]!.quaternion); this.bones.hips!.position.copy(r.bones.hips!.position); this.gun.position.copy(r.gun.position); this.gun.quaternion.copy(r.gun.quaternion); }
@@ -129,7 +130,7 @@ export class Rig {
     const { aim, flinch } = p, { air, slide, dive, tilt, crouch } = gait.in, sp = gait.go.length(), free = max(dive, min(1, slide + air * 0.8)), on = 1 - max(dive, min(1, slide + air)), k = (rate: number) => (fresh ? 1 : 1 - Math.exp(-rate * dt)); Y.setFromAxisAngle(up, p.yaw);
 
     // ---- hips, back and head: the recorded motion, leaning into whatever the speed is doing
-    const give = on * (1 - 0.6 * aim), lean = clamp(gait.drag.y, -4, 4) * 0.055 * give - 0.24 * crouch * (1 - slide), bank = -clamp(gait.drag.x, -4, 4) * 0.05 * give, busy = work(this.busy, p.act ?? "idle", p.at ?? 0, p.n ?? 0, this.held.grip === "long", this.held.muzzle, this.held.butt, this.held.gun), calm = 1 - 0.7 * aim, over = p.climb ?? 0, breath = sin(gait.breath * 1.7) * 0.014 * (1 - gait.moving) * on;
+    const give = on * (1 - 0.6 * aim), lean = clamp(gait.drag.y, -4, 4) * 0.055 * give - 0.24 * crouch * (1 - slide), bank = -clamp(gait.drag.x, -4, 4) * 0.05 * give, busy = work(this.busy, p.act ?? "idle", p.at ?? 0, p.n ?? 0, this.held.grip === "long", this.held.muzzle, this.held.butt, this.held.gun, this.held.feed), calm = 1 - 0.7 * aim, over = p.climb ?? 0, breath = sin(gait.breath * 1.7) * 0.014 * (1 - gait.moving) * on;
     spin(r[PEL]! + lean * 0.45 - 0.3 * over, r[PEL + 1]!, r[PEL + 2]! * (1 - 0.4 * aim) + bank * 0.5 + tilt * 0.7, hipQ);
     spin(r[CHEST]! * (1 - 0.35 * aim * on) + lean - 0.45 * over + breath + (flinch * 0.16 + p.recoil * 0.05) * on, r[CHEST + 1]! * calm + busy.twist - 0.42 * aim * (1 - dive) + flinch * 0.12, r[CHEST + 2]! * calm + bank + tilt * 0.9, chestQ); backQ.slerpQuaternions(hipQ, chestQ, 0.5);
     j.pelvis.set(r[HIP]! * (1 - 0.5 * aim), rest.pelvis.y + r[HIP + 1]! + gait.dip - 0.4 * crouch * (1 - slide), r[HIP + 2]! + 0.1 * crouch * (1 - slide));
@@ -156,12 +157,18 @@ export class Rig {
       const s = i ? "R" : "L", o = LEG[i], foot = j[`an${s}`], was = a1.copy(foot); { /* a foot going past its own hip goes under it, or the knee would have to turn inside out */ const h = j[`hip${s}`], low = h.y + 0.4 - 0.76 * Math.exp(-((foot.x - h.x) ** 2 + (foot.z - h.z) ** 2) / 0.25); foot.y = min(foot.y, max(low, base.y + HIGH)); } const pole = dir.set(r[o + 3]!, r[o + 4]!, r[o + 5]!).applyQuaternion(Y); this.hinge(this.bend[i], pole, j[`hip${s}`], foot, fresh ? 9 : 15 * dt); ease(j[`hip${s}`], foot, LL, 0.03); ik(j[`hip${s}`], foot, this.len[`thigh${s}`]!, this.len[`shin${s}`]!, pole, j[`kn${s}`]); j[`to${s}`].add(foot).sub(was);
       this.sole(gait.feet[i]!, a2, a3); this.bone(`thigh${s}`, j[`hip${s}`], j[`kn${s}`], pole); this.bone(`shin${s}`, j[`kn${s}`], foot, pole); this.bone(`foot${s}`, foot, j[`to${s}`], footUp);
     }
-    this.arms(); this.hands(busy); this.put(); this.bottle(p, busy, dt, fresh);
+    this.arms(); this.hands(busy); this.put(); this.bottle(p, busy, dt, fresh); this.stuff(busy.load, p.at ?? 0);
   }
   /** Closes the right fist round a blade's handle, and puts `palm` in the middle of the left one, tipped back as far as the job says. */
   private hands(busy: Job) {
     const { j, worldQ } = this, R = worldQ.handR!; if (this.held.grip === "blade") R.premultiply(q1.identity().slerp(q2.setFromUnitVectors(a1.set(0, 1, 0).applyQuaternion(R), a2.copy(this.grip).applyQuaternion(Y)), 1 - busy.right.off));
     this.palm.position.copy(j.wrL).addScaledVector(a1.set(0, 1, 0).applyQuaternion(worldQ.handL!), FIST); this.palm.quaternion.copy(Y).multiply(q1.setFromAxisAngle(a1.set(1, 0, 0), busy.sup));
+  }
+  /** What a silly gun has in it, and what the left fist has hold of for it, where the fist is. What pours runs on as `t` goes. */
+  private stuff({ prop, lean, flow, lid, fed }: Load, t: number) {
+    const k = this.kit; if (k.load) k.load.visible = fed; if (k.lid) k.lid.rotation.x = -lid;
+    for (const n of PROPS) { const o = k[n]; if (!o || !(o.visible = n === prop)) continue; o.position.copy(this.palm.position).sub(this.gun.position).applyQuaternion(q1.copy(this.gun.quaternion).invert()); o.rotation.set(0, 0, lean); const f = o.getObjectByName("flow"); if (f) f.visible = flow; }
+    for (const o of [k.balls, k.bbs]) if (o && (o.visible = flow)) o.position.copy(o.userData.at as THREE.Vector3).addScaledVector(o.userData.step as THREE.Vector3, -((t * 60) % 1));
   }
   /** Puts something in the left hand, held round its middle. */
   grasp(o: THREE.Object3D | null) { this.palm.clear(); if (o) { o.position.sub(new THREE.Box3().setFromObject(o).getCenter(V())); this.palm.add(o); } }
@@ -201,9 +208,10 @@ export class Rig {
     const hasty = p.act === "swing" || p.act === "lunge" || (p.act === "reload" && !!this.glass) ? 3 : 1, late = 1 - aim * aim, q = fresh ? 1 : 1 - Math.exp(-dt * 24 * hasty); this.gunAt.lerp(at, max(q, 1 - late)); this.gunQ.slerp(aimQ, max(fresh ? 1 : 1 - Math.exp(-dt * 17 * hasty), 1 - late));
     const spot = (x: number, y: number, z: number, out: THREE.Vector3) => out.set(x, y, z).applyQuaternion(this.gunQ).add(this.gunAt);
     // a hand can't let go of what it holds, so past the end of the arm the gun comes back with it
-    const held = (wr: THREE.Vector3) => { const L = a1.subVectors(wr, shR).length(); if (L > arm) { a1.multiplyScalar(arm / L - 1); wr.add(a1); this.gunAt.add(a1); } };
+    const held = (wr: THREE.Vector3, by = wr) => { const L = a1.subVectors(by, shR).length(); if (L > arm) { a1.multiplyScalar(arm / L - 1); wr.add(a1); this.gunAt.add(a1); } }, R = busy.right;
     if (grip === "long") {
-      spot(0.03, -0.055, 0.13, wrR); held(wrR); const drum = fore.y < -0.1, x = drum ? -0.01 : -0.035, y = fore.y + (drum ? 0.015 : -0.025), z = fore.z + (drum ? 0.02 : 0.07);
+      // held by wherever the right hand has hold of it, when that's somewhere else on it
+      spot(0.03, -0.055, 0.13, wrR); held(wrR, R.off ? spot(R.gun.x, R.gun.y, R.gun.z, a2).lerp(wrR, 1 - R.off * (1 - R.away)) : wrR); const drum = fore.y < -0.1, x = drum ? -0.01 : -0.035, y = fore.y + (drum ? 0.015 : -0.025), z = fore.z + (drum ? 0.02 : 0.07);
       // the support hand goes to the handguard, or cups a drum, or gets as far along the gun as the arm lets it
       const off = spot(x, y, z, wrL).sub(shL), way = a1.set(0, 0, 1).applyQuaternion(this.gunQ), near = -off.dot(way), back = near - Math.sqrt(max(0, near * near - off.lengthSq() + arm * arm)); wrL.add(shL).addScaledVector(way, clamp((back + Math.hypot(back, 0.02)) / 2, 0, 0.32));
     } else {
@@ -218,7 +226,9 @@ export class Rig {
     const brace = slide * (1 - aim) * (1 - busy.left.off); if (brace) wrL.lerp(a1.set(-0.44, 0.09, 0.42), brace);
     if (p.reach && p.rope) wrL.lerp(a1.copy(p.rope).sub(p.pos).applyQuaternion(q2.copy(Y).invert()).sub(shL).clampLength(0, arm).add(shL), p.reach);
     const pole = (i: 0 | 1, x: number, y: number, z: number, w: number) => dir.set(x, y, z).lerp(a1.set(r[ARM[i] + 3]!, r[ARM[i] + 4]!, r[ARM[i] + 5]!).applyQuaternion(chestQ), w);
-    ik(shR, wrR, len.upperArmR!, len.foreArmR!, pole(1, 0.65, -1, 0.35, loose), j.elR); ik(shL, wrL, len.upperArmL!, len.foreArmL!, pole(0, -0.5 - brace, -1 + brace, 0.1 + brace * 0.6, loose), j.elL);
+    const left = () => ik(shL, wrL, len.upperArmL!, len.foreArmL!, pole(0, -0.5 - brace, -1 + brace, 0.1 + brace * 0.6, loose), j.elL); ik(shR, wrR, len.upperArmR!, len.foreArmR!, pole(1, 0.65, -1, 0.35, loose), j.elR); left();
+    // something held in the fist is put where it's wanted by the fist's middle, a hand on from the wrist
+    if (busy.load.prop && busy.left.off) { wrL.addScaledVector(a1.subVectors(wrL, j.elL).normalize(), -FIST * busy.left.off); left(); }
   }
 
   /** Turns a part of the back so it runs from `a` to `b` and faces `f`. */
@@ -253,6 +263,7 @@ export class Rig {
     for (let i = 4; i < LIMBS.length; i++) this.limb(LIMBS[i]!); this.arms(); this.put();
   }
 }
+const PROPS: readonly Prop[] = ["potato", "spray", "pod", "rocket", "lighter", "tube"], KIT = [...PROPS, "load", "lid", "balls", "bbs"] as const;
 const UPPER = ["pelvis", "chest", "neck", "head", "shL", "elL", "wrL", "shR", "elR", "wrR", "hipL", "hipR"] as const, HANDS = [["handL", "foreArmL"], ["handR", "foreArmR"]] as const, AHEAD = new THREE.Vector3(0, 0, -1), clamp = THREE.MathUtils.clamp;
 /** The most a long reach pulls the body down, so that a head stays where it's being aimed at. */
 const DROP = 0.05;

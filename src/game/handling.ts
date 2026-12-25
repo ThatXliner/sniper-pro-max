@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Rifle } from "./config";
 import type { Act } from "./manner";
 import { SWIG } from "./melee";
-import { BREAK, SHUT } from "./reload";
+import { BREAK, POD, POUR, ROCKET, SHUT, SPUD } from "./reload";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), S = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 /** Up between `a` and `b`, down again between `c` and `d`. */
@@ -10,13 +10,18 @@ const bump = (a: number, b: number, c: number, d: number, x: number) => S(a, b, 
 /** Where a hand is when it's off its usual place: on the gun, on the body, or on its way between the two. */
 export interface Hand { /** how far it has left */ off: number; /** a spot on the gun, in its own space */ gun: THREE.Vector3; /** 0 at that spot, 1 at `body` */ away: number; /** from its own shoulder, as the chest sees it */ body: THREE.Vector3 }
 /** What a job does to the pose. The gun's place is from the right shoulder, as the chest sees it. */
-export interface Job { /** how much of the gun's usual place it gives up */ move: number; at: THREE.Vector3; dir: THREE.Vector3; /** which way a blade's length runs, upright to the body, for as much as `move` */ up: THREE.Vector3; /** radians the gun leans over, clockwise as its owner sees it */ roll: number; /** radians the chest turns, to the left */ twist: number; /** radians the head tips back, to drink */ tip: number; /** radians whatever the left hand holds is tipped back to the mouth */ sup: number; /** what a bottle is held by: 0 its neck, 1 its body */ body: number; left: Hand; right: Hand }
+export interface Job { /** how much of the gun's usual place it gives up */ move: number; at: THREE.Vector3; dir: THREE.Vector3; /** which way a blade's length runs, upright to the body, for as much as `move` */ up: THREE.Vector3; /** radians the gun leans over, clockwise as its owner sees it */ roll: number; /** radians the chest turns, to the left */ twist: number; /** radians the head tips back, to drink */ tip: number; /** radians whatever the left hand holds is tipped back to the mouth */ sup: number; /** what a bottle is held by: 0 its neck, 1 its body */ body: number; left: Hand; right: Hand; load: Load }
+/** Something a silly gun's reload puts in the left fist. */
+export type Prop = "potato" | "spray" | "pod" | "rocket" | "lighter" | "tube";
+/** A silly gun's reload, besides the hands: what the left fist has (and while it has something, `left` says where the middle of the fist goes, not the wrist), radians that's tipped over about the gun's length,
+ * whether it's pouring, spraying or alight, radians a hopper's lid is open, and whether what the gun fires is in it. */
+export interface Load { prop: Prop | null; lean: number; flow: boolean; lid: number; fed: boolean }
 const hand = (): Hand => ({ off: 0, gun: V(), away: 0, body: V() });
-export const job = (): Job => ({ move: 0, at: V(), dir: V(0, 0, -1), up: V(0, 1, 0), roll: 0, twist: 0, tip: 0, sup: 0, body: 0, left: hand(), right: hand() });
+export const job = (): Job => ({ move: 0, at: V(), dir: V(0, 0, -1), up: V(0, 1, 0), roll: 0, twist: 0, tip: 0, sup: 0, body: 0, left: hand(), right: hand(), load: { prop: null, lean: 0, flow: false, lid: 0, fed: true } });
 
-/** Works out where hands and gun are, `t` of the way through something. `long` is false for a pistol, `out` is written over. */
-export function work(out: Job, act: Act, t: number, n: number, long: boolean, muzzle: THREE.Vector3, butt: number, g?: Rifle): Job {
-  const { left: L, right: R, at, dir } = out; out.move = out.roll = out.twist = out.tip = out.sup = out.body = L.off = L.away = R.off = R.away = 0; out.up.set(0, 1, 0);
+/** Works out where hands and gun are, `t` of the way through something. `long` is false for a pistol, `feed` is where what a gun fires goes in, in its own space, and `out` is written over. */
+export function work(out: Job, act: Act, t: number, n: number, long: boolean, muzzle: THREE.Vector3, butt: number, g?: Rifle, feed = muzzle): Job {
+  const { left: L, right: R, at, dir, load } = out; out.move = out.roll = out.twist = out.tip = out.sup = out.body = L.off = L.away = R.off = R.away = load.lean = load.lid = 0; out.up.set(0, 1, 0); load.prop = null; load.flow = false; load.fed = true;
   switch (act) {
     case "bolt": {
       if (g?.action === "pump") { L.off = bump(0, 0.12, 0.8, 1, t); L.gun.set(-0.035, -0.02, -0.3 + 0.13 * bump(0.12, 0.38, 0.48, 0.78, t)); out.roll = 0.12 * bump(0, 0.2, 0.7, 1, t); break; }
@@ -31,12 +36,14 @@ export function work(out: Job, act: Act, t: number, n: number, long: boolean, mu
     case "reload": {
       if (g?.blade?.breaks) { swig(out, t); break; }
       out.move = bump(0, 0.1, 0.88, 1, t); if (g?.flint) { muzzleLoad(out, t, muzzle, butt); break; }
-      if (g?.throws || g?.action === "single") {
-        // nothing to change: whatever it fires goes in by hand, down the front or in at the breech
-        const front = !!g.throws, u = bump(0.05, 0.18, 0.86, 0.98, t); at.set(-0.12, front ? -0.42 : -0.2, -0.26); dir.set(-0.3, front ? 0.85 : 0.12, front ? -0.45 : -0.94).normalize(); out.roll = front ? 0 : 0.35; const h = front ? L : R;
+      if (g?.throws) { SILLY[g.throws.what](out, t, feed); break; }
+      if (g?.bead) { bbs(out, t, feed); break; }
+      if (g?.action === "single") {
+        // nothing to change: a round goes in by hand at the breech
+        const u = bump(0.05, 0.18, 0.86, 0.98, t); at.set(-0.12, -0.2, -0.26); dir.set(-0.3, 0.12, -0.94).normalize(); out.roll = 0.35; const h = R;
         // a bolt is thrown on the way there, and shoved shut on the way back
         if (g?.turnbolt) { h.off = bump(0.03, 0.1, 0.86, 0.96, t); h.away = bump(0.17, 0.26, 0.29, 0.4, t); h.body.set(0.03, -0.5, 0.02); h.gun.set(0.06, 0.045, 0.07 + 0.12 * bump(0.11, 0.155, 0.7, SHUT + 0.015, t)); h.gun.lerp(PORT, bump(0.2, 0.28, 0.52, 0.64, t)); break; }
-        h.off = u; h.away = bump(0.1, 0.24, 0.32, 0.52, t); h.gun.set(front ? 0 : 0.03, front ? 0.06 : 0.06, front ? Math.max(-0.5, muzzle.z) - 0.05 + 0.09 * bump(0.56, 0.64, 0.7, 0.8, t) : 0.02); h.body.set(front ? 0 : 0.03, -0.5, 0.02); break;
+        h.off = u; h.away = bump(0.1, 0.24, 0.32, 0.52, t); h.gun.set(0.03, 0.06, 0.02); h.body.set(0.03, -0.5, 0.02); break;
       }
       at.set(-0.13, long ? -0.17 : -0.2, long ? -0.24 : -0.38); dir.set(-0.42, 0.34, -0.84).normalize(); out.roll = 0.4 * bump(0.05, 0.2, 0.72, 0.9, t); const shells = g?.action === "pump" || g?.action === "lever" || g?.action === "break";
       if (shells) { const u = Math.min(0.999, Math.max(0, (t - 0.08) / 0.78)) * (g?.action === "break" ? BREAK.in.length : 3), k = u % 1; L.off = bump(0.02, 0.12, 0.88, 0.98, t); L.away = bump(0, 0.3, 0.42, 0.75, k); L.gun.set(0, -0.06, -0.1 - 0.05 * bump(0.75, 0.88, 0.9, 1, k)); L.body.set(0.03, -0.48, -0.04); break; }
@@ -86,3 +93,44 @@ function muzzleLoad(out: Job, t: number, muzzle: THREE.Vector3, butt: number) {
   R.gun.set(0.05, 0.09, -0.04).lerp(PIPE.set(0.02, 0.05, muzzle.z + 0.12 - 0.3 * ram), up);
 }
 const PORT = V(0.035, 0.07, -0.02), UP = V(-0.06, 1, 0.06), STOOD = V(), PIPE = V();
+/** Where the left fist takes hold of what goes in a silly gun, from where that sits loaded, in the gun's own space: in front of a potato to shove it, round a firework's head, round a pod above its mouth, and partway up a cardboard tube from its spout. */
+export const GRIP = { potato: V(0, 0, -0.06), rocket: V(0, 0.014, -0.14), pod: V(0, 0.1, 0), tube: V(0.4, 0.75, 0.35).setLength(0.07) };
+/** A pocket at the left hip, from the shoulder: where whatever's put in a silly gun comes from. */
+const HIP = V(-0.08, -0.46, -0.1);
+/** The potato cannon, by `SPUD`: stood up in front by its barrel, while a potato is fetched from the hip and shoved down it; let down again while the hairspray comes out and the back end gets a squirt. */
+function potato(out: Job, t: number, feed: THREE.Vector3) {
+  const { left: L, right: R, at, dir, load } = out, { take, up, push, go, spray } = SPUD, shove = S(push[0], push[1], t), down = S(go[0], spray[0] + 0.03, t); at.set(0.054, -0.84, 0.13).lerp(LOW.set(-0.06, -0.38, -0.42), down); dir.set(-0.35, 0.8, -0.5).normalize().lerp(DOWN, down).normalize();
+  R.off = out.move * (1 - down); R.gun.set(0.055, 0.04, -0.5);
+  L.off = bump(take[0] - 0.01, 0.1, 0.86, 0.97, t); L.away = bump(take[0] - 0.01, 0.09, up[0] + 0.02, up[1], t) + bump(go[0], go[0] + 0.06, go[0] + 0.07, spray[1], t) + S(spray[2], spray[2] + 0.07, t); L.body.copy(HIP);
+  if (t < go[0] + 0.065) L.gun.copy(feed).add(GRIP.potato).z -= 0.11 * (1 - shove); else L.gun.copy(BACK); L.gun.y += 0.003 * Math.sin(t * 90) * bump(spray[1], spray[1] + 0.01, spray[2] - 0.01, spray[2], t);
+  load.prop = t > 0.09 && t < push[1] ? "potato" : t > go[0] + 0.06 && t < spray[2] + 0.07 ? "spray" : null; load.flow = t > spray[1] && t < spray[2]; load.fed = t >= push[1];
+}
+/** Where the fist with the hairspray goes, at the potato cannon's back end, in its own space, and how the gun's held for it. */
+const BACK = V(-0.11, 0.08, 0.18), LOW = V(), DOWN = V(0.1, -0.45, -0.89).normalize();
+/** The firework, by `ROCKET`: held up in front while one is fetched from the hip and slid into the bottle, then a lighter from the same pocket to its fuse. */
+function firework(out: Job, t: number, feed: THREE.Vector3) {
+  const { left: L, at, dir, load } = out, { take, up, push, go, light } = ROCKET, shove = S(push[0], push[1], t), level = S(go[0], light[1], t); at.set(-0.18, -0.38, -0.24).lerp(NEAR, level); dir.set(-0.25, 0.78, -0.55).lerp(LEVEL, level).normalize();
+  L.off = bump(take[0] - 0.01, 0.1, 0.86, 0.97, t); L.away = bump(take[0] - 0.01, 0.09, up[0] + 0.02, up[1], t) + bump(go[0], go[0] + 0.05, go[0] + 0.06, light[1], t) + S(light[2], light[2] + 0.06, t); L.body.copy(HIP);
+  if (t < go[0] + 0.055) L.gun.copy(feed).add(GRIP.rocket).z -= 0.17 * (1 - shove); else L.gun.copy(feed).add(LIT);
+  load.prop = t > 0.09 && t < push[1] ? "rocket" : t > go[0] + 0.05 && t < light[2] + 0.06 ? "lighter" : null; load.flow = t > light[1] - 0.02 && t < light[2]; load.fed = t >= push[1];
+}
+/** Metres from the middle of a fist holding a lighter up to its flame, and where that fist goes to light a firework, from where the firework sits. The gun's brought level for it, so its up is up. */
+export const FLAME = 0.085;
+const LIT = V(-0.04, -FLAME, -0.01), LEVEL = V(-0.25, 0.2, -0.95), NEAR = V(-0.22, -0.34, -0.12);
+/** The paintball gun, by `POD`: held low in front with the hopper up, the lid flipped open, a pod fetched from the hip and tipped up over the hopper till it's empty, and the lid shut on it. */
+function paint(out: Job, t: number, feed: THREE.Vector3) {
+  const { left: L, at, dir, load } = out, { lid, take, pour, go } = POD, up = S(pour[0], pour[1], t) * (1 - S(pour[2], pour[3], t)); at.set(-0.12, -0.32, -0.3); dir.set(-0.5, 0.12, -0.86).normalize();
+  load.lid = POD.open * bump(lid[0], lid[1], lid[2], lid[3], t); L.off = bump(take[0] - 0.01, 0.09, go[0] + 0.02, go[1] + 0.02, t); L.away = bump(take[0] - 0.01, 0.08, 0.1, pour[1] - 0.03, t) + S(pour[3] - 0.06, go[0] + 0.01, t); L.body.copy(HIP);
+  L.gun.copy(feed).add(GRIP.pod).y += LIFT + 0.004 * Math.sin(t * 70) * up; load.lean = 0.9 * (1 - up);
+  load.prop = t > 0.09 && t < go[0] + 0.015 ? "pod" : null; load.flow = up > 0.9;
+}
+/** How far over what it's poured into a pod or tube is held, so what runs out can be seen going in. */
+const LIFT = 0.04;
+/** The BB gun, by `POUR`: held up in front while a cardboard tube comes from the hip, held over the little door till it's run dry, and put back. */
+function bbs(out: Job, t: number, feed: THREE.Vector3) {
+  const { left: L, at, dir, load } = out; at.set(-0.1, -0.38, -0.2); dir.set(-0.45, 0.45, -0.75).normalize();
+  L.off = bump(0, 0.02, 0.9, 0.98, t); L.away = bump(0, 0.03, 0.045, POUR[0], t) + S(POUR[1], POUR[1] + 0.04, t); L.body.copy(HIP);
+  L.gun.copy(GRIP.tube).setLength(GRIP.tube.length() + LIFT).add(feed).y += 0.0015 * Math.sin(t * 600);
+  load.prop = t > 0.03 && t < POUR[1] + 0.035 ? "tube" : null; load.flow = t > POUR[0] && t < POUR[1];
+}
+const SILLY = { potato, firework, paint };
