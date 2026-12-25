@@ -35,6 +35,8 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number,
     case "ball_b": return std(0xffb81f, 0.3);
     case "ball_c": return std(0x23b7ff, 0.3);
     case "accent": return std(0xe0662a, 0.5);
+    case "screen": { const m = std(0x0b2a3a, 0.2); m.emissive.set(0x35d6ff); m.emissiveIntensity = 1.4; return m; }
+    case "tape": return std(0x8b8e92, 0.62);
     case "lens": { const m = std(0x9fd8e6, 0.05); m.transparent = true; m.opacity = 0.1; m.depthWrite = false; return m; }
     case "cloth": return std(paint, 0.95, 0, weave(5, 0.7));
     case "sleeve": return std(0x4d5548, 0.95, 0, weave(9, 0.75));
@@ -133,6 +135,7 @@ export const MOUNT: Record<string, { rail: [y: number, z: number]; under: [y: nu
   intervention: { rail: [0.0915, -0.04], under: [0.027, -0.47], bore: 1.02 }, awp: { rail: [0.0765, -0.04], under: [-0.002, -0.35], bore: 1.02 }, scout: { rail: [0.0665, -0.02], under: [0.009, -0.3], bore: 0.82 },
   bolt_action_rifle_7_62: { rail: [0.07, -0.02], under: [0.026, -0.45], bore: 0.8 }, dragunov: { rail: [0.078, -0.06], under: [0.011, -0.36], bore: 0.82 }, barrett: { rail: [0.1005, -0.02], under: [0.026, -0.44], bore: 1.2 },
   ak47: { rail: [0.0865, -0.02], under: [0.018, -0.29], bore: 0.8 }, m16: { rail: [0.0765, -0.01], under: [0.0265, -0.3], bore: 0.8 }, ppsh: { rail: [0.0715, -0.02], under: [0.0325, -0.27], bore: 0.95 }, sharps: { rail: [0.0685, -0.15], under: [0.0205, -0.31], bore: 1 },
+  /* no rail: the one thing it takes goes on the belly of the forestock, taped */ musket: { rail: [0.082, -0.24], under: [0.0205, -0.46] },
 };
 /** How far a side sight leans to the right, so how far the gun rolls to bring it level. */
 export const LEAN = Math.PI / 4;
@@ -163,7 +166,7 @@ export async function fit(g: GunModel, model: string, parts: Fitted) {
     if (p.slot === "optic") { const [y, z] = m.rail, at = z - (p.id === "longscope" ? 0.07 : 0); put(p.id, 0, y, at); if (p.id === "reddot") put("reddot_glass", 0, y, at); g.at.sight.copy(gear.mark(`${p.id}_sight`)).add(new THREE.Vector3(0, y, at + (p.id === "reddot" ? 0.09 : 0))); }
     if (p.canted) { const at = new THREE.Vector3(0, m.rail[0], m.rail[1] - AHEAD), on = (n: string) => (put(n, at.x, at.y, at.z).rotation.z = -LEAN); on(p.id); if (p.id === "sidedot") on("sidedot_glass"); g.side = gear.mark(`${p.id}_sight`).applyAxisAngle(new THREE.Vector3(0, 0, 1), -LEAN).add(at); if (p.id === "sidedot") g.side.z += 0.09; }
     if (p.slot === "muzzle") { const back = p.id === "suppressor" ? 0.012 : 0.03; put(p.id, base.muzzle.x, base.muzzle.y, base.muzzle.z + back, m.bore); g.at.muzzle.z += back - (p.id === "suppressor" ? 0.2 : 0.078) * (m.bore ?? 1); }
-    if (p.slot === "under" && !p.canted) { put(p.id, 0, m.under[0], m.under[1]); if (p.id === "laser") g.laser = gear.mark("laser_eye").add(new THREE.Vector3(0, ...m.under)); }
+    if (p.slot === "under" && !p.canted) { const node = model === "musket" && p.id === "laser" ? "musket_laser" : p.id; put(node, 0, m.under[0], m.under[1]); if (p.id === "laser") g.laser = gear.mark(`${node}_eye`).add(new THREE.Vector3(0, ...m.under)); }
   }
   if (model === "bolt_action_rifle_7_62") { /* a box if you fitted one, or else five on a strip that only shows on its way in */ if (g.mag) { const box = has("extended"), o = gear.take(box ? "mosin_mag" : "mosin_clip"); if (box) o.position.set(0, -0.022, -0.1); else { o.position.set(0, 0.034, -0.03); o.rotation.x = -Math.PI / 2; } g.mag.add(o); on.push(o); g.mag.visible = box; g.mag.userData.shy = !box; } return; }
   if (model === "ppsh") { if (g.mag) { const k = has("extended") ? 1.2 : has("quickmag") ? 0.8 : 1; g.mag.scale.set(k, k, 1); } return; }

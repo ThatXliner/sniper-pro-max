@@ -14,7 +14,7 @@ interface Shell { from: Actor; gun: Gun; blows: Map<Actor, Blow[]>; /** people h
 /** Something solid enough to see in the air, and to stay where it lands. */
 export interface Thrown { at(p: THREE.Vector3, d: THREE.Vector3): void; stick(p: THREE.Vector3, d: THREE.Vector3, /** the way the wall faces, or back the way it came, and whoever it landed on */ on: { n: THREE.Vector3; who: Actor | null }): void }
 
-interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; from: Actor; gun: Gun; /** the shell this pellet came out of */ shell: Shell | null; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; /** a person's rifle round: leaves a trail and goes through things */ rifle: boolean; /** one of many, so it leaves only a glint */ light: boolean; /** trails smoke behind its streak */ wake: boolean; /** who it can hurt here, when not everyone */ only: ((a: Actor) => boolean) | null; visual: THREE.Vector3; /** how far the muzzle is from the eye that aimed it */ aside: THREE.Vector3; /** drawn instead of a trail. Goes through people, unless the gun `throws` it, and stops at the first wall */ thrown: Thrown | null; /** seconds in the air */ age: number; /** which way it was sent, for one that wanders */ aim: THREE.Vector3; seed: number }
+interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; from: Actor; gun: Gun; /** the shell this pellet came out of */ shell: Shell | null; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; /** a person's rifle round: leaves a trail and goes through things */ rifle: boolean; /** one of many, so it leaves only a glint */ light: boolean; /** trails smoke behind its streak */ wake: boolean; /** who it can hurt here, when not everyone */ only: ((a: Actor) => boolean) | null; visual: THREE.Vector3; /** how far the muzzle is from the eye that aimed it */ aside: THREE.Vector3; /** drawn instead of a trail. Goes through people, unless the gun `throws` it, and stops at the first wall */ thrown: Thrown | null; /** seconds in the air */ age: number; /** which way it was sent, for one that wanders */ aim: THREE.Vector3; seed: number; /** a tracker writing down where it goes */ trace: { path: THREE.Vector3[]; done(): void } | null }
 
 /** The far side of what a round has just met, and what getting there costs it. Null when it's too deep for any gun. */
 function punch(world: Collision, wall: RayHit, d: THREE.Vector3) { const back = world.cast(wall.point.clone().addScaledVector(d, 0.02), d, 2.5); if (!back) return null; const thick = back.distance + 0.02; return { point: back.point, thick, cost: thick / surfaceOf(wall.surface).soft }; }
@@ -61,10 +61,10 @@ export class Bullets {
   /** Word has come of where something somebody threw really landed, so it stops being in the air here. */
   landed(from: Actor, p: THREE.Vector3) { const near = this.live.filter((b) => b.gun.throws && b.from === from).sort((a, b) => a.p.distanceToSquared(p) - b.p.distanceToSquared(p))[0]; if (near) this.live.splice(this.live.indexOf(near), 1); }
 
-  fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Gun; slack: number; tags: ShotTags; color: number; drop?: number; rifle?: boolean; light?: boolean; wake?: boolean; thrown?: Thrown; only?: (a: Actor) => boolean }) {
+  fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Gun; slack: number; tags: ShotTags; color: number; drop?: number; rifle?: boolean; light?: boolean; wake?: boolean; thrown?: Thrown; only?: (a: Actor) => boolean; trace?: { path: THREE.Vector3[]; done(): void } }) {
     // rounded the way it goes over the wire, or two screens would send a firework two ways
     const aim = o.dir.clone().normalize(), mils = (n: number) => Math.round(n * 1000), seed = (Math.abs(mils(o.dir.x) * 7919 + mils(o.dir.y) * 6101 + mils(o.dir.z) * 4447) % 6283) / 1000, shell: Shell | null = o.gun.pellets ? { from: o.from, gun: o.gun, blows: new Map(), bodies: 0, knocks: 0, near: false } : null; if (shell) this.shells.push(shell);
-    for (const d of o.gun.pellets ? fan(aim, o.gun.pellets) : [aim]) this.live.push({ p: o.origin.clone(), d, v: d.clone().multiplyScalar(o.speed), drop: o.drop ?? 0, power: o.power, from: o.from, gun: o.gun, shell, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), start: o.muzzle.clone(), color: o.color, near: false, rifle: o.rifle ?? o.from.human, light: o.light ?? false, wake: o.wake ?? false, only: o.only ?? null, visual: o.muzzle.clone(), aside: o.muzzle.clone().sub(o.origin), thrown: o.thrown ?? null, age: 0, aim: d.clone(), seed });
+    for (const d of o.gun.pellets ? fan(aim, o.gun.pellets) : [aim]) this.live.push({ p: o.origin.clone(), d, v: d.clone().multiplyScalar(o.speed), drop: o.drop ?? 0, power: o.power, from: o.from, gun: o.gun, shell, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), start: o.muzzle.clone(), color: o.color, near: false, rifle: o.rifle ?? o.from.human, light: o.light ?? false, wake: o.wake ?? false, only: o.only ?? null, visual: o.muzzle.clone(), aside: o.muzzle.clone().sub(o.origin), thrown: o.thrown ?? null, age: 0, aim: d.clone(), seed, trace: o.trace ?? null });
   }
 
   update(dt: number) {
@@ -95,6 +95,9 @@ export class Bullets {
   }
 
   private advance(b: Bullet, dt: number): boolean {
+    const on = this.step(b, dt); if (b.trace) { b.trace.path.push(b.p.clone()); if (!on) b.trace.done(); } return on;
+  }
+  private step(b: Bullet, dt: number): boolean {
     const t = b.gun.throws, late = t?.what === "firework" && b.age + dt >= t.fuse; if (late) dt = t.fuse - b.age;
     if (t?.what === "firework") { const speed = b.v.length(); b.v.copy(wobble(b.aim, b.seed, b.age + dt / 2)).multiplyScalar(speed); } b.age += dt;
     // Step along the chord of the true parabola, so the drop is the same at any frame rate.

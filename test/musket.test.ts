@@ -7,6 +7,8 @@ import { noTags, type Actor, type ShotTags } from "../src/game/actor";
 import { choose } from "../src/game/arsenal";
 import { Bot, animate } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
+import { LINGER, Tracker, landing } from "../src/game/tracker";
+import { cleanHeld, readUp } from "../src/net/protocol";
 import { KNIVES, PARTS, RAMROD, RIFLES, fitted, gap, holdover, slotsOf, tuned, weaponOf, zeroLift } from "../src/game/config";
 import { COCKED, DRILL, Flintlock, RODDED, during } from "../src/game/flintlock";
 import type { Fx } from "../src/game/fx";
@@ -75,7 +77,31 @@ test("a ramrod or bayonet kill has an award of its own and leaves your accuracy 
 });
 test("the bayonet reaches farther than any knife, is slower, and kills", () => { for (const k of KNIVES) { expect(bayonet.reach).toBeGreaterThan(k.reach); expect(bayonet.swing).toBeGreaterThan(k.swing); } expect(bayonet.front).toBeGreaterThanOrEqual(100); });
 
-test("nothing fits on it, whatever was saved, and tuning keeps its flint", () => { expect(slotsOf(musket)).toEqual([]); for (const p of PARTS) expect(fitted(musket, { [p.slot]: p.id })).toEqual(musket); expect(tuned(musket, { cycle: 2 }).flint).toEqual(musket.flint!); });
+test("one slot, and only a laser or the tracker fits it, whatever was saved; tuning keeps its flint", () => {
+  expect(slotsOf(musket).map((s) => s.slot)).toEqual(["under"]);
+  for (const p of PARTS) { const q = fitted(musket, { [p.slot]: p.id }); if (p.id === "laser" || p.id === "tracker") expect(q).not.toEqual(musket); else expect(q).toEqual(musket); }
+  for (const id of ["laser", "tracker"]) { const q = fitted(musket, { under: id }); expect(q.flint).toEqual(musket.flint!); expect(q.damage).toEqual(musket.damage); expect(q.velocity).toBe(musket.velocity); expect(q.drop).toBe(musket.drop); }
+  expect(fitted(musket, { under: "laser" }).laser).toBe(true); expect(fitted(musket, { under: "tracker" }).tracker).toBe(true); expect(fitted(musket, { under: "tracker" }).laser).toBeUndefined();
+  expect(tuned(fitted(musket, { under: "tracker" }), { cycle: 2 }).flint).toEqual(musket.flint!);
+});
+test("the tracker has a cost, and goes on no other gun", () => { expect(fitted(musket, { under: "tracker" }).ads).toBeGreaterThan(musket.ads); for (const r of RIFLES.filter((r) => r.id !== "musket")) expect(fitted(r, { under: "tracker" }).tracker).toBeUndefined(); });
+test("a musket's tracker survives the network and a bad part doesn't", () => {
+  const send = (parts: object) => cleanHeld({ id: "musket", parts, paint: musket.paint }).parts;
+  expect(send({ under: "tracker" })).toEqual({ under: "tracker" }); expect(send({ under: "laser" })).toEqual({ under: "laser" }); expect(send({ under: "bipod", optic: "acog", mag: "extended", muzzle: "brake" })).toEqual({});
+  expect(cleanHeld({ id: "awp", parts: { under: "tracker" }, paint: 0 }).parts).toEqual({});
+  const up = readUp(JSON.stringify({ t: "hold", held: { id: "musket", parts: { under: "tracker" }, paint: musket.paint } }))!; expect((up as { held: { parts: object } }).held.parts).toEqual({ under: "tracker" });
+});
+test("the tracker writes down the flight, ending where the ball came down", () => {
+  const k = new Kit(); k.slab("concrete", -20, 20, -90, 20, -61, -60);
+  const me = { id: 1, human: true, team: 0, alive: true } as unknown as Actor, r = fitted(musket, { under: "tracker" }), b = new Bullets(new Collision(k.soup), { impact() {}, trail() {}, peck() {} } as unknown as Fx, () => [], () => new THREE.Vector3(), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false });
+  const o = new THREE.Vector3(), aim = new THREE.Vector3(0, 0, -1), tr = new Tracker(), run = tr.follow(o, aim); let done = 0;
+  b.fire({ origin: o, muzzle: o, dir: aim, speed: r.velocity, drop: r.drop, power: r.power, from: me, gun: r, slack: 0, tags: noTags(), color: 0, trace: { path: run.path, done: () => { done++; run.done(); } } });
+  for (let i = 0; i < 600 && b.count; i++) b.update(1 / 60);
+  const { metres, low } = landing(run); expect(done).toBe(1); expect(tr.group.children.length).toBe(1); expect(metres).toBeGreaterThan(55); expect(metres).toBeLessThan(61); expect(low).toBeCloseTo(0.5 * r.drop * (metres / r.velocity) ** 2, 0);
+  expect(run.path.every((p, i) => i === 0 || p.y <= run.path[i - 1]!.y + 1e-9)).toBe(true);
+  tr.update(LINGER + 1, o); expect(tr.group.children.length).toBe(0);
+});
+test("a gun without the tracker draws nothing", () => { const tr = new Tracker(); expect(tr.group.children.length).toBe(0); });
 test("its smoke clears by itself and uses none of the slots grenades do", () => {
   const slots = Array.from({ length: 9 }, () => new THREE.Vector4(0, 0, 0, 0)), thick = new Float32Array(9).fill(1), powder = new Powder(new Collision(new Kit().soup), slots.slice(6), thick, 6), near = new THREE.Vector3(0, 1.6, 0), far = new THREE.Vector3(0, 1.6, -20);
   powder.puff(new THREE.Vector3(0, 1.5, -1), new THREE.Vector3(0, 0, -1)); for (let i = 0; i < 30; i++) powder.update(1 / 60); expect(powder.hides(near, far)).toBe(true); expect(powder.hides(near, new THREE.Vector3(20, 1.6, 0))).toBe(false); expect(slots.slice(0, 6).every((s) => s.w === 0)).toBe(true);

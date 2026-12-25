@@ -38,7 +38,7 @@ test("saved and synced canted sights move to Under when it has room", () => {
 
 test("Under contains both canted sights and the existing attachments", () => {
   expect(SLOTS.map((s) => s.slot)).toEqual(["optic", "muzzle", "under", "mag"]);
-  expect(PARTS.filter((p) => p.slot === "under").map((p) => p.id)).toEqual(["sidedot", "sideacog", "bipod", "foregrip", "laser"]);
+  expect(PARTS.filter((p) => p.slot === "under").map((p) => p.id)).toEqual(["sidedot", "sideacog", "bipod", "foregrip", "laser", "tracker"]);
   expect(partsOf({ side: "sidedot", under: "foregrip" }).map((p) => p.id)).toEqual(["sidedot", "foregrip"]);
   expect(partsOf({ side: "sidedot", under: "sideacog" }).map((p) => p.id)).toEqual(["sideacog"]);
 });
@@ -48,7 +48,7 @@ test("a gun that was listed twice keeps the kit in use, or else the one with mor
 });
 
 test("no mix of parts costs a rifle any of its damage or breaks its numbers", () => {
-  expect(kits.length).toBe(4 * 3 * 6 * 3);
+  expect(kits.length).toBe(4 * 3 * 7 * 3);
   for (const r of RIFLES) for (const f of kits) { const q = fitted(r, f); expect(q.damage).toEqual(r.damage); if (r.action === "single") expect(q.mag).toBe(1); else expect(q.mag).toBeGreaterThanOrEqual(3); expect(Number.isInteger(q.mag)).toBe(true); for (const n of [q.ads, q.reload, q.move, q.velocity, q.kick, ...q.zoom]) expect(n).toBeGreaterThan(0); }
 });
 test("fitting parts leaves the stock rifle alone", () => { const r = RIFLES[0]!, before = JSON.stringify(r); fitted(r, { optic: "reddot", muzzle: "suppressor", under: "bipod", mag: "extended" }); expect(JSON.stringify(r)).toBe(before); });
@@ -56,7 +56,7 @@ test("sidearms take no parts", () => { for (const r of SIDEARMS) { expect(slotsO
 test("a part id in the wrong slot does nothing", () => { expect(fitted(RIFLES[0]!, { muzzle: "reddot" })).toEqual(RIFLES[0]!); });
 test("a red dot keeps the screen clear, other optics fill it", () => { const s = (o: string) => picture(fitted(RIFLES[0]!, { optic: o })); expect(s("reddot")).toBe(false); expect(s("acog")).toBe(true); expect(s("longscope")).toBe(true); });
 test("a side sight leaves the scope alone and swaps in its own view", () => {
-  for (const r of RIFLES.filter((r) => slotsOf(r).length)) for (const optic of ["", "longscope", "reddot"]) {
+  for (const r of RIFLES.filter((r) => slotsOf(r).some((s) => s.slot === "optic"))) for (const optic of ["", "longscope", "reddot"]) {
     const one = fitted(r, { optic }), two = fitted(r, { optic, under: "sidedot" }), side = sighted(two, true); expect(sighted(two, false)).toBe(two); expect([two.scope, two.zoom]).toEqual([one.scope, one.zoom]); expect(two.ads).toBeGreaterThan(one.ads);
     expect(side.scope).toBe("dot"); expect(side.damage).toEqual(r.damage); expect(side.ads).toBeLessThan(fitted(r, { under: "sidedot" }).ads);
   }
@@ -77,8 +77,8 @@ test("a frag kills close, hurts further out and stops at its edge", () => { expe
 test("every knife kills in one cut from behind", () => { for (const k of KNIVES) expect(k.back).toBeGreaterThanOrEqual(100); });
 
 test("every card on the loadout screen has its picture", () => {
-  const own = RIFLES.flatMap((r) => [r.id, ...(slotsOf(r).length ? [`scope-${r.id}`] : []), ...(r.id === "mosin" || r.action === "single" ? [] : ["", "-extended", "-quickmag"].map((k) => `mag-${r.id}${k}`))]);
-  for (const n of [...own, "mosin_mag", "mosin_clip", ...KNIVES.map((k) => k.id), "frag", "impact", "stun", ...PARTS.filter((p) => p.slot !== "mag").map((p) => p.id)]) expect(existsSync(`public/ui/${n}.webp`) || n).toBe(true);
+  const own = RIFLES.flatMap((r) => [r.id, ...(slotsOf(r).some((s) => s.slot === "optic") ? [`scope-${r.id}`] : []), ...(r.id === "mosin" || r.action === "single" ? [] : ["", "-extended", "-quickmag"].map((k) => `mag-${r.id}${k}`))]);
+  for (const n of [...own, "mosin_mag", "mosin_clip", ...KNIVES.map((k) => k.id), "frag", "impact", "stun", "musket_laser", ...PARTS.filter((p) => p.slot !== "mag").map((p) => p.id)]) expect(existsSync(`public/ui/${n}.webp`) || n).toBe(true);
 });
 test("a difficulty that isn't one of ours falls back to normal", () => { for (const d of LEVELS) expect(saved({ difficulty: d }).difficulty).toBe(d); expect(saved({ difficulty: "nonsense" }).difficulty).toBe("normal"); });
 test("every gun has a key of its own", () => { const keys = RIFLES.map((_, i) => gunKey(i)); expect(keys.every(Boolean)).toBe(true); expect(new Set(keys).size).toBe(RIFLES.length); expect(gunOn("KeyQ")).toBe(-1); });
