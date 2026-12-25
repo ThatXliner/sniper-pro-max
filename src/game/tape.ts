@@ -3,13 +3,14 @@ import type { Voice } from "../engine/audio";
 import type { Actor } from "./actor";
 import type { Bot } from "./bots";
 import { toolOf, type Fitted, type Held, type NadeId, type Rifle, type Tool } from "./config";
+import type { Act } from "./manner";
 import { WALL } from "./wall";
 import { JOINTS, type Rig } from "./rig";
 
 /** What one frame of you is made of, in the order it's written down: where you looked from, how you stood, what your hands were doing and what the lens showed. */
 const ME = ["t", "cx", "cy", "cz", "pitch", "yaw", "roll", "fov", "x", "y", "z", "vx", "vy", "vz", "turn", "tilt", "tall", "gait", "amp", "dip", "move", "ads", "cant", "act", "at", "n", "lookX", "lookY", "flags", "done", "rod", "scope", "scopeX", "scopeY", "hurt", "heal", "flash", "blink", "speed", "dead", "clear", "gap", "cross", "hx", "hy", "hz", "sx", "sy", "sz", "sk"] as const;
 /** The same for somebody else, twenty times a second. */
-const BODY = ["t", "rig", "life", "state", "x", "y", "z", "vx", "vy", "vz", "yaw", "pitch", "phase", "crouch", "aim", "recoil", "air", "flinch"] as const;
+const BODY = ["t", "rig", "life", "state", "x", "y", "z", "vx", "vy", "vz", "yaw", "pitch", "phase", "crouch", "aim", "recoil", "air", "flinch", "act", "at"] as const;
 /** And for somebody falling: every joint, then their gun. */
 const FALL = 2 + JOINTS.length * 3 + 3 + 4;
 export type Me = Record<(typeof ME)[number], number>;
@@ -17,6 +18,8 @@ export type Body = Record<(typeof BODY)[number], number>;
 /** Ways you can be moving, as numbers. */
 export const MOVES = ["ground", "air", "slide", "wall", "mantle", "hook"] as const;
 export const ACTS = ["idle", "bolt", "reload", "draw", "swing", "lunge"] as const;
+/** What anybody else's hands can be doing: more, since from outside they're seen to cook, throw and drink too. */
+export const DOING = [...ACTS, "cook", "throw", "sip"] as const satisfies readonly Act[];
 export const FLAG = { alive: 1, hidden: 2, sprint: 4, loaded: 8, lit: 16, warm: 32, red: 64, dot: 128 };
 
 /** Everything that happens in between, and what each needs told: v a place or a direction, n a number, b yes or no, w a word, a somebody, e a puff of something. */
@@ -33,7 +36,7 @@ const NAMES = Object.keys(OPS) as Op[], CODE = Object.fromEntries(NAMES.map((n, 
 const SPARK = ["life", "size", "grow", "alpha", "drag", "grav", "glow", "stretch"] as const, BLANK = [0, 0.2, 0, 1, 1, 0, 0, 0];
 const LOG_WIDTH = NAMES.map((op) => [...OPS[op]].reduce((n, arg) => n + (arg === "v" ? 3 : arg === "e" ? 7 + SPARK.length : 1), 2));
 /** Metres, turns and everything else, squeezed into two bytes each. */
-const AT = 200, TURN = 32767 / Math.PI, ANY = 1000, SQUEEZE: Partial<Record<(typeof BODY)[number], number>> = { t: 1, rig: 1, life: 1, state: 1, x: AT, y: AT, z: AT, yaw: TURN };
+const AT = 200, TURN = 32767 / Math.PI, ANY = 1000, SQUEEZE: Partial<Record<(typeof BODY)[number], number>> = { t: 1, rig: 1, life: 1, state: 1, act: 1, x: AT, y: AT, z: AT, yaw: TURN };
 
 const print = (s: string) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return h >>> 0; };
 /** Changes by itself whenever anything above does, so a clip written the old way is never read the new way. */
@@ -43,7 +46,7 @@ export type Grip = { gun: Rifle; paint: number; parts: Fitted } | { knife: strin
 /** How things stood when a piece begins. */
 /** A wall as a clip knows it: what it's called, where it went up and which way it faces, when, and a bit for each part that was broken by then. */
 export interface Raised { key: string; p: THREE.Vector3; yaw: number; at: number; gone: number }
-interface Start { hold: string; pin: string; wear: string; arms: [rig: number, held: string][]; clouds: [x: number, y: number, z: number, age: number, up: boolean][]; walls?: [key: string, x: number, y: number, z: number, yaw: number, age: number, gone: number][]; /** who isn't in a bot's plain kit */ suits?: [rig: number, kit: string][] }
+interface Start { hold: string; pin: string; /** seconds it had been in the left hand by then */ pinAge: number; wear: string; arms: [rig: number, held: string][]; clouds: [x: number, y: number, z: number, age: number, up: boolean][]; walls?: [key: string, x: number, y: number, z: number, yaw: number, age: number, gone: number][]; /** who isn't in a bot's plain kit */ suits?: [rig: number, kit: string][] }
 /** About a second of a match. */
 export interface Piece { from: number; me: Float32Array<ArrayBuffer>; bodies: Int16Array<ArrayBuffer>; falls: Int16Array<ArrayBuffer>; log: Float32Array<ArrayBuffer>; words: string[]; start: Start }
 /** A stretch of a match, whole enough to play by itself. */
@@ -64,7 +67,7 @@ export interface Watched { fx?: object; mess?: object; powder?: object; gadgets?
 export class Tape {
   now = 0; on = false; /** nothing after this is forgotten, for as long as it's set */ hold: number | null = null; private pieces: Piece[] = []; private from = 0;
   private me = new Rows(floats(4000), floats); private bodies = new Rows(shorts(8000), shorts); private falls = new Rows(shorts(4000), shorts); private log = new Rows(floats(4000), floats); private words: string[] = []; private index = new Map<string, number>();
-  private held = ""; private pinned = ""; private worn = ""; private glanced = -9; private arms = new Map<number, string>(); private suits = new Map<number, string>(); private clouds: { p: THREE.Vector3; at: number; up: boolean }[] = []; private walls: Raised[] = []; private start: Start = { hold: "", pin: "", wear: "", arms: [], clouds: [] }; private seen = new Map<Rig, { at: number; life: number; alive: boolean; whole: boolean }>(); private deep = 0; private ids = 0; private wrapped = new WeakSet<object>();
+  private held = ""; private pinned = ""; private pinnedAt = 0; private worn = ""; private glanced = -9; private arms = new Map<number, string>(); private suits = new Map<number, string>(); private clouds: { p: THREE.Vector3; at: number; up: boolean }[] = []; private walls: Raised[] = []; private start: Start = { hold: "", pin: "", pinAge: 0, wear: "", arms: [], clouds: [] }; private seen = new Map<Rig, { at: number; life: number; alive: boolean; whole: boolean }>(); private deep = 0; private ids = 0; private wrapped = new WeakSet<object>();
   /** @param rigs everybody's bodies, in a fixed order */ constructor(private rigs: () => readonly Rig[]) {}
   /** A new match, or somewhere the old one can't be followed to. */
   begin() { this.pieces = []; this.clouds = []; this.walls = []; this.seen.clear(); this.flush(); this.on = true; }
@@ -78,7 +81,7 @@ export class Tape {
   /** Bytes held, which is what a match costs in memory. */
   get bytes() { return this.pieces.reduce((n, p) => n + size(p), 0) + (this.me.n + this.log.n) * 4 + (this.bodies.n + this.falls.n) * 2; }
 
-  private flush() { this.me.n = this.bodies.n = this.falls.n = this.log.n = 0; this.words = []; this.index.clear(); this.from = this.now; this.clouds = this.clouds.filter((c) => this.now - c.at < 17); this.walls = this.walls.filter((w) => this.now - w.at < WALL.life); for (const s of this.seen.values()) s.whole = false; this.start = { hold: this.held, pin: this.pinned, wear: this.worn, arms: [...this.arms], clouds: this.clouds.map((c) => [c.p.x, c.p.y, c.p.z, this.now - c.at, c.up]), walls: this.walls.map((w) => [w.key, w.p.x, w.p.y, w.p.z, w.yaw, this.now - w.at, w.gone]), suits: [...this.suits] }; }
+  private flush() { this.me.n = this.bodies.n = this.falls.n = this.log.n = 0; this.words = []; this.index.clear(); this.from = this.now; this.clouds = this.clouds.filter((c) => this.now - c.at < 17); this.walls = this.walls.filter((w) => this.now - w.at < WALL.life); for (const s of this.seen.values()) s.whole = false; this.start = { hold: this.held, pin: this.pinned, pinAge: this.now - this.pinnedAt, wear: this.worn, arms: [...this.arms], clouds: this.clouds.map((c) => [c.p.x, c.p.y, c.p.z, this.now - c.at, c.up]), walls: this.walls.map((w) => [w.key, w.p.x, w.p.y, w.p.z, w.yaw, this.now - w.at, w.gone]), suits: [...this.suits] }; }
   private seal() { if (this.me.n) this.pieces.push({ from: this.from, me: this.me.take(), bodies: this.bodies.take(), falls: this.falls.take(), log: this.log.take(), words: this.words, start: this.start }); this.flush(); }
   /** Everything from one moment to another, with a run-up. */
   cut(from: number, to: number): { from: number; to: number; pieces: Piece[] } | null { this.seal(); const pieces = this.pieces.filter((p) => p.from < to && p.from + PIECE * 1.2 > from - LEAD); return pieces.length ? { from: Math.max(from, pieces[0]!.from), to, pieces } : null; }
@@ -92,7 +95,7 @@ export class Tape {
     for (const b of bots) {
       if (!b.rig.root.visible) continue; let s = this.seen.get(b.rig); const turned = !s || s.life !== b.life || s.alive !== b.alive; if (!s) this.seen.set(b.rig, (s = { at: 0, life: 0, alive: false, whole: false }));
       if (!turned && s.whole && this.now - s.at < (b.alive ? LOOK : DROP) - 0.004) continue; const rig = rigs.indexOf(b.rig), a = this.bodies; s.at = this.now; s.life = b.life; s.alive = b.alive;
-      const row = [t, rig, b.life % 30000, +b.alive, b.pos.x, b.pos.y, b.pos.z, b.vel.x, b.vel.y, b.vel.z, Math.atan2(Math.sin(b.yaw), Math.cos(b.yaw)), b.pitch, b.phase, b.crouch, b.aim, b.recoil, b.air, b.flinch]; for (let i = 0; i < row.length; i++) a.add(Math.max(-32767, Math.min(32767, Math.round(row[i]! * (SQUEEZE[BODY[i]!] ?? ANY)))));
+      const row = [t, rig, b.life % 30000, +b.alive, b.pos.x, b.pos.y, b.pos.z, b.vel.x, b.vel.y, b.vel.z, Math.atan2(Math.sin(b.yaw), Math.cos(b.yaw)), b.pitch, b.phase, b.crouch, b.aim, b.recoil, b.air, b.flinch, DOING.indexOf(b.manner.act), b.manner.at]; for (let i = 0; i < row.length; i++) a.add(Math.max(-32767, Math.min(32767, Math.round(row[i]! * (SQUEEZE[BODY[i]!] ?? ANY)))));
       if (!b.alive && (turned || !s.whole || b.rig.falling)) { const f = this.falls, g = b.rig.gun, at = (p: THREE.Vector3) => { f.add(Math.round(p.x * AT)); f.add(Math.round(p.y * AT)); f.add(Math.round(p.z * AT)); }; f.add(t); f.add(rig); for (const n of JOINTS) at(b.rig.j[n]); at(g.position); for (const q of [g.quaternion.x, g.quaternion.y, g.quaternion.z, g.quaternion.w]) f.add(Math.round(q * 32767)); }
       s.whole = true;
     }
@@ -105,7 +108,7 @@ export class Tape {
   carry(g: Grip) { const w = JSON.stringify(g); if (w === this.held) return; this.held = w; this.note("hold", w); }
   /** Whose clothes you have on. */
   wear(t: Tool) { if (t === this.worn) return; this.worn = t; this.note("wear", t); }
-  pin(k: NadeId | "drink" | null) { const w = k ?? ""; if (w === this.pinned) return; this.pinned = w; this.note("pin", w); }
+  pin(k: NadeId | "drink" | null) { const w = k ?? ""; if (w === this.pinned) return; this.pinned = w; this.pinnedAt = this.now; this.note("pin", w); }
 
   // ---- things --------------------------------------------------------------
   private word(w: string) { let i = this.index.get(w); if (i === undefined) this.index.set(w, (i = this.words.push(w) - 1)); return i; }
@@ -159,7 +162,7 @@ export function read(roll: Roll): Story {
   // something can change while the match is paused, and then only the next piece knows
   const now = (l: { t: number; w: string }[], t: number, w: string) => { if (l.at(-1)?.w !== w) l.push({ t, w }); };
   for (const p of roll.pieces) {
-    now(s.holds, p.from, p.start.hold); now(s.pins, p.from, p.start.pin); if (p.start.wear) now(s.wears, p.from, toolOf(p.start.wear) ?? "none"); for (const [rig, w] of p.start.arms) { if (!s.arms.has(rig)) s.arms.set(rig, []); now(s.arms.get(rig)!, p.from, w); }
+    now(s.holds, p.from, p.start.hold); now(s.pins, p.from - p.start.pinAge, p.start.pin); if (p.start.wear) now(s.wears, p.from, toolOf(p.start.wear) ?? "none"); for (const [rig, w] of p.start.arms) { if (!s.arms.has(rig)) s.arms.set(rig, []); now(s.arms.get(rig)!, p.from, w); }
     for (const rig of new Set([...s.suits.keys(), ...(p.start.suits ?? []).map(([rig]) => rig)])) { if (!s.suits.has(rig)) s.suits.set(rig, [{ t: -Infinity, w: "plain" }]); now(s.suits.get(rig)!, p.from, toolOf(p.start.suits?.find(([r]) => r === rig)?.[1]) ?? "plain"); }
     for (let i = 0; i < p.me.length; i += ME.length) { const m = {} as Me; for (let k = 0; k < ME.length; k++) m[ME[k]!] = p.me[i + k]!; m.t += p.from; s.me.push(m); }
     for (let i = 0; i < p.bodies.length; i += BODY.length) { const b = {} as Body; for (let k = 0; k < BODY.length; k++) b[BODY[k]!] = p.bodies[i + k]! / (SQUEEZE[BODY[k]!] ?? ANY); b.t = p.from + b.t / 1000; put(s.bodies, b.rig, b); }

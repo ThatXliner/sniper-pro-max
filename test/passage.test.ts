@@ -66,7 +66,7 @@ test("clips from before the trip got longer still play it all the way through", 
 test("a trip that was cut short stops there in a clip too", () => { const [a] = passages(tape(trip(FADE, now, 2.3))); expect(a!.cut).toBeCloseTo(2.3, 1); expect(under([a!], 2.3 + CUT + 0.1)).toBeNull(); });
 test("a short dash isn't taken for a trip", () => { expect(passages(tape(trip(FADE, now), [], undefined, "shift"))).toEqual([]); });
 test("a clip knows who else went, from hearing them and seeing where they came out", () => {
-  const bot = (x: number) => ({ rig: { root: { visible: true }, j: {}, gun: {} } as unknown as Rig, life: 1, alive: true, pos: v(x, 0, 0), vel: v(0, 0, 0), yaw: 0, pitch: 0, phase: 0, crouch: 0, aim: 0, recoil: 0, air: 0, flinch: 0 }) as unknown as Bot, a = bot(10), b = bot(14);
+  const bot = (x: number) => ({ rig: { root: { visible: true }, j: {}, gun: {} } as unknown as Rig, life: 1, alive: true, pos: v(x, 0, 0), vel: v(0, 0, 0), yaw: 0, pitch: 0, phase: 0, crouch: 0, aim: 0, recoil: 0, air: 0, flinch: 0, manner: { act: "idle", at: 0 } }) as unknown as Bot, a = bot(10), b = bot(14);
   const s = tape(() => me(0), [a, b], (t, audio) => { if (Math.abs(t - 2) < 0.005) audio.ear!({ pick: "veil", gain: 1, rate: 1, delay: 0, muffle: 0, ui: false, at: b.pos.clone() } as Voice); if (t > 2.7) b.pos.x = 40; if (t > 4) a.pos.x = 60; }), all = crossings(s);
   expect(all).toHaveLength(1); expect(all[0]!.rig).toBe(1); expect(all[0]!.t0).toBeCloseTo(2, 1); expect(all[0]!.t1).toBeCloseTo(2.7, 1); expect([all[0]!.from.x, all[0]!.to.x]).toEqual([14, 40]);
 });

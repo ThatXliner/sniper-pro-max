@@ -117,7 +117,7 @@ export class Game {
   get rifle(): Rifle { return sighted(this.gun, this.cant > 0.5); }
   private get gun(): Rifle { return this.slot === 2 ? inHand(this.knife) : this.outfit.guns[this.slot].gun; }
   /** Puts the model of the current weapon in your hands, painted and with its parts on. Between matches that's whatever is saved. */
-  hold() { if (!this.kept && this.phase !== "playing" && this.phase !== "paused") this.outfit = outfit(this.settings); const o = this.outfit; this.bottle.fresh(); this.vm.wear(characterOf(o.tool).cloth); this.reel.tape.wear(o.tool); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) { void this.vm.wield(this.knife); this.reel.tape.carry({ knife: this.knife.id }); } else { const c = o.guns[this.slot]; void this.vm.equip(c.gun, c.paint, c.parts); this.reel.tape.carry(c); } this.live?.hold(this.held); this.live?.wear(o.tool); const shade = this.shade; if (shade) void heldModel(this.held).then((m) => shade.take(m)); }
+  hold() { if (!this.kept && this.phase !== "playing" && this.phase !== "paused") this.outfit = outfit(this.settings); const o = this.outfit; this.bottle.fresh(); this.vm.wear(characterOf(o.tool).cloth); this.reel.tape.wear(o.tool); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) { this.vm.wield(this.knife); this.reel.tape.carry({ knife: this.knife.id }); } else { const c = o.guns[this.slot]; void this.vm.equip(c.gun, c.paint, c.parts); this.reel.tape.carry(c); } this.live?.hold(this.held); this.live?.wear(o.tool); const shade = this.shade; if (shade) void heldModel(this.held).then((m) => shade.take(m)); }
   /** Brings up another slot, looking through whichever sight that gun was left on. */
   private bring(slot: 0 | 1 | 2) { this.slot = slot; this.ads = this.pendingBolt = this.recoil.string = 0; this.cant = this.sides[slot] && this.gun.side ? 1 : 0; this.hold(); if (this.kept) this.range!.clear(); }
   /** What's in your hands, as the others see it. */
@@ -283,7 +283,7 @@ export class Game {
   resume(fresh = false) { this.kept?.(); if (this.live || fresh) this.spawn(); else if (this.sandbox) this.refit(); this.player.legs = this.settings.legs; if (this.squad instanceof Squad) this.squad.legs = this.settings.legs; this.hold(); this.reel.carryOn(!!this.live); this.setPhase("playing"); if (!this.self.alive) this.offer(true); }
   /** The sandbox is over, and takes its marker and its switches with it. */
   private shutBox() { this.sandbox?.group.removeFromParent(); this.sandbox = null; this.hud.root.classList.remove("sandbox"); }
-  toMenu() { this.coda = 0; this.live?.close(); this.live = null; this.shutBox(); this.setPhase("menu"); this.slot = 0; void this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0, veil: null }); this.gadgets?.still(); this.shades?.off(); this.audio.clarity(1); this.audio.playBed(null); this.audio.ambience([]); this.audio.outside(); this.audio.playMusic("music_menu"); this.hold(); }
+  toMenu() { this.coda = 0; this.live?.close(); this.live = null; this.shutBox(); this.setPhase("menu"); this.slot = 0; this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0, veil: null }); this.gadgets?.still(); this.shades?.off(); this.audio.clarity(1); this.audio.playBed(null); this.audio.ambience([]); this.audio.outside(); this.audio.playMusic("music_menu"); this.hold(); }
 
   /** The row of guns is up, so number keys pick one for your next spawn. */
   private picking = false; private shutAt = Infinity;
@@ -375,7 +375,7 @@ export class Game {
     this.gadgets.still(); screen.veil = null; this.vm.trip = -1; const won = this.you >= this.them; if (won && this.mine) this.reel.won(); this.audio.play(won ? "win" : "lose"); this.audio.playMusic("music_menu"); this.audio.clarity(1); this.coda = this.reel.rolling ? AFTER + 0.2 : 0; if (!this.coda) this.clearField();
     this.setPhase("over", { won, you: this.you, them: this.them, score: this.score, time: this.clock, ...(this.settings.mode === "duel" ? { foe: this.squad.enemies[0]?.name } : {}) }); document.exitPointerLock?.();
   }
-  private clearField() { this.slot = 0; this.hold(); void this.vm.pin(null); this.squad.bots.forEach((b) => b.rig.setVisible(false)); }
+  private clearField() { this.slot = 0; this.hold(); this.vm.pin(null); this.squad.bots.forEach((b) => b.rig.setVisible(false)); }
   private wrap() { if (this.coda <= 0) return; this.coda = 0; this.reel.rest(true); this.clearField(); }
   /** The last kill falls and the smoke clears behind the results, so the clip of it has an ending. Nobody can hurt you any more. */
   private codaFrame(dt: number) {
@@ -491,7 +491,7 @@ export class Game {
     const g = this.gadgets, i = this.input;
     for (const [key, kind] of [["nade", this.outfit.nade], ["smoke", "smoke"]] as const) if (i.take(key) && live && !g.busy && !this.cutting && (kind === "drink" ? g.drink(this.player) : g.pull(kind, this.player))) { this.did(kind); this.cookKey = key; if (this.act.kind === "reload") this.act = { kind: "idle" }; this.pendingBolt = 0; }
     if (g.cooking && live) { const t = g.cooking.t; if (!i.down.has(this.cookKey) && t > 0.17) g.toss(this.player); else if (NADES[g.cooking.kind].damage && Math.floor(t) !== Math.floor(this.cookedTo) && t >= 1) this.audio.play("tick", { bus: "ui", rate: 0.8 + t * 0.12, vary: 0 }); this.cookedTo = t; }
-    const held = g.cooking?.kind ?? (g.sipping === null ? null : "drink"); void this.vm.pin(held); this.vm.sip = g.sipping === null ? -1 : g.sipping / DRINK.sip; this.reel.tape.pin(held);
+    const held = g.cooking?.kind ?? (g.sipping === null ? null : "drink"); this.vm.pin(held); this.vm.sip = g.sipping === null ? -1 : g.sipping / DRINK.sip; this.reel.tape.pin(held);
   }
   private cookedTo = 0;
   /** Puts in everybody else's left hand whatever they have hold of. */

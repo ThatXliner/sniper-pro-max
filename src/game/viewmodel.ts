@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { AHEAD, MOUNT, fit, loadGear, loadGun, loadHands, type GunModel } from "./models";
+import { AHEAD, MOUNT, fit, loadGear, loadGun, loadHands, type Gear, type GunModel } from "./models";
 import { drawTime, manual, picture, type Fitted, type Knife, type Style, type NadeId, type Rifle, type Slot } from "./config";
 import { scriptFor, type Script, type Stop } from "./acts";
 import { Glove, JOINTS, SHAPE, facing, hold, holdsOf, type Hold } from "./hands";
@@ -57,24 +57,24 @@ export class ViewModel {
   readonly root = new THREE.Group();
   readonly cam = new THREE.PerspectiveCamera(58, 1, 0.01, 10);
   gun: GunModel | null = null;
-  private holder = new THREE.Group(); private hands: { R: Glove; L: Glove; sleeveR: THREE.Object3D; sleeveL: THREE.Object3D } | null = null; private holds = { grip: hold(), fore: hold() } as ReturnType<typeof holdsOf>;
+  private holder = new THREE.Group(); /** grenades, cans and knives, there from `init` on */ private gear: Gear | null = null; private hands: { R: Glove; L: Glove; sleeveR: THREE.Object3D; sleeveL: THREE.Object3D } | null = null; private holds = { grip: hold(), fore: hold() } as ReturnType<typeof holdsOf>;
   private pos = new Spring(240, 22); private rot = new Spring(210, 17); private lag = new Spring(120, 13); private jerk = v();
   private models = new Map<string, Promise<GunModel>>(); private shown = ""; /** where the gun ends behind your hand, and how much height it wants on the loadout screen */ private rear = 0.36; private tall = 0.46;
   private blade: THREE.Object3D | null = null; /** a bottle's broken neck, shown instead of it */ private stub: THREE.Object3D | null = null; /** how far through the drink and flip, or -1 */ private drink = -1; /** the neck, on its own */ private flung: { vel: THREE.Vector3; spin: THREE.Vector3 } | null = null; private style: Style = "blade"; private pinned: { kind: NadeId | "drink"; mesh: THREE.Object3D } | null = null; /** how far through a can you are, from 0 to 1, or less than 0 with none */ sip = -1; private raise = 0; private tossed = 9; /** how far through a trip in the dark you are, in seconds, or less than 0 */ trip = -1; private murk = new Murk(); private took = grab(9); private lastVel = v(); private beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.35, depthWrite: false }));
   readonly muzzle = v(); /** where a flintlock's priming goes off */ readonly pan = v(); readonly eject = v(); readonly offHand = v(); readonly laser = v();
   constructor() { this.root.add(this.holder, this.murk.mesh); this.beam.frustumCulled = false; }
-  async init() { const h = await loadHands(); this.hands = { R: new Glove(h.right, 1), L: new Glove(h.left, -1), sleeveR: h.sleeveR, sleeveL: h.sleeveL }; this.holder.add(this.hands.R.root, this.hands.L.root, h.sleeveR, h.sleeveL); }
+  async init() { const [h, g] = await Promise.all([loadHands(), loadGear()]); this.gear = g; this.hands = { R: new Glove(h.right, 1), L: new Glove(h.left, -1), sleeveR: h.sleeveR, sleeveL: h.sleeveL }; this.holder.add(this.hands.R.root, this.hands.L.root, h.sleeveR, h.sleeveL); }
   /** Your character's jacket, as far as you can see it. */
   wear(cloth: number) { this.hands?.sleeveR.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; m?.color?.set(cloth).multiplyScalar(0.7); }); }
   /** Swap to a knife. The gun stays loaded underneath. */
-  async wield(k: Knife) {
-    this.shown = k.id; this.style = k.style ?? "blade"; const g = await loadGear(); if (this.shown !== k.id || !this.hands) return;
+  wield(k: Knife) {
+    this.shown = k.id; this.style = k.style ?? "blade"; const g = this.gear; if (!g || !this.hands) return;
     this.blade?.removeFromParent(); this.blade = g.take(k.id); const low = k.id === "karambit"; this.blade.position.set(0, -0.024, -0.034); this.blade.rotation.set(0, 0, low ? -Math.PI / 2 : Math.PI / 2); this.hands.R.root.add(this.blade); this.stub?.removeFromParent(); this.flung = null; this.stub = k.breaks ? g.take(`${k.id}_broken`) : null; if (this.stub) { this.stub.position.copy(this.blade.position); this.stub.rotation.copy(this.blade.rotation); this.hands.R.root.add(this.stub); } if (this.gun) this.gun.root.visible = false;
   }
-  /** What's in the left hand with its pin out, or null. */
-  async pin(kind: NadeId | "drink" | null) {
+  /** What's in the left hand with its pin out, or null. It's there at once, so a replay jumping through a drink or a cook has it in hand the whole way. */
+  pin(kind: NadeId | "drink" | null) {
     if ((this.pinned?.kind ?? null) === kind) return; if (!kind) { const drunk = this.pinned?.kind === "drink"; this.pinned?.mesh.removeFromParent(); this.pinned = null; this.tossed = drunk ? 9 : 0; return; }
-    const g = await loadGear(); if (!this.hands) return; this.pinned?.mesh.removeFromParent(); const mesh = g.nade(kind); mesh.position.set(0.004, -0.032, -0.024); mesh.rotation.set(0, 0, -Math.PI / 2); if (kind === "drink") { mesh.position.set(0.004, -0.06, -0.01); mesh.rotation.set(-Math.PI / 2, 0, 0); } this.hands.L.root.add(mesh); this.pinned = { kind, mesh };
+    const g = this.gear; if (!g || !this.hands) return; this.pinned?.mesh.removeFromParent(); const mesh = g.nade(kind); mesh.position.set(0.004, -0.032, -0.024); mesh.rotation.set(0, 0, -Math.PI / 2); if (kind === "drink") { mesh.position.set(0.004, -0.06, -0.01); mesh.rotation.set(-Math.PI / 2, 0, 0); } this.hands.L.root.add(mesh); this.pinned = { kind, mesh };
   }
   /** Fetches a gun you may want soon, so it's there the moment you reach for it. Say what's fitted to it, and how you hold it is worked out now too, and not in the middle of a fight. */
   ready(r: Rifle, paint: number, parts?: Fitted) {

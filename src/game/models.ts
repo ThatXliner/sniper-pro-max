@@ -163,7 +163,7 @@ export const LEAN = Math.PI / 4;
 /** Side sights sit this far in front of the middle of the rail, where a scope is only as thick as its tube. */
 export const AHEAD = 0.085;
 const DYE: Record<string, number> = { kabar: 0x6e3f22, kukri: 0x4a2716, machete: 0x2e2218, bat: 0xc89a5b, hammer: 0x8a5a2b, hockey_stick: 0xb48a52, frag: 0x4c5a2e, smoke: 0x5d6b52 };
-type Gear = { take(n: string): THREE.Object3D; nade(k: NadeId | "drink"): THREE.Object3D; mark(n: string): THREE.Vector3 };
+export type Gear = { take(n: string): THREE.Object3D; nade(k: NadeId | "drink"): THREE.Object3D; mark(n: string): THREE.Vector3 };
 /** A tall can of nobody's brand, 12 cm high and standing on its base: teal, with a pale band round the middle and an aluminium lid. */
 function can(): THREE.Object3D {
   const g = new THREE.Group(), part = (name: string, geo: THREE.BufferGeometry) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial()); m.material.name = name; g.add(m); return m; }, lathe = (pts: [r: number, y: number][]) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 32);

@@ -24,24 +24,22 @@ import { Rig, type HeldModel } from "./rig";
 import { Shade, Shades, fade } from "./shade";
 import { LIFE, Smoke } from "./smoke";
 import { deaths, stances, standing, throwing, type Stance } from "./stance";
-import { ACTS, FLAG, FORMAT, MOVES, between, last, read, wrap, type Body, type Event, type Grip, type Me, type Roll, type Story } from "./tape";
+import { ACTS, DOING, FLAG, FORMAT, MOVES, between, last, read, wrap, type Body, type Event, type Grip, type Me, type Roll, type Story } from "./tape";
 import { ViewModel, type GunAct } from "./viewmodel";
 import { WALL, plan, stand, type Plan } from "./wall";
 
 /** Through your eyes, or from a camera that films you. */
 export type View = "eyes" | "film";
-const /** what a body that isn't there any more is given before it's hidden, in seconds */ GONE = 0.12, /** the longest step it takes at once */ STRIDE = 1 / 45, /** seconds run through before a jump to somewhere else in the clip */ RUNUP = 2, /** seconds between an arm starting to throw and the thing leaving it */ LEAD = THROW * LEFT, BARE = { action: "semi", cycle: 1, mag: 1e9, reload: 1 } as const;
+const /** what a body that isn't there any more is given before it's hidden, in seconds */ GONE = 0.12, /** the longest step it takes at once */ STRIDE = 1 / 45, /** seconds run through before a jump to somewhere else in the clip */ RUNUP = 2, BARE = { action: "semi", cycle: 1, mag: 1e9, reload: 1 } as const;
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
 const heard = (a: unknown[]): Voice => { const [pick, gain, rate, delay, muffle, ui, over, placed, at] = a as [string, number, number, number, number, boolean, string, boolean, THREE.Vector3]; return { pick, gain, rate, delay, muffle, ui, over: over || undefined, at: placed ? at : undefined }; };
 const tripOf = (p: Parameters<typeof reached>[0], t: number): Trip => ({ s: reached(p, p.cut !== null ? Math.min(t, p.cut) : t), from: v(p.from.x, p.from.y, p.from.z), to: v(p.to.x, p.to.y, p.to.z), cut: p.cut !== null && t > p.cut ? t - p.cut : null });
-/** What the hands did that only the thing they threw remembers: when, and who, -1 for you. */
-interface Toss { t: number; who: number }
 
 /** Plays a clip with the game's own bodies, guns, smoke and sparks, all of them its own, so a match can go on around it. It only ever draws: nobody can be hurt in here and nothing is counted. */
 export class Replay {
   readonly group = new THREE.Group(); readonly cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.06, 1500); view: View = "eyes";
   /** makes a sound, at a moment of the match */ onSound: (v: Voice) => void = () => {}; onDip: (delay: number, to: number) => void = () => {};
-  film!: Film; story!: Story; t = 0; private roll!: Roll; private guns = new Map<string, HeldModel>(); private rigs: Rig[] = []; private inHand: string[] = []; /** what each body has on */ private clad: Kit[] = []; private self: Rig; /** one of you for everybody you were */ private selves = new Map<string, Rig>(); private selfHeld = ""; private stances: Stance[] = []; private tosses: Toss[] = []; private manners: { life: number; t: number; it: Manner }[] = []; private deaths: Me[] = []; private fell = -1;
+  film!: Film; story!: Story; t = 0; private roll!: Roll; private guns = new Map<string, HeldModel>(); private rigs: Rig[] = []; private inHand: string[] = []; /** what each body has on */ private clad: Kit[] = []; private self: Rig; /** one of you for everybody you were */ private selves = new Map<string, Rig>(); private selfHeld = ""; private stances: Stance[] = []; /** when you threw something, which only the thing thrown remembers */ private tosses: number[] = []; private manners: { life: number; t: number; it: Manner }[] = []; private deaths: Me[] = []; private fell = -1;
   private fx: Fx; private mess: Mess; private slots = Array.from({ length: 9 }, () => new THREE.Vector4(0, -100, 0, 0)); private thick = new Float32Array(9).fill(1); private room = new Float32Array(MAX_SMOKE * ROOM); private powder: Powder; private smoke: Smoke; private vm = new ViewModel(); private rope = new Rope(); private ice = new Ice(); /** where each wall in the clip stands */ private plans = new Map<Story["walls"][number], Plan | null>(); /** the wall you're choosing a place for */ private choosing: Plan | null = null; private shade: Shade; private shades: Shades; private trips: Passage[] = []; private theirs: Theirs[] = []; private figured: Passage | null = null; private shaped = ""; private cans = new Map<number, { mesh: THREE.Group; kind: NadeId; at: { t: number; p: THREE.Vector3; x: number; z: number }[] }>();
   private next = 0; private flying = new Map<number, ReturnType<Fx["rod"]>["at"] | ReturnType<Mess["fly"]>>(); private rods = new Map<number, ReturnType<Fx["rod"]>>(); private grip = ""; private pinned = ""; private palmed = ""; private palmOn: Rig | null = null; private worn = ""; private round: THREE.Mesh; private busy: Promise<unknown> = Promise.resolve(); private who: { rig: Rig; life: number; human: false }[] = [];
 
@@ -69,7 +67,7 @@ export class Replay {
     this.roll = roll; this.story = s; this.film = film ?? await Film.plan(s, roll.from, roll.to, this.world.collision); this.stances = stances(s.me, s.events.filter((e) => e.op === "shot")); this.deaths = deaths(s.me); this.trips = passages(s); this.theirs = crossings(s);
     this.plans = new Map(s.walls.map((w) => [w, plan(this.world.collision.bare, w.p, w.yaw)])); this.shades.off(); this.figured = null; this.shaped = "";
     for (const c of this.cans.values()) this.group.remove(c.mesh); this.cans.clear(); for (const e of s.events) if (e.op === "can") { const [n, kind, p, x, z] = e.args as [number, NadeId, THREE.Vector3, number, number]; let c = this.cans.get(n); if (!c) { const mesh = new THREE.Group(); mesh.visible = false; this.group.add(mesh); this.cans.set(n, (c = { mesh, kind, at: [] })); } c.at.push({ t: e.t, p, x, z }); }
-    this.tosses = [...this.cans.values()].flatMap(({ at: [a] }) => { const by = a && this.near(a.t, a.p); return by === undefined || !a ? [] : [{ t: a.t, who: by }]; });
+    this.tosses = [...this.cans.values()].flatMap(({ at: [a] }) => (a && this.near(a.t, a.p) === -1 ? [a.t] : []));
     for (const r of this.selves.values()) r.setVisible(false); for (const { w } of s.wears) if (!this.selves.has(w)) { const who = characterOf(w as Tool), r = new Rig(this.soldier); dressActor(r.root, who.cloth, who.visor, "actor", who.vest, who.tool); r.setVisible(false); this.group.add(r.root, r.gun, r.palm); this.selves.set(w, r); } this.worn = "";
     this.guns.clear(); this.inHand = []; this.selfHeld = this.grip = this.pinned = this.palmed = ""; const want: Promise<unknown>[] = [...this.cans.values()].map((c) => loadGear("prop").then((g) => c.mesh.add(g.nade(c.kind)))); const get = (key: string, h: Held) => { want.push(heldModel(h).then((m) => this.guns.set(key, m))); };
     for (const [rig, all] of s.arms) for (const { w } of all) get(`${rig} ${w}`, JSON.parse(w) as Held); for (const { w } of s.holds) if (w) { const g = JSON.parse(w) as Grip; get(`me ${w}`, "knife" in g ? { id: g.knife, parts: {}, paint: 0 } : { id: g.gun.id, parts: g.parts, paint: g.paint }); if (!("knife" in g)) want.push(this.vm.ready(g.gun, g.paint)); }
@@ -132,8 +130,8 @@ export class Replay {
       if (!a.state) { const f = story.falls.get(i) ?? [], k = last(f, t), p = f[k], q = f[k + 1]; if (!p) { r.setVisible(false); continue; } const u = q && q.t - p.t < 0.1 ? (t - p.t) / (q.t - p.t) : 0; r.lay(u ? p.j.map((x, j) => x.clone().lerp(q!.j[j]!, u)) : p.j); r.gun.position.copy(p.gun); r.gun.quaternion.copy(p.turn); if (u) { r.gun.position.lerp(q!.gun, u); r.gun.quaternion.slerp(q!.turn, u); } continue; }
       const u = b && b.life === a.life && b.t - a.t < 0.25 && Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) < 2.5 ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 0, mix = (k: keyof Body) => (u ? a[k] + (b![k] - a[k]) * u : a[k]), turned = u ? a.yaw + wrap(b!.yaw - a.yaw) * u : a.yaw, stride = u && b!.phase < a.phase && a.phase - b!.phase > 0.5 ? (a.phase + (b!.phase + 1 - a.phase) * u) % 1 : mix("phase");
       let w = this.manners[i]; if (!w || w.life !== a.life || t < w.t) this.manners[i] = w = { life: a.life, t, it: new Manner() }; const m = w.it, vel = v(mix("vx"), mix("vy"), mix("vz")), crouch = mix("crouch"), air = mix("air"), recoil = mix("recoil"), gun = this.guns.get(`${i} ${this.inHand[i]}`)?.gun; w.t = t;
-      if (this.tosses.some((o) => o.who === i && o.t - LEAD > t - dt && o.t - LEAD <= t)) m.throws(LEAD); m.step(dt, { vel, crouch, air, recoil }, gun ?? BARE);
-      r.pose({ dt, pos: v(mix("x"), mix("y"), mix("z")), yaw: turned, pitch: clamp(mix("pitch"), -0.9, 0.9), vel, phase: stride, crouch: crouch * (1 - m.slide), slide: m.slide, aim: mix("aim"), recoil, air, flinch: mix("flinch"), act: m.act, at: m.at });
+      m.step(dt, { vel, crouch, air, recoil }, gun ?? BARE);
+      r.pose({ dt, pos: v(mix("x"), mix("y"), mix("z")), yaw: turned, pitch: clamp(mix("pitch"), -0.9, 0.9), vel, phase: stride, crouch: crouch * (1 - m.slide), slide: m.slide, aim: mix("aim"), recoil, air, flinch: mix("flinch"), act: DOING[a.act], at: u && b!.act === a.act && b!.at >= a.at ? mix("at") : a.at });
     }
     for (const [i, r] of this.rigs.entries()) { const p = under(this.theirs.filter((q) => q.rig === i), t), at = p && r.root.visible ? tripOf(p, t) : null; /* through your own eyes you couldn't see where they were headed */ if (at && at.s < FADE && this.view === "eyes") at.to.y = -500; this.shades.show(r, at, story.bodies.get(i)?.[Math.max(0, last(story.bodies.get(i)!, t))]?.y); }
   }
@@ -152,8 +150,8 @@ export class Replay {
       const d = (this.deaths[last(this.deaths, this.t)] ?? this.story.me[0]!).t; if (this.fell !== d) { const n = Math.max(0, last(this.story.me, d) - 1), was = this.story.me[n]!; this.standAs(Infinity, was, this.stances[n]!, this.stances[n]!, 0, 0); this.self.startRagdoll(v(was.vx, was.vy, was.vz), v(was.x, was.y + 1.3, was.z), v(Math.sin(was.turn), 0.2, Math.cos(was.turn)).multiplyScalar(4)); this.fell = d; for (let t = d; t < this.t - dt; t += 1 / 60) this.self.stepRagdoll(1 / 60, this.world.collision); } this.self.stepRagdoll(dt, this.world.collision);
     }
     const end = m.hx || m.hy || m.hz ? v(m.hx, m.hy, m.hz) : null; this.choosing = !film && m.sk === 3 ? plan(this.world.collision.bare, v(m.sx, m.sy, m.sz), m.yaw) : null; this.dark(m, h && this.guns.get(`me ${h.key}`), h?.key ?? "");
-    if (h && h.key !== this.grip) { this.grip = h.key; const g = h.grip; this.busy = "knife" in g ? this.vm.wield(KNIVES.find((k) => k.id === g.knife)!) : this.vm.equip(g.gun, g.paint, g.parts); }
-    const { w: pin, sip } = this.pin(); if (pin !== this.pinned) { this.pinned = pin; void this.vm.pin((pin || null) as NadeId | "drink" | null); } this.vm.sip = sip; this.palm(pin);
+    if (h && h.key !== this.grip) { this.grip = h.key; const g = h.grip; if ("knife" in g) this.vm.wield(KNIVES.find((k) => k.id === g.knife)!); else this.busy = this.vm.equip(g.gun, g.paint, g.parts); }
+    const { w: pin, sip } = this.pin(); if (pin !== this.pinned) { this.pinned = pin; this.vm.pin((pin || null) as NadeId | "drink" | null); } this.vm.sip = sip; this.palm(pin);
     if (!film && h) { this.look(m); this.vm.loaded = !!(m.flags & FLAG.loaded); this.vm.lock = { done: m.done, lit: !!(m.flags & FLAG.lit), rod: (["home", "barrel", "gone"] as Lock["rod"][])[m.rod]! }; const r = this.sight(h.grip, m); if (r) this.vm.update(dt, this.cam, this.legs(m), r, m.ads, this.act(m), { x: m.lookX, y: m.lookY }, !!(m.flags & FLAG.sprint), !!(m.flags & FLAG.hidden), m.cant); } else this.vm.root.visible = false;
     this.rope.put(film ? this.self.j.wrL : this.vm.offHand, end);
   }
@@ -168,8 +166,8 @@ export class Replay {
   /** The lens as you go through the dark, with the place you're headed for in the middle of it. */
   private lens(m: Me) { const t = this.trip(this.t); if (!t) return null; const at = headed(t.to.clone().setY(t.to.y + 1.4).applyMatrix4(this.cam.matrixWorldInverse), m.fov); return veil(t, at.x, at.y); }
   private standAs(dt: number, m: Me, a: Stance, b: Stance, t0: number, t1?: number) {
-    const u = t1 && t1 > t0 ? clamp((this.t - t0) / (t1 - t0), 0, 1) : 0, toss = this.tosses.find((o) => o.who === -1 && Math.abs(o.t - this.t) < THROW), { w: pin, sip } = this.pin();
-    this.self.pose(standing(dt, m, a, b, u, (toss && throwing(this.t - toss.t, LEFT)) ?? (sip >= 0 ? { act: "sip", at: sip } : pin ? { act: "cook", at: 0 } : undefined)));
+    const u = t1 && t1 > t0 ? clamp((this.t - t0) / (t1 - t0), 0, 1) : 0, toss = this.tosses.find((o) => Math.abs(o - this.t) < THROW), { w: pin, sip } = this.pin();
+    this.self.pose(standing(dt, m, a, b, u, (toss !== undefined ? throwing(this.t - toss, LEFT) : undefined) ?? (sip >= 0 ? { act: "sip", at: sip } : pin ? { act: "cook", at: 0 } : undefined)));
   }
   /** What your left hand had hold of, and how far through the can you were when it was one, or -1. */
   private pin() { const { pins } = this.story, p = pins[Math.max(0, last(pins, this.t))]!; return { w: p.w, sip: p.w === "drink" ? clamp((this.t - p.t) / DRINK.sip, 0, 1) : -1 }; }

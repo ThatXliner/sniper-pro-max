@@ -1,9 +1,13 @@
-import { expect, test } from "bun:test";
+import { afterAll, expect, spyOn, test } from "bun:test";
 import * as THREE from "three";
+import { gltf } from "../src/engine/world";
 import { DRINK, KNIVES, PISTOL, RIFLES, inHand, type Rifle } from "../src/game/config";
 import { job, work } from "../src/game/handling";
 import { Manner } from "../src/game/manner";
 import { SWIG } from "../src/game/melee";
+import type { Player } from "../src/game/player";
+import { Tape, last, read } from "../src/game/tape";
+import { ViewModel } from "../src/game/viewmodel";
 
 // what someone else sees you do when you drink, as the body is told it
 const bottle = inHand(KNIVES.find((k) => k.id === "bottle")!), muzzle = new THREE.Vector3(0, 0.2, 0), at = (t: number) => work(job(), "reload", t, 0, false, muzzle, 0, bottle);
@@ -46,4 +50,28 @@ test("a can is in the left hand and drunk while it lasts, a grenade is held unti
 test("someone who says when they reload isn't guessed to be reloading from their shots", () => {
   const g = { ...PISTOL, mag: 1 }, kick = (m: Manner) => { m.step(1 / 60, { ...body, recoil: 1 }, g); m.step(1 / 60, body, g); return m.act; };
   expect(kick(new Manner())).toBe("reload"); expect(kick(told())).not.toBe("reload");
+});
+
+// a clip that starts partway through a drink, as a replay jumps to it: everything from a little before, run through at once
+const files = spyOn(gltf, "loadAsync").mockImplementation(async (url) => gltf.parseAsync(await Bun.file(`public${url.split("?")[0]}`).arrayBuffer(), "")), pictures = spyOn(THREE.TextureLoader.prototype, "load").mockImplementation((_, done) => { const t = new THREE.Texture<HTMLImageElement>(); done?.(t); return t; });
+afterAll(() => { files.mockRestore(); pictures.mockRestore(); });
+const still = { vel: new THREE.Vector3(), move: { at: "ground" }, gait: 0, bobAmp: 0, speed: 0, dip: 0, airborne: false } as unknown as Player, cam = new THREE.PerspectiveCamera(80, 16 / 9, 0.05, 500);
+/** Where your left hand is `to` seconds into a drink, gone through from a second before it without a pause, the way a jump in a replay goes. */
+async function sipped(to: number) {
+  const vm = new ViewModel(), gun = RIFLES[0]!; await vm.init(); await vm.equip(gun, 0, {});
+  let held = false; const step = (t: number) => { const on = t >= 0 && t < DRINK.sip; /* told only when it changes, as a replay does */ if (on !== held) vm.pin((held = on) ? "drink" : null); vm.sip = on ? t / DRINK.sip : -1; vm.update(1 / 60, cam, still, gun, 0, { kind: "idle" }, { x: 0, y: 0 }, false, false); };
+  for (let t = -1; t < to - 1e-6; t += 1 / 60) step(t);
+  /* and then it's shown, once whatever was still on its way has come */ await Bun.sleep(1); step(to); vm.root.updateMatrixWorld(true); return (vm as unknown as { hands: { L: { root: THREE.Object3D } } }).hands.L.root.getWorldPosition(new THREE.Vector3());
+}
+test("jumped to halfway through a can, it's already up at your mouth, not just being picked up", async () => {
+  const half = await sipped(DRINK.sip / 2), start = await sipped(0.1); expect(half.y - start.y).toBeGreaterThan(0.04); expect(half.x - start.x).toBeGreaterThan(0.08);
+});
+test("jumped past the end of a can, it isn't left in your hand", async () => {
+  const done = await sipped(DRINK.sip + 0.5), never = await sipped(-0.5); expect(done.distanceTo(never)).toBeLessThan(0.01);
+});
+test("a clip that begins partway through a drink knows when it was opened, so it carries on from there", () => {
+  const tape = new Tape(() => []), me = {} as Parameters<Tape["frame"]>[0], go = (s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) { tape.tick(1 / 60); tape.frame(me); } };
+  tape.begin(); go(3); tape.pin("drink"); go(0.8); /* the match is picked up again somewhere it can't be followed to */ tape.begin(); go(3); tape.pin(null); go(1);
+  const { pins } = read({ map: "", shape: 0, format: 0, who: "", ...tape.cut(3.8, 7.8)! }), at = (t: number) => pins[Math.max(0, last(pins, t))]!;
+  expect(at(4).w).toBe("drink"); expect(at(4).t).toBeCloseTo(3, 1);
 });
