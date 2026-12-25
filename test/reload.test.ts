@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import cues from "../src/engine/cues.json";
-import { aims, RIFLES, SIDEARMS } from "../src/game/config";
+import { aims, fitted, unscopes, RIFLES, SIDEARMS } from "../src/game/config";
 import { canShoot, READY, SEAT, SHUT } from "../src/game/reload";
 test("a round in the chamber can always be fired", () => { for (const t of [0, SEAT, READY]) expect(canShoot(t, true)).toBe(true); });
 test("a gun that ran dry has to be cocked before it fires", () => { expect(canShoot(SEAT, false)).toBe(false); expect(canShoot(READY, false)).toBe(true); });
@@ -9,3 +9,12 @@ test("the BFG 50 can't be aimed until its bolt is shut, and the Sharps still can
   const gun = (id: string) => RIFLES.find((r) => r.id === id)!; for (const t of [0, 0.3, SEAT, SHUT - 0.01]) { expect(aims(gun("bfg50"), t, false)).toBe(false); expect(aims(gun("bfg50"), t, true)).toBe(false); expect(aims(gun("sharps"), t, false)).toBe(true); }
   expect(aims(gun("bfg50"), SHUT, false)).toBe(true); expect(aims(gun("barrett"), READY, false)).toBe(false); expect(aims(gun("barrett"), SEAT, true)).toBe(true);
 });
+
+const rifle = (id: string) => RIFLES.find((r) => r.id === id)!;
+/** Holding aim through a shot: the sight stays raised only on the beats the gun lets it. */
+const scopedThrough = (r: (typeof RIFLES)[number], beats: boolean[]) => beats.map((cycling) => !unscopes(r, cycling));
+test("a bolt gun drops out of the scope while the bolt cycles and comes back once it's shut", () => {
+  for (const id of ["intervention", "awp", "scout", "mosin"]) expect(scopedThrough(rifle(id), [false, true, true, false])).toEqual([true, false, false, true]);
+});
+test("a straight-pull bolt stays scoped through the cycle", () => { for (const id of ["intervention", "awp", "scout", "mosin"]) expect(scopedThrough(fitted(rifle(id), { mag: "straight" }), [false, true, true, false])).toEqual([true, true, true, true]); });
+test("guns that aren't bolt-action stay scoped while they cycle", () => { for (const r of RIFLES.filter((q) => q.action !== "bolt")) expect(unscopes(r, true)).toBe(false); });
