@@ -15,7 +15,7 @@ import type { Fx } from "../src/game/fx";
 import { Powder } from "../src/game/powder";
 import { Range } from "../src/game/recoil";
 import { Rig } from "../src/game/rig";
-import { aimFor, aimMarks } from "../src/game/aimpoint";
+import { aimFor, aimMark } from "../src/game/aimpoint";
 import { Score } from "../src/game/score";
 import { MOST } from "../src/net/protocol";
 import { Kit } from "../src/world/kit";
@@ -144,15 +144,19 @@ test("the aim is higher the further off the head is, and sits at the head up clo
   expect(angle(90)).toBeGreaterThan(angle(20)); expect(angle(20)).toBeGreaterThan(-0.01);
 });
 
-test("a marker is for an enemy you can see: not a teammate, not one behind a wall, not one behind you or too far off", () => {
+test("a marker is for the enemy you're looking at: not a teammate, not one behind a wall, not one behind you or off to the side", () => {
   const fit = fitted(musket, { under: "tracker" }), cam = new THREE.PerspectiveCamera(50, 16 / 9); cam.position.copy(EYE); cam.updateMatrixWorld();
   const open = openGround(), walled = new Kit(); walled.slab("concrete", -200, 200, -2, -1, -300, 300); walled.slab("concrete", -5, 5, 0, 6, -31, -30);
   const wall = new Collision(walled.soup), foe = stand(60), behind = stand(-20, 4), far = stand(200, 5);
-  expect(aimMarks(open, cam, EYE, [foe], 0, fit, 150).length).toBe(1);
-  expect(aimMarks(open, cam, EYE, [foe], 1, fit, 150)).toEqual([]); // foe is on team 1, so to a team 1 shooter it is a teammate
-  expect(aimMarks(open, cam, EYE, [behind, far], 0, fit, 150)).toEqual([]);
-  expect(aimMarks(wall, cam, EYE, [foe], 0, fit, 150)).toEqual([]);
-  const side = stand(60, 6); side.pos.x = 60; animate(side, 1 / 60, () => {}); expect(aimMarks(open, cam, EYE, [side], 0, fit, 150)).toEqual([]);
-  const dead = stand(60, 7); dead.alive = false; expect(aimMarks(open, cam, EYE, [dead], 0, fit, 150)).toEqual([]);
-  const [at] = aimMarks(open, cam, EYE, [foe], 0, fit, 150); expect(at!.y).toBeGreaterThan(foe.head(new THREE.Vector3()).y); // held over the head, for the drop
+  const mark = (w: Collision, foes: ReturnType<typeof stand>[], team = 0) => aimMark(w, cam, EYE, foes, team, fit, 150);
+  expect(mark(open, [foe])).not.toBeNull();
+  expect(mark(open, [foe], 1)).toBeNull(); // foe is on team 1, so to a team 1 shooter it is a teammate
+  expect(mark(open, [behind, far])).toBeNull();
+  expect(mark(wall, [foe])).toBeNull();
+  const aside = (x: number, id: number) => { const b = stand(60, id); b.pos.x = x; animate(b, 1 / 60, () => {}); return b; };
+  expect(mark(open, [aside(60, 6)])).toBeNull(); expect(mark(open, [aside(8, 8)])).toBeNull(); // 45° and about 7.5° off the crosshair
+  const dead = stand(60, 7); dead.alive = false; expect(mark(open, [dead])).toBeNull();
+  const at = mark(open, [foe])!; expect(at.y).toBeGreaterThan(foe.head(new THREE.Vector3()).y); // held over the head, for the drop
+  // with two in view, only the one nearer the crosshair gets it
+  const near = aside(0.5, 9), wide = aside(3, 10); expect(mark(open, [wide, near])!.x).toBeCloseTo(mark(open, [near])!.x, 6); expect(mark(open, [near, wide])!.x).toBeCloseTo(mark(open, [near])!.x, 6);
 });

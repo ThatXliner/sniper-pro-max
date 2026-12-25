@@ -38,15 +38,19 @@ export function aimFor(eye: THREE.Vector3, head: THREE.Vector3, vel: THREE.Vecto
   return { dir: new THREE.Vector3((at.x - eye.x) / run * Math.cos(up), Math.sin(up), (at.z - eye.z) / run * Math.cos(up)), at, time: hit.t };
 }
 
-/** Where in the world, on the line from your eye, the crosshair goes to hit each enemy's head: for the ones in front of you, on screen, in range and in plain sight. */
-export function aimMarks(world: Collision, cam: THREE.PerspectiveCamera, eye: THREE.Vector3, foes: readonly Actor[], team: number, r: Flight, reach: number): THREE.Vector3[] {
-  const out: THREE.Vector3[] = [], fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), head = new THREE.Vector3(), to = new THREE.Vector3(), wide = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * Math.max(1, cam.aspect) * 1.1;
+/** How far off the crosshair, in degrees, a head can be and still get the marker. */
+export const CONE = 5;
+
+/** Where in the world, on the line from your eye, the crosshair goes to hit the head of the enemy you're looking at: the one nearest the crosshair, within `CONE`, in range and in plain sight. */
+export function aimMark(world: Collision, cam: THREE.PerspectiveCamera, eye: THREE.Vector3, foes: readonly Actor[], team: number, r: Flight, reach: number): THREE.Vector3 | null {
+  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), head = new THREE.Vector3(), to = new THREE.Vector3(), cos = Math.cos(THREE.MathUtils.degToRad(CONE));
+  let best: Actor | null = null, near = cos, L = 0;
   for (const b of foes) {
     if (!b.alive || b.team === team) continue;
-    b.head(head); to.subVectors(head, eye); const L = to.length(), front = to.dot(fwd);
-    // in front, inside the width of the picture, in range, and not behind anything
-    if (L > reach || front < 1 || Math.sqrt(Math.max(0, L * L - front * front)) > front * wide || !world.clear(eye, head)) continue;
-    const sol = aimFor(eye, head, b.vel, r); if (sol) out.push(cam.position.clone().addScaledVector(sol.dir, L));
+    b.head(head); to.subVectors(head, eye); const d = to.length(), off = to.dot(fwd) / d;
+    if (d > reach || off < near || !world.clear(eye, head)) continue;
+    best = b; near = off; L = d;
   }
-  return out;
+  if (!best) return null;
+  const sol = aimFor(eye, best.head(head), best.vel, r); return sol && cam.position.clone().addScaledVector(sol.dir, L);
 }
