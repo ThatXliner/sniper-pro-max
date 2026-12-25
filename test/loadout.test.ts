@@ -199,3 +199,8 @@ test("the BFG 50 never takes the straight-pull bolt, so its reload still takes y
   expect(partsFor(bfg, { mag: "straight" })).toEqual([]); expect(cleanHeld({ id: "bfg50", parts: { mag: "straight" }, paint: bfg.paint }).parts).toEqual({});
   expect(aims(bfg, 0, false)).toBe(false);
 });
+
+test("every part a gun can take has a picture to show on its card", async () => {
+  const { partPicture } = await import("../src/ui/loadout");
+  for (const r of RIFLES) for (const p of PARTS.filter((q) => takes(r, q))) expect(`${r.id} ${p.id} ${existsSync(`public/ui/${partPicture(p.id, r.id)}.webp`)}`).toBe(`${r.id} ${p.id} true`);
+});
