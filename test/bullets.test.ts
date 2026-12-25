@@ -22,15 +22,15 @@ function under(r: Rifle, metres: number, fps: number, raised = 0) {
 }
 const rifle = (id: string) => RIFLES.find((r) => r.id === id)!;
 
-test("the four big snipers hardly drop: a head you aim at is still a head at 90 m", () => { for (const id of ["intervention", "awp", "barrett", "bfg50"]) for (const d of [10, 40, 90]) expect(Math.abs(under(rifle(id), d, 60))).toBeLessThan(0.14); });
-test("their scopes get no range marks on top of the crosshair, and the Scout keeps its own", () => { for (const id of ["intervention", "awp", "barrett", "bfg50"]) expect(holds(rifle(id), 9, 1)).toBe(""); expect(holds(rifle("scout"), 30, 1)).not.toBe(""); });
+test("the big snipers and the Scout hardly drop: a head you aim at is still a head at 90 m", () => { for (const id of ["intervention", "awp", "barrett", "bfg50", "scout"]) for (const d of [10, 40, 90]) expect(Math.abs(under(rifle(id), d, 60))).toBeLessThan(0.14); });
+test("their scopes get no range marks on top of the crosshair, and the Mosin keeps its own", () => { for (const id of ["intervention", "awp", "barrett", "bfg50", "scout"]) expect(holds(rifle(id), 9, 1)).toBe(""); expect(holds(rifle("mosin"), 30, 1)).not.toBe(""); });
 test("every gun is true at zero range and lands on its scope marks beyond it", () => {
   for (const r of RIFLES.filter((q) => q.drop && !q.throws)) { expect(Math.abs(under(r, ZERO, 60))).toBeLessThan(0.01); for (const d of [40, 60, 80]) expect(under(r, d, 60)).toBeCloseTo(Math.tan(holdover(r, d)) * d, 1); expect(under(r, 60, 60)).toBeGreaterThan(0.01); }
 });
 test("drop doesn't depend on frame rate", () => { const r = rifle("mosin"); expect(under(r, 70, 30)).toBeCloseTo(under(r, 70, 240), 2); });
 test("turning the drop slider to nothing makes any rifle flat", () => { expect(Math.abs(under(tuned(rifle("mosin"), { drop: 0 }), 80, 60))).toBeLessThan(0.001); });
 test("one gravity pulls on everything but a firework", () => { for (const r of [...GUNS, RAMROD]) expect(r.drop).toBe(r.id === "firework" ? 0 : rifle("scout").drop); });
-test("the Mosin's round flies just like the Scout's, so what you learn on one works on the other", () => { const m = rifle("mosin"), s = rifle("scout"); for (const d of [30, 60, 100, 150]) { expect(under(m, d, 60)).toBeCloseTo(under(s, d, 60), 5); expect(d / m.velocity).toBe(d / s.velocity); } });
+test("the Mosin is the light rifle you aim high with: past 60 m its round falls well below where the Scout's does", () => { const m = rifle("mosin"), s = rifle("scout"); for (const d of [60, 100, 150]) expect(Math.abs(under(m, d, 60))).toBeGreaterThan(Math.abs(under(s, d, 60)) * 4); });
 test("tunes saved before a slider existed still work", () => { const old = { cycle: 1.5 } as Parameters<typeof tuned>[1]; expect(Number.isFinite(tuned(rifle("mosin"), old).drop)).toBe(true); });
 /** Hits it takes to put someone down from this far, all in one place. */
 const takes = (id: string, zone: "head" | "torso" | "limb", m: number) => Math.ceil(100 / (rifle(id).damage[zone] * fade(rifle(id), m)) - 1e-9);
