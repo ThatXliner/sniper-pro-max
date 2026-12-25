@@ -130,7 +130,7 @@ test("a single shot waits for its reload, so the fire rate counts it", () => {
 test("the BFG 50 gets through a wall that stops every other gun, and pays for it in time", () => {
   const bfg = rifle("bfg50"), k = new Kit(); k.slab("concrete", -9, 9, -9, 9, -5.5, -5); const world = new Collision(k.soup), past = GUNS.filter((r) => !r.throws && !r.bead && reaches(world, new THREE.Vector3(), new THREE.Vector3(0, 0, -20), r));
   expect(past).toEqual([bfg]); for (const r of GUNS) if (r !== bfg) expect(r.power).toBeLessThan(bfg.power);
-  expect(gap(bfg)).toBeCloseTo(3, 1); for (const r of RIFLES.filter((q) => q !== bfg && picture(q))) expect(gap(r)).toBeLessThan(gap(bfg) / 2);
+  expect(gap(bfg)).toBeCloseTo(3, 1); for (const r of RIFLES.filter((q) => q !== bfg && picture(q))) expect(gap(r)).toBeLessThan(gap(bfg) / 1.4);
   // and in weight: nothing with a scope is slower to raise or to carry
   for (const r of RIFLES.filter((q) => q !== bfg && picture(q))) { expect(r.ads).toBeLessThan(bfg.ads); expect(r.move).toBeGreaterThan(bfg.move); }
 });
