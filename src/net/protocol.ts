@@ -85,14 +85,14 @@ export type Up =
   | { t: "fade" };
 
 /** The most one hit from each weapon can take, by the name it goes by in the feed. */
-export const MOST: Record<string, number> = Object.fromEntries([...[...RIFLES, ...SIDEARMS].map((r) => [r.name, r.bead?.eye ?? r.damage.head * (r.pellets?.count ?? 1)]), ...[...KNIVES, ...RIFLES.flatMap((r) => r.flint?.bayonet ?? [])].map((k) => [k.name, k.back]), [RAMROD.name, RAMROD.damage.head], ...Object.values(NADES).map((n) => [n.name, n.damage])]);
+export const MOST: Record<string, number> = Object.fromEntries([...[...RIFLES, ...SIDEARMS].map((r) => [r.name, r.bead?.eye ?? r.damage.head * (r.pellets?.count ?? 1) * (r.both ? r.mag : 1)]), ...[...KNIVES, ...RIFLES.flatMap((r) => r.flint?.bayonet ?? [])].map((k) => [k.name, k.back]), [RAMROD.name, RAMROD.damage.head], ...Object.values(NADES).map((n) => [n.name, n.damage])]);
 /** Metres two people can be nearer or farther than the server thinks, by the time it hears about a hit. */
 const DRIFT = 20;
 /** The most one hit there can take from somebody about that far away. */
 export function most(gun: string, zone: Zone, metres: number): number {
   const top = Object.hasOwn(MOST, gun) ? MOST[gun]! : 0, r = [...RIFLES, ...SIDEARMS].find((q) => q.name === gun); if (!r) return top;
   const near = Math.max(0, metres - DRIFT), far = metres + DRIFT, share = Math.max(...[near, far, ...(r.falloff ?? []).map(([m]) => m).filter((m) => m > near && m < far)].map((m) => fade(r, m)));
-  return (zone === "head" ? top : r.damage[zone] * (r.pellets?.count ?? 1)) * share;
+  return (zone === "head" ? top : r.damage[zone] * (r.pellets?.count ?? 1) * (r.both ? r.mag : 1)) * share;
 }
 
 export const cleanName = (s: unknown) => (typeof s === "string" ? s : "").replace(/[^\p{L}\p{N} _.\-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 16);

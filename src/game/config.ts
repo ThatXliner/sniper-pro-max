@@ -14,6 +14,8 @@ export interface Rifle {
   turnbolt?: true;
   /** a shell full of shot: `damage` is then what one pellet does, and they fly apart inside `cone` degrees either side of your aim */
   pellets?: { count: number; cone: number };
+  /** a `break` that can also let off every barrel at once, as one blast with all its shells' pellets and a kick to match, leaving it empty */
+  both?: true;
   /** it fires a little ball instead of a bullet. You can watch it go, it goes through nothing and it comes back off anything hard. `eye` is the damage in one soft spot on the face, `bounces` how many knocks it takes before it only rolls */
   bead?: { eye: number; bounces: number };
   /** a smoothbore set off by a flint. The ball flies up to `wander` degrees off however well you aim, and leaves `hang` seconds after the pan flashes. The bayonet stands in for your knife */
@@ -54,7 +56,7 @@ export interface Rifle {
   hipSpread: number;
   /** what you see when aiming: a scope picture, a red dot in a window, or bare sights */
   scope: "duplex" | "mildot" | "chevron" | "post" | "ladder" | "dot" | "none";
-  sound: { shot: string; pitch: number; low: number; /** the name its own reload sounds start with, when it has some: `_out` and `_in` for the magazine, `_open` and `_close` for the bolt */ works?: string };
+  sound: { shot: string; pitch: number; low: number; /** the name its own reload sounds start with, when it has some: `_out` and `_in` for the magazine, `_open` and `_close` for the bolt */ works?: string; /** how many shots are layered into one bang, for a gun that fires several barrels together */ stack?: number };
   paint: number;
   /** seconds longer enemies need to work out where you are */
   notice?: number;
@@ -127,7 +129,7 @@ export const SIDEARMS: Rifle[] = [
   PISTOL,
   { id: "deagle", name: "Desert Eagle", model: "deagle", blurb: "A .50 cal pistol that kicks like a mule and sounds like a threat. Take your time.", action: "semi", handgun: true, cycle: 0.34, mag: 7, reload: 1.5, ads: 0.14, zoom: [1.35, 1.35], move: 1.06, velocity: 400, drop: GRAVITY, power: 1.4, kick: 1.7, damage: { head: 180, torso: 72, limb: 50 }, falloff: [[20, 1], [50, 0.5]], hipSpread: 1.6, scope: "none", sound: { shot: "shot_magnum", pitch: 1, low: 0.9 }, paint: 0x9a9da2 },
   { id: "r870", name: "Remington 870", model: "r870", blurb: "A 12 gauge pump for hallways and tight corners. It flattens people up close and does next to nothing from far away.", action: "pump", pellets: { count: 12, cone: 2 }, cycle: 0.8, mag: 6, reload: 1.6, ads: 0.17, zoom: [1.25, 1.25], move: 1.04, velocity: 400, drop: GRAVITY, power: 0.3, kick: 1.5, damage: { head: 34, torso: 15, limb: 11 }, hipSpread: 1.4, scope: "none", sound: { shot: "shot_pump", pitch: 1, low: 1 }, paint: 0x7a4526, falloff: [[20, 1], [50, 0.35]] },
-  { id: "coach", name: "Coach Gun", model: "coach", blurb: "Two barrels. Make them count. It ends arguments in a doorway, and then you're reloading while everyone else is still shooting.", action: "break", pellets: { count: 16, cone: 2.8 }, cycle: 0.22, mag: 2, reload: 2.4, ads: 0.2, zoom: [1.25, 1.25], move: 1.02, velocity: 400, drop: GRAVITY, power: 0.3, kick: 1.9, damage: { head: 36, torso: 17, limb: 11 }, hipSpread: 1.7, scope: "none", sound: { shot: "shot_break", pitch: 1, low: 1, works: "break" }, paint: 0x6f3d20, falloff: [[10, 1], [32, 0.3]] },
+  { id: "coach", name: "Coach Gun", both: true, model: "coach", blurb: "Two barrels, and you can empty both at once. It ends arguments in a doorway, and then you're reloading while everyone else is still shooting.", action: "break", pellets: { count: 16, cone: 2.8 }, cycle: 0.22, mag: 2, reload: 2.4, ads: 0.2, zoom: [1.25, 1.25], move: 1.02, velocity: 400, drop: GRAVITY, power: 0.3, kick: 1.9, damage: { head: 36, torso: 17, limb: 11 }, hipSpread: 1.7, scope: "none", sound: { shot: "shot_break", pitch: 1, low: 1, works: "break" }, paint: 0x6f3d20, falloff: [[10, 1], [32, 0.3]] },
   { id: "bb", name: "BB gun", model: "bb", blurb: "You'll shoot someone's eye out. That's the plan.", action: "lever", bead: { eye: 150, bounces: 2 }, cycle: 0.3, mag: 650, reload: 6, ads: 0.12, zoom: [1.25, 1.25], move: 1.1, velocity: 294, drop: GRAVITY, zero: 8, power: 0, kick: 0.08, damage: { head: 50, torso: 15, limb: 10 }, hipSpread: 1, scope: "none", sound: { shot: "shot_bb", pitch: 1, low: 0 }, paint: 0xa3643a, suppressed: true, notice: 0.6 },
   { id: "paintball", name: "Paintball gun", model: "paintball", blurb: "Hold the trigger and keep up with them. Go for the face: they can't dodge what they can't see.", action: "semi", throws: { what: "paint", girth: 0.02, blind: 1 }, cycle: 0.13, mag: 40, reload: 2.2, ads: 0.13, zoom: [1.25, 1.25], move: 1.08, velocity: 168, drop: GRAVITY, zero: 15, power: 0, kick: 0.16, damage: { head: 20, torso: 20, limb: 20 }, hipSpread: 1.5, scope: "none", sound: { shot: "shot_paint", pitch: 1, low: 0 }, paint: 0x2b62c9, suppressed: true, notice: 0.4 },
   { id: "firework", name: "Firework", model: "firework", blurb: "Whoever it bursts near sparkles, even through walls. It won't kill them. That's your job.", action: "single", handgun: true, throws: { what: "firework", girth: 0.12, burst: 6.5, glow: 3, fuse: 1.4 }, cycle: 0.3, mag: 1, reload: 3.6, ads: 0.12, zoom: [1.25, 1.25], move: 1.08, velocity: 42, drop: 0, power: 0, kick: 0.7, damage: { head: 25, torso: 25, limb: 25 }, hipSpread: 1.2, scope: "none", sound: { shot: "shot_firework", pitch: 1, low: 0 }, paint: 0xa9713f },
@@ -213,7 +215,16 @@ export const shatters = (name: string) => KNIVES.some((k) => k.breaks && k.name 
 export const inHand = (k: Knife): Rifle => ({ ...PISTOL, handgun: false, id: k.id, name: k.name, model: k.id, blade: k, cycle: k.swing, mag: 1, ...(k.reload ? { reload: k.reload } : {}), move: k.move, kick: 0, hipSpread: 0 });
 /** What somebody has in their hands, as everyone else sees it: a rifle, a sidearm or a knife. */
 export interface Held { id: string; parts: Fitted; paint: number }
-const HANDS = new Map([...RIFLES, ...SIDEARMS, ...KNIVES.map(inHand)].map((r) => [r.id, r]));
+/** A gun with `both`, as it is when every barrel goes at once. It is another gun to everyone watching, so it has an id of its own. */
+const together = (r: Rifle): Rifle => ({ ...r, id: `${r.id}+`, both: undefined, pellets: { count: r.pellets!.count * r.mag, cone: r.pellets!.cone }, kick: r.kick * r.mag, sound: { ...r.sound, stack: r.mag } });
+const BLASTS = new Map([...RIFLES, ...SIDEARMS].filter((r) => r.both).map((r) => [r.id, together(r)]));
+/** What a gun does with every barrel at once, or nothing if it only has the one way to fire. */
+export const blastOf = (r: Rifle) => BLASTS.get(r.id);
+/** What one pull of the trigger lets off: the gun as it fires, and how many shells it uses. Both barrels need both shells, or it's one barrel as usual. */
+export function shotOf(r: Rifle, both: boolean, loaded: number): { gun: Rifle; spent: number } {
+  const all = both && loaded >= r.mag ? blastOf(r) : undefined; return all ? { gun: all, spent: r.mag } : { gun: r, spent: 1 };
+}
+const HANDS = new Map([...RIFLES, ...SIDEARMS, ...BLASTS.values(), ...KNIVES.map(inHand)].map((r) => [r.id, r]));
 /** How far away enemies hear this gun fire, in metres. Nobody hears a suppressed one. */
 export const earshot = (r: Pick<Rifle, "loud"> | undefined, quiet: boolean | undefined) => (quiet ? 0 : (r?.loud ?? 40));
 export const weaponOf = (id: string) => HANDS.get(id);

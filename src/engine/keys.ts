@@ -1,4 +1,4 @@
-export type Action = "forward" | "back" | "left" | "right" | "jump" | "sprint" | "slide" | "dive" | "reload" | "tool" | "smoke" | "nade" | "melee" | "primary" | "secondary" | "knife" | "scores" | "loadout" | "fire" | "ads" | "sight" | "record" | "keep" | Tweak;
+export type Action = "forward" | "back" | "left" | "right" | "jump" | "sprint" | "slide" | "dive" | "reload" | "tool" | "smoke" | "nade" | "melee" | "primary" | "secondary" | "knife" | "scores" | "loadout" | "fire" | "ads" | "sight" | "barrels" | "record" | "keep" | Tweak;
 /** What only a sandbox does: save the marker, go back to it, stand a bot in view, clear the bots, slow motion. */
 export const TWEAKS = ["spot", "return", "bot", "clear", "slow"] as const;
 export type Tweak = (typeof TWEAKS)[number];
@@ -9,7 +9,7 @@ export type Keys = Record<Action, string[]>;
 export const ACTIONS: { id: Action; label: string }[] = [
   { id: "forward", label: "Forward" }, { id: "back", label: "Back" }, { id: "left", label: "Left" }, { id: "right", label: "Right" },
   { id: "jump", label: "Jump, vault, hold to keep hopping" }, { id: "sprint", label: "Sprint, or hold breath when scoped" }, { id: "slide", label: "Slide from a sprint or in the air, otherwise crouch" }, { id: "dive", label: "Dive, or super jump near the top of a jump" },
-  { id: "fire", label: "Fire" }, { id: "ads", label: "Aim" }, { id: "sight", label: "Swap between your main and backup sight" }, { id: "reload", label: "Reload" }, { id: "melee", label: "Quick knife" }, { id: "tool", label: "Your character's power" },
+  { id: "fire", label: "Fire" }, { id: "ads", label: "Aim" }, { id: "sight", label: "Swap between your main and backup sight" }, { id: "barrels", label: "Fire one barrel or both at once, on a gun that has two" }, { id: "reload", label: "Reload" }, { id: "melee", label: "Quick knife" }, { id: "tool", label: "Your character's power" },
   { id: "nade", label: "Grenade. Hold to cook, let go to throw" }, { id: "smoke", label: "Smoke, held the same way" },
   { id: "primary", label: "Main gun" }, { id: "secondary", label: "Second gun" }, { id: "knife", label: "Knife" }, { id: "loadout", label: "Change loadout" }, { id: "scores", label: "Scores" }, { id: "record", label: "Start or stop recording" }, { id: "keep", label: "Keep the last 20 seconds" },
   { id: "spot", label: "Sandbox marker: save this spot" }, { id: "return", label: "Sandbox marker: go back to it" }, { id: "bot", label: "Sandbox bot where you're looking" }, { id: "clear", label: "Sandbox bots gone" }, { id: "slow", label: "Sandbox slow motion" },
@@ -18,7 +18,7 @@ export const ACTIONS: { id: Action; label: string }[] = [
 export const SLOTS_PER_ACTION = 2;
 export const DEFAULT_KEYS: Keys = {
   forward: ["KeyW", "ArrowUp"], back: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"],
-  jump: ["Space"], sprint: ["ShiftLeft", "ShiftRight"], slide: ["KeyC", "ControlLeft"], dive: ["KeyX", "KeyZ"], fire: ["Mouse0"], ads: ["Mouse2"], sight: ["KeyT"], reload: ["KeyR"], melee: ["KeyF", "KeyV"], tool: ["KeyQ", "Mouse1"],
+  jump: ["Space"], sprint: ["ShiftLeft", "ShiftRight"], slide: ["KeyC", "ControlLeft"], dive: ["KeyX", "KeyZ"], fire: ["Mouse0"], ads: ["Mouse2"], sight: ["KeyT"], barrels: ["KeyU"], reload: ["KeyR"], melee: ["KeyF", "KeyV"], tool: ["KeyQ", "Mouse1"],
   nade: ["KeyG"], smoke: ["KeyE"], primary: ["Digit1"], secondary: ["Digit2"], knife: ["Digit3"], loadout: ["KeyB"], scores: ["Tab"], record: ["KeyK"], keep: ["KeyL"],
   spot: ["KeyY"], return: ["KeyH"], bot: ["KeyN"], clear: ["KeyJ"], slow: ["KeyM"],
 };

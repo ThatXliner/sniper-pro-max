@@ -7,7 +7,7 @@ import { noTags, type Actor, type ShotTags } from "../src/game/actor";
 import { Bot, animate } from "../src/game/bots";
 import { Bullets, fan } from "../src/game/bullets";
 import { scriptFor } from "../src/game/acts";
-import { PISTOL, RIFLES, SIDEARMS, harm, weaponOf, zeroLift, type Rifle } from "../src/game/config";
+import { PISTOL, RIFLES, SIDEARMS, blastOf, harm, shotOf, weaponOf, zeroLift, type Rifle } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { pattern } from "../src/game/recoil";
 import { BREAK, READY, SEAT, canShoot } from "../src/game/reload";
@@ -104,4 +104,20 @@ test("the coach gun is opened, emptied, fed a shell a barrel and shut in that or
   for (const t of [0, BREAK.open, SEAT, BREAK.shut]) expect(canShoot(t, false)).toBe(false);
   const s = scriptFor(coach, "reload", coach.reload); expect(s.bolt!(0)[0]).toBe(0); for (const t of [...BREAK.out, ...BREAK.in]) expect(s.bolt!(t)[0]).toBe(1); expect(s.bolt!(1)[0]).toBe(0);
   expect(s.shows).toHaveLength(coach.mag); expect(scriptFor(coach, "bolt", 0.1).bolt).toBeUndefined();
+});
+
+test("fire both barrels at once and the coach gun hits about twice as hard up close, in one shot that kills, and spends both shells", () => {
+  const both = blastOf(coach)!, ids = new Set(RIFLES.concat(SIDEARMS).map((r) => r.id)); expect(both).toBeDefined(); expect(ids.has(both.id)).toBe(false); expect(weaponOf(both.id)).toBe(both); expect(both.name).toBe(coach.name);
+  for (const m of [2, 5, 8]) { const ratio = harm(both, "torso", m) / harm(coach, "torso", m); expect(ratio).toBeGreaterThan(1.9); expect(ratio).toBeLessThan(2.1); }
+  for (const m of [3, 5]) { const b = stand(m), { hits, score } = pull(both, chest(b), [b]); expect(hits.length).toBe(1); expect(hits[0]!.killed).toBe(true); expect(score.shots).toBe(1); expect(score.hits).toBe(1); }
+  expect(both.kick).toBeCloseTo(coach.kick * coach.mag); expect(both.sound.stack).toBe(coach.mag);
+  expect(harm(both, "torso", 5)).toBeGreaterThan(Math.max(...RIFLES.map((r) => harm(r, "torso", 5))));
+  expect(shotOf(coach, true, 2)).toEqual({ gun: both, spent: 2 }); expect(shotOf(coach, true, 2).spent).toBe(coach.mag);
+});
+test("one barrel is still what the coach gun fires unless both are asked for and loaded", () => {
+  expect(shotOf(coach, false, 2)).toEqual({ gun: coach, spent: 1 }); expect(shotOf(coach, true, 1)).toEqual({ gun: coach, spent: 1 });
+  for (const r of [shotgun, deagle, ...RIFLES]) { expect(blastOf(r)).toBeUndefined(); expect(shotOf(r, true, r.mag)).toEqual({ gun: r, spent: 1 }); }
+});
+test("the server allows a hit as big as both barrels of the coach gun", () => {
+  expect(MOST[coach.name]).toBe(coach.damage.head * coach.pellets!.count * coach.mag);
 });
