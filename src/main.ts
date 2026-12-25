@@ -22,14 +22,14 @@ game.onPhase = (p, r) => { if (p !== "playing") career.bank(game.score, r?.won);
 // most people leave by closing the tab
 addEventListener("pagehide", () => { career.bank(game.score); stats.end(true); account.flush(); });
 
-// every file three.js loads counts, and so do the bake fetches in world.ts; the total grows as the map reveals what it needs
-DefaultLoadingManager.onProgress = (_url, loaded, total) => boot.progress(loaded, total);
+// every file three.js loads counts, by its size, and so do the bake fetches in world.ts; the total grows as the map reveals what it needs
+const unwatch = boot.watch(DefaultLoadingManager);
 boot.expect(settings.map); boot.stage("Signing in", 0.06);
 try {
   // your own gun and keys if they come quickly, without holding the game up for a slow server
   await Promise.race([signedIn, new Promise((r) => setTimeout(r, 1500))]);
   boot.stage("Setting the light", 0.08);
-  await game.load(settings.map); DefaultLoadingManager.onProgress = undefined;
+  game.onStage = (t) => boot.stage(t); await game.load(settings.map, unwatch);
   game.audio.playMusic("music_menu");
   menu.show("menu");
   addEventListener("pointerdown", () => void game.audio.start(), { once: true });

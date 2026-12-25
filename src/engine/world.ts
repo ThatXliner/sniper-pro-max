@@ -165,7 +165,7 @@ function propMeshes(id: PropId) {
   return p;
 }
 
-export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline): Promise<World> {
+export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string) => void = () => {}): Promise<World> {
   const kit = buildKit(def), group = new THREE.Group();
   for (const [id, b] of kit.batches) {
     const g = new THREE.BufferGeometry();
@@ -176,6 +176,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline)
     m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
     group.add(m);
   }
+  /* the sky is the biggest file and needs nothing from the bake, so it downloads alongside it and not after */ const skyFile = new HDRLoader().loadAsync(file(`/tex/${def.sky.hdr}.hdr`)); skyFile.catch(() => {});
   const byProp = Map.groupBy(kit.props, (p) => p.id);
   const baked = Promise.all([counted(file(`/bake/${def.id}.json`), (r) => r.json()), counted(file(`/bake/${def.id}.bin`), (r) => r.blob().then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()))]);
   await Promise.all([...byProp].map(async ([id, list]) => {
@@ -201,7 +202,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline)
   const sun = new THREE.Vector3(...(meta.sun as [number, number, number]));
   shared.uSunDir.value.copy(sun);
 
-  const hdr = await new HDRLoader().loadAsync(file(`/tex/${def.sky.hdr}.hdr`));
+  const hdr = await skyFile; stage("Lighting the sky");
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   const pm = new THREE.PMREMGenerator(pipe.renderer);
   scene.environment = pm.fromEquirectangular(hdr).texture; pm.dispose();
@@ -212,7 +213,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline)
   const light = new THREE.DirectionalLight(new THREE.Color(...def.sky.sunColor), 1);
   light.position.copy(sun); group.add(light);
   scene.add(group);
-  await texturesReady();
+  stage("Waiting on textures"); await texturesReady(); stage("Building the map");
   pipe.setLook(def.look, def.sky.sunColor);
   const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
   pipe.shadows.renderStatic(scene, bounds);

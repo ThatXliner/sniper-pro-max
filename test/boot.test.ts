@@ -1,9 +1,21 @@
 import { expect, test } from "bun:test";
-import { advance } from "../src/ui/boot";
+import { advance, Tally } from "../src/ui/boot";
 
 test("the bar never steps back when the total grows", () => {
   let p = advance(0, 3, 4); expect(p).toBe(0.75);
   p = advance(p, 3, 9); expect(p).toBe(0.75);
   expect(advance(p, 9, 9)).toBe(1);
   expect(advance(0, 0, 0)).toBe(0);
+});
+
+test("a big file moves the bar further than a small one", () => {
+  const sizes: Record<string, number> = { "/tex/sky.hdr": 3_000_000, "/tex/a.webp": 1_000, "/tex/b.webp": 1_000 }, t = new Tally((u) => sizes[u] ?? 1);
+  for (const u of Object.keys(sizes)) t.start(u);
+  t.end("/tex/a.webp"); t.end("/tex/b.webp"); expect(advance(0, t.loaded, t.total)).toBeLessThan(0.01);
+  t.end("/tex/sky.hdr"); expect(advance(0, t.loaded, t.total)).toBe(1);
+});
+
+test("items of unknown size count one each", () => {
+  const t = new Tally(() => 1); t.start("x"); t.start("y"); t.end("x");
+  expect(advance(0, t.loaded, t.total)).toBe(0.5);
 });
