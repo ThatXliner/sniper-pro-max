@@ -4,7 +4,7 @@ import { gltf, surfaceMap } from "../engine/world";
 import { LAYER, lit, type LitKind } from "../engine/lighting";
 import { clone as cloneRig } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { KNIVES, partsOf, weaponOf, type Fitted, type Held, type NadeId } from "./config";
+import { KNIVES, partsOf, weaponOf, type Fitted, type Held, type NadeId, type Tool } from "./config";
 import type { HeldModel } from "./rig";
 
 type Mats = Record<string, THREE.MeshStandardMaterial>;
@@ -178,8 +178,30 @@ export async function loadHands() {
   return { right: { root: take("rigR") } as HandRig, left: { root: take("rigL") } as HandRig, sleeveR: sleeve, sleeveL: sleeve.clone(true) };
 }
 
-export async function loadSoldier() {
-  return load("soldier");
+/** What a body can have on: a character's own clothes and gear, or the vest and helmet of a bot. */
+export type Kit = Tool | "plain";
+type Cut = [THREE.Material, THREE.BufferGeometry];
+let wardrobe: { bones: string[]; inverses: THREE.Matrix4[]; /** by kit, with what everybody wears under "body" */ parts: Map<string, Cut[]>; suits: Map<string, Cut[]> } | undefined, bare: Promise<THREE.Group> | undefined;
+const worn = new WeakMap<THREE.Object3D, { skeleton: THREE.Skeleton; kit?: Kit; meshes: THREE.SkinnedMesh[] }>(), UNMOVED = new THREE.Matrix4();
+/** The bones of a body with nothing on them yet. `dressActor` gives it something to wear. */
+export function loadSoldier(): Promise<THREE.Group> {
+  return (bare ??= load("cast").then((scene) => {
+    const parts = new Map<string, Cut[]>(), all: THREE.SkinnedMesh[] = []; scene.traverse((o) => { if (o instanceof THREE.SkinnedMesh) all.push(o); });
+    // a kit of one material is a mesh by that name, and of several a group of them
+    for (const m of all) { const top = m.parent!.children.some((c) => (c as THREE.Bone).isBone) ? m : m.parent!; parts.set(top.name, [...(parts.get(top.name) ?? []), [m.material as THREE.Material, m.geometry]]); top.removeFromParent(); }
+    wardrobe = { bones: all[0]!.skeleton.bones.map((b) => b.name), inverses: all[0]!.skeleton.boneInverses, parts, suits: new Map() }; return scene;
+  }));
+}
+/** A kit over the body: one piece for each material. A kit nobody made is the plain one. */
+function suit(kit: Kit): Cut[] {
+  const w = wardrobe!, name = w.parts.has(kit) ? kit : "plain"; let s = w.suits.get(name); if (s) return s;
+  const by = new Map<string, [THREE.Material, THREE.BufferGeometry[]]>(); for (const [mat, g] of [...w.parts.get("body")!, ...w.parts.get(name)!]) { const had = by.get(mat.name); if (had) had[1].push(g); else by.set(mat.name, [mat, [g]]); }
+  w.suits.set(name, (s = [...by.values()].map(([mat, list]): Cut => [mat, list.length > 1 ? mergeGeometries(list) : list[0]!]))); return s;
+}
+/** Changes what a body has on. Every piece hangs on the same set of bones, so they're worked out once a frame and not once a piece. A body that didn't come from `loadSoldier` keeps what it came in. */
+export function wear(root: THREE.Object3D, kit: Kit) {
+  if (!wardrobe) return; let on = worn.get(root); if (!on) worn.set(root, (on = { skeleton: new THREE.Skeleton(wardrobe!.bones.map((n) => root.getObjectByName(n) as THREE.Bone), wardrobe!.inverses), meshes: [] })); if (on.kit === kit) return;
+  for (const m of on.meshes) m.removeFromParent(); on.kit = kit; on.meshes = suit(kit).map(([mat, g]) => { const m = new THREE.SkinnedMesh(g, mat); m.bind(on.skeleton, UNMOVED); root.add(m); return m; });
 }
 /** Everything visible under `root` as one mesh per material, with the lights and shadows of a thing in the world. */
 function flatten(root: THREE.Object3D): THREE.Group {
@@ -204,4 +226,5 @@ export async function heldModel(h: Held, kind: LitKind = "actor"): Promise<HeldM
   })()));
   const { root, ...rest } = await m; return { ...rest, root: root.clone(true) };
 }
-export const dressActor = (o: THREE.Object3D, uniform: number, visor: number, kind: LitKind = "actor", vest?: number) => dress(o, kind, uniform, visor, vest);
+/** Puts a kit on a body in these colours. In a match the colours are the side's, and the kit says who it is. */
+export const dressActor = (o: THREE.Object3D, uniform: number, visor: number, kind: LitKind = "actor", vest?: number, kit: Kit = "plain") => { wear(o, kit); return dress(o, kind, uniform, visor, vest); };

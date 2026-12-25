@@ -17,7 +17,7 @@ import { Fx } from "./fx";
 import { characterOf, DASH, RUSH } from "./characters";
 import { Gadgets } from "./gadgets";
 import { fly } from "./lob";
-import { dressActor, heldModel, loadSoldier } from "./models";
+import { dressActor, heldModel, loadSoldier, type Kit } from "./models";
 import { Mess } from "./mess";
 import { AFTER } from "./moments";
 import { Nav } from "./nav";
@@ -108,7 +108,7 @@ export class Game {
   private get dash() { return this.rushing ? DASH : 1; }
   private get rushing() { return !this.kept && this.gadgets?.kind === "rush" && this.gadgets.running > 0; }
   /** Puts the model of the current weapon in your hands, painted and with its parts on. Between matches that's whatever is saved. */
-  hold() { if (!this.kept && this.phase !== "playing" && this.phase !== "paused") this.outfit = outfit(this.settings); const o = this.outfit; this.vm.wear(characterOf(o.tool).cloth); this.reel.tape.wear(o.tool); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) { void this.vm.wield(this.knife); this.reel.tape.carry({ knife: this.knife.id }); } else { const c = o.guns[this.slot]; void this.vm.equip(c.gun, c.paint, c.parts); this.reel.tape.carry(c); } this.live?.hold(this.held); const shade = this.shade; if (shade) void heldModel(this.held).then((m) => shade.take(m)); }
+  hold() { if (!this.kept && this.phase !== "playing" && this.phase !== "paused") this.outfit = outfit(this.settings); const o = this.outfit; this.vm.wear(characterOf(o.tool).cloth); this.reel.tape.wear(o.tool); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) { void this.vm.wield(this.knife); this.reel.tape.carry({ knife: this.knife.id }); } else { const c = o.guns[this.slot]; void this.vm.equip(c.gun, c.paint, c.parts); this.reel.tape.carry(c); } this.live?.hold(this.held); this.live?.wear(o.tool); const shade = this.shade; if (shade) void heldModel(this.held).then((m) => shade.take(m)); }
   /** Brings up another slot, looking through whichever sight that gun was left on. */
   private bring(slot: 0 | 1 | 2) { this.slot = slot; this.ads = this.pendingBolt = this.recoil.string = 0; this.cant = this.sides[slot] && this.gun.side ? 1 : 0; this.hold(); if (this.kept) this.range!.clear(); }
   /** What's in your hands, as the others see it. */
@@ -122,7 +122,7 @@ export class Game {
   /** Puts a character in front of the lens with your gun: in the map's own light on the front page, under the lamp on their own. */
   private stand(tool: Settings["tool"], lit: "actor" | "studio") {
     if (!this.soldier) return; const home = lit === "actor"; if (this.cast && (this.cast.tool !== tool || this.cast.lit !== lit)) this.dismiss();
-    if (!this.cast) { const who = characterOf(tool), rig = new Rig(this.soldier); dressActor(rig.root, who.cloth, who.visor, lit, who.vest); this.scene.add(rig.root, rig.gun); this.cast = { rig, tool, lit, armed: "", since: -9, came: this.menuT }; if (!home) this.shades.group.visible = true; }
+    if (!this.cast) { const who = characterOf(tool), rig = new Rig(this.soldier); dressActor(rig.root, who.cloth, who.visor, lit, who.vest, tool); this.scene.add(rig.root, rig.gun); this.cast = { rig, tool, lit, armed: "", since: -9, came: this.menuT }; if (!home) this.shades.group.visible = true; }
     const c = this.cast, held = this.primed, key = JSON.stringify(held); if (c.armed !== key) { c.since = c.armed ? this.menuT : -9; c.armed = key; void heldModel(held, lit).then((m) => { if (c.armed === key) c.rig.take(m); }); }
     const { cam, menuT: t } = this, f = this.aimDir(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), side = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), pos = cam.position.clone();
     // on the front page the frame cuts them off at the thigh, so nobody sees there's no floor
@@ -154,12 +154,14 @@ export class Game {
     this.nav = new Nav(w.collision, w.def);
     this.shade ??= new Shade(s, characterOf("blink").visor); this.shades = new Shades(s, characterOf("blink").visor, w.collision); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool, this.shade); this.scene.add(this.gadgets.group, this.shades.group);
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
-    for (let i = 0; i < 16; i++) { const team = i < 9 ? 1 : 0, r = new Rig(s); dressActor(r.root, team ? w.def.uniform.enemy : w.def.uniform.friend, team ? 0xff1f52 : 0x2fd0ff); r.setVisible(false); this.scene.add(r.root, r.gun); this.rigs.push(r); }
+    for (let i = 0; i < 16; i++) { const r = new Rig(s); this.rigs.push(r); this.suit(r, "plain"); r.setVisible(false); this.scene.add(r.root, r.gun); }
     this.self = new Self(this.player, (h) => this.onHurt(h));
     await this.vm.equip(this.base, this.paint(), this.loadout.parts); await texturesReady(); void this.stock();
   }
   /** Gets every gun ready to be carried by somebody else, so none of them stalls the match when it first turns up. */
   private async stock() { const all = await Promise.all(GUNS.map((r) => heldModel({ id: r.id, parts: {}, paint: r.paint }))), g = new THREE.Group(); g.add(...all.map((m) => m.root)); const shade = this.shade!, held = await heldModel(this.held); shade.take(held); for (const o of [g, shade.group, this.vm.root]) await this.pipe.renderer.compileAsync(o, this.cam, this.scene); }
+  /** Dresses one of the bodies on the field: in its side's colours, and in the shape of whoever it is. */
+  private suit(r: Rig, kit: Kit) { const foe = this.rigs.indexOf(r) < 9, u = this.world!.def.uniform; dressActor(r.root, foe ? u.enemy : u.friend, foe ? 0xff1f52 : 0x2fd0ff, "actor", undefined, kit); this.reel.tape.suit(r, kit); }
   /** Puts what a body carries into its hands, once the model is here. */
   private async arm(b: Bot) { const h = b.held, m = await heldModel(h); if (b.held === h && this.squad.bots.includes(b)) { b.rig.take(m); this.reel.tape.arm(b.rig, h); } }
   /** Anyone else's shot, as you see and hear it. */
@@ -216,7 +218,7 @@ export class Game {
   private stage(hooks: SquadHooks, rig: Stage["rig"], free: Stage["free"]): Stage {
     const v = (a: [number, number, number]) => new THREE.Vector3(...a);
     return {
-      world: this.world!.collision, hooks, rig, free,
+      world: this.world!.collision, hooks, rig, free, dress: (b, tool) => this.suit(b.rig, tool ?? "plain"),
       round: (b, m) => {
         const o = v(m.o), dir = v(m.d), rod = m.w === RAMROD.id, r = (rod ? GUNS.find((q) => q.flint) : weaponOf(m.w)) ?? PISTOL;
         if (!b.real) { this.bullets.fire({ origin: o, muzzle: o, dir, speed: m.speed, drop: m.drop ?? 0, power: b.gun.power, from: b, gun: b.gun, slack: 0, tags: noTags(), ...tracer(b), only: (a) => a === this.self }); this.report(b, dir, r, !!m.quiet); return; }

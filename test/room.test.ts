@@ -114,6 +114,13 @@ test("someone taken off the field for a hiccup can always get back on", () => {
   // what they sent before they heard arrives first
   room.hear(a.g, { t: "me", p: [0, -50, 0], v: [0, 0, 0], yaw: 0, pitch: 0, tall: 1.78, aim: 0, air: false, notice: 0 }); run(room, 0.1); far(room, a.g); expect(a.g.alive).toBe(true);
 });
+test("everyone is told who you play as, and a bot is nobody", () => {
+  const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), mine = () => b.last("wear"), seats = () => enter(room, "c").last("welcome")!.seats;
+  expect(seats().some((s) => s.tool)).toBe(false); room.hear(a.g, readUp('{"t":"wear","tool":"grapple"}')!); expect(mine()).toEqual({ t: "wear", id: a.g.id, tool: "grapple" }); expect(a.last("wear")).toBeUndefined();
+  const n = b.got.length; room.hear(a.g, { t: "wear", tool: "grapple" }); expect(b.got.length).toBe(n); room.hear(a.g, { t: "wear", tool: "none" }); expect(mine()!.tool).toBe("none");
+  expect(seats().filter((s) => s.tool).map((s) => [s.id, s.tool, s.real])).toEqual([[a.g.id, "none", true]]);
+  for (const bad of ['{"t":"wear"}', '{"t":"wear","tool":"toString"}', '{"t":"wear","tool":"plain"}', '{"t":"wear","tool":["blink"]}', '{"t":"wear","tool":5}']) expect(readUp(bad)).toBeNull();
+});
 test("junk from the wire is dropped", () => {
   for (const bad of ["", "null", "[]", "{", '{"t":"constructor"}', '{"t":"me"}', '{"t":"spawn","p":[1,2]}', '{"t":"spawn","p":[1,2,1e999]}', '{"t":"spawn","p":[1,2,"3"]}', '{"t":"burst","n":1,"kind":"toString","p":[0,0,0],"cooked":0}', '{"t":"hold"}', '{"t":"hold","held":null}', '{"t":"hold","held":{"id":"toString"}}', '{"t":"hold","held":{"id":["awp"]}}']) expect(readUp(bad)).toBeNull();
   expect(readUp('{"t":"spawn","p":[1,2,3]}')).toEqual({ t: "spawn", p: [1, 2, 3] }); expect(cleanName("  <b>Zoë</b>  ")).toBe("bZoëb");

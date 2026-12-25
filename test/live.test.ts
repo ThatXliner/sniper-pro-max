@@ -13,14 +13,19 @@ const awp: Held = { id: "awp", parts: {}, paint: 0 }, ak: Held = { id: "ak47", p
 const seat = (id: number, team: 0 | 1, held: Held): Seat => ({ id, name: `p${id}`, team, real: true, kills: 0, deaths: 0, held });
 /** A seat in a game whose server is this test. */
 function sit() {
-  const me = { id: 1, human: true, alive: true, pos: new THREE.Vector3(), kills: 0, deaths: 0 } as unknown as Person, armed: string[] = [], cues: unknown[] = [], kills: string[] = [], trips: (string | null)[] = [];
-  const stage = { rig: () => new Rig(soldier), free() {}, smoke() {}, trip: (_b: unknown, t: unknown, now?: string) => { if (now || !t) trips.push(now ?? null); }, kill: (_k: unknown, _v: unknown, gun: string) => kills.push(gun), hooks: { arm: (b: { held: Held }) => armed.push(b.held.id), cue: (b: { id: number }, kind: string, at: THREE.Vector3) => cues.push([b.id, kind, at.toArray()]) } } as unknown as Stage;
+  const me = { id: 1, human: true, alive: true, pos: new THREE.Vector3(), kills: 0, deaths: 0 } as unknown as Person, armed: string[] = [], cues: unknown[] = [], dressed: [number, string?][] = [], kills: string[] = [], trips: (string | null)[] = [];
+  const stage = { rig: () => new Rig(soldier), free() {}, dress: (b: { id: number }, tool?: string) => dressed.push([b.id, tool]), smoke() {}, trip: (_b: unknown, t: unknown, now?: string) => { if (now || !t) trips.push(now ?? null); }, kill: (_k: unknown, _v: unknown, gun: string) => kills.push(gun), hooks: { arm: (b: { held: Held }) => armed.push(b.held.id), cue: (b: { id: number }, kind: string, at: THREE.Vector3) => cues.push([b.id, kind, at.toArray()]) } } as unknown as Stage;
   const live = new (Live as unknown as new (...a: unknown[]) => Live)({ readyState: 3 }, 1, 0, [seat(1, 0, awp), seat(2, 1, awp), seat(3, 0, awp)], [], [], "t"); live.enter(stage, me);
-  return { live, armed, cues, kills, trips, hear: (m: Down) => (live as unknown as { hear(m: Down): void }).hear(m), who: (id: number) => live.bots.find((b) => b.id === id)! };
+  return { live, armed, cues, kills, trips, dressed, hear: (m: Down) => (live as unknown as { hear(m: Down): void }).hear(m), who: (id: number) => live.bots.find((b) => b.id === id)! };
 }
 test("you see what others switch to, and nothing is redrawn when it hasn't changed", () => {
   const s = sit(); expect(s.armed).toEqual(["awp", "awp"]); s.hear({ t: "hold", id: 2, held: ak }); expect(s.who(2).held).toEqual(ak); expect(s.who(2).gun.suppressed).toBe(true);
   s.hear({ t: "hold", id: 2, held: { ...ak } }); s.hear({ t: "seats", seats: [seat(1, 0, awp), seat(2, 1, ak), seat(3, 0, awp)] }); expect(s.armed).toEqual(["awp", "awp", "ak47"]);
+});
+test("you see who others play as, when they come back as someone else, and their body goes back plain when they leave", () => {
+  const s = sit(); expect(s.dressed).toEqual([]); s.hear({ t: "seats", seats: [seat(1, 0, awp), { ...seat(2, 1, awp), tool: "grapple" }, seat(3, 0, awp)] }); expect(s.dressed).toEqual([[2, "grapple"]]);
+  s.hear({ t: "wear", id: 2, tool: "grapple" }); s.hear({ t: "wear", id: 3, tool: "blink" }); s.hear({ t: "wear", id: 2, tool: "pulse" }); expect(s.dressed.slice(1)).toEqual([[3, "blink"], [2, "pulse"]]);
+  s.hear({ t: "seats", seats: [seat(1, 0, awp), { ...seat(3, 0, awp), tool: "blink" }] }); expect(s.dressed.slice(3)).toEqual([[2, undefined]]);
 });
 test("you hear a bot pull a pin, unless it's already dead", () => { const s = sit(), pin = () => s.hear({ t: "cue", id: 2, kind: "pin", p: [1, 0, 1] }); pin(); expect(s.cues).toEqual([]); s.who(2).alive = true; pin(); expect(s.cues).toEqual([[2, "pin", [1, 0, 1]]]); });
 for (const [k, by] of [[1, "you"], [3, "someone else"]] as const) test(`a kill by ${by} drops the body`, () => {

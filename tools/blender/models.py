@@ -759,7 +759,29 @@ def hands():
     # normals and bone weights don't need whole floats. Positions do, or the leather's grain would change size
     path = os.path.join(OUT, "hands.glb"); subprocess.run([os.path.join(os.path.dirname(__file__), "../../node_modules/.bin/gltf-transform"), "quantize", path, path, "--pattern", "{NORMAL,WEIGHTS_0}"], check=True)
 
+def hose(pts, r, mat, seg=6, wide=None, closed=False, about=(0, 0), name="p"):
+    """A pipe through points in space. With `wide` it's a strap that broad instead, lying flat against whatever stands upright at `about`."""
+    P = [Vector(p) for p in pts]; n = len(P); bm = bmesh.new(); rings = []
+    for i, p in enumerate(P):
+        t = ((P[(i + 1) % n] - P[i - 1]) if closed else (P[min(n - 1, i + 1)] - P[max(0, i - 1)])).normalized(); out = Vector((p.x - about[0], p.y - about[1], 0)); out -= t * out.dot(t)
+        if out.length < 1e-4: out = t.orthogonal()
+        out.normalize(); side = t.cross(out); rings.append([bm.verts.new(p + out * math.cos(k / seg * math.tau) * r + side * math.sin(k / seg * math.tau) * (wide / 2 if wide else r)) for k in range(seg)])
+    for a, b in zip(rings, rings[1:] + rings[:1] if closed else rings[1:]):
+        for k in range(seg): bm.faces.new((a[k], a[(k + 1) % seg], b[(k + 1) % seg], b[k]))
+    if not closed: bm.faces.new(rings[0]); bm.faces.new(rings[-1])
+    return mk(name, bm, mat)
+
+def sheet(rows, mat, t=.012, name="p"):
+    """Cloth: rows of points, with some thickness so it has two sides."""
+    bm = bmesh.new(); vs = [[bm.verts.new(p) for p in row] for row in rows]
+    for a, b in zip(vs, vs[1:]):
+        for i in range(len(a) - 1): bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    o = mk(name, bm, mat); s = o.modifiers.new("s", "SOLIDIFY"); s.thickness = t; s.offset = 0; return o
+
+def turned(o, c, deg, axis="X"): o.data.transform(Matrix.Translation(c) @ Matrix.Rotation(math.radians(deg), 4, axis)); return o
+
 def soldier():
+    """One skeleton, one body and a set of clothes and gear for each character. `plain` is what a bot wears."""
     reset()
     J = dict(hips=((0, 0, .96), (0, 0, 1.08)), spine=((0, 0, 1.08), (0, -.005, 1.27)), chest=((0, -.005, 1.27), (0, -.01, 1.5)), head=((0, -.005, 1.52), (0, .01, 1.8)))
     for s, sx in (("L", -1), ("R", 1)):
@@ -772,37 +794,145 @@ def soldier():
         for i in range(5): B.append(((sx * (.1 + .03 * math.cos(i * 2.2)), .03 * math.sin(i * 2.2), .86 - i * .06), (sx * (.112 + .02 * math.cos(i * 2.2 + 1)), .02 * math.sin(i * 2.2 + 1), .81 - i * .06), .078 - i * .004, .074 - i * .004))
         for i in range(4): B.append(((sx * (.118 + .012 * math.cos(i * 2.7)), .012 * math.sin(i * 2.7), .27 - i * .035), (sx * (.12 + .012 * math.cos(i * 2.7 + 2)), -.02, .25 - i * .035), .062, .06))
     body = blob(B, "cloth", .013, 4, 5200, "body"); squash(body, (0, 0, 1.2), (1, .86, 1))
-    gear = []
-    def g(o, bone): apply(o); vg = o.vertex_groups.new(name=bone); vg.add(range(len(o.data.vertices)), 1, "REPLACE"); gear.append(o); return o
-    # vest
+    kits = {}; kit = ["plain"]; sides = ((-1, "L"), (1, "R"))
+    def g(o, bone):
+        """Hangs a part on a bone, or on whatever `bone` says each of its points follows."""
+        apply(o); w = bone if callable(bone) else lambda p: {bone: 1}
+        for v in o.data.vertices:
+            for b, k in w(v.co).items():
+                if k > 0: (o.vertex_groups.get(b) or o.vertex_groups.new(name=b)).add([v.index], k, "REPLACE")
+        kits.setdefault(kit[0], []).append(o); return o
+    ramp = lambda z, lo, hi: min(1, max(0, (z - lo) / (hi - lo)))
+    # what crosses the waist bends with the back
+    trunk = lambda p: {"chest": ramp(p.z, 1.2, 1.34), "spine": ramp(p.z, 1.06, 1.2) - ramp(p.z, 1.2, 1.34), "hips": 1 - ramp(p.z, 1.06, 1.2)}
+    def torso(a, z, out=0):
+        """A point on the skin of the trunk: `a` degrees round from the front toward the right, `out` metres off it."""
+        W = ((.96, .185), (1.02, .188), (1.1, .14), (1.24, .182), (1.37, .222), (1.47, .2)); w = next((w0 + (w1 - w0) * (z - z0) / (z1 - z0) for (z0, w0), (z1, w1) in zip(W, W[1:]) if z <= z1), W[-1][1])
+        s, c = math.sin(math.radians(a)), math.cos(math.radians(a)); r = (abs(s / w) ** 2.6 + abs(c / .116) ** 2.6) ** (-1 / 2.6) + out; return (s * r, c * r - .003, z)
+    def visor(rows, arc=78, N=14):
+        bm = bmesh.new(); vs = [[bm.verts.new((math.sin(a) * r * .98, math.cos(a) * r * 1.02 + .012, z)) for a in [math.radians(-arc + 2 * arc * i / N) for i in range(N + 1)]] for z, r in rows]
+        for a, b in zip(vs, vs[1:]):
+            for i in range(N): bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+        return g(mk("visor", bm, "visor"), "head")
+    def shell(parts, mat, cut, tris, voxel=.011):
+        """Something worn on the head, with the face cut out of it."""
+        h = blob(parts, mat, voxel, 2, tris, "helm"); c = box(*cut, mat, 0); m = h.modifiers.new("c", "BOOLEAN"); m.object = c; m.operation = "DIFFERENCE"; m.solver = "EXACT"; apply(h); bpy.data.objects.remove(c)
+        for p in h.data.polygons: p.use_smooth = True
+        return g(h, "head")
+    slim = lambda: visor(((1.636, .089), (1.641, .097), (1.673, .099), (1.678, .091)))
+    belt = lambda mat="black", w=.045: g(hose([torso(a, 1.03, .007) for a in range(0, 360, 20)], .006, mat, 6, wide=w, closed=True), "hips")
+
+    # ---- what everybody has: a balaclava, gloves and boots
+    kit[0] = "body"
+    g(blob([((0, .01, 1.6), (0, .0, 1.7), .088, .1), ((0, .03, 1.585), (0, .035, 1.6), .07, .07)], "cloth", .012, 3, 700, "face"), "head")
+    for sx, s in sides:
+        g(blob([((sx * .555, .022, 1.04), (sx * .6, .035, .985), .04, .036), ((sx * .56, .05, 1.03), (sx * .585, .07, .99), .018, .015)], "glove", .009, 2, 500), f"hand{s}")
+        g(blob([((sx * .12, -.035, .19), (sx * .12, -.03, .09), .062, .066)], "boot", .011, 2, 420), f"shin{s}")
+        g(blob([((sx * .12, -.04, .052), (sx * .128, .14, .045), .052, .044)], "boot", .011, 2, 420), f"foot{s}"); g(box((sx * .124, .05, .012), (.09, .27, .024), "rubber", .006), f"foot{s}")
+
+    # ---- plain: vest, pack, helmet and a glowing visor
+    kit[0] = "plain"
     v = blob([((-.1, 0, 1.42), (.1, 0, 1.42), .135, .135), ((-.095, 0, 1.17), (.095, 0, 1.17), .135, .135), ((-.1, 0, 1.3), (.1, 0, 1.3), .138, .138)], "vest", .014, 3, 1500, "vest"); squash(v, (0, 0, 1.3), (1.03, .98, 1)); g(v, "chest")
     for x in (-.085, 0, .085): g(box((x, .152, 1.2), (.074, .05, .13), "vest", .01), "chest"); g(box((x, .176, 1.255), (.076, .01, .035), "black", .004), "chest")
     g(box((.1, .14, 1.4), (.055, .035, .09), "black", .008), "chest"); g(rod((.12, .14, 1.44), (.125, .13, 1.57), .004, .003, "black", 8), "chest")
     g(box((0, -.185, 1.33), (.26, .12, .33), "vest", .035), "chest"); g(box((0, -.25, 1.27), (.2, .05, .16), "vest", .02), "chest")
     g(box((0, 0, 1.02), (.33, .255, .05), "black", .01), "hips")
     for sx in (-1, 1): g(box((sx * .17, .01, .98), (.05, .11, .12), "vest", .014), "hips")
-    # head: balaclava, helmet, glowing visor
-    g(blob([((0, .01, 1.6), (0, .0, 1.7), .088, .1), ((0, .03, 1.585), (0, .035, 1.6), .07, .07)], "cloth", .012, 3, 700, "face"), "head")
-    h = blob([((0, -.012, 1.72), (0, -.01, 1.735), .124, .122), ((0, -.04, 1.67), (0, -.02, 1.7), .115, .118)], "helmet", .011, 2, 1500, "helm")
-    c = box((0, .16, 1.585), (.4, .25, .2), "helmet", 0); m = h.modifiers.new("c", "BOOLEAN"); m.object = c; m.operation = "DIFFERENCE"; m.solver = "EXACT"; apply(h); bpy.data.objects.remove(c)
-    for p in h.data.polygons: p.use_smooth = True
-    g(h, "head")
-    bm = bmesh.new(); N = 14; rows = []
-    for z, r in ((1.625, .103), (1.632, .117), (1.678, .119), (1.686, .108)):
-        rows.append([bm.verts.new((math.sin(a) * r * .98, math.cos(a) * r * 1.02 + .012, z)) for a in [math.radians(-78 + 156 * i / N) for i in range(N + 1)]])
-    for a, b in zip(rows, rows[1:]):
-        for i in range(N): bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
-    g(mk("visor", bm, "visor"), "head")
+    shell([((0, -.012, 1.72), (0, -.01, 1.735), .124, .122), ((0, -.04, 1.67), (0, -.02, 1.7), .115, .118)], "helmet", ((0, .16, 1.585), (.4, .25, .2)), 1500)
+    visor(((1.625, .103), (1.632, .117), (1.678, .119), (1.686, .108)))
     g(box((0, .122, 1.742), (.05, .025, .035), "black", .005), "head")
-    for sx in (-1, 1):
-        s = "R" if sx > 0 else "L"
+    for sx, s in sides:
         g(blob([((sx * .118, -.0, 1.655), (sx * .128, -.0, 1.655), .042, .036)], "black", .008, 2, 300), "head")
-        g(blob([((sx * .555, .022, 1.04), (sx * .6, .035, .985), .04, .036), ((sx * .56, .05, 1.03), (sx * .585, .07, .99), .018, .015)], "glove", .009, 2, 500), f"hand{s}")
         g(blob([((sx * .115, .062, .53), (sx * .115, .062, .49), .056, .052)], "black", .01, 2, 320), f"shin{s}")
-        g(blob([((sx * .3, -.045, 1.31), (sx * .37, -.05, 1.235), .045, .042)], "black", .01, 2, 260), f"upperArm{s}") if False else None
         g(blob([((sx * .2, -.01, 1.45), (sx * .25, -.015, 1.4), .078, .068)], "vest", .012, 3, 360), f"upperArm{s}")
-        g(blob([((sx * .12, -.035, .19), (sx * .12, -.03, .09), .062, .066)], "boot", .011, 2, 420), f"shin{s}")
-        g(blob([((sx * .12, -.04, .052), (sx * .128, .14, .045), .052, .044)], "boot", .011, 2, 420), f"foot{s}"); g(box((sx * .124, .05, .012), (.09, .27, .024), "rubber", .006), f"foot{s}")
+
+    # ---- Nobody: nothing but a belt
+    kit[0] = "none"
+    slim(); belt()
+
+    # ---- Reel: a cable rig. A drum and a launcher on each hip, the gas that drives them across the back, and the straps that take the pull
+    kit[0] = "grapple"
+    slim(); belt("vest", .06)
+    g(hose([(math.sin(a) * .101, math.cos(a) * .101 - .002, 1.712 - .012 * math.cos(a)) for a in [i / 14 * math.tau for i in range(14)]], .005, "vest", 6, wide=.034, closed=True), "head")
+    for sx, s in sides:
+        g(sheet([[(sx * .008, -.1, 1.722), (sx * .03, -.1, 1.7)], [(sx * .03, -.17, 1.7), (sx * .06, -.165, 1.672)], [(sx * .05, -.25, 1.63), (sx * .09, -.24, 1.6)]], "vest", .008), "head")
+        t = [i / 8 for i in range(9)]; top = [(sx * .13, -.05, 1.5), (sx * .135, 0, 1.52), (sx * .13, .05, 1.5)]
+        g(hose(top + [torso(sx * (38 - 100 * k), 1.45 - .4 * k, .008) for k in t], .005, "vest", 6, wide=.034), trunk)
+        g(hose([torso(sx * 148, 1.45 - .4 * k, .008) for k in t[::2]], .005, "vest", 6, wide=.034), trunk)
+        for z, r in ((.84, .103), (.7, .092)):
+            cx = sx * (.1 + (.93 - z) * .0375); g(hose([(cx + math.cos(a) * r, math.sin(a) * r + .006, z) for a in [i / 12 * math.tau for i in range(12)]], .005, "vest", 6, wide=.03, closed=True, about=(cx, .006)), f"thigh{s}")
+        g(hose([(sx * .197, .005, 1.0), (sx * .205, .006, .92), (sx * .211, .006, .84), (sx * .2, .006, .7)], .005, "vest", 6, wide=.03), lambda p, s=s: {"hips": 1} if p.z > .95 else {f"thigh{s}": 1})
+        g(rod((sx * .186, -.03, .99), (sx * .262, -.03, .99), .096, .096, "steel", 14), "hips"); g(rod((sx * .262, -.03, .99), (sx * .278, -.03, .99), .06, .05, "black", 12), "hips"); g(rod((sx * .278, -.03, 1.03), (sx * .3, -.03, 1.035), .009, .009, "black", 6), "hips")
+        g(rod((sx * .228, .03, 1.04), (sx * .236, .2, 1.06), .027, .023, "black", 10), "hips"); g(rod((sx * .236, .2, 1.06), (sx * .237, .228, 1.063), .032, .032, "steel", 10), "hips"); g(rod((sx * .237, .228, 1.063), (sx * .24, .29, 1.07), .016, .002, "steel", 8), "hips")
+        g(hose([(sx * .2, -.2, 1.1), (sx * .25, -.17, 1.09), (sx * .27, -.1, 1.07), (sx * .255, -.05, 1.06)], .012, "black", 6), "hips")
+        g(egg((sx * .235, -.2, 1.15), (.05, .062, .062), "steel", 12), "hips")
+    g(rod((-.235, -.2, 1.15), (.235, -.2, 1.15), .062, .062, "steel", 12), "hips"); g(rod((.28, -.2, 1.15), (.31, -.2, 1.15), .018, .018, "black", 8), "hips"); g(box((0, -.14, 1.13), (.2, .05, .1), "black", .006), "hips")
+    for x in (-.12, .12): g(rod((x - .014, -.2, 1.15), (x + .014, -.2, 1.15), .067, .067, "black", 12), "hips")
+    g(box((0, .128, 1.262), (.05, .018, .05), "steel", .004), "spine")
+
+    # ---- Skip: a hood, a long coat and a belt of lights
+    kit[0] = "blink"
+    visor(((1.632, .092), (1.638, .1), (1.676, .102), (1.682, .094)))
+    shell([((0, -.012, 1.69), (0, -.012, 1.705), .122, .12), ((0, -.03, 1.6), (0, -.02, 1.66), .112, .116), ((0, -.04, 1.74), (0, -.15, 1.815), .095, .028)], "vest", ((0, .17, 1.64), (.172, .25, .17)), 1100)
+    g(sheet([[((.118 + .03 * j) * math.sin(math.radians(a)), (.1 + .03 * j) * math.cos(math.radians(a)) - .012, 1.58 - .05 * j) for a in range(-160, 161, 32)] for j in range(3)], "vest", .014), lambda p: {"chest": 1})
+    for sx, s in sides:
+        rows = [[((.2 + .017 * j) * math.sin(a) * sx, (.137 + .016 * j) * math.cos(a) - .004 - .006 * j, 1.07 - .123 * j) for a in [math.radians(12 + 165 * i / 9) for i in range(10)]] for j in range(5)]
+        g(sheet(rows, "vest", .014), lambda p, s=s: {f"thigh{s}": .8 * ramp(p.z, .98, .58), "hips": 1 - .8 * ramp(p.z, .98, .58)})
+        g(sheet([[torso(sx * a, z, .024) for a in (5, 30, 60, 90, 120, 150, 180)] for z in (1.07, 1.2, 1.33, 1.46)], "vest", .012), trunk)
+    belt("black", .05)
+    for a in (-150, -100, -52, 52, 100, 150): g(egg(torso(a, 1.035, .03), (.034, .034, .034), "visor", 10), "hips"); g(rod(torso(a, 1.035, .0), torso(a, 1.035, .022), .026, .03, "black", 8), "hips")
+
+    # ---- Shift: the heavy one. A tank of cold on the back, plate on the shoulders and fists to match
+    kit[0] = "wall"
+    shell([((0, -.012, 1.72), (0, -.01, 1.735), .13, .128), ((0, -.03, 1.63), (0, -.015, 1.7), .124, .127)], "helmet", ((0, .16, 1.655), (.19, .25, .046)), 1400)
+    visor(((1.634, .104), (1.639, .112), (1.671, .112), (1.676, .104)), 62)
+    g(box((0, .112, 1.595), (.09, .05, .05), "black", .012), "head"); g(hose([(math.sin(a) * .135, math.cos(a) * .125 - .01, 1.535) for a in [i / 12 * math.tau for i in range(12)]], .03, "vest", 6, closed=True), "chest")
+    v = blob([((-.11, 0, 1.42), (.11, 0, 1.42), .148, .148), ((-.1, 0, 1.17), (.1, 0, 1.17), .145, .145), ((-.11, 0, 1.3), (.11, 0, 1.3), .152, .152)], "vest", .016, 3, 1100, "vest"); squash(v, (0, 0, 1.3), (1.03, .98, 1)); g(v, "chest")
+    g(box((0, .165, 1.36), (.24, .04, .16), "helmet", .014), "chest"); g(box((0, 0, 1.02), (.36, .27, .07), "black", .012), "hips")
+    g(rod((0, -.245, 1.14), (0, -.245, 1.5), .1, .1, "steel", 14), "chest"); g(egg((0, -.245, 1.5), (.1, .1, .07), "steel", 14), "chest"); g(egg((0, -.245, 1.14), (.1, .1, .05), "steel", 14), "chest")
+    for z in (1.22, 1.42): g(rod((0, -.245, z - .015), (0, -.245, z + .015), .105, .105, "black", 14), "chest")
+    g(rod((0, -.245, 1.56), (0, -.245, 1.6), .02, .02, "black", 8), "chest"); g(hose([(0, -.245, 1.59), (.08, -.2, 1.6), (.17, -.08, 1.555), (.2, .06, 1.5), (.17, .14, 1.42)], .016, "black", 6), "chest")
+    for sx, s in sides:
+        g(egg((sx * .245, -.012, 1.475), (.108, .112, .082), "helmet", 12), "chest"); g(egg((sx * .285, -.012, 1.42), (.075, .1, .07), "helmet", 10), f"upperArm{s}")
+        g(rod((sx * .395, -.016, 1.208), (sx * .53, .016, 1.066), .074, .066, "helmet", 10), f"foreArm{s}"); g(rod((sx * .43, -.008, 1.17), (sx * .455, -.002, 1.144), .079, .079, "black", 10), f"foreArm{s}"); g(box((sx * .59, .04, 1.0), (.075, .09, .075), "helmet", .014), f"hand{s}")
+        g(blob([((sx * .115, .066, .54), (sx * .115, .066, .48), .064, .058)], "black", .011, 2, 300), f"shin{s}"); g(box((sx * .117, .06, .33), (.1, .035, .3), "helmet", .014), f"shin{s}")
+        g(box((sx * .196, .005, .79), (.03, .13, .22), "helmet", .012), f"thigh{s}")
+
+    # ---- Sonar: ears, a dish and the set that listens
+    kit[0] = "pulse"
+    slim(); belt()
+    for sx, s in sides:
+        g(rod((sx * .092, -.002, 1.655), (sx * .142, -.002, 1.655), .052, .046, "black", 12), "head"); g(rod((sx * .142, -.002, 1.655), (sx * .15, -.002, 1.655), .03, .026, "steel", 10), "head")
+        g(hose([torso(sx * 40, 1.2, .008), torso(sx * 40, 1.33, .008), torso(sx * 38, 1.45, .008), (sx * .13, .04, 1.505), (sx * .13, -.05, 1.5), torso(sx * 150, 1.44, .008)], .006, "black", 6, wide=.045), "chest")
+        g(blob([((sx * .115, .062, .53), (sx * .115, .062, .49), .056, .052)], "black", .01, 2, 300), f"shin{s}")
+    g(hose([(math.sin(a) * .112, -.004, 1.655 + math.cos(a) * .122) for a in [math.radians(-66 + 132 * i / 8) for i in range(9)]], .007, "black", 6, wide=.03, about=(0, -1)), "head")
+    g(hose([(-.13, .0, 1.63), (-.125, .07, 1.6), (-.07, .115, 1.585)], .005, "black", 5), "head"); g(egg((-.06, .118, 1.585), (.014, .012, .012), "black", 8), "head")
+    g(rod((.135, -.01, 1.69), (.15, -.04, 1.9), .006, .004, "black", 6), "head"); g(egg((.15, -.04, 1.905), (.012, .012, .012), "steel", 8), "head")
+    g(box((0, -.2, 1.3), (.27, .13, .34), "vest", .02), "chest"); g(box((0, -.272, 1.34), (.2, .02, .12), "black", .006), "chest"); g(box((.08, .14, 1.3), (.09, .05, .1), "vest", .01), "chest"); g(box((-.085, .14, 1.31), (.07, .04, .08), "black", .008), "chest")
+    for i in range(3): g(rod((-.07 + i * .05, -.285, 1.38), (-.07 + i * .05, -.297, 1.38), .012, .01, "steel", 8), "chest")
+    # the dish looks over the left shoulder
+    D = (-.21, -.22, 1.6); g(rod((-.1, -.21, 1.44), D, .012, .012, "black", 6), "chest")
+    g(turned(lathe([(0, .012), (.006, .07), (.022, .112), (.036, .136), (.04, .136), (.03, .112), (.014, .07), (.008, .012)], 0, 0, 0, "steel", 16), D, -28), "chest"); g(turned(rod((0, .005, 0), (0, .085, 0), .006, .004, "black", 6), D, -28), "chest"); g(turned(egg((0, .09, 0), (.014, .014, .014), "black", 8), D, -28), "chest")
+    g(turned(box((0, 0, 0), (.085, .06, .016), "black", .004), (-.455, -.002, 1.16), -47, "Y"), "foreArmL")
+
+    # ---- Gust: light. Two fans to go up on, and a glider folded behind the shoulders to come down on
+    kit[0] = "updraft"
+    shell([((0, -.012, 1.7), (0, -.012, 1.715), .112, .11), ((0, -.03, 1.63), (0, -.02, 1.68), .104, .108)], "vest", ((0, .17, 1.6), (.4, .25, .17)), 800)
+    g(hose([(math.sin(a) * .114, math.cos(a) * .114 - .012, 1.66) for a in [i / 14 * math.tau for i in range(14)]], .005, "black", 6, wide=.03, closed=True), "head")
+    for sx, s in sides:
+        g(rod((sx * .043, .085, 1.657), (sx * .043, .112, 1.657), .04, .037, "black", 12), "head"); g(rod((sx * .043, .112, 1.657), (sx * .043, .117, 1.657), .031, .029, "visor", 12), "head")
+        g(box((sx * .108, -.005, 1.61), (.02, .08, .09), "vest", .008), "head")
+        g(hose([torso(sx * 35, 1.22, .008), torso(sx * 35, 1.35, .008), torso(sx * 36, 1.45, .008), (sx * .13, .04, 1.505), (sx * .13, -.05, 1.5), torso(sx * 150, 1.44, .008)], .006, "black", 6, wide=.04), "chest")
+        C = (sx * .135, -.235, 1.25); g(turned(band(circle(.104, 0, 16), -.05, .05, .014, "helmet"), C, 118), "chest"); g(turned(rod((0, -.03, 0), (0, .03, 0), .026, .02, "black", 8), C, 118), "chest")
+        for i in range(3): g(turned(turned(box((.05, 0, 0), (.09, .006, .034), "black", .002), (0, 0, 0), i * 120 + 20, "Y"), C, 118), "chest")
+        # the glider: a spar and the cloth furled along it
+        g(hose([(sx * .09, -.215, 1.2), (sx * .23, -.27, 1.5), (sx * .36, -.315, 1.76)], .012, "black", 6), "chest")
+        g(sheet([[(sx * .09, -.215, 1.2), (sx * .04, -.24, 1.3)], [(sx * .23, -.27, 1.5), (sx * .1, -.285, 1.52)], [(sx * .36, -.315, 1.76), (sx * .25, -.32, 1.69)]], "cloth", .022), "chest")
+    g(box((0, -.185, 1.36), (.2, .09, .2), "vest", .02), "chest"); g(hose([torso(a, 1.3, .008) for a in range(-150, 151, 25)], .006, "black", 6, wide=.04), "chest"); belt()
+    # a scarf, with its end over one shoulder
+    g(hose([(math.sin(a) * .1, math.cos(a) * .09 - .008, 1.545 + .012 * math.sin(a * 2)) for a in [i / 12 * math.tau for i in range(12)]], .034, "cloth", 7, closed=True), "chest")
+    g(sheet([[(-.09, -.07, 1.55), (-.03, -.1, 1.56)], [(-.14, -.15, 1.47), (-.07, -.18, 1.48)], [(-.16, -.2, 1.33), (-.08, -.23, 1.34)]], "cloth", .014), "chest")
+
     arm = bpy.data.armatures.new("rig"); ao = bpy.data.objects.new("rig", arm); bpy.context.collection.objects.link(ao)
     bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode="EDIT")
     parent = {"spine": "hips", "chest": "spine", "head": "chest"}
@@ -812,13 +942,18 @@ def soldier():
     bpy.ops.object.mode_set(mode="OBJECT")
     bpy.ops.object.select_all(action="DESELECT"); body.select_set(True); ao.select_set(True); bpy.context.view_layer.objects.active = ao
     bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-    mods = [(m.type) for m in body.modifiers]; print("BODY groups", len(body.vertex_groups), mods, "weighted", sum(1 for v in body.data.vertices if v.groups), "/", len(body.data.vertices))
-    bpy.ops.object.select_all(action="DESELECT")
-    for o in gear: o.select_set(True)
-    body.select_set(True); bpy.context.view_layer.objects.active = body; bpy.ops.object.join(); body.name = "soldier"
-    print("SOLDIER tris", sum(len(p.vertices) - 2 for p in body.data.polygons))
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "soldier.glb"), export_format="GLB", export_yup=True, export_apply=False, export_texcoords=False, export_skins=True, export_animations=False)
+    print("BODY groups", len(body.vertex_groups), "weighted", sum(1 for v in body.data.vertices if v.groups), "/", len(body.data.vertices))
+    for name, parts in kits.items():
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in parts: o.select_set(True)
+        if name == "body": body.select_set(True); bpy.context.view_layer.objects.active = body; bpy.ops.object.join(); o = body
+        else: bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join(); o = parts[0]; o.parent = ao; o.modifiers.new("a", "ARMATURE").object = ao
+        o.name = o.data.name = name; print("KIT", name, "tris", sum(len(p.vertices) - 2 for p in o.data.polygons), "materials", sorted({s.name for s in o.material_slots}))
+    # the server and the tests only want the bones, and read soldier.glb with nothing to unpack it. The game draws from cast.glb, which is packed
+    for file, names in (("soldier.glb", ("rig", "body", "plain")), ("cast.glb", None)):
+        for o in bpy.data.objects: o.select_set(names is None or o.name in names)
+        bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, file), export_format="GLB", export_yup=True, export_apply=False, export_texcoords=False, export_skins=True, export_animations=False, use_selection=True)
+    subprocess.run(["bun", os.path.join(os.path.dirname(__file__), "../squeeze.ts"), os.path.join(OUT, "cast.glb")], check=True)
 
 # ---------------------------------------------------------------- gear: knives, grenades and rifle parts, each its own node in one file
 def blade(spine, edge, t, mat="steel", grind=.55):
