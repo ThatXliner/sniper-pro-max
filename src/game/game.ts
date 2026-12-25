@@ -466,6 +466,7 @@ export class Game {
   /** The drink and the flip, which the bottle is whole again at the end of. */
   private drinking(a: Extract<GunAct, { kind: "reload" }>, dt: number) {
     const was = a.t, at = (k: number) => was < k && a.t >= k; a.t += dt / this.gun.reload;
+    if (at(SWIG.reach[0])) this.audio.play("bottle_reach", { vary: 0.05 });
     if (at(SWIG.pop)) this.audio.play("bottle_pop", { vary: 0.03 });
     for (const g of SWIG.glugs) if (at(g)) this.audio.play("bottle_glug", { vary: 0.05 });
     if (at(SWIG.burp)) this.audio.play("bottle_burp", { gain: 1.2, vary: 0.04 });

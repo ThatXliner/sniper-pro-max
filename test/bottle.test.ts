@@ -27,9 +27,16 @@ test("the reload restores it at the catch, and not a moment before", () => {
 test("drinking a bottle when you hold a whole one changes nothing, and a fresh one is whole", () => {
   const b = new Bottle(); expect(b.drank(0, 1)).toBe(false); expect(b.whole).toBe(true); b.struck(true); b.fresh(); expect(b.whole).toBe(true);
 });
-test("the drink goes in order: a pop, glugs, then the flip, then the catch", () => {
-  const { pop, glugs, lower, flip, catch: caught } = SWIG;
-  expect([pop, ...glugs, lower, flip[0], flip[1], caught].every((x, i, a) => i === 0 || x >= a[i - 1]!)).toBe(true); expect(caught).toBeLessThan(1);
+test("the reload goes in order: neck let go, hand down, a fresh bottle, up, a pop, glugs, then the flip, then the catch", () => {
+  const { toss, reach, swap, rise, pop, tip, glugs, untip, burp, lower, flip, catch: caught } = SWIG;
+  expect([toss, reach[0], reach[1], swap, rise[0], pop, rise[1], tip[0], ...glugs, untip[0], burp, lower, flip[0], flip[1], caught].every((x, i, a) => i === 0 || x >= a[i - 1]!)).toBe(true); expect(caught).toBeLessThan(1);
+});
+test("the fresh bottle only appears once the hand has gone all the way down, and stays down until it comes back up", () => {
+  expect(SWIG.swap).toBeGreaterThanOrEqual(SWIG.reach[1]); expect(SWIG.swap).toBeLessThanOrEqual(SWIG.rise[0]);
+  expect(SWIG.toss).toBeLessThan(SWIG.reach[0]);
+});
+test("the beats after the swig keep their feel: the glugs, the burp and the flip last as long as they did", () => {
+  const secs = (f: number) => f * bottle.reload!; expect(secs(SWIG.glugs[1] - SWIG.glugs[0])).toBeCloseTo(0.2, 1); expect(secs(SWIG.flip[1] - SWIG.flip[0])).toBeCloseTo(0.51, 1); expect(secs(1 - SWIG.catch)).toBeGreaterThan(0.15);
 });
 test("it's a club by the neck that counts as Clubbed, and it's the only weapon that breaks", () => {
   expect(blunt(bottle)).toBe(true); expect(bottle.cleave).toBe(false); expect(bottle.sound?.hit).not.toBe("knife_hit");

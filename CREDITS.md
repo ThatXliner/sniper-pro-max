@@ -77,6 +77,7 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - Glass break, from the OpenGameArt pack, and the glass breaking and hitting in the 75 CC0 breaking, falling and hit SFX, both CC0: the bottle going to pieces and the clink of the catch
 - [Bottle and drink sounds](https://opengameart.org/content/bottle-and-drink-sounds) by qubodup (Iwan Gabovitch), CC0: the cap, the swallows and the liquid moving that go with them
 - [burp sound effect](https://freesound.org/s/815339/) by riippumattog, CC0: the burp after the bottle's drink
+- [cloth](https://freesound.org/s/389681/) by Shamewap, CC0 (the same recording as the footsteps' rustle): the hand rummaging at a hip for the next bottle
 
 ## How bodies move
 The strides are recordings of real people, retimed, evened out and cut down to the few numbers a body needs (`tools/motion.ts`):

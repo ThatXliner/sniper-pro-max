@@ -60,7 +60,7 @@ export class ViewModel {
   private holder = new THREE.Group(); private hands: { R: Glove; L: Glove; sleeveR: THREE.Object3D; sleeveL: THREE.Object3D } | null = null; private holds = { grip: hold(), fore: hold() } as ReturnType<typeof holdsOf>;
   private pos = new Spring(240, 22); private rot = new Spring(210, 17); private lag = new Spring(120, 13); private jerk = v();
   private models = new Map<string, Promise<GunModel>>(); private shown = ""; /** where the gun ends behind your hand, and how much height it wants on the loadout screen */ private rear = 0.36; private tall = 0.46;
-  private blade: THREE.Object3D | null = null; /** a bottle's broken neck, shown instead of it */ private stub: THREE.Object3D | null = null; /** how far through the drink and flip, or -1 */ private drink = -1; private style: Style = "blade"; private pinned: { kind: NadeId | "drink"; mesh: THREE.Object3D } | null = null; /** how far through a can you are, from 0 to 1, or less than 0 with none */ sip = -1; private raise = 0; private tossed = 9; /** how far through a trip in the dark you are, in seconds, or less than 0 */ trip = -1; private murk = new Murk(); private took = grab(9); private lastVel = v(); private beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.35, depthWrite: false }));
+  private blade: THREE.Object3D | null = null; /** a bottle's broken neck, shown instead of it */ private stub: THREE.Object3D | null = null; /** how far through the drink and flip, or -1 */ private drink = -1; /** the neck, on its own */ private flung: { vel: THREE.Vector3; spin: THREE.Vector3 } | null = null; private style: Style = "blade"; private pinned: { kind: NadeId | "drink"; mesh: THREE.Object3D } | null = null; /** how far through a can you are, from 0 to 1, or less than 0 with none */ sip = -1; private raise = 0; private tossed = 9; /** how far through a trip in the dark you are, in seconds, or less than 0 */ trip = -1; private murk = new Murk(); private took = grab(9); private lastVel = v(); private beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.35, depthWrite: false }));
   readonly muzzle = v(); /** where a flintlock's priming goes off */ readonly pan = v(); readonly eject = v(); readonly offHand = v(); readonly laser = v();
   constructor() { this.root.add(this.holder, this.murk.mesh); this.beam.frustumCulled = false; }
   async init() { const h = await loadHands(); this.hands = { R: new Glove(h.right, 1), L: new Glove(h.left, -1), sleeveR: h.sleeveR, sleeveL: h.sleeveL }; this.holder.add(this.hands.R.root, this.hands.L.root, h.sleeveR, h.sleeveL); }
@@ -69,7 +69,7 @@ export class ViewModel {
   /** Swap to a knife. The gun stays loaded underneath. */
   async wield(k: Knife) {
     this.shown = k.id; this.style = k.style ?? "blade"; const g = await loadGear(); if (this.shown !== k.id || !this.hands) return;
-    this.blade?.removeFromParent(); this.blade = g.take(k.id); const low = k.id === "karambit"; this.blade.position.set(0, -0.024, -0.034); this.blade.rotation.set(0, 0, low ? -Math.PI / 2 : Math.PI / 2); this.hands.R.root.add(this.blade); this.stub?.removeFromParent(); this.stub = k.breaks ? g.take(`${k.id}_broken`) : null; if (this.stub) { this.stub.position.copy(this.blade.position); this.stub.rotation.copy(this.blade.rotation); this.hands.R.root.add(this.stub); } if (this.gun) this.gun.root.visible = false;
+    this.blade?.removeFromParent(); this.blade = g.take(k.id); const low = k.id === "karambit"; this.blade.position.set(0, -0.024, -0.034); this.blade.rotation.set(0, 0, low ? -Math.PI / 2 : Math.PI / 2); this.hands.R.root.add(this.blade); this.stub?.removeFromParent(); this.flung = null; this.stub = k.breaks ? g.take(`${k.id}_broken`) : null; if (this.stub) { this.stub.position.copy(this.blade.position); this.stub.rotation.copy(this.blade.rotation); this.hands.R.root.add(this.stub); } if (this.gun) this.gun.root.visible = false;
   }
   /** What's in the left hand with its pin out, or null. */
   async pin(kind: NadeId | "drink" | null) {
@@ -314,9 +314,9 @@ export class ViewModel {
     if (act.kind === "draw") { const k = 1 - seg(act.t, 0, 0.8, OUT); pos.y -= 0.26 * k; pos.x += 0.05 * k; rot.x -= 1.3 * k; rot.z -= 0.5 * k; }
     this.drink = this.style === "bottle" && act.kind === "reload" ? act.t : -1;
     if (this.drink >= 0) {
-      // the old neck falls out of the hand, a fresh bottle comes up by its body, is tipped back to the mouth, and comes down to be flipped
-      const t = this.drink, low = 1 - seg(t, 0, 0.07, OUT), lift = seg(t, 0.06, 0.2, OUT) * (1 - seg(t, SWIG.catch - 0.02, 0.99, IN)), tip = seg(t, 0.2, 0.32, IO) * (1 - seg(t, 0.5, 0.58, IO)), toss = Math.sin(Math.PI * seg(t, SWIG.flip[0], SWIG.flip[1], IO)), kick = seg(t, SWIG.catch - 0.02, SWIG.catch + 0.03, OUT) * (1 - seg(t, SWIG.catch + 0.03, 1));
-      pos.y += -0.3 * low + 0.1 * lift + 0.04 * toss - 0.03 * kick; pos.x += -0.1 * lift - 0.08 * low; pos.z += 0.02 * lift; rot.x += 0.45 * lift + 1.0 * tip + 0.12 * kick; rot.z += -0.3 * lift * (1 - tip);
+      // the neck is let go and falls; the hand goes down to the hip, out of view, and rummages; it comes up with a fresh bottle by its body, tips it back to the mouth, and brings it down to be flipped
+      const t = this.drink, { reach, rise, tip: tp, untip: ut } = SWIG, down = seg(t, reach[0], reach[1], IO) * (1 - seg(t, rise[0], rise[1], OUT)), lift = seg(t, rise[0], rise[1], OUT) * (1 - seg(t, SWIG.catch - 0.02, 0.99, IN)), tip = seg(t, tp[0], tp[1], IO) * (1 - seg(t, ut[0], ut[1], IO)), rummage = Math.sin(t * 150) * seg(t, reach[1], reach[1] + 0.01) * (1 - seg(t, rise[0] - 0.01, rise[0])), toss = Math.sin(Math.PI * seg(t, SWIG.flip[0], SWIG.flip[1], IO)), kick = seg(t, SWIG.catch - 0.02, SWIG.catch + 0.03, OUT) * (1 - seg(t, SWIG.catch + 0.03, 1));
+      pos.y += -0.62 * down + 0.1 * lift + 0.04 * toss - 0.03 * kick + 0.012 * rummage; pos.x += 0.14 * down - 0.1 * lift; pos.z += 0.08 * down + 0.02 * lift; rot.x += 0.45 * lift + 1.0 * tip + 0.12 * kick - 0.5 * down; rot.z += -0.3 * lift * (1 - tip);
     }
     if (act.kind === "swing" && this.style !== "blade") {
       const S = SWUNG[this.style], wind = seg(act.t, 0, S.at, OUT) * (1 - seg(act.t, S.at, S.hit, IN)), cut = seg(act.t, S.at - 0.02, S.hit + 0.04, IN) * (1 - seg(act.t, S.hit + 0.12, 1));
@@ -328,17 +328,21 @@ export class ViewModel {
     }
     const lag = this.lag.step(dt, clamp(-look.y * 0.0022, -0.07, 0.07), clamp(-look.x * 0.0022, -0.09, 0.09)), kp = this.pos.step(dt), kr = this.rot.step(dt), np = this.nudge.step(dt), nr = this.tilt.step(dt);
     this.holder.position.copy(pos).add(kp).add(np).add(v(lag.y * 0.4, -lag.x * 0.3, 0)); this.holder.rotation.set(rot.x + (kr.x + nr.x) * 0.1 + lag.x, rot.y + lag.y, rot.z + nr.z * 0.1 - lag.y, "YXZ");
-    const { R, L } = this.want; copy(R, FIST); if (this.drink >= 0) { const open = seg(this.drink, SWIG.flip[0] - 0.02, SWIG.flip[0] + 0.05) * (1 - seg(this.drink, SWIG.catch - 0.06, SWIG.catch)); for (let i = 0; i < JOINTS; i++) R.curl[i] = FIST.curl[i]! + (SHAPE.open[i]! - FIST.curl[i]!) * 0.7 * open; }
+    const { R, L } = this.want; copy(R, FIST); if (this.drink >= 0) { const open = Math.max(seg(this.drink, SWIG.flip[0] - 0.02, SWIG.flip[0] + 0.05) * (1 - seg(this.drink, SWIG.catch - 0.06, SWIG.catch)), seg(this.drink, SWIG.toss - 0.01, SWIG.toss + 0.015) * (1 - seg(this.drink, SWIG.reach[0], SWIG.reach[1]))); for (let i = 0; i < JOINTS; i++) R.curl[i] = FIST.curl[i]! + (SHAPE.open[i]! - FIST.curl[i]!) * 0.7 * open; }
     const inv = this.holder.quaternion.clone().invert(); L.pos.set(-0.19, -0.205 - 0.05 * s - (act.kind === "swing" ? 0.13 * Math.sin(Math.PI * clamp(act.t, 0, 1)) : 0), -0.4).add(v(-Math.cos(a) * 0.02 * s, Math.sin(g) * 0.008 * w, -Math.sin(a - 0.4) * 0.06 * s)).sub(this.holder.position).applyQuaternion(inv); L.quat.copy(GUARD).premultiply(inv); for (let i = 0; i < JOINTS; i++) L.curl[i] = SHAPE.easy[i]! * 1.5;
   }
 
   /** The bottle, or what's left of it: swapped for its neck when it's broken, and while it's being drunk and flipped, turned end over end about the hand and caught by the neck. */
-  private seatBottle(hand: THREE.Quaternion) {
-    const bottle = this.blade, stub = this.stub; if (!bottle || !stub) return;
-    const t = this.drink, whole = this.loaded || t >= 0.06; bottle.visible = whole; stub.visible = !whole && t < 0.06;
+  private seatBottle(hand: THREE.Quaternion, dt: number) {
+    const bottle = this.blade, stub = this.stub; if (!bottle || !stub || !this.hands) return;
+    const t = this.drink, thrown = !this.loaded && t >= SWIG.toss && t < SWIG.swap;
+    // the neck leaves the hand and falls on its own, out of the bottom of the view; the fresh bottle is only shown once the hand is down out of view
+    if (thrown) { if (!this.flung) { stub.updateWorldMatrix(true, false); this.root.attach(stub); this.flung = { vel: v(0.45, 0.5, -0.1), spin: v(7, 4, -9) }; } const f = this.flung; f.vel.y -= 7 * dt; stub.position.addScaledVector(f.vel, dt); stub.rotateX(f.spin.x * dt); stub.rotateY(f.spin.y * dt); stub.rotateZ(f.spin.z * dt); }
+    else if (this.flung) { this.flung = null; this.hands.R.root.add(stub); stub.position.copy(bottle.position); stub.rotation.set(0, 0, Math.PI / 2); }
+    const whole = this.loaded || t >= SWIG.swap; bottle.visible = whole; stub.visible = !whole && (t < 0 || thrown);
     if (t < 0) { bottle.position.set(0, -0.024, -0.034); bottle.rotation.set(0, 0, Math.PI / 2); return; }
     // held by its body until the flip, by its neck after: where on the bottle the hand is
-    const body = 1 - seg(t, SWIG.catch - 0.1, SWIG.catch - 0.01), u = seg(t, SWIG.flip[0], SWIG.flip[1] - 0.02, IO), spin = (Math.PI + 3 * Math.PI * u) * FLIP.way;
+    const body = 1 - seg(t, SWIG.catch - 0.08, SWIG.catch - 0.01), u = seg(t, SWIG.flip[0], SWIG.flip[1] - 0.02, IO), spin = (Math.PI + 3 * Math.PI * u) * FLIP.way;
     const q = new THREE.Quaternion().setFromAxisAngle(FLIP.axis.clone().applyQuaternion(hand.clone().invert()), spin).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)).multiply(new THREE.Quaternion().setFromAxisAngle(v(0, 0, 1), 0)));
     const grip = v(0, FLIP.body * body, 0).applyQuaternion(q); bottle.quaternion.copy(q); bottle.position.set(0, -0.024, -0.034).sub(grip);
   }
@@ -367,7 +371,7 @@ export class ViewModel {
       sleeve.position.copy(wrist).addScaledVector(lies, 0.045); /* reaching up a long barrel shows where the sleeve would end */ sleeve.scale.z = Math.max(1, (far * 1.15 + 0.12) / 0.36); sleeve.quaternion.setFromUnitVectors(v(0, 0, 1), lies);
     };
     set(R, sm.R, h.R, h.sleeveR, 1); set(L, sm.L, h.L, h.sleeveL, -1);
-    if (this.style === "bottle") this.seatBottle(h.R.root.quaternion);
+    if (this.style === "bottle") this.seatBottle(h.R.root.quaternion, dt);
     { this.holder.updateMatrix(); const hand = TMP.pos.set(0, 0.01, -0.03).applyQuaternion(h.L.root.quaternion).add(h.L.root.position).applyMatrix4(this.holder.matrix); this.murk.put(this.trip, hand, screen.tint); shared.uVmGone.value.set(hand.x, hand.y, hand.z, gone); shared.uVmInk.value.set(screen.tint.r, screen.tint.g, screen.tint.b, ink); }
     this.root.updateMatrixWorld(true);
     // the gun has its own lens; push its marker points through both so effects line up with the picture

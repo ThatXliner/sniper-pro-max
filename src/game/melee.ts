@@ -24,8 +24,11 @@ export class Swing<T> {
 /** Clubs, hammers and sticks bruise where blades cut. */
 export const blunt = (k: Pick<Knife, "style">) => !!k.style && k.style !== "blade";
 
-/** When, as fractions of the drink-and-flip that fits a fresh bottle, each part of it happens. */
-export const SWIG = { pop: 0.1, glugs: [0.27, 0.38, 0.49], burp: 0.55, lower: 0.58, flip: [0.62, 0.9], catch: 0.9 } as const;
+/**
+ * When, as fractions of the reload that fits a fresh bottle, each part of it happens: the broken neck is let go, the hand goes down to a hip and
+ * out of view, a fresh bottle is taken there (`swap`, which is the only time it may appear), then it comes up, is drunk, flipped and caught.
+ */
+export const SWIG = { toss: 0.03, reach: [0.05, 0.14], swap: 0.155, rise: [0.18, 0.36], pop: 0.34, tip: [0.36, 0.46], glugs: [0.46, 0.54, 0.62], untip: [0.63, 0.69], burp: 0.665, lower: 0.69, flip: [0.72, 0.925], catch: 0.925 } as const;
 /** A bottle in somebody's hand: whole until it kills, then a jagged neck that can't hit anything until they've drunk a new one and caught it by the neck. */
 export class Bottle {
   /** the neck is all that's left */ broken = false;
