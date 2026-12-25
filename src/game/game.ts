@@ -215,7 +215,7 @@ export class Game {
     this.player.legs = s.legs; if (this.squad instanceof Squad) this.squad.legs = s.legs; this.player.onEvent = (ev, p) => this.onMove(ev, p);
     this.spawn(true); this.setPhase("playing"); this.audio.playMusic(`music_${w.def.id}`); this.audio.playBed(`amb_${w.def.id}`);
     const who = characterOf(s.tool), k = (a: Action) => `<kbd>${this.key(a)}</kbd>`;
-    this.hud.tip(this.sandbox ? TIPS : [...(this.primary.side ? [`${k("sight")} swaps between your main and side sight, even while aiming`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} dives. Press it near the top of a jump to go higher`, ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.stamina ? [`Double-tap ${k("sprint")} to run flat out`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("loadout")} picks another gun for your next spawn`, `${k("nade")} ${NADES[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
+    this.hud.tip(this.sandbox ? TIPS : [...(this.primary.side ? [`${k("sight")} swaps between your main and side sight, even while aiming`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} dives. Press it near the top of a jump to go higher`, ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.stamina ? [`Double-tap ${k("sprint")} to run flat out`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("loadout")} picks another gun for your next spawn`, `${k("nade")} ${NADES[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut, or hold it to keep the knife out`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
   }
   /** What a live game does to this screen. */
   private stage(hooks: SquadHooks, rig: Stage["rig"], free: Stage["free"]): Stage {
@@ -536,7 +536,15 @@ export class Game {
       else if (a.kind === "reload" && r.action !== "lever" && at(SEAT)) this.ammo[this.slot] = r.mag;
       if (a.kind === "reload" && r.action !== "pump" && r.action !== "lever" && r.action !== "single" && !r.flint && !r.throws) { const strip = this.vm.clip; if (!strip && at(OUT)) this.audio.play("mag_out"); if (at(SEAT)) this.audio.play(strip ? "round_in" : "mag_in"); /* an M16 is only slapped shut */ if (r.id !== "m16" && at(strip ? STRIP : r.action === "bolt" ? 0.7 : 0.72)) this.audio.play("bolt_open", { gain: 0.8 }); if (at(READY)) this.audio.play("bolt_close", { gain: 0.9 }); }
       if (a.kind === "swing" && at(0.3) && live) this.cut(); if (a.kind === "lunge" && at(0.32) && live) this.cut(r.flint!.bayonet);
-      if (a.t >= 1) { this.act = { kind: "idle" }; if (a.kind === "swing" && this.back !== null) { const to = this.back; this.back = null; this.cool = 0; this.act = { kind: "draw", t: 0.25 }; this.bring(to); } }
+      if (a.t >= 1) {
+        this.act = { kind: "idle" };
+        // still holding the key when a quick cut or a bayonet thrust is over: the knife stays out
+        const quick = a.kind === "lunge" || (a.kind === "swing" && this.back !== null);
+        if (quick && i.down.has("melee")) {
+          this.lastGun = this.back ?? this.lastGun; this.back = null; this.cool = 0;
+          if (this.slot !== 2) { this.lastGun = this.slot; this.act = { kind: "draw", t: 0 }; this.bring(2); this.audio.play("knife_draw"); }
+        } else if (quick && this.back !== null) { const to = this.back; this.back = null; this.cool = 0; this.act = { kind: "draw", t: 0.25 }; this.bring(to); }
+      }
     }
     if (!live) { this.burst = 0; return; }
     if (this.slot === 2) { i.take("reload"); if (this.back === null && (this.trigger > 0 || i.down.has("fire")) && this.cool <= 0 && this.act.kind === "idle" && !cooking) this.startCut(); return; }
