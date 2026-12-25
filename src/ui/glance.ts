@@ -1,5 +1,5 @@
 import { at as file } from "../engine/files";
-import { KNIVES, NADES, gap, holdover, partsFor, rifleOf, slotsOf, sweet, type Loadout, type Rifle } from "../game/config";
+import { KNIVES, NADES, gap, holdover, partsFor, rifleOf, slotsOf, type Loadout, type Rifle } from "../game/config";
 import { loose, pattern } from "../game/recoil";
 import type { Bench } from "../game/viewmodel";
 import { button, h } from "./dom";
@@ -37,10 +37,10 @@ export function gear(l: Loadout, go: (at: Bench) => void) {
 }
 /** How a gun behaves, in pictures. */
 export function glance(r: Rifle) {
-  const dials = h("div", "dials"), near = hits(r), n = hits(r, 300), best = sweet(r), from = Array.from({ length: 300 }, (_, m) => m).find((m) => hits(r, m) === n), upto = Array.from({ length: 300 }, (_, m) => m).find((m) => hits(r, m) > near), shots = beats(r).length, cm = Math.max(0, Math.round(Math.tan(holdover(r, 60)) * 6000));
+  const dials = h("div", "dials"), near = hits(r), n = hits(r, 300), from = Array.from({ length: 300 }, (_, m) => m).find((m) => hits(r, m) === n), upto = Array.from({ length: 300 }, (_, m) => m).find((m) => hits(r, m) > near), shots = beats(r).length, cm = Math.max(0, Math.round(Math.tan(holdover(r, 60)) * 6000));
   const dial = (art: string, say: string) => { const f = h("figure", "", `${art}${say ? `<figcaption>${say}</figcaption>` : ""}`); dials.append(f); return f; };
   const kills = (k: number, where = "") => dial(body(k), `Kills in ${k} shot${k > 1 ? "s" : ""}${where}`);
-  if (best) kills(hits(r, best[0]), ` from ${best[0]} to ${best[1]} m`); else if (n < near) kills(n, ` past ${from} m`); else kills(near, upto ? ` up to ${upto - 1} m` : ""); dial(rhythm(r), `${shots} shot${shots > 1 ? "s" : ""} in ${SPAN} s`); dial(magazine(r.mag), `${r.mag} round${r.mag > 1 ? "s" : ""}`);
+  if (n < near) kills(n, ` past ${from} m`); else kills(near, upto ? ` up to ${upto - 1} m` : ""); dial(rhythm(r), `${shots} shot${shots > 1 ? "s" : ""} in ${SPAN} s`); dial(magazine(r.mag), `${r.mag} round${r.mag > 1 ? "s" : ""}`);
   const kick = dial("<canvas></canvas>", "Recoil").querySelector("canvas")!; dial(flight(cm), cm ? `Drops ${cm < 1000 ? `${cm}&nbsp;cm` : `${Math.round(cm / 100)}&nbsp;m`} at&nbsp;60&nbsp;m` : "No bullet drop"); dial(hands(r), "");
   requestAnimationFrame(() => { if (kick.isConnected) drawTarget(kick, [{ holes: pattern(r, true), color: "#ffcf5c", join: !!r.auto, ring: loose(r) }], true); });
   return dials;

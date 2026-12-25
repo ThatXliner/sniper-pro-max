@@ -13,7 +13,7 @@ function body() {
 /** A lit room with a target at the far end. The match's own aiming and firing drive it; this only shows where the rounds land. */
 export class ShootingRange {
   readonly group = new THREE.Group(); readonly holes: THREE.Vector2[] = [];
-  /** pulls of the trigger. A shell makes nine holes */ fired = 0;
+  /** pulls of the trigger. A shell makes a hole for every pellet */ fired = 0;
   /** The magazine is spent. Its holes stay up to look at until the next round. */
   done = false;
   private marks = new THREE.Group(); private ring = new THREE.CircleGeometry(1, 24); private dot = new THREE.CircleGeometry(0.58, 20);

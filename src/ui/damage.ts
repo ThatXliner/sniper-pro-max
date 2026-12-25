@@ -1,4 +1,4 @@
-import { blastAt, harm, sweet, type Nade, type Rifle } from "../game/config";
+import { blastAt, harm, type Nade, type Rifle } from "../game/config";
 import { h } from "./dom";
 
 const W = 380, H = 206, L = 58, R = 74, T = 6, B = 24, FAR = 100, MOST = 400;
@@ -27,7 +27,7 @@ export function gunDamage(r: Rifle, was: Rifle | null) {
   // a firework hurts the same however far it flew. What counts is how near it goes off
   const t = r.throws; if (t?.what === "firework") { const at = (m: number) => r.damage.torso * Math.max(0, 1 - m / t.burst); return graph([{ name: r.name, cls: "head", at }], 8, 6, (m) => `${m.toFixed(1)} m: ${at(m) ? `${whole(at(m))} damage, and they sparkle` : "safe"}`, `Lights up everyone within ${t.burst} m`, "Damage from the burst"); }
   const lines: Line[] = [{ name: "Head", cls: "head", at: zone(r, "head") }, { name: "Body", cls: "body", at: zone(r, "torso") }, { name: "Limbs", cls: "limb", at: zone(r, "limb") }]; if (was && was.id !== r.id) lines.push({ name: was.name, cls: "was", at: zone(was, "torso") });
-  const f = r.falloff, best = sweet(r), rest = lines[3] ? `Dashed: ${was!.name}, body` : best ? `Sweet spot from ${best[0]} to ${best[1]} m` : f ? (f.at(-1)![1] > f[0]![1] ? `Weak up close, full past ${f.at(-1)![0]} m` : `Weaker past ${f[0]![0]} m`) : "The same at any distance";
+  const f = r.falloff, rest = lines[3] ? `Dashed: ${was!.name}, body` : f ? (f.at(-1)![1] > f[0]![1] ? `Weak up close, full past ${f.at(-1)![0]} m` : `Weaker past ${f[0]![0]} m`) : "The same at any distance";
   return graph(lines, FAR, 6, (m) => { const [a, b, c] = lines.map((l) => whole(l.at(m))); return `${Math.round(m)} m: ${a} head / ${b} body / ${c} limb`; }, rest, "Damage over range");
 }
 export function blastDamage(n: Nade, was: Nade | null) {

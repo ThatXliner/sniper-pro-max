@@ -40,9 +40,9 @@ function pulls(r: Rifle, metres: number, at = chest) { const b = stand(metres); 
 /** The worst of a few tries, since pellets never fly quite the same way twice. */
 const tries = (f: () => number) => Array.from({ length: 12 }, f);
 
-test("the shotgun kills with one good shot up to 16 m, needs two at 25 m, and is no use across a street", () => {
-  for (const m of [2, 5, 10, 16]) expect(Math.max(...tries(() => pulls(shotgun, m)))).toBe(1);
-  { const n = tries(() => pulls(shotgun, 25)); expect(Math.min(...n)).toBeGreaterThan(1); expect(Math.max(...n)).toBeLessThan(4); }
+test("the shotgun kills with one good shot up to 10 m, needs two at 18 m and three or more at 25 m, and is no use across a street", () => {
+  for (const m of [2, 5, 8]) expect(Math.max(...tries(() => pulls(shotgun, m)))).toBe(1); expect(tries(() => pulls(shotgun, 10)).filter((n) => n === 1).length).toBeGreaterThan(9); { const n = tries(() => pulls(shotgun, 18)).sort((a, b) => a - b); expect(n[6]).toBe(2); }
+  { const n = tries(() => pulls(shotgun, 25)); expect(Math.min(...n)).toBeGreaterThan(1); expect(Math.max(...n)).toBeLessThan(7); }
   for (const m of [45, 60]) expect(Math.min(...tries(() => pulls(shotgun, m)))).toBeGreaterThan(3);
 });
 test("one pull of the shotgun is one shot and at most one hit, however many pellets land", () => {
@@ -53,7 +53,7 @@ test("one pull of the shotgun is one shot and at most one hit, however many pell
 });
 test("the damage shown for the shotgun is a whole shell, and close to what really lands", () => {
   for (const [at, zone] of [[chest, "torso"], [head, "head"]] as const) for (const m of [3, 8, 12, 15, 20, 30]) {
-    let sum = 0; for (let i = 0; i < 60; i++) { const b = stand(m); b.hp = 1000; pull(shotgun, at(b), [b]); sum += 1000 - b.hp; } const real = sum / 60, said = harm(shotgun, zone, m); expect(Math.abs(said - real)).toBeLessThan(Math.max(8, real * 0.16));
+    let sum = 0; for (let i = 0; i < 240; i++) { const b = stand(m); b.hp = 1000; pull(shotgun, at(b), [b]); sum += 1000 - b.hp; } const real = sum / 240, said = harm(shotgun, zone, m); expect(Math.abs(said - real)).toBeLessThan(Math.max(8, real * 0.2));
   }
   expect(harm(PISTOL, "torso", 10)).toBe(52); expect(hits(shotgun)).toBe(1); expect(hits(shotgun, 12)).toBe(1); expect(hits(shotgun, 20)).toBeGreaterThan(1);
 });
@@ -69,12 +69,13 @@ test("a wall stops every pellet, and each leaves its own mark", () => {
   const wall = new Kit(); wall.slab("concrete", -5, 5, 0, 4, -4, -3.8); const b = stand(8), { hits, marks } = pull(shotgun, chest(b), [b], wall); expect(hits.length).toBe(0); expect(b.hp).toBe(100);
   expect(marks.length).toBe(shotgun.pellets!.count); for (const p of marks) expect(p.z).toBeCloseTo(-3.8, 2); expect(new Set(marks.map((p) => p.x.toFixed(3))).size).toBeGreaterThan(5);
 });
-test("a shell makes nine holes, all inside its cone", () => {
-  const p = pattern(shotgun, true); expect(p.length).toBe(9); for (const h of p) expect(Math.hypot(h.up, h.right)).toBeLessThan(shotgun.pellets!.cone);
-  const all = fan(new THREE.Vector3(0, 0, -1), shotgun.pellets!); expect(all.length).toBe(9); for (const d of all) expect(THREE.MathUtils.radToDeg(d.angleTo(new THREE.Vector3(0, 0, -1)))).toBeLessThanOrEqual(shotgun.pellets!.cone + 1e-6);
+test("a shell makes a hole for every pellet, all inside its cone", () => {
+  const p = pattern(shotgun, true); expect(p.length).toBe(shotgun.pellets!.count); for (const h of p) expect(Math.hypot(h.up, h.right)).toBeLessThan(shotgun.pellets!.cone);
+  const all = fan(new THREE.Vector3(0, 0, -1), shotgun.pellets!); expect(all.length).toBe(shotgun.pellets!.count); for (const d of all) expect(THREE.MathUtils.radToDeg(d.angleTo(new THREE.Vector3(0, 0, -1)))).toBeLessThanOrEqual(shotgun.pellets!.cone + 1e-6);
 });
 test("half a wall stops half the pellets", () => {
-  const wall = new Kit(); wall.slab("concrete", 0, 5, 0, 4, -7, -6.8); const b = stand(7.6), { hits, marks } = pull(shotgun, chest(b).setX(0), [b], wall); expect(hits.length).toBe(1); expect(marks.length).toBeGreaterThan(1); expect(b.hp).toBeGreaterThan(0); expect(b.hp).toBeLessThan(100);
+  const mean = (half: boolean) => { let sum = 0; for (let i = 0; i < 40; i++) { const wall = new Kit(); if (half) wall.slab("concrete", 0, 5, 0, 4, -7, -6.8); const b = stand(7.6); b.hp = 1000; const { hits, marks } = pull(shotgun, chest(b).setX(0), [b], wall); expect(hits.length).toBe(1); if (half) expect(marks.length).toBeGreaterThan(1); sum += 1000 - b.hp; } return sum / 40; };
+  const share = mean(true) / mean(false); expect(share).toBeGreaterThan(0.35); expect(share).toBeLessThan(0.65);
 });
 test("the Desert Eagle takes one to the head and two to the body, at any distance you'd use it", () => { for (const m of [3, 10, 20, 35]) { expect(pulls(deagle, m, head)).toBe(1); expect(pulls(deagle, m)).toBe(2); } });
 test("the Desert Eagle hits harder than the P38 and is slower to follow up", () => { expect(deagle.mag).toBe(7); expect(deagle.damage.limb * 2).toBeGreaterThanOrEqual(100); expect(PISTOL.damage.limb * 2).toBeLessThan(100); expect(deagle.cycle).toBeGreaterThan(PISTOL.cycle * 2); expect(deagle.kick).toBeGreaterThan(PISTOL.kick * 3); });

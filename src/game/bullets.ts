@@ -138,7 +138,7 @@ export class Bullets {
       if (t) { b.thrown?.stick(wall.point, b.d, { n: wall.normal, who: null }); return false; }
       const s = surfaceOf(wall.surface);
       this.fx.impact(wall.point, wall.normal, s.impact, b.shell ? 0.3 : b.rifle ? Math.min(1.7, 0.6 + b.power * 0.25) : 0.5);
-      // nine marks, but three knocks are as many as an ear picks out
+      // a mark for every pellet, but three knocks are as many as an ear picks out
       if (!b.shell || b.shell.knocks++ < 3) this.hooks.onImpact(wall.point, s.impact, b.from.human);
       b.thrown?.stick(wall.point, b.d, { n: wall.normal, who: null }); const back = !b.thrown ? punch(this.world, wall, b.d) : null;
       if (!back || back.cost > b.power) { b.p.copy(wall.point); alive = false; break; }

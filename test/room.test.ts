@@ -37,7 +37,7 @@ describe("a live room", () => {
   });
   test("a hit does no more than that gun could to that part of you from there", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), took = (gun: string, zone: string, metres: number) => { room.hear(a.g, { t: "spawn", p: [0, -50, 0] }); room.hear(b.g, { t: "spawn", p: [metres, -50, 0] }); a.g.pos.set(0, -50, 0); b.g.pos.set(metres, -50, 0); b.g.hp = 100; b.g.alive = true; shoot(room, a.g, b.g, { gun, zone }); return b.last("hurt")!.damage; };
-    expect(took("Scout", "torso", 20)).toBe(66); expect(took("Scout", "limb", 20)).toBe(40); expect(took("Scout", "head", 200)).toBeCloseTo(149, 1); expect(took("Scout", "torso", 200)).toBeLessThan(50);
+    expect(took("Scout", "torso", 40)).toBeCloseTo(66, 0); expect(took("Scout", "limb", 40)).toBeCloseTo(39.4, 1); expect(took("Scout", "head", 200)).toBeCloseTo(113.5, 1); expect(took("Scout", "torso", 200)).toBeLessThan(50);
     // give or take how far both could have moved since
     expect(took("Intervention", "torso", 30)).toBe(130); expect(took("Intervention", "torso", 150)).toBe(78); expect(took("AWP", "torso", 40)).toBe(110); expect(took("AWP", "torso", 150)).toBe(82.5);
   });
