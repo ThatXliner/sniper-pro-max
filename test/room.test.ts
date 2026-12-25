@@ -17,7 +17,7 @@ beforeAll(async () => {
   ground = { def, collision, nav: new Nav(collision, def), soldier };
 });
 const rifle = RIFLES[0]!;
-const enter = (room: Room, name: string) => { const got: Down[] = [], g = room.join(name, (m) => got.push(m)); return { g, got, last: <T extends Down["t"]>(t: T) => got.findLast((m): m is Extract<Down, { t: T }> => m.t === t) }; };
+const enter = (room: Room, name: string, level?: number) => { const got: Down[] = [], g = room.join(name, (m) => got.push(m), undefined, level); return { g, got, last: <T extends Down["t"]>(t: T) => got.findLast((m): m is Extract<Down, { t: T }> => m.t === t) }; };
 const far = (room: Room, g: Guest) => room.hear(g, { t: "spawn", p: [0, -50, 0] });
 const shoot = (room: Room, g: Guest, v: { id: number; life: number }, over = {}) => room.hear(g, { t: "hit", v: v.id, life: v.life, zone: "head", damage: 999, gun: rifle.name, p: [0, 1, 0], n: [0, 0, 1], ...over });
 const run = (room: Room, seconds: number) => { for (let i = 0; i < seconds * TICKS; i++) room.tick(1 / TICKS); };
@@ -34,6 +34,11 @@ describe("a live room", () => {
     shoot(room, a.g, b.g, { life: 7 }); shoot(room, a.g, b.g, { gun: "toString" }); shoot(room, a.g, b.g, { damage: -50 }); expect(b.g.alive).toBe(true); expect(b.g.hp).toBe(100);
     shoot(room, a.g, b.g); shoot(room, a.g, b.g); expect(b.g.alive).toBe(false); expect(a.g.kills).toBe(1); expect(room.score[a.g.team]).toBe(1); expect(a.last("kill")).toMatchObject({ k: a.g.id, v: b.g.id, gun: rifle.name, head: true });
     const friend = room.squad.bots.find((x) => x.team === a.g.team)!, was = friend.hp; shoot(room, a.g, friend); expect(friend.hp).toBe(was);
+  });
+  test("health waits five seconds after a hit, then comes back faster the more there is", () => {
+    const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), wait = (s: number) => { for (let i = 0; i < s * TICKS; i++) { b.g.heard = Infinity; room.tick(1 / TICKS); } }; far(room, a.g); far(room, b.g);
+    shoot(room, a.g, b.g, { damage: 90 }); const left = b.g.hp; expect(left).toBeLessThan(20); expect(left).toBeGreaterThan(0);
+    wait(4.8); expect(b.g.hp).toBe(left); wait(1.2); const first = b.g.hp; wait(1); const second = b.g.hp; wait(1); expect(first).toBeGreaterThan(left); expect(b.g.hp - second).toBeGreaterThan((second - first) * 1.2); expect(b.g.hp).toBeLessThan(100); wait(3.2); expect(b.g.hp).toBe(100);
   });
   test("others are told somebody is on their way through the dark, but not where to, and not once they're dead", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), fade = readUp(JSON.stringify({ t: "fade", to: [1, 2, 3] }))!; far(room, a.g); far(room, b.g); room.hear(a.g, fade); expect(b.last("fade")).toEqual({ t: "fade", id: a.g.id }); expect(a.last("fade")).toBeUndefined();
@@ -139,4 +144,14 @@ test("a duel that is level when time runs out goes to sudden death", () => {
   const room = new Room("t", ground, "ducks", "duel"), a = enter(room, "a"), b = enter(room, "b"); room.clock = RULES.duel.limit; run(room, 0.5);
   expect(b.last("over")).toBeUndefined(); far(room, a.g); far(room, b.g); shoot(room, a.g, b.g);
   expect(b.last("over")!.score[a.g.team]).toBe(1);
+});
+
+test("a level is told to everyone, clamped at the door, and a browser that sends none still gets a seat", () => {
+  const room = new Room("t", ground), seatsOf = (m: ReturnType<typeof enter>) => m.last("welcome")!.seats, a = enter(room, "a"), b = enter(room, "b", 42);
+  expect(seatsOf(b).find((x) => x.name === "a")!.level).toBeUndefined(); expect(seatsOf(b).find((x) => x.name === "b")!.level).toBe(42); expect(seatsOf(b).filter((x) => !x.real).every((x) => x.level === undefined)).toBe(true);
+  for (const bad of [-1, 0, 2.5, NaN, Infinity, 1e9]) expect(room.join("z", () => {}, undefined, bad).level).toBe(0);
+  room.hear(a.g, readUp(JSON.stringify({ t: "lv", n: 77 }))!); expect(b.last("level")).toEqual({ t: "level", id: a.g.id, n: 77 }); expect(a.last("level")!.n).toBe(77);
+  const heard = b.got.length; room.hear(a.g, readUp(JSON.stringify({ t: "lv", n: 77 }))!); expect(b.got.length).toBe(heard);
+  room.hear(a.g, readUp(JSON.stringify({ t: "lv", n: 5000 }))!); expect(a.g.level).toBe(0); expect(readUp(JSON.stringify({ t: "lv", n: 1e9 }))).toBeNull(); expect(readUp(JSON.stringify({ t: "lv", n: "high" }))).toBeNull(); expect(readUp(JSON.stringify({ t: "lv" }))).toBeNull();
+  const c = enter(room, "c"); expect(seatsOf(c).find((x) => x.name === "b")!.level).toBe(42); expect(seatsOf(c).find((x) => x.name === "a")!.level).toBeUndefined();
 });

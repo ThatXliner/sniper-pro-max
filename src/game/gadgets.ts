@@ -48,7 +48,7 @@ export class Gadgets {
   private flying: { t: number; from: THREE.Vector3; to: THREE.Vector3 } | null = null;
   /** you stepped through the dark, from here */ onStep: (from: THREE.Vector3) => void = () => {};
   onBlast: (kind: NadeId, at: THREE.Vector3, cooked: number) => void = () => {};
-  onEvent: (e: "pin" | "throw" | "bounce" | "land" | "pop" | "shoot" | "bite" | "miss" | "blink" | "mark" | "fade" | "through" | "wall" | "pulse" | "rush" | "updraft" | "empty", at: THREE.Vector3) => void = () => {};
+  onEvent: (e: "pin" | "throw" | "bounce" | "land" | "pop" | "shoot" | "bite" | "miss" | "blink" | "mark" | "fade" | "through" | "wall" | "pulse" | "updraft" | "empty", at: THREE.Vector3) => void = () => {};
   /** your own throws, for telling others */ onThrow: (n: number, kind: NadeId, pos: THREE.Vector3, vel: THREE.Vector3) => void = () => {}; onBurst: (n: number, kind: NadeId, at: THREE.Vector3, cooked: number) => void = () => {};
   /** a wall of your own went up */ onWall: (n: number, at: THREE.Vector3, yaw: number) => void = () => {}; /** a part of anybody's wall is gone, shot down or not */ onBroke: (key: string, i: number, at: THREE.Vector3, shot: boolean) => void = () => {};
   readonly group = new THREE.Group();
@@ -176,6 +176,6 @@ export class Gadgets {
   /** Every pocket full, right now. */
   refill() { for (const q of [...Object.values(this.pockets), ...this.charges.values()]) { q.n = q.max; q.t = 0; } }
   /** Kills feed your power. */
-  reward() { const who = characterOf(this.kind); if (this.kind === "rush" && this.running > 0) this.running += 1; else this.tool.feed(who.perKill); }
+  reward() { this.tool.feed(characterOf(this.kind).perKill); }
   canHook(p: Player) { return this.kind === "grapple" && this.tool.n > 0 && !!this.world.cast(p.eyePos(), p.dir(), HOOK_RANGE); }
 }

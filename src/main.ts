@@ -7,6 +7,8 @@ import { Account } from "./net/account";
 import { Game } from "./game/game";
 import { Stats } from "./net/stats";
 import { Menu } from "./ui/menu";
+import { levelUp } from "./ui/levelup";
+import { levelFor } from "./game/level";
 import { MAPS } from "./world/build";
 
 const ui = document.querySelector("#ui")!, settings = loadSettings();
@@ -14,22 +16,23 @@ if (!MAPS.some((m) => m.id === settings.map)) settings.map = MAPS[0]!.id;
 const game = new Game(document.querySelector("#view")!, settings);
 game.audio.setVolume(settings.volume, settings.music);
 const career = new Career(), account = new Account(career, settings, (p) => { Object.assign(settings, p); saveSettings(settings); game.input.setKeys(keysFrom(settings.keys)); if (game.world) game.hold(); }), menu = new Menu(game, settings, account);
-career.onBank = () => void account.sync(); onSettings.add(() => account.changed()); const signedIn = account.refresh();
-ui.append(game.hud.root, menu.root);
+game.xp = () => account.totals.points; const up = levelUp(game.xp, () => account.user?.name ?? null), told = account.onChange; account.onChange = () => { up.watch.rebase(); told(); };
+career.onBank = () => { up.watch.bank(); game.live?.level(levelFor(game.xp())); void account.sync(); }; onSettings.add(() => account.changed()); const signedIn = account.refresh();
+ui.append(game.hud.root, menu.root, up.root);
 const stats = new Stats(settings, () => game.score);
 game.onScore = (s) => career.bank(s);
 game.onPhase = (p, r) => { if (p !== "playing") career.bank(game.score, r?.won); menu.show(p, r); stats.phase(p); };
 // most people leave by closing the tab
 addEventListener("pagehide", () => { career.bank(game.score); stats.end(true); account.flush(); });
 
-// every file three.js loads counts, and so do the bake fetches in world.ts; the total grows as the map reveals what it needs
-DefaultLoadingManager.onProgress = (_url, loaded, total) => boot.progress(loaded, total);
+// every file three.js loads counts, by its size, and so do the bake fetches in world.ts; the total grows as the map reveals what it needs
+const unwatch = boot.watch(DefaultLoadingManager);
 boot.expect(settings.map); boot.stage("Signing in", 0.06);
 try {
   // your own gun and keys if they come quickly, without holding the game up for a slow server
   await Promise.race([signedIn, new Promise((r) => setTimeout(r, 1500))]);
   boot.stage("Setting the light", 0.08);
-  await game.load(settings.map); DefaultLoadingManager.onProgress = undefined;
+  game.onStage = (t, last) => last ? boot.build(t) : boot.stage(t); await game.load(settings.map, unwatch);
   game.audio.playMusic("music_menu");
   menu.show("menu");
   addEventListener("pointerdown", () => void game.audio.start(), { once: true });
