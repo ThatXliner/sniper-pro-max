@@ -336,6 +336,23 @@ real = deepen(pk(real) + .8 * flt(pk(real), None, 320, 1), 3, .6); real /= loude
 under = pitch(deepen(load(OUT + "shot_fifty.webm"), 2.6, .5), .92); under /= loudest(under); T = np.arange(len(under))[:, None] / SR; die = lambda hold, t: np.exp(-np.maximum(0, T - hold) / t)
 under = flt(flt(under, None, 1200), None, 1200) * die(.09, .303) + flt(flt(under, 1200), 1200) * die(.05, .07)
 out("shot_bfg", mix(3, (real, 0, 1), (under, 0, 1)), -5.5, 128, o=.6)
+# melee, all recordings at the speed they were made: a short sword's swipe for the machete, a baseball bat through the air, a short stick's flick for the hammer, long bamboo for the stick;
+# a bat on a head with punches to a body under it, a hammer on a thigh, a wooden stick on a medicine ball and on a head
+MEL = lambda n, user: freesound(n, n // 1000, user, "melee")
+def take(x, a, L, rise=.1, pre=.004):
+    """L seconds of x from just before the first point after a where it reaches `rise` of its loudest"""
+    w = x[int(a * SR):int((a + L + .3) * SR)]; e = np.convolve(np.abs(w).max(1), np.ones(96) / 96, "same")
+    s = max(0, int(np.argmax(e > rise * e.max())) - int(pre * SR)); return w[s:s + int(L * SR)]
+blade, bat, flick, cane, canes = MEL(555732, 11888343), MEL(201216, 2900692), MEL(728718, 12863902), MEL(855844, 5287430), MEL(427979, 2247456)
+for i, a in enumerate((1.0, 5.5)): out(f"machete_swing{i + 1}", pk(flt(take(blade, a, .36, .05, .03), 250, 9000)), -19, 80, o=.1)
+for i, a in enumerate((1.9, 8.1)): out(f"bat_swing{i + 1}", pk(flt(take(bat, a, .3, .05, .05), 110, 12000)), -19, 80, o=.1)
+for i, a in enumerate((.8, 1.65)): out(f"hammer_swing{i + 1}", pk(flt(take(flick, a, .22, .05, .04), 200, 12000)), -21, 80, o=.07)
+out("stick_swing1", pk(flt(take(cane, 0, .45, .05, .05), 150, 12000)), -19, 80, o=.12)
+out("stick_swing2", pk(flt(take(canes, 10.1, .4, .05, .05), 150, 12000)), -19, 80, o=.12)
+heads, punches, thigh, ball, crown = MEL(328317, 5045665), MEL(241950, 2931583), MEL(515860, 10648660), MEL(569541, 12816528), MEL(735436, 11053383)
+for i, (a, b) in enumerate(((4.1, 4.6), (5.0, 12.6), (5.8, 3.15))): out(f"bat_hit{i + 1}", mix(.5, (pk(flt(take(heads, a, .45), 60)), 0, .85), (pk(flt(take(punches, b, .3), 50, 4000)), 0, .7)), -10, 96, o=.2)
+for i, a in enumerate((16.35, 17.25, 21.4)): out(f"hammer_hit{i + 1}", pk(flt(take(thigh, a, .26), 50, 2600, 4)), -11, 96, o=.14)
+for i, (x, a) in enumerate(((ball, 1.75), (ball, 3.05), (crown, 0))): out(f"stick_hit{i + 1}", pk(flt(take(x, a, .3), 70)), -11.5, 96, o=.16)
 # the level-up: brass, then celesta and piano over it for sparkle, all recordings, built by its own script
 if not ONLY or "levelup".startswith(ONLY): subprocess.run([sys.executable, "tools/audio/levelup_inst.py", "brass-sparkle", OUT + "levelup.webm"], check=True); meta["levelup"] = [1.44, "brass-sparkle"]
 else: meta["levelup"] = "kept"

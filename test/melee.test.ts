@@ -43,7 +43,7 @@ test("a hammer ends it at the head and not in one anywhere else; a bat and a sti
   for (const id of ["bat", "hockey_stick"]) expect(knife(id).cleave).toBe(true); expect(knife("bat").swing).toBeGreaterThan(knife("kukri").swing);
 });
 test("a hockey stick pushes whoever it hits", () => { expect(knife("hockey_stick").push).toBeGreaterThan(0); for (const k of KNIVES) if (k.id !== "hockey_stick") expect(k.push ?? 0).toBe(0); });
-test("blunt things sound blunt, blades keep the knife's", () => { for (const k of KNIVES) { expect(blunt(k)).toBe(!!k.sound); if (k.sound) { expect(k.sound.hit).not.toBe("knife_hit"); expect(k.sound.swing).not.toBe("knife_swing"); } } });
+test("blunt things sound blunt, blades keep the knife's hit, and everything new has a swing of its own", () => { for (const k of KNIVES) { if (blunt(k)) expect(k.sound?.hit).not.toBe("knife_hit"); if (k.sound) expect(k.sound.swing).not.toBe("knife_swing"); } for (const id of ["machete", "bat", "hammer", "hockey_stick"]) expect(knife(id).sound).toBeDefined(); });
 test("nothing is faster in the air than a bayonet is far, and every weapon can be picked up by what it is", () => {
   const bayonet = RIFLES.find((r) => r.id === "musket")!.flint!.bayonet; expect(bayonet.window[0]).toBeLessThan(bayonet.window[1]);
   for (const k of KNIVES) { expect(weaponOf(k.id)?.blade).toBe(k); expect(k.back).toBeGreaterThanOrEqual(Math.max(k.front, k.head ?? 0)); }
