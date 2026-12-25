@@ -29,7 +29,7 @@ const dip = ({ under: { gain: g } }: Desk, t: number, to: number) => { g.setTarg
 function speak(c: BaseAudioContext, d: Desk, { buffer, gain: loud }: Sound, v: Voice, now: number) {
   const s = c.createBufferSource(), g = gain(c, v.gain * loud); s.buffer = buffer; s.playbackRate.value = v.rate; if (v.bend) { const t = now + v.delay, end = t + buffer.duration / v.rate; s.playbackRate.setValueAtTime(v.rate * v.bend[0], t); s.playbackRate.linearRampToValueAtTime(v.rate * v.bend[1], end); } let head: AudioNode = s;
   if (v.muffle) { const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 9000 * Math.pow(0.07, v.muffle); head.connect(f); head = f; }
-  if (v.over) { d.tails.get(v.over)?.gain.setTargetAtTime(0, now, 0.03); d.tails.set(v.over, g); }
+  if (v.over) { d.tails.get(v.over)?.gain.setTargetAtTime(0, now + v.delay, 0.03); d.tails.set(v.over, g); }
   head.connect(g); let tail: AudioNode = g;
   if (v.at) { const p = c.createPanner(); p.panningModel = "HRTF"; p.distanceModel = "inverse"; p.refDistance = 5; p.rolloffFactor = 1.1; p.maxDistance = 200; p.positionX.value = v.at.x; p.positionY.value = v.at.y; p.positionZ.value = v.at.z; g.connect(p); tail = p; }
   tail.connect(v.ui ? d.ui : d.world); s.start(now + v.delay); return { s, tail };
@@ -83,7 +83,7 @@ export class Audio {
     const list = groups.get(cue); if (!list || this.hush) return;
     let pick = list[Math.floor(Math.random() * list.length)]!; if (list.length > 1 && this.last.get(cue) === list.indexOf(pick)) pick = list[(list.indexOf(pick) + 1) % list.length]!; this.last.set(cue, list.indexOf(pick));
     let delay = o.delay ?? 0, { muffle, gain } = { muffle: o.muffle ?? 0, gain: o.gain ?? 1 };
-    if (o.at && o.bus !== "ui" && !o.instant) { const d = o.at.distanceTo(this.eye); delay += travel(d); if (d > OCCLUDE_FROM && this.sees && !this.sees(this.eye, o.at)) ({ muffle, gain } = shade(muffle, gain, true)); }
+    if (o.at && o.bus !== "ui" && !o.instant) { const d = o.at.distanceTo(this.eye); delay += travel(d); if (d > OCCLUDE_FROM && this.sees && !this.sees(this.eye, this.near.lerpVectors(o.at, this.eye, 0.3 / d))) ({ muffle, gain } = shade(muffle, gain, true)); }
     const v: Voice = { pick, gain, rate: (o.rate ?? 1) * (1 + (Math.random() - 0.5) * 2 * (o.vary ?? 0.04)), delay, muffle, ui: o.bus === "ui", over: o.over, at: o.at, ...(o.passing ? { bend: bend(o.passing) } : {}) }; this.ear?.(v); this.say(v);
   }
   private sound(pick: string): Sound | undefined { const mine = this.own.get(pick as Slot); return mine ? { buffer: mine.buffer, gain: level(mine, pick as Slot) } : this.buf.get(pick); }
@@ -102,7 +102,7 @@ export class Audio {
     if (bed) { const s = c.createBufferSource(); s.buffer = bed; s.loop = true; s.connect(d.bed); s.start(0, Math.min(8, bed.duration / 2)); }
     o.clear.forEach(({ t, k }, i) => { if (i) d.duck.frequency.setTargetAtTime(murk(k), t, 0.06); else d.duck.frequency.value = murk(k); }); for (const { t, to } of o.dips) dip(d, t, to); for (const { t, v } of o.voices) { const s = this.sound(v.pick); if (s) speak(c, d, s, v, t); } return c.startRendering();
   }
-  /** whether the first point can see the second, to tell what a wall stands in front of. Set once a map is up. */ sees: ((from: THREE.Vector3, to: THREE.Vector3) => boolean) | null = null; private eye = new THREE.Vector3();
+  /** whether the first point can see the second, to tell what a wall stands in front of. Set once a map is up. */ sees: ((from: THREE.Vector3, to: THREE.Vector3) => boolean) | null = null; private eye = new THREE.Vector3(); /** short of the source, so the ground under a footstep or the wall a round hit doesn't count as in the way */ private near = new THREE.Vector3();
   listen(p: THREE.Vector3, f: THREE.Vector3) {
     this.eye.copy(p);
     const l = this.ctx?.listener; if (!l) return;
