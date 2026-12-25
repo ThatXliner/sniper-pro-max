@@ -95,6 +95,12 @@ for (const def of MAPS) test(`${def.id}: no bot freezes on an edge`, () => {
   const m = match("normal", v(...def.lanes[0]![1]!), def), last = new Map<Bot, { at: THREE.Vector3; t: number }>(); let worst = 0;
   m.run(90, () => { for (const b of m.squad.bots) { const l = last.get(b); if (!b.alive || b.brain.do === "hide" || b.brain.do === "peek" || !l || l.at.distanceTo(b.pos) > 0.4) { last.set(b, { at: b.pos.clone(), t: 0 }); continue; } l.t += 1 / 40; worst = Math.max(worst, l.t); } }); expect(worst).toBeLessThan(6);
 });
+test("one sent along the side of the crashed plane on Dunes doesn't stand leaning on its curve", () => {
+  // the hull bulges out over the sand, so what the body meets there faces down and counts as a ceiling
+  const def = MAPS.find((d) => d.id === "dunes")!, m = match("normal", v(0, -60, 0), def); m.run(3); const b = m.squad.bots.find((x) => x.alive)!, from = v(-33.63, 0.38, 3.99); let left = false;
+  b.pos.copy(from); b.vel.set(0, 0, 0); b.brain = { do: "travel", path: [v(-39.5, 0.23, -5.5), v(-41.5, 0.25, -4.5)], i: 0, post: null, stuck: 0 };
+  m.run(5, () => { if (!b.alive || b.pos.distanceTo(from) > 0.4) left = true; }); expect(left).toBe(true);
+});
 
 /** Levels that play with their heads, and the ones that don't. */
 const CLEVER = ["sweaty", "promax"] as const, PLAIN = LEVELS.filter((d) => !DIFFICULTY[d].craft), away = v(0, -60, 0);
