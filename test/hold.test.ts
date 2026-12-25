@@ -27,3 +27,8 @@ test("two levels before it shows is one splash, with the higher", () => {
 test("switching accounts drops a level that was waiting", () => {
   const r = rig(() => 0); r.hold.push(4); r.to(100); r.hold.cancel(); r.to(5000); expect(r.shown).toEqual([]);
 });
+test("the real timers aren't called as its own methods, which a browser refuses", () => {
+  const real = { set: globalThis.setTimeout, clear: globalThis.clearTimeout }, owners: unknown[] = [];
+  globalThis.setTimeout = function (this: unknown) { owners.push(this); return 1; } as never; globalThis.clearTimeout = function (this: unknown) { owners.push(this); } as never;
+  try { const h = new Hold(() => 0, () => {}); h.push(2); h.cancel(); expect(owners.length).toBe(3); for (const o of owners) expect(o).not.toBe(h); } finally { globalThis.setTimeout = real.set; globalThis.clearTimeout = real.clear; }
+});

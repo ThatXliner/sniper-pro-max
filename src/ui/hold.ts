@@ -3,8 +3,9 @@ export const GAP = 600;
 
 /** Holds a level-up back until the kill feedback has played out, and never lets it land on a ding. `ready` is the earliest time (on `now`'s clock) it may show, which moves back when another kill lands. */
 export class Hold {
+  // a browser throws if its timers are called as methods of anything but the window, so the defaults wrap them
   private level = 0; private since = 0; private timer: ReturnType<typeof setTimeout> | undefined;
-  constructor(private ready: () => number, private show: (level: number) => void, private now = () => performance.now(), private later: (f: () => void, ms: number) => ReturnType<typeof setTimeout> = setTimeout, private stop: (t: ReturnType<typeof setTimeout>) => void = clearTimeout) {}
+  constructor(private ready: () => number, private show: (level: number) => void, private now = () => performance.now(), private later: (f: () => void, ms: number) => ReturnType<typeof setTimeout> = (f, ms) => setTimeout(f, ms), private stop: (t: ReturnType<typeof setTimeout>) => void = (t) => clearTimeout(t)) {}
   /** A new level was reached. Reaching two before the first shows only shows the higher. */
   push(level: number) { if (!this.level) this.since = this.now(); this.level = Math.max(this.level, level); this.arm(); }
   /** Drops what is waiting, for a level that wasn't earned. */
