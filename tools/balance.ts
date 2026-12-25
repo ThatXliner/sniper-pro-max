@@ -1,0 +1,55 @@
+// Prints every gun's kill math side by side, then the pairs that sit closest together, so a rebalance starts from numbers instead of feel.
+// bun tools/balance.ts
+import { GUNS, gap, harm, type Rifle } from "../src/game/config";
+
+const HP = 100, RANGES = [10, 40, 90], ZONES = ["head", "torso", "limb"] as const;
+const silly = (r: Rifle) => !!(r.throws || r.bead || r.flint);
+const hits = (r: Rifle, zone: (typeof ZONES)[number], m: number) => { const d = harm(r, zone, m); return d <= 0 ? Infinity : Math.ceil(HP / d - 1e-9); };
+/** seconds from deciding to shoot to them being down: raise the sight, fire every shot it takes, and let the last one land */
+const ttk = (r: Rifle, zone: (typeof ZONES)[number], m: number) => { const n = hits(r, zone, m); return n === Infinity ? Infinity : r.ads + (n - 1) * gap(r) + m / r.velocity; };
+
+/** Each axis reads so that bigger is better for whoever holds the gun. */
+const AXES: Record<string, (r: Rifle) => number> = {
+  close: (r) => -ttk(r, "torso", 10),
+  mid: (r) => -ttk(r, "torso", 40),
+  far: (r) => -ttk(r, "torso", 90),
+  forgive: (r) => -hits(r, "limb", 40),
+  raise: (r) => -r.ads,
+  followup: (r) => -gap(r),
+  mobility: (r) => r.move,
+  bullet: (r) => r.velocity,
+  walls: (r) => r.power,
+};
+
+const fix = (v: number, d = 2) => (v === Infinity ? "—" : v.toFixed(d));
+const row = (cells: string[], widths: number[]) => cells.map((c, i) => (i ? c.padStart(widths[i]!) : c.padEnd(widths[i]!))).join("  ");
+
+const serious = GUNS.filter((r) => !silly(r));
+// every axis turned into a rank from 0 (worst) to 1 (best) among the serious guns, ties sharing one, so neither units nor one wild outlier set the weight
+const norm = Object.fromEntries(Object.entries(AXES).map(([k, f]) => {
+  const vs = serious.map((r) => { const v = f(r); return Number.isFinite(v) ? v : -Infinity; });
+  return [k, (r: Rifle) => { const v = f(r), x = Number.isFinite(v) ? v : -Infinity, below = vs.filter((w) => w < x).length, same = vs.filter((w) => w === x).length; return (below + (same - 1) / 2) / (vs.length - 1); }];
+})) as Record<string, (r: Rifle) => number>;
+const budget = (r: Rifle) => Object.values(norm).reduce((s, f) => s + f(r), 0);
+
+const head = ["gun", ...RANGES.map((m) => `hits h/t/l @${m}m`), "ttk t@10", "ttk t@40", "ttk t@90", "ads", "next", "move", "m/s", "wall", "budget"];
+const lines = GUNS.map((r) => [
+  r.name + (silly(r) ? " *" : ""),
+  ...RANGES.map((m) => ZONES.map((z) => fix(hits(r, z, m), 0)).join("/")),
+  ...RANGES.map((m) => fix(ttk(r, "torso", m))),
+  fix(r.ads), fix(gap(r)), fix(r.move), String(r.velocity), String(r.power),
+  silly(r) ? "" : fix(budget(r), 1),
+]);
+const widths = head.map((h, i) => Math.max(h.length, ...lines.map((l) => l[i]!.length)));
+console.log(row(head, widths)); console.log(widths.map((w) => "-".repeat(w)).join("  "));
+for (const l of lines) console.log(row(l, widths));
+console.log(`\nhits: shots to kill at ${HP} hp, head/torso/limb. ttk: ads + follow-ups + travel, torso. budget: sum of ${Object.keys(AXES).length} axes (${Object.keys(AXES).join(", ")}), each a 0..1 rank among the guns without a *.`);
+
+const pairs: { a: Rifle; b: Rifle; d: number; same: string[] }[] = [];
+for (let i = 0; i < serious.length; i++) for (let j = i + 1; j < serious.length; j++) {
+  const a = serious[i]!, b = serious[j]!, gaps = Object.entries(norm).map(([k, f]) => [k, Math.abs(f(a) - f(b))] as const);
+  pairs.push({ a, b, d: Math.hypot(...gaps.map(([, g]) => g)), same: gaps.filter(([, g]) => g < 0.1).map(([k]) => k) });
+}
+pairs.sort((x, y) => x.d - y.d);
+console.log("\nclosest pairs (distance across all axes, and the axes where they're within 10%):");
+for (const p of pairs.slice(0, 6)) console.log(`  ${fix(p.d)}  ${p.a.name} ~ ${p.b.name}  [${p.same.join(", ")}]`);

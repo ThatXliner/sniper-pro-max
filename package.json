@@ -12,6 +12,7 @@
     "assets": "bun tools/fetch-assets.ts",
     "irs": "bun tools/fetch-irs.ts",
     "bake": "bun tools/bake.ts",
+    "balance": "bun tools/balance.ts",
     "test": "bun test"
   },
   "dependencies": {
