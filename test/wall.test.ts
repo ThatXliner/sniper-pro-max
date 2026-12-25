@@ -72,14 +72,14 @@ test("a part has nothing to stand on over a drop, behind a corner or under a low
 });
 test("where you look is where it goes: the ground, the foot of a house, or under the end of your reach", () => {
   const eye = v(0, 1.62, 0), at = (pitch: number, yaw = 0) => spot(map, eye, v(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)));
-  expect(at(-0.2)!.z).toBeCloseTo(-1.62 / Math.tan(0.2), 1); expect(at(0)!.z).toBeCloseTo(-WALL.reach, 1); expect(at(0)!.y).toBeCloseTo(0, 2); const eye2 = v(0, 1.62, -15); expect(spot(map, eye2, v(0, 0.1, -1).normalize())!.z).toBeCloseTo(-30 + WALL.deep + 0.1, 1); expect(spot(map, v(15, 1.62, 0), v(1, 0, 0))).toBeNull();
+  expect(at(-0.2)!.z).toBeCloseTo(-1.62 / Math.tan(0.2), 1); expect(at(0)!.z).toBeCloseTo(-WALL.reach, 1); expect(at(0)!.y).toBeCloseTo(0, 2); const eye2 = v(0, 1.62, -23); expect(spot(map, eye2, v(0, 0.1, -1).normalize())!.z).toBeCloseTo(-30 + WALL.deep + 0.1, 1); expect(spot(map, v(15, 1.62, 0), v(1, 0, 0))).toBeNull();
 });
 test("somebody who joins late gets the wall as it stands", () => { const w = up(); shoot(rifle("awp"), v(3, 1.5, 0)); shoot(rifle("awp"), v(3, 1.5, 0)); tick(2); const there = map.apart(), late = new Walls(there), copy = late.raise(w.key, w.plan.at, w.plan.yaw, w.t, walls.gone(w))!; expect(copy.parts.map((q) => !!q)).toEqual([true, true, true, false]); expect(copy.parts[0]!.block.tall).toBe(WALL.tall); for (let t = 0; t < WALL.life - w.t + 0.05; t += 1 / 60) late.update(1 / 60); expect(there.blocks.length).toBe(0); });
 
-test("Shift looks where the wall should go, clicks, and waits for it to melt before the next one comes back", () => {
-  const p = new Player(world); p.spawn(v(0, 0, 0), 0); p.pitch = -0.15; const g = new Gadgets(world, pipe, fx, "wall"), said: string[] = [], told: number[] = []; g.onEvent = (e) => said.push(e); g.onWall = (n) => told.push(n); const wait = (s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) g.update(1 / 60, p, v(0, 0, 0)); }, who = characterOf("wall");
-  g.useTool(p); wait(0.1); expect(g.busy).toBe(true); expect(g.goal!.z).toBeCloseTo(-1.62 / Math.tan(0.15), 0); expect(world.blocks.length).toBe(0); g.useTool(p); expect(g.mark).toBeNull(); expect(g.tool.n).toBe(who.carry);
-  g.useTool(p); p.pitch = 1.2; wait(0.1); expect(g.goal).toBeNull(); g.go(p); expect(said.at(-1)).toBe("miss"); expect(g.tool.n).toBe(who.carry); p.pitch = -0.15; wait(0.1); g.go(p); expect(said.at(-1)).toBe("wall"); expect(told).toEqual([1]); expect(g.mark).toBeNull(); expect(g.tool.n).toBe(who.carry - 1); expect(world.blocks.length).toBe(WALL.parts);
+test("Shift looks where the wall should go, lets go, and waits for it to melt before the next one comes back", () => {
+  const p = new Player(world); p.spawn(v(0, 0, 0), 0); p.pitch = -0.2; const g = new Gadgets(world, pipe, fx, "wall"), said: string[] = [], told: number[] = []; g.onEvent = (e) => said.push(e); g.onWall = (n) => told.push(n); const wait = (s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) g.update(1 / 60, p, v(0, 0, 0)); }, who = characterOf("wall");
+  g.useTool(p); wait(0.1); expect(g.busy).toBe(true); expect(g.goal!.z).toBeCloseTo(-1.62 / Math.tan(0.2), 0); expect(world.blocks.length).toBe(0); g.useTool(p); expect(g.mark).toBeNull(); expect(g.tool.n).toBe(who.carry);
+  g.useTool(p); /* off the edge of the map */ p.pos.x = 15; p.yaw = -Math.PI / 2; p.pitch = 0; wait(0.1); expect(g.goal).toBeNull(); g.go(p); expect(said.at(-1)).toBe("miss"); p.pos.x = 0; p.yaw = 0; expect(g.mark).toBeNull(); expect(g.tool.n).toBe(who.carry); g.useTool(p); p.pitch = -0.2; wait(0.1); g.go(p); expect(said.at(-1)).toBe("wall"); expect(told).toEqual([1]); expect(g.mark).toBeNull(); expect(g.tool.n).toBe(who.carry - 1); expect(world.blocks.length).toBe(WALL.parts);
   wait(1); expect(world.clear(p.eyePos(), v(0, 1.6, -25))).toBe(false); g.useTool(p); expect(said.at(-1)).toBe("empty"); wait(WALL.life + who.refill - 1.5); expect(g.tool.n).toBe(who.carry - 1); wait(1); expect(g.tool.n).toBe(who.carry); expect(world.blocks.length).toBe(0);
   g.useTool(p); wait(0.1); g.go(p); g.still(); expect(world.blocks.length).toBe(0);
 });
@@ -104,4 +104,6 @@ test("a live room puts the wall up for everyone, wears it down on anyone's word 
   const key = `${a.g.id}:1`, standing = () => enter(room, "late").last("welcome")!.walls; run(room, 1); expect(standing()[0]!.slice(0, 5)).toEqual([key, ...at, 0.25]); expect(standing()[0]![6]).toBe(0); expect(enter(other, "x").last("welcome")!.walls).toEqual([]); expect(ground.collision.blocks.length).toBe(0);
   say({ t: "chip", key, i: 1, damage: 250.4 }); expect(b.last("chip")).toEqual({ t: "chip", key, i: 1, damage: 250 }); say({ t: "chip", key, i: 1, damage: 9999 }); expect(b.last("chip")!.damage).toBe(WALL.hp); expect(standing()[0]![6]).toBe(2); say({ t: "chip", key, i: 1, damage: 50 }); say({ t: "chip", key: "nope", i: 0, damage: 50 }); expect(b.got.filter((m) => m.t === "chip").length).toBe(2);
   run(room, WALL.life); expect(standing()).toEqual([]);
+  // from a roof, the street below is still in reach
+  room.hear(a.g, { t: "spawn", p: [at[0], at[1] + 11, at[2] + 9] }); a.g.alive = true; a.g.pos.set(at[0], at[1] + 11, at[2] + 9); say({ t: "wall", n: 3, p: at, yaw: 0 }); expect(b.last("wall")!.n).toBe(3);
 });

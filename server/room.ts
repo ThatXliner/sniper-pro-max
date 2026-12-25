@@ -10,7 +10,7 @@ import type { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
 import { Smoke } from "../src/game/smoke";
 import { blinds, caught, SHOVE, thrower } from "../src/game/throws";
-import { WALL, Walls } from "../src/game/wall";
+import { FALL, WALL, Walls } from "../src/game/wall";
 import { AGAIN, BREAK, EVERY, IDLE, MOST, QUIET, RULES, r2, r3, settled, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "../src/net/protocol";
 import type { MapDef } from "../src/world/kit";
 
@@ -117,7 +117,7 @@ export class Room {
       if (m.kind === "smoke") this.smoke.add(at);
       if (m.kind === "stun") { at.y += 0.3; for (const b of this.squad.bots) if (b.alive && b.team !== g.team) { const h = b.head(new THREE.Vector3()), D = h.distanceTo(at); if (D < NADES.stun.radius && this.world.clear(at, h)) this.squad.blind(b, 3.6 - 1.6 * (D / NADES.stun.radius)); } }
     }
-    else if (m.t === "wall") { const at = vec(m.p); if (!g.alive || this.rest || this.now - g.walled < 1 || at.distanceTo(g.pos) > WALL.reach + 4 || !this.walls.raise(`${g.id}:${m.n}`, at, m.yaw)) return; g.walled = this.now; this.tell({ t: "wall", id: g.id, n: m.n, p: m.p, yaw: m.yaw }, g); }
+    else if (m.t === "wall") { const at = vec(m.p); if (!g.alive || this.rest || this.now - g.walled < 1 || Math.hypot(at.x - g.pos.x, at.z - g.pos.z) > WALL.reach + 4 || Math.abs(at.y - g.pos.y) > WALL.reach + FALL + 4 || !this.walls.raise(`${g.id}:${m.n}`, at, m.yaw)) return; g.walled = this.now; this.tell({ t: "wall", id: g.id, n: m.n, p: m.p, yaw: m.yaw }, g); }
     else if (m.t === "chip") { const c = { key: m.key, i: m.i, damage: THREE.MathUtils.clamp(Math.round(m.damage), 0, DENT) }; if (!this.rest && c.damage && this.walls.chip(c)) this.tell({ t: "chip", ...c }, g); }
     else if (m.t === "decoy") this.squad.dropDecoy(g, vec(m.p));
   }

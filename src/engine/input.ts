@@ -60,6 +60,8 @@ export class Input {
   }
   /** True once per press. */
   take(a: Action) { return this.hit.delete(a); }
+  /** Whether it was just pressed, leaving it for whoever takes it. */
+  has(a: Action) { return this.hit.has(a); }
   axis(neg: Action, pos: Action) { return (this.down.has(pos) ? 1 : 0) - (this.down.has(neg) ? 1 : 0); }
   private kept = new Set<Action>();
   /** Leaves presses for the next frame, when it's too soon to act on them. */

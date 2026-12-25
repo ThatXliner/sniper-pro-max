@@ -94,7 +94,7 @@ export class Gadgets {
   /** Go to the marked spot, or put the wall up where it's marked. */
   go(p: Player) {
     const m = this.mark; if (!m || this.going) return;
-    if (m.to === "wall") { if (!m.plan || !this.tool.use()) { this.onEvent("miss", p.pos); return; } this.mark = null; this.running = WALL.life; const n = ++this.raised; this.wall(m.plan.at, m.plan.yaw, `${this.id}:${n}`); this.onWall(n, m.plan.at, m.plan.yaw); return; }
+    if (m.to === "wall") { this.mark = null; if (!m.plan || !this.tool.use()) { this.onEvent("miss", p.pos); return; } this.running = WALL.life; const n = ++this.raised; this.wall(m.plan.at, m.plan.yaw, `${this.id}:${n}`); this.onWall(n, m.plan.at, m.plan.yaw); return; }
     if (!m.way || !this.tool.use()) { this.onEvent("miss", p.pos); return; }
     m.going = true; m.t = 0; this.trip = { s: 0, from: p.pos.clone(), to: m.way.to.clone(), cut: null }; for (const i of [0, 1] as const) this.stand(i, p); this.onEvent("fade", p.pos);
   }

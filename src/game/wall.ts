@@ -2,7 +2,9 @@ import * as THREE from "three";
 import type { Block, Collision } from "../engine/world";
 
 /** Shift's wall: metres away it can go up, how many parts stand side by side, half the width and half the depth of one, how tall it gets, seconds it takes to rise and seconds it stands, and the damage one part takes before it breaks. */
-export const WALL = { reach: 25, parts: 4, wide: 1, deep: 0.25, tall: 3, rise: 0.3, life: 10, hp: 400 };
+export const WALL = { reach: 10, parts: 4, wide: 1, deep: 0.25, tall: 3, rise: 0.3, life: 10, hp: 400 };
+/** How far under where you're looking the ground may be. */
+export const FALL = 12;
 /** Where a wall goes: the middle of its foot, the way whoever raised it was facing, and for each part where it stands and how tall it can get there, or null where there's nothing to stand on. */
 export interface Plan { at: THREE.Vector3; yaw: number; parts: ({ foot: THREE.Vector3; tall: number } | null)[] }
 /** One part of a wall, standing. */
@@ -17,7 +19,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 /** The ground you're looking at, to the centimetre so every screen plans the same wall from it. Looking at a wall means its foot, and at the sky means whatever is below the end of your reach. */
 export function spot(world: Collision, eye: THREE.Vector3, dir: THREE.Vector3): THREE.Vector3 | null {
   const hit = world.cast(eye, dir, WALL.reach), flat = !!hit && hit.normal.y > 0.7 && !hit.block, from = hit ? hit.point.clone().addScaledVector(hit.normal, flat ? 0.05 : WALL.deep + 0.1) : eye.clone().addScaledVector(dir, WALL.reach);
-  const floor = world.bare.cast(from, DOWN, 12); return floor && floor.normal.y > 0.7 ? new THREE.Vector3(r2(floor.point.x), r2(floor.point.y), r2(floor.point.z)) : null;
+  const floor = world.bare.cast(from, DOWN, FALL); return floor && floor.normal.y > 0.7 ? new THREE.Vector3(r2(floor.point.x), r2(floor.point.y), r2(floor.point.z)) : null;
 }
 /** Lays a wall out across the way you're facing. Each part finds its own ground, so it goes up and down steps, stops short of a ceiling, and leaves a gap over a drop or behind a corner. `map` is the map with nothing standing on it. Null when no part of it has anywhere to stand. */
 export function plan(map: Collision, at: THREE.Vector3, yaw: number): Plan | null {
