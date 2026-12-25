@@ -140,3 +140,8 @@ test("a gun that holds one round takes no magazine, whatever was saved for it", 
 test("the Scout is the fastest sniper to run with and scope, and the fastest bolt", () => {
   const s = rifle("scout"); for (const r of RIFLES.filter((q) => q.scope !== "none" && q !== s)) { expect(s.move).toBeGreaterThan(r.move); expect(s.ads).toBeLessThan(r.ads); if (r.action === "bolt") expect(s.cycle).toBeLessThan(r.cycle); }
 });
+test("the Barrett kills a body through any wall it gets through, up to 80 m, and stops killing in one past 140 m", () => {
+  const r = rifle("barrett"), body = (m: number, wall = 0) => r.damage.torso * fade(r, m) * through(wall);
+  for (const m of [0, 40, 80]) expect(body(m, r.power)).toBeGreaterThanOrEqual(100); expect(body(90, r.power)).toBeLessThan(100); expect(body(140)).toBeGreaterThanOrEqual(100); expect(body(145)).toBeLessThan(100);
+  expect(rifle("bfg50").power).toBeGreaterThan(r.power); for (const id of ["intervention", "awp", "mosin"]) { const q = rifle(id); expect(q.damage.torso * through(q.power)).toBeLessThan(100); }
+});
