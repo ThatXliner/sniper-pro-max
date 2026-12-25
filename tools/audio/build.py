@@ -376,6 +376,8 @@ out("bottle_pop", pk(flt(load(BOT + "bottle-open-02.flac"), 120)), -17, 96, o=.0
 for i, (sw, sh) in enumerate((("02", "12"), ("03", "13"), ("04", "08"))): out(f"bottle_glug{i + 1}", mix(.8, (pk(flt(load(BOT + f"swallow-{sw}.flac"), 80)), 0, 1), (pk(flt(load(BOT + f"bottle-shake-{sh}.flac"), 150)), 0, .35)), -19, 96, o=.1)
 # and after the swallows, a big real burp (riippumattog, Freesound 815339, CC0), only cut and levelled
 burp = freesound(815339, 815, 15115102, "burp"); out("bottle_burp", pk(flt(burp[int(.15 * SR):int(1.05 * SR)], 70)), -12, 96, o=.12)
+# reaching down for the next bottle: a real cloth rustle (Shamewap, Freesound 389681, CC0), only cut and levelled
+out("bottle_reach", pk(flt(S(cloth, 4.6, .55), 200, 5200)), -27, 64, i=.03, o=.15)
 out("bottle_catch", mix(.35, (pk(flt(load(GLS + "bfh1_glass_hit_02.ogg"), 200)), 0, .8), (pk(flt(load(BOT + "bottle-shake-03.flac"), 100)), 0, .6)), -17, 96, o=.1)
 # the level-up: brass, then celesta and piano over it for sparkle, all recordings, built by its own script
 if not ONLY or "levelup".startswith(ONLY): subprocess.run([sys.executable, "tools/audio/levelup_inst.py", "brass-sparkle", OUT + "levelup.webm"], check=True); meta["levelup"] = [1.44, "brass-sparkle"]
