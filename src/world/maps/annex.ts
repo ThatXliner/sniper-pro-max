@@ -1,4 +1,5 @@
 import type { Kit, MapDef, Opening, Post } from "../kit";
+import { SPACES } from "../../engine/space";
 import type { PropId } from "../props";
 
 const posts: Post[] = [];
@@ -197,6 +198,7 @@ function build(k: Kit) {
 
 export const annex: MapDef = {
   id: "annex",
+  reverb: SPACES.annex!,
   name: "Night Shift",
   blurb: "Rooms off one long corridor, a metro platform, a cold yard.",
   bounds: { min: [-27.5, -1.6, -44], max: [26, 9.5, 44] },

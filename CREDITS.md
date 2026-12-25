@@ -22,6 +22,12 @@ CC0 sound libraries:
 - Freesound: Wdomino (517118 and siblings, footsteps), Eipeiknip (210102, brass on concrete), GryffDavid (318964, shell casings), Shamewap (389681, cloth), qubodup (67469, M67 grenade), FxKid2 (367622, debris), SypherZent (420674, cut), minituffy (385966, stab), Harrisando (466216, unsheathing), michorvath (270589, anvil), alienistcog (125932, a musket across a field), fennelliott (347647, a musket close up), Smukey9 (415146, rod on a pipe), Alexbuk (391794, door bolt), Anthousai (406555, pipe), Shamewap (389680, falling rod), shelbyshark (505197, cocking), DiArchangeli (462111, match), xenognosis (137259, salt), filo123 (804974, paper), Breviceps (458398, balloon), Kneeling (448002, cannon), wavecal22 (753109, compressed air), Bertsz (500912, squashed fruit), melissapons (178156, tomatoes), Kastenfrosch (521957, wet impact), C-V (516815, aerosol), ThunderQuads (467204, lighter), SomeoneCool15 (423777, lighter), 231189 (708619, paintball gun), Anthousai (448334, marbles), qubodup (840511, rocket), ReadeOnly (186933, whistle)
 - Dirty Weather's rain and sea, from OpenGameArt: [amb_rain_loop_2](https://opengameart.org/content/amb-rain-loop-2), [Rain gutter loop](https://opengameart.org/content/rain-gutter-loop), [Beach ocean waves](https://opengameart.org/content/beach-ocean-waves) by jasinski
 
+Each map's reverb convolves the world's sounds with real impulse responses from [OpenAIR](https://www.openair.hosting.york.ac.uk/), Audio Lab, University of York, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Trimmed, with the direct sound removed and the tail faded (`tools/fetch-irs.ts`):
+
+- [Troller's Gill](https://webfiles.york.ac.uk/OPENAIR/IRs/trollers-gill/): the open air, a limestone gorge
+- [Falkland Palace Royal Tennis Court](https://webfiles.york.ac.uk/OPENAIR/IRs/falkland-palace-royal-tennis-court/): rooms and under cover
+- [R1 Nuclear Reactor Hall](https://webfiles.york.ac.uk/OPENAIR/IRs/r1-nuclear-reactor-hall/): the freighter, a hall of concrete and steel
+
 The musket also uses recordings licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut up, mixed and pitched:
 
 - aaronsiler: [musket 1](https://freesound.org/people/aaronsiler/sounds/128977/) and [musket 3](https://freesound.org/people/aaronsiler/sounds/128979/), a flintlock from 1770

@@ -1,4 +1,5 @@
 import type { Kit, MapDef, Opening, Post } from "../kit";
+import { SPACES } from "../../engine/space";
 import type { PropId } from "../props";
 import { SIGNS, SIGN_SHEET, type SignId } from "../signs";
 import type { SurfaceId } from "../surfaces";
@@ -799,6 +800,7 @@ const SPAWN: V3[] = [[-3, 0, 44], [3, 0, 44.5], [-15.5, 0, 46.5], [-20.5, 0, 45]
 
 export const rooftops: MapDef = {
   id: "rooftops",
+  reverb: SPACES.rooftops!,
   name: "Blue Hour",
   blurb: "Jump the roofs, cut through the flats, race the last light.",
   bounds: { min: [-25, -7.2, -51], max: [25, 10, 51] },
