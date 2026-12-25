@@ -4,11 +4,11 @@ import bpy, math, os, subprocess, sys
 from mathutils import Quaternion, Vector
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."); OUT = os.path.join(ROOT, "public", "ui"); os.makedirs(OUT, exist_ok=True)
-COL = {"paint": (.09, .1, .09), "wood": (.2, .07, .025), "black": (.035, .036, .04), "steel": (.42, .43, .46), "nickel": (.5, .51, .53), "rubber": (.02, .02, .02), "glass": (.02, .06, .14), "accent": (.85, .28, .05), "brass": (.75, .48, .14), "lens": (.2, .5, .6), "hull": (.4, .03, .02), "blued": (.05, .06, .085), "leather": (.3, .12, .045), "copper": (.72, .27, .1), "primer": (.16, .05, .32), "spud": (.42, .27, .12), "striped": (.85, .82, .74), "bottle": (.02, .2, .06), "smoky": (.05, .055, .065), "ball_a": (.9, .06, .25), "ball_b": (.95, .5, .03), "ball_c": (.04, .45, .9)}
+COL = {"paint": (.09, .1, .09), "wood": (.2, .07, .025), "black": (.035, .036, .04), "steel": (.42, .43, .46), "nickel": (.5, .51, .53), "rubber": (.02, .02, .02), "glass": (.02, .06, .14), "accent": (.85, .28, .05), "brass": (.75, .48, .14), "lens": (.2, .5, .6), "hull": (.4, .03, .02), "blued": (.05, .06, .085), "leather": (.3, .12, .045), "tape": (.36, .37, .39), "screen": (.1, .75, 1), "copper": (.72, .27, .1), "primer": (.16, .05, .32), "spud": (.42, .27, .12), "striped": (.85, .82, .74), "bottle": (.02, .2, .06), "smoky": (.05, .055, .065), "ball_a": (.9, .06, .25), "ball_b": (.95, .5, .03), "ball_c": (.04, .45, .9)}
 DYE = {"awp": (.075, .085, .045), "scout": (.15, .165, .18), "barrett": (.24, .185, .11), "frag": (.09, .12, .035), "kabar": (.18, .055, .02), "kukri": (.09, .025, .01), "ak47": (.3, .125, .035), "m16": (.045, .047, .052), "ppsh": (.25, .1, .035), "r870": (.21, .075, .028), "sharps": (.22, .085, .03), "bb": (.24, .085, .03), "musket": (.23, .085, .028), "potato": (.72, .7, .62), "paintball": (.03, .13, .5), "firework": (.36, .19, .08)}
 RIFLES = {"intervention": "intervention", "awp": "awp", "scout": "scout", "mosin": "bolt_action_rifle_7_62", "dragunov": "dragunov", "barrett": "barrett", "ak47": "ak47", "m16": "m16", "ppsh": "ppsh", "sharps": "sharps", "musket": "musket", "potato": "potato"}
 SIDEARMS = {"pistol": "service_pistol", "r870": "r870", "deagle": "deagle", "bb": "bb", "paintball": "paintball", "firework": "firework"}
-GEAR = ["kabar", "karambit", "kukri", "frag", "impact", "stun", "suppressor", "brake", "reddot", "acog", "longscope", "sidedot", "sideacog", "bipod", "foregrip", "laser", "mosin_mag", "mosin_clip"]
+GEAR = ["kabar", "karambit", "kukri", "frag", "impact", "stun", "suppressor", "brake", "reddot", "acog", "longscope", "sidedot", "sideacog", "bipod", "foregrip", "laser", "mosin_mag", "mosin_clip", "musket_laser", "tracker"]
 SIDE, THREEQ = Vector((-6, -.5, .9)), Vector((-5, -3.4, 2))
 
 def scene(file, dye):
@@ -65,5 +65,6 @@ for n in GEAR:
     if n not in only: continue
     sc, cam = scene("gear", DYE.get(n)); o = bpy.data.objects[n]; o.location = (0, 0, 0); objs = [o]
     if n + "_glass" in bpy.data.objects: g = bpy.data.objects[n + "_glass"]; g.location = (0, 0, 0); objs.append(g)
+    if n in ("musket_laser", "tracker"): s = bpy.data.objects["stock_stub"]; s.location = (0, 0, 0); objs.append(s)
     if n.startswith("side"): [setattr(q, "rotation_mode", "XYZ") or setattr(q, "rotation_euler", (0, math.radians(45), 0)) for q in objs]
-    knife = n in ("kabar", "karambit", "kukri"); shoot(sc, cam, objs, n, SIDE if knife else THREEQ, roll=-90 if knife else 0)
+    knife = n in ("kabar", "karambit", "kukri"); shoot(sc, cam, objs, n, SIDE if knife else Vector((5, -3.4, 2)) if n == "tracker" else THREEQ, roll=-90 if knife else 0)

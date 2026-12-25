@@ -22,7 +22,7 @@ const models = { ...(await import("../src/game/models")) }; mock.module("../src/
 afterAll(() => { mock.module("../src/game/models", () => models); }); // it would stay for every test after these
 const { Gadgets } = await import("../src/game/gadgets");
 
-const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), fx = { puff() {}, emit() {}, impact() {}, trail() {}, peck() {}, bead() {}, roll() {} } as unknown as Fx, pipe = { smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline;
+const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), fx = { puff() {}, emit() {}, impact() {}, trail() {}, peck() {}, bead() {}, roll() {} } as unknown as Fx, pipe = { room: new Float32Array(400), smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline;
 // open ground, a house wall at z = -30, a ledge to the east that drops away, and a low roof to the west
 const k = new Kit(); k.slab("cobble", -60, 20, -1, 0, -60, 60); k.slab("cobble", -10, 10, 0, 6, -31, -30); k.slab("cobble", -40, -30, 2, 2.2, -5, 5);
 const map = new Collision(k.soup); let world: Collision, walls: Walls, broke: [number, string][];

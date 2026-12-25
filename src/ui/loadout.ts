@@ -1,5 +1,5 @@
 import { at as file } from "../engine/files";
-import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SIDEARMS, SLOTS, STOCK, TUNE_RANGE, fitted, harm, holdover, leastDrop, pace, plain, rifleOf, saveSettings, slotsOf, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
+import { KNIVES, NADES, PAINTS, PARTS, RIFLES, SIDEARMS, SLOTS, STOCK, TUNE_RANGE, fitted, harm, holdover, leastDrop, pace, plain, rifleOf, saveSettings, slotsOf, takes, tuned, type Knife, type Loadout, type Nade, type Rifle, type Settings, type Slot, type Tune } from "../game/config";
 import { gunKey, gunOn, type Action } from "../engine/keys";
 import { FAR } from "../game/range";
 import { WALK } from "../game/player";
@@ -56,7 +56,7 @@ const row = <T>(s: Stat<T>, now: T, next: T) => {
 interface Card { id: string; name: string; note: string; img?: string | undefined }
 const slotOf = (at: Bench) => SLOTS.find((s) => s.slot === at);
 /** Which picture shows a part. Magazines have one for each gun. */
-export const partPicture = (id: string, rifle: string) => (rifle === "mosin" ? ({ extended: "mosin_mag", quickmag: "mosin_clip" } as Record<string, string>)[id] : id === "extended" || id === "quickmag" ? `mag-${rifle}-${id}` : undefined) ?? id;
+export const partPicture = (id: string, rifle: string) => (rifle === "musket" && id === "laser" ? "musket_laser" : rifle === "mosin" ? ({ extended: "mosin_mag", quickmag: "mosin_clip" } as Record<string, string>)[id] : id === "extended" || id === "quickmag" ? `mag-${rifle}-${id}` : undefined) ?? id;
 const picture = (img: string | undefined) => (img ? `<img src="${file(`/ui/${img}.webp`)}" alt="" draggable="false"/>` : `<i class="bare"></i>`);
 /** The guns by kind, each with where it stops in `RIFLES`. */
 const SHELVES: [name: string, end: number][] = [["Heavy", 3], ["Light", 6], ["Rapid", 9], ["Single", 12]];
@@ -91,7 +91,7 @@ export class LoadoutScreen {
     if (this.at === "nade") return { title: "Grenade", now: l.nade, list: (["frag", "impact", "stun"] as const).map((k) => ({ id: k, name: NADES[k].name, note: NADES[k].note, img: k })) };
     if (this.at === "second") return { title: "Second gun", now: l.rifle, list: SIDEARMS.map((q) => ({ id: q.id, name: q.name, note: q.blurb, img: q.id })) };
     if (!slot) return { title: "Paint and tuning", now: "", list: [] };
-    return { title: slot.label, now: l.parts[slot.slot] ?? "", list: [{ id: "", name: slot.bare, note: slot.note, img: this.bare(slot.slot, r) }, ...PARTS.filter((p) => p.slot === slot.slot).map((p) => ({ id: p.id, name: p.name, note: p.note, img: partPicture(p.id, r) }))] };
+    return { title: slot.label, now: l.parts[slot.slot] ?? "", list: [{ id: "", name: slot.bare, note: slot.note, img: this.bare(slot.slot, r) }, ...PARTS.filter((p) => p.slot === slot.slot && takes(rifleOf(l), p)).map((p) => ({ id: p.id, name: p.name, note: p.note, img: partPicture(p.id, r) }))] };
   }
   private bare(slot: Slot, rifle: string) { return slot === "optic" ? `scope-${rifle}` : slot === "mag" && rifle !== "mosin" ? `mag-${rifle}` : undefined; }
 
@@ -107,7 +107,7 @@ export class LoadoutScreen {
     const focus = (document.activeElement as HTMLElement | null)?.dataset.key, here = this.slots.contains(document.activeElement); this.slots.replaceChildren(); this.slots.hidden = this.at === "knife" || this.at === "nade"; const parts = slotsOf(r);
     const tile = (at: Bench, label: string, art: string, value: string) => { const b = this.tag(button(at === this.at ? "on" : "", `${art}<span>${label}</span><b>${value}</b>`, () => this.go(at === this.at ? this.home : at)), `slot-${at}`), dot = () => this.dots.get(at as Slot); b.onpointerenter = () => dot()?.classList.add("lit"); b.onpointerleave = () => dot()?.classList.remove("lit"); this.slots.append(b); return b; };
     for (const s of parts) { const p = PARTS.find((q) => q.id === l.parts[s.slot]); tile(s.slot, s.label, picture(p ? partPicture(p.id, l.rifle) : this.bare(s.slot, l.rifle)), p?.name ?? s.bare); }
-    const tuned = !!this.s.tunes[r.id] || this.s.paints[r.id] !== undefined; if (parts.length) tile("paint", "Paint, tuning", `<i class="swatch" style="background:#${this.game.paint(r).toString(16).padStart(6, "0")}"></i>`, tuned ? "Yours" : "Stock");
+    const tuned = !!this.s.tunes[r.id] || this.s.paints[r.id] !== undefined; if (parts.length && !r.flint) tile("paint", "Paint, tuning", `<i class="swatch" style="background:#${this.game.paint(r).toString(16).padStart(6, "0")}"></i>`, tuned ? "Yours" : "Stock");
     const canvas = tile("recoil", "Recoil", "<canvas></canvas>", "Try it").querySelector("canvas")!; canvas.title = verdict(r, true); if (here && focus) this.slots.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
     const same = JSON.stringify([was.kick, was.hipSpread, was.cycle]) === JSON.stringify([r.kick, r.hipSpread, r.cycle]), set = (q: Rifle, color: string) => ({ holes: pattern(q, true), color, join: !!q.auto, ring: loose(q) });
     requestAnimationFrame(() => { if (canvas.isConnected) drawTarget(canvas, same ? [set(r, "#f6eee0")] : [set(was, "#f6eee066"), set(r, "#ffcf5c")], true); });

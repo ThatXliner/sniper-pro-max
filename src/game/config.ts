@@ -47,7 +47,7 @@ export interface Rifle {
   paint: number;
   /** seconds longer enemies need to work out where you are */
   notice?: number;
-  suppressed?: boolean; laser?: boolean; bipod?: boolean;
+  suppressed?: boolean; laser?: boolean; bipod?: boolean; /** draws where each ball really went */ tracker?: boolean;
   /** a second sight leaning off the side of the rail, and how long that one takes to raise */
   side?: Pick<Rifle, "scope" | "zoom" | "ads">;
 }
@@ -125,8 +125,12 @@ export const SLOTS: { slot: Slot; label: string; bare: string; note: string }[] 
   { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
   { slot: "under", label: "Under", bare: "Nothing", note: "No extra attachment." }, { slot: "mag", label: "Magazine", bare: "Stock", note: "The usual one." },
 ];
-/** The places this gun takes a part. One that holds a single round has no magazine to swap, a sidearm stays as it is, and nothing you can buy fits a silly gun. */
-export const slotsOf = (r: Pick<Rifle, "id" | "action" | "flint" | "throws">) => (r.flint || r.throws || SIDEARMS.some((q) => q.id === r.id) ? [] : SLOTS.filter((s) => s.slot !== "mag" || r.action !== "single"));
+/** The places this gun takes a part. One that holds a single round has no magazine to swap, a sidearm stays as it is, and nothing you can buy fits a silly gun. Nothing made since fits a musket either, but it gets one slot for the joke: a laser or a ballistic tracker, taped on. */
+export const slotsOf = (r: Pick<Rifle, "id" | "action" | "flint" | "throws">) => (r.throws || SIDEARMS.some((q) => q.id === r.id) ? [] : r.flint ? SLOTS.filter((s) => s.slot === "under") : SLOTS.filter((s) => s.slot !== "mag" || r.action !== "single"));
+/** The only parts a musket takes. The tracker goes on nothing else. */
+const TAPED = ["laser", "tracker"];
+/** Whether this gun takes this part: it has the slot, and a musket's slot holds only what can be taped on. */
+export const takes = (r: Pick<Rifle, "id" | "action" | "flint" | "throws">, p: Part) => slotsOf(r).some((s) => s.slot === p.slot) && (r.flint ? TAPED.includes(p.id) : p.id !== "tracker");
 /** Every part gives something and costs something. */
 export const PARTS: Part[] = [
   // first, so they're timed against the bare gun whatever optic goes on after
@@ -140,6 +144,7 @@ export const PARTS: Part[] = [
   { id: "bipod", slot: "under", name: "Bipod", note: "Crouch and stay put: no sway, little kick. Heavier.", fit: (r) => ({ bipod: true, move: r.move * 0.95 }) },
   { id: "foregrip", slot: "under", name: "Foregrip", note: "Scopes in faster, kicks a little more.", fit: (r) => ({ ...raise(r, 0.8), kick: r.kick * 1.12 }) },
   { id: "laser", slot: "under", name: "Laser", note: "Much tighter from the hip. They can see it too.", fit: (r) => ({ laser: true, hipSpread: r.hipSpread * 0.4, notice: (r.notice ?? 0) - 0.1 }) },
+  { id: "tracker", slot: "under", name: "Ballistic tracker", note: "Draws where each ball really went, and where it landed. Heavier to raise.", fit: (r) => ({ tracker: true, ads: r.ads * 1.15, move: r.move * 0.97 }) },
   { id: "extended", slot: "mag", name: "Extended", note: "More rounds. Slower reload.", fit: (r) => ({ mag: Math.ceil(r.mag * 1.5), reload: r.reload * 1.25 }) },
   { id: "quickmag", slot: "mag", name: "Quick mag", note: "Much faster reload. Fewer rounds.", fit: (r) => ({ mag: Math.max(3, Math.floor(r.mag * 0.75)), reload: r.reload * 0.58 }) },
 ];
@@ -150,7 +155,7 @@ export const partsOf = (f: Fitted = {}) => {
   const side = cantedPart(f.under) ?? cantedPart(f.side);
   return PARTS.filter((p) => p.canted ? p === side : f[p.slot] === p.id);
 };
-export const fitted = (r: Rifle, f?: Fitted): Rifle => partsOf(f).filter((p) => slotsOf(r).some((s) => s.slot === p.slot)).reduce((q, p) => ({ ...q, ...p.fit(q) }), r);
+export const fitted = (r: Rifle, f?: Fitted): Rifle => partsOf(f).filter((p) => takes(r, p)).reduce((q, p) => ({ ...q, ...p.fit(q) }), r);
 
 export interface Knife { id: string; name: string; blurb: string; /** seconds per swing */ swing: number; reach: number; /** half-angle of the cut, in degrees */ arc: number; /** cuts everyone in the arc instead of the first */ cleave: boolean; front: number; back: number; move: number }
 export const KNIVES: Knife[] = [
@@ -286,6 +291,8 @@ function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown }): Set
     if (!PARTS.some((p) => p.slot === "under" && p.id === parts.under) && cantedPart(side)) parts.under = side;
     return { ...l, parts };
   });
+  // a part that doesn't go on the gun it was saved for is dropped
+  for (const l of s.loadouts) for (const p of PARTS) if (l.parts[p.slot] === p.id && !takes(rifleOf(l), p)) delete l.parts[p.slot];
   if (!SIDEARMS.some((r) => r.id === s.second)) s.second = PISTOL.id;
   return { ...s, tunes: Object.fromEntries(Object.entries(s.tunes).map(([id, t]) => [now(id), t])) };
 }

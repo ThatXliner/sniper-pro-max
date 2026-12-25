@@ -96,7 +96,7 @@ describe("the switches", () => {
   test("you can't die, unless you'd like to", () => { expect(box({}).least).toBeGreaterThan(0); expect(box({ safe: false }).least).toBe(-Infinity); });
   test("magazines never run down, but a gun with one round still gets loaded", () => { expect([box({}).endless({ mag: 7 }), box({}).endless({ mag: 1 }), box({ ammo: false }).endless({ mag: 7 })]).toEqual([true, false, false]); });
   test("a refill fills every pocket at once", () => {
-    const k = new Kit(); k.slab("cobble", -60, 60, -1, 0, -60, 60); const w = new Collision(k.soup), p = new Player(w); p.spawn(v(0, 0, 0), 0); const g = new Gadgets(w, { smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "none");
+    const k = new Kit(); k.slab("cobble", -60, 60, -1, 0, -60, 60); const w = new Collision(k.soup), p = new Player(w); p.spawn(v(0, 0, 0), 0); const g = new Gadgets(w, { room: new Float32Array(400), smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "none");
     while (g.pull("frag", p)) g.toss(p); expect(g.pockets.frag.n).toBe(0); g.refill(); expect(g.pockets.frag.n).toBe(NADES.frag.carry); expect(g.pull("frag", p)).toBe(true);
   });
 });

@@ -15,7 +15,7 @@ let p: Player, g: InstanceType<typeof Gadgets>, now = 0, went: { kind: NadeId; a
 const step = (s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) { g.update(1 / 60, p, hand); now += 1 / 60; } };
 beforeEach(() => {
   p = new Player(world); p.spawn(new THREE.Vector3(0, 0, 0), 0); now = 0; went = [];
-  g = new Gadgets(world, { smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "none"); g.onBlast = (kind, at, cooked) => went.push({ kind, at, t: now, cooked });
+  g = new Gadgets(world, { room: new Float32Array(400), smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "none"); g.onBlast = (kind, at, cooked) => went.push({ kind, at, t: now, cooked });
 });
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 

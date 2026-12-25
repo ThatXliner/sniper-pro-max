@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Collision } from "../engine/world";
-import { MAX_SMOKE, type Pipeline } from "../engine/pipeline";
+import { MAX_SMOKE, ROOM, type Pipeline } from "../engine/pipeline";
 import { step } from "./lob";
 import { LAYER, lit } from "../engine/lighting";
 import type { Fx } from "./fx";
@@ -60,7 +60,7 @@ export class Gadgets {
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: AMBER }), ARC); this.dots.frustumCulled = false; this.dots.count = 0; this.group.add(this.dots);
     if (shade) { shade.world = world; this.group.add(shade.group); }
     this.walls = new Walls(world, (w, i, was, why) => { shatter(this.fx, was, why === "shot"); this.onBroke(w.key, i, new THREE.Vector3(was.x, was.y + was.tall / 2, was.z), why === "shot"); }); this.group.add(this.ice.group);
-    this.smoke = new Smoke(world, pipe.smoke.slice(0, MAX_SMOKE)); this.become(kind);
+    this.smoke = new Smoke(world, pipe.smoke.slice(0, MAX_SMOKE), pipe.room.subarray(0, MAX_SMOKE * ROOM)); this.become(kind);
   }
   /** Gives you another character's power. What's already in the air stays there, and each character's charges are kept, so changing back and forth is no way to refill them. */
   become(kind: Tool) {

@@ -15,6 +15,8 @@ export type QualityId = keyof typeof QUALITY;
 export const MAX_SMOKE = 6, /** and banks of powder smoke, in the slots after them */ MAX_POWDER = 3;
 /** A smoke is solid to bots and to the eye alike: nothing shows down a line that passes this share of its radius from the middle, unless the line is shorter than NEAR metres or the cloud is under MIN_SOLID across */
 export const SOLID = 0.86, NEAR = 3.5, MIN_SOLID = 1.2;
+/** Each cloud knows how far it may spread before a wall: FAN ways round, then up and down, padded to ROOM numbers */
+export const FAN = 32, ROOM = 36;
 const CLOUDS = MAX_SMOKE + MAX_POWDER;
 const vert = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }`;
 const RECON = /* glsl */ `
@@ -41,7 +43,7 @@ export const screen: ScreenState = { scope: 0, scopeX: 0, scopeY: 0, scopeRadius
 export class Pipeline {
   readonly renderer: THREE.WebGLRenderer;
   shadows!: SunShadows;
-  readonly smoke = Array.from({ length: CLOUDS }, () => new THREE.Vector4(0, -100, 0, 0)); /** how solid each cloud is, from 1 to 0 */ readonly thick = new Float32Array(CLOUDS).fill(1);
+  readonly smoke = Array.from({ length: CLOUDS }, () => new THREE.Vector4(0, -100, 0, 0)); /** how solid each cloud is, from 1 to 0 */ readonly thick = new Float32Array(CLOUDS).fill(1); /** where walls stop each cloud, ROOM numbers apiece */ readonly room = new Float32Array(CLOUDS * ROOM).fill(99);
   private hdr!: THREE.WebGLRenderTarget;
   private aoA!: THREE.WebGLRenderTarget; private aoB!: THREE.WebGLRenderTarget;
   private vol!: THREE.WebGLRenderTarget; private volB!: THREE.WebGLRenderTarget;
@@ -95,19 +97,26 @@ export class Pipeline {
 
     this.volume = pass(/* glsl */ `
       precision highp sampler3D; precision highp sampler2DShadow;
-      varying vec2 vUv; uniform highp sampler2D uDepth; uniform vec3 uCam; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform vec3 uFogTint; uniform float uDensity; uniform float uHeight; uniform float uShafts; uniform float uHaze; uniform float uGusts; uniform float uTime; uniform vec4 uSmoke[ ${CLOUDS} ]; uniform float uThick[ ${CLOUDS} ]; uniform vec3 uFlashPos; uniform vec3 uFlashCol; ${RECON} ${SHADOW_GLSL} ${GI_GLSL}
+      varying vec2 vUv; uniform highp sampler2D uDepth; uniform vec3 uCam; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform vec3 uFogTint; uniform float uDensity; uniform float uHeight; uniform float uShafts; uniform float uHaze; uniform float uGusts; uniform float uTime; uniform vec4 uSmoke[ ${CLOUDS} ]; uniform float uThick[ ${CLOUDS} ]; uniform vec4 uRoom[ ${(CLOUDS * ROOM) / 4} ]; uniform vec3 uFlashPos; uniform vec3 uFlashCol; ${RECON} ${SHADOW_GLSL} ${GI_GLSL}
       float h31( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
       float vn( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
         return mix( mix( mix( h31( i ), h31( i + vec3( 1, 0, 0 ) ), f.x ), mix( h31( i + vec3( 0, 1, 0 ) ), h31( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
                     mix( mix( h31( i + vec3( 0, 0, 1 ) ), h31( i + vec3( 1, 0, 1 ) ), f.x ), mix( h31( i + vec3( 0, 1, 1 ) ), h31( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
+      float wall( int k, int j ) { return uRoom[ k * ${ROOM / 4} + j / 4 ][ j % 4 ]; }
+      /* how much of cloud k is left at d from its middle once the walls round it have had their say. Smoke.inside asks the same */
+      float room( int k, vec3 d ) {
+        float f = fract( atan( d.z, d.x ) / 6.2831853 ) * ${FAN}.0; int j = int( f ) % ${FAN}; float x = wall( k, j ), y = wall( k, ( j + 1 ) % ${FAN} ), lo = min( x, y );
+        float r = mix( mix( x, y, fract( f ) ), lo, smoothstep( 1.3, 2.0, max( x, y ) / max( lo, 0.05 ) ) ), h = d.y > 0.0 ? wall( k, ${FAN} ) : wall( k, ${FAN + 1} );
+        return clamp( ( r + 0.05 - length( d.xz ) ) / 0.4, 0.0, 1.0 ) * clamp( ( h + 0.05 - abs( d.y ) ) / 0.4, 0.0, 1.0 );
+      }
       float smokeAt( vec3 p ) {
         float s = 0.0;
         for ( int i = 0; i < ${CLOUDS}; i++ ) {
           if ( uSmoke[ i ].w <= 0.0 ) continue;
           vec3 q = ( p - uSmoke[ i ].xyz ) / vec3( 1.0, 0.8, 1.0 ); float r = length( q ) / uSmoke[ i ].w;
-          if ( r > 1.12 ) continue; if ( r < 0.7 && uThick[ i ] >= 1.0 ) return 1.0;
+          if ( r > 1.12 ) continue; float w = room( i, p - uSmoke[ i ].xyz ); if ( w <= 0.0 ) continue; if ( r < 0.7 && uThick[ i ] >= 1.0 ) { s = max( s, w ); continue; }
           float n = vn( p * 1.1 + vec3( 0, -uTime * 0.18, uTime * 0.07 ) ) * 0.6 + vn( p * 2.7 - vec3( uTime * 0.1, uTime * 0.25, 0 ) ) * 0.28 + vn( p * 6.1 ) * 0.12;
-          /* a thin one goes ragged before it's gone */ s = max( s, uThick[ i ] * uThick[ i ] * smoothstep( 1.0, 0.84, r + ( n - 0.5 ) * 0.34 + ( 1.0 - uThick[ i ] ) * n ) );
+          /* a thin one goes ragged before it's gone */ s = max( s, w * uThick[ i ] * uThick[ i ] * smoothstep( 1.0, 0.84, r + ( n - 0.5 ) * 0.34 + ( 1.0 - uThick[ i ] ) * n ) );
         }
         return s;
       }
@@ -126,11 +135,11 @@ export class Pipeline {
           if ( uSmoke[ k ].w <= 0.0 ) continue;
           vec3 oc = uCam - uSmoke[ k ].xyz;
           /* from outside, a grenade's cloud hides whoever is in or behind it outright, glowing visors too */
-          if ( k < ${MAX_SMOKE} && uThick[ k ] >= 1.0 && uSmoke[ k ].w >= ${MIN_SOLID.toFixed(2)} && len > ${NEAR.toFixed(2)} ) { vec3 sq = oc / vec3( 1.0, 0.8, 1.0 ), v = dir * len / vec3( 1.0, 0.8, 1.0 ); float r = uSmoke[ k ].w * ${SOLID.toFixed(3)}; solid = solid || ( dot( sq, sq ) > r * r && length( sq + v * clamp( -dot( sq, v ) / dot( v, v ), 0.0, 1.0 ) ) < r ); }
+          if ( k < ${MAX_SMOKE} && uThick[ k ] >= 1.0 && uSmoke[ k ].w >= ${MIN_SOLID.toFixed(2)} && len > ${NEAR.toFixed(2)} ) { vec3 sq = oc / vec3( 1.0, 0.8, 1.0 ), v = dir * len / vec3( 1.0, 0.8, 1.0 ); float r = uSmoke[ k ].w * ${SOLID.toFixed(3)}; vec3 m = sq + v * clamp( -dot( sq, v ) / dot( v, v ), 0.0, 1.0 ); solid = solid || ( dot( sq, sq ) > r * r && length( m ) < r && room( k, m * vec3( 1.0, 0.8, 1.0 ) ) > 0.5 ); }
           if ( K < 0.02 ) continue; float R = uSmoke[ k ].w * 1.12, b = dot( oc, dir ), c = dot( oc, oc ) - R * R, h = b * b - c;
           if ( h <= 0.0 ) continue; h = sqrt( h );
           /* standing in it, you can make out what's within a few metres; from outside it's a wall */
-          float in_ = 1.0 - smoothstep( 0.85, 1.15, length( oc / vec3( 1.0, 0.8, 1.0 ) ) / uSmoke[ k ].w );
+          float in_ = ( 1.0 - smoothstep( 0.85, 1.15, length( oc / vec3( 1.0, 0.8, 1.0 ) ) / uSmoke[ k ].w ) ) * step( 0.5, room( k, oc ) );
           float t0 = max( -b - h, 0.0 ), t1 = min( min( -b + h, len ), t0 + mix( 40.0, 8.0, in_ ) );
           if ( t1 <= t0 ) continue;
           /* the wall of a cloud is all you can see of it, so spend the steps there */
@@ -167,7 +176,7 @@ export class Pipeline {
         L += M * near; T *= K;
         gl_FragColor = vec4( L, T );
       }`, {
-      ...rec, ...shared, uCam: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Vector3() }, uFogTint: { value: new THREE.Vector3(1, 1, 1) }, uDensity: { value: 0.01 }, uHeight: { value: 8 }, uShafts: { value: 1 }, uHaze: { value: 0 }, uGusts: { value: 0 }, uSmoke: { value: this.smoke }, uThick: { value: this.thick },
+      ...rec, ...shared, uCam: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Vector3() }, uFogTint: { value: new THREE.Vector3(1, 1, 1) }, uDensity: { value: 0.01 }, uHeight: { value: 8 }, uShafts: { value: 1 }, uHaze: { value: 0 }, uGusts: { value: 0 }, uSmoke: { value: this.smoke }, uThick: { value: this.thick }, uRoom: { value: this.room },
       uFlashPos: { value: new THREE.Vector3() }, uFlashCol: { value: new THREE.Vector3() },
     });
     this.volBlur = pass(/* glsl */ `
