@@ -204,3 +204,4 @@ test("every part a gun can take has a picture to show on its card", async () => 
   const { partPicture } = await import("../src/ui/loadout");
   for (const r of RIFLES) for (const p of PARTS.filter((q) => takes(r, q))) expect(`${r.id} ${p.id} ${existsSync(`public/ui/${partPicture(p.id, r.id)}.webp`)}`).toBe(`${r.id} ${p.id} true`);
 });
+test("a straight-pull bolt leaves the Mosin five rounds", () => { expect(fitted(RIFLES.find((r) => r.id === "mosin")!, { mag: "straight" }).mag).toBe(5); });
