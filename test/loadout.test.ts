@@ -50,7 +50,7 @@ test("a gun that was listed twice keeps the kit in use, or else the one with mor
 });
 
 test("no mix of parts costs a rifle any of its damage or breaks its numbers", () => {
-  expect(kits.length).toBe(5 * 3 * 9 * 3);
+  expect(kits.length).toBe(6 * 3 * 9 * 3);
   for (const r of RIFLES) for (const f of kits) { const q = fitted(r, f); expect(q.damage).toEqual(r.damage); if (r.action === "single") expect(q.mag).toBe(1); else expect(q.mag).toBeGreaterThanOrEqual(3); expect(Number.isInteger(q.mag)).toBe(true); for (const n of [q.ads, q.reload, q.move, q.velocity, q.kick, ...q.zoom]) expect(n).toBeGreaterThan(0); }
 });
 test("fitting parts leaves the stock rifle alone", () => { const r = RIFLES[0]!, before = JSON.stringify(r); fitted(r, { optic: "reddot", muzzle: "suppressor", under: "bipod", mag: "extended" }); expect(JSON.stringify(r)).toBe(before); });

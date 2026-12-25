@@ -59,7 +59,7 @@ export interface Rifle {
   notice?: number;
   /** how far off, in metres, a shot can be heard when it's more than most guns */
   loud?: number;
-  suppressed?: boolean; laser?: boolean; bipod?: boolean; /** marks where to aim for each head in view, and draws where each ball went */ tracker?: boolean;
+  suppressed?: boolean; laser?: boolean; bipod?: boolean; /** marks where to aim for each head in view, and draws where each ball went */ tracker?: boolean; /** a musket with its sights knocked off, held low and level under the crosshair */ bare?: boolean;
   /** a second sight, canted off the side of the rail or standing on top of it, and how long that one takes to raise */
   side?: Pick<Rifle, "scope" | "zoom" | "ads">;
 }
@@ -110,7 +110,7 @@ export const RIFLES: Rifle[] = [
   // the other way round from the rest: nothing much in a doorway, the most of any body shot but the big two down a long street
   { id: "sharps", name: "Sharps 1874", model: "sharps", blurb: "One big, slow bullet that hits harder the farther it flies. Aim high, and stay out of doorways.", action: "single", cycle: 0.3, mag: 1, reload: 1.4, ads: 0.28, zoom: [3, 6], move: 0.95, velocity: 236, drop: GRAVITY, power: 3.4, kick: 1.55, damage: { head: 300, torso: 150, limb: 85 }, hipSpread: 2.8, scope: "ladder", sound: { shot: "shot_sharps", pitch: 1, low: 1.35 }, paint: 0x744525, falloff: [[15, 0.28], [60, 1]] },
   { id: "musket", name: "Brown Bess", model: "musket", blurb: "One lead ball and a great deal of smoke. It goes roughly where you point it.", action: "single", cycle: 0.3, mag: 1, reload: 6, ads: 0.26, zoom: [1.25, 1.25], move: 0.94, velocity: 294, drop: GRAVITY, power: 1.6, kick: 1.7, damage: { head: 300, torso: 180, limb: 90 }, hipSpread: 1.6, scope: "none", sound: { shot: "shot_musket", pitch: 1, low: 1.5 }, paint: 0x945a30,
-    only: ["laser", "tracker"],
+    only: ["noirons", "laser", "tracker"],
     flint: { wander: 0.9, hang: 0.12, bayonet: { id: "bayonet", name: "Bayonet", blurb: "", swing: 0.85, reach: 3.7, arc: 7, cleave: false, front: 130, back: 240, move: 1 } } },
   { id: "potato", name: "Potato cannon", model: "potato", blurb: "It's a potato, and it's coming in fast. Nobody wants that on their gravestone.", action: "single", throws: { what: "potato", girth: 0.06, near: 3 }, cycle: 0.3, mag: 1, reload: 3.2, ads: 0.24, zoom: [1.25, 1.25], move: 0.96, velocity: 116, drop: GRAVITY, zero: 12, power: 0, kick: 1.2, damage: { head: 200, torso: 150, limb: 110 }, hipSpread: 1.8, scope: "none", sound: { shot: "shot_potato", pitch: 1, low: 0 }, paint: 0xe4e1d6 },
   // the one for walls: nothing else may have more `power`, and three seconds between shots is what that costs
@@ -144,8 +144,8 @@ export const SLOTS: { slot: Slot; label: string; bare: string; note: string }[] 
   { slot: "optic", label: "Optic", bare: "Stock sight", note: "What it came with." }, { slot: "muzzle", label: "Muzzle", bare: "Stock", note: "Nothing on the end." },
   { slot: "under", label: "Under", bare: "Nothing", note: "No extra attachment." }, { slot: "mag", label: "Magazine", bare: "Stock", note: "The usual one." },
 ];
-/** The places this gun takes a part. One that holds a single round has no magazine to swap, a sidearm stays as it is, and nothing you can buy fits a silly gun. Nothing made since fits a musket either, but it gets one slot for the joke: a laser or a ballistic tracker, taped on. */
-export const slotsOf = (r: Pick<Rifle, "id" | "action" | "flint" | "throws">) => (r.throws || SIDEARMS.some((q) => q.id === r.id) ? [] : r.flint ? SLOTS.filter((s) => s.slot === "under") : SLOTS.filter((s) => s.slot !== "mag" || r.action !== "single"));
+/** The places this gun takes a part. One that holds a single round has no magazine to swap, a sidearm stays as it is, and nothing you can buy fits a silly gun. Nothing made since fits a musket either, but it gets one slot for the joke, a laser or a ballistic tracker taped on, and you choose whether it keeps its sights. */
+export const slotsOf = (r: Pick<Rifle, "id" | "action" | "flint" | "throws">) => (r.throws || SIDEARMS.some((q) => q.id === r.id) ? [] : r.flint ? SLOTS.filter((s) => s.slot === "optic" || s.slot === "under") : SLOTS.filter((s) => s.slot !== "mag" || r.action !== "single"));
 /** Whether this gun takes this part: it has the slot, the part is on its list if it keeps one (and a part that waits to be listed is), and it doesn't refuse it. */
 export const takes = (r: Pick<Rifle, "id" | "action" | "flint" | "throws" | "only" | "refuses">, p: Part) => slotsOf(r).some((s) => s.slot === p.slot) && (r.only ? r.only.includes(p.id) : !p.listed) && !r.refuses?.includes(p.id) && !(p.unscopes && GUNS.find((g) => g.id === r.id)?.scope === "none");
 /** The parts of a kit that this gun takes. */
@@ -159,6 +159,7 @@ export const PARTS: Part[] = [
   { id: "notchside", slot: "under", alt: "side", name: "Side notch irons", note: "Notch and post, canted to the side. A bit closer. Heavier, and the main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.04, move: r.move * 0.99, side: { scope: "none", zoom: [1.15, 1.15], ads: r.ads * (r.scope === "none" ? 0.95 : 0.46) } }) },
   { id: "ghostside", slot: "under", alt: "side", name: "Side ghost ring", note: "Ring and post, canted to the side. The quickest to raise, a wider view. Heavier, and the main sight is a little slower.", fit: (r) => ({ ads: r.ads * 1.04, move: r.move * 0.99, side: { scope: "none", zoom: [1.1, 1.1], ads: r.ads * (r.scope === "none" ? 0.85 : 0.36) } }) },
   { id: "ironless", slot: "optic", unscopes: true, name: "Ironless", note: "Take the scope off. A clean, open view, quick to raise, but no zoom.", fit: (r) => ({ scope: "none", zoom: [1.1, 1.1], ads: r.ads * 0.4 }) },
+  { id: "noirons", slot: "optic", listed: true, name: "No irons", note: "Off come the sights. You hold it low and level and look along the barrel, the way it was drilled.", fit: () => ({ bare: true }) },
   { id: "reddot", slot: "optic", name: "Red dot", note: "Almost no zoom and a clear view. Quicker than a scope.", fit: (r) => ({ scope: "dot", zoom: [1.35, 1.35], ads: r.ads * (r.scope === "none" ? 0.95 : 0.5) }) },
   { id: "acog", slot: "optic", name: "ACOG", note: "2×, quick to look through.", fit: (r) => ({ scope: "chevron", zoom: [2, 2], ads: r.ads * (r.scope === "none" ? 1.1 : 0.72) }) },
   { id: "longscope", slot: "optic", name: "Long range", note: "Up to twice the zoom. Slower to raise.", fit: (r) => ({ scope: "mildot", zoom: [r.zoom[0] * 1.5, Math.max(r.zoom[1], r.zoom[0] * 1.4) * 1.9], ads: r.ads * (r.scope === "none" ? 1.6 : 1.2) }) },

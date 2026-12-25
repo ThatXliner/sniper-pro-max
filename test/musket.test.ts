@@ -9,7 +9,7 @@ import { Bot, animate } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
 import { LINGER, Tracker, landing } from "../src/game/tracker";
 import { cleanHeld, readUp } from "../src/net/protocol";
-import { KNIVES, PARTS, RAMROD, RIFLES, fitted, gap, holdover, slotsOf, tuned, weaponOf, zeroLift } from "../src/game/config";
+import { KNIVES, PARTS, RAMROD, RIFLES, fitted, gap, holdover, loadSettings, slotsOf, tuned, weaponOf, zeroLift } from "../src/game/config";
 import { COCKED, DRILL, Flintlock, RODDED, during } from "../src/game/flintlock";
 import type { Fx } from "../src/game/fx";
 import { Powder } from "../src/game/powder";
@@ -78,19 +78,30 @@ test("a ramrod or bayonet kill has an award of its own and leaves your accuracy 
 });
 test("the bayonet reaches farther than any knife, is slower, and kills", () => { for (const k of KNIVES) { expect(bayonet.reach).toBeGreaterThan(k.reach); expect(bayonet.swing).toBeGreaterThan(k.swing); } expect(bayonet.front).toBeGreaterThanOrEqual(100); });
 
-test("one slot, and only a laser or the tracker fits it, whatever was saved; tuning keeps its flint", () => {
-  expect(slotsOf(musket).map((s) => s.slot)).toEqual(["under"]);
-  for (const p of PARTS) { const q = fitted(musket, { [p.slot]: p.id }); if (p.id === "laser" || p.id === "tracker") expect(q).not.toEqual(musket); else expect(q).toEqual(musket); }
+test("a sight choice and one slot underneath, where only a laser or the tracker fits, whatever was saved; tuning keeps its flint", () => {
+  expect(slotsOf(musket).map((s) => s.slot)).toEqual(["optic", "under"]);
+  for (const p of PARTS) { const q = fitted(musket, { [p.slot]: p.id }); if (p.id === "laser" || p.id === "tracker" || p.id === "noirons") expect(q).not.toEqual(musket); else expect(q).toEqual(musket); }
   for (const id of ["laser", "tracker"]) { const q = fitted(musket, { under: id }); expect(q.flint).toEqual(musket.flint!); expect(q.damage).toEqual(musket.damage); expect(q.velocity).toBe(musket.velocity); expect(q.drop).toBe(musket.drop); }
   expect(fitted(musket, { under: "laser" }).laser).toBe(true); expect(fitted(musket, { under: "tracker" }).tracker).toBe(true); expect(fitted(musket, { under: "tracker" }).laser).toBeUndefined();
   expect(tuned(fitted(musket, { under: "tracker" }), { cycle: 2 }).flint).toEqual(musket.flint!);
 });
+test("taking the irons off changes how it looks and nothing else, with or without the tracker, and keeps the irons by default", () => {
+  expect(fitted(musket, { optic: "noirons" })).toEqual({ ...musket, bare: true }); expect(fitted(musket, { optic: "noirons", under: "tracker" })).toEqual({ ...fitted(musket, { under: "tracker" }), bare: true });
+  expect(fitted(musket, { under: "tracker" }).bare).toBeUndefined(); expect(fitted(musket, {}).bare).toBeUndefined();
+  for (const r of RIFLES.filter((r) => r.id !== "musket")) expect(fitted(r, { optic: "noirons" }).bare).toBeUndefined();
+});
+test("a Bess saved before the sight choice comes back with its irons, and one saved without them keeps that", () => {
+  const load = (parts: object) => { const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => JSON.stringify({ loadouts: [{ rifle: "musket", parts, knife: "kabar", nade: "frag" }], pick: 0 }) } as unknown as Storage; try { return loadSettings().loadouts.find((l) => l.rifle === "musket")!.parts; } finally { globalThis.localStorage = was; } };
+  expect(load({ under: "tracker" })).toEqual({ under: "tracker" }); expect(fitted(musket, load({ under: "tracker" })).bare).toBeUndefined(); expect(load({ optic: "noirons", under: "laser" })).toEqual({ optic: "noirons", under: "laser" });
+});
 test("the tracker has a cost, and goes on no other gun", () => { expect(fitted(musket, { under: "tracker" }).ads).toBeGreaterThan(musket.ads); expect(fitted(musket, { under: "tracker" }).kick).toBeGreaterThan(musket.kick); for (const r of RIFLES.filter((r) => r.id !== "musket")) expect(fitted(r, { under: "tracker" }).tracker).toBeUndefined(); });
-test("a musket's tracker survives the network and a bad part doesn't", () => {
+test("a musket's tracker and sight choice survive the network and a bad part doesn't", () => {
   const send = (parts: object) => cleanHeld({ id: "musket", parts, paint: musket.paint }).parts;
   expect(send({ under: "tracker" })).toEqual({ under: "tracker" }); expect(send({ under: "laser" })).toEqual({ under: "laser" }); expect(send({ under: "bipod", optic: "acog", mag: "extended", muzzle: "brake" })).toEqual({});
   expect(cleanHeld({ id: "awp", parts: { under: "tracker" }, paint: 0 }).parts).toEqual({});
   const up = readUp(JSON.stringify({ t: "hold", held: { id: "musket", parts: { under: "tracker" }, paint: musket.paint } }))!; expect((up as { held: { parts: object } }).held.parts).toEqual({ under: "tracker" });
+  expect(send({ optic: "noirons", under: "laser" })).toEqual({ optic: "noirons", under: "laser" }); expect(send({ optic: "ironless" })).toEqual({}); expect(cleanHeld({ id: "awp", parts: { optic: "noirons" }, paint: 0 }).parts).toEqual({});
+  const bare = readUp(JSON.stringify({ t: "hold", held: { id: "musket", parts: { optic: "noirons", under: "tracker" }, paint: musket.paint } }))!; expect((bare as { held: { parts: object } }).held.parts).toEqual({ optic: "noirons", under: "tracker" });
 });
 test("the tracker writes down the flight, ending where the ball came down", () => {
   const k = new Kit(); k.slab("concrete", -20, 20, -90, 20, -61, -60);

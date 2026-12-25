@@ -46,6 +46,17 @@ def shoot(sc, cam, objs, name, look, w=440, h=248, tall=1.0, span=None, roll=0, 
 
 turned = lambda d: Vector((d.y, -d.x, d.z))  # scans face +X
 def family(o): return [q for q in [o, *o.children_recursive] if q.type == "MESH"]
+def bess(sc, cam, every):
+    """The Bess's irons are made in the game (models.ts sights()), so they're made again here: close on the breech with them on, for its stock sight, and without, for No irons."""
+    mat = bpy.data.materials.new("irons"); mat.use_nodes = True; b = mat.node_tree.nodes["Principled BSDF"].inputs; b["Base Color"].default_value = (*COL["black"], 1); b["Roughness"].default_value = .45
+    stud = bpy.data.objects["stud"].matrix_world.translation; sx, sz = stud.x, -stud.y  # back to the game's axes: y up, z along the gun
+    F, R = dict(up=.011, base=.062, wide=.0025, deep=.007), dict(z=.02, top=.09, notch=.086, plate=.081, base=.06, wide=.019, ear=.004, stem=.005, deep=.008)
+    def bit(w, top, base, d, x, z):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(x, -z, (top + base) / 2)); o = bpy.context.object; o.scale = (w, d, top - base); o.data.materials.append(mat); bpy.ops.object.transform_apply(scale=True); return o
+    irons = [bit(F["wide"], stud.z + F["up"], F["base"], F["deep"], sx, sz), bit(R["stem"], R["plate"], R["base"], R["deep"], 0, R["z"]), bit(R["wide"], R["notch"], R["plate"], R["deep"], 0, R["z"]), *[bit(R["ear"], R["top"], R["notch"], R["deep"], x * (R["wide"] - R["ear"]) / 2, R["z"]) for x in (-1, 1)]]
+    at = Vector((0, -R["z"], R["notch"] - .015))
+    for objs, name in (([*every, *irons], "scope-musket"), (every, "noirons")): shoot(sc, cam, objs, name, Vector((-.5, -5, .9)), span=.2, at=at)  # from behind, down the barrel
+
 only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*RIFLES, *SIDEARMS, *GEAR]
 for rid, file in RIFLES.items():
     if rid not in only: continue
@@ -57,6 +68,7 @@ for rid, file in RIFLES.items():
     if s: shoot(sc, cam, family(s), f"scope-{rid}", turn(THREEQ))
     # Ironless: the gun with its scope off, close on where the scope sat
     if s and rid in IRONLESS: scope = family(s); ps = [o.matrix_world @ v.co for o in scope for v in o.data.vertices]; shoot(sc, cam, [o for o in every if o not in scope], f"ironless-{rid}", turn(THREEQ), span=.55, at=sum(ps, Vector()) / len(ps) - Vector((0, 0, .05)))
+    if rid == "musket": bess(sc, cam, every)
     m = bpy.data.objects.get("mag")
     span = m and max(m.dimensions.z * 1.45, m.dimensions.y) * 2.1
     if m: [shoot(sc, cam, family(m), f"mag-{rid}{k}", THREEQ, tall=t, span=span, wide=t if rid == "ppsh" else 1) for k, t in (("", 1), ("-extended", 1.2 if rid == "ppsh" else 1.45), ("-quickmag", .8))]
