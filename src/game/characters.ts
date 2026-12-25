@@ -1,5 +1,8 @@
 import type { Tool } from "./config";
 
+/** How far Reel can fire a hook, in metres. */
+export const HOOK_RANGE = 64;
+
 /** Who you play as. Each has one power on a key and one small thing that's always true. */
 export interface Character {
   tool: Tool; name: string; power: string; /** the power in plain words, for the list */ plain: string; does: string; also: string;
@@ -10,7 +13,7 @@ export interface Character {
   /** 24 by 24 line drawing */ icon: string;
 }
 export const CHARACTERS: Character[] = [
-  { tool: "grapple", name: "Reel", power: "Grapple", plain: "Grapple hook", does: "Hook anything within 48 m and fly to it. Hook again mid-swing to chain them, or jump to let go.", also: "Hooks only come back with your feet on the ground, one every 3 s. A kill hands you one anywhere.", carry: 3, refill: 3, perKill: 3, cloth: 0x9a5b2c, vest: 0x23303a, visor: 0xffb347, icon: '<path d="M4 20 15 9M12 6l6-2 2 0-0 2-2 6-3-3zM4 20l3 0M4 20l0-3"/>' },
+  { tool: "grapple", name: "Reel", power: "Grapple", plain: "Grapple hook", does: `Hook anything within ${HOOK_RANGE} m and fly to it. Hook again mid-swing to chain them, or jump to let go.`, also: "Hooks only come back with your feet on the ground, one every 3 s. A kill hands you one anywhere.", carry: 3, refill: 3, perKill: 3, cloth: 0x9a5b2c, vest: 0x23303a, visor: 0xffb347, icon: '<path d="M4 20 15 9M12 6l6-2 2 0-0 2-2 6-3-3zM4 20l3 0M4 20l0-3"/>' },
   { tool: "blink", name: "Skip", power: "Teleport", plain: "Teleport", does: "Look where you want to be, up to 30 m away or on top of a wall, then click to fade out and step from the shadows there.", also: "They keep shooting at the spot you left, and you arrive quietly. A kill takes 5 s off the wait.", carry: 1, refill: 25, perKill: 5, cloth: 0x2f5f78, vest: 0xb9b4a6, visor: 0x6fe3ff, icon: '<path d="M14 4v16M18 6v12M9 8v8M5 10.5v3"/>' },
   { tool: "wall", name: "Shift", power: "Wall", plain: "Raise a wall of ice", does: "Hold it to see where the wall goes, up to 10 m away, and let go to raise it. Shoot first to call it off.", also: "It's 8 m wide and 3 m tall, takes 2 s to grow and melts after 10 s. Each of its four parts can be shot down.", carry: 1, refill: 14, perKill: 4, lasts: 10, cloth: 0x4b3f78, vest: 0xd0c8ba, visor: 0xc79bff, icon: '<path d="M3 20h18M4.500 20V7l3.500-2.500V20M8 20V5.500L12 3.500V20M12 20V4l4 2.500V20M16 20V7.500l3.500 2V20"/>' },
   { tool: "pulse", name: "Sonar", power: "Pulse", plain: "See through walls", does: "See every enemy through walls for 6 s, with a mark on each head your gun can reach.", also: "The number is how much stone is in the way. A kill takes 5 s off the wait.", carry: 1, refill: 7.5, perKill: 5, lasts: 6, cloth: 0x4d6b3c, vest: 0x2b2620, visor: 0xb8ff6a, icon: '<circle cx="12" cy="12" r="2"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.500 7.500a6.400 6.400 0 0 1 0 9M4.500 4.500a10.600 10.600 0 0 0 0 15M19.500 4.500a10.600 10.600 0 0 1 0 15"/>' },

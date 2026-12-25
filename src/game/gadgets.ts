@@ -5,7 +5,7 @@ import { step } from "./lob";
 import { LAYER, lit } from "../engine/lighting";
 import type { Fx } from "./fx";
 import type { Player, Route } from "./player";
-import { characterOf } from "./characters";
+import { characterOf, HOOK_RANGE } from "./characters";
 import { NADES, type NadeId, type Tool } from "./config";
 import { loadGear } from "./models";
 import { FADE, PULL, over, type Trip } from "./passage";
@@ -19,7 +19,7 @@ interface Can { kind: NadeId; mesh: THREE.Object3D; vel: THREE.Vector3; spin: TH
 const REACH = 30;
 /** Looking this near to where your rope already is, in metres, isn't asking for another. */
 const SAME = 5;
-const HOOK_RANGE = 48, ARC = 26, AMBER = new THREE.Color(0xffc94a).multiplyScalar(2.2);
+const ARC = 26, AMBER = new THREE.Color(0xffc94a).multiplyScalar(2.2);
 
 
 /** A refilling pocket: `n` charges, one back every `every` seconds. */
