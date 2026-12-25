@@ -1135,7 +1135,7 @@ def grenades():
     # M84 stun: hex caps with holes through a thin body
     b = [stand(up([(-.05, .0165), (.05, .0165)], "black"))] + [stand(up([(z, .023), (z + .002, .025), (z + .012, .025), (z + .014, .023)], "steel", 6)) for z in (-.06, .046)] + [rod((math.cos(a / 6 * math.tau + .52) * .012, math.sin(a / 6 * math.tau + .52) * .012, z), (math.cos(a / 6 * math.tau + .52) * .0225, math.sin(a / 6 * math.tau + .52) * .0225, z), .0052, .0052, "black", 12, .0003) for a in range(6) for z in (-.026, 0, .026)] + [stand(up([(-.005, .017), (.005, .017)], "accent"))] + fuze(.062, .085); join(b, "stun")
 
-IRON_LEN, IRON_SIDE, IRON_EYE = .17, .07, .035  # sight radius; how far a side pair stands off the rail; eye relief behind the rear sight
+IRON_LEN, IRON_SIDE, IRON_EYE = .17, .058, .16  # sight radius; how far a side pair stands off the rail; eye relief behind the rear sight
 SIDE_DOT, SIDE_ACOG = .056, .046  # how far a side sight stands off the rail, enough to clear a scope
 def parts():
     """Optics sit on z=0 with the shooter behind them. Muzzle parts start at y=0. Under-barrel parts hang from z=0."""
@@ -1161,16 +1161,17 @@ def parts():
     # notch or ring, the post, and a narrow stem under each: a notch plate with shoulders level with the post tip, or a thin ring round it with wings either side
     def irons(ring, rise, bar):
         circ = lambda r: [(math.cos(i / 28 * math.tau) * r, math.sin(i / 28 * math.tau) * r) for i in range(28)]; lo = -rise
-        stem = lambda y, top, w, d: box((0, y, (lo + top) / 2), (w, d, top - lo), "black", .0006)
-        post = [box((0, IRON_LEN, -.0035), (.0018, .003, .007), "steel", .0003)]
+        # a blade tapering from the rail up to just under the sight, edge-on to the eye so it reads as a hairline
+        stem = lambda y, top, w: plate([(y - .006, lo), (y + .006, lo), (y + .0012, top), (y - .0012, top)], -w / 2, w / 2, "black", .0003)
+        post = [box((0, IRON_LEN, -.003), (.0014, .0016, .006), "steel", .0002)]
         if ring:
-            r = plate(circ(.0078), -.001, .001, "black", .0003, [circ(.006)]); r.data.transform(Matrix.Rotation(math.radians(90), 4, "Z"))
-            rear = [r, stem(0, -.0074, .0042, .0035)]
-            front = [stem(IRON_LEN, -.0075, .0048, .006), box((0, IRON_LEN, -.0078), (.0124, .004, .0016), "black", .0004)] + post + [box((sx * .0056, IRON_LEN, -.0042), (.0012, .004, .0072), "black", .0003) for sx in (-1, 1)]
+            r = plate(circ(.0058), -.0006, .0006, "black", .0002, [circ(.0048)]); r.data.transform(Matrix.Rotation(math.radians(90), 4, "Z"))
+            rear = [r, stem(0, -.0056, .0016)]
+            front = [stem(IRON_LEN, -.006, .0018)] + post
         else:
-            rear = [stem(0, -.006, .0042, .0035), box((0, 0, -.00525), (.013, .0025, .0015), "black", .0003)] + [box((sx * .00395, 0, -.00225), (.0052, .0025, .0045), "black", .0003) for sx in (-1, 1)]
-            front = [stem(IRON_LEN, -.007, .0048, .006)] + post + [box((0, IRON_LEN - .0017, -.0011), (.0018, .0006, .0018), "accent", .0002)]
-        base = [box((0, y, lo), (.022, .02, .008), "steel", .0012) for y in (0, IRON_LEN)] + ([box((0, IRON_LEN / 2, lo), (.01, IRON_LEN, .007), "steel", .001)] if bar else [])
+            rear = [stem(0, -.0048, .0016), box((0, 0, -.0042), (.0085, .0014, .0012), "black", .0002)] + [box((sx * .0026, 0, -.0019), (.0031, .0014, .0035), "black", .0002) for sx in (-1, 1)]
+            front = [stem(IRON_LEN, -.006, .0018)] + post + [box((0, IRON_LEN - .001, -.0003), (.0015, .0005, .0015), "accent", .0002)]
+        base = [box((0, y, lo), (.011, .012, .005), "black", .0008) for y in (0, IRON_LEN)]
         objs = rear + front + base
         for o in objs: o.data.transform(Matrix.Translation((0, 0, rise)))
         return objs
