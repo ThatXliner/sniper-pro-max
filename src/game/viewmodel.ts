@@ -16,6 +16,8 @@ import { Murk } from "./shade";
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const ease = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 /** How far a musket noses up for its front sight to stand level with its rear one, both seen from the eye. */
+/** How far below the eye a Bess without sights is held, aimed. */
+const BARE = 0.05;
 const level = (g: GunModel) => { const { stud } = g.flint!, eye = g.at.sight; return Math.atan2(eye.y - stud.y, eye.z - stud.z); };
 const NONE = [0, 0, 0, 0, 0, 0], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), NOTURN = new THREE.Quaternion(), TMP = hold();
 const copy = (a: Hold, b: Hold) => { a.pos.copy(b.pos); a.quat.copy(b.quat); for (let i = 0; i < JOINTS; i++) a.curl[i] = b.curl[i]!; return a; };
@@ -147,7 +149,9 @@ export class ViewModel {
     this.away(dt, (fresh && act.kind === "draw") || (!!this.blade && g.root.visible)); this.stir(dt, cam, p, ads, sprinting && act.kind === "idle", hidden);
     this.raise += ((this.pinned ? 1 : 0) - this.raise) * (1 - Math.exp(-13 * dt)); this.tossed += dt; this.took = grab(this.trip < 0 ? 9 : this.trip); const lift = Math.max(this.raise, this.took.up);
     if (this.blade) { this.knife(dt, p, act, look); this.finish(dt, cam, p, fresh); this.was = { move: p.move.at, hidden }; return; }
-    const e = ease(ads), free = 1 - e, pistol = !!r.handgun, over = g.side ? ease(cant) : 0, lean = (g.lean ?? 0) * over, eye = g.at.sight.clone().lerp(g.side ?? g.at.sight, over).applyAxisAngle(v(0, 0, 1), lean); if (g.flint) eye.applyAxisAngle(v(1, 0, 0), level(g));
+    const e = ease(ads), free = 1 - e, pistol = !!r.handgun, over = g.side ? ease(cant) : 0, lean = (g.lean ?? 0) * over, eye = g.at.sight.clone().lerp(g.side ?? g.at.sight, over).applyAxisAngle(v(0, 0, 1), lean), bare = !!(g.flint && r.tracker);
+    // with the tracker on, the Bess has no sights: it's held level and low, its top line just under the crosshair
+    if (g.flint?.irons) g.flint.irons.visible = !bare; if (bare) eye.y += BARE; else if (g.flint) eye.applyAxisAngle(v(1, 0, 0), level(g));
     const target = (pistol ? v(0.12, -0.15, -0.4) : v(0.15, -0.205, -0.4)).lerp(v(-eye.x, -eye.y, -eye.z - (pistol ? 0.3 : g.flint ? 0.24 : 0.075)), e), rot = v(0.035 * (1 - ads), 0.06 * (1 - ads), lean * THREE.MathUtils.lerp(0.2, 1, e));
     target.add(v(0.004, -0.014, 0.012).multiplyScalar(Math.sin(over * Math.PI) * ads)).add(v(0.05, -0.05, 0.05).multiplyScalar(lift)); rot.add(v(-0.12, 0.1, -0.35).multiplyScalar(lift));
     const heft = r.heft ?? 0, slack = dt / (1 + 0.45 * heft); this.carry(p, ads, pistol, target, rot, heft);
@@ -155,7 +159,7 @@ export class ViewModel {
     const t = "t" in act ? act.t : 0, s = this.script, calm = act.kind === "bolt" ? 1 - ads * 0.72 : 1, still = act.kind === "draw" && fresh; if (still) { this.body.reset(); this.works2.reset(); this.hand.R.reset(); this.hand.L.reset(); }
     const off = this.body.step(dt, s ? s.gun(t).map((n) => n * calm) : NONE, fresh && !still); target.add(v(off[0], off[1], off[2])); rot.add(v(off[3], off[4], off[5]));
     if (s) for (const [k, push, twist] of s.beats) if (from < k && t >= k && (from >= 0 || k > 0.02)) { this.nudge.push(push[0] * calm, push[1] * calm, push[2] * calm); this.tilt.push(twist[0] * calm, twist[1] * calm, twist[2] * calm); }
-    if (g.flint) this.brace(dt, g, act, e, this.run.v * free, target, rot);
+    if (g.flint) this.brace(dt, g, act, e, this.run.v * free, target, rot, bare);
     const lag = this.lag.step(slack, THREE.MathUtils.clamp(-look.y * 0.0022, -0.07, 0.07) * (1 - ads * 0.8), THREE.MathUtils.clamp(-look.x * 0.0022, -0.09, 0.09) * (1 - ads * 0.8)), kp = this.pos.step(slack), kr = this.rot.step(slack), np = this.nudge.step(slack), nr = this.tilt.step(slack);
     this.holder.position.copy(target).add(kp).add(np).add(v(lag.y * 0.28, -lag.x * 0.2, 0)); this.holder.rotation.set(rot.x + (kr.x + nr.x) * 0.1 + lag.x, rot.y + (kr.y + nr.y) * 0.1 + lag.y, rot.z + (kr.z + nr.z) * 0.1 - lag.y * 0.7, "YXZ");
 
@@ -263,9 +267,9 @@ export class ViewModel {
   lock: Lock = { done: 1, lit: false, rod: "home" };
   private stand = { w: new Glide(19), at: stance(0) }; private lockwork = [1, 0]; private wrist = { w: new Glide(25), at: handAt(0), left: 0 };
   /** Follows the drill's stances, always gliding, so it can be picked up or dropped at any step. The bayonet goes in along the way you're looking. */
-  private brace(dt: number, g: GunModel, act: GunAct, aimed: number, s: number, target: THREE.Vector3, rot: THREE.Vector3) {
+  private brace(dt: number, g: GunModel, act: GunAct, aimed: number, s: number, target: THREE.Vector3, rot: THREE.Vector3, bare: boolean) {
     // aiming, the muzzle comes up until the front sight stands level with the rear one. From the hip it swings in, or all that length would be hidden behind itself
-    rot.x += aimed * level(g); rot.add(v(0.05, 0.14, 0).multiplyScalar((1 - aimed) * (1 - s))); target.add(v(0.02, 0, 0).multiplyScalar(1 - aimed));
+    rot.x += aimed * (bare ? 0 : level(g)); rot.add(v(0.05, 0.14, 0).multiplyScalar((1 - aimed) * (1 - s))); target.add(v(0.02, 0, 0).multiplyScalar(1 - aimed));
     const S = this.stand, on = act.kind === "reload" && act.t < COCKED, k = 1 - Math.exp(-13 * dt); if (on) { const to = stance(act.t); if (S.w.v < 0.02) S.at = to; else S.at = S.at.map((v, i) => v + (to[i]! - v) * k); } S.w.step(dt, +on);
     const [x, y, z, a, b, c] = S.at as [number, number, number, number, number, number]; target.lerp(v(x, y, z), S.w.v); rot.lerp(v(a, b, c), S.w.v);
     if (act.kind === "lunge") { const back = seg(act.t, 0, 0.2) * (1 - seg(act.t, 0.2, 0.34)), out = seg(act.t, 0.18, 0.34) * (1 - seg(act.t, 0.46, 0.95)); target.add(v(0, 0.02, 0.12).multiplyScalar(back)).add(v(-0.1, 0.06, -0.3).multiplyScalar(out)); rot.add(v(0.02, 0.05, 0.1).multiplyScalar(back)).add(v(-0.03, 0.02, -0.12).multiplyScalar(out)); }
