@@ -166,6 +166,6 @@ test("the Mosin goes without its scope and still refuses what it refused", () =>
   expect(cleanHeld({ id: "ak47", parts: { optic: "ironless" }, paint: 0 }).parts).toEqual({});
 });
 test("a gun that has taken Ironless keeps it when asked again with its fitted numbers", () => { const r = fitted(mosin, { optic: "ironless" }); expect(takes(r, ironless)).toBe(true); expect(partsFor(r, { optic: "ironless" }).map((p) => p.id)).toEqual(["ironless"]); });
-test("descriptions give a weapon its character, and no number but its caliber, because the rest go stale when it's rebalanced", () => {
-  for (const w of [...RIFLES, ...SIDEARMS, ...KNIVES]) expect(w.blurb.replace(/\.\d+|\d\.\d+|\d+ (mm|gauge)/g, "")).not.toMatch(/\d|\b(two|three|four|five|six|seven|eight|nine|ten|seconds?|metres?|half|twice|double)\b/i);
+test("descriptions give a weapon its character, and no number but its caliber or how it fires, because the rest go stale when it's rebalanced", () => {
+  for (const w of [...RIFLES, ...SIDEARMS, ...KNIVES]) expect(w.blurb.replace(/\.\d+|\d\.\d+|\d+ (mm|gauge)|three-round burst/gi, "")).not.toMatch(/\d|\b(two|three|four|five|six|seven|eight|nine|ten|seconds?|metres?|half|twice|double)\b/i);
 });
