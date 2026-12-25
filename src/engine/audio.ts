@@ -50,7 +50,7 @@ export class Audio {
   private last = new Map<string, number>(); private voices = 0; /** hears every sound the game asks for */ ear: ((v: Voice) => void) | null = null; dipped: ((delay: number, to: number) => void) | null = null; /** how clearly you hear, from 0 to 1 */ clear = 1; /** the game makes no sound of its own while a clip is on */ hush = false;
   private track: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null; private bed: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null;
   /** sounds this player picked to override the defaults */ readonly own = new Map<Slot, Own>();
-  private vol = 0.8; private music = 0.45; private wanted: { music?: string; bed?: string; places?: readonly Emitter[] } = {}; private places: Places | null = null;
+  private vol = 0.8; private music = 0.45; private wanted: { music?: string; bed?: string | null; places?: readonly Emitter[] } = {}; private places: Places | null = null;
   private space: Space = SPACES.souk!; private shut = 0; private irs = new Map<IrName, AudioBuffer>(); private cast: Cast | null = null; private probe = new Probe();
 
   constructor() { void kept().then((all) => all.forEach(([slot, o]) => this.own.set(slot, o))).catch((e) => console.warn("own sounds", e)); }
@@ -128,7 +128,10 @@ export class Audio {
   private stream(name: string, bus: GainNode, fade: number, level = 1) { const c = this.ctx!, el = new window.Audio(file(`/audio/${name}.webm`)); el.loop = true; const g = gain(c, 0); g.gain.setTargetAtTime(level, c.currentTime, fade); c.createMediaElementSource(el).connect(g).connect(bus); void el.play().catch(() => {}); return { el, gain: g, name }; }
   private drop(t: { el: HTMLAudioElement; gain: GainNode } | null, fade: number) { if (!t || !this.ctx) return; t.gain.gain.cancelScheduledValues(this.ctx.currentTime); t.gain.gain.setTargetAtTime(0, this.ctx.currentTime, fade); setTimeout(() => { t.el.pause(); t.el.removeAttribute("src"); t.gain.disconnect(); }, fade * 5000); }
   playMusic(name: string) { this.wanted.music = name; if (!this.ctx || this.track?.name === name) return; this.drop(this.track, 0.6); this.track = this.stream(name, this.musicBus, 1.2); }
-  playBed(name: string) { this.wanted.bed = name; if (!this.ctx || this.bed?.name === name) return; this.drop(this.bed, 0.6); this.bed = this.stream(name, this.desk.bed, 0.8, BED); }
+  playBed(name: string | null) { this.wanted.bed = name; if (this.away) name = null; if (!this.ctx || (this.bed?.name ?? null) === name) return; this.drop(this.bed, 0.6); this.bed = name === null ? null : this.stream(name, this.desk.bed, 0.8, BED); }
   /** The places in this map that sound from where they are; an empty list, or none, is the flat bed alone. */
-  ambience(list: readonly Emitter[]) { this.wanted.places = list; if (this.ctx) (this.places ??= new Places(this.ctx, this.desk.world)).set(list); }
+  ambience(list: readonly Emitter[]) { this.wanted.places = list; if (this.ctx) (this.places ??= new Places(this.ctx, this.desk.world)).set(this.away ? [] : list); }
+  private away = false;
+  /** Leaves the map's own sounds behind while you're somewhere else, like the loadout, and brings them back after. */
+  leave(on: boolean) { if (on === this.away) return; this.away = on; this.playBed(this.wanted.bed ?? null); this.ambience(this.wanted.places ?? []); }
 }

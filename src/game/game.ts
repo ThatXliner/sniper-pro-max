@@ -144,7 +144,7 @@ export class Game {
   /** What the loadout screen is looking at, or null when it's closed. */
   bench: Bench | null = null; onBench: () => void = () => {}; private wall: THREE.Mesh | null = null; private hidden: THREE.Object3D[] = [];
   /** Clears the set and puts one loadout under the light. Closing it brings the map back. */
-  study(at: Bench | null, l = this.loadout) {
+  study(at: Bench | null, l = this.loadout) { this.audio.leave(at !== null);
     if (at !== "recoil") this.kept?.(); if (at !== "who" || !this.bench) this.dismiss();
     if (at && !this.bench) { this.wall ??= studioWall(); this.hidden = this.scene.children.filter((o) => o.visible && o !== this.vm.root && !(o instanceof THREE.Light)); this.hidden.forEach((o) => (o.visible = false)); this.scene.add(this.wall); }
     if (!at && this.bench) { this.hidden.forEach((o) => (o.visible = true)); this.hidden = []; this.wall!.removeFromParent(); }
@@ -275,7 +275,7 @@ export class Game {
   resume(fresh = false) { this.kept?.(); if (this.live || fresh) this.spawn(); else if (this.sandbox) this.refit(); this.player.legs = this.settings.legs; if (this.squad instanceof Squad) this.squad.legs = this.settings.legs; this.hold(); this.reel.carryOn(!!this.live); this.setPhase("playing"); if (!this.self.alive) this.offer(true); }
   /** The sandbox is over, and takes its marker and its switches with it. */
   private shutBox() { this.sandbox?.group.removeFromParent(); this.sandbox = null; this.hud.root.classList.remove("sandbox"); }
-  toMenu() { this.coda = 0; this.live?.close(); this.live = null; this.shutBox(); this.setPhase("menu"); this.slot = 0; void this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0, veil: null }); this.gadgets?.still(); this.shades?.off(); this.audio.clarity(1); this.audio.ambience([]); this.audio.outside(); this.audio.playMusic("music_menu"); this.hold(); }
+  toMenu() { this.coda = 0; this.live?.close(); this.live = null; this.shutBox(); this.setPhase("menu"); this.slot = 0; void this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0, veil: null }); this.gadgets?.still(); this.shades?.off(); this.audio.clarity(1); this.audio.playBed(null); this.audio.ambience([]); this.audio.outside(); this.audio.playMusic("music_menu"); this.hold(); }
 
   /** The row of guns is up, so number keys pick one for your next spawn. */
   private picking = false; private shutAt = Infinity;
