@@ -30,6 +30,8 @@ const GUN: Stat<Rifle>[] = [
   { label: "Reloads", of: (r) => r.reload, text: (r) => s2(r.reload), span: [4, 0.6] },
   { label: "Moves", of: (r) => r.move, text: (r) => `${(r.move * WALK).toFixed(1)} m/s`, span: [0.78, 1.14] },
   { label: "Bullet", of: (r) => r.velocity, text: (r) => `${Math.round(r.velocity)} m/s`, span: [250, 1750] },
+  // 1 of `power` is 10 cm of concrete
+  { label: "Penetration", of: (r) => r.power, text: (r) => (r.power ? `${Math.round(r.power * 10)} cm of concrete` : "none"), span: [0, 6] },
   { label: "They spot you", of: (r) => r.notice ?? 0, text: (r) => (r.notice ? `${s2(Math.abs(r.notice))} ${r.notice > 0 ? "later" : "sooner"}` : "as usual"), span: [-0.25, 0.5] },
   { label: "They hear you", of: (r) => earshot(r, r.suppressed), text: (r) => (earshot(r, r.suppressed) ? `from ${earshot(r, r.suppressed)} m` : "never"), span: [85, 0] },
   { label: "Zoom", of: (r) => r.zoom[1], text: (r) => { const [a, b] = r.zoom.map((z) => +z.toFixed(1)); return `${a === b ? `${a}×` : `${a}× to ${b}×`}${r.side ? `, side ${+r.side.zoom[0].toFixed(1)}×` : ""}`; } },
