@@ -1,115 +1,66 @@
 # Sniper Pro Max
 
-An arcade sniper FPS for the browser. Every gun is unlocked, a headshot from almost any sniper rifle kills at any range, how far a body shot kills depends on the rifle, and matches take about five minutes. Three rapid-fire guns (AK-47, M16, PPSh-41) trade that for a held trigger. The Sharps 1874 is the odd one out: one slow, heavy bullet that is weak up close and at full strength past 60 m. The Brown Bess is a flintlock musket from the 1700s, loaded by hand in about six seconds. One ball kills, if it goes where you aimed. The BFG 50 is a single-shot .50 whose bolt you work by hand for every round. It takes three seconds between shots and goes through more wall than any other gun. The potato cannon lobs one potato at a time and kills only on a direct hit. Two more go in your second slot: a paintball gun whose fifth hit kills, and a firework that shows you people through walls but never kills a healthy one. Play against bots, or pick **Live** to play with other people, eight a side, with bots in the empty seats. Press B in a match, or a number key after you die, to pick the gun you come back with.
+A fast, relaxed sniper game that runs in your browser. Slide, jump and grapple your way round, or sit on a dune and pop heads.
+
+**[Play it at guns.bryanhu.com](https://guns.bryanhu.com)**. There's nothing to install and no account needed. Use Chrome or another browser with WebGL 2, and a mouse.
+
+![A headshot through the Dragunov's scope on Blue Hour](docs/img/headshot.webp)
+
+## What's in it
+
+- **Every gun is unlocked.** Each sniper rifle has its own job, from the quick little Scout to a .50 cal that shoots through walls. There are automatics, a shotgun, pistols and a flintlock musket too.
+- **Movement worth learning.** Sprint, slide, dive, hop and climb. Turn on Flow legs to add wall running and a double jump.
+- **Characters with one power each**, such as a grapple, a teleport or a wall of ice.
+- **Bots or people.** Play a match against bots, join a live game of eight a side, or go 1v1. Live games and 1v1s can be private, with a code to send your friends.
+- **A sandbox.** No clock and no score, just you, the map and as many bots as you want to practise on. You can tune how your guns handle there too.
+- **Highlights.** The game keeps your best moments and plays them back, and you can save them as video.
+
+## The maps
+
+| | | |
+| :---: | :---: | :---: |
+| ![Saffron Row](public/ui/map-souk.webp) | ![Night Shift](public/ui/map-annex.webp) | ![White Noon](public/ui/map-quarry.webp) |
+| **Saffron Row**<br>One long market street | **Night Shift**<br>Corridors, a metro platform and a cold yard | **White Noon**<br>A marble quarry in full sun |
+| ![Blue Hour](public/ui/map-rooftops.webp) | ![Dirty Weather](public/ui/map-freighter.webp) | ![Empty Quarter](public/ui/map-dunes.webp) |
+| **Blue Hour**<br>Rooftops at last light | **Dirty Weather**<br>A container ship in a storm | **Empty Quarter**<br>A desert town between two dunes |
+
+## Controls
+
+| Do this | Press |
+| --- | --- |
+| Move | `W` `A` `S` `D` |
+| Fire, aim | Left click, right click |
+| Jump, climb | `Space` |
+| Sprint, or hold your breath when scoped | `Shift` |
+| Slide, or crouch when you're not sprinting | `C` |
+| Dive | `X` |
+| Reload | `R` |
+| Your character's power | `Q` |
+| Grenade, smoke | `G`, `E` |
+| Knife | `F` |
+| Change loadout | `B` |
+
+You can change every key under **Controls** in the game.
+
+## Ideas and bugs
+
+Think a gun is too strong, too weak or just feels wrong? [Tell us with the gun balance form](https://github.com/ThatXliner/sniper-pro-max/issues/new?template=gun-balance.yml). For anything else, [open an issue](https://github.com/ThatXliner/sniper-pro-max/issues/new/choose).
+
+## Run it yourself
+
+You need [Bun](https://bun.sh).
 
 ```sh
+git clone https://github.com/ThatXliner/sniper-pro-max.git
+cd sniper-pro-max
 bun install
 bun run dev      # http://localhost:5188
 ```
 
-Use Chrome or another browser with WebGL 2.
+That starts the game and its live server. `bun test` runs the tests, which take a few minutes.
 
-Sandbox is the mode for practising. You're alone on any map with no clock and no score, and nothing you do there is recorded. Stand bots where you like, change your gun or your legs without dying, and save a marker to run the same line again. It's all in the menu when you press Esc, and the buttons show the key for each.
+It's written in TypeScript with [three.js](https://threejs.org), and Bun runs the live server. [Working on Sniper Pro Max](docs/developing.md) says which file to change for what, how live games and highlights work, and how to rebuild the maps' lighting.
 
-## Where to change things
+## Credits
 
-| You want to change | Edit |
-| --- | --- |
-| Rifles, sidearms, attachments, knives, grenades, bot difficulty, tuning sliders | `src/game/config.ts` |
-| What you carry in a life, and when a change to it counts | `src/game/outfit.ts` copies your two guns, knife, grenade and character at each spawn |
-| How long you wait after dying | `src/game/respawn.ts` |
-| Movement feel | `src/game/player.ts`. `bun tools/hop.ts` prints the speed through a sprint, jump, slide, sprint chain. `bun tools/snags.ts rooftops` lists the places where a runner gets caught on something they could step round. `bun tools/windows.ts` runs at every window and lists the ones you can't climb out of |
-| Bot behaviour | `src/game/bots.ts` |
-| How the top level's bots get about | `src/game/footwork.ts`. Each one drives your own legs from `player.ts` with a keyboard it presses itself (`src/game/pad.ts`), so your limits are theirs. `bun tools/legs.ts` plays every map and prints how they moved, which ways they went that can't be walked, whether anyone got stuck and what it cost. `bun tools/watch.ts souk 20 out.mp4` films them |
-| The jumps, climbs and drops they know | `src/game/links.ts`, found by trying every edge of the floor with `bun tools/links.ts`, which writes `src/world/links.json`. Run it with the map's name after you change a map, or its bots go back to walking there. It takes 5 to 20 minutes a map |
-| Where clever bots lean and smoke | `src/game/tactics.ts` |
-| Which guns bots pick, how they work the trigger | `src/game/arsenal.ts` |
-| How bots learn you're camping | `src/game/haunts.ts` |
-| What a potato, a paintball and a firework do where they land | `src/game/throws.ts` for the rules, `src/game/mess.ts` for how it looks |
-| Kill names and points | `src/game/score.ts` |
-| The sandbox: marker, bots, switches | `src/game/sandbox.ts` for the rules, `src/ui/sandbox.ts` for its part of the paused screen. Its keys are `TWEAKS` in `src/engine/keys.ts` |
-| Your all-time stats | `src/game/career.ts` keeps them, `src/ui/record.ts` shows them |
-| Which moments get clipped, what they're worth and what they're called | `TABLE` in `src/game/moments.ts` |
-| Highlights: the reel after a match, the Highlights tab | `src/ui/reel.ts` |
-| Highlights: what gets written down while you play | `src/game/tape.ts`, and `src/game/reel.ts` for which parts are kept. `bun tools/reel.ts` measures what it costs |
-| Highlights: playing a clip back, and where the outside camera goes | `src/game/replay.ts` and `src/game/director.ts`, put on the page by `src/game/theatre.ts`. `bun tools/cinema.ts` plays matches to get real clips, then says how well the outside camera shows every kill in them, or films them |
-| Highlights: captions, video files, what's kept on this device | `src/engine/overlay.ts`, `save.ts` and `shelf.ts` |
-| Maps | `src/world/maps/`, then list the map in `src/world/build.ts` |
-| Materials | `src/world/surfaces.ts` |
-| How bodies run, jump and slide, as others see them | `src/game/gait.ts` for legs, `src/game/handling.ts` for hands working a gun, and `src/game/rig.ts` for the rest. `bun tools/strides.ts` prints how far feet slip, how much heads bob and what a pose costs. `PORT=5173 bun tools/moves.ts out run,sprint` films the moves in `tools/scenes.ts` while `bunx vite` runs. `bun tools/motion.ts` rebuilds the recorded strides |
-| How your gun sits, sways, runs and kicks | `src/game/viewmodel.ts`, on the curves and springs in `src/game/ease.ts`. `bun tools/hands.ts` films any gun doing anything, in the real game, as a video and a strip of stills |
-| What your hands do in a reload, a bolt pull or a draw | `src/game/acts.ts`. A gun that loads one round through a bolt is `turnbolt` in `config.ts`, and its reload is `breechload()` there. The muzzleloader's drill is in `src/game/drill.ts` |
-| Where each hand holds each gun | `src/game/hands.ts`, which closes the fingers until they touch |
-| Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures. The bare hand it puts a glove on comes from `tools/blender/hand.py` |
-| Front page | `src/ui/menu.ts`, with the map posters and the row of guns in `src/ui/lobby.ts`. The same row comes up in a match from `src/ui/hud.ts`. `bun tools/posters.ts` retakes the posters |
-| Loadout screen | `src/ui/loadout.ts`, with the damage graph in `src/ui/damage.ts` and the recoil sketch in `src/ui/recoil.ts` |
-| The gun in pictures on the paused screen | `src/ui/glance.ts` |
-| Accounts: passkeys, sessions, what the server keeps | `server/accounts.ts` |
-| Accounts: sending stats, asking what to merge | `src/net/account.ts`, panel in `src/ui/account.ts` |
-| Which settings an account carries | `YOURS` in `src/game/config.ts` |
-| What gets counted in Umami (analytics.bryanhu.com) | `src/net/stats.ts`, tag in `index.html` |
-| Characters, one power each | `src/game/characters.ts` for the numbers, `src/game/gadgets.ts` for what they do. What each wears is a kit in `soldier()` in `tools/blender/models.py`, put on a body by `dressActor` in `src/game/models.ts` |
-| Keys and their defaults | `src/engine/keys.ts` |
-| How guns kick | `src/game/recoil.ts`, shared by the match and the shooting range in `src/game/range.ts`. A gun's `blow` in `config.ts` adds what a very big round does, and `heft` how heavy it is to carry |
-| Live games: seats, scoring, what the server accepts | `server/room.ts` |
-| Live games: messages and round length | `src/net/protocol.ts` |
-| Live games: what your screen does with them | `src/net/live.ts` |
-| Sounds | `tools/audio/build.py` |
-| Sounds players pick for themselves | `src/engine/own.ts` |
-
-## How live games work
-
-`bun run dev` also starts the live server on port 8102, and Vite passes `/live` through to it. One Bun process holds every room. It runs the bots, health, kills, score and clock 40 times a second, and sends everyone a picture 20 times a second.
-
-The shooter's own screen decides whether a shot hit, so you never have to lead for lag. The server then checks that the target was alive, on the other side and in the same life, and caps the damage at what the weapon can do. A potato, paintball or firework also lands on the shooter's screen. The server allows one landing for each shot, no farther off than it could have flown, and works out for itself who a firework lit up. Bot bullets are judged on the screen of whoever they were fired at. This keeps honest players happy but only lightly guards against cheats.
-
-A 1v1 is the same kind of room with one seat a side, set in `RULES` in `src/net/protocol.ts`. A bot holds the other seat until somebody takes it, and the score starts over whenever that happens.
-
-Any live game or 1v1 can be private. Its room code is six characters: the first says which map and kind, the rest keep strangers out. `src/net/invite.ts` makes and reads them.
-
-`/live/status` lists how many people are in open games on each map, and which maps have somebody waiting for a 1v1.
-
-## How accounts work
-
-An account is a name and one or more passkeys, with no email or password. It lives in SQLite at `data/accounts.db`, beside the built site rather than in it, so a deploy never touches it. `deploy/deploy.sh` saves a copy as `accounts.db.bak` before it restarts the server.
-
-Each browser keeps its own tally and never rewrites it. What it gains goes up in batches, and the account adds each batch once, so a lost reply or a second tab can't count a kill twice. Signing in on a browser with stats the account hasn't seen asks before adding them. Settings are simpler: the last ones saved anywhere win, and signing in where they differ asks which to keep.
-
-A passkey belongs to the host it was made on, so one made on localhost won't open an account on guns.bryanhu.com.
-
-## How highlights work
-
-The game never films anything. While you play it writes down where everybody is, where you're looking and what happens, and forgets everything but the last half minute. When something good happens it keeps those seconds and a little of what follows, and moments close together become one clip. K records for as long as you like, up to two minutes, and L keeps the last 20 seconds.
-
-A clip is played back by the game itself, with its own bodies, guns, smoke and sounds, either through your eyes or from an outside camera. That camera is worked out for the whole clip before it starts, which is how it stays out of walls and seldom cuts. It lines up over your shoulder before a shot, and for the best kills it goes along with the round, watches them fall in slow motion and comes back to you. A video file is only made when you ask for one, a frame at a time, so a slow computer makes the same 1080p file as a fast one.
-
-Clips are kept in the browser's IndexedDB, up to 60 MB. When that's full the weakest of the game's own picks go first, and what you recorded yourself is never thrown out. Nothing is uploaded or counted.
-
-A clip only plays between the walls it was made in, so changing a map's geometry clears the clips from it. Changing the lists at the top of `tape.ts` clears every clip, since `FORMAT` is worked out from them.
-
-Video files have the guns and the map in them but no music. Without WebCodecs a file is recorded as the clip plays instead, and without `MediaRecorder` either there's no Save. A browser that can't write MP4 saves WebM.
-
-## After changing a map
-
-Lighting is baked. Rebake whenever you move geometry or lamps:
-
-```sh
-bun run bake souk                       # full quality, a few minutes
-bun run bake souk --rays 48 --step 1    # draft, about 30 seconds
-```
-
-`bun test` checks that every bot position is reachable, that walls face outward, and that movement keeps its speed rules.
-
-## Deploying
-
-`deploy/deploy.sh` tests, builds and copies the game to big-mac, which serves it at https://guns.bryanhu.com. The host runs the bundled `server/main.ts` under Bun as the vanityctl service `sniper-pro-max` on port 8101. The script restarts it only when the server code changed, because a restart ends every live game.
-
-## Rebuilding assets
-
-`bun run assets` downloads the Poly Haven sources into `assets-src/`, which git ignores. `bun tools/motion.ts` and sound rebuilds also need the packs named in `CREDITS.md` in that folder. The finished files are already in `public/`, so you only need this to change them.
-
-`/dev.html` shows the models and rig poses on their own, and `/moves.html` is an empty floor for bodies to move about on. `tools/play.ts` runs scripted steps in headless Chrome and saves screenshots. `bun tools/record.ts tools/driver.js out.webm annex 45` records a bot playing, with sound.
-
-`bun tools/match.ts roam normal` plays a three-minute match in headless Chrome and prints how it went: kills, deaths, damage taken, how often enemies came near or aimed at you, and frame rate. Use `camp` instead of `roam` to sit on one spot. Run it before and after you change the bots. For numbers that don't jump around, `bun tools/bots.ts 12` plays 12 minutes on every map at every difficulty without a browser. Put `SEED=1` in front to play the same matches again.
-
-A bot's round is its gun's round: the same speed, drop, penetration and damage as yours, at every level. A level only changes what the bot decides and how well it aims, and no table holds bullet speed or damage. The top two levels, Sweaty and Sweaty Pro Max, are hard because of what the bots do, not how fast they aim. Everything only they do is under `craft` in the `DIFFICULTY` table, and a level without `craft` does none of it. No bot ever uses a character's power: those are only for people. Bots at the very top have your legs as well: they slide, chain, dive, vault, climb and drop with your speeds and your stamina, and get wall runs and the second jump only when you play with Flow legs. A gun that's down for a sprint can't fire, and theirs opens up on the move as yours does. They never fire sooner than `craft.quickest` after seeing you, and only act on what their side has seen or heard. In solo your own side only gets the grenades, or it would win the match for you. Anything that would feel unfair if you missed it, such as a pin being pulled, goes through the `cue` hook, which live games send to everyone.
+The music is by Kevin MacLeod. The sounds, scans and recorded movement come from many generous people, all listed in [CREDITS.md](CREDITS.md) with their licences.
