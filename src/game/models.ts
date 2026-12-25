@@ -72,6 +72,8 @@ export interface GunModel {
   laser?: THREE.Vector3 | null;
   /** aiming point of the extra sight, if it has one, and how far it leans over to the right: `LEAN` for a side sight, 0 for one on top */
   side?: THREE.Vector3 | null; lean?: number;
+  /** the pin a break-action's barrels drop about, in gun space */
+  hinge?: THREE.Vector3 | null;
   /** the parts of a gun you load one round at a time */
   breech?: Record<"lever" | "block" | "hammer" | "round", THREE.Object3D> | null;
   /** the parts of a BB gun, and the little door the BBs go in by. The tube they come in and the stream of them stay out of sight until you pour */
@@ -97,6 +99,9 @@ function sights(root: THREE.Object3D, mats: Mats, stud: THREE.Vector3, sight: TH
   sight.set(0, r.top, r.z);
 }
 
+/** Guns whose `mag` is the one shell in your hand while you load. Their forend is part of what moves, and your other hand takes hold of it there. */
+export const SHELL_GUNS = new Set(["r870", "coach"]);
+
 export async function loadGun(file: string, paint: number, kind: LitKind = "viewmodel"): Promise<GunModel> {
   if (file === "service_pistol") return loadPistol(kind);
   if (file === "bolt_action_rifle_7_62") return loadMosin(kind);
@@ -107,10 +112,10 @@ export async function loadGun(file: string, paint: number, kind: LitKind = "view
   const stud = v("stud"), sight = v("sight"); if (frizzen && ramrod) sights(root, mats, stud, sight);
   // a bolt gun's loose round is handled the way a magazine is: carried in, and out of sight the rest of the time
   const bolt = root.getObjectByName("bolt") ?? null, loose = bolt && round ? round : null; if (loose) loose.userData.shy = true;
-  if (file === "r870") root.getObjectByName("mag")!.userData.shy = true;
+  if (SHELL_GUNS.has(file)) { const shell = root.getObjectByName("mag")!; shell.userData.shy = true; shell.visible = false; }
   const [thong, tube, stream, port] = ["thong", "tube", "stream", "port"].map((n) => root.getObjectByName(n)), toy = lever && thong && tube && stream && port ? { lever, thong, tube, stream, port } : null; if (toy) toy.tube.visible = toy.stream.visible = false;
   const [spud, pod, rocket, lid] = ["spud", "pod", "rocket", "lid"].map((n) => root.getObjectByName(n)); if (pod) pod.visible = false;
-  return { root, stuff: spud ? { what: "potato", load: spud, lid: null } : rocket ? { what: "firework", load: rocket, lid: null } : pod && lid ? { what: "paint", load: pod, lid } : null, breech: lever && block && hammer && round ? { lever, block, hammer, round } : null, flint: frizzen && ramrod && hammer && round ? { hammer, frizzen, ramrod, round, pan: v("pan"), stud, tip: v("tip") } : null, toy, bolt, mag: root.getObjectByName("mag") ?? loose, scope: root.getObjectByName("scope") ?? null, mats, kind, at: { muzzle: v("muzzle"), sight, fore: v("fore"), eject: v("eject"), knob: v("knob") } };
+  return { root, stuff: spud ? { what: "potato", load: spud, lid: null } : rocket ? { what: "firework", load: rocket, lid: null } : pod && lid ? { what: "paint", load: pod, lid } : null, breech: lever && block && hammer && round ? { lever, block, hammer, round } : null, flint: frizzen && ramrod && hammer && round ? { hammer, frizzen, ramrod, round, pan: v("pan"), stud, tip: v("tip") } : null, toy, bolt, mag: root.getObjectByName("mag") ?? loose, scope: root.getObjectByName("scope") ?? null, hinge: root.getObjectByName("hinge") ? v("hinge") : null, mats, kind, at: { muzzle: v("muzzle"), sight, fore: v("fore"), eject: v("eject"), knob: v("knob") } };
 }
 
 /** Scanned guns come out of the library facing +X with their own textures; turn them to -Z and split the moving parts. */

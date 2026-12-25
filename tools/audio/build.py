@@ -336,6 +336,14 @@ real = deepen(pk(real) + .8 * flt(pk(real), None, 320, 1), 3, .6); real /= loude
 under = pitch(deepen(load(OUT + "shot_fifty.webm"), 2.6, .5), .92); under /= loudest(under); T = np.arange(len(under))[:, None] / SR; die = lambda hold, t: np.exp(-np.maximum(0, T - hold) / t)
 under = flt(flt(under, None, 1200), None, 1200) * die(.09, .303) + flt(flt(under, 1200), 1200) * die(.05, .07)
 out("shot_bfg", mix(3, (real, 0, 1), (under, 0, 1)), -5.5, 128, o=.6)
+# the double-barrel, all of it recordings at the speed they were made and cut, never pitched or built up. The shots are three cuts from two close-range side-by-side shotguns by moosegravy (CC0), each with the loudest sample inside its first 20 ms. The break, the shells and the close are a Stoeger Coach Gun from smill.and.welson (CC BY 4.0)
+duo, duo2 = freesound(435405, 435, 6138164, "break"), freesound(435403, 435, 6138164, "break")
+for i, (x, at, L) in enumerate(((duo, .5484, 1.0), (duo2, .3271, .85), (duo2, 1.2454, 1.4))): out(f"shot_break{i + 1}", wet(S(x, at - .005, L), STREET, .12), -6, o=.3)
+coach = lambda n: pk(freesound(n, 858, 15125049, "break"))
+out("break_open", mix(.34, (coach(858548), 0, 1)), -16)
+for i, n in enumerate((858578, 858582)): out(f"break_out{i + 1}", mix(.26, (coach(n), 0, 1)), -20)
+for i, n in enumerate((858558, 858562, 858566)): out(f"break_in{i + 1}", mix(.28, (coach(n), 0, 1)), -17.5)
+out("break_close", mix(.32, (coach(858547), 0, 1)), -14.5)
 # the level-up: brass, then celesta and piano over it for sparkle, all recordings, built by its own script
 if not ONLY or "levelup".startswith(ONLY): subprocess.run([sys.executable, "tools/audio/levelup_inst.py", "brass-sparkle", OUT + "levelup.webm"], check=True); meta["levelup"] = [1.44, "brass-sparkle"]
 else: meta["levelup"] = "kept"

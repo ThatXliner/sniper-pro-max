@@ -373,6 +373,34 @@ def r870():
     y = P(585, 0)[0]; z = P(0, 58)[1]; o = join([lathe([(0, .0085), (0, .0113), (.0014, .0113), (.0016, .0103), (.017, .0103)], y - .032, 0, z, "brass", 24), lathe([(0, .0101), (.044, .0101), (.047, .0085), (.047, .001)], y - .015, 0, z, "hull", 24)], "mag"); origin(o, (0, y, z))
     empty("sight", (0, -.16, H)); empty("muzzle", (0, y1, Z)); empty("eject", (.022, py, Z)); empty("fore", (0, (f0 + f1) / 2, fb - .005)); empty("knob", (0, py, Z)); export("r870.glb")
 
+def coach():
+    """A side-by-side coach gun: two short barrels on a rib, a plain action with a top lever, a splinter forend and a walnut stock.
+    The barrels and forend are one piece, `bolt`, that drops about the `hinge` pin when it breaks open. `mag` is the shell you load with."""
+    reset(); Z = .05; K = .00077; P, T = traced(K, 445, 26 + Z / K); b = []; X = .0128; y0, y1, H = .034, .56, Z + .0225; hy, hz = .05, Z - .0262
+    # the action: a block under the barrels' breech face with a water table in front, and a tang running back over the wrist
+    act = plate([(-.1, Z + .016), (-.06, Z + .0235), (y0, Z + .0255), (y0, Z - .0165), (hy + .012, Z - .0165), (hy + .012, Z - .034), (-.01, Z - .038), (-.045, Z - .025), (-.1, Z - .004)], -.0185, .0185, "blued", .0035)
+    b += [act, rod((-.0215, hy, hz), (.0215, hy, hz), .0045, .0045, "steel", 16), rod((-.0188, hy, hz), (.0188, hy, hz), .0055, .0055, "steel", 16)]
+    for x in (-X, X): b.append(rod((x, y0 - .001, Z), (x, y0 + .0005, Z), .0098, .0098, "black", 20))
+    b += [box((0, -.052, Z + .0255), (.008, .03, .0035), "steel", .001), rod((0, -.0385, Z + .0255), (0, -.0385, Z + .0285), .0045, .0045, "steel", 12), box((.0188, -.03, Z - .006), (.0015, .055, .02), "steel", .0008), box((-.0188, -.03, Z - .006), (.0015, .055, .02), "steel", .0008)]
+    # two triggers inside one guard, the front one for the right barrel
+    guard = [(.03, Z - .036), (.03, Z - .066), (.02, Z - .0725), (-.045, Z - .0725), (-.058, Z - .066), (-.058, Z - .036)]; inner = [(.0235, Z - .036), (.0235, Z - .063), (.017, Z - .0675), (-.042, Z - .0675), (-.052, Z - .063), (-.052, Z - .036)]
+    b += [plate(guard, -.0045, .0045, "blued", .0012, [inner])] + [plate([(y, Z - .037), (y + .008, Z - .037), (y + .003, Z - .052), (y + .0065, Z - .0635), (y + .0015, Z - .0635), (y - .001, Z - .052)], -.0025, .0025, "steel", .0008) for y in (.004, -.022)]
+    # the stock and its butt, cut the way the pump's is so a hand fits the same place
+    b += [plate(T((438, 25), (400, 36), (335, 59), (305, 60), (50, 84), (47, 222), (150, 183), (278, 132), (320, 142), (346, 148), (362, 135), (378, 111), (402, 90), (438, 78)), -.0205, .0205, "wood", .0125), plate(T((56, 82), (30, 84), (20, 98), (12, 236), (52, 220)), -.0197, .0197, "rubber", .007)]
+    join(b, "body")
+    # everything that drops: the barrels, their rib and bead, the lump that hooks the pin, and the forend
+    m = []
+    for x in (-X, X): m.append(lathe([(0, .0128), (.04, .0128), (.3, .0125), (y1 - y0 - .012, .0121), (y1 - y0, .0116), (y1 - y0, .0094), (y1 - y0 - .06, .0094)], y0, x, Z, "blued", 36)); m.append(rod((x, y0 - .0008, Z), (x, y0, Z), .0098, .0098, "black", 20))
+    m += [box((0, (y0 + y1) / 2, Z + .0116), (.0072, y1 - y0, .0042), "black", .0008), box((0, (y0 + y1) / 2, Z - .0116), (.0072, y1 - y0 - .06, .0042), "black", .0008)]
+    bead = bmesh.new(); bmesh.ops.create_uvsphere(bead, u_segments=16, v_segments=12, radius=.0026, matrix=Matrix.Translation((0, y1 - .016, Z + .0178))); m.append(mk("p", bead, "brass"))
+    m += [plate([(y0, Z - .0128), (hy + .014, Z - .0128), (hy + .014, hz - .01), (hy - .012, hz - .01), (y0, Z - .02)], -.0188, .0188, "blued", .0025), rod((-.0188, hy, hz), (.0188, hy, hz), .0058, .0058, "blued", 16)]
+    f0, f1, fb = .16, .35, Z - .0508; w = prism([(-.0195, Z - .002), (-.0215, Z - .012), (-.0215, fb + .012), (-.013, fb), (.013, fb), (.0215, fb + .012), (.0215, Z - .012), (.0195, Z - .002)], f0, f1, "wood", .004)
+    m += [w, box((0, f0 - .008, Z - .0385), (.036, .016, .016), "blued", .002), box((0, f1 + .002, fb + .0005), (.032, .006, .0025), "blued", .0008), box((0, f1 - .02, fb + .0005), (.02, .008, .0025), "blued", .0008)]
+    join(m, "bolt")
+    # the shell in your hand while you load, and nowhere else
+    y = y0 - .012; o = join([lathe([(0, .0085), (0, .0113), (.0014, .0113), (.0016, .0103), (.017, .0103)], y - .032, 0, Z, "brass", 24), lathe([(0, .0101), (.044, .0101), (.047, .0085), (.047, .001)], y - .015, 0, Z, "hull", 24)], "mag"); origin(o, (0, y, Z))
+    empty("sight", (0, -.16, H)); empty("muzzle", (0, y1, Z)); empty("eject", (0, y0 + .02, Z + .03)); empty("fore", (0, (f0 + f1) / 2, fb - .005)); empty("knob", (0, y0, Z)); empty("hinge", (0, hy, hz)); export("coach.glb")
+
 def deagle():
     """Desert Eagle: a slab-sided slide, a barrel you can see along the top, and a grip as fat as the rounds."""
     reset(); K = .000256; P, T = traced(K, 373, 344); b = []; g = P(0, 165)[1]
@@ -1170,5 +1198,5 @@ def parts():
 def gear(): reset(); knives(); grenades(); parts(); export("gear.glb")
 
 only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, sharps, bfg50, musket, potato, r870, deagle, bb, paintball, firework, hands, soldier, gear):
+for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, sharps, bfg50, musket, potato, r870, coach, deagle, bb, paintball, firework, hands, soldier, gear):
     if not only or f.__name__ in only: f(); print("OK", f.__name__)

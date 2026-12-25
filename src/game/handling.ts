@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Rifle } from "./config";
 import type { Act } from "./manner";
-import { SHUT } from "./reload";
+import { BREAK, SHUT } from "./reload";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), S = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 /** Up between `a` and `b`, down again between `c` and `d`. */
@@ -31,8 +31,8 @@ export function work(out: Job, act: Act, t: number, n: number, long: boolean, mu
         if (g?.turnbolt) { h.off = bump(0.03, 0.1, 0.86, 0.96, t); h.away = bump(0.17, 0.26, 0.29, 0.4, t); h.body.set(0.03, -0.5, 0.02); h.gun.set(0.06, 0.045, 0.07 + 0.12 * bump(0.11, 0.155, 0.7, SHUT + 0.015, t)); h.gun.lerp(PORT, bump(0.2, 0.28, 0.52, 0.64, t)); break; }
         h.off = u; h.away = bump(0.1, 0.24, 0.32, 0.52, t); h.gun.set(front ? 0 : 0.03, front ? 0.06 : 0.06, front ? Math.max(-0.5, muzzle.z) - 0.05 + 0.09 * bump(0.56, 0.64, 0.7, 0.8, t) : 0.02); h.body.set(front ? 0 : 0.03, -0.5, 0.02); break;
       }
-      at.set(-0.13, long ? -0.17 : -0.2, long ? -0.24 : -0.38); dir.set(-0.42, 0.34, -0.84).normalize(); out.roll = 0.4 * bump(0.05, 0.2, 0.72, 0.9, t); const shells = g?.action === "pump" || g?.action === "lever";
-      if (shells) { const u = Math.min(0.999, Math.max(0, (t - 0.08) / 0.78)) * 3, k = u % 1; L.off = bump(0.02, 0.12, 0.88, 0.98, t); L.away = bump(0, 0.3, 0.42, 0.75, k); L.gun.set(0, -0.06, -0.1 - 0.05 * bump(0.75, 0.88, 0.9, 1, k)); L.body.set(0.03, -0.48, -0.04); break; }
+      at.set(-0.13, long ? -0.17 : -0.2, long ? -0.24 : -0.38); dir.set(-0.42, 0.34, -0.84).normalize(); out.roll = 0.4 * bump(0.05, 0.2, 0.72, 0.9, t); const shells = g?.action === "pump" || g?.action === "lever" || g?.action === "break";
+      if (shells) { const u = Math.min(0.999, Math.max(0, (t - 0.08) / 0.78)) * (g?.action === "break" ? BREAK.in.length : 3), k = u % 1; L.off = bump(0.02, 0.12, 0.88, 0.98, t); L.away = bump(0, 0.3, 0.42, 0.75, k); L.gun.set(0, -0.06, -0.1 - 0.05 * bump(0.75, 0.88, 0.9, 1, k)); L.body.set(0.03, -0.48, -0.04); break; }
       L.off = bump(0.04, 0.17, 0.8, 0.94, t); L.away = bump(0.24, 0.36, 0.44, 0.6, t); L.gun.set(-0.012, long ? -0.13 : -0.12, long ? -0.13 : 0.05).y -= 0.1 * bump(0.18, 0.27, 0.56, 0.68, t); L.body.set(0.02, -0.5, -0.02);
       if (long) { R.off = bump(0.72, 0.8, 0.92, 0.99, t); R.gun.set(0.055, 0.05, 0.0 + 0.1 * bump(0.8, 0.85, 0.87, 0.91, t)); } break;
     }
