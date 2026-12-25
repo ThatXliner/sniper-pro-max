@@ -131,7 +131,7 @@ export class Menu {
   private you() {
     const d = h("section", "yours"), r = this.game.primary, l = this.game.loadout, who = characterOf(this.s.tool), paused = this.phase === "paused", bench = (at?: Bench) => { this.click(); this.go("loadout", at); };
     if (paused) d.append(h("div", "gun", `<img src="${file(`/ui/${l.rifle}.webp`)}" alt="" draggable="false"/>`)); else d.append(button("whoami", `${powerIcon(who)}<b>${who.name}</b><span>${who.power}${who.carry ? ` on ${this.game.key("tool")}` : ""}</span>`, () => { this.click(); this.go("character"); }));
-    if (!paused && this.phase !== "over") d.prepend(rank(this.account.totals.xp)); d.append(h("h2", "", r.name), h("p", "tally-of", tally(this.account.totals, r.name)), paused ? glance(r) : h("p", "", r.blurb), gear(l, bench), this.other(() => bench("second")), button("edit", "Edit loadout", () => bench())); return d;
+    if (!paused && this.phase !== "over") d.prepend(rank(this.account.totals.xp)); const name = h("h2", ""), edit = button("", r.name, () => bench()); edit.ariaLabel = `${r.name}: edit loadout`; name.append(edit); d.append(name, h("p", "tally-of", tally(this.account.totals, r.name)), paused ? glance(r) : h("p", "", r.blurb), gear(l, bench), this.other(() => bench("second")), button("edit", "Edit loadout", () => bench())); return d;
   }
   /** The gun in slot 2, in one line. */
   private other(go: () => void) { const r = weaponOf(this.s.second)!, b = button("other", `<img src="${file(`/ui/${r.id}.webp`)}" alt="" draggable="false"/><span>Second gun</span><b>${r.name}</b>`, go); b.ariaLabel = `Second gun: ${r.name}. Change`; return b; }
