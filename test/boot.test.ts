@@ -19,3 +19,11 @@ test("items of unknown size count one each", () => {
   const t = new Tally(() => 1); t.start("x"); t.start("y"); t.end("x");
   expect(advance(0, t.loaded, t.total)).toBe(0.5);
 });
+
+test("a big file moves the bar while it streams, and never counts more than it weighs", () => {
+  const t = new Tally((u) => (u === "sky" ? 1000 : 1)); t.start("sky");
+  t.part("sky", 400); expect(advance(0, t.loaded, t.total)).toBe(0.4);
+  t.part("sky", 300); expect(t.loaded).toBe(400);
+  t.part("sky", 5000); expect(advance(0, t.loaded, t.total)).toBe(1);
+  t.end("sky"); expect(t.loaded).toBe(1000);
+});

@@ -8,3 +8,7 @@ declare const __SIZES__: Record<string, number> | undefined;
 export const weight = (url: string) => typeof __SIZES__ === "undefined" ? 1 : __SIZES__[url.replace(/^https?:\/\/[^/]+/, "").split("?")[0]!] ?? 30_000;
 /** Whether weights are bytes. */
 export const inBytes = typeof __SIZES__ !== "undefined";
+/** Where the boot bar hears how many bytes of a file have arrived so far. */
+export const stream: { on?: (url: string, loaded: number) => void } = {};
+/** An onProgress for a loader, so a big file moves the bar while it downloads and not only when it ends. */
+export const streaming = (url: string) => (e: { loaded: number }) => stream.on?.(url, e.loaded);
