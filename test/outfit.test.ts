@@ -38,5 +38,5 @@ test("a waiting second gun is named, and one that isn't new keeps quiet", () => 
 });
 test("a pistol is the quickest gun to draw, the heaviest the slowest, and none is sluggish", () => {
   const [p38, deagle, shotgun] = SIDEARMS as [typeof PISTOL, typeof PISTOL, typeof PISTOL], of = (id: string) => drawTime(RIFLES[at(id)]!); expect(drawTime(p38)).toBe(0.3); expect(drawTime(deagle)).toBe(0.3); for (const r of [shotgun, ...RIFLES]) { expect(drawTime(r)).toBeGreaterThan(0.35); expect(drawTime(r)).toBeLessThanOrEqual(0.6); }
-  expect(Math.max(...RIFLES.map(drawTime))).toBe(of("barrett")); expect(of("scout")).toBeLessThan(of("intervention")); expect(drawTime(shotgun)).toBeLessThan(of("awp"));
+  expect(Math.max(...RIFLES.map(drawTime))).toBe(of("bfg50")); expect(of("scout")).toBeLessThan(of("intervention")); expect(drawTime(shotgun)).toBeLessThan(of("awp"));
 });

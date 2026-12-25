@@ -3,6 +3,8 @@ import { COCKED } from "./flintlock";
 export const OUT = 0.16, SEAT = 0.46, READY = 0.84;
 /** A shotgun is fed by hand instead: when each shell goes in. */
 export const SHELLS = [0.16, 0.31, SEAT];
+/** A single-shot with a bolt: when you hear it thrown open, and when you hear it go home. The round lands at `SEAT`. */
+export const THROWN = 0.12, SHUT = 0.785;
 /** BBs are poured in: when the first ones run and when the last do. */
 export const POUR = [0.14, 0.86] as const;
 /** An empty gun starts loading this many seconds before it could have fired again. */

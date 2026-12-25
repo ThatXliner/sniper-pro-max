@@ -109,8 +109,9 @@ export function holdsOf(g: GunModel, model: string, parts: { under?: string }, R
   // a hand rolls with a bolt handle, but nothing like as far as the handle goes
   if (out.knob && !small) out.knob.knuckle = { at: at.knob.clone(), share: 0.35 };
   if (bolt && small) put("knob", L, { on: bolt, at: [0, new THREE.Box3().setFromObject(bolt).max.y, at.knob.z + 0.004], palm: [0.35, -1, 0], fingers: [0.95, 0.1, -0.35], seat: [0, 0, -0.03] });
-  // a strip of rounds goes in from above, pushed by the thumb of the hand that worked the bolt
-  if (mag?.userData.shy && !pump && !small) { const quat = facing([-0.75, -0.6, 0], [-0.2, -0.55, -0.82]); out.mag = { pos: R.pinch(SHAPE.pinch).applyQuaternion(quat).negate().add(v(-0.002, 0.063, -0.062)), quat, curl: [...SHAPE.pinch], on: mag }; }
+  // one big round is held by its case, nose first, and a strip of them goes in from above, pushed by the thumb of the hand that worked the bolt
+  if (model === "bfg50" && mag && box) { const quat = facing([-0.35, -0.85, 0.35], [-0.86, -0.15, -0.45]); out.mag = { pos: R.pinch(SHAPE.pinch).applyQuaternion(quat).negate().add(v(box.max.x * 0.6, box.max.y - 0.004, box.max.z - 0.03)), quat, curl: [...SHAPE.pinch], on: mag }; }
+  else if (mag?.userData.shy && !pump && !small) { const quat = facing([-0.75, -0.6, 0], [-0.2, -0.55, -0.82]); out.mag = { pos: R.pinch(SHAPE.pinch).applyQuaternion(quat).negate().add(v(-0.002, 0.063, -0.062)), quat, curl: [...SHAPE.pinch], on: mag }; }
   else if (mag && box && !pump) {
     const low = box.min.y + (box.max.y - box.min.y) * 0.3, mid = (box.min.z + box.max.z) / 2;
     if (model === "ppsh") { put("mag", L, { on: mag, ...drum(box, mid) }); if (!m || parts.under !== "foregrip") put("fore", L, { on: null, also: [mag], ...drum(box, mid) }); }

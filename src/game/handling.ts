@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Rifle } from "./config";
 import type { Act } from "./manner";
+import { SHUT } from "./reload";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), S = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 /** Up between `a` and `b`, down again between `c` and `d`. */
@@ -26,6 +27,8 @@ export function work(out: Job, act: Act, t: number, n: number, long: boolean, mu
       if (g?.throws || g?.action === "single") {
         // nothing to change: whatever it fires goes in by hand, down the front or in at the breech
         const front = !!g.throws, u = bump(0.05, 0.18, 0.86, 0.98, t); at.set(-0.12, front ? -0.42 : -0.2, -0.26); dir.set(-0.3, front ? 0.85 : 0.12, front ? -0.45 : -0.94).normalize(); out.roll = front ? 0 : 0.35; const h = front ? L : R;
+        // a bolt is thrown on the way there, and shoved shut on the way back
+        if (g?.turnbolt) { h.off = bump(0.03, 0.1, 0.86, 0.96, t); h.away = bump(0.17, 0.26, 0.29, 0.4, t); h.body.set(0.03, -0.5, 0.02); h.gun.set(0.06, 0.045, 0.07 + 0.12 * bump(0.11, 0.155, 0.7, SHUT + 0.015, t)); h.gun.lerp(PORT, bump(0.2, 0.28, 0.52, 0.64, t)); break; }
         h.off = u; h.away = bump(0.1, 0.24, 0.32, 0.52, t); h.gun.set(front ? 0 : 0.03, front ? 0.06 : 0.06, front ? Math.max(-0.5, muzzle.z) - 0.05 + 0.09 * bump(0.56, 0.64, 0.7, 0.8, t) : 0.02); h.body.set(front ? 0 : 0.03, -0.5, 0.02); break;
       }
       at.set(-0.13, long ? -0.17 : -0.2, long ? -0.24 : -0.38); dir.set(-0.42, 0.34, -0.84).normalize(); out.roll = 0.4 * bump(0.05, 0.2, 0.72, 0.9, t); const shells = g?.action === "pump" || g?.action === "lever";
@@ -52,4 +55,4 @@ function muzzleLoad(out: Job, t: number, muzzle: THREE.Vector3, butt: number) {
   L.off = up; L.gun.set(-0.03, 0.02, muzzle.z * 0.45); const ram = bump(0.44, 0.5, 0.52, 0.55, t) + bump(0.56, 0.6, 0.61, 0.64, t) + bump(0.72, 0.77, 0.79, 0.84, t); R.off = bump(0, 0.05, 0.92, 0.97, t); R.away = bite; R.body.set(-0.12, 0.08, -0.2);
   R.gun.set(0.05, 0.09, -0.04).lerp(PIPE.set(0.02, 0.05, muzzle.z + 0.12 - 0.3 * ram), up);
 }
-const UP = V(-0.06, 1, 0.06), STOOD = V(), PIPE = V();
+const PORT = V(0.035, 0.07, -0.02), UP = V(-0.06, 1, 0.06), STOOD = V(), PIPE = V();

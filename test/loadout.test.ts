@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { KNIVES, LEVELS, NADES, PARTS, RIFLES, SIDEARMS, SLOTS, blastAt, fitted, loadSettings, partsOf, picture, readPrefs, sighted, slotsOf, tuned, type Fitted, type Loadout } from "../src/game/config";
-import { gunKey, gunOn } from "../src/engine/keys";
+import { DEFAULT_KEYS, gunKey, gunOn } from "../src/engine/keys";
 
 const saved = (data: unknown) => { const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => (data === null ? null : JSON.stringify(data)) } as unknown as Storage; try { return loadSettings(); } finally { globalThis.localStorage = was; } };
 /** Every way to fill the slots, empty included. */
@@ -82,3 +82,4 @@ test("every card on the loadout screen has its picture", () => {
 });
 test("a difficulty that isn't one of ours falls back to normal", () => { for (const d of LEVELS) expect(saved({ difficulty: d }).difficulty).toBe(d); expect(saved({ difficulty: "nonsense" }).difficulty).toBe("normal"); });
 test("every gun has a key of its own", () => { const keys = RIFLES.map((_, i) => gunKey(i)); expect(keys.every(Boolean)).toBe(true); expect(new Set(keys).size).toBe(RIFLES.length); expect(gunOn("KeyQ")).toBe(-1); });
+test("the key for the 13th gun does nothing else unless you say so", () => { const n = RIFLES.findIndex((r) => r.id === "bfg50"); expect(n).toBe(12); expect(gunOn("BracketLeft")).toBe(n); expect(gunKey(n)).toBe("["); expect(Object.values(DEFAULT_KEYS).flat()).not.toContain("BracketLeft"); });

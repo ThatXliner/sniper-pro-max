@@ -471,6 +471,41 @@ def sharps():
         p += [rod((sx * .012, ry, sz), (sx * .0215, ry, sz), .0034, .0034, "brass", 14) for sx in (-1, 1)] + [rod((0, ry, sz + .012), (0, ry, sz + .0215), .0034, .0034, "brass", 14), rod((0, ry, sz + .0195), (0, ry, sz + .0245), .0058, .0058, "brass", 18)]
     join(p, "scope"); empty("sight", (0, y - .004, sz)); empty("muzzle", (0, .861, Z)); empty("eject", (.0, .07, Z + .02)); empty("fore", (0, .25, Z - .037)); empty("knob", (0, -.05, Z - .085)); empty("breech", (0, .108, Z)); export("sharps.glb")
 
+def bfg50():
+    """Serbu BFG-50: one fat tube from butt to handguard with the bolt running inside it, a loading port cut in its right side, a rail stood up on a riser, a heavy barrel and a brake with four gills."""
+    reset(); Z = .05; b = []; oval = lambda y, z, a, c, lean=0, n=20: [(y + math.cos(i / n * math.tau) * a + math.sin(i / n * math.tau) * lean, z + math.sin(i / n * math.tau) * c) for i in range(n)]
+    def about(o, a): o.data.transform(Matrix.Translation((0, 0, Z)) @ Matrix.Rotation(a, 4, "Y") @ Matrix.Translation((0, 0, -Z))); return o
+    spoke = lambda y, deg, r: about(rod((0, y, Z), (.05, y, Z), r, r, "steel", 16, 0), math.radians(deg))
+    # the tube: bored out for the bolt, a port to drop the round in at, and the crooked slot the handle turns up and runs back in
+    port = box((.021, .0275, Z + .0105), (.036, .143, .031), "steel", .004); run = about(box((.026, -.1465, Z), (.032, .145, .0125), "steel", 0), math.radians(-30))
+    b.append(carve(lathe([(0, .0205), (.002, .0215), (.472, .0215), (.475, .0205)], -.375, 0, Z, "paint", 48), [rod((0, -.37, Z), (0, .15, Z), .0162, .0162, "steel", 32, 0), port, *[spoke(-.076, d, .0066) for d in (36, 24, 12, 0, -12, -24)], run], True))
+    b += [lathe([(0, .0235), (.002, .0248), (.03, .0248), (.032, .0262), (.034, .0262)], .098, 0, Z, "paint", 48), rod((0, .1, Z), (0, .1004, Z), .0162, .0162, "steel", 32, 0), rod((0, .0985, Z), (0, .0998, Z), .0112, .0112, "rubber", 24, 0)]
+    # handguard, with a barrel you can see through the holes
+    guard = carve(lathe([(0, .0262), (.336, .0262), (.34, .025)], .132, 0, Z, "paint", 48), [rod((0, .24, Z), (0, .5, Z), .0222, .0222, "steel", 40, 0)] + [about(plate(oval(.283 + i * .034 + (k % 2) * .017, Z, .0125, .0078), -.05, .05, "steel", 0), k * math.pi / 3) for k in range(3) for i in range(5 if k != 1 else 4)], True)
+    b += [guard, lathe([(0, .0165), (.25, .0165), (.262, .0158), (.71, .0148)], .235, 0, Z, "black", 36), lathe([(0, .0262), (.004, .0268), (.014, .0268), (.018, .0225), (.018, .0158)], .458, 0, Z, "black", 40)]
+    # the brake: four gills raked back on each side, cut right through
+    b += [lathe([(0, .0158), (.003, .0182), (.012, .0182), (.014, .0165)], .932, 0, Z, "steel", 32), carve(lathe([(0, .0165), (.006, .0212), (.096, .0218), (.102, .0205)], .945, 0, Z, "black", 40), [rod((0, .94, Z), (0, 1.06, Z), .0075, .0075, "steel", 20, 0)] + [plate(oval(.967 + i * .0205, Z, .0062, .0148, .006), -.05, .05, "steel", 0) for i in range(4)])]
+    # rail on a riser with holes through it
+    b += [plate([(.098, Z + .018), (.236, Z + .018), (.236, Z + .044), (.072, Z + .044), (.072, Z + .0375)], -.0088, .0088, "black", .0016, [oval(.119 + i * .0245, Z + .0345, .0062, .0062) for i in range(5)])] + rail(.052, .24, Z + .0465)
+    # trigger housing hung under the tube
+    b += [plate([(-.083, Z - .015), (.105, Z - .015), (.1, Z - .028), (.076, Z - .05), (-.052, Z - .05)], -.0165, .0165, "paint", .0035)] + [rod((-.0174, y, Z - .036), (.0174, y, Z - .036), .0036, .0036, "steel", 14) for y in (-.036, .02, .066)] + trigger(Z - .049) + [grip(-.047, Z - .045, .032, .108, .03)]
+    # skeleton stock and a slab of rubber behind it
+    b += [plate([(-.215, Z - .017), (-.375, Z - .017), (-.375, Z - .118), (-.352, Z - .118), (-.318, Z - .1), (-.27, Z - .1), (-.205, Z - .036)], -.0085, .0085, "paint", .003, [[(-.236, Z - .034), (-.345, Z - .034), (-.352, Z - .087), (-.277, Z - .087)]])]
+    b += [box((0, -.38, Z - .045), (.04, .013, .155), "black", .004), plate([(-.386, Z + .036), (-.408, Z + .031), (-.414, Z - .045), (-.408, Z - .124), (-.386, Z - .128)], -.0225, .0225, "rubber", .008), box((0, -.29, Z + .0225), (.03, .115, .012), "rubber", .005)]
+    # bipod, folded forward under the barrel
+    b += [box((0, .44, Z - .032), (.024, .034, .016), "black", .003), rod((-.02, .446, Z - .044), (.02, .446, Z - .044), .008, .008, "steel", 18)]
+    for sx in (-1, 1): b += [rod((sx * .017, .444, Z - .046), (sx * .025, .625, Z - .041), .0068, .0062, "black", 14), rod((sx * .0246, .61, Z - .0412), (sx * .0268, .69, Z - .039), .0046, .0046, "steel", 12), box((sx * .027, .693, Z - .0395), (.018, .008, .026), "black", .003)]
+    join(b, "body")
+    # the bolt: two lugs in front, flutes to see it move by, and a handle that hangs down on the right
+    hy, d = -.076, math.radians(30); out = lambda r, y=hy: (math.cos(d) * r, y, Z - math.sin(d) * r); k = (.049, hy - .012, Z - .041)
+    p = [lathe([(0, .012), (.002, .0152), (.172, .0152), (.174, .0125), (.183, .0125), (.185, .0112)], hy - .026, 0, Z, "steel", 32), rod((0, hy + .1585, Z), (0, hy + .1605, Z), .0104, .0104, "rubber", 20, 0), box((0, hy + .151, Z), (.0295, .012, .009), "steel", .0012), rod(out(.008), out(.036), .0058, .0054, "steel", 16), rod(out(.034), k, .0054, .006, "steel", 16), lathe([(-.013, .004), (-.011, .0074), (-.003, .0096), (.006, .0093), (.0115, .006), (.013, .003)], 0, 0, 0, "black", 20)]
+    p[-1].data.transform(Matrix.Translation(k) @ (Vector(k) - Vector(out(.036))).to_track_quat("Y", "Z").to_matrix().to_4x4())
+    p += [rod((math.cos(a) * .0146, hy + .03, Z + math.sin(a) * .0146), (math.cos(a) * .0146, hy + .145, Z + math.sin(a) * .0146), .0019, .0019, "black", 8, .0003) for a in (.1, .6, 1.1, 1.6, 2.6, 3.6)]
+    join(p, "bolt"); empty("knob", k)
+    r = .0102; o = join([lathe([(0, r * .9), (.001, r), (.003, r), (.0035, r * .86), (.006, r * .86), (.0075, r), (.076, r * .93), (.084, r * .71), (.099, r * .7)], 0, 0, 0, "brass", 24), lathe([(0, .0064), (.012, .0063), (.026, .0046), (.036, .0021), (.039, .0006)], .099, 0, 0, "copper", 20), rod((0, -.0003, 0), (0, .001, 0), .0038, .0038, "steel", 14, 0)], "round"); o.location = (0, .1, Z)
+    scope(-.082, Z + .0885, .42, .0178, .0295, turret=.0155)
+    empty("muzzle", (0, 1.047, Z)); empty("eject", (.028, .03, Z + .012)); empty("fore", (0, .325, Z - .05)); export("bfg50.glb")
+
 def bb():
     """A lever-action BB rifle: a fat tin barrel with a tiny hole in it, a slab of walnut, one casting for the lever and trigger guard, and a leather thong on a saddle ring."""
     reset(); Z = .05; K = .000582; P, T = traced(K, 655, 92 + Z / K); b = []; ball = lambda c, r, mat, n=12: (lambda bm: (bmesh.ops.create_uvsphere(bm, u_segments=n, v_segments=n * 2 // 3, radius=r, matrix=Matrix.Translation(c)), mk("p", bm, mat))[1])(bmesh.new())
@@ -1117,5 +1152,5 @@ def parts():
 def gear(): reset(); knives(); grenades(); parts(); export("gear.glb")
 
 only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, sharps, musket, potato, r870, deagle, bb, paintball, firework, hands, soldier, gear):
+for f in (intervention, scout, dragunov, barrett, awp, ak47, m16, ppsh, sharps, bfg50, musket, potato, r870, deagle, bb, paintball, firework, hands, soldier, gear):
     if not only or f.__name__ in only: f(); print("OK", f.__name__)

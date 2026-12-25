@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import * as THREE from "three";
 import { gltf } from "../src/engine/world";
 import { type Rifle, RIFLES, SIDEARMS } from "../src/game/config";
+import { READY } from "../src/game/reload";
 import type { Player } from "../src/game/player";
 import { type GunAct, ViewModel } from "../src/game/viewmodel";
 
@@ -22,6 +23,15 @@ test("the hand stays on the knob for as long as the bolt is moving", async () =>
     for (let t = 0; t < 1; t += D / (r.cycle - 0.1)) { step(r, { kind: "bolt", t }); if (bolt.position.z > 0.004) gaps.push(at(hands.R.root).distanceTo(bolt.localToWorld(knob.clone()))); }
     expect(gaps.length).toBeGreaterThan(6); expect(Math.max(...gaps)).toBeLessThan(0.07); expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(0.004);
   }
+});
+
+test("the BFG 50 loads by its bolt: the hand draws it right back, brings a round, and has let go of it by the time you can fire", async () => {
+  const r = RIFLES.find((g) => g.id === "bfg50")!, insides = () => vm as unknown as { gun: { bolt: THREE.Object3D; mag: THREE.Object3D } }; await vm.equip(r, 0x555555, {}); rest(r); const { hands, holder } = see(), { bolt, mag } = insides().gun, knob = bolt.worldToLocal(holder.localToWorld(see().gun.at.knob.clone())), home = mag.position.clone(); expect(mag.visible).toBe(false);
+  const seen: { t: number; back: number; up: number; far: number; round: boolean; off: number }[] = []; for (let t = 0; t <= READY; t += D / r.reload) { step(r, { kind: "reload", t, warm: false }); seen.push({ t, back: bolt.position.z, up: bolt.rotation.z, far: at(hands.R.root).distanceTo(bolt.localToWorld(knob.clone())), round: mag.visible, off: mag.position.distanceTo(home) }); }
+  // it moves only with a hand on it, and only once it's turned up
+  const moving = seen.filter((s, i) => i && Math.abs(s.back - seen[i - 1]!.back) > 0.001); expect(moving.length).toBeGreaterThan(8); for (const s of moving) { expect(s.far).toBeLessThan(0.08); expect(s.up).toBeGreaterThan(0.5); }
+  expect(Math.max(...seen.map((s) => s.back))).toBeGreaterThan(0.12); const carried = seen.filter((s) => s.round); for (const s of carried.filter((s) => s.off > 0.002)) expect(s.back).toBeGreaterThan(0.1); expect(carried[0]!.off).toBeGreaterThan(0.3); expect(carried.at(-1)!.off).toBeLessThan(0.002);
+  const last = seen.at(-1)!; expect(last.round).toBe(false); expect(last.back).toBeLessThan(0.003); expect(last.up).toBeLessThan(0.05);
 });
 
 test("a reload cut short glides out of wherever it was", async () => {

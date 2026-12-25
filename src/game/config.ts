@@ -10,6 +10,8 @@ export interface Rifle {
   id: string; name: string; model: string; blurb: string;
   /** a `single` holds one round and loads the next by itself, so it fires as fast as it reloads */
   action: "bolt" | "pump" | "lever" | "semi" | "auto" | "burst" | "single";
+  /** a `single` whose breech is shut by a bolt you turn and pull, where the others have a lever or none */
+  turnbolt?: true;
   /** a shell full of shot: `damage` is then what one pellet does, and they fly apart inside `cone` degrees either side of your aim */
   pellets?: { count: number; cone: number };
   /** it fires a little ball instead of a bullet. You can watch it go, it goes through nothing and it comes back off anything hard. `eye` is the damage in one soft spot on the face, `bounces` how many knocks it takes before it only rolls */
@@ -79,7 +81,7 @@ export function harm(r: Rifle, zone: keyof Rifle["damage"], metres: number) {
 /** True when aiming fills the screen with a scope picture. */
 export const picture = (r: Rifle) => r.scope !== "none" && r.scope !== "dot";
 
-/** Three heavy, three light, three rapid, a long one, then the silly ones. The loadout screen counts on it, and numbers them in this order. */
+/** Three heavy, three light, three rapid, a long one, the silly ones, then whatever came later, so a gun never loses its key. The loadout screen counts on it, and numbers them in this order. */
 export const RIFLES: Rifle[] = [
   { id: "intervention", name: "Intervention", model: "intervention", blurb: "Bolt-action .408. One to the body kills up to 100 m. Flat, fast bullet, and no bad distance.", action: "bolt", cycle: 0.95, mag: 7, reload: 2.3, ads: 0.27, zoom: [4.5, 9], move: 0.93, velocity: 1650, drop: 0, power: 4.2, kick: 1.25, damage: { head: 250, torso: 130, limb: 80 }, hipSpread: 2.6, scope: "mildot", sound: { shot: "shot_heavy", pitch: 1, low: 1 }, paint: 0x3d4145, falloff: [[70, 1], [122, 0.6]] },
   { id: "awp", name: "AWP", model: "awp", blurb: "Bolt-action .338 for the middle distance. From 25 to 55 m, one to the body kills. Handier than the Intervention.", action: "bolt", cycle: 0.85, mag: 7, reload: 2.6, ads: 0.24, zoom: [4, 8], move: 0.96, velocity: 1200, drop: 0, power: 2.6, kick: 1.45, damage: { head: 250, torso: 110, limb: 65 }, hipSpread: 3, scope: "duplex", sound: { shot: "shot_heavy", pitch: 0.92, low: 1.15 }, paint: 0x474c35, falloff: [[24, 0.86], [25, 1], [55, 1], [56, 0.75]] },
@@ -96,6 +98,8 @@ export const RIFLES: Rifle[] = [
   { id: "musket", name: "Brown Bess", model: "musket", blurb: "One lead ball and a great deal of smoke. It goes roughly where you point it.", action: "single", cycle: 0.3, mag: 1, reload: 6, ads: 0.26, zoom: [1.25, 1.25], move: 0.94, velocity: 170, drop: 20, power: 1.6, kick: 1.7, damage: { head: 300, torso: 180, limb: 90 }, hipSpread: 1.6, scope: "none", sound: { shot: "shot_musket", pitch: 1, low: 1.5 }, paint: 0x945a30,
     flint: { wander: 0.9, hang: 0.12, bayonet: { id: "bayonet", name: "Bayonet", blurb: "", swing: 0.85, reach: 3.7, arc: 7, cleave: false, front: 130, back: 240, move: 1 } } },
   { id: "potato", name: "Potato cannon", model: "potato", blurb: "One potato, lobbed. A direct hit kills. A near miss only knocks them about.", action: "single", throws: { what: "potato", girth: 0.06, near: 3 }, cycle: 0.3, mag: 1, reload: 3.2, ads: 0.24, zoom: [1.25, 1.25], move: 0.96, velocity: 60, drop: 16, zero: 12, power: 0, kick: 1.2, damage: { head: 200, torso: 150, limb: 110 }, hipSpread: 1.8, scope: "none", sound: { shot: "shot_potato", pitch: 1, low: 0 }, paint: 0xe4e1d6 },
+  // the one for walls: nothing else may have more `power`, and three seconds between shots is what that costs
+  { id: "bfg50", name: "BFG 50", model: "bfg50", blurb: "Single-shot .50 cal. Goes through more wall than anything else. Three seconds between shots, so make it count.", action: "single", turnbolt: true, cycle: 0.3, mag: 1, reload: 3.3, ads: 0.4, zoom: [5, 10], move: 0.84, velocity: 1800, drop: 0, power: 8, kick: 2.1, damage: { head: 400, torso: 300, limb: 90 }, hipSpread: 3.6, scope: "mildot", sound: { shot: "shot_fifty", pitch: 1, low: 1.5 }, paint: 0x4a4d52 },
 ];
 /** What leaves a musket when you fire before you've taken the ramrod out. */
 export const RAMROD = { id: "ramrod", name: "Ramrod", velocity: 75, drop: 14, power: 1, damage: { head: 300, torso: 200, limb: 150 } };

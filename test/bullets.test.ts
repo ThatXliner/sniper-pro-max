@@ -4,7 +4,7 @@ import { Collision } from "../src/engine/world";
 import { noTags, segSeg, type Actor } from "../src/game/actor";
 import { Bullets, needed } from "../src/game/bullets";
 import { EARLY, READY } from "../src/game/reload";
-import { PARTS, RIFLES, STOCK, ZERO, fade, fitted, gap, holdover, pace, rapid, tuned, zeroLift, type Rifle, loadSettings, sweet } from "../src/game/config";
+import { GUNS, PARTS, RIFLES, STOCK, ZERO, fade, fitted, gap, holdover, pace, picture, rapid, tuned, zeroLift, type Rifle, loadSettings, sweet } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { GLASS, RUNGS, holds, ladder } from "../src/ui/holds";
 import { MAPS, buildKit } from "../src/world/build";
@@ -33,6 +33,7 @@ test("tunes saved before a slider existed still work", () => { const old = { cyc
 /** Hits it takes to put someone down from this far, all in one place. */
 const takes = (id: string, zone: "head" | "torso" | "limb", m: number) => Math.ceil(100 / (rifle(id).damage[zone] * fade(rifle(id), m)) - 1e-9);
 test("a headshot kills at any range with every sniper but the Dragunov", () => { for (const m of [1, 50, 100, 290]) { for (const id of ["intervention", "awp", "barrett", "scout", "mosin"]) expect(takes(id, "head", m)).toBe(1); expect(takes("dragunov", "head", m)).toBe(2); } });
+test("the BFG 50 kills with one to the head or body at any range, and never with one to the leg", () => { for (const m of [0, 50, 100, 290]) { expect(takes("bfg50", "head", m)).toBe(1); expect(takes("bfg50", "torso", m)).toBe(1); expect(takes("bfg50", "limb", m)).toBe(2); } });
 test("how far one shot to the body kills is each sniper's own", () => {
   const kills = (id: string) => Array.from({ length: 290 }, (_, m) => m).filter((m) => takes(id, "torso", m) === 1);
   for (const id of ["scout", "dragunov", "mosin"]) expect(kills(id)).toEqual([]); expect(kills("awp")).toEqual(Array.from({ length: 31 }, (_, i) => 25 + i)); expect(RIFLES.filter(sweet).map((r) => r.id)).toEqual(["awp"]); expect(sweet(rifle("awp"))).toEqual([25, 55]);
@@ -120,6 +121,13 @@ test("a ladder mark is never drawn off the glass, and a gun with its drop turned
 });
 test("a single shot waits for its reload, so the fire rate counts it", () => {
   const r = rifle("sharps"); expect(gap(r)).toBeCloseTo(r.cycle - EARLY + READY * r.reload, 5); expect(gap(r)).toBeLessThan(1.5); expect(pace(r)).toBeCloseTo(60 / gap(r), 3); expect(gap(tuned(r, { cycle: 2 }))).toBeLessThan(gap(r) * 0.6);
+});
+test("the BFG 50 gets through a wall that stops every other gun, and pays for it in time", () => {
+  const bfg = rifle("bfg50"), k = new Kit(); k.slab("concrete", -9, 9, -9, 9, -5.7, -5); const world = new Collision(k.soup), through = GUNS.filter((r) => !r.throws && !r.bead && reaches(world, new THREE.Vector3(), new THREE.Vector3(0, 0, -20), r));
+  expect(through).toEqual([bfg]); for (const r of GUNS) if (r !== bfg) expect(r.power).toBeLessThan(bfg.power);
+  expect(gap(bfg)).toBeCloseTo(3, 1); for (const r of RIFLES.filter((q) => q !== bfg && picture(q))) expect(gap(r)).toBeLessThan(gap(bfg) / 2);
+  // and in weight: nothing with a scope is slower to raise or to carry
+  for (const r of RIFLES.filter((q) => q !== bfg && picture(q))) { expect(r.ads).toBeLessThan(bfg.ads); expect(r.move).toBeGreaterThan(bfg.move); }
 });
 test("a gun that holds one round takes no magazine, whatever was saved for it", () => {
   const r = rifle("sharps"); for (const p of PARTS.filter((q) => q.slot === "mag")) { const f = fitted(r, { mag: p.id }); expect(f.mag).toBe(1); expect(f.reload).toBe(r.reload); expect(fitted(rifle("awp"), { mag: p.id }).mag).not.toBe(rifle("awp").mag); }

@@ -159,7 +159,7 @@ export class ViewModel {
 
     // moving parts first, then the hands that hold them
     const quick = act.kind === "bolt" && !manual(r) ? Math.sin(Math.min(1, act.t * 2.4) * Math.PI) * 0.7 : 0, [up, back] = s?.bolt?.(t) ?? [0, quick], m = s?.mag?.(t) ?? NONE, parts = this.works2.step(dt, [up!, back!, ...m], fresh && !still);
-    const barrel = g.at.muzzle.y, travel = pistol ? 0.014 + 0.012 * r.kick : r.action === "bolt" ? 0.085 : 0.05, ang = r.action === "bolt" ? parts[0]! * 1.05 : 0;
+    const barrel = g.at.muzzle.y, turns = r.action === "bolt" || r.turnbolt, travel = pistol ? 0.014 + 0.012 * r.kick : r.turnbolt ? 0.128 : turns ? 0.085 : 0.05, ang = turns ? parts[0]! * 1.05 : 0;
     if (g.bolt) { g.bolt.rotation.z = ang; g.bolt.position.set(Math.sin(ang) * barrel, barrel - Math.cos(ang) * barrel, Math.max(0, parts[1]!) * travel); }
     if (g.mag) { const base = (g.mag.userData.base ??= g.mag.position.clone()) as THREE.Vector3; g.mag.position.set(base.x + parts[2]!, base.y + parts[3]!, base.z + parts[4]!); g.mag.rotation.set(parts[5]!, parts[6]!, parts[7]!); if (g.mag.userData.shy) g.mag.visible = !!s?.shows?.some(([a, b]) => t > a && t < b); }
     const { R, L } = this.want; this.reach(R, s?.right, t); this.reach(L, s?.left, t);

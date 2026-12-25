@@ -1,7 +1,7 @@
 import type { Rifle } from "./config";
 import type { HoldName } from "./hands";
 import { clamp, IN, IO, LINE, OUT, PAST, track, type Ease, type Track } from "./ease";
-import { POUR, SEAT, SHELLS } from "./reload";
+import { POUR, SEAT, SHELLS, SHUT, THROWN } from "./reload";
 
 type V3 = readonly [number, number, number];
 /** A hand stays on `hold` from `at` until `till`, then sets off for the next stop. `arc` is how far it swings wide on the way in, and `off` how far from the hold it is. */
@@ -72,6 +72,19 @@ function strip(dur: number, r: Rifle): Script {
     beats: [[STRIP, [0, 0.1, 0], [0, 0, 5]], [back, [0, 0.05, 0.6 * w], [6, 0, 0]], [home, [0, -0.6, 0], [-6, 0, 3]], [shut, [0, 0, -0.75 * w], [-7, 0, 0]], [down, [0, -0.2, 0], [0, 0, -8]]],
   };
 }
+/** One round for one shot: the right hand throws the bolt, goes down for a round, lays it in the open side and thumbs it home, then shoves the bolt shut. All of it slow, with the weight of the gun behind every knock. */
+function breechload(dur: number, r: Rifle): Script {
+  const k = 1 / dur, back = THROWN + HEARD.open * k, home = SEAT + HEARD.round * k, shut = SHUT + HEARD.close * k, down = SHUT + HEARD.latch * k, w = 0.75 + r.kick * 0.25;
+  return {
+    bolt: track([THROWN - 0.035, [0, 0]], [THROWN - 0.005, [1, 0]], [back, [1, 1], HALF], [shut - 0.085, [1, 1]], [shut, [1, 0], HALF], [down, [0, 0], OUT]), shows: [[0.235, shut - 0.02]],
+    // in from the right and below, laid along the port, then pushed up the barrel
+    mag: track([0.235, [0.2, -0.26, 0.24, 0.5, 0.1, 0]], [0.37, [0.05, 0.016, 0.15, 0.1, 0.12, 0], OUT], [0.42, [0.006, 0.004, 0.138, 0.02, 0.02, 0]], [home, still, HALF]),
+    gun: track([0, still], [0.05, [-0.02, 0.01, -0.04, 0.02, 0.04, 0.1]], [THROWN - 0.01, [-0.055, 0.05, -0.12, 0.06, 0.09, 0.4], OUT], [back + 0.008, [-0.06, 0.05, -0.075, 0.12 * w, 0.075, 0.38], IO], [0.23, [-0.07, 0.05, -0.1, 0.1, 0.12, 0.52]], [0.39, [-0.115, 0.036, -0.1, 0.12, 0.17, 0.72]], [home + 0.01, [-0.135, 0.02, -0.13, 0.08, 0.18, 0.8], HALF], [home + 0.05, [-0.115, 0.03, -0.12, 0.09, 0.16, 0.7]], [0.6, [-0.07, 0.048, -0.105, 0.1, 0.11, 0.48]], [shut - 0.09, [-0.06, 0.048, -0.09, 0.1, 0.09, 0.4]], [shut + 0.006, [-0.058, 0.04, -0.15, 0.02, 0.1, 0.37], IO], [down + 0.018, [-0.04, 0.008, -0.07, 0.01, 0.06, 0.05], OUT], [0.93, [0.002, -0.01, 0.002, -0.016, -0.004, -0.03]], [1, still]),
+    left: stay("fore"),
+    right: [{ hold: "grip", at: 0, till: 0.01 }, { hold: "knob", at: THROWN - 0.04, till: back + 0.012, arc: [0.03, 0.012, 0.02] }, { hold: "mag", at: 0.25, till: home + 0.015, arc: [0.05, -0.02, 0.02] }, { hold: "knob", at: shut - 0.1, till: down + 0.008, arc: [0.04, 0.03, 0.02] }, { hold: "grip", at: 0.9, till: 1, arc: [0.03, -0.012, 0.01] }],
+    beats: [[THROWN - 0.035, [-0.1, 0, 0], [0, 1, 2]], [THROWN - 0.005, [0, 0.14, 0], [0, 0, 6 * w]], [back, [0, 0.08, 0.85 * w], [9 * w, 0, -2]], [home, [0, -0.1, -0.5], [-5, 0, 2]], [shut, [0, -0.05, -1 * w], [-9 * w, 0, 0]], [down, [0, -0.3 * w, 0], [1, 0, -10 * w]]],
+  };
+}
 const pumping = (at: number, back: number, wait: number, home: number) => track([at, [0, 0]], [back, [0, 1], HALF], [wait, [0, 1]], [home, [0, 0], HALF]);
 function pump(dur: number, r: Rifle): Script {
   const back = 0.24 + HEARD.back / dur, home = 0.66 + HEARD.forth / dur; void r;
@@ -107,6 +120,6 @@ export function scriptFor(r: Rifle, kind: string, dur: number, /** it loads from
   else if (kind !== "reload" || r.flint) s = IDLE;
   else if (r.throws) s = { ...IDLE, gun: r.throws.what === "potato" ? track([0, still], [0.05, [0, -0.015, 0.01, -0.05, 0, 0.04], OUT], [0.18, [-0.11, -0.785, 0.16, 1.125, 0.04, 0.1]], [0.29, [-0.11, -0.785, 0.16, 1.125, 0.04, 0.1]], [0.44, [-0.11, -0.815, 0.16, 1.1, 0.04, 0.1], IN], [0.5, [-0.11, -0.785, 0.16, 1.125, 0.04, 0.1], OUT], [0.63, [-0.03, 0.02, 0.03, 0.16, 0.2, -0.3]], [0.84, [-0.03, 0.02, 0.03, 0.16, 0.2, -0.3]], [0.95, [0, -0.007, 0, -0.015, 0, 0.02]], [1, still]) : pose(r.throws.what === "paint" ? [-0.05, -0.05, -0.01, 0.2, 0.26, -0.36] : [-0.04, 0.02, 0.03, 0.26, 0.22, -0.3], 0.12, 0.86), beats: r.throws.what === "potato" ? [[0.44, [0, -0.6, 0], [3, 0, 0]], [0.8, [0, 0, 0.2], [2, 0, 0]]] : r.throws.what === "firework" ? [[0.44, [0, -0.1, 0.5], [6, 0, 0]]] : [[0.12, [0, -0.1, 0], [0, 0, 3]], [0.68, [0, -0.35, 0], [2, 0, -5]]] };
   else if (r.action === "lever") s = { ...IDLE, gun: pose([-0.05, -0.1, -0.02, 0.62, 0.5, -0.3], 0.1, POUR[1] + 0.02) };
-  else s = r.action === "single" ? lever(dur, r) : r.action === "pump" ? feed(dur, r) : r.handgun ? swapClip(dur, r) : clip ? strip(dur, r) : swapMag(dur, r);
+  else s = r.turnbolt ? breechload(dur, r) : r.action === "single" ? lever(dur, r) : r.action === "pump" ? feed(dur, r) : r.handgun ? swapClip(dur, r) : clip ? strip(dur, r) : swapMag(dur, r);
   made.set(key, s); return s;
 }

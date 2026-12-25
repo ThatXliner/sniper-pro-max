@@ -33,7 +33,7 @@ import { Reel } from "./reel";
 import { ACTS, FLAG, MOVES } from "./tape";
 import { FAR, ShootingRange } from "./range";
 import { boltRate, STRIP } from "./acts";
-import { canShoot, EARLY, loads, OUT, POUR, READY, SEAT, SHELLS } from "./reload";
+import { canShoot, EARLY, loads, OUT, POUR, READY, SEAT, SHELLS, SHUT, THROWN } from "./reload";
 import { Respawn } from "./respawn";
 import { Player } from "./player";
 import { Rig } from "./rig";
@@ -539,6 +539,7 @@ export class Game {
       }
       if (a.kind === "reload" && r.flint) { for (const [k, cue] of DRILL_CUES) if (at(k)) this.audio.play(cue, { vary: 0.03 }); if (at(loads(r).seat)) this.ammo[this.slot] = r.mag; lock.drill(a.t); }
       else if (a.kind === "reload" && r.throws) { for (const [k, cue] of STUFF[r.throws.what]) if (at(k)) this.audio.play(cue, { vary: 0.03 }); if (at(SEAT)) this.ammo[this.slot] = r.mag; }
+      else if (a.kind === "reload" && r.turnbolt) { if (at(THROWN)) this.audio.play("bolt_open", { vary: 0.02 }); if (at(THROWN + 0.04)) this.eject(); if (at(SEAT)) { this.audio.play("round_in"); this.ammo[this.slot] = r.mag; } if (at(SHUT)) this.audio.play("bolt_close", { vary: 0.02 }); }
       else if (a.kind === "reload" && r.action === "single") { if (at(0.1)) this.audio.play("lever_open"); if (at(OUT + 0.04)) this.eject(); if (at(SEAT)) { this.audio.play("round_in"); this.ammo[this.slot] = r.mag; } if (at(0.62)) this.audio.play("lever_close"); }
       else if (a.kind === "reload" && r.action !== "lever" && at(SEAT)) this.ammo[this.slot] = r.mag;
       if (a.kind === "reload" && r.action !== "pump" && r.action !== "lever" && r.action !== "single" && !r.flint && !r.throws) { const strip = this.vm.clip; if (!strip && at(OUT)) this.audio.play("mag_out"); if (at(SEAT)) this.audio.play(strip ? "round_in" : "mag_in"); /* an M16 is only slapped shut */ if (r.id !== "m16" && at(strip ? STRIP : r.action === "bolt" ? 0.7 : 0.72)) this.audio.play("bolt_open", { gain: 0.8 }); if (at(READY)) this.audio.play("bolt_close", { gain: 0.9 }); }
