@@ -170,6 +170,16 @@ describe("climbing out of a window", () => {
   test("you're never left standing with your head in the wall", () => { for (let hi = 2.1; hi < 3; hi += 0.1) { const c = room(1, hi), p = new Player(c), i = pad(); p.spawn(new THREE.Vector3(0, 0.02, 0.9), 0); run(p, pad(), 0.2); i.down.add("forward"); i.tap("jump"); run(p, i, 1.4); expect(p.pos.z).toBeLessThan(-1); } });
 });
 
+describe("kerbs and steps", () => {
+  // a lip across the way at z = 0, `h` tall and a metre deep, with open floor beyond; you run at it toward -z
+  const lip = (h: number, roof?: number) => { const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); k.slab("cobble", -20, 20, 0, h, -1, 0); if (roof) k.slab("cobble", -20, 20, roof, roof + 0.2, -3, 0); return new Collision(k.soup); };
+  const go = (w: Collision, s: number, held: Action[] = ["forward", "sprint"]) => { const p = new Player(w), i = pad(); p.spawn(new THREE.Vector3(0, 0.02, 4), 0); for (const a of held) i.down.add(a); let slow = 99; for (let t = 0; t < s; t += 1 / 60) { p.update(1 / 60, i as unknown as Input, 0, 1); if (t > 0.5) slow = Math.min(slow, p.speed); } return { p, slow }; };
+  test("you run over a kerb without breaking stride", () => { for (const h of [0.15, 0.3, 0.42]) { const { p, slow } = go(lip(h), 1.5); expect(p.pos.z).toBeLessThan(-2); expect(slow).toBeGreaterThan(5); } });
+  test("and walk up one from a standstill against it", () => { const { p } = go(lip(0.3), 1, ["forward"]); expect(p.pos.z).toBeLessThan(-0.5); });
+  test("anything taller than a step still stops you", () => { const { p } = go(lip(0.7), 1.5); expect(p.pos.z).toBeGreaterThan(0.3); });
+  test("not when there's no room to stand on top", () => { const { p } = go(lip(0.3, 1.9), 1.5); expect(p.pos.z).toBeGreaterThan(0.3); });
+});
+
 test("a fast mantle never lands you behind the edge of the map", () => {
   const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); k.slab("cobble", 4, 10, 0, 1.6, -30, 30); k.clip(4.05, 10, -1, 14, -30, 30); const w = new Collision(k.soup);
   for (let x = 1; x < 3.6; x += 0.1) for (let a = 0.05; a < 1.5; a += 0.05) {
