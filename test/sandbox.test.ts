@@ -38,7 +38,7 @@ describe("the mode", () => {
   test("its bots are its own, so your matches stay as hard as you left them", () => { const s = { difficulty: "sharp" as const, sandbox: setup({ level: "ducks" }) }; expect(MODES.map((mode) => levelOf({ ...s, mode }))).toEqual(["sharp", "sharp", "ducks", "sharp", "sharp"]); });
   test("nothing you do in it is recorded, even if you've picked another mode by the time it's saved", () => {
     let kept: string | null = null; const c = new Career({ getItem: () => kept, setItem: (_: string, x: string) => { kept = x; } }), s = new Score(true); let told = 0; c.onBank = () => { told++; };
-    const kill = (o: Score) => { o.shot(); o.hit(noTags()); o.kill({ zone: "head", distance: 90, tags: noTags(), revenge: false, saved: false, weapon: "AWP" }, 0); }, clean = JSON.stringify(c.totals);
+    const kill = (o: Score) => { o.shot("AWP"); o.hit(noTags(), "AWP"); o.kill({ zone: "head", distance: 90, tags: noTags(), revenge: false, saved: false, weapon: "AWP" }, 0); }, clean = JSON.stringify(c.totals);
     kill(s); s.died(); c.bank(s); c.bank(s, true); expect(JSON.stringify(c.totals)).toBe(clean); expect([kept, told]).toEqual([null, 0]);
     const real = new Score(); kill(real); c.bank(real); expect([c.totals.kills, c.totals.heads, c.totals.guns.AWP!.kills, told]).toEqual([1, 1, 1, 1]);
   });

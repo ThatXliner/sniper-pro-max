@@ -70,8 +70,8 @@ test("the ramrod is slower than any bullet, kills everyone in its way and stays 
   expect(hits.map((h) => [h.who, h.killed, h.weapon])).toEqual([[a, true, "Ramrod"], [b, true, "Ramrod"]]); expect(stuck.length).toBe(1); expect(stuck[0]!.z).toBeCloseTo(-15, 2); expect(steps).toBeGreaterThan(8); for (const d of Object.values(RAMROD.damage)) expect(d).toBeGreaterThanOrEqual(100);
 });
 test("a ramrod or bayonet kill has an award of its own and leaves your accuracy alone", () => {
-  const kill = (by: ShotTags["by"], weapon: string) => { const s = new Score(), tags = { ...noTags(), ...(by ? { by } : {}) }; s.hit(tags); return { s, says: s.kill({ zone: "torso", distance: 12, tags, revenge: false, saved: false, weapon }, 0).awards.map((a) => a.text) }; };
-  const rod = kill("ramrod", "Ramrod"); expect(rod.says).toContain("Fired the ramrod"); expect(rod.s.hits).toBe(0); expect(rod.s.guns).toEqual({ Ramrod: { kills: 1, heads: 0 } }); expect(kill("bayonet", "Bayonet").says).toEqual(["Bayoneted"]); expect(kill("blast", "Frag").says).toEqual(["Blown up"]); expect(kill(undefined, "Brown Bess").says).toEqual(["Kill"]);
+  const kill = (by: ShotTags["by"], weapon: string) => { const s = new Score(), tags = { ...noTags(), ...(by ? { by } : {}) }; s.hit(tags, weapon); return { s, says: s.kill({ zone: "torso", distance: 12, tags, revenge: false, saved: false, weapon }, 0).awards.map((a) => a.text) }; };
+  const rod = kill("ramrod", "Ramrod"); expect(rod.says).toContain("Fired the ramrod"); expect(rod.s.hits).toBe(0); expect(rod.s.guns).toEqual({ Ramrod: { kills: 1, heads: 0, shots: 0, hits: 0 } }); expect(kill("bayonet", "Bayonet").says).toEqual(["Bayoneted"]); expect(kill("blast", "Frag").says).toEqual(["Blown up"]); expect(kill(undefined, "Brown Bess").says).toEqual(["Kill"]);
 });
 test("the bayonet reaches farther than any knife, is slower, and kills", () => { for (const k of KNIVES) { expect(bayonet.reach).toBeGreaterThan(k.reach); expect(bayonet.swing).toBeGreaterThan(k.swing); } expect(bayonet.front).toBeGreaterThanOrEqual(100); });
 

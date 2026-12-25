@@ -1,5 +1,6 @@
 import type { ShotTags } from "./actor";
 import type { Zone } from "./rig";
+import { noGun, type Guns } from "./totals";
 
 export interface Award { text: string; points: number; big?: boolean }
 export interface KillInfo { zone: Zone; distance: number; tags: ShotTags; revenge: boolean; saved: boolean; /** what did it, by name */ weapon: string }
@@ -14,12 +15,14 @@ export const chainName = (n: number) => MULTI[Math.min(n, MULTI.length - 1)]!;
 
 /** The player's running tally: turns kills into named awards. */
 export class Score {
-  points = 0; /** the points that count toward your level */ xp = 0; kills = 0; deaths = 0; heads = 0; shots = 0; hits = 0; best = 0; run = 0; longest = 0; bestMulti = 0; seconds = 0; /** times a chain got to three */ triples = 0; walls = 0; readonly guns: Record<string, { kills: number; heads: number }> = {};
+  points = 0; /** the points that count toward your level */ xp = 0; kills = 0; deaths = 0; heads = 0; shots = 0; hits = 0; best = 0; run = 0; longest = 0; bestMulti = 0; seconds = 0; /** times a chain got to three */ triples = 0; walls = 0; readonly guns: Guns = {};
   constructor(/** played in a sandbox, so none of it is ever kept */ readonly practice = false) {}
   private chain = 0; private lastKill = -99; private held = 0;
-  shot() { this.shots++; }
+  /** `weapon` is the gun's name, as its kills are kept under. */
+  shot(weapon: string) { this.shots++; this.gun(weapon).shots++; }
   /** One per shot, however many people it went through. Knives, grenades and ramrods aren't shots. */
-  hit(t: ShotTags) { if (!t.by && !t.bodies) this.hits++; }
+  hit(t: ShotTags, weapon: string) { if (!t.by && !t.bodies) { this.hits++; this.gun(weapon).hits++; } }
+  private gun(name: string) { return (this.guns[name] ??= noGun()); }
   died() { this.deaths++; this.run = 0; this.chain = 0; }
   /** Time that doesn't count against the chain. With a limit, that's all you get until your next kill. */
   hold(dt: number, most = Infinity) { const n = Math.min(dt, most - this.held); if (n <= 0) return; this.lastKill += n; if (most < Infinity) this.held += n; }
@@ -28,7 +31,7 @@ export class Score {
   kill(k: KillInfo, now: number, /** whether this kill counts toward your level */ earns = true): { awards: Award[]; multi: { level: number; name: string } | null; run: string | null } {
     this.chain = now - this.lastKill < MULTI_WINDOW ? this.chain + 1 : 1; this.lastKill = now; this.held = 0;
     this.kills++; this.run++; this.best = Math.max(this.best, this.run); this.longest = Math.max(this.longest, k.distance); this.bestMulti = Math.max(this.bestMulti, this.chain);
-    const g = (this.guns[k.weapon] ??= { kills: 0, heads: 0 }); g.kills++; if (k.zone === "head") g.heads++; if (this.chain === 3) this.triples++; if (k.tags.walls > 0) this.walls++;
+    const g = this.gun(k.weapon); g.kills++; if (k.zone === "head") g.heads++; if (this.chain === 3) this.triples++; if (k.tags.walls > 0) this.walls++;
     const a: Award[] = [], t = k.tags, add = (text: string, points: number, big = false) => a.push({ text, points, big });
     if (k.zone === "head") { this.heads++; if (t.eye) add("Shot your eye out", 250, true); else add("Headshot", 150, true); } else if (t.by === "backstab") add("Backstab", 175, true); else if (t.by === "knife") add("Knifed", 150, true); else if (t.by === "bayonet") add("Bayoneted", 150, true); else if (t.by === "blast" || t.by === "cooked") add("Blown up", 100); else if (t.by === "firework") add("Went out with a bang", 150, true); else add(DONE[k.weapon] ?? "Kill", 100);
     if (t.by === "ramrod") add("Fired the ramrod", 200, true);

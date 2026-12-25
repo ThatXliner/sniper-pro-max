@@ -29,8 +29,8 @@ function pull(r: Rifle, at: THREE.Vector3, foes: Bot[], walls = new Kit(), fps =
   // something has to be in the world for rays to look at
   walls.slab("concrete", -60, 60, -2, -1, -90, 90);
   const fx = { impact: (p: THREE.Vector3) => marks.push(p.clone()), trail() {} } as unknown as Fx;
-  const b = new Bullets(new Collision(walls.soup), fx, () => foes, () => new THREE.Vector3(0, 999, 0), { onHit: (s, who, zone, _p, killed) => { hits.push({ who, zone, killed, tags: s.tags }); score.hit(s.tags); }, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false });
-  const dir = at.clone().sub(EYE).normalize(); dir.y += zeroLift(r); score.shot();
+  const b = new Bullets(new Collision(walls.soup), fx, () => foes, () => new THREE.Vector3(0, 999, 0), { onHit: (s, who, zone, _p, killed) => { hits.push({ who, zone, killed, tags: s.tags }); score.hit(s.tags, s.gun.name); }, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false });
+  const dir = at.clone().sub(EYE).normalize(); dir.y += zeroLift(r); score.shot(r.name);
   b.fire({ origin: EYE, muzzle: EYE, dir, speed: r.velocity, drop: r.drop, power: r.power, from: me, gun: r, slack: 0, tags: noTags(), color: 0 });
   for (let i = 0; i < 2 * fps; i++) b.update(1 / fps);
   return { hits, marks, score };
