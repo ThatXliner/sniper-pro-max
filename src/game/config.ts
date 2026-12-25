@@ -1,5 +1,5 @@
 import type { Keys } from "../engine/keys";
-import { EARLY, loads, SEAT, SHUT } from "./reload";
+import { EARLY, LEVER_UP, loads, SEAT, SHUT } from "./reload";
 /** What a silly gun throws. It flies slowly enough to watch and is done at the first person or wall it meets. `girth` is about how thick it is, in metres. */
 export type Throw = { girth: number } & (
   | { what: "potato"; /** it knocks about anyone this many metres from where it lands */ near: number }
@@ -105,8 +105,8 @@ export const ttk = (r: Rifle, zone: keyof Rifle["damage"], metres: number) => { 
 export const picture = (r: Rifle) => r.scope !== "none" && r.scope !== "dot";
 /** Whether working the bolt after a shot takes your eye off the sight. A bolt-action gun does it unless its bolt is straight-pull; every other action is worked without a break in the aim. `cycling` is the bolt being worked, or about to be. */
 export const unscopes = (r: Rifle, cycling: boolean) => cycling && r.action === "bolt" && !r.straight;
-/** Whether you can aim this far into a reload. The Sharps keeps its scope up so you can watch its slow bullet land, but a bolt you work by hand takes your eye away until it's shut. */
-export const aims = (r: Rifle, t: number, warm: boolean) => (r.turnbolt ? t >= SHUT : (r.action === "single" && picture(r)) || (warm && t >= SEAT));
+/** Whether you can aim this far into a reload. A scoped single-shot takes your eye off the glass to load it: the BFG 50 until its bolt is shut, the Sharps until its lever is back up. */
+export const aims = (r: Rifle, t: number, warm: boolean) => (r.turnbolt ? t >= SHUT : r.action === "single" && picture(r) ? t >= LEVER_UP : warm && t >= SEAT);
 
 /** How hard everything a gun fires is pulled down, in m/s², so only `velocity` sets how far it drops. A firework flies itself. */
 const GRAVITY = 60;

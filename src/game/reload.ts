@@ -5,6 +5,8 @@ export const OUT = 0.16, SEAT = 0.46, READY = 0.84;
 export const SHELLS = [0.16, 0.31, SEAT];
 /** A single-shot with a bolt: when you hear it thrown open, and when you hear it go home. The round lands at `SEAT`. */
 export const THROWN = 0.12, SHUT = 0.785;
+/** A single-shot with a lever, like the Sharps: when the lever goes back up behind the new round. */
+export const LEVER_UP = 0.62;
 /** A break-action is opened, its empties come out, a shell goes in for each barrel and it's shut: when each of those is heard, and how far the barrels drop in radians. */
 export const BREAK = { open: 0.12, out: [0.2, 0.26], in: [0.32, SEAT], shut: 0.74, angle: 0.62 } as const;
 /** BBs are poured in: when the first ones run and when the last do. */
