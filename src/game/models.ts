@@ -30,6 +30,7 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number,
     case "spud": return std(0xb98848, 0.8, 0, grain(9, 0.35));
     case "striped": return std(0xf4efe2, 0.85);
     case "bottle": { const m = std(0x1f6b34, 0.08, 0.1); m.transparent = true; m.opacity = 0.72; return m; }
+    case "amber": { const m = std(0x7a3a0a, 0.06, 0.1); m.transparent = true; m.opacity = 0.8; return m; }
     case "smoky": { const m = std(0x2a2d33, 0.12); m.transparent = true; m.opacity = 0.38; m.depthWrite = false; return m; }
     case "ball_a": return std(0xff2f86, 0.3);
     case "ball_b": return std(0xffb81f, 0.3);

@@ -186,7 +186,7 @@ export const partsOf = (f: Fitted = {}) => {
 export const fitted = (r: Rifle, f?: Fitted): Rifle => partsFor(r, f).reduce((q, p) => ({ ...q, ...p.fit(q) }), r);
 
 /** How a hand works the thing: a knife cuts across and thrusts, a bat sweeps level, a hammer comes down from above, a stick sweeps low and long. */
-export type Style = "blade" | "bat" | "hammer" | "stick";
+export type Style = "blade" | "bat" | "hammer" | "stick" | "bottle";
 export interface Knife {
   id: string; name: string; blurb: string; /** seconds per swing */ swing: number; reach: number; /** half-angle of the cut, in degrees */ arc: number; /** cuts everyone in the arc instead of the first */ cleave: boolean;
   /** damage to a body in front, to a body from behind, and to a head when that isn't the same as the body */ front: number; back: number; head?: number; move: number;
@@ -194,6 +194,7 @@ export interface Knife {
   window: [open: number, close: number];
   /** how it's swung; a knife when left out */ style?: Style;
   /** metres a second it shoves whoever it hits back */ push?: number;
+  /** it goes to pieces when it kills, and is a handful of jagged neck until a fresh one has been drunk and flipped round. `reload` is how long that takes, in seconds */ breaks?: boolean; reload?: number;
   /** what it sounds like when it isn't a knife: the cue of a swing, and of a hit. Blunt things don't cut. */ sound?: { swing: string; hit: string };
 }
 export const KNIVES: Knife[] = [
@@ -204,9 +205,12 @@ export const KNIVES: Knife[] = [
   { id: "bat", name: "Baseball bat", blurb: "Slow, heavy, and it sweeps the whole room. Whoever it finds knows about it.", swing: 0.8, reach: 3.05, arc: 56, cleave: true, front: 100, back: 200, head: 150, move: 1.08, window: [0.12, 0.7], style: "bat", sound: { swing: "bat_swing", hit: "bat_hit" } },
   { id: "hammer", name: "Hammer", blurb: "Short and quick. A hit to the head is the end of it.", swing: 0.4, reach: 1.9, arc: 13, cleave: false, front: 55, back: 120, head: 120, move: 1.25, window: [0, 0.6], style: "hammer", sound: { swing: "hammer_swing", hit: "hammer_hit" } },
   { id: "hockey_stick", name: "Hockey stick", blurb: "Long reach and a wide sweep, and whoever it hits goes backwards.", swing: 0.62, reach: 3.2, arc: 46, cleave: true, front: 70, back: 160, move: 1.12, window: [0.08, 0.7], style: "stick", push: 5, sound: { swing: "stick_swing", hit: "stick_hit" } },
+  { id: "bottle", name: "Glass bottle", blurb: "Swung by the neck and good for one person. Whoever it finds, it doesn't survive them; drink down another and flip it back round.", swing: 0.5, reach: 2.1, arc: 20, cleave: false, front: 90, back: 200, head: 110, move: 1.2, window: [0.05, 0.62], style: "bottle", breaks: true, reload: 1.9, sound: { swing: "hammer_swing", hit: "bat_hit" } },
 ];
+/** Whether a weapon, going by the name it has in the feed, goes to pieces on a kill. */
+export const shatters = (name: string) => KNIVES.some((k) => k.breaks && k.name === name);
 /** A knife in the shape the rest of the game expects from whatever you're holding. */
-export const inHand = (k: Knife): Rifle => ({ ...PISTOL, handgun: false, id: k.id, name: k.name, model: k.id, blade: k, cycle: k.swing, mag: 1, move: k.move, kick: 0, hipSpread: 0 });
+export const inHand = (k: Knife): Rifle => ({ ...PISTOL, handgun: false, id: k.id, name: k.name, model: k.id, blade: k, cycle: k.swing, mag: 1, ...(k.reload ? { reload: k.reload } : {}), move: k.move, kick: 0, hipSpread: 0 });
 /** What somebody has in their hands, as everyone else sees it: a rifle, a sidearm or a knife. */
 export interface Held { id: string; parts: Fitted; paint: number }
 const HANDS = new Map([...RIFLES, ...SIDEARMS, ...KNIVES.map(inHand)].map((r) => [r.id, r]));

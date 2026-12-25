@@ -27,7 +27,7 @@ export interface Stage {
   /** somebody is a character now, or with no `tool` is nobody again */ dress(b: Bot, tool?: Tool): void;
   /** somebody else fired */ round(b: Bot, m: Extract<Down, { t: "shot" }>): void;
   /** the server says you were hit and what's left of you */ hurt(from: Bot, m: Extract<Down, { t: "hurt" }>): void;
-  /** the feed: ids already turned into names, sides as you see them */ kill(k: { name: string; team: Team; you: boolean }, v: { name: string; team: Team; you: boolean }, gun: string, head: boolean): void;
+  /** the feed: ids already turned into names, sides as you see them */ kill(k: { name: string; team: Team; you: boolean }, v: { name: string; team: Team; you: boolean }, gun: string, head: boolean, /** where it happened, and which way the blow went */ at: THREE.Vector3, dir: THREE.Vector3): void;
   nade(key: string, m: Extract<Down, { t: "nade" }>, by: Bot | undefined): void; burst(key: string, m: Extract<Down, { t: "burst" }>, foe: boolean, by: Bot | undefined): void; smoke(at: THREE.Vector3, age: number): void; wall(key: string, at: THREE.Vector3, yaw: number, age?: number, gone?: number): void; chip(c: Chip): void;
   /** something somebody threw has landed, your own too: that one only says who sparkles */ splat(by: Bot | null, m: Extract<Down, { t: "splat" }>): void;
   /** somebody on their way through the dark, as far as they've got, or null once it's over */ trip(b: Bot, t: Trip | null, now?: "gone" | "here"): void;
@@ -87,7 +87,7 @@ export class Live implements Cast {
       const k = by(m.k), v = by(m.v), name = (b: Puppet | undefined, id: number) => { const x = this.roster.find((q) => q.id === id); return { name: x?.name ?? "Someone", team: b?.team ?? (0 as Team), you: id === this.id }; };
       if (k) k.kills = m.kills; else if (m.k === this.id && this.who) this.who.kills = m.kills;
       if (v) { if (v.alive && v.life === m.life) { v.over = v.life; Bot.prototype.hurt.call(v, { zone: m.head ? "head" : "torso", point: new THREE.Vector3(...m.p), dir: new THREE.Vector3(...m.n), damage: 9999, from: { human: true, pos: k?.pos ?? this.who!.pos } as Person, weapon: m.gun, distance: 0, tags: null! }); } v.sure = true; v.deaths = m.deaths; }
-      s.kill(name(k, m.k), name(v, m.v), m.gun, m.head);
+      s.kill(name(k, m.k), name(v, m.v), m.gun, m.head, new THREE.Vector3(...m.p), new THREE.Vector3(...m.n));
     }
     else if (m.t === "nade") { by(m.id)?.manner.throws(); s.nade(`${m.id}:${m.n}`, m, by(m.id)); } else if (m.t === "burst") s.burst(`${m.id}:${m.n}`, m, by(m.id)?.team !== 0, by(m.id));
     else if (m.t === "wall") s.wall(`${m.id}:${m.n}`, new THREE.Vector3(...m.p), m.yaw); else if (m.t === "chip") s.chip({ key: m.key, i: m.i, damage: m.damage });

@@ -5,7 +5,7 @@ import bpy, bmesh, json, math, os, subprocess, sys
 from mathutils import Vector, Matrix, Quaternion, geometry, kdtree
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "public", "models")
-MATS = {"paint": (.25, .27, .24), "black": (.02, .02, .022), "steel": (.18, .18, .19), "nickel": (.55, .56, .58), "wood": (.3, .13, .06), "rubber": (.012, .012, .012), "glass": (.02, .03, .05), "lens": (.1, .2, .25), "accent": (.8, .3, .05), "brass": (.6, .4, .1), "hull": (.5, .03, .02), "blued": (.03, .035, .05), "leather": (.2, .07, .025), "copper": (.6, .2, .07), "paper": (.7, .62, .45), "tape": (.94, .68, .16), "screen": (.1, .75, 1), "primer": (.16, .05, .32), "spud": (.42, .27, .12), "striped": (.85, .82, .74), "bottle": (.02, .2, .06), "smoky": (.05, .055, .065), "ball_a": (.9, .06, .25), "ball_b": (.95, .5, .03), "ball_c": (.04, .45, .9),
+MATS = {"paint": (.25, .27, .24), "black": (.02, .02, .022), "steel": (.18, .18, .19), "nickel": (.55, .56, .58), "wood": (.3, .13, .06), "rubber": (.012, .012, .012), "glass": (.02, .03, .05), "lens": (.1, .2, .25), "accent": (.8, .3, .05), "brass": (.6, .4, .1), "hull": (.5, .03, .02), "blued": (.03, .035, .05), "leather": (.2, .07, .025), "copper": (.6, .2, .07), "paper": (.7, .62, .45), "tape": (.94, .68, .16), "screen": (.1, .75, 1), "primer": (.16, .05, .32), "spud": (.42, .27, .12), "striped": (.85, .82, .74), "bottle": (.02, .2, .06), "amber": (.3, .12, .012), "smoky": (.05, .055, .065), "ball_a": (.9, .06, .25), "ball_b": (.95, .5, .03), "ball_c": (.04, .45, .9),
         "cloth": (.2, .2, .2), "vest": (.08, .08, .08), "visor": (1, .1, .2), "glove": (.05, .05, .05), "hide": (.09, .085, .08), "sleeve": (.12, .13, .1), "skin": (.4, .25, .18), "boot": (.04, .03, .03), "helmet": (.1, .1, .1)}
 
 def reset():
@@ -1107,6 +1107,16 @@ def knives():
     b = [rod((0, 0, -.13), (0, 0, .66), .0128, .0112, "wood", 20, .0008), rod((0, 0, -.13), (0, 0, .105), .0138, .0138, "black", 20, .0006), box((0, .0, -.13), (.03, .03, .004), "black", .002)]
     b += [plate([(-.011, 0.560), (.011, 0.560), (.012, 0.650), (.075, 0.655), (.2, 0.652), (.268, 0.660), (.282, 0.685), (.268, 0.710), (.2, 0.718), (.075, 0.722), (.011, 0.750), (-.011, 0.750)], -.0058, .0058, "wood", .004)]
     join(b, "hockey_stick")
+    # glass bottle, held by the neck: a plain amber beer bottle with a paper label, and the same neck with the body gone and a ragged edge
+    NECK = [(-.05, .004), (-.05, .0118), (-.047, .0128), (-.042, .0128), (-.0405, .0108), (-.03, .0102), (.04, .0105)]
+    body = NECK + [(.05, .0125), (.062, .0185), (.076, .0255), (.088, .0292), (.094, .0298), (.225, .0298), (.2315, .027), (.2345, .018), (.2352, .004)]
+    b = [lathe(body, 0, 0, 0, "amber", 32), lathe([(.116, .0304), (.172, .0304)], 0, 0, 0, "paper", 32), lathe([(.13, .0308), (.134, .0308)], 0, 0, 0, "accent", 32)]
+    stand(b); join(b, "bottle")
+    b = [lathe(NECK + [(.0455, .0118), (.0475, .0128), (.0475, .004)], 0, 0, 0, "amber", 32)]
+    for i, h in enumerate((.021, .034, .016, .029, .012, .031, .019, .026, .014)):
+        w = .0068 + .0016 * (i % 3); a = i / 9 * math.tau; t = plate([(.045, -w), (.045, w), (.045 + h, w * (.55 if i % 2 else -.55))], .0108, .0124, "amber", 0)
+        t.data.transform(Matrix.Rotation(a, 4, "Y")); b.append(t)
+    stand(b); join(b, "bottle_broken")
 
 def grenades():
     """Each stands upright on its own centre."""

@@ -23,3 +23,19 @@ export class Swing<T> {
 }
 /** Clubs, hammers and sticks bruise where blades cut. */
 export const blunt = (k: Pick<Knife, "style">) => !!k.style && k.style !== "blade";
+
+/** When, as fractions of the drink-and-flip that fits a fresh bottle, each part of it happens. */
+export const DRINK = { pop: 0.1, glugs: [0.27, 0.38, 0.49], lower: 0.58, flip: [0.62, 0.9], catch: 0.9 } as const;
+/** A bottle in somebody's hand: whole until it kills, then a jagged neck that can't hit anything until they've drunk a new one and caught it by the neck. */
+export class Bottle {
+  /** the neck is all that's left */ broken = false;
+  /** Whether it can be swung. */ get whole() { return !this.broken; }
+  /** It has just hurt someone. Returns whether it went to pieces on them, which it does when that killed them. */
+  struck(killed: boolean) { if (!killed || this.broken) return false; this.broken = true; return true; }
+  /** The drink has got as far as `t` of the way through, having been at `was`: whether the catch has just happened, which is when the bottle is whole again. */
+  drank(was: number, t: number) { if (this.broken && was < DRINK.catch && t >= DRINK.catch) { this.broken = false; return true; } return false; }
+  /** A new bottle altogether. */
+  fresh() { this.broken = false; }
+}
+/** Whether what's in the hand can be swung: anything can, but a bottle that has gone to pieces. */
+export const canSwing = (k: Pick<Knife, "breaks">, bottle: Bottle) => !k.breaks || bottle.whole;
