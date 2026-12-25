@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { KNIVES, LEVELS, NADES, PARTS, RIFLES, SIDEARMS, SLOTS, blastAt, fitted, loadSettings, partsFor, partsOf, picture, readPrefs, sighted, slotsOf, takes, tuned, type Fitted, type Loadout } from "../src/game/config";
 import { DEFAULT_KEYS, gunKey, gunOn } from "../src/engine/keys";
 import { cleanHeld } from "../src/net/protocol";
@@ -168,4 +168,8 @@ test("the Mosin goes without its scope and still refuses what it refused", () =>
 test("a gun that has taken Ironless keeps it when asked again with its fitted numbers", () => { const r = fitted(mosin, { optic: "ironless" }); expect(takes(r, ironless)).toBe(true); expect(partsFor(r, { optic: "ironless" }).map((p) => p.id)).toEqual(["ironless"]); });
 test("descriptions give a weapon its character, and no number but its caliber or how it fires, because the rest go stale when it's rebalanced", () => {
   for (const w of [...RIFLES, ...SIDEARMS, ...KNIVES]) expect(w.blurb.replace(/\.\d+|\d\.\d+|\d+ (mm|gauge)|three-round burst/gi, "")).not.toMatch(/\d|\b(two|three|four|five|six|seven|eight|nine|ten|seconds?|metres?|half|twice|double)\b/i);
+});
+test("the gun balance form on GitHub lists every gun in the game", () => {
+  const form = Bun.YAML.parse(readFileSync(new URL("../.github/ISSUE_TEMPLATE/gun-balance.yml", import.meta.url), "utf8")) as { body: { id?: string; attributes: { options?: string[] } }[] };
+  expect(form.body.find((x) => x.id === "gun")!.attributes.options).toEqual([...RIFLES, ...SIDEARMS].map((r) => r.name));
 });

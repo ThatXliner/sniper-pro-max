@@ -1,0 +1,68 @@
+name: Gun balance
+description: A gun is too strong, too weak, or doesn't feel right
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for helping balance the guns. Only the first three questions need an answer.
+  - type: dropdown
+    id: gun
+    attributes:
+      label: Which gun?
+      multiple: true
+      options:
+        - Intervention
+        - AWP
+        - Barrett M82
+        - Scout
+        - Mosin-Nagant
+        - Dragunov SVD
+        - AK-47
+        - M16
+        - PPSh-41
+        - Sharps 1874
+        - Brown Bess
+        - Potato cannon
+        - BFG 50
+        - Walther P38
+        - Desert Eagle
+        - Remington 870
+        - BB gun
+        - Paintball gun
+        - Firework
+    validations:
+      required: true
+  - type: dropdown
+    id: problem
+    attributes:
+      label: What's wrong with it?
+      options:
+        - Too strong
+        - Too weak
+        - Too much like another gun
+        - Doesn't feel right
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: story
+    attributes:
+      label: What happened?
+      description: Tell us about a moment in a match when you noticed it.
+      placeholder: I hit someone in the chest from across Saffron Row and they ran off.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What would you change?
+      description: If you tried it with the sandbox sliders, tell us what you set them to.
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Where were you playing?
+      options:
+        - Against bots
+        - Live
+        - 1v1
+        - Sandbox

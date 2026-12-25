@@ -12,6 +12,9 @@ import { powerIcon } from "./character";
 import { blastDamage, gunDamage } from "./damage";
 import { bulletDrop } from "./drop";
 import { button, h, slider } from "./dom";
+
+/** The form for saying a gun is too strong, too weak or feels off. */
+const BALANCE = "https://github.com/ThatXliner/sniper-pro-max/issues/new?template=gun-balance.yml";
 import { tally } from "./record";
 import { drawTarget, flip, verdict } from "./recoil";
 import type { Totals } from "../game/totals";
@@ -118,7 +121,7 @@ export class LoadoutScreen {
     const r = rifleOf(this.l), tunes = tunable(this.s), box = h("div", "workshop"), save = () => saveSettings(this.s), sliders = h("div", "sliders"), t = { ...STOCK, ...(this.s.tunes[r.id] ?? {}) };
     if (r.id !== "mosin") { const paints = h("div", "paints"); for (const p of PAINTS) { const b = button(this.game.paint(r) === p ? "on" : "", "", () => { this.s.paints[r.id] = p; save(); this.go("paint"); }); b.style.background = `#${p.toString(16).padStart(6, "0")}`; b.ariaLabel = `Paint ${p.toString(16)}`; paints.append(b); } box.append(paints); }
     if (tunes) for (const k of TUNE_RANGE) if (k.key !== "drop" || r.drop) sliders.append(slider(k.label, t[k.key], k.min, k.max, 0.05, (v) => { this.s.tunes[r.id] = { ...STOCK, ...(this.s.tunes[r.id] ?? {}), [k.key]: v }; this.compare(); }, (v) => { const say = UNITS[k.key], on = (x: number) => say(tuned(fitted(r, this.l.parts), { ...(this.s.tunes[r.id] ?? {}), [k.key]: x })); return on(v) + (Math.abs(v - 1) < 0.001 ? "" : ` <s>${on(1).replace(/ at .*/, "")}</s>`); }, save));
-    box.append(tunes ? sliders : h("p", "", "You can tune how a gun handles in Sandbox. Everywhere else it handles the same for everyone."), button("link", "Back to stock", () => { if (tunes) delete this.s.tunes[r.id]; delete this.s.paints[r.id]; this.change(plain(r.id)); })); return box;
+    box.append(h("p", "", `${tunes ? "You're in sandbox mode. Tuning only affects your guns here." : "You can tune how a gun handles in sandbox. Everywhere else it handles the same for everyone."} Got an idea for balancing the guns? <a href="${BALANCE}" target="_blank" rel="noopener">Open an issue on GitHub</a>.`)); if (tunes) box.append(sliders); box.append(button("link", "Back to stock", () => { if (tunes) delete this.s.tunes[r.id]; delete this.s.paints[r.id]; this.change(plain(r.id)); })); return box;
   }
   /** Shows a card on the right while you point at it. The gun itself waits a moment, so sweeping across doesn't swap ten of them. */
   private card(b: HTMLButtonElement, l: Loadout) {
