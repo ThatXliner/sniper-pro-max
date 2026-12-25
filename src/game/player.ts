@@ -34,10 +34,10 @@ const HARD = 1.28, DRAIN = 0.3, SLIDE_COST = 0.26, PUSH_COST = 0.12, DIVE_COST =
 const SHOVE = 6.5, TIRED = 0.7;
 /** Pressing sprint again just after hopping out of a slide. */
 const KICK = 2.5 * STUD;
-/** An updraft clears six metres, and a glide falls this fast. */
+/** An updraft clears eight metres, and a glide falls this fast. */
 /** Metres a step covers. The view dips once in each. */
 const STEP = 2.15;
-const LIFT = Math.sqrt(2 * G * 0.35 * 6), GLIDE = -2.4;
+const LIFT = Math.sqrt(2 * G * 0.35 * 8), GLIDE = -2.4;
 const up = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 
 export type Move =

@@ -22,13 +22,13 @@ test("a pulse runs its time, then has to come back", () => {
   g.useTool(p); expect(went).toEqual(["pulse", "empty"]); wait(g, who.refill + 0.1); g.useTool(p); expect(went.at(-1)).toBe("pulse");
 });
 test("a kill brings a power back sooner", () => { const who = characterOf("pulse"), g = carry("pulse"); g.useTool(p); wait(g, who.lasts!); g.reward(); wait(g, who.refill - who.perKill + 0.1); g.useTool(p); expect(went.at(-1)).toBe("pulse"); });
-test("an updraft lifts you about six metres, and holding jump floats you down", () => {
+test("an updraft lifts you about eight metres, and holding jump floats you down", () => {
   const drop = (hold: boolean) => {
     p.spawn(new THREE.Vector3(0, 0, 0), 0); p.glider = true; const g = carry("updraft"); g.useTool(p); let top = 0, t = 0;
     const down = new Set(hold ? ["jump"] : []), input = { down, hit: new Set(), take: () => false, axis: () => 0 };
     for (; t < 12; t += 1 / 60) { p.update(1 / 60, input as never, 0, 1); top = Math.max(top, p.pos.y); if (t > 0.3 && p.pos.y < 0.05) break; } return { top, t };
   };
-  const fall = drop(false), glide = drop(true); expect(fall.top).toBeGreaterThan(5); expect(fall.top).toBeLessThan(7); expect(glide.t).toBeGreaterThan(fall.t + 0.6);
+  const fall = drop(false), glide = drop(true); expect(fall.top).toBeGreaterThan(7.5); expect(fall.top).toBeLessThan(8.5); expect(glide.t).toBeGreaterThan(fall.t + 0.6);
 });
 test("changing character keeps what's in the air and gives you the other power", () => {
   const slots = Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)), g = new Gadgets(world, { smoke: slots } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "none"), eye = new THREE.Vector3(0, 1.7, 0), blasts: string[] = []; g.onBlast = (k) => blasts.push(k);
