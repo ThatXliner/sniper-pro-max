@@ -3,7 +3,7 @@ import { noTags } from "../src/game/actor";
 import { Career } from "../src/game/career";
 import { Score } from "../src/game/score";
 import { readTotals } from "../src/game/totals";
-import { tally } from "../src/ui/record";
+import { line, tally } from "../src/ui/record";
 
 const shelf = (start?: string) => { let kept = start ?? null; return { getItem: () => kept, setItem: (_: string, v: string) => { kept = v; } }; };
 const kill = (s: Score, now: number, weapon = "AWP", head = true, distance = 20) => { s.shot(weapon); s.hit(noTags(), weapon); s.kill({ zone: head ? "head" : "torso", distance, tags: noTags(), revenge: false, saved: false, weapon }, now); };
@@ -32,4 +32,5 @@ test("a gun's accuracy shows once it has shots, and saves from before it was kep
   const old = readTotals({ kills: 258, guns: { AWP: { kills: 258, heads: 150 } } }); expect(old.guns.AWP).toEqual({ kills: 258, heads: 150, shots: 0, hits: 0 }); expect(tally(old, "AWP")).toBe("258 kills, 58% headshots");
   expect(tally(readTotals({ guns: { AWP: { kills: 258, heads: 150, shots: 700, hits: 287 } } }), "AWP")).toBe("258 kills, 58% headshots, 41% accuracy");
   expect(tally(readTotals({ guns: { AWP: { shots: 25, hits: 3 } } }), "AWP")).toBe("No kills yet, 12% accuracy"); expect(tally(old, "M16")).toBe("No kills yet");
+  expect(line({ kills: 0, heads: 0, shots: 8, hits: 2 }, "No kills")).toBe("No kills, 25% accuracy");
 });

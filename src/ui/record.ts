@@ -16,7 +16,9 @@ const ROWS: [string, (t: Tally) => string][] = [
 /** Shots with it that hit, once there are any to go on: saves from before it was kept have kills but no shots. */
 const aim = (g?: Gun) => (g?.shots ? `${share(g.hits, g.shots)} accuracy` : "");
 /** What you've done with one weapon, by its name. */
-export function tally(all: Totals, name: string) { const g = all.guns[name]; return [g?.kills ? `${n(g.kills)} ${g.kills === 1 ? "kill" : "kills"}` : "No kills yet", g?.heads ? `${share(g.heads, g.kills)} headshots` : "", aim(g)].filter(Boolean).join(", "); }
+export const tally = (all: Totals, name: string) => line(all.guns[name]);
+/** Kills, headshots and accuracy with one weapon. */
+export function line(g?: Gun, none = "No kills yet") { return [g?.kills ? `${n(g.kills)} ${g.kills === 1 ? "kill" : "kills"}` : none, g?.heads ? `${share(g.heads, g.kills)} headshots` : "", aim(g)].filter(Boolean).join(", "); }
 /** Your numbers: all time, with this match beside them when there is one. */
 export function record(all: Totals, match: Score | null, /** what to say under it, and where that leads */ foot: HTMLElement) {
   const d = h("section", "sheet record", "<h2>Your stats</h2>"); if (!all.kills && !all.shots && !all.deaths) { d.append(h("p", "", "Nothing here yet. Play a match and your numbers show up.")); return d; }
