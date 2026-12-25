@@ -246,7 +246,7 @@ export const NADES: Record<NadeId, Nade> = {
 };
 /** A can that does nothing to anyone: you drink it and move a little better for a while. Every multiplier is 1 for stock. */
 export interface Drink extends Pack<"drink"> { /** seconds with both hands on the can */ sip: number; /** seconds the buzz lasts once it's down */ lasts: number; /** seconds to build up to it, and to wear off */ ease: number; /** how much faster you run */ speed: number; /** how much quicker you pick up speed, bend in the air and steer a slide */ agile: number; /** how much wider the picture opens */ view: number }
-export const DRINK: Drink = { id: "drink", name: "Energy drink", note: "Cracks open with a hiss. A few swallows and you're quicker on your feet, and the world looks wider.", sip: 1.9, lasts: 12, ease: 1.2, speed: 1.1, agile: 1.3, view: 1.14, carry: 2, refill: 25 };
+export const DRINK: Drink = { id: "drink", name: "Energy drink", note: "Cracks open with a hiss. A few swallows and you're quicker on your feet.", sip: 1.9, lasts: 12, ease: 1.2, speed: 1.1, agile: 1.3, view: 1.14, carry: 2, refill: 25 };
 /** What the grenade slot can hold: something to throw, or a can to drink. */
 export type NadeSlot = Exclude<NadeId, "smoke"> | "drink";
 /** Everything with a pocket, thrown or drunk. */
