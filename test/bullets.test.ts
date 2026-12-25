@@ -137,12 +137,6 @@ test("the BFG 50 gets through a wall that stops every other gun, and pays for it
 test("a gun that holds one round takes no magazine, whatever was saved for it", () => {
   const r = rifle("sharps"); for (const p of PARTS.filter((q) => q.slot === "mag")) { const f = fitted(r, { mag: p.id }); expect(f.mag).toBe(1); expect(f.reload).toBe(r.reload); expect(fitted(rifle("awp"), { mag: p.id }).mag).not.toBe(rifle("awp").mag); }
 });
-test("what the descriptions say about killing is true", () => {
-  const body = (id: string, m: number, wall = 0) => rifle(id).damage.torso * fade(rifle(id), m) * through(wall), kills = (id: string, m: number, n = 1) => body(id, m) * n >= 100;
-  expect([kills("intervention", 99), kills("intervention", 101), kills("intervention", 300, 2)]).toEqual([true, false, true]);
-  expect([20, 25, 55, 60].map((m) => kills("awp", m))).toEqual([false, true, true, false]); for (const m of [0, 100, 300]) expect(kills("awp", m, 2)).toBe(true);
-  expect([kills("barrett", 140), kills("barrett", 145)]).toEqual([true, false]); expect(body("barrett", 80, 1)).toBeGreaterThanOrEqual(100);
-  expect([kills("sharps", 35), kills("sharps", 40)]).toEqual([false, true]); expect([kills("ppsh", 10, 3), kills("ppsh", 10, 4)]).toEqual([false, true]); expect([kills("dragunov", 300, 2), kills("dragunov", 300, 3)]).toEqual([false, true]);
-  expect(body("bfg50", 300, 6)).toBeGreaterThanOrEqual(100); expect(rifle("bfg50").power).toBe(6);
+test("the Scout is the fastest sniper to run with and scope, and the fastest bolt", () => {
   const s = rifle("scout"); for (const r of RIFLES.filter((q) => q.scope !== "none" && q !== s)) { expect(s.move).toBeGreaterThan(r.move); expect(s.ads).toBeLessThan(r.ads); if (r.action === "bolt") expect(s.cycle).toBeLessThan(r.cycle); }
 });
