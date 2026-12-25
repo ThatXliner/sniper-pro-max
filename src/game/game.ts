@@ -5,12 +5,14 @@ import { keyName, keysFrom, TWEAKS, type Action, type Tweak } from "../engine/ke
 import { shared } from "../engine/lighting";
 import { MAX_SMOKE, Pipeline, screen } from "../engine/pipeline";
 import { loadWorld, texturesReady, type World } from "../engine/world";
+import { badge } from "../ui/badge";
 import { Hud, type Marker } from "../ui/hud";
 import { TIPS } from "../ui/sandbox";
 import { mapById } from "../world/build";
 import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from "./actor";
 import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
+import { levelFor } from "./level";
 import { DIFFICULTY, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, forgiven, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, tuned, online, untimed, zeroLift, weaponOf, type Flight, type Held, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Fx } from "./fx";
@@ -169,8 +171,9 @@ export class Game {
     this.audio.play(r.bead || r.throws ? r.sound.shot : quiet ? "shot_quiet" : d > 60 ? "far" : r.sound.shot, { at: b.rig.muzzle, gain: (quiet ? 0.7 : 1.5) * (b.real ? 1 : fast ? 0.4 : 0.6), rate: r.sound.pitch, muffle: Math.min(0.5, d / 130), vary: 0.03, ...(fast ? { over: `gun${b.id}` } : {}) }); if (b.team === 1 && !quiet) this.marks.set(b, this.now);
   }
 
+  /** All the points you've ever banked, for the number beside your name. Cosmetic */ xp: () => number = () => 0;
   /** Takes a seat in the live game the settings ask for, or keeps the one you have. */
-  async join() { const s = this.settings; this.live ??= await Live.join({ kind: s.mode === "duel" ? "duel" : "live", map: s.map, room: s.room === "open" ? "open" : s.code, name: s.name, bots: s.difficulty }, this.wanted); }
+  async join() { const s = this.settings; this.live ??= await Live.join({ kind: s.mode === "duel" ? "duel" : "live", map: s.map, room: s.room === "open" ? "open" : s.code, name: s.name, bots: s.difficulty, lv: String(levelFor(this.xp())) }, this.wanted); }
   /** The live game the settings ask for, or nothing for a match of your own. */
   private get wanted() { const s = this.settings; return online(s.mode) ? `${s.mode} ${s.map} ${s.room === "open" ? "open" : s.code}` : ""; }
   /** Gives up a seat in any other game than the one you're about to play. */
@@ -333,7 +336,7 @@ export class Game {
     if (this.self.hp <= 0) {
       this.gadgets.toss(this.player, true); this.gadgets.rest(); this.player.hard = false;
       const own = h.from === this.self; this.self.alive = false; this.self.deaths++; if (!own) h.from.kills++; this.score.died(); this.killer = own ? null : h.from; if (!own) this.nemesis = h.from; this.wait.die(this.picking); this.offer(true); this.player.releaseHook(false); this.audio.play("die"); this.audio.clarity(0.25); this.input.release("fire");
-      this.hud.deadBy(own ? `<b>That was yours</b><span>${h.weapon}</span>` : `<b>${h.from.name}</b><span>${h.weapon}, ${Math.round(h.distance)} m</span>`); this.point(1, h.from, this.self, h.weapon, h.zone === "head");
+      this.hud.deadBy(own ? `<b>That was yours</b><span>${h.weapon}</span>` : `<b>${h.from.name}${this.badge(h.from)}</b><span>${h.weapon}, ${Math.round(h.distance)} m</span>`); this.point(1, h.from, this.self, h.weapon, h.zone === "head");
     }
   }
   private point(team: 0 | 1, k: Actor, v: Actor, gun: string, head: boolean) {
@@ -706,8 +709,10 @@ export class Game {
     const board = !this.sandbox && this.input.down.has("scores"); this.hud.scoreboard(board, board ? this.table() : "");
   }
   /** seconds left when last looked */ private leftWas = 0;
+  /** Their level beside a name, for people only. */
+  private badge(a: Actor) { const n = a.human ? levelFor(this.xp()) : this.live?.levelOf(a.id) ?? 0; return n ? badge(n) : ""; }
   table() {
-    const col = (t: 0 | 1) => [...(t === 0 ? [this.self as Actor] : []), ...this.squad.bots.filter((b) => b.team === t)].sort((a, b) => b.kills - a.kills).map((a) => `<tr class="${a.human ? "you" : (a as Bot).real ? "real" : ""}"><td>${a.name}</td><td>${a.kills}</td><td>${a.deaths}</td></tr>`).join("");
+    const col = (t: 0 | 1) => [...(t === 0 ? [this.self as Actor] : []), ...this.squad.bots.filter((b) => b.team === t)].sort((a, b) => b.kills - a.kills).map((a) => `<tr class="${a.human ? "you" : (a as Bot).real ? "real" : ""}"><td>${a.name}${this.badge(a)}</td><td>${a.kills}</td><td>${a.deaths}</td></tr>`).join("");
     return `<table class="t0"><tr><th>Your side</th><th>K</th><th>D</th></tr>${col(0)}</table><table class="t1"><tr><th>Their side</th><th>K</th><th>D</th></tr>${col(1)}</table>`;
   }
 }

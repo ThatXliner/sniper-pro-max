@@ -39,7 +39,7 @@ export class Live implements Cast {
   private constructor(private ws: WebSocket, readonly id: number, /** which end of the map you're on */ readonly side: Team, private roster: Seat[], private clouds: [...V, number][], /** the game it belongs to */ readonly game: string) {}
 
   /** Takes a seat, or says in plain words why it couldn't. */
-  static join(q: { kind: Kind; map: string; room: string; name: string; bots: string }, game: string): Promise<Live> {
+  static join(q: { kind: Kind; map: string; room: string; name: string; bots: string; lv: string }, game: string): Promise<Live> {
     return new Promise((ok, no) => {
       const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?${new URLSearchParams(q)}`); let live: Live | null = null;
       const late = setTimeout(() => ws.close(), 6000);
@@ -73,6 +73,7 @@ export class Live implements Cast {
     if (m.t === "snap") { this.score = m.score; this.clock = m.clock; this.snaps.push({ at: m.at, b: new Map(m.b.map((x) => [x[0], x])) }); if (this.snaps.length > 24) this.snaps.shift(); const gap = m.at - this.t; this.ahead = !Number.isFinite(this.ahead) || Math.abs(gap - this.ahead) > 0.5 ? gap : Math.max(gap, this.ahead - 0.002); }
     else if (m.t === "seats") this.seat(m.seats);
     else if (m.t === "shot") { const b = by(m.id); if (b?.alive) { b.recoil = 1; s.round(b, m); } }
+    else if (m.t === "level") { const x = this.roster.find((q) => q.id === m.id); if (x) x.level = m.n; }
     else if (m.t === "hold") { const x = this.roster.find((q) => q.id === m.id), b = by(m.id); if (x) x.held = m.held; if (b) this.arm(b, m.held); }
     else if (m.t === "fade") { const b = by(m.id); if (b?.alive) { b.away = new Crossing(b.pos, BEHIND); s.trip(b, b.away.trip, "gone"); } }
     else if (m.t === "hurt") { const b = by(m.from); if (b) s.hurt(b, m); }
@@ -115,6 +116,10 @@ export class Live implements Cast {
   heard() { /* the server hears it too, from the shot itself */ }
   reloading() { this.send({ t: "reload" }); }
   hold(held: Held) { this.send({ t: "hold", held }); }
+  /** Says what level you are now. */
+  level(n: number) { this.send({ t: "lv", n }); }
+  /** What somebody says their level is, or 0 for a bot or somebody who doesn't. */
+  levelOf(id: number) { return this.roster.find((x) => x.id === id)?.level ?? 0; }
   dropDecoy(_: Person, p: THREE.Vector3) { this.send({ t: "decoy", p: flat(p) }); }
 
   /** Where you are, at most thirty times a second. */
