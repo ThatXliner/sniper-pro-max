@@ -6,7 +6,7 @@ import { Collision } from "../src/engine/world";
 import { noTags, type Actor, type ShotTags } from "../src/game/actor";
 import { choose } from "../src/game/arsenal";
 import { Bot, animate } from "../src/game/bots";
-import { Bullets } from "../src/game/bullets";
+import { Bullets, lands } from "../src/game/bullets";
 import { LINGER, Tracker, landing } from "../src/game/tracker";
 import { cleanHeld, readUp } from "../src/net/protocol";
 import { KNIVES, PARTS, RAMROD, RIFLES, fitted, gap, holdover, slotsOf, tuned, weaponOf, zeroLift } from "../src/game/config";
@@ -110,3 +110,18 @@ test("its smoke clears by itself and uses none of the slots grenades do", () => 
 test("bots never carry one", () => { for (let i = 0; i < 3000; i++) expect(choose({ snipers: 0 }).id).not.toBe("musket"); });
 test("others can see it, and a server lets it do no more than it does", () => { expect(weaponOf("musket")).toBe(musket); expect([MOST["Brown Bess"], MOST.Ramrod, MOST.Bayonet]).toEqual([300, 300, 240]); });
 test("it has a model, a picture and all its sounds", () => { for (const f of ["models/musket.glb", "ui/musket.webp", ...["shot_musket", "flint", "bite", "prime", "frizzen", "pour", "rod_out", "rod_ram1", "rod_home", "cock", "rod_fly", "rod_land"].map((n) => `audio/${n}.webm`)]) expect(existsSync(`public/${f}`) || f).toBe(true); });
+
+test("the tracker's dot is where a ball fired now really lands, whatever the range or pitch", () => {
+  const fit = fitted(musket, { under: "tracker" });
+  expect(fit.tracker).toBe(true);
+  for (const [metres, pitch] of [[25, 0], [40, 0], [80, 3], [120, -4], [60, 8]] as const) {
+    const walls = new Kit(); walls.slab("concrete", -200, 200, -2, -1, -300, 300); walls.slab("concrete", -200, 200, -2, 200, -metres - 1, -metres);
+    const world = new Collision(walls.soup), dir = new THREE.Vector3(0, Math.tan(rad(pitch)), -1).normalize(); dir.y += zeroLift(musket);
+    const dot = lands(world, EYE, dir, musket)!, flown: THREE.Vector3[] = [];
+    const me = { id: 1, human: true, team: 0, alive: true, pos: new THREE.Vector3() } as unknown as Actor;
+    const b = new Bullets(world, { impact: (p: THREE.Vector3) => flown.push(p.clone()), trail() {} } as unknown as Fx, () => [], () => new THREE.Vector3(0, 999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false });
+    b.fire({ origin: EYE, muzzle: EYE, dir, speed: musket.velocity, drop: musket.drop, power: musket.power, from: me, gun: musket, slack: 0, tags: noTags(), color: 0 });
+    for (let i = 0; i < 600 && b.count; i++) b.update(1 / 60);
+    expect(flown.length).toBe(1); expect(dot.distanceTo(flown[0]!)).toBeLessThan(0.15);
+  }
+});

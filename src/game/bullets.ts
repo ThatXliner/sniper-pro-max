@@ -16,6 +16,17 @@ export interface Thrown { at(p: THREE.Vector3, d: THREE.Vector3): void; stick(p:
 
 interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; /** how much of that went on walls */ spent: number; from: Actor; gun: Gun; /** the shell this pellet came out of */ shell: Shell | null; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; start: THREE.Vector3; color: number; near: boolean; /** a person's rifle round: leaves a trail and goes through things */ rifle: boolean; /** one of many, so it leaves only a glint */ light: boolean; /** trails smoke behind its streak */ wake: boolean; /** who it can hurt here, when not everyone */ only: ((a: Actor) => boolean) | null; visual: THREE.Vector3; /** how far the muzzle is from the eye that aimed it */ aside: THREE.Vector3; /** drawn instead of a trail. Goes through people, unless the gun `throws` it, and stops at the first wall */ thrown: Thrown | null; /** seconds in the air */ age: number; /** which way it was sent, for one that wanders */ aim: THREE.Vector3; seed: number; /** a tracker writing down where it goes */ trace: { path: THREE.Vector3[]; done(): void } | null }
 
+/** Moves a ball's velocity `v` on by `dt` seconds of drop, and sets `d` to the way the chord of that step points. Returns its speed along the chord. */
+function glide(v: THREE.Vector3, d: THREE.Vector3, drop: number, dt: number) { d.copy(v); d.y -= (drop * dt) / 2; v.y -= drop * dt; const pace = d.length(); d.divideScalar(pace || 1); return pace; }
+/** The longest a ball flies before it's given up on. */
+const RANGE = 420, LOOK = 1 / 30;
+/** Where a ball sent from `from` along `dir` first meets the map, flying the same arc a real one does. Null if it never does within range. */
+export function lands(world: Collision, from: THREE.Vector3, dir: THREE.Vector3, r: Flight): THREE.Vector3 | null {
+  const p = from.clone(), v = dir.clone().normalize().multiplyScalar(r.velocity), d = new THREE.Vector3();
+  for (let flown = 0; flown < RANGE; ) { const reach = glide(v, d, r.drop, LOOK) * LOOK, wall = world.cast(p, d, reach); if (wall) return wall.point.clone(); p.addScaledVector(d, reach); flown += reach; }
+  return null;
+}
+
 /** The far side of what a round has just met, and what getting there costs it. Null when it's too deep for any gun. */
 function punch(world: Collision, wall: RayHit, d: THREE.Vector3) { const back = world.cast(wall.point.clone().addScaledVector(d, 0.02), d, 2.5); if (!back) return null; const thick = back.distance + 0.02; return { point: back.point, thick, cost: thick / surfaceOf(wall.surface).soft }; }
 /** The power a round needs to get from one point to another through whatever is between them, along the arc it would really fly. */
@@ -101,8 +112,7 @@ export class Bullets {
     const t = b.gun.throws, late = t?.what === "firework" && b.age + dt >= t.fuse; if (late) dt = t.fuse - b.age;
     if (t?.what === "firework") { const speed = b.v.length(); b.v.copy(wobble(b.aim, b.seed, b.age + dt / 2)).multiplyScalar(speed); } b.age += dt;
     // Step along the chord of the true parabola, so the drop is the same at any frame rate.
-    b.d.copy(b.v); b.d.y -= (b.drop * dt) / 2; b.v.y -= b.drop * dt;
-    const pace = b.d.length(); b.d.divideScalar(pace || 1);
+    const pace = glide(b.v, b.d, b.drop, dt);
     let left = pace * dt, alive = true, guard = 0;
     const end = new THREE.Vector3();
     while (left > 1e-3 && alive && guard++ < 12) {
