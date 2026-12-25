@@ -121,7 +121,7 @@ export const RIFLES: Rifle[] = [
 ];
 /** What leaves a musket when you fire before you've taken the ramrod out. */
 export const RAMROD = { id: "ramrod", name: "Ramrod", velocity: 155, drop: GRAVITY, power: 1, damage: { head: 300, torso: 200, limb: 150 } };
-export const PISTOL: Rifle = { id: "pistol", name: "Walther P38", model: "service_pistol", blurb: "A small, quick 9 mm that's always there for when plan A runs dry.", action: "semi", handgun: true, cycle: 0.13, mag: 9, reload: 1.25, ads: 0.1, zoom: [1.25, 1.25], move: 1.1, velocity: 320, drop: GRAVITY, power: 0.6, kick: 0.4, damage: { head: 130, torso: 52, limb: 34 }, falloff: [[18, 1], [45, 0.5]], hipSpread: 1.0, scope: "none", sound: { shot: "shot_pistol", pitch: 1, low: 0.3 }, paint: 0x333333 };
+export const PISTOL: Rifle = { id: "pistol", name: "Walther P38", model: "service_pistol", blurb: "A little 9 mm that shoots as fast as you can click. For when plan A runs dry.", action: "semi", handgun: true, cycle: 0.13, mag: 9, reload: 1.25, ads: 0.1, zoom: [1.25, 1.25], move: 1.1, velocity: 320, drop: GRAVITY, power: 0.6, kick: 0.4, damage: { head: 130, torso: 52, limb: 34 }, falloff: [[18, 1], [45, 0.5]], hipSpread: 1.0, scope: "none", sound: { shot: "shot_pistol", pitch: 1, low: 0.3 }, paint: 0x333333 };
 /** The guns for slot 2, and only there. The first is what you get if you never choose. */
 export const SIDEARMS: Rifle[] = [
   PISTOL,
