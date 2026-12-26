@@ -15,15 +15,17 @@ const ROWS: [string, (t: Tally) => string][] = [
 
 /** Shots with it that hit, once there are any to go on: saves from before it was kept have kills but no shots. */
 const aim = (g?: Gun) => (g?.shots ? `${share(g.hits, g.shots)} accuracy` : "");
+/** How far its kills were, once there are any to go on. */
+const reach = (g?: Gun) => (g?.measured ? `${Math.round(g.metres / g.measured)} m average, ${Math.round(g.longest)} m longest` : "");
 /** What you've done with one weapon, by its name. */
 export const tally = (all: Totals, name: string) => line(all.guns[name]);
 /** Kills, headshots and accuracy with one weapon. */
-export function line(g?: Gun, none = "No kills yet") { return [g?.kills ? `${n(g.kills)} ${g.kills === 1 ? "kill" : "kills"}` : none, g?.heads ? `${share(g.heads, g.kills)} headshots` : "", aim(g)].filter(Boolean).join(", "); }
+export function line(g?: Gun, none = "No kills yet") { return [g?.kills ? `${n(g.kills)} ${g.kills === 1 ? "kill" : "kills"}` : none, g?.heads ? `${share(g.heads, g.kills)} headshots` : "", aim(g), reach(g)].filter(Boolean).join(", "); }
 /** Your numbers: all time, with this match beside them when there is one. */
 export function record(all: Totals, match: Score | null, /** what to say under it, and where that leads */ foot: HTMLElement) {
   const d = h("section", "sheet record", "<h2>Your stats</h2>"); if (!all.kills && !all.shots && !all.deaths) { d.append(h("p", "", "Nothing here yet. Play a match and your numbers show up.")); return d; }
   d.append(rank(all.xp), h("table", "", `<thead><tr><th></th>${match ? "<th>This match</th>" : ""}<th>All time</th></tr></thead><tbody>${ROWS.map(([label, of]) => `<tr><th>${label}</th>${match ? `<td>${of(match)}</td>` : ""}<td>${of(all)}</td></tr>`).join("")}${all.finished ? `<tr><th>Matches won</th>${match ? "<td></td>" : ""}<td>${n(all.won)} of ${n(all.finished)}</td></tr>` : ""}</tbody>`));
   const guns = Object.entries(all.guns).filter(([, g]) => g.kills).sort((a, b) => b[1].kills - a[1].kills), top = guns[0]?.[1].kills ?? 1;
-  if (guns.length) d.append(h("h3", "", "Kills by weapon"), h("div", "guns", guns.map(([name, g]) => `<div style="--k:${g.kills / top};--h:${g.heads / top}"><span>${name}</span><b>${n(g.kills)}</b><small>${[match?.guns[name] ? `${n(match.guns[name].kills)} this match` : "", g.heads ? `${share(g.heads, g.kills)} headshots` : "", aim(g)].filter(Boolean).join(", ")}</small><i></i></div>`).join("")));
+  if (guns.length) d.append(h("h3", "", "Kills by weapon"), h("div", "guns", guns.map(([name, g]) => `<div style="--k:${g.kills / top};--h:${g.heads / top}"><span>${name}</span><b>${n(g.kills)}</b><small>${[match?.guns[name] ? `${n(match.guns[name].kills)} this match` : "", g.heads ? `${share(g.heads, g.kills)} headshots` : "", aim(g), reach(g)].filter(Boolean).join(", ")}</small><i></i></div>`).join("")));
   d.append(foot); return d;
 }

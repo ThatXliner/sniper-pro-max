@@ -64,8 +64,8 @@ test("a second passkey opens the same account, and only from inside it", async (
 test("one address can't keep asking for prompts", async () => { const server = open(), x = browser(server, "9.9.9.9"); for (let i = 0; i < 40; i++) expect((await x.call("/api/passkey/enter", {})).status).toBe(200); expect((await x.call("/api/passkey/enter", {})).status).toBe(429); expect((await browser(server).call("/api/passkey/enter", {})).status).toBe(200); });
 test("stats from two computers add up, each batch once, and junk counts as nothing", async () => {
   const server = open(), a = browser(server), b = browser(server), key = await passkey(); await join(a, "Rooster", key); await enter(b, key);
-  const one = { id: "batch-one", gain: some({ kills: 5, longest: 90, guns: { "AK-47": { kills: 5, heads: 2, shots: 9, hits: 6 } } }) }; await a.call("/api/stats", one); await a.call("/api/stats", one);
-  const t = (await b.call("/api/stats", { id: "batch-two", gain: some({ kills: 3, longest: 40, guns: { "AK-47": { kills: 1, heads: 1, shots: 4, hits: 1 } } }) })).body.totals; expect([t.kills, t.longest, t.guns["AK-47"]]).toEqual([8, 90, { kills: 6, heads: 3, shots: 13, hits: 7 }]);
+  const one = { id: "batch-one", gain: some({ kills: 5, longest: 90, guns: { "AK-47": { kills: 5, heads: 2, shots: 9, hits: 6, metres: 300, measured: 5, longest: 90 } } }) }; await a.call("/api/stats", one); await a.call("/api/stats", one);
+  const t = (await b.call("/api/stats", { id: "batch-two", gain: some({ kills: 3, longest: 40, guns: { "AK-47": { kills: 1, heads: 1, shots: 4, hits: 1, metres: 40, measured: 1, longest: 40 } } }) })).body.totals; expect([t.kills, t.longest, t.guns["AK-47"]]).toEqual([8, 90, { kills: 6, heads: 3, shots: 13, hits: 7, metres: 340, measured: 6, longest: 90 }]);
   const junk = (await b.call("/api/stats", { id: "batch-bad", gain: { kills: -5, heads: "x", shots: null, deaths: 2, guns: { "<img onerror=x>": { kills: 9 }, __proto__: 1 } } })).body.totals; expect([junk.kills, junk.deaths, Object.keys(junk.guns)]).toEqual([8, 2, ["AK-47"]]);
 });
 test("signed out, not JSON, or too big: nothing is kept", async () => {
