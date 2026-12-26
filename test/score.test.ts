@@ -23,4 +23,4 @@ test("each difficulty reacts faster than the last, until they're as quick as a g
 test("near misses count up to chill, and from normal up you have to hit them", () => {
   for (const m of ["skirmish", "endless"] as const) expect(LEVELS.map((d) => forgiven(m, d))).toEqual([0.075, 0.075, 0.04, ...LEVELS.slice(3).map(() => 0)]);
 });
-test("near misses never count against other people, even with chill bots", () => { for (const m of ["live", "duel"] as const) for (const d of LEVELS) expect(forgiven(m, d)).toBe(0); });
+test("near misses never count against other people, even with chill bots", () => { for (const m of ["live", "private", "ranked"] as const) for (const d of LEVELS) expect(forgiven(m, d)).toBe(0); });

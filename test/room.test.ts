@@ -6,7 +6,7 @@ import { Collision } from "../src/engine/world";
 import { PAINTS, RIFLES, fade } from "../src/game/config";
 import { DEEDS } from "../src/game/manner";
 import { Nav } from "../src/game/nav";
-import { AGAIN, BREAK, GOAL, IDLE, QUIET, RULES, SEATS, TICKS, cleanName, readUp, type Down } from "../src/net/protocol";
+import { BREAK, GOAL, IDLE, RULES, SEATS, TICKS, cleanName, readUp, type Down } from "../src/net/protocol";
 import { MAPS, buildKit } from "../src/world/build";
 
 // whole matches are played out in here, which takes a while on a busy machine
@@ -104,30 +104,6 @@ describe("a live room", () => {
     const bots = room.squad.bots.reduce((n, b) => n + b.kills, 0); console.log({ msPerTick: +each.toFixed(3), kills: bots, snapBytes: JSON.stringify(a.last("snap")).length }); expect(bots).toBeGreaterThan(0); expect(each * 8).toBeLessThan(1000 / TICKS);
   });
 });
-describe("a duel", () => {
-  const duel = () => new Room("t", ground, "ducks", "duel"), me = { t: "me", p: [0, -50, 0], v: [0, 0, 0], yaw: 0, pitch: 0, tall: 1.78, aim: 0, air: false, notice: 0 } as const;
-  const bots = (room: Room) => room.squad.bots.length, seen = (got: Down[], t: Down["t"]) => got.filter((m) => m.t === t).length;
-  test("a bot stands in until a second person comes, and then nobody else fits", () => {
-    const room = duel(), a = enter(room, "a"); expect(bots(room)).toBe(1); expect(room.squad.bots[0]!.team).not.toBe(a.g.team); expect(room.full).toBe(false);
-    const b = enter(room, "b"); expect(bots(room)).toBe(0); expect(b.g.team).not.toBe(a.g.team); expect(room.full).toBe(true); room.leave(b.g); expect(bots(room)).toBe(1); expect(room.full).toBe(false);
-  });
-  test("the warm-up doesn't count, whoever comes or goes", () => {
-    const room = duel(), a = enter(room, "a"); run(room, 0.1); far(room, a.g); shoot(room, a.g, room.squad.bots[0]!); expect(room.score[a.g.team]).toBe(1);
-    const b = enter(room, "b"); expect(room.score).toEqual([0, 0]); expect(a.g.kills).toBe(0); expect(seen(a.got, "round")).toBe(1); expect(a.last("seats")!.seats.map((s) => s.kills)).toEqual([0, 0]);
-    // the first one's place on the field is gone, and coming back works at once even with old news still on its way
-    expect(a.g.alive).toBe(false); expect(seen(a.got, "away")).toBe(1); run(room, 0.05); room.hear(a.g, { ...me, p: [0, -50, 0], v: [0, 0, 0] }); far(room, a.g); expect(a.g.alive).toBe(true); expect(seen(a.got, "away")).toBe(1);
-    far(room, b.g); shoot(room, b.g, a.g); expect(room.score[b.g.team]).toBe(1); room.leave(a.g); expect(room.score).toEqual([0, 0]); expect(b.last("round")).toBeDefined();
-  });
-  test("first to the goal takes it, and the next one starts by itself", () => {
-    const room = duel(), a = enter(room, "a"), b = enter(room, "b"); for (let i = 0; i < RULES.duel.goal; i++) { expect(b.last("over")).toBeUndefined(); run(room, 0.5); far(room, a.g); far(room, b.g); shoot(room, a.g, b.g); }
-    expect(b.last("over")!.score[a.g.team]).toBe(RULES.duel.goal); run(room, BREAK + 0.2); expect(room.score).toEqual([0, 0]);
-  });
-  test("when nobody fires for a while you both get a look, and a shot puts it off", () => {
-    const room = duel(), a = enter(room, "a"), b = enter(room, "b"), shot = { t: "shot", o: [0, 0, 0], d: [0, 0, 1], speed: 900, w: rifle.id, drop: 0, quiet: true } as const;
-    run(room, QUIET - 1); room.hear(a.g, { ...shot, o: [0, 0, 0], d: [0, 0, 1] }); run(room, QUIET - 1); expect(seen(a.got, "ping")).toBe(0); run(room, 2); expect([seen(a.got, "ping"), seen(b.got, "ping")]).toEqual([1, 1]); run(room, AGAIN); expect(seen(a.got, "ping")).toBe(2);
-    const big = new Room("t", ground), c = enter(big, "c"); big.squad.bots.length = 0; run(big, QUIET * 2); expect(c.last("ping")).toBeUndefined();
-  });
-});
 test("someone taken off the field for a hiccup can always get back on", () => {
   const room = new Room("t", ground), a = enter(room, "a"); far(room, a.g); run(room, 3.5); expect(a.g.alive).toBe(false);
   // what they sent before they heard arrives first
@@ -150,18 +126,6 @@ test("junk from the wire is dropped", () => {
     expect(readUp(JSON.stringify({ t: "hold", held }))).toEqual({ t: "hold", held: { ...held, parts: { side: "sideacog" } } });
   }
   expect(readUp('{"t":"hold","held":{"id":"sharps","parts":{"optic":"acog","mag":"extended"},"paint":-1}}')).toEqual({ t: "hold", held: { id: "sharps", parts: { optic: "acog" }, paint: RIFLES.find((r) => r.id === "sharps")!.paint } }); // it holds one round, so there's no magazine to swap
-});
-
-test("a duel that runs out of time goes to whoever is ahead", () => {
-  const room = new Room("t", ground, "ducks", "duel"), a = enter(room, "a"), b = enter(room, "b"); run(room, 0.5); far(room, a.g); far(room, b.g); shoot(room, a.g, b.g);
-  expect(b.last("over")).toBeUndefined(); room.clock = RULES.duel.limit; run(room, 0.1);
-  expect(b.last("over")!.score[a.g.team]).toBe(1);
-});
-
-test("a duel that is level when time runs out goes to sudden death", () => {
-  const room = new Room("t", ground, "ducks", "duel"), a = enter(room, "a"), b = enter(room, "b"); room.clock = RULES.duel.limit; run(room, 0.5);
-  expect(b.last("over")).toBeUndefined(); far(room, a.g); far(room, b.g); shoot(room, a.g, b.g);
-  expect(b.last("over")!.score[a.g.team]).toBe(1);
 });
 
 test("a level is told to everyone, clamped at the door, and a browser that sends none still gets a seat", () => {

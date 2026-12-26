@@ -33,9 +33,9 @@ const run = (p: Player, i: ReturnType<typeof pad>, s: number, each?: () => void)
 describe("the mode", () => {
   test("it's offline, untimed and fully yours, and the others are as they were", () => {
     const say = (m: Mode) => [online(m), untimed(m), tunable({ mode: m }), forgiven(m, "chill") > 0];
-    expect(Object.fromEntries(MODES.map((m) => [m, say(m)]))).toEqual({ skirmish: [false, false, false, true], endless: [false, true, false, true], sandbox: [false, true, true, true], live: [true, false, false, false], duel: [true, false, false, false] });
+    expect(Object.fromEntries(MODES.map((m) => [m, say(m)]))).toEqual({ skirmish: [false, false, false, true], endless: [false, true, false, true], sandbox: [false, true, true, true], live: [true, false, false, false], private: [true, false, false, false], ranked: [true, false, false, false] });
   });
-  test("its bots are its own, so your matches stay as hard as you left them", () => { const s = { difficulty: "sharp" as const, sandbox: setup({ level: "ducks" }) }; expect(MODES.map((mode) => levelOf({ ...s, mode }))).toEqual(["sharp", "sharp", "ducks", "sharp", "sharp"]); });
+  test("its bots are its own, so your matches stay as hard as you left them", () => { const s = { difficulty: "sharp" as const, sandbox: setup({ level: "ducks" }) }; expect(MODES.map((mode) => levelOf({ ...s, mode }))).toEqual(["sharp", "sharp", "ducks", "sharp", "sharp", "sharp"]); });
   test("nothing you do in it is recorded, even if you've picked another mode by the time it's saved", () => {
     let kept: string | null = null; const c = new Career({ getItem: () => kept, setItem: (_: string, x: string) => { kept = x; } }), s = new Score(true); let told = 0; c.onBank = () => { told++; };
     const kill = (o: Score) => { o.shot("AWP"); o.hit(noTags(), "AWP"); o.kill({ zone: "head", distance: 90, tags: noTags(), revenge: false, saved: false, weapon: "AWP" }, 0); }, clean = JSON.stringify(c.totals);
@@ -43,7 +43,7 @@ describe("the mode", () => {
     const real = new Score(); kill(real); c.bank(real); expect([c.totals.kills, c.totals.heads, c.totals.guns.AWP!.kills, told]).toEqual([1, 1, 1, 1]);
   });
   test("it's counted like any mode, without names or codes", () => {
-    const sent: [string, Record<string, string | number>][] = [], s = { map: "souk", mode: "sandbox", difficulty: "sharp", sandbox: setup(), room: "friends", code: "s3cret", name: "Ana", tool: "blink", pick: 0, loadouts: RIFLES.map((r) => plain(r.id)) } as unknown as Settings;
+    const sent: [string, Record<string, string | number>][] = [], s = { map: "souk", mode: "sandbox", difficulty: "sharp", sandbox: setup(), code: "s3cret", name: "Ana", tool: "blink", pick: 0, loadouts: RIFLES.map((r) => plain(r.id)) } as unknown as Settings;
     const w = new Stats(s, () => new Score(true), () => 1, (n, d) => sent.push([n, d]), () => 0); w.phase("playing"); w.phase("menu"); expect(sent[0]![1]).toMatchObject({ mode: "sandbox", bots: "ducks", map: "souk" }); expect(JSON.stringify(sent)).not.toMatch(/s3cret|Ana/);
   });
 });

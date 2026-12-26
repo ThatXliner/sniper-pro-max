@@ -28,7 +28,7 @@ export class Stats {
   phase(p: Phase, /** how a finished match went; missing when it was left */ won?: boolean) {
     if (p === "playing" && this.from === null) {
       const s = this.s, live = online(s.mode), l = s.loadouts[s.pick]!; this.from = this.now();
-      this.what = { map: s.map, mode: live ? `${s.mode === "duel" ? "1v1" : "live"} ${s.room}` : s.mode, bots: live && s.room === "open" ? "normal" : levelOf(s), gun: l.rifle, character: s.tool, legs: s.legs, second: s.second, knife: l.knife, nade: l.nade, parts: partsOf(l.parts).map((x) => x.id).join(" ") || "none" };
+      this.what = { map: s.map, mode: live ? (s.mode === "ranked" ? "ranked" : `live ${s.mode === "private" ? "friends" : "open"}`) : s.mode, bots: live && s.mode !== "private" ? "normal" : levelOf(s), gun: l.rifle, character: s.tool, legs: s.legs, second: s.second, knife: l.knife, nade: l.nade, parts: partsOf(l.parts).map((x) => x.id).join(" ") || "none" };
       this.send("Match started", { ...this.what, level: this.level() }, false);
     } else if (p === "menu" || p === "over") this.end(false, won);
   }

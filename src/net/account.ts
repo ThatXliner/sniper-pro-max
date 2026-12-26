@@ -18,7 +18,7 @@ const REAL: Reach = { fetch: (path, init) => fetch(path, init), make: (o) => sta
 /** Who's signed in, and keeping their record in step.
  *  This browser's own tally is never rewritten. What it has gained since it last sent goes up as a batch, and the account adds each batch once. Signing in somewhere with a tally the account hasn't seen asks first, since it could be a friend's computer. The setup is simpler: the last one saved anywhere wins, and signing in where they differ asks which to keep. */
 export class Account {
-  user: Mine["user"] | null = null; /** the server has said whether you're signed in */ known = false;
+  user: Mine["user"] | null = null; /** how you stand on the ranked ladder */ rating: Mine["rating"] = null; /** the server has said whether you're signed in */ known = false;
   /** stats this browser has and the account doesn't, waiting for an answer */ offer: Totals | null = null;
   /** the account's setup, where this browser's is different, waiting for an answer */ setup: Prefs | null = null;
   onChange: () => void = () => {};
@@ -39,9 +39,9 @@ export class Account {
     // a page on its way out can still finish these
     const r = await this.reach.fetch(path, body === undefined ? undefined : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: true }).catch(() => { throw new Error("Couldn't reach the server."); }), d = await r.json().catch(() => ({})) as Reply;
     if (!r.ok) { if (r.status === 401 && this.user && (path === "/api/stats" || path === "/api/prefs")) this.forget(); throw new Error(d.error ?? "Couldn't reach the server."); }
-    if (d.user !== undefined) { this.user = d.user; this.known = true; } if (d.totals) this.total = readTotals(d.totals); if (d.prefs !== undefined) this.theirs = d.prefs === null ? null : readPrefs(d.prefs); return d;
+    if (d.user !== undefined) { this.user = d.user; this.known = true; if (!d.user) this.rating = null; } if (d.rating !== undefined) this.rating = d.rating; if (d.totals) this.total = readTotals(d.totals); if (d.prefs !== undefined) this.theirs = d.prefs === null ? null : readPrefs(d.prefs); return d;
   }
-  private forget() { this.user = this.offer = this.setup = this.theirs = null; this.total = none(); this.onChange(); }
+  private forget() { this.user = this.offer = this.setup = this.theirs = this.rating = null; this.total = none(); this.onChange(); }
 
   /** Finds out who's signed in here and catches up both ways. */
   async refresh() {

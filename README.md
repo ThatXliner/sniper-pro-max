@@ -11,7 +11,7 @@ A fast, relaxed sniper game that runs in your browser. Slide, jump and grapple y
 - **Every gun is unlocked.** Each sniper rifle has its own job, from the quick little Scout to a .50 cal that shoots through walls. There are automatics, a shotgun, pistols and a flintlock musket too.
 - **Movement worth learning.** Sprint, slide, dive, hop and climb. Turn on Flow legs to add wall running and a double jump.
 - **Characters with one power each**, such as a grapple, a teleport or a wall of ice.
-- **Bots or people.** Play a match against bots, join a live game of eight a side, or go 1v1. Live games and 1v1s can be private, with a code to send your friends.
+- **Bots or people.** Play a match against bots, join a live game of eight a side, or climb the ranked 1v1 ladder. Live games can be private, with a code to send your friends.
 - **A sandbox.** No clock and no score, just you, the map and as many bots as you want to practise on. You can tune how your guns handle there too.
 - **Highlights.** The game keeps your best moments and plays them back, and you can save them as video.
 
