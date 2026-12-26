@@ -29,6 +29,7 @@ Where things live, how the bigger parts work, and the tools for changing them. T
 | Highlights: captions, video files, what's kept on this device | `src/engine/overlay.ts`, `save.ts` and `shelf.ts` |
 | Maps | `src/world/maps/`, then add a line to `src/world/catalogue.ts`. See [Adding a map](#adding-a-map) |
 | Materials | `src/world/surfaces.ts` |
+| What makes a room look lived in | `src/engine/room.ts` darkens where things meet, throws lamp shadows and keeps the sky from shining in through the roof. It reads `src/engine/nearness.ts`, which works out on a worker how far everything is from the nearest wall, floor or furniture, at map load and only under a roof. `trod.ts` wears floors and `worn.ts` paint and cloth |
 | Bells: how they swing and ring, and who draws them | `src/game/bells.ts` and `src/engine/bells.ts`. Every screen works them out from the rounds it already sees fly |
 | How bodies run, jump and slide, as others see them | `src/game/gait.ts` for legs, `src/game/handling.ts` for hands working a gun, and `src/game/rig.ts` for the rest. `bun tools/strides.ts` prints how far feet slip, how much heads bob and what a pose costs. `PORT=5173 bun tools/moves.ts out run,sprint` films the moves in `tools/scenes.ts` while `bunx vite` runs. `bun tools/motion.ts` rebuilds the recorded strides |
 | How your gun sits, sways, runs and kicks | `src/game/viewmodel.ts`, on the curves and springs in `src/game/ease.ts`. `bun tools/hands.ts` films any gun doing anything, in the real game, as a video and a strip of stills |

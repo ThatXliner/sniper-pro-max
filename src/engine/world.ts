@@ -17,8 +17,9 @@ import type { Pipeline } from "./pipeline";
 import { LIE, relief } from "./relief";
 import { isWet, shoreOf } from "./shore";
 import { damp, isRough, seaMaterial, setShore, waterMaterial } from "./water";
-import { worn } from "./worn";
+import { handled, worn } from "./worn";
 import { findRoom, followQuality, roomy, setRoom } from "./room";
+import { marks, trod } from "./trod";
 import albedo from "../world/albedo.json";
 import { setWeather, weathered } from "./weather";
 
@@ -99,7 +100,8 @@ function surfaceMaterial(id: SurfaceId, laid = false, rough = false): THREE.Mate
   if (s.deep) relief(m, { deep: s.deep, land: s.land, slopes: s.slopes, tile: s.tile });
   if (s.weathered !== undefined) weathered(m, s.weathered); if (s.dune) damp(m);
   if (s.worn) worn(m, s.worn);
-  if (s.emissive === undefined) roomy(m, { edges: id !== "cloth" });
+  if ((s.even && id !== "glass") || id === "cloth") handled(m, surfaceMap(s.tex, "diff"), marks(), mean, id === "cloth" ? 0.6 : 1);
+  if (s.emissive === undefined) { trod(m, id, (mean[0]! + mean[1]! + mean[2]!) / 3); roomy(m, { edges: id !== "cloth" }); }
   materials.set(key, m);
   return m;
 }

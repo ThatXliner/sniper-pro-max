@@ -28,3 +28,24 @@ export function worn(m: THREE.MeshStandardMaterial, much: number) {
   };
   m.customProgramCacheKey = () => `worn${much}${key}`;
 }
+
+/**
+ * Gives an even colour back a little of its scan: faint patches of light and dark, dirt in the dips, and a sheen that breaks up where hands and shoulders have been. The colour is a share of the scan over its own average, so from across the room nothing has changed.
+ * It reads the scan by the coordinates the bumps already use, and one sheet of marks laid flat on whichever way the face looks.
+ */
+export function handled(m: THREE.MeshStandardMaterial, scan: THREE.Texture, marks: THREE.Texture, mean: number[], much: number) {
+  const base = m.onBeforeCompile, key = m.customProgramCacheKey(), grey = 0.2126 * mean[0]! + 0.7152 * mean[1]! + 0.0722 * mean[2]!;
+  m.onBeforeCompile = (s, r) => {
+    base.call(m, s, r); s.uniforms.uScan = { value: scan }; s.uniforms.uHands = { value: marks };
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform sampler2D uScan; uniform sampler2D uHands;")
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        vec3 hnN = abs( spmGeoN ); vec4 hnMark = texture2D( uHands, ( hnN.y > 0.7 ? vSpmPos.xz : vec2( hnN.x > hnN.z ? vSpmPos.z : vSpmPos.x, vSpmPos.y ) ) * 0.41 );
+        float hnScan = dot( texture2D( uScan, vNormalMapUv ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / ${grey.toFixed(4)};
+        diffuseColor.rgb *= mix( 1.0, clamp( hnScan, 0.4, 1.6 ), ${(much * 0.5).toFixed(3)} ) * ( 1.0 + ${(much * 0.3).toFixed(3)} * ( hnMark.r - 0.5 ) ) * ( 1.0 - ${(much * 0.3).toFixed(3)} * hnMark.g );`)
+      .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+        /* the dips hold dirt, and dirt has no shine. Over its own average, so it's as light as it was */ diffuseColor.rgb *= mix( 1.0, texelRoughness.r / max( textureLod( roughnessMap, vRoughnessMapUv, 12.0 ).r, 0.2 ), ${(much * 0.7).toFixed(3)} );
+        roughnessFactor = clamp( roughnessFactor + ${much.toFixed(3)} * ( ( hnMark.r - 0.5 ) * 0.62 + ( 1.0 - hnScan ) * 0.25 + hnMark.g * 0.25 + ( hnMark.a - 0.5 ) * 0.2 ), 0.1, 1.0 );`);
+  };
+  m.customProgramCacheKey = () => `handled${much}${key}`;
+}
