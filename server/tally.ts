@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { GUNS, LEVELS } from "../src/game/config";
+import { DIFFICULTY, GUNS, LEVELS, type Difficulty } from "../src/game/config";
 
 /** Public totals across every player. Each browser sends one record per finished match, kept under a random id and no name.
  *  Umami keeps its own copy of the events; this one can be added up and shown on /stats. */
@@ -81,7 +81,7 @@ export function openTally(path: string, now = () => Date.now()) {
   const build = (year: number | null) => {
     const from = year === null ? 0 : Date.UTC(year, 0, 1), to = year === null ? 8.64e15 : Date.UTC(year + 1, 0, 1), t = q.totals.get(from, to)!;
     const order = (b: unknown) => { const i = LEVELS.indexOf(b as never); return i < 0 ? LEVELS.length : i; };
-    const rates = <R extends Row>(r: R) => ({ ...r, perMinute: per(+r.kills!, +r.seconds! / 60), kd: per(+r.kills!, Math.max(1, +r.deaths!)) });
+    const rates = <R extends Row>(r: R) => ({ ...r, name: DIFFICULTY[r.bots as Difficulty]?.name ?? String(r.bots), perMinute: per(+r.kills!, +r.seconds! / 60), kd: per(+r.kills!, Math.max(1, +r.deaths!)) });
     return { year, years: q.years.all().map((r) => +r.year), totals: t, accuracy: per(+t.hits!, +t.shots!), levels: q.levels(from, to).map(rates).sort((a, b) => order(a.bots) - order(b.bots)), weapons: q.weapons(from, to), picks: q.picks(from, to).map((r) => ({ ...r, name: NAMES.get(r.gun as string) ?? r.gun })), maps: q.maps(from, to), legs: q.legs(from, to).map(rates), series: year === null ? { unit: "month", rows: q.months(from, to) } : { unit: "day", rows: q.days(from, to) } };
   };
   /** Over the limit for this address? Counts only once the match proves good. */
