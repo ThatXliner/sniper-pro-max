@@ -38,9 +38,9 @@ const SUB = hill(8) - 3.45;
 
 function ground(k: Kit) {
   const lay = (s: SurfaceId, [a, b, c, d]: Rect, tint: number, up = 0, holes: Rect[] = []) => k.field(s, { x0: a, z0: c, step: 1, nx: b - a, nz: d - c }, (x, z) => hill(x) + soft(x, z) + crater(x, z) + up, (x, z) => { const v = 0.84 + 0.3 * noise(x / 4, z / 4) - 0.25 * smooth(-0.05, -0.4, crater(x, z)); return [((tint >> 16) / 255) * v, (((tint >> 8) & 255) / 255) * v, ((tint & 255) / 255) * v]; }, { skip: (x, z) => holes.some((h) => x >= h[0] && x < h[1] && z >= h[2] && z < h[3]) });
-  const houses = [SHOP, LOW, HOTEL, BANK, HIGH], church: Rect = [55, 84, 0, 8];
+  const houses = [SHOP, LOW, HOTEL, BANK, HIGH], tower: Rect = [55, 64, 0, 4], nave: Rect = [64, 84, 0, 8];
   lay("cobble", [X0, 55, 0, 6], 0xc8c0bc); lay("concrete", [X0, -10, 6, FRONT], 0xe8dccc, KERB); lay("concrete", [10, 55, 6, FRONT], 0xe8dccc, KERB);
-  lay("cobble", [-10, 10, 6, 34], 0xd0c8c0, 0, [WELL]); lay("cobble", [X0, -10, FRONT, 23], 0xb8b0a4, 0, houses); lay("cobble", [10, 55, FRONT, 23], 0xb8b0a4, 0, houses); lay("cobble", [55, 60, 0, 12], 0xd8d0c8, 0, [church]); lay("meadow", [60, X1, 0, 12], 0xd8d8c0, 0, [church]); lay("meadow", [55, X1, 12, 34], 0xd8d8c0);
+  lay("cobble", [-10, 10, 6, 34], 0xd0c8c0, 0, [WELL]); lay("cobble", [X0, -10, FRONT, 23], 0xb8b0a4, 0, houses); lay("cobble", [10, 55, FRONT, 23], 0xb8b0a4, 0, houses); lay("cobble", [55, 60, 0, 12], 0xd8d0c8, 0, [tower]); lay("meadow", [60, X1, 0, 12], 0xd8d8c0, 0, [tower, nave]); lay("meadow", [55, X1, 12, 34], 0xd8d8c0);
   lay("meadow", [X0, -10, 23, 34], 0xe0dcc4); lay("meadow", [10, 55, 23, 34], 0xe0dcc4); lay("gravel", [X0, X1, 34, 39], 0xd8ccc0); lay("cracked", [X0, X1, 39, END], 0xc8b8a4);
   // kerbs, tram lines and gutters all follow the hill
   const run = (m: SurfaceId, a: number, b: number, z: number, w: number, h: number, up: number, tint: number, solid = false) => { for (let x = a; x < b - 0.01; x += 2.5) { const e = Math.min(b, x + 2.5); beam(k, paint(m, tint), [x, hill(x) + up + h, z], [e, hill(e) + up + h, z], w, h, solid); } };
