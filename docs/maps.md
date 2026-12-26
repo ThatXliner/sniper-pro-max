@@ -111,7 +111,13 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - The case needs something plain behind it for bullets: `unseen(k, () => k.box(...))`.
 - The art comes from `bun tools/books.ts`.
 
-**round.ts.** The same dirt for round things: `roundMark` puts one flake or streak on a drum, and `roundStrip` runs grime or rust all the way round. A round wall made of flat solid panels looks like a fifty pence piece, so draw a smooth `skin` a centimetre outside it with `solid: false, soup: false`, as Lamp Room's lighthouse does (`coat()` in `lamproom/tower.ts`).
+**round.ts.** Round things that look round. `k.cyl` sees to itself: a big one with 10 sides or more is drawn with as many as it needs. For a round wall or deck made of flat solid blocks, hide the blocks with `unseen` and draw a true curve in their place:
+
+- `bow` draws part of a ring: a parapet, a deck edge, a merlon. `runs` gives it the stretches between openings.
+- `coat` draws a whole wall with years on it: runs under a ledge, mud at the foot. `roundRail` bends a handrail.
+- `roundMark` puts one flake or streak on a drum, and `roundStrip` runs grime or rust all the way round.
+
+Draw just inside the flats, at `within(r, sides)`. Bullet holes sit on the solid, so a skin outside it hides them.
 
 **lamps.ts.** What a lamp looks like up close: `tubes` is a lit cover over tubes, `jar` a glass one with a bulb in it, `dish` a round one overhead. `lampPost`, `wallLamp` and `tubeLight` use them already, so reach for these when you'd put a bare `lampWarm` box where a lamp hangs. They need a `k.lamp` beside them to give light, and one in seven buzzes without the light changing.
 

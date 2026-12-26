@@ -8,7 +8,8 @@ import { pendant, seating, signboard, tubeLight } from "../parts/inside";
 import { lit } from "../parts/moods";
 import { hash } from "../parts/mesh";
 import { Plan } from "../parts/plan";
-import { coat, drawn, roundMark, roundRail, roundStrip, within, type Drum } from "../parts/round";
+import { seen } from "../parts/hand";
+import { coat, roundMark, roundRail, roundStrip, within, type Drum } from "../parts/round";
 import { unseen } from "../shapes";
 import { conveyor, tank } from "../parts/steel";
 import { airliner, boxTruck, bus, car, smallPlane, van } from "../parts/vehicles";
@@ -190,7 +191,7 @@ function weathered(k: Kit, x: number, y: number) {
   coat(k, "concrete", x, 0, [[bowl(brim) - 0.05, y - 0.215], [edge - 0.14, y - 0.215], [edge - 0.12, y - 0.19], [edge - 0.08, y - 0.19], [edge - 0.06, y - 0.215], [edge - 0.02, y - 0.215], [edge, y - 0.195], [edge, y - 0.02], [edge - 0.02, y], [4, y]], { tint: 0xe0dcd4, sides: 112, step: 0.4, ledges: [[y - 0.01, 0.3]], seed: 17, crease: 0.6 });
   // ribs under the bowl, thin plates on a flange, and a bolt either side of each
   const at = (a: number, q: number, h: number): V3 => [x + Math.cos(a) * q, h, Math.sin(a) * q], IRONWORK = 0x7a6a5c;
-  drawn(k, () => {
+  seen(k, (k) => {
     for (let i = 0; i < ribs; i++) {
       const a = (i + 0.5) * 2 * turn, h0 = lap + 0.12, h1 = brim - 0.1, t = 0.022, side = (e: number, q: number, h: number): V3 => { const [px, , pz] = at(a, q, h); return [px - Math.sin(a) * e, h, pz + Math.cos(a) * e]; }, plate = (e: number, d0: number, d1: number) => { const l = [side(-e, bowl(h0) + d0, h0), side(e, bowl(h0) + d0, h0), side(e, bowl(h1) + d0, h1), side(-e, bowl(h1) + d0, h1)], o = l.map(([px, h, pz]): V3 => [px + Math.cos(a) * (d1 - d0) * 0.5, h - (d1 - d0) * 0.86, pz + Math.sin(a) * (d1 - d0) * 0.5]); return [l, o, ...l.map((_, j) => [l[j]!, l[(j + 1) % 4]!, o[(j + 1) % 4]!, o[j]!])]; };
       solid(k, paint("rust", IRONWORK), plate(0.085, -0.01, 0.014), false); solid(k, paint("enamel", 0x8a8a80), plate(t / 2, 0, 0.085), false);

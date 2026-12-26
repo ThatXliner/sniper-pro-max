@@ -1,7 +1,8 @@
 import type { Kit } from "../../kit";
 import { skin } from "../../parts/mesh";
 import { beam, mix, paint, solid, unseen, type Face, type Paint, type V3 } from "../../parts/forms";
-import { bow, drawn } from "../../parts/round";
+import { seen } from "../../parts/hand";
+import { bow } from "../../parts/round";
 import { place } from "../../parts/plan";
 import { rail } from "../../parts/ways";
 import { BRASS, DARK, OAK } from "./books";
@@ -14,7 +15,7 @@ export function ring(k: Kit, m: Paint, r0: number, r1: number, y0: number, y1: n
   const parts = facets(a0, a1, most); unseen(k, () => { for (const [p, q] of facets(a0, a1, most)) { const lo = [polar(r0, p, y0), polar(r1, p, y0), polar(r1, q, y0), polar(r0, q, y0)], hi = lo.map((v): V3 => [v[0], y1, v[2]]); solid(k, m, [lo, hi, ...lo.map((v, i) => [v, lo[(i + 1) % 4]!, hi[(i + 1) % 4]!, hi[i]!])], hard); } });
   bow(k, m, [0, 0, 0], [r0, r1], [y0, y1], [a0 * RAD, a1 * RAD], { side: !hard && y1 - y0 < 0.05 ? 0.01 : (parts[0]![1] - parts[0]![0]) * RAD }); // something let into the floor has no holes to show
 }
-export function arcRail(k: Kit, r: number, y: number, a0: number, a1: number) { unseen(k, () => { for (const [p, q] of facets(a0, a1)) rail(k, polar(r, p, y), polar(r, q, y), "bars", BRASS); }); const R = r * Math.cos(5.625 * RAD); drawn(k, () => { for (const [p, q] of facets(a0, a1, 3.75)) rail(k, polar(R, p, y), polar(R, q, y), "bars", BRASS); }); }
+export function arcRail(k: Kit, r: number, y: number, a0: number, a1: number) { unseen(k, () => { for (const [p, q] of facets(a0, a1)) rail(k, polar(r, p, y), polar(r, q, y), "bars", BRASS); }); const R = r * Math.cos(5.625 * RAD); seen(k, (k) => { for (const [p, q] of facets(a0, a1, 3.75)) rail(k, polar(R, p, y), polar(R, q, y), "bars", BRASS); }); }
 /** Panelled parapet you can duck behind. */
 export function arcWall(k: Kit, r: number, y: number, a0: number, a1: number) { ring(k, paint("wood", OAK), r - 0.1, r + 0.1, y, y + 0.92, a0, a1); ring(k, paint("wood", DARK), r - 0.16, r + 0.16, y + 0.92, y + 0.99, a0, a1); ring(k, paint("wood", DARK), r - 0.13, r + 0.13, y, y + 0.14, a0, a1, false); }
 

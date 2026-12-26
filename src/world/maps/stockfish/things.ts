@@ -1,7 +1,8 @@
 import type { Kit } from "../../kit";
 import { beam, IRON, paint, pole, prism, solid, type Paint, type V2, type V3 } from "../../parts/forms";
 import { batch, hash, noise, placed, rgb, skin } from "../../parts/mesh";
-import { bow, coat, drawn, roundMark, roundStrip, runs, within, type Bow, type Drum } from "../../parts/round";
+import { seen } from "../../parts/hand";
+import { bow, coat, roundMark, roundStrip, runs, within, type Bow, type Drum } from "../../parts/round";
 import { stairs, rail } from "../../parts/ways";
 import { flat, unseen } from "../../shapes";
 import type { SurfaceId } from "../../surfaces";
@@ -78,7 +79,7 @@ export function lighthouse(k: Kit, x: number, y: number, z: number, high = 8.6, 
   // gallery, lantern, cap
   unseen(k, () => { for (let i = 0; i < N; i++) { ring(i, r - T, r + 1.25, high - 0.22, high, paint("slab", 0xe0dcd4)); ring(i, r - 0.02, r + 0.55, high - 0.6, high - 0.22, white, false); const g = at(i, r + 1.18, high), h = at(i + 1, r + 1.18, high); rail(k, g, h, "bars", 0xd8402c); } });
   arc([r - T, r + 1.25], [high - 0.22, high], paint("slab", 0xe0dcd4)); arc([r - 0.02, r + 0.55], [high - 0.6, high - 0.22], white, undefined, ["in", "top"]);
-  drawn(k, () => { const R1 = within(r + 1.18, N), n = N * 1.5, g = (i: number): V3 => { const a = a0 + (i / n) * Math.PI * 2; return [x + Math.cos(a) * R1, y + high, z + Math.sin(a) * R1]; }; for (let i = 0; i < n; i++) rail(k, g(i), g(i + 1), "bars", 0xd8402c); });
+  seen(k, (k) => { const R1 = within(r + 1.18, N), n = N * 1.5, g = (i: number): V3 => { const a = a0 + (i / n) * Math.PI * 2; return [x + Math.cos(a) * R1, y + high, z + Math.sin(a) * R1]; }; for (let i = 0; i < n; i++) rail(k, g(i), g(i + 1), "bars", 0xd8402c); });
   k.cyl("limewash", x, y + high, z, 0.95, 0.95, 0.9, 14, { tint: 0xfcfaf4 }); k.cyl("glass", x, y + high + 0.9, z, 0.85, 0.85, 1.7, 14); k.cyl("lampWarm", x, y + high + 1.2, z, 0.3, 0.3, 0.9, 10, { solid: false }); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; k.box("paint", x + Math.cos(a) * 0.88, y + high + 0.9, z + Math.sin(a) * 0.88, 0.07, 1.7, 0.07, { solid: false, bevel: 0, tint: 0xd8402c }); }
   k.cyl("paint", x, y + high + 2.6, z, 1.35, 1.25, 0.16, 18, { tint: 0xd8402c }); k.cyl("paint", x, y + high + 2.76, z, 1.2, 0.1, 1.7, 18, { tint: 0xd8402c }); k.cyl("paint", x, y + high + 4.4, z, 0.18, 0.02, 1.2, 8, { solid: false, tint: IRON });
 }

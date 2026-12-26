@@ -2,6 +2,7 @@ import type { Kit } from "../kit";
 import { MARKS, MARK_SHEET, type MarkId } from "../marks";
 import type { SurfaceId } from "../surfaces";
 import type { Paint, V2, V3 } from "./forms";
+import { seen } from "./hand";
 import { clamp, hash, mix, noise, rgb, skin, smooth, unit } from "./mesh";
 
 /*
@@ -37,8 +38,6 @@ export function roundStrip(d: Drum, id: "grime" | "runoff", y: number, high: num
 
 // ---------------------------------------------------------------- the round things themselves
 const TAU = Math.PI * 2;
-/** Whatever `make` builds is only for looking at: bullets, feet and the bake never hear of it. The other way round from `unseen`. */
-export function drawn(k: Kit, make: () => void) { const real = k.soup; k.soup = { pos: [], surface: [], albedo: [], solid: [] }; try { make(); } finally { k.soup = real; } }
 /**
  * How far out to draw a curve over a solid of `n` flat sides whose corners are at `r`: just inside the flats.
  * Any farther out and it hides the bullet holes, which sit on the solid. This way they stand off it, by `r * (1 - cos(pi / n))` at the corners and nothing in the middle of a side.
@@ -81,7 +80,7 @@ export function hoop(k: Kit, s: SurfaceId, x: number, y: number, z: number, r: n
 export function roundRail(k: Kit, x: number, y: number, z: number, r: number, a: number, b: number, tint: number, high = 1) {
   const base = rgb(tint), old = (h: number) => (i: number): V3 => { const w = smooth(0.55, 0.85, noise(i * 0.7 + h * 9, y + h * 5)) * 0.8, d = 0.82 + 0.18 * hash(i, h * 10); return [0, 1, 2].map((c) => mix(base[c]! * d, [0.24, 0.1, 0.045][c]!, w)) as V3; };
   for (const [h, t] of [[high - 0.025, 0.026], [high * 0.52, 0.016], [0.1, 0.016]] as const) hoop(k, "enamel", x, y + h, z, r, t, old(h), a, b);
-  const n = Math.max(1, Math.round(((b - a) * r) / 1.3)); drawn(k, () => { for (let i = 0; i <= n; i++) { const t = a + ((b - a) * i) / n, px = x + Math.cos(t) * r, pz = z + Math.sin(t) * r; k.cyl("enamel", px, y, pz, 0.022, 0.022, high - 0.02, 6, { solid: false, caps: false, tint }); k.cyl("rust", px, y, pz, 0.055, 0.05, 0.018, 8, { solid: false, tint: 0xc8a090 }); } });
+  const n = Math.max(1, Math.round(((b - a) * r) / 1.3)); seen(k, (k) => { for (let i = 0; i <= n; i++) { const t = a + ((b - a) * i) / n, px = x + Math.cos(t) * r, pz = z + Math.sin(t) * r; k.cyl("enamel", px, y, pz, 0.022, 0.022, high - 0.02, 6, { solid: false, caps: false, tint }); k.cyl("rust", px, y, pz, 0.055, 0.05, 0.018, 8, { solid: false, tint: 0xc8a090 }); } });
 }
 
 export interface Bow {

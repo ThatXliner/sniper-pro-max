@@ -4,7 +4,8 @@ import { around, beam, mix, on, paint, prism, solid, unseen, type Face, type Pai
 import { skin, surround } from "../../parts/buildings";
 import { hash } from "../../parts/mesh";
 import { place } from "../../parts/plan";
-import { bow, drawn } from "../../parts/round";
+import { seen } from "../../parts/hand";
+import { bow } from "../../parts/round";
 
 export const GILT = 0xe0b458, RED = 0xa83238, CREAM = paint("paint", 0xf4e2c4), WINE = paint("rosePlaster", 0xc06058), BOARD = paint("wood", 0xd8a87c);
 /** Heights of the boxes, the gallery over them, the lighting bridge, and the two ceilings. */
@@ -24,7 +25,7 @@ export function tier(k: Kit, y: number, name: "boxes" | "gallery") {
   const top = paint("carpet", 0xb0525a), under = CREAM;
   for (const s of [-1, 1]) deck(k, [Math.min(s * R, s * X), Math.max(s * R, s * X), 0, MID], y, [], top, under);
   const n = 16, at = (i: number, r: number): V3 => { const a = (Math.PI * i) / n; return [Math.cos(a) * r, 0, MID + Math.sin(a) * r]; }, out = (i: number): V3 => { const p = at(i, 1), q = X / Math.max(Math.abs(p[0]), Math.abs(p[2] - MID)); return [p[0] * q, 0, MID + (p[2] - MID) * q]; };
-  for (let i = 0; i < n; i++) for (const [m, d, h] of [[top, 0.18, 0.18], [under, 0.3, 0.12]] as const) { const floor = (r: number) => block(k, m, [at(i, r), out(i), out(i + 1), at(i + 1, r)].map((p): V3 => [p[0], y - d, p[2]]), h); unseen(k, () => floor(R)); drawn(k, () => floor(R + 0.06)); } // drawn a little short, or its straight edge sticks out of the curved front
+  for (let i = 0; i < n; i++) for (const [m, d, h] of [[top, 0.18, 0.18], [under, 0.3, 0.12]] as const) { const floor = (g: Kit, r: number) => block(g, m, [at(i, r), out(i), out(i + 1), at(i + 1, r)].map((p): V3 => [p[0], y - d, p[2]]), h); unseen(k, () => floor(k, R)); seen(k, (k) => floor(k, R + 0.06)); } // drawn a little short, or its straight edge sticks out of the curved front
   const line = curve(), fat = curve(-0.16), thin = curve(0.14); // the front bulges toward the stage
   for (let i = 0; i + 1 < line.length; i++) {
     const [a, b, c, d, e, f] = [line[i]!, line[i + 1]!, fat[i]!, fat[i + 1]!, thin[i]!, thin[i + 1]!], m = name === "boxes" ? CREAM : paint("paint", 0xecd2a4);

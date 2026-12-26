@@ -3,7 +3,8 @@ import type { Kit } from "../../kit";
 import { shade } from "../../steelwork";
 import { beam, IRON, mix, paint, pole, solid, type V2, type V3 } from "../../parts/forms";
 import { hash } from "../../parts/mesh";
-import { bow, drawn, roundMark, roundRail, runs, within, type Drum } from "../../parts/round";
+import { seen } from "../../parts/hand";
+import { bow, roundMark, roundRail, runs, within, type Drum } from "../../parts/round";
 import { unseen } from "../../shapes";
 import { catwalk, landing, rail, ramp, stairs, takeoff } from "../../parts/ways";
 
@@ -27,7 +28,7 @@ export function ringDeck(k: Kit, x: number, y: number, z: number, r0: number, r1
   for (const a of runs(n, floor)) { bow(k, paint("tread", 0xffffff), [x, y, z], [r0, r1], [-0.1, 0], a, { side }); bow(k, paint("enamel", o.tint ?? IRON), [x, y, z], [r1 - 0.12, r1 + 0.02], [-0.34, -0.1], a, { side, tint: rusty }); }
   for (const [a, b] of runs(n, (i) => floor(i) && !hit(o.open, mid(i)))) roundRail(k, x, y, z, within(r1 - 0.06, n), a, b, o.tint ?? IRON);
   // plates under it, bolted edge to edge, and the rust that comes out of the joints
-  drawn(k, () => { for (let i = 0; i < n; i++) { if (!floor(i)) continue; const t = i * side, q = (r0 + r1) / 2; k.box("enamel", x + Math.cos(t + side / 2) * q, y - 0.125, z + Math.sin(t + side / 2) * q, r1 - r0 - 0.3, 0.025, 0.1, { yaw: -(t + side / 2), solid: false, bevel: 0, tint: shade(IRON, 0.8) }); for (const e of [0.12, 0.88]) k.box("rust", x + Math.cos(t + side * e) * edge, y - 0.24, z + Math.sin(t + side * e) * edge, 0.03, 0.05, 0.05, { yaw: -(t + side * e), solid: false, bevel: 0, tint: 0xb08068 }); } });
+  seen(k, (k) => { for (let i = 0; i < n; i++) { if (!floor(i)) continue; const t = i * side, q = (r0 + r1) / 2; k.box("enamel", x + Math.cos(t + side / 2) * q, y - 0.125, z + Math.sin(t + side / 2) * q, r1 - r0 - 0.3, 0.025, 0.1, { yaw: -(t + side / 2), solid: false, bevel: 0, tint: shade(IRON, 0.8) }); for (const e of [0.12, 0.88]) k.box("rust", x + Math.cos(t + side * e) * edge, y - 0.24, z + Math.sin(t + side * e) * edge, 0.03, 0.05, 0.05, { yaw: -(t + side * e), solid: false, bevel: 0, tint: 0xb08068 }); } });
   for (let i = 0; i < n * 2; i++) if (floor(i >> 1) && hash(i, r1) > 0.3) roundMark(rim, i % 3 ? "streakB" : "blotch", (i + 0.2 + hash(i, 3) * 0.6) * side * 0.5, y - 0.22, { wide: 0.2 + hash(i, 7) * 0.4, high: 0.23, tint: 0x7a3a1c, strength: 0.7 });
 }
 const band = (k: Kit, x: number, y: number, z: number, r: number, h = 0.16, tint = 0x4a4240) => k.cyl("enamel", x, y, z, r, r, h, 28, { solid: false, tint });
