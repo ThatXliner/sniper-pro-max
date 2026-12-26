@@ -106,9 +106,9 @@ export interface OneWall extends Weather { from: number; to: number; y0: number;
 const PLASTER = new Set<SurfaceId>(["plaster", "clay", "ochre", "blue", "limewash", "rosePlaster", "flakedPlaster", "concrete", "mud"]), STONY = new Set<SurfaceId>([...PLASTER, "oldBrick", "tanBrick"]);
 /** The last names and pictures used on a map, so two walls in a row never carry the same one. */
 const last = new WeakMap<Kit, Map<string, unknown>>();
-type Dice = (from?: number, to?: number) => number;
+export type Dice = (from?: number, to?: number) => number;
 /** Dice that belong to one wall and one purpose, so more cracks don't move the pipes, and none of it touches the kit's own. */
-function dice(...from: (string | number)[]): Dice { let h = 2166136261; for (const c of from.join("|")) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (a = 0, b = 1) => { h = (h + 0x6d2b79f5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return a + (((t ^ (t >>> 14)) >>> 0) / 4294967296) * (b - a); }; }
+export function dice(...from: (string | number)[]): Dice { let h = 2166136261; for (const c of from.join("|")) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (a = 0, b = 1) => { h = (h + 0x6d2b79f5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return a + (((t ^ (t >>> 14)) >>> 0) / 4294967296) * (b - a); }; }
 /** A paint, as the tint that gives a white mark the same colour. */
 const matching = (m: Paint, by: number) => { const a = surfaceAlbedo(m.surf), t = hexLinear(m.tint); return [0, 1, 2].reduce((c, i) => { const v = Math.min(1, (a[i]! * t[i]! * by) / 0.88); return (c << 8) | Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)); }, 0); };
 

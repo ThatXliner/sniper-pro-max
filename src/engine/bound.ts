@@ -1,0 +1,21 @@
+import type * as THREE from "three";
+
+/** Bound books: gilt, labels and paper keep their own colour while leather and cloth take the one they're given, dust lies on top, and less light reaches whatever is further into the shelf. */
+export function bound(m: THREE.MeshStandardMaterial) {
+  const base = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    base.call(m, s, r);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float fade; varying float vShade;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvShade = fade;");
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vShade;")
+      .replace("#include <color_fragment>", `
+        diffuseColor.rgb *= mix( vec3( 1.0 ), vColor.rgb, texture2D( roughnessMap, vRoughnessMapUv ).r );
+        float bkDust = smoothstep( 0.6, 0.95, spmGeoN.y ) * smoothstep( 0.35, 0.8, spmNoise( vSpmPos * 9.0 ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.30, 0.27, 0.225 ), 0.45 * bkDust ) * vShade;`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix( 1.0, roughnessFactor, vShade );")
+      // nor does the room shine in there
+      .replace("#include <lights_fragment_end>", "radiance *= vShade * vShade;\n#include <lights_fragment_end>");
+  };
+  m.customProgramCacheKey = () => `bound${key}`;
+  return m;
+}

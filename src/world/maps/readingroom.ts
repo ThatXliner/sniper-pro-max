@@ -7,7 +7,7 @@ import { barrier } from "../steelwork";
 import { MOODS } from "../parts/moods";
 import { place, Plan } from "../parts/plan";
 import { bridge, rail, stairs, takeoff } from "../parts/ways";
-import { BACKING, BRASS, DARK, HALF, HIGH, OAK, shelved, stack, steps, wallCase } from "./readingroom/books";
+import { BACKING, BRASS, DARK, HALF, HIGH, OAK, shelved, stack, steps, wainscot, wallCase } from "./readingroom/books";
 import { arcRail, arcWall, chair, desk, dome, drum, lampAt, orrery, polar, ring, spokes, SPRING, world } from "./readingroom/rotunda";
 
 /*
@@ -161,6 +161,8 @@ function middle(k: Kit) {
   for (const [y, h] of [[0, 3.3], [L1, 3.2], [L2, 2.9]] as const) for (let i = 0; i < 8; i++) { const z0 = -32 + i * 8 + 0.35; if (y === 0) { wallCase(w, z0 + (i === 4 ? 2 : 0), z0 + 7.3 - (i === 3 ? 2 : 0), y, h); } else wallCase(w, z0, z0 + 7.3, y, h); }
   for (const [y, h] of [[0, 3.3], [L1, 3.2], [L2, 2.9]] as const) for (const z of [-24, -16, -8, 0, 8, 16, 24]) wallCase(e, z - 2.3, z + 2.3, y, h);
   for (const [f, s] of [[e, 1.62], [w, 0]] as const) for (let z = -32; z <= 32; z += 8) { on(f, "paint", z + s, 0, 0.12, 0.42, SPRING, 0.24, { tint: 0xfff0d8, bevel: 0.02 }); }
+  // the bare plaster between the cases on the west side, and the piers
+  for (const [y, h] of [[0, 3.7], [L1, 3.6], [L2, 3.3]] as const) { for (const s of [-1, 1]) wainscot(w, Math.min(s * 32.21, s * END), Math.max(s * 32.21, s * END), y, h); for (let z = -32; z <= 32; z += 8) if (z || y) wainscot(w, z - 0.19, z + 0.19, y, h, 0.24); } for (const s of [-1, 1]) wainscot(w, Math.min(s * 0.97, s * 2.3), Math.max(s * 0.97, s * 2.3), 0, 3.7);
   item(k, "hearth", -X, 0, 0, Math.PI / 2); portrait(w, 0, 1.7, 1.7, 0); k.slab("carpet", -20.2, -17.6, 0, 0.014, -1.8, 1.8, { solid: false, bevel: 0, tint: 0x9c3434 }); item(k, "sofa", -18, 0, 2, 0 + Math.PI); item(k, "sofa", -18, 0, -2, 0);
   // the town round it, seen through the windows
   k.slab("grass", X + 0.5, 240, -0.7, -0.2, -240, 240, { bevel: 0, solid: false }); for (const z of [-26, -13, 9, 24]) broadleaf(k, [X + 14 + (z % 5), -0.3, z], { h: 9 }); skyline(k, { clear: [-34, X + 34, -60, 60], deep: 40, count: 34, high: [8, 15], sides: ["x+"] });

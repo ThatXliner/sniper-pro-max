@@ -11,6 +11,7 @@ import { propOf, type PropId } from "../world/props";
 import { Belfry } from "./bells";
 import { fallsMaterial } from "./falls";
 import { lampAirMaterial, lensMaterial } from "./lens";
+import { bound } from "./bound";
 import { LAYER, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
 import { isWet, shoreOf } from "./shore";
@@ -77,6 +78,10 @@ function surfaceMaterial(id: SurfaceId, laid = false, rough = false): THREE.Mate
   }
   if (id === "lens") { materials.set(id, (m = lensMaterial())); return m; }
   if (id === "lampAir") { const air = lampAirMaterial(); materials.set(id, air); return air; }
+  if (s.bound) {
+    m = new THREE.MeshStandardMaterial({ map: surfaceMap(s.tex, "diff"), normalMap: surfaceMap(s.tex, "nor"), roughnessMap: surfaceMap(s.tex, "arm"), metalnessMap: surfaceMap(s.tex, "arm"), metalness: 1, roughness: s.rough ?? 1, vertexColors: true });
+    m.color.multiplyScalar(s.gain ?? 1); bound(lit(m, "world")); materials.set(key, m); return m;
+  }
   if (id === "falls") { materials.set(id, (m = fallsMaterial())); return m; }
   if (isWet(id)) { const tint = s.tint ?? 0xffffff, dull = s.rough ?? 0.06, ripples = surfaceMap("water", "nor"); materials.set(key, (m = rough ? seaMaterial(tint, dull, ripples) : waterMaterial(tint, dull, id === "river" ? 0.5 : 1, ripples))); return m; }
   m = new THREE.MeshStandardMaterial({

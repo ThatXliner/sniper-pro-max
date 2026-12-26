@@ -31,6 +31,8 @@ export interface Surface {
   leaf?: boolean;
   /** laid over a wall that's already there: paint, dirt and cracks. The mask is the scan's `arm` picture, and "relief" has a `nor` one too. It casts no shadow */
   decal?: "flat" | "relief";
+  /** a sheet that takes the colour it's given in some places and not in others: its `arm` picture's red says how much. `Batch.fade` is how much light gets to each corner */
+  bound?: boolean;
   /** one even colour, with only a hint of the scan's bumps: sprayed paint, moulded rubber, glass */
   even?: boolean;
   /** too thin to cast a shadow */
@@ -140,6 +142,8 @@ export const SURFACES = def({
   // the covers of lamps, and the glow and moths round them, which only src/world/parts/lamps.ts draws. See src/engine/lens.ts
   lens: { tex: "plaster", tile: 1, impact: "tile", soft: 1 },
   lampAir: { tex: "plaster", tile: 1, impact: "cloth", soft: 5, airy: true },
+  // old books, for src/world/parts/books.ts
+  books: { tex: "books", tile: 1, gain: 1.7, impact: "cloth", soft: 5, bound: true },
 });
 
 export type SurfaceId = keyof typeof SURFACES;

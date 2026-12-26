@@ -105,6 +105,12 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 
 **inside.ts.** `item(k, id, x, y, z, yaw)` stands one piece of furniture with its back to that spot. `furnish` does a whole room. `pendant`, `tubeLight`, `bulbs`, `seating`, `stage`, `poster` (pictures from the sign sheet), `signboard` (your words, but no B J Q X Z 6 8 9).
 
+**books.ts.** Old books with real depth. You say which books stand where, and it decides what each has been through: some lean, some are torn, some are gone.
+- `books(face, row)` stands a row. `board`, `post`, `recess` and `shelfCard` are the case round it. None of it is solid, in the bake or on the kit's dice, so it can go on a map that's already baked.
+- About 5 triangles a book, or 2 for a row that isn't `close`. Leave `close` off shelves over people's heads.
+- The case needs something plain behind it for bullets: `unseen(k, () => k.box(...))`.
+- The art comes from `bun tools/books.ts`.
+
 **round.ts.** The same dirt for round things: `roundMark` puts one flake or streak on a drum, and `roundStrip` runs grime or rust all the way round. A round wall made of flat solid panels looks like a fifty pence piece, so draw a smooth `skin` a centimetre outside it with `solid: false, soup: false`, as Lamp Room's lighthouse does (`coat()` in `lamproom/tower.ts`).
 
 **lamps.ts.** What a lamp looks like up close: `tubes` is a lit cover over tubes, `jar` a glass one with a bulb in it, `dish` a round one overhead. `lampPost`, `wallLamp` and `tubeLight` use them already, so reach for these when you'd put a bare `lampWarm` box where a lamp hangs. They need a `k.lamp` beside them to give light, and one in seven buzzes without the light changing.

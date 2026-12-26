@@ -6,6 +6,7 @@ import sharp from "sharp";
 import { marble } from "./marble";
 import { duskSky } from "./dusk-sky";
 import { signs } from "./signs";
+import { books } from "./books";
 import { murals, wear } from "./wear";
 import { leaves } from "./leaves";
 
@@ -116,6 +117,7 @@ albedo.signs = await signs(); // Blue Hour
 albedo.leaves = await leaves();
 albedo.wear = await wear(); // out of the old brick above
 albedo.murals = await murals();
+albedo.books = await books();
 writeFileSync("src/world/albedo.json", JSON.stringify(albedo, null, 1));
 console.log("surfaces done");
 for (const [id, o] of Object.entries(MODELS)) {

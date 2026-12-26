@@ -28,3 +28,21 @@ export const MURALS = {
   /** a chicken in running shoes, late for something */ chicken: [1024, 1384, 1024, 664, 5],
 } as const satisfies Cells;
 export type MuralId = keyof typeof MURALS;
+
+/** The `books` sheet, which `tools/books.ts` paints. Spines fill its left side: a column for each binding, and four rows of it from well kept to falling apart. Each is as wide as its cell whatever the book's thickness. */
+export const SPINE = { w: 128, h: 512, worn: 4 } as const;
+/** One binding per column. The first eleven are leather or carry a title; what a binding has on it says where it belongs. */
+export const BINDINGS = ["redLabel", "twoLabels", "blind", "ornate", "titled", "upright", "paperLabel", "greenLabel", "vellum", "banded", "faded", "ledger", "bare", "printed"] as const;
+/** The rest of the sheet, as x, y, width, height in pixels. */
+export const BOOK_PARTS = {
+  // a closed book from above, spine at the bottom
+  topA: [1792, 0, 128, 256], topB: [1920, 0, 128, 256], topC: [1792, 256, 128, 256], topD: [1920, 256, 128, 256],
+  /** the board, spine at the left */ cover: [1792, 512, 256, 512],
+  // the edge of the pages, for a book put back the wrong way round
+  edgeA: [1792, 1024, 128, 512], edgeB: [1920, 1024, 128, 512],
+  slipA: [1792, 1536, 64, 128], slipB: [1856, 1536, 64, 128], ribbon: [1920, 1536, 64, 128], ticket: [1984, 1536, 64, 128],
+  // little cards for the front of a shelf
+  cardA: [1792, 1664, 128, 64], cardB: [1920, 1664, 128, 64], cardC: [1792, 1728, 128, 64], cardD: [1920, 1728, 128, 64],
+  /** marbled paper, for the side of a half-bound book */ marbled: [1792, 1792, 256, 256],
+} as const satisfies Record<string, readonly [x: number, y: number, w: number, h: number]>;
+export type BookPart = keyof typeof BOOK_PARTS;

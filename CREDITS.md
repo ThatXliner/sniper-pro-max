@@ -99,7 +99,7 @@ The strides are recordings of real people, retimed, evened out and cut down to t
 The shape under the gloves is the realistic hand from Blender Studio's [Human Base Meshes](https://www.blender.org/download/demo-files/#assets), CC0.
 
 ## Made for this game
-The Intervention, AWP, Scout, Dragunov, Barrett, Sharps, BFG 50, Brown Bess, Remington 870, Coach Gun, Desert Eagle, BB gun, potato cannon, paintball gun and firework, the knives, grenades and attachments, gloves and soldiers (`tools/blender/models.py`), the energy drink can (`src/game/models.ts`), the maps, the sawn marble (`tools/marble.ts`), the murals, graffiti, cracks and dirt on walls (`tools/wear.ts`, over Poly Haven's old brick), and the sound mixes (`tools/audio/build.py`).
+The Intervention, AWP, Scout, Dragunov, Barrett, Sharps, BFG 50, Brown Bess, Remington 870, Coach Gun, Desert Eagle, BB gun, potato cannon, paintball gun and firework, the knives, grenades and attachments, gloves and soldiers (`tools/blender/models.py`), the energy drink can (`src/game/models.ts`), the maps, the sawn marble (`tools/marble.ts`), the murals, graffiti, cracks and dirt on walls (`tools/wear.ts`, over Poly Haven's old brick), the old books (`tools/books.ts`), and the sound mixes (`tools/audio/build.py`).
 
 ## Type
 Archivo by Omnibus-Type, SIL Open Font License 1.1.

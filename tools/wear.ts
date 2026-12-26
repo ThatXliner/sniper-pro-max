@@ -4,11 +4,11 @@ import { MARKS, MARK_SHEET as SIZE, MURALS, type MarkId, type MuralId } from "..
 import { hexLinear, SURFACES } from "../src/world/surfaces";
 
 type P2 = [number, number];
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-const hash = (x: number, y: number) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+export const hash = (x: number, y: number) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 /** Smooth noise from 0 to 1, a hump to a unit. With `wrap` it comes round again after that many humps along x. */
-const noise = (x: number, y: number, wrap = 0) => { const i = Math.floor(x), j = Math.floor(y), u = smooth(0, 1, x - i), v = smooth(0, 1, y - j), at = (a: number, b: number) => hash(wrap ? ((a % wrap) + wrap) % wrap : a, b); return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
-const fbm = (x: number, y: number, n = 4, wrap = 0) => { let s = 0, a = 0.5, t = 0; for (let i = 0; i < n; i++) { s += a * noise(x * 2 ** i, y * 2 ** i + i * 17, wrap * 2 ** i); t += a; a /= 2; } return s / t; };
+export const noise = (x: number, y: number, wrap = 0) => { const i = Math.floor(x), j = Math.floor(y), u = smooth(0, 1, x - i), v = smooth(0, 1, y - j), at = (a: number, b: number) => hash(wrap ? ((a % wrap) + wrap) % wrap : a, b); return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
+export const fbm = (x: number, y: number, n = 4, wrap = 0) => { let s = 0, a = 0.5, t = 0; for (let i = 0; i < n; i++) { s += a * noise(x * 2 ** i, y * 2 ** i + i * 17, wrap * 2 ** i); t += a; a /= 2; } return s / t; };
 let seed = 5; const rand = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + ((seed - 1) / 2147483646) * (b - a); };
 
 // ---------------------------------------------------------------- lettering
