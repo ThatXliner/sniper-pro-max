@@ -143,3 +143,9 @@ export const panel = (f: Face, u0: number, u1: number, y0: number, y1: number, o
 export const recess = (f: Face, u0: number, u1: number, y0: number, y1: number, o: number) => deepIn(f, [[u0, y0, o], [u1, y0, o], [u1, y1, o], [u0, y1, o]], outward(f), [0.09, 0.09, 0.09, 0.09]);
 /** A little card in a brass frame on the edge of a shelf. */
 export function shelfCard(f: Face, u: number, y: number, o: number, which: number) { const s = rightward(f) > 0 ? [0, 1, 1, 0] : [1, 0, 0, 1]; leaf(f.k, [spot(f, u - 0.036, y, o), spot(f, u + 0.036, y, o), spot(f, u + 0.036, y + 0.034, o), spot(f, u - 0.036, y + 0.034, o)], outward(f), BOOK_PARTS[(["cardA", "cardB", "cardC", "cardD"] as const satisfies BookPart[])[which % 4]!], [[s[0]!, 0], [s[1]!, 0], [s[2]!, 1], [s[3]!, 1]], 0xffffff, [1, 1, 1, 1]); }
+/** A free-standing case for four rows of books, drawn round x 0 with its back at z 0: 1.3 m wide, 2.1 high. Books start at -0.58. */
+export function bookcase(k: Kit, rows: Volume[][]) {
+  const f: Face = { k, side: "z+", at: 0 }, OLD = 0xb08058, back = 0.02, front = 0.34, FLOORS = [0.14, 0.62, 1.1, 1.58];
+  for (const e of [-1, 1] as const) post(f, e * 0.625, 0.05, 0, 2.06, 0, front + 0.01, OLD, e); recess(f, -0.6, 0.6, 0.14, 2.06, back); panel(f, -0.6, 0.6, 0, 0.105, front - 0.02, OLD); for (const y of FLOORS) board(f, -0.6, 0.6, y, 0.035, back, front, OLD);
+  trim(k, () => on(f, "wood", 0, 2.06, 0.18, 1.34, 0.04, 0.38, { tint: OLD })); rows.forEach((volumes, i) => { const y = FLOORS[i]!; books(f, { y, roof: i < 3 ? FLOORS[i + 1]! - 0.035 : 2.06, front: front - 0.035, back, volumes, from: -0.6, to: 0.6, close: i < 3 }); });
+}
