@@ -23,6 +23,8 @@ export interface Surface {
   dune?: boolean;
   /** gets wet in the rain and rusts. Higher is rustier; 0 is freshly painted */
   weathered?: number;
+  /** faded, scuffed and dusty, from 0 for new to 1. For paint that has no scan of its own */
+  worn?: number;
   /** open ground: a second lie of the scan breaks up the first, and both give way to broad patches far off, so no repeat shows */
   land?: boolean;
   /** only the shape of a leaf is drawn. The mask is the scan's `arm` picture */
@@ -55,7 +57,7 @@ export const SURFACES = def({
   slab: { tex: "slab", tile: 3.0, gain: 1.35, rough: 0.5, impact: "stone", soft: 0.1 },
   whiteTile: { tex: "whiteTile", tile: 1.5, impact: "tile", soft: 0.12 },
   panel: { tex: "panel", tile: 2.4, gain: 1.6, impact: "metal", soft: 0.2 },
-  enamel: { tex: "concrete", tile: 7, tint: 0xfffaf0, gain: 2.34, rough: 0.5, impact: "metal", soft: 0.2 },
+  enamel: { tex: "concrete", tile: 7, tint: 0xfffaf0, gain: 2.34, rough: 0.5, impact: "metal", soft: 0.2, worn: 0.8 },
   tread: { tex: "tread", tile: 1.0, tint: 0xd8e2f0, impact: "metal", soft: 0.2 },
   rubber: { tex: "rubber", tile: 2.0, gain: 2.6, impact: "tile", soft: 0.2 },
   granite: { tex: "granite", tile: 2.4, rough: 0.6, impact: "tile", soft: 0.1 },
@@ -124,7 +126,7 @@ export const SURFACES = def({
   carpet: { tex: "carpet", tile: 1.1, gain: 11, rough: 1.4, impact: "cloth", soft: 1 },
   tarmac: { tex: "tarmac", tile: 3.6, gain: 1.7, impact: "stone", soft: 0.05, land: true },
   bark: { tex: "bark", tile: 1.5, gain: 2.1, impact: "wood", soft: 0.4 },
-  paint: { tex: "concrete", tile: 3, tint: 0xeef4ff, gain: 2.5, rough: 0.42, impact: "metal", soft: 0.2, even: true },
+  paint: { tex: "concrete", tile: 3, tint: 0xeef4ff, gain: 2.5, rough: 0.42, impact: "metal", soft: 0.2, even: true, worn: 1 },
   glass: { tex: "concrete", tile: 3, tint: 0x3a4854, gain: 0.55, rough: 0.12, impact: "tile", soft: 1, even: true },
   tyre: { tex: "concrete", tile: 0.7, tint: 0x565656, gain: 0.8, impact: "tile", soft: 0.2, even: true },
   river: { tex: "plaster", tile: 9, tint: 0x5f6c50, rough: 0.08, impact: "sand", soft: 0.05 },

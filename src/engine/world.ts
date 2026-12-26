@@ -12,6 +12,7 @@ import { fallsMaterial } from "./falls";
 import { LAYER, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
 import { setWater, waterMaterial } from "./water";
+import { worn } from "./worn";
 import albedo from "../world/albedo.json";
 import { setWeather, weathered } from "./weather";
 
@@ -79,11 +80,12 @@ function surfaceMaterial(id: SurfaceId, laid = false) {
   });
   m.color.multiplyScalar(s.gain ?? 1);
   if (id === "cloth") { m.map = null; m.metalness = 0; m.metalnessMap = null; m.normalScale.set(0.6, 0.6); }
-  if (s.even) { m.map = m.metalnessMap = m.aoMap = null; m.metalness = 0; m.color.setRGB(...surfaceAlbedo(id)); m.normalScale.setScalar(0.12); }
+  if (s.even) { m.map = m.metalnessMap = m.aoMap = null; m.metalness = 0; m.color.setRGB(...surfaceAlbedo(id)); m.normalScale.setScalar(s.worn ? 0.26 : 0.12); }
   if (s.emissive !== undefined) { m.map = null; m.color.set(0); m.emissive.set(s.emissive); m.emissiveIntensity = s.glow ?? 1; }
   if (laid) m.alphaToCoverage = true;
   lit(m, "world", { grime: s.grime, cloth: id === "cloth", laid, extraFragment: [s.dune ? DUNE(mean) : "", s.land ? LAND(mean) : "", laid ? LAID(mean) : ""].join("") || undefined });
   if (s.weathered !== undefined) weathered(m, s.weathered);
+  if (s.worn) worn(m, s.worn);
   materials.set(key, m);
   return m;
 }
