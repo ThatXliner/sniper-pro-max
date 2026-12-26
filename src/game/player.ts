@@ -60,7 +60,7 @@ export class Player {
   /** smoothed presentation values the camera and gun read */
   /** where you are in your stride, in radians */ get gait() { return (this.bob / STEP) * Math.PI * 2; }
   eye = 1.62; roll = 0; dip = 0; bob = 0; bobAmp = 0;
-  legs: Legs = "classic";
+  legs: Legs = "classic"; /** how hard the world pulls you down, as a share of normal */ gravity = 1;
   /** 0 to 1. `tireless` keeps it full. */
   stamina = 1; tireless = false;
   /** running flat out, gun up */
@@ -214,7 +214,7 @@ export class Player {
         // Bending your path never costs speed. Pushing back against it does.
         const n = this.speed, keep = Math.min(s, Math.max(to, glide ? s : 0)); if (ahead > -0.3 * s && n > 0.1 && n < keep) { vel.x *= keep / n; vel.z *= keep / n; }
       }
-      vel.y -= G * (m.flung ? 0.35 : m.high && vel.y > 0 ? HANG : 1) * dt;
+      vel.y -= G * this.gravity * (m.flung ? 0.35 : m.high && vel.y > 0 ? HANG : 1) * dt;
       if (this.glider && holdJump && vel.y < GLIDE && m.since > 0.2) vel.y += (GLIDE - vel.y) * (1 - Math.exp(-14 * dt));
       if (this.buffered > 0 && this.coyote > 0) this.jump();
       else if (this.buffered > 0 && this.tryMantle(wish)) return;
@@ -319,7 +319,7 @@ export class Player {
   /** Keeps ground velocity parallel to the slope so ramps neither slow you down nor launch you. */
   private hug(dt: number) {
     const { vel, c } = this;
-    vel.y = c.ground ? -(c.groundN.x * vel.x + c.groundN.z * vel.z) / c.groundN.y - 0.6 : Math.min(vel.y, 0) - G * dt;
+    vel.y = c.ground ? -(c.groundN.x * vel.x + c.groundN.z * vel.z) / c.groundN.y - 0.6 : Math.min(vel.y, 0) - G * this.gravity * dt;
   }
 
   private tryWall(side: number) {

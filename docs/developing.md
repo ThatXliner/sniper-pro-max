@@ -44,6 +44,7 @@ Where things live, how the bigger parts work, and the tools for changing them. T
 | How guns kick | `src/game/recoil.ts`, shared by the match and the shooting range in `src/game/range.ts`. A gun's `blow` in `config.ts` adds what a very big round does, and `heft` how heavy it is to carry |
 | Live games: seats, scoring, what the server accepts | `server/room.ts` |
 | Live games: messages and round length | `src/net/protocol.ts` |
+| Private rooms: the rules, bans, clamping, what a gun does in a room | `src/net/rules.ts`. The lobby is `Room.lobby` in `server/room.ts` and its page is `src/ui/lounge.ts` |
 | Live games: what your screen does with them | `src/net/live.ts` |
 | Sounds | `tools/audio/build.py` |
 | Sounds players pick for themselves | `src/engine/own.ts` |
@@ -55,6 +56,8 @@ Where things live, how the bigger parts work, and the tools for changing them. T
 The shooter's own screen decides whether a shot hit, so you never have to lead for lag. The server then checks that the target was alive, on the other side and in the same life, and caps the damage at what the weapon can do. A potato, paintball or firework also lands on the shooter's screen. The server allows one landing for each shot, no farther off than it could have flown, and works out for itself who a firework lit up. Bot bullets are judged on the screen of whoever they were fired at. This keeps honest players happy but only lightly guards against cheats.
 
 A 1v1 is the same kind of room with one seat a side, set in `RULES` in `src/net/protocol.ts`. A bot holds the other seat until somebody takes it, and the score starts over whenever that happens.
+
+A private live game is a lobby first: its owner (whoever has been in longest) sets the map, seats and bots for each team, and the rules in `rules.ts`, and starts the match. The server owns the rules and sends them to every screen and every bot. After a match everyone comes back to the lobby. A 1v1 is just one seat a side with bots off there.
 
 Any live game or 1v1 can be private. Its room code is six characters: the first says which map and kind, the rest keep strangers out. `src/net/invite.ts` makes and reads them.
 

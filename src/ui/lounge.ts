@@ -1,0 +1,121 @@
+import { at as file } from "../engine/files";
+import { DIFFICULTY, GUNS, LEVELS, STOCK, TUNE_RANGE, type Tune } from "../game/config";
+import type { Live } from "../net/live";
+import { ARMORY, HITSCAN, LIVE, PRESETS, preset, type Rules } from "../net/rules";
+import type { Seat, Team } from "../net/protocol";
+import { MAPS } from "../world/build";
+import { button, h, slider } from "./dom";
+
+type Tab = "match" | "weapons" | "world";
+type Choice = { label: string; on: boolean; set: () => void };
+/** What a row of choices ends with: a box for any number of your own. `value` is what's shown, in `unit`s. */
+interface Own { on: boolean; value: number; unit: string; min: number; max: number; step?: number; set: (v: number) => void }
+const TEAMS = ["Orange", "Blue"];
+const GOALS = [7, 25, 50, 100, 0], TIMES = [180, 300, 600, 0], RESPAWNS = [0, 3, 6];
+const GRAVITIES: [string, number][] = [["Moon", 17], ["Low", 50], ["Normal", 100], ["Heavy", 200]], SPEEDS: [string, number][] = [["Slow", 50], ["Normal", 100], ["Hitscan", HITSCAN]], HEALTHS: [string, number][] = [["One shot", 1], ["100", 100], ["200", 200]];
+
+/** The lobby of a private room: who is on which side, and the rules its owner sets. Everyone else sees the same page and can't change a thing. */
+export class Lounge {
+  readonly root = h("section", "lounge");
+  private tab: Tab = "match"; private gun = "intervention";
+  constructor(readonly live: Live, private hooks: { /** what to give a friend */ code: () => string; start: () => void; join: () => void; leave: () => void; click: () => void; /** the room changed */ change: () => void }) { live.onRoom = () => { this.update(); hooks.change(); }; this.update(); }
+  private get r(): Rules { return this.live.rules!; }
+  private ask(p: Partial<Rules> | Record<string, unknown>) { this.hooks.click(); this.live.ask({ t: "rules", p }); }
+  private get owns() { return this.live.owns && this.live.lobby; }
+  private people(team: Team): Seat[] { return this.live.roster.filter((s) => s.real && s.team === team); }
+
+  /** Draws it again, unless somebody is typing a number in. */
+  update() {
+    if (!this.live.rules) return; if (this.root.contains(document.activeElement) && (document.activeElement as HTMLElement).tagName === "INPUT" && (document.activeElement as HTMLInputElement).type === "number") return;
+    const keep = this.root.querySelector(".pane")?.scrollTop ?? 0, left = this.root.scrollTop; this.root.innerHTML = ""; this.root.classList.toggle("locked", !this.owns);
+    const pane = h("div", "pane"); pane.append(...(this.tab === "match" ? this.match() : this.tab === "weapons" ? this.weapons() : this.world()));
+    this.root.append(this.who(), h("div", "rules", ""), this.foot()); const side = this.root.querySelector(".rules")!; side.append(this.tabs(), pane); pane.scrollTop = keep; this.root.scrollTop = left;
+  }
+
+  // the left side: the room, and the two teams
+  private who() {
+    const r = this.r, n = this.live.roster.filter((s) => s.real).length, bots = r.sides.some((s) => s.bots), d = h("div", "lgwho");
+    const top = h("div", "lgtop", `<h1>${this.owns ? "Your room" : "Private room"}</h1><output>${this.hooks.code()}</output>`); top.append(button("link", "Copy link", async () => { this.hooks.click(); try { await navigator.clipboard.writeText(`${location.origin}/?join=${this.hooks.code()}`); } catch { /* the code is on the screen */ } })); d.append(top, h("p", "sub", `${n} ${n === 1 ? "person" : "people"} in. ${bots ? "Bots fill the empty seats on the sides that want them." : "Empty seats stay empty."}${this.live.lobby ? "" : " A match is on."}`));
+    const teams = h("div", "teams"); for (const t of [0, 1] as const) teams.append(this.team(t)); d.append(teams); return d;
+  }
+  private team(t: Team) {
+    const r = this.r, side = r.sides[t], people = this.people(t), box = h("div", `team t${t}`), you = (s: Seat) => s.id === this.live.id;
+    const head = h("h3", "", `<span>${TEAMS[t]}</span>`), step = h("span", "step"), seats = (v: number) => this.ask({ sides: t ? [null, { seats: v }] : [{ seats: v }, null] });
+    const less = button("", "−", () => seats(side.seats - 1)), more = button("", "+", () => seats(side.seats + 1)); less.disabled = !this.owns || side.seats <= Math.max(1, people.length); more.disabled = !this.owns || side.seats >= 8; less.ariaLabel = `Fewer ${TEAMS[t]} seats`; more.ariaLabel = `More ${TEAMS[t]} seats`;
+    step.append(less, h("b", "", `${side.seats} ${side.seats === 1 ? "seat" : "seats"}`), more); head.append(step);
+    const fill = h("label", "fill", "<span>Bots fill empty seats</span>"), tog = h("input") as HTMLInputElement; tog.type = "checkbox"; tog.checked = side.bots; tog.disabled = !this.owns; tog.onchange = () => this.ask({ sides: t ? [null, { bots: tog.checked }] : [{ bots: tog.checked }, null] }); fill.append(tog, h("i", "tog"));
+    box.append(head, fill);
+    for (const s of people) {
+      const row = h("div", "p", `<span>${s.name.replace(/[<&]/g, "")}${you(s) ? " (you)" : ""}</span>`); if (s.id === this.live.owner) row.append(h("em", "", "owner"));
+      if (this.owns) { const to = button("mv", "⇄", () => { this.hooks.click(); this.live.ask({ t: "move", id: s.id, team: t ? 0 : 1 }); }); to.title = `Move to ${TEAMS[t ? 0 : 1]}`; to.ariaLabel = `Move ${s.name} to ${TEAMS[t ? 0 : 1]}`; to.disabled = r.sides[t ? 0 : 1].seats <= this.people(t ? 0 : 1).length; row.append(to); row.draggable = true; row.ondragstart = (e) => { e.dataTransfer?.setData("text/plain", String(s.id)); row.classList.add("drag"); }; row.ondragend = () => row.classList.remove("drag"); }
+      box.append(row);
+    }
+    const empty = Math.max(0, side.seats - people.length); for (let i = 0; i < empty; i++) box.append(h("div", `p ${side.bots ? "bot" : "none"}`, side.bots ? "Bot" : "Empty seat"));
+    if (this.owns) { box.ondragover = (e) => { e.preventDefault(); box.classList.add("over"); }; box.ondragleave = () => box.classList.remove("over"); box.ondrop = (e) => { e.preventDefault(); box.classList.remove("over"); const id = Number(e.dataTransfer?.getData("text/plain")); if (id && !people.some((s) => s.id === id)) this.live.ask({ t: "move", id, team: t }); }; }
+    return box;
+  }
+
+  // the right side: tabs and the rows in them
+  private tabs() {
+    const n = h("nav", "lgtabs"); for (const [id, label] of [["match", "Match"], ["weapons", "Weapons"], ["world", "World"]] as const) { const b = button(id === this.tab ? "on" : "", label, () => { this.hooks.click(); this.tab = id; this.update(); }); b.setAttribute("aria-pressed", String(id === this.tab)); n.append(b); }
+    if (this.owns) n.append(button("reset", "Reset to Live rules", () => this.ask({ ...structuredClone(LIVE), map: this.r.map, skill: this.r.skill, tunes: Object.fromEntries(Object.keys(this.r.tunes).map((k) => [k, null])) }))); else n.append(h("span", "sp", "Only the owner changes the rules"));
+    return n;
+  }
+  private opts(label: string, choices: Choice[], own?: Own) {
+    const row = h("div", "r", `<span>${label}</span>`), o = h("div", "opts");
+    for (const c of choices) { const b = button(c.on ? "on" : "", c.label, c.set); b.disabled = !this.owns; b.setAttribute("aria-pressed", String(c.on)); o.append(b); }
+    if (own) { const w = h("label", `lgown ${own.on ? "on" : ""}`, "<span>Custom</span>"), i = h("input") as HTMLInputElement; Object.assign(i, { type: "number", min: own.min, max: own.max, step: own.step ?? 1, value: String(own.value), disabled: !this.owns }); i.onchange = () => { const v = Number(i.value); if (Number.isFinite(v)) own.set(Math.min(own.max, Math.max(own.min, v))); else this.update(); }; i.onkeydown = (e) => { if (e.key === "Enter") i.blur(); }; w.append(i, h("u", "", own.unit)); o.append(w); }
+    row.append(o); return row;
+  }
+  private match() {
+    const r = this.r, out: HTMLElement[] = [], maps = h("div", "lgmaps");
+    for (const m of MAPS) { const b = button(m.id === r.map ? "on" : "", `<img src="${file(`/ui/map-${m.id}.webp`)}" alt="" draggable="false"/><b>${m.name}</b>`, () => this.ask({ map: m.id })); b.disabled = !this.owns; b.setAttribute("aria-pressed", String(m.id === r.map)); maps.append(b); }
+    out.push(h("div", "r tall", "<span>Map</span>"), maps);
+    out[0]!.append(h("p", "note", MAPS.find((m) => m.id === r.map)?.blurb ?? ""));
+    out.push(this.opts("Win at", [...GOALS.map((g) => ({ label: g ? String(g) : "No limit", on: r.goal === g, set: () => this.ask({ goal: g }) }))], { on: r.goal > 0 && !GOALS.includes(r.goal), value: r.goal || 50, unit: "kills", min: 1, max: 999, set: (v) => this.ask({ goal: v }) }));
+    out.push(this.opts("Time", TIMES.map((t) => ({ label: t ? `${t / 60} min` : "No limit", on: r.limit === t, set: () => this.ask({ limit: t }) })), { on: r.limit > 0 && !TIMES.includes(r.limit), value: Math.round((r.limit || 300) / 6) / 10, unit: "min", min: 0.5, max: 120, step: 0.5, set: (v) => this.ask({ limit: Math.round(v * 60) }) }));
+    if (r.sides.some((s) => s.bots)) out.push(this.opts("Bot skill", LEVELS.map((d) => ({ label: DIFFICULTY[d].name, on: r.skill === d, set: () => this.ask({ skill: d }) }))));
+    out.push(this.opts("Respawn", RESPAWNS.map((s) => ({ label: s ? `${s} s` : "Instant", on: r.respawn === s, set: () => this.ask({ respawn: s }) })), { on: !RESPAWNS.includes(r.respawn), value: r.respawn, unit: "s", min: 0, max: 60, step: 0.5, set: (v) => this.ask({ respawn: v }) }));
+    out.push(this.opts("Gun tuning", [["off", "Off"], ["own", "Each player's own"], ["room", "Room sets it"]].map(([v, label]) => ({ label: label!, on: r.tuning === v, set: () => this.ask({ tuning: v }) }))));
+    out[out.length - 1]!.append(h("p", "note", r.tuning === "off" ? "Every gun handles as it comes." : r.tuning === "own" ? "Whatever each player tuned in their sandbox applies to their guns." : "You tune every gun here, for everybody."));
+    if (r.tuning === "room") out.push(this.tuning()); return out;
+  }
+  private tuning() {
+    const r = this.r, box = h("div", "tune"), guns = h("div", "opts"), set = (key: keyof Tune, v: number) => this.ask({ tunes: { [this.gun]: { ...STOCK, ...r.tunes[this.gun], [key]: v } } });
+    for (const g of GUNS) { const b = button(g.id === this.gun ? "on" : "", `${g.name}${r.tunes[g.id] ? " •" : ""}`, () => { this.hooks.click(); this.gun = g.id; this.update(); }); guns.append(b); }
+    box.append(guns); const now = { ...STOCK, ...r.tunes[this.gun] };
+    for (const t of TUNE_RANGE) { const s = slider(t.label, now[t.key], t.min, t.max, 0.05, () => {}, (v) => `${v.toFixed(2)}×`, () => set(t.key, +s.querySelector("input")!.value)); s.querySelector("input")!.disabled = !this.owns; box.append(s); }
+    box.append(button("link", `Put the ${GUNS.find((g) => g.id === this.gun)?.name} back to stock`, () => this.ask({ tunes: { [this.gun]: null } }))); return box;
+  }
+  private weapons() {
+    const r = this.r, out: HTMLElement[] = [], pre = h("div", "presets"); pre.append(h("span", "", "Presets"));
+    for (const p of PRESETS) { const b = button("", p.name, () => this.ask({ banned: preset(r, p.id) })); b.disabled = !this.owns; pre.append(b); }
+    out.push(pre);
+    for (const g of ARMORY) {
+      const ids = g.items.map((i) => i.id), left = ids.filter((i) => !r.banned.includes(i)).length, sec = h("section", "sec"), head = h("h4", "", `<span>${g.name}</span><small>${left === ids.length ? (ids.length === 1 ? "Allowed" : "All allowed") : left === 0 ? "None allowed" : `${left} of ${ids.length} allowed`}</small>`);
+      const all = button("bt", "Allow all", () => this.ask({ banned: r.banned.filter((b) => !ids.includes(b)) })), none = button("bt", "Ban all", () => this.ask({ banned: [...new Set([...r.banned, ...ids])] })); all.disabled = !this.owns || left === ids.length; none.disabled = !this.owns || left === 0; head.append(all, none);
+      const grid = h("div", "grid"), pics = g.id !== "tools";
+      for (const i of g.items) { const off = r.banned.includes(i.id), b = button(`w ${off ? "off" : ""} ${pics ? "" : "text"}`, `${pics ? `<img src="${file(`/ui/${i.id}.webp`)}" alt="" draggable="false" onerror="this.remove()"/>` : ""}<span>${i.name}</span>`, () => this.ask({ banned: off ? r.banned.filter((x) => x !== i.id) : [...r.banned, i.id] })); b.disabled = !this.owns; b.setAttribute("aria-pressed", String(!off)); b.title = `${i.name}: ${off ? "banned" : "allowed"}`; grid.append(b); }
+      sec.append(head, grid); out.push(sec);
+    }
+    return out;
+  }
+  private world() {
+    const r = this.r, out: HTMLElement[] = [];
+    out.push(this.opts("Gravity", GRAVITIES.map(([label, v]) => ({ label, on: r.gravity === v, set: () => this.ask({ gravity: v }) })), { on: !GRAVITIES.some(([, v]) => v === r.gravity), value: r.gravity, unit: "%", min: 5, max: 400, set: (v) => this.ask({ gravity: v }) }));
+    out.push(this.opts("Bullet speed", SPEEDS.map(([label, v]) => ({ label, on: r.speed === v, set: () => this.ask({ speed: v }) })), { on: !SPEEDS.some(([, v]) => v === r.speed), value: Math.min(1000, r.speed), unit: "%", min: 10, max: 1000, set: (v) => this.ask({ speed: v }) }));
+    out.push(this.opts("Health", HEALTHS.map(([label, v]) => ({ label, on: r.health === v, set: () => this.ask({ health: v }) })), { on: !HEALTHS.some(([, v]) => v === r.health), value: r.health, unit: "hp", min: 1, max: 1000, set: (v) => this.ask({ health: v }) }));
+    out.push(this.opts("Headshots only", [false, true].map((v) => ({ label: v ? "On" : "Off", on: r.headshots === v, set: () => this.ask({ headshots: v }) }))));
+    out.push(this.opts("Movement", [["own", "Each player's own legs"], ["classic", "Classic for all"], ["flow", "Flow for all"]].map(([v, label]) => ({ label: label!, on: r.feet === v, set: () => this.ask({ feet: v }) })))); return out;
+  }
+
+  // the bottom: what the one button does
+  private foot() {
+    const f = h("div", "start"), l = this.live; let go: HTMLButtonElement;
+    if (!l.lobby && l.rest > 0) { go = button("solid", `Back in the lobby in ${Math.ceil(l.rest)}`, () => {}); go.disabled = true; f.append(go, h("p", "", "The match is over. Everyone comes back here.")); setTimeout(() => this.root.isConnected && this.update(), 500); }
+    else if (!l.lobby) { go = button("solid", "Join the match", () => this.hooks.join()); f.append(go, h("p", "", "A match is on. You take a seat on the smaller side.")); }
+    else if (l.owns) { go = button("solid", "Start match", () => { this.hooks.click(); this.hooks.start(); }); f.append(go, h("p", "", "Rules lock when the match starts. You come back here after it ends.")); }
+    else { go = button("solid", "Waiting for the owner", () => {}); go.disabled = true; f.append(go, h("p", "", `${this.live.roster.find((s) => s.id === l.owner)?.name ?? "The owner"} starts the match.`)); }
+    f.append(button("link", "Leave room", () => this.hooks.leave())); return f;
+  }
+}

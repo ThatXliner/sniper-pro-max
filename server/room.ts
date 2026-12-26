@@ -13,6 +13,7 @@ import { Smoke } from "../src/game/smoke";
 import { blinds, caught, SHOVE, thrower } from "../src/game/throws";
 import { FALL, WALL, Walls } from "../src/game/wall";
 import { AGAIN, BREAK, EVERY, IDLE, MOST, QUIET, most, RULES, r2, r3, settled, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "../src/net/protocol";
+import { LIVE, botsFor, fresh, mend, strike, type Rules } from "../src/net/rules";
 import type { MapDef } from "../src/world/kit";
 
 /** A map as the server needs it. Shared by every room that plays on it. */
@@ -32,26 +33,35 @@ class Bones extends Rig { constructor(src: THREE.Object3D) { super(src); } overr
 export class Guest implements Person {
   readonly human = true; level = 0; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit(); life = 0; notice = 0; decoy: Person["decoy"] = null;
   pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; diedAt = -9; /** when they last raised a wall */ walled = -9; /** when they were last told to come back */ told = -9; /** what they've thrown that hasn't landed yet */ thrown: { w: string; at: number; o: THREE.Vector3 }[] = []; held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; /** whose clothes they have on, once they've said */ tool?: Tool;
-  constructor(readonly id: number, readonly name: string, readonly team: Team, readonly send: (m: Down) => void) {}
+  /** what this room makes of a hit on them */ strike: (h: Hit) => number = (h) => h.damage;
+  constructor(readonly id: number, readonly name: string, public team: Team, readonly send: (m: Down) => void) {}
   eye(o: THREE.Vector3) { return o.set(this.pos.x, this.pos.y + this.tall - 0.16, this.pos.z); }
   head(o: THREE.Vector3) { return this.eye(o); }
   chest(o: THREE.Vector3) { return o.set(this.pos.x, this.pos.y + this.tall * 0.66, this.pos.z); }
   /** Rounds are tested on the screen of whoever they're aimed at, never here. */
   trace() { return null; }
-  hurt(h: Hit) { if (!this.alive) return false; this.hp -= h.damage; this.credit.hurt(this, h.from, h.damage, h.weapon); if (this.hp > 0) return false; this.alive = false; this.deaths++; return true; }
+  hurt(h: Hit) { if (!this.alive) return false; const dealt = this.strike(h); this.hp -= dealt; this.credit.hurt(this, h.from, dealt, h.weapon); if (this.hp > 0) return false; this.alive = false; this.deaths++; return true; }
 }
 
 export class Room {
-  people: Guest[] = []; readonly squad: Squad; score: [number, number] = [0, 0]; clock = 0; /** seconds of the break left, 0 while playing */ rest = 0;
-  private bullets: Bullets; private smoke: Smoke; private walls: Walls; /** the map and this room's walls on it */ private world: Collision; private now = 0; private ticks = 0; /** seconds since anyone fired */ private quiet = 0; private nextId = 1000;
-  constructor(readonly key: string, readonly ground: Ground, difficulty: Difficulty = "normal", readonly kind: Kind = "live") {
-    const { def, nav, soldier } = ground, collision = this.world = ground.collision.apart(), still = { impact() {}, trail() {} } as unknown as Fx;
+  people: Guest[] = []; squad!: Squad; score: [number, number] = [0, 0]; clock = 0; /** seconds of the break left, 0 while playing */ rest = 0;
+  /** what the owner of a private room has set, or what an open one always is */ rules: Rules; /** who holds a private room's rules: whoever has been in it longest */ owner: Guest | null = null; /** a private room's people are in the lobby, not a match */ lobby: boolean;
+  private bullets!: Bullets; private smoke!: Smoke; private walls!: Walls; /** the map and this room's walls on it */ private world!: Collision; private now = 0; private ticks = 0; /** seconds since anyone fired */ private quiet = 0; private nextId = 1000;
+  /** `grounds` makes it private: a lobby where the owner picks the map and the rules, and starts the match. */
+  constructor(readonly key: string, public ground: Ground, difficulty: Difficulty = "normal", readonly kind: Kind = "live", private grounds?: (map: string) => Ground | undefined) {
+    const k = RULES[kind], side = { seats: k.seats, bots: true };
+    this.rules = grounds ? fresh(ground.def.id, difficulty) : { ...structuredClone(LIVE), map: ground.def.id, skill: difficulty, sides: [{ ...side }, { ...side }], goal: k.goal, limit: k.limit, respawn: 1.7 };
+    this.lobby = !!grounds; if (!this.lobby) this.arena();
+  }
+  /** Builds the map's world and everybody in it who isn't a person, from the rules as they stand. */
+  private arena() {
+    const { def, nav, soldier } = this.ground, collision = this.world = this.ground.collision.apart(), still = { impact() {}, trail() {} } as unknown as Fx;
     this.walls = new Walls(collision); this.smoke = new Smoke(collision, Array.from({ length: 6 }, () => new THREE.Vector4()));
     this.bullets = new Bullets(collision, still, () => this.squad.bots, () => new THREE.Vector3(0, -999, 0), {
       onHit: (b, v, zone, p, killed) => { if (killed) this.kill(b.from as Bot, v as Bot, b.gun.name, zone === "head", p, new THREE.Vector3().subVectors(p, b.from.pos).normalize()); },
       onImpact() {}, onNearMiss() {}, smokeOnLine: () => false, onBlock: (b, damage) => { const c = this.walls.hurt(b, damage); if (c) this.tell({ t: "chip", ...c }); },
     });
-    this.squad = new Squad(def, collision, nav, DIFFICULTY[difficulty], () => this.people, this.bullets, {
+    this.squad = new Squad(def, collision, nav, DIFFICULTY[this.rules.skill], () => this.people, this.bullets, {
       shot: (b, round) => { this.quiet = 0; this.tell({ t: "shot", id: b.id, o: flat(round.origin), d: unit(round.dir), speed: r2(round.speed), drop: b.gun.drop, w: b.gun.id, ...(b.gun.suppressed ? { quiet: true } : {}) }); },
       arm: (b) => this.tell({ t: "hold", id: b.id, held: b.held }),
       nade: (b, n, kind, p, v) => this.tell({ t: "nade", id: b.id, n, kind, p: flat(p), v: flat(v) }),
@@ -60,23 +70,50 @@ export class Room {
       // a dive goes out as the jump it starts with. Screens work out landings for themselves
       cue: (b, kind, at) => { if (kind !== "land" && kind !== "mantle") this.tell({ t: "cue", id: b.id, kind: kind === "dive" ? "jump" : kind, p: flat(at) }); },
       glint() {}, step() {}, smoked: (a, b) => this.smoke.blocks(a, b),
-    }, () => new Bones(soldier), [this.rules.seats, this.rules.seats], true);
+    }, () => new Bones(soldier), [botsFor(this.rules, 0, this.count(0)), botsFor(this.rules, 1, this.count(1))], true);
+    this.squad.rule(this.rules);
   }
-  private get rules() { return RULES[this.kind]; }
-  get full() { return this.people.length >= this.rules.seats * 2; }
+  /** Seats nobody has yet on this team. */
+  private free(team: Team) { return this.rules.sides[team].seats - this.count(team); }
+  get full() { return this.free(0) <= 0 && this.free(1) <= 0; }
   private tell(m: Down, but?: Guest) { for (const p of this.people) if (p !== but) p.send(m); }
-  private seats(): Seat[] { return [...this.people, ...this.squad.bots].map((a) => ({ id: a.id, name: a.name, team: a.team, real: a.human, kills: a.kills, assists: a.assists, deaths: a.deaths, held: a.held, ...(a instanceof Guest && a.level ? { level: a.level } : {}), ...(a instanceof Guest && a.tool ? { tool: a.tool } : {}) })); }
+  private seats(): Seat[] { return [...this.people, ...(this.lobby ? [] : this.squad.bots)].map((a) => ({ id: a.id, name: a.name, team: a.team, real: a.human, kills: a.kills, assists: a.assists, deaths: a.deaths, held: a.held, ...(a instanceof Guest && a.level ? { level: a.level } : {}), ...(a instanceof Guest && a.tool ? { tool: a.tool } : {}) })); }
   private count(team: Team) { return this.people.filter((p) => p.team === team).length; }
+  /** Gives a team as many bots as its empty seats and its rules call for. */
+  private fill(team: Team) {
+    if (this.lobby) return; const want = botsFor(this.rules, team, this.count(team)); let have = this.squad.bots.filter((b) => b.team === team).length;
+    while (have > want && this.squad.drop(team)) have--; while (have < want) { this.squad.add(team); have++; }
+  }
+  private welcome(g: Guest): Down { return { t: "welcome", id: g.id, team: g.team, seats: this.seats(), smoke: this.lobby ? [] : this.smoke.clouds.map((c) => [...flat(c.at), r2(c.t)]), walls: this.lobby ? [] : this.walls.list.map((w) => [w.key, ...flat(w.plan.at), w.plan.yaw, r2(w.t), this.walls.gone(w)]), rest: r2(this.rest), ...(this.grounds ? { priv: { rules: this.rules, owner: this.owner!.id, lobby: this.lobby } } : {}) }; }
 
   join(name: string, send: (m: Down) => void, want?: Team, level = 0): Guest {
-    const a = this.count(0), b = this.count(1), even: Team = a <= b ? 0 : 1, team = want !== undefined && this.count(want) < this.rules.seats ? want : even;
+    const a = this.count(0), b = this.count(1), open = [this.free(0) > 0, this.free(1) > 0], even: Team = open[0] && (!open[1] || a <= b) ? 0 : 1, team = want !== undefined && open[want] ? want : even;
     const taken = new Set(this.seats().map((s) => s.name)); let n = name || "Guest"; for (let i = 2; taken.has(n); i++) n = `${name || "Guest"} ${i}`;
-    const g = new Guest(this.nextId++, n, team, send); g.level = cleanLevel(level); g.heard = g.played = this.now; this.people.push(g); this.squad.drop(team);
-    send({ t: "welcome", id: g.id, team, seats: this.seats(), smoke: this.smoke.clouds.map((c) => [...flat(c.at), r2(c.t)]), walls: this.walls.list.map((w) => [w.key, ...flat(w.plan.at), w.plan.yaw, r2(w.t), this.walls.gone(w)]), rest: r2(this.rest) }); this.tell({ t: "seats", seats: this.seats() }, g);
+    const g = new Guest(this.nextId++, n, team, send); g.strike = (h) => strike(this.rules, h.zone, h.weapon, h.damage); g.level = cleanLevel(level); g.heard = g.played = this.now; this.people.push(g); this.owner ??= g; this.fill(team);
+    send(this.welcome(g)); this.tell({ t: "seats", seats: this.seats() }, g);
     if (this.kind === "duel" && this.full && !this.rest) this.fresh();
     return g;
   }
-  leave(g: Guest) { const i = this.people.indexOf(g); if (i < 0) return; this.people.splice(i, 1); for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } this.squad.add(g.team); this.tell({ t: "seats", seats: this.seats() }); if (this.kind === "duel" && this.people.length && !this.rest) this.fresh(); }
+  leave(g: Guest) {
+    const i = this.people.indexOf(g); if (i < 0) return; this.people.splice(i, 1); if (!this.lobby) for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } this.fill(g.team); this.tell({ t: "seats", seats: this.seats() });
+    if (g === this.owner) { this.owner = this.people[0] ?? null; if (this.owner && this.grounds) this.tell({ t: "rules", rules: this.rules, owner: this.owner.id }); }
+    if (this.kind === "duel" && this.people.length && !this.rest) this.fresh();
+  }
+  /** What the owner asks of a lobby: other rules, somebody on the other team, or the match to begin. Nobody else's word counts, and not while a match is on. */
+  private manage(g: Guest, m: Extract<Up, { t: "rules" | "move" | "start" }>) {
+    if (!this.grounds || g !== this.owner || !this.lobby) return;
+    if (m.t === "rules") { const next = mend(this.rules, m.p, { known: (id) => !!this.grounds!(id), held: [this.count(0), this.count(1)] }); if (JSON.stringify(next) !== JSON.stringify(this.rules)) { this.rules = next; this.tell({ t: "rules", rules: next, owner: g.id }); } }
+    else if (m.t === "move") { const who = this.people.find((p) => p.id === m.id), team = m.team === 1 ? 1 : 0; if (who && who.team !== team && this.free(team) > 0) { who.team = team; this.tell({ t: "seats", seats: this.seats() }); } }
+    else this.start();
+  }
+  /** Lays out the map the room has picked, puts bots in the empty seats, and welcomes everyone to it. */
+  private start() {
+    if (!this.lobby || !this.people.length) return; this.ground = this.grounds!(this.rules.map) ?? this.ground; this.lobby = false; this.score = [0, 0]; this.clock = this.quiet = this.rest = 0; this.arena();
+    for (const g of this.people) { g.kills = g.assists = g.deaths = g.heads = 0; g.alive = false; g.hp = 100; g.heard = g.played = this.now; g.thrown = []; g.decoy = null; }
+    for (const g of this.people) g.send(this.welcome(g));
+  }
+  /** The match is over and the break has run out: everyone goes back to deciding what the next one is. */
+  private toLobby() { this.lobby = true; this.rest = 0; this.bullets.clear(); for (const g of this.people) g.alive = false; this.tell({ t: "lobby" }); this.tell({ t: "seats", seats: this.seats() }); }
   /** Everything back to nothing. */
   private settle() { if (this.rest || !settled(this.rules, ...this.score, this.clock)) return; this.rest = BREAK; this.bullets.clear(); this.tell({ t: "over", score: this.score }); for (const g of this.people) g.alive = false; }
   private begin() { this.rest = this.clock = this.quiet = 0; this.score = [0, 0]; for (const a of [...this.people, ...this.squad.bots]) a.kills = a.assists = a.deaths = 0; this.tell({ t: "round" }); this.tell({ t: "seats", seats: this.seats() }); }
@@ -96,9 +133,11 @@ export class Room {
   private away(g: Guest) { g.alive = false; g.vel.set(0, 0, 0); for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } }
 
   hear(g: Guest, m: Up) {
+    if (m.t === "rules" || m.t === "move" || m.t === "start") { this.manage(g, m); return; }
+    if (this.lobby && m.t !== "lv" && m.t !== "hold" && m.t !== "wear") return;
     g.heard = this.now;
     if (m.t === "me") { if (!g.alive) { if (!this.rest && this.now - Math.max(g.diedAt, g.told) > 1) this.recall(g); return; } g.pos.set(...m.p); g.vel.set(...m.v).clampLength(0, 60); g.yaw = m.yaw; g.pitch = m.pitch; g.tall = THREE.MathUtils.clamp(m.tall, 0.8, 1.8); g.aim = THREE.MathUtils.clamp(m.aim, 0, 1); g.air = m.air; g.notice = THREE.MathUtils.clamp(m.notice, -0.5, 1); }
-    else if (m.t === "spawn") { if (this.rest || (!g.alive && this.now - g.diedAt < 0.4)) return; g.pos.set(...m.p); g.vel.set(0, 0, 0); g.hp = 100; g.alive = true; g.life++; g.decoy = null; }
+    else if (m.t === "spawn") { if (this.rest || (!g.alive && this.now - g.diedAt < Math.max(0.4, this.rules.respawn - 1.4))) return; g.pos.set(...m.p); g.vel.set(0, 0, 0); g.hp = 100; g.alive = true; g.life++; g.decoy = null; }
     else if (m.t === "away") this.away(g);
     else if (m.t === "shot") { this.quiet = 0; if (weaponOf(m.w)?.throws) { g.thrown.push({ w: m.w, at: this.now, o: vec(m.o) }); if (g.thrown.length > 60) g.thrown.shift(); } this.tell({ t: "shot", id: g.id, o: m.o, d: m.d, speed: m.speed, w: m.w, drop: m.drop, quiet: m.quiet }, g); this.squad.heard(g, vec(m.o), vec(m.d).normalize(), earshot(weaponOf(m.w), m.quiet), weaponOf(m.w)?.cycle ?? 0); }
     else if (m.t === "act") { if (!g.alive) return; if (m.a === "reload") this.squad.reloading(g); this.tell({ t: "act", id: g.id, a: m.a }, g); }
@@ -145,8 +184,8 @@ export class Room {
   }
 
   tick(dt: number) {
-    if (!this.people.length) return; this.now += dt;
-    if (this.rest) { this.rest -= dt; if (this.rest <= 0) this.begin(); }
+    if (!this.people.length || this.lobby) return; this.now += dt;
+    if (this.rest) { this.rest -= dt; if (this.rest <= 0) { if (this.grounds) this.toLobby(); else this.begin(); } }
     else {
       this.clock += dt; if (this.kind === "duel" && (this.quiet += dt) > QUIET) { this.quiet -= AGAIN; this.tell({ t: "ping" }); } this.smoke.update(dt); this.walls.update(dt); this.squad.update(dt); this.bullets.update(dt); this.settle();
       for (const g of this.people) { if (g.alive && this.now - g.heard > SILENT) this.recall(g); if (g.alive && g.hp < 100 && this.now - g.hitAt > HEAL.after) g.hp = healed(g.hp, dt); }

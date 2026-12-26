@@ -1,9 +1,13 @@
 import { characterOf } from "./characters";
-import { KNIVES, SIDEARMS, fitted, partsFor, plain, rifleOf, saveSettings, tuned, type Fitted, type Knife, type Loadout, type Rifle, type Settings, type Tool } from "./config";
+import { KNIVES, PISTOL, RIFLES, SIDEARMS, fitted, partsFor, plain, rifleOf, saveSettings, tuned, type Fitted, type Knife, type Loadout, type NadeSlot, type Rifle, type Settings, type Tool } from "./config";
+import { allows, firstOf, ruled, type Rules } from "../net/rules";
 
 export interface Carried { /** with its parts and tuning on */ gun: Rifle; parts: Fitted; paint: number }
 /** What you carry for one life. It's a copy, so nothing you change in a menu reaches it until you next spawn. */
-export interface Outfit { /** by slot */ guns: [Carried, Carried]; knife: Knife; nade: Loadout["nade"]; tool: Tool }
+export interface Outfit {
+  /** by slot */ guns: [Carried, Carried]; knife: Knife; /** null when the room lets nobody carry one */ nade: NadeSlot | null; smoke: boolean; tool: Tool;
+  /** slots with nothing in them, a room having banned everything that could go there: the two guns, then the knife. A bare gun slot still holds a gun, which nothing ever takes out */ bare: [boolean, boolean, boolean];
+}
 /** Tuning is a sandbox toy. In every other mode a gun handles the same for everyone, apart from its parts. */
 export const tunable = (s: Pick<Settings, "mode">) => s.mode === "sandbox";
 /** A loadout's gun with its parts on, and its tuning where that counts. */
@@ -13,9 +17,14 @@ export const picked = (s: Settings): Loadout => s.loadouts[s.pick] ?? s.loadouts
 export function takeFirst(s: Settings, i: number) { if (!s.loadouts[i]) return; s.pick = i; saveSettings(s); }
 /** Puts a sidearm in slot 2. */
 export function takeSecond(s: Settings, id: string) { if (!SIDEARMS.some((r) => r.id === id)) return; s.second = id; saveSettings(s); }
-export function outfit(s: Settings): Outfit {
-  const l = picked(s), carried = (q: Loadout): Carried => { const r = rifleOf(q); return { gun: built(s, q), parts: Object.fromEntries(partsFor(r, q.parts).map((p) => [p.slot, p.id])), paint: s.paints[r.id] ?? r.paint }; };
-  return { guns: [carried(l), carried(plain(s.second))], knife: KNIVES.find((k) => k.id === l.knife) ?? KNIVES[0]!, nade: l.nade, tool: s.tool };
+export function outfit(s: Settings, room?: Rules | null): Outfit {
+  const l = picked(s), carried = (q: Loadout): Carried => { const r = rifleOf(q), gun = fitted(r, q.parts); return { gun: room ? ruled(gun, room, s.tunes[r.id]) : built(s, q), parts: Object.fromEntries(partsFor(r, q.parts).map((p) => [p.slot, p.id])), paint: s.paints[r.id] ?? r.paint }; };
+  if (!room) return { guns: [carried(l), carried(plain(s.second))], knife: KNIVES.find((k) => k.id === l.knife) ?? KNIVES[0]!, nade: l.nade, smoke: true, tool: s.tool, bare: [false, false, false] };
+  // what a room bans is swapped for the nearest thing it doesn't: the Intervention for a main gun, a pistol-ish for a second, and so on
+  const main = allows(room, l.rifle) ? l.rifle : firstOf(room, [RIFLES[0]!.id, ...RIFLES.map((r) => r.id)]), second = allows(room, s.second) ? s.second : firstOf(room, SIDEARMS.map((r) => r.id)), knife = firstOf(room, [l.knife, ...KNIVES.map((k) => k.id)]);
+  const mine: Loadout = { ...l, rifle: main ?? RIFLES[0]!.id, parts: main === l.rifle ? Object.fromEntries(Object.entries(l.parts).filter(([, id]) => allows(room, id))) : {}, knife: knife ?? KNIVES[0]!.id }, sec = plain(second ?? PISTOL.id);
+  const nade = (allows(room, l.nade) ? l.nade : firstOf(room, ["frag", "impact", "stun", "drink"])) as NadeSlot | undefined, tool = allows(room, s.tool) ? s.tool : "none";
+  return { guns: [carried(mine), carried(sec)], knife: KNIVES.find((k) => k.id === mine.knife)!, nade: nade ?? null, smoke: allows(room, "smoke"), tool, bare: [!main, !second, !knife] };
 }
 /** What `next` is called beside what you carry now, and whether it's any different. The second gun is only named when it changes. */
 export function compare(now: Outfit, next: Outfit) {

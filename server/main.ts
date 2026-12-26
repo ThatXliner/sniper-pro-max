@@ -20,15 +20,16 @@ const grounds = new Map<string, Ground>(MAPS.map((def) => { const collision = ne
 const rooms = new Map<string, Room>(), accounts = openAccounts(arg("db", join(root, "../data/accounts.db")));
 accounts.tidy(); setInterval(() => accounts.tidy(), 86_400_000);
 
-/** Open games spill into another when one fills up. A private one is either there for you or full. */
+/** Open games spill into another when one fills up. A private one is either there for you or full. A private live one is a lobby: its map is whatever its owner has picked, so the code is all that finds it. */
 function seat(kind: Kind, map: string, code: string, bots: string | null): Room | null {
-  const ground = grounds.get(map), at = `${kind}:${map}:${code}`; if (!ground) return null;
+  const ground = grounds.get(map), priv = kind === "live" && code !== "open", at = priv ? `${kind}:private:${code}` : `${kind}:${map}:${code}`; if (!ground && !(priv && rooms.has(at))) return null;
+  if (priv) { const room = rooms.get(at); if (room) return room.full ? null : room; if ([...rooms.values()].filter((r) => r.kind === kind).length >= ROOMS[kind]) return null; const made = new Room(at, ground!, isDifficulty(bots) ? bots : "normal", kind, (id) => grounds.get(id)); rooms.set(at, made); return made; }
   // somebody already there comes before an empty room
   if (code === "open") for (const r of rooms.values()) if (r.key.startsWith(`${at}:`) && !r.full) return r;
   for (let i = 1; i <= ROOMS[kind]; i++) {
     const key = code === "open" ? `${at}:${i}` : at, room = rooms.get(key);
     if (room && !room.full) return room;
-    if (!room) { if ([...rooms.values()].filter((r) => r.kind === kind).length >= ROOMS[kind]) return null; const made = new Room(key, ground, code !== "open" && isDifficulty(bots) ? bots : "normal", kind); rooms.set(key, made); return made; }
+    if (!room) { if ([...rooms.values()].filter((r) => r.kind === kind).length >= ROOMS[kind]) return null; const made = new Room(key, ground!, code !== "open" && isDifficulty(bots) ? bots : "normal", kind); rooms.set(key, made); return made; }
     if (code !== "open") return null;
   }
   return null;
@@ -68,7 +69,7 @@ const server = Bun.serve<Talk>({
     return req.method === "GET" || req.method === "HEAD" ? file(req, url.pathname) : new Response("No", { status: 405 });
   },
   websocket: {
-    maxPayloadLength: 2048, idleTimeout: 60, perMessageDeflate: true, backpressureLimit: 1 << 20, closeOnBackpressureLimit: true,
+    maxPayloadLength: 8192, idleTimeout: 60, perMessageDeflate: true, backpressureLimit: 1 << 20, closeOnBackpressureLimit: true,
     open(ws) { const d = ws.data, send = (m: Down) => void ws.send(JSON.stringify(m), true); d.room = seat(d.kind, d.map, d.code, d.bots); if (!d.room) { send({ t: "full" }); ws.close(); return; } d.guest = d.room.join(d.name, send, undefined, d.level); },
     message(ws, raw) {
       const d = ws.data, now = performance.now(); if (now - d.since > 1000) { d.since = now; d.said = 0; } if (++d.said > TALK) { ws.close(1008, "Too much"); return; }

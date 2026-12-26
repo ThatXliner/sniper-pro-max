@@ -34,7 +34,7 @@ const flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z -
 
 /** What the legs on one map know between them. */
 export class Ground {
-  readonly leaps: Leaps; legs: Legs = "classic"; now = 0; readonly banned = new Map<Link, number>();
+  readonly leaps: Leaps; legs: Legs = "classic"; /** how hard it pulls down, as a share of normal */ gravity = 1; now = 0; readonly banned = new Map<Link, number>();
   /** how often each thing happened, for `tools/legs.ts` */ readonly tally: Record<string, number> = {};
   constructor(readonly world: Collision, readonly nav: Nav, map: string, readonly floor: number) { this.leaps = leaps(nav, linksOf(map, nav)); }
   /** places somebody has been caught on twice running, and until when everyone goes round them */ readonly bad: { x: number; y: number; z: number; until: number }[] = [];
@@ -77,7 +77,7 @@ export class Feet {
 
   /** One frame. */
   step(dt: number, o: Order) {
-    const { b, body, pad, g } = this; this.o = o; this.dt = dt; this.t += dt; pad.clear(); this.heading = null; body.legs = g.legs;
+    const { b, body, pad, g } = this; this.o = o; this.dt = dt; this.t += dt; pad.clear(); this.heading = null; body.legs = g.legs; body.gravity = g.gravity;
     if (o.mood !== this.mood) { this.mood = o.mood; this.next = Math.min(this.next, this.t + 0.1); this.beat = this.t + 0.15 + Math.random() * 0.4; }
     for (let k = 0; k < 2; k++) { if (!this.act && !(this.act = this.pick())) { this.plain(); break; } if (!this.act.next().done) break; this.act = this.trick = null; pad.clear(); }
     if (pad.down.has("sprint")) this.raced = this.t;

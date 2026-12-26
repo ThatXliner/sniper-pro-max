@@ -7,6 +7,7 @@ import { Crossing, over, type Trip } from "../game/passage";
 import type { Rig } from "../game/rig";
 import { shatters, type Held, type Tool } from "../game/config";
 import type { Chip } from "../game/wall";
+import { strike, type Rules } from "./rules";
 import { BREAK, r2, r3, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "./protocol";
 
 /** Seconds the picture runs behind the server, so there is always a next one to glide toward. */
@@ -32,30 +33,42 @@ export interface Stage {
   nade(key: string, m: Extract<Down, { t: "nade" }>, by: Bot | undefined): void; burst(key: string, m: Extract<Down, { t: "burst" }>, foe: boolean, by: Bot | undefined): void; smoke(at: THREE.Vector3, age: number): void; wall(key: string, at: THREE.Vector3, yaw: number, age?: number, gone?: number): void; chip(c: Chip): void;
   /** something somebody threw has landed, your own too: that one only says who sparkles */ splat(by: Bot | null, m: Extract<Down, { t: "splat" }>): void;
   /** somebody on their way through the dark, as far as they've got, or null once it's over */ trip(b: Bot, t: Trip | null, now?: "gone" | "here"): void;
-  away(): void; over(): void; round0(): void; /** a look at everyone, because it's been quiet */ ping(): void; lost(why: string): void;
+  away(): void; over(): void; round0(): void; /** a private room's match is over for good and everybody is back in the lobby */ lobby(): void; /** a look at everyone, because it's been quiet */ ping(): void; lost(why: string): void;
 }
 
 /** A seat in a live game. Stands in for the bots a solo match would run itself. */
 export class Live implements Cast {
   bots: Puppet[] = []; score: [number, number] = [0, 0]; clock = 0;
   private stage: Stage | null = null; private early: Down[] = []; private snaps: { at: number; b: Map<number, Body> }[] = []; private ahead = -Infinity; private t = 0; private sent = 0; private who: Person | null = null; private closed = false; /** when the next round starts, on this machine's clock */ private next = 0;
-  private constructor(private ws: WebSocket, readonly id: number, /** which end of the map you're on */ readonly side: Team, private roster: Seat[], private clouds: [...V, number][], private walls: Extract<Down, { t: "welcome" }>["walls"], /** the game it belongs to */ readonly game: string) {}
+  /** a private room's rules and who holds them, and whether it's in the lobby; none of it for an open game */ rules: Rules | null = null; owner = 0; lobby = false; /** the lobby has something new to show */ onRoom: (() => void) | null = null;
+  private constructor(private ws: WebSocket, readonly id: number, /** which end of the map you're on */ public side: Team, public roster: Seat[], private clouds: [...V, number][], private walls: Extract<Down, { t: "welcome" }>["walls"], /** the game it belongs to */ readonly game: string) {}
 
   /** Takes a seat, or says in plain words why it couldn't. */
   static join(q: { kind: Kind; map: string; room: string; name: string; bots: string; lv: string }, game: string): Promise<Live> {
     return new Promise((ok, no) => {
       const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?${new URLSearchParams(q)}`); let live: Live | null = null;
       const late = setTimeout(() => ws.close(), 6000);
-      ws.onmessage = (e) => { const m = JSON.parse(e.data as string) as Down; if (live) { live.hear(m); return; } if (m.t === "full") { no(new Error("That game is full.")); return; } if (m.t !== "welcome") return; clearTimeout(late); live = new Live(ws, m.id, m.team, m.seats, m.smoke, m.walls, game); if (m.rest) live.next = performance.now() + m.rest * 1000; ok(live); };
+      ws.onmessage = (e) => { const m = JSON.parse(e.data as string) as Down; if (live) { live.hear(m); return; } if (m.t === "full") { no(new Error("That game is full.")); return; } if (m.t !== "welcome") return; clearTimeout(late); live = new Live(ws, m.id, m.team, m.seats, m.smoke, m.walls, game); live.begin(m); ok(live); };
       ws.onclose = () => { clearTimeout(late); if (live) { if (!live.closed) { live.closed = true; live.stage?.lost("Lost the connection to that game."); } } else no(new Error("Couldn't reach the live server.")); };
     });
   }
+  /** A welcome: the first one when you arrive, and for a private room another each time its match starts. */
+  private begin(m: Extract<Down, { t: "welcome" }>) {
+    this.side = m.team; this.roster = m.seats; this.clouds = m.smoke; this.walls = m.walls; this.next = m.rest ? performance.now() + m.rest * 1000 : 0; this.snaps = []; this.early = []; this.ahead = -Infinity; this.score = [0, 0]; this.clock = 0;
+    if (m.priv) { this.rules = m.priv.rules; this.owner = m.priv.owner; this.lobby = m.priv.lobby; }
+  }
+  /** Whether this screen is the owner's, who can change a private room's rules. */
+  get owns() { return this.owner === this.id; }
+  /** Asks to change the rules, or to start. The server only listens to the owner, in the lobby. */
+  ask(m: Extract<Up, { t: "rules" | "move" | "start" }>) { this.send(m); }
   get enemies() { return this.bots.filter((b) => b.team === 1); }
   /** Seconds until the next round, 0 while one is on. */
   get rest() { return this.closed ? 0 : Math.max(0, (this.next - performance.now()) / 1000); }
   /** Sides as you see them: yours is always 0. */
   mine(team: Team): Team { return team === this.side ? 0 : 1; }
   private send(m: Up) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
+  /** The match is over and the field is empty, but you're still in the room. */
+  leaveStage() { if (this.stage) for (const b of this.bots) this.drop(b); this.bots = []; this.stage = null; this.who = null; this.snaps = []; }
   close() { this.closed = true; this.ws.close(); if (this.stage) for (const b of this.bots) this.drop(b); this.bots = []; }
   /** Puts everyone on the field. */
   enter(stage: Stage, me: Person) { this.who = me; this.stage = stage; this.bots = []; this.seat(this.roster); for (const [x, y, z, age] of this.clouds) stage.smoke(new THREE.Vector3(x, y, z), age); this.clouds = []; for (const [key, x, y, z, yaw, age, gone] of this.walls.splice(0)) stage.wall(key, new THREE.Vector3(x, y, z), yaw, age, gone); for (const m of this.early.splice(0)) this.hear(m); }
@@ -63,7 +76,7 @@ export class Live implements Cast {
   private seat(list: Seat[]) {
     this.roster = list; const s = this.stage; if (!s) return; const here = new Map(list.map((x) => [x.id, x]));
     this.bots = this.bots.filter((b) => { if (here.has(b.id)) return true; this.drop(b); return false; });
-    for (const x of list) { if (x.id === this.id) { if (this.who) { this.who.kills = x.kills; this.who.assists = x.assists; this.who.deaths = x.deaths; } continue; } let b = this.bots.find((o) => o.id === x.id); if (b) { b.kills = x.kills; b.assists = x.assists; b.deaths = x.deaths; } else this.bots.push((b = new Puppet(x, this.mine(x.team), s.rig(this.mine(x.team)), (p, h) => this.claim(p, h)))); this.arm(b, x.held); this.clothe(b, x.tool); }
+    for (const x of list) { if (x.id === this.id) { if (this.who) { this.who.kills = x.kills; this.who.assists = x.assists; this.who.deaths = x.deaths; } continue; } let b = this.bots.find((o) => o.id === x.id); if (b) { b.kills = x.kills; b.assists = x.assists; b.deaths = x.deaths; } else { b = new Puppet(x, this.mine(x.team), s.rig(this.mine(x.team)), (p, h) => this.claim(p, h)); const r = this.rules; if (r) b.strike = (h) => strike(r, h.zone, h.weapon, h.damage); this.bots.push(b); } this.arm(b, x.held); this.clothe(b, x.tool); }
   }
   private arm(b: Puppet, h: Held) { if (JSON.stringify(b.held) === JSON.stringify(h) && b.armed) return; b.armed = true; b.wear(h); this.stage!.hooks.arm(b); }
   private clothe(b: Puppet, tool?: Tool) { if (b.tool === tool) return; b.tool = tool; this.stage!.dress(b, tool); }
@@ -74,10 +87,14 @@ export class Live implements Cast {
 
   private hear(m: Down) {
     if (m.t === "over") this.next = performance.now() + BREAK * 1000; else if (m.t === "round") this.next = 0;
+    if (m.t === "welcome") { this.begin(m); this.onRoom?.(); return; }
+    if (m.t === "rules") { this.rules = m.rules; this.owner = m.owner; this.onRoom?.(); return; }
+    if (m.t === "lobby") { this.lobby = true; this.next = 0; const s = this.stage; if (s) s.lobby(); this.onRoom?.(); return; }
+    if (m.t === "seats" && !this.stage) { this.roster = m.seats; this.onRoom?.(); return; }
     const s = this.stage; if (!s) { this.early.push(m); if (this.early.length > 400) this.early.shift(); return; }
     const by = (id: number) => this.bots.find((b) => b.id === id);
     if (m.t === "snap") { this.score = m.score; this.clock = m.clock; this.snaps.push({ at: m.at, b: new Map(m.b.map((x) => [x[0], x])) }); if (this.snaps.length > 24) this.snaps.shift(); const gap = m.at - this.t; this.ahead = !Number.isFinite(this.ahead) || Math.abs(gap - this.ahead) > 0.5 ? gap : Math.max(gap, this.ahead - 0.002); }
-    else if (m.t === "seats") this.seat(m.seats);
+    else if (m.t === "seats") { this.seat(m.seats); this.onRoom?.(); }
     else if (m.t === "shot") { const b = by(m.id); if (b?.alive) { b.recoil = 1; s.round(b, m); } }
     else if (m.t === "act") { const b = by(m.id); if (b?.alive) b.manner.did(m.a, b.gun); }
     else if (m.t === "level") { const x = this.roster.find((q) => q.id === m.id); if (x) x.level = m.n; }

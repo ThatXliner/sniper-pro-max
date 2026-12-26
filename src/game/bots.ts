@@ -5,6 +5,7 @@ import { noTags, segSeg, type Actor, type Hit, type Person } from "./actor";
 import { Credit } from "./credit";
 import type { Bullets } from "./bullets";
 import { choose, drillOf, scoped, type Drill } from "./arsenal";
+import { allows, ruled, strike, type Rules } from "../net/rules";
 import { NADES, blastAt, fitted, rapid, weaponOf, RIFLES, type BotSkill, type Held, type Legs, type NadeId, type Rifle } from "./config";
 import { Feet, Ground, TURN, type Exit, type MoveName, type Order } from "./footwork";
 import { Haunts, type Haunt } from "./haunts";
@@ -58,6 +59,7 @@ export class Bot implements Actor {
   /** height off the ground in a jump, and how fast that's growing */ lift = 0; rise = 0; /** holding a frag with the pin out */ cook: { to: THREE.Vector3; who?: number; from: number; until: number } | null = null; /** when it last tried a bait */ baited = -99; /** where somebody stood it. It holds that spot and comes back to it */ home: { at: THREE.Vector3; yaw: number } | null = null;
   /** legs like yours, at the level that has them */ feet: Feet | null = null;
   /** where a wall has held it up, for how long, and until when it walks through one */ snag = { at: new THREE.Vector3(), held: 0, free: -9 };
+  /** what this room does to a gun, and to a hit on whoever's holding it */ ruled: (g: Rifle) => Rifle = (g) => g; strike: (h: Hit) => number = (h) => h.damage;
   constructor(readonly id: number, readonly name: string, readonly team: 0 | 1, readonly rig: Rig) { rig.setVisible(false); }
   /** What its body is doing, by the names in tape.ts. */
   get move(): MoveName { return this.feet ? this.feet.name : this.lift ? "air" : this.manner.slide > 0.5 ? "slide" : "ground"; }
@@ -66,7 +68,7 @@ export class Bot implements Actor {
   /** Off the ground. */
   get aloft() { return this.lift > 0 || !!this.feet?.airborne; }
   /** Puts something else in its hands. */
-  wear(h: Held) { this.held = h; this.manner.broken = false; this.gun = fitted(weaponOf(h.id)!, h.parts); this.drill = drillOf(h.id); this.mag = this.gun.mag; this.reload = 0; }
+  wear(h: Held) { this.held = h; this.manner.broken = false; this.gun = this.ruled(fitted(weaponOf(h.id)!, h.parts)); this.drill = drillOf(h.id); this.mag = this.gun.mag; this.reload = 0; }
   head(o: THREE.Vector3) { return o.copy(this.rig.j.head).lerp(this.rig.j.neck, 0.45); }
   chest(o: THREE.Vector3) { return o.copy(this.rig.j.chest); }
   trace(a: THREE.Vector3, b: THREE.Vector3, slack: number) {
@@ -79,7 +81,7 @@ export class Bot implements Actor {
   }
   hurt(h: Hit) {
     if (!this.alive) return false;
-    const dealt = h.from.human ? h.damage : h.damage * 0.34; this.hp -= dealt; this.credit.hurt(this, h.from, dealt, h.weapon); this.flinch = 1; this.wound = { by: h.from, from: h.from.pos.clone(), weapon: h.weapon };
+    const dealt = this.strike(h) * (h.from.human ? 1 : 0.34); this.hp -= dealt; this.credit.hurt(this, h.from, dealt, h.weapon); this.flinch = 1; this.wound = { by: h.from, from: h.from.pos.clone(), weapon: h.weapon };
     if (this.hp > 0) return false;
     this.alive = false; this.deaths++;
     this.rig.startRagdoll(this.vel, h.point, h.dir.clone().multiplyScalar(h.from.human ? (h.zone === "head" ? 9 : 7) : 3).add(new THREE.Vector3(0, h.zone === "head" ? 1.6 : 0.8, 0)));
@@ -139,15 +141,18 @@ export class Squad implements Cast {
   /** how much farther apart fights are here than on a map the size of a street, for scoped rifles and for the rest */ private reach: number; private near: number;
   /** what each side knows about where people keep killing it from */ readonly haunts: [Haunts, Haunts]; private rallied = [-99, -99]; private lobbed = [-99, -99]; private cans: { b: Bot; n: number; kind: NadeId; pos: THREE.Vector3; vel: THREE.Vector3; t: number; down: boolean; to: THREE.Vector3; /** who it was meant for */ who?: number }[] = []; private thrown = 0;
   /** the last each side saw or heard of every enemy */ private sights = [new Map<number, Sight>(), new Map<number, Sight>()] as const; /** one of each side firing at a corner while another goes round it */ private duo: [Duo | null, Duo | null] = [null, null];
-  /** what legs like yours know about this map. Only there at the level that has them */ private ground: Ground | null = null; /** which legs you're playing with, so theirs are never better */ legs: Legs = "classic";
+  /** what legs like yours know about this map. Only there at the level that has them */ private ground: Ground | null = null; /** which legs you're playing with, so theirs are never better */ legs: Legs = "classic"; /** how hard everything is pulled down, as a share of normal, and what a room does to guns and hits */ gravity = 1; private room: Rules | null = null;
   constructor(private def: MapDef, private world: Collision, private nav: Nav, private skill: BotSkill, /** never empty while this runs */ private people: () => Person[], private bullets: Bullets, private hooks: SquadHooks, private makeRig: (team: 0 | 1) => Rig, sizes: [number, number], /** true when people play on both sides, so neither side's bots go easy */ private even = false) {
     this.reach = def.wide?.reach ?? 1; this.near = Math.sqrt(this.reach); this.haunts = [new Haunts(skill.camp), new Haunts(skill.camp)];
     for (let i = 0; i < sizes[1]; i++) this.add(1); for (let i = 0; i < sizes[0]; i++) this.add(0);
   }
   add(team: 0 | 1) {
     const i = this.made++, used = new Set(this.bots.map((b) => b.name)), name = NAMES[team]!.find((n) => !used.has(n)) ?? `bot_${i}`, b = new Bot(100 + i, name, team, this.makeRig(team));
-    b.brain = { do: "dead", at: this.now - 9 + (i % 5) * 0.5 }; this.bots.push(b); return b;
+    b.brain = { do: "dead", at: this.now - 9 + (i % 5) * 0.5 }; this.dress(b); this.bots.push(b); return b;
   }
+  private dress(b: Bot) { const r = this.room; if (r) { b.ruled = (g) => ruled(g, r); b.strike = (h) => strike(r, h.zone, h.weapon, h.damage); } }
+  /** Plays by a private room's rules from now on. */
+  rule(r: Rules) { this.room = r; this.gravity = r.gravity / 100; this.legs = r.feet === "own" ? "classic" : r.feet; for (const b of this.bots) this.dress(b); }
   /** Stands one here, facing this way. */
   put(team: 0 | 1, at: THREE.Vector3, yaw: number) { const b = this.add(team); b.home = { at: at.clone(), yaw }; this.spawn(b); animate(b, 0, () => {}); return b; }
   /** Makes them all this good from now on. What they'd worked out about anyone is forgotten. */
@@ -191,7 +196,7 @@ export class Squad implements Cast {
     const n = this.nav.nearest(b.home?.at ?? best); if (n < 0) return;
     b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.life++; b.heat = 0; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.charge = 0; b.flinch = 0; b.blind = -9; b.flee = null;
     b.wound = b.felt = b.mind = b.burnt = b.lost = null; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.lift = b.rise = 0; b.cook = null; b.manner = new Manner();
-    const was = b.held; b.wear(choose({ snipers: this.bots.filter((o) => o !== b && o.alive && o.team === b.team && scoped(o.held)).length, most: this.def.wide?.snipers, last: b.life > 1 ? was : null, push: !!this.hot(b) && Math.random() < 0.5 })); if (b.held !== was || b.life === 1) this.hooks.arm(b);
+    const was = b.held; b.wear(choose({ allow: this.room ? (id) => allows(this.room!, id) : undefined, snipers: this.bots.filter((o) => o !== b && o.alive && o.team === b.team && scoped(o.held)).length, most: this.def.wide?.snipers, last: b.life > 1 ? was : null, push: !!this.hot(b) && Math.random() < 0.5 })); if (b.held !== was || b.life === 1) this.hooks.arm(b);
     b.yaw = b.home?.yaw ?? (b.team === 1 ? Math.PI : 0); b.pitch = 0; b.brain = { do: "think" }; this.shoe(b); b.rig.setVisible(true);
   }
 
@@ -240,7 +245,7 @@ export class Squad implements Cast {
   }
 
   update(dt: number) {
-    this.now += dt; this.pathBudget = 2; this.barred(); if (this.ground) { this.ground.now = this.now; this.ground.legs = this.legs; }
+    this.now += dt; this.pathBudget = 2; this.barred(); if (this.ground) { this.ground.now = this.now; this.ground.legs = this.legs; this.ground.gravity = this.gravity; }
     for (const p of this.people()) { this.quiet.set(p.id, (this.quiet.get(p.id) ?? 0) + dt); if (p.decoy && p.decoy.until < this.now) p.decoy = null; if (!p.alive) for (const h of this.haunts) h.forget(p.id); }
     for (const h of this.haunts) h.update(dt); if (this.skill.craft) this.keep(); this.nades(dt);
     for (const b of this.bots) {
@@ -527,7 +532,7 @@ export class Squad implements Cast {
       const px = next.x - x, pz = next.z - z, push = Math.hypot(px, pz), held = push > 1e-4 && !(c.ground && !c.wall && !c.ceil);
       if (held) { const into = (b.vel.x * px + b.vel.z * pz) / push; if (into < 0) { b.vel.x -= (px / push) * into; b.vel.z -= (pz / push) * into; } }
       if (!held || speed < 0.5 || b.brain.do !== "travel" || Math.hypot(next.x - sn.at.x, next.z - sn.at.z) > 0.15) { sn.at.copy(next); sn.held = 0; } else if ((sn.held += dt) > HELD) { sn.held = 0; sn.free = this.now + LET; } }
-    next.y = g; const y = this.nav.floor(next); if (b.lift) { b.rise -= PULL * dt; b.lift = Math.max(0, b.lift + b.rise * dt); }
+    next.y = g; const y = this.nav.floor(next); if (b.lift) { b.rise -= PULL * this.gravity * dt; b.lift = Math.max(0, b.lift + b.rise * dt); }
     if (y !== null) { b.pos.set(next.x, g + (y - g) * Math.min(1, 16 * dt) + b.lift, next.z); } else if (b.flee) { const s = b.pos.x * 7 + b.id; b.vel.set(Math.cos(s) * 3, 0, Math.sin(s) * 3); }
     // cut a corner over nothing: back onto the walkable cell beside it, or every new plan would step off the same edge
     else { const n = this.nav.nearest(b.pos); if (n >= 0) b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.lift = 0; b.brain = { do: "think" }; }

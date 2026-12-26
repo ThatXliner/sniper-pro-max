@@ -30,10 +30,10 @@ export const scoped = (h: Held) => { const r = RIFLES.find((q) => q.id === h.id)
 const FITS: Record<"scoped" | "rapid", string[]> = { scoped: ["bipod", "brake", "extended", "quickmag"], rapid: ["reddot", "acog", "suppressor", "brake", "foregrip", "laser", "extended", "quickmag"] };
 
 /** Picks what a bot carries into its next life. Most keep what they had, the way people do. */
-export function choose(o: { /** scoped rifles its side already has out */ snipers: number; last?: Held | null; /** and the most it may have */ most?: number; /** wants to get in close */ push?: boolean; rand?: () => number }): Held {
-  const rand = o.rand ?? Math.random, pick = <T>(xs: T[]) => xs[Math.min(xs.length - 1, Math.floor(rand() * xs.length))]!, most = o.most ?? SNIPERS, full = o.snipers >= most || !!o.push;
+export function choose(o: { /** scoped rifles its side already has out */ snipers: number; last?: Held | null; /** and the most it may have */ most?: number; /** wants to get in close */ push?: boolean; rand?: () => number; /** what this room lets anyone carry */ allow?: (id: string) => boolean }): Held {
+  const ok = (id: string) => o.allow?.(id) ?? true, rand = o.rand ?? Math.random, pick = <T>(xs: T[]) => xs[Math.min(xs.length - 1, Math.floor(rand() * xs.length))]!, most = o.most ?? SNIPERS, full = o.snipers >= most || !!o.push;
   if (o.last && !(full && scoped(o.last)) && rand() < 0.6) return o.last;
-  const far = !full && rand() < 0.14 * most, r = pick(RIFLES.filter(far ? picture : rapid)), kind = picture(r) ? "scoped" : "rapid", parts: Partial<Record<Slot, string>> = {};
-  if (rand() < 0.3) { const id = pick(FITS[kind].filter((q) => takes(r, PARTS.find((p) => p.id === q)!))), p = PARTS.find((q) => q.id === id)!; parts[p.slot] = id; }
+  const far = !full && rand() < 0.14 * most, pool = RIFLES.filter((q) => ok(q.id) && (far ? picture(q) : rapid(q))), r = pick(pool.length ? pool : RIFLES.filter((q) => ok(q.id) && (picture(q) || rapid(q)))), kind = picture(r) ? "scoped" : "rapid", parts: Partial<Record<Slot, string>> = {};
+  const fits = FITS[kind].filter((q) => ok(q) && takes(r, PARTS.find((p) => p.id === q)!)); if (fits.length && rand() < 0.3) { const id = pick(fits), p = PARTS.find((q) => q.id === id)!; parts[p.slot] = id; }
   return { id: r.id, parts, paint: rand() < 0.25 ? pick(PAINTS) : r.paint };
 }
