@@ -102,7 +102,6 @@ export class Game {
     this.input.raw = settings.rawMouse; this.input.onLock = (l) => { if (!l && this.phase === "playing") { this.setPhase("paused"); this.live?.leaveField(); if (this.live) this.self.alive = false; } };
   }
   /** Whether anybody you can shoot here counts toward your level. Real people always do. */
-  get levelling() { return !this.score.practice && (!!this.live || XP_RATE[levelOf(this.settings)] > 0); }
   /** What a kill or assist on this one is worth toward your level, times its points. Real players always count once. */
   private xpRate(real: boolean) { return real ? 1 : XP_RATE[levelOf(this.settings)]; }
   /** The awards, then the chain's bonus and the level's, so the XP shown adds up to what the bar gains. */

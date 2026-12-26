@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { screen } from "../engine/pipeline";
 import type { Loadout, Rifle } from "../game/config";
-import { progress } from "../game/level";
 import type { Award } from "../game/score";
 import { rack } from "./lobby";
 import { holds } from "./holds";
@@ -24,9 +23,9 @@ const stone = (power: number) => `${Math.ceil(power * 10 - 0.01)} cm`;
 export class Hud {
   readonly root = el("hud");
   private feed = el("feed"); private pops = el("pops"); private multi = el("multi"); private runEl = el("run"); private cross = el("cross", "<i></i><i></i><i></i><i></i><b></b>"); private hit = el("hit", "<i></i><i></i><i></i><i></i>"); private aims = el("aims");
-  private tape = el("tape"); private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private buzz = el("buzz"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private speedo = el("speedo"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE); private lvl = el("lvl off", "<b></b><u><i></i></u><b></b>"); private atLevel = 0;
+  private tape = el("tape"); private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<i></i>"); private score = el("score"); private kit = el("kit"); private buzz = el("buzz"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private speedo = el("speedo"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE);
   private pool: HTMLElement[] = []; private pins: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
-  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.aims, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.buzz, this.hp, this.lvl, this.speedo, this.hint, this.dead, this.picker, this.board); this.picker.inert = true; }
+  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.aims, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.buzz, this.hp, this.speedo, this.hint, this.dead, this.picker, this.board); this.picker.inert = true; }
   private set(k: string, e: Element, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
   private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
   reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
@@ -42,14 +41,6 @@ export class Hud {
     for (let i = n; i < this.pins.length; i++) this.pins[i]!.style.opacity = "0";
   }
   hitmark(head: boolean, kill: boolean) { this.hit.className = `hit ${head ? "head" : ""} ${kill ? "kill" : ""}`; this.replay(this.hit, "go"); }
-  /** The level bar along the bottom, filled from your total XP. Null puts it away. */
-  level(xp: number | null) {
-    this.lvl.classList.toggle("off", xp === null); if (xp === null) return;
-    const at = progress(xp), [from, bar, to] = this.lvl.children as unknown as [HTMLElement, HTMLElement, HTMLElement];
-    // a new level starts from empty, rather than running the bar backwards
-    this.lvl.classList.toggle("snap", at.level !== this.atLevel); this.atLevel = at.level;
-    from.textContent = String(at.level); to.textContent = String(at.level + 1); (bar.firstChild as HTMLElement).style.scale = `${at.frac} 1`;
-  }
   /** `unit` follows each number, to say the points also count toward your level. */
   awards(a: Award[], unit = "") {
     a.forEach((x, i) => { const p = el(`pop ${x.big ? "big" : ""} ${i ? "" : "first"}`, `${x.points ? `<em>[+${x.points}${unit}]</em>` : ""}<span>${esc(x.text)}</span>`); p.style.animationDelay = `${i * 55}ms`; this.pops.append(p); setTimeout(() => p.remove(), 1900 + i * 55); });
@@ -99,7 +90,7 @@ export class Hud {
     this.ammo.classList.toggle("busy", s.reloading >= 0); this.ammo.classList.toggle("in", s.seated);
     this.set("kit", this.kit, s.tools.map((t) => `<div class="tool ${t.n ? "" : "none"} ${t.run ? "lit" : ""}"><kbd>${t.key}</kbd><span>${t.name}</span><u>${Array.from({ length: t.max }, (_, i) => `<i class="${i < t.n ? "on" : ""}" ${t.run && i === 0 ? `style="--f:${Math.min(1, t.run).toFixed(2)}"` : i === t.n ? `style="--f:${t.fill.toFixed(2)}"` : ""}></i>`).join("")}</u></div>`).join(""));
     this.buzz.classList.toggle("on", !!s.buzz); if (s.buzz) this.set("buzz", this.buzz, `<span>Energised</span><b>${Math.ceil(s.buzz.left)} s</b><i style="--f:${s.buzz.share.toFixed(3)}"></i>`);
-    this.hp.style.opacity = s.hp < 99.5 ? "1" : "0"; (this.hp.firstChild as HTMLElement).style.scale = `${Math.max(0, s.hp / 100)} 1`;
+    const life = Math.max(0, Math.min(1, s.hp / 100)); (this.hp.firstChild as HTMLElement).style.scale = `${life} 1`; this.hp.style.setProperty("--life-hue", String(Math.round(120 * life)));
     this.set("score", this.score, `<div class="t0"><b>${s.you}</b><i style="--p:${s.you / s.goal}"></i></div><time class="${s.hurry ? "hurry" : ""}">${s.clock}</time><div class="t1"><i style="--p:${s.them / s.goal}"></i><b>${s.them}</b></div>`);
     (this.streak.firstChild as HTMLElement).style.scale = `${s.chain} 1`; this.streak.style.opacity = s.chain > 0 ? "1" : "0"; for (const e of [this.streak, this.name]) e.classList.toggle("over", scoped > 0.5 && s.rifle.scope === "ladder");
     this.set("name", this.name, s.target ? esc(s.target) : "");
