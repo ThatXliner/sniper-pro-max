@@ -115,7 +115,7 @@ export class Lounge {
     if (!l.lobby && l.rest > 0) { go = button("solid", `Back in the lobby in ${Math.ceil(l.rest)}`, () => {}); go.disabled = true; f.append(go, h("p", "", "The match is over. Everyone comes back here.")); setTimeout(() => this.root.isConnected && this.update(), 500); }
     else if (!l.lobby) { go = button("solid", "Join the match", () => this.hooks.join()); f.append(go, h("p", "", "A match is on. You take a seat on the smaller side.")); }
     else if (l.owns) { const ok = !l.rules || playable(l.rules); go = button("solid", "Start match", () => { this.hooks.click(); this.hooks.start(); }); go.disabled = !ok; f.append(go, h("p", ok ? "" : "warn", ok ? "Rules lock when the match starts. You come back here after it ends." : "Allow at least one weapon to start.")); }
-    else { go = button("solid", "Waiting for the owner", () => {}); go.disabled = true; f.append(go, h("p", "", `${this.live.roster.find((s) => s.id === l.owner)?.name ?? "The owner"} starts the match.`)); }
+    else { go = button("solid", "Waiting for the owner", () => {}); go.disabled = true; f.append(go, h("p", "", `The owner, ${this.live.roster.find((s) => s.id === l.owner)?.name ?? "who made the room"}, starts the match.`)); }
     f.append(button("link", "Leave room", () => this.hooks.leave())); return f;
   }
 }
