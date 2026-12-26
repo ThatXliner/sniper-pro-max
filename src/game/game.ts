@@ -53,7 +53,7 @@ import { Live, type Stage } from "../net/live";
 import { Search, type Found } from "../net/search";
 import { ViewModel, type Bench, type GunAct } from "./viewmodel";
 import { surfaceOf } from "../world/surfaces";
-import type { Bell } from "../world/kit";
+import type { Bell, Toll } from "../world/kit";
 
 /** The clock turns red with this many seconds to go. */
 const HURRY = 30;
@@ -61,8 +61,8 @@ export type Phase = "menu" | "playing" | "paused" | "over";
 export interface Result { won: boolean; you: number; them: number; score: Score; time: number; /** who you fought, in a ranked match */ foe?: string; /** what a ranked match did to your rating, as the server settled it */ rated?: Extract<Down, { t: "rated" }> }
 /** How hard each grenade knocks a bell right beside it, see `kick`. */
 const BELLS: Record<NadeId, number> = { frag: 0.45, impact: 0.35, stun: 0.15, smoke: 0 };
-/** How loud a bell is when it's hit as hard as can be. */
-const BELL = 1.15;
+/** How loud each is when it's hit as hard as can be, and how fast that's lost with distance. Everything else loses 1.1. */
+const CARRY: Record<Toll, { gain: number; lost: number }> = { church: { gain: 1.15, lost: 0.2 }, chapel: { gain: 1, lost: 0.25 }, temple: { gain: 1.15, lost: 0.2 }, cracked: { gain: 1.1, lost: 0.6 }, lantern: { gain: 0.9, lost: 1.1 } };
 /** Half-height of the view through a 1x scope. */
 const GLASS = 0.5625;
 /** What you hear through a musket's drill, by share of the reload. Each comes a little after its step begins, so picking up again part way plays it. */
@@ -201,7 +201,7 @@ export class Game {
   /** A bell rings. It has to be heard from one end of the map to the other, so it loses less on the way than other sounds do, but it does get duller. */
   private peal(b: Bell, i: number, loud: number) {
     const eye = this.cam.position, at = this.bells.face(i, eye), d = at.distanceTo(eye), far = Math.max(0, d - 5);
-    this.audio.play(`bell_${b.toll}`, { at, gain: BELL * loud * ((5 + 1.1 * far) / (5 + 0.2 * far)), rate: b.pitch, vary: 0, muffle: Math.min(0.4, d / 400 + 0.25 * (1 - loud)), over: `bell${i}` });
+    this.audio.play(`bell_${b.toll}`, { at, gain: CARRY[b.toll].gain * loud * ((5 + 1.1 * far) / (5 + CARRY[b.toll].lost * far)), rate: b.pitch, vary: 0, muffle: Math.min(0.4, d / 400 + 0.25 * (1 - loud)), over: `bell${i}` });
   }
   /** Your hook bites something. If that's a bell, it gets a tug. */
   private snag(at: THREE.Vector3) { const d = at.clone().sub(this.player.eyePos()).normalize(), m = this.bells.meet(at.clone().addScaledVector(d, -0.4), d, 0.8); if (m) this.bells.strike(m.i, m.point, d.multiplyScalar(0.1)); }

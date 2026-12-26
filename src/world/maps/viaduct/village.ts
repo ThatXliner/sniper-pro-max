@@ -1,7 +1,8 @@
 /** The buildings under the arches. No two have the same outline, so you can say where somebody is: the inn with the gallery, the forge with the stack, the chapel, the tall house, the one that isn't finished. */
 import type { Kit } from "../../kit";
+import { bell } from "../../parts/bells";
 import { balcony, building, hipRoof, mass, STYLES, type Built, type Style } from "../../parts/buildings";
-import { beam, paint, pole, prism, type V2 } from "../../parts/forms";
+import { beam, paint, pole, prism } from "../../parts/forms";
 import { signboard } from "../../parts/inside";
 import type { Plan } from "../../parts/plan";
 import { landing, rail, stairs } from "../../parts/ways";
@@ -46,7 +47,7 @@ function chapel(k: Kit, plan: Plan) {
   // the tower: solid to the belfry, then four corners and a spire
   const [a, b, c, d, T] = [16.6, 20.4, 39, 42.8, 9.6], wall = paint("rubbleWall", plan.by(0xe0e4ec, 0xf0e4d4)); k.slab(wall.surf, a, b, -1, T, c, d, { bevel: 0, tint: wall.tint }); for (const y of [5.4, T - 0.22]) k.slab("limewash", a - 0.16, b + 0.16, y, y + 0.24, c - 0.16, d + 0.16, { tint: 0xe8dcc8 });
   for (const x of [a + 0.4, b - 0.4]) for (const z of [c + 0.4, d - 0.4]) k.box(wall.surf, x, T, z, 0.8, 3, 0.8, { tint: wall.tint, bevel: 0.03 }); k.slab("limewash", a - 0.1, b + 0.1, T + 3, T + 3.25, c - 0.1, d + 0.1, { tint: 0xe8dcc8 }); hipRoof(k, { x0: a, x1: b, z0: c, z1: d, y: T + 3.25, m: SLATE, wall, pitch: 2.1, over: 0.25 });
-  const m = [18.5, 40.9] as const, bell: V2[] = [[0.62, 0], [0.5, 0.35], [0.4, 0.8], [0.12, 1.02]]; for (let i = 0; i + 1 < bell.length; i++) k.cyl("paint", m[0], T + 1.6 + bell[i]![1], m[1], bell[i]![0], bell[i + 1]![0], bell[i + 1]![1] - bell[i]![1], 16, { tint: 0xa87838 }); k.box("wood", m[0], T + 2.6, m[1], 3, 0.24, 0.24, { tint: 0x9a7a5c });
+  const m = [18.5, 40.9] as const; bell(k, { at: [m[0], T + 1.6, m[1]], outline: [[0.62, 0], [0.5, 0.35], [0.4, 0.8], [0.12, 1.02]], m: paint("paint", 0xa87838), pivot: T + 2.72, yoke: [1, 0], toll: "church", weight: 0.7 }); k.box("wood", m[0], T + 2.6, m[1], 3, 0.24, 0.24, { tint: 0x9a7a5c });
   for (const [s, z] of [[-1, 40.9], [1, 40.9]] as const) { const x = s < 0 ? a : b; k.box("pane", x + s * 0.01, 6.6, z, 0.06, 1.7, 0.5, { solid: false }); k.box("limewash", x + s * 0.03, 6.45, z, 0.16, 0.16, 0.8, { solid: false, tint: 0xe8dcc8 }); }
 }
 

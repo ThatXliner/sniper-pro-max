@@ -1,5 +1,6 @@
 import type { Kit } from "../../kit";
 import { flat } from "../../shapes";
+import { bell } from "../../parts/bells";
 import { paint, pole, prism, type V2, type V3 } from "../../parts/forms";
 import { ball, limb, placed } from "../../parts/mesh";
 import { pendant } from "../../parts/inside";
@@ -56,7 +57,7 @@ export function payBox(k: Kit, x: number, z: number) {
 }
 
 /** Try your strength: a tall board, a bell on top, and a hammer nobody's put away. */
-export function striker(k: Kit, x: number, z: number, yaw: number) { placed(k, [x, 0, z], yaw, () => { k.box("woodLight", 0, 0, 0, 1.3, 0.18, 1.4, { bevel: 0.02, tint: RED }); k.cyl("rubber", 0, 0.18, 0.35, 0.2, 0.18, 0.12, 12, { solid: false }); k.box("siding", 0, 0.18, -0.45, 0.55, 5.4, 0.16, { bevel: 0.01, tint: CREAM }); for (let i = 0; i < 9; i++) k.box("paint", 0, 0.75 + i * 0.52, -0.36, 0.4, 0.24, 0.02, { ...show, tint: [TEAL, MUSTARD, RED][Math.floor(i / 3)]! }); k.box("zinc", 0, 0.3, -0.34, 0.05, 5.1, 0.03, show); k.dome("zinc", 0, 5.5, -0.35, 0.24, 1, 0xf0c860, false); for (const e of [-1, 1]) for (let y = 0.6; y < 5.6; y += 0.42) k.box("lampWarm", e * 0.31, y, -0.4, 0.07, 0.07, 0.07, show); pole(k, paint("woodLight"), [0.45, 0.22, 0.2], [0.75, 0.95, -0.35], 0.03); k.box("wood", 0.45, 0.19, 0.2, 0.18, 0.18, 0.32, { solid: false, tint: 0xc8a070, bevel: 0.02 }); }); }
+export function striker(k: Kit, x: number, z: number, yaw: number) { placed(k, [x, 0, z], yaw, () => { k.box("woodLight", 0, 0, 0, 1.3, 0.18, 1.4, { bevel: 0.02, tint: RED }); k.cyl("rubber", 0, 0.18, 0.35, 0.2, 0.18, 0.12, 12, { solid: false }); k.box("siding", 0, 0.18, -0.45, 0.55, 5.4, 0.16, { bevel: 0.01, tint: CREAM }); for (let i = 0; i < 9; i++) k.box("paint", 0, 0.75 + i * 0.52, -0.36, 0.4, 0.24, 0.02, { ...show, tint: [TEAL, MUSTARD, RED][Math.floor(i / 3)]! }); k.box("zinc", 0, 0.3, -0.34, 0.05, 5.1, 0.03, show); bell(k, { at: [0, 5.5, -0.35], outline: [[0.24, 0], [0.17, 0.17], [0.02, 0.24]], m: paint("zinc", 0xf0c860), own: () => k.dome("zinc", 0, 5.5, -0.35, 0.24, 1, 0xf0c860, false), solid: false, pivot: 5.74, toll: "chapel", pitch: 1.3, weight: 0.5, most: 0.25, clapper: false }); for (const e of [-1, 1]) for (let y = 0.6; y < 5.6; y += 0.42) k.box("lampWarm", e * 0.31, y, -0.4, 0.07, 0.07, 0.07, show); pole(k, paint("woodLight"), [0.45, 0.22, 0.2], [0.75, 0.95, -0.35], 0.03); k.box("wood", 0.45, 0.19, 0.2, 0.18, 0.18, 0.32, { solid: false, tint: 0xc8a070, bevel: 0.02 }); }); }
 
 /** A showman's living wagon, 6 m long: carved and gilded, with a lantern roof you can lie on at 3.1. */
 export function living(k: Kit, x: number, z: number, yaw: number, c1: number, c2: number) {

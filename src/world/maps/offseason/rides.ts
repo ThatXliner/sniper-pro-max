@@ -1,4 +1,5 @@
 import type { Kit } from "../../kit";
+import { bell } from "../../parts/bells";
 import { beam, paint, pole, prism, type V3 } from "../../parts/forms";
 import { place } from "../../parts/plan";
 import { roundTower } from "../../parts/masonry";
@@ -78,7 +79,7 @@ export function striker(k: Kit, x: number, y: number, z: number, yaw: number, ti
   place(k, { x, y, z, yaw }, () => {
     k.box("siding", 0, 0, 0, 1.7, 0.95, 0.7, { tint, bevel: 0.03 }); k.box("paint", 0, 0.9, 0, 0.62, 5.2, 0.16, { tint: CREAM, bevel: 0.02 }); k.box("rubber", 0, 1, 0.09, 0.07, 4.7, 0.02, plain);
     for (let i = 0; i < 6; i++) k.box("paint", 0, 1.3 + i * 0.75, 0.095, 0.5, 0.09, 0.02, { ...plain, tint: [TEAL, TEAL, GOLD, GOLD, RED, RED][i]! });
-    k.cyl("paint", 0, 6.1, 0.06, 0.28, 0.12, 0.26, 14, { ...plain, tint: GOLD }); k.dome("paint", 0, 6.36, 0.06, 0.12, 1, GOLD, false); k.box("tread", 0, 0, 1, 0.8, 0.22, 0.9, { bevel: 0.02 }); k.cyl("rubber", 0, 0.22, 1, 0.24, 0.22, 0.08, 14, plain);
+    bell(k, { at: [0, 6.1, 0.06], outline: [[0.28, 0], [0.12, 0.26]], m: paint("paint", GOLD), seg: 14, solid: false, pivot: 6.4, toll: "chapel", pitch: 1.3, weight: 0.5, most: 0.3 }).hang(() => k.dome("paint", 0, 6.36, 0.06, 0.12, 1, GOLD, false)); k.box("tread", 0, 0, 1, 0.8, 0.22, 0.9, { bevel: 0.02 }); k.cyl("rubber", 0, 0.22, 1, 0.24, 0.22, 0.08, 14, plain);
     beam(k, paint("wood", 0xc8a070), [1.05, 0.02, 0.2], [0.9, 1.15, 0.05], 0.05); k.box("wood", 1.07, 0, 0.22, 0.36, 0.2, 0.2, { ...plain, tint: 0x8a5a3a });
   });
 }

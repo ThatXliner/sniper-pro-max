@@ -1,5 +1,6 @@
 import type { Kit, MapPlan, Opening, Post } from "../kit";
 import type { SurfaceId } from "../surfaces";
+import { lantern } from "../parts/bells";
 
 const SAILS = [0xe0a85a, 0x4f9d98, 0xefe6d2, 0x5a74ad, 0xd08f5c, 0x7fb8b0, 0xe9d7ae];
 const WALLS: [SurfaceId, number][] = [["plaster", 0xffffff], ["ochre", 0xfff4e4], ["plaster", 0xf6ece4], ["blue", 0xffffff], ["plaster", 0xffeedd], ["clay", 0xf6dcc4], ["sandstone", 0xffffff]];
@@ -49,7 +50,7 @@ function house(k: Kit, b: House) {
   // ceiling joists
   for (let z = z0 + 1.2; z < z1 - 0.6; z += 1.7) k.box("wood", (x0 + x1) / 2, h - 0.24, z, x1 - x0 - 0.9, 0.2, 0.18, { solid: false });
 
-  k.prop("lantern_chandelier_01", (x0 + x1) / 2, h - 0.25, (z0 + z1) / 2, 0.4, 0.9);
+  lantern(k, "lantern_chandelier_01", (x0 + x1) / 2, h - 0.25, (z0 + z1) / 2, 0.4, 0.9);
   for (const z of [z0 * 0.76 + z1 * 0.24, z0 * 0.24 + z1 * 0.76]) k.lamp([(x0 + x1) / 2, h - 1.1, z], 0xffca96, 11, 7);
   for (const at of b.front) doorway(k, b, fx, out, at, true);
   for (const at of b.back) doorway(k, b, bx, -out, at, false);
@@ -99,7 +100,7 @@ function stall(k: Kit, x: number, z: number, face: 1 | -1) {
     k.prop("brass_vase_03", x, 0.9, z - 0.8, 0); k.prop("antique_ceramic_vase_01", x + 0.1, 0.9, z - 0.2, 1);
     k.prop("jug_01", x - 0.1, 0.9, z + 0.3, 2); k.prop("brass_vase_03", x + 0.15, 0.9, z + 0.8, 0, 0.8);
   }
-  k.prop("Lantern_01", x + face * 0.4, 2.02, z + 1.1, 0, 1.3);
+  lantern(k, "Lantern_01", x + face * 0.4, 2.02, z + 1.1, 0, 1.3);
   if (k.rand() < 0.6) k.prop(k.pick(["wooden_crate_01", "wooden_crate_02", "barrel_03"] as const), x - face * 0.2, 0, z + L / 2 + 0.6, k.rand(0, 3));
   // fight from behind the counter's end
   post([x, 0, z - (z > 0 ? -1 : 1) * 2.1], [x + face * 1.5, 0, z - (z > 0 ? -1 : 1) * 2.1], { crouch: true });
@@ -168,7 +169,7 @@ function build(k: Kit) {
     k.slab("clay", -21.6, WX0 + 0.2, 6.2, 6.5, z, z + 4.7, { bevel: 0 });
     k.box("wood", -16.5, 5.95, z + 4.75, 9.6, 0.26, 0.2, { solid: false });
     k.box("wood", -16.5, 5.95, z + 5.95, 9.6, 0.26, 0.2, { solid: false });
-    k.prop("lantern_chandelier_01", -16.5, 5.4, z + 2.4, 0.3, 1.2);
+    lantern(k, "lantern_chandelier_01", -16.5, 5.4, z + 2.4, 0.3, 1.2);
     k.lamp([-16.5, 4.5, z + 2.4], 0xffc48c, 22, 9);
   }
   k.slab("clay", WX0 - 0.2, WX0 + 0.2, H, 6.2, -46, 46, { bevel: 0 });
@@ -210,7 +211,7 @@ function build(k: Kit) {
     const y = 5.0 + k.rand(0, 0.7), w = k.rand(2.4, 3.4), skew = k.rand(-1.2, 1.2), xe = z < 6 && z > -12 ? 8.6 : 6;
     k.drape([-6, y, z - w / 2], [xe, y + 0.3, z - w / 2 + skew], [xe, y + 0.3, z + w / 2 + skew], [-6, y, z + w / 2], 0.75, [SAILS[n++ % SAILS.length]!], 1);
     const at = k.cable([-6, 4.4, z + 3.1], [xe, 4.6, z + 3.4], 0.55);
-    for (const t of [0.22, 0.5, 0.78]) { const p = at(t); k.prop("Lantern_01", p[0], p[1] - 0.42, p[2], t * 9, 1.4); }
+    for (const t of [0.22, 0.5, 0.78]) { const p = at(t); lantern(k, "Lantern_01", p[0], p[1] - 0.42, p[2], t * 9, 1.4); }
   }
 
   // alley dressing

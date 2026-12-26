@@ -1,4 +1,5 @@
 import type { Kit, MapPlan } from "../kit";
+import { bell } from "../parts/bells";
 import { balcony, building, mass, STYLES, type Built, type Style } from "../parts/buildings";
 import { CREAM, IRON, STONE, beam, paint, pole, prism, solid, type Face, type V2, type V3 } from "../parts/forms";
 import { bush, ivy, olive } from "../parts/green";
@@ -67,7 +68,7 @@ function dome(k: Kit, x: number, y: number, z: number, r: number) {
 }
 /** The gable the chapel bells hang in, over its door. */
 function bells(k: Kit) {
-  const y = UP; for (const z of [22.9, 24.1, 25.3]) k.box("limewash", -4.85, y, z, 0.5, 2.3, 0.4, { tint: 0xffffff }); for (const z of [23.5, 24.7]) { k.arch("limewash", "z", -4.85, z, 0.8, y + 1.75, y + 2.3, 0.5, 0, 0xffffff); k.cyl("zinc", -4.85, y + 1.2, z, 0.26, 0.1, 0.36, 12, { solid: false, tint: 0xd8b060 }); k.cyl("rubber", -4.85, y + 1.5, z, 0.015, 0.015, 0.5, 5, { solid: false }); } k.slab("limewash", -5.2, -4.5, y + 2.3, y + 2.5, 22.6, 25.6, { tint: 0xffffff, bevel: 0.03 }); k.box("limewash", -4.85, y + 2.5, 24.1, 0.4, 0.5, 1, { tint: 0xffffff });
+  const y = UP; for (const z of [22.9, 24.1, 25.3]) k.box("limewash", -4.85, y, z, 0.5, 2.3, 0.4, { tint: 0xffffff }); for (const z of [23.5, 24.7]) { k.arch("limewash", "z", -4.85, z, 0.8, y + 1.75, y + 2.3, 0.5, 0, 0xffffff); bell(k, { at: [-4.85, y + 1.2, z], outline: [[0.26, 0], [0.1, 0.36]], m: paint("zinc", 0xd8b060), seg: 12, solid: false, pivot: y + 1.98, yoke: [0, 1], toll: "chapel", pitch: z > 24 ? 1 : 1.12, weight: 0.5 }).hang(() => k.cyl("rubber", -4.85, y + 1.5, z, 0.015, 0.015, 0.5, 5, { solid: false })); } k.slab("limewash", -5.2, -4.5, y + 2.3, y + 2.5, 22.6, 25.6, { tint: 0xffffff, bevel: 0.03 }); k.box("limewash", -4.85, y + 2.5, 24.1, 0.4, 0.5, 1, { tint: 0xffffff });
 }
 
 // ---------------------------------------------------------------- what makes one house not the next

@@ -13,10 +13,10 @@ export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number
 export interface PropPlacement { id: PropId; pos: V3; yaw: number; scale: number }
 
 /** Which recording a bell rings with. A cracked one only clanks. */
-export type Toll = "church" | "chapel" | "temple" | "cracked";
+export type Toll = "church" | "chapel" | "temple" | "cracked" | "lantern";
 /** A bell that rings when something hits it. What stops bullets, feet and light is in the soup with the rest of the map and never moves. What's drawn is kept apart from it, so that can swing. */
 export interface Bell {
-  toll: Toll; /** how much faster the recording plays for a smaller bell, from 1 up */ pitch: number;
+  toll: Toll; /** the model it's drawn with, when it's one of those and `drawn` is empty */ prop?: PropPlacement; /** how much faster the recording plays for a smaller bell, from 1 up */ pitch: number;
   /** the middle of its mouth */ at: V3; /** its outline, mouth first: how far out it is, and how far above the mouth */ outline: V2[]; /** bullets stop on it */ solid: boolean;
   /** what it swings from, straight over the middle, or under it for one on a spring */ pivot: V3; /** which way the beam it's hung from runs. It hardly swings along that. Null when it's free both ways */ yoke: V2 | null;
   /** 1 for one as big as a person. Less swings further */ weight: number; /** as far as it leans, in radians. 0 for one that can't */ most: number; /** radians a second it rocks at, or null for a pendulum's own time */ beat: number | null;

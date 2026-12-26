@@ -56,3 +56,19 @@ test("Stare Down's bell swings from either end, and a clip can start while it's 
   const k = buildKit(await loadMap("staredown")); expect(k.bells.length).toBe(1); const { at, outline } = k.bells[0]!, mid = V(at[0], at[1] + outline.at(-1)![1] * 0.4, at[2]);
   for (const z of [-1, 1]) { const { bells, met } = shoot(k, mid.clone().add(V(0, 0.4, z * 12)), mid); expect(met).toEqual([0]); expect(bells.moving).toBe(true); const other = new Bells(k.bells); other.load(JSON.parse(JSON.stringify(bells.save()))); for (const b of [bells, other]) b.update(0.5); expect(lean(other)).toBeCloseTo(lean(bells), 2); expect(peak(bells, 1).most).toBeGreaterThan(0.05); }
 });
+test("every bell drawn on a map can be shot from the air round it, and the ones on the ground don't swing", async () => {
+  const seen: Record<string, number> = { evensong: 2, goatpath: 4, harvest: 2, viaduct: 2, stacked: 2, offseason: 2, fairground: 2 };
+  for (const [id, n] of Object.entries(seen)) {
+    const k = buildKit(await loadMap(id)); expect(`${id} ${k.bells.length}`).toBe(`${id} ${n}`); const bells = new Bells(k.bells);
+    k.bells.forEach((b, i) => {
+      const tall = b.outline.at(-1)![1], mid = V(b.at[0], b.at[1] + tall * 0.4, b.at[2]); let rung = 0;
+      for (let a = 0; a < 12; a++) { const from = mid.clone().add(V(Math.cos(a) * (b.outline[0]![0] + 0.4), 0, Math.sin(a) * (b.outline[0]![0] + 0.4))); if (shoot(k, from, mid).met.includes(i)) rung++; } expect(`${id} ${i} ${rung > 5}`).toBe(`${id} ${i} true`);
+      expect(b.pivot[1]).toBeGreaterThan(b.at[1] + tall * 0.6); bells.strike(i, mid, V(0, 0, -kick(fifty))); expect(bells.state[i]!.moving).toBe(b.toll !== "cracked");
+    });
+  }
+}, 60000);
+test("a lantern on a string swings with the model it's drawn with, wherever that's been moved to", async () => {
+  const k = buildKit(await loadMap("souk")), hung = k.bells.filter((b) => b.toll === "lantern"); expect(hung.length).toBeGreaterThan(20);
+  for (const b of hung) { expect(k.props).toContain(b.prop!); expect(Math.hypot(b.prop!.pos[0] - b.pivot[0], b.prop!.pos[2] - b.pivot[2])).toBeLessThan(1e-6); expect(Math.abs(b.prop!.pos[1] - b.pivot[1])).toBeLessThan(0.6); }
+  const { bells, met } = shoot(k, V(hung[0]!.pivot[0], hung[0]!.pivot[1] - 0.2, hung[0]!.pivot[2] + 0.6), V(hung[0]!.pivot[0], hung[0]!.pivot[1] - 0.2, hung[0]!.pivot[2])); expect(met.length).toBeGreaterThan(0); expect(bells.moving).toBe(true);
+});

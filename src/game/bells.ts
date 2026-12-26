@@ -10,7 +10,7 @@ export interface Met { i: number; bell: Bell; point: THREE.Vector3; normal: THRE
 
 const STEP = 1 / 120, G = 9.81, /** a lean this small can't be seen, so it's called still */ STILL = 0.0015, /** how far the clapper is from the metal */ GAP = 0.055;
 /** Seconds each recording takes to fade to a third. */
-const FADES: Record<Toll, number> = { church: 1.6, chapel: 1, temple: 4, cracked: 0.15 };
+const FADES: Record<Toll, number> = { church: 1.6, chapel: 1, temple: 4, cracked: 0.15, lantern: 0.12 };
 const still = (): State => ({ moving: false, x: 0, z: 0, turn: 0, cx: 0, cz: 0, vx: 0, vz: 0, vturn: 0, vcx: 0, vcz: 0, struck: 0, loud: 0, rung: -99 });
 const FIELDS = ["x", "z", "turn", "cx", "cz", "vx", "vz", "vturn", "vcx", "vcz"] as const;
 
@@ -21,9 +21,9 @@ export const loudness = (kick: number) => Math.min(1, Math.sqrt(kick / 0.4));
 
 /** The bells of a map: what meets them, how they swing and when they ring. Every screen works it out for itself from the rounds it already sees fly. A bell's solid shape stays put while the picture of it swings. */
 export class Bells {
-  readonly state: State[]; private live = 0; private now = 0; private left = 0;
+  readonly state: State[]; private wide: number[]; private live = 0; private now = 0; private left = 0;
   /** @param toll one rings, this loud from 0 to 1 */
-  constructor(readonly list: readonly Bell[], private toll: (b: Bell, i: number, loud: number) => void = () => {}) { this.state = list.map(still); }
+  constructor(readonly list: readonly Bell[], private toll: (b: Bell, i: number, loud: number) => void = () => {}) { this.state = list.map(still); this.wide = list.map((b) => Math.max(...b.outline.map(([r]) => r))); }
   get moving() { return this.live > 0; }
   clear() { this.live = 0; for (const s of this.state) Object.assign(s, still()); }
 
@@ -31,7 +31,7 @@ export class Bells {
   meet(p: THREE.Vector3, d: THREE.Vector3, reach: number, past?: ReadonlySet<number>): Met | null {
     let best: Met | null = null;
     this.list.forEach((bell, i) => {
-      if (past?.has(i)) return; const [x, y, z] = bell.at, far = best?.distance ?? reach, wide = Math.max(...bell.outline.map(([r]) => r)), tall = bell.outline.at(-1)![1], ox = p.x - x, oy = p.y - y, oz = p.z - z;
+      if (past?.has(i)) return; const [x, y, z] = bell.at, far = best?.distance ?? reach, wide = this.wide[i]!, tall = bell.outline.at(-1)![1], ox = p.x - x, oy = p.y - y, oz = p.z - z;
       const t0 = THREE.MathUtils.clamp(-(ox * d.x + (oy - tall / 2) * d.y + oz * d.z), 0, far); if ((ox + d.x * t0) ** 2 + (oy + d.y * t0 - tall / 2) ** 2 + (oz + d.z * t0) ** 2 > wide * wide + tall * tall / 4) return;
       const take = (t: number, nx: number, ny: number, nz: number) => { if (t < 0 || t > (best?.distance ?? reach) || nx * d.x + ny * d.y + nz * d.z >= 0) return; best = { i, bell, point: p.clone().addScaledVector(d, t), normal: new THREE.Vector3(nx, ny, nz).normalize(), distance: t }; };
       const flat = (h: number, r: number, up: number) => { const t = (h - oy) / d.y; if (Number.isFinite(t) && (ox + d.x * t) ** 2 + (oz + d.z * t) ** 2 <= r * r) take(t, 0, up, 0); }; flat(0, bell.outline[0]![0], -1); flat(tall, bell.outline.at(-1)![0], 1);
@@ -63,7 +63,7 @@ export class Bells {
     if (!hard) return; this.list.forEach((b, i) => { const mid = new THREE.Vector3(b.at[0], b.at[1] + b.outline.at(-1)![1] * 0.4, b.at[2]), d = mid.clone().sub(at), far = d.length() - b.outline[0]![0]; if (far >= radius) return; d.normalize(); const near = this.face(i, at); if (reaches(near)) this.strike(i, mid, d.multiplyScalar(hard * (1 - Math.max(0, far) / radius))); });
   }
   /** The side of a bell that faces a point, just clear of the metal. */
-  face(i: number, from: THREE.Vector3) { const { at: [x, y, z], outline } = this.list[i]!, h = outline.at(-1)![1] * 0.4, out = new THREE.Vector3(from.x - x, 0, from.z - z), R = Math.max(...outline.map(([r]) => r)) + 0.1; if (out.lengthSq() < 1e-6) out.x = 1; return out.normalize().multiplyScalar(R).add(new THREE.Vector3(x, y + h, z)); }
+  face(i: number, from: THREE.Vector3) { const { at: [x, y, z], outline } = this.list[i]!, h = outline.at(-1)![1] * 0.4, out = new THREE.Vector3(from.x - x, 0, from.z - z), R = this.wide[i]! + 0.1; if (out.lengthSq() < 1e-6) out.x = 1; return out.normalize().multiplyScalar(R).add(new THREE.Vector3(x, y + h, z)); }
 
   /** One sound at a time from each bell. A knock lost under the ring of the last isn't worth another, and one that isn't takes over from it, no quieter than it was. */
   private ring(i: number, loud: number) {

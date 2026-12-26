@@ -6,6 +6,7 @@ import type { Paint, V2, V3 } from "./forms";
 export interface Casting {
   /** the middle of its mouth */ at: V3; /** mouth first: how far out it is, and how far above the mouth */ outline: V2[]; m: Paint; /** sides round it */ seg?: number; solid?: boolean;
   /** raised rings: height above the mouth, out at the foot and at the top, how tall */ bands?: [y: number, r0: number, r1: number, tall: number][]; band?: Paint;
+  /** draws it, when it isn't turned from its outline. Then nothing's inside it */ own?: () => void;
   /** height of what it swings from */ pivot: number; yoke?: Bell["yoke"]; toll: Toll; pitch?: number; weight?: number; most?: number; beat?: number;
   /** false for a bell that's struck from outside, as temple bells are */ clapper?: boolean;
 }
@@ -28,12 +29,12 @@ function turned(into: Map<SurfaceId, Batch>, m: Paint, [x, y, z]: V3, line: V2[]
 export function bell(k: Kit, o: Casting): { hang(draw: () => void): void } {
   const [x, y, z] = o.at, { outline, m } = o, seg = o.seg ?? 16, solid = o.solid ?? true, top = outline.at(-1)!, body: Bell["drawn"]["body"] = new Map(), tongue: Bell["drawn"]["clapper"] = new Map(), dark: Paint = { surf: m.surf, tint: shade(m.tint, 0.5) }, iron: Paint = { surf: "rust", tint: 0x6a625a };
   k.apart(body, () => {
-    for (let i = 0; i + 1 < outline.length; i++) k.cyl(m.surf, x, y + outline[i]![1], z, outline[i]![0], outline[i + 1]![0], outline[i + 1]![1] - outline[i]![1], seg, { tint: m.tint, solid, caps: false });
+    if (o.own) return o.own(); for (let i = 0; i + 1 < outline.length; i++) k.cyl(m.surf, x, y + outline[i]![1], z, outline[i]![0], outline[i + 1]![0], outline[i + 1]![1] - outline[i]![1], seg, { tint: m.tint, solid, caps: false });
     for (const [h, r0, r1, tall] of o.bands ?? []) k.cyl((o.band ?? m).surf, x, y + h, z, r0, r1, tall, seg, { tint: (o.band ?? m).tint, solid: false });
   });
   // the metal is thicker at the lip, and the inside stops short of the crown
   const mouth = outline[0]![0], within: V2[] = [[mouth * 0.9, 0], ...outline.slice(1, -1).map(([r, h]): V2 => [r * 0.86, h * 0.97]), [0, top[1] * 0.93]];
-  turned(body, m, o.at, [[mouth * 0.9, 0], [mouth, 0]], seg); turned(body, dark, o.at, within, seg, true); if (top[0] > 0.01) turned(body, m, o.at, [top, [0, top[1]]], seg);
+  if (!o.own) { turned(body, m, o.at, [[mouth * 0.9, 0], [mouth, 0]], seg); turned(body, dark, o.at, within, seg, true); if (top[0] > 0.01) turned(body, m, o.at, [top, [0, top[1]]], seg); }
   let clapper: Bell["clapper"] = null;
   if (o.clapper ?? true) {
     const long = top[1] * 0.86, ball = mouth * 0.17, end = y + top[1] * 0.93 - long; clapper = { pivot: [x, end + long, z], long };
@@ -42,5 +43,12 @@ export function bell(k: Kit, o: Casting): { hang(draw: () => void): void } {
   const pivot: V3 = [x, o.pivot, z];
   k.bells.push({ toll: o.toll, pitch: o.pitch ?? 1, at: [x, y, z], outline: outline.map(([r, h]) => [r, h]), solid, pivot, yoke: o.yoke ?? null, weight: o.weight ?? 1, most: o.most ?? 0.5, beat: o.beat ?? null, clapper, drawn: { body, clapper: tongue } });
   return { hang: (draw) => k.apart(body, draw) };
+}
+/** How big the hanging lanterns are at a scale of 1: how far they reach above and below where they're put, and out. */
+const LANTERNS = { Lantern_01: { up: 0.29, down: 0, out: 0.07 }, lantern_chandelier_01: { up: 0.01, down: 0.86, out: 0.28 } };
+/** A lantern hanging by its top. It clinks and swings when it's shot. */
+export function lantern(k: Kit, id: keyof typeof LANTERNS, x: number, y: number, z: number, yaw = 0, scale = 1) {
+  const { up, down, out } = LANTERNS[id], r = out * scale, tall = (up + down) * scale; k.prop(id, x, y, z, yaw, scale);
+  k.bells.push({ toll: "lantern", pitch: 1, at: [x, y - down * scale, z], outline: [[r, 0], [r, tall]], solid: false, pivot: [x, y + up * scale, z], yoke: null, weight: 0.45, most: 0.8, beat: null, clapper: null, drawn: { body: new Map(), clapper: new Map() }, prop: k.props.at(-1)! });
 }
 const shade = (hex: number, f: number) => [16, 8, 0].reduce((c, s) => c | (Math.min(255, Math.round(((hex >> s) & 255) * f)) << s), 0);

@@ -1,5 +1,6 @@
 import type { Kit } from "../../kit";
 import { rod, shade } from "../../steelwork";
+import { bell } from "../../parts/bells";
 import { hipRoof, mass } from "../../parts/buildings";
 import { beam, on, paint, prism, solid, spot, type Face, type Paint, type V2 } from "../../parts/forms";
 import { rail, stairs, takeoff } from "../../parts/ways";
@@ -31,7 +32,7 @@ export function chapel(k: Kit, y: number, o: { wall: number; trim: number; door:
   const X = x0 + 2.6, F = y + 6.6, H = 2.35, W = 0.42; k.slab("limewash", x0, X, y, F, z1, z2, { ...flat, tint: o.wall }); const t: Face = { k, side: "x-", at: x0 }; on(t, "limewash", (z1 + z2) / 2, y, 0.04, 2.7, 0.7, 0.08, { tint: o.trim }); breeze(t, (z1 + z2) / 2, y + 3.4, 0.8, 1.6, o.trim); for (const q of [y + 2.7, F - 0.2]) k.slab("limewash", x0 - 0.1, X + 0.1, q, q + 0.2, z1 - 0.1, z2 + 0.1, { ...flat, solid: q > y + 4, tint: o.trim });
   for (const [a, b] of [[x0, z1], [X - W, z1], [x0, z2 - W], [X - W, z2 - W]] as const) k.slab("limewash", a, a + W, F, F + H, b, b + W, { ...flat, tint: o.wall }); const cz = (z1 + z2) / 2, cx = (x0 + X) / 2, span = 2.6 - 2 * W;
   for (const [axis, at, c] of [["z", x0 + 0.15, cz], ["z", X - 0.15, cz], ["x", z1 + 0.15, cx], ["x", z2 - 0.15, cx]] as const) { k.arch("limewash", axis, at, c, span, F + H - 0.6, F + H, 0.3, 0, o.wall); const l = c - span / 2, r = c + span / 2; if (axis === "z") k.slab("limewash", at - 0.12, at + 0.12, F, F + 0.55, l, r, { ...flat, tint: o.trim }); else k.slab("limewash", l, r, F, F + 0.55, at - 0.12, at + 0.12, { ...flat, tint: o.trim }); }
-  hipRoof(k, { x0, x1: X, z0: z1, z1: z2, y: F + H, m: paint("roof", 0xfff0e0), wall, pitch: 0.7, over: 0.15 }); k.cyl("paint", cx, F + 1.72, cz, 0.3, 0.13, 0.42, 14, { solid: false, tint: 0xd8a84a }); rod(k, [cx, F + 2.1, cz], [cx, F + H + 0.1, cz], 0.04, 0x4a3a34);
+  hipRoof(k, { x0, x1: X, z0: z1, z1: z2, y: F + H, m: paint("roof", 0xfff0e0), wall, pitch: 0.7, over: 0.15 }); bell(k, { at: [cx, F + 1.72, cz], outline: [[0.3, 0], [0.13, 0.42]], m: paint("paint", 0xd8a84a), seg: 14, solid: false, pivot: F + H, toll: "chapel", weight: 0.5 }).hang(() => rod(k, [cx, F + 2.1, cz], [cx, F + H + 0.1, cz], 0.04, 0x4a3a34));
 }
 
 /**

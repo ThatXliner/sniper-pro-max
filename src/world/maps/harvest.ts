@@ -1,4 +1,5 @@
 import type { Kit, MapPlan } from "../kit";
+import { bell, lantern } from "../parts/bells";
 import { building, hipRoof, STYLES, type Built, type Style } from "../parts/buildings";
 import { beam, paint, pole, prism, STONE, type Rect, type V2, type V3 } from "../parts/forms";
 import { boulder, ground, hemIn, horizon, noise, scatter, smooth, stones, type Land } from "../parts/ground";
@@ -10,6 +11,7 @@ import { lit } from "../parts/moods";
 import { Plan, type Spot } from "../parts/plan";
 import { tractor } from "../parts/vehicles";
 import { bridge, landing, mouth, rail, stairs, takeoff, tunnel } from "../parts/ways";
+import { unseen } from "../shapes";
 import { bale, bench, crates, fence, gravestone, pallet, stoneWall } from "../parts/yard";
 
 /*
@@ -147,7 +149,7 @@ function campanile(k: Kit, x: number, y: number, z: number, turns: number) {
     for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(m.surf, a * (H - 0.35), top + 0.95, b * (H - 0.35), 0.7, 2.2, 0.7, { tint: m.tint, bevel: 0 }); for (const s of [-1, 1]) { k.arch(m.surf, "x", s * (H - T / 2), 0, H * 2 - 1.4, top + 1.9, top + 3.15, T, 0, m.tint); k.arch(m.surf, "z", s * (H - T / 2), 0, H * 2 - 1.4, top + 1.9, top + 3.15, T, 0, m.tint); }
     for (const h of [4.2, 8.4, top - 0.1, top + 0.95, top + 3.05]) for (const s of [-1, 1]) { k.box(trim.surf, 0, h, s * H, H * 2 + 0.2, 0.14, 0.16, { tint: trim.tint, solid: false }); k.box(trim.surf, s * H, h, 0, 0.16, 0.14, H * 2 + 0.2, { tint: trim.tint, solid: false }); }
     for (const h of [2.9, 5.6]) for (const s of [-1, 1]) { k.box("pane", 0, h, s * (H + 0.005), 0.4, 1.4, 0.03, { solid: false, bevel: 0 }); k.box("pane", s * (H + 0.005), h, 0, 0.03, 1.4, 0.4, { solid: false, bevel: 0 }); for (const e of [-1, 1]) { k.box(trim.surf, e * 0.26, h, s * H, 0.12, 1.45, 0.1, { solid: false, tint: trim.tint }); k.box(trim.surf, s * H, h, e * 0.26, 0.1, 1.45, 0.12, { solid: false, tint: trim.tint }); } }
-    k.box("wood", 0, top + 2.9, 0, H * 2 - 0.5, 0.16, 0.16, { solid: false, tint: 0x8a6448 }); k.cyl("plating", 0, top + 2.15, 0, 0.42, 0.2, 0.7, 16, { solid: false, tint: 0xd8a850 }); k.cyl("plating", 0, top + 2.05, 0, 0.06, 0.06, 0.2, 8, { solid: false, tint: 0x5a4a38 });
+    k.box("wood", 0, top + 2.9, 0, H * 2 - 0.5, 0.16, 0.16, { solid: false, tint: 0x8a6448 }); bell(k, { at: [0, top + 2.15, 0], outline: [[0.42, 0], [0.2, 0.7]], m: paint("plating", 0xd8a850), solid: false, pivot: top + 2.95, yoke: [1, 0], toll: "chapel", weight: 0.6 }); unseen(k, () => k.cyl("plating", 0, top + 2.05, 0, 0.06, 0.06, 0.2, 8, { solid: false, tint: 0x5a4a38 }));
     const ridge = hipRoof(k, { x0: -H, x1: H, z0: -H, z1: H, y: top + 3.15, m: paint("roof"), wall: m, pitch: 0.42, over: 0.35 }); pole(k, paint("plating", 0x3a3430), [0, ridge - 0.1, 0], [0, ridge + 1.3, 0], 0.03); k.box("plating", 0, ridge + 0.85, 0, 0.6, 0.06, 0.05, { solid: false, tint: 0x3a3430 });
     pendant(k, 0, 4.2, 0, 0.8, 14, 0x5a5048);
   });
@@ -157,7 +159,7 @@ function chapel(k: Kit): Built {
   const y = KNOLL, st: Style = { ...STYLES.cottage, wall: paint("limewash", 0xfff0dc), storey: 5, thick: 0.45, window: { kind: "lattice", w: 0.9, h: 2.1, sill: 1.5, every: 3.4 }, door: { ...STYLES.cottage.door, w: 1.7, h: 2.7, tint: 0x9a5a40 }, arch: true, roof: { kind: "gable", m: paint("roof"), pitch: 0.55, over: 0.35, open: true }, chimney: undefined };
   const nave = building(k, { x0: -25.6, x1: -16.4, z0: -25, z1: -10, y, floors: 1, style: st, ridge: "z", doors: [["z+", -21], ["x+", -21.4, 0, { w: 1.4 }], ["x-", -14, 0, { w: 1.4 }]], windows: [["x-", -19.6, 0, { sill: 0.95, h: 2.6 }]], dress: [null] });
   seating(k, -21, y, -20.4, Math.PI, 5, 9, { kind: "pew" }); k.box("limewash", -21, y, -23.6, 2.6, 1.0, 1, { tint: STONE }); k.box("cloth", -21, y + 1.0, -23.6, 2.7, 0.03, 1.05, { solid: false, tint: 0xf4ece0 }); k.prop("brass_vase_03", -21.8, y + 1.03, -23.6, 0); k.prop("brass_vase_03", -20.2, y + 1.03, -23.6, 1); k.prop("gothic_statue", -21, y + 0.6, -24.35, 0); k.box("limewash", -21, y, -24.35, 1.2, 0.6, 0.6, { tint: STONE });
-  k.cable([-21, y + 6.4, -17], [-21, y + 4.1, -17], 0, 0.02); k.prop("lantern_chandelier_01", -21, y + 3.1, -17, 0); k.lamp([-21, y + 3.4, -17], 0xffc890, 34, 10);
+  k.cable([-21, y + 6.4, -17], [-21, y + 4.1, -17], 0, 0.02); lantern(k, "lantern_chandelier_01", -21, y + 3.1, -17, 0); k.lamp([-21, y + 3.4, -17], 0xffc890, 34, 10);
   campanile(k, ...BELL, TURNS);
   // its yard: a wall to duck behind, a few graves, somewhere to sit
   stoneWall(k, land, [[-31, -7.6], [-31, -26]], { h: 1.1, ivy: 0.3 }); stoneWall(k, land, [[-30.4, -7.4], [-23, -7.4]], { h: 0.95 }); stoneWall(k, land, [[-19, -7.4], [-11, -7.4]], { h: 0.95 }); stoneWall(k, land, [[-10.8, -14], [-10.8, -26]], { h: 1.1 });

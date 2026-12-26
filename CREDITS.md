@@ -83,6 +83,7 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [Sacred Bell at Byodo-In Temple 2](https://freesound.org/s/516052/) by Filmscore, please credit Imperial Pictures, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut to one stroke, levelled and faded: the bronze bells
 - [Herz-Jesu Church Single Low Bell Close](https://freesound.org/s/693718/) and [Single Small Bell Close 02](https://freesound.org/s/693771/) by JakobGille, both CC0: the big and small church bells
 - [wooden spoon hitting 12in cast iron pan.wav](https://freesound.org/s/554175/) by itinerantmonk108, CC0: the cracked bell
+- [Percussion on an Old Electric Lantern](https://freesound.org/s/506273/) by f-r-a-g-i-l-e, CC0: the hanging lanterns
 
 ## How bodies move
 The strides are recordings of real people, retimed, evened out and cut down to the few numbers a body needs (`tools/motion.ts`):
