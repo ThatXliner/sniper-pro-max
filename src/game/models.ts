@@ -204,19 +204,21 @@ function tail(g: GunModel, low: number, skip: THREE.Object3D[]) {
 function irons(g: GunModel, like: THREE.Object3D, m: { rail: [y: number, z: number]; irons?: number }, muzzleZ: number, on: THREE.Object3D[]) {
   let paint: THREE.Material | undefined; like.traverse((o) => { if (o instanceof THREE.Mesh) paint ??= o.material as THREE.Material; });
   const y = m.rail[0] + (m.irons ?? 0.012), rear = tail(g, m.rail[0] - 0.012, on) - 0.006, front = muzzleZ + 0.1;
-  const add = (geo: THREE.BufferGeometry, x: number, top: number, z: number) => { const o = new THREE.Mesh(geo, paint); o.frustumCulled = false; o.position.set(x, top, z); g.root.add(o); on.push(o); };
-  const box = (w: number, h: number, d: number, x: number, top: number, z: number) => add(new THREE.BoxGeometry(w, h, d).translate(0, -h / 2, 0), x, top, z);
+  // the eye is on the post, so the rear sight is a soft shape you see through, as it is to a real eye focused past it
+  const ghost = lit((paint as THREE.MeshStandardMaterial).clone(), g.kind); ghost.transparent = true; ghost.opacity = 0.6;
+  const add = (geo: THREE.BufferGeometry, x: number, top: number, z: number, mat = paint) => { const o = new THREE.Mesh(geo, mat); o.frustumCulled = false; o.position.set(x, top, z); g.root.add(o); on.push(o); };
+  const box = (w: number, h: number, d: number, x: number, top: number, z: number, mat = paint) => add(new THREE.BoxGeometry(w, h, d).translate(0, -h / 2, 0), x, top, z, mat);
   /** a flat outline in x and y, its top at the line of sight, given thickness along the barrel */
-  const plate = (shape: THREE.Shape, d: number, z: number) => add(new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -d / 2), 0, y, z);
+  const plate = (shape: THREE.Shape, d: number, z: number, mat = paint) => add(new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -d / 2), 0, y, z, mat);
   const outline = (pts: [number, number][]) => { const s = new THREE.Shape(); s.moveTo(...pts[0]!); for (const q of pts.slice(1)) s.lineTo(...q); return s; };
   // front: a post that narrows to a flat tip, on a stalk down to a band round the barrel, inside a ring of hood
   plate(outline([[-0.0026, -0.013], [0.0026, -0.013], [0.0015, 0], [-0.0015, 0]]), 0.004, front); box(0.004, y - 0.013 - 0.04, 0.004, 0, y - 0.013, front);
   add(new THREE.TorusGeometry(0.0088, 0.0011, 8, 28), 0, y - 0.003, front); box(0.012, 0.005, 0.012, 0, y - 0.0115, front);
-  // rear: a blade with a round-bottomed U, its shoulders falling away to either side, on a block in front of it, down into the receiver
-  const blade = outline([[-0.012, -0.011], [0.012, -0.011], [0.012, -0.0055], [0.0046, 0], [0.0028, 0], [0.0028, -0.0022]]); blade.absarc(0, -0.0022, 0.0028, 0, Math.PI, true); for (const [qx, qy] of [[-0.0028, 0], [-0.0046, 0], [-0.012, -0.0055]] as const) blade.lineTo(qx, qy);
-  plate(blade, 0.003, rear); box(0.012, 0.012, 0.01, 0, y - 0.01, rear - 0.0065);
-  // the eye sits well back from the notch, so it frames the post instead of filling the screen
-  g.at.sight.set(0, y, rear + 0.19);
+  // rear: a narrow blade with a round-bottomed U, its shoulders falling away to either side, on a block in front of it, down into the receiver
+  const blade = outline([[-0.009, -0.01], [0.009, -0.01], [0.009, -0.006], [0.0046, 0], [0.0028, 0], [0.0028, -0.0022]]); blade.absarc(0, -0.0022, 0.0028, 0, Math.PI, true); for (const [qx, qy] of [[-0.0028, 0], [-0.0046, 0], [-0.009, -0.006]] as const) blade.lineTo(qx, qy);
+  plate(blade, 0.003, rear, ghost); box(0.008, 0.012, 0.01, 0, y - 0.01, rear - 0.0065, ghost);
+  // the eye sits well back from the notch, as far as it would be from a real rear sight out on the barrel, so it frames the post instead of filling the screen
+  g.at.sight.set(0, y, rear + 0.26);
 }
 /** Bolts the chosen parts onto a rifle and moves its aiming point and muzzle to match. */
 export async function fit(g: GunModel, model: string, parts: Fitted) {
