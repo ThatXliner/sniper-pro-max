@@ -40,7 +40,7 @@ const open = () => openAccounts(":memory:"), some = (t: Partial<Totals>): Totals
 
 test("make an account with a passkey, use it on another computer, sign out", async () => {
   const server = open(), a = browser(server), b = browser(server), key = await passkey(); expect((await a.call("/api/me")).body).toEqual({ user: null });
-  const up = await join(a, "Maverick", key); expect(up.status).toBe(200); expect(up.body).toEqual({ user: { name: "Maverick", passkeys: 1 }, totals: none(), prefs: null }); for (const word of ["HttpOnly", "Secure", "SameSite=Lax"]) expect(up.set).toContain(word);
+  const up = await join(a, "Maverick", key); expect(up.status).toBe(200); expect(up.body).toEqual({ user: { name: "Maverick", passkeys: 1 }, totals: none(), prefs: null, rating: null }); for (const word of ["HttpOnly", "Secure", "SameSite=Lax"]) expect(up.set).toContain(word);
   expect((await enter(b, key)).body.user.name).toBe("Maverick"); await b.call("/api/leave", {}); expect((await b.call("/api/me")).body.user).toBeNull(); expect((await a.call("/api/me")).body.user.name).toBe("Maverick");
 });
 test("names are checked, and belong to one person whatever the capitals", async () => {

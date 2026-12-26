@@ -1,0 +1,25 @@
+@font-face { font-family: Archivo; src: url("@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:root { --bone: #f6eee0; --dim: #f6eee0a8; --ink: #17130f; --gold: #ffcf5c; --rule: #f6eee02e; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--ink); color: var(--bone); font: 500 16px/1.45 Archivo, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { max-width: 980px; margin: 0 auto; padding: clamp(18px, 4vw, 44px) clamp(16px, 4vw, 32px) 64px; }
+a { color: inherit; } :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+h1 { font-size: clamp(26px, 5vw, 40px); font-weight: 800; letter-spacing: -.025em; line-height: 1.1; }
+.back { color: var(--dim); font-weight: 650; text-decoration: none; border-bottom: 2px solid var(--rule); padding-bottom: 1px; transition: color .15s, border-color .15s; } .back:hover { color: var(--gold); border-color: var(--gold); }
+.dim { color: var(--dim); } .years { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 22px 0 6px; }
+.years button { all: unset; cursor: pointer; font-size: 17px; font-weight: 700; color: var(--dim); padding: 3px 0; border-bottom: 2px solid transparent; transition: color .15s; } .years button:hover { color: var(--bone); } .years .on { color: var(--bone); border-color: var(--gold); }
+.lead { font-size: clamp(17px, 2.6vw, 21px); margin: 14px 0 26px; text-wrap: balance; } .lead b { font-weight: 800; color: var(--gold); }
+.big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px 18px; padding: 22px 0 26px; border-block: 1px solid var(--rule); }
+.big b { display: block; font-size: clamp(30px, 6vw, 46px); font-weight: 800; font-stretch: 110%; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; } .big span { display: block; margin-top: 6px; font-size: 14px; color: var(--dim); }
+section { margin-top: 42px; } h2 { font-size: 20px; font-weight: 800; letter-spacing: -.015em; } section > p { color: var(--dim); font-size: 14px; margin-top: 2px; text-wrap: pretty; }
+.rows { display: grid; gap: 7px; margin-top: 14px; }
+.row { display: grid; grid-template-columns: minmax(84px, 9.5em) 1fr 5.5em; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
+.row > span:first-child { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .row > span:last-child { text-align: right; color: var(--dim); }
+.bar { height: 14px; background: #f6eee012; border-radius: 2px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--bone); border-radius: 2px; min-width: 2px; } .gold .bar i { background: var(--gold); }
+.levels .row { grid-template-columns: minmax(70px, 7em) 1fr 5em 4.2em 4.2em; } .levels .head { color: var(--dim); font-size: 13px; } .levels .head span { text-align: right; font-weight: 500; } .levels .head span:first-child, .levels .head span:nth-child(2) { text-align: left; }
+.levels .row > span:nth-child(n+3) { color: var(--bone); text-align: right; } .levels .row .dim { color: var(--dim); }
+.cols { display: flex; align-items: flex-end; gap: 1px; height: 150px; margin-top: 16px; border-bottom: 1px solid var(--rule); } .cols i { flex: 1; min-width: 1px; background: var(--bone); border-radius: 1px 1px 0 0; opacity: .85; } .cols i:hover { background: var(--gold); opacity: 1; }
+.axis { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); margin-top: 5px; font-variant-numeric: tabular-nums; }
+.empty { margin-top: 48px; font-size: 20px; font-weight: 700; } footer { margin-top: 48px; color: var(--dim); font-size: 13px; }
+@media (max-width: 560px) { .row { grid-template-columns: minmax(70px, 7.5em) 1fr 4.6em; gap: 9px; } .levels .row { grid-template-columns: minmax(60px, 5em) 1fr 3.2em 4.8em; } .levels .row > :nth-child(3) { display: none; } .big { grid-template-columns: repeat(2, 1fr); } .cols { height: 110px; } }

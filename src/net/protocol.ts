@@ -4,15 +4,16 @@ import { CHARACTERS } from "../game/characters";
 import { DEEDS, type Deed } from "../game/manner";
 import type { Zone } from "../game/rig";
 import type { Totals } from "../game/totals";
+import type { Standing } from "./glicko";
 import type { Chip } from "../game/wall";
 import type { Rules } from "./rules";
 
-/** Seats on each side, the score that wins, and how many seconds there are to get it. Bots keep whatever people don't fill. */
-export const RULES = { live: { seats: 8, goal: 50, limit: 300 }, duel: { seats: 1, goal: 3, limit: 180 } }, SEATS = RULES.live.seats, GOAL = RULES.live.goal;
+/** Seats on each side, the score that wins, and how many seconds there are to get it. Bots keep whatever people don't fill, except in a ranked match, which only has the two of you. */
+export const RULES = { live: { seats: 8, goal: 50, limit: 300 }, ranked: { seats: 1, goal: 7, limit: 180 } }, SEATS = RULES.live.seats, GOAL = RULES.live.goal;
 export type Kind = keyof typeof RULES;
 /** Somebody got there, or time ran out with one side ahead. A tie at the end goes on until the next kill. */
 export const settled = (r: { goal: number; limit: number }, a: number, b: number, clock: number) => (r.goal > 0 && Math.max(a, b) >= r.goal) || (r.limit > 0 && clock >= r.limit && a !== b);
-/** In a duel, seconds without a shot before both of you see each other, and how long until it happens again. */
+/** In a ranked match, seconds without a shot before both of you see each other, and how long until it happens again. */
 export const QUIET = 20, AGAIN = 10;
 /** Steps the server takes each second, and how many of them go by between pictures sent out. */
 export const TICKS = 40, EVERY = 2;
@@ -64,6 +65,8 @@ export type Down =
   /** you were gone so long that your seat went to a bot */
   | { t: "idle" }
   | { t: "over"; score: [number, number] }
+  /** a ranked match is settled: whether you won, what it did to your rating and your record now. `why` is "forfeit" when somebody left */
+  | { t: "rated"; won: boolean; change: number; r: number; rd: number; wins: number; losses: number; why: "score" | "forfeit" }
   | { t: "round" }
   /** nobody has fired in a while, so everyone gets a look at everyone */
   | { t: "ping" };
@@ -112,7 +115,7 @@ export const cleanName = (s: unknown) => (typeof s === "string" ? s : "").replac
 /** An account's name, or null if it won't do. Two that differ only in capitals are the same. */
 export const cleanUser = (s: unknown) => (typeof s === "string" && /^[A-Za-z0-9_-]{3,16}$/.test(s) ? s : null);
 /** What an account holds. `prefs` is as some browser sent it, so read it with `readPrefs`. */
-export interface Mine { user: { name: string; passkeys: number }; totals: Totals; prefs: unknown }
+export interface Mine { user: { name: string; passkeys: number }; totals: Totals; prefs: unknown; /** how you stand on the ranked ladder, or null for somebody who has never played it */ rating: Standing | null }
 export const cleanCode = (s: unknown) => (typeof s === "string" ? s : "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
 export const isKind = (s: unknown): s is Kind => typeof s === "string" && Object.hasOwn(RULES, s);
 export const isDifficulty = (s: unknown): s is Difficulty => LEVELS.includes(s as Difficulty);

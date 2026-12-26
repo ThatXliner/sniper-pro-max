@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from "@simplewebauthn/server";
 import { plus, readTotals } from "../src/game/totals";
 import { cleanUser, type Mine } from "../src/net/protocol";
+import { openRatings } from "./ratings";
 
 /** Accounts, so your stats and setup follow you between computers. A name and a passkey, nothing else.
  *  The record is the sum of what each browser has sent. Modelled on the one in ThatXliner/jets. */
@@ -34,6 +35,7 @@ export function openAccounts(path: string, now = () => Date.now()) {
   db.run("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, until INTEGER NOT NULL)");
   // a browser resends a batch it never heard back about, and its id makes the second time count for nothing
   db.run("CREATE TABLE IF NOT EXISTS batches (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, id))");
+  const ratings = openRatings(db, now);
   const q = {
     named: db.query<User, [string]>("SELECT * FROM users WHERE name_key = ?"), user: db.query<User, [number]>("SELECT * FROM users WHERE id = ?"),
     join: db.query<{ id: number }, [string, string, string, number]>("INSERT INTO users (name, name_key, handle, created) VALUES (?, ?, ?, ?) RETURNING id"),
@@ -45,7 +47,7 @@ export function openAccounts(path: string, now = () => Date.now()) {
   };
   const prompts = new Map<string, Prompt>(), tries = new Map<string, { n: number; until: number }>();
 
-  const mine = (u: User): Mine => ({ user: { name: u.name, passkeys: q.keys.all(u.id).length }, totals: readTotals(JSON.parse(u.totals)), prefs: u.prefs === null ? null : JSON.parse(u.prefs) });
+  const mine = (u: User): Mine => ({ user: { name: u.name, passkeys: q.keys.all(u.id).length }, totals: readTotals(JSON.parse(u.totals)), prefs: u.prefs === null ? null : JSON.parse(u.prefs), rating: ratings.standing(u.id) });
   const token = (req: Request) => { for (const part of (req.headers.get("cookie") ?? "").split(";")) { const [k, ...v] = part.trim().split("="); if (k === COOKIE) return v.join("="); } return null; };
   const who = (req: Request) => { const t = token(req), s = t ? q.session.get(hash(t), now()) : null; return s ? q.user.get(s.user_id) : null; };
   const local = (req: Request) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.get("host") ?? "");
@@ -97,6 +99,9 @@ export function openAccounts(path: string, now = () => Date.now()) {
   };
 
   return {
+    /** Whoever a request is from, if they're signed in. */
+    userOf(req: Request): { id: number; name: string } | null { const u = who(req); return u ? { id: u.id, name: u.name } : null; },
+    ratings,
     /** The answer to an /api request, or null for anything else. */
     handle(req: Request, ip: string): Promise<Response> | null {
       const { pathname } = new URL(req.url); if (!pathname.startsWith("/api/")) return null;
