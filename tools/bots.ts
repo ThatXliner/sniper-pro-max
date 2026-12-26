@@ -1,4 +1,4 @@
-/** Plays long matches without a browser, to see how hard the bots are: bun tools/bots.ts [minutes] [map] [difficulty]. The person in it runs at the nearest enemy, dodges while aiming, needs about half a second to land a shot, reloads every seven, only notices what is in front of them until something close or a hit turns them round, and gets away from a frag it has had time to notice. SEED=1 plays the same matches every time. CAMP=1 has them hold the spot with the widest view instead, gun up, shooting at any shoulder that shows and ducking to reload or heal. */
+/** Plays long matches without a browser, to see how hard the bots are: bun tools/bots.ts [minutes] [map,map] [difficulty]. The person in it runs at the nearest enemy, dodges while aiming, needs about half a second to land a shot, reloads every seven, only notices what is in front of them until something close or a hit turns them round, and gets away from a frag it has had time to notice. SEED=1 plays the same matches every time. CAMP=1 has them hold the spot with the widest view instead, gun up, shooting at any shoulder that shows and ducking to reload or heal. */
 import * as THREE from "three";
 import { SEATS } from "../src/net/protocol";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -11,7 +11,9 @@ import type { Fx } from "../src/game/fx";
 import { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
 import { Smoke } from "../src/game/smoke";
-import { MAPS, buildKit } from "../src/world/build";
+import { buildKit } from "../src/world/build";
+import type { MapDef } from "../src/world/kit";
+import { pick } from "./pick";
 
 const [minutes = "20", only, level] = process.argv.slice(2), STEP = 1 / 60, CAMP = !!process.env.CAMP;
 const seeded = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -19,7 +21,7 @@ const soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models
 class Bones extends Rig { constructor() { super(soldier); } override setVisible() { this.root.visible = false; } override startRagdoll() {} }
 
 /** @param watch called after every tick, to count other things */
-export function play(map: (typeof MAPS)[number], world: Collision, nav: Nav, difficulty: Difficulty, secs: number, watch: (squad: Squad, dt: number) => void = () => {}, skill = DIFFICULTY[difficulty]) {
+export function play(map: MapDef, world: Collision, nav: Nav, difficulty: Difficulty, secs: number, watch: (squad: Squad, dt: number) => void = () => {}, skill = DIFFICULTY[difficulty]) {
   if (process.env.SEED) Math.random = seeded(+process.env.SEED);
   let hp = 100, hurtAt = -9, now = 0, deaths = 0, took = 0, back = 0, best = 0, run = 0, shots = 0, hits = 0, frags = 0, smokes = 0, blown = 0, left = 7, loaded = 0; const live = new Map<number, { at: THREE.Vector3; t: number }>(), smoke = new Smoke(world, Array.from({ length: 6 }, () => new THREE.Vector4())); const fell = { n: 0, silent: 0, strolling: 0, blind: 0 }, fired = new Set<string>(), knew = new Set<string>(), key = (b: Bot) => `${b.id}.${b.life}`;
   const pos = v(map.spawns[0][0]!), vel = new THREE.Vector3(), chest = (o: THREE.Vector3) => o.copy(pos).setY(pos.y + 1.25);
@@ -56,5 +58,5 @@ export function play(map: (typeof MAPS)[number], world: Collision, nav: Nav, dif
   const m = secs / 60, pc = (n: number) => `${Math.round((100 * n) / fell.n)}%`;
   return { map: map.id, difficulty, "kills/min": +(me.kills / m).toFixed(1), "deaths per 100 kills": Math.round((100 * deaths) / me.kills), "best streak": best, "damage/min": Math.round(took / m), "their shots/min": Math.round(shots / m), "that hit": `${Math.round((100 * hits) / shots)}%`, "frags/min": +(frags / m).toFixed(1), "smokes/min": +(smokes / m).toFixed(1), "frags that hurt": blown, "never saw you": pc(fell.blind), "never fired": pc(fell.silent), "walking along": pc(fell.strolling) };
 }
-if (import.meta.main) { const rows = []; for (const map of MAPS) { if (only && only !== "all" && !only.split(",").includes(map.id)) continue; const world = new Collision(buildKit(map).soup), nav = new Nav(world, map); for (const d of LEVELS) if (!level || level === d) rows.push(play(map, world, nav, d, +minutes * 60)); }
+if (import.meta.main) { const rows = []; for (const map of await pick(only)) { const world = new Collision(buildKit(map).soup), nav = new Nav(world, map); for (const d of LEVELS) if (!level || level === d) rows.push(play(map, world, nav, d, +minutes * 60)); }
 console.table(rows); }

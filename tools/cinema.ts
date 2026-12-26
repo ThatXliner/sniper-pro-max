@@ -9,7 +9,8 @@ import { chromium } from "playwright-core";
 import { Collision } from "../src/engine/world";
 import type { Film as Now } from "../src/game/director";
 import { FLAG, between, last, read, unpack, type Story } from "../src/game/tape";
-import { MAPS, buildKit } from "../src/world/build";
+import { buildKit, loadMap } from "../src/world/build";
+import { CATALOGUE } from "../src/world/catalogue";
 
 const [what = "judge", dir = "playtest/clips", a, b] = process.argv.slice(2), here = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 interface Card { name: string; id: string; map: string; from: number; to: number; kind: string; caption: string; mine: boolean; style: string }
@@ -49,7 +50,7 @@ const PLAY = `(async (s, map, seed) => {
 })`;
 if (what === "record") {
   mkdirSync(dir, { recursive: true }); const { c, p } = await page(), want = process.env.STYLE?.split(","); await p.evaluate("film.kit = { V: game.player.pos.constructor, rand: (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; } }"); await p.evaluate(here("film/pilot.js"));
-  for (const map of a ? a.split(",") : MAPS.map((m) => m.id)) for (const s of STYLES) {
+  for (const map of a ? a.split(",") : CATALOGUE.map((m) => m.id)) for (const s of STYLES) {
     if (want && !want.includes(s.name)) continue; const seed = +(b ?? 1), t = Date.now(), got = await p.evaluate(`${PLAY}(${JSON.stringify(s)}, '${map}', ${seed})`) as { kills: number; out: [Omit<Card, "name" | "style">, string][] };
     got.out.forEach(([k, bytes], i) => { const name = `${map}-${s.name}-${seed}-${i}`; writeFileSync(`${dir}/${name}.clip`, new Uint8Array(Buffer.from(bytes, "base64"))); writeFileSync(`${dir}/${name}.json`, JSON.stringify({ ...k, name, style: s.name })); });
     console.log(map, s.name, `${got.kills} kills`, `${((Date.now() - t) / 1000).toFixed(0)} s`, got.out.map(([k]) => `${k.caption} (${(k.to - k.from).toFixed(0)} s)`).join(" | "));
@@ -58,7 +59,7 @@ if (what === "record") {
 }
 
 // ---- judging ----------------------------------------------------------------
-type V3 = THREE.Vector3; const V = THREE.Vector3, SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map((q) => new V(...q)), walls = new Map<string, Collision>(), wallsOf = (id: string) => { let w = walls.get(id); if (!w) walls.set(id, (w = new Collision(buildKit(MAPS.find((m) => m.id === id)!).soup))); return w; };
+type V3 = THREE.Vector3; const V = THREE.Vector3, SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map((q) => new V(...q)), walls = new Map<string, Collision>(), wallsOf = async (id: string) => { let w = walls.get(id); if (!w) walls.set(id, (w = new Collision(buildKit(await loadMap(id)).soup))); return w; };
 /** Somebody's joints at a moment, standing or falling: head, chest, hips, then feet. */
 function joints(s: Story, rig: number, t: number): V3[] | null {
   const rows = s.bodies.get(rig) ?? [], q = rows[last(rows, t)] ?? rows[0]; if (!q || Math.abs(q.t - t) > 0.5) return null; if (!q.state) { const f = s.falls.get(rig) ?? [], n = last(f, t), r = f[n]; if (r) return [r.j[3]!, r.j[1]!, r.j[0]!, r.j[12]!, r.j[16]!]; }
@@ -68,7 +69,7 @@ function joints(s: Story, rig: number, t: number): V3[] | null {
 const past = (e: V3, p: V3, feet: V3, tall: number) => { let m = Infinity; for (let i = 0; i <= 24; i++) { const q = e.clone().lerp(p, i / 24); if (q.y > feet.y && q.y < feet.y + tall) m = Math.min(m, Math.hypot(q.x - feet.x, q.z - feet.z)); } return m; };
 const at = (list: number[], k: number) => { const s = list.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * k))] ?? NaN; }, mean = (l: number[]) => l.reduce((x, y) => x + y, 0) / (l.length || 1);
 async function judge(k: Card, Film: typeof Now) {
-  const s = read(await unpack(new Uint8Array(readFileSync(`${dir}/${k.name}.clip`)))), W = wallsOf(k.map), t0 = performance.now(), f = new Film(s, k.from, k.to, W), plan = performance.now() - t0, cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.06, 1500), put = (t: number) => { const q = f.shot(t); cam.position.copy(q.pos); cam.fov = q.fov; cam.lookAt(q.look); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); return q; };
+  const s = read(await unpack(new Uint8Array(readFileSync(`${dir}/${k.name}.clip`)))), W = await wallsOf(k.map), t0 = performance.now(), f = new Film(s, k.from, k.to, W), plan = performance.now() - t0, cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.06, 1500), put = (t: number) => { const q = f.shot(t); cam.position.copy(q.pos); cam.fov = q.fov; cam.lookAt(q.look); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); return q; };
   const { frames } = await import("../src/game/director"), times = frames(k.from, k.to, (t) => f.pace(t)), me = (t: number) => { const m = between(s.me, t); return { feet: new V(m.x, m.y, m.z), tall: m.tall, alive: !!(m.flags & FLAG.alive) }; };
   const seen = (rig: number, t: number) => { put(t); const j = joints(s, rig, t); if (!j) return null; const p = j[1]!.clone().project(cam), y = j.map((q, i) => q.clone().setY(q.y + (i ? 0 : 0.14)).project(cam).y), u = me(t), ok = [j[0]!, j[1]!].filter((q) => { const h = q.clone().project(cam); return h.z < 1 && Math.abs(h.x) < 0.95 && Math.abs(h.y) < 0.95 && W.clear(cam.position, q) && (!u.alive || past(cam.position, q, u.feet, u.tall) > 0.24); }).length; return { ok: ok > 0 && p.z < 1, tall: p.z < 1 ? (Math.max(...y) - Math.min(...y)) / 2 : 0 }; };
   const kills = s.events.filter((e) => e.op === "kill" && e.t >= k.from && e.t <= k.to).map((e) => { const by = f.kills.find((q) => Math.abs(q.t - e.t) < 1e-6 && q.rig === e.args[3])!, rig = e.args[3] as number, shot = seen(rig, by.fired - 0.01), hit = seen(rig, e.t + 0.005), fall = e.t + 0.6 <= k.to ? seen(rig, e.t + 0.6) : null; put(by.fired); const u = me(by.fired), hat = u.feet.clone().setY(u.feet.y + u.tall - 0.1), h = hat.clone().project(cam), you = h.z < 1 && Math.abs(h.x) < 1 && Math.abs(h.y) < 1 && W.clear(cam.position, hat), way = new V().subVectors(by.at, by.from), off = way.length() > 0.5 ? THREE.MathUtils.radToDeg(cam.getWorldDirection(new V()).angleTo(way)) : 0; return { t: e.t, rig, far: way.length(), you, shot: !!shot?.ok, hit: !!hit?.ok, fall: fall && fall.ok, tall: hit?.ok ? hit.tall : 0, off }; });

@@ -51,7 +51,7 @@ export class Audio {
   private track: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null; private bed: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null;
   /** sounds this player picked to override the defaults */ readonly own = new Map<Slot, Own>();
   private vol = 0.8; private music = 0.45; private wanted: { music?: string; bed?: string | null; places?: readonly Emitter[] } = {}; private places: Places | null = null;
-  private space: Space = SPACES.souk!; private shut = 0; private irs = new Map<IrName, AudioBuffer>(); private cast: Cast | null = null; private probe = new Probe();
+  private space: Space = SPACES.souk; private shut = 0; private irs = new Map<IrName, AudioBuffer>(); private cast: Cast | null = null; private probe = new Probe();
 
   constructor() { void kept().then((all) => all.forEach(([slot, o]) => this.own.set(slot, o))).catch((e) => console.warn("own sounds", e)); }
 

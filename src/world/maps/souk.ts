@@ -1,5 +1,4 @@
-import type { Kit, MapDef, Opening, Post } from "../kit";
-import { SPACES } from "../../engine/space";
+import type { Kit, MapPlan, Opening, Post } from "../kit";
 import type { SurfaceId } from "../surfaces";
 
 const SAILS = [0xe0a85a, 0x4f9d98, 0xefe6d2, 0x5a74ad, 0xd08f5c, 0x7fb8b0, 0xe9d7ae];
@@ -249,11 +248,9 @@ function build(k: Kit) {
   for (const s of [-1, 1]) { k.clip(-22, 20, 0, 12, s * 54.2, s * 58); k.clip(s < 0 ? -24 : 18.9, s < 0 ? -20.95 : 22, 0, 12, -58, 58); }
 }
 
-export const souk: MapDef = {
+const souk: MapPlan = {
   id: "souk",
-  reverb: SPACES.souk!,
-  name: "Saffron Row",
-  blurb: "One long market street, doors on both sides. Watch the arches.",
+  sound: { music: "souk", bed: "souk" },
   bounds: { min: [-22, -0.5, -56], max: [20, 9.5, 56] },
   sky: { hdr: "kloofendal_38d_partly_cloudy_puresky", sunAzimuth: -0.62, sunColor: [11.5, 9.7, 7.2], skyScale: 1.25 },
   look: { exposure: 0.8, fogDensity: 0.0075, fogHeight: 9, fogTint: [1.0, 0.92, 0.8], shafts: 1, lift: [0.0, 0.006, 0.016], gain: [1.03, 1.0, 0.96], saturation: 1.06, bloom: 0.07 },
@@ -276,3 +273,4 @@ export const souk: MapDef = {
   ],
   build,
 };
+export default souk;

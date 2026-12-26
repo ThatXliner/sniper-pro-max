@@ -10,10 +10,13 @@ import { Menu } from "./ui/menu";
 import { levelUp } from "./ui/levelup";
 import { GAP } from "./ui/hold";
 import { levelFor } from "./game/level";
-import { MAPS } from "./world/build";
+import { loadMap } from "./world/build";
+import { CATALOGUE, cardOf } from "./world/catalogue";
 
 const ui = document.querySelector("#ui")!, settings = loadSettings();
-if (!MAPS.some((m) => m.id === settings.map)) settings.map = MAPS[0]!.id;
+if (!cardOf(settings.map)) settings.map = CATALOGUE[0]!.id;
+// a small file that everything about the map waits for. If it fails, loading the map says so
+loadMap(settings.map).catch(() => {});
 const game = new Game(document.querySelector("#view")!, settings);
 game.audio.setVolume(settings.volume, settings.music);
 const career = new Career(), account = new Account(career, settings, (p) => { Object.assign(settings, p); saveSettings(settings); game.input.setKeys(keysFrom(settings.keys)); if (game.world) game.hold(); }), menu = new Menu(game, settings, account);

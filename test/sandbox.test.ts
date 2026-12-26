@@ -18,7 +18,7 @@ import { Rig } from "../src/game/rig";
 import { Sandbox, type Spot } from "../src/game/sandbox";
 import { Score } from "../src/game/score";
 import { Stats } from "../src/net/stats";
-import { buildKit, MAPS } from "../src/world/build";
+import { buildKit, loadMap } from "../src/world/build";
 import { Kit } from "../src/world/kit";
 const models = { ...(await import("../src/game/models")) }; mock.module("../src/game/models", () => ({ loadGear: async () => ({ nade: () => new THREE.Object3D() }) }));
 afterAll(() => { mock.module("../src/game/models", () => models); }); // it would stay for every test after these
@@ -26,7 +26,7 @@ const { Gadgets } = await import("../src/game/gadgets");
 
 setDefaultTimeout(60_000);
 const FRESH: SandboxSetup = { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true };
-const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), setup = (over: Partial<SandboxSetup> = {}): SandboxSetup => ({ ...FRESH, ...over });
+const SOUK = await loadMap("souk"), v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), setup = (over: Partial<SandboxSetup> = {}): SandboxSetup => ({ ...FRESH, ...over });
 const pad = () => { const down = new Set<Action>(), hit = new Set<Action>(); return { down, take: (a: Action) => hit.delete(a), axis: (n: Action, p: Action) => (down.has(p) ? 1 : 0) - (down.has(n) ? 1 : 0), tap(a: Action) { hit.add(a); down.add(a); } }; };
 const run = (p: Player, i: ReturnType<typeof pad>, s: number, each?: () => void) => { for (let t = 0; t < s; t += 1 / 60) { p.update(1 / 60, i as unknown as Input, 0, 1); each?.(); } };
 
@@ -102,7 +102,7 @@ describe("the switches", () => {
 });
 
 describe("its bots", () => {
-  let soldier: THREE.Object3D, world: Collision, nav: Nav; const map = MAPS[0]!, me = v(...map.spawns[0]![0]!);
+  let soldier: THREE.Object3D, world: Collision, nav: Nav; const map = SOUK, me = v(...map.spawns[0]![0]!);
   class Bones extends Rig { constructor() { super(soldier); } override setVisible() { this.root.visible = false; } override startRagdoll() {} }
   beforeAll(async () => { soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene; world = new Collision(buildKit(map).soup); nav = new Nav(world, map); });
   const field = (over: Partial<SandboxSetup> = {}) => {

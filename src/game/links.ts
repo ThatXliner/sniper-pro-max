@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Collision } from "../engine/world";
-import table from "../world/links.json";
+import type { MapDef } from "../world/kit";
 import type { Nav } from "./nav";
 import { FLICK, Pad, facing, turned } from "./pad";
 import { Player } from "./player";
@@ -52,9 +52,9 @@ export const TRIALS = [{}, { aside: 0.22, speed: 4 }, { aside: -0.22, speed: RUN
 
 export type Row = [kind: number, fx: number, fy: number, fz: number, tx: number, ty: number, tz: number, at: number, secs: number];
 /** The moves found on a map by `tools/links.ts`. None once the map has changed much: a bot would rather walk than jump at a wall that isn't there. `test/footwork.test.ts` tells you when they need finding again. */
-export function linksOf(id: string, nav: Nav): Link[] {
-  const e = (table as unknown as Record<string, { cells: number; rows: Row[] }>)[id]; if (!e || Math.abs(e.cells / nav.size - 1) > 0.01) return [];
-  return e.rows.map(([k, fx, fy, fz, tx, ty, tz, at, secs]) => ({ kind: KINDS[k]!, from: new THREE.Vector3(fx, fy, fz), to: new THREE.Vector3(tx, ty, tz), at, secs }));
+export function linksOf({ links }: Pick<MapDef, "links">, nav: Nav): Link[] {
+  if (!links || Math.abs(links.cells / nav.size - 1) > 0.01) return [];
+  return (links.rows as Row[]).map(([k, fx, fy, fz, tx, ty, tz, at, secs]) => ({ kind: KINDS[k]!, from: new THREE.Vector3(fx, fy, fz), to: new THREE.Vector3(tx, ty, tz), at, secs }));
 }
 /** Ties links to the cells they join. Somewhere you can only jump into is left out unless you can jump out of it again. */
 export function leaps(nav: Nav, links: Link[]): Leaps {

@@ -9,7 +9,7 @@ import { outfit } from "../src/game/outfit";
 import { Nav } from "../src/game/nav";
 import { BREAK, TICKS, readUp, settled, type Down } from "../src/net/protocol";
 import { HITSCAN, LIVE, fresh, mend, playable, preset, ruled, strike, type Rules } from "../src/net/rules";
-import { MAPS, buildKit } from "../src/world/build";
+import { buildKit, loadMap } from "../src/world/build";
 
 setDefaultTimeout(60_000);
 globalThis.localStorage ??= { getItem: () => null, setItem() {} } as unknown as Storage;
@@ -18,9 +18,9 @@ const settings = (over: Partial<Settings> = {}): Settings => ({ ...loadSettings(
 let grounds: Ground[];
 beforeAll(async () => {
   const soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene;
-  grounds = MAPS.slice(0, 2).map((def) => { const collision = new Collision(buildKit(def).soup); return { def, collision, nav: new Nav(collision, def), soldier }; });
+  grounds = (await Promise.all(["souk", "annex"].map(loadMap))).map((def) => { const collision = new Collision(buildKit(def).soup); return { def, collision, nav: new Nav(collision, def), soldier }; });
 });
-const pick = (id: string) => grounds.find((g) => g.def.id === id);
+const pick = async (id: string) => { const g = grounds.find((g) => g.def.id === id); if (!g) throw new Error("it wouldn't build"); return g; };
 const lobby = () => new Room("p", grounds[0]!, "normal", "live", pick);
 const enter = (room: Room, name: string) => { const got: Down[] = [], g = room.join(name, (m) => got.push(m)); return { g, got, last: <T extends Down["t"]>(t: T) => got.findLast((m): m is Extract<Down, { t: T }> => m.t === t) }; };
 const set = (room: Room, g: Guest, p: unknown) => room.hear(g, { t: "rules", p });
@@ -80,8 +80,18 @@ describe("a private room", () => {
     room.hear(a.g, { t: "start" }); expect(room.lobby).toBe(true);
     set(room, a.g, { banned: all.filter((id) => id !== KNIVES[2]!.id) }); room.hear(a.g, { t: "start" }); expect(room.lobby).toBe(false);
   });
-  test("a new map is a new ground when the match starts", () => {
-    const room = lobby(), a = enter(room, "a"), other = grounds[1]!.def.id; set(room, a.g, { map: other }); expect(room.ground.def.id).toBe(grounds[0]!.def.id); room.hear(a.g, { t: "start" }); expect(room.ground.def.id).toBe(other);
+  test("a new map is built while everyone waits in the lobby, and the match starts on it once it's there", async () => {
+    const room = lobby(), a = enter(room, "a"), b = enter(room, "b"), [here, other] = grounds.map((g) => g.def.id); expect(a.last("welcome")!.priv!.ready).toBe(true); set(room, a.g, { map: other });
+    expect(b.last("rules")).toMatchObject({ rules: { map: other }, ready: false }); expect(room.ground.def.id).toBe(here!); room.hear(a.g, { t: "start" }); expect(room.lobby).toBe(true);
+    expect(enter(room, "c").last("welcome")!.priv!.ready).toBe(false); await Bun.sleep(0); expect(b.last("rules")).toMatchObject({ rules: { map: other }, ready: true }); room.hear(a.g, { t: "start" }); expect(room.lobby).toBe(false); expect(room.ground.def.id).toBe(other!);
+  });
+  test("a map that won't build gives way to the one before it", async () => {
+    const said = console.error; console.error = () => {}; const room = lobby(), a = enter(room, "a"); set(room, a.g, { map: "quarry" }); expect(room.rules.map).toBe("quarry"); await Bun.sleep(0); console.error = said;
+    expect(a.last("rules")).toMatchObject({ rules: { map: grounds[0]!.def.id }, ready: true }); room.hear(a.g, { t: "start" }); expect(room.lobby).toBe(false);
+  });
+  test("going through a lot of maps only builds the one they stop at, and the one on its way", async () => {
+    const asked: string[] = [], open: (() => void)[] = [], room = new Room("p", grounds[0]!, "normal", "live", (id) => { asked.push(id); return new Promise((ok) => open.push(() => ok({ ...grounds[1]!, def: { ...grounds[1]!.def, id } }))); }), a = enter(room, "a");
+    for (const map of ["annex", "quarry", "rooftops", "dunes"]) set(room, a.g, { map }); open.shift()!(); await Bun.sleep(0); expect(room.ground.def.id).toBe("souk"); open.shift()!(); await Bun.sleep(0); expect(asked).toEqual(["annex", "dunes"]); expect(room.ground.def.id).toBe("dunes");
   });
   test("nobody is kicked for idling in the lobby, and respawn time is the room's", () => {
     const room = lobby(), a = enter(room, "a"); run(room, 600); expect(room.people.length).toBe(1);

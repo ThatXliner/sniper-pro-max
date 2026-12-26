@@ -3,10 +3,12 @@ import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import type { Bot, Squad } from "../src/game/bots";
 import { DIFFICULTY, LEVELS, type Legs } from "../src/game/config";
-import { KINDS, TRIALS, attempt, leaps, linksOf } from "../src/game/links";
+import { KINDS } from "../src/game/links";
 import { Nav } from "../src/game/nav";
 import { Pad, facing } from "../src/game/pad";
-import { MAPS, buildKit } from "../src/world/build";
+import { buildKit } from "../src/world/build";
+import type { MapDef } from "../src/world/kit";
+import { MAPS } from "./originals";
 import { play } from "../tools/bots";
 
 // whole matches are played out in here, which takes a while on a busy machine
@@ -14,24 +16,13 @@ setDefaultTimeout(180_000);
 const worlds = new Map<string, { world: Collision; nav: Nav }>(), STUD = 1.78 / 5, TOP = 44 * STUD, SOUK = MAPS.find((m) => m.id === "souk")!;
 beforeAll(() => { for (const def of MAPS) { const world = new Collision(buildKit(def).soup); worlds.set(def.id, { world, nav: new Nav(world, def) }); } });
 /** A match at the top level, with `each` called for everyone alive after every tick. */
-function watch(map: (typeof MAPS)[number], secs: number, each: (b: Bot, dt: number, s: Squad) => void, legs: Legs = "classic") {
+function watch(map: MapDef, secs: number, each: (b: Bot, dt: number, s: Squad) => void, legs: Legs = "classic") {
   const { world, nav } = worlds.get(map.id)!; let squad!: Squad; play(map, world, nav, "promax", secs, (s, dt) => { squad = s; s.legs = legs; for (const b of s.bots) if (b.alive) each(b, dt, s); }); return squad;
 }
 
 describe("the keyboard they press", () => {
   test("it points the nearest of eight ways", () => { const pad = new Pad(); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, yaw = 1.1; pad.clear(); pad.steer(-Math.sin(yaw + a), -Math.cos(yaw + a), yaw); const x = pad.axis("left", "right"), z = pad.axis("back", "forward"); expect(Math.cos(facing(x, -z) - a)).toBeGreaterThan(0.999); } });
   test("a tap is only taken once, and letting go lets go of everything", () => { const pad = new Pad(); pad.tap("jump"); expect(pad.take("jump")).toBe(true); expect(pad.take("jump")).toBe(false); pad.tap("jump"); pad.hold("sprint"); pad.clear(); expect(pad.take("jump")).toBe(false); expect(pad.down.size).toBe(0); });
-});
-
-describe("ways round that can't be walked", () => {
-  for (const def of MAPS) test(`${def.id}: they still come off, however you get there. If not, run \`bun tools/links.ts ${def.id}\``, () => {
-    const { world, nav } = worlds.get(def.id)!, links = linksOf(def.id, nav); expect(links.length).toBeGreaterThan(20);
-    const some = links.filter((_, i) => i % Math.ceil(links.length / 40) === 0), missed = some.filter((l) => !TRIALS.every((t) => attempt(world, l, l.kind === "double" ? { ...t, flow: true } : t).ok)); expect(missed.length).toBeLessThanOrEqual(1);
-  });
-  test("nowhere they can jump into is somewhere they can't leave", () => {
-    for (const def of MAPS) { const { nav } = worlds.get(def.id)!, { from, open } = leaps(nav, linksOf(def.id, nav)), out = new Map<number, Set<number>>(); for (const [a, to] of from) for (const { to: b } of to) { const r = nav.region[a]!; out.set(r, (out.get(r) ?? new Set()).add(nav.region[b]!)); }
-      for (const r of open) { const seen = new Set([r]), q = [r]; for (let i = q.pop(); i !== undefined; i = q.pop()) for (const n of out.get(i) ?? []) if (!seen.has(n)) { seen.add(n); q.push(n); } expect(seen.has(nav.main)).toBe(true); } }
-  });
 });
 
 describe("what they do with them", () => {

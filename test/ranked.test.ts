@@ -43,11 +43,28 @@ describe("the queue", () => {
     expect(pairs([at(1000), at(1100), at(1900), at(2000)], 0).length).toBe(0); expect(pairs([at(1000), at(2400), at(3000)], ANYONE).length).toBe(1);
   });
   test("a long wait is enough for the other's range to cover it", () => { expect(pairs([at(1500, 0), at(1900, 100)], 100)).toHaveLength(1); });
-  test("the ladder matches by the clock, one search to an account", () => {
-    const made: [Seeker, Seeker][] = [], heard: Hail[] = [], ladder = new Ladder((a, b) => made.push([a, b])), s = (user: number, r: number, since: number): Seeker => ({ user, name: `u${user}`, r, rd: 100, since, send: (m) => heard.push(m) });
-    ladder.enter(s(1, 1500, 0)); ladder.enter(s(2, 1800, 0)); ladder.pump(1); expect(made).toHaveLength(0); expect(ladder.size).toBe(2);
-    ladder.pump(STEP * 6); expect(made).toHaveLength(1); expect(ladder.size).toBe(0);
+  /** A ladder whose grounds are ready when `open` says so, or never. */
+  const table = () => {
+    const made: [Seeker, Seeker][] = [], heard: Hail[] = [], asked: { ok: (g: string) => void; no: (e: Error) => void }[] = [], ladder = new Ladder(() => new Promise<string>((ok, no) => asked.push({ ok, no })), (a, b, on) => { expect(on).toBe("ground"); made.push([a, b]); });
+    return { made, heard, asked, ladder, open: async () => { asked.shift()!.ok("ground"); await Bun.sleep(0); }, s: (user: number, r: number, since: number): Seeker => ({ user, name: `u${user}`, r, rd: 100, since, send: (m) => heard.push(m) }) };
+  };
+  test("the ladder matches by the clock, one search to an account", async () => {
+    const { made, heard, ladder, open, asked, s } = table();
+    ladder.enter(s(1, 1500, 0)); ladder.enter(s(2, 1800, 0)); ladder.pump(1); expect(asked).toHaveLength(0); expect(ladder.size).toBe(2);
+    ladder.pump(STEP * 6); await open(); expect(made).toHaveLength(1); expect(ladder.size).toBe(0);
     ladder.enter(s(3, 1500, 0)); ladder.enter(s(3, 1500, 0)); expect(heard.at(-1)).toMatchObject({ t: "no" }); expect(ladder.size).toBe(1);
+  });
+  test("a pair waits, once, for somewhere to play, and nobody hears of it before then", async () => {
+    const { made, heard, ladder, open, asked, s } = table(); ladder.enter(s(1, 1500, 0)); ladder.enter(s(2, 1500, 0)); ladder.pump(1); ladder.pump(2); ladder.pump(3);
+    expect(asked).toHaveLength(1); expect(made).toHaveLength(0); expect(heard).toHaveLength(0); expect(ladder.size).toBe(2); await open(); expect(made).toHaveLength(1);
+  });
+  test("a ground that can't be built leaves both in the queue, and they get another", async () => {
+    const said = console.error; console.error = () => {}; const { made, ladder, open, asked, s } = table(); ladder.enter(s(1, 1500, 0)); ladder.enter(s(2, 1500, 0)); ladder.pump(1); asked.shift()!.no(new Error("no")); await Bun.sleep(0); console.error = said;
+    expect(made).toHaveLength(0); expect(ladder.size).toBe(2); ladder.pump(2); await open(); expect(made).toHaveLength(1);
+  });
+  test("whoever leaves while the ground is built isn't matched, and the other is still in the queue", async () => {
+    const { made, ladder, open, s } = table(), a = s(1, 1500, 0); ladder.enter(a); ladder.enter(s(2, 1500, 0)); ladder.pump(1); ladder.leave(a); await open(); expect(made).toHaveLength(0); expect(ladder.size).toBe(1);
+    ladder.enter(s(3, 1500, 1)); ladder.pump(2); await open(); expect(made[0]!.map((x) => x.user)).toEqual([2, 3]);
   });
 });
 

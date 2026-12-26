@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Score } from "../engine/audio";
 import { draw } from "../engine/overlay";
 import { SIZE, save, type Part } from "../engine/save";
-import { mapById } from "../world/build";
+import { cardOf } from "../world/catalogue";
 import type { Film } from "./director";
 import type { Game } from "./game";
 import type { Clip } from "./moments";
@@ -37,7 +37,7 @@ export class Theatre {
     if (this.open) return; const { game } = this, v = game.pipe.renderer.domElement, s = this.still; this.open = true; game.pipe.render(game.scene, game.cam, game.cam.position); s.width = v.width; s.height = v.height; s.getContext("2d")!.drawImage(v, 0, 0); v.after(s); game.show = (dt) => this.tick(dt); game.audio.stage(true);
   }
   /** Why a clip from another map can't go on right now, if it can't. */
-  barred(c: Showing) { const g = this.game; return c.map === g.world?.def.id || (!g.live && g.phase !== "paused") ? "" : `That one's on ${mapById(c.map).name}. Leave the match to watch it`; }
+  barred(c: Showing) { const g = this.game; return c.map === g.world?.def.id || (!g.live && g.phase !== "paused") ? "" : `That one's on ${cardOf(c.map)?.name}. Leave the match to watch it`; }
   /** Gets the clip ready on the stage. Everything waits its turn, so quick clicks can't mix two clips up. */
   private ready(c: Showing, view: View | undefined, still: () => boolean, source?: Roll | Prepared): Promise<boolean> {
     const go = async () => {
@@ -115,7 +115,7 @@ export class Theatre {
   }
   /** Every sound in a clip, at the time it falls on screen, placed as the camera hears it. */
   private score(r: Replay, times: number[]): Score {
-    const last = times.at(-1)!, when = (t: number) => { let lo = 0, hi = times.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (times[m]! < t) lo = m + 1; else hi = m; } const a = times[lo - 1]; return (a === undefined ? 0 : lo - 1 + (t - a) / (times[lo]! - a)) / RATE; }, out: Score = { seconds: times.length / RATE, bed: `amb_${r.world.def.id}`, voices: [], dips: [], clear: [] };
+    const last = times.at(-1)!, when = (t: number) => { let lo = 0, hi = times.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (times[m]! < t) lo = m + 1; else hi = m; } const a = times[lo - 1]; return (a === undefined ? 0 : lo - 1 + (t - a) / (times[lo]! - a)) / RATE; }, out: Score = { seconds: times.length / RATE, bed: `amb_${r.world.def.sound.bed}`, voices: [], dips: [], clear: [] };
     for (const e of r.story.events) { if (e.t < times[0]! || e.t > last) continue; if (e.op === "sound") out.voices.push({ t: when(e.t), v: r.voice(e) }); else if (e.op === "dip") out.dips.push({ t: when(e.t) + (e.args[0] as number), to: e.args[1] as number }); }
     for (let i = 0; i < times.length; i += 6) out.clear.push({ t: i / RATE, k: r.clearAt(times[i]!) }); return out;
   }

@@ -4,8 +4,9 @@ import type { Action, Input } from "../src/engine/input";
 import { Collision, newContact } from "../src/engine/world";
 import { Nav } from "../src/game/nav";
 import { Player } from "../src/game/player";
-import { buildKit, MAPS } from "../src/world/build";
+import { buildKit } from "../src/world/build";
 import type { MapDef } from "../src/world/kit";
+import { pick } from "./pick";
 
 const R = 0.34, STAND = 1.78, HZ = 60, WAYS = 16;
 export interface Snag { at: THREE.Vector3; yaw: number; /** the nearest step aside that gets you past */ aside: number }
@@ -28,7 +29,7 @@ export function snags(def: MapDef, every = 1) {
   for (let i = 0; i < nav.size; i += every) { const at = new THREE.Vector3(nav.x[i]!, nav.y[i]!, nav.z[i]!); if (world.empty(new THREE.Box3(new THREE.Vector3(at.x - 1.4, at.y + 0.5, at.z - 1.4), new THREE.Vector3(at.x + 1.4, at.y + 1.6, at.z + 1.4)))) continue; for (let w = 0; w < WAYS; w++) { runs++; const s = snag(world, at, (w / WAYS) * Math.PI * 2); if (s) out.push(s); } }
   return { out, runs };
 }
-if (import.meta.main) for (const def of MAPS.filter((m) => !process.argv[2] || m.id === process.argv[2])) {
+if (import.meta.main) for (const def of await pick(process.argv[2])) {
   const { out, runs } = snags(def, Number(process.argv[3] ?? 12) * (def.wide ? 4 : 1)), spots = new Map<string, Snag[]>(); for (const s of out) { const k = [s.at.x, s.at.y, s.at.z].map((v) => (Math.round(v * 2) / 2).toFixed(1)).join(" "); spots.set(k, [...(spots.get(k) ?? []), s]); }
   console.log(`${def.id}: caught ${out.length} of ${runs} runs (${((out.length / runs) * 100).toFixed(1)}%), in ${spots.size} places`); for (const [k, v] of [...spots].sort((a, b) => b[1].length - a[1].length).slice(0, 12)) console.log(`  ${k}  ${v.length} times, ${v[0]!.aside} m aside`);
 }

@@ -10,8 +10,9 @@ import { DIFFICULTY } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
-import { MAPS, buildKit } from "../src/world/build";
+import { buildKit } from "../src/world/build";
 import type { MapDef } from "../src/world/kit";
+import { pick } from "./pick";
 
 type V = THREE.Vector3;
 const v = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]), EYE = 1.6, mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length), pc = (x: number) => `${Math.round(x * 100)}%`, at = (p: V) => p.toArray().map((x) => x.toFixed(1)).join(" ");
@@ -105,8 +106,8 @@ export async function fight(def: MapDef, world: Collision, nav: Nav, minutes: nu
 }
 
 if (import.meta.main) {
-  const args = process.argv.slice(2).filter((a) => !a.startsWith("--")), only = args[0]?.split(","), minutes = Number(args[1] ?? 6); let bad = 0;
-  for (const def of MAPS.filter((m) => !only || only.includes(m.id))) {
+  const args = process.argv.slice(2).filter((a) => !a.startsWith("--")), minutes = Number(args[1] ?? 6); let bad = 0;
+  for (const def of await pick(args[0])) {
     const t0 = performance.now(), s = shape(def), all = [...s.out, ...(process.argv.includes("--shape") ? [] : await fight(def, s.world, s.nav, minutes))], failed = all.filter((f) => !f.ok); bad += failed.length;
     console.log(`\n${def.id} (${def.name}): ${failed.length ? `${failed.length} to fix` : "good"}, ${((performance.now() - t0) / 1000).toFixed(0)} s`); for (const f of all) { console.log(`  ${f.ok ? "ok  " : "FIX "} ${f.what}: ${f.got}${f.ok ? "" : `. Want ${f.want}`}`); if (!f.ok && f.where?.length) console.log(`         at ${f.where.join(" | ")}`); }
   }

@@ -5,11 +5,11 @@ import { ORDERS, saveSettings, type Settings } from "../game/config";
 import type { Game } from "../game/game";
 import type { Cut } from "../game/reel";
 import { Gone, type Showing, type Theatre } from "../game/theatre";
-import { MAPS } from "../world/build";
+import { cardOf } from "../world/catalogue";
 import { button, h } from "./dom";
 
 interface Item extends Showing { /** what goes beside its name */ note: string }
-const mb = (n: number) => (n < 1e5 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${n >= 1e7 ? Math.round(n / 1e6) : (n / 1e6).toFixed(1)} MB`), day = (t: number) => new Date(t).toLocaleDateString("en", { day: "numeric", month: "short" }), clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`, place = (id: string) => MAPS.find((m) => m.id === id)?.name ?? "";
+const mb = (n: number) => (n < 1e5 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${n >= 1e7 ? Math.round(n / 1e6) : (n / 1e6).toFixed(1)} MB`), day = (t: number) => new Date(t).toLocaleDateString("en", { day: "numeric", month: "short" }), clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`, place = (id: string) => cardOf(id)?.name ?? "";
 const seconds = (c: { from: number; to: number }) => `${Math.round(c.to - c.from)} s`;
 
 /** Hands somebody a file. It never leaves this computer unless they send it. */

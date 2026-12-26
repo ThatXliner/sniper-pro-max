@@ -3,6 +3,7 @@ import type { Collision } from "../engine/world";
 import type { Bot, Cue } from "./bots";
 import type { Legs } from "./config";
 import { leaps, linksOf, perform, type Leaps, type Link, type Way } from "./links";
+import type { MapDef } from "../world/kit";
 import type { Nav } from "./nav";
 import { FLICK, Pad, facing, turned } from "./pad";
 import { BODY_RADIUS, Player, WALK, type MoveEvent } from "./player";
@@ -36,7 +37,7 @@ const flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z -
 export class Ground {
   readonly leaps: Leaps; legs: Legs = "classic"; /** how hard it pulls down, as a share of normal */ gravity = 1; now = 0; readonly banned = new Map<Link, number>();
   /** how often each thing happened, for `tools/legs.ts` */ readonly tally: Record<string, number> = {};
-  constructor(readonly world: Collision, readonly nav: Nav, map: string, readonly floor: number) { this.leaps = leaps(nav, linksOf(map, nav)); }
+  constructor(readonly world: Collision, readonly nav: Nav, map: Pick<MapDef, "links">, readonly floor: number) { this.leaps = leaps(nav, linksOf(map, nav)); }
   /** places somebody has been caught on twice running, and until when everyone goes round them */ readonly bad: { x: number; y: number; z: number; until: number }[] = [];
   /** `toll` with those in it. */
   round(from: THREE.Vector3, toll?: (x: number, z: number) => number) {

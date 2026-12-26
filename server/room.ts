@@ -14,6 +14,7 @@ import { blinds, caught, SHOVE, thrower } from "../src/game/throws";
 import { FALL, WALL, Walls } from "../src/game/wall";
 import { AGAIN, BREAK, EVERY, IDLE, MOST, QUIET, most, RULES, r2, r3, settled, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "../src/net/protocol";
 import { LIVE, botsFor, fresh, mend, playable, strike, type Rules } from "../src/net/rules";
+import { cardOf } from "../src/world/catalogue";
 import type { MapDef } from "../src/world/kit";
 import type { Rated } from "../src/net/glicko";
 import { Ledger, judge, record } from "./verify";
@@ -55,9 +56,9 @@ export class Guest implements Person {
 export class Room {
   people: Guest[] = []; squad!: Squad; score: [number, number] = [0, 0]; clock = 0; /** seconds of the break left, 0 while playing */ rest = 0;
   /** what the owner of a private room has set, or what an open one always is */ rules: Rules; /** who holds a private room's rules: whoever has been in it longest */ owner: Guest | null = null; /** a private room's people are in the lobby, not a match */ lobby: boolean;
-  private bullets!: Bullets; private smoke!: Smoke; private walls!: Walls; /** the map and this room's walls on it */ private world!: Collision; /** seconds this room has run */ now = 0; private ticks = 0; /** seconds since anyone fired */ private quiet = 0; private nextId = 1000; /** the two who play a ranked match, and what settles it */ private match: { users: [number, number]; rate: Rate; born: number } | null = null; /** both have arrived and it has begun */ private begun = false; /** it has been settled */ done = false;
+  private bullets!: Bullets; private smoke!: Smoke; private walls!: Walls; /** the map and this room's walls on it */ private world!: Collision; /** seconds this room has run */ now = 0; private ticks = 0; /** seconds since anyone fired */ private quiet = 0; private nextId = 1000; /** the two who play a ranked match, and what settles it */ private match: { users: [number, number]; rate: Rate; born: number } | null = null; /** both have arrived and it has begun */ private begun = false; /** it has been settled */ done = false; /** a map for the lobby is being built */ private laying = false;
   /** `grounds` makes it private: a lobby where the owner picks the map and the rules, and starts the match. */
-  constructor(readonly key: string, public ground: Ground, difficulty: Difficulty = "normal", readonly kind: Kind = "live", private grounds?: (map: string) => Ground | undefined) {
+  constructor(readonly key: string, public ground: Ground, difficulty: Difficulty = "normal", readonly kind: Kind = "live", private grounds?: (map: string) => Promise<Ground>) {
     const k = RULES[kind], side = { seats: k.seats, bots: kind !== "ranked" };
     this.rules = grounds ? fresh(ground.def.id, difficulty) : { ...structuredClone(LIVE), map: ground.def.id, skill: difficulty, sides: [{ ...side }, { ...side }], goal: k.goal, limit: k.limit, respawn: 1.7 };
     this.lobby = !!grounds; if (!this.lobby) this.arena();
@@ -85,6 +86,8 @@ export class Room {
   /** Seats nobody has yet on this team. */
   private free(team: Team) { return this.rules.sides[team].seats - this.count(team); }
   get full() { return this.free(0) <= 0 && this.free(1) <= 0; }
+  /** The map the rules ask for is the one that's laid out. In a lobby it takes a moment after the owner picks another. */
+  get ready() { return this.ground.def.id === this.rules.map; }
   get ranked() { return this.kind === "ranked"; }
   /** Nobody is coming and nobody is left, so the room can go. */
   get dead() { return this.ranked && !this.people.length && (this.done || !this.match || this.now - this.match.born > ARRIVE); }
@@ -114,25 +117,33 @@ export class Room {
     if (this.ranked && this.full && !this.begun) { this.begun = true; this.fresh(); }
     return g;
   }
-  private hello(g: Guest): Down { return { t: "welcome", id: g.id, team: g.team, seats: this.seats(), smoke: this.lobby ? [] : this.smoke.clouds.map((c) => [...flat(c.at), r2(c.t)]), walls: this.lobby ? [] : this.walls.list.map((w) => [w.key, ...flat(w.plan.at), w.plan.yaw, r2(w.t), this.walls.gone(w)]), rest: r2(this.rest === Infinity ? 0 : this.rest), ...(this.grounds ? { priv: { rules: this.rules, owner: this.owner!.id, lobby: this.lobby } } : {}) }; }
+  private hello(g: Guest): Down { return { t: "welcome", id: g.id, team: g.team, seats: this.seats(), smoke: this.lobby ? [] : this.smoke.clouds.map((c) => [...flat(c.at), r2(c.t)]), walls: this.lobby ? [] : this.walls.list.map((w) => [w.key, ...flat(w.plan.at), w.plan.yaw, r2(w.t), this.walls.gone(w)]), rest: r2(this.rest === Infinity ? 0 : this.rest), ...(this.grounds ? { priv: { rules: this.rules, owner: this.owner!.id, lobby: this.lobby, ready: this.ready } } : {}) }; }
   private welcome(g: Guest) { g.send(this.hello(g)); }
   leave(g: Guest) {
     const i = this.people.indexOf(g); if (i < 0) return;
     // somebody in a ranked match who drops out keeps their seat for a while
     if (this.match && !this.done) { g.gone = this.now; g.send = () => {}; this.away(g); return; }
     this.people.splice(i, 1); if (!this.lobby) for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } this.fill(g.team); this.tell({ t: "seats", seats: this.seats() });
-    if (g === this.owner) { this.owner = this.people[0] ?? null; if (this.owner && this.grounds) this.tell({ t: "rules", rules: this.rules, owner: this.owner.id }); }
+    if (g === this.owner) { this.owner = this.people[0] ?? null; if (this.grounds) this.post(); }
+  }
+  /** Tells everyone how a private room stands. */
+  private post() { if (this.owner) this.tell({ t: "rules", rules: this.rules, owner: this.owner.id, ready: this.ready }); }
+  /** Gets the map the owner has picked, one at a time however many they go through. The old one stays until the new one is there, and is picked again if it never is. */
+  private async lay() {
+    if (this.laying) return; this.laying = true;
+    while (!this.ready && this.people.length) { const map = this.rules.map; try { const g = await this.grounds!(map); if (this.rules.map === map) this.ground = g; } catch (e) { console.error(map, e); if (this.rules.map === map) this.rules = { ...this.rules, map: this.ground.def.id }; } }
+    this.laying = false; this.post();
   }
   /** What the owner asks of a lobby: other rules, somebody on the other team, or the match to begin. Nobody else's word counts, and not while a match is on. */
   private manage(g: Guest, m: Extract<Up, { t: "rules" | "move" | "start" }>) {
     if (!this.grounds || g !== this.owner || !this.lobby) return;
-    if (m.t === "rules") { const next = mend(this.rules, m.p, { known: (id) => !!this.grounds!(id), held: [this.count(0), this.count(1)] }); if (JSON.stringify(next) !== JSON.stringify(this.rules)) { this.rules = next; this.tell({ t: "rules", rules: next, owner: g.id }); } }
+    if (m.t === "rules") { const next = mend(this.rules, m.p, { known: (id) => !!cardOf(id), held: [this.count(0), this.count(1)] }); if (JSON.stringify(next) !== JSON.stringify(this.rules)) { this.rules = next; this.post(); if (!this.ready) void this.lay(); } }
     else if (m.t === "move") { const who = this.people.find((p) => p.id === m.id), team = m.team === 1 ? 1 : 0; if (who && who.team !== team && this.free(team) > 0) { who.team = team; this.tell({ t: "seats", seats: this.seats() }); } }
     else this.start();
   }
   /** Lays out the map the room has picked, puts bots in the empty seats, and welcomes everyone to it. */
   private start() {
-    if (!this.lobby || !this.people.length || !playable(this.rules)) return; this.ground = this.grounds!(this.rules.map) ?? this.ground; this.lobby = false; this.score = [0, 0]; this.clock = this.quiet = this.rest = 0; this.arena();
+    if (!this.lobby || !this.people.length || !playable(this.rules) || !this.ready) return; this.lobby = false; this.score = [0, 0]; this.clock = this.quiet = this.rest = 0; this.arena();
     for (const g of this.people) { g.kills = g.assists = g.deaths = g.heads = 0; g.alive = false; g.hp = 100; g.heard = g.played = this.now; g.thrown = []; g.decoy = null; }
     for (const g of this.people) this.welcome(g);
   }

@@ -1,5 +1,4 @@
-import type { Kit, MapDef, Opening, Post } from "../kit";
-import { SPACES } from "../../engine/space";
+import type { Kit, MapPlan, Opening, Post } from "../kit";
 import type { PropId } from "../props";
 
 const posts: Post[] = [];
@@ -196,11 +195,9 @@ function build(k: Kit) {
   for (const s of [-1, 1]) { k.wall("concrete", "z", -12.15, Math.min(s * 40, s * 44), Math.max(s * 40, s * 44), 0, HALL, T); }
 }
 
-export const annex: MapDef = {
+const annex: MapPlan = {
   id: "annex",
-  reverb: SPACES.annex!,
-  name: "Night Shift",
-  blurb: "Rooms off one long corridor, a metro platform, a cold yard.",
+  sound: { music: "annex", bed: "annex" },
   bounds: { min: [-27.5, -1.6, -44], max: [26, 9.5, 44] },
   sky: { hdr: "qwantani_moonrise_puresky", sunAzimuth: 1.15, sunColor: [0.8, 1.15, 1.9], skyScale: 0.26 },
   look: { exposure: 1.55, fogDensity: 0.009, fogHeight: 7, fogTint: [0.85, 0.95, 1.1], shafts: 1.4, lift: [0.0, 0.006, 0.016], gain: [1.0, 1.0, 1.02], saturation: 1.08, bloom: 0.1 },
@@ -224,3 +221,4 @@ export const annex: MapDef = {
   ],
   build,
 };
+export default annex;

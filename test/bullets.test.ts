@@ -7,7 +7,8 @@ import { EARLY, READY } from "../src/game/reload";
 import { GUNS, PARTS, RAMROD, RIFLES, ZERO, fade, fitted, gap, harm, holdover, pace, picture, rapid, toKill, ttk, tuned, volley, zeroLift, type Rifle, loadSettings, through } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { GLASS, RUNGS, holds, ladder } from "../src/ui/holds";
-import { MAPS, buildKit } from "../src/world/build";
+import { buildKit } from "../src/world/build";
+import { MAPS } from "./originals";
 import { Kit } from "../src/world/kit";
 
 /** Fires level with the zeroed scope, or tilted up by `raised` radians, at a wall and reports how far below you it lands. */

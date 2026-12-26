@@ -9,7 +9,7 @@ import { Nav } from "../src/game/nav";
 import { Score } from "../src/game/score";
 import { readTotals } from "../src/game/totals";
 import type { Down } from "../src/net/protocol";
-import { MAPS, buildKit } from "../src/world/build";
+import { buildKit, loadMap } from "../src/world/build";
 
 setDefaultTimeout(60_000);
 const who = (id: number, team: 0 | 1) => ({ id, team }) as Actor;
@@ -50,7 +50,7 @@ test("an assist that counts as a kill is a kill in every count, with a toast of 
 test("saves from before assists read as none", () => { expect(readTotals({ kills: 4 }).assists).toBe(0); });
 
 let ground: Ground;
-beforeAll(async () => { const def = MAPS[0]!, collision = new Collision(buildKit(def).soup); ground = { def, collision, nav: new Nav(collision, def), soldier: (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene }; });
+beforeAll(async () => { const def = await loadMap("souk"), collision = new Collision(buildKit(def).soup); ground = { def, collision, nav: new Nav(collision, def), soldier: (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene }; });
 const enter = (room: Room, name: string) => { const got: Down[] = [], g = room.join(name, (m) => got.push(m)); room.hear(g, { t: "spawn", p: [0, -50, 0] }); return { g, got }; };
 const hit = (room: Room, g: Guest, v: { id: number; life: number }, damage: number) => room.hear(g, { t: "hit", v: v.id, life: v.life, zone: "torso", damage, gun: "AWP", p: [0, 1, 0], n: [0, 0, 1] });
 /** `a` and `c` are on one side and `b` on the other */

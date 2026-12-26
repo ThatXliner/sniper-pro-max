@@ -9,16 +9,18 @@ export interface Tone { ir: IrName; wet: number }
 export interface Space { open: Tone; shut: Tone }
 
 const tone = (ir: IrName, wet: number): Tone => ({ ir, wet });
-/** By map id. Saved clips find theirs from the bed they were recorded over. */
-export const SPACES: Record<string, Space> = {
+/** By the bed of sound it goes with. Each has music, a bed and a way of ringing, and a map picks from them. Saved clips find theirs from the bed they were recorded over. */
+export const SPACES = {
   dunes: { open: tone("ir_open", 0.05), shut: tone("ir_room", 0.3) },
   quarry: { open: tone("ir_open", 0.34), shut: tone("ir_room", 0.36) },
   rooftops: { open: tone("ir_open", 0.28), shut: tone("ir_room", 0.3) },
   souk: { open: tone("ir_open", 0.2), shut: tone("ir_room", 0.34) },
   annex: { open: tone("ir_room", 0.26), shut: tone("ir_room", 0.4) },
   freighter: { open: tone("ir_hall", 0.3), shut: tone("ir_hall", 0.46) },
-};
-export const spaceOfBed = (bed: string): Space => SPACES[bed.replace(/^amb_/, "")] ?? SPACES.souk!;
+} satisfies Record<string, Space>;
+/** A set of music and background sound: `music_souk` and `amb_souk`, say. */
+export type ScoreId = keyof typeof SPACES;
+export const spaceOfBed = (bed: string): Space => (SPACES as Record<string, Space>)[bed.replace(/^amb_/, "")] ?? SPACES.souk;
 /** How far under cover a saved clip sounds, since nobody wrote down where the camera was. */
 export const CLIP_SHUT = 0.25;
 

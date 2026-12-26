@@ -160,7 +160,7 @@ export class Squad implements Cast {
   /** Gives it legs like yours, or takes them off it, whichever this level says. */
   private shoe(b: Bot) {
     if (!this.skill.craft?.legs) { if (b.feet) { b.feet = null; b.brain = { do: "think" }; } return; }
-    this.ground ??= new Ground(this.world, this.nav, this.def.id, this.def.bounds.min[1] - 3); b.lift = b.rise = 0; b.feet ??= new Feet(b, this.ground, (kind, at) => this.hooks.cue(b, kind, at)); b.feet.place(b.pos, b.yaw);
+    this.ground ??= new Ground(this.world, this.nav, this.def, this.def.bounds.min[1] - 3); b.lift = b.rise = 0; b.feet ??= new Feet(b, this.ground, (kind, at) => this.hooks.cue(b, kind, at)); b.feet.place(b.pos, b.yaw);
   }
   /** How often its legs did each thing, for the reports. */
   get tally() { return this.ground?.tally ?? {}; }

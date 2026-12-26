@@ -12,7 +12,8 @@ import { Player } from "../src/game/player";
 import { BACK, LONGEST_TAKE, Reel, type Cut } from "../src/game/reel";
 import { JOINTS, type Rig } from "../src/game/rig";
 import { DOING, FLAG, FORMAT, MOVES, between, pack, read, soundNames, unpack, type Body, type Me } from "../src/game/tape";
-import { MAPS, buildKit } from "../src/world/build";
+import { buildKit } from "../src/world/build";
+import { MAPS } from "./originals";
 
 const V = THREE.Vector3, at = (x = 0, y = 0, z = 0, o: Partial<Me> = {}) => new Proxy({ x, y, z, cx: x, cy: y + 1.6, cz: z, tall: 1.78, fov: 60, flags: FLAG.alive, clear: 1, ...o } as Me, { get: (m, k) => (m as unknown as Record<string | symbol, number>)[k] ?? 0 });
 /** A reel with a match on, and a way to let time pass in it. */

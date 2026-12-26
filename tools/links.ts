@@ -1,12 +1,14 @@
-/** Finds the ways round each map that walking can't manage: `bun tools/links.ts [map]`. Runs, jumps, climbs and drops off every edge of the floor with your own legs, keeps what saves a good stretch of walking and comes off every time, and writes `src/world/links.json`. Run it after moving geometry. */
+/** Finds the ways round each map that walking can't manage: `bun tools/links.ts [map,map]`. Runs, jumps, climbs and drops off every edge of the floor with your own legs, keeps what saves a good stretch of walking and comes off every time, and writes them to `src/world/links/`, a file for each map, so several of these can run at once. Run it after moving geometry. */
 import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import { KINDS, TRIALS, attempt, leaps, type Link, type LinkKind, type Row } from "../src/game/links";
 import { Nav } from "../src/game/nav";
-import { buildKit, MAPS } from "../src/world/build";
+import { buildKit } from "../src/world/build";
+import { cardOf } from "../src/world/catalogue";
 import type { MapDef } from "../src/world/kit";
+import { pick } from "./pick";
 
-const FILE = process.env.OUT ?? "src/world/links.json", WAYS = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(Math.sin((i * Math.PI) / 4), 0, -Math.cos((i * Math.PI) / 4))), DOWN = new THREE.Vector3(0, -1, 0);
+const DIR = process.env.OUT ?? "src/world/links", WAYS = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(Math.sin((i * Math.PI) / 4), 0, -Math.cos((i * Math.PI) / 4))), DOWN = new THREE.Vector3(0, -1, 0);
 /** Two links this close at both ends are the same one. */
 const APART = 1.4;
 /** Plenty for any map, and it keeps the file small enough to load with the game. */
@@ -50,9 +52,10 @@ function land(world: Collision, l: Link): { at: THREE.Vector3; secs: number; low
 }
 if (import.meta.main) {
   const r2 = (n: number) => Math.round(n * 100) / 100;
-  for (const def of MAPS.filter((m) => !process.argv[2] || m.id === process.argv[2])) {
-    const cpu = process.cpuUsage().user, { links, nav, runs, found } = find(def), n = (k: LinkKind) => links.filter((l) => l.kind === k).length, file = Bun.file(FILE), /* read again each time, so two of these can do a map each */ all = ((await file.exists()) ? await file.json() : {}) as Record<string, { cells: number; rows: Row[] }>; all[def.id] = { cells: nav.size, rows: links.map((l) => [KINDS.indexOf(l.kind), ...l.from.toArray(), ...l.to.toArray(), l.at, l.secs].map(r2) as Row) };
+  for (const def of await pick(process.argv[2])) {
+    const cpu = process.cpuUsage().user, { links, nav, runs, found } = find(def), n = (k: LinkKind) => links.filter((l) => l.kind === k).length, rows = links.map((l) => [KINDS.indexOf(l.kind), ...l.from.toArray(), ...l.to.toArray(), l.at, l.secs].map(r2) as Row);
     console.log(`${def.id}: ${links.length} links of ${found} found (${KINDS.map((k) => `${n(k)} ${k}`).join(", ")}), ${leaps(nav, links).open.size - 1} places you can't walk to, ${runs} runs, ${Math.round((process.cpuUsage().user - cpu) / 1e6)} s`);
-    await Bun.write(FILE, `{\n${Object.entries(all).map(([k, v]) => `"${k}":${JSON.stringify(v)}`).join(",\n")}\n}\n`);
+    await Bun.write(`${DIR}/${def.id}.json`, `${JSON.stringify({ cells: nav.size, rows })}\n`);
+    if (!cardOf(def.id)!.links) console.log(`  now give it \`links: () => import("./links/${def.id}.json")\` in src/world/catalogue.ts`);
   }
 }

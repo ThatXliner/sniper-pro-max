@@ -1,5 +1,4 @@
-import type { Kit, MapDef, Opening, Post } from "../kit";
-import { SPACES } from "../../engine/space";
+import type { Kit, MapPlan, Opening, Post } from "../kit";
 import type { PropId } from "../props";
 import { SIGNS, SIGN_SHEET, type SignId } from "../signs";
 import type { SurfaceId } from "../surfaces";
@@ -798,11 +797,9 @@ const LANES: V3[][] = [
 ];
 const SPAWN: V3[] = [[-3, 0, 44], [3, 0, 44.5], [-15.5, 0, 46.5], [-20.5, 0, 45], [15, 0, 43], [18.5, 0, 44.5], [-13, 0, 43.5], [22, 0, 41]];
 
-export const rooftops: MapDef = {
+const rooftops: MapPlan = {
   id: "rooftops",
-  reverb: SPACES.rooftops!,
-  name: "Blue Hour",
-  blurb: "Jump the roofs, cut through the flats, race the last light.",
+  sound: { music: "rooftops", bed: "rooftops" },
   bounds: { min: [-25, -7.2, -51], max: [25, 10, 51] },
   sky: { hdr: "blue_hour", sunAzimuth: -1.57, sunColor: [3.2, 1.3, 1.1], skyScale: 1 },
   look: { exposure: 1.1, fogDensity: 0.0035, fogHeight: 9, fogTint: [0.95, 0.95, 1.12], shafts: 0.8, lift: [0.004, 0.006, 0.016], gain: [0.95, 1.06, 1.01], saturation: 1.02, bloom: 0.1 },
@@ -820,3 +817,4 @@ export const rooftops: MapDef = {
   ],
   build,
 };
+export default rooftops;

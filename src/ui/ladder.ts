@@ -2,7 +2,7 @@ import type { Account } from "../net/account";
 import { PLACED, START, progress, tier } from "../net/glicko";
 import { ANYONE, reach } from "../net/queue";
 import type { Search } from "../net/search";
-import { MAPS } from "../world/build";
+import { cardOf } from "../world/catalogue";
 import { button, h } from "./dom";
 
 /** Your place on the ranked ladder as a card. Signed out, it says what ranked needs. */
@@ -24,7 +24,7 @@ export class SearchCard {
   show(s: Search | null) { clearInterval(this.timer); this.on = s; this.root.hidden = !s; if (!s) return; this.paint(); this.timer = setInterval(() => this.paint(), 250); }
   private paint() {
     const s = this.on!, r = this.root;
-    if (s.found) { const f = s.found, map = MAPS.find((m) => m.id === f.map)?.name ?? f.map; r.className = "seek found"; r.innerHTML = `<div class="t"><b>Found</b><span>${map}</span></div><p><strong></strong> <em>${tier(f.foe.r, f.foe.rd)}</em></p>`; r.querySelector("strong")!.textContent = f.foe.name; return; }
+    if (s.found) { const f = s.found, map = cardOf(f.map)?.name ?? f.map; r.className = "seek found"; r.innerHTML = `<div class="t"><b>Found</b><span>${map}</span></div><p><strong></strong> <em>${tier(f.foe.r, f.foe.rd)}</em></p>`; r.querySelector("strong")!.textContent = f.foe.name; return; }
     if (s.why) { r.className = "seek"; r.innerHTML = `<div class="t"><b>No match</b></div><small></small>`; r.querySelector("small")!.textContent = s.why; return; }
     const w = s.waited, k = reach(w), any = k === Infinity, lo = Math.round(s.r - k), hi = Math.round(s.r + k), at = (n: number) => `${Math.max(0, Math.min(100, 50 + ((n - s.r) / (reach(ANYONE - 1) * 1.1)) * 50))}%`;
     // the bar always covers the widest range there is before anyone will do, so it visibly grows

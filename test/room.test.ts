@@ -7,14 +7,14 @@ import { PAINTS, RIFLES, fade } from "../src/game/config";
 import { DEEDS } from "../src/game/manner";
 import { Nav } from "../src/game/nav";
 import { BREAK, GOAL, IDLE, RULES, SEATS, TICKS, cleanName, readUp, type Down } from "../src/net/protocol";
-import { MAPS, buildKit } from "../src/world/build";
+import { buildKit, loadMap } from "../src/world/build";
 
 // whole matches are played out in here, which takes a while on a busy machine
 setDefaultTimeout(60_000);
 
 let ground: Ground;
 beforeAll(async () => {
-  const def = MAPS[0]!, collision = new Collision(buildKit(def).soup), soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene;
+  const def = await loadMap("souk"), collision = new Collision(buildKit(def).soup), soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene;
   ground = { def, collision, nav: new Nav(collision, def), soldier };
 });
 const rifle = RIFLES[0]!;

@@ -76,9 +76,9 @@ export class Collision {
   private ray = new THREE.Ray();
   private tri = new THREE.Triangle();
   private seg = new THREE.Line3(); private box = new THREE.Box3(); private a = new THREE.Vector3(); private b = new THREE.Vector3();
-  constructor(soup: { pos: number[]; surface: number[]; solid: number[] }) {
+  constructor(soup: { pos: ArrayLike<number>; surface: ArrayLike<number>; solid: number[] | Uint8Array }) {
     const keep: number[] = [];
-    soup.solid.forEach((s, i) => { if (s) keep.push(i); });
+    soup.solid.forEach((s: number, i: number) => { if (s) keep.push(i); });
     const pos = new Float32Array(keep.length * 9);
     this.surf = new Uint8Array(keep.length); this.clip = new Uint8Array(keep.length);
     keep.forEach((t, k) => { for (let i = 0; i < 9; i++) pos[k * 9 + i] = soup.pos[t * 9 + i]!; this.surf[k] = soup.surface[t]!; this.clip[k] = soup.solid[t] === 2 ? 1 : 0; });
@@ -212,6 +212,25 @@ function propMeshes(id: PropId) {
   return p;
 }
 
+/** Takes shapes off the graphics card, whatever `keep` says is still wanted aside. Three puts one back if it's drawn again, so a shape something else shares only costs the time to send it. */
+export function unload(o: THREE.Object3D, keep?: Set<THREE.BufferGeometry>) {
+  o.traverse((q) => {
+    // everybody's clothes are shared, and only the bones are their own
+    if (q instanceof THREE.SkinnedMesh) { q.skeleton.dispose(); return; }
+    if (q instanceof THREE.InstancedMesh) q.dispose(); if (q instanceof THREE.Mesh && !keep?.has(q.geometry)) q.geometry.dispose();
+  });
+}
+/** The map on the graphics card, and the light its sky gives. */
+let shown: { group: THREE.Group; sky: THREE.Texture; light: THREE.WebGLRenderTarget } | null = null;
+const texturesOf = (m: THREE.Mesh) => Object.values(m.material as THREE.Material).filter((v) => v instanceof THREE.Texture);
+/** Takes the map before this one off the graphics card, except for what this one is built of too. */
+async function swap(next: NonNullable<typeof shown>) {
+  const was = shown; shown = next; if (!was) return;
+  const meshes: THREE.Mesh[] = []; next.group.traverse((o) => { if (o instanceof THREE.Mesh) meshes.push(o); }); const textures = new Set(meshes.flatMap(texturesOf));
+  unload(was.group, new Set(meshes.map((m) => m.geometry))); was.sky.dispose(); was.light.dispose();
+  for (const t of [...texCache.values(), ...(await Promise.all(propCache.values())).flat().flatMap(texturesOf)]) if (!textures.has(t)) t.dispose();
+}
+
 export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, last?: boolean) => void = () => {}): Promise<World> {
   const kit = buildKit(def), group = new THREE.Group();
   for (const [id, b] of kit.batches) {
@@ -252,18 +271,19 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   const hdr = await skyFile; stage("Lighting the sky");
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   const pm = new THREE.PMREMGenerator(pipe.renderer);
-  scene.environment = pm.fromEquirectangular(hdr).texture; pm.dispose();
+  const light = pm.fromEquirectangular(hdr); scene.environment = light.texture; pm.dispose();
   scene.background = hdr;
   scene.backgroundIntensity = def.sky.skyScale * 1.6; scene.environmentIntensity = def.sky.skyScale;
   scene.backgroundRotation.y = scene.environmentRotation.y = meta.skyTurn as number;
 
-  const light = new THREE.DirectionalLight(new THREE.Color(...def.sky.sunColor), 1);
-  light.position.copy(sun); group.add(light);
+  const lamp = new THREE.DirectionalLight(new THREE.Color(...def.sky.sunColor), 1);
+  lamp.position.copy(sun); group.add(lamp);
   scene.add(group);
   stage("Waiting on textures"); await texturesReady(); stage("Building the map", true);
   pipe.setLook(def.look, def.sky.sunColor);
   const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
   pipe.shadows.renderStatic(scene, bounds);
   setWater(def); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
+  await swap({ group, sky: hdr, light });
   return { def, group, collision: new Collision(kit.soup), sun, bounds, stamp: stamp(kit) };
 }

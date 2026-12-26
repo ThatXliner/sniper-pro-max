@@ -1,13 +1,14 @@
 /**
  * Offline light bake. Traces sun, sky and lamp light with colour bounces into a grid of L1 spherical-harmonic probes.
- *   bun tools/bake.ts [map] [--rays 160] [--step 0.75]
+ *   bun tools/bake.ts [map,map] [--rays 160] [--step 0.75]
  * Without --step the probes stand 0.75 m apart, or as far as it takes to keep a big map to PROBES of them. One bake runs at a time, whoever asks.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import * as THREE from "three";
 import { MeshBVH } from "three-mesh-bvh";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
-import { MAPS, buildKit, mapById } from "../src/world/build";
+import { buildKit, loadMap } from "../src/world/build";
+import { pick } from "./pick";
 import { alone } from "./alone";
 import { SURFACES, SURFACE_IDS, hexLinear } from "../src/world/surfaces";
 
@@ -50,8 +51,8 @@ function sky(file: string, azimuth: number, skyScale: number) {
   return { sun, elev, turn, sample };
 }
 
-function scene(id: string, step: number) {
-  const def = mapById(id), kit = buildKit(def);
+async function scene(id: string, step: number) {
+  const def = await loadMap(id), kit = buildKit(def);
   const keep: number[] = [];
   kit.soup.solid.forEach((s, i) => { if (s !== 2) keep.push(i); });
   const pos = new Float32Array(keep.length * 9), albedo = new Float32Array(keep.length * 3), glow = new Float32Array(keep.length * 3), nrm = new Float32Array(keep.length * 3);
@@ -92,10 +93,10 @@ function sampler(data: Float32Array, dim: number[], min: readonly number[], step
 }
 
 if (isWorker) {
-  let ctx: ReturnType<typeof scene> | null = null, sk: ReturnType<typeof sky>;
-  self.onmessage = (e: MessageEvent<Job & { from: number; to: number; bounce: number }>) => {
+  let ctx: Awaited<ReturnType<typeof scene>> | null = null, sk: ReturnType<typeof sky>;
+  self.onmessage = async (e: MessageEvent<Job & { from: number; to: number; bounce: number }>) => {
     const j = e.data;
-    if (!ctx) { ctx = scene(j.map, j.step); sk = sky(ctx.def.sky.hdr, ctx.def.sky.sunAzimuth, ctx.def.sky.skyScale); }
+    if (!ctx) { ctx = await scene(j.map, j.step); sk = sky(ctx.def.sky.hdr, ctx.def.sky.sunAzimuth, ctx.def.sky.skyScale); }
     const { bvh, albedo, glow, nrm, cloth, dim, min, kit, def } = ctx;
     const out = new Float32Array(j.shared), prev = new Float32Array(j.prev), valid = new Uint8Array(j.valid);
     const probe = sampler(prev, dim, min, j.step);
@@ -165,12 +166,12 @@ if (isWorker) {
   };
 } else {
   await alone("bake");
-  const only = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : null;
+  const only = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : undefined;
   const threads = Math.max(2, navigator.hardwareConcurrency - 1);
-  for (const def of MAPS.filter((m) => !only || m.id === only)) {
+  for (const def of await pick(only)) {
     const t0 = performance.now();
     const [w, h, d] = [0, 1, 2].map((i) => def.bounds.max[i]! - def.bounds.min[i]!) as [number, number, number], step = arg("step", Math.max(0.75, Math.round(Math.cbrt((w * h * d) / PROBES) * 20) / 20)), rays = arg("rays", 160);
-    const { dim } = scene(def.id, step), n = dim[0] * dim[1] * dim[2];
+    const { dim } = await scene(def.id, step), n = dim[0] * dim[1] * dim[2];
     const workers = Array.from({ length: threads }, () => new Worker(import.meta.url));
     let cur = new SharedArrayBuffer(n * 48), prev = new SharedArrayBuffer(n * 48);
     const valid = new SharedArrayBuffer(n);

@@ -3,7 +3,7 @@ import { DIFFICULTY, GUNS, LEVELS, STOCK, TUNE_RANGE, type Tune } from "../game/
 import type { Live } from "../net/live";
 import { ARMORY, HITSCAN, LIVE, PRESETS, playable, preset, type Rules } from "../net/rules";
 import type { Seat, Team } from "../net/protocol";
-import { MAPS } from "../world/build";
+import { CATALOGUE, cardOf } from "../world/catalogue";
 import { button, h, slider } from "./dom";
 
 type Tab = "match" | "weapons" | "world";
@@ -69,9 +69,9 @@ export class Lounge {
   }
   private match() {
     const r = this.r, out: HTMLElement[] = [], maps = h("div", "lgmaps");
-    for (const m of MAPS) { const b = button(m.id === r.map ? "on" : "", `<img src="${file(`/ui/map-${m.id}.webp`)}" alt="" draggable="false"/><b>${m.name}</b>`, () => this.ask({ map: m.id })); b.disabled = !this.owns; b.setAttribute("aria-pressed", String(m.id === r.map)); maps.append(b); }
+    for (const m of CATALOGUE) { const b = button(m.id === r.map ? "on" : "", `<img src="${file(`/ui/map-${m.id}.webp`)}" alt="" draggable="false"/><b>${m.name}</b>`, () => this.ask({ map: m.id })); b.disabled = !this.owns; b.setAttribute("aria-pressed", String(m.id === r.map)); maps.append(b); }
     out.push(h("div", "r tall", "<span>Map</span>"), maps);
-    out[0]!.append(h("p", "note", MAPS.find((m) => m.id === r.map)?.blurb ?? ""));
+    out[0]!.append(h("p", "note", cardOf(r.map)?.blurb ?? ""));
     out.push(this.opts("Win at", [...GOALS.map((g) => ({ label: g ? String(g) : "No limit", on: r.goal === g, set: () => this.ask({ goal: g }) }))], { on: r.goal > 0 && !GOALS.includes(r.goal), value: r.goal || 50, unit: "kills", min: 1, max: 999, set: (v) => this.ask({ goal: v }) }));
     out.push(this.opts("Time", TIMES.map((t) => ({ label: t ? `${t / 60} min` : "No limit", on: r.limit === t, set: () => this.ask({ limit: t }) })), { on: r.limit > 0 && !TIMES.includes(r.limit), value: Math.round((r.limit || 300) / 6) / 10, unit: "min", min: 0.5, max: 120, step: 0.5, set: (v) => this.ask({ limit: Math.round(v * 60) }) }));
     if (r.sides.some((s) => s.bots)) out.push(this.opts("Bot skill", LEVELS.map((d) => ({ label: DIFFICULTY[d].name, on: r.skill === d, set: () => this.ask({ skill: d }) }))));
@@ -114,7 +114,7 @@ export class Lounge {
     const f = h("div", "start"), l = this.live; let go: HTMLButtonElement;
     if (!l.lobby && l.rest > 0) { go = button("solid", `Back in the lobby in ${Math.ceil(l.rest)}`, () => {}); go.disabled = true; f.append(go, h("p", "", "The match is over. Everyone comes back here.")); setTimeout(() => this.root.isConnected && this.update(), 500); }
     else if (!l.lobby) { go = button("solid", "Join the match", () => this.hooks.join()); f.append(go, h("p", "", "A match is on. You take a seat on the smaller side.")); }
-    else if (l.owns) { const ok = !l.rules || playable(l.rules); go = button("solid", "Start match", () => { this.hooks.click(); this.hooks.start(); }); go.disabled = !ok; f.append(go, h("p", ok ? "" : "warn", ok ? "Rules lock when the match starts. You come back here after it ends." : "Allow at least one weapon to start.")); }
+    else if (l.owns) { const ok = !l.rules || playable(l.rules), map = cardOf(l.rules?.map ?? "")?.name; go = button("solid", l.ready ? "Start match" : `Getting ${map} ready`, () => { this.hooks.click(); this.hooks.start(); }); go.disabled = !ok || !l.ready; f.append(go, h("p", ok ? "" : "warn", ok ? "Rules lock when the match starts. You come back here after it ends." : "Allow at least one weapon to start.")); }
     else { go = button("solid", "Waiting for the owner", () => {}); go.disabled = true; f.append(go, h("p", "", `The owner, ${this.live.roster.find((s) => s.id === l.owner)?.name ?? "who made the room"}, starts the match.`)); }
     f.append(button("link", "Leave room", () => this.hooks.leave())); return f;
   }

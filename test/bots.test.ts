@@ -12,7 +12,8 @@ import { Haunts, SPOT } from "../src/game/haunts";
 import { fly } from "../src/game/lob";
 import { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
-import { MAPS, buildKit } from "../src/world/build";
+import { buildKit } from "../src/world/build";
+import { MAPS } from "./originals";
 
 // whole matches are played out in here, which takes a while on a busy machine
 setDefaultTimeout(60_000);

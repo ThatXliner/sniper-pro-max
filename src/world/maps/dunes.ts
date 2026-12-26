@@ -1,5 +1,4 @@
-import type { Kit, MapDef, Post } from "../kit";
-import { SPACES } from "../../engine/space";
+import type { Kit, MapPlan, Post } from "../kit";
 import { block8, flat, rig, tube, unseen } from "../shapes";
 import { flight, railing } from "../steelwork";
 import type { SurfaceId } from "../surfaces";
@@ -469,11 +468,9 @@ function build(k: Kit) {
   k.clip(-EDGE - 3, -EDGE, -6, 30, -170, 170); k.clip(EDGE, EDGE + 3, -6, 30, -170, 170); for (const f of [1, -1]) k.clip(-EDGE, EDGE, -6, 30, f > 0 ? END : -END - 3, f > 0 ? END + 3 : -END);
 }
 
-export const dunes: MapDef = {
+const dunes: MapPlan = {
   id: "dunes",
-  reverb: SPACES.dunes!,
-  name: "Empty Quarter",
-  blurb: "A desert town between two dunes. Hold a roof, run the trench, or shoot over all of it.",
+  sound: { music: "dunes", bed: "dunes" },
   bounds: { min: [-105, -5, -154], max: [105, 17, 154] },
   sky: { hdr: "syferfontein_18d_clear_puresky", sunAzimuth: 1.3, sunColor: [13.5, 10.2, 6.6], skyScale: 1.05 },
   look: { exposure: 0.64, fogDensity: 0.002, fogHeight: 5, fogTint: [1.1, 0.98, 0.84], shafts: 0.7, lift: [0, 0.002, 0.008], gain: [1.02, 1, 0.98], saturation: 1.08, bloom: 0.06, haze: 0.0011, gusts: 0.7 },
@@ -492,3 +489,4 @@ export const dunes: MapDef = {
   ],
   build,
 };
+export default dunes;

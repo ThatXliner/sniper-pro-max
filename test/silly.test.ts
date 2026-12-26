@@ -16,12 +16,12 @@ import { Player } from "../src/game/player";
 import { Rig } from "../src/game/rig";
 import { HOP, SHOVE, blinds, caught } from "../src/game/throws";
 import { MOST, TICKS, readUp, type Down, type V } from "../src/net/protocol";
-import { MAPS, buildKit } from "../src/world/build";
+import { buildKit, loadMap } from "../src/world/build";
 import { Kit } from "../src/world/kit";
 
 setDefaultTimeout(60_000);
 let soldier: THREE.Object3D, ground: Ground;
-beforeAll(async () => { soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene; const def = MAPS[0]!, collision = new Collision(buildKit(def).soup); ground = { def, collision, nav: new Nav(collision, def), soldier }; });
+beforeAll(async () => { soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene; const def = await loadMap("souk"), collision = new Collision(buildKit(def).soup); ground = { def, collision, nav: new Nav(collision, def), soldier }; });
 const potato = RIFLES.find((r) => r.id === "potato")!, paint = SIDEARMS.find((r) => r.id === "paintball")!, firework = SIDEARMS.find((r) => r.id === "firework")!, SILLY = [potato, paint, firework], EYE = new THREE.Vector3(0, 1.62, 0), UP = new THREE.Vector3(0, 1, 0);
 /** Somebody standing `metres` away, facing you. */
 function stand(metres: number, x = 0) { const b = new Bot(2, "b", 1, new Rig(soldier)); b.alive = true; b.pos.set(x, 0, -metres); b.yaw = Math.PI; animate(b, 1 / 60, () => {}); return b; }
@@ -83,7 +83,7 @@ test("a potato aimed level still lands on the mark at the distance its sight is 
 
 /** A room with one person in it, and a bot from the other side kept standing in the street beside where the shot lands. The rest are far away. */
 function room() {
-  const r = new Room("t", ground), got: Down[] = [], g = r.join("a", (m) => got.push(m)); r.tick(1 / TICKS); r.hear(g, { t: "spawn", p: [0, -50, 0] }); const b = r.squad.bots.find((x) => x.team !== g.team)!, { x, z } = b.pos, ends = MAPS[0]!.lanes.flat().sort((p, q) => Math.hypot(q[0]! - x, q[2]! - z) - Math.hypot(p[0]! - x, p[2]! - z))[0]!, say = (m: unknown) => r.hear(g, readUp(JSON.stringify(m))!);
+  const r = new Room("t", ground), got: Down[] = [], g = r.join("a", (m) => got.push(m)); r.tick(1 / TICKS); r.hear(g, { t: "spawn", p: [0, -50, 0] }); const b = r.squad.bots.find((x) => x.team !== g.team)!, { x, z } = b.pos, ends = ground.def.lanes.flat().sort((p, q) => Math.hypot(q[0]! - x, q[2]! - z) - Math.hypot(p[0]! - x, p[2]! - z))[0]!, say = (m: unknown) => r.hear(g, readUp(JSON.stringify(m))!);
   const hold = () => { for (const o of r.squad.bots) o.pos.set(ends[0]!, 0, ends[2]!); b.pos.set(x, 0, z); b.hp = Math.max(b.hp, 1); }, wait = (s: number) => { for (let i = 0; i < s * TICKS; i++) { hold(); r.tick(1 / TICKS); } }; b.alive = true; b.hp = 100; wait(0.1); const beside = [0, 1, 2, 3, 4, 5, 6, 7].map((i): V => [b.pos.x + 0.6 * Math.cos(i * 0.785), b.pos.y + 0.3, b.pos.z + 0.6 * Math.sin(i * 0.785)]), chests = b.chest(new THREE.Vector3()), at = beside.find((p) => ground.collision.clear(new THREE.Vector3(...p).setY(p[1] + 0.12), chests))!.map((n) => Math.round(n * 100) / 100) as V;
   const throws = (w: Rifle) => say({ t: "shot", o: [at[0], 1.6, at[2] + 8], d: [0, 0, -1], speed: w.velocity, w: w.id, drop: w.drop, quiet: false }), lands = (w: Rifle, p: V = at, on = 0) => say({ t: "splat", w: w.id, p, n: [0, 1, 0], on }), splats = () => got.filter((m) => m.t === "splat"); return { r, g, b, say, wait, throws, lands, splats, at, off: [at[0], 1, at[2] - 32] as V };
 }

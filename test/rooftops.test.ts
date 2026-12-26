@@ -3,9 +3,9 @@ import * as THREE from "three";
 import type { Action, Input } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
 import { Player } from "../src/game/player";
-import { buildKit, mapById } from "../src/world/build";
+import { buildKit, loadMap } from "../src/world/build";
 
-const world = new Collision(buildKit(mapById("rooftops")).soup);
+const world = new Collision(buildKit(await loadMap("rooftops")).soup);
 
 interface Jump { name: string; from: [number, number, number]; toward: "z-" | "z+" | "x+" | "x-"; edge: number; lands: number; past: number }
 /** Every takeoff painted on the north half. The south half is the same plan turned round. `past` is how far along the run counts as across. */

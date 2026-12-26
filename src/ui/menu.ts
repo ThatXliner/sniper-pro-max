@@ -11,7 +11,7 @@ import { freshCode, readInvite, roomCode } from "../net/invite";
 import { PLACED, label } from "../net/glicko";
 import { RULES } from "../net/protocol";
 import type { Found } from "../net/search";
-import { MAPS } from "../world/build";
+import { CATALOGUE } from "../world/catalogue";
 import { accountPanel } from "./account";
 import { CharacterScreen, powerIcon } from "./character";
 import { rank } from "./badge";
@@ -197,7 +197,7 @@ export class Menu {
     if (box) k.append(h("h1", "", "Paused")); else if (paused) k.append(this.halt()); else if (this.phase === "over" && this.result) k.append(this.report(this.result));
     const done = this.phase === "over" && !!this.result?.rated;
     if (!paused && !done) {
-      const ranked = s.mode === "ranked"; k.append(this.modes(), ranked ? h("fieldset", "maps", `<legend>Map</legend><p>The server picks one of all ${MAPS.length} when it finds you someone.</p>`) : posters(s.map, (v) => { s.map = v; this.save(); this.click(); this.render(); })); if (online(s.mode) && !ranked) opts.append(...this.live());
+      const ranked = s.mode === "ranked"; k.append(this.modes(), ranked ? h("fieldset", "maps", `<legend>Map</legend><p>The server picks one of all ${CATALOGUE.length} when it finds you someone.</p>`) : posters(s.map, (v) => { s.map = v; this.save(); this.click(); this.render(); })); if (online(s.mode) && !ranked) opts.append(...this.live());
     }
     if (!online(s.mode) || (s.mode === "private" && !paused)) opts.append(this.choice(sandbox ? "How good they are" : "Bots", LEVELS.map((d) => ({ v: d, label: DIFFICULTY[d].name, note: DIFFICULTY[d].blurb })), levelOf(s), (v) => { if (box) box.train(v); else if (sandbox) s.sandbox.level = v; else s.difficulty = v; }));
     const legs = this.choice("Legs", [{ v: "classic", label: "Classic", note: "Sprint, slide, dive, hop, climb." }, { v: "flow", label: "Flow", note: "Adds wall running, jumping off walls and a double jump." }], s.legs, (v) => { s.legs = v; }); opts.append(legs);

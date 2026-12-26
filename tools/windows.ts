@@ -4,8 +4,9 @@ import type { Action, Input } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
 import { Nav } from "../src/game/nav";
 import { Player } from "../src/game/player";
-import { buildKit, MAPS } from "../src/world/build";
+import { buildKit } from "../src/world/build";
 import type { MapDef } from "../src/world/kit";
+import { pick } from "./pick";
 
 const WAYS = 8, up = new THREE.Vector3(0, 1, 0), down = new THREE.Vector3(0, -1, 0);
 export interface Window { from: THREE.Vector3; yaw: number; /** how high the sill is, how tall the gap, and how far through */ sill: number; gap: number; deep: number }
@@ -31,6 +32,6 @@ export function windows(def: MapDef) {
   for (let i = 0; i < nav.size; i++) for (let k = 0; k < WAYS; k++) { const w = windowAt(world, new THREE.Vector3(nav.x[i]!, nav.y[i]!, nav.z[i]!), (k / WAYS) * Math.PI * 2); if (!w) continue; const key = [w.from.x / 2, w.from.y, w.from.z / 2].map(Math.round).join() + k; if (!seen.has(key)) seen.set(key, w); }
   return { world, all: [...seen.values()] };
 }
-if (import.meta.main) for (const def of MAPS.filter((m) => !process.argv[2] || m.id === process.argv[2])) {
+if (import.meta.main) for (const def of await pick(process.argv[2])) {
   const { world, all } = windows(def), shut = all.filter((w) => !through(world, w)); console.log(`${def.id}: out of ${all.length - shut.length} of ${all.length} windows`); for (const w of shut.slice(0, 14)) console.log(`  ${w.from.toArray().map((v) => v.toFixed(1)).join(" ")}  facing ${Math.round((w.yaw * 180) / Math.PI)}, sill ${w.sill.toFixed(2)}, gap ${w.gap.toFixed(2)}, ${w.deep.toFixed(2)} deep`);
 }

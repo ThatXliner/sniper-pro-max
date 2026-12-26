@@ -1,7 +1,8 @@
 import { SURFACES, SURFACE_IDS, hexLinear, surfaceAlbedo, surfaceOf, type Impact, type SurfaceId } from "./surfaces";
 import type { Emitter } from "../engine/ambience";
 import { propOf, type PropId } from "./props";
-import type { Space } from "../engine/space";
+import type { ScoreId, Space } from "../engine/space";
+import type { Size } from "./catalogue";
 
 type V3 = [number, number, number];
 type V2 = [number, number];
@@ -61,12 +62,11 @@ export interface Wide {
   snipers: number;
 }
 
-export interface MapDef {
+/** What a map's own file says. Its name and blurb are in the catalogue. */
+export interface MapPlan {
   id: string;
-  name: string;
-  /** how sound rings here, in the open and under cover */
-  reverb: Space;
-  blurb: string;
+  /** which recordings play here, and how sound rings in the open and under cover. The bed's own way of ringing unless told otherwise */
+  sound: { music: ScoreId; bed: ScoreId; space?: Space };
   bounds: { min: V3; max: V3 };
   sky: SkySpec;
   look: Look;
@@ -87,6 +87,11 @@ export interface MapDef {
   ambience?: Emitter[];
   /** things that sway. Each is built around its own pivot at 0,0,0 and hangs down from there. Dressing only. */
   hanging?: { pivot: V3; length: number; /** radians */ swing: number; build(k: Kit): void }[];
+}
+/** A map ready to play on, as `loadMap` hands it over. */
+export interface MapDef extends MapPlan {
+  name: string; blurb: string; size: Size; sound: Required<MapPlan["sound"]>;
+  /** the ways round it that can't be walked, as `tools/links.ts` wrote them down */ links: { cells: number; rows: number[][] } | null;
 }
 
 interface BoxOpts { yaw?: number; tint?: number; solid?: boolean; bevel?: number; pitch?: number; roll?: number; cast?: boolean }

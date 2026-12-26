@@ -28,10 +28,10 @@ export type Body = [id: number, life: number, alive: 0 | 1, hp: number, x: numbe
 export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; assists: number; deaths: number; /** what's in their hands */ held: Held; /** how much they've played, as they say. Missing for bots and for browsers that don't send it */ level?: number; /** whose clothes they have on. A bot has nobody's */ tool?: Tool }
 
 export type Down =
-  | { t: "welcome"; id: number; team: Team; seats: Seat[]; smoke: [...V, number][]; /** walls standing: what each is called, where, which way it faces, how old it is and a bit for each part that's gone */ walls: [key: string, ...V, yaw: number, age: number, gone: number][]; /** seconds until the next round, 0 while one is on */ rest: number; /** a private room's rules, and who owns it (its owner id), and whether everyone is in the lobby and not a match */ priv?: { rules: Rules; owner: number; lobby: boolean } }
+  | { t: "welcome"; id: number; team: Team; seats: Seat[]; smoke: [...V, number][]; /** walls standing: what each is called, where, which way it faces, how old it is and a bit for each part that's gone */ walls: [key: string, ...V, yaw: number, age: number, gone: number][]; /** seconds until the next round, 0 while one is on */ rest: number; /** a private room's rules, and who owns it (its owner id), whether everyone is in the lobby and not a match, and whether the map it asks for is built */ priv?: { rules: Rules; owner: number; lobby: boolean; ready: boolean } }
   | { t: "full" }
-  /** a private room's rules changed, or it has a new owner */
-  | { t: "rules"; rules: Rules; owner: number }
+  /** a private room's rules changed, or it has a new owner, or the map it asks for is built now */
+  | { t: "rules"; rules: Rules; owner: number; ready: boolean }
   /** the match is over for good and everyone is back in the lobby */
   | { t: "lobby" }
   | { t: "seats"; seats: Seat[] }

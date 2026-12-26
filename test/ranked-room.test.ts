@@ -11,12 +11,12 @@ import { Collision } from "../src/engine/world";
 import { GUNS, KNIVES, NADES, RIFLES, fade } from "../src/game/config";
 import { Nav } from "../src/game/nav";
 import { AGAIN, BREAK, QUIET, RULES, TICKS, type Down, type V } from "../src/net/protocol";
-import { MAPS, buildKit } from "../src/world/build";
+import { buildKit, loadMap } from "../src/world/build";
 
 setDefaultTimeout(60_000);
 let ground: Ground;
 beforeAll(async () => {
-  const def = MAPS[0]!, collision = new Collision(buildKit(def).soup), soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene;
+  const def = await loadMap("souk"), collision = new Collision(buildKit(def).soup), soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene;
   ground = { def, collision, nav: new Nav(collision, def), soldier };
 });
 const run = (room: Room, seconds: number) => { for (let i = 0; i < seconds * TICKS; i++) room.tick(1 / TICKS); };

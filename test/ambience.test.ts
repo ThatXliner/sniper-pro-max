@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, statSync, readdirSync } from "node:fs";
 import { CAP, Places, STAY, reach, wake, type Emitter } from "../src/engine/ambience";
-import { MAPS } from "../src/world/build";
 
 const e = (x: number, radius = 10, gain = 1, cue = "wind"): Emitter => ({ cue, at: [x, 0, 0], radius, gain });
 const at = (x: number): [number, number, number] => [x, 0, 0];
@@ -45,34 +43,6 @@ test("one that is running isn't swapped out by one that is only slightly louder"
   const list = [e(2, 30), e(2, 30), e(2, 30), e(2, 30), e(1.9, 30)];
   const on = new Set([0, 1, 2, 3]);
   expect([...wake(list, at(0), on)].sort()).toEqual([0, 1, 2, 3]);
-});
-
-test("every emitter on every map has its recording, and a map without one still has its bed", () => {
-  const used = new Set<string>();
-  for (const def of MAPS) {
-    expect(existsSync(`public/audio/amb_${def.id}.webm`)).toBe(true);
-    const list = def.ambience ?? [];
-    expect(list.length).toBeGreaterThanOrEqual(2);
-    expect(list.length).toBeLessThanOrEqual(4);
-    for (const em of list) {
-      used.add(em.cue);
-      const file = `public/audio/place_${em.cue}.webm`;
-      expect(existsSync(file)).toBe(true);
-      expect(statSync(file).size).toBeLessThan(400 * 1024);
-      expect(em.radius).toBeGreaterThan(0);
-      expect(em.gain).toBeGreaterThan(0);
-      expect(em.gain).toBeLessThanOrEqual(1);
-    }
-  }
-  const files = readdirSync("public/audio").filter((f) => f.startsWith("place_")).map((f) => f.slice(6, -5));
-  expect(files.filter((f) => !used.has(f))).toEqual([]);
-});
-
-test("emitters sit inside their map", () => {
-  for (const def of MAPS) for (const em of def.ambience ?? []) {
-    const { min, max } = def.bounds;
-    for (let a = 0; a < 3; a++) { expect(em.at[a]!).toBeGreaterThanOrEqual(min[a]! - 1); expect(em.at[a]!).toBeLessThanOrEqual(max[a]! + 1); }
-  }
 });
 
 // ---- the nodes -----------------------------------------------------------

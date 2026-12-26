@@ -3,7 +3,7 @@ import { existsSync, statSync } from "node:fs";
 import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import { CLIP_SHUT, IR_NAMES, Probe, SPACES, enclosed, enclosure, legs, spaceOfBed, type Cast } from "../src/engine/space";
-import { MAPS, buildKit } from "../src/world/build";
+import { buildKit, loadMap } from "../src/world/build";
 import { IRS, trim } from "../tools/fetch-irs";
 
 /** A box room with walls `wall` high and a ceiling at `ceiling`, if any. */
@@ -34,19 +34,19 @@ test("the world is only asked four times a second", () => {
 });
 
 test("the fade between legs keeps its power and ends in the right room", () => {
-  const s = SPACES.quarry!, a = legs(s, 0), b = legs(s, 1), m = legs({ open: { ir: "ir_open", wet: 0.4 }, shut: { ir: "ir_room", wet: 0.4 } }, 0.5);
+  const s = SPACES.quarry, a = legs(s, 0), b = legs(s, 1), m = legs({ open: { ir: "ir_open", wet: 0.4 }, shut: { ir: "ir_room", wet: 0.4 } }, 0.5);
   expect(a.shut).toBeCloseTo(0); expect(a.open).toBeCloseTo(s.open.wet); expect(b.open).toBeCloseTo(0); expect(b.shut).toBeCloseTo(s.shut.wet);
   expect(m.open ** 2 + m.shut ** 2).toBeCloseTo(0.4 ** 2);
   expect(legs(s, 7)).toEqual(legs(s, 1)); expect(legs(s, -2)).toEqual(legs(s, 0));
 });
 
-test("every map has a character, and the ones that should slap are wetter than the dunes", () => {
-  for (const def of MAPS) { expect(def.reverb).toBe(SPACES[def.id]!); for (const t of [def.reverb.open, def.reverb.shut]) { expect(IR_NAMES).toContain(t.ir); expect(t.wet).toBeGreaterThan(0); expect(t.wet).toBeLessThan(0.7); } expect(def.reverb.shut.wet).toBeGreaterThanOrEqual(def.reverb.open.wet); }
-  const dry = SPACES.dunes!.open.wet; for (const id of ["quarry", "rooftops", "souk", "annex", "freighter"]) expect(SPACES[id]!.open.wet).toBeGreaterThan(dry * 3);
-  expect(SPACES.freighter!.shut.ir).toBe("ir_hall");
+test("every space has a character, and the ones that should slap are wetter than the dunes", () => {
+  for (const s of Object.values(SPACES)) { for (const t of [s.open, s.shut]) { expect(IR_NAMES).toContain(t.ir); expect(t.wet).toBeGreaterThan(0); expect(t.wet).toBeLessThan(0.7); } expect(s.shut.wet).toBeGreaterThanOrEqual(s.open.wet); }
+  const dry = SPACES.dunes.open.wet; for (const id of ["quarry", "rooftops", "souk", "annex", "freighter"] as const) expect(SPACES[id].open.wet).toBeGreaterThan(dry * 3);
+  expect(SPACES.freighter.shut.ir).toBe("ir_hall");
 });
 test("a saved clip finds its map's space from its bed", () => {
-  expect(spaceOfBed("amb_quarry")).toBe(SPACES.quarry!); expect(spaceOfBed("amb_nowhere")).toBe(SPACES.souk!); expect(CLIP_SHUT).toBeGreaterThan(0); expect(CLIP_SHUT).toBeLessThan(1);
+  expect(spaceOfBed("amb_quarry")).toBe(SPACES.quarry); expect(spaceOfBed("amb_nowhere")).toBe(SPACES.souk); expect(CLIP_SHUT).toBeGreaterThan(0); expect(CLIP_SHUT).toBeLessThan(1);
 });
 
 test("the impulse responses are small recordings in public/audio", () => {
@@ -59,9 +59,9 @@ test("trimming drops the direct sound, keeps the gap, fades the end and levels t
   expect(Math.abs(out[999]!)).toBeLessThan(0.01);
 });
 
-test("a ship's hold is enclosed and its deck is not, and the dunes are mostly open", () => {
-  const spots = (id: string) => { const def = MAPS.find((m) => m.id === id)!, w = new Collision(buildKit(def).soup); return [...def.spawns.flat(), ...def.posts.map((p) => p.peek)].map((p) => enclosed((o, d, far) => w.cast(o, d, far), new THREE.Vector3(p[0], p[1] + 1.6, p[2]))); };
-  const ship = spots("freighter"), dunes = spots("dunes");
+test("a ship's hold is enclosed and its deck is not, and the dunes are mostly open", async () => {
+  const spots = async (id: string) => { const def = await loadMap(id), w = new Collision(buildKit(def).soup); return [...def.spawns.flat(), ...def.posts.map((p) => p.peek)].map((p) => enclosed((o, d, far) => w.cast(o, d, far), new THREE.Vector3(p[0], p[1] + 1.6, p[2]))); };
+  const ship = await spots("freighter"), dunes = await spots("dunes");
   expect(ship.some((k) => k > 0.7)).toBe(true); expect(ship.some((k) => k < 0.1)).toBe(true);
   expect(dunes.filter((k) => k < 0.3).length / dunes.length).toBeGreaterThan(0.8);
 }, 30_000);

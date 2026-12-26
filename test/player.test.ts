@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import type { Action, Input } from "../src/engine/input";
 import { Player } from "../src/game/player";
-import { buildKit, MAPS } from "../src/world/build";
+import { buildKit } from "../src/world/build";
+import { MAPS } from "./originals";
 import { Kit } from "../src/world/kit";
 import { chain } from "../tools/hop";
 

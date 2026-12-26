@@ -1,5 +1,4 @@
-import type { Kit, MapDef, Opening, Post } from "../kit";
-import { SPACES } from "../../engine/space";
+import type { Kit, MapPlan, Opening, Post } from "../kit";
 import { bar, flat, patch, rig, tube, unseen } from "../shapes";
 
 type V3 = [number, number, number];
@@ -516,11 +515,9 @@ function build(k: Kit) {
   k.clip(-34, 28, 14.8, 17, -60, 60); k.clip(-34, -26.95, 13.9, 17, -60, 60); k.clip(26.95, 35, 8.86, 17, -64, 64); k.clip(26.62, 27.1, 0, 8.9, -23.2, 23.2); for (const s of [1, -1]) k.clip(-34, 35, 8.86, 17, ...span(s * (END - 0.05), s * 64));
 }
 
-export const quarry: MapDef = {
+const quarry: MapPlan = {
   id: "quarry",
-  reverb: SPACES.quarry!,
-  name: "White Noon",
-  blurb: "A marble quarry in full sun. Long shots from the rims, close fights in the stone.",
+  sound: { music: "quarry", bed: "quarry" },
   bounds: { min: [-33.5, -7.6, -56], max: [27.5, 9.2, 56] },
   sky: { hdr: "kloofendal_48d_partly_cloudy_puresky", sunAzimuth: 1.25, sunColor: [12, 11, 9.4], skyScale: 1.2 },
   look: { exposure: 0.6, fogDensity: 0.0035, fogHeight: 7, fogTint: [0.9, 0.97, 1.08], shafts: 0.8, lift: [0, 0.004, 0.012], gain: [1.0, 1.0, 1.0], saturation: 1.1, bloom: 0.06 },
@@ -547,3 +544,4 @@ export const quarry: MapDef = {
   ],
   build,
 };
+export default quarry;

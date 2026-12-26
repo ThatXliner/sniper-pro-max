@@ -56,6 +56,10 @@ export class Nav {
     this.space.setFromPoints([a, b]).expandByVector(new THREE.Vector3(0.05, 0, 0.05)); this.space.min.y += 0.44; this.space.max.y += 1.21; if (this.world.empty(this.space)) return true;
     return [0.45, 1.2].every((lift) => this.world.clear(a.clone().setY(a.y + lift), b.clone().setY(b.y + lift)));
   }
+  /** Everything worked out about the floor, without the walls, to send to another thread. */
+  pack() { const { world: _, ...floor } = this; return floor; }
+  /** A floor another thread worked out, on this thread's copy of the walls. */
+  static unpack(floor: ReturnType<Nav["pack"]>, world: Collision): Nav { const { min } = floor as unknown as Nav; return Object.assign(Object.create(Nav.prototype) as Nav, floor, { world, min: new THREE.Vector3(min.x, min.y, min.z), space: new THREE.Box3() }); }
   /** which piece of floor each cell is part of, and the biggest one, which everybody walks on */ readonly region: Int32Array; readonly main: number;
   get size() { return this.x.length; }
 

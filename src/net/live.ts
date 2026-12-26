@@ -44,14 +44,14 @@ export class Live implements Cast {
   bots: Puppet[] = []; score: [number, number] = [0, 0]; clock = 0;
   /** what a ranked match did to your rating, once it has */ rated: Extract<Down, { t: "rated" }> | null = null;
   private stage: Stage | null = null; private early: Down[] = []; private snaps: { at: number; b: Map<number, Body> }[] = []; private ahead = -Infinity; private t = 0; private sent = 0; private who: Person | null = null; private closed = false; /** when the next round starts, on this machine's clock */ private next = 0;
-  /** a private room's rules and who holds them, and whether it's in the lobby; none of it for an open game */ rules: Rules | null = null; owner = 0; lobby = false; /** the lobby has something new to show */ onRoom: (() => void) | null = null;
+  /** a private room's rules and who holds them, and whether it's in the lobby; none of it for an open game */ rules: Rules | null = null; owner = 0; lobby = false; /** the map the rules ask for is built, so a match can start */ ready = false; /** the lobby has something new to show */ onRoom: (() => void) | null = null;
   private constructor(private ws: WebSocket, readonly id: number, /** which end of the map you're on */ public side: Team, public roster: Seat[], private clouds: [...V, number][], private walls: Extract<Down, { t: "welcome" }>["walls"], /** the game it belongs to */ readonly game: string, private q: Query, /** a ranked match, which holds your seat for a while if you drop */ private ranked: boolean) {}
 
   /** Takes a seat, or says in plain words why it couldn't. */
   static join(q: Query, game: string, ranked = false): Promise<Live> {
     return new Promise((ok, no) => {
       const ws = Live.open(q); let live: Live | null = null;
-      const late = setTimeout(() => ws.close(), 6000);
+      /* the first person on a map waits a few seconds while the server builds it */ const late = setTimeout(() => ws.close(), 15_000);
       ws.onmessage = (e) => { const m = JSON.parse(e.data as string) as Down; if (live) { live.hear(m); return; } if (m.t === "full") { no(new Error("That game is full.")); return; } if (m.t !== "welcome") return; clearTimeout(late); live = new Live(ws, m.id, m.team, m.seats, m.smoke, m.walls, game, q, ranked); live.begin(m); ok(live); };
       ws.onclose = () => { clearTimeout(late); if (live) live.dropped(); else no(new Error("Couldn't reach the live server.")); };
     });
@@ -70,7 +70,7 @@ export class Live implements Cast {
   /** A welcome: the first one when you arrive, and for a private room another each time its match starts. */
   private begin(m: Extract<Down, { t: "welcome" }>) {
     this.side = m.team; this.roster = m.seats; this.clouds = m.smoke; this.walls = m.walls; this.next = m.rest ? performance.now() + m.rest * 1000 : 0; this.snaps = []; this.early = []; this.ahead = -Infinity; this.score = [0, 0]; this.clock = 0;
-    if (m.priv) { this.rules = m.priv.rules; this.owner = m.priv.owner; this.lobby = m.priv.lobby; }
+    if (m.priv) { this.rules = m.priv.rules; this.owner = m.priv.owner; this.lobby = m.priv.lobby; this.ready = m.priv.ready; }
   }
   /** Whether this screen is the owner's, who can change a private room's rules. */
   get owns() { return this.owner === this.id; }
@@ -103,7 +103,7 @@ export class Live implements Cast {
   private hear(m: Down) {
     if (m.t === "over") this.next = performance.now() + BREAK * 1000; else if (m.t === "round") this.next = 0;
     if (m.t === "welcome") { this.begin(m); this.onRoom?.(); return; }
-    if (m.t === "rules") { this.rules = m.rules; this.owner = m.owner; this.onRoom?.(); return; }
+    if (m.t === "rules") { this.rules = m.rules; this.owner = m.owner; this.ready = m.ready; this.onRoom?.(); return; }
     if (m.t === "lobby") { this.lobby = true; this.next = 0; const s = this.stage; if (s) s.lobby(); this.onRoom?.(); return; }
     if (m.t === "seats" && !this.stage) { this.roster = m.seats; this.onRoom?.(); return; }
     const s = this.stage; if (!s) { this.early.push(m); if (this.early.length > 400) this.early.shift(); return; }

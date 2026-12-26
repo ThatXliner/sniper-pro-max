@@ -16,7 +16,7 @@ import type { Rig } from "../src/game/rig";
 import { Tape, read } from "../src/game/tape";
 import { WALL, Walls, plan, spot, type Chip } from "../src/game/wall";
 import { TICKS, readUp, type Down } from "../src/net/protocol";
-import { MAPS, buildKit } from "../src/world/build";
+import { buildKit, loadMap } from "../src/world/build";
 import { Kit } from "../src/world/kit";
 const models = { ...(await import("../src/game/models")) }; mock.module("../src/game/models", () => ({ loadGear: async () => ({ nade: () => new THREE.Object3D() }) }));
 afterAll(() => { mock.module("../src/game/models", () => models); }); // it would stay for every test after these
@@ -102,7 +102,7 @@ test("a clip knows whose clothes each body had on, from before it starts and as 
 });
 
 let ground: Ground;
-beforeAll(async () => { const def = MAPS[0]!, collision = new Collision(buildKit(def).soup), soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene; ground = { def, collision, nav: new Nav(collision, def), soldier }; });
+beforeAll(async () => { const def = await loadMap("souk"), collision = new Collision(buildKit(def).soup), soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene; ground = { def, collision, nav: new Nav(collision, def), soldier }; });
 test("a live room puts the wall up for everyone, wears it down on anyone's word and keeps it out of the next room", () => {
   const enter = (room: Room, name: string) => { const got: Down[] = [], g = room.join(name, (m) => got.push(m)); return { g, got, last: <T extends Down["t"]>(t: T) => got.findLast((m): m is Extract<Down, { t: T }> => m.t === t) }; }, run = (room: Room, s: number) => { for (let i = 0; i < s * TICKS; i++) room.tick(1 / TICKS); };
   const room = new Room("a", ground), other = new Room("b", ground), a = enter(room, "a"), b = enter(room, "b"), sp = ground.def.spawns[0][0]!, at: [number, number, number] = [sp[0], sp[1], sp[2] + 1], say = (m: object) => room.hear(a.g, readUp(JSON.stringify(m))!);
