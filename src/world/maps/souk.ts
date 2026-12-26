@@ -269,11 +269,9 @@ export const souk: MapDef = {
   ],
   posts,
   menu: { pos: [-2.4, 1.75, 34.5], look: [0.6, 2.05, 20] },
-  // the fountain square, a crowd at each end of the stalls, and the units on the alley wall
+  // the fountain square and the units on the alley wall
   ambience: [
     { cue: "fountain", at: [0, 1.2, 0], radius: 18, gain: 1 },
-    { cue: "crowd", at: [4.4, 1.7, -20], radius: 24, gain: 0.8 },
-    { cue: "crowd", at: [-4.4, 1.7, 33], radius: 24, gain: 0.8 },
     { cue: "aircon", at: [18.4, 3.1, 3], radius: 10, gain: 0.6 },
   ],
   build,

@@ -10,17 +10,6 @@
     "len": 20,
     "xfade": 2
   },
-  "crowd": {
-    "url": "https://cdn.freesound.org/previews/704/704777_5287430-hq.mp3",
-    "sha256": "bf09752e0e9e8db1c023a405dad725b0c35d5d0f5ed9b5b14125390ecf04e708",
-    "title": "Esperaza market crowd binaural (France)",
-    "author": "Sadiquecat",
-    "license": "CC0 1.0",
-    "page": "https://freesound.org/people/Sadiquecat/sounds/704777/",
-    "start": 26,
-    "len": 22,
-    "xfade": 2.5
-  },
   "aircon": {
     "url": "https://cdn.freesound.org/previews/515/515859_6142149-hq.mp3",
     "sha256": "eef6db3822d28d2a4bcb2b228f7ddceba94f182b050e18ce67e83ded6fdbc313",
