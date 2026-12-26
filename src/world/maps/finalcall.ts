@@ -211,7 +211,8 @@ function weathered(k: Kit, x: number, y: number) {
   // the handrail, bent to the deck, open where the stair comes in
   roundRail(k, x, y, 0, 5.6, (8.5 / 14) * TAU, (7.5 / 14) * TAU + TAU, 0xe8ecec);
   // the lid of the cab: a soft edge, a groove where the soffit panels meet, and rain down its face
-  const lid = within(5.2, S), lo = y + 2.7, hi = lo + 0.35; coat(k, "limewash", x, 0, [[0.01, lo], [2.5, lo], [2.52, lo + 0.02], [2.56, lo + 0.02], [2.58, lo], [lid - 0.16, lo], [lid - 0.14, lo + 0.025], [lid - 0.09, lo + 0.025], [lid - 0.07, lo], [lid - 0.03, lo], [lid, lo + 0.03], [lid, hi - 0.04], [lid - 0.04, hi], [0.01, hi]], { tint: 0xf4f0e6, sides: 112, step: 0.45, ledges: [[hi - 0.02, 0.5, 0.8]], run: [0.2, 0.13, 0.08], seed: 23, crease: 0.6 });
+  const lid = within(5.2, S), lo = y + 2.7, hi = lo + 0.35; coat(k, "limewash", x, 0, [[2.5, lo], [2.52, lo + 0.02], [2.56, lo + 0.02], [2.58, lo], [lid - 0.16, lo], [lid - 0.14, lo + 0.025], [lid - 0.09, lo + 0.025], [lid - 0.07, lo], [lid - 0.03, lo], [lid, lo + 0.03], [lid, hi - 0.04], [lid - 0.04, hi], [0.01, hi]], { tint: 0xf4f0e6, sides: 112, step: 0.45, ledges: [[hi - 0.02, 0.5, 0.8]], run: [0.2, 0.13, 0.08], seed: 23, crease: 0.6 });
+  const disc = Array.from({ length: 48 }, (_, i): V3 => [x + Math.cos((i / 48) * TAU) * 2.51, lo, Math.sin((i / 48) * TAU) * 2.51]); k.poly("limewash", disc, [0, -1, 0], disc.map((p): V2 => [p[0], p[2]]), 0xd8d2c6, false, false);
   roundStrip({ k, x, z: 0, r: () => lid }, "runoff", lo + 0.04, 0.26, { tint: 0x5a4434, strength: 0.8 });
 }
 
