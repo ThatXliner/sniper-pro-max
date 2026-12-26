@@ -1,17 +1,19 @@
 /**
  * Offline light bake. Traces sun, sky and lamp light with colour bounces into a grid of L1 spherical-harmonic probes.
  *   bun tools/bake.ts [map] [--rays 160] [--step 0.75]
+ * Without --step the probes stand 0.75 m apart, or as far as it takes to keep a big map to PROBES of them. One bake runs at a time, whoever asks.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import * as THREE from "three";
 import { MeshBVH } from "three-mesh-bvh";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { MAPS, buildKit, mapById } from "../src/world/build";
+import { alone } from "./alone";
 import { SURFACES, SURFACE_IDS, hexLinear } from "../src/world/surfaces";
 
 declare const self: Worker;
 const isWorker = !Bun.isMainThread;
-const BOUNCES = 3;
+const BOUNCES = 3, PROBES = 130_000;
 const arg = (n: string, d: number) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? +process.argv[i + 1]! : d; };
 
 interface Job { map: string; step: number; rays: number; shared: SharedArrayBuffer; prev: SharedArrayBuffer; valid: SharedArrayBuffer }
@@ -162,11 +164,12 @@ if (isWorker) {
     self.postMessage("done");
   };
 } else {
+  await alone("bake");
   const only = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : null;
   const threads = Math.max(2, navigator.hardwareConcurrency - 1);
   for (const def of MAPS.filter((m) => !only || m.id === only)) {
     const t0 = performance.now();
-    const step = arg("step", 0.75), rays = arg("rays", 160);
+    const [w, h, d] = [0, 1, 2].map((i) => def.bounds.max[i]! - def.bounds.min[i]!) as [number, number, number], step = arg("step", Math.max(0.75, Math.round(Math.cbrt((w * h * d) / PROBES) * 20) / 20)), rays = arg("rays", 160);
     const { dim } = scene(def.id, step), n = dim[0] * dim[1] * dim[2];
     const workers = Array.from({ length: threads }, () => new Worker(import.meta.url));
     let cur = new SharedArrayBuffer(n * 48), prev = new SharedArrayBuffer(n * 48);
