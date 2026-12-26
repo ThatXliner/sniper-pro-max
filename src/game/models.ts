@@ -157,9 +157,9 @@ async function loadMosin(kind: LitKind): Promise<GunModel> {
 }
 
 /** How each rifle takes parts: where its rail and handguard are, and how big a part looks right on it. In gun space, like `at`. */
-export const MOUNT: Record<string, { rail: [y: number, z: number]; under: [y: number, z: number]; bore?: number }> = {
+export const MOUNT: Record<string, { rail: [y: number, z: number]; under: [y: number, z: number]; bore?: number; /** how far above the rail the irons' line of sight runs, where the receiver stands taller than the usual 12 mm */ irons?: number }> = {
   intervention: { rail: [0.0915, -0.04], under: [0.027, -0.47], bore: 1.02 }, awp: { rail: [0.0765, -0.04], under: [-0.002, -0.35], bore: 1.02 }, scout: { rail: [0.0665, -0.02], under: [0.009, -0.3], bore: 0.82 },
-  bolt_action_rifle_7_62: { rail: [0.07, -0.02], under: [0.026, -0.45], bore: 0.8 }, dragunov: { rail: [0.078, -0.06], under: [0.011, -0.36], bore: 0.82 }, barrett: { rail: [0.1005, -0.02], under: [0.026, -0.44], bore: 1.2 },
+  bolt_action_rifle_7_62: { rail: [0.07, -0.02], under: [0.026, -0.45], bore: 0.8 }, dragunov: { rail: [0.078, -0.06], under: [0.011, -0.36], bore: 0.82, irons: 0.02 }, barrett: { rail: [0.1005, -0.02], under: [0.026, -0.44], bore: 1.2 },
   ak47: { rail: [0.0865, -0.02], under: [0.018, -0.29], bore: 0.8 }, m16: { rail: [0.0765, -0.01], under: [0.0265, -0.3], bore: 0.8 }, ppsh: { rail: [0.0715, -0.02], under: [0.0325, -0.27], bore: 0.95 }, sharps: { rail: [0.0685, -0.15], under: [0.0205, -0.31], bore: 1 }, bfg50: { rail: [0.104, -0.1], under: [0.0238, -0.4], bore: 1.2 },
   /* no rail: the one thing it takes goes on the belly of the forestock, taped */ musket: { rail: [0.082, -0.24], under: [0.0205, -0.46] },
 };
@@ -190,7 +190,7 @@ export function loadGear(kind: LitKind = "viewmodel"): Promise<Gear> {
   });
   gears.set(kind, g); return g;
 }
-/** Irons: a thin hooded post near the muzzle and a thin-walled U-notch over the receiver, tops level with the eye, so the aim runs over the post tip, through the notch with light on both sides of it. */
+/** Irons, built like a Mosin's: a tapered post inside a round hood near the muzzle, and a blade over the receiver with a rounded U cut in it whose shoulders slope away, so almost nothing stands above the line of sight. The aim runs over the post tip, through the notch, with the hood ringing the post. */
 /** How far back the gun's top reaches along its middle, from `low` up: the end of the receiver nearest the eye. */
 function tail(g: GunModel, low: number, skip: THREE.Object3D[]) {
   g.root.updateMatrixWorld(true); const back = new THREE.Matrix4().copy(g.root.matrixWorld).invert(), p = new THREE.Vector3(); let z = -Infinity;
@@ -201,11 +201,20 @@ function tail(g: GunModel, low: number, skip: THREE.Object3D[]) {
   });
   return z;
 }
-function irons(g: GunModel, like: THREE.Object3D, m: { rail: [y: number, z: number] }, muzzleZ: number, on: THREE.Object3D[]) {
+function irons(g: GunModel, like: THREE.Object3D, m: { rail: [y: number, z: number]; irons?: number }, muzzleZ: number, on: THREE.Object3D[]) {
   let paint: THREE.Material | undefined; like.traverse((o) => { if (o instanceof THREE.Mesh) paint ??= o.material as THREE.Material; });
-  const y = m.rail[0] + 0.02, rear = tail(g, m.rail[0] - 0.012, on) - 0.006, bit = (w: number, h: number, d: number, x: number, top: number, z: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), paint); o.frustumCulled = false; o.position.set(x, top - h / 2, z); g.root.add(o); on.push(o); };
-  bit(0.0045, y - 0.04, 0.005, 0, y, muzzleZ + 0.1); for (const x of [-0.0095, 0.0095]) bit(0.0015, 0.011, 0.008, x, y + 0.001, muzzleZ + 0.1);
-  bit(0.01, 0.002, 0.004, 0, y - 0.006, rear); for (const x of [-0.004, 0.004]) bit(0.002, 0.008, 0.004, x, y, rear);
+  const y = m.rail[0] + (m.irons ?? 0.012), rear = tail(g, m.rail[0] - 0.012, on) - 0.006, front = muzzleZ + 0.1;
+  const add = (geo: THREE.BufferGeometry, x: number, top: number, z: number) => { const o = new THREE.Mesh(geo, paint); o.frustumCulled = false; o.position.set(x, top, z); g.root.add(o); on.push(o); };
+  const box = (w: number, h: number, d: number, x: number, top: number, z: number) => add(new THREE.BoxGeometry(w, h, d).translate(0, -h / 2, 0), x, top, z);
+  /** a flat outline in x and y, its top at the line of sight, given thickness along the barrel */
+  const plate = (shape: THREE.Shape, d: number, z: number) => add(new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -d / 2), 0, y, z);
+  const outline = (pts: [number, number][]) => { const s = new THREE.Shape(); s.moveTo(...pts[0]!); for (const q of pts.slice(1)) s.lineTo(...q); return s; };
+  // front: a post that narrows to a flat tip, on a stalk down to a band round the barrel, inside a ring of hood
+  plate(outline([[-0.0026, -0.013], [0.0026, -0.013], [0.0015, 0], [-0.0015, 0]]), 0.004, front); box(0.004, y - 0.013 - 0.04, 0.004, 0, y - 0.013, front);
+  add(new THREE.TorusGeometry(0.0088, 0.0011, 8, 28), 0, y - 0.003, front); box(0.012, 0.005, 0.012, 0, y - 0.0115, front);
+  // rear: a blade with a round-bottomed U, its shoulders falling away to either side, on a block in front of it, down into the receiver
+  const blade = outline([[-0.012, -0.011], [0.012, -0.011], [0.012, -0.0055], [0.0046, 0], [0.0028, 0], [0.0028, -0.0022]]); blade.absarc(0, -0.0022, 0.0028, 0, Math.PI, true); for (const [qx, qy] of [[-0.0028, 0], [-0.0046, 0], [-0.012, -0.0055]] as const) blade.lineTo(qx, qy);
+  plate(blade, 0.003, rear); box(0.012, 0.012, 0.01, 0, y - 0.01, rear - 0.0065);
   // the eye sits well back from the notch, so it frames the post instead of filling the screen
   g.at.sight.set(0, y, rear + 0.19);
 }
