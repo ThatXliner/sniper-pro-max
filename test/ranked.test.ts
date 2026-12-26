@@ -24,7 +24,7 @@ describe("ratings", () => {
   });
   test("tiers read off the number, and nobody has one while placing", () => {
     expect([1000, 1199, 1200, 1349, 1350, 1400, 1450, 1499, 1500, 1649, 1799, 1800, 2400].map((r) => tier(r))).toEqual(["Bronze III", "Bronze I", "Silver III", "Silver I", "Gold III", "Gold II", "Gold I", "Gold I", "Platinum III", "Platinum I", "Diamond I", "Master", "Master"]);
-    expect(tier(1400, PLACED + 1)).toBe("Placing"); expect(label(1500, 350)).toBe("Placing"); expect(label(1254.4, 60)).toBe("Silver II · 1254");
+    expect(tier(1400, PLACED + 1)).toBe("Not ranked yet"); expect(label(1500, 350)).toBe("Not ranked yet"); expect(label(1254.4, 60)).toBe("Silver II · 1254");
     expect(next(1254)).toEqual({ at: 1300, name: "Silver I" }); expect(next(1349)).toEqual({ at: 1350, name: "Gold III" }); expect(next(1900)).toBeNull();
   });
 });

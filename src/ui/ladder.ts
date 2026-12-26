@@ -10,8 +10,8 @@ export function ladder(a: Account, signIn: () => void) {
   const d = h("div", "ladder", "<span>Your rank</span>"), me = a.rating;
   if (!a.user) { d.append(h("b", "", "Ranked needs an account"), h("small", "", "Your rating is kept on it, wherever you play."), button("link", "Sign in", signIn)); return d; }
   const placing = !me || me.rd > PLACED, up = me && !placing ? progress(me.r) : null;
-  d.append(h("b", "", me && !placing ? `${tier(me.r, me.rd)} <small>${Math.round(me.r)}</small>` : "Placing"), bar(placing ? (START.rd - (me?.rd ?? START.rd)) / (START.rd - PLACED) : up?.frac ?? 1),
-    h("small", "", `${placing ? "Play a few matches to get a tier" : up ? `${Math.ceil(up.to.at - me!.r)} to ${up.to.name}` : "The top"}${me ? ` · ${me.wins} won, ${me.losses} lost` : ""}`));
+  d.append(h("b", "", me && !placing ? `${tier(me.r, me.rd)} <small>${Math.round(me.r)}</small>` : "Not ranked yet"), bar(placing ? (START.rd - (me?.rd ?? START.rd)) / (START.rd - PLACED) : up?.frac ?? 1),
+    h("small", "", `${placing ? "A few more matches to get a rank" : up ? `${Math.ceil(up.to.at - me!.r)} to ${up.to.name}` : "The top"}${me ? ` · ${me.wins} won, ${me.losses} lost` : ""}`));
   return d;
 }
 const bar = (frac: number) => { const i = h("i", "", "<u></u>"); i.querySelector<HTMLElement>("u")!.style.width = `${Math.round(Math.min(1, Math.max(0, frac)) * 100)}%`; return i; };

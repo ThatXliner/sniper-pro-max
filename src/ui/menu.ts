@@ -8,7 +8,7 @@ import type { Game, Phase, Result } from "../game/game";
 import { takeFirst } from "../game/outfit";
 import type { Bench } from "../game/viewmodel";
 import { freshCode, readInvite, roomCode } from "../net/invite";
-import { label } from "../net/glicko";
+import { PLACED, label } from "../net/glicko";
 import { RULES } from "../net/protocol";
 import type { Found } from "../net/search";
 import { MAPS } from "../world/build";
@@ -256,7 +256,7 @@ export class Menu {
   }
   private report(r: Result) {
     const s = r.score, d = h("section", r.rated ? "report ranked" : "report", `<h1${r.won ? "" : ' class="lost"'}>${r.won ? "You won" : `${r.foe ?? "They"} won`}</h1><p class="line">${r.you} to ${r.them} in ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, "0")}</p>`);
-    const x = r.rated; if (x) d.querySelector("h1")!.after(h("p", `rated ${x.change >= 0 ? "up" : "down"}`, `<b>${x.change > 0 ? "+" : x.change < 0 ? "−" : "±"}${Math.abs(x.change)}</b> · ${label(x.r, x.rd)}`), ...(x.why === "forfeit" ? [h("p", "why", x.won ? "They left the match, so it counts as a win." : "You left the match, so it counts as a loss.")] : []));
+    const x = r.rated; if (x) d.querySelector("h1")!.after(h("p", `rated ${x.change >= 0 ? "up" : "down"}`, `<b>${x.change > 0 ? "+" : x.change < 0 ? "−" : "±"}${Math.abs(x.change)}</b> · ${label(x.r, x.rd)}`), ...(x.why === "forfeit" ? [h("p", "why", x.won ? "They left the match, so it counts as a win." : "You left the match, so it counts as a loss.")] : []), ...(x.rd > PLACED ? [h("p", "why", "A few more matches to get a rank.")] : []));
     if (x) { d.append(button("link", "Back to the menu", () => { this.click(); this.game.toMenu(); })); return d; }
     d.append(h("dl", "", [["Kills", s.kills], ["Assists", s.assists], ["Headshots", s.kills ? `${s.heads} (${Math.round((s.heads / s.kills) * 100)}%)` : 0], ["Deaths", s.deaths], ["Accuracy", `${Math.round(s.accuracy * 100)}%`], ["Longest", `${Math.round(s.longest)} m`], ["Best run", s.best], ["Points", s.points.toLocaleString("en")]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")));
     const used = Object.entries(s.guns).filter(([, g]) => g.kills || g.shots).sort((a, b) => b[1].kills - a[1].kills || b[1].shots - a[1].shots);

@@ -31,9 +31,9 @@ export const duel = (won: Rating, lost: Rating): [Rating, Rating] => [update(won
 
 /** Where each tier starts. Each but the first and last has three divisions of 50, with I the highest. */
 const TIERS: [string, number][] = [["Bronze", 0], ["Silver", 1200], ["Gold", 1350], ["Platinum", 1500], ["Diamond", 1650], ["Master", 1800]], DIVISIONS = ["III", "II", "I"];
-/** The tier a rating is in, as the ladder shows it: "Gold II", or "Placing" while there's too much doubt to say. */
+/** The tier a rating is in, as the ladder shows it: "Gold II", or "Not ranked yet" while there's too much doubt to say. */
 export function tier(r: number, rd: number = 0): string {
-  if (rd > PLACED) return "Placing";
+  if (rd > PLACED) return "Not ranked yet";
   const i = TIERS.findLastIndex(([, from]) => r >= from), last = i === TIERS.length - 1; if (last) return TIERS[i]![0];
   const top = TIERS[i + 1]![1]; return `${TIERS[i]![0]} ${DIVISIONS[Math.min(2, Math.max(0, Math.floor((r - (top - 150)) / 50)))]}`;
 }
@@ -43,7 +43,7 @@ export function next(r: number): { at: number; name: string } | null {
   const into = Math.min(2, Math.max(0, Math.floor((r - (top - 150)) / 50))), at = into === 2 ? top : top - 150 + (into + 1) * 50;
   return { at, name: tier(at) };
 }
-/** "Gold II · 1240", or just "Placing". */
-export const label = (r: number, rd: number) => (rd > PLACED ? "Placing" : `${tier(r, rd)} · ${Math.round(r)}`);
+/** "Gold II · 1240", or just "Not ranked yet". */
+export const label = (r: number, rd: number) => (rd > PLACED ? "Not ranked yet" : `${tier(r, rd)} · ${Math.round(r)}`);
 /** How far through its division a rating is, from 0 to 1, and where the next begins. Null at the top. */
 export function progress(r: number): { frac: number; to: { at: number; name: string } } | null { const to = next(r); return to ? { frac: Math.min(1, Math.max(0, 1 - (to.at - r) / 50)), to } : null; }
