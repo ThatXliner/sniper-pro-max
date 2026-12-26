@@ -5,8 +5,12 @@ import { surfaceOf, type Impact } from "../world/surfaces";
 import type { Thrown } from "./bullets";
 
 const N = 1400, TRAILS = 90, HOLES = 160, BITS = 220, RODS = 6, /** seconds a ramrod stays where it landed */ STUCK = 9;
-interface P { life: number; max: number; pos: THREE.Vector3; vel: THREE.Vector3; size: number; grow: number; color: THREE.Color; alpha: number; drag: number; grav: number; glow: number; stretch: number; rot: number }
-interface Bit { pos: THREE.Vector3; vel: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3; life: number; size: THREE.Vector3; kind: number; tink: boolean }
+/** Seconds something thrown off a hit flies before it hangs, and how long what comes off a headshot does. */
+const AWAY = 0.03, POP = 0.083;
+/** Used again for every hit. */
+const S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), S3 = new THREE.Vector3(), S4 = new THREE.Vector3();
+interface P { life: number; max: number; pos: THREE.Vector3; vel: THREE.Vector3; size: number; grow: number; color: THREE.Color; alpha: number; drag: number; grav: number; glow: number; stretch: number; rot: number; /** seconds it hangs in the air once it's a frame or so on its way */ hang: number }
+interface Bit { pos: THREE.Vector3; vel: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3; life: number; size: THREE.Vector3; kind: number; tink: boolean; hang: number }
 
 const DUST: Record<Impact, [number, number]> = { stone: [0xd9c4a5, 0xb79f80], wood: [0xa9835a, 0x6d4d31], metal: [0xffc27a, 0x99a0a8], cloth: [0xe8dcc6, 0xcbb890], sand: [0xdfc094, 0xb79264], tile: [0xe6dccd, 0xb9aa98], ice: [0xeaf6ff, 0xa9d4f2] };
 
@@ -14,7 +18,7 @@ const DUST: Record<Impact, [number, number]> = { stone: [0xd9c4a5, 0xb79f80], wo
 export class Fx {
   readonly group = new THREE.Group();
   readonly flash = new THREE.PointLight(0xffb066, 0, 14, 1.6);
-  private ps: P[] = Array.from({ length: N }, () => ({ life: 0, max: 1, pos: new THREE.Vector3(), vel: new THREE.Vector3(), size: 1, grow: 0, color: new THREE.Color(), alpha: 1, drag: 0, grav: 0, glow: 0, stretch: 0, rot: 0 }));
+  private ps: P[] = Array.from({ length: N }, () => ({ life: 0, max: 1, pos: new THREE.Vector3(), vel: new THREE.Vector3(), size: 1, grow: 0, color: new THREE.Color(), alpha: 1, drag: 0, grav: 0, glow: 0, stretch: 0, rot: 0, hang: 0 }));
   private pi = 0; private geo = new THREE.InstancedBufferGeometry();
   private a = { pos: new Float32Array(N * 4), vel: new Float32Array(N * 4), col: new Float32Array(N * 4), misc: new Float32Array(N * 2) };
   private trails: THREE.InstancedBufferGeometry; private ti = 0; private ta = new Float32Array(TRAILS * 3); private tb = new Float32Array(TRAILS * 3); private tc = new Float32Array(TRAILS * 4); private tt = new Float32Array(TRAILS * 2);
@@ -68,7 +72,7 @@ export class Fx {
     const glass = lit(new THREE.MeshStandardMaterial({ color: 0xe0ac55, roughness: 0.06, metalness: 0.1, emissive: 0x4a2a08, emissiveIntensity: 0.6, transparent: true, opacity: 0.78, side: THREE.DoubleSide }), "prop"), shard = lit(new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.15, emissive: 0xff2350, emissiveIntensity: 5 }), "prop"), chip = lit(new THREE.MeshStandardMaterial({ color: 0xb59b7b, roughness: 1 }), "prop");
     this.bitMeshes = [new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), brass, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), shard, BITS), new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.7, 0.8), chip, BITS), new THREE.InstancedMesh(shell, plastic, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), glass, BITS)];
     for (const m of this.bitMeshes) { m.frustumCulled = false; m.layers.enable(LAYER.dynShadow); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < BITS; i++) m.setMatrixAt(i, zero); }
-    for (let i = 0; i < BITS; i++) this.bits.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), life: 0, size: new THREE.Vector3(), kind: 0, tink: false });
+    for (let i = 0; i < BITS; i++) this.bits.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), life: 0, size: new THREE.Vector3(), kind: 0, tink: false, hang: 0 });
     // a musket's ramrod, tip at the origin and pointing along z. Twice as thick as it is in the hand, or nobody would see it
     const rod = new THREE.LatheGeometry([[0, 0], [0.018, 0], [0.021, 0.014], [0.012, 0.045], [0.0105, 1.02], [0, 1.02]].map(([x, y]) => new THREE.Vector2(x, y)), 10).rotateX(-Math.PI / 2), steel = lit(new THREE.MeshStandardMaterial({ color: 0xd2d4d6, metalness: 0.3, roughness: 0.35, side: THREE.DoubleSide }), "prop");
     for (let i = 0; i < RODS; i++) { const mesh = new THREE.Mesh(rod, steel); mesh.visible = false; mesh.layers.enable(LAYER.dynShadow); this.rods.push({ mesh, life: 0, stuck: -1, lie: new THREE.Quaternion() }); }
@@ -78,7 +82,7 @@ export class Fx {
   emit(o: Partial<Omit<P, "color" | "pos" | "vel" | "life">> & { pos: THREE.Vector3; vel?: THREE.Vector3; color: number; life: number }) {
     const p = this.ps[this.pi]!; this.pi = (this.pi + 1) % N;
     p.pos.copy(o.pos); if (o.vel) p.vel.copy(o.vel); else p.vel.set(0, 0, 0);
-    p.life = p.max = o.life; p.size = o.size ?? 0.2; p.grow = o.grow ?? 0; p.color.set(o.color); p.alpha = o.alpha ?? 1; p.drag = o.drag ?? 1; p.grav = o.grav ?? 0; p.glow = o.glow ?? 0; p.stretch = o.stretch ?? 0; p.rot = Math.random() * 6.28;
+    p.life = p.max = o.life; p.size = o.size ?? 0.2; p.grow = o.grow ?? 0; p.color.set(o.color); p.alpha = o.alpha ?? 1; p.drag = o.drag ?? 1; p.grav = o.grav ?? 0; p.glow = o.glow ?? 0; p.stretch = o.stretch ?? 0; p.rot = Math.random() * 6.28; p.hang = o.hang ?? 0;
   }
   private rv(s: number, out = new THREE.Vector3()) { return out.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * s); }
 
@@ -108,7 +112,7 @@ export class Fx {
     const size = 0.006 + away * 0.009; this.emit({ pos: b, color: 0xd8743a, life: dt * 1.6, size: size * 1.3, alpha: 1 }); this.emit({ pos: b, color: 0xffa060, life: dt * 1.6, size, glow: 8 });
     this.trail(a, b, 0xe08a4c, 0.004, 0.16, false, 1.8);
   }
-  bit(kind: 0 | 1 | 2 | 3 | 4, p: THREE.Vector3, v: THREE.Vector3, size: THREE.Vector3, life: number) { const b = this.bits[this.bi]!; this.bi = (this.bi + 1) % BITS; b.pos.copy(p); b.vel.copy(v); b.size.copy(size); b.life = life; b.kind = kind; b.tink = kind === 0 || kind === 3; b.q.random(); this.rv(14, b.w); }
+  bit(kind: 0 | 1 | 2 | 3 | 4, p: THREE.Vector3, v: THREE.Vector3, size: THREE.Vector3, life: number, hang = 0) { const b = this.bits[this.bi]!; this.bi = (this.bi + 1) % BITS; b.pos.copy(p); b.vel.copy(v); b.size.copy(size); b.life = life; b.hang = hang; b.kind = kind; b.tink = kind === 0 || kind === 3; b.q.random(); this.rv(14, b.w); }
 
   /** A bottle going to pieces on somebody: slivers of glass thrown the way the blow went, a spray of what was left in it, and a glitter. */
   shatter(p: THREE.Vector3, d: THREE.Vector3) {
@@ -117,10 +121,18 @@ export class Fx {
     for (let i = 0; i < 8; i++) this.emit({ pos: p, vel: this.rv(1).addScaledVector(d, 1 + Math.random() * 2.4), color: 0xc9902f, life: 0.3 + Math.random() * 0.3, size: 0.07, grow: 0.8, alpha: 0.4, drag: 4, grav: 2 });
   }
   headshot(p: THREE.Vector3, d: THREE.Vector3, hex: number) {
-    for (let i = 0; i < 26; i++) this.bit(1, p, this.rv(3.2).addScaledVector(d, 2 + Math.random() * 6).add(new THREE.Vector3(0, 2.4, 0)), new THREE.Vector3(0.02 + Math.random() * 0.03, 0.03, 0.008), 3);
-    for (let i = 0; i < 26; i++) this.emit({ pos: p, vel: this.rv(4).addScaledVector(d, 4 * Math.random()), color: hex, life: 0.2 + Math.random() * 0.4, size: 0.03, glow: 7, drag: 3, grav: 5, stretch: 0.02 });
+    for (let i = 0; i < 26; i++) this.bit(1, p, this.rv(3.2).addScaledVector(d, 2 + Math.random() * 6).add(new THREE.Vector3(0, 2.4, 0)), new THREE.Vector3(0.02 + Math.random() * 0.03, 0.03, 0.008), 3, POP);
+    for (let i = 0; i < 26; i++) this.emit({ pos: p, vel: this.rv(4).addScaledVector(d, 4 * Math.random()), color: hex, life: 0.2 + Math.random() * 0.4, size: 0.03, glow: 7, drag: 3, grav: 5, stretch: 0.02, hang: POP });
     for (let i = 0; i < 9; i++) this.emit({ pos: p, vel: this.rv(0.8).addScaledVector(d, 1 + Math.random() * 3.4), color: 0x4a2a30, life: 0.5 + Math.random() * 0.5, size: 0.16, grow: 1.3, alpha: 0.5, drag: 5 });
-    this.emit({ pos: p, color: hex, life: 0.11, size: 1.5, glow: 4, grow: 6 });
+    this.emit({ pos: p, color: hex, life: 0.11, size: 0.9, glow: 4, grow: 6 });
+  }
+  /** What a hit throws off, over whatever dust it raises: a hard white spark, hot streaks the way it was going and, for the end of somebody, a crown of them bursting out round it. `big` makes up for a long way off. */
+  strike(p: THREE.Vector3, d: THREE.Vector3, hex: number, { streaks, crown, hold }: { streaks: number; crown: number; hold: number }, big: number) {
+    const v = S1, x = S2.set(-d.z, 0, d.x).normalize(), y = S3.crossVectors(x, d), at = S4, out = 0.6 + streaks / 40;
+    // you're behind the hit, so what flies straight on is hidden by whoever it came off. Most of it goes out past their sides
+    for (let i = 0; i < streaks; i++) { const a = Math.random() * 6.28, wide = 0.25 + Math.random() * 0.6; v.copy(d).addScaledVector(x, Math.cos(a) * wide).addScaledVector(y, Math.sin(a) * wide); this.emit({ pos: at.copy(p).addScaledVector(v, 0.12), vel: v.multiplyScalar((7 + Math.random() * 11) * out), color: i % 3 === 0 ? 0xfff0d0 : i % 3 === 1 ? 0xff9a2c : hex, life: 0.2 + Math.random() * 0.24, size: (0.026 + Math.random() * 0.026) * big, glow: 8, drag: 4, grav: 6, stretch: 0.035, hang: hold }); }
+    for (let i = 0; i < crown; i++) { const a = ((i + Math.random() * 0.4) / crown) * 6.28, far = 9 + (i % 2) * 5; v.copy(x).multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)); this.emit({ pos: at.copy(p).addScaledVector(v, 0.16), vel: v.multiplyScalar(far).addScaledVector(d, 1.5), color: i % 2 ? hex : 0xffb03c, life: 0.2 + Math.random() * 0.08, size: 0.05 * big, glow: 8, drag: 9, stretch: 0.04, hang: hold }); }
+    this.emit({ pos: p, color: 0xffffff, life: 0.05 + hold * 0.5, size: (0.16 + 0.009 * (streaks + crown)) * big, glow: 7, grow: 1.5 });
   }
   body(p: THREE.Vector3, d: THREE.Vector3) {
     for (let i = 0; i < 9; i++) this.emit({ pos: p, vel: this.rv(1).addScaledVector(d, Math.random() * 3), color: i % 2 ? 0x5d4f47 : 0x4a2a30, life: 0.4 + Math.random() * 0.4, size: 0.1, grow: 1.1, alpha: 0.5, drag: 5 });
@@ -176,7 +188,8 @@ export class Fx {
     const { a } = this;
     this.ps.forEach((p, i) => {
       if (p.life <= 0) { a.col[i * 4 + 3] = 0; return; }
-      p.life -= dt; p.vel.multiplyScalar(Math.exp(-p.drag * dt)); p.vel.y -= p.grav * dt; p.pos.addScaledVector(p.vel, dt); p.size += p.grow * dt;
+      const go = p.hang > 0 && p.max - p.life > AWAY ? 0 : dt; if (!go) p.hang -= dt;
+      p.life -= go; p.vel.multiplyScalar(Math.exp(-p.drag * go)); p.vel.y -= p.grav * go; p.pos.addScaledVector(p.vel, go); p.size += p.grow * go;
       const t = Math.max(0, p.life / p.max);
       a.pos.set([p.pos.x, p.pos.y, p.pos.z, p.size], i * 4); a.vel.set([p.vel.x, p.vel.y, p.vel.z, p.stretch], i * 4); a.col.set([p.color.r, p.color.g, p.color.b, Math.max(0.0001, p.alpha * (p.glow ? t : t * (2 - t)))], i * 4); a.misc.set([p.glow, p.rot], i * 2);
       if (p.life <= 0) a.col[i * 4 + 3] = 0;
@@ -188,6 +201,7 @@ export class Fx {
     this.bits.forEach((b, i) => {
       for (let k = 0; k < this.bitMeshes.length; k++) if (k !== b.kind || b.life <= 0) this.bitMeshes[k]!.setMatrixAt(i, m.compose(b.pos, b.q, zero));
       if (b.life <= 0) return;
+      if (b.hang > 0) { if (b.hang < POP) { b.hang -= dt; this.bitMeshes[b.kind]!.setMatrixAt(i, m.compose(b.pos, b.q, b.size)); return; } b.hang -= dt; }
       b.life -= dt; b.vel.y -= 13 * dt; const L = b.vel.length() * dt;
       if (L > 1e-4) { const h = this.world.cast(b.pos, step.copy(b.vel).normalize(), L + 0.02);
         if (h) { b.pos.copy(h.point).addScaledVector(h.normal, 0.012); b.vel.addScaledVector(h.normal, -1.42 * b.vel.dot(h.normal)).multiplyScalar(0.58); b.w.multiplyScalar(0.5); if (b.tink) { b.tink = false; this.onTink(b.pos); } if (b.vel.lengthSq() < 0.08) { b.vel.set(0, 0, 0); b.w.set(0, 0, 0); } }

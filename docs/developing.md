@@ -17,6 +17,7 @@ Where things live, how the bigger parts work, and the tools for changing them. T
 | Which guns bots pick, how they work the trigger | `src/game/arsenal.ts` |
 | How bots learn you're camping | `src/game/haunts.ts` |
 | What a potato, a paintball and a firework do where they land | `src/game/throws.ts` for the rules, `src/game/mess.ts` for how it looks |
+| How a hit of yours looks and feels: the white flash, the lean, the hang before a body flies, the shake in your hands | `FEEL` in `src/game/punch.ts`. It's only a picture: nothing in the match reads it |
 | Kill names and points | `src/game/score.ts` |
 | The sandbox: marker, bots, switches | `src/game/sandbox.ts` for the rules, `src/ui/sandbox.ts` for its part of the paused screen. Its keys are `TWEAKS` in `src/engine/keys.ts` |
 | Your all-time stats | `src/game/career.ts` keeps them, `src/ui/record.ts` shows them |

@@ -54,7 +54,7 @@ export interface PoseInput {
 const up = new THREE.Vector3(0, 1, 0);
 const m1 = new THREE.Matrix4(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), t1 = V(), t2 = V(), t3 = V(), t4 = V(), t5 = V();
 /** Kept between calls, so that a pose leaves nothing behind to clear up. */
-const Y = new THREE.Quaternion(), hipQ = new THREE.Quaternion(), backQ = new THREE.Quaternion(), chestQ = new THREE.Quaternion(), headQ = new THREE.Quaternion(), aimQ = new THREE.Quaternion(), restQ1 = new THREE.Quaternion(), look = V(), face = V(), dir = V(), to = V(), at = V(), a1 = V(), a2 = V(), a3 = V(), footUp = V(), ahead = V(), base = V();
+const Y = new THREE.Quaternion(), hipQ = new THREE.Quaternion(), backQ = new THREE.Quaternion(), chestQ = new THREE.Quaternion(), headQ = new THREE.Quaternion(), aimQ = new THREE.Quaternion(), restQ1 = new THREE.Quaternion(), look = V(), face = V(), dir = V(), to = V(), at = V(), a1 = V(), a2 = V(), a3 = V(), footUp = V(), ahead = V(), base = V(), push = V();
 const smooth = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x, a, b), { sin, cos, max, min } = Math;
 /** A turn, given as an axis as long as its angle. */
 const spin = (x: number, y: number, z: number, out: THREE.Quaternion) => { const L = Math.hypot(x, y, z); return L < 1e-6 ? out.identity() : out.setFromAxisAngle(t1.set(x / L, y / L, z / L), L); };
@@ -99,6 +99,7 @@ export class Rig {
   private len: Record<string, number> = {}; /** what turns a leg bone's own rest into one that runs straight */ private fix: Record<string, THREE.Quaternion> = {};
   private hipsParentInv = new THREE.Matrix4();
   private rag: Ragdoll | null = null;
+  /** which way it has just been knocked, up to 1 long. The feet stay where they are and the rest leans */ readonly shove = V();
 
   constructor(src: THREE.Object3D) {
     this.root = SkeletonUtils.clone(src);
@@ -127,17 +128,17 @@ export class Rig {
   readonly gait = new Gait(); private posed = false; private was = V(); private sag = 0; private gunAt = V(); private gunQ = new THREE.Quaternion(); /** the way the right hand runs into its fist, as the body sees it */ private grip = new THREE.Vector3(0, 0, -1); private busy = job(); private bend = [new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, -1)] as const;
   pose(p: PoseInput) {
     const fresh = p.dt === Infinity || !!this.rag || !this.posed || this.was.distanceToSquared(p.pos) > 6, dt = fresh ? 0 : p.dt, { j, rest, gait } = this, r = gait.row; this.rag = null; this.posed = true; this.was.copy(p.pos); gait.update(p, dt, fresh);
-    const { aim, flinch } = p, { air, slide, dive, tilt, crouch } = gait.in, sp = gait.go.length(), free = max(dive, min(1, slide + air * 0.8)), on = 1 - max(dive, min(1, slide + air)), k = (rate: number) => (fresh ? 1 : 1 - Math.exp(-rate * dt)); Y.setFromAxisAngle(up, p.yaw);
+    const { aim } = p, knock = push.copy(this.shove), hard = min(1, knock.length()), flinch = p.flinch * (1 - hard), { air, slide, dive, tilt, crouch } = gait.in, sp = gait.go.length(), free = max(dive, min(1, slide + air * 0.8)), on = 1 - max(dive, min(1, slide + air)), k = (rate: number) => (fresh ? 1 : 1 - Math.exp(-rate * dt)); Y.setFromAxisAngle(up, p.yaw); knock.applyQuaternion(q1.copy(Y).invert());
 
     // ---- hips, back and head: the recorded motion, leaning into whatever the speed is doing
     const give = on * (1 - 0.6 * aim), lean = clamp(gait.drag.y, -4, 4) * 0.055 * give - 0.24 * crouch * (1 - slide), bank = -clamp(gait.drag.x, -4, 4) * 0.05 * give, busy = work(this.busy, p.act ?? "idle", p.at ?? 0, p.n ?? 0, this.held.grip === "long", this.held.muzzle, this.held.butt, this.held.gun, this.held.feed), calm = 1 - 0.7 * aim, over = p.climb ?? 0, breath = sin(gait.breath * 1.7) * 0.014 * (1 - gait.moving) * on;
     spin(r[PEL]! + lean * 0.45 - 0.3 * over, r[PEL + 1]!, r[PEL + 2]! * (1 - 0.4 * aim) + bank * 0.5 + tilt * 0.7, hipQ);
-    spin(r[CHEST]! * (1 - 0.35 * aim * on) + lean - 0.45 * over + breath + (flinch * 0.16 + p.recoil * 0.05) * on, r[CHEST + 1]! * calm + busy.twist - 0.42 * aim * (1 - dive) + flinch * 0.12, r[CHEST + 2]! * calm + bank + tilt * 0.9, chestQ); backQ.slerpQuaternions(hipQ, chestQ, 0.5);
+    spin(r[CHEST]! * (1 - 0.35 * aim * on) + lean - 0.45 * over + breath + (flinch * 0.16 + p.recoil * 0.05) * on + knock.z * TIP, r[CHEST + 1]! * calm + busy.twist - 0.42 * aim * (1 - dive) + flinch * 0.12, r[CHEST + 2]! * calm + bank + tilt * 0.9 - knock.x * TIP, chestQ); backQ.slerpQuaternions(hipQ, chestQ, 0.5);
     j.pelvis.set(r[HIP]! * (1 - 0.5 * aim), rest.pelvis.y + r[HIP + 1]! + gait.dip - 0.4 * crouch * (1 - slide), r[HIP + 2]! + 0.1 * crouch * (1 - slide));
     j.chest.set(0, rest.chest.y - rest.pelvis.y, 0).applyQuaternion(backQ).add(j.pelvis); j.neck.set(0, 0.25, 0).applyQuaternion(chestQ).add(j.chest);
     // a head stays where eyes can use it, and the hips move about under it
     const nod = lean * 1.3, run = min(1, sp / 5.5), steady = 1 - free, sx = (0.3 + 0.55 * aim) * steady, sy = (0.35 + 0.55 * aim) * steady, hx = -j.neck.x * sx, hy = (rest.pelvis.y - 0.4 * crouch - 0.055 * run + gait.dip * 0.6 + 0.56 * cos(nod) - j.neck.y) * sy, hz = (0.1 * crouch + 0.56 * sin(nod) - 0.09 * run * (1 - 0.4 * aim) * Math.sign(-gait.go.y || 1) - j.neck.z) * sx * 0.7;
-    for (const n of ["pelvis", "chest", "neck"] as const) { j[n].x += hx; j[n].y += hy; j[n].z += hz; }
+    for (const n of ["pelvis", "chest", "neck"] as const) { j[n].x += hx; j[n].y += hy; j[n].z += hz; } if (hard) { j.pelvis.addScaledVector(knock, 0.02); j.chest.addScaledVector(knock, 0.035); j.neck.addScaledVector(knock, 0.05); }
     headQ.identity().slerp(chestQ, 0.12 * steady + 0.5 * free); j.head.set(0.03 * aim, 0.275 * cos(busy.tip), -0.035 + sin(p.pitch) * 0.05 + 0.275 * sin(busy.tip)).applyQuaternion(headQ).add(j.neck); look.set(0, sin(p.pitch), -cos(p.pitch)); face.set(0, sin(p.pitch + busy.tip), -cos(p.pitch + busy.tip)).applyQuaternion(Y);
     for (const s of ["shL", "shR"] as const) j[s].subVectors(rest[s], rest.chest).applyQuaternion(chestQ).add(j.chest); for (const s of ["hipL", "hipR"] as const) j[s].subVectors(rest[s], rest.pelvis).applyQuaternion(hipQ).add(j.pelvis);
 
@@ -265,6 +266,8 @@ export class Rig {
 }
 const PROPS: readonly Prop[] = ["potato", "spray", "pod", "rocket", "lighter", "tube"], KIT = [...PROPS, "load", "lid", "balls", "bbs"] as const;
 const UPPER = ["pelvis", "chest", "neck", "head", "shL", "elL", "wrL", "shR", "elR", "wrR", "hipL", "hipR"] as const, HANDS = [["handL", "foreArmL"], ["handR", "foreArmR"]] as const, AHEAD = new THREE.Vector3(0, 0, -1), clamp = THREE.MathUtils.clamp;
+/** Radians a back goes over at the hardest knock. */
+const TIP = 0.3;
 /** The most a long reach pulls the body down, so that a head stays where it's being aimed at. */
 const DROP = 0.05;
 /** Metres from the ankle: down to the ground, on to the ball of the foot and back to the heel. */

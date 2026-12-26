@@ -52,7 +52,7 @@ export class Bot implements Actor {
   pos = new THREE.Vector3(0, -50, 0); vel = new THREE.Vector3(); yaw = 0; pitch = 0;
   brain: Brain = { do: "dead", at: -99 };
   target: Actor | null = null; seen = false; heat = 0; react = 0; burst = 0; nextShot = 0; charge = 0;
-  aim = 0; crouch = 0; manner = new Manner(); /** somebody else moves it, and all that's known is what they send */ readonly puppet: boolean = false; phase = Math.random(); recoil = 0; flinch = 0; strafe = 0; strafeAt = 0; stride = 0; lastSeen = -99; nextLook = Math.random();
+  aim = 0; crouch = 0; manner = new Manner(); /** somebody else moves it, and all that's known is what they send */ readonly puppet: boolean = false; phase = Math.random(); recoil = 0; flinch = 0; /** seconds a body still hangs where it was hit before it falls */ hang = 0; strafe = 0; strafeAt = 0; stride = 0; lastSeen = -99; nextLook = Math.random();
   /** can't see until then */ blind = -9; /** running from a grenade */ flee: { from: THREE.Vector3; at: number; until: number } | null = null;
   gunVel = new THREE.Vector3();
   /** what it carries, with the parts on, and how it works it */ held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; gun: Rifle = RIFLES[0]!; drill: Drill = drillOf(RIFLES[0]!.id); mag = 0; /** seconds until it's loaded again */ reload = 0;
@@ -84,8 +84,8 @@ export class Bot implements Actor {
     if (!this.alive) return false;
     const dealt = this.strike(h) * (h.from.human ? 1 : 0.34); this.hp -= dealt; this.credit.hurt(this, h.from, dealt, h.weapon); this.flinch = 1; this.wound = { by: h.from, from: h.from.pos.clone(), weapon: h.weapon };
     if (this.hp > 0) return false;
-    this.alive = false; this.deaths++;
-    this.rig.startRagdoll(this.vel, h.point, h.dir.clone().multiplyScalar(h.from.human ? (h.zone === "head" ? 9 : 7) : 3).add(new THREE.Vector3(0, h.zone === "head" ? 1.6 : 0.8, 0)));
+    this.alive = false; this.deaths++; this.hang = 0; const blunt = h.tags?.by === "blunt";
+    this.rig.startRagdoll(h.from.human ? this.vel.clone().addScaledVector(h.dir, blunt ? 4.2 : h.zone === "head" ? 3.2 : 2.2).add(new THREE.Vector3(0, blunt ? 1.8 : h.zone === "head" ? 1.6 : 0.8, 0)) : this.vel, h.point, h.dir.clone().multiplyScalar(h.from.human ? (h.zone === "head" ? 13 : blunt ? 12 : 9) : 3).add(new THREE.Vector3(0, !h.from.human ? 0.8 : h.zone === "head" || blunt ? 2.6 : 1.4, 0)));
     this.gunVel.copy(this.vel).addScaledVector(h.dir, 1.5).add(new THREE.Vector3(Math.random() - 0.5, 2.4, Math.random() - 0.5));
     return true;
   }
@@ -100,6 +100,7 @@ export function animate(b: Bot, dt: number, onStep: (b: Bot) => void) {
 }
 /** One frame of a dead one: the body settles and the gun falls. */
 export function collapse(b: Bot, dt: number, world: Collision) {
+  if (b.hang > 0) { b.hang -= dt; return; }
   b.rig.stepRagdoll(dt, world);
   const g = b.rig.gun; b.gunVel.y -= 14 * dt; const step = b.gunVel.clone().multiplyScalar(dt), L = step.length(); if (L < 1e-5) return;
   const hit = world.cast(g.position, step.clone().divideScalar(L), L + 0.05);

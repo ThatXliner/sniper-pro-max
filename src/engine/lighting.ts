@@ -109,20 +109,23 @@ const begin = THREE.ShaderChunk.lights_fragment_begin.replace(
    #endif`,
 );
 
+/** How bright a body goes when it's hit. Well past white, so it glows a little in full sun too. */
+const WHITE = "3.4";
 /** Makes a standard material use the baked probes, the sun shadow maps and, for the gun, its own projection. */
 export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind, o: LitOpts = {}): T {
-  const body = kind === "actor" || kind === "studio"; if (body) bands.set(mat, { kind, o, uBand: { value: new THREE.Vector4() }, uBandTint: { value: new THREE.Color() } });
+  const body = kind === "actor" || kind === "studio"; if (body) bands.set(mat, { kind, o, uBand: { value: new THREE.Vector4() }, uBandTint: { value: new THREE.Color() }, uFlare: { value: new THREE.Vector2() } });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, o.uniforms ?? {}); if (body) { const { uBand, uBandTint } = bands.get(mat)!; Object.assign(s.uniforms, { uBand, uBandTint }); }
+    Object.assign(s.uniforms, shared, o.uniforms ?? {}); if (body) { const { uBand, uBandTint, uFlare } = bands.get(mat)!; Object.assign(s.uniforms, { uBand, uBandTint, uFlare }); }
     if (o.objectDetail) s.uniforms.uDetail = { value: o.objectDetail.map };
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `#include <common>
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
         ${o.laid || o.decal ? "attribute float fade; varying float vFade;" : ""}${o.leaf ? "uniform float uTime;" : ""}
-        ${kind === "viewmodel" ? "uniform mat4 uVmProj; uniform vec4 uVmGone;" : ""}`)
+        ${body ? "uniform vec2 uFlare;" : ""}${kind === "viewmodel" ? "uniform mat4 uVmProj; uniform vec4 uVmGone;" : ""}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>${o.leaf ? `
         transformed += vec3( sin( uTime * 1.1 + position.x * 0.31 + position.z * 0.23 ) * 0.035 + sin( uTime * 3.3 + position.x * 1.9 + position.y * 1.3 ) * 0.012, sin( uTime * 2.3 + position.z * 1.7 + position.x ) * 0.012, sin( uTime * 0.9 + position.z * 0.37 ) * 0.03 );` : ""}`)
-      .replace("#include <project_vertex>", `#include <project_vertex>
+      .replace("#include <project_vertex>", `${body ? "if ( uFlare.y > 0.0 ) transformed += normalize( objectNormal ) * uFlare.y;" : ""}
+        #include <project_vertex>
         vec4 spmW = vec4( transformed, 1.0 );
         vec3 spmN = objectNormal;
         vSpmObj = position; vSpmObjN = normal;
@@ -148,7 +151,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         ${o.objectDetail ? "uniform sampler2D uDetail;" : ""}
         ${SHADOW_GLSL}
         ${GI_GLSL}
-        ${NOISE_GLSL}${body ? BAND_GLSL : ""}
+        ${NOISE_GLSL}${body ? `${BAND_GLSL} uniform vec2 uFlare;` : ""}
         ${kind === "viewmodel" ? "uniform vec4 uVmGone; uniform vec4 uVmInk;" : ""}`)
       .replace("#include <map_fragment>", `#include <map_fragment>
         vec3 spmGeoN = normalize( vSpmN )${o.leaf ? "" : " * ( gl_FrontFacing ? 1.0 : -1.0 )"};
@@ -190,6 +193,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
     if (body) s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `
         if ( uBand.w > 0.0 ) { float b = spmBand( vSpmPos ), e = min( abs( b - uBand.x ), abs( b - uBand.y ) ); if ( b > uBand.x && b < uBand.y ) discard;
           outgoingLight = outgoingLight * smoothstep( 0.02, 0.16, e ) + uBandTint * ( smoothstep( 0.035, 0.0, e ) * 2.4 + smoothstep( 0.14, 0.0, e ) * 0.12 ); }
+        if ( uFlare.x > 0.0 ) outgoingLight = mix( outgoingLight, vec3( ${WHITE} ), uFlare.x );
         #include <opaque_fragment>`);
     if (kind === "viewmodel") s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `
         if ( uVmInk.w > 0.0 ) { vec3 p = -vViewPosition; float d = distance( p, uVmGone.xyz ), n = spmNoise( vSpmObj * 26.0 + uVmGone.w * 2.0 ) * 0.62 + spmNoise( vSpmObj * 70.0 ) * 0.38, far = mix( 0.78, -0.2, uVmGone.w ) - d + ( n - 0.5 ) * 0.34; if ( uVmGone.w > 0.0 && far < 0.0 ) discard;
@@ -202,7 +206,9 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
   return mat;
 }
 
-const bands = new WeakMap<THREE.Material, { kind: LitKind; o: LitOpts; uBand: { value: THREE.Vector4 }; uBandTint: { value: THREE.Color } }>(), mine = new WeakMap<THREE.Mesh, THREE.Material>();
+const bands = new WeakMap<THREE.Material, { kind: LitKind; o: LitOpts; uBand: { value: THREE.Vector4 }; uBandTint: { value: THREE.Color }; /** how white, and how many metres fatter */ uFlare: { value: THREE.Vector2 } }>(), mine = new WeakMap<THREE.Mesh, THREE.Material>();
+/** Turns a whole body white for a hit, and a little fatter, so it reads from a long way off. What's in its hands is painted like everybody else's and stays as it is. */
+export function flare(root: THREE.Object3D, white: number, swell: number) { for (const o of root.children) { const b = bands.get((o as THREE.Mesh).material as THREE.Material); if (b) b.uFlare.value.set(white, swell); } }
 /** Turns part of a body into shadow, from `lo` to `hi`, or gives all of it back. Two people can carry the same gun in the same paint, so whoever is fading gets a material of their own first. */
 export function band(root: THREE.Object3D, at: { lo: number; hi: number; feet: number; tint: THREE.Color } | null) {
   root.traverse((o) => {

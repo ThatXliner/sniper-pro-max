@@ -92,6 +92,8 @@ export class ViewModel {
     const key = JSON.stringify(parts), had = (g.root.userData.holds ??= new Map()) as Map<string, typeof this.holds>; let h = had.get(key); if (!h) { for (const o of g.root.children) { o.updateMatrix(); o.userData.still = o.matrix.clone().invert(); } h = holdsOf(g, model, parts, this.hands!.R, this.hands!.L); had.set(key, h); } if (g.mag?.userData.shy) g.mag.visible = false; return h;
   }
   kick(k: number, ads: number) { this.cocked = 0; this.squeeze = 1; const loose = 1 - ads; this.tilt.push(5 * k * loose, 0, 2.2 * k * loose); this.pos.push((Math.random() - 0.5) * 0.4 * k, 0.35 * k, 3.6 * k * (1 - ads * 0.4)); this.rot.push(9 * k * (1 - ads * 0.5), (Math.random() - 0.5) * 3 * k, (Math.random() - 0.5) * 7 * k); }
+  /** What your hands feel of a hit that landed. */
+  bump(k: number) { this.pos.push(0, 0.12 * k, 1.5 * k); this.rot.push(2.4 * k, 0, 0); }
   jolt(y: number) { this.pos.push(0, y, 0); this.tilt.push(y * 4.5, 0, y * 1.5); }
 
   private held: THREE.Object3D | null = null; private heldId: string | null = null; private view: View | null = null; private lastBench: Bench | null = null;

@@ -42,6 +42,7 @@ import { BREAK, canShoot, EARLY, LEVER_UP, loads, OUT, POUR, READY, SEAT, SHELLS
 import { Respawn } from "./respawn";
 import { Player } from "./player";
 import { Rig } from "./rig";
+import { Bite, FEEL, Punch, Thump, blowOf } from "./punch";
 import { Sandbox, SLOWMO, type Spot } from "./sandbox";
 import { STUDIO, studioWall } from "./studio";
 import { Score, type Award } from "./score";
@@ -90,16 +91,18 @@ class Self implements Person {
   hurt(h: Hit) { if (!this.alive) return false; const dealt = this.strike(h); this.hp = Math.max(this.least, this.hp - dealt); this.credit.hurt(this, h.from, dealt, h.weapon); this.onHurt(h); return this.hp <= 0; }
 }
 
+/** Whether it was a bang that did it, which is still ringing out as it lands. */
+const blew = (by: ShotTags["by"]) => by === "blast" || by === "cooked" || by === "firework";
 export class Game {
   readonly pipe: Pipeline; readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(60, 1, 0.06, 1500);
   readonly audio = new Audio(); readonly input: Input; readonly hud = new Hud(); readonly reel: Reel; readonly vm = new ViewModel();
   phase: Phase = "menu"; world: World | null = null; player!: Player; self!: Self; squad!: Cast; /** the live game you're in, if you are */ live: Live | null = null; /** the sandbox, the same way */ sandbox: Sandbox | null = null; private spots = new Map<string, Spot>(); score = new Score();
   onPhase: (p: Phase, r?: Result) => void = () => {}; /** the ranked queue you're in while you warm up, if you are */ search: Search | null = null; /** the queue found somebody, or stopped */ onSearch: () => void = () => {}; /** a match's tally is about to be thrown away */ onScore: (s: Score) => void = () => {}; /** a kill just earned XP */ onXp: () => void = () => {}; /** thrown out of a live game */ onLost: (why: string) => void = () => {};
   you = 0; them = 0; clock = 0; now = 0;
-  private fx!: Fx; private mess!: Mess; private powder!: Powder; private bullets!: Bullets; private tracker = new Tracker(); private gadgets!: Gadgets; private nav!: Nav; private rigs: Rig[] = []; private shade: Shade | null = null; private shades!: Shades; private soldier: Awaited<ReturnType<typeof loadSoldier>> | null = null;
+  private fx!: Fx; private punch!: Punch; private thump = new Thump(); private bite = new Bite(); /** when you last fired */ private shotAt = -9; private mess!: Mess; private powder!: Powder; private bullets!: Bullets; private tracker = new Tracker(); private gadgets!: Gadgets; private nav!: Nav; private rigs: Rig[] = []; private shade: Shade | null = null; private shades!: Shades; private soldier: Awaited<ReturnType<typeof loadSoldier>> | null = null;
   private slot: 0 | 1 | 2 = 0; private ammo: [number, number, number] = [0, 0, 1]; /** what to go back to after a quick cut */ private back: 0 | 1 | null = null; /** what the knife key goes back to */ private lastGun: 0 | 1 = 0; private cuts = 0; private cookKey: "nade" | "smoke" = "nade"; private deaf = 0; private act: GunAct = { kind: "idle" }; private cool = 0; private pendingBolt = 0; /** the insides of a musket, for each slot that might hold one */ private locks = [0, 1, 2].map(() => new Flintlock());
   private ads = 0; private adsHeld = false; private fullAt = -9; /** by slot: which end of its zoom each gun was left on */ private zooms = [0, 0, 0]; /** by slot: the side sight is the one you want */ private sides = [false, false, false]; /** by slot: both barrels at once, on the guns that have two */ private volleys = [false, false, false]; /** 0 with the main sight in line, 1 with the side one */ private cant = 0; private holdBreath = 0; private recoil = new Recoil(); /** 1 at the top of the drop into a match, 0 once you're down */ private drop = 0; private shake = 0; private fovKick = 0; private trigger = 0; /** shots left in the burst under way */ private burst = 0;
-  /** When the last kill's ding or kill sound plays, on `performance.now()`'s clock. A level-up waits for it. */ felt = 0; private steps = 0; private guided = false; private thawed = ""; private slow = 0; private wait = new Respawn(); private killer: Actor | null = null; private nemesis: Actor | null = null; private look = { x: 0, y: 0 }; private menuT = 0; private marks = new Map<Bot, number>(); private markTick = 0; private glints = new Map<Bot, number>(); private fallRoll = 0; private hookLoop = 0; private frames: number[] = [];
+  /** When the last kill's ding or kill sound plays, on `performance.now()`'s clock. A level-up waits for it. */ felt = 0; private steps = 0; private guided = false; private thawed = ""; private wait = new Respawn(); private killer: Actor | null = null; private nemesis: Actor | null = null; private look = { x: 0, y: 0 }; private menuT = 0; private marks = new Map<Bot, number>(); private markTick = 0; private glints = new Map<Bot, number>(); private fallRoll = 0; private hookLoop = 0; private frames: number[] = [];
 
   constructor(canvas: HTMLCanvasElement, public settings: Settings) {
     this.outfit = outfit(settings); this.pipe = new Pipeline(canvas); this.input = new Input(canvas, keysFrom(settings.keys)); this.reel = new Reel(this.audio, settings, () => this.rigs); this.reel.onSay = (t) => this.hud.runText(t);
@@ -182,7 +185,7 @@ export class Game {
     if (this.world) { this.scene.remove(this.world.group); for (const r of this.rigs) { this.scene.remove(r.root, r.gun, r.palm); unload(r.root); } for (const { group } of [this.fx, this.mess, this.gadgets, this.shades]) { this.scene.remove(group); unload(group); } this.scene.remove(this.tracker.group); this.rigs = []; }
     /* your gun and the gear its parts come from are only fitted once the world is in, but they download now, beside it (their loaders cache the result) */ void this.vm.ready(this.base, this.paint()); void loadGear();
     const [w, s] = await Promise.all([loadWorld(def, this.scene, this.pipe, this.onStage), this.soldier ?? loadSoldier(), (this.vm.gun ? Promise.resolve() : this.vm.init()).then(() => this.vm.equip(this.base, this.paint(), this.loadout.parts))]);
-    this.world = w; this.audio.sees = (a, b) => w.collision.clear(a, b); this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); if (this.grand) { this.grand.group.removeFromParent(); unload(this.grand.group); this.grand = null; } this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group, this.tracker.group); this.tracker.clear(); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
+    this.world = w; this.audio.sees = (a, b) => w.collision.clear(a, b); this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.punch = new Punch(this.fx); if (this.grand) { this.grand.group.removeFromParent(); unload(this.grand.group); this.grand = null; } this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group, this.tracker.group); this.tracker.clear(); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
     this.nav = new Nav(w.collision, w.def);
     this.shade ??= new Shade(s, characterOf("blink").visor); this.shades = new Shades(s, characterOf("blink").visor, w.collision); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool, this.shade); this.scene.add(this.gadgets.group, this.shades.group);
     this.bells = new Bells(w.belfry.list, (b, i, loud) => this.peal(b, i, loud)); this.fx.loose = (p) => this.bells.on(p);
@@ -233,12 +236,12 @@ export class Game {
 
   start() {
     this.kept?.(); this.wrap(); const live = this.live, s = this.settings, w = this.world!, skill = DIFFICULTY[this.warm ? "normal" : levelOf(s)]; /* bots that stand still for you aren't highlights */ this.reel.begin(w.def.id, w.stamp, s.mode !== "sandbox"); this.shutBox();
-    this.score = new Score(s.mode === "sandbox" || this.warm); this.you = this.them = 0; this.clock = 0; this.hud.reset(); this.killer = this.nemesis = null; this.marks.clear(); this.pinged = -9; this.fizz.clear(); this.lit.clear(); this.mess.clear(); this.powder.clear(); this.bells.clear(); this.pipe.smoke.forEach((q) => (q.w = 0));
+    this.score = new Score(s.mode === "sandbox" || this.warm); this.you = this.them = 0; this.clock = 0; this.hud.reset(); this.killer = this.nemesis = null; this.marks.clear(); this.pinged = -9; this.fizz.clear(); this.lit.clear(); this.mess.clear(); this.punch.clear(); this.thump.still(); this.bite.still(); this.powder.clear(); this.bells.clear(); this.pipe.smoke.forEach((q) => (q.w = 0));
     this.scene.remove(this.gadgets.group); unload(this.gadgets.group); this.gadgets.still(); this.shades.off(); Object.assign(screen, { blink: 0, veil: null }); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, s.tool, this.shade); this.scene.add(this.gadgets.group); this.gadgets.onEvent = (e, at) => this.onGadget(e, at); this.gadgets.onBlast = (k, at, cooked) => this.onBlast(k, at, cooked); this.gadgets.onStep = (from) => this.squad.dropDecoy(this.self, from); this.back = null; this.deaf = 0;
     // a wall's parts all melt on the same frame, and that is one sound
     this.gadgets.onBroke = (key, i, at, shot) => { if (shot) { this.audio.play("wall_break", { at, gain: 1.5 }); this.reel.tape.note("crack", key, i); } else if (key !== this.thawed) { this.thawed = key; this.audio.play("wall_melt", { at, gain: 0.8 }); } };
     if (live) { this.gadgets.id = live.id; this.gadgets.onThrow = (n, k, p, v) => live.nade(n, k, p, v); this.gadgets.onBurst = (n, k, at, c) => live.burst(n, k, at, c); this.gadgets.onWall = (n, at, yaw) => live.wall(n, at, yaw); }
-    this.reel.tape.watch({ fx: this.fx, mess: this.mess, powder: this.powder, gadgets: this.gadgets, vm: this.vm, bells: this.bells });
+    this.reel.tape.watch({ fx: this.fx, mess: this.mess, powder: this.powder, gadgets: this.gadgets, vm: this.vm, punch: this.punch, bells: this.bells });
     this.rigs.forEach((r) => r.setVisible(false));
     this.self = new Self(this.player, (h) => this.onHurt(h), live?.id); const room = live?.rules; if (room) this.self.strike = (h) => strike(room, h.zone, h.weapon, h.damage); this.wait = new Respawn(room?.respawn);
     this.bullets = new Bullets(w.collision, this.fx, () => [this.self, ...this.squad.bots], () => this.player.eyePos(), {
@@ -436,29 +439,39 @@ export class Game {
   private wrap() { if (this.coda <= 0) return; this.coda = 0; this.reel.rest(true); this.clearField(); }
   /** The last kill falls and the smoke clears behind the results, so the clip of it has an ending. Nobody can hurt you any more. */
   private codaFrame(dt: number) {
-    this.coda -= dt; this.self.alive = false; const r = this.rifle, p = this.player, scoped = picture(r) && screen.scope > 0.55; this.camera(dt, this.ads * this.ads * (3 - 2 * this.ads), r); this.powder.update(dt); this.squad.update(dt); this.bullets.update(dt); this.bells.update(dt); this.mess.update(dt); this.fx.update(dt);
-    this.vm.update(dt, this.cam, p, r, this.ads, this.act, { x: 0, y: 0 }, false, scoped, this.cant); screen.flash *= Math.exp(-26 * dt); screen.hurt *= Math.exp(-1.7 * dt); this.audio.listen(this.cam.position, this.aimDir()); if (this.coda <= 0) { this.coda = 1; this.wrap(); }
+    this.coda -= dt; this.self.alive = false; const r = this.rifle, p = this.player, scoped = picture(r) && screen.scope > 0.55; this.camera(dt, this.ads * this.ads * (3 - 2 * this.ads), r); this.powder.update(dt); this.squad.update(dt); this.bullets.update(dt); this.bells.update(dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt);
+    this.vm.update(dt, this.cam, p, r, this.ads, this.drawn, { x: 0, y: 0 }, false, scoped, this.cant); screen.flash *= Math.exp(-26 * dt); screen.hurt *= Math.exp(-1.7 * dt); this.audio.listen(this.cam.position, this.aimDir()); if (this.coda <= 0) { this.coda = 1; this.wrap(); }
   }
 
-  private onHit(from: Actor, tags: ShotTags, v: Actor, zone: Hit["zone"], p: THREE.Vector3, killed: boolean, dist: number, weapon: string) {
+  private onHit(from: Actor, tags: ShotTags, v: Actor, zone: Hit["zone"], p: THREE.Vector3, killed: boolean, dist: number, weapon: string, /** where the hit was going, if that isn't away from whoever dealt it */ way?: THREE.Vector3) {
     if (v.human) return;
     const bot = v as Bot, dir = new THREE.Vector3().subVectors(p, from.pos).setY(0).normalize();
     if (zone === "head" && killed) this.fx.headshot(p, dir, bot.team === 1 ? 0xff1f52 : 0x2fd0ff); else this.fx.body(p, dir);
+    if (from.human) this.feel(bot, tags, zone, p, way ?? dir, killed, dist, weapon);
     if (this.coda > 0) return; // the match is over, so a late one only looks good
     if (killed) { this.audio.play("bodyfall", { at: v.pos, gain: 1, delay: 0.45, vary: 0.1 }); if (!from.human) { from.kills++; if (!this.live) this.helped(v, from); this.point(from.team, from, v, weapon, zone === "head", dist); } }
     if (!from.human) return;
     this.score.hit(tags, weapon); this.hud.hitmark(zone === "head", killed); this.reel.tape.note("hit", zone === "head", killed);
-    // A kill waits for the gun's own crack to pass, so its click and crunch land in the clear.
-    const far = Math.min(0.1, dist / 700), head = zone === "head", hear = head || killed ? 0.1 + far : Math.max(0.03, far);
+    // A kill waits for the gun's own crack to pass, so its click and crunch land in the clear. A round that took a while has done the waiting on its way.
+    const head = zone === "head", hear = Math.max(0, (head || killed ? 0.1 : 0.03) - (blew(tags.by) ? 0 : this.now - this.shotAt));
     if (!killed) { this.audio.hit("mark", hear, head ? 1.5 : 1); return; }
     this.gadgets.reward(); this.self.kills++; if (zone === "head") this.self.heads++; if (!this.live) this.helped(v, this.self);
     const saved = !!bot.target && !bot.target.human && this.now - bot.lastSeen < 1;
     const info = { zone, distance: dist, tags, revenge: this.nemesis === v, saved, weapon }, had = this.score.xp, rate = this.xpRate(bot.real), r = this.score.kill(info, this.now, rate); this.reel.kill({ ...info, tags: { ...tags }, chain: this.score.chained, run: this.score.run }); this.reel.tape.note("kill", weapon, v.name, zone === "head", this.rigs.indexOf(bot.rig), p, from.pos.clone().setY(from.pos.y + 1.5), this.score.chained); if (this.nemesis === v) this.nemesis = null;
-    this.audio.dip(hear, head ? 0.35 : 0.45); this.audio.hit(head ? "ding" : "kill", hear); this.felt = performance.now() + hear * 1000; if (head && !this.live) this.slow = 0.055;
+    this.audio.dip(hear, head ? 0.35 : 0.45); this.audio.hit(head ? "ding" : "kill", hear); this.felt = performance.now() + hear * 1000;
     const earned = this.score.practice ? 0 : this.score.xp - had;
     if (earned) { this.hud.awards(this.xpLines(r.awards, r.chain, earned, rate), " XP"); this.onXp(); } else this.hud.awards(this.sandbox ? r.awards.map((a) => ({ ...a, points: 0 })) : r.awards); if (r.multi) this.hud.multikill(r.multi.level, r.multi.name); if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`); else if (r.multi && this.score.run > Math.max(4, r.multi.level)) this.hud.runText(`${this.score.run} in a row`);
     this.point(0, this.self, v, weapon, zone === "head", dist);
   }
+
+  /** What a hit of yours looks and feels like. Nothing in here changes how the match goes. */
+  private feel(b: Bot, { by }: ShotTags, zone: Hit["zone"], p: THREE.Vector3, way: THREE.Vector3, killed: boolean, dist: number, weapon: string) {
+    const close = by === "knife" || by === "backstab" || by === "bayonet" || by === "blunt", blast = blew(by), gun = GUNS.find((g) => g.name === weapon), silly = !!gun?.throws || !!gun?.bead, blow = blowOf(zone === "head", killed, close), feel = FEEL[blow];
+    this.punch.land(b, p, way, blow, b.team === 1 ? 0xff1f52 : 0x2fd0ff, dist, !silly && !blast); if (blast) return;
+    this.thump.hit(feel.thump); this.vm.bump(feel.thump); if (close) this.bite.land(feel.thump * 0.08); else if (feel.whack && !silly) this.audio.play(feel.whack[0], { bus: "ui", gain: feel.whack[1], vary: 0.05, over: "whack" });
+  }
+  /** What your hands are seen doing: a swing hangs a moment where it bites, though it's really over no later. */
+  private get drawn(): GunAct { const a = this.act; return a.kind === "swing" || a.kind === "lunge" ? { ...a, t: this.bite.at(a.t) } : a; }
 
   // ---- up close ----------------------------------------------------------
   /** The swing or thrust under way, which remembers who it has already hit. */
@@ -472,7 +485,7 @@ export class Game {
     found.sort((a, b) => a.d - b.d);
     for (const { b, point, d, zone } of s.take(found)) {
       const behind = -Math.sin(b.yaw) * (b.pos.x - o.x) - Math.cos(b.yaw) * (b.pos.z - o.z) > 0.35 * Math.hypot(b.pos.x - o.x, b.pos.z - o.z), tags: ShotTags = { ...noTags(), by: behind ? "backstab" : k !== this.knife ? "bayonet" : blunt(k) ? "blunt" : "knife", airborne: this.player.airborne, sliding: this.player.move.at === "slide" };
-      const killed = b.hurt({ zone, point, dir: f, damage: behind ? k.back : zone === "head" ? k.head ?? k.front : k.front, from: this.self, weapon: k.name, distance: d, tags }); this.audio.play(k.sound?.hit ?? "knife_hit", { gain: 1.1, vary: 0.06 }); this.shake += blunt(k) ? 0.45 : 0.25; this.onHit(this.self, tags, b, "torso", point, killed, d, k.name);
+      const killed = b.hurt({ zone, point, dir: f, damage: behind ? k.back : zone === "head" ? k.head ?? k.front : k.front, from: this.self, weapon: k.name, distance: d, tags }); this.audio.play(k.sound?.hit ?? "knife_hit", { gain: 1.1, vary: 0.06 }); this.onHit(this.self, tags, b, "torso", point, killed, d, k.name);
       this.afterCut(k, b, killed, f);
     }
     // the wall it finds is marked once, a little way in, and not at all if it hit someone
@@ -504,7 +517,7 @@ export class Game {
     const tags: ShotTags = { ...noTags(), by: cooked > 1 ? "cooked" : "blast" };
     for (const b of this.squad.enemies) {
       if (!b.alive) continue; const c = b.chest(new THREE.Vector3()), D = Math.min(c.distanceTo(at), b.pos.distanceTo(at)), damage = blastAt(n, D); if (damage < 1 || !(world.clear(from, c) || world.clear(from, b.head(new THREE.Vector3())))) continue;
-      const dir = c.clone().sub(at).normalize(); dir.y += 0.5; const killed = b.hurt({ zone: "torso", point: c, dir, damage, from: this.self, weapon: n.name, distance: d, tags }); this.onHit(this.self, tags, b, "torso", c, killed, c.distanceTo(eye), n.name);
+      const dir = c.clone().sub(at).normalize(); dir.y += 0.5; const killed = b.hurt({ zone: "torso", point: c, dir, damage, from: this.self, weapon: n.name, distance: d, tags }); this.onHit(this.self, tags, b, "torso", c, killed, c.distanceTo(eye), n.name, dir);
     }
     const own = blastAt(n, d) * 0.75; if (own > 1 && seen && this.self.alive) this.self.hurt({ zone: "torso", point: eye, dir: eye.clone().sub(at).normalize(), damage: own, from: this.self, weapon: n.name, distance: d, tags });
   }
@@ -563,6 +576,7 @@ export class Game {
     const lift = new THREE.Vector3().crossVectors(new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion), d); return d.addScaledVector(lift, zeroLift(r)).normalize();
   }
   private fire() {
+    this.shotAt = this.now;
     const base = this.rifle, { gun: r, spent } = shotOf(base, this.volleys[this.slot]!, this.ammo[this.slot]!), p = this.player, o = p.eyePos(), scoped = this.ads > 0.62, fast = r.auto, d = this.leaves(scoped ? this.recoil.heat + (r.flint?.wander ?? 0) : this.spread(), r);
     const tags: ShotTags = { ...noTags(), scoped: scoped || r.scope === "none" || !!fast, sinceScoped: r.scope === "none" || fast ? 9 : this.now - this.fullAt, airborne: p.airborne, sliding: p.move.at === "slide" };
     const tube = scoped && picture(r), mz = tube ? o.clone().addScaledVector(d, 0.9).add(new THREE.Vector3(0, -0.09, 0)) : this.vm.muzzle.clone();
@@ -588,6 +602,7 @@ export class Game {
   private smoulder(at: THREE.Vector3, d: THREE.Vector3) { if (!this.kept) this.powder.puff(at, d); }
   /** You were still ramming. */
   private launch() {
+    this.shotAt = this.now;
     const r = this.rifle, p = this.player, o = p.eyePos(), d = this.leaves(this.spread(), RAMROD), mz = this.vm.muzzle.clone(); this.vm.kick(r.kick * 0.8, 0); this.shake += 0.5; this.fovKick = 2.4; screen.flash = 0.35; this.cool = r.cycle;
     this.fx.muzzle(mz, d, 1); this.audio.play(r.sound.shot, { rate: 1.12, vary: 0.018 }); this.audio.play("rod_fly", { vary: 0.05 }); this.smoulder(mz, d); if (this.kept) return;
     this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: RAMROD.velocity, drop: RAMROD.drop, power: RAMROD.power, from: this.self, gun: RAMROD, slack: forgiven(this.settings.mode, levelOf(this.settings)), tags: { ...noTags(), by: "ramrod", airborne: p.airborne, sliding: p.move.at === "slide" }, color: 0, thrown: this.rod() });
@@ -610,7 +625,7 @@ export class Game {
       return;
     }
     this.mess.burst(p, n, ink); this.audio.play("firework_burst", { at: p, gain: 2.2, vary: 0.05, over: `rocket${from.id}` }); this.shake += 0.5 * Math.max(0, 1 - p.distanceTo(this.player.pos) / 12); if (!mine) return;
-    const eye = this.player.eyePos(); near.forEach(({ who, near: k, push }, bodies) => { const c = who.chest(new THREE.Vector3()), tags: ShotTags = { ...noTags(), by: "firework", bodies }, distance = c.distanceTo(eye), killed = who.hurt({ zone: "torso", point: c, dir: push, damage: r.damage.torso * k, from, weapon: r.name, distance, tags }); this.onHit(from, tags, who, "torso", c, killed, distance, r.name); });
+    const eye = this.player.eyePos(); near.forEach(({ who, near: k, push }, bodies) => { const c = who.chest(new THREE.Vector3()), tags: ShotTags = { ...noTags(), by: "firework", bodies }, distance = c.distanceTo(eye), killed = who.hurt({ zone: "torso", point: c, dir: push, damage: r.damage.torso * k, from, weapon: r.name, distance, tags }); this.onHit(from, tags, who, "torso", c, killed, distance, r.name, push); });
     if (!this.live) this.light(near.map((c) => c.who), from, t.glow); // in a live game the server says who
   }
   private light(all: Actor[], from: Actor, glow: number) { for (const who of all) { if (!who.alive) continue; this.lit.set(who, { until: this.now + glow, ours: from.team === 0, ink: inkOf(from.id) }); if (who === this.self) this.hud.runText("You're sparkling. They can see you through walls"); } }
@@ -709,7 +724,7 @@ export class Game {
   show: ((dt: number) => void) | null = null;
   /** Writes down what this frame was made of, so it can be played again. */
   private jot() {
-    const { player: p, cam, act: a, reel, vm } = this, m = p.move, r = this.rifle, alive = this.self.alive, hook = this.gadgets.end, spot = this.gadgets.goal, lock = vm.lock, { x: pitch, y: yaw, z: roll } = cam.rotation;
+    const { player: p, cam, drawn: a, reel, vm } = this, m = p.move, r = this.rifle, alive = this.self.alive, hook = this.gadgets.end, spot = this.gadgets.goal, lock = vm.lock, { x: pitch, y: yaw, z: roll } = cam.rotation;
     for (const c of this.gadgets.cans) reel.tape.note("can", c.n, c.kind, c.mesh.position, c.mesh.rotation.x, c.mesh.rotation.z);
     reel.frame({
       cx: cam.position.x, cy: cam.position.y, cz: cam.position.z, pitch, yaw, roll, fov: cam.fov, x: p.pos.x, y: p.pos.y, z: p.pos.z, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, turn: p.yaw, tilt: p.pitch, tall: p.bodyHeight, gait: p.gait, amp: p.bobAmp, dip: p.dip, move: MOVES.indexOf(m.at),
@@ -768,7 +783,7 @@ export class Game {
     const e = this.ads * this.ads * (3 - 2 * this.ads), rad = THREE.MathUtils.degToRad;
     // Scopes magnify from a fixed view, so a wide hip view doesn't shrink what you see through the glass.
     const hip = Math.tan(rad(s.view) / 2) * this.gadgets.wide, zoom = (q: Rifle) => q.zoom[this.zooms[this.slot] ? 1 : 0], across = THREE.MathUtils.smoothstep(this.cant, 0, 1), glass = GLASS / (zoom(gun) ** (1 - across) * zoom(sighted(gun, true)) ** across * (1 + 0.12 * this.holdBreath)), speedK = THREE.MathUtils.clamp((p.vel.length() - 7.8) / 9, 0, 1);
-    const tan = Math.pow(hip, 1 - e) * Math.pow(glass, e) * (1 + speedK * 0.08 * (1 - e) + this.fovKick * 0.008);
+    const tan = Math.pow(hip, 1 - e) * Math.pow(glass, e) * (1 + speedK * 0.08 * (1 - e) + this.fovKick * 0.008 + this.thump.wide(s.shake));
     this.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tan)); this.fovKick *= Math.exp(-9 * dt);
     // Aiming scales with zoom, so every scope feels alike, then slows by STEADY for finer control.
     const sens = TURN * s.sens * Math.pow((glass / Math.tan(rad(80) / 2)) * STEADY * s.scopeSens, e); this.look.x = i.dx; this.look.y = i.dy;
@@ -792,7 +807,7 @@ export class Game {
   }
   private playFrame(dt: number) {
     const { input: i, player: p, settings: s } = this, live = this.self.alive, { tool } = this.outfit; let r = this.rifle; this.clock += dt; if (this.settle()) return; this.score.seconds += dt;
-    this.slow -= dt; const wdt = this.slow > 0 ? dt * 0.22 : dt;
+    this.thump.update(dt); this.bite.update(dt, this.act.kind === "lunge" ? r.flint!.bayonet.swing : this.knife.swing);
     if (i.take("record")) this.reel.record(); if (i.take("keep")) this.reel.keep();
     if (i.take("loadout")) { if (live) this.offer(!this.picking); else this.wait.toggle(); } if (live && this.now > this.shutAt) this.offer(false);
     if (live) this.choosing(); this.tinker();
@@ -809,10 +824,10 @@ export class Game {
     // whatever you just spawned with, not what you had when the frame began
     r = this.rifle; const { lit } = this.locks[this.slot]!; if (lit) i.keep("nade", "smoke"); this.grenades(live && !lit); this.self.notice = r.notice ?? 0;
     this.camera(dt, e, r); this.guns(dt); this.camera(0, e, r);
-    this.gadgets.update(dt, p, this.vm.offHand); this.powder.update(wdt); this.squad.update(wdt); this.palms();
-    for (const [key, f] of this.fizz) { f.t += wdt; fly(this.world!.collision, f.pos, f.vel, wdt); if (f.t > 6) this.fizz.delete(key); else if (f.t % 0.24 < 0.12) this.fx.emit({ pos: f.pos.clone().add(new THREE.Vector3(0, 0.08, 0)), color: 0xff2a3c, life: 0.05, size: 0.16 + f.pos.distanceTo(p.pos) * 0.012, glow: 6 }); }
-    this.bullets.update(wdt); this.bells.update(wdt); for (const [who, s] of this.lit) if (!who.alive || this.now > s.until) this.lit.delete(who); else if (!who.human) this.mess.glitter(who as Bot, s.ink, wdt); this.mess.update(wdt); this.fx.update(wdt); this.tracker.update(wdt, this.cam.position);
-    this.vm.loaded = this.chambered; this.vm.lock = this.locks[this.slot]!.seen(this.ammo[this.slot]! > 0); { const t = this.gadgets.trip; this.vm.trip = t && t.cut === null ? t.s : -1; } this.sprinting = live && i.down.has("sprint") && p.speed > 5.6 && !p.sliding && this.trigger <= 0 && this.cool <= 0; this.vm.update(dt, this.cam, p, r, this.ads, this.act, this.look, this.sprinting, !live || this.drop > 0.12 || (picture(r) && screen.scope > 0.55), this.cant);
+    this.gadgets.update(dt, p, this.vm.offHand); this.powder.update(dt); this.squad.update(dt); this.palms();
+    for (const [key, f] of this.fizz) { f.t += dt; fly(this.world!.collision, f.pos, f.vel, dt); if (f.t > 6) this.fizz.delete(key); else if (f.t % 0.24 < 0.12) this.fx.emit({ pos: f.pos.clone().add(new THREE.Vector3(0, 0.08, 0)), color: 0xff2a3c, life: 0.05, size: 0.16 + f.pos.distanceTo(p.pos) * 0.012, glow: 6 }); }
+    this.bullets.update(dt); this.bells.update(dt); for (const [who, s] of this.lit) if (!who.alive || this.now > s.until) this.lit.delete(who); else if (!who.human) this.mess.glitter(who as Bot, s.ink, dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.tracker.update(dt, this.cam.position);
+    this.vm.loaded = this.chambered; this.vm.lock = this.locks[this.slot]!.seen(this.ammo[this.slot]! > 0); { const t = this.gadgets.trip; this.vm.trip = t && t.cut === null ? t.s : -1; } this.sprinting = live && i.down.has("sprint") && p.speed > 5.6 && !p.sliding && this.trigger <= 0 && this.cool <= 0; this.vm.update(dt, this.cam, p, r, this.ads, this.drawn, this.look, this.sprinting, !live || this.drop > 0.12 || (picture(r) && screen.scope > 0.55), this.cant);
     if (live && r.laser && this.ads < 0.9) { const o = p.eyePos(), h = this.world!.collision.cast(o, this.aimDir(), 90); if (h) this.fx.emit({ pos: h.point.clone().addScaledVector(h.normal, 0.02), color: 0xff2030, life: 0.03, size: 0.02 + h.distance * 0.0028, glow: 9 }); }
     const k = (a: number) => Math.exp(-a * dt); screen.hurt = Math.max(screen.hurt * k(1.7), live ? Math.max(0, 0.45 - this.self.hp / 110) : 0.16); screen.heal *= k(3); screen.flash *= k(26); screen.blink *= k(7.5); screen.dead += ((live ? 0 : 1) - screen.dead) * (1 - k(6)); screen.speed = speedK * (1 - e);
     this.dim(); this.deaf = Math.max(0, this.deaf - dt * 0.4); if (live) this.audio.clarity(hushed(screen.veil) * (0.45 + 0.55 * Math.min(1, this.self.hp / 45)) * (1 - 0.75 * Math.min(1, this.deaf * 1.4))); this.audio.listen(this.cam.position, this.aimDir());
@@ -834,7 +849,7 @@ export class Game {
     }
     const sway = r.scope === "none" ? 0 : (this.braced(r) ? 0.06 : picture(r) ? 1 : 0.4) * e * (1 - 0.92 * this.holdBreath) * (0.35 + Math.min(1, p.speed / 6) * 0.5) * 0.0021, sk = this.shake * this.shake * 0.02 * s.shake * (1 - e * 0.55), deg = Math.PI / 180;
     const bobY = Math.sin(p.gait) * 0.02 * (1 + 0.5 * this.heft) * p.bobAmp * (1 - e * 0.85), pitch = p.pitch + this.recoil.up * deg + (Math.sin(t * 1.13) + Math.sin(t * 2.31) * 0.4) * sway + (Math.random() - 0.5) * sk, yaw = p.yaw - this.recoil.right * deg + (Math.cos(t * 0.83) + Math.sin(t * 1.71) * 0.4) * sway + (Math.random() - 0.5) * sk;
-    this.cam.position.copy(p.eyePos()); this.cam.position.y += bobY + p.dip * 0.22 - this.fallRoll * 1.1; this.cam.rotation.set(pitch, yaw, p.roll * (1 - e * 0.6) + this.fallRoll, "YXZ"); this.cam.updateProjectionMatrix();
+    this.cam.position.copy(p.eyePos()); this.cam.position.y += bobY + p.dip * 0.22 - this.fallRoll * 1.1; this.cam.rotation.set(pitch, yaw, p.roll * (1 - e * 0.6) + this.fallRoll + this.thump.roll(s.shake), "YXZ"); this.cam.updateProjectionMatrix();
     if (this.drop > 0) { const d = this.drop * this.drop * (3 - 2 * this.drop); this.cam.position.addScaledVector(new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw)), d * 9).setY(this.cam.position.y + d * 24); this.cam.rotation.x -= d * 1.05; }
     this.cam.updateMatrixWorld();
     // one picture is gone before the other sight arrives
