@@ -13,7 +13,7 @@ import { Smoke } from "../src/game/smoke";
 import { blinds, caught, SHOVE, thrower } from "../src/game/throws";
 import { FALL, WALL, Walls } from "../src/game/wall";
 import { AGAIN, BREAK, EVERY, IDLE, MOST, QUIET, most, RULES, r2, r3, settled, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "../src/net/protocol";
-import { LIVE, botsFor, fresh, mend, strike, type Rules } from "../src/net/rules";
+import { LIVE, botsFor, fresh, mend, playable, strike, type Rules } from "../src/net/rules";
 import type { MapDef } from "../src/world/kit";
 import type { Rated } from "../src/net/glicko";
 import { Ledger, judge, record } from "./verify";
@@ -132,7 +132,7 @@ export class Room {
   }
   /** Lays out the map the room has picked, puts bots in the empty seats, and welcomes everyone to it. */
   private start() {
-    if (!this.lobby || !this.people.length) return; this.ground = this.grounds!(this.rules.map) ?? this.ground; this.lobby = false; this.score = [0, 0]; this.clock = this.quiet = this.rest = 0; this.arena();
+    if (!this.lobby || !this.people.length || !playable(this.rules)) return; this.ground = this.grounds!(this.rules.map) ?? this.ground; this.lobby = false; this.score = [0, 0]; this.clock = this.quiet = this.rest = 0; this.arena();
     for (const g of this.people) { g.kills = g.assists = g.deaths = g.heads = 0; g.alive = false; g.hp = 100; g.heard = g.played = this.now; g.thrown = []; g.decoy = null; }
     for (const g of this.people) this.welcome(g);
   }

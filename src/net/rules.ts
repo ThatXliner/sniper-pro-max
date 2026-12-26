@@ -54,6 +54,8 @@ export const allows = flag;
 export const firstOf = (r: Rules, ids: string[]) => ids.find((i) => flag(r, i));
 /** Every main gun that's allowed, in the game's order. */
 export const mains = (r: Rules) => RIFLES.filter((g) => flag(r, g.id));
+/** Whether anybody would have something to fight with: a match can't start without it. */
+export const playable = (r: Rules) => [...RIFLES, ...SIDEARMS, ...KNIVES].some((w) => flag(r, w.id));
 /** Whether there is any gun at all a bot could carry. */
 export const armed = (r: Rules) => mains(r).length > 0;
 
@@ -80,8 +82,6 @@ export function mend(r: Rules, patch: unknown, fit: Fit): Rules {
   if (num(p.health)) out.health = clamp(p.health, LIMITS.health, r.health);
   if (typeof p.headshots === "boolean") out.headshots = p.headshots;
   if (p.feet === "own" || p.feet === "classic" || p.feet === "flow") out.feet = p.feet;
-  // nobody may be left with nothing in their hands
-  if (!armed(out) && [...SIDEARMS, ...KNIVES].every((k) => !flag(out, k.id))) out.banned = out.banned.filter((b) => b !== KNIVES[0]!.id);
   return out;
 }
 /** Seats a team's bots hold when `people` sit on it: all the empty ones, if bots are on and anything can be shot. */

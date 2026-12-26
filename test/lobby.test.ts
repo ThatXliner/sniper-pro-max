@@ -4,11 +4,11 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Room, type Ground, type Guest } from "../server/room";
 import { Collision } from "../src/engine/world";
 import { Bullets } from "../src/game/bullets";
-import { KNIVES, RIFLES, loadSettings, type Settings } from "../src/game/config";
+import { KNIVES, RIFLES, SIDEARMS, loadSettings, type Settings } from "../src/game/config";
 import { outfit } from "../src/game/outfit";
 import { Nav } from "../src/game/nav";
 import { BREAK, TICKS, readUp, settled, type Down } from "../src/net/protocol";
-import { HITSCAN, LIVE, fresh, mend, preset, ruled, strike, type Rules } from "../src/net/rules";
+import { HITSCAN, LIVE, fresh, mend, playable, preset, ruled, strike, type Rules } from "../src/net/rules";
 import { MAPS, buildKit } from "../src/world/build";
 
 setDefaultTimeout(60_000);
@@ -75,6 +75,11 @@ describe("a private room", () => {
     expect(room.lobby).toBe(true); expect(b.last("lobby")).toBeDefined(); expect(a.g.alive).toBe(false); set(room, a.g, { goal: 7 }); expect(room.rules.goal).toBe(7);
     room.hear(a.g, { t: "start" }); expect(room.lobby).toBe(false); expect(room.score).toEqual([0, 0]);
   });
+  test("won't start until somebody would have a weapon, and a knife is enough", () => {
+    const room = lobby(), a = enter(room, "a"), all = [...RIFLES, ...SIDEARMS, ...KNIVES].map((w) => w.id); set(room, a.g, { banned: all }); expect(room.rules.banned.length).toBe(all.length);
+    room.hear(a.g, { t: "start" }); expect(room.lobby).toBe(true);
+    set(room, a.g, { banned: all.filter((id) => id !== KNIVES[2]!.id) }); room.hear(a.g, { t: "start" }); expect(room.lobby).toBe(false);
+  });
   test("a new map is a new ground when the match starts", () => {
     const room = lobby(), a = enter(room, "a"), other = grounds[1]!.def.id; set(room, a.g, { map: other }); expect(room.ground.def.id).toBe(grounds[0]!.def.id); room.hear(a.g, { t: "start" }); expect(room.ground.def.id).toBe(other);
   });
@@ -91,7 +96,7 @@ describe("rules in play", () => {
     const o = outfit(s, r); expect(o.guns[0].gun.id).toBe("intervention"); expect(o.guns[0].parts).toEqual({}); expect(o.tool).toBe("none"); expect(o.nade).toBe("impact"); expect(o.smoke).toBe(false); expect(o.bare).toEqual([false, false, false]);
     expect(outfit(s).guns[0].gun.id).toBe("ak47");
     const knives: Rules = { ...fresh("souk"), banned: preset(fresh("souk"), "knives") }, k = outfit(s, knives); expect(k.bare).toEqual([true, true, false]);
-    const none = mend(fresh("souk"), { banned: [...preset(fresh("souk"), "knives"), ...KNIVES.map((n) => n.id)] }, { known: () => true, held: [0, 0] }); expect(none.banned.includes("kabar")).toBe(false);
+    const none = mend(fresh("souk"), { banned: [...preset(fresh("souk"), "knives"), ...KNIVES.map((n) => n.id)] }, { known: () => true, held: [0, 0] }); expect(none.banned.includes("kabar")).toBe(true); expect(playable(none)).toBe(false);
     const p = preset(fresh("souk"), "snipers"); expect(p).toContain("ak47"); expect(p).not.toContain("awp"); expect(preset({ ...fresh("souk"), banned: ["reddot", "ak47"] }, "all")).toEqual(["reddot"]);
   });
   test("room tuning, bullet speed and gravity change the gun everyone fires", () => {
