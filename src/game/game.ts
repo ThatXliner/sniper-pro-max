@@ -39,7 +39,7 @@ import { FAR, ShootingRange } from "./range";
 import { boltRate, STRIP } from "./acts";
 import type { Deed } from "./manner";
 import { BREAK, canShoot, EARLY, LEVER_UP, loads, OUT, POUR, READY, SEAT, SHELLS, SHUT, THROWN } from "./reload";
-import { Respawn } from "./respawn";
+import { PRACTICE, Respawn } from "./respawn";
 import { Player } from "./player";
 import { Rig } from "./rig";
 import { Bite, FEEL, Punch, Thump, blowOf } from "./punch";
@@ -48,7 +48,7 @@ import { STUDIO, studioWall } from "./studio";
 import { Score, type Award } from "./score";
 import { Shade, Shades } from "./shade";
 import { blinds, caught, inkOf, HOP, SHOVE, thrower } from "./throws";
-import { RULES, SEATS, settled, type Down } from "../net/protocol";
+import { GRACE, RULES, SEATS, settled, type Down } from "../net/protocol";
 import { legsOf, strike } from "../net/rules";
 import { Live, type Stage } from "../net/live";
 import { Search, type Found } from "../net/search";
@@ -243,7 +243,7 @@ export class Game {
     if (live) { this.gadgets.id = live.id; this.gadgets.onThrow = (n, k, p, v) => live.nade(n, k, p, v); this.gadgets.onBurst = (n, k, at, c) => live.burst(n, k, at, c); this.gadgets.onWall = (n, at, yaw) => live.wall(n, at, yaw); }
     this.reel.tape.watch({ fx: this.fx, mess: this.mess, powder: this.powder, gadgets: this.gadgets, vm: this.vm, punch: this.punch, bells: this.bells });
     this.rigs.forEach((r) => r.setVisible(false));
-    this.self = new Self(this.player, (h) => this.onHurt(h), live?.id); const room = live?.rules; if (room) this.self.strike = (h) => strike(room, h.zone, h.weapon, h.damage); this.wait = new Respawn(room?.respawn);
+    this.self = new Self(this.player, (h) => this.onHurt(h), live?.id); const room = live?.rules; if (room) this.self.strike = (h) => strike(room, h.zone, h.weapon, h.damage); this.wait = new Respawn(s.mode === "sandbox" ? PRACTICE : room?.respawn);
     this.bullets = new Bullets(w.collision, this.fx, () => [this.self, ...this.squad.bots], () => this.player.eyePos(), {
       onHit: (b, v, zone, p, killed, d) => { this.onHit(b.from, b.tags, v, zone, p, killed, d, b.gun.name); const dark = blinds(b.gun.throws, zone === "head"); if (dark && !killed && !v.human) this.squad.blind(v as Bot, dark); },
       onImpact: (p, kind, own) => { if (own || p.distanceTo(this.player.pos) < 22) this.audio.play(`hit_${kind}`, { at: p, gain: own ? 1 : 0.6, vary: 0.12 }); },
@@ -324,8 +324,8 @@ export class Game {
   private settle() { if (this.settings.mode !== "skirmish" || this.phase !== "playing" || !settled(this.rules, this.you, this.them, this.clock)) return false; this.finish(); return true; }
   /** Reads the score off the server, with your side first. */
   private standing() { const l = this.live; if (!l) return; this.you = l.score[l.side]; this.them = l.score[l.side ? 0 : 1]; this.clock = l.clock; }
-  /** Back into the match. `fresh` puts you at a spawn with whatever you've picked, and nobody scores for it. A live game always does that, because pausing took you off the field. */
-  resume(fresh = false) { this.kept?.(); if (this.live || fresh) this.spawn(); else if (this.sandbox) this.refit(); this.physics(); this.hold(); this.reel.carryOn(!!this.live); this.setPhase("playing"); if (!this.self.alive) this.offer(true); }
+  /** Back into the match. `fresh` puts you at a spawn with whatever you've picked, and nobody scores for it. A live game always does that, because pausing took you off the field. If you were dead when you paused you still are, and come back when you like. */
+  resume(fresh = false) { this.kept?.(); if (this.wait.out ? fresh && this.wait.ready : this.live || fresh) this.spawn(); else if (this.sandbox) this.refit(); this.physics(); this.hold(); this.reel.carryOn(!!this.live); this.setPhase("playing"); if (!this.self.alive) this.offer(true); }
   /** Your legs and how hard the world pulls on you: yours, unless a private room says otherwise. */
   private physics() { const r = this.live?.rules, legs = (r && legsOf(r)) ?? this.settings.legs; this.player.legs = legs; this.player.gravity = (r?.gravity ?? 100) / 100; if (this.squad instanceof Squad) this.squad.legs = legs; }
   /** The sandbox is over, and takes its marker and its switches with it. */
@@ -337,7 +337,7 @@ export class Game {
   private picking = false; private shutAt = Infinity;
   private offer(on: boolean) { this.picking = on; this.shutAt = Infinity; this.input.onGun = on ? (key) => { if (this.settings.loadouts[key]) this.choose(key); } : null; }
   private choose(i: number) {
-    if (!this.settings.loadouts[i] || (!this.self.alive && !this.wait.pick())) return;
+    if (!this.settings.loadouts[i] || (!this.self.alive && !this.wait.picks)) return;
     // it goes away by itself once you've picked, so the number keys are soon back to swapping weapons
     takeFirst(this.settings, i); this.audio.play("ui_click", { bus: "ui" }); if (this.sandbox) this.refit(); if (this.self.alive) this.shutAt = this.now + 1.6;
   }
@@ -345,7 +345,15 @@ export class Game {
     const k = (a: Action) => `<kbd>${this.key(a)}</kbd>`, { changed, name } = this.next, b = `<b>${name}</b>`, also = keysFrom(this.settings.keys).loadout.length > 0;
     if (this.self.alive && this.sandbox) return `Number keys swap your gun${also ? `. ${k("loadout")} closes this` : ""}`;
     if (this.self.alive) return changed ? `${b} when you next spawn` : `Number keys pick a gun for your next spawn${also ? `. ${k("loadout")} closes this` : ""}`;
-    return this.wait.held ? `${k("jump")} or ${k("fire")} to spawn with ${b}` : `Spawning with ${b}. Number keys change it${also ? `. ${k("loadout")} holds your spawn` : ""}`;
+    return `Coming back with ${b}. Number keys change it`;
+  }
+  /** What brings you back: jump or fire, named by whichever has a key. */
+  private get comeback(): Action { return keysFrom(this.settings.keys).jump.length ? "jump" : "fire"; }
+  /** What it says while you're dead: how long is left, then what to press. */
+  private get outText() {
+    const w = this.wait; if (!w.out || this.self.alive) return null;
+    if (!w.ready) return this.sandbox ? "" : `Back in <b>${Math.ceil(w.left)}</b>`;
+    const left = Math.max(0, Math.ceil(GRACE - w.gone)); return `<kbd>${this.key(this.comeback)}</kbd>to come back${this.live && this.settings.mode === "ranked" ? `<small>Stay out ${left} more ${left === 1 ? "second" : "seconds"} and you lose the match</small>` : ""}`;
   }
 
   /** Hands you what you've picked, loaded, with nothing left over from what you were doing. */
@@ -377,7 +385,7 @@ export class Game {
     const side = this.live?.side ?? 0, sp = this.world!.def.spawns[side], opts = sp.map((s) => new THREE.Vector3(...s)); let best = opts[0]!, bs = -Infinity;
     if (!first) for (const p of this.world!.def.posts) if (p.team === side) opts.push(new THREE.Vector3(...p.cover));
     for (const p of opts) { let v = Math.random() * 2; for (const e of this.squad.enemies) if (e.alive) { const d = e.pos.distanceTo(p); if (d < 24) v -= (24 - d) * 0.5; if (d < 60 && this.world!.collision.clear(new THREE.Vector3(p.x, p.y + 1.6, p.z), e.head(new THREE.Vector3()))) v -= 5; } if (this.killer) v -= Math.abs(p.distanceTo(this.killer.pos) - 38) * 0.04; if (v > bs) { bs = v; best = p; } }
-    this.player.spawn(new THREE.Vector3(best.x, best.y + 0.05, best.z), this.faceFrom(best)); this.sandbox?.enter(this.player); this.self.alive = true; this.self.hp = 100; this.drop = first ? 1 : 0; this.fallRoll = 0; this.hud.deadBy(null); this.audio.clarity(1); this.audio.play("draw"); this.live?.spawn(this.player.pos);
+    this.player.spawn(new THREE.Vector3(best.x, best.y + 0.05, best.z), this.faceFrom(best)); this.sandbox?.enter(this.player); this.self.alive = true; this.self.hp = 100; this.drop = first ? 1 : 0; this.fallRoll = 0; this.wait.back(); this.hud.deadBy(null); this.audio.clarity(1); this.audio.play("draw"); this.live?.spawn(this.player.pos);
   }
 
   private fill() { const [a, b] = this.outfit.guns; this.ammo = [a.gun.mag, b.gun.mag, 1]; }
@@ -709,6 +717,7 @@ export class Game {
     if (!this.world) return;
     const real = Math.min(0.05, raw) * (this.phase === "playing" && this.sandbox?.slow ? SLOWMO : 1); this.now += real; if (this.phase === "playing" || this.coda > 0) this.reel.tick(real); shared.uTime.value += real;
     // running dry shouldn't cost you a streak, but only once a kill, or you could reload forever to keep it. Topping up is your own choice
+    if (this.phase === "paused" && this.live) this.wait.pass(real);
     if (this.phase === "paused" && !this.live) this.score.hold(real); else if (this.act.kind === "reload" && !this.act.warm) this.score.hold(real, this.rifle.reload);
     if (raw > 0 && raw < 0.5) { this.frames.push(raw); if (this.frames.length > 240) this.frames.shift(); }
     this.cam.aspect = innerWidth / innerHeight;
@@ -809,7 +818,7 @@ export class Game {
     const { input: i, player: p, settings: s } = this, live = this.self.alive, { tool } = this.outfit; let r = this.rifle; this.clock += dt; if (this.settle()) return; this.score.seconds += dt;
     this.thump.update(dt); this.bite.update(dt, this.act.kind === "lunge" ? r.flint!.bayonet.swing : this.knife.swing);
     if (i.take("record")) this.reel.record(); if (i.take("keep")) this.reel.keep();
-    if (i.take("loadout")) { if (live) this.offer(!this.picking); else this.wait.toggle(); } if (live && this.now > this.shutAt) this.offer(false);
+    if (i.take("loadout")) this.offer(!this.picking); if (live && this.now > this.shutAt) this.offer(false);
     if (live) this.choosing(); this.tinker();
     const { e, speedK } = this.aim(dt, live, r);
     if (live) {
@@ -819,7 +828,7 @@ export class Game {
       if (this.now - this.self.hitAt > HEAL.after && this.self.hp < 100) { this.self.hp = healed(this.self.hp, dt, this.now - this.self.hitAt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
     } else {
       p.update(dt, null, 0, 1); this.fallRoll += (0.9 - this.fallRoll) * (1 - Math.exp(-5 * dt)); if (this.killer) { const d = new THREE.Vector3().subVectors(this.killer.chest(new THREE.Vector3()), p.pos), y = Math.atan2(-d.x, -d.z); p.yaw += Math.atan2(Math.sin(y - p.yaw), Math.cos(y - p.yaw)) * (1 - Math.exp(-4 * dt)); }
-      const jump = i.take("jump"), fire = i.take("fire"); if (this.wait.step(dt, jump || fire)) this.spawn();
+      const jump = i.take("jump"), fire = i.take("fire"); if (this.wait.step(dt, jump || fire)) this.spawn(); else if (i.dx || i.dy || i.down.size) this.live?.here();
     }
     // whatever you just spawned with, not what you had when the frame began
     r = this.rifle; const { lit } = this.locks[this.slot]!; if (lit) i.keep("nade", "smoke"); this.grenades(live && !lit); this.self.notice = r.notice ?? 0;
@@ -870,7 +879,7 @@ export class Game {
     if (left <= HURRY && this.leftWas > HURRY && !over) this.hud.runText(`${HURRY} seconds left`); this.leftWas = left;
     this.hud.aim(r.tracker && this.slot !== 2 && this.ads > 0.62 && this.act.kind !== "reload" && this.act.kind !== "draw" ? [aimMark(this.world!.collision, this.cam, eye, this.squad.enemies, this.self.team, r, 150 * (this.world!.def.wide?.reach ?? 1))].filter((m) => !!m) : [], this.cam);
     this.hud.update({ rifle: r, reach: this.world!.def.wide?.reach ?? 1, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: (this.slot === 2 && this.back === null ? r.move / this.outfit.guns[this.lastGun].gun.move : 1) - 1, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, ...this.loading(r), through: sonar && sonar.power, swap: this.swap, hp: this.self.hp, most: this.live?.rules?.health ?? 100, you: this.you, them: this.them, goal: this.timeless ? Math.max(this.you, this.them, 1) : this.goal, clock, hurry: left <= HURRY, tools, buzz: g.buzz > 0 ? { left: g.buzz, share: g.buzz / DRINK.lasts } : null, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.left(this.now) });
-    this.hud.guns(this.picking ? this.offerText : null, this.settings.loadouts, this.settings.pick);
+    this.hud.out(this.outText); this.hud.guns(this.picking ? this.offerText : null, this.settings.loadouts, this.settings.pick);
     this.hud.pace(this.sandbox?.set.speed ? { now: p.speed, best: this.sandbox.best, last: this.sandbox.last } : null);
     const board = !this.sandbox && this.input.down.has("scores"); this.hud.scoreboard(board, board ? this.table() : "");
   }

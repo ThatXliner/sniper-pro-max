@@ -153,7 +153,7 @@ export class Menu {
   }
   /** The private room's lobby, made once for each room you're in. */
   private lobby() {
-    const live = this.game.live!; if (this.lounge?.live !== live) this.lounge = new Lounge(live, { code: () => roomCode({ kind: "live", map: this.s.map, code: this.s.code }), click: () => this.click(), leave: () => { this.click(); this.game.toMenu(); }, join: () => void this.begin(), start: () => { this.starting = true; setTimeout(() => (this.starting = false), 4000); void this.game.input.lock(); live.ask({ t: "start" }); }, change: () => { if (this.starting && !live.lobby) void this.begin(); } });
+    const live = this.game.live!; if (this.lounge?.live !== live) this.lounge = new Lounge(live, { code: () => roomCode({ kind: "live", map: this.s.map, code: this.s.code }), click: () => this.click(), leave: () => { this.click(); this.game.toMenu(); }, join: () => void (this.phase === "paused" ? this.play() : this.begin()), start: () => { this.starting = true; setTimeout(() => (this.starting = false), 4000); void this.game.input.lock(); live.ask({ t: "start" }); }, change: () => { if (this.starting && !live.lobby) void this.begin(); } });
     return this.lounge.root;
   }
 

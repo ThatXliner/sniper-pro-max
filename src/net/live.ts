@@ -43,7 +43,7 @@ export interface Stage {
 export class Live implements Cast {
   bots: Puppet[] = []; score: [number, number] = [0, 0]; clock = 0;
   /** what a ranked match did to your rating, once it has */ rated: Extract<Down, { t: "rated" }> | null = null;
-  private stage: Stage | null = null; private early: Down[] = []; private snaps: { at: number; b: Map<number, Body> }[] = []; private ahead = -Infinity; private t = 0; private sent = 0; private who: Person | null = null; private closed = false; /** when the next round starts, on this machine's clock */ private next = 0;
+  private stage: Stage | null = null; private early: Down[] = []; private snaps: { at: number; b: Map<number, Body> }[] = []; private ahead = -Infinity; private t = 0; private sent = 0; private born = 0; private said = 0; private who: Person | null = null; private closed = false; /** when the next round starts, on this machine's clock */ private next = 0;
   /** a private room's rules and who holds them, and whether it's in the lobby; none of it for an open game */ rules: Rules | null = null; owner = 0; lobby = false; /** the map the rules ask for is built, so a match can start */ ready = false; /** the lobby has something new to show */ onRoom: (() => void) | null = null;
   private constructor(private ws: WebSocket, readonly id: number, /** which end of the map you're on */ public side: Team, public roster: Seat[], private clouds: [...V, number][], private walls: Extract<Down, { t: "welcome" }>["walls"], /** the game it belongs to */ readonly game: string, private q: Query, /** a ranked match, which holds your seat for a while if you drop */ private ranked: boolean) {}
 
@@ -121,6 +121,8 @@ export class Live implements Cast {
       const k = by(m.k), v = by(m.v), name = (b: Puppet | undefined, id: number) => { const x = this.roster.find((q) => q.id === id); return { name: x?.name ?? "Someone", team: b?.team ?? (0 as Team), you: id === this.id }; };
       if (k) { k.kills = m.kills; if (shatters(m.gun)) k.manner.broken = true; } else if (m.k === this.id && this.who) this.who.kills = m.kills;
       if (v) { if (v.alive && v.life === m.life) { v.over = v.life; Bot.prototype.hurt.call(v, { zone: m.head ? "head" : "torso", point: new THREE.Vector3(...m.p), dir: new THREE.Vector3(...m.n), damage: 9999, from: { human: true, pos: k?.pos ?? this.who!.pos } as Person, weapon: m.gun, distance: 0, tags: null! }); } v.sure = true; v.deaths = m.deaths; }
+      // the server counted you out over something this screen thought you lived through
+      else if (m.v === this.id && k && this.who?.alive && this.t - this.born > 1) s.hurt(k, { t: "hurt", from: m.k, hp: 0, damage: 0, gun: m.gun, head: m.head });
       for (const h of m.help) { const x = by(h.id), me = h.id === this.id && this.who; if (x) { if (h.kill) x.kills = h.n; else x.assists = h.n; } else if (me) { if (h.kill) me.kills = h.n; else me.assists = h.n; } if (me && v) s.helped(v, m.gun, h.kill); }
       const at = new THREE.Vector3(...m.p), from = k?.pos ?? (m.k === this.id ? this.who?.pos : undefined); s.kill(name(k, m.k), name(v, m.v), m.gun, m.head, at, new THREE.Vector3(...m.n), from && m.k !== m.v ? from.distanceTo(at) : null);
     }
@@ -167,7 +169,9 @@ export class Live implements Cast {
 
   /** Where you are, at most thirty times a second. */
   me(p: { pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; pitch: number; tall: number; aim: number; air: boolean; notice: number }) { if (this.t - this.sent < 1 / 31) return; this.sent = this.t; this.send({ t: "me", p: flat(p.pos), v: flat(p.vel), yaw: r3(p.yaw), pitch: r3(p.pitch), tall: r2(p.tall), aim: r2(p.aim), air: p.air, notice: r2(p.notice) }); }
-  spawn(p: THREE.Vector3) { this.send({ t: "spawn", p: flat(p) }); }
+  /** You are dead and still at it, so your seat should wait for you. */
+  here() { if (this.t - this.said < 10) return; this.said = this.t; this.send({ t: "here" }); }
+  spawn(p: THREE.Vector3) { this.born = this.t; this.send({ t: "spawn", p: flat(p) }); }
   fade() { this.send({ t: "fade" }); }
   leaveField() { this.send({ t: "away" }); }
   shot(o: THREE.Vector3, d: THREE.Vector3, r: { id: string; velocity: number; drop: number; suppressed?: boolean }) { this.send({ t: "shot", o: flat(o), d: unit(d), speed: r.velocity, w: r.id, drop: r.drop, quiet: !!r.suppressed }); }

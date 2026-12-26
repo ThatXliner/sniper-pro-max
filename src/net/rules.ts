@@ -1,5 +1,6 @@
 import { KNIVES, LEVELS, NADES, PARTS, RIFLES, SIDEARMS, STOCK, TUNE_RANGE, tuned, type Difficulty, type Rifle, type Tune } from "../game/config";
 import { CHARACTERS } from "../game/characters";
+import { WAIT } from "../game/respawn";
 
 /** Seats on one team, and whether bots fill the ones people don't. */
 export interface Side { seats: number; bots: boolean }
@@ -9,14 +10,14 @@ export type Tuning = "off" | "own" | "room";
 export type Feet = "own" | "classic" | "flow";
 /** What the owner of a private room sets, and the server keeps. Zero in `goal` or `limit` is no limit. */
 export interface Rules {
-  map: string; sides: [Side, Side]; goal: number; /** seconds */ limit: number; skill: Difficulty; /** seconds dead */ respawn: number;
+  map: string; sides: [Side, Side]; goal: number; /** seconds */ limit: number; skill: Difficulty; /** seconds dead before you may come back */ respawn: number;
   tuning: Tuning; tunes: Record<string, Partial<Tune>>; /** ids of every item nobody may carry */ banned: string[];
   /** percent of normal, for people, bots and bullets alike */ gravity: number; /** percent of each gun's own bullet speed */ speed: number; /** what it takes to put somebody down, as a number a hit of 100 is measured against */ health: number; headshots: boolean; feet: Feet;
 }
 /** A bullet speed so high nothing has time to fall. */
 export const HITSCAN = 100_000;
 const LIMITS = { seats: [1, 8], goal: [1, 999], limit: [30, 7200], respawn: [0, 60], gravity: [5, 400], speed: [10, 1000], health: [1, 1000] } as const;
-export const LIVE: Rules = { map: "souk", sides: [{ seats: 8, bots: true }, { seats: 8, bots: true }], goal: 50, limit: 300, skill: "normal", respawn: 3, tuning: "off", tunes: {}, banned: [], gravity: 100, speed: 100, health: 100, headshots: false, feet: "own" };
+export const LIVE: Rules = { map: "souk", sides: [{ seats: 8, bots: true }, { seats: 8, bots: true }], goal: 50, limit: 300, skill: "normal", respawn: WAIT, tuning: "off", tunes: {}, banned: [], gravity: 100, speed: 100, health: 100, headshots: false, feet: "own" };
 /** What a fresh private room starts as. */
 export const fresh = (map: string, skill: Difficulty = "normal"): Rules => ({ ...structuredClone(LIVE), map, skill });
 

@@ -12,7 +12,7 @@ type Choice = { label: string; on: boolean; set: () => void };
 /** What a row of choices ends with: a box for any number of your own. `value` is what's shown, in `unit`s. */
 interface Own { on: boolean; value: number; unit: string; min: number; max: number; step?: number; set: (v: number) => void }
 const TEAMS = ["Orange", "Blue"];
-const GOALS = [7, 25, 50, 100, 0], TIMES = [180, 300, 600, 0], RESPAWNS = [0, 3, 6];
+const GOALS = [7, 25, 50, 100, 0], TIMES = [180, 300, 600, 0], RESPAWNS = [0, 3, 5, 10];
 const GRAVITIES: [string, number][] = [["Moon", 17], ["Low", 50], ["Normal", 100], ["Heavy", 200]], SPEEDS: [string, number][] = [["Slow", 50], ["Normal", 100], ["Hitscan", HITSCAN]], HEALTHS: [string, number][] = [["One shot", 1], ["100", 100], ["200", 200]];
 
 /** The lobby of a private room: who is on which side, and the rules its owner sets. Everyone else sees the same page and can't change a thing. */

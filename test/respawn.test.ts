@@ -1,19 +1,18 @@
 import { expect, test } from "bun:test";
-import { Respawn } from "../src/game/respawn";
+import { Respawn, WAIT, soonest } from "../src/game/respawn";
 
 const DT = 1 / 60;
-/** Seconds until you're back, with something to do on each frame. Gives up after half a minute. */
-const wait = (r: Respawn, press: (t: number) => boolean = () => false, act: (t: number, was: number) => void = () => {}) => { for (let t = DT; t < 30; t += DT) { act(t, t - DT); if (r.step(DT, press(t))) return t; } return Infinity; };
-const once = (at: number, f: () => void) => (t: number, was: number) => { if (was < at && t >= at) f(); };
-const tap = (at: number) => { let done = false; return (t: number) => !done && t >= at && (done = true); };
-const dead = (choosing = false) => { const r = new Respawn(); r.die(choosing); return r; };
+/** Seconds until you're back, with fresh presses where `press` says. Gives up after ten minutes. */
+const wait = (r: Respawn, press: (t: number) => boolean = () => false) => { for (let t = DT; t < 600; t += DT) if (r.step(DT, press(t))) return t; return Infinity; };
+const taps = (...at: number[]) => (t: number) => at.some((a) => t >= a && t - DT < a);
+const dead = (seconds?: number, choosing = false) => { const r = new Respawn(seconds); r.die(choosing); return r; };
 
-test("touch nothing and you're back after 1.7 seconds", () => expect(wait(dead())).toBeCloseTo(1.7, 1));
-test("jump or fire skips the end of the wait but not the start", () => { expect(wait(dead(), tap(1))).toBeCloseTo(1, 1); expect(wait(dead(), tap(0.2))).toBeCloseTo(1.7, 1); });
-test("mashing fire brings you back at the first chance, picked or not", () => { const mash = (t: number) => Math.floor(t * 8) !== Math.floor((t - DT) * 8); expect(wait(dead(), mash)).toBeLessThan(0.8); const r = dead(); expect(wait(r, mash, once(0.5, () => r.pick()))).toBeLessThan(0.8); });
-test("a pick waits for you to say go", () => { const r = dead(); expect(wait(r, undefined, once(1, () => r.pick()))).toBe(Infinity); const q = dead(); expect(wait(q, tap(9), once(1, () => q.pick()))).toBeCloseTo(9, 1); });
-test("one press after a pick is enough, even an early one", () => { const r = dead(); expect(wait(r, tap(0.5), once(0.45, () => r.pick()))).toBeCloseTo(0.6, 1); });
-test("picking again after saying go holds it again", () => { const r = dead(true); expect(wait(r, tap(0.2), (t, was) => { once(0.1, () => r.pick())(t, was); once(0.3, () => r.pick())(t, was); })).toBe(Infinity); });
-test("asking for time holds it, and giving it back lets you go", () => { const r = dead(); expect(wait(r, undefined, (t, was) => { once(0.2, () => r.toggle())(t, was); once(5, () => r.toggle())(t, was); })).toBeCloseTo(5, 1); });
-test("a number key pressed for the fight you just lost isn't a pick, unless the guns were already up", () => { const r = dead(); r.step(0.1, false); expect(r.pick()).toBe(false); expect(r.held).toBe(false); r.step(0.4, false); expect(r.pick()).toBe(true); const q = dead(true); expect(q.pick()).toBe(true); });
-test("the next death starts over", () => { const r = dead(); r.toggle(); wait(r, tap(3)); r.die(); expect(wait(r)).toBeCloseTo(1.7, 1); });
+test("nobody comes back by themselves, however long they wait", () => { expect(wait(dead())).toBe(Infinity); expect(wait(dead(0))).toBe(Infinity); });
+test("it takes five seconds, and then one press", () => { expect(WAIT).toBe(5); expect(wait(dead(), taps(5.1))).toBeCloseTo(5.1, 1); expect(wait(dead(), taps(90))).toBeCloseTo(90, 1); });
+test("a press during the wait does nothing, then or later", () => { expect(wait(dead(), taps(0.1, 2, 4.95))).toBe(Infinity); expect(wait(dead(), taps(2, 7))).toBeCloseTo(7, 1); });
+test("the seconds left count down to nothing, and only then is it up to you", () => { const r = dead(); expect(r.left).toBe(5); r.pass(2); expect(r.left).toBeCloseTo(3); expect(r.ready).toBe(false); r.pass(3); expect(r.left).toBe(0); expect(r.ready).toBe(true); r.pass(60); expect(r.left).toBe(0); });
+test("a room's own number counts", () => { expect(wait(dead(12), taps(11, 12.1))).toBeCloseTo(12.1, 1); });
+test("where coming back is instant, the press you were fighting with still isn't it", () => { expect(wait(dead(0), taps(0.1))).toBe(Infinity); expect(wait(dead(0), taps(0.1, 0.5))).toBeCloseTo(0.5, 1); });
+test("a number key pressed for the fight you just lost isn't a pick, unless the guns were already up", () => { const r = dead(); r.pass(0.1); expect(r.picks).toBe(false); r.pass(0.4); expect(r.picks).toBe(true); expect(dead(5, true).picks).toBe(true); });
+test("once you're back it's over, and the next death starts from nothing", () => { const r = dead(); r.pass(9); r.back(); expect(r.ready).toBe(false); expect(r.out).toBe(false); r.die(); expect(r.left).toBe(5); expect(wait(r, taps(1, 6))).toBeCloseTo(6, 1); });
+test("the server gives the line half a second and no more", () => { expect(soonest(5)).toBe(4.5); expect(soonest(0)).toBe(0); });

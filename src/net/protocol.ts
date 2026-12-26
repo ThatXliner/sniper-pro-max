@@ -21,6 +21,8 @@ export const TICKS = 40, EVERY = 2;
 export const BREAK = 10;
 /** Seconds off the field, paused or on the results screen, before a seat is given up. */
 export const IDLE = 240;
+/** Seconds somebody in a ranked match has to get back on the field, after a death or after dropping out, before it counts as a loss. */
+export const GRACE = 20;
 export type Team = 0 | 1;
 export type V = [number, number, number];
 /** One body in a picture of the match. */
@@ -79,6 +81,8 @@ export type Up =
   | { t: "me"; p: V; v: V; yaw: number; pitch: number; tall: number; aim: number; air: boolean; notice: number }
   | { t: "spawn"; p: V }
   | { t: "away" }
+  /** still at the keyboard, though not on the field */
+  | { t: "here" }
   | { t: "shot"; o: V; d: V; speed: number; w: string; drop: number; quiet: boolean }
   | { t: "hit"; v: number; life: number; zone: Zone; damage: number; gun: string; p: V; n: V }
   /** something this player's own screen says hit them: a bot's round, or their own grenade */
@@ -126,7 +130,7 @@ export const r3 = (n: number) => Math.round(n * 1000) / 1000;
 type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held" | "tool" | "deed" | "any">;
 const UP: Record<Up["t"], Shape> = {
   rules: { p: "any" }, move: { id: "num", team: "num" }, start: {},
-  me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {},
+  me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {}, here: {},
   shot: { o: "vec", d: "vec", speed: "num", w: "str", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
   nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, decoy: { p: "vec" }, act: { a: "deed" }, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {},
 };

@@ -65,7 +65,7 @@ describe("a ranked match", () => {
   test("first to seven takes it, the rating is settled once, and nothing more is played", () => {
     const { room, a, b, settled } = start(), [p, q] = pair(8); put(room, a.g, p); put(room, b.g, q);
     for (let i = 0; i < RULES.ranked.goal; i++) {
-      expect(a.last("over")).toBeUndefined(); run(room, 0.5); if (i) { room.hear(b.g, { t: "spawn", p: spot(b.g) }); put(room, b.g, q); }
+      expect(a.last("over")).toBeUndefined(); run(room, 0.5); if (i) { play(room, 5, a); put(room, a.g, p); room.hear(b.g, { t: "spawn", p: spot(b.g) }); put(room, b.g, q); }
       const { c } = fire(room, a, p, q, sharp); room.hear(a.g, { t: "hit", v: b.g.id, life: b.g.life, zone: "head", damage: 999, gun: sharp.name, p: [c[0], c[1] + 0.5, c[2]], n: [0, 0, 1] });
     }
     expect(a.last("over")!.score[a.g.team]).toBe(RULES.ranked.goal); expect(settled).toEqual([[1, 2]]); expect(a.last("rated")).toMatchObject({ won: true, change: 10, why: "score" }); expect(b.last("rated")).toMatchObject({ won: false, change: -10 });
@@ -95,6 +95,7 @@ describe("a ranked match", () => {
     room.leave(a.g); expect(room.people.length).toBe(0); expect(room.dead).toBe(true);
   });
   test("going quiet with the connection open is leaving too", () => { const { room, a, settled } = start(); for (let i = 0; i < 30; i++) { run(room, 1); room.hear(a.g, { t: "me", p: spot(a.g), v: [0, 0, 0], yaw: 0, pitch: 0, tall: 1.78, aim: 0, air: false, notice: 0 }); } expect(settled).toEqual([[1, 2]]); });
+  test("staying dead is no way to sit on a lead: twenty seconds, whatever your screen says", () => { const { room, a, b, settled } = start(); room.score[a.g.team] = 3; b.g.alive = true; a.g.alive = false; a.g.diedAt = room.now; for (let i = 0; i < 19; i++) { run(room, 1); room.hear(a.g, { t: "here" }); room.hear(b.g, { t: "me", p: spot(b.g), v: [0, 0, 0], yaw: 0, pitch: 0, tall: 1.78, aim: 0, air: false, notice: 0 }); } expect(settled.length).toBe(0); run(room, 2); expect(settled).toEqual([[2, 1]]); });
   test("a match one never turns up for is theirs to win after a minute", () => {
     const { room, settled } = table(), a = sit(room, 1); run(room, 50); expect(settled).toEqual([]); run(room, 12); expect(settled).toEqual([[1, 2]]); expect(a.last("rated")!.won).toBe(true);
     const none = table(); run(none.room, 70); expect(none.settled).toEqual([]); expect(none.room.dead).toBe(true);
