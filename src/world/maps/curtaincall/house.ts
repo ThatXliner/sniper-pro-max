@@ -2,7 +2,9 @@ import type { Kit } from "../../kit";
 import { shade } from "../../steelwork";
 import { around, beam, mix, on, paint, prism, solid, unseen, type Face, type Paint, type Rect, type V2, type V3 } from "../../parts/forms";
 import { skin, surround } from "../../parts/buildings";
+import { hash } from "../../parts/mesh";
 import { place } from "../../parts/plan";
+import { bow, drawn } from "../../parts/round";
 
 export const GILT = 0xe0b458, RED = 0xa83238, CREAM = paint("paint", 0xf4e2c4), WINE = paint("rosePlaster", 0xc06058), BOARD = paint("wood", 0xd8a87c);
 /** Heights of the boxes, the gallery over them, the lighting bridge, and the two ceilings. */
@@ -22,15 +24,19 @@ export function tier(k: Kit, y: number, name: "boxes" | "gallery") {
   const top = paint("carpet", 0xb0525a), under = CREAM;
   for (const s of [-1, 1]) deck(k, [Math.min(s * R, s * X), Math.max(s * R, s * X), 0, MID], y, [], top, under);
   const n = 16, at = (i: number, r: number): V3 => { const a = (Math.PI * i) / n; return [Math.cos(a) * r, 0, MID + Math.sin(a) * r]; }, out = (i: number): V3 => { const p = at(i, 1), q = X / Math.max(Math.abs(p[0]), Math.abs(p[2] - MID)); return [p[0] * q, 0, MID + (p[2] - MID) * q]; };
-  for (let i = 0; i < n; i++) for (const [m, d, h] of [[top, 0.18, 0.18], [under, 0.3, 0.12]] as const) block(k, m, [at(i, R), out(i), out(i + 1), at(i + 1, R)].map((p): V3 => [p[0], y - d, p[2]]), h);
+  for (let i = 0; i < n; i++) for (const [m, d, h] of [[top, 0.18, 0.18], [under, 0.3, 0.12]] as const) { const floor = (r: number) => block(k, m, [at(i, r), out(i), out(i + 1), at(i + 1, r)].map((p): V3 => [p[0], y - d, p[2]]), h); unseen(k, () => floor(R)); drawn(k, () => floor(R + 0.06)); } // drawn a little short, or its straight edge sticks out of the curved front
   const line = curve(), fat = curve(-0.16), thin = curve(0.14); // the front bulges toward the stage
   for (let i = 0; i + 1 < line.length; i++) {
     const [a, b, c, d, e, f] = [line[i]!, line[i + 1]!, fat[i]!, fat[i + 1]!, thin[i]!, thin[i + 1]!], m = name === "boxes" ? CREAM : paint("paint", 0xecd2a4);
-    block(k, m, [[a[0], y - 0.42, a[1]], [e[0], y - 0.42, e[1]], [f[0], y - 0.42, f[1]], [b[0], y - 0.42, b[1]]], 1.34); block(k, m, [[c[0], y - 0.1, c[1]], [a[0], y - 0.1, a[1]], [b[0], y - 0.1, b[1]], [d[0], y - 0.1, d[1]]], 0.7, false);
-    for (const [h, w] of [[y + 0.6, 0.05], [y - 0.14, 0.06], [y - 0.44, 0.05]] as const) beam(k, gilt, [c[0], h + w, c[1]], [d[0], h + w, d[1]], 0.05, w); beam(k, paint("carpet", 0xb83a42), [(a[0] + e[0]) / 2, y + 0.98, (a[1] + e[1]) / 2], [(b[0] + f[0]) / 2, y + 0.98, (b[1] + f[1]) / 2], 0.26, 0.07);
-    const mx = (c[0] + d[0]) / 2, mz = (c[1] + d[1]) / 2, L = Math.hypot(d[0] - c[0], d[1] - c[1]), yaw = Math.atan2(d[0] - c[0], d[1] - c[1]); k.box("enamel", mx, y + 0.06, mz, 0.05, 0.4, Math.min(1.1, L * 0.5), { yaw, solid: false, bevel: 0.01, tint: GILT }); k.box("rosePlaster", mx, y + 0.11, mz, 0.062, 0.3, Math.min(1, L * 0.45), { yaw, solid: false, bevel: 0, tint: 0xb85a58 });
+    const front = () => { block(k, m, [[a[0], y - 0.42, a[1]], [e[0], y - 0.42, e[1]], [f[0], y - 0.42, f[1]], [b[0], y - 0.42, b[1]]], 1.34); block(k, m, [[c[0], y - 0.1, c[1]], [a[0], y - 0.1, a[1]], [b[0], y - 0.1, b[1]], [d[0], y - 0.1, d[1]]], 0.7, false);
+    for (const [h, w] of [[y + 0.6, 0.05], [y - 0.14, 0.06], [y - 0.44, 0.05]] as const) beam(k, gilt, [c[0], h + w, c[1]], [d[0], h + w, d[1]], 0.05, w); beam(k, paint("carpet", 0xb83a42), [(a[0] + e[0]) / 2, y + 0.98, (a[1] + e[1]) / 2], [(b[0] + f[0]) / 2, y + 0.98, (b[1] + f[1]) / 2], 0.26, 0.07); }; if (i < 3 || i > n + 2) front(); else unseen(k, front);
+    const mx = (c[0] + d[0]) / 2, mz = (c[1] + d[1]) / 2, L = Math.hypot(d[0] - c[0], d[1] - c[1]), yaw = Math.atan2(d[0] - c[0], d[1] - c[1]); const panel = () => { k.box("enamel", mx, y + 0.06, mz, 0.05, 0.4, Math.min(1.1, L * 0.5), { yaw, solid: false, bevel: 0.01, tint: GILT }); k.box("rosePlaster", mx, y + 0.11, mz, 0.062, 0.3, Math.min(1, L * 0.45), { yaw, solid: false, bevel: 0, tint: 0xb85a58 }); }; if (i < 3 || i > n + 2) panel(); else unseen(k, panel);
     if (i % 3 === 1) { const ox = Math.cos(yaw), oz = -Math.sin(yaw), sg = ox * (0 - mx) + oz * (8 - mz) > 0 ? 1 : -1, px = mx + ox * sg * 0.24, pz = mz + oz * sg * 0.24; k.cyl("enamel", px, y + 0.12, pz, 0.03, 0.03, 0.3, 6, { solid: false, tint: GILT }); for (const e2 of [-0.13, 0.13]) { k.cyl("limewash", px - oz * e2 * 1, y + 0.42, pz + ox * e2, 0.02, 0.02, 0.1, 6, { solid: false }); k.cyl("lampWarm", px - oz * e2, y + 0.52, pz + ox * e2, 0.045, 0.012, 0.13, 7, { solid: false }); } k.lamp([mx + ox * sg * 1.7, y + 0.8, mz + oz * sg * 1.7], 0xffdcb0, 15, 9); }
   }
+  // round the back it's one true curve, gilt and plush and all, with a panel to every box
+  const side = Math.PI / n, m = name === "boxes" ? CREAM : paint("paint", 0xecd2a4), sweep = (p: Paint, q0: number, q1: number, h0: number, h1: number, a: V2 = [0, Math.PI]) => bow(k, p, [0, y, MID], [q0, q1], [h0, h1], a, { side }), rub = (p: Paint, i: number, j: number) => shade(p.tint, 0.86 + 0.14 * hash(i, j + y));
+  sweep(m, R, R + 0.14, -0.42, 0.92); sweep(m, R - 0.16, R, -0.1, 0.6); for (const [h, w] of [[0.6, 0.05], [-0.14, 0.06], [-0.44, 0.05]] as const) sweep(gilt, R - 0.185, R - 0.12, h + w / 2, h + w * 1.5); sweep(paint("carpet", 0xb83a42), R - 0.06, R + 0.2, 0.945, 1.015);
+  for (let i = 0; i < n; i++) { const c = (i + 0.5) * side, w = Math.min(1.1, side * R * 0.5) / 2 / R; sweep(paint("enamel", rub(gilt, i, 1)), R - 0.19, R - 0.15, 0.06, 0.46, [c - w, c + w]); sweep(paint("rosePlaster", rub(paint("rosePlaster", 0xb85a58), i, 2)), R - 0.197, R - 0.15, 0.11, 0.41, [c - w * 0.9, c + w * 0.9]); }
   // pillars, with a low wall between one box and the next. The walk runs behind all of them
   const spots: [number, number, number][] = [[-R, 4, 90], [R, 4, -90], [-R, 8, 90], [R, 8, -90], ...[2, 5, 11, 14].map((i): [number, number, number] => { const p = at(i, R); return [p[0], p[2], (Math.atan2(-p[0], -(p[2] - MID)) * 180) / Math.PI]; })];
   for (const [x, z, deg] of spots) place(k, { x, y, z, yaw: (deg * Math.PI) / 180 }, () => {
