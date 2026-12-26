@@ -274,7 +274,7 @@ export const TUNE_RANGE: { key: keyof Tune; label: string; min: number; max: num
 export const PAINTS = [0x5d6b52, 0x3f6f73, 0x77716a, 0x8b6a3f, 0x2b2d31, 0xd8d2c4, 0xa33b32, 0xd98a2b, 0x4a5a94, 0xc77fa0];
 
 /** Health starts coming back this many seconds after the last hit, and from nothing to full takes this many more. */
-export const HEAL = { after: 5, full: 6 };
+export const HEAL = { after: 5, full: 12 };
 /** Health after another `dt` seconds of healing. It climbs a parabola, so the more you have the faster the rest comes. */
 export const healed = (hp: number, dt: number) => Math.min(100, 100 * (Math.sqrt(Math.max(0, hp) / 100) + dt / HEAL.full) ** 2);
 /** A character's power. Characters are in characters.ts. */
