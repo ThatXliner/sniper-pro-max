@@ -3,6 +3,7 @@ import type { PropId } from "../props";
 import type { SurfaceId } from "../surfaces";
 import { CAN_H, FT20, FT40, barrier, container, flight, lashing, letters, paint, railing, rod, shade, textWidth, unseen, type Can } from "../steelwork";
 import { boom, bridge, funnel, lookout } from "./freighter/heights";
+import { tubes } from "../parts/lamps";
 
 type V3 = [number, number, number];
 const posts: Post[] = [];
@@ -119,7 +120,7 @@ function hold(k: Kit) {
     { const p = S.at([8.35, HOLD + 2.38, 5.6]); k.box("lampWarm", p[0], p[1], p[2], 0.08, 0.05, 1.6, { solid: false }); k.lamp([p[0], p[1] - 0.4, p[2]], 0xffc888, 9, 7); }
     for (const [x, z] of [[-9.1, 9], [9.1, 13.4], [5.2, 20.6], [-6.4, 18.8]] as const) { const p = S.at([x, HOLD, z]); S.prop("wooden_crate_02", x, HOLD, z, x); k.box("wood", p[0], HOLD, p[2] + s * 0.95, 1.1, 0.14, 0.9, { tint: 0xb39c80 }); }
     // work lamps under the deck
-    for (const [x, z, w] of [[-8.6, 8, 1], [8.6, 14, 0], [0, 18, 1], [0, 2, 0], [7.8, 19.4, 1], [-7.8, 19.4, 0]] as const) { const p = S.at([x, up - 0.3, z]); k.box("shipPaint", p[0], p[1], p[2], 1.3, 0.07, 0.2, { solid: false, tint: 0x3a4146 }); k.box(w ? "lampWarm" : "lampCool", p[0], p[1] - 0.05, p[2], 1.18, 0.06, 0.12, { solid: false, bevel: 0.01 }); k.lamp([p[0], p[1] - 0.45, p[2]], w ? 0xffc888 : 0xd6e8ff, 26, 11); }
+    for (const [x, z, w] of [[-8.6, 8, 1], [8.6, 14, 0], [0, 18, 1], [0, 2, 0], [7.8, 19.4, 1], [-7.8, 19.4, 0]] as const) { const p = S.at([x, up - 0.3, z]); k.box("shipPaint", p[0], p[1], p[2], 1.3, 0.07, 0.2, { solid: false, tint: 0x3a4146 }); tubes(k, p[0], p[1] - 0.05, p[2], 1.18, 0.06, 0.12, w ? "warm" : "cool"); k.lamp([p[0], p[1] - 0.45, p[2]], w ? 0xffc888 : 0xd6e8ff, 26, 11); }
     S.post([1, HOLD, 12.6], [0.6, HOLD, 14.2]); S.post([4.4, HOLD, 8.4], [4.5, HOLD, 6.6]); S.post([-4.6, HOLD, 7.4], [-6.2, HOLD, 7]); S.post([-9.2, HOLD, 11], [-8.2, HOLD, 8.6], { crouch: true });
     S.post([8.3, HOLD + 0.12, 7.2], [8.3, HOLD + 0.12, 3.4]); S.post([8.4, HOLD, 1.2], [6.6, HOLD, 1.1]); S.post([-1.6, HOLD, 1.4], [-0.3, HOLD, 1.3]); S.post([-8.4, HOLD, 1.3], [-6.8, HOLD, 1.3]);
     S.post([-5.4, HOLD, 20.4], [-5.2, HOLD, 17.9]); S.post([2.4, HOLD, 20.4], [2.6, HOLD, 17.8]); S.post([5.2, HOLD, 21.4], [6.6, HOLD, 19], { crouch: true });
@@ -187,7 +188,7 @@ function bays(k: Kit) {
     under(k, -14.9, 14.9, TOP, s * 16.12, s * 18.1);
     S.slab("chequer", -14.9, 14.9, TOP - 0.07, TOP, 16.12, 18.1, { bevel: 0.01 }); for (const z of [16.2, 18.02]) S.slab("shipPaint", -14.8, 14.8, TOP - 0.32, TOP - 0.06, z - 0.05, z + 0.05, { solid: false, tint: GREY });
     for (const x of [-14.6, -12.5, -7.27, -4.4, 0, 4.4, 7.27, 12.5, 14.6]) for (const z of [16.32, 17.94]) { S.slab("shipPaint", x - 0.08, x + 0.08, DECK, TOP - 0.07, z - 0.08, z + 0.08, { tint: GREY }); S.slab("shipPaint", x - 0.16, x + 0.16, DECK, DECK + 0.03, z - 0.16, z + 0.16, { solid: false, tint: GREY }); }
-    for (const x of [-9.6, -1.9, 5.9]) { const p = S.at([x, TOP - 0.2, 17.1]); k.box("shipPaint", p[0], p[1], p[2], 0.2, 0.13, 0.62, { solid: false, tint: 0x3a4146 }); k.box("lampWarm", p[0], p[1] - 0.04, p[2], 0.12, 0.05, 0.52, { solid: false, bevel: 0.01 }); k.lamp([p[0], p[1] - 0.5, p[2]], 0xffd9a8, 11, 7); }
+    for (const x of [-9.6, -1.9, 5.9]) { const p = S.at([x, TOP - 0.2, 17.1]); k.box("shipPaint", p[0], p[1], p[2], 0.2, 0.13, 0.62, { solid: false, tint: 0x3a4146 }); tubes(k, p[0], p[1] - 0.04, p[2], 0.12, 0.05, 0.52); k.lamp([p[0], p[1] - 0.5, p[2]], 0xffd9a8, 11, 7); }
     for (const x of [-13.55, 13.55]) { const e = Math.sign(x); rod(k, S.at([x - e, DECK + 0.1, 17.94]), S.at([x + e, TOP - 0.3, 17.94]), 0.03, GREY); }
     S.stair(9.225, 1.35, 11.3, DECK, 15.3, TOP, [-1]); S.rail(9.97, 10.1, 9.97, 15.3, TOP); S.stair(-9.225, 1.35, 22.9, DECK, 18.9, TOP, [1]);
     // landings wide enough to turn on
@@ -251,7 +252,7 @@ function tower(k: Kit) {
   for (const s of [1, -1]) { const d = [door(s > 0 ? 38.4 : 43.4, 1.7)]; lining("z", s * (X - 0.212), F + 0.2, B - 0.2, DECK, up, []); lining("z", s * 1.672, F + 0.2, B - 0.2, DECK, up, d); lining("z", s * 1.528, F + 0.2, B - 0.2, DECK, up, d); }
   k.slab("enamel", -X + 0.2, X - 0.2, up - 0.02, up, F + 0.2, B - 0.2, { solid: false, bevel: 0, tint: 0xc4d2da }); for (let z = F + 1.2; z < B; z += 1.6) k.slab("enamel", -X + 0.2, X - 0.2, up - 0.14, up - 0.02, z, z + 0.07, { solid: false, bevel: 0, tint: 0xa9b8be });
   for (const [x, r, t] of [[-1.2, 0.07, 0x3f6f52], [-0.98, 0.05, 0xa33a2c], [1.2, 0.09, 0xb9bfb2]] as const) rod(k, [x, up - 0.24, F + 0.2], [x, up - 0.24, B - 0.2], r, t, "enamel", 10);
-  const tube = (x: number, y: number, z: number, along: "x" | "z", pw: number, warm: boolean) => { const w = along === "x" ? 1.5 : 0.14, d = along === "x" ? 0.14 : 1.5; k.box("panel", x, y - 0.05, z, w + 0.1, 0.05, d + 0.1, { solid: false, tint: 0x70767c }); k.box(warm ? "lampWarm" : "lampCool", x, y - 0.1, z, w, 0.05, d, { solid: false, bevel: 0.01 }); k.lamp([x, y - 0.4, z], warm ? 0xffe4c4 : 0xd6e8ff, pw, 9); };
+  const tube = (x: number, y: number, z: number, along: "x" | "z", pw: number, warm: boolean) => { const w = along === "x" ? 1.5 : 0.14, d = along === "x" ? 0.14 : 1.5; k.box("panel", x, y - 0.05, z, w + 0.1, 0.05, d + 0.1, { solid: false, tint: 0x70767c }); tubes(k, x, y - 0.1, z, w, 0.05, d, warm ? "warm" : "cool"); k.lamp([x, y - 0.4, z], warm ? 0xffe4c4 : 0xd6e8ff, pw, 9); };
   tube(0, up - 0.12, 38.6, "z", 11, true); tube(0, up - 0.12, 43.4, "z", 11, true); for (const z of [38.6, 43.4]) { tube(6, up - 0.12, z, "x", 18, true); tube(-6, up - 0.12, z, "x", 15, false); }
   // mess, starboard
   for (const z of [38.8, 42.6]) { k.box("woodLight", 6, DECK + 0.7, z, 2.4, 0.05, 0.85, { tint: 0xd6c2a4 }); k.box(P, 6, DECK, z, 0.9, 0.7, 0.14, { tint: GREY }); for (const e of [1, -1]) k.box("cloth", 6, DECK, z + e * 0.78, 2.4, 0.44, 0.36, { tint: 0x7a2f2a }); }

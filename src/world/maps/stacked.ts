@@ -16,6 +16,7 @@ import { cabin, outside, tankOf } from "./stacked/hill";
 import { chapel, skyRoom, unfinished } from "./stacked/landmarks";
 import { BRICK, CLAY, COOL, FLAKED, HALL, HOLLOW, house, mural, RENDER, terrace, WARM } from "./stacked/look";
 import { age, bay, breeze, dish, gallery, keep, roofRoom, shopfront, stack, starter, stilts, tin } from "./stacked/town";
+import { tubes } from "../parts/lamps";
 
 /*
  * A hillside in four steps of three metres, climbing toward +x: the road, the low alley, the high alley, the top lane. Every storey is as tall as a step, so
@@ -161,7 +162,7 @@ function garage(k: Kit) {
   k.wall("limewash", "z", -16.85, 0, 14, 0, LOW - 0.28, 0.3, [{ at: 3.6, w: 4.4, h: 2.45 }, { at: 10.2, w: 4.6, h: 2.45 }], { tint: warm(5) }); k.slab("limewash", -17.03, -16.98, 0, 0.85, 0, 1.4, { ...flat, solid: false, tint: warm(1) }); k.slab("limewash", -17.03, -16.98, 0, 0.85, 5.8, 7.9, { ...flat, solid: false, tint: warm(1) });
   for (const z of [4.6, 9.2, 13.6]) k.slab("concrete", -16.7, -7, LOW - 0.52, LOW - 0.28, z - 0.15, z + 0.15, { ...flat, solid: false, tint: 0xc8beb2 }); for (const z of [6.9]) k.box("concrete", -12, 0, z, 0.4, LOW - 0.28, 0.4, { tint: 0xd0c6ba, bevel: 0.03 });
   k.slab("limewash", -7.06, -7, 0, LOW - 0.28, 0, 14, { ...flat, solid: false, tint: warm(3) }); item(k, "bench", -7.1, 0, 3.4, -Math.PI / 2); item(k, "shelves", -7.1, 0, 10.4, -Math.PI / 2); item(k, "toolcart", -7.1, 0, 6.2, -Math.PI / 2); car(k, [-10, 0, 8.8], 0.12, { kind: "hatch", tint: warm(1) }); for (const [x, z, y] of [[-14.4, 13, 0], [-14.4, 13, 0.21], [-14.5, 13, 0.42], [-13.6, 13.2, 0]] as const) k.prop("old_tyre", x, y, z, x * 3 + y); k.prop("Barrel_01", -15.8, 0, 7, 0.4);
-  for (const z of [3.2, 10.6]) { k.lamp([-12, LOW - 1.5, z], 0xffdcb0, 30, 9); k.box("lampWarm", -12, LOW - 0.36, z, 1.2, 0.05, 0.1, { solid: false, bevel: 0 }); k.box("enamel", -12, LOW - 0.31, z, 1.3, 0.04, 0.2, { solid: false, bevel: 0 }); }
+  for (const z of [3.2, 10.6]) { k.lamp([-12, LOW - 1.5, z], 0xffdcb0, 30, 9); tubes(k, -12, LOW - 0.36, z, 1.2, 0.05, 0.1); k.box("enamel", -12, LOW - 0.31, z, 1.3, 0.04, 0.2, { solid: false, bevel: 0 }); }
 }
 
 // ---------------------------------------------------------------- the line overhead

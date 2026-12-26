@@ -10,6 +10,7 @@ import { SURFACE_IDS, surfaceAlbedo, surfaceOf, type Surface, type SurfaceId } f
 import { propOf, type PropId } from "../world/props";
 import { Belfry } from "./bells";
 import { fallsMaterial } from "./falls";
+import { lampAirMaterial, lensMaterial } from "./lens";
 import { LAYER, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
 import { isWet, shoreOf } from "./shore";
@@ -60,11 +61,11 @@ const LAID = (mean: number[]) => /* glsl */ `if ( vFade < 1.5 ) {
   diffuseColor.a = smoothstep( 0.44, 0.56, f ) * step( 0.002, vFade ); if ( diffuseColor.a < 0.02 ) discard;
 }`;
 
-const materials = new Map<SurfaceId | `${SurfaceId}${"+" | "~"}`, THREE.MeshStandardMaterial>();
+const materials = new Map<SurfaceId | `${SurfaceId}${"+" | "~"}`, THREE.Material>();
 /** @param laid when some of it thins out over other ground, @param rough when it's open sea */
-function surfaceMaterial(id: SurfaceId, laid = false, rough = false) {
-  const key = rough && isWet(id) ? (`${id}~` as const) : laid ? (`${id}+` as const) : id; let m = materials.get(key);
-  if (m) return m;
+function surfaceMaterial(id: SurfaceId, laid = false, rough = false): THREE.Material {
+  const key = rough && isWet(id) ? (`${id}~` as const) : laid ? (`${id}+` as const) : id, made = materials.get(key);
+  if (made) return made; let m: THREE.MeshStandardMaterial;
   const s: Surface = surfaceOf(id), mean = albedo[s.tex] as number[];
   if (s.leaf) {
     m = new THREE.MeshStandardMaterial({ color: s.tint ?? 0xffffff, map: surfaceMap(s.tex, "diff"), alphaMap: surfaceMap(s.tex, "arm"), alphaTest: 0.4, alphaToCoverage: true, roughness: s.rough ?? 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
@@ -74,6 +75,8 @@ function surfaceMaterial(id: SurfaceId, laid = false, rough = false) {
     m = new THREE.MeshStandardMaterial({ map: surfaceMap(s.tex, "diff"), alphaMap: surfaceMap(s.tex, "arm"), normalMap: s.decal === "relief" ? surfaceMap(s.tex, "nor") : null, roughness: s.rough ?? 1, metalness: 0, vertexColors: true, transparent: true, depthWrite: false });
     lit(m, "world", { grime: true, decal: true }); materials.set(key, m); return m;
   }
+  if (id === "lens") { materials.set(id, (m = lensMaterial())); return m; }
+  if (id === "lampAir") { const air = lampAirMaterial(); materials.set(id, air); return air; }
   if (id === "falls") { materials.set(id, (m = fallsMaterial())); return m; }
   if (isWet(id)) { const tint = s.tint ?? 0xffffff, dull = s.rough ?? 0.06, ripples = surfaceMap("water", "nor"); materials.set(key, (m = rough ? seaMaterial(tint, dull, ripples) : waterMaterial(tint, dull, id === "river" ? 0.5 : 1, ripples))); return m; }
   m = new THREE.MeshStandardMaterial({
@@ -275,8 +278,8 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   for (const [id, b] of kit.batches) {
     const g = shape(b);
     if (b.fade) { const fade = new Float32Array(b.pos.length / 3).fill(2); fade.set(b.fade); g.setAttribute("fade", new THREE.BufferAttribute(fade, 1)); }
-    const m = new THREE.Mesh(g, surfaceMaterial(id, !!b.fade, rough)), { leaf, decal } = surfaceOf(id), still = shore?.still[id];
-    if (leaf) { const cast = new THREE.Mesh(g, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = false; cast.frustumCulled = false; group.add(cast); } else if (still) /* the sun gets to the bottom, and everything else you can see through goes over it */ { g.setAttribute("still", new THREE.BufferAttribute(still, 3)); m.renderOrder = -3; } else if (decal) /* pictures first, dirt over them, and both under anything else you can see through */ m.renderOrder = id === "murals" ? -2 : -1; else if (id !== "falls") m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
+    const m = new THREE.Mesh(g, surfaceMaterial(id, !!b.fade, rough)), { leaf, decal, airy } = surfaceOf(id), still = shore?.still[id];
+    if (leaf) { const cast = new THREE.Mesh(g, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = false; cast.frustumCulled = false; group.add(cast); } else if (still) /* the sun gets to the bottom, and everything else you can see through goes over it */ { g.setAttribute("still", new THREE.BufferAttribute(still, 3)); m.renderOrder = -3; } else if (decal) /* pictures first, dirt over them, and both under anything else you can see through */ m.renderOrder = id === "murals" ? -2 : -1; else if (!airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
     group.add(m);
   }
   const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));

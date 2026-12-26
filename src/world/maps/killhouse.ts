@@ -6,6 +6,7 @@ import { Plan } from "../parts/plan";
 import { bus } from "../parts/vehicles";
 import { landing, planks, rail, ramp, stairs, takeoff } from "../parts/ways";
 import { barrels, crate, level, pallet, sandbags } from "../parts/yard";
+import { dish } from "../parts/lamps";
 
 /*
  * A training house of plywood rooms in a steel shed, with no ceilings, so anybody up high looks down into them. Bullets go through the walls.
@@ -59,7 +60,7 @@ function shell(k: Kit) {
   // the roof, with a long gap each side of the ridge for the sun
   for (const s of [-1, 1]) { const y = (x: number) => EAVES + (RIDGE - EAVES) * (1 - x / SIDE); for (const [a, b] of [[0, 3.2], [7, 12.4], [15.4, SIDE + 0.4]] as V2[]) prism(k, paint("corrugated", 0xe8f0f0), "z", 0, END + 0.3, [[s * a, y(a)], [s * b, y(b)], [s * b, y(b) + 0.12], [s * a, y(a) + 0.12]]); for (const [a, b] of [[3.2, 7], [12.4, 15.4]] as V2[]) for (let z = BAY / 2; z < END; z += BAY / 2) beam(k, paint("paint", STEEL), [s * a, y(a) + 0.06, z], [s * b, y(b) + 0.06, z], 0.06); }
   // big lamps under the trusses, and ducting
-  for (const [x, z] of [[-15.5, 7], [-15.5, 18], [-6.5, 9.4], [3, 15.6], [6.5, 6], [15, 9], [15, 18], [-6, 26.6], [6, 26.6], [-15.6, 26.6], [15, 26.6]] as V2[]) { pole(k, paint("rubber", 0x333333), [x, 5.9, z], [x, 7.7, z], 0.012, false, 5); k.cyl("paint", x, 5.45, z, 0.46, 0.12, 0.42, 18, { solid: false, tint: team() }); k.cyl("lampWarm", x, 5.47, z, 0.24, 0.2, 0.05, 14, { solid: false }); k.lamp([x, 4.9, z], 0xfff0dc, 46, 15); }
+  for (const [x, z] of [[-15.5, 7], [-15.5, 18], [-6.5, 9.4], [3, 15.6], [6.5, 6], [15, 9], [15, 18], [-6, 26.6], [6, 26.6], [-15.6, 26.6], [15, 26.6]] as V2[]) { pole(k, paint("rubber", 0x333333), [x, 5.9, z], [x, 7.7, z], 0.012, false, 5); k.cyl("paint", x, 5.45, z, 0.46, 0.12, 0.42, 18, { solid: false, tint: team() }); unseen(k, () => k.cyl("lampWarm", x, 5.47, z, 0.24, 0.2, 0.05, 14, { solid: false })); dish(k, x, 5.41, z, 0.32); k.lamp([x, 4.9, z], 0xfff0dc, 46, 15); }
   pole(k, paint("zinc", 0xd8e0e0), [-18.6, 6.6, 0], [-18.6, 6.6, END], 0.42, false, 14); for (let z = 1.5; z < END; z += 4) k.cyl("zinc", -18.6, 6.6, z, 0.46, 0.46, 0.1, 14, { pitch: Math.PI / 2, solid: false, tint: 0xa8b0b0 }); pole(k, paint("paint", 0xb83028), [19.4, 6.2, 0], [19.4, 6.2, END], 0.07);
 }
 

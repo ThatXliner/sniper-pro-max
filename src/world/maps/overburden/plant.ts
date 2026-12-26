@@ -11,6 +11,7 @@ import { placed } from "../../parts/mesh";
 import { barrels, barriers, crates, fence, lampPost, pallet } from "../../parts/yard";
 import { catwalk, landing, rail, stairs } from "../../parts/ways";
 import { land } from "./land";
+import { tubes } from "../../parts/lamps";
 
 const F = 4.2, ROOF = F * 2, HEAD = 7;
 const OCHRE: Style = { ...STYLES.factory, storey: F, wall: paint("corrugated", 0xffc878), base: { ...paint("concrete", 0xc0b8ac), high: 0.9 }, inner: paint("corrugated", 0xd8ccb4), trim: paint("zinc", 0xc8bca8), frame: 0x5a3f30, door: { ...STYLES.factory.door, tint: 0xa8583a } };
@@ -41,7 +42,7 @@ export function plant(k: Kit, plan: Plan): Built {
   pipes(k, [[-50, 3.4, 103.2], [-39, 3.4, 103.2], [-34, 3.4, 103.2]], 0.28, { n: 2, tints: [plan.by(0xb8703a, 0x3a7a8c), 0xb8b0a4], legs: 0 });
   // offices, stores, and the row of cabins the shift starts behind
   // strip lights, two to a room, so the inside reads from the door
-  for (const f of [0, 1]) for (const x of [-9, -3, 3.4]) for (const z of f ? [108.5] : [105.6, 111]) { const y = hall.y[f + 1]! - 0.42; k.box("lampCool", x, y, z, 1.5, 0.06, 0.16, { solid: false, bevel: 0 }); k.lamp([x, y - 0.5, z], 0xfff0d8, 34, 10); }
+  for (const f of [0, 1]) for (const x of [-9, -3, 3.4]) for (const z of f ? [108.5] : [105.6, 111]) { const y = hall.y[f + 1]! - 0.42; tubes(k, x, y, z, 1.5, 0.06, 0.16, "cool"); k.lamp([x, y - 0.5, z], 0xfff0d8, 34, 10); }
   const store = building(k, { x0: 50, x1: 66, z0: 112, z1: 122, y: land.y(58, 117) + 0.05, floors: 1, style: { ...st, storey: 4.4 }, doors: [["z-", 58, 0, { w: 3 }], ["x-", 118, 0, { w: 2.4 }], ["x+", 116]], windows: [["z-", 53.4]], dress: ["store"], gaps: [["x-", 114.6, 2.2]] }), sy = store.y.at(-1)!; k.slab("concrete", 48, 68, -0.6, land.y(58, 117) + 0.05, 110, 124, { bevel: 0, tint: 0xd0c4b0 });
   stairs(k, 48.9, land.y(48.9, 107), 114.6 - 1.2 - (sy - land.y(48.9, 107)) * 1.42, "z+", 2, sy - land.y(48.9, 107), { kind: "iron", rails: [-1] }); landing(k, 47.9, 50, sy, 113.4, 115.8, { rails: ["x0", "z1"] });
   for (const [x, z, a, c] of [[-22, 122.4, 0, 0], [-13, 122.8, 0.04, 1], [15, 121.6, -0.05, 2], [24, 122.6, 0.03, 0], [-60, 120, 1.5, 1], [80, 108, 1.6, 2]] as const) cabin(k, x, z, a, plan.by([0xe8d8b8, 0xc8703c, 0xd8a83c], [0xe0e8e8, 0x3f8296, 0x9cc0cc])[c]!); cabin(k, -14, 122.8, 0.0, plan.by(0xd8a83c, 0x9cc0cc), land.sit(-13, 122.8, 1.5) + 2.87);

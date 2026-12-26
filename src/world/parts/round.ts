@@ -11,11 +11,11 @@ import { hash, unit } from "./mesh";
 /** Something round standing up. Give the radius of what's drawn, not of a flat-sided shape inside it. */
 export interface Drum { k: Kit; x: number; z: number; r: (y: number) => number }
 /** Metres of a bend one flat piece may cover before it cuts into the curve. */
-const PIECE = 0.3;
+const PIECE = 0.3, /** and how much of a turn, or it would go straight through a thin pole */ TURN = 0.75;
 
 /** Bends part of the sheet round a drum, from angle `a` to `b` and height `y0` to `y1`. Angles run from +x towards +z. `skip` leaves out pieces over an opening. */
 function bend(d: Drum, [a, b, y0, y1]: readonly [number, number, number, number], U: (t: number) => number, V: V2, o: { tint?: number; strength?: number; out?: number; skip?: (a: number) => boolean }) {
-  const { k } = d, r0 = d.r(y0) + (o.out ?? 0.008), r1 = d.r(y1) + (o.out ?? 0.008), n = Math.max(1, Math.ceil(((b - a) * r0) / PIECE)), at = (q: number, r: number, y: number): V3 => [d.x + Math.cos(q) * r, y, d.z + Math.sin(q) * r];
+  const { k } = d, r0 = d.r(y0) + (o.out ?? 0.008), r1 = d.r(y1) + (o.out ?? 0.008), n = Math.max(1, Math.ceil(((b - a) * r0) / PIECE), Math.ceil((b - a) / TURN)), at = (q: number, r: number, y: number): V3 => [d.x + Math.cos(q) * r, y, d.z + Math.sin(q) * r];
   for (let i = 0; i < n; i++) {
     const p = a + ((b - a) * i) / n, q = a + ((b - a) * (i + 1)) / n, m = (p + q) / 2; if (o.skip?.(m)) continue;
     const [u, w] = [U(1 - i / n), U(1 - (i + 1) / n)];

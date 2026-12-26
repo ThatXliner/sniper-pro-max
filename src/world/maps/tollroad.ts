@@ -12,6 +12,7 @@ import { gantry, pipes, scaffold, tank } from "../parts/steel";
 import { boxTruck, bus, car, excavator, fishingBoat, van } from "../parts/vehicles";
 import { landing, rail, stairs, takeoff } from "../parts/ways";
 import { barrels, barriers, bench, crates, fence, lampPost, level, pallet, stoneWall } from "../parts/yard";
+import { tubes } from "../parts/lamps";
 
 /*
  * A suspension bridge on a morning when nobody can see the other end. Teams start behind the toll plazas and the halves mirror, but the paint doesn't:
@@ -130,7 +131,7 @@ function plaza(k: Kit) {
     k.wall("panel", "z", x - 0.9, z - 1.4, z + 1.4, 0.2, 2.75, 0.1, [{ at: z + 0.2, w: 1.5, h: 1.1, sill: 1.0 }], { tint: 0xf0ece0 }); k.wall("panel", "z", x + 0.9, z - 1.4, z + 1.4, 0.2, 2.75, 0.1, [{ at: z + 0.2, w: 1.5, h: 1.1, sill: 1.0 }], { tint: 0xf0ece0 }); k.wall("panel", "x", z - 1.4, x - 0.9, x + 0.9, 0.2, 2.75, 0.1, [{ at: x, w: 1.2, h: 1.1, sill: 1.0 }], { tint: 0xf0ece0 }); k.box("zinc", x, 2.75, z, 2.2, 0.12, 3.3, { tint: own(), bevel: 0.02 }); k.box("wood", x, 0.95, z - 1.1, 1.6, 0.08, 0.5, { solid: false, tint: 0xa87850 });
     for (const e of [-1, 1]) { const px = x + 1.0 * Math.sign(-x || 1); if (e > 0) continue; k.box("shutter", px, 0.2, z + 2.2, 0.24, 1.0, 0.3, { tint: 0xe8c040, bevel: 0.03 }); for (let i = 0; i < 6; i++) k.box("enamel", px + Math.sign(-x || 1) * (0.3 + i * 0.55), 1.05 + (Math.abs(x) === 5 ? 0 : i * 0.5), z + 2.2, 0.56, 0.1, 0.05, { solid: false, bevel: 0, roll: Math.abs(x) === 5 ? 0 : Math.sign(-x || 1) * 0.74, tint: i % 2 ? 0xc8402f : 0xf4f0e8 }); }
   }
-  for (const x of [-16.3, -8.8, 0, 8.8, 16.3]) { sign({ k, side: "z-", at: z - 4.1 }, x ? "SHUT" : "ANY COINS", x, y - 0.42, 0.24, { board: paint("wood", x ? 0xa8402f : 0x3f7a4a) }); k.box("lampWarm", x, y - 0.56, z, 0.4, 0.06, 1.8, { solid: false, bevel: 0 }); if (Math.abs(x) < 12) k.lamp([x, y - 1.9, z], 0xffd8a8, 16, 9); } sign({ k, side: "z+", at: z + 4.1 }, plan.by("RED END", "GREEN END"), 0, y + 0.25, 1.1, { board: paint("wood", own()) });
+  for (const x of [-16.3, -8.8, 0, 8.8, 16.3]) { sign({ k, side: "z-", at: z - 4.1 }, x ? "SHUT" : "ANY COINS", x, y - 0.42, 0.24, { board: paint("wood", x ? 0xa8402f : 0x3f7a4a) }); tubes(k, x, y - 0.56, z, 0.4, 0.06, 1.8); if (Math.abs(x) < 12) k.lamp([x, y - 1.9, z], 0xffd8a8, 16, 9); } sign({ k, side: "z+", at: z + 4.1 }, plan.by("RED END", "GREEN END"), 0, y + 0.25, 1.1, { board: paint("wood", own()) });
   stairs(k, 24.9, 0, z - 4.2, "z+", 1.5, y, { kind: "iron", rails: [1, -1], tint: 0xd8d8cc }); landing(k, 24, 25.7, y, z + 3.18, z + 4.6, { rails: ["x1", "z1"], legs: 0, tint: 0xd8d8cc }); k.box("shutter", -13, y, z, 2.4, 1.2, 1.8, { tint: 0xc8ccc8, bevel: 0.04 }); k.box("shutter", 12, y, z + 0.6, 2, 1.3, 1.6, { tint: 0xc8ccc8, bevel: 0.04 });
   takeoff(k, [7.9, z - 3.86], [9.7, z - 3.86], y);
   car(k, [0.4, 0, 136.6], 0.1, { tint: 0x7a2f3a, kind: "estate" }); boxTruck(k, [8.8, 0, 119.5], 0, { tint: 0x2f5f8f, box: 0xe8e6de }); van(k, [-9, 0, 137.6], 3.1, { tint: 0xe8e4da }); car(k, [-16.4, 0, 124.4], 3.16, { tint: 0xd9a13a, kind: "hatch" }); barriers(k, yard, [[-28, 124], [-28, 134]]); barriers(k, yard, [[20, 122.6], [28, 122.6]]);

@@ -4,6 +4,7 @@ import { Collision } from "../src/engine/world";
 import { Nav } from "../src/game/nav";
 import { Kit } from "../src/world/kit";
 import { building, STYLES, type StyleId } from "../src/world/parts/buildings";
+import { placed } from "../src/world/parts/mesh";
 import type { Dir, V3 } from "../src/world/parts/forms";
 import { poster, signboard } from "../src/world/parts/inside";
 import { colonnade, curtainWall, roundTower, vault } from "../src/world/parts/masonry";
@@ -12,6 +13,8 @@ import { conveyor, scaffold, trussTower } from "../src/world/parts/steel";
 import { bridge, stairs, tunnel } from "../src/world/parts/ways";
 import { container } from "../src/world/steelwork";
 import { hexLinear } from "../src/world/surfaces";
+import { jar, tubes } from "../src/world/parts/lamps";
+import { lampPost } from "../src/world/parts/yard";
 import { Lettered, reads } from "./lettered";
 
 const field = (draw: (k: Kit) => void) => { const k = new Kit(); k.slab("gravel", -20, 20, -0.5, 0, -20, 20, { bevel: 0 }); draw(k); return k; };
@@ -60,4 +63,15 @@ test("a turned and flipped part keeps its faces outward and its collision with i
 test("a plan gives the other team the same map turned round", () => {
   const plan = new Plan("turn"); plan.build(new Kit(), () => plan.post([3, 0, 20], [4, 0, 18])); expect(plan.posts.map((p) => p.team)).toEqual([0, 1]); expect(plan.posts[1]!.peek.map((n) => Math.round(n) + 0)).toEqual([-4, 0, -18]);
   expect(plan.lanes([[0, 0, 30], [5, 0, 0], [0, 0, -30]])).toHaveLength(2); expect(plan.lanes([[0, 0, 30], [0, 0, 0], [0, 0, -30]])).toHaveLength(1);
+});
+
+test("a lamp's looks never reach its bake, its bullets or the map's dice", () => {
+  const plain = field((k) => { k.box("lampWarm", 5, 3, 0, 0.14, 0.07, 1.1, { solid: false, bevel: 0 }); }), covered = field((k) => { tubes(k, 5, 3, 0, 0.14, 0.07, 1.1); jar(k, [0, 2, 0]); });
+  expect(covered.soup).toEqual(plain.soup); expect(covered.batches.get("lens")).toBeDefined();
+  const posts = field((k) => { lampPost(k, [0, 0, 0], 0, { on: true }); lampPost(k, [4, 0, 0], 1, { kind: "old" }); lampPost(k, [8, 0, 0], 2, { kind: "twin" }); });
+  expect(backwards(posts)).toBe(0); expect(posts.rand()).toBe(field(() => {}).rand());
+});
+test("a lamp and its opposite number on the other half aren't twins", () => {
+  const lamps = field((k) => { for (const half of [0, Math.PI]) placed(k, [0, 0, 0], half, () => lampPost(k, [3, 0, 8])); }).batches.get("lens")!;
+  expect(new Set(Array.from({ length: lamps.col.length / 3 }, (_, i) => lamps.col[i * 3 + 2]!)).size).toBe(2);
 });

@@ -15,6 +15,7 @@ import { barrels, barriers, bench, crate, fence, gravestone, lampPost, sandbags,
 import { across as overLane, attic, balconies, bar, crest, portico, shade, turret, unfinished } from "./crossingguard/houses";
 import { grubby, scars } from "./crossingguard/scars";
 import { flats, heap, lean, parked, steeple } from "./crossingguard/wrecks";
+import { tubes } from "../parts/lamps";
 
 /*
  * One long street running downhill, and a team on each side of it. x runs up the hill from the picture house to the church, z across the road.
@@ -172,7 +173,7 @@ function pictureHouse(k: Kit) {
 function middle(k: Kit) {
   const tower = church(k); pictureHouse(k); steeple(k, [53.4, hill(53.4) + 2.05, 0], [34.4, hill(34.4) + 0.3, 0], 2.2);
   const [a, b] = [-37, -25], c = (a + b) / 2; parked(k, [c, hill(c) + 0.03, 0], Math.PI / 2, -Math.atan((hill(b) - hill(a)) / 12), 12, 0x2f5f56); parked(k, [-2.5, hill(-2.5) + 0.03, 0], 0, 0, 15, 0xa8443a); for (const s of [-1, 1]) takeoff(k, [-3.4, s * 7.42], [-1.6, s * 7.42], hill(-2.5) + 3.09);
-  tunnel(k, [8, SUB, -12], [8, SUB, 12], 2.2, 2.35, { kind: "concrete", lamps: false }); for (const z of [-9.6, -4.8, 0, 4.8, 9.6]) { k.box("lampWarm", 8, SUB + 2.27, z, 0.14, 0.07, 1.1, { solid: false, bevel: 0 }); k.lamp([8, SUB + 1.9, z], 0xffe4c0, 26, 9); }
+  tunnel(k, [8, SUB, -12], [8, SUB, 12], 2.2, 2.35, { kind: "concrete", lamps: false }); for (const z of [-9.6, -4.8, 0, 4.8, 9.6]) { tubes(k, 8, SUB + 2.27, z, 0.14, 0.07, 1.1); k.lamp([8, SUB + 1.9, z], 0xffe4c0, 26, 9); }
   // her sign. Nobody's had the heart to move it
   const g = hill(6.9); pole(k, paint("limewash", 0xf4ecdc), [6.9, g, 0], [6.9, g + 2.1, 0], 0.03); for (const [o, t, r] of [[0, 0xd8b04a, 0.42], [0.012, 0xc8402e, 0.38]] as const) for (const s of [-1, 1]) k.cyl("enamel", 6.9 + s * (0.012 + o), g + 2.45, 0, r, r, 0.012, 24, { yaw: Math.PI / 2, pitch: Math.PI / 2, solid: false, tint: t }); for (const s of [-1, 1]) signboard({ k, side: s > 0 ? "x+" : "x-", at: 6.9 + s * 0.04 }, "STOP", 0, g + 2.36, 0.17, { board: paint("enamel", 0xc8402e), ink: 0xf8f4ea }); k.prop("plastic_monobloc_chair_01", 7.6, hill(7.6), 0.6, 1.3); sandbags(k, land, [[7.6, -2], [8.2, 0], [7.6, 2]], 4);
   // names over doors

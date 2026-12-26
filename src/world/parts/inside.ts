@@ -4,6 +4,7 @@ import { SIGNS, SIGN_SHEET, type SignId } from "../signs";
 import { letters, shade, textWidth, write } from "../steelwork";
 import type { SurfaceId } from "../surfaces";
 import { GLOW, IRON, on, paint, spot, unseen, yawOf, type BoxOpts, type Face, type Paint, type Rect, type V3 } from "./forms";
+import { tubes } from "./lamps";
 import { place } from "./plan";
 
 const GOODS = [0x8c3a2a, 0x2f5a4a, 0xc88a3a, 0x4a3a5a, 0xd8c0a0, 0x3a5a7a, 0xb85a40], BOOKS = [0xa04a3a, 0x3f6a78, 0xd8a868, 0x5a7a4a, 0xe8d8c0, 0x6a4a6a], GLASS = [0x2f6a4a, 0x8c4a2a, 0xc8a050, 0x4a6a8a];
@@ -80,7 +81,7 @@ const UNDER = 1.3;
 /** Shade on a flex from a ceiling at `top`. */
 export function pendant(k: Kit, x: number, top: number, z: number, drop = 0.4, power = 16, tint = 0x9c3f34) { k.cyl("rubber", x, top - drop, z, 0.01, 0.01, drop, 5, { solid: false }); k.cyl("enamel", x, top - drop - 0.2, z, 0.26, 0.07, 0.22, 16, { solid: false, tint }); k.cyl("lampWarm", x, top - drop - 0.2, z, 0.08, 0.06, 0.1, 10, { solid: false }); k.lamp([x, top - Math.max(drop + 0.42, UNDER), z], 0xffcf9c, power, 8); }
 /** Strip light against a ceiling. */
-export function tubeLight(k: Kit, x: number, top: number, z: number, long: number, axis: "x" | "z", tint = 0xe4ecff, power = 15) { const [w, d] = axis === "x" ? [long, 0.16] : [0.16, long]; bit(k, "enamel", x, top - 0.07, z, w + 0.08, 0.07, d + 0.06); bit(k, "lampCool", x, top - 0.1, z, axis === "x" ? w - 0.06 : 0.07, 0.04, axis === "x" ? 0.07 : d - 0.06); k.lamp([x, top - UNDER, z], tint, power, 8); }
+export function tubeLight(k: Kit, x: number, top: number, z: number, long: number, axis: "x" | "z", tint = 0xe4ecff, power = 15) { const [w, d] = axis === "x" ? [long, 0.16] : [0.16, long]; bit(k, "enamel", x, top - 0.07, z, w + 0.08, 0.07, d + 0.06); tubes(k, x, top - 0.1, z, axis === "x" ? w - 0.06 : 0.07, 0.04, axis === "x" ? 0.07 : d - 0.06, "cool"); k.lamp([x, top - UNDER, z], tint, power, 8); }
 /** Little bulbs on a sagging wire, out of doors. */
 export function bulbs(k: Kit, a: V3, b: V3, n = 14, sag = 0.4, power = 7) { const p = k.cable(a, b, sag, 0.008); for (let i = 1; i < n; i++) { const q = p(i / n); bit(k, "rubber", q[0], q[1] - 0.09, q[2], 0.04, 0.07, 0.04); k.cyl("lampWarm", q[0], q[1] - 0.17, q[2], 0.028, 0.045, 0.09, 7, { solid: false }); } for (const t of [0.3, 0.7]) { const q = p(t); k.lamp([q[0], q[1] - 0.3, q[2]], 0xffb870, power, 8); } }
 

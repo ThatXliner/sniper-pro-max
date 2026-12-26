@@ -1,6 +1,8 @@
 import type { Kit, MapPlan, Opening, Post } from "../kit";
 import type { PropId } from "../props";
 import { SIGNS, SIGN_SHEET, type SignId } from "../signs";
+import { unseen } from "../parts/forms";
+import { jar, tubes } from "../parts/lamps";
 import type { SurfaceId } from "../surfaces";
 
 type V3 = [number, number, number];
@@ -338,7 +340,7 @@ function clutter(h: Half, side: Dir, at: number, u: number, top: number, ids: Si
 }
 function wallLamp(h: Half, side: Dir, at: number, u: number, y: number, power = 26, tint = 0xffb060) {
   const f: Face = { h, side, at }; on(f, "enamel", u, y, 0.02, 0.14, 0.34, 0.05, { tint: IRON }); on(f, "enamel", u, y + 0.3, 0.4, 0.045, 0.045, 0.8, { tint: IRON }); const p = spot(f, u, y + 0.12, 0.78);
-  h.cyl("enamel", p[0], p[1] + 0.06, p[2], 0.24, 0.05, 0.16, 12, { solid: false, tint: IRON }); h.cyl("lampWarm", p[0], p[1] - 0.05, p[2], 0.07, 0.09, 0.12, 8, { solid: false }); h.lamp(spot(f, u, y - 0.35, GLOW), tint, power * 1.3, 11);
+  h.cyl("enamel", p[0], p[1] + 0.06, p[2], 0.24, 0.05, 0.16, 12, { solid: false, tint: IRON }); unseen(h.k, () => h.cyl("lampWarm", p[0], p[1] - 0.05, p[2], 0.07, 0.09, 0.12, 8, { solid: false })); jar(h.k, h.at([p[0], p[1] + 0.08, p[2]]), 0.095, 0.17); h.lamp(spot(f, u, y - 0.35, GLOW), tint, power * 1.3, 11);
 }
 /** Worn yellow edge: this is a jump people make. */
 function takeoff(h: Half, x0: number, x1: number, y: number, z0: number, z1: number) { const n = 5, X = x1 - x0 > z1 - z0; for (let i = 0; i < n; i++) if (h.k.rand() < 0.86) { const a = i / n, b = (i + 0.8) / n; if (X) h.slab("limewash", x0 + (x1 - x0) * a, x0 + (x1 - x0) * b, y, y + 0.012, z0, z1, { solid: false, bevel: 0, tint: 0xe8b43c }); else h.slab("limewash", x0, x1, y, y + 0.012, z0 + (z1 - z0) * a, z0 + (z1 - z0) * b, { solid: false, bevel: 0, tint: 0xe8b43c }); } }
@@ -428,7 +430,7 @@ function washer(h: Half, x: number, y: number, z: number, face: 1 | -1, on_: boo
   h.box("rubber", x, y + 0.86, f, 0.64, 0.1, 0.02, { solid: false, bevel: 0 }); h.box(on_ ? "lampTeal" : "lampAmber", x + 0.24, y + 0.89, f + face * 0.012, 0.05, 0.04, 0.02, { solid: false, bevel: 0 });
 }
 function tubeLight(h: Half, x: number, y: number, z: number, len: number, axis: "x" | "z", hex = 0xdfeaff, power = 13) {
-  const w = axis === "x" ? len : 0.16, d = axis === "x" ? 0.16 : len; h.box("enamel", x, y - 0.07, z, w + 0.08, 0.07, d + 0.06, { solid: false }); h.box("lampCool", x, y - 0.1, z, w - 0.06, 0.04, d === 0.16 ? 0.07 : d - 0.06, { solid: false, bevel: 0 }); h.lamp([x, y - 0.35, z], hex, power, 8);
+  const w = axis === "x" ? len : 0.16, d = axis === "x" ? 0.16 : len; h.box("enamel", x, y - 0.07, z, w + 0.08, 0.07, d + 0.06, { solid: false }); { const q = h.at([x, y - 0.1, z]); tubes(h.k, ...q, w - 0.06, 0.04, d === 0.16 ? 0.07 : d - 0.06, "cool"); } h.lamp([x, y - 0.35, z], hex, power, 8);
 }
 /** Shade on a flex. */
 function pendant(h: Half, x: number, top: number, z: number, drop: number, power = 18, tint = 0x9c3f34) { h.cyl("rubber", x, top - drop, z, 0.01, 0.01, drop, 5, { solid: false }); h.cyl("enamel", x, top - drop - 0.2, z, 0.26, 0.07, 0.22, 16, { solid: false, tint }); h.cyl("lampWarm", x, top - drop - 0.2, z, 0.08, 0.06, 0.1, 10, { solid: false }); h.lamp([x, top - drop - 0.42, z], 0xffb878, power, 8); }

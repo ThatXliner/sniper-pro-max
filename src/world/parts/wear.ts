@@ -47,7 +47,7 @@ export function strip(f: Face, id: "grime" | "runoff" | "coat", a: number, b: nu
 // ---------------------------------------------------------------- things on brackets
 
 /** Draws without telling the bake or anybody's feet: it's too thin to matter to either. */
-function trim(k: Kit, draw: () => void) { const s = k.soup, n = [s.pos.length, s.surface.length, s.albedo.length, s.solid.length] as const; draw(); s.pos.length = n[0]; s.surface.length = n[1]; s.albedo.length = n[2]; s.solid.length = n[3]; }
+export function trim(k: Kit, draw: () => void) { const s = k.soup, n = [s.pos.length, s.surface.length, s.albedo.length, s.solid.length] as const; draw(); s.pos.length = n[0]; s.surface.length = n[1]; s.albedo.length = n[2]; s.solid.length = n[3]; }
 /** Down from the gutter to a shoe that kicks out at the bottom. About 50 triangles, and 12 more for every 1.7 m. */
 export function drainpipe(f: Face, u: number, y0: number, y1: number, tint = 0xa8a49a) {
   const m = paint("paint", tint), R = 0.045, O = 0.075; trim(f.k, () => { pole(f.k, m, spot(f, u, y0 + 0.24, O), spot(f, u, y1 - 0.2, O), R, false, 7); pole(f.k, m, spot(f, u, y0 + 0.26, O - 0.01), spot(f, u, y0 + 0.08, O + 0.12), R, false, 7); on(f, m.surf, u, y1 - 0.24, 0.09, 0.2, 0.2, 0.17, { tint }); for (let y = y0 + 0.55; y < y1 - 0.4; y += 1.7) on(f, "enamel", u, y, 0.05, 0.13, 0.04, 0.1, { tint: shade(tint, 0.7) }); });

@@ -1,6 +1,6 @@
 import type { Kit, MapPlan } from "../kit";
 import { building, mass, skin, skyline, STYLES, type Built, type Style } from "../parts/buildings";
-import { beam, IRON, mix, paint, pole, prism, type Face, type V3 } from "../parts/forms";
+import { beam, IRON, mix, paint, pole, prism, unseen, type Face, type V3 } from "../parts/forms";
 import { clump } from "../parts/green";
 import { hemIn } from "../parts/ground";
 import { item, signboard, tubeLight } from "../parts/inside";
@@ -14,6 +14,7 @@ import { barriers, crates, lampPost, level, pallet, poles } from "../parts/yard"
 import { container, shade } from "../steelwork";
 import { catcher, CATCHER, CROWN, DRUM, furnace, gasholder, HOLDER, ladle, RING, RUNWAY, STOVES, stoves, torpedo, WALK } from "./rustbelt/furnace";
 import { ringOfHills } from "./rustbelt/horizon";
+import { dish } from "../parts/lamps";
 
 /*
  * A steel mill that never got told to stop. One blast furnace stands in the open middle of a long casting hall, and everything else feeds it.
@@ -75,7 +76,7 @@ function hall(k: Kit, own: number) {
   runner(0, 5.2, 0, 20.4, 0.34); runner(0.2, 17.4, 5.4, 17.4, 0.26); runner(-5.4, 13, -0.2, 13, 0.26); k.slab("rubble", -1.4, 1.4, -0.02, 0.05, 20.4, 23.6, { solid: false, bevel: 0, tint: 0x5a4c46 });
   k.lamp([0, 2.6, 13], 0xff8a3c, 46, 13); k.lamp([0, 2.8, 19.6], 0xff8a3c, 34, 11);
   for (const [x, z, a] of [[6.8, 17.4, 0], [-6.8, 13, 0], [-7.6, 26, 0.5]] as const) ladle(k, x, 0, z, { full: a === 0, yaw: a + Math.PI / 2 });
-  for (const [x, z] of [[-7, 16.6], [7, 12.6], [-7, 29.4], [7, 29.4], [0, 33]] as const) { k.cyl("rubber", x, 8.1, z, 0.012, 0.012, 0.8, 5, { solid: false }); k.cyl("enamel", x, 7.8, z, 0.5, 0.12, 0.34, 14, { solid: false, tint: 0x4f6a6a }); k.cyl("lampWarm", x, 7.76, z, 0.2, 0.2, 0.05, 10, { solid: false }); k.lamp([x, 6.4, z], 0xffd8a8, 150, 17); }
+  for (const [x, z] of [[-7, 16.6], [7, 12.6], [-7, 29.4], [7, 29.4], [0, 33]] as const) { k.cyl("rubber", x, 8.1, z, 0.012, 0.012, 0.8, 5, { solid: false }); k.cyl("enamel", x, 7.8, z, 0.5, 0.12, 0.34, 14, { solid: false, tint: 0x4f6a6a }); unseen(k, () => k.cyl("lampWarm", x, 7.76, z, 0.2, 0.2, 0.05, 10, { solid: false })); dish(k, x, 7.76, z, 0.3); k.lamp([x, 6.4, z], 0xffd8a8, 150, 17); }
   // sand beds with pigs of iron cooling in them
   for (const z of [22, 24.6]) { k.slab("wood", 3.6, 9.4, 0, 0.42, z - 0.9, z + 0.9, { tint: 0x8a7464, bevel: 0.03 }); k.slab("soil", 3.7, 9.3, 0.4, 0.45, z - 0.8, z + 0.8, { solid: false, bevel: 0, tint: 0x9a8474 }); for (let i = 0; i < 9; i++) k.box(i % 4 === 1 ? "lampAmber" : "rust", 4.1 + i * 0.6, 0.45, z, 0.26, 0.09, 1.3, { solid: false, bevel: 0.02, tint: 0xa89088 }); }
   for (let i = 0; i < 3; i++) for (let j = 0; j < 4 - i; j++) k.box("rust", -9.4 + i * 0.1, 0.36 * i, 20.6 + j * 0.62 + i * 0.3, 1.5, 0.34, 0.54, { tint: 0xa08a80, bevel: 0.04 });

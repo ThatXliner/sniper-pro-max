@@ -5,6 +5,7 @@ import { place, type Plan } from "../../parts/plan";
 import { locomotive, track, wagon } from "../../parts/vehicles";
 import { ramp, stairs, takeoff } from "../../parts/ways";
 import { drift } from "../thinice/snow";
+import { tubes } from "../../parts/lamps";
 
 const BED = 0.1, RAIL = BED + 0.16, WEST = -4.4, EAST = 4.4;
 /** Snow along the top of something, rounded off at its long edges. */
@@ -31,7 +32,7 @@ function carriage(k: Kit, z: number, tint: number) {
     k.box("limewash", 0, EAVES, 0, W * 2 - 0.02, 0.14, HALF * 2, { tint: 0xf4ead4, bevel: 0 }); prism(k, paint("zinc", 0xb0aca4), "z", -HALF, HALF, [[-W, EAVES + 0.1], [W, EAVES + 0.1], [W * 0.72, EAVES + 0.33], [-W * 0.72, EAVES + 0.33]]);
     // benches in pairs along the east wall, racks over them
     for (const [a, b] of [[-5.9, -1.1], [1.1, 5.9]] as const) { for (let i = 0; i < 3; i++) { const u = a + 0.8 + ((b - a - 1.6) * i) / 2; k.box("woodLight", 0.86, FLOOR, u, 0.94, 0.42, 0.95, { tint: 0xc89a68, bevel: 0.02 }); k.box("woodLight", 0.86, FLOOR + 0.42, u, 0.94, 0.66, 0.09, { tint: 0xb88858, bevel: 0.02 }); } for (const y of [0, 0.12]) k.box("plating", 1.18, FLOOR + 1.95 + y, (a + b) / 2, 0.36 - y, 0.025, b - a, { solid: false, bevel: 0, tint: 0xc89a3a }); }
-    k.box("siding", 1.16, FLOOR + 1.98, -3.6, 0.36, 0.26, 0.7, { solid: false, tint: 0x7a4a34 }); k.box("siding", 1.16, FLOOR + 1.98, 4.4, 0.34, 0.3, 0.5, { solid: false, tint: 0x3f6a58 }); for (const u of [-3.5, 3.5]) { k.box("lampWarm", -0.1, EAVES - 0.05, u, 0.24, 0.05, 0.6, { solid: false, bevel: 0 }); k.lamp([-0.2, EAVES - 1.0, u], 0xffd09a, 16, 8); }
+    k.box("siding", 1.16, FLOOR + 1.98, -3.6, 0.36, 0.26, 0.7, { solid: false, tint: 0x7a4a34 }); k.box("siding", 1.16, FLOOR + 1.98, 4.4, 0.34, 0.3, 0.5, { solid: false, tint: 0x3f6a58 }); for (const u of [-3.5, 3.5]) { tubes(k, -0.1, EAVES - 0.05, u, 0.24, 0.05, 0.6); k.lamp([-0.2, EAVES - 1.0, u], 0xffd09a, 16, 8); }
   });
 }
 /** The passenger train on the west line faces north, the goods on the east line faces south. Neither is going anywhere. */

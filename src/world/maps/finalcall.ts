@@ -11,6 +11,7 @@ import { conveyor, tank } from "../parts/steel";
 import { airliner, boxTruck, bus, car, smallPlane, van } from "../parts/vehicles";
 import { landing, rail, stairs, takeoff } from "../parts/ways";
 import { barriers, level, lampPost } from "../parts/yard";
+import { tubes } from "../parts/lamps";
 
 /*
  * An airport on the morning everything was delayed. Teams start at the z ends, and the two halves mirror.
@@ -126,7 +127,7 @@ function concourse(k: Kit) {
   for (const [x, z, y] of [[-24.9, 39, Math.PI / 2], [-24.9, 45, Math.PI / 2], [-21.6, 50, Math.PI]] as const) k.prop("sofa_02", x, F, z, y); k.prop("potted_plant_02", -20.2, F, 34, 0, 2); k.prop("wooden_table_02", -23, F, 42, 0.2); pendant(k, -22.6, F + 3, 38, 0.3, 18, own()); pendant(k, -22.6, F + 3, 48, 0.3, 18, own()); k.box("wood", -23.6, F, 56.2, 3.4, 1.05, 0.7, { tint: 0xa87850 });
   board(k, { k, side: "z-", at: L - 0.2 }, -4.4, F + 2.4, ["OSLO         LATE", "LIMA         LATE", "HOME         LATE", "THE MOON  ON TIME"]);
   k.box("panel", -14.9, F, 33.4, 1.2, 1.1, 1.8, { tint: 0xd8dcdc }); k.box("panel", -14.9, F, 40, 1.2, 1.1, 1.8, { tint: 0xd8dcdc }); heap(k, -12.4, F, 36.8, 1.1); for (const [x, z] of [[-21, 12], [-3, 12.4], [-13.4, 43.6], [-17.6, 58], [-1, 45.6]] as const) { k.cyl("limewash", x, F, z, 0.5, 0.38, 0.75, 14, { tint: 0xe8e4dc }); bush(k, [x, F + 0.7, z], { r: 0.7, h: 1.3 }); } for (const z of [9.8, 39, 58.6]) k.prop("metal_trash_can", -0.8, F, z, 1);
-  for (const z of [16, 32, 46, 57]) for (const x of [-15, -6]) { k.box("enamel", x, R - 2.4, z, 0.5, 0.12, 3, { solid: false, tint: 0x4a5a64, bevel: 0.02 }); k.box("lampCool", x, R - 2.44, z, 0.36, 0.05, 2.8, { solid: false, bevel: 0 }); for (const e of [-1, 1]) k.box("enamel", x, R - 2.3, z + e * 1.2, 0.03, 2.4, 0.03, { solid: false, bevel: 0, tint: 0x4a5a64 }); k.lamp([x, R - 4, z], 0xfff0d8, 20, 11); }
+  for (const z of [16, 32, 46, 57]) for (const x of [-15, -6]) { k.box("enamel", x, R - 2.4, z, 0.5, 0.12, 3, { solid: false, tint: 0x4a5a64, bevel: 0.02 }); tubes(k, x, R - 2.44, z, 0.36, 0.05, 2.8, "cool"); for (const e of [-1, 1]) k.box("enamel", x, R - 2.3, z + e * 1.2, 0.03, 2.4, 0.03, { solid: false, bevel: 0, tint: 0x4a5a64 }); k.lamp([x, R - 4, z], 0xfff0d8, 20, 11); }
 }
 
 // ---------------------------------------------------------------- the apron
@@ -180,7 +181,7 @@ function kerb(k: Kit) {
   // taxis up top, buses below
   const TAXI = 0xe8b830; car(k, [-31, F, 13], 0.03, { tint: TAXI, kind: "saloon" }); car(k, [-31, F, 23], -0.02, { tint: TAXI, kind: "saloon" }); car(k, [-36.4, F, 7], 3.1, { tint: 0x7a2f3a, kind: "estate" }); van(k, [-36.6, F, 28], 3.2, { tint: own() }); car(k, [-35.4, (F * (62 - 47)) / 26, 47], 3.1, { tint: 0x4a6a4a, kind: "hatch" }); bus(k, [-45.4, 0, 14], 0.02, { tint: own() }); bus(k, [-45.6, 0, 47], 3.13, { tint: 0xe8e4d8 }); car(k, [-34.6, 0, 9], 0.05, { tint: TAXI, kind: "saloon" }); car(k, [-34.8, 0, 17.4], -0.03, { tint: 0x3a3f46, kind: "estate" }); boxTruck(k, [-35, 0, 29], 0, { tint: 0x4a6a4a, box: 0xe8e6de, open: true });
   for (const [x, z, y] of [[-27.2, 12, F + 0.12], [-27.3, 23, F + 0.12], [-28.4, 40, 0.14], [-28.4, 14, 0.14]] as const) heap(k, x, y, z, 0.95); barriers(k, flatland, [[-42, 58], [-42, 66]]); barriers(k, flatland, [[-32, 65.6], [-24, 65.6]]); barriers(k, flatland, [[-47, 30.6], [-41, 30.6]], "striped"); for (const z of [21, 52]) { k.box("panel", -28.2, 0.14, z, 1.6, 2.3, 0.2, { tint: 0xd8e0e0 }); k.box("zinc", -28.8, 2.44, z + 1.6, 3.2, 0.12, 4, { tint: own() }); for (const u of [0.2, 3]) k.box("enamel", -30, 0.14, z + u, 0.1, 2.3, 0.1, { tint: STEEL }); }
-  for (const z of [4, 14, 24, 34]) for (const x of [-30, -37]) { k.lamp([x, F - 1.5, z], 0xffd8a0, 40, 12); k.box("lampWarm", x, F - T - 0.06, z, 0.3, 0.06, 1.6, { solid: false, bevel: 0 }); } for (const z of [6, 27]) lampPost(k, [-39.2, F, z], Math.PI / 2, { h: 6 }); lampPost(k, [-47.6, 0, 62], Math.PI / 2, { h: 8, on: true });
+  for (const z of [4, 14, 24, 34]) for (const x of [-30, -37]) { k.lamp([x, F - 1.5, z], 0xffd8a0, 40, 12); tubes(k, x, F - T - 0.06, z, 0.3, 0.06, 1.6); } for (const z of [6, 27]) lampPost(k, [-39.2, F, z], Math.PI / 2, { h: 6 }); lampPost(k, [-47.6, 0, 62], Math.PI / 2, { h: 8, on: true });
   sign({ k, side: "z+", at: z1 + 0.2 }, "SET DOWN ONLY", -34, F + 2.6, 0.7, { board: paint("wood", BLUE) }); for (const x of [-39.6, -30.4]) k.box("enamel", x, F - 0.4, z1 + 0.1, 0.2, 4.4, 0.2, { tint: STEEL });
   // the car park across the road
   for (const y of [0, 3, 6, 9]) { k.slab("concrete", -66, -50.4, y - 0.3, y, 0, 72, { bevel: 0, tint: 0xd0ccc4 }); k.slab("concrete", -50.6, -50.3, y, y + 1, 0, 72, { bevel: 0, tint: [0xe0dcd4, ORANGE, 0xe0dcd4, BLUE][y / 3]! }); if (y < 9) for (let z = 3; z < 72; z += 7) { k.box("concrete", -51, y, z, 0.5, 2.7, 0.5, { tint: 0xc8c4bc, bevel: 0 }); if (k.rand() < 0.7) k.box("shutter", -52.8, y, z + 3.4, 3.8, 1.35, 1.7, { tint: k.pick([0xb43a32, 0x2f5f8f, 0xe8e4da, 0x3a3f46, 0x8a9aa4]), bevel: 0.35 }); } }

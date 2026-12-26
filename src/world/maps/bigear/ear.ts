@@ -7,6 +7,7 @@ import { trussTower } from "../../parts/steel";
 import { landing, rail, ramp, stairs } from "../../parts/ways";
 import { flat } from "../../shapes";
 import { DISH, EDGE, TOWERS, WALK, dishY, land } from "./land";
+import { tubes } from "../../parts/lamps";
 
 const TAU = Math.PI * 2, SPOKES = 60, HUB = 6, STEP = 4, RINGS = (DISH - HUB) / STEP, STEEL = 0xb8beb8, WHITE = paint("shipPaint", 0xe8e8e0), GREY = paint("shipPaint", 0x8a9296);
 /** Heights: the platform's deck, the arm slung under it, and where the catwalks leave the towers. */
@@ -70,7 +71,7 @@ export function platform(k: Kit, plan: Plan) {
   });
   // the hub, with the cabin the receivers are worked from
   k.cyl("tread", 0, DECK - 0.12, 0, 6.4, 6.4, 0.12, 24, { tint: 0xf0ece4 }); k.cyl("shipPaint", 0, DECK - 1, 0, 6.5, 6.5, 0.8, 24, { solid: false, caps: false, tint: 0xd8d8cc }); const W = 2.9; for (const e of [-1, 1]) { k.wall("siding", "x", e * W, -W, W, DECK, DECK + 2.7, 0.16, [{ at: 0, w: 1.7, h: 2.3 }], { tint: 0xe8e4d8 }); k.wall("siding", "z", e * W, -W, W, DECK, DECK + 2.7, 0.16, [{ at: 0, w: e > 0 ? 2.6 : 1.7, h: e > 0 ? 1.2 : 2.3, sill: e > 0 ? 0.95 : 0 }], { tint: 0xe8e4d8 }); }
-  k.slab("zinc", -W - 0.4, W + 0.4, DECK + 2.7, DECK + 2.86, -W - 0.4, W + 0.4, { tint: 0xe4e8e4, bevel: 0.02 }); k.box("lampCool", 0, DECK + 2.6, 0, 1.4, 0.06, 0.16, { solid: false, bevel: 0 }); k.lamp([0, DECK + 1.4, 0], 0xffe8c8, 18, 7); k.box("shipPaint", 1.6, DECK + 2.86, 0, 1.4, 1, 1.8, { tint: 0x8fa8b0, bevel: 0.05 }); pole(k, WHITE, [-2, DECK + 2.8, 0], [-2, DECK + 8, 0], 0.05); k.box("lampAmber", -2, DECK + 8, 0, 0.2, 0.25, 0.2, { solid: false });
+  k.slab("zinc", -W - 0.4, W + 0.4, DECK + 2.7, DECK + 2.86, -W - 0.4, W + 0.4, { tint: 0xe4e8e4, bevel: 0.02 }); tubes(k, 0, DECK + 2.6, 0, 1.4, 0.06, 0.16, "cool"); k.lamp([0, DECK + 1.4, 0], 0xffe8c8, 18, 7); k.box("shipPaint", 1.6, DECK + 2.86, 0, 1.4, 1, 1.8, { tint: 0x8fa8b0, bevel: 0.05 }); pole(k, WHITE, [-2, DECK + 2.8, 0], [-2, DECK + 8, 0], 0.05); k.box("lampAmber", -2, DECK + 8, 0, 0.2, 0.25, 0.2, { solid: false });
   // down to the arm: a bow of steel that swings under the lot
   k.cyl("shipPaint", 0, ARM + 0.4, 0, 1.4, 1.4, DECK - ARM - 0.6, 18, { tint: 0xd8d8cc }); k.box("tread", 0, ARM - 0.1, 0, 44, 0.1, 3, { bevel: 0, tint: 0xf0ece4 }); girder(k, [-22, ARM - 0.1, 0], [5.6, ARM - 0.1, 0], 2.8, 0.9, WHITE, 3.2, 3.6); girder(k, [5.6, ARM - 0.1, 0], [22, ARM - 0.1, 0], 2.8, 0.9, WHITE, 3.2); for (const e of [-1, 1]) for (const [a, b] of [[-21.9, -19.3], [-17, -3], [3, 6.5], [17.5, 21.9]] as const) rail(k, [a, ARM, e * 1.45], [b, ARM, e * 1.45], "iron", 0xc8ccc4); for (const e of [-1, 1]) rail(k, [e * 21.95, ARM, -1.4], [e * 21.95, ARM, 1.4], "iron", 0xc8ccc4);
   for (const s of [1, -1] as const) { stairs(k, -17.2, ARM, s * 3, "x+", 2.1, DECK - ARM, { kind: "iron", rails: [1, -1] }); landing(k, -19.3, -17.2, ARM, s > 0 ? 1.3 : -4.1, s > 0 ? 4.1 : -1.3, { rails: ["x0", s > 0 ? "z1" : "z0"] }); }

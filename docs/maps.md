@@ -107,6 +107,8 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 
 **round.ts.** The same dirt for round things: `roundMark` puts one flake or streak on a drum, and `roundStrip` runs grime or rust all the way round. A round wall made of flat solid panels looks like a fifty pence piece, so draw a smooth `skin` a centimetre outside it with `solid: false, soup: false`, as Lamp Room's lighthouse does (`coat()` in `lamproom/tower.ts`).
 
+**lamps.ts.** What a lamp looks like up close: `tubes` is a lit cover over tubes, `jar` a glass one with a bulb in it, `dish` a round one overhead. `lampPost`, `wallLamp` and `tubeLight` use them already, so reach for these when you'd put a bare `lampWarm` box where a lamp hangs. They need a `k.lamp` beside them to give light, and one in seven buzzes without the light changing.
+
 **wear.ts.** What people and weather do to a wall. Call it straight after you draw the house, inside the same `plan.at`:
 
 ```ts

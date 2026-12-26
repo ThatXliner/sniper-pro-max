@@ -5,7 +5,9 @@ import { leftOn, notice } from "./street";
 import { nest, railMarks, tunnelMarks, weeds } from "./used";
 import { shade } from "../steelwork";
 import { GLOW, IRON, STONE, barrier, beam, mix, unseen, paint, pole, prism, spot, on, step, type Dir, type Face, type Paint, type V2, type V3 } from "./forms";
+import { jar } from "./lamps";
 import { place } from "./plan";
+import { mark } from "./wear";
 
 const PLANK = paint("woodLight", 0xd8c4a8), TREAD = paint("tread"), TIMBER = 0x9a7a5c;
 
@@ -135,7 +137,7 @@ export function bridge(k: Kit, a: V3, b: V3, o: BridgeOpts) {
       for (const z of [-0.36, L + 0.32]) beam(k, paint("wood", shade(T, 1.3)), [0, slope(0) + (z > 0 ? rise : 0) + 0.12, z], [e * (h + over + 0.05), slope(h + over + 0.05) + (z > 0 ? rise : 0) + 0.12, z], 0.06, 0.24);
     }
     beam(k, paint(R.surf, shade(R.tint, 0.85)), [0, eave + 0.16 + up + 0.2, -0.35], [0, rise + eave + 0.16 + up + 0.2, L + 0.35], 0.3, 0.12);
-    for (const z of spread(L * 0.22, L * 0.78, 6)) { k.cyl("enamel", 0, y(z) + eave - 0.22, z, 0.17, 0.05, 0.14, 10, { solid: false, tint: IRON }); k.cyl("lampWarm", 0, y(z) + eave - 0.27, z, 0.05, 0.07, 0.08, 8, { solid: false }); k.lamp([0, y(z) + eave - 0.6, z], 0xffb86a, 9, 7); }
+    for (const z of spread(L * 0.22, L * 0.78, 6)) { k.cyl("enamel", 0, y(z) + eave - 0.22, z, 0.17, 0.05, 0.14, 10, { solid: false, tint: IRON }); unseen(k, () => k.cyl("lampWarm", 0, y(z) + eave - 0.27, z, 0.05, 0.07, 0.08, 8, { solid: false })); jar(k, [0, y(z) + eave - 0.18, z], 0.07, 0.13); k.lamp([0, y(z) + eave - 0.6, z], 0xffb86a, 9, 7); }
   });
 }
 export interface TunnelOpts { kind?: "brick" | "concrete" | "timber"; /** water or mud down the middle */ stream?: boolean; lamps?: boolean; /** gaps in the walls: which side, how far along, how wide */ doors?: { side: 1 | -1; at: number; w: number }[]; /** gaps in the roof: from, to along the way */ shafts?: V2[]; /** cap an end with a wall */ shut?: ("a" | "b")[] }
@@ -179,5 +181,5 @@ export function takeoff(k: Kit, a: V2, b: V2, y: number) {
 /** Lamp on a bracket. Its light is baked far enough out that the wall stays bright. */
 export function wallLamp(f: Face, u: number, y: number, power = 24, tint = 0xffb060) {
   const l = luck(spot(f, u, y, 0), 51); if (l.one(6)) seen(f.k, (g) => (l.one(3) ? nest(g, l, spot(f, u, y + 0.34, 0.12), 0.8) : bird(g, spot(f, u, y + 0.34, 0.35), l(0, 6), 1.1, 0x4a4038, 0xa89880)));
-  on(f, "enamel", u, y, 0.02, 0.14, 0.34, 0.05, { tint: IRON }); on(f, "enamel", u, y + 0.3, 0.3, 0.045, 0.045, 0.6, { tint: IRON }); const p = spot(f, u, y + 0.1, 0.58); f.k.cyl("enamel", p[0], p[1] + 0.06, p[2], 0.22, 0.05, 0.15, 12, { solid: false, tint: IRON }); f.k.cyl("lampWarm", p[0], p[1] - 0.04, p[2], 0.06, 0.08, 0.1, 8, { solid: false }); f.k.lamp(spot(f, u, y - 0.3, GLOW), tint, power * 1.3, 11);
+  on(f, "enamel", u, y, 0.02, 0.14, 0.34, 0.05, { tint: IRON }); on(f, "enamel", u, y + 0.3, 0.3, 0.045, 0.045, 0.6, { tint: IRON }); const p = spot(f, u, y + 0.1, 0.58); f.k.cyl("enamel", p[0], p[1] + 0.06, p[2], 0.22, 0.05, 0.15, 12, { solid: false, tint: IRON }); unseen(f.k, () => f.k.cyl("lampWarm", p[0], p[1] - 0.04, p[2], 0.06, 0.08, 0.1, 8, { solid: false })); jar(f.k, [p[0], p[1] + 0.075, p[2]]); mark(f, "streakA", u, y - 0.42, { wide: 0.2, tint: 0x5a3622, strength: 0.6 }); f.k.lamp(spot(f, u, y - 0.3, GLOW), tint, power * 1.3, 11);
 }
