@@ -286,30 +286,36 @@ const RETOOLED: Record<string, Tool> = { shift: "wall" };
 export const toolOf = (name: unknown): Tool | null => { const t = RETOOLED[name as string] ?? name; return TOOLS.includes(t as Tool) ? (t as Tool) : null; };
 export type Legs = "classic" | "flow";
 export type Difficulty = "ducks" | "braindead" | "chill" | "normal" | "sharp" | "sweaty" | "promax";
+/** Something a bot does with its legs on purpose. */
+export type Trick = "link" | "chain" | "slide" | "hard" | "hop" | "pop" | "across" | "dive" | "wall";
+/** What anybody picks up in their first few matches: climb and drop, slide, jump. */
+const BASICS: readonly Trick[] = ["link", "slide", "hop"], HANDY: readonly Trick[] = [...BASICS, "across", "chain"], EVERYTHING: readonly Trick[] = [...HANDY, "hard", "pop", "dive", "wall"];
 /** What good players do besides shooting straight. A level without it does none of this. */
 export interface Craft {
   /** the soonest one ever fires after it sees you, in seconds, however ready it was */ quickest: number;
   /** least seconds between two grenades from one side, and the longest one holds a frag with the pin out */ gap: number; cook: number;
   /** 0 to 1, how often one shows a shoulder to draw your shot, then swings out while you work the bolt */ bait: number; /** comes at you when it hears you reload, or steps out when it hears you fire something with a bolt to work */ punish: number; /** goes straight for whoever dropped the one beside it */ trade: number; /** leaves cover in a slide or a jump */ leap: number;
   /** one keeps you pinned while another goes round */ pairs: boolean;
-  /** gets about on legs like yours, with everything they can do: footwork.ts */ legs?: boolean;
+  /** 0 to 1, how often it notices somebody sprinting close by. Walking gets past it */ listen: number; /** goes to where you were headed when it lost you, not where you were */ read: number;
+  /** how far its aim has settled already when you step out where it was watching */ hold: number; /** how little running throws its aim off. At 0 it never settles on somebody flat out */ track: number;
 }
 export interface BotSkill {
   react: number; aim: number; settle: number; /** false and they never fire: sitting ducks */ shoots: boolean; assist: number; peek: number;
   /** kills from one spot before they come for you there */ camp: number; /** most that come at once, and the seconds between one setting off and the next */ push: number; rally: number;
   /** false and they only throw smoke */ frags: boolean; /** 0 to 1, how often they do the clever thing: duck, move on, look where a shot came from */ wits: number;
   /** 0 to 1, how often one caught out dodges, takes cover or comes after you. At 0 it walks its route whatever happens */ fight: number;
+  /** what it does on legs like yours: footwork.ts. With none it only walks and runs */ moves: readonly Trick[];
   craft?: Craft;
 }
 /** Easiest first, the way the menu shows them. */
 export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: string }> = {
-  ducks: { name: "Sitting ducks", react: 9, aim: 8, settle: 9, shoots: false, assist: 0.075, peek: 20, camp: 999, push: 0, rally: 99, frags: false, wits: 0, fight: 0, blurb: "They stand there. Nobody shoots back." },
-  braindead: { name: "Braindead", react: 1.8, aim: 14, settle: 2.8, shoots: true, assist: 0.075, peek: 1.5, camp: 6, push: 1, rally: 9, frags: false, wits: 0.3, fight: 0, blurb: "They stroll about and mostly miss." },
-  chill: { name: "Chill", react: 1.2, aim: 9, settle: 3.2, shoots: true, assist: 0.04, peek: 1.15, camp: 4, push: 2, rally: 6, frags: true, wits: 0.6, fight: 0, blurb: "They shoot back, but they won't dodge." },
-  normal: { name: "Normal", react: 1, aim: 7.5, settle: 2.6, shoots: true, assist: 0, peek: 1.15, camp: 4, push: 2, rally: 6, frags: true, wits: 0.8, fight: 0.8, blurb: "They dodge, hide and come looking." },
-  sharp: { name: "Sharp", react: 0.6, aim: 5, settle: 1.6, shoots: true, assist: 0, peek: 0.85, camp: 3, push: 3, rally: 3.5, frags: true, wits: 0.97, fight: 0.97, blurb: "Stand still and you're done." },
-  sweaty: { name: "Sweaty", react: 0.18, aim: 5.5, settle: 1.5, shoots: true, assist: 0, peek: 0.65, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, craft: { quickest: 0.18, gap: 11, cook: 0, bait: 0.5, punish: 0.8, trade: 0.9, leap: 0.3, pairs: false }, blurb: "They bait your shot and trade every kill." },
-  promax: { name: "Sweaty Pro Max", react: 0.18, aim: 5.5, settle: 1.5, shoots: true, assist: 0, peek: 0.65, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, craft: { quickest: 0.18, gap: 6, cook: 1.3, bait: 0.6, punish: 0.95, trade: 1, leap: 0.4, pairs: true, legs: true }, blurb: "No showers. One group chat. It's about you." },
+  ducks: { name: "Sitting ducks", react: 9, aim: 8, settle: 9, shoots: false, assist: 0.075, peek: 20, camp: 999, push: 0, rally: 99, frags: false, wits: 0, fight: 0, moves: [], blurb: "They stand there. Nobody shoots back." },
+  braindead: { name: "Braindead", react: 1.8, aim: 14, settle: 2.8, shoots: true, assist: 0.075, peek: 1.5, camp: 6, push: 1, rally: 9, frags: false, wits: 0.3, fight: 0, moves: [], blurb: "They stroll about and mostly miss." },
+  chill: { name: "Chill", react: 1.2, aim: 9, settle: 3.2, shoots: true, assist: 0.04, peek: 1.15, camp: 4, push: 2, rally: 6, frags: true, wits: 0.6, fight: 0, moves: [], blurb: "They shoot back, but they won't dodge." },
+  normal: { name: "Normal", react: 1, aim: 7.5, settle: 2.6, shoots: true, assist: 0, peek: 1.15, camp: 4, push: 2, rally: 6, frags: true, wits: 0.8, fight: 0.8, moves: BASICS, blurb: "They run, climb and slide like you do." },
+  sharp: { name: "Sharp", react: 0.6, aim: 5, settle: 1.6, shoots: true, assist: 0, peek: 0.85, camp: 3, push: 3, rally: 3.5, frags: true, wits: 0.97, fight: 0.97, moves: HANDY, craft: { quickest: 0.4, gap: 13, cook: 0, bait: 0.25, punish: 0.5, trade: 0.5, leap: 0.15, pairs: false, listen: 0, read: 0, hold: 0.2, track: 0 }, blurb: "Stand still or reload loudly and you're done." },
+  sweaty: { name: "Sweaty", react: 0.18, aim: 5.5, settle: 1.5, shoots: true, assist: 0, peek: 0.65, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, moves: EVERYTHING, craft: { quickest: 0.18, gap: 9, cook: 0, bait: 0.5, punish: 0.85, trade: 0.95, leap: 0.3, pairs: true, listen: 0.5, read: 0.5, hold: 0.4, track: 0.25 }, blurb: "They bait your shot, then come at you in pairs." },
+  promax: { name: "Sweaty Pro Max", react: 0.18, aim: 5.5, settle: 1.5, shoots: true, assist: 0, peek: 0.65, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, moves: EVERYTHING, craft: { quickest: 0.18, gap: 6, cook: 1.3, bait: 0.6, punish: 0.95, trade: 1, leap: 0.4, pairs: true, listen: 1, read: 0.9, hold: 0.75, track: 0.6 }, blurb: "No showers. One group chat. They can hear you sprint." },
 };
 export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
 /** How many times its points a kill on bots this good adds to your level. Easier ones are for warming up and add nothing. */

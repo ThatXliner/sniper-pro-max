@@ -1,7 +1,7 @@
-/** What the bots at the top level do with their legs: `bun tools/legs.ts [minutes, 4] [map,map]`. Plays the matches `tools/bots.ts` plays, once with their own legs and once without, and prints how they got about, which ways they went that can't be walked, whether anyone got stuck or fell, and what a frame of thinking costs. SEED=1 plays the same matches again. */
+/** What the bots do with their legs: `bun tools/legs.ts [minutes, 4] [map,map]`. Plays the matches `tools/bots.ts` plays, once with their own legs and once without, and prints how they got about, which ways they went that can't be walked, whether anyone got stuck or fell, and what a frame of thinking costs. LEVEL=normal picks the level, which is the top one otherwise. SEED=1 plays the same matches again. */
 import { Collision } from "../src/engine/world";
 import type { Bot, Squad } from "../src/game/bots";
-import { DIFFICULTY } from "../src/game/config";
+import { DIFFICULTY, type Difficulty } from "../src/game/config";
 import { KINDS } from "../src/game/links";
 import { Nav } from "../src/game/nav";
 import { buildKit } from "../src/world/build";
@@ -11,9 +11,9 @@ import { pick } from "./pick";
 
 const [minutes = "4", only] = process.argv.slice(2), pc = (n: number, of: number) => `${((100 * n) / (of || 1)).toFixed(1)}%`;
 export function moves(map: MapDef, world: Collision, nav: Nav, legs: boolean, secs: number) {
-  const was = DIFFICULTY.promax, skill = { ...was, craft: { ...was.craft!, legs } }, time: Record<string, number> = {}, last = new Map<Bot, { x: number; y: number; z: number; life: number; still: number }>(); let all = 0, far = 0, busy = 0, top = 0, stuck = 0, worst = 0, out = 0, high = 0, cost = 0, frames = 0, squad!: Squad; const costs: number[] = [];
+  const level = (process.env.LEVEL ?? "promax") as Difficulty, skill = legs ? DIFFICULTY[level] : { ...DIFFICULTY[level], moves: [] }, time: Record<string, number> = {}, last = new Map<Bot, { x: number; y: number; z: number; life: number; still: number }>(); let all = 0, far = 0, busy = 0, top = 0, stuck = 0, worst = 0, out = 0, high = 0, cost = 0, frames = 0, squad!: Squad; const costs: number[] = [];
   const add = (k: string, dt: number) => (time[k] = (time[k] ?? 0) + dt);
-  const result = play(map, world, nav, "promax", secs, (s, dt) => {
+  const result = play(map, world, nav, level, secs, (s, dt) => {
     if (!squad) { squad = s; const update = s.update.bind(s); s.update = (d: number) => { const t = performance.now(); update(d); const ms = performance.now() - t; cost += ms; frames++; costs.push(ms); }; }
     for (const b of s.bots) {
       if (!b.alive) { last.delete(b); continue; } const sp = Math.hypot(b.vel.x, b.vel.z), at = b.move, l = last.get(b); all += dt; top = Math.max(top, sp);

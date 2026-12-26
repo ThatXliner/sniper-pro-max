@@ -16,7 +16,7 @@ import { buildKit } from "../src/world/build";
 import { MAPS } from "./originals";
 
 // whole matches are played out in here, which takes a while on a busy machine
-setDefaultTimeout(60_000);
+setDefaultTimeout(180_000);
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), ME = 1;
 describe("what they remember of your spot", () => {
@@ -98,13 +98,13 @@ for (const def of MAPS) test(`${def.id}: no bot freezes on an edge`, () => {
 });
 test("one sent along the side of the crashed plane on Dunes doesn't stand leaning on its curve", () => {
   // the hull bulges out over the sand, so what the body meets there faces down and counts as a ceiling
-  const def = MAPS.find((d) => d.id === "dunes")!, m = match("normal", v(0, -60, 0), def); m.run(3); const b = m.squad.bots.find((x) => x.alive)!, from = v(-33.63, 0.38, 3.99); let left = false;
+  const def = MAPS.find((d) => d.id === "dunes")!, m = match("chill", v(0, -60, 0), def); m.run(3); const b = m.squad.bots.find((x) => x.alive)!, from = v(-33.63, 0.38, 3.99); let left = false;
   b.pos.copy(from); b.vel.set(0, 0, 0); b.brain = { do: "travel", path: [v(-39.5, 0.23, -5.5), v(-41.5, 0.25, -4.5)], i: 0, post: null, stuck: 0 };
   m.run(5, () => { if (!b.alive || b.pos.distanceTo(from) > 0.4) left = true; }); expect(left).toBe(true);
 });
 
 /** Levels that play with their heads, and the ones that don't. */
-const CLEVER = ["sweaty", "promax"] as const, PLAIN = LEVELS.filter((d) => !DIFFICULTY[d].craft), away = v(0, -60, 0);
+const CLEVER = ["sharp", "sweaty", "promax"] as const, PLAIN = LEVELS.filter((d) => !DIFFICULTY[d].craft), away = v(0, -60, 0);
 const flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Plays until something happens, or gives up. */
 const until = (m: ReturnType<typeof match>, seconds: number, happens: () => boolean) => { for (let i = 0; i < seconds * 40; i++) { m.run(1 / 40); if (happens()) return true; } return false; };
@@ -125,16 +125,16 @@ test("the .50s are heard from farther off than other guns, and nothing is heard 
   expect(turned).toBeGreaterThan(0);
 });
 describe("playing clever", () => {
-  test("only the top two levels do any of it", () => {
-    expect(PLAIN).toEqual(["ducks", "braindead", "chill", "normal", "sharp"]);
-    for (const d of PLAIN) { const m = match(d, nest, MAPS[0], [6, 8]); m.run(45, () => { for (const b of m.squad.bots) if (b.alive && (b.lift || b.cook || b.brain.do === "bait" || (b.brain.do === "travel" && (b.brain.rush || b.brain.hold)))) throw new Error(`${d}: ${b.brain.do}`); if (Math.random() < 0.05) m.squad.reloading(m.me); if (Math.random() < 0.03) { const b = m.squad.enemies.find((x) => x.alive); if (b) m.kill(b); } }); expect(m.cues.length).toBe(0); expect(m.nades.filter((g) => g.b.team === 0).length).toBe(0); }
+  test("only the top three levels do any of it", () => {
+    expect(PLAIN).toEqual(["ducks", "braindead", "chill", "normal"]);
+    for (const d of PLAIN) { const m = match(d, nest, MAPS[0], [6, 8]); m.run(45, () => { for (const b of m.squad.bots) if (b.alive && (b.lift || b.cook || b.brain.do === "bait" || (b.brain.do === "travel" && (b.brain.rush || b.brain.hold)))) throw new Error(`${d}: ${b.brain.do}`); if (Math.random() < 0.05) m.squad.reloading(m.me); if (Math.random() < 0.03) { const b = m.squad.enemies.find((x) => x.alive); if (b) m.kill(b); } }); expect(m.cues.filter((c) => c.kind === "pin").length).toBe(0); expect(m.nades.filter((g) => g.b.team === 0).length).toBe(0); }
   });
   for (const d of CLEVER) test(`${d}: nobody fires sooner than ${DIFFICULTY[d].craft!.quickest} s after seeing you, however loud your gun`, () => {
     const m = match(d, nest), since = new Map<Bot, number>(), last = new Map<Bot, number>(), took: number[] = []; m.me.notice = -0.22; let counted = 0;
     for (let i = 0; i < 90; i++) { m.there.seen = i % 3 < 2; m.run(0.7, () => {
       for (; counted < m.shots.length; counted++) { const s = m.shots[counted]!; if (s.b.seen && since.has(s.b)) { took.push(s.t - since.get(s.b)!); since.delete(s.b); } }
       for (const b of m.squad.bots) { const sees = b.alive && b.seen; if (sees && !(m.clock.t - last.get(b)! < 0.3)) since.set(b, m.clock.t); if (sees) last.set(b, m.clock.t); else if (!b.alive) { since.delete(b); last.delete(b); } }
-    }); } expect(took.length).toBeGreaterThan(20); expect(Math.min(...took)).toBeGreaterThanOrEqual(DIFFICULTY[d].craft!.quickest - 1e-6); expect(Math.min(...took)).toBeLessThan(0.35);
+    }); } expect(took.length).toBeGreaterThan(20); expect(Math.min(...took)).toBeGreaterThanOrEqual(DIFFICULTY[d].craft!.quickest - 1e-6); if (d !== "sharp") expect(Math.min(...took)).toBeLessThan(0.35);
   });
   for (const d of CLEVER) test(`${d}: never two frags at you at once, and each lies there long enough to leave`, () => {
     const { craft, ...rest } = DIFFICULTY[d], m = match(d, nest, MAPS[0], [0, 8], { ...rest, craft: { ...craft!, gap: 0 } }), down = new Map<number, number>(); let most = 0, near = 0;
@@ -163,14 +163,21 @@ describe("playing clever", () => {
   });
   test("work a bolt in view of their cover and they step out together, but not into a gun that's still firing", () => {
     const out = (d: Difficulty, cycle: number) => { let most = 0; for (let i = 0; i < 25; i++) { const m = match(d, nest); m.there.seen = false; m.run(7); const keen = () => m.squad.bots.filter((b) => b.alive && b.brain.do === "peek" && b.brain.keen).length, was = keen(); m.squad.heard(m.me, nest.clone().setY(nest.y + 1.6), v(0, 1, 0), 40, cycle); most = Math.max(most, keen() - was); } return most; };
-    expect(out("promax", 0.95)).toBeGreaterThan(1); expect(out("sweaty", 0.95)).toBeGreaterThan(0); expect(out("promax", 0.1)).toBe(0); expect(out("sharp", 0.95)).toBe(0);
+    expect(out("promax", 0.95)).toBeGreaterThan(1); expect(out("sweaty", 0.95)).toBeGreaterThan(0); expect(out("promax", 0.1)).toBe(0); expect(out("normal", 0.95)).toBe(0);
   });
   test("reload where they can hear it and they push, and across the map they don't", () => {
     let near = 0, came = 0; for (let i = 0; i < 20; i++) { const m = match("sweaty", away); m.run(6); const b = m.squad.bots.find((x) => x.alive && x.reload <= 0)!, n = m.nav.nearest(b.pos.clone().add(v(5, 0, 5))); m.there.seen = false; m.me.pos.set(m.nav.x[n]!, m.nav.y[n]!, m.nav.z[n]!); m.squad.reloading(m.me); near++; if (m.squad.bots.some((o) => o.brain.do === "travel" && o.brain.rush && o.brain.hunt!.distanceTo(m.me.pos) < 1)) came++; }
     expect(came / near).toBeGreaterThan(0.6); const m = match("sweaty", away); m.run(6); m.squad.reloading(m.me); expect(m.squad.bots.some((o) => o.brain.do === "travel" && o.brain.rush)).toBe(false);
   });
   for (const d of CLEVER) test(`${d}: some come out sliding and some jumping, and they land where they can stand`, () => { const m = match(d, nest); let low = 9, high = 0; m.run(60, () => { for (const b of m.squad.bots) if (b.alive) { const g = m.nav.floor(b.pos.clone().setY(b.pos.y - b.lift)); if (g === null) continue; const h = b.head(v(0, 0, 0)).y - g; low = Math.min(low, h); high = Math.max(high, h); if (b.lift) expect(b.lift).toBeLessThan(0.9); } }); expect(m.cues.some((c) => c.kind === "slide")).toBe(true); expect(m.cues.some((c) => c.kind === "jump")).toBe(true); expect(high - low).toBeGreaterThan(0.8); });
-  test("while one has you in its sights another comes round", () => { const pairs = (d: Difficulty) => { let n = 0; for (let i = 0; i < 8; i++) { const m = match(d, nest); m.run(12, () => { if (m.squad.bots.some((b) => b.alive && b.seen && b.target === m.me) && m.squad.bots.some((o) => o.alive && !o.seen && o.brain.do === "travel" && o.brain.rush)) n++; }); } return n; }; expect(pairs("promax")).toBeGreaterThan(20); expect(pairs("sweaty")).toBe(0); });
+  test("while one has you in its sights another comes round", () => { const pairs = (d: Difficulty) => { let n = 0; for (let i = 0; i < 8; i++) { const m = match(d, nest); m.run(12, () => { if (m.squad.bots.some((b) => b.alive && b.seen && b.target === m.me) && m.squad.bots.some((o) => o.alive && !o.seen && o.brain.do === "travel" && o.brain.rush)) n++; }); } return n; }; expect(pairs("promax")).toBeGreaterThan(20); expect(pairs("sweaty")).toBeGreaterThan(20); expect(pairs("normal")).toBe(0); });
+  test("step out where Pro Max was watching and it's half way to a good shot already, and Normal starts from nothing", () => {
+    const best = (d: Difficulty) => { const m = match(d, nest), had = new Map<Bot, boolean>(); let heat = 0; for (let i = 0; i < 40; i++) { m.there.seen = i % 2 === 0; m.run(i % 2 ? 1.6 : 0.6, () => { for (const b of m.squad.enemies) { const has = b.alive && !!b.target; if (has && !had.get(b)) heat = Math.max(heat, b.heat); had.set(b, has); } }); } return heat; };
+    expect(best("promax")).toBeGreaterThan(0.7); expect(best("normal")).toBeLessThan(0.1);
+  });
+  /** Somebody close by behind a wall, going this fast. How many of those near enough turned to look. */
+  const noticed = (d: Difficulty, speed: number) => { let near = 0, turned = 0; for (let i = 0; i < 30; i++) { const m = match(d, away); m.run(5); m.there.seen = false; const b = m.squad.enemies.find((x) => x.alive && !x.target && !x.mind); if (!b) continue; m.me.pos.copy(b.pos).add(v(6, 0, 6)); m.me.vel.set(speed, 0, 0); near++; m.run(0.5); if (b.mind && b.mind.at.distanceTo(m.me.pos) < 6) turned++; } expect(near).toBeGreaterThan(15); return turned / near; };
+  test("Pro Max hears a sprint close by, nobody hears a walk, and Sharp hears neither", () => { expect(noticed("promax", 7.2)).toBeGreaterThan(0.8); expect(noticed("promax", 5.2)).toBe(0); expect(noticed("sharp", 7.2)).toBe(0); });
 });
 
 // a wall stands from the waist to over the head. Railings are thin enough for the grid to miss, so now and then a way runs along one and the bot has to be let through

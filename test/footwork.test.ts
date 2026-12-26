@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import type { Bot, Squad } from "../src/game/bots";
-import { DIFFICULTY, LEVELS, type Legs } from "../src/game/config";
+import { DIFFICULTY, LEVELS, type Difficulty, type Legs } from "../src/game/config";
 import { KINDS } from "../src/game/links";
 import { Nav } from "../src/game/nav";
 import { Pad, facing } from "../src/game/pad";
@@ -10,14 +10,15 @@ import { buildKit } from "../src/world/build";
 import type { MapDef } from "../src/world/kit";
 import { MAPS } from "./originals";
 import { play } from "../tools/bots";
+import { pick } from "../tools/pick";
 
 // whole matches are played out in here, which takes a while on a busy machine
 setDefaultTimeout(180_000);
 const worlds = new Map<string, { world: Collision; nav: Nav }>(), STUD = 1.78 / 5, TOP = 44 * STUD, SOUK = MAPS.find((m) => m.id === "souk")!;
 beforeAll(() => { for (const def of MAPS) { const world = new Collision(buildKit(def).soup); worlds.set(def.id, { world, nav: new Nav(world, def) }); } });
 /** A match at the top level, with `each` called for everyone alive after every tick. */
-function watch(map: MapDef, secs: number, each: (b: Bot, dt: number, s: Squad) => void, legs: Legs = "classic") {
-  const { world, nav } = worlds.get(map.id)!; let squad!: Squad; play(map, world, nav, "promax", secs, (s, dt) => { squad = s; s.legs = legs; for (const b of s.bots) if (b.alive) each(b, dt, s); }); return squad;
+function watch(map: MapDef, secs: number, each: (b: Bot, dt: number, s: Squad) => void, legs: Legs = "classic", level: Difficulty = "promax") {
+  const { world, nav } = worlds.get(map.id)!; let squad!: Squad; play(map, world, nav, level, secs, (s, dt) => { squad = s; s.legs = legs; for (const b of s.bots) if (b.alive) each(b, dt, s); }); return squad;
 }
 
 describe("the keyboard they press", () => {
@@ -49,10 +50,17 @@ describe("what they do with them", () => {
     watch(SOUK, 60, (b) => { const f = b.feet!, was = mag.get(b); if (f.heading !== null) { ran++; if (was !== undefined && b.mag < was) fired++; expect(b.aim).toBeLessThan(1); } mag.set(b, b.mag); (b.aloft ? wobble.up : b.move === "slide" ? wobble.slid : f.body.speed < 0.5 ? wobble.still : []).push(f.wobble); });
     const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length; expect(ran).toBeGreaterThan(1000); expect(fired).toBe(0); expect(mean(wobble.still)).toBeCloseTo(1, 1); expect(mean(wobble.slid)).toBeGreaterThan(1.2); expect(mean(wobble.up)).toBeGreaterThan(1.5);
   });
-  test("no other level has any of it", () => {
-    const { world, nav } = worlds.get("souk")!; for (const d of LEVELS) { expect(!!DIFFICULTY[d].craft?.legs).toBe(d === "promax"); if (d === "promax") continue; let moved = 0; play(SOUK, world, nav, d, 15, (s) => { s.legs = "flow"; expect(Object.keys(s.tally).length).toBe(0); for (const b of s.bots) { expect(b.feet).toBe(null); expect(["mantle", "wall"]).not.toContain(b.move); moved = Math.max(moved, Math.hypot(b.vel.x, b.vel.z)); } }); expect(moved).toBeLessThan(10); }
+  test("below Normal nobody has any of it", () => {
+    const { world, nav } = worlds.get("souk")!; for (const d of LEVELS) { expect(DIFFICULTY[d].moves.length > 0).toBe(!["ducks", "braindead", "chill"].includes(d)); if (DIFFICULTY[d].moves.length) continue; let moved = 0; play(SOUK, world, nav, d, 15, (s) => { s.legs = "flow"; expect(Object.keys(s.tally).length).toBe(0); for (const b of s.bots) { expect(b.feet).toBe(null); expect(["mantle", "wall"]).not.toContain(b.move); moved = Math.max(moved, Math.hypot(b.vel.x, b.vel.z)); } }); expect(moved).toBeLessThan(10); }
   });
-  test("changing the level in the middle gives them legs or takes them away", () => { const { world, nav } = worlds.get("souk")!; let t = 0; play(SOUK, world, nav, "sweaty", 12, (s, dt) => { const was = t; t += dt; if (was < 4 && t >= 4) s.train(DIFFICULTY.promax); if (was < 8 && t >= 8) s.train(DIFFICULTY.sweaty); if (t > 4.1 && t < 7.9) for (const b of s.bots) if (b.alive) expect(b.feet).not.toBe(null); if (t > 8.1) for (const b of s.bots) if (b.alive) { expect(b.feet).toBe(null); } }); expect(t).toBeGreaterThan(11); });
+  for (const d of ["normal", "sharp"] as const) test(`${d}: they sprint, climb, slide and jump, and do nothing they haven't learnt`, () => {
+    let fast = 0; const s = watch(SOUK, 90, (b) => { if (b.feet?.heading != null) fast = Math.max(fast, Math.hypot(b.vel.x, b.vel.z)); }, "flow", d), t = s.tally, knows = DIFFICULTY[d].moves; expect(fast).toBeGreaterThan(6);
+    for (const trick of ["link", "slide", "hop"]) expect([trick, (t[trick] ?? 0) > 0]).toEqual([trick, true]); for (const trick of DIFFICULTY.promax.moves) if (!knows.includes(trick)) expect([trick, t[trick] ?? 0]).toEqual([trick, 0]);
+  });
+  test("over a canyon, one that falls doesn't get put back only to walk off again", async () => {
+    const [map] = await pick("staredown"), world = new Collision(buildKit(map!).soup), nav = new Nav(world, map!); let squad!: Squad; play(map!, world, nav, "normal", 90, (s) => { squad = s; }); expect(squad.tally.fell ?? 0).toBeLessThan(25);
+  });
+  test("changing the level in the middle gives them legs or takes them away", () => { const { world, nav } = worlds.get("souk")!; let t = 0; play(SOUK, world, nav, "chill", 12, (s, dt) => { const was = t; t += dt; if (was < 4 && t >= 4) s.train(DIFFICULTY.promax); if (was < 8 && t >= 8) s.train(DIFFICULTY.chill); if (t > 4.1 && t < 7.9) for (const b of s.bots) if (b.alive) expect(b.feet).not.toBe(null); if (t > 8.1) for (const b of s.bots) if (b.alive) { expect(b.feet).toBe(null); } }); expect(t).toBeGreaterThan(11); });
   // rooftops is left out: a climb can carry a body up through a thin ceiling there, about one match in fifty, and nothing about it shows in play
   for (const def of MAPS.filter((m) => m.id !== "rooftops")) test(`${def.id}: nobody gets stuck, goes out of bounds or falls out of the world`, () => {
     const { min, max } = def.bounds, last = new Map<Bot, { x: number; z: number; life: number; t: number }>(); let worst = 0, out = 0;
