@@ -103,8 +103,8 @@ export const volley = (r: Rifle, n: number) => { const b = r.auto?.burst; return
 export const ttk = (r: Rifle, zone: keyof Rifle["damage"], metres: number) => { const n = toKill(r, zone, metres); return n === Infinity ? Infinity : r.ads + volley(r, n) + metres / r.velocity; };
 /** True when aiming fills the screen with a scope picture. */
 export const picture = (r: Rifle) => r.scope !== "none" && r.scope !== "dot";
-/** Whether working the bolt after a shot takes your eye off the sight. A bolt-action gun does it unless its bolt is straight-pull; every other action is worked without a break in the aim. `cycling` is the bolt being worked, or about to be. */
-export const unscopes = (r: Rifle, cycling: boolean) => cycling && r.action === "bolt" && !r.straight;
+/** Whether working the bolt after a shot takes your eye off the sight. A scoped bolt-action gun does it unless its bolt is straight-pull; on irons the cheek stays down; every other action is worked without a break in the aim. `cycling` is the bolt being worked, or about to be. */
+export const unscopes = (r: Rifle, cycling: boolean) => cycling && r.action === "bolt" && !r.straight && r.scope !== "none";
 /** Whether you can aim this far into a reload. A scoped single-shot takes your eye off the glass to load it: the BFG 50 until its bolt is shut, the Sharps until its lever is back up. */
 export const aims = (r: Rifle, t: number, warm: boolean) => (r.turnbolt ? t >= SHUT : r.action === "single" && picture(r) ? t >= LEVER_UP : warm && t >= SEAT);
 

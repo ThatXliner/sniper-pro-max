@@ -190,7 +190,7 @@ export function loadGear(kind: LitKind = "viewmodel"): Promise<Gear> {
   });
   gears.set(kind, g); return g;
 }
-/** Irons: a hooded post near the muzzle and a solid U-notch blade over the receiver, tops level with the eye, so the aim runs over the post tip, through the notch. */
+/** Irons: a thin hooded post near the muzzle and a thin-walled U-notch over the receiver, tops level with the eye, so the aim runs over the post tip, through the notch with light on both sides of it. */
 /** How far back the gun's top reaches along its middle, from `low` up: the end of the receiver nearest the eye. */
 function tail(g: GunModel, low: number, skip: THREE.Object3D[]) {
   g.root.updateMatrixWorld(true); const back = new THREE.Matrix4().copy(g.root.matrixWorld).invert(), p = new THREE.Vector3(); let z = -Infinity;
@@ -203,10 +203,11 @@ function tail(g: GunModel, low: number, skip: THREE.Object3D[]) {
 }
 function irons(g: GunModel, like: THREE.Object3D, m: { rail: [y: number, z: number] }, muzzleZ: number, on: THREE.Object3D[]) {
   let paint: THREE.Material | undefined; like.traverse((o) => { if (o instanceof THREE.Mesh) paint ??= o.material as THREE.Material; });
-  const y = m.rail[0] + 0.014, rear = tail(g, m.rail[0] - 0.012, on) - 0.006, bit = (w: number, h: number, d: number, x: number, top: number, z: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), paint); o.frustumCulled = false; o.position.set(x, top - h / 2, z); g.root.add(o); on.push(o); };
-  bit(0.006, y - 0.04, 0.006, 0, y, muzzleZ + 0.1); for (const x of [-0.0065, 0.0065]) bit(0.002, 0.012, 0.01, x, y, muzzleZ + 0.1);
-  bit(0.03, 0.02, 0.012, 0, y - 0.01, rear); for (const x of [-0.0115, 0.0115]) bit(0.007, 0.01, 0.012, x, y, rear);
-  g.at.sight.set(0, y, rear + 0.11);
+  const y = m.rail[0] + 0.02, rear = tail(g, m.rail[0] - 0.012, on) - 0.006, bit = (w: number, h: number, d: number, x: number, top: number, z: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), paint); o.frustumCulled = false; o.position.set(x, top - h / 2, z); g.root.add(o); on.push(o); };
+  bit(0.0045, y - 0.04, 0.005, 0, y, muzzleZ + 0.1); for (const x of [-0.0095, 0.0095]) bit(0.0015, 0.011, 0.008, x, y + 0.001, muzzleZ + 0.1);
+  bit(0.01, 0.002, 0.004, 0, y - 0.006, rear); for (const x of [-0.004, 0.004]) bit(0.002, 0.008, 0.004, x, y, rear);
+  // the eye sits well back from the notch, so it frames the post instead of filling the screen
+  g.at.sight.set(0, y, rear + 0.19);
 }
 /** Bolts the chosen parts onto a rifle and moves its aiming point and muzzle to match. */
 export async function fit(g: GunModel, model: string, parts: Fitted) {

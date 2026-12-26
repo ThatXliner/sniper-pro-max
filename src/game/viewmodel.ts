@@ -171,6 +171,8 @@ export class ViewModel {
     const heft = r.heft ?? 0, slack = dt / (1 + 0.45 * heft); this.carry(p, ads, pistol, target, rot, heft);
     // what the job in hand adds. Aiming, the gun hardly moves for it
     const t = "t" in act ? act.t : 0, s = this.script, calm = act.kind === "bolt" ? 1 - ads * 0.72 : 1, still = act.kind === "draw" && fresh; if (still) { this.body.reset(); this.works2.reset(); this.hand.R.reset(); this.hand.L.reset(); }
+    // on irons the cheek stays down through the bolt: the gun dips and rolls just enough for the hand to work it under the sights
+    if (act.kind === "bolt" && r.scope === "none" && r.action === "bolt" && !r.straight) { const d = ads * seg(t, 0, 0.2, IO) * (1 - seg(t, 0.72, 1, IO)); target.add(v(0.025, -0.085, 0.035).multiplyScalar(d)); rot.add(v(-0.08, 0.06, 0.4).multiplyScalar(d)); }
     const off = this.body.step(dt, s ? s.gun(t).map((n) => n * calm) : NONE, fresh && !still); target.add(v(off[0], off[1], off[2])); rot.add(v(off[3], off[4], off[5]));
     if (s) for (const [k, push, twist] of s.beats) if (from < k && t >= k && (from >= 0 || k > 0.02)) { this.nudge.push(push[0] * calm, push[1] * calm, push[2] * calm); this.tilt.push(twist[0] * calm, twist[1] * calm, twist[2] * calm); }
     if (g.flint) this.brace(dt, g, act, e, this.run.v * free, target, rot, bare);
