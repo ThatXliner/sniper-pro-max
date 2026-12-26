@@ -7,27 +7,47 @@ import { gull, write } from "./odds";
 import { leftOn } from "./street";
 import { shy, weeds } from "./used";
 import { place, type Spot } from "./plan";
+import { hash } from "./mesh";
+import { bow, coat, roundMark, roundStrip, runs, within, type Bow, type Drum } from "./round";
+import { unseen } from "../shapes";
 import { rail, runOf, spread, stairs } from "./ways";
 
+const TAU = Math.PI * 2;
 const WALL = paint("blocks", 0xe4dcd4), DRESSED = paint("limewash", STONE);
 
 /** Round tower with battlements and a stair winding up the inside to the roof. Its door faces z-. `high` is floor to roof. Returns the gaps between its merlons. */
 export function roundTower(k: Kit, x: number, y: number, z: number, r: number, high: number, o: { m?: Paint; trim?: Paint; solid?: boolean; cone?: Paint; slits?: boolean } = {}): Spot[] {
   const m = o.m ?? WALL, trim = o.trim ?? DRESSED, N = Math.min(20, Math.floor(Math.PI / Math.asin(0.72 / r))), T = 0.55, door = 2.4, out: Spot[] = [], at = (i: number, q: number, h: number): V3 => { const a = (i / N) * Math.PI * 2 - Math.PI / 2 - Math.PI / N; return [Math.cos(a) * q, h, Math.sin(a) * q]; }, winding = !o.solid && !o.cone;
+  const side = (Math.PI * 2) / N, start = -Math.PI / 2 - Math.PI / N, arc = (q0: number, q1: number, h0: number, h1: number, p: Paint, by: Bow | {} = {}, has = (_: number) => true) => { for (const a of runs(N, has, start)) bow(k, p, [0, 0, 0], [q0, q1], [h0, h1], a, { side, ...by }); }, wall = (i: number) => i > 0 || !winding;
   place(k, { x, y, z }, () => { const l = luck([0, 0, 0], 70);
     const ring = (i: number, q0: number, q1: number, h0: number, h1: number, p: Paint, hard = true) => { const a = [at(i, q0, h0), at(i + 1, q0, h0), at(i + 1, q1, h0), at(i, q1, h0)], b = a.map((v): V3 => [v[0], h1, v[2]]); wedge(k, p, a as V3[], b, hard); };
-    for (let i = 0; i < N; i++) { const way = i === 0 && winding; if (o.solid || o.cone) ring(i, 0.001, r, 0, high, m); else { stain(k, () => ring(i, r - T, r, way ? door : 0, high, m), mossy(l, 0, high, 0.6)); } ring(i, r - 0.02, r + 0.1, 0, way ? 0.001 : 0.7, paint("rubble", 0xd8d4cc), false); if (!way) ring(i, r - 0.02, r + 0.13, 0.7, 0.82, trim, false); ring(i, r - 0.02, r + 0.16, high - 0.5, high - 0.28, trim, false); }
+    unseen(k, () => { for (let i = 0; i < N; i++) { const way = i === 0 && winding; if (o.solid || o.cone) ring(i, 0.001, r, 0, high, m); else { ring(i, r - T, r, way ? door : 0, high, m); } ring(i, r - 0.02, r + 0.1, 0, way ? 0.001 : 0.7, paint("rubble", 0xd8d4cc), false); if (!way) ring(i, r - 0.02, r + 0.13, 0.7, 0.82, trim, false); ring(i, r - 0.02, r + 0.16, high - 0.5, high - 0.28, trim, false); } });
+    // what you see of it: the same wall as a true curve, with the weather down it
+    stain(k, () => drum(k, m, r, high, winding ? { a: start + side / 2, half: side / 2, high: door } : null), mossy(l, 0, high, 0.6));
+    if (winding) { arc(r - T, r, 0, door, m, { bare: ["out", "top", "under"] }, wall); arc(r - T, r, door, high, m, { bare: ["out"] }); }
+    arc(r - 0.02, r + 0.1, 0, 0.7, paint("rubble", 0xd8d4cc), { bare: ["in", "under"] }, wall); arc(r - 0.02, r + 0.13, 0.7, 0.82, trim, { bare: ["in"] }, wall); arc(r - 0.02, r + 0.16, high - 0.5, high - 0.28, trim, { bare: ["in"] });
     if (winding) for (const e of [-1, 1]) for (let i = 0; i < 6; i++) k.box(trim.surf, e * (r * Math.sin(Math.PI / N) + 0.08), i * 0.4, -r + 0.05, i % 2 ? 0.34 : 0.24, 0.39, 0.3, { solid: false, tint: trim.tint, bevel: 0.02 });
     if (o.slits !== false) for (let h = 1.6; h < high - 1.6; h += 2.8) for (const i of [0.25, 0.5, 0.75].map((q) => Math.round(q * N))) { const a = ((i + 0.5) / N) * Math.PI * 2 - Math.PI / 2 - Math.PI / N, q = r * Math.cos(Math.PI / N); for (const [w, H, d, s, t] of [[0.18, 1.2, 0.03, "pane", 0xffffff], [0.42, 1.44, 0.02, trim.surf, trim.tint]] as const) k.box(s, Math.cos(a) * (q + d - 0.01), h - (H - 1.2) / 2, Math.sin(a) * (q + d - 0.01), w, H, 0.04, { yaw: Math.PI / 2 - a, solid: false, bevel: 0, tint: t }); }
     if (o.cone) { k.cyl(o.cone.surf, 0, high, 0, r + 0.45, 0.05, r * 1.7, 24, { tint: o.cone.tint }); k.cyl("zinc", 0, high + r * 1.7 - 0.1, 0, 0.03, 0.02, 1.2, 6, { solid: false }); return; }
     if (winding) { // the stair: a slab of a step for the eye and a smooth spiral for the feet
       const R = r - T, hub = R * 0.28, turn = Math.max(0.75, high / 4.2), steps = Math.round(high / 0.2), a0 = -Math.PI / 2 + 0.5, P = (t: number, q: number, h: number): V3 => { const a = a0 + t * turn * Math.PI * 2; return [Math.cos(a) * q, h, Math.sin(a) * q]; }; k.cyl(m.surf, 0, 0, 0, hub, hub, high + 0.9, 12, { tint: shade(m.tint, 0.94) });
       for (let i = 0; i < steps; i++) { const t0 = i / steps, t1 = (i + 1.05) / steps, h = high * t1, a = [P(t0, hub, h - 0.32), P(t1, hub, h - 0.32), P(t1, R + 0.05, h - 0.32), P(t0, R + 0.05, h - 0.32)] as V3[]; wedge(k, paint("slab", 0xf0e8e0), a, a.map((v): V3 => [v[0], h, v[2]]), true); }
+      const paved = new Set<number>();
       // the roof leaves out the last half turn, where there's no room for a head
-      for (let i = 0; i < N; i++) { const a = ((i + 0.5) / N) * Math.PI * 2 - Math.PI / 2 - Math.PI / N, last = a0 + turn * Math.PI * 2, back = (((last - a) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); if (back < Math.PI * 1.15) continue; ring(i, hub, r - T, high - 0.3, high, paint("slab", 0xe8e0d8)); }
+      for (let i = 0; i < N; i++) { const a = ((i + 0.5) / N) * Math.PI * 2 - Math.PI / 2 - Math.PI / N, last = a0 + turn * Math.PI * 2, back = (((last - a) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); if (back < Math.PI * 1.15) continue; paved.add(i); ring(i, hub, r - T, high - 0.3, high, paint("slab", 0xe8e0d8)); }
+      arc(r - T - 0.09, r - T + 0.01, high - 0.3, high, paint("slab", 0xe8e0d8), { bare: ["ends"] }, (i) => paved.has(i)); // closes the sliver between its flat edge and the round wall
     } else for (let i = 0; i < N; i++) ring(i, 0.001, r - 0.3, high, high + 0.01, paint("slab", 0xe8e0d8), false);
-    for (let i = 0; i < N; i++) { ring(i, r - 0.32, r + 0.16, high - 0.28, high + 0.9, m); if (i % 2) { own(k, l, () => ring(i, r - 0.32, r + 0.16, high + 0.9, high + 1.95, m)); own(k, l, () => ring(i, r - 0.36, r + 0.22, high + 1.95, high + 2.05, trim), 0.14, 9); seen(k, (g) => { const p = at(i + 0.5, r - 0.12, high + 2.05); if (l.one(9)) gull(g, p, l(0, 6)); else if (l.one(4)) weeds(g, l, p, 3); }); } else { const a = ((i + 0.5) / N) * Math.PI * 2 - Math.PI / 2 - Math.PI / N; ring(i, r - 0.34, r + 0.18, high + 0.9, high + 0.96, trim); out.push({ at: [x + Math.cos(a) * (r - 0.32), y + high, z + Math.sin(a) * (r - 0.32)], out: [Math.cos(a), Math.sin(a)], kind: "gap" }); } }
+    unseen(k, () => { for (let i = 0; i < N; i++) { ring(i, r - 0.32, r + 0.16, high - 0.28, high + 0.9, m); if (i % 2) { ring(i, r - 0.32, r + 0.16, high + 0.9, high + 1.95, m); ring(i, r - 0.36, r + 0.22, high + 1.95, high + 2.05, trim); } else { const a = ((i + 0.5) / N) * Math.PI * 2 - Math.PI / 2 - Math.PI / N; ring(i, r - 0.34, r + 0.18, high + 0.9, high + 0.96, trim); out.push({ at: [x + Math.cos(a) * (r - 0.32), y + high, z + Math.sin(a) * (r - 0.32)], out: [Math.cos(a), Math.sin(a)], kind: "gap" }); } } });
+    arc(r - 0.32, r + 0.16, high - 0.28, high + 0.9, m); arc(r - 0.34, r + 0.18, high + 0.9, high + 0.96, trim, {}, (i) => i % 2 === 0);
+    for (let i = 1; i < N; i += 2) { const one = (j: number) => j === i; own(k, l, () => arc(r - 0.32, r + 0.16, high + 0.9, high + 1.95, m, { bare: ["under"] }, one)); own(k, l, () => arc(r - 0.36, r + 0.22, high + 1.95, high + 2.05, trim, {}, one), 0.14, 9); seen(k, (g) => { const p = at(i + 0.5, r - 0.12, high + 2.05); if (l.one(9)) gull(g, p, l(0, 6)); else if (l.one(4)) weeds(g, l, p, 3); }); }
   }); return out;
+}
+/** The outside of a round wall with rain down it: runs under the ledge, mud at the foot, and bits that have come off. `way` is a doorway: its middle, half its width and its height. */
+function drum(k: Kit, m: Paint, r: number, high: number, way: { a: number; half: number; high: number } | null) {
+  const N = Math.min(20, Math.floor(Math.PI / Math.asin(0.72 / r))), R = within(r, N), off = (a: number) => Math.abs(((((a - (way?.a ?? 0)) % TAU) + TAU * 1.5) % TAU) - Math.PI), open = (a: number, y: number) => !!way && y < way.high && off(a) < way.half, d: Drum = { k, x: 0, z: 0, r: () => R };
+  coat(k, m.surf, 0, 0, [[R, 0], [R, high]], { tint: m.tint, sides: N * 5, step: 0.4, foot: 0.7, wear: 0.8, run: [0.24, 0.17, 0.1], ledges: [[high - 0.5, 2.6, 0.8]], ...(way ? { cuts: [way.high], skip: open } : {}), seed: high });
+  roundStrip(d, "runoff", high - 1.95, 1.45, { tint: 0x4a4034, strength: 0.6 }); roundStrip(d, "grime", 0.8, 0.9, { tint: 0x4a4030, strength: 0.6, skip: (a) => open(a, 1) });
+  for (let i = 0; i < 14; i++) { const a = hash(i, 91) * TAU, y = mix(1.4, high - 1.2, hash(i, 92)), wide = 0.3 + hash(i, 93) * 0.6; if (!way || y > way.high + 0.8 || off(a) > way.half + 0.4) roundMark(d, (["blotch", "crackA", "crackC"] as const)[i % 3]!, a, y, { wide, tint: 0x3f372c, strength: 0.75 }); }
 }
 /** Block between a lower outline and an upper one with the same corners. */
 function wedge(k: Kit, m: Paint, lo: V3[], hi: V3[], hard: boolean) { const keep = (f: V3[]) => f.filter((p, i) => Math.hypot(p[0] - f[(i + 1) % f.length]![0], p[1] - f[(i + 1) % f.length]![1], p[2] - f[(i + 1) % f.length]![2]) > 0.004); solidFrom(k, m, [keep(lo), keep(hi), ...lo.map((_, i) => { const j = (i + 1) % lo.length; return keep([lo[i]!, lo[j]!, hi[j]!, hi[i]!]); })].filter((f) => f.length > 2), hard); }
