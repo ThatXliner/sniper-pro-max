@@ -97,6 +97,8 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 
 **ways.ts.** `stairs` (solid, open, iron), `ramp`, `landing`, `catwalk`, `rail`, `ledge`, `bridge` (plank, stone, covered, rope, steel), `tunnel`, `mouth`, `wallLamp`, `takeoff`. A `rail` stops feet and lets bullets through.
 
+**bells.ts.** `bell` casts one that rings and swings when something hits it. Give it its mouth, its outline and the height it swings from, and draw the yoke or rod in `hang`. `toll` picks the recording. `most: 0` keeps it still, for one that's fallen. Its solid shape never moves.
+
 **steel.ts.** `lattice`, `trussTower` (stairs inside), `pylon` (returns where its wires hang), `gantry`, `towerCrane`, `scaffold` (a ramp to every lift), `pipes`, `tank`, `silo`, `conveyor`, `hoarding`.
 
 **masonry.ts.** `roundTower` (a stair up to its roof, or a `cone`), `curtainWall` (gate, stairs and a walk along the top), `gateway`, `colonnade`, `vault`, `buttress`, `ruin`, `column`, `lowWall`.

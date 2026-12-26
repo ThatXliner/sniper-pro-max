@@ -1,0 +1,99 @@
+import * as THREE from "three";
+import type { Bell, Toll } from "../world/kit";
+import type { Rifle } from "./config";
+
+/** How a bell hangs just now, in radians: which way and how far its mouth leans, how far it has turned, and where its clapper hangs, which is its own affair. */
+export interface Swing { moving: boolean; x: number; z: number; turn: number; cx: number; cz: number }
+interface State extends Swing { vx: number; vz: number; vturn: number; vcx: number; vcz: number; /** seconds since the clapper last struck */ struck: number; /** how loud it rings, and since when */ loud: number; rung: number }
+/** Where something met a bell. */
+export interface Met { i: number; bell: Bell; point: THREE.Vector3; normal: THREE.Vector3; distance: number }
+
+const STEP = 1 / 120, G = 9.81, /** a lean this small can't be seen, so it's called still */ STILL = 0.0015, /** how far the clapper is from the metal */ GAP = 0.055;
+/** Seconds each recording takes to fade to a third. */
+const FADES: Record<Toll, number> = { church: 1.6, chapel: 1, temple: 4, cracked: 0.15 };
+const still = (): State => ({ moving: false, x: 0, z: 0, turn: 0, cx: 0, cz: 0, vx: 0, vz: 0, vturn: 0, vcx: 0, vcz: 0, struck: 0, loud: 0, rung: -99 });
+const FIELDS = ["x", "z", "turn", "cx", "cz", "vx", "vz", "vturn", "vcx", "vcz"] as const;
+
+/** How hard a round knocks a bell: about the lean, in radians, one of these gives a bell as big as a person when it lands on the lip. */
+export const kick = (gun: Pick<Rifle, "power" | "damage">, share = 1) => (gun.power * 0.04 + gun.damage.torso * 0.0006) * share;
+/** How loud a knock rings, from 0 to 1. */
+export const loudness = (kick: number) => Math.min(1, Math.sqrt(kick / 0.4));
+
+/** The bells of a map: what meets them, how they swing and when they ring. Every screen works it out for itself from the rounds it already sees fly. A bell's solid shape stays put while the picture of it swings. */
+export class Bells {
+  readonly state: State[]; private live = 0; private now = 0; private left = 0;
+  /** @param toll one rings, this loud from 0 to 1 */
+  constructor(readonly list: readonly Bell[], private toll: (b: Bell, i: number, loud: number) => void = () => {}) { this.state = list.map(still); }
+  get moving() { return this.live > 0; }
+  clear() { this.live = 0; for (const s of this.state) Object.assign(s, still()); }
+
+  /** The first bell between `p` and `reach` metres on, other than the ones in `past`. */
+  meet(p: THREE.Vector3, d: THREE.Vector3, reach: number, past?: ReadonlySet<number>): Met | null {
+    let best: Met | null = null;
+    this.list.forEach((bell, i) => {
+      if (past?.has(i)) return; const [x, y, z] = bell.at, far = best?.distance ?? reach, wide = Math.max(...bell.outline.map(([r]) => r)), tall = bell.outline.at(-1)![1], ox = p.x - x, oy = p.y - y, oz = p.z - z;
+      const t0 = THREE.MathUtils.clamp(-(ox * d.x + (oy - tall / 2) * d.y + oz * d.z), 0, far); if ((ox + d.x * t0) ** 2 + (oy + d.y * t0 - tall / 2) ** 2 + (oz + d.z * t0) ** 2 > wide * wide + tall * tall / 4) return;
+      const take = (t: number, nx: number, ny: number, nz: number) => { if (t < 0 || t > (best?.distance ?? reach) || nx * d.x + ny * d.y + nz * d.z >= 0) return; best = { i, bell, point: p.clone().addScaledVector(d, t), normal: new THREE.Vector3(nx, ny, nz).normalize(), distance: t }; };
+      const flat = (h: number, r: number, up: number) => { const t = (h - oy) / d.y; if (Number.isFinite(t) && (ox + d.x * t) ** 2 + (oz + d.z * t) ** 2 <= r * r) take(t, 0, up, 0); }; flat(0, bell.outline[0]![0], -1); flat(tall, bell.outline.at(-1)![0], 1);
+      for (let j = 0; j + 1 < bell.outline.length; j++) {
+        const [r0, y0] = bell.outline[j]!, [r1, y1] = bell.outline[j + 1]!; if (y1 - y0 < 1e-6) continue; const s = (r1 - r0) / (y1 - y0), r = r0 + s * (oy - y0), a = d.x * d.x + d.z * d.z - s * s * d.y * d.y, b = ox * d.x + oz * d.z - r * s * d.y, c = ox * ox + oz * oz - r * r, q = b * b - a * c; if (q < 0) continue;
+        for (const t of Math.abs(a) < 1e-9 ? [-c / (2 * b)] : [(-b - Math.sqrt(q)) / a, (-b + Math.sqrt(q)) / a]) { const h = oy + d.y * t; if (h < y0 || h > y1) continue; const nx = ox + d.x * t, nz = oz + d.z * t; take(t, nx, -s * Math.hypot(nx, nz), nz); }
+      }
+    });
+    return best;
+  }
+  /** Whether a spot is on a bell that can swing, where a mark would be left hanging in the air. */
+  on(p: THREE.Vector3) {
+    return this.list.some(({ most, at: [x, y, z], outline }) => { const h = p.y - y; if (!most || h < -0.06 || h > outline.at(-1)![1] + 0.06) return false; const j = Math.max(0, outline.findLastIndex(([, up]) => up <= h)), [r0, y0] = outline[j]!, [r1, y1] = outline[j + 1] ?? outline[j]!, r = y1 > y0 ? r0 + (r1 - r0) * THREE.MathUtils.clamp((h - y0) / (y1 - y0), 0, 1) : r0; return Math.hypot(p.x - x, p.z - z) < r + 0.06; });
+  }
+
+  /** Something knocks bell `i` at a point. `push` is which way, as long as the knock is hard (see `kick`). A bell already swinging takes it on top. */
+  strike(i: number, at: THREE.Vector3, push: THREE.Vector3) {
+    const bell = this.list[i], s = this.state[i]; if (!bell || !s) return; const hard = push.length(); this.ring(i, loudness(hard)); if (!bell.most) return;
+    // the further from what it hangs on, the more it swings, and off to one side it turns as well
+    const [x, y, z] = bell.at, lip = bell.pivot[1] > y ? y : y + bell.outline.at(-1)![1], lever = THREE.MathUtils.clamp((bell.pivot[1] - at.y) / (bell.pivot[1] - lip), 0.2, 1), w = beat(bell), v = (w * lever) / bell.weight, R = bell.outline[0]![0];
+    let vx = push.x * v, vz = push.z * v; if (bell.yoke) { const [ux, uz] = bell.yoke, along = vx * ux + vz * uz; vx -= along * ux * 0.7; vz -= along * uz * 0.7; }
+    s.vx += vx; s.vz += vz; s.vturn += (((at.z - z) * push.x - (at.x - x) * push.z) / R / bell.weight) * w * (bell.yoke ? 0.25 : 1);
+    // it takes more and more to get it the last of the way
+    const lean = Math.hypot(s.x, s.z, s.vx / w, s.vz / w), knee = bell.most * 0.7, room = bell.most - knee; if (lean > knee) { const k = (knee + room * Math.tanh((lean - knee) / room)) / lean; s.vx *= k; s.vz *= k; s.x *= k; s.z *= k; }
+    s.vturn = THREE.MathUtils.clamp(s.vturn, -0.7 * w, 0.7 * w); s.struck = 0; if (!s.moving) { s.moving = true; this.live++; }
+  }
+  /** A grenade goes off. `reaches` says whether anything stands between it and a point. */
+  blast(at: THREE.Vector3, hard: number, radius: number, reaches: (p: THREE.Vector3) => boolean) {
+    if (!hard) return; this.list.forEach((b, i) => { const mid = new THREE.Vector3(b.at[0], b.at[1] + b.outline.at(-1)![1] * 0.4, b.at[2]), d = mid.clone().sub(at), far = d.length() - b.outline[0]![0]; if (far >= radius) return; d.normalize(); const near = this.face(i, at); if (reaches(near)) this.strike(i, mid, d.multiplyScalar(hard * (1 - Math.max(0, far) / radius))); });
+  }
+  /** The side of a bell that faces a point, just clear of the metal. */
+  face(i: number, from: THREE.Vector3) { const { at: [x, y, z], outline } = this.list[i]!, h = outline.at(-1)![1] * 0.4, out = new THREE.Vector3(from.x - x, 0, from.z - z), R = Math.max(...outline.map(([r]) => r)) + 0.1; if (out.lengthSq() < 1e-6) out.x = 1; return out.normalize().multiplyScalar(R).add(new THREE.Vector3(x, y + h, z)); }
+
+  /** One sound at a time from each bell. A knock lost under the ring of the last isn't worth another, and one that isn't takes over from it, no quieter than it was. */
+  private ring(i: number, loud: number) {
+    const s = this.state[i]!, b = this.list[i]!, since = this.now - s.rung, left = s.loud * Math.exp(-since / FADES[b.toll]); if (loud < left * 0.35 || (since < 0.07 && loud <= s.loud * 1.15)) return;
+    s.loud = Math.min(1, Math.hypot(loud, left * 0.7)); s.rung = this.now; this.toll(b, i, s.loud);
+  }
+
+  update(dt: number) {
+    this.now += dt; if (!this.live) { this.left = 0; return; }
+    for (this.left += dt; this.left >= STEP; this.left -= STEP) this.state.forEach((s, i) => { if (s.moving) this.step(this.list[i]!, s, i); });
+  }
+  private step(b: Bell, s: State, i: number) {
+    const w = beat(b), lean = Math.hypot(s.x, s.z), pull = lean > 1e-6 ? (-w * w * Math.sin(lean)) / lean : -w * w, drag = Math.exp(-0.32 * w * STEP), rub = 0.007 * w * w * STEP * Math.min(1, Math.hypot(lean, s.vx / w, s.vz / w) / 0.03);
+    let ax = s.x * pull, az = s.z * pull; if (b.yoke) { const [ux, uz] = b.yoke, stiff = (s.x * ux + s.z * uz) * -3 * w * w; ax += ux * stiff; az += uz * stiff; }
+    s.vx = (s.vx + ax * STEP) * drag; s.vz = (s.vz + az * STEP) * drag; const v = Math.hypot(s.vx, s.vz), k = v > rub ? 1 - rub / v : 0; s.vx *= k; s.vz *= k; s.x += s.vx * STEP; s.z += s.vz * STEP;
+    const tw = w * 1.3; s.vturn = (s.vturn - tw * tw * s.turn * STEP) * Math.exp(-0.5 * w * STEP); s.turn += s.vturn * STEP; s.struck += STEP;
+    if (b.clapper) {
+      // it hangs from inside the crown, which is itself on the move
+      const wc = Math.sqrt(G / b.clapper.long), hung = Math.max(0, b.pivot[1] - b.clapper.pivot[1]) / b.clapper.long, slow = Math.exp(-0.25 * wc * STEP); s.vcx = (s.vcx - (wc * wc * Math.sin(s.cx) + hung * ax) * STEP) * slow; s.vcz = (s.vcz - (wc * wc * Math.sin(s.cz) + hung * az) * STEP) * slow; s.cx += s.vcx * STEP; s.cz += s.vcz * STEP;
+      const rx = s.cx - s.x, rz = s.cz - s.z, off = Math.hypot(rx, rz); if (off > GAP) {
+        const nx = rx / off, nz = rz / off, into = (s.vcx - s.vx) * nx + (s.vcz - s.vz) * nz; s.cx = s.x + nx * GAP; s.cz = s.z + nz * GAP;
+        if (into > 0) { s.vcx -= nx * into * 1.35; s.vcz -= nz * into * 1.35; s.vx += nx * into * 0.03; s.vz += nz * into * 0.03; const loud = Math.min(0.85, into / w / 0.32); if (loud > 0.1 && s.struck > 0.3) { s.struck = 0; this.ring(i, loud); } }
+      }
+    }
+    if (Math.hypot(s.x, s.z, s.vx / w, s.vz / w) < STILL && Math.hypot(s.turn, s.vturn / tw) < STILL * 2 && Math.hypot(s.cx, s.cz, s.vcx / w, s.vcz / w) < STILL * 4) { const { loud, rung } = s; Object.assign(s, still(), { loud, rung }); this.live--; }
+  }
+
+  /** The bells that are moving, as rows of numbers, for a clip that starts while one is. */
+  save(): number[][] { return this.live ? this.state.flatMap((s, i) => (s.moving ? [[i, ...FIELDS.map((f) => s[f])]] : [])) : []; }
+  load(rows: readonly number[][]) { this.clear(); for (const [i, ...row] of rows) { const s = this.state[i!]; if (!s) continue; FIELDS.forEach((f, k) => (s[f] = row[k]!)); s.moving = true; this.live++; } }
+}
+/** Radians a second a bell rocks at: how long it hangs decides, unless it's on a spring. */
+const beat = (b: Bell) => b.beat ?? Math.sqrt(G / Math.max(0.12, b.pivot[1] - b.at[1] - b.outline.at(-1)![1] * 0.4));

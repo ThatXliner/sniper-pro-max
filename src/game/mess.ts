@@ -58,6 +58,7 @@ export class Mess {
 
   /** Paint or mash on a wall. It's kept smaller near an edge, so it doesn't hang over it. */
   stain(p: THREE.Vector3, n: THREE.Vector3, hex: number, size: number) {
+    if (this.fx.loose(p)) return;
     const q = new THREE.Quaternion().setFromUnitVectors(Z, n).multiply(new THREE.Quaternion().setFromAxisAngle(Z, Math.random() * 6.28)), back = n.clone().negate(), flat = (s: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([x, y]) => { const h = this.world.cast(v(x! * s * 0.35, y! * s * 0.35, 0.1).applyQuaternion(q).add(p), back, 0.2); return !!h && Math.abs(h.distance - 0.1) < 0.03; });
     const fits = [1, 0.7, 0.45].find((k) => flat(size * k)) ?? 0.28; this.stains.setMatrixAt(this.si, new THREE.Matrix4().compose(p.clone().addScaledVector(n, 0.008 + (this.si % 7) * 0.0006), q, v().setScalar(size * fits))); this.stains.setColorAt(this.si, new THREE.Color(hex)); this.stains.instanceMatrix.needsUpdate = this.stains.instanceColor!.needsUpdate = true; this.si = (this.si + 1) % STAINS;
   }

@@ -21,7 +21,7 @@ export class Fx {
   private holes: THREE.InstancedMesh; private hi = 0;
   private bits: Bit[] = []; private bi = 0; private bitMeshes: THREE.InstancedMesh[] = [];
   private rods: { mesh: THREE.Mesh; life: number; /** seconds since it stuck, or -1 in the air */ stuck: number; lie: THREE.Quaternion }[] = []; private ri = 0;
-  onTink: (p: THREE.Vector3) => void = () => {};
+  onTink: (p: THREE.Vector3) => void = () => {}; /** whether something there may move away, so a mark would be left hanging in the air */ loose: (p: THREE.Vector3) => boolean = () => false;
 
   constructor(private world: Collision) {
     const quad = new THREE.PlaneGeometry(1, 1);
@@ -92,6 +92,7 @@ export class Fx {
     if (kind !== "cloth" && kind !== "ice") this.hole(p, n, 0.14 + 0.1 * power);
   }
   private hole(p: THREE.Vector3, n: THREE.Vector3, size: number) {
+    if (this.loose(p)) return;
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * 6));
     this.holes.setMatrixAt(this.hi, new THREE.Matrix4().compose(p.clone().addScaledVector(n, 0.006), q, new THREE.Vector3().setScalar(size))); this.holes.instanceMatrix.needsUpdate = true; this.hi = (this.hi + 1) % HOLES;
   }
@@ -147,7 +148,7 @@ export class Fx {
   rod(): Thrown {
     const r = this.rods[this.ri]!; this.ri = (this.ri + 1) % RODS; r.stuck = -1; const put = (p: THREE.Vector3, d: THREE.Vector3) => { r.lie.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d); r.mesh.position.copy(p); r.mesh.quaternion.copy(r.lie); r.mesh.scale.setScalar(1); r.mesh.visible = true; };
     // in the air it lasts only as long as somebody keeps moving it
-    return { at: (p, d) => { put(p, d); r.life = 0.1; this.trail(p.clone().addScaledVector(d, -2.2), p, 0xffe6c0, 0.012, 0.03, false, 1.4); }, stick: (p, d) => { /* its own weight pulls the free end down */ put(p.clone().addScaledVector(d, 0.14), d.clone().add(new THREE.Vector3(0, 0.16, 0)).normalize()); r.life = STUCK; r.stuck = 0; } };
+    return { at: (p, d) => { put(p, d); r.life = 0.1; this.trail(p.clone().addScaledVector(d, -2.2), p, 0xffe6c0, 0.012, 0.03, false, 1.4); }, stick: (p, d) => { /* its own weight pulls the free end down */ put(p.clone().addScaledVector(d, 0.14), d.clone().add(new THREE.Vector3(0, 0.16, 0)).normalize()); r.life = this.loose(p) ? 0 : STUCK; r.stuck = 0; } };
   }
   /** Fireball, dirt thrown up, sparks, a rolling skirt of dust and a scorch on the floor. */
   explode(p: THREE.Vector3, k: number) {

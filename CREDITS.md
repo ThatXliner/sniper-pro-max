@@ -80,6 +80,9 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [Monster Energy Burp](https://freesound.org/s/863684/) by DavetasticDave, [belch.wav](https://freesound.org/s/345273/) by kulppari, [Belch.wav](https://freesound.org/s/170487/) by mmaruska and [BURP - 1](https://freesound.org/s/426739/) by SamuelGremaud, all CC0: the other burps after the bottle's drink
 - [Long burp / Langer Rülps.wav](https://freesound.org/s/323650/) by 1000kcirtap, and [Medium Belch.wav](https://freesound.org/s/321048/) and [Long Gross Belch 2.wav](https://freesound.org/s/671209/) by MisterDerp, all CC0: the really long burp that now and then comes after the bottle's drink
 - [cloth](https://freesound.org/s/389681/) by Shamewap, CC0 (the same recording as the footsteps' rustle): the hand rummaging at a hip for the next bottle
+- [Sacred Bell at Byodo-In Temple 2](https://freesound.org/s/516052/) by Filmscore, please credit Imperial Pictures, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut to one stroke, levelled and faded: the bronze bells
+- [Herz-Jesu Church Single Low Bell Close](https://freesound.org/s/693718/) and [Single Small Bell Close 02](https://freesound.org/s/693771/) by JakobGille, both CC0: the big and small church bells
+- [wooden spoon hitting 12in cast iron pan.wav](https://freesound.org/s/554175/) by itinerantmonk108, CC0: the cracked bell
 
 ## How bodies move
 The strides are recordings of real people, retimed, evened out and cut down to the few numbers a body needs (`tools/motion.ts`):

@@ -16,7 +16,7 @@ interface Prepared { story: Story; film: Film }
 const OUTSIDE = new Set(["", "wall jump", "multi", "air", "slide", "firework", "ramrod", "silly", "blast", "collateral"]);
 const RATE = 60, /** as sharp as a clip on the page gets */ MOST = 1920;
 /** Sounds that have to name who recorded them wherever they go. */
-const CREDIT: [RegExp, string][] = [[/^(shot_musket|flint|frizzen|cock)$/, "Musket sounds remixed from recordings by aaronsiler and J8054 (freesound.org), CC BY 4.0"], [/^(firework_burst|shot_firework)$/, "Firework sounds remixed from \"Fireworks, Crackle, A\" by InspectorJ, CC BY 4.0, and \"Fireworks Rocket\" by Iwan Gabovitch (qubodup), CC BY 3.0 (freesound.org)"]];
+const CREDIT: [RegExp, string][] = [[/^(shot_musket|flint|frizzen|cock)$/, "Musket sounds remixed from recordings by aaronsiler and J8054 (freesound.org), CC BY 4.0"], [/^(firework_burst|shot_firework)$/, "Firework sounds remixed from \"Fireworks, Crackle, A\" by InspectorJ, CC BY 4.0, and \"Fireworks Rocket\" by Iwan Gabovitch (qubodup), CC BY 3.0 (freesound.org)"], [/^bell_temple$/, "Bell remixed from \"Sacred Bell at Byodo-In Temple 2\" by Filmscore (Imperial Pictures, freesound.org), CC BY 4.0"]];
 
 /** Puts clips on a canvas of their own, drawn by the game itself while it has nothing else to draw. */
 export class Theatre {

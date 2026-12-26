@@ -5,6 +5,7 @@ import type { Look } from "../engine/overlay";
 import { MAX_SMOKE, ROOM, screen, type Pipeline } from "../engine/pipeline";
 import type { World } from "../engine/world";
 import type { Actor } from "./actor";
+import { Bells } from "./bells";
 import type { Bot } from "./bots";
 import { characterOf } from "./characters";
 import { DRINK, KNIVES, sighted, weaponOf, type Held, type NadeId, type Rifle, type Tool } from "./config";
@@ -40,12 +41,12 @@ export class Replay {
   readonly group = new THREE.Group(); readonly cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.06, 1500); view: View = "eyes";
   /** makes a sound, at a moment of the match */ onSound: (v: Voice) => void = () => {}; onDip: (delay: number, to: number) => void = () => {};
   film!: Film; story!: Story; t = 0; private roll!: Roll; private guns = new Map<string, HeldModel>(); private rigs: Rig[] = []; private inHand: string[] = []; /** what each body has on */ private clad: Kit[] = []; private self: Rig; /** one of you for everybody you were */ private selves = new Map<string, Rig>(); private selfHeld = ""; private stances: Stance[] = []; /** when you threw something, which only the thing thrown remembers */ private tosses: number[] = []; private manners: { life: number; t: number; it: Manner }[] = []; private deaths: Me[] = []; private fell = -1;
-  private fx: Fx; private mess: Mess; private slots = Array.from({ length: 9 }, () => new THREE.Vector4(0, -100, 0, 0)); private thick = new Float32Array(9).fill(1); private room = new Float32Array(MAX_SMOKE * ROOM); private powder: Powder; private smoke: Smoke; private vm = new ViewModel(); private rope = new Rope(); private ice = new Ice(); /** where each wall in the clip stands */ private plans = new Map<Story["walls"][number], Plan | null>(); /** the wall you're choosing a place for */ private choosing: Plan | null = null; private shade: Shade; private shades: Shades; private trips: Passage[] = []; private theirs: Theirs[] = []; private figured: Passage | null = null; private shaped = ""; private cans = new Map<number, { mesh: THREE.Group; kind: NadeId; at: { t: number; p: THREE.Vector3; x: number; z: number }[] }>();
+  private fx: Fx; private bells: Bells; private mess: Mess; private slots = Array.from({ length: 9 }, () => new THREE.Vector4(0, -100, 0, 0)); private thick = new Float32Array(9).fill(1); private room = new Float32Array(MAX_SMOKE * ROOM); private powder: Powder; private smoke: Smoke; private vm = new ViewModel(); private rope = new Rope(); private ice = new Ice(); /** where each wall in the clip stands */ private plans = new Map<Story["walls"][number], Plan | null>(); /** the wall you're choosing a place for */ private choosing: Plan | null = null; private shade: Shade; private shades: Shades; private trips: Passage[] = []; private theirs: Theirs[] = []; private figured: Passage | null = null; private shaped = ""; private cans = new Map<number, { mesh: THREE.Group; kind: NadeId; at: { t: number; p: THREE.Vector3; x: number; z: number }[] }>();
   private next = 0; private flying = new Map<number, ReturnType<Fx["rod"]>["at"] | ReturnType<Mess["fly"]>>(); private rods = new Map<number, ReturnType<Fx["rod"]>>(); private grip = ""; private pinned = ""; private palmed = ""; private palmOn: Rig | null = null; private worn = ""; private round: THREE.Mesh; private busy: Promise<unknown> = Promise.resolve(); private who: { rig: Rig; life: number; human: false }[] = [];
 
   static async on(world: World, pipe: Pipeline) { const r = new Replay(world, pipe, await loadSoldier()); await r.vm.init(); return r; }
   private constructor(readonly world: World, private pipe: Pipeline, private soldier: THREE.Object3D) {
-    const w = world.collision; this.fx = new Fx(w); this.mess = new Mess(w, this.fx); this.powder = new Powder(w, this.slots.slice(MAX_SMOKE), this.thick, MAX_SMOKE); this.smoke = new Smoke(w, this.slots.slice(0, MAX_SMOKE), this.room); this.group.visible = false;
+    const w = world.collision; this.fx = new Fx(w); this.bells = new Bells(world.belfry.list); this.fx.loose = (p) => this.bells.on(p); this.mess = new Mess(w, this.fx); this.powder = new Powder(w, this.slots.slice(MAX_SMOKE), this.thick, MAX_SMOKE); this.smoke = new Smoke(w, this.slots.slice(0, MAX_SMOKE), this.room); this.group.visible = false;
     for (let i = 0; i < 16; i++) { const r = new Rig(soldier); this.rigs.push(r); this.suit(i, r); r.setVisible(false); this.group.add(r.root, r.gun); this.who.push({ rig: r, life: 0, human: false }); } this.self = new Rig(soldier);
     this.shade = new Shade(soldier, characterOf("blink").visor); this.shade.world = w; this.shades = new Shades(soldier, characterOf("blink").visor, w);
     // a real one is far too small to see, and this is what the camera rides behind
@@ -84,13 +85,15 @@ export class Replay {
   // ---- time ---------------------------------------------------------------
   /** Goes to a moment, however far away, running through the seconds before it without a sound. */
   seek(t: number) {
-    const from = Math.max(this.story.me[0]!.t, t - RUNUP); this.fx.update(99); this.mess.clear(); this.powder.clear(); this.rods.clear(); this.flying.clear(); this.fell = -1; this.t = from; this.next = last(this.story.events, from - 1e-6) + 1; const { onSound, onDip } = this; this.onSound = this.onDip = () => {}; this.advance(t); this.onSound = onSound; this.onDip = onDip;
+    const from = Math.max(this.story.me[0]!.t, t - RUNUP); this.fx.update(99); this.mess.clear(); this.powder.clear(); this.rods.clear(); this.flying.clear(); this.fell = -1; this.t = from; this.peal(from); this.next = last(this.story.events, from - 1e-6) + 1; const { onSound, onDip } = this; this.onSound = this.onDip = () => {}; this.advance(t); this.onSound = onSound; this.onDip = onDip;
   }
+  /** Puts the bells as they were at a moment. They swing for longer than anything else lasts, so it starts from the beginning. */
+  private peal(to: number) { const { roll, events } = this.story, { bells } = this, first = roll.pieces[0]!; let t = first.from; bells.load(first.start.bells ?? []); for (const e of events) { if (e.t > to - 1e-6) break; if (e.op !== "bells.strike") continue; bells.update(e.t - t); t = e.t; bells.strike(...(e.args as [number, THREE.Vector3, THREE.Vector3])); } bells.update(to - t); }
   /** Plays on to a moment a little later. */
   advance(to: number) {
     const { events } = this.story; while (this.t < to - 1e-9) {
       const dt = Math.min(STRIDE, to - this.t); this.t += dt; this.bodies(dt); this.you(dt); for (let e; (e = events[this.next]) && e.t <= this.t + 1e-6; this.next++) this.happen(e.op, e.args);
-      this.powder.update(dt); this.mess.update(dt); this.fx.update(dt);
+      this.powder.update(dt); this.mess.update(dt); this.fx.update(dt); this.bells.update(dt);
     }
     this.bodies(0); this.haze(); this.frost();
   }
@@ -107,6 +110,7 @@ export class Replay {
       case "dip": this.onDip(a[0] as number, a[1] as number); return; case "can": case "shot": case "hit": case "kill": return;
       case "gadgets.cloud": if (!a[1]) this.fx.puff(this.rise(a[0] as THREE.Vector3), 0xe8e8ea, 24, 5, 1); return;
       case "gadgets.wall": if (!a[3]) for (const q of this.parts(this.wallOf(a[2] as string), WALL.rise)) if (q) burstUp(this.fx, q.block); return;
+      case "bells.strike": this.bells.strike(...(a as [number, THREE.Vector3, THREE.Vector3])); return;
       case "crack": { const q = this.parts(this.wallOf(a[0] as string), WALL.rise, 0)[a[1] as number]; if (q) shatter(this.fx, q.block, true); return; }
       case "vm.kick": this.vm.kick(a[0] as number, a[1] as number); return; case "vm.jolt": this.vm.jolt(a[0] as number); return;
       case "rod.at": case "rod.stick": { const [id, p, d] = a as [number, THREE.Vector3, THREE.Vector3]; let r = this.rods.get(id); if (!r) this.rods.set(id, (r = this.fx.rod())); if (what === "at") r.at(p, d); else r.stick(p, d, null!); return; }
@@ -195,7 +199,7 @@ export class Replay {
     this.round.visible = !!shot?.bullet; if (shot?.bullet) { this.round.position.copy(shot.bullet); this.round.lookAt(shot.look); }
     const lens = { ...screen }, smoke = pipe.smoke.map((s) => s.clone()), thick = pipe.thick.slice(), room = pipe.room.slice(), time = shared.uTime.value, seen = hide.filter((o) => o.visible);
     Object.assign(screen, film ? { scope: 0, scopeX: 0, scopeY: 0, hurt: 0, heal: 0, flash: 0, blink: 0, speed: 0, dead: 0, veil: null } : { scope: m.scope, scopeX: m.scopeX, scopeY: m.scopeY, hurt: m.hurt, heal: m.heal, flash: m.flash, blink: m.blink, speed: m.speed, dead: m.dead, veil: this.lens(m), tint: this.shade.tint }); pipe.smoke.forEach((s, i) => s.copy(this.slots[i]!)); pipe.thick.set(this.thick); pipe.room.fill(99).set(this.room); /* from outside, a smoke you stand in would white out the whole picture, so it's thin while you or the camera are in it */ if (film) for (let i = 0; i < MAX_SMOKE; i++) { const q = this.slots[i]!; if (q.w > 0) pipe.thick[i] = THREE.MathUtils.lerp(0.2, 1, THREE.MathUtils.smoothstep(Math.min(...[cam.position, m].map((p) => Math.hypot(p.x - q.x, (p.y - q.y) / 0.8, p.z - q.z))) / q.w, 0.9, 1.5)); } shared.uTime.value = t; for (const o of seen) o.visible = false; this.group.visible = true;
-    pipe.setFlash(this.fx.flash.position, this.fx.flash.intensity); pipe.render(this.group.parent as THREE.Scene, cam, cam.position);
+    this.world.belfry.show(this.bells.state); pipe.setFlash(this.fx.flash.position, this.fx.flash.intensity); pipe.render(this.group.parent as THREE.Scene, cam, cam.position);
     this.group.visible = false; for (const o of seen) o.visible = true; Object.assign(screen, lens); pipe.smoke.forEach((s, i) => s.copy(smoke[i]!)); pipe.thick.set(thick); pipe.room.set(room); shared.uTime.value = time;
   }
   /** How clearly you heard the world. From outside it's always clear. */

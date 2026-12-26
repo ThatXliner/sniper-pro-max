@@ -30,7 +30,7 @@ const FIRST = {
   sound: "wnnnnbwbv", dip: "nn", can: "nwvnn", hold: "w", arm: "nw", pin: "w", wear: "w", shot: "vvnnb", hit: "bb", kill: "wwbnvvn",
 } as const;
 /** Things added since. They go after the rest and stay out of FORMAT, so the clips people kept before there were any still play. */
-const OPS = { ...FIRST, "gadgets.wall": "vnwnn", crack: "wn", suit: "nw" } as const;
+const OPS = { ...FIRST, "gadgets.wall": "vnwnn", crack: "wn", suit: "nw", "bells.strike": "nvv" } as const;
 export type Op = keyof typeof OPS;
 const NAMES = Object.keys(OPS) as Op[], CODE = Object.fromEntries(NAMES.map((n, i) => [n, i])) as Record<Op, number>;
 const SPARK = ["life", "size", "grow", "alpha", "drag", "grav", "glow", "stretch"] as const, BLANK = [0, 0.2, 0, 1, 1, 0, 0, 0];
@@ -46,7 +46,7 @@ export type Grip = { gun: Rifle; paint: number; parts: Fitted } | { knife: strin
 /** How things stood when a piece begins. */
 /** A wall as a clip knows it: what it's called, where it went up and which way it faces, when, and a bit for each part that was broken by then. */
 export interface Raised { key: string; p: THREE.Vector3; yaw: number; at: number; gone: number }
-interface Start { hold: string; pin: string; /** seconds it had been in the left hand by then */ pinAge: number; wear: string; arms: [rig: number, held: string][]; clouds: [x: number, y: number, z: number, age: number, up: boolean][]; walls?: [key: string, x: number, y: number, z: number, yaw: number, age: number, gone: number][]; /** who isn't in a bot's plain kit */ suits?: [rig: number, kit: string][] }
+interface Start { hold: string; pin: string; /** seconds it had been in the left hand by then */ pinAge: number; wear: string; arms: [rig: number, held: string][]; clouds: [x: number, y: number, z: number, age: number, up: boolean][]; walls?: [key: string, x: number, y: number, z: number, yaw: number, age: number, gone: number][]; /** who isn't in a bot's plain kit */ suits?: [rig: number, kit: string][]; /** bells that were already swinging, see `Bells.save` */ bells?: number[][] }
 /** About a second of a match. */
 export interface Piece { from: number; me: Float32Array<ArrayBuffer>; bodies: Int16Array<ArrayBuffer>; falls: Int16Array<ArrayBuffer>; log: Float32Array<ArrayBuffer>; words: string[]; start: Start }
 /** A stretch of a match, whole enough to play by itself. */
@@ -61,13 +61,13 @@ const floats = (n: number) => new Float32Array(n), shorts = (n: number) => new I
 
 type Fn = (...a: unknown[]) => unknown;
 /** What it watches. Each is only wrapped, so the match runs the same with or without it. */
-export interface Watched { fx?: object; mess?: object; powder?: object; gadgets?: object; vm?: object }
+export interface Watched { fx?: object; mess?: object; powder?: object; gadgets?: object; vm?: object; bells?: object & { save(): number[][] } }
 
 /** Writes a match down as it's played: where everybody is and what happens, never the picture. The last REACH seconds are always here, and a clip is just those pieces, held on to. */
 export class Tape {
   now = 0; on = false; /** nothing after this is forgotten, for as long as it's set */ hold: number | null = null; private pieces: Piece[] = []; private from = 0;
   private me = new Rows(floats(4000), floats); private bodies = new Rows(shorts(8000), shorts); private falls = new Rows(shorts(4000), shorts); private log = new Rows(floats(4000), floats); private words: string[] = []; private index = new Map<string, number>();
-  private held = ""; private pinned = ""; private pinnedAt = 0; private worn = ""; private glanced = -9; private arms = new Map<number, string>(); private suits = new Map<number, string>(); private clouds: { p: THREE.Vector3; at: number; up: boolean }[] = []; private walls: Raised[] = []; private start: Start = { hold: "", pin: "", pinAge: 0, wear: "", arms: [], clouds: [] }; private seen = new Map<Rig, { at: number; life: number; alive: boolean; whole: boolean }>(); private deep = 0; private ids = 0; private wrapped = new WeakSet<object>();
+  private held = ""; private pinned = ""; private pinnedAt = 0; private worn = ""; private glanced = -9; private arms = new Map<number, string>(); private suits = new Map<number, string>(); private clouds: { p: THREE.Vector3; at: number; up: boolean }[] = []; private walls: Raised[] = []; private start: Start = { hold: "", pin: "", pinAge: 0, wear: "", arms: [], clouds: [] }; private seen = new Map<Rig, { at: number; life: number; alive: boolean; whole: boolean }>(); private bells: Watched["bells"]; private deep = 0; private ids = 0; private wrapped = new WeakSet<object>();
   /** @param rigs everybody's bodies, in a fixed order */ constructor(private rigs: () => readonly Rig[]) {}
   /** A new match, or somewhere the old one can't be followed to. */
   begin() { this.pieces = []; this.clouds = []; this.walls = []; this.seen.clear(); this.flush(); this.on = true; }
@@ -81,7 +81,7 @@ export class Tape {
   /** Bytes held, which is what a match costs in memory. */
   get bytes() { return this.pieces.reduce((n, p) => n + size(p), 0) + (this.me.n + this.log.n) * 4 + (this.bodies.n + this.falls.n) * 2; }
 
-  private flush() { this.me.n = this.bodies.n = this.falls.n = this.log.n = 0; this.words = []; this.index.clear(); this.from = this.now; this.clouds = this.clouds.filter((c) => this.now - c.at < 17); this.walls = this.walls.filter((w) => this.now - w.at < WALL.life); for (const s of this.seen.values()) s.whole = false; this.start = { hold: this.held, pin: this.pinned, pinAge: this.now - this.pinnedAt, wear: this.worn, arms: [...this.arms], clouds: this.clouds.map((c) => [c.p.x, c.p.y, c.p.z, this.now - c.at, c.up]), walls: this.walls.map((w) => [w.key, w.p.x, w.p.y, w.p.z, w.yaw, this.now - w.at, w.gone]), suits: [...this.suits] }; }
+  private flush() { this.me.n = this.bodies.n = this.falls.n = this.log.n = 0; this.words = []; this.index.clear(); this.from = this.now; this.clouds = this.clouds.filter((c) => this.now - c.at < 17); this.walls = this.walls.filter((w) => this.now - w.at < WALL.life); for (const s of this.seen.values()) s.whole = false; this.start = { hold: this.held, pin: this.pinned, pinAge: this.now - this.pinnedAt, wear: this.worn, arms: [...this.arms], clouds: this.clouds.map((c) => [c.p.x, c.p.y, c.p.z, this.now - c.at, c.up]), walls: this.walls.map((w) => [w.key, w.p.x, w.p.y, w.p.z, w.yaw, this.now - w.at, w.gone]), suits: [...this.suits], ...(this.bells?.save().length ? { bells: this.bells.save() } : {}) }; }
   private seal() { if (this.me.n) this.pieces.push({ from: this.from, me: this.me.take(), bodies: this.bodies.take(), falls: this.falls.take(), log: this.log.take(), words: this.words, start: this.start }); this.flush(); }
   /** Everything from one moment to another, with a run-up. */
   cut(from: number, to: number): { from: number; to: number; pieces: Piece[] } | null { this.seal(); const pieces = this.pieces.filter((p) => p.from < to && p.from + PIECE * 1.2 > from - LEAD); return pieces.length ? { from: Math.max(from, pieces[0]!.from), to, pieces } : null; }
@@ -126,6 +126,7 @@ export class Tape {
   heard(v: Voice) { this.note("sound", v.pick, v.gain, v.rate, v.delay, v.muffle, v.ui, v.over ?? "", !!v.at, v.at ?? O); }
   /** Listens in on what draws the match. Whatever one of these does by way of another is only noted once, since playing back the first does the second too. */
   watch(all: Watched) {
+    this.bells = all.bells;
     for (const [name, it] of Object.entries(all) as [string, Record<string, Fn>][]) {
       if (this.wrapped.has(it)) continue; this.wrapped.add(it);
       const wrap = (key: string, told: ((a: unknown[]) => void) | null, out?: (r: unknown, a: unknown[]) => unknown) => { const real = it[key]!; it[key] = (...a: unknown[]) => { if (!this.on) return real.apply(it, a); if (told && !this.deep) { told(a); if (key === "cloud") this.risen(a[0] as THREE.Vector3, (a[1] as number) ?? 0); if (key === "wall") this.walls.push({ key: a[2] as string, p: (a[0] as THREE.Vector3).clone(), yaw: a[1] as number, at: this.now - ((a[3] as number) ?? 0), gone: (a[4] as number) ?? 0 }); } this.deep++; try { const r = real.apply(it, a); return out ? out(r, a) : r; } finally { this.deep--; } }; };

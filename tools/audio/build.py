@@ -383,6 +383,13 @@ for i, (n, user, a, d, db) in enumerate(((323650, 3284078, 0, 2.35, -18), (32104
 # reaching down for the next bottle: a real cloth rustle (Shamewap, Freesound 389681, CC0), only cut and levelled
 out("bottle_reach", pk(flt(S(cloth, 4.6, .55), 200, 5200)), -27, 64, i=.03, o=.15)
 out("bottle_catch", mix(.35, (pk(flt(load(GLS + "bfh1_glass_hit_02.ogg"), 200)), 0, .8), (pk(flt(load(BOT + "bottle-shake-03.flac"), 100)), 0, .6)), -17, 96, o=.1)
+# the maps' bells, each one stroke of a real bell with its ring, at the speed it was recorded. A big church bell (Herz-Jesu Church Single Low Bell Close) and a small one (Single Small Bell Close 02),
+# both the last stroke before it's left to die away, by JakobGille, CC0. A bronze temple bell (Sacred Bell at Byodo-In Temple 2) by Filmscore, CC BY 4.0. It hardly fades in 13 seconds, so it's turned down as it goes. For the cracked one, a spoon on a cast iron pan by itinerantmonk108, CC0
+BELL = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "bell"), a, d), lo))
+out("bell_church", BELL(693718, 4037248, 61.158, 12, 60), -13, 80, i=.002, o=5)
+out("bell_chapel", BELL(693771, 4037248, 8.003, 7, 120), -14, 80, i=.002, o=3)
+out("bell_temple", BELL(516052, 843915, 6.163, 13, 60) * decay(13 * SR, 7), -13, 80, i=.002, o=5)
+out("bell_cracked", BELL(554175, 2397507, .234, .9, 150), -15, 80, i=.001, o=.35)
 # the level-up: brass, then celesta and piano over it for sparkle, all recordings, built by its own script
 if not ONLY or "levelup".startswith(ONLY): subprocess.run([sys.executable, "tools/audio/levelup_inst.py", "brass-sparkle", OUT + "levelup.webm"], check=True); meta["levelup"] = [1.44, "brass-sparkle"]
 else: meta["levelup"] = "kept"

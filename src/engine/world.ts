@@ -5,9 +5,10 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { buildKit, stamp } from "../world/build";
-import type { MapDef } from "../world/kit";
+import type { Batch, MapDef } from "../world/kit";
 import { SURFACE_IDS, surfaceAlbedo, surfaceOf, type Surface, type SurfaceId } from "../world/surfaces";
 import { propOf, type PropId } from "../world/props";
+import { Belfry } from "./bells";
 import { fallsMaterial } from "./falls";
 import { LAYER, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
@@ -215,7 +216,7 @@ export class Collision {
 export interface Contact { ground: boolean; wall: boolean; ceil: boolean; groundN: THREE.Vector3; wallN: THREE.Vector3 }
 export const newContact = (): Contact => ({ ground: false, wall: false, ceil: false, groundN: new THREE.Vector3(), wallN: new THREE.Vector3() });
 
-export interface World { def: MapDef; group: THREE.Group; collision: Collision; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number }
+export interface World { def: MapDef; group: THREE.Group; collision: Collision; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry }
 
 const propCache = new Map<PropId, Promise<THREE.Mesh[]>>();
 function propMeshes(id: PropId) {
@@ -264,16 +265,21 @@ async function swap(next: NonNullable<typeof shown>) {
 
 export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, last?: boolean) => void = () => {}): Promise<World> {
   const kit = buildKit(def), group = new THREE.Group();
-  for (const [id, b] of kit.batches) {
+  const shape = (b: Batch) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(b.nor, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(b.uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(b.col, 3));
-    g.setIndex(b.idx);
+    g.setIndex(b.idx); return g;
+  };
+  for (const [id, b] of kit.batches) {
+    const g = shape(b);
     if (b.fade) { const fade = new Float32Array(b.pos.length / 3).fill(2); fade.set(b.fade); g.setAttribute("fade", new THREE.BufferAttribute(fade, 1)); }
     const m = new THREE.Mesh(g, surfaceMaterial(id, !!b.fade)), { leaf, decal } = surfaceOf(id);
     if (leaf) { const cast = new THREE.Mesh(g, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = false; cast.frustumCulled = false; group.add(cast); } else if (decal) /* pictures first, dirt over them, and both under anything else you can see through */ m.renderOrder = id === "murals" ? -2 : -1; else if (id !== "falls") m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
     group.add(m);
   }
+  const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
+  const belfry = new Belfry(kit.bells, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)); m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds));
   /* the sky is the biggest file and needs nothing from the bake, so it downloads alongside it and not after */ const skyFile = new HDRLoader().loadAsync(file(`/tex/${def.sky.hdr}.hdr`), streaming(file(`/tex/${def.sky.hdr}.hdr`))); skyFile.catch(() => {});
   const byProp = Map.groupBy(kit.props, (p) => p.id);
   const baked = Promise.all([counted(file(`/bake/${def.id}.json`), (r) => r.json()), counted(file(`/bake/${def.id}.bin`), (r) => r.blob().then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()))]);
@@ -313,9 +319,8 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   scene.add(group);
   stage("Waiting on textures"); await texturesReady(); stage("Building the map", true);
   pipe.setLook(def.look, def.sky.sunColor);
-  const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
   pipe.shadows.renderStatic(scene, bounds);
   setWater(def); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   await swap({ group, sky: hdr, light });
-  return { def, group, collision: new Collision(kit.soup), sun, bounds, stamp: stamp(kit) };
+  return { def, group, collision: new Collision(kit.soup), sun, bounds, stamp: stamp(kit), belfry };
 }

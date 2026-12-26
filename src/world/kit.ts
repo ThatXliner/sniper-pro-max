@@ -12,6 +12,18 @@ export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number
 
 export interface PropPlacement { id: PropId; pos: V3; yaw: number; scale: number }
 
+/** Which recording a bell rings with. A cracked one only clanks. */
+export type Toll = "church" | "chapel" | "temple" | "cracked";
+/** A bell that rings when something hits it. What stops bullets, feet and light is in the soup with the rest of the map and never moves. What's drawn is kept apart from it, so that can swing. */
+export interface Bell {
+  toll: Toll; /** how much faster the recording plays for a smaller bell, from 1 up */ pitch: number;
+  /** the middle of its mouth */ at: V3; /** its outline, mouth first: how far out it is, and how far above the mouth */ outline: V2[]; /** bullets stop on it */ solid: boolean;
+  /** what it swings from, straight over the middle, or under it for one on a spring */ pivot: V3; /** which way the beam it's hung from runs. It hardly swings along that. Null when it's free both ways */ yoke: V2 | null;
+  /** 1 for one as big as a person. Less swings further */ weight: number; /** as far as it leans, in radians. 0 for one that can't */ most: number; /** radians a second it rocks at, or null for a pendulum's own time */ beat: number | null;
+  /** where the clapper hangs from, and how long it is */ clapper: { pivot: V3; long: number } | null;
+  /** what's drawn, as it hangs still */ drawn: { body: Map<SurfaceId, Batch>; clapper: Map<SurfaceId, Batch> };
+}
+
 /** A spot a bot can fight from: it hides at `cover` and shoots from `peek`. */
 export interface Post { cover: V3; peek: V3; team?: 0 | 1; crouch?: boolean; marksman?: boolean }
 
@@ -112,6 +124,7 @@ export class Kit {
   soup: TriSoup = { pos: [], surface: [], albedo: [], solid: [] };
   props: PropPlacement[] = [];
   lamps: PointLamp[] = [];
+  bells: Bell[] = [];
   /** true while drawing something that will be swapped left for right, so writing can be put down backwards and come out readable */
   mirrored = false;
   private seed = 7;
@@ -126,6 +139,20 @@ export class Kit {
     let b = this.batches.get(s);
     if (!b) this.batches.set(s, (b = { pos: [], nor: [], uv: [], col: [], idx: [] }));
     return b;
+  }
+
+  /** Draws into `into` instead of the map, for something that moves by itself. It's still solid and baked where it's drawn, unless it's only for `show`. */
+  apart(into: Map<SurfaceId, Batch>, draw: () => void, show = false) {
+    const { batches, soup } = this; this.batches = into; if (show) this.soup = { pos: [], surface: [], albedo: [], solid: [] };
+    try { draw(); } finally { this.batches = batches; this.soup = soup; }
+  }
+  /** Takes the bells after the first `from` along with whatever else was just drawn and is being moved. */
+  carry(from: number, put: (p: V3) => V3, turn: (p: V3) => V3, o: { flip?: boolean; scale?: number } = {}) {
+    const g = o.scale ?? 1, each = (a: number[], f: (p: V3) => V3) => { for (let i = 0; i < a.length; i += 3) { const p = f([a[i]!, a[i + 1]!, a[i + 2]!]); a[i] = p[0]; a[i + 1] = p[1]; a[i + 2] = p[2]; } };
+    for (const b of this.bells.slice(from)) {
+      b.at = put(b.at); b.pivot = put(b.pivot); b.outline = b.outline.map(([r, y]) => [r * g, y * g]); if (b.yoke) { const t = turn([b.yoke[0], 0, b.yoke[1]]); b.yoke = [t[0], t[2]]; } if (b.clapper) b.clapper = { pivot: put(b.clapper.pivot), long: b.clapper.long * g };
+      for (const q of [...b.drawn.body.values(), ...b.drawn.clapper.values()]) { each(q.pos, put); each(q.nor, turn); if (o.flip) for (let i = 0; i < q.idx.length; i += 3) [q.idx[i + 1], q.idx[i + 2]] = [q.idx[i + 2]!, q.idx[i + 1]!]; }
+    }
   }
 
   /** Adds a convex polygon with an explicit normal and per-vertex uv (metres). */

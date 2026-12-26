@@ -1,0 +1,46 @@
+import type { Batch, Bell, Kit, Toll } from "../kit";
+import { hexLinear, surfaceOf, type SurfaceId } from "../surfaces";
+import type { Paint, V2, V3 } from "./forms";
+
+/** How a bell is made and hung. Heights are the map's own. */
+export interface Casting {
+  /** the middle of its mouth */ at: V3; /** mouth first: how far out it is, and how far above the mouth */ outline: V2[]; m: Paint; /** sides round it */ seg?: number; solid?: boolean;
+  /** raised rings: height above the mouth, out at the foot and at the top, how tall */ bands?: [y: number, r0: number, r1: number, tall: number][]; band?: Paint;
+  /** height of what it swings from */ pivot: number; yoke?: Bell["yoke"]; toll: Toll; pitch?: number; weight?: number; most?: number; beat?: number;
+  /** false for a bell that's struck from outside, as temple bells are */ clapper?: boolean;
+}
+
+const batch = (into: Map<SurfaceId, Batch>, s: SurfaceId) => { let b = into.get(s); if (!b) into.set(s, (b = { pos: [], nor: [], uv: [], col: [], idx: [] })); return b; };
+/** The skin of something turned on a lathe round x,z, seen from outside, or from inside. Only drawn. */
+function turned(into: Map<SurfaceId, Batch>, m: Paint, [x, y, z]: V3, line: V2[], seg: number, inside = false) {
+  const b = batch(into, m.surf), tile = surfaceOf(m.surf).tile, c = hexLinear(m.tint), s = inside ? -1 : 1;
+  for (let j = 0; j + 1 < line.length; j++) {
+    const [r0, y0] = line[j]!, [r1, y1] = line[j + 1]!, L = Math.hypot(r1 - r0, y1 - y0); if (L < 1e-6) continue; const out = (s * (y1 - y0)) / L, up = (s * (r0 - r1)) / L, base = b.pos.length / 3;
+    for (let i = 0; i <= seg; i++) { const a = (i / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); for (const [r, h] of [[r0, y0], [r1, y1]] as const) { b.pos.push(x + ca * r, y + h, z + sa * r); b.nor.push(ca * out, up, sa * out); b.col.push(...c); b.uv.push((a * Math.max(r0, r1)) / tile, h / tile); } }
+    for (let i = 0; i < seg; i++) { const q = base + i * 2; if (inside) b.idx.push(q, q + 3, q + 1, q, q + 2, q + 3); else b.idx.push(q, q + 1, q + 3, q, q + 3, q + 2); }
+  }
+}
+
+/**
+ * A bell that rings and swings when something hits it. It's cast from its outline, hollow, with a clapper in it. The frame or tower round it is yours to draw.
+ * `hang` draws more of what swings with it: the yoke, the rod it's on, the end of a rope.
+ */
+export function bell(k: Kit, o: Casting): { hang(draw: () => void): void } {
+  const [x, y, z] = o.at, { outline, m } = o, seg = o.seg ?? 16, solid = o.solid ?? true, top = outline.at(-1)!, body: Bell["drawn"]["body"] = new Map(), tongue: Bell["drawn"]["clapper"] = new Map(), dark: Paint = { surf: m.surf, tint: shade(m.tint, 0.5) }, iron: Paint = { surf: "rust", tint: 0x6a625a };
+  k.apart(body, () => {
+    for (let i = 0; i + 1 < outline.length; i++) k.cyl(m.surf, x, y + outline[i]![1], z, outline[i]![0], outline[i + 1]![0], outline[i + 1]![1] - outline[i]![1], seg, { tint: m.tint, solid, caps: false });
+    for (const [h, r0, r1, tall] of o.bands ?? []) k.cyl((o.band ?? m).surf, x, y + h, z, r0, r1, tall, seg, { tint: (o.band ?? m).tint, solid: false });
+  });
+  // the metal is thicker at the lip, and the inside stops short of the crown
+  const mouth = outline[0]![0], within: V2[] = [[mouth * 0.9, 0], ...outline.slice(1, -1).map(([r, h]): V2 => [r * 0.86, h * 0.97]), [0, top[1] * 0.93]];
+  turned(body, m, o.at, [[mouth * 0.9, 0], [mouth, 0]], seg); turned(body, dark, o.at, within, seg, true); if (top[0] > 0.01) turned(body, m, o.at, [top, [0, top[1]]], seg);
+  let clapper: Bell["clapper"] = null;
+  if (o.clapper ?? true) {
+    const long = top[1] * 0.86, ball = mouth * 0.17, end = y + top[1] * 0.93 - long; clapper = { pivot: [x, end + long, z], long };
+    turned(tongue, iron, [x, end, z], [[0, -ball * 1.9], [ball * 0.5, -ball * 1.8], [ball * 0.55, -ball], [ball, -ball * 0.4], [ball, ball * 0.4], [ball * 0.35, ball * 1.3], [ball * 0.22, long]], 10);
+  }
+  const pivot: V3 = [x, o.pivot, z];
+  k.bells.push({ toll: o.toll, pitch: o.pitch ?? 1, at: [x, y, z], outline: outline.map(([r, h]) => [r, h]), solid, pivot, yoke: o.yoke ?? null, weight: o.weight ?? 1, most: o.most ?? 0.5, beat: o.beat ?? null, clapper, drawn: { body, clapper: tongue } });
+  return { hang: (draw) => k.apart(body, draw) };
+}
+const shade = (hex: number, f: number) => [16, 8, 0].reduce((c, s) => c | (Math.min(255, Math.round(((hex >> s) & 255) * f)) << s), 0);

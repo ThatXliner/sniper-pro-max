@@ -27,6 +27,7 @@ Where things live, how the bigger parts work, and the tools for changing them. T
 | Highlights: captions, video files, what's kept on this device | `src/engine/overlay.ts`, `save.ts` and `shelf.ts` |
 | Maps | `src/world/maps/`, then add a line to `src/world/catalogue.ts`. See [Adding a map](#adding-a-map) |
 | Materials | `src/world/surfaces.ts` |
+| Bells: how they swing and ring, and who draws them | `src/game/bells.ts` and `src/engine/bells.ts`. Every screen works them out from the rounds it already sees fly |
 | How bodies run, jump and slide, as others see them | `src/game/gait.ts` for legs, `src/game/handling.ts` for hands working a gun, and `src/game/rig.ts` for the rest. `bun tools/strides.ts` prints how far feet slip, how much heads bob and what a pose costs. `PORT=5173 bun tools/moves.ts out run,sprint` films the moves in `tools/scenes.ts` while `bunx vite` runs. `bun tools/motion.ts` rebuilds the recorded strides |
 | How your gun sits, sways, runs and kicks | `src/game/viewmodel.ts`, on the curves and springs in `src/game/ease.ts`. `bun tools/hands.ts` films any gun doing anything, in the real game, as a video and a strip of stills |
 | What your hands do in a reload, a bolt pull or a draw | `src/game/acts.ts`. A gun that loads one round through a bolt is `turnbolt` in `config.ts`, and its reload is `breechload()` there. The muzzleloader's drill is in `src/game/drill.ts` |
