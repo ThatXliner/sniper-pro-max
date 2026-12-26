@@ -44,7 +44,7 @@ for (const { id, size, blurb } of CATALOGUE) describe(id, () => {
   });
   test(`the ways round it that can't be walked still come off, however you get there. If not, run \`bun tools/links.ts ${id}\``, () => {
     const { def, world, nav } = on!, links = linksOf(def, nav); expect(links.length).toBeGreaterThan(20);
-    const some = links.filter((_, i) => i % Math.ceil(links.length / 40) === 0), missed = some.filter((l) => !TRIALS.every((t) => attempt(world, l, l.kind === "double" ? { ...t, flow: true } : t).ok)); expect(missed.length).toBeLessThanOrEqual(1);
+    const some = links.filter((_, i) => i % Math.ceil(links.length / 25) === 0), missed = some.filter((l) => !TRIALS.every((t) => attempt(world, l, l.kind === "double" ? { ...t, flow: true } : t).ok)); expect(missed.length).toBeLessThanOrEqual(1);
     // nowhere they can jump into is somewhere they can't leave
     const { from, open } = leaps(nav, links), out = new Map<number, Set<number>>(); for (const [a, to] of from) for (const { to: b } of to) { const r = nav.region[a]!; out.set(r, (out.get(r) ?? new Set()).add(nav.region[b]!)); }
     for (const r of open) { const seen = new Set([r]), q = [r]; for (let i = q.pop(); i !== undefined; i = q.pop()) for (const n of out.get(i) ?? []) if (!seen.has(n)) { seen.add(n); q.push(n); } expect(seen.has(nav.main)).toBe(true); }

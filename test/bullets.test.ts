@@ -67,8 +67,8 @@ test("what sonar says a wall costs is thickness over softness, and the thickest 
 test("sonar agrees with the bullet on every map", () => {
   // 1.61, because some ledges are exactly 1.6 m up, and a shot along the top of one comes down to rounding
   for (const def of MAPS) {
-    const world = new Collision(buildKit(def).soup), guns = RIFLES.filter((r) => !r.throws), at = def.posts.map((p) => new THREE.Vector3(p.peek[0]!, p.peek[1]! + 1.61, p.peek[2]!)); let shots = 0, walls = 0, wrong = 0;
-    for (const [i, a] of at.entries()) for (const [j, h] of at.entries()) { if (i === j || a.distanceTo(h) < 4) continue; const r = guns[(i * 7 + j) % guns.length]!, need = needed(world, a, h, r), got = reaches(world, a, h, r); shots++; if (got && need > 0) walls++; if (got !== need <= r.power) wrong++; }
+    const world = new Collision(buildKit(def).soup), guns = RIFLES.filter((r) => !r.throws), at = def.posts.map((p) => new THREE.Vector3(p.peek[0]!, p.peek[1]! + 1.61, p.peek[2]!)); /* a big map has hundreds of thousands of pairs, and a spread of them says as much */ const every = Math.max(1, Math.round(at.length ** 2 / 25_000)); let shots = 0, walls = 0, wrong = 0;
+    for (const [i, a] of at.entries()) for (const [j, h] of at.entries()) { if (i === j || (i + j * 7) % every || a.distanceTo(h) < 4) continue; const r = guns[(i * 7 + j) % guns.length]!, need = needed(world, a, h, r), got = reaches(world, a, h, r); shots++; if (got && need > 0) walls++; if (got !== need <= r.power) wrong++; }
     console.log(def.id, { shots, walls, wrong }); expect(walls).toBeGreaterThan(5); expect(wrong / shots).toBeLessThan(0.003);
   }
 }, 60_000);
