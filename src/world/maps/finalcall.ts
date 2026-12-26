@@ -1,12 +1,15 @@
 import type { Kit, MapPlan } from "../kit";
 import { container, shade } from "../steelwork";
 import { building, mass, STYLES, type Style } from "../parts/buildings";
-import { around, beam, paint, prism, spot, type Face, type Rect, type V2, type V3 } from "../parts/forms";
+import { around, beam, mix, paint, prism, solid, spot, type Face, type Rect, type V2, type V3 } from "../parts/forms";
 import { horizon } from "../parts/ground";
 import { bush } from "../parts/green";
 import { pendant, seating, signboard, tubeLight } from "../parts/inside";
 import { lit } from "../parts/moods";
+import { hash } from "../parts/mesh";
 import { Plan } from "../parts/plan";
+import { coat, drawn, roundMark, roundRail, roundStrip, within, type Drum } from "../parts/round";
+import { unseen } from "../shapes";
 import { conveyor, tank } from "../parts/steel";
 import { airliner, boxTruck, bus, car, smallPlane, van } from "../parts/vehicles";
 import { landing, rail, runOf, stairs, takeoff } from "../parts/ways";
@@ -18,7 +21,7 @@ import { tubes } from "../parts/lamps";
  * From west to east: the kerb with the drop-off road on stilts over it, the terminal (concourse on top, baggage hall below, a roof in folds), and the apron.
  * Two airliners stand nose in, each with a jet bridge down from its gate. Bridge roof, cabin roof, wing, loader, the tower's podium and back up the other plane is the way across for people who can jump.
  */
-const plan = new Plan("mirror"), flatland = level(0);
+const plan = new Plan("mirror"), flatland = level(0), TAU = Math.PI * 2;
 /** A sign that still reads the right way round on the mirrored side. */
 function sign(f: Parameters<typeof signboard>[0], text: string, u: number, y: number, size: number, o: Parameters<typeof signboard>[5] = {}) {
   const put = () => signboard(f, text, u, y, size, o), back = plan.by(false, true); if (!back) put(); else if (f.side[0] === "z") plan.at({ x: 2 * u, flip: true }, put); else plan.at({ z: 2 * u, yaw: Math.PI, flip: true }, put);
@@ -161,15 +164,54 @@ function tower(k: Kit) {
   for (const e of [-1, 1]) takeoff(k, [30, e * 8.9], [32.8, e * 8.9], POD);
   // the plain way up: a stair off the apron on each side of the door, facing the terminal, onto the podium roof where the flights start
   for (const e of [-1, 1]) stairs(k, 29.4 - runOf(POD), 0, e * PORCH, "x+", 1.6, POD, { kind: "iron", rails: [1, -1], tint: 0xe8b43c }); signboard({ k, side: "x-", at: 29.4 }, "TOWER", 0, 2.62, 0.42, { board: paint("shutter", 0xe8b43c), ink: 0x2a3036 });
-  const cx = 40, y = TOP, shaft = paint("limewash", 0xf4f0e8); k.cyl(shaft.surf, cx, POD, 0, 2.3, 1.9, y - POD, 28, { tint: shaft.tint }); for (const h of [6, 10, 14]) k.cyl("shutter", cx, h, 0, 2.3 - (h - POD) * 0.029 + 0.03, 2.3 - (h - POD) * 0.029 + 0.02, 0.5, 28, { solid: false, caps: false, tint: 0xe06a34 }); k.cyl("limewash", cx, y - 2.2, 0, 2, 5.4, 2.0, 28, { tint: WHITE }); k.cyl("concrete", cx, y - 0.22, 0, 5.7, 5.7, 0.22, 28, { tint: 0xe0dcd4 }); k.cyl("floorTile", cx, y, 0, 4.24, 4.24, 0.014, 28, { solid: false, tint: 0xb8c4c4 });
+  const cx = 40, y = TOP, shaft = paint("limewash", 0xf4f0e8); unseen(k, () => { k.cyl(shaft.surf, cx, POD, 0, 2.3, 1.9, y - POD, 28, { tint: shaft.tint }); for (const h of [6, 10, 14]) k.cyl("shutter", cx, h, 0, 2.3 - (h - POD) * 0.029 + 0.03, 2.3 - (h - POD) * 0.029 + 0.02, 0.5, 28, { solid: false, caps: false, tint: 0xe06a34 }); k.cyl("limewash", cx, y - 2.2, 0, 2, 5.4, 2.0, 28, { tint: WHITE }); k.cyl("concrete", cx, y - 0.22, 0, 5.7, 5.7, 0.22, 28, { tint: 0xe0dcd4 }); }); weathered(k, cx, y); k.cyl("floorTile", cx, y, 0, 4.24, 4.24, 0.014, 28, { solid: false, tint: 0xb8c4c4 });
   // the cab: a ring of waist-high wall, posts, and nothing in the frames
   const N = 14, ring = (r: number, f: (a: number, x: number, z: number, len: number, i: number) => void) => { for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2; f(a, cx + Math.cos(a) * r, Math.sin(a) * r, 2 * r * Math.tan(Math.PI / N) + 0.04, i); } };
   ring(4.3, (a, x, z, len, i) => { if (i !== N / 2) k.box("shutter", x, y, z, 0.16, 0.95, len, { yaw: -a, tint: 0xe06a34, bevel: 0 }); }); for (let i = 0; i < N; i++) { const a = ((i + 0.5) / N) * Math.PI * 2; beam(k, paint("enamel", 0x3a444c), [cx + Math.cos(a) * 4.4, y, Math.sin(a) * 4.4], [cx + Math.cos(a) * 4.8, y + 2.7, Math.sin(a) * 4.8], 0.13, 0.13, true); }
-  ring(5.55, (a, x, z, len, i) => { if (i !== N / 2 + 1) { const c = Math.cos(a), s = Math.sin(a), h = len / 2; rail(k, [x - s * h, y, z + c * h], [x + s * h, y, z - c * h], "iron", 0xe8ecec); } }); k.cyl("limewash", cx, y + 2.7, 0, 5.2, 5.2, 0.35, 28, { tint: WHITE }); k.cyl("limewash", cx + 1, y + 3.05, 0, 0.9, 0.8, 0.95, 16, { tint: 0xe06a34 }); k.cyl("enamel", cx + 1, y + 4, 0, 0.1, 0.04, 6.5, 8, { tint: 0xd84a34 }); for (let i = 0; i < 3; i++) k.box("enamel", cx + 1, y + 5.5 + i * 1.1, 0, 0.05, 0.05, 1.8 - i * 0.4, { solid: false, bevel: 0 }); k.box("wood", cx + 1.6, y, 0, 0.9, 0.9, 3, { tint: 0x5a6a74 }); k.prop("classic_laptop", cx + 1.6, y + 0.9, 0.5, -1.4); k.prop("CoffeeCart_01", cx - 0.6, y, 0, 1.5);
+  unseen(k, () => ring(5.55, (a, x, z, len, i) => { if (i !== N / 2 + 1) { const c = Math.cos(a), s = Math.sin(a), h = len / 2; rail(k, [x - s * h, y, z + c * h], [x + s * h, y, z - c * h], "iron", 0xe8ecec); } })); unseen(k, () => k.cyl("limewash", cx, y + 2.7, 0, 5.2, 5.2, 0.35, 28, { tint: WHITE })); k.cyl("limewash", cx + 1, y + 3.05, 0, 0.9, 0.8, 0.95, 16, { tint: 0xe06a34 }); k.cyl("enamel", cx + 1, y + 4, 0, 0.1, 0.04, 6.5, 8, { tint: 0xd84a34 }); for (let i = 0; i < 3; i++) k.box("enamel", cx + 1, y + 5.5 + i * 1.1, 0, 0.05, 0.05, 1.8 - i * 0.4, { solid: false, bevel: 0 }); k.box("wood", cx + 1.6, y, 0, 0.9, 0.9, 3, { tint: 0x5a6a74 }); k.prop("classic_laptop", cx + 1.6, y + 0.9, 0.5, -1.4); k.prop("CoffeeCart_01", cx - 0.6, y, 0, 1.5);
   // four flights up the outside. The last is in the lane away from the shaft: in the other one the deck is in the way of your head
   const x0 = 33.25, x1 = 34.75, h = (y - POD) / 4, run = h * 1.42, a = -run / 2, b = run / 2; for (let i = 0; i < 4; i++) { const up = i % 2 === 0; stairs(k, up ? x1 : x0, POD + h * i, up ? a : b, up ? "z+" : "z-", 1.4, h, { kind: "iron", rails: [1, -1], tint: 0x8a9aa4 }); const Y = POD + h * (i + 1); if (i < 3) landing(k, x0 - 0.75, x1 + 0.75, Y, up ? b : a - 1.5, up ? b + 1.5 : a, { rails: ["x0", up ? "z1" : "z0", "x1"], tint: 0x8a9aa4 }); }
   landing(k, x0 - 0.75, x1 + 0.75, y, a - 1.5, a, { rails: ["x0", "z0"], tint: 0x8a9aa4 }); landing(k, x1 + 0.72, x1 + 1.3, y - 0.01, a - 1.5, a, { tint: 0x8a9aa4 }); rail(k, [x1 - 0.76, y, a - 0.04], [x1 + 0.05, y, a - 0.04], "iron"); rail(k, [x1 + 0.05, y, a - 0.04], [34.45, y, -1.27], "iron", 0xe8ecec); for (const z of [a - 1.4, b + 1.4]) for (const x of [x0 - 0.7, x1 + 0.7]) k.box("enamel", x, POD, z, 0.14, z < 0 ? y - POD : h * 3, 0.14, { tint: 0x8a9aa4 }); for (const Y of [POD + h, POD + h * 3]) beam(k, paint("enamel", 0x8a9aa4), [x1 + 0.7, Y - 0.1, b + 0.8], [cx - 1, Y - 0.1, 1], 0.14, 0.2); beam(k, paint("enamel", 0x8a9aa4), [x1 + 0.7, POD + h * 2 - 0.1, a - 0.8], [cx - 1, POD + h * 2 - 0.1, -1], 0.14, 0.2);
   for (const e of [-1, 1]) { plan.post([cx, y, e * 2.4], [cx, y, e * 3.7], { marksman: true }); plan.post([cx + 2.4, y, e * 2], [cx + 2.7, y, e * 2.9], { marksman: true }); plan.post([43, POD, e * 5], [42.6, POD, e * 8], { marksman: true }); }
+}
+
+/**
+ * What you see of the shaft, the bowl and the deck: true curves just inside the flat sides you stand on and shoot.
+ * Poured in lifts against steel shutters, with ribs bolted under the bowl later, when somebody worried. The bolts have run ever since.
+ */
+function weathered(k: Kit, x: number, y: number) {
+  const S = 28, foot = y - 2.2, brim = y - 0.2, edge = within(5.7, S), shaft = (h: number) => within(2.3 - ((h - POD) * 0.4) / (y - POD), S), bowl = (h: number) => within(2 + ((h - foot) * 3.4) / 2, S), lap = foot + (shaft(foot) - within(2, S) + 0.02) / 1.7, ribs = 14, turn = Math.PI / ribs;
+  // the shaft, a groove at every lift of the shutters, and its three bands of orange
+  const bands = [6, 10, 14].flatMap((h) => [h, h + 0.5]), lifts = [4.6, 7.4, 8.9, 11.7, 13.1], line: V2[] = [[shaft(POD), POD]]; for (const h of lifts) line.push([shaft(h - 0.03), h - 0.03], [shaft(h) - 0.022, h - 0.012], [shaft(h) - 0.022, h + 0.012], [shaft(h + 0.03), h + 0.03]); line.push([shaft(lap + 0.12), lap + 0.12]);
+  coat(k, "limewash", x, 0, line, { tint: (h) => (bands.some((b, i) => !(i % 2) && h > b && h < b + 0.5) ? 0xd8602c : 0xf4f0e8), bands, sides: 72, foot: POD, ledges: [[lap, 3.4], [6, 0.8, 0.4], [10, 1, 0.4], [14, 1, 0.4]], seed: 3 });
+  // the bowl: two seams round it, then the lip of the deck with a drip groove under it
+  const seam = (h: number): V2[] => [[bowl(h - 0.02), h - 0.02], [bowl(h) - 0.02, h + 0.012], [bowl(h + 0.03), h + 0.03]];
+  coat(k, "concrete", x, 0, [[bowl(lap), lap], ...seam(y - 1.62), ...seam(y - 0.98), [bowl(brim), brim]], { tint: 0xf0e6d6, sides: 112, step: 0.24, wear: 0.7, ledges: [[brim, 0.9, 0.8], [y - 0.98, 0.4, 0.5]], run: [0.2, 0.1, 0.05], seed: 11 });
+  coat(k, "concrete", x, 0, [[bowl(brim) - 0.05, y - 0.215], [edge - 0.14, y - 0.215], [edge - 0.12, y - 0.19], [edge - 0.08, y - 0.19], [edge - 0.06, y - 0.215], [edge - 0.02, y - 0.215], [edge, y - 0.195], [edge, y - 0.02], [edge - 0.02, y], [4, y]], { tint: 0xe0dcd4, sides: 112, step: 0.4, ledges: [[y - 0.01, 0.3]], seed: 17, crease: 0.6 });
+  // ribs under the bowl, thin plates on a flange, and a bolt either side of each
+  const at = (a: number, q: number, h: number): V3 => [x + Math.cos(a) * q, h, Math.sin(a) * q], IRONWORK = 0x7a6a5c;
+  drawn(k, () => {
+    for (let i = 0; i < ribs; i++) {
+      const a = (i + 0.5) * 2 * turn, h0 = lap + 0.12, h1 = brim - 0.1, t = 0.022, side = (e: number, q: number, h: number): V3 => { const [px, , pz] = at(a, q, h); return [px - Math.sin(a) * e, h, pz + Math.cos(a) * e]; }, plate = (e: number, d0: number, d1: number) => { const l = [side(-e, bowl(h0) + d0, h0), side(e, bowl(h0) + d0, h0), side(e, bowl(h1) + d0, h1), side(-e, bowl(h1) + d0, h1)], o = l.map(([px, h, pz]): V3 => [px + Math.cos(a) * (d1 - d0) * 0.5, h - (d1 - d0) * 0.86, pz + Math.sin(a) * (d1 - d0) * 0.5]); return [l, o, ...l.map((_, j) => [l[j]!, l[(j + 1) % 4]!, o[(j + 1) % 4]!, o[j]!])]; };
+      solid(k, paint("rust", IRONWORK), plate(0.085, -0.01, 0.014), false); solid(k, paint("enamel", 0x8a8a80), plate(t / 2, 0, 0.085), false);
+      for (const u of [0.08, 0.34, 0.62, 0.92]) for (const e of [-0.06, 0.06]) { const h = h0 + (h1 - h0) * u, p = side(e, bowl(h) + 0.016, h); k.box("rust", p[0], p[1] - 0.02, p[2], 0.03, 0.03, 0.03, { yaw: -a, bevel: 0, solid: false, tint: 0xa87860 }); }
+    }
+    // heads of the bolts that hold the rail on, all round the lip
+    for (let i = 0; i < 28; i++) { const p = at((i + 0.25) * (TAU / 28), edge + 0.004, y - 0.13); k.box("rust", p[0], p[1], p[2], 0.022, 0.05, 0.05, { yaw: -(i + 0.25) * (TAU / 28), bevel: 0, solid: false, tint: 0x9a6a50 }); }
+  });
+  // what has run out of all that iron, and patches where the concrete let go
+  const under: Drum = { k, x, z: 0, r: bowl }, wall: Drum = { k, x, z: 0, r: shaft }, rim: Drum = { k, x, z: 0, r: () => edge };
+  for (let i = 0; i < ribs; i++) for (const e of [-1, 1]) { const high = 0.5 + hash(i, 40 + e) * 0.8, a = (i + 0.5) * 2 * turn + e * (0.03 + hash(i, 43 + e) * 0.02); roundMark(under, (["streakA", "streakB", "streakC"] as const)[(i + e + 3) % 3]!, a, brim - 0.05 - high / 2, { wide: 0.3 + hash(i, 45 + e) * 0.35, high, tint: 0x6a3214, strength: 0.55 + hash(i, 47) * 0.4 }); }
+  for (let i = 0; i < 17; i++) { const wide = 0.4 + hash(i, 51) * 0.8, h = mix(lap + 0.5, brim - 0.5, hash(i, 52)); roundMark(under, (["blotch", "crackA", "blotch", "crackC"] as const)[i % 4]!, hash(i, 53) * TAU, h, { wide: wide * (i % 2 ? 1 : 2), high: wide * 0.6, tint: i % 2 ? 0x3a322c : i % 4 ? 0x8a6a50 : 0x6a5e50, strength: i % 2 ? 0.9 : 0.45 }); }
+  for (let i = 0; i < 28; i++) if (hash(i, 61) > 0.35) roundMark(rim, "streakB", (i + 0.25) * (TAU / 28), y - 0.155, { wide: 0.16 + hash(i, 62) * 0.14, high: 0.09, tint: 0x6a3214, strength: 0.8 });
+  roundStrip(wall, "runoff", lap - 1.5, 1.45, { tint: 0x5a4030, strength: 0.75 }); roundStrip(wall, "grime", POD, 0.9, { tint: 0x4a4030, strength: 0.8 });
+  for (let i = 0; i < 16; i++) { const h = mix(POD + 0.8, foot - 1, hash(i, 71)), wide = 0.4 + hash(i, 72) * 0.7; if (!bands.some((b) => Math.abs(b - h) < wide * 0.6)) roundMark(wall, (["blotch", "crackB", "blotch", "crackA"] as const)[i % 4]!, hash(i, 73) * TAU, h, { wide, tint: i % 2 ? 0x4a4038 : i % 4 ? 0x7a6654 : 0xfaf6ec, strength: i % 2 ? 0.85 : 0.5 }); }
+  for (let i = 0; i < 15; i++) { const h = [6, 10, 14][i % 3]!, high = 0.8 + hash(i, 81) * 1.4; roundMark(wall, (["streakA", "streakC"] as const)[i % 2]!, hash(i, 82) * TAU, h - high / 2 + 0.05, { wide: 0.3 + hash(i, 83) * 0.4, high, tint: 0x9a4a24, strength: 0.6 }); }
+  // the handrail, bent to the deck, open where the stair comes in
+  roundRail(k, x, y, 0, 5.6, (8.5 / 14) * TAU, (7.5 / 14) * TAU + TAU, 0xe8ecec);
+  // the lid of the cab: a soft edge, a groove where the soffit panels meet, and rain down its face
+  const lid = within(5.2, S), lo = y + 2.7, hi = lo + 0.35; coat(k, "limewash", x, 0, [[0.01, lo], [2.5, lo], [2.52, lo + 0.02], [2.56, lo + 0.02], [2.58, lo], [lid - 0.16, lo], [lid - 0.14, lo + 0.025], [lid - 0.09, lo + 0.025], [lid - 0.07, lo], [lid - 0.03, lo], [lid, lo + 0.03], [lid, hi - 0.04], [lid - 0.04, hi], [0.01, hi]], { tint: 0xf4f0e6, sides: 112, step: 0.45, ledges: [[hi - 0.02, 0.5, 0.8]], run: [0.2, 0.13, 0.08], seed: 23, crease: 0.6 });
+  roundStrip({ k, x, z: 0, r: () => lid }, "runoff", lo + 0.04, 0.26, { tint: 0x5a4434, strength: 0.8 });
 }
 
 // ---------------------------------------------------------------- the kerb, and the road over it
