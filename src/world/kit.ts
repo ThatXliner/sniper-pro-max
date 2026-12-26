@@ -166,11 +166,11 @@ export class Kit {
     }
   }
 
-  /** Adds a convex polygon with an explicit normal and per-vertex uv (metres). */
-  poly(s: SurfaceId, pts: V3[], n: V3, uv: V2[], tint = 0xffffff, solid = true, soup = true) {
+  /** Adds a convex polygon with an explicit normal, or one for each corner, and per-vertex uv (metres). */
+  poly(s: SurfaceId, pts: V3[], n: V3 | V3[], uv: V2[], tint = 0xffffff, solid = true, soup = true) {
     const b = this.batch(s), base = b.pos.length / 3, tile = surfaceOf(s).tile, c = hexLinear(tint);
     pts.forEach((p, i) => {
-      b.pos.push(...p); b.nor.push(...n); b.col.push(...c);
+      b.pos.push(...p); b.nor.push(...((Array.isArray(n[0]) ? n[i] : n) as V3)); b.col.push(...c);
       b.uv.push(uv[i]![0] / tile, uv[i]![1] / tile);
     });
     for (let i = 1; i < pts.length - 1; i++) b.idx.push(base, base + i, base + i + 1);
@@ -244,15 +244,15 @@ export class Kit {
         };
         let q = [mk(-1, true), mk(1, true), mk(1, false), mk(-1, false)];
         if (su * sv > 0) q = q.reverse();
-        const nl: V3 = [0, 0, 0]; nl[u] = su * Math.SQRT1_2; nl[v] = sv * Math.SQRT1_2;
-        this.poly(s, q.map((l) => at(...l)), R(...nl), q.map((l) => uvOf(u, l)), tint, false, false);
+        // it leans from one face over to the other, so the edge looks rounded and not cut
+        const nu: V3 = [0, 0, 0], nv: V3 = [0, 0, 0]; nu[u] = su; nv[v] = sv; const [a, b] = [R(...nu), R(...nv)];
+        this.poly(s, q.map((l) => at(...l)), su * sv > 0 ? [b, b, a, a] : [a, a, b, b], q.map((l) => uvOf(u, l)), tint, false, false);
       }
     }
     for (const sx of [1, -1]) for (const sy of [1, -1]) for (const sz of [1, -1]) {
       let q: V3[] = [[sx * e[0], sy * (e[1] - bv), sz * (e[2] - bv)], [sx * (e[0] - bv), sy * e[1], sz * (e[2] - bv)], [sx * (e[0] - bv), sy * (e[1] - bv), sz * e[2]]];
-      if (sx * sy * sz < 0) q = q.reverse();
-      const k = 1 / Math.sqrt(3);
-      this.poly(s, q.map((l) => at(...l)), R(sx * k, sy * k, sz * k), q.map((l) => uvOf(0, l)), tint, false, false);
+      const n = [R(sx, 0, 0), R(0, sy, 0), R(0, 0, sz)]; if (sx * sy * sz < 0) { q = q.reverse(); n.reverse(); }
+      this.poly(s, q.map((l) => at(...l)), n, q.map((l) => uvOf(0, l)), tint, false, false);
     }
   }
 
