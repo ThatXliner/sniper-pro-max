@@ -18,5 +18,9 @@ export const CATALOGUE: readonly Card[] = [
   { id: "freighter", name: "Dirty Weather", blurb: "Container canyons, an open hold, and a sea that wants you.", size: "medium", load: () => import("./maps/freighter"), links: () => import("./links/freighter.json") },
   { id: "dunes", name: "Empty Quarter", blurb: "A desert town between two dunes. Hold a roof, run the trench, or shoot over all of it.", size: "huge", load: () => import("./maps/dunes"), links: () => import("./links/dunes.json") },
   { id: "killhouse", name: "Plywood", blurb: "A training house with no ceilings, a range beside it, and one very large duck. The walls stop nothing.", size: "small", load: () => import("./maps/killhouse"), links: () => import("./links/killhouse.json") },
+  { id: "showhome", name: "Show Home", blurb: "Two model homes, one quiet street, and a third house still on the crane. Wipe your feet.", size: "small", load: () => import("./maps/showhome"), links: () => import("./links/showhome.json") },
+  { id: "shortstack", name: "Short Stack", blurb: "Boxes piled high and a carrier parked over the lot. Jump the lids, or leap through its load.", size: "small", load: () => import("./maps/shortstack"), links: () => import("./links/shortstack.json") },
+  { id: "coldhalt", name: "Cold Halt", blurb: "Two trains snowed in at a country station. Go through them, over them, or wait for the bell.", size: "medium", load: () => import("./maps/coldhalt"), links: () => import("./links/coldhalt.json") },
+  { id: "derrick", name: "Dry Hole", blurb: "A drilling rig that never found a drop. Climb it a floor at a time, and mind which way each one faces.", size: "small", load: () => import("./maps/derrick"), links: () => import("./links/derrick.json") },
 ];
 export const cardOf = (id: string) => CATALOGUE.find((m) => m.id === id);
