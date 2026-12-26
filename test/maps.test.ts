@@ -16,7 +16,7 @@ const v = (p: readonly number[], up = 0) => new THREE.Vector3(p[0], p[1]! + up, 
 const missing = (files: string[]) => files.filter((f) => !bytes(`public/${f}`));
 
 /** Stairs that already made you duck when this check was written. Take a map out once its stairs are fixed, and never put one in. */
-const DUCK: Record<string, number> = { hothouse: 2, staredown: 2, tollroad: 4, rustbelt: 3, offseason: 1, firstlift: 3, bigear: 2, closingdown: 2, crossingguard: 8, curtaincall: 1, overburden: 2, readingroom: 2, highwater: 6, spillway: 2 };
+const DUCK: Record<string, number> = { hothouse: 2, staredown: 2, tollroad: 4, rustbelt: 3, offseason: 1, firstlift: 3, bigear: 2, closingdown: 2, crossingguard: 8, curtaincall: 1, overburden: 2, readingroom: 2, spillway: 2 };
 
 // every check of one map shares one copy of it, which is let go before the next is built
 for (const { id, size, blurb } of CATALOGUE) describe(id, () => {

@@ -1,9 +1,9 @@
 import type { Kit, MapPlan } from "../kit";
 import { bell } from "../parts/bells";
 import { balcony, building, flowerBox, mass, skyline, STYLES, type Built, type Style } from "../parts/buildings";
-import { CREAM, IRON, STONE, around, beam, on, paint, pole, prism, solid, type Dir, type Face, type Paint, type V2, type V3 } from "../parts/forms";
+import { CREAM, IRON, STONE, around, beam, on, paint, pole, prism, solid, type Dir, type Face, type Paint, type Rect, type V2, type V3 } from "../parts/forms";
 import { cypress, ivy, olive } from "../parts/green";
-import { signboard } from "../parts/inside";
+import { furnish, signboard, type Dress } from "../parts/inside";
 import { colonnade, lowWall } from "../parts/masonry";
 import { skin } from "../parts/mesh";
 import { lit } from "../parts/moods";
@@ -73,12 +73,22 @@ function adrift(k: Kit) {
 // ---------------------------------------------------------------- houses
 function houses(k: Kit): Houses {
   // the palace over the square: up the stair to the closed bridge, or on to the roof
-  const home = building(k, { x0: 7, x1: 17, z0: 17, z1: 26.4, floors: 2, style: own(), doors: [["x-", 23.4, 0, { w: 1.6 }], ["z+", 10, 0, { w: 1.6 }], ["z-", 10.4], ["x-", 19.5, 1, { w: 1.7, bare: true }], ["z-", 15, 1, { bare: true }]], windows: [["z+", 13.6, 1, { w: 1.7, h: 2.1 }], ["z-", 12, 1, { w: 1.7, h: 2.1 }]], balconies: [["z+", 9.6, 1]], stairs: [{ side: "x+", from: 25.1, toward: "-" }], walls: [["x", 21.6, [9.4], 1]], dress: ["shop", "home"], gaps: [["x-", 19.5, 2.4], ["z+", 16, 1.6]], chimneys: [[8.6, 25.2]] });
+  const home = building(k, { x0: 7, x1: 17, z0: 17, z1: 26.4, floors: 2, style: own(), doors: [["x-", 23.4, 0, { w: 1.6 }], ["z+", 10, 0, { w: 1.6 }], ["z-", 10.4], ["x-", 19.5, 1, { w: 1.7, bare: true }], ["z-", 15, 1, { bare: true }]], windows: [["z+", 13.6, 1, { w: 1.7, h: 2.1 }], ["z-", 12, 1, { w: 1.7, h: 2.1 }]], balconies: [["z+", 9.6, 1]], stairs: [{ side: "x+", from: 25.1, toward: "-" }], dress: ["shop", null], gaps: [["x-", 19.5, 2.4], ["z+", 16, 1.6]], chimneys: [[8.6, 25.2]] });
   // and the one across the water
-  const far = building(k, { x0: -21, x1: -12, z0: 9, z1: 22, floors: 2, style: gothic(other()), doors: [["x+", 15.6, 0, { w: 1.6 }], ["z-", -15], ["z+", -15.6], ["z+", -13.8, 1], ["x+", 19.5, 1, { w: 1.7, bare: true }]], windows: [["x+", 11.6, 0], ["x+", 13, 1, { w: 1.7, h: 2.1 }], ["z-", -15, 1, { w: 1.7, h: 2.1 }]], stairs: [{ side: "x-", from: 20.6, toward: "-" }], walls: [["x", 17.6, [-14], 0]], dress: ["tavern", "bedroom"], gaps: [["x+", 19.5, 2.4], ["z-", -17.4, 2.6], ["z+", -16, 2]], chimneys: [[-13.4, 10.6]] });
+  const far = building(k, { x0: -21, x1: -12, z0: 9, z1: 22, floors: 2, style: gothic(other()), doors: [["x+", 15.6, 0, { w: 1.6 }], ["z-", -15], ["z+", -15.6], ["z+", -13.8, 1], ["x+", 19.5, 1, { w: 1.7, bare: true }]], windows: [["x+", 11.6, 0], ["x+", 13, 1, { w: 1.7, h: 2.1 }], ["z-", -15, 1, { w: 1.7, h: 2.1 }]], stairs: [{ side: "x-", from: 20.6, toward: "-" }], dress: [null, "bedroom"], gaps: [["x+", 19.5, 2.4], ["z-", -17.4, 2.6], ["z+", -16, 2]], chimneys: [[-13.4, 10.6]] });
+  // each has a wall across one floor, which stops at the stairs so nobody walks up into it
+  partition(k, 21.6, 7.36, 15.12, 9.4, F1, home.style); partition(k, 17.6, -19.12, -12.36, -14, 0, far.style);
+  const rooms = (kind: Dress, y: number, x0: number, x1: number, cuts: V2[], keep: Rect[], lanes: Rect[]) => { for (const [z0, z1] of cuts) furnish(k, kind, [x0, x1, z0, z1], y, F1 - 0.26, [...keep, ...lanes], undefined, lanes); };
+  rooms("home", F1, 7.4, 16.6, [[17.4, 21.53], [21.67, 26]], [[8.4, 10.4, 20, 23.2], [7, 9.1, 18.3, 20.7], [14, 16, 17, 19.1], [11, 13, 17, 18.6], [8.6, 10.6, 24.3, 26.4], [12.6, 14.6, 24.8, 26.4]], [[15.24, 16.64, 18.2, 26.2], [14.1, 16.64, 24.7, 26.2], [14.1, 16.64, 18.2, 19.8]]);
+  rooms("tavern", 0, -20.6, -12.4, [[9.4, 17.53], [17.67, 21.6]], [[-15, -13, 16, 19.2], [-14.1, -12, 14.4, 16.8], [-16, -14, 9, 11.1], [-16.6, -14.6, 19.9, 22], [-13.6, -12, 10.8, 12.4]], [[-20.64, -19.24, 13.7, 21.7], [-20.64, -18.1, 20.2, 21.7], [-20.64, -18.1, 13.7, 15.3]]);
   // the boat shed under its tiles
   const yard = building(k, { x0: -22, x1: -13, z0: 27, z1: 39, floors: 1, style: { ...STYLES.barn, wall: paint("wood", plan.by(0xb08868, 0x9aa894)), storey: 4, roof: { ...STYLES.barn.roof, m: TILE, pitch: 0.5, over: 0.3 } }, ridge: "z", doors: [["x+", 33.4, 0, { w: 3, h: 3 }], ["z-", -17.4, 0, { w: 2 }], ["z+", -17.4, 0, { w: 2 }]], windows: [["x+", 29.2]], dress: ["workshop"], clear: [[-20, -13.4, 31, 36]] });
   skiff(k, [-17.2, 0.55, 33.4], 0.1, { over: true, tint: 0x2a3034 }); return { home, far, yard };
+}
+/** An inside wall along x with one doorway, and a post at the end by the stairs. */
+function partition(k: Kit, z: number, x0: number, x1: number, door: number, y: number, s: Style) {
+  k.wall(s.inner.surf, "x", z, x0, x1, y, y + F1 - 0.24, 0.14, [{ at: door, w: 1.35, h: 2.2 }], { tint: s.inner.tint }); k.box("wood", x0 < 0 ? x0 : x1, y, z, 0.12, F1 - 0.24, 0.2, { solid: false, bevel: 0.012, tint: s.frame });
+  for (const side of ["z+", "z-"] as const) { const f: Face = { k, side, at: z + (side === "z+" ? 0.07 : -0.07) }; for (const g of [-1, 1]) on(f, "wood", door + g * 0.74, y, 0.015, 0.13, 2.26, 0.04, { tint: s.frame }); on(f, "wood", door, y + 2.2, 0.015, 1.6, 0.13, 0.045, { tint: s.frame }); }
 }
 /** A flat roof lookout on stilts, for drying sheets and shooting people. */
 function altana(k: Kit, x0: number, x1: number, z0: number, z1: number, y: number) { landing(k, x0, x1, y + 1.5, z0, z1, { kind: "wood", legs: y, rails: ["x0", "x1", "z1"] }); for (const x of [x0 + 0.1, x1 - 0.1]) for (const z of [z0 + 0.1, z1 - 0.1]) k.box("wood", x, y + 1.5, z, 0.1, 2.3, 0.1, { tint: 0xa88868, solid: false }); for (const x of [x0 + 0.1, x1 - 0.1]) beam(k, paint("wood", 0xa88868), [x, y + 3.75, z0], [x, y + 3.75, z1], 0.1); k.drape([x0 + 0.1, y + 3.8, z0 + 0.1], [x1 - 0.1, y + 3.8, z0 + 0.1], [x1 - 0.1, y + 3.8, z1 - 0.1], [x0 + 0.1, y + 3.8, z1 - 0.1], 0.22, plan.by([0xf4ece0, 0xe0a878], [0xf4ece0, 0x8ab4b8]), 6); }
