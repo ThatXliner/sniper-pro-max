@@ -18,6 +18,7 @@ import { LIE, relief } from "./relief";
 import { isWet, shoreOf } from "./shore";
 import { damp, isRough, seaMaterial, setShore, waterMaterial } from "./water";
 import { worn } from "./worn";
+import { findRoom, followQuality, roomy, setRoom } from "./room";
 import albedo from "../world/albedo.json";
 import { setWeather, weathered } from "./weather";
 
@@ -74,7 +75,7 @@ function surfaceMaterial(id: SurfaceId, laid = false, rough = false): THREE.Mate
   }
   if (s.decal) {
     m = new THREE.MeshStandardMaterial({ map: surfaceMap(s.tex, "diff"), alphaMap: surfaceMap(s.tex, "arm"), normalMap: s.decal === "relief" ? surfaceMap(s.tex, "nor") : null, roughness: s.rough ?? 1, metalness: 0, vertexColors: true, transparent: true, depthWrite: false });
-    lit(m, "world", { grime: true, decal: true }); materials.set(key, m); return m;
+    lit(m, "world", { grime: true, decal: true }); roomy(m); materials.set(key, m); return m;
   }
   if (id === "lens") { materials.set(id, (m = lensMaterial())); return m; }
   if (id === "lampAir") { const air = lampAirMaterial(); materials.set(id, air); return air; }
@@ -98,6 +99,7 @@ function surfaceMaterial(id: SurfaceId, laid = false, rough = false): THREE.Mate
   if (s.deep) relief(m, { deep: s.deep, land: s.land, slopes: s.slopes, tile: s.tile });
   if (s.weathered !== undefined) weathered(m, s.weathered); if (s.dune) damp(m);
   if (s.worn) worn(m, s.worn);
+  if (s.emissive === undefined) roomy(m, { edges: id !== "cloth" });
   materials.set(key, m);
   return m;
 }
@@ -246,7 +248,7 @@ function propMeshes(id: PropId) {
         const src = o.material as THREE.MeshPhysicalMaterial, glass = src.transmission > 0 && src.name.endsWith("_glass");
         // glass that bends light makes three draw the whole map a second time, every frame, for the sake of a lamp
         if (src.transmission > 0) src.transmission = 0;
-        m = lit(src, "prop"); if (glass) { m.transparent = true; m.opacity = 0.25; m.depthWrite = false; } else if (m.transparent) { m.transparent = false; m.alphaTest = 0.5; } seen.set(o.material, m);
+        m = lit(src, "prop"); roomy(m); if (glass) { m.transparent = true; m.opacity = 0.25; m.depthWrite = false; } else if (m.transparent) { m.transparent = false; m.alphaTest = 0.5; } seen.set(o.material, m);
       }
       const mesh = new THREE.Mesh(o.geometry, m); mesh.matrix.copy(o.matrixWorld); out.push(mesh);
     });
@@ -275,7 +277,7 @@ async function swap(next: NonNullable<typeof shown>) {
 }
 
 export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, last?: boolean) => void = () => {}): Promise<World> {
-  const kit = buildKit(def), group = new THREE.Group(), rough = isRough(def), shore = rough ? null : shoreOf(kit, def.bounds); setShore(shore);
+  const kit = buildKit(def), group = new THREE.Group(), room = findRoom(kit.soup, def.bounds), rough = isRough(def), shore = rough ? null : shoreOf(kit, def.bounds); setShore(shore);
   const shape = (b: Batch) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(b.nor, 3));
@@ -331,7 +333,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   stage("Waiting on textures"); await texturesReady(); stage("Building the map", true);
   pipe.setLook(def.look, def.sky.sunColor);
   pipe.shadows.renderStatic(scene, bounds);
-  setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
+  setRoom(await room); followQuality(() => pipe.quality); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   await swap({ group, sky: hdr, light });
   return { def, group, collision: new Collision(kit.soup), sun, bounds, stamp: stamp(kit), belfry };
 }

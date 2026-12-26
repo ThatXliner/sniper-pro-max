@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { liftPeople } from "./room";
 
 /** Uniforms every lit material shares. Mutate `.value`, never replace the holder. */
 export const shared = {
@@ -205,6 +206,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
     if (o.cloth) s.fragmentShader = "#define SPM_CLOTH\n" + s.fragmentShader;
   };
   mat.customProgramCacheKey = () => JSON.stringify([kind, !!o.grime, !!o.cloth, !!o.leaf, !!o.laid, o.objectDetail?.scale, o.objectDetail?.gain, o.extraFragment ?? "", ...(o.decal ? ["decal"] : [])]);
+  if (kind === "actor") liftPeople(mat);
   return mat;
 }
 
