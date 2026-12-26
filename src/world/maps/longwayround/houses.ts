@@ -1,0 +1,62 @@
+import type { Kit } from "../../kit";
+import { rod, shade } from "../../steelwork";
+import { aerial, balcony, mass, type Style } from "../../parts/buildings";
+import { beam, on, paint, pole, prism, sign, spot, step, type Dir, type Face, type Paint, type V2 } from "../../parts/forms";
+import { colonnade } from "../../parts/masonry";
+import { tank } from "../../parts/steel";
+import { facing, S, vigas } from "./look";
+
+const flat = { bevel: 0 } as const;
+/** A rectangle that starts at a wall and comes `out` from it, whichever way the wall faces. */
+const off = (side: Dir, at: number, a: number, b: number, out: number, back = 0) => { const s = sign(side), p = at - s * back, q = at + s * out, [lo, hi] = [Math.min(p, q), Math.max(p, q)]; return side[0] === "x" ? { x0: lo, x1: hi, z0: a, z1: b } : { x0: a, x1: b, z0: lo, z1: hi }; };
+const ends = (side: Dir): [Dir, Dir] => (side[0] === "x" ? ["z-", "z+"] : ["x-", "x+"]);
+
+/** Points along the top of a wall, as the mud towns of the inner desert have them. */
+export function teeth(f: Face, a: number, b: number, y: number, tint: number, every = 0.95) { const n = Math.max(1, Math.round((b - a) / every)), w = (b - a) / n, X = f.side[0] === "x", s = sign(f.side), [c, d] = [f.at - s * 0.28, f.at - s * 0.02]; for (let i = 0; i < n; i++) { const u = a + w * (i + 0.5), big = i === 0 || i === n - 1 ? 1.5 : 1; prism(f.k, paint("limewash", tint), X ? "x" : "z", Math.min(c, d), Math.max(c, d), [[u - w * 0.42, y], [u + w * 0.42, y], [u, y + 0.62 * big]], false); } }
+/** Rows of small three-cornered holes high in a wall, that let the heat out. */
+export function vents(f: Face, u: number, y: number, n = 5) { for (let j = 0; j < 3; j++) for (let i = 0; i < n - j; i++) { const c = u + (i - (n - j - 1) / 2) * 0.42, [p, q, r] = [spot(f, c - 0.13, y + j * 0.36, 0.012), spot(f, c + 0.13, y + j * 0.36, 0.012), spot(f, c, y + j * 0.36 + 0.24, 0.012)], [ox, oz] = step(f.side); const right = f.side === "z+" || f.side === "x-"; f.k.poly("rubber", right ? [p, q, r] : [q, p, r], [ox, 0, oz], [[0, 0], [0.2, 0], [0.1, 0.2]], 0x3a2e28, false, false); } }
+/** Upper rooms pushed out over the street on beams. The top is one more place to land. */
+export function bay(k: Kit, side: Dir, at: number, a: number, b: number, y: number, out: number, style: Style, floors = 1) {
+  mass(k, { ...off(side, at, a, b, out, 0.1), y, floors, style: { ...style, base: undefined }, faces: [side, ...ends(side)], blank: ends(side), bare: [{ "x+": "x-", "x-": "x+", "z+": "z-", "z-": "z+" }[side] as Dir] });
+  const f = facing(k, side, at), n = Math.max(1, Math.round((b - a) / 1.3)); for (let i = 0; i <= n; i++) { const u = a + 0.18 + ((b - a - 0.36) * i) / n; on(f, "wood", u, y - 0.2, out / 2, 0.16, 0.2, out + 0.16, { ...flat, tint: 0xb08860 }); beam(k, paint("wood", 0xa07850), spot(f, u, y - 0.9, 0.02), spot(f, u, y - 0.18, out * 0.8), 0.12, 0.12); }
+}
+/** A window box of turned wood, closed on all sides, so somebody can look out unseen. Its lid is flat. */
+export function screenBox(f: Face, u: number, y: number, w: number, high = 1.9, deep = 0.75, tint = 0xa87048) {
+  on(f, "wood", u, y, deep / 2, w, high, deep, { solid: true, bevel: 0.02, tint: shade(tint, 0.62) }); const n = Math.round(w / 0.22), D = deep + 0.025, bar = (p: number, q: number, a: number, b: number) => on(f, "wood", p, q, D, a, b, 0.05, { ...flat, tint });
+  for (let i = 0; i <= n; i++) bar(u - w / 2 + (w * i) / n, y + 0.5, i % n ? 0.05 : 0.12, high - 0.7); for (let q = 0.5; q < high - 0.1; q += 0.24) bar(u, y + q, w, 0.045); bar(u, y + 0.04, w + 0.06, 0.42); on(f, "wood", u, y + high, deep / 2 + 0.05, w + 0.26, 0.1, deep + 0.24, { solid: true, bevel: 0.02, tint }); on(f, "wood", u, y - 0.12, deep / 2, w + 0.1, 0.12, deep + 0.08, { ...flat, tint });
+  for (const e of [-1, 1]) { for (let i = 1; i < 4; i++) { const p = spot(f, u + e * (w / 2 + 0.012), y + 0.5, (deep * i) / 4); f.k.box("wood", ...p, 0.05, high - 0.7, 0.05, { ...flat, solid: false, tint }); } beam(f.k, paint("wood", tint), spot(f, u + e * (w / 2 - 0.12), y - 0.75, 0.03), spot(f, u + e * (w / 2 - 0.12), y - 0.1, deep * 0.85), 0.1, 0.12); }
+}
+/** Half a cylinder laid on a flat roof. Good to run along and to slide off. */
+export function barrel(k: Kit, axis: "x" | "z", mid: number, w: number, a: number, b: number, y: number, rise = w * 0.4, m: Paint = paint("limewash", 0xf8ecd4)) { const n = 10, line: V2[] = Array.from({ length: n + 1 }, (_, i) => { const t = Math.PI * (1 - i / n); return [mid + (Math.cos(t) * w) / 2, y + Math.sin(t) * rise]; }); prism(k, m, axis, a, b, line); for (const c of [a - 0.06, b - 0.12]) prism(k, paint(m.surf, shade(m.tint, 0.86)), axis, c, c + 0.18, line.map(([u, v]): V2 => [mid + (u - mid) * 1.05, v + (v > y + 0.01 ? 0.08 : 0)]), false); }
+/** Sheets of tin on poles, nailed up against a wall for shade. */
+export function tinShade(k: Kit, x0: number, x1: number, z0: number, z1: number, y: number, lo: number, hi: number, tint = 0xc8b8a4) { prism(k, paint("corrugated", tint), "z", z0, z1, [[x0, y + lo], [x1, y + hi], [x1, y + hi + 0.07], [x0, y + lo + 0.07]]); for (const z of [z0 + 0.15, z1 - 0.15]) { pole(k, paint("wood", 0xa88058), [x0 + 0.12, y, z], [x0 + 0.12, y + lo, z], 0.05, true); pole(k, paint("wood", 0xa88058), [x1 - 0.12, y, z], [x1 - 0.12, y + hi, z], 0.05, true); beam(k, paint("wood", 0xa88058), [x0, y + lo - 0.05, z], [x1, y + hi - 0.05, z], 0.08); } }
+/** A storey nobody has finished: columns, bars sticking out of them, a floor over half of it and the first courses of a wall. */
+export function halfBuilt(k: Kit, x0: number, x1: number, z0: number, z1: number, y: number, cover = 0.62, courses: [Dir, number, number, number][] = []) {
+  const nx = Math.max(1, Math.round((x1 - x0) / 3.6)), nz = Math.max(1, Math.round((z1 - z0) / 3.6)), high = 3.1, zc = z0 + (z1 - z0) * cover;
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) { const x = x0 + 0.2 + ((x1 - x0 - 0.4) * i) / nx, z = z0 + 0.2 + ((z1 - z0 - 0.4) * j) / nz, under = z < zc, h = under ? high : 1.4 + ((i * 1.7 + j) % 1.6); k.box("concrete", x, y, z, 0.36, h, 0.36, { ...flat, tint: 0xe8dcd0 }); const top = under ? y + high + 0.26 : y + h; for (const a of [-0.11, 0.11]) for (const b of [-0.11, 0.11]) rod(k, [x + a, top, z + b], [x + a * 1.3, top + 0.7 + ((i + j * 2 + a * 5) % 0.4), z + b * 1.5], 0.014, 0x9a5a3a, "rust", 4); }
+  k.slab("concrete", x0 - 0.3, x1 + 0.3, y + high, y + high + 0.26, z0 - 0.3, zc + 0.4, { ...flat, tint: 0xe0d4c8 }); for (const [side, a, b, h] of courses) { const X = side[0] === "x", c = side === "x-" ? x0 + 0.2 : side === "x+" ? x1 - 0.2 : side === "z-" ? z0 + 0.2 : z1 - 0.2; k.wall("tanBrick", X ? "z" : "x", c, a, b, y, y + h, 0.2, [], { tint: 0xffe0cc }); for (let u = a, i = 0; u < b - 0.5; u += 0.9, i++) if (i % 2) k.wall("tanBrick", X ? "z" : "x", c, u, u + 0.5, y + h, y + h + 0.22, 0.2, [], { tint: 0xf8d4bc }); }
+}
+/** A mud tower for pigeons: holes in rows, pegs to land on, and a flat top. */
+export function dovecote(k: Kit, x: number, y: number, z: number, r = 1.9, high = 8.6) {
+  const m = paint("mud", 0xfff0e0), top = r * 0.66; k.cyl(m.surf, x, y, z, r, top, high, 20, { tint: m.tint }); k.cyl("limewash", x, y + high, z, top + 0.22, top + 0.3, 0.3, 20, { tint: 0xf4e4cc }); k.cyl("limewash", x, y + high * 0.45, z, r * 0.86 + 0.06, r * 0.85 + 0.06, 0.22, 20, { solid: false, tint: 0xf4e4cc }); const at = (h: number) => r + ((top - r) * h) / high;
+  for (let j = 0; j < 7; j++) { const h = 1.3 + j * 0.98 + (j > 2 ? 0.4 : 0), q = at(h), n = 10; if (h > high - 0.5) break; for (let i = 0; i < n; i++) { const a = ((i + (j % 2) * 0.5) / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); k.box("rubber", x + c * (q - 0.02), y + h, z + s * (q - 0.02), 0.2, 0.24, 0.08, { ...flat, solid: false, yaw: -a + Math.PI / 2, tint: 0x3a2e28 }); if (j % 2) rod(k, [x + c * (q - 0.1), y + h - 0.12, z + s * (q - 0.1)], [x + c * (q + 0.42), y + h - 0.08, z + s * (q + 0.42)], 0.035, 0xa87850, "wood", 5); } }
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.cyl("limewash", x + Math.cos(a) * (top + 0.1), y + high + 0.3, z + Math.sin(a) * (top + 0.1), 0.16, 0.02, 0.5, 6, { solid: false, tint: 0xf4e4cc }); }
+}
+/** Arches along the front of a house with a terrace over them. */
+export function porch(k: Kit, side: Dir, at: number, a: number, b: number, y: number, out: number, m: Paint, bay_ = 2.7) { const s = sign(side), r = off(side, at, a, b, out); colonnade(k, side, at + s * (out - 0.25), a + 0.25, b - 0.25, y, { bay: bay_, high: 2.2, top: S - 0.02, m, trim: paint("sandstone", 0xfff4e4), thick: 0.5 }); k.slab("floorTile", r.x0, r.x1, y + S - 0.26, y + S, r.z0, r.z1, { ...flat, tint: 0xfff0e0 }); }
+
+/** The kinds of front along a street, so that no two next to each other are the same house in another colour. */
+export type Front = "low" | "plain" | "jetty" | "step" | "loggia" | "tin" | "raw" | "tall" | "screen";
+/** One house of a row at the edge of the map. It goes `deep` back from its front, and what hangs over the street can be stood on. */
+export function front(k: Kit, kind: Front, side: Dir, at: number, a: number, b: number, y: number, style: Style, deep = 7) {
+  const [e0, e1] = ends(side), f = facing(k, side, at), base = off(side, at, a, b, 0, deep), L = b - a, mid = (a + b) / 2, m = style.wall, one = (o: Partial<Parameters<typeof mass>[1]> = {}) => mass(k, { ...base, y, floors: 1, style, faces: [side, e0, e1], blank: [e0, e1], doors: [[side, a + L * 0.32]], ...o }), up = y + S;
+  if (kind === "low") { one(); teeth(f, a + 0.1, b - 0.1, up + 0.66, 0xfaf0e0); vents(f, b - L * 0.25, y + 2.35, 4); tank(k, side[0] === "x" ? at - sign(side) * 3 : mid, up, side[0] === "x" ? mid : at - sign(side) * 3, { r: 0.7, high: 1.2, legs: 0.6, steel: true, tint: 0xd8c8b0 }); }
+  else if (kind === "plain") { one({ floors: 2 }); balcony(f, a + L * 0.32, up, 2.8, 1, { wood: true }); on(f, "wood", a + L * 0.32, up, 0.06, 1.1, 2.2, 0.06, { tint: style.door.tint }); vigas(f, a, b, y + 2 * S); }
+  else if (kind === "jetty") { one({ floors: 2, blank: [e0, e1, [side, a + 0.5, b - 0.5]] }); bay(k, side, at, a + 0.5, b - 0.5, up, 1.05, { ...style, wall: style.upper ?? m }); }
+  else if (kind === "step") { one(); const r = off(side, at - sign(side) * 2.2, a + L * 0.38, b, 0, deep - 2.2); mass(k, { ...r, y: up, floors: 1, style: { ...style, base: undefined }, faces: [side, e0, e1], blank: [e0, e1], doors: [[side, a + L * 0.62]] }); vigas(f, a, b, up); }
+  else if (kind === "loggia") { one({ bare: [side] }); const n = Math.max(2, Math.round((L - 0.8) / 2.6)); colonnade(k, side, at - sign(side) * 0.3, a + 0.4, b - 0.4, up, { bay: (L - 0.8) / n, high: 1.8, top: 2.9, m: style.upper ?? m, trim: paint("sandstone", 0xfff4e4), thick: 0.5, round: true }); const r = off(side, at + sign(side) * 0.25, a, b, 0, deep + 0.25); k.slab("clay", r.x0, r.x1, up + 2.94, up + 3.2, r.z0, r.z1, { ...flat, tint: 0xfff0e0 }); const i = off(side, at - sign(side) * 2.6, a, b, 0, deep - 2.6); k.slab(m.surf, i.x0, i.x1, up - 0.1, up + 2.94, i.z0, i.z1, { ...flat, tint: shade(m.tint, 0.92) }); on(facing(k, side, at - sign(side) * 2.6), "wood", mid, up, 0.05, 1.3, 2.2, 0.08, { tint: style.door.tint }); }
+  else if (kind === "tin") { one({ style: { ...style, roof: { kind: "gable", m: paint("corrugated", 0xd8b8a0), pitch: 0.36, over: 0.5 }, crown: undefined }, ridge: side[0] === "x" ? "z" : "x" }); on(f, "shutter", b - L * 0.28, y + 0.05, 0.05, 2.6, 2.5, 0.08, { tint: 0x7ab0a8 }); }
+  else if (kind === "raw") { one(); const r = off(side, at - sign(side) * 0.5, a + 0.6, b - 0.6, 0, deep - 1); halfBuilt(k, r.x0, r.x1, r.z0, r.z1, up, 0.6, [[side, side[0] === "x" ? r.z0 + 0.5 : r.x0 + 0.5, side[0] === "x" ? r.z0 + 3.6 : r.x0 + 3.6, 1]]); }
+  else if (kind === "tall") { one({ floors: 2 }); const r = off(side, at - sign(side) * 0.6, a + 0.4, a + L * 0.5, 0, deep - 1); mass(k, { ...r, y: up + S, floors: 1, style: { ...style, base: undefined }, faces: [side, e0, e1], blank: [e0, e1] }); teeth(facing(k, side, at - sign(side) * 0.6), a + 0.5, a + L * 0.5 - 0.1, up + 2 * S + 0.66, 0xfaf0e0); vents(f, b - L * 0.24, up + S - 1.5, 5); const p = off(side, at - sign(side) * 3, 0, 1, 0, 1); aerial(k, side[0] === "x" ? p.x0 : b - 1.5, up + S, side[0] === "x" ? b - 1.5 : p.z0); }
+  else { one({ floors: 2 }); screenBox(f, a + L * 0.32, up + 0.7, 2); if (L > 9) screenBox(f, b - L * 0.24, up + 0.7, 1.5, 1.7, 0.6, 0x5a98a0); teeth(f, a + 0.1, b - 0.1, up + S + 0.66, 0xfaf0e0, 1.3); }
+}
