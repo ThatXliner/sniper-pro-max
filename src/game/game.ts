@@ -14,7 +14,7 @@ import { Credit } from "./credit";
 import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
-import { aims, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, PACKS, earnsXp, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
+import { aims, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, online, untimed, zeroLift, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Fx } from "./fx";
@@ -43,7 +43,7 @@ import { Player } from "./player";
 import { Rig } from "./rig";
 import { Sandbox, SLOWMO, type Spot } from "./sandbox";
 import { STUDIO, studioWall } from "./studio";
-import { Score } from "./score";
+import { Score, type Award } from "./score";
 import { Shade, Shades } from "./shade";
 import { blinds, caught, inkOf, HOP, SHOVE, thrower } from "./throws";
 import { RULES, settled } from "../net/protocol";
@@ -99,7 +99,14 @@ export class Game {
     this.input.raw = settings.rawMouse; this.input.onLock = (l) => { if (!l && this.phase === "playing") { this.setPhase("paused"); this.live?.leaveField(); if (this.live) this.self.alive = false; } };
   }
   /** Whether anybody you can shoot here counts toward your level. Real people always do. */
-  get levelling() { return !this.score.practice && (!!this.live || earnsXp(levelOf(this.settings))); }
+  get levelling() { return !this.score.practice && (!!this.live || XP_RATE[levelOf(this.settings)] > 0); }
+  /** What a kill or assist on this one is worth toward your level, times its points. Real players always count once. */
+  private xpRate(real: boolean) { return real ? 1 : XP_RATE[levelOf(this.settings)]; }
+  /** The awards, then the chain's bonus and the level's, so the XP shown adds up to what the bar gains. */
+  private xpLines(awards: Award[], chain: number, earned: number, rate: number): Award[] {
+    const lines = chain ? [...awards, { text: "Chain bonus", points: chain }] : [...awards], extra = earned - lines.reduce((n, a) => n + a.points, 0);
+    return extra > 0 ? [...lines, { text: `${DIFFICULTY[levelOf(this.settings)].name} ×${rate}`, points: extra }] : lines;
+  }
   private setPhase(p: Phase, r?: Result) { if (p === "menu") this.reel.leave(); else if (p !== "playing" && !this.coda) this.reel.rest(p === "over" || !!this.live); this.phase = p; if (p !== "playing") { this.offer(false); /* a key you were holding is let go of by the pause, which isn't asking for a wall */ if (this.gadgets?.mark?.to === "wall") this.gadgets.mark = null; } this.hud.root.classList.toggle("on", p === "playing"); this.onPhase(p, r); }
   /** What you carry in this life. Everything about play reads this, and `loadout`, `base` and `primary` are for the menus, which show what's saved. */
   private outfit: Outfit;
@@ -373,9 +380,9 @@ export class Game {
   }
   /** Your own share of somebody else's kill, with the same toast and XP a kill of yours gets. */
   private cheer(v: Bot, weapon: string, kill: boolean) {
-    const had = this.score.xp, earns = v.real || earnsXp(levelOf(this.settings)), r = kill ? this.score.helpedKill(weapon, this.player.pos.distanceTo(v.pos), this.now, earns) : null, awards = r ? r.awards : [this.score.assist(earns)];
-    const earned = this.score.practice ? 0 : this.score.xp - had, bonus = earned - awards.reduce((n, a) => n + a.points, 0);
-    if (earned) { this.hud.awards(bonus > 0 ? [...awards, { text: "Chain bonus", points: bonus }] : awards, " XP"); this.onXp(); } else this.hud.awards(this.sandbox ? awards.map((a) => ({ ...a, points: 0 })) : awards);
+    const had = this.score.xp, rate = this.xpRate(v.real), r = kill ? this.score.helpedKill(weapon, this.player.pos.distanceTo(v.pos), this.now, rate) : null, awards = r ? r.awards : [this.score.assist(rate)];
+    const earned = this.score.practice ? 0 : this.score.xp - had;
+    if (earned) { this.hud.awards(this.xpLines(awards, r?.chain ?? 0, earned, rate), " XP"); this.onXp(); } else this.hud.awards(this.sandbox ? awards.map((a) => ({ ...a, points: 0 })) : awards);
     if (r?.multi) this.hud.multikill(r.multi.level, r.multi.name);
   }
   private point(team: 0 | 1, k: Actor, v: Actor, gun: string, head: boolean) {
@@ -410,12 +417,10 @@ export class Game {
     if (!killed) { this.audio.hit("mark", hear, head ? 1.5 : 1); return; }
     this.gadgets.reward(); this.self.kills++; if (zone === "head") this.self.heads++; if (!this.live) this.helped(v, this.self);
     const saved = !!bot.target && !bot.target.human && this.now - bot.lastSeen < 1;
-    const info = { zone, distance: dist, tags, revenge: this.nemesis === v, saved, weapon }, had = this.score.xp, r = this.score.kill(info, this.now, bot.real || earnsXp(levelOf(this.settings))); this.reel.kill({ ...info, tags: { ...tags }, chain: this.score.chained, run: this.score.run }); this.reel.tape.note("kill", weapon, v.name, zone === "head", this.rigs.indexOf(bot.rig), p, from.pos.clone().setY(from.pos.y + 1.5), this.score.chained); if (this.nemesis === v) this.nemesis = null;
+    const info = { zone, distance: dist, tags, revenge: this.nemesis === v, saved, weapon }, had = this.score.xp, rate = this.xpRate(bot.real), r = this.score.kill(info, this.now, rate); this.reel.kill({ ...info, tags: { ...tags }, chain: this.score.chained, run: this.score.run }); this.reel.tape.note("kill", weapon, v.name, zone === "head", this.rigs.indexOf(bot.rig), p, from.pos.clone().setY(from.pos.y + 1.5), this.score.chained); if (this.nemesis === v) this.nemesis = null;
     this.audio.dip(hear, head ? 0.35 : 0.45); this.audio.hit(head ? "ding" : "kill", hear); this.felt = performance.now() + hear * 1000; if (head && !this.live) this.slow = 0.055;
     const earned = this.score.practice ? 0 : this.score.xp - had;
-    // the chain's bonus has no line of its own among the awards, and the XP shown has to add up to what the bar gains
-    const bonus = earned - r.awards.reduce((n, a) => n + a.points, 0);
-    if (earned) { this.hud.awards(bonus > 0 ? [...r.awards, { text: "Chain bonus", points: bonus }] : r.awards, " XP"); this.onXp(); } else this.hud.awards(this.sandbox ? r.awards.map((a) => ({ ...a, points: 0 })) : r.awards); if (r.multi) this.hud.multikill(r.multi.level, r.multi.name); if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`); else if (r.multi && this.score.run > Math.max(4, r.multi.level)) this.hud.runText(`${this.score.run} in a row`);
+    if (earned) { this.hud.awards(this.xpLines(r.awards, r.chain, earned, rate), " XP"); this.onXp(); } else this.hud.awards(this.sandbox ? r.awards.map((a) => ({ ...a, points: 0 })) : r.awards); if (r.multi) this.hud.multikill(r.multi.level, r.multi.name); if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`); else if (r.multi && this.score.run > Math.max(4, r.multi.level)) this.hud.runText(`${this.score.run} in a row`);
     this.point(0, this.self, v, weapon, zone === "head");
   }
 

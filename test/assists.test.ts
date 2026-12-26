@@ -39,7 +39,7 @@ test("one death pays once, and your own damage or your own side's doesn't count"
 });
 
 test("an assist is its own count, pays a little XP only where kills do, and is kept in the career", () => {
-  const s = new Score(), t = new Score(); expect(s.assist().points).toBeGreaterThan(0); t.assist(false);
+  const s = new Score(), t = new Score(); expect(s.assist().points).toBeGreaterThan(0); t.assist(0);
   expect([s.assists, s.kills, s.run]).toEqual([1, 0, 0]); expect(s.xp).toBeGreaterThan(0); expect(t.xp).toBe(0); expect(t.points).toBeGreaterThan(0);
   const k = new Score(); k.kill({ zone: "torso", distance: 5, tags: { scoped: true, sinceScoped: 9, airborne: false, sliding: false, walls: 0, smoke: false, bodies: 0 }, revenge: false, saved: false, weapon: "AK" }, 0); expect(s.xp).toBeLessThan(k.xp);
   let kept: string | null = null; const c = new Career({ getItem: () => kept, setItem: (_, v) => { kept = v; } }); c.bank(s); s.assist(); c.bank(s); c.bank(s); expect([c.totals.assists, c.totals.kills]).toEqual([2, 0]);

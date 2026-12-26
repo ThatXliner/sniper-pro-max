@@ -40,7 +40,11 @@ test("a level crossed mid-match is told once, and banking the match doesn't tell
   const reached = xp(); expect(ups).toEqual([2]); expect(career.totals.xp).toBe(0); career.bank(score); expect(ups).toEqual([2]); expect([xp(), career.totals.xp, career.pending(score)]).toEqual([reached, reached, 0]);
 });
 test("practice earns nothing toward the level shown", () => { const s = new Score(true); s.kill({ zone: "head", distance: 20, tags: noTags(), revenge: false, saved: false, weapon: "AWP" }, 0); expect(new Career({ getItem: () => null, setItem: () => {} }).pending(s)).toBe(0); });
-test("kills count toward your level from Normal up", () => { const { earnsXp, LEVELS } = require("../src/game/config"); expect(LEVELS.filter(earnsXp)).toEqual(["normal", "sharp", "sweaty", "promax"]); });
+test("kills count toward your level from Normal up, and the harder bots pay more", () => { const { XP_RATE, LEVELS } = require("../src/game/config"); expect(LEVELS.filter((d: string) => XP_RATE[d] > 0)).toEqual(["normal", "sharp", "sweaty", "promax"]); const paid = LEVELS.map((d: string) => XP_RATE[d]).filter((r: number) => r > 0); for (let i = 1; i < paid.length; i++) expect(paid[i]).toBeGreaterThan(paid[i - 1]); });
+test("a kill on harder bots adds its points times the level's rate, and the points stay the same", () => {
+  const kill = (rate: number) => { const s = new Score(); s.kill({ zone: "head", distance: 20, tags: noTags(), revenge: false, saved: false, weapon: "AWP" }, 0, rate); return s; };
+  const once = kill(1), sweaty = kill(2), none = kill(0); expect(sweaty.xp).toBe(once.xp * 2); expect(none.xp).toBe(0); expect([sweaty.points, none.points]).toEqual([once.points, once.points]); expect(Number.isInteger(kill(1.25).xp)).toBe(true);
+});
 test("the level-up chime is a cue that ships and stays small", () => {
   const { existsSync, statSync } = require("node:fs"); expect(JSON.parse(require("node:fs").readFileSync("src/engine/cues.json", "utf8"))).toContain("levelup");
   expect(existsSync("public/audio/levelup.webm")).toBe(true); expect(statSync("public/audio/levelup.webm").size).toBeLessThan(60_000);

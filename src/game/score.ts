@@ -30,7 +30,7 @@ export class Score {
   hold(dt: number, most = Infinity) { const n = Math.min(dt, most - this.held); if (n <= 0) return; this.lastKill += n; if (most < Infinity) this.held += n; }
   /** How much of the time to add to the chain is left, from 1 to 0. */
   left(now: number) { return this.chain ? Math.max(0, 1 - (now - this.lastKill) / MULTI_WINDOW) : 0; }
-  kill(k: KillInfo, now: number, /** whether this kill counts toward your level */ earns = true): { awards: Award[]; multi: { level: number; name: string } | null; run: string | null } {
+  kill(k: KillInfo, now: number, /** how many times its points this kill adds to your level */ rate = 1): { awards: Award[]; chain: number; multi: { level: number; name: string } | null; run: string | null } {
     this.chain = now - this.lastKill < MULTI_WINDOW ? this.chain + 1 : 1; this.lastKill = now; this.held = 0;
     this.kills++; this.run++; this.best = Math.max(this.best, this.run); this.longest = Math.max(this.longest, k.distance); this.bestMulti = Math.max(this.bestMulti, this.chain);
     const g = this.gun(k.weapon); g.kills++; if (k.zone === "head") g.heads++; if (this.chain === 3) this.triples++; if (k.tags.walls > 0) this.walls++;
@@ -47,14 +47,14 @@ export class Score {
     if (k.distance > 45) add(`${Math.round(k.distance)} m`, Math.round(k.distance));
     if (k.saved) add("Saved a teammate", 50);
     if (k.revenge) add("Payback", 50);
-    const name = chainName(this.chain), got = a.reduce((s, x) => s + x.points, 0) + (name ? this.chain * 50 : 0); this.points += got; if (earns) this.xp += got;
-    return { awards: a, multi: name ? { level: this.chain, name } : null, run: RUNS[this.run] ?? null };
+    const name = chainName(this.chain), chain = name ? this.chain * 50 : 0, got = a.reduce((s, x) => s + x.points, 0) + chain; this.points += got; this.xp += Math.round(got * rate);
+    return { awards: a, chain, multi: name ? { level: this.chain, name } : null, run: RUNS[this.run] ?? null };
   }
   /** You hurt someone and somebody else finished them. Worth a little, and nothing to the run or the chain. */
-  assist(earns = true): Award { this.assists++; this.points += ASSIST_POINTS; if (earns) this.xp += ASSIST_POINTS; return { text: "Assist", points: ASSIST_POINTS }; }
+  assist(rate = 1): Award { this.assists++; this.points += ASSIST_POINTS; this.xp += Math.round(ASSIST_POINTS * rate); return { text: "Assist", points: ASSIST_POINTS }; }
   /** You did most of the damage and somebody else finished them, so it's a kill for you as well, under its own name. */
-  helpedKill(weapon: string, distance: number, now: number, earns = true) {
-    const r = this.kill({ zone: "torso", distance, tags: noTags(), revenge: false, saved: false, weapon }, now, earns); r.awards[0] = { ...r.awards[0]!, text: "Assist count as kill" }; return r;
+  helpedKill(weapon: string, distance: number, now: number, rate = 1) {
+    const r = this.kill({ zone: "torso", distance, tags: noTags(), revenge: false, saved: false, weapon }, now, rate); r.awards[0] = { ...r.awards[0]!, text: "Assist count as kill" }; return r;
   }
   /** Kills in the chain you're on. */
   get chained() { return this.chain; }
