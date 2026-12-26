@@ -229,12 +229,15 @@ export class SunShadows {
   private staticRT: THREE.WebGLRenderTarget;
   private dynRT: THREE.WebGLRenderTarget;
   private depth = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
-  constructor(private r: THREE.WebGLRenderer, staticSize: number, private dynSize = 2048) {
+  private level: [THREE.Scene, THREE.Box3] | null = null;
+  /** @param old the maps these take over from, which are thrown away. The level is drawn again at once, since until it is WebGL turns down everything that asks for its shadow */
+  constructor(private r: THREE.WebGLRenderer, staticSize: number, old?: SunShadows, private dynSize = 2048) {
     this.staticRT = this.target(staticSize);
     this.dynRT = this.target(dynSize);
     shared.uShStatic.value = this.staticRT.depthTexture;
     shared.uShDyn.value = this.dynRT.depthTexture;
     shared.uShTexel.value.set(1 / staticSize, 1 / dynSize);
+    if (old) { if (old.level) this.renderStatic(...old.level); for (const rt of [old.staticRT, old.dynRT]) { rt.depthTexture?.dispose(); rt.dispose(); } }
   }
   private target(n: number) {
     const rt = new THREE.WebGLRenderTarget(n, n, { depthBuffer: true, generateMipmaps: false });
@@ -271,6 +274,7 @@ export class SunShadows {
     scene.overrideMaterial = null; scene.background = bg; scene.environment = env;
   }
   renderStatic(scene: THREE.Scene, bounds: THREE.Box3) {
+    this.level = [scene, bounds];
     const c = bounds.getCenter(new THREE.Vector3()), half = bounds.getSize(new THREE.Vector3()).length() / 2 * 0.86;
     this.aim(this.cam, c, half, Math.max(120, half * 1.3), this.staticRT.width, shared.uShStaticM.value);
     this.draw(scene, this.cam, this.staticRT, LAYER.staticShadow);

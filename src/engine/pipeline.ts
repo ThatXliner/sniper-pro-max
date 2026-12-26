@@ -3,15 +3,9 @@ import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { GI_GLSL, NOISE_GLSL, SHADOW_GLSL, SunShadows, shared } from "./lighting";
 import type { Look } from "../world/kit";
 import type { Veil } from "../game/passage";
+import { PRESETS, qualityOf, type Graphics, type Quality } from "./graphics";
+import { setRoomDetail } from "./room";
 import { setSeen } from "./water";
-
-export interface Quality { scale: number; msaa: number; shadow: number; steps: number; ao: boolean; /** how far a reflection in water looks for what stands in it, in steps */ mirror: number; /** how finely cracks sink in */ relief: number }
-export const QUALITY = {
-  high: { scale: 1, msaa: 4, shadow: 6144, steps: 20, ao: true, mirror: 14, relief: 1 },
-  medium: { scale: 0.85, msaa: 4, shadow: 4096, steps: 14, ao: true, mirror: 11, relief: 0.6 },
-  low: { scale: 0.65, msaa: 2, shadow: 2048, steps: 8, ao: false, mirror: 0, relief: 0 },
-} satisfies Record<string, Quality>;
-export type QualityId = keyof typeof QUALITY;
 
 export const MAX_SMOKE = 6, /** and banks of powder smoke, in the slots after them */ MAX_POWDER = 3;
 /** A smoke is solid to bots and to the eye alike: nothing shows down a line that passes this share of its radius from the middle, unless the line is shorter than NEAR metres or the cloud is under MIN_SOLID across */
@@ -102,9 +96,9 @@ export class Pipeline {
   private ups: THREE.WebGLRenderTarget[] = [];
   private ao; private aoBlur; private volume; private volBlur; private down; private up; private final;
   private size = new THREE.Vector2();
-  quality: Quality = QUALITY.high;
+  quality!: Quality;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, graphics: Graphics = PRESETS.high) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false, depth: false });
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -395,15 +389,15 @@ export class Pipeline {
       uScene: { value: null }, uAo: { value: null }, uVol: { value: null }, uBloom: { value: null }, uSoft: { value: null }, uExposure: { value: 1 }, uBloomK: { value: 0.06 }, uSat: { value: 1 }, uLift: { value: new THREE.Vector3() }, uGain: { value: new THREE.Vector3(1, 1, 1) }, uAspect: { value: 1 }, uTime: shared.uTime, uAoK: { value: 1 },
       uScope: { value: 0 }, uScopeAt: { value: new THREE.Vector2() }, uScopeR: { value: 0.43 }, uHurt: { value: 0 }, uHeal: { value: 0 }, uFlash: { value: 0 }, uBlink: { value: 0 }, uSpeed: { value: 0 }, uDead: { value: 0 }, uVeil: { value: new THREE.Vector4() }, uVeilAt: { value: new THREE.Vector4() }, uTint: { value: new THREE.Color() },
     });
-    this.setQuality("high");
+    this.setGraphics(graphics);
   }
 
-  setQuality(id: QualityId) {
-    this.quality = QUALITY[id]; shared.uRelief.value = this.quality.relief;
-    this.shadows = new SunShadows(this.renderer, this.quality.shadow);
-    const m = this.volume.material as THREE.ShaderMaterial;
-    m.defines = { STEPS: this.quality.steps }; m.needsUpdate = true;
-    this.resize(true);
+  /** Takes effect on the next frame, and only rebuilds what changed. */
+  setGraphics(g: Graphics) {
+    const was = this.quality as Quality | undefined, q = (this.quality = qualityOf(g)); shared.uRelief.value = q.cracks; setRoomDetail(q.rooms);
+    if (was?.shadows !== q.shadows) this.shadows = new SunShadows(this.renderer, q.shadows, this.shadows);
+    if (was?.fog !== q.fog) { const m = this.volume.material as THREE.ShaderMaterial; m.defines = { STEPS: q.fog }; m.needsUpdate = true; }
+    if (was?.sharpness !== q.sharpness || was.smoothing !== q.smoothing) this.resize(true);
   }
 
   setLook(l: Look, sun: readonly number[]) {
@@ -436,7 +430,7 @@ export class Pipeline {
   /** draws at exactly this size, whatever the window is */ fixed: { w: number; h: number } | null = null;
   resize(force = false) {
     const el = this.renderer.domElement, w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight;
-    const dpr = Math.min(devicePixelRatio, 2) * this.quality.scale;
+    const dpr = Math.min(devicePixelRatio, 2) * this.quality.sharpness;
     // about 1440p worth of pixels is plenty
     const k = Math.min(1, Math.sqrt(3.7e6 / (w * h * dpr * dpr)));
     const W = this.fixed?.w ?? Math.max(2, Math.round(w * dpr * k)), H = this.fixed?.h ?? Math.max(2, Math.round(h * dpr * k));
@@ -445,7 +439,7 @@ export class Pipeline {
     this.renderer.setSize(W, H, false);
     for (const t of [this.hdr, this.aoA, this.aoB, this.vol, this.volB, ...this.mips, ...this.ups]) t?.dispose();
     const mk = (a: number, b: number, type: THREE.TextureDataType = THREE.HalfFloatType) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
-    this.hdr = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: this.quality.msaa, depthBuffer: true });
+    this.hdr = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: this.quality.smoothing, depthBuffer: true });
     this.hdr.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
     this.aoA = mk(W / 2, H / 2); this.aoB = mk(W / 2, H / 2); this.vol = mk(W / 2, H / 2); this.volB = mk(W / 2, H / 2);
     for (const t of [this.aoA, this.aoB]) t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter;
@@ -463,7 +457,7 @@ export class Pipeline {
     this.shadows.renderDynamic(scene, focus);
     r.setRenderTarget(this.hdr);
     r.render(scene, cam);
-    setSeen(cam, this.hdr, this.quality.mirror);
+    setSeen(cam, this.hdr, this.quality.reflections);
 
     const inv = U(this.ao).uInvProj!.value as THREE.Matrix4;
     inv.copy(cam.projectionMatrixInverse);
@@ -471,7 +465,7 @@ export class Pipeline {
     U(this.ao).uDepth!.value = this.hdr.depthTexture;
     (U(this.ao).uProj!.value as THREE.Matrix4).copy(cam.projectionMatrix);
     U(this.ao).uRes!.value.set(this.aoA.width, this.aoA.height);
-    if (this.quality.ao) {
+    if (this.quality.corners) {
       this.run(this.ao, this.aoA);
       U(this.aoBlur).uTex!.value = this.aoA.texture; U(this.aoBlur).uDir!.value.set(1 / this.aoA.width, 0); this.run(this.aoBlur, this.aoB);
       U(this.aoBlur).uTex!.value = this.aoB.texture; U(this.aoBlur).uDir!.value.set(0, 1 / this.aoA.height); this.run(this.aoBlur, this.aoA);
@@ -491,7 +485,7 @@ export class Pipeline {
       this.run(this.up, this.ups[i]!); src = this.ups[i]!.texture; sw = this.ups[i]!.width; sh = this.ups[i]!.height;
     }
     const f = U(this.final);
-    f.uScene!.value = this.hdr.texture; f.uAo!.value = this.aoA.texture; f.uAoK!.value = this.quality.ao ? 1 : 0; f.uVol!.value = this.vol.texture; f.uBloom!.value = this.ups[0]!.texture; f.uSoft!.value = this.ups[2]!.texture;
+    f.uScene!.value = this.hdr.texture; f.uAo!.value = this.aoA.texture; f.uAoK!.value = this.quality.corners; f.uVol!.value = this.vol.texture; f.uBloom!.value = this.ups[0]!.texture; f.uSoft!.value = this.ups[2]!.texture;
     f.uAspect!.value = W / H; f.uScope!.value = screen.scope; f.uScopeAt!.value.set(screen.scopeX, screen.scopeY); f.uScopeR!.value = screen.scopeRadius;
     f.uHurt!.value = screen.hurt; f.uHeal!.value = screen.heal; f.uFlash!.value = screen.flash; /* the tape hears how dark it is as this too */ f.uBlink!.value = screen.veil ? 0 : screen.blink; f.uSpeed!.value = screen.speed; f.uDead!.value = screen.dead;
     const v = screen.veil; if (v) { f.uVeil!.value.set(v.drain, v.close, v.rush, v.tear); f.uVeilAt!.value.set(v.x, v.y, v.flow, v.k); f.uTint!.value.copy(screen.tint).convertLinearToSRGB(); } else f.uVeilAt!.value.w = 0;

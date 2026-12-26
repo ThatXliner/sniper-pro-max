@@ -21,7 +21,7 @@ import { LIE, relief } from "./relief";
 import { isWet, shoreOf } from "./shore";
 import { damp, isRough, seaMaterial, setShore, waterMaterial } from "./water";
 import { handled, worn } from "./worn";
-import { findRoom, followQuality, roomy, setRoom } from "./room";
+import { findRoom, roomy, setRoom } from "./room";
 import { marks, trod } from "./trod";
 import albedo from "../world/albedo.json";
 import { setWeather, weathered } from "./weather";
@@ -219,7 +219,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   stage("Waiting on textures"); await texturesReady(); stage("Building the map", true);
   pipe.setLook(def.look, def.sky.sunColor);
   pipe.shadows.renderStatic(scene, bounds);
-  setRoom(await room); followQuality(() => pipe.quality); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
+  setRoom(await room); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   await swap({ group, sky: hdr, light });
   const collision = new Collision(kit.soup), nav = (await floor)(collision);
   return { def, group, collision, nav, sun, bounds, stamp: stamp(kit), belfry, glazing };

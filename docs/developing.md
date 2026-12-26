@@ -36,6 +36,7 @@ Where things live, how the bigger parts work, and the tools for changing them. T
 | What your hands do in a reload, a bolt pull or a draw | `src/game/acts.ts`. A gun that loads one round through a bolt is `turnbolt` in `config.ts`, and its reload is `breechload()` there. The muzzleloader's drill is in `src/game/drill.ts` |
 | Where each hand holds each gun | `src/game/hands.ts`, which closes the fingers until they touch |
 | Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures. The bare hand it puts a glove on comes from `tools/blender/hand.py` |
+| What a player can tune in the picture, and what High, Medium and Low pick | `src/engine/graphics.ts`. The engine takes it through `setGraphics` in `src/engine/pipeline.ts`. No level may make anybody easier to see through fog, smoke or the dark |
 | Front page | `src/ui/menu.ts`, with the map picker in `src/ui/maps.ts` and the row of guns in `src/ui/lobby.ts`. The same row comes up in a match from `src/ui/hud.ts`. `bun tools/posters.ts souk` retakes a map's poster |
 | Loadout screen | `src/ui/loadout.ts`, with the damage graph in `src/ui/damage.ts` and the recoil sketch in `src/ui/recoil.ts` |
 | The gun in pictures on the paused screen | `src/ui/glance.ts` |

@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { ACROSS, CELL, LOW, REACH, SIDE, STEP, measure, type Room } from "./nearness";
-import type { Quality } from "./pipeline";
 import type { TriSoup } from "../world/kit";
 import type { V3 } from "../world/parts/forms";
 
@@ -8,11 +7,10 @@ const blank = (n: number, f: THREE.PixelFormat) => { const t = new THREE.Data3DT
 const room = {
   uRmIndex: { value: blank(4, THREE.RGBAFormat) }, uRmBricks: { value: blank(2, THREE.RGFormat) }, uRmMin: { value: new THREE.Vector3() }, uRmAtlas: { value: new THREE.Vector3(1, 1, 1) },
   /** 1 adds the wider rings of dark, the shadows lamps throw and what shows in a polished floor. 0 has the dark close in, which comes free with knowing what's under a roof */
-  uRmLevel: { get value() { const q = quality(); return !q || q.scale >= 1 ? 1 : 0; } },
+  uRmLevel: { value: 1 },
 };
-let quality: () => Quality | null = () => null;
-/** Follows the graphics setting, which can change while a map is up. */
-export const followQuality = (q: typeof quality) => { quality = q; };
+/** 0 or 1, from the graphics settings, which can change while a map is up. */
+export const setRoomDetail = (level: number) => { room.uRmLevel.value = level; };
 /** Works it out on another thread, or here when there's no other to be had. */
 export function findRoom({ pos, surface, solid }: TriSoup, { min, max }: { min: V3; max: V3 }): Promise<Room> {
   const bounds = { min, max }, soup = { pos: Float64Array.from(pos), surface: Uint8Array.from(surface), solid: Uint8Array.from(solid) };

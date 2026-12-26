@@ -1,4 +1,5 @@
 import { at as file } from "../engine/files";
+import { CONTROLS, CONTROL_IDS, PRESETS, presetOf, type Graphics } from "../engine/graphics";
 import { SLOTS, slotFor } from "../engine/own";
 import { ACTIONS, bind, gunOn, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
@@ -224,8 +225,16 @@ export class Menu {
   private settings() {
     const s = this.s, g = this.game, d = h("section", "sheet", "<h2>Settings</h2>"), vol = () => g.audio.setVolume(s.volume, s.music), pct = (v: number) => `${Math.round(v * 100)}%`;
     d.append(this.slider("Mouse sensitivity", Math.log(s.sens), Math.log(SENS.min), Math.log(SENS.max), 0.005, (v) => (s.sens = +Math.exp(v).toPrecision(3)), (v) => `${Math.exp(v).toFixed(2)}, ${((TURN * Math.exp(v) * 180) / Math.PI).toFixed(3)}° per count`), this.matchTurn(), this.slider("Speed while aiming", s.scopeSens, 0.1, 2, 0.02, (v) => (s.scopeSens = v), pct), this.slider("Field of view", s.view, 60, 110, 1, (v) => (s.view = v), (v) => `${v}°`), this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.slider("Camera shake", s.shake, 0, 1.5, 0.05, (v) => (s.shake = v), pct),
-      this.choice("Graphics", [{ v: "high", label: "High", note: "Everything on." }, { v: "medium", label: "Medium", note: "Slightly softer picture, thinner haze." }, { v: "low", label: "Low", note: "For laptops on battery." }], s.quality, (v) => { s.quality = v; g.pipe.setQuality(v); if (g.world) g.pipe.shadows.renderStatic(g.scene, g.world.bounds); }),
+      this.graphics(),
       this.toggle("Mark enemies I can see", s.markers, (v) => (s.markers = v)), this.toggle("Centre dot when not scoped", s.dot, (v) => (s.dot = v)), this.toggle("Stamina for hard sprints, slides and dives", s.stamina, (v) => (s.stamina = v)), this.toggle("Right click toggles the scope", s.toggleAds, (v) => (s.toggleAds = v)), this.toggle("Raw mouse, ignoring the system pointer speed", s.rawMouse, (v) => { s.rawMouse = v; g.input.raw = v; }), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)), this.toggle("Keep my best moments after a match", s.clips, (v) => (s.clips = v)), this.sounds());
+    return d;
+  }
+  /** Whether the controls under the graphics presets are out. */ private advanced = false;
+  private graphics() {
+    const s = this.s, now = presetOf(s.graphics), set = (g: Graphics) => { s.graphics = g; this.game.pipe.setGraphics(g); }, d = h("div", "graphics");
+    d.append(this.choice("Graphics", [{ v: "high", label: "High", note: "Everything on." }, { v: "medium", label: "Medium", note: "A slightly softer picture that runs faster." }, { v: "low", label: "Low", note: "For laptops on battery." }, ...(now === "custom" ? [{ v: "custom" as const, label: "Custom", note: "Your own mix from Advanced." }] : [])], now, (v) => { if (v !== "custom") set({ ...PRESETS[v] }); }));
+    const more = button("link", this.advanced ? "Hide advanced" : "Advanced", () => { this.advanced = !this.advanced; this.click(); this.render(); }); more.setAttribute("aria-expanded", String(this.advanced)); d.append(more); if (!this.advanced) return d;
+    d.append(...CONTROL_IDS.map((id) => { const { label, note, levels } = CONTROLS[id], f = this.choice(label, levels.map(([name], i) => ({ v: String(i), label: name, note })), String(s.graphics[id]), (v) => set({ ...s.graphics, [id]: +v })); f.classList.add("dial"); return f; }));
     return d;
   }
   private sounds() {
