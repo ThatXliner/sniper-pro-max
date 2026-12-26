@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { liftPeople } from "./room";
+import { flourished, looks } from "./looks";
+import { RIM, sun } from "./rays";
 
 /** Uniforms every lit material shares. Mutate `.value`, never replace the holder. */
 export const shared = {
@@ -107,8 +109,15 @@ const begin = THREE.ShaderChunk.lights_fragment_begin.replace(
   `getDirectionalLightInfo( directionalLight, directLight );
    /* facing away from the sun it counts for nothing, so don't ask */ float spmLit = dot( geometryNormal, directLight.direction ) > 0.0 ? spmSun( vSpmPos, spmGeoN ) : 0.0;
    directLight.color *= spmLit;
+   #ifdef SPM_RIM
+     ${RIM.light(false)}
+   #endif
    #ifdef SPM_CLOTH
-     reflectedLight.directDiffuse += diffuseColor.rgb * directionalLight.color * 0.2 * max( 0.0, -dot( geometryNormal, directLight.direction ) ) * spmSun( vSpmPos + directLight.direction * 0.12, vec3( 0.0 ) );
+     float spmThru = spmSun( vSpmPos + directLight.direction * 0.12, vec3( 0.0 ) );
+     reflectedLight.directDiffuse += diffuseColor.rgb * directionalLight.color * 0.2 * max( 0.0, -dot( geometryNormal, directLight.direction ) ) * spmThru;
+     #ifdef SPM_THIN
+       ${RIM.light(true)}
+     #endif
    #endif`,
 );
 
@@ -118,7 +127,7 @@ const WHITE = "3.4";
 export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind, o: LitOpts = {}): T {
   const body = kind === "actor" || kind === "studio"; if (body) bands.set(mat, { kind, o, uBand: { value: new THREE.Vector4() }, uBandTint: { value: new THREE.Color() }, uFlare: { value: new THREE.Vector2() } });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, o.uniforms ?? {}); if (body) { const { uBand, uBandTint, uFlare } = bands.get(mat)!; Object.assign(s.uniforms, { uBand, uBandTint, uFlare }); }
+    Object.assign(s.uniforms, shared, looks, sun, o.uniforms ?? {}); if (body) { const { uBand, uBandTint, uFlare } = bands.get(mat)!; Object.assign(s.uniforms, { uBand, uBandTint, uFlare }); }
     if (o.objectDetail) s.uniforms.uDetail = { value: o.objectDetail.map };
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `#include <common>
@@ -150,7 +159,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
       .replace("#include <common>", `#include <common>
         ${o.laid || o.decal ? "varying float vFade;" : ""}
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
-        uniform float uOpenSky; uniform float uStudio;
+        uniform float uOpenSky; uniform float uStudio; ${RIM.head}
         ${o.objectDetail ? "uniform sampler2D uDetail;" : ""}
         ${SHADOW_GLSL}
         ${GI_GLSL}
@@ -203,10 +212,10 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
           float soak = smoothstep( 0.0, 0.1, uVmInk.w * 1.05 - d + ( n - 0.5 ) * 0.26 ), vein = soak * ( 1.0 - soak ) * 4.0, burn = uVmGone.w > 0.0 ? smoothstep( 0.03, 0.0, far ) : 0.0, rim = pow( 1.0 - max( 0.0, dot( normal, normalize( vViewPosition ) ) ), 3.0 );
           outgoingLight = mix( outgoingLight, vec3( 0.004, 0.006, 0.011 ) + uVmInk.rgb * rim * 0.16, soak ) + uVmInk.rgb * ( vein * 0.3 * smoothstep( 0.35, 0.7, n ) + burn * 0.9 ); }
         #include <opaque_fragment>`);
-    if (o.cloth) s.fragmentShader = "#define SPM_CLOTH\n" + s.fragmentShader;
+    if (o.cloth) s.fragmentShader = "#define SPM_CLOTH\n" + s.fragmentShader; if (kind === "world" || kind === "prop") s.fragmentShader = `#define ${o.cloth ? "SPM_THIN" : "SPM_RIM"}\n${s.fragmentShader}`;
   };
   mat.customProgramCacheKey = () => JSON.stringify([kind, !!o.grime, !!o.cloth, !!o.leaf, !!o.laid, o.objectDetail?.scale, o.objectDetail?.gain, o.extraFragment ?? "", ...(o.decal ? ["decal"] : [])]);
-  if (kind === "actor") liftPeople(mat);
+  if (kind === "world" || kind === "prop") flourished(mat); if (kind === "actor") liftPeople(mat);
   return mat;
 }
 
