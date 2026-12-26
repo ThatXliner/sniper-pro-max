@@ -78,8 +78,10 @@ export class Hud {
   scoreboard(on: boolean, html = "") { this.board.classList.toggle("on", on); if (on) this.set("board", this.board, html); }
   deadBy(t: string | null) { this.dead.classList.toggle("on", t !== null); if (t !== null) this.dead.innerHTML = t; }
 
-  /** How long until you may come back, then how. Null while you're alive. */
-  out(t: string | null) { this.root.classList.toggle("out", t !== null); this.back.classList.toggle("on", !!t); if (t) this.set("back", this.back, t); }
+  /** Only what matters to somebody watching from the air. */
+  fly(on: boolean) { this.root.classList.toggle("flying", on); }
+  /** How long until you may come back, then how, and how to fly. Null when there's nothing to say. */
+  out(t: string | null, dead: boolean) { this.root.classList.toggle("out", dead); this.back.classList.toggle("on", !!t); if (t) this.set("back", this.back, t); }
 
   update(s: { rifle: Rifle; /** how much farther than usual people shoot here */ reach: number; ads: number; spread: number; /** null for a knife */ ammo: number | null; /** how much quicker you run with this out, as a share */ faster: number; mag: number; stamina: number; /** share of the fuse burnt, 0 when nothing is cooking */ cook: number; reloading: number; /** the full magazine is in, so the rest can be skipped */ seated: boolean; /** what your hands are doing, for a reload with steps to it */ step: string; /** what your gun goes through, while sonar is showing you walls to shoot through */ through: number | null; /** what the sight key does, on a gun with two */ swap: string; hp: number; /** what full health is in this room, for the number */ most: number; you: number; them: number; goal: number; clock: string; /** time is nearly up */ hurry: boolean; tools: { key: string; name: string; n: number; max: number; fill: number; run?: number }[]; /** a drink in you: seconds left and the share of it, or null */ buzz: { left: number; share: number } | null; markers: Marker[]; target: string | null; cam: THREE.PerspectiveCamera; canHook: boolean; dot: boolean; chain: number }) {
     const W = innerWidth, H = innerHeight, scoped = screen.scope;

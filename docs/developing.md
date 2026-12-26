@@ -9,6 +9,7 @@ Where things live, how the bigger parts work, and the tools for changing them. T
 | Rifles, sidearms, attachments, knives, grenades, bot difficulty, tuning sliders | `src/game/config.ts` |
 | What you carry in a life, and when a change to it counts | `src/game/outfit.ts` copies your two guns, knife, grenade and character at each spawn |
 | How long you wait after dying | `WAIT` in `src/game/respawn.ts`. Nobody comes back until they press the key, and `server/room.ts` turns down anyone who asks too soon. In a ranked match, staying out for `GRACE` seconds loses it |
+| Looking around without a body | `src/game/freecam.ts`. `flies()` says who may do it and when. The match and the lobby both use it, and nothing about it is sent to the server |
 | Movement feel | `src/game/player.ts`. `bun tools/hop.ts` prints the speed through a sprint, jump, slide, sprint chain. `bun tools/snags.ts rooftops` lists the places where a runner gets caught on something they could step round. `bun tools/windows.ts` runs at every window and lists the ones you can't climb out of |
 | Bot behaviour | `src/game/bots.ts` |
 | How bots from Normal up get about | `src/game/footwork.ts`. Each one drives your own legs from `player.ts` with a keyboard it presses itself (`src/game/pad.ts`), so your limits are theirs. `bun tools/legs.ts` plays every map and prints how they moved (`LEVEL=normal` for another level), which ways they went that can't be walked, whether anyone got stuck and what it cost. `bun tools/watch.ts souk 20 out.mp4` films them |

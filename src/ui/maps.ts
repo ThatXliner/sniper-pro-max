@@ -11,7 +11,9 @@ export class MapPicker {
   private sizes = h("div", "opts"); private chosen = h("div", "chosen"); private wall = h("div", "wall"); private tiles = new Map<string, HTMLButtonElement>();
   /** Fetches a poster shortly before it scrolls into sight. The browser's own lazy loading would fetch the whole wall, because all of it is near the window. */
   private near = new IntersectionObserver((seen) => { for (const { target, isIntersecting } of seen) if (isIntersecting) { this.near.unobserve(target); const i = target.querySelector("img")!; i.src = i.dataset.src!; } }, { root: this.wall, rootMargin: "50% 0px" });
-  constructor(private pick: (id: string) => void) {
+  private around = button("around", "Look around", () => this.look());
+  /** `look` flies round the picked map. */
+  constructor(private pick: (id: string) => void, private look: () => void) {
     const bar = h("div", "sift"); this.sizes.role = this.wall.role = "group"; this.sizes.ariaLabel = "Show maps of this size"; this.wall.ariaLabel = "Maps"; this.chosen.ariaLive = "polite"; bar.append(this.sizes, button("link", "Surprise me", () => this.surprise()));
     for (const size of ["all", ...SIZES] as const) { const n = size === "all" ? CATALOGUE.length : CATALOGUE.filter((m) => m.size === size).length; if (!n) continue; const b = button("", `${title(size)} <small>${n}</small>`, () => this.sift(size)); b.dataset.size = size; this.sizes.append(b); }
     for (const m of CATALOGUE) { const b = button("", `<img data-src="${poster(m)}" alt="" decoding="async" draggable="false"/><b>${m.name}</b>`, () => pick(m.id)); this.tiles.set(m.id, b); this.near.observe(b); }
@@ -27,8 +29,10 @@ export class MapPicker {
   show(id: string) {
     if (id === this.now) return; const m = cardOf(id)!; this.now = id;
     for (const [k, b] of this.tiles) { b.classList.toggle("on", k === id); b.ariaPressed = String(k === id); }
-    this.chosen.innerHTML = `<img src="${poster(m)}" alt="" draggable="false"/><div><small>${title(m.size)}</small><b>${m.name}</b><p>${m.blurb}</p></div>`; this.rove(this.tiles.get(id));
+    this.chosen.innerHTML = `<img src="${poster(m)}" alt="" draggable="false"/><div><small>${title(m.size)}</small><b>${m.name}</b><p>${m.blurb}</p></div>`; this.chosen.append(this.around); this.rove(this.tiles.get(id));
   }
+  /** Shows the maps to somebody who can't choose between them. They can still look around. */
+  lock(on: boolean) { for (const b of this.root.querySelectorAll<HTMLButtonElement>(".sift button")) b.disabled = on; for (const b of this.tiles.values()) b.disabled = on; }
   /** Call once it's back on the page, since taking it off one loses its place. */
   settle() { if (this.placed) this.wall.scrollTo({ top: this.scroll, behavior: "instant" }); else { this.placed = true; this.reveal("instant"); } }
   /** Scrolls the picked map's poster into sight, if it's among the ones shown. */

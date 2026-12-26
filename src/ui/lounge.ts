@@ -18,8 +18,8 @@ const GRAVITIES: [string, number][] = [["Moon", 17], ["Low", 50], ["Normal", 100
 /** The lobby of a private room: who is on which side, and the rules its owner sets. Everyone else sees the same page and can't change a thing. */
 export class Lounge {
   readonly root = h("section", "lounge");
-  private tab: Tab = "match"; private gun = "intervention"; private maps = new MapPicker((map) => this.ask({ map }));
-  constructor(readonly live: Live, private hooks: { /** what to give a friend */ code: () => string; start: () => void; join: () => void; leave: () => void; click: () => void; /** the room changed */ change: () => void }) { live.onRoom = () => { this.update(); hooks.change(); }; this.update(); }
+  private tab: Tab = "match"; private gun = "intervention"; private maps = new MapPicker((map) => this.ask({ map }), () => this.hooks.look());
+  constructor(readonly live: Live, private hooks: { /** what to give a friend */ code: () => string; start: () => void; join: () => void; leave: () => void; /** flies round the room's map */ look: () => void; click: () => void; /** the room changed */ change: () => void }) { live.onRoom = () => { this.update(); hooks.change(); }; this.update(); }
   private get r(): Rules { return this.live.rules!; }
   private ask(p: Partial<Rules> | Record<string, unknown>) { this.hooks.click(); this.live.ask({ t: "rules", p }); }
   private get owns() { return this.live.owns && this.live.lobby; }
@@ -72,11 +72,12 @@ export class Lounge {
     row.append(o); return row;
   }
   private match() {
-    const r = this.r, out: HTMLElement[] = [this.maps.root]; this.maps.show(r.map); this.maps.root.disabled = !this.owns;
+    const r = this.r, out: HTMLElement[] = [this.maps.root]; this.maps.show(r.map); this.maps.lock(!this.owns);
     out.push(this.opts("Win at", [...GOALS.map((g) => ({ label: g ? String(g) : "No limit", on: r.goal === g, set: () => this.ask({ goal: g }) }))], { on: r.goal > 0 && !GOALS.includes(r.goal), value: r.goal || 50, unit: "kills", min: 1, max: 999, set: (v) => this.ask({ goal: v }) }));
     out.push(this.opts("Time", TIMES.map((t) => ({ label: t ? `${t / 60} min` : "No limit", on: r.limit === t, set: () => this.ask({ limit: t }) })), { on: r.limit > 0 && !TIMES.includes(r.limit), value: Math.round((r.limit || 300) / 6) / 10, unit: "min", min: 0.5, max: 120, step: 0.5, set: (v) => this.ask({ limit: Math.round(v * 60) }) }));
     if (r.sides.some((s) => s.bots)) out.push(this.opts("Bot skill", LEVELS.map((d) => ({ label: DIFFICULTY[d].name, on: r.skill === d, set: () => this.ask({ skill: d }) }))));
     out.push(this.opts("Respawn", RESPAWNS.map((s) => ({ label: s ? `${s} s` : "Instant", on: r.respawn === s, set: () => this.ask({ respawn: s }) })), { on: !RESPAWNS.includes(r.respawn), value: r.respawn, unit: "s", min: 0, max: 60, step: 0.5, set: (v) => this.ask({ respawn: v }) }));
+    out.push(this.opts("Look around while dead", [true, false].map((v) => ({ label: v ? "On" : "Off", on: r.freecam === v, set: () => this.ask({ freecam: v }) }))));
     out.push(this.opts("Gun tuning", [["off", "Off"], ["own", "Each player's own"], ["room", "Room sets it"]].map(([v, label]) => ({ label: label!, on: r.tuning === v, set: () => this.ask({ tuning: v }) }))));
     out[out.length - 1]!.append(h("p", "note", r.tuning === "off" ? "Every gun handles as it comes." : r.tuning === "own" ? "Whatever each player tuned in their sandbox applies to their guns." : "You tune every gun here, for everybody."));
     if (r.tuning === "room") out.push(this.tuning()); return out;

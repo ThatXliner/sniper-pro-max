@@ -10,14 +10,14 @@ export type Tuning = "off" | "own" | "room";
 export type Feet = "own" | "classic" | "flow";
 /** What the owner of a private room sets, and the server keeps. Zero in `goal` or `limit` is no limit. */
 export interface Rules {
-  map: string; sides: [Side, Side]; goal: number; /** seconds */ limit: number; skill: Difficulty; /** seconds dead before you may come back */ respawn: number;
+  map: string; sides: [Side, Side]; goal: number; /** seconds */ limit: number; skill: Difficulty; /** seconds dead before you may come back */ respawn: number; /** whether the dead may fly about and watch */ freecam: boolean;
   tuning: Tuning; tunes: Record<string, Partial<Tune>>; /** ids of every item nobody may carry */ banned: string[];
   /** percent of normal, for people, bots and bullets alike */ gravity: number; /** percent of each gun's own bullet speed */ speed: number; /** what it takes to put somebody down, as a number a hit of 100 is measured against */ health: number; headshots: boolean; feet: Feet;
 }
 /** A bullet speed so high nothing has time to fall. */
 export const HITSCAN = 100_000;
 const LIMITS = { seats: [1, 8], goal: [1, 999], limit: [30, 7200], respawn: [0, 60], gravity: [5, 400], speed: [10, 1000], health: [1, 1000] } as const;
-export const LIVE: Rules = { map: "souk", sides: [{ seats: 8, bots: true }, { seats: 8, bots: true }], goal: 50, limit: 300, skill: "normal", respawn: WAIT, tuning: "off", tunes: {}, banned: [], gravity: 100, speed: 100, health: 100, headshots: false, feet: "own" };
+export const LIVE: Rules = { map: "souk", sides: [{ seats: 8, bots: true }, { seats: 8, bots: true }], goal: 50, limit: 300, skill: "normal", respawn: WAIT, freecam: true, tuning: "off", tunes: {}, banned: [], gravity: 100, speed: 100, health: 100, headshots: false, feet: "own" };
 /** What a fresh private room starts as. */
 export const fresh = (map: string, skill: Difficulty = "normal"): Rules => ({ ...structuredClone(LIVE), map, skill });
 
@@ -75,6 +75,7 @@ export function mend(r: Rules, patch: unknown, fit: Fit): Rules {
   if (num(p.limit)) out.limit = p.limit <= 0 ? 0 : clamp(p.limit, LIMITS.limit, r.limit);
   if (LEVELS.includes(p.skill as Difficulty)) out.skill = p.skill as Difficulty;
   if (num(p.respawn)) out.respawn = Math.round(Math.min(60, Math.max(0, p.respawn)) * 10) / 10;
+  if (typeof p.freecam === "boolean") out.freecam = p.freecam;
   if (p.tuning === "off" || p.tuning === "own" || p.tuning === "room") out.tuning = p.tuning;
   if (obj(p.tunes)) for (const [id, t] of Object.entries(p.tunes)) { if (![...RIFLES, ...SIDEARMS].some((g) => g.id === id)) continue; if (t === null) { delete out.tunes[id]; continue; } if (!obj(t)) continue; const k: Partial<Tune> = {}; for (const { key, min, max } of TUNE_RANGE) if (num(t[key])) k[key] = Math.min(max, Math.max(min, Math.round(t[key] * 100) / 100)); if (JSON.stringify({ ...STOCK, ...k }) === JSON.stringify(STOCK)) delete out.tunes[id]; else out.tunes[id] = { ...out.tunes[id], ...k }; }
   if (Array.isArray(p.banned)) out.banned = [...new Set(p.banned.filter((b): b is string => typeof b === "string" && ITEMS.has(b)))];
