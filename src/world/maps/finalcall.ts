@@ -9,7 +9,7 @@ import { lit } from "../parts/moods";
 import { Plan } from "../parts/plan";
 import { conveyor, tank } from "../parts/steel";
 import { airliner, boxTruck, bus, car, smallPlane, van } from "../parts/vehicles";
-import { landing, rail, stairs, takeoff } from "../parts/ways";
+import { landing, rail, runOf, stairs, takeoff } from "../parts/ways";
 import { barriers, level, lampPost } from "../parts/yard";
 import { tubes } from "../parts/lamps";
 
@@ -24,7 +24,7 @@ function sign(f: Parameters<typeof signboard>[0], text: string, u: number, y: nu
   const put = () => signboard(f, text, u, y, size, o), back = plan.by(false, true); if (!back) put(); else if (f.side[0] === "z") plan.at({ x: 2 * u, flip: true }, put); else plan.at({ z: 2 * u, yaw: Math.PI, flip: true }, put);
 }
 const W = -26, E = 2, L = 60, F = 5, R = 13, EDGE = 49, END = 80; // terminal walls, its half length, concourse floor, roof valleys, the map
-const GATE = 34, NOSE = 27.25, GEAR = 3.35, SILL = GEAR - 0.78, DOOR = NOSE - 7.5, WALK = 37.7, TIP = GEAR - 0.12, POD = 3.2, TOP = 17;
+const GATE = 34, NOSE = 27.25, GEAR = 3.35, SILL = GEAR - 0.78, DOOR = NOSE - 7.5, WALK = 37.7, TIP = GEAR - 0.12, POD = 3.2, TOP = 17, PORCH = 2.4;
 const WHITE = 0xf4f2ec, STEEL = 0x6a7a84, ORANGE = 0xe08a34, BLUE = 0x2f6f9a;
 const own = () => plan.by(ORANGE, BLUE);
 
@@ -157,16 +157,18 @@ function fuel(k: Kit, x: number, z: number, yaw: number) { plan.at({ x, z, yaw }
 
 // ---------------------------------------------------------------- the tower
 function tower(k: Kit) {
-  const st: Style = { ...STYLES.modern, storey: POD, wall: paint("limewash", WHITE), trim: paint("concrete", 0xd8d4cc) }; const pod = building(k, { x0: 29.4, x1: 47, z0: -9, z1: 9, floors: 1, style: st, doors: [["x-", 0], ["z-", 36.75], ["z+", 36.75]], windows: [["x-", -5], ["x-", 5], ["z-", 43], ["z+", 43]], stairs: [{ side: "x+", from: -2.6, toward: "+" }], head: "open", walls: [["z", 38.6, [-5.25, 5.25]]], dress: ["office"], gaps: [["z-", 31.4, 3], ["z+", 31.4, 3]] }); plan.guard(pod.windows[0]!);
+  const st: Style = { ...STYLES.modern, storey: POD, wall: paint("limewash", WHITE), trim: paint("concrete", 0xd8d4cc) }; const pod = building(k, { x0: 29.4, x1: 47, z0: -9, z1: 9, floors: 1, style: st, doors: [["x-", 0], ["z-", 36.75], ["z+", 36.75]], windows: [["x-", -5], ["x-", 5], ["z-", 43], ["z+", 43]], stairs: [{ side: "x+", from: -2.6, toward: "+" }], head: "open", walls: [["z", 38.6, [-5.25, 5.25]]], dress: ["office"], gaps: [["z-", 31.4, 3], ["z+", 31.4, 3], ["x-", -PORCH, 1.7], ["x-", PORCH, 1.7]] }); plan.guard(pod.windows[0]!);
   for (const e of [-1, 1]) takeoff(k, [30, e * 8.9], [32.8, e * 8.9], POD);
+  // the plain way up: a stair off the apron on each side of the door, facing the terminal, onto the podium roof where the flights start
+  for (const e of [-1, 1]) stairs(k, 29.4 - runOf(POD), 0, e * PORCH, "x+", 1.6, POD, { kind: "iron", rails: [1, -1], tint: 0xe8b43c }); signboard({ k, side: "x-", at: 29.4 }, "TOWER", 0, 2.62, 0.42, { board: paint("shutter", 0xe8b43c), ink: 0x2a3036 });
   const cx = 40, y = TOP, shaft = paint("limewash", 0xf4f0e8); k.cyl(shaft.surf, cx, POD, 0, 2.3, 1.9, y - POD, 28, { tint: shaft.tint }); for (const h of [6, 10, 14]) k.cyl("shutter", cx, h, 0, 2.3 - (h - POD) * 0.029 + 0.03, 2.3 - (h - POD) * 0.029 + 0.02, 0.5, 28, { solid: false, caps: false, tint: 0xe06a34 }); k.cyl("limewash", cx, y - 2.2, 0, 2, 5.4, 2.0, 28, { tint: WHITE }); k.cyl("concrete", cx, y - 0.22, 0, 5.7, 5.7, 0.22, 28, { tint: 0xe0dcd4 }); k.cyl("floorTile", cx, y, 0, 4.24, 4.24, 0.014, 28, { solid: false, tint: 0xb8c4c4 });
   // the cab: a ring of waist-high wall, posts, and nothing in the frames
   const N = 14, ring = (r: number, f: (a: number, x: number, z: number, len: number, i: number) => void) => { for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2; f(a, cx + Math.cos(a) * r, Math.sin(a) * r, 2 * r * Math.tan(Math.PI / N) + 0.04, i); } };
   ring(4.3, (a, x, z, len, i) => { if (i !== N / 2) k.box("shutter", x, y, z, 0.16, 0.95, len, { yaw: -a, tint: 0xe06a34, bevel: 0 }); }); for (let i = 0; i < N; i++) { const a = ((i + 0.5) / N) * Math.PI * 2; beam(k, paint("enamel", 0x3a444c), [cx + Math.cos(a) * 4.4, y, Math.sin(a) * 4.4], [cx + Math.cos(a) * 4.8, y + 2.7, Math.sin(a) * 4.8], 0.13, 0.13, true); }
   ring(5.55, (a, x, z, len, i) => { if (i !== N / 2 + 1) { const c = Math.cos(a), s = Math.sin(a), h = len / 2; rail(k, [x - s * h, y, z + c * h], [x + s * h, y, z - c * h], "iron", 0xe8ecec); } }); k.cyl("limewash", cx, y + 2.7, 0, 5.2, 5.2, 0.35, 28, { tint: WHITE }); k.cyl("limewash", cx + 1, y + 3.05, 0, 0.9, 0.8, 0.95, 16, { tint: 0xe06a34 }); k.cyl("enamel", cx + 1, y + 4, 0, 0.1, 0.04, 6.5, 8, { tint: 0xd84a34 }); for (let i = 0; i < 3; i++) k.box("enamel", cx + 1, y + 5.5 + i * 1.1, 0, 0.05, 0.05, 1.8 - i * 0.4, { solid: false, bevel: 0 }); k.box("wood", cx + 1.6, y, 0, 0.9, 0.9, 3, { tint: 0x5a6a74 }); k.prop("classic_laptop", cx + 1.6, y + 0.9, 0.5, -1.4); k.prop("CoffeeCart_01", cx - 0.6, y, 0, 1.5);
-  // four flights up the outside
-  const x0 = 33.25, x1 = 34.75, h = (y - POD) / 4, run = h * 1.42, a = -run / 2, b = run / 2; for (let i = 0; i < 4; i++) { const up = i % 2 === 0; stairs(k, up ? x0 : x1, POD + h * i, up ? a : b, up ? "z+" : "z-", 1.4, h, { kind: "iron", rails: [1, -1], tint: 0x8a9aa4 }); const Y = POD + h * (i + 1); if (i < 3) landing(k, x0 - 0.75, x1 + 0.75, Y, up ? b : a - 1.5, up ? b + 1.5 : a, { rails: ["x0", up ? "z1" : "z0", "x1"], tint: 0x8a9aa4 }); }
-  landing(k, x0 - 0.75, x1 + 0.75, y, a - 1.5, a, { rails: ["x0", "z0"], tint: 0x8a9aa4 }); landing(k, x1 + 0.72, x1 + 1.3, y - 0.01, a - 1.5, a, { tint: 0x8a9aa4 }); rail(k, [x0 - 0.7, y, a - 0.04], [x0 + 0.76, y, a - 0.04], "iron"); for (const z of [a - 1.4, b + 1.4]) for (const x of [x0 - 0.7, x1 + 0.7]) k.box("enamel", x, POD, z, 0.14, z < 0 ? y - POD : h * 3, 0.14, { tint: 0x8a9aa4 }); for (const Y of [POD + h, POD + h * 3]) beam(k, paint("enamel", 0x8a9aa4), [x1 + 0.7, Y - 0.1, b + 0.8], [cx - 1, Y - 0.1, 1], 0.14, 0.2); beam(k, paint("enamel", 0x8a9aa4), [x1 + 0.7, POD + h * 2 - 0.1, a - 0.8], [cx - 1, POD + h * 2 - 0.1, -1], 0.14, 0.2);
+  // four flights up the outside. The last is in the lane away from the shaft: in the other one the deck is in the way of your head
+  const x0 = 33.25, x1 = 34.75, h = (y - POD) / 4, run = h * 1.42, a = -run / 2, b = run / 2; for (let i = 0; i < 4; i++) { const up = i % 2 === 0; stairs(k, up ? x1 : x0, POD + h * i, up ? a : b, up ? "z+" : "z-", 1.4, h, { kind: "iron", rails: [1, -1], tint: 0x8a9aa4 }); const Y = POD + h * (i + 1); if (i < 3) landing(k, x0 - 0.75, x1 + 0.75, Y, up ? b : a - 1.5, up ? b + 1.5 : a, { rails: ["x0", up ? "z1" : "z0", "x1"], tint: 0x8a9aa4 }); }
+  landing(k, x0 - 0.75, x1 + 0.75, y, a - 1.5, a, { rails: ["x0", "z0"], tint: 0x8a9aa4 }); landing(k, x1 + 0.72, x1 + 1.3, y - 0.01, a - 1.5, a, { tint: 0x8a9aa4 }); rail(k, [x1 - 0.76, y, a - 0.04], [x1 + 0.05, y, a - 0.04], "iron"); rail(k, [x1 + 0.05, y, a - 0.04], [34.45, y, -1.27], "iron", 0xe8ecec); for (const z of [a - 1.4, b + 1.4]) for (const x of [x0 - 0.7, x1 + 0.7]) k.box("enamel", x, POD, z, 0.14, z < 0 ? y - POD : h * 3, 0.14, { tint: 0x8a9aa4 }); for (const Y of [POD + h, POD + h * 3]) beam(k, paint("enamel", 0x8a9aa4), [x1 + 0.7, Y - 0.1, b + 0.8], [cx - 1, Y - 0.1, 1], 0.14, 0.2); beam(k, paint("enamel", 0x8a9aa4), [x1 + 0.7, POD + h * 2 - 0.1, a - 0.8], [cx - 1, POD + h * 2 - 0.1, -1], 0.14, 0.2);
   for (const e of [-1, 1]) { plan.post([cx, y, e * 2.4], [cx, y, e * 3.7], { marksman: true }); plan.post([cx + 2.4, y, e * 2], [cx + 2.7, y, e * 2.9], { marksman: true }); plan.post([43, POD, e * 5], [42.6, POD, e * 8], { marksman: true }); }
 }
 
