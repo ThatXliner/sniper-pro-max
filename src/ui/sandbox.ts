@@ -1,5 +1,5 @@
 import type { Tweak } from "../engine/keys";
-import { FIELD } from "../game/config";
+import { FIELD, type SandboxSetup } from "../game/config";
 import type { Game } from "../game/game";
 import type { Sandbox } from "../game/sandbox";
 import { button, h } from "./dom";
@@ -34,10 +34,10 @@ export const cap = (game: Game, t: Tweak) => { const k = game.key(t); return k =
 export function tools(game: Game, go: () => void) {
   const row = h("div", "tools"); for (const t of TOOLS) { const b = button("", `${icon(t.art)}<b role="status">${t.label}</b>${cap(game, t.id)}`, () => { const no = game.tweak(t.id); if (no) b.querySelector("b")!.textContent = no; else go(); }); row.append(b); } return row;
 }
-/** What can be switched while it's paused. `redo` saves and draws the screen again. */
-export function switches(game: Game, box: Sandbox, redo: () => void) {
-  const on = (id: (typeof SWITCHES)[number]["id"]) => (id === "slow" ? box.slow : box.set[id]), flips = h("fieldset", "choice flips", "<legend>Switches</legend>"), row = h("div", "flip-row"), note = h("p");
-  for (const s of SWITCHES) { const b = button(on(s.id) ? "on" : "", `${icon(s.art)}<b>${s.label}</b>${s.id === "slow" ? cap(game, "slow") : ""}`, () => { if (s.id === "slow") box.slow = !box.slow; else box.set[s.id] = !box.set[s.id]; redo(); }); b.setAttribute("aria-pressed", String(on(s.id))); b.onpointerenter = b.onfocus = () => { note.textContent = s.note; }; row.append(b); }
+/** What can be switched, before you drop in or while it's paused. Slow motion only once you're in. `redo` saves and draws the screen again. */
+export function switches(game: Game, set: SandboxSetup, box: Sandbox | null, redo: () => void) {
+  const on = (id: (typeof SWITCHES)[number]["id"]) => (id === "slow" ? !!box?.slow : set[id]), flips = h("fieldset", "choice flips", "<legend>Switches</legend>"), row = h("div", "flip-row"), note = h("p");
+  for (const s of SWITCHES) { if (s.id === "slow" && !box) continue; const b = button(on(s.id) ? "on" : "", `${icon(s.art)}<b>${s.label}</b>${s.id === "slow" ? cap(game, "slow") : ""}`, () => { if (s.id === "slow") box!.slow = !box!.slow; else set[s.id] = !set[s.id]; redo(); }); b.setAttribute("aria-pressed", String(on(s.id))); b.onpointerenter = b.onfocus = () => { note.textContent = s.note; }; row.append(b); }
   row.onpointerleave = () => { note.textContent = ""; }; flips.append(row, note); return flips;
 }
 /** What the corner of the screen says when you drop in. */

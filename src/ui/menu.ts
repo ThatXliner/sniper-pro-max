@@ -205,7 +205,7 @@ export class Menu {
     }
     if (!online(s.mode) || (s.mode === "private" && !paused)) opts.append(this.choice(sandbox ? "How good they are" : "Bots", LEVELS.map((d) => ({ v: d, label: DIFFICULTY[d].name, note: DIFFICULTY[d].blurb })), levelOf(s), (v) => { if (box) box.train(v); else if (sandbox) s.sandbox.level = v; else s.difficulty = v; }));
     const legs = this.choice("Legs", [{ v: "classic", label: "Classic", note: "Sprint, slide, dive, hop, climb." }, { v: "flow", label: "Flow", note: "Adds wall running, jumping off walls and a double jump." }], s.legs, (v) => { s.legs = v; }); opts.append(legs);
-    if (sandbox) { const redo = () => { this.save(); this.click(); this.render(); }; opts.prepend(crowd(box?.count ?? s.sandbox.bots, (n) => { if (box) box.crowd(n); else s.sandbox.bots = n; redo(); }, box ? cap(this.game, "clear") : ""), legs); if (box) { opts.prepend(tools(this.game, () => void this.play())); opts.append(switches(this.game, box, redo)); } }
+    if (sandbox) { const redo = () => { this.save(); this.click(); this.render(); }; opts.prepend(crowd(box?.count ?? s.sandbox.bots, (n) => { if (box) box.crowd(n); else s.sandbox.bots = n; redo(); }, box ? cap(this.game, "clear") : ""), legs); if (box) opts.prepend(tools(this.game, () => void this.play())); opts.append(switches(this.game, s.sandbox, box, redo)); }
     if (!done) k.append(opts); return k;
   }
   private settings() {
