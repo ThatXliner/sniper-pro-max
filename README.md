@@ -17,12 +17,21 @@ A fast, relaxed sniper game that runs in your browser. Slide, jump and grapple y
 
 ## The maps
 
+There are 49, from one small house to a whole valley. Pick one, or press **Surprise me**.
+
 | | | |
 | :---: | :---: | :---: |
-| ![Saffron Row](public/ui/map-souk.webp) | ![Night Shift](public/ui/map-annex.webp) | ![White Noon](public/ui/map-quarry.webp) |
-| **Saffron Row**<br>One long market street | **Night Shift**<br>Corridors, a metro platform and a cold yard | **White Noon**<br>A marble quarry in full sun |
-| ![Blue Hour](public/ui/map-rooftops.webp) | ![Dirty Weather](public/ui/map-freighter.webp) | ![Empty Quarter](public/ui/map-dunes.webp) |
-| **Blue Hour**<br>Rooftops at last light | **Dirty Weather**<br>A container ship in a storm | **Empty Quarter**<br>A desert town between two dunes |
+| ![Saffron Row](public/ui/map-souk.webp) | ![Blue Hour](public/ui/map-rooftops.webp) | ![Block Party](public/ui/map-blockparty.webp) |
+| **Saffron Row**<br>One long market street | **Blue Hour**<br>Rooftops at last light | **Block Party**<br>A street fair, an arcade and a very big duck |
+| ![Paper Lanterns](public/ui/map-paperlanterns.webp) | ![Spillway](public/ui/map-spillway.webp) | ![Green Stone](public/ui/map-greenstone.webp) |
+| **Paper Lanterns**<br>A pagoda over tiled roofs at dusk | **Spillway**<br>A dam with water down its steps | **Green Stone**<br>A stepped temple in the jungle |
+| ![Dirty Weather](public/ui/map-freighter.webp) | ![Stockfish](public/ui/map-stockfish.webp) | ![Empty Quarter](public/ui/map-dunes.webp) |
+| **Dirty Weather**<br>A container ship in a storm | **Stockfish**<br>A fishing town under the cliffs | **Empty Quarter**<br>A desert town between two dunes |
+
+- **Small:** Plywood, Show Home, Short Stack, Dry Hole, Deep End, Hothouse, Thin Ice, Curtain Call, Fair Enough, Lamp Room, Last Orders, Quiet Please
+- **Medium:** Saffron Row, Night Shift, White Noon, Blue Hour, Dirty Weather, Cold Halt, Topping Out, Evensong, Good Neighbours, Goat Path, Stacked, High Water, Paper Lanterns
+- **Large:** Stare Down, Drawbridge, Night Crane, Long Way Round, Rust Belt, Off Season, Closing Down, Crossing Guard, Final Call, Harvest, Spillway, Green Stone
+- **Huge:** Empty Quarter, Toll Road, First Lift, Combine, Boneyard, Box Canyon, Big Ear, Overburden, Stockfish, Viaduct, Low Tide, Block Party
 
 ## Controls
 
