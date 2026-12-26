@@ -46,7 +46,7 @@ import { STUDIO, studioWall } from "./studio";
 import { Score, type Award } from "./score";
 import { Shade, Shades } from "./shade";
 import { blinds, caught, inkOf, HOP, SHOVE, thrower } from "./throws";
-import { RULES, settled } from "../net/protocol";
+import { RULES, SEATS, settled } from "../net/protocol";
 import { Live, type Stage } from "../net/live";
 import { ViewModel, type Bench, type GunAct } from "./viewmodel";
 import { surfaceOf } from "../world/surfaces";
@@ -233,7 +233,7 @@ export class Game {
     }, spare = [this.rigs.slice(9), this.rigs.slice(0, 9)] as const, rig = (team: 0 | 1) => spare[team].shift()!;
     if (live) { this.squad = live; live.enter(this.stage(hooks, rig, (team, r) => spare[team].push(r)), this.self); }
     else {
-      const people = [this.self], box = s.mode === "sandbox" ? s.sandbox : null, squad = this.squad = new Squad(w.def, w.collision, this.nav, skill, () => people, this.bullets, hooks, rig, box ? [0, box.bots] : [6, skill.enemies]);
+      const people = [this.self], box = s.mode === "sandbox" ? s.sandbox : null, squad = this.squad = new Squad(w.def, w.collision, this.nav, skill, () => people, this.bullets, hooks, rig, box ? [0, box.bots] : [SEATS - 1, SEATS]);
       if (box) { this.sandbox = new Sandbox(box, w.collision, this.nav, squad, this.spots, w.def.id, (b) => { b.rig.setVisible(false); spare[1].push(b.rig); }); this.scene.add(this.sandbox.group); this.hud.root.classList.add("sandbox"); }
     }
     this.player.legs = s.legs; if (this.squad instanceof Squad) this.squad.legs = s.legs; this.player.onEvent = (ev, p) => this.onMove(ev, p);

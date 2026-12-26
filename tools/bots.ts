@@ -1,5 +1,6 @@
 /** Plays long matches without a browser, to see how hard the bots are: bun tools/bots.ts [minutes] [map] [difficulty]. The person in it runs at the nearest enemy, dodges while aiming, needs about half a second to land a shot, reloads every seven, only notices what is in front of them until something close or a hit turns them round, and gets away from a frag it has had time to notice. SEED=1 plays the same matches every time. CAMP=1 has them hold the spot with the widest view instead, gun up, shooting at any shoulder that shows and ducking to reload or heal. */
 import * as THREE from "three";
+import { SEATS } from "../src/net/protocol";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Collision } from "../src/engine/world";
 import { segSeg, type Hit, type Person } from "../src/game/actor";
@@ -28,7 +29,7 @@ export function play(map: (typeof MAPS)[number], world: Collision, nav: Nav, dif
   const hooks = { shot: (b: Bot) => { if (b.target === me) { shots++; fired.add(key(b)); } }, arm() {}, glint() {}, step() {}, cue() {}, hit() {}, smoked: (a: THREE.Vector3, b: THREE.Vector3) => smoke.blocks(a, b),
     nade: (b: Bot, n: number, kind: NadeId, p: THREE.Vector3) => { if (kind === "smoke") smokes++; else frags++; if (kind !== "smoke" && b.team === 1) live.set(n, { at: p, t: now }); },
     burst: (b: Bot, n: number, kind: NadeId, at: THREE.Vector3, damage: number) => { live.delete(n); if (kind === "smoke") { smoke.add(at); return; } const d = Math.min(at.distanceTo(chest(new THREE.Vector3())), at.distanceTo(pos)), hurt = damage * Math.max(0, 1 - d / NADES.frag.radius); if (b.team === 1 && hurt > 1 && me.alive && world.clear(at.clone().setY(at.y + 0.3), me.eye(new THREE.Vector3()))) me.hurt({ zone: "torso", point: at, dir: at, damage: hurt, from: b, weapon: NADES.frag.name, distance: d, tags: null! }); } }, still = { impact() {}, trail() {} } as unknown as Fx;
-  const bullets = new Bullets(world, still, () => [...squad.bots, me], () => v([0, -999, 0]), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false }), squad: Squad = new Squad(map, world, nav, skill, () => [me], bullets, hooks, () => new Bones(), [7, skill.enemies]);
+  const bullets = new Bullets(world, still, () => [...squad.bots, me], () => v([0, -999, 0]), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false }), squad: Squad = new Squad(map, world, nav, skill, () => [me], bullets, hooks, () => new Bones(), [SEATS - 1, SEATS]);
   // a camper steps between the cover and the view of the post that looks at the most of theirs
   const eyeAt = (p: readonly number[]) => v(p).setY(p[1]! + 1.6), post = CAMP ? map.posts.filter((q) => q.team === 0).map((q) => ({ q, n: map.posts.filter((o) => o.team === 1 && v(o.peek).distanceTo(v(q.peek)) > 12 && world.clear(eyeAt(q.peek), eyeAt(o.peek))).length })).sort((a, b) => b.n - a.n)[0]!.q : null;
   const gaze = new THREE.Vector3(); if (post) { const far = map.posts.filter((o) => o.team === 1 && world.clear(eyeAt(post.peek), eyeAt(o.peek))); for (const o of far) gaze.add(v(o.peek)); gaze.divideScalar(far.length || 1); }
