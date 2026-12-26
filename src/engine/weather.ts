@@ -4,7 +4,7 @@ import { GI_GLSL, LAYER, shared } from "./lighting";
 import type { SurfaceId } from "../world/surfaces";
 
 /** What rain and wet surfaces share. `uCover` is the map seen from straight above, so both know what has a roof over it. */
-const wet = { uRain: { value: 0 }, uWind: { value: new THREE.Vector2() }, uCover: { value: null as THREE.Texture | null }, uCoverMin: { value: new THREE.Vector3() }, uCoverSize: { value: new THREE.Vector3(1, 1, 1) } };
+const wet = { uRain: { value: 0 }, uSnow: { value: 0 }, uWind: { value: new THREE.Vector2() }, uCover: { value: null as THREE.Texture | null }, uCoverMin: { value: new THREE.Vector3() }, uCoverSize: { value: new THREE.Vector3(1, 1, 1) } };
 
 const COVER = /* glsl */ `
 uniform highp sampler2D uCover; uniform vec3 uCoverMin; uniform vec3 uCoverSize;
@@ -74,17 +74,21 @@ function cover(def: MapDef, scene: THREE.Scene, r: THREE.WebGLRenderer) {
 }
 
 const DROPS = 5200, SPLASHES = 1100;
-/** Streaks that wrap around the camera and splashes where they land. The GPU works out every position from the clock, so it costs two draw calls and no upload. */
-function rain() {
+/** Thousands of quads whose places the GPU works out from the clock, so they cost a draw call each lot and no upload. */
+function swarm() {
   const quad = new THREE.PlaneGeometry(1, 1), group = new THREE.Group();
-  const add = (n: number, vertexShader: string, fragmentShader: string) => {
+  return { group, add: (n: number, vertexShader: string, fragmentShader: string) => {
     const g = new THREE.InstancedBufferGeometry(), seed = new Float32Array(n * 4); for (let i = 0; i < seed.length; i++) seed[i] = Math.random();
     g.index = quad.index; g.setAttribute("position", quad.attributes.position!); g.setAttribute("seed", new THREE.InstancedBufferAttribute(seed, 4)); g.instanceCount = n;
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...shared, ...wet }, vertexShader, fragmentShader }));
     m.frustumCulled = false; m.renderOrder = 4; group.add(m);
-  };
-  const head = `attribute vec4 seed; uniform float uTime; uniform float uRain; uniform vec2 uWind; varying vec2 vQ; varying vec4 vC; precision highp sampler3D; ${COVER} ${GI_GLSL}
+  } };
+}
+const FALLING = `attribute vec4 seed; uniform float uTime; uniform float uRain; uniform vec2 uWind; varying vec2 vQ; varying vec4 vC; precision highp sampler3D; ${COVER} ${GI_GLSL}
     const vec4 GONE = vec4( 2.0, 2.0, 2.0, 1.0 );`;
+/** Streaks that wrap around the camera and splashes where they land. */
+function rain() {
+  const { group, add } = swarm(), head = FALLING;
   add(DROPS, `${head}
     void main() {
       vQ = position.xy * 2.0; float far = step( 0.62, seed.w ); vec3 box = mix( vec3( 15.0, 11.0, 15.0 ), vec3( 52.0, 22.0, 52.0 ), far );
@@ -113,6 +117,23 @@ function rain() {
   return group;
 }
 
+const FLAKES = 9000;
+/** Flakes that wander as they come down, in a near box thick enough to feel and a far one that fills the air. They stay off the middle of the view up close, where you aim. */
+function snow() {
+  const { group, add } = swarm();
+  add(FLAKES, `${FALLING} uniform float uSnow;
+    void main() {
+      vQ = position.xy * 2.0; float far = step( 0.45, seed.w ), slow = 0.7 + 0.6 * fract( seed.w * 37.1 ); vec3 box = mix( vec3( 14.0, 10.0, 14.0 ), vec3( 62.0, 26.0, 62.0 ), far );
+      vec3 p = seed.xyz * box + vec3( uWind.x * 0.5, -1.5 * slow, uWind.y * 0.5 ) * uTime + vec3( sin( uTime * 0.9 * slow + seed.x * 40.0 ), 0.0, cos( uTime * 0.7 * slow + seed.z * 40.0 ) ) * 0.28;
+      p = cameraPosition + mod( p - cameraPosition, box ) - box * 0.5; float d = distance( p, cameraPosition ), edge = smoothstep( box.x * 0.5, box.x * 0.34, d );
+      if ( p.y < coverAt( p.xz ) || fract( seed.w * 91.7 ) > uSnow ) { gl_Position = GONE; return; }
+      float zoom = max( 1.0, projectionMatrix[1][1] / 1.7 ), size = max( 0.012 + 0.016 * seed.x, d * 0.0022 / zoom );
+      vC = vec4( spmGiFlat( p ) * 0.75, 0.8 * edge * smoothstep( 0.8, 2.6, d ) / zoom );
+      vec4 v = viewMatrix * vec4( p, 1.0 ); v.xy += position.xy * size * 2.0; gl_Position = projectionMatrix * v;
+    }`, `varying vec2 vQ; varying vec4 vC; void main() { float a = smoothstep( 1.0, 0.25, length( vQ ) ) * vC.a; gl_FragColor = vec4( vC.rgb * a, a * 0.9 ); }`);
+  return group;
+}
+
 /** Hung things sway about their pivot: long ones slowly, short ones quickly. */
 function hang(def: MapDef, material: (id: SurfaceId) => THREE.Material) {
   const group = new THREE.Group(), at = new THREE.Matrix4(), turn = new THREE.Matrix4(), e = new THREE.Euler();
@@ -132,6 +153,6 @@ let last: THREE.WebGLRenderTarget | null = null;
 /** Call once the map is in the scene. Turns the weather off again for maps that have none. */
 export function setWeather(def: MapDef, group: THREE.Group, scene: THREE.Scene, r: THREE.WebGLRenderer, material: (id: SurfaceId) => THREE.Material) {
   last?.dispose(); last = null; wet.uCover.value = null; wet.uRain.value = def.weather?.rain ?? 0;
-  if (def.weather) { wet.uWind.value.set(...def.weather.wind); last = cover(def, scene, r); group.add(rain()); }
+  if (def.weather) { wet.uWind.value.set(...def.weather.wind); last = cover(def, scene, r); if (def.weather.rain) group.add(rain()); if ((wet.uSnow.value = def.weather.snow ?? 0)) group.add(snow()); }
   if (def.hanging) group.add(hang(def, material));
 }

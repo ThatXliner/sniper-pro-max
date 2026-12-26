@@ -1,0 +1,168 @@
+# Building a map
+
+Read this and `src/world/maps/forts.ts`, and you know enough. The parts are in `src/world/parts/`. They all draw on a `Kit` (`k`), in metres, with y up.
+
+## What makes a map good here
+
+- Roof to roof in Blue Hour and the long line in Saffron Row are what people like: open lines, room to run, jumps marked with worn yellow paint.
+- People disliked the ship: crowded, and you couldn't grapple to the top.
+- Offer three or more ways across, and one that needs skill (a jump, a climb, a crawl). Every way gives a different fight: close, medium, long.
+- Heads should turn up in few places, at predictable heights. Open two or three windows on a wall and leave the rest glazed.
+- Every roof inside the map can be stood on. Invisible walls sit outside the map, and the lid is 12 m or more over the highest roof.
+
+## The whole of a small map
+
+```ts
+import type { Kit, MapPlan } from "../kit";
+import { building, mass, skyline, STYLES } from "../parts/buildings";
+import { paint, type V3 } from "../parts/forms";
+import { lowWall } from "../parts/masonry";
+import { Plan } from "../parts/plan";
+import { bridge, landing, stairs, takeoff, wallLamp } from "../parts/ways";
+
+const plan = new Plan("turn"); // you draw z > 0, it turns that half way round for the others
+
+function half(k: Kit) {
+  k.slab("cobble", -20, 20, -0.5, 0, 4, 40, { bevel: 0 });
+  k.slab("blocks", -20, 20, -3, -0.02, 3.6, 4, { bevel: 0 });
+  // a house people fight in: front door, back door, three open windows, stairs to a roof you can hold
+  const inn = building(k, {
+    x0: -7, x1: 7, z0: 14, z1: 24, floors: 2, style: { ...STYLES.greek, wall: plan.by(paint("limewash"), paint("ochre")) },
+    doors: [["z-", 0], ["z+", 3]], windows: [["z-", -4, 1], ["z-", 4, 1], ["x+", 19]],
+    stairs: [{ side: "x-", from: 22.5, toward: "-" }], dress: ["tavern", "bedroom"], gaps: [["z-", 0, 2]],
+  });
+  const roof = inn.y.at(-1)!;
+  takeoff(k, [-0.9, 14.1], [0.9, 14.1], roof);
+  lowWall(k, [-16, 9], [-11, 9], 0); lowWall(k, [11, 9], [16, 9], 0);
+  landing(k, 9, 12, 2, 16, 19, { kind: "wood", legs: 0 });       // a step up to the roof
+  stairs(k, 14, -2.7, 3, "x+", 1.4, 2.7);                        // out of the ditch
+  // sheds at the back, so nobody is shot where they start
+  for (const x of [-14, 14]) mass(k, { x0: x - 5, x1: x + 5, z0: 26, z1: 31, floors: 1, style: "shed", faces: ["x-", "x+", "z-", "z+"] });
+  k.wall("oldBrick", "x", 27, -9, 9, 0, 3, 0.3, [{ at: -5, w: 2.4, h: 2.3 }]);
+  wallLamp({ k, side: "z-", at: 14 }, 2.4, 2.8);
+  k.prop("wooden_crate_02", 9, 0, 8, 0.3);
+  // bots: out of the windows, over the parapet, round the low walls
+  plan.guard(inn.windows.flat()); plan.guard(inn.doors[0]!.slice(0, 1));
+  plan.line([-6, 14], [6, 14], roof, [0, -1], 4, { marksman: true });
+  plan.row(0, {}, [-15, 10.6, -13, 9.8], [15, 10.6, 13, 9.8], [9.6, 8.8, 8.2, 8], [-10.4, 15, -8.6, 12], [-12.4, 10.6, -11.4, 9.8], [12.4, 10.6, 11.4, 9.8], [-17, 24, -17, 20], [17, 24, 17, 20], [13, 15, 12, 12]);
+  plan.row(-2.7, {}, [-17, 2, -12, 1], [17, 2, 12, 1], [-3, 2, -7, 0]);
+}
+function middle(k: Kit) {
+  k.slab("mud", -20, 20, -3, -2.7, -4, 4, { bevel: 0 });
+  bridge(k, [0, 0.03, -5], [0, 0.03, 5], { kind: "covered", w: 4, bed: -2.7 });
+  // ground outside the map, or the houses out there float
+  for (const s of [-1, 1]) { k.slab("cobble", s * 20, s * 200, -0.6, -0.1, -200, 200, { bevel: 0, solid: false }); k.slab("cobble", -20, 20, -0.6, -0.1, s * 40, s * 200, { bevel: 0, solid: false }); }
+  skyline(k, { clear: [-28, 28, -48, 48] });
+  for (const s of [-1, 1]) { k.clip(Math.min(s * 20, s * 23), Math.max(s * 20, s * 23), -4, 24, -43, 43); k.clip(-23, 23, -4, 24, Math.min(s * 40, s * 43), Math.max(s * 40, s * 43)); }
+  k.clip(-23, 23, 23, 24, -43, 43);
+}
+const MAIN: V3[] = [[-5, 0, 36], [-5, 0, 27], [3, 0, 25.4], [0, 0, 18], [0, 0, 10]];
+const inn: MapPlan = {
+  id: "inn", sound: { music: "souk", bed: "souk" },
+  bounds: { min: [-21, -4.2, -41], max: [21, 12, 41] },
+  sky: { hdr: "kloofendal_48d_partly_cloudy_puresky", sunAzimuth: 1.57, sunColor: [12, 11, 9.2], skyScale: 1.2 },
+  look: { exposure: 0.62, fogDensity: 0.0022, fogHeight: 7, fogTint: [1, 1, 1], shafts: 0.6, lift: [0, 0, 0], gain: [1, 1, 1], saturation: 1.05, bloom: 0.06 },
+  wide: { cell: 0.5, roof: 9, reach: 1, snipers: 2 },           // only when bots should use ground over 6 m
+  uniform: { enemy: 0xc85a40, friend: 0x3f8a9c },
+  lanes: plan.lanes([...MAIN, ...MAIN.map((p) => plan.twinOf(p)).reverse()]),
+  spawns: plan.spawns([[-9, 0, 37], [-5, 0, 38], [-1, 0, 37], [3, 0, 38], [7, 0, 37], [10, 0, 36]]),
+  posts: plan.posts, menu: { pos: [14, 8, 14], look: [-5, 2, -12] },
+  ambience: [{ cue: "wind", at: [0, 8, 0], radius: 40, gain: 0.4 }, { cue: "creak", at: [0, 0, 0], radius: 12, gain: 0.5 }],
+  build: (k) => plan.build(k, half, middle),
+};
+export default inn;
+```
+
+This one passes every check below as it stands. It lives in `src/world/maps/<id>.ts`. Add its line at the end of `src/world/catalogue.ts`, with a name, a size and a blurb of 21 to 109 characters. Room codes count on the order. Import nothing outright there, or the menu would load every map.
+
+`sound` names another map's music and background sound. `space` in it is how the place echoes, and without one it echoes like `bed`'s map. A map with recordings of its own (`public/audio/music_<id>.webm`, `amb_<id>.webm` and an entry in `SPACES`) names itself. `ambience` needs 2 to 4 places, and the cues are aircon, creak, engine, fountain, generator, metro, traffic, waves and wind.
+
+## The parts
+
+**plan.ts.** `new Plan("turn" | "mirror" | "none")`.
+- `plan.by(own, theirs)` picks paint or jokes for each side. Never use it for anything solid: one side would have better cover.
+- `plan.at({ x, y, z, yaw, flip }, () => ...)` draws anything somewhere else, turned, with its posts. `place(k, frame, draw)` is the same without posts.
+- `plan.guard(spots, { every, marksman })` makes posts from what buildings give back. `plan.row`, `plan.line` and `plan.post` make them by hand.
+
+**buildings.ts.** `building` is a hollow house with everything in it. `mass` is a solid one for the edges of a map, at a third of the cost (`faces` lists the sides anybody can see). `skyline` is boxes far off, with `keep` for rivers and roads.
+- A way in is `[side, where along that wall, storey, { w, h, sill, shut, bare }]`. `x-` is the wall that faces −x. For an `x` wall, "along" is z.
+- `doors` and `windows` are the ones people use. All the others are glazed, and `blank` turns those off.
+- Stairs are `{ side, from, toward }`: the wall they climb along, where the foot is, and which way they go. They take 1.42 m of floor for each metre up, plus 0.95 m. Start 0.7 m clear of the wall behind. It throws, and says why, when something doesn't fit.
+- `walls: [["z", 4, [20]]]` is a partition along z, at x = 4, with a doorway at z = 20. `clear` keeps furniture off the floor.
+- `gaps` opens the parapet where people cross, `bare` leaves out a side of it, `head: "open"` swaps the stair hut for a rail.
+- Styles: greek, tenement, townhouse, timbered, cottage, barn, chalet, castle, factory, modern, shed. A new look is a spread: `{ ...STYLES.cottage, wall: paint("blue"), storey: 3.6 }`.
+- Dress: home, bedroom, shop, tavern, office, workshop, store, barn, barracks, empty, or null for nothing at all.
+- Buildings can share a wall line. Put a `bare` door at the same place in both.
+- Also: `flatRoof`, `gableRoof`, `hipRoof`, `chimney`, `hut`, `aerial`, `balcony`, `flowerBox`.
+
+**ways.ts.** `stairs` (solid, open, iron), `ramp`, `landing`, `catwalk`, `rail`, `ledge`, `bridge` (plank, stone, covered, rope, steel), `tunnel`, `mouth`, `wallLamp`, `takeoff`. A `rail` stops feet and lets bullets through.
+
+**steel.ts.** `lattice`, `trussTower` (stairs inside), `pylon` (returns where its wires hang), `gantry`, `towerCrane`, `scaffold` (a ramp to every lift), `pipes`, `tank`, `silo`, `conveyor`, `hoarding`.
+
+**masonry.ts.** `roundTower` (a stair up to its roof, or a `cone`), `curtainWall` (gate, stairs and a walk along the top), `gateway`, `colonnade`, `vault`, `buttress`, `ruin`, `column`, `lowWall`.
+
+**inside.ts.** `item(k, id, x, y, z, yaw)` stands one piece of furniture with its back to that spot. `furnish` does a whole room. `pendant`, `tubeLight`, `bulbs`, `seating`, `stage`, `poster` (pictures from the sign sheet), `signboard` (your words, but no B J Q X Z 6 8 9).
+
+**forms.ts.** `paint(surface, tint)`, `on(face, ...)` for trim on a wall, `solid`, `prism`, `beam`, `pole`, and `around(rect, holes)` to cut holes in a floor.
+
+## Numbers
+
+| | |
+|---|---|
+| Body | 0.68 m wide, 1.78 high, eye 1.62, crouched 1.0 |
+| Jump | 1.42 m up, 3 m across at a sprint. Leave 2.4 m of landing or people sail past |
+| Run-up | 2 m of straight floor before a takeoff |
+| Mantle | 2.25 m, and 3.6 m out of a jump |
+| Slopes | 38 degrees at most, or bots won't walk them |
+| Windows | sill 0.9, gap 1.02 to 2.1 high, 0.75 wide or more |
+| Doorways | 1.35 m wide. Bots need 1.2 |
+| Low cover | 0.95 stops a crouched player's body and lets a standing one shoot |
+| Lamps | 1.4 m off any wall, or the bake turns the wall black |
+| Budget | 520k triangles drawn, 420k in the bake |
+
+What things cost: two storeys of 12 x 14 m is 20k, a `mass` 3k to 6k, a skyline 6k, a plain box 12, a box with a bevel 44. Pass `bevel: 0` for anything big or far off. Forts is 493k with eight real buildings, so ten is about the limit.
+
+## The loop
+
+```sh
+bun tools/mapcheck.ts <map> --shape    # 5 s. Reach, sight lines, spawns, budgets
+bun tools/mapcheck.ts <map>            # and bots play it. Go on until it says good
+bun test test/world.test.ts test/maps.test.ts -t <map>
+bun tools/snags.ts <map>               # places that catch your feet. Under 0.3% is fine
+bun tools/windows.ts <map>             # windows nobody can climb out of
+bun tools/look.ts <map> <dir> --draft "x,y,z>x,y,z" ...   # pictures, and sheet.jpg with all of them
+bun run bake <map>                     # the real light: minutes, and one at a time on this machine
+bun tools/links.ts <map>               # jumps bots know. After the last change to anything solid
+PORT=<your dev server> bun tools/posters.ts <map>
+```
+
+`look.ts` starts its own server. Add `--only` for just your views. Look at every picture at full size, next to the same ones of `rooftops`. Ask what looks bare, floating, repeated or dark.
+
+Test your painted jumps: copy `test/forts.test.ts`, which sends a real player at each one, at a sprint and off a slide.
+
+## Mistakes made here, so you needn't
+
+- **A takeoff with a wall behind it.** The jump was 2.7 m, but there was 1 m to run in. The door now lines up with it.
+- **Stepping stones too short.** A sprint jump clears 3 m and carries on. 1.5 m of stone was flown over every time.
+- **A stair foot against a wall.** Nobody could turn onto it. `building` refuses that now.
+- **Two floors at one height.** A bridge deck at y 0 on ground at y 0 flickers. Lift one by 2 or 3 cm.
+- **Holes.** Cutting the ground isn't enough: a stair down needs walls round it and 2 m of air over it all the way.
+- **Gables next to walls.** The roof hangs over its ends, and came through into the next room. Set `roof.over` below the wall's thickness.
+- **Something under an open window.** A lean-to outside made it impossible to climb out.
+- **Bare yards.** Buildings come furnished, ground doesn't. Give every 10 m of it something: a well, a woodpile, washing, beds of plants, a cart.
+- **Sun along the map.** One side looks into it all match. Set `sunAzimuth` near 1.57 or −1.57 when teams start at the z ends.
+- **Bounds too tight below.** Bots ignore any floor less than 1 m above `bounds.min` y. Leave 1.3 m under the deepest one.
+- **Tinted water.** The red in a tint on `water` draws foam. Leave red at `ff`.
+- **Coarse bots.** With `wide.cell` at 0.75, bots miss stairs and doors under 1.6 m wide.
+- **Lanes that skip a corner.** Points are walked between in order, so give each doorway and stair head its own.
+
+## Towns
+
+A row of flat-roofed boxes in different colours is boring, however well it plays. The player said so about Stacked: "those houses are so boring with little detail or texture".
+
+- **Vary the outline first.** Upper floors that hang over the lane, rooms added on top, a half-built floor with bare columns, a house you run under.
+- **Vary the roofs.** Terrace, tin, clay tile, a water tank, a shaded patio. Balconies and tin roofs are also places to jump to and grapple.
+- **Vary the fronts.** Balconies, outside stairs, arches, shutters, screens, windows of more than one shape and size.
+- **Add a few one-offs to steer by**, such as a church, a corner bar or a house still going up.
+- **Then the surface.** Cracks, plaster off the brick, streaks under sills, grime along the bottom, pipes, meters, air conditioners. Stone and steel need less, because they have texture already.
+- **Keep busy art above head height** or off the long lines, so heads stay easy to see.

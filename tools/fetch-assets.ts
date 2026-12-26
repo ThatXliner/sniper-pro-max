@@ -6,6 +6,7 @@ import sharp from "sharp";
 import { marble } from "./marble";
 import { duskSky } from "./dusk-sky";
 import { signs } from "./signs";
+import { leaves } from "./leaves";
 
 const RAW = "assets-src/polyhaven";
 const HEADERS = { "User-Agent": "game-asset-fetch/1.0" };
@@ -27,9 +28,12 @@ export const SURFACES: Record<string, string> = {
   shipPaint: "green_metal_rust", plating: "metal_plate_02", stained: "rusty_metal_02",
   // Empty Quarter
   sand: "aerial_beach_01", grit: "gravelly_sand", cracked: "mud_cracked_dry_riverbed_002", cliff: "cliff_side", mud: "sandstone_cracks",
+  // the outdoors
+  snow: "snow_02", grass: "leafy_grass", meadow: "grass_ground", leafLitter: "forest_leaves_03", needles: "forest_leaves_04", mossRock: "mossy_rock", greyRock: "rock_face_03", thatch: "thatch_roof_angled",
+  slate: "grey_roof_tiles_02", rust: "rusty_metal_04", siding: "weathered_plank_siding", rubbleWall: "castle_wall_slates", castle: "rough_block_wall", carpet: "dirty_carpet", tarmac: "asphalt_01", jungle: "mud_forest", soil: "forest_ground_06", bark: "bark_brown_02",
 };
 /** Stored in grey, so one scan of worn paint can take any colour. */
-const GREY = new Set(["shipPaint"]);
+const GREY = new Set(["shipPaint", "greyRock", "thatch", "siding", "carpet", "tarmac", "bark"]);
 
 /** prop id -> [triangle budget ratio, texture size] */
 const MODELS: Record<string, [number, number]> = {
@@ -53,8 +57,10 @@ const MODELS: Record<string, [number, number]> = {
   WetFloorSign_01: [0.6, 512],
   // Empty Quarter
   old_military_crate: [0.5, 512], metal_jerrycan: [0.5, 512], wild_rooibos_bush: [0.3, 512], quiver_tree_01: [0.2, 1024],
+  // the outdoors
+  tree_stump_01: [0.08, 512], wooden_picnic_table: [0.5, 512], stone_fire_pit: [0.3, 512], planter_box_01: [0.4, 512], wine_barrel_01: [0.4, 512], gothic_statue: [0.25, 512], ocean_buoy: [0.4, 512],
 };
-const SKIES = ["kloofendal_38d_partly_cloudy_puresky", "qwantani_moonrise_puresky", "kloofendal_48d_partly_cloudy_puresky", "kloofendal_overcast_puresky", "syferfontein_18d_clear_puresky"];
+const SKIES = ["kloofendal_38d_partly_cloudy_puresky", "qwantani_moonrise_puresky", "kloofendal_48d_partly_cloudy_puresky", "kloofendal_overcast_puresky", "syferfontein_18d_clear_puresky", "evening_road_01_puresky", "kloppenheim_05_puresky", "overcast_soil_puresky", "kloofendal_misty_morning_puresky"];
 
 async function get(url: string, dest: string) {
   if (existsSync(dest)) return;
@@ -106,6 +112,7 @@ mkdirSync("public/models", { recursive: true });
 const albedo = Object.fromEntries(await Promise.all(Object.entries(SURFACES).map(([n, id]) => surface(n, id))));
 albedo.marble = await marble();
 albedo.signs = await signs(); // Blue Hour
+albedo.leaves = await leaves();
 writeFileSync("src/world/albedo.json", JSON.stringify(albedo, null, 1));
 console.log("surfaces done");
 for (const [id, o] of Object.entries(MODELS)) {

@@ -24,7 +24,7 @@ export class Nav {
     for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < this.nx - 2; ix++) {
       const px = min.x + (ix + 0.5) * CELL, pz = min.z + (iz + 0.5) * CELL;
       let top = max.y - 0.5;
-      for (let layer = 0; layer < 10; layer++) {
+      for (let layer = 0; layer < 24; layer++) {
         o.set(px, top, pz);
         const h = world.cast(o, down, top - floor); if (!h) break;
         top = h.point.y - 0.05;

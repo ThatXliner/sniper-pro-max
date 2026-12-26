@@ -6,7 +6,7 @@ import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { buildKit, stamp } from "../world/build";
 import type { MapDef } from "../world/kit";
-import { SURFACE_IDS, surfaceOf, type Surface, type SurfaceId } from "../world/surfaces";
+import { SURFACE_IDS, surfaceAlbedo, surfaceOf, type Surface, type SurfaceId } from "../world/surfaces";
 import { propOf, type PropId } from "../world/props";
 import { LAYER, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
@@ -43,24 +43,47 @@ const DUNE = (mean: number[]) => /* glsl */ `{
   diffuseColor.rgb *= mix( vec3( 0.84, 0.79, 0.74 ), vec3( 1.1, 1.11, 1.12 ), broad ) * mix( 0.95, 1.05, streak );
 }`;
 
-const materials = new Map<SurfaceId, THREE.MeshStandardMaterial>();
-function surfaceMaterial(id: SurfaceId) {
-  let m = materials.get(id);
+/** Ground you can look across. Up close it's the scan, laid twice at different turns and sizes. */
+const LAND = (mean: number[]) => /* glsl */ `{
+  float away = smoothstep( 16.0, 90.0, length( vViewPosition ) ), broad = spmNoise( vSpmPos * vec3( 0.07, 0.0, 0.07 ) ) * 0.62 + spmNoise( vSpmPos * vec3( 0.021, 0.0, 0.021 ) + 5.0 ) * 0.38, pick = smoothstep( 0.4, 0.6, spmNoise( vSpmPos * 0.21 + 3.0 ) * 0.6 + spmNoise( vSpmPos * 0.83 ) * 0.4 );
+  vec2 q = mat2( 0.788, 0.616, -0.616, 0.788 ) * vMapUv * 0.57 + 0.37;
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * texture2D( map, q ).rgb * mix( 0.8, 1.14, spmBig ), pick );
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * vec3( ${mean.map((v) => v.toFixed(4)).join(", ")} ), away * 0.7 ) * mix( vec3( 0.78, 0.8, 0.76 ), vec3( 1.16, 1.13, 1.1 ), broad );
+}`;
+/** Where one ground gives out over another the edge follows the grain of both. */
+const LAID = (mean: number[]) => /* glsl */ `if ( vFade < 1.5 ) {
+  float lum = dot( diffuseColor.rgb, vec3( 0.333 ) ) / ( dot( diffuse, vec3( 0.333 ) ) * ${((mean[0]! + mean[1]! + mean[2]!) / 3).toFixed(4)} ), f = vFade + ( spmNoise( vSpmPos * 1.7 ) - 0.5 ) * 0.5 + ( spmNoise( vSpmPos * 7.0 ) - 0.5 ) * 0.4 + ( spmNoise( vSpmPos * 31.0 ) - 0.5 ) * 0.22 + clamp( lum - 1.0, -0.5, 0.5 ) * 0.25;
+  diffuseColor.a = smoothstep( 0.44, 0.56, f ) * step( 0.002, vFade ); if ( diffuseColor.a < 0.02 ) discard;
+}`;
+
+const materials = new Map<SurfaceId | `${SurfaceId}+`, THREE.MeshStandardMaterial>();
+/** @param laid when some of it thins out over other ground */
+function surfaceMaterial(id: SurfaceId, laid = false) {
+  const key = laid ? (`${id}+` as const) : id; let m = materials.get(key);
   if (m) return m;
-  const s: Surface = surfaceOf(id);
-  if (id === "water") { materials.set(id, (m = waterMaterial(s.tint ?? 0xffffff, s.rough ?? 0.06, surfaceMap("water", "nor")))); return m; }
+  const s: Surface = surfaceOf(id), mean = albedo[s.tex] as number[];
+  if (s.leaf) {
+    m = new THREE.MeshStandardMaterial({ color: s.tint ?? 0xffffff, map: surfaceMap(s.tex, "diff"), alphaMap: surfaceMap(s.tex, "arm"), alphaTest: 0.4, alphaToCoverage: true, roughness: s.rough ?? 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
+    m.color.multiplyScalar(s.gain ?? 1); lit(m, "world", { cloth: true, leaf: true }); materials.set(key, m); return m;
+  }
+  if (id === "water" || id === "river") { materials.set(id, (m = waterMaterial(s.tint ?? 0xffffff, s.rough ?? 0.06, surfaceMap("water", "nor")))); return m; }
   m = new THREE.MeshStandardMaterial({
     color: s.tint ?? 0xffffff, map: surfaceMap(s.tex, "diff"), normalMap: surfaceMap(s.tex, "nor"), roughnessMap: surfaceMap(s.tex, "arm"), metalnessMap: surfaceMap(s.tex, "arm"), aoMap: surfaceMap(s.tex, "arm"),
     metalness: 1, roughness: s.rough ?? 1, vertexColors: true, side: s.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
   });
   m.color.multiplyScalar(s.gain ?? 1);
   if (id === "cloth") { m.map = null; m.metalness = 0; m.metalnessMap = null; m.normalScale.set(0.6, 0.6); }
+  if (s.even) { m.map = m.metalnessMap = m.aoMap = null; m.metalness = 0; m.color.setRGB(...surfaceAlbedo(id)); m.normalScale.setScalar(0.12); }
   if (s.emissive !== undefined) { m.map = null; m.color.set(0); m.emissive.set(s.emissive); m.emissiveIntensity = s.glow ?? 1; }
-  lit(m, "world", { grime: s.grime, cloth: id === "cloth", extraFragment: s.dune ? DUNE(albedo[s.tex] as number[]) : undefined });
+  if (laid) m.alphaToCoverage = true;
+  lit(m, "world", { grime: s.grime, cloth: id === "cloth", laid, extraFragment: [s.dune ? DUNE(mean) : "", s.land ? LAND(mean) : "", laid ? LAID(mean) : ""].join("") || undefined });
   if (s.weathered !== undefined) weathered(m, s.weathered);
-  materials.set(id, m);
+  materials.set(key, m);
   return m;
 }
+let shade: THREE.MeshBasicMaterial | null = null;
+/** Leaves cast the shadow of a leaf and not of the card it's on. */
+const leafShade = () => (shade ??= Object.assign(new THREE.MeshBasicMaterial({ alphaMap: surfaceMap("leaves", "arm"), alphaTest: 0.4, colorWrite: false, side: THREE.DoubleSide }), { allowOverride: false }));
 
 export interface RayHit { point: THREE.Vector3; normal: THREE.Vector3; distance: number; surface: SurfaceId; /** the thing it met, when that isn't the map */ block?: Block }
 /** An upright box that isn't part of the map but is every bit as solid while it's in `Collision.blocks`. `x,y,z` is the middle of its foot, `ux,uz` the way its width runs, and the rest are half its width, half its depth and its height, which may change while it stands. */
@@ -238,8 +261,9 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
     g.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(b.nor, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(b.uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(b.col, 3));
     g.setIndex(b.idx);
-    const m = new THREE.Mesh(g, surfaceMaterial(id));
-    m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
+    if (b.fade) { const fade = new Float32Array(b.pos.length / 3).fill(2); fade.set(b.fade); g.setAttribute("fade", new THREE.BufferAttribute(fade, 1)); }
+    const m = new THREE.Mesh(g, surfaceMaterial(id, !!b.fade)), leaf = (surfaceOf(id) as Surface).leaf;
+    if (leaf) { const cast = new THREE.Mesh(g, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = false; cast.frustumCulled = false; group.add(cast); } else m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
     group.add(m);
   }
   /* the sky is the biggest file and needs nothing from the bake, so it downloads alongside it and not after */ const skyFile = new HDRLoader().loadAsync(file(`/tex/${def.sky.hdr}.hdr`), streaming(file(`/tex/${def.sky.hdr}.hdr`))); skyFile.catch(() => {});

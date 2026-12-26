@@ -8,7 +8,7 @@ type V3 = [number, number, number];
 type V2 = [number, number];
 
 /** Growable vertex streams for one surface; becomes a single draw call. */
-export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[] }
+export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; /** for ground that thins out over other ground: how much of it there is at each corner, 0 to 1, or 2 where it's simply there. Shorter than the rest when nothing after it needs one */ fade?: number[] }
 
 export interface PropPlacement { id: PropId; pos: V3; yaw: number; scale: number }
 
@@ -82,7 +82,7 @@ export interface MapPlan {
   /** how `water` surfaces behave: a sheltered pool unless told otherwise */
   water?: "calm" | "rough";
   /** rain from 0 to 1, and which way the wind carries it in m/s along x and z */
-  weather?: { rain: number; wind: V2 };
+  weather?: { rain: number; wind: V2; /** falling snow from 0 to 1, which wets nothing */ snow?: number };
   /** sounds that come from places in the map, over the flat bed */
   ambience?: Emitter[];
   /** things that sway. Each is built around its own pivot at 0,0,0 and hangs down from there. Dressing only. */

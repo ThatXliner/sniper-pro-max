@@ -93,7 +93,7 @@ export const BAND_GLSL = /* glsl */ `
         float spmBand( vec3 p ) { return ( p.y - uBand.z ) / 1.85 + ( spmNoise( vec3( p.x * 5.0, p.y * 2.6 - uTime * 2.2, p.z * 5.0 ) ) * 0.62 + spmNoise( vec3( p.x * 15.0, p.y * 8.0 - uTime * 3.5, p.z * 15.0 ) ) * 0.38 - 0.5 ) * 0.5; }`;
 
 export type LitKind = "world" | "prop" | "actor" | "viewmodel" | "studio";
-interface LitOpts { grime?: boolean; cloth?: boolean; objectDetail?: { map: THREE.Texture; scale: number; gain: number; mix: number }; extraFragment?: string; uniforms?: Record<string, THREE.IUniform> }
+interface LitOpts { grime?: boolean; cloth?: boolean; /** lit the way its normals say from both sides, and stirring in the wind */ leaf?: boolean; /** ground with a ragged edge, see `Batch.fade` */ laid?: boolean; objectDetail?: { map: THREE.Texture; scale: number; gain: number; mix: number }; extraFragment?: string; uniforms?: Record<string, THREE.IUniform> }
 
 const begin = THREE.ShaderChunk.lights_fragment_begin.replace(
   "getDirectionalLightInfo( directionalLight, directLight );",
@@ -114,7 +114,10 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `#include <common>
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
+        ${o.laid ? "attribute float fade; varying float vFade;" : ""}${o.leaf ? "uniform float uTime;" : ""}
         ${kind === "viewmodel" ? "uniform mat4 uVmProj; uniform vec4 uVmGone;" : ""}`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>${o.leaf ? `
+        transformed += vec3( sin( uTime * 1.1 + position.x * 0.31 + position.z * 0.23 ) * 0.035 + sin( uTime * 3.3 + position.x * 1.9 + position.y * 1.3 ) * 0.012, sin( uTime * 2.3 + position.z * 1.7 + position.x ) * 0.012, sin( uTime * 0.9 + position.z * 0.37 ) * 0.03 );` : ""}`)
       .replace("#include <project_vertex>", `#include <project_vertex>
         vec4 spmW = vec4( transformed, 1.0 );
         vec3 spmN = objectNormal;
@@ -124,9 +127,17 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         #endif
         vSpmPos = ( modelMatrix * spmW ).xyz;
         vSpmN = normalize( mat3( modelMatrix ) * spmN );
+        ${o.laid ? /* it lies in the very plane of what's under it */ "vFade = fade; if ( fade < 1.5 ) gl_Position.z -= 0.0004 * min( 1.0, 4.0 / gl_Position.w ) * gl_Position.w;" : ""}
         ${kind === "viewmodel" ? /* in front of everything: the first tenth of the depth range, where the world would have to be within 7 cm of your eye. Any thinner a slice and a label fights the bottle it's on */ "if ( uVmGone.w > 0.0 ) { vec3 toHand = uVmGone.xyz - mvPosition.xyz; mvPosition.xyz += toHand * uVmGone.w * uVmGone.w * 0.55 * smoothstep( 0.06, 0.5, length( toHand ) ); } gl_Position = uVmProj * mvPosition; gl_Position.z = gl_Position.z * 0.09 - 0.905 * gl_Position.w;" : ""}`);
+    if (o.leaf) s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing", "true"));
+    // up close the edge of a leaf is sharp. Far off, where one dot of the mask is many leaves, it says how many of them the light gets past
+    if (o.leaf) s.fragmentShader = s.fragmentShader.replace("#include <alphamap_fragment>", `
+        { float a = texture2D( alphaMap, vAlphaMapUv ).g, w = fwidth( a ), far = clamp( log2( max( length( dFdx( vAlphaMapUv ) ), length( dFdy( vAlphaMapUv ) ) ) * 2048.0 ) * 0.4, 0.0, 1.0 );
+          float near = clamp( ( a - 0.42 ) / max( w, 0.02 ) + 0.5, 0.0, 1.0 ), dots = spmHash( floor( vSpmPos * 23.0 ) ) - 0.5;
+          diffuseColor.a = mix( near, smoothstep( 0.18, 0.82, a + dots * 0.35 ), far ); if ( diffuseColor.a < 0.1 ) discard; }`).replace("#include <alphatest_fragment>", "");
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>
+        ${o.laid ? "varying float vFade;" : ""}
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
         uniform float uOpenSky; uniform float uStudio;
         ${o.objectDetail ? "uniform sampler2D uDetail;" : ""}
@@ -135,7 +146,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         ${NOISE_GLSL}${body ? BAND_GLSL : ""}
         ${kind === "viewmodel" ? "uniform vec4 uVmGone; uniform vec4 uVmInk;" : ""}`)
       .replace("#include <map_fragment>", `#include <map_fragment>
-        vec3 spmGeoN = normalize( vSpmN ) * ( gl_FrontFacing ? 1.0 : -1.0 );
+        vec3 spmGeoN = normalize( vSpmN )${o.leaf ? "" : " * ( gl_FrontFacing ? 1.0 : -1.0 )"};
         ${kind === "world" && !o.cloth ? `
         float spmBig = spmNoise( vSpmPos * 0.37 ) * 0.65 + spmNoise( vSpmPos * 1.3 ) * 0.35;
         diffuseColor.rgb *= mix( 0.8, 1.14, spmBig );` : ""}
@@ -158,7 +169,8 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
           vec3 spmLocal = spmGiFlat( vSpmPos + spmGeoN * 0.5 );
           float spmOpen = dot( spmLocal, vec3( 0.2126, 0.7152, 0.0722 ) ) / uOpenSky;
-          radiance = mix( spmLocal * 0.55, radiance, clamp( spmOpen * 1.4 - 0.15, 0.0, 1.0 ) );
+          radiance = mix( spmLocal * 0.55, radiance, clamp( spmOpen * 1.4 - 0.15, 0.0, 1.0 ) );${o.leaf ? /* its normals aren't the card's own, and seen edge on they'd shine like glass */ `
+          radiance *= 0.1; reflectedLight.directSpecular *= 0.25;` : ""}
         #endif`);
     // Under the loadout lamp the map's own light would be wrong, so a key, a fill and two rims move with the camera.
     if (kind === "studio" || kind === "viewmodel") s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `
@@ -181,7 +193,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         #include <opaque_fragment>`);
     if (o.cloth) s.fragmentShader = "#define SPM_CLOTH\n" + s.fragmentShader;
   };
-  mat.customProgramCacheKey = () => JSON.stringify([kind, !!o.grime, !!o.cloth, o.objectDetail?.scale, o.objectDetail?.gain, o.extraFragment ?? ""]);
+  mat.customProgramCacheKey = () => JSON.stringify([kind, !!o.grime, !!o.cloth, !!o.leaf, !!o.laid, o.objectDetail?.scale, o.objectDetail?.gain, o.extraFragment ?? ""]);
   return mat;
 }
 

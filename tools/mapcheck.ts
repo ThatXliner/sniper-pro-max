@@ -12,6 +12,7 @@ import { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
 import { buildKit } from "../src/world/build";
 import type { MapDef } from "../src/world/kit";
+import { alone } from "./alone";
 import { pick } from "./pick";
 
 type V = THREE.Vector3;
@@ -106,7 +107,7 @@ export async function fight(def: MapDef, world: Collision, nav: Nav, minutes: nu
 }
 
 if (import.meta.main) {
-  const args = process.argv.slice(2).filter((a) => !a.startsWith("--")), minutes = Number(args[1] ?? 6); let bad = 0;
+  const args = process.argv.slice(2).filter((a) => !a.startsWith("--")), minutes = Number(args[1] ?? 6); let bad = 0; if (!process.argv.includes("--shape")) await alone("play a map", 6);
   for (const def of await pick(args[0])) {
     const t0 = performance.now(), s = shape(def), all = [...s.out, ...(process.argv.includes("--shape") ? [] : await fight(def, s.world, s.nav, minutes))], failed = all.filter((f) => !f.ok); bad += failed.length;
     console.log(`\n${def.id} (${def.name}): ${failed.length ? `${failed.length} to fix` : "good"}, ${((performance.now() - t0) / 1000).toFixed(0)} s`); for (const f of all) { console.log(`  ${f.ok ? "ok  " : "FIX "} ${f.what}: ${f.got}${f.ok ? "" : `. Want ${f.want}`}`); if (!f.ok && f.where?.length) console.log(`         at ${f.where.join(" | ")}`); }

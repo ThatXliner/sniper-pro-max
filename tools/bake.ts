@@ -165,7 +165,7 @@ if (isWorker) {
     self.postMessage("done");
   };
 } else {
-  await alone("bake");
+  await alone(process.argv.includes("--step") ? "bake a draft" : "bake", process.argv.includes("--step") ? 3 : 1);
   const only = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : undefined;
   const threads = Math.max(2, navigator.hardwareConcurrency - 1);
   for (const def of await pick(only)) {

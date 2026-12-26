@@ -23,6 +23,12 @@ export interface Surface {
   dune?: boolean;
   /** gets wet in the rain and rusts. Higher is rustier; 0 is freshly painted */
   weathered?: number;
+  /** open ground: a second lie of the scan breaks up the first, and both give way to broad patches far off, so no repeat shows */
+  land?: boolean;
+  /** only the shape of a leaf is drawn. The mask is the scan's `arm` picture */
+  leaf?: boolean;
+  /** one even colour, with only a hint of the scan's bumps: sprayed paint, moulded rubber, glass */
+  even?: boolean;
 }
 
 const def = <T extends Record<string, Surface>>(t: T) => t;
@@ -94,6 +100,32 @@ export const SURFACES = def({
   chequer: { tex: "tread", tile: 1.0, tint: 0xa8c4ff, gain: 1.6, impact: "metal", soft: 0.2, weathered: -0.02 },
   // Shift's wall, which no map is built from. Nothing goes through it: it has to be shot down
   ice: { tex: "plaster", tile: 1, impact: "ice", soft: 0.002 },
+  // the outdoors, for src/world/parts
+  leaves: { tex: "leaves", tile: 1, gain: 1.05, rough: 0.72, impact: "cloth", soft: 5, doubleSide: true, leaf: true },
+  snow: { tex: "snow", tile: 3.6, tint: 0xf6f9ff, gain: 2.05, rough: 1.1, impact: "sand", soft: 0.4, land: true },
+  packIce: { tex: "marbleRaw", tile: 7, tint: 0xa9d4f4, gain: 1.7, rough: 0.3, impact: "tile", soft: 0.08 },
+  grass: { tex: "grass", tile: 2.6, tint: 0xc2ecd6, gain: 0.74, rough: 1.3, impact: "sand", soft: 0.05, land: true },
+  meadow: { tex: "meadow", tile: 3.4, tint: 0xd8ecf0, gain: 1.2, rough: 1.3, impact: "sand", soft: 0.05, land: true },
+  leafLitter: { tex: "leafLitter", tile: 2.4, tint: 0xeefcff, gain: 3, rough: 1.2, impact: "sand", soft: 0.05, land: true },
+  needles: { tex: "needles", tile: 2.6, tint: 0xe2ecff, gain: 1.15, rough: 1.3, impact: "sand", soft: 0.05, land: true },
+  jungle: { tex: "jungle", tile: 3, tint: 0xd6f2ff, gain: 4.2, rough: 1.2, impact: "sand", soft: 0.05, land: true },
+  soil: { tex: "soil", tile: 2.8, tint: 0xd8e4ff, gain: 1.6, rough: 1.3, impact: "sand", soft: 0.05, land: true },
+  mossRock: { tex: "mossRock", tile: 3.4, gain: 1.6, impact: "stone", soft: 0.05 },
+  greyRock: { tex: "greyRock", tile: 4.4, tint: 0xf4f6ff, gain: 1.35, impact: "stone", soft: 0.05 },
+  massif: { tex: "greyRock", tile: 90, tint: 0xeef2ff, gain: 1.4, impact: "stone", soft: 0.05 },
+  thatch: { tex: "thatch", tile: 1.8, tint: 0xf0d49a, gain: 4.4, rough: 1.3, impact: "cloth", soft: 1.2 },
+  slate: { tex: "slate", tile: 2.2, gain: 1.15, impact: "tile", soft: 0.1 },
+  rust: { tex: "rust", tile: 2.4, gain: 2, impact: "metal", soft: 0.2 },
+  siding: { tex: "siding", tile: 2.4, gain: 11, impact: "wood", soft: 0.5 },
+  rubbleWall: { tex: "rubbleWall", tile: 2.6, tint: 0xf4f6ff, gain: 1.45, impact: "stone", soft: 0.08 },
+  castle: { tex: "castle", tile: 2.8, tint: 0xf2f6ff, gain: 1.6, impact: "stone", soft: 0.08 },
+  carpet: { tex: "carpet", tile: 1.1, gain: 11, rough: 1.4, impact: "cloth", soft: 1 },
+  tarmac: { tex: "tarmac", tile: 3.6, gain: 1.7, impact: "stone", soft: 0.05, land: true },
+  bark: { tex: "bark", tile: 1.5, gain: 2.1, impact: "wood", soft: 0.4 },
+  paint: { tex: "concrete", tile: 3, tint: 0xeef4ff, gain: 2.5, rough: 0.42, impact: "metal", soft: 0.2, even: true },
+  glass: { tex: "concrete", tile: 3, tint: 0x3a4854, gain: 0.55, rough: 0.12, impact: "tile", soft: 1, even: true },
+  tyre: { tex: "concrete", tile: 0.7, tint: 0x565656, gain: 0.8, impact: "tile", soft: 0.2, even: true },
+  river: { tex: "plaster", tile: 9, tint: 0x5f6c50, rough: 0.08, impact: "sand", soft: 0.05 },
 });
 
 export type SurfaceId = keyof typeof SURFACES;
