@@ -1,8 +1,8 @@
 import type { Kit } from "../../kit";
 import { unseen } from "../../shapes";
 import { IRON, paint, pole, solid, type V3 } from "../../parts/forms";
-import { ball, clamp, hash, mix, noise, rgb, skin, smooth } from "../../parts/mesh";
-import { roundMark, roundStrip, type Drum } from "../../parts/round";
+import { ball, hash, mix, skin } from "../../parts/mesh";
+import { coat, roundMark, roundStrip, within, type Drum } from "../../parts/round";
 import { rail } from "../../parts/ways";
 
 /**
@@ -14,15 +14,16 @@ export const TOWER = { base: 1.2, rise: 11, wind: 2.25, inner: 3, gallery: 5.5, 
 const TAU = Math.PI * 2, show = { solid: false, bevel: 0 } as const, WHITE = 0xfbf7ee, RED = 0xc63a2e, N = 24, sector = TAU / N;
 export function tower(k: Kit) {
   const { base, rise, wind, inner, gallery, lamp } = TOWER, deck = base + rise, top = deck + lamp, outer = (y: number) => 4.25 - (0.75 * (y - base)) / rise, at = (a: number, q: number, y: number): V3 => [Math.cos(a) * q, y, Math.sin(a) * q];
-  const block = (a0: number, a1: number, lo: [number, number, number], hi: [number, number, number], m = paint("paint", WHITE), hard = true) => { const b = [at(a0, lo[0], lo[2]), at(a1, lo[0], lo[2]), at(a1, lo[1], lo[2]), at(a0, lo[1], lo[2])], t = [at(a0, hi[0], hi[2]), at(a1, hi[0], hi[2]), at(a1, hi[1], hi[2]), at(a0, hi[1], hi[2])]; solid(k, m, [b, t, ...b.map((_, i) => { const j = (i + 1) % 4; return [b[i]!, b[j]!, t[j]!, t[i]!]; })], hard); };
+  const block = (a0: number, a1: number, lo: [number, number, number], hi: [number, number, number], m = paint("paint", WHITE), hard = true, hide: number[] = []) => { const b = [at(a0, lo[0], lo[2]), at(a1, lo[0], lo[2]), at(a1, lo[1], lo[2]), at(a0, lo[1], lo[2])], t = [at(a0, hi[0], hi[2]), at(a1, hi[0], hi[2]), at(a1, hi[1], hi[2]), at(a0, hi[1], hi[2])]; solid(k, m, [b, t, ...b.map((_, i) => { const j = (i + 1) % 4; return [b[i]!, b[j]!, t[j]!, t[i]!]; })], hard, hide); };
   // holes: a door each at the foot, a door each at the gallery, and one window on each stair halfway up
   const holes = (i: number): [number, number][] => { const j = i % 12; return j === 5 || j === 6 ? [[base, base + 2.4]] : j === 1 || j === 2 ? [[deck, deck + 2.25]] : j === 11 ? [[base + 6.4, base + 7.8]] : []; };
   const colour = (y: number) => (y > base + 2.9 && y < base + 5.3) || (y > base + 8.3 && y < base + 10.4) ? RED : WHITE;
+  const solidAt = (i: number, y: number) => !holes((i + N) % N).some(([p, q]) => y > p && y < q); // where two panels meet nobody sees the join, and its corner would stick out of the curve
   for (let i = 0; i < N; i++) {
     const a = i * sector, b = a + sector, cuts = [...new Set([base - 0.5, ...holes(i).flat(), base + 2.9, base + 5.3, base + 8.3, base + 10.4, top])].sort((p, q) => p - q);
-    for (let j = 0; j + 1 < cuts.length; j++) { const lo = cuts[j]!, hi = cuts[j + 1]!, mid = (lo + hi) / 2; if (holes(i).some(([p, q]) => mid > p && mid < q)) continue; block(a, b, [inner, outer(lo), lo], [inner, outer(hi), hi], paint("paint", colour(mid))); }
+    for (let j = 0; j + 1 < cuts.length; j++) { const lo = cuts[j]!, hi = cuts[j + 1]!, mid = (lo + hi) / 2; if (holes(i).some(([p, q]) => mid > p && mid < q)) continue; block(a, b, [inner, outer(lo), lo], [inner, outer(hi), hi], paint("paint", colour(mid)), true, [4, ...(solidAt(i + 1, mid) ? [3] : []), ...(solidAt(i - 1, mid) ? [5] : [])]); }
   }
-  coat(k, outer, holes, colour);
+  outside(k, outer, holes, colour);
   for (const s of [0, 1]) {
     const T = (i: number) => (i + s * 12) * sector; // frames round the openings, and a step at the door
     for (const [i0, i1, lo, hi] of [[5, 7, base, base + 2.4], [1, 3, deck, deck + 2.25], [11, 12, base + 6.4, base + 7.8]] as const) { for (const i of [i0, i1]) { const r = outer(lo) + 0.02; k.box("concrete", ...at(T(i), r, lo), 0.22, hi - lo, 0.2, { ...show, yaw: Math.PI / 2 - T(i), tint: 0xc8ccd0 }); } const m = (T(i0) + T(i1)) / 2, w = 2 * outer(hi) * Math.sin(((i1 - i0) * sector) / 2) + 0.3; k.box("concrete", ...at(m, outer(hi) * Math.cos(((i1 - i0) * sector) / 2) + 0.05, hi), w, 0.24, 0.24, { ...show, yaw: Math.PI / 2 - m, tint: 0xc8ccd0 }); if (i0 === 11) k.box("concrete", ...at(m, outer(lo) - 0.1, lo - 0.1), w, 0.1, 0.5, { ...show, yaw: Math.PI / 2 - m, tint: 0xc8ccd0 }); }
@@ -44,23 +45,14 @@ export function tower(k: Kit) {
 }
 
 /**
- * What you see of the outside: the wall is 24 flat panels, so this goes round it as a true curve, a centimetre out, and only drawn.
+ * What you see of the outside: the wall is 24 flat panels, so this goes round it as a true curve, just inside them, and only drawn.
  * The paint has had fifty winters: salt and splashed mud at the foot, rust run down from the gallery's bolts, and the weather side worse than the lee.
  */
-function coat(k: Kit, outer: (y: number) => number, holes: (i: number) => [number, number][], colour: (y: number) => number) {
-  const { base, rise, gallery, lamp } = TOWER, deck = base + rise, top = deck + lamp, FINE = 4, M = N * FINE, ring = (i: number, r: number, y: number): V3 => { const a = (-i / M) * TAU; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
-  const bands = [base - 0.5, base + 2.9, base + 5.3, base + 8.3, base + 10.4, top], open = [...new Set(Array.from({ length: N }, (_, i) => holes(i)).flat(2))];
-  for (let b = 0; b + 1 < bands.length; b++) {
-    const lo = bands[b]!, hi = bands[b + 1]!, steps = Math.round((hi - lo) / 0.32), ys = [...new Set([...Array.from({ length: steps + 1 }, (_, j) => lo + ((hi - lo) * j) / steps), ...open.filter((y) => y > lo && y < hi)])].sort((p, q) => p - q).filter((y, j, all) => !j || open.includes(y) || y === hi || (y - all[j - 1]! > 0.12)), paintwork = rgb(colour((lo + hi) / 2));
-    const worn = (i: number, j: number): V3 => {
-      const a = ((i % M) / M) * TAU, y = ys[j]!, u = Math.cos(a) * 3, v = Math.sin(a) * 3, side = 0.6 + 0.4 * Math.cos(a - 0.9), blotch = smooth(0.3, 0.8, noise(u * 0.8 + 40, v * 0.8 + y * 0.45 + 40)), fine = hash(i % M, 5), under = (lid: number, reach: number) => (y < lid ? smooth(lid - reach * (0.35 + hash(i % M, 9)), lid, y) : 0);
-      const run = clamp(under(deck - 0.2, 5.5) + under(top, 2.2) * 0.7) * smooth(0.42, 0.95, fine) * (0.7 + 0.3 * side), soot = clamp(under(deck - 0.2, 4)) * 0.3, foot = (1 - smooth(base - 0.1, base + 1 + blotch * 1.3 + hash(i % M, 2) * 0.5, y)) * 0.72, bare = smooth(0.66, 0.8, noise(u * 2.1 + 80, v * 2.1 + y * 1.7 + 80)) * side * 0.6, dull = 1 - 0.34 * blotch * side - 0.1 * hash(i % M, j + b * 31);
-      return paintwork.map((c, n) => { let q = c * dull; for (const [w, to] of [[bare, [0.44, 0.42, 0.38]], [foot, [0.25, 0.22, 0.16]], [soot, [0.2, 0.19, 0.17]], [run * 0.85, [0.27, 0.1, 0.035]]] as const) q += (to[n]! - q) * w; return q; }) as V3;
-    };
-    skin(k, "paint", Array.from({ length: M }, (_, i) => ys.map((y) => ring(i, outer(y) + 0.012, y))), { closed: true, solid: false, soup: false, crease: 0.2, tint: worn, skip: (i, j) => { const y = (ys[j]! + ys[j + 1]!) / 2, sector = Math.floor(((M - 1 - i) % M) / FINE); return holes(sector).some(([p, q]) => y > p && y < q); } });
-  }
+function outside(k: Kit, outer: (y: number) => number, holes: (i: number) => [number, number][], colour: (y: number) => number) {
+  const { base, rise, gallery, lamp } = TOWER, deck = base + rise, top = deck + lamp, M = N * 4, face = (y: number) => within(outer(y), N), open = [...new Set(Array.from({ length: N }, (_, i) => holes(i)).flat(2))], ring = (i: number, r: number, y: number): V3 => { const a = (-i / M) * TAU; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
+  coat(k, "paint", 0, 0, [[face(base - 0.5), base - 0.5], [face(top), top]], { tint: colour, bands: [base + 2.9, base + 5.3, base + 8.3, base + 10.4], cuts: open, sides: M, foot: base, ledges: [[deck - 0.2, 5.5], [top, 2.2, 0.7]], crease: 0.2, skip: (a, y) => holes(Math.floor((((a % TAU) + TAU) % TAU) / sector)).some(([p, q]) => y > p && y < q) });
   // rust from under both ledges, splashed mud, and paint that has let go
-  const wall: Drum = { k, x: 0, z: 0, r: (y) => outer(y) + 0.012 }, clear = (y: number) => (a: number) => holes(Math.floor((((a % TAU) + TAU) % TAU) / sector)).some(([p, q]) => y > p - 0.3 && y < q + 0.1);
+  const wall: Drum = { k, x: 0, z: 0, r: face }, clear = (y: number) => (a: number) => holes(Math.floor((((a % TAU) + TAU) % TAU) / sector)).some(([p, q]) => y > p - 0.3 && y < q + 0.1);
   roundStrip(wall, "runoff", deck - 2.7, 2.35, { tint: 0x5a3420, strength: 0.75 }); roundStrip(wall, "runoff", top - 1.4, 1.24, { tint: 0x6a4028, strength: 0.6, skip: clear(top - 1) }); roundStrip(wall, "grime", base - 0.06, 1.1, { tint: 0x4a4030, strength: 0.85, skip: clear(base + 0.5) });
   const free = (a: number, y: number, w: number, h: number) => [-1, 0, 1].every((e) => { const i = Math.floor((((a + (e * w) / 2 / outer(y)) % TAU + TAU) % TAU) / sector); return holes(i).every(([p, q]) => y + h / 2 < p - 0.15 || y - h / 2 > q + 0.15); });
   for (let i = 0; i < 26; i++) { const a = hash(i, 71) * TAU, y = mix(base + 0.9, deck - 0.9, hash(i, 72)), wide = 0.35 + hash(i, 73) * 0.75; if (free(a, y, wide, wide)) roundMark(wall, (["flakeA", "flakeB", "flakeC"] as const)[i % 3]!, a, y, { wide, out: 0.011 }); }
