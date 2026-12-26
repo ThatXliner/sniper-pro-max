@@ -281,6 +281,6 @@ export class Menu {
     if (studio) { bar.append(go); r.append(this.panel === "loadout" ? this.bench.root : this.cast.root); this.bench.measure(); return; }
     const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" || this.game.score.practice ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "controls" ? [this.controls()] : this.panel === "credits" ? [h("section", "sheet credits", CREDITS)] : this.panel === "highlights" ? this.kept() : this.lobbying && this.game.live?.rules ? [this.lobby()] : [this.setup(), this.screening() ?? this.you()]));
     const lobby = this.panel === "none" && this.lobbying && !!this.game.live?.rules, foot = h("footer"); if (this.trouble) foot.append(h("p", "trouble", this.trouble)); if (!lobby) foot.append(rack(this.s.loadouts, this.s.pick, (i) => this.pick(i)), go); r.append(main, foot, h("div", "loader", "Setting the light")); r.classList.toggle("lobby", lobby);
-    (r.querySelector(".sheet") ?? main).scrollTop = scroll; if (this.maps.root.isConnected) { this.maps.settle(); held?.focus({ preventScroll: true }); }
+    (r.querySelector(".sheet") ?? main).scrollTop = scroll; if (lobby) this.lounge?.settle(); if (this.maps.root.isConnected) { this.maps.settle(); held?.focus({ preventScroll: true }); }
   }
 }

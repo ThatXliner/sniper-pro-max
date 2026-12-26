@@ -6,7 +6,7 @@ const poster = ({ id }: Card) => file(`/ui/map-${id}.webp`), title = (s: string)
 
 /** The map you're about to play, beside a wall of posters of all of them. `tools/posters.ts` takes the pictures. It's made once and keeps its place, so pressing something else on the page never reloads a picture or scrolls you back. */
 export class MapPicker {
-  readonly root = h("fieldset", "maps", "<legend>Map</legend>");
+  readonly root = h("fieldset", "maps", "<legend>Map</legend>") as HTMLFieldSetElement;
   /** kept until the page is closed */ private size: Size | "all" = "all"; private now = ""; private scroll = 0; private placed = false;
   private sizes = h("div", "opts"); private chosen = h("div", "chosen"); private wall = h("div", "wall"); private tiles = new Map<string, HTMLButtonElement>();
   /** Fetches a poster shortly before it scrolls into sight. The browser's own lazy loading would fetch the whole wall, because all of it is near the window. */

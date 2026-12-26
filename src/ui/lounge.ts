@@ -3,8 +3,9 @@ import { DIFFICULTY, GUNS, LEVELS, STOCK, TUNE_RANGE, type Tune } from "../game/
 import type { Live } from "../net/live";
 import { ARMORY, HITSCAN, LIVE, PRESETS, playable, preset, type Rules } from "../net/rules";
 import type { Seat, Team } from "../net/protocol";
-import { CATALOGUE, cardOf } from "../world/catalogue";
+import { cardOf } from "../world/catalogue";
 import { button, h, slider } from "./dom";
+import { MapPicker } from "./maps";
 
 type Tab = "match" | "weapons" | "world";
 type Choice = { label: string; on: boolean; set: () => void };
@@ -17,7 +18,7 @@ const GRAVITIES: [string, number][] = [["Moon", 17], ["Low", 50], ["Normal", 100
 /** The lobby of a private room: who is on which side, and the rules its owner sets. Everyone else sees the same page and can't change a thing. */
 export class Lounge {
   readonly root = h("section", "lounge");
-  private tab: Tab = "match"; private gun = "intervention";
+  private tab: Tab = "match"; private gun = "intervention"; private maps = new MapPicker((map) => this.ask({ map }));
   constructor(readonly live: Live, private hooks: { /** what to give a friend */ code: () => string; start: () => void; join: () => void; leave: () => void; click: () => void; /** the room changed */ change: () => void }) { live.onRoom = () => { this.update(); hooks.change(); }; this.update(); }
   private get r(): Rules { return this.live.rules!; }
   private ask(p: Partial<Rules> | Record<string, unknown>) { this.hooks.click(); this.live.ask({ t: "rules", p }); }
@@ -27,10 +28,13 @@ export class Lounge {
   /** Draws it again, unless somebody is typing a number in. */
   update() {
     if (!this.live.rules) return; if (this.root.contains(document.activeElement) && (document.activeElement as HTMLElement).tagName === "INPUT" && (document.activeElement as HTMLInputElement).type === "number") return;
-    const keep = this.root.querySelector(".pane")?.scrollTop ?? 0, left = this.root.scrollTop; this.root.innerHTML = ""; this.root.classList.toggle("locked", !this.owns);
+    const keep = this.root.querySelector(".pane")?.scrollTop ?? 0, left = this.root.scrollTop, held = this.maps.root.contains(document.activeElement) ? document.activeElement as HTMLElement : null; this.root.innerHTML = ""; this.root.classList.toggle("locked", !this.owns);
     const pane = h("div", "pane"); pane.append(...(this.tab === "match" ? this.match() : this.tab === "weapons" ? this.weapons() : this.world()));
-    this.root.append(this.who(), h("div", "rules", ""), this.foot()); const side = this.root.querySelector(".rules")!; side.append(this.tabs(), pane); pane.scrollTop = keep; this.root.scrollTop = left;
+    this.root.append(this.who(), h("div", "rules", ""), this.foot()); const side = this.root.querySelector(".rules")!; side.append(this.tabs(), pane); pane.scrollTop = keep; this.root.scrollTop = left; this.settle(); held?.focus({ preventScroll: true });
   }
+
+  /** Call once it's on the page, since the posters lose their place off it. */
+  settle() { if (this.maps.root.isConnected) this.maps.settle(); }
 
   // the left side: the room, and the two teams
   private who() {
@@ -68,10 +72,7 @@ export class Lounge {
     row.append(o); return row;
   }
   private match() {
-    const r = this.r, out: HTMLElement[] = [], maps = h("div", "lgmaps");
-    for (const m of CATALOGUE) { const b = button(m.id === r.map ? "on" : "", `<img src="${file(`/ui/map-${m.id}.webp`)}" alt="" draggable="false"/><b>${m.name}</b>`, () => this.ask({ map: m.id })); b.disabled = !this.owns; b.setAttribute("aria-pressed", String(m.id === r.map)); maps.append(b); }
-    out.push(h("div", "r tall", "<span>Map</span>"), maps);
-    out[0]!.append(h("p", "note", cardOf(r.map)?.blurb ?? ""));
+    const r = this.r, out: HTMLElement[] = [this.maps.root]; this.maps.show(r.map); this.maps.root.disabled = !this.owns;
     out.push(this.opts("Win at", [...GOALS.map((g) => ({ label: g ? String(g) : "No limit", on: r.goal === g, set: () => this.ask({ goal: g }) }))], { on: r.goal > 0 && !GOALS.includes(r.goal), value: r.goal || 50, unit: "kills", min: 1, max: 999, set: (v) => this.ask({ goal: v }) }));
     out.push(this.opts("Time", TIMES.map((t) => ({ label: t ? `${t / 60} min` : "No limit", on: r.limit === t, set: () => this.ask({ limit: t }) })), { on: r.limit > 0 && !TIMES.includes(r.limit), value: Math.round((r.limit || 300) / 6) / 10, unit: "min", min: 0.5, max: 120, step: 0.5, set: (v) => this.ask({ limit: Math.round(v * 60) }) }));
     if (r.sides.some((s) => s.bots)) out.push(this.opts("Bot skill", LEVELS.map((d) => ({ label: DIFFICULTY[d].name, on: r.skill === d, set: () => this.ask({ skill: d }) }))));

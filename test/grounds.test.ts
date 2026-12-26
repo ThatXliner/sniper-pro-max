@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Grounds } from "../server/grounds";
 import type { Down } from "../src/net/protocol";
+import type { Hail } from "../src/net/queue";
 
 setDefaultTimeout(60_000);
 describe("which maps are kept ready", () => {
@@ -36,4 +38,24 @@ describe("the server that gets deployed", () => {
     const ws = knock("quarry"); await new Promise((r) => (ws.onopen = r)); ws.send("{}"); ws.close(); const { ws: other, m } = await seat("quarry"); expect(m.t).toBe("welcome"); expect((await people()).quarry).toBe(1); other.close();
   });
   test("a map that doesn't exist has no room", async () => { const { m } = await seat("atlantis"); expect(m.t).toBe("full"); });
+
+  /** A socket that keeps what it hears, and waits for the next thing like this. */
+  const talk = <M extends { t: string }>(path: string, q: Record<string, string>, cookie = "") => {
+    const ws = new WebSocket(`ws://${at}${path}?${new URLSearchParams(q)}`, { headers: { origin: `http://${at}`, cookie } } as never), got: M[] = []; ws.onmessage = (e) => { const m = JSON.parse(e.data as string) as M; if (m.t !== "snap") got.push(m); };
+    return { ws, got, say: (m: unknown) => ws.send(JSON.stringify(m)), next: async <T extends M["t"]>(t: T, fits: (m: Extract<M, { t: T }>) => boolean = () => true) => { for (;;) { const i = got.findIndex((m) => m.t === t && fits(m as Extract<M, { t: T }>)); if (i >= 0) return got.splice(0, i + 1)[i] as Extract<M, { t: T }>; await Bun.sleep(10); } } };
+  };
+  test("the owner of a private room changes its map, and everyone plays on the new one", async () => {
+    const q = { kind: "live", map: "souk", room: "abc23" }, a = talk<Down>("/live", { ...q, name: "Ann" }), first = await a.next("welcome"); expect(first.priv).toMatchObject({ rules: { map: "souk" }, lobby: true, ready: true });
+    // whoever comes later needn't say which map it's on by now
+    const b = talk<Down>("/live", { ...q, map: "", name: "Bea" }); expect((await b.next("welcome")).priv).toMatchObject({ owner: first.id, rules: { map: "souk" } });
+    a.say({ t: "rules", p: { map: "freighter" } }); a.say({ t: "start" }); expect((await b.next("rules")).ready).toBe(false); expect((await b.next("rules", (m) => m.ready)).rules.map).toBe("freighter");
+    a.say({ t: "start" }); for (const p of [a, b]) expect((await p.next("welcome")).priv).toMatchObject({ lobby: false, rules: { map: "freighter" } }); a.ws.close(); b.ws.close();
+  });
+  test("two people in the ranked queue are matched on a map that's ready, and both sit down", async () => {
+    const db = new Database(join(dir, "a.db")), until = Date.now() + 1e8; for (const id of [1, 2]) { db.run("INSERT INTO users (id, name, name_key, handle, created) VALUES (?, ?, ?, ?, 0)", [id, `p${id}`, `p${id}`, `h${id}`]); db.run("INSERT INTO sessions (token_hash, user_id, until) VALUES (?, ?, ?)", [new Bun.CryptoHasher("sha256").update(`s${id}`).digest("hex"), id, until]); } db.close();
+    const queue = [1, 2].map((id) => talk<Hail>("/ranked", {}, `guns_sid=s${id}`)), found = await Promise.all(queue.map((s) => s.next("found"))); expect(found[0]!.room).toBe(found[1]!.room); expect(found.map((f) => f.foe.name)).toEqual(["p2", "p1"]);
+    const seats = found.map((f, i) => talk<Down>("/live", { kind: "ranked", map: f.map, room: f.room }, `guns_sid=s${i + 1}`)), sat = await Promise.all(seats.map((s) => s.next("welcome"))); expect(sat.map((m) => m.team).sort()).toEqual([0, 1]); await seats[0]!.next("round");
+    // nobody else gets in, and somebody who goes back to the queue is sent to the match they're in
+    expect((await talk<Down>("/live", { kind: "ranked", map: found[0]!.map, room: "nothere" }, "guns_sid=s1").next("full")).t).toBe("full"); expect((await talk<Hail>("/ranked", {}, "guns_sid=s1").next("found")).room).toBe(found[0]!.room); for (const s of [...queue, ...seats]) s.ws.close();
+  });
 });
