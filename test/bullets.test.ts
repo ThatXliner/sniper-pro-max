@@ -40,7 +40,7 @@ test("a round loses 3% for each centimetre of concrete, less in wood or from a .
     const b = new Bullets(new Collision(k.soup), { impact() {}, trail() {} } as unknown as Fx, () => [foe], () => new THREE.Vector3(0, 999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false }), o = new THREE.Vector3();
     b.fire({ origin: o, muzzle: o, dir: new THREE.Vector3(0, 0, -1), speed: r.velocity, power: r.power, from: me, gun: r, slack: 0, tags: noTags(), color: 0 }); for (let i = 0; i < 60 && b.count; i++) b.update(1 / 60); return hurt / harm(r, "torso", 20);
   };
-  expect(did("concrete", 0)).toBe(1); expect(did("concrete", 0.1)).toBeCloseTo(0.7, 2); expect(did("wood", 0.1)).toBeCloseTo(0.94, 2); expect(did("concrete", 0.4, "barrett")).toBeCloseTo(0.7, 2); expect(did("concrete", 0.4, "bfg50")).toBeCloseTo(0.89, 2); expect(did("concrete", 0.45)).toBe(0); expect(did("concrete", 0.1, "intervention")).toBeGreaterThan(did("concrete", 0.1)); expect(did("concrete", 0.55, "intervention")).toBe(0); expect(did("concrete", 0.2, "scout")).toBe(0);
+  expect(did("concrete", 0)).toBe(1); expect(did("concrete", 0.1)).toBeCloseTo(0.7, 2); expect(did("wood", 0.1)).toBeCloseTo(0.94, 2); expect(did("concrete", 0.4, "barrett")).toBeCloseTo(0.87, 2); expect(did("concrete", 0.4, "bfg50")).toBeCloseTo(0.95, 2); expect(did("concrete", 0.45)).toBe(0); expect(did("concrete", 0.1, "intervention")).toBeGreaterThan(did("concrete", 0.1)); expect(did("concrete", 0.7, "intervention")).toBe(0); expect(did("concrete", 0.2, "scout")).toBe(0);
 });
 test("picks and tuning saved under the old rifle names carry over", () => {
   const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => JSON.stringify({ rifle: "doorstop", tunes: { redwood: { drop: 0 } }, sens: 1.7 }) } as unknown as Storage;
@@ -158,12 +158,12 @@ describe("BFG 50: one round, one perfect shot, and the most wall", () => {
   test("it kicks harder than every other gun, since you come off the scope to work its bolt anyway", () => { const bfg = rifle("bfg50"); for (const r of GUNS) if (r !== bfg) expect(r.kick).toBeLessThan(bfg.kick); });
   test("it handles better than the Barrett: quicker to raise and lighter to carry", () => { const bfg = rifle("bfg50"), b = rifle("barrett"); expect(bfg.ads).toBeLessThan(b.ads); expect(bfg.move).toBeGreaterThan(b.move); });
   test("it gets through a wall that stops every other gun, and pays for it in time between shots", () => {
-    const bfg = rifle("bfg50"), k = new Kit(); k.slab("concrete", -9, 9, -9, 9, -5.9, -5); const world = new Collision(k.soup), past = GUNS.filter((r) => !r.throws && !r.bead && reaches(world, new THREE.Vector3(), new THREE.Vector3(0, 0, -20), r));
+    const bfg = rifle("bfg50"), k = new Kit(); k.slab("concrete", -9, 9, -9, 9, -6.5, -5); const world = new Collision(k.soup), past = GUNS.filter((r) => !r.throws && !r.bead && reaches(world, new THREE.Vector3(), new THREE.Vector3(0, 0, -20), r));
     expect(past).toEqual([bfg]); for (const r of GUNS) if (r !== bfg) expect(r.power).toBeLessThan(bfg.power);
     for (const r of scoped) if (r !== bfg) expect(gap(r)).toBeLessThan(gap(bfg) / 1.4);
   });
-  test("only the BFG 50 gets through a whole Saffron Row house, and it still kills the body behind it", () => {
-    const bfg = rifle("bfg50"), house = STONE * 2 + PARTITION; for (const r of GUNS) if (r !== bfg) expect(r.power).toBeLessThan(house);
+  test("a whole Saffron Row house stops everything but it and the Barrett, and only the BFG 50 still kills the body behind it", () => {
+    const bfg = rifle("bfg50"), house = STONE * 2 + PARTITION, barrett = rifle("barrett"); for (const r of GUNS) if (r !== bfg && r !== barrett) expect(r.power).toBeLessThan(house); expect(barrett.damage.torso * through(house, barrett.power)).toBeLessThan(100);
     expect(bfg.power).toBeGreaterThan(house * 1.2); expect(bfg.damage.torso * through(house * 1.2, bfg.power)).toBeGreaterThanOrEqual(100);
   });
 });
