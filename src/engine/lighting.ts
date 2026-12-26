@@ -74,8 +74,10 @@ uniform vec3 uGiDim;
 vec3 spmGiUv(vec3 p) { vec2 past = max(uGiMin.xz - p.xz, p.xz - uGiMin.xz - uGiSize.xz); p.y += max(0.0, max(past.x, past.y)) * 4.0; return ((p - uGiMin) / uGiSize * (uGiDim - 1.0) + 0.5) / uGiDim; }
 vec3 spmGi(vec3 p, vec3 n) {
   vec3 q = spmGiUv(p);
-  vec4 b = vec4(1.0, n);
-  return max(vec3(dot(texture(uGiR, q), b), dot(texture(uGiG, q), b), dot(texture(uGiB, q), b)), 0.0);
+  vec4 b = vec4(1.0, n), r = texture(uGiR, q), g = texture(uGiG, q), u = texture(uGiB, q);
+  // with a lamp close behind it a surface comes out below zero, a black hole in the wall. This eases it off towards a share of the light that's there
+  vec3 e = vec3(dot(r, b), dot(g, b), dot(u, b)), all = max(vec3(r.x, g.x, u.x), 1e-5), x = e / all;
+  return all * mix(0.12 + 0.18 * exp((x - 0.3) / 0.18), x, step(0.3, x));
 }
 vec3 spmGiFlat(vec3 p) {
   vec3 q = spmGiUv(p);
