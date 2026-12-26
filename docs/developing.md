@@ -43,6 +43,9 @@ Where things live, how the bigger parts work, and the tools for changing them. T
 | Keys and their defaults | `src/engine/keys.ts` |
 | How guns kick | `src/game/recoil.ts`, shared by the match and the shooting range in `src/game/range.ts`. A gun's `blow` in `config.ts` adds what a very big round does, and `heft` how heavy it is to carry |
 | Live games: seats, scoring, what the server accepts | `server/room.ts` |
+| Ranked: the checks on what a browser claims | `server/verify.ts` |
+| Ranked: ratings, the queue and who gets matched | `src/net/glicko.ts` (the maths and the tier names), `src/net/queue.ts` (the range and the pairing), `server/ratings.ts` (the database), `server/ladder.ts` (who is waiting) |
+| Ranked: the queue, the cards and the rank on your screen | `src/net/search.ts`, `src/ui/ladder.ts` |
 | Live games: messages and round length | `src/net/protocol.ts` |
 | Live games: what your screen does with them | `src/net/live.ts` |
 | Sounds | `tools/audio/build.py` |
@@ -54,11 +57,21 @@ Where things live, how the bigger parts work, and the tools for changing them. T
 
 The shooter's own screen decides whether a shot hit, so you never have to lead for lag. The server then checks that the target was alive, on the other side and in the same life, and caps the damage at what the weapon can do. A potato, paintball or firework also lands on the shooter's screen. The server allows one landing for each shot, no farther off than it could have flown, and works out for itself who a firework lit up. Bot bullets are judged on the screen of whoever they were fired at. This keeps honest players happy but only lightly guards against cheats.
 
-A 1v1 is the same kind of room with one seat a side, set in `RULES` in `src/net/protocol.ts`. A bot holds the other seat until somebody takes it, and the score starts over whenever that happens.
+Any live game can be private. Its room code is six characters: the first says which map and kind, the rest keep strangers out. `src/net/invite.ts` makes and reads them.
 
-Any live game or 1v1 can be private. Its room code is six characters: the first says which map and kind, the rest keep strangers out. `src/net/invite.ts` makes and reads them.
+`/live/status` lists how many people are in open games on each map, and how many are playing or waiting for a ranked match.
 
-`/live/status` lists how many people are in open games on each map, and which maps have somebody waiting for a 1v1.
+## How ranked works
+
+Ranked is a 1v1 for people with accounts, set in `RULES.ranked` in `src/net/protocol.ts`: first to 7, or ahead after 3 minutes, and a tie plays on until the next kill. Nobody can start one by hand and no bot ever holds a seat.
+
+"Find a match" opens a socket to `/ranked` and puts you in the queue while you warm up on a bot that counts for nothing. Your range starts at 75 rating points either side and grows by 40 every 10 seconds, until after 2 minutes anyone will do. Two people match when either one's range reaches the other. The server picks the map, makes a room for those two accounts and tells both where it is. Coming back to the queue while your match is on sends you to it.
+
+Ratings are Glicko-2, one match to a period, kept in `data/accounts.db` beside the accounts (the `ratings` table, and `matches` so a result counts once). Everyone starts at 1500 with a deviation of 350, and shows "Placing" until it's down to 110, about nine matches. The tier names are in `TIERS` in `src/net/glicko.ts`. The server works out the winner from its own score, never from what a browser says.
+
+Somebody who drops out keeps their seat for 20 seconds, and the room tries them again as soon as they reconnect. After that it counts as a loss. The same goes for a connection that stays open but says nothing.
+
+A ranked room doesn't take a browser's word for a hit. It needs a shot of that gun from that player lately, fired from about where they were standing, along a path that ends at the victim's body, with nothing solid in the way that the gun can't get through. The damage is the gun's own, and a gun can't fire faster than it cycles. A knife has to be within reach, and a grenade has to have gone off near its victim. Positions that no body could have moved to are ignored, and you can only spawn at one of the map's spawns. `test/ranked-room.test.ts` has the cases.
 
 ## How accounts work
 

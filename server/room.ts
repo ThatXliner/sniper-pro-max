@@ -34,7 +34,7 @@ export type Rate = (winner: number, loser: number) => { winner: Rated; loser: Ra
 const DENT = WALL.hp;
 
 /** Joints for aiming and hit tests, with nobody to look at them. */
-class Bones extends Rig { constructor(src: THREE.Object3D) { super(src); } override setVisible() { this.root.visible = false; } override startRagdoll() {} }
+export class Bones extends Rig { constructor(src: THREE.Object3D) { super(src); } override setVisible() { this.root.visible = false; } override startRagdoll() {} }
 
 /** A person in a room. Where they are is their word; whether they live is the room's. */
 export class Guest implements Person {

@@ -1,10 +1,14 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { Room, type Ground, type Guest, type Rate } from "../server/room";
+import { Bones, Room, type Ground, type Guest, type Rate } from "../server/room";
+import { Bot, animate } from "../src/game/bots";
+import { Bullets } from "../src/game/bullets";
+import { noTags, type Hit } from "../src/game/actor";
+import type { Fx } from "../src/game/fx";
 import { needed } from "../src/game/bullets";
 import { Collision } from "../src/engine/world";
-import { KNIVES, NADES, RIFLES, fade } from "../src/game/config";
+import { GUNS, KNIVES, NADES, RIFLES, fade } from "../src/game/config";
 import { Nav } from "../src/game/nav";
 import { AGAIN, BREAK, QUIET, RULES, TICKS, type Down, type V } from "../src/net/protocol";
 import { MAPS, buildKit } from "../src/world/build";
@@ -150,5 +154,33 @@ describe("the room checks what it's told in a ranked match", () => {
   });
   test("an ordinary run stays well inside what's allowed", () => {
     const { room, a } = fresh(), at = a.g.pos.clone(); for (let i = 1; i <= 90; i++) { run(room, 1 / 30); room.hear(a.g, { t: "me", p: [at.x + i * (15 / 30), at.y, at.z], v: [15, 0, 0], yaw: 0, pitch: 0, tall: 1.78, aim: 0, air: false, notice: 0 }); } expect(a.g.pos.x).toBeCloseTo(at.x + 45, 3);
+  });
+});
+
+describe("what a shooter's own screen works out is what the room accepts", () => {
+  // the real bullets, on the real map, against a real body, with the hit sent the way the browser sends it
+  const still = new Proxy({}, { get: () => () => {} }) as unknown as Fx;
+  function shoot(gun: (typeof GUNS)[number], metres: number, blocked = false) {
+    const t = start(), [p, q] = pair(metres, blocked); put(t.room, t.a.g, p); put(t.room, t.b.g, q); run(t.room, 0.2);
+    const foe = new Bot(7, "foe", 1, new Bones(ground.soldier)); foe.pos.set(...q); foe.alive = true; animate(foe, 0.016, () => {});
+    const claims: Hit[] = [], bullets = new Bullets(ground.collision, still, () => [foe], () => new THREE.Vector3(0, -999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false });
+    foe.hurt = (h) => { claims.push(h); return false; };
+    const o = new THREE.Vector3(...eye(p)), c = new THREE.Vector3(...chest(q)), flight = o.distanceTo(c) / gun.velocity, d = c.clone().sub(o).add(new THREE.Vector3(0, (gun.drop * flight * flight) / 2, 0)).normalize();
+    bullets.fire({ origin: o, muzzle: o, dir: d, speed: gun.velocity, power: gun.power, from: t.a.g, gun, slack: 0, tags: noTags(), color: 0xffffff, drop: gun.drop, rifle: true });
+    const r3 = (n: number) => Math.round(n * 1000) / 1000, vec = (v: THREE.Vector3): V => [r3(v.x), r3(v.y), r3(v.z)]; t.room.hear(t.a.g, { t: "shot", o: vec(o), d: vec(d), speed: gun.velocity, w: gun.id, drop: gun.drop, quiet: false });
+    let seen = 0; for (let i = 0; i < 360 && !claims.length; i++) { bullets.update(1 / 60); seen = i / 60; }
+    return { ...t, claims, seen, p, q };
+  }
+  test("every gun, near and far, hits and is believed, and the room does what its own screen did", () => {
+    const wrong: string[] = []; let hits = 0;
+    for (const gun of GUNS) for (const metres of [8, 45, 110]) {
+      if (gun.throws?.what === "firework") continue;
+      const f = shoot(gun, metres); if (!f.claims.length) continue; hits++;
+      const [h] = f.claims; run(f.room, f.seen); const r3 = (n: number) => Math.round(n * 1000) / 1000;
+      f.room.hear(f.a.g, { t: "hit", v: f.b.g.id, life: f.b.g.life, zone: h!.zone, damage: Math.round(h!.damage * 100) / 100, gun: h!.weapon, p: [r3(h!.point.x), r3(h!.point.y), r3(h!.point.z)], n: [0, 0, 1] });
+      const took = f.b.last("hurt")?.damage; if (took === undefined) { wrong.push(`${gun.id} at ${metres} m was dropped`); continue; }
+      const same = gun.pellets || gun.bead ? took <= h!.damage + 0.5 : Math.abs(took - h!.damage) <= 0.02 * h!.damage + 0.5; if (!same) wrong.push(`${gun.id} at ${metres} m did ${took} here and ${h!.damage} there`);
+    }
+    expect(hits).toBeGreaterThan(GUNS.length); expect(wrong).toEqual([]);
   });
 });
