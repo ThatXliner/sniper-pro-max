@@ -1,10 +1,10 @@
-/** What's left standing in Crossing Guard: flats with their fronts blown off, heaps to climb, trams, and a steeple lying in the road. */
+/** What's left standing in Crossing Guard: flats with their fronts blown off, heaps to climb, and a steeple lying in the road. */
 import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 import { glazing, surround } from "../../parts/buildings";
 import { beam, paint, pole, unseen, type Dir, type Front, type Gap, type Paint, type V3 } from "../../parts/forms";
 import { item } from "../../parts/inside";
-import { clamp, limb, mix, noise, placed, skin, smooth } from "../../parts/mesh";
+import { clamp, limb, mix, noise, skin, smooth } from "../../parts/mesh";
 import { rail, stairs } from "../../parts/ways";
 
 export type Height = (x: number, z: number) => number;
@@ -51,18 +51,6 @@ export function flats(k: Kit, f: Flats) {
   const bx = west ? x1 - 3 : x0 + 3; k.box("enamel", bx, tops[2]!, edge(2, bx) + 1.3, 0.8, 0.58, 1.7, { tint: 0xfaf8f4, bevel: 0.12 }); k.box("rubber", bx, tops[2]! + 0.575, edge(2, bx) + 1.3, 0.62, 0.012, 1.5, { solid: false, tint: 0xc8d4d8 });
   return { tops, gone, mid, edge, dir, fronts };
 }
-
-/** A tram, `long` metres, with its doors open at both ends so it can be run through. Floor at 0.42, roof at 3.05. It's drawn along z. */
-export function tram(k: Kit, long: number, tint: number, cream = 0xf0e4c8) {
-  const L = long / 2, W = 1.3, D = 0.42, R = 3.05, t = 0.08, door = 1.5, box = (s: SurfaceId, a: number, b: number, c: number, d: number, e: number, f: number, hex: number, solid = true) => k.slab(s, a, b, c, d, e, f, { bevel: 0, tint: hex, solid });
-  box("siding", -W, W, D - 0.12, D, -L, L, 0x9a8468); box("plating", -W + 0.1, W - 0.1, 0.12, D - 0.12, -L + 0.5, L - 0.5, 0x4a4644); for (const z of [-L * 0.55, -L * 0.55 + 1.5, L * 0.55 - 1.5, L * 0.55]) for (const e of [-1, 1]) k.cyl("plating", e * 1.0 - 0.06, 0.3, z, 0.32, 0.32, 0.12, 14, { yaw: Math.PI / 2, pitch: Math.PI / 2, solid: false, tint: 0x5a5450 });
-  for (const e of [-1, 1]) { const a = e > 0 ? W - t : -W, b = e > 0 ? W : -W + t; box("enamel", a, b, D, 1.25, -L + door + 0.4, L - door - 0.4, tint); box("enamel", a, b, 2.4, R - 0.12, -L + 0.12, L - 0.12, cream); const n = Math.round((long - 2 * door - 0.8) / 1.25); for (let i = 0; i <= n; i++) { const z = mix(-L + door + 0.45, L - door - 0.45, i / n); box("enamel", a, b, 1.25, 2.4, z - 0.05, z + 0.05, cream); } for (const g of [-1, 1]) box("enamel", a, b, D, 2.4, g > 0 ? L - 0.4 : -L, g > 0 ? L : -L + 0.4, tint); box("enamel", e > 0 ? W : -W - 0.012, e > 0 ? W + 0.012 : -W, 1.2, 1.28, -L + door + 0.4, L - door - 0.4, 0xd8b04a, false); for (const g of [-1, 1]) box("tread", e > 0 ? W : -W - 0.3, e > 0 ? W + 0.3 : -W, 0.14, 0.2, g * (L - 0.4 - door / 2) - 0.65, g * (L - 0.4 - door / 2) + 0.65, 0x6a6460); }
-  for (const g of [-1, 1]) { const a = g > 0 ? L - t : -L, b = g > 0 ? L : -L + t; box("enamel", -W, W, D, 1.2, a, b, tint); box("enamel", -W, W, 2.35, R - 0.12, a, b, cream); for (const x of [-W + 0.06, 0, W - 0.06]) box("enamel", x - 0.05, x + 0.05, 1.2, 2.35, a, b, cream); k.cyl("lampAmber", 0, 0.75, g * L, 0.14, 0.14, 0.06, 14, { pitch: Math.PI / 2, solid: false }); box("plating", -W * 0.8, W * 0.8, 0.12, 0.34, g > 0 ? L : -L - 0.14, g > 0 ? L + 0.14 : -L, 0x4a4644, false); box("rubber", -0.7, 0.7, 2.5, 2.8, g > 0 ? L : -L - 0.02, g > 0 ? L + 0.02 : -L, 0x333333, false); }
-  // a roof you can run along: plain for feet, rounded for the eye
-  box("zinc", -W, W, R - 0.12, R, -L, L, 0xc8c4bc); box("zinc", -W * 0.55, W * 0.55, R, R + 0.12, -L + 1, L - 1, 0xb8b4ac, false); for (const z of [-0.5, 0.5]) beam(k, paint("plating", 0x6a6460), [z, R + 0.1, -0.8], [0, R + 1.25, 0.5], 0.05); beam(k, paint("plating", 0x6a6460), [-0.75, R + 1.25, 0.5], [0.75, R + 1.25, 0.5], 0.06); for (let z = -L + door + 1; z < L - door - 0.8; z += 1.35) for (const e of [-1, 1]) if ((Math.round(z * 7) + e) % 3) { k.box("wood", e * 0.88, D, z, 0.7, 0.42, 0.42, { tint: 0xa87850, bevel: 0 }); k.box("wood", e * 0.88, D + 0.42, z - 0.19, 0.7, 0.42, 0.05, { tint: 0xb88860, bevel: 0 }); }
-  for (const e of [-0.5, 0.5]) { pole(k, paint("zinc"), [e, 2.55, -L + 1.6], [e, 2.55, L - 1.6], 0.02); for (let z = -L + 2.2; z < L - 1.8; z += 0.8) k.box("wood", e, 2.28, z, 0.03, 0.24, 0.1, { solid: false, bevel: 0, tint: 0x8a5a40 }); }
-}
-export const parked = (k: Kit, p: V3, yaw: number, pitch: number, long: number, tint: number) => placed(k, p, yaw, () => tram(k, long, tint), { pitch });
 
 /** The top of the church, lying where it fell: copper gone green, its point down the hill. You can run up its back. */
 export function steeple(k: Kit, base: V3, tip: V3, r: number) {

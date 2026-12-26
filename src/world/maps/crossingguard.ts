@@ -11,10 +11,12 @@ import { Plan } from "../parts/plan";
 import { bus, car, van } from "../parts/vehicles";
 import { landing, rail, stairs, takeoff, tunnel } from "../parts/ways";
 import { tank } from "../parts/steel";
-import { barrels, barriers, bench, crate, fence, gravestone, lampPost, sandbags, stoneWall } from "../parts/yard";
+import { barrels, barriers, bench, crate, fence, gravestone, lampPost, sandbags as bags, stoneWall } from "../parts/yard";
 import { across as overLane, attic, balconies, bar, crest, portico, shade, turret, unfinished } from "./crossingguard/houses";
 import { grubby, scars } from "./crossingguard/scars";
-import { flats, heap, lean, parked, steeple } from "./crossingguard/wrecks";
+import { packed, thin } from "./crossingguard/thin";
+import { parked } from "./crossingguard/trams";
+import { flats, heap, lean, steeple } from "./crossingguard/wrecks";
 import { tubes } from "../parts/lamps";
 
 /*
@@ -35,6 +37,10 @@ const on = (x: number, z: number, up = 0): V3 => [x, y(x, z) + up, z], floorAt =
 const SHOP: Rect = [-70, -58, FRONT, BACK], LOW: Rect = [-53, -37, FRONT, BACK], HOTEL: Rect = [-32, -10, FRONT, BACK], BANK: Rect = [10, 30, FRONT, BACK], HIGH: Rect = [35, 51, FRONT, BACK], WELL: Rect = [7, 9, 12, 18];
 const H = { low: 4.1, hotel: 3.4, bank: 4, high: 3.3 }, F = { shop: floorAt(-64), low: floorAt(-45), hotel: floorAt(-21), bank: floorAt(20), high: floorAt(43), church: hill(60) + 0.06 };
 const SUB = hill(8) - 3.45;
+const sandbags = (k: Kit, on: typeof land, line: V2[], rows: number) => packed(k, line, () => bags(k, on, line, rows));
+/** Every floor in every building, for telling what lies on one. Nothing in the subway counts, since people look up out of it. */
+const STOREYS: [Rect, number[]][] = [[LOW, [0, 1, 2, 3].map((i) => F.low + i * H.low)], [HOTEL, [0, 1, 2, 3].map((i) => F.hotel + i * H.hotel)], [BANK, [0, 1, 2].map((i) => F.bank + i * H.bank)], [HIGH, [0, 1, 2, 3].map((i) => F.high + i * H.high)]];
+const floorUnder = (x: number, up: number, z: number) => { const a = Math.abs(z); if (x < X0 || x > X1 || a > END || (x > 6.6 && x < 9.4 && a < 18.4)) return null; const own = STOREYS.find(([[x0, x1, z0, z1]]) => x > x0 - 1.4 && x < x1 + 1.4 && a > z0 && a < z1); return own ? own[1].findLast((f) => f <= up + 0.05) ?? y(x, z) : y(x, z); };
 
 function ground(k: Kit) {
   const lay = (s: SurfaceId, [a, b, c, d]: Rect, tint: number, up = 0, holes: Rect[] = []) => k.field(s, { x0: a, z0: c, step: 1, nx: b - a, nz: d - c }, (x, z) => hill(x) + soft(x, z) + crater(x, z) + up, (x, z) => { const v = 0.84 + 0.3 * noise(x / 4, z / 4) - 0.25 * smooth(-0.05, -0.4, crater(x, z)); return [((tint >> 16) / 255) * v, (((tint >> 8) & 255) / 255) * v, ((tint & 255) / 255) * v]; }, { skip: (x, z) => holes.some((h) => x >= h[0] && x < h[1] && z >= h[2] && z < h[3]) });
@@ -172,7 +178,7 @@ function pictureHouse(k: Kit) {
 }
 function middle(k: Kit) {
   const tower = church(k); pictureHouse(k); steeple(k, [53.4, hill(53.4) + 2.05, 0], [34.4, hill(34.4) + 0.3, 0], 2.2);
-  const [a, b] = [-37, -25], c = (a + b) / 2; parked(k, [c, hill(c) + 0.03, 0], Math.PI / 2, -Math.atan((hill(b) - hill(a)) / 12), 12, 0x2f5f56); parked(k, [-2.5, hill(-2.5) + 0.03, 0], 0, 0, 15, 0xa8443a); for (const s of [-1, 1]) takeoff(k, [-3.4, s * 7.42], [-1.6, s * 7.42], hill(-2.5) + 3.09);
+  const [a, b] = [-37, -25], c = (a + b) / 2; parked(k, [c, hill(c) + 0.03, 0], Math.PI / 2, -Math.atan((hill(b) - hill(a)) / 12), 12, { tint: 0x2f5f56, no: "7", to: "CHURCH", ads: ["orbit", "soap"] }); parked(k, [-2.5, hill(-2.5) + 0.03, 0], 0, 0, 15, { tint: 0xa8443a, no: "12", to: "DEPOT", ads: ["sardine", "moth"] }); for (const s of [-1, 1]) takeoff(k, [-3.4, s * 7.42], [-1.6, s * 7.42], hill(-2.5) + 3.09);
   tunnel(k, [8, SUB, -12], [8, SUB, 12], 2.2, 2.35, { kind: "concrete", lamps: false }); for (const z of [-9.6, -4.8, 0, 4.8, 9.6]) { tubes(k, 8, SUB + 2.27, z, 0.14, 0.07, 1.1); k.lamp([8, SUB + 1.9, z], 0xffe4c0, 26, 9); }
   // her sign. Nobody's had the heart to move it
   const g = hill(6.9); pole(k, paint("limewash", 0xf4ecdc), [6.9, g, 0], [6.9, g + 2.1, 0], 0.03); for (const [o, t, r] of [[0, 0xd8b04a, 0.42], [0.012, 0xc8402e, 0.38]] as const) for (const s of [-1, 1]) k.cyl("enamel", 6.9 + s * (0.012 + o), g + 2.45, 0, r, r, 0.012, 24, { yaw: Math.PI / 2, pitch: Math.PI / 2, solid: false, tint: t }); for (const s of [-1, 1]) signboard({ k, side: s > 0 ? "x+" : "x-", at: 6.9 + s * 0.04 }, "STOP", 0, g + 2.36, 0.17, { board: paint("enamel", 0xc8402e), ink: 0xf8f4ea }); k.prop("plastic_monobloc_chair_01", 7.6, hill(7.6), 0.6, 1.3); sandbags(k, land, [[7.6, -2], [8.2, 0], [7.6, 2]], 4);
@@ -208,6 +214,6 @@ const crossingguard: MapPlan = {
   spawns: plan.spawns([[-60, 47.6], [-57.4, 47.8], [-20.6, 47.6], [-17.8, 47.8], [-15, 47.6], [19.4, 47.6], [22, 47.8], [24.4, 47.6], [41.6, 47.6], [45, 47.8]].map(([x, z]) => on(x!, z!))),
   posts: plan.posts, menu: { pos: [-20, 12, -3], look: [40, 11, 3] },
   ambience: [{ cue: "wind", at: [59, 20, 0], radius: 40, gain: 0.7 }, { cue: "creak", at: [-2.5, 5, 0], radius: 16, gain: 0.6 }, { cue: "creak", at: [-45, 6, 14], radius: 14, gain: 0.5 }, { cue: "creak", at: [-45, 6, -14], radius: 14, gain: 0.5 }],
-  build: (k) => plan.build(k, half, middle),
+  build: (k) => { plan.build(k, half, middle); thin(k, { min: [X0 - 1, -2.4, -END - 1], max: [X1 + 1, 27, END + 1], sun: [-0.79, 0.61, 0], floor: floorUnder }); },
 };
 export default crossingguard;
