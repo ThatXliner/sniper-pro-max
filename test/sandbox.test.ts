@@ -44,7 +44,7 @@ describe("the mode", () => {
   });
   test("it's counted like any mode, without names or codes", () => {
     const sent: [string, Record<string, string | number>][] = [], s = { map: "souk", mode: "sandbox", difficulty: "sharp", sandbox: setup(), room: "friends", code: "s3cret", name: "Ana", tool: "blink", pick: 0, loadouts: RIFLES.map((r) => plain(r.id)) } as unknown as Settings;
-    const w = new Stats(s, () => new Score(true), (n, d) => sent.push([n, d]), () => 0); w.phase("playing"); w.phase("menu"); expect(sent[0]![1]).toMatchObject({ mode: "sandbox", bots: "ducks", map: "souk" }); expect(JSON.stringify(sent)).not.toMatch(/s3cret|Ana/);
+    const w = new Stats(s, () => new Score(true), () => 1, (n, d) => sent.push([n, d]), () => 0); w.phase("playing"); w.phase("menu"); expect(sent[0]![1]).toMatchObject({ mode: "sandbox", bots: "ducks", map: "souk" }); expect(JSON.stringify(sent)).not.toMatch(/s3cret|Ana/);
   });
 });
 

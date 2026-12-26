@@ -21,9 +21,9 @@ game.xp = () => account.totals.xp + career.pending(game.score); const up = level
 const showLevel = () => game.hud.level(game.levelling ? game.xp() : null), moved = () => { up.watch.bank(); game.live?.level(levelFor(game.xp())); showLevel(); };
 career.onBank = () => { moved(); void account.sync(); }; game.onXp = moved; onSettings.add(() => account.changed()); const signedIn = account.refresh();
 ui.append(game.hud.root, menu.root, up.root);
-const stats = new Stats(settings, () => game.score);
+const stats = new Stats(settings, () => game.score, () => levelFor(game.xp()));
 game.onScore = (s) => career.bank(s);
-game.onPhase = (p, r) => { if (p !== "playing") career.bank(game.score, r?.won); menu.show(p, r); stats.phase(p); if (p === "playing") showLevel(); };
+game.onPhase = (p, r) => { if (p !== "playing") career.bank(game.score, r?.won); menu.show(p, r); stats.phase(p, r?.won); if (p === "playing") showLevel(); };
 // most people leave by closing the tab
 addEventListener("pagehide", () => { career.bank(game.score); stats.end(true); account.flush(); });
 
