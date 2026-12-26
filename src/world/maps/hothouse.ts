@@ -17,12 +17,12 @@ import { glaze, spiral, WHITE, type Pane } from "./hothouse/glass";
  * The whole of it is one half, turned half way round for the other: the south front, the west wing, the south garden. The west wing is planted wet and the east one dry.
  * Ways over: through the grotto under the rock, either wing, round the ends in the snow, and the run along the wing's ridge, through the hall at gallery height by way of the rock, and out along the other wing.
  */
-const plan = new Plan("turn"), HX = 10, HZ = 9, G = 4.2, EAVE = 7, TOP = 13.5, WX = 20, WZ = 5, LOW = 2.8, SILL = 0.9, SIDE = 24.5, END = 32.5, FRONT = 20.4, UP = 1.5, ROCK = 3.7;
+const plan = new Plan("turn"), HX = 10, HZ = 9, G = 4.2, EAVE = 7, TOP = 13.5, WX = 20, WZ = 5, LOW = 2.8, SILL = 0.9, SIDE = 24.5, END = 32.5, FRONT = 20.4, UP = 1.5, ROCK = 3.7, SHED = [12.4, 21.4, 25.2, 30.4] as const;
 const STAGE = paint("castle", 0xe8ecf4), BRICK = paint("oldBrick", 0xf0dccc), SNOW = 0xffffff, STONE = 0xe6ecf4;
 
 const land = ground({
   x: [-SIDE, SIDE], z: [-END, END], s: "grass", tint: 0xe4ecd8, steep: null, beyond: 120,
-  height: (x, z) => { const out = Math.max(Math.abs(x) - SIDE - 3, Math.abs(z) - END - 3, 0); return (Math.abs(z) > 21 ? UP : 0) + Math.min(5, out * 0.12) * noise(x / 26, z / 26); },
+  height: (x, z) => { const out = Math.max(Math.abs(x) - SIDE - 3, Math.abs(z) - END - 3, 0), u = -x * Math.sign(z), v = Math.abs(z); return (v > 21 ? UP : 0) - /* or the snow comes up through the floor of the shed */ (u > SHED[0] && u < SHED[1] && v > SHED[2] && v < SHED[3] ? 0.1 : 0) + Math.min(5, out * 0.12) * noise(x / 26, z / 26); },
   // the snow keeps off the glass, where it's warm
   patches: [{ s: "snow", where: (x, z) => { const near = Math.min(Math.hypot(Math.max(Math.abs(x) - HX, 0), Math.max(Math.abs(z) - HZ, 0)), Math.hypot(Math.max(Math.abs(x) - WX, 0), Math.max(Math.abs(z) - WZ, 0))); return near < 0.5 ? 0 : Math.min(1, near / 5 + noise(x / 4, z / 4) * 0.75 - 0.1); } }],
   ways: [-1, 1].flatMap((s) => [{ pts: [[0, s * 9.2], [0, s * 13], [0, s * 18.6]] as V2[], w: 3, s: "gravel" as const, tint: 0xb8ccec, shoulder: 0.1 }, { pts: [[-22.4, s * 12.6], [-12, s * 13.4], [0, s * 13.6], [12, s * 13.4], [22.4, s * 12.6]] as V2[], w: 2, s: "gravel" as const, tint: 0xb8ccec, shoulder: 0.1 }]),
@@ -81,13 +81,13 @@ function dome(k: Kit) {
   const X = 3.5, Z = 2.5, A = 1.7, B = 1.15; k.slab("chequer", -X, X, TOP - 0.06, TOP, B, Z, { bevel: 0, tint: 0xe8f0ec }); k.slab("chequer", -X, -A, TOP - 0.06, TOP, -B, B, { bevel: 0, tint: 0xe8f0ec }); k.slab(WHITE.surf, -X, X, TOP - 0.1, TOP - 0.06, B, Z, { bevel: 0, tint: WHITE.tint }); k.slab(WHITE.surf, -X, -A, TOP - 0.1, TOP - 0.06, -B, B, { bevel: 0, tint: WHITE.tint }); k.slab(WHITE.surf, -X, X, TOP - 0.22, TOP - 0.05, Z - 0.1, Z + 0.04, { bevel: 0.02, tint: WHITE.tint }); k.slab(WHITE.surf, -X - 0.04, -X + 0.1, TOP - 0.22, TOP - 0.05, -Z, Z, { bevel: 0.02, tint: WHITE.tint });
   glaze(k, { n: [4, 2], at: (i, j) => [-A + (i / 4) * 2 * A, TOP + [0, 0.95, 2][j]!, B], pane: () => "frost" }); glaze(k, { n: [3, 2], at: (i, j) => [-A, TOP + [0, 0.95, 2][j]!, -B + (i / 3) * 2 * B], pane: () => "frost" });
   glaze(k, { n: [4, 3], at: (i, j) => { const q = 1.12 * (1 - j / 3) + 0.03; return [(-A + (i / 4) * 2 * A) * q, TOP + 2 + 2.7 * (j / 3) ** 1.15, B * q]; }, pane: () => "frost" }); glaze(k, { n: [3, 3], at: (i, j) => { const q = 1.12 * (1 - j / 3) + 0.03; return [-A * q, TOP + 2 + 2.7 * (j / 3) ** 1.15, (-B + (i / 3) * 2 * B) * q]; }, pane: () => "frost" });
-  for (let x = -X; x <= X; x += 0.7) spike(k, x, TOP, Z); for (let z = -Z + 0.6; z < Z; z += 0.7) spike(k, -X, TOP, z); for (let x = -HX - 1; x < HX; x += 0.8) spike(k, x, EAVE, HZ + 1.08); for (let z = -HZ - 0.4; z < HZ + 1; z += 0.8) spike(k, -HX - 1.08, EAVE, z);
+  for (let x = -X; x <= X; x += 0.7) spike(k, x, TOP, Z); for (let z = -Z + 0.6; z < Z; z += 0.7) spike(k, -X, TOP, z); for (let x = -HX - 1; x < HX; x += 0.8) spike(k, x, EAVE, HZ + 1.08); for (let z = -HZ - 0.4; z < HZ + 1; z += 0.8) if (Math.abs(z + 5.9) > 0.65) spike(k, -HX - 1.08, EAVE, z);
 }
 /** Iron cresting. It stops nobody. */
 function spike(k: Kit, x: number, y: number, z: number) { k.box(WHITE.surf, x, y, z, 0.03, 0.2, 0.03, { solid: false, bevel: 0, tint: WHITE.tint }); k.cyl(WHITE.surf, x, y + 0.2, z, 0.05, 0.005, 0.12, 4, { solid: false, tint: WHITE.tint }); }
 
 // ---------------------------------------------------------------- the west wing
-const RIDGE = 1.3, DOOR_S = -12, DOOR_N = -17;
+const RIDGE = 1.3, STAIR = -11.72, DOOR_S = -12, DOOR_N = -17;
 const roofAt = (z: number) => { const t = Math.min(1, Math.max(0, (WZ - Math.abs(z)) / (WZ - RIDGE))); return LOW + (G - LOW) * (1.25 * t - 0.25 * t * t); };
 function wing(k: Kit) {
   k.slab(plan.by("whiteTile", "floorTile"), -WX, -HX, -0.4, 0.03, -WZ, WZ, { bevel: 0, tint: plan.by(0xb8ccb8, 0xffe8d0) });
@@ -109,7 +109,8 @@ function wing(k: Kit) {
   k.cyl(WHITE.surf, -WX, G, 0, 0.09, 0.05, 1, 10, { tint: WHITE.tint, solid: false }); k.dome(WHITE.surf, -WX, G + 1, 0, 0.13, 1, WHITE.tint, false);
   // iron stair up from the garden, over the glass to the ridge; and another to the gutter of the hall
   const [hx] = stairs(k, -19.2, 0, 6.05, "x+", 1.3, G + 0.02, { kind: "iron", rails: [1, -1], tint: WHITE.tint }); landing(k, hx, hx + 1.5, G + 0.02, RIDGE - 0.02, 6.7, { rails: ["x1", "z1"], tint: WHITE.tint }); rail(k, [hx, G, RIDGE + 0.1], [hx, G, 5.4], "iron", WHITE.tint); for (const z of [5.6, 6.6]) k.box(WHITE.surf, hx + 1.4, 0, z, 0.09, G - 0.1, 0.09, { tint: WHITE.tint });
-  const [, , hz] = stairs(k, -10.62, G, -RIDGE - 0.02, "z-", 0.95, EAVE - G, { kind: "iron", rails: [-1], tint: WHITE.tint }); landing(k, -11.1, -HX, EAVE, hz - 1.2, hz, { tint: WHITE.tint });
+  // it climbs beside the gutter and not under it, or people hit their heads on the way up
+  const [, , hz] = stairs(k, STAIR, G, -RIDGE - 0.02, "z-", 0.95, EAVE - G, { kind: "iron", rails: [-1], tint: WHITE.tint }); landing(k, STAIR - 0.5, -HX - 1.1, EAVE, hz - 1.2, hz, { rails: ["x0", "z0"], tint: WHITE.tint }); for (const z of [hz - 1.1, hz - 0.1]) beam(k, WHITE, [-HX - 0.06, EAVE - 1.7, z], [STAIR - 0.42, EAVE - 0.2, z], 0.06, 0.09);
   beds(k);
 }
 /** The same stone beds and benches on both sides, planted wet on one and dry on the other. */
@@ -171,7 +172,7 @@ function terrace(k: Kit) {
   for (const [x, w] of steps) { stairs(k, x, 0, FRONT - 2.13, "z+", w, UP + 0.03, { m: paint("castle", 0xe8ecf4) }); for (const e of [-1, 1]) { const q = x + e * (w / 2 + 0.22); k.box(STAGE.surf, q, 0, FRONT - 0.95, 0.42, 0.62, 2.3, { tint: STAGE.tint }); k.box("limewash", q, 0.62, FRONT - 0.95, 0.52, 0.1, 2.4, { tint: STONE }); if (x) continue; k.box("limewash", q, 0.72, FRONT - 1.8, 0.5, 0.5, 0.5, { tint: STONE, bevel: 0.04 }); urn(k, q, 1.22, FRONT - 1.8); } }
   const rows: V2[] = [[-SIDE, -16.3], [-13.7, -2.3], [2.3, 13.7], [16.3, SIDE]]; for (const [a, b] of rows) { lowWall(k, [a, FRONT + 0.3], [b, FRONT + 0.3], UP + 0.03, 0.95, paint("castle", 0xe8ecf4)); k.slab("limewash", a, b, UP + 0.86, UP + 1.0, FRONT + 0.02, FRONT + 0.58, { tint: STONE, bevel: 0.03, solid: false }); for (const x of [a + 0.25, b - 0.25]) { k.box("limewash", x, UP, FRONT + 0.3, 0.56, 1.12, 0.56, { tint: STONE, bevel: 0.03 }); k.dome("snow", x, UP + 1.1, FRONT + 0.3, 0.26, 0.6, SNOW, false); } for (let x = a + 1.2; x < b - 0.8; x += k.rand(1.4, 2.6)) drift(k, x, UP + 0.96, FRONT + 0.3, k.rand(0.5, 1.1), 0.2, 0.07); }
   // the gardener's shed, and across from it a yew room with somebody in it
-  building(k, { x0: -21.4, x1: -12.4, z0: 25.2, z1: 30.4, y: UP, floors: 1, style: { ...STYLES.cottage, wall: BRICK, storey: 3 }, doors: [["z-", -14.4], ["x+", 28.6]], windows: [["z-", -18.8]], dress: ["workshop"], ridge: "x", chimneys: [[-20, 27.8]] });
+  building(k, { x0: -SHED[1], x1: -SHED[0], z0: SHED[2], z1: SHED[3], y: UP, floors: 1, style: { ...STYLES.cottage, wall: BRICK, storey: 3 }, doors: [["z-", -14.4], ["x+", 28.6]], windows: [["z-", -18.8]], dress: ["workshop"], ridge: "x", chimneys: [[-20, 27.8]] });
   const yew = plan.by(0xc4dcc8, 0xd4d8b8), H = (a: V2, b: V2, h = 2) => hedge(k, [a[0], land.y(...a), a[1]], [b[0], land.y(...b), b[1]], { h, tint: yew, w: 1, cell: "olive" }); H([8.6, 25.2], [13.6, 25.2]); H([16.6, 25.2], [21.4, 25.2]); H([8.6, 25.2], [8.6, 29]); H([21.4, 25.2], [21.4, 30]); for (const [a, b] of [[[8.6, 25.2], [13.6, 25.2]], [[16.6, 25.2], [21.4, 25.2]], [[8.6, 25.4], [8.6, 29]], [[21.4, 25.4], [21.4, 30]], [[-9.6, 26.2], [-3.4, 26.2]], [[3.4, 26.2], [6.4, 26.2]]] as [V2, V2][]) snowOn(k, a, b, UP + (Math.abs(a[1] - 26.2) < 0.01 ? 1.76 : 1.86), 0.8);
   k.box("limewash", 15.1, UP, 28.8, 1.2, 0.8, 1.2, { tint: STONE, bevel: 0.04 }); k.prop("gothic_statue", 15.1, UP + 0.8, 28.8, Math.PI); bench(k, [11.4, UP, 30.6], Math.PI); bench(k, [18.8, UP, 30.6], Math.PI); for (const x of [10, 20]) topiary(k, x, UP, 27, 2.1);
   hedge(k, [-9.6, UP, 26.2], [-3.4, UP, 26.2], { h: 1.9, tint: yew, w: 1, cell: "olive" }); hedge(k, [3.4, UP, 26.2], [6.4, UP, 26.2], { h: 1.9, tint: yew, w: 1, cell: "olive" });
