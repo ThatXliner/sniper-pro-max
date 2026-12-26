@@ -43,10 +43,10 @@ describe("a live room", () => {
     for (const r of RIFLES.filter((q) => ["scout", "intervention", "awp", "barrett"].includes(q.id))) for (const zone of ["head", "torso", "limb"] as const) for (const m of [10, 40, 150, 200]) expect(took(r.name, zone, m)).toBeCloseTo(best(r, zone, m), 1);
     expect(took("Scout", "torso", 200)).toBeLessThan(took("Scout", "torso", 10));
   });
-  test("health waits five seconds after a hit, then comes back faster the more there is", () => {
+  test("health waits five seconds after a hit, then comes back slowly and speeds up", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), wait = (s: number) => { for (let i = 0; i < s * TICKS; i++) { b.g.heard = Infinity; room.tick(1 / TICKS); } }; far(room, a.g); far(room, b.g);
     shoot(room, a.g, b.g, { damage: 90 }); const left = b.g.hp; expect(left).toBeLessThan(20); expect(left).toBeGreaterThan(0);
-    wait(4.8); expect(b.g.hp).toBe(left); wait(1.2); const first = b.g.hp; wait(HEAL.full / 6); const second = b.g.hp; wait(HEAL.full / 6); expect(first).toBeGreaterThan(left); expect(b.g.hp - second).toBeGreaterThan((second - first) * 1.2); expect(b.g.hp).toBeLessThan(100); wait(HEAL.full); expect(b.g.hp).toBe(100);
+    wait(4.8); expect(b.g.hp).toBe(left); wait(1.2); const first = b.g.hp; wait(1); const second = b.g.hp; wait(1); expect(first).toBeGreaterThan(left); expect(b.g.hp - second).toBeGreaterThan((second - first) * 2); expect(b.g.hp).toBeLessThan(100 - HEAL.peak * 3); wait(100 / HEAL.peak); expect(b.g.hp).toBe(100);
   });
   test("others are told somebody is on their way through the dark, but not where to, and not once they're dead", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), fade = readUp(JSON.stringify({ t: "fade", to: [1, 2, 3] }))!; far(room, a.g); far(room, b.g); room.hear(a.g, fade); expect(b.last("fade")).toEqual({ t: "fade", id: a.g.id }); expect(a.last("fade")).toBeUndefined();

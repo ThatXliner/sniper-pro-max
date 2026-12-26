@@ -273,10 +273,12 @@ export const TUNE_RANGE: { key: keyof Tune; label: string; min: number; max: num
 ];
 export const PAINTS = [0x5d6b52, 0x3f6f73, 0x77716a, 0x8b6a3f, 0x2b2d31, 0xd8d2c4, 0xa33b32, 0xd98a2b, 0x4a5a94, 0xc77fa0];
 
-/** Health starts coming back this many seconds after the last hit, and from nothing to full takes this many more. */
-export const HEAL = { after: 5, full: 12 };
-/** Health after another `dt` seconds of healing. It climbs a parabola, so the more you have the faster the rest comes. */
-export const healed = (hp: number, dt: number) => Math.min(100, 100 * (Math.sqrt(Math.max(0, hp) / 100) + dt / HEAL.full) ** 2);
+/** Health starts coming back `after` seconds past the last hit. It comes slowly at first and speeds up over `ramp` seconds, to `peak` health a second. */
+export const HEAL = { after: 5, ramp: 4, peak: 12.5 };
+/** Health healed in the first `t` seconds of healing: the rate follows a smoothstep up to the peak, so the climb is an S. */
+const healedBy = (t: number) => { const x = Math.min(Math.max(t, 0) / HEAL.ramp, 1); return HEAL.peak * (HEAL.ramp * (x ** 3 - x ** 4 / 2) + Math.max(0, t - HEAL.ramp)); };
+/** Health after another `dt` seconds, `quiet` seconds since the last hit (counting this step). */
+export const healed = (hp: number, dt: number, quiet: number) => Math.min(100, hp + healedBy(quiet - HEAL.after) - healedBy(quiet - dt - HEAL.after));
 /** A character's power. Characters are in characters.ts. */
 export type Tool = "grapple" | "blink" | "wall" | "pulse" | "updraft" | "none";
 const TOOLS: readonly Tool[] = ["grapple", "blink", "wall", "pulse", "updraft", "none"];
