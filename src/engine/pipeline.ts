@@ -7,7 +7,7 @@ import { setSeen } from "./water";
 
 export interface Quality { scale: number; msaa: number; shadow: number; steps: number; ao: boolean; /** how far a reflection in water looks for what stands in it, in steps */ mirror: number; /** how finely cracks sink in */ relief: number }
 export const QUALITY = {
-  high: { scale: 1, msaa: 4, shadow: 6144, steps: 22, ao: true, mirror: 14, relief: 1 },
+  high: { scale: 1, msaa: 4, shadow: 6144, steps: 20, ao: true, mirror: 14, relief: 1 },
   medium: { scale: 0.85, msaa: 4, shadow: 4096, steps: 14, ao: true, mirror: 11, relief: 0.6 },
   low: { scale: 0.65, msaa: 2, shadow: 2048, steps: 8, ao: false, mirror: 0, relief: 0 },
 } satisfies Record<string, Quality>;
@@ -18,12 +18,62 @@ export const MAX_SMOKE = 6, /** and banks of powder smoke, in the slots after th
 export const SOLID = 0.86, NEAR = 3.5, MIN_SOLID = 1.2;
 /** Each cloud knows how far it may spread before a wall: FAN ways round, then up and down, padded to ROOM numbers */
 export const FAN = 32, ROOM = 36;
+/** Metres below the ground of a street at which a map with no water has its mist: down in whatever is lower than that. */
+const HOLLOW = -1.5;
 const CLOUDS = MAX_SMOKE + MAX_POWDER;
 const vert = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }`;
 const RECON = /* glsl */ `
 uniform mat4 uInvProj; uniform mat4 uInvView;
 vec3 viewAt( vec2 uv, float d ) { vec4 p = uInvProj * vec4( vec3( uv, d ) * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }
 float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }`;
+
+/** Texels along each side of the sheet of drifting air, and metres it covers before it repeats, along and up: a small copy for the banks you walk through and a big one for the weather they belong to. */
+const AIR = 256, NEAR_AIR = [58, 40] as const, FAR_AIR = [157, 110] as const;
+/** Air that is thick here and thin there, made once and the same every time. It repeats without a seam, 0.5 is as much fog as the map asks for, and its smaller copies stand for whole stretches of it, so a long step sees the average and never a speck. It's flat, and leans over as you go up, which looks no different from a solid block and is far quicker to read. */
+function airSheet() {
+  let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, sum = new Float32Array(AIR * AIR), mix = (a: number, b: number, t: number) => a + (b - a) * t;
+  for (const [cells, k] of [[4, 0.56], [8, 0.29], [16, 0.15]] as const) {
+    const at = Float32Array.from({ length: cells * cells }, rand), ease = Float32Array.from({ length: AIR }, (_, i) => { const f = ((i + 0.5) * cells / AIR) % 1; return f * f * (3 - 2 * f); }), lo = Array.from({ length: AIR }, (_, i) => Math.floor((i + 0.5) * cells / AIR));
+    for (let y = 0, n = 0; y < AIR; y++) for (let x = 0; x < AIR; x++, n++) { const row = (j: number) => mix(at[(j % cells) * cells + lo[x]!]!, at[(j % cells) * cells + (lo[x]! + 1) % cells]!, ease[x]!); sum[n]! += k * mix(row(lo[y]!), row(lo[y]! + 1), ease[y]!); }
+  }
+  const thick = sum.map((v) => { const t = Math.min(1, Math.max(0, (v - 0.36) / 0.28)); return t * t * (3 - 2 * t); }), mean = thick.reduce((a, b) => a + b) / thick.length;
+  const t = new THREE.DataTexture(Uint8Array.from(thick, (v) => Math.min(255, Math.round(v / mean * 0.5 * 255))), AIR, AIR, THREE.RedFormat);
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.unpackAlignment = 1; t.needsUpdate = true; return t;
+}
+
+const lean = (tall: number) => `vec2( ${(0.8 / tall).toFixed(5)}, ${(0.6 / tall).toFixed(5)} )`;
+
+/** What the sky looks like just over the horizon, all the way round: what the distance fades into. Blurred, so a cloud down there doesn't leave a stripe on the hills. */
+const ROUND = 64;
+function horizonOf(sky: THREE.Texture, turn: THREE.Euler) {
+  const { data, width: w, height: h } = sky.image as { data: Uint16Array | Float32Array; width: number; height: number }, raw = new Float32Array(ROUND * 3), read = data instanceof Uint16Array ? (n: number) => THREE.DataUtils.fromHalfFloat(data[n]!) : (n: number) => data[n]!;
+  const back = new THREE.Matrix4().makeRotationFromEuler(turn).transpose(), dir = new THREE.Vector3(), up = sky.flipY ? 1 : -1;
+  for (let i = 0; i < ROUND; i++) for (let j = 0; j < 4; j++) for (let e = 1; e <= 5; e++) {
+    const a = ((i + (j + 0.5) / 4) / ROUND - 0.5) * 2 * Math.PI, el = e * Math.PI / 180; dir.set(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)).applyMatrix4(back);
+    const x = Math.floor((Math.atan2(dir.z, dir.x) / (2 * Math.PI) + 0.5) * w) % w, v = Math.asin(dir.y) / Math.PI + 0.5, y = Math.min(h - 1, Math.floor((up > 0 ? 1 - v : v) * h));
+    for (let c = 0; c < 3; c++) raw[i * 3 + c]! += Math.min(8, read((y * w + x) * 4 + c)) / 20;
+  }
+  const out = new Uint16Array(ROUND * 4).fill(THREE.DataUtils.toHalfFloat(1));
+  for (let i = 0; i < ROUND; i++) for (let c = 0; c < 3; c++) { let s = 0, k = 0; for (let o = -6; o <= 6; o++) { const g = Math.exp(-o * o / 9); s += g * raw[((i + o + ROUND) % ROUND) * 3 + c]!; k += g; } out[i * 4 + c] = THREE.DataUtils.toHalfFloat(s / k); }
+  const t = new THREE.DataTexture(out, ROUND, 1, THREE.RGBAFormat, THREE.HalfFloatType); t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
+
+/** The even part of the baked light, which is all fog wants of it, with its three colours in one texture so that a step reads one and not three. */
+function flatLight(...of: THREE.Data3DTexture[]) {
+  const { data, width, height, depth } = of[0]!.image as { data: Uint16Array; width: number; height: number; depth: number }, out = new Uint16Array(data.length);
+  of.forEach((t, c) => { const from = t.image.data as unknown as Uint16Array; for (let i = 0; i < out.length; i += 4) out[i + c] = from[i]!; });
+  const t = new THREE.Data3DTexture(out, width, height, depth); t.type = THREE.HalfFloatType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
+
+/** How high the widest open water in the scene lies, or null with none. Wet floors don't count. */
+function waterline(scene: THREE.Scene) {
+  const wide = new Map<number, number>(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  scene.traverse((o) => {
+    const g = (o as THREE.Mesh).geometry, still = g?.getAttribute("still"), at = g?.getAttribute("position"), idx = g?.index; if (!still || !at || !idx) return;
+    for (let i = 0; i < idx.count; i += 3) { const n = idx.getX(i); if (still.getX(n) !== 1) continue; a.fromBufferAttribute(at, n); b.fromBufferAttribute(at, idx.getX(i + 1)).sub(a); c.fromBufferAttribute(at, idx.getX(i + 2)).sub(a); const y = Math.round(a.y * 10) / 10; wide.set(y, (wide.get(y) ?? 0) + Math.abs(b.x * c.z - b.z * c.x) / 2); }
+  });
+  let best: number | null = null, most = 60; for (const [y, m2] of wide) if (m2 > most) { most = m2; best = y; } return best;
+}
 
 const pass = (frag: string, uniforms: Record<string, THREE.IUniform>) =>
   new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false }));
@@ -98,11 +148,16 @@ export class Pipeline {
 
     this.volume = pass(/* glsl */ `
       precision highp sampler3D; precision highp sampler2DShadow;
-      varying vec2 vUv; uniform highp sampler2D uDepth; uniform vec3 uCam; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform vec3 uFogTint; uniform float uDensity; uniform float uHeight; uniform float uShafts; uniform float uHaze; uniform float uGusts; uniform float uTime; uniform vec4 uSmoke[ ${CLOUDS} ]; uniform float uThick[ ${CLOUDS} ]; uniform vec4 uRoom[ ${(CLOUDS * ROOM) / 4} ]; uniform vec3 uFlashPos; uniform vec3 uFlashCol; ${RECON} ${SHADOW_GLSL} ${GI_GLSL}
+      varying vec2 vUv; uniform highp sampler2D uDepth; uniform vec3 uCam; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform vec3 uFogTint; uniform float uDensity; uniform float uHeight; uniform float uShafts; uniform float uHaze; uniform float uTime; uniform highp sampler3D uGiAll; uniform sampler2D uAir; uniform mat3 uAirA; uniform mat3 uAirB; uniform float uDrift; uniform float uBeyond; uniform float uEven; uniform vec3 uMist; uniform sampler2D uRim; uniform float uRimK; uniform float uOpenSky; uniform vec4 uSmoke[ ${CLOUDS} ]; uniform float uThick[ ${CLOUDS} ]; uniform vec4 uRoom[ ${(CLOUDS * ROOM) / 4} ]; uniform vec3 uFlashPos; uniform vec3 uFlashCol; ${RECON} ${SHADOW_GLSL} ${GI_GLSL}
       float h31( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
       float vn( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
         return mix( mix( mix( h31( i ), h31( i + vec3( 1, 0, 0 ) ), f.x ), mix( h31( i + vec3( 0, 1, 0 ) ), h31( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
                     mix( mix( h31( i + vec3( 0, 0, 1 ) ), h31( i + vec3( 1, 0, 1 ) ), f.x ), mix( h31( i + vec3( 0, 1, 1 ) ), h31( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
+      vec3 flatGi( vec3 p ) { return texture( uGiAll, spmGiUv( p ) ).rgb; }
+      float lum( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
+      /* How thick the air is at p next to what the map asks for, 1 on average, seen over a step of so many metres: the big drifts, and the banks in them */
+      float drifts( vec3 p, float over ) { return 2.0 * textureLod( uAir, ( uAirB * vec3( p.xz, 1.0 ) ).xy + p.y * ${lean(FAR_AIR[1])}, log2( over * ${(AIR / FAR_AIR[0]).toFixed(3)} ) ).x; }
+      float banks( vec3 p, float over ) { return 2.0 * textureLod( uAir, ( uAirA * vec3( p.xz, 1.0 ) ).xy + p.y * ${lean(NEAR_AIR[1])}, log2( over * ${(AIR / NEAR_AIR[0]).toFixed(3)} ) ).x; }
       float wall( int k, int j ) { return uRoom[ k * ${ROOM / 4} + j / 4 ][ j % 4 ]; }
       /* how much of cloud k is left at d from its middle once the walls round it have had their say. Smoke.inside asks the same */
       float room( int k, vec3 d ) {
@@ -150,7 +205,7 @@ export class Pipeline {
             float self = smokeAt( p + uSunDir * 0.55 );
             float drift = vn( p * 0.9 + vec3( uTime * 0.16, -uTime * 0.1, uTime * 0.12 ) ) * 0.65 + vn( p * 2.3 - vec3( uTime * 0.2, 0, uTime * 0.13 ) ) * 0.35;
             float den = s * 5.5 * mix( 1.0, smoothstep( 1.4, 6.0, t0 + ( t1 - t0 ) * u * u ) * mix( 0.45, 1.6, drift ), in_ );
-            vec3 S = ( uSunCol * 0.17 * spmSunHard( p + uSunDir * 0.1 ) * exp( -self * 1.7 ) + spmGiFlat( p ) * 0.36 ) * vec3( 0.93, 0.95, 1.0 ) * mix( 0.72, 1.24, drift );
+            vec3 S = ( uSunCol * 0.17 * spmSunHard( p + uSunDir * 0.1 ) * exp( -self * 1.7 ) + flatGi( p ) * 0.36 ) * vec3( 0.93, 0.95, 1.0 ) * mix( 0.72, 1.24, drift );
             /* burnt powder is thinner and a good deal whiter */ if ( k >= ${MAX_SMOKE} ) { S *= 1.5; den *= 0.6; }
             vec3 fv = uFlashPos - p; S += uFlashCol / ( 1.0 + dot( fv, fv ) ) * 0.05;
             float e = exp( -den * dt );
@@ -159,25 +214,42 @@ export class Pipeline {
         }
         /* what light got through, it fills with the smoke's own colour */ if ( solid ) { M += K * M / max( 1.0 - K, 1e-4 ); K = 0.0; }
         float near = 1.0;
+        /* the sky just over the horizon this way: what everything far off sinks into, and the colour of the air on the way there */
+        vec3 rim = texture2D( uRim, vec2( atan( dir.z, dir.x ) / 6.2831853 + 0.5, 0.5 ) ).rgb * uRimK; vec3 rimHue = rim / max( lum( rim ), 1e-4 );
+        /* Drifts only ever move the fog about. Along any line there's never more of it, up to any point, than if it lay even, so nobody is harder to see behind a bank than they'd be without banks. Only open water may have more in front of it, and less of that from above, where a line goes through little of it. Nor does the air clear much behind a bank, since it's the pale fog at somebody's back that a dark figure shows up against. The light in it is worked out for even fog, then turned down by as much as there's less of it */
+        float even = 0.0, laid = 0.0, over = 0.0, peak = 0.0, big = 1.0, small = 1.0, wet = uMist.z * smoothstep( 0.1, 0.04, abs( wp.y - uMist.x ) ) * mix( 1.0, 0.3, smoothstep( 0.08, 0.3, -dir.y ) ); vec3 lit = vec3( 0.0 );
         for ( int i = 0; i < STEPS; i++ ) {
           float a = ( float( i ) + jit ) / float( STEPS ), t = far * a * a, dt = far * 2.0 * a / float( STEPS );
-          vec3 p = uCam + dir * t;
-          float fog = uDensity * exp( -max( p.y, 0.0 ) / uHeight ), den;
-          if ( uGusts > 0.0 ) { vec3 w = vec3( p.x * 0.11 + uTime * 0.75, p.y * 0.3, p.z * 0.045 + uTime * 0.12 ); fog *= mix( 1.0, 2.2 * smoothstep( 0.35, 0.9, vn( w ) * 0.7 + vn( w * 3.1 ) * 0.3 ), uGusts ); }
-          den = fog;
-          vec3 S = ( uSunCol * hg * uShafts * spmSunHard( p ) + spmGiFlat( p ) * 0.28 ) * uFogTint * fog;
-          float e = exp( -den * dt );
-          if ( t < front ) near = T * e;
-          L += T * S * dt * ( t < front ? 1.0 : K ); T *= e;
+          vec3 p = uCam + dir * t, gi = flatGi( p ); float fog = uDensity * exp( -max( p.y, 0.0 ) / uHeight ) * dt, was = fog * uEven;
+          float low = exp( -max( p.y - uMist.x, 0.0 ) / 1.2 ), open = clamp( lum( gi ) / uOpenSky * 1.4 - 0.15, 0.0, 1.0 ); /* each is far wider than a step, so they take turns and sit every other one out */ if ( i % 4 == 0 ) big = drifts( p, dt * 4.0 ); else if ( i % 4 == 2 ) small = banks( p, dt * 4.0 ); float air = big * 0.6 + small * 0.4;
+          /* weather stays outdoors. In a room it's dust, which shows where the sun comes in */
+          float dust = mix( 1.0, clamp( air, 0.35, 1.2 ), 0.6 * ( 1.0 - open ) );
+          /* light bounces about in thick mist, so it's paler than thin fog */
+          vec3 amb = gi * 0.28 * uFogTint * ( 1.0 + 0.8 * low * wet ); amb = mix( amb, rimHue * lum( amb ), 0.7 * open * smoothstep( 8.0, 70.0, t ) );
+          lit += exp( -even ) * was * ( uSunCol * hg * uShafts * spmSunHard( p ) * dust * uFogTint + amb ) * ( t < front ? 1.0 : K ); even += was;
+          laid = min( laid + fog * mix( 1.0, air * 1.4, uDrift * mix( 0.2, 1.0, open ) ) * ( 1.0 + uMist.y * low * air ), even ); laid = max( laid, peak * 0.95 * even ); peak = max( peak, laid / max( even, 1e-6 ) );
+          over = min( over + wet * fog * uMist.y * low * smoothstep( 0.7, 1.4, air ), even * 1.5 );
+          if ( t < front ) near = exp( -laid - over );
         }
-        if ( uHaze > 0.0 && len > far ) {
-          float e = exp( -( min( d < 0.99999 ? len : 1e4, 1100.0 ) - far ) * uHaze * exp( -max( dir.y, 0.0 ) * 22.0 ) );
-          L += T * K * ( uSunCol * hg * 0.5 + spmGiFlat( uCam + vec3( 0.0, 12.0, 0.0 ) ) * 0.3 ) * uFogTint * ( 1.0 - e ); T *= e;
+        T = exp( -laid - over ); L = lit * ( even > 1e-4 ? ( 1.0 - T ) / ( 1.0 - exp( -even ) ) : 1.0 );
+        /* The rest of the way. Nobody gets past the edge of the baked box, so out there the banks can be as thick as they like: a line to anyone never leaves the box */
+        vec2 way = max( abs( dir.xz ), vec2( 1e-4 ) ) * sign( dir.xz + 1e-6 ), out2 = ( uGiMin.xz + step( 0.0, way ) * uGiSize.xz - uCam.xz ) / way;
+        float gone = min( d < 0.99999 ? len : 1e4, 1100.0 ), edge = max( min( out2.x, out2.y ), 0.0 ), tau = 0.0;
+        if ( gone > edge && uBeyond > 0.0 && min( uCam.y + dir.y * edge, uCam.y + dir.y * gone ) < uHeight * 6.0 ) {
+          float span = min( gone - edge, 420.0 );
+          for ( int i = 0; i < 4; i++ ) { float a = ( float( i ) + jit ) * 0.25, dt = span * a * 0.5; vec3 p = uCam + dir * ( edge + span * a * a ); tau += uBeyond * smoothstep( 0.0, 70.0, span * a * a ) * drifts( p, dt ) * exp( -max( p.y, 0.0 ) / uHeight ) * dt; }
+        }
+        float hazed = len > far ? ( gone - far ) * uHaze * exp( -max( dir.y, 0.0 ) * 22.0 ) * ( d < 0.99999 ? min( 1.0, mix( 1.0, drifts( uCam + dir * ( 0.5 * ( far + min( len, 400.0 ) ) ), 24.0 ), uDrift ) ) : 1.0 ) : 0.0;
+        if ( hazed + tau > 0.0 ) {
+          vec3 was = ( uSunCol * hg * 0.5 + flatGi( uCam + vec3( 0.0, 12.0, 0.0 ) ) * 0.3 ) * uFogTint, to = rim + uSunCol * max( hg - 0.06, 0.0 ) * 0.25;
+          /* a bright sky lays no more light over anybody within range than the haze did before it took the sky's colour */
+          float f = ( 1.0 - exp( -hazed ) ) * mix( min( 1.0, lum( was ) / max( lum( to ), 1e-4 ) ), 1.0, smoothstep( 380.0, 850.0, gone ) );
+          f = 1.0 - ( 1.0 - f ) * exp( -tau ); L += T * K * to * f; T *= 1.0 - f;
         }
         L += M * near; T *= K;
         gl_FragColor = vec4( L, T );
       }`, {
-      ...rec, ...shared, uCam: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Vector3() }, uFogTint: { value: new THREE.Vector3(1, 1, 1) }, uDensity: { value: 0.01 }, uHeight: { value: 8 }, uShafts: { value: 1 }, uHaze: { value: 0 }, uGusts: { value: 0 }, uSmoke: { value: this.smoke }, uThick: { value: this.thick }, uRoom: { value: this.room },
+      ...rec, ...shared, uCam: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Vector3() }, uFogTint: { value: new THREE.Vector3(1, 1, 1) }, uDensity: { value: 0.01 }, uHeight: { value: 8 }, uShafts: { value: 1 }, uHaze: { value: 0 }, uAir: { value: airSheet() }, uGiAll: { value: null }, uAirA: { value: new THREE.Matrix3() }, uAirB: { value: new THREE.Matrix3() }, uDrift: { value: 0 }, uBeyond: { value: 0 }, uEven: { value: 1 }, /** height it lies at, how much more of it there is down there, and whether that's water */ uMist: { value: new THREE.Vector3(HOLLOW, 0, 0) }, uRim: { value: null }, uRimK: { value: 1 }, uSmoke: { value: this.smoke }, uThick: { value: this.thick }, uRoom: { value: this.room },
       uFlashPos: { value: new THREE.Vector3() }, uFlashCol: { value: new THREE.Vector3() },
     });
     this.volBlur = pass(/* glsl */ `
@@ -336,10 +408,25 @@ export class Pipeline {
 
   setLook(l: Look, sun: readonly number[]) {
     const v = this.volume.material as THREE.ShaderMaterial, f = this.final.material as THREE.ShaderMaterial;
-    v.uniforms.uDensity!.value = l.fogDensity; v.uniforms.uHeight!.value = l.fogHeight; v.uniforms.uShafts!.value = l.shafts; v.uniforms.uHaze!.value = l.haze ?? 0; v.uniforms.uGusts!.value = l.gusts ?? 0;
+    v.uniforms.uDensity!.value = l.fogDensity; v.uniforms.uHeight!.value = l.fogHeight; v.uniforms.uShafts!.value = l.shafts; v.uniforms.uHaze!.value = l.haze ?? 0;
     v.uniforms.uFogTint!.value.set(...l.fogTint); v.uniforms.uSunCol!.value.set(...(sun as [number, number, number]));
+    const gusts = l.gusts ?? 0, [wx, wz] = l.wind ?? (gusts ? [-6.8, -1.6] : [0.7, 0.35]); this.wind.set(wx, wz); v.uniforms.uDrift!.value = Math.max(l.drift ?? 0.7, gusts); /* sand blows in streaks, with less of it about in all */ v.uniforms.uEven!.value = 1 - 0.55 * gusts; v.uniforms.uMist!.value.y = l.mist ?? 6; v.uniforms.uBeyond!.value = l.fogDensity * (l.beyond ?? 1);
     f.uniforms.uExposure!.value = l.exposure; f.uniforms.uBloomK!.value = l.bloom; f.uniforms.uSat!.value = l.saturation;
     f.uniforms.uLift!.value.set(...l.lift); f.uniforms.uGain!.value.set(...l.gain);
+  }
+  /** which way the fog goes, in metres a second */ private wind = new THREE.Vector2(); private sky: unknown = null;
+  /** Everything the air takes from a map that has just come in, and how far the wind has carried it by now. */
+  private stir(scene: THREE.Scene) {
+    const u = (this.volume.material as THREE.ShaderMaterial).uniforms, bg = scene.background;
+    if (bg !== this.sky) {
+      this.sky = bg; u.uRim!.value?.dispose(); u.uRim!.value = bg instanceof THREE.DataTexture ? horizonOf(bg, scene.backgroundRotation) : null;
+      const { uGiR: { value: r }, uGiG: { value: g }, uGiB: { value: b } } = shared; u.uGiAll!.value?.dispose(); u.uGiAll!.value = r && g && b ? flatLight(r, g, b) : null;
+      const y = waterline(scene); u.uMist!.value.x = y ?? HOLLOW; u.uMist!.value.z = y === null ? 0 : 1;
+    }
+    u.uRimK!.value = scene.backgroundIntensity;
+    // banks lie longer the harder it blows, and the big drifts go slower than the banks in them, so the shape of it keeps changing
+    const t = shared.uTime.value, blow = this.wind.length(), way = this.wind.angle(), c = Math.cos(way), n = Math.sin(way), long = 1 + Math.min(1, blow / 7);
+    for (const [m, wide, pace] of [[u.uAirA!.value, NEAR_AIR[0], 1], [u.uAirB!.value, FAR_AIR[0], 0.6]] as const) m.set(c / (wide * long), n / (wide * long), -((blow * pace * t) / (wide * long)) % 1, -n / wide, c / wide, 0, 0, 0, 1);
   }
   setFlash(p: THREE.Vector3, k: number) {
     const v = this.volume.material as THREE.ShaderMaterial;
@@ -389,7 +476,7 @@ export class Pipeline {
       U(this.aoBlur).uTex!.value = this.aoA.texture; U(this.aoBlur).uDir!.value.set(1 / this.aoA.width, 0); this.run(this.aoBlur, this.aoB);
       U(this.aoBlur).uTex!.value = this.aoB.texture; U(this.aoBlur).uDir!.value.set(0, 1 / this.aoA.height); this.run(this.aoBlur, this.aoA);
     }
-    U(this.volume).uCam!.value.setFromMatrixPosition(cam.matrixWorld);
+    this.stir(scene); U(this.volume).uCam!.value.setFromMatrixPosition(cam.matrixWorld);
     this.run(this.volume, this.vol);
     U(this.volBlur).uTex!.value = this.vol.texture; U(this.volBlur).uDir!.value.set(1 / this.vol.width, 0); this.run(this.volBlur, this.volB);
     U(this.volBlur).uTex!.value = this.volB.texture; U(this.volBlur).uDir!.value.set(0, 1 / this.vol.height); this.run(this.volBlur, this.vol);

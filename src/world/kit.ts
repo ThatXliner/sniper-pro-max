@@ -60,6 +60,14 @@ export interface Look {
   haze?: number;
   /** sand blowing along the ground, from 0 to 1 */
   gusts?: number;
+  /** how patchy the fog is: 0 lies even, 1 comes in banks with clear air between them. There's never more of it for being patchy. 0.7 unless told otherwise, and next to nothing indoors */
+  drift?: number;
+  /** how much thicker it lies just over the water, or in hollows on a map without any, in times the rest. 6 unless told otherwise */
+  mist?: number;
+  /** how thick the banks out past the edge of the map are, in times `fogDensity`. 1 unless told otherwise. Nobody can be out there, so it hides nobody */
+  beyond?: number;
+  /** which way the fog goes along x and z, in m/s. Give it the wind of the map's `weather` if it has some */
+  wind?: V2;
 }
 
 /** What changes on a map several times the size of a street. */

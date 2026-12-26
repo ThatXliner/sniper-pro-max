@@ -166,7 +166,7 @@ function fights(b: Bars) {
 }
 const across = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 const lastorders: MapPlan = {
-  id: "lastorders", sound: { music: "annex", bed: "rooftops" }, look: MOODS.neonNight.look, sky: { ...MOODS.neonNight.sky, sunAzimuth: 1.9, sunColor: [0.7, 0.65, 1.3], skyScale: 0.4 }, weather: { rain: 0.55, wind: [0.8, 0.5] },
+  id: "lastorders", sound: { music: "annex", bed: "rooftops" }, look: { ...MOODS.neonNight.look, wind: [0.8, 0.5] }, sky: { ...MOODS.neonNight.sky, sunAzimuth: 1.9, sunColor: [0.7, 0.65, 1.3], skyScale: 0.4 }, weather: { rain: 0.55, wind: [0.8, 0.5] },
   bounds: { min: [-18, -1.5, -35], max: [18, 14, 35] }, wide: { cell: 0.5, roof: 9, reach: 1, snipers: 2 }, uniform: { enemy: 0xe8c8b0, friend: 0x3a9aa8 },
   lanes: plan.lanes(
     across([[2, 0, 32.6], [0, 0, 29.6], [0, 0, 21], [0, 0, 13], [0.6, 0, 5], [3.4, 0, 2.6]]),

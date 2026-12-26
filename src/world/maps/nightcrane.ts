@@ -209,7 +209,7 @@ const nightcrane: MapPlan = {
   id: "nightcrane", sound: { music: "freighter", bed: "freighter" },
   bounds: { min: [-54, -3.4, -81], max: [50, 29, 81] },
   sky: { hdr: "qwantani_moonrise_puresky", sunAzimuth: 1.9, sunColor: [1.3, 1.9, 3], skyScale: 0.33 },
-  look: { exposure: 1.42, fogDensity: 0.0042, fogHeight: 12, fogTint: [1.06, 0.98, 0.98], shafts: 0.7, lift: [0.002, 0.005, 0.014], gain: [1.02, 1, 1], saturation: 1.1, bloom: 0.12, haze: 0.0011 },
+  look: { exposure: 1.42, fogDensity: 0.0042, fogHeight: 12, fogTint: [1.06, 0.98, 0.98], shafts: 0.7, lift: [0.002, 0.005, 0.014], gain: [1.02, 1, 1], saturation: 1.1, bloom: 0.12, haze: 0.0011, drift: 1 },
   wide: { cell: 0.5, roof: 21, reach: 1.35, snipers: 3 }, uniform: { enemy: 0xe07a30, friend: 0x5f9fd0 }, water: "calm",
   lanes: [
     across([[-20, 0, 72], [-27, 0, 60], [-23.5, 0, 45], [-23, 0, 37], [-27.6, 0, 20], [-28, 0, 10], [-26, 0, 0]]),
