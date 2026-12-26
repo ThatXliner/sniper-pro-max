@@ -1,6 +1,7 @@
 import type { Kit, MapPlan } from "../kit";
 import { building, glazing, surround, type Built } from "../parts/buildings";
 import { beam, IRON, paint, pole, STONE, type Face, type V3 } from "../parts/forms";
+import { instead, pare } from "../parts/hand";
 import { broadleaf, bush, palm } from "../parts/green";
 import { bulbs, item, signboard } from "../parts/inside";
 import { lowWall } from "../parts/masonry";
@@ -13,6 +14,8 @@ import { catwalk, landing, rail, stairs, takeoff } from "../parts/ways";
 import { bench, crates, lampPost, pallet, stall, umbrella } from "../parts/yard";
 import { rod } from "../steelwork";
 import { cabin, outside, tankOf } from "./stacked/hill";
+import { cut, repaint, type Coat, type Side } from "./stacked/repaint";
+import { indoors, lives } from "./stacked/rooms";
 import { chapel, skyRoom, unfinished } from "./stacked/landmarks";
 import { BRICK, CLAY, COOL, FLAKED, HALL, HOLLOW, house, mural, RENDER, terrace, WARM } from "./stacked/look";
 import { age, bay, breeze, dish, gallery, keep, roofRoom, shopfront, stack, starter, stilts, tin } from "./stacked/town";
@@ -29,14 +32,15 @@ import { tubes } from "../parts/lamps";
  * There's a picture at each end of the road (z 55, over y 3) and on each tall house on the top lane (x 25, z 22 to 30), four in all and no two alike.
  */
 const plan = new Plan("mirror"), H = 3, ROAD = 0, LOW = H, HIGH = 2 * H, TOP = 3 * H, W = 25, END = 55, LINE = 2.4, CABLE = 12.2;
-const flat = { bevel: 0 } as const, warm = (i: number) => plan.by<number>(WARM[i]!, COOL[i]!);
+const flat = { bevel: 0 } as const, warm = (i: number) => plan.by<number>(WARM[i]!, COOL[i]!), stair = (side: "z+" | "z-", from: number) => ({ side, from });
 
 function half(k: Kit) { ground(k); const b = houses(k); steps(k); pitch(k); garage(k); air(k); ends(k); road(k); alleys(k); roofs(k); odds(k); fights(b); }
 
 // ---------------------------------------------------------------- the four steps
 function ground(k: Kit) {
   const wall = plan.by(paint("limewash", 0xf4d8a0), paint("limewash", 0xb8dcd8)), face = (x: number, y: number, z0: number, z1: number, t = wall) => { k.slab(t.surf, x - 0.02, x + 0.4, y - 0.3, y + H - 0.12, z0, z1, { ...flat, tint: t.tint }); k.slab("concrete", x - 0.08, x + 0.42, y + H - 0.14, y + H + 0.005, z0, z1, { bevel: 0.02, tint: STONE }); };
-  k.slab("tarmac", -W, -17.4, -0.5, 0, 0, END, flat); k.slab("concrete", -17.4, -7, -0.5, 0.012, 0, END, { ...flat, tint: 0xd8d0c4 }); for (let z = 1.5; z < END; z += 4) k.slab("limewash", -21.3, -21.18, -0.01, 0.012, z, z + 2, { ...flat, solid: false, tint: 0xf0e8d0 });
+  k.slab("tarmac", -W, -17.4, -0.5, 0, 0, END, flat); // what's drawn of it stops at the houses, whose own floors are at the same height
+  const apron = (g: Kit, z0: number, z1: number, x1 = -7) => g.slab("concrete", -17.4, x1, -0.5, 0.012, z0, z1, { ...flat, tint: 0xd8d0c4 }); instead(k, () => apron(k, 0, END), (g) => { apron(g, 0, 14); apron(g, 22, 25); apron(g, 38.5, END); apron(g, 14, 22, -16.98); apron(g, 25, 38.5, -16.98); }); for (let z = 1.5; z < END; z += 4) k.slab("limewash", -21.3, -21.18, -0.01, 0.012, z, z + 2, { ...flat, solid: false, tint: 0xf0e8d0 });
   k.slab("cobble", -7, 6, -0.5, LOW, 14, END, { ...flat, tint: 0xf4e8dc }); k.slab("soil", -7, 7.2, -0.5, LOW - 0.006, 0, 14, { ...flat, tint: 0xf4d4b0 });
   k.slab("concrete", 6, 19, 0, HIGH, 14, END, { ...flat, tint: 0xf0e4d8 }); k.slab("concrete", 7.2, 19, 0, HIGH, 0, 14, { ...flat, tint: 0xf0e4d8 }); k.slab("cobble", 19, W + 8, 0, TOP, 0, END, { ...flat, tint: 0xf4e4d4 });
   // the faces of the steps where no house hides them
@@ -44,21 +48,29 @@ function ground(k: Kit) {
 }
 
 // ---------------------------------------------------------------- the houses
+/** A curtain that would hang through a cupboard. */
+const CURTAIN = ["cloth", "wood"] as const;
+/** A1's shutters on the garage side fold back over a tiled foot that's higher than their sills, so the tiles stop short of them, and one stops short of the door. */
+const shutters = ({ surf, lo, hi }: Side): Coat[] | null => {
+  if (lo[2] < 13.8 || hi[2] > 14.03) return null; if (surf === "enamel" && lo[0] < -10.52 && hi[0] > -10.75 && lo[1] > 0.8 && hi[1] < 2.3) return [cut((p) => p[0] + 10.54)];
+  if ((surf !== "whiteTile" && surf !== "concrete") || hi[1] > 1.28 || (surf === "concrete" && lo[1] < 1.19)) return null; const at = [-14.5, -9.5].find((u) => lo[0] < u + 1.2 && hi[0] > u - 1.2); if (at === undefined) return null;
+  return [cut((p) => 0.89 - p[1]), cut((p) => p[1] - 0.89, (p) => at - 1.2 - p[0]), cut((p) => p[1] - 0.89, (p) => p[0] - at - 1.2)];
+};
 interface Homes { a1: Built; a2: Built; b1: Built; b2: Built; c2: Built }
 function houses(k: Kit): Homes {
-  const w2 = { w: 2, bare: true }, thru = { bare: true }, lime = (i: number) => paint("limewash", warm(i)), tiled = paint("whiteTile", plan.by(0xf4d8a8, 0x9cc8dc));
+  const w2 = { w: 2, bare: true }, thru = { bare: true }, lime = (i: number) => paint("limewash", warm(i)), tiled = paint("whiteTile", plan.by(0xf4d8a8, 0x9cc8dc)), own = lives((a, b) => plan.by(a, b));
   // off the road: up through them to the low alley
-  const a1 = building(k, { x0: -17, x1: -7, z0: 14, z1: 22, floors: 2, style: house(warm(0), { upper: lime(5), foot: tiled, high: 1.2, door: 0x3f7a70, win: "shutters", bands: true, roof: terrace(paint("terracotta", 0xf4d8c8)) }), doors: [["x-", 16.6], ["z-", -11.4], ["x+", 17.4, 1, w2], ["z-", -10, 1]], windows: [["x-", 17, 1], ["z-", -14.6, 1]], blank: ["z+", ["x-", 18.4, 22]], stairs: [{ side: "z+", from: -15.95, toward: "+" }], dress: ["shop", "home"], gaps: [["x+", 17.4, 2.2], ["z+", -9, 2]], head: "hut" });
-  const a2 = building(k, { x0: -17, x1: -7, z0: 25, z1: 32, floors: 2, style: house(BRICK, { foot: warm(4), high: 1.9, door: 0xc8583c, win: "sash" }), doors: [["x-", 29.4], ["x+", 28.6, 1, thru]], windows: [["x-", 30, 1]], blank: ["z+", ["x-", 25, 28.4]], stairs: [{ side: "z-", from: -15.95, toward: "+" }], dress: ["workshop", "bedroom"], gaps: [["z-", -9, 2], ["x+", 30, 2.2], ["z+", -9.6, 2.4]] });
+  const a1 = indoors(k, { x0: -17, x1: -7, z0: 14, z1: 22, y: ROAD, ...own.a1, first: shutters, gone: [[-16.6, -14.8, 14.3, 14.9], [-7.9, -7.3, 14.4, 16.8], [-7.9, -7.3, 17.2, 18.95]].map(([a, b, c, d]) => ({ box: [a!, b!, ROAD, 2.5, c!, d!] as const, of: [] as const })), stairs: [stair("z+", -15.95)], roof: "terracotta" }, () => building(k, { x0: -17, x1: -7, z0: 14, z1: 22, floors: 2, style: house(warm(0), { upper: lime(5), foot: tiled, high: 1.2, door: 0x3f7a70, win: "shutters", bands: true, roof: terrace(paint("terracotta", 0xf4d8c8)) }), doors: [["x-", 16.6], ["z-", -11.4], ["x+", 17.4, 1, w2], ["z-", -10, 1]], windows: [["x-", 17, 1], ["z-", -14.6, 1]], blank: ["z+", ["x-", 18.4, 22]], stairs: [{ side: "z+", from: -15.95, toward: "+" }], dress: ["shop", "home"], gaps: [["x+", 17.4, 2.2], ["z+", -9, 2]], head: "hut" }));
+  const a2 = indoors(k, { x0: -17, x1: -7, z0: 25, z1: 32, y: ROAD, ...own.a2, gone: [{ box: [-12.45, -10.7, ROAD, 2, 31, 31.7], of: [] as const }], stairs: [stair("z-", -15.95)], roof: "concrete" }, () => building(k, { x0: -17, x1: -7, z0: 25, z1: 32, floors: 2, style: house(BRICK, { foot: warm(4), high: 1.9, door: 0xc8583c, win: "sash" }), doors: [["x-", 29.4], ["x+", 28.6, 1, thru]], windows: [["x-", 30, 1]], blank: ["z+", ["x-", 25, 28.4]], stairs: [{ side: "z-", from: -15.95, toward: "+" }], dress: ["workshop", "bedroom"], gaps: [["z-", -9, 2], ["x+", 30, 2.2], ["z+", -9.6, 2.4]] }));
   const a3 = stack(k, { x0: -17, x1: -7, z0: 32, z1: 38.5, y: ROAD, faces: ["x-", "z+"] }, [{ style: house(warm(2), { foot: warm(0), kind: "roller", door: 0xc8d4d0, win: "strip" }), bare: ["x+"], doors: [["x-", 35.2, 0, { w: 2.6, h: 2.4 }]] }]);
   stilted(k);
   // off the low alley: up to the high one
-  const b1 = building(k, { x0: -4, x1: 6, z0: 16, z1: 25, y: LOW, floors: 2, style: house(warm(1), { upper: lime(2), foot: warm(5), door: 0x3f7a9c, win: "sash", crown: "coping", roof: terrace(paint("floorTile", plan.by(0xfff0e4, 0xd8e8f0))) }), doors: [["x-", 22.2], ["z-", 0.4], ["x-", 17.4, 1, w2], ["x+", 20.4, 1, thru]], windows: [["z-", -1.6, 1], ["z-", 4, 1]], blank: ["z+", ["x-", 19, 21.9]], stairs: [{ side: "z+", from: -2.6, toward: "+" }], dress: ["home", "bedroom"], gaps: [["z-", LINE, 2.4], ["x+", 18, 2.2], ["z+", 4.3, 2], ["x-", 20.6, 1.8]] });
-  const b2 = building(k, { x0: -4, x1: 6, z0: 28, z1: 33, y: LOW, floors: 1, style: house(paint(plan.by("ochre", "blue"), plan.by(0xfff0dc, 0xe8f0ec)), { foot: tiled, high: 1, door: 0x4a7a50, arch: true, quoins: true, roof: terrace(paint("floorTile", plan.by(0xf0c8a8, 0xa8d0d8))) }), doors: [["x-", 30.6], ["z-", -2.6, 0, { bare: true }]], blank: ["z+"], dress: ["tavern"], bare: ["x+"], gaps: [["x-", 30, 2.2], ["z+", -1.8, 2.4], ["z+", 4.6, 2.2]] });
+  const b1 = indoors(k, { x0: -4, x1: 6, z0: 16, z1: 25, y: LOW, ...own.b1, stove: warm(5), gone: [{ box: [-3.4, -1.4, LOW, LOW + 3, 16.3, 16.5], of: CURTAIN }], stairs: [stair("z+", -2.6)], roof: "floorTile" }, () => building(k, { x0: -4, x1: 6, z0: 16, z1: 25, y: LOW, floors: 2, style: house(warm(1), { upper: lime(2), foot: warm(5), door: 0x3f7a9c, win: "sash", crown: "coping", roof: terrace(paint("floorTile", plan.by(0xfff0e4, 0xd8e8f0))) }), doors: [["x-", 22.2], ["z-", 0.4], ["x-", 17.4, 1, w2], ["x+", 20.4, 1, thru]], windows: [["z-", -1.6, 1], ["z-", 4, 1]], blank: ["z+", ["x-", 19, 21.9]], stairs: [{ side: "z+", from: -2.6, toward: "+" }], dress: ["home", "bedroom"], gaps: [["z-", LINE, 2.4], ["x+", 18, 2.2], ["z+", 4.3, 2], ["x-", 20.6, 1.8]] }));
+  const b2 = indoors(k, { x0: -4, x1: 6, z0: 28, z1: 33, y: LOW, ...own.bar, stove: warm(5), roof: "floorTile" }, () => building(k, { x0: -4, x1: 6, z0: 28, z1: 33, y: LOW, floors: 1, style: house(paint(plan.by("ochre", "blue"), plan.by(0xfff0dc, 0xe8f0ec)), { foot: tiled, high: 1, door: 0x4a7a50, arch: true, quoins: true, roof: terrace(paint("floorTile", plan.by(0xf0c8a8, 0xa8d0d8))) }), doors: [["x-", 30.6], ["z-", -2.6, 0, { bare: true }]], blank: ["z+"], dress: ["tavern"], bare: ["x+"], gaps: [["x-", 30, 2.2], ["z+", -1.8, 2.4], ["z+", 4.6, 2.2]] }));
   const b3 = unfinished(k, LOW, FLAKED, warm(3));
   // off the high alley: up to the top lane
   const c1 = stack(k, { x0: 9, x1: 19, z0: 14, z1: 20, y: HIGH, faces: ["x-", "z-", "z+"] }, [{ style: house(warm(2), { foot: warm(1), win: "sliding", kind: "roller", door: 0xe8d8c0 }), bare: ["x+"], gaps: [["x-", 18, 2.2]], doors: [["x-", 15.9, 0, { w: 2 }]] }]);
-  const c2 = building(k, { x0: 9, x1: 19, z0: 23, z1: 31, y: HIGH, floors: 2, style: house(warm(0), { upper: FLAKED, foot: warm(4), door: 0x8a4a6a, win: "shutters", bands: true, roof: terrace(paint("terracotta", 0xf0dcd0)) }), doors: [["x-", 27.6], ["x-", 27.9, 1, thru], ["x+", 25.4, 1, thru]], windows: [["x-", 25, 1], ["z-", 12, 1]], blank: ["z+"], stairs: [{ side: "z+", from: 10.6, toward: "+" }], dress: ["home", "office"], gaps: [["z-", 16, 2.2], ["x+", 24.8, 2.2]] });
+  const c2 = indoors(k, { x0: 9, x1: 19, z0: 23, z1: 31, y: HIGH, ...own.c2, stove: warm(5), gone: [{ box: [10.6, 12.4, HIGH, HIGH + 3, 23.3, 23.5], of: CURTAIN }], stairs: [stair("z+", 10.6)], roof: "terracotta" }, () => building(k, { x0: 9, x1: 19, z0: 23, z1: 31, y: HIGH, floors: 2, style: house(warm(0), { upper: FLAKED, foot: warm(4), door: 0x8a4a6a, win: "shutters", bands: true, roof: terrace(paint("terracotta", 0xf0dcd0)) }), doors: [["x-", 27.6], ["x-", 27.9, 1, thru], ["x+", 25.4, 1, thru]], windows: [["x-", 25, 1], ["z-", 12, 1]], blank: ["z+"], stairs: [{ side: "z+", from: 10.6, toward: "+" }], dress: ["home", "office"], gaps: [["z-", 16, 2.2], ["x+", 24.8, 2.2]] }));
   const c3 = stack(k, { x0: 9, x1: 19, z0: 31, z1: 38.5, y: HIGH, faces: ["x-", "z+"] }, [{ style: house(paint("rosePlaster", plan.by(0xffe8dc, 0xe0ecf4)), { foot: warm(2), win: "lattice", roof: terrace(paint("tarRoof")) }), bare: ["x+"], gaps: [["x-", 36.2, 2.1]], doors: [["x-", 33.4]] }]);
   topRow(k); farRow(k);
   // some are looked after and some aren't: A1, the bar and C3 were painted this year, A3 and the house that's going up never will be
@@ -124,7 +136,8 @@ function farRow(k: Kit) {
 /** A flight up from one street to the next, its risers in broken tile. */
 function flight(k: Kit, x: number, y: number, z: number, wide: number, to: number, tiles: readonly number[]) {
   const [hx] = stairs(k, x, y, z, "x+", wide, H, { m: paint("concrete", 0xe8dcc8) }); k.slab("concrete", hx, to, y + 0.02, y + H, z - wide / 2, z + wide / 2, { ...flat, tint: 0xe8dcc8 });
-  const n = Math.round(H / 0.19), sr = (hx - x) / n, sh = H / n; for (let i = 0; i < n; i++) for (let q = 0, m = Math.round(wide / 0.5); q < m; q++) k.box("whiteTile", x + sr * i - 0.012, y + sh * i + 0.01, z - wide / 2 + (wide * (q + 0.5)) / m, 0.012, sh - 0.06, wide / m - 0.02, { ...flat, solid: false, tint: tiles[(i * 2 + q + (q > m / 2 ? i : 0)) % tiles.length]! }); return hx;
+  const n = Math.round(H / 0.19), sr = (hx - x) / n, sh = H / n; // only the front and the top edge of a tile can be seen
+  pare(k, () => { for (let i = 0; i < n; i++) for (let q = 0, m = Math.round(wide / 0.5); q < m; q++) k.box("whiteTile", x + sr * i - 0.012, y + sh * i + 0.01, z - wide / 2 + (wide * (q + 0.5)) / m, 0.012, sh - 0.06, wide / m - 0.02, { ...flat, solid: false, tint: tiles[(i * 2 + q + (q > m / 2 ? i : 0)) % tiles.length]! }); }, (nx, ny) => ny < 0.9 && nx > -0.9); return hx;
 }
 const TILES = [0xe04a3a, 0xf4c838, 0x3a8ac8, 0xf4ece0, 0x3fa070, 0xf08a3a];
 function steps(k: Kit) {
@@ -208,7 +221,10 @@ function alleys(k: Kit) {
   // top lane
   bench(k, [24.6, TOP, 5.6], -Math.PI / 2, 0x4a8ab0); item(k, "crates", 24.9, TOP, 10.3, -Math.PI / 2); lowWall(k, [19.2, 13.2], [21.6, 13.2], TOP, 0.95, paint("limewash", warm(1))); lowWall(k, [22.4, 21.6], [W, 21.6], TOP, 0.95, paint("limewash", warm(5)));  lowWall(k, [20.2, 32.6], [22.6, 32.6], TOP, 0.95, paint("limewash", warm(3))); crates(k, [22.9, TOP, 34.4], 0.8, 4); bench(k, [24.6, TOP, 16.8], -Math.PI / 2, 0x4a8ab0); k.prop("planter_pot_clay", 24.6, TOP, 12.6, 2); lampPost(k, [24.7, TOP, 21.9], -Math.PI / 2, { h: 5.4 });
   // wires: far too many of them
-  for (const [a, b] of [[[-17, 5.8, 30], [-7, 6.8, 33.2]], [[-7, 5.9, 26], [-4, 8.7, 34]], [[6, 8.8, 24], [9, 11.6, 27]], [[-24.6, 6.4, 12.4], [-17, 5.8, 15]], [[-24.6, 6.4, 12.4], [-24.6, 6.4, 36.4]], [[-24.6, 6.4, 36.4], [-17, 5.8, 31]], [[19, 11.6, 27], [25, 13, 24]], [[19, 11.6, 24], [25, 12.4, 18]]] as [V3, V3][]) for (let i = 0; i < 3; i++) k.cable([a[0], a[1] - i * 0.16, a[2] + i * 0.3], [b[0], b[1] - i * 0.12, b[2] - i * 0.4], 0.3 + i * 0.14, 0.011);
+  const wire = (g: Kit, a: V3, b: V3) => { for (let i = 0; i < 3; i++) g.cable([a[0], a[1] - i * 0.16, a[2] + i * 0.3], [b[0], b[1] - i * 0.12, b[2] - i * 0.4], 0.3 + i * 0.14, 0.011); };
+  // this one is drawn from rod to rod over the roof, not through somebody's bedroom
+  instead(k, () => wire(k, [-17, 5.8, 30], [-7, 6.8, 33.2]), (g) => wire(g, [-16.4, HIGH + 1.5, 31.4], [-7.6, HIGH + 1.5, 31.6]));
+  for (const [a, b] of [[[-7, 5.9, 26], [-4, 8.7, 34]], [[6, 8.8, 24], [9, 11.6, 27]], [[-24.6, 6.4, 12.4], [-17, 5.8, 15]], [[-24.6, 6.4, 12.4], [-24.6, 6.4, 36.4]], [[-24.6, 6.4, 36.4], [-17, 5.8, 31]], [[19, 11.6, 27], [25, 13, 24]], [[19, 11.6, 24], [25, 12.4, 18]]] as [V3, V3][]) wire(k, a, b);
   // washing between the houses, over people's heads
   const wash = (a: V3, b: V3, n: number) => { k.cable(a, b, 0.12); for (let i = 0; i < n; i++) { const t0 = (i + 0.15) / n, t1 = (i + 0.85) / n, P = (t: number, d: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 0.1 - d, a[2] + (b[2] - a[2]) * t], d = k.rand(0.5, 1.0); k.drape(P(t0, 0), P(t1, 0), P(t1, d), P(t0, d), 0.05, [k.pick([0xf4ece0, 0xe8705a, 0x5a8ed0, 0xf6cf5c, 0x8cc890, 0xf0a8a0])]); } };
   wash([-7, 5.7, 24], [-4, 5.7, 23.6], 3); wash([6, 8.6, 32.4], [9, 8.6, 32], 3); wash([-7, 5.8, 31.4], [-4, 5.7, 34.4], 4); wash([19.2, 11.6, 30], [24.6, 11.5, 21.9], 7);
@@ -249,7 +265,7 @@ function odds(k: Kit) {
 // ---------------------------------------------------------------- only one of each
 function middle(k: Kit) {
   // the station: the line comes to a stop here, and so does the way along the top
-  const station = building(k, { x0: 9, x1: 19, z0: -8.4, z1: 8.4, y: HIGH, floors: 2, style: HALL, doors: [["x-", 5, 0, { bare: true }], ["x-", -5, 0, { bare: true }], ["x-", 0, 1, { w: 2.2, bare: true }], ["x+", 5, 1, { w: 2, bare: true }], ["x+", -5, 1, { w: 2, bare: true }]], windows: [["x-", 4.6, 1], ["x-", -4.6, 1]], stairs: [{ side: "z+", from: 10.4, toward: "+" }, { side: "z-", from: 10.4, toward: "+" }], head: "open", dress: ["office", "empty"], gaps: [["x-", 0, 2.4], ["x+", 6.2, 2.2], ["x+", -6.2, 2.2]] });
+  const station = indoors(k, { x0: 9, x1: 19, z0: -8.4, z1: 8.4, y: HIGH, ...lives((a) => a).station, stairs: [stair("z+", 10.4), stair("z-", 10.4)], roof: "terracotta" }, () => building(k, { x0: 9, x1: 19, z0: -8.4, z1: 8.4, y: HIGH, floors: 2, style: HALL, doors: [["x-", 5, 0, { bare: true }], ["x-", -5, 0, { bare: true }], ["x-", 0, 1, { w: 2.2, bare: true }], ["x+", 5, 1, { w: 2, bare: true }], ["x+", -5, 1, { w: 2, bare: true }]], windows: [["x-", 4.6, 1], ["x-", -4.6, 1]], stairs: [{ side: "z+", from: 10.4, toward: "+" }, { side: "z-", from: 10.4, toward: "+" }], head: "open", dress: ["office", "empty"], gaps: [["x-", 0, 2.4], ["x+", 6.2, 2.2], ["x+", -6.2, 2.2]] }));
   age(station, { "x-": HIGH, "x+": TOP, "z-": HIGH, "z+": HIGH }, { grime: 0.6, streaks: 0.5, cracks: 0.3, brick: 0, coat: 0, tags: 0, clutter: 0.3, pipes: 0.5, seed: 40, keep: [keep("x-", -3.4, 3.4, 9, 12.5)] });
   // tickets, and somewhere to wait
   k.box("limewash", 14, HIGH, 0, 2.4, 2.72, 2.6, { tint: 0x7cc4d0, bevel: 0 }); k.box("limewash", 14, HIGH, 0, 2.5, 0.9, 2.7, { solid: false, tint: 0xe8705c, bevel: 0.02 }); for (const e of [-1, 1]) { k.box("pane", 14, HIGH + 1.1, e * 1.31, 1.5, 1, 0.04, { solid: false, bevel: 0 }); k.box("woodLight", 14, HIGH + 1.02, e * 1.45, 1.7, 0.06, 0.34, { solid: false }); bench(k, [17.9, HIGH, e * 2.4], -Math.PI / 2, 0xc8583c); for (const x of [11.2, 12.4]) { k.box("paint", x - 0.2, HIGH, e * 3.1, 0.24, 1, 1, { tint: 0xe8705c, bevel: 0.03 }); } bulbs(k, [9.4, HIGH + 2.6, e * 3], [18.6, HIGH + 2.6, e * 3], 9, 0.2, 12); k.prop("planter_pot_clay", 9.7, HIGH, e * 2.8, 1); }
@@ -264,7 +280,8 @@ function middle(k: Kit) {
   signboard({ k, side: "x-", at: -17 }, "OFICINA DO TIO", 0, LOW + 0.12, 0.4, { board: paint("wood", 0x2f6f80) });
   for (const [z, a, c] of [[17, "PASTEL", "SUCO"], [36.4, "PADARIA", "MERCADO"]] as const) { signboard({ k, side: "x-", at: -17 }, a, z, 2.72, 0.3, { board: paint("wood", 0xc83a30) }); signboard({ k, side: "x-", at: -17 }, c, -z, 2.72, 0.3, { board: paint("wood", 0x2f6f80) }); }
   for (const [z, name, tint] of [[30.6, "CHOPP GELADO", 0xc83a30], [-30.6, "CAFE DO MORRO", 0x2f6f80]] as const) signboard({ k, side: "x-", at: -4 }, name, z, LOW + 2.5, 0.24, { board: paint("wood", tint) }); signboard({ k, side: "x-", at: W - 0.12 }, "SALAO DO MORRO", -39.2, TOP + 3.62, 0.26, { board: paint("wood", 0xe8705c) });
-  outside(k);
+  // nobody gets round behind the town, or under it
+  repaint(k, () => outside(k), ({ n, lo, hi }) => (n[1] < -0.95 || (lo[0] > 33 && n[0] > 0.95) || (hi[0] < -27 && n[0] < -0.95) || (lo[2] > 63 && n[2] > 0.95) || (hi[2] < -63 && n[2] < -0.95) ? [] : null));
   kites(k);
   // nobody leaves: walls outside the map, and a lid well over the pylon
   k.clip(-W - 3, -W - 0.02, -2, 30, -END - 3, END + 3); k.clip(W + 6.9, W + 9, -2, 30, -END - 3, END + 3); for (const s of [-1, 1]) k.clip(-W - 3, W + 9, -2, 30, Math.min(s * (END + 6.9), s * (END + 9)), Math.max(s * (END + 6.9), s * (END + 9))); k.clip(-W - 3, W + 9, 29, 30, -END - 9, END + 9);
