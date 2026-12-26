@@ -8,6 +8,7 @@ import { buildKit, stamp } from "../world/build";
 import type { MapDef } from "../world/kit";
 import { SURFACE_IDS, surfaceAlbedo, surfaceOf, type Surface, type SurfaceId } from "../world/surfaces";
 import { propOf, type PropId } from "../world/props";
+import { fallsMaterial } from "./falls";
 import { LAYER, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
 import { setWater, waterMaterial } from "./water";
@@ -70,6 +71,7 @@ function surfaceMaterial(id: SurfaceId, laid = false) {
     m = new THREE.MeshStandardMaterial({ map: surfaceMap(s.tex, "diff"), alphaMap: surfaceMap(s.tex, "arm"), normalMap: s.decal === "relief" ? surfaceMap(s.tex, "nor") : null, roughness: s.rough ?? 1, metalness: 0, vertexColors: true, transparent: true, depthWrite: false });
     lit(m, "world", { grime: true, decal: true }); materials.set(key, m); return m;
   }
+  if (id === "falls") { materials.set(id, (m = fallsMaterial())); return m; }
   if (id === "water" || id === "river") { materials.set(id, (m = waterMaterial(s.tint ?? 0xffffff, s.rough ?? 0.06, surfaceMap("water", "nor")))); return m; }
   m = new THREE.MeshStandardMaterial({
     color: s.tint ?? 0xffffff, map: surfaceMap(s.tex, "diff"), normalMap: surfaceMap(s.tex, "nor"), roughnessMap: surfaceMap(s.tex, "arm"), metalnessMap: surfaceMap(s.tex, "arm"), aoMap: surfaceMap(s.tex, "arm"),
@@ -267,7 +269,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
     g.setIndex(b.idx);
     if (b.fade) { const fade = new Float32Array(b.pos.length / 3).fill(2); fade.set(b.fade); g.setAttribute("fade", new THREE.BufferAttribute(fade, 1)); }
     const m = new THREE.Mesh(g, surfaceMaterial(id, !!b.fade)), { leaf, decal } = surfaceOf(id);
-    if (leaf) { const cast = new THREE.Mesh(g, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = false; cast.frustumCulled = false; group.add(cast); } else if (decal) /* pictures first, dirt over them, and both under anything else you can see through */ m.renderOrder = id === "murals" ? -2 : -1; else m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
+    if (leaf) { const cast = new THREE.Mesh(g, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = false; cast.frustumCulled = false; group.add(cast); } else if (decal) /* pictures first, dirt over them, and both under anything else you can see through */ m.renderOrder = id === "murals" ? -2 : -1; else if (id !== "falls") m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
     group.add(m);
   }
   /* the sky is the biggest file and needs nothing from the bake, so it downloads alongside it and not after */ const skyFile = new HDRLoader().loadAsync(file(`/tex/${def.sky.hdr}.hdr`), streaming(file(`/tex/${def.sky.hdr}.hdr`))); skyFile.catch(() => {});
