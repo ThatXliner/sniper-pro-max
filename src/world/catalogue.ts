@@ -29,5 +29,6 @@ export const CATALOGUE: readonly Card[] = [
   { id: "hothouse", name: "Hothouse", blurb: "Snow outside, jungle inside, and a lot of glass. Nobody has told the gardener.", size: "small", load: () => import("./maps/hothouse"), links: () => import("./links/hothouse.json") },
   { id: "thinice", name: "Thin Ice", blurb: "A frost fair on a frozen canal, and a barge jammed right across it. Mind the hole.", size: "small", load: () => import("./maps/thinice"), links: () => import("./links/thinice.json") },
   { id: "nightcrane", name: "Night Crane", blurb: "Two cranes, one ship, and nobody unloading it. Run the boxes, or climb and look down on them.", size: "large", load: () => import("./maps/nightcrane"), links: () => import("./links/nightcrane.json") },
+  { id: "evensong", name: "Evensong", blurb: "An abbey with no roof and one good bell. Run up the buttresses, or walk the nave and pray.", size: "medium", load: () => import("./maps/evensong"), links: () => import("./links/evensong.json") },
 ];
 export const cardOf = (id: string) => CATALOGUE.find((m) => m.id === id);
