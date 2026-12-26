@@ -195,13 +195,14 @@ export class Menu {
   private setup() {
     const s = this.s, k = h("section", "setup"), opts = h("div", "more"), paused = this.phase === "paused", box = paused ? this.game.sandbox : null, sandbox = s.mode === "sandbox";
     if (box) k.append(h("h1", "", "Paused")); else if (paused) k.append(this.halt()); else if (this.phase === "over" && this.result) k.append(this.report(this.result));
-    if (!paused) {
+    const done = this.phase === "over" && !!this.result?.rated;
+    if (!paused && !done) {
       const ranked = s.mode === "ranked"; k.append(this.modes(), ranked ? h("fieldset", "maps", `<legend>Map</legend><p>The server picks one of all ${MAPS.length} when it finds you someone.</p>`) : posters(s.map, (v) => { s.map = v; this.save(); this.click(); this.render(); })); if (online(s.mode) && !ranked) opts.append(...this.live());
     }
     if (!online(s.mode) || (s.mode === "private" && !paused)) opts.append(this.choice(sandbox ? "How good they are" : "Bots", LEVELS.map((d) => ({ v: d, label: DIFFICULTY[d].name, note: DIFFICULTY[d].blurb })), levelOf(s), (v) => { if (box) box.train(v); else if (sandbox) s.sandbox.level = v; else s.difficulty = v; }));
     const legs = this.choice("Legs", [{ v: "classic", label: "Classic", note: "Sprint, slide, dive, hop, climb." }, { v: "flow", label: "Flow", note: "Adds wall running, jumping off walls and a double jump." }], s.legs, (v) => { s.legs = v; }); opts.append(legs);
     if (sandbox) { const redo = () => { this.save(); this.click(); this.render(); }; opts.prepend(crowd(box?.count ?? s.sandbox.bots, (n) => { if (box) box.crowd(n); else s.sandbox.bots = n; redo(); }, box ? cap(this.game, "clear") : ""), legs); if (box) { opts.prepend(tools(this.game, () => void this.play())); opts.append(switches(this.game, box, redo)); } }
-    k.append(opts); return k;
+    if (!done) k.append(opts); return k;
   }
   private settings() {
     const s = this.s, g = this.game, d = h("section", "sheet", "<h2>Settings</h2>"), vol = () => g.audio.setVolume(s.volume, s.music), pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -254,8 +255,9 @@ export class Menu {
     if (e.type === "mousedown") addEventListener("click", (c) => { c.preventDefault(); c.stopPropagation(); }, { capture: true, once: true }); setTimeout(() => this.render());
   }
   private report(r: Result) {
-    const s = r.score, d = h("section", "report", `<h1${r.won ? "" : ' class="lost"'}>${r.won ? "You won" : `${r.foe ?? "They"} won`}</h1><p class="line">${r.you} to ${r.them} in ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, "0")}</p>`);
-    const x = r.rated; if (x) d.append(h("p", `rated ${x.change >= 0 ? "up" : "down"}`, `<b>${x.change > 0 ? "+" : x.change < 0 ? "−" : "±"}${Math.abs(x.change)}</b> · ${label(x.r, x.rd)}`), ...(x.why === "forfeit" ? [h("p", "why", x.won ? "They left the match, so it counts as a win." : "You left the match, so it counts as a loss.")] : []));
+    const s = r.score, d = h("section", r.rated ? "report ranked" : "report", `<h1${r.won ? "" : ' class="lost"'}>${r.won ? "You won" : `${r.foe ?? "They"} won`}</h1><p class="line">${r.you} to ${r.them} in ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, "0")}</p>`);
+    const x = r.rated; if (x) d.querySelector("h1")!.after(h("p", `rated ${x.change >= 0 ? "up" : "down"}`, `<b>${x.change > 0 ? "+" : x.change < 0 ? "−" : "±"}${Math.abs(x.change)}</b> · ${label(x.r, x.rd)}`), ...(x.why === "forfeit" ? [h("p", "why", x.won ? "They left the match, so it counts as a win." : "You left the match, so it counts as a loss.")] : []));
+    if (x) { d.append(button("link", "Back to the menu", () => { this.click(); this.game.toMenu(); })); return d; }
     d.append(h("dl", "", [["Kills", s.kills], ["Assists", s.assists], ["Headshots", s.kills ? `${s.heads} (${Math.round((s.heads / s.kills) * 100)}%)` : 0], ["Deaths", s.deaths], ["Accuracy", `${Math.round(s.accuracy * 100)}%`], ["Longest", `${Math.round(s.longest)} m`], ["Best run", s.best], ["Points", s.points.toLocaleString("en")]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")));
     const used = Object.entries(s.guns).filter(([, g]) => g.kills || g.shots).sort((a, b) => b[1].kills - a[1].kills || b[1].shots - a[1].shots);
     if (used.length) d.append(h("ul", "used", used.map(([name, g]) => `<li><b>${name}</b> ${line(g, "No kills")}</li>`).join("")));
@@ -266,7 +268,7 @@ export class Menu {
   private bar() {
     const p = this.phase, a = this.account, bar = h("header", "bar", "<strong>Sniper Pro Max</strong>"), tabs = h("nav", "tabs"), rest = h("nav"), link = (to: HTMLElement, label: string, page: Menu["panel"], cls = "") => { const b = button(`link ${cls} ${this.panel === page ? "on" : ""}`, "", () => { this.click(); this.go(this.panel === page && to === rest ? "none" : page); }); b.textContent = label; if (this.panel === page) b.setAttribute("aria-current", "page"); to.append(b); };
     link(tabs, p !== "paused" ? "Play" : this.game.sandbox ? "Sandbox" : "Match", "none"); link(tabs, "Loadout", "loadout"); link(tabs, "Character", "character"); link(tabs, "Stats", "stats"); link(tabs, "Highlights", "highlights");
-    if (this.stale && p !== "paused") rest.append(button("link fresh", "Update ready. Reload", () => location.reload())); if (p !== "menu") rest.append(button("link", this.game.sandbox ? "Leave" : "Leave match", () => { this.click(); this.game.toMenu(); }));
+    if (this.stale && p !== "paused") rest.append(button("link fresh", "Update ready. Reload", () => location.reload())); if (p !== "menu") rest.append(button("link", this.game.sandbox ? "Leave" : p === "over" && this.s.mode === "ranked" ? "Main menu" : "Leave match", () => { this.click(); this.game.toMenu(); }));
     if (a.known) link(rest, a.user?.name ?? "Sign in", "account", a.offer || a.setup ? "fresh" : ""); link(rest, "Controls", "controls"); link(rest, "Settings", "settings"); link(rest, "Credits", "credits"); bar.append(tabs, rest); return bar;
   }
   render() {
