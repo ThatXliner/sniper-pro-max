@@ -2,6 +2,7 @@ import type { Kit } from "../../kit";
 import { rod, shade } from "../../steelwork";
 import { glazing, mass, surround, type Built, type Mass, type Way } from "../../parts/buildings";
 import { beam, IRON, on, paint, pole, prism, sign, spot, STONE, unseen, yawOf, type Dir, type Face, type Front, type Gap, type Paint, type V2, type V3 } from "../../parts/forms";
+import { instead, lathe, luck, near, turned } from "../../parts/hand";
 import { place } from "../../parts/plan";
 import type { Style } from "../../parts/styles";
 import { weatherHouse, type Weather } from "../../parts/wear";
@@ -101,7 +102,14 @@ export function gallery(f: Face, u0: number, u1: number, y: number, deep: number
   const [g0, g1] = o.gap ?? [u1, u1]; for (const [a, b] of [[u0 + 0.04, g0], [g1, u1 - 0.04]] as const) if (b - a > 0.2) rail(k, P(a, deep - 0.05), P(b, deep - 0.05), "bars", t, 0.95); const [e0, e1] = o.ends ?? [true, true]; if (e0) rail(k, P(u0 + 0.04, 0.06), P(u0 + 0.04, deep - 0.05), "bars", t, 0.95); if (e1) rail(k, P(u1 - 0.04, 0.06), P(u1 - 0.04, deep - 0.05), "bars", t, 0.95);
 }
 /** A dish on a wall or a roof, looking at the same bit of sky as all the others. */
-export const dish = (k: Kit, x: number, y: number, z: number) => { rod(k, [x, y, z], [x, y + 0.7, z], 0.03, 0x9aa0a6); k.cyl("paint", x, y + 0.9, z, 0.08, 0.42, 0.16, 14, { pitch: 1, yaw: -1.2, solid: false, tint: 0xd8dce0 }); };
+export const dish = (k: Kit, x: number, y: number, z: number) => {
+  instead(k, () => { rod(k, [x, y, z], [x, y + 0.7, z], 0.03, 0x9aa0a6); k.cyl("paint", x, y + 0.9, z, 0.08, 0.42, 0.16, 14, { pitch: 1, yaw: -1.2, solid: false, tint: 0xd8dce0 }); }, (g) => {
+    const at: V3 = [x, y + 0.86, z], turn = { pitch: 1, yaw: -1.2 }, { put } = turned(at, -1.2, 1), l = luck(at), tint = near(l, l.pick([0xd8dce0, 0xc8ccd0, 0xe4dccc]), 0.05), eye = put([0, 0.44, -0.06]);
+    rod(g, [x, y, z], [x, y + 0.86, z], 0.028, 0x8a9096); for (const e of [-1, 1]) rod(g, [x + e * 0.2, y, z + 0.1], [x, y + 0.45, z], 0.014, 0x8a9096, "shipPaint", 4); g.box("paint", x, y, z, 0.3, 0.02, 0.3, { solid: false, bevel: 0, tint: 0x6a7076 });
+    lathe(g, "paint", at, [[0, 0], [0.24, 0.035], [0.43, 0.15], [0.445, 0.165], [0.42, 0.165], [0.23, 0.055], [0, 0.02]], { seg: 16, ...turn, tint }); g.box("paint", x, y + 0.76, z, 0.1, 0.16, 0.12, { yaw: -1.2, solid: false, bevel: 0, tint: 0x4a5056 });
+    for (const e of [-0.3, 0, 0.3]) rod(g, put([e, 0.12, e ? 0.28 : -0.4]), eye, 0.007, 0x6a7076, "shipPaint", 4); rod(g, eye, put([0, 0.34, -0.05]), 0.032, 0xe8e4dc, "paint", 7); rod(g, eye, [x, y + 0.5, z], 0.006, 0x24262a, "rubber", 3); rod(g, [x, y + 0.5, z], [x + 0.03, y, z + 0.03], 0.006, 0x24262a, "rubber", 3);
+  });
+};
 /** A round window with a rim, on any wall. */
 export function oculus(f: Face, u: number, y: number, r: number, rim: number, face = false) {
   const { k } = f, n = 16, yaw = yawOf(f.side), R: V3 = [Math.cos(yaw), 0, -Math.sin(yaw)], N: V3 = [Math.sin(yaw), 0, Math.cos(yaw)], disc = (s: Parameters<Kit["poly"]>[0], q: number, o: number, tint: number) => { const c = spot(f, u, y, o); k.poly(s, Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * Math.PI * 2; return [c[0] + R[0] * Math.cos(a) * q, c[1] + Math.sin(a) * q, c[2] + R[2] * Math.cos(a) * q]; }), N, Array.from({ length: n }, (_, i): V2 => [Math.cos((i / n) * 6.283) * q, Math.sin((i / n) * 6.283) * q]), tint, false, false); };
