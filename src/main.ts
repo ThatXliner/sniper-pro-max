@@ -32,7 +32,7 @@ addEventListener("pagehide", () => { career.bank(game.score); stats.end(true); a
 
 // every file three.js loads counts, by its size, and so do the bake fetches in world.ts; the total grows as the map reveals what it needs
 const unwatch = boot.watch(DefaultLoadingManager);
-boot.expect(settings.map); boot.stage("Signing in", 0.06);
+boot.expect(settings.map, settings.mode); boot.stage("Signing in", 0.06);
 try {
   // your own gun and keys if they come quickly, without holding the game up for a slow server
   await Promise.race([signedIn, new Promise((r) => setTimeout(r, 1500))]);

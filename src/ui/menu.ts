@@ -15,6 +15,7 @@ import { CATALOGUE } from "../world/catalogue";
 import { accountPanel } from "./account";
 import { CharacterScreen, powerIcon } from "./character";
 import { rank } from "./badge";
+import { boot } from "./boot";
 import { button, h, slider } from "./dom";
 import { gear, glance } from "./glance";
 import { SearchCard, ladder } from "./ladder";
@@ -133,10 +134,10 @@ export class Menu {
     try {
       if (this.phase === "paused") this.game.resume(fresh);
       else if (this.ready) { this.ready = false; this.card.show(null); this.game.start(); }
-      else { this.game.leaveOther(); if (this.game.world?.def.id !== this.s.map) { this.root.classList.add("loading"); await this.game.load(this.s.map); this.root.classList.remove("loading"); }
+      else { this.game.leaveOther(); if (this.game.world?.def.id !== this.s.map) await boot.over(this.s.map, this.s.mode, (after) => this.game.load(this.s.map, after));
         if (this.s.mode === "ranked") { this.game.seek(); this.card.show(this.game.search); } else if (online(this.s.mode)) { if (!this.game.live) this.root.querySelector(".play")!.textContent = "Joining"; await this.game.join(); await this.nextRound(); }
         this.game.start(); }
-    } catch (e) { this.root.classList.remove("loading"); this.trouble = (e as Error).message; document.exitPointerLock?.(); this.render(); } finally { this.busy = false; }
+    } catch (e) { this.trouble = (e as Error).message; document.exitPointerLock?.(); this.render(); } finally { this.busy = false; }
   }
 
   /** Joins the private room the settings ask for, and shows its lobby. */
@@ -147,8 +148,8 @@ export class Menu {
   /** Goes from the lobby into the match the room is playing. */
   private async begin() {
     const live = this.game.live; if (this.busy || !live?.rules || live.lobby) return; this.busy = true; this.starting = false; this.reel?.stop(); void this.game.audio.start().then(() => {}); void this.game.input.lock();
-    try { if (this.game.world?.def.id !== live.rules.map) { this.root.classList.add("loading"); await this.game.load(live.rules.map); this.root.classList.remove("loading"); } await this.nextRound(); this.game.start(); }
-    catch (e) { this.root.classList.remove("loading"); this.trouble = (e as Error).message; document.exitPointerLock?.(); this.lobbying = !!this.game.live?.rules; this.render(); } finally { this.busy = false; }
+    try { const map = live.rules.map; if (this.game.world?.def.id !== map) await boot.over(map, this.s.mode, (after) => this.game.load(map, after)); await this.nextRound(); this.game.start(); }
+    catch (e) { this.trouble = (e as Error).message; document.exitPointerLock?.(); this.lobbying = !!this.game.live?.rules; this.render(); } finally { this.busy = false; }
   }
   /** The private room's lobby, made once for each room you're in. */
   private lobby() {
@@ -170,9 +171,9 @@ export class Menu {
     this.entering = true; this.game.audio.play("ui_click", { bus: "ui" }); await new Promise((r) => setTimeout(r, FOUND * 1000));
     if (this.game.search?.found !== f) { this.entering = false; return; }
     this.busy = true; this.trouble = "";
-    try { await this.game.match(f); this.card.show(null); this.root.classList.add("loading"); this.render(); if (this.game.input.locked) { this.game.start(); } else this.ready = true; }
+    try { await (this.game.world?.def.id === f.map ? this.game.match(f) : boot.over(f.map, "ranked", () => this.game.match(f))); this.card.show(null); this.render(); if (this.game.input.locked) { this.game.start(); } else this.ready = true; }
     catch (e) { this.trouble = (e as Error).message; this.card.show(null); this.game.toMenu(); }
-    finally { this.root.classList.remove("loading"); this.busy = false; this.entering = false; this.render(); }
+    finally { this.busy = false; this.entering = false; this.render(); }
   }
 
   private choice<T extends string>(title: string, opts: Opt<T>[], cur: T, set: (v: T) => void) {
@@ -280,7 +281,7 @@ export class Menu {
     const ranked = this.s.mode === "ranked", bar = this.bar(), go = button("play", this.ready ? "Enter the match" : p === "paused" ? "Resume" : p === "over" ? (ranked ? "Find another match" : this.game.live ? "Next round" : "Again") : ranked ? (this.account.user ? "Find a match" : "Sign in to play") : "Drop in", () => void this.play()); go.title = "Space"; r.append(bar);
     if (studio) { bar.append(go); r.append(this.panel === "loadout" ? this.bench.root : this.cast.root); this.bench.measure(); return; }
     const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" || this.game.score.practice ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "controls" ? [this.controls()] : this.panel === "credits" ? [h("section", "sheet credits", CREDITS)] : this.panel === "highlights" ? this.kept() : this.lobbying && this.game.live?.rules ? [this.lobby()] : [this.setup(), this.screening() ?? this.you()]));
-    const lobby = this.panel === "none" && this.lobbying && !!this.game.live?.rules, foot = h("footer"); if (this.trouble) foot.append(h("p", "trouble", this.trouble)); if (!lobby) foot.append(rack(this.s.loadouts, this.s.pick, (i) => this.pick(i)), go); r.append(main, foot, h("div", "loader", "Setting the light")); r.classList.toggle("lobby", lobby);
+    const lobby = this.panel === "none" && this.lobbying && !!this.game.live?.rules, foot = h("footer"); if (this.trouble) foot.append(h("p", "trouble", this.trouble)); if (!lobby) foot.append(rack(this.s.loadouts, this.s.pick, (i) => this.pick(i)), go); r.append(main, foot); r.classList.toggle("lobby", lobby);
     (r.querySelector(".sheet") ?? main).scrollTop = scroll; if (lobby) this.lounge?.settle(); if (this.maps.root.isConnected) { this.maps.settle(); held?.focus({ preventScroll: true }); }
   }
 }
