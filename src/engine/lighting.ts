@@ -74,9 +74,11 @@ uniform vec3 uGiSize;
 uniform vec3 uGiDim;
 /* scenery past the baked box takes the open light above the map, or it would copy whatever the nearest edge has, often the inside of a wall */
 vec3 spmGiUv(vec3 p) { vec2 past = max(uGiMin.xz - p.xz, p.xz - uGiMin.xz - uGiSize.xz); p.y += max(0.0, max(past.x, past.y)) * 4.0; return ((p - uGiMin) / uGiSize * (uGiDim - 1.0) + 0.5) / uGiDim; }
+/* the probes spmGi read last, for whoever wants more out of them */
+vec4 spmSeenR, spmSeenG, spmSeenB;
 vec3 spmGi(vec3 p, vec3 n) {
   vec3 q = spmGiUv(p);
-  vec4 b = vec4(1.0, n), r = texture(uGiR, q), g = texture(uGiG, q), u = texture(uGiB, q);
+  vec4 b = vec4(1.0, n), r = texture(uGiR, q), g = texture(uGiG, q), u = texture(uGiB, q); spmSeenR = r; spmSeenG = g; spmSeenB = u;
   // with a lamp close behind it a surface comes out below zero, a black hole in the wall. This eases it off towards a share of the light that's there
   vec3 e = vec3(dot(r, b), dot(g, b), dot(u, b)), all = max(vec3(r.x, g.x, u.x), 1e-5), x = e / all;
   return all * mix(0.12 + 0.18 * exp((x - 0.3) / 0.18), x, step(0.3, x));
@@ -102,7 +104,7 @@ interface LitOpts { grime?: boolean; cloth?: boolean; /** lit the way its normal
 const begin = THREE.ShaderChunk.lights_fragment_begin.replace(
   "getDirectionalLightInfo( directionalLight, directLight );",
   `getDirectionalLightInfo( directionalLight, directLight );
-   float spmLit = spmSun( vSpmPos, spmGeoN );
+   /* facing away from the sun it counts for nothing, so don't ask */ float spmLit = dot( geometryNormal, directLight.direction ) > 0.0 ? spmSun( vSpmPos, spmGeoN ) : 0.0;
    directLight.color *= spmLit;
    #ifdef SPM_CLOTH
      reflectedLight.directDiffuse += diffuseColor.rgb * directionalLight.color * 0.2 * max( 0.0, -dot( geometryNormal, directLight.direction ) ) * spmSun( vSpmPos + directLight.direction * 0.12, vec3( 0.0 ) );
@@ -175,7 +177,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         vec3 spmWN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
         irradiance = spmGi( vSpmPos + spmGeoN * 0.42, spmWN );
         #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-          vec3 spmLocal = spmGiFlat( vSpmPos + spmGeoN * 0.5 );
+          vec3 spmLocal = vec3( spmSeenR.x, spmSeenG.x, spmSeenB.x );
           float spmOpen = dot( spmLocal, vec3( 0.2126, 0.7152, 0.0722 ) ) / uOpenSky;
           radiance = mix( spmLocal * 0.55, radiance, clamp( spmOpen * 1.4 - 0.15, 0.0, 1.0 ) );${o.leaf ? /* its normals aren't the card's own, and seen edge on they'd shine like glass */ `
           radiance *= 0.1; reflectedLight.directSpecular *= 0.25;` : ""}
