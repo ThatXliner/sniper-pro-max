@@ -136,6 +136,8 @@ export class Kit {
   props: PropPlacement[] = [];
   lamps: PointLamp[] = [];
   bells: Bell[] = [];
+  /** Every stair and gangway, from the middle of its foot to the middle of its head, so a test can walk them. */
+  flights: { foot: V3; head: V3; w: number }[] = [];
   /** true while drawing something that will be swapped left for right, so writing can be put down backwards and come out readable */
   mirrored = false;
   private seed = 7;

@@ -8,11 +8,15 @@ import { Nav } from "../src/game/nav";
 import { loadMap } from "../src/world/build";
 import { CATALOGUE, SIZES } from "../src/world/catalogue";
 import { Kit, type MapDef } from "../src/world/kit";
+import { lows } from "../tools/headroom";
 import { Lettered } from "./lettered";
 
 setDefaultTimeout(60_000);
 const v = (p: readonly number[], up = 0) => new THREE.Vector3(p[0], p[1]! + up, p[2]), bytes = (f: string) => (existsSync(f) ? statSync(f).size : 0);
 const missing = (files: string[]) => files.filter((f) => !bytes(`public/${f}`));
+
+/** Stairs that already made you duck when this check was written. Take a map out once its stairs are fixed, and never put one in. */
+const DUCK: Record<string, number> = { hothouse: 2, staredown: 2, tollroad: 4, rustbelt: 3, offseason: 1, firstlift: 3, bigear: 2, closingdown: 2, crossingguard: 8, curtaincall: 1, overburden: 2, readingroom: 2, stockfish: 3, highwater: 6, spillway: 2 };
 
 // every check of one map shares one copy of it, which is let go before the next is built
 for (const { id, size, blurb } of CATALOGUE) describe(id, () => {
@@ -38,6 +42,7 @@ for (const { id, size, blurb } of CATALOGUE) describe(id, () => {
     } }
     expect(per).toEqual({});
   });
+  test(`you can walk every stair standing up. If not, run \`bun tools/headroom.ts ${id}\``, () => { expect(lows(on!.kit, on!.world).filter((l) => l.far > 0.25).length).toBeLessThanOrEqual(DUCK[id] ?? 0); });
   test("every sign reads left to right, on both halves", () => { expect(on!.kit.unreadable()).toEqual([]); });
   test("bots can walk to every fighting spot, spawn and lane point, and see somebody from nearly all of them", () => {
     const { def, world, nav } = on!, off = (p: number[]) => { const q = v(p), i = nav.nearest(q); return i < 0 ? 99 : Math.hypot(nav.x[i]! - q.x, nav.y[i]! - q.y, nav.z[i]! - q.z); };

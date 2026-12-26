@@ -1,5 +1,5 @@
 import type { Kit } from "../kit";
-import { ends, luck, own, pare, seen, under } from "./hand";
+import { ends, luck, own, pare, seen, there, under } from "./hand";
 import { bird } from "./odds";
 import { leftOn, notice } from "./street";
 import { nest, railMarks, tunnelMarks, weeds } from "./used";
@@ -35,7 +35,7 @@ export function ramp(k: Kit, a: V3, b: V3, w: number, o: RampOpts = {}) {
   });
 }
 
-export interface StairOpts { /** "solid" is stone or concrete down to the ground, "open" hangs in the air with a sloped underside, "iron" is a fire stair you can see through */ kind?: "solid" | "open" | "iron"; m?: Paint; /** which sides get a handrail, 1 on the right going up */ rails?: (1 | -1)[]; rail?: RailKind; run?: number; tint?: number }
+export interface StairOpts { /** "solid" is stone or concrete down to the ground, "open" hangs in the air with a sloped underside, "iron" is a fire stair you can see through */ kind?: "solid" | "open" | "iron"; m?: Paint; /** which sides get a handrail, 1 on the right going up */ rails?: (1 | -1)[]; rail?: RailKind; run?: number; /** it climbs over another flight, not over floor, so there is no wedge at the foot to keep people out of */ above?: boolean; tint?: number }
 /** How much floor a comfortable stair needs for a rise. */
 export const runOf = (rise: number) => rise * 1.42;
 /** Stair with its foot in the middle at `x,y,z`, climbing `rise` toward `dir`. Walked as a slope, so it never catches a foot. Returns where its head is. */
@@ -55,11 +55,11 @@ export function stairs(k: Kit, x: number, y: number, z: number, dir: Dir, w: num
       if (kind === "open") prism(k, m, "x", -w / 2, w / 2, [[0.25, 0], [run, rise - 0.3], [run, rise - 0.06], [0.05, 0]], false);
       else for (const e of [-1, 1]) prism(k, paint("enamel", o.tint ?? IRON), "x", e * (w / 2 - 0.02) - 0.02, e * (w / 2 - 0.02) + 0.02, line(0, run, 0.03, 0.2), false);
       // nobody can be squeezed into the wedge at the foot
-      const reach = Math.min(run, (1.5 / rise) * run); barrier(k, () => prism(k, m, "x", -w / 2, w / 2, [[0.3, 0], [reach, 0], [reach, (rise * reach) / run - 0.15]]));
+      const reach = Math.min(run, (1.5 / rise) * run); if (!o.above) barrier(k, () => prism(k, m, "x", -w / 2, w / 2, [[0.3, 0], [reach, 0], [reach, (rise * reach) / run - 0.15]]));
     }
     for (const e of o.rails ?? []) rail(k, [-e * (w / 2 - 0.04), 0, 0], [-e * (w / 2 - 0.04), rise, run], o.rail ?? (iron ? "iron" : "bars"), o.tint);
   });
-  return [x + dx * run, y + rise, z + dz * run];
+  const head: V3 = [x + dx * run, y + rise, z + dz * run]; k.flights.push({ foot: there([x, y, z]), head: there(head), w }); return head;
 }
 const weed = (k: Kit, p: V3, n: number) => { const l = luck(p, 44); if (l.one(n)) seen(k, (g) => weeds(g, l, p)); };
 const prismHidden = (k: Kit, m: Paint, w: number, outline: V2[]) => unseen(k, () => prism(k, m, "x", -w / 2, w / 2, outline));

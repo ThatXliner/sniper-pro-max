@@ -11,11 +11,14 @@ const frames: Turn[] = [];
 /** Remembers where things built in here will be moved to afterwards, so `luck` can tell two of them apart. */
 export function within(move: Turn, make: () => void) { frames.push(move); try { make(); } finally { frames.pop(); } }
 
+/** Where on the map something built at `p` ends up. */
+export const there = (p: V3) => frames.reduceRight<V3>((q, f) => f(q), p);
+
 /** Dice of its own for one thing. */
 export interface Luck { (a?: number, b?: number): number; pick<T>(xs: readonly T[]): T; /** true one time in `n` */ one(n: number): boolean }
 /** Rolls the same every time for the same spot on the map, and never touches the kit's dice. `salt` tells apart things that stand in one place. */
 export function luck(p: readonly [number, number, number], salt = 0): Luck {
-  const [x, y, z] = frames.reduceRight<V3>((q, f) => f(q), [p[0], p[1], p[2]]), c = (v: number) => Math.round(v * 50); let s = (Math.imul(c(x) + 7919, 73856093) ^ Math.imul(c(y) + 104729, 19349663) ^ Math.imul(c(z) + 1299709, 83492791) ^ Math.imul(salt + 1, 2654435761)) >>> 0;
+  const [x, y, z] = there([p[0], p[1], p[2]]), c = (v: number) => Math.round(v * 50); let s = (Math.imul(c(x) + 7919, 73856093) ^ Math.imul(c(y) + 104729, 19349663) ^ Math.imul(c(z) + 1299709, 83492791) ^ Math.imul(salt + 1, 2654435761)) >>> 0;
   const roll = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   return Object.assign((a = 0, b = 1) => a + (b - a) * roll(), { pick: <T>(xs: readonly T[]): T => xs[Math.floor(roll() * xs.length)]!, one: (n: number) => roll() * n < 1 });
 }
