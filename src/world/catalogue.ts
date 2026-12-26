@@ -17,5 +17,6 @@ export const CATALOGUE: readonly Card[] = [
   { id: "rooftops", name: "Blue Hour", blurb: "Jump the roofs, cut through the flats, race the last light.", size: "medium", load: () => import("./maps/rooftops"), links: () => import("./links/rooftops.json") },
   { id: "freighter", name: "Dirty Weather", blurb: "Container canyons, an open hold, and a sea that wants you.", size: "medium", load: () => import("./maps/freighter"), links: () => import("./links/freighter.json") },
   { id: "dunes", name: "Empty Quarter", blurb: "A desert town between two dunes. Hold a roof, run the trench, or shoot over all of it.", size: "huge", load: () => import("./maps/dunes"), links: () => import("./links/dunes.json") },
+  { id: "killhouse", name: "Plywood", blurb: "A training house with no ceilings, a range beside it, and one very large duck. The walls stop nothing.", size: "small", load: () => import("./maps/killhouse"), links: () => import("./links/killhouse.json") },
 ];
 export const cardOf = (id: string) => CATALOGUE.find((m) => m.id === id);
