@@ -1,6 +1,7 @@
 /** What the outdoor parts are drawn with: bent sheets, tapering limbs, leaf cards, and the noise that roughens them. */
 import type { Batch, Kit } from "../kit";
 import { SURFACE_IDS, hexLinear, surfaceAlbedo, surfaceOf, type SurfaceId } from "../surfaces";
+import { within } from "./hand";
 
 export type V3 = [number, number, number];
 export type V2 = [number, number];
@@ -94,9 +95,9 @@ function sweep(k: Kit, q0: number) {
 export const tidy = (k: Kit, make: () => void) => { const q0 = k.soup.solid.length; make(); sweep(k, q0); };
 /** Builds something round 0,0,0 facing +z, then sets the whole of it down at `p`, turned. Tip it with `pitch` and `roll`. What it builds must not move anything built before. */
 export function placed(k: Kit, p: V3, yaw: number, make: () => void, o: { pitch?: number; roll?: number; scale?: number } = {}) {
-  const was = new Map([...k.batches].map(([s, b]) => [s, b.pos.length])), n0 = k.soup.pos.length, q0 = k.soup.solid.length, l0 = k.lamps.length, p0 = k.props.length, d0 = k.batches, e0 = k.bells.length; make(); if (k.batches !== d0) throw new Error("a part left the kit's lists swapped");
   const [cy, sy, cp, sp, cr, sr, g] = [Math.cos(yaw), Math.sin(yaw), Math.cos(o.pitch ?? 0), Math.sin(o.pitch ?? 0), Math.cos(o.roll ?? 0), Math.sin(o.roll ?? 0), o.scale ?? 1];
   const turn = (x: number, y: number, z: number): V3 => { const x1 = cr * x - sr * y, y1 = sr * x + cr * y, y2 = cp * y1 - sp * z, z2 = sp * y1 + cp * z; return [cy * x1 + sy * z2, y2, -sy * x1 + cy * z2]; }, put = (x: number, y: number, z: number) => add(p, turn(x, y, z), g);
+  const was = new Map([...k.batches].map(([s, b]) => [s, b.pos.length])), n0 = k.soup.pos.length, q0 = k.soup.solid.length, l0 = k.lamps.length, p0 = k.props.length, d0 = k.batches, e0 = k.bells.length; within((q) => put(...q), make); if (k.batches !== d0) throw new Error("a part left the kit's lists swapped");
   const move = (a: number[], from: number, f: (x: number, y: number, z: number) => V3) => { for (let i = from; i < a.length; i += 3) { const q = f(a[i]!, a[i + 1]!, a[i + 2]!); a[i] = q[0]; a[i + 1] = q[1]; a[i + 2] = q[2]; } };
   sweep(k, q0);
   for (const [s, b] of k.batches) { const from = was.get(s) ?? 0; move(b.pos, from, put); move(b.nor, from, turn); } move(k.soup.pos, n0, put); for (const l of k.lamps.slice(l0)) l.pos = put(...l.pos); for (const q of k.props.slice(p0)) { q.pos = put(...q.pos); q.yaw += yaw; q.scale *= g; } k.carry(e0, (q) => put(...q), (q) => turn(...q), { scale: g });

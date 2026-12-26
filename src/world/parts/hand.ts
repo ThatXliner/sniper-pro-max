@@ -1,0 +1,78 @@
+/**
+ * What makes one of a thing differ from the next, without moving anything that matters. A finished map has its light baked and its bots' jumps worked out, so its solid shapes and the kit's own dice have to come out exactly as they were.
+ * Take chances from `luck`, which goes by where on the map a thing stands, and draw with `seen` or `instead`, which only add to the picture.
+ */
+import { Kit } from "../kit";
+import type { SurfaceId } from "../surfaces";
+import { batch, hash, mix, noise, rgb, type V2, type V3 } from "./mesh";
+
+export type Turn = (p: V3) => V3;
+const frames: Turn[] = [];
+/** Remembers where things built in here will be moved to afterwards, so `luck` can tell two of them apart. */
+export function within(move: Turn, make: () => void) { frames.push(move); try { make(); } finally { frames.pop(); } }
+
+/** Dice of its own for one thing. */
+export interface Luck { (a?: number, b?: number): number; pick<T>(xs: readonly T[]): T; /** true one time in `n` */ one(n: number): boolean }
+/** Rolls the same every time for the same spot on the map, and never touches the kit's dice. `salt` tells apart things that stand in one place. */
+export function luck(p: readonly [number, number, number], salt = 0): Luck {
+  const [x, y, z] = frames.reduceRight<V3>((q, f) => f(q), [p[0], p[1], p[2]]), c = (v: number) => Math.round(v * 50); let s = (Math.imul(c(x) + 7919, 73856093) ^ Math.imul(c(y) + 104729, 19349663) ^ Math.imul(c(z) + 1299709, 83492791) ^ Math.imul(salt + 1, 2654435761)) >>> 0;
+  const roll = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  return Object.assign((a = 0, b = 1) => a + (b - a) * roll(), { pick: <T>(xs: readonly T[]): T => xs[Math.floor(roll() * xs.length)]!, one: (n: number) => roll() * n < 1 });
+}
+/** Draws what's only looked at. Feet, bullets, the bake, the lamps and the kit's dice never hear of it. */
+export function seen(k: Kit, make: (g: Kit) => void) { const g = new Kit(); g.batches = k.batches; g.mirrored = k.mirrored; make(g); }
+/** Keeps `was` for feet, bullets, the bake and the dice, and shows `now` in its place. */
+export function instead(k: Kit, was: () => void, now: (g: Kit) => void) { const drawn = k.batches; k.batches = new Map(); try { was(); } finally { k.batches = drawn; } seen(k, now); }
+/** Builds, then takes away the faces that point the way `hidden` says, for sides that nobody can get to see. The bake keeps them. */
+export function pare(k: Kit, make: () => void, hidden: (x: number, y: number, z: number) => boolean) {
+  const was = new Map([...k.batches].map(([s, b]) => [s, [b.pos.length / 3, b.idx.length] as const])); make();
+  for (const [s, b] of k.batches) {
+    const [v0, i0] = was.get(s) ?? [0, 0], n = b.pos.length / 3, move = new Int32Array(n - v0).fill(-1), idx = b.idx.splice(i0); let w = v0;
+    for (let i = 0; i < idx.length; i += 3) { const q = idx[i]! * 3; if (hidden(b.nor[q]!, b.nor[q + 1]!, b.nor[q + 2]!)) continue; for (let j = 0; j < 3; j++) { const v = idx[i + j]!; move[v - v0] = 1; b.idx.push(v); } }
+    for (let v = v0; v < n; v++) if (move[v - v0]! > 0) { move[v - v0] = w; if (w !== v) { for (let j = 0; j < 3; j++) { b.pos[w * 3 + j] = b.pos[v * 3 + j]!; b.nor[w * 3 + j] = b.nor[v * 3 + j]!; b.col[w * 3 + j] = b.col[v * 3 + j]!; } b.uv[w * 2] = b.uv[v * 2]!; b.uv[w * 2 + 1] = b.uv[v * 2 + 1]!; } w++; }
+    b.pos.length = b.nor.length = b.col.length = w * 3; b.uv.length = w * 2; for (let i = i0; i < b.idx.length; i++) b.idx[i] = move[b.idx[i]! - v0]!;
+  }
+}
+/** Builds, then goes over what it drew with a wash: `f` gets each corner's place and the way it faces, and says how much to multiply the colour by. No triangles, and the bake keeps the plain colour. */
+export function stain(k: Kit, make: () => void, f: (p: V3, n: V3) => number | V3) {
+  const was = new Map([...k.batches].map(([s, b]) => [s, b.pos.length])); make();
+  for (const [s, b] of k.batches) for (let i = was.get(s) ?? 0; i < b.pos.length; i += 3) { const q = f([b.pos[i]!, b.pos[i + 1]!, b.pos[i + 2]!], [b.nor[i]!, b.nor[i + 1]!, b.nor[i + 2]!]), [x, y, z] = typeof q === "number" ? [q, q, q] : q; b.col[i] = b.col[i]! * x; b.col[i + 1] = b.col[i + 1]! * y; b.col[i + 2] = b.col[i + 2]! * z; }
+}
+/** One piece among many like it, cut from its own bit of wood or stone. One in `odd` was put in later and never matched. */
+export function own(k: Kit, l: Luck, make: () => void, by = 0.12, odd = 0) { const f = odd && l.one(odd) ? l.pick([0.55, 1.45, 1.6]) : l(1 - by, 1 + by), w = l(-by, by) * 0.35; stain(k, make, () => [f + w, f, f - w]); }
+/** Green and dark where the damp gets at it: low down and in patches. `y0` is the ground and `high` how far up it creeps. */
+export const mossy = (l: Luck, y0: number, high: number, much = 0.5) => { const s = l(0, 90); return (p: V3): V3 => { const t = Math.max(0, Math.min(1, (noise(p[0] * 1.7 + s, p[2] * 1.7 + p[1] * 2.3) - 0.35) * 1.8)) * Math.max(0.15, 1 - (p[1] - y0) / high) * much; return [1 - 0.55 * t, 1 - 0.2 * t, 1 - 0.75 * t]; }; };
+/** For `pare`: whatever stands on something. */
+export const under = (_x: number, y: number) => y < -0.96;
+/** For `pare`: posts and bars that run into something above and below. */
+export const ends = (_x: number, y: number) => Math.abs(y) > 0.96;
+
+// ---------------------------------------------------------------- colour
+
+const clip = (v: number) => Math.min(255, Math.max(0, Math.round(v)));
+/** Part of the way from one colour to another. */
+export const blend = (a: number, b: number, t: number) => [16, 8, 0].reduce((c, s) => c | (clip(mix((a >> s) & 255, (b >> s) & 255, t)) << s), 0);
+/** The same paint from another tin: `by` lighter or darker, and a little warmer or colder. */
+export const near = (l: Luck, hex: number, by = 0.08) => { const f = l(1 - by, 1 + by), w = l(-by, by) * 0.4; return (clip(((hex >> 16) & 255) * (f + w)) << 16) | (clip(((hex >> 8) & 255) * f) << 8) | clip((hex & 255) * (f - w)); };
+
+// ---------------------------------------------------------------- small round things
+
+/** Turns about x, then z, then y, the way `k.box` does. */
+export const turned = (at: V3, yaw = 0, pitch = 0, roll = 0): { put: Turn; way: Turn } => { const [cy, sy, cp, sp, cr, sr] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch), Math.cos(roll), Math.sin(roll)], way: Turn = ([x, y, z]) => { const x1 = cr * x - sr * y, y1 = sr * x + cr * y, y2 = cp * y1 - sp * z, z2 = sp * y1 + cp * z; return [cy * x1 + sy * z2, y2, -sy * x1 + cy * z2]; }; return { way, put: (p) => { const q = way(p); return [q[0] + at[0], q[1] + at[1], q[2] + at[2]]; } }; };
+export interface Lathe { seg?: number; yaw?: number; pitch?: number; roll?: number; /** a colour, or one for each corner: how far round from 0 to 1, and which point of the outline */ tint?: number | ((u: number, j: number) => V3); /** how much farther or nearer the skin is than the outline says, there */ dent?: (u: number, j: number) => number; /** leave out the first strips, where nobody can look */ from?: number }
+/** Something turned on a lathe: an outline of [radius, height] from the bottom up, spun round. Give it few points and few sides. `seg` triangles for a strip that ends in a tip, and twice that for the rest. */
+export function lathe(g: Kit, s: SurfaceId, at: V3, line: readonly V2[], o: Lathe = {}) {
+  const b = batch(g, s), N = o.seg ?? 8, { put, way } = turned(at, o.yaw, o.pitch, o.roll), flat = typeof o.tint === "function" ? null : rgb(o.tint ?? 0xffffff), P = (i: number, j: number): V3 => { const u = (i % N) / N, a = u * Math.PI * 2, r = line[j]![0] * (o.dent?.(u, j) ?? 1); return [Math.cos(a) * r, line[j]![1], Math.sin(a) * r]; };
+  const way2 = line.slice(1).map((q, j): V2 => { const dr = q[0] - line[j]![0], dy = q[1] - line[j]![1], L = Math.hypot(dr, dy) || 1; return [dy / L, -dr / L]; });
+  for (let j = o.from ?? 0; j < line.length - 1; j++) {
+    const f = way2[j]!, end = [j, j + 1].map((e): V2 => { if (line[e]![0] < 1e-4 && Math.abs(f[1]) > 0.45) return [0, Math.sign(f[1])]; const h = way2[e === j ? j - 1 : j + 1]; return h && h[0] * f[0] + h[1] * f[1] > 0.35 ? [f[0] + h[0], f[1] + h[1]] : f; }), base = b.pos.length / 3, lo = line[j]![0] < 1e-4, hi = line[j + 1]![0] < 1e-4;
+    for (let i = 0; i <= N; i++) for (const e of [0, 1]) { const a = (i / N) * Math.PI * 2, n = end[e]!, L = Math.hypot(...n) || 1; b.pos.push(...put(P(i, j + e))); b.nor.push(...way([(Math.cos(a) * n[0]) / L, n[1] / L, (Math.sin(a) * n[0]) / L])); b.uv.push(i / N, line[j + e]![1] * 2); b.col.push(...(flat ?? (o.tint as (u: number, j: number) => V3)((i % N) / N, j + e))); }
+    for (let i = 0; i < N; i++) { const q = base + i * 2; if (!hi) b.idx.push(q, q + 1, q + 3); else b.idx.push(q, q + 1, q + 2); if (!lo && !hi) b.idx.push(q, q + 3, q + 2); }
+  }
+}
+/** A lump from its middle: how wide, high and long, `rows` of faces from the ground up. Without its underside it costs half. */
+export function lump(g: Kit, s: SurfaceId, at: V3, r: V3, tint: Lathe["tint"], o: Omit<Lathe, "tint"> & { rows?: number; whole?: boolean } = {}) {
+  const n = o.rows ?? 3, a0 = o.whole ? -Math.PI / 2 : -0.45, line = Array.from({ length: n + 1 }, (_, i): V2 => { const a = mix(a0, Math.PI / 2, i / n); return [i === n || (!i && o.whole) ? 0 : Math.cos(a) * r[0], Math.sin(a) * r[1]]; }), q = r[2] / r[0]; lathe(g, s, at, line, { ...o, tint, dent: (u, j) => { const a = u * Math.PI * 2; return (q === 1 ? 1 : 1 / Math.hypot(Math.cos(a), Math.sin(a) / q)) * (o.dent?.(u, j) ?? 1); } });
+}
+/** Lumpy by nature: a `dent` that differs from corner to corner by up to `by`. */
+export const uneven = (l: Luck, by: number) => { const s = l(0, 99); return (u: number, j: number) => 1 + (hash(Math.round(u * 24) + s, j) - 0.5) * 2 * by; };

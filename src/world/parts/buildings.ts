@@ -1,7 +1,10 @@
 import type { Kit, Opening } from "../kit";
 import { rod, shade } from "../steelwork";
-import { CREAM, GLOW, IRON, STONE, around, beam, mix, on, opposite, paint, prism, sign, solid, spot, step, type BoxOpts, type Dir, type Face, type Front, type Paint, type Rect, type V2, type V3 } from "./forms";
+import { CREAM, GLOW, IRON, STONE, around, beam, mix, on, opposite, paint, prism, sign, solid, spot, step, type BoxOpts, type Dir, type Face, type Front, type Paint, type Rect, type V2, type V3, yawOf } from "./forms";
+import { against, doorstep, dressed, drawn, lived, planted, pots, rooftop, tiles } from "./fronts";
+import { instead, luck, near, pare, seen } from "./hand";
 import { furnish, type Dress } from "./inside";
+import { placed } from "./mesh";
 import { place, type Spot } from "./plan";
 import { STYLES, type Style, type StyleId } from "./styles";
 import { rail, runOf, spread, stairs } from "./ways";
@@ -52,18 +55,24 @@ export function surround(f: Face, u: number, y: number, w: number, high: number,
 export function glazing(f: Face, kind: Style["window"]["kind"], u: number, y: number, w: number, h: number, o: number, tint: number, lit = false) {
   const k = f.k, t = { tint }, bar = (x: number, q: number, a: number, b: number, d = 0.05) => on(f, "enamel", u + x, y + q, o + 0.045, a, b, d, t), n = kind === "lattice" ? 3 : kind === "factory" ? Math.round(w / 0.5) : kind === "modern" ? 1 : 2, rows = kind === "lattice" ? 4 : kind === "factory" ? Math.round(h / 0.5) : kind === "sash" ? 4 : kind === "modern" ? 1 : 3;
   on(f, lit ? (k.rand() < 0.3 ? "winDim" : "winWarm") : "pane", u, y, o, w, h, 0.03);
-  if (kind !== "factory" && !lit && kind !== "slit") { const c = k.rand(0.14, 0.32) * w; for (const e of [-1, 1]) on(f, "cloth", u + e * (w / 2 - c / 2), y, o + 0.018, c, h, 0.006, { tint: k.pick([0xf4ece0, 0xe8d8c0, 0xd8c8b8]) }); }
+  if (kind !== "factory" && !lit && kind !== "slit") { const c = k.rand(0.14, 0.32) * w; instead(k, () => { for (const e of [-1, 1]) on(f, "cloth", u + e * (w / 2 - c / 2), y, o + 0.018, c, h, 0.006, { tint: k.pick([0xf4ece0, 0xe8d8c0, 0xd8c8b8]) }); }, (g) => dressed({ ...f, k: g }, u, y, w, h, o, false)); } else if (lit) seen(k, (g) => dressed({ ...f, k: g }, u, y, w, h, o, true));
   for (const e of [-1, 1]) bar(e * (w / 2 - 0.035), 0, 0.07, h, 0.08); for (const q of [0, h - 0.07]) bar(0, q, w - 0.1, 0.07, 0.08);
   for (let i = 1; i < n; i++) bar(-w / 2 + (w * i) / n, 0, kind === "casement" ? 0.07 : 0.03, h, 0.06); for (let i = 1; i < rows; i++) bar(0, (h * i) / rows, w, kind === "sash" && i === 2 ? 0.07 : 0.03, 0.05);
 }
 /** Louvred shutter folded back, or a boarded one on a barn. */
-function leaf(f: Face, u: number, y: number, w: number, high: number, tint: number, boards: boolean) {
+function shutterLeaf(f: Face, u: number, y: number, w: number, high: number, tint: number, boards: boolean) {
   if (boards) { const c = Math.round(w / 0.16); for (let i = 0; i < c; i++) on(f, "wood", u - w / 2 + (w * (i + 0.5)) / c, y, 0.03, w / c - 0.01, high, 0.04, { tint: shade(tint, 0.94 + (i % 2) * 0.08) }); for (const q of [0.12, high - 0.24]) on(f, "wood", u, y + q, 0.06, w, 0.12, 0.03, { tint: CREAM }); return; }
   on(f, "enamel", u, y, 0.03, w, high, 0.035, { tint }); for (let q = 0.12; q < high - 0.12; q += 0.16) on(f, "enamel", u, y + q, 0.055, w - 0.12, 0.06, 0.02, { tint }); for (const e of [-1, 1]) on(f, "enamel", u + e * (w / 2 - 0.03), y, 0.06, 0.06, high, 0.03, { tint }); on(f, "enamel", u, y + high / 2 - 0.04, 0.06, w - 0.06, 0.08, 0.03, { tint });
 }
+/** The same, as they hang after some years: not quite one colour, and one in sixteen off its bottom hinge. */
+function leaf(f: Face, u: number, y: number, w: number, high: number, tint: number, boards: boolean) {
+  instead(f.k, () => shutterLeaf(f, u, y, w, high, tint, boards), (g) => { const l = luck(spot(f, u, y, 0), 1), slip = l.one(16) ? l.pick([-0.07, 0.07]) : 0, face: Face = { k: g, side: "z+", at: 0 }; placed(g, spot(f, u, y - (slip ? 0.02 : 0), 0), yawOf(f.side), () => pare(g, () => shutterLeaf(face, 0, 0, w, high, near(l, tint, 0.09), boards), against(face)), { roll: slip }); });
+}
 const BLOOMS = [0xd8506a, 0xe8b04a, 0xc06fb8, 0xf0ece0, 0xe07040];
 /** Box of flowers under a window. */
-export function flowerBox(f: Face, u: number, y: number, w: number) {
+export function flowerBox(f: Face, u: number, y: number, w: number) { instead(f.k, () => sown(f, u, y, w), (g) => planted({ ...f, k: g }, u, y, w)); }
+/** The bed the light was baked with. */
+function sown(f: Face, u: number, y: number, w: number) {
   const k = f.k, c = k.pick(BLOOMS), n = [sign(f.side) * +(f.side[0] === "x"), sign(f.side) * +(f.side[0] === "z")] as const; on(f, "wood", u, y - 0.22, 0.2, w, 0.2, 0.22, { tint: 0xb98a5a });
   for (let i = 0; i < Math.round(w * 26); i++) { const t = k.rand(-w / 2 + 0.05, w / 2 - 0.05), q = k.rand(), a = k.rand(0, 6.28), s = k.rand(0.05, 0.1), [x, yy, z] = spot(f, u + t, y - 0.04 + q * 0.2 - (q < 0.3 ? 0.12 : 0), 0.2 + k.rand(-0.09, 0.13) + (q < 0.3 ? 0.08 : 0)), P = (g: number, r: number): V3 => [x + Math.cos(a + g) * r, yy + Math.sin(g * 1.3) * r * 0.6, z + Math.sin(a + g) * r]; k.poly("cloth", [P(0, s), P(1.57, s * 0.6), P(3.14, s), P(4.71, s * 0.6)], [n[0] * 0.6, 0.8, n[1] * 0.6], [[0, 0], [0.1, 0.1], [0.2, 0], [0.1, -0.1]], q > 0.55 ? c : k.pick([0x5f8a45, 0x47703a, 0x7ba050]), false, false); }
 }
@@ -77,14 +86,15 @@ function leafDoor(f: Face, st: Style, u: number, y: number, w: number, h: number
 function opening(f: Face, st: Style, g: Hole, y0: number, tint: { shutter?: number }, lit: number) {
   const { k } = f, T = st.thick, y = y0 + g.lo, h = g.hi - g.lo, W = st.window, slit = W.kind === "slit" && g.kind === "window", inFace: Face = { k, side: opposite(f.side), at: f.at - sign(f.side) * T }, arched = !!st.arch && !slit;
   if (arched) k.arch(g.floor && st.upper ? st.upper.surf : st.wall.surf, along(f.side), f.at - (sign(f.side) * T) / 2, g.at, g.w, y + h - g.w * 0.4 - 0.05, y + h, T, 0, g.floor && st.upper ? st.upper.tint : st.wall.tint);
-  if (st.window.kind !== "modern" || g.kind === "door") surround(f, g.at, y, g.w, h, { m: st.trim, thick: T, sill: g.kind === "window", arch: arched, inside: g.open }); else { on(f, "enamel", g.at, y + h, -T / 2, g.w + 0.1, 0.05, T + 0.1, { tint: st.frame }); on(f, "enamel", g.at, y - 0.05, -T / 2, g.w + 0.1, 0.05, T + 0.1, { tint: st.frame }); }
+  const flush = (make: () => void) => (g.open ? make() : pare(k, make, against(f)));
+  flush(() => { if (st.window.kind !== "modern" || g.kind === "door") surround(f, g.at, y, g.w, h, { m: st.trim, thick: T, sill: g.kind === "window", arch: arched, inside: g.open }); else { on(f, "enamel", g.at, y + h, -T / 2, g.w + 0.1, 0.05, T + 0.1, { tint: st.frame }); on(f, "enamel", g.at, y - 0.05, -T / 2, g.w + 0.1, 0.05, T + 0.1, { tint: st.frame }); } });
   if (g.kind === "door") {
-    if (!g.open) { leafDoor(f, st, g.at, y, g.w, h, -0.12); k.box(st.wall.surf, ...spot(f, g.at, y, -T / 2 - 0.05), f.side[0] === "x" ? T - 0.14 : g.w, h, f.side[0] === "x" ? g.w : T - 0.14, { bevel: 0, tint: 0x333333 }); }
+    if (!g.open) { flush(() => leafDoor(f, st, g.at, y, g.w, h, -0.12)); k.box(st.wall.surf, ...spot(f, g.at, y, -T / 2 - 0.05), f.side[0] === "x" ? T - 0.14 : g.w, h, f.side[0] === "x" ? g.w : T - 0.14, { bevel: 0, tint: 0x333333 }); }
     else if (!g.bare && st.door.kind === "roller") on(f, "shutter", g.at, y + h - 0.02, -T - 0.22, g.w + 0.2, 0.36, 0.36, { tint: st.door.tint, bevel: 0.08 });
     else if (!g.bare && !g.balcony) leafDoor(inFace, st, g.at + LEAN[f.side] * (g.w * (g.w > 2 ? 0.75 : 1) + 0.06) , y, g.w > 2 ? g.w / 2 : g.w - 0.06, h - 0.06, 0.09);
-    if (g.floor === 0 && g.kind === "door") on(f, "blocks", g.at, y - 0.05, 0.2, g.w + 0.5, 0.09, 0.5, { solid: true, bevel: 0.02, tint: 0xd8d0c6 });
+    if (g.floor === 0 && g.kind === "door") on(f, "blocks", g.at, y - 0.05, 0.2, g.w + 0.5, 0.09, 0.5, { solid: true, bevel: 0.02, tint: 0xd8d0c6 }); if (g.floor === 0 && !g.bare) seen(k, (q) => doorstep({ ...f, k: q }, g.at, y, g.w, h, { plain: arched || st.door.kind === "roller" }));
   } else {
-    if (!g.open) { const i = Math.min(0.14, T * 0.5); glazing(f, W.kind, g.at, y, g.w, h, -i, st.frame, k.rand() < lit); k.box(st.wall.surf, ...spot(f, g.at, y, -(T + i) / 2 - 0.01), f.side[0] === "x" ? T - i : g.w, h, f.side[0] === "x" ? g.w : T - i, { bevel: 0, tint: 0x333333 }); }
+    if (!g.open) { const i = Math.min(0.14, T * 0.5); const on = k.rand() < lit; flush(() => glazing(f, W.kind, g.at, y, g.w, h, -i, st.frame, on)); k.box(st.wall.surf, ...spot(f, g.at, y, -(T + i) / 2 - 0.01), f.side[0] === "x" ? T - i : g.w, h, f.side[0] === "x" ? g.w : T - i, { bevel: 0, tint: 0x333333 }); }
     else if (!g.bare && W.kind !== "slit" && W.kind !== "barn" && W.kind !== "factory" && W.kind !== "modern") for (const e of [-1, 1]) { // casements thrown open, and a curtain either side
       const c = g.at + e * (g.w * 0.75 + 0.1), q = g.w / 2, t = { tint: st.frame }; if (!tint.shutter) { for (const s of [0, h - 0.1]) on(f, "enamel", c, y + 0.02 + s, 0.09, q, 0.06, 0.05, t); for (const s of [0.03, q - 0.03]) on(f, "enamel", c - q / 2 + s, y + 0.02, 0.09, 0.06, h - 0.04, 0.05, t); on(f, "enamel", c, y + h / 2, 0.09, q - 0.06, 0.035, 0.03, t); }
       const drape = k.pick([0xf4e8d8, 0xd8a090, 0xa8c4c0]), at = (a: number, b: number, d: number) => spot(f, g.at + e * a, y + b, -T - d); k.drape(at(g.w / 2 + 0.1, h - 0.02, 0.12), at(g.w / 2 - 0.2, h - 0.02, 0.12), at(g.w / 2 - 0.12, -0.2, 0.18), at(g.w / 2 + 0.16, -0.2, 0.18), 0.02, [drape], 4);
@@ -115,7 +125,7 @@ export function balcony(f: Face, u: number, y: number, w: number, deep = 1.1, o:
   const { k } = f, t = o.tint ?? (o.wood ? 0xa88060 : IRON), [ox, oz] = step(f.side), P = (a: number, d: number): V3 => spot(f, a, y, d); on(f, o.wood ? "woodLight" : "concrete", u, y - 0.14, deep / 2, w, 0.14, deep, { solid: true, bevel: 0.02, tint: o.wood ? 0xd8c0a0 : 0xded6cc });
   for (const a of spread(u - w / 2 + 0.2, u + w / 2 - 0.2, 2)) { on(f, o.wood ? "wood" : "limewash", a, y - 0.4, deep * 0.3, 0.13, 0.26, deep * 0.6, { tint: o.wood ? t : STONE }); }
   const kind = o.wood ? "wood" : "bars", l = u - w / 2 + 0.04, r = u + w / 2 - 0.04; rail(k, P(l, deep - 0.05), P(r, deep - 0.05), kind, t, 0.95); for (const a of [l, r]) rail(k, P(a, 0.06), P(a, deep - 0.05), kind, t, 0.95);
-  return { at: P(u, deep - 0.35), out: [ox, oz], kind: "door" };
+  seen(k, (g) => lived({ ...f, k: g }, u, y, w, deep)); return { at: P(u, deep - 0.35), out: [ox, oz], kind: "door" };
 }
 
 // ---------------------------------------------------------------- roofs
@@ -135,6 +145,7 @@ export function flatRoof(k: Kit, r: FlatRoof): Spot[] {
       from = g.at + g.w / 2;
     }
   }
+  if (!teeth) seen(k, (g) => rooftop(g, { x0, x1, z0, z1, y, edge: edge === "none" || r.bare?.length || r.gaps?.length ? 0 : PH + 0.07 }));
   if (m.surf === "tarRoof") { for (let z = z0 + 1.3; z < z1 - 0.5; z += 1.9) for (const [a, b, c, d] of around([x0 + 0.32, x1 - 0.32, z - 0.035, z + 0.035], r.holes)) k.slab("rubber", a, b, y - 0.02, y + 0.006, c, d, { solid: false, bevel: 0, tint: 0x8a8a90 }); for (let i = 0; i < ((x1 - x0) * (z1 - z0)) / 34; i++) { const x = k.rand(x0 + 1.6, x1 - 1.6), z = k.rand(z0 + 1.6, z1 - 1.6); if ((r.holes ?? []).some((h) => x > h[0] - 1.3 && x < h[1] + 1.3 && z > h[2] - 1.3 && z < h[3] + 1.3)) continue; k.box("tarRoof", x, y - 0.03 + i * 0.0004, z, k.rand(1, 2.4), 0.042, k.rand(0.8, 1.9), { solid: false, bevel: 0, tint: k.pick([0xb7b2b8, 0xe9dccb, 0x9fa6b5]) }); } }
   return out;
 }
@@ -148,7 +159,7 @@ export function gableRoof(k: Kit, r: PitchedRoof): number {
     const L = long / 2 + END, reach = half + over, at = (z: number) => top - Math.abs(z) * p;
     for (const e of [-1, 1]) {
       prism(k, r.m, "x", -L, L, [[0, top], [e * reach, at(reach)], [e * reach, at(reach) + T], [0, top + T]]);
-      const rows = metal ? 1 : Math.round(reach / 0.42); for (let i = 1; i < rows; i++) { const z = (reach * i) / rows; prism(k, dark, "x", -L + 0.01, L - 0.01, [[e * z, at(z) + T - 0.01], [e * (z + 0.05), at(z + 0.05) + T - 0.01], [e * (z + 0.05), at(z + 0.05) + T + 0.02], [e * z, at(z) + T + 0.035]], false); }
+      const rows = metal ? 1 : Math.round(reach / 0.42); for (let i = 1; i < rows; i++) { const z = (reach * i) / rows; pare(k, () => prism(k, dark, "x", -L + 0.01, L - 0.01, [[e * z, at(z) + T - 0.01], [e * (z + 0.05), at(z + 0.05) + T - 0.01], [e * (z + 0.05), at(z + 0.05) + T + 0.02], [e * z, at(z) + T + 0.035]], false), (_x, ny) => ny < -0.1); } if (!metal) seen(k, (g) => tiles(g, r.m, L, reach, e as 1 | -1, p, (z) => at(z) + T));
       if (metal) for (const x of spread(-L + 0.1, L - 0.1, 1.0)) beam(k, dark, [x, top + T + 0.02, 0], [x, at(reach) + T + 0.02, e * reach], 0.05, 0.04);
       for (const x of spread(-long / 2 + 0.15, long / 2 - 0.15, 1.1)) beam(k, trim, [x, r.open ? top - 0.01 : at(half - 0.1) - 0.01, r.open ? 0 : e * (half - 0.1)], [x, at(reach - 0.05) - 0.01, e * (reach - 0.05)], 0.09, 0.13);
       k.box("zinc", 0, at(reach) - 0.05, e * (reach + 0.05), 2 * L, 0.1, 0.12, { solid: false, bevel: 0.03, tint: 0x9a9088 });
@@ -174,7 +185,7 @@ export function hipRoof(k: Kit, r: PitchedRoof): number {
   return top;
 }
 export function chimney(k: Kit, x: number, y: number, z: number, high = 1.8, m: Paint = paint("oldBrick"), w = 0.7, d = 1.1) {
-  k.box(m.surf, x, y, z, w, high, d, { tint: m.tint, bevel: 0.01 }); k.box("concrete", x, y + high, z, w + 0.14, 0.09, d + 0.14, { tint: STONE }); for (const e of [-0.28, 0.28]) { k.cyl("terracotta", x, y + high + 0.09, z + e * d, 0.13, 0.1, 0.42, 10, { tint: 0xffe2d0 }); k.cyl("rubber", x, y + high + 0.5, z + e * d, 0.07, 0.07, 0.02, 8, { solid: false }); }
+  k.box(m.surf, x, y, z, w, high, d, { tint: m.tint, bevel: 0.01 }); k.box("concrete", x, y + high, z, w + 0.14, 0.09, d + 0.14, { tint: STONE }); instead(k, () => { for (const e of [-0.28, 0.28]) { k.cyl("terracotta", x, y + high + 0.09, z + e * d, 0.13, 0.1, 0.42, 10, { tint: 0xffe2d0 }); k.cyl("rubber", x, y + high + 0.5, z + e * d, 0.07, 0.07, 0.02, 8, { solid: false }); } }, (g) => pots(g, [x, y + high + 0.09, z], d));
 }
 
 // ---------------------------------------------------------------- whole buildings
@@ -185,11 +196,13 @@ function outside(k: Kit, st: Style, b: { x0: number; x1: number; z0: number; z1:
   const X = side[0] === "x", T = st.thick, f: Face = { k, side, at: box(b, side) }, top = levels.at(-1)!, u0 = X ? b.z0 : b.x0 + (joined("x-") ? T : 0), u1 = X ? b.z1 : b.x1 - (joined("x+") ? T : 0), [a, c] = X ? [b.z0, b.z1] : [b.x0, b.x1], mid = f.at - (sign(side) * T) / 2, cuts = holes.map((h) => ({ ...h, lo: y0 + h.lo, hi: y0 + h.hi })), shutter = st.window.shutters && k.pick(st.window.shutters);
   if (st.upper && levels.length > 2) { skin(k, st.wall, along(side), mid, u0, u1, y0, levels[1]!, T, cuts); skin(k, st.upper, along(side), mid, u0, u1, levels[1]!, top, T, cuts); } else skin(k, st.wall, along(side), mid, u0, u1, y0, top, T, cuts);
   for (const h of holes) opening(f, st, h, y0, { shutter: h.kind === "window" ? shutter : undefined }, lit);
+  pare(k, () => {
   if (st.base) { const e = st.base, low = cuts.filter((h) => h.lo < y0 + e.high), parts: V2[] = []; let from = a - 0.04; for (const h of low.sort((p, q) => p.at - q.at)) { parts.push([from, h.at - h.w / 2 - 0.14]); from = h.at + h.w / 2 + 0.14; } parts.push([from, c + 0.04]); for (const [p, q] of parts) if (q - p > 0.05) { on(f, e.surf, (p + q) / 2, y0, 0.03, q - p, e.high, 0.08, { tint: e.tint }); on(f, st.trim.surf === "wood" ? e.surf : st.trim.surf, (p + q) / 2, y0 + e.high, 0.035, q - p, 0.07, 0.11, { tint: shade(st.trim.surf === "wood" ? e.tint : st.trim.tint, 0.94), bevel: 0.02 }); } }
   if (st.bands) for (const y of levels.slice(1, -1)) on(f, st.trim.surf, (a + c) / 2, y - 0.14, 0.03, c - a, 0.15, 0.09, { tint: st.trim.tint });
   if (st.timber) levels.slice(0, -1).forEach((y, i) => { if (i >= st.timber!.from) framing(f, a, c, i === 0 && st.base ? y + st.base.high + 0.07 : y, levels[i + 1]!, st.timber!.tint, cuts.filter((h) => h.hi > y + 0.1 && h.lo < levels[i + 1]!)); });
   if (st.quoins) for (const e of [a, c]) for (let y = y0 + (st.base?.high ?? 0) + 0.08, i = 0; y < top - 0.5; y += 0.42, i++) { const w = i % 2 ? 0.52 : 0.32; on(f, st.trim.surf, e + (e === a ? 1 : -1) * (w / 2 - 0.03), y, 0.012, w, 0.39, 0.07, { tint: shade(st.trim.tint, i % 3 ? 1 : 0.94), bevel: 0.015 }); }
   if (st.crown === "cornice") cornice(f, a, c, top, 0.28, st.trim); else if (st.crown === "coping") on(f, st.trim.surf, (a + c) / 2, top - 0.22, 0.03, c - a + 0.1, 0.22, 0.1, { tint: st.trim.tint, bevel: 0.02 }); else if (st.crown === "brackets") for (const u of spread(a + 0.3, c - 0.3, 1.5)) beam(k, st.trim, spot(f, u, top - 0.75, 0.05), spot(f, u, top - 0.1, 0.42), 0.12, 0.12);
+  }, against(f));
   const swing = shutter || st.window.kind === "barn" || st.window.kind === "casement" || st.window.kind === "sash" || st.window.kind === "lattice", ledge = st.crown ? { cornice: 0.46, coping: 0.22, brackets: 0.75 }[st.crown] : 0;
   return { face: f, from: a, to: c, y0, y1: top - ledge, wall: st.wall, upper: st.upper && levels.length > 2 ? { ...st.upper, y: levels[1]! } : undefined, foot: st.base && st.base.high + 0.07, gaps: cuts.map((h) => ({ at: h.at, w: h.w, lo: h.lo, hi: h.hi, shut: !h.open, door: h.kind === "door", reach: h.kind === "window" && swing && (shutter || st.window.kind === "barn" || h.open) ? h.w + 0.18 : h.w / 2 + 0.16 })) };
 }
@@ -235,7 +248,7 @@ export function building(k: Kit, b: Building): Built {
   // the lining inside, so rooms don't show the street side of the wall
   for (const side of sides) { const X = side[0] === "x", at = box(b, side) - sign(side) * (T + 0.02), [a, c] = X ? [iz0, iz1] : [ix0 + 0.04, ix1 - 0.04], open = holes[side].filter((h) => h.open).map((h) => ({ ...h, lo: y0 + h.lo, hi: y0 + h.hi })); levels.slice(0, -1).forEach((y, i) => skin(k, st.inner, along(side), at, a, c, y, levels[i + 1]! - 0.24, 0.04, open));
     // curtains drawn over the ones nobody opens
-    const f: Face = { k, side: opposite(side), at: box(b, side) - sign(side) * (T + 0.04) }, drape = k.pick([0xd8a090, 0xa8c4c0, 0xe0c890, 0xb0b890]); for (const h of holes[side]) if (!h.open && h.kind === "window" && st.window.kind !== "slit") { const y = y0 + h.lo; on(f, "cloth", h.at, y - 0.15, 0.03, h.w + 0.24, h.hi - h.lo + 0.2, 0.03, { tint: drape }); for (let q = -2; q <= 2; q++) on(f, "cloth", h.at + (q * (h.w + 0.1)) / 5, y - 0.15, 0.05, 0.1, h.hi - h.lo + 0.18, 0.03, { tint: shade(drape, 0.92) }); on(f, "wood", h.at, y + h.hi - h.lo + 0.05, 0.05, h.w + 0.44, 0.05, 0.05, { tint: 0x8a6448 }); }
+    const f: Face = { k, side: opposite(side), at: box(b, side) - sign(side) * (T + 0.04) }, drape = k.pick([0xd8a090, 0xa8c4c0, 0xe0c890, 0xb0b890]); for (const h of holes[side]) if (!h.open && h.kind === "window" && st.window.kind !== "slit") { const y = y0 + h.lo; instead(k, () => { on(f, "cloth", h.at, y - 0.15, 0.03, h.w + 0.24, h.hi - h.lo + 0.2, 0.03, { tint: drape }); for (let q = -2; q <= 2; q++) on(f, "cloth", h.at + (q * (h.w + 0.1)) / 5, y - 0.15, 0.05, 0.1, h.hi - h.lo + 0.18, 0.03, { tint: shade(drape, 0.92) }); on(f, "wood", h.at, y + h.hi - h.lo + 0.05, 0.05, h.w + 0.44, 0.05, 0.05, { tint: 0x8a6448 }); }, (g) => drawn({ ...f, k: g }, h.at, y - 0.15, h.w + 0.24, h.hi - h.lo + 0.2, drape)); }
     if (st.inner.surf !== "blocks") levels.slice(0, -1).forEach((y) => { let from = a; for (const h of [...open.filter((h) => h.lo < y + 0.1 && h.hi > y + 0.2), { at: c + 1, w: 2 }].sort((p, q) => p.at - q.at)) { const end = Math.min(c, h.at - h.w / 2); if (end - from > 0.05) on(f, "wood", (from + end) / 2, y, 0.015, end - from, 0.13, 0.03, { tint: 0xd8c8b4 }); from = h.at + h.w / 2; } }); }
   // floors
   const F = st.floor; k.slab(F.surf, b.x0 + 0.02, b.x1 - 0.02, y0 - 0.3, y0 + 0.012, b.z0 + 0.02, b.z1 - 0.02, { bevel: 0, tint: F.tint });
