@@ -87,7 +87,7 @@ function middle(k: Kit) {
   k.slab("woodLight", 8.6, SLIDE - 3.5, HELTER.deck - 0.12, HELTER.deck + 0.015, -1.6, -0.62, { tint: 0xe8c890, bevel: 0.015 }); for (const z of [-1.4, -0.82]) beam(k, paint("paint", NAVY), [8.9, HELTER.deck - 0.14, z], [SLIDE - 3.7, HELTER.deck - 0.9, z], 0.07); takeoff(k, [8.7, -1.55], [8.7, -0.67], HELTER.deck + 0.015);
   for (const e of [-1, 1]) { bulbs(k, [SLIDE - 3.4, 11.2, e * 0.6], [0, 5.5, 0], 18, 0.9, 6); bulbs(k, [-7.3, 5.2, e * 7.6], [0, 5.5, 0], 14, 0.5, 6); }
   for (const team of [0, 1] as const) plan.post([SLIDE + 1.4, HELTER.deck, -2.8], [SLIDE + (team ? -1.4 : 0.2), HELTER.deck, -3], { team, marksman: true });
-  // words can't be mirrored, so both ends are written here
+  // both ends are written here, because each has its own words
   const lit = { lit: true } as const; for (const [e, one, two, three, out] of [[1, "HOOK A DUCK", "COCONUT SHY", "CANDY FLOSS", "FAIR ENOUGH"], [-1, "EVERYONE LOSES", "ALL ARE FIXED", "TIN CAN ALLEY", "NO REFUNDS"]] as const) {
     const f = { k, side: "x-", at: 10.62 } as const; signboard(f, one, e * 10.9, 2.98, 0.3, { board: paint("paint", NAVY) }); signboard(f, two, e * 16.4, 2.98, 0.32, { board: paint("paint", RED) }); signboard(f, three, e * 22, 2.98, 0.32, { board: paint("paint", e > 0 ? 0xb85a80 : TEAL) });
     signboard({ k, side: "x+", at: -9 }, e > 0 ? "PENNY ARCADE" : "FUN HOUSE", e * 15.8, 2.86, 0.46, { board: paint("paint", NAVY), ...lit }); signboard({ k, side: e > 0 ? "z-" : "z+", at: e * 10.6 }, e > 0 ? "THIS WAY TO WIN" : "MIND YOUR HEAD", -14.2, 2.8, 0.3, { board: paint("paint", MUSTARD), ink: 0x3a2418 });

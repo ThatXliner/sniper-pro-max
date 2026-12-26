@@ -4,11 +4,15 @@ import { Collision } from "../src/engine/world";
 import { Nav } from "../src/game/nav";
 import { Kit } from "../src/world/kit";
 import { building, STYLES, type StyleId } from "../src/world/parts/buildings";
-import type { V3 } from "../src/world/parts/forms";
+import type { Dir, V3 } from "../src/world/parts/forms";
+import { poster, signboard } from "../src/world/parts/inside";
 import { colonnade, curtainWall, roundTower, vault } from "../src/world/parts/masonry";
 import { place, Plan } from "../src/world/parts/plan";
 import { conveyor, scaffold, trussTower } from "../src/world/parts/steel";
 import { bridge, stairs, tunnel } from "../src/world/parts/ways";
+import { container } from "../src/world/steelwork";
+import { hexLinear } from "../src/world/surfaces";
+import { Lettered, reads } from "./lettered";
 
 const field = (draw: (k: Kit) => void) => { const k = new Kit(); k.slab("gravel", -20, 20, -0.5, 0, -20, 20, { bevel: 0 }); draw(k); return k; };
 const far = 1.2;
@@ -41,6 +45,14 @@ const CLIMBS: [string, (k: Kit) => void, V3, V3][] = [
 ];
 for (const [name, draw, from, to] of CLIMBS) test(`bots get through or up ${name}`, () => { const k = field(draw); expect(backwards(k)).toBe(0); expect(walks(k, from, to)).toBe("yes"); });
 
+test("boards, posters and containers read left to right on every side, on the mirrored half too", () => {
+  for (const flip of [false, true]) for (const side of ["x+", "x-", "z+", "z-"] as Dir[]) {
+    const k = new Lettered((k) => place(k, { yaw: Math.PI, flip }, () => { signboard({ k, side, at: 3 }, "NORTH HALL", 2, 3); poster({ k, side, at: 3 }, "cafe", -4, 3); container(k, 20, 0, 20, 6.06, side[0] as "x" | "z", { tint: 0xa04030, ink: 0x00ff00, brand: "KELP" }); }));
+    expect(k.strokes.length).toBeGreaterThan(20); expect(k.unreadable()).toEqual([]); expect(reads(k.batches.get("signs")!)).toBe(true);
+    // a container's words are the only green on it
+    const steel = k.batches.get("shipPaint")!, green = hexLinear(0x00ff00), ink = steel.idx.filter((i) => green.every((c, j) => steel.col[i * 3 + j] === c)); expect(ink.length).toBeGreaterThan(300); expect(reads({ ...steel, idx: ink })).toBe(true); expect(backwards(k)).toBe(0);
+  }
+});
 test("a turned and flipped part keeps its faces outward and its collision with it", () => {
   const k = field((k) => place(k, { x: 5, z: 3, yaw: 0.7, flip: true }, () => { building(k, { x0: -5, x1: 5, z0: -5, z1: 5, floors: 1, style: "cottage", doors: [["z-", 1]] }); })); expect(backwards(k)).toBe(0);
   const w = new Collision(k.soup), p = (x: number, z: number) => new THREE.Vector3(5 + Math.cos(0.7) * -x + Math.sin(0.7) * z, 1.5, 3 + Math.sin(0.7) * x + Math.cos(0.7) * z); expect(w.clear(p(1, -8), p(1, -3.5))).toBe(true); expect(w.clear(p(-3.4, -8), p(-3.4, -3.5))).toBe(false);

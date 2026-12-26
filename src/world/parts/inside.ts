@@ -1,7 +1,7 @@
 import type { Kit } from "../kit";
 import type { PropId } from "../props";
 import { SIGNS, SIGN_SHEET, type SignId } from "../signs";
-import { letters, shade, textWidth } from "../steelwork";
+import { letters, shade, textWidth, write } from "../steelwork";
 import type { SurfaceId } from "../surfaces";
 import { GLOW, IRON, on, paint, spot, unseen, yawOf, type BoxOpts, type Face, type Paint, type Rect, type V3 } from "./forms";
 import { place } from "./plan";
@@ -87,14 +87,14 @@ export function bulbs(k: Kit, a: V3, b: V3, n = 14, sag = 0.4, power = 7) { cons
 /** A picture from the sign sheet, centred on a wall `y` up. */
 export function poster(f: Face, id: SignId, u: number, y: number, scale = 1, o = 0.012) {
   const [px, py, pw, ph, metres] = SIGNS[id], w = (metres * scale) / 2, h = (w * ph) / pw, yaw = yawOf(f.side), c = Math.cos(yaw), s = Math.sin(yaw), [x, , z] = spot(f, u, y, o), e = 2;
-  const P = (a: number, b: number): V3 => [x + c * a * w, y + b * h, z - s * a * w], U = (a: number, b: number): [number, number] => [(a ? px + pw - e : px + e) / SIGN_SHEET, 1 - (b ? py + e : py + ph - e) / SIGN_SHEET];
+  const P = (a: number, b: number): V3 => [x + c * a * w, y + b * h, z - s * a * w], U = (a: number, b: number): [number, number] => [(!!a !== f.k.mirrored ? px + pw - e : px + e) / SIGN_SHEET, 1 - (b ? py + e : py + ph - e) / SIGN_SHEET];
   f.k.poly("signs", [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], [s, 0, c], [U(0, 0), U(1, 0), U(1, 1), U(0, 1)], 0xffffff, false);
 }
 /** Painted board with your own words on it. Capitals, digits and - ! . only (no B, J, Q, X, Z, 6, 8 or 9). */
 export function signboard(f: Face, text: string, u: number, y: number, size = 0.5, o: { board?: Paint; ink?: number; lit?: boolean } = {}) {
   const w = textWidth(text, size), hi = size * 1.7, wide = w + size * 1.2, m = o.board ?? paint("wood", 0x4a6a60); on(f, m.surf, u, y, 0.05, wide, hi, 0.08, { tint: m.tint, bevel: 0.015 }); for (const q of [0, hi - 0.05]) on(f, "wood", u, y + q, 0.09, wide + 0.06, 0.05, 0.05, { tint: shade(m.tint, 0.7) });
   const yaw = yawOf(f.side), r: V3 = [Math.cos(yaw), 0, -Math.sin(yaw)], n: V3 = [Math.sin(yaw), 0, Math.cos(yaw)], c = spot(f, u, y + size * 0.35, 0.097);
-  for (const q of letters(text, -w / 2, 0, size, 0.13)) f.k.poly("limewash", q.map(([a, b]): V3 => [c[0] + r[0] * a, c[1] + b, c[2] + r[2] * a]), n, q, o.ink ?? 0xf4ead4, false, false);
+  write(f.k, "limewash", letters(text, -w / 2, 0, size, 0.13), 0, (a, b) => [c[0] + r[0] * a, c[1] + b, c[2] + r[2] * a], n, o.ink ?? 0xf4ead4);
   if (o.lit) f.k.lamp(spot(f, u, y + hi + 0.5, GLOW), 0xffd9a8, 9, 6);
 }
 /** Rows of seats facing `yaw`, `cols` wide, with an aisle up the middle when there are five or more. `rise` lifts each row over the last. The backs are low enough to see and step over. */

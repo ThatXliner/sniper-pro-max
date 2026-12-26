@@ -51,21 +51,25 @@ const cut = (p: V2[], at: number, keep: 1 | -1): V2[] => p.flatMap((a, i) => {
 });
 interface Paint { shapes: V2[][]; tint: number }
 
+/** Puts writing on a wall. `at` says where a point of it goes. On a half that will be swapped left for right it's swapped first, about `mid`, so it comes out readable. Its uv always runs the way it reads. */
+export function write(k: Kit, s: SurfaceId, shapes: V2[][], mid: number, at: (u: number, v: number) => V3, n: V3, tint: number, soup = false) {
+  for (const q of shapes) { const uv = k.mirrored ? [...q].reverse() : q; k.poly(s, uv.map(([u, v]) => at(k.mirrored ? 2 * mid - u : u, v)), n, uv, tint, false, soup); }
+}
 /** Lettering on a flat face. */
-export function paint(k: Kit, f: Face, p: Paint, lift = 0.006, s: SurfaceId = "shipPaint") { for (const q of p.shapes) k.poly(s, q.map(([u, v]) => on(f, u, v, lift)), f.n, q, p.tint, false, false); }
+export function paint(k: Kit, f: Face, p: Paint, lift = 0.006, s: SurfaceId = "shipPaint") { const us = p.shapes.flat().map((q) => q[0]); write(k, s, p.shapes, (Math.min(...us) + Math.max(...us)) / 2, (u, v) => on(f, u, v, lift), f.n, p.tint); }
 
 /** Pressed steel sheet with folded ribs. Lettering follows the folds, the way sprayed paint does. */
 function ribs(k: Kit, f: Face, w: number, h: number, depth: number, tint: number, marks: Paint[] = []) {
   const n = Math.max(1, Math.round(w / 0.278)), p = w / n, line: V2[] = [[0, 0]];
   for (let i = 0; i < n; i++) line.push([(i + 0.14) * p, 0], [(i + 0.36) * p, -depth], [(i + 0.64) * p, -depth], [(i + 0.86) * p, 0]);
-  line.push([w, 0]);
+  line.push([w, 0]); /** the whole side is swapped on a mirrored half, so its words read and stay in their places */ const swap = (q: V2[]) => (k.mirrored ? q.map(([u, v]): V2 => [w - u, v]).reverse() : q);
   for (let i = 0; i + 1 < line.length; i++) {
     const [u0, d0] = line[i]!, [u1, d1] = line[i + 1]!, L = Math.hypot(u1 - u0, d1 - d0), nu = -(d1 - d0) / L, nn = (u1 - u0) / L;
     const nor = [0, 1, 2].map((j) => f.u[j]! * nu + f.n[j]! * nn) as V3;
     k.poly("shipPaint", [on(f, u0, 0, d0), on(f, u1, 0, d1), on(f, u1, h, d1), on(f, u0, h, d0)], nor, [[u0, 0], [u1, 0], [u1, h], [u0, h]], tint, false, false);
     for (const m of marks) for (const q of m.shapes) {
-      const c = cut(cut(q, u0, 1), u1, -1); if (c.length < 3) continue;
-      k.poly("shipPaint", c.map(([u, v]) => on(f, u, v, d0 + ((d1 - d0) * (u - u0)) / (u1 - u0) + 0.005)), nor, c, m.tint, false, false);
+      const c = cut(cut(swap(q), u0, 1), u1, -1); if (c.length < 3) continue;
+      k.poly("shipPaint", c.map(([u, v]) => on(f, u, v, d0 + ((d1 - d0) * (u - u0)) / (u1 - u0) + 0.005)), nor, c.map(([u, v]) => [k.mirrored ? w - u : u, v]), m.tint, false, false);
     }
   }
 }

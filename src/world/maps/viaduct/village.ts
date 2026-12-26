@@ -26,7 +26,7 @@ function inn(k: Kit, plan: Plan): Built {
   return b;
 }
 
-/** Both halves at once, because a mirrored sign reads backwards. */
+/** Both halves at once, because each has its own words. */
 export function signs(k: Kit, halt: number) {
   for (const s of [1, -1]) { signboard({ k, side: s > 0 ? "z-" : "z+", at: s * 12.16 }, s > 0 ? "THE STOPPED TRAIN" : "THE SLOW COACH", 24, LEAD - 0.5, 0.42, { board: paint("wood", s > 0 ? 0x2f5a4a : 0x7a2f34) }); signboard({ k, side: "x-", at: 9 }, s > 0 ? "UPPER HALT" : "LOWER HALT", s * 127.6, halt + 2.5, 0.32, { board: paint("wood", 0x2f5a4a) }); }
 }

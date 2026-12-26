@@ -1,7 +1,7 @@
 /** Signs, tubes, awnings and machines: everything on the street that's switched on. */
 import type { Kit } from "../../kit";
 import { beam, GLOW, on, paint, prism, sign, spot, unseen, yawOf, type Face, type V2, type V3 } from "../../parts/forms";
-import { letters, textWidth } from "../../steelwork";
+import { letters, textWidth, write } from "../../steelwork";
 
 export type Hue = "rose" | "teal" | "amber" | "blue";
 const TUBE = { rose: "neonRose", teal: "lampTeal", amber: "lampAmber", blue: "winBlue" } as const, LIGHT: Record<Hue, number> = { rose: 0xff9aa4, teal: 0x48e0d4, amber: 0xffa04a, blue: 0x7fa4ff };
@@ -11,7 +11,7 @@ const DARK = 0x1c1e24;
 export function neon(f: Face, text: string, u: number, y: number, size: number, hue: Hue, o: { board?: number | false; power?: number; second?: Hue } = {}) {
   const { k } = f, w = textWidth(text, size), wide = w + size * 1.1, hi = size * 1.8, yaw = yawOf(f.side), r: V3 = [Math.cos(yaw), 0, -Math.sin(yaw)], n: V3 = [Math.sin(yaw), 0, Math.cos(yaw)];
   if (o.board !== false) { on(f, "enamel", u, y, 0.07, wide, hi, 0.14, { tint: o.board ?? DARK, bevel: 0.02 }); for (const q of [0.05, hi - 0.09]) on(f, TUBE[o.second ?? hue], u, y + q, 0.155, wide - 0.1, 0.035, 0.03); }
-  const c = spot(f, u, y + size * 0.4, o.board === false ? 0.09 : 0.165); for (const q of letters(text, -w / 2, 0, size, 0.12)) k.poly(TUBE[hue], q.map(([a, b]): V3 => [c[0] + r[0] * a, c[1] + b, c[2] + r[2] * a]), n, q, 0xffffff, false);
+  const c = spot(f, u, y + size * 0.4, o.board === false ? 0.09 : 0.165); write(k, TUBE[hue], letters(text, -w / 2, 0, size, 0.12), 0, (a, b) => [c[0] + r[0] * a, c[1] + b, c[2] + r[2] * a], n, 0xffffff, true);
   if (o.power !== 0) k.lamp(spot(f, u, y + hi / 2, GLOW), LIGHT[hue], o.power ?? 12, 9);
 }
 /** A sign standing out from a wall with its letters one over the other, lit from inside or in tube. It's a real box: you can get up on it. */
@@ -21,7 +21,7 @@ export function blade(f: Face, u: number, y: number, text: string, hue: Hue, o: 
   for (const e of [-1, 1]) {
     const n: V3 = X ? [0, 0, e] : [e, 0, 0], face = u + e * (T / 2 + 0.012), mid = f.at + s * m, dir = X ? e : -e, P = (a: number, b: number, off: number): V3 => (X ? [mid + dir * a, b, face + e * off] : [face + e * off, b, mid + dir * a]), W = deep / 2 - 0.05;
     if (o.lit) k.poly(hue === "blue" || hue === "teal" ? "winBlue" : "winWarm", [P(-W, y + 0.06, 0), P(W, y + 0.06, 0), P(W, y + high - 0.06, 0), P(-W, y + high - 0.06, 0)], n, [[0, 0], [1, 0], [1, 1], [0, 1]], 0xffffff, false); else for (const a of [-W, W]) k.box(TUBE[hue], ...P(a, y + 0.1, 0.01), 0.03, high - 0.2, 0.03, { solid: false, bevel: 0 });
-    [...text].forEach((ch, i) => { const b = y + high - pitch * (i + 1); for (const q of letters(ch, -size / 3, 0, size, o.lit ? 0.17 : 0.13)) k.poly(o.lit ? "enamel" : TUBE[hue], q.map(([a, c]) => P(a, b + c, 0.02)), n, q, o.lit ? (hue === "rose" ? 0xa82434 : 0x24304a) : 0xffffff, false); });
+    [...text].forEach((ch, i) => { const b = y + high - pitch * (i + 1); write(k, o.lit ? "enamel" : TUBE[hue], letters(ch, -size / 3, 0, size, o.lit ? 0.17 : 0.13), 0, (a, c) => P(a, b + c, 0.02), n, o.lit ? (hue === "rose" ? 0xa82434 : 0x24304a) : 0xffffff, true); });
   }
   k.lamp(X ? [f.at + s * (deep + 1), y + high / 2, u] : [u, y + high / 2, f.at + s * (deep + 1)], LIGHT[hue], 11, 8);
 }

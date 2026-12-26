@@ -5,9 +5,10 @@ import { IR_NAMES } from "../src/engine/space";
 import { Collision } from "../src/engine/world";
 import { TRIALS, attempt, leaps, linksOf } from "../src/game/links";
 import { Nav } from "../src/game/nav";
-import { buildKit, loadMap } from "../src/world/build";
+import { loadMap } from "../src/world/build";
 import { CATALOGUE, SIZES } from "../src/world/catalogue";
 import { Kit, type MapDef } from "../src/world/kit";
+import { Lettered } from "./lettered";
 
 setDefaultTimeout(60_000);
 const v = (p: readonly number[], up = 0) => new THREE.Vector3(p[0], p[1]! + up, p[2]), bytes = (f: string) => (existsSync(f) ? statSync(f).size : 0);
@@ -15,8 +16,8 @@ const missing = (files: string[]) => files.filter((f) => !bytes(`public/${f}`));
 
 // every check of one map shares one copy of it, which is let go before the next is built
 for (const { id, size, blurb } of CATALOGUE) describe(id, () => {
-  let on: { def: MapDef; kit: Kit; world: Collision; nav: Nav } | null = null;
-  beforeAll(async () => { const def = await loadMap(id), kit = buildKit(def), world = new Collision(kit.soup); on = { def, kit, world, nav: new Nav(world, def) }; });
+  let on: { def: MapDef; kit: Lettered; world: Collision; nav: Nav } | null = null;
+  beforeAll(async () => { const def = await loadMap(id), kit = new Lettered(def.build), world = new Collision(kit.soup); on = { def, kit, world, nav: new Nav(world, def) }; });
   afterAll(() => { on = null; });
 
   test("it's in the catalogue under its own name, with its picture, its light and its sounds", () => {
@@ -37,6 +38,7 @@ for (const { id, size, blurb } of CATALOGUE) describe(id, () => {
     } }
     expect(per).toEqual({});
   });
+  test("every sign reads left to right, on both halves", () => { expect(on!.kit.unreadable()).toEqual([]); });
   test("bots can walk to every fighting spot, spawn and lane point, and see somebody from nearly all of them", () => {
     const { def, world, nav } = on!, off = (p: number[]) => { const q = v(p), i = nav.nearest(q); return i < 0 ? 99 : Math.hypot(nav.x[i]! - q.x, nav.y[i]! - q.y, nav.z[i]! - q.z); };
     const lost = [...def.posts.flatMap((p) => [p.cover, p.peek]), ...def.spawns.flat(), ...def.lanes.flat()].filter((p) => off(p) > 1.1).map((p) => p.map((x) => +x.toFixed(1)).join(",")); expect(lost).toEqual([]);
