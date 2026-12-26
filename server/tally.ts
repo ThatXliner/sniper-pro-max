@@ -16,7 +16,8 @@ const WORD = /^[\w .:+'-]*$/, ID = /^[\w-]{8,64}$/;
 /** The longest each text can be. */
 const TEXT = { map: 32, mode: 32, bots: 24, gun: 40, character: 32, legs: 16, second: 40, knife: 40, nade: 40, parts: 160 } as const;
 /** The most each number can be. A match over any of these is made up. Seconds are 6 hours. */
-const MOST = { level: 1000, seconds: 6 * 3600, kills: 1000, assists: 1000, deaths: 1000, streak: 1000, heads: 1000, shots: 100_000, hits: 100_000, points: 10_000_000, xp: 10_000_000, longest: 3000, multi: 100, triples: 1000, walls: 1000 } as const;
+/** The most of each a real match could hold. More than that and it was made up, or a tab left open for a day. */
+export const MOST = { level: 1000, seconds: 6 * 3600, kills: 1000, assists: 1000, deaths: 1000, streak: 1000, heads: 1000, shots: 100_000, hits: 100_000, points: 10_000_000, xp: 10_000_000, longest: 3000, multi: 100, triples: 1000, walls: 1000 } as const;
 const RESULTS = ["won", "lost", "left"], WEAPONS = 40, YEAR = /^\d{4}$/;
 /** What each weapon row can hold. */
 const SHOTS = { kills: 1000, heads: 1000, shots: MOST.shots, hits: MOST.hits } as const;

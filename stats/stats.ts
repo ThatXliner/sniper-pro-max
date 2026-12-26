@@ -36,7 +36,7 @@ function draw(s: Stats, pick: (year: number | null) => void) {
   const lm = top(s.legs, "matches"), legs = s.legs.length ? section("Classic or Flow", "Matches by movement style.", rows(...s.legs.map((r) => bar(nice(r.legs), Number(r.matches), lm, n(r.matches), `${rate(r.perMinute)} kills per minute, ${rate(r.kd)} K/D`)))) : null;
   const days = fill(s.series), most = Math.max(1, ...days.map(([, c]) => c)), fmt = (k: string) => (s.series.unit === "month" ? k : new Date(k).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }));
   const chart = days.length ? section(s.series.unit === "day" ? "Matches per day" : "Matches per month", "", h("div", { class: "cols", role: "img", "aria-label": `Matches per ${s.series.unit}, busiest ${n(most)}` }, ...days.map(([k, c]) => h("i", { style: `height:${(c / most) * 100}%`, title: `${fmt(k)}: ${n(c)}` }))), h("div", { class: "axis" }, h("span", null, fmt(days[0]![0])), h("span", null, `busiest: ${n(most)}`), h("span", null, fmt(days.at(-1)![0])))) : null;
-  ROOT.replaceChildren(years, lead, big, ...(lv.length ? [levels] : []), ...(s.weapons.length ? [weapons] : []), picks, maps, ...(legs ? [legs] : []), ...(chart ? [chart] : []), h("footer", null, "Every finished match counts, once. No names, only totals. Days are in UTC."));
+  ROOT.replaceChildren(years, lead, big, ...(lv.length ? [levels] : []), ...(s.weapons.length ? [weapons] : []), picks, maps, ...(legs ? [legs] : []), ...(chart ? [chart] : []), h("footer", null, "Every finished match counts, once. No names, only totals. Days are in UTC. Before 26 December 2026 only kills, deaths and time were kept, so headshots, accuracy, weapons and Classic or Flow count from then."));
 }
 
 async function show(year: number | null) {

@@ -18,3 +18,4 @@ test("imported matches show up in the totals the page reads", async () => {
   const tally = openTally(path), body = await (tally.handle(new Request("http://x/api/stats"), "") as Response).json() as any; tally.close();
   expect(body.totals).toMatchObject({ players: 1, matches: 2, kills: 10 }); expect(body.years).toEqual([2026, 2025]); expect(body.levels[0]).toMatchObject({ bots: "normal", kills: 10 });
 });
+test("a match longer than a real one could be is left out", () => { const { toMatch } = require("../tools/backfill-stats"); expect(toMatch({ id: "a", player: "p", at: 1, seconds: 60_000 })).toBeNull(); expect(toMatch({ id: "b", player: "p", at: 1, seconds: 600 })).not.toBeNull(); });
