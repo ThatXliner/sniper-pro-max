@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { newContact, type Collision } from "../engine/world";
 import type { MapDef, Post } from "../world/kit";
 import { noTags, segSeg, type Actor, type Hit, type Person } from "./actor";
+import { Credit } from "./credit";
 import type { Bullets } from "./bullets";
 import { choose, drillOf, scoped, type Drill } from "./arsenal";
 import { NADES, blastAt, fitted, rapid, weaponOf, RIFLES, type BotSkill, type Held, type Legs, type NadeId, type Rifle } from "./config";
@@ -45,7 +46,7 @@ export interface SquadHooks {
 }
 
 export class Bot implements Actor {
-  readonly human = false; /** a person in a live game, drawn from what the server says */ real = false; /** counts lives, so news about an old one can be ignored */ life = 0; air = 0; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0;
+  readonly human = false; /** a person in a live game, drawn from what the server says */ real = false; /** counts lives, so news about an old one can be ignored */ life = 0; air = 0; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit();
   pos = new THREE.Vector3(0, -50, 0); vel = new THREE.Vector3(); yaw = 0; pitch = 0;
   brain: Brain = { do: "dead", at: -99 };
   target: Actor | null = null; seen = false; heat = 0; react = 0; burst = 0; nextShot = 0; charge = 0;
@@ -78,7 +79,7 @@ export class Bot implements Actor {
   }
   hurt(h: Hit) {
     if (!this.alive) return false;
-    this.hp -= h.from.human ? h.damage : h.damage * 0.34; this.flinch = 1; this.wound = { by: h.from, from: h.from.pos.clone(), weapon: h.weapon };
+    const dealt = h.from.human ? h.damage : h.damage * 0.34; this.hp -= dealt; this.credit.hurt(this, h.from, dealt, h.weapon); this.flinch = 1; this.wound = { by: h.from, from: h.from.pos.clone(), weapon: h.weapon };
     if (this.hp > 0) return false;
     this.alive = false; this.deaths++;
     this.rig.startRagdoll(this.vel, h.point, h.dir.clone().multiplyScalar(h.from.human ? (h.zone === "head" ? 9 : 7) : 3).add(new THREE.Vector3(0, h.zone === "head" ? 1.6 : 0.8, 0)));

@@ -1,5 +1,5 @@
 /** What adds up from match to match, and what only the best of counts. */
-const SUM = ["seconds", "kills", "heads", "deaths", "shots", "hits", "points", "xp", "triples", "walls", "finished", "won"] as const, BEST = ["longest", "best", "bestMulti"] as const;
+const SUM = ["seconds", "kills", "assists", "heads", "deaths", "shots", "hits", "points", "xp", "triples", "walls", "finished", "won"] as const, BEST = ["longest", "best", "bestMulti"] as const;
 /** What's kept for each weapon. Shots and hits count the same way the totals do, so knives and grenades have none. */
 const GUN = ["kills", "heads", "shots", "hits"] as const;
 export type Gun = Record<(typeof GUN)[number], number>;
@@ -7,7 +7,7 @@ export type Guns = Record<string, Gun>;
 export const noGun = (): Gun => ({ kills: 0, heads: 0, shots: 0, hits: 0 });
 /** `finished` is matches played to the end. `xp` is the points that count toward your level. */
 export type Totals = Record<(typeof SUM)[number] | (typeof BEST)[number], number> & { guns: Guns };
-export const none = (): Totals => ({ seconds: 0, kills: 0, heads: 0, deaths: 0, shots: 0, hits: 0, points: 0, xp: 0, triples: 0, walls: 0, finished: 0, won: 0, longest: 0, best: 0, bestMulti: 0, guns: {} });
+export const none = (): Totals => ({ seconds: 0, kills: 0, assists: 0, heads: 0, deaths: 0, shots: 0, hits: 0, points: 0, xp: 0, triples: 0, walls: 0, finished: 0, won: 0, longest: 0, best: 0, bestMulti: 0, guns: {} });
 
 const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(v, 1e12) : 0), fields = (v: unknown) => (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
 /** Totals from storage or the wire. Whatever is missing or makes no sense counts as nothing. */

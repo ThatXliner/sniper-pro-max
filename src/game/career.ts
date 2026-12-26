@@ -2,7 +2,7 @@ import type { Score } from "./score";
 import { none, plus, readTotals, since, type Totals } from "./totals";
 
 const KEY = "sniper-pro-max-career";
-const of = (s: Score): Totals => ({ ...none(), seconds: s.seconds, kills: s.kills, heads: s.heads, deaths: s.deaths, shots: s.shots, hits: s.hits, points: s.points, xp: s.xp, triples: s.triples, walls: s.walls, longest: s.longest, best: s.best, bestMulti: s.bestMulti, guns: structuredClone(s.guns) });
+const of = (s: Score): Totals => ({ ...none(), seconds: s.seconds, kills: s.kills, assists: s.assists, heads: s.heads, deaths: s.deaths, shots: s.shots, hits: s.hits, points: s.points, xp: s.xp, triples: s.triples, walls: s.walls, longest: s.longest, best: s.best, bestMulti: s.bestMulti, guns: structuredClone(s.guns) });
 
 /** Everything you've done in this browser. */
 export class Career {

@@ -204,7 +204,7 @@ export class Menu {
   }
   private report(r: Result) {
     const s = r.score, d = h("section", "report", `<h1${r.won ? "" : ' class="lost"'}>${r.won ? "You won" : `${r.foe ?? "They"} won`}</h1><p class="line">${r.you} to ${r.them} in ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, "0")}</p>`);
-    d.append(h("dl", "", [["Kills", s.kills], ["Headshots", s.kills ? `${s.heads} (${Math.round((s.heads / s.kills) * 100)}%)` : 0], ["Deaths", s.deaths], ["Accuracy", `${Math.round(s.accuracy * 100)}%`], ["Longest", `${Math.round(s.longest)} m`], ["Best run", s.best], ["Points", s.points.toLocaleString("en")]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")));
+    d.append(h("dl", "", [["Kills", s.kills], ["Assists", s.assists], ["Headshots", s.kills ? `${s.heads} (${Math.round((s.heads / s.kills) * 100)}%)` : 0], ["Deaths", s.deaths], ["Accuracy", `${Math.round(s.accuracy * 100)}%`], ["Longest", `${Math.round(s.longest)} m`], ["Best run", s.best], ["Points", s.points.toLocaleString("en")]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")));
     const used = Object.entries(s.guns).filter(([, g]) => g.kills || g.shots).sort((a, b) => b[1].kills - a[1].kills || b[1].shots - a[1].shots);
     if (used.length) d.append(h("ul", "used", used.map(([name, g]) => `<li><b>${name}</b> ${line(g, "No kills")}</li>`).join("")));
     if (!s.practice) d.append(rank(this.account.totals.xp, s.xp)); return d;

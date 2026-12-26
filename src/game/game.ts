@@ -10,6 +10,7 @@ import { Hud, type Marker } from "../ui/hud";
 import { TIPS } from "../ui/sandbox";
 import { mapById } from "../world/build";
 import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from "./actor";
+import { Credit } from "./credit";
 import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
@@ -66,7 +67,7 @@ const STEADY = 0.6;
 /** The person at the keyboard, as the bots and bullets see them. */
 class Self implements Person {
   readonly name = "You"; notice = 0; decoy: Person["decoy"] = null; readonly team = 0 as const; readonly human = true;
-  alive = false; hp = 100; /** it never goes below this */ least = -Infinity; kills = 0; deaths = 0; heads = 0; hitAt = -99;
+  alive = false; hp = 100; /** it never goes below this */ least = -Infinity; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit(); hitAt = -99;
   constructor(public body: Player, private onHurt: (h: Hit) => void, readonly id = 1) {}
   get pos() { return this.body.pos; } get vel() { return this.body.vel; }
   eye(o: THREE.Vector3) { return this.body.eyePos(o); }
@@ -77,7 +78,7 @@ class Self implements Person {
     const [dh, th] = segSeg(a, b, eye, eye); if (dh < 0.14) return { zone: "head" as const, t: th, point: a.clone().lerp(b, th) };
     const [d, t] = segSeg(a, b, lo, hi); return d < 0.25 ? { zone: "torso" as const, t, point: a.clone().lerp(b, t) } : null;
   }
-  hurt(h: Hit) { if (!this.alive) return false; this.hp = Math.max(this.least, this.hp - h.damage); this.onHurt(h); return this.hp <= 0; }
+  hurt(h: Hit) { if (!this.alive) return false; this.hp = Math.max(this.least, this.hp - h.damage); this.credit.hurt(this, h.from, h.damage, h.weapon); this.onHurt(h); return this.hp <= 0; }
 }
 
 export class Game {
@@ -246,6 +247,7 @@ export class Game {
         this.report(b, dir, r, !!m.quiet);
       },
       hurt: (from, m) => { if (!this.self.alive) return; this.self.hp = m.hp; this.onHurt({ zone: m.head ? "head" : "torso", point: this.player.eyePos(), dir: new THREE.Vector3(), damage: m.damage, from, weapon: m.gun, distance: from.pos.distanceTo(this.player.pos), tags: noTags() }, true); },
+      helped: (v, gun, kill) => this.cheer(v, gun, kill),
       kill: (k, x, gun, head, at, dir) => { if (!k.you && shatters(gun)) this.shatter(at, dir); if (this.phase === "playing" || this.phase === "paused") this.mine = !!k.you; if (this.phase === "playing" || this.phase === "paused") this.hud.kill({ ...k, name: k.you ? "You" : k.name }, { ...x, name: x.you ? "You" : x.name }, gun, head); },
       nade: (key, m, b) => this.lobbed(key, b, m.kind, v(m.p), v(m.v)),
       // a stun from your own side leaves you alone
@@ -360,9 +362,21 @@ export class Game {
     const d = Math.atan2(h.from.pos.x - this.player.pos.x, -(h.from.pos.z - this.player.pos.z)); this.hud.hurtFrom(d + this.player.yaw);
     if (this.self.hp <= 0) {
       this.gadgets.toss(this.player, true); this.gadgets.rest(); this.player.hard = false;
-      const own = h.from === this.self; this.self.alive = false; this.self.deaths++; if (!own) h.from.kills++; this.score.died(); this.killer = own ? null : h.from; if (!own) this.nemesis = h.from; this.wait.die(this.picking); this.offer(true); this.player.releaseHook(false); this.audio.play("die"); this.audio.clarity(0.25); this.input.release("fire");
+      const own = h.from === this.self; this.self.alive = false; this.self.deaths++; if (!own) h.from.kills++; this.score.died(); if (!own && !this.live) this.helped(this.self, h.from); this.killer = own ? null : h.from; if (!own) this.nemesis = h.from; this.wait.die(this.picking); this.offer(true); this.player.releaseHook(false); this.audio.play("die"); this.audio.clarity(0.25); this.input.release("fire");
       this.hud.deadBy(own ? `<b>That was yours</b><span>${h.weapon}</span>` : `<b>${h.from.name}${this.badge(h.from)}</b><span>${h.weapon}, ${Math.round(h.distance)} m</span>`); this.point(1, h.from, this.self, h.weapon, h.zone === "head");
     }
+  }
+  /** Pays whoever hurt `v` before `killer` finished them: an assist, or a kill of their own when they did most of it. The feed and the match score stay the killer's. */
+  private helped(v: Actor, killer: Actor) {
+    const { kills, assists } = v.credit.settle(v, killer);
+    for (const [list, kill] of [[kills, true], [assists, false]] as const) for (const { who, weapon } of list) { if (kill) who.kills++; else who.assists++; if (who.human) this.cheer(v as Bot, weapon, kill); }
+  }
+  /** Your own share of somebody else's kill, with the same toast and XP a kill of yours gets. */
+  private cheer(v: Bot, weapon: string, kill: boolean) {
+    const had = this.score.xp, earns = v.real || earnsXp(levelOf(this.settings)), r = kill ? this.score.helpedKill(weapon, this.player.pos.distanceTo(v.pos), this.now, earns) : null, awards = r ? r.awards : [this.score.assist(earns)];
+    const earned = this.score.practice ? 0 : this.score.xp - had, bonus = earned - awards.reduce((n, a) => n + a.points, 0);
+    if (earned) { this.hud.awards(bonus > 0 ? [...awards, { text: "Chain bonus", points: bonus }] : awards, " XP"); this.onXp(); } else this.hud.awards(this.sandbox ? awards.map((a) => ({ ...a, points: 0 })) : awards);
+    if (r?.multi) this.hud.multikill(r.multi.level, r.multi.name);
   }
   private point(team: 0 | 1, k: Actor, v: Actor, gun: string, head: boolean) {
     if (this.live) return; // the server keeps score, and its feed arrives a moment later
@@ -388,13 +402,13 @@ export class Game {
     const bot = v as Bot, dir = new THREE.Vector3().subVectors(p, from.pos).setY(0).normalize();
     if (zone === "head" && killed) this.fx.headshot(p, dir, bot.team === 1 ? 0xff1f52 : 0x2fd0ff); else this.fx.body(p, dir);
     if (this.coda > 0) return; // the match is over, so a late one only looks good
-    if (killed) { this.audio.play("bodyfall", { at: v.pos, gain: 1, delay: 0.45, vary: 0.1 }); if (!from.human) { from.kills++; this.point(from.team, from, v, weapon, zone === "head"); } }
+    if (killed) { this.audio.play("bodyfall", { at: v.pos, gain: 1, delay: 0.45, vary: 0.1 }); if (!from.human) { from.kills++; if (!this.live) this.helped(v, from); this.point(from.team, from, v, weapon, zone === "head"); } }
     if (!from.human) return;
     this.score.hit(tags, weapon); this.hud.hitmark(zone === "head", killed); this.reel.tape.note("hit", zone === "head", killed);
     // A kill waits for the gun's own crack to pass, so its click and crunch land in the clear.
     const far = Math.min(0.1, dist / 700), head = zone === "head", hear = head || killed ? 0.1 + far : Math.max(0.03, far);
     if (!killed) { this.audio.hit("mark", hear, head ? 1.5 : 1); return; }
-    this.gadgets.reward(); this.self.kills++; if (zone === "head") this.self.heads++;
+    this.gadgets.reward(); this.self.kills++; if (zone === "head") this.self.heads++; if (!this.live) this.helped(v, this.self);
     const saved = !!bot.target && !bot.target.human && this.now - bot.lastSeen < 1;
     const info = { zone, distance: dist, tags, revenge: this.nemesis === v, saved, weapon }, had = this.score.xp, r = this.score.kill(info, this.now, bot.real || earnsXp(levelOf(this.settings))); this.reel.kill({ ...info, tags: { ...tags }, chain: this.score.chained, run: this.score.run }); this.reel.tape.note("kill", weapon, v.name, zone === "head", this.rigs.indexOf(bot.rig), p, from.pos.clone().setY(from.pos.y + 1.5), this.score.chained); if (this.nemesis === v) this.nemesis = null;
     this.audio.dip(hear, head ? 0.35 : 0.45); this.audio.hit(head ? "ding" : "kill", hear); this.felt = performance.now() + hear * 1000; if (head && !this.live) this.slow = 0.055;
@@ -807,7 +821,7 @@ export class Game {
   /** Their level beside a name, for people only. */
   private badge(a: Actor) { const n = a.human ? levelFor(this.xp()) : this.live?.levelOf(a.id) ?? 0; return n ? badge(n) : ""; }
   table() {
-    const col = (t: 0 | 1) => [...(t === 0 ? [this.self as Actor] : []), ...this.squad.bots.filter((b) => b.team === t)].sort((a, b) => b.kills - a.kills).map((a) => `<tr class="${a.human ? "you" : (a as Bot).real ? "real" : ""}"><td>${a.name}${this.badge(a)}</td><td>${a.kills}</td><td>${a.deaths}</td></tr>`).join("");
-    return `<table class="t0"><tr><th>Your side</th><th>K</th><th>D</th></tr>${col(0)}</table><table class="t1"><tr><th>Their side</th><th>K</th><th>D</th></tr>${col(1)}</table>`;
+    const col = (t: 0 | 1) => [...(t === 0 ? [this.self as Actor] : []), ...this.squad.bots.filter((b) => b.team === t)].sort((a, b) => b.kills - a.kills).map((a) => `<tr class="${a.human ? "you" : (a as Bot).real ? "real" : ""}"><td>${a.name}${this.badge(a)}</td><td>${a.kills}</td><td>${a.assists}</td><td>${a.deaths}</td></tr>`).join("");
+    return `<table class="t0"><tr><th>Your side</th><th>K</th><th>A</th><th>D</th></tr>${col(0)}</table><table class="t1"><tr><th>Their side</th><th>K</th><th>A</th><th>D</th></tr>${col(1)}</table>`;
   }
 }

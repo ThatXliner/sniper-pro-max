@@ -1,4 +1,4 @@
-import type { ShotTags } from "./actor";
+import { noTags, type ShotTags } from "./actor";
 import type { Zone } from "./rig";
 import { noGun, type Guns } from "./totals";
 
@@ -10,12 +10,14 @@ const RUNS: Record<number, string> = { 5: "On a roll", 10: "Unbothered", 15: "Un
 /** What it's called when one of these gets a body shot. */
 export const DONE: Record<string, string> = { "Potato cannon": "Mashed", "Paintball gun": "Painted" };
 export const MULTI_WINDOW = 4.5;
+/** What an assist pays, a fraction of what a plain kill does. */
+const ASSIST_POINTS = 40;
 /** What this many quick kills are called. */
 export const chainName = (n: number) => MULTI[Math.min(n, MULTI.length - 1)]!;
 
 /** The player's running tally: turns kills into named awards. */
 export class Score {
-  points = 0; /** the points that count toward your level */ xp = 0; kills = 0; deaths = 0; heads = 0; shots = 0; hits = 0; best = 0; run = 0; longest = 0; bestMulti = 0; seconds = 0; /** times a chain got to three */ triples = 0; walls = 0; readonly guns: Guns = {};
+  points = 0; /** the points that count toward your level */ xp = 0; kills = 0; /** kills somebody else finished, that you did the damage for */ assists = 0; deaths = 0; heads = 0; shots = 0; hits = 0; best = 0; run = 0; longest = 0; bestMulti = 0; seconds = 0; /** times a chain got to three */ triples = 0; walls = 0; readonly guns: Guns = {};
   constructor(/** played in a sandbox, so none of it is ever kept */ readonly practice = false) {}
   private chain = 0; private lastKill = -99; private held = 0;
   /** `weapon` is the gun's name, as its kills are kept under. */
@@ -47,6 +49,12 @@ export class Score {
     if (k.revenge) add("Payback", 50);
     const name = chainName(this.chain), got = a.reduce((s, x) => s + x.points, 0) + (name ? this.chain * 50 : 0); this.points += got; if (earns) this.xp += got;
     return { awards: a, multi: name ? { level: this.chain, name } : null, run: RUNS[this.run] ?? null };
+  }
+  /** You hurt someone and somebody else finished them. Worth a little, and nothing to the run or the chain. */
+  assist(earns = true): Award { this.assists++; this.points += ASSIST_POINTS; if (earns) this.xp += ASSIST_POINTS; return { text: "Assist", points: ASSIST_POINTS }; }
+  /** You did most of the damage and somebody else finished them, so it's a kill for you as well, under its own name. */
+  helpedKill(weapon: string, distance: number, now: number, earns = true) {
+    const r = this.kill({ zone: "torso", distance, tags: noTags(), revenge: false, saved: false, weapon }, now, earns); r.awards[0] = { ...r.awards[0]!, text: "Assist count as kill" }; return r;
   }
   /** Kills in the chain you're on. */
   get chained() { return this.chain; }

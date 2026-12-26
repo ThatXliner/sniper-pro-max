@@ -23,5 +23,5 @@ export class Stats {
     else if (p === "menu" || p === "over") this.end();
   }
   /** @param leaving the page is going away, so there's no time for a reply */
-  end(leaving = false) { if (this.from === null) return; const c = this.score(); this.send("Match ended", { ...this.what, seconds: Math.round((this.now() - this.from) / 1000), kills: c.kills, deaths: c.deaths, streak: c.best }, leaving); this.from = null; }
+  end(leaving = false) { if (this.from === null) return; const c = this.score(); this.send("Match ended", { ...this.what, seconds: Math.round((this.now() - this.from) / 1000), kills: c.kills, assists: c.assists, deaths: c.deaths, streak: c.best }, leaving); this.from = null; }
 }

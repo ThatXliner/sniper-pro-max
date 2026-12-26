@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Credit } from "./credit";
 import type { Zone } from "./rig";
 
 export interface Hit { zone: Zone; point: THREE.Vector3; dir: THREE.Vector3; damage: number; from: Actor; weapon: string; distance: number; tags: ShotTags }
@@ -9,7 +10,7 @@ export const noTags = (): ShotTags => ({ scoped: true, sinceScoped: 9, airborne:
 export interface Actor {
   id: number; name: string; team: 0 | 1; alive: boolean; human: boolean;
   pos: THREE.Vector3; vel: THREE.Vector3;
-  kills: number; deaths: number; heads: number;
+  kills: number; deaths: number; heads: number; /** kills that somebody else finished */ assists: number; /** who has been hurting them */ credit: Credit;
   head(out: THREE.Vector3): THREE.Vector3;
   chest(out: THREE.Vector3): THREE.Vector3;
   /** first body part a segment crosses, or null */

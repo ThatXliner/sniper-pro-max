@@ -23,7 +23,7 @@ export type Team = 0 | 1;
 export type V = [number, number, number];
 /** One body in a picture of the match. */
 export type Body = [id: number, life: number, alive: 0 | 1, hp: number, x: number, y: number, z: number, yaw: number, pitch: number, vx: number, vy: number, vz: number, crouch: number, aim: number, air: 0 | 1, charge: number, target: number];
-export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; deaths: number; /** what's in their hands */ held: Held; /** how much they've played, as they say. Missing for bots and for browsers that don't send it */ level?: number; /** whose clothes they have on. A bot has nobody's */ tool?: Tool }
+export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; assists: number; deaths: number; /** what's in their hands */ held: Held; /** how much they've played, as they say. Missing for bots and for browsers that don't send it */ level?: number; /** whose clothes they have on. A bot has nobody's */ tool?: Tool }
 
 export type Down =
   | { t: "welcome"; id: number; team: Team; seats: Seat[]; smoke: [...V, number][]; /** walls standing: what each is called, where, which way it faces, how old it is and a bit for each part that's gone */ walls: [key: string, ...V, yaw: number, age: number, gone: number][]; /** seconds until the next round, 0 while one is on */ rest: number }
@@ -43,7 +43,7 @@ export type Down =
   /** somebody is on their way through the dark. Where to is theirs to know until they're there */
   | { t: "fade"; id: number }
   | { t: "hurt"; from: number; hp: number; damage: number; gun: string; head: boolean }
-  | { t: "kill"; k: number; v: number; life: number; gun: string; head: boolean; p: V; n: V; kills: number; deaths: number }
+  | { t: "kill"; k: number; v: number; life: number; gun: string; head: boolean; p: V; n: V; kills: number; deaths: number; /** who else was paid for it: a kill if they did most of the damage, else an assist, with their count of that */ help: { id: number; kill: boolean; n: number }[] }
   | { t: "nade"; id: number; n: number; kind: NadeId; p: V; v: V }
   /** `damage` is what a bot's does in the middle; people work out their own */
   | { t: "burst"; id: number; n: number; kind: NadeId; p: V; cooked: number; damage?: number }

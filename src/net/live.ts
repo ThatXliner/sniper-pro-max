@@ -18,7 +18,7 @@ const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a)
 class Puppet extends Bot {
   override readonly puppet = true;
   /** when this screen last hurt them, and whether the server has agreed they're dead */ struck = -9; sure = true; /** the life that ended */ over = -1; /** its hands have been given something */ armed = false; /** whose clothes it has on, if anybody's */ tool?: Tool; /** its way through the dark, if it's on one */ away: Crossing | null = null;
-  constructor(seat: Seat, team: Team, rig: Rig, private claim: (p: Puppet, h: Hit) => void) { super(seat.id, seat.name, team, rig); this.real = seat.real; this.manner = new Manner(seat.real); this.kills = seat.kills; this.deaths = seat.deaths; }
+  constructor(seat: Seat, team: Team, rig: Rig, private claim: (p: Puppet, h: Hit) => void) { super(seat.id, seat.name, team, rig); this.real = seat.real; this.manner = new Manner(seat.real); this.kills = seat.kills; this.assists = seat.assists; this.deaths = seat.deaths; }
   override hurt(h: Hit) { if (!this.alive) return false; this.claim(this, h); const dead = super.hurt(h); if (dead) this.over = this.life; return dead; }
 }
 
@@ -27,6 +27,7 @@ export interface Stage {
   /** somebody is a character now, or with no `tool` is nobody again */ dress(b: Bot, tool?: Tool): void;
   /** somebody else fired */ round(b: Bot, m: Extract<Down, { t: "shot" }>): void;
   /** the server says you were hit and what's left of you */ hurt(from: Bot, m: Extract<Down, { t: "hurt" }>): void;
+  /** somebody else finished someone you hurt: an assist, or a kill of yours too if you did most of it */ helped(v: Bot, gun: string, kill: boolean): void;
   /** the feed: ids already turned into names, sides as you see them */ kill(k: { name: string; team: Team; you: boolean }, v: { name: string; team: Team; you: boolean }, gun: string, head: boolean, /** where it happened, and which way the blow went */ at: THREE.Vector3, dir: THREE.Vector3): void;
   nade(key: string, m: Extract<Down, { t: "nade" }>, by: Bot | undefined): void; burst(key: string, m: Extract<Down, { t: "burst" }>, foe: boolean, by: Bot | undefined): void; smoke(at: THREE.Vector3, age: number): void; wall(key: string, at: THREE.Vector3, yaw: number, age?: number, gone?: number): void; chip(c: Chip): void;
   /** something somebody threw has landed, your own too: that one only says who sparkles */ splat(by: Bot | null, m: Extract<Down, { t: "splat" }>): void;
@@ -62,7 +63,7 @@ export class Live implements Cast {
   private seat(list: Seat[]) {
     this.roster = list; const s = this.stage; if (!s) return; const here = new Map(list.map((x) => [x.id, x]));
     this.bots = this.bots.filter((b) => { if (here.has(b.id)) return true; this.drop(b); return false; });
-    for (const x of list) { if (x.id === this.id) { if (this.who) { this.who.kills = x.kills; this.who.deaths = x.deaths; } continue; } let b = this.bots.find((o) => o.id === x.id); if (b) { b.kills = x.kills; b.deaths = x.deaths; } else this.bots.push((b = new Puppet(x, this.mine(x.team), s.rig(this.mine(x.team)), (p, h) => this.claim(p, h)))); this.arm(b, x.held); this.clothe(b, x.tool); }
+    for (const x of list) { if (x.id === this.id) { if (this.who) { this.who.kills = x.kills; this.who.assists = x.assists; this.who.deaths = x.deaths; } continue; } let b = this.bots.find((o) => o.id === x.id); if (b) { b.kills = x.kills; b.assists = x.assists; b.deaths = x.deaths; } else this.bots.push((b = new Puppet(x, this.mine(x.team), s.rig(this.mine(x.team)), (p, h) => this.claim(p, h)))); this.arm(b, x.held); this.clothe(b, x.tool); }
   }
   private arm(b: Puppet, h: Held) { if (JSON.stringify(b.held) === JSON.stringify(h) && b.armed) return; b.armed = true; b.wear(h); this.stage!.hooks.arm(b); }
   private clothe(b: Puppet, tool?: Tool) { if (b.tool === tool) return; b.tool = tool; this.stage!.dress(b, tool); }
@@ -88,6 +89,7 @@ export class Live implements Cast {
       const k = by(m.k), v = by(m.v), name = (b: Puppet | undefined, id: number) => { const x = this.roster.find((q) => q.id === id); return { name: x?.name ?? "Someone", team: b?.team ?? (0 as Team), you: id === this.id }; };
       if (k) { k.kills = m.kills; if (shatters(m.gun)) k.manner.broken = true; } else if (m.k === this.id && this.who) this.who.kills = m.kills;
       if (v) { if (v.alive && v.life === m.life) { v.over = v.life; Bot.prototype.hurt.call(v, { zone: m.head ? "head" : "torso", point: new THREE.Vector3(...m.p), dir: new THREE.Vector3(...m.n), damage: 9999, from: { human: true, pos: k?.pos ?? this.who!.pos } as Person, weapon: m.gun, distance: 0, tags: null! }); } v.sure = true; v.deaths = m.deaths; }
+      for (const h of m.help) { const x = by(h.id), me = h.id === this.id && this.who; if (x) { if (h.kill) x.kills = h.n; else x.assists = h.n; } else if (me) { if (h.kill) me.kills = h.n; else me.assists = h.n; } if (me && v) s.helped(v, m.gun, h.kill); }
       s.kill(name(k, m.k), name(v, m.v), m.gun, m.head, new THREE.Vector3(...m.p), new THREE.Vector3(...m.n));
     }
     else if (m.t === "nade") { by(m.id)?.manner.throws(); s.nade(`${m.id}:${m.n}`, m, by(m.id)); } else if (m.t === "burst") s.burst(`${m.id}:${m.n}`, m, by(m.id)?.team !== 0, by(m.id));

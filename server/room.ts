@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Collision } from "../src/engine/world";
 import type { Hit, Person } from "../src/game/actor";
+import { Credit } from "../src/game/credit";
 import { cleanLevel } from "../src/game/level";
 import { Bot, Squad } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
@@ -29,7 +30,7 @@ class Bones extends Rig { constructor(src: THREE.Object3D) { super(src); } overr
 
 /** A person in a room. Where they are is their word; whether they live is the room's. */
 export class Guest implements Person {
-  readonly human = true; level = 0; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; life = 0; notice = 0; decoy: Person["decoy"] = null;
+  readonly human = true; level = 0; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit(); life = 0; notice = 0; decoy: Person["decoy"] = null;
   pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; diedAt = -9; /** when they last raised a wall */ walled = -9; /** when they were last told to come back */ told = -9; /** what they've thrown that hasn't landed yet */ thrown: { w: string; at: number; o: THREE.Vector3 }[] = []; held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; /** whose clothes they have on, once they've said */ tool?: Tool;
   constructor(readonly id: number, readonly name: string, readonly team: Team, readonly send: (m: Down) => void) {}
   eye(o: THREE.Vector3) { return o.set(this.pos.x, this.pos.y + this.tall - 0.16, this.pos.z); }
@@ -37,7 +38,7 @@ export class Guest implements Person {
   chest(o: THREE.Vector3) { return o.set(this.pos.x, this.pos.y + this.tall * 0.66, this.pos.z); }
   /** Rounds are tested on the screen of whoever they're aimed at, never here. */
   trace() { return null; }
-  hurt(h: Hit) { if (!this.alive) return false; this.hp -= h.damage; if (this.hp > 0) return false; this.alive = false; this.deaths++; return true; }
+  hurt(h: Hit) { if (!this.alive) return false; this.hp -= h.damage; this.credit.hurt(this, h.from, h.damage, h.weapon); if (this.hp > 0) return false; this.alive = false; this.deaths++; return true; }
 }
 
 export class Room {
@@ -64,7 +65,7 @@ export class Room {
   private get rules() { return RULES[this.kind]; }
   get full() { return this.people.length >= this.rules.seats * 2; }
   private tell(m: Down, but?: Guest) { for (const p of this.people) if (p !== but) p.send(m); }
-  private seats(): Seat[] { return [...this.people, ...this.squad.bots].map((a) => ({ id: a.id, name: a.name, team: a.team, real: a.human, kills: a.kills, deaths: a.deaths, held: a.held, ...(a instanceof Guest && a.level ? { level: a.level } : {}), ...(a instanceof Guest && a.tool ? { tool: a.tool } : {}) })); }
+  private seats(): Seat[] { return [...this.people, ...this.squad.bots].map((a) => ({ id: a.id, name: a.name, team: a.team, real: a.human, kills: a.kills, assists: a.assists, deaths: a.deaths, held: a.held, ...(a instanceof Guest && a.level ? { level: a.level } : {}), ...(a instanceof Guest && a.tool ? { tool: a.tool } : {}) })); }
   private count(team: Team) { return this.people.filter((p) => p.team === team).length; }
 
   join(name: string, send: (m: Down) => void, want?: Team, level = 0): Guest {
@@ -78,7 +79,7 @@ export class Room {
   leave(g: Guest) { const i = this.people.indexOf(g); if (i < 0) return; this.people.splice(i, 1); for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } this.squad.add(g.team); this.tell({ t: "seats", seats: this.seats() }); if (this.kind === "duel" && this.people.length && !this.rest) this.fresh(); }
   /** Everything back to nothing. */
   private settle() { if (this.rest || !settled(this.rules, ...this.score, this.clock)) return; this.rest = BREAK; this.bullets.clear(); this.tell({ t: "over", score: this.score }); for (const g of this.people) g.alive = false; }
-  private begin() { this.rest = this.clock = this.quiet = 0; this.score = [0, 0]; for (const a of [...this.people, ...this.squad.bots]) a.kills = a.deaths = 0; this.tell({ t: "round" }); this.tell({ t: "seats", seats: this.seats() }); }
+  private begin() { this.rest = this.clock = this.quiet = 0; this.score = [0, 0]; for (const a of [...this.people, ...this.squad.bots]) a.kills = a.assists = a.deaths = 0; this.tell({ t: "round" }); this.tell({ t: "seats", seats: this.seats() }); }
   /** The other side of a duel changed hands, so what came before doesn't count and everyone starts from a spawn. */
   private fresh() { this.bullets.clear(); this.begin(); for (const g of this.people) this.recall(g); }
   /** Takes someone off the field and asks them to come back in at a spawn. */
@@ -88,7 +89,8 @@ export class Room {
     if (this.rest) return; this.quiet = 0;
     // blowing yourself up is a point for the other side
     if (k !== v) k.kills++; this.score[v.team ? 0 : 1]++; if (v instanceof Guest) v.diedAt = this.now;
-    this.tell({ t: "kill", k: k.id, v: v.id, life: v.life, gun, head, p: flat(p), n: unit(n), kills: k.kills, deaths: v.deaths });
+    const { kills, assists } = v.credit.settle(v, k), help = [...kills.map((h) => ({ ...h, kill: true })), ...assists.map((h) => ({ ...h, kill: false }))].map(({ who, kill }) => ({ id: who.id, kill, n: kill ? ++who.kills : ++who.assists }));
+    this.tell({ t: "kill", k: k.id, v: v.id, life: v.life, gun, head, p: flat(p), n: unit(n), kills: k.kills, deaths: v.deaths, help });
     this.settle();
   }
   private away(g: Guest) { g.alive = false; g.vel.set(0, 0, 0); for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } }

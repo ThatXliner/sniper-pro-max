@@ -3,11 +3,11 @@ import type { Score } from "../game/score";
 import { rank } from "./badge";
 import { h } from "./dom";
 
-type Tally = Pick<Totals, "seconds" | "kills" | "heads" | "deaths" | "shots" | "hits" | "points" | "xp" | "triples" | "walls" | "longest" | "best" | "bestMulti">;
+type Tally = Pick<Totals, "seconds" | "kills" | "assists" | "heads" | "deaths" | "shots" | "hits" | "points" | "xp" | "triples" | "walls" | "longest" | "best" | "bestMulti">;
 const n = (v: number) => v.toLocaleString("en"), share = (a: number, of: number) => (of ? `${Math.round(Math.min(1, a / of) * 100)}%` : "–");
 const span = (s: number) => (s < 60 ? `${Math.floor(s)} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`);
 const ROWS: [string, (t: Tally) => string][] = [
-  ["Kills", (t) => n(t.kills)], ["Headshots", (t) => (t.heads ? `${n(t.heads)} (${share(t.heads, t.kills)})` : "0")], ["Shots that hit", (t) => share(t.hits, t.shots)],
+  ["Kills", (t) => n(t.kills)], ["Assists", (t) => n(t.assists)], ["Headshots", (t) => (t.heads ? `${n(t.heads)} (${share(t.heads, t.kills)})` : "0")], ["Shots that hit", (t) => share(t.hits, t.shots)],
   ["Deaths", (t) => n(t.deaths)], ["Kills per death", (t) => (t.deaths ? (t.kills / t.deaths).toFixed(1) : "–")],
   ["Best streak", (t) => n(t.best)], ["Biggest multi-kill", (t) => (t.bestMulti > 1 ? `×${t.bestMulti}` : "–")], ["Triple kills or better", (t) => n(t.triples)], ["Kills through walls", (t) => n(t.walls)], ["Longest kill", (t) => (t.longest ? `${Math.round(t.longest)} m` : "–")],
   ["Points", (t) => n(t.points)], ["XP", (t) => n(t.xp)], ["Time played", (t) => span(t.seconds)],
