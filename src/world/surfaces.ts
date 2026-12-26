@@ -27,6 +27,8 @@ export interface Surface {
   land?: boolean;
   /** only the shape of a leaf is drawn. The mask is the scan's `arm` picture */
   leaf?: boolean;
+  /** laid over a wall that's already there: paint, dirt and cracks. The mask is the scan's `arm` picture, and "relief" has a `nor` one too. It casts no shadow */
+  decal?: "flat" | "relief";
   /** one even colour, with only a hint of the scan's bumps: sprayed paint, moulded rubber, glass */
   even?: boolean;
 }
@@ -126,6 +128,9 @@ export const SURFACES = def({
   glass: { tex: "concrete", tile: 3, tint: 0x3a4854, gain: 0.55, rough: 0.12, impact: "tile", soft: 1, even: true },
   tyre: { tex: "concrete", tile: 0.7, tint: 0x565656, gain: 0.8, impact: "tile", soft: 0.2, even: true },
   river: { tex: "plaster", tile: 9, tint: 0x5f6c50, rough: 0.08, impact: "sand", soft: 0.05 },
+  // what people and weather do to a wall, for src/world/parts/wear.ts
+  wear: { tex: "wear", tile: 1, rough: 0.92, impact: "stone", soft: 0.12, decal: "relief" },
+  murals: { tex: "murals", tile: 1, rough: 0.88, impact: "stone", soft: 0.12, decal: "flat" },
 });
 
 export type SurfaceId = keyof typeof SURFACES;

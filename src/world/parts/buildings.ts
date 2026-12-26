@@ -1,6 +1,6 @@
 import type { Kit, Opening } from "../kit";
 import { rod, shade } from "../steelwork";
-import { CREAM, GLOW, IRON, STONE, around, beam, mix, on, opposite, paint, prism, sign, solid, spot, step, type BoxOpts, type Dir, type Face, type Paint, type Rect, type V2, type V3 } from "./forms";
+import { CREAM, GLOW, IRON, STONE, around, beam, mix, on, opposite, paint, prism, sign, solid, spot, step, type BoxOpts, type Dir, type Face, type Front, type Paint, type Rect, type V2, type V3 } from "./forms";
 import { furnish, type Dress } from "./inside";
 import { place, type Spot } from "./plan";
 import { STYLES, type Style, type StyleId } from "./styles";
@@ -20,7 +20,7 @@ export interface Building {
   /** what each storey is furnished as, from the ground up */ dress?: (Dress | null)[]; /** keep these bits of floor clear, on every storey */ clear?: Rect[];
   /** gaps in the parapet: side, middle, width */ gaps?: [Dir, number, number][]; /** sides with no parapet */ bare?: Dir[]; /** which way the ridge runs */ ridge?: "x" | "z"; chimneys?: V2[]; /** share of glazed windows with a light on */ lit?: number;
 }
-export interface Built { style: Style; /** height of each storey's floor, then the roof or eaves */ y: number[]; /** its real windows and doors, storey by storey */ windows: Spot[][]; doors: Spot[][]; /** gaps between merlons */ gaps: Spot[] }
+export interface Built { style: Style; /** height of each storey's floor, then the roof or eaves */ y: number[]; /** its real windows and doors, storey by storey */ windows: Spot[][]; doors: Spot[][]; /** gaps between merlons */ gaps: Spot[]; /** its outside walls, for `weatherHouse` */ fronts: Front[] }
 
 interface Hole { at: number; w: number; /** heights from the foot of the building */ lo: number; hi: number; kind: "door" | "window"; open: boolean; bare?: boolean; balcony?: boolean; floor: number }
 const along = (d: Dir): "x" | "z" => (d[0] === "x" ? "z" : "x");
@@ -124,7 +124,8 @@ export interface FlatRoof { x0: number; x1: number; z0: number; z1: number; y: n
 /** A deck to fight on, inside a parapet with gaps where people cross. Returns the gaps between merlons. */
 export function flatRoof(k: Kit, r: FlatRoof): Spot[] {
   const { x0, x1, z0, z1, y } = r, T = 0.3, m = r.floor ?? paint("tarRoof"), cop = r.coping ?? paint("limewash", STONE), edge = r.edge ?? "parapet", teeth = edge === "merlons", PH = r.high ?? (teeth ? 0.92 : 0.6), out: Spot[] = [];
-  for (const [a, b, c, d] of around([x0, x1, z0, z1], r.holes)) k.slab(m.surf, a, b, y - 0.26, y, c, d, { bevel: 0, tint: m.tint });
+  const IN = 0.01; // just inside the walls, or its edge flickers through them
+  for (const [a, b, c, d] of around([x0 + IN, x1 - IN, z0 + IN, z1 - IN], r.holes)) k.slab(m.surf, a, b, y - 0.26, y, c, d, { bevel: 0, tint: m.tint });
   if (edge !== "none") for (const side of ["x-", "x+", "z-", "z+"] as const) {
     if (r.bare?.includes(side)) continue; const X = side[0] === "x", [a, b] = X ? [z0, z1] : [x0 + T, x1 - T], c = box(r, side) - (sign(side) * T) / 2, gaps = (r.gaps ?? []).filter((g) => g[0] === side).map(([, at, w]) => ({ at, w, h: PH })).sort((p, q) => p.at - q.at), f: Face = { k, side, at: box(r, side) };
     k.wall(r.wall.surf, X ? "z" : "x", c, a, b, y, y + PH, T, gaps, { tint: r.wall.tint });
@@ -180,7 +181,7 @@ export function chimney(k: Kit, x: number, y: number, z: number, high = 1.8, m: 
 
 const styleOf = (s: StyleId | Style) => (typeof s === "string" ? STYLES[s] : s);
 /** The outside of one wall: skin, openings, frame, corners and mouldings. */
-function outside(k: Kit, st: Style, b: { x0: number; x1: number; z0: number; z1: number }, side: Dir, y0: number, levels: number[], holes: Hole[], lit: number, joined: (d: Dir) => boolean) {
+function outside(k: Kit, st: Style, b: { x0: number; x1: number; z0: number; z1: number }, side: Dir, y0: number, levels: number[], holes: Hole[], lit: number, joined: (d: Dir) => boolean): Front {
   const X = side[0] === "x", T = st.thick, f: Face = { k, side, at: box(b, side) }, top = levels.at(-1)!, u0 = X ? b.z0 : b.x0 + (joined("x-") ? T : 0), u1 = X ? b.z1 : b.x1 - (joined("x+") ? T : 0), [a, c] = X ? [b.z0, b.z1] : [b.x0, b.x1], mid = f.at - (sign(side) * T) / 2, cuts = holes.map((h) => ({ ...h, lo: y0 + h.lo, hi: y0 + h.hi })), shutter = st.window.shutters && k.pick(st.window.shutters);
   if (st.upper && levels.length > 2) { skin(k, st.wall, along(side), mid, u0, u1, y0, levels[1]!, T, cuts); skin(k, st.upper, along(side), mid, u0, u1, levels[1]!, top, T, cuts); } else skin(k, st.wall, along(side), mid, u0, u1, y0, top, T, cuts);
   for (const h of holes) opening(f, st, h, y0, { shutter: h.kind === "window" ? shutter : undefined }, lit);
@@ -189,7 +190,11 @@ function outside(k: Kit, st: Style, b: { x0: number; x1: number; z0: number; z1:
   if (st.timber) levels.slice(0, -1).forEach((y, i) => { if (i >= st.timber!.from) framing(f, a, c, i === 0 && st.base ? y + st.base.high + 0.07 : y, levels[i + 1]!, st.timber!.tint, cuts.filter((h) => h.hi > y + 0.1 && h.lo < levels[i + 1]!)); });
   if (st.quoins) for (const e of [a, c]) for (let y = y0 + (st.base?.high ?? 0) + 0.08, i = 0; y < top - 0.5; y += 0.42, i++) { const w = i % 2 ? 0.52 : 0.32; on(f, st.trim.surf, e + (e === a ? 1 : -1) * (w / 2 - 0.03), y, 0.012, w, 0.39, 0.07, { tint: shade(st.trim.tint, i % 3 ? 1 : 0.94), bevel: 0.015 }); }
   if (st.crown === "cornice") cornice(f, a, c, top, 0.28, st.trim); else if (st.crown === "coping") on(f, st.trim.surf, (a + c) / 2, top - 0.22, 0.03, c - a + 0.1, 0.22, 0.1, { tint: st.trim.tint, bevel: 0.02 }); else if (st.crown === "brackets") for (const u of spread(a + 0.3, c - 0.3, 1.5)) beam(k, st.trim, spot(f, u, top - 0.75, 0.05), spot(f, u, top - 0.1, 0.42), 0.12, 0.12);
+  const swing = shutter || st.window.kind === "barn" || st.window.kind === "casement" || st.window.kind === "sash" || st.window.kind === "lattice", ledge = st.crown ? { cornice: 0.46, coping: 0.22, brackets: 0.75 }[st.crown] : 0;
+  return { face: f, from: a, to: c, y0, y1: top - ledge, wall: st.wall, upper: st.upper && levels.length > 2 ? { ...st.upper, y: levels[1]! } : undefined, foot: st.base && st.base.high + 0.07, gaps: cuts.map((h) => ({ at: h.at, w: h.w, lo: h.lo, hi: h.hi, shut: !h.open, door: h.kind === "door", reach: h.kind === "window" && swing && (shutter || st.window.kind === "barn" || h.open) ? h.w + 0.18 : h.w / 2 + 0.16 })) };
 }
+/** A parapet carries the wall on up, where nobody crosses it. */
+const carried = (f: Front, st: Style, b: { gaps?: [Dir, number, number][]; bare?: Dir[] }): Front => (st.roof.kind === "flat" && !st.crown && !b.bare?.includes(f.face.side) && !b.gaps?.some((g) => g[0] === f.face.side) ? { ...f, y1: f.y1 + 0.6 } : f);
 /** Glazed windows wherever the wall has room for them. */
 function glazed(st: Style, side: Dir, a: number, b: number, levels: number[], y0: number, real: Hole[], blank: Building["blank"] = []): Hole[] {
   if (blank.includes(side)) return []; const { w, h, sill, every } = st.window, n = Math.max(0, Math.floor((b - a - 1.2) / every) || (b - a > w + 1.4 ? 1 : 0)), out: Hole[] = [], room = st.window.shutters || st.window.kind === "barn" ? w * 0.6 : 0.3;
@@ -204,7 +209,7 @@ const pitched = (k: Kit, st: Style, b: { x0: number; x1: number; z0: number; z1:
  */
 export function building(k: Kit, b: Building): Built {
   const st = styleOf(b.style), T = st.thick, n = b.floors ?? 1, y0 = b.y ?? 0, H = st.storey, levels = Array.from({ length: n + 1 }, (_, i) => y0 + H * i), top = levels[n]!, flat = st.roof.kind === "flat" || st.roof.kind === "merlons", sides = ["x-", "x+", "z-", "z+"] as const, holes: Record<Dir, Hole[]> = { "x-": [], "x+": [], "z-": [], "z+": [] };
-  const [ix0, ix1, iz0, iz1] = [b.x0 + T, b.x1 - T, b.z0 + T, b.z1 - T], out: Built = { style: st, y: levels, windows: levels.map(() => []), doors: levels.map(() => []), gaps: [] }, oops = (why: string): never => { throw new Error(`building at ${b.x0}..${b.x1}, ${b.z0}..${b.z1}: ${why}`); };
+  const [ix0, ix1, iz0, iz1] = [b.x0 + T, b.x1 - T, b.z0 + T, b.z1 - T], out: Built = { style: st, y: levels, windows: levels.map(() => []), doors: levels.map(() => []), gaps: [], fronts: [] }, oops = (why: string): never => { throw new Error(`building at ${b.x0}..${b.x1}, ${b.z0}..${b.z1}: ${why}`); };
   const cut = ([side, at, floor = 0, o = {}]: Way, kind: "door" | "window", balcony = false) => {
     const w = o.w ?? (kind === "door" ? st.door.w : st.window.w), lo = floor * H + (kind === "door" ? 0 : o.sill ?? st.window.sill), hi = lo + (o.h ?? (kind === "door" ? Math.min(st.door.h, H - 0.3) : st.window.h)), [a, c] = side[0] === "x" ? [b.z0, b.z1] : [b.x0, b.x1];
     if (at - w / 2 < a + T || at + w / 2 > c - T) oops(`the ${kind} at ${side} ${at} doesn't fit in the wall, which runs from ${a} to ${c}`); if (floor >= n) oops(`the ${kind} at ${side} ${at} is on storey ${floor}, and the top one is ${n - 1}`); const hit = holes[side].find((g) => Math.abs(g.at - at) < (g.w + w) / 2 + 0.05 && g.lo < hi && g.hi > lo); if (hit) oops(`the ${kind} at ${side} ${at} overlaps the ${hit.kind} at ${hit.at}`);
@@ -226,7 +231,7 @@ export function building(k: Kit, b: Building): Built {
     for (const [p, q] of [[s.from - g * 1.1, s.from + g * 0.4], [end - g * 0.3, far + g * 0.2]] as const) { const v = wall - sign(s.side) * (w + 1.1), [u0, u1] = [Math.min(p, q), Math.max(p, q)], [v0, v1] = [Math.min(wall, v), Math.max(wall, v)]; lanes.push(X ? [v0, v1, u0, u1] : [u0, u1, v0, v1]); }
   }
 
-  const lit = b.lit ?? 0; for (const side of sides) { const X = side[0] === "x", [a, c] = X ? [b.z0, b.z1] : [b.x0, b.x1]; holes[side].push(...glazed(st, side, a, c, levels, y0, holes[side], b.blank)); outside(k, st, b, side, y0, levels, holes[side], lit, () => true); }
+  const lit = b.lit ?? 0; for (const side of sides) { const X = side[0] === "x", [a, c] = X ? [b.z0, b.z1] : [b.x0, b.x1]; holes[side].push(...glazed(st, side, a, c, levels, y0, holes[side], b.blank)); out.fronts.push(carried(outside(k, st, b, side, y0, levels, holes[side], lit, () => true), st, b)); }
   // the lining inside, so rooms don't show the street side of the wall
   for (const side of sides) { const X = side[0] === "x", at = box(b, side) - sign(side) * (T + 0.02), [a, c] = X ? [iz0, iz1] : [ix0 + 0.04, ix1 - 0.04], open = holes[side].filter((h) => h.open).map((h) => ({ ...h, lo: y0 + h.lo, hi: y0 + h.hi })); levels.slice(0, -1).forEach((y, i) => skin(k, st.inner, along(side), at, a, c, y, levels[i + 1]! - 0.24, 0.04, open));
     // curtains drawn over the ones nobody opens
@@ -267,12 +272,12 @@ export function hut(k: Kit, r: { x0: number; x1: number; z0: number; z1: number 
 export interface Mass { x0: number; x1: number; z0: number; z1: number; y?: number; floors?: number; style: StyleId | Style; /** the sides anybody can see */ faces: Dir[]; blank?: Building["blank"]; ridge?: "x" | "z"; doors?: Way[]; gaps?: [Dir, number, number][]; bare?: Dir[]; chimneys?: V2[]; lit?: number }
 /** A building nobody goes into. Solid, much cheaper, and just as good from the street. You can still stand on its roof. */
 export function mass(k: Kit, m: Mass): Built {
-  const st = styleOf(m.style), T = st.thick, y0 = m.y ?? 0, n = m.floors ?? 2, levels = Array.from({ length: n + 1 }, (_, i) => y0 + st.storey * i), top = levels[n]!, has = (d: Dir) => m.faces.includes(d), flat = st.roof.kind === "flat" || st.roof.kind === "merlons", gaps: Spot[] = [];
+  const st = styleOf(m.style), T = st.thick, y0 = m.y ?? 0, n = m.floors ?? 2, levels = Array.from({ length: n + 1 }, (_, i) => y0 + st.storey * i), top = levels[n]!, has = (d: Dir) => m.faces.includes(d), flat = st.roof.kind === "flat" || st.roof.kind === "merlons", gaps: Spot[] = [], fronts: Front[] = [];
   k.slab(st.wall.surf, m.x0 + (has("x-") ? T : 0), m.x1 - (has("x+") ? T : 0), y0, top - (flat ? 0.26 : 0), m.z0 + (has("z-") ? T : 0), m.z1 - (has("z+") ? T : 0), { bevel: 0, tint: st.wall.tint });
-  for (const side of m.faces) { const X = side[0] === "x", [a, c] = X ? [m.z0, m.z1] : [m.x0, m.x1], shut: Hole[] = (m.doors ?? []).filter((d) => d[0] === side).map(([, at, fl = 0, o = {}]) => ({ at, w: o.w ?? st.door.w, lo: fl * st.storey, hi: fl * st.storey + Math.min(o.h ?? st.door.h, st.storey - 0.3), kind: "door", open: false, floor: fl })); outside(k, st, m, side, y0, levels, [...shut, ...glazed(st, side, a, c, levels, y0, shut, m.blank)], m.lit ?? 0, has); }
+  for (const side of m.faces) { const X = side[0] === "x", [a, c] = X ? [m.z0, m.z1] : [m.x0, m.x1], shut: Hole[] = (m.doors ?? []).filter((d) => d[0] === side).map(([, at, fl = 0, o = {}]) => ({ at, w: o.w ?? st.door.w, lo: fl * st.storey, hi: fl * st.storey + Math.min(o.h ?? st.door.h, st.storey - 0.3), kind: "door", open: false, floor: fl })); fronts.push(carried(outside(k, st, m, side, y0, levels, [...shut, ...glazed(st, side, a, c, levels, y0, shut, m.blank)], m.lit ?? 0, has), st, m)); }
   if (flat) gaps.push(...flatRoof(k, { ...m, y: top, wall: st.upper ?? st.wall, floor: st.roof.m, coping: st.trim, edge: st.roof.kind === "merlons" ? "merlons" : "parapet" })); else pitched(k, st, m, top, false);
   for (const [x, z] of m.chimneys ?? []) chimney(k, x, flat ? top : top - 0.2, z, flat ? 1.8 : (Math.min(m.x1 - m.x0, m.z1 - m.z0) / 2) * (st.roof.pitch ?? 0.6) + 1.3, st.chimney ?? st.wall);
-  return { style: st, y: levels, windows: [], doors: [], gaps };
+  return { style: st, y: levels, windows: [], doors: [], gaps, fronts };
 }
 
 export interface Skyline { /** the rectangle it stays out of: the map and a street's width more */ clear: Rect; /** how far out it goes */ deep?: number; count?: number; y?: number; /** lowest and highest */ high?: V2; size?: V2; paints?: Paint[]; roof?: "flat" | "pitched"; roofs?: Paint; /** share of windows with a light on. Give 0 in daylight */ lit?: number; /** only on these sides */ sides?: Dir[]; /** nothing stands here: a river, a road out */ keep?: Rect[] }

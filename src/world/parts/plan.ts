@@ -10,7 +10,7 @@ const mover = ({ x = 0, y = 0, z = 0, yaw = 0, flip = false }: Frame) => {
 };
 /** Runs `draw` in coordinates of its own, then moves everything it made. Any code that draws on a Kit works in here, and frames nest. */
 export function place(k: Kit, frame: Frame, draw: () => void) {
-  const was = new Map([...k.batches].map(([s, b]) => [s, [b.pos.length, b.idx.length]])), tris = k.soup.pos.length, props = k.props.length, lamps = k.lamps.length; draw();
+  const was = new Map([...k.batches].map(([s, b]) => [s, [b.pos.length, b.idx.length]])), tris = k.soup.pos.length, props = k.props.length, lamps = k.lamps.length; if (frame.flip) k.mirrored = !k.mirrored; try { draw(); } finally { if (frame.flip) k.mirrored = !k.mirrored; }
   const { turn, move } = mover(frame), shift = (a: number[], i: number, by: typeof move) => { const p = by([a[i]!, a[i + 1]!, a[i + 2]!]); a[i] = p[0]; a[i + 1] = p[1]; a[i + 2] = p[2]; };
   for (const [s, b] of k.batches) { const [from, idx] = was.get(s) ?? [0, 0]; for (let i = from!; i < b.pos.length; i += 3) { shift(b.pos, i, move); shift(b.nor, i, turn); } if (frame.flip) for (let i = idx!; i < b.idx.length; i += 3) [b.idx[i + 1], b.idx[i + 2]] = [b.idx[i + 2]!, b.idx[i + 1]!]; }
   const pos = k.soup.pos; for (let i = tris; i < pos.length; i += 3) shift(pos, i, move);

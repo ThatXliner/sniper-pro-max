@@ -20,6 +20,10 @@ export const step = (d: Dir): V2 => (d[0] === "x" ? [sign(d), 0] : [0, sign(d)])
 
 /** A flat wall to hang things on. `at` is where its outside face stands. */
 export interface Face { k: Kit; side: Dir; at: number }
+/** A door or window in a wall: its middle, its width, and the heights it runs between. */
+export interface Gap { at: number; w: number; lo: number; hi: number; /** how far shutters and casements reach to either side of the middle */ reach?: number; /** nobody can look or climb through it */ shut?: boolean; door?: boolean }
+/** The outside of one wall and what's in it, for whatever goes on afterwards. `y1` is as high as it's bare: under the cornice, or the top of the parapet. */
+export interface Front { face: Face; from: number; to: number; y0: number; y1: number; wall: Paint; /** what it's made of from this height up, when that's different */ upper?: Paint & { y: number }; /** height of the tougher course along the ground, which stands 7 cm out */ foot?: number; gaps: Gap[] }
 /** Puts a box on a wall: `u` along it, `y` its underside, `o` how far its middle stands out. Trim, so nothing catches on it unless you say `solid`. */
 export function on(f: Face, m: SurfaceId, u: number, y: number, o: number, wide: number, high: number, deep: number, opt: BoxOpts = {}) {
   const p = f.at + sign(f.side) * o, a = { solid: false, bevel: 0, ...opt };

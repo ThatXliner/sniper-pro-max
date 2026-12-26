@@ -93,7 +93,7 @@ export const BAND_GLSL = /* glsl */ `
         float spmBand( vec3 p ) { return ( p.y - uBand.z ) / 1.85 + ( spmNoise( vec3( p.x * 5.0, p.y * 2.6 - uTime * 2.2, p.z * 5.0 ) ) * 0.62 + spmNoise( vec3( p.x * 15.0, p.y * 8.0 - uTime * 3.5, p.z * 15.0 ) ) * 0.38 - 0.5 ) * 0.5; }`;
 
 export type LitKind = "world" | "prop" | "actor" | "viewmodel" | "studio";
-interface LitOpts { grime?: boolean; cloth?: boolean; /** lit the way its normals say from both sides, and stirring in the wind */ leaf?: boolean; /** ground with a ragged edge, see `Batch.fade` */ laid?: boolean; objectDetail?: { map: THREE.Texture; scale: number; gain: number; mix: number }; extraFragment?: string; uniforms?: Record<string, THREE.IUniform> }
+interface LitOpts { grime?: boolean; cloth?: boolean; /** lit the way its normals say from both sides, and stirring in the wind */ leaf?: boolean; /** ground with a ragged edge, see `Batch.fade` */ laid?: boolean; /** paint and dirt over a wall that's already drawn */ decal?: boolean; objectDetail?: { map: THREE.Texture; scale: number; gain: number; mix: number }; extraFragment?: string; uniforms?: Record<string, THREE.IUniform> }
 
 const begin = THREE.ShaderChunk.lights_fragment_begin.replace(
   "getDirectionalLightInfo( directionalLight, directLight );",
@@ -114,7 +114,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `#include <common>
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
-        ${o.laid ? "attribute float fade; varying float vFade;" : ""}${o.leaf ? "uniform float uTime;" : ""}
+        ${o.laid || o.decal ? "attribute float fade; varying float vFade;" : ""}${o.leaf ? "uniform float uTime;" : ""}
         ${kind === "viewmodel" ? "uniform mat4 uVmProj; uniform vec4 uVmGone;" : ""}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>${o.leaf ? `
         transformed += vec3( sin( uTime * 1.1 + position.x * 0.31 + position.z * 0.23 ) * 0.035 + sin( uTime * 3.3 + position.x * 1.9 + position.y * 1.3 ) * 0.012, sin( uTime * 2.3 + position.z * 1.7 + position.x ) * 0.012, sin( uTime * 0.9 + position.z * 0.37 ) * 0.03 );` : ""}`)
@@ -128,6 +128,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         vSpmPos = ( modelMatrix * spmW ).xyz;
         vSpmN = normalize( mat3( modelMatrix ) * spmN );
         ${o.laid ? /* it lies in the very plane of what's under it */ "vFade = fade; if ( fade < 1.5 ) gl_Position.z -= 0.0004 * min( 1.0, 4.0 / gl_Position.w ) * gl_Position.w;" : ""}
+        ${o.decal ? /* a hair nearer than the wall behind it, and more with distance, as depth gets coarser: 4 cm at 100 m, so never in front of anybody standing at the wall */ "vFade = fade; { float d = max( - mvPosition.z, 0.3 ); gl_Position.z += projectionMatrix[ 3 ][ 2 ] * ( 0.001 + 0.0004 * d ) / d; }" : ""}
         ${kind === "viewmodel" ? /* in front of everything: the first tenth of the depth range, where the world would have to be within 7 cm of your eye. Any thinner a slice and a label fights the bottle it's on */ "if ( uVmGone.w > 0.0 ) { vec3 toHand = uVmGone.xyz - mvPosition.xyz; mvPosition.xyz += toHand * uVmGone.w * uVmGone.w * 0.55 * smoothstep( 0.06, 0.5, length( toHand ) ); } gl_Position = uVmProj * mvPosition; gl_Position.z = gl_Position.z * 0.09 - 0.905 * gl_Position.w;" : ""}`);
     if (o.leaf) s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing", "true"));
     // up close the edge of a leaf is sharp. Far off, where one dot of the mask is many leaves, it says how many of them the light gets past
@@ -137,7 +138,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
           diffuseColor.a = mix( near, smoothstep( 0.18, 0.82, a + dots * 0.35 ), far ); if ( diffuseColor.a < 0.1 ) discard; }`).replace("#include <alphatest_fragment>", "");
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>
-        ${o.laid ? "varying float vFade;" : ""}
+        ${o.laid || o.decal ? "varying float vFade;" : ""}
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
         uniform float uOpenSky; uniform float uStudio;
         ${o.objectDetail ? "uniform sampler2D uDetail;" : ""}
@@ -161,7 +162,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         vec3 spmD = texture2D( uDetail, vSpmObj.zy * ${o.objectDetail.scale.toFixed(2)} ).rgb * spmW3.x + texture2D( uDetail, vSpmObj.xz * ${o.objectDetail.scale.toFixed(2)} ).rgb * spmW3.y + texture2D( uDetail, vSpmObj.xy * ${o.objectDetail.scale.toFixed(2)} ).rgb * spmW3.z;
         float spmDl = dot( spmD, vec3( 0.333 ) );
         diffuseColor.rgb *= mix( 1.0, spmDl * ${o.objectDetail.gain.toFixed(2)}, ${o.objectDetail.mix.toFixed(2)} );` : ""}
-        ${o.extraFragment ?? ""}`)
+        ${o.decal ? "diffuseColor.a *= vFade;" : ""}${o.extraFragment ?? ""}`)
       .replace("#include <lights_fragment_begin>", begin)
       .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>
         vec3 spmWN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
@@ -193,7 +194,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         #include <opaque_fragment>`);
     if (o.cloth) s.fragmentShader = "#define SPM_CLOTH\n" + s.fragmentShader;
   };
-  mat.customProgramCacheKey = () => JSON.stringify([kind, !!o.grime, !!o.cloth, !!o.leaf, !!o.laid, o.objectDetail?.scale, o.objectDetail?.gain, o.extraFragment ?? ""]);
+  mat.customProgramCacheKey = () => JSON.stringify([kind, !!o.grime, !!o.cloth, !!o.leaf, !!o.laid, o.objectDetail?.scale, o.objectDetail?.gain, o.extraFragment ?? "", ...(o.decal ? ["decal"] : [])]);
   return mat;
 }
 

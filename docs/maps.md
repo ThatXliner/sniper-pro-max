@@ -103,6 +103,23 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 
 **inside.ts.** `item(k, id, x, y, z, yaw)` stands one piece of furniture with its back to that spot. `furnish` does a whole room. `pendant`, `tubeLight`, `bulbs`, `seating`, `stage`, `poster` (pictures from the sign sheet), `signboard` (your words, but no B J Q X Z 6 8 9).
 
+**wear.ts.** What people and weather do to a wall. Call it straight after you draw the house, inside the same `plan.at`:
+
+```ts
+weatherHouse(building(k, { ... }));                                             // lived in
+weatherHouse(mass(k, { ... }), { tags: 0.8, brick: 1, clutter: 0.2 });          // rough
+weatherHouse(b, { mural: { id: "cat", side: "x+" }, hidden: [["z-", -7, 3]] }); // a picture, and a stretch with a neighbour against it
+weather({ k, side: "z+", at: 12 }, { from: -8, to: 8, y0: 0, y1: 4, gaps: [] }); // one wall you built yourself
+```
+
+- Amounts run from 0 to 1: `grime`, `streaks`, `cracks`, `brick`, `fade`, `coat`, `tags`, `pipes`, `clutter`, `bars`. Change `seed` when you don't like what you got. The same wall and seed always look the same.
+- Graffiti stays 2.1 m above the foot of the wall. Where people stand higher against it, on a street or a roof, set `above`.
+- It knows the house's own openings. Tell it about anything you add: `keep` for balconies and awnings, `hidden` for walls another house touches. Otherwise a pipe can come out in the next room.
+- Murals: `cat` 8.5 m wide, `octopus` 4.3 (and 5.6 tall), `soup` 5, `chicken` 5. Use each once on a map. They find the clearest spot on the side you name, so `blank` its windows to give them room.
+- One at a time: `mark`, `strip`, `mural`, `drainpipe`, `cables`, `wire`, `meter`, `aircon`, `dish`, `bars`, `vent`. `bars` don't stop anybody, so keep them off open windows.
+- A house of two storeys costs about 1,800 triangles, or 170 with `clutter`, `pipes` and `bars` at 0. Only air conditioners are solid or in the bake. They're new solid shapes, so run `links.ts` after.
+- The art comes from `bun tools/wear.ts`, and where it sits from `src/world/marks.ts`.
+
 **forms.ts.** `paint(surface, tint)`, `on(face, ...)` for trim on a wall, `solid`, `prism`, `beam`, `pole`, and `around(rect, holes)` to cut holes in a floor.
 
 ## Numbers
@@ -164,5 +181,5 @@ A row of flat-roofed boxes in different colours is boring, however well it plays
 - **Vary the roofs.** Terrace, tin, clay tile, a water tank, a shaded patio. Balconies and tin roofs are also places to jump to and grapple.
 - **Vary the fronts.** Balconies, outside stairs, arches, shutters, screens, windows of more than one shape and size.
 - **Add a few one-offs to steer by**, such as a church, a corner bar or a house still going up.
-- **Then the surface.** Cracks, plaster off the brick, streaks under sills, grime along the bottom, pipes, meters, air conditioners. Stone and steel need less, because they have texture already.
+- **Then the surface.** Cracks, plaster off the brick, streaks under sills, grime along the bottom, pipes, meters, air conditioners. `weatherHouse` does all of it. Stone and steel need less, because they have texture already.
 - **Keep busy art above head height** or off the long lines, so heads stay easy to see.

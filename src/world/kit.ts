@@ -8,7 +8,7 @@ type V3 = [number, number, number];
 type V2 = [number, number];
 
 /** Growable vertex streams for one surface; becomes a single draw call. */
-export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; /** for ground that thins out over other ground: how much of it there is at each corner, 0 to 1, or 2 where it's simply there. Shorter than the rest when nothing after it needs one */ fade?: number[] }
+export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; /** for ground that thins out over other ground: how much of it there is at each corner, 0 to 1, or 2 where it's simply there. On a decal, how strong it is. Shorter than the rest when nothing after it needs one */ fade?: number[] }
 
 export interface PropPlacement { id: PropId; pos: V3; yaw: number; scale: number }
 
@@ -112,6 +112,8 @@ export class Kit {
   soup: TriSoup = { pos: [], surface: [], albedo: [], solid: [] };
   props: PropPlacement[] = [];
   lamps: PointLamp[] = [];
+  /** true while drawing something that will be swapped left for right, so writing can be put down backwards and come out readable */
+  mirrored = false;
   private seed = 7;
 
   rand(a = 0, b = 1) {
