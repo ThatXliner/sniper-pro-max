@@ -11,6 +11,9 @@ import { BREAK, r2, r3, type Body, type Down, type Kind, type Seat, type Team, t
 
 /** Seconds the picture runs behind the server, so there is always a next one to glide toward. */
 const BEHIND = 0.1;
+/** Seconds a dropped ranked match is tried for. The server holds the seat for twenty. */
+const REJOIN = 18;
+type Query = { kind: Kind; map: string; room: string; name: string; bots: string; lv: string };
 const flat = (v: THREE.Vector3): V => [r2(v.x), r2(v.y), r2(v.z)], unit = (v: THREE.Vector3): V => [r3(v.x), r3(v.y), r3(v.z)];
 const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
@@ -32,23 +35,35 @@ export interface Stage {
   nade(key: string, m: Extract<Down, { t: "nade" }>, by: Bot | undefined): void; burst(key: string, m: Extract<Down, { t: "burst" }>, foe: boolean, by: Bot | undefined): void; smoke(at: THREE.Vector3, age: number): void; wall(key: string, at: THREE.Vector3, yaw: number, age?: number, gone?: number): void; chip(c: Chip): void;
   /** something somebody threw has landed, your own too: that one only says who sparkles */ splat(by: Bot | null, m: Extract<Down, { t: "splat" }>): void;
   /** somebody on their way through the dark, as far as they've got, or null once it's over */ trip(b: Bot, t: Trip | null, now?: "gone" | "here"): void;
-  away(): void; over(): void; round0(): void; /** a look at everyone, because it's been quiet */ ping(): void; lost(why: string): void;
+  away(): void; over(): void; round0(): void; /** the connection to a ranked match dropped, or came back */ link(up: boolean): void; /** a look at everyone, because it's been quiet */ ping(): void; lost(why: string): void;
 }
 
 /** A seat in a live game. Stands in for the bots a solo match would run itself. */
 export class Live implements Cast {
   bots: Puppet[] = []; score: [number, number] = [0, 0]; clock = 0;
+  /** what a ranked match did to your rating, once it has */ rated: Extract<Down, { t: "rated" }> | null = null;
   private stage: Stage | null = null; private early: Down[] = []; private snaps: { at: number; b: Map<number, Body> }[] = []; private ahead = -Infinity; private t = 0; private sent = 0; private who: Person | null = null; private closed = false; /** when the next round starts, on this machine's clock */ private next = 0;
-  private constructor(private ws: WebSocket, readonly id: number, /** which end of the map you're on */ readonly side: Team, private roster: Seat[], private clouds: [...V, number][], private walls: Extract<Down, { t: "welcome" }>["walls"], /** the game it belongs to */ readonly game: string) {}
+  private constructor(private ws: WebSocket, readonly id: number, /** which end of the map you're on */ readonly side: Team, private roster: Seat[], private clouds: [...V, number][], private walls: Extract<Down, { t: "welcome" }>["walls"], /** the game it belongs to */ readonly game: string, private q: Query, /** a ranked match, which holds your seat for a while if you drop */ private ranked: boolean) {}
 
   /** Takes a seat, or says in plain words why it couldn't. */
-  static join(q: { kind: Kind; map: string; room: string; name: string; bots: string; lv: string }, game: string): Promise<Live> {
+  static join(q: Query, game: string, ranked = false): Promise<Live> {
     return new Promise((ok, no) => {
-      const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?${new URLSearchParams(q)}`); let live: Live | null = null;
+      const ws = Live.open(q); let live: Live | null = null;
       const late = setTimeout(() => ws.close(), 6000);
-      ws.onmessage = (e) => { const m = JSON.parse(e.data as string) as Down; if (live) { live.hear(m); return; } if (m.t === "full") { no(new Error("That game is full.")); return; } if (m.t !== "welcome") return; clearTimeout(late); live = new Live(ws, m.id, m.team, m.seats, m.smoke, m.walls, game); if (m.rest) live.next = performance.now() + m.rest * 1000; ok(live); };
-      ws.onclose = () => { clearTimeout(late); if (live) { if (!live.closed) { live.closed = true; live.stage?.lost("Lost the connection to that game."); } } else no(new Error("Couldn't reach the live server.")); };
+      ws.onmessage = (e) => { const m = JSON.parse(e.data as string) as Down; if (live) { live.hear(m); return; } if (m.t === "full") { no(new Error("That game is full.")); return; } if (m.t !== "welcome") return; clearTimeout(late); live = new Live(ws, m.id, m.team, m.seats, m.smoke, m.walls, game, q, ranked); if (m.rest) live.next = performance.now() + m.rest * 1000; ok(live); };
+      ws.onclose = () => { clearTimeout(late); if (live) live.dropped(); else no(new Error("Couldn't reach the live server.")); };
     });
+  }
+  private static open(q: Query) { return new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?${new URLSearchParams(q)}`); }
+  /** The connection went. A ranked match holds the seat for twenty seconds, so it tries to get back in. */
+  private dropped() {
+    if (this.closed) return; if (!this.ranked || this.rated) { this.closed = true; this.stage?.lost("Lost the connection to that game."); return; }
+    this.stage?.link(false); this.retry(performance.now() + REJOIN * 1000);
+  }
+  private retry(until: number) {
+    if (this.closed) return; const ws = Live.open(this.q), give = () => { if (this.closed) return; if (performance.now() < until) setTimeout(() => this.retry(until), 1000); else { this.closed = true; this.stage?.lost("Lost the connection to that game."); } };
+    ws.onmessage = (e) => { const m = JSON.parse(e.data as string) as Down; if (m.t !== "welcome") { if (m.t === "full") { ws.onclose = null; ws.close(); this.closed = true; this.stage?.lost("That match is over."); } return; } ws.onmessage = (x) => this.hear(JSON.parse(x.data as string) as Down); ws.onclose = () => this.dropped(); this.ws = ws; this.seat(m.seats); this.stage?.link(true); };
+    ws.onclose = give;
   }
   get enemies() { return this.bots.filter((b) => b.team === 1); }
   /** Seconds until the next round, 0 while one is on. */
@@ -77,7 +92,7 @@ export class Live implements Cast {
     const s = this.stage; if (!s) { this.early.push(m); if (this.early.length > 400) this.early.shift(); return; }
     const by = (id: number) => this.bots.find((b) => b.id === id);
     if (m.t === "snap") { this.score = m.score; this.clock = m.clock; this.snaps.push({ at: m.at, b: new Map(m.b.map((x) => [x[0], x])) }); if (this.snaps.length > 24) this.snaps.shift(); const gap = m.at - this.t; this.ahead = !Number.isFinite(this.ahead) || Math.abs(gap - this.ahead) > 0.5 ? gap : Math.max(gap, this.ahead - 0.002); }
-    else if (m.t === "seats") this.seat(m.seats);
+    else if (m.t === "seats") this.seat(m.seats); else if (m.t === "rated") this.rated = m;
     else if (m.t === "shot") { const b = by(m.id); if (b?.alive) { b.recoil = 1; s.round(b, m); } }
     else if (m.t === "act") { const b = by(m.id); if (b?.alive) b.manner.did(m.a, b.gun); }
     else if (m.t === "level") { const x = this.roster.find((q) => q.id === m.id); if (x) x.level = m.n; }

@@ -6,23 +6,38 @@ import { Collision } from "../src/engine/world";
 import { cleanLevel } from "../src/game/level";
 import { Nav } from "../src/game/nav";
 import { TICKS, cleanCode, cleanName, isDifficulty, isKind, readUp, type Down, type Kind } from "../src/net/protocol";
+import type { Hail } from "../src/net/queue";
 import { MAPS, buildKit } from "../src/world/build";
 import { openAccounts } from "./accounts";
+import { Ladder, type Seeker } from "./ladder";
 import { Room, type Ground, type Guest } from "./room";
 
 const arg = (name: string, or: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1]! : or; };
 const root = resolve(arg("root", "dist")), port = +arg("port", "8101"), hostname = arg("bind", "127.0.0.1");
 /** Enough for friends and strangers, not enough to melt the machine. */
-const ROOMS: Record<Kind, number> = { live: 8, duel: 16 }, SOCKETS = 80, TALK = 150;
+const ROOMS: Record<Kind, number> = { live: 8, ranked: 64 }, SOCKETS = 80, TALK = 150;
 
 const soldier = (await new GLTFLoader().parseAsync(await Bun.file(join(root, "models/soldier.glb")).arrayBuffer(), "")).scene;
 const grounds = new Map<string, Ground>(MAPS.map((def) => { const collision = new Collision(buildKit(def).soup); return [def.id, { def, collision, nav: new Nav(collision, def), soldier }]; }));
 const rooms = new Map<string, Room>(), accounts = openAccounts(arg("db", join(root, "../data/accounts.db")));
 accounts.tidy(); setInterval(() => accounts.tidy(), 86_400_000);
 
+/** Where a ranked match is, for each account that is in one, so coming back to the queue finds it again. */
+const held = new Map<number, { key: string; room: string; map: string; foe: { name: string; r: number; rd: number } }>();
+/** Puts two people from the queue in a match on a map nobody asked for. */
+function match(a: Seeker, b: Seeker) {
+  const def = MAPS[Math.floor(Math.random() * MAPS.length)]!, id = crypto.randomUUID().slice(0, 8), key = `ranked:${def.id}:${id}`, room = new Room(key, grounds.get(def.id)!, "normal", "ranked");
+  room.reserve([a.user, b.user], (w, l) => accounts.ratings.settle(id, w, l)); rooms.set(key, room);
+  for (const [me, foe] of [[a, b], [b, a]] as const) { const found = { key, room: id, map: def.id, foe: { name: foe.name, r: foe.r, rd: foe.rd } }; held.set(me.user, found); me.send({ t: "found", room: id, map: def.id, foe: found.foe }); }
+}
+const ladder = new Ladder(match);
+setInterval(() => ladder.pump(performance.now() / 1000), 1000);
+
 /** Open games spill into another when one fills up. A private one is either there for you or full. */
 function seat(kind: Kind, map: string, code: string, bots: string | null): Room | null {
   const ground = grounds.get(map), at = `${kind}:${map}:${code}`; if (!ground) return null;
+  // a ranked room is made when two people are matched, and nobody else walks into one
+  if (kind === "ranked") return rooms.get(at) ?? null;
   // somebody already there comes before an empty room
   if (code === "open") for (const r of rooms.values()) if (r.key.startsWith(`${at}:`) && !r.full) return r;
   for (let i = 1; i <= ROOMS[kind]; i++) {
@@ -34,7 +49,7 @@ function seat(kind: Kind, map: string, code: string, bots: string | null): Room 
   return null;
 }
 
-interface Talk { kind: Kind; map: string; code: string; name: string; level: number; bots: string | null; room: Room | null; guest: Guest | null; said: number; since: number }
+interface Talk { kind: Kind | "queue"; map: string; code: string; name: string; level: number; bots: string | null; room: Room | null; guest: Guest | null; said: number; since: number; /** the account, for a ranked match or the queue for one */ user: number; seeker: Seeker | null }
 const TYPES: Record<string, string> = { js: "text/javascript", glb: "model/gltf-binary", wav: "audio/wav", webm: "audio/webm", webp: "image/webp", woff2: "font/woff2", json: "application/json", css: "text/css", html: "text/html; charset=utf-8", bin: "application/octet-stream", svg: "image/svg+xml", png: "image/png" };
 /** Static files with byte ranges, which browsers need to loop and seek streamed music. */
 function file(req: Request, path: string): Response {
@@ -56,11 +71,13 @@ const server = Bun.serve<Talk>({
   port, hostname, maxRequestBodySize: 1 << 16,
   fetch(req, srv) {
     const url = new URL(req.url), q = url.searchParams;
-    if (url.pathname === "/live/status") { const out: Record<string, number> = Object.fromEntries(MAPS.map((m) => [m.id, 0])), waiting: string[] = []; for (const r of rooms.values()) if (r.key.includes(":open:")) { if (r.kind === "live") out[r.ground.def.id]! += r.people.length; else if (!r.full) waiting.push(r.ground.def.id); } return Response.json({ ...out, waiting }, { headers: { "Cache-Control": "no-store" } }); }
-    if (url.pathname === "/live") {
+    if (url.pathname === "/live/status") { const out: Record<string, number> = Object.fromEntries(MAPS.map((m) => [m.id, 0])); let ranked = ladder.size; for (const r of rooms.values()) { if (r.kind === "ranked") ranked += r.people.length; else if (r.key.includes(":open:")) out[r.ground.def.id]! += r.people.length; } return Response.json({ ...out, ranked }, { headers: { "Cache-Control": "no-store" } }); }
+    if (url.pathname === "/live" || url.pathname === "/ranked") {
       const host = URL.parse(req.headers.get("origin") ?? "")?.host ?? ""; if (host !== req.headers.get("host") && !/^(localhost|127\.0\.0\.1)(:|$)/.test(host)) return new Response("Wrong site", { status: 403 });
       if (srv.pendingWebSockets >= SOCKETS) return new Response("Full", { status: 503 });
-      const kind = q.get("kind"), data: Talk = { kind: isKind(kind) ? kind : "live", map: q.get("map") ?? "", code: cleanCode(q.get("room")) || "open", name: cleanName(q.get("name")), level: cleanLevel(q.get("lv")), bots: q.get("bots"), room: null, guest: null, said: 0, since: 0 };
+      // ranked is for accounts, and goes by the account's name
+      const kind = url.pathname === "/ranked" ? "queue" : q.get("kind"), me = kind === "queue" || kind === "ranked" ? accounts.userOf(req) : null; if ((kind === "queue" || kind === "ranked") && !me) return new Response("Sign in", { status: 401 });
+      const data: Talk = { kind: kind === "queue" ? kind : isKind(kind) ? kind : "live", map: q.get("map") ?? "", code: cleanCode(q.get("room")) || "open", name: me?.name ?? cleanName(q.get("name")), level: cleanLevel(q.get("lv")), bots: q.get("bots"), room: null, guest: null, said: 0, since: 0, user: me?.id ?? 0, seeker: null };
       return srv.upgrade(req, { data }) ? undefined : new Response("Expected a WebSocket", { status: 426 });
     }
     // everyone arrives through the tunnel, which says where from
@@ -69,15 +86,23 @@ const server = Bun.serve<Talk>({
   },
   websocket: {
     maxPayloadLength: 2048, idleTimeout: 60, perMessageDeflate: true, backpressureLimit: 1 << 20, closeOnBackpressureLimit: true,
-    open(ws) { const d = ws.data, send = (m: Down) => void ws.send(JSON.stringify(m), true); d.room = seat(d.kind, d.map, d.code, d.bots); if (!d.room) { send({ t: "full" }); ws.close(); return; } d.guest = d.room.join(d.name, send, undefined, d.level); },
+    open(ws) {
+      const d = ws.data, send = (m: Down | Hail) => void ws.send(JSON.stringify(m), true);
+      if (d.kind === "queue") {
+        const mine = held.get(d.user), room = mine && rooms.get(mine.key); if (mine && room && !room.done) { send({ t: "found", room: mine.room, map: mine.map, foe: mine.foe }); ws.close(); return; } held.delete(d.user);
+        const { r, rd } = accounts.ratings.seeded(d.user); d.seeker = { user: d.user, name: d.name, r, rd, since: performance.now() / 1000, send }; send({ t: "in", r, rd }); ladder.enter(d.seeker); return;
+      }
+      d.room = seat(d.kind, d.map, d.code, d.bots); if (!d.room) { send({ t: "full" }); ws.close(); return; } d.guest = d.kind === "ranked" ? d.room.arrive(d.user, d.name, send, d.level) : d.room.join(d.name, send, undefined, d.level); if (!d.guest) { d.room = null; send({ t: "full" }); ws.close(); }
+    },
     message(ws, raw) {
       const d = ws.data, now = performance.now(); if (now - d.since > 1000) { d.since = now; d.said = 0; } if (++d.said > TALK) { ws.close(1008, "Too much"); return; }
+      if (d.kind === "queue") { if (raw === '{"t":"stop"}' && d.seeker) { ladder.leave(d.seeker); ws.close(); } return; }
       const m = typeof raw === "string" ? readUp(raw) : null; if (m && d.room && d.guest) d.room.hear(d.guest, m);
     },
-    close(ws) { const { room, guest } = ws.data; if (!room || !guest) return; room.leave(guest); if (!room.people.length) rooms.delete(room.key); },
+    close(ws) { const { room, guest, seeker } = ws.data; if (seeker) ladder.leave(seeker); if (!room || !guest) return; room.leave(guest); if (!room.ranked && !room.people.length) rooms.delete(room.key); },
   },
 });
 
 let last = performance.now();
-setInterval(() => { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; for (const [key, r] of rooms) try { r.tick(dt); } catch (e) { console.error(key, e); } }, 1000 / TICKS);
+setInterval(() => { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; for (const [key, r] of rooms) { try { r.tick(dt); } catch (e) { console.error(key, e); } if (r.dead) rooms.delete(key); } }, 1000 / TICKS);
 console.log(`Sniper Pro Max on http://${hostname}:${server.port}`);

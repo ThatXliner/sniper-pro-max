@@ -15,7 +15,7 @@ test("nothing you change in a menu reaches the life you're in", () => {
 });
 test("tuning only counts in sandbox, and parts count everywhere", () => {
   const tuned = { tunes: { m16: { ...STOCK, cycle: 2 } }, pick: at("m16") }, cycle = (over: Partial<Settings>) => { const s = fresh({ ...tuned, ...over }); s.loadouts[s.pick]!.parts.mag = "extended"; const [{ gun }] = outfit(s).guns; expect(gun.mag).toBe(45); return gun.cycle; }, stock = RIFLES[at("m16")]!.cycle;
-  expect(cycle({ mode: "sandbox" })).toBeCloseTo(stock / 2, 9); for (const mode of ["skirmish", "endless", "live", "duel"] as const) for (const room of ["open", "friends"] as const) expect(cycle({ mode, room })).toBe(stock);
+  expect(cycle({ mode: "sandbox" })).toBeCloseTo(stock / 2, 9); for (const mode of ["skirmish", "endless", "live", "private", "ranked"] as const) expect(cycle({ mode })).toBe(stock);
 });
 test("a waiting change says what's coming", () => {
   const s = fresh({ pick: at("awp"), tool: "grapple" }), now = outfit(s), say = () => compare(now, outfit(s)); expect(say().changed).toBe(false);

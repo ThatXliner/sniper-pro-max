@@ -315,12 +315,12 @@ export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
 /** How many times its points a kill on bots this good adds to your level. Easier ones are for warming up and add nothing. */
 export const XP_RATE: Record<Difficulty, number> = { ducks: 0, braindead: 0, chill: 0, normal: 1, sharp: 1.25, sweaty: 2, promax: 3 };
 /** In the order the menu shows them. */
-export const MODES = ["skirmish", "endless", "sandbox", "live", "duel"] as const;
+export const MODES = ["skirmish", "endless", "sandbox", "live", "private", "ranked"] as const;
 export type Mode = (typeof MODES)[number];
 /** No clock and nobody wins. You stop when you've had enough. */
 export const untimed = (m: Mode) => m === "endless" || m === "sandbox";
 /** Played on the server, with other people. */
-export const online = (m: Mode): m is "live" | "duel" => m === "live" || m === "duel";
+export const online = (m: Mode): m is "live" | "private" | "ranked" => m === "live" || m === "private" || m === "ranked";
 /** How far a lined-up shot may miss by and still count, in metres at about 30 m. Never any against other people, whatever level their bots are. */
 export const forgiven = (m: Mode, d: Difficulty) => (online(m) ? 0 : DIFFICULTY[d].assist);
 
@@ -340,13 +340,13 @@ export const rifleOf = (l: Loadout) => GUNS.find((r) => r.id === l.rifle) ?? RIF
 export const ORDERS = ["best", "new", "old", "name"] as const; export type Order = (typeof ORDERS)[number];
 export interface Settings {
   /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the sidearm in slot 2, whichever rifle is in slot 1 */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean;
-  tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; sandbox: SandboxSetup; map: string; /** what other people call you */ name: string; /** a live game anyone can join, or one with a link */ room: "open" | "friends"; code: string;
+  tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; sandbox: SandboxSetup; map: string; /** what other people call you */ name: string; /** the code of the private game you play in */ code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; volume: number; music: number; quality: "high" | "medium" | "low";
   /** only the actions this player changed */ keys: Partial<Keys>;
   toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number; /** keep your best moments after a match */ clips: boolean; /** how Highlights lists them */ order: Order;
 }
 const DEFAULTS: Settings = {
-  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, map: "souk", name: "", room: "open", code: "",
+  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, map: "souk", name: "", code: "",
   sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, quality: "high", keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, shake: 1, clips: true, order: "best",
 };
 /** Radians turned per mouse count at sensitivity 1. */
