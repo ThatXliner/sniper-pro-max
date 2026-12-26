@@ -1,4 +1,4 @@
-/** Serves the built game and runs its live matches. `bun server/main.ts [--port 8101] [--root dist] [--db data/accounts.db]` */
+/** Serves the built game and runs its live matches. `bun server/main.ts [--port 8101] [--root dist] [--db data/accounts.db] [--stats-db data/stats.db]` */
 import { statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -8,6 +8,7 @@ import { Nav } from "../src/game/nav";
 import { TICKS, cleanCode, cleanName, isDifficulty, isKind, readUp, type Down, type Kind } from "../src/net/protocol";
 import { MAPS, buildKit } from "../src/world/build";
 import { openAccounts } from "./accounts";
+import { openTally } from "./tally";
 import { Room, type Ground, type Guest } from "./room";
 
 const arg = (name: string, or: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1]! : or; };
@@ -17,7 +18,7 @@ const ROOMS: Record<Kind, number> = { live: 8, duel: 16 }, SOCKETS = 80, TALK = 
 
 const soldier = (await new GLTFLoader().parseAsync(await Bun.file(join(root, "models/soldier.glb")).arrayBuffer(), "")).scene;
 const grounds = new Map<string, Ground>(MAPS.map((def) => { const collision = new Collision(buildKit(def).soup); return [def.id, { def, collision, nav: new Nav(collision, def), soldier }]; }));
-const rooms = new Map<string, Room>(), accounts = openAccounts(arg("db", join(root, "../data/accounts.db")));
+const rooms = new Map<string, Room>(), accounts = openAccounts(arg("db", join(root, "../data/accounts.db"))), tally = openTally(arg("stats-db", join(root, "../data/stats.db")));
 accounts.tidy(); setInterval(() => accounts.tidy(), 86_400_000);
 
 /** Open games spill into another when one fills up. A private one is either there for you or full. */
@@ -64,7 +65,8 @@ const server = Bun.serve<Talk>({
       return srv.upgrade(req, { data }) ? undefined : new Response("Expected a WebSocket", { status: 426 });
     }
     // everyone arrives through the tunnel, which says where from
-    const api = accounts.handle(req, req.headers.get("cf-connecting-ip") ?? srv.requestIP(req)?.address ?? ""); if (api) return api;
+    const ip = req.headers.get("cf-connecting-ip") ?? srv.requestIP(req)?.address ?? "", api = tally.handle(req, ip) ?? accounts.handle(req, ip); if (api) return api;
+    if (url.pathname === "/stats") return new Response(null, { status: 308, headers: { Location: "/stats/" } });
     return req.method === "GET" || req.method === "HEAD" ? file(req, url.pathname) : new Response("No", { status: 405 });
   },
   websocket: {
