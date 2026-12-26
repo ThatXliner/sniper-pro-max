@@ -43,7 +43,7 @@ const lean = (f: Face, m: Paint, u: number, y: number, o: number, wide: number, 
 export function surround(f: Face, u: number, y: number, w: number, high: number, o: { m?: Paint; thick?: number; sill?: boolean; arch?: boolean; inside?: boolean } = {}) {
   const m = o.m ?? paint("limewash", STONE), T = o.thick ?? 0.3, t = { tint: m.tint };
   for (const d of o.inside === false ? [0.02] : [0.02, -T - 0.05]) {
-    for (const e of [-1, 1]) on(f, m.surf, u + e * (w / 2 + 0.07), y, d, 0.14, high, 0.08, t);
+    for (const e of [-1, 1]) on(f, m.surf, u + e * (w / 2 + 0.07), y, d, 0.14, o.arch && d > 0 ? high - w * 0.4 - 0.05 : high, 0.08, t);
     if (o.arch && d > 0) { const rise = w * 0.4, spring = y + high - rise - 0.05; for (let i = 0; i <= 8; i++) { const a = (Math.PI * i) / 8, c = Math.cos(a), s = Math.sin(a); lean(f, i === 4 ? paint(m.surf, shade(m.tint, 0.94)) : m, u + c * (w / 2 + 0.08), spring + s * (rise + 0.1), 0.025, w * 0.2 + 0.06, i === 4 ? 0.3 : 0.2, 0.1, a - Math.PI / 2); } } else on(f, m.surf, u, y + high, d, w + 0.3, 0.16, 0.1, t);
   }
   if (o.sill) on(f, m.surf, u, y - 0.08, -T / 2 + 0.02, w + 0.24, 0.085, T + 0.26, t);
