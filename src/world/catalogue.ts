@@ -59,5 +59,6 @@ export const CATALOGUE: readonly Card[] = [
   { id: "spillway", name: "Spillway", blurb: "A dam in a dry year. Drive along it, walk through it, or jump down the giant steps to the river.", size: "large", load: () => import("./maps/spillway"), links: () => import("./links/spillway.json") },
   { id: "paperlanterns", name: "Paper Lanterns", blurb: "Festival night in the old quarter. Run the tiles, cut through the flats, mind the washing.", size: "medium", load: () => import("./maps/paperlanterns"), links: () => import("./links/paperlanterns.json") },
   { id: "greenstone", name: "Green Stone", blurb: "Two pyramids and the jungle that kept them. Run the trees, play the ball court, or go under it all.", size: "large", load: () => import("./maps/greenstone"), links: () => import("./links/greenstone.json") },
+  { id: "blockparty", name: "Block Party", blurb: "Six blocks, one avenue, and a very large duck. Everybody went home but you.", size: "huge", load: () => import("./maps/blockparty"), links: () => import("./links/blockparty.json") },
 ];
 export const cardOf = (id: string) => CATALOGUE.find((m) => m.id === id);
