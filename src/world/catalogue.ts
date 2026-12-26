@@ -56,5 +56,8 @@ export const CATALOGUE: readonly Card[] = [
   { id: "viaduct", name: "Viaduct", blurb: "The train stopped halfway over the valley. Walk the rails, the arches, or the river below.", size: "huge", load: () => import("./maps/viaduct"), links: () => import("./links/viaduct.json") },
   { id: "lowtide", name: "Low Tide", blurb: "An airstrip on a horseshoe of sand, and a ship that missed it. Cross the lagoon while you can.", size: "huge", load: () => import("./maps/lowtide"), links: () => import("./links/lowtide.json") },
   { id: "highwater", name: "High Water", blurb: "The canal has come up into the square again. Keep to the boards, the boats or the roofs.", size: "medium", load: () => import("./maps/highwater"), links: () => import("./links/highwater.json") },
+  { id: "spillway", name: "Spillway", blurb: "A dam in a dry year. Drive along it, walk through it, or jump down the giant steps to the river.", size: "large", load: () => import("./maps/spillway"), links: () => import("./links/spillway.json") },
+  { id: "paperlanterns", name: "Paper Lanterns", blurb: "Festival night in the old quarter. Run the tiles, cut through the flats, mind the washing.", size: "medium", load: () => import("./maps/paperlanterns"), links: () => import("./links/paperlanterns.json") },
+  { id: "greenstone", name: "Green Stone", blurb: "Two pyramids and the jungle that kept them. Run the trees, play the ball court, or go under it all.", size: "large", load: () => import("./maps/greenstone"), links: () => import("./links/greenstone.json") },
 ];
 export const cardOf = (id: string) => CATALOGUE.find((m) => m.id === id);
