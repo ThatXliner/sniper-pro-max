@@ -313,7 +313,7 @@ export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: st
 };
 export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
 /** How many times its points a kill on bots this good adds to your level. Easier ones are for warming up and add nothing. */
-export const XP_RATE: Record<Difficulty, number> = { ducks: 0, braindead: 0, chill: 0, normal: 1, sharp: 1.25, sweaty: 2, promax: 3 };
+export const XP_RATE: Record<Difficulty, number> = { ducks: 0, braindead: 0, chill: 0, normal: 1, sharp: 1.25, sweaty: 1.75, promax: 2 };
 /** In the order the menu shows them. */
 export const MODES = ["skirmish", "endless", "sandbox", "live", "private", "ranked"] as const;
 export type Mode = (typeof MODES)[number];
