@@ -103,6 +103,8 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 
 **inside.ts.** `item(k, id, x, y, z, yaw)` stands one piece of furniture with its back to that spot. `furnish` does a whole room. `pendant`, `tubeLight`, `bulbs`, `seating`, `stage`, `poster` (pictures from the sign sheet), `signboard` (your words, but no B J Q X Z 6 8 9).
 
+**round.ts.** The same dirt for round things: `roundMark` puts one flake or streak on a drum, and `roundStrip` runs grime or rust all the way round. A round wall made of flat solid panels looks like a fifty pence piece, so draw a smooth `skin` a centimetre outside it with `solid: false, soup: false`, as Lamp Room's lighthouse does (`coat()` in `lamproom/tower.ts`).
+
 **wear.ts.** What people and weather do to a wall. Call it straight after you draw the house, inside the same `plan.at`:
 
 ```ts
