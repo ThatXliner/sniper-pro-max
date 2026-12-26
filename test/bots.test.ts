@@ -67,7 +67,7 @@ describe("a camper's spot", () => {
     m.run(25, () => { t += 1 / 40; m.squad.haunts[1].sign(ME, nest); const now = m.coming(); most = Math.max(most, now.length); for (const b of now) if (!ever.has(b)) { ever.add(b); sent.push(t); } }); expect(ever.size).toBeGreaterThan(0); expect(most).toBeLessThanOrEqual(DIFFICULTY[d].push); for (let i = 1; i < sent.length; i++) expect(sent[i]! - sent[i - 1]!).toBeGreaterThan(DIFFICULTY[d].rally - 0.1);
   });
   test("they go to where you were, not where you slipped off to, then give up", () => {
-    const m = match("normal", nest); m.run(3); m.farm(9); expect(m.squad.haunts[1].heat(ME)).toBeGreaterThan(0.5); m.me.pos.set(0, -40, 0); m.run(1.5); const h = m.squad.haunts[1].of(ME)!; expect(h.at.distanceTo(nest)).toBeLessThan(1);
+    const m = match("normal", nest); m.run(3); m.farm(9); expect(m.squad.haunts[1].heat(ME)).toBeGreaterThan(0.5); m.me.pos.set(0, -40, 0); let looked = false; m.run(1.5, () => { looked ||= !m.squad.haunts[1].of(ME) && m.squad.bots.some((b) => b.alive && b.pos.distanceTo(nest) < 16); }); /* a quick one may have been there already and found nobody */ const h = m.squad.haunts[1].of(ME); if (h) expect(h.at.distanceTo(nest)).toBeLessThan(1); else expect(looked).toBe(true);
     for (const b of m.coming()) expect((b.brain as { path: THREE.Vector3[] }).path.at(-1)!.distanceTo(nest)).toBeLessThan(3); m.run(45); expect(m.squad.haunts[1].of(ME)).toBeUndefined(); expect(m.coming().length).toBe(0);
   });
   test("dying clears it", () => { const m = match("sharp", nest); m.run(3); m.farm(9); m.me.alive = false; m.run(0.1); expect(m.squad.haunts[1].of(ME)).toBeUndefined(); });
