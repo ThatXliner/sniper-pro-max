@@ -1,6 +1,8 @@
 import type { Kit, MapPlan } from "../kit";
 import { aerial, building, mass, skyline, STYLES, type Built, type Style } from "../parts/buildings";
 import { around, beam, on, paint, pole, type Dir, type Face, type Gap, type Rect, type V3 } from "../parts/forms";
+import { spirit, standing } from "../parts/drinks";
+import { instead, luck } from "../parts/hand";
 import { item, poster, tubeLight } from "../parts/inside";
 import { lowWall } from "../parts/masonry";
 import { MOODS } from "../parts/moods";
@@ -139,14 +141,14 @@ function clutter(k: Kit) {
 /** Four bars. A counter, bottles behind it, stools in front and hardly room for anybody. */
 function insides(k: Kit) {
   const one = (x0: number, x1: number, z: number, back: -1 | 1, hue: number) => { const f = z + back * 1.15; k.slab("wood", x0, x1, 0.012, 1.02, z - 0.24, z + 0.24, { tint: 0x9a6248 }); k.slab("woodLight", x0 - 0.05, x1 + 0.05, 1.02, 1.08, z - 0.3, z + 0.3, { tint: 0xb88060, bevel: 0.015 }); for (let x = x0 + 0.4; x < x1; x += 0.75) stool(k, x, 0.012, z - back * 0.62, hue);
-    for (const y of [1.2, 1.62, 2.04]) { k.slab("wood", x0, x1, y, y + 0.04, f - 0.14, f + 0.14, { solid: false, bevel: 0, tint: 0x8a5a44 }); for (let x = x0 + 0.12; x < x1 - 0.05; x += 0.17) { const h = k.rand(0.2, 0.3); k.cyl("glass", x, y + 0.04, f, 0.038, 0.03, h, 7, { solid: false }); } } k.slab("winDim", x0, x1, 1.16, 2.4, f + back * 0.15, f + back * 0.17, { solid: false, bevel: 0 }); for (const x of [x0 + 0.8, x1 - 0.8]) { k.cyl("enamel", x, 1.9, z, 0.2, 0.06, 0.16, 12, { solid: false, tint: hue }); k.cyl("lampWarm", x, 1.88, z, 0.07, 0.06, 0.05, 8, { solid: false }); k.cyl("rubber", x, 2.05, z, 0.01, 0.01, 0.5, 5, { solid: false }); } k.lamp([(x0 + x1) / 2, 1.5, z - back * 1.2], 0xffb070, 20, 8); };
+    for (const y of [1.2, 1.62, 2.04]) { k.slab("wood", x0, x1, y, y + 0.04, f - 0.14, f + 0.14, { solid: false, bevel: 0, tint: 0x8a5a44 }); for (let x = x0 + 0.12; x < x1 - 0.05; x += 0.17) { const h = k.rand(0.2, 0.3); instead(k, () => k.cyl("glass", x, y + 0.04, f, 0.038, 0.03, h, 7, { solid: false }), (g) => spirit(standing(g, [x, y + 0.04, f], back > 0 ? Math.PI : 0), luck([x, y, f]), h, 0.037, { lit: [1.05, 1.25] })); } } k.slab("winDim", x0, x1, 1.16, 2.4, f + back * 0.15, f + back * 0.17, { solid: false, bevel: 0 }); for (const x of [x0 + 0.8, x1 - 0.8]) { k.cyl("enamel", x, 1.9, z, 0.2, 0.06, 0.16, 12, { solid: false, tint: hue }); k.cyl("lampWarm", x, 1.88, z, 0.07, 0.06, 0.05, 8, { solid: false }); k.cyl("rubber", x, 2.05, z, 0.01, 0.01, 0.5, 5, { solid: false }); } k.lamp([(x0 + x1) / 2, 1.5, z - back * 1.2], 0xffb070, 20, 8); };
   const red = plan.by(0xc83c34, 0x2f7f8c); one(-8.2, -4.6, 9.2, 1, red); one(-8.2, -4.6, 17, -1, red); one(3.9, 7.4, 9.4, 1, red); one(4, 8, 17, 1, red);
 }
 
 function middle(k: Kit) {
   // the smallest bar of all, in the middle of the crossing, with the biggest sign
   const R = 1.55; for (const s of [-1, 1]) for (const [x, z] of [[s * R, R], [s * R, -R]] as const) k.box("wood", x, 0, z, 0.16, 2.9, 0.16, { tint: 0x7a4a3c }); for (const s of [-1, 1]) { k.slab("wood", -R, R, 0, 1.02, s * R - 0.12, s * R + 0.12, { tint: 0x9a5a48 }); k.slab("woodLight", -R - 0.1, R + 0.1, 1.02, 1.08, s * R - 0.28, s * R + 0.28, { tint: 0xc08a68, bevel: 0.015 }); k.slab("wood", s * R - 0.12, s * R + 0.12, 0, 1.02, -R, R, { tint: 0x9a5a48 }); for (const x of [-0.9, 0, 0.9]) stool(k, x, 0, s * (R + 0.65), s > 0 ? 0xc83c34 : 0x2f7f8c); }
-  k.box("wood", 0, 0, 0, 1.1, 2.86, 1.1, { tint: 0x5a3a34 }); for (const s of [-1, 1]) for (const y of [1.2, 1.7, 2.2]) for (let i = 0; i < 6; i++) { k.cyl("glass", -0.42 + i * 0.17, y, s * 0.66, 0.04, 0.03, 0.26, 7, { solid: false }); if (!i) k.slab("wood", -0.55, 0.55, y - 0.04, y, s * 0.54 - 0.02, s * 0.54 + s * 0.26 + 0.02, { solid: false, bevel: 0, tint: 0x8a5a44 }); }
+  k.box("wood", 0, 0, 0, 1.1, 2.86, 1.1, { tint: 0x5a3a34 }); for (const s of [-1, 1]) for (const y of [1.2, 1.7, 2.2]) for (let i = 0; i < 6; i++) { const x = -0.42 + i * 0.17; instead(k, () => k.cyl("glass", x, y, s * 0.66, 0.04, 0.03, 0.26, 7, { solid: false }), (g) => { const l = luck([x, y, s * 0.66]); spirit(standing(g, [x, y, s * 0.66], s > 0 ? 0 : Math.PI), l, l(0.21, 0.3), 0.038, { show: 2 }); }); if (!i) k.slab("wood", -0.55, 0.55, y - 0.04, y, s * 0.54 - 0.02, s * 0.54 + s * 0.26 + 0.02, { solid: false, bevel: 0, tint: 0x8a5a44 }); }
   k.slab("zinc", -2.1, 2.1, 2.86, 3, -2.1, 2.1, { tint: 0x8a9096, bevel: 0.03 }); for (const side of ["x-", "x+", "z-", "z+"] as const) neon({ k, side, at: side[1] === "+" ? 1.98 : -1.98 }, "LAST ORDERS", 0, 2.5, 0.27, side[0] === "x" ? "amber" : "rose", { power: 9 }); k.lamp([0, 1.7, 1.2], 0xffb070, 12, 6); k.lamp([0, 1.7, -1.2], 0xffb070, 12, 6);
   glass(k, 0, 3, 0, 0.5);
   for (const s of [-1, 1]) { k.slab("asphalt", s * SIDE, s * 220, -0.6, -0.1, -220, 220, { bevel: 0, solid: false, tint: 0x8a8e98 }); k.slab("asphalt", -SIDE, SIDE, -0.6, -0.1, s * END, s * 220, { bevel: 0, solid: false, tint: 0x8a8e98 }); }

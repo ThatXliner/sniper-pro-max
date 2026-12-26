@@ -46,3 +46,25 @@ export const BOOK_PARTS = {
   /** marbled paper, for the side of a half-bound book */ marbled: [1792, 1792, 256, 256],
 } as const satisfies Record<string, readonly [x: number, y: number, w: number, h: number]>;
 export type BookPart = keyof typeof BOOK_PARTS;
+
+/** The `drinks` sheet, which `tools/drinks.ts` paints: labels, buttons, prices and everything else on a drinks machine. As x, y, width, height in pixels. */
+export const DRINK_SHEET = 1024;
+/** A label goes all the way round. The front of it is in the middle and what's in the drink is on the back. */
+export const CANS = { nearMiss: [0, 0, 256, 160], flat: [256, 0, 256, 160], wet: [512, 0, 256, 160], beige: [768, 0, 256, 160], swamp: [0, 160, 256, 160], lag: [256, 160, 256, 160], camper: [512, 160, 256, 160], plum: [768, 160, 256, 160] } as const satisfies Record<string, DrinkCell>;
+export const BOTTLES = { puddle: [0, 320, 256, 96], peril: [256, 320, 256, 96], yellow: [512, 320, 256, 96], tuesday: [768, 320, 256, 96] } as const satisfies Record<string, DrinkCell>;
+export const DRINK_PARTS = {
+  // lit from behind, over the window
+  headA: [0, 416, 512, 128], headB: [512, 416, 512, 128], headC: [0, 544, 512, 128],
+  advertA: [640, 544, 320, 256], advertB: [0, 672, 384, 256], coins: [512, 544, 128, 256],
+  lid: [384, 672, 128, 128], base: [384, 800, 128, 128],
+  outOfOrder: [512, 800, 192, 128], ateMyCoin: [704, 800, 128, 128], stickerA: [832, 800, 96, 64], stickerB: [928, 800, 96, 64], stickerC: [832, 864, 96, 64], stickerD: [928, 864, 96, 64],
+  buttonLit: [960, 544, 64, 32], buttonSoldOut: [960, 576, 64, 32], buttonWorn: [960, 608, 64, 32], buttonDead: [960, 640, 64, 32],
+  // these take the colour they're given
+  plain: [960, 672, 32, 32], metal: [992, 672, 32, 32], gloss: [960, 704, 32, 32], matt: [992, 704, 32, 32], cap: [960, 736, 64, 64],
+  // ten prices each, one under every column
+  pricesA: [0, 940, 1024, 28], pricesB: [0, 968, 1024, 28], pricesC: [0, 996, 1024, 28],
+} as const satisfies Record<string, DrinkCell>;
+export type DrinkCell = readonly [x: number, y: number, w: number, h: number];
+export type CanId = keyof typeof CANS;
+export type BottleId = keyof typeof BOTTLES;
+export type DrinkPart = keyof typeof DRINK_PARTS;

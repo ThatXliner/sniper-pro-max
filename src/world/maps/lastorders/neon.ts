@@ -1,6 +1,8 @@
 /** Signs, tubes, awnings and machines: everything on the street that's switched on. */
 import type { Kit } from "../../kit";
 import { beam, GLOW, on, paint, prism, sign, spot, unseen, yawOf, type Face, type V2, type V3 } from "../../parts/forms";
+import { machine, necks, standing } from "../../parts/drinks";
+import { instead, luck, seen } from "../../parts/hand";
 import { letters, textWidth, write } from "../../steelwork";
 
 export type Hue = "rose" | "teal" | "amber" | "blue";
@@ -30,14 +32,19 @@ export function awning(f: Face, u: number, w: number, y: number, tints: number[]
   const { k } = f, P = (a: number, h: number, d: number) => spot(f, a, h, d), l = u - w / 2, r = u + w / 2, lo = y - 0.45, stripes = Math.max(4, Math.round(w / 0.4)); k.drape(P(l, y, 0.02), P(r, y, 0.02), P(r, lo, deep), P(l, lo, deep), 0.02, tints, stripes); k.drape(P(l, lo, deep), P(r, lo, deep), P(r, lo - 0.24, deep + 0.01), P(l, lo - 0.24, deep + 0.01), 0.01, tints, stripes);
   const a = f.at, b = f.at + sign(f.side) * deep, line: V2[] = [[a, y - 0.03], [b, lo - 0.03], [b, lo - 0.1], [a, y - 0.1]]; unseen(k, () => prism(k, paint("cloth"), f.side[0] === "x" ? "z" : "x", l, r, line)); for (const c of [l + 0.03, r - 0.03]) { beam(k, paint("enamel", 0x4a5056), P(c, y - 0.06, 0.02), P(c, lo - 0.06, deep), 0.035); beam(k, paint("enamel", 0x4a5056), P(c, lo - 0.7, 0.02), P(c, lo - 0.08, deep * 0.9), 0.03); }
 }
-/** Drinks machine with its front lit, back against `f`. Its top is 1.85 up. */
+/** Drinks machine with its front lit, back against `f`. Its top is 1.85 up. The baked light and the map's dice still have the plain one it used to be. */
 export function vending(f: Face, u: number, y: number, tint: number) {
-  on(f, "enamel", u, y, 0.4, 1, 1.85, 0.78, { solid: true, tint, bevel: 0.03 }); on(f, "winBlue", u - 0.08, y + 0.85, 0.795, 0.74, 0.86, 0.02); for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) on(f, "enamel", u - 0.37 + i * 0.116, y + 0.88 + r * 0.29, 0.815, 0.07, 0.17, 0.03, { tint: f.k.pick([0xd04438, 0xe8b040, 0x3f8f5a, 0xf0ece0, 0x4a7ac0]) }); on(f, "rubber", u - 0.08, y + 0.3, 0.795, 0.7, 0.24, 0.02); on(f, "lampTeal", u + 0.39, y + 1.2, 0.8, 0.07, 0.16, 0.02); f.k.lamp(spot(f, u, y + 1.4, GLOW + 0.5), 0xb8ccff, 7, 6);
+  instead(f.k, () => {
+    on(f, "enamel", u, y, 0.4, 1, 1.85, 0.78, { solid: true, tint, bevel: 0.03 }); on(f, "winBlue", u - 0.08, y + 0.85, 0.795, 0.74, 0.86, 0.02); for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) on(f, "enamel", u - 0.37 + i * 0.116, y + 0.88 + r * 0.29, 0.815, 0.07, 0.17, 0.03, { tint: f.k.pick([0xd04438, 0xe8b040, 0x3f8f5a, 0xf0ece0, 0x4a7ac0]) }); on(f, "rubber", u - 0.08, y + 0.3, 0.795, 0.7, 0.24, 0.02); on(f, "lampTeal", u + 0.39, y + 1.2, 0.8, 0.07, 0.16, 0.02); f.k.lamp(spot(f, u, y + 1.4, GLOW + 0.5), 0xb8ccff, 7, 6);
+  }, (k) => machine({ ...f, k }, u, y, tint));
 }
 /** A stool at a bar. */
 export const stool = (k: Kit, x: number, y: number, z: number, tint = 0xa83c34) => { k.cyl("enamel", x, y, z, 0.17, 0.14, 0.04, 10, { solid: false, tint: 0x8a9096 }); k.cyl("enamel", x, y, z, 0.03, 0.03, 0.62, 8, { solid: false, tint: 0x8a9096 }); k.cyl("cloth", x, y + 0.62, z, 0.18, 0.17, 0.09, 12, { solid: false, tint }); };
-/** A yellow crate of empties. */
-export function empties(k: Kit, x: number, y: number, z: number, yaw = 0, n = 3) { for (let i = 0; i < n; i++) { const t = i % 2 ? 0xd8483a : 0xe8b838; k.box("enamel", x, y + i * 0.3, z, 0.46, 0.29, 0.36, { yaw: yaw + i * 0.06, tint: t, bevel: 0.02 }); for (const e of [-1, 1]) k.box("rubber", x, y + i * 0.3 + 0.16, z, 0.16, 0.05, 0.37, { yaw: yaw + i * 0.06, solid: false, bevel: 0 }), void e; } }
+/** Yellow crates of empties, the top one with its necks showing. */
+export function empties(k: Kit, x: number, y: number, z: number, yaw = 0, n = 3) {
+  for (let i = 0; i < n; i++) { const t = i % 2 ? 0xd8483a : 0xe8b838; k.box("enamel", x, y + i * 0.3, z, 0.46, 0.29, 0.36, { yaw: yaw + i * 0.06, tint: t, bevel: 0.02 }); for (const e of [-1, 1]) k.box("rubber", x, y + i * 0.3 + 0.16, z, 0.16, 0.05, 0.37, { yaw: yaw + i * 0.06, solid: false, bevel: 0 }), void e; }
+  seen(k, (g) => necks(standing(g, [x, y + (n - 1) * 0.3 + 0.29, z], yaw + (n - 1) * 0.06), 0.46, 0.36, luck([x, y, z], 7)));
+}
 
 /** The big glass over the crossing: five metres of beer, tipped, with the foam running over. It's square, so there's a glass to see from every side. */
 export function glass(k: Kit, x: number, y: number, z: number, yaw: number) {

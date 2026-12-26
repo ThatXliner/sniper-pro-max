@@ -2,6 +2,8 @@ import type { Kit, MapPlan, Opening, Post } from "../kit";
 import type { PropId } from "../props";
 import { SIGNS, SIGN_SHEET, type SignId } from "../signs";
 import { unseen } from "../parts/forms";
+import { spirit, standing } from "../parts/drinks";
+import { instead, luck } from "../parts/hand";
 import { jar, tubes } from "../parts/lamps";
 import type { SurfaceId } from "../surfaces";
 
@@ -461,7 +463,7 @@ function bar(h: Half) {
   const N = h.s > 0;
   h.box("wood", 1.9, 0, 15.2, 3.4, 1.08, 0.5, { tint: 0xd8a878 }); h.box("woodLight", 1.9, 1.08, 15.2, 3.7, 0.07, 0.72); h.box("wood", 3.4, 0, 16.2, 0.5, 1.08, 1.6, { tint: 0xd8a878 }); h.box("woodLight", 3.4, 1.08, 16.2, 0.72, 0.07, 1.7);
   leanTo(h, -0.2, 4.2, 0, 14.6, 17.6, 2.75, 2.4, h.by(0xc8e0dc, 0xf0c8b0)); h.box("wood", 1.9, 0, 17.45, 3.2, 1.9, 0.3, { tint: 0xc89870 });
-  for (const y of [0.7, 1.15, 1.6]) { h.box("woodLight", 1.9, y, 17.22, 3.1, 0.04, 0.26, { solid: false }); for (let i = 0; i < 11; i++) if (h.k.rand() < 0.8) { const x = 0.55 + i * 0.27, t = h.k.pick([0x2f6a4a, 0x8c4a2a, 0xc8a050, 0x4a6a8a]); h.cyl("enamel", x, y + 0.04, 17.2, 0.035, 0.035, 0.2, 8, { solid: false, tint: t }); h.cyl("enamel", x, y + 0.24, 17.2, 0.014, 0.012, 0.08, 6, { solid: false, tint: t }); } }
+  for (const y of [0.7, 1.15, 1.6]) { h.box("woodLight", 1.9, y, 17.22, 3.1, 0.04, 0.26, { solid: false }); for (let i = 0; i < 11; i++) if (h.k.rand() < 0.8) { const x = 0.55 + i * 0.27, t = h.k.pick([0x2f6a4a, 0x8c4a2a, 0xc8a050, 0x4a6a8a]); const at: [number, number, number] = [h.s * x, y + 0.04, h.s * 17.2]; instead(h.k, () => { h.cyl("enamel", x, y + 0.04, 17.2, 0.035, 0.035, 0.2, 8, { solid: false, tint: t }); h.cyl("enamel", x, y + 0.24, 17.2, 0.014, 0.012, 0.08, 6, { solid: false, tint: t }); }, (g) => { const l = luck(at); spirit(standing(g, at, h.s > 0 ? Math.PI : 0), l, l(0.24, 0.31), 0.037); }); } }
   h.sign("tejados", 1.0, 1.15, 17.62, 0, 1); h.sign("slipper", 2.1, 1.2, 17.62, 0, 0.9); for (const [x, y, a] of [[3.0, 0, 0.1], [3.0, 0.27, 0.3], [2.3, 0, -0.2]] as const) h.prop("plastic_crate_02", x, y, 17.95, a);
   pendant(h, 1.0, 2.5, 15.4, 0.35, 14); pendant(h, 3.0, 2.4, 15.4, 0.3, 14);
   for (const x of [0.7, 1.7, 2.7]) { h.cyl("enamel", x, 0, 14.5, 0.17, 0.03, 0.05, 12, { solid: false, tint: IRON }); h.cyl("enamel", x, 0, 14.5, 0.025, 0.025, 0.7, 8, { solid: false, tint: IRON }); h.cyl("wood", x, 0.7, 14.5, 0.18, 0.18, 0.06, 14, { solid: false, tint: 0xb85a40 }); }

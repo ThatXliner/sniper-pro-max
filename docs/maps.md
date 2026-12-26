@@ -111,6 +111,13 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - The case needs something plain behind it for bullets: `unseen(k, () => k.box(...))`.
 - The art comes from `bun tools/books.ts`.
 
+**drinks.ts.** Cans, bottles and the machine that sells them. All the brands are made up.
+- `vending(face, u, y, tint)` puts a whole machine on a new map: 1 m wide, 1.85 high, 0.79 deep, solid, with the light it throws. On a map that's already baked, keep the old thing for feet and light and draw `machine` over it: `instead(k, () => was(k), (g) => machine({ ...f, k: g }, u, y, tint))`.
+- What's sold out, dented, stuck or broken comes from where it stands. A machine is about 2,700 triangles, and 3,300 at most.
+- `can`, `bottle` (soft drinks), `spirit` (for the shelf behind a bar), `litter` (a can somebody left) and `necks` (a crate of empties) are drawn only, so call them inside `seen` or `instead`. They need a `Stand` to stand on: `standing(k, at, yaw)` in the open, `against(face, u)` at a wall. `show: 1.6` leaves out the back of one that nobody can walk round.
+- Light over 1 in `lit` makes a thing glow, for a drink with a lamp behind it.
+- The art comes from `bun tools/drinks.ts`, and where it sits from `src/world/marks.ts`.
+
 **round.ts.** Round things that look round. `k.cyl` sees to itself: a big one with 10 sides or more is drawn with as many as it needs. For a round wall or deck made of flat solid blocks, hide the blocks with `unseen` and draw a true curve in their place:
 
 - `bow` draws part of a ring: a parapet, a deck edge, a merlon. `runs` gives it the stretches between openings.
