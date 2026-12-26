@@ -30,7 +30,7 @@ export function survey(id: string) { const p = queue.then(() => build(id)); queu
 async function build(id: string) {
   const def = await loadMap(id), w = new Worker(Bun.main, { workerData: id });
   try {
-    const { places, soup, floor } = await new Promise<Survey>((ok, no) => { w.once("message", ok); w.once("error", no); w.once("exit", () => no(new Error(`${id} was never finished`))); }), collision = new Collision(soup);
-    return { def: { ...def, ...places }, collision, nav: Nav.unpack(floor, collision) };
+    const { places, panes, soup, floor } = await new Promise<Survey>((ok, no) => { w.once("message", ok); w.once("error", no); w.once("exit", () => no(new Error(`${id} was never finished`))); }), collision = new Collision(soup);
+    return { def: { ...def, ...places }, collision, panes, nav: Nav.unpack(floor, collision) };
   } finally { void w.terminate(); }
 }

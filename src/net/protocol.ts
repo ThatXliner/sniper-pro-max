@@ -30,7 +30,7 @@ export type Body = [id: number, life: number, alive: 0 | 1, hp: number, x: numbe
 export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; assists: number; deaths: number; /** what's in their hands */ held: Held; /** how much they've played, as they say. Missing for bots and for browsers that don't send it */ level?: number; /** whose clothes they have on. A bot has nobody's */ tool?: Tool }
 
 export type Down =
-  | { t: "welcome"; id: number; team: Team; seats: Seat[]; smoke: [...V, number][]; /** walls standing: what each is called, where, which way it faces, how old it is and a bit for each part that's gone */ walls: [key: string, ...V, yaw: number, age: number, gone: number][]; /** seconds until the next round, 0 while one is on */ rest: number; /** a private room's rules, and who owns it (its owner id), whether everyone is in the lobby and not a match, and whether the map it asks for is built */ priv?: { rules: Rules; owner: number; lobby: boolean; ready: boolean } }
+  | { t: "welcome"; id: number; team: Team; seats: Seat[]; smoke: [...V, number][]; /** walls standing: what each is called, where, which way it faces, how old it is and a bit for each part that's gone */ walls: [key: string, ...V, yaw: number, age: number, gone: number][]; /** panes that have gone, where each was hit and which way */ panes: [i: number, ...V, ...V][]; /** seconds until the next round, 0 while one is on */ rest: number; /** a private room's rules, and who owns it (its owner id), whether everyone is in the lobby and not a match, and whether the map it asks for is built */ priv?: { rules: Rules; owner: number; lobby: boolean; ready: boolean } }
   | { t: "full" }
   /** a private room's rules changed, or it has a new owner, or the map it asks for is built now */
   | { t: "rules"; rules: Rules; owner: number; ready: boolean }
@@ -58,6 +58,8 @@ export type Down =
   /** somebody raised a wall, and somebody took a piece out of one */
   | { t: "wall"; id: number; n: number; p: V; yaw: number }
   | ({ t: "chip" } & Chip)
+  /** a pane of glass went, hit there with that push */
+  | { t: "pane"; i: number; p: V; d: V }
   /** a bot is up to something you should see or hear coming. `to` is where it ends up, `s` the seconds until it does */
   | { t: "cue"; id: number; kind: Cue; p: V }
   /** what somebody threw has landed. `on` is who it landed on, 0 for a wall, and `lit` is who sparkles now */
@@ -93,6 +95,8 @@ export type Up =
   | { t: "wall"; n: number; p: V; yaw: number }
   /** what this player's own rounds and grenades did to a wall */
   | ({ t: "chip" } & Chip)
+  /** a pane this player's own round, blade or grenade was the first to go through */
+  | { t: "pane"; i: number; p: V; d: V }
   | { t: "decoy"; p: V }
   /** your hands started on something */
   | { t: "act"; a: Deed }
@@ -132,7 +136,7 @@ const UP: Record<Up["t"], Shape> = {
   rules: { p: "any" }, move: { id: "num", team: "num" }, start: {},
   me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {}, here: {},
   shot: { o: "vec", d: "vec", speed: "num", w: "str", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
-  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, decoy: { p: "vec" }, act: { a: "deed" }, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {},
+  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, pane: { i: "num", p: "vec", d: "vec" }, decoy: { p: "vec" }, act: { a: "deed" }, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {},
 };
 const num = (x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < 1e5;
 const fits = { any: (x: unknown) => !!x && typeof x === "object", num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id), tool: (x: unknown) => CHARACTERS.some((c) => c.tool === x), deed: (x: unknown) => DEEDS.includes(x as Deed) };

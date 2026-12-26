@@ -4,10 +4,11 @@ import { shade } from "../steelwork";
 import { around, GLOW, on, sign, spot, step, unseen, type Dir, type Face, type Rect } from "./forms";
 import { blend, luck, near, seen, turned, type Luck, type Turn } from "./hand";
 import { batch, cross, dot, mix, rgb, sub, unit, type V2, type V3 } from "./mesh";
+import { pane, type Ware } from "./panes";
 import { mark, strip, TAGS } from "./wear";
 
 /*
- * Cans, bottles, and the machine that sells them. Everything but `vending`'s plain box is drawn only: not solid, not in the bake, and off the kit's dice, so it can go on a map that's already baked.
+ * Cans, bottles, and the machine that sells them. Everything but `vending`'s plain box is drawn only, and a machine's window breaks: not solid, not in the bake, and off the kit's dice, so it can go on a map that's already baked.
  * What has happened to each one comes from where on the map it stands. The art comes from `tools/drinks.ts`.
  */
 
@@ -111,8 +112,10 @@ function stock(l: Luck): Slot[][] {
   let next = 0; for (let r = 0; r < FLOORS.length; r++) { const row: Slot[] = []; while (row.length < COLUMNS) { const i = row.length, bottles = r === tall && i >= from && i < from + wide, n = l.pick([1, 1, 2, 2, 3]), drink = order[next++ % order.length]!, glass = l.pick(BOTTLE_IDS); for (let j = 0; j < n && row.length < COLUMNS; j++) { if (r === tall && (row.length >= from && row.length < from + wide) !== bottles) break; row.push(bottles ? { drink: glass, tall: true } : { drink }); } } rows.push(row); }
   for (let n = l.one(3) ? 2 : 1; n > 0; n--) rows[Math.floor(l(0, 3))]![Math.floor(l(0, COLUMNS))] = null; return rows;
 }
-/** The lit case: shelves, what stands on them, buttons and prices. */
-function display(s: Stand, l: Luck, on: boolean) {
+/** What comes out of each can. */
+const INK: Record<CanId, number> = { nearMiss: 0x9a5a28, flat: 0x5c3018, wet: 0xcfe6ee, beige: 0xd8c49a, swamp: 0x7c9a3a, lag: 0xe8dc60, camper: 0xc06a2c, plum: 0x8a4a8c };
+/** The lit case: shelves, what stands on them, buttons and prices. `ware` takes whatever stands in front, which can be knocked off. */
+function display(s: Stand, l: Luck, on: boolean, ware: (at: Stand, w: Ware, draw: () => void) => void) {
   const z = F - DEEP, [x0, x1, , y1] = WINDOW, rows = stock(l), paint = l.pick([0xe4eef8, 0xf4ecdc, 0xdcecf4, 0xecf0f0]), light = (v: number) => (on ? 1 + v : 0.3 + v * 0.15), strips = ["pricesA", "pricesB", "pricesC"] as const, first = Math.floor(l(0, 3));
   sides(s, WINDOW, z, paint, light(0.5), light(0.35));
   // two things have gone wrong in here, and they aren't in the same place
@@ -126,9 +129,10 @@ function display(s: Stand, l: Luck, on: boolean) {
       const x = columnAt(i), dead = l.one(16), rub = l.one(9), b: DrinkPart = !on || dead ? "buttonDead" : !slot ? "buttonSoldOut" : rub ? "buttonWorn" : "buttonLit", push = b === "buttonWorn" ? 0.002 : 0.009, e = F + push, a: Rect = [x - 0.026, x + 0.026, y - 0.0285, y - 0.0025];
       picture(s, a, e, PARTS[b], b === "buttonLit" ? 1.7 : b === "buttonSoldOut" ? 2.6 : 1); flat(s, [[a[0], a[3], e], [a[1], a[3], e], [a[1], a[3], F - 0.004], [a[0], a[3], F - 0.004]], UP, 0x565c64, 1);
       if (!slot) { const lit = [light(0.1), light(0.1), light(0), light(0)], back = F - 0.23, h = y + 0.055; for (const e of [-0.026, 0.026]) flat(s, [[x + e - 0.004, y + 0.004, F - 0.02], [x + e + 0.004, y + 0.004, F - 0.02], [x + e + 0.004, y + 0.004, back], [x + e - 0.004, y + 0.004, back]], UP, 0x50565e, lit); flat(s, [[x - 0.034, y, back], [x + 0.034, y, back], [x + 0.034, h, back + 0.02], [x - 0.034, h, back + 0.02]], unit([0, -0.3, 1]), 0x3c424a, light(0.02)); return; }
-      const at = moved(s, [x, y, F - 0.064]), lit: V2 = [light(0.3), light(0.8)], q: Drawn = { lit, show: 1.6, turn: l(-0.28, 0.28) }; if ("tall" in slot) { bottle(at, slot.drink, q); if (!l.one(3)) bottle(moved(at, [0, 0, -0.076]), slot.drink, { lit: [light(0.1), light(0.45)], show: 1, seg: 6 }); return; }
+      const at = moved(s, [x, y, F - 0.064]), lit: V2 = [light(0.3), light(0.8)], q: Drawn = { lit, turn: l(-0.28, 0.28) }, tin = "tall" in slot ? null : { r: CAN.r, high: CAN.high, ink: INK[slot.drink], surf: "drinks" as const }; if ("tall" in slot) { ware(at, { r: BOTTLE.r, high: BOTTLE.high, ink: DRINK[slot.drink].full, surf: "drinks", glass: true }, () => bottle(at, slot.drink, q)); if (!l.one(3)) bottle(moved(at, [0, 0, -0.076]), slot.drink, { lit: [light(0.1), light(0.45)], show: 1, seg: 6 }); return; }
       const how = odd.get(r * COLUMNS + i);
-      if (how === "fallen") can(moved(s, [x, y + 0.012, F - 0.078], 0, 0.42, l(-0.12, 0.12)), slot.drink, { lit }); else if (how === "side") can(moved(s, [x, y + CAN.r, F - 0.125], 0, Math.PI / 2), slot.drink, { lit, turn: l(0, 6) }); else can(at, slot.drink, { ...q, stood: true, turn: how ? Math.PI + l(-0.2, 0.2) : q.turn });
+      const stand = how === "fallen" ? moved(s, [x, y + 0.012, F - 0.078], 0, 0.42, l(-0.12, 0.12)) : how === "side" ? moved(s, [x, y + CAN.r, F - 0.125], 0, Math.PI / 2) : at, turn = how === "side" ? l(0, 6) : how === "backwards" ? Math.PI + l(-0.2, 0.2) : how ? 0 : q.turn;
+      ware(stand, { ...tin!, slumped: how === "fallen" || how === "side" }, () => can(stand, slot.drink, { lit, turn }));
       if (how !== "side") can(moved(at, [0, 0, -0.074]), slot.drink, { lit: [light(0.05), light(0.4)], show: 0.9, stood: true, seg: 7, turn: l(-0.6, 0.6) });
     });
   });
@@ -151,7 +155,10 @@ export function machine(f: Face, u: number, y: number, tint: number) {
   for (const [y0, y1, c] of [[0.07, SKIRT, low], [SKIRT, H - BEVEL, tint]] as const) for (const r of around([-W + BEVEL, W - BEVEL, y0, y1], [WINDOW, HEAD, ADVERT, HATCH])) steel(s, r, F, c, dents);
   for (const e of [-1, 1] as const) { const x = e * W, c = e * (W - BEVEL), side = moved(s, [x, 0, 0], (e * Math.PI) / 2), at: Dent[] = l.one(4) ? [] : [{ x: -e * l(0.3, 0.6), y: l(0.35, 1.2), r: l(0.07, 0.13), deep: l(0.03, 0.06) }]; steel(side, e > 0 ? [-F + BEVEL, -0.01, 0, H] : [0.01, F - BEVEL, 0, H], 0, tint, at); plate(s, [[x, 0, F - BEVEL], [c, 0, F], [c, H - BEVEL, F], [x, H - BEVEL, F - BEVEL]], [e * Math.SQRT1_2, 0, Math.SQRT1_2], tint); plate(s, [[x, H - BEVEL, F - BEVEL], [c, H - BEVEL, F], [c, H, F - BEVEL], [x, H, F - BEVEL]], unit([e, 1, 1]), tint); }
   plate(s, [[-W + BEVEL, H - BEVEL, F], [W - BEVEL, H - BEVEL, F], [W - BEVEL, H, F - BEVEL], [-W + BEVEL, H, F - BEVEL]], [0, Math.SQRT1_2, Math.SQRT1_2], tint); plate(s, [[-W, H, F - BEVEL], [W, H, F - BEVEL], [W, H, 0.01], [-W, H, 0.01]], UP, shade(tint, 0.8)); plate(s, [[-W, 0, 0.01], [W, 0, 0.01], [W, H, 0.01], [-W, H, 0.01]], [0, 0, -1], dark); flat(s, [[-W, 0, F - 0.05], [W, 0, F - 0.05], [W, 0.07, F - 0.05], [-W, 0.07, F - 0.05]], FRONT, black, 0.6, "matt");
-  display(s, l, works); sheen(s, l);
+  // the window, which breaks. What the machine drops down the hatch when it's jolted was in there all along
+  pane(s, WINDOW, F + 0.003, { deep: DEEP, lit: works, shine: () => sheen(s, l), behind: (ware) => {
+    display(s, l, works, ware); const m = luck(spot(f, u, y, 0), SALT + 1), at = moved(s, [0.155, HATCH[2] + CAN.r, F - 0.09], 0, 0, Math.PI / 2), id = m.pick(CAN_IDS); ware(at, { r: CAN.r, high: CAN.high, ink: INK[id], surf: "drinks", slumped: true, spare: true }, () => can(at, id, { turn: m(0, 6) }));
+  } });
   // the picture along the top and the one below, each behind its own sheet of plastic
   const lip = 0.014; for (const [r, id, glow] of [[HEAD, head, 2.3], [ADVERT, advert, 1.5]] as const) { const lit = works || l.one(2) ? glow : 0.9; sides(s, r, F - lip, trim, 0.9, 0.5); const c = PARTS[id], cut = Math.max(0, 1 - ((r[1] - r[0]) * c[3]) / ((r[3] - r[2]) * c[2])) / 2, over = Math.max(0, 1 - ((r[3] - r[2]) * c[2]) / ((r[1] - r[0]) * c[3])) / 2; picture(s, r, F - lip, c, [lit * 0.8, lit * 0.8, lit, lit], 0xffffff, [[cut, over], [1 - cut, over], [1 - cut, 1 - over], [cut, 1 - over]]); }
   // where the money goes

@@ -10,8 +10,8 @@ import { luck } from "../src/world/parts/hand";
 import { place } from "../src/world/parts/plan";
 import { reads } from "./lettered";
 
-const SIDES: Dir[] = ["x+", "x-", "z+", "z-"], tris = (k: Kit) => [...k.batches.values()].reduce((n, b) => n + b.idx.length / 3, 0);
-const backwards = (k: Kit) => { let bad = 0; for (const b of k.batches.values()) { const P = (i: number) => new THREE.Vector3().fromArray(b.pos, i * 3); for (let i = 0; i < b.idx.length; i += 3) { const p = P(b.idx[i]!), n = P(b.idx[i + 1]!).sub(p).cross(P(b.idx[i + 2]!).sub(p)); if (n.length() > 1e-8 && n.dot(new THREE.Vector3().fromArray(b.nor, b.idx[i]! * 3)) < 0) bad++; } } return bad; };
+const SIDES: Dir[] = ["x+", "x-", "z+", "z-"], drawn = (k: Kit) => [...k.batches.values(), ...k.panes.flatMap((p) => [...p.drawn.glass.values(), ...p.drawn.behind.values()])], tris = (k: Kit) => drawn(k).reduce((n, b) => n + b.idx.length / 3, 0);
+const backwards = (k: Kit) => { let bad = 0; for (const b of drawn(k)) { const P = (i: number) => new THREE.Vector3().fromArray(b.pos, i * 3); for (let i = 0; i < b.idx.length; i += 3) { const p = P(b.idx[i]!), n = P(b.idx[i + 1]!).sub(p).cross(P(b.idx[i + 2]!).sub(p)); if (n.length() > 1e-8 && n.dot(new THREE.Vector3().fromArray(b.nor, b.idx[i]! * 3)) < 0) bad++; } } return bad; };
 const many = (draw: (f: Face, u: number) => void) => SIDES.flatMap((side) => [false, true].map((flip) => { const k = new Kit(); place(k, { yaw: 1, flip }, () => { for (let i = 0; i < 6; i++) draw({ k, side, at: 3 }, i * 1.3); }); return k; }));
 
 test("nothing on the sheet overlaps or runs off it, and the pictures are there", () => {
@@ -19,7 +19,7 @@ test("nothing on the sheet overlaps or runs off it, and the pictures are there",
   for (const f of ["diff", "arm", "nor"]) expect(existsSync(`public/tex/drinks_${f}.webp`)).toBe(true);
 });
 test("a machine is only drawn, faces outward on every side and mirrored, and stays within its triangles", () => {
-  for (const k of many((f, u) => machine(f, u, 0, 0xc83a34))) { expect(k.soup.pos).toHaveLength(0); expect(k.lamps).toHaveLength(0); expect(k.rand()).toBe(new Kit().rand()); expect(backwards(k)).toBe(0); expect(tris(k) / 6).toBeLessThan(3000); for (const b of k.batches.values()) if (b.fade) expect(b.fade).toHaveLength(b.pos.length / 3); }
+  for (const k of many((f, u) => machine(f, u, 0, 0xc83a34))) { expect(k.soup.pos).toHaveLength(0); expect(k.lamps).toHaveLength(0); expect(k.rand()).toBe(new Kit().rand()); expect(backwards(k)).toBe(0); expect(tris(k) / 6).toBeLessThan(4200); for (const b of drawn(k)) if (b.fade) expect(b.fade).toHaveLength(b.pos.length / 3); }
 });
 test("labels read left to right on every side, and on the mirrored half of a map", () => {
   for (const k of many((f, u) => { const y = 0; for (const [i, id] of (["lag", "wet"] as const).entries()) can(standing(f.k, [u, y, i], 1), id, { show: 1, stood: true }); bottle(standing(f.k, [u, y, 3]), "yellow", { show: 1 }); })) { const b = k.batches.get("drinks")!, up = b.idx.filter((_, i) => Math.abs(b.nor[b.idx[i - (i % 3)]! * 3 + 1]!) < 0.6); expect(reads({ ...b, idx: up })).toBe(true); }

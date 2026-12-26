@@ -392,6 +392,13 @@ out("bell_temple", BELL(516052, 843915, 6.163, 13, 60) * decay(13 * SR, 7), -13,
 out("bell_cracked", BELL(554175, 2397507, .234, .9, 150), -15, 80, i=.001, o=.35)
 # the hanging lanterns: knocks on a real one (Percussion on an Old Electric Lantern) by f-r-a-g-i-l-e, CC0
 for i, a in enumerate((23.862, 18.772, 33.122)): out(f"bell_lantern{i + 1}", BELL(506273, 8466114, a, .6, 200), -17, 72, i=.001, o=.2)
+# a vending machine being shot, recordings at the speed they were made, all CC0. Three real windows going: Window break by 5plus5equalspatata, a hammer through a big pane by samueljustice00, window breaking by RangoAnimations.
+# Full cans of soda set down hard on a counter by j1987, short ones for a knock on the shelf and long ones for the ground. And the clicks of a fluorescent tube by loganzsound
+VEND = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "vending"), a, d), lo))
+for i, (n, user, a, d) in enumerate(((648134, 13481362, .02, 2.4), (155620, 2123163, 1.0, 1.9), (613879, 5713695, .24, 1.9)), 1): out(f"pane_break{i}", VEND(n, user, a, d, 90), -9, 112, i=.001, o=.6)
+for i, a in enumerate((3.893, 5.503, 34.103, 43.723), 1): out(f"can_clank{i}", VEND(829239, 367313, a, .24, 120), -19, 80, i=.001, o=.08)
+for i, a in enumerate((45.183, 49.893, 52.293), 1): out(f"can_drop{i}", VEND(829239, 367313, a, .5, 100), -15, 80, i=.001, o=.15)
+for i, a in enumerate((2.993, 7.763, 14.643), 1): out(f"tube_click{i}", VEND(875944, 16682330, a, .13, 400), -24, 64, i=.001, o=.05)
 # the level-up: brass, then celesta and piano over it for sparkle, all recordings, built by its own script
 if not ONLY or "levelup".startswith(ONLY): subprocess.run([sys.executable, "tools/audio/levelup_inst.py", "brass-sparkle", OUT + "levelup.webm"], check=True); meta["levelup"] = [1.44, "brass-sparkle"]
 else: meta["levelup"] = "kept"

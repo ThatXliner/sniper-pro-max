@@ -24,6 +24,20 @@ export interface Bell {
   /** what's drawn, as it hangs still */ drawn: { body: Map<SurfaceId, Batch>; clapper: Map<SurfaceId, Batch> };
 }
 
+/** Something that stands behind a pane and can be knocked over: a can on a shelf. */
+export interface Good {
+  /** the middle of it */ at: V3; /** which way its top points */ up: V3; r: number; high: number;
+  /** glass, which goes to pieces, and not tin, which dents */ glass: boolean; /** the colour of what comes out */ ink: number;
+  /** it already leans or lies, so a knock nearby doesn't rock it */ slumped: boolean; /** it isn't there until the machine drops it */ spare: boolean;
+  /** which of the pane's `drawn` corners are its own */ surf: SurfaceId; from: number; to: number;
+}
+/** A flat pane that goes to pieces, once, when something hits it. What stops bullets, feet and light is in the soup, whole or broken, and never changes: only the picture does. */
+export interface Pane {
+  /** the middle of the glass */ at: V3; /** for whoever looks at it from the front: to the right, up, and out toward them */ right: V3; up: V3; out: V3; /** half its width and height */ half: V2; /** how far back whatever is behind it goes */ deep: number;
+  /** what's behind it has a light of its own, which can be shot out */ lit: boolean; goods: Good[];
+  /** what's drawn: the shine on the glass, which goes with it, and everything behind it */ drawn: { glass: Map<SurfaceId, Batch>; behind: Map<SurfaceId, Batch> };
+}
+
 /** A spot a bot can fight from: it hides at `cover` and shoots from `peek`. */
 export interface Post { cover: V3; peek: V3; team?: 0 | 1; crouch?: boolean; marksman?: boolean }
 
@@ -138,6 +152,7 @@ export class Kit {
   bells: Bell[] = [];
   /** Every stair and gangway, from the middle of its foot to the middle of its head, so a test can walk them. */
   flights: { foot: V3; head: V3; w: number }[] = [];
+  panes: Pane[] = [];
   /** true while drawing something that will be swapped left for right, so writing can be put down backwards and come out readable */
   mirrored = false;
   private seed = 7;
@@ -159,12 +174,19 @@ export class Kit {
     const { batches, soup } = this; this.batches = into; if (show) this.soup = { pos: [], surface: [], albedo: [], solid: [] };
     try { draw(); } finally { this.batches = batches; this.soup = soup; }
   }
-  /** Takes the bells after the first `from` along with whatever else was just drawn and is being moved. */
-  carry(from: number, put: (p: V3) => V3, turn: (p: V3) => V3, o: { flip?: boolean; scale?: number } = {}) {
+  /** How many things that move by themselves there are so far, for `carry`. */
+  get loose() { return { bells: this.bells.length, panes: this.panes.length }; }
+  /** Takes the bells and panes made since `from` along with whatever else was just drawn and is being moved. */
+  carry(from: Kit["loose"], put: (p: V3) => V3, turn: (p: V3) => V3, o: { flip?: boolean; scale?: number } = {}) {
     const g = o.scale ?? 1, each = (a: number[], f: (p: V3) => V3) => { for (let i = 0; i < a.length; i += 3) { const p = f([a[i]!, a[i + 1]!, a[i + 2]!]); a[i] = p[0]; a[i + 1] = p[1]; a[i + 2] = p[2]; } };
-    for (const b of this.bells.slice(from)) {
+    const drawn = (all: Iterable<Batch>) => { for (const q of all) { each(q.pos, put); each(q.nor, turn); if (o.flip) for (let i = 0; i < q.idx.length; i += 3) [q.idx[i + 1], q.idx[i + 2]] = [q.idx[i + 2]!, q.idx[i + 1]!]; } };
+    for (const b of this.bells.slice(from.bells)) {
       b.at = put(b.at); b.pivot = put(b.pivot); b.outline = b.outline.map(([r, y]) => [r * g, y * g]); if (b.yoke) { const t = turn([b.yoke[0], 0, b.yoke[1]]); b.yoke = [t[0], t[2]]; } if (b.clapper) b.clapper = { pivot: put(b.clapper.pivot), long: b.clapper.long * g };
-      for (const q of [...b.drawn.body.values(), ...b.drawn.clapper.values()]) { each(q.pos, put); each(q.nor, turn); if (o.flip) for (let i = 0; i < q.idx.length; i += 3) [q.idx[i + 1], q.idx[i + 2]] = [q.idx[i + 2]!, q.idx[i + 1]!]; }
+      drawn([...b.drawn.body.values(), ...b.drawn.clapper.values()]);
+    }
+    for (const p of this.panes.slice(from.panes)) {
+      p.at = put(p.at); p.right = turn(p.right); p.up = turn(p.up); p.out = turn(p.out); p.half = [p.half[0] * g, p.half[1] * g]; p.deep *= g; for (const q of p.goods) { q.at = put(q.at); q.up = turn(q.up); q.r *= g; q.high *= g; }
+      drawn([...p.drawn.glass.values(), ...p.drawn.behind.values()]);
     }
   }
 
