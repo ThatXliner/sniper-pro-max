@@ -12,7 +12,8 @@ import { Belfry } from "./bells";
 import { fallsMaterial } from "./falls";
 import { LAYER, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
-import { setWater, waterMaterial } from "./water";
+import { isWet, shoreOf } from "./shore";
+import { damp, isRough, seaMaterial, setShore, waterMaterial } from "./water";
 import { worn } from "./worn";
 import albedo from "../world/albedo.json";
 import { setWeather, weathered } from "./weather";
@@ -59,10 +60,10 @@ const LAID = (mean: number[]) => /* glsl */ `if ( vFade < 1.5 ) {
   diffuseColor.a = smoothstep( 0.44, 0.56, f ) * step( 0.002, vFade ); if ( diffuseColor.a < 0.02 ) discard;
 }`;
 
-const materials = new Map<SurfaceId | `${SurfaceId}+`, THREE.MeshStandardMaterial>();
-/** @param laid when some of it thins out over other ground */
-function surfaceMaterial(id: SurfaceId, laid = false) {
-  const key = laid ? (`${id}+` as const) : id; let m = materials.get(key);
+const materials = new Map<SurfaceId | `${SurfaceId}${"+" | "~"}`, THREE.MeshStandardMaterial>();
+/** @param laid when some of it thins out over other ground, @param rough when it's open sea */
+function surfaceMaterial(id: SurfaceId, laid = false, rough = false) {
+  const key = rough && isWet(id) ? (`${id}~` as const) : laid ? (`${id}+` as const) : id; let m = materials.get(key);
   if (m) return m;
   const s: Surface = surfaceOf(id), mean = albedo[s.tex] as number[];
   if (s.leaf) {
@@ -74,7 +75,7 @@ function surfaceMaterial(id: SurfaceId, laid = false) {
     lit(m, "world", { grime: true, decal: true }); materials.set(key, m); return m;
   }
   if (id === "falls") { materials.set(id, (m = fallsMaterial())); return m; }
-  if (id === "water" || id === "river") { materials.set(id, (m = waterMaterial(s.tint ?? 0xffffff, s.rough ?? 0.06, surfaceMap("water", "nor")))); return m; }
+  if (isWet(id)) { const tint = s.tint ?? 0xffffff, dull = s.rough ?? 0.06, ripples = surfaceMap("water", "nor"); materials.set(key, (m = rough ? seaMaterial(tint, dull, ripples) : waterMaterial(tint, dull, id === "river" ? 0.5 : 1, ripples))); return m; }
   m = new THREE.MeshStandardMaterial({
     color: s.tint ?? 0xffffff, map: surfaceMap(s.tex, "diff"), normalMap: surfaceMap(s.tex, "nor"), roughnessMap: surfaceMap(s.tex, "arm"), metalnessMap: surfaceMap(s.tex, "arm"), aoMap: surfaceMap(s.tex, "arm"),
     metalness: 1, roughness: s.rough ?? 1, vertexColors: true, side: s.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
@@ -85,7 +86,7 @@ function surfaceMaterial(id: SurfaceId, laid = false) {
   if (s.emissive !== undefined) { m.map = null; m.color.set(0); m.emissive.set(s.emissive); m.emissiveIntensity = s.glow ?? 1; }
   if (laid) m.alphaToCoverage = true;
   lit(m, "world", { grime: s.grime, cloth: id === "cloth", laid, extraFragment: [s.dune ? DUNE(mean) : "", s.land ? LAND(mean) : "", laid ? LAID(mean) : ""].join("") || undefined });
-  if (s.weathered !== undefined) weathered(m, s.weathered);
+  if (s.weathered !== undefined) weathered(m, s.weathered); if (s.dune) damp(m);
   if (s.worn) worn(m, s.worn);
   materials.set(key, m);
   return m;
@@ -264,7 +265,7 @@ async function swap(next: NonNullable<typeof shown>) {
 }
 
 export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, last?: boolean) => void = () => {}): Promise<World> {
-  const kit = buildKit(def), group = new THREE.Group();
+  const kit = buildKit(def), group = new THREE.Group(), rough = isRough(def), shore = rough ? null : shoreOf(kit, def.bounds); setShore(shore);
   const shape = (b: Batch) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(b.nor, 3));
@@ -274,8 +275,8 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   for (const [id, b] of kit.batches) {
     const g = shape(b);
     if (b.fade) { const fade = new Float32Array(b.pos.length / 3).fill(2); fade.set(b.fade); g.setAttribute("fade", new THREE.BufferAttribute(fade, 1)); }
-    const m = new THREE.Mesh(g, surfaceMaterial(id, !!b.fade)), { leaf, decal } = surfaceOf(id);
-    if (leaf) { const cast = new THREE.Mesh(g, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = false; cast.frustumCulled = false; group.add(cast); } else if (decal) /* pictures first, dirt over them, and both under anything else you can see through */ m.renderOrder = id === "murals" ? -2 : -1; else if (id !== "falls") m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
+    const m = new THREE.Mesh(g, surfaceMaterial(id, !!b.fade, rough)), { leaf, decal } = surfaceOf(id), still = shore?.still[id];
+    if (leaf) { const cast = new THREE.Mesh(g, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = false; cast.frustumCulled = false; group.add(cast); } else if (still) /* the sun gets to the bottom, and everything else you can see through goes over it */ { g.setAttribute("still", new THREE.BufferAttribute(still, 3)); m.renderOrder = -3; } else if (decal) /* pictures first, dirt over them, and both under anything else you can see through */ m.renderOrder = id === "murals" ? -2 : -1; else if (id !== "falls") m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
     group.add(m);
   }
   const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
@@ -320,7 +321,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   stage("Waiting on textures"); await texturesReady(); stage("Building the map", true);
   pipe.setLook(def.look, def.sky.sunColor);
   pipe.shadows.renderStatic(scene, bounds);
-  setWater(def); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
+  setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   await swap({ group, sky: hdr, light });
   return { def, group, collision: new Collision(kit.soup), sun, bounds, stamp: stamp(kit), belfry };
 }

@@ -173,7 +173,7 @@ Test your painted jumps: copy `test/forts.test.ts`, which sends a real player at
 - **Bare yards.** Buildings come furnished, ground doesn't. Give every 10 m of it something: a well, a woodpile, washing, beds of plants, a cart.
 - **Sun along the map.** One side looks into it all match. Set `sunAzimuth` near 1.57 or −1.57 when teams start at the z ends.
 - **Bounds too tight below.** Bots ignore any floor less than 1 m above `bounds.min` y. Leave 1.3 m under the deepest one.
-- **Tinted water.** The red in a tint on `water` draws foam. Leave red at `ff`.
+- **Tinted water.** The colour of a tint on `water` or `river` colours the shallows, and the less green it has, the murkier the water: `ff` is clear to the bottom, `80` is a canal. On maps with rough water the red draws foam, so leave red at `ff` there.
 - **Coarse bots.** With `wide.cell` at 0.75, bots miss stairs and doors under 1.6 m wide.
 - **Lanes that skip a corner.** Points are walked between in order, so give each doorway and stair head its own.
 

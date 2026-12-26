@@ -3,12 +3,13 @@ import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { GI_GLSL, NOISE_GLSL, SHADOW_GLSL, SunShadows, shared } from "./lighting";
 import type { Look } from "../world/kit";
 import type { Veil } from "../game/passage";
+import { setSeen } from "./water";
 
-export interface Quality { scale: number; msaa: number; shadow: number; steps: number; ao: boolean }
+export interface Quality { scale: number; msaa: number; shadow: number; steps: number; ao: boolean; /** how far a reflection in water looks for what stands in it, in steps */ mirror: number }
 export const QUALITY = {
-  high: { scale: 1, msaa: 4, shadow: 6144, steps: 22, ao: true },
-  medium: { scale: 0.85, msaa: 4, shadow: 4096, steps: 14, ao: true },
-  low: { scale: 0.65, msaa: 2, shadow: 2048, steps: 8, ao: false },
+  high: { scale: 1, msaa: 4, shadow: 6144, steps: 22, ao: true, mirror: 14 },
+  medium: { scale: 0.85, msaa: 4, shadow: 4096, steps: 14, ao: true, mirror: 11 },
+  low: { scale: 0.65, msaa: 2, shadow: 2048, steps: 8, ao: false, mirror: 0 },
 } satisfies Record<string, Quality>;
 export type QualityId = keyof typeof QUALITY;
 
@@ -375,6 +376,7 @@ export class Pipeline {
     this.shadows.renderDynamic(scene, focus);
     r.setRenderTarget(this.hdr);
     r.render(scene, cam);
+    setSeen(cam, this.hdr, this.quality.mirror);
 
     const inv = U(this.ao).uInvProj!.value as THREE.Matrix4;
     inv.copy(cam.projectionMatrixInverse);
