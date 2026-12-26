@@ -3,6 +3,7 @@ import { lit } from "../parts/moods";
 import type { V3 } from "../parts/forms";
 import { middle } from "./blockparty/middle";
 import { cull } from "./blockparty/cull";
+import { fold } from "./blockparty/fold";
 import { plainer } from "./blockparty/layers";
 import { DECK, plan, PLAT, renamed } from "./blockparty/kit";
 import { south } from "./blockparty/south";
@@ -48,6 +49,6 @@ const blockparty: MapPlan = {
   spawns: plan.spawns([[-52, 0, 101.5], [-45, 0, 103], [-38.5, 0, 104.5], [-51, 0, 110.5], [-44, 0, 111.2], [62, 0, 104.5], [72.5, 0, 102], [62.5, 0, 110.5], [74.5, 0, 110], [50.4, 0, 106.5]]),
   posts: plan.posts, menu: { pos: [-11, 15.4, 58], look: [2, 9, 0] },
   ambience: [{ cue: "metro", at: [0, 8, 0], radius: 45, gain: 0.5 }, { cue: "fountain", at: [47, 1, 23], radius: 22, gain: 0.5 }, { cue: "fountain", at: [-47, 1, -23], radius: 22, gain: 0.5 }, { cue: "wind", at: [0, 26, 0], radius: 70, gain: 0.4 }],
-  build: (k) => { draw(k); cull(k); },
+  build: (k) => { draw(k); cull(k); fold(k); },
 };
 export default blockparty;

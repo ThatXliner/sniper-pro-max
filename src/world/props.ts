@@ -83,5 +83,7 @@ export const PROPS = {
   ocean_buoy: { box: null, albedo: [0.45, 0.1, 0.04], impact: "metal" },
 } satisfies Record<string, PropDef>;
 
-export type PropId = keyof typeof PROPS;
-export const propOf = (id: PropId): PropDef => PROPS[id];
+type Whole = keyof typeof PROPS;
+/** `party/` is a lighter copy of the same thing, from `tools/lighten.ts`. */
+export type PropId = Whole | `party/${Whole}`;
+export const propOf = (id: PropId): PropDef => PROPS[id.replace("party/", "") as Whole];
