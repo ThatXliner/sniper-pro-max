@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 import { $ } from "bun";
 import sharp from "sharp";
 import { marble } from "./marble";
+import { RAISED } from "../src/world/surfaces";
+import { withHeight } from "./height";
 import { duskSky } from "./dusk-sky";
 import { signs } from "./signs";
 import { books } from "./books";
@@ -87,6 +89,11 @@ async function surface(name: string, id: string) {
     await get(m["1k"].jpg.url, raw);
     const out = `public/tex/${name}_${k}.webp`;
     if (!existsSync(out)) await sharp(raw).resize(1024, 1024).modulate({ saturation: k === "diff" && GREY.has(name) ? 0 : 1 }).webp({ quality: k === "nor" ? 86 : 78 }).toFile(out);
+  }
+  // both pictures are made out of the raw ones each time, or a road would lift twice
+  if (RAISED.has(name)) {
+    const tall = join(RAW, id, "height.png"); await get(f.Displacement["1k"].png.url, tall);
+    const { arm, nor } = await withHeight(name, join(RAW, id, "arm.jpg"), join(RAW, id, "nor.jpg"), tall); await arm.toFile(`public/tex/${name}_arm.webp`); await nor?.toFile(`public/tex/${name}_nor.webp`);
   }
   const { channels } = await sharp(join(RAW, id, "diff.jpg")).stats();
   let lin = channels.slice(0, 3).map((c) => +((c.mean / 255) ** 2.2).toFixed(4));

@@ -25,19 +25,26 @@ export interface Surface {
   weathered?: number;
   /** faded, scuffed and dusty, from 0 for new to 1. For paint that has no scan of its own */
   worn?: number;
-  /** open ground: a second lie of the scan breaks up the first, and both give way to broad patches far off, so no repeat shows */
+  /** open ground: a second lie of the scan breaks up the first, and both give way to broad patches far off, so no repeat shows. It needs a `deep` */
   land?: boolean;
+  /** hills are made of it, so where it's steep the scan comes from the side. From 0 to 1, how far a cliff of it breaks into beds, stains and cracks. It needs a `deep` */
+  slopes?: number;
   /** only the shape of a leaf is drawn. The mask is the scan's `arm` picture */
   leaf?: boolean;
   /** laid over a wall that's already there: paint, dirt and cracks. The mask is the scan's `arm` picture, and "relief" has a `nor` one too. It casts no shadow */
   decal?: "flat" | "relief";
   /** a sheet that takes the colour it's given in some places and not in others: its `arm` picture's red says how much. `Batch.fade` is how much light gets to each corner */
   bound?: boolean;
+  /** metres from the top of the scan to the bottom of its cracks and joints. Its heights go where metal would in `arm`, so none of it can be metal, and a scan's first `deep` means packing it again. The eye sees them sink in up close. See src/engine/relief.ts */
+  deep?: number;
   /** one even colour, with only a hint of the scan's bumps: sprayed paint, moulded rubber, glass */
   even?: boolean;
   /** too thin to cast a shadow */
   airy?: boolean;
 }
+
+/** How far up from its deepest crack to its highest bump the usual face of a scan lies. That face is where the triangles are, so feet and bullet marks sit on it. */
+export const LEVEL = 0.6;
 
 const def = <T extends Record<string, Surface>>(t: T) => t;
 
@@ -46,26 +53,26 @@ export const SURFACES = def({
   clay: { tex: "plaster", tile: 3.1, tint: 0xf0ecea, gain: 1.35, impact: "stone", soft: 0.12, grime: true },
   ochre: { tex: "ochre", tile: 2.4, tint: 0xf4f0ff, gain: 2.0, impact: "stone", soft: 0.12, grime: true },
   blue: { tex: "blue", tile: 2.2, tint: 0xfff6f0, gain: 1.3, impact: "stone", soft: 0.12, grime: true },
-  sandstone: { tex: "sandstone", tile: 2.0, tint: 0xf4f6ff, gain: 1.25, impact: "stone", soft: 0.1, grime: true },
-  blocks: { tex: "blocks", tile: 3.0, tint: 0xfff2e8, gain: 1.7, impact: "stone", soft: 0.1, grime: true },
-  cobble: { tex: "cobble", tile: 2.4, tint: 0xfff0dc, gain: 1.15, impact: "stone", soft: 0.05 },
-  gravel: { tex: "gravel", tile: 2.5, tint: 0xe0ecff, gain: 1.4, impact: "sand", soft: 0.05 },
-  wood: { tex: "wood", tile: 1.6, gain: 1.9, impact: "wood", soft: 0.5 },
-  woodLight: { tex: "woodLight", tile: 1.6, tint: 0xf0f4ff, gain: 1.5, impact: "wood", soft: 0.5 },
+  sandstone: { tex: "sandstone", tile: 2.0, deep: 0.035, tint: 0xf4f6ff, gain: 1.25, impact: "stone", soft: 0.1, grime: true },
+  blocks: { tex: "blocks", tile: 3.0, deep: 0.04, tint: 0xfff2e8, gain: 1.7, impact: "stone", soft: 0.1, grime: true },
+  cobble: { tex: "cobble", tile: 2.4, deep: 0.045, tint: 0xfff0dc, gain: 1.15, impact: "stone", soft: 0.05 },
+  gravel: { tex: "gravel", tile: 2.5, deep: 0.03, slopes: 0.5, tint: 0xe0ecff, gain: 1.4, impact: "sand", soft: 0.05 },
+  wood: { tex: "wood", tile: 1.6, deep: 0.014, gain: 1.9, impact: "wood", soft: 0.5 },
+  woodLight: { tex: "woodLight", tile: 1.6, deep: 0.012, tint: 0xf0f4ff, gain: 1.5, impact: "wood", soft: 0.5 },
   shutter: { tex: "shutter", tile: 1.8, impact: "metal", soft: 0.2 },
   corrugated: { tex: "corrugated", tile: 1.6, gain: 2.4, impact: "metal", soft: 0.3 },
-  roof: { tex: "roof", tile: 1.8, impact: "tile", soft: 0.2 },
+  roof: { tex: "roof", tile: 1.8, deep: 0.05, impact: "tile", soft: 0.2 },
   floorTile: { tex: "floorTile", tile: 1.8, impact: "tile", soft: 0.1 },
   cloth: { tex: "cloth", tile: 0.7, impact: "cloth", soft: 5, doubleSide: true },
-  concrete: { tex: "concrete", tile: 3.2, tint: 0xe2ecff, gain: 1.25, impact: "stone", soft: 0.1 },
-  slab: { tex: "slab", tile: 3.0, gain: 1.35, rough: 0.5, impact: "stone", soft: 0.1 },
+  concrete: { tex: "concrete", tile: 3.2, deep: 0.014, tint: 0xe2ecff, gain: 1.25, impact: "stone", soft: 0.1 },
+  slab: { tex: "slab", tile: 3.0, deep: 0.007, gain: 1.35, rough: 0.5, impact: "stone", soft: 0.1 },
   whiteTile: { tex: "whiteTile", tile: 1.5, impact: "tile", soft: 0.12 },
   panel: { tex: "panel", tile: 2.4, gain: 1.6, impact: "metal", soft: 0.2 },
   enamel: { tex: "concrete", tile: 7, tint: 0xfffaf0, gain: 2.34, rough: 0.5, impact: "metal", soft: 0.2, worn: 0.8 },
   tread: { tex: "tread", tile: 1.0, tint: 0xd8e2f0, impact: "metal", soft: 0.2 },
   rubber: { tex: "rubber", tile: 2.0, gain: 2.6, impact: "tile", soft: 0.2 },
   granite: { tex: "granite", tile: 2.4, rough: 0.6, impact: "tile", soft: 0.1 },
-  profile: { tex: "profile", tile: 1.6, gain: 1.9, impact: "metal", soft: 0.3 },
+  profile: { tex: "profile", tile: 1.6, deep: 0.03, gain: 1.9, impact: "metal", soft: 0.3 },
   water: { tex: "plaster", tile: 9, tint: 0x3f8f96, rough: 0.06, impact: "sand", soft: 0.05 },
   lampWarm: { tex: "plaster", tile: 1, impact: "metal", soft: 1, emissive: 0xffb469, glow: 9 },
   lampCool: { tex: "plaster", tile: 1, impact: "metal", soft: 1, emissive: 0xcfe6ff, glow: 7 },
@@ -74,19 +81,19 @@ export const SURFACES = def({
   // quarry
   marble: { tex: "marble", tile: 5, gain: 1.08, impact: "stone", soft: 0.08 },
   marbleRaw: { tex: "marbleRaw", tile: 5.5, tint: 0xd2e2ff, gain: 1.45, impact: "stone", soft: 0.08 },
-  rubble: { tex: "rubble", tile: 3.2, tint: 0xeef0ff, gain: 1.85, impact: "sand", soft: 0.05 },
+  rubble: { tex: "rubble", tile: 3.2, deep: 0.03, slopes: 0.7, tint: 0xeef0ff, gain: 1.85, impact: "sand", soft: 0.05 },
   // Blue Hour
-  oldBrick: { tex: "oldBrick", tile: 2.4, tint: 0xd8f0ff, gain: 2.5, impact: "stone", soft: 0.12, grime: true },
-  tanBrick: { tex: "tanBrick", tile: 2.6, tint: 0xf4f0ff, gain: 1.5, impact: "stone", soft: 0.12, grime: true },
+  oldBrick: { tex: "oldBrick", tile: 2.4, deep: 0.014, tint: 0xd8f0ff, gain: 2.5, impact: "stone", soft: 0.12, grime: true },
+  tanBrick: { tex: "tanBrick", tile: 2.6, deep: 0.016, tint: 0xf4f0ff, gain: 1.5, impact: "stone", soft: 0.12, grime: true },
   sea: { tex: "plaster", tile: 260, tint: 0x4f7f96, rough: 0.2, impact: "sand", soft: 0.05 },
-  limewash: { tex: "concrete", tile: 5.5, tint: 0xf6f2ff, gain: 2.3, impact: "stone", soft: 0.12, grime: true },
+  limewash: { tex: "concrete", tile: 5.5, deep: 0.01, tint: 0xf6f2ff, gain: 2.3, impact: "stone", soft: 0.12, grime: true },
   rosePlaster: { tex: "rosePlaster", tile: 2.8, tint: 0xfff4f4, gain: 1.5, impact: "stone", soft: 0.12, grime: true },
-  flakedPlaster: { tex: "flakedPlaster", tile: 3.0, tint: 0xf4f4ff, gain: 1.6, impact: "stone", soft: 0.12, grime: true },
-  tarRoof: { tex: "tarRoof", tile: 2.6, tint: 0xf0f2ff, gain: 3.0, impact: "stone", soft: 0.05 },
-  asphalt: { tex: "asphalt", tile: 3.2, tint: 0xf0f2ff, gain: 1.7, rough: 0.8, impact: "stone", soft: 0.05 },
+  flakedPlaster: { tex: "flakedPlaster", tile: 3.0, deep: 0.02, tint: 0xf4f4ff, gain: 1.6, impact: "stone", soft: 0.12, grime: true },
+  tarRoof: { tex: "tarRoof", tile: 2.6, deep: 0.014, tint: 0xf0f2ff, gain: 3.0, impact: "stone", soft: 0.05 },
+  asphalt: { tex: "asphalt", tile: 3.2, deep: 0.05, tint: 0xf0f2ff, gain: 1.7, rough: 0.8, impact: "stone", soft: 0.05 },
   parquet: { tex: "parquet", tile: 1.7, gain: 1.2, rough: 0.8, impact: "wood", soft: 0.4 },
-  terracotta: { tex: "terracotta", tile: 1.8, tint: 0xf0f4ff, gain: 3.2, impact: "tile", soft: 0.1 },
-  zinc: { tex: "zinc", tile: 1.6, tint: 0xe4ecf8, gain: 1.5, impact: "metal", soft: 0.3 },
+  terracotta: { tex: "terracotta", tile: 1.8, deep: 0.012, tint: 0xf0f4ff, gain: 3.2, impact: "tile", soft: 0.1 },
+  zinc: { tex: "zinc", tile: 1.6, deep: 0.022, tint: 0xe4ecf8, gain: 1.5, impact: "metal", soft: 0.3 },
   signs: { tex: "signs", tile: 1, gain: 1.7, impact: "metal", soft: 0.3 },
   pane: { tex: "plaster", tile: 9, tint: 0x1c2430, rough: 0.07, impact: "tile", soft: 1 },
   winWarm: { tex: "plaster", tile: 1, impact: "tile", soft: 1, emissive: 0xffa04e, glow: 2.6 },
@@ -94,12 +101,12 @@ export const SURFACES = def({
   winBlue: { tex: "plaster", tile: 1, impact: "tile", soft: 1, emissive: 0x6f9cff, glow: 1.8 },
   neonRose: { tex: "plaster", tile: 1, impact: "tile", soft: 1, emissive: 0xff3f6c, glow: 8 },
   // Empty Quarter
-  sand: { tex: "sand", tile: 4.2, tint: 0xf9d8b0, gain: 2.1, rough: 2, impact: "sand", soft: 0.05, dune: true },
-  grit: { tex: "grit", tile: 3.4, tint: 0xf2f0f4, gain: 1.55, rough: 2, impact: "sand", soft: 0.05, dune: true },
-  cracked: { tex: "cracked", tile: 3.2, tint: 0xf4ecec, gain: 1.6, impact: "sand", soft: 0.05 },
-  cliff: { tex: "cliff", tile: 4.6, tint: 0xb6daff, gain: 3.5, impact: "stone", soft: 0.05 },
+  sand: { tex: "sand", tile: 4.2, deep: 0.02, slopes: 0.15, tint: 0xf9d8b0, gain: 2.1, rough: 2, impact: "sand", soft: 0.05, dune: true },
+  grit: { tex: "grit", tile: 3.4, deep: 0.016, slopes: 0.6, tint: 0xf2f0f4, gain: 1.55, rough: 2, impact: "sand", soft: 0.05, dune: true },
+  cracked: { tex: "cracked", tile: 3.2, deep: 0.05, slopes: 0.4, tint: 0xf4ecec, gain: 1.6, impact: "sand", soft: 0.05 },
+  cliff: { tex: "cliff", tile: 4.6, deep: 0.16, slopes: 0.8, tint: 0xb6daff, gain: 3.5, impact: "stone", soft: 0.05 },
   butte: { tex: "cliff", tile: 95, tint: 0xc8d8ff, gain: 3.4, impact: "stone", soft: 0.05 },
-  mud: { tex: "mud", tile: 2.8, tint: 0xc6dfff, gain: 1.62, impact: "stone", soft: 0.12 },
+  mud: { tex: "mud", tile: 2.8, deep: 0.03, slopes: 0.7, tint: 0xc6dfff, gain: 1.62, impact: "stone", soft: 0.12 },
   // freighter
   shipPaint: { tex: "shipPaint", tile: 3.4, gain: 11, impact: "metal", soft: 0.3, weathered: 0 },
   deckPaint: { tex: "plating", tile: 5.2, tint: 0xaee2ff, gain: 2.1, impact: "metal", soft: 0.1, weathered: 0 },
@@ -110,25 +117,25 @@ export const SURFACES = def({
   ice: { tex: "plaster", tile: 1, impact: "ice", soft: 0.002 },
   // the outdoors, for src/world/parts
   leaves: { tex: "leaves", tile: 1, gain: 1.05, rough: 0.72, impact: "cloth", soft: 5, doubleSide: true, leaf: true },
-  snow: { tex: "snow", tile: 3.6, tint: 0xf6f9ff, gain: 2.05, rough: 1.1, impact: "sand", soft: 0.4, land: true },
+  snow: { tex: "snow", tile: 3.6, deep: 0.04, slopes: 0, tint: 0xf6f9ff, gain: 2.05, rough: 1.1, impact: "sand", soft: 0.4, land: true },
   packIce: { tex: "marbleRaw", tile: 7, tint: 0xa9d4f4, gain: 1.7, rough: 0.3, impact: "tile", soft: 0.08 },
-  grass: { tex: "grass", tile: 2.6, tint: 0xc2ecd6, gain: 0.74, rough: 1.3, impact: "sand", soft: 0.05, land: true },
-  meadow: { tex: "meadow", tile: 3.4, tint: 0xd8ecf0, gain: 1.2, rough: 1.3, impact: "sand", soft: 0.05, land: true },
-  leafLitter: { tex: "leafLitter", tile: 2.4, tint: 0xeefcff, gain: 3, rough: 1.2, impact: "sand", soft: 0.05, land: true },
-  needles: { tex: "needles", tile: 2.6, tint: 0xe2ecff, gain: 1.15, rough: 1.3, impact: "sand", soft: 0.05, land: true },
-  jungle: { tex: "jungle", tile: 3, tint: 0xd6f2ff, gain: 4.2, rough: 1.2, impact: "sand", soft: 0.05, land: true },
-  soil: { tex: "soil", tile: 2.8, tint: 0xd8e4ff, gain: 1.6, rough: 1.3, impact: "sand", soft: 0.05, land: true },
-  mossRock: { tex: "mossRock", tile: 3.4, gain: 1.6, impact: "stone", soft: 0.05 },
-  greyRock: { tex: "greyRock", tile: 4.4, tint: 0xf4f6ff, gain: 1.35, impact: "stone", soft: 0.05 },
+  grass: { tex: "grass", tile: 2.6, deep: 0.03, slopes: 0.35, tint: 0xc2ecd6, gain: 0.74, rough: 1.3, impact: "sand", soft: 0.05, land: true },
+  meadow: { tex: "meadow", tile: 3.4, deep: 0.03, slopes: 0.35, tint: 0xd8ecf0, gain: 1.2, rough: 1.3, impact: "sand", soft: 0.05, land: true },
+  leafLitter: { tex: "leafLitter", tile: 2.4, deep: 0.04, slopes: 0.2, tint: 0xeefcff, gain: 3, rough: 1.2, impact: "sand", soft: 0.05, land: true },
+  needles: { tex: "needles", tile: 2.6, deep: 0.04, slopes: 0.2, tint: 0xe2ecff, gain: 1.15, rough: 1.3, impact: "sand", soft: 0.05, land: true },
+  jungle: { tex: "jungle", tile: 3, deep: 0.04, slopes: 0.35, tint: 0xd6f2ff, gain: 4.2, rough: 1.2, impact: "sand", soft: 0.05, land: true },
+  soil: { tex: "soil", tile: 2.8, deep: 0.03, slopes: 0.7, tint: 0xd8e4ff, gain: 1.6, rough: 1.3, impact: "sand", soft: 0.05, land: true },
+  mossRock: { tex: "mossRock", tile: 3.4, deep: 0.13, slopes: 0.8, gain: 1.6, impact: "stone", soft: 0.05 },
+  greyRock: { tex: "greyRock", tile: 4.4, deep: 0.13, slopes: 1, tint: 0xf4f6ff, gain: 1.35, impact: "stone", soft: 0.05 },
   massif: { tex: "greyRock", tile: 90, tint: 0xeef2ff, gain: 1.4, impact: "stone", soft: 0.05 },
-  thatch: { tex: "thatch", tile: 1.8, tint: 0xf0d49a, gain: 4.4, rough: 1.3, impact: "cloth", soft: 1.2 },
-  slate: { tex: "slate", tile: 2.2, gain: 1.15, impact: "tile", soft: 0.1 },
+  thatch: { tex: "thatch", tile: 1.8, deep: 0.06, tint: 0xf0d49a, gain: 4.4, rough: 1.3, impact: "cloth", soft: 1.2 },
+  slate: { tex: "slate", tile: 2.2, deep: 0.025, gain: 1.15, impact: "tile", soft: 0.1 },
   rust: { tex: "rust", tile: 2.4, gain: 2, impact: "metal", soft: 0.2 },
-  siding: { tex: "siding", tile: 2.4, gain: 11, impact: "wood", soft: 0.5 },
-  rubbleWall: { tex: "rubbleWall", tile: 2.6, tint: 0xf4f6ff, gain: 1.45, impact: "stone", soft: 0.08 },
-  castle: { tex: "castle", tile: 2.8, tint: 0xf2f6ff, gain: 1.6, impact: "stone", soft: 0.08 },
+  siding: { tex: "siding", tile: 2.4, deep: 0.03, gain: 11, impact: "wood", soft: 0.5 },
+  rubbleWall: { tex: "rubbleWall", tile: 2.6, deep: 0.07, tint: 0xf4f6ff, gain: 1.45, impact: "stone", soft: 0.08 },
+  castle: { tex: "castle", tile: 2.8, deep: 0.07, tint: 0xf2f6ff, gain: 1.6, impact: "stone", soft: 0.08 },
   carpet: { tex: "carpet", tile: 1.1, gain: 11, rough: 1.4, impact: "cloth", soft: 1 },
-  tarmac: { tex: "tarmac", tile: 3.6, gain: 1.7, impact: "stone", soft: 0.05, land: true },
+  tarmac: { tex: "tarmac", tile: 3.6, deep: 0.01, gain: 1.7, impact: "stone", soft: 0.05, land: true },
   bark: { tex: "bark", tile: 1.5, gain: 2.1, impact: "wood", soft: 0.4 },
   paint: { tex: "concrete", tile: 3, tint: 0xeef4ff, gain: 2.5, rough: 0.42, impact: "metal", soft: 0.2, even: true, worn: 1 },
   glass: { tex: "concrete", tile: 3, tint: 0x3a4854, gain: 0.55, rough: 0.12, impact: "tile", soft: 1, even: true },
@@ -149,6 +156,9 @@ export const SURFACES = def({
 export type SurfaceId = keyof typeof SURFACES;
 export const SURFACE_IDS = Object.keys(SURFACES) as SurfaceId[];
 export const surfaceOf = (id: SurfaceId): Surface => SURFACES[id];
+
+/** Scans that carry their heights, whichever surface asked. */
+export const RAISED = new Set<string>(SURFACE_IDS.filter((id) => surfaceOf(id).deep).map((id) => surfaceOf(id).tex));
 
 const lin = (c: number) => ((c / 255) <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
 export const hexLinear = (h: number): [number, number, number] => [lin((h >> 16) & 255), lin((h >> 8) & 255), lin(h & 255)];

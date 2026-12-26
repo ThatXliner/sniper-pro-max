@@ -6,7 +6,7 @@ import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { buildKit, stamp } from "../world/build";
 import type { Batch, MapDef } from "../world/kit";
-import { SURFACE_IDS, surfaceAlbedo, surfaceOf, type Surface, type SurfaceId } from "../world/surfaces";
+import { RAISED, SURFACE_IDS, surfaceAlbedo, surfaceOf, type Surface, type SurfaceId } from "../world/surfaces";
 import { propOf, type PropId } from "../world/props";
 import { Belfry } from "./bells";
 import { fallsMaterial } from "./falls";
@@ -14,6 +14,7 @@ import { lampAirMaterial, lensMaterial } from "./lens";
 import { bound } from "./bound";
 import { LAYER, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
+import { LIE, relief } from "./relief";
 import { isWet, shoreOf } from "./shore";
 import { damp, isRough, seaMaterial, setShore, waterMaterial } from "./water";
 import { worn } from "./worn";
@@ -51,9 +52,8 @@ const DUNE = (mean: number[]) => /* glsl */ `{
 
 /** Ground you can look across. Up close it's the scan, laid twice at different turns and sizes. */
 const LAND = (mean: number[]) => /* glsl */ `{
-  float away = smoothstep( 16.0, 90.0, length( vViewPosition ) ), broad = spmNoise( vSpmPos * vec3( 0.07, 0.0, 0.07 ) ) * 0.62 + spmNoise( vSpmPos * vec3( 0.021, 0.0, 0.021 ) + 5.0 ) * 0.38, pick = smoothstep( 0.4, 0.6, spmNoise( vSpmPos * 0.21 + 3.0 ) * 0.6 + spmNoise( vSpmPos * 0.83 ) * 0.4 );
-  vec2 q = mat2( 0.788, 0.616, -0.616, 0.788 ) * vMapUv * 0.57 + 0.37;
-  diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * texture2D( map, q ).rgb * mix( 0.8, 1.14, spmBig ), pick );
+  float away = smoothstep( 16.0, 90.0, length( vViewPosition ) ), broad = spmNoise( vSpmPos * vec3( 0.07, 0.0, 0.07 ) ) * 0.62 + spmNoise( vSpmPos * vec3( 0.021, 0.0, 0.021 ) + 5.0 ) * 0.38;
+  if ( rlPick > 0.01 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * textureGrad( map, ${LIE.turn} * rlUv + 0.37, ${LIE.turn} * rlDx, ${LIE.turn} * rlDy ).rgb * mix( 1.0, rlDark, 0.6 ) * mix( 0.8, 1.14, spmBig ), rlPick );
   diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * vec3( ${mean.map((v) => v.toFixed(4)).join(", ")} ), away * 0.7 ) * mix( vec3( 0.78, 0.8, 0.76 ), vec3( 1.16, 1.13, 1.1 ), broad );
 }`;
 /** Where one ground gives out over another the edge follows the grain of both. */
@@ -89,11 +89,13 @@ function surfaceMaterial(id: SurfaceId, laid = false, rough = false): THREE.Mate
     metalness: 1, roughness: s.rough ?? 1, vertexColors: true, side: s.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
   });
   m.color.multiplyScalar(s.gain ?? 1);
+  if (RAISED.has(s.tex)) { m.metalness = 0; m.metalnessMap = null; }
   if (id === "cloth") { m.map = null; m.metalness = 0; m.metalnessMap = null; m.normalScale.set(0.6, 0.6); }
   if (s.even) { m.map = m.metalnessMap = m.aoMap = null; m.metalness = 0; m.color.setRGB(...surfaceAlbedo(id)); m.normalScale.setScalar(s.worn ? 0.26 : 0.12); }
   if (s.emissive !== undefined) { m.map = null; m.color.set(0); m.emissive.set(s.emissive); m.emissiveIntensity = s.glow ?? 1; }
   if (laid) m.alphaToCoverage = true;
   lit(m, "world", { grime: s.grime, cloth: id === "cloth", laid, extraFragment: [s.dune ? DUNE(mean) : "", s.land ? LAND(mean) : "", laid ? LAID(mean) : ""].join("") || undefined });
+  if (s.deep) relief(m, { deep: s.deep, land: s.land, slopes: s.slopes, tile: s.tile });
   if (s.weathered !== undefined) weathered(m, s.weathered); if (s.dune) damp(m);
   if (s.worn) worn(m, s.worn);
   materials.set(key, m);

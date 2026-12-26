@@ -5,11 +5,11 @@ import type { Look } from "../world/kit";
 import type { Veil } from "../game/passage";
 import { setSeen } from "./water";
 
-export interface Quality { scale: number; msaa: number; shadow: number; steps: number; ao: boolean; /** how far a reflection in water looks for what stands in it, in steps */ mirror: number }
+export interface Quality { scale: number; msaa: number; shadow: number; steps: number; ao: boolean; /** how far a reflection in water looks for what stands in it, in steps */ mirror: number; /** how finely cracks sink in */ relief: number }
 export const QUALITY = {
-  high: { scale: 1, msaa: 4, shadow: 6144, steps: 22, ao: true, mirror: 14 },
-  medium: { scale: 0.85, msaa: 4, shadow: 4096, steps: 14, ao: true, mirror: 11 },
-  low: { scale: 0.65, msaa: 2, shadow: 2048, steps: 8, ao: false, mirror: 0 },
+  high: { scale: 1, msaa: 4, shadow: 6144, steps: 22, ao: true, mirror: 14, relief: 1 },
+  medium: { scale: 0.85, msaa: 4, shadow: 4096, steps: 14, ao: true, mirror: 11, relief: 0.6 },
+  low: { scale: 0.65, msaa: 2, shadow: 2048, steps: 8, ao: false, mirror: 0, relief: 0 },
 } satisfies Record<string, Quality>;
 export type QualityId = keyof typeof QUALITY;
 
@@ -327,7 +327,7 @@ export class Pipeline {
   }
 
   setQuality(id: QualityId) {
-    this.quality = QUALITY[id];
+    this.quality = QUALITY[id]; shared.uRelief.value = this.quality.relief;
     this.shadows = new SunShadows(this.renderer, this.quality.shadow);
     const m = this.volume.material as THREE.ShaderMaterial;
     m.defines = { STEPS: this.quality.steps }; m.needsUpdate = true;

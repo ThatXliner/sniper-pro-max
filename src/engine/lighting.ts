@@ -21,6 +21,8 @@ export const shared = {
   uVmGone: { value: new THREE.Vector4() }, uVmInk: { value: new THREE.Vector4() },
   /** 1 while the gun you hold hangs on the loadout screen, under its lamp */
   uStudio: { value: 0 },
+  /** how finely cracks and joints sink in up close, from 1 for the best to 0 for not at all. See relief.ts */
+  uRelief: { value: 1 },
 };
 
 export const SHADOW_GLSL = /* glsl */ `
