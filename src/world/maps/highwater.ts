@@ -1,4 +1,5 @@
 import type { Kit, MapPlan } from "../kit";
+import { bell } from "../parts/bells";
 import { balcony, building, flowerBox, mass, skyline, STYLES, type Built, type Style } from "../parts/buildings";
 import { CREAM, IRON, STONE, around, beam, on, paint, pole, prism, solid, type Dir, type Face, type Paint, type V2, type V3 } from "../parts/forms";
 import { cypress, ivy, olive } from "../parts/green";
@@ -269,7 +270,7 @@ function campanile(k: Kit) {
   k.slab(white.surf, -R - 0.25, R + 0.25, high - 0.3, high - 0.05, -R - 0.25, -I, { tint: white.tint }); k.slab(white.surf, -R - 0.25, R + 0.25, high - 0.3, high - 0.05, I, R + 0.25, { tint: white.tint }); for (const s of [-1, 1]) k.slab(white.surf, s > 0 ? I : -R - 0.25, s > 0 ? R + 0.25 : -I, high - 0.3, high - 0.05, -I, I, { tint: white.tint });
   const top = high + 3.2; for (const s of [-1, 1]) { for (const ax of ["x", "z"] as const) { k.wall(white.surf, ax, s * (R - T / 2), ax === "x" ? -R : -I, ax === "x" ? R : I, high - 0.05, top, T, [{ at: -1.15, w: 1.6, h: 2.6, sill: 0.9 }, { at: 1.15, w: 1.6, h: 2.6, sill: 0.9 }], { tint: white.tint }); for (const u of [-1.15, 1.15]) k.arch(white.surf, ax, s * (R - T / 2), u, 1.6, high + 2.4, high + 2.75, T, 0, white.tint); } }
   k.slab(white.surf, -R - 0.35, R + 0.35, top, top + 0.3, -R - 0.35, R + 0.35, { tint: white.tint, bevel: 0.05 }); const A = (h: number, r: number): V3[] => [[-r, h, -r], [r, h, -r], [r, h, r], [-r, h, r]], lo = A(top + 1.2, R - 0.7), hi: V3[] = [[0, top + 5.6, 0]]; k.slab(brick.surf, -R + 0.6, R - 0.6, top + 0.3, top + 1.2, -R + 0.6, R - 0.6, { bevel: 0, tint: brick.tint }); solid(k, paint("zinc", 0x9ac4b0), [lo, ...lo.map((p, i) => [p, lo[(i + 1) % 4]!, hi[0]!])]); k.cyl("zinc", 0, top + 5.4, 0, 0.12, 0.05, 1.3, 8, { solid: false, tint: 0xf0c860 }); k.box("zinc", 0.4, top + 6.2, 0, 0.9, 0.35, 0.04, { solid: false, bevel: 0, tint: 0xf0c860 });
-  k.cyl("zinc", 0, high + 1.5, 0, 0.62, 0.3, 0.85, 16, { tint: 0xc8a868 }); k.cyl("zinc", 0, high + 1.36, 0, 0.68, 0.62, 0.16, 16, { solid: false, tint: 0xd8b878 }); beam(k, paint("wood", 0x8a6a50), [-I, high + 2.5, 0], [I, high + 2.5, 0], 0.2, 0.24); for (const y of [2.6, 8, 13]) k.lamp([0, y, 0], 0xffd8a8, 16, 7);
+  bell(k, { at: [0, high + 1.5, 0], outline: [[0.62, 0], [0.3, 0.85]], m: paint("zinc", 0xc8a868), pivot: high + 2.5, yoke: [1, 0], toll: "church", weight: 0.7 }).hang(() => k.cyl("zinc", 0, high + 1.36, 0, 0.68, 0.62, 0.16, 16, { solid: false, caps: false, tint: 0xd8b878 })); beam(k, paint("wood", 0x8a6a50), [-I, high + 2.5, 0], [I, high + 2.5, 0], 0.2, 0.24); for (const y of [2.6, 8, 13]) k.lamp([0, y, 0], 0xffd8a8, 16, 7);
   // a clock on two faces, one of them right
   for (const [s, t] of [[1, 0.6], [-1, 2.2]] as const) { k.cyl("limewash", 0, high - 2.4, s * R, 1.05, 1.05, 0.1, 24, { pitch: s * Math.PI / 2, solid: false }); for (let i = 0; i < 12; i++) k.box("enamel", Math.sin((i * Math.PI) / 6) * 0.85, high - 2.44 + Math.cos((i * Math.PI) / 6) * 0.85, s * (R + 0.11), 0.07, 0.09, 0.03, { solid: false, bevel: 0, tint: 0x2a4a6a }); for (const [a, l] of [[t, 0.5], [t * 5, 0.75]] as const) beam(k, paint("enamel", 0x2a4a6a), [0, high - 2.4, s * (R + 0.13)], [Math.sin(a) * l, high - 2.4 + Math.cos(a) * l, s * (R + 0.13)], 0.07, 0.03); }
 }
@@ -306,7 +307,7 @@ const highwater: MapPlan = {
     across([[12, 0, 52], [22.6, 0, 52], [22.6, 0, 47], [22.8, 0, 40], [19, 0, 33], [10, 0, 28.4], [10, 0, 24.8], [14, 0, 25.4], [15.9, F1, 18.4], [11, F1, 18.4], [6, F1, 19.5], [-10, F1, 19.5], [-14, F1, 18], [-19, F1, 13.6], [-19.9, 0, 21.2], [-15.6, 0, 20], [-15.6, 0, 23.6], [-10.6, 0, 22], [-10.6, 0, 15.6], [-14, 0, 15.6], [-15, 0, 11], [-15, 0, 7.4]]),
   ),
   spawns: plan.spawns([[8, 0, 53.6], [9.6, 0, 55.6], [10.4, 0, 51.8], [15.4, 0, 55.4], [15.6, 0, 52.6], [18, 0, 54], [19.4, 0, 52], [12.4, 0, 56]]),
-  posts: plan.posts, menu: { pos: [2.4, 5.6, 40], look: [-2.4, 6.4, 0] },
+  posts: plan.posts, menu: { pos: [0, 12, 43], look: [0, 1.6, 0] },
   ambience: [{ cue: "waves", at: [0, 0, 20], radius: 22, gain: 0.35 }, { cue: "waves", at: [0, 0, -20], radius: 22, gain: 0.35 }, { cue: "creak", at: [-2.5, 1, 44], radius: 14, gain: 0.5 }, { cue: "creak", at: [2.5, 1, -44], radius: 14, gain: 0.5 }],
   build: (k) => plan.build(k, half, middle),
 };
