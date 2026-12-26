@@ -36,10 +36,12 @@ describe("what they do with them", () => {
   test("with Flow legs in your settings, they run along walls too", () => { let wall = 0; const s = watch(SOUK, 90, (b, dt) => { if (b.move === "wall") wall += dt; }, "flow"); expect(wall + (s.tally.double ?? 0)).toBeGreaterThan(0.3); });
   test("never faster, higher or less tired than you", () => {
     // over a quarter of a second, since being pushed out of a corner can move anyone further than that in one tick
-    const was = new Map<Bot, { p: THREE.Vector3; life: number; stamina: number; ground: number; t: number; knocked: boolean }>(); let far = 0, rest = 0, up = 0, spent = 0;
+    const was = new Map<Bot, { p: THREE.Vector3; life: number; stamina: number; ground: number; t: number; knocked: boolean; climbed: boolean }>(); let far = 0, rest = 0, up = 0, spent = 0;
     watch(SOUK, 90, (b, dt) => {
-      const { stamina } = b.feet!.body, w = was.get(b), fresh = () => was.set(b, { p: b.pos.clone(), life: b.life, stamina, ground: b.pos.y, t: 0, knocked: false }); if (!w || w.life !== b.life) { fresh(); return; }
-      rest = Math.max(rest, (stamina - w.stamina) / dt); spent = Math.max(spent, w.stamina - stamina); w.stamina = stamina; if (b.flinch > 0) w.knocked = true; if (!b.aloft && b.move !== "mantle") w.ground = b.pos.y; else if (b.aloft && !w.knocked) up = Math.max(up, b.pos.y - w.ground);
+      const { stamina } = b.feet!.body, w = was.get(b), fresh = () => was.set(b, { p: b.pos.clone(), life: b.life, stamina, ground: b.pos.y, t: 0, knocked: false, climbed: false }); if (!w || w.life !== b.life) { fresh(); return; }
+      rest = Math.max(rest, (stamina - w.stamina) / dt); spent = Math.max(spent, w.stamina - stamina); w.stamina = stamina; if (b.flinch > 0) w.knocked = true; 
+      // the top of a climb is footing like any other, so a hop off it counts from there and not from the street
+      if (b.aloft && w.climbed) w.ground = b.pos.y; w.climbed = b.move === "mantle"; if (!b.aloft && !w.climbed) w.ground = b.pos.y; else if (b.aloft && !w.knocked) up = Math.max(up, b.pos.y - w.ground);
       if ((w.t += dt) < 0.25) return; if (!w.knocked) far = Math.max(far, Math.hypot(b.pos.x - w.p.x, b.pos.z - w.p.z) / w.t / b.gun.move); w.p.copy(b.pos); w.t = 0; w.knocked = b.flinch > 0;
     });
     expect(far).toBeGreaterThan(10); expect(far).toBeLessThan(TOP * 1.02); expect(rest).toBeLessThan(0.33); expect(spent).toBeGreaterThan(0.25); expect(up).toBeGreaterThan(1); expect(up).toBeLessThan(3.2);
