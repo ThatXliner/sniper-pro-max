@@ -61,8 +61,9 @@ export class Hud {
   /** The red dot while you're recording, and how long it's been going. */
   taking(t: number | null) { this.set("tape", this.tape, t === null ? "" : `<i></i>${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`); }
   runText(t: string) { this.textUntil = Math.max(this.textUntil, performance.now() + 2600); this.runEl.textContent = t; this.replay(this.runEl, "go"); }
-  kill(a: { name: string; team: number; you?: boolean }, b: { name: string; team: number; you?: boolean }, gun: string, head: boolean) {
-    const n = (p: typeof a) => `<span class="t${p.team} ${p.you ? "you" : ""}">${esc(p.name)}</span>`, r = el(`row ${a.you || b.you ? "mine" : ""}`, `${n(a)}<i>${esc(gun)}${head ? '<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.4"/><path d="M6 0V4M6 8V12M0 6H4M8 6H12"/></svg>' : ""}</i>${n(b)}`);
+  /** `far` is how far the shot went in metres, or null when there's nothing to measure. */
+  kill(a: { name: string; team: number; you?: boolean }, b: { name: string; team: number; you?: boolean }, gun: string, head: boolean, far: number | null = null) {
+    const n = (p: typeof a) => `<span class="t${p.team} ${p.you ? "you" : ""}">${esc(p.name)}</span>`, r = el(`row ${a.you || b.you ? "mine" : ""}`, `${n(a)}<i>${esc(gun)}${head ? '<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.4"/><path d="M6 0V4M6 8V12M0 6H4M8 6H12"/></svg>' : ""}</i>${n(b)}${far === null ? "" : `<small>${Math.max(1, Math.round(far))} m</small>`}`);
     this.feed.append(r); setTimeout(() => r.classList.add("out"), 4600); setTimeout(() => r.remove(), 5000); while (this.feed.children.length > 6) this.feed.firstChild!.remove();
   }
   hurtFrom(angle: number) { const a = el("arc"); a.style.rotate = `${angle}rad`; this.arcs.append(a); setTimeout(() => a.remove(), 900); }

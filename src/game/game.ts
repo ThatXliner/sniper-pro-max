@@ -266,7 +266,7 @@ export class Game {
       },
       hurt: (from, m) => { if (!this.self.alive) return; this.self.hp = m.hp; this.onHurt({ zone: m.head ? "head" : "torso", point: this.player.eyePos(), dir: new THREE.Vector3(), damage: m.damage, from, weapon: m.gun, distance: from.pos.distanceTo(this.player.pos), tags: noTags() }, true); },
       helped: (v, gun, kill) => this.cheer(v, gun, kill),
-      kill: (k, x, gun, head, at, dir) => { if (!k.you && shatters(gun)) this.shatter(at, dir); if (this.phase === "playing" || this.phase === "paused") this.mine = !!k.you; if (this.phase === "playing" || this.phase === "paused") this.hud.kill({ ...k, name: k.you ? "You" : k.name }, { ...x, name: x.you ? "You" : x.name }, gun, head); },
+      kill: (k, x, gun, head, at, dir, far) => { if (!k.you && shatters(gun)) this.shatter(at, dir); if (this.phase === "playing" || this.phase === "paused") this.mine = !!k.you; if (this.phase === "playing" || this.phase === "paused") this.hud.kill({ ...k, name: k.you ? "You" : k.name }, { ...x, name: x.you ? "You" : x.name }, gun, head, far); },
       nade: (key, m, b) => this.lobbed(key, b, m.kind, v(m.p), v(m.v)),
       // a stun from your own side leaves you alone
       burst: (key, m, foe, b) => { if (b && m.damage !== undefined) { this.landed(key, b, m.kind, v(m.p), m.damage); return; } this.gadgets.foreignBurst(key, m.kind, v(m.p)); if (m.kind !== "smoke") this.onBlast(m.kind, v(m.p), m.cooked, foe ? "foe" : "friend"); },
@@ -389,7 +389,7 @@ export class Game {
     if (this.self.hp <= 0) {
       this.gadgets.toss(this.player, true); this.gadgets.rest(); this.player.hard = false;
       const own = h.from === this.self; this.self.alive = false; this.self.deaths++; if (!own) h.from.kills++; this.score.died(); if (!own && !this.live) this.helped(this.self, h.from); this.killer = own ? null : h.from; if (!own) this.nemesis = h.from; this.wait.die(this.picking); this.offer(true); this.player.releaseHook(false); this.audio.play("die"); this.audio.clarity(0.25); this.input.release("fire");
-      this.hud.deadBy(own ? `<b>That was yours</b><span>${h.weapon}</span>` : `<b>${h.from.name}${this.badge(h.from)}</b><span>${h.weapon}, ${Math.round(h.distance)} m</span>`); this.point(1, h.from, this.self, h.weapon, h.zone === "head");
+      this.hud.deadBy(own ? `<b>That was yours</b><span>${h.weapon}</span>` : `<b>${h.from.name}${this.badge(h.from)}</b><span>${h.weapon}, ${Math.round(h.distance)} m</span>`); this.point(1, h.from, this.self, h.weapon, h.zone === "head", h.distance);
     }
   }
   /** Pays whoever hurt `v` before `killer` finished them: an assist, or a kill of their own when they did most of it. The feed and the match score stay the killer's. */
@@ -404,9 +404,9 @@ export class Game {
     if (earned) { this.hud.awards(this.xpLines(awards, r?.chain ?? 0, earned, rate), " XP"); this.onXp(); } else this.hud.awards(this.sandbox ? awards.map((a) => ({ ...a, points: 0 })) : awards);
     if (r?.multi) this.hud.multikill(r.multi.level, r.multi.name);
   }
-  private point(team: 0 | 1, k: Actor, v: Actor, gun: string, head: boolean) {
+  private point(team: 0 | 1, k: Actor, v: Actor, gun: string, head: boolean, far: number | null) {
     if (this.live) return; // the server keeps score, and its feed arrives a moment later
-    this.hud.kill({ name: k.name, team: k.team, you: k.human }, { name: v.name, team: v.team, you: v.human }, gun, head);
+    this.hud.kill({ name: k.name, team: k.team, you: k.human }, { name: v.name, team: v.team, you: v.human }, gun, head, k === v ? null : far);
     this.mine = k.human; if (team === 0) this.you++; else this.them++;
     this.settle();
   }
@@ -428,7 +428,7 @@ export class Game {
     const bot = v as Bot, dir = new THREE.Vector3().subVectors(p, from.pos).setY(0).normalize();
     if (zone === "head" && killed) this.fx.headshot(p, dir, bot.team === 1 ? 0xff1f52 : 0x2fd0ff); else this.fx.body(p, dir);
     if (this.coda > 0) return; // the match is over, so a late one only looks good
-    if (killed) { this.audio.play("bodyfall", { at: v.pos, gain: 1, delay: 0.45, vary: 0.1 }); if (!from.human) { from.kills++; if (!this.live) this.helped(v, from); this.point(from.team, from, v, weapon, zone === "head"); } }
+    if (killed) { this.audio.play("bodyfall", { at: v.pos, gain: 1, delay: 0.45, vary: 0.1 }); if (!from.human) { from.kills++; if (!this.live) this.helped(v, from); this.point(from.team, from, v, weapon, zone === "head", dist); } }
     if (!from.human) return;
     this.score.hit(tags, weapon); this.hud.hitmark(zone === "head", killed); this.reel.tape.note("hit", zone === "head", killed);
     // A kill waits for the gun's own crack to pass, so its click and crunch land in the clear.
@@ -440,7 +440,7 @@ export class Game {
     this.audio.dip(hear, head ? 0.35 : 0.45); this.audio.hit(head ? "ding" : "kill", hear); this.felt = performance.now() + hear * 1000; if (head && !this.live) this.slow = 0.055;
     const earned = this.score.practice ? 0 : this.score.xp - had;
     if (earned) { this.hud.awards(this.xpLines(r.awards, r.chain, earned, rate), " XP"); this.onXp(); } else this.hud.awards(this.sandbox ? r.awards.map((a) => ({ ...a, points: 0 })) : r.awards); if (r.multi) this.hud.multikill(r.multi.level, r.multi.name); if (r.run) this.hud.runText(`${this.score.run} in a row. ${r.run}.`); else if (r.multi && this.score.run > Math.max(4, r.multi.level)) this.hud.runText(`${this.score.run} in a row`);
-    this.point(0, this.self, v, weapon, zone === "head");
+    this.point(0, this.self, v, weapon, zone === "head", dist);
   }
 
   // ---- up close ----------------------------------------------------------
