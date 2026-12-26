@@ -12,7 +12,7 @@ Where things live, how the bigger parts work, and the tools for changing them. T
 | Movement feel | `src/game/player.ts`. `bun tools/hop.ts` prints the speed through a sprint, jump, slide, sprint chain. `bun tools/snags.ts rooftops` lists the places where a runner gets caught on something they could step round. `bun tools/windows.ts` runs at every window and lists the ones you can't climb out of |
 | Bot behaviour | `src/game/bots.ts` |
 | How the top level's bots get about | `src/game/footwork.ts`. Each one drives your own legs from `player.ts` with a keyboard it presses itself (`src/game/pad.ts`), so your limits are theirs. `bun tools/legs.ts` plays every map and prints how they moved, which ways they went that can't be walked, whether anyone got stuck and what it cost. `bun tools/watch.ts souk 20 out.mp4` films them |
-| The jumps, climbs and drops they know | `src/game/links.ts`, found by trying every edge of the floor with `bun tools/links.ts`, which writes `src/world/links.json`. Run it with the map's name after you change a map, or its bots go back to walking there. It takes 5 to 20 minutes a map |
+| The jumps, climbs and drops they know | `src/game/links.ts`, found by trying every edge of the floor with `bun tools/links.ts`, which writes `src/world/links/<map>.json`. Run it with the map's name after you change a map, or its bots go back to walking there. Each map has its own file, so you can run several at once. It takes 5 to 20 minutes a map |
 | Where clever bots lean and smoke | `src/game/tactics.ts` |
 | Which guns bots pick, how they work the trigger | `src/game/arsenal.ts` |
 | How bots learn you're camping | `src/game/haunts.ts` |
@@ -25,14 +25,14 @@ Where things live, how the bigger parts work, and the tools for changing them. T
 | Highlights: what gets written down while you play | `src/game/tape.ts`, and `src/game/reel.ts` for which parts are kept. `bun tools/reel.ts` measures what it costs |
 | Highlights: playing a clip back, and where the outside camera goes | `src/game/replay.ts` and `src/game/director.ts`, put on the page by `src/game/theatre.ts`. `bun tools/cinema.ts` plays matches to get real clips, then says how well the outside camera shows every kill in them, or films them |
 | Highlights: captions, video files, what's kept on this device | `src/engine/overlay.ts`, `save.ts` and `shelf.ts` |
-| Maps | `src/world/maps/`, then list the map in `src/world/build.ts` |
+| Maps | `src/world/maps/`, then add a line to `src/world/catalogue.ts`. See [Adding a map](#adding-a-map) |
 | Materials | `src/world/surfaces.ts` |
 | How bodies run, jump and slide, as others see them | `src/game/gait.ts` for legs, `src/game/handling.ts` for hands working a gun, and `src/game/rig.ts` for the rest. `bun tools/strides.ts` prints how far feet slip, how much heads bob and what a pose costs. `PORT=5173 bun tools/moves.ts out run,sprint` films the moves in `tools/scenes.ts` while `bunx vite` runs. `bun tools/motion.ts` rebuilds the recorded strides |
 | How your gun sits, sways, runs and kicks | `src/game/viewmodel.ts`, on the curves and springs in `src/game/ease.ts`. `bun tools/hands.ts` films any gun doing anything, in the real game, as a video and a strip of stills |
 | What your hands do in a reload, a bolt pull or a draw | `src/game/acts.ts`. A gun that loads one round through a bolt is `turnbolt` in `config.ts`, and its reload is `breechload()` there. The muzzleloader's drill is in `src/game/drill.ts` |
 | Where each hand holds each gun | `src/game/hands.ts`, which closes the fingers until they touch |
 | Rifle, attachment, knife, grenade and soldier models | `tools/blender/models.py`, then `tools/blender/icons.py` to redraw the loadout pictures. The bare hand it puts a glove on comes from `tools/blender/hand.py` |
-| Front page | `src/ui/menu.ts`, with the map posters and the row of guns in `src/ui/lobby.ts`. The same row comes up in a match from `src/ui/hud.ts`. `bun tools/posters.ts` retakes the posters |
+| Front page | `src/ui/menu.ts`, with the map picker in `src/ui/maps.ts` and the row of guns in `src/ui/lobby.ts`. The same row comes up in a match from `src/ui/hud.ts`. `bun tools/posters.ts souk` retakes a map's poster |
 | Loadout screen | `src/ui/loadout.ts`, with the damage graph in `src/ui/damage.ts` and the recoil sketch in `src/ui/recoil.ts` |
 | The gun in pictures on the paused screen | `src/ui/glance.ts` |
 | Accounts: passkeys, sessions, what the server keeps | `server/accounts.ts` |
@@ -42,6 +42,8 @@ Where things live, how the bigger parts work, and the tools for changing them. T
 | Characters, one power each | `src/game/characters.ts` for the numbers, `src/game/gadgets.ts` for what they do. What each wears is a kit in `soldier()` in `tools/blender/models.py`, put on a body by `dressActor` in `src/game/models.ts` |
 | Keys and their defaults | `src/engine/keys.ts` |
 | How guns kick | `src/game/recoil.ts`, shared by the match and the shooting range in `src/game/range.ts`. A gun's `blow` in `config.ts` adds what a very big round does, and `heft` how heavy it is to carry |
+| The live server: its address, files and sockets | `server/serve.ts`, started by `server/main.ts` |
+| The live server: which maps it keeps ready | `server/grounds.ts`, with the slow part on a thread of its own in `server/surveyor.ts` |
 | Live games: seats, scoring, what the server accepts | `server/room.ts` |
 | Ranked: the checks on what a browser claims | `server/verify.ts` |
 | Ranked: ratings, the queue and who gets matched | `src/net/glicko.ts` (the maths and the tier names), `src/net/queue.ts` (the range and the pairing), `server/ratings.ts` (the database), `server/ladder.ts` (who is waiting) |
@@ -58,9 +60,11 @@ Where things live, how the bigger parts work, and the tools for changing them. T
 
 The shooter's own screen decides whether a shot hit, so you never have to lead for lag. The server then checks that the target was alive, on the other side and in the same life, and caps the damage at what the weapon can do. A potato, paintball or firework also lands on the shooter's screen. The server allows one landing for each shot, no farther off than it could have flown, and works out for itself who a firework lit up. Bot bullets are judged on the screen of whoever they were fired at. This keeps honest players happy but only lightly guards against cheats.
 
-Any live game can be private. Its room code is six characters: the first says which map and kind, the rest keep strangers out. `src/net/invite.ts` makes and reads them.
+Any live game can be private. Its room code is seven characters: the first two say which map and kind, the rest keep strangers out. `src/net/invite.ts` makes and reads them.
 
-A private live game is a lobby first: its owner (whoever has been in longest) sets the map, seats and bots for each team, and the rules in `rules.ts`, and starts the match. The server owns the rules and sends them to every screen and every bot. After a match everyone comes back to the lobby. 
+A private live game is a lobby first: its owner (whoever has been in longest) sets the map, seats and bots for each team, and the rules in `rules.ts`, and starts the match. The server owns the rules and sends them to every screen and every bot. After a match everyone comes back to the lobby. When the owner picks another map, the lobby keeps the old one until the new one is built, and goes back to it if that fails. No match starts in between.
+
+The server builds a map when somebody first joins a game on it. That takes from half a second to a few seconds, on a separate thread, so matches on other maps carry on. It keeps every map with people on it, and the six others used most recently.
 
 `/live/status` lists how many people are in open games on each map, and how many are playing or waiting for a ranked match.
 
@@ -68,7 +72,7 @@ A private live game is a lobby first: its owner (whoever has been in longest) se
 
 Ranked is a 1v1 for people with accounts, set in `RULES.ranked` in `src/net/protocol.ts`: first to 7, or ahead after 3 minutes, and a tie plays on until the next kill. Nobody can start one by hand and no bot ever holds a seat.
 
-"Find a match" opens a socket to `/ranked` and puts you in the queue while you warm up on a bot that counts for nothing. Your range starts at 75 rating points either side and grows by 40 every 10 seconds, until after 2 minutes anyone will do. Two people match when either one's range reaches the other. The server picks the map, makes a room for those two accounts and tells both where it is. Coming back to the queue while your match is on sends you to it.
+"Find a match" opens a socket to `/ranked` and puts you in the queue while you warm up on a bot that counts for nothing. Your range starts at 75 rating points either side and grows by 40 every 10 seconds, until after 2 minutes anyone will do. Two people match when either one's range reaches the other. The server picks the map and builds it, then makes a room for those two accounts and tells both where it is. If the map can't be built, or one of them leaves before it's ready, whoever is left stays in the queue. Coming back to the queue while your match is on sends you to it.
 
 Ratings are Glicko-2, one match to a period, kept in `data/accounts.db` beside the accounts (the `ratings` table, and `matches` so a result counts once). Everyone starts at 1500 with a deviation of 350, and shows "Placing" until it's down to 110, about nine matches. The tier names are in `TIERS` in `src/net/glicko.ts`. The server works out the winner from its own score, never from what a browser says.
 
@@ -96,6 +100,18 @@ A clip only plays between the walls it was made in, so changing a map's geometry
 
 Video files have the guns and the map in them but no music. Without WebCodecs a file is recorded as the clip plays instead, and without `MediaRecorder` either there's no Save. A browser that can't write MP4 saves WebM.
 
+## Adding a map
+
+Nothing about a map loads until somebody plays it. The menu, room codes and the server's status only read the catalogue, `src/world/catalogue.ts`, which has each map's name, blurb and size, and says where to fetch the rest. Nothing in the catalogue may import a map outright.
+
+1. Write `src/world/maps/<id>.ts` with a `MapPlan` as its default export. `sound` picks the music and background sound from the sets in `SPACES` in `src/engine/space.ts`, and `space` changes how the map rings if the background sound's own way doesn't suit it.
+2. Add a line at the end of the catalogue. Room codes count on the order.
+3. Run `bun tools/links.ts <id>` and add `links: () => import("./links/<id>.json")` to the line.
+4. Run `bun run bake <id>`, then `bun tools/posters.ts <id>` while `bun run dev` runs.
+5. Run `bun tools/mapcheck.ts <id>` and `bun test test/maps.test.ts`.
+
+The tools that go through maps (`bake`, `posters`, `links`, `mapcheck`, `snags`, `windows`, `bots` and `legs`) take one name or several, as in `souk,dunes`, and load only those. Without a name they do every map.
+
 ## After changing a map
 
 Lighting is baked. Rebake whenever you move geometry or lamps:
@@ -105,11 +121,11 @@ bun run bake souk                       # full quality, a few minutes
 bun run bake souk --rays 48 --step 1    # draft, about 30 seconds
 ```
 
-`bun test` checks that every bot position is reachable, that walls face outward, and that movement keeps its speed rules.
+`bun test` checks the shape of every map: that bot positions are reachable, that walls face outward, that the bots' jumps still work, and that its picture, light and sounds are there. The long matches and random walks run on the first six maps only, listed in `test/originals.ts`. `tools/mapcheck.ts` plays matches on the others.
 
 ## Deploying
 
-Pushing to `main` deploys the game to https://guns.bryanhu.com. On big-mac, the vanityctl service `sniper-pro-max` checks `main` every minute. When it finds a new commit, it pulls it into `~/Developer/sniper-pro-max/repo`, runs the tests and builds it. The last build step, `deploy/publish.sh`, copies the site to `site/` beside the checkout and replaces `server.js` when the server code changed. vanityctl restarts the server only when `build/server.js` changed (`deploy.restart` is `when-changed`), because a restart ends every live game. `data/` holds the accounts and sits outside the checkout, so a deploy never touches it.
+Pushing to `main` deploys the game to https://guns.bryanhu.com. On big-mac, the vanityctl service `sniper-pro-max` checks `main` every minute. When it finds a new commit, it pulls it into `~/Developer/sniper-pro-max/repo`, runs the tests and builds it. The last build step, `deploy/publish.sh`, copies the site to `site/` beside the checkout and replaces `server.js` when the server code changed. Everything the server needs is in that one file, the maps too: `bun build server/main.ts --target bun --outfile build/server.js` makes it, and `test/grounds.test.ts` starts one and plays on it. vanityctl restarts the server only when `build/server.js` changed (`deploy.restart` is `when-changed`), because a restart ends every live game. `data/` holds the accounts and sits outside the checkout, so a deploy never touches it.
 
 A commit that fails is recorded and left alone until a newer one arrives. `deploy/deploy.sh` shows the latest deploys and what the site answers. On big-mac, `vanityctl deploy logs sniper-pro-max` has the full log, and `vanityctl deploy sniper-pro-max --retry` runs a failed commit again.
 
