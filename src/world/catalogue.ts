@@ -24,5 +24,6 @@ export const CATALOGUE: readonly Card[] = [
   { id: "derrick", name: "Dry Hole", blurb: "A drilling rig that never found a drop. Climb it a floor at a time, and mind which way each one faces.", size: "small", load: () => import("./maps/derrick"), links: () => import("./links/derrick.json") },
   { id: "deepend", name: "Deep End", blurb: "Municipal baths, drained years ago. Mind the slope, the cubicles and the duck.", size: "small", load: () => import("./maps/deepend"), links: () => import("./links/deepend.json") },
   { id: "toppingout", name: "Topping Out", blurb: "Two towers, one drop. Take the bridge like a grown-up, or run the crane.", size: "medium", load: () => import("./maps/toppingout"), links: () => import("./links/toppingout.json") },
+  { id: "staredown", name: "Stare Down", blurb: "Two monasteries, one long bridge, nothing underneath. Somebody has to blink first.", size: "large", load: () => import("./maps/staredown"), links: () => import("./links/staredown.json") },
 ];
 export const cardOf = (id: string) => CATALOGUE.find((m) => m.id === id);
