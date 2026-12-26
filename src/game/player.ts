@@ -39,6 +39,10 @@ const KICK = 2.5 * STUD;
 /** An updraft clears eight metres, and a glide falls this fast. */
 /** Metres a step covers. The view dips once in each. */
 const STEP = 2.15;
+/** How far above the hook the top of a wall can be, and how far from the wall you can be when you look for it. */
+const HOOK_TOP = 3, HOOKED = 3.5;
+/** The hop off the end of a rope: up, on top of what you had. */
+const POP = 7;
 const LIFT = Math.sqrt(2 * G * 0.35 * 8), GLIDE = -2.4;
 const up = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 
@@ -235,7 +239,7 @@ export class Player {
       const inward = vel.dot(to); if (inward < 0) vel.addScaledVector(to, -inward * Math.min(1, 6 * dt));
       vel.multiplyScalar(1 - 0.55 * dt); if (vel.length() > 21) vel.setLength(21);
       m.len = L;
-      if (this.buffered > 0 || L < 2.1 || m.since > 2.6) { this.releaseHook(this.buffered > 0 || L < 2.1); }
+      if (this.buffered > 0 || L < 2.1 || m.since > 2.6) { this.releaseHook(this.buffered > 0 || L < 2.1); if (this.move.at === "mantle") return; }
     }
 
     const wantLow = this.crouched || this.sliding || (this.move.at === "air" && (this.move as { dived: boolean }).dived && this.height < STAND);
@@ -356,11 +360,23 @@ export class Player {
     const rise = top.point.y - pos.y; if (rise < 0.35 || rise > highest) return false;
     // no room to stand up there: go right through if you can, or stay tucked if you at least fit
     const head = this.world.cast(new THREE.Vector3(top.point.x, top.point.y + 0.05, top.point.z), up, STAND), low = !!head; if (head && (this.climbOut(wall, look, highest) || head.distance < LOW)) return this.move.at === "mantle";
-    // a mantle carries you through anything on the way, so it ends where you fit, and never somewhere the map keeps everyone out of
-    const to = top.point.clone(); to.y += 0.01; this.world.capsule(to, R, low ? LOW : this.height, this.spare);
+    return this.vault(top.point, look, rise, THREE.MathUtils.clamp(this.speed, WALK, SLIDE), low);
+  }
+
+  /** Up onto `top` and out along `look` at `speed`. A mantle carries you through anything on the way, so it ends where you fit, and never somewhere the map keeps everyone out of. */
+  private vault(top: THREE.Vector3, look: THREE.Vector3, rise: number, speed: number, low: boolean): boolean {
+    const to = top.clone(); to.y += 0.01; this.world.capsule(to, R, low ? LOW : this.height, this.spare);
     if (this.world.fenced(new THREE.Vector3(to.x, to.y + 1, to.z))) return false;
-    const exit = look.multiplyScalar(THREE.MathUtils.clamp(this.speed, WALK, SLIDE));
-    this.move = { at: "mantle", since: 0, from: pos.clone(), to, dur: 0.17 + rise * 0.09, exit, low }; this.buffered = 0; this.onEvent("mantle", rise / 2); return true;
+    this.move = { at: "mantle", since: 0, from: this.pos.clone(), to, dur: 0.17 + rise * 0.09, exit: look.clone().multiplyScalar(speed), low }; this.buffered = 0; this.onEvent("mantle", rise / 2); return true;
+  }
+
+  /** Reeled in against a wall with its top within reach of the hook: over the edge, still moving. */
+  private hookTop(at: THREE.Vector3): boolean {
+    const { pos } = this, look = new THREE.Vector3(at.x - pos.x, 0, at.z - pos.z); if (look.lengthSq() < 1e-4) return false; look.normalize();
+    const wall = this.world.cast(new THREE.Vector3(pos.x, at.y, pos.z), look, HOOKED); if (!wall || Math.abs(wall.normal.y) > 0.4) return false;
+    const over = new THREE.Vector3(wall.point.x, at.y + HOOK_TOP + 0.3, wall.point.z).addScaledVector(look, 0.4), top = this.world.cast(over, DOWN, at.y + HOOK_TOP + 0.3 - pos.y - 0.3);
+    if (!top || top.normal.y < 0.75 || top.point.y - pos.y < 0.35 || top.point.y - at.y > HOOK_TOP || this.world.cast(new THREE.Vector3(top.point.x, top.point.y + 0.05, top.point.z), up, STAND)) return false;
+    return this.vault(top.point, look, top.point.y - pos.y, Math.max(SPRINT, Math.min(this.speed, SLIDE)), false);
   }
 
   /** There's wall overhead, so there's no getting on top. But a window with room for you crouched will do: over the sill and out the other side, from up to half a metre off its middle. */
@@ -385,7 +401,7 @@ export class Player {
   /** Something heavy landed next to you. It takes you off your feet, or the floor would stop you at once. */
   knock(push: THREE.Vector3, up: number) { this.vel.add(push); if (!this.grounded) return; this.vel.y = up; this.move = { at: "air", since: 0.05, dived: false }; }
   hook(to: THREE.Vector3) { this.move = { at: "hook", since: 0, to, len: 0 }; this.vel.y = Math.max(this.vel.y, 3); this.onEvent("hook", 1); }
-  releaseHook(boost: boolean) { if (this.move.at !== "hook") return; if (boost) this.vel.y = Math.max(this.vel.y, 0) + 5; this.buffered = 0; this.jumps = 1; this.move = { at: "air", since: 0.2, dived: false, flung: true }; this.onEvent("unhook", 1); }
+  releaseHook(boost: boolean) { if (this.move.at !== "hook") return; this.jumps = 1; this.onEvent("unhook", 1); if (boost && this.hookTop(this.move.to)) return; if (boost) this.vel.y = Math.max(this.vel.y, 0) + POP; this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: true }; }
 
   /** Finds where you'd stand if you went where you're looking, or null when there's no room. The top of a wall means on top of it, the rest of a wall means its foot, and open air means whatever is below. The path is the drop from where you're looking to there. */
   point(range: number): Route | null {

@@ -214,3 +214,27 @@ test("running or sliding off the end of a step never throws you sideways", () =>
     run(p, i, 1.2, () => { if (slide && p.pos.x > -0.6 && p.move.at === "ground") i.tap("slide"); worst = Math.max(worst, Math.hypot(p.pos.x - was.x, p.pos.z - was.z) - p.speed / 60); was.copy(p.pos); }); expect(worst).toBeLessThan(0.05);
   }
 });
+
+describe("the end of a grapple", () => {
+  // a tall wall at x=40..42 that faces -x, with a roof at y=8, and a tall pillar at x=60..62 with no top in reach
+  const place = (hookY: number, x = 36) => {
+    const k = new Kit(); k.slab("cobble", 0, 100, -1, 0, -20, 20); k.slab("cobble", 40, 42, 0, 8, -3, 3); k.slab("cobble", 60, 62, 0, 30, -3, 3);
+    const w = new Collision(k.soup), p = new Player(w); p.spawn(new THREE.Vector3(x, 0, 0), Math.PI / 2 * 3); run(p, pad(), 0.2);
+    p.yaw = Math.atan2(-1, 0); p.hook(new THREE.Vector3(x + 4 - 0.05, hookY, 0)); return { p, i: pad() };
+  };
+  test("reeling in against a wall just under its roof ends standing on the roof, still moving", () => {
+    const { p, i } = place(6.5); let out = 0, was = false; run(p, i, 3, () => { was ||= p.move.at === "mantle"; if (was && !out && p.move.at === "ground") out = p.speed; });
+    expect(p.move.at).toBe("ground"); expect(p.pos.y).toBeCloseTo(8, 1); expect(p.pos.x).toBeGreaterThan(40); expect(out).toBeGreaterThan(7);
+  });
+  test("jumping off the rope near the top gets you up too", () => {
+    const { p, i } = place(6.5); run(p, i, 0.3); i.tap("jump"); run(p, i, 3); expect(p.move.at).toBe("ground"); expect(p.pos.y).toBeCloseTo(8, 1);
+  });
+  test("with no top in reach, the release is a bigger hop (the old five metres a second was 8.5 m of rise here) and nothing more", () => {
+    const { p, i } = place(8, 56); let was = false, rise = 0, from = 0; run(p, i, 3, () => { was ||= p.move.at === "mantle"; if (p.move.at === "air" && !from) from = p.pos.y; if (from) rise = Math.max(rise, p.pos.y - from); });
+    expect(was).toBe(false); expect(p.pos.x).toBeLessThan(60); console.log("RISE",rise);expect(rise).toBeGreaterThan(9.5);
+  });
+  test("a roof out of reach isn't climbed to", () => {
+    const k = new Kit(); k.slab("cobble", 0, 100, -1, 0, -20, 20); k.slab("cobble", 40, 42, 0, 14, -3, 3);
+    const p = new Player(new Collision(k.soup)); p.spawn(new THREE.Vector3(36, 0, 0), 0); run(p, pad(), 0.2); p.hook(new THREE.Vector3(39.95, 6, 0)); let was = false; run(p, pad(), 3, () => { was ||= p.move.at === "mantle"; }); expect(was).toBe(false); expect(p.pos.y).toBeLessThan(13);
+  });
+});
