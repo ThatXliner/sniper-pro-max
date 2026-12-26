@@ -54,5 +54,7 @@ export const CATALOGUE: readonly Card[] = [
   { id: "stacked", name: "Stacked", blurb: "A hill of painted houses, where the roof below you is the next street. Mind the cable cars.", size: "medium", load: () => import("./maps/stacked"), links: () => import("./links/stacked.json") },
   { id: "stockfish", name: "Stockfish", blurb: "The tide's out and the trawler isn't going anywhere. Cross over her, through her, or high above.", size: "huge", load: () => import("./maps/stockfish"), links: () => import("./links/stockfish.json") },
   { id: "viaduct", name: "Viaduct", blurb: "The train stopped halfway over the valley. Walk the rails, the arches, or the river below.", size: "huge", load: () => import("./maps/viaduct"), links: () => import("./links/viaduct.json") },
+  { id: "lowtide", name: "Low Tide", blurb: "An airstrip on a horseshoe of sand, and a ship that missed it. Cross the lagoon while you can.", size: "huge", load: () => import("./maps/lowtide"), links: () => import("./links/lowtide.json") },
+  { id: "highwater", name: "High Water", blurb: "The canal has come up into the square again. Keep to the boards, the boats or the roofs.", size: "medium", load: () => import("./maps/highwater"), links: () => import("./links/highwater.json") },
 ];
 export const cardOf = (id: string) => CATALOGUE.find((m) => m.id === id);
