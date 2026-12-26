@@ -119,6 +119,9 @@ const rot = (yaw: number, pitch = 0, roll = 0) => {
   };
 };
 
+/** Cylinders with this many sides or more are meant to be round: fewer is a nut, a tent or a hub. Past `BULGE` metres between a flat side and the curve you can see the corners, so they're drawn to within `SMOOTH`. */
+const ROUND_FROM = 10, BULGE = 0.018, SMOOTH = 0.008;
+
 export class Kit {
   batches = new Map<SurfaceId, Batch>();
   soup: TriSoup = { pos: [], surface: [], albedo: [], solid: [] };
@@ -321,19 +324,22 @@ export class Kit {
     const R = rot(o.yaw ?? 0, o.pitch ?? 0, o.roll ?? 0);
     const put = (lx: number, ly: number, lz: number): V3 => { const p = R(lx, ly, lz); return [x + p[0], y + p[1], z + p[2]]; };
     const slope = (r0 - r1) / h, nl = Math.hypot(1, slope);
-    for (let i = 0; i <= seg; i++) {
-      const a = (i / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-      for (const [r, yy] of [[r0, 0], [r1, h]] as V2[]) {
+    // a big one with few sides looks like a fifty pence piece, so it's drawn with more, just inside the flat sides that stop bullets: any farther out would bury the holes
+    const wide = Math.max(r0, r1), round = seg >= ROUND_FROM && wide * (1 - Math.cos(Math.PI / seg)) > BULGE, sides = round ? Math.max(seg, Math.ceil(Math.PI / Math.sqrt((2 * SMOOTH) / wide))) : seg, inset = (r: number) => (round && r > 0.1 ? r * Math.cos(Math.PI / seg) - 0.003 : r), d0 = inset(r0), d1 = inset(r1);
+    for (let i = 0; i <= sides; i++) {
+      const a = (i / sides) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      for (const [r, yy] of [[d0, 0], [d1, h]] as V2[]) {
         b.pos.push(...put(ca * r, yy, sa * r)); b.nor.push(...R(ca / nl, slope / nl, sa / nl)); b.col.push(...c);
         b.uv.push((a * Math.max(r0, r1)) / tile, yy / tile);
       }
     }
-    for (let i = 0; i < seg; i++) { const q = base + i * 2; b.idx.push(q, q + 1, q + 3, q, q + 3, q + 2); }
-    const ring = (r: number, yy: number) => Array.from({ length: seg }, (_, i): V3 => { const a = (i / seg) * Math.PI * 2; return put(Math.cos(a) * r, yy, Math.sin(a) * r); });
+    for (let i = 0; i < sides; i++) { const q = base + i * 2; b.idx.push(q, q + 1, q + 3, q, q + 3, q + 2); }
+    const ring = (r: number, yy: number, n = seg) => Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * Math.PI * 2; return put(Math.cos(a) * r, yy, Math.sin(a) * r); });
     const lo = ring(r0, 0), hi = ring(r1, h);
     if (o.caps !== false) {
-      if (r1 > 0.01) this.poly(s, [...hi].reverse(), R(0, 1, 0), [...hi].reverse().map((p) => [p[0], p[2]]), tint, false, false);
-      this.poly(s, lo, R(0, -1, 0), lo.map((p) => [p[0], p[2]]), tint, false, false);
+      const under = ring(d0, 0, sides), over = ring(d1, h, sides).reverse();
+      if (r1 > 0.01) this.poly(s, over, R(0, 1, 0), over.map((p) => [p[0], p[2]]), tint, false, false);
+      this.poly(s, under, R(0, -1, 0), under.map((p) => [p[0], p[2]]), tint, false, false);
     }
     for (let i = 0; i < seg; i++) {
       const j = (i + 1) % seg;
