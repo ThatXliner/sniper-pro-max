@@ -14,6 +14,7 @@ export const CONTROLS = def({
   cracks: { label: "Crack depth", note: "Cracks and joints sink into the ground and walls near you.", levels: [["Flat", 0], ["Some", 0.6], ["Deep", 1]] },
   rooms: { label: "Indoor shadows", note: "Softer shadows from furniture and lamps, and a shine on polished floors.", levels: [["Simple", 0], ["Full", 1]] },
   rays: { label: "Sunbeams", note: "Beams through windows and trees, and gold round the sun. Costs almost nothing.", levels: [["Off", 0], ["Soft", 0.5], ["Bold", 1]] },
+  rich: { label: "Light colour", note: "Warmer sun and cooler shade, in each map's own colours. Costs almost nothing.", levels: [["Plain", 0], ["Soft", 0.5], ["Rich", 1]] },
 });
 export type ControlId = keyof typeof CONTROLS;
 export const CONTROL_IDS = Object.keys(CONTROLS) as ControlId[];
@@ -23,9 +24,9 @@ export type Graphics = Record<ControlId, number>;
 export type Quality = Record<ControlId, number>;
 
 export const PRESETS = {
-  high: { sharpness: 2, smoothing: 2, shadows: 2, fog: 2, corners: 1, reflections: 2, cracks: 2, rooms: 1, rays: 2 },
-  medium: { sharpness: 1, smoothing: 2, shadows: 1, fog: 1, corners: 1, reflections: 1, cracks: 1, rooms: 0, rays: 2 },
-  low: { sharpness: 0, smoothing: 1, shadows: 0, fog: 0, corners: 0, reflections: 0, cracks: 0, rooms: 0, rays: 0 },
+  high: { sharpness: 2, smoothing: 2, shadows: 2, fog: 2, corners: 1, reflections: 2, cracks: 2, rooms: 1, rays: 2, rich: 2 },
+  medium: { sharpness: 1, smoothing: 2, shadows: 1, fog: 1, corners: 1, reflections: 1, cracks: 1, rooms: 0, rays: 2, rich: 2 },
+  low: { sharpness: 0, smoothing: 1, shadows: 0, fog: 0, corners: 0, reflections: 0, cracks: 0, rooms: 0, rays: 0, rich: 0 },
 } satisfies Record<string, Graphics>;
 export type PresetId = keyof typeof PRESETS;
 

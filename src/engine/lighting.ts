@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { liftPeople } from "./room";
 import { flourished, looks } from "./looks";
 import { RIM, sun } from "./rays";
+import { RICH, air } from "./rich";
 
 /** Uniforms every lit material shares. Mutate `.value`, never replace the holder. */
 export const shared = {
@@ -109,6 +110,9 @@ const begin = THREE.ShaderChunk.lights_fragment_begin.replace(
   `getDirectionalLightInfo( directionalLight, directLight );
    /* facing away from the sun it counts for nothing, so don't ask */ float spmLit = dot( geometryNormal, directLight.direction ) > 0.0 ? spmSun( vSpmPos, spmGeoN ) : 0.0;
    directLight.color *= spmLit;
+   #if defined( SPM_THIN ) || defined( SPM_RIM )
+     ${RICH.sun}
+   #endif
    #ifdef SPM_RIM
      ${RIM.light(false)}
    #endif
@@ -127,7 +131,7 @@ const WHITE = "3.4";
 export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind, o: LitOpts = {}): T {
   const body = kind === "actor" || kind === "studio"; if (body) bands.set(mat, { kind, o, uBand: { value: new THREE.Vector4() }, uBandTint: { value: new THREE.Color() }, uFlare: { value: new THREE.Vector2() } });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, looks, sun, o.uniforms ?? {}); if (body) { const { uBand, uBandTint, uFlare } = bands.get(mat)!; Object.assign(s.uniforms, { uBand, uBandTint, uFlare }); }
+    Object.assign(s.uniforms, shared, looks, sun, air, o.uniforms ?? {}); if (body) { const { uBand, uBandTint, uFlare } = bands.get(mat)!; Object.assign(s.uniforms, { uBand, uBandTint, uFlare }); }
     if (o.objectDetail) s.uniforms.uDetail = { value: o.objectDetail.map };
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `#include <common>
@@ -159,7 +163,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
       .replace("#include <common>", `#include <common>
         ${o.laid || o.decal ? "varying float vFade;" : ""}
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
-        uniform float uOpenSky; uniform float uStudio; ${RIM.head}
+        uniform float uOpenSky; uniform float uStudio; ${RIM.head} ${kind === "world" || kind === "prop" ? RICH.head : ""}
         ${o.objectDetail ? "uniform sampler2D uDetail;" : ""}
         ${SHADOW_GLSL}
         ${GI_GLSL}
@@ -185,7 +189,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
       .replace("#include <lights_fragment_begin>", begin)
       .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>
         vec3 spmWN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
-        irradiance = spmGi( vSpmPos + spmGeoN * 0.42, spmWN );
+        irradiance = spmGi( vSpmPos + spmGeoN * 0.42, spmWN ); ${kind === "world" || kind === "prop" ? RICH.shade : ""}
         #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
           vec3 spmLocal = vec3( spmSeenR.x, spmSeenG.x, spmSeenB.x );
           float spmOpen = dot( spmLocal, vec3( 0.2126, 0.7152, 0.0722 ) ) / uOpenSky;

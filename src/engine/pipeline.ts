@@ -6,6 +6,7 @@ import type { Veil } from "../game/passage";
 import { PRESETS, qualityOf, type Graphics, type Quality } from "./graphics";
 import { setLooks } from "./looks";
 import { RAYS, setSun, sun as sunLook, sunGlow } from "./rays";
+import { setSunRich } from "./rich";
 import { setRoomDetail } from "./room";
 import { setSeen } from "./water";
 
@@ -397,15 +398,16 @@ export class Pipeline {
 
   /** Takes effect on the next frame, and only rebuilds what changed. */
   setGraphics(g: Graphics) {
-    const was = this.quality as Quality | undefined, q = (this.quality = qualityOf(g)); shared.uRelief.value = q.cracks; setRoomDetail(q.rooms); setLooks(q.rays); this.glow.visible = q.rays > 0;
+    const was = this.quality as Quality | undefined, q = (this.quality = qualityOf(g)); shared.uRelief.value = q.cracks; setRoomDetail(q.rooms); setLooks(q.rays, q.rich); this.glow.visible = q.rays > 0; setSunRich(this.sunlight, q.rich);
     if (was?.shadows !== q.shadows) this.shadows = new SunShadows(this.renderer, q.shadows, this.shadows);
     const v = this.volume.material as THREE.ShaderMaterial, beams = q.rays > 0 || "BEAMS" in v.defines;
     if (was?.fog !== q.fog || beams !== "BEAMS" in v.defines) { v.defines = { STEPS: q.fog, ...(beams ? { BEAMS: "" } : {}) }; v.needsUpdate = true; }
     if (was?.sharpness !== q.sharpness || was.smoothing !== q.smoothing) this.resize(true);
   }
 
+  private sunlight: readonly number[] = [1, 1, 1];
   setLook(l: Look, sun: readonly number[]) {
-    setSun(sun);
+    this.sunlight = sun; setSun(sun); setSunRich(sun, this.quality.rich);
     const v = this.volume.material as THREE.ShaderMaterial, f = this.final.material as THREE.ShaderMaterial;
     v.uniforms.uDensity!.value = l.fogDensity; v.uniforms.uHeight!.value = l.fogHeight; v.uniforms.uShafts!.value = l.shafts; v.uniforms.uHaze!.value = l.haze ?? 0;
     v.uniforms.uFogTint!.value.set(...l.fogTint); v.uniforms.uSunCol!.value.set(...(sun as [number, number, number]));

@@ -19,6 +19,7 @@ import { layFloor } from "../game/floor";
 import type { Nav } from "../game/nav";
 import { LIE, relief } from "./relief";
 import { isWet, shoreOf } from "./shore";
+import { setSkyHue } from "./rich";
 import { damp, isRough, seaMaterial, setShore, waterMaterial } from "./water";
 import { handled, worn } from "./worn";
 import { findRoom, roomy, setRoom } from "./room";
@@ -202,6 +203,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   shared.uGiSize.value.set((dim[0] - 1) * meta.step, (dim[1] - 1) * meta.step, (dim[2] - 1) * meta.step);
   const sky = meta.openSky as number[];
   shared.uOpenSky.value = (0.2126 * sky[0]! + 0.7152 * sky[1]! + 0.0722 * sky[2]!) * 0.5;
+  setSkyHue(sky);
   const sun = new THREE.Vector3(...(meta.sun as [number, number, number]));
   shared.uSunDir.value.copy(sun);
 
