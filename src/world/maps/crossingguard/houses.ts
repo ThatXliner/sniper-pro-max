@@ -1,9 +1,14 @@
 /** What keeps the street in Crossing Guard from being a row of boxes: a bar over an arcade, a house over the lane, a turret, a portico, attics, and a floor nobody finished. */
 import type { Kit } from "../../kit";
+import type { SurfaceId } from "../../surfaces";
 import { balcony, mass, STYLES, type Style } from "../../parts/buildings";
-import { beam, IRON, paint, pole, prism, STONE, type Paint, type Rect } from "../../parts/forms";
+import { beam, IRON, on, paint, pole, prism, spot, STONE, type Face, type Paint, type Rect, type V3 } from "../../parts/forms";
+import { instead, luck, near, seen } from "../../parts/hand";
+import { crock } from "../../parts/odds";
 import { colonnade } from "../../parts/masonry";
 import { tank } from "../../parts/steel";
+import { flat } from "../../shapes";
+import { shade as shadeOf } from "../../steelwork";
 
 const bare = (st: Style, o: Partial<Style>): Style => ({ ...st, ...o, window: { ...st.window, ...o.window } });
 
@@ -28,7 +33,13 @@ export function across(k: Kit, [x0, x1, z0, z1]: Rect, y: number, south: boolean
 export function turret(k: Kit, x: number, y: number, z: number, r: number, high: number, wall: Paint, cone: Paint) {
   const trim = paint("limewash", STONE); k.cyl(trim.surf, x, y - 0.9, z, 0.35, r, 0.9, 20, { tint: trim.tint }); k.cyl(wall.surf, x, y, z, r, r, high, 20, { tint: wall.tint }); for (const h of [0, 3.4, high - 0.3]) k.cyl(trim.surf, x, y + h, z, r + 0.12, r + 0.12, 0.2, 20, { solid: false, tint: trim.tint });
   k.cyl(cone.surf, x, y + high, z, r + 0.4, 0.05, r * 2.1, 20, { tint: cone.tint }); k.cyl("enamel", x, y + high + r * 2.1 - 0.1, z, 0.03, 0.02, 1.1, 6, { solid: false, tint: 0xd8b04a });
-  for (let h = 0.75; h < high - 1.8; h += 3.4) for (let i = 0; i < 5; i++) { const a = -Math.PI * (0.9 - i * 0.2), c = Math.cos(a), s = Math.sin(a); for (const [surf, w, e, d, t] of [["limewash", 0.86, 1.86, 0, STONE], ["pane", 0.62, 1.6, 0.05, 0xffffff]] as const) k.box(surf, x + c * (r * 0.985 + d), y + h + (1.86 - e) / 2, z + s * (r * 0.985 + d), w, e, 0.08, { yaw: Math.PI / 2 - a, solid: false, bevel: 0, tint: t }); }
+  for (let h = 0.75; h < high - 1.8; h += 3.4) for (let i = 0; i < 5; i++) { const a = -Math.PI * (0.9 - i * 0.2), c = Math.cos(a), s = Math.sin(a); for (const [surf, w, e, d, t] of [["limewash", 0.86, 1.86, 0, STONE], ["pane", 0.62, 1.6, 0.05, 0xffffff]] as const) k.box(surf, x + c * (r * 0.985 + d), y + h + (1.86 - e) / 2, z + s * (r * 0.985 + d), w, e, 0.08, { yaw: Math.PI / 2 - a, solid: false, bevel: 0, tint: t }); seen(k, (g) => sash(g, [x + c * r * 0.985, y + h + 0.13, z + s * r * 0.985], a, Math.round(h) + i)); }
+}
+/** What makes a dark pane a window: bars, a sill with a pot on it, and curtains somebody drew. `a` is the way it looks. */
+function sash(g: Kit, p: V3, a: number, n: number) {
+  const l = luck(p, n), c = Math.cos(a), s = Math.sin(a), at = (u: number, v: number, o: number): V3 => [p[0] + c * (0.09 + o) - s * u, p[1] + v, p[2] + s * (0.09 + o) + c * u], quad = (surf: "limewash" | "cloth" | "paint", u0: number, u1: number, v0: number, v1: number, o: number, t: number) => flat(g, surf, [at(u1, v0, o), at(u0, v0, o), at(u0, v1, o), at(u1, v1, o)], t, false), W = 0.31, H = 1.6;
+  for (const e of [-1, 1]) if (!l.one(5)) { const w = l(0.08, 0.22), t = near(l, 0xd8c0a0, 0.15); quad("cloth", e > 0 ? W - w : -W, e > 0 ? W : -W + w, 0.02, H, 0.006, t); } quad("paint", -0.016, 0.016, 0, H, 0.014, 0xe8dcc8); for (const v of [0.4, 0.8, 1.2]) quad("paint", -W, W, v - 0.014, v + 0.014 + (v === 0.8 ? 0.03 : 0), 0.013, 0xe8dcc8);
+  g.box("limewash", ...at(0, -0.16, 0.05), 1.0, 0.07, 0.22, { yaw: Math.PI / 2 - a, solid: false, bevel: 0, tint: STONE }); if (l.one(4)) crock(g, "planter", at(l(-0.2, 0.2), -0.09, 0.07), 0.07, 0.12, l, { seg: 7 });
 }
 /** Four columns and a flat lid over a front door. The lid is a terrace under the first-floor windows. */
 export function portico(k: Kit, x: number, z: number, out: number, y: number, top: number, tint: number) {
@@ -57,6 +68,12 @@ export function attic(k: Kit, [x0, x1, z0, z1]: Rect, y: number, wall: Paint, ga
 export function shade(k: Kit, [x0, x1, z0, z1]: Rect, y: number, tin: number) {
   for (const x of [x0 + 0.15, x1 - 0.15]) for (const z of [z0 + 0.15, z1 - 0.15]) k.box("wood", x, y, z, 0.12, 2.4, 0.12, { tint: 0xa88868 }); for (const z of [z0 + 0.15, z1 - 0.15]) beam(k, paint("wood", 0xa88868), [x0, y + 2.42, z], [x1, y + 2.42, z], 0.1, 0.14);
   k.slab("corrugated", x0 - 0.3, x1 + 0.3, y + 2.5, y + 2.56, z0 - 0.3, z1 + 0.3, { tint: tin, bevel: 0 });
+}
+/** Cut stones up the corners of a house. The shared ones have every edge rounded, all the way round. These have a front, and four sides that lean back to the wall. */
+export function quoins(k: Kit, [x0, x1, z0, z1]: Rect, y: number, foot: number, top: number, tint: number, surf: SurfaceId = "limewash") {
+  for (const side of ["x-", "x+", "z-", "z+"] as const) { const X = side[0] === "x", [a, c] = X ? [z0, z1] : [x0, x1], f: Face = { k, side, at: { "x-": x0, "x+": x1, "z-": z0, "z+": z1 }[side] };
+    const each = (make: (u: number, y: number, w: number, tint: number) => void) => { for (const e of [a, c]) for (let v = y + foot + 0.08, i = 0; v < top - 0.5; v += 0.42, i++) { const w = i % 2 ? 0.52 : 0.32; make(e + (e === a ? 1 : -1) * (w / 2 - 0.03), v, w, shadeOf(tint, i % 3 ? 1 : 0.94)); } };
+    instead(k, () => each((u, v, w, t) => on(f, surf, u, v, 0.012, w, 0.39, 0.07, { tint: t, bevel: 0.015 })), (g) => { const n = side === "z+" || side === "x-" ? 1 : -1, o: Face = { ...f, k: g }; each((u, v, w, t) => { const p = (s: number, h: number, r: number): V3 => spot(o, u + n * s * (w / 2 - r), h > 0 ? v + 0.39 - r : v + r, r ? 0.047 : 0), q = [[-1, 0], [1, 0], [1, 1], [-1, 1]] as const; flat(g, surf, q.map(([s, h]) => p(s, h, 0.018)), t, false); q.forEach(([s, h], i) => { const [s2, h2] = q[(i + 1) % 4]!; flat(g, surf, [p(s, h, 0), p(s2, h2, 0), p(s2, h2, 0.018), p(s, h, 0.018)], t, false); }); }); }); }
 }
 /** Balconies along a front, each `[along, height, width]`. */
 export const balconies = (k: Kit, z: number, list: [number, number, number][]) => { for (const [u, y, w] of list) balcony({ k, side: "z-", at: z }, u, y, w, 1.15, { tint: IRON }); };

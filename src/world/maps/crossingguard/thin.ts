@@ -2,10 +2,14 @@
 import type { Kit } from "../../kit";
 import { surfaceOf } from "../../surfaces";
 
-export interface Thin { min: readonly number[]; max: readonly number[]; /** which way the sun is, which still needs the faces it lands on */ sun: readonly number[]; /** the highest floor at or under this spot. Null where nothing goes */ floor: (x: number, y: number, z: number) => number | null }
+export interface Thin { min: readonly number[]; max: readonly number[]; /** which way the sun is, which still needs the faces it lands on */ sun: readonly number[]; /** houses: x from and to, z from and to, and how thick their walls are. What's flat against a wall has its back to it */ houses: readonly (readonly [number, number, number, number, number])[]; /** the highest floor at or under this spot. Null where nothing goes */ floor: (x: number, y: number, z: number) => number | null }
 /** Lower than anybody's eyes get, sliding included. */
 const EYES = 0.4;
 
+/** Boxes get square edges where a rounded one would never show: across the wall round the map, and on bars so thin the rounding is about a centimetre. Feet and the bake always had square ones. */
+export function square(k: Kit, x0: number, x1: number, z1: number) {
+  const box = k.box.bind(k); k.box = (s, x, y, z, w, h, d, o = {}) => box(s, x, y, z, w, h, d, Math.min(o.bevel ?? 0.025, w / 4, h / 4, d / 4) < (s === "enamel" || Math.min(w, h, d) * 6 < Math.max(w, h, d) ? 0.013 : 0.0105) || Math.abs(z) > z1 || x < x0 || x > x1 ? { ...o, bevel: 0 } : o);
+}
 export function thin(k: Kit, o: Thin) {
   for (const [id, b] of k.batches) {
     const s = surfaceOf(id); if (s.leaf || s.doubleSide || s.decal) continue;
@@ -18,10 +22,24 @@ export function thin(k: Kit, o: Thin) {
       if (front <= 0 && n[0]! * o.sun[0]! + n[1]! * o.sun[1]! + n[2]! * o.sun[2]! <= 0.02 * L) continue;
       // it lies on the ground, or on a floor, looking down
       if (n[1]! < -0.8 * L) { const x = (P[a]! + P[c]! + P[d]!) / 3, y = Math.max(P[a + 1]!, P[c + 1]!, P[d + 1]!), z = (P[a + 2]! + P[c + 2]! + P[d + 2]!) / 3, f = o.floor(x, y, z); if (f !== null && y < f + EYES) continue; }
+      if (against(o.houses, P[a]!, Math.abs(P[a + 2]!), n[0]! / L, (n[2]! / L) * Math.sign(P[a + 2]!))) continue;
       kept.push(b.idx[i]!, b.idx[i + 1]!, b.idx[i + 2]!);
     }
     b.idx = kept;
   }
+}
+
+/** Whether a face at x,z looks straight into the wall it's fixed to, from the street or from the room. */
+function against(houses: Thin["houses"], x: number, z: number, nx: number, nz: number) {
+  if (Math.abs(nx) < 0.95 && Math.abs(nz) < 0.95) return false;
+  for (const [x0, x1, z0, z1, T] of houses) { if (x < x0 - 0.1 || x > x1 + 0.1 || z < z0 - 0.1 || z > z1 + 0.1) continue; for (const [deep, look] of [[x - x0, -nx], [x1 - x, nx], [z - z0, -nz], [z1 - z, nz]] as const) if ((look < -0.95 && deep > -0.012 && deep < 0.05) || (look > 0.95 && deep > T - 0.02 && deep < T + 0.045)) return true; }
+  return false;
+}
+
+/** Garden walls that run down the hill, their top bricks without the sides that lie on the wall or face the next brick's foot. */
+export function coping(k: Kit, make: () => void) {
+  const b = k.batches.get("oldBrick"), from = b?.idx.length ?? 0; make(); const c = k.batches.get("oldBrick"); if (!c) return; const idx = c.idx.splice(from), P = c.pos;
+  for (let i = 0; i < idx.length; i += 3) { const [p, q, r] = [idx[i]! * 3, idx[i + 1]! * 3, idx[i + 2]! * 3], u = [0, 1, 2].map((e) => P[q + e]! - P[p + e]!), v = [0, 1, 2].map((e) => P[r + e]! - P[p + e]!), n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!], L = Math.hypot(n[0]!, n[1]!, n[2]!) || 1; if (n[1]! < -0.85 * L || (n[1]! < -0.3 * L && Math.abs(n[2]!) > 0.5 * L)) continue; c.idx.push(idx[i]!, idx[i + 1]!, idx[i + 2]!); }
 }
 
 /** Sandbags without what the next bag covers: their undersides, and the ends that are pushed into each other. */
