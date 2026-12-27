@@ -77,7 +77,7 @@ function rooms(k: Kit) {
   desk(k, 5.4, 0, 18.94, S, "duck"); item(k, "bookcase", 9.85, 0, 13.6, W); crate(k, [4.3, 0, 12.8], 0.9, 0.1);
   // the lounge under the tower, a store and a workshop beside it
   k.prop("sofa_02", -3.9, 0, 5.4, E); k.prop("sofa_02", 2.6, 0, 11.2, S); k.box("carpet", -1.6, 0, 7.6, 3.6, 0.015, 2.6, { solid: false, tint: plan.by(0xd89058, 0x6898c0) }); k.prop("wooden_table_02", -2, 0.01, 7.4, 1.4); k.prop("Lantern_01", -2, 0.8, 7.4); hearth(k, -3.6, 11.9, S); k.prop("potted_plant_02", 4.9, 0, 11.4, 1, 1.6);
-  shelves(k, -8.2, 11.85, S, "food"); barrels(k, [-10, 0, 4.2], 3); pallet(k, [-6.6, 0, 4.4], 0.1, { n: 2, load: "boxes" }); crate(k, [-10.2, 0, 10.6], 0.95, 0.2);
+  shelves(k, -7.25, 11.94, S, "food"); barrels(k, [-10, 0, 4.2], 3); pallet(k, [-6.6, 0, 4.4], 0.1, { n: 2, load: "boxes" }); crate(k, [-10.2, 0, 10.6], 0.95, 0.2);
   workbench(k, 9.94, 7.4, W, own); item(k, "toolcart", 6.3, 0, 11.85, S); crate(k, [6.1, 0, 7.4], 0.95, -0.1); k.prop("metal_tool_chest", 9.6, 0, 4, W);
   lockers(k, -10.9, 1.9, E, 0, own); item(k, "crates", 9.85, 0, 2.1, W);
   walls(k);
@@ -104,7 +104,7 @@ function walls(k: Kit) {
     // the store and the shop, in stencil and on scraps
     say(g, on("x-", 10, 5.6, 2.3), "MEASURE ONCE", 0, 0, 0.1, INK, 0.003); say(g, on("x-", 10, 5.6, 2.12), "SHOOT TWICE", 0, 0, 0.1, own, 0.003); say(g, on("x+", -11, 9, 1.9), "STORE", 0, 0, 0.26, own, 0.003); note(g, on("x+", -11, 8.5, 1.35), 0, 0, 0.3, 0.22, L(5, 1), ["WHO TOOK", "THE PEAS"]);
     // the covered rooms, and what greets you at each front door
-    note(g, on("z-", 3, -9.6, 1.6), 0, 0, 0.26, 0.34, L(6, 1), ["LOST", "ONE DUCK", "BIG"]); say(g, on("x-", 10, 1.9, 2.25), "MIND YOUR HEADS", 0, 0, 0.09, INK, 0.003); for (const [u, t] of [[-6.2, "1"], [3.1, "2"], [8.3, "3"]] as [number, string][]) { const f = wall("z+", 19.127, u, 1.75); slabOn(g, f, "paint", -0.16, -0.18, 0.16, 0.18, 0, 0.018, own, "lrtb"); say(g, f, t, 0, 0, 0.22, PAPER, 0.02); }
+    note(g, on("z-", 3, -9.6, 1.6), 0, 0, 0.26, 0.34, L(6, 1), ["LOST", "ONE DUCK", "BIG"]); say(g, on("x-", 10, 1.9, 2.25), "MIND YOUR HEADS", 0, 0, 0.09, INK, 0.003); for (const [u, t] of [[-6.37, "1"], [3.1, "2"], [8.3, "3"]] as [number, string][]) { const f = wall("z+", 19.127, u, 1.75); slabOn(g, f, "paint", -0.16, -0.18, 0.16, 0.18, 0, 0.018, own, "lrtb"); say(g, f, t, 0, 0, 0.22, PAPER, 0.02); }
     // arrows that disagree
     { const f = on("x+", 10, 13.4, 1.8); for (const [y, s, t, c] of [[0.16, 1, "OUT", own], [-0.16, -1, "ALSO OUT", other]] as [number, number, string, number][]) { shape(g, f, "paint", s > 0 ? [[-0.42, y - 0.12], [0.34, y - 0.12], [0.5, y], [0.34, y + 0.12], [-0.42, y + 0.12]] : [[-0.34, y - 0.12], [0.42, y - 0.12], [0.42, y + 0.12], [-0.34, y + 0.12], [-0.5, y]], 0.1, c); say(g, f, t, 0, y, 0.11, PAPER, 0.103); } }
   });

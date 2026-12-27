@@ -79,7 +79,7 @@ export function screen(k: Kit, x: number, z: number, team: number, w = 1.8, high
 }
 /** A little rubber wheel on an axle along x. 40 triangles. */
 export function wheel(g: Kit, x: number, z: number, r: number, half: number, y = r) {
-  const N = 8, b = batch(g, "paint"), c = linear(0x2a2a2c), base = b.pos.length / 3; for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI * 2; for (const e of [-1, 1]) vertex(b, x + e * half, y + Math.sin(a) * r, z + Math.cos(a) * r, 0, Math.sin(a), Math.cos(a), 0, 0, c); } for (let i = 0; i < N; i++) { const q = base + i * 2; b.idx.push(q, q + 3, q + 1, q, q + 2, q + 3); }
+  const N = 8, b = batch(g, "paint"), c = linear(0x2a2a2c), base = b.pos.length / 3; for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI * 2; for (const e of [-1, 1]) vertex(b, x + e * half, y + Math.sin(a) * r, z + Math.cos(a) * r, 0, Math.sin(a), Math.cos(a), 0, 0, c); } for (let i = 0; i < N; i++) { const q = base + i * 2; b.idx.push(q, q + 1, q + 3, q, q + 3, q + 2); }
   for (const n of [1, -1] as const) disc(g, wall(n > 0 ? "x+" : "x-", x + n * half, z, y), 0, 0, r, 0, 0x8a9296, N);
 }
 
@@ -100,7 +100,7 @@ const slabEdges = (g: Kit, f: Flat, a: number, b: number, d: number, tint: numbe
 /** A window somebody painted where they'd have liked one, with a frame that's real. */
 export function view(g: Kit, f: Flat, w: number, h: number, l: Luck, kind: "day" | "night" | "sea", tint = PAPER) {
   const a = w / 2, b = h / 2, sky = { day: 0x8cc8e8, night: 0x26345c, sea: 0xa8dcec }[kind], land = { day: 0x86b45a, night: 0x2c4a48, sea: 0x3a8cb0 }[kind]; rect(g, f, "paint", -a, -b, a, b, 0.004, sky);
-  if (kind === "sea") { rect(g, f, "paint", -a, -b, a, -b * 0.1, 0.006, land); shape(g, f, "paint", [[-a * 0.1, -b * 0.16], [a * 0.42, -b * 0.16], [a * 0.3, -b * 0.36], [0, -b * 0.36]], 0.008, 0xb8402c); shape(g, f, "paint", [[a * 0.12, -b * 0.1], [a * 0.12, b * 0.5], [-a * 0.16, -b * 0.1]], 0.008, 0xf8f4ea); shape(g, f, "paint", [[a * 0.17, -b * 0.1], [a * 0.42, -b * 0.1], [a * 0.17, b * 0.4]], 0.008, 0xf0dcb0); }
+  if (kind === "sea") { rect(g, f, "paint", -a, -b, a, -b * 0.1, 0.006, land); shape(g, f, "paint", [[0, -b * 0.36], [a * 0.3, -b * 0.36], [a * 0.42, -b * 0.16], [-a * 0.1, -b * 0.16]], 0.008, 0xb8402c); shape(g, f, "paint", [[a * 0.12, -b * 0.1], [a * 0.12, b * 0.5], [-a * 0.16, -b * 0.1]], 0.008, 0xf8f4ea); shape(g, f, "paint", [[a * 0.17, -b * 0.1], [a * 0.42, -b * 0.1], [a * 0.17, b * 0.4]], 0.008, 0xf0dcb0); }
   else { shape(g, f, "paint", [[-a, -b], [a, -b], [a, -b * 0.55], [a * 0.35, -b * 0.12], [-a * 0.3, -b * 0.2], [-a, -b * 0.6]], 0.006, land); if (kind === "day") { rect(g, f, "paint", a * 0.2, -b * 0.4, a * 0.5, b * 0.02, 0.008, 0xf4e4c8); shape(g, f, "paint", [[a * 0.14, b * 0.02], [a * 0.56, b * 0.02], [a * 0.35, b * 0.28]], 0.008, 0xc0503a); } else for (let i = 0; i < 9; i++) disc(g, f, l(-a, a) * 0.9, l(0, b) * 0.9, l(0.006, 0.013), 0.006, 0xfaf0c0, 4); }
   disc(g, f, -a * 0.5, b * 0.5, Math.min(a, b) * 0.24, 0.007, kind === "night" ? 0xf4f0dc : 0xf8d040, 10); if (kind === "night") disc(g, f, -a * 0.5 + 0.035, b * 0.5 + 0.02, Math.min(a, b) * 0.21, 0.009, sky, 10);
   frame(g, f, w, h, 0.06, 0.03, tint); slabOn(g, f, "paint", -0.018, -b, 0.018, b, 0, 0.024, tint, "lr"); slabOn(g, f, "paint", -a, -0.018, a, 0.018, 0, 0.024, tint, "tb"); slabOn(g, f, "paint", -a - 0.1, -b - 0.1, a + 0.1, -b - 0.06, 0, 0.09, tint, "lrtb");

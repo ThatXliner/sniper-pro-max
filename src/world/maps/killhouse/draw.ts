@@ -37,7 +37,7 @@ export function box(g: Kit, s: SurfaceId, q: Six, tint: number, show = "XxYZz") 
 }
 
 /** Somewhere flat to draw: `a` runs to the right for whoever looks at it, `b` up, `o` out toward them. */
-export interface Flat { P(a: number, b: number, o?: number): V3; right: V3; n: V3 }
+export interface Flat { P(a: number, b: number, o?: number): V3; right: V3; n: V3; /** `a` runs to the left instead, for the back of something that's drawn the same on both sides */ flip?: boolean }
 /** The face of a wall, from its point `u`, `y` on. */
 export function wall(side: Dir, at: number, u: number, y = 0): Flat {
   const yaw = yawOf(side), c = Math.round(Math.cos(yaw)), s = Math.round(Math.sin(yaw)), g = sign(side);
@@ -56,7 +56,7 @@ const upOf = (f: Flat): V3 => { const p = f.P(0, 0), q = f.P(0, 1); return [q[0]
 export function shape(g: Kit, f: Flat, s: SurfaceId, pts: readonly V2[], o: number, tint: number | ((p: V2, i: number) => Readonly<V3>)) {
   const b = batch(g, s), base = b.pos.length / 3, tile = surfaceOf(s).tile, birch = s === "woodLight", one = typeof tint === "number" ? (birch ? pale(linear(tint)) : linear(tint)) : null;
   pts.forEach((p, i) => { const q = f.P(p[0], p[1], o); vertex(b, q[0], q[1], q[2], f.n[0], f.n[1], f.n[2], birch ? 0.2 + p[0] * 0.4 : p[0] / tile, birch ? 0.65 + p[1] * 0.03 : p[1] / tile, one ?? (tint as (p: V2, i: number) => Readonly<V3>)(p, i)); });
-  for (let i = 1; i < pts.length - 1; i++) b.idx.push(base, base + i, base + i + 1);
+  for (let i = 1; i < pts.length - 1; i++) if (f.flip) b.idx.push(base, base + i + 1, base + i); else b.idx.push(base, base + i, base + i + 1);
 }
 /** A rectangle on it. */
 export const rect = (g: Kit, f: Flat, s: SurfaceId, a0: number, b0: number, a1: number, b1: number, o: number, tint: number | ((p: V2, i: number) => Readonly<V3>)) => shape(g, f, s, [[a0, b0], [a1, b0], [a1, b1], [a0, b1]], o, tint);
@@ -68,7 +68,7 @@ export const disc = (g: Kit, f: Flat, a: number, b: number, r: number, o: number
 export function ring(g: Kit, f: Flat, a: number, b: number, r0: number, r1: number, o: number, tint: number, n = 16, s: SurfaceId = "paint") {
   const q = batch(g, s), base = q.pos.length / 3, c = linear(tint), tile = surfaceOf(s).tile;
   for (let i = 0; i <= n; i++) for (const r of [r0, r1]) { const t = (i / n) * Math.PI * 2, x = a + Math.cos(t) * r, y = b + Math.sin(t) * r, p = f.P(x, y, o); vertex(q, p[0], p[1], p[2], f.n[0], f.n[1], f.n[2], x / tile, y / tile, c); }
-  for (let i = 0; i < n; i++) { const j = base + i * 2; q.idx.push(j, j + 1, j + 3, j, j + 3, j + 2); }
+  for (let i = 0; i < n; i++) { const j = base + i * 2; if (f.flip) q.idx.push(j, j + 3, j + 1, j, j + 2, j + 3); else q.idx.push(j, j + 1, j + 3, j, j + 3, j + 2); }
 }
 /** Hand lettering, its middle at `a`, `b`. */
 export const say = (g: Kit, f: Flat, text: string, a: number, b: number, high: number, tint: number, o = 0.004, l?: Luck, thick?: number) => { write(g, text, f.P(a, b, o), f.right, upOf(f), high, tint, { middle: true, l, thick }); };
