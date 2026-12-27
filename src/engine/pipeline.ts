@@ -4,7 +4,8 @@ import { GI_GLSL, NOISE_GLSL, SHADOW_GLSL, SunShadows, shared } from "./lighting
 import type { Look } from "../world/kit";
 import type { Veil } from "../game/passage";
 import { PRESETS, qualityOf, type Graphics, type Quality } from "./graphics";
-import { setLooks } from "./looks";
+import { setLooks, unfit } from "./looks";
+import { ready, rehearse, warm } from "./rehearse";
 import { RAYS, setSun, sun as sunLook, sunGlow } from "./rays";
 import { setSunRich } from "./rich";
 import { setRoomDetail } from "./room";
@@ -107,6 +108,8 @@ export class Pipeline {
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.autoClear = true;
     this.renderer.info.autoReset = false;
+    // `ready` looks for errors itself, once asking doesn't mean waiting
+    this.renderer.debug.checkShaderErrors = false;
 
     const rec = { uDepth: { value: null as THREE.Texture | null }, uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uFrame: { value: 0 } };
     this.ao = pass(/* glsl */ `
@@ -396,12 +399,22 @@ export class Pipeline {
     this.setGraphics(graphics);
   }
 
-  /** Takes effect on the next frame, and only rebuilds what changed. */
+  /** the last picture asked for, and how many times the settings have changed */ private last: [THREE.Scene, THREE.PerspectiveCamera] | null = null; private asked = 0;
+  /** Only rebuilds what changed. It takes effect on the next frame, unless it needs other shaders: the game goes on with the ones it has until those are built. */
   setGraphics(g: Graphics) {
-    const was = this.quality as Quality | undefined, q = (this.quality = qualityOf(g)); shared.uRelief.value = q.cracks; setRoomDetail(q.rooms); setLooks(q.rays, q.rich); this.glow.visible = q.rays > 0; setSunRich(this.sunlight, q.rich);
+    const n = ++this.asked, q = qualityOf(g); if (!this.last) return this.apply(q);
+    const v = this.volume.material as THREE.ShaderMaterial, march = this.march(q), other = unfit(q.rays, q.rich); if (march.STEPS !== v.defines.STEPS || "BEAMS" in march !== "BEAMS" in v.defines) other.set(v, march);
+    const [scene, cam] = this.last; if (!other.size) { const { smoothing } = this.quality; this.apply(q); /* the card sets itself up afresh for these */ if (smoothing !== q.smoothing) void this.warm(scene, cam, []); return; }
+    const parts = rehearse(this.renderer, this.offstage(scene, cam), [scene]).filter((p) => other.has(p.material));
+    void ready(this.renderer, parts.map((p) => ({ ...p, material: Object.create(p.material, { defines: { value: other.get(p.material) } }) as THREE.Material }))).then(() => { if (n === this.asked) { this.apply(q); void this.warm(scene, cam, []); } });
+  }
+  /** What the shader for the air is built with. Beams stay in it once they've been on. */
+  private march(q: Quality): Record<string, string | number> { return { STEPS: q.fog, ...(q.rays > 0 || "BEAMS" in (this.volume.material as THREE.ShaderMaterial).defines ? { BEAMS: "" } : {}) }; }
+  private apply(q: Quality) {
+    const was = this.quality as Quality | undefined; this.quality = q; shared.uRelief.value = q.cracks; setRoomDetail(q.rooms); setLooks(q.rays, q.rich); this.glow.visible = q.rays > 0; setSunRich(this.sunlight, q.rich);
     if (was?.shadows !== q.shadows) this.shadows = new SunShadows(this.renderer, q.shadows, this.shadows);
-    const v = this.volume.material as THREE.ShaderMaterial, beams = q.rays > 0 || "BEAMS" in v.defines;
-    if (was?.fog !== q.fog || beams !== "BEAMS" in v.defines) { v.defines = { STEPS: q.fog, ...(beams ? { BEAMS: "" } : {}) }; v.needsUpdate = true; }
+    const v = this.volume.material as THREE.ShaderMaterial, march = this.march(q);
+    if (was?.fog !== q.fog || "BEAMS" in march !== "BEAMS" in v.defines) { v.defines = march; v.needsUpdate = true; }
     if (was?.sharpness !== q.sharpness || was.smoothing !== q.smoothing) this.resize(true);
   }
 
@@ -456,7 +469,24 @@ export class Pipeline {
 
   private run(q: FullScreenQuad, target: THREE.WebGLRenderTarget | null) { this.renderer.setRenderTarget(target); q.render(this.renderer); }
 
-  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) {
+  private holds = 0;
+  /** Nothing new is drawn until this is over, or the page would wait for whatever isn't ready yet. */
+  async hold<T>(until: () => Promise<T>) { this.holds++; try { return await until(); } finally { this.holds--; } }
+  /** Somewhere to draw what nobody should see. While it's in use every pass takes part, also those the settings leave out. */ private aside: THREE.WebGLRenderTarget | null = null; private spare = new THREE.WebGLRenderTarget(16, 16, { depthBuffer: false });
+  private offstage(scene: THREE.Scene, cam: THREE.PerspectiveCamera, more: THREE.Object3D[] = []) {
+    const late = new THREE.Group(); if (more.length) late.add(...more); return () => { scene.add(late); this.aside = this.spare; try { this.draw(scene, cam, cam.position); } finally { this.aside = null; scene.remove(late); } };
+  }
+  /** Builds the shader of everything the scene can show, whatever is on the screen now, while the page carries on. `more` is what only turns up later. */
+  async build(scene: THREE.Scene, cam: THREE.PerspectiveCamera, more: THREE.Object3D[], tell?: (share: number) => void) {
+    const first = scene.background !== this.sky; this.stir(scene); const parts = rehearse(this.renderer, this.offstage(scene, cam, more), [scene, ...more]);
+    // three made the sky's cube from a picture nobody drew, and has to forget it
+    if (first && scene.background instanceof THREE.Texture) scene.background.dispose();
+    await ready(this.renderer, parts, tell);
+  }
+  /** Sends the card everything `build` built shaders for, a little at a time. The picture stands still meanwhile, but the page doesn't. */
+  warm(scene: THREE.Scene, cam: THREE.PerspectiveCamera, more: THREE.Object3D[], tell?: (share: number) => void) { return this.hold(() => warm(this.renderer, this.offstage(scene, cam, more), scene, more, tell)); }
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) { if (this.holds) return; this.last = [scene, cam]; this.draw(scene, cam, focus); }
+  private draw(scene: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) {
     const r = this.renderer, U = (q: FullScreenQuad) => (q.material as THREE.ShaderMaterial).uniforms;
     r.info.reset();
     this.resize();
@@ -472,7 +502,7 @@ export class Pipeline {
     U(this.ao).uDepth!.value = this.hdr.depthTexture;
     (U(this.ao).uProj!.value as THREE.Matrix4).copy(cam.projectionMatrix);
     U(this.ao).uRes!.value.set(this.aoA.width, this.aoA.height);
-    if (this.quality.corners) {
+    if (this.quality.corners || this.aside) {
       this.run(this.ao, this.aoA);
       U(this.aoBlur).uTex!.value = this.aoA.texture; U(this.aoBlur).uDir!.value.set(1 / this.aoA.width, 0); this.run(this.aoBlur, this.aoB);
       U(this.aoBlur).uTex!.value = this.aoB.texture; U(this.aoBlur).uDir!.value.set(0, 1 / this.aoA.height); this.run(this.aoBlur, this.aoA);
@@ -496,6 +526,6 @@ export class Pipeline {
     f.uAspect!.value = W / H; f.uScope!.value = screen.scope; f.uScopeAt!.value.set(screen.scopeX, screen.scopeY); f.uScopeR!.value = screen.scopeRadius;
     f.uHurt!.value = screen.hurt; f.uHeal!.value = screen.heal; f.uFlash!.value = screen.flash; /* the tape hears how dark it is as this too */ f.uBlink!.value = screen.veil ? 0 : screen.blink; f.uSpeed!.value = screen.speed; f.uDead!.value = screen.dead;
     const v = screen.veil; if (v) { f.uVeil!.value.set(v.drain, v.close, v.rush, v.tear); f.uVeilAt!.value.set(v.x, v.y, v.flow, v.k); f.uTint!.value.copy(screen.tint).convertLinearToSRGB(); } else f.uVeilAt!.value.w = 0;
-    this.run(this.final, null);
+    this.run(this.final, this.aside);
   }
 }

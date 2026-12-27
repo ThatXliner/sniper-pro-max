@@ -17,6 +17,7 @@ import { LAYER, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
 import { layFloor } from "../game/floor";
 import type { Nav } from "../game/nav";
+import { ready, rehearse } from "./rehearse";
 import { LIE, relief } from "./relief";
 import { isWet, shoreOf } from "./shore";
 import { setSkyHue } from "./rich";
@@ -210,6 +211,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   const hdr = await skyFile; stage("Lighting the sky");
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   const pm = new THREE.PMREMGenerator(pipe.renderer);
+  await ready(pipe.renderer, rehearse(pipe.renderer, () => pm.fromEquirectangular(hdr).dispose()));
   const light = pm.fromEquirectangular(hdr); scene.environment = light.texture; pm.dispose();
   scene.background = hdr;
   scene.backgroundIntensity = def.sky.skyScale * 1.6; scene.environmentIntensity = def.sky.skyScale;
@@ -220,7 +222,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   scene.add(group);
   stage("Waiting on textures"); await texturesReady(); stage("Building the map", true);
   pipe.setLook(def.look, def.sky.sunColor);
-  pipe.shadows.renderStatic(scene, bounds);
+  const shade = () => pipe.shadows.renderStatic(scene, bounds); await ready(pipe.renderer, rehearse(pipe.renderer, shade)); shade();
   setRoom(await room); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   await swap({ group, sky: hdr, light });
   const collision = new Collision(kit.soup), nav = (await floor)(collision);

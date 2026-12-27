@@ -14,7 +14,7 @@ import { Credit } from "./credit";
 import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
-import { aims, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, zeroLift, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
+import { aims, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, KNIVES, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, zeroLift, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Freecam, flies } from "./freecam";
@@ -24,7 +24,7 @@ import { Panes, blown } from "./panes";
 import { Bottle, SWIG, Swing, blunt, burpAfter, canSwing, smashAfter } from "./melee";
 import { Tracker } from "./tracker";
 import { aimMark } from "./aimpoint";
-import { characterOf } from "./characters";
+import { CHARACTERS, characterOf } from "./characters";
 import { Gadgets } from "./gadgets";
 import { learn, learned } from "./learned";
 import { fly } from "./lob";
@@ -94,6 +94,8 @@ class Self implements Person {
 
 /** Whether it was a bang that did it, which is still ringing out as it lands. */
 const blew = (by: ShotTags["by"]) => by === "blast" || by === "cooked" || by === "firework";
+/** Milliseconds a map waits for the guns others carry once all its own files are in. */
+const SLOW = 4000;
 export class Game {
   readonly pipe: Pipeline; readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(60, 1, 0.06, 1500);
   readonly audio = new Audio(); readonly input: Input; readonly hud = new Hud(); readonly reel: Reel; readonly vm = new ViewModel();
@@ -180,10 +182,11 @@ export class Game {
   /** Told what the game is busy with once it has stopped waiting on downloads, so the boot screen can say so. */
   onStage: (text: string, last?: boolean) => void = () => {};
   /** `after` runs once the map's own files are in, and before the guns for everyone else start downloading, which nothing waits for. */
-  async load(id: string, after = () => {}) {
-    if (this.world?.def.id === id) return; const def = await loadMap(id); this.kept?.(); this.wrap(); this.land();
+  async load(id: string, after = () => {}) { if (this.world?.def.id === id) return; await this.pipe.hold(() => this.bringIn(id, after)); }
+  private async bringIn(id: string, after: () => void) {
+    const def = await loadMap(id); this.kept?.(); this.wrap(); this.land();
     if (this.world) { this.scene.remove(this.world.group); for (const r of this.rigs) { this.scene.remove(r.root, r.gun, r.palm); unload(r.root); } for (const { group } of [this.fx, this.mess, this.gadgets, this.shades]) { this.scene.remove(group); unload(group); } this.scene.remove(this.tracker.group); this.rigs = []; }
-    /* your gun and the gear its parts come from are only fitted once the world is in, but they download now, beside it (their loaders cache the result) */ void this.vm.ready(this.base, this.paint()); void loadGear();
+    /* your gun and the gear its parts come from are only fitted once the world is in, but they download now, beside it (their loaders cache the result) */ void this.vm.ready(this.base, this.paint()); void loadGear(); const guns = this.stock();
     const [w, s] = await Promise.all([loadWorld(def, this.scene, this.pipe, this.onStage), this.soldier ?? loadSoldier(), (this.vm.gun ? Promise.resolve() : this.vm.init()).then(() => this.vm.equip(this.base, this.paint(), this.loadout.parts))]);
     this.world = w; this.audio.sees = (a, b) => w.collision.clear(a, b); this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.punch = new Punch(this.fx); if (this.grand) { this.grand.group.removeFromParent(); unload(this.grand.group); this.grand = null; } this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group, this.tracker.group); this.tracker.clear(); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
     this.nav = w.nav;
@@ -192,10 +195,16 @@ export class Game {
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
     for (let i = 0; i < 16; i++) { const r = new Rig(s); this.rigs.push(r); this.suit(r, "plain"); r.setVisible(false); this.scene.add(r.root, r.gun, r.palm); }
     this.self = new Self(this.player, (h) => this.onHurt(h));
-    await texturesReady(); after(); void this.stock();
+    await texturesReady(); after();
+    // what a fight throws and carries isn't in the scene yet, but nothing should have to be built or sent to the card in the middle of one. On a slow line it goes on without everybody's guns
+    const gear = await Promise.all((["viewmodel", "prop", "actor"] as const).map((k) => loadGear(k))), arms = await Promise.race([guns, new Promise<null>((r) => setTimeout(r, SLOW, null))]);
+    const more = [...gear.flatMap((g) => [...KNIVES.map((k) => g.take(k.id)), ...(Object.keys(PACKS) as (keyof typeof PACKS)[]).map((k) => g.nade(k))]), ...(arms ?? [])]; for (const c of this.outfit.guns) if (c.gun.model !== this.base.model) more.push((await this.vm.ready(c.gun, c.paint, c.parts)).root);
+    const crowd = CHARACTERS.map((c) => { const r = new Rig(s); dressActor(r.root, c.cloth, c.visor, "actor", c.vest, c.tool); return r.root; }); more.push(...crowd); this.shade.take(await heldModel(this.held));
+    await this.pipe.build(this.scene, this.cam, more, (k) => this.onStage(`Getting the light right, ${Math.floor(k * 100)}%`)); await this.pipe.warm(this.scene, this.cam, more, (k) => this.onStage(`Hanging the paintwork, ${Math.floor(k * 100)}%`));
+    crowd.forEach((o) => unload(o)); if (!arms) void guns.then((g) => { if (this.world === w) void this.pipe.build(this.scene, this.cam, g); });
   }
-  /** Gets every gun ready to be carried by somebody else, so none of them stalls the match when it first turns up. */
-  private async stock() { const all = await Promise.all(GUNS.map((r) => heldModel({ id: r.id, parts: {}, paint: r.paint }))), g = new THREE.Group(); g.add(...all.map((m) => m.root)); const shade = this.shade!, held = await heldModel(this.held); shade.take(held); for (const o of [g, shade.group, this.vm.root]) await this.pipe.renderer.compileAsync(o, this.cam, this.scene); }
+  /** Every gun as somebody else carries it. */
+  private async stock() { return (await Promise.all(GUNS.map((r) => heldModel({ id: r.id, parts: {}, paint: r.paint })))).map((m) => m.root); }
   /** Dresses one of the bodies on the field: in its side's colours, and in the shape of whoever it is. */
   private suit(r: Rig, kit: Kit) { const foe = this.rigs.indexOf(r) < 9, u = this.world!.def.uniform; dressActor(r.root, foe ? u.enemy : u.friend, foe ? 0xff1f52 : 0x2fd0ff, "actor", undefined, kit); this.reel.tape.suit(r, kit); }
   /** Puts what a body carries into its hands, once the model is here. */

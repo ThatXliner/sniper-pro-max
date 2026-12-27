@@ -7,8 +7,12 @@ export const looks = {
 };
 
 const surfaces = new Set<THREE.Material>();
+/** The switches a surface still needs for these to show on it. */
+const wants = (m: THREE.Material, rays: number, rich: number) => Object.fromEntries(Object.entries({ SPM_RAYS: rays, SPM_RICH: rich }).filter(([name, on]) => on > 0 && !(name in (m.defines ?? {}))).map(([name]) => [name, ""]));
 /** Puts in whatever is on and isn't in yet, and says whether anything was. */
-const fit = (m: THREE.Material) => { const d = (m.defines ??= {}), add = Object.entries({ SPM_RAYS: looks.uRays, SPM_RICH: looks.uRich }).filter(([name, on]) => on.value > 0 && !(name in d)); for (const [name] of add) d[name] = ""; return add.length > 0; };
+const fit = (m: THREE.Material) => { const add = wants(m, looks.uRays.value, looks.uRich.value); Object.assign((m.defines ??= {}), add); return Object.keys(add).length > 0; };
+/** Which surfaces need another shader before these can be set, and the switches it's built with. */
+export const unfit = (rays: number, rich: number) => new Map([...surfaces].map((m) => [m, wants(m, rays, rich)] as const).filter(([, add]) => Object.keys(add).length).map(([m, add]) => [m, { ...m.defines, ...add }]));
 /** A flourish that's off when a surface is made isn't in its shader, so on Low it costs nothing. One turned off later only fades to nothing, because taking it out would build every shader again and hold up the game for seconds. Turning on one that was left out does have to do that, once. */
 export const flourished = (m: THREE.Material) => { surfaces.add(m); fit(m); };
 export const setLooks = (rays: number, rich: number) => { looks.uRays.value = rays; looks.uRich.value = rich; for (const m of surfaces) if (fit(m)) m.needsUpdate = true; };
