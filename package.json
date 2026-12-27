@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "bun run live & vite",
     "live": "bun --watch server/main.ts --port 8102 --root public",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && bun tools/blog.ts",
+    "blog": "bun tools/blog.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "assets": "bun tools/fetch-assets.ts",
@@ -19,6 +20,7 @@
     "@fontsource-variable/archivo": "^5.3.1",
     "@simplewebauthn/browser": "14.0.0",
     "@simplewebauthn/server": "14.0.3",
+    "marked": "^18.4.4",
     "mediabunny": "1.66.5",
     "three": "^0.188.0",
     "three-mesh-bvh": "^0.10.1"
