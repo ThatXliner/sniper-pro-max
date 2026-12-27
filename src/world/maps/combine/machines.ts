@@ -1,7 +1,7 @@
 /** The farm's machinery and tanks as they look from close by. All of it is only drawn: `combine.ts` says what stops feet and bullets. */
 import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
-import { block8, flat } from "../../shapes";
+import { block8, flat, unseen } from "../../shapes";
 import { bar, tube } from "./bits";
 import { paint, pole, type V2, type V3 } from "../../parts/forms";
 import { blend, lathe, luck, uneven, type Lathe } from "../../parts/hand";
@@ -61,10 +61,11 @@ function wheel(g: Kit, x: number, z: number, r: number, w: number, hub: number, 
 }
 /** Panels on the side of the machine: x, then a rectangle along z and y. */
 const plate = (g: Kit, s: SurfaceId, x: number, z0: number, z1: number, y0: number, y1: number, tint: number, lean = 0) => flat(g, s, x > 0 ? [[x, y0, z1], [x, y0, z0], [x - lean, y1, z0], [x - lean, y1, z1]] : [[x, y0, z0], [x, y0, z1], [x + lean, y1, z1], [x + lean, y1, z0]], tint);
-/** The machine the place is known for, nose along +z. Its body, cab, header and wheels keep to the shapes `combine` in vehicles.ts puts in the way. */
-export function harvester(g: Kit, p: V3, yaw: number, tint: number, name: string) {
-  const dim = blend(tint, 0, 0.35), cream = 0xf0e4bc, S: SurfaceId = "shipPaint", l = luck(p, 8);
-  placed(g, p, yaw, () => {
+/** What of it is in the way, the same boxes as `combine` in vehicles.ts. The top is a perch at 3.4. */
+export function harvesterHull(k: Kit) { unseen(k, () => { const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, s: SurfaceId = "panel") => k.slab(s, x0, x1, y0, y1, z0, z1, { bevel: 0, tint: 0xa85040 }); box(-1.42, 1.42, 0.9, 3.36, -3.1, 1.2); box(-0.92, 0.92, 0.9, 3.5, 1.2, 2.7); for (const e of [-1, 1]) { box(e * 1.45 - 0.32, e * 1.45 + 0.32, 0, 1.7, 0.05, 1.45, "tyre"); box(e * 1.15 - 0.2, e * 1.15 + 0.2, 0, 0.95, -3, -2.2, "tyre"); } box(-2.7, 2.7, 0.05, 1.15, 3, 4.1); box(-0.6, 0.6, 0.3, 1.2, 1.2, 3); }); }
+/** The machine the place is known for, nose along +z, drawn round `harvesterHull`. */
+export function harvester(g: Kit, tint: number, name: string) {
+  const dim = blend(tint, 0, 0.35), cream = 0xf0e4bc, S: SurfaceId = "shipPaint", l = luck([0, 0, 0], 8); {
     // body: a skirted lower half, the grain tank above it with a flared collar, the engine deck behind
     const soft = { solid: false, soup: false, crease: 0.72 } as const, body = (tone: number, at: readonly (readonly [number, number, number, number, number])[]) => loft(g, S, at.map(([z, w, a, b, r]) => hoop(z, w, a, b, r, 2)), { ...soft, tint: (i, j) => { const c = rgb(tone), f = 0.88 + 0.16 * noise(i * 1.3, j * 2.1 + 5); return [c[0] * f, c[1] * f, c[2] * f]; } });
     body(tint, [[-3.4, 1.05, 1.35, 2.25, 0.18], [-3.1, 1.36, 1.05, 2.85, 0.22], [-1.5, 1.4, 0.95, 2.95, 0.16], [1.15, 1.4, 0.95, 2.95, 0.1]]); block8(g, S, [[-1.2, 2.9, -1.35], [1.2, 2.9, -1.35], [1.2, 2.9, 1.1], [-1.2, 2.9, 1.1], [-1.42, 3.34, -1.55], [1.42, 3.34, -1.55], [1.42, 3.34, 1.2], [-1.42, 3.34, 1.2]], cream);
@@ -100,7 +101,7 @@ export function harvester(g: Kit, p: V3, yaw: number, tint: number, name: string
     const arm: V3[] = [[1.24, 3.0, -0.55], [1.5, 3.42, -0.85], [1.62, 3.48, -3.5], [1.62, 3.24, -4.05]]; for (let i = 0; i < 3; i++) pole(g, paint(S, tint), arm[i]!, arm[i + 1]!, 0.15, false, 10); lathe(g, "tyre", [1.62, 3.3, -3.95], [[0.17, 0], [0.19, 0.3], [0, 0.29]], { seg: 9, pitch: Math.PI + 0.35, tint: 0x2a2e30 }); lathe(g, "rust", [-0.9, 3.3, -1.95], [[0.085, 0], [0.085, 0.42], [0.06, 0.46], [0.06, 0.74], [0, 0.6]], { seg: 9, tint: 0xb08a70 });
     block8(g, S, [[-0.95, 0.72, -3.75], [0.95, 0.72, -3.75], [0.95, 0.8, -3.0], [-0.95, 0.8, -3.0], [-0.95, 1.0, -3.72], [0.95, 1.0, -3.72], [0.95, 1.45, -3.1], [-0.95, 1.45, -3.1]], dim); for (let i = 0; i < 7; i++) g.box("tyre", -0.78 + i * 0.26, 0.62, -3.62, 0.03, 0.2, 0.34, { bevel: 0, yaw: (i - 3) * 0.12, tint: 0x24292c });
     flat(g, "tyre", [[0.75, 1.55, -3.41], [-0.75, 1.55, -3.41], [-0.75, 2.1, -3.41], [0.75, 2.1, -3.41]], 0x1c2124); for (let i = 0; i < 5; i++) flat(g, S, [[0.7, 1.6 + i * 0.1, -3.415], [-0.7, 1.6 + i * 0.1, -3.415], [-0.7, 1.645 + i * 0.1, -3.415], [0.7, 1.645 + i * 0.1, -3.415]], dim); write(g, "WIDE LOAD", [0, 1.215, -3.449], [-1, 0, 0], [0, 0.588, 0.809], 0.17, cream, { middle: true, thick: 0.03 });
-  });
+  }
 }
 
 // ---------------------------------------------------------------- what gets towed

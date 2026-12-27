@@ -15,13 +15,14 @@ export function maize(g: Kit, land: Land, x: V2, z: V2, gap: number, ok: (x: num
     const l = luck([long ? r : q, 0, long ? q : r], 40), u = (long ? r : q) + l(-0.1, 0.1), v = (long ? q : r) + l(-0.1, 0.1); if (!ok(u, v) || land.clear(u, v) < 0.2) continue;
     const p = land.at(u, v), H = l(1.8, 2.3), f = l(0.8, 1.08), c: V3 = [f * l(1.05, 1.25), f * 1.1, f * 0.6], turn = l(0, 3.14), R = (a: number, up: number): V3 => [Math.cos(a), up, Math.sin(a)];
     // two sprays crossed for the plant, and leaves long enough to arch over the row
-    for (const a of [turn, turn + 1.57]) card(g, { cell: "palm", at: [p[0], p[1] - 0.12, p[2]], dir: [l(-0.05, 0.05), 1, l(-0.05, 0.05)], side: R(a, 0), long: H, wide: 1.0, tint: c, up: 1.4, deep: 0.62 });
+    for (const a of [turn, turn + 1.57]) card(g, { cell: "palm", at: [p[0], p[1] - 0.12, p[2]], dir: [l(-0.05, 0.05), 1, l(-0.05, 0.05)], side: R(a, 0), long: H, wide: 0.86, tint: c, up: 1.4, deep: 0.62 });
     for (let i = 0; i < 3; i++) { const a = turn + 0.8 + i * 2.2 + l(-0.4, 0.4), t = 0.2 + i * 0.22; card(g, { cell: "big", at: [p[0], p[1] + H * t, p[2]], dir: R(a, 0.95), side: R(a + 1.57, 0), long: l(0.85, 1.1), wide: 0.3, droop: l(0.5, 0.8), parts: 2, tint: [c[0] * 1.5, c[1] * 1.4, c[2] * 1.3], up: 1.2, deep: 0.8 }); }
-    card(g, { cell: "wheat", at: [p[0], p[1] + H - 0.3, p[2]], dir: [0, 1, 0], side: R(turn, 0), long: 0.42, wide: 0.2, tint: [0.55, 0.48, 0.34], up: 2 }); if (!l.one(3)) { const a = turn + 1.2, y = p[1] + H * 0.46; lathe(g, "paint", [p[0] + Math.cos(a) * 0.05, y, p[2] + Math.sin(a) * 0.05], [[0.04, 0], [0, 0.24]], { seg: 4, yaw: a, roll: -0.3, tint: l.one(4) ? 0xe8b830 : 0xa8c060 }); }
+    card(g, { cell: "wheat", at: [p[0], p[1] + H - 0.52, p[2]], dir: [0, 1, 0], side: R(turn, 0), long: 0.6, wide: 0.2, tint: [0.42, 0.42, 0.22], up: 2 }); if (!l.one(3)) { const a = turn + 1.2, y = p[1] + H * 0.46; lathe(g, "paint", [p[0] + Math.cos(a) * 0.05, y, p[2] + Math.sin(a) * 0.05], [[0.04, 0], [0, 0.24]], { seg: 4, yaw: a, roll: -0.3, tint: l.one(4) ? 0xe8b830 : 0xa8c060 }); }
   }
 }
 /** Big bales from outside: the sides you can see, two strings round each. */
 export function strawStack(g: Kit, w: number, h: number) {
+  g.box("thatch", 0.06, 0, 0, w * 2.2 - 0.3, h * 0.92 - 0.07, 2.36, { bevel: 0, tint: 0x6a5434 }); // the dark between them
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) for (const d of [-1, 1]) {
     const x = (i - (w - 1) / 2) * 2.2 + (j % 2) * 0.12, y = j * 0.92, z = d * 0.62, l = luck([x, y, z], 7), top = j === h - 1, tint = l.pick([0xffffff, 0xf0e2c4, 0xfff0d0, 0xe6d8b4]);
     pare(g, () => g.box("thatch", x, y, z, 2.2, 0.92, 1.24, { tint, bevel: 0.045 }), (nx, ny, nz) => ny < -0.9 || (ny > 0.9 && !top && i > 0 && i < w - 1) || (nx < -0.9 && i > 0) || (nx > 0.9 && i < w - 1) || nz * d < -0.9);
@@ -52,3 +53,5 @@ export function kitchenGarden(g: Kit, x0: number, x1: number, z0: number, y: num
 export function quoins(g: Kit, b: { x0: number; x1: number; z0: number; z1: number }, y0: number, top: number, tint: number) {
   for (const [X, sx] of [[b.x0, -1], [b.x1, 1]] as const) for (const [Z, sz] of [[b.z0, -1], [b.z1, 1]] as const) for (let y = y0, i = 0; y < top; y += 0.42, i++) { const [w, d] = i % 2 ? [0.52, 0.32] : [0.32, 0.52], f = 0.94 + 0.1 * noise(i * 1.7, X + Z), c = Math.round(((tint >> 16) & 255) * Math.min(1, f)) << 16 | Math.round(((tint >> 8) & 255) * Math.min(1, f)) << 8 | Math.round((tint & 255) * Math.min(1, f)); g.box("blocks", X - sx * (w / 2 - 0.045), y, Z - sz * (d / 2 - 0.045), w, 0.395, d, { bevel: 0, tint: c }); }
 }
+/** Sprays over the end of a hedge, which is a flat dark board without them. `yaw` is the way it points. */
+export function hedgeEnd(g: Kit, p: V3, yaw: number, h: number) { const l = luck(p, 21), d: V3 = [Math.sin(yaw), 0, Math.cos(yaw)], e: V3 = [d[2], 0, -d[0]]; for (let i = 0, n = Math.round(h * 3.2); i < n; i++) { const u = (i % 2 ? 1 : -1) * l(0.02, 0.3), y = ((i + 0.3) / n) * h * 0.86, f = l(0.55, 0.85), q = l(-0.5, 0.5); card(g, { cell: "birch", at: [p[0] + e[0] * u - d[0] * 0.08, p[1] + y, p[2] + e[2] * u - d[2] * 0.08], dir: [d[0] * 0.45 + e[0] * q, 0.8, d[2] * 0.45 + e[2] * q], side: e, long: 0.75, wide: 0.85, round: [p[0] - d[0], p[1] + h * 0.3, p[2] - d[2]], tint: [f * 0.8, f, f * 0.6], deep: 0.6, up: 0.5 }); } }

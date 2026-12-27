@@ -1,20 +1,20 @@
 import type { Kit, MapPlan } from "../kit";
 import { building, STYLES, type Built, type Style } from "../parts/buildings";
-import { beam, paint, type V2, type V3 } from "../parts/forms";
+import { beam, paint, unseen, type V2, type V3 } from "../parts/forms";
 import { boulder, ground, hemIn, horizon, noise, smooth, type Land } from "../parts/ground";
 import { broadleaf, bush, clump, crops, flowers, hedge, reeds, tufts } from "../parts/green";
 import { signboard } from "../parts/inside";
 import { lit } from "../parts/moods";
 import { Plan } from "../parts/plan";
 import { conveyor, silo, tank } from "../parts/steel";
-import { boxTruck, combine, tractor } from "../parts/vehicles";
+import { boxTruck, tractor } from "../parts/vehicles";
 import { bridge, landing, rail, takeoff } from "../parts/ways";
 import { bale, baleStack, crates, fence, pallet, poles, stoneWall } from "../parts/yard";
 import { instead, seen } from "../parts/hand";
 import { block8 } from "../shapes";
 import { cull } from "./combine/bits";
-import { kitchenGarden, maize, quoins, strawStack, trough, wires } from "./combine/fields";
-import { beltEnds, cabinet, harvester, hopper, siloTrim, spill, towerWheel, without } from "./combine/machines";
+import { hedgeEnd, kitchenGarden, maize, quoins, strawStack, trough, wires } from "./combine/fields";
+import { beltEnds, cabinet, harvester, harvesterHull, hopper, siloTrim, spill, towerWheel, without } from "./combine/machines";
 import { BARN_WELL, OLD_WELL, barnFloor, barnLoft, boards, houseDown, houseUp, oldFloor, oldLoft, sackPile, screed, shedFloor, trimmed } from "./combine/rooms";
 import { housing, mast, rotor } from "./combine/turbine";
 
@@ -46,7 +46,7 @@ const at = (x: number, z: number, up = 0): V3 => land.at(x, z, up);
 /** Leaves that stop eyes as well as feet, bots' too, and let a bullet by. */
 function thick(k: Kit, draw: () => void) { const n = k.soup.solid.length; draw(); for (let i = n; i < k.soup.solid.length; i++) if (k.soup.solid[i] === 2) k.soup.solid[i] = 1; }
 /** A field hedge along a line, following the ground. */
-function hedges(k: Kit, pts: V2[], h = 2.3) { thick(k, () => { for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i]!, pts[i + 1]!], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)), P = (t: number) => at(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); for (let j = 0; j < n; j++) hedge(k, P(j / n), P((j + 1) / n), { h: h + k.rand(-0.15, 0.25), w: 1.1, wild: 0.8, cell: "birch", tint: k.pick([0xe0ecc8, 0xd4e0b8, 0xccd8b0]) }); } }); }
+function hedges(k: Kit, pts: V2[], h = 2.3) { thick(k, () => { for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i]!, pts[i + 1]!], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)), P = (t: number) => at(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); for (let j = 0; j < n; j++) hedge(k, P(j / n), P((j + 1) / n), { h: h + k.rand(-0.15, 0.25), w: 1.1, wild: 0.8, cell: "birch", tint: k.pick([0xe0ecc8, 0xd4e0b8, 0xccd8b0]) }); } }); for (const [p, q] of [[pts[0]!, pts[1]!], [pts.at(-1)!, pts.at(-2)!]] as const) seen(k, (g) => hedgeEnd(g, at(...p), Math.atan2(p[0] - q[0], p[1] - q[1]), h)); }
 
 // ---------------------------------------------------------------- the turbine
 const TURBINE: V2 = [-70, 34], HUB = 21;
@@ -96,7 +96,7 @@ function farmstead(k: Kit): Farm {
   landing(k, 19.4, 23.98, y + 4, 101.4, 106.4, { kind: "wood", legs: y, rails: ["z0"] }); // a deck by the loft door, over the hay
   const cot: Style = { ...STYLES.cottage, storey: 3.1, quoins: false, wall: red ? paint("limewash", 0xfff4e4) : paint("oldBrick", 0xf0e0d4), roof: { ...STYLES.cottage.roof, m: red ? paint("slate", 0xc8d0e0) : paint("roof") } };
   const house = trimmed(k, { x0: -56, x1: -40, z0: 106, z1: 115 }, 0.4, [["z-", -48.5], ["z+", -44.5], ["x+", 110.5], ["z-", -52.6], ["z-", -44], ["x-", 110.6]], [], () => building(k, { x0: -56, x1: -40, z0: 106, z1: 115, y, floors: 2, style: cot, ridge: "x", doors: [["z-", -48.5], ["z+", -44.5], ["x+", 110.5]], windows: [["z-", -52.6, 1], ["z-", -44, 1], ["x-", 110.6, 1]], stairs: [{ side: "z+", from: -46.6, toward: "-", floors: [0, 1], w: 2 }], walls: [["z", -45.6, [108.5], 1]], dress: [null, null], chimneys: [[-54, 110.5], [-42, 110.5]] })); seen(k, (g) => quoins(g, { x0: -56, x1: -40, z0: 106, z1: 115 }, y + 0.78, y + 5.9, 0xe4dace)); houseDown(k, y, red, y + 2.84); houseUp(k, y + 3.1, red, y + 5.94);
-  const shed = trimmed(k, { x0: 56, x1: 78, z0: 108, z1: 121 }, 0.18, [["z-", 62], ["z-", 72], ["z+", 67], ["x-", 116]], [y + 2.6], () => bare(k, { x0: 56, x1: 78, z0: 108, z1: 121, y, floors: 1, style: { ...STYLES.shed, storey: 4.6, wall: paint("corrugated", red ? 0xc8d4c4 : 0xd8d0c0) }, ridge: "x", doors: [["z-", 62, 0, { w: 4.2, h: 3.6 }], ["z-", 72, 0, { w: 4.2, h: 3.6 }], ["z+", 67, 0, { w: 3 }], ["x-", 116, 0, { w: 1.6, h: 2.3 }]], dress: [null] })); seen(k, (g) => screed(g, [56.22, 77.78, 108.22, 120.78], y, 0xd0ccc4)); shedFloor(k, y, red, y + 4.34);
+  const shed = trimmed(k, { x0: 56, x1: 78, z0: 108, z1: 121 }, 0.18, [["z-", 62], ["z-", 72], ["z+", 67], ["x-", 116]], [y + 2.37], () => bare(k, { x0: 56, x1: 78, z0: 108, z1: 121, y, floors: 1, style: { ...STYLES.shed, storey: 4.6, wall: paint("corrugated", red ? 0xc8d4c4 : 0xd8d0c0) }, ridge: "x", doors: [["z-", 62, 0, { w: 4.2, h: 3.6 }], ["z-", 72, 0, { w: 4.2, h: 3.6 }], ["z+", 67, 0, { w: 3 }], ["x-", 116, 0, { w: 1.6, h: 2.3 }]], dress: [null] })); seen(k, (g) => screed(g, [56.22, 77.78, 108.22, 120.78], y, 0xd0ccc4)); shedFloor(k, y, red, y + 4.34);
   signboard({ k, side: "z-", at: 93 }, plan.by("LOWER FARM", "UPPER FARM"), 33, y + 7.5, 0.6, { board: paint("wood", red ? 0xf0e8d8 : 0x2f5a48), ink: red ? 0x5a2a20 : undefined });
   yards(k, y, red); return { barn, house, shed };
 }
@@ -112,7 +112,7 @@ function lowTroughs(k: Kit, list: V2[]) { for (const [x, z] of list) { const y =
 
 // ---------------------------------------------------------------- the fields
 /** Big square bales stacked `w` long, `h` high and two deep, long side along x. Runs of them make the way over the stubble. */
-function straw(k: Kit, x: number, z: number, w: number, h: number, yaw = 0) { const y = land.sit(x, z, w); plan.at({ x, y, z, yaw }, () => instead(k, () => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) for (const d of [-0.62, 0.62]) k.box("thatch", (i - (w - 1) / 2) * 2.2 + (j % 2) * 0.12, j * 0.92, d, 2.17, 0.93, 1.22, { yaw: k.rand(-0.015, 0.015), tint: k.pick([0xffffff, 0xf4ead4, 0xfff4dc]), bevel: 0.05 }); }, (g) => strawStack(g, w, h))); }
+function straw(k: Kit, x: number, z: number, w: number, h: number, yaw = 0) { const y = land.sit(x, z, w); plan.at({ x, y, z, yaw }, () => { unseen(k, () => { for (let j = 0; j < h; j++) k.box("thatch", (j % 2) * 0.12, j * 0.92, 0, w * 2.2, 0.93, 2.46, { bevel: 0 }); }); seen(k, (g) => strawStack(g, w, h)); }); }
 const BOOM = 4.4, /** where one span of the irrigator ends and the next begins */ SPANS: V2[] = [[11, 21.6], [24.3, 35], [37.7, 48.4], [51.1, 61.4]], IZ = 38;
 /** An irrigator that has rolled to a stop over the wheat: spans on wheeled towers, a walkway on top, and couplings that came undone. */
 function irrigator(k: Kit) {
@@ -127,8 +127,8 @@ function irrigator(k: Kit) {
 }
 const takeoff2 = (k: Kit, x: number, y: number) => takeoff(k, [x, IZ - 0.55], [x, IZ + 0.55], y);
 function fields(k: Kit) {
-  crops(k, land, [12, 60], [12, 57], "wheat", 1, inWheat); const rows = (x: number, z: number) => Math.abs(x - 33) > 1.3 && Math.abs(z - 75.5) > 1.1; instead(k, () => crops(k, land, [14, 52], [68, 83], "maize", 1.8, rows), (g) => maize(g, land, [14, 52], [68, 83], 1.8, rows)); crops(k, land, [-60, -24], [12, 54], "stubble", 1.8);
-  instead(k, () => combine(k, at(24, 19.4), -1.45, { tint: 0xb8342a }), (g) => harvester(g, at(24, 19.4), -1.45, plan.by(0xb8342a, 0x3f7a34), plan.by("OLD BESS", "BIG DORIS"))); boxTruck(k, at(33, 13.4), 1.3, { tint: plan.by(0xd8b04a, 0x4a7a9a), worn: 0.2 }); irrigator(k);
+  crops(k, land, [12, 60], [12, 57], "wheat", 1, inWheat); const rows = (x: number, z: number) => Math.abs(x - 33) > 1.3 && Math.abs(z - 75.5) > 1.1; seen(k, (g) => maize(g, land, [14, 52], [68, 83], 1.8, rows)); crops(k, land, [-60, -24], [12, 54], "stubble", 1.8);
+  plan.at({ x: 24, y: land.y(24, 19.4), z: 19.4, yaw: -1.45 }, () => { harvesterHull(k); seen(k, (g) => harvester(g, plan.by(0xb8342a, 0x3f7a34), plan.by("OLD BESS", "BIG DORIS"))); }); boxTruck(k, at(33, 13.4), 1.3, { tint: plan.by(0xd8b04a, 0x4a7a9a), worn: 0.2 }); irrigator(k);
   // bales, stacked where the trailer will come for them and lying where they fell
   straw(k, -34, 35, 5, 4); straw(k, -47.4, 34.2, 4, 3); straw(k, -52, 18, 3, 3, 0.5); straw(k, -30, 16, 3, 2, -0.4); for (const [x, z, a] of [[-40, 24, 0.4], [-56, 27, 1.2], [-27, 47, 0.2], [-44, 48, 1.9], [-38, 10, 0.8], [-57, 46, 2.4], [-25, 26, 1.1], [-48, 8, 0.1], [47, 62, 0.5], [22, 63.4, 1.4]] as const) bale(k, at(x, z), a);
   // hedges between the fields, with gates worth watching

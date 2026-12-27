@@ -9,13 +9,14 @@ import { sizes, squeeze } from "../../parts/hand";
 export { stick as bar } from "../../parts/mesh";
 /** Round bar between two points, open at its ends. */
 export function tube(g: Kit, s: SurfaceId, a: V3, b: V3, r: number, tint = 0xffffff, seg = 6) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as V3, L = Math.hypot(...d); g.cyl(s, ...a, r, r, L, seg, { yaw: Math.atan2(d[0], d[2]), pitch: Math.acos(d[1] / L), tint, solid: false, caps: false }); }
-/** A full sack lying down, seen from above: fat in the middle and pinched at the ends. 40 triangles where the kit's own takes 120, and no underside. */
+/** A full sack lying down, seen from above: fat in the middle and pinched at the ends. 44 triangles where the kit's own takes 120, and no underside. */
 export function bag(g: Kit, x: number, y: number, z: number, w: number, h: number, d: number, yaw: number, tint: number) {
   const U = 5, V = 4, b = batch(g, "cloth"), base = b.pos.length / 3, c = rgb(tint), cy = Math.cos(yaw), sy = Math.sin(yaw), tile = surfaceOf("cloth").tile;
   for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) {
-    const u = [-1, -0.82, 0, 0.82, 1][j]!, a = -0.5 + (i / U) * (Math.PI + 1), r = [0.42, 0.93, 1, 0.93, 0.42][j]!, f = (v: number) => Math.sign(v) * Math.abs(v) ** 0.62, X = u * w * 0.5, Y = h / 2 + f(Math.sin(a)) * h * 0.5 * r, Z = f(Math.cos(a)) * d * 0.5 * r, n: V3 = [u ** 5 * 1.4, Math.sin(a) + 0.02, Math.cos(a) * (h / d + 0.3)], L = Math.hypot(...n), nx = n[0] / L, nz = n[2] / L;
+    const u = [-1, -0.82, 0, 0.82, 1][j]!, a = -0.5 + (i / U) * (Math.PI + 1), r = [0.12, 0.88, 1, 0.88, 0.12][j]!, f = (v: number) => Math.sign(v) * Math.abs(v) ** 0.62, X = u * w * 0.5, Y = h * 0.46 + f(Math.sin(a)) * h * 0.5 * r, Z = f(Math.cos(a)) * d * 0.5 * r, n: V3 = [u ** 5 * 1.4, Math.sin(a) + 0.02, Math.cos(a) * (h / d + 0.3)], L = Math.hypot(...n), nx = n[0] / L, nz = n[2] / L;
     vertex(b, x + cy * X + sy * Z, y + Y, z - sy * X + cy * Z, cy * nx + sy * nz, n[1] / L, -sy * nx + cy * nz, X / tile, (i / U) * (h + d) / tile, c);
   }
+  for (const j of [0, V - 1]) { const q = base + j * (U + 1); b.idx.push(q + U, q + U + 1, q, q + U, q + U + U + 1, q + U + 1); } // the ends, under the seam
   for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const q = base + j * (U + 1) + i; b.idx.push(q, q + U + 2, q + 1, q, q + U + 1, q + U + 2); }
 }
 /** Builds, then drops whatever was drawn in `surfaces` with every corner where `hidden` says nobody can look. */
