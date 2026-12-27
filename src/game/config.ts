@@ -353,14 +353,14 @@ export const rifleOf = (l: Loadout) => GUNS.find((r) => r.id === l.rifle) ?? RIF
 /** How Highlights lists them: the shelf's own order, by date either way, or by name. */
 export const ORDERS = ["best", "new", "old", "name"] as const; export type Order = (typeof ORDERS)[number];
 export interface Settings {
-  /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the sidearm in slot 2, whichever rifle is in slot 1 */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean; /** ids of the tutorial lessons you've done */ lessons: string[];
+  /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the sidearm in slot 2, whichever rifle is in slot 1 */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean; /** ids of the tutorial lessons you've done */ lessons: string[]; /** you've opened the Tutorial page, so its tab stops flashing */ toured: boolean;
   tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; sandbox: SandboxSetup; map: string; /** what other people call you */ name: string; /** the code of the private game you play in */ code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; volume: number; music: number; /** how much of the picture is drawn, a level for each control */ graphics: Graphics;
   /** only the actions this player changed */ keys: Partial<Keys>;
   toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number; /** stronger colour fringe, a wider view and action lines when you're fast */ speedFx: boolean; /** keep your best moments after a match */ clips: boolean; /** how Highlights lists them */ order: Order;
 }
 const DEFAULTS: Settings = {
-  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, lessons: [], tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, map: "souk", name: "", code: "",
+  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, lessons: [], toured: false, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, map: "souk", name: "", code: "",
   sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, graphics: PRESETS.high, keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, shake: 1, speedFx: false, clips: true, order: "best",
 };
 /** Radians turned per mouse count at sensitivity 1. */
@@ -399,7 +399,7 @@ export const onSettings = new Set<() => void>();
 export const saveSettings = (s: Settings) => { localStorage.setItem(KEY, JSON.stringify(s)); for (const f of onSettings) f(); };
 
 /** The settings that belong to you and not to the computer, so an account carries them. Picture quality and volume stay behind. */
-const YOURS = ["loadouts", "pick", "second", "tunes", "paints", "stamina", "lessons", "tool", "legs", "difficulty", "name", "sens", "scopeSens", "view", "keys", "toggleAds", "invertY", "markers", "dot", "shake", "speedFx"] as const;
+const YOURS = ["loadouts", "pick", "second", "tunes", "paints", "stamina", "lessons", "toured", "tool", "legs", "difficulty", "name", "sens", "scopeSens", "view", "keys", "toggleAds", "invertY", "markers", "dot", "shake", "speedFx"] as const;
 export type Prefs = Pick<Settings, (typeof YOURS)[number]>;
 export const prefsOf = (s: Settings): Prefs => structuredClone(Object.fromEntries(YOURS.map((k) => [k, s[k]]))) as Prefs;
 export const stockPrefs = () => prefsOf(tidy({}));
