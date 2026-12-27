@@ -33,3 +33,4 @@ if (import.meta.main) for (const def of await pick(process.argv[2])) {
   const { out, runs } = snags(def, Number(process.argv[3] ?? 12) * (def.wide ? 4 : 1)), spots = new Map<string, Snag[]>(); for (const s of out) { const k = [s.at.x, s.at.y, s.at.z].map((v) => (Math.round(v * 2) / 2).toFixed(1)).join(" "); spots.set(k, [...(spots.get(k) ?? []), s]); }
   console.log(`${def.id}: caught ${out.length} of ${runs} runs (${((out.length / runs) * 100).toFixed(1)}%), in ${spots.size} places`); for (const [k, v] of [...spots].sort((a, b) => b[1].length - a[1].length).slice(0, 12)) console.log(`  ${k}  ${v.length} times, ${v[0]!.aside} m aside`);
 }
+if (import.meta.main) process.exit(0); // it could hang here for ever with its work done

@@ -24,3 +24,4 @@ if (import.meta.main) for (const def of await pick(process.argv[2])) {
   const kit = buildKit(def), low = lows(kit); console.log(`${def.id}: ${low.length} of ${kit.flights.length} stairs make you duck`);
   for (const l of low) console.log(`  ${l.at.toArray().map((n) => n.toFixed(1)).join(" ")}  for ${l.far.toFixed(1)} m`);
 }
+if (import.meta.main) process.exit(0); // it could hang here for ever with its work done

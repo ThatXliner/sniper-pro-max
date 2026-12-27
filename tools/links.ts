@@ -58,4 +58,5 @@ if (import.meta.main) {
     await Bun.write(`${DIR}/${def.id}.json`, `${JSON.stringify({ cells: nav.size, rows })}\n`);
     if (!cardOf(def.id)!.links) console.log(`  now give it \`links: () => import("./links/${def.id}.json")\` in src/world/catalogue.ts`);
   }
+  process.exit(0); // it could hang here for ever with its work done
 }
