@@ -1,8 +1,10 @@
 import type { Kit } from "../../kit";
 import { gableRoof, hipRoof } from "../../parts/buildings";
 import { beam, on, paint, prism, sign, spot, type Face, type Paint, type V2 } from "../../parts/forms";
+import { instead } from "../../parts/hand";
 import { landing, takeoff } from "../../parts/ways";
 import { DARKWOOD, LACQUER } from "./festival";
+import { fireBell } from "./market";
 
 /** A room hung out over the street on brackets, all window, with a strip of tiles on top you can land on. */
 export function bay(f: Face, u: number, w: number, y: number, high: number, deep: number, wall: Paint, tile: Paint, trim: number) {
@@ -27,5 +29,5 @@ export function lookout(k: Kit, x: number, y: number, z: number, w: number, d: n
 export function fireTower(k: Kit, x: number, z: number, foot: number, floor: number, tile: Paint) {
   const R = 1.25, m = paint("wood", LACQUER); for (const e of [-1, 1]) for (const f of [-1, 1]) { beam(k, m, [x + e * (R + 0.2), foot, z + f * (R + 0.2)], [x + e * R * 0.92, floor + 2.3, z + f * R * 0.92], 0.18, 0.18, true); beam(k, m, [x + e * (R + 0.1), floor - 0.9, z + f * R], [x + e * 0.3, floor - 0.1, z + f * R], 0.09); }
   landing(k, x - R, x + R, floor, z - R, z + R, { kind: "wood", rails: ["x0", "x1"], legs: 0 }); for (const f of [-1, 1]) takeoff(k, [x - R + 0.1, z + f * (R - 0.05)], [x + R - 0.1, z + f * (R - 0.05)], floor);
-  hipRoof(k, { x0: x - R, x1: x + R, z0: z - R, z1: z + R, y: floor + 2.3, m: tile, wall: paint("wood"), pitch: 0.6, over: 0.5 }); k.cyl("enamel", x + 0.7, floor + 1.45, z, 0.24, 0.2, 0.5, 12, { solid: false, tint: 0x9a7a48 }); k.cyl("rubber", x + 0.7, floor + 1.9, z, 0.015, 0.015, 0.5, 5, { solid: false }); k.lamp([x - 0.3, floor + 1.8, z], 0xffb060, 12, 8);
+  hipRoof(k, { x0: x - R, x1: x + R, z0: z - R, z1: z + R, y: floor + 2.3, m: tile, wall: paint("wood"), pitch: 0.6, over: 0.5 }); instead(k, () => { k.cyl("enamel", x + 0.7, floor + 1.45, z, 0.24, 0.2, 0.5, 12, { solid: false, tint: 0x9a7a48 }); k.cyl("rubber", x + 0.7, floor + 1.9, z, 0.015, 0.015, 0.5, 5, { solid: false }); }, (g) => fireBell(g, [x + 0.7, floor + 2.02, z])); k.lamp([x - 0.3, floor + 1.8, z], 0xffb060, 12, 8);
 }
