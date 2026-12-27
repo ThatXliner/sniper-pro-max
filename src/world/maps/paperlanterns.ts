@@ -12,6 +12,7 @@ import { weatherHouse, type Weather } from "../parts/wear";
 import { barrels, bench, crates, stall } from "../parts/yard";
 import { arcade, banner, battens, DARKWOOD, crest, dryingDeck, float, LACQUER, lantern, noren, redBridge, slats, stoneLantern, string, tall, washing, type Glow } from "./paperlanterns/festival";
 import { bay, fireTower, lookout, vent } from "./paperlanterns/fronts";
+import { finish } from "./paperlanterns/grain";
 import { GALLERY, HALF, LOFT, pagoda } from "./paperlanterns/pagoda";
 
 /*
@@ -161,7 +162,7 @@ function street(k: Kit) {
   for (const [z, y] of [[15.4, 5.6], [18, 5.2], [24.8, 5.4], [28, 4.9], [40, 5.3]] as const) string(k, [-3.4, y, z], [3.4, y, z + 0.4], glow(), { gap: 1.15, light: 14 }); string(k, [-3.4, 5.2, 25.4], [3.4, 5.2, 28.6], plan.by("cool", "warm"), { gap: 1.2 });
   // shop signs, and cloth over the doors
   signboard(west, plan.by("NOODLES", "DUMPLINGS"), 34.8, 2.75, 0.34, board(0x7a2c24)); signboard(west, plan.by("FANS", "KITES"), 21.2, 2.55, 0.36, board(0x2f4a5c)); signboard(east, plan.by("CANDLES", "LAMP OIL"), 35, 2.75, 0.34, board(0x4a3a2c)); signboard(east, plan.by("TEA", "TEA AGAIN"), 21.2, 2.55, 0.36, board(0x3f5a40));
-  for (const [x, z] of [[-3.42, 31.6], [-3.42, 38], [-3.42, 18], [3.42, 31.6], [3.42, 38.2], [3.42, 18]] as const) { noren(k, x, 2.3, z, 2.1, flags()); for (const e of [-1, 1]) tall(k, [x - Math.sign(x) * 0.32, 2.75, z + e * 1.45], glow()); }
+  for (const [x, z] of [[-3.42, 31.6], [-3.42, 38], [-3.42, 18], [3.42, 31.6], [3.42, 38.2], [3.42, 18]] as const) { noren(k, x, 2.3, z, 2.1, flags()); for (const e of [-1, 1]) tall(k, [x - Math.sign(x) * 0.32, 2.75, z + e * 1.45], glow(), Math.sign(x) * 0.4); }
   // things to get behind. They sit to one side or the other, so there's always a way down the middle
   stall(k, [-2.4, 0, 27], Math.PI / 2, { wares: "fruit", tints: flags() }); stall(k, [2.4, 0, 35], -Math.PI / 2, { wares: "cloth", tints: flags() }); stall(k, [2.4, 0, 24.2], -Math.PI / 2, { wares: "pots", tints: flags() }); crates(k, [-2.5, 0, 22.4], 0.3, 3); barrels(k, [-2.6, 0, 34.8], 3, true); k.prop("wooden_crate_02", 2.7, 0, 28.6, 0.2); k.prop("wooden_crate_01", 2.7, 0.45, 28.6, 0.6); item(k, "bench", 3.3, 0, 21.2, -Math.PI / 2); for (const z of [15.4, 28.8]) for (const s of [-1, 1]) banner(k, s * 3.2, 0, z, 4.2, flags(), s > 0 ? Math.PI / 2 : -Math.PI / 2); k.prop("planter_pot_clay", -3.1, 0, 29.4, 0); k.prop("planter_pot_clay", 3.1, 0, 25.5, 1);
   poster({ k, side: "x+", at: -17 }, "sardine", 36, 1.8, 0.22); poster(east, "moth", 36.2, 1.6, 0.24);
@@ -221,6 +222,6 @@ const paperlanterns: MapPlan = {
   spawns: plan.spawns([[-4.6, TEMPLE, 50.4], [4.6, TEMPLE, 50.4], [-9.4, TEMPLE, 48], [8.8, TEMPLE, 48.6], [-16.6, TEMPLE, 50], [17.6, TEMPLE, 50.6], [-20.4, TEMPLE, 50.6], [21.6, TEMPLE, 49]]),
   posts: plan.posts, menu: { pos: [13.5, 9.6, 24], look: [-3, 6.6, -4] },
   ambience: [{ cue: "wind", at: [0, 12, 0], radius: 45, gain: 0.35 }, { cue: "creak", at: [-5.6, 4, 10.6], radius: 12, gain: 0.5 }, { cue: "creak", at: [5.6, 4, -10.6], radius: 12, gain: 0.5 }, { cue: "fountain", at: [21.6, 0.5, 35.6], radius: 12, gain: 0.35 }],
-  build: (k) => plan.build(k, half, middle),
+  build: (k) => { plan.build(k, half, middle); finish(k, paperlanterns.bounds); },
 };
 export default paperlanterns;
