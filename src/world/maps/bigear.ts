@@ -71,7 +71,7 @@ function base(k: Kit): Built {
   // a deck in front upstairs, the length of the building, and a bridge from it to the roof next door
   landing(k, -14, 10, Y + 3.7, 95.6, 99, { kind: "wood", rails: ["x0"], legs: Y }); for (const [a, b] of [[-14, -8], [-5, 1], [4, 10]] as const) landing(k, a, b, Y + 3.7, 95.6, 95.7, { kind: "wood", rails: ["z0"] });
   landing(k, 10, 12.4, Y + 3.7, 95.6, 103.4, { kind: "wood", rails: ["z0", "x1"], legs: Y }); stairs(k, 11.2, Y, 103.4 + 3.7 * 1.42, "z-", 2, 3.7, { kind: "open", rails: [1, -1], m: paint("woodLight", 0xd8c4a8), rail: "wood" });
-  signboard({ k, side: "z-", at: 95.6 }, plan.by("VISITORS", "LISTENING"), -2, Y + 2.95, 0.55, { board: paint("wood", plan.by(0xa86a34, 0x2f6f7c)) }); poster({ k, side: "x-", at: -14 }, "slipper", 102.6, Y + 1.7, 1);
+  signboard({ k, side: "z-", at: 95.6 }, plan.by("VISITORS", "LISTENING"), -2, Y + 2.95, 0.55, { board: paint("wood", plan.by(0xa86a34, 0x2f6f7c)) }); poster({ k, side: "x-", at: -14 }, "slipper", 104.2, Y + 1.7, 1);
   // what they do all day: listen, write it down, and put it on a shelf
   const U = Y + 3.7, put = (x: number, y: number, z: number, size: V3, draw: (g: Kit, l: Luck) => void) => stand(k, [x, y, z], 0, size, "wood", 0xb88058, draw);
   put(-6, U, 105.4, [3.6, 0.78, 0.8], console); unseen(k, () => k.box("enamel", -6.6, U + 0.78, 105.2, 2.4, 0.5, 0.32, { bevel: 0, tint: 0x8a9894 })); put(5, U, 106, [3, 1.9, 0.5], tapes); put(-6.2, Y, 105.5, [1.7, 0.85, 1.7], model); put(5.9, Y, 105.5, [1.6, 0.78, 0.8], logbook); put(46, TERRACE + 0.05, 119, [3.2, 0.86, 1.8], mending);
