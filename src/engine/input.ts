@@ -1,8 +1,8 @@
 import { numberOn, keysFrom, type Action, type Keys } from "./keys";
 export type { Action } from "./keys";
 
-/** Pixels a browser reports for one notch of a wheel. */
-const NOTCH = 100;
+/** Milliseconds the wheel must rest before the next roll counts. */
+const ROLL_GAP = 180;
 
 export class Input {
   readonly down = new Set<Action>();
@@ -11,9 +11,9 @@ export class Input {
   locked = false;
   /** Read the mouse before macOS or Windows applies its pointer curve. */
   raw = false;
-  /** Smooth: the wheel counts how far it rolled, a notch's worth a step. Off, every tick is one step whatever distance it claims. */
-  smoothWheel = false;
-  private rolled = 0; private rolledAt = 0;
+  /** Each roll of the wheel is one step, however many ticks it has. Off, every tick is a step. */
+  wheelByRoll = true;
+  private rolledAt = -Infinity;
   /** Takes the number keys away from their usual jobs for as long as it's set. */
   onGun: ((key: number) => void) | null = null;
   private lockedAt = 0; private jobs = new Map<string, Action>();
@@ -43,11 +43,9 @@ export class Input {
     document.addEventListener("pointerlockchange", () => { this.locked = document.pointerLockElement === el; this.lockedAt = performance.now(); if (!this.locked) this.down.clear(); this.onLock(this.locked); });
   }
   private roll(e: WheelEvent) {
-    if (!this.smoothWheel) { this.wheel += Math.sign(e.deltaY); return; }
-    // a pause starts a new roll, so half a notch left from the last one doesn't tip the next
-    if (e.timeStamp - this.rolledAt > 200) this.rolled = 0;
-    this.rolledAt = e.timeStamp; this.rolled += e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1);
-    const n = Math.trunc(this.rolled / NOTCH); this.wheel += n; this.rolled -= n * NOTCH;
+    // a roll ends once the wheel rests; ticks and a free wheel's spin-down before then belong to it
+    const fresh = e.timeStamp - this.rolledAt > ROLL_GAP; this.rolledAt = e.timeStamp;
+    if (fresh || !this.wheelByRoll) this.wheel += Math.sign(e.deltaY);
   }
   /** Escape both frees the mouse and reaches the page in some browsers, and it should only do the first. */
   get justFreed() { return !this.locked && performance.now() - this.lockedAt < 300; }
