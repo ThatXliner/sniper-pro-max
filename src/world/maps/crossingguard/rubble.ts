@@ -16,7 +16,8 @@ export function brick(g: Kit, l: Luck, p: V3, yaw = l(0, 6), pitch = l(-0.35, 0.
 export function chunk(g: Kit, l: Luck, p: V3, r: number, thick: number, front: Paint, turn: V3 = [l(0, 6), l(-1.5, -0.5), l(0, 6)], back: Paint = paint("oldBrick", near(l, 0xf0e0d4))) {
   const n = 5 + Math.floor(l(0, 2.2)), { put, way } = turned(p, ...turn), out = Array.from({ length: n }, (_, i): V2 => { const a = (i / n) * Math.PI * 2 + l(-0.3, 0.3), q = r * l(0.62, 1.05); return [Math.cos(a) * q, Math.sin(a) * q * 0.8]; }), t = thick / 2, u0 = l(0, 5), v0 = l(0, 5);
   const inner = out.map(([x, y]): V2 => { const q = l(0.72, 0.98); return [x * q, y * q]; }), uv = (q: V2): V2 => [q[0] + u0, q[1] + v0];
-  g.poly(front.surf, inner.map(([x, y]) => put([x, y, t])), way([0, 0, 1]), inner.map(uv), front.tint, false, false); g.poly(back.surf, [...out].reverse().map(([x, y]) => put([x, y, -t])), way([0, 0, -1]), [...out].reverse().map(uv), back.tint, false, false);
+  // fanned from the middle, since an edge that bites inward turns a fan from a corner inside out
+  const face = (ring: V2[], z: number, m: Paint) => { const q: V2[] = [[0, 0], ...ring, ring[0]!]; g.poly(m.surf, q.map(([x, y]) => put([x, y, z])), way([0, 0, Math.sign(z)]), q.map(uv), m.tint, false, false); }; face(inner, t, front); face([...out].reverse(), -t, back);
   for (let i = 0; i < n; i++) { const a = out[i]!, b = out[(i + 1) % n]!, c = inner[(i + 1) % n]!, d = inner[i]!, L = Math.hypot(b[1] - a[1], b[0] - a[0]) || 1; g.poly(back.surf, [put([a[0], a[1], -t]), put([b[0], b[1], -t]), put([c[0], c[1], t]), put([d[0], d[1], t])], way([(b[1] - a[1]) / L, (a[0] - b[0]) / L, 0.15]), [[u0, v0], [u0 + L, v0], [u0 + L, v0 + thick], [u0, v0 + thick]], back.tint, false, false); }
 }
 /** A lath or a floorboard, snapped. */
