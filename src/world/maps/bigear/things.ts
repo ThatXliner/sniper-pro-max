@@ -127,7 +127,7 @@ export const mug = (g: Kit, p: V3, tint: number) => { lathe(g, "paint", p, [[0.0
 
 /** A pen recorder and the paper it has let run on to the floor, with the one spike anybody ever ringed. Sits on a table `high` up, over the edge at `edge`. */
 export function recorder(g: Kit, l: Luck, x: number, high: number, edge: number) {
-  bit(g, "enamel", x, high, edge - 0.27, 0.52, 0.2, 0.34, 0x6f8288); bit(g, "glass", x, high + 0.2, edge - 0.3, 0.44, 0.015, 0.2, 0xffffff); for (const e of [-0.16, 0, 0.16]) knob(g, x + e, high + 0.06, edge - 0.1, 0.02, 0x404448); 
+  bit(g, "enamel", x, high, edge - 0.27, 0.52, 0.2, 0.34, 0x6f8288); bit(g, "glass", x, high + 0.2, edge - 0.3, 0.44, 0.015, 0.2, 0xffffff); for (const e of [-0.16, 0, 0.16]) knob(g, x + e, high + 0.06, edge - 0.1, 0.02, 0x404448);
   // out over the edge, down, and folded up on the floor
   const W = 0.2, path: V2[] = [[edge - 0.14, high + 0.205], [edge - 0.08, high + 0.2], [edge + 0.03, high + 0.05], [edge + 0.05, high * 0.55], [edge + 0.09, 0.12], [edge + 0.24, 0.02], [edge + 0.62, 0.012], [edge + 0.98, 0.02]], sheet = (i: number, a: number, up = 0): V3 => { const [z, y] = path[i]!, [z2, y2] = path[Math.min(path.length - 1, i + 1)]!, [z0, y0] = path[Math.max(0, i - 1)]!, L = Math.hypot(z2 - z0, y2 - y0); return [x + a + (i > 5 ? (i - 5) * 0.05 : 0), y + ((z2 - z0) / L) * up, z + (-(y2 - y0) / L) * up]; };
   const at = (t: number, a: number, up: number): V3 => { const i = Math.min(path.length - 2, Math.floor(t)), f = t - i, p = sheet(i, a, up), q = sheet(i + 1, a, up); return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f]; };
@@ -165,7 +165,7 @@ export function mending(g: Kit, l: Luck) {
   g.box("paint", 0, 0.8, 0, 3.2, 0.04, 1.8, { solid: false, tint: 0xe4e2d8, bevel: 0 }); for (const z of [-0.88, 0.88]) bit(g, "paint", 0, 0.755, z, 3.2, 0.05, 0.03, 0xb8b8ac); for (const x of [-0.8, 0, 0.8]) bit(g, "zinc", x, 0.76, 0, 0.04, 0.04, 1.76, 0xc0c4c0);
   // a patch let in, and rivets waiting to hold it
   bit(g, "shipPaint", 0.7, 0.84, 0.2, 0.7, 0.012, 0.6, 0xc8d0cc, { yaw: 0.06 }); for (let i = 0; i < 9; i++) bit(g, "zinc", 0.4 + (i % 3) * 0.3, 0.852, -0.05 + Math.floor(i / 3) * 0.25, 0.022, 0.008, 0.022, 0x707470); for (let i = 0; i < 5; i++) bit(g, "zinc", -0.2 + l(-0.12, 0.12), 0.84, 0.5 + l(-0.12, 0.12), 0.02, 0.014, 0.02, 0xb8b0a0);
-  bit(g, "woodLight", 0.05, 0.845, -0.35, 0.34, 0.03, 0.035, 0xb88858, { yaw: 0.7 }); bit(g, "plating", 0.16, 0.84, -0.44, 0.05, 0.05, 0.12, 0x8a8078, { yaw: 0.7 }); mug(g, [-1.35, 0.84, 0.6], 0x8fa8b0); 
+  bit(g, "woodLight", 0.05, 0.845, -0.35, 0.34, 0.03, 0.035, 0xb88858, { yaw: 0.7 }); bit(g, "plating", 0.16, 0.84, -0.44, 0.05, 0.05, 0.12, 0x8a8078, { yaw: 0.7 }); mug(g, [-1.35, 0.84, 0.6], 0x8fa8b0);
 }
 
 /** Somebody's log, on a table 1.6 by 0.8 and 0.78 high: the pen that never stops, and what they made of it. 480 triangles. */

@@ -62,7 +62,7 @@ const beside = (x: number, z: number): V3 => (onSteps(x, z) ? g(STEPS.x + (x < S
 function frontSteps(k: Kit, Y: number) {
   const { x, w, from, to } = STEPS, y = land.y(x, from) - 0.02, m = paint("concrete", 0xe0dccc); stairs(k, x, y, from, "z+", w, Y - y, { run: to - from, m }); k.slab("concrete", x - w / 2, x + w / 2, Y - 0.7, Y, to, 89, { bevel: 0, tint: m.tint });
   // a kerb down each side, so that the bank stays off them
-  seen(k, (g) => { for (const e of [-1, 1]) prism(g, paint("concrete", 0xcfcabc), "x", x + e * (w / 2 + 0.13) - 0.14, x + e * (w / 2 + 0.13) + 0.14, [[from - 0.35, y - 0.5], [from - 0.35, y + 0.22], [from, y + 0.24], [to, Y + 0.16], [to + 0.5, Y + 0.16], [to + 0.5, Y - 0.6]], false); });
+  seen(k, (g) => { for (const e of [-1, 1]) { const c = x + e * (w / 2 + 0.13), kerb = (o: V2[]) => prism(g, paint("concrete", 0xcfcabc), "x", c - 0.14, c + 0.14, o, false); kerb([[from - 0.35, y - 0.5], [from - 0.35, y + 0.22], [from, y + 0.24], [from, y - 0.5]]); kerb([[from, y - 0.5], [from, y + 0.24], [to, Y + 0.16], [to + 0.5, Y + 0.16], [to + 0.5, Y - 0.6]]); } });
 }
 function base(k: Kit): Built {
   const st = plan.by(VISITOR, SCIENCE), Y = TERRACE + 0.05;
@@ -90,7 +90,7 @@ function base(k: Kit): Built {
   tank(k, 15, Y, 113.4, { r: 1.6, high: 2.4, legs: 3 }); crates(k, g(35, 113), 0.4); barrels(k, g(58, 117), 5); pallet(k, g(57.6, 121), 0.2, { load: "boxes" }); barriers(k, land, [[28, 98], [33, 99.6]]); lampPost(k, g(19.4, 90), -Math.PI / 2); lampPost(k, g(19, 116), -Math.PI / 2); fence(k, land, [[-24, 91], [-24, 116]], { kind: "wire", h: 2 });
   // a small dish for practice, on a mount you can climb
   k.cyl("concrete", 60, land.sit(60, 88, 2) - 0.2, 88, 2.4, 2.2, 1.6, 16, { tint: 0xd8d4c4 }); const sy = land.y(60, 88); instead(k, () => {
-    k.cyl("shipPaint", 60, land.y(60, 88) + 1.2, 88, 0.7, 0.5, 2.6, 14, { tint: 0xe8e8e0 }); 
+    k.cyl("shipPaint", 60, land.y(60, 88) + 1.2, 88, 0.7, 0.5, 2.6, 14, { tint: 0xe8e8e0 });
     placed(k, [60, land.y(60, 88) + 4.8, 88], 2.5, () => { const N = 20, P = (r: number, i: number, u: number): V3 => [Math.cos((i / N) * 6.28318) * r, u + r * r * 0.075, Math.sin((i / N) * 6.28318) * r]; for (let i = 0; i < N; i++) for (const [a, b] of [[0.01, 2], [2, 3.6]] as const) { for (const [t, u] of [[1, 0], [-1, -0.1]] as const) { const q = [P(a, i, u), P(a, i + 1, u), P(b, i + 1, u), P(b, i, u)], n: V3 = [0, t, 0]; k.poly("limewash", t > 0 ? q : [...q].reverse(), n, (t > 0 ? q : [...q].reverse()).map((p): V2 => [p[0], p[2]]), 0xf0f0e8); } } for (const a of [0, 2.1, 4.2]) beam(k, paint("shipPaint", 0x8a9296), [Math.cos(a) * 3.4, 0.85, Math.sin(a) * 3.4], [0, 2.8, 0], 0.07); k.cyl("shipPaint", 0, 2.6, 0, 0.25, 0.25, 0.4, 10, { solid: false, tint: 0xd8583a }); }, { pitch: -0.62 });
   }, (g) => { const l = luck([60, sy, 88]), top = land.sit(60, 88, 2) + 1.4; lathe(g, "shipPaint", [60, top, 88], [[1.05, 0], [1.05, 0.08], [0.7, 0.14], [0.6, 0.14]], { seg: 14, tint: 0xe8e8e0 }); g.cyl("shipPaint", 60, top + 0.1, 88, 0.62, 0.5, sy + 4 - top, 14, { solid: false, caps: false, tint: 0xe8e8e0 }); g.cyl("plating", 60, sy + 3.96, 88, 0.64, 0.64, 0.2, 14, { solid: false, tint: 0x8a9296 }); for (let i = 0; i < 8; i++) { const t = (i / 8) * 6.28318; bit(g, "zinc", 60 + Math.cos(t) * 0.9, top + 0.08, 88 + Math.sin(t) * 0.9, 0.07, 0.05, 0.07, 0xa8a8a0); } placed(g, [60, sy + 4.8, 88], 2.5, () => little(g, l), { pitch: -0.62 }); });
   return main;
