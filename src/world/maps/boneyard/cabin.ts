@@ -4,7 +4,7 @@ import { blend, near, type Luck } from "../../parts/hand";
 import { forgotten } from "../../parts/marks";
 import { rgb } from "../../parts/mesh";
 import { bottle, cup, mug, write } from "../../parts/odds";
-import { DEG, ROUND, TAU, crate, cutCorners, drawn, face, isDoor, sheet, times, type Hull } from "./skin";
+import { DEG, ROUND, TAU, crate, cutCorners, drawn, face, isDoor, sheet, times, turned, type Hull } from "./skin";
 
 /** Inside a cabin, from z -9 to 9: the lining, the windows as you see them from your seat, lockers and whatever is left. */
 export interface Inside { F: number; /** cut open at the back, and at the front */ ends: [boolean, boolean]; lit: boolean; inside: "seats" | "bare" | "home" | "masks"; stripe: number; old: boolean }
@@ -26,7 +26,7 @@ export function cabin(g: Kit, h: Hull, l: Luck, o: Inside) {
       if (!open) { strip(prof[1]!, prof[2]!, z0 + 0.012, z1 - 0.012, c); strip(prof[2]!, prof[3]!, z0 + 0.012, z1 - 0.012, c); strip([0.8, F + 1.8], [0.795, F + 1.86], z0 + BIN / 2 - 0.1, z0 + BIN / 2 + 0.1, 0x7a7c78); }
       else { strip([1.2, F + 1.68], [1.2, F + 1.96], z0, z1, 0x4a4840); strip([0.92, F + 1.67], [1.2, F + 1.69], z0, z1, 0x8a8678); const q: V3[] = [[x(0.79), F + 1.94, z0 + 0.03], [x(0.79), F + 1.94, z1 - 0.03], [x(0.55), F + 2.06, z1 - 0.03], [x(0.55), F + 2.06, z0 + 0.03]]; sheet(g, "paint", e > 0 ? q.reverse() : q, 0xd8d4c8, c); if (l.one(2)) { const m = l(z0 + 0.35, z1 - 0.35), t = l.pick([0xb03a34, 0x2f5f8f, 0x5a4636, 0xd8a83a]); crate(g, "cloth", Math.min(x(0.9), x(1.18)), Math.max(x(0.9), x(1.18)), F + 1.68, F + 1.87, m - 0.24, m + 0.24, t, e > 0 ? "y-x+" : "y-x-"); } }
     }
-    for (const z of [-6.5, 6.5]) { const q = prof.map(([a, y]): V3 => [x(a), y, z]); face(g, "paint", z * e > 0 ? q.reverse() : q, 0xc8c4b8); }
+    for (const z of [-6.5, 6.5]) { const q = prof.map(([a, y]): V3 => [x(a), y, z]); face(g, "paint", z * e > 0 ? turned(q) : q, 0xc8c4b8); }
     if (e > 0) for (const z of [-7.5, 7.5]) { const p = h.at(wall(e, 46), z, -0.12), t: V3 = [Math.sin(46 * DEG), -Math.cos(46 * DEG), 0]; face(g, "paint", [[-0.24, 0.075], [0.24, 0.075], [0.24, -0.075], [-0.24, -0.075]].map(([u, v]): V3 => [p[0] + t[0] * -v!, p[1] - t[1] * v!, z + u!]).reverse(), 0x2f7a4a); }
   }
   for (const z of [-6, 0, 6]) { const y = Y + 1.72, s = o.lit ? ("lampWarm" as const) : ("paint" as const); face(g, s, [[-0.13, y, z - 1.2], [0.13, y, z - 1.2], [0.13, y, z + 1.2], [-0.13, y, z + 1.2]], 0xc8c4b8); for (const e of [-1, 1]) face(g, s, (e > 0 ? [[0.13, y, z - 1.2], [0.2, y + 0.06, z - 1.2], [0.2, y + 0.06, z + 1.2], [0.13, y, z + 1.2]] : [[-0.2, y + 0.06, z - 1.2], [-0.13, y, z - 1.2], [-0.13, y, z + 1.2], [-0.2, y + 0.06, z + 1.2]]) as V3[], 0xc8c4b8); }

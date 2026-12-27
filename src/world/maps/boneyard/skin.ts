@@ -14,8 +14,10 @@ export function face(g: Kit, s: SurfaceId, p: V3[], tint: number | Readonly<V3>,
   const b = batch(g, s), t = surfaceOf(s).tile, c = typeof tint === "number" ? linear(tint) : tint, q = b.pos.length / 3, x = Math.abs(nx), y = Math.abs(ny), z = Math.abs(nz), U = x > y && x > z ? 2 : 0, V = !U && y > z ? 2 : 1;
   for (let i = 0; i < p.length; i++) { const v = p[i]!, w = uv?.[i]; vertex(b, v[0], v[1], v[2], nx, ny, nz, (w ? w[0] : v[U]!) / t, (w ? w[1] : v[V]!) / t, shade ? times(c, shade[i]!) : c); if (i > 1) b.idx.push(q, q + i - 1, q + i); }
 }
+/** The other way round, from the same first corner, so that one with a dent still fans out right. */
+export const turned = (p: V3[]): V3[] => [p[0]!, ...p.slice(1).reverse()];
 /** The same, seen from both sides. Cloth already is. */
-export const sheet = (g: Kit, s: SurfaceId, p: V3[], tint: number, back = tint) => { face(g, s, p, tint); if (s !== "cloth") face(g, s, [...p].reverse(), back); };
+export const sheet = (g: Kit, s: SurfaceId, p: V3[], tint: number, back = tint) => { face(g, s, p, tint); if (s !== "cloth") face(g, s, turned(p), back); };
 /** A box with square edges, without the sides named in `skip`: x+ x- y+ y- z+ z-. */
 export function crate(g: Kit, s: SurfaceId, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, tint: number, skip = "y-") {
   const has = (k: string) => !skip.includes(k);
@@ -42,7 +44,7 @@ export class Hull {
   way(a: number, z: number): V3 { const e = 0.35, [r0, y0] = this.ring(z - e), [r1, y1] = this.ring(z + e), c = Math.cos(a), s = Math.sin(a), d = (r1 - r0 + (y1 - y0) * s) / (2 * e), l = Math.hypot(1, d); return [c / l, s / l, -d / l]; }
   /** Skin between the angles `A` and the places `Z`, or part of it laid `out` over the rest. `col` gets the band, then the corner. */
   lay(g: Kit, s: SurfaceId, A: readonly number[], Z: readonly number[], out: number, col: Readonly<V3> | ((i: number, a: number, z: number) => Readonly<V3>), o: { flip?: boolean; skip?: (i: number, j: number) => boolean; mark?: MarkId; strength?: number } = {}) {
-    const b = batch(g, s), tile = surfaceOf(s).tile, sg = o.flip ? -1 : 1, f = typeof col === "function" ? col : null, m = o.mark ? MARKS[o.mark] : null, n = A.length - 1;
+    const b = batch(g, s), tile = surfaceOf(s).tile, sg = !!o.flip !== Z[Z.length - 1]! < Z[0]! ? -1 : 1, f = typeof col === "function" ? col : null, m = o.mark ? MARKS[o.mark] : null, n = A.length - 1;
     for (let i = 0; i < n; i++) {
       const q = b.pos.length / 3; for (const z of Z) for (const e of [i, i + 1]) { const a = A[e]!, p = this.at(a, z, out), w = this.way(a, z), u = m ? (m[0] + 1.5 + ((m[2] - 3) * (z - Z[0]!)) / (Z[Z.length - 1]! - Z[0]!)) / MARK_SHEET : (a * 1.93) / tile, v = m ? 1 - (m[1] + 1.5 + (m[3] - 3) * (1 - e / n)) / MARK_SHEET : z / tile; vertex(b, p[0], p[1], p[2], w[0] * sg, w[1] * sg, w[2] * sg, u, v, f ? f(i, a, z) : (col as V3)); if (m) (b.fade ??= []).push(o.strength ?? 1); }
       for (let j = 0; j < Z.length - 1; j++) { if (o.skip?.(i, j)) continue; const p = q + j * 2; if (A[n]! > A[0]! !== !!o.flip) b.idx.push(p, p + 1, p + 3, p, p + 3, p + 2); else b.idx.push(p, p + 3, p + 1, p, p + 2, p + 3); }

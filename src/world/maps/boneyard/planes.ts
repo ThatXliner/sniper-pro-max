@@ -27,7 +27,7 @@ function badge(P: (x: number, y: number, lift: number) => V3, draw: (pts: V3[], 
   fan(ring(1, 20), field, 1);
   if (what === "sun") { put(ring(0.42, 12), ink, 2); for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU, c = Math.cos, s = Math.sin; put([[c(a - 0.17) * 0.52, s(a - 0.17) * 0.52], [c(a) * 0.86, s(a) * 0.86], [c(a + 0.17) * 0.52, s(a + 0.17) * 0.52]], ink, 2); } }
   else if (what === "star") fan(Array.from({ length: 10 }, (_, i): V2 => { const a = Math.PI / 2 + (i / 10) * TAU, r = i % 2 ? 0.33 : 0.82; return [Math.cos(a) * r, Math.sin(a) * r]; }), ink, 2);
-  else if (what === "moon") for (let i = 0; i < 8; i++) { const c = (t: number, r: number, x: number): V2 => { const a = -1.9 + (t / 8) * 3.8; return [Math.cos(a) * r * (x ? 0.62 : 1) - 0.2, Math.sin(a) * r]; }; put([c(i, 0.76, 0), c(i + 1, 0.76, 0), c(i + 1, 0.76, 1), c(i, 0.76, 1)], ink, 2); }
+  else if (what === "moon") for (let i = 0; i < 8; i++) { const c = (t: number, r: number, x: number): V2 => { const a = (t / 8 - 0.5) * Math.PI; return [Math.cos(a) * r * (x ? 0.62 : 1) - 0.2, Math.sin(a) * r]; }; put([c(i, 0.76, 0), c(i + 1, 0.76, 0), c(i + 1, 0.76, 1), c(i, 0.76, 1)], ink, 2); }
   else if (what === "bolt") { put([[0.1, 0.8], [-0.45, -0.1], [0.05, -0.1]], ink, 2); put([[-0.05, 0.1], [0.45, 0.1], [-0.15, -0.8]], ink, 2); }
   else if (what === "egg") { put(ring(0.68, 14, 0, 0, 0.85), ink, 2); put(ring(0.28, 10, 0.1, 0.06), 0xe8a020, 3); }
   else { for (const e of [-1, 1]) { put([[0, -0.1], [e * 0.42, 0.42], [e * 0.36, 0.14]] as V2[], ink, 2); put([[e * 0.42, 0.42], [e * 0.86, 0.12], [e * 0.36, 0.14]], ink, 2); } put([[-0.13, 0.05], [0, -0.42], [0.13, 0.05], [0, 0.24]], ink, 2); }
