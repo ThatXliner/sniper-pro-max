@@ -26,6 +26,8 @@ const g = (x: number, z: number, up = 0): V3 => land.at(x, z, up);
 interface Cover { x: number; z: number; kind: number; yaw: number; out: V2 }
 const busy = (x: number, z: number) => Math.abs(x) < 9 || Math.abs(x - 0.19 * z) < 11 || Math.hypot(x + 13 + ((z - 38) * 17) / 62, 0) < 7.5 || (x < -46 && Math.abs(z - 26) < 5) || (z < 8 && Math.abs(x) > 60);
 const covers: Cover[] = []; for (const [d, gap, lag] of [[11.5, 14.5, 0], [27.5, 13.5, 0.5]] as const) { const line = trace(Array.from({ length: 41 }, (_, i) => ring(-88 + i * 4.4, d)), 1); let run = gap * lag, n = 0; for (let i = 1; i < line.length; i++) { const [x, z] = line[i]!, [a, b] = line[i - 1]!; run += Math.hypot(x - a, z - b); if (run < gap || busy(x, z) || land.clear(x, z) < 4.6 || land.slope(x, z, 2) > 0.3) continue; run = 0; const L = Math.hypot(x, z); covers.push({ x, z, kind: (n++ * 3 + (d > 20 ? 1 : 0)) % 7, yaw: Math.atan2(x - a, z - b), out: [x / L, z / L] }); } }
+// two that the even spacing puts badly: a truck over the foot of the stair at z 26, and barriers up on a crest of spoil
+Object.assign(covers[0]!, { x: -68.2, z: 41.5, yaw: 0.03 }); Object.assign(covers[1]!, { x: -53.4, z: 66.6 });
 
 function benches(k: Kit) {
   for (const { x, z, kind, yaw, out: [ox, oz] } of covers) {
