@@ -13,7 +13,7 @@ import { Glazing } from "./panes";
 import { fallsMaterial } from "./falls";
 import { lampAirMaterial, lensMaterial } from "./lens";
 import { bound } from "./bound";
-import { LAYER, lit, shared } from "./lighting";
+import { LAYER, everywhere, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
 import { layFloor } from "../game/floor";
 import type { Nav } from "../game/nav";
@@ -219,7 +219,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   scene.backgroundRotation.y = scene.environmentRotation.y = meta.skyTurn as number;
 
   const lamp = new THREE.DirectionalLight(new THREE.Color(...def.sky.sunColor), 1);
-  lamp.position.copy(sun); group.add(lamp);
+  lamp.layers = everywhere(); lamp.position.copy(sun); group.add(lamp);
   scene.add(group);
   stage("Waiting on textures"); await texturesReady(); stage("Building the map", "map");
   pipe.setLook(def.look, def.sky.sunColor);

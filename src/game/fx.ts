@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { LAYER, lit, shared, GI_GLSL } from "../engine/lighting";
+import { LAYER, everywhere, lit, shared, GI_GLSL } from "../engine/lighting";
 import type { Collision } from "../engine/world";
 import { surfaceOf, type Impact } from "../world/surfaces";
 import type { Thrown } from "./bullets";
@@ -76,7 +76,7 @@ export class Fx {
     // a musket's ramrod, tip at the origin and pointing along z. Twice as thick as it is in the hand, or nobody would see it
     const rod = new THREE.LatheGeometry([[0, 0], [0.018, 0], [0.021, 0.014], [0.012, 0.045], [0.0105, 1.02], [0, 1.02]].map(([x, y]) => new THREE.Vector2(x, y)), 10).rotateX(-Math.PI / 2), steel = lit(new THREE.MeshStandardMaterial({ color: 0xd2d4d6, metalness: 0.3, roughness: 0.35, side: THREE.DoubleSide }), "prop");
     for (let i = 0; i < RODS; i++) { const mesh = new THREE.Mesh(rod, steel); mesh.visible = false; mesh.layers.enable(LAYER.dynShadow); this.rods.push({ mesh, life: 0, stuck: -1, lie: new THREE.Quaternion() }); }
-    this.group.add(pm, tm, this.holes, ...this.bitMeshes, ...this.rods.map((r) => r.mesh), this.flash);
+    this.flash.layers = everywhere(); this.group.add(pm, tm, this.holes, ...this.bitMeshes, ...this.rods.map((r) => r.mesh), this.flash);
   }
 
   emit(o: Partial<Omit<P, "color" | "pos" | "vel" | "life">> & { pos: THREE.Vector3; vel?: THREE.Vector3; color: number; life: number }) {

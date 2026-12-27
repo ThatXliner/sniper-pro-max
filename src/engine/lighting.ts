@@ -299,3 +299,5 @@ export class SunShadows {
 }
 
 export const LAYER = { main: 0, staticShadow: 1, dynShadow: 2 } as const;
+/** For a light: every layer. If the shadow passes couldn't see one, three would count the lights again between them and the picture, and look up the shader of everything on the map twice over, every frame. */
+export const everywhere = () => { const l = new THREE.Layers(); l.enableAll(); return l; };
