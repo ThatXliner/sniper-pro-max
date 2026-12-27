@@ -1,13 +1,18 @@
 import type { Kit, MapPlan } from "../kit";
+import { instead, luck, seen } from "../parts/hand";
+import { strip } from "../parts/wear";
 import { broadleaf } from "../parts/green";
 import { skin, skyline, surround } from "../parts/buildings";
-import { around, beam, on, paint, solid, type Face, type Rect, type V3 } from "../parts/forms";
+import { around, beam, on, paint, solid, unseen, type Face, type Rect, type V3 } from "../parts/forms";
 import { item, pendant, signboard } from "../parts/inside";
 import { barrier } from "../steelwork";
 import { MOODS } from "../parts/moods";
 import { place, Plan } from "../parts/plan";
-import { bridge, rail, stairs, takeoff } from "../parts/ways";
+import { bridge, stairs, takeoff } from "../parts/ways";
 import { BACKING, BRASS, DARK, HALF, HIGH, OAK, shelved, stack, steps, wainscot, wallCase } from "./readingroom/books";
+import { chart } from "./readingroom/heaven";
+import { boardAt, fine, lug, openBook, paper, on3, pileUp, tome } from "./readingroom/joinery";
+import { candles, drawer, glazed, hearth, reading, sitter, store, straightRail, trolley } from "./readingroom/things";
 import { arcRail, arcWall, chair, desk, dome, drum, lampAt, orrery, polar, ring, spokes, SPRING, world } from "./readingroom/rotunda";
 
 /*
@@ -50,7 +55,7 @@ function deck(k: Kit, x0: number, x1: number, y: number, z0: number, z1: number,
 function edge(k: Kit, axis: "x" | "z", at: number, y: number, a: number, b: number, panels: [number, number][], open: [number, number][] = []) {
   const P = (u: number): V3 => (axis === "z" ? [at, y, u] : [u, y, at]), all = [...panels.map((p) => ({ p, kind: 1 })), ...open.map((p) => ({ p, kind: 0 }))].sort((p, q) => p.p[0] - q.p[0]); let from = a;
   for (const { p: [u, v], kind } of [...all, { p: [b, b] as [number, number], kind: 0 }]) {
-    if (u - from > 0.15) rail(k, P(from), P(u), "bars", BRASS); from = v; if (!kind) continue; const m = (u + v) / 2, L = v - u, put = (w: number, h0: number, h: number, l: number, p: typeof wood, hard: boolean) => (axis === "z" ? k.box(p.surf, at, y + h0, m, w, h, l, { tint: p.tint, solid: hard, bevel: 0.012 }) : k.box(p.surf, m, y + h0, at, l, h, w, { tint: p.tint, solid: hard, bevel: 0.012 }));
+    if (u - from > 0.15) straightRail(k, P(from), P(u)); from = v; if (!kind) continue; const m = (u + v) / 2, L = v - u, put = (w: number, h0: number, h: number, l: number, p: typeof wood, hard: boolean) => (axis === "z" ? k.box(p.surf, at, y + h0, m, w, h, l, { tint: p.tint, solid: hard, bevel: 0.012 }) : k.box(p.surf, m, y + h0, at, l, h, w, { tint: p.tint, solid: hard, bevel: 0.012 }));
     put(0.14, 0, 0.94, L, wood, true); put(0.24, 0.92, 0.07, L + 0.06, dark, false); put(0.2, 0, 0.14, L + 0.04, dark, false); const n = Math.max(1, Math.round(L / 0.8)); for (let i = 0; i < n; i++) { const c = u + (L * (i + 0.5)) / n; if (axis === "z") k.box("wood", at, y + 0.24, c, 0.17, 0.56, L / n - 0.2, { solid: false, tint: 0xf4cc9c, bevel: 0.01 }); else k.box("wood", c, y + 0.24, at, L / n - 0.2, 0.56, 0.17, { solid: false, tint: 0xf4cc9c, bevel: 0.01 }); }
   }
 }
@@ -63,18 +68,21 @@ function galleries(k: Kit, hue: ReturnType<typeof paint>) {
   deck(k, -X, X, L1, WALL, END, [WELL]); deck(k, -G2, G2, L2, E2, END); k.slab(iron.surf, -G1, G1, L1 - 0.5, L1 + 0.03, WALL - 0.14, WALL + 0.06, { bevel: 0, tint: iron.tint, solid: false }); k.slab(iron.surf, -G2, G2, L2 - 0.46, L2 + 0.03, E2 - 0.07, E2 + 0.07, { bevel: 0, tint: iron.tint, solid: false });
   for (const x of [-13, -6.5, 0, 6.5, 13]) { k.cyl("enamel", x, L1, E2 + 0.12, 0.09, 0.08, L2 - L1 - 0.3, 10, { tint: iron.tint }); }
   // up from the hall on the east, on up from the first gallery on the west
-  const [, , h1] = stairs(k, 16.12, 0, 25, "z-", 1.5, L1, { kind: "open", m: wood, rails: [1, -1], tint: BRASS }); deck(k, 15.37, G1, L1, h1 - 1.6, h1); rail(k, [15.41, L1, h1 - 1.56], [15.41, L1, h1], "bars", BRASS); rail(k, [15.41, L1, h1 - 1.56], [G1, L1, h1 - 1.56], "bars", BRASS);
-  const [, , h2] = stairs(k, -17.8, L1, 26, "z-", 1.35, L2 - L1, { kind: "open", m: wood, rails: [1, -1], tint: BRASS }); deck(k, -G2, -17.1, L2, h2 - 1.6, h2); rail(k, [-17.14, L2, h2 - 1.56], [-17.14, L2, h2], "bars", BRASS); rail(k, [-G2, L2, h2 - 1.56], [-17.14, L2, h2 - 1.56], "bars", BRASS);
+  const [, , h1] = stairs(k, 16.12, 0, 25, "z-", 1.5, L1, { kind: "open", m: wood, rails: [1, -1], tint: BRASS }); deck(k, 15.37, G1, L1, h1 - 1.6, h1); straightRail(k, [15.41, L1, h1 - 1.56], [15.41, L1, h1]); straightRail(k, [15.41, L1, h1 - 1.56], [G1, L1, h1 - 1.56]);
+  const [, , h2] = stairs(k, -17.8, L1, 26, "z-", 1.35, L2 - L1, { kind: "open", m: wood, rails: [1, -1], tint: BRASS }); deck(k, -G2, -17.1, L2, h2 - 1.6, h2); straightRail(k, [-17.14, L2, h2 - 1.56], [-17.14, L2, h2]); straightRail(k, [-G2, L2, h2 - 1.56], [-17.14, L2, h2 - 1.56]);
   // the edges. Panels are where people hold, gaps are where they jump
   edge(k, "z", G1, L1, 0, WALL, [[9.4, 12], [20.6, 23.2]], [[1.4, 3.8], [13.6, 16], [h1 - 1.6, h1]]); edge(k, "z", -G1, L1, 0, WALL, [[4.6, 7.2], [18.4, 20]], [[12.4, 15]]);
   edge(k, "z", G2, L2, 0, E2, [[6, 8.6], [16, 18.6]], [[0, 0.01]]); edge(k, "z", -G2, L2, 0, E2, [[6, 8.6], [13.4, 16]], [[1.4, 3.8], [h2 - 1.6, h2]]);
   edge(k, "x", WALL, L1, -G1, G1, [[-13.6, -10.8], [-1.8, 1.8], [10.8, 13.6]], [[-9.2, -6.8], [6.8, 9.2], [-4.4, -2.2], [2.2, 4.4]]); edge(k, "x", E2, L2, -G2, G2, [[-9, -6], [6, 9]]);
   for (const x of [-8, -3.3, 3.3, 8]) takeoff(k, [x - 0.9, WALL - 0.02], [x + 0.9, WALL - 0.02], L1 + 0.03); takeoff(k, [G1 + 0.04, 13.7], [G1 + 0.04, 15.9], L1 + 0.03); takeoff(k, [-G1 - 0.04, 12.5], [-G1 - 0.04, 14.9], L1 + 0.03);
-  rail(k, [WELL[0], L1, WELL[2]], [WELL[1], L1, WELL[2]], "bars", BRASS); rail(k, [WELL[0], L1, WELL[2]], [WELL[0], L1, WELL[3]], "bars", BRASS);
+  straightRail(k, [WELL[0], L1, WELL[2]], [WELL[1], L1, WELL[2]]); straightRail(k, [WELL[0], L1, WELL[2]], [WELL[0], L1, WELL[3]]);
   bridge(k, [11.7, L1 + 0.02, 2.6], [G1 + 0.04, L1 + 0.02, 2.6], { kind: "steel", w: 2.3, tint: 0x3f6a60 }); bridge(k, [-G2 - 0.04, L2 + 0.02, 2.6], [-11.7, L2 + 0.02, 2.6], { kind: "steel", w: 2.3, tint: 0x3f6a60 });
   // the end wall: shelves on every floor, and the side's own colour between
   k.slab(hue.surf, -X, X, 0, SPRING, END, END + 0.5, { bevel: 0, tint: hue.tint }); const f: Face = { k, side: "z-", at: END };
   for (const [a, b] of [[-20.6, -12.4], [-10.8, -3.4], [3.4, 5], [12.2, 20.6]] as const) wallCase(f, a, b, L1, 2.9); for (const [a, b] of [[-20.6, -12.4], [-10.8, -3.4], [3.4, 10.8], [12.4, 20.6]] as const) wallCase(f, a, b, L2, 2.7);
+  // and in between: panelling, the founders who gave less, and the world as it was thought to be
+  seen(k, (g) => { const e: Face = { ...f, k: g }; for (const [a, b] of [[-12.3, -10.9], [-3.3, 3.3]] as const) { place(g, { y: L1 }, () => panel(e, a, b)); place(g, { y: L2 }, () => panel(e, a, b)); } place(g, { y: L2 }, () => panel(e, 10.9, 12.3));
+    chart(g, e, 0, L1 + 2.45, 2.9, 1.45); strip(e, "runoff", -3.3, 3.3, L1 + 3.05, 0.65, { tint: 0x3a2820, strength: 0.5 }); for (const [u, y, h, who] of [[-2.55, L1 + 1.85, 1.15, 31], [2.55, L1 + 1.85, 1.15, 32], [-11.6, L1 + 1.9, 1.2, 33], [6.6, L1 + 1.5, 1.5, 34], [8.7, L1 + 1.35, 1.75, 35], [10.8, L1 + 1.5, 1.5, 36], [-2.2, L2 + 1.85, 1.2, 37], [0, L2 + 1.8, 1.4, 38], [2.2, L2 + 1.85, 1.2, 39], [-11.6, L2 + 1.85, 1.2, 40], [11.6, L2 + 1.85, 1.2, 41]] as const) sitter(g, e, u, y, h, who + plan.by(0, 11)); });
 }
 
 // ---------------------------------------------------------------- where each side gets up
@@ -87,22 +95,24 @@ function lobby(k: Kit, hue: ReturnType<typeof paint>, cloth: number) {
   signboard(hall, plan.by("NO RUNNING", "NO SHOUTING"), 0, 3.05, 0.34, { board: paint("paint", 0x2f4a40), ink: 0xf0d890 });
   stairs(k, 5.25, 0, 33.1, "x+", 1.5, L1, { kind: "open", m: wood, rails: [-1], tint: BRASS });
   // a card cabinet inside the middle door, so nobody is shot where they stand
-  k.slab("wood", -2, 2, 0, 1.5, 30.4, 31, { tint: OAK }); for (const e of [-1, 1]) for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) { k.box("wood", -1.76 + i * 0.44, 0.16 + j * 0.32, 30.7 + e * 0.305, 0.4, 0.28, 0.02, { solid: false, bevel: 0, tint: j % 2 ? 0xffd8a8 : 0xf0c898 }); k.box("enamel", -1.76 + i * 0.44, 0.27 + j * 0.32, 30.7 + e * 0.32, 0.1, 0.05, 0.02, { solid: false, bevel: 0, tint: BRASS }); } k.slab("wood", -2.06, 2.06, 1.5, 1.57, 30.34, 31.06, { tint: DARK, bevel: 0.015 }); k.prop("marble_bust_01", -1.2, 1.57, 30.7, Math.PI); lampAt(k, 1.1, 1.57, 30.7, 0);
+  k.slab("wood", -2, 2, 0, 1.5, 30.4, 31, { tint: OAK }); for (const e of [-1, 1]) for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) { seen(k, (g) => drawer(boardAt(g, [-1.76 + i * 0.44, 0.3 + j * 0.32, 30.7 + e * 0.3], e > 0 ? 0 : Math.PI), 0.4, 0.28, luck([i, j, 30 + e], 5))); unseen(k, () => { k.box("wood", -1.76 + i * 0.44, 0.16 + j * 0.32, 30.7 + e * 0.305, 0.4, 0.28, 0.02, { solid: false, bevel: 0, tint: j % 2 ? 0xffd8a8 : 0xf0c898 }); k.box("enamel", -1.76 + i * 0.44, 0.27 + j * 0.32, 30.7 + e * 0.32, 0.1, 0.05, 0.02, { solid: false, bevel: 0, tint: BRASS }); }); } k.slab("wood", -2.06, 2.06, 1.5, 1.57, 30.34, 31.06, { tint: DARK, bevel: 0.015 }); k.prop("marble_bust_01", -1.2, 1.57, 30.7, Math.PI); lampAt(k, 1.1, 1.57, 30.7, 0); seen(k, (g) => { pileUp(g, [0.1, 1.57, 30.72], 1.4, 6, plan.by(3, 40)); pileUp(g, [-0.3, 1.57, 30.66], 1.9, 3, plan.by(17, 71)); });
   k.slab("carpet", -16, 4.4, 0, 0.012, 31.4, 33.2, { solid: false, bevel: 0, tint: cloth });
-  item(k, "lockers", -6, 0, END, Math.PI); item(k, "lockers", -7.8, 0, END, Math.PI); item(k, "bench", -12.6, 0, END, Math.PI); item(k, "sofa", -3, 0, END, Math.PI); item(k, "desk", 14.6, 0, END, Math.PI); item(k, "shelves", 17.4, 0, END, Math.PI); item(k, "shelves", 19.2, 0, END, Math.PI); item(k, "cabinet", 1.4, 0, END, Math.PI); item(k, "bookcase", -16, 0, END, Math.PI); item(k, "bookcase", -17.5, 0, END, Math.PI);
+  item(k, "lockers", -6, 0, END, Math.PI); item(k, "lockers", -7.8, 0, END, Math.PI); item(k, "bench", -12.6, 0, END, Math.PI); item(k, "sofa", -3, 0, END, Math.PI); item(k, "desk", 14.6, 0, END, Math.PI); for (const x of [17.4, 19.2]) instead(k, () => item(k, "shelves", x, 0, END, Math.PI), (g) => place(g, { x, z: END, yaw: Math.PI }, () => store(g))); item(k, "cabinet", 1.4, 0, END, Math.PI); item(k, "bookcase", -16, 0, END, Math.PI); item(k, "bookcase", -17.5, 0, END, Math.PI);
   cart(k, -14.6, 29.6, 0.3); cart(k, 7.2, 29.4, 1.5); for (const [x, z, a] of [[6.6, 31.6, 0.2], [-5.2, 29.2, 0.5]] as const) { k.prop("cardboard_box_01", x, 0, z, a); k.prop("cardboard_box_01", x + 0.5, 0, z + 0.1, a + 0.4); }
   for (const x of [-16, -5.4, 5.4, 15.6]) pendant(k, x, H, 31, 0.35, 30, 0x2f6a58);
 }
 /** Somebody who gave the library money, `h` tall in a gilt frame. */
 function portrait(f: Face, u: number, y: number, h: number, who: number) {
-  const w = h * 0.78, [ground, coat, skinTone, hair] = ([[0x4a7470, 0x7a3a34, 0xe8b890, 0x5a4030], [0x8a7450, 0x3a4a6a, 0xc08860, 0x2a2420], [0x5a6a88, 0xb89058, 0xf0c8a4, 0xd8d0c4], [0x7a4a48, 0x3a5a48, 0x8a5a40, 0x302824], [0x6a7a5a, 0x5a3a5a, 0xe0b088, 0xb06a38]] as const)[who % 5]!;
-  const at = (x: number, lo: number, ww: number, hh: number, o: number, tint: number) => on(f, "cloth", u + x * h, y + lo * h, o, ww * h, hh * h, 0.012, { tint });
-  on(f, "enamel", u, y, 0.04, w, h, 0.06, { tint: BRASS, bevel: 0.025 }); at(0, 0.08, 0.62, 0.84, 0.072, ground); at(0, 0.08, 0.5, 0.2, 0.08, coat); at(0, 0.28, 0.36, 0.12, 0.08, coat); at(0, 0.36, 0.1, 0.12, 0.084, skinTone); at(0, 0.3, 0.12, 0.08, 0.088, 0xf4ead4); at(0, 0.46, 0.2, 0.26, 0.088, skinTone); at(0, 0.66, 0.24, 0.1, 0.092, hair); for (const e of [-1, 1]) at(e * 0.11, 0.54, 0.04, 0.16, 0.092, hair);
-  on(f, "enamel", u, y - 0.13, 0.015, 0.34, 0.08, 0.02, { tint: BRASS });
+  instead(f.k, () => {
+    const w = h * 0.78, [ground, coat, skinTone, hair] = ([[0x4a7470, 0x7a3a34, 0xe8b890, 0x5a4030], [0x8a7450, 0x3a4a6a, 0xc08860, 0x2a2420], [0x5a6a88, 0xb89058, 0xf0c8a4, 0xd8d0c4], [0x7a4a48, 0x3a5a48, 0x8a5a40, 0x302824], [0x6a7a5a, 0x5a3a5a, 0xe0b088, 0xb06a38]] as const)[who % 5]!;
+    const at = (x: number, lo: number, ww: number, hh: number, o: number, tint: number) => on(f, "cloth", u + x * h, y + lo * h, o, ww * h, hh * h, 0.012, { tint });
+    on(f, "enamel", u, y, 0.04, w, h, 0.06, { tint: BRASS, bevel: 0.025 }); at(0, 0.08, 0.62, 0.84, 0.072, ground); at(0, 0.08, 0.5, 0.2, 0.08, coat); at(0, 0.28, 0.36, 0.12, 0.08, coat); at(0, 0.36, 0.1, 0.12, 0.084, skinTone); at(0, 0.3, 0.12, 0.08, 0.088, 0xf4ead4); at(0, 0.46, 0.2, 0.26, 0.088, skinTone); at(0, 0.66, 0.24, 0.1, 0.092, hair); for (const e of [-1, 1]) at(e * 0.11, 0.54, 0.04, 0.16, 0.092, hair);
+    on(f, "enamel", u, y - 0.13, 0.015, 0.34, 0.08, 0.02, { tint: BRASS });
+  }, (g) => sitter(g, f, u, y, h, who * 2 + (f.at > 0 ? 0 : 1) + Math.abs(Math.round(u * 3)) + plan.by(0, 4)));
 }
 /** Panelling to the height of a hand. */
 function panel(f: Face, a: number, b: number) { if (b - a < 0.3) return; const n = Math.max(1, Math.round((b - a) / 0.9)), p = (b - a) / n; on(f, "wood", (a + b) / 2, 0, 0.02, b - a, 1.5, 0.04, { tint: OAK }); on(f, "wood", (a + b) / 2, 1.5, 0.04, b - a, 0.08, 0.1, { tint: DARK }); on(f, "wood", (a + b) / 2, 0, 0.035, b - a, 0.18, 0.07, { tint: DARK }); for (let i = 0; i < n; i++) on(f, "wood", a + p * (i + 0.5), 0.34, 0.045, p - 0.2, 0.98, 0.03, { tint: 0xf4cc9c }); }
-function cart(k: Kit, x: number, z: number, yaw: number) { place(k, { x, z, yaw }, () => { k.slab("wood", -0.55, 0.55, 0.14, 1.05, -0.24, 0.24, { tint: 0xc89068 }); for (const [side, at] of [["z+", 0.24], ["z-", -0.24]] as const) shelved({ k, side, at }, -0.54, 0.54, 0.1, 0.95, 0.1); for (const a of [-0.46, 0.46]) for (const b of [-0.18, 0.18]) k.cyl("rubber", a, 0.07, b - 0.02, 0.07, 0.07, 0.04, 8, { pitch: Math.PI / 2, solid: false, tint: 0x444444 }); for (const e of [-1, 1]) k.box("enamel", e * 0.6, 0.9, 0, 0.03, 0.03, 0.4, { solid: false, bevel: 0, tint: BRASS }); }); }
+function cart(k: Kit, x: number, z: number, yaw: number) { place(k, { x, z, yaw }, () => { k.slab("wood", -0.55, 0.55, 0.14, 1.05, -0.24, 0.24, { tint: 0xc89068 }); for (const [side, at] of [["z+", 0.24], ["z-", -0.24]] as const) shelved({ k, side, at }, -0.54, 0.54, 0.1, 0.95, 0.1); instead(k, () => { for (const a of [-0.46, 0.46]) for (const b of [-0.18, 0.18]) k.cyl("rubber", a, 0.07, b - 0.02, 0.07, 0.07, 0.04, 8, { pitch: Math.PI / 2, solid: false, tint: 0x444444 }); for (const e of [-1, 1]) k.box("enamel", e * 0.6, 0.9, 0, 0.03, 0.03, 0.4, { solid: false, bevel: 0, tint: BRASS }); }, trolley); }); }
 
 // ---------------------------------------------------------------- things to hide behind and look at
 /** A bookcase out from the wall, with books on both faces: it makes a bay to read in. */
@@ -110,9 +120,11 @@ function bay(k: Kit, s: 1 | -1, z: number, y: number, long = 1.7) { const [a, b]
 /** Free-standing case with books on both faces, `half` its length each way from the middle. */
 function isle(k: Kit, half: number, high: number) { k.slab("wood", -half, half, 0, high, -0.16, 0.16, { bevel: 0, tint: BACKING }); for (const [side, at] of [["z+", 0.16], ["z-", -0.16]] as const) shelved({ k, side, at }, -half + 0.05, half - 0.05, 0, high); k.slab("wood", -half - 0.04, half + 0.04, high, high + 0.12, -0.34, 0.34, { tint: DARK, bevel: 0.02 }); for (const e of [-1, 1]) k.slab("wood", e * half - 0.03, e * half + 0.03, 0, high, -0.31, 0.31, { tint: OAK, bevel: 0.01 }); k.prop("marble_bust_01", 0, high + 0.12, 0, Math.PI); }
 /** Table with lamps and a chair or two pushed back. */
-function table(k: Kit, x: number, z: number, y = 0, yaw = 0) { place(k, { x, y, z, yaw }, () => { k.slab("wood", -1.1, 1.1, 0.7, 0.78, -0.5, 0.5, { tint: 0xe8b484, bevel: 0.015 }); k.slab("wood", -0.85, 0.85, 0, 0.7, -0.1, 0.1, { tint: DARK, bevel: 0.01 }); for (const e of [-0.9, 0.9]) k.slab("wood", e - 0.05, e + 0.05, 0, 0.7, -0.42, 0.42, { solid: false, tint: OAK, bevel: 0.01 }); k.slab("carpet", -0.95, 0.95, 0.775, 0.786, -0.38, 0.38, { solid: false, bevel: 0, tint: 0x3f6a54 }); for (const e of [-0.5, 0.5]) lampAt(k, e, 0.785, 0, 0); k.lamp([0, 2.3, 0], 0xffd8a0, 9, 6); chair(k, -0.5, 0, 0.8, Math.PI + 0.2); chair(k, 0.5, 0, -0.85, 0.15); k.slab("cloth", -0.7, -0.3, 0.786, 0.81, 0.08, 0.34, { solid: false, bevel: 0, tint: 0xf4ead4 }); }); }
+function table(k: Kit, x: number, z: number, y = 0, yaw = 0) { place(k, { x, y, z, yaw }, () => { k.slab("wood", -1.1, 1.1, 0.7, 0.78, -0.5, 0.5, { tint: 0xe8b484, bevel: 0.015 }); k.slab("wood", -0.85, 0.85, 0, 0.7, -0.1, 0.1, { tint: DARK, bevel: 0.01 }); for (const e of [-0.9, 0.9]) k.slab("wood", e - 0.05, e + 0.05, 0, 0.7, -0.42, 0.42, { solid: false, tint: OAK, bevel: 0.01 }); k.slab("carpet", -0.95, 0.95, 0.775, 0.786, -0.38, 0.38, { solid: false, bevel: 0, tint: 0x3f6a54 }); for (const e of [-0.5, 0.5]) lampAt(k, e, 0.785, 0, 0); k.lamp([0, 2.3, 0], 0xffd8a0, 9, 6); chair(k, -0.5, 0, 0.8, Math.PI + 0.2); chair(k, 0.5, 0, -0.85, 0.15); instead(k, () => k.slab("cloth", -0.7, -0.3, 0.786, 0.81, 0.08, 0.34, { solid: false, bevel: 0, tint: 0xf4ead4 }), (g) => { reading(g, [-0.5, 0.787, 0.22], 0); reading(g, [0.5, 0.787, -0.22], Math.PI); }); }); }
 /** Glass-topped case for something nobody may touch. */
-function vitrine(k: Kit, x: number, y: number, z: number, yaw: number, what: "bust" | "book") { place(k, { x, y, z, yaw }, () => { k.slab("wood", -0.75, 0.75, 0, 0.92, -0.32, 0.32, { tint: OAK }); k.slab("wood", -0.8, 0.8, 0.92, 0.99, -0.37, 0.37, { tint: DARK, bevel: 0.015 }); for (const e of [-0.38, 0.38]) k.slab("wood", e - 0.3, e + 0.3, 0.2, 0.76, -0.335, 0.335, { solid: false, tint: 0xf4cc9c, bevel: 0.012 }); if (what === "bust") k.prop("marble_bust_01", 0, 0.99, 0, 0); else { for (const e of [-1, 1]) k.box("cloth", e * 0.17, 1.02, 0, 0.34, 0.04, 0.44, { roll: e * 0.1, solid: false, bevel: 0, tint: 0xf4ead0 }); k.slab("wood", -0.4, 0.4, 0.985, 1.02, -0.26, 0.26, { solid: false, tint: 0x8c3438, bevel: 0.01 }); } }); }
+function vitrine(k: Kit, x: number, y: number, z: number, yaw: number, what: "bust" | "book") { place(k, { x, y, z, yaw }, () => { k.slab("wood", -0.75, 0.75, 0, 0.92, -0.32, 0.32, { tint: OAK }); k.slab("wood", -0.8, 0.8, 0.92, 0.99, -0.37, 0.37, { tint: DARK, bevel: 0.015 }); for (const e of [-0.38, 0.38]) k.slab("wood", e - 0.3, e + 0.3, 0.2, 0.76, -0.335, 0.335, { solid: false, tint: 0xf4cc9c, bevel: 0.012 }); if (what === "bust") k.prop("marble_bust_01", 0, 0.99, 0, 0); else { unseen(k, () => { for (const e of [-1, 1]) k.box("cloth", e * 0.17, 1.02, 0, 0.34, 0.04, 0.44, { roll: e * 0.1, solid: false, bevel: 0, tint: 0xf4ead0 }); k.slab("wood", -0.4, 0.4, 0.985, 1.02, -0.26, 0.26, { solid: false, tint: 0x8c3438, bevel: 0.01 }); }); }
+  seen(k, (g) => { const l = luck([0, 0, 0], 8); if (what === "book") { g.slab("carpet", -0.62, 0.62, 0.99, 1.0, -0.26, 0.26, { solid: false, bevel: 0, tint: 0x5a2430 }); openBook(g, [0, 1.0, 0], l(-0.1, 0.1), 1.35, 0x6a3424); glazed(g, 0.99, 1.36, 0.34, 0.6); } else g.box("marble", 0, 0.985, 0, 0.44, 0.045, 0.38, { solid: false, tint: 0x6a6460, bevel: 0.012 }); // the plinth a head stands on
+    const b = boardAt(g, [0, 0.5, 0.335], 0); lug(b, "enamel", 0, 0.33, 0.24, 0.07, 0, 0.01, BRASS, 0.003); paper(g, [on3(b, -0.05, 0.305, 0.0115), on3(b, 0.05, 0.305, 0.0115), on3(b, 0.05, 0.355, 0.0115), on3(b, -0.05, 0.355, 0.0115)], [1792, 1664, 128, 64], 0xf4e8d0); }); }); }
 function dressing(k: Kit, cloth: number) {
   for (const [s, z] of [[-1, 9.4], [-1, 17], [-1, 24.4], [1, 8], [1, 16], [1, 24]] as const) bay(k, s, z, 0); for (const [s, z] of [[-1, 12], [1, 8], [1, 16], [1, 24]] as const) bay(k, s, z, L1, 1.3);
   for (const [x, z] of [[-19.4, 13.2], [-19.4, 20.7], [19.4, 12], [19.4, 20]] as const) table(k, x, z, 0, Math.PI / 2);
@@ -127,10 +139,11 @@ function dressing(k: Kit, cloth: number) {
   for (const z of [9, 19.4]) for (const s of [-1, 1]) pendant(k, s * 19.4, L1 - 0.3, z, 0.3, 26, 0x2f6a58);
   for (const s of [-1, 1]) for (const z of [7, 20]) { pendant(k, s * 19.9, L2 - 0.3, z, 0.3, 22, 0x2f6a58); }
   // things that fell off the shelves
-  for (let i = 0; i < 26; i++) { const x = k.rand(-14.5, 14.5), z = k.rand(12.8, 27.4); if (ROWS.some(([r]) => Math.abs(Math.abs(x) - r) < HALF + 0.3)) continue; k.box("cloth", x, 0.012, z, 0.2, 0.045, 0.28, { yaw: k.rand(0, 3), solid: false, bevel: 0, tint: k.pick([0x8c3428, 0x2f5548, 0xb8803c, 0x3c4a78]) }); if (i % 3 === 0) k.box("cloth", x + 0.3, 0.012, z + 0.2, 0.22, 0.006, 0.3, { yaw: k.rand(0, 3), solid: false, bevel: 0, tint: 0xf4ead4 }); }
+  for (let i = 0; i < 26; i++) { const x = k.rand(-14.5, 14.5), z = k.rand(12.8, 27.4); if (ROWS.some(([r]) => Math.abs(Math.abs(x) - r) < HALF + 0.3)) continue; const yaw = k.rand(0, 3), hide = k.pick([0x8c3428, 0x2f5548, 0xb8803c, 0x3c4a78]); instead(k, () => k.box("cloth", x, 0.012, z, 0.2, 0.045, 0.28, { yaw, solid: false, bevel: 0, tint: hide }), (g) => (i % 4 === 1 ? openBook(g, [x, 0.016, z], yaw, 0.95, hide) : tome(g, [x, 0.018, z], yaw, 0.2, 0.28, 0.045, hide, i * 5)));
+    if (i % 3 === 0) { const turn = k.rand(0, 3), c = Math.cos(turn), s = Math.sin(turn), P = (a: number, b: number): V3 => [x + 0.3 + a * c + b * s, 0.022, z + 0.2 - a * s + b * c]; instead(k, () => k.box("cloth", x + 0.3, 0.012, z + 0.2, 0.22, 0.006, 0.3, { yaw: turn, solid: false, bevel: 0, tint: 0xf4ead4 }), (g) => paper(g, [P(-0.1, 0.14), P(0.1, 0.14), P(0.1, -0.14), P(-0.1, -0.14)], [1792, 1536, 64, 128], 0xfff2d8)); } }
 }
 /** Brass hoop of candles gone electric. */
-function chandelier(k: Kit, x: number, z: number) { const y = 8.4, brass = paint("enamel", BRASS); for (let i = 0; i < 16; i++) { const P = (n: number, r: number, up: number): V3 => { const a = (n / 16) * Math.PI * 2; return [x + Math.cos(a) * r, y + up, z + Math.sin(a) * r]; }; beam(k, brass, P(i, 1.1, 0), P(i + 1, 1.1, 0), 0.06, 0.1); if (i % 2) { const p = P(i, 1.1, 0); k.cyl("limewash", p[0], p[1], p[2], 0.03, 0.03, 0.16, 6, { solid: false }); k.cyl("lampWarm", p[0], p[1] + 0.16, p[2], 0.05, 0.01, 0.14, 7, { solid: false }); } if (i % 4 === 0) beam(k, brass, P(i, 1.1, 0), [x, y + 1.5, z], 0.03); } k.cyl("enamel", x, y + 1.4, z, 0.03, 0.03, SPRING - y - 1.4, 6, { solid: false, tint: BRASS }); k.lamp([x, y - 1.2, z], 0xffe0b8, 46, 13); }
+function chandelier(k: Kit, x: number, z: number) { const y = 8.4, brass = paint("enamel", BRASS); instead(k, () => { for (let i = 0; i < 16; i++) { const P = (n: number, r: number, up: number): V3 => { const a = (n / 16) * Math.PI * 2; return [x + Math.cos(a) * r, y + up, z + Math.sin(a) * r]; }; beam(k, brass, P(i, 1.1, 0), P(i + 1, 1.1, 0), 0.06, 0.1); if (i % 2) { const p = P(i, 1.1, 0); k.cyl("limewash", p[0], p[1], p[2], 0.03, 0.03, 0.16, 6, { solid: false }); k.cyl("lampWarm", p[0], p[1] + 0.16, p[2], 0.05, 0.01, 0.14, 7, { solid: false }); } if (i % 4 === 0) beam(k, brass, P(i, 1.1, 0), [x, y + 1.5, z], 0.03); } k.cyl("enamel", x, y + 1.4, z, 0.03, 0.03, SPRING - y - 1.4, 6, { solid: false, tint: BRASS }); }, (g) => candles(g, x, y, z, SPRING)); k.lamp([x, y - 1.2, z], 0xffe0b8, 46, 13); }
 
 // ---------------------------------------------------------------- the middle, and everything outside
 function middle(k: Kit) {
@@ -160,10 +173,10 @@ function middle(k: Kit) {
   const w: Face = { k, side: "x+", at: -X }; k.slab(cream.surf, -X - 0.5, -X, 0, SPRING, -END - 0.5, END + 0.5, { bevel: 0, tint: cream.tint });
   for (const [y, h] of [[0, 3.3], [L1, 3.2], [L2, 2.9]] as const) for (let i = 0; i < 8; i++) { const z0 = -32 + i * 8 + 0.35; if (y === 0) { wallCase(w, z0 + (i === 4 ? 2 : 0), z0 + 7.3 - (i === 3 ? 2 : 0), y, h); } else wallCase(w, z0, z0 + 7.3, y, h); }
   for (const [y, h] of [[0, 3.3], [L1, 3.2], [L2, 2.9]] as const) for (const z of [-24, -16, -8, 0, 8, 16, 24]) wallCase(e, z - 2.3, z + 2.3, y, h);
-  for (const [f, s] of [[e, 1.62], [w, 0]] as const) for (let z = -32; z <= 32; z += 8) { on(f, "paint", z + s, 0, 0.12, 0.42, SPRING, 0.24, { tint: 0xfff0d8, bevel: 0.02 }); }
+  for (const [f, s] of [[e, 1.62], [w, 0]] as const) for (let z = -32; z <= 32; z += 8) { const y = f === w && !z ? L1 : 0; on(f, "paint", z + s, y, 0.12, 0.42, SPRING - y, 0.24, { tint: 0xfff0d8, bevel: 0.02 }); } // the chimney comes up in the middle of the west side
   // the bare plaster between the cases on the west side, and the piers
   for (const [y, h] of [[0, 3.7], [L1, 3.6], [L2, 3.3]] as const) { for (const s of [-1, 1]) wainscot(w, Math.min(s * 32.21, s * END), Math.max(s * 32.21, s * END), y, h); for (let z = -32; z <= 32; z += 8) if (z || y) wainscot(w, z - 0.19, z + 0.19, y, h, 0.24); } for (const s of [-1, 1]) wainscot(w, Math.min(s * 0.97, s * 2.3), Math.max(s * 0.97, s * 2.3), 0, 3.7);
-  item(k, "hearth", -X, 0, 0, Math.PI / 2); portrait(w, 0, 1.7, 1.7, 0); k.slab("carpet", -20.2, -17.6, 0, 0.014, -1.8, 1.8, { solid: false, bevel: 0, tint: 0x9c3434 }); item(k, "sofa", -18, 0, 2, 0 + Math.PI); item(k, "sofa", -18, 0, -2, 0);
+  instead(k, () => item(k, "hearth", -X, 0, 0, Math.PI / 2), (g) => place(g, { x: -X, yaw: Math.PI / 2 }, () => hearth(g, L1 - 0.3))); portrait({ ...w, at: -X + 0.37 }, 0, 1.98, 1.42, 3); k.slab("carpet", -20.2, -17.6, 0, 0.014, -1.8, 1.8, { solid: false, bevel: 0, tint: 0x9c3434 }); item(k, "sofa", -18, 0, 2, 0 + Math.PI); item(k, "sofa", -18, 0, -2, 0);
   // the town round it, seen through the windows
   k.slab("grass", X + 0.5, 240, -0.7, -0.2, -240, 240, { bevel: 0, solid: false }); for (const z of [-26, -13, 9, 24]) broadleaf(k, [X + 14 + (z % 5), -0.3, z], { h: 9 }); skyline(k, { clear: [-34, X + 34, -60, 60], deep: 40, count: 34, high: [8, 15], sides: ["x+"] });
   // nobody gets out: the walls and the roof do most of it
@@ -195,6 +208,6 @@ const library: MapPlan = {
   spawns: plan.spawns([[-14.6, 0, 32.4], [-12.4, 0, 31.2], [-7.6, 0, 31.4], [-4.6, 0, 32.4], [3.6, 0, 31.6], [13.4, 0, 31.4], [15.6, 0, 30.2], [-16.4, 0, 30]]),
   posts: plan.posts, menu: { pos: [2.6, 9.1, 27.4], look: [-0.6, 5.6, 0] },
   ambience: [{ cue: "wind", at: [0, 12, 0], radius: 26, gain: 0.35 }, { cue: "creak", at: [0, 8, 0], radius: 14, gain: 0.5 }, { cue: "aircon", at: [0, 3, 31], radius: 14, gain: 0.25 }, { cue: "aircon", at: [0, 3, -31], radius: 14, gain: 0.25 }],
-  build: (k) => plan.build(k, half, middle),
+  build: (k) => fine(k, () => plan.build(k, half, middle)),
 };
 export default library;

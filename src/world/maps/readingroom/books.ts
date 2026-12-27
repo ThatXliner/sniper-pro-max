@@ -1,10 +1,12 @@
 import type { Kit } from "../../kit";
 import { shade } from "../../steelwork";
 import { board, books, panel, post, recess, shelfCard, type Pile, type Volume } from "../../parts/books";
+import { seen } from "../../parts/hand";
 import { on, paint, step, unseen, beam, type Face } from "../../parts/forms";
 import { signboard } from "../../parts/inside";
 import { rail, spread, stairs, takeoff } from "../../parts/ways";
 import { dice, mark, strip, trim } from "../../parts/wear";
+import { boardOn, lug } from "./joinery";
 
 export const OAK = 0xf0c494, DARK = 0xc08c62, BACKING = 0xa07858, BRASS = 0xd8a850;
 /** Leather and cloth, a set to a row of volumes. */
@@ -30,7 +32,7 @@ export function shelved(f: Face, u0: number, u1: number, y: number, high: number
       for (let n = 0; n < set && u + w < end; n++, u += w) volumes.push({ u: u + 0.001, w: w - 0.002, high: h * (gilt ? 1 : k.rand(0.92, 1.06)), hide, set: sets, gilt });
       if (k.rand() < 0.22) u += k.rand(0.05, 0.2);
     }
-    books(f, { y: base, roof: base + rise - 0.035, front: lip, back, volumes, piles, from: bays[i]! + 0.035, to: end + 0.015, close: r < 4 });
+    books(f, { y: base, roof: base + rise - 0.035, front: lip, back, volumes, piles, from: bays[i]! + 0.035, to: end + 0.015, close: r < 3 });
     if ((i * 7 + r * 5 + Math.round(u0 * 3)) % 11 === 0) shelfCard(f, bays[i]! + 0.2 + ((i * 5 + r * 3) % 7) * 0.12, base - 0.0345, deep + 0.003, i + r);
   }
 }
@@ -55,7 +57,8 @@ export function stack(k: Kit, x: number, z0: number, z1: number, label?: string)
   unseen(k, () => k.slab("wood", x - HALF, x + HALF, 0, HIGH, z0, z1, { bevel: 0 })); unseen(k, () => k.slab("rubber", x - HALF + 0.13, x + HALF - 0.13, 0, HIGH - 0.05, z0 + 0.03, z1 - 0.03, { solid: false, bevel: 0, tint: 0x9a7a60 }));
   for (const s of [-1, 1] as const) shelved({ k, side: s > 0 ? "x+" : "x-", at: x + s * (HALF - 0.13) }, z0 + 0.06, z1 - 0.06, 0, HIGH - 0.12, 0.12, 0.24);
   k.slab("wood", x - HALF - 0.06, x + HALF + 0.06, HIGH - 0.13, HIGH - 0.015, z0 - 0.05, z1 + 0.05, { solid: false, tint: DARK, bevel: 0.03 }); k.slab("parquet", x - HALF + 0.03, x + HALF - 0.03, HIGH - 0.03, HIGH, z0 + 0.04, z1 - 0.04, { solid: false, bevel: 0, tint: 0xf0dcc8 });
-  for (const [z, side] of [[z0, "z-"], [z1, "z+"]] as const) { const f: Face = { k, side, at: z }; on(f, "wood", x, 0, 0, HALF * 2, HIGH - 0.13, 0.06, { tint: OAK }); for (const e of [-1, 1]) on(f, "wood", x + e * (HALF - 0.09), 0, 0.04, 0.16, HIGH - 0.13, 0.05, { tint: DARK, bevel: 0.01 }); on(f, "wood", x, 0.3, 0.035, 0.8, 1.0, 0.03, { tint: 0xd8a070, bevel: 0.012 }); if (label) signboard(f, label, x, 1.7, 0.26, { board: paint("paint", 0x2f4a40), ink: 0xf0d890 }); }
+  for (const [z, side] of [[z0, "z-"], [z1, "z+"]] as const) { const f: Face = { k, side, at: z }; unseen(k, () => { on(f, "wood", x, 0, 0, HALF * 2, HIGH - 0.13, 0.06, { tint: OAK }); for (const e of [-1, 1]) on(f, "wood", x + e * (HALF - 0.09), 0, 0.04, 0.16, HIGH - 0.13, 0.05, { tint: DARK, bevel: 0.01 }); on(f, "wood", x, 0.3, 0.035, 0.8, 1.0, 0.03, { tint: 0xd8a070, bevel: 0.012 }); });
+    seen(k, (g) => { const H = HIGH - 0.13, b = boardOn(g, { ...f, k: g }, x, H / 2); lug(b, "wood", 0, 0, HALF * 2, H, -0.03, 0.03, OAK); for (const e of [-1, 1]) lug(b, "wood", e * (HALF - 0.09), 0, 0.16, H, 0.03, 0.065, DARK, 0.008); lug(b, "wood", 0, 0.8 - H / 2, 0.8, 1.0, 0.03, 0.05, 0xd8a070, 0.012); }); if (label) signboard(f, label, x, 1.7, 0.26, { board: paint("paint", 0x2f4a40), ink: 0xf0d890 }); }
   for (const z of [z0, z1]) takeoff(k, [x - HALF + 0.1, z + (z === z0 ? 0.14 : -0.14)], [x + HALF - 0.1, z + (z === z0 ? 0.14 : -0.14)], HIGH + 0.004);
 }
 /** Library steps on wheels: a stair with a small platform at the head, level with the stacks. Foot at `z`, climbing toward `to`. */
