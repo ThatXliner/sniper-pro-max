@@ -37,7 +37,7 @@ export function spill(g: Kit, x: [number, number], z: [number, number], y: Heigh
   // bricks lie in drifts, thin on the ridges
   place(Math.round(area * 1.55), 0.004, 0.95, (p) => { if (noise(p[0] * 0.9 + wash, p[2] * 0.9) > 0.34) brick(g, l, [p[0], p[1] - l(0.0, 0.04), p[2]], l(0, 6), l(-0.7, 0.7), l(-0.7, 0.7)); });
   // and lumps of wall stand out of it at every size, sunk to about the middle, most of them bare brick or dust
-  place(Math.round(area * 0.95), 0.03, 0.96, (p) => { const r = 0.13 + 0.5 * l() ** 2.4, m = l(); pare(g, () => chunk(g, l, [p[0], p[1] + r * l(-0.05, 0.22), p[2]], r, r * l(0.45, 0.9), m < 0.45 ? paint("oldBrick", near(l, 0xe0c8b8, 0.14)) : m < 0.75 ? paint("limewash", near(l, DUST, 0.12)) : faced(), [l(0, 6), l(-1.9, -0.2), l(0, 6)], l.one(4) ? paint("concrete", near(l, 0xd8ccc0)) : paint("oldBrick", near(l, 0xf0e0d4, 0.12))), under); });
+  place(Math.round(area * 0.95), 0.03, 0.96, (p) => { const r = 0.13 + 0.29 * l() ** 2, m = l(); pare(g, () => chunk(g, l, [p[0], p[1] + r * l(-0.05, 0.22), p[2]], r, r * l(0.4, 0.7), m < 0.45 ? paint("oldBrick", near(l, 0xe0c8b8, 0.14)) : m < 0.75 ? paint("limewash", near(l, DUST, 0.12)) : faced(), [l(0, 6), l(-1.9, -0.2), l(0, 6)], l.one(4) ? paint("concrete", near(l, 0xd8ccc0)) : paint("oldBrick", near(l, 0xf0e0d4, 0.12))), under); });
   place(Math.round(area * 0.07), 0.05, 0.9, (p) => plank(g, l, [p[0], p[1] + 0.02, p[2]]));
   place(Math.round(area * 0.05), 0.02, 0.9, (p) => sheet(g, l, [p[0], p[1] + 0.03, p[2]], near(l, l.pick([0xe8dcc0, 0xd8b8a8, 0xb8ccd0]))));
   if (area < 60) return;
