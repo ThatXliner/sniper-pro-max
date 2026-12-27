@@ -1,5 +1,5 @@
 import type { Kit, MapPlan } from "../kit";
-import { container as can, shade } from "../steelwork";
+import { shade } from "../steelwork";
 import { building, mass, STYLES, type Style } from "../parts/buildings";
 import { around, beam, mix, paint, prism, solid, spot, type Face, type Rect, type V2, type V3 } from "../parts/forms";
 import { horizon } from "../parts/ground";
@@ -8,7 +8,7 @@ import { pendant, seating, signboard, tubeLight } from "../parts/inside";
 import { lit } from "../parts/moods";
 import { hash } from "../parts/mesh";
 import { Plan } from "../parts/plan";
-import { instead, luck, pare, seen, stain } from "../parts/hand";
+import { instead as swap, luck, pare, seen, stain } from "../parts/hand";
 import { cone } from "../parts/odds";
 import { coat, roundMark, roundRail, roundStrip, within, type Drum } from "../parts/round";
 import { unseen } from "../shapes";
@@ -17,7 +17,7 @@ import * as Ride from "../parts/vehicles";
 import { landing, rail, runOf, stairs, takeoff } from "../parts/ways";
 import { barriers as fences, level, lampPost } from "../parts/yard";
 import { tubes } from "../parts/lamps";
-import { crate, lids, walls } from "./finalcall/crate";
+import { crate, frame, lids, walls } from "./finalcall/crate";
 import { away, inside, thin } from "./finalcall/shape";
 import { console, drum } from "./finalcall/cab";
 import { advert, balustrade, bar, brewer, ceiling, clock, counter, flights, lockers, notices, onWall, plans, radiator, routes, scanner, stock, stripe, track, tub } from "./finalcall/indoors";
@@ -41,16 +41,16 @@ const WHITE = 0xf4f2ec, STEEL = 0x6a7a84, ORANGE = 0xe08a34, BLUE = 0x2f6f9a;
 const own = () => plan.by(ORANGE, BLUE);
 
 // ---------------------------------------------------------------- the shared parts, without what nobody can see of them
+/** Builds for feet, bullets and the bake alone: no letters, folds or bevels, which only eyes would know of. */
+const bare = (k: Kit, make: () => void) => { const { poly, box } = k; k.poly = (...a) => { if (a[6] !== false) poly.apply(k, a); }; k.box = (s, x, y, z, w, h, d, o) => box.call(k, s, x, y, z, w, h, d, { ...o, bevel: 0 }); try { make(); } finally { k.poly = poly; k.box = box; } };
+const instead = (k: Kit, was: () => void, now: (g: Kit) => void) => swap(k, () => bare(k, was), now);
 /** Vehicles without their undersides or the halves of the wheels that are up inside them. */
 const { airliner, smallPlane } = Ride, car = (k: Kit, p: V3, yaw: number, o: Parameters<typeof Ride.car>[3] & { kind: "hatch" | "saloon" | "estate" }) => { const L = o.kind === "hatch" ? 1.95 : 2.2; thin(k, () => Ride.car(k, p, yaw, o), inside(p, yaw, 0.87, 0.31, [-L + 0.72, L - 0.78])); };
 const van = (k: Kit, p: V3, yaw: number, o: Parameters<typeof Ride.van>[3]) => thin(k, () => Ride.van(k, p, yaw, o), inside(p, yaw, 0.94, 0.36, [-1.6, 1.62])), bus = (k: Kit, p: V3, yaw: number, o: Parameters<typeof Ride.bus>[3]) => { const hid = inside(p, yaw, 1.24, 0.48, [-3.4, 3.05], 0.7); thin(k, () => Ride.bus(k, p, yaw, o), (x, y, z, nx, ny, nz, top, s) => (s === "cloth" && y < p[1] + 1.24 && ny < -0.2) || hid(x, y, z, nx, ny, nz, top, s)); }, boxTruck = (k: Kit, p: V3, yaw: number, o: Parameters<typeof Ride.boxTruck>[3]) => thin(k, () => Ride.boxTruck(k, p, yaw, o), inside(p, yaw, 1.04, 0.45, [2.6]));
-/** Builds without the flat pieces, letters and folded sheet, that only eyes would know of. */
-const bare = (k: Kit, make: () => void) => { const { poly } = k; k.poly = () => {}; try { make(); } finally { k.poly = poly; } };
 /** The ribs are in the paint, not bent out of it: 3600 triangles each otherwise. Open ones keep the shared frame, floor and doors. */
-function container(k: Kit, x: number, y: number, z: number, L: number, axis: "x" | "z", o: Parameters<typeof can>[6]) {
-  // the bake, the dice and bullets never hear of the ribs, so they aren't even folded
-  const { rand } = k, plain = () => { k.rand = (a, b) => { const v = rand.call(k, a, b); return b === 999999 ? 1 : v; }; try { bare(k, () => can(k, x, y, z, L, axis, { ...o, brand: "" })); } finally { k.rand = rand; } }, yaw = axis === "x" ? 0 : Math.PI / 2;
-  if (!o.open) return instead(k, plain, (g) => crate(g, x, z, L, axis, o.tint)); thin(k, plain, (_x, b, _z, _nx, ny) => b < y + 0.2 && ny < -0.5); seen(k, (g) => { lids(g, x, z, L, yaw, o.tint, true); walls(g, x, z, L, yaw, o.tint); });
+function container(k: Kit, x: number, y: number, z: number, L: number, axis: "x" | "z", o: { tint: number; open?: boolean }) {
+  const yaw = axis === "x" ? 0 : Math.PI / 2, was = () => frame(k, x, y, z, L, axis, o.tint, !!o.open);
+  if (!o.open) return instead(k, was, (g) => crate(g, x, z, L, axis, o.tint)); thin(k, was, (_x, b, _z, _nx, ny) => b < y + 0.2 && ny < -0.5); seen(k, (g) => { lids(g, x, z, L, yaw, o.tint, true); walls(g, x, z, L, yaw, o.tint); });
 }
 /** Seats without the undersides, which are too low to see. */
 const sat = (k: Kit, x: number, y: number, z: number, ...a: Parameters<typeof seating> extends [Kit, number, number, number, ...infer R] ? R : never) => thin(k, () => seating(k, x, y, z, ...a), (_x, h, _z, _nx, ny) => ny < -0.4 && h < y + 0.7);
@@ -90,7 +90,7 @@ function belt(k: Kit, x0: number, x1: number, z0: number, z1: number, y: number,
 }
 /** Black board of flights. All of them late. */
 function board(k: Kit, f: Face, u: number, y: number, rows: string[]) {
-  instead(k, () => { const w = 5.2, h = 0.5 + rows.length * 0.42, p = spot(f, u, y, 0.1); k.box("paint", p[0], y, p[2], f.side[0] === "x" ? 0.18 : w, h, f.side[0] === "x" ? w : 0.18, { tint: 0x20242a, bevel: 0.03 }); const out: Face = { ...f, at: f.at + (f.side[1] === "+" ? 0.19 : -0.19) }; bare(k, () => rows.forEach((r, i) => signboard(out, r, u, y + h - 0.62 - i * 0.42, 0.22, { board: paint("paint", i % 2 ? 0x262a32 : 0x1c2026) }))); }, (g) => flights(g, f.side, f.at, u, y, rows));
+  instead(k, () => { const w = 5.2, h = 0.5 + rows.length * 0.42, p = spot(f, u, y, 0.1); k.box("paint", p[0], y, p[2], f.side[0] === "x" ? 0.18 : w, h, f.side[0] === "x" ? w : 0.18, { tint: 0x20242a, bevel: 0.03 }); const out: Face = { ...f, at: f.at + (f.side[1] === "+" ? 0.19 : -0.19) }; rows.forEach((r, i) => signboard(out, r, u, y + h - 0.62 - i * 0.42, 0.22, { board: paint("paint", i % 2 ? 0x262a32 : 0x1c2026) })); }, (g) => flights(g, f.side, f.at, u, y, rows));
 }
 /** A shop you can walk round and stand on: counters, a roof, a name. */
 function kiosk(k: Kit, x: number, z: number, y: number, w: number, d: number, name: string, tint: number) {
@@ -226,11 +226,11 @@ function weathered(k: Kit, x: number, y: number) {
   const S = 28, foot = y - 2.2, brim = y - 0.2, edge = within(5.7, S), shaft = (h: number) => within(2.3 - ((h - POD) * 0.4) / (y - POD), S), bowl = (h: number) => within(2 + ((h - foot) * 3.4) / 2, S), lap = foot + (shaft(foot) - within(2, S) + 0.02) / 1.7, ribs = 14, turn = Math.PI / ribs;
   // the shaft, a groove at every lift of the shutters, and its three bands of orange
   const bands = [6, 10, 14].flatMap((h) => [h, h + 0.5]), lifts = [4.6, 7.4, 8.9, 11.7, 13.1], line: V2[] = [[shaft(POD), POD]]; for (const h of lifts) line.push([shaft(h - 0.03), h - 0.03], [shaft(h) - 0.022, h - 0.012], [shaft(h) - 0.022, h + 0.012], [shaft(h + 0.03), h + 0.03]); line.push([shaft(lap + 0.12), lap + 0.12]);
-  coat(k, "limewash", x, 0, line, { tint: (h) => (bands.some((b, i) => !(i % 2) && h > b && h < b + 0.5) ? 0xd8602c : 0xf4f0e8), bands, sides: 72, foot: POD, ledges: [[lap, 3.4], [6, 0.8, 0.4], [10, 1, 0.4], [14, 1, 0.4]], seed: 3 });
+  coat(k, "limewash", x, 0, line, { tint: (h) => (bands.some((b, i) => !(i % 2) && h > b && h < b + 0.5) ? 0xd8602c : 0xf4f0e8), bands, sides: 72, step: 0.45, foot: POD, ledges: [[lap, 3.4], [6, 0.8, 0.4], [10, 1, 0.4], [14, 1, 0.4]], seed: 3 });
   // the bowl: two seams round it, then the lip of the deck with a drip groove under it
   const seam = (h: number): V2[] => [[bowl(h - 0.02), h - 0.02], [bowl(h) - 0.02, h + 0.012], [bowl(h + 0.03), h + 0.03]];
-  coat(k, "concrete", x, 0, [[bowl(lap), lap], ...seam(y - 1.62), ...seam(y - 0.98), [bowl(brim), brim]], { tint: 0xf0e6d6, sides: 112, step: 0.24, wear: 0.7, ledges: [[brim, 0.9, 0.8], [y - 0.98, 0.4, 0.5]], run: [0.2, 0.1, 0.05], seed: 11 });
-  coat(k, "concrete", x, 0, [[bowl(brim) - 0.05, y - 0.215], [edge - 0.14, y - 0.215], [edge - 0.12, y - 0.19], [edge - 0.08, y - 0.19], [edge - 0.06, y - 0.215], [edge - 0.02, y - 0.215], [edge, y - 0.195], [edge, y - 0.02], [edge - 0.02, y], [4, y]], { tint: 0xe0dcd4, sides: 112, step: 0.4, ledges: [[y - 0.01, 0.3]], seed: 17, crease: 0.6 });
+  coat(k, "concrete", x, 0, [[bowl(lap), lap], ...seam(y - 1.62), ...seam(y - 0.98), [bowl(brim), brim]], { tint: 0xf0e6d6, sides: 104, step: 0.32, wear: 0.7, ledges: [[brim, 0.9, 0.8], [y - 0.98, 0.4, 0.5]], run: [0.2, 0.1, 0.05], seed: 11 });
+  coat(k, "concrete", x, 0, [[bowl(brim) - 0.05, y - 0.215], [edge - 0.14, y - 0.215], [edge - 0.12, y - 0.19], [edge - 0.08, y - 0.19], [edge - 0.06, y - 0.215], [edge - 0.02, y - 0.215], [edge, y - 0.195], [edge, y - 0.02], [edge - 0.02, y], [4, y]], { tint: 0xe0dcd4, sides: 104, step: 0.6, ledges: [[y - 0.01, 0.3]], seed: 17, crease: 0.6 });
   // ribs under the bowl, thin plates on a flange, and a bolt either side of each
   const at = (a: number, q: number, h: number): V3 => [x + Math.cos(a) * q, h, Math.sin(a) * q], IRONWORK = 0x7a6a5c;
   seen(k, (k) => {
