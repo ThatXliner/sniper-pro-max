@@ -1,10 +1,11 @@
 /** The bucket-wheel excavator, drawn round its own middle with its tracks on y 0: wheel boom toward -z, discharge boom toward +z. You run it end to end. */
+import { redrawn, sketch } from "./gear";
 import type { Kit } from "../../kit";
 import { around, beam, paint, pole, prism, unseen, type Rect, type V3 } from "../../parts/forms";
 import type { Plan } from "../../parts/plan";
 import { trussTower } from "../../parts/steel";
 import { landing, rail, stairs, takeoff } from "../../parts/ways";
-import { instead, seen } from "../../parts/hand";
+
 import { placed } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 import { bucketWheel, counterweight, engineRoom, hoist, machineBox, track, winch, type Case } from "./works";
@@ -21,9 +22,9 @@ function girder(k: Kit, a: V3, b: V3, w: number, deep: number, m = red, bay = 4)
   for (let i = 0; i <= n; i++) { beam(k, m, P(i / n, -1, 0.25), P(i / n, 1, 0.25), 0.12, 0.16); if (i < n) beam(k, m, P((i + 0.5) / n, -0.7, deep), P((i + 0.5) / n, 0.7, deep), 0.12); }
 }
 /** A plain solid box, drawn as what it is: `size` stands on `at`. */
-const cased = (k: Kit, kind: Case, at: V3, size: V3, tint: number, was: () => void) => instead(k, was, (g) => placed(g, at, 0, () => machineBox(g, kind, ...size, tint)));
+const cased = (k: Kit, kind: Case, at: V3, size: V3, tint: number, was: () => void) => redrawn(k, was, (g) => placed(g, at, 0, () => machineBox(g, kind, ...size, tint)));
 /** A track you could park a house on. */
-const crawler = (k: Kit, x: number, z: number) => instead(k, () => plainTrack(k, x, z), (g) => track(g, x, z));
+const crawler = (k: Kit, x: number, z: number) => redrawn(k, () => plainTrack(k, x, z), (g) => track(g, x, z));
 function plainTrack(k: Kit, x: number, z: number) {
   const W = 3.2, L = 13, H = 2.5; k.box("plating", x, 0.25, z, W * 0.7, H - 0.5, L - 1.4, { tint: 0x6a5a50, bevel: 0.1 }); k.box("shipPaint", x, H * 0.62, z, W * 0.76, 0.5, L * 0.62, { tint: RED, bevel: 0.06, solid: false });
   unseen(k, () => { k.box("plating", x, 0, z, W, H, L - 2, { bevel: 0 }); k.box("plating", x, 0.7, z, W, H - 1.4, L, { bevel: 0 }); });
@@ -32,7 +33,7 @@ function plainTrack(k: Kit, x: number, z: number) {
   for (let i = 0; i < 5; i++) for (const e of [-1, 1]) k.cyl("plating", x + e * W * 0.36, 0.75, z - 4 + i * 2, 0.62, 0.62, 0.12, 14, { roll: -Math.PI / 2, solid: false, tint: 0x3f3a38 });
 }
 /** The wheel, its hub on `x, y, z`, turning about x: a ring you can stand in, with buckets round it. */
-const wheel = (k: Kit, x: number, y: number, z: number, r: number) => instead(k, () => plainWheel(k, x, y, z, r), (g) => bucketWheel(g, x, y, z, r));
+const wheel = (k: Kit, x: number, y: number, z: number, r: number) => redrawn(k, () => plainWheel(k, x, y, z, r), (g) => bucketWheel(g, x, y, z, r));
 function plainWheel(k: Kit, x: number, y: number, z: number, r: number) {
   const n = 16, w = 2.1, at = (i: number, q: number, u: number): V3 => { const a = (i / n) * Math.PI * 2; return [x + u, y + Math.sin(a) * q, z + Math.cos(a) * q]; };
   for (let i = 0; i < n; i++) {
@@ -71,10 +72,10 @@ export function digger(k: Kit, plan: Plan) {
   // the machine house: a hall you run through, with the drums that wind the booms up and down
   const W = 6, Z = 8; for (const e of [-1, 1]) { k.wall("corrugated", "x", e * Z, -W, W, MAIN, HOUSE - 0.2, 0.2, [{ at: 0, w: 2.6, h: 2.7 }], { tint: PALE }); k.wall("corrugated", "z", e * W, -Z, Z, MAIN, HOUSE - 0.2, 0.2, [{ at: e * -4.2, w: 2, h: 2.5 }, { at: e * 3.6, w: 2.6, h: 1.3, sill: 1 }], { tint: PALE }); for (const c of [-1, 1]) k.box("shipPaint", e * W, MAIN, c * Z, 0.36, HOUSE - MAIN - 0.2, 0.36, { tint: RED, bevel: 0.03 }); k.box("shipPaint", 0, MAIN + 2.75, e * (Z + 0.12), 3, 0.24, 0.16, { solid: false, tint: RED }); for (const g of [-1, 1]) k.box("shipPaint", g * 1.42, MAIN, e * (Z + 0.08), 0.18, 2.75, 0.14, { solid: false, tint: RED }); }
   k.slab("shipPaint", -W - 0.3, W + 0.3, HOUSE - 0.24, HOUSE, -Z - 0.3, Z + 0.3, { tint: PALE, bevel: 0.04 }); k.slab("chequer", -W, W, HOUSE, HOUSE + 0.012, -Z, Z, { solid: false, bevel: 0 });
-  for (const [x, z] of [[3.6, -2], [-3.6, 2]] as const) instead(k, () => { k.cyl("plating", x - 1.4, MAIN + 1.05, z, 0.85, 0.85, 2.8, 18, { roll: -Math.PI / 2, tint: 0x6a625c }); for (const e of [-1.45, 1.35]) k.cyl("shipPaint", x + e, MAIN + 1.05, z, 1.1, 1.1, 0.12, 20, { roll: -Math.PI / 2, solid: false, tint: 0xd0a040 }); k.box("shipPaint", x, MAIN, z, 2.2, 0.5, 1.1, { tint: DARK }); }, (g) => winch(g, x, MAIN + 1.05, z, MAIN, HOUSE - 0.24));
-  seen(k, (g) => { for (const yaw of [0, Math.PI]) placed(g, [0, 0, 0], yaw, () => engineRoom(g, MAIN, HOUSE - 0.24)); hoist(g, HOUSE - 0.24, Z - 0.1, -2.2); });
+  for (const [x, z] of [[3.6, -2], [-3.6, 2]] as const) redrawn(k, () => { k.cyl("plating", x - 1.4, MAIN + 1.05, z, 0.85, 0.85, 2.8, 18, { roll: -Math.PI / 2, tint: 0x6a625c }); for (const e of [-1.45, 1.35]) k.cyl("shipPaint", x + e, MAIN + 1.05, z, 1.1, 1.1, 0.12, 20, { roll: -Math.PI / 2, solid: false, tint: 0xd0a040 }); k.box("shipPaint", x, MAIN, z, 2.2, 0.5, 1.1, { tint: DARK }); }, (g) => winch(g, x, MAIN + 1.05, z, MAIN, HOUSE - 0.24));
+  sketch(k, (g) => { for (const yaw of [0, Math.PI]) placed(g, [0, 0, 0], yaw, () => engineRoom(g, MAIN, HOUSE - 0.24)); hoist(g, HOUSE - 0.24, Z - 0.1, -2.2); });
   // what they call it, down both sides of its house
-  seen(k, (g) => { for (const e of [-1, 1]) for (const [dx, tint] of [[0.105, 0x3a2a24], [0.112, RED]] as const) write(g, "DORIS", [e * (W + dx), MAIN + 3.35 - (dx > 0.11 ? 0 : 0.05), e * -0.35 + (dx > 0.11 ? 0 : 0.05)], [0, 0, -e], [0, 1, 0], 1.35, tint, { middle: true, thick: 0.22 }); });
+  sketch(k, (g) => { for (const e of [-1, 1]) for (const [dx, tint] of [[0.105, 0x3a2a24], [0.112, RED]] as const) write(g, "DORIS", [e * (W + dx), MAIN + 3.35 - (dx > 0.11 ? 0 : 0.05), e * -0.35 + (dx > 0.11 ? 0 : 0.05)], [0, 0, -e], [0, 1, 0], 1.35, tint, { middle: true, thick: 0.22 }); });
   for (const z of [-4.5, 4.5]) { k.box("lampCool", 0, HOUSE - 0.34, z, 1.6, 0.06, 0.14, { solid: false, bevel: 0 }); k.lamp([0, HOUSE - 1.7, z], 0xffe8c0, 26, 10); }
   // rails round the roof, open where the stairs come up; boxes to fight from
   for (const s of [1, -1] as const) plan.at({ yaw: s > 0 ? 0 : Math.PI }, () => { rail(k, [-W - 0.2, HOUSE, 1.4], [-W - 0.2, HOUSE, Z + 0.2]); rail(k, [-W - 0.2, HOUSE, -Z - 0.2], [-W - 0.2, HOUSE, -0.7]); for (const e of [-1, 1]) rail(k, [e * 1.6, HOUSE, Z + 0.2], [e * (W + 0.2), HOUSE, Z + 0.2]); cased(k, "air", [3.6, HOUSE, 6.2], [2.2, 1.1, 1.2], PALE, () => { k.box("shipPaint", 3.6, HOUSE, 6.2, 2.2, 1.1, 1.2, { tint: PALE, bevel: 0.05 }); k.box("plating", 3.6, HOUSE + 0.2, 6.82, 1.8, 0.7, 0.04, { solid: false, bevel: 0, tint: 0x3a4044 }); }); plan.post([3.6, HOUSE, 4.6], [1.9, HOUSE, 6.6], { marksman: true }); });
@@ -100,5 +101,5 @@ export function digger(k: Kit, plan: Plan) {
   // wheel, and the ladder of plates that carries it
   wheel(k, 4.6, BANK - 0.5, -65, 6); beam(k, red, [1.7, BANK - 0.6, -52], [3, BANK + 0.6, -65], 0.5, 1.2, true); k.box("shipPaint", 2.2, BANK - 0.9, -65, 1.4, 0.9, 1.6, { tint: RED });
   // the pale boom ends in a chute; over the deck hangs the counterweight on an arm of its own
-  k.cyl("plating", 0, BANK - 4.6, TIP - 4, 0.8, 1.5, 3.6, 12, { solid: false, caps: false, tint: 0x8a7a6e }); girder(k, [0, 25.4, 3.4], [0, 23.7, 25], 3, 2, red, 3.6); k.box("tread", 0, 24.47, 14.2, 3, 0.12, 21.7, { pitch: Math.asin(1.7 / 21.66), bevel: 0, tint: 0xe8ddd0 }); instead(k, () => k.box("concrete", 0, 19.4, 27, 5.6, 4.2, 4, { tint: 0xc8c4bc, bevel: 0.08 }), (g) => counterweight(g, 0, 19.4, 27, 5.6, 4.2, 4)); k.box("shipPaint", 0, 23.5, 27, 5.8, 0.14, 4.2, { tint: RED }); for (const e of [-1, 1]) pole(k, dark, [e * 1.2, PEAK, 0], [e * 1.4, 23.7, 25], 0.08, false, 6); for (const e of [-1, 1]) cased(k, e > 0 ? "air" : "switch", [e * 2, 23.64, 27], [1.2, 1, 0.8], 0x8a8e92, () => k.box("enamel", e * 2, 23.64, 27, 1.2, 1, 0.8, { tint: DARK, bevel: 0.03 }));
+  k.cyl("plating", 0, BANK - 4.6, TIP - 4, 0.8, 1.5, 3.6, 12, { solid: false, caps: false, tint: 0x8a7a6e }); girder(k, [0, 25.4, 3.4], [0, 23.7, 25], 3, 2, red, 3.6); k.box("tread", 0, 24.47, 14.2, 3, 0.12, 21.7, { pitch: Math.asin(1.7 / 21.66), bevel: 0, tint: 0xe8ddd0 }); redrawn(k, () => k.box("concrete", 0, 19.4, 27, 5.6, 4.2, 4, { tint: 0xc8c4bc, bevel: 0.08 }), (g) => counterweight(g, 0, 19.4, 27, 5.6, 4.2, 4)); k.box("shipPaint", 0, 23.5, 27, 5.8, 0.14, 4.2, { tint: RED }); for (const e of [-1, 1]) pole(k, dark, [e * 1.2, PEAK, 0], [e * 1.4, 23.7, 25], 0.08, false, 6); for (const e of [-1, 1]) cased(k, e > 0 ? "air" : "switch", [e * 2, 23.64, 27], [1.2, 1, 0.8], 0x8a8e92, () => k.box("enamel", e * 2, 23.64, 27, 1.2, 1, 0.8, { tint: DARK, bevel: 0.03 }));
 }

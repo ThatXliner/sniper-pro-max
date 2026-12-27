@@ -2,13 +2,13 @@
  * What the pit's machines and yards look like from a metre away: a haul truck, a tyre, a site cabin.
  * All of it is only drawn, over plain solid shapes in `plant.ts` that stay as they are, and all of it takes its chances from `luck`.
  */
-import type { Kit } from "../../kit";
+import { Kit, linear } from "../../kit";
 import { flat } from "../../shapes";
-import type { SurfaceId } from "../../surfaces";
+import { surfaceOf, type SurfaceId } from "../../surfaces";
 import type { V2, V3 } from "../../parts/forms";
-import { lathe, luck, near, stain, type Luck } from "../../parts/hand";
+import { lathe, luck, lump, near, stain, uneven, type Luck } from "../../parts/hand";
 import { coat } from "../../parts/marks";
-import { cross, dot, hash, hoop, loft, noise, rgb, skin, smooth, sub } from "../../parts/mesh";
+import { batch, hash, hoop, loft, noise, rgb, skin, smooth, sub } from "../../parts/mesh";
 import { bird, glove, write } from "../../parts/odds";
 import { notice } from "../../parts/street";
 
@@ -17,15 +17,31 @@ export const dim = (hex: number, f: number) => [16, 8, 0].reduce((c, s) => c | (
 
 /** A box with a hard edge and without the sides nobody sees: `skip` names them by axis and sign, as in "y- z+". Two triangles a side. */
 export function cut(g: Kit, s: SurfaceId, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, tint: number, skip = "") {
-  if (!skip.includes("x+")) g.poly(s, [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0], [[z1, y0], [z0, y0], [z0, y1], [z1, y1]], tint, false);
-  if (!skip.includes("x-")) g.poly(s, [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], [[z0, y0], [z1, y0], [z1, y1], [z0, y1]], tint, false);
-  if (!skip.includes("y+")) g.poly(s, [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0], [[x0, z1], [x1, z1], [x1, z0], [x0, z0]], tint, false);
-  if (!skip.includes("y-")) g.poly(s, [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], tint, false);
-  if (!skip.includes("z+")) g.poly(s, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], tint, false);
-  if (!skip.includes("z-")) g.poly(s, [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1], [[x1, y0], [x0, y0], [x0, y1], [x1, y1]], tint, false);
+  const b = batch(g, s), t = surfaceOf(s).tile, [r, h, l] = linear(tint), { pos, nor, uv, col, idx } = b;
+  const side = (x: number, y: number, z: number, ...p: number[]) => { const v = pos.length / 3; pos.push(...p); nor.push(x, y, z, x, y, z, x, y, z, x, y, z); col.push(r, h, l, r, h, l, r, h, l, r, h, l); for (let i = 0; i < 12; i += 3) uv.push((x ? p[i + 2]! : p[i]!) / t, (y ? p[i + 2]! : p[i + 1]!) / t); idx.push(v, v + 1, v + 2, v, v + 2, v + 3); };
+  if (!skip.includes("x+")) side(1, 0, 0, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1); if (!skip.includes("x-")) side(-1, 0, 0, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
+  if (!skip.includes("y+")) side(0, 1, 0, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0); if (!skip.includes("y-")) side(0, -1, 0, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
+  if (!skip.includes("z+")) side(0, 0, 1, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1); if (!skip.includes("z-")) side(0, 0, -1, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0);
+}
+const molds = new Map<string, Kit["batches"]>();
+/** Puts down a copy of what `make` draws round 0,0,0, which is drawn only the first time somebody asks for that `name`. For things there are dozens of, like wheels. */
+export function stamp(g: Kit, name: string, [x, y, z]: V3, make: (g: Kit) => void) {
+  let mold = molds.get(name); if (!mold) { const g0 = new Kit(); g0.drawnOnly = true; make(g0); molds.set(name, (mold = g0.batches)); }
+  for (const [s, m] of mold) { const b = batch(g, s), v = b.pos.length / 3, { pos, nor, uv, col, idx } = m; for (let i = 0; i < pos.length; i += 3) { b.pos.push(pos[i]! + x, pos[i + 1]! + y, pos[i + 2]! + z); b.nor.push(nor[i]!, nor[i + 1]!, nor[i + 2]!); b.col.push(col[i]!, col[i + 1]!, col[i + 2]!); } for (let i = 0; i < uv.length; i++) b.uv.push(uv[i]!); for (let i = 0; i < idx.length; i++) b.idx.push(idx[i]! + v); }
 }
 /** A flat face that looks the way `out` points, whichever way round its corners come. */
-export function facing(g: Kit, s: SurfaceId, pts: V3[], out: V3, tint: number) { flat(g, s, dot(cross(sub(pts[1]!, pts[0]!), sub(pts[2]!, pts[0]!)), out) < 0 ? [...pts].reverse() : pts, tint, false); }
+export function facing(g: Kit, s: SurfaceId, pts: readonly V3[], out: V3, tint: number) {
+  // drawn thousands of times, so it goes straight into the lists without an array for each corner
+  const [a, b, c] = pts as [V3, V3, V3], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+  const L = Math.hypot(x, y, z) || 1, away = x * out[0] + y * out[1] + z * out[2] < 0, k = (away ? -1 : 1) / L, X = Math.abs(x), Y = Math.abs(y), Z = Math.abs(z), side = X > Y && X > Z ? 0 : Y > Z ? 1 : 2, m = batch(g, s), v = m.pos.length / 3, n = pts.length, tile = surfaceOf(s).tile; x *= k; y *= k; z *= k;
+  const col = linear(tint);
+  for (let q = 0; q < n; q++) { const p = pts[away ? n - 1 - q : q]!; m.pos.push(p[0], p[1], p[2]); m.nor.push(x, y, z); m.uv.push((side ? p[0] : p[2]) / tile, (side === 1 ? p[2] : p[1]) / tile); m.col.push(col[0], col[1], col[2]); }
+  for (let q = 1; q < n - 1; q++) m.idx.push(v, v + q, v + q + 1);
+}
+let pen: Kit | null = null;
+/** `seen` and `instead` with one kit that serves every drawing: a new one for each of a few hundred stones and rollers costs more than the stones do. */
+export function sketch(k: Kit, draw: (g: Kit) => void) { const g = (pen ??= new Kit()); g.drawnOnly = true; g.batches = k.batches; g.mirrored = k.mirrored; g.panes = k.panes; try { draw(g); } finally { g.batches = new Map(); g.panes = []; } }
+export function redrawn(k: Kit, was: () => void, now: (g: Kit) => void) { const drawn = k.batches; k.batches = new Map(); try { was(); } finally { k.batches = drawn; } sketch(k, now); }
 /** Something turned, lying along an axis: `line` is [radius, distance along] from its near end. */
 export const along = (g: Kit, s: SurfaceId, axis: "x" | "y" | "z", at: V3, line: readonly V2[], seg: number, tint: number | ((u: number, j: number) => V3)) => lathe(g, s, at, line, { seg, tint, ...(axis === "x" ? { roll: -Math.PI / 2 } : axis === "z" ? { pitch: Math.PI / 2 } : {}) });
 /** A round bar between two points, open at its ends. Two triangles a side. */
@@ -46,8 +62,10 @@ function lugs(g: Kit, P: (u: number, r: number, a: number) => V3, r: number, n: 
 
 // ---------------------------------------------------------------- the haul truck
 
-function truckWheel(g: Kit, l: Luck, x: number, y: number, z: number, r: number, w: number, hub: number) {
-  const e = Math.sign(x), h = w / 2, turn = l(0, 1), way = (line: V2[]) => (e > 0 ? line : line.map(([q, u]): V2 => [q, -u]).reverse());
+function truckWheel(g: Kit, l: Luck, x: number, y: number, z: number, r: number, w: number, hub: number) { const e = Math.sign(x), n = Math.floor(l(0, 2)); stamp(g, `wheel ${e} ${r} ${hub} ${n}`, [x, y, z], (g) => wheelOf(g, luck([e, r, n], 71), e, r, w, hub)); }
+/** One of the few wheels that all the others are copies of. */
+function wheelOf(g: Kit, l: Luck, e: number, r: number, w: number, hub: number) {
+  const x = 0, y = 0, z = 0, h = w / 2, turn = l(0, 1), way = (line: V2[]) => (e > 0 ? line : line.map(([q, u]): V2 => [q, -u]).reverse());
   along(g, "tyre", "x", [x, y, z], way([[r * 0.5, -h * 0.7], [r * 0.86, -h * 1.02], [r, -h * 0.8], [r, h * 0.8], [r * 0.9, h * 1.02], [r * 0.72, h * 1.06], [r * 0.56, h * 0.9]]), 16, rubber(l));
   lugs(g, (u, q, a) => [x + u * h, y + Math.sin(a) * q, z + Math.cos(a) * q], r, 12, r * 0.05, 0x5c5650, turn, -e);
   along(g, "shipPaint", "x", [x, y, z], way([[r * 0.57, h * 0.9], [r * 0.53, h * 0.98], [r * 0.5, h * 0.42], [r * 0.28, h * 0.3], [r * 0.26, h * 0.72], [r * 0.17, h * 0.8], [0, h * 0.8]]), 14, (_, j) => rgb(hub, (e > 0 ? j : 6 - j) === 2 ? 0.55 : 0.95));
@@ -102,9 +120,13 @@ export const dusty = (g: Kit, high: number, make: () => void) => stain(g, make, 
 
 /** Lies on `y`, `r` across the half and `h` thick. `last` if nothing lies on top of it. 480 triangles. */
 export function oldTyre(g: Kit, at: V3, r: number, h: number, l: Luck, last: boolean) {
+  const n = Math.floor(l(0, 4)); stamp(g, `tyre ${r} ${h} ${n}`, at, (g) => tyreOf(g, r, h, luck([r, h, n], 72)));
+  if (last && l.one(2)) lathe(g, "grit", [at[0], at[1] + h * 0.3, at[2]], [[r * 0.65, 0], [r * 0.3, 0.06], [0, 0.09]], { seg: 9, tint: 0xb88a5c });
+}
+function tyreOf(g: Kit, r: number, h: number, l: Luck) {
+  const at: V3 = [0, 0, 0];
   const mid: V3 = [at[0], at[1] + h / 2, at[2]], m = h / 2, line: V2[] = [[r * 0.88, 0.01], [r, h * 0.16], [r, h * 0.84], [r * 0.88, h - 0.01], [r * 0.74, h], [r * 0.58, h * 0.9], [r * 0.55, h * 0.8], [r * 0.66, h * 0.5], [r * 0.66, h * 0.06]];
   lathe(g, "tyre", at, line, { seg: 18, yaw: l(0, 1), tint: rubber(l, 0.75) }); lugs(g, (u, q, a) => [mid[0] + Math.cos(a) * q, mid[1] + u * m, mid[2] + Math.sin(a) * q], r, 13, 0.055, 0x5c5650, l(0, 1), -1);
-  if (last && l.one(2)) lathe(g, "grit", [at[0], at[1] + h * 0.3, at[2]], [[r * 0.65, 0], [r * 0.3, 0.06], [0, 0.09]], { seg: 9, tint: 0xb88a5c });
 }
 
 // ---------------------------------------------------------------- the fence round it all
@@ -155,4 +177,16 @@ export function siteCabin(g: Kit, tint: number) {
   else { side(1.9, 2.3, -0.32, 0.32, 0.035, 0x8a8c88, "zinc"); for (let i = 0; i < 4; i++) side(1.94 + i * 0.085, 1.985 + i * 0.085, -0.28, 0.28, 0.06, 0x6a6c6a, "zinc"); }
   for (let i = 0, n = Math.floor(l(0, 3)); i < n; i++) { const p: V3 = [-e * (W + 0.26), 0, -0.3 + i * 0.42]; along(g, "shipPaint", "y", [p[0], -0.1, p[2]], [[0.17, 0], [0.17, 1.05], [0.12, 1.16], [0.05, 1.2], [0.05, 1.28], [0, 1.28]], 9, i ? 0xb8402c : 0x3f6a8a); }
   rod(g, "zinc", [2.92, 2.74, -1.33], [2.92, 0.12, -1.31], 0.035, 0xb8bab4, 6); cut(g, "paint", -3.12, 3.12, 2.68, 2.77, -1.45, -1.35, 0x9a9c98, "z+"); if (l.one(3)) { along(g, "zinc", "y", [-2.4, 2.87, -0.5], [[0.07, 0], [0.07, 0.62]], 7, 0x8a8478); along(g, "zinc", "y", [-2.4, 3.5, -0.5], [[0.14, 0], [0, 0.1]], 7, 0x8a8478); }
+}
+
+// ---------------------------------------------------------------- the ground
+
+/** The stones of `stones`, drawn as broken lumps with a flat side or two instead of bevelled boxes: 15 or 25 triangles where a box has 44. */
+export function scree(k: Kit, make: (k: Kit) => void) {
+  const put: { s: SurfaceId; p: V3; r: V3; yaw: number; tint: number }[] = [], box = k.box;
+  k.box = function (this: Kit, s, x, y, z, w, h, d, o = {}) { put.push({ s, p: [x, y, z], r: [w, h, d], yaw: o.yaw ?? 0, tint: o.tint ?? 0xffffff }); box.call(this, s, x, y, z, w, h, d, o); };
+  redrawn(k, () => { try { make(k); } finally { k.box = box; } }, (g) => { for (const { s, p, r: [w, h, d], yaw, tint } of put) {
+    const l = luck([p[0], 0, p[2]], 91), wash: V3 | 0 = h > 0.12 && l.one(70) ? l.pick<V3>([[1, 0.12, 0.08], [0.2, 0.4, 1.1], [1.2, 0.9, 0.15]]) : 0, f = l(0.82, 1.12), c = rgb(tint), t: V3 = wash || [f, f, f], big = h > 0.16;
+    lump(g, s, [p[0], p[1] + h * 0.42, p[2]], [w * 0.56, h * 0.58, d * 0.56], (_, j) => { const v = j ? 1 : 0.72; return [c[0] * t[0] * v, c[1] * t[1] * v, c[2] * t[2] * v]; }, { seg: big ? 7 : 5, rows: 2, yaw, pitch: l(-0.25, 0.25), roll: l(-0.25, 0.25), dent: uneven(l, 0.2) });
+  } });
 }

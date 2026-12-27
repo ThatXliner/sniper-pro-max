@@ -2,11 +2,11 @@
 import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 import type { V2, V3 } from "../../parts/forms";
-import { luck, near, stain, type Luck } from "../../parts/hand";
-import { mix, noise, rgb, skin } from "../../parts/mesh";
-import { write } from "../../parts/odds";
+import { luck, lump, near, stain, uneven, type Luck } from "../../parts/hand";
+import { mix, noise, placed, rgb, skin } from "../../parts/mesh";
+import { duck, write } from "../../parts/odds";
 import { notice } from "../../parts/street";
-import { along, bolts, cut, dim, facing, rod } from "./gear";
+import { along, bolts, cut, dim, facing, redrawn, rod, stamp } from "./gear";
 
 const TAU = Math.PI * 2, UP: V3 = [0, 1, 0], RED = 0xc24a30, PALE = 0xe4ddce, IRON = 0x3a3d40, WORN = 0xb0a8a0;
 const dress = { solid: false, soup: false } as const;
@@ -54,7 +54,7 @@ export function track(g: Kit, x: number, z: number) {
   // the frame and what turns in it
   cut(g, "plating", x - 1.02, x + 1.02, 1.0, 2.05, z - S + 0.3, z + S - 0.3, 0x5a4e46); cut(g, "shipPaint", x - 1.14, x + 1.14, 1.3, 2.0, z - 3.9, z + 3.9, RED, "y-");
   for (const e of [-1, 1]) { const way = (line: V2[]): V2[] => (e > 0 ? line : line.map(([q, u]): V2 => [q, -u]).reverse()), X = x + e * 1.0;
-    for (let i = 0; i < 7; i++) along(g, "plating", "x", [X, 0.72, z - 4.2 + i * 1.4], way([[0.52, 0.05], [0.52, 0.42], [0.4, 0.42], [0.36, 0.3], [0.16, 0.3], [0.14, 0.44], [0, 0.44]]), 12, (_, j) => rgb((e > 0 ? j : 6 - j) === 1 || (e > 0 ? j : 6 - j) === 2 ? 0x9a9084 : 0x5a4c44));
+    for (let i = 0; i < 7; i++) stamp(g, `road wheel ${e}`, [X, 0.72, z - 4.2 + i * 1.4], (g) => along(g, "plating", "x", [0, 0, 0], way([[0.52, 0.05], [0.52, 0.42], [0.4, 0.42], [0.36, 0.3], [0.16, 0.3], [0.14, 0.44], [0, 0.44]]), 12, (_, j) => rgb((e > 0 ? j : 6 - j) === 1 || (e > 0 ? j : 6 - j) === 2 ? 0x9a9084 : 0x5a4c44)));
     for (const s of [-1, 1]) { along(g, "shipPaint", "x", [X, R, z + s * S], way([[0.98, 0.05], [0.98, 0.34], [0.8, 0.4], [0.34, 0.4], [0.3, 0.52], [0, 0.52]]), 16, dim(RED, 0.8)); bolts(g, "x", [X + e * 0.4, R, z + s * S], 0.56, 8, 0.06, 0x8a8078, e); }
     for (const q of [-2.6, 0, 2.6]) cut(g, "shipPaint", e > 0 ? x + 1.14 : x - 1.2, e > 0 ? x + 1.2 : x - 1.14, 1.36, 1.94, z + q - 0.07, z + q + 0.07, dim(RED, 0.8), e > 0 ? "x-" : "x+"); write(g, l.pick(["LEFT", "THE OTHER LEFT", "MIND TOES", "SLOW", "MAX 1 KM/H"]), [x + e * 1.146, 1.65, z + 1.3], [0, 0, -e], UP, 0.3, PALE, { middle: true }); }
 }
@@ -123,4 +123,61 @@ export function engineRoom(g: Kit, f: number, t: number) {
 export function hoist(g: Kit, t: number, long: number, at: number) {
   for (const [w, a, b] of [[0.17, 0, 0.05], [0.03, 0.05, 0.3], [0.17, 0.3, 0.35]] as const) cut(g, "shipPaint", -w, w, t - b, t - a, -long, long, 0xd0a040, "y+ z+ z-"); cut(g, "shipPaint", -0.26, 0.26, t - 0.72, t - 0.36, at - 0.3, at + 0.3, 0x3f6a8a); for (const e of [-1, 1]) { cut(g, "plating", e * 0.2 - 0.02, e * 0.2 + 0.02, t - 0.4, t - 0.2, at - 0.2, at + 0.2, IRON); along(g, "zinc", "x", [e * 0.1 - 0.04, t - 0.24, at], [[0.07, 0], [0.07, 0.08]], 8, 0x9a9c98); rod(g, "zinc", [e * 0.05, t - 0.72, at], [e * 0.05, t - 1.12, at], 0.012, 0x6a6c68, 4); }
   cut(g, "shipPaint", -0.1, 0.1, t - 1.3, t - 1.12, at - 0.07, at + 0.07, 0xd0a040); const hook = Array.from({ length: 7 }, (_, i): V3 => { const a = 1.6 - i * 0.72; return [Math.cos(a) * 0.09, t - 1.42 + Math.sin(a) * 0.1, at]; }); for (let i = 0; i < 6; i++) rod(g, "zinc", hook[i]!, hook[i + 1]!, 0.024, 0xa8aaa6, 5);
+}
+
+// ---------------------------------------------------------------- between the pit and the crusher
+
+/** The raft in the sump, for a box 5 by 0.7 by 3.4 with its underside at 0: two floats, a deck of plates, and the pump. The pipe leaves at -1.8, 1.25. */
+export function pumpRaft(g: Kit) {
+  const l = luck([0, 0, 0], 87), s: SurfaceId = "shipPaint", c = 0xe0a634, T = 0.7;
+  stain(g, () => {
+    for (const e of [-1, 1]) along(g, s, "x", [-2.5, 0.27, e * 1.3], [[0, 0], [0.2, 0.02], [0.36, 0.28], [0.36, 4.72], [0.2, 4.98], [0, 5]], 10, (_, j) => rgb(j === 2 || j === 3 ? c : dim(c, 0.8))); for (const x of [-2.1, -0.7, 0.7, 2.1]) cut(g, s, x - 0.08, x + 0.08, 0.46, 0.63, -1.7, 1.7, dim(c, 0.6), "y+");
+    for (let i = 0; i < 5; i++) cut(g, "plating", -2.45 + i * 0.98, -1.49 + i * 0.98, 0.62, T, -1.7, 1.7, near(l, 0xa89c8c, 0.1)); for (const e of [-1, 1]) { cut(g, s, -2.5, 2.5, 0.58, T + 0.05, e * 1.7 - 0.04, e * 1.7 + 0.04, c); }
+  }, worn(l, 0.7));
+  for (const e of [-1, 1]) for (const x of [-1.6, 1.7]) { for (const q of [-0.09, 0.09]) along(g, "paint", "y", [x + q, T, e * 1.5], [[0.045, 0], [0.045, 0.16], [0, 0.17]], 7, IRON); rod(g, "paint", [x - 0.2, T + 0.12, e * 1.5], [x + 0.2, T + 0.12, e * 1.5], 0.025, IRON, 5); along(g, "tyre", "z", [x + 0.7, 0.42, e * (e > 0 ? 1.74 : 1.9)], [[0.14, 0], [0.26, 0.02], [0.26, 0.14], [0.14, 0.16]], 10, 0x4a4846); }
+  // the motor in its hood, and the pump it drives
+  placed(g, [-0.6, T, 0], 0, () => machineBox(g, "engine", 1.8, 1.2, 1.4, 0x4a7a86, 3));
+  along(g, "paint", "y", [1.1, T, 0], [[0.5, 0], [0.5, 0.06], [0.36, 0.08], [0.46, 0.3], [0.46, 0.5], [0.3, 0.62], [0.24, 0.64], [0.24, 0.92], [0.14, 1.02], [0.14, 1.1], [0, 1.1]], 12, (_, j) => rgb(j > 5 ? 0xc03a28 : j < 2 ? 0x4a4c4c : 0x5f8a94)); bolts(g, "y", [1.1, T + 0.06, 0], 0.43, 6, 0.03, 0x8a8a84); rod(g, "paint", [0.25, T + 0.42, 0], [0.7, T + 0.42, 0], 0.06, 0x8a8a84, 7);
+  // it drinks through a ribbed hose over the side
+  const hose: V3[] = [[1.5, T + 0.36, 0.1], [1.85, T + 0.42, 0.5], [2.0, T + 0.4, 1.1], [2.02, T + 0.2, 1.75], [2.0, 0.1, 2.05], [2.0, -0.5, 2.1]]; for (let i = 0; i < 5; i++) { rod(g, "tyre", hose[i]!, hose[i + 1]!, 0.12, i % 2 ? 0x3a3c3e : 0x4a4c4e, 8); } along(g, "paint", "x", [1.44, T + 0.36, 0.09], [[0, 0], [0.18, 0], [0.18, 0.07], [0, 0.07]], 9, 0x8a8a84);
+  // a ring on a post, a word of warning, and somebody's duck
+  cut(g, "paint", -2.24, -2.16, T, T + 1.1, 1.3, 1.38, 0xf0ece0, "y-"); lathe2(g, [-2.2, T + 0.82, 1.42]); notice(g, l, [-2.2, T + 0.4, 1.41], 0, "NO DIVING", 0.6, 0xe8b030); duck(g, [3.1, 0.36, 0.9], 2.2, 2.6);
+}
+/** A life ring, hung up: orange and white by quarters. */
+const lathe2 = (g: Kit, p: V3) => along(g, "paint", "z", p, [[0.14, 0], [0.16, 0.06], [0.26, 0.06], [0.28, 0]], 12, (u) => rgb(Math.floor(u * 8 + 0.01) % 2 ? 0xf0ece0 : 0xe8602c));
+
+/** The bin under the transfer tower, for a box 3.2 by 2.2 by 3.2 at 2.2 up on a cone: ribbed plates, a ladder, and the door the gravel leaves by. */
+export function bin(g: Kit, tint: number, name: string) {
+  const l = luck([0, 0, 0], 88), s: SurfaceId = "shipPaint", c = near(l, tint, 0.05), dark = dim(tint, 0.62), A = 1.52, y0 = 2.2, y1 = 4.4;
+  stain(g, () => {
+    cut(g, s, -A, A, y0, y1, -A, A, c); for (const y of [y0, 3.25, y1 - 0.12]) for (const e of [-1, 1]) { cut(g, s, -1.6, 1.6, y, y + 0.12, e > 0 ? A : -1.6, e > 0 ? 1.6 : -A, dark, e > 0 ? "z-" : "z+"); cut(g, s, e > 0 ? A : -1.6, e > 0 ? 1.6 : -A, y, y + 0.12, -A, A, dark, e > 0 ? "x- z+ z-" : "x+ z+ z-"); }
+    for (const u of [-1.55, -0.52, 0.52, 1.55]) for (const e of [-1, 1]) { cut(g, s, u - 0.04, u + 0.04, y0 + 0.12, y1 - 0.12, e > 0 ? A : -1.58, e > 0 ? 1.58 : -A, c, `y+ y- ${e > 0 ? "z-" : "z+"}`); if (Math.abs(u) < 1) cut(g, s, e > 0 ? A : -1.58, e > 0 ? 1.58 : -A, y0 + 0.12, y1 - 0.12, u - 0.04, u + 0.04, c, `y+ y- ${e > 0 ? "x-" : "x+"}`); }
+    along(g, s, "y", [0, 0, 0], [[0.82, 0], [0.92, 0.02], [0.92, 0.1], [0.82, 0.12], [1.18, 2.02], [1.3, 2.04], [1.3, 2.12], [1.2, 2.2]], 16, (_, j) => rgb(j === 3 || j === 4 ? c : dark));
+  }, (p) => { const t = Math.max(0, noise(p[0] * 1.6 + p[2] * 1.6, p[1] * 0.5 + 4) - 0.45) * 1.7 + Math.max(0, 0.7 - p[1]) * 0.6; return [1 - 0.22 * t, 1 - 0.42 * t, 1 - 0.58 * t]; });
+  bolts(g, "y", [0, 0.1, 0], 0.88, 10, 0.03, 0x8a8680);
+  for (const e of [-1, 1]) { write(g, name, [0, 2.79, e * 1.526], [e, 0, 0], UP, 0.44, 0xf0ece0, { middle: true, l }); }
+  // the way out, on the pit side, with what has already come through it
+  const q = (u: number, y: number, o: number): V3 => [u, y, -o]; cut(g, "plating", -0.42, 0.42, 0.45, 1.15, -1.22, -0.8, 0x7a6e62, "z+"); facing(g, "tyre", [q(-0.34, 0.5, 1.225), q(0.34, 0.5, 1.225), q(0.34, 1.05, 1.225), q(-0.34, 1.05, 1.225)], [0, 0, -1], 0x1c1a18); cut(g, "paint", -0.38, 0.38, 0.78, 1.3, -1.27, -1.23, 0xe0a634); for (const e of [-1, 1]) cut(g, "paint", e * 0.42 - 0.03, e * 0.42 + 0.03, 0.4, 1.5, -1.29, -1.2, IRON); rod(g, "paint", [0, 1.3, -1.25], [0, 1.62, -1.22], 0.03, 0x8a8a84, 5);
+  skin(g, "rubble", Array.from({ length: 12 }, (_, i) => { const a = (-i / 12) * TAU, m = 0.85 + 0.35 * noise(i * 0.9, 3); return [[1, 0], [0.62, 0.16], [0.26, 0.34], [0, 0.4]].map(([r, y]): V3 => [Math.cos(a) * r! * 0.85 * m, y! - 0.02, -1.42 + Math.sin(a) * r! * 0.6 * m]); }), { ...dress, closed: true, crease: 0.3, tint: 0xe0ccb0 });
+  // a ladder nobody should trust
+  for (const e of [-1, 1]) rod(g, "paint", [1.7, 0.02, e * 0.2 - 0.95], [1.7, 4.4, e * 0.2 - 0.95], 0.028, IRON, 5); for (let i = 0; i < 14; i++) rod(g, "paint", [1.7, 0.3 + i * 0.3, -1.15], [1.7, 0.3 + i * 0.3, -0.75], 0.016, 0x6a6c6a, 4);
+}
+
+/** One wall of the hopper at the belt's foot, for a box 0.3 by 1.5 by 3.8: a plate with ribs down its back, and a lip that has been hit by a truck. `out` is the side the ribs are on. */
+export function hopperWall(g: Kit, out: number, tint: number) {
+  const l = luck([out, 0, 0], 89), s: SurfaceId = "shipPaint", x = (a: number) => a * out, box = (a: number, b: number, y0: number, y1: number, z0: number, z1: number, t: number, m: SurfaceId = s, skip = "") => cut(g, m, Math.min(x(a), x(b)), Math.max(x(a), x(b)), y0, y1, z0, z1, t, skip), In = out > 0 ? "x-" : "x+";
+  stain(g, () => { box(-0.15, -0.04, 0, 1.4, -1.9, 1.9, 0xa89a8a, "plating", "y-"); box(-0.03, 0.0, 0, 1.4, -1.9, 1.9, tint, s, `y- ${In}`); for (const z of [-1.82, -0.92, 0, 0.92, 1.82]) box(0, 0.15, 0, 1.38, z - 0.05, z + 0.05, tint, s, `y- ${In}`); box(0, 0.12, 0.55, 0.65, -1.8, 1.8, tint, s, In); }, (p) => { const t = Math.max(0, noise(p[2] * 1.5 + 2, p[1] * 1.2) - 0.42) * 1.6; return [1 - 0.25 * t, 1 - 0.45 * t, 1 - 0.6 * t]; });
+  skin(g, s, Array.from({ length: 9 }, (_, i) => { const z = 1.93 - (i / 8) * 3.86, d = -0.07 * Math.max(0, 1 - Math.abs(z - 0.7) * 2.2) + (noise(i, 5) - 0.5) * 0.02, line: V2[] = [[0.17, 1.33], [0.17, 1.5], [-0.17, 1.5], [-0.17, 1.33]]; return (out > 0 ? line : line.map(([a, y]): V2 => [-a, y]).reverse()).map(([a, y]): V3 => [a, y + d, z]); }), { ...dress, crease: 0.6, tint: (i) => rgb(i % 2 ? 0xe0a634 : 0x2a2a28), sharp: true });
+  for (const e of [-1, 1]) facing(g, s, [[-0.17, 1.33, e * 1.93], [0.17, 1.33, e * 1.93], [0.17, 1.5, e * 1.93], [-0.17, 1.5, e * 1.93]], [0, 0, e], e > 0 ? 0x2a2a28 : 0xe0a634); box(-0.17, 0.17, 1.32, 1.34, -1.93, 1.93, 0x2a2a28, s, "x+ x- z+ z- y+");
+  if (out > 0) notice(g, l, [0.17, 1.02, 0.45], Math.PI / 2, "MIND THE GAP", 0.72); else notice(g, l, [-0.17, 1.02, -0.45], -Math.PI / 2, "FEED ME", 0.6, 0xe8b030);
+}
+
+/** Builds the belt, and puts round rollers and broken stones where it has discs and bricks. */
+export function rolling(k: Kit, make: () => void) {
+  const { box, cyl, poly } = k;
+  // `rubber` is laid with the scan of a tiled floor, and a belt has no tiles
+  k.poly = function (this: Kit, s, pts, n, uv, tint = 0xffffff, solid, soup) { if (s !== "rubber") return poly.call(this, s, pts, n, uv, tint, solid, soup); redrawn(this, () => poly.call(this, s, pts, n, uv, tint, solid, soup), (g) => g.poly("tyre", pts, n, uv, 0x9a9694)); };
+  k.box = function (this: Kit, s, x, y, z, w, h, d, o = {}) { if (s !== "rubble") return box.call(this, s, x, y, z, w, h, d, o); redrawn(this, () => box.call(this, s, x, y, z, w, h, d, o), (g) => { const l = luck([x, y, z], 85); lump(g, s, [x, y + h * 0.3, z], [w * 0.6, h * 0.85, d * 0.6], near(l, o.tint ?? 0xffffff, 0.16), { seg: 6, rows: 2, yaw: o.yaw, roll: l(-0.3, 0.3), dent: uneven(l, 0.22) }); }); };
+  k.cyl = function (this: Kit, s, x, y, z, r0, r1, h, seg, o) { if (r0 !== 0.06) return cyl.call(this, s, x, y, z, r0, r1, h, seg, o); redrawn(this, () => cyl.call(this, s, x, y, z, r0, r1, h, seg, o), (g) => { const e = Math.sign(x); along(g, "paint", "x", [x, y + 0.02, z], e > 0 ? [[0.07, 0], [0.07, 0.06], [0, 0.06]] : [[0, -0.02], [0.07, -0.02], [0.07, 0.06]], 7, 0x8a8a86); }); };
+  try { make(); } finally { k.box = box; k.cyl = cyl; k.poly = poly; }
 }
