@@ -136,7 +136,7 @@ A commit that fails is recorded and left alone until a newer one arrives. `deplo
 
 ## Rebuilding assets
 
-`bun run assets` downloads the Poly Haven sources into `assets-src/`, which git ignores. `bun tools/motion.ts` and sound rebuilds also need the packs named in [`CREDITS.md`](../CREDITS.md) in that folder. The finished files are already in `public/`, so you only need this to change them.
+`bun run assets` downloads the Poly Haven sources into `assets-src/`, which git ignores. `bun tools/motion.ts` and sound rebuilds also need the packs named in [`CREDITS.md`](../CREDITS.md) in that folder. The finished files are already in `public/`, so you only need this to change them. `bun tools/even.ts` takes the broad light and dark patches out of the scans that walls and floors are made of, or they'd show as stripes wherever one repeats. Add a new scan to `EVEN` in there if you can see it repeat.
 
 `/dev.html` shows the models and rig poses on their own, and `/moves.html` is an empty floor for bodies to move about on. `tools/play.ts` runs scripted steps in headless Chrome and saves screenshots. `bun tools/record.ts tools/driver.js out.webm annex 45` records a bot playing, with sound.
 
