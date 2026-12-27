@@ -10,6 +10,8 @@ import { arcade } from "./arcade";
 import { GARAGE, garageRoom } from "./halls";
 import { deco, dressing, falseFront, marquee, sawtooth } from "./fronts";
 import { ALL, bunting, KERB, panes, plan, tower, rope } from "./kit";
+import { without } from "./layers";
+import { felt } from "./roofs";
 
 const G = KERB;
 /** East of the avenue between the railway and the cross street: grass, a fountain, a bandstand and what's left of the party. */
@@ -44,7 +46,7 @@ const ARCADE: Style = { ...STYLES.townhouse, storey: 3.9, roof: { kind: "flat", 
 function office(k: Kit) {
   const st: Style = { ...ARCADE, wall: plan.by(paint("rosePlaster"), paint("ochre", 0xf4e8dc)), upper: undefined, inner: plan.by(paint("paint", 0x6a5ab0), paint("paint", 0xf4e8d4)), floor: plan.by(paint("carpet", 0x6a5cb0), paint("parquet", 0xd8d4d0)), ceiling: plan.by(0x4a4470, 0xf4f0e8) };
   const shut = panes(k, { x0: -36, x1: -14, z0: 11.3, z1: 34, y: G, floors: 2, storey: 3.9, w: 1.8, h: 1.9, sill: 0.85, every: 3.6, trim: st.trim, sides: ["x-", "x+", "z+"], keep: [["x+", 16, 0, 2.4], ["x+", 28, 0, 3.2], ["x-", 18, 0, 2.4], ["z+", -24, 0, 3.2], ["z+", -24, 1, 3], ["x+", 20, 1, 2.4], ["z+", -32, 1, 2.4], ["x-", 26, 1, 2.4], ["x+", 22, 0, 9]] });
-  const a = building(k, { x0: -36, x1: -14, z0: 11.3, z1: 34, y: G, floors: 2, style: st, doors: [["x+", 16], ["x+", 28, 0, { w: 2.6 }], ["x-", 18], ["z+", -24, 0, { w: 2.6 }], ["z+", -24, 1, { h: 2.4 }]], windows: [["x+", 20, 1], ["z+", -32, 1], ["x-", 26, 1]], blank: ALL, stairs: [{ side: "z-", from: -34.6, toward: "+" }, ], walls: [["x", 22, [-31, -22]], ["x", 22, [-28, -18], 1]], dress: [null, null], gaps: [["x+", 12.95, 2.4], ["x-", 32.9, 1.5]] });
+  const a = without(k, () => building(k, { x0: -36, x1: -14, z0: 11.3, z1: 34, y: G, floors: 2, style: st, doors: [["x+", 16], ["x+", 28, 0, { w: 2.6 }], ["x-", 18], ["z+", -24, 0, { w: 2.6 }], ["z+", -24, 1, { h: 2.4 }]], windows: [["x+", 20, 1], ["z+", -32, 1], ["x-", 26, 1]], blank: ALL, stairs: [{ side: "z-", from: -34.6, toward: "+" }, ], walls: [["x", 22, [-31, -22]], ["x", 22, [-28, -18], 1]], dress: [null, null], gaps: [["x+", 12.95, 2.4], ["x-", 32.9, 1.5]] }), (b) => felt(b.y.at(-1)!));
   const top = a.y.at(-1)!; dressing(k, { x0: -36, x1: -14, z0: 11.3, z1: 34 }, top, st.trim, true); // a corner of roof on legs, one jump from the platform
   k.slab("slab", -14.02, -11.2, top - 0.2, top, 11.3, 14.8, { bevel: 0.02, tint: 0xe8dccc }); for (const z of [11.6, 14.5]) k.box("limewash", -11.5, G, z, 0.36, top - 0.2 - G, 0.36, { bevel: 0, tint: 0xe8dccb }); rail(k, [-11.26, top, 11.35], [-11.26, top, 14.75], "iron", 0x3a4448); rail(k, [-14, top, 14.75], [-11.26, top, 14.75], "iron", 0x3a4448); takeoff(k, [-13.8, 11.4], [-12.1, 11.4], top);
  // the back of it, which the trains go past, is one big picture

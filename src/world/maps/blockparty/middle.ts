@@ -1,11 +1,12 @@
 import type { Kit } from "../../kit";
 import { paint, solid, type V3 } from "../../parts/forms";
 import { shade } from "../../steelwork";
+import { away, without } from "./layers";
 
 const flat = { solid: false, bevel: 0 } as const;
 /** What there's only one of: the duck, the city beyond, and the walls nobody sees. */
 export function middle(k: Kit) {
-  duck(k, 0, 17, 0); beyond(k);
+  duck(k, 0, 17, 0); without(k, () => beyond(k), () => (s, a, b, c) => away(s, a, b, c) || (s === "pane" && Math.abs(a[1] - b[1]) + Math.abs(a[1] - c[1]) < 1e-3));
   for (const s of [-1, 1]) { k.clip(Math.min(s * 92.2, s * 95), Math.max(s * 92.2, s * 95), -2, 56, -132, 132); k.clip(-95, 95, -2, 56, Math.min(s * 129.2, s * 132), Math.max(s * 129.2, s * 132)); } k.clip(-95, 95, 55, 56, -132, 132);
 }
 /** The parade's biggest balloon, still tied to the station. You can stand on it. */

@@ -5,7 +5,7 @@ import { weather, weatherHouse } from "../../parts/wear";
 import { broadleaf } from "../../parts/green";
 import { signboard, tubeLight } from "../../parts/inside";
 import { tank } from "../../parts/steel";
-import { car, van } from "../../parts/vehicles";
+import { car, van } from "./parked";
 import { pare } from "../../parts/hand";
 import { bridge, landing, rail, ramp, stairs, takeoff, wallLamp } from "../../parts/ways";
 import { crates, fence, level } from "../../parts/yard";
@@ -14,6 +14,8 @@ import { bay, church, dressing, falseFront, fireEscape, halfBuilt, rotunda } fro
 import { BANK, bankRooms, churchRoom, OFFICE, officeRooms, SHED, shedRoom } from "./halls";
 import { hotelRooms, walkupRooms } from "./lodgings";
 import { ALL, balloons, KERB as G, name, panes, plan, tower, rope } from "./kit";
+import { without } from "./layers";
+import { felt } from "./roofs";
 
 const flat = { solid: false, bevel: 0 } as const;
 /** The two blocks between the cross street and the back street. */
@@ -21,9 +23,9 @@ export function south(k: Kit) { hotel(k); offices(k); carpark(k); tall(k); walku
 
 const HOTEL: Style = { ...STYLES.tenement, inner: paint("paint", 0xf4ecdc), floor: paint("parquet", 0xdcd6d0), window: { kind: "modern", w: 1.5, h: 1.7, sill: 0.85, every: 3.4 }, chimney: undefined, crown: undefined };
 function hotel(k: Kit) {
-  const st: Style = { ...HOTEL, wall: plan.by(paint("oldBrick"), paint("tanBrick")), trim: paint("limewash", 0xe8dccb) }, b = building(k, { x0: -32, x1: -14, z0: 56, z1: 74, y: G, floors: 4, style: st, blank: ALL,
+  const st: Style = { ...HOTEL, wall: plan.by(paint("oldBrick"), paint("tanBrick")), trim: paint("limewash", 0xe8dccb) }, b = without(k, () => building(k, { x0: -32, x1: -14, z0: 56, z1: 74, y: G, floors: 4, style: st, blank: ALL,
     doors: [["x+", 61, 0, { w: 2.4 }], ["z-", -20], ["x-", 64], ["z-", -24, 2, { w: 2, h: 2.5 }], ["x+", 65, 3, { w: 2, h: 2.5 }], ["x-", 62, 3, { w: 2, h: 2.5 }]], windows: [["x+", 71, 1], ["z-", -17.4, 1], ["x+", 59.6, 2], ["z-", -28.6, 3], ["x+", 71, 3]],
-    stairs: [{ side: "x-", from: 72.8, toward: "-", w: 1.8 }], walls: [["z", -22.6, [60, 70]], ["x", 66.4, [-27, -18], 1], ["x", 66.4, [-27, -18], 2], ["z", -21, [59.4, 70], 3]], dress: [null, null, null, null], gaps: [["z+", -22, 5]] });
+    stairs: [{ side: "x-", from: 72.8, toward: "-", w: 1.8 }], walls: [["z", -22.6, [60, 70]], ["x", 66.4, [-27, -18], 1], ["x", 66.4, [-27, -18], 2], ["z", -21, [59.4, 70], 3]], dress: [null, null, null, null], gaps: [["z+", -22, 5]] }), (b) => felt(b.y.at(-1)!));
   const glass = { storey: 3.3, w: 1.4, h: 1.7, sill: 0.85, every: 2.9, trim: st.trim, y: G }; const shut = panes(k, { ...glass, x0: -32, x1: -14, z0: 56, z1: 74, floors: 4, sides: ["x-", "x+", "z-"], keep: [["x+", 61, 0, 3], ["z-", -20, 0, 2], ["x-", 64, 0, 2], ["z-", -24, 2, 2.6], ["x+", 65, 3, 3.6], ["x-", 62, 3, 2.6], ["x+", 71, 1, 1.8], ["z-", -17.4, 1, 1.8], ["x+", 59.6, 2, 1.8], ["z-", -28.6, 3, 1.8], ["x+", 71, 3, 1.8]] });
   for (const w of b.windows) plan.guard(w); plan.guard(b.doors[0]!.slice(0, 1)); const y = b.y.at(-1)!; takeoff(k, [-24.2, 73.9], [-19.8, 73.9], y);
   fireEscape({ k, side: "x+", at: -14 }, 71.2, [G + 3.3, G + 6.6, G + 9.9]); fireEscape({ k, side: "x-", at: -32 }, 68, [G + 3.3, G + 6.6, G + 9.9]); fireEscape({ k, side: "z-", at: 56 }, -28.6, [G + 9.9]);
@@ -90,7 +92,7 @@ function tall(k: Kit) {
   for (const [x, z] of [[62, 59], [70, 59.4], [75.4, 58.6]] as const) k.prop("outdoor_table_chair_set_01", x, T, z, x); for (const x of [66, 73]) { k.box("concrete", x, T, 60.6, 2.2, 0.7, 0.8, { tint: 0xd8d0c4 }); k.prop("wild_rooibos_bush", x - 0.5, T + 0.66, 60.6, x, 0.8); k.prop("wild_rooibos_bush", x + 0.5, T + 0.66, 60.6, x + 1, 0.8); }
 }
 function walkup(k: Kit) {
-  const st: Style = { ...HOTEL, inner: paint("paint", 0xdce8e0), wall: plan.by(paint("oldBrick", 0xf8e4d8), paint("rosePlaster")), window: { ...HOTEL.window, every: 4 } }, b = building(k, { x0: 54, x1: 72, z0: 86, z1: 99, y: G, floors: 3, style: st, blank: ALL, doors: [["x-", 90, 0, { w: 1.8 }], ["z+", 63, 0, { w: 1.8 }]], windows: [["x-", 95, 1], ["z-", 58, 1], ["z-", 66, 2], ["x-", 90, 2]], stairs: [{ side: "x+", from: 97.8, toward: "-", w: 1.8 }], walls: [["z", 62, [92]]], dress: [null, null, null], gaps: [["z-", 56.2, 3.4]] });
+  const st: Style = { ...HOTEL, inner: paint("paint", 0xdce8e0), wall: plan.by(paint("oldBrick", 0xf8e4d8), paint("rosePlaster")), window: { ...HOTEL.window, every: 4 } }, b = without(k, () => building(k, { x0: 54, x1: 72, z0: 86, z1: 99, y: G, floors: 3, style: st, blank: ALL, doors: [["x-", 90, 0, { w: 1.8 }], ["z+", 63, 0, { w: 1.8 }]], windows: [["x-", 95, 1], ["z-", 58, 1], ["z-", 66, 2], ["x-", 90, 2]], stairs: [{ side: "x+", from: 97.8, toward: "-", w: 1.8 }], walls: [["z", 62, [92]]], dress: [null, null, null], gaps: [["z-", 56.2, 3.4]] }), (b) => felt(b.y.at(-1)!));
   const shut = panes(k, { storey: 3.3, w: 1.4, h: 1.7, sill: 0.85, every: 2.9, trim: st.trim, y: G, x0: 54, x1: 72, z0: 86, z1: 99, floors: 3, sides: ["x-", "z-", "z+"], keep: [["x-", 90, 0, 2], ["z+", 63, 0, 2], ["x-", 95, 1, 1.8], ["z-", 58, 1, 1.8], ["z-", 66, 2, 1.8], ["x-", 90, 2, 1.8]] });
   weatherHouse(b, { sides: ["x-", "z+"], keep: [...shut, { side: "x-", at: 94.4, w: 3.6, lo: G + 1, hi: G + 9.9 }], clutter: 0.3, tags: 0.7, bars: 0.15 }); weatherHouse(b, { sides: ["z-"], keep: shut, clutter: 0, tags: 0.9, pipes: 0.6 });
   fireEscape({ k, side: "x-", at: 54 }, 94.4, [G + 3.3, G + 6.6]); falseFront({ k, side: "z+", at: 99 }, 57, 69, G + 9.9, "steps", st.wall, st.trim, 2.6);

@@ -3,6 +3,7 @@ import { clamp, fbm, noise, smooth } from "../wear";
 
 /** Two alphabets of painted capitals, over the top of the three murals Block Party has on its walls. White, so they take any colour. Prints where each letter went. */
 const W = 2048, H = 2048, ROW = 119, CAP = 94, TOP = 6, CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,'-&!?:/+$", FONTS = [["Futura", 700], ["Rockwell", 700]] as const;
+const SHEEN = [1000, 604, 512, 104] as const;
 export type Glyph = [x: number, wide: number, row: number];
 export async function letters() {
   const px = Buffer.alloc(W * H * 3), art = Buffer.alloc(W * H * 3, 255), table: Record<string, Glyph>[] = [];
@@ -14,8 +15,10 @@ export async function letters() {
     for (const c of CHARS) { const g = await drawn(c, size), w = g.x1 - g.x0; if (x + w + 6 > W) { x = 6; row++; if (row > f * 3 + 2) throw new Error(`${font} is too wide`); } for (let y = 0; y < ROW; y++) for (let i = -2; i < w + 2; i++) { const from = ((200 - CAP - TOP + y) * 400 + g.x0 + i) * g.n, v = g.data[from]! / 255, X = x + i, Y = row * ROW + y, rub = smooth(0.66, 0.76, fbm(X * 0.05, Y * 0.05 + 9, 4)) * 0.3 + smooth(0.02, 0, Math.abs(noise(X * 0.02 + Y * 0.004, Y * 0.05) - 0.5)) * 0.2, o = (Y * W + X) * 3; px.fill(Math.round(clamp(v * (0.97 - rub)) * 255), o, o + 3); art.fill(Math.round((0.93 + noise(X * 0.03, Y * 0.2) * 0.07) * 255), o, o + 3); } set[c] = [x, w, row]; x += w + 12; }
     table.push(set);
   }
+  // and in the corner they leave, a slant of sky for a shop window
+  const [sx, sy, sw, sh] = SHEEN; for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { const t = x / sw + (y / sh) * 0.42, band = (a: number, b: number) => smooth(a - 0.008, a + 0.008, t) * smooth(b + 0.008, b - 0.008, t), o = ((sy + y) * W + sx + x) * 3; px.fill(Math.round((0.05 + band(0.42, 0.66) * 0.11 + band(0.72, 0.77) * 0.09) * 255), o, o + 3); }
   const raw = { raw: { width: W, height: H, channels: 3 as const } }; await sharp(art, raw).webp({ quality: 80, smartSubsample: true, effort: 6 }).toFile("public/tex/partyink_diff.webp"); await sharp(px, raw).webp({ quality: 80, effort: 6 }).toFile("public/tex/partyink_arm.webp");
-  await Bun.write("src/world/maps/blockparty/type.ts", `/** Written by tools/party/letters.ts: where each letter is on the \`partyink\` sheet, how wide, and in which row. */\nexport const CAP = ${CAP}, TOP = ${TOP}, ROW = ${ROW};\nexport const TYPE: Readonly<Record<string, readonly [x: number, wide: number, row: number]>>[] = ${JSON.stringify(table)};\n`);
+  await Bun.write("src/world/maps/blockparty/type.ts", `/** Written by tools/party/letters.ts: where each letter is on the \`partyink\` sheet, how wide, and in which row. */\nexport const CAP = ${CAP}, TOP = ${TOP}, ROW = ${ROW};\n/** A reflection, clear all but the streaks. */\nexport const SHEEN = ${JSON.stringify(SHEEN)} as const;\nexport const TYPE: Readonly<Record<string, readonly [x: number, wide: number, row: number]>>[] = ${JSON.stringify(table)};\n`);
   const sum = [0, 0, 0]; for (let i = 0; i < W * H * 3; i++) sum[i % 3]! += (art[i]! / 255) ** 2.2; return sum.map((v) => +(v / (W * H)).toFixed(4));
 }
 if (import.meta.main) console.log(JSON.stringify({ partyink: await letters() }));

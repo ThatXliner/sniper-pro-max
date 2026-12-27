@@ -3,11 +3,11 @@ import type { Kit } from "../../kit";
 import { paint, solid, type Dir, type Face, type V3 } from "../../parts/forms";
 
 import { limb, loft, placed } from "../../parts/mesh";
-import { boxTruck, bus, car, van } from "../../parts/vehicles";
+import { boxTruck, bus, car, van } from "./parked";
 import { barriers, bench, lampPost, level, stall, umbrella } from "../../parts/yard";
 import { bay, falseFront } from "./fronts";
 import { ball, balloons, bunting, KERB, litter, name, plan, tower } from "./kit";
-import { ghost, later } from "./layers";
+import { ghost, later, over, without } from "./layers";
 import { lathe } from "./soft";
 
 const flat = { solid: false, bevel: 0 } as const, WHITE = 0xe8e4dc, YELLOW = 0xe8b83c;
@@ -18,7 +18,7 @@ export function street(k: Kit) {
   k.slab("tarmac", -93, 93, -0.6, 0, 0, 130, { bevel: 0, tint: 0xfffaf4 });
   for (const [a, b, c, d] of BLOCKS) { { k.slab("limewash", a, b, -0.3, KERB, c, d, { bevel: 0, tint: 0xb8b0a6 }); for (let z = Math.ceil(c / 4) * 4; z < d; z += 4) k.slab("limewash", a, b, KERB, KERB + 0.004, z - 0.02, z + 0.02, { ...flat, tint: 0x807870 }); for (let x = a + 3; x < b; x += 4) k.slab("limewash", x - 0.02, x + 0.02, KERB, KERB + 0.004, c, d, { ...flat, tint: 0x807870 }); }; for (const x of [a, b]) k.box("concrete", x, 0, (c + d) / 2, 0.26, KERB + 0.012, d - c + 0.26, { ...flat, tint: 0xd8d4cc }); for (const z of c ? [c, d] : [d]) k.box("concrete", (a + b) / 2, 0, z, b - a, KERB + 0.012, 0.26, { ...flat, tint: 0xd8d4cc }); }
   for (const s of [-1, 1]) k.slab("limewash", Math.min(s * 90, s * 93), Math.max(s * 90, s * 93), -0.3, KERB, 0, 130, { bevel: 0, tint: 0xb8b0a6 }); k.slab("limewash", -90, 90, -0.3, KERB, 126, 130, { bevel: 0, tint: 0xb8b0a6 });
-  marks(k); edges(k); party(k); parked(k);
+  marks(k); without(k, () => edges(k), () => over); party(k); parked(k);
 }
 function marks(k: Kit) {
   const z = (x: number, a: number, b: number, w = 0.15, tint = WHITE) => k.slab("limewash", x - w / 2, x + w / 2, 0, 0.011, a, b, { ...flat, tint }), x = (y: number, a: number, b: number, w = 0.15, tint = WHITE) => k.slab("limewash", a, b, 0, 0.011, y - w / 2, y + w / 2, { ...flat, tint });

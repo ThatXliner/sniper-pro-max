@@ -16,6 +16,18 @@ export function later(k: Kit, draw: () => void) {
 export function ghost<T>(k: Kit, draw: () => T): T {
   const was = new Map([...k.batches].map(([s, b]) => [s, b.idx.length])), made = draw(); for (const [s, b] of k.batches) { const from = was.get(s) ?? 0; if (b.idx.length > from) { const l = hidden.get(b); if (l) l.push([from, b.idx.length]); else hidden.set(b, [[from, b.idx.length]]); } } return made;
 }
+/** Draws, then takes out of the picture whichever triangles `gone` picks once it knows what came back. They're as solid as ever. */
+export function without<T>(k: Kit, draw: () => T, gone: (made: T) => (surf: string, a: V3, b: V3, c: V3) => boolean): T {
+  const was = new Map([...k.batches].map(([s, b]) => [s, b.idx.length])), made = draw(), pick = gone(made);
+  for (const [s, b] of k.batches) { const at = (i: number): V3 => { const o = b.idx[i]! * 3; return [b.pos[o]!, b.pos[o + 1]!, b.pos[o + 2]!]; }; for (let i = was.get(s) ?? 0; i < b.idx.length; i += 3) if (pick(s, at(i), at(i + 1), at(i + 2))) { const l = hidden.get(b) ?? []; if (!l.length) hidden.set(b, l); const last = l[l.length - 1]; if (last && last[1] === i) last[1] = i + 3; else l.push([i, i + 3]); } }
+  return made;
+}
+/** Whether a triangle turns its back on everywhere in the map there is to stand or fly. */
+export const away = (_: string, a: V3, b: V3, c: V3) => { const u = b.map((v, i) => v - a[i]!), w = c.map((v, i) => v - a[i]!), n = [u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!]; return (n[0]! > 0 ? 93 : -93) * n[0]! + (n[1]! > 0 ? 60 : 0) * n[1]! + (n[2]! > 0 ? 130 : -130) * n[2]! < n[0]! * a[0] + n[1]! * a[1] + n[2]! * a[2]; };
+/** The top of a ledge no deeper than a hand is long, over everyone's head: what's behind it is the same wall. */
+const ledge = (a: V3, b: V3, c: V3) => { if (a[1] < 2 || Math.abs(a[1] - b[1]) > 1e-3 || Math.abs(a[1] - c[1]) > 1e-3) return false; const span = (i: 0 | 2) => Math.max(a[i], b[i], c[i]) - Math.min(a[i], b[i], c[i]); return Math.min(span(0), span(2)) < 0.42 && (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0; };
+/** What to leave out of houses nobody gets nearer to than the other side of the road. */
+export const over = (s: string, a: V3, b: V3, c: V3) => away(s, a, b, c) || ledge(a, b, c);
 export const HIDDEN = 1, BURIED = 2;
 /** For each triangle in a batch, whether it's hidden. */
 export const marks = (b: Batch) => { const m = new Uint8Array(b.idx.length / 3); for (const [a, e] of hidden.get(b) ?? []) m.fill(HIDDEN, a / 3, e / 3); return m; };
