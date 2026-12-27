@@ -20,7 +20,7 @@ const sheet = (g: Kit, s: SurfaceId, tint: number, [x0, x1, z0, z1]: Rect, y: nu
 /** Builds a house, then drops what lies flat against its walls and can't be seen: the backs of boards, frames and shutters. In a barn the rails of its curtains go as well. `rods` are the heights they hang at. */
 export function trimmed<T>(k: Kit, b: { x0: number; x1: number; z0: number; z1: number }, thick: number, open: readonly (readonly [side: "x-" | "x+" | "z-" | "z+", at: number])[], rods: readonly number[], make: () => T): T {
   const was = sizes(k), out = make(), WALLS = [["x-", 0, b.x0, 1], ["x+", 0, b.x1, -1], ["z-", 2, b.z0, 1], ["z+", 2, b.z1, -1]] as const;
-  for (const s of ["wood", "enamel", "blocks", "limewash", "cloth", "zinc"] as const) {
+  for (const s of ["wood", "enamel"] as const) {
     const c = k.batches.get(s); if (!c) continue; const [v0, i0] = was.get(s) ?? [0, 0], { pos, nor, idx } = c, m = idx.length, wood = s === "wood"; if (m === i0) continue; let w = i0;
     // the sides of boards that lie edge to edge, a finger's width apart: what each is called, and what the one it would touch is called
     const mine = new Float64Array(wood ? (m - i0) / 3 : 0), other = new Float64Array(mine.length), SIZE = 65535, table = new Float64Array(wood ? SIZE + 1 : 0), slot = (e: number) => { let h = (e % 1048573) * 40503 & SIZE; while (table[h] && table[h] !== e) h = (h + 1) & SIZE; return h; };
