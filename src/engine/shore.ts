@@ -17,9 +17,11 @@ const KIND = { unknown: 0, open: 1, film: 2 } as const;
 
 export interface Shore {
   /** red is metres deep, less than 0 on land, and green is metres to the edge */ map: THREE.DataTexture; min: THREE.Vector2; size: THREE.Vector2;
-  /** what each corner of the water is: its kind, whether it comes and goes on a beach, and how much wind gets at it */ still: Partial<Record<SurfaceId, Float32Array>>;
+  /** what each corner of the water is: its kind, whether it comes and goes on a beach, and how much wind gets at it */ still: Partial<Record<SurfaceId, Float32Array<ArrayBuffer>>>;
   /** height of the water that has beaches, if there is any */ tide: number | null;
 }
+/** A shore before it's a picture, in plain numbers that another thread can hand over. */
+export interface Survey extends Pick<Shore, "still" | "tide"> { picture: Uint16Array<ArrayBuffer>; W: number; H: number; min: [number, number]; size: [number, number] }
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** The picture's texels: how many, how big, and where the first one is. */
@@ -76,7 +78,7 @@ function levelled(b: Batch, key: (y: number) => number) {
 }
 
 /** It holds up loading, so everything here is looked at once, in order, and only where there's water. */
-export function shoreOf(kit: Kit, bounds: MapPlan["bounds"]): Shore | null {
+export function survey(kit: Pick<Kit, "batches">, bounds: MapPlan["bounds"]): Survey | null {
   const key = (y: number) => Math.round(y * 200), wet = WET.flatMap((id) => { const b = kit.batches.get(id); return b ? [{ id, b, flat: levelled(b, key) }] : []; }), lie = [bounds.min[0] - PAST, bounds.max[0] + PAST, bounds.min[2] - PAST, bounds.max[2] + PAST] as const;
   let [x0, x1, z0, z1] = [1e9, -1e9, 1e9, -1e9]; const heights = new Set<number>();
   for (const { b, flat } of wet) for (let i = 0; i < flat.length; i++) { if (i % 4 === 3) { heights.add(flat[i]!); continue; } const x = b.pos[flat[i]!]!, z = b.pos[flat[i]! + 2]!; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
@@ -159,8 +161,6 @@ export function shoreOf(kit: Kit, bounds: MapPlan["bounds"]): Shore | null {
       out[t * 2] = half(d); out[t * 2 + 1] = half(e);
     }
   }
-  const map = new THREE.DataTexture(out, W, H, THREE.RGFormat, THREE.HalfFloatType); map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
-
   const still: Shore["still"] = {}, big = bodies.reduce((a, b) => (b.wind > a.wind ? b : a));
   for (const { id, b, flat } of wet) {
     const a = new Float32Array(b.pos.length); for (let n = 0; n < flat.length; n += 4) {
@@ -170,5 +170,10 @@ export function shoreOf(kit: Kit, bounds: MapPlan["bounds"]): Shore | null {
     }
     still[id] = a;
   }
-  return { map, min: new THREE.Vector2(x0, z0), size: new THREE.Vector2(W * step, H * step), still, tide };
+  return { picture: out, W, H, min: [x0, z0], size: [W * step, H * step], still, tide };
+}
+/** Puts what `survey` found into a picture the water can read. */
+export function shoreOf({ picture, W, H, min, size, still, tide }: Survey): Shore {
+  const map = new THREE.DataTexture(picture, W, H, THREE.RGFormat, THREE.HalfFloatType); map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
+  return { map, min: new THREE.Vector2(...min), size: new THREE.Vector2(...size), still, tide };
 }

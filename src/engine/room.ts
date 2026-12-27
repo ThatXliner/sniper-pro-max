@@ -1,6 +1,5 @@
 import * as THREE from "three";
-import { ACROSS, CELL, LOW, REACH, SIDE, STEP, measure, type Room } from "./nearness";
-import type { TriSoup } from "../world/kit";
+import { ACROSS, CELL, LOW, REACH, SIDE, STEP, measure, type Room, type Solids } from "./nearness";
 import type { V3 } from "../world/parts/forms";
 
 const blank = (n: number, f: THREE.PixelFormat) => { const t = new THREE.Data3DTexture(new Uint8Array(n), 1, 1, 1); t.format = f; t.needsUpdate = true; return t; };
@@ -12,7 +11,7 @@ const room = {
 /** 0 or 1, from the graphics settings, which can change while a map is up. */
 export const setRoomDetail = (level: number) => { room.uRmLevel.value = level; };
 /** Works it out on another thread, or here when there's no other to be had. */
-export function findRoom({ pos, surface, solid }: TriSoup, { min, max }: { min: V3; max: V3 }): Promise<Room> {
+export function findRoom({ pos, surface, solid }: Solids, { min, max }: { min: V3; max: V3 }): Promise<Room> {
   const bounds = { min, max }, soup = { pos: Float64Array.from(pos), surface: Uint8Array.from(surface), solid: Uint8Array.from(solid) };
   return new Promise<Room>((done) => {
     const here = () => done(measure({ pos, surface, solid }, bounds)); let w: Worker; try { w = new Worker(new URL("./nearness.worker.ts", import.meta.url), { type: "module" }); } catch { here(); return; }

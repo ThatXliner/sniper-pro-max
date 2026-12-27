@@ -3,8 +3,8 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { buildKit, stamp } from "../world/build";
-import type { Batch, MapDef } from "../world/kit";
+import { raise, type Drawn } from "./raise";
+import type { MapDef } from "../world/kit";
 import { RAISED, surfaceAlbedo, surfaceOf, type Surface, type SurfaceId } from "../world/surfaces";
 import { propOf, type PropId } from "../world/props";
 import { Belfry } from "./bells";
@@ -18,7 +18,7 @@ import type { Pipeline } from "./pipeline";
 import { layFloor } from "../game/floor";
 import type { Nav } from "../game/nav";
 import type { Part } from "../ui/boot";
-import { ready, rehearse } from "./rehearse";
+import { ready, rehearse, turns } from "./rehearse";
 import { LIE, relief } from "./relief";
 import { isWet, shoreOf } from "./shore";
 import { setSkyHue } from "./rich";
@@ -165,16 +165,18 @@ async function swap(next: NonNullable<typeof shown>) {
 }
 
 export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, part?: Part) => void = () => {}): Promise<World> {
-  const kit = buildKit(def), group = new THREE.Group(), room = findRoom(kit.soup, def.bounds), floor = layFloor(kit.soup, def), rough = isRough(def), shore = rough ? null : shoreOf(kit, def.bounds); setShore(shore);
-  const shape = (b: Batch) => {
+  /* the sky is the biggest file and needs nothing from the map or the bake, so it downloads beside them and not after */ const skyFile = new HDRLoader().loadAsync(file(`/tex/${def.sky.hdr}.hdr`), streaming(file(`/tex/${def.sky.hdr}.hdr`))); skyFile.catch(() => {});
+  const baked = Promise.all([counted(file(`/bake/${def.id}.json`), (r) => r.json()), counted(file(`/bake/${def.id}.bin`), (r) => r.blob().then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()))]); baked.catch(() => {});
+  const kit = await raise(def), turn = turns(), group = new THREE.Group(), room = findRoom(kit.soup, def.bounds), floor = layFloor(kit.soup, def), rough = isRough(def), shore = kit.shore && shoreOf(kit.shore); setShore(shore);
+  const shape = (b: Drawn) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(b.nor, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(b.uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(b.col, 3));
     if (b.fade) { const fade = new Float32Array(b.pos.length / 3).fill(2); fade.set(b.fade); g.setAttribute("fade", new THREE.BufferAttribute(fade, 1)); }
-    g.setIndex(b.idx); return g;
+    let most = 0; for (let i = 0; i < b.idx.length; i++) most = Math.max(most, b.idx[i]!); g.setIndex(new THREE.BufferAttribute(new (most < 65535 ? Uint16Array : Uint32Array)(b.idx), 1)); return g;
   };
   for (const [id, b] of kit.batches) {
-    const g = shape(b);
+    await turn(); const g = shape(b);
     const m = new THREE.Mesh(g, surfaceMaterial(id, !!b.fade, rough)), { leaf, decal, airy } = surfaceOf(id), still = shore?.still[id];
     if (leaf) { const cast = new THREE.Mesh(g, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = false; cast.frustumCulled = false; group.add(cast); } else if (still) /* the sun gets to the bottom, and everything else you can see through goes over it */ { g.setAttribute("still", new THREE.BufferAttribute(still, 3)); m.renderOrder = -3; } else if (decal) /* pictures first, dirt over them, and both under anything else you can see through */ m.renderOrder = id === "murals" || id === "partyink" ? -2 : -1; else if (!airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
     group.add(m);
@@ -182,9 +184,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
   const belfry = new Belfry(kit.bells, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)); m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds));
   const glazing = new Glazing(kit.panes, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id, true)); if (surfaceOf(id).decal) m.renderOrder = -1; m.matrixAutoUpdate = m.frustumCulled = false; return m; });
-  /* the sky is the biggest file and needs nothing from the bake, so it downloads alongside it and not after */ const skyFile = new HDRLoader().loadAsync(file(`/tex/${def.sky.hdr}.hdr`), streaming(file(`/tex/${def.sky.hdr}.hdr`))); skyFile.catch(() => {});
   const byProp = Map.groupBy(kit.props, (p) => p.id);
-  const baked = Promise.all([counted(file(`/bake/${def.id}.json`), (r) => r.json()), counted(file(`/bake/${def.id}.bin`), (r) => r.blob().then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()))]);
   await Promise.all([...byProp].map(async ([id, list]) => {
     for (const src of await propMeshes(id)) {
       const im = new THREE.InstancedMesh(src.geometry, src.material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion();
@@ -227,5 +227,5 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   setRoom(await room); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   await swap({ group, sky: hdr, light });
   const collision = new Collision(kit.soup), nav = (await floor)(collision);
-  return { def, group, collision, nav, sun, bounds, stamp: stamp(kit), belfry, glazing };
+  return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing };
 }

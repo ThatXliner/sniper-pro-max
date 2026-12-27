@@ -13,13 +13,14 @@ import { levelUp } from "./ui/levelup";
 import { GAP } from "./ui/hold";
 import { levelFor } from "./game/level";
 import { loadMap } from "./world/build";
+import { begin } from "./engine/raise";
 import { CATALOGUE, cardOf } from "./world/catalogue";
 
 install();
 const ui = document.querySelector("#ui")!, settings = loadSettings();
 if (!cardOf(settings.map)) settings.map = CATALOGUE[0]!.id;
 // a small file that everything about the map waits for. If it fails, loading the map says so
-loadMap(settings.map).catch(() => {});
+loadMap(settings.map).catch(() => {}); begin(settings.map);
 const game = new Game(document.querySelector("#view")!, settings);
 game.audio.setVolume(settings.volume, settings.music);
 const career = new Career(), account = new Account(career, settings, (p) => { Object.assign(settings, p); saveSettings(settings); game.input.setKeys(keysFrom(settings.keys)); if (game.world) game.hold(); }), menu = new Menu(game, settings, account);

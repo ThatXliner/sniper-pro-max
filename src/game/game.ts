@@ -203,7 +203,9 @@ export class Game {
   /** Whether a map is in with everything a match on it can show, so nothing has to be built while you play. */
   has(id: string) { return this.world?.def.id === id && !this.owed; }
   /** `after` runs once the map's own files are in, and before the guns for everyone else start downloading, which nothing waits for. With `menu` it's done as soon as the menu can be shown, and the rest comes in behind it: loading the same map again waits for that. */
-  async load(id: string, after = () => {}, menu = false) {
+  load(id: string, after = () => {}, menu = false) { const p = this.queue.then(() => this.change(id, after, menu)); this.queue = p.catch(() => {}); return p; }
+  /** One map comes in at a time. Another one asked for meanwhile waits, or the two would end up mixed. */ private queue: Promise<void> = Promise.resolve();
+  private async change(id: string, after: () => void, menu: boolean) {
     if (this.world?.def.id === id) { await this.owed; return; }
     this.halt(); await this.owed; await this.pipe.hold(() => this.bringIn(id, after, menu));
   }

@@ -4,7 +4,7 @@ import { lit } from "./lighting";
 import type { Shore } from "./shore";
 
 /** Which of the two a map's `water` is: a still sheet you can see into, or open sea. */
-export const isRough = (def: MapDef) => def.water === "rough";
+export const isRough = (def: Pick<MapDef, "water">) => def.water === "rough";
 
 /** Swell as a sum of travelling waves: direction, length in metres, height in metres. */
 const SWELL = [[0.34, 0.94, 61, 1.25], [-0.32, 0.95, 37, 0.7], [0.8, 0.6, 22, 0.36], [-0.62, 0.78, 12.5, 0.2], [0.98, 0.2, 7.3, 0.1]] as const;

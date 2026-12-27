@@ -16,9 +16,9 @@ export class Collision {
   private ray = new THREE.Ray();
   private tri = new THREE.Triangle();
   private seg = new THREE.Line3(); private box = new THREE.Box3(); private a = new THREE.Vector3(); private b = new THREE.Vector3();
-  constructor(soup: { pos: ArrayLike<number>; surface: ArrayLike<number>; solid: number[] | Uint8Array }) {
+  constructor(soup: { pos: ArrayLike<number>; surface: ArrayLike<number>; solid: ArrayLike<number> }) {
     const keep: number[] = [];
-    soup.solid.forEach((s: number, i: number) => { if (s) keep.push(i); });
+    for (let i = 0; i < soup.solid.length; i++) if (soup.solid[i]) keep.push(i);
     const pos = new Float32Array(keep.length * 9);
     this.surf = new Uint8Array(keep.length); this.clip = new Uint8Array(keep.length);
     keep.forEach((t, k) => { for (let i = 0; i < 9; i++) pos[k * 9 + i] = soup.pos[t * 9 + i]!; this.surf[k] = soup.surface[t]!; this.clip[k] = soup.solid[t] === 2 ? 1 : 0; });
