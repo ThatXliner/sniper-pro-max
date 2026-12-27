@@ -12,7 +12,7 @@ import { MOODS } from "../parts/moods";
 import { place, Plan } from "../parts/plan";
 import { landing, rail as railing, stairs, takeoff } from "../parts/ways";
 import { chandelier, curve, deck, BOWL, BRIDGE, FLY, GEM, GILT, LID, LOW, PIT, proscenium, rake, seat, stalls, T1, T2, tier, WINE, X } from "./curtaincall/house";
-import { ball, bracket, cord, cut, doorway, flute, globe, hoop, ice, lying, panel, oval, panels, plush, portrait, programme, rod, sharp, sheet, slack, slim, topper } from "./curtaincall/craft";
+import { ball, bracket, cord, cut, doorway, flute, globe, hoop, ice, lying, panel, oval, panels, plush, portrait, programme, rod, sharp, sheet, slack, slim, topper, trim } from "./curtaincall/craft";
 import { cloud, cloudlet, costumes, DECK, flat as wingFlat, hamper, moon, pegs, props, rock, rolls, serpent, ship, tailor, vanity, waves } from "./curtaincall/scenery";
 
 /*
@@ -56,10 +56,13 @@ function rose(k: Kit) {
   });
 }
 /** Stairs as the rest of the world has them. A rounded edge to every nosing cost more than the steps did. */
-const flight = (k: Kit, ...a: Parameters<typeof stairs> extends [Kit, ...infer R] ? R : never) => { let head: V3 = [0, 0, 0]; sharp(k, () => { head = stairs(k, ...a); }, a[3][0] === "x" ? [a[3][1] === "+" ? 1 : -1, 0] : [0, a[3][1] === "+" ? 1 : -1]); return head; };
+const flight = (k: Kit, ...a: Parameters<typeof stairs> extends [Kit, ...infer R] ? R : never) => { let head: V3 = [0, 0, 0]; sharp(k, () => { head = stairs(k, ...a); }); return head; };
 const rail = (k: Kit, ...a: Parameters<typeof railing> extends [Kit, ...infer R] ? R : never) => sharp(k, () => railing(k, ...a));
 /** Boards that stop at the rail, with a gilt line and raised panels. */
-function wainscot(f: Face, a: number, b: number, y: number) { const k = f.k; slim(f, () => on(f, "wood", (a + b) / 2, y, 0.02, b - a, 1.1, 0.04, { tint: 0xe0a07c }), true); slim(f, () => on(f, "enamel", (a + b) / 2, y + 1.1, 0.03, b - a, 0.06, 0.07, { tint: GILT })); slim(f, () => lying(k, () => { on(f, "wood", (a + b) / 2, y, 0.03, b - a, 0.16, 0.07, { tint: 0x7a4634 }); on(f, "wood", (a + b) / 2, y + 0.98, 0.03, b - a, 0.12, 0.06, { tint: 0xc08060 }); })); const n = Math.round((b - a) / 1.5); for (let i = 0; i < n; i++) { const u = a + ((b - a) * (i + 0.5)) / n, w = (b - a) / n; slim(f, () => on(f, "wood", u - w / 2, y + 0.16, 0.035, 0.14, 0.82, 0.045, { tint: 0xc08060 }), true); } }
+function wainscot(f: Face, a: number, b: number, y: number) {
+  const u = (a + b) / 2, w = b - a, n = Math.round(w / 1.5); trim(f, "wood", u, y, 0.02, w, 1.1, 0.04, 0xe0a07c); trim(f, "enamel", u, y + 1.1, 0.03, w, 0.06, 0.07, GILT, "+y -y -x +x"); trim(f, "wood", u, y, 0.03, w, 0.16, 0.07, 0x7a4634, "+y -x +x", true); trim(f, "wood", u, y + 0.98, 0.03, w, 0.12, 0.06, 0xc08060, "-y -x +x", true);
+  for (let i = 0; i < n; i++) trim(f, "wood", a + (w * i) / n, y + 0.16, 0.035, 0.14, 0.82, 0.045, 0xc08060, "-x +x");
+}
 /** Stone stand with a foot, a cap and a carved panel. Somebody has been at a few of the great men. */
 function plinth(k: Kit, x: number, y: number, z: number, yaw: number) {
   const l = luck([x, y, z], 9), t = l.pick([0xf4e8d8, 0xe8dcc8, 0xd8c8b8]); instead(k, () => { k.box("marble", x, y, z, 0.75, 1.02, 0.75, { tint: 0xf4e8d8, bevel: 0.03 }); k.box("limewash", x, y + 1.02, z, 0.86, 0.08, 0.86, { tint: 0xfff0d8, bevel: 0.02 }); }, (g) => { g.box("marble", x, y, z, 0.8, 0.14, 0.8, { bevel: 0, tint: t }); g.box("marble", x, y + 0.14, z, 0.66, 0.86, 0.66, { bevel: 0, tint: t }); for (const [h, w, high] of [[0.14, 0.74, 0.05], [0.93, 0.76, 0.07]] as const) g.box("marble", x, y + h, z, w, high, w, { bevel: 0, tint: t }); g.box("marble", x, y + 1, z, 0.86, 0.1, 0.86, { bevel: 0, tint: t }); for (const [side, at, u] of [["x+", x, z], ["x-", x, z], ["z+", z, x], ["z-", z, x]] as const) { const f: Face = { k: g, side, at: at + (side[1] === "+" ? 0.33 : -0.33) }, quad = (w: number, y0: number, y1: number): [number, number][] => [[u - w, y + y0], [u + w, y + y0], [u + w, y + y1], [u - w, y + y1]]; cut(f, "enamel", quad(0.21, 0.28, 0.8), 0.004, GILT); cut(f, "marble", quad(0.18, 0.31, 0.77), 0.008, 0xc8b8a8); } });

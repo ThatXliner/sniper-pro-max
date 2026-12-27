@@ -29,7 +29,8 @@ export function mould(make: (g: Kit) => void) { const g = new Kit(); g.drawnOnly
 export function cast(k: Kit, m: Kit, all: readonly Copy[]) {
   for (const [s, a] of m.batches) { const b = batch(k, s), n = a.pos.length; for (const { p, yaw = 0, tint, only } of all) {
     const base = b.pos.length / 3, c = Math.cos(yaw), q = Math.sin(yaw), t = tint && (!only || only === s) ? tint : null;
-    for (let i = 0; i < n; i += 3) { const x = a.pos[i]!, z = a.pos[i + 2]!, u = a.nor[i]!, w = a.nor[i + 2]!; b.pos.push(p[0] + c * x + q * z, p[1] + a.pos[i + 1]!, p[2] - q * x + c * z); b.nor.push(c * u + q * w, a.nor[i + 1]!, -q * u + c * w); for (let j = 0; j < 3; j++) b.col.push(a.col[i + j]! * (t ? t[j]! : 1)); }
+    const { pos, nor, col } = a, r = t ? t[0] : 1, g = t ? t[1] : 1, h = t ? t[2] : 1;
+    for (let i = 0; i < n; i += 3) { const x = pos[i]!, z = pos[i + 2]!, u = nor[i]!, w = nor[i + 2]!; b.pos.push(p[0] + c * x + q * z, p[1] + pos[i + 1]!, p[2] - q * x + c * z); b.nor.push(c * u + q * w, nor[i + 1]!, -q * u + c * w); b.col.push(col[i]! * r, col[i + 1]! * g, col[i + 2]! * h); }
     for (const v of a.uv) b.uv.push(v); for (const v of a.idx) b.idx.push(base + v);
   } }
 }
@@ -63,7 +64,7 @@ export function cut(f: Face, s: SurfaceId, pts: readonly V2[], o: number, tint: 
 }
 export const oval = (u: number, y: number, a: number, b: number, n = 10, from = 0, to = TAU): V2[] => Array.from({ length: to - from < TAU ? n + 1 : n }, (_, i) => { const t = from + ((to - from) * i) / n; return [u + Math.cos(t) * a, y + Math.sin(t) * b]; });
 /** Raised panel with a gilt edge. */
-export function panel(f: Face, a: number, b: number, y: number, h: number, tint: number, edge = 0.045) { slim(f, () => on(f, "enamel", (a + b) / 2, y, 0.012, b - a, h, 0.03, { tint: GOLD })); instead(f.k, () => on(f, "rosePlaster", (a + b) / 2, y + edge, 0.02, b - a - edge * 2, h - edge * 2, 0.036, { tint }), (g) => cut({ ...f, k: g }, "rosePlaster", [[a + edge, y + edge], [b - edge, y + edge], [b - edge, y + h - edge], [a + edge, y + h - edge]], 0.032, tint)); }
+export function panel(f: Face, a: number, b: number, y: number, h: number, tint: number, edge = 0.045) { trim(f, "enamel", (a + b) / 2, y, 0.012, b - a, h, 0.03, GOLD, "-x +x +y -y"); instead(f.k, () => on(f, "rosePlaster", (a + b) / 2, y + edge, 0.02, b - a - edge * 2, h - edge * 2, 0.036, { tint }), (g) => cut({ ...f, k: g }, "rosePlaster", [[a + edge, y + edge], [b - edge, y + edge], [b - edge, y + h - edge], [a + edge, y + h - edge]], 0.032, tint)); }
 /** Drawn without the side that's against the wall, and with `flush` without the ends that meet the trim over and under it. */
 export function slim(f: Face, make: () => void, flush = false) { const s = f.side[1] === "+" ? 1 : -1, x = f.side[0] === "x"; pare(f.k, make, (nx, ny, nz) => (x ? nx : nz) * s < -0.96 || (flush && Math.abs(ny) > 0.96)); }
 /**
@@ -78,8 +79,28 @@ export function doorway(k: Kit, along: "x" | "z", lo: number, hi: number, u: num
     quad([P(a, y, lo), P(a, y, hi), P(a, t, hi), P(a, t, lo)], P(1, 0, 0)); quad([P(b, y, lo), P(b, y, hi), P(b, t, hi), P(b, t, lo)], P(-1, 0, 0)); quad([P(a, t, lo), P(b, t, lo), P(b, t, hi), P(a, t, hi)], [0, -1, 0]);
   });
 }
-/** Boxes in `make` come out with sharp edges: nobody has ever looked at the bevel of a stair nosing. `up` is the way a stair climbs: its nosings lose the sides that are inside the steps. */
-export function sharp(k: Kit, make: () => void, up?: V2) { const own = Object.getOwnPropertyDescriptor(k, "box"), box = k.box; k.box = (s, x, y, z, w, h, d, o) => box.call(k, s, x, y, z, w, h, d, { ...o, bevel: 0 }); const plain = k.box; k.box = (s, x, y, z, w, h, d, o) => (w === 0.018 && d === 0.018 ? k.cyl(s, x, y, z, 0.0125, 0.0125, h, 3, { yaw: (o?.yaw ?? 0) + 0.4, solid: false, caps: false, ...(o?.tint === undefined ? {} : { tint: o.tint }) }) : up && h === 0.05 && d === 0.06 ? pare(k, () => plain(s, x, y, z, w, h, d, o), (nx, ny, nz) => ny < -0.96 || nx * up[0] + nz * up[1] > 0.96) : plain(s, x, y, z, w, h, d, o)); try { make(); } finally { if (own) Object.defineProperty(k, "box", own); else delete (k as Partial<Kit>).box; } }
+/** Boxes in `make` come out with sharp edges: nobody has ever looked at the bevel of a stair nosing. A nosing loses the two sides that are inside the steps, and a rail's thin bars get three sides. */
+export function sharp(k: Kit, make: () => void) {
+  const own = Object.getOwnPropertyDescriptor(k, "box"), box = k.box;
+  k.box = (s, x, y, z, w, h, d, o) => {
+    if (w === 0.018 && d === 0.018) k.cyl(s, x, y, z, 0.0125, 0.0125, h, 3, { yaw: (o?.yaw ?? 0) + 0.4, solid: false, caps: false, tint: o?.tint ?? 0xffffff });
+    else if (h === 0.05 && d === 0.06) brick(k, s, x, y, z, w, h, d, o?.tint, "+y -z -x +x"); else box.call(k, s, x, y, z, w, h, d, { ...o, bevel: 0 });
+  };
+  try { make(); } finally { if (own) Object.defineProperty(k, "box", own); else delete (k as Partial<Kit>).box; }
+}
+/** Only the named sides of a box that stands square, `y` its underside. `turn` lays the grain along it. */
+export function brick(k: Kit, s: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, tint = 0xffffff, sides: string, turn = false) {
+  const a = x - w / 2, b = x + w / 2, c = z - d / 2, e = z + d / 2, t = y + h, put = (P: V3[], n: V3, u: 0 | 2, v: 1 | 2) => k.poly(s, P, n, P.map((q): V2 => (turn ? [q[v], -q[u]] : [q[u], q[v]])), tint, false, false);
+  for (const q of sides.split(" ")) {
+    if (q === "+y") put([[a, t, e], [b, t, e], [b, t, c], [a, t, c]], [0, 1, 0], 0, 2); else if (q === "-y") put([[a, y, c], [b, y, c], [b, y, e], [a, y, e]], [0, -1, 0], 0, 2);
+    else if (q === "+z") put([[a, y, e], [b, y, e], [b, t, e], [a, t, e]], [0, 0, 1], 0, 1); else if (q === "-z") put([[b, y, c], [a, y, c], [a, t, c], [b, t, c]], [0, 0, -1], 0, 1);
+    else if (q === "+x") put([[b, y, e], [b, y, c], [b, t, c], [b, t, e]], [1, 0, 0], 2, 1); else put([[a, y, c], [a, y, e], [a, t, e], [a, t, c]], [-1, 0, 0], 2, 1);
+  }
+}
+/** Trim on a wall: its front, and whichever of its other sides stick out. `o` is where its middle is. */
+export function trim(f: Face, s: SurfaceId, u: number, y: number, o: number, wide: number, high: number, deep: number, tint: number, more = "", turn = false) {
+  const x = f.side[0] === "x", p = f.at + (f.side[1] === "+" ? o : -o); brick(f.k, s, x ? p : u, y, x ? u : p, x ? deep : wide, high, x ? wide : deep, tint, f.side[1] + f.side[0] + (more && " " + (x ? more.replaceAll("x", "z") : more)), turn);
+}
 /** A row of them between `a` and `b`, each about `wide`. */
 export function panels(f: Face, a: number, b: number, y: number, h: number, tint: number, wide = 2.2, gap = 0.22) { const n = Math.max(1, Math.round((b - a) / (wide + gap))), w = (b - a) / n; for (let i = 0; i < n; i++) panel(f, a + w * i + gap / 2, a + w * (i + 1) - gap / 2, y, h, tint); }
 /** One of the stars of seasons past, in a gilt frame. Nobody remembers their names, or why there was a fish. About 70 triangles. */
