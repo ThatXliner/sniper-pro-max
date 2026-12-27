@@ -47,8 +47,8 @@ function wings(k: Kit, st: Style, gable: Style, terrace: Style): Wings {
   const up = (make: () => Built, b: Box, floors: number, crown: [Face["side"], number, number][]) => {
     const was = sizes(k), models = k.props.length, out = make(), inside = [0, F1, F1 * 2].slice(0, floors), top = floors * F1, wet = rain(0, top), dry = lived(inside), T = st.thick; hang(k, was, b); busy(k, models);
     const outdoors = (p: V3, n: V3) => (n[0] > 0.5 ? p[0] > b.x1 - 0.01 : n[0] < -0.5 ? p[0] < b.x0 + 0.01 : n[2] > 0.5 ? p[2] > b.z1 - 0.01 : p[2] < b.z0 + 0.01);
-    weather(k, was, "limewash", { step: 1.25, cuts: [0.25, 0.8, 1.5, 2.6, 3.1, -0.3], from: 0.12, only: (n, p) => Math.abs(n[1]) < 0.5 && !outdoors(p, n) && p[0] > b.x0 + T && p[0] < b.x1 - T && p[2] > b.z0 + T && p[2] < b.z1 - T, tint: dry });
-    weather(k, was, "limewash", { step: 1.25, cuts: [0.9, 1.6, 2.9, 4.4, 6, -0.7], from: 0.12, only: (n, p) => Math.abs(n[1]) < 0.5 && outdoors(p, n), tint: wet });
+    weather(k, was, "limewash", { step: 1.6, cuts: [0.25, 0.8, 1.6, 2.6, -0.3], from: 0.3, only: (n, p) => Math.abs(n[1]) < 0.5 && !outdoors(p, n) && p[0] > b.x0 + T && p[0] < b.x1 - T && p[2] > b.z0 + T && p[2] < b.z1 - T, tint: dry });
+    weather(k, was, "limewash", { step: 1.5, cuts: [0.9, 1.6, 2.9, 4.4, 6, -0.7], from: 0.3, only: (n, p) => Math.abs(n[1]) < 0.5 && outdoors(p, n), tint: wet });
     seen(k, (g) => { for (const [side, a, c] of crown) plate({ k: g, side, at: { "x-": b.x0, "x+": b.x1, "z-": b.z0, "z+": b.z1 }[side] }, a, c, top, st.trim.tint); for (const s of out.windows.flat()) { const y = s.at[1] + st.window.sill + st.window.h + 0.04, [ox, oz] = s.out, p: V3 = [s.at[0] - ox * 0.12, y, s.at[2] - oz * 0.12]; const A: V3 = [p[0] - oz * 0.95, y, p[2] - ox * 0.95], B: V3 = [p[0] + oz * 0.95, y, p[2] + ox * 0.95], tint = luck(p, 1).pick([0xf4e8d8, 0xd8a090, 0xa8c4c0, 0xe0c890]); rod(g, A, B, [ox, oz]); for (const [q, r] of [[A, B], [B, A]] as const) curtain(g, q, r, luck(q, 2)(0.4, 0.55), st.window.h + 0.2, [ox, oz], tint); } });
     return out;
   };
