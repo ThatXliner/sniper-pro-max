@@ -12,7 +12,10 @@ import { bridge, landing, rail, takeoff } from "../parts/ways";
 import { bale, baleStack, crates, fence, pallet, poles, stoneWall } from "../parts/yard";
 import { instead, seen } from "../parts/hand";
 import { block8 } from "../shapes";
-import { cabinet, harvester, hopper, siloTrim, spill, without } from "./combine/machines";
+import { cull } from "./combine/bits";
+import { kitchenGarden, maize, quoins, strawStack, trough, wires } from "./combine/fields";
+import { beltEnds, cabinet, harvester, hopper, siloTrim, spill, towerWheel, without } from "./combine/machines";
+import { BARN_WELL, OLD_WELL, barnFloor, barnLoft, boards, houseDown, houseUp, oldFloor, oldLoft, sackPile, screed, shedFloor, trimmed } from "./combine/rooms";
 import { housing, mast, rotor } from "./combine/turbine";
 
 /*
@@ -73,48 +76,50 @@ function turbine(k: Kit, x: number, y: number, z: number) {
 /** The same, for looking at. */
 function farTurbine(k: Kit, x: number, z: number, turn: number, h = 46) { const y = land.y(x, z), o = { tint: 0xf0f2f0, solid: false } as const; k.cyl("paint", x, y, z, 1.9, 1.1, h, 12, o); k.box("paint", x, y + h, z, 2.6, 2.6, 7, { ...o, bevel: 0.3 }); for (let i = 0; i < 3; i++) { const a = turn + (i / 3) * Math.PI * 2, L = 24; k.box("paint", x + Math.cos(a) * L * 0.5, y + h + 1.3 + Math.sin(a) * L * 0.5 - 0.6, z - 4.2, L, 1.2, 0.35, { ...o, roll: a, bevel: 0.1 }); } }
 
+/** A building without curtains. */
+const bare = (k: Kit, b: Parameters<typeof building>[1]) => { let out!: Built; without(k, "cloth", () => (out = building(k, b))); return out; };
 // ---------------------------------------------------------------- the farmstead
 const SILOS = [-16, -6, 4] as const, SZ = 118, SR = 4.4, TALL = 14.6, WALK = YARD + TALL + 0.3;
 interface Farm { barn: Built; house: Built; shed: Built }
 function farmstead(k: Kit): Farm {
   const y = YARD, red = plan.by(true, false);
-  for (const x of SILOS) { without(k, "zinc", () => silo(k, x, y, SZ, SR, TALL, plan.by(0xe8ece8, 0x4a7898))); seen(k, (g) => siloTrim(g, x, y, SZ, SR, TALL)); }
+  for (const x of SILOS) { without(k, "zinc", () => without(k, "enamel", () => silo(k, x, y, SZ, SR, TALL, plan.by(0xe8ece8, 0x4a7898)))); seen(k, (g) => siloTrim(g, x, y, SZ, SR, TALL)); }
   // along the eaves of the silos, and up to them by the grain belt
   const z = SZ - SR - 1.15; k.slab("tread", -21.5, 9.6, WALK - 0.1, WALK, z - 0.95, z + 1.3, { bevel: 0 }); for (const e of [z - 0.9, z + 1.25]) k.slab("enamel", -21.5, 9.6, WALK - 0.45, WALK - 0.1, e - 0.06, e + 0.06, { bevel: 0, tint: 0x5a6a70 });
   rail(k, [-21.5, WALK, z - 0.9], [9.6, WALK, z - 0.9], "iron"); rail(k, [-21.45, WALK, z - 0.9], [-21.45, WALK, z + 1.25], "iron"); for (const x of [-21, -11, -1, 9.2]) for (const e of [z - 0.8, z + 1.15]) k.box("enamel", x, y, e, 0.26, TALL + 0.2, 0.26, { tint: 0x5a6a70 }); for (const x of [-11, -1]) for (let h = 0; h < 4; h++) beam(k, paint("enamel", 0x5a6a70), [x, y + h * 3.6, z + (h % 2 ? 1.1 : -0.8)], [x, y + (h + 1) * 3.6, z + (h % 2 ? -0.8 : 1.1)], 0.1);
   for (const [a, b] of [[-19.4, -16.6], [-9, -7.4], [2.4, 4]] as const) k.slab("corrugated", a, b, WALK, WALK + 1.05, z - 0.75, z - 0.62, { bevel: 0, tint: red ? 0xd8583c : 0x3f7a9a });
   k.slab("corrugated", 5.4, 5.6, WALK, WALK + 2.4, z + 0.3, z + 1.25, { bevel: 0 }); k.slab("corrugated", 5.4, 9.2, WALK + 2.4, WALK + 2.5, z - 0.95, z + 1.3, { bevel: 0 }); for (const x of [5.5, 9.1]) k.box("enamel", x, WALK, z - 0.85, 0.1, 2.4, 0.1, { tint: 0x5a6a70 });
-  conveyor(k, [38, y, z + 0.15], [9.5, WALK, z + 0.15], y, 1.7, { tint: red ? 0xd8a030 : 0xc8503c }); seen(k, (g) => spill(g, (t, s, up) => [38 - 28.5 * t, y + (WALK - y) * t + up, z + 0.15 + s]));
+  const frame = red ? 0xd8a030 : 0xc8503c, belt = (t: number, s: number, up: number): V3 => [38 - 28.5 * t, y + (WALK - y) * t + up, z + 0.15 + s]; without(k, "zinc", () => conveyor(k, [38, y, z + 0.15], [9.5, WALK, z + 0.15], y, 1.7, { tint: frame })); seen(k, (g) => { spill(g, belt); beltEnds(g, belt, 1.7, frame); });
   instead(k, () => k.box("corrugated", 39.2, y, z + 0.15, 2, 1.1, 2.2), (g) => hopper(g, [39.2, y, z + 0.15], [2, 1.1, 2.2], red ? 0x4f7f8a : 0xc88a34));
   const st: Style = { ...STYLES.barn, storey: 4, wall: paint("wood", red ? 0xe06048 : 0x5f8f78), inner: paint("wood", 0xfff0dc), floor: paint("concrete", 0xe4dcd0), ceiling: 0xfff4e4, door: { ...STYLES.barn.door, tint: red ? 0xd05a44 : 0x55806c }, roof: { ...STYLES.barn.roof, m: paint("corrugated", red ? 0xc8c0bc : 0xa8b8c0) } };
-  const barn = building(k, { x0: 24, x1: 42, z0: 93, z1: 109, y, floors: 2, style: st, ridge: "z", doors: [["z-", 33, 0, { w: 3.6 }], ["z+", 33, 0, { w: 3 }], ["x-", 100.5], ["z-", 33, 1, { w: 2.6, h: 2.6 }], ["x-", 104, 1, { w: 1.6, h: 2.3 }]], windows: [["x+", 97, 1]], stairs: [{ side: "x+", from: 107.4, toward: "-", w: 2.2 }], dress: ["barn", "store"], clear: [[31, 35, 93, 109]] }); for (const [px, pz] of [[28, 97], [38, 97], [28, 105], [37, 105]] as const) k.lamp([px, y + 3, pz], 0xffe0b8, 20, 9);
+  const barn = trimmed(k, { x0: 24, x1: 42, z0: 93, z1: 109 }, 0.22, [["z-", 33], ["z+", 33], ["x-", 100.5], ["x-", 104], ["x+", 97]], [y + 2.3, y + 6.3], () => bare(k, { x0: 24, x1: 42, z0: 93, z1: 109, y, floors: 2, style: st, ridge: "z", doors: [["z-", 33, 0, { w: 3.6 }], ["z+", 33, 0, { w: 3 }], ["x-", 100.5], ["z-", 33, 1, { w: 2.6, h: 2.6 }], ["x-", 104, 1, { w: 1.6, h: 2.3 }]], windows: [["x+", 97, 1]], stairs: [{ side: "x+", from: 107.4, toward: "-", w: 2.2 }], dress: [null, null] })); seen(k, (g) => { boards(g, [24.28, 41.72, 93.28, 108.72], BARN_WELL, y + 4); screed(g, [24.26, 41.74, 93.26, 108.74], y, 0xd8ccb8); }); barnFloor(k, y, red, y + 3.74); barnLoft(k, y + 4, y + 7.74);
   landing(k, 19.4, 23.98, y + 4, 101.4, 106.4, { kind: "wood", legs: y, rails: ["z0"] }); // a deck by the loft door, over the hay
-  const cot: Style = { ...STYLES.cottage, storey: 3.1, wall: red ? paint("limewash", 0xfff4e4) : paint("oldBrick", 0xf0e0d4), roof: { ...STYLES.cottage.roof, m: red ? paint("slate", 0xc8d0e0) : paint("roof") } };
-  const house = building(k, { x0: -56, x1: -40, z0: 106, z1: 115, y, floors: 2, style: cot, ridge: "x", doors: [["z-", -48.5], ["z+", -44.5], ["x+", 110.5]], windows: [["z-", -52.6, 1], ["z-", -44, 1], ["x-", 110.6, 1]], stairs: [{ side: "z+", from: -46.6, toward: "-", floors: [0, 1], w: 2 }], walls: [["z", -45.6, [108.5], 1]], dress: ["home", "bedroom"], chimneys: [[-54, 110.5], [-42, 110.5]] });
-  const shed = building(k, { x0: 56, x1: 78, z0: 108, z1: 121, y, floors: 1, style: { ...STYLES.shed, storey: 4.6, wall: paint("corrugated", red ? 0xc8d4c4 : 0xd8d0c0) }, ridge: "x", doors: [["z-", 62, 0, { w: 4.2, h: 3.6 }], ["z-", 72, 0, { w: 4.2, h: 3.6 }], ["z+", 67, 0, { w: 3 }], ["x-", 116, 0, { w: 1.6, h: 2.3 }]], dress: ["workshop"], clear: [[59, 75, 108, 117]] });
+  const cot: Style = { ...STYLES.cottage, storey: 3.1, quoins: false, wall: red ? paint("limewash", 0xfff4e4) : paint("oldBrick", 0xf0e0d4), roof: { ...STYLES.cottage.roof, m: red ? paint("slate", 0xc8d0e0) : paint("roof") } };
+  const house = trimmed(k, { x0: -56, x1: -40, z0: 106, z1: 115 }, 0.4, [["z-", -48.5], ["z+", -44.5], ["x+", 110.5], ["z-", -52.6], ["z-", -44], ["x-", 110.6]], [], () => building(k, { x0: -56, x1: -40, z0: 106, z1: 115, y, floors: 2, style: cot, ridge: "x", doors: [["z-", -48.5], ["z+", -44.5], ["x+", 110.5]], windows: [["z-", -52.6, 1], ["z-", -44, 1], ["x-", 110.6, 1]], stairs: [{ side: "z+", from: -46.6, toward: "-", floors: [0, 1], w: 2 }], walls: [["z", -45.6, [108.5], 1]], dress: [null, null], chimneys: [[-54, 110.5], [-42, 110.5]] })); seen(k, (g) => quoins(g, { x0: -56, x1: -40, z0: 106, z1: 115 }, y + 0.78, y + 5.9, 0xe4dace)); houseDown(k, y, red, y + 2.84); houseUp(k, y + 3.1, red, y + 5.94);
+  const shed = trimmed(k, { x0: 56, x1: 78, z0: 108, z1: 121 }, 0.18, [["z-", 62], ["z-", 72], ["z+", 67], ["x-", 116]], [y + 2.6], () => bare(k, { x0: 56, x1: 78, z0: 108, z1: 121, y, floors: 1, style: { ...STYLES.shed, storey: 4.6, wall: paint("corrugated", red ? 0xc8d4c4 : 0xd8d0c0) }, ridge: "x", doors: [["z-", 62, 0, { w: 4.2, h: 3.6 }], ["z-", 72, 0, { w: 4.2, h: 3.6 }], ["z+", 67, 0, { w: 3 }], ["x-", 116, 0, { w: 1.6, h: 2.3 }]], dress: [null] })); seen(k, (g) => screed(g, [56.22, 77.78, 108.22, 120.78], y, 0xd0ccc4)); shedFloor(k, y, red, y + 4.34);
   signboard({ k, side: "z-", at: 93 }, plan.by("LOWER FARM", "UPPER FARM"), 33, y + 7.5, 0.6, { board: paint("wood", red ? 0xf0e8d8 : 0x2f5a48), ink: red ? 0x5a2a20 : undefined });
   yards(k, y, red); return { barn, house, shed };
 }
 function yards(k: Kit, y: number, red: boolean) {
   boxTruck(k, [14, y, 104], 0.3, { tint: red ? 0xd8b04a : 0x4a7a9a, open: true }); tractor(k, [66, y, 104.4], -0.4, { tint: red ? 0xb8382c : 0x3f7a40 }); k.prop("covered_car", -36.6, y, 103.4, 0.3); tank(k, 47.4, y, 112, { r: 1.7, high: 3, legs: 2, steel: true });
-  crates(k, [-22, y, 106], 0.4, 5); pallet(k, [-10, y, 105], 0.2, { load: "sacks" }); pallet(k, [-7.4, y, 104.6], 1.4, { load: "sacks" }); pallet(k, [47, y, 101], 0.7, { load: "bricks" }); pallet(k, [52, y, 116], 0.1, { n: 5 }); bale(k, [20.4, y, 98], 0.3); bale(k, [21, y, 96], 1.2); bale(k, [46, y, 95], 0.9);
+  crates(k, [-22, y, 106], 0.4, 5); for (const [p, a] of [[[-10, y, 105], 0.2], [[-7.4, y, 104.6], 1.4]] as [V3, number][]) { without(k, "cloth", () => pallet(k, p, a, { load: "sacks" })); seen(k, (g) => sackPile(g, p, a)); } pallet(k, [47, y, 101], 0.7, { load: "bricks" }); pallet(k, [52, y, 116], 0.1, { n: 5 }); bale(k, [20.4, y, 98], 0.3); bale(k, [21, y, 96], 1.2); bale(k, [46, y, 95], 0.9);
   for (const [a, b] of [[[-30, 101], [-30, 113]], [[-64, 103], [-46, 103]], [[82, 100], [82, 124]]] as [V2, V2][]) stoneWall(k, land, [a, b], { h: 1.1, coping: false }); fence(k, land, [[-66, 104], [-66, 124], [-44, 126]], { kind: "rail" }); hedges(k, [[-34, 118], [-34, 127]], 1.3); hedges(k, [[14, 127], [46, 127]], 1.3); hedges(k, [[-30, 128], [-4, 128]], 1.3);
   // a kitchen garden and somewhere to sit
-  crops(k, land, [-60, -48], [118, 123], "cabbage", 1.1, () => true); k.prop("wooden_picnic_table", -38.4, y, 120, 0.3); for (const [x, z] of [[-50, 104.6], [-46, 104.8], [-55.2, 104.7]] as const) bush(k, [x, y, z], { r: 0.6, tint: 0xf0b0a8 }); k.prop("garden_gnome", -46.6, y, 105.2, Math.PI); k.prop("concrete_cat_statue", -49.8, y, 105.3, Math.PI);
+  seen(k, (g) => kitchenGarden(g, -60, -51, 118.4, y)); k.prop("wooden_picnic_table", -38.4, y, 120, 0.3); for (const [x, z] of [[-50, 104.6], [-46, 104.8], [-55.2, 104.7]] as const) bush(k, [x, y, z], { r: 0.6, tint: 0xf0b0a8 }); k.prop("garden_gnome", -46.6, y, 105.2, Math.PI); k.prop("concrete_cat_statue", -49.8, y, 105.3, Math.PI);
   for (const [x, z] of [[-20, 134], [-6, 141], [26, 133], [40, 139], [62, 130], [-48, 136], [-64, 131], [12, 145], [78, 134], [-34, 144]] as const) broadleaf(k, at(x, z), { h: 9 }); lowTroughs(k, [[-26, 97], [52, 92]]); for (const [x, z] of [[8, 98], [48, 121]] as const) for (let i = 0; i < 4; i++) k.prop("barrel_03", x + (i % 2) * 0.66, y, z + Math.floor(i / 2) * 0.66, i);
 }
-function lowTroughs(k: Kit, list: V2[]) { for (const [x, z] of list) { const y = land.y(x, z); k.box("concrete", x, y - 0.1, z, 3, 0.85, 1, { tint: 0xd8d4c8, bevel: 0.03 }); k.box("river", x, y + 0.75, z, 2.7, 0.012, 0.7, { solid: false, bevel: 0 }); } }
+function lowTroughs(k: Kit, list: V2[]) { for (const [x, z] of list) { const y = land.y(x, z); instead(k, () => k.box("concrete", x, y - 0.1, z, 3, 0.85, 1), (g) => trough(g, x, y, z)); } }
 
 // ---------------------------------------------------------------- the fields
 /** Big square bales stacked `w` long, `h` high and two deep, long side along x. Runs of them make the way over the stubble. */
-function straw(k: Kit, x: number, z: number, w: number, h: number, yaw = 0) { const y = land.sit(x, z, w); plan.at({ x, y, z, yaw }, () => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) for (const d of [-0.62, 0.62]) k.box("thatch", (i - (w - 1) / 2) * 2.2 + (j % 2) * 0.12, j * 0.92, d, 2.17, 0.93, 1.22, { yaw: k.rand(-0.015, 0.015), tint: k.pick([0xffffff, 0xf4ead4, 0xfff4dc]), bevel: 0.05 }); }); }
+function straw(k: Kit, x: number, z: number, w: number, h: number, yaw = 0) { const y = land.sit(x, z, w); plan.at({ x, y, z, yaw }, () => instead(k, () => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) for (const d of [-0.62, 0.62]) k.box("thatch", (i - (w - 1) / 2) * 2.2 + (j % 2) * 0.12, j * 0.92, d, 2.17, 0.93, 1.22, { yaw: k.rand(-0.015, 0.015), tint: k.pick([0xffffff, 0xf4ead4, 0xfff4dc]), bevel: 0.05 }); }, (g) => strawStack(g, w, h))); }
 const BOOM = 4.4, /** where one span of the irrigator ends and the next begins */ SPANS: V2[] = [[11, 21.6], [24.3, 35], [37.7, 48.4], [51.1, 61.4]], IZ = 38;
 /** An irrigator that has rolled to a stop over the wheat: spans on wheeled towers, a walkway on top, and couplings that came undone. */
 function irrigator(k: Kit) {
-  const y = land.y(36, IZ) + BOOM, zinc = paint("zinc", 0xe0e8ec);
+  const y = land.y(36, IZ) + BOOM, zinc = paint("shipPaint", 0xb8c6cc);
   for (const [a, b] of SPANS) {
-    k.slab("tread", a, b, y - 0.08, y, IZ - 0.65, IZ + 0.65, { bevel: 0 }); for (const e of [-0.6, 0.6]) beam(k, zinc, [a, y - 0.1, IZ + e], [b, y - 0.1, IZ + e], 0.1); k.cyl("zinc", a, y - 0.95, IZ, 0.13, 0.13, b - a, 10, { roll: -Math.PI / 2, solid: false, tint: 0xe0e8ec }); const n = 5; for (let i = 0; i < n; i++) { const p = a + ((b - a) * i) / n, q = a + ((b - a) * (i + 1)) / n; for (const e of [-0.6, 0.6]) { beam(k, zinc, [p, y - 0.1, IZ + e], [(p + q) / 2, y - 0.92, IZ], 0.05); beam(k, zinc, [(p + q) / 2, y - 0.92, IZ], [q, y - 0.1, IZ + e], 0.05); } k.cyl("rubber", (p + q) / 2, y - 2.3, IZ, 0.02, 0.02, 1.3, 6, { solid: false }); k.cyl("enamel", (p + q) / 2, y - 2.4, IZ, 0.09, 0.03, 0.12, 8, { solid: false, tint: 0x3a6a94 }); }
-    for (const x of [a + 0.9, b - 0.9]) { const g = Math.min(land.y(x, IZ - 1.9), land.y(x, IZ + 1.9)); for (const e of [-1, 1]) { beam(k, zinc, [x, y - 0.1, IZ + e * 0.5], [x, g + 0.7, IZ + e * 1.9], 0.14, 0.14, true); k.cyl("tyre", x - 0.16, g + 0.55, IZ + e * 1.9, 0.62, 0.62, 0.32, 16, { roll: -Math.PI / 2 }); k.cyl("paint", x - 0.17, g + 0.55, IZ + e * 1.9, 0.28, 0.28, 0.34, 10, { roll: -Math.PI / 2, solid: false, tint: 0xd8d0b0 }); } beam(k, zinc, [x, g + 0.8, IZ - 1.9], [x, g + 0.8, IZ + 1.9], 0.1); }
+    k.slab("tread", a, b, y - 0.08, y, IZ - 0.65, IZ + 0.65, { bevel: 0 }); for (const e of [-0.6, 0.6]) beam(k, zinc, [a, y - 0.1, IZ + e], [b, y - 0.1, IZ + e], 0.1); k.cyl("shipPaint", a, y - 0.95, IZ, 0.13, 0.13, b - a, 10, { roll: -Math.PI / 2, solid: false, tint: 0xb8c6cc }); const n = 5; for (let i = 0; i < n; i++) { const p = a + ((b - a) * i) / n, q = a + ((b - a) * (i + 1)) / n; for (const e of [-0.6, 0.6]) { beam(k, zinc, [p, y - 0.1, IZ + e], [(p + q) / 2, y - 0.92, IZ], 0.05); beam(k, zinc, [(p + q) / 2, y - 0.92, IZ], [q, y - 0.1, IZ + e], 0.05); } k.cyl("rubber", (p + q) / 2, y - 2.3, IZ, 0.02, 0.02, 1.3, 6, { solid: false }); k.cyl("enamel", (p + q) / 2, y - 2.4, IZ, 0.09, 0.03, 0.12, 8, { solid: false, tint: 0x3a6a94 }); }
+    for (const x of [a + 0.9, b - 0.9]) { const g = Math.min(land.y(x, IZ - 1.9), land.y(x, IZ + 1.9)); for (const e of [-1, 1]) { beam(k, zinc, [x, y - 0.1, IZ + e * 0.5], [x, g + 0.7, IZ + e * 1.9], 0.14, 0.14, true); instead(k, () => k.cyl("tyre", x - 0.16, g + 0.55, IZ + e * 1.9, 0.62, 0.62, 0.32, 16, { roll: -Math.PI / 2 }), (q) => towerWheel(q, x, g + 0.6, IZ + e * 1.9, 0.68, 0.34)); } beam(k, zinc, [x, g + 0.8, IZ - 1.9], [x, g + 0.8, IZ + 1.9], 0.1); }
   }
   for (let i = 0; i + 1 < SPANS.length; i++) for (const x of [SPANS[i]![1] - 0.06, SPANS[i + 1]![0] + 0.06]) takeoff2(k, x, y);
   // the control box at the lane end doubles as the step up, and a stack of bales does at the other
@@ -122,7 +127,7 @@ function irrigator(k: Kit) {
 }
 const takeoff2 = (k: Kit, x: number, y: number) => takeoff(k, [x, IZ - 0.55], [x, IZ + 0.55], y);
 function fields(k: Kit) {
-  crops(k, land, [12, 60], [12, 57], "wheat", 1, inWheat); crops(k, land, [14, 52], [68, 83], "maize", 1.8, (x, z) => Math.abs(x - 33) > 1.3 && Math.abs(z - 75.5) > 1.1); crops(k, land, [-60, -24], [12, 54], "stubble", 1.8);
+  crops(k, land, [12, 60], [12, 57], "wheat", 1, inWheat); const rows = (x: number, z: number) => Math.abs(x - 33) > 1.3 && Math.abs(z - 75.5) > 1.1; instead(k, () => crops(k, land, [14, 52], [68, 83], "maize", 1.8, rows), (g) => maize(g, land, [14, 52], [68, 83], 1.8, rows)); crops(k, land, [-60, -24], [12, 54], "stubble", 1.8);
   instead(k, () => combine(k, at(24, 19.4), -1.45, { tint: 0xb8342a }), (g) => harvester(g, at(24, 19.4), -1.45, plan.by(0xb8342a, 0x3f7a34), plan.by("OLD BESS", "BIG DORIS"))); boxTruck(k, at(33, 13.4), 1.3, { tint: plan.by(0xd8b04a, 0x4a7a9a), worn: 0.2 }); irrigator(k);
   // bales, stacked where the trailer will come for them and lying where they fell
   straw(k, -34, 35, 5, 4); straw(k, -47.4, 34.2, 4, 3); straw(k, -52, 18, 3, 3, 0.5); straw(k, -30, 16, 3, 2, -0.4); for (const [x, z, a] of [[-40, 24, 0.4], [-56, 27, 1.2], [-27, 47, 0.2], [-44, 48, 1.9], [-38, 10, 0.8], [-57, 46, 2.4], [-25, 26, 1.1], [-48, 8, 0.1], [47, 62, 0.5], [22, 63.4, 1.4]] as const) bale(k, at(x, z), a);
@@ -130,7 +135,7 @@ function fields(k: Kit) {
   hedges(k, [[10, 11], [11.4, 34]]); hedges(k, [[8.4, 42], [6.4, 57]]); hedges(k, [[12, 60], [30, 60.4]]); hedges(k, [[36, 60.6], [58, 60]]); hedges(k, [[63, 14], [63, 33]]); hedges(k, [[63, 44], [64, 58]]); hedges(k, [[-62, 8], [-63, 22]]); hedges(k, [[-59, 58], [-46, 59]]); hedges(k, [[14, 87], [28, 87]]); hedges(k, [[36, 87], [54, 86]]); hedges(k, [[-26, 70], [-24, 88]]); hedges(k, [[-90, 20], [-90, 52]]); hedges(k, [[-20, 91], [-10, 92]]);
   // shelter belts, twice as high, for shade from the turbines
   hedges(k, [[-20, 60], [-38, 57.4]], 4.6); hedges(k, [[44, 63.4], [58, 64]], 4.6); hedges(k, [[-64, 60], [-76, 50]], 4.2);
-  stoneWall(k, land, [[-5, 12], [-3, 26]], { h: 1.05, coping: false }); stoneWall(k, land, [[-6, 46], [-8, 58]], { h: 1.05, coping: false }); stoneWall(k, land, [[-2, 70], [-2, 82]], { h: 1.05, coping: false }); fence(k, land, [[-22, 88], [-40, 92], [-58, 86]], { kind: "rail", worn: 0.3 }); fence(k, land, [[70, 86], [92, 70]], { kind: "wire" });
+  stoneWall(k, land, [[-5, 12], [-3, 26]], { h: 1.05, coping: false }); stoneWall(k, land, [[-6, 46], [-8, 58]], { h: 1.05, coping: false }); stoneWall(k, land, [[-2, 70], [-2, 82]], { h: 1.05, coping: false }); fence(k, land, [[-22, 88], [-40, 92], [-58, 86]], { kind: "rail", worn: 0.3 }); without(k, "rubber", () => fence(k, land, [[70, 86], [92, 70]], { kind: "wire" })); seen(k, (g) => wires(g, land, [70, 86], [92, 70]));
   // pasture behind the brook, with the shade the cows had
   for (const [x, z] of [[-44, 78], [-30, 82], [-54, 92], [-76, 58], [-93, 76], [-96, 40], [-84, 8], [-94, -6], [10, 63], [62, 63], [64, 10], [-20, 60], [-10, 34], [-8, 72]] as const) broadleaf(k, at(x, z), { h: k.rand(7.5, 10.5) }); lowTroughs(k, [[-46, 84], [-78, 46]]); tractor(k, at(-38, 86), 2.2, { tint: plan.by(0x2f6a94, 0xc88a2c), worn: 0.8 });
   // the paddock behind the silos, where everybody starts
@@ -141,7 +146,7 @@ function fields(k: Kit) {
 /** Oaks and rocks out on the edge, and the old stone barn that was here before either farm. */
 function copse(k: Kit) { for (const [x, z] of [[72, 46], [80, 40], [78, 54], [94, 48], [93, 62], [72, 62], [79, 70], [95, 34], [76, 30], [94, 84], [82, 80]] as const) broadleaf(k, at(x, z), { h: k.rand(9, 12), tint: 0xe8f0d0 }); boulder(k, at(83, 46), 1.7, 1.6); boulder(k, at(76, 37), 1.4, 1.2); boulder(k, at(74, 56), 1.6, 1.5); boulder(k, at(93, 55), 1.3, 1.2); for (const [x, z] of [[84, 60], [70, 52], [90, 40]] as const) bush(k, at(x, z), { r: 1.1 }); k.prop("tree_stump_01", ...at(83, 34), 1); }
 function stoneBarn(k: Kit): Built {
-  const y = 0.6, b = building(k, { x0: 66, x1: 82, z0: 3, z1: 15, y, floors: 2, style: { ...STYLES.barn, storey: 3.3, thick: 0.4, wall: paint("rubbleWall", 0xf4ecdc), inner: paint("rubbleWall", 0xfff4e4), trim: paint("wood", 0xa88868), floor: paint("concrete", 0xe4dcd0), ceiling: 0xfff4e4, door: { ...STYLES.barn.door, tint: 0x6a7a80 }, roof: { ...STYLES.barn.roof, m: paint("slate", 0xc0c8d4) } }, ridge: "x", doors: [["z-", 74, 0, { w: 3.2 }], ["z+", 74, 0, { w: 3.2 }], ["x-", 6.5], ["x-", 9.5, 1, { w: 1.6, h: 2.2, bare: true }]], windows: [["z-", 69, 1], ["x+", 9, 1]], stairs: [{ side: "x+", from: 12.6, toward: "-", w: 2.2 }], dress: ["barn", "store"], clear: [[72, 76, 3, 15]] });
+  const y = 0.6, b = trimmed(k, { x0: 66, x1: 82, z0: 3, z1: 15 }, 0.4, [["z-", 74], ["z+", 74], ["x-", 6.5], ["x-", 9.5], ["z-", 69], ["x+", 9]], [y + 2.3, y + 5.6], () => bare(k, { x0: 66, x1: 82, z0: 3, z1: 15, y, floors: 2, style: { ...STYLES.barn, storey: 3.3, thick: 0.4, wall: paint("rubbleWall", 0xf4ecdc), inner: paint("rubbleWall", 0xfff4e4), trim: paint("wood", 0xa88868), floor: paint("concrete", 0xe4dcd0), ceiling: 0xfff4e4, door: { ...STYLES.barn.door, tint: 0x6a7a80 }, roof: { ...STYLES.barn.roof, m: paint("slate", 0xc0c8d4) } }, ridge: "x", doors: [["z-", 74, 0, { w: 3.2 }], ["z+", 74, 0, { w: 3.2 }], ["x-", 6.5], ["x-", 9.5, 1, { w: 1.6, h: 2.2, bare: true }]], windows: [["z-", 69, 1], ["x+", 9, 1]], stairs: [{ side: "x+", from: 12.6, toward: "-", w: 2.2 }], dress: [null, null] })); seen(k, (g) => { boards(g, [66.45, 81.55, 3.45, 14.55], OLD_WELL, y + 3.3); screed(g, [66.42, 81.58, 3.42, 14.58], y, 0xd8ccb8); }); oldFloor(k, y, y + 3.04); oldLoft(k, y + 3.3, y + 6.34);
   straw(k, 63.2, 9, 1, 3, Math.PI / 2); stoneWall(k, land, [[62, 0], [70, -1.4]], { h: 1.1, worn: 0.4, coping: false }); stoneWall(k, land, [[79, -1.4], [92, -2]], { h: 1.1, worn: 0.4 }); bale(k, at(84.4, 5), 0.4); return b;
 }
 
@@ -157,11 +162,15 @@ function middle(k: Kit) {
   for (const [x, z] of [[-150, 60], [-170, -40], [-140, -130], [150, -70], [168, 50], [140, 140], [-60, 230], [50, -240], [100, 235], [-110, -235]] as const) farTurbine(k, x, z, noise(x, z) * 6);
   for (let i = 0; i < 260; i++) { const a = k.rand(0, 6.283), r = k.rand(0, 1), x = Math.cos(a) * (112 + r * 170), z = Math.sin(a) * (160 + r * 170); if (Math.abs(x) < SIDE + 4 && Math.abs(z) < END + 4) continue; broadleaf(k, at(x, z), { h: 10, far: true }); }
   // a boundary hedge gone wild, a bush at a time
-  for (const s of [-1, 1]) for (const [a, b] of [[[s * 98.8, -149], [s * 98.8, 149]], [[-98, s * 148.8], [98, s * 148.8]]] as [V2, V2][]) { const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.15); for (let i = 0; i < n; i++) { const t = i / n; bush(k, at(a[0] + (b[0] - a[0]) * t + k.rand(-0.4, 0.4), a[1] + (b[1] - a[1]) * t + k.rand(-0.4, 0.4)), { r: k.rand(1.2, 1.8), h: k.rand(2, 3.2), far: true, tint: k.pick([0xffffff, 0xe8f0d0, 0xf0e8c0]) }); } }
+  cull(k, ["leaves"], () => {
+    for (const s of [-1, 1]) for (const [a, b] of [[[s * 98.8, -149], [s * 98.8, 149]], [[-98, s * 148.8], [98, s * 148.8]]] as [V2, V2][]) { const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.15); for (let i = 0; i < n; i++) { const t = i / n; bush(k, at(a[0] + (b[0] - a[0]) * t + k.rand(-0.4, 0.4), a[1] + (b[1] - a[1]) * t + k.rand(-0.4, 0.4)), { r: k.rand(1.2, 1.8), h: k.rand(2, 3.2), far: true, tint: k.pick([0xffffff, 0xe8f0d0, 0xf0e8c0]) }); } }
+  }, (x, y, z) => (Math.abs(x) > 99.3 && Math.abs(x) < 102 || Math.abs(z) > 149.3 && Math.abs(z) < 152) && y < land.y(x, z) + 1.5); // the far side of it, low down
   for (let i = 0; i < 48; i++) { const P = (a: number, r: number, y: number): V3 => [Math.cos(a * 0.1309) * r, y, Math.sin(a * 0.1309) * r], q = [P(i, 215, -0.8), P(i + 1, 215, -0.8), P(i + 1, 1100, 6), P(i, 1100, 6)]; k.poly("meadow", q, [0, 1, 0], q.map((p): V2 => [p[0], p[2]]), 0xd8dcb0, false, false); }
   horizon(k, "forest", { r: 310, y: -0.5 }); horizon(k, "hills", { r: 420, y: 1, high: 0.8, tint: 0xe0e4c0 });
   hemIn(k, [-SIDE + 2, SIDE - 2], [-END + 2, END - 2], 46, -6); k.clip(-SIDE, SIDE, 45, 46, -END, END);
 }
+/** Under the floors of the buildings, where the ground goes on for nobody. */
+const indoors = (x: number, _y: number, z: number) => { const [u, v] = z > 0 ? [x, z] : [-x, -z]; return (v > 93.3 && v < 108.7 && u > 24.3 && u < 41.7) || (v > 106.4 && v < 114.6 && u > -55.6 && u < -40.4) || (v > 108.2 && v < 120.8 && u > 56.2 && u < 77.8) || (v > 3.4 && v < 14.6 && u > 66.4 && u < 81.6); };
 const own = {
   road: [[2, 1, 136], [0, 1, 128], [9.4, 1, 120], [10, 1, 106], ...([[3, 90], [2, 74], [0, 58], [4, 38], [4, 24]] as V2[]).map(([x, z]) => at(x, z)), [0, 0.9, 7]] as V3[],
   east: [[48, 1, 136], [50, 1, 124], [51, 1, 106], ...([[56, 90], [80, 68], [87, 46], [86, 24], [84, 18], [74, 17], [74, 1], [74, -4]] as V2[]).map(([x, z]) => at(x, z))] as V3[],
@@ -179,6 +188,6 @@ const field: MapPlan = {
   spawns: plan.spawns([[-14, 1, 133], [2, 1, 138], [18, 1, 136], [34, 1, 133], [-28, 1, 137], [50, 1, 136], [-42, 1, 133], [8, 1, 132]]),
   posts: plan.posts, menu: { pos: [-40, 9, 66], look: [-62, 12, 10] },
   ambience: [{ cue: "wind", at: [0, 14, 0], radius: 110, gain: 0.45 }, { cue: "creak", at: [-70, 22, 34], radius: 34, gain: 0.7 }, { cue: "creak", at: [70, 22, -34], radius: 34, gain: 0.7 }, { cue: "fountain", at: [0, -2, 0], radius: 20, gain: 0.3 }],
-  build: (k) => { land.build(k); plan.build(k, half, middle); },
+  build: (k) => { cull(k, ["meadow", "gravel", "soil"], () => land.build(k), indoors); plan.build(k, half, middle); },
 };
 export default field;

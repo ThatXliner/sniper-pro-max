@@ -1,7 +1,8 @@
 /** The farm's machinery and tanks as they look from close by. All of it is only drawn: `combine.ts` says what stops feet and bullets. */
 import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
-import { bar, block8, flat, tube } from "../../shapes";
+import { block8, flat } from "../../shapes";
+import { bar, tube } from "./bits";
 import { paint, pole, type V2, type V3 } from "../../parts/forms";
 import { blend, lathe, luck, uneven, type Lathe } from "../../parts/hand";
 import { batch, hoop, loft, noise, placed, rgb, skin } from "../../parts/mesh";
@@ -29,7 +30,7 @@ export function hopper(g: Kit, p: V3, [w, h, d]: V3, tint: number) {
     const lo = [w / 2 - 0.12, d / 2 - 0.12], hi = [w / 2 + 0.03, d / 2 + 0.03], c = (r: number[], y: number): V3[] => [[-r[0]!, y, -r[1]!], [r[0]!, y, -r[1]!], [r[0]!, y, r[1]!], [-r[0]!, y, r[1]!]], a = c(lo, 0.16), b = c(hi, h), i0 = c([hi[0]! - 0.05, hi[1]! - 0.05], h), i1 = c([lo[0]!, lo[1]!], h - 0.42);
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; flat(g, "shipPaint", [a[j]!, a[i]!, b[i]!, b[j]!], tint); flat(g, "shipPaint", [b[j]!, b[i]!, i0[i]!, i0[j]!], blend(tint, 0xffffff, 0.35)); flat(g, "plating", [i0[j]!, i0[i]!, i1[i]!, i1[j]!], 0xb8b0a0); for (const t of [0.25, 0.75]) { const m = (P: V3, Q: V3): V3 => [P[0] + (Q[0] - P[0]) * t, P[1], P[2] + (Q[2] - P[2]) * t]; bar(g, "shipPaint", m(a[i]!, a[j]!), m(b[i]!, b[j]!), 0.07, 0.07, blend(tint, 0, 0.3)); } }
     for (const x of [-1, 1]) for (const z of [-1, 1]) g.box("shipPaint", x * (w / 2 - 0.16), 0, z * (d / 2 - 0.16), 0.12, 0.3, 0.12, { bevel: 0, tint: DARK });
-    grain(g, [0, h - 0.36, 0], w / 2, d / 2, 0.34); write(g, "OATS", [w / 2 - 0.02, h * 0.5, 0], [0, 0, -1], [0.17, 1, 0], 0.3, 0xf0e8d0, { middle: true });
+    grain(g, [0, h - 0.36, 0], w / 2 - 0.09, d / 2 - 0.09, 0.34); write(g, "OATS", [w / 2 - 0.03, h * 0.5, 0], [0, 0, -1], [0.17, 1, 0], 0.26, 0xf0e8d0, { middle: true });
   });
 }
 /** A heap of loose grain filling a box `rx` by `rz` from its middle. */
@@ -77,28 +78,28 @@ export function harvester(g: Kit, p: V3, yaw: number, tint: number, name: string
       for (const [z, y] of [[-1.28, 1.95], [0.24, 1.95]] as const) g.box("tyre", X + e * 0.012, y, z, 0.03, 0.045, 0.2, { bevel: 0, tint: 0x15191b }); plate(g, S, X + e * 0.013, -1.75, -1.5, 1.42, 1.67, 0xf0c832);
       // belt and pulleys behind the front wheel, where the guard has been left off
       for (const [z, y, r] of [[-1.55, 1.16, 0.2], [-0.35, 1.2, 0.13]] as const) lathe(g, "plating", [e * 1.4, y, z], [[r, 0], [r, 0.03], [r * 0.8, 0.045], [r, 0.06], [r, 0.09], [0, 0.07]], { seg: 10, roll: -Math.PI / 2 * e, tint: 0x9aa4a6 }); for (const u of [-1, 1]) bar(g, "tyre", [e * 1.45, 1.185 + u * 0.19, -1.55], [e * 1.45, 1.21 + u * 0.13, -0.35], 0.045, 0.015, 0x1c2022);
-      wheel(g, e * 1.45, 0.75, 0.9, 0.62, cream, 13); wheel(g, e * 1.15, -2.6, 0.52, 0.34, cream, 11); lathe(g, "lens", [e * 0.86, 1.9, -3.36], [[0.09, 0], [0.09, 0.04], [0, 0.06]], { seg: 8, pitch: -Math.PI / 2, tint: 0xc8301c });
+      wheel(g, e * 1.45, 0.75, 0.9, 0.62, cream, 13); wheel(g, e * 1.15, -2.6, 0.52, 0.34, cream, 11); lathe(g, "paint", [e * 0.88, 1.9, -3.37], [[0.09, 0], [0.09, 0.04], [0, 0.06]], { seg: 8, pitch: -Math.PI / 2, tint: 0xc8301c });
       // mirrors out on their arms, working lights over the glass
-      tube(g, "tyre", [e * 0.86, 3.1, 2.4], [e * 1.36, 3.0, 2.62], 0.018, DARK, false, 5); g.box("tyre", e * 1.38, 2.68, 2.62, 0.22, 0.36, 0.05, { bevel: 0, tint: 0x20262a }); for (const x of [0.32, 0.68]) lathe(g, "lens", [e * x, 3.41, 2.6], [[0.075, 0], [0.09, 0.06], [0, 0.07]], { seg: 8, pitch: Math.PI / 2, tint: 0xf4f0dc });
+      tube(g, "tyre", [e * 0.86, 3.1, 2.4], [e * 1.36, 3.0, 2.62], 0.018, DARK, 5); g.box("tyre", e * 1.38, 2.68, 2.62, 0.22, 0.36, 0.05, { bevel: 0, tint: 0x20262a }); for (const x of [0.32, 0.68]) lathe(g, "lens", [e * x, 3.41, 2.6], [[0.075, 0], [0.09, 0.06], [0, 0.07]], { seg: 8, pitch: Math.PI / 2, tint: 0xf4f0dc });
     }
     g.box(S, 0, 0.42, -2.6, 2.1, 0.2, 0.2, { bevel: 0, tint: DARK }); g.box(S, 0, 0.78, 0.75, 2.4, 0.26, 0.3, { bevel: 0, tint: DARK });
     // cab: posts, a big pane in front, a seat and a wheel behind it, a door with a handle and a roof that overhangs
     loft(g, "glass", ([[1.2, 3.35], [1.3, 3.38], [2.5, 3.38], [2.74, 2.0]] as V2[]).map(([z, y]) => hoop(z, 0.86, 1.86, y, 0.05, 2)), { ...soft, crease: 0.8 }); g.box(S, 0, 3.38, 1.92, 1.96, 0.12, 1.72, { bevel: 0.04, tint: cream }); g.box(S, 0, 1.58, 1.98, 1.82, 0.3, 1.5, { bevel: 0.03, tint }); for (const e of [-1, 1]) { bar(g, S, [e * 0.87, 1.88, 2.73], [e * 0.87, 3.4, 2.5], 0.07, 0.07, DARK); g.box(S, e * 0.87, 1.88, 1.26, 0.07, 1.5, 0.07, { bevel: 0, tint: DARK }); g.box(S, e * 0.874, 1.88, 1.92, 0.04, 1.5, 0.05, { bevel: 0, tint: DARK }); } g.box("tyre", -0.895, 2.35, 1.84, 0.03, 0.05, 0.16, { bevel: 0, tint: 0x15191b });
-    lathe(g, "lens", [0.7, 3.5, 1.3], [[0.07, 0], [0.07, 0.12], [0, 0.16]], { seg: 8, tint: 0xe88420 }); bar(g, "tyre", [0.1, 1.9, 2.745], [-0.34, 2.72, 2.655], 0.02, 0.03, 0x15191b);
+    lathe(g, "paint", [0.7, 3.5, 1.3], [[0.07, 0], [0.07, 0.12], [0, 0.16]], { seg: 8, tint: 0xe88420 }); bar(g, "tyre", [0.1, 1.9, 2.745], [-0.34, 2.72, 2.655], 0.02, 0.03, 0x15191b);
     // ladder and landing on the left, rail in the farm's paint
-    g.box("tread", -1.2, 1.84, 1.62, 0.6, 0.05, 0.8, { bevel: 0 }); for (let i = 0; i < 5; i++) g.box("tread", -1.62, 0.5 + i * 0.3, 1.62, 0.22, 0.035, 0.5, { bevel: 0 }); for (const z of [1.36, 1.88]) { bar(g, S, [-1.68, 0.42, z], [-1.5, 1.9, z], 0.04, 0.05, DARK); tube(g, S, [-1.5, 1.86, z], [-1.5, 2.8, z], 0.022, 0xe0b430, false, 6); } tube(g, S, [-1.5, 2.8, 1.36], [-1.5, 2.8, 1.88], 0.022, 0xe0b430, false, 6);
+    g.box("tread", -1.2, 1.84, 1.62, 0.6, 0.05, 0.8, { bevel: 0 }); for (let i = 0; i < 5; i++) g.box("tread", -1.62, 0.5 + i * 0.3, 1.62, 0.22, 0.035, 0.5, { bevel: 0 }); for (const z of [1.36, 1.88]) { bar(g, S, [-1.68, 0.42, z], [-1.5, 1.9, z], 0.04, 0.05, DARK); tube(g, S, [-1.5, 1.86, z], [-1.5, 2.8, z], 0.022, 0xe0b430, 6); } tube(g, S, [-1.5, 2.8, 1.36], [-1.5, 2.8, 1.88], 0.022, 0xe0b430, 6);
     // throat, and the header in front: back sheet, floor, dividers, the auger with its flights, the reel
-    const H = 2.7; block8(g, S, [[-0.6, 0.9, 1.1], [0.6, 0.9, 1.1], [0.6, 0.25, 3], [-0.6, 0.25, 3], [-0.6, 1.6, 1.1], [0.6, 1.6, 1.1], [0.6, 0.95, 3], [-0.6, 0.95, 3]], dim); for (const e of [-1, 1]) tube(g, "plating", [e * 0.72, 0.85, 1.2], [e * 0.72, 0.5, 2.95], 0.05, STEEL, false, 7);
+    const H = 2.7; block8(g, S, [[-0.6, 0.9, 1.1], [0.6, 0.9, 1.1], [0.6, 0.25, 3], [-0.6, 0.25, 3], [-0.6, 1.6, 1.1], [0.6, 1.6, 1.1], [0.6, 0.95, 3], [-0.6, 0.95, 3]], dim); for (const e of [-1, 1]) tube(g, "plating", [e * 0.72, 0.85, 1.2], [e * 0.72, 0.5, 2.95], 0.05, STEEL, 7);
     g.box(S, 0, 0.18, 3.03, H * 2, 0.97, 0.06, { bevel: 0, tint }); g.box(S, 0, 1.12, 3.0, H * 2, 0.09, 0.14, { bevel: 0, tint: dim }); for (const x of [-1.8, -0.9, 0.9, 1.8]) g.box(S, x, 0.2, 2.97, 0.08, 0.9, 0.08, { bevel: 0, tint: dim }); g.box("plating", 0, 0.12, 3.75, H * 2, 0.05, 1.4, { bevel: 0, tint: 0xb0b4b0 });
     for (const e of [-1, 1]) { block8(g, S, [[e * H - 0.05, 0.1, 3], [e * H + 0.05, 0.1, 3], [e * H + 0.05, 0.08, 4.75], [e * H - 0.05, 0.08, 4.75], [e * H - 0.05, 1.18, 3], [e * H + 0.05, 1.18, 3], [e * H + 0.05, 0.18, 4.75], [e * H - 0.05, 0.18, 4.75]], tint); plate(g, S, e * (H + 0.055), 3.1, 3.4, 0.55, 0.85, 0xf0c832); bar(g, S, [e * (H - 0.09), 1.12, 3.05], [e * (H - 0.09), 0.98, 4.05], 0.06, 0.09, dim); }
-    tube(g, "plating", [-H + 0.06, 0.47, 3.42], [H - 0.06, 0.47, 3.42], 0.13, 0x9aa09c, false, 9); for (let i = 0; i < 26; i++) { const e = i < 13 ? -1 : 1, x = e * (0.34 + (i % 13) * 0.18), a = i * 1.25; g.box("plating", x, 0.47 + Math.cos(a) * 0.17 - 0.09, 3.42 + Math.sin(a) * 0.17, 0.02, 0.18, 0.28, { pitch: a, yaw: 0.35 * e, bevel: 0, tint: 0xb8bcb8 }); }
-    const R = 0.55, cy = 0.98, cz = 4.05; tube(g, "plating", [-H + 0.1, cy, cz], [H - 0.1, cy, cz], 0.055, 0x6a6458, false, 8); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.2, y = cy + Math.sin(a) * R, z = cz + Math.cos(a) * R; bar(g, "wood", [-H + 0.12, y, z], [H - 0.12, y, z], 0.03, 0.08, 0xe0b430); for (const x of [-H + 0.16, 0, H - 0.16]) bar(g, "plating", [x, cy, cz], [x, y, z], 0.03, 0.03, 0xc09430); for (let j = 0; j < 9; j++) { const x = -2.3 + j * 0.575; flat(g, "cloth", [[x - 0.012, y, z], [x + 0.012, y, z], [x, y - 0.24, z - 0.04]], 0x4a4438); } }
+    tube(g, "plating", [-H + 0.06, 0.47, 3.42], [H - 0.06, 0.47, 3.42], 0.13, 0x9aa09c, 9); for (let i = 0; i < 26; i++) { const e = i < 13 ? -1 : 1, x = e * (0.34 + (i % 13) * 0.18), a = i * 1.25; g.box("plating", x, 0.47 + Math.cos(a) * 0.17 - 0.09, 3.42 + Math.sin(a) * 0.17, 0.02, 0.18, 0.28, { pitch: a, yaw: 0.35 * e, bevel: 0, tint: 0xb8bcb8 }); }
+    const R = 0.55, cy = 0.98, cz = 4.05; tube(g, "plating", [-H + 0.1, cy, cz], [H - 0.1, cy, cz], 0.055, 0x6a6458, 8); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.2, y = cy + Math.sin(a) * R, z = cz + Math.cos(a) * R; bar(g, "wood", [-H + 0.12, y, z], [H - 0.12, y, z], 0.03, 0.08, 0xe0b430); for (const x of [-H + 0.16, 0, H - 0.16]) bar(g, "plating", [x, cy, cz], [x, y, z], 0.03, 0.03, 0xc09430); for (let j = 0; j < 9; j++) { const x = -2.3 + j * 0.575; flat(g, "cloth", [[x - 0.012, y, z], [x + 0.012, y, z], [x, y - 0.24, z - 0.04]], 0x4a4438); } }
     // the knife along the front, and a few stalks it never let go of
     for (let i = 0; i < 24; i++) { const x = -H + 0.16 + (i / 23) * (H * 2 - 0.32); flat(g, "plating", [[x - 0.06, 0.175, 4.44], [x + 0.06, 0.175, 4.44], [x, 0.15, 4.68]], 0xc0c4c0); } for (let i = 0; i < 12; i++) { const x = l(-2.4, 2.4), z = l(3.6, 4.4); bar(g, "thatch", [x, 0.18, z], [x + l(-0.3, 0.3), 0.2 + l(0, 0.2), z + l(-0.35, 0.2)], 0.012, 0.012, 0xf0d080); }
     // unloading spout folded back along the shoulder, exhaust, straw chopper under the tail
     const arm: V3[] = [[1.24, 3.0, -0.55], [1.5, 3.42, -0.85], [1.62, 3.48, -3.5], [1.62, 3.24, -4.05]]; for (let i = 0; i < 3; i++) pole(g, paint(S, tint), arm[i]!, arm[i + 1]!, 0.15, false, 10); lathe(g, "tyre", [1.62, 3.3, -3.95], [[0.17, 0], [0.19, 0.3], [0, 0.29]], { seg: 9, pitch: Math.PI + 0.35, tint: 0x2a2e30 }); lathe(g, "rust", [-0.9, 3.3, -1.95], [[0.085, 0], [0.085, 0.42], [0.06, 0.46], [0.06, 0.74], [0, 0.6]], { seg: 9, tint: 0xb08a70 });
     block8(g, S, [[-0.95, 0.72, -3.75], [0.95, 0.72, -3.75], [0.95, 0.8, -3.0], [-0.95, 0.8, -3.0], [-0.95, 1.0, -3.72], [0.95, 1.0, -3.72], [0.95, 1.45, -3.1], [-0.95, 1.45, -3.1]], dim); for (let i = 0; i < 7; i++) g.box("tyre", -0.78 + i * 0.26, 0.62, -3.62, 0.03, 0.2, 0.34, { bevel: 0, yaw: (i - 3) * 0.12, tint: 0x24292c });
-    plate(g, "lens", -1.44, -3.02, -2.95, 1.05, 1.15, 0xd87020); flat(g, "tyre", [[0.75, 1.55, -3.41], [-0.75, 1.55, -3.41], [-0.75, 2.1, -3.41], [0.75, 2.1, -3.41]], 0x1c2124); write(g, "WIDE LOAD", [0, 2.42, -3.31], [-1, 0, 0], [0, 1, 0.55], 0.15, cream, { middle: true });
+    flat(g, "tyre", [[0.75, 1.55, -3.41], [-0.75, 1.55, -3.41], [-0.75, 2.1, -3.41], [0.75, 2.1, -3.41]], 0x1c2124); for (let i = 0; i < 5; i++) flat(g, S, [[0.7, 1.6 + i * 0.1, -3.415], [-0.7, 1.6 + i * 0.1, -3.415], [-0.7, 1.645 + i * 0.1, -3.415], [0.7, 1.645 + i * 0.1, -3.415]], dim); write(g, "WIDE LOAD", [0, 1.215, -3.449], [-1, 0, 0], [0, 0.588, 0.809], 0.17, cream, { middle: true, thick: 0.03 });
   });
 }
 
@@ -123,11 +124,17 @@ export function cart(g: Kit, p: V3, yaw: number, tint: number, load: (h: number)
 export function engine(g: Kit, p: V3, yaw: number, tint: number) {
   placed(g, p, yaw, () => {
     for (const z of [-0.5, 0.5]) for (const e of [-1, 1]) bar(g, "shipPaint", [e * 0.38, 0, z], [e * 0.2, 0.62, z], 0.07, 0.07, 0xc8402c); g.box("shipPaint", 0, 0.52, 0, 0.44, 0.09, 1.3, { bevel: 0, tint: 0xc8402c }); g.box("shipPaint", 0, 0.61, 0, 0.5, 0.42, 1.15, { bevel: 0.03, tint }); g.box("plating", 0, 1.03, 0, 0.36, 0.17, 1.05, { bevel: 0.02, tint: 0xa8b0b0 });
-    for (let i = 0; i < 4; i++) { const z = -0.38 + i * 0.25; g.cyl("plating", 0, 1.2, z, 0.05, 0.05, 0.07, 6, { tint: 0x6a7276 }); tube(g, "rust", [0.2, 1.08, z], [0.36, 1.02, z], 0.035, 0xb88a70, false, 6); } tube(g, "rust", [0.36, 1.02, -0.45], [0.36, 1.02, 0.45], 0.05, 0xb88a70, false, 7);
+    for (let i = 0; i < 4; i++) { const z = -0.38 + i * 0.25; g.cyl("plating", 0, 1.2, z, 0.05, 0.05, 0.07, 6, { tint: 0x6a7276 }); tube(g, "rust", [0.2, 1.08, z], [0.36, 1.02, z], 0.035, 0xb88a70, 6); } tube(g, "rust", [0.36, 1.02, -0.45], [0.36, 1.02, 0.45], 0.05, 0xb88a70, 7);
     lathe(g, "plating", [0, 0.8, 0.58], [[0.27, 0], [0.27, 0.07], [0.1, 0.07], [0.1, 0.13], [0, 0.13]], { seg: 14, pitch: Math.PI / 2, tint: 0x8a9294 }); lathe(g, "shipPaint", [-0.3, 0.72, 0.1], [[0.08, 0], [0.08, 0.2], [0, 0.22]], { seg: 9, tint: 0xe0a030 }); lathe(g, "tyre", [0, 0.002, 0.1], [[0.3, 0], [0, 0.004]], { seg: 9, tint: 0x201c1a, dent: uneven(luck(p, 4), 0.2) });
     for (const [x, z, r] of [[0.75, 0.2, 0.12], [0.6, -0.35, 0.09]] as const) lathe(g, "plating", [x, 0, z], [[r, 0], [r, 0.05], [r * 0.5, 0.05], [r * 0.5, 0.11], [0, 0.11]], { seg: 9, tint: 0xa0a8a8 });
   });
 }
 /** Tractor tyres piled by a wall. */
-export function tyres(g: Kit, p: V3, n: number, r = 0.62) { const l = luck(p, 12); for (let i = 0; i < n; i++) lathe(g, "tyre", [p[0] + l(-0.06, 0.06), p[1] + i * 0.36, p[2] + l(-0.06, 0.06)], [[r * 0.55, 0.05], [r * 0.9, 0], [r, 0.09], [r, 0.27], [r * 0.9, 0.36], [r * 0.55, 0.31], ...(i === n - 1 ? [[r * 0.5, 0.05] as V2] : [])], { seg: 14, tint: i % 2 ? 0x5c5a56 : 0x4a4a48 }); }
-export { grain };
+export function tyres(g: Kit, p: V3, n: number, r = 0.62) { const l = luck(p, 12); for (let i = 0; i < n; i++) lathe(g, "tyre", [p[0] + l(-0.06, 0.06), p[1] + i * 0.36, p[2] + l(-0.06, 0.06)], [[r * 0.9, 0], [r, 0.09], [r, 0.27], [r * 0.9, 0.36], ...(i === n - 1 ? [[r * 0.55, 0.31], [r * 0.5, 0.05]] as V2[] : [])], { seg: 12, tint: i % 2 ? 0x5c5a56 : 0x4a4a48 }); }
+/** What turns the belt: a drum at each end, a motor in a box, and rollers under the edge where you can see them. */
+export function beltEnds(g: Kit, at: (t: number, side: number, up: number) => V3, w: number, tint: number) {
+  for (const t of [0, 1]) { const p = at(t, -w / 2, -0.02); g.cyl("plating", ...p, 0.16, 0.16, w, 12, { yaw: Math.PI / 2, pitch: Math.PI / 2, tint: 0xa8b0b2 }); } const m = at(0.985, w / 2 + 0.28, -0.25); g.box("shipPaint", ...m, 0.5, 0.36, 0.34, { bevel: 0.02, tint: blend(tint, 0, 0.35) });
+  for (let i = 1; i < 12; i++) for (const e of [-1, 1]) lathe(g, "plating", at(i / 12, e * (w / 2 + 0.09), -0.08), [[0.06, 0], [0.06, 0.03], [0, 0.03]], { seg: 6, pitch: (Math.PI / 2) * e, tint: 0xa8b0b2 });
+}
+/** A plain wheel for the irrigator: a tyre and a dished steel disc, both sides, turning about x. */
+export function towerWheel(g: Kit, x: number, y: number, z: number, r: number, w: number) { for (const s of [-1, 1]) lathe(g, "tyre", [x, y, z], [[r, 0], [r * 0.95, w / 2], [r * 0.6, w / 2]], { seg: 12, roll: (-Math.PI / 2) * s, tint: 0x5a5a58 }); for (const s of [-1, 1]) lathe(g, "shipPaint", [x, y, z], [[r * 0.6, w * 0.45], [r * 0.48, w * 0.12], [0, w * 0.4]], { seg: 9, roll: (-Math.PI / 2) * s, tint: 0xd0c8a8 }); }

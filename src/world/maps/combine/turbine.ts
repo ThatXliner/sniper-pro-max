@@ -1,6 +1,7 @@
 /** What the two climbable turbines look like. Everything here is only drawn: the plain shapes in `combine.ts` are what stops feet and bullets. */
 import type { Kit } from "../../kit";
-import { bar, block8 } from "../../shapes";
+import { block8 } from "../../shapes";
+import { bar } from "./bits";
 import { paint, pole, type V2, type V3 } from "../../parts/forms";
 import { bird, write } from "../../parts/odds";
 import { blend, lathe, luck, stain, type Lathe } from "../../parts/hand";
