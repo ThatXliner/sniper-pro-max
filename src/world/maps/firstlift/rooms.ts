@@ -31,6 +31,13 @@ export function stave(g: Kit, m: Paint, a: V3, b: V3, w: number, h = w) {
   for (const [u0, v0, u1, v1, nu, nv] of ROUND) { const nx = sx * nu + up[0] * nv, ny = up[1] * nv, nz = sz * nu + up[2] * nv, q = e.pos.length / 3, k0 = (nu ? H : W) * 2; put(a, u0, v0, nx, ny, nz, 0, 0); put(a, u1, v1, nx, ny, nz, k0, 0); put(b, u1, v1, nx, ny, nz, k0, L); put(b, u0, v0, nx, ny, nz, 0, L); e.idx.push(q, q + 1, q + 2, q, q + 2, q + 3); }
   if (w * h > 0.003) for (const [p, s] of [[a, -1], [b, 1]] as const) face(g, m.surf, ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([u, v]): V3 => [p[0] + sx * W * u + up[0] * H * v, p[1] + up[1] * H * v, p[2] + sz * W * u + up[2] * H * v]), [(dx / L) * s, (dy / L) * s, (dz / L) * s], m.tint);
 }
+const stamps = new Map<string, Kit>();
+/** Sets down a copy of something that stands in many places. It's built once round 0,0,0 for each `key`, and after that only its corners are moved. Nothing in it may go by where it stands. */
+function stamp(g: Kit, key: string, x: number, y: number, z: number, yaw: number, make: (g: Kit) => void) {
+  let one = stamps.get(key); if (!one) { one = new Kit(); one.drawnOnly = true; make(one); stamps.set(key, one); } const S = Math.sin(yaw), C = Math.cos(yaw);
+  for (const [m, a] of one.batches) { const { pos, nor, uv, col, idx } = a, b = batch(g, m), v = b.pos.length / 3; for (let i = 0, j = 0; i < pos.length; i += 3, j += 2) { const px = pos[i]!, pz = pos[i + 2]!, nx = nor[i]!, nz = nor[i + 2]!; b.pos.push(x + C * px + S * pz, y + pos[i + 1]!, z - S * px + C * pz); b.nor.push(C * nx + S * nz, nor[i + 1]!, C * nz - S * nx); b.uv.push(uv[j]!, uv[j + 1]!); b.col.push(col[i]!, col[i + 1]!, col[i + 2]!); } for (let i = 0; i < idx.length; i++) b.idx.push(v + idx[i]!); }
+}
+
 /** One ski standing on its tail at `x,z`, its top leaning back along -z, its tip curling forward. */
 export function ski(g: Kit, x: number, y: number, z: number, long: number, lean: number, tint: number, trim: number) {
   const s = Math.sin(lean), c = Math.cos(lean), P = (t: number, n: number, w: number): V3 => [x + w, y + t * c + n * s, z - t * s + n * c], n: V3 = [0, s, c], R: [number, number, number][] = [[0, 0, 0.042], [long * 0.3, 0, 0.036], [long * 0.62, 0, 0.036], [long * 0.9, 0, 0.046], [long * 0.97, 0.05, 0.034], [long, 0.12, 0.008]];
@@ -42,34 +49,36 @@ export function pair(g: Kit, l: Luck, x: number, y: number, z: number, lean: num
 
 export function mug(g: Kit, x: number, y: number, z: number, l: Luck) { const t = l.pick([RED, CREAM, 0x3f6a78, 0xd8a83a, 0x5a7a4a]), a = l(0, 6); lathe(g, "enamel", [x, y, z], [[0.038, 0], [0.044, 0.1], [0.036, 0.1], [0.034, 0.075], [0, 0.075]], { seg: 7, tint: (_u, j) => (j > 2 ? [0.12, 0.05, 0.025] : rgb(t)) }); bit(g, "enamel", x + Math.cos(a) * 0.055, y + 0.025, z - Math.sin(a) * 0.055, 0.03, 0.055, 0.012, t, a); }
 /** A pot of cheese on its burner, with forks in it and bread round it. */
-export function fondue(g: Kit, x: number, y: number, z: number, l: Luck) {
+export function fondue(g: Kit, X: number, Y: number, Z: number, L: Luck) {
+  const kind = Math.floor(L(0, 4)); stamp(g, `fondue ${kind}`, X, Y, Z, 0, (g) => { const x = 0, y = 0, z = 0, l = luck([kind, 0, 0], 42);
   lathe(g, "wood", [x, y, z], [[0.17, 0], [0.17, 0.02], [0, 0.02]], { seg: 10, tint: DARK }); for (let i = 0; i < 3; i++) { const a = i * 2.1; stave(g, paint("plating", 0x30343a), [x + Math.cos(a) * 0.12, y + 0.02, z + Math.sin(a) * 0.12], [x + Math.cos(a) * 0.09, y + 0.14, z + Math.sin(a) * 0.09], 0.014); } bit(g, "lampAmber", x, y + 0.05, z, 0.02, 0.04, 0.02, 0xffffff);
   lathe(g, "enamel", [x, y + 0.13, z], [[0.08, 0], [0.13, 0.03], [0.135, 0.12], [0.12, 0.12], [0.115, 0.09], [0, 0.09]], { seg: 11, tint: (_u, j) => rgb(j > 3 ? 0xf4d070 : RED) }); g.box("enamel", x + 0.2, y + 0.21, z, 0.16, 0.022, 0.03, { solid: false, bevel: 0, tint: RED });
   for (let i = 0; i < 3; i++) { const a = l(0.6, 1.4) + i * 1.9; stave(g, paint("plating", 0xb8bcc0), [x + Math.cos(a) * 0.05, y + 0.22, z + Math.sin(a) * 0.05], [x + Math.cos(a) * 0.2, y + 0.34, z + Math.sin(a) * 0.2], 0.008); const e = 0.25; bit(g, "paint", x + Math.cos(a) * 0.21, y + 0.335, z + Math.sin(a) * 0.21, 0.018, 0.03, 0.018, SKIS[i]!, e); }
-  bread(g, x - 0.3, y, z + l(-0.06, 0.06), l);
+  bread(g, x - 0.3, y, z + l(-0.06, 0.06), l); });
 }
 export function bread(g: Kit, x: number, y: number, z: number, l: Luck) { const a = l(-0.4, 0.4); bit(g, "wood", x, y, z, 0.26, 0.018, 0.36, 0xd8a868, a); for (let i = 0; i < 4; i++) g.box("cloth", x + l(-0.02, 0.02), y + 0.018, z - 0.13 + i * 0.045 + (i > 2 ? 0.04 : 0), 0.13, 0.085, i > 2 ? 0.12 : 0.028, { solid: false, bevel: 0, yaw: a, pitch: i > 2 ? 0 : 0.18, tint: i > 2 ? 0xa8683a : 0xe8c890 }); }
 /** A candle stuck in a bottle, wax down its neck. */
-export function candle(g: Kit, x: number, y: number, z: number) { lathe(g, "enamel", [x, y, z], [[0.04, 0], [0.04, 0.13], [0.014, 0.18], [0.016, 0.23], [0.02, 0.2], [0.012, 0.3], [0, 0.3]], { seg: 7, tint: (_u, j) => rgb(j < 3 ? 0x2f5a3a : 0xf8ecd0) }); bit(g, "lampAmber", x, y + 0.3, z, 0.01, 0.035, 0.01, 0xffffff); }
+export function candle(g: Kit, X: number, Y: number, Z: number) { stamp(g, "candle", X, Y, Z, 0, (g) => { const x = 0, y = 0, z = 0; lathe(g, "enamel", [x, y, z], [[0.04, 0], [0.04, 0.13], [0.014, 0.18], [0.016, 0.23], [0.02, 0.2], [0.012, 0.3], [0, 0.3]], { seg: 7, tint: (_u, j) => rgb(j < 3 ? 0x2f5a3a : 0xf8ecd0) }); bit(g, "lampAmber", x, y + 0.3, z, 0.01, 0.035, 0.01, 0xffffff); }); }
 // a boot from the side, and the way round its top: heel, back, cuff, shin, instep and toe
 const BOOT: V2[][] = [[[-0.12, 0.03], [0.16, 0.03], [0.17, 0.08], [0.06, 0.14], [-0.115, 0.14]], [[-0.115, 0.14], [0.06, 0.14], [0.05, 0.32], [-0.1, 0.34]]], UPPER = [[-0.12, 0.03, -0.115, 0.14, 0.05, -1], [-0.115, 0.14, -0.1, 0.34, 0.07, -1], [-0.1, 0.34, 0.05, 0.32, 0.99, 0.13], [0.05, 0.32, 0.06, 0.14, 0.055, 1], [0.06, 0.14, 0.17, 0.08, 0.88, 0.48], [0.17, 0.08, 0.16, 0.03, -0.2, 0.98]] as const;
-const boot = (g: Kit, x: number, y: number, z: number, yaw: number, tint: number, dark = 0x24282e) => placed(g, [x, y, z], yaw, () => { for (const e of [-0.05, 0.05]) for (const q of BOOT) face(g, "paint", q.map(([z, y]): V3 => [e, y, z]), [Math.sign(e), 0, 0], tint); for (const [z0, y0, z1, y1, ny, nz] of UPPER) face(g, "paint", [[-0.05, y0, z0], [0.05, y0, z0], [0.05, y1, z1], [-0.05, y1, z1]], [0, ny, nz], tint); bit(g, "paint", 0, 0, 0.02, 0.1, 0.03, 0.32, dark); for (const y1 of [0.12, 0.2, 0.27]) bit(g, "plating", 0.01, y1, 0.058 - (y1 > 0.15 ? 0 : -0.02), 0.115, 0.018, 0.03, 0xc8ccd0); });
+const boot = (g: Kit, x: number, y: number, z: number, yaw: number, tint: number, dark = 0x24282e) => stamp(g, `boot ${tint} ${dark}`, x, y, z, yaw, (g) => { for (const e of [-0.05, 0.05]) for (const q of BOOT) face(g, "paint", q.map(([z, y]): V3 => [e, y, z]), [Math.sign(e), 0, 0], tint); for (const [z0, y0, z1, y1, ny, nz] of UPPER) face(g, "paint", [[-0.05, y0, z0], [0.05, y0, z0], [0.05, y1, z1], [-0.05, y1, z1]], [0, ny, nz], tint); bit(g, "paint", 0, 0, 0.02, 0.1, 0.03, 0.32, dark); for (const y1 of [0.12, 0.2, 0.27]) bit(g, "plating", 0.01, y1, 0.058 - (y1 > 0.15 ? 0 : -0.02), 0.115, 0.018, 0.03, 0xc8ccd0); });
 /** Two boots side by side, as they were stepped out of. */
 export const boots = (g: Kit, x: number, y: number, z: number, yaw: number, l: Luck) => { const t = l.pick(SKIS), c = Math.cos(yaw), s = Math.sin(yaw); boot(g, x + c * 0.075, y, z - s * 0.075, yaw + l(-0.1, 0.1), t); boot(g, x - c * 0.075 + s * 0.03, y, z + s * 0.075 + c * 0.03, yaw + l(-0.15, 0.15), t); };
-export function helmet(g: Kit, x: number, y: number, z: number, yaw: number, tint: number) { placed(g, [x, y, z], yaw, () => { lathe(g, "paint", [0, 0, 0], [[0.12, 0], [0.13, 0.08], [0.1, 0.17], [0, 0.21]], { seg: 9, tint }); bit(g, "paint", 0, 0.05, 0.11, 0.2, 0.07, 0.06, 0x24282e); bit(g, "glass", 0, 0.06, 0.143, 0.17, 0.05, 0.006, 0xf0a040); }); }
+export function helmet(g: Kit, x: number, y: number, z: number, yaw: number, tint: number) { stamp(g, `helmet ${tint}`, x, y, z, yaw, (g) => { lathe(g, "paint", [0, 0, 0], [[0.12, 0], [0.13, 0.08], [0.1, 0.17], [0, 0.21]], { seg: 9, tint }); bit(g, "paint", 0, 0.05, 0.11, 0.2, 0.07, 0.06, 0x24282e); bit(g, "glass", 0, 0.06, 0.143, 0.17, 0.05, 0.006, 0xf0a040); }); }
 
 /** The chair every alpine inn has: splayed legs, and a board for a back with a hole to lift it by. It faces +z. */
 export function stabelle(g: Kit, x: number, y: number, z: number, yaw: number, l: Luck) {
-  const t = near(l, OAK, 0.14), wood = paint("woodLight", t); placed(g, [x, y, z], yaw, () => {
+  const kind = Math.floor(l(0, 10)); stamp(g, `chair ${kind}`, x, y, z, yaw, (g) => { const l = luck([kind, 0, 0], 40), t = near(l, OAK, 0.14), wood = paint("woodLight", t);
     bit(g, "woodLight", 0, 0.43, 0, 0.42, 0.035, 0.4, t); if (l.one(2)) g.box("cloth", 0, 0.463, 0.01, 0.36, 0.035, 0.34, { solid: false, bevel: 0.012, tint: l.pick([RED, 0x4a6a80, 0x5a7a4a]) }); for (const e of [-1, 1]) for (const f of [-1, 1]) stave(g, wood, [e * 0.19, 0, f * 0.19], [e * 0.13, 0.43, f * 0.13], 0.035);
     placed(g, [0, 0.45, -0.17], 0, () => { prism(g, wood, "z", -0.03, 0, [[-0.06, 0], [0.06, 0], [0.13, 0.16], [0.175, 0.3], [0.14, 0.4], [0.05, 0.45], [-0.05, 0.45], [-0.14, 0.4], [-0.175, 0.3], [-0.13, 0.16]], false); for (const [n, d] of [[1, 0.002], [-1, -0.032]] as const) for (const e of [-1, 1]) face(g, "wood", [[0, 0.24, d], [e * 0.045, 0.3, d], [e * 0.03, 0.335, d], [0, 0.315, d]], [0, 0, n], 0x4a3024); }, { pitch: -0.2 });
   });
 }
 const barStool = (g: Kit, x: number, y: number, z: number, l: Luck) => { const t = near(l, OAK, 0.1); lathe(g, "cloth", [x, y + 0.7, z], [[0.17, 0], [0.18, 0.05], [0.13, 0.08], [0, 0.08]], { seg: 10, tint: RED }); for (let i = 0; i < 3; i++) { const a = i * 2.094 + l(0, 1); stave(g, paint("wood", t), [x + Math.cos(a) * 0.21, y, z + Math.sin(a) * 0.21], [x + Math.cos(a) * 0.1, y + 0.7, z + Math.sin(a) * 0.1], 0.035); } };
 /** A cask on end: staves, four hoops, and its bung. The size of the drum it stands in for. */
-export function cask(g: Kit, x: number, y: number, z: number, l: Luck) {
+export function cask(g: Kit, X: number, Y: number, Z: number, L: Luck) {
+  const kind = Math.floor(L(0, 5)); stamp(g, `cask ${kind}`, X, Y, Z, L(0, 6), (g) => { const x = 0, y = 0, z = 0, l = luck([kind, 0, 0], 41);
   const w = [0.9, 1.1, 0.98, 1.05].map((f) => f * l(0.9, 1.1)), t = near(l, 0xe0ac70, 0.12), line: V2[] = [[0.25, 0], [0.295, 0.24], [0.31, 0.465], [0.295, 0.69], [0.25, 0.93], [0.225, 0.93], [0.22, 0.89], [0, 0.89]];
-  lathe(g, "wood", [x, y, z], line, { seg: 12, yaw: l(0, 6), tint: (u, j) => rgb(t, w[Math.round(u * 12) % 4]! * (j > 5 ? 0.8 : 1)) }); for (const [q, r] of [[0.05, 0.262], [0.24, 0.299], [0.64, 0.302], [0.85, 0.268]] as const) lathe(g, "plating", [x, y + q, z], [[r, 0], [r + (q < 0.4 ? 0.004 : -0.004), 0.045]], { seg: 12, tint: 0x5a5048 });
+  lathe(g, "wood", [x, y, z], line, { seg: 12, yaw: l(0, 6), tint: (u, j) => rgb(t, w[Math.round(u * 12) % 4]! * (j > 5 ? 0.8 : 1)) }); for (const [q, r] of [[0.05, 0.262], [0.24, 0.299], [0.64, 0.302], [0.85, 0.268]] as const) lathe(g, "plating", [x, y + q, z], [[r, 0], [r + (q < 0.4 ? 0.004 : -0.004), 0.045]], { seg: 12, tint: 0x5a5048 }); });
 }
 /** A slatted box, open enough to see it's hollow. `h` is half its size across and its full height, like a prop's. */
 function crate(g: Kit, x: number, y: number, z: number, yaw: number, [hw, h, hd]: readonly [number, number, number], l: Luck) {
