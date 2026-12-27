@@ -31,9 +31,9 @@ export function glaze(k: Kit, g: Glazing) {
 function bar(k: Kit, a: V3, b: V3, w: number, h: number) { const d = unit(sub(b, a)); pare(k, () => beam(k, WHITE, a, b, w, h), (x, y, z) => Math.abs(x * d[0] + y * d[1] + z * d[2]) > 0.96); }
 /** What `glass` has to be multiplied by to come out as light as this. By itself it's nearly black. */
 const pale = (r: number, g: number, b: number, f: number): V3 => [(r * f) / 0.0061, (g * f) / 0.0081, (b * f) / 0.0077];
-/** Glass painted over with lime against the summer: brushed on by hand, thin in places, green along the bottom where the damp sits. One in a few has been changed, cracked or patched. Up to 28 triangles. */
+/** Glass painted over with lime against the summer: brushed on by hand, thin in places, green along the bottom where the damp sits. One in a few has been changed, cracked or patched. 8 triangles, or 20 on a roof. */
 function frosted(g: Kit, q: V3[], n: V3, v: number) {
-  const l = luck(q[0]!, 220), P = (a: number, b: number, t: number): V3 => [0, 1, 2].map((i) => mix(mix(q[0]![i]!, q[1]![i]!, a), mix(q[3]![i]!, q[2]![i]!, a), b) + n[i]! * t) as V3, tall = Math.hypot(...sub(q[3]!, q[0]!)), nx = 2, nz = tall > 0.75 ? 3 : 2, upright = Math.abs(n[1]) < 0.2, newer = l.one(9) ? l(0.72, 0.86) : 1, up = n[1] > 0 ? 1 : -1;
+  const l = luck(q[0]!, 220), P = (a: number, b: number, t: number): V3 => [0, 1, 2].map((i) => mix(mix(q[0]![i]!, q[1]![i]!, a), mix(q[3]![i]!, q[2]![i]!, a), b) + n[i]! * t) as V3, tall = Math.hypot(...sub(q[3]!, q[0]!)), nx = 1, nz = tall > 0.75 ? 2 : 1, upright = Math.abs(n[1]) < 0.2, newer = l.one(9) ? l(0.72, 0.86) : 1, up = n[1] > 0 ? 1 : -1;
   if (upright && tall > 0.8 && l.one(48)) { patched(g, l, P); return; }
   for (const e of [1, -1]) skin(g, "glass", Array.from({ length: nx + 1 }, (_, i) => Array.from({ length: nz + 1 }, (_, j) => P(e > 0 ? i / nx : 1 - i / nx, j / nz, e * 0.012))), { crease: -1, tint: (i, j) => {
     const p = P(e > 0 ? i / nx : 1 - i / nx, j / nz, 0), u = p[0] + p[2], brush = noise(u * 1.7 + p[1] * 0.6, p[1] * 1.1 + 5) * 0.6 + noise(u * 4.7, p[1] * 2.3) * 0.4, damp = (1 - j / nz) ** 2 * noise(u * 0.9 + 3, p[1] * 0.4) * (upright ? 0.55 : 0.3), f = v * newer * mix(0.74, 1.16, brush);
@@ -41,7 +41,7 @@ function frosted(g: Kit, q: V3[], n: V3, v: number) {
   // a crack runs in from the edge and forks
   if (upright && l.one(20)) { const a: V2 = [l(0.2, 0.8), 0], m: V2 = [l(0.3, 0.7), l(0.3, 0.6)], ends: V2[] = [[l.one(2) ? 0 : 1, l(0.6, 0.9)], [l(0.3, 0.7), 1]], line = (p: V2, r: V2, w: number) => { const L = Math.hypot(r[0] - p[0], r[1] - p[1]), s = (w * (r[1] - p[1])) / L, c = (w * (r[0] - p[0])) / L; for (const e of [1, -1]) scrap(g, [P(p[0] - s, p[1] + c, e * 0.014), P(p[0] + s, p[1] - c, e * 0.014), P(r[0], r[1], e * 0.014)], 0x8fa39c); }; line(m, a, 0.004); for (const r of ends) line(m, r, 0.004); }
   // snow lies along the foot of a pane that's part of a roof
-  if (!upright && tall > 0.5) { const n = 5, Q = Array.from({ length: n + 1 }, (_, i): V3[] => { const a = up > 0 ? i / n : 1 - i / n, foot = P(a, 0, 0), h = mix(0.06, 0.6, noise((foot[0] + foot[2]) * 1.7, foot[1] + 4)) * Math.min(1, 1.3 / tall); return [P(a, 0.01, up * 0.016), P(a, h * 0.45, up * 0.065), P(a, h, up * 0.014)]; }); skin(g, "snow", Q, { crease: -1, tint: (_, j) => (j === 1 ? [1, 1, 1] : [0.86, 0.91, 0.98]) }); }
+  if (!upright && tall > 0.5) { const n = 3, Q = Array.from({ length: n + 1 }, (_, i): V3[] => { const a = up > 0 ? i / n : 1 - i / n, foot = P(a, 0, 0), h = mix(0.06, 0.6, noise((foot[0] + foot[2]) * 1.7, foot[1] + 4)) * Math.min(1, 1.3 / tall); return [P(a, 0.01, up * 0.016), P(a, h * 0.45, up * 0.065), P(a, h, up * 0.014)]; }); skin(g, "snow", Q, { crease: -1, tint: (_, j) => (j === 1 ? [1, 1, 1] : [0.86, 0.91, 0.98]) }); }
 }
 /** Two sheets of last week's paper where the glass was. */
 function patched(g: Kit, l: ReturnType<typeof luck>, P: (a: number, b: number, t: number) => V3) {

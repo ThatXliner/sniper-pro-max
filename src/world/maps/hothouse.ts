@@ -268,6 +268,9 @@ const hothouse: MapPlan = {
   spawns: plan.spawns([[-9, UP, 29], [-5.6, UP, 30.6], [-2, UP, 29.4], [2.4, UP, 30.8], [5.6, UP, 29], [11, UP, 28.4], [18.4, UP, 28.4], [-6, UP, 28]]),
   posts: plan.posts, menu: { pos: [12, 4.2, 25], look: [-2, 5, 0] },
   ambience: [{ cue: "fountain", at: [0, 1, 0], radius: 15, gain: 0.6 }, { cue: "creak", at: [-15, 3, 0], radius: 12, gain: 0.4 }, { cue: "creak", at: [15, 3, 0], radius: 12, gain: 0.4 }, { cue: "wind", at: [0, 12, 0], radius: 45, gain: 0.45 }],
-  build: (k) => plan.build(k, half, middle),
+  build: (k) => { plan.build(k, half, middle); inOrder(k); },
 };
+/** Batches are drawn in the order they were begun. What hides the most goes first, and the ground and the floors last, so little of what's hidden is painted at all. */
+function inOrder(k: Kit) { const first = ["mossRock", "castle", "glass", "oldBrick", "blocks", "chequer"], last = ["whiteTile", "floorTile", "sand", "gravel", "grass", "snow"], rank = (s: string) => (first.includes(s) ? first.indexOf(s) - 9 : last.indexOf(s) + 1), all = [...k.batches].sort((a, b) => rank(a[0]) - rank(b[0])); k.batches.clear(); for (const [s, b] of all) k.batches.set(s, b); }
+
 export default hothouse;
