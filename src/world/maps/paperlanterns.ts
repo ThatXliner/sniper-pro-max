@@ -16,6 +16,7 @@ import { bay, fireTower, lookout, vent } from "./paperlanterns/fronts";
 import { finish } from "./paperlanterns/grain";
 import { heap, mountain, planter, taps, teaCounter } from "./paperlanterns/market";
 import { pail, stepping, facing } from "./paperlanterns/craft";
+import { cushions, matted, screen, scroll } from "./paperlanterns/shrine";
 import { GALLERY, HALF, LOFT, pagoda } from "./paperlanterns/pagoda";
 import { basin, boulder, bronze, coping, flags as flagstones, footing, lines, offerings, raked, striker, terrace, wish } from "./paperlanterns/temple";
 
@@ -99,6 +100,12 @@ function houses(k: Kit, st: Style): Houses {
   const across = (side: Dir): Keep => ({ side, at: 8, w: 3.4, lo: 2.6, hi: 6 });
   age(longWest, ["x+"], { cracks: 0.35, streaks: 0.9, grime: 0.9 }); age(nearWest, ["x+", "z-"], { brick: 0.5, cracks: 0.9, streaks: 0.7 }, [{ side: "x+", at: 17.6, w: 3.9, lo: 2.2, hi: 5.8 }]); age(farEast, ["x-"], { brick: 0.35, cracks: 0.6, streaks: 1, grime: 0.6 }, [across("z+"), across("z-")]);
   age(tea, ["x-", "z-"], { cracks: 0.5, streaks: 0.6, fade: 0.9 }, [across("z+"), { side: "x+", at: 20.4, w: 3.1, lo: 2.2, hi: 5.8 }], 0.5); age(bath, ["z-"], { brick: 0.6, cracks: 0.8, streaks: 1 }, [{ side: "x-", at: 22.9, w: 5, lo: 1.9, hi: 2.9 }, { side: "x-", at: 24.9, w: 3, lo: 4, hi: 5.6 }]);
+  // straw on the floors upstairs, and pictures on the walls
+  seen(k, (g) => {
+    const up = S + 0.02; matted(g, -11.9, up, 30.1, 4, 2); matted(g, -10, up, 35.1, 3, 3); matted(g, -10.3, up, 16.4, 3, 4); matted(g, 4.2, up, 29.4, 4, 3); matted(g, 4.2, up, 35.25, 3, 3); matted(g, 4.2, up, 15.6, 3, 5);
+    for (const [x, y, z, side, kind] of [[-10.4, up, 34.66, "z-", 0], [-4.7, 0, 34.66, "z-", 1], [5.2, up, 34.86, "z-", 2], [5.2, 0, 34.86, "z-", 0], [7.4, up, 15.34, "z+", 1], [11.6, up, 35.2, "z+", 1]] as const) scroll(g, facing([x, y + 2.05, z], side), kind);
+    screen(g, facing([-10.4, 0, 34.6], "z-"), plan.by(false, true)); screen(g, facing([10.9, up, 34.8], "z-"), plan.by(true, false)); cushions(g, 6.4, up + 0.014, 21.9); cushions(g, 6.2, up + 0.014, 18.6, 3); cushions(g, -7.4, up + 0.014, 18.6);
+  });
   return { longWest, nearWest, farEast, tea, bath };
 }
 
