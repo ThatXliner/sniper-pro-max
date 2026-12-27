@@ -1,7 +1,7 @@
 import type { Kit, MapPlan } from "../kit";
 import { bell as cast } from "../parts/bells";
 import { aerial, balcony, building, hipRoof, mass, skyline, STYLES, type Built, type Style } from "../parts/buildings";
-import { around, beam, paint, pole, type Dir, type Face, type Rect, type V3 } from "../parts/forms";
+import { around, beam, paint, pole, prism, type Dir, type Face, type Rect, type V3 } from "../parts/forms";
 import { broadleaf, bush, pine } from "../parts/green";
 import { item, poster, signboard } from "../parts/inside";
 import { lowWall } from "../parts/masonry";
@@ -11,11 +11,11 @@ import { Plan } from "../parts/plan";
 import { bridge, landing, rail, ramp, stairs, takeoff, wallLamp } from "../parts/ways";
 import { weatherHouse, type Weather } from "../parts/wear";
 import { barrels, bench, crates, stall } from "../parts/yard";
-import { arcade, banner, battens, DARKWOOD, crest, dryingDeck, float, LACQUER, lantern, noren, redBridge, slats, stoneLantern, string, tall, washing, type Glow } from "./paperlanterns/festival";
+import { arcade, banner, battens, DARKWOOD, crest, dryingDeck, float, LACQUER, lantern, noren, redBridge, roped, slats, stoneLantern, string, tall, washing, type Glow } from "./paperlanterns/festival";
 import { bay, fireTower, lookout, vent } from "./paperlanterns/fronts";
-import { finish } from "./paperlanterns/grain";
+import { faraway, finish, laid, square as squared } from "./paperlanterns/grain";
 import { heap, masks, mountain, planter, taps, teaCounter } from "./paperlanterns/market";
-import { pail, stepping, facing } from "./paperlanterns/craft";
+import { pail, shut, stepping, facing } from "./paperlanterns/craft";
 import { cushions, matted, screen, scroll } from "./paperlanterns/shrine";
 import { GALLERY, HALF, LOFT, pagoda } from "./paperlanterns/pagoda";
 import { basin, boulder, bronze, coping, flags as flagstones, footing, lines, offerings, raked, striker, terrace, wish } from "./paperlanterns/temple";
@@ -127,8 +127,8 @@ function edges(k: Kit, st: Style) {
   age(mass(k, { x0: -SIDE, x1: -17, z0: 16, z1: 27, floors: 2, style: low, ridge: "z", faces: [...faces], blank: ["x-"], doors: [["x+", 18.6], ["x+", 24.4]], lit: 0.6 }), ["z-"], { cracks: 0.4, fade: 0.8 }, [], 1);
   // the market hall on the square: a roof on posts
   const m = paint("wood", 0x9a7a60), eave = 4.3; for (const x of [-24.6, -21, -17.2]) for (const z of [1.8, 5.4, 9, 12.7]) { k.box(m.surf, x, 0, z, 0.26, eave - 0.1, 0.26, { tint: m.tint }); k.box("blocks", x, 0, z, 0.4, 0.3, 0.4, { tint: 0xc8c0b8 }); if (x > -18) for (const e of [-1, 1]) beam(k, m, [x, eave - 0.9, z], [x, eave - 0.1, z + e * 0.8], 0.1, 0.12); } for (const x of [-24.6, -21, -17.2]) k.slab(m.surf, x - 0.13, x + 0.13, eave - 0.28, eave, 1.5, 13, { bevel: 0, tint: m.tint });
-  mass(k, { x0: -SIDE, x1: -17, z0: 1.5, z1: 13, y: eave, floors: 0, style: { ...st, wall: m, upper: undefined, roof: { ...st.roof, pitch: 0.4 } }, ridge: "z", faces: [] }); k.slab("wood", -SIDE, -24.8, 0, eave, 1.5, 13, { bevel: 0, tint: 0x8a6a54 });
-  for (const [z, w] of [[3.6, "fruit"], [7.2, "pots"], [10.8, "cloth"]] as const) stall(k, [-22.6, 0, z], Math.PI / 2, { wares: w, tints: flags() }); barrels(k, [-18.6, 0, 11.9], 4, true); item(k, "sacks", -19.4, 0, 1.9, 0); for (const z of [3.6, 7.2, 10.8]) lantern(k, [-19, eave - 0.2, z], 0.3, glow(), 13);
+  mass(k, { x0: -SIDE, x1: -17, z0: 1.5, z1: 13, y: eave, floors: 0, style: { ...st, wall: m, upper: undefined, roof: { ...st.roof, pitch: 0.4 } }, ridge: "z", faces: [] }); shut(k, () => prism(k, m, "z", 1.5, 13, [[-SIDE, eave - 0.02], [-17, eave - 0.02], [-21, eave + 1.62]])); k.slab("wood", -SIDE, -24.8, 0, eave, 1.5, 13, { bevel: 0, tint: 0x8a6a54 });
+  for (const [z, w] of [[3.6, "fruit"], [7.2, "pots"], [10.8, "cloth"]] as const) laid(k, () => stall(k, [-22.6, 0, z], Math.PI / 2, { wares: w, tints: flags() })); barrels(k, [-18.6, 0, 11.9], 4, true); item(k, "sacks", -19.4, 0, 1.9, 0); for (const z of [3.6, 7.2, 10.8]) lantern(k, [-19, eave - 0.2, z], 0.3, glow(), 13);
   // east: an inn on the square, and a garden behind the bath house
   age(mass(k, { x0: 17, x1: SIDE, z0: 1.5, z1: 13, floors: 2, style: { ...low, wall: paint("limewash", plan.by(0xe8b070, 0xa8b8d8)), window: { ...low.window, w: 1.7, h: 1.2, every: 2.7 } }, ridge: "z", faces: [...faces], blank: ["x+"], doors: [["x-", 4.4, 0, { w: 2 }], ["x-", 10]], lit: 0.9 }), ["x-"], { brick: 0.4, cracks: 0.7 }, [{ side: "x-", at: 7.2, w: 9.4, lo: 2.55, hi: 4 }], 0.5); garden(k); balcony({ k, side: "x-", at: 17 }, 7.2, 2.62, 9, 1.05, { wood: true, tint: plan.by(LACQUER, 0x3f5474) }); moved(k, (g, y, at) => signboard({ k: g, side: "x-", at }, plan.by("THE LONG PILLOW", "THE THIN PILLOW"), 7.2, y, 0.32, { board: paint("wood", 0x4a3830) }), [1.9, 17], [2.04, 15.95]);
   k.slab("limewash", SIDE - 0.3, SIDE, 0, 3.2, -1.5, 1.5, { bevel: 0, tint: 0xe8dccc }); k.slab("limewash", -SIDE, -SIDE + 0.3, 0, 3.2, 13, 16, { bevel: 0, tint: 0xe8dccc }); k.slab("limewash", SIDE - 0.3, SIDE, 0, 3.2, 13, 16, { bevel: 0, tint: 0xe8dccc }); k.slab("limewash", -SIDE, -SIDE + 0.3, 0, 3.2, 27, 31, { bevel: 0, tint: 0xe8dccc });
@@ -159,7 +159,7 @@ function roofs(k: Kit) {
   const [, , head] = stairs(k, 14.4, 0, 15.7, "z+", 1.5, TEA, { kind: "open", run: 8.4, rails: [1, -1], rail: "wood", m: paint("woodLight", 0xb89878) }); landing(k, 13.6, 15.3, TEA, head, 26.2, { kind: "wood", rails: ["z1"], legs: 0 }); takeoff(k, [15.25, head + 0.2], [15.25, 26], TEA); takeoff(k, [17.45, 23.8], [17.45, 26], 5.6);
   dryingDeck(k, 8.6, 13.62, TEA, 24.3, 25.7, (_, z) => tiles(6, 0.4, 25 - z)); takeoff(k, [11, 25.65], [13.5, 25.65], TEA); dryingDeck(k, 11, 13.7, FAR, 28.4, 31.4, (x, z) => 6.12 + (Math.min(13 - x, z - 29) + OVER) * 0.38, ["x1"]); takeoff(k, [11.1, 28.45], [13.6, 28.45], FAR);
   // over the street, from the near roof to the tea house
-  ramp(k, [-3.1, tiles(6, 0.38, 0) - 0.05, 21.4], [3.1, tiles(6, 0.4, 3.6), 21.4], 1.4, { m: paint("woodLight", 0xc8b090), rails: "rope", cleats: true }); for (const x of [-2, 0, 2]) lantern(k, [x, 6.2 + x * 0.2, 21.4], 0.32, glow(), x ? 0 : 14);
+  roped(k, (k) => ramp(k, [-3.1, tiles(6, 0.38, 0) - 0.05, 21.4], [3.1, tiles(6, 0.4, 3.6), 21.4], 1.4, { m: paint("woodLight", 0xc8b090), rails: "rope", cleats: true })); for (const x of [-2, 0, 2]) lantern(k, [x, 6.2 + x * 0.2, 21.4], 0.32, glow(), x ? 0 : 14);
   arcade(k, -3.3, 3.3, 3.85, 30, 38, glow());
   // what people leave on roofs
   washing(k, [r + 1.4, LONG + 1.9, 30], [r + 1.4, LONG + 1.9, 34.6], SHEETS); for (const z of [30, 34.6]) pole(k, paint("woodLight", 0xc8b070), [r + 1.4, 7.6, z], [r + 1.4, LONG + 2, z], 0.03); washing(k, [18.4, 7.5, 27], [23, 7.5, 27], SHEETS); for (const x of [18.4, 23]) pole(k, paint("woodLight", 0xc8b070), [x, 5.6, 27], [x, 7.6, 27], 0.03);
@@ -178,7 +178,7 @@ function street(k: Kit) {
   moved(k, (g, u) => signboard({ ...west, k: g }, plan.by("NOODLES", "DUMPLINGS"), u, 2.75, 0.34, board(0x7a2c24)), [34.8], [35.85]); signboard(west, plan.by("FANS", "KITES"), 21.2, 2.55, 0.36, board(0x2f4a5c)); moved(k, (g, u) => signboard({ ...east, k: g }, plan.by("CANDLES", "LAMP OIL"), u, 2.75, 0.34, board(0x4a3a2c)), [35], [35.85]); signboard(east, plan.by("TEA", "TEA AGAIN"), 21.2, 2.55, 0.36, board(0x3f5a40));
   for (const [x, z] of [[-3.42, 31.6], [-3.42, 38], [-3.42, 18], [3.42, 31.6], [3.42, 38.2], [3.42, 18]] as const) { noren(k, x, 2.3, z, 2.1, flags()); for (const e of [-1, 1]) tall(k, [x - Math.sign(x) * 0.32, 2.75, z + e * 1.45], glow(), Math.sign(x) * 0.4); }
   // things to get behind. They sit to one side or the other, so there's always a way down the middle
-  stall(k, [-2.4, 0, 27], Math.PI / 2, { wares: "fruit", tints: flags() }); stall(k, [2.4, 0, 35], -Math.PI / 2, { wares: "cloth", tints: flags() }); stall(k, [2.4, 0, 24.2], -Math.PI / 2, { wares: "pots", tints: flags() }); crates(k, [-2.5, 0, 22.4], 0.3, 3); barrels(k, [-2.6, 0, 34.8], 3, true); k.prop("wooden_crate_02", 2.7, 0, 28.6, 0.2); k.prop("wooden_crate_01", 2.7, 0.45, 28.6, 0.6); instead(k, () => { const n = k.props.length; item(k, "bench", 3.3, 0, 21.2, -Math.PI / 2); k.props.length = n; }, (g) => teaCounter(g, 3.3, 21.2)); for (const z of [15.4, 28.8]) for (const s of [-1, 1]) banner(k, s * 3.2, 0, z, 4.2, flags(), s > 0 ? Math.PI / 2 : -Math.PI / 2); k.prop("planter_pot_clay", -3.1, 0, 29.4, 0); k.prop("planter_pot_clay", 3.1, 0, 25.5, 1);
+  laid(k, () => stall(k, [-2.4, 0, 27], Math.PI / 2, { wares: "fruit", tints: flags() })); stall(k, [2.4, 0, 35], -Math.PI / 2, { wares: "cloth", tints: flags() }); laid(k, () => stall(k, [2.4, 0, 24.2], -Math.PI / 2, { wares: "pots", tints: flags() })); crates(k, [-2.5, 0, 22.4], 0.3, 3); barrels(k, [-2.6, 0, 34.8], 3, true); k.prop("wooden_crate_02", 2.7, 0, 28.6, 0.2); k.prop("wooden_crate_01", 2.7, 0.45, 28.6, 0.6); instead(k, () => { const n = k.props.length; item(k, "bench", 3.3, 0, 21.2, -Math.PI / 2); k.props.length = n; }, (g) => teaCounter(g, 3.3, 21.2)); for (const z of [15.4, 28.8]) for (const s of [-1, 1]) banner(k, s * 3.2, 0, z, 4.2, flags(), s > 0 ? Math.PI / 2 : -Math.PI / 2); k.prop("planter_pot_clay", -3.1, 0, 29.4, 0); k.prop("planter_pot_clay", 3.1, 0, 25.5, 1);
   poster({ k, side: "x+", at: -17 }, "sardine", 36, 1.8, 0.22); poster(east, "moth", 36.2, 1.6, 0.24);
 }
 
@@ -189,7 +189,7 @@ function square(k: Kit) {
   landing(k, 6.9, 9.1, TEMPLE + 0.01, 25, 25.95, { kind: "wood", rails: ["x0", "x1"] }); takeoff(k, [7, 25.9], [9, 25.9], TEMPLE + 0.01); landing(k, 6.9, 9.1, TEMPLE + 0.01, 28.2, 29, { kind: "wood", rails: ["x0", "x1"] }); takeoff(k, [7, 28.25], [9, 28.25], TEMPLE + 0.01);
   bridge(k, [8, TEMPLE + 0.02, FRONT + 0.3], [8, TEMPLE + 0.02, 40.9], { kind: "covered", w: 2.1, bed: 0, eaves: 2.35, roof: paint("slate", 0xa0acb8) });
   stoneLantern(k, -2, 0, 12.4, 2); stoneLantern(k, 9, 0, 12.2, 2); stoneLantern(k, 9, 0, 6, 1.8); broadleaf(k, [12.4, 0, 9.2], { h: 7, tint: 0xf4a8b4 }); instead(k, () => { k.cyl("castle", 12.4, 0, 9.2, 1.25, 1.2, 0.5, 14, { tint: 0xc8c8c0 }); k.cyl("soil", 12.4, 0.46, 9.2, 1.08, 1.08, 0.06, 14, { solid: false }); }, (g) => planter(g, 12.4, 9.2, 1.24, 0.5));
-  stall(k, [-12, 0, 12], Math.PI, { wares: "fruit", tints: flags() }); stall(k, [-13.2, 0, 5.6], Math.PI / 2, { wares: "none", tints: flags() }); seen(k, (g) => masks(g, facing([-13.58, 0.93, 5.6], "x+"))); bench(k, [14.6, 0, 6.2], -Math.PI / 2); lowWall(k, [-11.4, 8.4], [-8.4, 8.4], 0, 0.95, paint("castle", 0xd8d8d0)); lowWall(k, [9.4, 2.6], [12.6, 2.6], 0, 0.95, paint("castle", 0xd8d8d0)); k.prop("wooden_crate_02", 15.6, 0, 11.8, 0.3); k.prop("wooden_crate_01", 15.6, 0.45, 11.8, 0.7); barrels(k, [14.6, 0, 12.6], 3, true); k.prop("wooden_table_02", -14.6, 0, 9.4, 0.4); k.prop("plastic_monobloc_chair_01", -14.4, 0, 10.4, Math.PI); k.prop("plastic_monobloc_chair_01", -15.8, 0, 9.2, 1.4);
+  laid(k, () => stall(k, [-12, 0, 12], Math.PI, { wares: "fruit", tints: flags() })); stall(k, [-13.2, 0, 5.6], Math.PI / 2, { wares: "none", tints: flags() }); seen(k, (g) => masks(g, facing([-13.58, 0.93, 5.6], "x+"))); bench(k, [14.6, 0, 6.2], -Math.PI / 2); lowWall(k, [-11.4, 8.4], [-8.4, 8.4], 0, 0.95, paint("castle", 0xd8d8d0)); lowWall(k, [9.4, 2.6], [12.6, 2.6], 0, 0.95, paint("castle", 0xd8d8d0)); k.prop("wooden_crate_02", 15.6, 0, 11.8, 0.3); k.prop("wooden_crate_01", 15.6, 0.45, 11.8, 0.7); barrels(k, [14.6, 0, 12.6], 3, true); k.prop("wooden_table_02", -14.6, 0, 9.4, 0.4); k.prop("plastic_monobloc_chair_01", -14.4, 0, 10.4, Math.PI); k.prop("plastic_monobloc_chair_01", -15.8, 0, 9.2, 1.4);
   // wires from the pagoda out to the houses, all round
   for (const [a, b] of [[[6.5, 7, 6.5], [12.6, 6, 14.9]], [[-6.5, 7, 6.5], [-12.6, 6, 14.9]], [[0, 7.4, 6.4], [0, 6, 15]], [[6.6, 7, 3], [17, 5, 7]], [[-6.6, 7, 3], [-17, 4.6, 6]]] as [V3, V3][]) string(k, a, b, glow(), { gap: 1.35, sag: 0.9, light: 13 });
 }
@@ -212,7 +212,7 @@ function alleys(k: Kit) {
 
 function middle(k: Kit) {
   pagoda(k); for (const s of [-1, 1]) { k.slab("gravel", s * SIDE, s * 240, -0.6, -0.1, -240, 240, { bevel: 0, solid: false, tint: 0xa8a49c }); k.slab("gravel", -SIDE, SIDE, -0.6, -0.1, s * END, s * 240, { bevel: 0, solid: false, tint: 0xa8a49c }); }
-  skyline(k, { clear: [-SIDE - 5, SIDE + 5, -END - 5, END + 5], deep: 46, count: 130, high: [4, 8.5], size: [7, 12], lit: 0.4, roofs: paint("slate", 0x98a4b0), paints: [paint("limewash", 0xe8dccc), paint("wood", 0xa08870), paint("limewash", 0xc8d0d8)] });
+  faraway(k, paperlanterns.bounds, () => skyline(k, { clear: [-SIDE - 5, SIDE + 5, -END - 5, END + 5], deep: 46, count: 130, high: [4, 8.5], size: [7, 12], lit: 0.4, roofs: paint("slate", 0x98a4b0), paints: [paint("limewash", 0xe8dccc), paint("wood", 0xa08870), paint("limewash", 0xc8d0d8)] }));
   for (const s of [-1, 1]) { k.clip(Math.min(s * (SIDE + 0.5), s * (SIDE + 3)), Math.max(s * (SIDE + 0.5), s * (SIDE + 3)), -1, 32, -END - 3, END + 3); k.clip(-SIDE - 3, SIDE + 3, -1, 32, Math.min(s * (END + 0.1), s * (END + 3)), Math.max(s * (END + 0.1), s * (END + 3))); } k.clip(-SIDE - 3, SIDE + 3, 31, 32, -END - 3, END + 3);
 }
 
@@ -241,6 +241,6 @@ const paperlanterns: MapPlan = {
   spawns: plan.spawns([[-4.6, TEMPLE, 50.4], [4.6, TEMPLE, 50.4], [-9.4, TEMPLE, 48], [8.8, TEMPLE, 48.6], [-16.6, TEMPLE, 50], [17.6, TEMPLE, 50.6], [-20.4, TEMPLE, 50.6], [21.6, TEMPLE, 49]]),
   posts: plan.posts, menu: { pos: [13.5, 9.6, 24], look: [-3, 6.6, -4] },
   ambience: [{ cue: "wind", at: [0, 12, 0], radius: 45, gain: 0.35 }, { cue: "creak", at: [-5.6, 4, 10.6], radius: 12, gain: 0.5 }, { cue: "creak", at: [5.6, 4, -10.6], radius: 12, gain: 0.5 }, { cue: "fountain", at: [21.6, 0.5, 35.6], radius: 12, gain: 0.35 }],
-  build: (k) => { plan.build(k, half, middle); finish(k, paperlanterns.bounds); },
+  build: (k) => { squared(k); plan.build(k, half, middle); finish(k, paperlanterns.bounds); },
 };
 export default paperlanterns;

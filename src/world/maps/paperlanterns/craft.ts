@@ -2,6 +2,7 @@
 import { vertex, type Kit } from "../../kit";
 import { batch, cross, hash, mix, rgb, unit } from "../../parts/mesh";
 import { step, type Dir, type V2, type V3 } from "../../parts/forms";
+import { unseen } from "../../shapes";
 import { lathe, luck, lump, mossy, turned, uneven, type Luck } from "../../parts/hand";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
 import { MATT, patch, WORDS } from "./paper";
@@ -127,3 +128,5 @@ export function pail(k: Kit, x: number, y: number, z: number, r: number, h: numb
   const c = rgb(tint), l = luck([x, y, z], 27), s = l(0, 9), at: V3 = [x, y, z], stave = (u: number, j: number): V3 => { const f = (0.8 + 0.3 * hash(Math.round(u * 12), s)) * (j ? 1 : 0.75); return [c[0] * f, c[1] * f, c[2] * f]; };
   lathe(k, "woodLight", at, [[r * 0.84, 0], [r, h], [r * 0.9, h], [r * 0.76, h * 0.25]], { seg: 12, tint: stave }); lathe(k, "woodLight", at, [[r * 0.76, h * 0.25], [0, h * 0.25]], { seg: 12, tint: () => rgb(tint, 0.45) }); for (const t of [0.22, 0.72]) lathe(k, "enamel", at, [[r * (0.85 + 0.16 * t), h * t], [r * (0.85 + 0.16 * (t + 0.09)), h * (t + 0.09)]], { seg: 12, tint: 0x9a7a40 });
 }
+/** Fills the empty space under a roof with something that stops people but is never drawn and lets light and bullets by, like `Kit.clip`, so nobody can climb in between the ceiling and the tiles. `make` builds convex solids. */
+export function shut(k: Kit, make: () => void) { const n = k.soup.solid.length; unseen(k, make); k.soup.solid.fill(2, n); }

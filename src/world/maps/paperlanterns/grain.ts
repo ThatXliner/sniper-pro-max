@@ -3,6 +3,7 @@
  * Only what's looked at changes: where a corner lies on the scan, never the corner itself.
  */
 import type { Batch, Kit } from "../../kit";
+import { sizes, squeeze } from "../../parts/hand";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
 
 /** Where one plank ends and the next begins on each scan. On `wood` they stand side by side and on `woodLight` they lie on top of each other. */
@@ -33,19 +34,33 @@ function planks(b: Batch, tile: number, seams: readonly number[], across: 0 | 1)
 }
 /** Cloth, there and back over the part of the scan between two seams. */
 function weave(b: Batch) { const lo = 0.455, W = 0.45, { uv } = b; for (let i = 0; i < uv.length; i += 2) { const u = Math.abs(uv[i]!) % (W * 2); uv[i] = lo + (u > W ? W * 2 - u : u); } }
-/** Drops what faces away from everywhere a player can be: undersides on the ground, backs of the houses all round. Nothing that casts a shadow into the map goes, since those face it. */
-function away(b: Batch, lo: readonly number[], hi: readonly number[]) {
-  const { pos, idx } = b; let w = 0;
-  for (let i = 0; i < idx.length; i += 3) {
+type Ends = readonly number[];
+/** Drops what faces away from everywhere a player can be, from triangle end `from` on: undersides on the ground, backs of the houses all round. Nothing that casts a shadow into the map goes, since those face it. Anything narrower than `thin` goes too. */
+function away(b: Batch, lo: Ends, hi: Ends, from = 0, thin = 0) {
+  const { pos, idx } = b; let w = from;
+  for (let i = from; i < idx.length; i += 3) {
     const a = idx[i]!, c = idx[i + 1]!, d = idx[i + 2]!, x = pos[a * 3]!, y = pos[a * 3 + 1]!, z = pos[a * 3 + 2]!, ux = pos[c * 3]! - x, uy = pos[c * 3 + 1]! - y, uz = pos[c * 3 + 2]! - z, vx = pos[d * 3]! - x, vy = pos[d * 3 + 1]! - y, vz = pos[d * 3 + 2]! - z;
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     if (nx * ((nx > 0 ? hi : lo)[0]! - x) + ny * ((ny > 0 ? hi : lo)[1]! - y) + nz * ((nz > 0 ? hi : lo)[2]! - z) <= 1e-9) continue;
+    if (thin && Math.min(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2) < thin * thin) continue;
     idx[w++] = a; idx[w++] = c; idx[w++] = d;
   }
   idx.length = w;
 }
+const room = (b: { min: Ends; max: Ends }) => [[b.min[0]! - 0.5, 0.05, b.min[2]! - 0.5], b.max.map((v) => v + 0.5)] as const;
+/** Builds something that's only ever seen from inside `bounds`, and keeps just the side it shows. The thickness of a window pane goes as well. */
+export function faraway(k: Kit, bounds: { min: Ends; max: Ends }, make: () => void) {
+  const was = sizes(k), [lo, hi] = room(bounds); make(); for (const [s, b] of k.batches) { const [v0, i0] = was.get(s) ?? [0, 0]; if (b.idx.length === i0) continue; away(b, lo, hi, i0, 0.1); squeeze(b, v0, i0); }
+}
+/** From here on, edges cut back by a centimetre or so stay square: the lip of a step, a window bar. You'd need your nose on one to tell, and there are hundreds, at four times the triangles each. */
+export function square(k: Kit) { const box = k.box; k.box = (s, x, y, z, w, h, d, o) => box.call(k, s, x, y, z, w, h, d, o?.bevel && o.bevel <= 0.0125 ? { ...o, bevel: 0 } : o); }
+/** Sets out a stall without the undersides of what's on it: fruit in a crate only shows its top half. */
+export function laid(k: Kit, make: () => void) {
+  const was = sizes(k); make();
+  for (const s of ["paint", "clay"] as const) { const b = k.batches.get(s), [v0, i0] = was.get(s) ?? [0, 0]; if (!b || b.idx.length === i0) continue; const { idx, nor } = b; let w = i0; for (let i = i0; i < idx.length; i += 3) { const a = idx[i]!, c = idx[i + 1]!, d = idx[i + 2]!; if (nor[a * 3 + 1]! + nor[c * 3 + 1]! + nor[d * 3 + 1]! < -0.45) continue; idx[w++] = a; idx[w++] = c; idx[w++] = d; } idx.length = w; squeeze(b, v0, i0); }
+}
 export function finish(k: Kit, bounds: { min: readonly number[]; max: readonly number[] }) {
   const of = (s: SurfaceId, f: (b: Batch, tile: number) => void) => { const b = k.batches.get(s); if (b) f(b, surfaceOf(s).tile); };
   of("wood", (b, t) => planks(b, t, WOOD, 0)); of("woodLight", (b, t) => planks(b, t, LIGHT, 1)); of("cloth", weave);
-  const lo = [bounds.min[0]! - 0.5, 0.05, bounds.min[2]! - 0.5], hi = bounds.max.map((v) => v + 0.5); for (const s of ["wood", "winWarm", "rubber", "slate", "blocks", "oldBrick", "castle", "woodLight"] as const) of(s, (b) => away(b, lo, hi));
+  const [lo, hi] = room(bounds); for (const s of ["wood", "winWarm", "rubber", "slate", "blocks", "oldBrick", "castle", "woodLight"] as const) of(s, (b) => away(b, lo, hi));
 }

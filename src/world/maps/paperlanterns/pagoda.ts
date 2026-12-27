@@ -1,9 +1,9 @@
 /** The pagoda in the middle. The street runs under it, a gallery goes round it, and you can come out onto its tiles higher up. The same from both sides, so it's drawn once. */
 import type { Kit } from "../../kit";
-import { around, beam, on, paint, pole, sign, type Dir, type Face, type Rect, type V3 } from "../../parts/forms";
+import { around, beam, on, paint, pole, sign, solid, type Dir, type Face, type Rect, type V3 } from "../../parts/forms";
 import { instead, seen } from "../../parts/hand";
 import { rail, stairs, takeoff } from "../../parts/ways";
-import { drum, trestle } from "./craft";
+import { drum, shut, trestle } from "./craft";
 import { LACQUER, lantern, skirt } from "./festival";
 import { bench, mats, niche, screens } from "./shrine";
 
@@ -35,6 +35,8 @@ export function pagoda(k: Kit) {
   plank(CORE, LOFT, [[-3.12, -1.68, -2.03, 1.1]]); rail(k, [-1.64, LOFT, 1.12], [-1.64, LOFT, -1.95], "wood", LACQUER); rail(k, [-3.1, LOFT, 1.14], [-1.64, LOFT, 1.14], "wood", LACQUER);
   k.slab("wood", -2.6, 2.6, 11, 13.6, -2.6, 2.6, { bevel: 0, tint: 0x6a4438 }); plank(NECK, 11.1);
   skirt(k, 0, 0, NECK, 6.6, LOFT, 6.78, TILES, { under: 0.56 }); skirt(k, 0, 0, 2.7, 5.5, 11.3, 10.25, TILES); skirt(k, 0, 0, 0, 4.7, 15.6, 13.6, TILES, { lift: 0.6 });
+  // nothing to climb into between the top ceiling and the tiles
+  shut(k, () => { const c = (h: number, y: number): V3[] => [[-h, y, -h], [h, y, -h], [h, y, h], [-h, y, h]], lo = c(2.72, 13.58), hi = c(2.72, 14.32), tip: V3 = [0, 15.46, 0]; solid(k, TILES, [lo, ...lo.flatMap((p, i) => { const j = (i + 1) % 4; return [[p, lo[j]!, hi[j]!, hi[i]!], [hi[i]!, hi[j]!, tip]]; })]); });
   k.cyl("enamel", 0, 15.4, 0, 0.5, 0.3, 0.4, 12, { tint: 0xb89a50 }); pole(k, paint("enamel", 0xb89a50), [0, 15.7, 0], [0, 19.4, 0], 0.07); for (let i = 0; i < 6; i++) k.cyl("enamel", 0, 16.2 + i * 0.42, 0, 0.36 - i * 0.035, 0.36 - i * 0.035, 0.07, 12, { solid: false, tint: 0xc8a858 }); k.dome("enamel", 0, 19.2, 0, 0.16, 1.6, 0xc8a858, false);
   // a room with a drum in it, and a loft with a lamp
   instead(k, () => { k.cyl("wood", 2.6, GALLERY + 0.45, -2.4, 0.6, 0.6, 1.3, 16, { yaw: 0.6, pitch: 0.001, tint: 0xa84a34 }); k.cyl("cloth", 2.6, GALLERY + 1.74, -2.4, 0.63, 0.63, 0.07, 16, { solid: false, tint: 0xf0e0c0 }); k.box("wood", 2.6, GALLERY, -2.4, 1, 0.46, 1, { tint: 0x7a5444 }); }, (g) => { const p: V3 = [2.6, GALLERY + 1.12, -2.4]; drum(g, p, 0.56, 1.15, 0.8); trestle(g, p, 0.56, 1.15, 0.8, GALLERY, 0x6a4034); });
