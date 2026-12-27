@@ -46,13 +46,16 @@ export function fit(g: Kit, p: V3, yaw: number, S: SurfaceId = "shipPaint"): Fit
 }
 
 /** Builds with the tiniest rounded edges left off: under a centimetre nobody sees them, and each costs a box four times its triangles. The bake never had them. */
-export function crisp(k: Kit, make: () => void, under = 0.0081) { const box = k.box; k.box = (s, x, y, z, w, h, d, o = {}) => box.call(k, s, x, y, z, w, h, d, o.bevel !== undefined && o.bevel < under ? { ...o, bevel: 0 } : o); try { make(); } finally { delete (k as { box?: unknown }).box; } }
+export function crisp(k: Kit, make: () => void, under = 0.0081) { const box = k.box; k.box = (s, x, y, z, w, h, d, o = {}) => box.call(k, s, x, y, z, w, h, d, o.bevel !== undefined && o.bevel < under ? { ...o, bevel: 0 } : o); try { make(); } finally { k.box = box; } }
 /** The shared steel stair, crisp. */
 export const flight = (...a: Parameters<typeof steps>) => crisp(a[0], () => steps(...a));
 
 /** Builds, then takes out the triangles `gone` says nobody can see, going by the middle of each and the way it faces. The bake keeps them. */
 export function hide(k: Kit, make: () => void, gone: (x: number, y: number, z: number, nx: number, ny: number, nz: number) => boolean) {
-  const was = sizes(k); make();
+  const was = sizes(k), poly = k.poly, late: Parameters<Kit["poly"]>[] = [];
+  // loose faces, letters among them, wait until the rest is swept: once drawn, nothing moves them, and what's hidden is never drawn
+  k.poly = (...a) => { if (a[6] === false) late.push(a); else poly.apply(k, a); };
+  try { make(); } finally { k.poly = poly; }
   for (const [s, b] of k.batches) {
     const [v0, i0] = was.get(s) ?? [0, 0], { idx, nor, pos } = b; if (b.pos.length === v0 * 3) continue; let w = i0;
     for (let i = i0; i < idx.length; i += 3) {
@@ -60,6 +63,10 @@ export function hide(k: Kit, make: () => void, gone: (x: number, y: number, z: n
       idx[w++] = idx[i]!; idx[w++] = idx[i + 1]!; idx[w++] = idx[i + 2]!;
     }
     if (w === idx.length) continue; idx.length = w; squeeze(b, v0, i0);
+  }
+  for (const a of late) {
+    const n = (Array.isArray(a[2][0]) ? a[2][0] : a[2]) as V3, p = a[1][0]!, q = a[1][a[1].length >> 1]!;
+    if (!gone((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, n[0], n[1], n[2])) poly.apply(k, a);
   }
 }
 
