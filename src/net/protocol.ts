@@ -83,6 +83,7 @@ export type Up =
   | { t: "me"; p: V; v: V; yaw: number; pitch: number; tall: number; aim: number; air: boolean; notice: number }
   | { t: "spawn"; p: V }
   | { t: "away" }
+  /** you gave up the life you paused in the middle of, which counts as a death */ | { t: "respawn" }
   /** still at the keyboard, though not on the field */
   | { t: "here" }
   | { t: "shot"; o: V; d: V; speed: number; w: string; drop: number; quiet: boolean }
@@ -134,7 +135,7 @@ export const r3 = (n: number) => Math.round(n * 1000) / 1000;
 type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held" | "tool" | "deed" | "any">;
 const UP: Record<Up["t"], Shape> = {
   rules: { p: "any" }, move: { id: "num", team: "num" }, start: {},
-  me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {}, here: {},
+  me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {}, respawn: {}, here: {},
   shot: { o: "vec", d: "vec", speed: "num", w: "str", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
   nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, pane: { i: "num", p: "vec", d: "vec" }, decoy: { p: "vec" }, act: { a: "deed" }, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {},
 };

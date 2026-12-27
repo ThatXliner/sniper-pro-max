@@ -175,6 +175,8 @@ export class Live implements Cast {
   here() { if (this.t - this.said < 10) return; this.said = this.t; this.send({ t: "here" }); }
   spawn(p: THREE.Vector3) { this.born = this.t; this.send({ t: "spawn", p: flat(p) }); }
   fade() { this.send({ t: "fade" }); }
+  /** Gives up this life for a new one. */
+  respawn() { this.send({ t: "respawn" }); }
   leaveField() { this.send({ t: "away" }); }
   shot(o: THREE.Vector3, d: THREE.Vector3, r: { id: string; velocity: number; drop: number; suppressed?: boolean }) { this.send({ t: "shot", o: flat(o), d: unit(d), speed: r.velocity, w: r.id, drop: r.drop, quiet: !!r.suppressed }); }
   splat(w: string, p: THREE.Vector3, n: THREE.Vector3, on: number) { this.send({ t: "splat", w, p: flat(p), n: unit(n), on }); }

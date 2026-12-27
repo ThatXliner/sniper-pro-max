@@ -52,6 +52,13 @@ describe("a live room", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), fade = readUp(JSON.stringify({ t: "fade", to: [1, 2, 3] }))!; far(room, a.g); far(room, b.g); room.hear(a.g, fade); expect(b.last("fade")).toEqual({ t: "fade", id: a.g.id }); expect(a.last("fade")).toBeUndefined();
     shoot(room, a.g, b.g); room.hear(b.g, fade); expect(a.last("fade")).toBeUndefined();
   });
+  test("asking to respawn is a death and the usual wait, and a kill for nobody", () => {
+    const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), ask = () => room.hear(a.g, readUp('{"t":"respawn"}')!); far(room, a.g); far(room, b.g); shoot(room, b.g, a.g, { damage: 90 }); expect(a.g.alive).toBe(true);
+    room.hear(a.g, { t: "away" }); ask(); ask(); expect(a.g.deaths).toBe(1); expect(room.score[b.g.team]).toBe(1); expect(room.score[a.g.team]).toBe(0); expect([b.g.kills, b.g.assists, a.g.kills]).toEqual([0, 0, 0]);
+    expect(b.last("kill")).toMatchObject({ k: a.g.id, v: a.g.id, gun: "Respawn", help: [] }); far(room, a.g); expect(a.g.alive).toBe(false); run(room, room.rules.respawn); far(room, a.g); expect(a.g.alive).toBe(true);
+    // killed, then paused: that life is over already
+    shoot(room, b.g, a.g); room.hear(a.g, { t: "away" }); ask(); expect(a.g.deaths).toBe(2);
+  });
   test("when time runs out the side ahead wins, and a tie goes on until the next kill", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), late = () => { (room as unknown as { clock: number }).clock = RULES.live.limit; }; far(room, a.g); far(room, b.g); room.score = [3, 3]; late(); run(room, 0.1); expect(a.last("over")).toBeUndefined();
     far(room, a.g); far(room, b.g); shoot(room, a.g, b.g); expect(a.last("over")!.score[a.g.team]).toBe(4);

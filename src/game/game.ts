@@ -356,8 +356,11 @@ export class Game {
   private settle() { if (this.settings.mode !== "skirmish" || this.phase !== "playing" || !settled(this.rules, this.you, this.them, this.clock)) return false; this.finish(); return true; }
   /** Reads the score off the server, with your side first. */
   private standing() { const l = this.live; if (!l) return; this.you = l.score[l.side]; this.them = l.score[l.side ? 0 : 1]; this.clock = l.clock; }
-  /** Back into the match. `fresh` puts you at a spawn with whatever you've picked, and nobody scores for it. A live game always does that, because pausing took you off the field. If you were dead when you paused you still are, and come back when you like. */
-  resume(fresh = false) { this.kept?.(); if (this.wait.out ? fresh && this.wait.ready : this.live || fresh) this.spawn(); else if (this.sandbox) this.refit(); this.physics(); this.hold(); this.reel.carryOn(!!this.live); this.setPhase("playing"); if (!this.self.alive && !this.fly.on) this.offer(true); }
+  /** Back into the match. `fresh` gives up the life you paused in for a new one, with whatever you've picked, and counts as a death. Without it a live game puts you at a spawn, because pausing took you off the field. If you were dead when you paused you still are, and come back when you like. */
+  resume(fresh = false) { this.kept?.(); if (!this.wait.out) { if (fresh) this.giveUp(); else if (this.live) this.spawn(); else if (this.sandbox) this.refit(); } this.physics(); this.hold(); this.reel.carryOn(!!this.live); this.setPhase("playing"); if (!this.self.alive && !this.fly.on) this.offer(true); }
+  /** You're in the middle of a life, even if pausing took you off a live field. */
+  get living() { return !this.wait.out; }
+  private giveUp() { this.live?.respawn(); this.self.hp = 0; this.self.credit.settle(this.self, this.self); this.die(this.self, "Respawn", false, 0, "<b>Respawning</b>"); }
   /** Your legs and how hard the world pulls on you: yours, unless a private room says otherwise. */
   private physics() { const r = this.live?.rules, legs = (r && legsOf(r)) ?? this.settings.legs; this.player.legs = legs; this.player.gravity = (r?.gravity ?? 100) / 100; if (this.squad instanceof Squad) this.squad.legs = legs; }
   /** The sandbox is over, and takes its marker and its switches with it. */
@@ -451,11 +454,13 @@ export class Game {
     const dark = blinds(thrower(h.weapon)?.throws, h.zone === "head"); if (dark) this.hud.paint(inkOf(h.from.id), dark);
     this.self.hitAt = this.now; screen.hurt = Math.min(1, screen.hurt + 0.12 + h.damage / 110); this.shake += 0.5; this.audio.play("hurt", { gain: 0.8 + h.damage / 60 });
     const d = Math.atan2(h.from.pos.x - this.player.pos.x, -(h.from.pos.z - this.player.pos.z)); this.hud.hurtFrom(d + this.player.yaw);
-    if (this.self.hp <= 0) {
-      this.gadgets.toss(this.player, true); this.gadgets.rest(); this.player.hard = false;
-      const own = h.from === this.self; this.self.alive = false; this.self.deaths++; if (!own) h.from.kills++; this.score.died(); if (!own && !this.live) this.helped(this.self, h.from); this.killer = own ? null : h.from; if (!own) this.nemesis = h.from; this.wait.die(this.picking); this.offer(!this.fly.on); this.player.releaseHook(false); this.audio.play("die"); this.audio.clarity(0.25); this.input.release("fire");
-      this.hud.deadBy(own ? `<b>That was yours</b><span>${h.weapon}</span>` : `<b>${h.from.name}${this.badge(h.from)}</b><span>${h.weapon}, ${Math.round(h.distance)} m</span>`); this.point(1, h.from, this.self, h.weapon, h.zone === "head", h.distance);
-    }
+    if (this.self.hp <= 0) this.die(h.from, h.weapon, h.zone === "head", h.distance, h.from === this.self ? `<b>That was yours</b><span>${h.weapon}</span>` : `<b>${h.from.name}${this.badge(h.from)}</b><span>${h.weapon}, ${Math.round(h.distance)} m</span>`);
+  }
+  /** Ends this life. `say` is what it says while you wait for the next. */
+  private die(by: Actor, weapon: string, head: boolean, distance: number, say: string) {
+    this.gadgets.toss(this.player, true); this.gadgets.rest(); this.player.hard = false;
+    const own = by === this.self; this.self.alive = false; this.self.deaths++; if (!own) by.kills++; this.score.died(); if (!own && !this.live) this.helped(this.self, by); this.killer = own ? null : by; if (!own) this.nemesis = by; this.wait.die(this.picking); this.offer(!this.fly.on); this.player.releaseHook(false); this.audio.play("die"); this.audio.clarity(0.25); this.input.release("fire");
+    this.hud.deadBy(say); this.point(1, by, this.self, weapon, head, distance);
   }
   /** Pays whoever hurt `v` before `killer` finished them: an assist, or a kill of their own when they did most of it. The feed and the match score stay the killer's. */
   private helped(v: Actor, killer: Actor) {

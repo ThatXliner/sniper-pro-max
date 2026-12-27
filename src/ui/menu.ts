@@ -125,7 +125,7 @@ export class Menu {
   }
   private pick(i: number) { takeFirst(this.s, i); this.click(); this.game.hold(); this.render(); }
 
-  /** `fresh` leaves a paused match by way of a spawn, with whatever you've picked. */
+  /** `fresh` gives up the life you paused in for a new one, with whatever you've picked. */
   async play(fresh = false) {
     if (this.busy) return;
     if (this.s.mode === "ranked" && this.phase !== "paused" && !this.ready && !this.account.user) { this.trouble = "Ranked needs an account, so your rating follows you."; this.go("account"); return; }
@@ -206,14 +206,14 @@ export class Menu {
   }
   /** The gun in slot 2, in one line. */
   private other(go: () => void) { const r = weaponOf(this.s.second)!, b = button("other", `<img src="${file(`/ui/${r.id}.webp`)}" alt="" draggable="false"/><span>Second gun</span><b>${r.name}</b>`, go); b.ariaLabel = `Second gun: ${r.name}. Change`; return b; }
-  /** What a paused match says first: whether you'll come back with something else. */
+  /** What a paused match says first: whether you'll come back with something else, and a way to start over from anywhere. */
   private halt() {
-    const d = h("section", "halt", "<h1>Paused</h1>"), { changed, name } = this.game.next, live = !!this.game.live, n = this.game.reel.best.length; if (n && !this.watching) d.append(button("edit", `Watch your highlights so far (${n})`, () => { this.click(); this.watching = true; this.render(); })); if (!changed) return d;
-    d.append(h("p", "", live ? `You'll come back with <b>${name}</b>.` : `Waiting for your next spawn: <b>${name}</b>.`)); if (!live) d.append(button("solid", "Respawn with it", () => void this.play(true))); return d;
+    const d = h("section", "halt", "<h1>Paused</h1>"), { changed, name } = this.game.next, live = !!this.game.live, box = this.game.sandbox, n = this.game.reel.best.length; if (n && !box && !this.watching) d.append(button("edit", `Watch your highlights so far (${n})`, () => { this.click(); this.watching = true; this.render(); }));
+    if (changed && !box) d.append(h("p", "", live ? `You'll come back with <b>${name}</b>.` : `Waiting for your next spawn: <b>${name}</b>.`)); if (this.game.living) d.append(button("solid", "Respawn", () => void this.play(true))); return d;
   }
   private setup() {
     const s = this.s, k = h("section", "setup"), opts = h("div", "more"), paused = this.phase === "paused", box = paused ? this.game.sandbox : null, sandbox = s.mode === "sandbox";
-    if (box) k.append(h("h1", "", "Paused")); else if (paused) k.append(this.halt()); else if (this.phase === "over" && this.result) k.append(this.report(this.result));
+    if (paused) k.append(this.halt()); else if (this.phase === "over" && this.result) k.append(this.report(this.result));
     const done = this.phase === "over" && !!this.result?.rated;
     if (!paused && !done) {
       const ranked = s.mode === "ranked"; this.maps.show(s.map); k.append(this.modes(), ranked ? h("fieldset", "choice", `<legend>Map</legend><p>The server picks one of all ${CATALOGUE.length} when it finds you someone.</p>`) : this.maps.root); if (online(s.mode) && !ranked) opts.append(...this.live());

@@ -142,6 +142,10 @@ describe("the room checks what it's told in a ranked match", () => {
     blast(f); expect(f.b.g.hp).toBe(100); const d = dir(f.q, f.p); boom(f, [f.q[0] + d[0] * 6, f.q[1] + 0.2 + d[1] * 6, f.q[2] + d[2] * 6]); blast(f); expect(f.b.g.hp).toBeLessThan(100); expect(f.b.g.hp).toBeGreaterThan(0);
     const g = fresh(30); boom(g, g.p); blast(g); expect(g.b.g.hp).toBe(100);
   });
+  test("asking to respawn gives the other side a point, and you wait like anybody else", () => {
+    const { room, a, b } = fresh(), had = room.score[b.g.team]; room.hear(a.g, { t: "away" }); room.hear(a.g, { t: "respawn" }); expect(room.score[b.g.team]).toBe(had + 1); expect(a.g.deaths).toBe(1); expect(b.g.kills).toBe(0);
+    room.hear(a.g, { t: "spawn", p: spot(a.g) }); expect(a.g.alive).toBe(false);
+  });
   test("you can only be hurt by your own blast, since nobody else is there", () => {
     const { room, a, b } = fresh(); room.hear(b.g, { t: "ouch", from: a.g.id, damage: 50, gun: "Frag", head: false, dead: false }); expect(b.g.hp).toBe(100); room.hear(b.g, { t: "ouch", from: b.g.id, damage: 50, gun: "Frag", head: false, dead: true }); expect(b.g.alive).toBe(true);
     room.hear(b.g, { t: "burst", n: 1, kind: "frag", p: [0, 0, 0], cooked: 0 }); room.hear(b.g, { t: "ouch", from: b.g.id, damage: 50, gun: "Frag", head: false, dead: false }); expect(b.g.hp).toBe(50);
