@@ -3,17 +3,21 @@ import { building, mass, STYLES, type Built, type Style } from "../parts/buildin
 import { beam, paint, pole, type Paint, type V2, type V3 } from "../parts/forms";
 import { bush, clump, pine, tufts } from "../parts/green";
 import { boulder, ground, hemIn, horizon, noise, scatter, smooth, stones, type Land } from "../parts/ground";
+import { instead, luck, pare, seen } from "../parts/hand";
 import { item, signboard } from "../parts/inside";
 import { lit } from "../parts/moods";
+import { stick } from "../parts/mesh";
 import { Plan } from "../parts/plan";
 import { tank } from "../parts/steel";
 import { fishingBoat, skiff, tractor, van } from "../parts/vehicles";
 import { landing, ramp, rail, stairs, takeoff, wallLamp } from "../parts/ways";
 import { barrels, bench, crate, crates, fence, jetty, lampPost, pallet, poles, stoneWall } from "../parts/yard";
-import { flat } from "../shapes";
+import { flat, unseen } from "../shapes";
 import { belfry, dormer, leanTo, oriel } from "./firstlift/houses";
+import { finish } from "./stockfish/finish";
+import { bale, bales, barrier, boatOnTrestles, bollard, boot, boxStacks, coil, floats, grave, heap, net, oilskin, painted, scale, sling, splittingTable, tub } from "./stockfish/gear";
 import { halfHouse } from "./stockfish/house";
-import { BOAT, highBridge, lighthouse, rack, trawler, weed } from "./stockfish/things";
+import { BOAT, bridgework, cod, highBridge, lighthouse, rack, trawler, weed } from "./stockfish/things";
 
 /*
  * A village on both shores of an inlet, with the tide out. Everything is laid out for the south shore (z > 0) and mirrored for the north.
@@ -50,25 +54,32 @@ const at = (x: number, z: number, up = 0): V3 => land.at(x, z, up);
 /** How high a stair 1.3 wide is that comes down along +z from `top` at `x`,`z` and has its foot on the ground, however the ground climbs to meet it. */
 const drop = (x: number, z: number, top: number) => { let h = 0; for (let i = 0; i < 30; i++) h = top - Math.min(...[-0.6, 0, 0.6].map((e) => land.y(x + e, z + h * 1.42))) + 0.04; return h; };
 
+/** The highest thing you could be standing on that everything else stands on: the ground, or the quay, the shed floors behind it and the floors of the houses. */
+const FLOORS = [[-34, 46, EDGE + 0.5, 27, QUAY], [-18, -8, 8.2, EDGE, QUAY + 0.02], [9.5, 19.5, 8.2, EDGE, QUAY + 0.02], ...[HALL, WHITE, ...MORE].map((h) => [h.x0, h.x1, h.z0, h.z1, h.y])] as [number, number, number, number, number][];
+const footing = (x: number, z: number) => { let y = land.y(x, z); for (const [x0, x1, z0, z1, top] of FLOORS) if (top > y && x > x0 && x < x1 && z > z0 && z < z1) y = top; return y; };
+
 const RED: Style = { ...STYLES.cottage, wall: paint("siding", 0xb4402e), base: undefined, trim: paint("limewash", 0xf4f0e6), frame: 0xf4f0e6, inner: paint("woodLight", 0xe0c8a8), quoins: false, thick: 0.3, storey: 2.9, window: { ...STYLES.cottage.window, boxes: 0.1, every: 3.6 }, door: { ...STYLES.cottage.door, tint: 0xf0ece0 }, roof: { kind: "gable", m: paint("slate", 0xd8dce0), pitch: 0.62, over: 0.3 }, chimney: paint("oldBrick") };
 const OCHRE: Style = { ...RED, wall: paint("siding", 0xd8a040), roof: { ...RED.roof, m: paint("meadow", 0xe0e8c0) } };
 
 function half(k: Kit) {
-  const st = plan.by(RED, OCHRE); quay(k); const b = boathouses(k, st), v = village(k, st); racks(k); cliffs(k); east(k); home(k, st); fights(b, v);
+  const st = plan.by(RED, OCHRE);
+  finish(k, footing, () => { quay(k); const b = boathouses(k, st), v = village(k, st); racks(k); cliffs(k); east(k); home(k, st); fights(b, v); });
 }
 
 // ---------------------------------------------------------------- the quay
 function quay(k: Kit) {
-  const stone = paint("castle", 0xd8d4cc); k.slab(stone.surf, -34, 46, MUD - 0.6, QUAY - 0.18, EDGE, EDGE + 2.4, { bevel: 0, tint: stone.tint }); k.slab("blocks", -34, 46, QUAY - 0.5, QUAY, EDGE + 0.3, 27, { bevel: 0, tint: 0xd0ccc4 }); for (let x = -34; x < 46; x += 2) k.slab("limewash", x + 0.01, x + 1.99, QUAY - 0.24, QUAY + 0.02, EDGE - 0.08, EDGE + 0.5, { tint: 0xd8d4c8, bevel: 0.03 });
+  const stone = paint("castle", 0xd8d4cc); k.slab(stone.surf, -34, 46, MUD - 0.6, QUAY - 0.18, EDGE, EDGE + 2.4, { bevel: 0, tint: stone.tint }); k.slab("blocks", -34, 46, QUAY - 0.5, QUAY, EDGE + 0.3, 27, { bevel: 0, tint: 0xd0ccc4 }); pare(k, () => { for (let x = -34; x < 46; x += 2) k.slab("limewash", x + 0.01, x + 1.99, QUAY - 0.24, QUAY + 0.02, EDGE - 0.08, EDGE + 0.5, { tint: 0xd8d4c8, bevel: 0.03 }); }, (x, _, z) => z > 0.3 || Math.abs(x) > 0.9);
   k.slab("mud", -34, 46, MUD - 0.3, MUD + 1.3, EDGE - 0.02, EDGE + 0.02, { solid: false, bevel: 0, tint: 0x6a7048 });
   // down to the mud, twice
   for (const [x, d] of [[-32.8, 1], [45, -1]] as const) { const y = MUD - 0.1; stairs(k, x + d * (QUAY - y) * 1.42, y, EDGE - 0.75, d > 0 ? "x-" : "x+", 1.4, QUAY - y, { m: paint("blocks", 0xc8c4bc) }); k.slab("blocks", Math.min(x, x - d * 1.4), Math.max(x, x - d * 1.4), y - 0.5, QUAY, EDGE - 1.5, EDGE + 0.4, { bevel: 0, tint: 0xc8c4bc }); }
   // what gets left about on a quay
   crates(k, [-3.6, QUAY, 21], 0.3); pallet(k, [2.6, QUAY, 25.4], 0.2, { n: 5 }); pallet(k, [-18, QUAY, 25.6], 0, { n: 3, load: "boxes" }); barrels(k, [12.6, QUAY, 25.8], 4, true); crate(k, [26.8, QUAY, 21.4], 1.1, 0.3); crate(k, [27.9, QUAY, 21.7], 0.9, 0.1); crate(k, [-24.6, QUAY, 21], 1.15, -0.2); barrels(k, [40.8, QUAY, 20.4], 5); van(k, [35.6, QUAY + 0.01, 24.4], Math.PI / 2 + 0.05, { tint: plan.by(0xe8e4da, 0x4a7a90), worn: 0.4 });
-  for (const x of [-9, 7, 30]) lampPost(k, [x, QUAY, 26], Math.PI, { kind: "street", h: 5 }); for (const x of [-12, -4, 1, 7.6, 34, 40]) { k.cyl("plating", x, QUAY, EDGE + 0.7, 0.16, 0.2, 0.42, 10, { solid: false, tint: 0x3a4044 }); k.cyl("plating", x, QUAY + 0.4, EDGE + 0.7, 0.24, 0.22, 0.09, 10, { solid: false, tint: 0x3a4044 }); }
+  for (const x of [-9, 7, 30]) lampPost(k, [x, QUAY, 26], Math.PI, { kind: "street", h: 5 }); for (const x of [-12, -4, 1, 7.6, 34, 40]) instead(k, () => { k.cyl("plating", x, QUAY, EDGE + 0.7, 0.16, 0.2, 0.42, 10, { solid: false, tint: 0x3a4044 }); k.cyl("plating", x, QUAY + 0.4, EDGE + 0.7, 0.24, 0.22, 0.09, 10, { solid: false, tint: 0x3a4044 }); }, (g) => { const l = luck([x, 0, 0], 70), p: V3 = [x, QUAY, EDGE + 0.7]; bollard(g, p, l); if (l.one(2)) coil(g, [x + 0.8, QUAY, EDGE + 1.1], l, 0.32); });
   // the gangway to the trawler, and a net hung out to mend
   ramp(k, [2, QUAY + 0.02, EDGE + 0.4], [2, BOAT.deck + MUD + 0.96, 3.55], 2, { rails: "wood", cleats: true, thick: 0.14 }); ramp(k, [2, BOAT.deck + MUD + 0.96, 3.6], [2, BOAT.deck + MUD + 0.02, 2.2], 2, { thick: 0.08 }); for (const z of [7, 11.4]) for (const e of [-1, 1]) k.cyl("bark", 2 + e * 0.85, MUD - 0.6, z, 0.12, 0.11, 3 + (11 - z) * 0.05, 7, { tint: 0x9a8a74 });
-  for (const x of [-16, -12.4]) pole(k, paint("bark", 0xb0a08a), [x, QUAY - 0.1, 22.4], [x, QUAY + 2.3, 22.4], 0.07, true, 6); k.drape([-16, QUAY + 2.2, 22.4], [-12.4, QUAY + 2.2, 22.4], [-12.4, QUAY + 0.5, 22.6], [-16, QUAY + 0.5, 22.6], 0.25, [plan.by(0x3f8a7a, 0xc8662a)]);
+  for (const x of [-16, -12.4]) pole(k, paint("bark", 0xb0a08a), [x, QUAY - 0.1, 22.4], [x, QUAY + 2.3, 22.4], 0.07, true, 6); instead(k, () => k.drape([-16, QUAY + 2.2, 22.4], [-12.4, QUAY + 2.2, 22.4], [-12.4, QUAY + 0.5, 22.6], [-16, QUAY + 0.5, 22.6], 0.25, [0x3f8a7a]), (g) => { const l = luck([-14, 0, 22], 71), tint = plan.by(0x3f8a7a, 0xc8662a); net(g, [-15.95, QUAY + 2.2, 22.4], [-12.45, QUAY + 2.2, 22.4], [-12.6, QUAY + 0.35, 22.6], [-15.8, QUAY + 0.35, 22.6], l, { tint, sag: 0.24 }); heap(g, [-13.1, QUAY, 22.8], [0.62, 0.34, 0.45], l, tint); });
+  // a ladder down to the mud, and the boot that somebody left there
+  seen(k, (g) => { for (const e of [-0.22, 0.22]) stick(g, "plating", [8.9 + e, QUAY + 0.06, EDGE - 0.16], [8.9 + e, MUD - 0.1, EDGE - 0.16], 0.05, 0.06, 0x6a5a4c); for (let y = MUD + 0.15; y < QUAY; y += 0.32) stick(g, "plating", [8.68, y, EDGE - 0.16], [9.12, y, EDGE - 0.16], 0.035, 0.035, 0x7a6450); boot(g, at(-30.2, 13.4, -0.02), plan.by(0.6, 2.2), true); });
 }
 
 // ---------------------------------------------------------------- boathouses, on legs over the mud
@@ -79,8 +90,8 @@ function boathouses(k: Kit, st: Style) {
   const walls: Paint[] = plan.by([paint("wood", 0x5a5450), paint("siding", 0xb4402e), paint("corrugated", 0x8fb0b8), paint("siding", 0xd8d0c0)], [paint("siding", 0xd8a040), paint("wood", 0xa85a48), paint("siding", 0xe8e0d0), paint("corrugated", 0x6f94b0)]), roofs = plan.by([turf, slate, tin, tile], [tile, turf, slate, tin]);
   for (const [i, [x0, x1, real]] of SHEDS.entries()) {
     const s: Style = { ...st, wall: walls[i]!, roof: { ...st.roof, m: roofs[i]! }, window: { ...st.window, kind: (["casement", "sash", "factory", "lattice"] as const)[i]!, w: [1.1, 1, 1.7, 1.2][i]!, shutters: i === 3 ? [0x3f7a8a] : undefined } }, mx = (x0 + x1) / 2, top = QUAY + 2.9 + ((S1 - S0) / 2) * 0.62 + 0.16;
-    if (real) out.push(building(k, { x0, x1, z0: S0, z1: S1, y: QUAY + 0.02, floors: 1, style: s, ridge: "x", doors: [["z+", i === 1 ? -14.5 : 13.5, 0, { w: 1.8 }], ["z-", i === 1 ? -11.5 : 16.5, 0, { w: 1.6 }], ["x-", 12.5]], windows: [["z-", i === 1 ? -15.5 : 12, 0], ["x+", 12.5, 0]], dress: [i === 1 ? "workshop" : "store"], blank: ["x-", "x+"] }));
-    else mass(k, { x0, x1, z0: S0, z1: S1, y: QUAY, floors: 1, style: s, ridge: "x", faces: ["x-", "x+", "z-", "z+"], doors: [["z+", mx], ["z-", mx, 0, { w: 2.4, h: 2.4 }]] });
+    if (real) out.push(building(k, { x0, x1, z0: S0, z1: S1, y: QUAY + 0.02, floors: 1, style: s, ridge: "x", doors: [["z+", i === 1 ? -14.5 : 13.5, 0, { w: 1.8 }], ["z-", i === 1 ? -11.5 : 16.5, 0, { w: 1.6 }], ["x-", 12.5]], windows: [["z-", i === 1 ? -15.5 : 12, 0], ["x+", 12.5, 0]], dress: ["empty"], blank: ["x-", "x+"] }));
+    if (i === 1) netShed(k); else if (i === 2) { fishStore(k); spend(k, plan.by(152, 405)); } if (!real) mass(k, { x0, x1, z0: S0, z1: S1, y: QUAY, floors: 1, style: s, ridge: "x", faces: ["x-", "x+", "z-", "z+"], doors: [["z+", mx], ["z-", mx, 0, { w: 2.4, h: 2.4 }]] });
     // its legs, a deck on the water side with a stair down, and boards along the ridge to run on
     for (const x of [x0 + 0.5, mx, x1 - 0.5]) for (const z of [S0 + 0.4, 12.4]) { k.cyl("bark", x, MUD - 0.7, z, 0.19, 0.16, QUAY - MUD + 0.45, 8, { tint: 0x9a8a74 }); if (x < x1 - 1) beam(k, paint("bark", 0x8a7c68), [x, MUD + 0.3, z], [x + (x1 - x0) / 2 - 0.5, QUAY - 0.5, z], 0.1); }
     landing(k, x0 + 0.6, x1 - 0.6, QUAY, S0 - 2.2, S0, { kind: "wood", legs: MUD - 0.4 }); if (real) { const d = i === 1 ? 1 : -1, x = d > 0 ? x0 + 0.6 : x1 - 0.6; stairs(k, x - d * (QUAY - MUD) * 1.42, MUD - 0.05, S0 - 1.2, d > 0 ? "x+" : "x-", 1.4, QUAY - MUD + 0.05, { kind: "open", rails: [], m: paint("wood", 0xb0a08c) }); }
@@ -93,29 +104,51 @@ function boathouses(k: Kit, st: Style) {
   }
   // up onto the roofs: at the far end by a store of floats, in the middle by the hoist
   for (const [x, d] of [[33.3, 1], [-6.2, 1]] as const) { landing(k, x - 1.6, x + 1.7, QUAY + 2.3, 10.4, 15, { kind: "wood", legs: MUD - 0.4 }); if (d) stairs(k, x + 0.8, QUAY + 0.02, 15 + 2.3 * 1.42, "z-", 1.5, 2.28, { kind: "open", rails: [1, -1], rail: "wood", m: paint("wood", 0xb8a890) }); }
-  for (let i = 0; i < 12; i++) k.dome(["cloth", "paint"][i % 2] as "paint", 32.4 + (i % 4) * 0.42, QUAY + 0.2 + Math.floor(i / 4) * 0.34, 17.6 + (i % 3) * 0.3, 0.2, 1, [0xe8782a, 0xf0c83a, 0xd8402c][i % 3]!, false);
+  instead(k, () => { for (let i = 0; i < 12; i++) k.dome(["cloth", "paint"][i % 2] as "paint", 32.4 + (i % 4) * 0.42, QUAY + 0.2 + Math.floor(i / 4) * 0.34, 17.6 + (i % 3) * 0.3, 0.2, 1, [0xe8782a, 0xf0c83a, 0xd8402c][i % 3]!, false); }, (g) => floats(g, [32.35, QUAY + 0.02, 18.1], luck([32, 0, 18], 72)));
   signboard({ k, side: "z+", at: S1 }, plan.by("FISH", "NETS"), -11, QUAY + 2.3, 0.44, { board: paint("wood", 0xf0ece0), ink: 0x24303a });
   skiff(k, [-3.6, MUD + 0.35, 13.6], 0.5); skiff(k, at(21, 4.6, 0.1), 1.9, { over: false }); fishingBoat(k, at(33, 4.4, 0.7), Math.PI / 2 + 0.12, { tint: plan.by(0x2f6f5a, 0xa83a30) }); fishingBoat(k, at(-26, 3.6, 0.62), Math.PI / 2 - 0.3, { tint: plan.by(0x2f5f8f, 0xe0dcd0) });
   jetty(k, [21, QUAY, EDGE + 0.2], [21, QUAY, 7], { w: 1.7, deep: 3 });
   for (let i = 0; i < 46; i++) { const x = k.rand(-50, 48), z = k.rand(2, 16); if (Math.abs(x - 2) < 18 && z < 5) continue; if (i % 3) weed(k, at(x, z), k.rand(0.5, 1.1)); else stones(k, land, x, z, 1.2, 4, "mossRock"); }
   return out;
 }
+/** Throws the kit's dice and looks away. These rooms used to be furnished by them, and every tree and boulder built afterwards stands where the next throw put it, which is where the bots and the sight lines expect it. */
+const spend = (k: Kit, n: number) => { for (let i = 0; i < n; i++) k.rand(); };
+const FLOOR = QUAY + 0.02;
+/** Where boats and nets get mended: one upside down with half her new paint on, a bench, and a net that's going to take all winter. */
+function netShed(k: Kit) {
+  boatOnTrestles(k, -10.6, FLOOR, 15.65, Math.PI / 2, plan.by(0x3f7f9a, 0xc8502c)); item(k, "bench", -9.5, FLOOR, S0 + 0.32); unseen(k, () => k.box("cloth", -16.5, FLOOR, 15.5, 1.7, 0.5, 1.4, { bevel: 0 }));
+  seen(k, (g) => { const l = luck([-16, 0, 15], 73), wall = -17.68; heap(g, [-16.5, FLOOR, 15.5], [1.05, 0.62, 0.85], l); net(g, [wall + 0.06, FLOOR + 2.4, 10.2], [wall + 0.06, FLOOR + 2.4, 8.45], [wall + 0.1, FLOOR + 0.7, 8.5], [wall + 0.1, FLOOR + 0.7, 10.1], l, { sag: 0.12, cell: 0.36, corks: 4 }); coil(g, [-16.9, FLOOR, 9], l, 0.34); coil(g, [-16.2, FLOOR, 8.9], l, 0.28, 2, 0x4a7a9a); for (let i = 0; i < 2; i++) oilskin(g, [-8.31, FLOOR + 1.75, 10 + i * 0.75], -Math.PI / 2, l, i ? undefined : FLOOR); floats(g, [-13.4, FLOOR, 8.85], l, [5, 1], 0.17); });
+}
+/** Where the catch waits for the lorry: boxes, brine and a shelf of odds and ends. */
+function fishStore(k: Kit) {
+  item(k, "shelves", 14.2, FLOOR, S0 + 0.32); boxStacks(k, 17.4, FLOOR, S1 - 0.6, Math.PI, [4, 2]); tub(k, 10.55, FLOOR, 15.9, Math.PI / 2); tub(k, 10.55, FLOOR, 9.3, Math.PI / 2, false); bales(k, 18.75, FLOOR, 9.4, Math.PI / 2);
+  seen(k, (g) => { const l = luck([14, 0, 12], 74), wall = 19.18; net(g, [wall - 0.06, FLOOR + 2.4, 14.2], [wall - 0.06, FLOOR + 2.4, 16.5], [wall - 0.1, FLOOR + 0.8, 16.4], [wall - 0.1, FLOOR + 0.8, 14.3], l, { sag: 0.12, cell: 0.36, corks: 4 }); coil(g, [18.7, FLOOR, 14.9], l, 0.33); coil(g, [18.8, FLOOR, 15.6], l, 0.27, 2, 0xd8702a); });
+}
+/** Inside the cod hall: two tables to split fish on, brine, ice, and last year's catch baled up to go. It all keeps to the walls and the strip between the doors. */
+function codHall(k: Kit) {
+  const y = HALL.y; for (const z of [32.7, 39.9]) splittingTable(k, -6.5, y, z, Math.PI / 2); tub(k, 3.05, y, 41, Math.PI / 2); tub(k, 1.8, y, 41.1, 0, false); boxStacks(k, 3.4, y, 33.4, -Math.PI / 2, [5, 3]); boxStacks(k, -13.38, y, 31.7, Math.PI / 2, [3, 5]); bales(k, 2.6, y, 30.8, 0); bales(k, -12.7, y, 41.2, 0);
+  seen(k, (g) => {
+    const l = luck([-6, 0, 36], 75); for (const z of [33, 39]) scale(g, [-6.5, y + 3.32, z], Math.PI / 2); for (let i = 0; i < 2; i++) oilskin(g, [-7.05 + i * 0.72, y + 1.8, HALL.z0 + 0.31], 0, l, i ? y : undefined);
+    // what's fetching what this week
+    const x = HALL.x1 - 0.31, z = 40.45; g.box("wood", x - 0.02, y + 1.15, z, 0.05, 1.1, 1.3, { solid: false, bevel: 0, tint: 0x8a6c4a }); g.box("slate", x - 0.045, y + 1.2, z, 0.02, 1, 1.2, { solid: false, bevel: 0, tint: 0x5a6468 }); for (const [i, t] of plan.by(["COD 12", "LING 9", "KING 0"], ["COD 15", "HAKE 8", "PAWN 1"]).entries()) painted(g, t, [x - 0.06, y + 1.93 - i * 0.29, z], -Math.PI / 2, 0.17, 0xf0ece0, l);
+  });
+}
 const chimneyPot = (k: Kit, x: number, y: number, z: number) => { k.box("oldBrick", x, y, z, 0.6, 2, 0.6, { bevel: 0.02 }); k.box("limewash", x, y + 2, z, 0.74, 0.1, 0.74, { tint: 0xd8d4cc, bevel: 0.02 }); k.cyl("rubber", x, y + 2.1, z, 0.13, 0.11, 0.3, 8, { solid: false, tint: 0xb86a50 }); };
 
 // ---------------------------------------------------------------- houses across the street
 function village(k: Kit, st: Style): Built[] {
   const hall = building(k, { ...HALL, floors: 1, style: { ...st, storey: 4.6, wall: paint("siding", plan.by(0xe8e2d4, 0xa83a2c)), window: { ...RED.window, every: 4.4, h: 1.6 }, roof: { kind: "gable", m: paint("corrugated", 0xb8c4c4), pitch: 0.5, over: 0.4, open: true }, inner: paint("siding", 0xd8d0c0) }, ridge: "x",
-    doors: [["z-", -9.5, 0, { w: 2.8, h: 2.9 }], ["z+", -3.5, 0, { w: 2.8, h: 2.9 }], ["x+", 36.5, 0, { w: 2, h: 2.6 }], ["x-", 36.5]], windows: [["z-", -1.5], ["z+", -10.5]], dress: ["store"], clear: [[-11.5, -7.5, 30, 42], [-5.5, -1.5, 30, 42]] });
-  signboard({ k, side: "z-", at: HALL.z0 }, plan.by("COD HALL", "NORTH HALL"), -9.5, HALL.y + 3.6, 0.6, { board: paint("wood", 0x24303a) }); for (const x of [-12.4, -6]) wallLamp({ k, side: "z-", at: HALL.z0 }, x, HALL.y + 2.9);
-  for (const z of [33, 39]) { for (const x of [-13, -5]) beam(k, paint("wood", 0xa08c70), [x, HALL.y + 3.4, z], [x + 7.6, HALL.y + 3.4, z], 0.1); for (let i = 0; i < 26; i++) k.box("cloth", -13 + i * 0.62, HALL.y + 2.62, z + k.rand(-0.05, 0.05), 0.2, 0.76, 0.02, { solid: false, bevel: 0, yaw: k.rand(-0.4, 0.4), tint: k.pick([0xe8d8b0, 0xd8c498, 0xf0e4c4]) }); }
+    doors: [["z-", -9.5, 0, { w: 2.8, h: 2.9 }], ["z+", -3.5, 0, { w: 2.8, h: 2.9 }], ["x+", 36.5, 0, { w: 2, h: 2.6 }], ["x-", 36.5]], windows: [["z-", -1.5], ["z+", -10.5]], dress: ["empty"], clear: [[-11.5, -7.5, 30, 42], [-5.5, -1.5, 30, 42]] });
+  codHall(k); spend(k, plan.by(267, 262)); signboard({ k, side: "z-", at: HALL.z0 }, plan.by("COD HALL", "NORTH HALL"), -9.5, HALL.y + 3.6, 0.6, { board: paint("wood", 0x24303a) }); for (const x of [-12.4, -6]) wallLamp({ k, side: "z-", at: HALL.z0 }, x, HALL.y + 2.9);
+  for (const z of [33, 39]) { for (const x of [-13, -5]) beam(k, paint("wood", 0xa08c70), [x, HALL.y + 3.4, z], [x + 7.6, HALL.y + 3.4, z], 0.1); for (let i = 0; i < 26; i++) { const Z = z + k.rand(-0.05, 0.05), yaw = k.rand(-0.4, 0.4), tint = k.pick([0xe8d8b0, 0xd8c498, 0xf0e4c4]); instead(k, () => k.box("cloth", -13 + i * 0.62, HALL.y + 2.62, Z, 0.2, 0.76, 0.02, { solid: false, bevel: 0, yaw, tint }), (g) => { for (const e of [-1, 1]) cod(g, -13 + i * 0.62 + e * 0.13, HALL.y + 3.36, Z + e * 0.07, Math.PI / 2 + yaw, 1.05 * e, tint); }); } }
   leanTo(k, "x-", 38, 41.4, HALL.x0, HALL.y, { wall: paint("wood", 0x9a8a78), roof: paint("corrugated", 0xb87860), deep: 2.4 }); for (const x of [-9, -1]) belfry(k, x, 36, HALL.y + 7.1, { w: 1.1, h: 1.5, wall: paint("siding", 0xe8e2d4), roof: paint("corrugated", 0xb8c4c4), cap: "cap" });
-  const mx = 20, house = building(k, { ...WHITE, floors: 2, style: { ...st, window: { ...st.window, kind: "sash", w: 1, h: 1.45, sill: 0.8, every: 2.9, shutters: [plan.by(0x3f7a8a, 0xf0ece0)] }, quoins: false, roof: { ...st.roof, m: plan.by(paint("slate", 0xb8c0c8), paint("terracotta", 0xe8c8b8)) }, wall: paint("siding", plan.by(0xe8e4d8, 0x6f94a4)), trim: paint("limewash", plan.by(0x8ab0b8, 0xf4f0e6)) }, ridge: "x", doors: [["z-", 17.5], ["z+", 22.5]], windows: [["z-", mx + 1.5, 1], ["z+", 18, 1]], balconies: [["z-", 17.8, 1]], stairs: [{ side: "x+", from: 37.6, toward: "-" }], dress: ["home", "bedroom"], clear: [[15.8, 19.6, 30, 33]], chimneys: [[17.4, 36]] });
+  const mx = 20, house = building(k, { ...WHITE, floors: 2, style: { ...st, inner: paint("siding", plan.by(0xc4d0c4, 0xe0d4bc)), window: { ...st.window, kind: "sash", w: 1, h: 1.45, sill: 0.8, every: 2.9, shutters: [plan.by(0x3f7a8a, 0xf0ece0)] }, quoins: false, roof: { ...st.roof, m: plan.by(paint("slate", 0xb8c0c8), paint("terracotta", 0xe8c8b8)) }, wall: paint("siding", plan.by(0xe8e4d8, 0x6f94a4)), trim: paint("limewash", plan.by(0x8ab0b8, 0xf4f0e6)) }, ridge: "x", doors: [["z-", 17.5], ["z+", 22.5]], windows: [["z-", mx + 1.5, 1], ["z+", 18, 1]], balconies: [["z-", 17.8, 1]], stairs: [{ side: "x+", from: 37.6, toward: "-" }], dress: ["home", "bedroom"], clear: [[15.8, 19.6, 30, 33]], chimneys: [[17.4, 36]] });
   oriel(k, "x-", 34.6, WHITE.x0, WHITE.y + 3.1, { wall: paint("siding", plan.by(0xe8e4d8, 0x6f94a4)), roof: paint("zinc", 0x9ab0a8), w: 3, h: 2.1, kind: "sash" }); dormer(k, "z+", 18.2, 37.9, WHITE.y + 5.8 + 0.85, { wall: paint("siding", 0xe8e4d8), roof: paint("slate", 0xb8c0c8), w: 1.9, h: 1.2, deep: 2.2 });
   // the café on the corner, with its hipped roof, and the net loft, which is thin, tall and black
   const [cafe, nets] = MORE, cw = paint("limewash", plan.by(0xf0c070, 0xe89a80)); mass(k, { ...cafe, floors: 2, style: { ...st, storey: 3.1, wall: cw, upper: paint("siding", plan.by(0xf4ecd8, 0xf0dcc8)), base: { ...paint("rubble", 0xe0dcd4), high: 0.8 }, window: { ...st.window, kind: "shop", w: 1.9, h: 1.6, sill: 0.7, every: 3.2, boxes: 0.5 }, crown: "cornice", roof: { kind: "hip", m: paint("terracotta", plan.by(0xe8c8b8, 0xb8a8a0)), pitch: 0.62, over: 0.5 } }, faces: ["x-", "x+", "z-", "z+"], doors: [["z-", 35]], chimneys: [[37, 37]] });
   oriel(k, "z-", 37, cafe.z0, cafe.y + 3.2, { wall: paint("siding", 0xf4ecd8), roof: paint("zinc", 0x9ab0a8), w: 2.8, h: 2.2, deep: 1.2 }); for (const e of [-1, 1]) k.drape([35 + e * 2.9 - 1.1, cafe.y + 2.75, cafe.z0], [35 + e * 2.9 + 1.1, cafe.y + 2.75, cafe.z0], [35 + e * 2.9 + 1.1, cafe.y + 2.15, cafe.z0 - 1.3], [35 + e * 2.9 - 1.1, cafe.y + 2.15, cafe.z0 - 1.3], 0.03, [0xf4f0e6, plan.by(0xc8402c, 0x3f7a9a)], 6); signboard({ k, side: "x-", at: cafe.x0 }, plan.by("COFFEE", "WAFFLES"), 35, cafe.y + 3, 0.5, { board: paint("wood", 0x24303a) }); k.prop("wooden_picnic_table", 30, at(30, 28.6)[1], 28.8, 0.1);
   mass(k, { ...nets, floors: 3, style: { ...st, storey: 2.6, wall: paint("wood", plan.by(0x5a5450, 0x9a4436)), window: { ...st.window, kind: "lattice", w: 0.9, h: 1, every: 3.8, boxes: 0 }, roof: { ...st.roof, m: plan.by(paint("corrugated", 0xb87058), paint("slate", 0xd8dce0)), pitch: 0.95 } }, ridge: "z", faces: ["x-", "x+", "z-", "z+"], doors: [["z-", -25], ["z-", -25, 1, { w: 1.6, h: 1.9 }], ["z-", -25, 2, { w: 1.6, h: 1.9 }]] }); leanTo(k, "x+", 32.4, 37.4, nets.x1, nets.y, { wall: paint("wood", 0x8a7c70), roof: paint("corrugated", 0x9ab0a8), deep: 2.2, tint: 0x3a5a58 });
-  { const y = nets.y + 8.9, z = nets.z0; beam(k, paint("wood", 0xa08c70), [-25, y, z + 0.3], [-25, y, z - 1.7], 0.2); k.cable([-25, y - 0.1, z - 1.5], [-25, nets.y + 3.1, z - 1.5], 0, 0.025); k.box("cloth", -25, nets.y + 2.1, z - 1.5, 0.9, 1, 0.9, { solid: false, bevel: 0.1, tint: 0x3f8a7a }); }
+  { const y = nets.y + 8.9, z = nets.z0; beam(k, paint("wood", 0xa08c70), [-25, y, z + 0.3], [-25, y, z - 1.7], 0.2); k.cable([-25, y - 0.1, z - 1.5], [-25, nets.y + 3.1, z - 1.5], 0, 0.025); instead(k, () => k.box("cloth", -25, nets.y + 2.1, z - 1.5, 0.9, 1, 0.9, { solid: false, bevel: 0.1, tint: 0x3f8a7a }), (g) => { const p: V3 = [-25, nets.y + 2, z - 1.5], r: V3 = [0.42, 0.3, 0.4]; bale(g, p, r, 0.25, luck(p, 76)); sling(g, p, r, [-25, nets.y + 3.1, z - 1.5]); }); }
   for (const s of [[11, 30.4, 13.4, 30.4], [26, 30.6, 29.6, 30.6]] as const) fence(k, land, [[s[0], s[1]], [s[2], s[3]]], { kind: "picket", tint: 0xf4f0e6 }); bench(k, at(28, 32.4), Math.PI); bench(k, at(-18, 30.6), Math.PI); item(k, "barrels", 6.2, land.y(6.2, 33), 33, Math.PI / 2);
   for (const [x, z] of [[27.4, 36.2], [-19.4, 33], [12.6, 36.6]] as const) bush(k, at(x, z), { r: 0.9, cell: "birch" });
   // washing between the houses
@@ -165,7 +198,7 @@ function home(k: Kit, st: Style) {
   // a white church with a spire you can see from the water
   const w = paint("siding", 0xf0ece4); mass(k, { ...church, floors: 1, style: { ...st, wall: w, storey: 4.6, roof: { kind: "gable", m: paint("slate", 0xb8bcc4), pitch: 0.9, over: 0.3 }, arch: true, window: { ...RED.window, kind: "lattice", h: 2.6, w: 1.1, sill: 1.1, every: 3.3, boxes: 0 } }, ridge: "z", faces: ["x-", "x+", "z-", "z+"], doors: [["z+", 28]] });
   const y = church.y, tz = 80.4; k.box("siding", 28, y - 0.6, tz, 3.4, 8.1, 3.4, { tint: w.tint, bevel: 0.03 }); for (const e of [-1, 1]) for (const g of [-1, 1]) k.box("limewash", 28 + e * 1.55, y + 7.5, tz + g * 1.55, 0.3, 2.3, 0.3, { tint: 0xf4f0e6, bevel: 0 }); k.slab("limewash", 26, 30, y + 9.8, y + 10.05, tz - 2, tz + 2, { tint: 0xf4f0e6, bevel: 0.03 }); k.cyl("slate", 28, y + 10.05, tz, 2.3, 0.05, 6, 4, { yaw: Math.PI / 4, tint: 0xb8bcc4 }); for (const s of ["x-", "x+", "z-", "z+"] as const) rail(k, s[0] === "x" ? [28 + (s === "x+" ? 1.6 : -1.6), y + 7.5, tz - 1.6] : [26.4, y + 7.5, tz + (s === "z+" ? 1.6 : -1.6)], s[0] === "x" ? [28 + (s === "x+" ? 1.6 : -1.6), y + 7.5, tz + 1.6] : [29.6, y + 7.5, tz + (s === "z+" ? 1.6 : -1.6)], "wood", 0xf4f0e6, 0.9); k.dome("paint", 28, y + 8.7, tz, 0.45, 1.1, 0xc8a040, false);
-  stoneWall(k, land, [[21, 80], [20.6, 88], [21, 99]], { h: 1 }); stoneWall(k, land, [[21, 80], [26, 78.4]], { h: 1 }); for (let i = 0; i < 9; i++) { const gx = 34.6 + (i % 3) * 1.7, gz = 84 + Math.floor(i / 3) * 3.2, g = at(gx, gz); k.box("greyRock", g[0], g[1] - 0.2, g[2], 0.6, 1.1 + (i % 2) * 0.2, 0.14, { tint: 0xd8d8d0, bevel: 0.03, roll: k.rand(-0.06, 0.06) }); }
+  stoneWall(k, land, [[21, 80], [20.6, 88], [21, 99]], { h: 1 }); stoneWall(k, land, [[21, 80], [26, 78.4]], { h: 1 }); for (let i = 0; i < 9; i++) { const gx = 34.6 + (i % 3) * 1.7, gz = 84 + Math.floor(i / 3) * 3.2, g = at(gx, gz), roll = k.rand(-0.06, 0.06); grave(k, g, i, () => k.box("greyRock", g[0], g[1] - 0.2, g[2], 0.6, 1.1 + (i % 2) * 0.2, 0.14, { tint: 0xd8d8d0, bevel: 0.03, roll })); }
   van(k, [-19, 9.02, 107], 0.3, { tint: 0xd8a040, worn: 0.3 }); fishingBoat(k, [19.6, 9, 106], 0.4, { ashore: true, tint: plan.by(0xa83a30, 0x2f5f8f) }); crates(k, [-9, 9, 101.4], 0.2); barrels(k, [8, 9, 101], 4, true); pallet(k, [2, 9, 100.6], 0.1, { n: 4, load: "boxes" }); skiff(k, [5.2, 9.6, 103.4], Math.PI / 2, { over: true }); lampPost(k, [-13.8, 9, 101], 0, { kind: "street", h: 5 }); lampPost(k, [13.8, 9, 101], 0, { kind: "street", h: 5 });
   for (const x of [-30, 31]) fence(k, land, [[x, 103], [x * 1.04, 112], [x, 120]], { kind: "rail" }); scatter(k, land, [-74, 74], [100, 126], 44, 5, (p, i) => pine(k, p, { scots: i % 2 === 0, h: k.rand(6, 11) }), (x, z) => Math.abs(x) > 34 || z > 121); tufts(k, land, [-32, 32], [98, 124], 160, { cell: "grass", tint: 0xe8e4b0 });
 }
@@ -175,7 +208,7 @@ function middle(k: Kit) {
   land.build(k); trawler(k, 2, MUD); highBridge(k, BX, ROAD, 32, -1.4); lighthouse(k, LIGHT, 3.5, 0);
   k.slab("mossRock", LIGHT - 6, LIGHT - 2.6, 2.6, 3.52, -1.6, 1.6, { bevel: 0.05, tint: 0xd0d0c8 });
   // the bridge isn't empty: a van that stopped for the view and what the road men left
-  for (const s of [-1, 1]) { crate(k, [BX - 1.7, ROAD, s * 10.6], 1.1, 0.2); crate(k, [BX + 1.6, ROAD, s * 22], 1.1, -0.2); crate(k, [BX + 1.5, ROAD, s * 20.8], 0.9, 0.3); k.box("paint", BX + 1.5, ROAD, s * 5, 1.6, 0.95, 0.6, { tint: 0xd8402c, bevel: 0.04 }); } van(k, [BX - 0.9, ROAD + 0.01, 0], 0.05, { tint: 0x3f7a9a, camper: true });
+  for (const s of [-1, 1]) { crate(k, [BX - 1.7, ROAD, s * 10.6], 1.1, 0.2); crate(k, [BX + 1.6, ROAD, s * 22], 1.1, -0.2); crate(k, [BX + 1.5, ROAD, s * 20.8], 0.9, 0.3); instead(k, () => k.box("paint", BX + 1.5, ROAD, s * 5, 1.6, 0.95, 0.6, { tint: 0xd8402c, bevel: 0.04 }), (g) => barrier(g, [BX + 1.5, ROAD, s * 5])); } seen(k, (g) => bridgework(g, BX, ROAD, 32)); van(k, [BX - 0.9, ROAD + 0.01, 0], 0.05, { tint: 0x3f7a9a, camper: true });
   // the water that stayed behind, and the sea past the light
   const sheet = (x0: number, x1: number, z: number, y: number) => { for (let x = x0; x < x1; x += 30) flat(k, "sea", [[x, y, z], [x + 30, y, z], [x + 30, y, -z], [x, y, -z]], 0xffffff, false); }; sheet(-90, 90, 27, WATER); sheet(90, 420, 60, WATER); sheet(-420, -90, 60, WATER);
   hemIn(k, [-X, X], [-Z, Z], 40, -8); horizon(k, "snowyMountains", { r: 250, y: -2 });
@@ -190,7 +223,7 @@ function fights(b: Built[], v: Built[]) {
   for (const s of b) { plan.guard(s.windows.flat()); } for (const s of v) { plan.guard(s.windows.flat()); plan.guard(s.doors[0]!.slice(0, 1), { aside: 0.95 }); }
   q(-3.6, 22.6, -5.6, 21); q(26.8, 23, 25.4, 21.4); q(-24.6, 22.6, -23, 21.2); q(38, 22, 38.4, 19.6); q(6.6, 19, 4.6, 18.4); q(-20, 25, -19.6, 21);
   g(-13, 47.4, -16, 47.2, far); g(24, 47.6, 27, 47.4, far); g(13, 60.4, 10.6, 57); g(-20, 55.4, -17.8, 54); g(-8.4, 62, -7, 60.4); g(28, 64.4, 26.6, 61);
-  g(-55, 44.6, -56, 38, far); g(-47, 40.4, -45, 37.6, far); g(-64.4, 50.6, -62.4, 47); g(54, 38.6, 52, 38.6, far); g(64, 32.4, 61.8, 29); g(50.4, 29, 48, 27); g(46.4, 11, 45, 8.6); { const y = BUILD + 2.98; plan.post([63.4, y, 51], [65.4, y, 50.6], far); } g(-49.5, 15.5, -49.5, 13.5); g(-49.6, 7.4, -47, 4);
+  g(-55, 44.6, -56, 38, far); g(-47, 40.4, -45, 37.6, far); g(-64.4, 50.6, -62.4, 47); g(54, 38.6, 52, 38.6, far); g(64, 32.4, 61.8, 29); g(50.4, 29, 48, 27); g(46.4, 11, 45, 8.6); { const y = BUILD + 2.98; plan.post([63.4, y, 51], [65.4, y, 50.6], far); } plan.post([55.5, 9.6, 44.9], [55.5, 9.6, 43.1], far); g(-49.5, 15.5, -49.5, 13.5); g(-49.6, 7.4, -47, 4);
 }
 const across = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()], on = (x: number, z: number): V3 => at(x, z);
 const stockfish: MapPlan = {
