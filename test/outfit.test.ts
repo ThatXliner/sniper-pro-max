@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { PISTOL, RIFLES, SIDEARMS, STOCK, drawTime, loadSettings, type Settings } from "../src/game/config";
-import { compare, favourites, outfit, takeFirst, takeSecond } from "../src/game/outfit";
+import { CARD_PX, compare, favourites, outfit, snapAlong, takeFirst, takeSecond } from "../src/game/outfit";
 
 const fresh = (over: Partial<Settings> = {}): Settings => { const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => null } as unknown as Storage; try { return { ...loadSettings(), ...over }; } finally { globalThis.localStorage = was; } };
 globalThis.localStorage ??= { getItem: () => null, setItem() {} } as unknown as Storage;
@@ -45,4 +45,8 @@ test("the row of guns mid-match is the ten you use most, and always the one you'
   expect(all.length).toBeGreaterThan(10); expect(favourites(all, () => 0, 0)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   const used = favourites(all, n({ [all[12]!.rifle]: 9, [all[4]!.rifle]: 30, [all[7]!.rifle]: 9 }), 0); expect(used.slice(0, 4)).toEqual([4, 7, 12, 0]); expect(used).toHaveLength(10); expect(new Set(used).size).toBe(10);
   const odd = favourites(all, () => 0, 11); expect(odd).toHaveLength(10); expect(odd).toContain(11); expect(odd.slice(0, 9)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+});
+test("sideways mouse moves the pick a card at a time, held at the ends", () => {
+  expect(snapAlong(3, 10, CARD_PX - 1)).toEqual([3, CARD_PX - 1]); expect(snapAlong(3, 10, CARD_PX * 2 + 5)).toEqual([5, 5]); expect(snapAlong(3, 10, -CARD_PX - 5)).toEqual([2, -5]);
+  expect(snapAlong(8, 10, CARD_PX * 5)).toEqual([9, 0]); expect(snapAlong(9, 10, 30)).toEqual([9, 0]); expect(snapAlong(0, 10, -30)).toEqual([0, 0]); expect(snapAlong(9, 10, -30)).toEqual([9, -30]);
 });

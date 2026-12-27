@@ -20,6 +20,13 @@ export function favourites(all: Loadout[], uses: (l: Loadout) => number, now: nu
   const top = all.map((l, i) => ({ i, n: uses(l) })).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, most).map((x) => x.i);
   if (all[now] && !top.includes(now)) top[top.length - 1] = now; return top;
 }
+/** Sideways mouse travel, in px, that moves the row's pick one card over. */
+export const CARD_PX = 70;
+/** Moves the pick `at` along `n` cards by `travel` px of sideways mouse, a card each `CARD_PX`, held at the ends. Returns the card and the travel still owed. */
+export function snapAlong(at: number, n: number, travel: number): [at: number, travel: number] {
+  const steps = Math.trunc(travel / CARD_PX), to = Math.min(n - 1, Math.max(0, at + steps)), left = travel - steps * CARD_PX;
+  return [to, to !== at + steps || (to === 0 && left < 0) || (to === n - 1 && left > 0) ? 0 : left];
+}
 /** Puts a sidearm in slot 2. */
 export function takeSecond(s: Settings, id: string) { if (!SIDEARMS.some((r) => r.id === id)) return; s.second = id; saveSettings(s); }
 export function outfit(s: Settings, room?: Rules | null): Outfit {
