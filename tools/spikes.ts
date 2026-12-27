@@ -1,7 +1,7 @@
 /**
  * Where a match's long frames come from: `bun tools/spikes.ts <dist> [map] [firefox|chrome|path to a Firefox] [high|medium|low] [seconds] [--quiet] [--cold]`. Needs `bun run build` first.
  * Plays a real match at the size of a Mac's screen and lists every frame over 25 ms with what ran in it. It rings the map's first bell every 20 s unless it's --quiet. With --cold the shaders are ones this Mac has never built, as after an update. The page writes everything down for itself, so it works in any Firefox.
- * Lengths depend on what else the machine is doing. Shaders built during the match don't: there should be none, and it fails if there are.
+ * Lengths depend on what else the machine is doing. Shaders built during the match don't: there should be none, and it fails if there are, or if the page had an error.
  */
 import { chromium } from "playwright-core";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -45,4 +45,4 @@ const held = (f: Frame) => (got.late ?? []).reduce((n, [a, b]) => n + Math.max(0
 console.log(`Not counting frames when an idle thread was kept waiting too: over 25 ms: ${own.length}, over 50: ${own.filter((f) => f.gap > 50).length}, over 100: ${own.filter((f) => f.gap > 100).length}`);
 const late = got.frames.filter((f) => f.notes.some((n) => n.endsWith("shaders built"))); console.log(`Frames that built a shader: ${late.length ? late.map((f) => `${f.gap.toFixed(0)} ms at ${f.t.toFixed(1)} s (${f.programs})`).join(", ") : "none"}`);
 for (const f of got.frames.filter((f) => f.gap > 25).sort((a, b) => b.gap - a.gap).slice(0, 25)) console.log(`  ${f.t.toFixed(1)} s: ${f.gap.toFixed(0)} ms, ${f.js.toFixed(0)} of it in the game, an idle thread held up for ${held(f).toFixed(0)}. ${f.notes.join(", ")} | ${Object.entries(f.ran).filter(([, [ms]]) => ms >= 1).sort((a, b) => b[1][0] - a[1][0]).slice(0, 7).map(([k, [ms, n]]) => `${k} ${ms.toFixed(0)} ms${n > 1 ? ` x${n}` : ""}`).join(", ")}`);
-process.exit(late.length ? 1 : 0);
+process.exit(late.length || got.errors.length ? 1 : 0);

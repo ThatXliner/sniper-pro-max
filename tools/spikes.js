@@ -20,6 +20,7 @@ const run = async () => {
   // which thing was being drawn, when drawing one takes long
   const draw = g.pipe.renderer.renderBufferDirect; g.pipe.renderer.renderBufferDirect = function (cam, scene, geo, mat, o, group) { const s = now(); draw.call(this, cam, scene, geo, mat, o, group); const ms = now() - s; if (ms > 6) notes.push(`drew ${o.name || o.parent?.name || o.type} ${mat.name || mat.type} #${o.id} ${ms.toFixed(0)} ms`); };
   const strike = g.bells.strike.bind(g.bells); g.bells.strike = (...a) => { notes.push("bell struck"); strike(...a); };
+  g.scene.traverse((o) => { if (o.isLight && o.layers.mask !== -1) errors.push(`${o.type} isn't on every layer, so every shader is looked up again every frame (see everywhere in lighting.ts)`); });
   const frames = [], info = g.pipe.renderer.info, T = now(), programs = info.programs.length; let last = 0, smoke = 8, ring = 12, over = false, kills = 0, deaths = 0, alive = true;
   const tap = (a) => { g.input.press(a); setTimeout(() => g.input.release(a), 60); }, props = [[14, "knife", () => tap("knife")], [16, "primary", () => tap("primary")], [18, "second gun", () => tap("secondary")], [20, "primary", () => tap("primary")], [24, "can", () => { g.gadgets.sipping = 0; }]];
   const frame = g.frame.bind(g); g.frame = (dt) => {
