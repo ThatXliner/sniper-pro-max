@@ -1,56 +1,68 @@
 /** Takes away the faces in Crossing Guard that nobody can get to see, which pays for the small things people do. The bake and everybody's feet keep them. */
 import type { Kit } from "../../kit";
-import { surfaceOf } from "../../surfaces";
+import type { SurfaceId } from "../../surfaces";
 
 export interface Thin { min: readonly number[]; max: readonly number[]; /** which way the sun is, which still needs the faces it lands on */ sun: readonly number[]; /** houses: x from and to, z from and to, and how thick their walls are. What's flat against a wall has its back to it */ houses: readonly (readonly [number, number, number, number, number])[]; /** the highest floor at or under this spot. Null where nothing goes */ floor: (x: number, y: number, z: number) => number | null }
 /** Lower than anybody's eyes get, sliding included. */
 const EYES = 0.4;
+/** What enough of faces the wrong way to be worth going over. Everything else on the map is twice the triangles for a quarter of the gain. */
+const WORTH: readonly SurfaceId[] = ["enamel", "wood", "limewash", "woodLight", "pane", "parquet", "tyre", "roof"];
 
-/** Boxes get square edges where a rounded one would never show: across the wall round the map, and on bars so thin the rounding is about a centimetre. Feet and the bake always had square ones. */
+/** Boxes get square edges where a rounded one would never show: across the wall round the map, and on bars so thin the rounding is a centimetre and a half. Feet and the bake always had square ones. */
 export function square(k: Kit, x0: number, x1: number, z1: number) {
-  const box = k.box.bind(k); k.box = (s, x, y, z, w, h, d, o = {}) => box(s, x, y, z, w, h, d, Math.min(o.bevel ?? 0.025, w / 4, h / 4, d / 4) < (s === "enamel" || Math.min(w, h, d) * 6 < Math.max(w, h, d) ? 0.013 : 0.0105) || Math.abs(z) > z1 || x < x0 || x > x1 ? { ...o, bevel: 0 } : o);
+  const box = k.box.bind(k); k.box = (s, x, y, z, w, h, d, o = {}) => box(s, x, y, z, w, h, d, o.bevel !== 0 && (Math.min(o.bevel ?? 0.025, w / 4, h / 4, d / 4) < (s === "enamel" || Math.min(w, h, d) * 6 < Math.max(w, h, d) ? 0.0165 : 0.0105) || Math.abs(z) > z1 || x < x0 || x > x1) ? { ...o, bevel: 0 } : o);
 }
 export function thin(k: Kit, o: Thin) {
-  for (const [id, b] of k.batches) {
-    const s = surfaceOf(id); if (s.leaf || s.doubleSide || s.decal) continue;
-    const kept: number[] = [], P = b.pos;
-    for (let i = 0; i < b.idx.length; i += 3) {
-      const [a, c, d] = [b.idx[i]! * 3, b.idx[i + 1]! * 3, b.idx[i + 2]! * 3], ux = P[c]! - P[a]!, uy = P[c + 1]! - P[a + 1]!, uz = P[c + 2]! - P[a + 2]!, wx = P[d]! - P[a]!, wy = P[d + 1]! - P[a + 1]!, wz = P[d + 2]! - P[a + 2]!;
-      const n = [uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx], L = Math.hypot(n[0]!, n[1]!, n[2]!); if (L < 1e-9) continue;
-      let front = 0; for (let e = 0; e < 3; e++) front += Math.max(n[e]! * (o.min[e]! - P[a + e]!), n[e]! * (o.max[e]! - P[a + e]!));
+  const [ax, ay, az] = o.min as [number, number, number], [bx, by, bz] = o.max as [number, number, number], [sx, sy, sz] = o.sun as [number, number, number];
+  for (const id of WORTH) {
+    const b = k.batches.get(id); if (!b) continue;
+    const P = b.pos, I = b.idx; let w = 0;
+    for (let i = 0; i < I.length; i += 3) {
+      const a = I[i]! * 3, c = I[i + 1]! * 3, d = I[i + 2]! * 3, x = P[a]!, y = P[a + 1]!, z = P[a + 2]!, ux = P[c]! - x, uy = P[c + 1]! - y, uz = P[c + 2]! - z, wx = P[d]! - x, wy = P[d + 1]! - y, wz = P[d + 2]! - z;
+      const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, L = Math.sqrt(nx * nx + ny * ny + nz * nz); if (L < 1e-9) continue;
       // its back is to the whole map, and the sun has something else to land on
-      if (front <= 0 && n[0]! * o.sun[0]! + n[1]! * o.sun[1]! + n[2]! * o.sun[2]! <= 0.02 * L) continue;
+      if (nx * ((nx > 0 ? bx : ax) - x) + ny * ((ny > 0 ? by : ay) - y) + nz * ((nz > 0 ? bz : az) - z) <= 0 && nx * sx + ny * sy + nz * sz <= 0.02 * L) continue;
       // the edges of window bars and frames across the wall round the map
-      if ((id === "enamel" ? Math.abs(n[2]!) < 0.5 * L : id === "limewash" && Math.abs(n[0]!) > 0.95 * L && L < 0.2) && Math.abs(P[a + 2]!) > o.max[2]! - 0.6) continue;
+      if ((id === "enamel" ? Math.abs(nz) < 0.5 * L : id === "limewash" && Math.abs(nx) > 0.95 * L && L < 0.2) && Math.abs(z) > bz - 0.6) continue;
       // it lies on the ground, or on a floor, looking down
-      if (n[1]! < -0.8 * L) { const x = (P[a]! + P[c]! + P[d]!) / 3, y = Math.max(P[a + 1]!, P[c + 1]!, P[d + 1]!), z = (P[a + 2]! + P[c + 2]! + P[d + 2]!) / 3, f = o.floor(x, y, z); if (f !== null && y < f + EYES) continue; }
-      if (against(o.houses, P[a]!, Math.abs(P[a + 2]!), n[0]! / L, (n[2]! / L) * Math.sign(P[a + 2]!))) continue;
-      kept.push(b.idx[i]!, b.idx[i + 1]!, b.idx[i + 2]!);
+      if (ny < -0.8 * L) { const top = Math.max(y, P[c + 1]!, P[d + 1]!), f = o.floor((x + P[c]! + P[d]!) / 3, top, (z + P[c + 2]! + P[d + 2]!) / 3); if (f !== null && top < f + EYES) continue; }
+      if ((Math.abs(nx) >= 0.95 * L || Math.abs(nz) >= 0.95 * L) && against(o.houses, x, Math.abs(z), nx / L, (nz / L) * Math.sign(z))) continue;
+      I[w] = I[i]!; I[w + 1] = I[i + 1]!; I[w + 2] = I[i + 2]!; w += 3;
     }
-    b.idx = kept;
+    I.length = w;
   }
 }
 
 /** Whether a face at x,z looks straight into the wall it's fixed to, from the street or from the room. */
 function against(houses: Thin["houses"], x: number, z: number, nx: number, nz: number) {
-  if (Math.abs(nx) < 0.95 && Math.abs(nz) < 0.95) return false;
-  for (const [x0, x1, z0, z1, T] of houses) { if (x < x0 - 0.1 || x > x1 + 0.1 || z < z0 - 0.1 || z > z1 + 0.1) continue; for (const [deep, look] of [[x - x0, -nx], [x1 - x, nx], [z - z0, -nz], [z1 - z, nz]] as const) if ((look < -0.95 && deep > -0.012 && deep < 0.05) || (look > 0.95 && deep > T - 0.02 && deep < T + 0.045)) return true; }
+  const into = (deep: number, look: number, T: number) => (look < -0.95 && deep > -0.012 && deep < 0.05) || (look > 0.95 && deep > T - 0.02 && deep < T + 0.045);
+  for (const h of houses) { const x0 = h[0], x1 = h[1], z0 = h[2], z1 = h[3], T = h[4]; if (x < x0 - 0.1 || x > x1 + 0.1 || z < z0 - 0.1 || z > z1 + 0.1) continue; if (into(x - x0, -nx, T) || into(x1 - x, nx, T) || into(z - z0, -nz, T) || into(z1 - z, nz, T)) return true; }
   return false;
 }
 
 /** Garden walls that run down the hill, their top bricks without the sides that lie on the wall or face the next brick's foot. */
 export function coping(k: Kit, make: () => void) {
-  const b = k.batches.get("oldBrick"), from = b?.idx.length ?? 0; make(); const c = k.batches.get("oldBrick"); if (!c) return; const idx = c.idx.splice(from), P = c.pos;
-  for (let i = 0; i < idx.length; i += 3) { const [p, q, r] = [idx[i]! * 3, idx[i + 1]! * 3, idx[i + 2]! * 3], u = [0, 1, 2].map((e) => P[q + e]! - P[p + e]!), v = [0, 1, 2].map((e) => P[r + e]! - P[p + e]!), n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!], L = Math.hypot(n[0]!, n[1]!, n[2]!) || 1; if (n[1]! < -0.85 * L || (n[1]! < -0.3 * L && Math.abs(n[2]!) > 0.5 * L)) continue; c.idx.push(idx[i]!, idx[i + 1]!, idx[i + 2]!); }
+  const from = k.batches.get("oldBrick")?.idx.length ?? 0; make(); const c = k.batches.get("oldBrick"); if (!c) return; const { idx: I, pos: P } = c; let w = from;
+  for (let i = from; i < I.length; i += 3) {
+    const p = I[i]! * 3, q = I[i + 1]! * 3, r = I[i + 2]! * 3, ux = P[q]! - P[p]!, uy = P[q + 1]! - P[p + 1]!, uz = P[q + 2]! - P[p + 2]!, vx = P[r]! - P[p]!, vy = P[r + 1]! - P[p + 1]!, vz = P[r + 2]! - P[p + 2]!, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, L = Math.hypot(nx, ny, nz) || 1;
+    if (ny < -0.85 * L || (ny < -0.3 * L && Math.abs(nz) > 0.5 * L)) continue;
+    I[w] = I[i]!; I[w + 1] = I[i + 1]!; I[w + 2] = I[i + 2]!; w += 3;
+  }
+  I.length = w;
 }
 
 /** Sandbags without what the next bag covers: their undersides, and the ends that are pushed into each other. */
 export function packed(k: Kit, line: readonly (readonly [number, number])[], make: () => void) {
-  const b = k.batches.get("cloth"), from = b?.idx.length ?? 0; make(); const c = k.batches.get("cloth"); if (!c) return;
-  const last = [line[0]!, line[line.length - 1]!], runs = line.slice(1).map((q, i) => { const p = line[i]!, L = Math.hypot(q[0] - p[0], q[1] - p[1]); return { p, d: [(q[0] - p[0]) / L, (q[1] - p[1]) / L] as const, L }; }), idx = c.idx.splice(from);
-  for (let i = 0; i < idx.length; i += 3) {
-    const t = [idx[i]! * 3, idx[i + 1]! * 3, idx[i + 2]! * 3], N = [0, 1, 2].map((e) => t.reduce((s, q) => s + c.nor[q + e]!, 0) / 3), x = c.pos[t[0]!]!, z = c.pos[t[0]! + 2]!, near = runs.reduce((m, r) => { const s = Math.min(r.L, Math.max(0, (x - r.p[0]) * r.d[0] + (z - r.p[1]) * r.d[1])), far = Math.hypot(x - r.p[0] - r.d[0] * s, z - r.p[1] - r.d[1] * s); return far < m.far ? { far, r } : m; }, { far: Infinity, r: runs[0]! }).r;
-    if (N[1]! < -0.62 || (Math.abs(N[0]! * near.d[0] + N[2]! * near.d[1]) > 0.94 && last.every(([u, v]) => Math.hypot(x - u, z - v) > 0.5))) continue;
-    c.idx.push(idx[i]!, idx[i + 1]!, idx[i + 2]!);
+  const from = k.batches.get("cloth")?.idx.length ?? 0; make(); const c = k.batches.get("cloth"); if (!c) return;
+  const { idx: I, pos: P, nor: N } = c, [ax, az] = line[0]!, [bx, bz] = line[line.length - 1]!, runs = line.slice(1).map((q, i) => { const p = line[i]!, L = Math.hypot(q[0] - p[0], q[1] - p[1]); return { x: p[0], z: p[1], dx: (q[0] - p[0]) / L, dz: (q[1] - p[1]) / L, L }; }); let w = from;
+  for (let i = from; i < I.length; i += 3) {
+    const a = I[i]! * 3, b = I[i + 1]! * 3, d = I[i + 2]! * 3; if ((N[a + 1]! + N[b + 1]! + N[d + 1]!) / 3 < -0.62) continue;
+    const x = P[a]!, z = P[a + 2]!, nx = (N[a]! + N[b]! + N[d]!) / 3, nz = (N[a + 2]! + N[b + 2]! + N[d + 2]!) / 3;
+    if (nx * nx + nz * nz > 0.88 && (x - ax) ** 2 + (z - az) ** 2 > 0.25 && (x - bx) ** 2 + (z - bz) ** 2 > 0.25) {
+      let far = Infinity, along = 0; for (const r of runs) { const s = Math.min(r.L, Math.max(0, (x - r.x) * r.dx + (z - r.z) * r.dz)), u = x - r.x - r.dx * s, v = z - r.z - r.dz * s, q = u * u + v * v; if (q < far) { far = q; along = Math.abs(nx * r.dx + nz * r.dz); } }
+      if (along > 0.94) continue;
+    }
+    I[w] = I[i]!; I[w + 1] = I[i + 1]!; I[w + 2] = I[i + 2]!; w += 3;
   }
+  I.length = w;
 }

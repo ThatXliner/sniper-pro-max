@@ -1,10 +1,11 @@
+import { instead, seen } from "../parts/hand";
 import type { Kit, MapPlan } from "../kit";
 import type { SurfaceId } from "../surfaces";
 import { building, chimney, mass, skyline, STYLES, type Built, type Style } from "../parts/buildings";
 import { beam, IRON, paint, pole, prism, STONE, type Face, type Rect, type V2, type V3 } from "../parts/forms";
 import { birch, broadleaf, bush, clump, cypress, ivy } from "../parts/green";
 import { clamp, noise, smooth } from "../parts/ground";
-import { instead, seen } from "../parts/hand";
+import { inked } from "./crossingguard/inked";
 import { item, seating, signboard } from "../parts/inside";
 import { column, lowWall } from "../parts/masonry";
 import { lit } from "../parts/moods";
@@ -17,7 +18,7 @@ import { across as overLane, attic, balconies, bar, crest, portico, quoins, shad
 import { hopscotch, lollipop, orpheum, stop, stripes, under } from "./crossingguard/kerbside";
 import { grubby, scars } from "./crossingguard/scars";
 import { altar, bed, candle, coped, drift, garage, hymns, paving, shedFront, shelter, tombFront } from "./crossingguard/outdoors";
-import { bank, hotel, runner } from "./crossingguard/rooms";
+import { bank, hotel, plainer, runner } from "./crossingguard/rooms";
 import { coping, packed, square, thin } from "./crossingguard/thin";
 import { parked } from "./crossingguard/trams";
 import { strewn } from "./crossingguard/rubble";
@@ -33,8 +34,8 @@ const plan = new Plan("mirror"), KERB = 0.12, FRONT = 9, BACK = 21, END = 50, X0
 /** Height of the hill. Flat at both ends, where the picture house and the church stand. */
 const hill = (x: number) => { const t = clamp((x + 60) / 114); return 8.3 * (t * 0.86 + 0.14 * smooth(0, 1, t)); };
 const HOLES: [x: number, z: number, r: number, deep: number][] = [[-49, 1.5, 2.6, 0.7], [-13, 4.6, 1.9, 0.5], [27, 3.6, 2.4, 0.65], [-26, 42, 2.4, 0.6], [30, 41, 2.2, 0.6], [-64, 27, 2.6, 0.8], [62, 24, 2.2, 0.6]];
-const soft = (x: number, z: number) => { const a = Math.abs(z); return (noise(x / 5, a / 5) - 0.5) * 0.34 * smooth(BACK + 0.5, BACK + 4, a) * smooth(10, 13, Math.abs(x)); };
-const crater = (x: number, z: number) => HOLES.reduce((s, [u, v, r, d]) => { const q = Math.hypot(x - u, Math.abs(z) - v) / r; return s - d * smooth(1, 0.15, q) + d * 0.28 * smooth(0.8, 1.05, q) * smooth(1.6, 1.05, q); }, 0);
+const soft = (x: number, z: number) => { const a = Math.abs(z); return a <= BACK + 0.5 || Math.abs(x) <= 10 ? 0 : (noise(x / 5, a / 5) - 0.5) * 0.34 * smooth(BACK + 0.5, BACK + 4, a) * smooth(10, 13, Math.abs(x)); };
+const crater = (x: number, z: number) => { let s = 0; const a = Math.abs(z); for (const [u, v, r, d] of HOLES) { const far = r * 1.6, dx = x - u, dz = a - v; if (dx > far || dx < -far || dz > far || dz < -far) continue; const q = Math.hypot(dx, dz) / r; s = s - d * smooth(1, 0.15, q) + d * 0.28 * smooth(0.8, 1.05, q) * smooth(1.6, 1.05, q); } return s; };
 const y = (x: number, z: number) => { const a = Math.abs(z), paved = a >= 6 && a < FRONT && (x < -10 || x > 10) && x < 55; return hill(x) + soft(x, z) + crater(x, z) + (paved ? KERB : 0); }, land = { y };
 const on = (x: number, z: number, up = 0): V3 => [x, y(x, z) + up, z], floorAt = (x: number) => hill(x) + KERB + 0.04;
 
@@ -45,7 +46,7 @@ const SUB = hill(8) - 3.45;
 const sandbags = (k: Kit, on: typeof land, line: V2[], rows: number) => packed(k, line, () => bags(k, on, line, rows));
 /** Every floor in every building, for telling what lies on one. Nothing in the subway counts, since people look up out of it. */
 const STOREYS: [Rect, number[]][] = [[LOW, [0, 1, 2, 3].map((i) => F.low + i * H.low)], [HOTEL, [0, 1, 2, 3].map((i) => F.hotel + i * H.hotel)], [BANK, [0, 1, 2].map((i) => F.bank + i * H.bank)], [HIGH, [0, 1, 2, 3].map((i) => F.high + i * H.high)]];
-const floorUnder = (x: number, up: number, z: number) => { const a = Math.abs(z); if (x < X0 || x > X1 || a > END || (x > 6.6 && x < 9.4 && a < 18.4)) return null; const own = STOREYS.find(([[x0, x1, z0, z1]]) => x > x0 - 1.4 && x < x1 + 1.4 && a > z0 && a < z1); return own ? own[1].findLast((f) => f <= up + 0.05) ?? y(x, z) : y(x, z); };
+const floorUnder = (x: number, up: number, z: number) => { const a = Math.abs(z); if (x < X0 || x > X1 || a > END || (x > 6.6 && x < 9.4 && a < 18.4)) return null; const own = STOREYS.find(([[x0, x1, z0, z1]]) => x > x0 - 1.4 && x < x1 + 1.4 && a > z0 && a < z1); const f = own?.[1].findLast((q) => q <= up + 0.05); return f ?? (/* well clear of the hill, so no need to know exactly */ up > hill(x) + 2 ? null : y(x, z)); };
 
 function ground(k: Kit) {
   const lay = (s: SurfaceId, [a, b, c, d]: Rect, tint: number, up = 0, holes: Rect[] = []) => k.field(s, { x0: a, z0: c, step: 1, nx: b - a, nz: d - c }, (x, z) => hill(x) + soft(x, z) + crater(x, z) + up, (x, z) => { const v = 0.84 + 0.3 * noise(x / 4, z / 4) - 0.25 * smooth(-0.05, -0.4, crater(x, z)); return [((tint >> 16) / 255) * v, (((tint >> 8) & 255) / 255) * v, ((tint & 255) / 255) * v]; }, { skip: (x, z) => holes.some((h) => x >= h[0] && x < h[1] && z >= h[2] && z < h[3]) });
@@ -219,6 +220,6 @@ const crossingguard: MapPlan = {
   spawns: plan.spawns([[-60, 47.6], [-57.4, 47.8], [-20.6, 47.6], [-17.8, 47.8], [-15, 47.6], [19.4, 47.6], [22, 47.8], [24.4, 47.6], [41.6, 47.6], [45, 47.8]].map(([x, z]) => on(x!, z!))),
   posts: plan.posts, menu: { pos: [-20, 12, -3], look: [40, 11, 3] },
   ambience: [{ cue: "wind", at: [59, 20, 0], radius: 40, gain: 0.7 }, { cue: "creak", at: [-2.5, 5, 0], radius: 16, gain: 0.6 }, { cue: "creak", at: [-45, 6, 14], radius: 14, gain: 0.5 }, { cue: "creak", at: [-45, 6, -14], radius: 14, gain: 0.5 }],
-  build: (k) => { square(k, X0 - 0.4, X1 + 0.2, END + 0.3); plan.build(k, half, middle); thin(k, { min: [X0 - 1, -2.4, -END - 1], max: [X1 + 1, 27, END + 1], sun: [-0.79, 0.61, 0], houses: [[...HOTEL, 0.34], [...BANK, 0.32], [...LOW, 0.34], [...HIGH, 0.34]], floor: floorUnder }); },
+  build: (k) => { square(k, X0 - 0.4, X1 + 0.2, END + 0.3); plan.build(k, half, middle); plainer(k); inked(k); thin(k, { min: [X0 - 1, -2.4, -END - 1], max: [X1 + 1, 27, END + 1], sun: [-0.79, 0.61, 0], houses: [[...HOTEL, 0.34], [...BANK, 0.32], [...LOW, 0.34], [...HIGH, 0.34]], floor: floorUnder }); },
 };
 export default crossingguard;

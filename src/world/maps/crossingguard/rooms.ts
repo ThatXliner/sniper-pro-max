@@ -1,8 +1,8 @@
 /** Inside the hotel and the bank: what's papered, panelled and hung on the walls, where it's come off, and what stands where people used to queue. */
 import { Kit } from "../../kit";
 import type { Built } from "../../parts/buildings";
-import { opposite, paint, pole, sign, spot, step, type Dir, type Face, type Gap, type Rect, type V2, type V3 } from "../../parts/forms";
-import { lathe, luck, near, seen, type Luck } from "../../parts/hand";
+import { opposite, paint, pole, sign, spot, step, type Dir, type Face, type Gap, type Paint, type Rect, type V2, type V3 } from "../../parts/forms";
+import { lathe, luck, near, seen, turned, type Luck } from "../../parts/hand";
 import { propOf } from "../../props";
 import { item, poster } from "../../parts/inside";
 import { limb, mix, noise, rgb, skin } from "../../parts/mesh";
@@ -31,6 +31,13 @@ const free = (from: number, to: number, gaps: readonly Gap[], lo: number, hi: nu
 const batten = (f: Face, a: number, b: number, y: number, h: number, out: number, tint: number) => { const right = f.side === "z+" || f.side === "x-", [p, q] = right ? [a, b] : [b, a]; for (const [lo, hi, d0, d1] of [[y, y + h, out, out], [y + h, y + h, out, 0], [y, y, 0, out]] as const) flat(f.k, "wood", [spot(f, p, lo, d0), spot(f, q, lo, d0), spot(f, q, hi, d1), spot(f, p, hi, d1)], tint, false); };
 const pane = (f: Face, a: number, b: number, lo: number, hi: number, out: number, tint: number, s: Parameters<typeof flat>[1] = "paint") => { const right = f.side === "z+" || f.side === "x-", [p, q] = right ? [a, b] : [b, a]; flat(f.k, s, [spot(f, p, lo, out), spot(f, q, lo, out), spot(f, q, hi, out), spot(f, p, hi, out)], tint, false); };
 
+/** Paper that's gone dark with wet, from `lo` to `hi` and from one shade to another, further in some places than in others. It's the paper itself, so nothing has to be drawn over it. */
+function damp(f: Face, m: Paint, runs: readonly V2[], lo: number, hi: number, foot: number, head: number, s: number, out = 0.003) {
+  const right = f.side === "z+" || f.side === "x-", c = rgb(m.tint), dark = Math.min(foot, head), rows = [0, 0.45, 1];
+  for (const [a, b] of runs) { const N = Math.max(1, Math.round((b - a) / 1.3)), u = (i: number) => mix(a, b, (right ? i : N - i) / N), y = (j: number) => mix(lo, hi, rows[j]!);
+    skin(f.k, m.surf, Array.from({ length: N + 1 }, (_, i) => rows.map((_t, j) => spot(f, u(i), y(j), out))), { solid: false, soup: false, uv: (i, j) => [u(i), y(j)], tint: (i, j) => {
+      const w = noise(u(i) * 0.8 + s, s), wet = foot < head ? 1 - rows[j]! : rows[j]!, v = Math.min(1, wet === 0 ? 1 : mix(dark, 1, wet === 1 ? w * 0.5 : 0.35 + w * 0.75)); return [c[0] * v, c[1] * v * (0.985 + 0.015 * v), c[2] * v * (0.94 + 0.06 * v)]; } }); }
+}
 /** Panels to the waist, striped paper to a rail, and plaster and brick where it let go. */
 export function papered(w: Wall, y: number, high: number, look: Look) {
   const { face: f, from, to, gaps } = w, l = luck(spot(f, from, y, 0), 31), D = 0.92, top = y + high - 0.34, rail = near(l, look.rail, 0.05);
@@ -38,12 +45,13 @@ export function papered(w: Wall, y: number, high: number, look: Look) {
   for (const [a, b] of free(from, to, gaps, top - 0.02, top + 0.08, 0.16)) batten(f, a, b, top, 0.07, 0.035, rail);
   // paper goes up in lengths. Here and there one has peeled and hangs over itself
   const wide = 0.53, n = Math.floor((to - from) / wide), s = l(0, 60);
+  let run: [from: number, to: number, high: number] | null = null; const up = () => { if (run) { const m = run[2] === top ? top - 0.42 : run[2]; pane(f, run[0], run[1], y + D + 0.06, m, 0.006, look.paper); if (m < top) damp(f, paint("paint", look.paper), [[run[0], run[1]]], m, top, 1, 0.62, s, 0.006); } run = null; };
   for (let i = 0; i < n; i++) { const a = from + i * wide + 0.02, b = a + wide; let hi = top, bare = false; if (!w.calm?.some(([p, q]) => b > p && a < q) && noise(i * 0.45 + s, y) < look.torn) { hi = mix(y + D + 0.2, top, l(0.1, 0.8)); bare = true; }
     const cut = gaps.filter((g) => g.at + g.w / 2 + 0.16 > a && g.at - g.w / 2 - 0.16 < b); if (cut.length) hi = Math.min(hi, ...cut.map((g) => g.lo - 0.2)); if (hi < y + D + 0.15) continue;
-    if (bare && !cut.length) { const c = (a + b) / 2, d = l(0.08, 0.3), drop = l(0.1, 0.3), right = f.side === "z+" || f.side === "x-", [p, q] = right ? [a, b] : [b, a]; flat(f.k, "paint", [spot(f, p, y + D + 0.06, 0.006), spot(f, q, y + D + 0.06, 0.006), spot(f, q, hi - d, 0.006), spot(f, p, hi, 0.006)], look.paper, false); scrap(f.k, [spot(f, p, hi, 0.008), spot(f, q, hi - d, 0.008), spot(f, mix(q, c, 0.2), hi - d - drop, 0.07 + drop * 0.25), spot(f, mix(p, c, 0.3), hi - drop * 1.1, 0.06 + drop * 0.2)], 0xa89c84); } else pane(f, a, b, y + D + 0.06, hi, 0.006, look.paper);
+    if (bare && !cut.length) { const c = (a + b) / 2, d = l(0.08, 0.3), drop = l(0.1, 0.3), right = f.side === "z+" || f.side === "x-", [p, q] = right ? [a, b] : [b, a]; flat(f.k, "paint", [spot(f, p, y + D + 0.06, 0.006), spot(f, q, y + D + 0.06, 0.006), spot(f, q, hi - d, 0.006), spot(f, p, hi, 0.006)], look.paper, false); scrap(f.k, [spot(f, p, hi, 0.008), spot(f, q, hi - d, 0.008), spot(f, mix(q, c, 0.2), hi - d - drop, 0.07 + drop * 0.25), spot(f, mix(p, c, 0.3), hi - drop * 1.1, 0.06 + drop * 0.2)], 0xa89c84); } else if (run && run[2] === hi && a - run[1] < 1e-6) run[1] = b; else { up(); run = [a, b, hi]; }
     pane(f, a + 0.05, a + 0.085, y + D + 0.06, hi - (bare ? 0.32 : 0), 0.0085, look.line); }
+  up();
   const flakes = Math.round(((to - from) / 6) * look.torn * 2.4); for (let i = 0; i < flakes; i++) { const u = l(from + 0.9, to - 0.9), v = l(y + 1.5, top - 0.3), W = l(0.9, 1.9); if (w.calm?.some(([p, q]) => u > p - 0.9 && u < q + 0.9)) continue; mark(f, l.pick(["flakeA", "flakeB", "flakeC"]), u, v, { wide: W, flip: l.one(2), out: 0.011, gaps: [...gaps.map((g) => ({ ...g, w: g.w + 0.34 })), { at: from - 5, w: 10, lo: y - 9, hi: y + 9 }, { at: to + 5, w: 10, lo: y - 9, hi: y + 9 }, { at: (from + to) / 2, w: to - from, lo: top, hi: top + 9 }, { at: (from + to) / 2, w: to - from, lo: y - 9, hi: y + D + 0.07 }] }); mark(f, l.pick(["crackA", "crackB", "crackC"]), u + l(-0.8, 0.8), v + 0.3, { wide: l(0.9, 1.6), tint: 0x3a3028, strength: 0.75, out: 0.0125, gaps: [...gaps, { at: from - 5, w: 10, lo: y - 9, hi: y + 9 }, { at: to + 5, w: 10, lo: y - 9, hi: y + 9 }, { at: u, w: 9, lo: top, hi: top + 9 }] }); }
-  strip(f, "runoff", from, to, top - 0.5, 0.5, { tint: 0x4a3a26, strength: 0.4, out: 0.0135, slide: l(0, 6), gaps: gaps.map((g) => ({ ...g, w: g.w + 0.34 })) });
 }
 /** Every wall of a room inside a house. `inner` lists the doors in the walls between rooms, by side. */
 export function walls(k: Kit, b: Built, [x0, x1, z0, z1]: Rect, y: number, high: number, look: Look, inner: Partial<Record<Dir, number[]>> = {}, calm: Partial<Record<Dir, V2[]>> = {}) {
@@ -51,13 +59,13 @@ export function walls(k: Kit, b: Built, [x0, x1, z0, z1]: Rect, y: number, high:
     const gaps: Gap[] = own ? own.map((d) => ({ at: d, w: 1.5, lo: y, hi: y + 2.33 })) : b.fronts.filter((f) => f.face.side === out).flatMap((f) => f.gaps.map((g) => ({ ...g, w: g.w + 0.1 }))).filter((g) => g.hi > y && g.lo < y + high); papered({ face: { k, side, at }, from: from + 0.01, to: to - 0.01, gaps, calm: calm[out] }, y, high, look); }
 }
 /** What's left on a wall the weather gets at: the seams of its paper, paler where pictures were, one that stayed up, and brick where the plaster went. */
-export function hung(w: Wall, y: number, top: number, plain: boolean) {
+export function hung(w: Wall, y: number, top: number, plain: boolean, paper: Paint) {
   const { face: f, from, to, gaps } = w, L = to - from; if (L < 1.2) return; const l = luck(spot(f, from, y, 0), 33), hits = (a: number, b: number, lo: number, hi: number) => gaps.some((g) => g.at + g.w / 2 + 0.1 > a && g.at - g.w / 2 - 0.1 < b && g.hi > lo && g.lo < hi);
   const frame: Gap[] = [...gaps, { at: from - 5, w: 10, lo: y - 9, hi: y + 9 }, { at: to + 5, w: 10, lo: y - 9, hi: y + 9 }, { at: (from + to) / 2, w: L, lo: top, hi: top + 9 }, { at: (from + to) / 2, w: L, lo: y - 9, hi: y + 0.16 }];
-  if (!plain) { for (const [a, b] of free(from, to, gaps, top - 0.45, top - 0.35, 0.02)) batten(f, a, b, top - 0.42, 0.05, 0.03, 0xe0d0b8); for (let u = from + 0.53; u < to; u += 0.53) if (!l.one(6) && !hits(u, u, y, top)) mark(f, "blotch", u, (y + top) / 2, { wide: 0.05, tint: 0x3a2c1c, strength: 0.0, gaps: frame }); }
-  for (let i = 0, n = Math.round(L / 2.4); i < n; i++) { const u = l(from + 0.6, to - 0.6), v = y + l(1.45, 1.8), W = l(0.42, 0.7), hi = W * l(0.7, 1.3); if (hits(u - W / 2, u + W / 2, v - hi / 2, v + hi / 2)) continue; const right = f.side === "z+" || f.side === "x-", [p, q] = right ? [u - W / 2, u + W / 2] : [u + W / 2, u - W / 2]; if (l.one(2) && !plain) { const tilt = l(-0.06, 0.06); put(f, "wood", u, v - hi / 2, W, hi, 0.025, near(l, 0xa87848)); const inset = 0.05; flat(f.k, "paint", [spot(f, p + Math.sign(q - p) * inset, v - hi / 2 + inset, 0.027), spot(f, q - Math.sign(q - p) * inset, v - hi / 2 + inset, 0.027), spot(f, q - Math.sign(q - p) * inset, v - 0.02 + tilt, 0.027), spot(f, p + Math.sign(q - p) * inset, v + 0.03 - tilt, 0.027)], l.pick([0x5a7a48, 0x4a6a80, 0x8a6a48, 0x7a4a3a]), false); flat(f.k, "paint", [spot(f, p + Math.sign(q - p) * inset, v + 0.03 - tilt, 0.027), spot(f, q - Math.sign(q - p) * inset, v - 0.02 + tilt, 0.027), spot(f, q - Math.sign(q - p) * inset, v + hi / 2 - inset, 0.027), spot(f, p + Math.sign(q - p) * inset, v + hi / 2 - inset, 0.027)], l.pick([0xb8ccd4, 0xe0c8a0, 0xd8d0bc]), false); } else flat(f.k, "paint", [spot(f, p, v - hi / 2, 0.004), spot(f, q, v - hi / 2, 0.004), spot(f, q, v + hi / 2, 0.004), spot(f, p, v + hi / 2, 0.004)], 0xd8ccb0, false); }
+  if (!plain) { for (const [a, b] of free(from, to, gaps, top - 0.45, top - 0.35, 0.02)) batten(f, a, b, top - 0.42, 0.05, 0.03, 0xe0d0b8); for (let u = from + 0.53; u < to; u += 0.53) l.one(6); /* a roll for every length of paper, so what hangs below stays where it was */ }
+  for (let i = 0, n = Math.round(L / 2.4); i < n; i++) { const u = l(from + 0.6, to - 0.6), v = y + l(1.45, 1.8), W = l(0.42, 0.7), hi = W * l(0.7, 1.3); if (hits(u - W / 2, u + W / 2, v - hi / 2, v + hi / 2)) continue; const right = f.side === "z+" || f.side === "x-", [p, q] = right ? [u - W / 2, u + W / 2] : [u + W / 2, u - W / 2]; if (l.one(2) && !plain) { const tilt = l(-0.06, 0.06); put(f, "wood", u, v - hi / 2, W, hi, 0.025, near(l, 0xa87848)); const inset = 0.05; flat(f.k, "paint", [spot(f, p + Math.sign(q - p) * inset, v - hi / 2 + inset, 0.027), spot(f, q - Math.sign(q - p) * inset, v - hi / 2 + inset, 0.027), spot(f, q - Math.sign(q - p) * inset, v - 0.02 + tilt, 0.027), spot(f, p + Math.sign(q - p) * inset, v + 0.03 - tilt, 0.027)], l.pick([0x5a7a48, 0x4a6a80, 0x8a6a48, 0x7a4a3a]), false); flat(f.k, "paint", [spot(f, p + Math.sign(q - p) * inset, v + 0.03 - tilt, 0.027), spot(f, q - Math.sign(q - p) * inset, v - 0.02 + tilt, 0.027), spot(f, q - Math.sign(q - p) * inset, v + hi / 2 - inset, 0.027), spot(f, p + Math.sign(q - p) * inset, v + hi / 2 - inset, 0.027)], l.pick([0xb8ccd4, 0xe0c8a0, 0xd8d0bc]), false); } else flat(f.k, "paint", [spot(f, p, v - hi / 2, 0.0055), spot(f, q, v - hi / 2, 0.0055), spot(f, q, v + hi / 2, 0.0055), spot(f, p, v + hi / 2, 0.0055)], 0xd8ccb0, false); }
   for (let i = 0, n = Math.max(1, Math.round(L / 3.2)); i < n; i++) { const u = l(from + 0.5, to - 0.5), v = l(y + 0.8, top - 0.3); mark(f, l.pick(["flakeA", "flakeB", "flakeC"]), u, v, { wide: l(0.9, 2.1), flip: l.one(2), out: 0.007, gaps: frame }); mark(f, l.pick(["crackA", "crackB", "crackD"]), u + l(-0.6, 0.6), v + 0.2, { wide: l(1.0, 1.9), tint: 0x2a2018, strength: 0.7, out: 0.0085, gaps: frame }); }
-  strip(f, "grime", from, to, y + 0.14, 0.7, { tint: 0x2c2014, strength: 0.6, out: 0.01, gaps, slide: l(0, 6) }); strip(f, "runoff", from, to, top - 1.1, 1.1, { tint: 0x3a2c1c, strength: 0.6, out: 0.0105, gaps, slide: l(0, 6) });
+  damp(f, paper, free(from, to, gaps, y + 0.14, y + 0.84, 0.02), y + 0.16, y + 0.8, 0.5, 1, l(0, 60)); damp(f, paper, free(from, to, gaps, top - 0.9, top, 0.02), top - 0.9, top - 0.002, 1, 0.55, l(0, 60));
 }
 /** Boards up the side of a stair, over what it was made of, with a door to the cupboard under it. `a` is the foot, `b` the head, along z or x. */
 export function boxed(g: Kit, side: Dir, at: number, a: number, b: number, y: number, rise: number, tint: number) {
@@ -117,6 +125,40 @@ export function hotel(k: Kit, b: Built, south: boolean) {
     boxed(g, "x+", X0 + 1.37, 19.6, 14.77, y0, 3.4, 0x8a5c40); runner(g, [[-21, 9.5], [-21, 20.4]], y0, 1.5, 0x8a2f34); runner(g, [[-21, 19.8], [-29.9, 19.8]], y0, 1.2, 0x8a2f34);
     for (const [x, z, s] of [[-27, 9.36, "z+"], [-14, 20.64, "z-"], [-14, 9.36, "z+"], [-10.36, 12.6, "x-"]] as const) mattress(g, [x, y2, z], s); strewn(g, Array.from({ length: 34 }, (): V2 => [l(X0 + 0.5, X1 - 0.5), l(Z0 + 0.5, Z1 - 0.5)]), () => y2, [paint("limewash", 0xd8d0b8)]); strewn(g, Array.from({ length: 14 }, (): V2 => [l(-23, -17.8), l(Z0 + 0.4, 12)]), () => y1, [paint("limewash", 0xd8d0b8)]);
     for (const [u, id] of [[-29.4, "orbit"], [-19.4, "sardine"]] as const) poster({ k: g, side: "z+", at: Z0 }, id, u, y1 + 1.85, 0.16, 0.03); for (let i = 0; i < 5; i++) bottle(g, [l(-23, -20), y2, l(17, 19.5)], l, l.one(2)); });
+}
+/** A typewriter, its keys toward +z, with a letter somebody never got to the end of. */
+function typewriter(g: Kit, at: V3, yaw: number, l: Luck) {
+  const { put } = turned(at, yaw), quad = (s: "paint" | "enamel" | "zinc", q: V3[], tint: number) => flat(g, s, q.map(put), tint, false), body = near(l, l.pick([0x23282a, 0x2c4038, 0x5a2a24, 0x3a4450]), 0.08), W = 0.16;
+  // the case: a skirt, a slope for the keys, and a hood the type comes up through
+  const side: V2[] = [[0.17, 0.015], [0.17, 0.045], [0.02, 0.085], [-0.01, 0.135], [-0.13, 0.135], [-0.16, 0.08], [-0.16, 0.015]];
+  for (let i = 0; i + 1 < side.length; i++) { const [a, b] = [side[i]!, side[i + 1]!]; quad("enamel", [[-W, a[1], a[0]], [W, a[1], a[0]], [W, b[1], b[0]], [-W, b[1], b[0]]], body); }
+  for (const e of [1, -1]) for (const [p, q, r, t] of [[0, 1, 2, 6], [2, 3, 4, 5], [2, 5, 6, 6]] as const) { const c = [p, q, r, t].map((i): V3 => [e * W, side[i]![1], side[i]![0]]); quad("enamel", e > 0 ? c : c.reverse(), body); }
+  quad("paint", [[-0.06, 0.1, 0.012], [0.06, 0.1, 0.012], [0.05, 0.128, -0.004], [-0.05, 0.128, -0.004]], 0xc8a850);
+  // four rows of keys, and a bar for the gaps
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 10; i++) { const x = (i - 4.5) * 0.027 + (r % 2 ? 0.007 : 0), z = 0.142 - r * 0.028, y = 0.064 + r * 0.0085, h = 0.0098; quad("paint", [[x - h, y, z + h], [x + h, y, z + h], [x + h, y + 0.003, z - h], [x - h, y + 0.003, z - h]], 0xe8e0cc); }
+  quad("paint", [[-0.08, 0.056, 0.168], [0.08, 0.056, 0.168], [0.08, 0.06, 0.154], [-0.08, 0.06, 0.154]], 0x1a1a1c);
+  // the carriage, stopped wherever the line did, with its lever and the page
+  const u = l(-0.05, 0.05), rod = (x0: number, x1: number, y: number, z: number, r: number, tint: number, s: "paint" | "zinc") => limb(g, s, [put([x0, y, z]), put([x1, y, z])], () => r, 8, { solid: false, soup: false, tint }); rod(u - 0.19, u + 0.19, 0.158, -0.08, 0.021, 0x1c1c1e, "paint"); for (const e of [-1, 1]) { const k = u + e * 0.19; rod(Math.min(k, k + e * 0.022), Math.max(k, k + e * 0.022), 0.158, -0.08, 0.027, 0x2a2a2c, "paint"); quad("zinc", e > 0 ? [[k - 0.012, 0.135, -0.056], [k, 0.135, -0.056], [k, 0.185, -0.066], [k - 0.012, 0.185, -0.066]] : [[k, 0.135, -0.056], [k + 0.012, 0.135, -0.056], [k + 0.012, 0.185, -0.066], [k, 0.185, -0.066]], 0xc8ccd0); }
+  rod(u - 0.25, u - 0.2, 0.172, -0.045, 0.004, 0xd0d4d8, "zinc"); const page = l(0.08, 0.17), white = near(l, 0xf0e8d4, 0.04); scrap(g, ([[-0.09, 0.16, -0.055], [0.09, 0.16, -0.055], [0.09, 0.18 + page, -0.1], [-0.09, 0.18 + page, -0.1]] as V3[]).map(([x, y, z]) => put([x + u, y, z])), white);
+  for (let i = 0; i < 4; i++) { const y = 0.19 + i * 0.018; if (y > 0.16 + page) break; const z = -0.0535 - ((y - 0.16) / (0.02 + page)) * 0.045 + 0.0025; quad("paint", [[u - 0.07, y, z], [u + (i ? 0.07 : l(-0.03, 0.05)), y, z], [u + (i ? 0.07 : 0), y + 0.004, z], [u - 0.07, y + 0.004, z]], 0x5a5450); }
+}
+/** An electric cooker, its door toward +z. The scan of one takes twenty draws, a knob at a time. */
+function cooker(g: Kit, at: V3, yaw: number, l: Luck) {
+  const { put, way } = turned(at, yaw), white = near(l, 0xf6f4f2, 0.03), dark = 0x0c0c0d, slab = (x: number, y: number, z: number, w: number, h: number, d: number, tint: number, bevel = 0.012) => g.box("paint", ...put([x, y, z]), w, h, d, { yaw, solid: false, bevel, tint }), quad = (s: "paint" | "enamel", x: number, y: number, w: number, h: number, z: number, tint: number) => flat(g, s, ([[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]] as V2[]).map(([u, v]) => put([x + u, y + v, z])), tint, false), rod = (a: V3, b: V3, r: number, tint: number, seg = 8) => limb(g, "paint", [put(a), put(b)], () => r, seg, { solid: false, soup: false, tint });
+  const disc = (n: V3, spotOn: (u: number, v: number) => V3, r: number, seg: number, tint: number) => { const ring = Array.from({ length: seg }, (_, i): V2 => [Math.cos((i / seg) * Math.PI * 2) * r, Math.sin((i / seg) * Math.PI * 2) * r]); g.poly("paint", ring.map(([u, v]) => spotOn(u, v)), n, ring, tint, false, false); };
+  slab(0, 0.05, -0.005, 0.5, 0.805, 0.57, white); slab(0, 0, -0.02, 0.47, 0.06, 0.53, near(l, 0x8a8478)); slab(0, 0.855, -0.285, 0.5, 0.035, 0.03, white, 0.006);
+  // drawer, door and its window, with a rail across each
+  slab(0, 0.075, 0.285, 0.485, 0.17, 0.02, white, 0.006); slab(0, 0.265, 0.287, 0.485, 0.4, 0.024, white, 0.008); quad("enamel", 0, 0.32, 0.36, 0.21, 0.3, 0x141416); quad("paint", 0, 0.045, 0.485, 0.004, 0.2805, 0x6a645a);
+  for (const [y, z] of [[0.225, 0.325], [0.625, 0.332]] as const) { rod([-0.21, y, z], [0.21, y, z], 0.0105, white); for (const e of [-1, 1]) rod([e * 0.195, y, 0.29], [e * 0.195, y, z], 0.009, white, 6); }
+  // knobs, two little lamps, and four plates on top
+  for (let i = 0; i < 6; i++) { const x = -0.12 + i * 0.062, y = 0.765, a = l(-1.2, 1.2), c = Math.cos(a) * 0.016, s = Math.sin(a) * 0.016; rod([x, y, 0.278], [x, y, 0.302], 0.0195, 0x2a2826, 10); disc(way([0, 0, 1]), (u, v) => put([x + u, y + v, 0.302]), 0.0195, 10, 0x2a2826); flat(g, "paint", ([[-c - s * 0.25, -s + c * 0.25], [-c + s * 0.25, -s - c * 0.25], [c + s * 0.25, s - c * 0.25], [c - s * 0.25, s + c * 0.25]] as V2[]).map(([u, v]) => put([x + u, y + v, 0.3035])), 0xc8c0b0, false); }
+  quad("paint", -0.2, 0.775, 0.032, 0.014, 0.2812, 0xd08a30); quad("paint", -0.2, 0.75, 0.032, 0.014, 0.2812, 0xa02a20);
+  for (const [x, z, r] of [[-0.115, 0.13, 0.092], [0.12, 0.14, 0.07], [-0.115, -0.13, 0.07], [0.12, -0.12, 0.092]] as const) for (const [q, y, tint] of [[r, 0.8565, dark], [r * 0.42, 0.858, 0x1c1a19]] as const) disc(way([0, 1, 0]), (u, v) => put([x + u, y, z - v]), q, 16, tint);
+}
+/** Two scans that cost more to draw than the rooms they're in, made again out of a few boxes each: nobody here ever got a computer, and the cooker is much the same cooker. What stops you or a bullet is left as it was. */
+export function plainer(k: Kit) {
+  const made = { classic_laptop: typewriter, electric_stove: cooker }, own = k.props.filter((p) => p.id in made); k.props = k.props.filter((p) => !own.includes(p));
+  seen(k, (g) => { for (const p of own) made[p.id as keyof typeof made](g, p.pos, p.yaw, luck(p.pos, 40)); });
 }
 /** The bank, or the post office: a hall with a counter across it, and rooms over the top. */
 export function bank(k: Kit, b: Built, south: boolean) {

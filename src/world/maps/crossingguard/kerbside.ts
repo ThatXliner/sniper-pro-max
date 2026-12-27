@@ -1,7 +1,7 @@
 /** The small things along the road in Crossing Guard: her crossing, the tram stop, the front of the picture house and the way under. Drawn only, over the plain shapes the map keeps for feet and bullets. */
 import type { Kit } from "../../kit";
 import { IRON, paint, pole, spot, step, type Dir, type Face, type V2, type V3 } from "../../parts/forms";
-import { lathe, luck, near, turned, type Luck, pare } from "../../parts/hand";
+import { lathe, luck, near, turned, type Luck } from "../../parts/hand";
 import { poster } from "../../parts/inside";
 import { limb, mix, noise, rgb, skin } from "../../parts/mesh";
 import { bird, cup, mug, scrap, write } from "../../parts/odds";
@@ -15,8 +15,11 @@ const BRASS = 0xb89048, CREAM = 0xf0e4c8, RED = 0x9a3f3a, UP: V3 = [0, 1, 0];
 const way = (d: Dir): V3 => (d === "x+" ? [0, 0, -1] : d === "x-" ? [0, 0, 1] : d === "z+" ? [1, 0, 0] : [-1, 0, 0]);
 /** Words on a wall, their middle at `u, y`. */
 export const words = (f: Face, text: string, u: number, y: number, high: number, tint: number, out = 0.012, s: SurfaceId = "paint") => write(f.k, text, spot(f, u, y, out), way(f.side), UP, high, tint, { middle: true, s });
-/** A block on a wall: middle `u`, bottom `y`, standing `out` from it. */
-export const put = (f: Face, s: SurfaceId, u: number, y: number, w: number, h: number, out: number, tint: number, from = 0) => { const [dx, dz] = step(f.side), p = spot(f, u, y, from + out / 2); pare(f.k, () => f.k.box(s, ...p, dx ? out : w, h, dz ? out : w, { solid: false, bevel: 0, tint }), (x, _y, z) => x * dx + z * dz < -0.9); };
+/** A block on a wall: middle `u`, bottom `y`, standing `out` from it, without the side against the wall. There are hundreds, so it looks for that side only in what it just drew, which `pare` can't. */
+export const put = (f: Face, s: SurfaceId, u: number, y: number, w: number, h: number, out: number, tint: number, from = 0) => {
+  const [dx, dz] = step(f.side), p = spot(f, u, y, from + out / 2), at = f.k.batches.get(s)?.idx.length ?? 0; f.k.box(s, ...p, dx ? out : w, h, dz ? out : w, { solid: false, bevel: 0, tint });
+  const { idx: I, nor: N } = f.k.batches.get(s)!; let n = at; for (let i = at; i < I.length; i += 3) { const v = I[i]! * 3; if (N[v]! * dx + N[v + 2]! * dz < -0.9) continue; I[n] = I[i]!; I[n + 1] = I[i + 1]!; I[n + 2] = I[i + 2]!; n += 3; } I.length = n;
+};
 /** A poster in a frame behind glass that somebody's put a stone through, or just the frame. */
 export function framed(f: Face, l: Luck, u: number, y: number, w: number, h: number, id: Parameters<typeof poster>[1] | null, tint = BRASS) {
   put(f, "paint", u, y, w, h, 0.03, 0x2a2624); if (id) poster(f, id, u, y + h / 2, (w * 0.86) / { tejados: 0.6, slipper: 0.42, nobody: 0.6, pigeons: 0.44, dancing: 0.44, orbit: 5.6, moth: 5.2, sardine: 6.4, soap: 6.4, wash: 4.2, bread: 4.2, cafe: 4.2, keys: 4.2, street: 0.95 }[id], 0.034);
