@@ -6,16 +6,17 @@ import { beam, IRON, paint, prism, type V2, type V3 } from "../parts/forms";
 import { ground, horizon, stones as scattered } from "../parts/ground";
 import { clump, deadTree } from "../parts/green";
 import { signboard, tubeLight } from "../parts/inside";
-import { loft, placed } from "../parts/mesh";
+import { placed } from "../parts/mesh";
 import { lit } from "../parts/moods";
 import { Plan } from "../parts/plan";
 import { gantry, pipes, tank } from "../parts/steel";
 import * as vehicles from "../parts/vehicles";
 import * as ways from "../parts/ways";
 import * as yard from "../parts/yard";
-import { instead, luck, pare, seen } from "../parts/hand";
+import { luck, pare, seen } from "../parts/hand";
 import { plane, standing, turbofan, type Badge, type Plane } from "./boneyard/planes";
 import { face } from "./boneyard/skin";
+import { barrel, mouths, swap } from "./boneyard/solid";
 import { cab, canDoors, clubroom, crushed, cutting, dado, weathered } from "./boneyard/works";
 
 /*
@@ -48,7 +49,7 @@ const land = ground({
 // ---------------------------------------------------------------- what planes come apart into
 /** An upright tail fin with a flat foot, `h` high, in bands of colour, a disc on it if you like. It runs along local z. */
 function fin(k: Kit, x: number, y: number, z: number, yaw: number, h: number, bands: number[], o: { disc?: number; lean?: number; /** only in the way, not in the picture */ unseen?: boolean } = {}) {
-  instead(k, () => slab(k, x, y, z, yaw, h, bands, o), (g) => { if (!o.unseen) placed(g, [x, y, z], yaw, () => { const l = luck([0, 0, 0], 70), ink = bands[0]!; standing(g, h, bands, { ...o, badge: l.pick(BADGES), ink, name: l.pick(["AIR EGG", "LATE", "BUMP", "GUST", "NOPE"]) }); }); });
+  swap(k, () => slab(k, x, y, z, yaw, h, bands, o), (g) => { if (!o.unseen) placed(g, [x, y, z], yaw, () => { const l = luck([0, 0, 0], 70), ink = bands[0]!; standing(g, h, bands, { ...o, badge: l.pick(BADGES), ink, name: l.pick(["AIR EGG", "LATE", "BUMP", "GUST", "NOPE"]) }); }); });
 }
 const BADGES: readonly Badge[] = ["sun", "bird", "star", "egg", "moon", "bolt"];
 /** The same as feet and bullets know it. */
@@ -61,8 +62,8 @@ function slab(k: Kit, x: number, y: number, z: number, yaw: number, h: number, b
 /** A turbofan off its wing, on a cradle. Chest-high cover, 3 m long. */
 function engine(k: Kit, x: number, z: number, yaw: number, tint = 0xc8ccd0) {
   plan.at({ x, z, yaw }, () => {
-    const l = luck([0, 1, 0], 73); instead(k, () => {
-    loft(k, "shipPaint", ([[-1.7, 0.42], [-1.1, 0.62], [0.4, 0.86], [1.2, 0.9], [1.45, 0.8]] as V2[]).map(([u, r]) => Array.from({ length: 16 }, (_, i): V3 => { const g = (i / 16) * 6.28318; return [Math.cos(g) * r, 1.12 + Math.sin(g) * r, u]; })), { tint, crease: 0.6 });
+    const l = luck([0, 1, 0], 73); swap(k, () => {
+    barrel(k, "shipPaint", mouths([[-1.7, 0.42], [-1.1, 0.62], [0.4, 0.86], [1.2, 0.9], [1.45, 0.8]], 0, 1.12, 0), tint);
     k.cyl("tyre", 0, 1.12, 1.455, 0.74, 0.74, 0.01, 16, { pitch: Math.PI / 2, solid: false, tint: 0x1c1c1c }); for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; k.box("plating", Math.cos(a) * 0.38, 1.12 + Math.sin(a) * 0.38 - 0.05, 1.47, 0.66, 0.1, 0.02, { solid: false, bevel: 0, roll: a, tint: 0x9aa0a4 }); } k.cyl("plating", 0, 1.12, 1.47, 0.16, 0.03, 0.2, 10, { pitch: Math.PI / 2, solid: false, tint: 0xe8e8e0 });
     }, (g) => turbofan(g, [0, 1.12, -0.16], tint === 0xc8ccd0 ? l.pick([0xd4d8d8, 0xc0c8c8, 0xe0dccc]) : tint, l, { off: l.one(3), shut: l.one(5), short: 0.42 }));
     for (const u of [-0.8, 0.8]) { k.box("wood", 0, 0, u, 1.7, 0.16, 0.22, { tint: 0xb09878 }); for (const e of [-1, 1]) beam(k, paint("enamel", 0xc89a40), [e * 0.75, 0.14, u], [e * 0.5, 0.5, u], 0.1, 0.14); }
@@ -86,7 +87,7 @@ function can(k: Kit, x: number, y: number, z: number, axis: "x" | "z", tint: num
 }
 /** Aircraft skin crushed into cubes and piled, `rows` high. */
 function bales(k: Kit, x: number, z: number, yaw: number, n: number, rows = 2) {
-  const S = 1.25; plan.at({ x, z, yaw }, () => { instead(k, () => { for (let r = 0; r < rows; r++) for (let i = 0; i < n - r; i++) { const u = (i - (n - r - 1) / 2) * S * 1.03; k.box(k.pick(["stained", "plating", "plating"] as const), u, r * 0.98, k.rand(-0.06, 0.06), S, 0.97, S * 0.96, { yaw: k.rand(-0.05, 0.05), bevel: 0.09, tint: k.pick([0xe8ecee, 0xc8d0d4, 0xd8b8a8, 0xa8c0d0, 0xe0d8c0]) }); for (const e of [-0.35, 0.35]) k.box("plating", u + e, r * 0.98 - 0.004, 0, 0.04, 0.985, S * 0.99, { solid: false, bevel: 0, tint: 0x6a6258 }); } }, (g) => { for (let r = 0; r < rows; r++) for (let i = 0; i < n - r; i++) { const u = (i - (n - r - 1) / 2) * S * 1.03, l = luck([u, r, 0], 75); placed(g, [u, r * 0.98, 0], l(-0.045, 0.045), () => crushed(g, 0, 0, S, 0.97, l, { lid: r === rows - 1 || i === 0 || i === n - r - 1, open: [...(i ? [] : [-1 as const]), ...(i < n - r - 1 ? [] : [1 as const])] })); } }); });
+  const S = 1.25; plan.at({ x, z, yaw }, () => { swap(k, () => { for (let r = 0; r < rows; r++) for (let i = 0; i < n - r; i++) { const u = (i - (n - r - 1) / 2) * S * 1.03; k.box(k.pick(["stained", "plating", "plating"] as const), u, r * 0.98, k.rand(-0.06, 0.06), S, 0.97, S * 0.96, { yaw: k.rand(-0.05, 0.05), bevel: 0.09, tint: k.pick([0xe8ecee, 0xc8d0d4, 0xd8b8a8, 0xa8c0d0, 0xe0d8c0]) }); for (const e of [-0.35, 0.35]) k.box("plating", u + e, r * 0.98 - 0.004, 0, 0.04, 0.985, S * 0.99, { solid: false, bevel: 0, tint: 0x6a6258 }); } }, (g) => { for (let r = 0; r < rows; r++) for (let i = 0; i < n - r; i++) { const u = (i - (n - r - 1) / 2) * S * 1.03, l = luck([u, r, 0], 75); placed(g, [u, r * 0.98, 0], l(-0.045, 0.045), () => crushed(g, 0, 0, S, 0.97, l, { lid: r === rows - 1 || i === 0 || i === n - r - 1, open: [...(i ? [] : [-1 as const]), ...(i < n - r - 1 ? [] : [1 as const])] })); } }); });
 }
 /** Part of an airliner on its own, its middle at x, z. */
 function piece(k: Kit, part: "nose" | "cabin" | "tail" | "left" | "right", x: number, y: number, z: number, yaw: number, o: Plane = {}) {
@@ -130,7 +131,7 @@ function row(k: Kit) {
 // ---------------------------------------------------------------- the train of fuselages
 /** Yellow paint where a jump starts. On a bare roof it follows the curve instead of lying flat over it. */
 function footholds(k: Kit, curved: boolean, x: number, z: number, flatly: () => void) {
-  if (!curved) { flatly(); return; } instead(k, flatly, (g) => { const l = luck([x, LOG, z], 74), R = 1.932, c = LOG - 1.95; for (let i = 0; i < 5; i++) { if (l.one(8)) continue; const a = -0.4 + i * 0.17, b = a + 0.12, P = (t: number, w: number): V3 => [x + Math.sin(t) * R, c + Math.cos(t) * R, z + w]; face(g, "limewash", [P(a, 0.07), P(b, 0.07), P(b, -0.07), P(a, -0.07)], 0xe8b43c); } });
+  if (!curved) { flatly(); return; } swap(k, flatly, (g) => { const l = luck([x, LOG, z], 74), R = 1.932, c = LOG - 1.95; for (let i = 0; i < 5; i++) { if (l.one(8)) continue; const a = -0.4 + i * 0.17, b = a + 0.12, P = (t: number, w: number): V3 => [x + Math.sin(t) * R, c + Math.cos(t) * R, z + w]; face(g, "limewash", [P(a, 0.07), P(b, 0.07), P(b, -0.07), P(a, -0.07)], 0xe8b43c); } });
 }
 const TRAIN: [x: number, z: number, stripe: number, seats: boolean][] = [[-37, 10.5, 0x2f7f8f, false], [-39, 31.5, 0xd06a2c, true], [-37, 52.5, 0x3a4a8a, false], [-39, 73.5, 0xb03a34, true], [-37, 94.5, 0x4a7a4a, false]];
 function train(k: Kit) {
@@ -179,7 +180,7 @@ function strip(k: Kit) {
 /** Post and wire round the edge, some of the posts leaning. */
 function wires(k: Kit, a: V2, b: V2) {
   const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5), at = (i: number, up: number): V3 => { const x = a[0] + ((b[0] - a[0]) * i) / n, z = a[1] + ((b[1] - a[1]) * i) / n; return [x, land.y(x, z) + up, z]; };
-  for (let i = 0; i <= n; i++) { const [x, y, z] = at(i, -0.2); k.box("wood", x, y, z, 0.13, 2.1, 0.13, { solid: false, bevel: 0, tint: 0xb8a48c, roll: k.rand(-0.07, 0.07) }); if (i < n) for (const h of [0.5, 1.05, 1.6]) instead(k, () => beam(k, paint("rubber", 0xb0a8a0), at(i, h), at(i + 1, h - 0.04), 0.022), (g) => { const a = at(i, h), b = at(i + 1, h - 0.04), [dx, dz] = [b[0] - a[0], b[2] - a[2]], m = Math.hypot(dx, dz), P = (p: V3, u: number, v: number): V3 => [p[0] - (dz / m) * u, p[1] + v, p[2] + (dx / m) * u], c: V2[] = [[-0.013, -0.008], [0.013, -0.008], [0, 0.013]]; c.forEach(([u, v], j) => { const [u2, v2] = c[(j + 1) % 3]!; face(g, "rubber", [P(a, u, v), P(b, u, v), P(b, u2, v2), P(a, u2, v2)].reverse(), 0xb0a8a0); }); }); }
+  for (let i = 0; i <= n; i++) { const [x, y, z] = at(i, -0.2); k.box("wood", x, y, z, 0.13, 2.1, 0.13, { solid: false, bevel: 0, tint: 0xb8a48c, roll: k.rand(-0.07, 0.07) }); if (i < n) for (const h of [0.5, 1.05, 1.6]) swap(k, () => beam(k, paint("rubber", 0xb0a8a0), at(i, h), at(i + 1, h - 0.04), 0.022), (g) => { const a = at(i, h), b = at(i + 1, h - 0.04), [dx, dz] = [b[0] - a[0], b[2] - a[2]], m = Math.hypot(dx, dz), P = (p: V3, u: number, v: number): V3 => [p[0] - (dz / m) * u, p[1] + v, p[2] + (dx / m) * u], c: V2[] = [[-0.013, -0.008], [0.013, -0.008], [0, 0.013]]; c.forEach(([u, v], j) => { const [u2, v2] = c[(j + 1) % 3]!; face(g, "rubber", [P(a, u, v), P(b, u, v), P(b, u2, v2), P(a, u2, v2)].reverse(), 0xb0a8a0); }); }); }
 }
 /** Where each side gets up: huts and containers between it and the field. */
 function camp(k: Kit) {
@@ -208,7 +209,7 @@ function stack(k: Kit) {
   { const y = H * 2; landing(k, cx - 2, cx + 2, y + 0.02, a - 4, a, { tint: 0xc89a40 }); landing(k, cx + 2, cx + 3.6, y + 0.02, a - D, 6.7, { tint: 0xc89a40 }); landing(k, cx - 3.6, cx - 2, y + 0.02, a - D, 6.7, { tint: 0xc89a40 }); landing(k, cx - 2, cx + 2, y + 0.02, b + 0.1, 6.7, { tint: 0xc89a40 }); for (const e of [-1, 1]) rail(k, [cx + e * 2.04, y, a], [cx + e * 2.04, y, b + 0.1], "iron", 0xc89a40); rail(k, [cx - 2, y, b + 0.14], [cx + 2, y, b + 0.14], "iron", 0xc89a40); }
   // the roof
   const y = H * 4, w = { kind: "steel" as const, tint: 0xc89a40 }; landing(k, cx - 6.4, cx, y + 0.02, -6.7, 6.7, w); landing(k, cx + 1.6, cx + 6.4, y + 0.02, -6.7, 6.7, w); landing(k, cx, cx + 1.6, y + 0.02, -6.7, a, w); landing(k, cx, cx + 1.6, y + 0.02, b - 0.8, 6.7, w); rail(k, [cx + 0.02, y, a + 0.1], [cx + 0.02, y, b - 0.8], "iron", 0xc89a40); rail(k, [cx + 1.6, y, a + 0.1], [cx + 1.6, y, b - 0.8], "iron", 0xc89a40); rail(k, [cx, y, b - 0.8], [cx + 1.6, y, b - 0.8], "iron", 0xc89a40);
-  for (const t of [1, 3]) for (const [px, pz] of [[-6.4, -4.2], [6.4, -4.2], [-6.4, 4.2], [6.4, 4.2]] as const) instead(k, () => k.box("enamel", cx + px, H * t - 0.6, pz, 0.2, H * 0.98, 0.2, { tint: 0xc89a40 }), (g) => g.slab("enamel", cx + px - 0.1, cx + px + 0.1, H * t - 0.12, H * t - 0.6 + H * 0.98, pz - 0.1, pz + 0.1, { tint: 0xc89a40 }));
+  for (const t of [1, 3]) for (const [px, pz] of [[-6.4, -4.2], [6.4, -4.2], [-6.4, 4.2], [6.4, 4.2]] as const) swap(k, () => k.box("enamel", cx + px, H * t - 0.6, pz, 0.2, H * 0.98, 0.2, { tint: 0xc89a40 }), (g) => g.slab("enamel", cx + px - 0.1, cx + px + 0.1, H * t - 0.12, H * t - 0.6 + H * 0.98, pz - 0.1, pz + 0.1, { tint: 0xc89a40 }));
   fin(k, cx, y - 0.3, -5.6, Math.PI / 2, 9.6, [0xd06a2c, 0xd06a2c, 0xf0ece0, 0xd06a2c, 0xd06a2c], { disc: 0xf0ece0 }); fin(k, cx - 5.4, y - 0.3, 1.6, 0.12, 7.6, [0x2f7f8f, 0x2f7f8f, 0xe8d8a0, 0x2f7f8f], { disc: 0xe8d8a0 }); fin(k, cx + 5.4, y - 0.3, 1.2, -0.1, 8.4, [0xb03a34, 0xf4f0e4, 0xb03a34, 0xb03a34], { disc: 0xf0c048 }); fin(k, cx - 1.6, y - 0.3, 5.7, Math.PI / 2 + 0.06, 7, [0x3a4a8a, 0x3a4a8a, 0xf0c048], { disc: 0xf0c048 });
   for (const [x, z] of [[-3.4, -3], [3.6, -2.6], [3.5, 4.2], [-3.2, 3.6]] as const) k.prop("old_military_crate", cx + x, y + 0.02, z, 0.2 + x);
   for (const e of [-1, 1]) { plan.post([cx + 3.4, y, e * 2.2], [cx + 4, y, e * 4.6], { marksman: true }); plan.post([cx - 3.4, y, e * 2.2], [cx - 3.8, y, e * 4.6], { marksman: true }); plan.post([cx + 5.4, H, e * 1.6], [cx + 5.8, H, e * 3.2]); plan.post([cx - 7, TUBE, e * 5], [cx - 7, TUBE, e * 8]); }
