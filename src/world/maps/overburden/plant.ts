@@ -10,7 +10,7 @@ import { boxTruck, dumpTruck, excavator } from "../../parts/vehicles";
 import { placed } from "../../parts/mesh";
 import { barrels, barriers, crates, fence, lampPost, pallet } from "../../parts/yard";
 import { catwalk, landing, rail, stairs } from "../../parts/ways";
-import { dusty, haulTruck, oldTyre, wireFence } from "./gear";
+import { dusty, haulTruck, oldTyre, siteCabin, wireFence } from "./gear";
 import { land } from "./land";
 import { instead, luck } from "../../parts/hand";
 import { tubes } from "../../parts/lamps";
@@ -21,7 +21,7 @@ const COOL: Style = { ...STYLES.factory, storey: F, wall: paint("corrugated", 0x
 
 /** A site cabin: a painted box with a window, big enough to hide behind and to stand on. */
 export function cabin(k: Kit, x: number, z: number, yaw: number, tint: number, y = land.sit(x, z, 1.5)) {
-  placed(k, [x, y, z], yaw, () => { k.box("corrugated", 0, 0.15, 0, 6, 2.6, 2.5, { tint, bevel: 0.03 }); k.box("zinc", 0, 2.75, 0, 6.2, 0.12, 2.7, { tint: 0xd8dcdc, bevel: 0.02 }); for (const u of [-2.4, 2.4]) k.box("concrete", u, -0.3, 0, 0.5, 0.45, 2.3, { bevel: 0, tint: 0xb8b0a4 }); for (const s of [-1, 1]) { k.box("pane", -1.2, 1.15, s * 1.26, 1.5, 0.95, 0.03, { solid: false, bevel: 0 }); for (const [a, b, w, h] of [[-1.2, 1.07, 1.7, 0.08], [-1.2, 2.1, 1.7, 0.08], [-2.02, 1.07, 0.08, 1.1], [-0.38, 1.07, 0.08, 1.1]] as const) k.box("enamel", a, b, s * 1.27, w, h, 0.06, { solid: false, bevel: 0 }); } k.box("enamel", 1.6, 0.2, 1.27, 0.95, 2.1, 0.05, { solid: false, bevel: 0.01, tint: 0xf0ece0 }); });
+  placed(k, [x, y, z], yaw, () => instead(k, () => { k.box("corrugated", 0, 0.15, 0, 6, 2.6, 2.5, { tint, bevel: 0.03 }); k.box("zinc", 0, 2.75, 0, 6.2, 0.12, 2.7, { tint: 0xd8dcdc, bevel: 0.02 }); for (const u of [-2.4, 2.4]) k.box("concrete", u, -0.3, 0, 0.5, 0.45, 2.3, { bevel: 0, tint: 0xb8b0a4 }); for (const s of [-1, 1]) { k.box("pane", -1.2, 1.15, s * 1.26, 1.5, 0.95, 0.03, { solid: false, bevel: 0 }); for (const [a, b, w, h] of [[-1.2, 1.07, 1.7, 0.08], [-1.2, 2.1, 1.7, 0.08], [-2.02, 1.07, 0.08, 1.1], [-0.38, 1.07, 0.08, 1.1]] as const) k.box("enamel", a, b, s * 1.27, w, h, 0.06, { solid: false, bevel: 0 }); } k.box("enamel", 1.6, 0.2, 1.27, 0.95, 2.1, 0.05, { solid: false, bevel: 0.01, tint: 0xf0ece0 }); }, (g) => siteCabin(g, tint)));
 }
 /** A haul truck, wheels taller than you. */
 export const hauler = (k: Kit, x: number, z: number, yaw: number, tint = 0xe0a020, y = land.sit(x, z, 3)) => placed(k, [x, y, z], yaw, () => instead(k, () => dumpTruck(k, [0, 0, 0], 0, { tint, worn: 0.4 }), (g) => dusty(g, 1.7, () => haulTruck(g, tint))), { scale: 2 });
