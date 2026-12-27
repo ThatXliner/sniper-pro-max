@@ -57,13 +57,19 @@ const drop = (x: number, z: number, top: number) => { let h = 0; for (let i = 0;
 /** The highest thing you could be standing on that everything else stands on: the ground, or the quay, the shed floors behind it and the floors of the houses. */
 const FLOORS = [[-34, 46, EDGE + 0.5, 27, QUAY], [-18, -8, 8.2, EDGE, QUAY + 0.02], [9.5, 19.5, 8.2, EDGE, QUAY + 0.02], ...[HALL, WHITE, ...MORE].map((h) => [h.x0, h.x1, h.z0, h.z1, h.y])] as [number, number, number, number, number][];
 const footing = (x: number, z: number) => { let y = land.y(x, z); for (const [x0, x1, z0, z1, top] of FLOORS) if (top > y && x > x0 && x < x1 && z > z0 && z < z1) y = top; return y; };
+/** A height `footing` stays under over each 2 m square. The ground is flat triangles between the corners of those, so it's never higher than the highest corner. */
+function ceiling() {
+  const W = X + 1, D = Z + 1, corner = new Float64Array(W * D), top = new Float64Array(W * D); for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) corner[j * W + i] = land.y(i * 2 - X, j * 2 - Z);
+  for (let j = 0; j < Z; j++) for (let i = 0; i < X; i++) { const q = j * W + i, x = i * 2 - X, z = j * 2 - Z; let h = Math.max(corner[q]!, corner[q + 1]!, corner[q + W]!, corner[q + W + 1]!); for (const [x0, x1, z0, z1, y] of FLOORS) if (y > h && x + 2 > x0 && x < x1 && z + 2 > z0 && z < z1) h = y; top[q] = h; }
+  return (x: number, z: number) => (x >= -X && x < X && z >= -Z && z < Z ? top[((z + Z) >> 1) * W + ((x + X) >> 1)]! : Infinity);
+}
 
 const RED: Style = { ...STYLES.cottage, wall: paint("siding", 0xb4402e), base: undefined, trim: paint("limewash", 0xf4f0e6), frame: 0xf4f0e6, inner: paint("woodLight", 0xe0c8a8), quoins: false, thick: 0.3, storey: 2.9, window: { ...STYLES.cottage.window, boxes: 0.1, every: 3.6 }, door: { ...STYLES.cottage.door, tint: 0xf0ece0 }, roof: { kind: "gable", m: paint("slate", 0xd8dce0), pitch: 0.62, over: 0.3 }, chimney: paint("oldBrick") };
 const OCHRE: Style = { ...RED, wall: paint("siding", 0xd8a040), roof: { ...RED.roof, m: paint("meadow", 0xe0e8c0) } };
 
 function half(k: Kit) {
   const st = plan.by(RED, OCHRE);
-  finish(k, footing, () => { quay(k); const b = boathouses(k, st), v = village(k, st); racks(k); cliffs(k); east(k); home(k, st); fights(b, v); });
+  finish(k, footing, ceiling(), () => { quay(k); const b = boathouses(k, st), v = village(k, st); racks(k); cliffs(k); east(k); home(k, st); fights(b, v); });
 }
 
 // ---------------------------------------------------------------- the quay
