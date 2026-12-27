@@ -22,6 +22,7 @@ import { gear, glance } from "./glance";
 import { SearchCard, ladder } from "./ladder";
 import { LoadoutScreen } from "./loadout";
 import { Lounge } from "./lounge";
+import { howto, type Tab } from "./howto";
 import { rack } from "./lobby";
 import { MapPicker } from "./maps";
 import { line, record, tally } from "./record";
@@ -47,7 +48,7 @@ const CREDITS = `
 
 export class Menu {
   readonly root = h("div", "menu");
-  private panel: "none" | "controls" | "settings" | "credits" | "stats" | "account" | "highlights" | "loadout" | "character" = "none"; /** the key slot waiting to be told its new key */ private asking: { action: Action; slot: number } | null = null; private said = ""; private stale = false;
+  private panel: "none" | "controls" | "settings" | "credits" | "howto" | "stats" | "account" | "highlights" | "loadout" | "character" = "none"; /** the key slot waiting to be told its new key */ private asking: { action: Action; slot: number } | null = null; private said = ""; private stale = false; /** which page of How to play is open */ private lesson: Tab = "movement";
   private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private trouble = ""; /** a friend's room code, not used yet */ private typed = ""; private people: { waiting?: string[] } & Record<string, unknown> = {}; private bench: LoadoutScreen; private cast: CharacterScreen; private card = new SearchCard(); /** the queue found somebody and the match is being set up */ private entering = false; /** a ranked match is loaded and waiting for a click to start */ private ready = false; /** made the first time there's something to show */ /** the lobby of the private room you're in, and whether it's what the Play page shows */ private lounge: Lounge | null = null; private lobbying = false; private starting = false; private reel: ReelScreen | null = null; private shelf: Highlights | null = null; private loading = false; /** whether the reel has the right-hand side */ private watching = false;
   private maps = new MapPicker((id) => { this.s.map = id; this.save(); this.click(); /* the room code and who's about depend on it, and nothing else does */ if (online(this.s.mode)) this.render(); else this.maps.show(id); }, () => void this.look());
   /** how to fly, along the bottom, while you look round a map */ private flight = h("p", "flight");
@@ -268,7 +269,7 @@ export class Menu {
       for (let slot = 0; slot < SLOTS_PER_ACTION; slot++) { const mine = this.asking?.action === id && this.asking.slot === slot, code = keys[id][slot], b = button(`${mine ? "ask" : ""} ${code ? "" : "none"}`, mine ? "Press a key" : code ? keyName(code) : "add", () => { this.said = ""; this.asking = { action: id, slot }; this.render(); }); b.ariaLabel = `${label}, ${code ? keyName(code) : "no key"}. Change`; row.append(b); }
       list.append(row);
     }
-    d.append(h("p", "say", this.asking ? "Press a key or mouse button. Esc cancels, Delete clears it." : this.said || "Click a key to change it."), list, h("p", "", "The wheel zooms when scoped and swaps guns otherwise. Tapping sprint twice runs flat out until your stamina goes."));
+    d.append(h("p", "say", this.asking ? "Press a key or mouse button. Esc cancels, Delete clears it." : this.said || "Click a key to change it."), list, h("p", "", "The wheel zooms when scoped and swaps guns otherwise."), button("link", "How the moves work", () => { this.click(); this.go("howto"); }));
     if (Object.keys(this.s.keys).length) d.append(button("link", "Back to the default keys", () => { this.s.keys = {}; this.said = ""; this.save(); this.game.input.setKeys(keysFrom()); this.click(); this.render(); })); return d;
   }
   /** The key somebody pressed for the slot they clicked. */
@@ -295,13 +296,13 @@ export class Menu {
     const p = this.phase, a = this.account, bar = h("header", "bar", "<strong>Sniper Pro Max</strong>"), tabs = h("nav", "tabs"), rest = h("nav"), link = (to: HTMLElement, label: string, page: Menu["panel"], cls = "") => { const b = button(`link ${cls} ${this.panel === page ? "on" : ""}`, "", () => { this.click(); this.go(this.panel === page && to === rest ? "none" : page); }); b.textContent = label; if (this.panel === page) b.setAttribute("aria-current", "page"); to.append(b); };
     link(tabs, p !== "paused" ? "Play" : this.game.sandbox ? "Sandbox" : "Match", "none"); link(tabs, "Loadout", "loadout"); link(tabs, "Character", "character"); link(tabs, "Stats", "stats"); link(tabs, "Highlights", "highlights");
     if (this.stale && p !== "paused") rest.append(button("link fresh", "Update ready. Reload", () => location.reload())); if (p !== "menu") rest.append(button("link", this.game.sandbox ? "Leave" : p === "over" && this.s.mode === "ranked" ? "Main menu" : "Leave match", () => { this.click(); this.game.toMenu(); }));
-    if (a.known) link(rest, a.user?.name ?? "Sign in", "account", a.offer || a.setup ? "fresh" : ""); link(rest, "Controls", "controls"); link(rest, "Settings", "settings"); link(rest, "Credits", "credits"); bar.append(tabs, rest); return bar;
+    if (a.known) link(rest, a.user?.name ?? "Sign in", "account", a.offer || a.setup ? "fresh" : ""); link(rest, "How to play", "howto"); link(rest, "Controls", "controls"); link(rest, "Settings", "settings"); link(rest, "Credits", "credits"); bar.append(tabs, rest); return bar;
   }
   render() {
     const r = this.root, p = this.phase, studio = this.panel === "loadout" || this.panel === "character", scroll = (r.querySelector(".sheet") ?? r.querySelector("main"))?.scrollTop ?? 0, held = this.maps.root.contains(document.activeElement) ? document.activeElement as HTMLElement : null; r.innerHTML = ""; r.classList.toggle("studio", studio); r.classList.toggle("reading", !studio && this.panel !== "none");
     const ranked = this.s.mode === "ranked", bar = this.bar(), go = button("play", this.ready ? "Enter the match" : p === "paused" ? "Resume" : p === "over" ? (ranked ? "Find another match" : this.game.live ? "Next round" : "Again") : ranked ? (this.account.user ? "Find a match" : "Sign in to play") : "Drop in", () => void this.play()); go.title = "Space"; r.append(bar);
     if (studio) { bar.append(go); r.append(this.panel === "loadout" ? this.bench.root : this.cast.root); this.bench.measure(); return; }
-    const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" || this.game.score.practice ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "controls" ? [this.controls()] : this.panel === "credits" ? [h("section", "sheet credits", CREDITS)] : this.panel === "highlights" ? this.kept() : this.lobbying && this.game.live?.rules ? [this.lobby()] : [this.setup(), this.screening() ?? this.you()]));
+    const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" || this.game.score.practice ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "controls" ? [this.controls()] : this.panel === "howto" ? [howto({ key: (a) => this.game.key(a), legs: this.s.legs, stamina: this.s.stamina, toggleAds: this.s.toggleAds, tool: this.s.tool }, this.lesson, (t) => { this.lesson = t; this.click(); this.render(); })] : this.panel === "credits" ? [h("section", "sheet credits", CREDITS)] : this.panel === "highlights" ? this.kept() : this.lobbying && this.game.live?.rules ? [this.lobby()] : [this.setup(), this.screening() ?? this.you()]));
     const lobby = this.panel === "none" && this.lobbying && !!this.game.live?.rules, foot = h("footer"); if (this.trouble) foot.append(h("p", "trouble", this.trouble)); if (!lobby) foot.append(rack(this.s.loadouts, this.s.pick, (i) => this.pick(i)), go); r.append(main, foot); r.classList.toggle("lobby", lobby);
     (r.querySelector(".sheet") ?? main).scrollTop = scroll; if (lobby) this.lounge?.settle(); if (this.maps.root.isConnected) { this.maps.settle(); held?.focus({ preventScroll: true }); }
   }
