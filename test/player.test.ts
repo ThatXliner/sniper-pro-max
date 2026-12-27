@@ -120,9 +120,9 @@ describe("movement", () => {
     let t0 = 0; const p = hopping((q, i, t) => { t0 = t; const left = Math.sin(t * 5) > 0; i.down.delete("forward"); i.down.delete(left ? "right" : "left"); i.down.add(left ? "left" : "right"); q.yaw = Math.cos(t * 5) * -0.4 + 0.4; }, 2.5);
     expect(t0).toBeGreaterThan(2); expect(p.speed).toBeGreaterThan(13); expect(p.vel.z).toBeLessThan(-9);
   });
-  test("a plain sprint jump can be woven up to slide speed without holding forward", () => {
+  test("weaving a plain sprint jump gains some speed without holding forward, but nowhere near a slide", () => {
     const { p, i } = sprintAt(50); i.tap("jump"); let t = 0, low = 99; run(p, i, 3, () => { t += 1 / 60; const left = Math.sin(t * 5) > 0; i.down.delete("forward"); i.down.delete(left ? "right" : "left"); i.down.add(left ? "left" : "right"); p.yaw = (1 - Math.cos(t * 5)) * 0.25; low = Math.min(low, p.speed); });
-    expect(low).toBeGreaterThan(6.5); expect(p.speed).toBeGreaterThan(11);
+    expect(low).toBeGreaterThan(6.5); expect(p.speed).toBeGreaterThan(8); expect(p.speed).toBeLessThan(10);
   });
   test("a strafe key without turning still dodges sideways out of a sprint jump", () => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, 0.05); i.down.delete("forward"); i.down.add("left"); run(p, i, 0.25); expect(p.vel.x).toBeLessThan(-4); });
   test("double-tapping sprint and holding it goes exactly as fast as holding it, and costs no stamina", () => {

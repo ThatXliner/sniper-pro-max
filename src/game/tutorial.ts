@@ -86,7 +86,7 @@ export const LESSONS: Lesson[] = [
     // speed past a sprint that comes in the air, with a strafe key down and no push, dive or wall to explain it
     watch: () => { let gain = 0, last = 0, jolt = false; return {
       hear: (c) => { if (c.kind === "move" && c.e !== "step") jolt = true; return false; },
-      tick: ({ p, held }) => { const s = p.speed, side = held("left") !== held("right"); if (!jolt && p.move.at === "air" && side && s > CARVING) gain += Math.max(0, s - Math.max(last, CARVING)); last = s; jolt = false; return gain > 2.5; },
+      tick: ({ p, held }) => { const s = p.speed, side = held("left") !== held("right"); if (!jolt && p.move.at === "air" && side && s > CARVING) gain += Math.max(0, s - Math.max(last, CARVING)); last = s; jolt = false; return gain > 1.25; },
     }; },
   },
   { id: "super", group: "Movement", name: "Super jump", blurb: "Dive at the top of a jump to go higher.", at: "field", say: (k) => `Jump, then press ${k("dive")} near the top of the jump. The later you press it, the higher you go.`, watch: () => lofted(false) },
