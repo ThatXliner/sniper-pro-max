@@ -42,6 +42,8 @@ const GUNS = "1234567890-=[";
 export const gunKey = (i: number) => GUNS[i] ?? "";
 /** Which of those keys this is, going by where it sits on the keyboard, or -1. */
 export const gunOn = (code: string) => GUNS.indexOf(code === "Minus" ? "-" : code === "Equal" ? "=" : code === "BracketLeft" ? "[" : /^(?:Digit|Numpad)(\d)$/.exec(code)?.[1] ?? "none");
+/** Like `gunOn`, but only the number keys, 1 to 9 then 0. */
+export const numberOn = (code: string) => { const n = gunOn(code); return n < 10 ? n : -1; };
 
 const NAMES: Record<string, string> = {
   Space: "Space", ShiftLeft: "Shift", ShiftRight: "Right Shift", ControlLeft: "Ctrl", ControlRight: "Right Ctrl", AltLeft: "Alt", AltRight: "Right Alt", MetaLeft: "Cmd", MetaRight: "Right Cmd", CapsLock: "Caps", Tab: "Tab", Enter: "Enter", Backspace: "Backspace",

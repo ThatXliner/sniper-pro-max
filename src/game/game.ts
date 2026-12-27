@@ -34,8 +34,9 @@ import { AFTER } from "./moments";
 import type { Nav } from "./nav";
 import { FADE, LANDING, headed, hushed, inked, veil } from "./passage";
 import { Powder } from "./powder";
-import { built, compare, outfit, picked, takeFirst, type Outfit } from "./outfit";
+import { built, compare, favourites, outfit, picked, takeFirst, type Outfit } from "./outfit";
 import { plain, practice, saveSettings, type Mode, type Settings as Setup } from "./config";
+import type { Guns } from "./totals";
 import { lift, Recoil, STILL } from "./recoil";
 import { Reel } from "./reel";
 import { ACTS, FLAG, MOVES } from "./tape";
@@ -247,6 +248,7 @@ export class Game {
   }
 
   /** All the points you've ever banked, for the number beside your name. Cosmetic */ xp: () => number = () => 0;
+  /** What you've done with each gun, by name, this match included, so the guns you use most come first in the row */ uses: () => Guns = () => ({});
   /** Takes a seat in the live game the settings ask for, or keeps the one you have. */
   async join() { const s = this.settings; this.live ??= await Live.join({ kind: "live", map: s.map, room: s.mode === "private" ? s.code : "open", name: s.name, bots: s.difficulty, lv: String(levelFor(this.xp())) }, this.wanted); }
   /** Whether the settings ask for a private room: the one kind with a lobby. */
@@ -416,9 +418,12 @@ export class Game {
   /** `keep` leaves you in the private room you're in, in its lobby. */
   toMenu(keep = false) { this.coda = 0; this.run = null; this.search?.close(); this.search = null; if (keep) this.live?.leaveStage(); else { this.live?.close(); this.live = null; } this.shutBox(); this.setPhase("menu"); this.slot = 0; this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0, rush: 0, veil: null }); this.gadgets?.still(); this.shades?.off(); this.audio.clarity(1); this.indoors(); this.audio.playMusic("music_menu"); this.hold(); }
 
-  /** The row of guns is up, so number keys pick one for your next spawn. */
-  private picking = false; private shutAt = Infinity;
-  private offer(on: boolean) { this.picking = on; this.shutAt = Infinity; this.input.onGun = on ? (key) => { if (this.settings.loadouts[key]) this.choose(key); } : null; }
+  /** The row of guns is up, so number keys pick one for your next spawn. `row` is the loadouts in it, set when it comes up so nothing moves while you choose. */
+  private picking = false; private shutAt = Infinity; private row: number[] = [];
+  private offer(on: boolean) {
+    const s = this.settings, uses = on ? this.uses() : {}; this.picking = on; this.shutAt = Infinity; if (on) this.row = favourites(s.loadouts, (l) => uses[rifleOf(l).name]?.kills ?? 0, s.pick);
+    this.input.onGun = on ? (key) => { const i = this.row[key]; if (i !== undefined) this.choose(i); } : null;
+  }
   private choose(i: number) {
     if (!this.settings.loadouts[i] || (!this.self.alive && !this.wait.picks)) return;
     // it goes away by itself once you've picked, so the number keys are soon back to swapping weapons
@@ -428,7 +433,7 @@ export class Game {
     const k = (a: Action) => `<kbd>${this.key(a)}</kbd>`, { changed, name } = this.next, b = `<b>${name}</b>`, also = keysFrom(this.settings.keys).loadout.length > 0;
     if (this.self.alive && this.sandbox) return `Number keys swap your gun${also ? `. ${k("loadout")} closes this` : ""}`;
     if (this.self.alive) return changed ? `${b} when you next spawn` : `Number keys pick a gun for your next spawn${also ? `. ${k("loadout")} closes this` : ""}`;
-    return `Coming back with ${b}. Number keys change it`;
+    return `Coming back with ${b}. <kbd>Esc</kbd> changes your loadout`;
   }
   /** No wait between lives where nothing is at stake: the sandbox, and offline bots too easy to count toward your level. */
   private get atEase() { return practice(this.mode) || (!this.live && !this.warm && XP_RATE[this.level] === 0); }
@@ -982,7 +987,7 @@ export class Game {
     if (left <= FINAL.seconds && this.leftWas > FINAL.seconds && !over) { this.hud.final(FINAL.seconds); this.audio.play("finale", { bus: "ui" }); } this.leftWas = left;
     this.hud.aim(r.tracker && this.slot !== 2 && this.ads > 0.62 && this.act.kind !== "reload" && this.act.kind !== "draw" ? [aimMark(this.world!.collision, this.cam, eye, this.squad.enemies, this.self.team, r, 150 * (this.world!.def.wide?.reach ?? 1))].filter((m) => !!m) : [], this.cam);
     this.hud.update({ rifle: r, reach: this.world!.def.wide?.reach ?? 1, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: (this.slot === 2 && this.back === null ? r.move / this.outfit.guns[this.lastGun].gun.move : 1) - 1, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, ...this.loading(r), through: sonar && sonar.power, swap: this.swap, hp: this.self.hp, most: this.live?.rules?.health ?? 100, you: this.you, them: this.them, goal: this.timeless ? Math.max(this.you, this.them, 1) : this.goal, clock, hurry: left <= FINAL.seconds, tools, buzz: g.buzz > 0 ? { left: g.buzz, share: g.buzz / DRINK.lasts } : null, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.left(this.now) });
-    this.hud.out(this.outText, !this.self.alive); this.hud.guns(this.picking ? this.offerText : null, this.settings.loadouts, this.settings.pick);
+    this.hud.out(this.outText, !this.self.alive); this.hud.guns(this.picking ? this.offerText : null, this.settings.loadouts, this.settings.pick, this.row);
     this.hud.pace(this.sandbox?.set.speed ? { now: p.speed, best: this.sandbox.best, last: this.sandbox.last } : null);
     this.hud.coach(this.coaching); const board = !this.sandbox && this.input.down.has("scores"); this.hud.scoreboard(board, board ? this.table() : "");
   }

@@ -1,4 +1,4 @@
-import { gunOn, keysFrom, type Action, type Keys } from "./keys";
+import { numberOn, keysFrom, type Action, type Keys } from "./keys";
 export type { Action } from "./keys";
 
 export class Input {
@@ -8,7 +8,7 @@ export class Input {
   locked = false;
   /** Read the mouse before macOS or Windows applies its pointer curve. */
   raw = false;
-  /** Takes the keys that pick a gun away from their usual jobs for as long as it's set. */
+  /** Takes the number keys away from their usual jobs for as long as it's set. */
   onGun: ((key: number) => void) | null = null;
   private lockedAt = 0; private jobs = new Map<string, Action>();
   onLock: (locked: boolean) => void = () => {};
@@ -17,7 +17,7 @@ export class Input {
   constructor(private el: HTMLElement, keys = keysFrom()) {
     this.setKeys(keys);
     window.addEventListener("keydown", (e) => {
-      const n = gunOn(e.code); if (n >= 0 && this.onGun && this.locked) { e.preventDefault(); if (!e.repeat) this.onGun(n); return; }
+      const n = numberOn(e.code); if (n >= 0 && this.onGun && this.locked) { e.preventDefault(); if (!e.repeat) this.onGun(n); return; }
       const a = this.jobs.get(e.code);
       if (!a || !this.locked) return;
       e.preventDefault();

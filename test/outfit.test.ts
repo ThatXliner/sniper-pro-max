@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { PISTOL, RIFLES, SIDEARMS, STOCK, drawTime, loadSettings, type Settings } from "../src/game/config";
-import { compare, outfit, takeFirst, takeSecond } from "../src/game/outfit";
+import { compare, favourites, outfit, takeFirst, takeSecond } from "../src/game/outfit";
 
 const fresh = (over: Partial<Settings> = {}): Settings => { const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => null } as unknown as Storage; try { return { ...loadSettings(), ...over }; } finally { globalThis.localStorage = was; } };
 globalThis.localStorage ??= { getItem: () => null, setItem() {} } as unknown as Storage;
@@ -39,4 +39,10 @@ test("a waiting second gun is named, and one that isn't new keeps quiet", () => 
 test("a pistol is the quickest gun to draw, the heaviest the slowest, and none is sluggish", () => {
   const [p38, deagle, shotgun] = SIDEARMS as [typeof PISTOL, typeof PISTOL, typeof PISTOL], of = (id: string) => drawTime(RIFLES[at(id)]!); expect(drawTime(p38)).toBe(0.3); expect(drawTime(deagle)).toBe(0.3); for (const r of [shotgun, ...RIFLES]) { expect(drawTime(r)).toBeGreaterThan(0.35); expect(drawTime(r)).toBeLessThanOrEqual(0.6); }
   expect(Math.max(...RIFLES.map(drawTime))).toBe(of("bfg50")); expect(of("scout")).toBeLessThan(of("intervention")); expect(drawTime(shotgun)).toBeLessThan(of("awp"));
+});
+test("the row of guns mid-match is the ten you use most, and always the one you'd come back with", () => {
+  const s = fresh(), all = s.loadouts, n = (counts: Record<string, number>) => (l: (typeof all)[number]) => counts[l.rifle] ?? 0;
+  expect(all.length).toBeGreaterThan(10); expect(favourites(all, () => 0, 0)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  const used = favourites(all, n({ [all[12]!.rifle]: 9, [all[4]!.rifle]: 30, [all[7]!.rifle]: 9 }), 0); expect(used.slice(0, 4)).toEqual([4, 7, 12, 0]); expect(used).toHaveLength(10); expect(new Set(used).size).toBe(10);
+  const odd = favourites(all, () => 0, 11); expect(odd).toHaveLength(10); expect(odd).toContain(11); expect(odd.slice(0, 9)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
 });

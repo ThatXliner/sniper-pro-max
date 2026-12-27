@@ -15,6 +15,11 @@ export const built = (s: Settings, l: Loadout): Rifle => { const r = rifleOf(l);
 export const picked = (s: Settings): Loadout => s.loadouts[s.pick] ?? s.loadouts[0]!;
 /** Puts a rifle in slot 1. */
 export function takeFirst(s: Settings, i: number) { if (!s.loadouts[i]) return; s.pick = i; saveSettings(s); }
+/** Which loadouts the row of guns shows while you play, by index: the `most` you use most, most first, ties in loadout order. `now`, the one you'd come back with, is always among them. */
+export function favourites(all: Loadout[], uses: (l: Loadout) => number, now: number, most = 10) {
+  const top = all.map((l, i) => ({ i, n: uses(l) })).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, most).map((x) => x.i);
+  if (all[now] && !top.includes(now)) top[top.length - 1] = now; return top;
+}
 /** Puts a sidearm in slot 2. */
 export function takeSecond(s: Settings, id: string) { if (!SIDEARMS.some((r) => r.id === id)) return; s.second = id; saveSettings(s); }
 export function outfit(s: Settings, room?: Rules | null): Outfit {

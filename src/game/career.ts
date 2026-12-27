@@ -11,7 +11,9 @@ export class Career {
   /** Read fresh every time, because another tab may have added to it. */
   get totals(): Totals { try { return readTotals(JSON.parse(this.store.getItem(KEY) ?? "{}")); } catch { return none(); } }
   /** XP this match has earned that isn't in the totals yet. */
-  pending(s: Score) { return s.practice ? 0 : Math.max(0, s.xp - (this.counted.get(s)?.xp ?? 0)); }
+  pending(s: Score) { return this.unbanked(s).xp; }
+  /** What this match has added that isn't in the totals yet. */
+  unbanked(s: Score) { return s.practice ? none() : since(of(s), this.counted.get(s) ?? none()); }
   /** Adds whatever is new in this match, unless it was only practice. Safe to call as often as you like. */
   bank(s: Score, won?: boolean) {
     if (s.practice) return;
