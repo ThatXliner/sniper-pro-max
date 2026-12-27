@@ -20,18 +20,18 @@ const flat = (g: Kit, s: Parameters<Kit["box"]>[0], x0: number, x1: number, z0: 
 
 /** A pair of curtains on a pole. Drawn across a window that's shut, and tied back beside one that's open. */
 export function curtains(f: Face, u: number, y: number, w: number, h: number, tint: number, open = false) {
-  const { k } = f, l = luck(spot(f, u, y, 0), 90), top = y + h + 0.1, low = y - 0.16, hex = near(l, tint, 0.05), W = open ? 0.34 : w / 2 + 0.12, n = open ? 4 : 6;
-  rod(k, spot(f, u - w / 2 - 0.3, top + 0.02, 0.07), spot(f, u + w / 2 + 0.3, top + 0.02, 0.07), 0.016, 0xc8a060, "enamel", 5);
+  const { k } = f, l = luck(spot(f, u, y, 0), 90), top = y + h + 0.1, low = y - 0.16, hex = near(l, tint, 0.05), W = open ? 0.34 : w / 2 + 0.12, n = open ? 4 : 6, off = open ? 0.065 : 0;
+  rod(k, spot(f, u - w / 2 - 0.3, top + 0.02, 0.07 + off), spot(f, u + w / 2 + 0.3, top + 0.02, 0.07 + off), 0.016, 0xc8a060, "enamel", 5);
   for (const e of [-1, 1]) {
-    const from = open ? u + e * (w / 2 + 0.2) : u + e * 0.005, way = open ? -e : e, tie = low + (top - low) * 0.42, P = (i: number, y: number, pinch: number): V3 => { const t = (i / n) * W; return spot(f, from + way * (open && pinch ? t * 0.45 : t), y, i % 2 ? 0.105 : 0.045); };
+    const from = open ? u + e * (w / 2 + 0.2) : u + e * 0.005, way = open ? -e : e, tie = low + (top - low) * 0.42, P = (i: number, y: number, pinch: number): V3 => { const t = (i / n) * W; return spot(f, from + way * (open && pinch ? t * 0.45 : t), y, off + (i % 2 ? 0.105 : 0.045)); };
     for (let i = 0; i < n; i++) for (const [a, b, pa, pb] of open ? ([[low, tie, 0, 1], [tie, top, 1, 0]] as const) : ([[low, top, 0, 0]] as const)) scrap(k, [P(i, a, pa), P(i + 1, a, pa), P(i + 1, b, pb), P(i, b, pb)], shade(hex, i % 2 ? 0.86 : 1.04));
-    if (open) on(f, "cloth", from + way * W * 0.22, tie - 0.03, 0.08, W * 0.5, 0.06, 0.09, { tint: shade(hex, 0.7) });
+    if (open) on(f, "cloth", from + way * W * 0.22, tie - 0.03, 0.08 + off, W * 0.5, 0.06, 0.09, { tint: shade(hex, 0.7) });
   }
 }
 /** Stripes across, a border and a fringe at either end. The long way is x. */
 export function rug(g: Kit, x0: number, x1: number, z0: number, z1: number, y: number, tints: readonly number[]) {
   const n = 9, w = (x1 - x0) / n, t = (i: number) => tints[(i < 5 ? i : 8 - i) % tints.length]!; for (let i = 0; i < n; i++) { flat(g, "carpet", x0 + i * w, x0 + (i + 1) * w, z0 + 0.12, z1 - 0.12, y, t(i)); } for (const [a, b] of [[z0, z0 + 0.12], [z1 - 0.12, z1]] as V2[]) flat(g, "carpet", x0, x1, a, b, y, tints[0]!);
-  for (const [x, e] of [[x0, -1], [x1, 1]] as V2[]) for (let i = 0; i < 12; i++) { const z = z0 + ((i + 0.5) * (z1 - z0)) / 12; g.poly("cloth", [[x, y - 0.002, z - e * 0.05], [x, y - 0.002, z + e * 0.05], [x + e * 0.09, y - 0.008, z + e * 0.02], [x + e * 0.09, y - 0.008, z - e * 0.02]], UP, [[0, 0], [0.1, 0], [0.1, 0.1], [0, 0.1]], 0xf4ecd8, false, false); }
+  for (const [x, e] of [[x0, -1], [x1, 1]] as V2[]) for (let i = 0; i < 30; i++) { const z = z0 + ((i + 0.5) * (z1 - z0)) / 30, r = 0.05 + ((i * 7) % 5) * 0.006; g.poly("cloth", [[x, y - 0.002, z - e * 0.02], [x, y - 0.002, z + e * 0.02], [x + e * r, y - 0.008, z + e * 0.014], [x + e * r, y - 0.008, z - e * 0.014]], UP, [[0, 0], [0.1, 0], [0.1, 0.1], [0, 0.1]], 0xf4ecd8, false, false); }
 }
 /** Patches sewn together, hanging over the sides. Head at z 0. */
 function quilt(g: Kit, w: number, z0: number, z1: number, y: number, tints: readonly number[], salt: number) {
@@ -81,8 +81,9 @@ export function furnish(k: Kit, by: By) {
     // curtains
     curtains(S, 2.667, 0.85, 1.7, 1.4, cloth); curtains(N, -2, 0.85, 1.7, 1.4, cloth); curtains(S, -6.4, 0.85, 2.2, 1.4, cloth, true); curtains(E, 14.5, 3.85, 1.7, 1.4, cloth); for (const u of [-6.6, 2]) curtains(S, u, 3.85, 1.7, 1.4, cloth, true); curtains(W, 19.5, 3.85, 1.7, 1.4, cloth2); curtains(N, -2, 3.85, 1.7, 1.4, cloth2); curtains(N, 2.667, 3.85, 1.7, 1.4, cloth2); curtains(N, -6.6, 3.85, 1.7, 1.4, cloth2, true);
     rug(g, -8.1, -5.1, 15.1, 17.7, 0.03, by([0xb8e8e4, 0xfff0d8, 0xffc8a0, 0xfff0d8, 0x9cd0d8], [0xffb8a0, 0xfff0d8, 0xa8dcd8, 0xfff0d8, 0xffd890])); rug(g, 2, 4.2, 13.9, 16.5, 0.03, [0xfff0c0, 0xe8a060, 0xfff0c0]);
-    // the chimney piece: card flames, because it's a show house, and a cat over it that can't come down
-    for (let i = 0; i < 7; i++) { const z = 14.23 + (i - 3) * 0.085, h = 0.34 - Math.abs(i - 3) * 0.05 + l(-0.05, 0.05), x = -8.36 + (i % 2) * 0.05; scrap(g, [[x, 0.06, z - 0.07], [x, 0.06, z + 0.07], [x, 0.1 + h * 0.5, z + 0.05], [x, 0.1 + h, z + l(-0.03, 0.03)], [x, 0.1 + h * 0.5, z - 0.05]], [0xf07820, 0xf8c030, 0xe84a18][i % 3]!); } framed(W, "nap", 14.23, 1.86, 1.16, by(0xd8a868, 0xf4ece0)); mug(g, [-8.35, 1.23, 13.72], l); for (const z of [13.98, 14.06]) lathe(g, "paint", [-8.38, 1.23, z], [[0.03, 0], [0.012, 0.03], [0.012, 0.16], [0, 0.17]], { seg: 6, tint: 0xf4ead0 });
+    // the chimney piece: a fire that never needs a log, because it's a show house, and a cat over it that can't come down
+    for (const [a, b, q] of [[13.98, 14.46, 0.09], [14.02, 14.5, 0.1], [13.96, 14.4, 0.17]] as const) rod(g, [-8.4 + (q > 0.15 ? 0.05 : (a - 13.98) * 3), q, a], [-8.34 + (q > 0.15 ? -0.02 : (a - 13.98) * 3), q + 0.02, b], 0.045, 0xe0b890, "wood", 7);
+    for (let i = 0; i < 6; i++) { const e = i - 2.5, h = 0.34 - Math.abs(e) * 0.055 + l(-0.04, 0.04), r = 0.05 - Math.abs(e) * 0.004, lean = l(-0.16, 0.16); lathe(g, "paint", [-8.35 + (i % 2) * 0.06, 0.12, 14.23 + e * 0.075], [[r * 0.6, 0], [r, h * 0.2], [r * 0.8, h * 0.42], [r * 0.36, h * 0.72], [0, h]], { seg: 6, yaw: i, pitch: lean, tint: (_, j) => ([[5, 4.2, 1.6], [4.6, 3, 0.6], [4, 1.7, 0.2], [3, 0.7, 0.06], [2, 0.25, 0.02]] as const)[j]!.slice() as V3 }); } framed(W, "nap", 14.23, 1.86, 1.16, by(0xd8a868, 0xf4ece0)); mug(g, [-8.35, 1.23, 13.72], l); for (const z of [13.98, 14.06]) lathe(g, "paint", [-8.38, 1.23, z], [[0.03, 0], [0.012, 0.03], [0.012, 0.16], [0, 0.17]], { seg: 6, tint: 0xf4ead0 });
     // the kitchen: wax fruit, pans nobody has cooked in
     const K = at("x+", -8.34), y = 0.91; crock(g, "bowl", [-8.3, y, 20.6], 0.17, 0.09, l, { tint: 0xf4ece0 }); for (const [a, b, h, f] of [[-0.07, 0, 0.1, "apple"], [0.06, 0.05, 0.1, "orange"], [0.02, -0.08, 0.1, "lemon"], [0.01, 0.01, 0.18, "pear"]] as const) fruit(g, f, [-8.3 + a, y + h, 20.6 + b], l); priceCard(g, [-8.18, y, 20.36], Math.PI / 2, l, 0.05); potPlant(g, [-8.42, y, 21.42], l, 0.08, 0.26); pot(g, [-8.42, y, 20.05], 0.1, by(0xd8584a, 0x3a8a8c));
     rod(g, spot(W, 19.95, 1.4, 0.08), spot(W, 21.5, 1.4, 0.08), 0.008, 0xc8ccd0, "enamel", 5); for (let i = 0; i < 5; i++) { const u = 20.2 + i * 0.26, h = l(0.16, 0.24); rod(g, spot(W, u, 1.4, 0.08), spot(W, u, 1.4 - h, 0.08), 0.006, 0xb8bec4, "enamel", 4); on(W, "enamel", u, 1.4 - h - 0.07, 0.08, 0.06, 0.08, 0.012, { tint: i % 2 ? 0xb8bec4 : 0xc89868 }); } for (let i = 0; i < 3; i++) { on(K, "paint", 20.165 + i * 0.565, 1.53, 0.005, 0.54, 0.6, 0.02, { bevel: 0.004, tint: by(0xa8d4cc, 0xf4c0ac) }); on(K, "enamel", 20.36 + i * 0.565, 1.58, 0.03, 0.025, 0.12, 0.02, { tint: 0xc8a050 }); }

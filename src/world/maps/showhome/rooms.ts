@@ -39,6 +39,7 @@ function shell(k: Kit, h: Shell, make: () => Built): Built {
         if (a > -0.2 && a < -0.05 && b > h.thick) return [cut((p) => p[i] * s - at * s - h.thick), { ...GLOSS, within: [(p) => at * s + h.thick - p[i] * s] }];
         if (flat && a > -0.015 && a < 0.004 && out > 0.9) return []; // backs
         if (flat && near(a, -SKIN, 0.004) && out < -0.9 && hi[1] - lo[1] > 0.05) { const level = h.floors.findIndex(([y, c]) => lo[1] > y - 0.05 && hi[1] < c + 0.05); if (level >= 0) return h.wall(side, level, lo, hi); }
+        if (h.floors.length > 1 && side === "z+" && !flat && near(a, -SKIN, 0.004) && n[1] > 0.9 && near(lo[1], h.floors[0]![1])) return [{ ...GLOSS, within: [past(0, -0.32), upTo(0, 3.3)] }]; // the lip you look down on from the landing
         if (!flat && near(a, -SKIN, 0.004) && b < 0.004 && (Math.abs(n[1]) > 0.9 && h.floors.some(([y, c]) => near(lo[1], y) || near(lo[1], c)) || Math.abs(n[1]) < 0.9 && hi[1] - lo[1] > 1.6 && Math.abs(b - a) < 0.045 && h.floors.some(([y]) => near(lo[1], y)) && (near(lo[2 - i], i ? h.x0 : h.z0) || near(hi[2 - i], i ? h.x1 : h.z1)))) return [];
         if (a > -0.13 && b < 0.004) return [GLOSS];
       }
@@ -50,10 +51,21 @@ function shell(k: Kit, h: Shell, make: () => Built): Built {
 }
 
 const H: Omit<Shell, "wall" | "first"> = { x0: -8.74, x1: 4.74, z0: 12.26, z1: 21.74, floors: [[0, 2.76], [3, 5.76]], thick: T };
+/** Shade between the slats of the shutters, so they look set at a slant. It's all in the colour: no more faces than before. */
+function louvres(k: Kit, x0: number, x1: number, z0: number, z1: number, make: () => Built): Built {
+  const from = k.batches.get("enamel")?.idx.length ?? 0, made = make(), b = k.batches.get("enamel"); if (!b) return made;
+  const done = new Set<number>(); for (let i = from; i < b.idx.length; i += 3) {
+    const t = [b.idx[i]!, b.idx[i + 1]!, b.idx[i + 2]!], v = t[0]! * 3, nx = b.nor[v]!, nz = b.nor[v + 2]!, out = nx > 0.9 ? b.pos[v]! - x1 : nx < -0.9 ? x0 - b.pos[v]! : nz > 0.9 ? b.pos[v + 2]! - z1 : nz < -0.9 ? z0 - b.pos[v + 2]! : -1, slat = near(out, 0.065, 0.002); if (!slat && !near(out, 0.0475, 0.002)) continue;
+    const ys = t.map((q) => b.pos[q * 3 + 1]!), mid = (Math.max(...ys) + Math.min(...ys)) / 2;
+    t.forEach((q, j) => { if (done.has(q)) return; done.add(q); const f = slat ? (ys[j]! > mid ? 0.8 : 1.3) : 0.3; for (let c = 0; c < 3; c++) b.col[q * 3 + c] = b.col[q * 3 + c]! * f; });
+  }
+  return made;
+}
+
 /** The two you walk through: a front room and a kitchen in one, and two bedrooms over them. */
 export function showHouse(k: Kit, by: By, make: () => Built): Built {
   const wall = paint("plaster", by(0xe4f8ff, 0xfaf4ff)), foot = paint("plaster", by(0x98dcf0, 0xffb4b4)), bed = paint("plaster", by(0xf4f2ff, 0xdcf2f4)), stripe = paint("plaster", by(0xf4cc94, 0x9cd8dc)), child = paint("plaster", by(0xc8eaff, 0xfff0cc)), low = paint("plaster", by(0x74c0ff, 0xffc060)), carpet = paint("carpet", by(0xfff4ec, 0xf4f0f4)), carpet2 = paint("carpet", by(0xd0f2ff, 0xffeccc)), board = { ...paint("parquet", 0xf6e6cc), scale: 1.25 }, runner = paint("carpet", by(0xd87a66, 0x4f9a98)), tread = paint("woodLight", 0xe8c8a0), side = paint("paint", by(0xe4efe6, 0xfbeee2));
-  return shell(k, { ...H, shut: (side, u, y) => side[0] === "x" || !(near(u, -6.6, 0.3) || side === "z-" && y > 3 && near(u, 2, 0.1)),
+  return louvres(k, -9, 5, 12, 22, () => shell(k, { ...H, shut: (side, u, y) => side[0] === "x" || !(near(u, -6.6, 0.3) || side === "z-" && y > 3 && near(u, 2, 0.1)),
     wall(at, level, lo, hi) {
       if (!level) return bands(0, 0.92, foot, GLOSS, [wall]); const i = at[0] === "x" ? 2 : 0, back = (within: Within[]): Coat[] => bands(3, 0.8, low, GLOSS, [child]).map((c) => ({ ...c, within: [...(c.within ?? []), ...within] }));
       if (at === "z+") return back([]); const front: Coat[] = at === "x+" ? stripes(2, 12.26, 17, 0.36, bed, stripe) : [bed]; return i === 0 ? front : [...front.map((c) => ({ ...c, within: [...(c.within ?? []), upTo(2, 17)] })), ...(hi[2] > 17 ? back([past(2, 17)]) : [])];
@@ -62,6 +74,7 @@ export function showHouse(k: Kit, by: By, make: () => Built): Built {
       const in_ = lo[0] > -8.75 && hi[0] < 4.75 && lo[2] > 12.25 && hi[2] < 21.75, flat = near(lo[1], hi[1], 0.002);
       // the strip of wall you pass on the stairs, between one ceiling and the next floor
       if (surf === "siding" && near(lo[2], 21.74, 0.002) && near(hi[2], 21.74, 0.002) && lo[1] < 2.8 && hi[1] > 2.9 && hi[0] > -0.3 && lo[0] < 3.2) return [{ ...GLOSS, within: [past(1, 2.76), upTo(1, 3), past(0, -0.31), upTo(0, 3.25)] }];
+      if ((surf === "cloth" || surf === "paint") && !in_ && hi[1] - lo[1] < 0.15 && [2.3, 5.3].some((y) => lo[1] > y && hi[1] < y + 0.2)) return []; // a number that sat half off its plate, and wasn't the one on the post box
       if (!in_) return null;
       if (surf === "parquet") {
         const step = lo[2] > 20.34 && hi[2] < 21.74 && lo[0] > -0.32 && hi[0] < 3.96 && hi[1] < 3.01 && hi[0] - lo[0] < 0.4; // sixteen of them
@@ -83,7 +96,7 @@ export function showHouse(k: Kit, by: By, make: () => Built): Built {
       if (surf === "lampAmber") return []; // one square log of light
       if (surf === "oldBrick") return n[0] < -0.9 || Math.abs(n[1]) > 0.9 ? [] : [paint("tanBrick", by(0xf8eee4, 0xf4e4dc))];
       return null;
-    } }, make);
+    } }, make));
 }
 /** Where the car would live if it weren't for everything else. */
 export function garageRoom(k: Kit, by: By, make: () => Built): Built {
@@ -100,8 +113,8 @@ export function garageRoom(k: Kit, by: By, make: () => Built): Built {
 }
 /** The one on the crane, before anybody has got at it with a brush. */
 export function hangingRoom(k: Kit, y: number, make: () => Built): Built {
-  return shell(k, { x0: -3.22, x1: 3.22, z0: -2.32, z1: 2.32, floors: [[y, y + 2.46]], thick: 0.18, wall: () => [paint("plaster", 0xfff0dc)],
-    first({ surf, n, lo, hi }) { if (surf === "parquet" && hi[1] < y + 0.02) return n[1] < -0.9 ? [{ ...paint("woodLight", 0xd8b888), scale: 1.5 }] : n[1] > 0.9 ? null : [paint("wood", 0xd0a878)]; if (surf === "cloth" || surf === "blocks") return []; return null; } }, make);
+  return louvres(k, -3.4, 3.4, -2.5, 2.5, () => shell(k, { x0: -3.22, x1: 3.22, z0: -2.32, z1: 2.32, floors: [[y, y + 2.46]], thick: 0.18, wall: () => [paint("plaster", 0xfff0dc)],
+    first({ surf, n, lo, hi }) { if (surf === "parquet" && hi[1] < y + 0.02) return n[1] < -0.9 ? [{ ...paint("woodLight", 0xd8b888), scale: 1.5 }] : n[1] > 0.9 ? null : [paint("wood", 0xd0a878)]; if (surf === "cloth" || surf === "blocks") return []; return null; } }, make));
 }
 
 const HALL = 1.35, LOW = -3.3, LONG = 16.2 + HALL, DEEP = 3.4;

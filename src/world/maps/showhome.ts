@@ -213,6 +213,13 @@ function fights(h: { main: Built; garage: Built }) {
   plan.row(0, {}, [-7.9, 10.6, -7.6, 10.1], [-13.6, 10.6, -15.4, 10.2], [-20.6, 10.6, -17.4, 10], [7, 10.6, 6.9, 8.4], [11, 10.4, 11, 7.6], [13.4, 10.6, 15.6, 10.4], [20.8, 10.4, 17.8, 10.2], [-12, 7.6, -12, 5.6], [2.6, 6.8, 3, 5], [17.4, 19.6, 19.8, 18.6], [-18.6, 24.4, -17, 23.4], [14.6, 24.4, 16, 23.4], [-12, 21.6, -12, 18], [13, 20.4, 13, 17.6]);
   plan.row(LOW, {}, [15.6, 5, 15.6, 2.2], [9, 2, 6, 0.4], [16.6, 21, 16.2, 15]);
 }
+/** A surface with a handful of faces costs as much to draw as a whole street: those go in with the nearest thing to them, and empty ones go. */
+function fold(k: Kit) {
+  for (const [from, to] of [["shipPaint", "paint"], ["granite", "concrete"], ["panel", "enamel"], ["thatch", "bark"]] as const) {
+    const a = k.batches.get(from), b = k.batches.get(to); if (!a || !b) continue; const base = b.pos.length / 3; for (const key of ["pos", "nor", "col", "uv"] as const) for (const v of a[key]) b[key].push(v); for (const i of a.idx) b.idx.push(base + i); k.batches.delete(from);
+  }
+  for (const [s, b] of k.batches) if (!b.idx.length) k.batches.delete(s);
+}
 const across = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 const map: MapPlan = {
   id: "showhome", sound: { music: "rooftops", bed: "rooftops" }, ...lit("highNoon", 1.75, { saturation: 1.14 }),
@@ -227,6 +234,6 @@ const map: MapPlan = {
   spawns: plan.spawns([[-9, 0, 35], [-5, 0, 34], [0, 0, 34], [4, 0, 33.6], [6, 0, 30.6], [-8, 0, 30], [11.4, 0, 31]]),
   posts: plan.posts, menu: { pos: [15.5, 6.2, 12.5], look: [-6, 4.4, -5] },
   ambience: [{ cue: "wind", at: [0, 11, 0], radius: 40, gain: 0.35 }, { cue: "creak", at: [0, HANG, 0], radius: 16, gain: 0.7 }, { cue: "engine", at: [-20, 2, 0], radius: 14, gain: 0.4 }, { cue: "aircon", at: [0, LOW + 1, 0], radius: 12, gain: 0.4 }],
-  build: (k) => plan.build(k, half, middle),
+  build: (k) => { const made = plan.build(k, half, middle); fold(k); return made; },
 };
 export default map;
