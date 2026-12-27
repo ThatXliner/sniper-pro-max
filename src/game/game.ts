@@ -201,8 +201,9 @@ export class Game {
     const gear = await Promise.all((["viewmodel", "prop", "actor"] as const).map((k) => loadGear(k))), arms = await Promise.race([guns, new Promise<null>((r) => setTimeout(r, SLOW, null))]);
     const more = [...gear.flatMap((g) => [...KNIVES.map((k) => g.take(k.id)), ...(Object.keys(PACKS) as (keyof typeof PACKS)[]).map((k) => g.nade(k))]), ...(arms ?? [])]; for (const c of this.outfit.guns) if (c.gun.model !== this.base.model) more.push((await this.vm.ready(c.gun, c.paint, c.parts)).root);
     const crowd = CHARACTERS.map((c) => { const r = new Rig(s); dressActor(r.root, c.cloth, c.visor, "actor", c.vest, c.tool); return r.root; }); more.push(...crowd); this.shade.take(await heldModel(this.held));
-    await this.pipe.build(this.scene, this.cam, more, (k) => this.onStage(`Getting the light right, ${Math.floor(k * 100)}%`, "light", k)); await this.pipe.warm(this.scene, this.cam, more, (k) => this.onStage(`Hanging the paintwork, ${Math.floor(k * 100)}%`, "paint", k));
-    crowd.forEach((o) => unload(o)); if (!arms) void guns.then((g) => { if (this.world === w) void this.pipe.build(this.scene, this.cam, g); });
+    const parts = await this.pipe.build(this.scene, this.cam, more, (k) => this.onStage(`Getting the light right, ${Math.floor(k * 100)}%`, "light", k)), paint = (k: number) => this.onStage(`Hanging the paintwork, ${Math.floor(k * 100)}%`, "paint", k);
+    await this.pipe.hang(parts, (k) => paint(k / 2)); await this.pipe.warm(this.scene, this.cam, more, (k) => paint(0.5 + k / 2));
+    crowd.forEach((o) => unload(o)); if (!arms) void guns.then((g) => { if (this.world === w) void this.pipe.build(this.scene, this.cam, g).then((p) => this.pipe.hang(p)); });
   }
   /** Every gun as somebody else carries it. */
   private async stock() { return (await Promise.all(GUNS.map((r) => heldModel({ id: r.id, parts: {}, paint: r.paint })))).map((m) => m.root); }

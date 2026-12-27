@@ -5,7 +5,7 @@ import type { Look } from "../world/kit";
 import type { Veil } from "../game/passage";
 import { PRESETS, qualityOf, type Graphics, type Quality } from "./graphics";
 import { setLooks, unfit } from "./looks";
-import { ready, rehearse, warm } from "./rehearse";
+import { hang, ready, rehearse, warm, type Part } from "./rehearse";
 import { RAYS, setSun, sun as sunLook, sunGlow } from "./rays";
 import { setSunRich } from "./rich";
 import { setRoomDetail } from "./room";
@@ -481,8 +481,10 @@ export class Pipeline {
     const first = scene.background !== this.sky; this.stir(scene); const parts = rehearse(this.renderer, this.offstage(scene, cam, more), [scene, ...more]);
     // three made the sky's cube from a picture nobody drew, and has to forget it
     if (first && scene.background instanceof THREE.Texture) scene.background.dispose();
-    await ready(this.renderer, parts, tell);
+    await ready(this.renderer, parts, tell); return parts;
   }
+  /** Sends the card the pictures for what `build` gave back. The game can go on meanwhile. */
+  hang(parts: Part[], tell?: (share: number) => void) { return hang(this.renderer, parts, tell); }
   /** Sends the card everything `build` built shaders for, a little at a time. The picture stands still meanwhile, but the page doesn't. */
   warm(scene: THREE.Scene, cam: THREE.PerspectiveCamera, more: THREE.Object3D[], tell?: (share: number) => void) { return this.hold(() => warm(this.renderer, this.offstage(scene, cam, more), scene, more, tell)); }
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) { if (this.holds) return; this.last = [scene, cam]; this.draw(scene, cam, focus); }

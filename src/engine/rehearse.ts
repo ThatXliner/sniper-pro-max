@@ -6,7 +6,7 @@ import * as THREE from "three";
  */
 
 /** One thing to be drawn, with the material and the lights it'd be drawn with. */
-interface Part { object: THREE.Mesh; material: THREE.Material; camera: THREE.Camera; scene: THREE.Object3D }
+export interface Part { object: THREE.Mesh; material: THREE.Material; camera: THREE.Camera; scene: THREE.Object3D }
 type Built = { program: WebGLProgram; name: string; type: string; getUniforms(): unknown; getAttributes(): unknown };
 
 /** Milliseconds of work between two chances for the page to do something else. */
@@ -62,6 +62,21 @@ export async function ready(r: THREE.WebGLRenderer, parts: Part[], tell: (share:
   while (left.size) {
     if (!(await until(gl, () => [...left].some((p) => gl.getProgramParameter(p.program, parallel!.COMPLETION_STATUS_KHR))))) { console.warn(`gave up waiting for ${left.size} shaders`); return; }
     for (const p of [...left]) if (gl.getProgramParameter(p.program, parallel!.COMPLETION_STATUS_KHR)) { done(p); tell(1 - left.size / all); await turn(); }
+  }
+}
+
+/** Pictures being unpacked at the same time. */
+const AHEAD = 4;
+/** Sends the card every picture these are painted with, one at a time. A picture still packed is unpacked while the page waits, up to a quarter of a second for a big one, so the browser unpacks a copy beside the page first and that's what is sent. */
+export async function hang(r: THREE.WebGLRenderer, parts: Part[], tell: (share: number) => void = () => {}) {
+  const props = r.properties as unknown as { get(o: object): { uniforms?: Record<string, { value: unknown }>; __version?: number } }, found = new Set<THREE.Texture>();
+  for (const { material: m } of parts) for (const v of [...Object.values(m), ...Object.values(props.get(m).uniforms ?? {}).map((u) => u.value)]) if (v instanceof THREE.Texture && v.image instanceof HTMLImageElement && v.image.complete && v.version && props.get(v).__version !== v.version) found.add(v);
+  const all = [...found], unpack = async ({ image, flipY }: THREE.Texture) => { try { return await createImageBitmap(await (await fetch((image as HTMLImageElement).src)).blob(), { imageOrientation: flipY ? "flipY" : "none", premultiplyAlpha: "none", colorSpaceConversion: "none" }); } catch { /* it's unpacked when it's first drawn */ return null; } }, coming = all.slice(0, AHEAD).map(unpack);
+  for (const [i, t] of all.entries()) {
+    const copy = await coming[i]!; if (all[i + AHEAD]) coming.push(unpack(all[i + AHEAD]!));
+    // the picture itself stays, since changing maps takes it off the card and it may be needed again
+    if (copy) { const { image } = t; t.image = copy; try { r.initTexture(t); } finally { t.image = image; copy.close(); } }
+    tell((i + 1) / all.length); if (i % AHEAD === AHEAD - 1) await settled(r); else await breathe();
   }
 }
 
