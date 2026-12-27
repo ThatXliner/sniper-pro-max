@@ -1,10 +1,10 @@
 /** The long corridor and the bare walls of the rooms off it: paint, signs, doors, pipes. All of it is only looked at. */
 import type { Kit } from "../../kit";
-import { on, type Face } from "../../parts/forms";
+import type { Face } from "../../parts/forms";
 import { lathe, luck } from "../../parts/hand";
-import { mix, noise, placed, rgb, type V2, type V3 } from "../../parts/mesh";
+import { mix, noise, rgb, type V2, type V3 } from "../../parts/mesh";
 import { shade } from "../../steelwork";
-import { box, coat, CREAM, DEEP, hang, picture, print, RED, say, STEEL, SUN, TEAL } from "./bits";
+import { box, coat, CREAM, DEEP, hang, on, picture, placed, print, RED, say, STEEL, SUN, TEAL } from "./bits";
 import { clock, doorSign, extinguisher, leaf, note, noticeboard, switches, wayTo } from "./gear";
 
 /** What a room needs to know about itself to be painted. `x0` is the corridor's side of it and `x1` the far one. */
@@ -59,7 +59,7 @@ export function hall(g: Kit, doors: readonly [V2[], V2[]]) {
   for (const s of [-1, 1]) for (let i = 0; i < 40; i++) { const z = -30 + i * 1.5, w = noise(i * 0.8 + s * 9, 5), c = rgb(0xe0a42e, 0.55 + 0.55 * noise(i * 0.6, s + 20)), a = z + (w > 0.72 ? 0.25 : 0), b = z + 1.5 - (w < 0.2 ? 0.3 : 0), x = s * 1.66, h = w > 0.8 ? 0.028 : 0.04; g.poly("paint", [[x - h, 0.0245, b], [x + h, 0.0245, b], [x + h, 0.0245, a], [x - h, 0.0245, a]], [0, 1, 0], [[x - h, b], [x + h, b], [x + h, a], [x - h, a]], hex(c), false, false); }
   // pipes under the ceiling, each with its own colour and its joints, hung off the beams
   for (const [x, y, r, t] of [[-2.25, 3.3, 0.09, 0x8f9a98], [-2.02, 3.36, 0.06, 0xa8432f], [2.2, 3.28, 0.12, 0xb8b4a0], [1.9, 3.4, 0.045, 0x3f7a80]] as const) {
-    g.cyl("paint", x, y, -30, r, r, 60, 10, { pitch: Math.PI / 2, solid: false, caps: false, tint: t }); const n = r > 0.1 ? 4 : 8; for (let z = -28 + (r < 0.06 ? 1.3 : r < 0.08 ? 2.2 : 0.7); z < 29; z += n) lathe(g, "paint", [x, y, z], [[r, -0.07], [r + 0.018, -0.06], [r + 0.018, 0.06], [r, 0.07]], { seg: 10, pitch: Math.PI / 2, tint: shade(t, 0.72) }); if (r > 0.08) for (let z = -24; z < 28; z += 12) for (const e of [0, 0.16]) lathe(g, "paint", [x, y, z + e], [[r + 0.002, 0], [r + 0.002, 0.1]], { seg: 10, pitch: Math.PI / 2, tint: e ? SUN : TEAL });
+    g.cyl("paint", x, y, -30, r, r, 60, 10, { pitch: Math.PI / 2, solid: false, caps: false, tint: t }); const n = r > 0.1 ? 6 : 8; for (let z = -28 + (r < 0.06 ? 1.3 : r < 0.08 ? 2.2 : 0.7); z < 29; z += n) lathe(g, "paint", [x, y, z], [[r, -0.07], [r + 0.018, -0.06], [r + 0.018, 0.06], [r, 0.07]], { seg: 8, pitch: Math.PI / 2, tint: shade(t, 0.72) }); if (r > 0.08) for (let z = -24; z < 28; z += 12) for (const e of [0, 0.16]) lathe(g, "paint", [x, y, z + e], [[r + 0.002, 0], [r + 0.002, 0.1]], { seg: 10, pitch: Math.PI / 2, tint: e ? SUN : TEAL });
   }
   for (const [x, w] of [[-2.13, 0.5], [2.08, 0.52]] as const) for (let z = -28; z <= 28; z += 4) { box(g, "paint", x, 3.14 + (x > 0 ? 0 : 0.05), z + 0.09, w, 0.025, 0.05, 0x5a6266); for (const e of [-0.5, 0.5]) box(g, "paint", x + e * w, 3.14, z + 0.09, 0.018, 0.46, 0.018, 0x5a6266); }
   // what's on the walls between the doors

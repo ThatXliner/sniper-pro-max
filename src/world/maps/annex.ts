@@ -1,11 +1,11 @@
 import type { Kit, MapPlan, Opening, Post } from "../kit";
 import type { PropId } from "../props";
-import { on, type Face } from "../parts/forms";
+import type { Face } from "../parts/forms";
 import { instead, luck, seen } from "../parts/hand";
 import { tubes } from "../parts/lamps";
-import { placed, type V2 } from "../parts/mesh";
-import { container, unseen } from "../steelwork";
-import { box, hang, spin, STEEL } from "./annex/bits";
+import type { V2 } from "../parts/mesh";
+import { unseen } from "../steelwork";
+import { block, box, hang, HIDE, on, placed, shape, slabShape, stairShape, STEEL, tubeShape } from "./annex/bits";
 import * as gear from "./annex/gear";
 import * as hall from "./annex/hall";
 import * as stop from "./annex/station";
@@ -23,12 +23,12 @@ const ROOMS: Record<"w" | "e", Room[]> = {
   w: [
     { name: "SECURITY", paint: 0x9ab4c4, z0: 18, z1: 30, doors: [21], windows: [26], back: 28, pass: 0.7, floor: "rubber", dress: (k, x, s) => {
       desk(k, x(0.45), 24.2, 0); desk(k, x(0.45), 27, Math.PI); screens(k, x(0.55), 29.8, "x", ["camera", "camera", "camera"]);
-      for (let i = 0; i < 4; i++) { const z = 19 + i * 0.95; instead(k, () => k.box("enamel", x(0.95), 0, z, 0.5, 2, 0.9, { tint: 0x5f8f92 }), (g) => gear.lockers(g, [x(0.95), 0, z], (-s * Math.PI) / 2, i)); }
+      for (let i = 0; i < 4; i++) { const z = 19 + i * 0.95; instead(k, () => shape(k, "enamel", x(0.95), 0, z, 0.5, 2, 0.9, { tint: 0x5f8f92 }), (g) => gear.lockers(g, [x(0.95), 0, z], (-s * Math.PI) / 2, i)); }
     } },
     { name: "BREAK ROOM", paint: 0xd89a4a, z0: 4, z1: 18, doors: [7, 15.4], windows: [11.2], back: 6, pass: 0.3, floor: "whiteTile", dress: (k, x) => {
       k.prop("party/CoffeeCart_01", x(0.6), 0, 17.3, 0); k.prop("party/wooden_table_02", x(0.5), 0, 9.4, 0.2); k.prop("party/wooden_table_02", x(0.62), 0, 13.2, 1.5); k.prop("party/rubber_duck_toy", x(0.62), 0.8, 13.2, 2.1);
       for (const [a, b, r] of [[0.4, 8.6, 0.4], [0.6, 10.2, 3.5], [0.5, 13.6, 1.2], [0.72, 12.6, 4.6]] as const) k.prop("party/plastic_monobloc_chair_01", x(a), 0, b, r);
-      instead(k, () => k.box("enamel", x(0.92), 0, 12, 0.75, 1.05, 3.2, { tint: 0xbfc9c8 }), (g) => gear.kitchen(g, [x(0.92), 0, 12], Math.PI / 2, 12 + x(0.92))); k.prop("party/boombox", x(0.92), 1.05, 12.4, 1.5); k.prop("party/potted_plant_02", x(0.92), 0, 16.8, 0, 1.4);
+      instead(k, () => shape(k, "enamel", x(0.92), 0, 12, 0.75, 1.05, 3.2, { tint: 0xbfc9c8 }), (g) => gear.kitchen(g, [x(0.92), 0, 12], Math.PI / 2, 12 + x(0.92))); k.prop("party/boombox", x(0.92), 1.05, 12.4, 1.5); k.prop("party/potted_plant_02", x(0.92), 0, 16.8, 0, 1.4);
     } },
     { name: "SERVERS", paint: 0x9ab0b4, z0: -10, z1: 4, doors: [0.6, -7.6], windows: [-3.4], back: -5.2, pass: 0.7, floor: "slab", dress: (k, x) => {
       for (const t of [0.42, 0.72]) for (let i = 0; i < 3; i++) rack(k, x(t), -8.4 + i * 1.05 + (t > 0.5 ? 6.6 : 0));
@@ -42,18 +42,18 @@ const ROOMS: Record<"w" | "e", Room[]> = {
   e: [
     { name: "WORKSHOP", paint: 0xd8a868, z0: 14, z1: 30, doors: [17, 27.4], windows: [22.2], back: 24.6, pass: 0.7, floor: "slab", dress: (k, x) => {
       k.prop("party/tool_cart", x(0.45), 0, 19.6, 0.3); k.prop("party/Barrel_01", x(0.9), 0, 15.2, 0); k.prop("party/Barrel_01", x(0.82), 0, 15.0, 2);
-      instead(k, () => k.box("profile", x(0.88), 0, 19, 0.9, 0.92, 3.6, { tint: 0x8c9196 }), (g) => gear.bench(g, [x(0.88), 0, 19], -Math.PI / 2, 12 - x(0.88))); k.prop("party/cardboard_box_01", x(0.5), 0, 29.2, 0.3); k.prop("party/wooden_crate_02", x(0.3), 0, 29, 1.5);
+      instead(k, () => shape(k, "profile", x(0.88), 0, 19, 0.9, 0.92, 3.6, { tint: 0x8c9196 }), (g) => gear.bench(g, [x(0.88), 0, 19], -Math.PI / 2, 12 - x(0.88))); k.prop("party/cardboard_box_01", x(0.5), 0, 29.2, 0.3); k.prop("party/wooden_crate_02", x(0.3), 0, 29, 1.5);
     } },
     { name: "CONTROL", paint: 0x78a4a6, z0: 0, z1: 14, doors: [3.6], windows: [7.8, 11.3], back: 2.2, pass: 0.3, floor: "rubber", dress: (k, x) => {
       screens(k, x(0.985), 7.6, "z", ["trains", "line", "camera", "clock", "power", "doors"]); k.lamp([x(0.85), 1.9, 5.4], 0x5fe0d6, 6, 6); k.lamp([x(0.85), 1.9, 9.8], 0x5fe0d6, 6, 6); for (const z of [5.4, 8, 10.6]) desk(k, x(0.62), z, Math.PI / 2);
     } },
     { name: "WASHROOM", paint: 0x58a8a4, z0: -16, z1: 0, doors: [-3.6, -13], windows: [-8.3], back: -10.4, pass: 0.7, floor: "whiteTile", dress: (k, x) => {
-      for (const z of [-5.2, -7, -8.8]) instead(k, () => k.box("whiteTile", x(0.86), 0, z, 2.2, 2.3, 0.12), (g) => { g.slab("whiteTile", x(0.86) - 1.1, 12, 0, 2.3, z - 0.06, z + 0.06, { bevel: 0, tint: 0xe4ece8 }); box(g, "paint", 10.8, 2.29, z, 2.44, 0.035, 0.15, STEEL); box(g, "paint", x(0.86) - 1.1, 0.02, z, 0.03, 2.28, 0.15, STEEL); });
+      for (const z of [-5.2, -7, -8.8]) instead(k, () => shape(k, "whiteTile", x(0.86), 0, z, 2.2, 2.3, 0.12), (g) => { g.slab("whiteTile", x(0.86) - 1.1, 12, 0, 2.3, z - 0.06, z + 0.06, { bevel: 0, tint: 0xe4ece8 }); box(g, "paint", 10.8, 2.29, z, 2.44, 0.035, 0.15, STEEL); box(g, "paint", x(0.86) - 1.1, 0.02, z, 0.03, 2.28, 0.15, STEEL); });
       seen(k, (g) => { const f: Face = { k: g, side: "x-", at: 12 }; for (const z of [-6.1, -7.9]) hang(f, z, 0, gear.shower); for (const z of [-4.2, -9.0]) hang(f, z, 1.55, (q) => { box(q, "paint", 0, 0, 0.03, 0.5, 0.03, 0.05, STEEL); for (const [e, t] of [[-0.12, 0xd86a4a], [0.13, 0xe8dcc0]] as const) box(q, "cloth", e, -0.62, 0.06, 0.2, 0.64, 0.035, t, 0.012); }); gear.basins(g, [x(0.5), 1.16, -8.3]); });
       k.box("whiteTile", x(0.5), 0, -8.3, 0.9, 1.1, 3.4); k.box("granite", x(0.5), 1.1, -8.3, 1.05, 0.06, 3.55); k.prop("party/potted_plant_02", x(0.92), 0, -15.2, 1, 1.4);
     } },
     { name: "PLANT", paint: 0xc88468, z0: -30, z1: -16, doors: [-19, -27.6], windows: [-23.4], back: -21, floor: "slab", dress: (k, x) => {
-      for (const z of [-24.4, -27.4]) instead(k, () => { k.cyl("profile", x(0.62), 0, z, 0.95, 0.95, 2.3, 20, { tint: 0xb5652f }); k.cyl("panel", x(0.62), 2.3, z, 0.3, 0.3, 1.4, 12); k.box("lampAmber", x(0.62) - 0.96, 1.4, z, 0.05, 0.1, 0.5, { solid: false }); }, (g) => gear.tank(g, [x(0.62), 0, z], -Math.PI / 2, z < -26 ? 1 : 0));
+      for (const z of [-24.4, -27.4]) instead(k, () => { tubeShape(k, "profile", x(0.62), 0, z, 0.95, 0.95, 2.3, 20, { tint: 0xb5652f }); tubeShape(k, "panel", x(0.62), 2.3, z, 0.3, 0.3, 1.4, 12); shape(k, "lampAmber", x(0.62) - 0.96, 1.4, z, 0.05, 0.1, 0.5, { solid: false }); }, (g) => gear.tank(g, [x(0.62), 0, z], -Math.PI / 2, z < -26 ? 1 : 0));
       k.prop("party/utility_box_02", x(0.96), 0, -18, -Math.PI / 2); k.prop("party/utility_box_02", x(0.96), 0, -19, -Math.PI / 2);
     } },
   ],
@@ -65,15 +65,15 @@ function hidden(k: Kit, id: PropId, x: number, y: number, z: number, yaw: number
 function desk(k: Kit, x: number, z: number, yaw: number) { hidden(k, "metal_office_desk", x, 0, z, yaw); seen(k, (g) => { const l = luck([x, 0, z], 9), c = Math.cos(yaw), s = Math.sin(yaw), a = l(-0.25, 0.25), b = -l(0.62, 0.85); gear.desk(g, [x, 0, z], yaw + Math.PI); gear.chair(g, [x + c * a + s * b, 0.02, z - s * a + c * b], yaw + l(-0.7, 0.7), l.pick([0x3a5a60, 0x7a4034, 0x4a4e52])); }); }
 function rack(k: Kit, x: number, z: number) {
   instead(k, () => {
-    k.box("enamel", x, 0, z, 1.0, 2.35, 0.86, { tint: 0x3d4349 });
-    for (let i = 0; i < 7; i++) for (const s of [-1, 1]) if (k.rand() < 0.8) k.box(k.rand() < 0.82 ? "lampTeal" : "lampAmber", x + s * 0.505, 0.35 + i * 0.27, z + k.rand(-0.25, 0.25), 0.012, 0.025, k.rand(0.06, 0.28), { solid: false, bevel: 0 });
+    shape(k, "enamel", x, 0, z, 1.0, 2.35, 0.86, { tint: 0x3d4349 });
+    for (let i = 0; i < 7; i++) for (const s of [-1, 1]) if (k.rand() < 0.8) shape(k, k.rand() < 0.82 ? "lampTeal" : "lampAmber", x + s * 0.505, 0.35 + i * 0.27, z + k.rand(-0.25, 0.25), 0.012, 0.025, k.rand(0.06, 0.28), { solid: false });
   }, (g) => gear.rack(g, [x, 0, z], Math.PI / 2));
 }
 type Job = Parameters<typeof gear.monitor>[1] | "doors";
 function screens(k: Kit, x: number, z: number, axis: "x" | "z", jobs: Job[]) {
   const n = jobs.length;
   instead(k, () => {
-    for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 1.5; k.box("panel", axis === "x" ? x + o : x, 1.3, axis === "x" ? z : z + o, axis === "x" ? 1.36 : 0.1, 0.86, axis === "x" ? 0.1 : 1.36, { tint: 0x222529, solid: false }); const sx = axis === "x" ? 0 : -0.055, sz = axis === "x" ? -0.055 : 0; k.box("lampTeal", (axis === "x" ? x + o : x) + sx, 1.36, (axis === "x" ? z : z + o) + sz, axis === "x" ? 1.24 : 0.01, 0.74, axis === "x" ? 0.01 : 1.24, { solid: false, bevel: 0, tint: i % 3 === 1 ? 0x9a9a9a : 0x5a5a5a }); }
+    for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 1.5; shape(k, "panel", axis === "x" ? x + o : x, 1.3, axis === "x" ? z : z + o, axis === "x" ? 1.36 : 0.1, 0.86, axis === "x" ? 0.1 : 1.36, { tint: 0x222529, solid: false }); const sx = axis === "x" ? 0 : -0.055, sz = axis === "x" ? -0.055 : 0; shape(k, "lampTeal", (axis === "x" ? x + o : x) + sx, 1.36, (axis === "x" ? z : z + o) + sz, axis === "x" ? 1.24 : 0.01, 0.74, axis === "x" ? 0.01 : 1.24, { solid: false, tint: i % 3 === 1 ? 0x9a9a9a : 0x5a5a5a }); }
   }, (g) => {
     const wall: Face = axis === "x" ? { k: g, side: "z-", at: 29.92 } : { k: g, side: "x-", at: 12 }, mid = axis === "x" ? x : z + 0.1, gap = 1.46, half = ((n - 1) / 2) * gap;
     on(wall, "paint", mid, 2.3, 0.05, half * 2 + 1.2, 0.09, 0.1, { tint: 0x5a6266 }); for (const e of [-1, 1]) on(wall, "paint", mid + e * (half + 0.4), 2.39, 0.03, 0.05, ROOM - 2.39, 0.05, { tint: 0x5a6266 });
@@ -84,7 +84,7 @@ function screens(k: Kit, x: number, z: number, axis: "x" | "z", jobs: Job[]) {
 /** Ceiling fitting: a glowing tube in a metal tray, and the light it throws. */
 function strip(k: Kit, x: number, y: number, z: number, along: "x" | "z", len: number, power: number, kind: "lampCool" | "lampWarm" | "lampAmber" | "lampTeal" = "lampCool") {
   const w = along === "x" ? len : 0.16, d = along === "x" ? 0.16 : len;
-  k.box("panel", x, y - 0.05, z, w + 0.12, 0.05, d + 0.12, { solid: false, tint: 0x70767c }); if (kind === "lampCool" || kind === "lampWarm") tubes(k, x, y - 0.1, z, w, 0.05, d, kind === "lampWarm" ? "warm" : "cool"); else k.box(kind, x, y - 0.1, z, w, 0.05, d, { solid: false, bevel: 0.01 });
+  block(k, "panel", x, y - 0.05, z, w + 0.12, 0.05, d + 0.12, { solid: false, tint: 0x70767c }, HIDE.top); if (kind === "lampCool" || kind === "lampWarm") tubes(k, x, y - 0.1, z, w, 0.05, d, kind === "lampWarm" ? "warm" : "cool"); else k.box(kind, x, y - 0.1, z, w, 0.05, d, { solid: false, bevel: 0.01 });
   k.lamp([x, y - 0.35, z], { lampCool: 0xd6e6ff, lampWarm: 0xffdcb4, lampAmber: 0xff9a4a, lampTeal: 0x6fe6dc }[kind], power, 9);
 }
 
@@ -108,12 +108,12 @@ function rooms(k: Kit, side: "w" | "e") {
       const j = at + (at > 0 ? 1.9 : -1.9), alt = at - (at > 0 ? 1.9 : -1.9), c = j > r.z0 + 0.6 && j < r.z1 - 0.6 ? j : alt;
       post([s * (CW + 1.3), 0, c], [s * (CW - 0.45), 0, at]); post([s * (CW + 2.6), 0, at + (at > 0 ? 0.4 : -0.4)], [s * (CW + 0.2), 0, at], { crouch: true });
       instead(k, () => {
-        for (const e of [-1, 1]) k.box("panel", inner, 0, at + e * 0.88, T + 0.12, 2.56, 0.08, { tint: 0x2e6d70 });
-        k.box("panel", inner, 2.5, at, T + 0.12, 0.08, 1.84, { tint: 0x2e6d70 }); k.box("lampTeal", s * (CW - 0.04), 2.72, at, 0.03, 0.07, 0.9, { solid: false, bevel: 0 });
+        for (const e of [-1, 1]) shape(k, "panel", inner, 0, at + e * 0.88, T + 0.12, 2.56, 0.08, { tint: 0x2e6d70 });
+        shape(k, "panel", inner, 2.5, at, T + 0.12, 0.08, 1.84, { tint: 0x2e6d70 }); shape(k, "lampTeal", s * (CW - 0.04), 2.72, at, 0.03, 0.07, 0.9, { solid: false });
       }, (g) => hall.doorway(g, s, at, r.name));
     }
-    for (const at of r.windows) { post([s * (CW + 1.1), 0, at + 1.9], [s * (CW + 0.85), 0, at]); instead(k, () => { k.box("profile", inner, 1.02, at, T + 0.16, 0.07, 2.6, { solid: false }); for (const e of [-1, 1]) k.box("profile", inner, 1.05, at + e * 1.2, T + 0.1, 1.25, 0.06, { solid: false }); }, (g) => hall.window(g, s, at)); }
-    if (r.back !== undefined) { post([outer - s * 1.4, 0, r.back + 1.7], [outer + s * 0.5, 0, r.back]); const at = r.back; instead(k, () => { for (const e of [-1, 1]) k.box("panel", outer, 0, at + e * 0.93, T + 0.12, 2.56, 0.08, { tint: 0xb5652f }); }, (g) => hall.backDoor(g, s, at)); }
+    for (const at of r.windows) { post([s * (CW + 1.1), 0, at + 1.9], [s * (CW + 0.85), 0, at]); instead(k, () => { shape(k, "profile", inner, 1.02, at, T + 0.16, 0.07, 2.6, { solid: false }); for (const e of [-1, 1]) shape(k, "profile", inner, 1.05, at + e * 1.2, T + 0.1, 1.25, 0.06, { solid: false }); }, (g) => hall.window(g, s, at)); }
+    if (r.back !== undefined) { post([outer - s * 1.4, 0, r.back + 1.7], [outer + s * 0.5, 0, r.back]); const at = r.back; instead(k, () => { for (const e of [-1, 1]) shape(k, "panel", outer, 0, at + e * 0.93, T + 0.12, 2.56, 0.08, { tint: 0xb5652f }); }, (g) => hall.backDoor(g, s, at)); }
     const over = all.find((q) => q.z0 === r.z1); seen(k, (g) => hall.room(g, { ...r, s, tiled: r.floor === "whiteTile", low: r.pass === undefined ? undefined : x(r.pass), high: over?.pass === undefined ? undefined : x(over.pass) }));
   }
 }
@@ -121,11 +121,11 @@ function rooms(k: Kit, side: "w" | "e") {
 function corridor(k: Kit) {
   k.slab("granite", -CW - 0.2, CW + 0.2, -0.3, 0.02, -30, 30, { bevel: 0 });
   // painted wayfinding: a teal band both walls, a worn yellow line down the floor
-  for (const s of [-1, 1]) { unseen(k, () => { k.slab("concrete", s * (CW - 0.004), s * (CW - 0.012), 0.02, 0.24, -30, 30, { solid: false, bevel: 0, tint: 0x3a3f44 }); k.slab("plaster", s * 1.62, s * 1.7, 0.021, 0.026, -30, 30, { solid: false, bevel: 0, tint: 0xf2c14a }); }); }
+  for (const s of [-1, 1]) { unseen(k, () => { slabShape(k, "concrete", s * (CW - 0.004), s * (CW - 0.012), 0.02, 0.24, -30, 30, { solid: false, tint: 0x3a3f44 }); slabShape(k, "plaster", s * 1.62, s * 1.7, 0.021, 0.026, -30, 30, { solid: false, tint: 0xf2c14a }); }); }
   const cut = (side: "w" | "e") => ROOMS[side].flatMap((r) => r.doors.map((d): V2 => [d - 0.92, d + 0.92])); seen(k, (g) => hall.hall(g, [cut("w"), cut("e")]));
   for (let z = 27; z >= -27; z -= 6) { if (Math.abs(z - 9) < 2 || Math.abs(z + 15) < 2) continue; strip(k, 0, ROOM, z, "z", 2.6, 19, Math.abs(z) > 26 ? "lampWarm" : "lampCool"); }
-  for (const [x, y, r] of [[-2.25, 3.3, 0.09], [-2.02, 3.36, 0.06], [2.2, 3.28, 0.12], [1.9, 3.4, 0.045]] as const) unseen(k, () => k.cyl("profile", x, y, -30, r, r, 60, 10, { pitch: Math.PI / 2, solid: false, tint: r > 0.1 ? 0xb5652f : 0x9aa3a8 }));
-  for (let z = -28; z <= 28; z += 4) k.box("panel", 0, ROOM - 0.12, z, CW * 2, 0.12, 0.1, { solid: false, tint: 0x4a5056 });
+  for (const [x, y, r] of [[-2.25, 3.3, 0.09], [-2.02, 3.36, 0.06], [2.2, 3.28, 0.12], [1.9, 3.4, 0.045]] as const) unseen(k, () => k.cyl("profile", x, y, -30, r, r, 60, 10, { pitch: Math.PI / 2, solid: false, tint: r > 0.1 ? 0xb5652f : 0x9aa3a8, caps: false }));
+  for (let z = -28; z <= 28; z += 4) block(k, "panel", 0, ROOM - 0.12, z, CW * 2, 0.12, 0.1, { solid: false, tint: 0x4a5056 }, HIDE.top | HIDE.left | HIDE.right);
   // things to duck behind without closing the long view
   for (const [x, z, id] of [[-2, 24, "party/wooden_crate_02"], [2, 9.4, "party/Barrel_01"], [-2, -4.8, "party/utility_box_02"], [2, -22, "party/wooden_crate_02"], [-2, -24, "party/Barrel_01"], [2, 13.2, "party/cardboard_box_01"]] as [number, number, PropId][]) k.prop(id, x, 0, z, id === "party/utility_box_02" ? Math.PI / 2 : z);
   k.prop("party/tool_cart", -1.8, 0, 1.9, 1.5);
@@ -135,12 +135,12 @@ function roof(k: Kit) {
   // two skylights over the corridor: moonlight in, grapplers in
   const holes = [9, -15];
   // it runs through under the parapet, and is drawn as far as that so their edges don't fight
-  const deck = (x0: number, x1: number, z0: number, z1: number) => instead(k, () => k.slab("slab", x0, x1, ROOM, RY, z0, z1, { bevel: 0 }), (g) => g.slab("slab", x0, Math.min(x1, 12), ROOM, RY, z0, z1, { bevel: 0 }));
+  const deck = (x0: number, x1: number, z0: number, z1: number) => instead(k, () => slabShape(k, "slab", x0, x1, ROOM, RY, z0, z1), (g) => g.slab("slab", x0, Math.min(x1, 12), ROOM, RY, z0, z1, { bevel: 0 }));
   let z = 30; for (const h of [...holes, -99]) { const lo = h === -99 ? -30 : h + 2; deck(-12, 12.3, lo, z); if (h !== -99) { deck(-12, -1.7, h - 2, h + 2); deck(1.7, 12.3, h - 2, h + 2); const kerb = (g: Kit, m: "panel" | "paint", o: { tint?: number }) => { for (const s of [-1, 1]) { g.slab(m, s * 1.7, s * 1.86, RY, RY + 0.34, h - 2.1, h + 2.1, o); g.slab(m, -1.86, 1.86, RY, RY + 0.34, h + s * 2, h + s * 2.15, o); } }; instead(k, () => kerb(k, "panel", {}), (g) => kerb(g, "paint", { tint: 0x8d9698 })); } z = h - 2; }
   k.wall("concrete", "z", 12.15, -30, 30, RY, RY + 0.85, T, [{ at: 14, w: 1.9, h: 0.85 }, { at: -14, w: 1.9, h: 0.85 }]);
   for (const s of [-1, 1]) k.wall("concrete", "x", s * 29.85, -12, 12, RY, RY + 0.85, T);
-  for (const [x, zz, w, d] of [[7, 22, 2.4, 3.2], [-6, 14, 3, 2.2], [6.4, 2, 2.2, 4], [-7, -9, 2.4, 3], [6.8, -21, 3, 2.4]] as const) { instead(k, () => { k.box("enamel", x, RY, zz, w, 1.35, d, { tint: 0x9aa6ab }); k.cyl("panel", x, RY + 1.35, zz, 0.55, 0.55, 0.22, 18, { tint: 0x3a4046 }); }, (g) => out.cooler(g, [x, RY, zz], w, d)); const f = zz > 0 ? 1 : -1; post([x, RY, zz + f * (d / 2 + 0.7)], [x + w / 2 + 0.7, RY, zz + f * 0.4]); }
-  for (const s of [-1, 1]) { instead(k, () => { k.stairs("tread", 13.25, 0, s * 21.4, s > 0 ? "z-" : "z+", 1.7, 6.4, RY); k.slab("tread", 12.3, 14.1, RY - 0.14, RY, s * 14 - 1, s * 14 + 1); }, (g) => { out.steps(g, 13.25, s * 21.4, s > 0 ? -1 : 1, 1.7, 6.4, RY); out.landing(g, s * 14, RY); }); post([9.5, RY, s * 16.5], [11.5, RY, s * 16.5], { marksman: true }); }
+  for (const [x, zz, w, d] of [[7, 22, 2.4, 3.2], [-6, 14, 3, 2.2], [6.4, 2, 2.2, 4], [-7, -9, 2.4, 3], [6.8, -21, 3, 2.4]] as const) { instead(k, () => { shape(k, "enamel", x, RY, zz, w, 1.35, d, { tint: 0x9aa6ab }); tubeShape(k, "panel", x, RY + 1.35, zz, 0.55, 0.55, 0.22, 18, { tint: 0x3a4046 }); }, (g) => out.cooler(g, [x, RY, zz], w, d)); const f = zz > 0 ? 1 : -1; post([x, RY, zz + f * (d / 2 + 0.7)], [x + w / 2 + 0.7, RY, zz + f * 0.4]); }
+  for (const s of [-1, 1]) { instead(k, () => { stairShape(k, "tread", 13.25, 0, s * 21.4, s > 0 ? -1 : 1, 1.7, 6.4, RY); slabShape(k, "tread", 12.3, 14.1, RY - 0.14, RY, s * 14 - 1, s * 14 + 1); }, (g) => { out.steps(g, 13.25, s * 21.4, s > 0 ? -1 : 1, 1.7, 6.4, RY); out.landing(g, s * 14, RY); }); post([9.5, RY, s * 16.5], [11.5, RY, s * 16.5], { marksman: true }); }
   seen(k, (g) => { out.pipes(g, [6.2, RY, 3.9], [6.2, RY, 20.5]); out.pipes(g, [-6.4, RY, -7.6], [-6.4, RY, 13]); out.pipes(g, [6.4, RY, -19.9], [6.4, RY, 0.1]); });
   for (const zz of [20, 8, -8, -20]) post([-9.6, RY, zz + (zz > 0 ? 1.8 : -1.8)], [-11.3, RY, zz], { marksman: true });
 }
@@ -153,16 +153,16 @@ function station(k: Kit) {
   k.slab("granite", B, X1, -1.4, 0.02, -40, 40, { bevel: 0.02 }); k.slab("granite", X0, A, -1.4, 0.02, -40, 40, { bevel: 0.02 });
   for (const s of [-1, 1]) { k.slab("granite", A, B, -0.22, 0.02, Math.min(s * E, s * 40), Math.max(s * E, s * 40), { bevel: 0 }); k.slab("slab", A, B, -1.4, -0.2, Math.min(s * E, s * (E + 0.4)), Math.max(s * E, s * (E + 0.4)), { bevel: 0, tint: 0x222222 }); k.stairs("slab", B - 0.85, -1.15, s * 25.4, s > 0 ? "z+" : "z-", 1.6, 2.6, 1.17); }
   k.slab("gravel", A, B, -1.4, -1.15, -E, E, { bevel: 0, tint: 0x8d8f94 });
-  for (const x of [A, B]) { const d = x === A ? -1 : 1; unseen(k, () => k.slab("plaster", x + d * 0.12, x + d * 0.5, 0.021, 0.032, -40, 40, { solid: false, bevel: 0, tint: 0xf2c14a })); }
-  for (const x of [-19.7, -18.3]) unseen(k, () => k.slab("profile", x - 0.04, x + 0.04, -1.15, -0.98, -E, E, { solid: false, tint: 0xb4b9bd })); for (let z = -27; z < 28; z += 0.9) k.box("woodLight", -19, -1.16, z, 2.3, 0.08, 0.24, { solid: false, tint: 0x6d6158 });
+  for (const x of [A, B]) { const d = x === A ? -1 : 1; unseen(k, () => slabShape(k, "plaster", x + d * 0.12, x + d * 0.5, 0.021, 0.032, -40, 40, { solid: false, tint: 0xf2c14a })); }
+  for (const x of [-19.7, -18.3]) unseen(k, () => slabShape(k, "profile", x - 0.04, x + 0.04, -1.15, -0.98, -E, E, { solid: false, tint: 0xb4b9bd })); for (let z = -27; z < 28; z += 0.9) block(k, "woodLight", -19, -1.16, z, 2.3, 0.08, 0.24, { solid: false, tint: 0x6d6158 });
   // vault ribs and long lights
   k.slab("concrete", X0 - 0.2, X1 + 0.2, HALL, HALL + 0.4, -40, 40, { bevel: 0 });
   for (let z = -36; z <= 36; z += 6) {
-    k.box("concrete", (X0 + X1) / 2, HALL - 0.55, z, X1 - X0, 0.55, 0.5);
-    for (const x of [-15.6, -23.2]) { k.box("granite", x, 0, z, 0.86, 0.3, 0.86); k.cyl("whiteTile", x, 0.3, z, 0.34, 0.34, HALL - 0.8, 20); instead(k, () => k.cyl("panel", x, 2.5, z, 0.36, 0.36, 0.34, 20, { solid: false, tint: 0x2e8a8a }), (g) => { g.cyl("whiteTile", x, 2.44, z, 0.347, 0.347, 0.46, 24, { solid: false, caps: false, tint: 0x3f9a98 }); for (const y of [2.42, 2.88]) g.cyl("paint", x, y, z, 0.354, 0.354, 0.035, 24, { solid: false, caps: false, tint: 0xe0a83a }); g.cyl("whiteTile", x, 0.3, z, 0.347, 0.347, 0.16, 24, { solid: false, caps: false, tint: 0x3a6a6a }); }); const f = z > 0 ? 1 : -1; if (Math.abs(z) > 3 && Math.abs(z) < 33) post([x, 0, z + f * 0.95], [x + (x < -20 ? 0.95 : k.rand() < 0.5 ? 0.95 : -0.95), 0, z + f * 0.5]); }
+    block(k, "concrete", (X0 + X1) / 2, HALL - 0.55, z, X1 - X0, 0.55, 0.5, {}, HIDE.top | HIDE.left | HIDE.right);
+    for (const x of [-15.6, -23.2]) { block(k, "granite", x, 0, z, 0.86, 0.3, 0.86); k.cyl("whiteTile", x, 0.3, z, 0.34, 0.34, HALL - 0.8, 20, { caps: false }); instead(k, () => tubeShape(k, "panel", x, 2.5, z, 0.36, 0.36, 0.34, 20, { solid: false, tint: 0x2e8a8a }), (g) => { g.cyl("whiteTile", x, 2.44, z, 0.347, 0.347, 0.46, 20, { solid: false, caps: false, tint: 0x3f9a98 }); for (const y of [2.42, 2.88]) g.cyl("paint", x, y, z, 0.354, 0.354, 0.035, 20, { solid: false, caps: false, tint: 0xe0a83a }); g.cyl("whiteTile", x, 0.3, z, 0.347, 0.347, 0.16, 20, { solid: false, caps: false, tint: 0x3a6a6a }); }); const f = z > 0 ? 1 : -1; if (Math.abs(z) > 3 && Math.abs(z) < 33) post([x, 0, z + f * 0.95], [x + (x < -20 ? 0.95 : k.rand() < 0.5 ? 0.95 : -0.95), 0, z + f * 0.5]); }
     if (z < 36) for (const x of [-14, -24.8]) strip(k, x, HALL - 0.2, z + 3, "z", 4.4, x === -14 ? 34 : 22, "lampWarm");
   }
-  for (const z of [30, 12, -12, -30]) unseen(k, () => { k.box("panel", -14.6, 3.1, z, 2.6, 0.5, 0.12, { solid: false, tint: 0x1d2529 }); k.box("lampTeal", -14.6, 3.2, z, 2.3, 0.06, 0.14, { solid: false, bevel: 0 }); for (const s of [-1, 1]) k.box("panel", -14.6 + s, 3.6, z, 0.04, HALL - 3.6, 0.04, { solid: false }); });
+  for (const z of [30, 12, -12, -30]) unseen(k, () => { shape(k, "panel", -14.6, 3.1, z, 2.6, 0.5, 0.12, { solid: false, tint: 0x1d2529 }); shape(k, "lampTeal", -14.6, 3.2, z, 2.3, 0.06, 0.14, { solid: false }); for (const s of [-1, 1]) shape(k, "panel", -14.6 + s, 3.6, z, 0.04, HALL - 3.6, 0.04, { solid: false }); });
   for (const z of [21, 9, -9, -21]) for (const [x, yaw] of [[-12.9, -Math.PI / 2], [-26.3, Math.PI / 2]] as const) { hidden(k, "painted_wooden_bench", x, 0, z, yaw); seen(k, (g) => stop.bench(g, [x, 0.02, z], yaw)); }
   seen(k, stop.dress); for (const z of [35, -35]) k.prop("party/concrete_road_barrier", -19, 0, z, 0);
   train(k, A + 0.12, B - 0.12, -10.5, 10.5);
@@ -172,15 +172,15 @@ function train(k: Kit, x0: number, x1: number, z0: number, z1: number) {
   const L = z1 - z0, H = 2.55, red = 0xc2412d;
   const cuts: Opening[] = [-7.4, 0, 7.4].map((at) => ({ at, w: 1.7, h: 2.15 })); for (const at of [-3.7, 3.7]) cuts.push({ at, w: 3.4, h: 0.95, sill: 1.05 });
   instead(k, () => {
-    k.slab("rubber", x0, x1, -0.16, 0.03, z0, z1, { tint: 0x9aa0a6 }); k.slab("enamel", x0 + 0.1, x1 - 0.1, -0.95, -0.16, z0 + 0.4, z1 - 0.4, { tint: 0x33383d });
-    for (const x of [x0 + 0.05, x1 - 0.05]) { k.wall("enamel", "z", x, z0, z1, 0.03, H, 0.1, cuts, { tint: 0xc9d2d3 }); const o = x < -19 ? -1 : 1; for (const [a, b] of [[z0, -8.3], [-6.5, -0.9], [0.9, 6.5], [8.3, z1]] as const) { k.slab("enamel", x + o * 0.05, x + o * 0.065, 0.66, 0.96, a, b, { solid: false, bevel: 0, tint: red }); } }
-    for (const [z, s] of [[z0, -1], [z1, 1]] as const) { k.wall("enamel", "x", z - s * 0.05, x0, x1, 0.03, H, 0.1, [{ at: (x0 + x1) / 2, w: 1.1, h: 2.1 }], { tint: red }); for (const e of [-1, 1]) k.box("lampWarm", (x0 + x1) / 2 + e * 1.1, 0.75, z + s * 0.02, 0.26, 0.14, 0.05, { solid: false }); }
-    k.slab("enamel", x0 - 0.02, x1 + 0.02, H, H + 0.22, z0, z1, { bevel: 0.08, tint: 0xaab2b5 }); k.box("enamel", (x0 + x1) / 2, H + 0.22, 0, 1.6, 0.28, L * 0.5, { tint: 0x7d868a });
+    slabShape(k, "rubber", x0, x1, -0.16, 0.03, z0, z1, { tint: 0x9aa0a6 }); slabShape(k, "enamel", x0 + 0.1, x1 - 0.1, -0.95, -0.16, z0 + 0.4, z1 - 0.4, { tint: 0x33383d });
+    for (const x of [x0 + 0.05, x1 - 0.05]) { k.wall("enamel", "z", x, z0, z1, 0.03, H, 0.1, cuts, { tint: 0xc9d2d3 }); const o = x < -19 ? -1 : 1; for (const [a, b] of [[z0, -8.3], [-6.5, -0.9], [0.9, 6.5], [8.3, z1]] as const) { slabShape(k, "enamel", x + o * 0.05, x + o * 0.065, 0.66, 0.96, a, b, { solid: false, tint: red }); } }
+    for (const [z, s] of [[z0, -1], [z1, 1]] as const) { k.wall("enamel", "x", z - s * 0.05, x0, x1, 0.03, H, 0.1, [{ at: (x0 + x1) / 2, w: 1.1, h: 2.1 }], { tint: red }); for (const e of [-1, 1]) shape(k, "lampWarm", (x0 + x1) / 2 + e * 1.1, 0.75, z + s * 0.02, 0.26, 0.14, 0.05, { solid: false }); }
+    slabShape(k, "enamel", x0 - 0.02, x1 + 0.02, H, H + 0.22, z0, z1, { tint: 0xaab2b5 }); shape(k, "enamel", (x0 + x1) / 2, H + 0.22, 0, 1.6, 0.28, L * 0.5, { tint: 0x7d868a });
   }, (g) => stop.carriage(g, x0, x1, z0, z1, H, cuts));
   strip(k, (x0 + x1) / 2, H, -5, "z", 6, 10, "lampCool"); strip(k, (x0 + x1) / 2, H, 5, "z", 6, 10, "lampCool");
   unseen(k, () => {
-    for (const z of [-3.7, 3.7]) for (const [x, s] of [[x0 + 0.4, 1], [x1 - 0.4, -1]] as const) { k.box("cloth", x, 0.03, z, 0.5, 0.42, 3.1, { tint: 0x2e6d70 }); k.box("cloth", x - s * 0.2, 0.45, z, 0.12, 0.5, 3.1, { tint: 0x2e6d70 }); }
-    for (const z of [-5.9, -1.5, 1.5, 5.9]) k.cyl("enamel", (x0 + x1) / 2, 0.03, z, 0.02, 0.02, H, 8, { solid: false, tint: 0xe9b83e });
+    for (const z of [-3.7, 3.7]) for (const [x, s] of [[x0 + 0.4, 1], [x1 - 0.4, -1]] as const) { shape(k, "cloth", x, 0.03, z, 0.5, 0.42, 3.1, { tint: 0x2e6d70 }); shape(k, "cloth", x - s * 0.2, 0.45, z, 0.12, 0.5, 3.1, { tint: 0x2e6d70 }); }
+    for (const z of [-5.9, -1.5, 1.5, 5.9]) tubeShape(k, "enamel", (x0 + x1) / 2, 0.03, z, 0.02, 0.02, H, 8, { solid: false, tint: 0xe9b83e });
   });
   for (const at of [-7.4, 7.4]) { const f = at > 0 ? 1 : -1; post([x0 + 0.9, 0.03, at + f * 1.5], [x1 - 0.3, 0.03, at + f * 0.3]); post([x1 - 0.9, 0.03, at + f * 1.5], [x1 + 0.7, 0, at]); }
 }
@@ -193,33 +193,34 @@ function yard(k: Kit) {
   const TEAL = 0x3f8f92, RUST = 0xc4623a, SAND = 0xd8b066, BONE = 0xcfd3cf;
   const stand = out.containers();
   const can = (x: number, y: number, z: number, tint: number, yaw = 0) => {
-    const w = yaw ? 6.05 : 2.44, d = yaw ? 2.44 : 6.05, o = { tint, solid: false, bevel: 0.02 };
+    const w = yaw ? 6.05 : 2.44, d = yaw ? 2.44 : 6.05, o = { tint, solid: false, bevel: 0 };
     instead(k, () => {
-    k.box("corrugated", x, y, z, w, 2.6, d, { tint, bevel: 0 });
-    for (const a of [-1, 1]) for (const b of [-1, 1]) k.box("enamel", x + a * (w / 2 - 0.06), y, z + b * (d / 2 - 0.06), 0.2, 2.6, 0.2, o);
-    for (const q of [0, 2.46]) for (const a of [-1, 1]) { k.box("enamel", x + a * (w / 2 - 0.04), y + q, z, 0.14, 0.14, d, o); k.box("enamel", x, y + q, z + a * (d / 2 - 0.04), w, 0.14, 0.14, o); }
+    shape(k, "corrugated", x, y, z, w, 2.6, d, { tint });
+    for (const a of [-1, 1]) for (const b of [-1, 1]) shape(k, "enamel", x + a * (w / 2 - 0.06), y, z + b * (d / 2 - 0.06), 0.2, 2.6, 0.2, o);
+    for (const q of [0, 2.46]) for (const a of [-1, 1]) { shape(k, "enamel", x + a * (w / 2 - 0.04), y + q, z, 0.14, 0.14, d, o); shape(k, "enamel", x, y + q, z + a * (d / 2 - 0.04), w, 0.14, 0.14, o); }
     // door bars on the end that faces the lane
-    for (const e of [-1, 1]) for (const t of [-0.75, -0.3, 0.3, 0.75]) k.cyl("enamel", yaw ? x + e * (w / 2 + 0.05) : x + t, y + 0.15, yaw ? z + t : z + e * (d / 2 + 0.05), 0.022, 0.022, 2.3, 6, { solid: false, tint: 0xb9c0c2 });
-    }, (g) => stand(g, [x, y, z], yaw ? (z > 0 ? 1 : 3) : z > 0 ? 0 : 2, tint));
+    for (const e of [-1, 1]) for (const t of [-0.75, -0.3, 0.3, 0.75]) tubeShape(k, "enamel", yaw ? x + e * (w / 2 + 0.05) : x + t, y + 0.15, yaw ? z + t : z + e * (d / 2 + 0.05), 0.022, 0.022, 2.3, 6, { solid: false, tint: 0xb9c0c2 });
+    }, (g) => stand(g, [x, y, z], yaw ? (z > 0 ? 1 : 3) : z > 0 ? 0 : 2, tint, x < 23 ? undefined : z > 0 ? 1 : -1));
   };
   can(23.4, 0, 27, RUST); can(23.4, 2.6, 27.4, TEAL); can(17.2, 0, 33.2, SAND, 1); can(18.8, 0, 11, TEAL); can(23.6, 0, 2.5, BONE); can(23.6, 0, -4, RUST); can(23.6, 2.6, -0.6, SAND); can(18.4, 0, -12.5, RUST); can(17.6, 0, -33.5, TEAL, 1); can(23.4, 0, -26.5, SAND); can(23.4, 2.6, -26.8, BONE);
   // one container you can run straight through
-  instead(k, () => { for (const x of [17.35, 19.75]) k.slab("corrugated", x - 0.05, x + 0.05, 0, 2.6, -25, -19, { tint: BONE }); k.slab("corrugated", 17.3, 19.8, 2.5, 2.62, -25, -19, { tint: BONE }); k.box("lampTeal", 18.55, 2.42, -22, 0.08, 0.05, 3, { solid: false }); }, (g) => { spin(g, 9); container(g, 18.55, 0, -22, 6, "z", { tint: BONE, brand: "NOX", ink: 0x2a4a50, open: true }); g.box("lampTeal", 18.55, 2.42, -22, 0.08, 0.05, 3, { solid: false, bevel: 0 }); }); k.lamp([18.55, 2.1, -22], 0x6fe6dc, 6, 6);
+  instead(k, () => { for (const x of [17.35, 19.75]) slabShape(k, "corrugated", x - 0.05, x + 0.05, 0, 2.6, -25, -19, { tint: BONE }); slabShape(k, "corrugated", 17.3, 19.8, 2.5, 2.62, -25, -19, { tint: BONE }); shape(k, "lampTeal", 18.55, 2.42, -22, 0.08, 0.05, 3, { solid: false }); }, (g) => { out.through(g, [18.55, 0, -22], BONE); g.box("lampTeal", 18.55, 2.42, -22, 0.08, 0.05, 3, { solid: false, bevel: 0 }); }); k.lamp([18.55, 2.1, -22], 0x6fe6dc, 6, 6);
   for (const [x, z, f] of [[18.8, 11, 1], [18.4, -12.5, -1], [23.4, 27, 1], [23.4, -26.5, -1], [23.6, 3, 1], [23.6, -4, -1]] as const) { post([x, 0, z + f * 3.8], [x - 1.9, 0, z + f * 3.6]); if (x < 20) post([x + 0.6, 0, z + f * 3.9], [x + 2.1, 0, z + f * 3.5]); }
   post([18.5, 0, -26.4], [18.5, 0, -23.8], { crouch: true }); post([17.2, 0, 35.2], [13.4, 0, 34.4]); post([17.6, 0, -35.4], [13.8, 0, -34.6]);
   for (const [x, z, y] of [[15.6, 4, 0.1], [20.8, 18.5, 1.5], [15.4, -5.5, 0], [21, -17, 1.4], [6, 35.5, 0.1], [-5, 36.4, -0.1], [-6, -35.6, 0.05], [5, -36.2, 0], [0, 33.2, 0], [0, -33.4, 0.1]] as const) { k.prop("party/concrete_road_barrier", x, 0, z, y); const f = z > 0 ? 1 : -1; post([x, 0, z + f * 0.9], [x + 1.35, 0, z + f * 0.7], { crouch: true }); }
   for (const [x, z] of [[14.6, 29], [24.4, 12], [14.4, -1.2], [24.4, -12], [14.6, -29.2]] as const) { k.prop("party/Barrel_01", x, 0, z, x); k.prop("party/Barrel_01", x + 0.1, 0, z + 0.65, z); }
   k.prop("covered_car", -8.6, 0, 40.4, 1.5); k.prop("covered_car", 8.4, 0, -40.6, 1.7); k.prop("party/wooden_crate_02", 14.4, 0, 8.4, 0.3); k.prop("party/wooden_crate_01", 14.3, 0, 7.3, 1);
   // floodlights
-  for (const [x, z, s] of [[24.9, 20, -1], [24.9, -8, -1], [24.9, -34, -1], [24.9, 38, -1]] as const) { instead(k, () => { k.cyl("profile", x, 0, z, 0.08, 0.06, 7.4, 10, { tint: 0x4a5056 }); k.box("panel", x + s * 0.45, 7.2, z, 1.1, 0.12, 0.5, { solid: false, tint: 0x4a5056 }); }, (g) => out.floodlight(g, x, z, s, z > 30 ? 1 : z > 0 ? 2 : z > -20 ? 3 : 4)); k.box("lampAmber", x + s * 0.55, 7.13, z, 0.8, 0.07, 0.38, { solid: false }); k.lamp([x + s * 1.4, 6.5, z], 0xffa552, 210, 20); }
+  for (const [x, z, s] of [[24.9, 20, -1], [24.9, -8, -1], [24.9, -34, -1], [24.9, 38, -1]] as const) { instead(k, () => { tubeShape(k, "profile", x, 0, z, 0.08, 0.06, 7.4, 10, { tint: 0x4a5056 }); shape(k, "panel", x + s * 0.45, 7.2, z, 1.1, 0.12, 0.5, { solid: false, tint: 0x4a5056 }); }, (g) => out.floodlight(g, x, z, s, z > 30 ? 1 : z > 0 ? 2 : z > -20 ? 3 : 4)); k.box("lampAmber", x + s * 0.55, 7.13, z, 0.8, 0.07, 0.38, { solid: false }); k.lamp([x + s * 1.4, 6.5, z], 0xffa552, 210, 20); }
   for (const z of [27, 8, -6, -25]) { k.box("lampCool", 12.42, 3.3, z, 0.14, 0.1, 1.3, { solid: false }); k.lamp([13.2, 3.1, z], 0xd6e6ff, 26, 11); }
-  for (const s of [-1, 1]) { k.wall("concrete", "x", s * 30.1, -12.3, 12.3, 0, RY, 0.36, [{ at: 0, w: CW * 2, h: 3 }]); instead(k, () => k.slab("panel", -3.6, 3.6, 3.05, 3.2, Math.min(s * 30, s * 32.2), Math.max(s * 30, s * 32.2), { tint: 0x2e6d70 }), (g) => out.canopy(g, s > 0 ? 1 : -1, s > 0 ? "NIGHT SHIFT" : "STAFF ONLY")); strip(k, 0, 3.05, s * 31.3, "x", 4, 14, "lampWarm"); for (const e of [-1, 1]) { k.box("lampCool", e * 9, 3.2, s * 30.34, 1.2, 0.09, 0.1, { solid: false }); k.lamp([e * 9, 3, s * 31.2], 0xd6e6ff, 16, 9); post([e * 4.4, 0, s * 31.6], [e * 1.9, 0, s * 31]); } }
+  for (const s of [-1, 1]) { k.wall("concrete", "x", s * 30.1, -12.3, 12.3, 0, RY, 0.36, [{ at: 0, w: CW * 2, h: 3 }]); instead(k, () => slabShape(k, "panel", -3.6, 3.6, 3.05, 3.2, Math.min(s * 30, s * 32.2), Math.max(s * 30, s * 32.2), { tint: 0x2e6d70 }), (g) => out.canopy(g, s > 0 ? 1 : -1, s > 0 ? "NIGHT SHIFT" : "STAFF ONLY")); strip(k, 0, 3.05, s * 31.3, "x", 4, 14, "lampWarm"); for (const e of [-1, 1]) { k.box("lampCool", e * 9, 3.2, s * 30.34, 1.2, 0.09, 0.1, { solid: false }); k.lamp([e * 9, 3, s * 31.2], 0xd6e6ff, 16, 9); post([e * 4.4, 0, s * 31.6], [e * 1.9, 0, s * 31]); } }
   seen(k, (g) => { out.walls(g); out.ground(g); });
   // city past the wall
   for (let i = 0; i < 40; i++) {
     const a = k.rand(-0.2, Math.PI * 1.25) - 0.3, r = k.rand(62, 110), x = Math.cos(a - Math.PI / 2.4) * r, z = Math.sin(a - Math.PI / 2.4) * r * 1.1; if (Math.abs(x) < 30 && Math.abs(z) < 54) continue;
-    const w = k.rand(8, 16), h = k.rand(12, 38), d = k.rand(8, 16); k.box("concrete", x, -1, z, w, h, d, { bevel: 0, solid: false, tint: 0x8088a0 }); seen(k, (g) => out.tower(g, x, z, w, h, d));
-    for (let n = 0; n < 9; n++) { const fy = 2 + Math.floor(k.rand(0, h / 3 - 1)) * 3; if (k.rand() < 0.5) k.box("lampWarm", x - Math.sign(x) * (w / 2 + 0.05), fy, z + k.rand(-d / 2 + 1, d / 2 - 1), 0.1, 1.1, 0.9, { solid: false, bevel: 0, tint: 0x6a6a6a }); else k.box("lampWarm", x + k.rand(-w / 2 + 1, w / 2 - 1), fy, z - Math.sign(z) * (d / 2 + 0.05), 0.9, 1.1, 0.1, { solid: false, bevel: 0, tint: 0x6a6a6a }); }
+    const w = k.rand(8, 16), h = k.rand(12, 38), d = k.rand(8, 16); shape(k, "concrete", x, -1, z, w, h, d, { solid: false, tint: 0x8088a0 }); const lit: out.Lit[] = [], glow = { solid: false, tint: 0x6a6a6a };
+    for (let n = 0; n < 9; n++) { const fy = 2 + Math.floor(k.rand(0, h / 3 - 1)) * 3, q: out.Lit = k.rand() < 0.5 ? ["x", x - Math.sign(x) * (w / 2 + 0.05), fy, z + k.rand(-d / 2 + 1, d / 2 - 1)] : ["z", x + k.rand(-w / 2 + 1, w / 2 - 1), fy, z - Math.sign(z) * (d / 2 + 0.05)]; shape(k, "lampWarm", q[1], q[2], q[3], q[0] === "x" ? 0.1 : 0.9, 1.1, q[0] === "x" ? 0.9 : 0.1, glow); lit.push(q); }
+    seen(k, (g) => out.tower(g, x, z, w, h, d, lit));
   }
   for (const [x, z] of [[44, -30], [49, -22]] as const) { k.cyl("concrete", x, 0, z, 3, 2, 46, 20, { solid: false }); k.cyl("lampAmber", x, 46, z, 0.25, 0.25, 0.4, 8, { solid: false, tint: 0xff5544 }); }
 }

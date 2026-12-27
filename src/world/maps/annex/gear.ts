@@ -1,10 +1,10 @@
 /** What people work with in the rooms off the corridor. Each stands round 0, 0 with its front to +z, and is only looked at: the plain shape that stops you is in `annex.ts`. */
 import type { Kit } from "../../kit";
 import { blend, lathe, luck, near, type Luck } from "../../parts/hand";
-import { placed, type V2, type V3 } from "../../parts/mesh";
+import type { V2, V3 } from "../../parts/mesh";
 import { mug } from "../../parts/odds";
 import { shade, textWidth } from "../../steelwork";
-import { arrow, box, CREAM, dotAt, INK, line, picture, plate, print, say, STEEL, SUN, TEAL, type Rect } from "./bits";
+import { arrow, box, CREAM, dotAt, INK, line, picture, placed, plate, print, say, STEEL, SUN, TEAL, type Rect } from "./bits";
 
 const GREY = 0x6e7679, DARK = 0x24292c, IVORY = 0xcfc9b4;
 /** A bar pull standing off a door on two feet. */

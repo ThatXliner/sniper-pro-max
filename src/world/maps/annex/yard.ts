@@ -1,10 +1,11 @@
 /** The yard outside and the roof over the rooms. All of it is only looked at. */
-import { Kit } from "../../kit";
-import { beam, on, paint, prism, type Face } from "../../parts/forms";
+import { Kit, linear } from "../../kit";
+import { surfaceOf } from "../../surfaces";
+import { beam, paint, prism, type Face } from "../../parts/forms";
 import { lathe, luck, near } from "../../parts/hand";
-import { batch, placed, type V2, type V3 } from "../../parts/mesh";
-import { container, shade } from "../../steelwork";
-import { arrow, box, coat, CREAM, DEEP, dotAt, hang, INK, plate, print, RED, say, spin, STEEL, SUN } from "./bits";
+import { batch, type V2, type V3 } from "../../parts/mesh";
+import { shade, textWidth } from "../../steelwork";
+import { arrow, box, coat, CREAM, DEEP, dotAt, hang, HIDE, INK, on, placed, plate, print, RED, say, STEEL, strokes, SUN } from "./bits";
 
 /** Cooling plant on the roof, `w` by `d` and 1.35 high, with a fan in its lid. */
 export function cooler(g: Kit, p: V3, w: number, d: number) {
@@ -12,9 +13,9 @@ export function cooler(g: Kit, p: V3, w: number, d: number) {
     const t = near(l, 0xaab0a8, 0.05); box(g, "paint", 0, 0.12, 0, w - 0.06, 1.2, d - 0.06, t); for (const x of [-1, 1]) box(g, "paint", x * (w / 2 - 0.25), 0, 0, 0.16, 0.12, d - 0.02, 0x3a4246); box(g, "paint", 0, 1.3, 0, w + 0.02, 0.05, d + 0.02, shade(t, 0.8), 0.01);
     for (const [turn, wide, deep] of [[0, w, d], [Math.PI, w, d], [Math.PI / 2, d, w], [-Math.PI / 2, d, w]] as const) placed(g, [0, 0, 0], turn, () => {
       const z = deep / 2 - 0.03; for (const e of [-1, 1]) box(g, "paint", e * (wide / 2 - 0.04), 0.12, z, 0.08, 1.18, 0.06, shade(t, 0.85)); const n = Math.max(2, Math.round(wide / 1.1)), each = (wide - 0.16) / n;
-      for (let i = 0; i < n; i++) { const x = -wide / 2 + 0.08 + (i + 0.5) * each, r = each / 2 - 0.04; if ((i + (turn ? 1 : 0)) % 2 === 0) { plate(g, [x - r, x + r, 0.24, 1.2], z + 0.002, 0x14181a, 1, "matt"); for (let j = 0; j < 7; j++) { const y = 0.25 + j * 0.136; g.poly("paint", [[x - r, y, z + 0.05], [x + r, y, z + 0.05], [x + r, y + 0.1, z + 0.004], [x - r, y + 0.1, z + 0.004]], [0, 0.42, 0.91], [[x - r, y], [x + r, y], [x + r, y + 0.1], [x - r, y + 0.1]], shade(t, 0.95), false, false); } } else { box(g, "paint", x, 0.22, z, r * 2, 1.0, 0.035, near(l, t, 0.05), 0.008); for (const [a, b] of [[-1, 0.28], [1, 0.28], [-1, 1.14], [1, 1.14]] as const) dotAt(g, x + a * (r - 0.05), b, z + 0.0185, 0.013, 0x5a6266, 1, 5); box(g, "paint", x + r - 0.1, 0.62, z + 0.03, 0.03, 0.13, 0.02, 0x3a4246); if (turn === 0) { plate(g, [x - 0.12, x + 0.08, 0.84, 0.98], z + 0.0185, SUN); print(g, [[x - 0.05, 0.855, z + 0.019], [x + 0.01, 0.855, z + 0.019], [x - 0.02, 0.965, z + 0.019]], INK); } } }
+      for (let i = 0; i < n; i++) { const x = -wide / 2 + 0.08 + (i + 0.5) * each, r = each / 2 - 0.04; if ((i + (turn ? 1 : 0)) % 2 === 0) { plate(g, [x - r, x + r, 0.24, 1.2], z + 0.002, 0x14181a, 1, "matt"); for (let j = 0; j < 6; j++) { const y = 0.25 + j * 0.159; g.poly("paint", [[x - r, y, z + 0.05], [x + r, y, z + 0.05], [x + r, y + 0.1, z + 0.004], [x - r, y + 0.1, z + 0.004]], [0, 0.42, 0.91], [[x - r, y], [x + r, y], [x + r, y + 0.1], [x - r, y + 0.1]], shade(t, 0.95), false, false); } } else { box(g, "paint", x, 0.22, z, r * 2, 1.0, 0.035, near(l, t, 0.05), 0.008); for (const [a, b] of [[-1, 0.28], [1, 0.28], [-1, 1.14], [1, 1.14]] as const) dotAt(g, x + a * (r - 0.05), b, z + 0.0185, 0.013, 0x5a6266, 1, 5); box(g, "paint", x + r - 0.1, 0.62, z + 0.03, 0.03, 0.13, 0.02, 0x3a4246); if (turn === 0) { plate(g, [x - 0.12, x + 0.08, 0.84, 0.98], z + 0.0185, SUN); print(g, [[x - 0.05, 0.855, z + 0.019], [x + 0.01, 0.855, z + 0.019], [x - 0.02, 0.965, z + 0.019]], INK); } } }
     });
-    lathe(g, "paint", [0, 1.35, 0], [[0.62, 0], [0.62, 0.03], [0.56, 0.05], [0.56, 0.2], [0.53, 0.2], [0.53, 0.06], [0, 0.06]], { seg: 20, tint: (_, j) => (j > 4 ? [0.012, 0.013, 0.015] : [0.2, 0.22, 0.23]) });
+    lathe(g, "paint", [0, 1.35, 0], [[0.62, 0], [0.62, 0.03], [0.56, 0.05], [0.56, 0.2], [0.53, 0.2], [0.53, 0.06], [0, 0.06]], { seg: 16, tint: (_, j) => (j > 4 ? [0.012, 0.013, 0.015] : [0.2, 0.22, 0.23]) });
     for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + l(0, 1), c = Math.cos(a), s = Math.sin(a), y = 1.46; print(g, [[c * 0.09 + s * 0.07, y, s * 0.09 - c * 0.07], [c * 0.09 - s * 0.07, y + 0.05, s * 0.09 + c * 0.07], [c * 0.5 - s * 0.14, y + 0.06, s * 0.5 + c * 0.14], [c * 0.5 + s * 0.14, y, s * 0.5 - c * 0.14]], 0x6a7478, 1, "metal"); } lathe(g, "paint", [0, 1.4, 0], [[0.1, 0], [0.1, 0.11], [0, 0.13]], { seg: 8, tint: 0x4a5256 }); for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI; box2(g, a, 1.555, 1.1); }
   });
 }
@@ -22,16 +23,57 @@ const box2 = (g: Kit, yaw: number, y: number, long: number) => g.box("paint", 0,
 /** Pipes from one cooler to the next, on blocks. */
 export function pipes(g: Kit, a: V3, b: V3) { for (const [o, r, t] of [[-0.1, 0.05, 0x9aa2a5], [0.08, 0.035, 0xa8643a]] as const) { const x = a[0] + o; g.cyl("paint", x, a[1] + 0.16, a[2], r, r, b[2] - a[2], 6, { pitch: Math.PI / 2, solid: false, caps: false, tint: t }); } for (let z = a[2] + 0.4; z < b[2]; z += 2.2) box(g, "woodLight", a[0], a[1], z, 0.42, 0.11, 0.12, 0x8a7a68); }
 
-/** Four firms' containers, each built once and then set down as often as it's needed. `turn` counts quarter turns, and no two get the same scuffs or quite the same colour. */
-export function containers(): (g: Kit, p: V3, turn: 0 | 1 | 2 | 3, tint: number) => void {
-  const LIVERY: Record<number, [brand: string, ink: number]> = { 0x3f8f92: ["OWL", 0xe8e2d0], 0xc4623a: ["TARDY", 0xe8e2d0], 0xd8b066: ["KELP", 0x2a4a50], 0xcfd3cf: ["NOX", 0x2a4a50] }, built = new Map<number, Kit["batches"]>();
-  return (g, p, turn, tint) => {
-    let made = built.get(tint); if (!made) { const t = new Kit(), [brand, ink] = LIVERY[tint]!; t.drawnOnly = true; spin(t, 5 + built.size * 7); container(t, 0, 0, 0, 6.05, "z", { tint, brand, ink }); built.set(tint, (made = t.batches)); }
-    const l = luck(p), c = [1, 0, -1, 0][turn]!, s = [0, 1, 0, -1][turn]!, f = [l(0.86, 1.1), l(0.9, 1.08), l(0.86, 1.1)], du = l(0, 1), dv = l(0, 1);
-    for (const [id, a] of made) {
-      const b = batch(g, id), v0 = b.pos.length / 3, { pos, nor, uv, col, idx } = a;
-      for (let i = 0; i < pos.length; i += 3) { const x = pos[i]!, z = pos[i + 2]!, m = nor[i]!, n = nor[i + 2]!; b.pos.push(p[0] + c * x + s * z, p[1] + pos[i + 1]!, p[2] - s * x + c * z); b.nor.push(c * m + s * n, nor[i + 1]!, -s * m + c * n); b.col.push(col[i]! * f[0]!, col[i + 1]! * f[1]!, col[i + 2]! * f[2]!); }
-      for (let i = 0; i < uv.length; i += 2) b.uv.push(uv[i]! + du, uv[i + 1]! + dv); for (const i of idx) b.idx.push(v0 + i);
+interface Side { o: V3; u: V3; v: V3; n: V3 }
+interface Mark { shape: V2[]; tint: number; from: number; to: number }
+const mark = (shapes: V2[][], tint: number): Mark[] => shapes.map((shape) => { let from = 1e9, to = -1e9; for (const q of shape) { from = Math.min(from, q[0]); to = Math.max(to, q[0]); } return { shape, tint, from, to }; });
+/** What's left of a flat shape on one side of a line across it. */
+function cut(p: readonly V2[], at: number, keep: 1 | -1): V2[] { const out: V2[] = []; for (let i = 0; i < p.length; i++) { const a = p[i]!, b = p[(i + 1) % p.length]!, A = (a[0] - at) * keep, B = (b[0] - at) * keep; if (A >= 0) out.push(a); if (A * B < 0) out.push([at, a[1] + ((b[1] - a[1]) * A) / (A - B)]); } return out; }
+/** Pressed sheet with folded ribs, and paint that follows the folds. A piece of lettering is only cut by the folds it lies on. */
+function ribs(g: Kit, f: Side, w: number, h: number, depth: number, tint: number, marks: readonly Mark[] = [], y0 = 0, pitch = 0.278) {
+  const b0 = batch(g, "shipPaint"), c0 = linear(tint), tile = surfaceOf("shipPaint").tile, n = Math.max(1, Math.round(w / pitch)), p = w / n, line: V2[] = [[0, 0]]; for (let i = 0; i < n; i++) line.push([(i + 0.14) * p, 0], [(i + 0.36) * p, -depth], [(i + 0.64) * p, -depth], [(i + 0.86) * p, 0]); line.push([w, 0]);
+  const at = (u: number, v: number, d: number): V3 => [f.o[0] + f.u[0] * u + f.v[0] * v + f.n[0] * d, f.o[1] + f.u[1] * u + f.v[1] * v + f.n[1] * d, f.o[2] + f.u[2] * u + f.v[2] * v + f.n[2] * d];
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [u0, d0] = line[i]!, [u1, d1] = line[i + 1]!, L = Math.hypot(u1 - u0, d1 - d0), a = (d0 - d1) / L, b = (u1 - u0) / L, nor: V3 = [f.u[0] * a + f.n[0] * b, f.u[1] * a + f.n[1] * b, f.u[2] * a + f.n[2] * b];
+    const o = b0.pos.length / 3; for (let q = 0; q < 4; q++) { const u = q === 1 || q === 2 ? u1 : u0, v = q > 1 ? h : y0, d = u === u1 ? d1 : d0; b0.pos.push(f.o[0] + f.u[0] * u + f.v[0] * v + f.n[0] * d, f.o[1] + f.u[1] * u + f.v[1] * v + f.n[1] * d, f.o[2] + f.u[2] * u + f.v[2] * v + f.n[2] * d); b0.nor.push(nor[0], nor[1], nor[2]); b0.uv.push(u / tile, v / tile); b0.col.push(c0[0], c0[1], c0[2]); } b0.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    for (const m of marks) { if (m.to <= u0 || m.from >= u1) continue; const c = cut(cut(m.shape, u0, 1), u1, -1); if (c.length > 2) g.poly("shipPaint", c.map(([u, v]) => at(u, v, d0 + ((d1 - d0) * (u - u0)) / (u1 - u0) + 0.005)), nor, c, m.tint, false, false); }
+  }
+}
+/** A 20 ft container round 0, 0 with its doors at +z, or open from end to end. Drawn the way the shared one is, short of the undersides and the edges that are turned away from everybody. */
+function crate(g: Kit, tint: number, brand: string, ink: number, code: string, open = false, sides: readonly [Kit, Kit] = [g, g]) {
+  const hw = 1.22, hl = open ? 3 : 3.025, H = 2.6, L = hl * 2, w = L - 0.26, frame = shade(tint, 0.82), dark = shade(frame, 0.6), S = "shipPaint", { right, left, top, under, front, back } = HIDE;
+  for (const a of [1, -1]) for (const l of [1, -1]) { const inner = open ? 0 : (a > 0 ? left : right) | (l > 0 ? back : front); box(g, S, a * (hw - 0.075), 0.1, l * (hl - 0.075), 0.15, H - 0.2, 0.15, frame, 0, top | under | inner); for (const b of [0, H - 0.118]) box(g, S, a * (hw - 0.083), b, l * (hl - 0.09), 0.178, 0.122, 0.19, dark, 0, (b ? 0 : under) | inner); }
+  for (const a of [1, -1]) { const inner = open ? 0 : a > 0 ? left : right; box(g, S, a * (hw - 0.045), 0.012, 0, 0.09, 0.15, L - 0.36, frame, 0, top | under | front | back | inner); box(g, S, a * (hw - 0.035), H - 0.09, 0, 0.07, 0.085, L - 0.36, frame, 0, under | front | back | inner); }
+  for (const l of [1, -1]) { const inner = open ? 0 : l > 0 ? back : front; box(g, S, 0, 0.012, l * (hl - 0.05), 2.1, open ? 0.1 : 0.15, 0.1, frame, 0, under | left | right | inner); box(g, S, 0, H - 0.115, l * (hl - 0.05), 2.1, 0.11, 0.1, frame, 0, (open ? 0 : under) | left | right | inner); }
+  const text = (t: string, x: number, y: number, size: number) => strokes(t, 0.16).map((q) => q.map(([u, v]): V2 => [x + u * size, y + v * size])), number = code.slice(4), words = [...mark(text(brand, (w - textWidth(brand, 1.15)) / 2, 0.585, 1.15), ink), ...mark(text(number, w - textWidth(number, 0.15) - 0.25, 2.02, 0.15), ink)];
+  for (const s of [1, -1] as const) { ribs(s > 0 ? sides[0] : sides[1], { o: [s * (hw - 0.012), 0.16, (s * w) / 2], u: [0, 0, -s], v: [0, 1, 0], n: [s, 0, 0] }, w, H - 0.2, 0.036, tint, words, -0.14); if (open) ribs(g, { o: [s * (hw - 0.055), 0.12, (-s * w) / 2], u: [0, 0, s], v: [0, 1, 0], n: [-s, 0, 0] }, w, H - 0.17, -0.036, shade(tint, 0.9)); }
+  const lid = (up: 1 | -1, y: number, t: number) => ribs(g, { o: [up * (hw - 0.05), y, w / 2], u: [0, 0, -1], v: [-up, 0, 0], n: [0, up, 0] }, w, 2.34, 0.016, t, [], 0, 0.6); lid(1, H - 0.004, shade(tint, 0.9));
+  if (open) {
+    lid(-1, H - 0.05, shade(tint, 0.85)); box(g, "wood", 0, 0.03, 0, 2.32, 0.09, L - 0.04, 0xb8a48c, 0, under);
+    for (const l of [1, -1]) for (const a of [1, -1]) { box(g, S, a * (hw + 0.045), 0.14, l * (hl - 0.62), 0.05, H - 0.3, 1.1, shade(tint, 0.95)); for (const t of [0.35, 0.8]) g.cyl("plating", a * (hw + 0.095), 0.12, l * (hl - t), 0.018, 0.018, H - 0.26, 6, { solid: false, caps: false, tint: 0xb9c0c2 }); }
+    return;
+  }
+  ribs(g, { o: [hw - 0.15, 0.16, -(hl - 0.012)], u: [-1, 0, 0], v: [0, 1, 0], n: [0, 0, -1] }, 2.14, H - 0.2, 0.036, tint, [], -0.03);
+  box(g, "rubber", 0, 0.08, hl - 0.075, 2.36, H - 0.13, 0.04, 0x222222, 0, 63 ^ front);
+  for (const a of [1, -1]) {
+    box(g, S, a * 0.532, 0.18, hl - 0.045, 1.04, H - 0.32, 0.05, tint, 0, back | under); for (const b of [0.36, 0.95, 1.54]) box(g, S, a * 0.532, b, hl - 0.018, 0.86, 0.44, 0.012, shade(tint, 0.96), 0, back | under);
+    for (const t of [0.24, 0.8]) { g.cyl("plating", a * t, 0.09, hl + 0.022, 0.017, 0.017, H - 0.17, 6, { solid: false, caps: false, tint: 0xc3c9ca }); for (const b of [0.1, 0.55, 1.75, H - 0.2]) box(g, S, a * t, b, hl + 0.012, 0.1, 0.07, 0.05, frame, 0, back | under | left | right); box(g, "plating", a * (t + 0.13), 1.02 + (t > 0.5 ? 0.12 : 0), hl + 0.034, 0.32, 0.035, 0.022, 0xc3c9ca, 0, back | under | left | right); }
+    for (const b of [0.3, 0.9, 1.5, 2.1]) box(g, S, a * (hw - 0.13), b, hl + 0.004, 0.12, 0.08, 0.04, shade(frame, 0.8), 0, back | under);
+  }
+  for (const q of [...text(code, 1.345, 2.2, 0.068), ...text("MAX 30400", 1.345, 2.09, 0.058)]) g.poly(S, q.map(([u, v]): V3 => [u - 1.07, v, hl - 0.004]), [0, 0, 1], q, ink, false, false);
+}
+/** The one you can run straight through. */
+export function through(g: Kit, p: V3, tint: number) { placed(g, p, 0, () => crate(g, tint, "NOX", 0x2a4a50, "NOX 4172", true)); }
+
+/** Four firms' containers, each built once and then set down as often as it's needed. `turn` counts quarter turns, and no two get the same scuffs or quite the same colour. One that stands along a wall goes without the side that faces it: `blind` is 1 for its own +x and -1 for its -x. */
+export function containers(): (g: Kit, p: V3, turn: 0 | 1 | 2 | 3, tint: number, blind?: 1 | -1) => void {
+  const LIVERY: Record<number, [brand: string, ink: number, code: string]> = { 0x3f8f92: ["OWL", 0xe8e2d0, "OWL 2047"], 0xc4623a: ["TARDY", 0xe8e2d0, "TAR 5301"], 0xd8b066: ["KELP", 0x2a4a50, "KEL 1173"], 0xcfd3cf: ["NOX", 0x2a4a50, "NOX 3410"] }, built = new Map<number, [Kit, Kit, Kit]>();
+  return (g, p, turn, tint, blind) => {
+    let made = built.get(tint); if (!made) { const [t, a, b] = (made = [new Kit(), new Kit(), new Kit()]); for (const q of made) q.drawnOnly = true; crate(t, tint, ...LIVERY[tint]!, false, [a, b]); built.set(tint, made); }
+    const l = luck(p), c = [1, 0, -1, 0][turn]!, s = [0, 1, 0, -1][turn]!, f0 = l(0.82, 1.1), f1 = l(0.86, 1.08), f2 = l(0.82, 1.1), du = l(0, 1), dv = l(0, 1);
+    for (const [n, part] of made.entries()) if (n === 0 || n !== (blind === 1 ? 1 : blind === -1 ? 2 : -1)) for (const [id, { pos, nor, uv, col, idx }] of part.batches) {
+      const b = batch(g, id), v0 = b.pos.length / 3;
+      for (let i = 0, j = 0; i < pos.length; i += 3, j += 2) { const x = pos[i]!, z = pos[i + 2]!, m = nor[i]!, n = nor[i + 2]!; b.pos.push(p[0] + c * x + s * z, p[1] + pos[i + 1]!, p[2] - s * x + c * z); b.nor.push(c * m + s * n, nor[i + 1]!, c * n - s * m); b.col.push(col[i]! * f0, col[i + 1]! * f1, col[i + 2]! * f2); b.uv.push(uv[j]! + du, uv[j + 1]! + dv); }
+      for (let i = 0; i < idx.length; i += 3) b.idx.push(v0 + idx[i]!, v0 + idx[i + 1]!, v0 + idx[i + 2]!);
     }
   };
 }
@@ -78,8 +120,12 @@ export function ground(g: Kit) {
   const flat = (x0: number, x1: number, z0: number, z1: number, t: number) => { const v: V3[] = [[x0, 0.006, z1], [x1, 0.006, z1], [x1, 0.006, z0], [x0, 0.006, z0]]; g.poly("paint", v, [0, 1, 0], v.map((p): V2 => [p[0], p[2]]), t, false, false); }, W = 0xb8b4a4;
   for (let i = 0; i < 26; i++) { const z = -38 + i * 3; if (i % 9 !== 4) flat(15.93, 16.07, z, z + 1.7, i % 4 ? W : 0x9a978a); } for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) flat(-10 + i * 5 - 0.05, -10 + i * 5 + 0.05, Math.min(s * 38.4, s * 43), Math.max(s * 38.4, s * 43), W); for (let i = 0; i < 6; i++) flat(-2.4 + i * 0.86, -2.0 + i * 0.86, Math.min(s * 33.7, s * 35.3), Math.max(s * 33.7, s * 35.3), W); }
 }
-/** What makes a block of concrete a tower: rows of dark windows on the two sides you can see, and something on its roof. */
-export function tower(g: Kit, x: number, z: number, w: number, h: number, d: number) {
+/** A tower, of which only two sides are ever seen: rows of dark windows on the two sides you can see, and something on its roof. */
+/** A lit window: which way it looks, and where. */
+export type Lit = ["x" | "z", x: number, y: number, z: number];
+export function tower(g: Kit, x: number, z: number, w: number, h: number, d: number, lit: Lit[]) {
+  const away = (x < 0 ? HIDE.left : HIDE.right) | (z < 0 ? HIDE.back : HIDE.front); box(g, "concrete", x, -1, z, w, h, d, 0x8088a0, 0, away | HIDE.top | HIDE.under);
+  for (const [way, a, b, c] of lit) box(g, "lampWarm", a, b, c, way === "x" ? 0.1 : 0.9, 1.1, way === "x" ? 0.9 : 0.1, 0x6a6a6a, 0, 63 ^ (way === "x" ? (x < 0 ? HIDE.right : HIDE.left) : z < 0 ? HIDE.front : HIDE.back));
   const sx = -Math.sign(x), sz = -Math.sign(z), l = luck([x, 0, z]), t = l.pick([0x343c50, 0x2c3448, 0x3c4254]), X = x + sx * (w / 2 + 0.03), Z = z + sz * (d / 2 + 0.03);
   for (let y = 5; y + 1.6 < h; y += 3) {
     const a = z - d / 2 + 0.7, b = z + d / 2 - 0.7, c = x - w / 2 + 0.7, e = x + w / 2 - 0.7, n: V3 = [sx, 0, 0], m: V3 = [0, 0, sz];

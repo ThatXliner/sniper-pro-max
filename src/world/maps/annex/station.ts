@@ -1,16 +1,16 @@
 /** Late Street, the station under the annex, and the train that never leaves it. All of it is only looked at: walls, floors and what stops you are in `annex.ts`. */
 import type { Kit, Opening } from "../../kit";
-import { on, paint, prism, type Face } from "../../parts/forms";
+import { paint, prism, type Face } from "../../parts/forms";
 import { lathe, luck, lump, near } from "../../parts/hand";
-import { limb, noise, placed, rgb, type V2, type V3 } from "../../parts/mesh";
+import { limb, noise, rgb, type V2, type V3 } from "../../parts/mesh";
 import { litter } from "../../parts/drinks";
-import { letters, shade, textWidth } from "../../steelwork";
-import { arrow, box, coat, CREAM, DEEP, dotAt, hang, INK, joined, line, picture, plate, print, RED, say, STEEL, SUN, TEAL } from "./bits";
+import { shade, textWidth } from "../../steelwork";
+import { arrow, box, coat, CREAM, DEEP, dotAt, hang, INK, line, on, pad, picture, placed, plate, print, RED, say, STEEL, strokes, SUN, TEAL } from "./bits";
 import { clock } from "./gear";
 
 const NAME = "LATE STREET";
 /** Words painted on the floor, to be read looking along `d`. */
-function floorSay(g: Kit, text: string, x: number, y: number, z: number, d: V2, size: number, tint: number) { const r: V2 = [-d[1], d[0]], w = textWidth(text, size); for (const q of letters(text, -w / 2, -size / 2, size, 0.17)) if (q.length < 5) g.poly("paint", joined(q).map(([u, v]): V3 => [x + r[0] * u + d[0] * v, y, z + r[1] * u + d[1] * v]), [0, 1, 0], q, tint, false, false); }
+function floorSay(g: Kit, text: string, x: number, y: number, z: number, d: V2, size: number, tint: number) { const r: V2 = [-d[1], d[0]], w = textWidth(text, size); for (const s of strokes(text, 0.17)) { const q = s.map(([u, v]): V2 => [u * size - w / 2, (v - 0.5) * size]); g.poly("paint", q.map(([u, v]): V3 => [x + r[0] * u + d[0] * v, y, z + r[1] * u + d[1] * v]), [0, 1, 0], q, tint, false, false); } }
 
 // ---------------------------------------------------------------- along the walls
 
@@ -99,7 +99,7 @@ export function carriage(g: Kit, x0: number, x1: number, z0: number, z1: number,
   // roof, with its edges turned over, and two coolers on it
   prism(g, paint("paint", 0xa8aca4), "z", z0, z1, [[x0 - 0.02, H], [x1 + 0.02, H], [x1 + 0.02, H + 0.08], [x1 - 0.22, H + 0.22], [x0 + 0.22, H + 0.22], [x0 - 0.02, H + 0.08]], false); for (const z of [-2.7, 2.7]) { box(g, "paint", mid, H + 0.22, z, 1.6, 0.28, 4.6, 0x7d868a, 0.05); for (const e of [-1, 1]) for (let i = 0; i < 5; i++) box(g, "paint", mid + e * 0.802, H + 0.27, z - 1.7 + i * 0.85, 0.01, 0.17, 0.6, 0x3a4246); }
   // inside: seats, rails and straps
-  for (const c of [-3.7, 3.7]) for (const [x, s] of [[x0 + 0.4, 1], [x1 - 0.4, -1]] as const) placed(g, [x, 0.03, c], s * Math.PI / 2, () => { box(g, "paint", 0, 0, -0.06, 3.06, 0.3, 0.36, 0x3a4a4c); for (let i = 0; i < 6; i++) { const u = -1.29 + i * 0.516, t = i % 2 ? 0x2a7072 : 0x347f80; box(g, "cloth", u, 0.3, 0.0, 0.5, 0.13, 0.5, t, 0.03); placed(g, [u, 0.42, -0.2], 0, () => box(g, "cloth", 0, 0, 0, 0.5, 0.52, 0.1, t, 0.03)); for (const [a, b] of [[-0.12, 0.05], [0.1, 0.14], [0.0, 0.3]] as const) plate(g, [u + a - 0.02, u + a + 0.02, 0.5 + b, 0.54 + b], -0.1495, i % 2 ? 0xe0a83a : 0xc85a3a); } for (const e of [-1, 1]) { box(g, "paint", e * 1.555, 0, 0, 0.03, 0.9, 0.52, 0x4a5a5c, 0.006); lathe(g, "paint", [e * 1.555, 0.88, 0.24], [[0.017, 0], [0.017, 1.6]], { seg: 6, tint: SUN }); } });
+  for (const c of [-3.7, 3.7]) for (const [x, s] of [[x0 + 0.4, 1], [x1 - 0.4, -1]] as const) placed(g, [x, 0.03, c], s * Math.PI / 2, () => { box(g, "paint", 0, 0, -0.06, 3.06, 0.3, 0.36, 0x3a4a4c); for (let i = 0; i < 6; i++) { const u = -1.29 + i * 0.516, t = i % 2 ? 0x2a7072 : 0x347f80; pad(g, "cloth", u, 0.3, 0.0, 0.5, 0.13, 0.5, t); pad(g, "cloth", u, 0.42, -0.2, 0.5, 0.52, 0.1, t); for (const [a, b] of [[-0.12, 0.05], [0.1, 0.14], [0.0, 0.3]] as const) plate(g, [u + a - 0.02, u + a + 0.02, 0.5 + b, 0.54 + b], -0.1495, i % 2 ? 0xe0a83a : 0xc85a3a); } for (const e of [-1, 1]) { box(g, "paint", e * 1.555, 0, 0, 0.03, 0.9, 0.52, 0x4a5a5c, 0.006); lathe(g, "paint", [e * 1.555, 0.88, 0.24], [[0.017, 0], [0.017, 1.6]], { seg: 6, tint: SUN }); } });
   for (const x of [x0 + 0.78, x1 - 0.78]) { g.cyl("paint", x, 2.06, -9.6, 0.017, 0.017, 19.2, 6, { pitch: Math.PI / 2, solid: false, caps: false, tint: SUN }); for (const z of [-9.6, -5.55, -1.85, 1.85, 5.55, 9.6]) box(g, "paint", x, 2.06, z, 0.03, H - 2.06, 0.03, SUN); for (const c of [-3.7, 3.7]) for (let i = 0; i < 5; i++) { const z = c - 1.2 + i * 0.6, lean = 0.05 * Math.sin(z * 5 + x); box(g, "rubber", x, 1.94, z, 0.035, 0.13, 0.012, 0x3a3a3c); print(g, [[x, 1.95, z], [x, 1.83, z + 0.055 + lean], [x, 1.83, z - 0.055 + lean]], 0xd8d4c4); print(g, [[x, 1.95, z], [x, 1.83, z - 0.055 + lean], [x, 1.83, z + 0.055 + lean]], 0xd8d4c4); } }
   for (const z of [-5.9, -1.5, 1.5, 5.9]) { lathe(g, "paint", [mid, 0.03, z], [[0.05, 0], [0.05, 0.02], [0.022, 0.035], [0.022, H - 0.06], [0.05, H - 0.045], [0.05, H - 0.03]], { seg: 8, tint: SUN }); box(g, "paint", mid, 1.2, z, 0.075, 0.13, 0.075, 0xb63a28, 0.01); }
 }
