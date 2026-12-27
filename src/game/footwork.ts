@@ -205,7 +205,8 @@ export class Feet {
     if (t < this.next || a.straight < 7.5) return null; this.next = t + 0.5 + Math.random() * 1.3;
     if (o.mood === "bolt" && stamina > SLIDE) return this.start("slide", this.slide());
     if (stamina > 0.3 && r < taste.chain && this.knows("chain")) return this.start("chain", this.chain(1 + Math.floor(Math.random() * 4)));
-    if (stamina > SLIDE + PUSH && r < taste.chain + 0.2) return this.start("slide", this.slide(false, true));
+    // slide-hopping down a straight is for the ones that chain. Below that a run is a run
+    if (stamina > SLIDE + PUSH && r < taste.chain + 0.2 && this.knows("chain")) return this.start("slide", this.slide(false, true));
     return stamina > 0.6 && Math.random() < taste.hard ? this.start("hard", this.hard()) : null;
   }
   private knows(trick: Trick) { return this.g.moves.includes(trick); }

@@ -33,6 +33,7 @@ describe("what they do with them", () => {
     // wall runs and second jumps are for whoever plays with Flow
     expect(moves.has("wall")).toBe(false); expect(t.double ?? 0).toBe(0); expect(KINDS.reduce((a, k) => a + (t[k] ?? 0), 0)).toBeGreaterThan(10);
   });
+  test("Normal ones on Flow get about slower than Sharp ones, and don't slide down every straight", () => { const fast = (level: Difficulty) => { let quick = 0, all = 0; watch(SOUK, 60, (b, dt) => { all += dt; if (Math.hypot(b.vel.x, b.vel.z) > 9) quick += dt; }, "flow", level); return quick / all; }; expect(fast("normal")).toBeLessThan(fast("sharp") * 0.6); });
   test("with Flow legs in your settings, they run along walls too", () => { let wall = 0; const s = watch(SOUK, 90, (b, dt) => { if (b.move === "wall") wall += dt; }, "flow"); expect(wall + (s.tally.double ?? 0)).toBeGreaterThan(0.3); });
   test("never faster, higher or less tired than you", () => {
     // over a quarter of a second, since being pushed out of a corner can move anyone further than that in one tick
