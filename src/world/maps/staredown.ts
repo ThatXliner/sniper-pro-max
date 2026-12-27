@@ -6,13 +6,13 @@ import { bush, clump, pine } from "../parts/green";
 import { boulder, horizon } from "../parts/ground";
 import { item } from "../parts/inside";
 import { column, gateway, lowWall as wallOf } from "../parts/masonry";
-import { instead, seen } from "../parts/hand";
+import { instead, luck, near, seen } from "../parts/hand";
 import { lit } from "../parts/moods";
 import { Plan } from "../parts/plan";
 import { bridge, catwalk, landing, rail, stairs, takeoff, wallLamp } from "../parts/ways";
 import { barrels, bench, campfire, crate, crates, pallet, stall, tent } from "../parts/yard";
 import { books, dorm, guests, kitchen, order, prayerHall, refectory, sandRoom } from "./staredown/rooms";
-import { bosses, courtRoof, crypt, goats, logs, pebble, planter, relief, rug, shelter, shoulder, spring, striker, thinRope, wheelWall } from "./staredown/outside";
+import { bed, bosses, courtRoof, crypt, goats, logs, pebble, planter, relief, rug, shelter, shoulder, spring, striker, thinRope, wheelWall } from "./staredown/outside";
 import { bunting, clouds, FLAGS, oval, rock, rounded } from "./staredown/rock";
 import { bedroll, cushion, eyes, finial, flame, lamplet, sheetOn, trunk } from "./staredown/temple";
 
@@ -175,12 +175,12 @@ function walk(k: Kit) {
 const POST: V3 = [36, -2.5, 30], STONES = [[14.3, -0.65], [20.5, -1.25], [26.7, -1.85]] as const;
 function ropes(k: Kit) {
   rock(k, oval(POST[0], POST[2], 5, 5.2, 2.4), POST[1], { top: "meadow", green: 0xe0dcb8 }); bridge(k, [33, 0, 46.4], [36.4, POST[1], 34.6], { kind: "rope", w: 2.4 }); bridge(k, [35.4, POST[1], 25.3], [33.2, PATH, 10.6], { kind: "rope", w: 2.4 });
-  for (const [x, y] of STONES) { rock(k, oval(x, 30, 1.85, 1.95, 3.4), y, { rough: 0.35, top: "slab", green: 0xccd6e4 }); for (const e of [-1, 1]) takeoff(k, [x + e * 1.74, 29], [x + e * 1.74, 31], y); } takeoff(k, [POST[0] - 4.8, 29], [POST[0] - 4.8, 31], POST[1]);
+  for (const [x, y] of STONES) { rock(k, oval(x, 30, 1.85, 1.95, 3.4), y, { rough: 0.35, top: "greyRock", green: 0xe0e4e8 }); for (const e of [-1, 1]) takeoff(k, [x + e * 1.74, 29], [x + e * 1.74, 31], y); } takeoff(k, [POST[0] - 4.8, 29], [POST[0] - 4.8, 31], POST[1]);
   lowWall(k, [33.6, 27.6], [33.6, 32], POST[1], 1.0); boulder(k, [38.6, POST[1], 27.6], 1.1, 1.5); pine(k, [39.4, POST[1], 31.4], { scots: true, h: 7 }); crate(k, [36.4, POST[1], 32.4], 0.95, 0.5); for (const [x, z] of [[31.6, 33.6], [40, 29], [34.2, 26.4]] as const) clump(k, [x, POST[1], z], "straw", 0.8);
 }
 /** The needle: two horns of rock with a cleft between them. You go through at the bottom, or up the stair and hold the top. */
 function needle(k: Kit, cap: Paint) {
-  const T = 3; rock(k, oval(28.7, 0, 2.5, 9.6, 4), T, { top: "meadow", green: 0xe0dcb8, rough: 0.45 }); rock(k, oval(40.9, 0, 3.3, 10, 4), T + 2.6, { top: "meadow", green: 0xe0dcb8, rough: 0.45 }); rock(k, oval(34.3, 0, 4.4, 10.8, 6), PATH - 0.02, { top: "slab", green: 0xe0d4c8, rough: 0.4 });
+  const T = 3; rock(k, oval(28.7, 0, 2.5, 9.6, 4), T, { top: "meadow", green: 0xe0dcb8, rough: 0.45 }); rock(k, oval(40.9, 0, 3.3, 10, 4), T + 2.6, { top: "meadow", green: 0xe0dcb8, rough: 0.45 }); rock(k, oval(34.3, 0, 4.4, 10.8, 6), PATH - 0.02, { top: "greyRock", green: 0xf0e8e0, rough: 0.4 });
   stairs(k, 36.4, PATH, 7.6, "z-", 1.5, T - PATH, { m: paint("blocks", 0xccd6e4) }); rail(k, [35.7, PATH + 2, 4.8], [35.7, T, -3.6], "wood");
   // boards across, and a roof for whoever lives here
   landing(k, 30.6, 38.2, T + 0.02, -9.2, -3.7, { kind: "wood" }); rail(k, [31, T, -3.75], [35.6, T, -3.75], "wood"); rail(k, [31, T, -9.15], [38, T, -9.15], "wood"); for (const x of [31.4, 37.2]) for (const z of [-8.6, -4.4]) k.box("wood", x, T, z, 0.2, 2.6, 0.2, { tint: 0xb04838 }); hipRoof(k, { x0: 31, x1: 37.6, z0: -9, z1: -4, y: T + 2.6, m: cap, wall: cap, pitch: 0.5, over: 0.5 });
@@ -198,7 +198,8 @@ function yard(k: Kit, cap: Paint) {
   // rugs out to air, a tent for whoever walked up here, and the cart that brings the rice
   for (const [x, z, yaw, ts] of [[-20.4, 74.6, 0.2, [0xb83a30, 0xe8b83c, 0xb83a30]], [-16.6, 77.4, -0.3, [0x2f6f8f, 0xf2e8d4, 0x2f6f8f]], [9.6, 74.4, 0.15, [0x8c3a30, 0xf0dcb8, 0x3f7a4a]]] as const) { const c = Math.cos(yaw), n = Math.sin(yaw), at = (u: number, y: number, v = 0): V3 => [x + c * u + n * v, y, z - n * u + c * v]; for (const e of [-1.3, 1.3]) for (const g of [-0.5, 0.5]) beam(k, paint("wood", 0xb08868), at(e, 0, g), at(e, 1.75, 0), 0.08, 0.08); pole(k, paint("wood", 0xb08868), at(-1.5, 1.72), at(1.5, 1.72), 0.05); seen(k, (d) => { for (const g of [-1, 1]) { const a = at(-g * 1.1, 1.785, g * 0.055), b = at(g * 1.1, 1.785, g * 0.055), foot = at(-g * 1.1, 0.5, g * 0.4); rug(d, a, b, [foot[0] - a[0], foot[1] - a[1], foot[2] - a[2]], [ts[0], ts[1], ts[2] === ts[0] ? 0x2f4f5a : ts[2]], g > 0 ? 0 : 1); } }); }
   tent(k, [-24, 0, 77.6], Math.PI - 0.5, { kind: "bell" }); tent(k, [27.4, 0, 78.4], Math.PI + 0.6, { kind: "ridge", tint: 0xc8643a }); stall(k, [-2.6, 0, 84], Math.PI, { wares: "pots", tints: plan.by([0xb83a30, 0xf2e8d4], [0x4f9a8a, 0xf2e8d4]) }); pallet(k, [16.4, 0, 72.4], 0.3, { n: 2, load: "sacks" }); k.prop("hand_truck", 18, 0, 73, 0.6);
-  for (const z of [70.6, 72.4, 74.2]) { k.slab("soil", -34, -28.6, -0.05, 0.22, z - 0.55, z + 0.55, { bevel: 0.05, tint: 0xd8c0a8 }); for (let x = -33.6; x < -28.8; x += 0.7) bush(k, [x, 0.2, z], { r: 0.3, h: 0.4, cell: "olive", tint: 0xb8d890 }); }
+  // a row of each thing that grows this high up, and none of it doing equally well
+  for (const [i, z] of [70.6, 72.4, 74.2].entries()) { unseen(k, () => k.slab("soil", -34, -28.6, -0.05, 0.22, z - 0.55, z + 0.55, { bevel: 0.05, tint: 0xd8c0a8 })); bed(k, -34, -28.6, z, 1.1, 0.22); for (let x = -33.6; x < -28.8; x += 0.7) { const l = luck([x, i, z], 38); bush(k, [x + l(-0.09, 0.09), 0.2, z + l(-0.12, 0.12)], { r: l(0.26, 0.41), h: l(0.16, 0.5) * [1, 0.7, 1.25][i]!, cell: "olive", tint: near(l, [0xb8d890, 0x90b8a0, 0xd8c878][i]!, 0.14) }); } }
   lowWall(k, [-27.8, 69], [-27.8, 76], 0, 0.8); lowWall(k, [-38, 63], [-30, 63], 0, 1.05); lowWall(k, [31, 57], [37, 57], 0, 1.05); lowWall(k, [-27, 48], [-20, 47.6], 0, 1.0); lowWall(k, [17, 46.4], [24, 45.8], 0, 1.0); lowWall(k, [30, 70], [30, 76], 0, 1);
   for (const [x, z, h] of [[-37, 67, 9], [-34.6, 58, 11], [35, 74, 10], [36.6, 63, 12], [-24, 81, 9], [25, 81.4, 11], [32, 51.6, 8], [-38, 73.4, 8], [30.6, 66, 9]] as const) pine(k, [x, 0, z], { h, scots: h > 10 }); for (const [x, z, r] of [[-31.6, 55, 1.2], [33.6, 68, 1.5], [-16.6, 80, 1.3], [38.6, 58.4, 1], [-23, 50.6, 0.9], [12, 82, 1.1]] as const) boulder(k, [x, 0, z], r);
   // posts for the bunting, stacks of flat stones people have left
