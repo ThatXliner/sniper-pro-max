@@ -35,7 +35,7 @@ export function facing(g: Kit, s: SurfaceId, pts: readonly V3[], out: V3, tint: 
   const [a, b, c] = pts as [V3, V3, V3], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
   const L = Math.hypot(x, y, z) || 1, away = x * out[0] + y * out[1] + z * out[2] < 0, k = (away ? -1 : 1) / L, X = Math.abs(x), Y = Math.abs(y), Z = Math.abs(z), side = X > Y && X > Z ? 0 : Y > Z ? 1 : 2, m = batch(g, s), v = m.pos.length / 3, n = pts.length, tile = surfaceOf(s).tile; x *= k; y *= k; z *= k;
   const col = linear(tint);
-  for (let q = 0; q < n; q++) { const p = pts[away ? n - 1 - q : q]!; m.pos.push(p[0], p[1], p[2]); m.nor.push(x, y, z); m.uv.push((side ? p[0] : p[2]) / tile, (side === 1 ? p[2] : p[1]) / tile); m.col.push(col[0], col[1], col[2]); }
+  for (let q = 0; q < n; q++) { const p = pts[away ? (n - q) % n : q]!; m.pos.push(p[0], p[1], p[2]); m.nor.push(x, y, z); m.uv.push((side ? p[0] : p[2]) / tile, (side === 1 ? p[2] : p[1]) / tile); m.col.push(col[0], col[1], col[2]); }
   for (let q = 1; q < n - 1; q++) m.idx.push(v, v + q, v + q + 1);
 }
 let pen: Kit | null = null;
@@ -74,7 +74,7 @@ function wheelOf(g: Kit, l: Luck, e: number, r: number, w: number, hub: number) 
 }
 /** Drawn over the solid shape of `dumpTruck`, in its own measure: half a metre here is a metre in the pit. */
 export function haulTruck(g: Kit, tint: number) {
-  const l = luck([0, 0, 0], 71), s: SurfaceId = "shipPaint", no = String(Math.floor(l(1, 90))), F = 1.45, W = 1.42, dark = dim(tint, 0.62), body = near(l, tint, 0.05);
+  const l = luck([0, 0, 0], 71), s: SurfaceId = "shipPaint", no = String(Math.floor(l(1, 90))).replace(/8/g, "6"), F = 1.45, W = 1.42, dark = dim(tint, 0.62), body = near(l, tint, 0.05);
   for (const e of [-1, 1]) { truckWheel(g, l, e * 1.17, 0.73, 2.35, 0.7, 0.46, dark); truckWheel(g, l, e * 1.15, 0.7, -1.05, 0.67, 0.5, dark); truckWheel(g, l, e * 1.15, 0.7, -2.65, 0.67, 0.5, dark); }
   // the frame, with its axles, a tank on one side and the steps' box of batteries on the other
   for (const e of [-1, 1]) cut(g, "plating", e * 0.5 - 0.1, e * 0.5 + 0.1, 1.12, F, -3.4, 1.5, IRON, "y+ z+"); for (const z of [-3.3, -1.85, -0.2, 0.9]) cut(g, "plating", -0.4, 0.4, 1.16, 1.36, z - 0.08, z + 0.08, IRON, "x+ x-");

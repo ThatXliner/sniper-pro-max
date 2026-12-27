@@ -173,11 +173,11 @@ export function hopperWall(g: Kit, out: number, tint: number) {
 }
 
 /** Builds the belt, and puts round rollers and broken stones where it has discs and bricks. */
-export function rolling(k: Kit, make: () => void) {
+export function rolling(k: Kit, climb: number, make: () => void) {
   const { box, cyl, poly } = k;
   // `rubber` is laid with the scan of a tiled floor, and a belt has no tiles
   k.poly = function (this: Kit, s, pts, n, uv, tint = 0xffffff, solid, soup) { if (s !== "rubber") return poly.call(this, s, pts, n, uv, tint, solid, soup); redrawn(this, () => poly.call(this, s, pts, n, uv, tint, solid, soup), (g) => g.poly("tyre", pts, n, uv, 0x9a9694)); };
-  k.box = function (this: Kit, s, x, y, z, w, h, d, o = {}) { if (s !== "rubble") return box.call(this, s, x, y, z, w, h, d, o); redrawn(this, () => box.call(this, s, x, y, z, w, h, d, o), (g) => { const l = luck([x, y, z], 85); lump(g, s, [x, y + h * 0.3, z], [w * 0.6, h * 0.85, d * 0.6], near(l, o.tint ?? 0xffffff, 0.16), { seg: 6, rows: 2, yaw: o.yaw, roll: l(-0.3, 0.3), dent: uneven(l, 0.22) }); }); };
+  k.box = function (this: Kit, s, x, y, z, w, h, d, o = {}) { if (s !== "rubble") return box.call(this, s, x, y, z, w, h, d, o); redrawn(this, () => box.call(this, s, x, y, z, w, h, d, o), (g) => { const l = luck([x, y, z], 85); lump(g, s, [x, y + h * 0.08, z], [w * 0.6, h * 0.85, d * 0.6], near(l, o.tint ?? 0xffffff, 0.16), { seg: 6, rows: 2, pitch: -Math.atan(climb), dent: uneven(l, 0.22) }); }); };
   k.cyl = function (this: Kit, s, x, y, z, r0, r1, h, seg, o) { if (r0 !== 0.06) return cyl.call(this, s, x, y, z, r0, r1, h, seg, o); redrawn(this, () => cyl.call(this, s, x, y, z, r0, r1, h, seg, o), (g) => { const e = Math.sign(x); along(g, "paint", "x", [x, y + 0.02, z], e > 0 ? [[0.07, 0], [0.07, 0.06], [0, 0.06]] : [[0, -0.02], [0.07, -0.02], [0.07, 0.06]], 7, 0x8a8a86); }); };
   try { make(); } finally { k.box = box; k.cyl = cyl; k.poly = poly; }
 }

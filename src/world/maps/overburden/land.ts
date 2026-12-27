@@ -101,8 +101,8 @@ export function buried(k: Kit) {
   const under = (x: number, h: number, z: number, m: number) => x > -X && x < X && z > -Z && z < Z && h < y(x, z) - m, LOW = FLOOR - 6, HIGH = 28;
   for (const [s, b] of k.batches) {
     if (s === "cloth" || s === "leaves") continue; // both sides of those show
-    const { pos: p, idx, nor } = b, land = s === "grit" || s === "meadow" || s === "gravel"; let w = 0;
-    for (let i = 0; i < idx.length; i += 3) {
+    const { pos: p, idx, nor } = b, land = s === "grit" || s === "meadow" || s === "gravel"; let end = idx.length;
+    for (let i = 0; i < end; i += 3) {
       const ia = idx[i]!, ib = idx[i + 1]!, ic = idx[i + 2]!, a = ia * 3, ax = p[a]!, ay = p[a + 1]!, az = p[a + 2]!, off = ax < -X || ax > X || az < -Z || az > Z; let gone = false;
       if (off || !land) {
         const c = ib * 3, d = ic * 3, deep = !off && under(ax, ay, az, -0.03);
@@ -114,8 +114,9 @@ export function buried(k: Kit) {
           gone = nor[a + 1]! < -0.9 ? under(mx, my, mz, -0.03) : under(ax, ay, az, 0.03) && under(p[c]!, p[c + 1]!, p[c + 2]!, 0.03) && under(p[d]!, p[d + 1]!, p[d + 2]!, 0.03) && under(mx, my, mz, 0.03);
         }
       }
-      if (gone) continue; if (w < i) { idx[w] = ia; idx[w + 1] = ib; idx[w + 2] = ic; } w += 3;
+      // the last one takes its place, so nothing else moves: the tests know a painted number by where it is in the list
+      if (gone) { end -= 3; idx[i] = idx[end]!; idx[i + 1] = idx[end + 1]!; idx[i + 2] = idx[end + 2]!; i -= 3; }
     }
-    if (w < idx.length) idx.length = w;
+    if (end < idx.length) idx.length = end;
   }
 }

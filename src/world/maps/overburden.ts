@@ -55,7 +55,7 @@ function flight(k: Kit, head: V2, back: V2) {
 
 /** Up out of the pit on trestles, from a hopper on the floor to the tower on the plain. */
 function belt(k: Kit) {
-  const a: V3 = g(-13, 38, 0.1), b: V3 = [-30, 7, 100]; rolling(k, () => conveyor(k, a, b, FLOOR - 1 - a[1] + a[1], 2.5, { tint: plan.by(0xb8703a, 0x3a7a8c), load: plan.by(0x4a4442, 0xc8a878) }));
+  const a: V3 = g(-13, 38, 0.1), b: V3 = [-30, 7, 100]; rolling(k, (b[1] - a[1]) / Math.hypot(b[0] - a[0], b[2] - a[2]), () => conveyor(k, a, b, FLOOR - 1 - a[1] + a[1], 2.5, { tint: plan.by(0xb8703a, 0x3a7a8c), load: plan.by(0x4a4442, 0xc8a878) }));
   const at = (t: number, e = 0, up = 0): V3 => { const L = Math.hypot(b[0] - a[0], b[2] - a[2]); return [a[0] + (b[0] - a[0]) * t + ((b[2] - a[2]) / L) * e, a[1] + (b[1] - a[1]) * t + up, a[2] + (b[2] - a[2]) * t - ((b[0] - a[0]) / L) * e]; }, yaw = Math.atan2(b[0] - a[0], b[2] - a[2]), pitch = -Math.atan((b[1] - a[1]) / Math.hypot(b[0] - a[0], b[2] - a[2])), tint = plan.by(0xe0c8a0, 0xc8d8dc);
   // ribs in a V, so the load doesn't slide back down
   sketch(k, (g) => { for (let t = 0.02; t < 0.985; t += 0.026) for (const e of [-1, 1]) facing(g, "tyre", [at(t, 0, 0.012), at(t + 0.0075, e * 1.05, 0.012), at(t + 0.0095, e * 1.05, 0.012), at(t + 0.002, 0, 0.012)], [0, 1, 0], 0xc4beb8); });
