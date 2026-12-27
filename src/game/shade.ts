@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Collision } from "../engine/world";
 import { BAND_GLSL, LAYER, NOISE_GLSL, band, shared } from "../engine/lighting";
 import { IN, OUT, seg } from "./ease";
-import { FADE, apart, over, risen, strength, taken, type Trip } from "./passage";
+import { FADE, LOOK, apart, look, over, risen, strength, taken, type Trip } from "./passage";
 import { wear } from "./models";
 import { Rig, type HeldModel, type PoseInput } from "./rig";
 
@@ -14,7 +14,7 @@ function cards(n: number, seeds: THREE.InstancedBufferAttribute, kinds: THREE.In
   const quad = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute("position", quad.attributes.position!); g.setAttribute("seed", seeds); g.setAttribute("kind", kinds); g.instanceCount = n;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...INKY, uniforms,
     vertexShader: `attribute vec4 seed; attribute float kind; varying vec2 vQ; varying vec4 vC; varying float vLow; uniform float uS;
-      const float F = ${FADE.toFixed(3)}; float ease( float u ) { return 1.0 - ( 1.0 - u ) * ( 1.0 - u ) * ( 1.0 - u ); }
+      const float F = ${LOOK.toFixed(3)}; float ease( float u ) { return 1.0 - ( 1.0 - u ) * ( 1.0 - u ) * ( 1.0 - u ); }
       void main() { vQ = position.xy; float size = 0.0, a = 0.0, ember = 0.0; vLow = 1.0; vec3 p = vec3( 0.0 ); ${where}
         vC = vec4( a, ember, seed.x * 50.0, seed.w ); float turn = seed.y * 6.283 + ( seed.z - 0.5 ) * uS * 3.0, c = cos( turn ), s = sin( turn ); vec2 off = mat2( c, s, -s, c ) * position.xy * size; ${project}
         if ( a <= 0.003 || size <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); }`,
@@ -119,10 +119,10 @@ export class Shade {
     this.u.uReach.value.forEach((q, i) => { const w = (i / RAYS) * Math.PI * 2, d = new THREE.Vector3(Math.cos(w), 0, Math.sin(w)), far = this.world!.cast(o, d, 9)?.distance ?? 9, floor = this.world!.cast(o.clone().addScaledVector(d, Math.min(far - 0.05, 2.4)), down, 1.6); q.set(far, floor ? floor.point.y - at.y : 0); }); }
   /** Draws a trip as it stands. `eyes` leaves out whatever you'd be standing inside. */
   trip(t: Trip, eyes: boolean, away = 9, feet = t.to.y) {
-    if (over(t)) { this.off(); return; } const { s, from, to } = t, k = strength(t), { u } = this; u.uS.value = s; u.uK.value = k; u.uFrom.value.copy(from); u.uTo.value.copy(to); u.uNear.value = +eyes; this.cards.visible = true; this.at.copy(to); this.feel(to);
+    if (over(t)) { this.off(); return; } const { s, from, to } = t, k = strength(t), { u } = this; u.uS.value = look(s); u.uK.value = k; u.uFrom.value.copy(from); u.uTo.value.copy(to); u.uNear.value = +eyes; this.cards.visible = true; this.at.copy(to); this.feel(to);
     const there = s >= FADE, part = taken(s), gone = Math.max(apart(s), 1 - k);
     this.figures[0].show(eyes ? there : gone < 1, 1, gone, there ? undefined : part, from.y); this.figures[1].show(eyes ? !there : !there || part.lo < 1.35, there ? 1 : risen(s), 1 - k, there ? part : undefined, there ? feet : to.y);
-    this.lay(0, from, { pool: 0.95 * seg(s, 0, 0.3, OUT) * (1 - seg(s, FADE + 0.2, FADE + 1)), k }); this.lay(1, to, { pool: (0.62 + 0.55 * seg(s, 0.05, 0.4, OUT)) * (1 - seg(s, FADE, FADE + 0.4)), ring: 1 - seg(s, 0.1, 0.45), wave: seg(s, FADE, FADE + 0.95, (x) => x), k });
+    const w = look(s); this.lay(0, from, { pool: 0.95 * seg(w, 0, 0.3, OUT) * (1 - seg(w, LOOK + 0.2, LOOK + 1)), k }); this.lay(1, to, { pool: (0.62 + 0.55 * seg(w, 0.05, 0.4, OUT)) * (1 - seg(w, LOOK, LOOK + 0.4)), ring: 1 - seg(w, 0.1, 0.45), wave: seg(w, LOOK, LOOK + 0.95, (x) => x), k });
     this.hang(seg(s, 0, 0.17, IN), away);
   }
 }
@@ -158,5 +158,5 @@ export class Murk {
       "gl_Position = uVmProj * vec4( p + vec3( ember > 0.5 ? position.xy * size : ( lie * position.y * 1.9 + vec2( lie.y, -lie.x ) * position.x * 0.75 ) * size, 0.0 ), 1.0 ); gl_Position.z = gl_Position.z * 0.09 - 0.905 * gl_Position.w;");
     const m = this.mesh.material as THREE.ShaderMaterial; m.vertexShader = `uniform vec3 uHand; uniform mat4 uVmProj;\n${m.vertexShader}`; this.mesh.visible = false;
   }
-  put(s: number, hand: THREE.Vector3, tint: THREE.Color) { this.mesh.visible = s >= 0 && s < FADE + 0.42; this.u.uS.value = s; this.u.uHand.value.copy(hand); this.u.uTint.value.copy(tint); }
+  put(s: number, hand: THREE.Vector3, tint: THREE.Color) { this.mesh.visible = s >= 0 && s < FADE + 0.42; this.u.uS.value = look(s); this.u.uHand.value.copy(hand); this.u.uTint.value.copy(tint); }
 }

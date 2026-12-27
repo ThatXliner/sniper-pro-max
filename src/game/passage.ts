@@ -3,9 +3,11 @@ import { IN, IO, LINE, OUT, seg } from "./ease";
 import { last, type Body, type Me, type Story } from "./tape";
 
 /** Seconds from going until you've moved, how long the last of it hangs about after that, and how quickly it lets go when something stops it half way. */
-export const FADE = 0.66, LINGER = 1.3, CUT = 0.22, END = FADE + LINGER;
+export const FADE = 0.5, LINGER = 1.3, CUT = 0.22, END = FADE + LINGER;
+/** How long the fade was drawn to last. A shorter one plays the same picture faster up to the moment you step out, and the same after. */
+export const LOOK = 0.66, look = (s: number) => (s < FADE ? (s * LOOK) / FADE : s - FADE + LOOK);
 /** When you're pulled through, and hear it. */
-export const PULL = 0.4;
+export const PULL = (0.4 * FADE) / LOOK;
 const SOFT = (u: number) => u * u * (3 - 2 * u);
 
 /** One trip through the dark. `s` runs from 0 as you go, past FADE where you step out, to END. Everything there is to see is worked out from it, so a trip looks the same in a match, in a clip and from across the street. */
@@ -16,8 +18,8 @@ export const over = (t: Trip) => t.s >= END || strength(t) <= 0;
 /** What the lens shows of it. The first four go from 0 to 1. */
 export interface Veil { /** colour and light leaving the world */ drain: number; /** smoke closing over it */ close: number; /** the run through the dark */ rush: number; /** the dark coming open again */ tear: number; /** how far the smoke has flowed: in toward the middle, then out past you */ flow: number; /** where you're headed, from the middle of the picture, in screen heights */ x: number; y: number; k: number }
 export function veil(t: Trip, x: number, y: number): Veil | null {
-  const { s } = t, on = 1 - seg(s, FADE - 0.03, FADE + 0.05); if (s > FADE + 0.62) return null;
-  return { drain: seg(s, 0, 0.3, SOFT) * (1 - seg(s, FADE, FADE + 0.34)), close: seg(s, 0.13, 0.52, LINE), rush: seg(s, 0.34, FADE, OUT) * (1 - seg(s, FADE, FADE + 0.16)), tear: seg(s, FADE, FADE + 0.5, OUT), flow: 1.5 * Math.min(s, 0.42) - 10 * Math.max(0, Math.min(s, FADE) - 0.42) - 1.6 * seg(s, FADE, FADE + 0.6, OUT), x: x * on, y: y * on, k: strength(t) };
+  const s = look(t.s), on = 1 - seg(s, LOOK - 0.03, LOOK + 0.05); if (s > LOOK + 0.62) return null;
+  return { drain: seg(s, 0, 0.3, SOFT) * (1 - seg(s, LOOK, LOOK + 0.34)), close: seg(s, 0.13, 0.52, LINE), rush: seg(s, 0.34, LOOK, OUT) * (1 - seg(s, LOOK, LOOK + 0.16)), tear: seg(s, LOOK, LOOK + 0.5, OUT), flow: 1.5 * Math.min(s, 0.42) - 10 * Math.max(0, Math.min(s, LOOK) - 0.42) - 1.6 * seg(s, LOOK, LOOK + 0.6, OUT), x: x * on, y: y * on, k: strength(t) };
 }
 /** Where something your eye sees at `p` falls on the picture, in screen heights from the middle. Whatever's behind you is off the nearer edge. */
 export function headed(p: THREE.Vector3, fov: number) { const deep = Math.max(0.35, -p.z), tan = 2 * Math.tan((fov * Math.PI) / 360) * deep, x = p.x / tan, y = p.y / tan, far = Math.max(1, Math.hypot(x, y) / 0.42); return { x: x / far, y: y / far }; }
@@ -26,13 +28,13 @@ export const inked = (t: Trip) => (t.cut !== null ? 0 : t.s < FADE ? 0.05 + 0.8 
 /** How far down the world's sound goes with the light. */
 export const hushed = (v: Veil | null) => (v ? 1 - 0.82 * v.close * (1 - v.tear) * v.k : 1);
 /** What your free hand and the gun do: the hand comes up, shuts, and takes the gun with it. */
-export function grab(s: number) {
-  const back = 1 - seg(s, FADE + 0.1, FADE + 0.36); return { up: seg(s, 0, 0.14, OUT) * back, shut: seg(s, 0.15, 0.27, IN) * (1 - seg(s, FADE, FADE + 0.12)), ink: seg(s, 0.03, 0.28) * (1 - seg(s, FADE + 0.08, FADE + 0.34)), gone: seg(s, 0.1, 0.4, LINE) * (1 - seg(s, FADE + 0.02, FADE + 0.26, SOFT)) };
+export function grab(raw: number) {
+  const s = look(raw), back = 1 - seg(s, LOOK + 0.1, LOOK + 0.36); return { up: seg(s, 0, 0.14, OUT) * back, shut: seg(s, 0.15, 0.27, IN) * (1 - seg(s, LOOK, LOOK + 0.12)), ink: seg(s, 0.03, 0.28) * (1 - seg(s, LOOK + 0.08, LOOK + 0.34)), gone: seg(s, 0.1, 0.4, LINE) * (1 - seg(s, LOOK + 0.02, LOOK + 0.26, SOFT)) };
 }
 /** Which part of a body is shadow, from `lo` to `hi`: 0 is its feet and 1 the top of its head. It's taken from the feet up, and given back the same way. */
-export const taken = (s: number) => (s < FADE ? { lo: -9, hi: -0.3 + 1.7 * seg(s, 0.02, FADE - 0.08, LINE) } : { lo: -0.3 + 1.7 * seg(s, FADE + 0.02, FADE + 0.42, LINE), hi: 9 });
+export const taken = (raw: number, s = look(raw)) => (s < LOOK ? { lo: -9, hi: -0.3 + 1.7 * seg(s, 0.02, LOOK - 0.08, LINE) } : { lo: -0.3 + 1.7 * seg(s, LOOK + 0.02, LOOK + 0.42, LINE), hi: 9 });
 /** How far the figure where you're going has come up out of the ground, and how far the one you left behind has come apart. */
-export const risen = (s: number) => seg(s, 0.1, FADE, IO), apart = (s: number) => seg(s, FADE + 0.12, FADE + 1.1, LINE);
+export const risen = (raw: number, s = look(raw)) => seg(s, 0.1, LOOK, IO), apart = (raw: number, s = look(raw)) => seg(s, LOOK + 0.12, LOOK + 1.1, LINE);
 /** The weight you land with: a push on the knees, as fast as it comes. */
 export const LANDING = -8.5;
 
