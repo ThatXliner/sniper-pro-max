@@ -1,11 +1,13 @@
 import type { Kit, MapPlan, Opening, Post } from "../kit";
 import type { PropId } from "../props";
 import type { SurfaceId } from "../surfaces";
-import { CAN_H, FT20, FT40, barrier, container, flight, lashing, letters, paint, railing, rod, shade, textWidth, unseen, type Can } from "../steelwork";
+import { CAN_H, CAN_W, FT20, FT40, barrier, container, lashing, letters, paint, railing, rod, shade, textWidth, unseen, type Can } from "../steelwork";
 import { boom, bridge, funnel, lookout } from "./freighter/heights";
+import { bollards, boxes, breakwater, bulkhead, casing, coaming, coil, flood, foredeck, holdSides, hydrant, lifeboat, mains, pedestal, shield, split, stock, straps, vent, winch, windlass } from "./freighter/gear";
+import { crisp, flight, fold, hide } from "./freighter/fittings";
 import { control, corridor, mess, office, redone } from "./freighter/inside";
 import { tubes } from "../parts/lamps";
-import { instead } from "../parts/hand";
+import { instead, seen } from "../parts/hand";
 
 type V3 = [number, number, number];
 const posts: Post[] = [];
@@ -25,13 +27,20 @@ const ORSKA: Can = { tint: 0xc3c4b8, brand: "ORSKA", ink: 0x2b4468 }, FEN: Can =
 const WHITE = 0xdfe1da, GREY = 0x79848a, HULL = 0x24384a, BUFF = 0xa9925e;
 
 /** The cargo deck looks the same after half a turn, so each piece of it is laid once per side. */
-interface Side { s: 1 | -1; slab(m: SurfaceId, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, o?: Parameters<Kit["slab"]>[7]): void; can(x: number, y: number, z: number, L: number, axis: "x" | "z", c: Can): void; rail(x0: number, z0: number, x1: number, z1: number, y: number): void; stair(x: number, w: number, za: number, ya: number, zb: number, yb: number, rails?: (1 | -1)[]): void; prop(id: PropId, x: number, y: number, z: number, yaw?: number, scale?: number): void; post(cover: V3, peek: V3, extra?: Partial<Post>): void; at(p: V3): V3 }
+interface Side { s: 1 | -1; slab(m: SurfaceId, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, o?: Parameters<Kit["slab"]>[7]): void; /** `gone` says which faces nobody can see: the roof under another one, or the side `in`board that nearly touches its neighbour */ can(x: number, y: number, z: number, L: number, axis: "x" | "z", c: Can, gone?: "" | "top" | "in" | "top in"): void; rail(x0: number, z0: number, x1: number, z1: number, y: number): void; stair(x: number, w: number, za: number, ya: number, zb: number, yb: number, rails?: (1 | -1)[]): void; prop(id: PropId, x: number, y: number, z: number, yaw?: number, scale?: number): void; post(cover: V3, peek: V3, extra?: Partial<Post>): void; at(p: V3): V3 }
 const side = (k: Kit, s: 1 | -1): Side => {
   const at = (p: V3): V3 => [s * p[0], p[1], s * p[2]];
   return {
     s, at,
     slab: (m, x0, x1, y0, y1, z0, z1, o) => k.slab(m, s * x0, s * x1, y0, y1, s * z0, s * z1, o),
-    can: (x, y, z, L, axis, c) => container(k, s * x, y, s * z, L, axis, { ...c, doors: ((c.doors ?? 1) * s) as 1 | -1 }),
+    can: (x, y, z, L, axis, c, gone = "") => {
+      const top = gone.includes("top"), wall = gone.includes("in") ? s * (x - Math.sign(x) * 1.22) : 99;
+      // the insides of the frame of a shut one, which its panels cover
+      const hw = CAN_W / 2 - 0.2, hl = L / 2, inward = (dx: number, dz: number, nx: number, nz: number) => { if (c.open) return false; const [a, l, na, nl] = axis === "x" ? [dz, dx, nz, nx] : [dx, dz, nx, nz]; return Math.abs(l) < hl - 0.02 && ((Math.abs(a) > hw && na * a < 0 && Math.abs(na) > 0.95) || (Math.abs(l) > hl - 0.17 && nl * l < 0 && Math.abs(nl) > 0.95)); };
+      // and the slot at each end of the roof is stopped, or the deck shows through it. Level with the top: any lower is in the dark, inside the solid
+      if (!top) seen(k, (g) => { for (const e of [1, -1]) { const m = s * (axis === "x" ? x : z) + e * (hl - 0.125), [cx, cz, w, d] = axis === "x" ? [m, s * z, 0.035, CAN_W / 2 - 0.1] : [s * x, m, CAN_W / 2 - 0.1, 0.035], v = y + CAN_H + 0.001; g.poly("shipPaint", [[cx - w, v, cz + d], [cx + w, v, cz + d], [cx + w, v, cz - d], [cx - w, v, cz - d]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], shade(c.tint, 0.85), false, false); } });
+      hide(k, () => crisp(k, () => container(k, s * x, y, s * z, L, axis, { ...c, doors: ((c.doors ?? 1) * s) as 1 | -1 })), (px, py, pz, nx, ny, nz) => (ny < -0.7 && py < y + 0.2) || inward(px - s * x, pz - s * z, nx, nz) || (top && ny > 0.3 && py > y + CAN_H - 0.14) || (Math.abs(px - wall) < 0.09 && ny < 0.3 && Math.abs(nz) < 0.9));
+    },
     rail: (x0, z0, x1, z1, y) => railing(k, s * x0, s * z0, s * x1, s * z1, y),
     stair: (x, w, za, ya, zb, yb, rails) => flight(k, s * x, w, s * za, ya, s * zb, yb, rails?.map((r) => (r * s) as 1 | -1)),
     prop: (id, x, y, z, yaw = 0, scale = 1) => k.prop(id, s * x, y, s * z, yaw + (s < 0 ? Math.PI : 0), scale),
@@ -46,27 +55,6 @@ function beam(k: Kit, axis: "x" | "z", fixed: number, a: number, b: number, y: n
   const put = (p: number, y0: number, y1: number) => (axis === "x" ? k.slab("shipPaint", a, b, y0, y1, fixed - p, fixed + p, { solid: false, bevel: 0, tint }) : k.slab("shipPaint", fixed - p, fixed + p, y0, y1, a, b, { solid: false, bevel: 0, tint }));
   put(0.012, y - h, y); put(w / 2, y - h, y - h + 0.025);
 }
-/** Floodlight head on a bracket, tipped toward (dx, dz). */
-function flood(k: Kit, x: number, y: number, z: number, yaw: number, power: number, warm = true) {
-  k.box("shipPaint", x, y, z, 0.62, 0.4, 0.2, { yaw, pitch: 0.55, solid: false, tint: 0x3a4146 });
-  k.box(warm ? "lampWarm" : "lampCool", x + Math.sin(yaw) * 0.07, y + 0.045, z + Math.cos(yaw) * 0.07, 0.52, 0.29, 0.1, { yaw, pitch: 0.55, solid: false, bevel: 0.01 });
-  k.lamp([x + Math.sin(yaw) * 1.8, y - 0.9, z + Math.cos(yaw) * 1.8], warm ? 0xffd3a0 : 0xd6e8ff, power, 20);
-}
-/** Caged bulkhead lamp. */
-function bulkhead(k: Kit, x: number, y: number, z: number, nx: number, nz: number, power = 9, warm = true) {
-  k.cyl("shipPaint", x, y, z, 0.11, 0.1, 0.07, 12, { yaw: Math.atan2(nx, nz), pitch: Math.PI / 2, solid: false, tint: 0x4a5156 });
-  k.cyl(warm ? "lampWarm" : "lampCool", x + nx * 0.06, y, z + nz * 0.06, 0.075, 0.05, 0.08, 12, { yaw: Math.atan2(nx, nz), pitch: Math.PI / 2, solid: false });
-  k.lamp([x + nx * 0.5, y, z + nz * 0.5], warm ? 0xffd09a : 0xd6e8ff, power, 8);
-}
-function vent(k: Kit, x: number, y: number, z: number, h = 1.1, r = 0.26) {
-  k.cyl("shipPaint", x, y, z, r + 0.05, r + 0.05, 0.06, 16, { tint: GREY }); k.cyl("shipPaint", x, y, z, r, r, h, 16, { tint: WHITE });
-  k.cyl("shipPaint", x, y + h - 0.12, z, r + 0.17, r + 0.17, 0.2, 18, { tint: WHITE }); k.cyl("shipPaint", x, y + h + 0.08, z, r + 0.17, r * 0.4, 0.14, 18, { solid: false, tint: WHITE });
-}
-function bollards(k: Kit, x: number, y: number, z: number, yaw = 0) {
-  k.box("shipPaint", x, y, z, 0.5, 0.07, 1.25, { yaw, tint: 0x2c3236 });
-  for (const e of [1, -1]) { const bx = x + Math.sin(yaw) * e * 0.38, bz = z + Math.cos(yaw) * e * 0.38; k.cyl("shipPaint", bx, y + 0.07, bz, 0.15, 0.15, 0.5, 14, { tint: 0x2c3236 }); k.cyl("shipPaint", bx, y + 0.55, bz, 0.2, 0.18, 0.09, 14, { tint: 0x2c3236 }); }
-}
-
 /** The ship's sides: navy above the waterline, red below it. */
 function hull(k: Kit) {
   const top = (z: number) => (z < -34 ? TOP : DECK), low = SEA - 7;
@@ -102,13 +90,12 @@ function hold(k: Kit) {
   const wall = 0x9aa39b, X = 10, Z = 22, up = DECK - 0.14;
   k.slab("plating", -X, X, HOLD - 0.2, HOLD, -Z, Z, { bevel: 0, tint: 0x8d9698 });
   for (const s of [1, -1]) {
-    k.slab("stained", s * X, s * (X + 0.2), HOLD, up, -Z, Z, { bevel: 0, tint: wall }); k.slab("stained", -X, X, HOLD, up, s * Z, s * (Z + 0.2), { bevel: 0, tint: wall });
     for (let z = -20; z <= 20; z += 2.5) if (Math.abs(z) > 1) { k.slab("shipPaint", s * (X - 0.3), s * X, HOLD, up, z - 0.015, z + 0.015, { solid: false, bevel: 0, tint: wall }); k.slab("shipPaint", s * (X - 0.32), s * (X - 0.29), HOLD, up, z - 0.08, z + 0.08, { solid: false, bevel: 0, tint: wall }); }
-    for (const [y, r, t] of [[1.5, 0.08, 0x3f6f52], [1.28, 0.05, 0x9a4a35]] as const) rod(k, [s * (X - 0.45), y, -Z], [s * (X - 0.45), y, Z], r, t, "shipPaint", 10);
     k.slab("shipPaint", s * (X - 0.05), s * X, HOLD, HOLD + 0.5, -Z, Z, { solid: false, bevel: 0, tint: 0x3b4246 });
   }
+  holdSides(k, X, Z, HOLD, up, wall); mains(k, X, Z, HOLD);
   const doors: Opening[] = [-6.5, 0, 6.5].map((at) => ({ at, w: 2, h: 2.35 }));
-  k.wall("stained", "x", 0, -X, X, HOLD, up, 0.24, doors, { tint: wall });
+  split(k, "x", 0, -X, X, HOLD, up, 0.24, doors, wall);
   for (const { at } of doors) { for (const e of [1, -1]) k.box("shipPaint", at + e * 1.04, HOLD, 0, 0.09, 2.4, 0.36, { tint: BUFF }); k.box("shipPaint", at, HOLD + 2.33, 0, 2.17, 0.09, 0.36, { tint: BUFF }); }
   for (const s of [1, -1]) for (const [t, x] of [["HOLD 1", -4.8], ["HOLD 2", 1.9]] as const) paint(k, { o: [s * x, HOLD, s * 0.121], u: [s, 0, 0], v: [0, 1, 0], n: [0, 0, s] }, { tint: s > 0 === (t === "HOLD 1") ? 0x2a3338 : wall, shapes: s > 0 === (t === "HOLD 1") ? letters(t, 0, 1.4, 0.6, 0.16) : [] });
   for (let z = -20; z <= 20; z += 2.5) for (const s of [1, -1]) { if (Math.abs(z) > 4 && Math.abs(z) < 16.2) beam(k, "x", z, s > 0 ? 7 : -X, s > 0 ? X : -7, up, 0.24, 0.14); else if (s > 0 && Math.abs(z) > 1) beam(k, "x", z, -X, X, up, 0.24, 0.14); }
@@ -119,7 +106,7 @@ function hold(k: Kit) {
     S.can(2.6, HOLD, 10.4, FT20, "z", s > 0 ? ORSKA : FEN); S.can(-2.4, HOLD, 5.6, FT20, "x", s > 0 ? VOLE : GANNET);
     S.can(8.35, HOLD, 5.6, FT20, "z", s > 0 ? { ...TARN, open: true } : { ...OXBLOOD, open: true });
     S.can(-1.6, HOLD, 19.6, FT20, "x", s > 0 ? GANNET : VOLE);
-    { const p = S.at([8.35, HOLD + 2.38, 5.6]); k.box("lampWarm", p[0], p[1], p[2], 0.08, 0.05, 1.6, { solid: false }); k.lamp([p[0], p[1] - 0.4, p[2]], 0xffc888, 9, 7); }
+    { const p = S.at([8.35, HOLD + 2.38, 5.6]); tubes(k, p[0], p[1], p[2], 0.08, 0.05, 1.6); k.lamp([p[0], p[1] - 0.4, p[2]], 0xffc888, 9, 7); }
     for (const [x, z] of [[-9.1, 9], [9.1, 13.4], [5.2, 20.6], [-6.4, 18.8]] as const) { const p = S.at([x, HOLD, z]); S.prop("wooden_crate_02", x, HOLD, z, x); k.box("wood", p[0], HOLD, p[2] + s * 0.95, 1.1, 0.14, 0.9, { tint: 0xb39c80 }); }
     // work lamps under the deck
     for (const [x, z, w] of [[-8.6, 8, 1], [8.6, 14, 0], [0, 18, 1], [0, 2, 0], [7.8, 19.4, 1], [-7.8, 19.4, 0]] as const) { const p = S.at([x, up - 0.3, z]); k.box("shipPaint", p[0], p[1], p[2], 1.3, 0.07, 0.2, { solid: false, tint: 0x3a4146 }); tubes(k, p[0], p[1] - 0.05, p[2], 1.18, 0.06, 0.12, w ? "warm" : "cool"); k.lamp([p[0], p[1] - 0.45, p[2]], w ? 0xffc888 : 0xd6e8ff, 26, 11); }
@@ -128,9 +115,9 @@ function hold(k: Kit) {
     S.post([-5.4, HOLD, 20.4], [-5.2, HOLD, 17.9]); S.post([2.4, HOLD, 20.4], [2.6, HOLD, 17.8]); S.post([5.2, HOLD, 21.4], [6.6, HOLD, 19], { crouch: true });
   }
   // aft end: a car nobody declared, strapped down. Forward end: somebody was welding.
-  k.prop("covered_car", 7, HOLD, 18.6, 0.06, 0.92); for (const e of [1, -1]) rod(k, [5.4, HOLD + 0.02, 18.6 + e * 1.4], [8.6, HOLD + 0.02, 18.6 + e * 1.4], 0.02, 0xb8643a);
+  k.prop("covered_car", 7, HOLD, 18.6, 0.06, 0.92); straps(k, HOLD);
   k.prop("portable_welding_cart", -7.6, HOLD, -19.4, 0.8); k.prop("metal_tool_chest", -8.8, HOLD, -18.2, 1.4); k.prop("korean_fire_extinguisher_01", -9.4, HOLD, -17.2, 1.5); k.prop("tool_cart", -5.4, HOLD, -21, 0.1);
-  k.box("lampCool", -9.62, 0.35, -19.3, 0.03, 0.05, 0.5, { solid: false, bevel: 0 }); k.lamp([-9.2, 0.4, -19.3], 0x9fd0ff, 22, 7);
+  k.lamp([-9.2, 0.4, -19.3], 0x9fd0ff, 22, 7);
   k.prop("plastic_monobloc_chair_01", 9, HOLD, -20.6, -2.2); k.prop("boombox", 8.4, HOLD, -21.4, 0.5); k.prop("hand_truck", 9.4, HOLD, 11.2, -1.4);
 }
 
@@ -138,7 +125,7 @@ function hold(k: Kit) {
 function midships(k: Kit) {
   const C = 0x8a9599;
   for (const s of [1, -1] as const) {
-    const S = side(k, s), H = DECK + 0.9;
+    const S = side(k, s), at = S.at, H = DECK + 0.9;
     for (const e of [1, -1]) {
       S.slab("shipPaint", e * 7, e * 7.2, DECK - 0.4, H, 3.8, 16.2, { tint: C }); S.slab("shipPaint", e * 6.94, e * 7.3, H - 0.05, H + 0.02, 3.76, 16.24, { solid: false, tint: shade(C, 0.8) });
       for (let z = 4.6; z < 16; z += 1.42) { S.slab("shipPaint", e * 7.2, e * 7.36, DECK, H - 0.05, z, z + 0.02, { solid: false, bevel: 0, tint: C }); }
@@ -150,8 +137,8 @@ function midships(k: Kit) {
     S.slab("shipPaint", -7.3, 7.3, H + 0.02, H + 0.3, 3.7, 7.6, { tint: 0x5c6d68, bevel: 0.05 }); for (const x of [-5.4, -1.8, 1.8, 5.4]) S.slab("shipPaint", x - 0.05, x + 0.05, H + 0.3, H + 0.34, 3.9, 7.4, { solid: false, tint: 0x5c6d68 }); beam(k, "x", s * 7.45, -6.95, 6.95, H + 0.02, 0.34, 0.16, 0x5c6d68);
     // paint on the deck: walkway edges, and a word of warning by the hole
     for (const e of [1, -1]) for (let z = 4.2; z < 16; z += 1.2) S.slab("shipPaint", e * 7.55, e * 7.65, DECK, DECK + 0.004, z, z + 0.75, { solid: false, bevel: 0, tint: 0xb9a24a });
-    for (const [x, z] of [[-3.4, 16.9], [3.4, 16.9]] as const) { const p = S.at([x + textWidth("OPEN HATCH", 0.42) / 2, DECK, z]); paint(k, { o: p, u: [-s, 0, 0], v: [0, 0, s], n: [0, 1, 0] }, { tint: 0xb9a24a, shapes: letters("OPEN HATCH", 0, 0, 0.42, 0.17) }, 0.004); }
-    for (const e of [1, -1]) { const p = S.at([e * 7.21, DECK + 0.14, 10 + (e > 0 ? 0.3 : -0.3)]); paint(k, { o: [p[0], p[1], p[2]], u: [0, 0, -e * s], v: [0, 1, 0], n: [e * s, 0, 0] }, { tint: WHITE, shapes: letters(s > 0 ? "2" : "1", 0, 0.02, 0.26, 0.18) }, 0.006); }
+    for (const [x, z] of [[-3.4, 16.9], [3.4, 16.9]] as const) { const p = S.at([x - textWidth("OPEN HATCH", 0.42) / 2, DECK, z + 0.42]); paint(k, { o: p, u: [s, 0, 0], v: [0, 0, -s], n: [0, 1, 0] }, { tint: 0xb9a24a, shapes: letters("OPEN HATCH", 0, 0, 0.42, 0.17) }, 0.004); }
+    coaming(k, at, s, DECK, 0.9);
     for (const x of [-6.6, -3.6, 0, 3.6, 6.6]) S.slab("lampAmber", x - 0.1, x + 0.1, H + 0.12, H + 0.16, 7.6, 7.61, { solid: false, bevel: 0, tint: 0x553322 });
 
     S.stair(-4.7, 1.3, 1.75, DECK, 3.72, H + 0.3, [1, -1]);
@@ -167,7 +154,7 @@ function midships(k: Kit) {
     S.post([8.7, DECK, 2.6], [8.7, DECK, 0.4]); S.post([5, DECK, 3.2], [1.2, DECK, 3.1]);
 
     // the rows outboard of the hatches
-    S.can(S1, DECK, 13, FT20, "z", s > 0 ? VOLE : ORSKA); S.can(S1, DECK, 5.2, FT20, "z", s > 0 ? GANNET : FEN); S.can(-S1, DECK, 13, FT20, "z", s > 0 ? FEN : VOLE); S.can(-S1, DECK, 4.6, FT20, "z", s > 0 ? TARN : GANNET); S.can(-S1, TOP, 4.6, FT20, "z", s > 0 ? OXBLOOD : ORSKA);
+    S.can(S1, DECK, 13, FT20, "z", s > 0 ? VOLE : ORSKA); S.can(S1, DECK, 5.2, FT20, "z", s > 0 ? GANNET : FEN); S.can(-S1, DECK, 13, FT20, "z", s > 0 ? FEN : VOLE); S.can(-S1, DECK, 4.6, FT20, "z", s > 0 ? TARN : GANNET, "top"); S.can(-S1, TOP, 4.6, FT20, "z", s > 0 ? OXBLOOD : ORSKA);
     lashing(k, s * S1, DECK, s * (13 + FT20 / 2 + 0.05), 2.5); lashing(k, -s * S1, DECK, s * (13 + FT20 / 2 + 0.05), 2.5); lashing(k, -s * S1, DECK, s * (4.6 + FT20 / 2 + 0.06), 2.5);
     // planks thrown across the gaps on top
     S.slab("wood", 10.4, 11.3, TOP, TOP + 0.06, 7.9, 10.3, { tint: 0xc2ab8c }); S.slab("wood", 10.5, 11.4, TOP, TOP + 0.06, -1.9, 2.5, { tint: 0xb59c7c });
@@ -179,8 +166,8 @@ function midships(k: Kit) {
   k.cyl("shipPaint", 0, DECK, 0, 1.0, 1.0, 0.2, 24, { tint: BUFF }); k.cyl("shipPaint", 0, DECK, 0, 0.85, 0.8, 8.6, 24, { tint: BUFF }); k.cyl("shipPaint", 0, DECK + 8.5, 0, 1.15, 1.15, 0.3, 24, { solid: false, tint: GREY });
   k.slab("chequer", -1.95, 1.95, TOP - 0.07, TOP, -2.05, -0.75, { bevel: 0.01 }); k.slab("chequer", -1.95, 1.95, TOP - 0.07, TOP, 0.75, 2.05, { bevel: 0.01 }); for (const s of [1, -1]) k.slab("chequer", s * 0.75, s * 1.95, TOP - 0.07, TOP, -0.75, 0.75, { bevel: 0.01 });
   for (const s of [1, -1] as const) { const S = side(k, s); S.rail(-1.93, 2.03, 1.93, 2.03, TOP); S.rail(-1.93, 0.72, -1.93, 2.03, TOP); S.slab("chequer", -2.75, -1.94, TOP - 0.07, TOP, 0, 0.75, { bevel: 0.01 }); S.rail(-2.72, 0.72, -1.93, 0.72, TOP); S.rail(-2.72, 0.05, -2.72, 0.72, TOP); for (const x of [-1.85, 1.85]) S.slab("shipPaint", x - 0.06, x + 0.06, DECK, TOP - 0.07, 1.86, 1.98, { tint: GREY }); }
-  boom(k);
-  flood(k, 1.3, 11, 1.7, 0.7, 120); flood(k, -1.3, 11, -1.4, Math.PI + 0.7, 120);
+  pedestal(k, DECK, TOP); boom(k);
+  flood(k, 1.3, 11, 1.7, 0.7, 120, true, { up: 11.2 }); flood(k, -1.3, 11, -1.4, Math.PI + 0.7, 120, true, { up: 11.2 });
 }
 
 function bays(k: Kit) {
@@ -198,18 +185,18 @@ function bays(k: Kit) {
     for (const [a, b] of [[-14.85, -12.3], [-9.9, 1.98], [3.52, 7.93], [12.35, 14.85]] as const) S.rail(a, 16.16, b, 16.16, TOP);
     for (const [a, b] of [[-14.85, -9.9], [-7.93, -7.0], [-5.4, 0.55], [1.95, 5.2], [7.3, 14.85]] as const) S.rail(a, 18.06, b, 18.06, TOP);
     for (const e of [1, -1]) { const p = S.at([e * RAIL, TOP, 16.16]), q = S.at([e * RAIL, TOP, 18.06]); railing(k, p[0], p[2], q[0], q[2], TOP, { open: true }); }
-    for (const x of [-12.3, 12.3]) { const p = S.at([x, TOP, 18.0]); k.cyl("shipPaint", p[0], TOP, p[2], 0.07, 0.05, 4.4, 10, { tint: GREY }); for (const f of [0, Math.PI]) flood(k, p[0], TOP + 4.1, p[2] + (f ? -0.2 : 0.2), f + (x * s > 0 ? -0.35 : 0.35) * (f ? -1 : 1), 170, x * s > 0); }
+    for (const x of [-12.3, 12.3]) { const p = S.at([x, TOP, 18.0]); k.cyl("shipPaint", p[0], TOP, p[2], 0.07, 0.05, 4.4, 10, { tint: GREY }); for (const f of [0, Math.PI]) flood(k, p[0], TOP + 4.1, p[2] + (f ? -0.2 : 0.2), f + (x * s > 0 ? -0.35 : 0.35) * (f ? -1 : 1), 170, x * s > 0, { back: 0.17 }); }
     S.post([13.6, TOP, 17.5], [13.8, TOP, 16.7], { marksman: true, crouch: true }); S.post([-4, TOP, 17.6], [-4.2, TOP, 16.7], { crouch: true });
 
     // three rows a side, two high where nobody needs to walk
-    S.can(S1, DECK, 25.6, FT40, "z", A ? TARN : GANNET); S.can(S1, TOP, 25.6, FT40, "z", A ? VOLE : ORSKA); lashing(k, s * S1, DECK, s * (25.6 - FT40 / 2 - 0.05), 2.5);
-    S.can(-S1, DECK, 21.7, FT20, "z", A ? ORSKA : TARN); S.can(-S1, TOP, 21.7, FT20, "z", A ? GANNET : VOLE); S.can(-S1, DECK, 30, FT20, "z", A ? FEN : OXBLOOD);
+    S.can(S1, DECK, 25.6, FT40, "z", A ? TARN : GANNET, "top"); S.can(S1, TOP, 25.6, FT40, "z", A ? VOLE : ORSKA); lashing(k, s * S1, DECK, s * (25.6 - FT40 / 2 - 0.05), 2.5);
+    S.can(-S1, DECK, 21.7, FT20, "z", A ? ORSKA : TARN, "top"); S.can(-S1, TOP, 21.7, FT20, "z", A ? GANNET : VOLE); S.can(-S1, DECK, 30, FT20, "z", A ? FEN : OXBLOOD);
     S.can(S2, DECK, 29.7, FT20, "z", { ...(A ? GANNET : TARN), open: true });
     S.can(-S2, DECK, 26.2, FT40, "z", A ? VOLE : ORSKA);
-    S.can(MID, DECK, 26.5, FT40, "z", A ? TARN : FEN); S.can(-MID, DECK, 26.5, FT40, "z", A ? ORSKA : GANNET); S.can(-MID, TOP, 26.5, FT40, "z", A ? GANNET : PLAIN);
+    S.can(MID, DECK, 26.5, FT40, "z", A ? TARN : FEN, "in"); S.can(-MID, DECK, 26.5, FT40, "z", A ? ORSKA : GANNET, "top in"); S.can(-MID, TOP, 26.5, FT40, "z", A ? GANNET : PLAIN);
     S.slab("chequer", 0.55, 1.95, TOP, TOP + 0.04, 17.9, 20.6, { bevel: 0.008 }); S.slab("chequer", -7, -5.4, TOP, TOP + 0.04, 17.9, 20.4, { bevel: 0.008 }); for (const x of [0.55, 1.95, -7, -5.4]) S.rail(x, 18.1, x, 20.4, TOP + 0.03);
     S.slab("wood", 2.3, 5.2, TOP, TOP + 0.06, 28.1, 29.9, { tint: 0xbda586 });
-    const q = S.at([S2, DECK + CAN_H - 0.16, 29.7]); k.box("lampCool", q[0], q[1], q[2], 0.08, 0.05, 2.4, { solid: false }); k.lamp([q[0], q[1] - 0.4, q[2]], 0xd6e8ff, 12, 7);
+    const q = S.at([S2, DECK + CAN_H - 0.16, 29.7]); tubes(k, q[0], q[1], q[2], 0.08, 0.05, 2.4, "cool"); k.lamp([q[0], q[1] - 0.4, q[2]], 0xd6e8ff, 12, 7);
 
     S.post([3.7, DECK, 27.2], [3.7, DECK, 25]); S.post([5.9, DECK, 25.7], [8.6, DECK, 25.6]); S.post([6.2, DECK + 0.12, 31], [6.2, DECK + 0.12, 27.4]); S.post([8.6, DECK, 20.6], [8.6, DECK, 18.4]);
     S.post([-3.7, DECK, 22], [-3.7, DECK, 19]); S.post([-11.2, DECK, 25.8], [-8.7, DECK, 25.8]); S.post([-11.2, DECK, 25.8], [-13.4, DECK, 25.8], { marksman: true }); S.post([-8.2, DECK, 31.4], [-8.2, DECK, 28]);
@@ -229,8 +216,7 @@ function railLanes(k: Kit) {
     for (const z of [24, 6.4, -9.6, -20.6]) { const p = S.at([14.7, DECK + 0.62, z]); k.prop("lifebuoy", p[0], p[1], p[2], (s * Math.PI) / 2); }
     // fire main and its hydrant
     const a = S.at([12.48, DECK + 0.16, -15]), b = S.at([12.48, DECK + 0.16, 15.6]); rod(k, a, b, 0.055, 0xa33a2c, "shipPaint", 10); for (let z = -14; z < 16; z += 3) S.slab("shipPaint", 12.4, 12.56, DECK, DECK + 0.12, z, z + 0.05, { solid: false, bevel: 0, tint: GREY });
-    const h = S.at([12.62, DECK, 2]); k.cyl("shipPaint", h[0], h[1], h[2], 0.06, 0.06, 0.8, 10, { solid: false, tint: 0xa33a2c }); k.cyl("shipPaint", h[0], h[1] + 0.8, h[2], 0.14, 0.14, 0.03, 14, { solid: false, tint: 0xa33a2c });
-    S.slab("shipPaint", 12.36, 12.6, DECK + 0.9, DECK + 1.5, 6, 6.6, { solid: false, tint: 0xa33a2c });
+    hydrant(k, S.at([12.62, DECK, 2]), S.at([12.2, DECK, 6.3]), s);
   }
   k.prop("WetFloorSign_01", 13.7, DECK, 15, 0.4); k.prop("Barrel_01", -13, DECK, 20, 1); k.prop("Barrel_01", -12.9, DECK, 20.7, 2.4); k.prop("wooden_crate_01", 13, DECK, -19.4, 0.3);
 }
@@ -274,7 +260,7 @@ function tower(k: Kit) {
     for (const z of [34.1, 39.7]) k.box(P, s * 14.6, DECK, z, 0.16, WING - DECK - 0.07, 0.16, { tint: WHITE }); k.box(P, s * 7.4, DECK, 34.1, 0.14, WING - DECK - 0.07, 0.14, { tint: WHITE });
     flight(k, s * 11.4, 1.8, 45.3, DECK, 39.8, WING, [s as 1 | -1]);
     railing(k, s * RAIL, 33.94, s * RAIL, 39.76, WING, { open: true }); railing(k, s * 12.35, 39.76, s * 14.85, 39.76, WING); railing(k, s * (X - 0.05), 39.9, s * (X - 0.05), 45.95, WING); railing(k, s * 2.05, 33.94, s * 14.85, 33.94, WING);
-    k.slab(P, s * 14.2, s * 14.82, WING, WING + 1.12, 33.98, 34.06, { solid: true, tint: WHITE });
+    k.slab(P, s * 14.2, s * 14.82, WING, WING + 1.12, 33.98, 34.06, { solid: true, tint: WHITE }); shield(k, s as 1 | -1, WING);
     post([s * 14, WING, 35.2], [s * 13.6, WING, 34.5], { marksman: true, crouch: true }); post([s * 12.6, WING, 37.6], [s * 12.8, WING, 35], { marksman: true }); post([s * 8.6, WING, 41], [s * 9.3, WING, 38.4]); post([s * 13.6, DECK, 41], [s * 13.6, DECK, 38.6], { marksman: true });
     bulkhead(k, s * 9.9, DECK + 2.6, F - 0.02, 0, -1, 10); bulkhead(k, s * 4.9, DECK + 2.6, F - 0.02, 0, -1, 10); bulkhead(k, s * (X + 0.02), DECK + 2.5, 43, s, 0, 12); bulkhead(k, s * 4, DECK + 2.6, B + 0.02, 0, 1, 14); k.prop("lifebuoy", s * 5.0, DECK + 1.5, F - 0.08, 0); k.prop("lifebuoy", s * 11.6, WING + 0.62, 34.06, 0);
   }
@@ -289,7 +275,7 @@ function tower(k: Kit) {
   for (const x of [-7.7, -4.35, -1.45, 1.45, 4.35, 7.7]) k.slab(P, x - 0.02, x + 0.02, WING, 8.6, F + 0.488, F + 0.5, out);
   for (const [x, r, t] of [[-2.9, 0.09, WHITE], [-3.2, 0.05, 0xa33a2c], [5.4, 0.12, WHITE]] as const) { rod(k, [x, DECK, B + 0.2], [x, up, B + 0.2], r, t, P, 10); for (const y of [0.6, 1.9, 3]) k.box(P, x, DECK + y, B + 0.12, r * 2 + 0.12, 0.06, 0.26, { solid: false, tint: GREY }); }
   for (const e of [-0.22, 0.22]) rod(k, [-4.6 + e, WING, B - 0.82], [-4.6 + e, 8.8, B - 0.82], 0.022, 0xc9b13a); for (let y = WING + 0.3; y < 8.7; y += 0.3) rod(k, [-4.82, y, B - 0.82], [-4.38, y, B - 0.82], 0.013, 0xc9b13a);
-  for (const [x, w, h, t] of [[-5.6, 0.8, 1.7, 0xa33a2c], [4, 1.1, 1.25, GREY], [9.6, 0.9, 1.6, 0x4a6a6c]] as const) { k.box(P, x, DECK + 0.12, B + 0.24, w, h, 0.46, { tint: t }); k.box(P, x + w * 0.32, DECK + 0.12 + h * 0.5, B + 0.49, 0.05, 0.16, 0.04, { solid: false, tint: 0x23282b }); }
+  boxes(k, DECK, B);
   for (let i = 0; i < 6; i++) k.slab(P, 7, 8.6, WING + 0.7 + i * 0.16, WING + 0.78 + i * 0.16, B - 0.99, B - 0.93, { solid: false, bevel: 0, tint: GREY });
 
   // cargo office
@@ -302,19 +288,18 @@ function tower(k: Kit) {
   office(k);
   for (const x of [-4.4, 1.5, 4.4]) post([x - 1.4, WING, 38.2], [x, WING, 37.3], { marksman: true }); post([0, WING, 40.4], [0, WING, 37.4], { marksman: true });
 
-  bridge(k, post, flood);
+  bridge(k, post);
 }
 
 function poop(k: Kit) {
   const P = "shipPaint" as const;
-  k.slab(P, -2.6, 2.6, DECK, 9.4, 48.6, 51.2, { tint: WHITE, bevel: 0.08 }); funnel(k);
-  for (const s of [1, -1]) { for (let i = 0; i < 7; i++) k.slab(P, s * 2.6, s * 2.66, DECK + 2.6 + i * 0.2, DECK + 2.7 + i * 0.2, 49, 50.8, { solid: false, bevel: 0, tint: GREY }); k.box(P, s * 2.62, DECK, 49.9, 0.08, 2, 0.9, { solid: false, tint: 0x4a6a6c }); bulkhead(k, s * 2.66, DECK + 2.3, 49, s, 0, 14); }
+  k.slab(P, -2.6, 2.6, DECK, 9.4, 48.6, 51.2, { tint: WHITE, bevel: 0.08 }); casing(k, DECK); funnel(k);
+  for (const s of [1, -1]) { bulkhead(k, s * 2.66, DECK + 2.3, 49, s, 0, 14); }
   // free-fall lifeboat on its ramp
-  const lb = (w: number, h: number, L: number, y: number, z: number, tint: number, bevel: number) => k.box(P, 8.6, y, z - 1, w, h, L, { pitch: 0.42, tint, bevel, solid: false });
-  lb(2.3, 1.3, 6.2, 5.0, 52.4, 0xb8452a, 0.5); lb(1.9, 0.9, 4.2, 6.1, 51.9, 0xb8452a, 0.42); lb(1.94, 0.3, 1.4, 6.95, 51.3, 0x1d2529, 0.1); for (const e of [1, -1]) { k.box(P, 8.6 + e * 0.8, 4.55, 51.4, 0.16, 0.24, 8.4, { pitch: 0.42, solid: false, tint: GREY }); for (const [z, h] of [[48.4, 3.55], [51.4, 2.3], [54, 1.15]] as const) k.box(P, 8.6 + e * 0.95, DECK, z, 0.16, h, 0.16, { tint: GREY }); }
+  lifeboat(k, DECK);
   unseen(k, () => k.box(P, 8.6, 4.75, 51.4, 2.2, 1.7, 6.4, { pitch: 0.42, bevel: 0 }));
   // mooring gear, and the best seat on the ship
-  for (const x of [-9.4, -5.6]) { k.box(P, x, DECK, 52, 1.9, 0.18, 1.2, { tint: GREY }); k.cyl(P, x - 0.75, DECK + 0.72, 52, 0.32, 0.32, 1.5, 16, { roll: -Math.PI / 2, tint: 0x8d8063 }); for (const e of [-0.78, 0.78]) k.cyl(P, x + e - 0.04, DECK + 0.72, 52, 0.6, 0.6, 0.07, 20, { roll: -Math.PI / 2, tint: 0x3f5b52 }); }
+  for (const x of [-9.4, -5.6]) winch(k, x, DECK, 52);
   for (const s of [1, -1]) { bollards(k, s * 13.6, DECK, 53.4); vent(k, s * 12.9, DECK, 47.6, 1.4, 0.32); } k.prop("plastic_monobloc_chair_01", -2.4, DECK, 53.7, 0.2); k.prop("planter_pot_clay", -1.7, DECK, 53.9, 0, 0.8); rod(k, [-2.1, DECK + 0.6, 53.9], [-1.4, DECK + 2.4, 56.4], 0.012, 0x6b5a3a); k.prop("Barrel_01", 4.2, DECK, 47.2, 0); k.prop("Barrel_01", 4.9, DECK, 47, 2); k.prop("wooden_crate_02", -4.6, DECK, 47.4, 0.4); k.prop("tool_cart", -12.4, DECK, 50.8, 1.4);
 }
 
@@ -332,13 +317,14 @@ function bow(k: Kit) {
   for (const [x0, x1, z0, z1] of [[-4.72, -4.68, -43.3, HOLE], [-3.12, -3.08, -43.3, HOLE], [-4.7, -3.1, HOLE - 0.02, HOLE + 0.02]] as const) k.slab(P, x0, x1, TOP - 0.14, TOP + 0.02, z0, z1, { solid: false, bevel: 0, tint: GREY });
   // break of the foc'sle, with the store behind it
   const wins: Opening[] = [{ at: -5, w: 1.6, h: 2.2 }, { at: 0, w: 1.8, h: 2.2 }, { at: 5, w: 1.6, h: 2.2 }]; k.wall(P, "x", F - 0.1, -12.3, 12.3, DECK, TOP - 0.14, 0.2, wins, { tint: WHITE }); for (const g of wins) for (const e of [1, -1]) k.box(P, g.at + e * (g.w / 2 + 0.03), DECK, F - 0.1, 0.09, 2.24, 0.32, { solid: false, tint: 0x4a6a6c });
+  seen(k, (g) => { for (const o of wins) g.box(P, o.at, DECK + 2.19, F - 0.1, o.w + 0.15, 0.08, 0.33, { solid: false, tint: 0x4a6a6c }); }); stock(k, [6.17, DECK, -41], -Math.PI / 2);
   for (const s of [1, -1]) k.slab(P, s * 12.3, s * 14.9, DECK, TOP - 0.14, F - 0.7, F - 0.5, { tint: WHITE, bevel: 0 });
   k.slab(P, -12.3, 12.3, TOP - 0.2, TOP + 0.02, F - 0.02, F + 0.06, { solid: false, tint: GREY });
-  k.slab("plating", -7.2, 7.2, DECK - 0.14, DECK, -45.2, F, { bevel: 0, tint: 0x8d9698 }); for (const s of [1, -1]) k.wall("stained", "z", s * 7.1, -45, F - 0.2, DECK, TOP - 0.14, 0.2, [], { tint: 0xa9b0a4 }); k.wall("stained", "x", -45.1, -7.2, 7.2, DECK, TOP - 0.14, 0.2, [], { tint: 0xa9b0a4 });
+  k.slab("plating", -7.2, 7.2, DECK - 0.14, DECK, -45.2, F, { bevel: 0, tint: 0x8d9698 }); for (const s of [1, -1]) split(k, "z", s * 7.1, -45, F - 0.2, DECK, TOP - 0.14, 0.2, [], 0xa9b0a4); split(k, "x", -45.1, -7.2, 7.2, DECK, TOP - 0.14, 0.2, [], 0xa9b0a4);
   for (let z = -44; z < F - 1; z += 1.8) if (z < -43.4 || z > -39.9) beam(k, "x", z, -7, 7, TOP - 0.14, 0.18, 0.12); else beam(k, "x", z, -3, 7, TOP - 0.14, 0.18, 0.12);
   flight(k, -3.9, 1.5, -38.4, DECK, -43.2, TOP, [1]); railing(k, -4.74, -43.3, -4.74, HOLE, TOP); railing(k, -3.06, -43.3, -3.06, HOLE, TOP); railing(k, -4.74, HOLE + 0.05, -3.06, HOLE + 0.05, TOP);
   k.prop("steel_frame_shelves_01", 6.4, DECK, -41, -Math.PI / 2); k.prop("wooden_crate_02", 2.4, DECK, -43.8, 0.3); k.prop("Barrel_01", 0.6, DECK, -44.2, 0); k.prop("Barrel_01", -0.1, DECK, -44.4, 1); k.prop("metal_tool_chest", 6.6, DECK, -38, -1.5); k.prop("cardboard_box_01", 4.6, DECK, -44.2, 0.2); for (const x of [-1.4, -0.7]) k.prop("life_jacket", x, DECK + 1.4, -44.9, 0);
-  for (const [x, z] of [[2.4, -38.6], [2.4, -42.4]] as const) { k.box("lampWarm", x, TOP - 0.42, z, 1.2, 0.06, 0.12, { solid: false, bevel: 0.01 }); k.lamp([x, TOP - 0.8, z], 0xffe0bc, 19, 9); } for (const x of [-7.6, -2.4, 2.4, 7.6]) bulkhead(k, x, DECK + 2.2, F + 0.02, 0, 1, 10);
+  for (const [x, z] of [[2.4, -38.6], [2.4, -42.4]] as const) { tubes(k, x, TOP - 0.42, z, 1.2, 0.06, 0.12); k.lamp([x, TOP - 0.8, z], 0xffe0bc, 19, 9); } for (const x of [-7.6, -2.4, 2.4, 7.6]) bulkhead(k, x, DECK + 2.2, F + 0.02, 0, 1, 10);
   post([1.6, DECK, -37.4], [0.2, DECK, -36.7]); post([3.4, DECK, -37.6], [4.8, DECK, -36.8]); post([-6.4, DECK, -37.4], [-5.2, DECK, -36.8]); post([2.4, DECK, -42.8], [1, DECK, -41.4]);
 
   // stairs up from the rails, bulwarks, and the plate in from the stacks
@@ -353,28 +339,28 @@ function bow(k: Kit) {
       barrier(k, () => k.box(P, mx + nx * 0.62, -20, mz + nz * 0.62, 1.2, 20 + LID, L + 1, { yaw, bevel: 0 }));
     }
     // anchor gear
-    k.box(P, s * 3.4, TOP, -46.4, 1.5, 0.2, 1.9, { tint: GREY }); k.cyl(P, s * 3.4 - 0.55, TOP + 0.75, -46.4, 0.62, 0.62, 1.1, 20, { roll: -Math.PI / 2, tint: 0x3f5b52 }); for (const e of [-0.62, 0.62]) k.cyl(P, s * 3.4 + e - 0.05, TOP + 0.75, -46.4, 0.78, 0.78, 0.1, 22, { roll: -Math.PI / 2, solid: false, tint: 0x3f5b52 });
-    for (let i = 0; i < 18; i++) { const y = TOP + 0.07 + Math.max(0, 0.62 - i * 0.16), z = -47.05 - i * 0.245, f = i % 2 ? 0 : 1, c = (a: number, b: number): V3 => [s * 3.4 + a * 0.085 * f, y + a * 0.085 * (1 - f), z + b * 0.14]; for (const e of [1, -1]) { rod(k, c(e, 1), c(e, -1), 0.032, 0x5a5552, "plating", 7); rod(k, c(-1, e), c(1, e), 0.032, 0x5a5552, "plating", 7); } } k.cyl(P, s * 3.4, TOP, -51.4, 0.36, 0.3, 0.24, 16, { tint: GREY });
-    k.box(P, s * 4.75, TOP + 0.2, -46.4, 0.8, 0.95, 1.3, { tint: 0x3f5b52 }); k.box(P, s * 4.75, TOP + 0.4, -45.72, 0.5, 0.5, 0.1, { solid: false, tint: GREY }); k.cyl(P, s * 5.1, TOP + 1.15, -46.8, 0.06, 0.06, 0.45, 8, { solid: false, tint: 0xa33a2c });
-    for (const [x, z] of [[8.2, -48.4], [11.2, -43.4], [6.9, -40.2]] as const) for (let i = 0; i < 4; i++) k.cyl("cloth", s * x + k.rand(-0.03, 0.03), TOP + i * 0.075, z + k.rand(-0.03, 0.03), 0.47, 0.47, 0.07, 18, { solid: false, tint: i % 2 ? 0xb8a988 : 0xa89876 });
+    windlass(k, s, TOP);
+    for (const [x, z] of [[8.2, -48.4], [11.2, -43.4], [6.9, -40.2]] as const) coil(k, s * x, TOP, z, () => { for (let i = 0; i < 4; i++) k.cyl("cloth", s * x + k.rand(-0.03, 0.03), TOP + i * 0.075, z + k.rand(-0.03, 0.03), 0.47, 0.47, 0.07, 18, { solid: false, tint: i % 2 ? 0xb8a988 : 0xa89876 }); });
     for (let z = -37; z > -42.5; z -= 1.2) k.slab(P, s * 9.9, s * 10, TOP, TOP + 0.004, z, z - 0.75, { solid: false, bevel: 0, tint: 0xb9a24a });
     bollards(k, s * 9.6, TOP, -47.6, s * 0.4); bollards(k, s * 5.2, TOP, -51.4, s * 0.7); vent(k, s * 10.6, TOP, -39.4, 1, 0.24); vent(k, s * 6.6, TOP, -50.2, 1.2, 0.28);
     // breakwater, swept back from the centre line
-    const yaw = s * 0.32; k.box(P, s * 4.9, TOP, -45.0 + 0.28, 7.6, 1.2, 0.08, { yaw, tint: WHITE, bevel: 0.01 }); for (let i = 0; i < 6; i++) { const t = -3.3 + i * 1.3; k.box(P, s * 4.9 + Math.cos(yaw) * t - Math.sin(yaw) * 0.2, TOP, -44.72 - Math.sin(yaw) * t - Math.cos(yaw) * 0.2, 0.03, 1.1, 0.4, { yaw, solid: false, bevel: 0, tint: WHITE }); }
+    breakwater(k, s, TOP);
     post([s * 3, TOP, -45.6], [s * 1.5, TOP, -43.6]); post([s * 7, TOP, -46.8], [s * 9.3, TOP, -45.2]); post([s * 10.4, TOP, -40.6], [s * 11.6, TOP, -38.4], { marksman: true }); post([s * 13.3, TOP, -39], [s * 13.6, TOP, -37], { marksman: true, crouch: true }); post([s * 7, TOP, -38.4], [s * 7, TOP, -36.8], { marksman: true, crouch: true });
   }
-  k.box(P, 4.6, TOP, -41.4, 1.9, 0.5, 1.9, { tint: GREY }); k.box(P, 4.6, TOP + 0.5, -41.4, 2.05, 0.1, 2.05, { tint: 0x5c6d68, bevel: 0.03 }); for (const e of [1, -1]) k.cyl(P, 4.6 + e * 0.6, TOP + 0.6, -40.6, 0.08, 0.08, 0.05, 10, { solid: false, tint: 0x23282b });
+  k.box(P, 4.6, TOP, -41.4, 1.9, 0.5, 1.9, { tint: GREY }); k.box(P, 4.6, TOP + 0.5, -41.4, 2.05, 0.1, 2.05, { tint: 0x5c6d68, bevel: 0.03 }); instead(k, () => { for (const e of [1, -1]) k.cyl(P, 4.6 + e * 0.6, TOP + 0.6, -40.6, 0.08, 0.08, 0.05, 10, { solid: false, tint: 0x23282b }); }, () => foredeck(k, TOP));
   railing(k, 0.55, F + 0.05, 2.05, F + 0.05, TOP); k.slab("chequer", -2, -0.5, TOP, TOP + 0.05, -36.3, -32.3, { bevel: 0.01 }); for (const x of [-1.96, -0.46]) railing(k, x, -36, x, -32.7, TOP + 0.04); railing(k, -0.5, F + 0.05, 0.55, F + 0.05, TOP);
   lookout(k, post);
   // foremast with the riding light
-  k.cyl(P, 0, TOP, -48.6, 0.34, 0.2, 10, 16, { tint: BUFF }); k.box(P, 0, 12, -48.6, 3.4, 0.14, 0.14, { solid: false, tint: BUFF }); k.box("lampCool", 0, 14.6, -48.4, 0.2, 0.26, 0.2, { solid: false }); for (const s of [1, -1]) { flood(k, s * 1.5, 11.7, -48.4, s * 0.3, 210, s > 0); rod(k, [0, 14, -48.6], [s * 7.2, TOP + 1.1, -51.8], 0.016, 0x2a2f32); }
+  k.cyl(P, 0, TOP, -48.6, 0.34, 0.2, 10, 16, { tint: BUFF }); k.box(P, 0, 12, -48.6, 3.4, 0.14, 0.14, { solid: false, tint: BUFF }); k.box("lampCool", 0, 14.6, -48.4, 0.2, 0.26, 0.2, { solid: false }); for (const s of [1, -1]) { flood(k, s * 1.5, 11.7, -48.4, s * 0.3, 210, s > 0, { up: 12 }); rod(k, [0, 14, -48.6], [s * 7.2, TOP + 1.1, -51.8], 0.016, 0x2a2f32); }
 }
 
 /** Swell out to the horizon. The rings widen with distance, and foam is painted where the ship cuts through. */
 function sea(k: Kit) {
   const RINGS = 74, SEG = 168, r = (i: number) => 9 + 391 * ((Math.exp((i / RINGS) * 3.2) - 1) / (Math.exp(3.2) - 1));
   const P = (i: number, j: number): V3 => { const a = (j / SEG) * Math.PI * 2; return [Math.sin(a) * r(i), SEA, Math.cos(a) * r(i)]; };
-  for (let i = 0; i < RINGS; i++) for (let j = 0; j < SEG; j++) { const q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]; k.poly("water", q, [0, 1, 0], q.map((p) => [p[0], p[2]]), 0xffffff, false, false); }
+  // none of it is drawn under the ship
+  const under = (p: V3) => Math.abs(p[0]) < (p[2] < -34 ? 9.5 : 13.6) && p[2] > -46 && p[2] < 53.6;
+  for (let i = 0; i < RINGS; i++) for (let j = 0; j < SEG; j++) { const q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]; if (q.every(under)) continue; k.poly("water", q, [0, 1, 0], q.map((p) => [p[0], p[2]]), 0xffffff, false, false); }
   const b = k.batches.get("water")!;
   for (let i = 0; i < b.pos.length; i += 3) {
     const x = Math.abs(b.pos[i]!), z = b.pos[i + 2]!, edge = z > -34 ? BEAM : Math.max(0, BEAM * (1 - ((-34 - z) / 21.9) ** 2)), side = z < 55 && z > -58 ? Math.max(0, 1 - Math.max(0, x - edge) / (3 + (z + 58) * 0.07)) : 0, wake = z >= 55 ? Math.max(0, 1 - x / (17 + (z - 55) * 0.06)) * Math.exp(-(z - 55) / 110) : 0;
@@ -390,7 +376,7 @@ function sea(k: Kit) {
 
 function build(k: Kit) {
   posts.length = 0;
-  hull(k); decks(k); hold(k); midships(k); bays(k); railLanes(k); tower(k); poop(k); bow(k); sea(k);
+  hull(k); decks(k); hold(k); midships(k); bays(k); railLanes(k); tower(k); poop(k); bow(k); sea(k); fold(k, "enamel", "paint");
 }
 
 const freighter: MapPlan = {

@@ -1,8 +1,8 @@
 import type { Kit } from "../../kit";
-import type { SurfaceId } from "../../surfaces";
+import { surfaceOf, type SurfaceId } from "../../surfaces";
 import { lathe, sizes, squeeze, type Lathe, type Luck } from "../../parts/hand";
 import { limb, type V2, type V3 } from "../../parts/mesh";
-import { letters, paint, rod, shade, textWidth } from "../../steelwork";
+import { letters, paint, rod, shade, textWidth, flight as steps } from "../../steelwork";
 
 /** Colours the whole ship shares. */
 export const WHITE = 0xdfe1da, GREY = 0x79848a, DARK = 0x2c3236, BLACK = 0x15191c, RED = 0xa33a2c, SEA_GREEN = 0x466f74, BUFF = 0xa9925e, YELLOW = 0xc9b13a, STEEL = 0xaab2b4, BRASS = 0xb08a3e;
@@ -45,6 +45,11 @@ export function fit(g: Kit, p: V3, yaw: number, S: SurfaceId = "shipPaint"): Fit
   };
 }
 
+/** Builds with the tiniest rounded edges left off: under a centimetre nobody sees them, and each costs a box four times its triangles. The bake never had them. */
+export function crisp(k: Kit, make: () => void, under = 0.0081) { const box = k.box; k.box = (s, x, y, z, w, h, d, o = {}) => box.call(k, s, x, y, z, w, h, d, o.bevel !== undefined && o.bevel < under ? { ...o, bevel: 0 } : o); try { make(); } finally { delete (k as { box?: unknown }).box; } }
+/** The shared steel stair, crisp. */
+export const flight = (...a: Parameters<typeof steps>) => crisp(a[0], () => steps(...a));
+
 /** Builds, then takes out the triangles `gone` says nobody can see, going by the middle of each and the way it faces. The bake keeps them. */
 export function hide(k: Kit, make: () => void, gone: (x: number, y: number, z: number, nx: number, ny: number, nz: number) => boolean) {
   const was = sizes(k); make();
@@ -85,7 +90,7 @@ export function trim(f: Fit, u: number, v: number, d: number, w: number, h: numb
 /** What makes a plain slab a weathertight door: frame, hinges, the clips that squeeze it shut, a lever and a little round window. `d` is the face of the slab. */
 export function steelDoor(f: Fit, u: number, v: number, d: number, w: number, h: number, tint: number, l: Luck, lit = false) {
   const far = shade(tint, 0.82); trim(f, u, v, d - 0.05, w, h, 0.07, 0.085, far, false); f.box(u, v, d - 0.02, w, 0.09, 0.06, GREY);
-  for (const y of [0.32, h - 0.52]) f.box(u, v + y, d, w - 0.16, 0.035, 0.018, tint); f.box(u, v + 0.12, d, w - 0.12, 0.17, 0.008, STEEL);
+  for (const y of [0.32, h - 0.24]) f.box(u, v + y, d, w - 0.16, 0.035, 0.018, tint); f.box(u, v + 0.12, d, w - 0.12, 0.17, 0.008, STEEL);
   for (const y of [0.3, h * 0.5, h - 0.34]) { f.pot(u - w / 2 - 0.02, v + y, d + 0.045, [[0.022, 0], [0.022, 0.13], [0, 0.135]], DARK, 6); f.box(u - w / 2 + 0.06, v + y + 0.035, d, 0.16, 0.06, 0.014, DARK); }
   for (const [x, y] of [[0.5, 0.22], [0.5, 0.78], [-0.18, 1], [0.24, 1]] as const) { const p: V3 = [u + x * w, v + (y === 1 ? h : h * y), d + 0.045], a = l(-0.35, 0.35), q: V3 = y === 1 ? [p[0] + a * 0.1, p[1] - 0.13, p[2] + 0.01] : [p[0] - 0.13, p[1] + a * 0.1, p[2] + 0.01]; f.knob(p[0], p[1], d + 0.02, [[0.022, 0], [0.022, 0.04], [0, 0.045]], DARK, 6); f.bar(p, q, 0.013, STEEL, 4); }
   f.knob(u + w * 0.33, v + h * 0.5, d, [[0.045, 0], [0.04, 0.03], [0.018, 0.035], [0.018, 0.07], [0, 0.075]], DARK, 8); f.bar([u + w * 0.33, v + h * 0.5, d + 0.06], [u + w * 0.33 - 0.17, v + h * 0.5 + l(-0.05, 0.02), d + 0.06], 0.014, STEEL, 5);
@@ -100,3 +105,7 @@ export function lockerDoors(f: Fit, u: number, v: number, d: number, w: number, 
 }
 /** Bolt heads round a circle that lies flat. */
 export function bolts(g: Kit, at: V3, r: number, n: number, size: number, tint: number, from = 0) { for (let i = 0; i < n; i++) { const a = from + (i / n) * Math.PI * 2; lathe(g, "paint", [at[0] + Math.cos(a) * r, at[1], at[2] + Math.sin(a) * r], [[size, 0], [size, size * 1.1], [0, size * 1.15]], { seg: 6, yaw: a, tint }); } }
+/** Moves what one surface has drawn over to another cut from the same scan, which saves a draw call. */
+export function fold(k: Kit, from: SurfaceId, to: SurfaceId) {
+  const a = k.batches.get(from), b = k.batches.get(to); if (!a || !b) return; const n = b.pos.length / 3, f = surfaceOf(from).tile / surfaceOf(to).tile; for (const v of a.pos) b.pos.push(v); for (const v of a.nor) b.nor.push(v); for (const v of a.col) b.col.push(v); for (const v of a.uv) b.uv.push(v * f); for (const v of a.idx) b.idx.push(v + n); k.batches.delete(from);
+}
