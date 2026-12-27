@@ -316,21 +316,22 @@ function poop(k: Kit) {
 function bow(k: Kit) {
   const P = "shipPaint" as const, D: SurfaceId = "deckPaint", F = -36;
   const half = (z: number) => { for (let i = 0; i + 1 < BOW.length; i++) { const [a, b] = [BOW[i]!, BOW[i + 1]!]; if (z <= a[1] && z >= b[1]) return a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]); } return 0; };
-  // foc'sle deck in strips, with a hole for the inside stair
-  const cuts = [F, -39.6, -40, -43.3, -45.2, -49.8, -53.6, -55.9];
+  // foc'sle deck in strips, with a hole for the inside stair, long enough to climb out of without knocking your head
+  const HOLE = -39.2;
+  const cuts = [F, HOLE, -39.6, -43.3, -45.2, -49.8, -53.6, -55.9];
   for (let i = 0; i + 1 < cuts.length; i++) {
     const [a, b] = [cuts[i]!, cuts[i + 1]!];
     const put = (x0: number, x1: number, x2: number, x3: number) => { for (const [y, n] of [[TOP, 1], [TOP - 0.14, -1]] as const) { const q: V3[] = [[x0, y, a], [x1, y, a], [x2, y, b], [x3, y, b]]; if (n < 0) q.reverse(); const r = q.filter((p, j) => j === 0 || Math.hypot(p[0] - q[j - 1]![0], p[2] - q[j - 1]![2]) > 1e-3); k.poly(n > 0 ? D : P, r, [0, n, 0], r.map((p) => [p[0], p[2]]), n > 0 ? 0xffffff : GREY); } };
-    if (a === -40) { put(-half(a), -4.7, -4.7, -half(b)); put(-3.1, half(a), half(b), -3.1); } else put(-half(a), half(a), half(b), -half(b));
+    if (a <= HOLE && a > -43) { put(-half(a), -4.7, -4.7, -half(b)); put(-3.1, half(a), half(b), -3.1); } else put(-half(a), half(a), half(b), -half(b));
   }
-  for (const [x0, x1, z0, z1] of [[-4.72, -4.68, -43.3, -40], [-3.12, -3.08, -43.3, -40], [-4.7, -3.1, -40.02, -39.98]] as const) k.slab(P, x0, x1, TOP - 0.14, TOP + 0.02, z0, z1, { solid: false, bevel: 0, tint: GREY });
+  for (const [x0, x1, z0, z1] of [[-4.72, -4.68, -43.3, HOLE], [-3.12, -3.08, -43.3, HOLE], [-4.7, -3.1, HOLE - 0.02, HOLE + 0.02]] as const) k.slab(P, x0, x1, TOP - 0.14, TOP + 0.02, z0, z1, { solid: false, bevel: 0, tint: GREY });
   // break of the foc'sle, with the store behind it
   const wins: Opening[] = [{ at: -5, w: 1.6, h: 2.2 }, { at: 0, w: 1.8, h: 2.2 }, { at: 5, w: 1.6, h: 2.2 }]; k.wall(P, "x", F - 0.1, -12.3, 12.3, DECK, TOP - 0.14, 0.2, wins, { tint: WHITE }); for (const g of wins) for (const e of [1, -1]) k.box(P, g.at + e * (g.w / 2 + 0.03), DECK, F - 0.1, 0.09, 2.24, 0.32, { solid: false, tint: 0x4a6a6c });
   for (const s of [1, -1]) k.slab(P, s * 12.3, s * 14.9, DECK, TOP - 0.14, F - 0.7, F - 0.5, { tint: WHITE, bevel: 0 });
   k.slab(P, -12.3, 12.3, TOP - 0.2, TOP + 0.02, F - 0.02, F + 0.06, { solid: false, tint: GREY });
   k.slab("plating", -7.2, 7.2, DECK - 0.14, DECK, -45.2, F, { bevel: 0, tint: 0x8d9698 }); for (const s of [1, -1]) k.wall("stained", "z", s * 7.1, -45, F - 0.2, DECK, TOP - 0.14, 0.2, [], { tint: 0xa9b0a4 }); k.wall("stained", "x", -45.1, -7.2, 7.2, DECK, TOP - 0.14, 0.2, [], { tint: 0xa9b0a4 });
   for (let z = -44; z < F - 1; z += 1.8) if (z < -43.4 || z > -39.9) beam(k, "x", z, -7, 7, TOP - 0.14, 0.18, 0.12); else beam(k, "x", z, -3, 7, TOP - 0.14, 0.18, 0.12);
-  flight(k, -3.9, 1.5, -38.4, DECK, -43.2, TOP, [1]); railing(k, -4.74, -43.3, -4.74, -40, TOP); railing(k, -3.06, -43.3, -3.06, -40, TOP); railing(k, -4.74, -39.95, -3.06, -39.95, TOP);
+  flight(k, -3.9, 1.5, -38.4, DECK, -43.2, TOP, [1]); railing(k, -4.74, -43.3, -4.74, HOLE, TOP); railing(k, -3.06, -43.3, -3.06, HOLE, TOP); railing(k, -4.74, HOLE + 0.05, -3.06, HOLE + 0.05, TOP);
   k.prop("steel_frame_shelves_01", 6.4, DECK, -41, -Math.PI / 2); k.prop("wooden_crate_02", 2.4, DECK, -43.8, 0.3); k.prop("Barrel_01", 0.6, DECK, -44.2, 0); k.prop("Barrel_01", -0.1, DECK, -44.4, 1); k.prop("metal_tool_chest", 6.6, DECK, -38, -1.5); k.prop("cardboard_box_01", 4.6, DECK, -44.2, 0.2); for (const x of [-1.4, -0.7]) k.prop("life_jacket", x, DECK + 1.4, -44.9, 0);
   for (const [x, z] of [[2.4, -38.6], [2.4, -42.4]] as const) { k.box("lampWarm", x, TOP - 0.42, z, 1.2, 0.06, 0.12, { solid: false, bevel: 0.01 }); k.lamp([x, TOP - 0.8, z], 0xffe0bc, 19, 9); } for (const x of [-7.6, -2.4, 2.4, 7.6]) bulkhead(k, x, DECK + 2.2, F + 0.02, 0, 1, 10);
   post([1.6, DECK, -37.4], [0.2, DECK, -36.7]); post([3.4, DECK, -37.6], [4.8, DECK, -36.8]); post([-6.4, DECK, -37.4], [-5.2, DECK, -36.8]); post([2.4, DECK, -42.8], [1, DECK, -41.4]);
