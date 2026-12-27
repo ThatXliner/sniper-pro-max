@@ -42,7 +42,7 @@ const MOVEMENT: Group[] = [
     { title: "Super jump", text: () => "Tap {dive} while you're going up from a jump. The nearer the top you press it, the higher you go." },
   ] },
   { title: "Stamina", note: (c) => (c.stamina ? "Stamina is on, which is the default." : "Stamina is off in Settings, so you wait between moves instead, and there is no hard sprint."), entries: [
-    { title: "What uses it up", text: (c) => c.stamina ? "Walking, sprinting and hopping are free. A hard sprint drains it as you run. A slide, a dive, a push in the air and a double jump each take a bite. It fills again when you ease off." : "Walking, sprinting and hopping are free. A slide, a dive, a push in the air and a double jump each make you wait before you can do another,, and the bigger the move, the longer the wait." },
+    { title: "What uses it up", text: (c) => c.stamina ? "Walking, sprinting and hopping are free. A hard sprint drains it as you run. A slide, a dive, a push in the air and a double jump each take a bite. It fills again when you ease off." : "Walking, sprinting and hopping are free. A slide, a dive, a push in the air and a double jump each make you wait before you can do another, and the bigger the move, the longer the wait." },
   ] },
   { title: "Flow legs", note: (c) => (c.legs === "flow" ? "You're on Flow legs, so all of these work." : "You're on Classic legs, so these don't work yet. Pick Flow in the Legs choice on the Play page."), entries: [
     { title: "Run along a wall", flow: true, text: () => "In the air, fly at a wall with {forward} held. You run along it for a while." },
