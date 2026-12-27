@@ -95,7 +95,7 @@ export class Pipeline {
   readonly renderer: THREE.WebGLRenderer;
   shadows!: SunShadows;
   readonly smoke = Array.from({ length: CLOUDS }, () => new THREE.Vector4(0, -100, 0, 0)); /** how solid each cloud is, from 1 to 0 */ readonly thick = new Float32Array(CLOUDS).fill(1); /** where walls stop each cloud, ROOM numbers apiece */ readonly room = new Float32Array(CLOUDS * ROOM).fill(99);
-  private hdr!: THREE.WebGLRenderTarget;
+  private hdr!: THREE.WebGLRenderTarget; /** The picture before that one, for the water to mirror. Only without edge smoothing: WebGL draws nothing that looks at the texture it is drawn into, and smoothed edges are drawn somewhere else first. */ private before: THREE.WebGLRenderTarget | null = null;
   private aoA!: THREE.WebGLRenderTarget; private aoB!: THREE.WebGLRenderTarget;
   private vol!: THREE.WebGLRenderTarget; private volB!: THREE.WebGLRenderTarget;
   private mips: THREE.WebGLRenderTarget[] = [];
@@ -471,10 +471,10 @@ export class Pipeline {
     if (!force && this.size.x === W && this.size.y === H) return;
     this.size.set(W, H);
     this.renderer.setSize(W, H, false);
-    for (const t of [this.hdr, this.aoA, this.aoB, this.vol, this.volB, ...this.mips, ...this.ups]) t?.dispose();
+    for (const t of [this.hdr, this.before, this.aoA, this.aoB, this.vol, this.volB, ...this.mips, ...this.ups]) t?.dispose();
     const mk = (a: number, b: number, type: THREE.TextureDataType = THREE.HalfFloatType) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
-    this.hdr = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: this.quality.smoothing, depthBuffer: true });
-    this.hdr.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
+    const { smoothing: samples } = this.quality, picture = () => { const t = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples, depthBuffer: true }); t.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType); return t; };
+    this.hdr = picture(); this.before = samples ? null : picture();
     this.aoA = mk(W / 2, H / 2); this.aoB = mk(W / 2, H / 2); this.vol = mk(W / 2, H / 2); this.volB = mk(W / 2, H / 2);
     for (const t of [this.aoA, this.aoB]) t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter;
     this.mips = []; this.ups = [];
@@ -508,6 +508,7 @@ export class Pipeline {
     this.resize();
     const { x: W, y: H } = this.size;
     this.shadows.renderDynamic(scene, focus);
+    if (this.before) [this.hdr, this.before] = [this.before, this.hdr];
     r.setRenderTarget(this.hdr);
     r.render(scene, cam);
     setSeen(cam, this.hdr, this.quality.reflections);
