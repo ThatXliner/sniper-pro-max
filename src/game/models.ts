@@ -251,15 +251,32 @@ export async function loadHands() {
 /** What a body can have on: a character's own clothes and gear, or the vest and helmet of a bot. */
 export type Kit = Tool | "plain";
 type Cut = [THREE.Material, THREE.BufferGeometry];
-let wardrobe: { bones: string[]; inverses: THREE.Matrix4[]; /** by kit, with what everybody wears under "body" */ parts: Map<string, Cut[]>; suits: Map<string, Cut[]> } | undefined, bare: Promise<THREE.Group> | undefined;
-const worn = new WeakMap<THREE.Object3D, { skeleton: THREE.Skeleton; kit?: Kit; meshes: THREE.SkinnedMesh[] }>(), UNMOVED = new THREE.Matrix4();
+let wardrobe: { bones: string[]; inverses: THREE.Matrix4[]; radius: number; /** by kit, with what everybody wears under "body" */ parts: Map<string, Cut[]>; suits: Map<string, Cut[]> } | undefined, bare: Promise<THREE.Group> | undefined;
+const worn = new WeakMap<THREE.Object3D, { skeleton: THREE.Skeleton; inView?: THREE.SkinnedMesh["intersectsFrustum"]; kit?: Kit; meshes: THREE.SkinnedMesh[] }>(), UNMOVED = new THREE.Matrix4();
+
+/** Every point of the clothes is a blend of positions pulled around by rigid bones. Each bone can move at most twice its reach from the hips, in the bind pose and in the new pose. */
+function suitRadius(meshes: readonly THREE.SkinnedMesh[], { bones, boneInverses }: THREE.Skeleton): number {
+  const hips = bones.find((b) => b.name === "hips")!, at = new THREE.Vector3().setFromMatrixPosition(boneInverses[bones.indexOf(hips)]!.clone().invert());
+  let reach = 0, rest = 0;
+  for (const bone of bones) {
+    let length = 0;
+    for (let o: THREE.Object3D | null = bone; o && o !== hips; o = o.parent) length += o.position.length();
+    reach = Math.max(reach, length);
+  }
+  for (const { geometry } of meshes) {
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+    const sphere = geometry.boundingSphere!;
+    rest = Math.max(rest, sphere.center.distanceTo(at) + sphere.radius);
+  }
+  return rest + 2 * reach + 0.05; // the biggest hit swells the clothes by 0.045 m
+}
 /** The bones of a body with nothing on them yet. `dressActor` gives it something to wear. */
 export function loadSoldier(): Promise<THREE.Group> {
   return (bare ??= load("cast").then((scene) => {
     const parts = new Map<string, Cut[]>(), all: THREE.SkinnedMesh[] = []; scene.traverse((o) => { if (o instanceof THREE.SkinnedMesh) all.push(o); });
     // a kit of one material is a mesh by that name, and of several a group of them
     for (const m of all) { const top = m.parent!.children.some((c) => (c as THREE.Bone).isBone) ? m : m.parent!; parts.set(top.name, [...(parts.get(top.name) ?? []), [m.material as THREE.Material, m.geometry]]); top.removeFromParent(); }
-    wardrobe = { bones: all[0]!.skeleton.bones.map((b) => b.name), inverses: all[0]!.skeleton.boneInverses, parts, suits: new Map() }; return scene;
+    const { skeleton } = all[0]!; wardrobe = { bones: skeleton.bones.map((b) => b.name), inverses: skeleton.boneInverses, radius: suitRadius(all, skeleton), parts, suits: new Map() }; return scene;
   }));
 }
 /** A kit over the body: one piece for each material. A kit nobody made is the plain one. */
@@ -338,4 +355,21 @@ function lighter(kind: LitKind): THREE.Group {
   const flame = part("flame", new THREE.ConeGeometry(0.007, 0.03, 8).translate(0, FLAME + 0.006, 0)); flame.name = "flow"; flame.visible = false; dress(g, kind); g.name = "lighter"; g.visible = false; return g;
 }
 /** Puts a kit on a body in these colours. In a match the colours are the side's, and the kit says who it is. */
-export const dressActor = (o: THREE.Object3D, uniform: number, visor: number, kind: LitKind = "actor", vest?: number, kit: Kit = "plain") => { wear(o, kit); return dress(o, kind, uniform, visor, vest); };
+export const dressActor = (o: THREE.Object3D, uniform: number, visor: number, kind: LitKind = "actor", vest?: number, kit: Kit = "plain") => {
+  wear(o, kit); const mats = dress(o, kind, uniform, visor, vest);
+  const wornKit = worn.get(o);
+  if (kind === "actor" && wornKit && wardrobe) {
+    if (!wornKit.inView) {
+      const hips = wornKit.skeleton.getBoneByName("hips")!, bounds = new THREE.Sphere(), radius = wardrobe.radius;
+      wornKit.inView = function (this: THREE.SkinnedMesh, view) {
+        // Let three set up its sort key on the same frame as with culling off.
+        if (this.boundingSphere === null) return true;
+        bounds.center.setFromMatrixPosition(hips.matrixWorld);
+        bounds.radius = radius * hips.matrixWorld.getMaxScaleOnAxis();
+        return view.intersectsSphere(bounds);
+      };
+    }
+    for (const m of wornKit.meshes) { m.intersectsFrustum = wornKit.inView; m.frustumCulled = true; }
+  }
+  return mats;
+};
