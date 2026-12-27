@@ -132,30 +132,44 @@ export function hamper(k: Kit, x: number, y: number, z: number, yaw = 0) {
     const wide = Math.min(0.64, word.length * 0.085 + 0.08); cut({ k: g, side: "z+", at: 0.342 }, "limewash", [[-wide / 2, 0.31], [wide / 2, 0.31], [wide / 2, 0.5], [-wide / 2, 0.5]], 0, 0xf0e4c8); write(g, word, [0, 0.405, 0.344], [1, 0, 0], [0, 1, 0], 0.11, 0x3a3034, { l, middle: true });
   }));
 }
-/**
- * A thing on a hanger, made once and hung as often as you like. It hangs side on to its rail, so what shows is a shoulder, a sleeve and the edge of a skirt.
- * `line` goes from the hem up, each ring [how wide, how thick, how high, how deep its folds]. `n` corners go round.
- */
-const hung = (line: readonly (readonly [number, number, number, number?])[], n: number, more?: (g: Kit) => void) => mould((g) => {
-  plush(g, () => { skin(g, "carpet", Array.from({ length: n }, (_, i) => { const a = -(i / n) * TAU - Math.PI / 2; return line.map(([w, d, h, fold = 0], j): V3 => { const q = 1 + fold * (i % 2 ? -1 : 1.2); return [Math.cos(a) * d * q + (j ? 0 : 0.012), h - (j ? 0 : (i % 3) * 0.02), Math.sin(a) * w * (1 + fold * (i % 2 ? 0.05 : -0.05))]; }); }), { closed: true, soup: false, solid: false, crease: 0.45, tint: (i, j) => { const f = line[j]![3] ?? 0, q = (j ? 1.15 : 0.95) * (f ? (i % 2 ? 1 - Math.min(0.62, f * 2.4) : 1 + f) : 1); return [q, q, q]; } }); more?.(g); });
-  hook(g);
-});
+/** One ring of cloth: half its width across the hanger, half its thickness, its height, how deep its folds go and how far its edge wanders, all in metres. */
+type Ring = readonly [number, number, number, number?, number?];
+/** Cloth round some rings, hem first, three corners to each of its `folds` (or `n` corners and none), no two folds the same depth or width, dark where they go in, and most of them on the broad side. `z` moves it along the hanger. */
+function cloth(g: Kit, rings: readonly Ring[], folds: number, n = folds * 3, z = 0) {
+  const wave = (i: number) => [0.9, 0.35, -1.1][i % 3]! * (0.85 + 0.25 * Math.sin(i * 2.3 + 1)), turn = (i: number) => { const a = -((i + (folds ? 0.2 * Math.sin(i * 1.7) : 0)) / n) * TAU - Math.PI / 2; return folds ? a - 0.18 * Math.sin(a * 2) : a; };
+  skin(g, "carpet", Array.from({ length: n }, (_, i) => rings.map(([w, d, h, f = 0, e = 0]): V3 => { const a = turn(i), q = folds ? f * wave(i) : 0; return [Math.cos(a) * (d + q), h + e * (0.4 * Math.sin(a * 2 + 0.7) + 0.3 * Math.sin(a * 3) - 0.35 * wave(i)), z + Math.sin(a) * (w + q)]; })), { closed: true, soup: false, solid: false, crease: -0.1, tint: (i, j) => { const q = 1.12 + (folds ? (0.4 * wave(i) - 0.2) * Math.min(1, (rings[j]![3] ?? 0) / 0.02) : 0); return [q, q, q]; } });
+}
+/** A thing on a hanger, made once and hung as often as you like. It hangs side on to its rail, so what shows is a shoulder, a sleeve and the edge of a skirt. */
+const hung = (make: (g: Kit) => void) => mould((g) => { plush(g, () => make(g)); hook(g); });
 /** Wire hook over the rail. */
 const hook = (g: Kit) => cord(g, "enamel", [[0, 1.6, 0], [0.028, 1.715, 0], [0, 1.785, 0]], 0.006, 0x9a9ea2, 3);
 /** A bare hanger, the shoulders of it bent wood. */
 const HANGER = mould((g) => { hook(g); cord(g, "wood", [[0, 1.52, -0.2], [0, 1.61, 0], [0, 1.52, 0.2]], 0.014, 0xd8a878, 3); rod(g, "wood", [0, 1.525, -0.19], [0, 1.525, 0.19], 0.009, 0xd8a878, 3); });
-const arms = (g: Kit, low: number, r: number, puff = false) => { for (const s of [-1, 1]) if (puff) lathe(g, "carpet", [0, 1.36, s * 0.2], [[0.035, 0], [0.085, 0.07], [0.05, 0.17], [0, 0.19]], { seg: 5, tint: 0xf0f0f0 }); else { rod(g, "carpet", [0, 1.55, s * 0.17], [0.015, (1.55 + low) / 2, s * 0.235], r, 0xf0f0f0, 4, r * 0.85); rod(g, "carpet", [0.012, (1.55 + low) / 2 + 0.025, s * 0.234], [0.045, low, s * 0.215], r * 0.87, 0xc8c8c8, 4, r * 1.05); } };
-const GOWN = hung([[0.33, 0.115, 0.34, 0.34], [0.1, 0.05, 1.14, 0.1], [0.15, 0.07, 1.35], [0.165, 0.045, 1.5], [0.07, 0.03, 1.55]], 10, (g) => { arms(g, 1.2, 0.05, true); lathe(g, "enamel", [0, 1.12, 0], [[0.1, 0], [0.1, 0.045]], { seg: 6, yaw: Math.PI / 6, tint: GILTY, dent: (u) => 0.56 + 0.44 * Math.abs(Math.sin(u * TAU)) }); });
-const COAT = hung([[0.21, 0.07, 0.7, 0.16], [0.14, 0.055, 1.14], [0.19, 0.075, 1.38], [0.19, 0.05, 1.54], [0.06, 0.035, 1.61]], 6, (g) => { arms(g, 0.92, 0.052); for (const s of [-1, 1]) g.box("enamel", 0, 1.535, s * 0.185, 0.1, 0.028, 0.065, { bevel: 0, tint: GILTY }); for (const e of [-1, 1]) cut({ k: g, side: e > 0 ? "x+" : "x-", at: e * 0.068 }, "paint", [[0, 1.2], [0.045, 1.52], [-0.045, 1.52]], 0.004, 0xf0ead8); });
-const CAPE = hung([[0.27, 0.12, 0.42, 0.32], [0.2, 0.08, 1.2, 0.16], [0.185, 0.055, 1.47], [0.13, 0.05, 1.55], [0.065, 0.04, 1.585], [0.09, 0.06, 1.65]], 10);
-const ROBE = hung([[0.24, 0.1, 0.5, 0.24], [0.17, 0.065, 1.2, 0.08], [0.18, 0.05, 1.53], [0.06, 0.035, 1.6]], 8, (g) => { for (const s of [-1, 1]) { rod(g, "carpet", [0, 1.52, s * 0.16], [0.02, 1.0, s * 0.27], 0.045, 0xe8e8e8, 4, 0.1); lathe(g, "limewash", [0.02, 0.98, s * 0.27], [[0.13, 0], [0.13, 0.05]], { seg: 4, yaw: 0, tint: 0xf4ecd8 }); } });
-/** Two legs over the bar of a hanger. */
-const BREECHES = mould((g) => { hook(g); cord(g, "wood", [[0, 1.5, -0.2], [0, 1.61, 0], [0, 1.5, 0.2]], 0.014, 0xd8a878, 3); plush(g, () => { for (const [z, w, low] of [[-0.09, 0.085, 0.86], [0.09, 0.08, 0.9]] as const) skin(g, "carpet", [[0.05, low], [0.055, 1.2], [0.03, 1.5], [-0.03, 1.5], [-0.055, 1.2], [-0.05, low + 0.12]].map(([x, y]): V3[] => [[x!, y!, z - w * (y! < 1 ? 1.1 : 0.9)], [x! * 1.5, y! + (y! > 1.45 ? 0.02 : 0), z], [x!, y!, z + w * (y! < 1 ? 1.1 : 0.9)]]).reverse(), { soup: false, solid: false, crease: 0.3, tint: (i, j) => { const q = j === 1 ? 1.1 : 0.72; return [q, q, q]; } }); }); });
+/** A round sleeve from the shoulder over the elbow to the wrist, each point [how far out, how high, how thick, how far forward]. */
+const sleeve = (g: Kit, s: number, line: readonly (readonly [number, number, number, number])[]) => { const n = 10; skin(g, "carpet", Array.from({ length: n }, (_, i) => { const a = -(i / n) * TAU; return line.map(([o, h, r, x]): V3 => [x + Math.cos(a) * r, h, s * o + Math.sin(a) * r]); }), { closed: true, soup: false, solid: false, crease: 0.1, tint: (_, j) => { const q = j === 1 ? 0.86 : 1.12; return [q, q, q]; } }); };
+const GOWN = hung((g) => {
+  cloth(g, [[0.31, 0.12, 0.37, 0.036, 0.024], [0.19, 0.078, 0.8, 0.024], [0.085, 0.045, 1.14, 0.004]], 6); cloth(g, [[0.09, 0.05, 1.12], [0.165, 0.068, 1.43], [0.07, 0.03, 1.55]], 0, 8);
+  // the puff of a sleeve is a round cushion on its side, gathered in where it's sewn on
+  for (const s of [-1, 1]) lathe(g, "carpet", [0, 1.44, s * 0.135], [[0.04, -0.03], [0.094, 0.045], [0.072, 0.1], [0, 0.125]], { seg: 10, pitch: (s * Math.PI) / 2, tint: (u, j) => { const q = (j === 0 ? 0.6 : 1.08) + (j < 3 ? 0.14 * Math.cos(u * TAU * 5) : 0); return [q, q, q]; } });
+  skin(g, "enamel", Array.from({ length: 10 }, (_, i) => { const a = -(i / 10) * TAU - Math.PI / 2; return [1.105, 1.155].map((h): V3 => [Math.cos(a) * 0.066, h, Math.sin(a) * 0.107]); }), { closed: true, soup: false, solid: false, crease: 0, tint: () => rgb(GILTY) });
+});
+const COAT = hung((g) => {
+  cloth(g, [[0.215, 0.09, 0.7, 0.032, 0.02], [0.135, 0.054, 1.15, 0.006]], 6); cloth(g, [[0.146, 0.064, 1.13], [0.185, 0.07, 1.46], [0.06, 0.035, 1.61]], 0, 8);
+  for (const s of [-1, 1]) sleeve(g, s, [[0.215, 0.92, 0.056, 0.045], [0.235, 1.22, 0.047, 0.012], [0.18, 1.51, 0.054, 0], [0.1, 1.572, 0.03, 0]]);
+  for (const e of [-1, 1]) cut({ k: g, side: e > 0 ? "x+" : "x-", at: e * 0.077 }, "paint", [[0, 1.2], [0.045, 1.5], [-0.045, 1.5]], 0, 0xf0ead8);
+});
+const CAPE = hung((g) => { cloth(g, [[0.265, 0.12, 0.42, 0.036, 0.026], [0.165, 0.06, 1.42, 0.01]], 6); cloth(g, [[0.205, 0.09, 1.34], [0.13, 0.05, 1.55], [0.062, 0.04, 1.585], [0.09, 0.06, 1.65]], 0, 10); });
+const ROBE = hung((g) => {
+  cloth(g, [[0.225, 0.105, 0.5, 0.032, 0.022], [0.16, 0.058, 1.3, 0.008]], 6); cloth(g, [[0.172, 0.068, 1.285], [0.17, 0.05, 1.53], [0.06, 0.035, 1.6]], 0, 8);
+  for (const s of [-1, 1]) { sleeve(g, s, [[0.265, 1.0, 0.098, 0.02], [0.17, 1.51, 0.052, 0], [0.095, 1.565, 0.03, 0]]); lathe(g, "limewash", [0.02, 0.97, s * 0.268], [[0.112, 0], [0.108, 0.055]], { seg: 10, tint: 0xf4ecd8 }); }
+});
+/** Two legs clipped to the bar of a hanger by the waist. */
+const BREECHES = mould((g) => { hook(g); cord(g, "wood", [[0, 1.5, -0.2], [0, 1.61, 0], [0, 1.5, 0.2]], 0.014, 0xd8a878, 3); plush(g, () => { for (const [z, low] of [[-0.085, 0.86], [0.085, 0.89]] as const) cloth(g, [[0.058, 0.045, low, 0.006, 0.008], [0.092, 0.066, 1.16, 0.012], [0.09, 0.03, 1.5, 0.004]], 0, 8, z); }); });
 const HUES = [0xd84a50, 0x5078c0, 0xf0c868, 0x58a078, 0xfff4e0, 0xa05aa0, 0xe89060, 0x78b0c0, 0xf0b8b8, 0x6a6478];
-/** What hangs along `long` metres of bar whose middle is at `x`: bunched up here, pushed apart there, a bare hanger where somebody is on stage. */
+/** What hangs along `long` metres of bar whose middle is at `x`: close together here, pushed apart there, a bare hanger where somebody is on stage. */
 export function hangings(g: Kit, l: Luck, long: number, first: readonly number[] = []) {
   const put = new Map<Kit, Copy[]>([GOWN, COAT, CAPE, ROBE, BREECHES, HANGER].map((m) => [m, []])); let x = -long / 2 + 0.12, i = 0; while (x < long / 2 - 0.08) {
-    const c = first[i] !== undefined && !l.one(3) ? first[i]! : l.pick(HUES), m = l.pick([GOWN, COAT, CAPE, COAT, GOWN, ROBE, BREECHES, HANGER]), t = rgb(near(l, c, 0.16)); put.get(m)!.push({ p: [x, 0, 0], yaw: l(-0.3, 0.3) + (l.one(2) ? Math.PI : 0), tint: t, only: "carpet" }); x += (m === HANGER || m === BREECHES ? 0.13 : m === GOWN ? 0.23 : 0.19) + (l.one(5) ? 0.2 : l(-0.02, 0.05)); i++;
+    const c = first[i] !== undefined && !l.one(3) ? first[i]! : l.pick(HUES), m = l.pick([GOWN, COAT, CAPE, COAT, GOWN, ROBE, BREECHES, HANGER]), t = rgb(near(l, c, 0.16)); put.get(m)!.push({ p: [x, 0, 0], yaw: l(-0.3, 0.3) + (l.one(2) ? Math.PI : 0), tint: t, only: "carpet" }); x += (m === HANGER || m === BREECHES ? 0.15 : m === GOWN ? 0.285 : 0.24) + (l.one(5) ? 0.2 : l(-0.02, 0.05)); i++;
   } for (const [m, at] of put) cast(g, m, at);
 }
 /** Costumes on a wheeled rail. */
@@ -177,7 +191,7 @@ export function vanity(k: Kit, x: number, y: number, z: number, yaw: number) {
     lying(g, () => { for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { const u = e * 0.47, h = 0.05 + i * 0.225, o = l.one(6) ? 0.1 : 0.006; if (o > 0.05) g.slab("wood", u - 0.18, u + 0.18, h, h + 0.2, 0.48, 0.58, { bevel: 0, tint: shade(tone, 0.95) }); else cut(f(0.48), "wood", [[u - 0.18, h], [u + 0.18, h], [u + 0.18, h + 0.2], [u - 0.18, h + 0.2]], o, tone); lathe(g, "enamel", [u, h + 0.1, 0.48 + o], [[0.022, 0], [0, 0.025]], { seg: 5, pitch: Math.PI / 2, tint: GILTY }); } });
     // the looking-glass: what's in it is only paint, but it's the right paint
     g.slab("enamel", -0.56, 0.56, 0.85, 1.87, 0.02, 0.07, { bevel: 0, tint: 0xd8a860 }); skin(g, "paint", [-0.44, 0.44].map((u) => [[u, 0.96, 0.075], [u, 1.3, 0.075], [u, 1.76, 0.075]] as V3[]), { tint: rows(0x6a7480, 0x9aa8b0, 0xc4d0d4), soup: false, solid: false }); for (const [u, w] of [[-0.24, 0.12], [-0.06, 0.04]] as const) cut(f(0.075), "paint", [[u - 0.14, 0.97], [u - 0.14 + w, 0.97], [u + 0.2 + w, 1.75], [u + 0.2, 1.75]], 0.003, 0xc8d6dc);
-    for (const e of [-1, 1]) for (let i = 0; i < 4; i++) lathe(g, "lampWarm", [e * 0.5, 1.02 + i * 0.225, 0.07], [[0.024, 0], [0.036, 0.03], [0, 0.066]], { seg: 6, pitch: Math.PI / 2 }); for (const u of [-0.25, 0, 0.25]) lathe(g, "lampWarm", [u, 1.815, 0.07], [[0.024, 0], [0.036, 0.03], [0, 0.066]], { seg: 6, pitch: Math.PI / 2 });
+    for (const e of [-1, 1]) for (let i = 0; i < 4; i++) lathe(g, "lampWarm", [e * 0.5, 1.02 + i * 0.225, 0.07], [[0.037, 0], [0, 0.06]], { seg: 6, pitch: Math.PI / 2 }); for (const u of [-0.25, 0, 0.25]) lathe(g, "lampWarm", [u, 1.815, 0.07], [[0.037, 0], [0, 0.06]], { seg: 6, pitch: Math.PI / 2 });
     const kind = l.pick([0, 1, 2]); if (kind === 0) write(g, "BREAK A LEG", [0, 1.36, 0.081], [1, 0.12, 0], [0, 1, 0], 0.092, 0xc02840, { l, middle: true }); else if (kind === 1) { write(g, "SMILE", [0.12, 1.56, 0.081], [1, -0.08, 0], [0, 1, 0], 0.1, 0xc02840, { l, middle: true }); }
     for (const [u, h, t] of [[-0.36, 1.62, 0xe8d8b0], [0.37, 1.1, 0xd0b8a0], [0.3, 1.02, 0xb8c0c8]] as const) if (!l.one(3)) { cut(f(0.075), "limewash", [[u - 0.06, h], [u + 0.06, h - 0.01], [u + 0.065, h + 0.16], [u - 0.055, h + 0.17]], 0.006, 0xf4f0e4); cut(f(0.075), "paint", [[u - 0.045, h + 0.03], [u + 0.048, h + 0.02], [u + 0.05, h + 0.145], [u - 0.043, h + 0.155]], 0.009, shade(t, 0.55)); cut(f(0.075), "paint", oval(u, h + 0.09, 0.022, 0.03, 6), 0.012, t); }
     // pots, a brush in one, a letter, and somebody's hair
