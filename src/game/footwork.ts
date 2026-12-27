@@ -26,7 +26,7 @@ export interface Order {
 /** Slides and dives need this much of a run-up, a hair over what the legs ask for. */
 const RUNUP = WALK * 1.22;
 /** The share of a full bar each move takes, from player.ts, with a little left over. */
-const SLIDE = 0.27, PUSH = 0.13, DIVE = 0.31;
+const SLIDE = 0.27, PUSH = 0.13, DIVE = 0.31, DOUBLE = 0.26;
 /** Seconds the grid is all a bot trusts after a jump goes wrong, and seconds before anyone tries that jump again. */
 const SHAKEN = 4, BAN = 40;
 const flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z - b.z), smooth = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -63,7 +63,7 @@ export class Feet {
   /** A way there that may jump, climb and drop. */
   path(to: THREE.Vector3, toll?: (x: number, z: number) => number) {
     // one that just missed walks if there's any way to
-    const { nav, leaps, banned, now, legs } = this.g, shy = now < this.shaken, { pos } = this.body, under = this.body.grounded ? null : this.g.world.cast(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), new THREE.Vector3(0, -1, 0), 9); return nav.path(under?.point ?? pos, to, this.g.round(pos, toll), leaps, ({ cost, link }) => (shy || (banned.get(link) ?? 0) > now || (link.kind === "double" && legs !== "flow") ? 1e4 : cost * this.taste.climb));
+    const { nav, leaps, banned, now, legs } = this.g, shy = now < this.shaken, { pos } = this.body, under = this.body.grounded ? null : this.g.world.cast(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), new THREE.Vector3(0, -1, 0), 9); return nav.path(under?.point ?? pos, to, this.g.round(pos, toll), leaps, ({ cost, link }) => (shy || (banned.get(link) ?? 0) > now || (link.kind === "double" && (legs !== "flow" || this.body.stamina < DOUBLE)) ? 1e4 : cost * this.taste.climb));
   }
   /** Something heavy landed next to it. */
   knock(push: THREE.Vector3, up: number) { this.act = this.trick = this.over = null; this.body.knock(push, up); }
@@ -200,7 +200,7 @@ export class Feet {
     // slides into the cover it's running for
     if (o.home && this.spent !== w && a.total > 3 && a.total < 7 && a.straight > a.total * 0.75 && stamina > SLIDE) { this.spent = w; return r < (o.mood === "bolt" ? 0.95 : taste.slide) ? (stamina > DIVE && this.knows("dive") && Math.random() < taste.dive * (o.mood === "bolt" ? 1.2 : 0.4) && a.total > 5 ? this.start("dive", this.dive(...this.toward(p!))) : this.start("slide", this.slide(true))) : null; }
     // and round a corner, before anyone holding it is ready
-    if (a.corner && !a.corner.via && a.bend > 0.6 && a.straight > 1.3 && a.straight < 3.2 && a.after > 3 && this.spent !== a.corner && stamina > SLIDE) { this.spent = a.corner; return r < taste.slide * 0.8 ? this.start("slide", this.slide()) : null; }
+    if (a.corner && !a.corner.via && a.bend > 0.6 && a.straight > 1.3 && a.straight < 3.2 && a.after > 3 && this.spent !== a.corner && stamina > SLIDE) { this.spent = a.corner; return r < taste.slide * 0.8 ? this.start("round", this.slide()) : null; }
     if (o.mood === "bolt" && this.fled !== w && a.straight > 3.5 && stamina > SLIDE) { this.fled = w; return this.start("slide", this.slide()); }
     if (t < this.next || a.straight < 7.5) return null; this.next = t + 0.5 + Math.random() * 1.3;
     if (o.mood === "bolt" && stamina > SLIDE) return this.start("slide", this.slide());

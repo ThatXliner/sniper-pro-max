@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import type { Bot, Squad } from "../src/game/bots";
-import { DIFFICULTY, LEVELS, type Difficulty, type Legs } from "../src/game/config";
+import { DIFFICULTY, LEVELS, type Difficulty, type Legs, type Trick } from "../src/game/config";
 import { KINDS } from "../src/game/links";
 import { Nav } from "../src/game/nav";
 import { Pad, facing } from "../src/game/pad";
@@ -56,9 +56,9 @@ describe("what they do with them", () => {
   test("below Normal nobody has any of it", () => {
     const { world, nav } = worlds.get("souk")!; for (const d of LEVELS) { expect(DIFFICULTY[d].moves.length > 0).toBe(!["ducks", "braindead", "chill"].includes(d)); if (DIFFICULTY[d].moves.length) continue; let moved = 0; play(SOUK, world, nav, d, 15, (s) => { s.legs = "flow"; expect(Object.keys(s.tally).length).toBe(0); for (const b of s.bots) { expect(b.feet).toBe(null); expect(["mantle", "wall"]).not.toContain(b.move); moved = Math.max(moved, Math.hypot(b.vel.x, b.vel.z)); } }); expect(moved).toBeLessThan(10); }
   });
-  for (const d of ["normal", "sharp"] as const) test(`${d}: they sprint, climb, slide and jump, and do nothing they haven't learnt`, () => {
+  for (const d of ["normal", "sharp"] as const) test(`${d}: they sprint, climb and slide, hop if they've learnt it, and do nothing they haven't`, () => {
     let fast = 0; const s = watch(SOUK, 90, (b) => { if (b.feet?.heading != null) fast = Math.max(fast, Math.hypot(b.vel.x, b.vel.z)); }, "flow", d), t = s.tally, knows = DIFFICULTY[d].moves; expect(fast).toBeGreaterThan(6);
-    for (const trick of ["link", "slide", "hop"]) expect([trick, (t[trick] ?? 0) > 0]).toEqual([trick, true]); for (const trick of DIFFICULTY.promax.moves) if (!knows.includes(trick)) expect([trick, t[trick] ?? 0]).toEqual([trick, 0]);
+    for (const trick of ["link", "slide", "hop"].filter((k) => knows.includes(k as Trick))) expect([trick, (t[trick] ?? 0) > 0]).toEqual([trick, true]); for (const trick of DIFFICULTY.promax.moves) if (!knows.includes(trick)) expect([trick, t[trick] ?? 0]).toEqual([trick, 0]);
   });
   test("over a canyon, one that falls doesn't get put back only to walk off again", async () => {
     const [map] = await pick("staredown"), world = new Collision(buildKit(map!).soup), nav = new Nav(world, map!); let squad!: Squad; play(map!, world, nav, "normal", 90, (s) => { squad = s; }); expect(squad.tally.fell ?? 0).toBeLessThan(25);
