@@ -868,12 +868,13 @@ export class Game {
     if (alive) {
       if (live && i.take("tool")) this.gadgets.useTool(p); p.tireless = !!this.sandbox?.set.stamina; p.paced = !s.stamina; p.glider = tool === "updraft"; p.fresh = tool === "none" ? 2 : 1; p.light = this.slot === 2;
       if (live && p.glider && p.airborne && !p.floating && p.vel.y < -6 && !this.gliderTip && !learned("glide")) this.teach([`Hold ${this.key("jump")} to glide`]);
+      this.hud.cursor(false, 0, 0);
       p.update(dt, flying || this.gadgets.going ? null : i, this.ads, r.move);
       if (p.pos.y < -12) { if (this.sandbox) this.toSpot(); else this.spawn(); } this.sandbox?.track(p);
       if (this.now - this.self.hitAt > HEAL.after && this.self.hp < 100) { this.self.hp = healed(this.self.hp, dt, this.now - this.self.hitAt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
     } else {
       p.update(dt, null, 0, 1); this.fallRoll += (0.9 - this.fallRoll) * (1 - Math.exp(-5 * dt)); if (this.killer) { const d = new THREE.Vector3().subVectors(this.killer.chest(new THREE.Vector3()), p.pos), y = Math.atan2(-d.x, -d.z); p.yaw += Math.atan2(Math.sin(y - p.yaw), Math.cos(y - p.yaw)) * (1 - Math.exp(-4 * dt)); }
-      const jump = i.take("jump"), fire = i.take("fire"); /* a click in the air is somebody looking at something */ if (this.wait.step(dt, jump || (fire && !(flying && this.comeback === "jump")))) this.spawn(); else if (i.dx || i.dy || i.down.size) this.live?.here();
+      const jump = i.take("jump"), pick = this.hud.cursor(this.picking && !this.fly.on, i.dx * 1.6, i.dy * 1.6), click = i.take("fire"), fire = click && pick < 0; if (click && pick >= 0) this.choose(pick); /* a click in the air is somebody looking at something */ if (this.wait.step(dt, jump || (fire && !(flying && this.comeback === "jump")))) this.spawn(); else if (i.dx || i.dy || i.down.size) this.live?.here();
     }
     // whatever you just spawned with, not what you had when the frame began
     r = this.rifle; const { lit } = this.locks[this.slot]!; if (lit) i.keep("nade", "smoke"); this.grenades(live && !lit); this.self.notice = r.notice ?? 0;

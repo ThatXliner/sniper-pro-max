@@ -23,9 +23,9 @@ const stone = (power: number) => `${Math.ceil(power * 10 - 0.01)} cm`;
 export class Hud {
   readonly root = el("hud");
   private feed = el("feed"); private pops = el("pops"); private multi = el("multi"); private finale = el("finale"); private runEl = el("run"); private cross = el("cross", "<i></i><i></i><i></i><i></i><b></b>"); private hit = el("hit", "<i></i><i></i><i></i><i></i>"); private aims = el("aims");
-  private tape = el("tape"); private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<p><b></b><small></small></p><u><s></s><i></i></u>"); private life = 1; private score = el("score"); private kit = el("kit"); private buzz = el("buzz"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private back = el("back"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private speedo = el("speedo"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE);
+  private tape = el("tape"); private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<p><b></b><small></small></p><u><s></s><i></i></u>"); private life = 1; private score = el("score"); private kit = el("kit"); private buzz = el("buzz"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private back = el("back"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private speedo = el("speedo"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private cur = el("cursor"); private at = { x: 0, y: 0, on: false }; private white = el("white"); private face = el("face", FACE);
   private pool: HTMLElement[] = []; private pins: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
-  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.aims, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.finale, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.buzz, this.hp, this.speedo, this.hint, this.dead, this.back, this.picker, this.board); this.picker.inert = true; }
+  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.aims, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.finale, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.buzz, this.hp, this.speedo, this.hint, this.dead, this.back, this.picker, this.board, this.cur); this.picker.inert = true; }
   private set(k: string, e: Element, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
   private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
   reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.finale.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
@@ -78,6 +78,14 @@ export class Hud {
   guns(say: string | null, all: Loadout[], now: number) {
     this.root.classList.toggle("picking", say !== null); if (say === null) return; this.set("say", this.picker.firstElementChild!, say);
     if (this.last.guns !== `${now}`) { this.last.guns = `${now}`; this.picker.lastElementChild!.replaceWith(rack(all, now, () => {})); }
+  }
+  /** A pointer for the row of guns while the real one stays locked: moved by `dx`, `dy` (px), put back mid-screen each time it comes up. Returns the card under it, or -1. */
+  cursor(on: boolean, dx: number, dy: number) {
+    this.cur.style.display = on ? "block" : "none";
+    if (!on) { this.at.on = false; return -1; }
+    const a = this.at; if (!a.on) { a.on = true; a.x = innerWidth / 2; a.y = innerHeight / 2; }
+    a.x = Math.min(innerWidth - 1, Math.max(0, a.x + dx)); a.y = Math.min(innerHeight - 1, Math.max(0, a.y + dy)); this.cur.style.transform = `translate(${a.x}px, ${a.y}px)`;
+    let hit = -1; Array.from(this.picker.lastElementChild!.children).forEach((c, i) => { const r = c.getBoundingClientRect(), over = a.x >= r.left && a.x <= r.right && a.y >= r.top && a.y <= r.bottom; c.classList.toggle("hover", over); if (over) hit = i; }); return hit;
   }
   /** How fast you're going, in a sandbox. The best turns gold once it beats the time before. */
   pace(s: { now: number; best: number; last: number } | null) { this.set("pace", this.speedo, s ? `<b>${s.now.toFixed(1)}</b> m/s<span class="${s.last && s.best > s.last ? "top" : ""}">best <b>${s.best.toFixed(1)}</b></span>${s.last ? `<span>last <b>${s.last.toFixed(1)}</b></span>` : ""}` : ""); }
