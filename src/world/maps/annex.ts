@@ -5,7 +5,7 @@ import { instead, luck, seen } from "../parts/hand";
 import { tubes } from "../parts/lamps";
 import type { V2 } from "../parts/mesh";
 import { unseen } from "../steelwork";
-import { block, box, hang, HIDE, on, placed, shape, slabShape, stairShape, STEEL, tubeShape } from "./annex/bits";
+import { block, box, hang, HIDE, on, placed, shape, slabShape, stairShape, STEEL, tube, tubeShape } from "./annex/bits";
 import * as gear from "./annex/gear";
 import * as hall from "./annex/hall";
 import * as stop from "./annex/station";
@@ -159,7 +159,7 @@ function station(k: Kit) {
   k.slab("concrete", X0 - 0.2, X1 + 0.2, HALL, HALL + 0.4, -40, 40, { bevel: 0 });
   for (let z = -36; z <= 36; z += 6) {
     block(k, "concrete", (X0 + X1) / 2, HALL - 0.55, z, X1 - X0, 0.55, 0.5, {}, HIDE.top | HIDE.left | HIDE.right);
-    for (const x of [-15.6, -23.2]) { block(k, "granite", x, 0, z, 0.86, 0.3, 0.86); k.cyl("whiteTile", x, 0.3, z, 0.34, 0.34, HALL - 0.8, 20, { caps: false }); instead(k, () => tubeShape(k, "panel", x, 2.5, z, 0.36, 0.36, 0.34, 20, { solid: false, tint: 0x2e8a8a }), (g) => { g.cyl("whiteTile", x, 2.44, z, 0.347, 0.347, 0.46, 20, { solid: false, caps: false, tint: 0x3f9a98 }); for (const y of [2.42, 2.88]) g.cyl("paint", x, y, z, 0.354, 0.354, 0.035, 20, { solid: false, caps: false, tint: 0xe0a83a }); g.cyl("whiteTile", x, 0.3, z, 0.347, 0.347, 0.16, 20, { solid: false, caps: false, tint: 0x3a6a6a }); }); const f = z > 0 ? 1 : -1; if (Math.abs(z) > 3 && Math.abs(z) < 33) post([x, 0, z + f * 0.95], [x + (x < -20 ? 0.95 : k.rand() < 0.5 ? 0.95 : -0.95), 0, z + f * 0.5]); }
+    for (const x of [-15.6, -23.2]) { block(k, "granite", x, 0, z, 0.86, 0.3, 0.86); tubeShape(k, "whiteTile", x, 0.3, z, 0.34, 0.34, HALL - 0.8, 20); tube(k, "whiteTile", x, 0.3, z, 0.34, HALL - 0.8, 20, 0xffffff); instead(k, () => tubeShape(k, "panel", x, 2.5, z, 0.36, 0.36, 0.34, 20, { solid: false, tint: 0x2e8a8a }), (g) => { tube(g, "whiteTile", x, 2.44, z, 0.347, 0.46, 20, 0x3f9a98); for (const y of [2.42, 2.88]) tube(g, "paint", x, y, z, 0.354, 0.035, 20, 0xe0a83a); tube(g, "whiteTile", x, 0.3, z, 0.347, 0.16, 20, 0x3a6a6a); }); const f = z > 0 ? 1 : -1; if (Math.abs(z) > 3 && Math.abs(z) < 33) post([x, 0, z + f * 0.95], [x + (x < -20 ? 0.95 : k.rand() < 0.5 ? 0.95 : -0.95), 0, z + f * 0.5]); }
     if (z < 36) for (const x of [-14, -24.8]) strip(k, x, HALL - 0.2, z + 3, "z", 4.4, x === -14 ? 34 : 22, "lampWarm");
   }
   for (const z of [30, 12, -12, -30]) unseen(k, () => { shape(k, "panel", -14.6, 3.1, z, 2.6, 0.5, 0.12, { solid: false, tint: 0x1d2529 }); shape(k, "lampTeal", -14.6, 3.2, z, 2.3, 0.06, 0.14, { solid: false }); for (const s of [-1, 1]) shape(k, "panel", -14.6 + s, 3.6, z, 0.04, HALL - 3.6, 0.04, { solid: false }); });

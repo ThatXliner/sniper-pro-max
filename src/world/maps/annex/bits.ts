@@ -52,6 +52,12 @@ export function tubeShape(k: Kit, s: SurfaceId, x: number, y: number, z: number,
   const c = linear(o.tint ?? 0xffffff), solid = o.solid ?? true, ring = (r: number, up: number) => Array.from({ length: seg }, (_, i): V3 => { const a = (i / seg) * Math.PI * 2; return [x + Math.cos(a) * r, y + up, z + Math.sin(a) * r]; }), lo = ring(r0, 0), hi = ring(r1, h);
   for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; k.tri(s, lo[i]!, hi[i]!, hi[j]!, c, solid); k.tri(s, lo[i]!, hi[j]!, lo[j]!, c, solid); if (i > 0 && i < seg - 1) { k.tri(s, hi[0]!, hi[j]!, hi[i]!, c, solid); k.tri(s, lo[0]!, lo[i]!, lo[j]!, c, solid); } }
 }
+/** An upright tube with nothing on its ends, drawn just as `k.cyl` draws one. */
+export function tube(g: Kit, s: SurfaceId, x: number, y: number, z: number, r: number, h: number, seg: number, tint: number) {
+  const { pos, nor, uv, col, idx } = batch(g, s), v = pos.length / 3, tile = surfaceOf(s).tile, c = linear(tint), up = h / tile, ring = round(seg);
+  for (let i = 0; i <= seg; i++) { const [nx, nz] = ring[i % seg]!, px = x + nx * r, pz = z + nz * r, u = ((i / seg) * Math.PI * 2 * r) / tile; pos.push(px, y, pz, px, y + h, pz); nor.push(nx, 0, nz, nx, 0, nz); uv.push(u, 0, u, up); col.push(c[0], c[1], c[2], c[0], c[1], c[2]); }
+  for (let i = 0, q = v; i < seg; i++, q += 2) idx.push(q, q + 1, q + 3, q, q + 3, q + 2);
+}
 /** The climb along z that `k.stairs` tells feet and the bake about, `way` 1 going up towards +z. */
 export function stairShape(k: Kit, s: SurfaceId, x: number, y: number, z: number, way: 1 | -1, width: number, run: number, rise: number) {
   const n = Math.max(2, Math.round(rise / 0.2)), sr = run / n, sh = rise / n, at = (t: number, side: number, h: number): V3 => [x + side, y + h, z + way * t], hw = width / 2, c = linear(0xffffff);
@@ -99,11 +105,24 @@ export function line(g: Kit, a: V2, b: V2, z: number, wide: number, tint: number
 const rounds = new Map<number, V2[]>(), round = (n: number) => { let r = rounds.get(n); if (!r) rounds.set(n, (r = Array.from({ length: n }, (_, i): V2 => [Math.cos((i / n) * Math.PI * 2), Math.sin((i / n) * Math.PI * 2)]))); return r; };
 /** A dot, facing +z. */
 export const dotAt = (g: Kit, x: number, y: number, z: number, r: number, tint: number, lit = 1, n = 8) => print(g, round(n).map(([c, s]): V3 => [x + c * r, y + s * r, z]), tint, lit);
-/** One stroke of a letter, a little longer at both ends so that it meets the next one without a notch. */
-function joined([a, b, c, d]: readonly V2[]): V2[] { const L = Math.hypot(b![0] - a![0], b![1] - a![1]) || 1, e = (Math.hypot(d![0] - a![0], d![1] - a![1]) * 0.21) / L, x = (b![0] - a![0]) * e, y = (b![1] - a![1]) * e; return [[a![0] - x, a![1] - y], [b![0] + x, b![1] + y], [c![0] + x, c![1] + y], [d![0] - x, d![1] - y]]; }
+/** The strokes of a letter, each run on where it bends into the next just as far as the corner needs, so that there's no notch and nothing sticks out. */
+function joined(all: readonly V2[][]): V2[][] {
+  // letters() puts a round dot between two strokes that meet
+  const way = (q: V2[]): V2 => { const x = q[1]![0] - q[0]![0], y = q[1]![1] - q[0]![1], L = Math.hypot(x, y) || 1; return [x / L, y / L]; };
+  const mid = (q: V2[], end: number): V2 => { const [a, b] = end > 0 ? [q[1]!, q[2]!] : [q[0]!, q[3]!]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  return all.flatMap((q, i) => {
+    if (q.length !== 4) return []; const [a, b, c, d] = q as [V2, V2, V2, V2], [x, y] = way(q), half = Math.hypot(d[0] - a[0], d[1] - a[1]) / 2;
+    const run = (step: number) => {
+      let other = i + 2 * step, had = 0;
+      if (all[i + step]?.length !== 8) { let j = i; while (all[j - step]?.length === 8) j -= 2 * step; const [m, n] = [mid(q, step), mid(all[j]!, -step)]; if (j === i || Math.hypot(m[0] - n[0], m[1] - n[1]) > half * 3) return 0; other = j; had = half; } // a loop ends where it began
+      const o = way(all[other]!), dot = o[0] * x + o[1] * y; return half * (dot < -0.5 ? 0.3 : Math.min(1, Math.sqrt((1 - dot) / (1 + dot)))) - had;
+    }, e = run(-1), f = run(1);
+    return [[[a[0] - x * e, a[1] - y * e], [b[0] + x * f, b[1] + y * f], [c[0] + x * f, c[1] + y * f], [d[0] - x * e, d[1] - y * e]]];
+  });
+}
 const words = new Map<string, V2[][]>();
 /** The strokes of some words one metre high, from 0, 0. Worked out once for each, since the same few hang everywhere. */
-export function strokes(text: string, bold: number) { const id = `${bold} ${text}`; let w = words.get(id); if (!w) words.set(id, (w = letters(text, 0, 0, 1, bold).filter((q) => q.length === 4).map(joined))); return w; }
+export function strokes(text: string, bold: number) { const id = `${bold} ${text}`; let w = words.get(id); if (!w) words.set(id, (w = joined(letters(text, 0, 0, 1, bold)))); return w; }
 /** Words facing +z, `size` high, from x on, or round it with `mid`. Capitals, digits, - ! and a full stop. */
 export function say(g: Kit, text: string, x: number, y: number, z: number, size: number, tint: number, o: { lit?: number; mid?: boolean; bold?: number; s?: SurfaceId } = {}) {
   const X = o.mid ? x - textWidth(text, size) / 2 : x;
@@ -123,14 +142,12 @@ export const hang = (f: Face, u: number, y: number, make: (g: Kit) => void) => p
 /** The stretches of `from` to `to` that no gap takes. */
 export function between(from: number, to: number, gaps: readonly V2[]): V2[] { const out: V2[] = []; let at = from; for (const [a, b] of [...gaps].sort((p, q) => p[0] - q[0])) { if (a - at > 0.05) out.push([at, Math.min(a, to)]); at = Math.max(at, b); } if (to - at > 0.05) out.push([at, to]); return out; }
 const RIGHT: Record<Dir, 1 | -1> = { "x+": -1, "x-": 1, "z+": 1, "z-": -1 };
-/** A coat of paint on a wall, rubbed and dirtied most along its foot, with nothing where the gaps are. 4 triangles for every 1.5 m. */
+/** A coat of paint on a wall, rubbed and dirtied most along its foot, with nothing where the gaps are. 4 triangles for every 2 m. */
 export function coat(f: Face, s: SurfaceId, from: number, to: number, y0: number, y1: number, hex: number, gaps: readonly V2[] = [], o: { out?: number; dirt?: number; step?: number } = {}) {
   const c = linear(hex), dirt = o.dirt ?? 0.4, up = y1 - y0 > 0.4 ? [y0, y0 + (y1 - y0) * 0.35, y1] : [y0, y1], rows = up.length, across = f.side[0] === "x", out = f.side[1] === "+" ? 1 : -1, p = f.at + out * (o.out ?? 0.012), b = batch(f.k, s), tile = surfaceOf(s).tile, right = RIGHT[f.side] > 0;
   for (const [a, e] of between(from, to, gaps)) {
-    const n = Math.max(1, Math.round((e - a) / (o.step ?? 1.5))), base = b.pos.length / 3;
+    const n = Math.max(1, Math.round((e - a) / (o.step ?? 2))), base = b.pos.length / 3;
     for (let i = 0; i <= n; i++) for (let j = 0; j < rows; j++) { const u = mix(a, e, i / n), y = up[j]!, q = 1 - dirt * (j === 0 ? 0.45 + 0.55 * noise(u * 0.9 + 7, f.at) : 0.5 * noise(u * 0.7 + 31, f.at + j * 3)); if (across) { b.pos.push(p, y, u); b.nor.push(out, 0, 0); } else { b.pos.push(u, y, p); b.nor.push(0, 0, out); } b.uv.push(u / tile, y / tile); b.col.push(c[0] * q, c[1] * q, c[2] * q * (1 - dirt * 0.08)); }
     for (let i = 0; i < n; i++) for (let j = 0; j < rows - 1; j++) { const q = base + i * rows + j, r = q + rows; if (right) b.idx.push(q, r, r + 1, q, r + 1, q + 1); else b.idx.push(r, q, q + 1, r, q + 1, r + 1); }
   }
 }
-/** Goes through as many of a kit's dice as it takes for two things drawn alike to come out differently. */
-export const spin = (g: Kit, n: number) => { for (let i = 0; i < n; i++) g.rand(); };
