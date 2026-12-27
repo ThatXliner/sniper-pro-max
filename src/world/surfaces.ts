@@ -34,7 +34,7 @@ export interface Surface {
   /** laid over a wall that's already there: paint, dirt and cracks. The mask is the scan's `arm` picture, and "relief" has a `nor` one too. It casts no shadow */
   decal?: "flat" | "relief";
   /** a sheet that takes the colour it's given in some places and not in others: its `arm` picture's red says how much. `Batch.fade` is how much light gets to each corner, and past 1 how much it gives off, for things with a light behind them */
-  bound?: boolean;
+  bound?: boolean; /** with no dust on it: for a bound surface that is in use */ clean?: boolean;
   /** metres from the top of the scan to the bottom of its cracks and joints. Its heights go where metal would in `arm`, so none of it can be metal, and a scan's first `deep` means packing it again. The eye sees them sink in up close. See src/engine/relief.ts */
   deep?: number;
   /** one even colour, with only a hint of the scan's bumps: sprayed paint, moulded rubber, glass */
@@ -153,6 +153,10 @@ export const SURFACES = def({
   books: { tex: "books", tile: 1, gain: 1.7, impact: "cloth", soft: 5, bound: true },
   // cans, bottles and the machines that sell them, for src/world/parts/drinks.ts
   drinks: { tex: "drinks", tile: 1, gain: 1.25, impact: "metal", soft: 0.4, bound: true },
+  // everything painted that stands in the rooms of Block Party, for src/world/maps/blockparty/pieces.ts
+  party: { tex: "party", tile: 1, gain: 1.15, impact: "wood", soft: 0.4, bound: true, clean: true },
+  // its painted lettering, and the three of the murals it has
+  partyink: { tex: "partyink", tile: 1, rough: 0.8, impact: "stone", soft: 0.12, decal: "flat" },
 });
 
 export type SurfaceId = keyof typeof SURFACES;

@@ -24,7 +24,7 @@ const SKIES: Ink[] = [[0xf0b878, 0x5a7a90], [0xe89070, 0x584a70], [0xe8d8b0, 0x7
 
 function hills(c: Canvas, s: number) {
   const [low, high] = SKIES[s % 4]!, sun = 0.25 + hash(s, 1) * 0.5, ridge = (at: number, up: number, q: number) => (u: number) => at + Math.sin(u * (3 + q) + s * 1.7 + q) * up + Math.sin(u * 9 + s + q * 3) * up * 0.3; c.band(() => 0.3, () => 1, low!, high!, 3, 2, 0.16); c.blob(blend(low!, 0xfff0c8, 0.45), sun, 0.54, 0.13); c.blob(0xfff0cc, sun, 0.54, 0.075);
-  c.band(() => 0.2, ridge(0.46, 0.06, 1), blend(high!, low!, 0.35), blend(high!, 0x3a4458, 0.35), 6, 1); c.band(() => 0, ridge(0.3, 0.05, 2), 0x4a5438, 0x6a7448, 5, 1, 0.25); c.band(() => 0, ridge(0.13, 0.04, 4), 0x2c3428, 0x46502f, 4, 1, 0.25);
+  c.band(() => 0.2, ridge(0.46, 0.06, 1), blend(high!, low!, 0.35), blend(high!, 0x3a4458, 0.35), 5, 1); c.band(() => 0, ridge(0.3, 0.05, 2), 0x4a5438, 0x6a7448, 4, 1, 0.25); c.band(() => 0, ridge(0.13, 0.04, 4), 0x2c3428, 0x46502f, 3, 1, 0.25);
   const x = sun > 0.5 ? 0.22 : 0.72; for (let i = 0; i < 3; i++) { const p = x + i * 0.065, q = 0.12 + hash(s, i) * 0.05, up = 0.3 + hash(i, s) * 0.16; c.dab(0x26301f, [[p - 0.02, q], [p + 0.02, q], [p + 0.026, q + up * 0.4], [p, q + up], [p - 0.026, q + up * 0.4]]); }
 }
 /** Head and shoulders. Every third one is a duck, as you'd expect in this town. */
@@ -47,7 +47,7 @@ function flowers(c: Canvas, s: number) {
   const x = 0.46 + hash(s, 3) * 0.08, pot = [0x3a6a80, 0x8a4a38, 0xe0d4bc][s % 3]!; c.band(() => 0.2, () => 1, 0x4a3c30, [0x7a7058, 0x5a6868, 0x80604c][s % 3]!, 2, 2, 0.25); c.band(() => 0, (u) => 0.26 + u * 0.02, 0x6a4630, 0xa87850, 2, 1, 0.2); c.dab(0x4a3024, [[x - 0.05, 0.13], [x + 0.3, 0.15], [x + 0.26, 0.2], [x, 0.2]]);
   for (let i = 0; i < 4; i++) { const a = 0.35 + i * 0.8, p = x + Math.cos(a) * 0.17, q = 0.52 + Math.sin(a) * 0.2; c.dab(i % 2 ? 0x3a5434 : 0x54703c, [[x, 0.42], [p + 0.03, q - 0.05], [p - 0.02, q + 0.05]]); }
   c.dab(pot, [[x - 0.055, 0.12], [x + 0.055, 0.12], [x + 0.1, 0.25], [x + 0.055, 0.42], [x - 0.055, 0.42], [x - 0.1, 0.25]]); c.dab(blend(pot, 0xfff4e0, 0.45), [[x - 0.05, 0.2], [x - 0.03, 0.2], [x - 0.03, 0.34], [x - 0.055, 0.28]]);
-  for (let i = 0; i < 7; i++) { const a = i * 2.4 + s, r = i ? 0.09 + (i % 3) * 0.055 : 0, p = x + Math.cos(a) * r, q = 0.6 + Math.sin(a) * r * 1.2, t = FLOWERS[(i + s) % 5]!; c.blob(t, p, q, 0.075 + hash(i, s) * 0.03, 1, 5, a); c.blob(blend(t, i % 2 ? 0x3a1c20 : 0xfff0c0, 0.45), p + 0.006, q + 0.008, 0.032, 1, 4, a); }
+  for (let i = 0; i < 6; i++) { const a = i * 2.4 + s, r = i ? 0.09 + (i % 3) * 0.055 : 0, p = x + Math.cos(a) * r, q = 0.6 + Math.sin(a) * r * 1.2, t = FLOWERS[(i + s) % 5]!; c.blob(t, p, q, 0.075 + hash(i, s) * 0.03, 1, 5, a); c.blob(blend(t, i % 2 ? 0x3a1c20 : 0xfff0c0, 0.45), p + 0.006, q + 0.008, 0.032, 1, 4, a); }
   for (const [p, t] of [[0.2, 0xc85a34], [0.28, 0xd8a040]] as const) c.blob(t, x < 0.5 ? p : 1 - p, 0.17, 0.065, 0.95, 7);
 }
 /** One in its frame, `i` saying what of. Its frame stands out from the wall, and the side the light doesn't reach is darker. */

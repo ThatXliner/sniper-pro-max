@@ -1,7 +1,7 @@
 import type * as THREE from "three";
 
 /** Bound books: gilt, labels and paper keep their own colour while leather and cloth take the one they're given, dust lies on top, and less light reaches whatever is further into the shelf. Past 1, what a corner is given is light of its own. */
-export function bound(m: THREE.MeshStandardMaterial) {
+export function bound(m: THREE.MeshStandardMaterial, dusty = true) {
   const base = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (s, r) => {
     base.call(m, s, r);
@@ -10,13 +10,13 @@ export function bound(m: THREE.MeshStandardMaterial) {
       .replace("#include <common>", "#include <common>\nvarying float vShade;")
       .replace("#include <color_fragment>", `
         diffuseColor.rgb *= mix( vec3( 1.0 ), vColor.rgb, texture2D( roughnessMap, vRoughnessMapUv ).r );
-        float bkDust = smoothstep( 0.6, 0.95, spmGeoN.y ) * smoothstep( 0.35, 0.8, spmNoise( vSpmPos * 9.0 ) );
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.30, 0.27, 0.225 ), 0.45 * bkDust ) * min( vShade, 1.0 );`)
+        ${dusty ? "float bkDust = smoothstep( 0.6, 0.95, spmGeoN.y ) * smoothstep( 0.35, 0.8, spmNoise( vSpmPos * 9.0 ) );" : ""}
+        diffuseColor.rgb = ${dusty ? "mix( diffuseColor.rgb, vec3( 0.30, 0.27, 0.225 ), 0.45 * bkDust )" : "diffuseColor.rgb"} * min( vShade, 1.0 );`)
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * max( vShade - 1.0, 0.0 );")
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix( 1.0, roughnessFactor, min( vShade, 1.0 ) );")
       // nor does the room shine in there
       .replace("#include <lights_fragment_end>", "radiance *= min( vShade * vShade, 1.0 );\n#include <lights_fragment_end>");
   };
-  m.customProgramCacheKey = () => `bound${key}`;
+  m.customProgramCacheKey = () => `bound${dusty ? "" : "Clean"}${key}`;
   return m;
 }

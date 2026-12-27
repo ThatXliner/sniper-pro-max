@@ -1,0 +1,37 @@
+import type { Kit } from "../../kit";
+import type { Face } from "../../parts/forms";
+import type { V3 } from "../../parts/mesh";
+import { against } from "../../parts/drinks";
+import { BOARD, bar, crate, cut, FACE, here, lid, moved, orb, PART, picture, piece, sheetOver, SIDE, slab, turn, WHOLE } from "./pieces";
+import type { Cell, Game } from "./sheet";
+
+/** What's built into the arcade: frames on the walls, the box where you change your money, a table with a puck. */
+const GOLD = 0xd8b060, STEEL = 0xc8ccd4;
+/** A picture in a frame with some depth to it. `y` is the bottom. */
+export function framed(f: Face, u: number, y: number, w: number, h: number, cell: Cell, o: { at?: [number, number, number, number]; lit?: number; frame?: number; brim?: number; /** for a wall with boards on it */ out?: number } = {}) { const s = moved(against(f, u), [0, 0, o.out ?? 0]), b = o.brim ?? 0.045, X = w / 2, t = o.frame ?? 0x24202c; for (const r of [[-X, X, y, y + b], [-X, X, y + h - b, y + h], [-X, -X + b, y + b, y + h - b], [X - b, X, y + b, y + h - b]] as const) crate(s, [r[0], r[1], r[2], r[3], 0, 0.045], t, { show: "flrtu", cell: PART.gloss, foot: 1 }); picture(s, [-X + b, X - b, y + b, y + h - b], 0.018, cell, { at: o.at ? cut(...o.at) : WHOLE, lit: o.lit ?? 1 }); }
+export const advert = (f: Face, u: number, y: number, w: number, h: number, g: Game) => { const v = (w > 1.3 ? 1 : h / w / 2); framed(f, u, y, w, h, SIDE[g], { at: [0, 1, 0.94 - v * 0.98, 0.94], lit: 1.15 }); };
+/** One side of the box in the middle: a window with bars, a shelf under it, a name over it. */
+export function change(f: Face, u: number, w: number, floor: number) {
+  const s = moved(against(f, u), [0, floor, 0]), X = w / 2, W = X - 0.2; crate(s, [-X, X, 0, 0.12, 0, 0.05], 0x201828, { show: "flrt" }); for (let q = 0, n = Math.round(w / 0.7); q < n; q++) { const a = -X + 0.06 + ((w - 0.12) * q) / n, b = a + (w - 0.12) / n - 0.06; crate(s, [a + 0.03, b + 0.03, 0.2, 0.9, 0, 0.025], 0xd04c84, { show: "flrtu", cell: PART.gloss, foot: 0.75 }); } crate(s, [-X, X, 1, 1.05, 0, 0.16], 0xe8d8b8, { show: "flrtu", cell: PART.polish });
+  picture(s, [-W, W, 1.05, 2], 0.013, PART.plain, { tint: 0xf0c888, lit: [1.0, 1.0, 1.5, 1.5] }); picture(s, [-W, W, 1.62, 1.66], 0.016, PART.wood, { tint: 0x7a5038 }); for (let q = 0; q < 5; q++) { const x = -W + 0.24 + q * ((W * 2 - 0.4) / 4.4); picture(s, [x - 0.1, x + 0.1, 1.66, 1.76 + (q % 3) * 0.05], 0.018, PART.money); picture(s, [x - 0.09, x + 0.09, 1.2, 1.38], 0.018, PART.coin); }
+  for (let q = 0, n = Math.round(W / 0.075); q <= n; q++) { const x = -W + (q / n) * W * 2; if (Math.abs(x) < 0.16) { if (x < 0) bar(s, [[-0.16, 1.05, 0.05], [-0.16, 1.2, 0.05], [0, 1.32, 0.05], [0.16, 1.2, 0.05], [0.16, 1.05, 0.05]], 0.008, { seg: 5, tint: GOLD, cell: PART.brass }); if (Math.abs(x) < 0.08) bar(s, [[x, 1.32, 0.05], [x, 2, 0.05]], 0.008, { seg: 5, tint: GOLD, cell: PART.brass }); continue; } bar(s, [[x, 1.05, 0.05], [x, 2, 0.05]], 0.008, { seg: 5, tint: GOLD, cell: PART.brass }); }
+  for (const e of [-1, 1]) crate(s, [e * (X - 0.1) - 0.1, e * (X - 0.1) + 0.1, 1.05, 2, 0, 0.03], 0xd04c84, { show: "flr", cell: PART.gloss, foot: 1 }); crate(s, [-X, X, 2, 2.5, 0, 0.09], 0x3a2a68, { show: "flrtu", cell: PART.gloss, foot: 1 }); const S = Math.min(X - 0.06, 0.78); picture(s, [-S, S, 2.03, 2.03 + S * 0.6], 0.095, BOARD.change, { lit: 1.9 }); lid(moved(s, [0, 1.052, 0.09]), 0.07, 0.002, { tint: 0x40302c, cell: PART.brass });
+}
+/** Somewhere to have your picture taken four times with your eyes shut. */
+export function photos(f: Face, u: number, floor: number) {
+  const s = moved(against(f, u), [0, floor, 0]); crate(s, [-0.9, 0.9, 0, 2, 0, 0.02], 0x2f98a0, { show: "flrt", cell: PART.gloss, foot: 0.7 }); picture(s, [-0.02, 0.86, 0.36, 1.78], 0.024, PART.plain, { tint: 0x141018, lit: 0.8 }); const rows = [0.44, 1.0, 1.72].map((y, r) => Array.from({ length: 15 }, (_, i): V3 => [-0.0 + i * 0.054 - r * 0.004, y, 0.055 + (i % 2) * 0.03 * (1.15 - r * 0.2)])); sheetOver(s, rows, PART.weave, (i, j) => [i / 14, j / 2], { tint: 0xb83a50, lit: (i, j) => (i % 2 ? 1 : 0.62) * (0.8 + j * 0.1) }); bar(s, [[-0.04, 1.74, 0.07], [0.88, 1.74, 0.07]], 0.012, { seg: 6, tint: GOLD, cell: PART.brass });
+  const who = [FACE.pig, FACE.frog, FACE.moon, FACE.sun]; crate(s, [-0.72, -0.28, 0.62, 1.7, 0.02, 0.05], 0xf4ecd8, { show: "flrtu", foot: 1 }); who.forEach((c, i) => picture(s, [-0.61, -0.39, 0.68 + i * 0.25, 0.9 + i * 0.25], 0.053, c, { at: cut(0.02, 0.98, 0.02, 0.98), lit: 1.1 })); crate(s, [-0.62, -0.4, 0.3, 0.5, 0.02, 0.045], 0x34343c, { front: PART.coins }); picture(s, [-0.8, 0.8, 1.8, 1.97], 0.026, PART.plain, { tint: 0x18485a });
+}
+/** Air hockey, on the box from the floor plan: 2.7 by 1.3, its bed at 0.86. The puck's gone. */
+export function hockey(k: Kit, [x, y, z]: V3) {
+  const s = moved(here(k), [x, y, z]), X = 1.35, Z = 0.65; piece(s, [[-1.24, 0.862, 0.54], [1.24, 0.862, 0.54], [1.24, 0.862, -0.54], [-1.24, 0.862, -0.54]], [0, 1, 0], PART.hockey, WHOLE, 0xffffff, 1.15); const rim: (readonly [number, number])[] = [[1.24, 0.862], [1.25, 0.9], [1.3, 0.915], [X, 0.9], [X, 0.72], [1.3, 0.7]], o = X - Z;
+  for (let i = 0; i < rim.length - 1; i++) { const [a, ya] = rim[i]!, [b, yb] = rim[i + 1]!, za = a - o + (i ? 0 : -0.05), zb = b - o, t = i === 1 || i === 2 ? 0xe8ecf0 : i ? 0x2f70c0 : 0x2a3a60, cell = i === 1 || i === 2 ? PART.metal : PART.gloss; for (const e of [-1, 1]) { slab(s, [[-a * e, ya, za * e], [a * e, ya, za * e], [b * e, yb, zb * e], [-b * e, yb, zb * e]].reverse().reverse() as V3[], t, 1, cell); slab(s, [[a * e, ya, za * e], [a * e, ya, -za * e], [b * e, yb, -zb * e], [b * e, yb, zb * e]], t, 1, cell); } }
+  crate(s, [-1.3, 1.3, 0.1, 0.72, -0.6, 0.6], 0x2a62b0, { cell: PART.gloss, foot: 0.45 }); for (const e of [-1, 1]) { picture(moved(s, [0, 0, 0], e > 0 ? 0 : Math.PI), [-0.95, 0.95, 0.18, 0.64], 0.606, SIDE.pigeons, { at: cut(0, 1, 0.66, 0.78), lit: [0.6, 0.6, 1, 1] }); picture(moved(s, [0, 0, 0], (e * Math.PI) / 2), [-0.17, 0.17, 0.866, 0.9], -1.238, PART.plain, { tint: 0x08080c }); }
+  for (const [mx, mz, t] of [[-1, -0.12, 0xe03838], [1.02, 0.2, 0x38a058]] as const) turn(moved(s, [mx, 0.864, mz]), [[0.078, 0], [0.08, 0.014], [0.068, 0.026], [0.03, 0.03], [0.022, 0.05], [0.028, 0.075], [0.016, 0.09], [0, 0.092]], { seg: 14, tint: t, cell: PART.gloss, crease: 0.5 }); for (const e of [-1, 1]) bar(s, [[e * 0.36, 0.9, 0.62], [e * 0.36, 1.82, 0.62]], 0.022, { seg: 7, tint: STEEL, cell: PART.chrome });
+  crate(s, [-0.5, 0.5, 1.8, 2.14, 0.55, 0.69], 0x18181e, { show: "flrtbu", cell: PART.gloss, foot: 1 });
+}
+/** Seven segments each, because the bulbs in the eighth went. */
+export function digits(k: Kit, [x, y, z]: V3, yaw: number, text: string, h: number, tint: number) {
+  const s = moved(here(k), [x, y, z], yaw), on: Record<string, string> = { "0": "abcdef", "7": "abc", "-": "g", "1": "bc", "2": "abged" }, w = h * 0.5, t = h * 0.09; [...text].forEach((c, i) => { const cx = (i - (text.length - 1) / 2) * h * 0.72; for (const q of on[c] ?? "") { const v = "bcef".includes(q), px = q === "b" || q === "c" ? w / 2 : q === "e" || q === "f" ? -w / 2 : 0, py = q === "a" ? h : q === "d" ? 0 : q === "g" ? h / 2 : q === "b" || q === "f" ? h * 0.75 : h * 0.25; picture(s, v ? [cx + px - t / 2, cx + px + t / 2, py - h * 0.21, py + h * 0.21] : [cx + px - w * 0.42, cx + px + w * 0.42, py - t / 2, py + t / 2], 0, PART.plain, { tint, lit: 3 }); } });
+}
+export { orb };

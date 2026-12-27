@@ -10,6 +10,8 @@ import { duskSky } from "./dusk-sky";
 import { signs } from "./signs";
 import { books } from "./books";
 import { drinks } from "./drinks";
+import { party } from "./party";
+import { letters } from "./party/letters";
 import { murals, wear } from "./wear";
 import { leaves } from "./leaves";
 
@@ -127,6 +129,8 @@ albedo.wear = await wear(); // out of the old brick above
 albedo.murals = await murals();
 albedo.books = await books();
 albedo.drinks = await drinks();
+albedo.party = await party(); // out of the books and signs above
+albedo.partyink = await letters(); // out of the murals above
 writeFileSync("src/world/albedo.json", JSON.stringify(albedo, null, 1));
 console.log("surfaces done");
 for (const [id, o] of Object.entries(MODELS)) {

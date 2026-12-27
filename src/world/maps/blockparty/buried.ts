@@ -7,7 +7,7 @@ import { pack, type Packed } from "./packed";
 /*
  * Finds what goes in hidden.ts. It takes a good while, so the game never loads this. The test runs it when it's asked to.
  */
-const NOT_A_SCREEN: SurfaceId[] = ["glass", "water", "leaves", "wear", "murals", "lens", "lampAir"];
+const NOT_A_SCREEN: SurfaceId[] = ["glass", "water", "leaves", "wear", "murals", "partyink", "lens", "lampAir"];
 /** Stands for everything that's drawn, to the centimetre, so a list made from it can tell when something has moved. */
 export function drawing(draw: (k: Kit) => void): number { const k = new Kit(); draw(k); let h = 0; const add = (n: number) => { h = Math.imul(h ^ n, 0x01000193); }; for (const b of k.batches.values()) { add(b.idx.length); for (const p of b.pos) add(Math.round(p * 100)); } return h >>> 0; }
 /** What's buried in the map that `draw` draws, by its place in each batch as it was drawn. */
@@ -59,7 +59,7 @@ function buried(solid: Batch[]) {
 /** An eye is never closer to what it looks at than this, all ways round, nor lower than `LOW` over the floor. */
 const ROOM = 1.2, LOW = 0.5;
 /** Every way to look, straight up first, as that's mostly how a thing is seen. */
-const WAYS = Array.from({ length: 128 }, (_, i): readonly [number, number, number] => { const y = 1 - (i + 0.5) / 64, r = Math.sqrt(1 - y * y), a = i * 2.39996; return [Math.cos(a) * r + 1e-5, y + 1e-5, Math.sin(a) * r + 1e-5]; });
+const WAYS = Array.from({ length: 512 }, (_, i): readonly [number, number, number] => { const y = 1 - (i + 0.5) / 256, r = Math.sqrt(1 - y * y), a = i * 2.39996; return [Math.cos(a) * r + 1e-5, y + 1e-5, Math.sin(a) * r + 1e-5]; });
 /** What's shut in: the inside of a frame, the springs of a seat, the works under a van. It isn't drawn when there's something in the way before `ROOM` whichever way you look from it, or only the floor to look at. */
 function shut(solid: Batch[]) {
   const C = 0.5, tri = new Float32Array(solid.reduce((n, b) => n + b.idx.length * 3, 0)), grid = new Drawers(C, 20); let id = 0;

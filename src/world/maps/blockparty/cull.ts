@@ -20,7 +20,7 @@ export function cull(k: Kit, known: Packed = HIDES) {
   // what was drawn is left as it was, for whoever's still holding on to it
   k.batches = new Map([...k.batches].map(([s, b]) => {
     const { pos, nor, idx } = b, mark = marks(b), keep: number[] = []; if (fits) unpack(known[s], mark, BURIED);
-    for (let i = 0; i < idx.length; i += 3) { const u = idx[i]!, v = idx[i + 1]!, w = idx[i + 2]!, n = u * 3; if (mark[i / 3]! & (HIDDEN | BURIED) || crumb(pos, nor, n, v * 3, w * 3) || now(pos, n, v * 3, w * 3, nor[n]!, nor[n + 1]!, nor[n + 2]!)) continue; keep.push(u, v, w); }
+    for (let i = 0; i < idx.length; i += 3) { const u = idx[i]!, v = idx[i + 1]!, w = idx[i + 2]!, n = u * 3; if (mark[i / 3]! & (HIDDEN | BURIED) || crumb(pos, nor, n, v * 3, w * 3, s === "party" ? 1e-6 : 8e-5) || now(pos, n, v * 3, w * 3, nor[n]!, nor[n + 1]!, nor[n + 2]!)) continue; keep.push(u, v, w); }
     return [s, { ...b, idx: keep }] as const;
   }));
   // and out of the light, unless somebody can bump into it. Which ones is settled: the light is baked, and it must be the same map whatever is drawn on it since
@@ -56,8 +56,8 @@ function covered(k: Kit): Against {
 }
 
 /** What's too small to miss or faces away from everywhere: the edge of a rug, a speck, the far side of the skyline. */
-function crumb(pos: number[], nor: number[], a: number, u: number, v: number) {
-  const x = pos[a]!, y = pos[a + 1]!, z = pos[a + 2]!, ux = pos[u]! - x, uy = pos[u + 1]! - y, uz = pos[u + 2]! - z, vx = pos[v]! - x, vy = pos[v + 1]! - y, vz = pos[v + 2]! - z, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, twice = Math.sqrt(nx * nx + ny * ny + nz * nz); if (twice < 8e-5) return true;
+function crumb(pos: number[], nor: number[], a: number, u: number, v: number, least: number) {
+  const x = pos[a]!, y = pos[a + 1]!, z = pos[a + 2]!, ux = pos[u]! - x, uy = pos[u + 1]! - y, uz = pos[u + 2]! - z, vx = pos[v]! - x, vy = pos[v + 1]! - y, vz = pos[v + 2]! - z, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, twice = Math.sqrt(nx * nx + ny * ny + nz * nz); if (twice < least) return true;
   if (nx * (Math.sign(nx) * EYES[0] - x) + ny * ((ny > 0 ? EYES[1] : 0) - y) + nz * (Math.sign(nz) * EYES[2] - z) <= 0) return true;
   const flat = (q: number) => nor[q]! * nx + nor[q + 1]! * ny + nor[q + 2]! * nz > twice * 0.9995;
   return Math.abs(ny) < twice * 0.05 && Math.max(0, uy, vy) - Math.min(0, uy, vy) < 0.0125 && flat(a) && flat(u) && flat(v);

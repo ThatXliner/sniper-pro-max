@@ -6,6 +6,7 @@ import { broadleaf } from "../../parts/green";
 import { signboard, tubeLight } from "../../parts/inside";
 import { tank } from "../../parts/steel";
 import { car, van } from "../../parts/vehicles";
+import { pare } from "../../parts/hand";
 import { bridge, landing, rail, ramp, stairs, takeoff, wallLamp } from "../../parts/ways";
 import { crates, fence, level } from "../../parts/yard";
 import { rod } from "../../steelwork";
@@ -59,7 +60,7 @@ function carpark(k: Kit) {
     if (i === LEVELS) break;
     for (const x of [14.5, 22, 30, 37.2, 45.6]) for (const z of [56.5, 65, 75, 85, 93.5]) { if (i === 3 && x === 14.5 && z === 65) continue; if (i === 0 && x === 14.5 && z === 85) continue; k.box(conc.surf, x, y, z, 0.5, RISE - 0.28, 0.5, { bevel: 0, tint: conc.tint }); if (x > 15 && x < 40 && z > 60 && z < 90) k.box("paint", x, y + 0.9, z, 0.53, 0.5, 0.53, { ...flat, tint: pop }); }
     // fins over some of the bays, so there are few places to be seen from
-    const fins = (axis: "x" | "z", at: number, a: number, b: number) => { k.slab("profile", axis === "x" ? a : at - 0.03, axis === "x" ? b : at + 0.03, y + 0.95, y + RISE - 0.3, axis === "x" ? at - 0.03 : a, axis === "x" ? at + 0.03 : b, { bevel: 0, tint: pop }); for (let u = a; u < b; u += 1.6) k.box("enamel", axis === "x" ? u : at, y + 0.9, axis === "x" ? at : u, axis === "x" ? 0.1 : 0.4, RISE - 1.2, axis === "x" ? 0.4 : 0.1, { ...flat, tint: conc.tint }); };
+    const fins = (axis: "x" | "z", at: number, a: number, b: number) => { k.slab("profile", axis === "x" ? a : at - 0.03, axis === "x" ? b : at + 0.03, y + 0.95, y + RISE - 0.3, axis === "x" ? at - 0.03 : a, axis === "x" ? at + 0.03 : b, { bevel: 0, tint: pop }); /* their tops are up under the next deck */ pare(k, () => { for (let u = a; u < b; u += 1.6) k.box("enamel", axis === "x" ? u : at, y + 0.9, axis === "x" ? at : u, axis === "x" ? 0.1 : 0.4, RISE - 1.2, axis === "x" ? 0.4 : 0.1, { ...flat, tint: conc.tint }); }, (_x, up) => up > 0.96); };
     fins("z", x0 + 0.13, i === 3 ? 66.6 : 65.2, 74.8); fins("z", x0 + 0.13, 85.2, 93.4); fins("x", z0 + 0.13, 14.6, 21.8); fins("x", z0 + 0.13, 30.2, 45.4); if (i) { fins("z", x1 - 0.13, 56.6, 74.8); fins("x", z1 - 0.13, 22.2, 45.4); }
     // up to the next: ramp for cars, stair for feet
     const [a, b] = LANE[odd]!, mid = (a + b) / 2; ramp(k, [mid, y, odd ? HEAD : FOOT], [mid, y + RISE, odd ? FOOT : HEAD], b - a, { m: paint("concrete", 0xd8d0c4), rails: false, thick: 0.24 }); const [c, d] = WELL[odd]!; stairs(k, (c + d) / 2, y, odd ? S1 : S0, odd ? "z-" : "z+", d - c - 0.05, RISE, { rails: [odd ? -1 : 1, odd ? 1 : -1], kind: "iron", run: S1 - S0 });
