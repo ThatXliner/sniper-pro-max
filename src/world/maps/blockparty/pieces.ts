@@ -9,7 +9,7 @@ import { CELLS, SHEET, type Cell } from "./sheet";
  * `lit` is how much of the room's light gets to a corner. 1 is all of it, and past that it glows.
  */
 export { moved, standing, type Stand };
-export const { side: SIDE, screen: SCREEN, sign: SIGN, face: FACE, wear: WEAR, toy: TOY, ball: BALL, jar: JAR, sticker: STICKER, board: BOARD, desk: DESK, part: PART } = CELLS;
+export const { side: SIDE, screen: SCREEN, sign: SIGN, face: FACE, wear: WEAR, toy: TOY, ball: BALL, jar: JAR, sticker: STICKER, board: BOARD, desk: DESK, sash: SASH, loft: LOFT, band: BAND, shop: SHOP, part: PART } = CELLS;
 export type Light = number | number[];
 const UP: V3 = [0, 1, 0], FRONT: V3 = [0, 0, 1];
 const onto = ([x, y, w, h]: Cell, s: number, t: number): V2 => { const e = 1; return [mix(x + e, x + w - e, s) / SHEET[0], 1 - mix(y + h - e, y + e, t) / SHEET[1]]; };

@@ -5,7 +5,8 @@ import { beam, CREAM, on, paint, prism, solid, spot, STONE, type Face, type Pain
 import { rail, stairs } from "../../parts/ways";
 import { rod, shade } from "../../steelwork";
 import { KERB as G, lancet, name, plan, sheet, tower } from "./kit";
-import { ghost } from "./layers";
+import { glazed, plainGlass } from "./glass";
+import { ghost, later } from "./layers";
 
 /*
  * What stops six blocks being boxes: things that stick out of the fronts, things that stand on the roofs, and the few buildings there's one of on each side.
@@ -25,7 +26,7 @@ export function falseFront(f: Face, a: number, b: number, y: number, kind: "step
 export function bay(f: Face, u: number, y0: number, floors: number, storey: number, wall: Paint, trim: Paint, w = 2.3, deep = 0.8) {
   const { k } = f, top = y0 + floors * storey, X = f.side[0] === "x", ends = (X ? ["z-", "z+"] : ["x-", "x+"]) as Face["side"][], out = f.side[1] === "+" ? 1 : -1;
   on(f, wall.surf, u, y0, deep / 2, w, floors * storey, deep, { solid: true, tint: wall.tint }); on(f, trim.surf, u, top, deep / 2 + 0.05, w + 0.3, 0.2, deep + 0.2, { solid: true, tint: trim.tint }); on(f, trim.surf, u, y0 - 0.2, deep / 2 + 0.03, w + 0.1, 0.22, deep + 0.06, { tint: trim.tint });
-  const front: Face = { k, side: f.side, at: f.at + out * deep }; for (let i = 0; i < floors; i++) { const y = y0 + storey * i + 0.75, h = storey - 1.25; sheet(front, k.rand() < 0.12 ? "winDim" : "pane", u, y, 0.02, w - 0.4, h); for (const e of [-1, 0, 1]) sheet(front, "enamel", u + e * (w / 2 - 0.24), y, 0.05, 0.1, h, CREAM); sheet(front, "enamel", u, y + h * 0.62, 0.05, w - 0.4, 0.08, CREAM); on(front, trim.surf, u, y - 0.16, 0.06, w + 0.12, 0.16, 0.14, { tint: trim.tint }); for (const [side, e] of [[ends[0]!, -1], [ends[1]!, 1]] as const) { const s: Face = { k, side, at: u + (e * w) / 2 }; sheet(s, "pane", f.at + (out * deep) / 2, y, 0.02, deep - 0.3, h); } }
+  const front: Face = { k, side: f.side, at: f.at + out * deep }; for (let i = 0; i < floors; i++) { const y = y0 + storey * i + 0.75, h = storey - 1.25; ghost(k, () => { sheet(front, k.rand() < 0.12 ? "winDim" : "pane", u, y, 0.02, w - 0.4, h); for (const e of [-1, 0, 1]) sheet(front, "enamel", u + e * (w / 2 - 0.24), y, 0.05, 0.1, h, CREAM); sheet(front, "enamel", u, y + h * 0.62, 0.05, w - 0.4, 0.08, CREAM); }); later(k, () => glazed(front, "sash", u, y, 0.03, w - 0.4, h)); on(front, trim.surf, u, y - 0.16, 0.06, w + 0.12, 0.16, 0.14, { tint: trim.tint }); for (const [side, e] of [[ends[0]!, -1], [ends[1]!, 1]] as const) { const s: Face = { k, side, at: u + (e * w) / 2 }; const m = f.at + (out * deep) / 2, W = (deep - 0.3) / 2; ghost(k, () => sheet(s, "pane", m, y, 0.02, deep - 0.3, h)); later(k, () => plainGlass(s, [[m - W, y], [m + W, y], [m + W, y + h], [m - W, y + h]], 0.02)); } }
 }
 /** Iron balconies down a front, one a floor, with ladders between. Somewhere to swing to, drop from, and climb out of a window onto. */
 export function fireEscape(f: Face, u: number, ys: number[], tint = 0x2f3438, w = 3.4, deep = 1.25) {

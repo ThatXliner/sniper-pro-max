@@ -8,7 +8,7 @@ import { BORROWED, SHEET } from "./sheet";
  */
 const STANDS_IN: Partial<Record<SurfaceId, SurfaceId>> = {
   asphalt: "tarmac", tarRoof: "tarmac", soil: "leafLitter", tanBrick: "oldBrick", thatch: "cloth", slate: "blocks", slab: "concrete", granite: "concrete", ochre: "limewash", blue: "limewash",
-  plating: "panel", corrugated: "profile", shutter: "profile", siding: "wood", woodLight: "wood", whiteTile: "marble",
+  plating: "panel", corrugated: "profile", shutter: "profile", siding: "wood", /* its bumps are plaster's, and too big for a window */ pane: "glass", woodLight: "wood", whiteTile: "marble",
 };
 /** Adds one lot of triangles to another, with its grain kept to the same size and its colour made up for. */
 function into(to: Batch, from: Batch, a: SurfaceId, b: SurfaceId) {
