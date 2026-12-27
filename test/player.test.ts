@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import type { Action, Input } from "../src/engine/input";
-import { Player } from "../src/game/player";
+import { PACE, Player } from "../src/game/player";
 import { buildKit } from "../src/world/build";
 import { MAPS } from "./originals";
 import { Kit } from "../src/world/kit";
@@ -134,7 +134,12 @@ describe("movement", () => {
     const go = (stamina: number) => { const { p, i } = sprintAt(); p.stamina = stamina; i.tap("slide"); run(p, i, 0.1); return p.speed; }; expect(go(1) - go(0.05)).toBeGreaterThan(3);
     const dive = (stamina: number) => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, 0.15); p.stamina = stamina; i.tap("dive"); let y = 0; run(p, i, 0.8, () => (y = Math.max(y, p.pos.y))); return y; }; expect(dive(1)).toBeGreaterThan(dive(0.05) + 0.3);
   });
-  test("with stamina off nothing runs out", () => { const { p, i } = flatOut(); p.tireless = true; run(p, i, 6); expect(p.hard).toBe(true); expect(p.stamina).toBe(1); });
+  test("with endless stamina nothing runs out", () => { const { p, i } = flatOut(); p.tireless = true; run(p, i, 6); expect(p.hard).toBe(true); expect(p.stamina).toBe(1); });
+  test("with stamina off the hard sprint never ends, and each move waits a moment after the last", () => {
+    const { p, i } = flatOut(); p.paced = true; run(p, i, 6); expect(p.hard).toBe(true);
+    const dive = (wait: number) => { const q = at(0, 0, 40), j = pad(), log: string[] = []; q.paced = true; q.legs = "flow"; q.onEvent = (e) => log.push(e); j.down.add("forward").add("sprint"); run(q, j, 0.5); j.tap("jump"); run(q, j, 0.1); j.down.delete("jump"); j.tap("jump"); run(q, j, 1 / 60); j.down.delete("jump"); expect(log).toContain("double"); run(q, j, wait); j.tap("dive"); run(q, j, 0.05); return log.includes("dive"); };
+    expect(dive(0.1)).toBe(false); expect(dive(PACE)).toBe(true);
+  });
   test("a super jump goes highest when pressed near the top of the jump", () => { const top = (wait: number) => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, wait); i.down.delete("jump"); i.tap("dive"); let y = 0; run(p, i, 1, () => (y = Math.max(y, p.pos.y))); return y; }; expect(top(0.17)).toBeGreaterThan(top(0.05) + 0.1); });
   test("tapping sprint just after hopping out of a slide adds speed once", () => {
     const hop = (tap: boolean) => { const { p, i } = sprintAt(); i.tap("slide"); run(p, i, 0.1); i.down.delete("sprint"); i.tap("jump"); run(p, i, 0.05); i.down.delete("jump"); if (tap) { i.tap("sprint"); run(p, i, 0.04); i.down.delete("sprint"); i.tap("sprint"); } run(p, i, 0.06); return p.speed; };

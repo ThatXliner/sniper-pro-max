@@ -32,6 +32,8 @@ const HANG = 0.6;
 const CARVE = 3, TURNING = 0.35;
 /** Stamina, as shares of a full bar. Walking, sprinting and hopping are free; the hard sprint drains it and slides, dives and double jumps each take a bite. */
 const HARD = 1.28, DRAIN = 0.3, SLIDE_COST = 0.26, PUSH_COST = 0.12, DIVE_COST = 0.3, DOUBLE_COST = 0.25, REFILL = 0.32, REST = 0.55;
+/** With stamina off, each of those moves waits this many seconds after the last instead, and the hard sprint is free. */
+export const PACE = 0.5;
 /** Jumping off a wall: how fast it sends you away at least, and how much of each jump is left when you use the same wall again. */
 const SHOVE = 6.5, TIRED = 0.7;
 /** Pressing sprint again just after hopping out of a slide. */
@@ -65,8 +67,8 @@ export class Player {
   /** where you are in your stride, in radians */ get gait() { return (this.bob / STEP) * Math.PI * 2; }
   eye = 1.62; roll = 0; dip = 0; bob = 0; bobAmp = 0;
   legs: Legs = "classic"; /** how hard the world pulls you down, as a share of normal */ gravity = 1;
-  /** 0 to 1. `tireless` keeps it full. */
-  stamina = 1; tireless = false;
+  /** 0 to 1. `tireless` keeps it full. `paced` swaps the bar for a wait: a move empties it and it fills again over `PACE`. */
+  stamina = 1; tireless = false; paced = false;
   /** running flat out, gun up */
   hard = false;
   /** hard sprinting costs half as much with a knife out */
@@ -104,7 +106,7 @@ export class Player {
     // under something low you come back ducked, or you'd be shoved out of the floor
     if (this.world.cast(new THREE.Vector3(at.x, at.y + LOW - 0.1, at.z), up, STAND - LOW + 0.1)) { this.height = LOW; this.eye = LOW - 0.16; }
   }
-  private spend(n: number) { if (this.tireless) return true; if (this.stamina < n) return false; this.stamina -= n; this.rest = REST; return true; }
+  private spend(n: number) { if (this.tireless) return true; if (this.paced) { if (this.stamina < 1) return false; this.stamina = 0; return true; } if (this.stamina < n) return false; this.stamina -= n; this.rest = REST; return true; }
 
   update(dt: number, inp: Input | null, aiming: number, mobility: number) {
     mobility *= this.haste;
@@ -119,11 +121,11 @@ export class Player {
       this.crouched = false; const m = this.move;
       if (m.at === "slide") this.move = { at: "ground" }; if (m.at === "air" && this.slideNext) m.up = true;
       if (m.at === "air" && m.slid && m.since < 0.45) { m.slid = false; const s = this.speed, to = Math.max(s, Math.min(TOP * mobility, s + KICK)); if (s > 0.1) { this.vel.x *= to / s; this.vel.z *= to / s; } }
-      if (m.at === "ground" && this.tapped < 0.32 && fwd > 0 && (this.tireless || this.stamina > 0.1)) this.hard = true;
+      if (m.at === "ground" && this.tapped < 0.32 && fwd > 0 && (this.tireless || this.paced || this.stamina > 0.1)) this.hard = true;
       this.tapped = m.at === "ground" ? 0 : 9;
     }
-    if (this.hard && (!sprint || this.stamina <= 0)) this.hard = false;
-    if (this.tireless) this.stamina = 1; else if (this.hard && this.move.at === "ground") { this.stamina = Math.max(0, this.stamina - DRAIN * (this.light ? 0.5 : 1) * dt); this.rest = REST; } else if ((this.rest -= dt) <= 0) this.stamina = Math.min(1, this.stamina + REFILL * this.fresh * dt);
+    if (this.hard && (!sprint || (!this.paced && this.stamina <= 0))) this.hard = false;
+    if (this.tireless) this.stamina = 1; else if (this.paced) this.stamina = Math.min(1, this.stamina + dt / PACE); else if (this.hard && this.move.at === "ground") { this.stamina = Math.max(0, this.stamina - DRAIN * (this.light ? 0.5 : 1) * dt); this.rest = REST; } else if ((this.rest -= dt) <= 0) this.stamina = Math.min(1, this.stamina + REFILL * this.fresh * dt);
     if (inp?.take("slide")) this.lowTap(wish, mobility);
     if (inp?.take("dive")) this.dive(wish, mobility);
     const spun = Math.atan2(Math.sin(this.yaw - this.lastYaw), Math.cos(this.yaw - this.lastYaw)); this.lastYaw = this.yaw;
