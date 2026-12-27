@@ -35,7 +35,7 @@ import type { Nav } from "./nav";
 import { FADE, LANDING, headed, hushed, inked, veil } from "./passage";
 import { Powder } from "./powder";
 import { built, compare, favourites, outfit, picked, snapAlong, takeFirst, type Outfit } from "./outfit";
-import { plain, practice, saveSettings, type Mode, type Settings as Setup } from "./config";
+import { practice, saveSettings, type Mode, type Settings as Setup } from "./config";
 import type { Guns } from "./totals";
 import { lift, Recoil, STILL } from "./recoil";
 import { Reel } from "./reel";
@@ -47,7 +47,7 @@ import { BREAK, canShoot, EARLY, LEVER_UP, loads, OUT, POUR, READY, SEAT, SHELLS
 import { PRACTICE, Respawn } from "./respawn";
 import { Player, type MoveEvent } from "./player";
 import { eased, rushFor, speedOf, widen } from "./rush";
-import { DRILL, Tutorial, type Cue as Told, type Lesson, type Seen } from "./tutorial";
+import { DRILL, lend, Tutorial, type Cue as Told, type Lesson, type Seen } from "./tutorial";
 import { FACING_LINE } from "../world/maps/yard/layout";
 import { Rig } from "./rig";
 import { Bite, FEEL, Punch, Thump, blowOf } from "./punch";
@@ -142,7 +142,7 @@ export class Game {
   /** What you'd come back with if you spawned now. */
   get next() { return compare(this.outfit, outfit(this.kitted, this.live?.rules)); }
   /** Your settings, or, where the tutorial lends you a gun, them with that gun picked: as it comes, with a pistol and a frag. */
-  private get kitted(): Setup { const g = this.tutorial?.gun, s = this.settings, i = g ? s.loadouts.findIndex((l) => l.rifle === g) : -1; return i < 0 ? s : { ...s, pick: i, second: PISTOL.id, loadouts: s.loadouts.map((l, j) => (j === i ? plain(g!) : l)) }; }
+  private get kitted(): Setup { return lend(this.settings, this.tutorial?.gun ?? null); }
   get loadout(): Loadout { return picked(this.settings); }
   get base(): Rifle { return rifleOf(this.loadout); }
   private get knife() { return this.outfit.knife; }
@@ -156,7 +156,7 @@ export class Game {
   get rifle(): Rifle { return sighted(this.gun, this.cant > 0.5); }
   private get gun(): Rifle { return this.slot === 2 ? inHand(this.knife) : this.outfit.guns[this.slot].gun; }
   /** Puts the model of the current weapon in your hands, painted and with its parts on. Between matches that's whatever is saved. */
-  hold() { if (!this.kept && this.phase !== "playing" && this.phase !== "paused") this.outfit = outfit(this.settings, this.live?.rules); const o = this.outfit; this.bottle.fresh(); this.vm.wear(characterOf(o.tool).cloth); this.reel.tape.wear(o.tool); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) { this.vm.wield(this.knife); this.reel.tape.carry({ knife: this.knife.id }); } else { const c = o.guns[this.slot]; void this.vm.equip(c.gun, c.paint, c.parts); this.reel.tape.carry(c); } this.live?.hold(this.held); this.live?.wear(o.tool); const shade = this.shade; if (shade) void heldModel(this.held).then((m) => shade.take(m)); }
+  hold() { if (!this.kept && this.phase !== "playing" && this.phase !== "paused") this.outfit = outfit(this.kitted, this.live?.rules); const o = this.outfit; this.bottle.fresh(); this.vm.wear(characterOf(o.tool).cloth); this.reel.tape.wear(o.tool); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) { this.vm.wield(this.knife); this.reel.tape.carry({ knife: this.knife.id }); } else { const c = o.guns[this.slot]; void this.vm.equip(c.gun, c.paint, c.parts); this.reel.tape.carry(c); } this.live?.hold(this.held); this.live?.wear(o.tool); const shade = this.shade; if (shade) void heldModel(this.held).then((m) => shade.take(m)); }
   /** Brings up another slot, looking through whichever sight that gun was left on. */
   private bring(slot: 0 | 1 | 2) { this.slot = slot; this.ads = this.pendingBolt = this.recoil.string = 0; this.cant = this.sides[slot] && this.gun.side ? 1 : 0; this.hold(); if (this.kept) this.range!.clear(); }
   /** What's in your hands, as the others see it. */
@@ -408,7 +408,7 @@ export class Game {
     this.physics(); this.refit(); if (move) { this.gadgets.rest(); b.back(this.player); this.shake = this.drop = 0; }
   }
   /** How you are this frame, for the tutorial to judge. */
-  private seen(dt: number): Seen { const a = this.act; return { p: this.player, held: (k) => this.input.down.has(k), ads: this.ads, dt, reload: a.kind === "reload" ? { t: a.t, seat: loads(this.rifle).seat } : null }; }
+  private seen(dt: number): Seen { const a = this.act; return { p: this.player, held: (k) => this.input.down.has(k), ads: this.ads, aimed: this.adsHeld, dt, reload: a.kind === "reload" ? { t: a.t, seat: loads(this.rifle).seat } : null }; }
   /** How fast time runs while you play: slowed by the sandbox's switch and by a lesson that's teaching you a sequence. */
   private get pace() { return this.phase === "playing" ? (this.sandbox?.slow ? SLOWMO : 1) * (this.tutorial?.time ?? 1) : 1; }
   private hear(c: Told) { this.tutorial?.hear(c, this.seen(0)); }

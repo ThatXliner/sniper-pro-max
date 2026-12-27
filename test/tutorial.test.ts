@@ -4,7 +4,9 @@ import type { Action, Input } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
 import { Nav } from "../src/game/nav";
 import { Player } from "../src/game/player";
-import { Cadence, CHEER, GROUPS, LESSONS, runOf, SLOW, Tutorial, type Cue, type Light, type Seen } from "../src/game/tutorial";
+import { loadSettings } from "../src/game/config";
+import { outfit } from "../src/game/outfit";
+import { Cadence, CHEER, lend, GROUPS, LESSONS, runOf, SLOW, Tutorial, type Cue, type Light, type Seen } from "../src/game/tutorial";
 import { buildKit } from "../src/world/build";
 import { cardOf, CATALOGUE } from "../src/world/catalogue";
 import yard from "../src/world/maps/yard";
@@ -260,14 +262,29 @@ describe("the gun lessons listen for what your hands do", () => {
     expect(judge("flat", [{ kind: "hit", walls: 0, gun: "Intervention" }])).toBe(true); expect(judge("flat", [{ kind: "hit", walls: 0, gun: "Sharps 1874" }])).toBe(false);
     expect(judge("drop", [{ kind: "hit", walls: 0, gun: "Sharps 1874" }])).toBe(true); expect(judge("drop", [{ kind: "hit", walls: 0, gun: "Intervention" }])).toBe(false);
   });
-  test("the bolt wants two scoped shots, and a shot from the hip starts again", () => {
-    expect(judge("bolt", [{ kind: "shot", scoped: true }, { kind: "shot", scoped: true }], 1)).toBe(true);
-    expect(judge("bolt", [{ kind: "shot", scoped: true }, { kind: "shot", scoped: false }, { kind: "shot", scoped: true }], 1)).toBe(false);
+  /** The bolt as you'd play it: each entry is a shot, or how far into the scope you are for a frame, with `aimed` whether you're still holding to aim. */
+  const bolt = (...go: (Cue | { ads: number; aimed?: boolean })[]) => {
+    const { t, done } = play("bolt"), p = new Player(world), steps: string[] = [];
+    for (const g of go) { const s: Seen = { p, held: () => false, ads: "ads" in g ? g.ads : 1, aimed: "ads" in g ? (g.aimed ?? true) : true, dt: D }; if ("kind" in g) t.hear(g, s); else t.tick(s); steps.push(t.beats(s)?.map((b) => b.light).join(",") ?? "done"); }
+    return { done: done.has("bolt"), steps, note: t.note?.say };
+  };
+  const shot: Cue = { kind: "shot", scoped: true }, out = { ads: 0.1 }, back = { ads: 1 };
+  test("the bolt is a shot through the scope, back in it without letting go, and another", () => {
+    const r = bolt(back, shot, out, back, shot);
+    expect(r.done).toBe(true);
+    // the card ticks off "Shot one", waits on "Back in the scope", then lights "Shot two"
+    expect(r.steps.slice(0, 4)).toEqual(["open,next,next", "done,wait,next", "done,wait,next", "done,done,open"]);
+  });
+  test("letting go between shots, or a shot from the hip, starts it again and says so", () => {
+    const go = bolt(back, shot, { ads: 0.1, aimed: false }, back, shot); expect(go.done).toBe(false); expect(go.note).toBe("You let go. Keep holding it.");
+    const hip = bolt(back, shot, out, back, { kind: "shot", scoped: false }, shot); expect(hip.done).toBe(false);
+    // two shots without dropping out and coming back aren't the bolt
+    expect(bolt(back, shot, shot).done).toBe(false);
   });
   test("a reload cut short counts, and so does a hit through a wall, and a cooked grenade", () => {
     expect(judge("cancel", [{ kind: "cancel" }])).toBe(true); expect(judge("cancel", [{ kind: "shot", scoped: false }])).toBe(false);
     expect(judge("wall", [{ kind: "hit", walls: 1, gun: "Intervention" }])).toBe(true); expect(judge("wall", [{ kind: "hit", walls: 0, gun: "Intervention" }])).toBe(false);
-    expect(judge("cook", [{ kind: "throw", cooked: 2 }])).toBe(true); expect(judge("cook", [{ kind: "throw", cooked: 0.3 }])).toBe(false);
+    expect(judge("cook", [{ kind: "throw", cooked: 1.05 }])).toBe(true); expect(judge("cook", [{ kind: "throw", cooked: 0.6 }])).toBe(false);
   });
 });
 
@@ -310,8 +327,19 @@ describe("a run is a list of lessons, played back to back", () => {
     expect(LESSONS.filter((l) => l.flow).map((l) => l.at)).toEqual(["alley", "alley", "alley", "alley"]);
   });
   test("its words name the player's own keys and no number a rebalance would change", () => {
-    for (const l of LESSONS) { const say = l.say((a) => `<kbd>${a}</kbd>`); expect(say + l.blurb + l.name).not.toMatch(/\d/); expect(say.length).toBeLessThan(220); for (const m of say.matchAll(/<kbd>(\w+)<\/kbd>/g)) expect(["forward", "back", "left", "right", "jump", "sprint", "slide", "dive", "reload", "secondary", "ads", "nade"]).toContain(m[1]!); }
+    for (const l of LESSONS) { const say = l.say((a) => `<kbd>${a}</kbd>`); expect(say + l.blurb + l.name).not.toMatch(/\d/); expect(say.length).toBeLessThan(220); for (const m of say.matchAll(/<kbd>(\w+)<\/kbd>/g)) expect(["forward", "back", "left", "right", "jump", "sprint", "slide", "dive", "reload", "secondary", "ads", "nade", "fire"]).toContain(m[1]!); }
   });
+});
+
+describe("every lesson hands you its own gun", () => {
+  test("bullet drop then the bolt: the Sharps, then the Intervention, though both are on the range", () => {
+    const { t } = play("drop", "bolt"), settings = loadSettings(), held = () => outfit(lend(settings, t.gun)).guns[0].gun.id, seen: Seen = { p: new Player(world), held: () => false, ads: 0, dt: D }, went: [string, boolean, string][] = [];
+    t.onGo = (l, move) => went.push([l.id, move, held()]);
+    expect(held()).toBe("sharps");
+    t.hear({ kind: "hit", walls: 0, gun: "Sharps 1874" }, seen); for (let s = 0; s < CHEER + 0.1; s += D) t.tick(seen);
+    expect(went).toEqual([["bolt", false, "intervention"]]);
+  });
+  test("a lesson that lends nothing leaves you your own", () => { const s = loadSettings(); expect(lend(s, null)).toBe(s); });
 });
 
 describe("the yard", () => {

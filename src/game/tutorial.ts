@@ -1,7 +1,7 @@
 import type { Action } from "../engine/keys";
 import { STANDS, TARGETS, type Place } from "../world/maps/yard/layout";
 import type { V3 } from "../world/parts/forms";
-import { weaponOf, type Legs, type SandboxSetup } from "./config";
+import { PISTOL, plain, weaponOf, type Legs, type SandboxSetup, type Settings } from "./config";
 import { CARVE, JUMP, SLIDE, SPRINT, TURNING, WALK, type MoveEvent, type Player } from "./player";
 
 /*
@@ -20,9 +20,10 @@ export type Cue =
   | /** a reload cut short by swapping guns once the magazine was in */ { kind: "cancel" }
   | { kind: "throw"; cooked: number };
 /** How you are each frame. */
-export interface Seen { p: Player; held: (a: Action) => boolean; /** 0 to 1, how far into the sights you are */ ads: number; dt: number; /** how far through a reload you are, and how far the new magazine goes in at, as shares of it */ reload?: { t: number; seat: number } | null }
+export interface Seen { p: Player; held: (a: Action) => boolean; /** 0 to 1, how far into the sights you are */ ads: number; /** wanting to be in the sights: the key held, or toggled on */ aimed?: boolean; dt: number; /** how far through a reload you are, and how far the new magazine goes in at, as shares of it */ reload?: { t: number; seat: number } | null }
 /** Watches one go at a drill. Either half answers true once it's done. */
-export interface Judge { hear?(c: Cue, s: Seen): boolean; tick?(s: Seen): boolean; /** how far into it you are, for a lesson that wants a few in a row */ progress?(): { n: number; of: number; what: string } }
+export interface Judge { hear?(c: Cue, s: Seen): boolean; tick?(s: Seen): boolean; /** how far into it you are, for a lesson that wants a few in a row */ progress?(): { n: number; of: number; what: string };
+  /** where you are in a lesson whose steps aren't keys pressed at a moment, shown on the card the way beats are */ steps?(): { name: string; keys: readonly Action[]; light: Light }[] }
 /** Says why a try didn't count, in a few plain words. */
 export type Fail = (why: string) => void;
 /** A speed to beat, marked on the speedometer. Where passing it is the point, passing it is what the judge looks for. */
@@ -189,25 +190,48 @@ export const LESSONS: Lesson[] = [
     }; },
   },
   {
-    id: "scope", group: "Guns", name: "Scope and zoom", blurb: "Aim down the scope and zoom.", at: "range", gun: "intervention", targets: TARGETS.near, say: (k) => `Hold ${k("ads")} to look through the scope, then roll the mouse wheel to zoom in and out.`,
+    id: "scope", group: "Guns", name: "Scope and zoom", blurb: "Aim down the scope and zoom.", at: "range", gun: "intervention", targets: TARGETS.near, say: (k) => `Hold ${k("ads")} to look through the scope. While you're in it, roll the mouse wheel to zoom in or out.`,
     watch: () => ({ hear: (c, { ads }) => c.kind === "zoom" && ads > 0.5 }),
   },
-  { id: "flat", group: "Guns", name: "A flat shot", blurb: "A fast bullet goes where you aim.", at: "range", gun: "intervention", targets: [TARGETS.far], say: () => "Hit the target at the far end. The Intervention's bullet barely falls, so aim right at it.", watch: () => ({ hear: (c) => c.kind === "hit" && c.gun === weaponOf("intervention")?.name }) },
-  { id: "drop", group: "Guns", name: "Bullet drop", blurb: "A slow bullet falls. Aim high.", at: "range", gun: "sharps", targets: [TARGETS.far], say: () => "Hit the target at the far end with the Sharps. Its bullet is slow and falls a long way, so aim above it.", watch: () => ({ hear: (c) => c.kind === "hit" && c.gun === weaponOf("sharps")?.name }) },
+  { id: "flat", group: "Guns", name: "A flat shot", blurb: "A fast bullet goes where you aim.", at: "range", gun: "intervention", targets: [TARGETS.far], say: (k) => `Hold ${k("ads")} to scope in, put the crosshair right on the far target and press ${k("fire")}. The Intervention's bullet is fast and barely falls.`, watch: () => ({ hear: (c) => c.kind === "hit" && c.gun === weaponOf("intervention")?.name }) },
+  { id: "drop", group: "Guns", name: "Bullet drop", blurb: "A slow bullet falls. Aim high.", at: "range", gun: "sharps", targets: [TARGETS.far], say: (k) => `The Sharps' bullet is slow and falls a long way, so scope in with ${k("ads")} and aim above the far target. It reloads after every shot. See where you miss, and aim higher.`, watch: () => ({ hear: (c) => c.kind === "hit" && c.gun === weaponOf("sharps")?.name }) },
   {
-    id: "bolt", group: "Guns", name: "The bolt", blurb: "Stay on the scope between shots.", at: "range", gun: "intervention", targets: TARGETS.near, say: (k) => `Shoot through the scope. Working the bolt takes your eye off it, but keep holding ${k("ads")} and you come straight back in. Fire twice without letting go.`,
-    watch: () => { let n = 0; return { hear: (c) => { if (c.kind !== "shot") return false; n = c.scoped ? n + 1 : 0; return n >= 2; }, tick: ({ ads }) => { if (ads < 0.05) n = 0; return false; } }; },
+    id: "bolt", group: "Guns", name: "The bolt", blurb: "Stay on the scope between shots.", at: "range", gun: "intervention", targets: TARGETS.near, say: (k) => `After each shot a bolt-action rifle takes you out of the scope while you work the bolt. Keep ${k("ads")} held and you go straight back in. Shoot, wait to come back in, shoot again.`,
+    // a shot through the scope, back in the scope without letting go, and another
+    watch: (fail) => { let stage: 0 | 1 | 2 = 0, out = false; return {
+      hear: (c) => {
+        if (c.kind !== "shot") return false;
+        if (!c.scoped) { if (stage > 0) fail("That one was from the hip. Wait until you're back in the scope."); stage = 0; return false; }
+        if (stage === 2) return true; stage = 1; out = false; return false;
+      },
+      tick: ({ ads, aimed }) => {
+        if (stage > 0 && aimed === false) { stage = 0; fail("You let go. Keep holding it."); }
+        if (stage === 1) { if (ads < 0.5) out = true; else if (out && ads > 0.9) stage = 2; }
+        return false;
+      },
+      steps: () => [
+        { name: "Shot one", keys: ["fire"], light: stage === 0 ? "open" : "done" },
+        { name: "Back in the scope", keys: ["ads"], light: stage === 1 ? "wait" : stage === 2 ? "done" : "next" },
+        { name: "Shot two", keys: ["fire"], light: stage === 2 ? "open" : "next" },
+      ],
+    }; },
   },
-  { id: "cancel", group: "Guns", name: "Cut a reload short", blurb: "Swap guns to skip the end of a reload.", at: "range", gun: "intervention", targets: TARGETS.near, say: (k) => `Press ${k("reload")}, and the moment the new magazine is in, press ${k("secondary")}. Swapping guns skips the rest of the reload.`, watch: () => ({ hear: (c) => c.kind === "cancel" }),
+  { id: "cancel", group: "Guns", name: "Cut a reload short", blurb: "Swap guns to skip the end of a reload.", at: "range", gun: "intervention", targets: TARGETS.near, say: (k) => `Press ${k("reload")}. When the new magazine clicks in, ${k("secondary")} lights up below: press it then. Swapping guns skips the rest of the reload.`, watch: () => ({ hear: (c) => c.kind === "cancel" }),
     beats: [
       { name: "Reload", keys: ["reload"], here: ({ reload }) => !reload, open: always, quiet: true },
       { name: "Swap", keys: ["secondary"], here: ({ reload }) => !!reload, open: ({ reload: r }) => !!r && r.t >= r.seat, early: ({ reload: r }) => !!r && r.t < r.seat, tips: { early: "Wait for the new magazine to go in.", late: "Swap the moment it's in." } },
     ],
   },
-  { id: "wall", group: "Guns", name: "Through a wall", blurb: "Shoot someone behind thin cover.", at: "booth", gun: "intervention", targets: [TARGETS.booth], say: () => "Rounds go through thin walls. Shoot the target hiding behind the plywood.", watch: () => ({ hear: (c) => c.kind === "hit" && c.walls > 0 }) },
-  { id: "cook", group: "Guns", name: "Cook a grenade", blurb: "Hold a grenade so it goes off as it lands.", at: "pit", gun: "intervention", targets: [TARGETS.pit], say: (k) => `Hold ${k("nade")} to pull the pin and keep holding through the ticks, then let go to throw. Cooked, it goes off as it lands.`, watch: () => ({ hear: (c) => c.kind === "throw" && c.cooked >= 1.2 }) },
+  { id: "wall", group: "Guns", name: "Through a wall", blurb: "Shoot someone behind thin cover.", at: "booth", gun: "intervention", targets: [TARGETS.booth], say: () => "A target is hiding right behind the middle of the plywood wall ahead. You can't see it, but rounds go through thin walls, so shoot through the plywood.", watch: () => ({ hear: (c) => c.kind === "hit" && c.walls > 0 }) },
+  {
+    id: "cook", group: "Guns", name: "Cook a grenade", blurb: "Hold a grenade so it goes off as it lands.", at: "pit", gun: "intervention", targets: [TARGETS.pit], say: (k) => `Hold ${k("nade")} to pull the pin. Keep holding until you hear the first tick, then let go to throw it into the pit. Cooked, it goes off as it lands.`,
+    // the first tick comes a second after the pin, the way the game plays it
+    watch: (fail) => ({ hear: (c) => { if (c.kind !== "throw") return false; if (c.cooked >= 1) return true; fail("Thrown too soon. Hold it until the first tick."); return false; } }),
+  },
 ];
 
+/** Your settings with a lesson's gun lent: it as it comes, with a pistol and a frag. With none lent, your own. */
+export const lend = (s: Settings, gun: string | null): Settings => { const i = gun ? s.loadouts.findIndex((l) => l.rifle === gun) : -1; return i < 0 ? s : { ...s, pick: i, second: PISTOL.id, loadouts: s.loadouts.map((l, j) => (j === i ? plain(gun!) : l)) }; };
 /** The lessons with these ids, in gallery order, whatever order they were picked in. */
 export const runOf = (ids: Iterable<string>) => { const want = new Set(ids); return LESSONS.filter((l) => want.has(l.id)); };
 /** Seconds to enjoy having done one before the next begins. */
@@ -290,7 +314,7 @@ export class Tutorial {
   /** how far into a lesson that wants a few in a row you are */ get progress() { return this.passed || this.judge === this.slowJudge ? null : (this.judge.progress?.() ?? null); }
   /** which go this is, for a lesson done once slowed down and once at full speed */ get goes() { return this.slowed && !this.over ? { n: Math.min(this.tries + 1, 2), of: 2 } : null; }
   /** Each beat's name, keys and how it looks now, while there's a sequence to show. */
-  beats(s: Seen) { const c = this.cadence; if (!c || this.over || this.passed) return null; const l = c.lights(s); return c.beats.map((b, i) => ({ name: b.name, keys: b.keys, light: l[i]! })); }
+  beats(s: Seen) { if (this.over || this.passed) return null; const c = this.cadence; if (!c) return this.judge.steps?.() ?? null; const l = c.lights(s); return c.beats.map((b, i) => ({ name: b.name, keys: b.keys, light: l[i]! })); }
   /** Starts the run's lesson `i` from the top. You're put on its spot unless it's where you already are and `move` is false. */
   go(i: number, move = true) {
     const was = this.lesson.at; this.at = Math.max(0, Math.min(this.run.length - 1, i)); this.judge = this.lesson.watch(this.fail); this.cheer = 0; this.over = false; this.ready();
