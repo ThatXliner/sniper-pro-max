@@ -163,7 +163,7 @@ function slope(k: Kit, accent: number) {
 
 // ---------------------------------------------------------------- the woods up the west side
 function woods(k: Kit, st: Style) {
-  const p = PATROL, b = building(k, { ...p, floors: 1, style: { ...st, storey: 3, wall: paint("wood", plan.by(0xd87858, 0x88a8a8)), upper: undefined }, ridge: "z", doors: [["z-", -60.5], ["x+", 54.5]], windows: [["x+", 50.6]], dress: ["office"], chimneys: [[-62, 55]] }); eaves(k, p, p.y + 3, "z", 0.42, 1.1, plan.by(0xe0b080, 0xc8b8a0)); plan.guard(b.windows[0]!); plan.guard(b.doors[0]!.slice(0, 1));
+  const p = PATROL, b = building(k, { ...p, floors: 1, style: { ...st, storey: 3, wall: paint("wood", plan.by(0xd87858, 0x88a8a8)), upper: undefined }, ridge: "z", doors: [["z-", -60.5], ["x+", 54.5]], windows: [["x+", 50.6]], dress: ["office"], chimneys: [[-62, 55]] }); eaves(k, p, p.y + 3, "z", 0.42, 1.1, plan.by(0xe0b080, 0xc8b8a0), { skip: (u, e) => e > 0 && u > 51 && u < 56 }); plan.guard(b.windows[0]!); plan.guard(b.doors[0]!.slice(0, 1));
   signboard({ k, side: "x+", at: p.x1 }, "PATROL", 52.7, p.y + 2.72, 0.3, { board: paint("paint", 0xc8362c) });
   lookout(k, -66, land.sit(-66, 26, 1.6), 26, -1, 3.6); snowFence(k, land, [-68, 38], [-57, 37], 1); snowFence(k, land, [-47, 74], [-56, 77], 1); snowFence(k, land, [-73, 66], [-65, 70], 1);
   berm(k, land, [[-55, 30], [-49, 28.6]], 1.1, 1.3); berm(k, land, [[-64, 12], [-57, 11]], 1.1, 1.3); boulder(k, at(-70, 14), 1.8, 2.4, { snow: true }); boulder(k, at(-54.6, 41), 1.2, 1.5, { snow: true }); boulder(k, at(-70, 78), 1.6, 2, { snow: true });
