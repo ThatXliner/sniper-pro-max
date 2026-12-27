@@ -2,7 +2,7 @@ import type { Kit, MapPlan } from "../kit";
 import { building, glazing, mass, STYLES, surround, type Built, type Style } from "../parts/buildings";
 import { around, beam, paint, pole, prism, type V2, type V3 } from "../parts/forms";
 import { pine } from "../parts/green";
-import { lathe, luck, near, seen } from "../parts/hand";
+import { instead, lathe, luck, lump, near, seen, uneven } from "../parts/hand";
 import { boulder, ground, hemIn, horizon, noise, scatter, smooth, type Land } from "../parts/ground";
 import { bulbs, item, signboard } from "../parts/inside";
 import { lit } from "../parts/moods";
@@ -12,7 +12,8 @@ import { bridge, landing, rail, stairs, takeoff, wallLamp } from "../parts/ways"
 import { bench, lampPost, umbrella } from "../parts/yard";
 import { unseen } from "../shapes";
 import { belfry, dormer, leanTo, oriel } from "./firstlift/houses";
-import { bar, bootRack, bunks, coats, firstAid, hireStand, homely, kicker, longTable, mapBench, picture, planTable, sledge, trophy, wallMap } from "./firstlift/rooms";
+import { clock, crowd, eaves, finish, icePillar, kickerBox, logs, runs, slit, startGate } from "./firstlift/outside";
+import { bar, bit, bootRack, bunks, coats, firstAid, hireStand, homely, kicker, longTable, mapBench, picture, planTable, sledge, trophy, wallMap } from "./firstlift/rooms";
 import { berm, bullwheel, chair, engine, gate, groomer, icicles, lookout, mast, rope, sheaves, skis, snowFence, snowGun, snowman } from "./firstlift/things";
 
 /*
@@ -48,7 +49,7 @@ const land: Land = ground({
 });
 const at = (x: number, z: number, up = 0): V3 => land.at(x, z, up);
 
-const RED: Style = { ...STYLES.chalet, storey: UP, upper: paint("wood", 0xe08a58), inner: paint("siding", 0xe8c49a), floor: paint("woodLight", 0xf0e4d0), window: { ...STYLES.chalet.window, every: 3.9 }, roof: { kind: "gable", m: paint("snow", 0xf4f7fc), pitch: 0.42, over: 1.1 } };
+const RED: Style = { ...STYLES.chalet, crown: undefined, storey: UP, upper: paint("wood", 0xe08a58), inner: paint("siding", 0xe8c49a), floor: paint("woodLight", 0xf0e4d0), window: { ...STYLES.chalet.window, every: 3.9 }, roof: { kind: "gable", m: paint("snow", 0xf4f7fc), pitch: 0.42, over: 1.1 } };
 const PINE: Style = { ...RED, inner: paint("siding", 0xe0dcc8), wall: paint("limewash", 0xe6eef0), upper: paint("wood", 0x86a8a0), trim: paint("wood", 0x9a8468), window: { ...RED.window, shutters: [0xc8503c, 0xd8a03a] }, door: { ...RED.door, tint: 0x3f6a68 } };
 
 function half(k: Kit) {
@@ -78,11 +79,11 @@ function lodge(k: Kit, st: Style, accent: number) {
   // the terrace in front
   for (const s of [-1, 1]) { k.slab("blocks", s > 0 ? 5.4 : -16, s > 0 ? 16 : -5.4, LODGE - 0.6, LODGE + 0.04, 83.4, 92, { bevel: 0, tint: 0xd4dae0 }); for (const [x, z] of [[8.4, 86], [12.8, 87.4]] as const) { k.prop("wooden_picnic_table", s * x, LODGE + 0.04, z, 0.2 * s); if (x > 9) umbrella(k, [s * (x + 0.1), LODGE + 0.04, z - 1.9], { tints: [accent, 0xf4eee0] }); } skis(k, [s * 13.2, LODGE + 0.04, 91.2], Math.PI); }
   for (const s of [-1, 1]) berm(k, land, [[s * 16.6, 91], [s * 17, 84], [s * 9, 82.4]], 1, 1.1);
-  signboard({ k, side: "z-", at: 92 }, plan.by("RED LODGE", "FAR LODGE"), 10.6, DECK + 2.45, 0.42, { board: paint("wood", 0x3a2c24) });
+  signboard({ k, side: "z-", at: 92 }, plan.by("RED LODGE", "FAR LODGE"), 10, DECK - 0.42, 0.42, { board: paint("wood", 0x3a2c24) }); eaves(k, { x0: -15.5, x1: 15.5, z0: 92, z1: 106 }, LODGE + UP * 2, "x", 0.42, 1.1, plan.by(0xe0b080, 0xc8b8a0));
   for (const x of [-12.8, 12.6]) wallLamp({ k, side: "z-", at: 92 }, x, LODGE + 2.7); wallLamp({ k, side: "z+", at: 106 }, 3, LODGE + 2.7);
   // the two lodges were built by different families: one has rooms in the roof, the other a round tower
   if (plan.by(true, false)) for (const x of [-7.5, 7.5]) dormer(k, "z-", x, 93.8, LODGE + UP * 2 + 0.6, { wall: st.upper!, roof: st.roof.m, w: 2.6, h: 1.3, deep: 4 });
-  else { k.cyl("rubble", 17, LODGE - 0.6, 104.4, 2.5, 2.3, 9.8, 18, { tint: 0xe8e4e0 }); k.cyl("limewash", 17, LODGE + 9.2, 104.4, 2.5, 2.5, 0.25, 18, { tint: 0xf4f0e6 }); k.cyl("snow", 17, LODGE + 9.45, 104.4, 2.9, 0.05, 4, 18, { tint: 0xf4f7fc }); for (const y of [1.4, 4.6, 7.4]) for (const [side, u] of [["x+", 104.4], ["z-", 17]] as const) { const f = { k, side, at: side === "x+" ? 19.34 : 102.06 }; surround(f, u, LODGE + y, 0.6, 1.2, { m: paint("sandstone", 0xf0e8dc), inside: false, arch: true }); glazing(f, "lattice", u, LODGE + y, 0.6, 1.2, 0.02, 0xf0e4d0); } }
+  else { k.cyl("rubble", 17, LODGE - 0.6, 104.4, 2.5, 2.3, 9.8, 18, { tint: 0xe8e4e0 }); k.cyl("limewash", 17, LODGE + 9.2, 104.4, 2.5, 2.5, 0.25, 18, { tint: 0xf4f0e6 }); k.cyl("snow", 17, LODGE + 9.45, 104.4, 2.9, 0.05, 4, 18, { tint: 0xf4f7fc }); unseen(k, () => { for (const y of [1.4, 4.6, 7.4]) for (const [side, u] of [["x+", 104.4], ["z-", 17]] as const) { const f = { k, side, at: side === "x+" ? 19.34 : 102.06 }; surround(f, u, LODGE + y, 0.6, 1.2, { m: paint("sandstone", 0xf0e8dc), inside: false, arch: true }); glazing(f, "lattice", u, LODGE + y, 0.6, 1.2, 0.02, 0xf0e4d0); } }); for (const y of [1.4, 4.6, 7.4]) { const r = 2.5 - y * 0.0204; slit(k, "x+", 104.4, 17 + r, LODGE + y); slit(k, "z-", 17, 104.4 - r * 0.985, LODGE + y); } }
   const e = LODGE + UP * 2 - 0.42; icicles(k, [-15, e, 90.86], [-6, e, 90.86], 18); icicles(k, [6, e, 90.86], [15, e, 90.86], 18);
   return b;
 }
@@ -123,17 +124,18 @@ function hamlet(k: Kit, st: Style) {
     if (i === 2) { belfry(k, mx, h.z1 + 1.5, h.y - 0.4, { w: 3.4, h: 11.6, wall: s.wall, roof: plan.by(paint("zinc", 0x6aa890), paint("slate", 0x8a98a8)), cap: plan.by("onion", "spire"), frame: 0xf0e4d0, clock: true }); dormer(k, "z-", mx, h.z0 - 1.5, h.y, { wall: s.wall, roof: snow, w: 2.8, h: 2.7, deep: 1.6, kind: "door", frame: 0xf0e4d0, tint: 0x7a4a34 }); }
     // boards along the ridge, for whoever clears the snow. It's also the run-up
     const top = h.y + 5.8 + 5 * 0.42 + 0.16; k.slab("wood", mx - 0.75, mx + 0.75, top - 0.3, top + 0.12, h.z0 - 0.5, h.z1 + 0.5, { bevel: 0, tint: 0xc8a478 }); for (let z = h.z0 - 0.2; z < h.z1 + 0.5; z += 1.1) k.box("wood", mx, top + 0.115, z, 1.5, 0.03, 0.09, { solid: false, bevel: 0, tint: 0x9a7650 }); takeoff(k, [mx - 0.7, h.z0 - 0.45], [mx + 0.7, h.z0 - 0.45], top + 0.12);
+    if (i !== 1) eaves(k, h, h.y + 5.8, "z", 0.42, i ? 0.5 : 1.1, plan.by(0xe0b080, 0xc8b8a0), { struts: !i });
     const e = h.y + 5.8 - 0.42; if (i === 0) for (const g of [-1, 1]) icicles(k, [mx + g * 6.05, e, h.z0], [mx + g * 6.05, e, h.z1], 9);
     if (i < 1) item(k, "barrels", mx + 3.6, h.y, h.z0 - 0.05, Math.PI);
   }
   // steps up onto the lowest roof, by the woodshed
   const w = HOUSES[0]; landing(k, 32, 35, w.y + 2.3, 39, 45, { kind: "wood", legs: 0 }); { const z = 48.4, y = land.y(33.5, z); stairs(k, 33.5, y, z, "z-", 1.5, w.y + 2.3 - y, { kind: "open", run: z - 45, rails: [-1], rail: "wood", m: paint("woodLight", 0xd8b890) }); } k.slab("snow", 32.3, 34.9, w.y + 2.28, w.y + 2.4, 39.1, 42, { bevel: 0.05 });
-  for (let i = 0; i < 14; i++) pole(k, paint("wood", [0xd8b090, 0xc8a080][i % 2]!), [34.2 - Math.floor(i / 5) * 0.28, w.y + 0.16 + (i % 5) * 0.28, 40.3], [34.2 - Math.floor(i / 5) * 0.28, w.y + 0.16 + (i % 5) * 0.28, 41.8], 0.14, i < 5, 7);
+  unseen(k, () => { for (let i = 0; i < 5; i++) pole(k, paint("wood"), [34.2, w.y + 0.16 + i * 0.28, 40.3], [34.2, w.y + 0.16 + i * 0.28, 41.8], 0.14, true, 7); }); logs(k, 34.32, w.y - 0.06, 40.3, 41.8, 6, 5);
   // the lane between the houses
   bulbs(k, [22, 9.2, 47], [16.5, 8.4, 50], 9, 0.5, 5); pole(k, paint("wood", 0x9a7a5c), at(16.5, 50, -0.3), [16.5, 8.6, 50], 0.09, true);
   berm(k, land, [[19, 36], [25, 34.4], [30, 35]], 1.05, 1.3); berm(k, land, [[40, 58], [40.6, 66], [39.4, 72]], 1.1, 1.3); berm(k, land, [[17, 64], [17.6, 72]], 1, 1.2);
   // the board with today's times, as big as a house front
-  { const [bx, bz] = [17, 31.6], y = land.sit(bx, bz, 2.6); for (const e of [-1, 1]) k.box("wood", bx + e * 2.6, y - 0.4, bz, 0.26, 5.6, 0.26, { tint: 0xb88a5c }); k.box("paint", bx, y + 1.1, bz, 6, 4, 0.18, { tint: 0x24303a }); for (const e of [-1, 1] as const) { signboard({ k, side: e > 0 ? "z+" : "z-", at: bz + e * 0.09 }, "TODAY", bx, y + 4.5, 0.4, { board: paint("paint", 0xc8362c) }); for (let i = 0; i < 5; i++) { k.box("limewash", bx - 0.9, y + 1.5 + i * 0.55, bz + e * 0.1, 2.6 - (i % 3) * 0.4, 0.14, 0.02, { solid: false, bevel: 0, tint: 0xf0ece0 }); k.box("limewash", bx + 1.9, y + 1.5 + i * 0.55, bz + e * 0.1, 0.9, 0.14, 0.02, { solid: false, bevel: 0, tint: 0xf4c848 }); } } }
+  { const [bx, bz] = [17, 31.6], y = land.sit(bx, bz, 2.6); for (const e of [-1, 1]) k.box("wood", bx + e * 2.6, y - 0.4, bz, 0.26, 5.6, 0.26, { tint: 0xb88a5c }); k.box("paint", bx, y + 1.1, bz, 6, 4, 0.18, { tint: 0x24303a }); for (const e of [-1, 1] as const) { signboard({ k, side: e > 0 ? "z+" : "z-", at: bz + e * 0.09 }, "TODAY", bx, y + 4.5, 0.4, { board: paint("paint", 0xc8362c) }); runs(k, bx, y, bz + e * 0.09, e); } }
   bench(k, at(19.6, 53.6), -Math.PI / 2); snowman(k, at(19, 44), Math.PI + 0.4, plan.by(0xa8302c, 0x20242a)); skis(k, at(20.6, 41.4), -Math.PI / 2, 7); snowGun(k, at(38, 30), Math.PI - 0.3);
   return out;
 }
@@ -146,7 +148,7 @@ function slope(k: Kit, accent: number) {
   for (let i = 0; i < n; i++) {
     const z0 = a + i * d, z1 = z0 + d, y0 = land.y(WALK, z0), y1 = land.y(WALK, z1); if (i === 7) continue; // a way in, half way
     prism(k, paint("tyre", 0x8a8c90), "x", WALK - 0.95, WALK + 0.95, [[z0, y0 + 0.07], [z1, y1 + 0.07], [z1, y1 - 0.3], [z0, y0 - 0.3]]); for (let j = 0; j < 3; j++) k.box("plating", WALK, y0 + (y1 - y0) * (j / 3) + 0.07, z0 + (d * j) / 3, 1.7, 0.03, 0.06, { solid: false, bevel: 0, tint: 0xc8ccd0 });
-    for (const e of [-1, 1]) k.box("wood", WALK + e * 1.4, Math.min(y0, land.y(WALK + e * 1.4, z0)) - 0.2, z0 + 0.08, 0.16, 2.8 + 0.3, 0.16, { bevel: 0, tint: 0xa87c50 });
+    for (const e of [-1, 1]) k.box("wood", WALK + e * 1.4, Math.min(y0, land.y(WALK + e * 1.4, z0)) - 0.2, z0 + 0.08, 0.16, roof(z0) + 0.03 - Math.min(y0, land.y(WALK + e * 1.4, z0)) + 0.2, 0.16, { bevel: 0, tint: 0xa87c50 });
     for (let j = 0; j < 4; j++) beam(k, paint("wood", [0xc89a68, 0xb88a5c][j % 2]!), [WALK - 1.42, y0 + 0.12 + j * 0.27, z0], [WALK - 1.42, y1 + 0.12 + j * 0.27, z1], 0.05, 0.25); unseen(k, () => prism(k, wood, "x", WALK - 1.47, WALK - 1.37, [[z0, y0 - 0.2], [z1, y1 - 0.2], [z1, y1 + 1.05], [z0, y0 + 1.05]]));
     prism(k, wood, "x", WALK - 1.7, WALK + 1.7, [[z0, roof(z0)], [z1 + 0.05, roof(z1)], [z1 + 0.05, roof(z1) + 0.12], [z0, roof(z0) + 0.12]]); prism(k, paint("snow"), "x", WALK - 1.62, WALK + 1.62, [[z0, roof(z0) + 0.12], [z1, roof(z1) + 0.12], [z1, roof(z1) + 0.34], [z0, roof(z0) + 0.34]]);
   }
@@ -161,25 +163,25 @@ function slope(k: Kit, accent: number) {
 
 // ---------------------------------------------------------------- the woods up the west side
 function woods(k: Kit, st: Style) {
-  const p = PATROL, b = building(k, { ...p, floors: 1, style: { ...st, storey: 3, wall: paint("wood", plan.by(0xd87858, 0x88a8a8)), upper: undefined }, ridge: "z", doors: [["z-", -60.5], ["x+", 54.5]], windows: [["x+", 50.6]], dress: ["office"], chimneys: [[-62, 55]] }); plan.guard(b.windows[0]!); plan.guard(b.doors[0]!.slice(0, 1));
+  const p = PATROL, b = building(k, { ...p, floors: 1, style: { ...st, storey: 3, wall: paint("wood", plan.by(0xd87858, 0x88a8a8)), upper: undefined }, ridge: "z", doors: [["z-", -60.5], ["x+", 54.5]], windows: [["x+", 50.6]], dress: ["office"], chimneys: [[-62, 55]] }); eaves(k, p, p.y + 3, "z", 0.42, 1.1, plan.by(0xe0b080, 0xc8b8a0)); plan.guard(b.windows[0]!); plan.guard(b.doors[0]!.slice(0, 1));
   signboard({ k, side: "x+", at: p.x1 }, "PATROL", 52.7, p.y + 2.72, 0.3, { board: paint("paint", 0xc8362c) });
   lookout(k, -66, land.sit(-66, 26, 1.6), 26, -1, 3.6); snowFence(k, land, [-68, 38], [-57, 37], 1); snowFence(k, land, [-47, 74], [-56, 77], 1); snowFence(k, land, [-73, 66], [-65, 70], 1);
   berm(k, land, [[-55, 30], [-49, 28.6]], 1.1, 1.3); berm(k, land, [[-64, 12], [-57, 11]], 1.1, 1.3); boulder(k, at(-70, 14), 1.8, 2.4, { snow: true }); boulder(k, at(-54.6, 41), 1.2, 1.5, { snow: true }); boulder(k, at(-70, 78), 1.6, 2, { snow: true });
   // lips of the half-pipe, blue so you can see them
   for (const s of [-1, 1]) for (let z = 20; z < 60; z += 4) { const q = at(PIPE + s * 8.4, z), r = at(PIPE + s * 8.4, z + 4); beam(k, paint("paint", 0x3f8fd0), [q[0], q[1] + 0.05, q[2]], [r[0], r[1] + 0.05, r[2]], 0.16, 0.05); }
   for (const s of [-1, 1]) for (const z of [21, 34, 47, 60]) { const p = at(PIPE + s * 8.8, z); pole(k, paint("bark", 0xc8b090), [p[0], p[1] - 0.2, p[2]], [p[0], p[1] + 2.6, p[2]], 0.04); k.drape([p[0], p[1] + 2.55, p[2]], [p[0], p[1] + 1.9, p[2]], [p[0], p[1] + 1.8, p[2] + 1.1], [p[0], p[1] + 2.45, p[2] + 1.1], 0.1, [z % 2 ? 0x3f8fd0 : 0xf4c848]); }
-  k.box("woodLight", PIPE, land.sit(PIPE, 40, 1) - 0.1, 40, 1.6, 1.0, 3, { tint: 0xd84a34, bevel: 0.03 }); k.box("paint", PIPE, land.sit(PIPE, 40, 1) + 0.9, 40, 0.5, 0.06, 3.2, { tint: 0xc8ccd0, solid: false }); berm(k, land, [[PIPE - 3.4, 27], [PIPE + 1, 26]], 1.05, 1.2); berm(k, land, [[PIPE - 1, 53], [PIPE + 3.6, 54]], 1.05, 1.2);
+  k.box("woodLight", PIPE, land.sit(PIPE, 40, 1) - 0.1, 40, 1.6, 1.0, 3, { tint: 0xd84a34, bevel: 0.03 }); k.box("paint", PIPE, land.sit(PIPE, 40, 1) + 0.9, 40, 0.5, 0.06, 3.2, { tint: 0xc8ccd0, solid: false }); kickerBox(k, PIPE, land.sit(PIPE, 40, 1) - 0.1, 40); berm(k, land, [[PIPE - 3.4, 27], [PIPE + 1, 26]], 1.05, 1.2); berm(k, land, [[PIPE - 1, 53], [PIPE + 3.6, 54]], 1.05, 1.2);
   scatter(k, land, [-75, -53], [8, 118], 70, 4.6, (q, i) => pine(k, q, { h: k.rand(7, 13), snow: true, scots: i % 5 === 4 }), (x, z) => !(x < -61 && x > -71 && z > 15 && z < 32) && !(z > 34 && z < 46 && x > -70)); scatter(k, land, [-50, -20], [74, 112], 26, 5, (q) => pine(k, q, { h: k.rand(7, 12), snow: true }), (x, z) => !(x > -24 && z > 80));
 }
 
 // ---------------------------------------------------------------- the frozen stream
 function gully(k: Kit) {
   // the fall it comes from, stopped in January
-  const x = stream(98); for (let i = 0; i < 9; i++) { const u = x - 2.6 + i * 0.65, h = k.rand(2, 3.4); k.cyl("packIce", u, land.y(u, 93) - 0.4, 93.6 + k.rand(-0.4, 0.4), 0.5, 0.24, h, 8, { tint: 0xe8f6ff }); } boulder(k, at(x - 4.4, 94), 1.5, 2, { snow: true }); boulder(k, at(x + 4.4, 95), 1.7, 2.3, { snow: true });
+  const x = stream(98); for (let i = 0; i < 9; i++) { const u = x - 2.6 + i * 0.65, h = k.rand(2, 3.4); const y = land.y(u, 93) - 0.4, z = 93.6 + k.rand(-0.4, 0.4); instead(k, () => k.cyl("packIce", u, y, z, 0.5, 0.24, h, 8), (g) => icePillar(g, u, y, z, h)); } seen(k, (g) => { for (const [q, w] of [[-1.7, 1.5], [0.3, 1.8], [2, 1.3]] as const) lump(g, "snow", [x + q, land.y(x + q, 94) + 1.85, 94.35], [w, 0.95, 0.75], 0xf4f7fc, { rows: 3, seg: 10, dent: uneven(luck([q, 0, 94]), 0.12) }); }); boulder(k, at(x - 4.4, 94), 1.5, 2, { snow: true }); boulder(k, at(x + 4.4, 95), 1.7, 2.3, { snow: true });
   for (const [z, s] of [[70, 1], [52, -1], [31, 1], [16, -1]] as const) { const u = stream(z) + s * 2.1; boulder(k, at(u, z), 1.05, 1.25, { snow: true }); }
   bridge(k, [stream(42) - 6.6, land.y(stream(42) - 6.6, 42) + 0.05, 42], [stream(42) + 6.6, land.y(stream(42) + 6.6, 42) + 0.05, 42], { kind: "plank", w: 2.2, bed: land.y(stream(42), 42) - 0.2 });
   // a fisherman's hut on the far bank, and the trees behind it
-  const hx = 66, y = land.sit(hx, 62, 2.4); mass(k, { x0: hx - 2.6, x1: hx + 2.6, z0: 59, z1: 65, y: y - 0.2, floors: 1, style: { ...STYLES.chalet, storey: 2.7, wall: paint("wood", 0xc88858), base: undefined, roof: { kind: "gable", m: paint("snow", 0xf4f7fc), pitch: 0.5, over: 0.6 } }, faces: ["x-", "z-", "z+"], doors: [["x-", 62]] });
+  const hx = 66, y = land.sit(hx, 62, 2.4); mass(k, { x0: hx - 2.6, x1: hx + 2.6, z0: 59, z1: 65, y: y - 0.2, floors: 1, style: { ...STYLES.chalet, crown: undefined, storey: 2.7, wall: paint("wood", 0xc88858), base: undefined, roof: { kind: "gable", m: paint("snow", 0xf4f7fc), pitch: 0.5, over: 0.6 } }, faces: ["x-", "z-", "z+"], doors: [["x-", 62]] }); eaves(k, { x0: hx - 2.6, x1: hx + 2.6, z0: 59, z1: 65 }, y + 2.5, "z", 0.5, 0.6, 0xe0b080, { struts: false });
   snowFence(k, land, [63, 26], [71, 24], 1); berm(k, land, [[62, 48], [68, 46.6]], 1.1, 1.3); berm(k, land, [[62, 78], [69, 79]], 1.1, 1.3); berm(k, land, [[45, 24], [45.6, 30]], 1, 1.2); lookout(k, 68, land.sit(68, 12, 1.6), 12, -1, 3.4);
   scatter(k, land, [62, 75], [22, 118], 44, 4.6, (q) => pine(k, q, { h: k.rand(6, 12), snow: true }), (px, z) => Math.abs(z - 62) > 6 && Math.abs(z - 25) > 3); scatter(k, land, [36, 50], [54, 112], 30, 4.6, (q) => pine(k, q, { h: k.rand(6, 11), snow: true }), (px, z) => stream(z) - px > 5.6 && px > 39.5);
 }
@@ -204,16 +206,19 @@ function middle(k: Kit) {
   for (const s of [-1, 1]) for (const e of [-1, 1]) takeoff(k, [s * LINE - 0.75, e * 5.9], [s * LINE + 0.75, e * 5.9], HUTTOP);
   // the clock everybody skis home by
   const m = 0xd8402c; for (const s of [-1, 1]) { k.box("paint", s * 1, HUTTOP, 0, 0.3, 5.4, 0.3, { tint: m }); for (let i = 0; i < 3; i++) beam(k, paint("paint", m), [-1, HUTTOP + i * 1.75 + 0.1, 0.02 * s], [1, HUTTOP + i * 1.75 + 1.75, 0.02 * s], 0.09); } k.box("paint", 0, HUTTOP + 3.2, 0, 6.2, 0.3, 0.44, { tint: m }); for (const s of [-1, 1] as const) sheaves(k, s * LINE, HUTTOP + 3.05, 0, s, [-0.5, 0, 0.5]);
-  k.box("paint", 0, HUTTOP + 5.2, 0, 3, 3, 1.5, { tint: 0x2a3038, bevel: 0.08 }); k.box("snow", 0, HUTTOP + 8.2, 0, 3.3, 0.3, 1.8, { bevel: 0.1 }); for (const e of [-1, 1]) { const z = e * 0.77; k.cyl("limewash", 0, HUTTOP + 6.7, z - 0.03, 1.28, 1.28, 0.06, 32, { pitch: Math.PI / 2, solid: false, tint: 0xfffaf0 }); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; k.box("tyre", Math.sin(a) * 1.08, HUTTOP + 6.62 + Math.cos(a) * 1.08, z + e * 0.04, i % 3 ? 0.07 : 0.13, 0.16, 0.03, { solid: false, bevel: 0 }); } beam(k, paint("tyre"), [0, HUTTOP + 6.7, z + e * 0.05], [-e * 0.42, HUTTOP + 7.25, z + e * 0.05], 0.1, 0.03); beam(k, paint("tyre"), [0, HUTTOP + 6.7, z + e * 0.06], [e * 0.1, HUTTOP + 7.7, z + e * 0.06], 0.07, 0.03); }
+  k.box("paint", 0, HUTTOP + 5.2, 0, 3, 3, 1.5, { tint: 0x2a3038, bevel: 0.08 }); k.box("snow", 0, HUTTOP + 8.2, 0, 3.3, 0.3, 1.8, { bevel: 0.1 }); seen(k, (g) => { for (const e of [-1, 1]) clock(g, [0, HUTTOP + 6.7, e * 0.775], [0, 0, e], 1.3, { dial: 0xfffaf0, ink: 0x20242a, hour: 10, min: 8, rim: m }); for (const s of [-1, 1]) for (const [y, w] of [[0.12, 1.3], [2.86, 1.3]] as const) bit(g, "paint", s * 1.503, HUTTOP + 5.2 + y, 0, 0.012, 0.05, w, 0x5a6470); });
+  seen(k, (g) => { for (const e of [-1, 1]) { bit(g, "wood", 0, HUTTOP - 0.34, e * 6.05, 15.3, 0.26, 0.1, 0xb08a68); bit(g, "wood", e * 7.55, HUTTOP - 0.34, 0, 0.1, 0.26, 12.2, 0xb08a68); } });
   for (const s of [-1, 1]) { k.prop("wooden_picnic_table", s * 4.4, HUTTOP + 0.02, -0.4, Math.PI / 2); } snowman(k, [5.4, HUTTOP, 4.4], -0.7); snowman(k, [5.4, HUTTOP, -4.4], -2.4, 0x2f6fb0);
   signboard({ k, side: "x+", at: 7.5 }, "HALF WAY", 2.8, HUT + 2.75, 0.4, { board: paint("wood", 0x3a2c24) }); skis(k, [7.6, HUT, 2.6], Math.PI / 2, 8);
   // top of the run: the start hut, on a scaffold. Bottom: the finish
   const sy = land.sit(-62, 0, 3), S = sy + 2.4; landing(k, -66, -60, S, -3, 3, { kind: "wood", legs: sy - 0.6, rails: ["x0"] }); for (const e of [-1, 1]) { for (const [x0, x1] of e > 0 ? [[-66, -63.85], [-62.15, -60]] as const : [[-66, -60]] as const) rail(k, [x0, S, e * 2.95], [x1, S, e * 2.95], "wood"); k.box("wood", -65.6, S, e * 2.6, 0.18, 2.6, 0.18, { tint: 0xb88a5c }); k.box("wood", -61.6, S, e * 2.6, 0.18, 2.6, 0.18, { tint: 0xb88a5c }); } k.slab("snow", -66.4, -61, S + 2.6, S + 2.95, -3.3, 3.3, { bevel: 0.1 }); k.slab("wood", -65.7, -65.55, S, S + 2.6, -2.6, 2.6, { bevel: 0, tint: 0xd84a34 });
   { const x1 = -54.2, y1 = land.y(x1, 0); prism(k, paint("snow"), "z", -1.7, 1.7, [[-60, S], [x1, y1 + 0.04], [x1, y1 - 0.8], [-60, y1 - 0.8]]); } for (const e of [-1, 1]) k.box("paint", -60.1, S, e * 1.5, 0.1, 1.1, 0.1, { tint: 0xd84a34 }); stairs(k, -63, land.y(-63, 6.6), 3 + 3.6, "z-", 1.5, S - land.y(-63, 6.6), { kind: "open", run: 3.6, rail: "wood", rails: [1], m: paint("woodLight", 0xd8b890) });
+  startGate(k, -60.1, S); coats(k, [-65.53, S + 1.8, 1.55], Math.PI / 2, 4); wallMap(k, [-65.53, S + 0.85, -1.2], Math.PI / 2, 1.9, 1.2); seen(k, (g) => g.poly("woodLight", [[-66.38, S + 2.594, -3.28], [-61.02, S + 2.594, -3.28], [-61.02, S + 2.594, 3.28], [-66.38, S + 2.594, 3.28]], [0, -1, 0], [[-66.38, -3.28], [-61.02, -3.28], [-61.02, 3.28], [-66.38, 3.28]], 0xf0d0a0, false, false));
   signboard({ k, side: "x+", at: -61 }, "START", 0, S + 2.68, 0.36, { board: paint("paint", 0xc8362c) });
   const fx = 40, fy = land.y(fx, 0); for (const e of [-1, 1]) { k.box("paint", fx, land.y(fx, e * 7) - 0.3, e * 7, 0.9, 5, 0.9, { tint: e > 0 ? 0xd8402c : 0x2f7fa8, bevel: 0.1 }); } k.box("paint", fx, fy + 4.3, 0, 0.8, 1.2, 14.8, { tint: 0xf4f0e8, bevel: 0.1 }); signboard({ k, side: "x-", at: fx - 0.4 }, "FINISH", 0, fy + 4.7, 0.6); signboard({ k, side: "x+", at: fx + 0.4 }, "FINISH", 0, fy + 4.7, 0.6);
+  finish(k, fx, fy, [[-7, land.y(fx, -7), 0x2f7fa8], [7, land.y(fx, 7), 0xd8402c]]);
   bridge(k, [stream(0) - 6.4, land.y(stream(0) - 6.4, 0) + 0.05, 0], [stream(0) + 6.4, land.y(stream(0) + 6.4, 0) + 0.05, 0], { kind: "plank", w: 3, bed: land.y(stream(0), 0) - 0.2 });
-  for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) { const y = land.sit(44, s * 12, 1.6); k.slab("woodLight", 42 + i * 0.9, 42.9 + i * 0.9 + (i === 2 ? 0.7 : 0), y - 0.4, y + 0.45 + i * 0.45, s > 0 ? 9 : -16, s > 0 ? 16 : -9, { tint: [0xd8b080, 0xcca070, 0xd8b080][i]!, bevel: 0.02 }); } }
+  for (const s of [-1, 1]) { crowd(k, 42, land.sit(44, s * 12, 1.6), s > 0 ? 9 : -16, s > 0 ? 16 : -9); for (let i = 0; i < 3; i++) { const y = land.sit(44, s * 12, 1.6); k.slab("woodLight", 42 + i * 0.9, 42.9 + i * 0.9 + (i === 2 ? 0.7 : 0), y - 0.4, y + 0.45 + i * 0.45, s > 0 ? 9 : -16, s > 0 ? 16 : -9, { tint: [0xd8b080, 0xcca070, 0xd8b080][i]!, bevel: 0.02 }); } }
   // out past the edge
   hemIn(k, [-X, X], [-Z, Z], 38, -14); horizon(k, "snowyMountains", { r: 230, y: 4 }); for (let i = 0; i < 170; i++) { const a = k.rand(0, 6.28), q = k.rand(1.08, 1.75), x = Math.cos(a) * (X + 4) * q, z = Math.sin(a) * (Z + 4) * q; if (Math.abs(x) < X + 3 && Math.abs(z) < Z + 3) continue; pine(k, at(x, z), { h: k.rand(9, 16), snow: true, far: true }); }
 }
