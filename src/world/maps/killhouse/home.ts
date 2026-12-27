@@ -2,7 +2,7 @@
 import type { Kit } from "../../kit";
 import { linear, vertex } from "../../kit";
 import type { V2, V3 } from "../../parts/forms";
-import { blend, lathe, luck, lump, near, seen, turned, type Luck } from "../../parts/hand";
+import { blend, lathe, luck, near, seen, turned, type Luck } from "../../parts/hand";
 import { batch, noise, stick } from "../../parts/mesh";
 import { bottle, duck, mug, posy, scrap } from "../../parts/odds";
 import { place } from "../../parts/plan";
@@ -61,7 +61,7 @@ export function washer(k: Kit, x: number, z: number, yaw: number) {
     slabOn(g, f, "paint", -0.26, 0.74, -0.09, 0.84, 0, 0.012, 0xf0f0ec, "lrtb"); lathe(g, "paint", [0.06, 0.79, 0.29], [[0.042, 0], [0.036, 0.028], [0, 0.028]], { seg: 12, pitch: Math.PI / 2, tint: 0xe0e4e4 }); line(g, f, [0.06, 0.79], [0.085, 0.815], 0.007, 0.03, RED); for (let i = 0; i < 3; i++) disc(g, f, 0.15 + i * 0.045, 0.79, 0.013, 0.004, [0x3a9a5a, 0x8a9296, RED][i]!, 7);
     // the sock
     const b = batch(g, "cloth"), sock: V2[] = [[0.02, 0.3], [0.085, 0.3], [0.09, 0.14], [0.15, 0.1], [0.14, 0.06], [0.05, 0.065], [0.025, 0.12]]; void b; for (const [q, t] of [[[0, 1, 2, 6], 0x4a7a9a], [[2, 3, 4, 5, 6], 0xe8d8b0]] as [number[], number][]) shape(g, f, "cloth", [...q].reverse().map((i) => sock[i]!), 0.044, t);
-    lump(g, "paint", [-0.12, 0.9, -0.05], [0.1, 0.12, 0.075], () => linear(0xe87830) as V3, { seg: 8, rows: 3 }); say(g, front(0.034, -0.12), "SUDS", 0, 0.94, 0.045, 0xf8f4e8, 0.004, l); say(g, f, "50 SPIN OR DUCK", 0, 0.66, 0.02, 0x5a6266, 0.004);
+    carton(g, -0.12, 0.86, -0.06, 0.2, 0.27, 0.1, l, "SUDS", 0xe87830); say(g, f, "50 SPIN OR DUCK", 0, 0.66, 0.02, 0x5a6266, 0.004);
   });
 }
 
