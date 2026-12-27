@@ -57,7 +57,6 @@ const GUNS: Group[] = [
     { title: "Fire and reload", text: () => "{fire} fires. {reload} reloads. Once the new magazine has clicked in, swap guns, pull your knife or throw a grenade to skip the rest of the reload. Do it sooner and you've reloaded nothing. If a round was still in the gun, {fire} skips the rest too." },
     { title: "Aim", text: (c) => c.toggleAds ? "Tap {ads} to look down the sight, and again to come out. Settings can make it a hold instead." : "Hold {ads} to look down the sight. Settings can make it a tap on and a tap off instead." },
     { title: "Zoom", text: () => "Roll the mouse wheel while you're scoped to switch between a sight's two zoom levels, up for closer. Some sights only have one. When you aren't aiming, the wheel swaps between your two guns." },
-    { title: "Hold your breath", text: () => "Hold {sprint} while you're scoped to steady the sight." },
     { title: "Swap guns", text: () => "{primary} is your main gun, {secondary} your second, {knife} your knife. {loadout} picks another gun for your next spawn." },
   ] },
   { title: "Know your gun", entries: [
