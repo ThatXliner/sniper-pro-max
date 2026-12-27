@@ -133,5 +133,5 @@ export function trained(k: Kit, at: V3, right: V3, out: V3, name: string) {
   });
 }
 
-/** Years of rain on the garden wall: green at the foot, black runs under the coping. Four triangles for the whole of it. */
-export function rained(k: Kit, side: "x+" | "x-" | "z+" | "z-", at: number, a: number, b: number, y: number) { seen(k, (g) => { const l = luck([at, y, a], 208), f = { k: g, side, at }; strip(f, "grime", a, b, y, l(0.7, 1.0), { tint: 0x3a4424, strength: 0.75, slide: l(0, 1) }); strip(f, "runoff", a, b, y + 3.1 - 1.5, 1.5, { tint: 0x241c18, strength: 0.62, slide: l(0, 1) }); }); }
+/** Years of rain on the garden wall: black runs under the coping. Two triangles for the whole of it. */
+export function rained(k: Kit, side: "x+" | "x-" | "z+" | "z-", at: number, a: number, b: number, y: number) { seen(k, (g) => { const l = luck([at, y, a], 208), f = { k: g, side, at }; strip(f, "runoff", a, b, y + 3.1 - 1.1, 1.1, { tint: 0x241c18, strength: 0.62, slide: l(0, 1) }); }); }
