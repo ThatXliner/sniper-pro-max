@@ -4,7 +4,7 @@ import { around, beam, mix, on, paint, prism, solid, unseen, type Face, type Pai
 import { skin, surround } from "../../parts/buildings";
 import { hash } from "../../parts/mesh";
 import { place } from "../../parts/plan";
-import { ends, instead, lathe, luck, near, pare, seen } from "../../parts/hand";
+import { ends, instead, lathe, luck, near, pare, seen, under } from "../../parts/hand";
 import { bow } from "../../parts/round";
 import { write } from "../../parts/odds";
 import { rgb, skin as bent } from "../../parts/mesh";
@@ -34,12 +34,12 @@ export function tier(k: Kit, y: number, name: "boxes" | "gallery") {
     const [a, b, c, d, e, f] = [line[i]!, line[i + 1]!, fat[i]!, fat[i + 1]!, thin[i]!, thin[i + 1]!], m = name === "boxes" ? CREAM : paint("paint", 0xecd2a4);
     const front = () => { block(k, m, [[a[0], y - 0.42, a[1]], [e[0], y - 0.42, e[1]], [f[0], y - 0.42, f[1]], [b[0], y - 0.42, b[1]]], 1.34); block(k, m, [[c[0], y - 0.1, c[1]], [a[0], y - 0.1, a[1]], [b[0], y - 0.1, b[1]], [d[0], y - 0.1, d[1]]], 0.7, false);
     for (const [h, w] of [[y + 0.6, 0.05], [y - 0.14, 0.06], [y - 0.44, 0.05]] as const) beam(k, gilt, [c[0], h + w, c[1]], [d[0], h + w, d[1]], 0.05, w); plush(k, () => beam(k, paint("carpet", 0xb83a42), [(a[0] + e[0]) / 2, y + 0.98, (a[1] + e[1]) / 2], [(b[0] + f[0]) / 2, y + 0.98, (b[1] + f[1]) / 2], 0.26, 0.07)); }; if (i < 3 || i > n + 2) front(); else unseen(k, front);
-    const mx = (c[0] + d[0]) / 2, mz = (c[1] + d[1]) / 2, L = Math.hypot(d[0] - c[0], d[1] - c[1]), yaw = Math.atan2(d[0] - c[0], d[1] - c[1]); const panel = () => { k.box("enamel", mx, y + 0.06, mz, 0.05, 0.4, Math.min(1.1, L * 0.5), { yaw, solid: false, bevel: 0.01, tint: GILT }); k.box("rosePlaster", mx, y + 0.11, mz, 0.062, 0.3, Math.min(1, L * 0.45), { yaw, solid: false, bevel: 0, tint: 0xb85a58 }); }; if (i < 3 || i > n + 2) panel(); else unseen(k, panel);
+    const mx = (c[0] + d[0]) / 2, mz = (c[1] + d[1]) / 2, L = Math.hypot(d[0] - c[0], d[1] - c[1]), yaw = Math.atan2(d[0] - c[0], d[1] - c[1]); const panel = () => { k.box("enamel", mx, y + 0.06, mz, 0.05, 0.4, Math.min(1.1, L * 0.5), { yaw, solid: false, bevel: 0, tint: GILT }); k.box("rosePlaster", mx, y + 0.11, mz, 0.062, 0.3, Math.min(1, L * 0.45), { yaw, solid: false, bevel: 0, tint: 0xb85a58 }); }; if (i < 3 || i > n + 2) panel(); else unseen(k, panel);
     if (i % 3 === 1) { const ox = Math.cos(yaw), oz = -Math.sin(yaw), sg = ox * (0 - mx) + oz * (8 - mz) > 0 ? 1 : -1; seen(k, (g) => sconce(g, [mx + ox * sg * 0.035, y + 0.3, mz + oz * sg * 0.035], [ox * sg, oz * sg])); k.lamp([mx + ox * sg * 1.7, y + 0.8, mz + oz * sg * 1.7], 0xffdcb0, 15, 9); }
   }
   // round the back it's one true curve, gilt and plush and all, with a panel to every box
-  const side = Math.PI / n, m = name === "boxes" ? CREAM : paint("paint", 0xecd2a4), sweep = (p: Paint, q0: number, q1: number, h0: number, h1: number, a: V2 = [0, Math.PI]) => bow(k, p, [0, y, MID], [q0, q1], [h0, h1], a, { side }), rub = (p: Paint, i: number, j: number) => shade(p.tint, 0.86 + 0.14 * hash(i, j + y));
-  sweep(m, R, R + 0.14, -0.42, 0.92); sweep(m, R - 0.16, R, -0.1, 0.6); for (const [h, w] of [[0.6, 0.05], [-0.14, 0.06], [-0.44, 0.05]] as const) sweep(gilt, R - 0.185, R - 0.12, h + w / 2, h + w * 1.5); plush(k, () => sweep(paint("carpet", 0xb83a42), R - 0.06, R + 0.2, 0.9, 1.015));
+  const side = Math.PI / n, m = name === "boxes" ? CREAM : paint("paint", 0xecd2a4), sweep = (p: Paint, q0: number, q1: number, h0: number, h1: number, a: V2 = [0, Math.PI], bare: NonNullable<Parameters<typeof bow>[6]["bare"]> = ["out"]) => bow(k, p, [0, y, MID], [q0, q1], [h0, h1], a, { side, bare }), rub = (p: Paint, i: number, j: number) => shade(p.tint, 0.86 + 0.14 * hash(i, j + y));
+  sweep(m, R, R + 0.14, -0.42, 0.92, [0, Math.PI], ["top"]); sweep(m, R - 0.16, R, -0.1, 0.6); for (const [h, w] of [[0.6, 0.05], [-0.14, 0.06], [-0.44, 0.05]] as const) sweep(gilt, R - 0.185, R - 0.12, h + w / 2, h + w * 1.5); plush(k, () => sweep(paint("carpet", 0xb83a42), R - 0.06, R + 0.2, 0.9, 1.015, [0, Math.PI], ["ends"]));
   // the last stretch, up against the frame of the stage
   seen(k, (g) => { for (const s of [-1, 1]) { const part = (p: Paint, q0: number, q1: number, h0: number, h1: number) => g.slab(p.surf, s * q0, s * q1, y + h0, y + h1, 0.02, 0.4, { bevel: 0, tint: p.tint }); part(m, R, R + 0.14, -0.42, 0.92); part(m, R - 0.16, R, -0.1, 0.6); for (const [h, w] of [[0.6, 0.05], [-0.14, 0.06], [-0.44, 0.05]] as const) part(gilt, R - 0.185, R - 0.135, h + w / 2, h + w * 1.5); plush(g, () => part(paint("carpet", 0xb83a42), R - 0.06, R + 0.2, 0.9, 1.015)); } });
   for (let i = 0; i < n; i++) { const c = (i + 0.5) * side, w = Math.min(1.1, side * R * 0.5) / 2 / R; sweep(paint("enamel", rub(gilt, i, 1)), R - 0.19, R - 0.15, 0.06, 0.46, [c - w, c + w]); sweep(paint("rosePlaster", rub(paint("rosePlaster", 0xb85a58), i, 2)), R - 0.197, R - 0.15, 0.11, 0.41, [c - w * 0.9, c + w * 0.9]); }
@@ -55,10 +55,10 @@ export function tier(k: Kit, y: number, name: "boxes" | "gallery") {
 }
 /** Gilt chair with an oval back and a red seat, made once for all of them. */
 const chair = mould((g) => {
-  for (const e of [-1, 1]) { rod(g, "enamel", [e * 0.17, 0, 0.18], [e * 0.2, 0.42, 0.19], 0.014, 0xd8a850, 5, 0.026); rod(g, "enamel", [e * 0.18, 0, -0.24], [e * 0.15, 0.42, -0.17], 0.014, 0xd8a850, 5, 0.026); rod(g, "enamel", [e * 0.12, 0.42, -0.18], [e * 0.13, 0.66, -0.215], 0.022, 0xd8a850, 5, 0.018); }
+  for (const e of [-1, 1]) { rod(g, "enamel", [e * 0.17, 0, 0.18], [e * 0.2, 0.42, 0.19], 0.014, 0xd8a850, 4, 0.026); rod(g, "enamel", [e * 0.18, 0, -0.24], [e * 0.15, 0.42, -0.17], 0.014, 0xd8a850, 4, 0.026); rod(g, "enamel", [e * 0.12, 0.42, -0.18], [e * 0.13, 0.66, -0.215], 0.022, 0xd8a850, 3, 0.018); }
   g.box("enamel", 0, 0.4, 0, 0.45, 0.055, 0.42, { bevel: 0, tint: 0xd8a850 });
   plush(g, () => { lathe(g, "carpet", [0, 0.45, 0.005], [[0.25, 0], [0.24, 0.045], [0, 0.075]], { seg: 8, yaw: Math.PI / 8, tint: RED, dent: (u) => 1 + 0.1 * Math.abs(Math.sin(u * Math.PI * 4 + Math.PI / 2)) }); lathe(g, "carpet", [0, 0.77, -0.205], [[0.155, 0], [0.13, 0.03], [0, 0.045]], { seg: 10, pitch: Math.PI / 2 - 0.14, tint: RED, dent: (u) => 1 + 0.16 * Math.abs(Math.sin(u * Math.PI * 2)) }); });
-  lathe(g, "enamel", [0, 0.77, -0.205], [[0, -0.03], [0.19, -0.025], [0.2, 0.005], [0.15, 0.022]], { seg: 10, pitch: Math.PI / 2 - 0.14, tint: 0xd8a850, dent: (u) => 1 + 0.16 * Math.abs(Math.sin(u * Math.PI * 2)) }); lathe(g, "enamel", [0, 0.99, -0.24], [[0.045, 0], [0.03, 0.03], [0, 0.05]], { seg: 6, tint: 0xd8a850 });
+  lathe(g, "enamel", [0, 0.77, -0.205], [[0, -0.03], [0.2, -0.012], [0.15, 0.022]], { seg: 10, pitch: Math.PI / 2 - 0.14, tint: 0xd8a850, dent: (u) => 1 + 0.16 * Math.abs(Math.sin(u * Math.PI * 2)) }); lathe(g, "enamel", [0, 0.99, -0.24], [[0.045, 0], [0, 0.05]], { seg: 5, tint: 0xd8a850 });
 });
 /** People pushed them back as they left, so none of them stands quite where it did. */
 export function seat(k: Kit, x: number, y: number, z: number, yaw: number) { const l = luck([x, y, z], 3), a = yaw + l(-0.3, 0.3); unseen(k, () => { for (const [h, d, high] of [[0.4, 0, 0.1], [0.56, -0.19, 0.4]] as const) k.box("wood", x + Math.sin(yaw) * d, y + h, z + Math.cos(yaw) * d, 0.42, high, d ? 0.05 : 0.42, { yaw, solid: false, bevel: 0, tint: 0xc07848 }); }); cast(k, chair, [{ p: [x + l(-0.06, 0.06), y, z + l(-0.06, 0.06)], yaw: a, only: "carpet", tint: faded(l) }]); if (l.one(9)) seen(k, (g) => (l.one(3) ? topper(g, [x, y + 0.51, z]) : programme(g, x, y + 0.5, z, a + 0.6, 0xf4ead4))); }
@@ -80,9 +80,13 @@ export function stalls(k: Kit) {
 /** A tip-up seat, down and up, with the arm to its left. A brass number is screwed to the back for whoever sits behind. */
 const [down, folded] = [false, true].map((up) => mould((g) => {
   const back: V2[] = [[-0.245, 0.36], [0.245, 0.36], [0.255, 0.78], [0.14, 0.89], [-0.14, 0.89], [-0.255, 0.78]], big = back.map(([a, b]): V2 => [a * 1.06, b + (b > 0.5 ? 0.025 : -0.05)]);
-  plush(g, () => { prism(g, paint("carpet", RED), "z", 0.19, 0.27, back, false); if (up) g.box("carpet", 0, 0.4, 0.09, 0.45, 0.42, 0.09, { bevel: 0, tint: shade(RED, 0.94) }); else g.box("carpet", 0, 0.36, -0.01, 0.46, 0.11, 0.44, { bevel: 0.03, tint: RED }); });
-  prism(g, paint("enamel", 0x7a4030), "z", 0.26, 0.29, big, false); if (up) g.box("enamel", 0, 0.41, 0.035, 0.45, 0.4, 0.02, { bevel: 0, tint: 0x7a4030 }); g.poly("enamel", [[-0.035, 0.79, 0.292], [0.035, 0.79, 0.292], [0.035, 0.835, 0.292], [-0.035, 0.835, 0.292]], [0, 0, 1], [[0, 0], [0.07, 0], [0.07, 0.05], [0, 0.05]], GILT, false);
-  pare(g, () => g.box("enamel", -0.28, -0.05, 0.12, 0.035, 0.6, 0.2, { bevel: 0, tint: 0x3a2c28 }), ends); plush(g, () => g.box("carpet", -0.28, 0.56, 0.04, 0.06, 0.045, 0.4, { bevel: 0, tint: shade(RED, 0.8) }));
+  // no face where two pieces meet
+  plush(g, () => {
+    pare(g, () => prism(g, paint("carpet", RED), "z", 0.19, 0.27, back, false), (_x, y, z) => z > 0.9 || y < -0.9); if (up) pare(g, () => g.box("carpet", 0, 0.4, 0.09, 0.45, 0.42, 0.09, { bevel: 0, tint: shade(RED, 0.94) }), (_x, _y, z) => Math.abs(z) > 0.9 && z > 0);
+    else { const side: V2[] = [[0.2, 0.47], [-0.17, 0.475], [-0.235, 0.44], [-0.235, 0.375]]; bent(g, "carpet", [-0.23, 0.23].map((x) => side.map(([z, y]): V3 => [x, y, z])).reverse(), { tint: RED, soup: false, solid: false, crease: 0.5 }); for (const e of [-1, 1]) g.poly("carpet", (e < 0 ? [...side, [0.2, 0.36] as V2] : [...side, [0.2, 0.36] as V2].reverse()).map(([z, y]): V3 => [e * 0.23, y, z]), [e, 0, 0], (e < 0 ? [...side, [0.2, 0.36] as V2] : [...side, [0.2, 0.36] as V2].reverse()), shade(RED, 0.9), false); }
+  });
+  pare(g, () => prism(g, paint("enamel", 0x7a4030), "z", 0.26, 0.29, big, false), (_x, y, z) => z < -0.9 || y < -0.9); if (up) pare(g, () => g.box("enamel", 0, 0.41, 0.035, 0.45, 0.4, 0.02, { bevel: 0, tint: 0x7a4030 }), (_x, _y, z) => z > 0.9); g.poly("enamel", [[-0.035, 0.79, 0.292], [0.035, 0.79, 0.292], [0.035, 0.835, 0.292], [-0.035, 0.835, 0.292]], [0, 0, 1], [[0, 0], [0.07, 0], [0.07, 0.05], [0, 0.05]], GILT, false);
+  pare(g, () => g.box("enamel", -0.28, -0.05, 0.12, 0.035, 0.6, 0.2, { bevel: 0, tint: 0x3a2c28 }), ends); pare(g, () => plush(g, () => g.box("carpet", -0.28, 0.56, 0.04, 0.06, 0.045, 0.4, { bevel: 0, tint: shade(RED, 0.8) })), under);
 }));
 /** The end of a row: a carved board, gilt round the edge. */
 const cheek = mould((g) => { const o: V2[] = [[-0.17, -0.12], [0.32, -0.12], [0.33, 0.5], [0.26, 0.64], [-0.12, 0.64], [-0.21, 0.54]]; prism(g, paint("enamel", GILT), "x", -0.018, 0.018, o, false); prism(g, paint("enamel", 0x7a3a34), "x", -0.026, 0.026, o.map(([a, b]): V2 => [0.06 + (a - 0.06) * 0.88, 0.26 + (b - 0.26) * 0.92]), false); });

@@ -50,7 +50,7 @@ export const ball = (g: Kit, s: SurfaceId, p: V3, r: number, tint: number, n = 8
 
 // ---------------------------------------------------------------- on a wall
 
-/** A shape painted or pinned on a wall, its corners counter-clockwise as you look at it, `o` out from the plaster. */
+/** A shape painted or pinned on a wall, its corners counter-clockwise as you'd draw them on a plan of the wall (along it, and up), `o` out from the plaster. */
 export const cut = (f: Face, s: SurfaceId, pts: readonly V2[], o: number, tint: number) => { const same = f.side === "z+" || f.side === "x-"; flat(f.k, s, (same ? pts : [...pts].reverse()).map(([u, y]) => spot(f, u, y, o)), tint, false); };
 export const oval = (u: number, y: number, a: number, b: number, n = 10, from = 0, to = TAU): V2[] => Array.from({ length: to - from < TAU ? n + 1 : n }, (_, i) => { const t = from + ((to - from) * i) / n; return [u + Math.cos(t) * a, y + Math.sin(t) * b]; });
 /** Raised panel with a gilt edge. */
@@ -67,7 +67,7 @@ export function portrait(f: Face, u: number, y: number, l: Luck, s = 1) {
   if (kind === "wig") put(oval(0, 0.06, 0.2, 0.23, 9), blend(hair, 0xffffff, 0.35), 2); else put(oval(0, 0.05, 0.145, 0.17, 8), hair, 2);
   put(oval(0, 0, 0.12, 0.165, 10), skinTone, 3); put([[-0.09, -0.27], [0.09, -0.27], [0.05, -0.15], [-0.05, -0.15]], 0xf0e8d8, 2);
   for (const e of [-1, 1]) { put(oval(e * 0.045, 0.035, 0.014, 0.016, 4), 0x1c1818, 4); put([[e * 0.045 - 0.028, 0.068], [e * 0.045 + 0.028, 0.068], [e * 0.045 + 0.02, 0.082], [e * 0.045 - 0.02, 0.082]], hair, 4); }
-  if (l.one(2)) for (const e of [-1, 1]) { const t = [[0, -0.05], [e * 0.1, -0.02], [e * 0.13, 0.03], [e * 0.06, -0.015], [0, -0.022]] as V2[]; put(e > 0 ? t : t.reverse(), hair, 5); } else put([[-0.035, -0.075], [0.035, -0.075], [0.02, -0.055], [-0.02, -0.055]], 0xa84840, 4);
+  if (l.one(2)) for (const e of [-1, 1]) { const t = [[0, -0.05], [e * 0.1, -0.02], [e * 0.13, 0.03], [e * 0.06, -0.015], [0, -0.022]] as V2[]; put(e > 0 ? t : [t[0]!, t[4]!, t[3]!, t[2]!, t[1]!], hair, 5); } else put([[-0.035, -0.075], [0.035, -0.075], [0.02, -0.055], [-0.02, -0.055]], 0xa84840, 4);
   if (kind === "hat") { put([[-0.2, 0.13], [0.2, 0.13], [0.2, 0.155], [-0.2, 0.155]], 0x1c1c20, 6); put([[-0.115, 0.15], [0.115, 0.15], [0.13, 0.38], [-0.13, 0.38]], 0x1c1c20, 5); put([[-0.115, 0.155], [0.115, 0.155], [0.118, 0.195], [-0.118, 0.195]], 0xa83238, 6); }
   if (kind === "horns") { put(oval(0, 0.1, 0.14, 0.13, 6, 0, Math.PI), 0xa8b0b4, 5); for (const e of [-1, 1]) { const t = [[e * 0.12, 0.12], [e * 0.2, 0.17], [e * 0.22, 0.32], [e * 0.14, 0.2]] as V2[]; put(e > 0 ? t : t.reverse(), 0xf0e4c8, 4); } }
   if (kind === "crown") for (let i = -1; i < 2; i++) put([[i * 0.08 - 0.045, 0.12], [i * 0.08 + 0.045, 0.12], [i * 0.08 + 0.04, 0.19], [i * 0.08, 0.27], [i * 0.08 - 0.04, 0.19]], GOLD, 5, "enamel");
@@ -88,7 +88,8 @@ export function sconce(g: Kit, p: V3, out: V2, s = 1) {
 /** The lamp on a flex that the rest of the world has, as an opera house would have it: a warm glass bowl in a gilt collar. */
 export function globe(k: Kit, x: number, top: number, z: number, drop = 0.4, power = 16) { instead(k, () => pendant(k, x, top, z, drop, power), (g) => bowl(g, [x, top - drop - 0.05, z], top)); }
 export function bowl(g: Kit, p: V3, top: number, s = 1) {
-  rod(g, "enamel", [p[0], p[1], p[2]], [p[0], top, p[2]], 0.012, GOLD); lathe(g, "enamel", [p[0], top - 0.05, p[2]], [[0.03, 0], [0.09, 0.05]], { seg: 8, tint: GOLD });
+  rod(g, "enamel", [p[0], p[1], p[2]], [p[0], top, p[2]], 0.012, GOLD, 3); lathe(g, "enamel", [p[0], top - 0.05, p[2]], [[0.03, 0], [0.09, 0.05]], { seg: 6, tint: GOLD });
+  lathe(g, "enamel", p, [[0.175 * s, -0.07 * s], [0.165 * s, -0.035 * s], [0.02 * s, 0.09 * s]], { seg: 8, tint: GOLD }); lathe(g, "lampWarm", p, [[0, -0.21 * s], [0.1 * s, -0.175 * s], [0.155 * s, -0.07 * s]], { seg: 8, tint: 0xd8c0a0 }); lathe(g, "enamel", [p[0], p[1] - 0.25 * s, p[2]], [[0, 0], [0.028 * s, 0.05 * s]], { seg: 4, tint: GOLD });
   lathe(g, "enamel", p, [[0.17 * s, -0.07 * s], [0.175 * s, -0.04 * s], [0.06 * s, 0.05 * s], [0.02 * s, 0.09 * s]], { seg: 10, tint: GOLD }); lathe(g, "lampWarm", p, [[0, -0.21 * s], [0.09 * s, -0.18 * s], [0.155 * s, -0.07 * s]], { seg: 10, tint: 0xd8c0a0 }); lathe(g, "enamel", [p[0], p[1] - 0.25 * s, p[2]], [[0, 0], [0.018 * s, 0.03 * s], [0.03 * s, 0.05 * s]], { seg: 5, tint: GOLD });
 }
 /** The street's lamp on a bracket, as a pair of candles. */
