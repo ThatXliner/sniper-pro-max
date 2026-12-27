@@ -1,7 +1,8 @@
 import type { Kit, MapPlan } from "../kit";
 import { building, glazing, mass, STYLES, surround, type Built, type Style } from "../parts/buildings";
-import { beam, IRON, paint, pole, prism, type V2, type V3 } from "../parts/forms";
+import { around, beam, IRON, paint, pole, prism, type V2, type V3 } from "../parts/forms";
 import { pine } from "../parts/green";
+import { luck, near, seen } from "../parts/hand";
 import { boulder, ground, hemIn, horizon, noise, scatter, smooth, type Land } from "../parts/ground";
 import { bulbs, item, signboard } from "../parts/inside";
 import { lit } from "../parts/moods";
@@ -11,6 +12,7 @@ import { bridge, landing, rail, stairs, takeoff, wallLamp } from "../parts/ways"
 import { bench, lampPost, umbrella } from "../parts/yard";
 import { unseen } from "../shapes";
 import { belfry, dormer, leanTo, oriel } from "./firstlift/houses";
+import { bar, bootRack, bunks, coats, firstAid, hireStand, homely, kicker, longTable, mapBench, picture, planTable, sledge, trophy, wallMap } from "./firstlift/rooms";
 import { berm, chair, gate, groomer, icicles, lookout, mast, skis, snowFence, snowGun, snowman } from "./firstlift/things";
 
 /*
@@ -32,7 +34,7 @@ function height(x: number, z: number) {
 }
 const HOUSES = [{ x0: 21.5, x1: 31.5, z0: 37, z1: 47, y: 3 }, { x0: 20.5, x1: 30.5, z0: 52, z1: 62, y: 5.6 }, { x0: 21.5, x1: 31.5, z0: 67, z1: 77, y: 7.4 }] as const;
 const PATROL = { x0: -64, x1: -56, z0: 48, z1: 57, y: 13.6 } as const;
-const pads = [-1, 1].flatMap((s) => [{ x: 0, z: s * 98, w: 42, d: 40, y: LODGE, fade: 7 }, ...[...HOUSES, PATROL].map((h) => ({ x: (h.x0 + h.x1) / 2, z: (s * (h.z0 + h.z1)) / 2, w: h.x1 - h.x0 + 2.4, d: h.z1 - h.z0 + 1.6, y: h.y, fade: 2 })), { x: 0, z: s * 126, w: 70, d: 14, y: LODGE, fade: 6 }]);
+const pads = [-1, 1].flatMap((s) => [{ x: 0, z: s * 98, w: 42, d: 40, y: LODGE, fade: 7 }, ...[...HOUSES, PATROL].map((h) => ({ x: (h.x0 + h.x1) / 2, z: (s * (h.z0 + h.z1)) / 2, w: h.x1 - h.x0 + 2.4, d: h.z1 - h.z0 + 1.6, y: h.y, fade: 2 })), { x: 0, z: s * 126, w: 70, d: 14, y: LODGE, fade: 6 }, /* the shop's level ground would push snow in at the inn's back door */ { x: 26.5, z: s * 47.4, w: 11, d: 1.2, y: 2.96, fade: 0 }]);
 const TRODDEN = 0xc4d0de, path = (pts: V2[], w = 3): { pts: V2[]; w: number; s: "snow"; tint: number; shoulder: number } => ({ pts, w, s: "snow", tint: TRODDEN, shoulder: 3 }), both = (pts: V2[], w?: number) => [path(pts, w), path(pts.map(([x, z]): V2 => [x, -z]), w)];
 const land: Land = ground({
   x: [-X, X], z: [-Z, Z], height, s: "snow", step: 2, rim: { h: 16, w: 26 }, beyond: 170, tint: 0xf4f7fc,
@@ -46,13 +48,24 @@ const land: Land = ground({
 });
 const at = (x: number, z: number, up = 0): V3 => land.at(x, z, up);
 
-const RED: Style = { ...STYLES.chalet, storey: UP, upper: paint("wood", 0xe08a58), inner: paint("limewash", 0xf8ecd6), floor: paint("woodLight", 0xf0e4d0), window: { ...STYLES.chalet.window, every: 3.9 }, roof: { kind: "gable", m: paint("snow", 0xf4f7fc), pitch: 0.42, over: 1.1 } };
-const PINE: Style = { ...RED, wall: paint("limewash", 0xe6eef0), upper: paint("wood", 0x86a8a0), trim: paint("wood", 0x9a8468), window: { ...RED.window, shutters: [0xc8503c, 0xd8a03a] }, door: { ...RED.door, tint: 0x3f6a68 } };
+const RED: Style = { ...STYLES.chalet, storey: UP, upper: paint("wood", 0xe08a58), inner: paint("siding", 0xe8c49a), floor: paint("woodLight", 0xf0e4d0), window: { ...STYLES.chalet.window, every: 3.9 }, roof: { kind: "gable", m: paint("snow", 0xf4f7fc), pitch: 0.42, over: 1.1 } };
+const PINE: Style = { ...RED, inner: paint("siding", 0xe0dcc8), wall: paint("limewash", 0xe6eef0), upper: paint("wood", 0x86a8a0), trim: paint("wood", 0x9a8468), window: { ...RED.window, shutters: [0xc8503c, 0xd8a03a] }, door: { ...RED.door, tint: 0x3f6a68 } };
 
 function half(k: Kit) {
   const st = plan.by(RED, PINE), accent = plan.by(0xd8402c, 0x2f7fa8);
-  const l = lodge(k, st, accent); lift(k, accent); const h = hamlet(k, st); slope(k, accent); woods(k, st); gully(k); arrivals(k, accent);
-  fights(l, h);
+  homely(k, () => { const l = lodge(k, st, accent); lift(k, accent); const h = hamlet(k, st); slope(k, accent); woods(k, st); gully(k); arrivals(k, accent); indoors(k);
+  fights(l, h); });
+}
+
+/** What each room is for. The lodge: boots and coats by the west door, lunch in the middle, the bar on the east; bunks and table football upstairs, and the map everybody argues over on the way to the lift. */
+function indoors(k: Kit) {
+  const P = Math.PI / 2, y = LODGE + 0.012;
+  for (const s of [-1, 1]) longTable(k, [s * 3.35, y, 98.4], P); trophy(k, [4.93, y + 1.75, 98.3], -P); if (plan.side > 0) { picture(k, [-4.93, y + 1.7, 97.9], P); picture(k, [-4.93, y + 1.6, 99.1], P, 0.6, 0.76); }
+  bootRack(k, [-5.07, y, 98.2], -P); coats(k, [-5.07, y + 1.85, 98.2], -P, 6); bootRack(k, [-6.95, y, 92.45], 0, 2.2); wallMap(k, [-6.95, y + 1.3, 92.43], 0, 1.7, 1.05);
+  bar(k, [13.55, y, 100.2], -P); coats(k, [5.07, y + 1.8, 98.2], P, 4); longTable(k, [7.4, y, 102.6], 0.04, 2.2);
+  mapBench(k, [0, DECK, 100.6], 0); bunks(k, [-10, DECK, 98.9], 0); kicker(k, [10.2, DECK, 99], 0.15);
+  const [inn, shop] = HOUSES; longTable(k, [25, inn.y + 0.012, 44.6], 0, 2.2); hireStand(k, [25.3, shop.y + 0.012, 57.2], P);
+  const p = PATROL.y + 0.012; sledge(k, [-60.4, p, 52.9], 0.12); firstAid(k, [-58, p + 1.35, 56.68], Math.PI);
 }
 
 // ---------------------------------------------------------------- the lodge
@@ -183,7 +196,11 @@ function arrivals(k: Kit, accent: number) {
 function middle(k: Kit) {
   land.build(k);
   const st: Style = { ...RED, wall: paint("limewash", 0xfff0d8), upper: paint("wood", 0xf0b050), roof: { kind: "flat", m: paint("snow", 0xf0f4fa) } };
-  const b = building(k, { x0: -7.5, x1: 7.5, z0: -6, z1: 6, y: HUT, floors: 3, style: st, doors: [["z-", 2.5], ["z+", 2.5], ["x+", -3.5]], windows: [["z-", 1.4, 1], ["z+", 1.4, 1], ["x-", 3.6, 2], ["x+", 0, 2]], stairs: [{ side: "x-", from: 4.6, toward: "-" }], dress: ["tavern", "office", "store"], gaps: [["z-", -LINE, 1.7], ["z+", -LINE, 1.7], ["z-", LINE, 1.7], ["z+", LINE, 1.7]] }); plan.guard(b.windows.flat()); for (const e of [-1, 1]) { plan.line([-0.9, e * 6], [5.4, e * 6], HUTTOP, [0, e], 2, { marksman: true }); } plan.post([5.6, HUTTOP, 0.6], [7, HUTTOP, 0.6]);
+  let b!: Built; homely(k, () => { b = building(k, { x0: -7.5, x1: 7.5, z0: -6, z1: 6, y: HUT, floors: 3, style: st, doors: [["z-", 2.5], ["z+", 2.5], ["x+", -3.5]], windows: [["z-", 1.4, 1], ["z+", 1.4, 1], ["x-", 3.6, 2], ["x+", 0, 2]], stairs: [{ side: "x-", from: 4.6, toward: "-" }], dress: ["tavern", "office", "store"], gaps: [["z-", -LINE, 1.7], ["z+", -LINE, 1.7], ["z-", LINE, 1.7], ["z+", LINE, 1.7]] }); });
+  longTable(k, [4.6, HUT + 0.012, 1.9], Math.PI / 2, 2.4); longTable(k, [-1.4, HUT + 0.012, 3.7], 0, 2.4); planTable(k, [0.4, HUT + UP, 0.2], 0.1); wallMap(k, [-2, HUT + UP + 0.95, 5.66], Math.PI, 2.2, 1.35); trophy(k, [-0.4, HUT + 1.75, -5.66], 0);
+  // boards under the flat roof, so the top room isn't lidded with snow
+  seen(k, (g) => { for (const [x0, x1, z0, z1] of around([-7.2, 7.2, -5.7, 5.7], [[-7.3, -5.7, -0.2, 3.95]])) for (let z = z0; z < z1 - 0.01; z += 1.2) { const e = Math.min(z1, z + 1.2), l = luck([x0, HUTTOP, z]); g.poly("woodLight", [[x0, HUTTOP - 0.275, z], [x1, HUTTOP - 0.275, z], [x1, HUTTOP - 0.275, e], [x0, HUTTOP - 0.275, e]], [0, -1, 0], [[z, x0], [z, x1], [e, x1], [e, x0]], near(l, 0xfff0d8, 0.06), false, false); } });
+  plan.guard(b.windows.flat()); for (const e of [-1, 1]) { plan.line([-0.9, e * 6], [5.4, e * 6], HUTTOP, [0, e], 2, { marksman: true }); } plan.post([5.6, HUTTOP, 0.6], [7, HUTTOP, 0.6]);
   for (const s of [-1, 1]) for (const e of [-1, 1]) takeoff(k, [s * LINE - 0.75, e * 5.9], [s * LINE + 0.75, e * 5.9], HUTTOP);
   // the clock everybody skis home by
   const m = 0xd8402c; for (const s of [-1, 1]) { k.box("paint", s * 1, HUTTOP, 0, 0.3, 5.4, 0.3, { tint: m }); for (let i = 0; i < 3; i++) beam(k, paint("paint", m), [-1, HUTTOP + i * 1.75 + 0.1, 0.02 * s], [1, HUTTOP + i * 1.75 + 1.75, 0.02 * s], 0.09); } k.box("paint", 0, HUTTOP + 3.2, 0, 6.2, 0.3, 0.44, { tint: m }); for (const s of [-1, 1]) for (const g of [-0.5, 0, 0.5]) k.cyl("tyre", s * LINE - 0.07, HUTTOP + 3.05, g, 0.17, 0.17, 0.14, 12, { roll: -Math.PI / 2, solid: false });
