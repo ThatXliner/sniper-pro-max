@@ -13,6 +13,7 @@ import { Glazing } from "./panes";
 import { fallsMaterial } from "./falls";
 import { lampAirMaterial, lensMaterial } from "./lens";
 import { bound } from "./bound";
+import { furnish, glowing } from "./indoors";
 import { LAYER, everywhere, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
 import { layFloor } from "../game/floor";
@@ -109,7 +110,7 @@ function surfaceMaterial(id: SurfaceId, laid = false, rough = false): THREE.Mate
   if (s.weathered !== undefined) weathered(m, s.weathered); if (s.dune) damp(m);
   if (s.worn) worn(m, s.worn);
   if ((s.even && id !== "glass") || id === "cloth") handled(m, surfaceMap(s.tex, "diff"), marks(), mean, id === "cloth" ? 0.6 : 1);
-  if (s.emissive === undefined) { trod(m, id, (mean[0]! + mean[1]! + mean[2]!) / 3); roomy(m, { edges: id !== "cloth" }); }
+  if (s.emissive !== undefined) glowing(m); else { trod(m, id, (mean[0]! + mean[1]! + mean[2]!) / 3); roomy(m, { edges: id !== "cloth" }); }
   materials.set(key, m);
   return m;
 }
@@ -179,7 +180,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
     await turn(); const g = shape(b);
     const m = new THREE.Mesh(g, surfaceMaterial(id, !!b.fade, rough)), { leaf, decal, airy } = surfaceOf(id), still = shore?.still[id];
     if (leaf) { const cast = new THREE.Mesh(g, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = false; cast.frustumCulled = false; group.add(cast); } else if (still) /* the sun gets to the bottom, and everything else you can see through goes over it */ { g.setAttribute("still", new THREE.BufferAttribute(still, 3)); m.renderOrder = -3; } else if (decal) /* pictures first, dirt over them, and both under anything else you can see through */ m.renderOrder = id === "murals" || id === "partyink" ? -2 : -1; else if (!airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
-    group.add(m);
+    m.name = id; group.add(m);
   }
   const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
   const belfry = new Belfry(kit.bells, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)); m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds));
@@ -223,9 +224,10 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   scene.add(group);
   stage("Waiting on textures"); await texturesReady(); stage("Building the map", "map");
   pipe.setLook(def.look, def.sky.sunColor);
+  const collision = new Collision(kit.soup); furnish(kit, collision, def.bounds, group, surfaceMaterial("winWarm") as THREE.MeshStandardMaterial);
   const shade = () => pipe.shadows.renderStatic(scene, bounds); await ready(pipe.renderer, rehearse(pipe.renderer, shade)); shade();
   setRoom(await room); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   await swap({ group, sky: hdr, light });
-  const collision = new Collision(kit.soup), nav = (await floor)(collision);
+  const nav = (await floor)(collision);
   return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing };
 }

@@ -12,7 +12,7 @@ export const CONTROLS = def({
   corners: { label: "Soft corner shading", note: "Darkens corners and where things meet the ground.", levels: [["Off", 0], ["On", 1]] },
   reflections: { label: "Water reflections", note: "Water mirrors what stands round it, not just the sky.", levels: [["Sky only", 0], ["Short", 11], ["Full", 14]] },
   cracks: { label: "Crack depth", note: "Cracks and joints sink into the ground and walls near you.", levels: [["Flat", 0], ["Some", 0.6], ["Deep", 1]] },
-  rooms: { label: "Indoor shadows", note: "Softer shadows from furniture and lamps, and a shine on polished floors.", levels: [["Simple", 0], ["Full", 1]] },
+  rooms: { label: "Indoor detail", note: "Softer shadows from furniture and lamps, a shine on polished floors, and rooms behind the windows of shut houses.", levels: [["Simple", 0], ["Full", 1]] },
   rays: { label: "Sunbeams", note: "Beams through windows and trees, and gold round the sun.", levels: [["Off", 0], ["Soft", 0.5], ["Bold", 1]] },
   rich: { label: "Light colour", note: "Warmer sun and cooler shade, in each map's own colours.", levels: [["Plain", 0], ["Soft", 0.5], ["Rich", 1]] },
 });
