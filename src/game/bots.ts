@@ -249,7 +249,7 @@ export class Squad implements Cast {
   }
 
   update(dt: number) {
-    this.now += dt; this.pathBudget = 2; this.barred(); if (this.ground) { this.ground.now = this.now; this.ground.legs = this.skill.flow ? this.legs : "classic"; this.ground.gravity = this.gravity; this.ground.moves = this.skill.moves; }
+    this.now += dt; this.pathBudget = 2; this.barred(); if (this.ground) { this.ground.now = this.now; this.ground.legs = this.legs; this.ground.gravity = this.gravity; this.ground.moves = this.skill.moves; }
     for (const p of this.people()) { this.quiet.set(p.id, (this.quiet.get(p.id) ?? 0) + dt); if (p.decoy && p.decoy.until < this.now) p.decoy = null; if (!p.alive) for (const h of this.haunts) h.forget(p.id); }
     for (const h of this.haunts) h.update(dt); if (this.skill.craft) { this.keep(); this.hark(); } this.nades(dt);
     for (const b of this.bots) {
