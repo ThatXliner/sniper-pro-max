@@ -2,7 +2,7 @@ import { against } from "../../parts/drinks";
 import type { Face } from "../../parts/forms";
 import { batch, type V2, type V3 } from "../../parts/mesh";
 import { shade } from "../../steelwork";
-import { bar, crate, cut, DESK, FACE, lid, moved, orb, JAR, PART, picture, piece, SASH, sheetOver, SHOP, slab, TOY, turn, WEAR, WHOLE, type Stand } from "./pieces";
+import { BAND, bar, crate, cut, DESK, FACE, lid, moved, orb, JAR, PART, picture, piece, SASH, sheetOver, SHOP, slab, TOY, turn, WEAR, WHOLE, type Stand } from "./pieces";
 import { SHEEN } from "./type";
 import type { Cell } from "./sheet";
 
@@ -58,5 +58,16 @@ export function shopWindow(f: Face, name: string, u: number, y: number, g: numbe
   // the way in, which nobody's opened yet
   const d = moved(s, [g * 0.33 * way, 0, 0]), D = shade(tint, 0.7), open = seed % 5 < 2, hand = seed % 2 ? 1 : -1; picture(moved(s, [g * 0.36 * way, 0, 0]), [-g * 0.14, g * 0.14, 0, TOP], 0.04, PART.gloss, { tint: shade(tint, 0.85), lit: [0.6, 0.6, 1, 1] }); picture(d, [-0.575, 0.575, 0, TOP], 0.09, PART.gloss, { tint: D, lit: [0.7, 0.7, 1, 1] });
   piece(d, [[-0.41, 0.72, 0.093], [0.41, 0.72, 0.093], [0.41, 2.45, 0.093], [-0.41, 2.45, 0.093]], [0.03, 0, 1], SASH.dark, cut(0.09, 0.44, 0.56, 0.93), 0xffffff, 1.1); picture(d, [-0.41, 0.41, 0.14, 0.6], 0.093, PART.gloss, { tint: shade(D, 1.25), lit: [0.7, 0.7, 1.1, 1.1] }); picture(d, [-0.42, 0.42, 0.02, 0.12], 0.094, PART.brass, { tint: 0xd8b060, lit: 0.8 });
-  bar(d, [[hand * 0.5, 1.0, 0.13], [hand * 0.5, 1.42, 0.13]], 0.016, { seg: 4, tint: 0xe0b860, cell: PART.brass }); picture(moved(d, [0, 1.62, 0.098], 0, 0, Math.sin(seed * 7) * 0.09), [-0.15, 0.15, -0.15, 0.15], 0, open ? SHOP.open : SHOP.shut, { lit: 1.1 });
+  bar(d, [[hand * 0.5, 1.0, 0.13], [hand * 0.5, 1.42, 0.13]], 0.016, { seg: 3, tint: 0xe0b860, cell: PART.brass }); picture(moved(d, [0, 1.62, 0.098], 0, 0, Math.sin(seed * 7) * 0.09), [-0.15, 0.15, -0.15, 0.15], 0, open ? SHOP.open : SHOP.shut, { lit: 1.1 });
+}
+/** The far side of the road: a lit back, one shelf of drawn things, and a door. Nobody gets within three metres of the glass, so it's all pictures. */
+export function farShop(f: Face, u: number, y: number, g: number, tint: number, seed: number) {
+  const s0 = against(f, 0), a = s0.put([1, 0, 0]), z = s0.put([0, 0, 0]), way = a[0] + a[2] - z[0] - z[2], s = moved(against(f, u), [0, y, 0]), w = moved(s, [-g * 0.14 * way, 0, 0]), W = g * 0.72, X = W / 2, d = moved(s, [g * 0.33 * way, 0, 0]), kind = (seed * 5) % 6, dark = shade(tint, 0.7);
+  if (kind === 5) { picture(w, [-X, X, LOW, TOP], 0.045, BAND.blind, { tint: 0xe8e0d0, lit: 1.1 }); picture(moved(w, [0, 1.75, 0.06], 0, 0, 0.07), [-0.28, 0.28, -0.28, 0.28], 0, SHOP.shut, { lit: 1.1 }); }
+  else {
+    picture(w, [-X, X, LOW, TOP], 0.045, SHOP.paper, { tint: [0xd8b8a8, 0x6a8494, 0xc0a878, 0x8a7484, 0x8a9c8c][kind]!, lit: [0.85, 0.85, 1.25, 1.25] }); picture(w, [-X * 0.92, X * 0.92, TOP - 0.1, TOP - 0.05], 0.06, PART.plain, { tint: 0xfff0d0, lit: 2.4 });
+    const set: [cells: Cell[], n: number, half: number, high: number, foot: number][] = [[Object.values(WEAR), 3, 0.42, 1.12, 1.4], [Object.values(TOY), 4, 0.3, 0.6, 1.5], [Object.values(JAR), 5, 0.17, 0.56, 1.5], [Object.values(FACE), 3, 0.38, 0.76, 1.55], [[PART.menu, SHOP.cuts], 2, 0.46, 1.1, 1.3]], [cells, n, half, high, foot] = set[kind]!, r = Math.min(1, (W * 0.92) / (n * half * 2));
+    row(n, W * 0.95, (x, q) => picture(moved(w, [x, foot, 0.07], 0, 0, Math.sin(q * 5 + seed) * 0.03), [-half * r, half * r, 0, high * r], 0, cells[(q * 3 + seed) % cells.length]!, { lit: 1.1 })); if (kind) picture(w, [-X, X, foot - 0.07, foot], 0.075, PART.wood, { tint: OAK, lit: 1.2 });
+  }
+  picture(w, [-X, X, 0, LOW], 0.1, PART.gloss, { tint, lit: [0.6, 0.6, 1, 1] }); picture(d, [-0.575, 0.575, 0, TOP], 0.1, PART.gloss, { tint: dark, lit: [0.6, 0.6, 1, 1] }); picture(d, [-0.41, 0.41, 0.6, 2.45], 0.11, SASH.dark, { at: cut(0.09, 0.44, 0.56, 0.93), lit: 1.1 }); if (kind !== 5) picture(moved(d, [0, 1.62, 0.12], 0, 0, Math.sin(seed * 7) * 0.09), [-0.15, 0.15, -0.15, 0.15], 0, seed % 3 ? SHOP.open : SHOP.shut, { lit: 1.1 });
 }
