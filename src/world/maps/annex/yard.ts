@@ -48,15 +48,15 @@ function crate(g: Kit, tint: number, brand: string, ink: number, code: string, o
   for (const s of [1, -1] as const) { ribs(s > 0 ? sides[0] : sides[1], { o: [s * (hw - 0.012), 0.16, (s * w) / 2], u: [0, 0, -s], v: [0, 1, 0], n: [s, 0, 0] }, w, H - 0.2, 0.036, tint, words, -0.14); if (open) ribs(g, { o: [s * (hw - 0.055), 0.12, (-s * w) / 2], u: [0, 0, s], v: [0, 1, 0], n: [-s, 0, 0] }, w, H - 0.17, -0.036, shade(tint, 0.9)); }
   const lid = (up: 1 | -1, y: number, t: number) => ribs(g, { o: [up * (hw - 0.05), y, w / 2], u: [0, 0, -1], v: [-up, 0, 0], n: [0, up, 0] }, w, 2.34, 0.016, t, [], 0, 0.6); lid(1, H - 0.004, shade(tint, 0.9));
   if (open) {
-    lid(-1, H - 0.05, shade(tint, 0.85)); box(g, "wood", 0, 0.03, 0, 2.32, 0.09, L - 0.04, 0xb8a48c, 0, under);
-    for (const l of [1, -1]) for (const a of [1, -1]) { box(g, S, a * (hw + 0.045), 0.14, l * (hl - 0.62), 0.05, H - 0.3, 1.1, shade(tint, 0.95)); for (const t of [0.35, 0.8]) g.cyl("plating", a * (hw + 0.095), 0.12, l * (hl - t), 0.018, 0.018, H - 0.26, 6, { solid: false, caps: false, tint: 0xb9c0c2 }); }
+    lid(-1, H - 0.05, shade(tint, 0.85)); box(g, "woodLight", 0, 0.03, 0, 2.32, 0.09, L - 0.04, 0x8a745c, 0, under);
+    for (const l of [1, -1]) for (const a of [1, -1]) { box(g, S, a * (hw + 0.045), 0.14, l * (hl - 0.62), 0.05, H - 0.3, 1.1, shade(tint, 0.95)); for (const t of [0.35, 0.8]) g.cyl("shipPaint", a * (hw + 0.095), 0.12, l * (hl - t), 0.018, 0.018, H - 0.26, 6, { solid: false, caps: false, tint: 0xb9c0c2 }); }
     return;
   }
   ribs(g, { o: [hw - 0.15, 0.16, -(hl - 0.012)], u: [-1, 0, 0], v: [0, 1, 0], n: [0, 0, -1] }, 2.14, H - 0.2, 0.036, tint, [], -0.03);
   box(g, "rubber", 0, 0.08, hl - 0.075, 2.36, H - 0.13, 0.04, 0x222222, 0, 63 ^ front);
   for (const a of [1, -1]) {
     box(g, S, a * 0.532, 0.18, hl - 0.045, 1.04, H - 0.32, 0.05, tint, 0, back | under); for (const b of [0.36, 0.95, 1.54]) box(g, S, a * 0.532, b, hl - 0.018, 0.86, 0.44, 0.012, shade(tint, 0.96), 0, back | under);
-    for (const t of [0.24, 0.8]) { g.cyl("plating", a * t, 0.09, hl + 0.022, 0.017, 0.017, H - 0.17, 6, { solid: false, caps: false, tint: 0xc3c9ca }); for (const b of [0.1, 0.55, 1.75, H - 0.2]) box(g, S, a * t, b, hl + 0.012, 0.1, 0.07, 0.05, frame, 0, back | under | left | right); box(g, "plating", a * (t + 0.13), 1.02 + (t > 0.5 ? 0.12 : 0), hl + 0.034, 0.32, 0.035, 0.022, 0xc3c9ca, 0, back | under | left | right); }
+    for (const t of [0.24, 0.8]) { g.cyl("shipPaint", a * t, 0.09, hl + 0.022, 0.017, 0.017, H - 0.17, 6, { solid: false, caps: false, tint: 0xc3c9ca }); for (const b of [0.1, 0.55, 1.75, H - 0.2]) box(g, S, a * t, b, hl + 0.012, 0.1, 0.07, 0.05, frame, 0, back | under | left | right); box(g, "shipPaint", a * (t + 0.13), 1.02 + (t > 0.5 ? 0.12 : 0), hl + 0.034, 0.32, 0.035, 0.022, 0xc3c9ca, 0, back | under | left | right); }
     for (const b of [0.3, 0.9, 1.5, 2.1]) box(g, S, a * (hw - 0.13), b, hl + 0.004, 0.12, 0.08, 0.04, shade(frame, 0.8), 0, back | under);
   }
   for (const q of [...text(code, 1.345, 2.2, 0.068), ...text("MAX 30400", 1.345, 2.09, 0.058)]) g.poly(S, q.map(([u, v]): V3 => [u - 1.07, v, hl - 0.004]), [0, 0, 1], q, ink, false, false);
