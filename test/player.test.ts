@@ -69,6 +69,14 @@ describe("movement", () => {
     const { p, i } = sprintAt(55), run0 = p.speed, z = p.pos.z; let air = 9; p.onEvent = (e) => { if (e === "jump") air = 0; }; i.tap("jump"); let low = 9;
     run(p, i, 3, () => { air++; if (air === 2) i.down.delete("slide"); if (air === 5) i.tap("slide"); if (p.pos.z < z - 6) low = Math.min(low, p.speed / run0); }); expect(low).toBeGreaterThan(1.3);
   });
+  describe("a teleport keeps what you were doing", () => {
+    test("a slide comes out a slide, its speed turned the way you went", () => {
+      const { p, i } = sprintAt(); i.tap("slide"); run(p, i, 0.1); i.down.delete("slide"); const s = p.speed; p.stepTo(new THREE.Vector3(-15, 0, 20)); expect(p.move.at).toBe("slide"); expect(p.speed).toBeCloseTo(s, 3); expect(p.vel.x).toBeLessThan(-s * 0.4);
+      run(p, i, 0.2); expect(p.move.at).toBe("slide"); expect(p.speed).toBeGreaterThan(9);
+    });
+    test("a hop comes down still a hop, and lands back in the slide", () => { const { p, i } = sprintAt(); i.tap("slide"); run(p, i, 0.1); i.down.delete("slide"); i.tap("jump"); run(p, i, 0.05); i.down.delete("jump"); i.tap("slide"); run(p, i, 1 / 60); const s = p.speed; p.stepTo(new THREE.Vector3(0, 0, 10)); run(p, i, 0.1); expect(p.move.at).toBe("slide"); expect(p.speed).toBeGreaterThan(s * 0.8); });
+    test("standing still you arrive standing still", () => { const p = at(0, 0, 40); p.stepTo(new THREE.Vector3(10, 0, 30)); expect(p.speed).toBe(0); expect(p.move.at).toBe("ground"); });
+  });
   test("coming out of a slide with sprint held never drops below a run", () => { const { p, i } = sprintAt(), run0 = p.speed; i.tap("slide"); let low = 99; run(p, i, 1.6, () => (low = Math.min(low, p.speed))); expect(p.move.at).toBe("ground"); expect(low).toBeGreaterThan(run0 * 0.95); });
   test("a super jump goes twice as high as a jump", () => { const { p, i } = sprintAt(); let y = 0; i.tap("jump"); run(p, i, 0.2); i.tap("dive"); run(p, i, 0.6, () => (y = Math.max(y, p.pos.y))); expect(y / (4 * STUD)).toBeCloseTo(2, 0); });
   test("diving just after a jump goes higher than a plain jump", () => {
@@ -141,7 +149,7 @@ describe("movement", () => {
     test("looking at a wall puts it at the foot, never through", () => { for (const pitch of [0, 0.5]) { const to = point(0, 0, -20, EAST, pitch)!; expect(to.x).toBeLessThan(4.7); expect(to.x).toBeGreaterThan(3.5); expect(to.y).toBeCloseTo(0, 1); } });
     test("looking near the top of a wall puts it on top, and over the top puts it beyond", () => { const up = point(12, 0, 0, EAST, -0.03)!; expect(up.y).toBeCloseTo(1.6, 1); expect(up.x).toBeGreaterThan(20); const over = point(12, 0, 0, EAST, 0.1)!; expect(over.x).toBeGreaterThan(24); expect(over.y).toBeCloseTo(0, 1); });
     test("it never squeezes into the gap under an invisible wall", () => { const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); k.slab("cobble", -30, 30, 0, 4, -30, -10); k.clip(-30, 30, 4.01, 12, -30, -10.05); const p = new Player(new Collision(k.soup)); p.spawn(new THREE.Vector3(0, 0.02, 0), 0); for (p.pitch = 0; p.pitch < 0.6; p.pitch += 0.002) expect(p.point(30)!.to.z).toBeGreaterThan(-10); });
-    test("arriving puts you there standing still", () => { const p = at(0, 0, 40), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.5); const from = p.pos.clone(); expect(p.stepTo(new THREE.Vector3(3, 0, 32)).distanceTo(from)).toBe(0); expect(p.speed).toBe(0); run(p, pad(), 0.2); expect(p.pos.distanceTo(new THREE.Vector3(3, 0, 32))).toBeLessThan(0.1); });
+    test("arriving puts you there still running", () => { const p = at(0, 0, 40), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.5); const from = p.pos.clone(), s = p.speed; expect(p.stepTo(new THREE.Vector3(3, 0, 32)).distanceTo(from)).toBe(0); expect(p.pos.distanceTo(new THREE.Vector3(3, 0, 32))).toBe(0); expect(p.speed).toBeCloseTo(s, 3); expect(p.move.at).toBe("ground"); });
   });
 });
 
