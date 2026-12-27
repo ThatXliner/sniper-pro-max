@@ -1,8 +1,9 @@
-import type { Kit } from "../kit";
+import { linear, vertex, type Kit } from "../kit";
 import { BINDINGS, BOOK_PARTS, MARK_SHEET, SPINE, type BookPart } from "../marks";
 import { shade } from "../steelwork";
 import { mix, on, spot, step, type Face, type V2, type V3 } from "./forms";
-import { ball } from "./mesh";
+import { surfaceOf } from "../surfaces";
+import { ball, batch } from "./mesh";
 import { dice, trim, type Dice } from "./wear";
 
 /*
@@ -30,9 +31,10 @@ const rightward = (f: Face) => ((f.side === "z+" || f.side === "x-") !== f.k.mir
 
 /** A flat piece of a book. Corners go round either way, `at` says where each one is on its cell from 0,0 at the bottom left, and `lit` how much light gets to it. */
 function leaf(k: Kit, pts: V3[], n: V3, cell: Cell, at: V2[], tint: number, lit: number[]) {
-  const [a, b, c] = pts as [V3, V3, V3], p = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, q = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const, out = (p[1] * q[2] - p[2] * q[1]) * n[0] + (p[2] * q[0] - p[0] * q[2]) * n[1] + (p[0] * q[1] - p[1] * q[0]) * n[2];
-  const [x, y, w, h] = cell, e = 0.75; let uv = at.map(([s, t]): V2 => [mix(x + e, x + w - e, s) / MARK_SHEET, 1 - mix(y + h - e, y + e, t) / MARK_SHEET]); if (out < 0) { pts = [...pts].reverse(); uv = uv.reverse(); lit = [...lit].reverse(); }
-  k.poly("books", pts, n, uv, tint, false, false); (k.batches.get("books")!.fade ??= []).push(...lit);
+  const [a, b, c] = pts as [V3, V3, V3], px = b[0] - a[0], py = b[1] - a[1], pz = b[2] - a[2], qx = c[0] - a[0], qy = c[1] - a[1], qz = c[2] - a[2], out = (py * qz - pz * qy) * n[0] + (pz * qx - px * qz) * n[1] + (px * qy - py * qx) * n[2];
+  const [x, y, w, h] = cell, e = 0.75, m = pts.length, q = batch(k, "books"), tile = surfaceOf("books").tile, col = linear(tint), base = q.pos.length / 3, fade = (q.fade ??= []);
+  for (let j = 0; j < m; j++) { const i = out < 0 ? m - 1 - j : j, p = pts[i]!, t = at[i]!; vertex(q, p[0], p[1], p[2], n[0], n[1], n[2], mix(x + e, x + w - e, t[0]) / MARK_SHEET / tile, (1 - mix(y + h - e, y + e, t[1]) / MARK_SHEET) / tile, col); fade.push(lit[i]!); }
+  for (let i = 1; i + 1 < m; i++) q.idx.push(base, base + i, base + i + 1);
 }
 
 interface Stood extends Volume { front: number; back: number; /** radians, its head to the left when it's over 0 */ lean: number; /** where its lower left corner is */ foot: number; lift: number; binding: Binding; worn: number; tint: number; inward: boolean }
@@ -42,7 +44,7 @@ function settle(row: Row, roll: Dice): Stood[] {
   for (let i = 0; i < all.length; i++) {
     let v = all[i]!; const next = all[i + 1];
     if (v.set !== set) { set = v.set; alike = roll() < 0.4; binding = SETS[Math.floor(roll() * SETS.length)]!; push = roll(-0.022, 0.012); base = roll(0, 0.4); }
-    const own = v.gilt ? GILT : PLAIN, r = Array.from({ length: 9 }, () => roll()) as [number, number, number, number, number, number, number, number, number];
+    const own = v.gilt ? GILT : PLAIN, r = [roll(), roll(), roll(), roll(), roll(), roll(), roll(), roll(), roll()] as const;
     if (r[0] < 0.028 && next) continue;
     let fat = false; if (next && next.set === v.set && v.w < (row.close ? 0.07 : 0.09) && r[1] < (alike ? 0.03 : row.close ? 0.42 : 0.6)) { v = { ...v, w: v.w + next.w, high: Math.max(v.high, next.high) }; fat = true; i++; }
     const kind = fat ? (["blind", "redLabel", "bare", "blind"] as const)[Math.floor(r[2] * 4)]! : alike ? binding : own[Math.floor(r[2] * own.length)]!, was = out.at(-1), mark = Math.min(3, Math.floor(r[3] ** 1.25 * 4)), /* never the same book twice running */ worn = was?.binding === kind && was.worn === mark ? (mark + 1) % 4 : mark, hue = alike ? v.hide : r[4] < 0.45 ? LEATHERS[Math.floor(r[4] / 0.45 * LEATHERS.length)]! : v.hide;
