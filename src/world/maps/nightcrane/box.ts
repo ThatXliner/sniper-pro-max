@@ -89,7 +89,7 @@ export function drawBox(k: Kit, b: Box, all: readonly Box[] = []) {
 
   if (b.open) {
     const cool = (i: number) => tone(dirt[(i >> 2) % 24]!, 0.8), up = tone(base, 0.86), inner = (i: number) => sun[(i >> 2) % 5] && up; for (const s of [1, -1] as const) pressed(p, { o: at(s * (W - 0.055), 0.12, -s * (w / 2)), u: way(E, s), v: Y, n: way(A, -s), su: su + 1, sv }, w, H - 0.15, PITCH, 0.03, cool, inner);
-    pressed(p, { o: at(-W + 0.05, H - 0.05, hl - 0.1), u: neg(E), v: A, n: [0, -1, 0], su, sv }, b.L - 0.2, CAN_W - 0.1, 0.61, 0.016, () => tone(base, 0.8), () => tone(base, 0.8));
+    pressed(p, { o: at(-W + 0.02, H - 0.05, hl - 0.1), u: neg(E), v: A, n: [0, -1, 0], su, sv }, b.L - 0.2, CAN_W - 0.04, 0.61, 0.016, () => tone(base, 0.8), () => tone(base, 0.8));
     const wood = new Pen(k, "wood"), deck: Sheet = { o: at(W, 0.121, hl), u: neg(E), v: neg(A), n: Y, su: su * 3, sv }; wood.plate(deck, 0.02, b.L - 0.02, 0.06, CAN_W - 0.06, 0, hue(0xb8a48c)); const plate = tone(steel, 0.45); for (const u of [0.02, b.L - 0.32]) p.plate(deck, u, u + 0.3, 0.06, CAN_W - 0.06, 0.003, plate);
     // the doors, folded right back, show their insides
     for (const e of [1, -1] as const) for (const s of [1, -1] as const) if (!shut[s].some(([a, c]) => a < e * (hl - 0.6) && c > e * (hl - 0.6))) { const f: Sheet = { o: at(s * W, 0, e * (hl - 0.62)), u: way(E, -s), v: Y, n: way(A, s), su: su + 6, sv }; p.boss(f, -0.55, 0.55, 0.14, H - 0.16, 0.02, 0.07, tone(base, 0.9), dark); for (const [u0, u1, v0, v1] of [[-0.53, 0.53, 0.16, 0.2], [-0.53, 0.53, H - 0.22, H - 0.18], [-0.53, -0.49, 0.2, H - 0.22], [0.49, 0.53, 0.2, H - 0.22]] as const) p.plate(f, u0, u1, v0, v1, 0.073, soot); for (const u of [-0.17, 0.17]) p.plate(f, u - 0.02, u + 0.02, 0.24, H - 0.26, 0.074, tone(base, 0.62)); }
@@ -100,7 +100,7 @@ const hole = (p: Pen, f: Sheet, u: number, v: number, a: number, h: number) => p
 
 /** Two leaves with four locking bars, on the end `f` whose lower left corner is `u` 0. */
 function doors(p: Pen, f: Sheet, c: { base: Ink; foot: Ink; dark: Ink; steel: Ink; soot: Ink; ink: Ink }, code: string, roll: (i: number) => number) {
-  const M = CAN_W / 2, side: V3 = [-f.u[0], -f.u[1], -f.u[2]], high = H - 0.31, by = (u: number, v: number, d: number): V3 => [0, 1, 2].map((i) => f.o[i]! + f.u[i]! * u + f.v[i]! * v + f.n[i]! * d) as V3; p.plate(f, EDGE, CAN_W - EDGE, SILL, H - 0.11, -0.05, c.soot);
+  const M = CAN_W / 2, side: V3 = [-f.u[0], -f.u[1], -f.u[2]], high = H - 0.31, by = (u: number, v: number, d: number): V3 => [0, 1, 2].map((i) => f.o[i]! + f.u[i]! * u + f.v[i]! * v + f.n[i]! * d) as V3; p.plate(f, EDGE, CAN_W - EDGE, SILL - 0.04, H - 0.04, -0.05, c.soot);
   for (const s of [1, -1]) {
     const lo = s > 0 ? M + 0.012 : EDGE + 0.02, hi = s > 0 ? CAN_W - EDGE - 0.02 : M - 0.012; pressed(p, { o: by(hi, SILL + 0.02, -0.012), u: f.v, v: side, n: f.n, su: f.su! + s, sv: f.sv! }, high, hi - lo, high / 5, 0.022, (i) => (i < 5 ? c.foot : c.base), (i) => (i < 5 ? c.foot : c.base));
     for (const t of [0.24, 0.8]) {
