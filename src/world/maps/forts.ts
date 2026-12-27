@@ -174,7 +174,7 @@ function jokes(k: Kit) {
   k.prop("football", plan.by(-15.4, 3), 0, plan.by(12, 9.4), 0); k.prop("concrete_cat_statue", 9.4, 0, 17.4, Math.PI); k.prop("planter_pot_clay", -2, 0, 17.3, 0); k.prop("planter_pot_clay", 2, 0, 17.3, 1); k.prop("wooden_ladder", plan.by(-14, 8), 0, plan.by(27.6, 28), 0.2);
   // a flag each
   pole(k, paint("wood", 0xc8b090), [9.6, TOP + 0.9, 38.4], [9.6, TOP + 5.4, 38.4], 0.05); const own = plan.by([0x2f7f90, 0xf4ece0, 0x2f7f90], [0xc8503c, 0xf4ece0, 0xc8503c]); instead(k, () => k.drape([9.65, TOP + 5.3, 38.4], [9.65, TOP + 3.9, 38.4], [12, TOP + 3.8, 38.7], [12, TOP + 5.2, 38.7], 0.12, own, 3), (g) => flag(g, [9.66, TOP + 5.3, 38.4], 2.4, 1.4, own));
-  instead(k, () => poster({ k, side: "z+", at: 27 }, "slipper", 5.6, 1.5), (g) => poster({ k: g, side: "x+", at: -9 }, "slipper", 28.68, 2.42));
+  instead(k, () => poster({ k, side: "z+", at: 27 }, "slipper", 5.6, 1.5), (g) => poster({ k: g, side: "x+", at: -9 }, "slipper", 29.06, 2.66));
 }
 
 // ---------------------------------------------------------------- bots

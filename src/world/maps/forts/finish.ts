@@ -27,7 +27,7 @@ export function grain(k: Kit) {
   for (const s of ["wood", "woodLight"] as const) {
     const b = k.batches.get(s); if (!b) continue; const { pos, uv } = b, long = s === "wood" ? 1 : 0, wide = 1 - long;
     faces(b, 0, (v) => {
-      const e = far(pos, v, v + 1), f = far(pos, v + 1, v + 2), thin = Math.min(e, f); if (thin > 1.1 || Math.max(e, f) > 30) return;
+      const e = far(pos, v, v + 1), f = far(pos, v + 1, v + 2), thin = Math.min(e, f); if (thin > 1.1 || Math.max(e, f) > 60) return;
       const c = v * 2, d = e > f ? c : c + 2, runs = Math.abs(uv[d + 2]! - uv[d]!) > Math.abs(uv[d + 3]! - uv[d + 1]!) ? 0 : 1;
       if (runs !== long && Math.max(e, f) > thin * 1.15) for (let i = c; i < c + 8; i += 2) { const u = uv[i]!; uv[i] = uv[i + 1]!; uv[i + 1] = u; }
       if (thin > 0.32) return; let lo = Infinity, hi = -Infinity; for (let i = c + wide; i < c + 8; i += 2) { const u = uv[i]!; if (u < lo) lo = u; if (u > hi) hi = u; }
