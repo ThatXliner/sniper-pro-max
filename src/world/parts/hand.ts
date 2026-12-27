@@ -2,7 +2,7 @@
  * What makes one of a thing differ from the next, without moving anything that matters. A finished map has its light baked and its bots' jumps worked out, so its solid shapes and the kit's own dice have to come out exactly as they were.
  * Take chances from `luck`, which goes by where on the map a thing stands, and draw with `seen` or `instead`, which only add to the picture.
  */
-import { Kit } from "../kit";
+import { Kit, Turned, vertex, type Batch } from "../kit";
 import type { SurfaceId } from "../surfaces";
 import { batch, hash, mix, noise, rgb, type V2, type V3 } from "./mesh";
 
@@ -23,23 +23,31 @@ export function luck(p: readonly [number, number, number], salt = 0): Luck {
   return Object.assign((a = 0, b = 1) => a + (b - a) * roll(), { pick: <T>(xs: readonly T[]): T => xs[Math.floor(roll() * xs.length)]!, one: (n: number) => roll() * n < 1 });
 }
 /** Draws what's only looked at. Feet, bullets, the bake, the lamps and the kit's dice never hear of it. A pane in it still breaks. */
-export function seen(k: Kit, make: (g: Kit) => void) { const g = new Kit(); g.batches = k.batches; g.mirrored = k.mirrored; g.panes = k.panes; make(g); }
+export function seen(k: Kit, make: (g: Kit) => void) { const g = new Kit(); g.drawnOnly = true; g.batches = k.batches; g.mirrored = k.mirrored; g.panes = k.panes; make(g); }
 /** Keeps `was` for feet, bullets, the bake and the dice, and shows `now` in its place. */
 export function instead(k: Kit, was: () => void, now: (g: Kit) => void) { const drawn = k.batches; k.batches = new Map(); try { was(); } finally { k.batches = drawn; } seen(k, now); }
+/** How much every batch holds so far, in corners and in triangle ends, to tell later what was added. */
+export const sizes = (k: Kit) => { const was = new Map<SurfaceId, readonly [number, number]>(); for (const [s, b] of k.batches) was.set(s, [b.pos.length / 3, b.idx.length]); return was; };
+/** Closes the gaps where faces went: drops the corners from `v0` on that no triangle from `i0` on still uses. */
+export function squeeze(b: Batch, v0: number, i0: number) {
+  const { pos, nor, col, uv, idx } = b, n = pos.length / 3, move = new Int32Array(n - v0).fill(-1); let w = v0;
+  for (let i = i0; i < idx.length; i++) move[idx[i]! - v0] = 1;
+  for (let v = v0; v < n; v++) if (move[v - v0]! > 0) { move[v - v0] = w; if (w !== v) { for (let j = 0; j < 3; j++) { pos[w * 3 + j] = pos[v * 3 + j]!; nor[w * 3 + j] = nor[v * 3 + j]!; col[w * 3 + j] = col[v * 3 + j]!; } uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; } w++; }
+  if (w === n) return; pos.length = nor.length = col.length = w * 3; uv.length = w * 2; for (let i = i0; i < idx.length; i++) idx[i] = move[idx[i]! - v0]!;
+}
 /** Builds, then takes away the faces that point the way `hidden` says, for sides that nobody can get to see. The bake keeps them. */
 export function pare(k: Kit, make: () => void, hidden: (x: number, y: number, z: number) => boolean) {
-  const was = new Map([...k.batches].map(([s, b]) => [s, [b.pos.length / 3, b.idx.length] as const])); make();
+  const was = sizes(k); make();
   for (const [s, b] of k.batches) {
-    const [v0, i0] = was.get(s) ?? [0, 0], n = b.pos.length / 3, move = new Int32Array(n - v0).fill(-1), idx = b.idx.splice(i0); let w = v0;
-    for (let i = 0; i < idx.length; i += 3) { const q = idx[i]! * 3; if (hidden(b.nor[q]!, b.nor[q + 1]!, b.nor[q + 2]!)) continue; for (let j = 0; j < 3; j++) { const v = idx[i + j]!; move[v - v0] = 1; b.idx.push(v); } }
-    for (let v = v0; v < n; v++) if (move[v - v0]! > 0) { move[v - v0] = w; if (w !== v) { for (let j = 0; j < 3; j++) { b.pos[w * 3 + j] = b.pos[v * 3 + j]!; b.nor[w * 3 + j] = b.nor[v * 3 + j]!; b.col[w * 3 + j] = b.col[v * 3 + j]!; } b.uv[w * 2] = b.uv[v * 2]!; b.uv[w * 2 + 1] = b.uv[v * 2 + 1]!; } w++; }
-    b.pos.length = b.nor.length = b.col.length = w * 3; b.uv.length = w * 2; for (let i = i0; i < b.idx.length; i++) b.idx[i] = move[b.idx[i]! - v0]!;
+    const [v0, i0] = was.get(s) ?? [0, 0], { idx, nor } = b; if (b.pos.length === v0 * 3) continue; let w = i0;
+    for (let i = i0; i < idx.length; i += 3) { const q = idx[i]! * 3; if (hidden(nor[q]!, nor[q + 1]!, nor[q + 2]!)) continue; for (let j = 0; j < 3; j++) idx[w++] = idx[i + j]!; }
+    idx.length = w; squeeze(b, v0, i0);
   }
 }
 /** Builds, then goes over what it drew with a wash: `f` gets each corner's place and the way it faces, and says how much to multiply the colour by. No triangles, and the bake keeps the plain colour. */
 export function stain(k: Kit, make: () => void, f: (p: V3, n: V3) => number | V3) {
   const was = new Map([...k.batches].map(([s, b]) => [s, b.pos.length])); make();
-  for (const [s, b] of k.batches) for (let i = was.get(s) ?? 0; i < b.pos.length; i += 3) { const q = f([b.pos[i]!, b.pos[i + 1]!, b.pos[i + 2]!], [b.nor[i]!, b.nor[i + 1]!, b.nor[i + 2]!]), [x, y, z] = typeof q === "number" ? [q, q, q] : q; b.col[i] = b.col[i]! * x; b.col[i + 1] = b.col[i + 1]! * y; b.col[i + 2] = b.col[i + 2]! * z; }
+  for (const [s, b] of k.batches) for (let i = was.get(s) ?? 0; i < b.pos.length; i += 3) { const q = f([b.pos[i]!, b.pos[i + 1]!, b.pos[i + 2]!], [b.nor[i]!, b.nor[i + 1]!, b.nor[i + 2]!]), one = typeof q === "number"; for (let j = 0; j < 3; j++) b.col[i + j] = b.col[i + j]! * (one ? q : q[j]!); }
 }
 /** One piece among many like it, cut from its own bit of wood or stone. One in `odd` was put in later and never matched. */
 export function own(k: Kit, l: Luck, make: () => void, by = 0.12, odd = 0) { const f = odd && l.one(odd) ? l.pick([0.55, 1.45, 1.6]) : l(1 - by, 1 + by), w = l(-by, by) * 0.35; stain(k, make, () => [f + w, f, f - w]); }
@@ -65,11 +73,14 @@ export const turned = (at: V3, yaw = 0, pitch = 0, roll = 0): { put: Turn; way: 
 export interface Lathe { seg?: number; yaw?: number; pitch?: number; roll?: number; /** a colour, or one for each corner: how far round from 0 to 1, and which point of the outline */ tint?: number | ((u: number, j: number) => V3); /** how much farther or nearer the skin is than the outline says, there */ dent?: (u: number, j: number) => number; /** leave out the first strips, where nobody can look */ from?: number }
 /** Something turned on a lathe: an outline of [radius, height] from the bottom up, spun round. Give it few points and few sides. `seg` triangles for a strip that ends in a tip, and twice that for the rest. */
 export function lathe(g: Kit, s: SurfaceId, at: V3, line: readonly V2[], o: Lathe = {}) {
-  const b = batch(g, s), N = o.seg ?? 8, { put, way } = turned(at, o.yaw, o.pitch, o.roll), flat = typeof o.tint === "function" ? null : rgb(o.tint ?? 0xffffff), P = (i: number, j: number): V3 => { const u = (i % N) / N, a = u * Math.PI * 2, r = line[j]![0] * (o.dent?.(u, j) ?? 1); return [Math.cos(a) * r, line[j]![1], Math.sin(a) * r]; };
+  const b = batch(g, s), N = o.seg ?? 8, R = new Turned(o.yaw, o.pitch, o.roll), flat = typeof o.tint === "function" ? null : rgb(o.tint ?? 0xffffff);
   const way2 = line.slice(1).map((q, j): V2 => { const dr = q[0] - line[j]![0], dy = q[1] - line[j]![1], L = Math.hypot(dr, dy) || 1; return [dy / L, -dr / L]; });
   for (let j = o.from ?? 0; j < line.length - 1; j++) {
     const f = way2[j]!, end = [j, j + 1].map((e): V2 => { if (line[e]![0] < 1e-4 && Math.abs(f[1]) > 0.45) return [0, Math.sign(f[1])]; const h = way2[e === j ? j - 1 : j + 1]; return h && h[0] * f[0] + h[1] * f[1] > 0.35 ? [f[0] + h[0], f[1] + h[1]] : f; }), base = b.pos.length / 3, lo = line[j]![0] < 1e-4, hi = line[j + 1]![0] < 1e-4;
-    for (let i = 0; i <= N; i++) for (const e of [0, 1]) { const a = (i / N) * Math.PI * 2, n = end[e]!, L = Math.hypot(...n) || 1; b.pos.push(...put(P(i, j + e))); b.nor.push(...way([(Math.cos(a) * n[0]) / L, n[1] / L, (Math.sin(a) * n[0]) / L])); b.uv.push(i / N, line[j + e]![1] * 2); b.col.push(...(flat ?? (o.tint as (u: number, j: number) => V3)((i % N) / N, j + e))); }
+    for (let i = 0; i <= N; i++) for (let e = 0; e < 2; e++) {
+      const u = (i % N) / N, a = (i / N) * Math.PI * 2, round = u * Math.PI * 2, n = end[e]!, L = Math.hypot(n[0], n[1]) || 1, r = line[j + e]![0] * (o.dent?.(u, j + e) ?? 1), y = line[j + e]![1], x = Math.cos(round) * r, z = Math.sin(round) * r, nx = (Math.cos(a) * n[0]) / L, ny = n[1] / L, nz = (Math.sin(a) * n[0]) / L;
+      vertex(b, R.x(x, y, z) + at[0], R.y(x, y, z) + at[1], R.z(x, y, z) + at[2], R.x(nx, ny, nz), R.y(nx, ny, nz), R.z(nx, ny, nz), i / N, y * 2, flat ?? (o.tint as (u: number, j: number) => V3)(u, j + e));
+    }
     for (let i = 0; i < N; i++) { const q = base + i * 2; if (!hi) b.idx.push(q, q + 1, q + 3); else b.idx.push(q, q + 1, q + 2); if (!lo && !hi) b.idx.push(q, q + 3, q + 2); }
   }
 }

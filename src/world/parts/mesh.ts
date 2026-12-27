@@ -1,6 +1,6 @@
 /** What the outdoor parts are drawn with: bent sheets, tapering limbs, leaf cards, and the noise that roughens them. */
-import type { Batch, Kit } from "../kit";
-import { SURFACE_IDS, hexLinear, surfaceAlbedo, surfaceOf, type SurfaceId } from "../surfaces";
+import { linear, vertex, type Batch, type Kit } from "../kit";
+import { surfaceOf, type SurfaceId } from "../surfaces";
 import { within } from "./hand";
 
 export type V3 = [number, number, number];
@@ -17,15 +17,15 @@ export const add = (a: V3, b: V3, s = 1): V3 => [a[0] + b[0] * s, a[1] + b[1] * 
 export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+export const unit = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 export const lerp = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 /** Two directions square to `d` and to each other, the first of them level. */
 export const frame = (d: V3): [V3, V3] => { const e = Math.abs(d[1]) > 0.98 ? ([1, 0, 0] as V3) : unit(cross([0, 1, 0], d)); return [e, unit(cross(d, e))]; };
-export const rgb = (hex: number, f = 1): V3 => { const c = hexLinear(hex); return [c[0] * f, c[1] * f, c[2] * f]; };
+export const rgb = (hex: number, f = 1): V3 => { const c = linear(hex); return [c[0] * f, c[1] * f, c[2] * f]; };
 
 export const batch = (k: Kit, s: SurfaceId): Batch => { let b = k.batches.get(s); if (!b) k.batches.set(s, (b = { pos: [], nor: [], uv: [], col: [], idx: [] })); return b; };
 /** One triangle for bullets, feet and the bake. */
-export function solidTri(k: Kit, s: SurfaceId, a: V3, b: V3, c: V3, tint: V3, solid: boolean, albedo = surfaceAlbedo(s)) { k.soup.pos.push(...a, ...b, ...c); k.soup.surface.push(SURFACE_IDS.indexOf(s)); k.soup.albedo.push(albedo[0] * tint[0], albedo[1] * tint[1], albedo[2] * tint[2]); k.soup.solid.push(solid ? 1 : 0); }
+export function solidTri(k: Kit, s: SurfaceId, a: V3, b: V3, c: V3, tint: V3, solid: boolean, albedo?: V3) { k.tri(s, a, b, c, tint, solid, albedo); }
 
 interface Skin { tint?: number | ((i: number, j: number) => V3); solid?: boolean; /** false leaves it out of the bake and of the way */ soup?: boolean; /** the last column joins the first */ closed?: boolean; /** faces that meet at a sharper angle than this keep a hard edge. A cosine */ crease?: number; flip?: boolean; /** each face keeps one colour, so a painted line has an edge */ sharp?: boolean; uv?: (i: number, j: number) => V2; skip?: (i: number, j: number) => boolean }
 /** A bent sheet through a grid of points. Seen from the side where the first index runs right and the second runs up. */
@@ -37,17 +37,21 @@ export function skin(k: Kit, s: SurfaceId, P: V3[][], o: Skin = {}) {
   const uv = o.uv ?? ((i: number, j: number): V2 => [lu[i]!, lv[j]!]), sg = o.flip ? -1 : 1;
   for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) {
     if (o.skip?.(i, j)) continue;
-    const f = N[i]![j]!, base = b.pos.length / 3, q: [number, number][] = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
-    for (const [a, c] of q) {
-      let v: V3 = [0, 0, 0];
-      for (const [da, dc] of [[-1, -1], [0, -1], [-1, 0], [0, 0]] as const) { let x = a + da; const y = c + dc; if (o.closed) x = (x + U) % U; const g = N[x]?.[y]; if (g && dot(g, f) > crease) v = add(v, g); }
-      v = unit(v); if (!v[0] && !v[1] && !v[2]) v = f; b.pos.push(...at(a, c)); b.nor.push(v[0] * sg, v[1] * sg, v[2] * sg); b.col.push(...(o.sharp ? tint(i, j) : tint(a, c))); const t = uv(a, c); b.uv.push(t[0] / tile, t[1] / tile);
+    const f = N[i]![j]!, base = b.pos.length / 3, four = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)] as const;
+    for (let e = 0; e < 4; e++) {
+      const a = e === 1 || e === 2 ? i + 1 : i, c = e > 1 ? j + 1 : j, p = four[e]!; let x = 0, y = 0, z = 0;
+      // the faces that meet here, as far as they lie smooth with this one
+      for (let dc = -1; dc < 1; dc++) for (let da = -1; da < 1; da++) { const g = N[o.closed ? (a + da + U) % U : a + da]?.[c + dc]; if (g && dot(g, f) > crease) { x += g[0]; y += g[1]; z += g[2]; } }
+      const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; if (!x && !y && !z) [x, y, z] = f;
+      const tone = o.sharp ? tint(i, j) : tint(a, c), t = uv(a, c); vertex(b, p[0], p[1], p[2], x * sg, y * sg, z * sg, t[0] / tile, t[1] / tile, tone);
     }
-    const four = q.map(([a, c]) => at(a, c)) as [V3, V3, V3, V3], tris: [number, number, number][] = o.flip ? [[0, 2, 1], [0, 3, 2]] : [[0, 1, 2], [0, 2, 3]];
-    for (const [a, c, d] of tris) { if (Math.hypot(...cross(sub(four[c]!, four[a]!), sub(four[d]!, four[a]!))) < 1e-7) continue; const g = cross(sub(four[c]!, four[a]!), sub(four[d]!, four[a]!)), agrees = [[a, c, d], [c, d, a], [d, a, c]].find(([v]) => dot(g, [b.nor[(base + v!) * 3]!, b.nor[(base + v!) * 3 + 1]!, b.nor[(base + v!) * 3 + 2]!]) > 0);
-      if (agrees) b.idx.push(...agrees.map((v) => base + v));
-      else { const u = unit(g), e = b.pos.length / 3; for (const v of [a, c, d]) { b.pos.push(...four[v]!); b.nor.push(...u); b.col.push(...b.col.slice((base + v) * 3, (base + v) * 3 + 3)); b.uv.push(b.uv[(base + v) * 2]!, b.uv[(base + v) * 2 + 1]!); } b.idx.push(e, e + 1, e + 2); }
-      if (o.soup !== false) solidTri(k, s, four[a]!, four[c]!, four[d]!, tint(i, j), solid); }
+    for (let h = 0; h < 2; h++) {
+      const a = 0, c = o.flip ? 2 + h : 1 + h, d = o.flip ? 1 + h : 2 + h, g = cross(sub(four[c]!, four[a]), sub(four[d]!, four[a])); if (Math.hypot(g[0], g[1], g[2]) < 1e-7) continue;
+      const agrees = (v: number) => { const q = (base + v) * 3; return g[0] * b.nor[q]! + g[1] * b.nor[q + 1]! + g[2] * b.nor[q + 2]! > 0; };
+      if (agrees(a)) b.idx.push(base + a, base + c, base + d); else if (agrees(c)) b.idx.push(base + c, base + d, base + a); else if (agrees(d)) b.idx.push(base + d, base + a, base + c);
+      else { const u = unit(g), e = b.pos.length / 3; for (const v of [a, c, d]) { const p = four[v]!, q = base + v; vertex(b, p[0], p[1], p[2], u[0], u[1], u[2], b.uv[q * 2]!, b.uv[q * 2 + 1]!, [b.col[q * 3]!, b.col[q * 3 + 1]!, b.col[q * 3 + 2]!]); } b.idx.push(e, e + 1, e + 2); }
+      if (o.soup !== false) solidTri(k, s, four[a], four[c]!, four[d]!, tint(i, j), solid);
+    }
   }
 }
 /** Rings joined into a hull, first to last, with the ends closed over. Each ring runs counter-clockwise seen from the far end. */

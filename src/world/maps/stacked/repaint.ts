@@ -1,5 +1,6 @@
-import type { Batch, Kit } from "../../kit";
+import { vertex, type Batch, type Kit } from "../../kit";
 import type { Paint, V2, V3 } from "../../parts/forms";
+import { sizes, squeeze } from "../../parts/hand";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
 
 /** One flat face as it was drawn: the way it looks, and the box it fits in. */
@@ -24,9 +25,9 @@ export const cut = (...within: ((p: V3) => number)[]): Coat => ({ surf: "paint",
  * Feet, bullets, the bake and the kit's dice get what they always did.
  */
 export function repaint<T>(k: Kit, make: () => T, rule: (s: Side) => Coat[] | null): T {
-  const was = new Map([...k.batches].map(([s, b]) => [s, [b.pos.length / 3, b.idx.length] as const])), made = make(), todo: [Coat, Corner[], V3, Batch][] = [];
+  const was = sizes(k), made = make(), todo: [Coat, Corner[], V3, Batch][] = [];
   for (const [surf, b] of k.batches) {
-    const [v0, i0] = was.get(surf) ?? [0, 0], { pos, nor, col, uv } = b, end = pos.length / 3; if (b.fade || b.idx.length === i0) continue;
+    const [v0, i0] = was.get(surf) ?? [0, 0], { pos, nor, col, uv } = b; if (b.fade || b.idx.length === i0) continue;
     const idx = b.idx.slice(i0), stay: number[] = [], three = (a: number[], v: number): V3 => [a[v * 3]!, a[v * 3 + 1]!, a[v * 3 + 2]!];
     for (let i = 0; i < idx.length;) {
       // a fan of triangles round one corner is one face
@@ -37,13 +38,10 @@ export function repaint<T>(k: Kit, make: () => T, rule: (s: Side) => Coat[] | nu
       for (const c of coats) { const q = (c.within ?? []).reduce(part, corners); if (q.length > 2 && !sliver(q)) todo.push([c, q, n, b]); }
     }
     if (stay.length === idx.length) continue;
-    // close the gaps where faces went
-    const move = new Int32Array(end - v0).fill(-1); for (const v of stay) move[v - v0] = 1; let w = v0;
-    for (let v = v0; v < end; v++) if (move[v - v0]! > 0) { move[v - v0] = w; if (w !== v) { for (let j = 0; j < 3; j++) { pos[w * 3 + j] = pos[v * 3 + j]!; nor[w * 3 + j] = nor[v * 3 + j]!; col[w * 3 + j] = col[v * 3 + j]!; } uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; } w++; }
-    pos.length = nor.length = col.length = w * 3; uv.length = w * 2; b.idx.length = i0; for (const v of stay) b.idx.push(move[v - v0]!);
+    b.idx.length = i0; for (const v of stay) b.idx.push(v); squeeze(b, v0, i0);
   }
   for (const [c, q, n, b] of todo) {
-    if (c.same) { const base = b.pos.length / 3; for (const e of q) { b.pos.push(...e.p); b.nor.push(...e.n); b.col.push(...e.c); b.uv.push(e.u[0], e.u[1]); } for (let j = 1; j + 1 < q.length; j++) b.idx.push(base, base + j, base + j + 1); continue; }
+    if (c.same) { const base = b.pos.length / 3; for (const { p, n, c, u } of q) vertex(b, p[0], p[1], p[2], n[0], n[1], n[2], u[0], u[1], c); for (let j = 1; j + 1 < q.length; j++) b.idx.push(base, base + j, base + j + 1); continue; }
     const g = c.scale ?? 1, [su, sv] = c.slide ?? [0, 0], [ax, ay, az] = n.map(Math.abs) as V3, lie = ([x, y, z]: V3): V2 => (ay > ax && ay > az ? [x, z] : ax > az ? [z, y] : [x, y]), t = surfaceOf(c.surf).tile;
     k.poly(c.surf, q.map((e) => e.p), q.map((e) => e.n), q.map((e) => { const [u, v] = lie(e.p); return [u / g + su * t, v / g + sv * t]; }), c.tint, false, false);
   }

@@ -131,15 +131,27 @@ export interface MapDef extends MapPlan {
 interface BoxOpts { yaw?: number; tint?: number; solid?: boolean; bevel?: number; pitch?: number; roll?: number; cast?: boolean }
 export interface Opening { at: number; w: number; h: number; sill?: number }
 
-const rot = (yaw: number, pitch = 0, roll = 0) => {
-  const [cy, sy, cp, sp, cr, sr] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch), Math.cos(roll), Math.sin(roll)];
-  // R = Ry * Rx * Rz
-  return (x: number, y: number, z: number): V3 => {
-    const x1 = cr * x - sr * y, y1 = sr * x + cr * y;
-    const y2 = cp * y1 - sp * z, z2 = sp * y1 + cp * z;
-    return [cy * x1 + sy * z2, y2, -sy * x1 + cy * z2];
-  };
-};
+/** Turns about z, then x, then y. One number at a time, since a map turns hundreds of thousands of corners and an array for each is what took the time. */
+export class Turned {
+  private cy: number; private sy: number; private cp: number; private sp: number; private cr: number; private sr: number;
+  constructor(yaw = 0, pitch = 0, roll = 0) { this.cy = Math.cos(yaw); this.sy = Math.sin(yaw); this.cp = Math.cos(pitch); this.sp = Math.sin(pitch); this.cr = Math.cos(roll); this.sr = Math.sin(roll); }
+  x(x: number, y: number, z: number) { return this.cy * (this.cr * x - this.sr * y) + this.sy * (this.sp * (this.sr * x + this.cr * y) + this.cp * z); }
+  y(x: number, y: number, z: number) { return this.cp * (this.sr * x + this.cr * y) - this.sp * z; }
+  z(x: number, y: number, z: number) { return -this.sy * (this.cr * x - this.sr * y) + this.cy * (this.sp * (this.sr * x + this.cr * y) + this.cp * z); }
+  all(x: number, y: number, z: number): V3 { return [this.x(x, y, z), this.y(x, y, z), this.z(x, y, z)]; }
+}
+
+const colours = new Map<number, Readonly<V3>>(), surfaces = new Map<SurfaceId, { index: number; albedo: Readonly<V3> }>();
+/** `hexLinear`, worked out once for each colour. */
+export const linear = (hex: number) => { let c = colours.get(hex); if (!c) colours.set(hex, (c = hexLinear(hex))); return c; };
+/** What the bake is told about a surface, worked out once for each. */
+const baked = (s: SurfaceId) => { let q = surfaces.get(s); if (!q) surfaces.set(s, (q = { index: SURFACE_IDS.indexOf(s), albedo: surfaceAlbedo(s) })); return q; };
+/** One corner: where it is, the way it faces, its place on the scan and its colour. */
+export const vertex = (b: Batch, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, c: Readonly<V3>) => { b.pos.push(x, y, z); b.nor.push(nx, ny, nz); b.uv.push(u, v); b.col.push(c[0], c[1], c[2]); };
+/** Fills in between the last `n` corners, as one face. */
+const fan = (b: Batch, n: number) => { const base = b.pos.length / 3 - n; for (let i = 1; i < n - 1; i++) b.idx.push(base, base + i, base + i + 1); };
+/** The sides of a box as feet and bullets know it, two triangles each. A corner's number has 1 in it for +x, 2 for +y and 4 for +z. */
+const SIDES = [[5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4], [4, 5, 7, 6], [1, 0, 2, 3]] as const;
 
 /** Cylinders with this many sides or more are meant to be round: fewer is a nut, a tent or a hub. Past `BULGE` metres between a flat side and the curve you can see the corners, so they're drawn to within `SMOOTH`. */
 const ROUND_FROM = 10, BULGE = 0.018, SMOOTH = 0.008;
@@ -155,6 +167,8 @@ export class Kit {
   panes: Pane[] = [];
   /** true while drawing something that will be swapped left for right, so writing can be put down backwards and come out readable */
   mirrored = false;
+  /** true for a kit whose things are only looked at: feet, bullets and the bake never hear of them */
+  drawnOnly = false;
   private seed = 7;
 
   rand(a = 0, b = 1) {
@@ -192,21 +206,17 @@ export class Kit {
 
   /** Adds a convex polygon with an explicit normal, or one for each corner, and per-vertex uv (metres). */
   poly(s: SurfaceId, pts: V3[], n: V3 | V3[], uv: V2[], tint = 0xffffff, solid = true, soup = true) {
-    const b = this.batch(s), base = b.pos.length / 3, tile = surfaceOf(s).tile, c = hexLinear(tint);
-    pts.forEach((p, i) => {
-      b.pos.push(...p); b.nor.push(...((Array.isArray(n[0]) ? n[i] : n) as V3)); b.col.push(...c);
-      b.uv.push(uv[i]![0] / tile, uv[i]![1] / tile);
-    });
-    for (let i = 1; i < pts.length - 1; i++) b.idx.push(base, base + i, base + i + 1);
+    const b = this.batch(s), tile = surfaceOf(s).tile, c = linear(tint), each = Array.isArray(n[0]) ? (n as V3[]) : null;
+    for (let i = 0; i < pts.length; i++) { const p = pts[i]!, q = each ? each[i]! : (n as V3), t = uv[i]!; vertex(b, p[0], p[1], p[2], q[0], q[1], q[2], t[0] / tile, t[1] / tile, c); }
+    fan(b, pts.length);
     if (soup) for (let i = 1; i < pts.length - 1; i++) this.tri(s, pts[0]!, pts[i]!, pts[i + 1]!, c, solid);
   }
 
-  private tri(s: SurfaceId, a: V3, b: V3, c: V3, tint: V3, solid: boolean, albedo?: V3) {
-    this.soup.pos.push(...a, ...b, ...c);
-    this.soup.surface.push(SURFACE_IDS.indexOf(s));
-    const al = albedo ?? surfaceAlbedo(s);
-    this.soup.albedo.push(al[0] * tint[0], al[1] * tint[1], al[2] * tint[2]);
-    this.soup.solid.push(solid ? 1 : 0);
+  /** One triangle for bullets, feet and the bake. */
+  tri(s: SurfaceId, a: V3, b: V3, c: V3, tint: Readonly<V3>, solid: boolean, albedo?: Readonly<V3>) {
+    if (this.drawnOnly) return;
+    const { pos, surface, albedo: light, solid: stops } = this.soup, q = baked(s), al = albedo ?? q.albedo;
+    pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); surface.push(q.index); light.push(al[0] * tint[0], al[1] * tint[1], al[2] * tint[2]); stops.push(solid ? 1 : 0);
   }
 
   /** Open ground: a grid of heights with rounded shading. `skip` leaves out the square whose near corner is x,z. */
@@ -214,7 +224,7 @@ export class Kit {
     const b = this.batch(s), base = b.pos.length / 3, tile = surfaceOf(s).tile, e = g.step, at = (i: number, j: number): V3 => { const q = (base + j * (g.nx + 1) + i) * 3; return [b.pos[q]!, b.pos[q + 1]!, b.pos[q + 2]!]; };
     for (let j = 0; j <= g.nz; j++) for (let i = 0; i <= g.nx; i++) {
       const x = g.x0 + i * e, z = g.z0 + j * e, y = height(x, z), dx = height(x - e, z) - height(x + e, z), dz = height(x, z - e) - height(x, z + e), L = Math.hypot(dx, 2 * e, dz), n: V3 = [dx / L, (2 * e) / L, dz / L];
-      b.pos.push(x, y, z); b.nor.push(...n); b.uv.push(x / tile, z / tile); b.col.push(...tint(x, z, y, n));
+      vertex(b, x, y, z, n[0], n[1], n[2], x / tile, z / tile, tint(x, z, y, n));
     }
     for (let j = 0; j < g.nz; j++) for (let i = 0; i < g.nx; i++) {
       if (o.skip?.(g.x0 + i * e, g.z0 + j * e)) continue;
@@ -226,57 +236,45 @@ export class Kit {
 
   /** Box centred on x,z with its base at y. Edges are chamfered so they catch the light. */
   box(s: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, o: BoxOpts = {}) {
-    const R = rot(o.yaw ?? 0, o.pitch ?? 0, o.roll ?? 0);
-    const hw = w / 2, hh = h / 2, hd = d / 2, cy = y + hh;
-    const bv = Math.min(o.bevel ?? 0.025, w / 4, h / 4, d / 4);
-    const solid = o.solid ?? true, tint = o.tint ?? 0xffffff, c = hexLinear(tint);
-    const at = (lx: number, ly: number, lz: number): V3 => { const r = R(lx, ly, lz); return [x + r[0], cy + r[1], z + r[2]]; };
-    const free = !!(o.yaw || o.pitch || o.roll);
-    const uvOf = (axis: number, l: V3): V2 => {
-      const p: V3 = free ? [l[0] + x, l[1] + cy, l[2] + z] : [l[0] + x, l[1] + cy, l[2] + z];
-      return axis === 0 ? [p[2], p[1]] : axis === 1 ? [p[0], p[2]] : [p[0], p[1]];
-    };
-    const e: V3 = [hw, hh, hd];
-    for (let ax = 0; ax < 3; ax++) for (const sg of [1, -1]) {
-      const u = (ax + 1) % 3, v = (ax + 2) % 3;
-      const corner = (su: number, sv: number): V3 => { const l: V3 = [0, 0, 0]; l[ax] = sg * e[ax]!; l[u] = su * (e[u]! - bv); l[v] = sv * (e[v]! - bv); return l; };
-      const ls = sg > 0 ? [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)] : [corner(-1, -1), corner(-1, 1), corner(1, 1), corner(1, -1)];
-      const nl: V3 = [0, 0, 0]; nl[ax] = sg;
-      this.poly(s, ls.map((l) => at(...l)), R(...nl), ls.map((l) => uvOf(ax, l)), tint, solid, false);
+    const R = new Turned(o.yaw, o.pitch, o.roll), half: V3 = [w / 2, h / 2, d / 2], cy = y + half[1], bv = Math.min(o.bevel ?? 0.025, w / 4, h / 4, d / 4), c = linear(o.tint ?? 0xffffff), b = this.batch(s), tile = surfaceOf(s).tile;
+    const ways = [R.all(1, 0, 0), R.all(-1, 0, 0), R.all(0, 1, 0), R.all(0, -1, 0), R.all(0, 0, 1), R.all(0, 0, -1)], way = (ax: number, sg: number) => ways[ax * 2 + (sg > 0 ? 0 : 1)]!;
+    // `l` is where it is on the box, and the scan is laid on looking along `ax`
+    const corner = (l: V3, n: V3, ax: number) => { const [lx, ly, lz] = l; vertex(b, x + R.x(lx, ly, lz), cy + R.y(lx, ly, lz), z + R.z(lx, ly, lz), n[0], n[1], n[2], (ax === 0 ? lz + z : lx + x) / tile, (ax === 1 ? lz + z : ly + cy) / tile, c); };
+    const l: V3 = [0, 0, 0];
+    for (let ax = 0; ax < 3; ax++) for (let sg = 1; sg > -2; sg -= 2) {
+      const u = (ax + 1) % 3, v = (ax + 2) % 3, n = way(ax, sg); l[ax] = sg * half[ax]!;
+      for (let i = 0; i < 4; i++) { const p = i === 1 || i === 2 ? 1 : -1, q = i > 1 ? 1 : -1; l[u] = (sg > 0 ? p : q) * (half[u]! - bv); l[v] = (sg > 0 ? q : p) * (half[v]! - bv); corner(l, n, ax); }
+      fan(b, 4);
     }
-    if (bv > 0.004) this.chamfers(s, e, bv, at, R, tint, uvOf);
+    if (bv > 0.004) this.chamfers(b, half, bv, way, corner);
+    if (this.drawnOnly) return;
     // physics and bake see the plain box
-    const P = (sx: number, sy: number, sz: number) => at(sx * hw, sy * hh, sz * hd);
-    const quads: [V3, V3, V3, V3][] = [
-      [P(1, -1, 1), P(1, -1, -1), P(1, 1, -1), P(1, 1, 1)], [P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1)],
-      [P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), P(-1, 1, -1)], [P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1)],
-      [P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)], [P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1)],
-    ];
-    for (const q of quads) { this.tri(s, q[0], q[1], q[2], c, solid); this.tri(s, q[0], q[2], q[3], c, solid); }
+    const P: V3[] = []; for (let i = 0; i < 8; i++) { const lx = i & 1 ? half[0] : -half[0], ly = i & 2 ? half[1] : -half[1], lz = i & 4 ? half[2] : -half[2]; P.push([x + R.x(lx, ly, lz), cy + R.y(lx, ly, lz), z + R.z(lx, ly, lz)]); }
+    for (const q of SIDES) { this.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, o.solid ?? true); this.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, o.solid ?? true); }
   }
 
-  private chamfers(s: SurfaceId, e: V3, bv: number, at: (x: number, y: number, z: number) => V3, R: (x: number, y: number, z: number) => V3, tint: number, uvOf: (a: number, l: V3) => V2) {
+  private chamfers(b: Batch, e: V3, bv: number, way: (ax: number, sg: number) => V3, corner: (l: V3, n: V3, ax: number) => void) {
+    const l: V3 = [0, 0, 0];
     for (let ax = 0; ax < 3; ax++) {
       const u = (ax + 1) % 3, v = (ax + 2) % 3;
-      for (const su of [1, -1]) for (const sv of [1, -1]) {
-        const mk = (t: number, onU: boolean): V3 => {
-          const l: V3 = [0, 0, 0];
-          l[ax] = t * (e[ax]! - bv);
-          l[u] = su * (onU ? e[u]! : e[u]! - bv);
-          l[v] = sv * (onU ? e[v]! - bv : e[v]!);
-          return l;
-        };
-        let q = [mk(-1, true), mk(1, true), mk(1, false), mk(-1, false)];
-        if (su * sv > 0) q = q.reverse();
+      for (let su = 1; su > -2; su -= 2) for (let sv = 1; sv > -2; sv -= 2) {
         // it leans from one face over to the other, so the edge looks rounded and not cut
-        const nu: V3 = [0, 0, 0], nv: V3 = [0, 0, 0]; nu[u] = su; nv[v] = sv; const [a, b] = [R(...nu), R(...nv)];
-        this.poly(s, q.map((l) => at(...l)), su * sv > 0 ? [b, b, a, a] : [a, a, b, b], q.map((l) => uvOf(u, l)), tint, false, false);
+        const nu = way(u, su), nv = way(v, sv);
+        for (let i = 0; i < 4; i++) {
+          const j = su * sv > 0 ? 3 - i : i, onU = j < 2;
+          l[ax] = (j === 1 || j === 2 ? 1 : -1) * (e[ax]! - bv); l[u] = su * (onU ? e[u]! : e[u]! - bv); l[v] = sv * (onU ? e[v]! - bv : e[v]!);
+          corner(l, onU ? nu : nv, u);
+        }
+        fan(b, 4);
       }
     }
-    for (const sx of [1, -1]) for (const sy of [1, -1]) for (const sz of [1, -1]) {
-      let q: V3[] = [[sx * e[0], sy * (e[1] - bv), sz * (e[2] - bv)], [sx * (e[0] - bv), sy * e[1], sz * (e[2] - bv)], [sx * (e[0] - bv), sy * (e[1] - bv), sz * e[2]]];
-      const n = [R(sx, 0, 0), R(0, sy, 0), R(0, 0, sz)]; if (sx * sy * sz < 0) { q = q.reverse(); n.reverse(); }
-      this.poly(s, q.map((l) => at(...l)), n, q.map((l) => uvOf(0, l)), tint, false, false);
+    for (let sx = 1; sx > -2; sx -= 2) for (let sy = 1; sy > -2; sy -= 2) for (let sz = 1; sz > -2; sz -= 2) {
+      for (let i = 0; i < 3; i++) {
+        const j = sx * sy * sz < 0 ? 2 - i : i;
+        l[0] = sx * (j === 0 ? e[0] : e[0] - bv); l[1] = sy * (j === 1 ? e[1] : e[1] - bv); l[2] = sz * (j === 2 ? e[2] : e[2] - bv);
+        corner(l, way(j, j === 0 ? sx : j === 1 ? sy : sz), 0);
+      }
+      fan(b, 3);
     }
   }
 
@@ -352,27 +350,28 @@ export class Kit {
   /** Cylinder or cone. */
   cyl(s: SurfaceId, x: number, y: number, z: number, r0: number, r1: number, h: number, seg = 14, o: BoxOpts & { caps?: boolean } = {}) {
     const tint = o.tint ?? 0xffffff, solid = o.solid ?? true;
-    const b = this.batch(s), base = b.pos.length / 3, tile = surfaceOf(s).tile, c = hexLinear(tint);
-    const R = rot(o.yaw ?? 0, o.pitch ?? 0, o.roll ?? 0);
-    const put = (lx: number, ly: number, lz: number): V3 => { const p = R(lx, ly, lz); return [x + p[0], y + p[1], z + p[2]]; };
+    const b = this.batch(s), base = b.pos.length / 3, tile = surfaceOf(s).tile, c = linear(tint);
+    const R = new Turned(o.yaw, o.pitch, o.roll);
+    const put = (lx: number, ly: number, lz: number): V3 => [x + R.x(lx, ly, lz), y + R.y(lx, ly, lz), z + R.z(lx, ly, lz)];
     const slope = (r0 - r1) / h, nl = Math.hypot(1, slope);
     // a big one with few sides looks like a fifty pence piece, so it's drawn with more, just inside the flat sides that stop bullets: any farther out would bury the holes
     const wide = Math.max(r0, r1), round = seg >= ROUND_FROM && wide * (1 - Math.cos(Math.PI / seg)) > BULGE, sides = round ? Math.max(seg, Math.ceil(Math.PI / Math.sqrt((2 * SMOOTH) / wide))) : seg, inset = (r: number) => (round && r > 0.1 ? r * Math.cos(Math.PI / seg) - 0.003 : r), d0 = inset(r0), d1 = inset(r1);
     for (let i = 0; i <= sides; i++) {
       const a = (i / sides) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-      for (const [r, yy] of [[d0, 0], [d1, h]] as V2[]) {
-        b.pos.push(...put(ca * r, yy, sa * r)); b.nor.push(...R(ca / nl, slope / nl, sa / nl)); b.col.push(...c);
-        b.uv.push((a * Math.max(r0, r1)) / tile, yy / tile);
+      const nx = ca / nl, ny = slope / nl, nz = sa / nl;
+      for (let e = 0; e < 2; e++) {
+        const r = e ? d1 : d0, yy = e ? h : 0, lx = ca * r, lz = sa * r;
+        vertex(b, x + R.x(lx, yy, lz), y + R.y(lx, yy, lz), z + R.z(lx, yy, lz), R.x(nx, ny, nz), R.y(nx, ny, nz), R.z(nx, ny, nz), (a * wide) / tile, yy / tile, c);
       }
     }
     for (let i = 0; i < sides; i++) { const q = base + i * 2; b.idx.push(q, q + 1, q + 3, q, q + 3, q + 2); }
     const ring = (r: number, yy: number, n = seg) => Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * Math.PI * 2; return put(Math.cos(a) * r, yy, Math.sin(a) * r); });
-    const lo = ring(r0, 0), hi = ring(r1, h);
     if (o.caps !== false) {
       const under = ring(d0, 0, sides), over = ring(d1, h, sides).reverse();
-      if (r1 > 0.01) this.poly(s, over, R(0, 1, 0), over.map((p) => [p[0], p[2]]), tint, false, false);
-      this.poly(s, under, R(0, -1, 0), under.map((p) => [p[0], p[2]]), tint, false, false);
+      if (r1 > 0.01) this.poly(s, over, R.all(0, 1, 0), over.map((p) => [p[0], p[2]]), tint, false, false);
+      this.poly(s, under, R.all(0, -1, 0), under.map((p) => [p[0], p[2]]), tint, false, false);
     }
+    if (this.drawnOnly) return; const lo = ring(r0, 0), hi = ring(r1, h);
     for (let i = 0; i < seg; i++) {
       const j = (i + 1) % seg;
       this.tri(s, lo[i]!, hi[i]!, hi[j]!, c, solid); this.tri(s, lo[i]!, hi[j]!, lo[j]!, c, solid);
@@ -382,10 +381,10 @@ export class Kit {
 
   /** A filled sack lying on its side: fat in the middle, pinched at the ends. Drawn only, so give it something plain to stop bullets with. */
   sack(s: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, yaw: number, tint: number) {
-    const U = 10, V = 6, b = this.batch(s), base = b.pos.length / 3, tile = surfaceOf(s).tile, c = hexLinear(tint), R = rot(yaw), round = (a: number, p: number) => Math.sign(a) * Math.abs(a) ** p;
+    const U = 10, V = 6, b = this.batch(s), base = b.pos.length / 3, tile = surfaceOf(s).tile, c = linear(tint), R = new Turned(yaw), round = (a: number, p: number) => Math.sign(a) * Math.abs(a) ** p;
     for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) {
-      const u = (j / V) * 2 - 1, a = (i / U) * Math.PI * 2, r = (1 - Math.abs(u) ** 3.2) ** 0.5 * 0.94 + 0.06, cy = round(Math.sin(a), 0.62), cz = round(Math.cos(a), 0.62), n = R(round(u, 5) * 1.6, Math.sin(a) / h, Math.cos(a) / d), L = Math.hypot(...n), p = R((u * w) / 2, (cy * r * h) / 2, (cz * r * d) / 2);
-      b.pos.push(x + p[0], y + h / 2 + p[1], z + p[2]); b.nor.push(n[0] / L, n[1] / L, n[2] / L); b.col.push(...c); b.uv.push((x + u * w * 0.5) / tile, (y + (i / U) * (h + d)) / tile);
+      const u = (j / V) * 2 - 1, a = (i / U) * Math.PI * 2, r = (1 - Math.abs(u) ** 3.2) ** 0.5 * 0.94 + 0.06, cy = round(Math.sin(a), 0.62), cz = round(Math.cos(a), 0.62), n = R.all(round(u, 5) * 1.6, Math.sin(a) / h, Math.cos(a) / d), L = Math.hypot(...n), p = R.all((u * w) / 2, (cy * r * h) / 2, (cz * r * d) / 2);
+      b.pos.push(x + p[0], y + h / 2 + p[1], z + p[2]); b.nor.push(n[0] / L, n[1] / L, n[2] / L); b.col.push(c[0], c[1], c[2]); b.uv.push((x + u * w * 0.5) / tile, (y + (i / U) * (h + d)) / tile);
     }
     for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const q = base + j * (U + 1) + i; b.idx.push(q, q + U + 2, q + 1, q, q + U + 1, q + U + 2); }
   }
@@ -453,8 +452,8 @@ export class Kit {
     const d = propOf(id), s = (d.scale ?? 1) * scale;
     this.props.push({ id, pos: [x, y, z], yaw, scale: s });
     if (!d.box) return;
-    const k = scale, [hw, h, hd] = d.box, R = rot(yaw);
-    const P = (sx: number, sy: number, sz: number): V3 => { const r = R(sx * hw * k, 0, sz * hd * k); return [x + r[0], y + sy * h * k, z + r[2]]; };
+    const k = scale, [hw, h, hd] = d.box, R = new Turned(yaw);
+    const P = (sx: number, sy: number, sz: number): V3 => { const r = R.all(sx * hw * k, 0, sz * hd * k); return [x + r[0], y + sy * h * k, z + r[2]]; };
     const id2 = IMPACT_SURFACE[d.impact];
     for (const q of [
       [P(1, 0, 1), P(1, 0, -1), P(1, 1, -1), P(1, 1, 1)], [P(-1, 0, -1), P(-1, 0, 1), P(-1, 1, 1), P(-1, 1, -1)],

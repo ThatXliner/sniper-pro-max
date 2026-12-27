@@ -7,14 +7,18 @@ export interface Frame { x?: number; y?: number; z?: number; yaw?: number; flip?
 
 const mover = ({ x = 0, y = 0, z = 0, yaw = 0, flip = false }: Frame) => {
   const tidy = (n: number) => Math.round(n * 1e9) / 1e9, c = tidy(Math.cos(yaw)), s = tidy(Math.sin(yaw)), f = flip ? -1 : 1, turn = (p: readonly number[]): V3 => [c * p[0]! * f + s * p[2]!, p[1]!, -s * p[0]! * f + c * p[2]!];
-  return { turn, move: (p: readonly number[]): V3 => { const q = turn(p); return [q[0] + x, q[1] + y, q[2] + z]; } };
+  return {
+    turn, move: (p: readonly number[]): V3 => { const q = turn(p); return [q[0] + x, q[1] + y, q[2] + z]; },
+    // the same two for a whole list from `i` on, where it is, without an array for each corner
+    turnAll: (a: number[], i: number) => { for (; i < a.length; i += 3) { const u = a[i]!, w = a[i + 2]!; a[i] = c * u * f + s * w; a[i + 2] = -s * u * f + c * w; } },
+    moveAll: (a: number[], i: number) => { for (; i < a.length; i += 3) { const u = a[i]!, w = a[i + 2]!; a[i] = c * u * f + s * w + x; a[i + 1] = a[i + 1]! + y; a[i + 2] = -s * u * f + c * w + z; } },
+  };
 };
 /** Runs `draw` in coordinates of its own, then moves everything it made. Any code that draws on a Kit works in here, and frames nest. */
 export function place(k: Kit, frame: Frame, draw: () => void) {
-  const was = new Map([...k.batches].map(([s, b]) => [s, [b.pos.length, b.idx.length]])), tris = k.soup.pos.length, props = k.props.length, lamps = k.lamps.length, loose = k.loose; if (frame.flip) k.mirrored = !k.mirrored; const { turn, move } = mover(frame); try { within(move, draw); } finally { if (frame.flip) k.mirrored = !k.mirrored; }
-  const shift = (a: number[], i: number, by: typeof move) => { const p = by([a[i]!, a[i + 1]!, a[i + 2]!]); a[i] = p[0]; a[i + 1] = p[1]; a[i + 2] = p[2]; };
-  for (const [s, b] of k.batches) { const [from, idx] = was.get(s) ?? [0, 0]; for (let i = from!; i < b.pos.length; i += 3) { shift(b.pos, i, move); shift(b.nor, i, turn); } if (frame.flip) for (let i = idx!; i < b.idx.length; i += 3) [b.idx[i + 1], b.idx[i + 2]] = [b.idx[i + 2]!, b.idx[i + 1]!]; }
-  const pos = k.soup.pos; for (let i = tris; i < pos.length; i += 3) shift(pos, i, move);
+  const was = new Map([...k.batches].map(([s, b]) => [s, [b.pos.length, b.idx.length]])), tris = k.soup.pos.length, props = k.props.length, lamps = k.lamps.length, loose = k.loose; if (frame.flip) k.mirrored = !k.mirrored; const { turn, move, turnAll, moveAll } = mover(frame); try { within(move, draw); } finally { if (frame.flip) k.mirrored = !k.mirrored; }
+  for (const [s, b] of k.batches) { const [from, idx] = was.get(s) ?? [0, 0]; moveAll(b.pos, from!); turnAll(b.nor, from!); if (frame.flip) for (let i = idx!; i < b.idx.length; i += 3) [b.idx[i + 1], b.idx[i + 2]] = [b.idx[i + 2]!, b.idx[i + 1]!]; }
+  const pos = k.soup.pos; moveAll(pos, tris);
   if (frame.flip) for (let i = tris; i < pos.length; i += 9) for (let j = 3; j < 6; j++) [pos[i + j], pos[i + j + 3]] = [pos[i + j + 3]!, pos[i + j]!];
   for (const p of k.props.slice(props)) { p.pos = move(p.pos); p.yaw = (frame.flip ? -p.yaw : p.yaw) + (frame.yaw ?? 0); } for (const l of k.lamps.slice(lamps)) l.pos = move(l.pos); k.carry(loose, move, turn, { flip: frame.flip });
 }
