@@ -132,7 +132,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
   const body = kind === "actor" || kind === "studio"; if (body) bands.set(mat, { kind, o, uBand: { value: new THREE.Vector4() }, uBandTint: { value: new THREE.Color() }, uFlare: { value: new THREE.Vector2() } });
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, looks, sun, air, o.uniforms ?? {}); if (body) { const { uBand, uBandTint, uFlare } = bands.get(mat)!; Object.assign(s.uniforms, { uBand, uBandTint, uFlare }); }
-    if (o.objectDetail) s.uniforms.uDetail = { value: o.objectDetail.map };
+    if (o.objectDetail) { const { map, scale, gain, mix } = o.objectDetail; s.uniforms.uDetail = { value: map }; /* numbers in the text would make each paint a shader of its own */ s.uniforms.uDetailBy = { value: new THREE.Vector3(scale, gain, mix) }; }
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `#include <common>
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
@@ -164,7 +164,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         ${o.laid || o.decal ? "varying float vFade;" : ""}
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
         uniform float uOpenSky; uniform float uStudio; ${RIM.head} ${kind === "world" || kind === "prop" ? RICH.head : ""}
-        ${o.objectDetail ? "uniform sampler2D uDetail;" : ""}
+        ${o.objectDetail ? "uniform sampler2D uDetail; uniform vec3 uDetailBy;" : ""}
         ${SHADOW_GLSL}
         ${GI_GLSL}
         ${NOISE_GLSL}${body ? `${BAND_GLSL} uniform vec2 uFlare;` : ""}
@@ -182,9 +182,9 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         diffuseColor.rgb *= 1.0 - 0.22 * spmDrip;` : ""}
         ${o.objectDetail ? `
         vec3 spmW3 = pow( abs( normalize( vSpmObjN ) ), vec3( 4.0 ) ); spmW3 /= spmW3.x + spmW3.y + spmW3.z;
-        vec3 spmD = texture2D( uDetail, vSpmObj.zy * ${o.objectDetail.scale.toFixed(2)} ).rgb * spmW3.x + texture2D( uDetail, vSpmObj.xz * ${o.objectDetail.scale.toFixed(2)} ).rgb * spmW3.y + texture2D( uDetail, vSpmObj.xy * ${o.objectDetail.scale.toFixed(2)} ).rgb * spmW3.z;
+        vec3 spmD = texture2D( uDetail, vSpmObj.zy * uDetailBy.x ).rgb * spmW3.x + texture2D( uDetail, vSpmObj.xz * uDetailBy.x ).rgb * spmW3.y + texture2D( uDetail, vSpmObj.xy * uDetailBy.x ).rgb * spmW3.z;
         float spmDl = dot( spmD, vec3( 0.333 ) );
-        diffuseColor.rgb *= mix( 1.0, spmDl * ${o.objectDetail.gain.toFixed(2)}, ${o.objectDetail.mix.toFixed(2)} );` : ""}
+        diffuseColor.rgb *= mix( 1.0, spmDl * uDetailBy.y, uDetailBy.z );` : ""}
         ${o.decal ? "diffuseColor.a *= vFade;" : ""}${o.extraFragment ?? ""}`)
       .replace("#include <lights_fragment_begin>", begin)
       .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>
@@ -218,7 +218,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         #include <opaque_fragment>`);
     if (o.cloth) s.fragmentShader = "#define SPM_CLOTH\n" + s.fragmentShader; if (kind === "world" || kind === "prop") s.fragmentShader = `#define ${o.cloth ? "SPM_THIN" : "SPM_RIM"}\n${s.fragmentShader}`;
   };
-  mat.customProgramCacheKey = () => JSON.stringify([kind, !!o.grime, !!o.cloth, !!o.leaf, !!o.laid, o.objectDetail?.scale, o.objectDetail?.gain, o.extraFragment ?? "", ...(o.decal ? ["decal"] : [])]);
+  mat.customProgramCacheKey = () => JSON.stringify([kind, !!o.grime, !!o.cloth, !!o.leaf, !!o.laid, !!o.objectDetail, o.extraFragment ?? "", ...(o.decal ? ["decal"] : [])]);
   if (kind === "world" || kind === "prop") flourished(mat); if (kind === "actor") liftPeople(mat);
   return mat;
 }
