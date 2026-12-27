@@ -3,7 +3,9 @@ import type { PropId } from "../props";
 import type { SurfaceId } from "../surfaces";
 import { CAN_H, FT20, FT40, barrier, container, flight, lashing, letters, paint, railing, rod, shade, textWidth, unseen, type Can } from "../steelwork";
 import { boom, bridge, funnel, lookout } from "./freighter/heights";
+import { control, corridor, mess, office, redone } from "./freighter/inside";
 import { tubes } from "../parts/lamps";
+import { instead } from "../parts/hand";
 
 type V3 = [number, number, number];
 const posts: Post[] = [];
@@ -237,29 +239,31 @@ function railLanes(k: Kit) {
 function tower(k: Kit) {
   const P = "shipPaint" as const, X = 10.5, F = 36, B = 46, up = WING - 0.2, IN = 0xb9c4b4;
   const door = (at: number, w = 1.6): Opening => ({ at, w, h: 2.3 }), port = (at: number): Opening => ({ at, w: 1.1, h: 0.95, sill: 1.12 });
-  const frame = (axis: "x" | "z", fixed: number, g: Opening, y: number, tint: number) => { const s0 = g.sill ?? 0; for (const e of [1, -1]) { const p = g.at + e * (g.w / 2 + 0.03); if (axis === "x") k.box(P, p, y + s0, fixed, 0.08, g.h, 0.34, { solid: false, tint }); else k.box(P, fixed, y + s0, p, 0.34, g.h, 0.08, { solid: false, tint }); } for (const h of g.sill ? [s0 - 0.05, s0 + g.h] : [g.h]) if (axis === "x") k.box(P, g.at, y + h, fixed, g.w + 0.14, 0.07, 0.34, { solid: false, tint }); else k.box(P, fixed, y + h, g.at, 0.34, 0.07, g.w + 0.14, { solid: false, tint }); };
-  const run = (m: SurfaceId, axis: "x" | "z", fixed: number, a: number, b: number, y0: number, y1: number, t: number, gs: Opening[], tint: number, trim = 0x4a6a6c) => { k.wall(m, axis, fixed, a, b, y0, y1, t, gs, { tint }); for (const g of gs) frame(axis, fixed, g, y0, trim); };
+  const frame = (k: Kit, down: number, axis: "x" | "z", fixed: number, g: Opening, y: number, tint: number) => { const s0 = g.sill ?? 0; for (const e of [1, -1]) { const p = g.at + e * (g.w / 2 + 0.03); if (axis === "x") k.box(P, p, y + s0, fixed, 0.08, g.h, 0.34, { solid: false, tint }); else k.box(P, fixed, y + s0, p, 0.34, g.h, 0.08, { solid: false, tint }); } for (const h of g.sill ? [s0 - 0.05, s0 + g.h - down] : [g.h - down]) if (axis === "x") k.box(P, g.at, y + h, fixed, g.w + 0.14, 0.07, 0.34, { solid: false, tint }); else k.box(P, fixed, y + h, g.at, 0.34, 0.07, g.w + 0.14, { solid: false, tint }); };
+  const run = (m: SurfaceId, axis: "x" | "z", fixed: number, a: number, b: number, y0: number, y1: number, t: number, gs: Opening[], tint: number, trim = 0x4a6a6c) => {
+    // the heads are drawn a finger lower than they're baked, or they'd lie in the same plane as the wall and shimmer
+    redone(k, (k, s) => k.wall(m === "enamel" ? s : m, axis, fixed, a, b, y0, y1, t, gs, { tint })); for (const g of gs) instead(k, () => frame(k, 0, axis, fixed, g, y0, trim), (q) => frame(q, 0.012, axis, fixed, g, y0, trim));
+  };
   run(P, "x", F + 0.1, -X, X, DECK, up, 0.2, [door(-6.4), port(-3.6), door(0), port(3.6), door(6.4), port(9.2), port(-9.2)], WHITE); run(P, "x", B - 0.1, -X, X, DECK, up, 0.2, [door(-7.6), door(0), door(7.6)], WHITE);
   for (const s of [1, -1]) { k.wall(P, "z", s * (X - 0.1), F, B, DECK, up, 0.2, [], { tint: WHITE }); run("enamel", "z", s * 1.6, F + 0.2, B - 0.2, DECK, up, 0.12, [door(s > 0 ? 38.4 : 43.4, 1.7)], IN); k.slab(P, s * X, s * (X + 0.02), DECK, DECK + 0.3, F, B, { solid: false, bevel: 0, tint: 0x4a6a6c }); }
-  k.slab("enamel", -X + 0.2, X - 0.2, DECK, DECK + 0.02, F + 0.2, B - 0.2, { bevel: 0, tint: 0x55656a });
+  redone(k, (k, s) => k.slab(s, -X + 0.2, X - 0.2, DECK, DECK + 0.02, F + 0.2, B - 0.2, { bevel: 0, tint: 0x55656a }));
   k.slab(P, -X, X, up, WING, F, B, { bevel: 0, tint: IN }); k.slab("deckPaint", -X, X, WING - 0.01, WING + 0.002, F, B, { bevel: 0, solid: false });
   /** painted lining on the inside of a wall: dark below, pale above */
   const lining = (axis: "x" | "z", fixed: number, a: number, b: number, y0: number, y1: number, gs: Opening[]) => {
-    const o = { solid: false, bevel: 0 }, D = 1.08; k.wall("enamel", axis, fixed, a, b, y0, y0 + D, 0.024, gs.map((g) => ({ ...g, sill: Math.min(D, g.sill ?? 0) })), { ...o, tint: 0x466f74 }); k.wall("enamel", axis, fixed, a, b, y0 + D + 0.05, y1, 0.024, gs.map((g) => ({ at: g.at, w: g.w, sill: Math.max(0, (g.sill ?? 0) - D - 0.05), h: (g.sill ?? 0) + g.h - D - 0.05 - Math.max(0, (g.sill ?? 0) - D - 0.05) })), { ...o, tint: 0xbccbd0 }); k.wall("enamel", axis, fixed, a, b, y0 + D, y0 + D + 0.05, 0.03, gs.filter((g) => !g.sill).map((g) => ({ ...g, h: 9 })), { ...o, tint: 0x22302e });
+    const o = { solid: false, bevel: 0 }, D = 1.08; redone(k, (k, s) => { k.wall(s, axis, fixed, a, b, y0, y0 + D, 0.024, gs.map((g) => ({ ...g, sill: Math.min(D, g.sill ?? 0) })), { ...o, tint: 0x466f74 }); k.wall(s, axis, fixed, a, b, y0 + D + 0.05, y1, 0.024, gs.map((g) => ({ at: g.at, w: g.w, sill: Math.max(0, (g.sill ?? 0) - D - 0.05), h: (g.sill ?? 0) + g.h - D - 0.05 - Math.max(0, (g.sill ?? 0) - D - 0.05) })), { ...o, tint: 0xbccbd0 }); k.wall(s, axis, fixed, a, b, y0 + D, y0 + D + 0.05, 0.03, gs.filter((g) => !g.sill).map((g) => ({ ...g, h: 9 })), { ...o, tint: 0x22302e }); }, P);
   };
   const front = [door(-6.4), port(-3.6), door(0), port(3.6), door(6.4), port(9.2), port(-9.2)], back = [door(-7.6), door(0), door(7.6)];
   for (const [a, b] of [[-X + 0.2, -1.66], [-1.54, 1.54], [1.66, X - 0.2]] as const) { lining("x", F + 0.212, a, b, DECK, up, front.filter((g) => g.at > a && g.at < b)); lining("x", B - 0.212, a, b, DECK, up, back.filter((g) => g.at > a && g.at < b)); }
   for (const s of [1, -1]) { const d = [door(s > 0 ? 38.4 : 43.4, 1.7)]; lining("z", s * (X - 0.212), F + 0.2, B - 0.2, DECK, up, []); lining("z", s * 1.672, F + 0.2, B - 0.2, DECK, up, d); lining("z", s * 1.528, F + 0.2, B - 0.2, DECK, up, d); }
-  k.slab("enamel", -X + 0.2, X - 0.2, up - 0.02, up, F + 0.2, B - 0.2, { solid: false, bevel: 0, tint: 0xc4d2da }); for (let z = F + 1.2; z < B; z += 1.6) k.slab("enamel", -X + 0.2, X - 0.2, up - 0.14, up - 0.02, z, z + 0.07, { solid: false, bevel: 0, tint: 0xa9b8be });
-  for (const [x, r, t] of [[-1.2, 0.07, 0x3f6f52], [-0.98, 0.05, 0xa33a2c], [1.2, 0.09, 0xb9bfb2]] as const) rod(k, [x, up - 0.24, F + 0.2], [x, up - 0.24, B - 0.2], r, t, "enamel", 10);
-  const tube = (x: number, y: number, z: number, along: "x" | "z", pw: number, warm: boolean) => { const w = along === "x" ? 1.5 : 0.14, d = along === "x" ? 0.14 : 1.5; k.box("panel", x, y - 0.05, z, w + 0.1, 0.05, d + 0.1, { solid: false, tint: 0x70767c }); tubes(k, x, y - 0.1, z, w, 0.05, d, warm ? "warm" : "cool"); k.lamp([x, y - 0.4, z], warm ? 0xffe4c4 : 0xd6e8ff, pw, 9); };
+  redone(k, (k, s) => { k.slab(s, -X + 0.2, X - 0.2, up - 0.02, up, F + 0.2, B - 0.2, { solid: false, bevel: 0, tint: 0xc4d2da }); for (let z = F + 1.2; z < B; z += 1.6) k.slab(s, -X + 0.2, X - 0.2, up - 0.14, up - 0.02, z, z + 0.07, { solid: false, bevel: 0, tint: 0xa9b8be }); }, P);
+  for (const [x, r, t] of [[-1.2, 0.07, 0x3f6f52], [-0.98, 0.05, 0xa33a2c], [1.2, 0.09, 0xb9bfb2]] as const) redone(k, (k, s) => rod(k, [x, up - 0.24, F + 0.2], [x, up - 0.24, B - 0.2], r, t, s, 10));
+  const tube = (x: number, y: number, z: number, along: "x" | "z", pw: number, warm: boolean) => { const w = along === "x" ? 1.5 : 0.14, d = along === "x" ? 0.14 : 1.5; { const put = (k: Kit, s: SurfaceId) => k.box(s, x, y - 0.05, z, w + 0.1, 0.05, d + 0.1, { solid: false, tint: 0x70767c }); instead(k, () => put(k, "panel"), (k) => put(k, P)); } tubes(k, x, y - 0.1, z, w, 0.05, d, warm ? "warm" : "cool"); k.lamp([x, y - 0.4, z], warm ? 0xffe4c4 : 0xd6e8ff, pw, 9); };
   tube(0, up - 0.12, 38.6, "z", 11, true); tube(0, up - 0.12, 43.4, "z", 11, true); for (const z of [38.6, 43.4]) { tube(6, up - 0.12, z, "x", 18, true); tube(-6, up - 0.12, z, "x", 15, false); }
   // mess, starboard
-  for (const z of [38.8, 42.6]) { k.box("woodLight", 6, DECK + 0.7, z, 2.4, 0.05, 0.85, { tint: 0xd6c2a4 }); k.box(P, 6, DECK, z, 0.9, 0.7, 0.14, { tint: GREY }); for (const e of [1, -1]) k.box("cloth", 6, DECK, z + e * 0.78, 2.4, 0.44, 0.36, { tint: 0x7a2f2a }); }
-  k.box("enamel", 9.9, DECK, 40.6, 0.8, 0.92, 4.6, { tint: 0xc9cec8 }); k.prop("boombox", 9.9, DECK + 0.92, 42.2, -1.5); k.prop("jug_01", 5.6, DECK + 0.75, 38.8, 0); k.prop("rubber_duck_toy", 6.5, DECK + 0.75, 42.6, 2); k.prop("korean_fire_extinguisher_01", 2.1, DECK, 36.6, 0); for (const z of [44.2, 44.7, 45.2]) k.prop("life_jacket", 10.18, DECK + 1.5, z, -Math.PI / 2);
+  for (const z of [38.8, 42.6]) { k.box("woodLight", 6, DECK + 0.7, z, 2.4, 0.05, 0.85, { tint: 0xd6c2a4 }); }
+  mess(k); corridor(k); k.prop("boombox", 9.9, DECK + 0.92, 42.2, -1.5); k.prop("jug_01", 5.6, DECK + 0.75, 38.8, 0); k.prop("rubber_duck_toy", 6.5, DECK + 0.75, 42.6, 2); k.prop("korean_fire_extinguisher_01", 2.1, DECK, 36.6, 0); for (const z of [44.2, 44.7, 45.2]) k.prop("life_jacket", 10.18, DECK + 1.5, z, -Math.PI / 2);
   // control room, port
-  for (const [z, y] of [[38.4, 0], [42, 0]] as const) { k.box("enamel", -8, DECK + y, z, 2.6, 0.95, 0.75, { tint: 0x5f8f92 }); k.box("enamel", -8, DECK + 0.95, z - 0.24, 2.6, 0.62, 0.26, { tint: 0x5f8f92 }); for (let i = 0; i < 9; i++) k.box(i % 4 ? "lampTeal" : "lampAmber", -9.1 + i * 0.27, DECK + 1.1 + (i % 2) * 0.2, z - 0.1, 0.12, 0.06, 0.02, { solid: false, bevel: 0 }); }
-  for (let i = 0; i < 3; i++) k.box("enamel", -3.2 - i * 0.92, DECK, 45.4, 0.88, 2.05, 0.6, { tint: 0x9aa6a0 }); k.prop("metal_office_desk", -3.2, DECK, 38, Math.PI / 2); k.prop("classic_laptop", -3.2, DECK + 0.79, 38, 1.8); k.prop("utility_box_02", -10, DECK, 44.4, Math.PI / 2);
+  control(k); k.prop("metal_office_desk", -3.2, DECK, 38, Math.PI / 2); k.prop("classic_laptop", -3.2, DECK + 0.79, 38, 1.8); k.prop("utility_box_02", -10, DECK, 44.4, Math.PI / 2);
   post([2.4, DECK, 40], [1.9, DECK, 38.4]); post([-2.4, DECK, 41.8], [-1.9, DECK, 43.4]); post([5, DECK, 37.4], [6.4, DECK, 36.8]); post([-5, DECK, 37.4], [-6.4, DECK, 36.8]); post([8.4, DECK, 40.4], [7.2, DECK, 40.6]); post([1, DECK, 37], [0, DECK, 36.6]);
 
   // wings and the walk round the front
@@ -278,10 +282,10 @@ function tower(k: Kit) {
   // steps from the centre stack
   flight(k, MID, 1.5, 32.3, TOP, 33.95, WING, [1, -1]);
   const sign = (t: string, x: number, y: number, size: number, tint: number) => paint(k, { o: [x + textWidth(t, size) / 2, y, 36.0], u: [-1, 0, 0], v: [0, 1, 0], n: [0, 0, -1] }, { tint, shapes: letters(t, 0, 0, size, 0.17) }, 0.008);
-  sign("MIND YOUR HEAD", 0, DECK + 2.62, 0.2, 0xa8322a); sign("NO SMOKING", 6.4, DECK + 2.62, 0.3, 0xa8322a); sign("NO SMOKING", -6.4, DECK + 2.62, 0.3, 0xa8322a);
+  sign("MIND YOUR HEAD", 0, DECK + 2.62, 0.2, 0xa8322a); for (const x of [6.45, -6.45]) sign("NO SMOKING", x, DECK + 2.62, 0.25, 0xa8322a);
   // welded seams, pipes, ladders and lockers on the outside
   const seam = shade(WHITE, 0.88), out = { solid: false, bevel: 0, tint: seam };
-  for (const [z, e] of [[F, -1], [B, 1]] as const) { for (const x of [-9.95, -8.45, -4.7, -2.2, 2.2, 4.7, 8.45, 9.95]) k.slab(P, x - 0.015, x + 0.015, DECK, up, z, z + e * 0.012, out); k.slab(P, -X, X, DECK + 2.48, DECK + 2.52, z, z + e * 0.014, out); k.slab(P, -X, X, DECK, DECK + 0.3, z, z + e * 0.016, { ...out, tint: 0x4a6a6c }); }
+  for (const [z, e] of [[F, -1], [B, 1]] as const) { for (const x of [-9.95, -8.45, -4.7, -2.2, 2.2, 4.7, 8.45, 9.95]) k.slab(P, x - 0.015, x + 0.015, DECK, up, z, z + e * 0.012, out); k.slab(P, -X, X, DECK + 2.48, DECK + 2.52, z, z + e * 0.014, out); const doors = e < 0 ? front.filter((g) => !g.sill) : back, foot = { ...out, tint: 0x4a6a6c }; instead(k, () => k.slab(P, -X, X, DECK, DECK + 0.3, z, z + e * 0.016, foot), (k) => k.wall(P, "x", z + e * 0.008, -X, X, DECK, DECK + 0.3, 0.016, doors, foot)); }
   for (const x of [-7.7, -4.35, -1.45, 1.45, 4.35, 7.7]) k.slab(P, x - 0.02, x + 0.02, WING, 8.6, F + 0.488, F + 0.5, out);
   for (const [x, r, t] of [[-2.9, 0.09, WHITE], [-3.2, 0.05, 0xa33a2c], [5.4, 0.12, WHITE]] as const) { rod(k, [x, DECK, B + 0.2], [x, up, B + 0.2], r, t, P, 10); for (const y of [0.6, 1.9, 3]) k.box(P, x, DECK + y, B + 0.12, r * 2 + 0.12, 0.06, 0.26, { solid: false, tint: GREY }); }
   for (const e of [-0.22, 0.22]) rod(k, [-4.6 + e, WING, B - 0.82], [-4.6 + e, 8.8, B - 0.82], 0.022, 0xc9b13a); for (let y = WING + 0.3; y < 8.7; y += 0.3) rod(k, [-4.82, y, B - 0.82], [-4.38, y, B - 0.82], 0.013, 0xc9b13a);
@@ -292,9 +296,10 @@ function tower(k: Kit) {
   const O = 8, wins = [-5.8, -2.9, 0, 2.9, 5.8].map((at): Opening => ({ at, w: 2.1, h: 1.05, sill: 0.98 }));
   run(P, "x", F + 0.6, -O, O, WING, 8.6, 0.2, wins, WHITE); run(P, "x", B - 1, -O, O, WING, 8.6, 0.2, [], WHITE); for (const s of [1, -1]) run(P, "z", s * (O - 0.1), F + 0.7, B - 1.1, WING, 8.6, 0.2, [door(38.6)], WHITE);
   lining("x", F + 0.712, -O + 0.2, O - 0.2, WING, 8.6, wins); lining("x", B - 1.112, -O + 0.2, O - 0.2, WING, 8.6, []); for (const s of [1, -1]) lining("z", s * (O - 0.212), F + 0.7, B - 1.1, WING, 8.6, [door(38.6)]);
-  k.slab("enamel", -O + 0.2, O - 0.2, WING, WING + 0.02, F + 0.7, B - 1.1, { solid: false, bevel: 0, tint: 0x6a4a44 }); k.slab("enamel", -O + 0.2, O - 0.2, 8.58, 8.6, F + 0.7, B - 1.1, { solid: false, bevel: 0, tint: 0xc4d2da }); for (let z = F + 1.6; z < B - 1.2; z += 1.6) k.slab("enamel", -O + 0.2, O - 0.2, 8.46, 8.58, z, z + 0.07, { solid: false, bevel: 0, tint: 0xa9b8be });
+  redone(k, (k, s) => k.slab(s, -O + 0.2, O - 0.2, WING, WING + 0.02, F + 0.7, B - 1.1, { solid: false, bevel: 0, tint: 0x6a4a44 })); redone(k, (k, s) => { k.slab(s, -O + 0.2, O - 0.2, 8.58, 8.6, F + 0.7, B - 1.1, { solid: false, bevel: 0, tint: 0xc4d2da }); for (let z = F + 1.6; z < B - 1.2; z += 1.6) k.slab(s, -O + 0.2, O - 0.2, 8.46, 8.58, z, z + 0.07, { solid: false, bevel: 0, tint: 0xa9b8be }); }, P);
   k.slab(P, -O - 0.15, O + 0.15, 8.6, 8.8, F + 0.35, B - 0.8, { tint: WHITE }); for (const x of [-4.5, 0, 4.5]) tube(x, 8.48, 41, "x", 16, x !== 0);
   k.prop("metal_office_desk", -4.4, WING, 41.6, 0); k.prop("metal_office_desk", 4.4, WING, 41.6, Math.PI); k.prop("classic_laptop", -4.4, WING + 0.79, 41.6, 0.3); k.prop("steel_frame_shelves_01", 0, WING, 44.4, 0); k.prop("cardboard_box_01", 2.2, WING, 44.2, 0.4); k.prop("plastic_monobloc_chair_01", -4.2, WING, 42.9, 3); k.prop("potted_plant_02", 7.3, WING, 44.2, 0, 1.1);
+  office(k);
   for (const x of [-4.4, 1.5, 4.4]) post([x - 1.4, WING, 38.2], [x, WING, 37.3], { marksman: true }); post([0, WING, 40.4], [0, WING, 37.4], { marksman: true });
 
   bridge(k, post, flood);

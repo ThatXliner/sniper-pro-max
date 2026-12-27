@@ -1,5 +1,7 @@
 import type { Kit, Post } from "../../kit";
+import { tubes } from "../../parts/lamps";
 import { stairs, takeoff } from "../../parts/ways";
+import { redone, steering } from "./inside";
 import { flight, letters, paint, railing, rod, shade, textWidth, unseen } from "../../steelwork";
 
 type V3 = [number, number, number];
@@ -54,19 +56,17 @@ export function bridge(k: Kit, post: AddPost, flood: Flood) {
 function wheelhouse(k: Kit, post: AddPost) {
   const X = 6.4, F = 36.9, B = 44, top = 14, wins = [-5, -2.5, 0, 2.5, 5].map((at) => ({ at, w: 2.1, h: 1.4, sill: 0.75 }));
   k.wall(P, "x", F, -X, X, BRIDGE, top, 0.2, wins, { tint: WHITE }); k.wall(P, "x", B - 0.1, -X, X, BRIDGE, top, 0.2, [{ at: 0, w: 1.7, h: 2 }], { tint: WHITE });
-  for (const s of [1, -1]) { k.wall(P, "z", s * (X - 0.1), F, B, BRIDGE, top, 0.2, [{ at: 38.1, w: 1.5, h: 2.1 }], { tint: WHITE }); k.slab("enamel", s * (X - 0.215), s * (X - 0.2), BRIDGE, BRIDGE + 1, 38.9, B - 0.2, { ...show, tint: SEA_GREEN }); }
-  k.slab("enamel", -X + 0.2, X - 0.2, BRIDGE, BRIDGE + 0.012, F + 0.1, B - 0.2, { ...show, tint: 0x55656a }); k.slab("enamel", -X + 0.2, X - 0.2, top - 0.02, top, F + 0.1, B - 0.2, { ...show, tint: 0xc4d2da });
-  k.wall("enamel", "x", F + 0.108, -X + 0.2, X - 0.2, BRIDGE, BRIDGE + 0.75, 0.016, [], { ...show, tint: SEA_GREEN }); k.wall("enamel", "x", F + 0.108, -X + 0.2, X - 0.2, BRIDGE + 0.75, top, 0.016, wins.map((g) => ({ ...g, sill: 0 })), { ...show, tint: 0xbccbd0 });
+  for (const s of [1, -1]) { k.wall(P, "z", s * (X - 0.1), F, B, BRIDGE, top, 0.2, [{ at: 38.1, w: 1.5, h: 2.1 }], { tint: WHITE }); redone(k, (k, m) => k.slab(m, s * (X - 0.215), s * (X - 0.2), BRIDGE, BRIDGE + 1, 38.9, B - 0.2, { ...show, tint: SEA_GREEN }), P); }
+  redone(k, (k, s) => { k.slab(s, -X + 0.2, X - 0.2, BRIDGE, BRIDGE + 0.012, F + 0.1, B - 0.2, { ...show, tint: 0x55656a }); }); redone(k, (k, s) => { k.slab(s, -X + 0.2, X - 0.2, top - 0.02, top, F + 0.1, B - 0.2, { ...show, tint: 0xc4d2da });
+    k.wall(s, "x", F + 0.108, -X + 0.2, X - 0.2, BRIDGE, BRIDGE + 0.75, 0.016, [], { ...show, tint: SEA_GREEN }); k.wall(s, "x", F + 0.108, -X + 0.2, X - 0.2, BRIDGE + 0.75, top, 0.016, wins.map((g) => ({ ...g, sill: 0 })), { ...show, tint: 0xbccbd0 }); }, P);
   // the front leans out at the top, as they do, to keep the rain off the glass
   for (let i = 0; i <= 5; i++) k.box(P, -6.25 + i * 2.5, BRIDGE + 0.72, 36.62, 0.12, 1.55, 0.12, { pitch: -0.3, solid: false, tint: WHITE });
   plate(k, -2.1, 2.1, ROOF, 44.4, 46.4);
   k.slab(P, -6.75, 6.75, top, ROOF, 35.7, 44.4, { bevel: 0.02, tint: WHITE }); k.slab("deckPaint", -6.6, 6.6, ROOF - 0.01, ROOF + 0.004, 35.85, 44.25, show);
   paint(k, { o: [textWidth("TIN PETREL", 0.56) / 2, 11.86, 36.8], u: [-1, 0, 0], v: [0, 1, 0], n: [0, 0, -1] }, { tint: HULL, shapes: letters("TIN PETREL", 0, 0, 0.56, 0.17) }, 0.01);
   // wheel, desks and a chair somebody is fond of
-  k.box("enamel", 0, BRIDGE, 39.4, 1.3, 1.02, 0.6, { tint: SEA_GREEN, bevel: 0.03 }); k.cyl(P, 0, BRIDGE + 0.72, 39.7, 0.05, 0.05, 0.12, 10, { pitch: Math.PI / 2, solid: false, tint: GREY }); k.cyl(P, 0, BRIDGE + 0.72, 39.8, 0.25, 0.25, 0.04, 20, { pitch: Math.PI / 2, solid: false, tint: BUFF }); k.cyl(P, 0, BRIDGE + 0.72, 39.835, 0.19, 0.19, 0.012, 20, { pitch: Math.PI / 2, solid: false, tint: 0x23282b });
-  for (const s of [1, -1]) { k.box("enamel", s * 3.4, BRIDGE, 39.4, 2.2, 1.05, 0.7, { tint: SEA_GREEN, bevel: 0.03 }); for (let i = 0; i < 6; i++) k.box(i % 3 ? "lampTeal" : "lampAmber", s * 3.4 - 0.85 + i * 0.34, BRIDGE + 1.05, 39.45, 0.2, 0.02, 0.22, { solid: false, bevel: 0 }); }
-  k.box("woodLight", -4.6, BRIDGE, 43.1, 2.6, 0.95, 1, { tint: 0xc8ae8c }); k.prop("potted_plant_02", 5.6, BRIDGE, 43.3, 0); k.prop("rubber_duck_toy", -4, BRIDGE + 0.95, 43, 2.4); k.prop("korean_fire_extinguisher_01", 1.3, BRIDGE, 43.6, 0);
-  for (const x of [-3.4, 3.4]) { k.box("lampWarm", x, top - 0.08, 41.4, 1.3, 0.05, 0.14, { solid: false, bevel: 0.01 }); k.lamp([x, top - 0.5, 41.4], 0xffd9a8, 16, 8); }
+  steering(k, BRIDGE, top); k.prop("potted_plant_02", 5.6, BRIDGE, 43.3, 0); k.prop("rubber_duck_toy", -4, BRIDGE + 0.95, 43, 2.4); k.prop("korean_fire_extinguisher_01", 1.3, BRIDGE, 43.6, 0);
+  for (const x of [-3.4, 3.4]) { tubes(k, x, top - 0.08, 41.4, 1.3, 0.05, 0.14); k.lamp([x, top - 0.5, 41.4], 0xffd9a8, 16, 8); }
   for (const x of [-2.5, 2.5]) post([x * 0.55, BRIDGE, 40.2], [x, BRIDGE, 37.6], { marksman: true });
   // roof: the mast, the dome, and lockers to lie up behind
   k.cyl(P, 0, ROOF, 41, 0.3, 0.18, 6, 12, { tint: WHITE }); k.box(P, 0, 17.4, 41, 3.6, 0.14, 0.14, { solid: false, tint: WHITE }); k.box(P, 0, 18.6, 40.8, 2.6, 0.2, 0.26, { yaw: 0.5, solid: false, tint: WHITE }); for (const [x, y] of [[-1.7, 17.6], [1.7, 17.6], [0, 20.4]] as const) k.box(x < 0 ? "lampAmber" : "lampCool", x, y, 41, 0.14, 0.2, 0.14, { solid: false });
