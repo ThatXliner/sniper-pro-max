@@ -14,30 +14,34 @@ import { add, batch, cross, dot, hash, mix, rgb, sub, unit } from "../../parts/m
 const LANES = [0.276, 0.458, 0.64, 0.818, 0.996, 1.176], CLEAR = 0.155, /** the widest one board is stretched to */ BOARD = 0.42;
 const made = new WeakMap<object, [number, number][]>();
 /** Keeps `fine` off wood whose grain has been laid already, such as anything bent. */
-export function laid(k: Kit, make: () => void) { const from = k.batches.get("wood")?.pos.length ?? 0; make(); const b = k.batches.get("wood"); if (b) { const l = made.get(b) ?? []; l.push([from / 3, b.pos.length / 3]); made.set(b, l); } }
+export function laid(k: Kit, make: () => void) { const from = k.batches.get("wood")?.pos.length ?? 0; make(); const b = k.batches.get("wood"); if (b) { const l = made.get(b) ?? [], last = l.at(-1); if (last && last[1] === from / 3) last[1] = b.pos.length / 3; else l.push([from / 3, b.pos.length / 3]); made.set(b, l); } }
 
 /** Builds, then lays the grain of all the wood in it. A face wider than a board becomes several. */
 export function fine(k: Kit, make: () => void) {
-  const old = k.batches.get("wood"), v0 = (old?.pos.length ?? 0) / 3, i0 = old?.idx.length ?? 0; make(); const b = k.batches.get("wood"); if (!b) return;
-  const pos = b.pos.splice(v0 * 3), nor = b.nor.splice(v0 * 3), uv = b.uv.splice(v0 * 2), col = b.col.splice(v0 * 3), idx = b.idx.splice(i0), tile = surfaceOf("wood").tile, kept = made.get(b) ?? [], moved = new Map<number, number>();
-  const P = (v: number): V3 => [pos[v * 3]!, pos[v * 3 + 1]!, pos[v * 3 + 2]!], put = (p: V3, n: V3, u: number, w: number, c: readonly number[]) => { b.pos.push(...p); b.nor.push(...n); b.uv.push(u / tile, w / tile); b.col.push(c[0]!, c[1]!, c[2]!); return b.pos.length / 3 - 1; };
-  for (let i = 0; i < idx.length;) {
-    // everything the kit draws is a fan from its first corner
-    const first = idx[i]!, ring = [first - v0, idx[i + 1]! - v0, idx[i + 2]! - v0]; i += 3; while (i < idx.length && idx[i] === first && idx[i + 1]! - v0 === ring.at(-1)) { ring.push(idx[i + 2]! - v0); i += 3; }
-    const N = (v: number): V3 => [nor[v * 3]!, nor[v * 3 + 1]!, nor[v * 3 + 2]!], C = (v: number) => col.slice(v * 3, v * 3 + 3);
-    if (ring.length > 4 || kept.some(([a, z]) => first >= a && first < z)) { const to = ring.map((v) => { let q = moved.get(v); if (q === undefined) moved.set(v, (q = put(P(v), N(v), uv[v * 2]! * tile, uv[v * 2 + 1]! * tile, C(v)))); return q; }); for (let j = 1; j + 1 < to.length; j++) b.idx.push(to[0]!, to[j]!, to[j + 1]!); continue; }
-    const pts = ring.map(P), edge = pts.map((p, j) => sub(pts[(j + 1) % pts.length]!, p)), long = edge.reduce((m, e) => (Math.hypot(...e) > Math.hypot(...m) + 1e-4 ? e : m)), g = unit(long), face = unit(cross(edge[0]!, edge[1]!)), c = unit(cross(face, g)), A = pts.map((p) => dot(p, c)), G = pts.map((p) => dot(p, g)), lo = Math.min(...A), wide = Math.max(...A) - lo, at = Math.min(...G);
-    const seed = (q: number) => hash(Math.round((pts[0]![0] + pts[2]![0]) * 40) + q * 7, Math.round((pts[0]![1] + pts[2]![1]) * 40) + Math.round((pts[0]![2] + pts[2]![2]) * 97)), n = pts.length === 4 && nor[ring[0]! * 3 + 1]! > -0.9 ? Math.max(1, Math.ceil(wide / BOARD - 0.02)) : 1;
+  const i0 = k.batches.get("wood")?.idx.length ?? 0; make(); const b = k.batches.get("wood"); if (!b) return;
+  const { pos, nor, uv, col, idx } = b, tile = surfaceOf("wood").tile, end = idx.length, laidOut = new Uint8Array(pos.length / 3), uses = new Uint8Array(pos.length / 3); for (const [a, z] of made.get(b) ?? []) laidOut.fill(1, a, z); made.delete(b);
+  // everything the kit draws is a fan from its first corner
+  const fans: number[] = []; for (let i = i0; i < end;) { const from = i, first = idx[i]!; i += 3; while (i < end && idx[i] === first && idx[i + 1] === idx[i - 1]) i += 3; if (i - from > 6 || laidOut[first]) continue; fans.push(from, (i - from) / 3 + 2); uses[first]!++; uses[idx[from + 1]!]!++; uses[idx[from + 2]!]!++; if (i - from > 3) uses[idx[from + 5]!]!++; }
+  const copy = (v: number) => { for (let q = 0; q < 3; q++) { pos.push(pos[v * 3 + q]!); nor.push(nor[v * 3 + q]!); col.push(col[v * 3 + q]!); } uv.push(0, 0); return pos.length / 3 - 1; };
+  for (let q = 0; q < fans.length; q += 2) {
+    const at = fans[q]!, m = fans[q + 1]!, ring = [idx[at]!, idx[at + 1]!, idx[at + 2]!]; if (m === 4) ring.push(idx[at + 5]!);
+    // corners that belong to a neighbour too, as on a turned leg, are this face's own from here on
+    if (ring.some((v) => uses[v]! > 1)) { for (let j = 0; j < m; j++) if (uses[ring[j]!]! > 1) { uses[ring[j]!]!--; ring[j] = copy(ring[j]!); } for (let j = 1; j + 1 < m; j++) { idx[at + j * 3 - 3] = ring[0]!; idx[at + j * 3 - 2] = ring[j]!; idx[at + j * 3 - 1] = ring[j + 1]!; } }
+    let gx = 0, gy = 0, gz = 0, most = -1; for (let j = 0; j < m; j++) { const a = ring[j]! * 3, z = ring[(j + 1) % m]! * 3, x = pos[z]! - pos[a]!, y = pos[z + 1]! - pos[a + 1]!, w = pos[z + 2]! - pos[a + 2]!, l = Math.sqrt(x * x + y * y + w * w); if (l > most + 1e-4) { most = l; gx = x; gy = y; gz = w; } }
+    gx /= most || 1; gy /= most || 1; gz /= most || 1; const o = ring[0]! * 3, nx = nor[o]!, ny = nor[o + 1]!, nz = nor[o + 2]!, cx = ny * gz - nz * gy, cy = nz * gx - nx * gz, cz = nx * gy - ny * gx, A: number[] = [], G: number[] = []; let lo = Infinity, hi = -Infinity, start = Infinity;
+    for (const v of ring) { const x = pos[v * 3]!, y = pos[v * 3 + 1]!, z = pos[v * 3 + 2]!, a = x * cx + y * cy + z * cz, g = x * gx + y * gy + z * gz; A.push(a); G.push(g); if (a < lo) lo = a; if (a > hi) hi = a; if (g < start) start = g; }
+    const f = ring[2]! * 3, s0 = Math.round((pos[o]! + pos[f]!) * 40), s1 = Math.round((pos[o + 1]! + pos[f + 1]!) * 40) + Math.round((pos[o + 2]! + pos[f + 2]!) * 97), seed = (t: number) => hash(s0 + t * 7, s1), wide = hi - lo, n = m === 4 && ny > -0.9 ? Math.max(1, Math.ceil(wide / BOARD - 0.02)) : 1;
     // which way round the corners go, when it has to be sawn: 0 and 1 along one edge of the first board, 3 and 2 along the far edge of the last
-    const turn = A.findIndex((a, j) => a < lo + 1e-3 && A[(j + 1) % 4]! < lo + 1e-3);
-    if (n === 1 || turn < 0) { const lane = LANES[Math.floor(seed(1) * LANES.length)]!, by = Math.min(1, CLEAR / Math.max(wide, 1e-6)), off = seed(2) * Math.max(0, CLEAR - wide), run = seed(3) * tile, to = ring.map((v, j) => put(pts[j]!, N(v), lane + off + (A[j]! - lo) * by, run + G[j]! - at, C(v))); for (let j = 1; j + 1 < to.length; j++) b.idx.push(to[0]!, to[j]!, to[j + 1]!); continue; }
-    const [q0, q1, q2, q3] = [0, 1, 2, 3].map((j) => (turn + j) % 4) as [number, number, number, number];
+    const turn = n > 1 ? A.findIndex((a, j) => a < lo + 1e-3 && A[(j + 1) % 4]! < lo + 1e-3) : -1;
+    if (turn < 0) { const by = Math.min(1, CLEAR / Math.max(wide, 1e-6)), u = LANES[Math.floor(seed(1) * LANES.length)]! + seed(2) * Math.max(0, CLEAR - wide), run = seed(3) * tile - start; for (let j = 0; j < m; j++) { uv[ring[j]! * 2] = (u + (A[j]! - lo) * by) / tile; uv[ring[j]! * 2 + 1] = (run + G[j]!) / tile; } continue; }
+    const [q0, q1, q2, q3] = [0, 1, 2, 3].map((j) => ring[(turn + j) % 4]!) as [number, number, number, number], was = [q0, q1, q2, q3].map((v) => ({ p: pos.slice(v * 3, v * 3 + 3), c: col.slice(v * 3, v * 3 + 3) }));
     for (let s = 0; s < n; s++) {
-      const lane = LANES[Math.floor(seed(s + 11) * LANES.length)]!, run = seed(s + 31) * tile, own = 0.93 + 0.14 * seed(s + 51), corner = (a: number, z: number, t: number, u: number) => { const p = pts[a]!, r = pts[z]!, m = [0, 1, 2].map((j) => mix(p[j]!, r[j]!, t)) as V3, ca = C(ring[a]!), cz = C(ring[z]!); return put(m, N(ring[a]!), lane + u * CLEAR, run + dot(m, g) - at, [0, 1, 2].map((j) => mix(ca[j]!, cz[j]!, t) * own)); }, to = [corner(q0, q3, s / n, 0), corner(q1, q2, s / n, 0), corner(q1, q2, (s + 1) / n, 1), corner(q0, q3, (s + 1) / n, 1)];
-      b.idx.push(to[0]!, to[1]!, to[2]!, to[0]!, to[2]!, to[3]!);
+      // the first board keeps the face's own corners, the others get new ones
+      const to = s ? [copy(q0), copy(q1), copy(q2), copy(q3)] : [q0, q1, q2, q3], lane = LANES[Math.floor(seed(s + 11) * LANES.length)]!, run = seed(s + 31) * tile, own = 0.93 + 0.14 * seed(s + 51);
+      for (let j = 0; j < 4; j++) { const far = j > 1 ? 1 : 0, t = (s + far) / n, a = was[j === 0 || j === 3 ? 0 : 1]!, z = was[j === 0 || j === 3 ? 3 : 2]!, v = to[j]!; for (let e = 0; e < 3; e++) { pos[v * 3 + e] = mix(a.p[e]!, z.p[e]!, t); col[v * 3 + e] = mix(a.c[e]!, z.c[e]!, t) * own; } uv[v * 2] = (lane + far * CLEAR) / tile; uv[v * 2 + 1] = (run + pos[v * 3]! * gx + pos[v * 3 + 1]! * gy + pos[v * 3 + 2]! * gz - start) / tile; }
+      if (s) idx.push(to[0]!, to[1]!, to[2]!, to[0]!, to[2]!, to[3]!); else for (const [e, j] of [0, 1, 2, 0, 2, 3].entries()) idx[at + e] = to[j]!;
     }
   }
-  made.delete(b);
 }
 
 // ---------------------------------------------------------------- flat things, drawn straight on
