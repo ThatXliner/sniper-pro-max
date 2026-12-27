@@ -11,6 +11,8 @@ import { bunting, DECK, KERB, name, plan, PLAT, rope } from "./kit";
 const flat = { solid: false, bevel: 0 } as const, OUT = 4.5, P0 = -14, P1 = 20, IN = 3.95, BACK = 8.5, ROOF = 11.5;
 /** The sides of the sleepers under the train, and the ends of those with the platform against them. */
 const lost = (s: string, a: V3, b: V3, c: V3) => { const same = (i: 0 | 2) => Math.abs(a[i] - b[i]) + Math.abs(a[i] - c[i]) < 1e-3; return s === "wood" && ((same(0) && a[0] > 4.4 && a[0] < 40) || (same(2) && a[2] > 3 && a[0] > P0 && a[0] < P1)); };
+/** The bogies' far sides, which look at a platform from under the floor. */
+const under = (_: string, a: V3, b: V3, c: V3) => { if (Math.max(a[1], b[1], c[1]) > DECK + 1.04 || Math.max(a[2], b[2], c[2]) > 2.2) return false; const u = b.map((v, i) => v - a[i]!), w = c.map((v, i) => v - a[i]!), n = [u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!]; return n[2]! > 0.7 * Math.hypot(...n); };
 /** Half the elevated railway: one track, one platform, a stair at each end of it, and a train with its doors open. */
 export function railway(k: Kit) {
   const steel = plan.by(0x4a6a60, 0x7a4238), s = paint("shipPaint", steel), X = 93;
@@ -24,7 +26,7 @@ export function railway(k: Kit) {
   // light on the pavement below
   k.slab("limewash", -X, X, DECK - 0.44, DECK - 0.4, 0, OUT - 0.2, { ...flat, tint: 0xe8e0d4 }); for (const x of [-81, -65, -49, -33, -17, 0, 17, 34, 50, 65, 81]) { k.box("enamel", x, DECK - 1.72, 3.6, 1.3, 0.12, 0.3, { ...flat, tint: 0x4a5458 }); k.box("lampWarm", x, DECK - 1.75, 3.6, 1.1, 0.04, 0.18, flat); k.lamp([x, DECK - 2.4, 3.6], 0xffd8a4, 40, 13); }
   station(k, steel);
-  coach(k, [13, DECK, 2.2], Math.PI / 2, { tint: plan.by(0x2f5a6a, 0x8a3a34), lit: true }); coach(k, [31.4, DECK, 2.2], Math.PI / 2, { tint: plan.by(0x2f5a6a, 0x8a3a34) });
+  without(k, () => { coach(k, [13, DECK, 2.2], Math.PI / 2, { tint: plan.by(0x2f5a6a, 0x8a3a34), lit: true }); coach(k, [31.4, DECK, 2.2], Math.PI / 2, { tint: plan.by(0x2f5a6a, 0x8a3a34) }); }, () => under);
   // what a railway leaves lying about, and what you hide behind on a long straight deck
   for (const [x, w] of [[-34, 1.2], [-66, 1.4], [54, 1.2], [76, 1]] as const) { k.box("panel", x, DECK, 3.6, w, 1.35, 0.8, { tint: 0xb8c4c0 }); } for (const x of [-50, 65]) for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++) k.box("wood", x, DECK + r * 0.2, 0.5 + i * 0.3 + r * 0.14, 2.5, 0.2, 0.26, { tint: 0xa08870, bevel: 0 }); for (const x of [-20, 45, 62]) { k.box("enamel", x, DECK, 0.12, 0.14, 3.2, 0.14, { tint: 0x3a4044 }); k.box("enamel", x, DECK + 3, 0.12, 0.3, 0.9, 0.3, { solid: false, tint: 0x2a3034 }); k.box("lampAmber", x - 0.16, DECK + 3.2, 0.12, 0.03, 0.16, 0.16, flat); }
   // down to the street at the far end
