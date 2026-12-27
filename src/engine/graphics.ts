@@ -15,6 +15,7 @@ export const CONTROLS = def({
   rooms: { label: "Indoor detail", note: "Softer shadows from furniture and lamps, a shine on polished floors, and rooms behind the windows of shut houses.", levels: [["Simple", 0], ["Full", 1]] },
   rays: { label: "Sunbeams", note: "Beams through windows and trees, and gold round the sun.", levels: [["Off", 0], ["Soft", 0.5], ["Bold", 1]] },
   rich: { label: "Light colour", note: "Warmer sun and cooler shade, in each map's own colours.", levels: [["Plain", 0], ["Soft", 0.5], ["Rich", 1]] },
+  blasts: { label: "Explosions", note: "Finer folds in the fire and more pieces flying. The smoke is just as thick either way.", levels: [["Simple", 0], ["Some", 0.5], ["Full", 1]] },
 });
 export type ControlId = keyof typeof CONTROLS;
 export const CONTROL_IDS = Object.keys(CONTROLS) as ControlId[];
@@ -24,9 +25,9 @@ export type Graphics = Record<ControlId, number>;
 export type Quality = Record<ControlId, number>;
 
 export const PRESETS = {
-  high: { sharpness: 2, smoothing: 2, shadows: 2, fog: 2, corners: 1, reflections: 2, cracks: 2, rooms: 1, rays: 2, rich: 2 },
-  medium: { sharpness: 1, smoothing: 2, shadows: 1, fog: 1, corners: 1, reflections: 1, cracks: 1, rooms: 0, rays: 0, rich: 0 },
-  low: { sharpness: 0, smoothing: 1, shadows: 0, fog: 0, corners: 0, reflections: 0, cracks: 0, rooms: 0, rays: 0, rich: 0 },
+  high: { sharpness: 2, smoothing: 2, shadows: 2, fog: 2, corners: 1, reflections: 2, cracks: 2, rooms: 1, rays: 2, rich: 2, blasts: 2 },
+  medium: { sharpness: 1, smoothing: 2, shadows: 1, fog: 1, corners: 1, reflections: 1, cracks: 1, rooms: 0, rays: 0, rich: 0, blasts: 1 },
+  low: { sharpness: 0, smoothing: 1, shadows: 0, fog: 0, corners: 0, reflections: 0, cracks: 0, rooms: 0, rays: 0, rich: 0, blasts: 0 },
 } satisfies Record<string, Graphics>;
 export type PresetId = keyof typeof PRESETS;
 
@@ -34,5 +35,6 @@ const each = (f: (id: ControlId) => number) => Object.fromEntries(CONTROL_IDS.ma
 /** The preset these picks add up to, or "custom". */
 export const presetOf = (g: Graphics): PresetId | "custom" => (Object.keys(PRESETS) as PresetId[]).find((p) => CONTROL_IDS.every((id) => PRESETS[p][id] === g[id])) ?? "custom";
 export const qualityOf = (g: Graphics): Quality => each((id) => CONTROLS[id].levels[g[id]]![1]);
-/** Whatever was saved, with High in place of anything that isn't a level. */
-export const graphicsFrom = (saved: Partial<Graphics> | undefined): Graphics => each((id) => (CONTROLS[id].levels[saved?.[id] ?? -1] ? saved![id]! : PRESETS.high[id]));
+const valid = (id: ControlId, n: number | undefined) => n !== undefined && !!CONTROLS[id].levels[n];
+/** Whatever was saved. Anything that isn't a level, such as a control that's newer than the save, comes from the preset the rest adds up to, or from High. */
+export const graphicsFrom = (saved: Partial<Graphics> = {}): Graphics => { const known = CONTROL_IDS.filter((id) => valid(id, saved[id])), base = PRESETS[(known.length > CONTROL_IDS.length / 2 && (Object.keys(PRESETS) as PresetId[]).find((p) => known.every((id) => PRESETS[p][id] === saved[id]))) || "high"]; return each((id) => (valid(id, saved[id]) ? saved[id]! : base[id])); };

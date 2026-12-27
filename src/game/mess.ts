@@ -6,6 +6,7 @@ import type { Actor } from "./actor";
 import type { Bot } from "./bots";
 import type { Throw } from "./config";
 import type { Fx } from "./fx";
+import { dice } from "./panes";
 import { HITBOX, type Joint, type Rig } from "./rig";
 
 const STAINS = 180, BLOBS = 150, /** of each thing in the air at once */ FLYING = { potato: 5, paint: 44, firework: 5 }, MASH = 0xe8d795, SKIN = 0xa9793f;
@@ -93,8 +94,8 @@ export class Mess {
     // a step off whatever it hit, or the wall would cut the flash in half
     const p = at.clone().addScaledVector(n, 0.7), inks = [hex, 0xffffff, 0xffc94a];
     for (let i = 0; i < 260; i++) { const d = v().randomDirection(); this.fx.emit({ pos: p, vel: d.multiplyScalar(i % 3 ? 11 + Math.random() * 3.5 : 5 + Math.random() * 3), color: inks[i % 3 === 2 ? 0 : i % 7 ? (i % 2 ? 0 : 2) : 1]!, life: 0.7 + Math.random() * 0.8, size: 0.05, glow: 9, drag: 2.1, grav: 2.4, stretch: 0.045 }); }
-    for (let i = 0; i < 8; i++) this.fx.emit({ pos: p.clone().add(any(0.3)), vel: any(1.4), color: 0xcfcac0, life: 0.9 + Math.random() * 0.8, size: 0.5, grow: 1.1, alpha: 0.24, drag: 3 });
-    this.fx.emit({ pos: p, color: hex, life: 0.2, size: 1, glow: 3, grow: 5 }); this.fx.emit({ pos: p, color: 0xffffff, life: 0.1, size: 0.6, glow: 9 }); this.fx.flash.position.copy(p); this.fx.flash.intensity = Math.max(this.fx.flash.intensity, 190);
+    this.fx.fireball(p, 0.4, dice(2, 0, at));
+    this.fx.emit({ pos: p, color: hex, life: 0.2, size: 1, glow: 3, grow: 5 }); this.fx.emit({ pos: p, color: 0xffffff, life: 0.1, size: 0.6, glow: 9 }); this.fx.light(p, 190);
     for (let i = 0; i < 26; i++) this.late.push({ t: 0.3 + Math.random() * 0.75, p: p.clone().add(v().randomDirection().multiplyScalar(2 + Math.random() * 2.6)), hex: inks[i % 3]! });
   }
   /** Glitter coming off somebody a firework caught. */

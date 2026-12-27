@@ -9,6 +9,7 @@ test("a preset is what its picks add up to, and one change makes it custom", () 
 test("what was saved comes back, and anything else is High", () => {
   expect(graphicsFrom(JSON.parse(JSON.stringify(PRESETS.low)))).toEqual(PRESETS.low);
   expect(graphicsFrom(undefined)).toEqual(PRESETS.high);
+  const { blasts: _, ...older } = PRESETS.low; expect(graphicsFrom(older)).toEqual(PRESETS.low);
   expect(graphicsFrom({ fog: 99, shadows: 0 })).toEqual({ ...PRESETS.high, shadows: 0 });
 });
 test("Low is never dearer than Medium, nor Medium than High", () => {

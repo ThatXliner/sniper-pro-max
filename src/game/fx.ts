@@ -1,16 +1,20 @@
 import * as THREE from "three";
+import { FIRE_GLSL, fire } from "../engine/fire";
 import { LAYER, everywhere, lit, shared, GI_GLSL } from "../engine/lighting";
-import type { Collision } from "../engine/world";
+import type { Collision, RayHit } from "../engine/world";
 import { surfaceOf, type Impact } from "../world/surfaces";
+import { CHUNKS, Chunks, around, bounce, chunksOff, lump, shove, stuffOf, tumble } from "./blast";
 import type { Thrown } from "./bullets";
+import { dice } from "./panes";
+import { r2 } from "../net/protocol";
 
 const N = 1400, TRAILS = 90, HOLES = 160, BITS = 220, RODS = 6, /** seconds a ramrod stays where it landed */ STUCK = 9;
 /** Seconds something thrown off a hit flies before it hangs, and how long what comes off a headshot does. */
 const AWAY = 0.03, POP = 0.083;
 /** Used again for every hit. */
-const S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), S3 = new THREE.Vector3(), S4 = new THREE.Vector3();
-interface P { life: number; max: number; pos: THREE.Vector3; vel: THREE.Vector3; size: number; grow: number; color: THREE.Color; alpha: number; drag: number; grav: number; glow: number; stretch: number; rot: number; /** seconds it hangs in the air once it's a frame or so on its way */ hang: number }
-interface Bit { pos: THREE.Vector3; vel: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3; life: number; size: THREE.Vector3; kind: number; tink: boolean; hang: number }
+const S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), S3 = new THREE.Vector3(), S4 = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), C1 = new THREE.Color(), C2 = new THREE.Color(), M1 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), NEAR: RayHit[] = [];
+interface P { life: number; max: number; pos: THREE.Vector3; vel: THREE.Vector3; size: number; grow: number; color: THREE.Color; alpha: number; drag: number; grav: number; glow: number; stretch: number; rot: number; /** seconds it hangs in the air once it's a frame or so on its way */ hang: number; /** thousands of kelvin a ball of fire starts at, or 0 for anything else. The rest is only for those: seconds it takes to cool to a third, how fast it floats up in the end, how far it rolls over and round what, and how much of its glow shows without any smoke */ heat: number; cool: number; rise: number; from: THREE.Vector3; roll: THREE.Vector3; bare: number }
+interface Bit { pos: THREE.Vector3; vel: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3; life: number; size: THREE.Vector3; kind: number; /** the kind it was last drawn as, or -1 when it isn't */ drawn: number; tink: boolean; hang: number }
 
 const DUST: Record<Impact, [number, number]> = { stone: [0xd9c4a5, 0xb79f80], wood: [0xa9835a, 0x6d4d31], metal: [0xffc27a, 0x99a0a8], cloth: [0xe8dcc6, 0xcbb890], sand: [0xdfc094, 0xb79264], tile: [0xe6dccd, 0xb9aa98], ice: [0xeaf6ff, 0xa9d4f2] };
 
@@ -18,12 +22,13 @@ const DUST: Record<Impact, [number, number]> = { stone: [0xd9c4a5, 0xb79f80], wo
 export class Fx {
   readonly group = new THREE.Group();
   readonly flash = new THREE.PointLight(0xffb066, 0, 14, 1.6);
-  private ps: P[] = Array.from({ length: N }, () => ({ life: 0, max: 1, pos: new THREE.Vector3(), vel: new THREE.Vector3(), size: 1, grow: 0, color: new THREE.Color(), alpha: 1, drag: 0, grav: 0, glow: 0, stretch: 0, rot: 0, hang: 0 }));
+  private ps: P[] = Array.from({ length: N }, () => ({ life: 0, max: 1, pos: new THREE.Vector3(), vel: new THREE.Vector3(), size: 1, grow: 0, color: new THREE.Color(), alpha: 1, drag: 0, grav: 0, glow: 0, stretch: 0, rot: 0, hang: 0, heat: 0, cool: 1, rise: 0, from: new THREE.Vector3(), roll: new THREE.Vector3(), bare: 0 }));
   private pi = 0; private geo = new THREE.InstancedBufferGeometry();
   private a = { pos: new Float32Array(N * 4), vel: new Float32Array(N * 4), col: new Float32Array(N * 4), misc: new Float32Array(N * 2) };
   private trails: THREE.InstancedBufferGeometry; private ti = 0; private ta = new Float32Array(TRAILS * 3); private tb = new Float32Array(TRAILS * 3); private tc = new Float32Array(TRAILS * 4); private tt = new Float32Array(TRAILS * 2);
   private holes: THREE.InstancedMesh; private hi = 0;
   private bits: Bit[] = []; private bi = 0; private bitMeshes: THREE.InstancedMesh[] = [];
+  private dyes: THREE.InstancedBufferAttribute; private chunks: Chunks; /** the last blast still lighting things up: where, how big and seconds since */ private blaze = { p: new THREE.Vector3(), k: 0, t: 9 };
   private rods: { mesh: THREE.Mesh; life: number; /** seconds since it stuck, or -1 in the air */ stuck: number; lie: THREE.Quaternion }[] = []; private ri = 0;
   onTink: (p: THREE.Vector3) => void = () => {}; /** whether something there may move away, so a mark would be left hanging in the air */ loose: (p: THREE.Vector3) => boolean = () => false;
 
@@ -33,16 +38,20 @@ export class Fx {
     const inst = (g: THREE.InstancedBufferGeometry, n: string, arr: Float32Array, k: number) => { const at = new THREE.InstancedBufferAttribute(arr, k); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, at); };
     inst(this.geo, "iPos", this.a.pos, 4); inst(this.geo, "iVel", this.a.vel, 4); inst(this.geo, "iCol", this.a.col, 4); inst(this.geo, "iMisc", this.a.misc, 2);
     const mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { ...shared }, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      vertexShader: `attribute vec4 iPos; attribute vec4 iVel; attribute vec4 iCol; attribute vec2 iMisc; varying vec2 vQ; varying vec4 vC; varying float vG; varying vec3 vW; varying float vSeed;
-        void main() { vQ = position.xy * 2.0; vC = iCol; vG = iMisc.x; vSeed = iMisc.y; vW = iPos.xyz; vec4 mv = viewMatrix * vec4( iPos.xyz, 1.0 ); vec3 v = mat3( viewMatrix ) * iVel.xyz; vec2 o;
+      transparent: true, depthWrite: false, uniforms: { ...shared, ...fire }, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: `attribute vec4 iPos; attribute vec4 iVel; attribute vec4 iCol; attribute vec2 iMisc; varying vec2 vQ; varying vec4 vC; varying float vG; varying vec3 vL; varying mat3 vT; varying float vSeed; ${GI_GLSL}
+        /* the turn that takes you round r by as much as it's long */
+        mat3 about( vec3 r ) { float a = length( r ); vec3 n = r / max( a, 1e-4 ); float c = cos( a ), s = sin( a ); mat3 x = mat3( 0.0, n.z, -n.y, -n.z, 0.0, n.x, n.y, -n.x, 0.0 ); return mat3( c ) + s * x + ( 1.0 - c ) * outerProduct( n, n ); }
+        void main() { vQ = position.xy * 2.0; vC = iCol; vG = iMisc.x; vSeed = iMisc.y; vT = mat3( 1.0 ); vL = vec3( 0.0 ); if ( iCol.a <= 0.0 ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
+          if ( vG <= 0.0 ) vL = spmGiFlat( iPos.xyz ); if ( vG < 0.0 ) vT = transpose( mat3( viewMatrix ) * about( iVel.xyz ) ); vec4 mv = viewMatrix * vec4( iPos.xyz, 1.0 ); vec3 v = mat3( viewMatrix ) * iVel.xyz; vec2 o;
           if ( iVel.w > 0.0 ) { vec2 d = length( v.xy ) > 1e-4 ? normalize( v.xy ) : vec2( 0, 1 ); o = d * position.y * ( iPos.w + length( v.xy ) * iVel.w ) + vec2( d.y, -d.x ) * position.x * iPos.w; }
           else { float c = cos( iMisc.y ), s = sin( iMisc.y ); o = mat2( c, s, -s, c ) * position.xy * iPos.w; }
-          mv.xy += o; gl_Position = iCol.a <= 0.0 ? vec4( 2.0, 2.0, 2.0, 1.0 ) : projectionMatrix * mv; }`,
-      fragmentShader: `varying vec2 vQ; varying vec4 vC; varying float vG; varying vec3 vW; varying float vSeed; ${GI_GLSL}
+          mv.xy += o; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying vec2 vQ; varying vec4 vC; varying float vG; varying vec3 vL; varying mat3 vT; varying float vSeed; ${FIRE_GLSL}
         float h( vec2 p ) { return fract( sin( dot( p, vec2( 12.98, 78.23 ) ) ) * 43758.54 ); } float n( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h( i ), h( i + vec2( 1, 0 ) ), f.x ), mix( h( i + vec2( 0, 1 ) ), h( i + vec2( 1, 1 ) ), f.x ), f.y ); }
         void main() { float r = length( vQ ); if ( vG > 0.0 ) { float a = smoothstep( 1.0, 0.1, r ); gl_FragColor = vec4( vC.rgb * vG * a * vC.a, 0.0 ); return; }
-          float t = n( vQ * 2.0 + vSeed * 7.0 ) * 0.6 + n( vQ * 5.0 - vSeed * 3.0 ) * 0.4; float a = smoothstep( 1.0, 0.15, r + ( t - 0.5 ) * 0.9 ) * vC.a; gl_FragColor = vec4( vC.rgb * ( spmGiFlat( vW ) * 0.42 + 0.02 ) * a, a ); }`,
+          if ( vG < 0.0 ) { gl_FragColor = spmFire( vQ, vT, vSeed, vC.r, vC.g, vC.a, vC.b, vL ); return; }
+          float t = n( vQ * 2.0 + vSeed * 7.0 ) * 0.6 + n( vQ * 5.0 - vSeed * 3.0 ) * 0.4; float a = smoothstep( 1.0, 0.15, r + ( t - 0.5 ) * 0.9 ) * vC.a; gl_FragColor = vec4( vC.rgb * ( vL * 0.42 + 0.02 ) * a, a ); }`,
     });
     const pm = new THREE.Mesh(this.geo, mat); pm.frustumCulled = false; pm.renderOrder = 5; this.geo.instanceCount = N;
 
@@ -69,10 +78,13 @@ export class Fx {
     const shell = new THREE.CylinderGeometry(0.5, 0.5, 1, 10, 4).toNonIndexed(), y = shell.attributes.position!, red = new THREE.Color(0xa3271b), gold = new THREE.Color(0xd8a03c), tint = new Float32Array(y.count * 3);
     for (let i = 0; i < y.count; i++) { const t = i - (i % 3); (y.getY(t) + y.getY(t + 1) + y.getY(t + 2) < -0.75 ? gold : red).toArray(tint, i * 3); } shell.setAttribute("color", new THREE.BufferAttribute(tint, 3));
     const plastic = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }), "prop");
-    const glass = lit(new THREE.MeshStandardMaterial({ color: 0xe0ac55, roughness: 0.06, metalness: 0.1, emissive: 0x4a2a08, emissiveIntensity: 0.6, transparent: true, opacity: 0.78, side: THREE.DoubleSide }), "prop"), shard = lit(new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.15, emissive: 0xff2350, emissiveIntensity: 5 }), "prop"), chip = lit(new THREE.MeshStandardMaterial({ color: 0xb59b7b, roughness: 1 }), "prop");
-    this.bitMeshes = [new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), brass, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), shard, BITS), new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.7, 0.8), chip, BITS), new THREE.InstancedMesh(shell, plastic, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), glass, BITS)];
-    for (const m of this.bitMeshes) { m.frustumCulled = false; m.layers.enable(LAYER.dynShadow); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < BITS; i++) m.setMatrixAt(i, zero); }
-    for (let i = 0; i < BITS; i++) this.bits.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), life: 0, size: new THREE.Vector3(), kind: 0, tink: false, hang: 0 });
+    const glass = lit(new THREE.MeshStandardMaterial({ color: 0xe0ac55, roughness: 0.06, metalness: 0.1, emissive: 0x4a2a08, emissiveIntensity: 0.6, transparent: true, opacity: 0.78, side: THREE.DoubleSide }), "prop"), shard = lit(new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.15, emissive: 0xff2350, emissiveIntensity: 5 }), "prop"),
+      // each chip has a colour of its own. Handed over as a corner colour it takes the shotgun shells' shader, where three's own way would build another
+      chip = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), "prop"), rock = lump(); this.dyes = new THREE.InstancedBufferAttribute(new Float32Array((BITS + CHUNKS) * 3).fill(1), 3).setUsage(THREE.DynamicDrawUsage); rock.setAttribute("color", this.dyes);
+    this.bitMeshes = [new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), brass, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), shard, BITS), new THREE.InstancedMesh(rock, chip, BITS + CHUNKS), new THREE.InstancedMesh(shell, plastic, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), glass, BITS)];
+    for (const m of this.bitMeshes) { m.frustumCulled = false; m.layers.enable(LAYER.dynShadow); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < m.count; i++) m.setMatrixAt(i, zero); }
+    for (let i = 0; i < BITS; i++) this.bits.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), life: 0, size: new THREE.Vector3(), kind: 0, drawn: -1, tink: false, hang: 0 });
+    this.chunks = new Chunks(world, (i, p, q, size) => this.bitMeshes[2]!.setMatrixAt(BITS + i, M1.compose(p, q, S1.setScalar(size))), (p, k) => this.flame(p, S1.set(0, 0.3, 0), { size: k * 1.7, grow: -0.06, life: 0.3, heat: 2.5, cool: 0.3, alpha: 0, bare: 0.45 }));
     // a musket's ramrod, tip at the origin and pointing along z. Twice as thick as it is in the hand, or nobody would see it
     const rod = new THREE.LatheGeometry([[0, 0], [0.018, 0], [0.021, 0.014], [0.012, 0.045], [0.0105, 1.02], [0, 1.02]].map(([x, y]) => new THREE.Vector2(x, y)), 10).rotateX(-Math.PI / 2), steel = lit(new THREE.MeshStandardMaterial({ color: 0xd2d4d6, metalness: 0.3, roughness: 0.35, side: THREE.DoubleSide }), "prop");
     for (let i = 0; i < RODS; i++) { const mesh = new THREE.Mesh(rod, steel); mesh.visible = false; mesh.layers.enable(LAYER.dynShadow); this.rods.push({ mesh, life: 0, stuck: -1, lie: new THREE.Quaternion() }); }
@@ -82,7 +94,22 @@ export class Fx {
   emit(o: Partial<Omit<P, "color" | "pos" | "vel" | "life">> & { pos: THREE.Vector3; vel?: THREE.Vector3; color: number; life: number }) {
     const p = this.ps[this.pi]!; this.pi = (this.pi + 1) % N;
     p.pos.copy(o.pos); if (o.vel) p.vel.copy(o.vel); else p.vel.set(0, 0, 0);
-    p.life = p.max = o.life; p.size = o.size ?? 0.2; p.grow = o.grow ?? 0; p.color.set(o.color); p.alpha = o.alpha ?? 1; p.drag = o.drag ?? 1; p.grav = o.grav ?? 0; p.glow = o.glow ?? 0; p.stretch = o.stretch ?? 0; p.rot = Math.random() * 6.28; p.hang = o.hang ?? 0;
+    p.life = p.max = o.life; p.size = o.size ?? 0.2; p.grow = o.grow ?? 0; p.color.set(o.color); p.alpha = o.alpha ?? 1; p.drag = o.drag ?? 1; p.grav = o.grav ?? 0; p.glow = o.glow ?? 0; p.stretch = o.stretch ?? 0; p.rot = Math.random() * 6.28; p.hang = o.hang ?? 0; p.heat = 0;
+  }
+  /** A ball of fire at `from`, setting off at `v`. Where it is depends only on how old it is, so it goes the same way at any frame rate. */
+  private flame(from: THREE.Vector3, v: THREE.Vector3, o: { size: number; /** metres it swells by */ grow: number; life: number; heat: number; cool: number; alpha: number; bare: number; drag?: number; rise?: number; seed?: number }, roll?: THREE.Vector3) {
+    const p = this.ps[this.pi]!; this.pi = (this.pi + 1) % N; p.from.copy(from); p.pos.copy(from); p.vel.copy(v); p.life = p.max = o.life; p.size = o.size; p.grow = o.grow; p.alpha = o.alpha; p.drag = o.drag ?? 1; p.rise = o.rise ?? 0; p.heat = o.heat; p.cool = o.cool; p.bare = o.bare; p.rot = o.seed ?? Math.random() * 6.28; if (roll) p.roll.copy(roll); else p.roll.set(0, 0, 0); p.glow = -1; p.stretch = p.hang = 0;
+  }
+  /** Fire that boils up out of a blast, rolls over itself, goes out and leaves its smoke. `k` is 1 for a grenade. The same blast looks the same to everybody, since its own place throws the dice. */
+  fireball(p: THREE.Vector3, k: number, roll: ReturnType<typeof dice>, room = 9) {
+    const n = Math.round(8 + 9 * k);
+    for (let i = 0; i < n; i++) {
+      // the first few are the middle and go up through it. The rest are flung out round them, and curl outward and down as they slow
+      const mid = i < n * 0.35, a = i * 2.4 + roll(-0.4, 0.4), c = Math.cos(a), s = Math.sin(a), out = mid ? roll(0, 0.7) : roll(1.6, 4.2), up = mid ? roll(5, 11) : roll(3.2, 7), drag = 3.4, hot = mid ? roll(4.4, 5.6) : roll(3.2, 4.6), size = roll(0.42, 0.7) * k;
+      S1.set(c * out, up, s * out).multiplyScalar(k); const far = this.world.cast(p, S2.copy(S1).normalize(), room)?.distance ?? room, most = S1.length() / drag; if (most > far - size * 0.5) S1.multiplyScalar(Math.max(0.1, far - size * 0.5) / most);
+      this.flame(S2.copy(p).addScaledVector(S1, 0.02).setY(p.y + size * 0.35), S1, { size, grow: roll(0.6, 1.15) * k, life: roll(1.5, 2.5) * (0.4 + 0.6 * k), heat: hot, cool: roll(0.2, 0.32) * (0.55 + 0.45 * k), alpha: 0.6, bare: 0.4, drag, rise: mid ? 1.7 : 1.2, seed: roll(0, 6.28) }, S3.set(s, 0, -c).multiplyScalar(mid ? roll(-0.8, 0.8) : -roll(1.4, 2.6)));
+    }
+    Object.assign(this.blaze, { k, t: 0 }).p.copy(p).y += 0.7 * k;
   }
   private rv(s: number, out = new THREE.Vector3()) { return out.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * s); }
 
@@ -91,7 +118,9 @@ export class Fx {
     for (let i = 0; i < 7 * power; i++) this.emit({ pos: p, vel: this.rv(0.9).addScaledVector(n, 1 + Math.random() * 3.4 * power), color: Math.random() < 0.6 ? a : b, life: 0.5 + Math.random() * 0.8, size: 0.12, grow: 1.1, alpha: 0.55, drag: 4, grav: 0.6 });
     const sparks = kind === "metal" ? 14 : kind === "stone" || kind === "tile" ? 4 : 0;
     for (let i = 0; i < sparks; i++) this.emit({ pos: p, vel: this.rv(3).addScaledVector(n, 3 + Math.random() * 6), color: 0xffb45e, life: 0.16 + Math.random() * 0.25, size: 0.014, glow: 9, drag: 1.5, grav: 12, stretch: 0.028 });
-    if (kind !== "cloth" && kind !== "metal" && kind !== "ice") for (let i = 0; i < 3 * power; i++) this.bit(2, p, this.rv(1.4).addScaledVector(n, 2 + Math.random() * 3), new THREE.Vector3().setScalar(0.014 + Math.random() * 0.03), 2.5);
+    if (kind !== "cloth" && kind !== "metal" && kind !== "ice") for (let i = 0; i < 3 * power; i++) this.bit(2, p, this.rv(1.4).addScaledVector(n, 2 + Math.random() * 3), new THREE.Vector3().setScalar(0.014 + Math.random() * 0.03), 2.5, 0, a);
+    // the biggest rounds knock pieces out of it
+    if (power > 1.5) { const h = this.world.cast(S1.copy(p).addScaledVector(n, 0.06), S2.copy(n).negate(), 0.2); if (h) { NEAR.length = 0; NEAR.push(h); chunksOff(NEAR, 0.32, this.chunks, this.dye, dice(1, 0, p)); } }
     // a hole would be left hanging in the air once the ice is gone
     if (kind !== "cloth" && kind !== "ice") this.hole(p, n, 0.14 + 0.1 * power);
   }
@@ -112,7 +141,10 @@ export class Fx {
     const size = 0.006 + away * 0.009; this.emit({ pos: b, color: 0xd8743a, life: dt * 1.6, size: size * 1.3, alpha: 1 }); this.emit({ pos: b, color: 0xffa060, life: dt * 1.6, size, glow: 8 });
     this.trail(a, b, 0xe08a4c, 0.004, 0.16, false, 1.8);
   }
-  bit(kind: 0 | 1 | 2 | 3 | 4, p: THREE.Vector3, v: THREE.Vector3, size: THREE.Vector3, life: number, hang = 0) { const b = this.bits[this.bi]!; this.bi = (this.bi + 1) % BITS; b.pos.copy(p); b.vel.copy(v); b.size.copy(size); b.life = life; b.hang = hang; b.kind = kind; b.tink = kind === 0 || kind === 3; b.q.random(); this.rv(14, b.w); }
+  bit(kind: 0 | 1 | 2 | 3 | 4, p: THREE.Vector3, v: THREE.Vector3, size: THREE.Vector3, life: number, hang = 0, hex = 0xb59b7b) { if (kind === 2) this.dye(this.bi - BITS, C1.set(hex)); const b = this.bits[this.bi]!; this.bi = (this.bi + 1) % BITS; b.pos.copy(p); b.vel.copy(v); b.size.copy(size); b.life = life; b.hang = hang; b.kind = kind; b.tink = kind === 0 || kind === 3; b.q.random(); this.rv(14, b.w); }
+
+  /** Colours a chunk, or a chip, which come before the chunks. */
+  private dye = (i: number, c: THREE.Color) => { this.dyes.setXYZ(BITS + i, c.r, c.g, c.b); this.dyes.needsUpdate = true; };
 
   /** A bottle going to pieces on somebody: slivers of glass thrown the way the blow went, a spray of what was left in it, and a glitter. */
   shatter(p: THREE.Vector3, d: THREE.Vector3) {
@@ -138,10 +170,10 @@ export class Fx {
     for (let i = 0; i < 9; i++) this.emit({ pos: p, vel: this.rv(1).addScaledVector(d, Math.random() * 3), color: i % 2 ? 0x5d4f47 : 0x4a2a30, life: 0.4 + Math.random() * 0.4, size: 0.1, grow: 1.1, alpha: 0.5, drag: 5 });
   }
   muzzle(p: THREE.Vector3, d: THREE.Vector3, k: number) {
-    for (let i = 0; i < 5; i++) this.emit({ pos: p.clone().addScaledVector(d, i * 0.07 * k), color: 0xffc070, life: 0.045 + Math.random() * 0.03, size: (0.34 - i * 0.05) * k, glow: 11 });
+    for (let i = 0; i < 5; i++) this.flame(S1.copy(p).addScaledVector(d, i * 0.08 * k), S2.copy(d).multiplyScalar(2.5 * k), { size: (0.36 - i * 0.045) * k, grow: 0.12 * k, life: 0.05 + Math.random() * 0.03, heat: 5.4 - i * 0.55, cool: 0.06, alpha: 0, bare: 1.6 });
     for (let i = 0; i < 9 * k; i++) this.emit({ pos: p, vel: this.rv(2).addScaledVector(d, 6 + Math.random() * 12), color: 0xffa040, life: 0.1 + Math.random() * 0.12, size: 0.01, glow: 9, stretch: 0.02, drag: 4 });
     for (let i = 0; i < 6 * k; i++) this.emit({ pos: p, vel: this.rv(0.6).addScaledVector(d, 1 + Math.random() * 4), color: 0xcfc6ba, life: 0.7 + Math.random() * 0.7, size: 0.1, grow: 0.9, alpha: 0.2, drag: 4, grav: -0.4 });
-    this.flash.position.copy(p).addScaledVector(d, 0.15); this.flash.intensity = Math.max(this.flash.intensity, 26 * k);
+    this.light(S1.copy(p).addScaledVector(d, 0.15), 26 * k);
   }
   /** Blast from a big round rolling dust out along the ground under it, more the lower the gun is. Whatever has none to give stays clean. */
   billow(p: THREE.Vector3, d: THREE.Vector3, reach: number) {
@@ -154,7 +186,7 @@ export class Fx {
     for (let i = 0; i < 14; i++) this.emit({ pos: p, vel: this.rv(1.1).add(new THREE.Vector3(0, 1.2, 0)), color: 0xffb45e, life: 0.08 + Math.random() * 0.16, size: 0.005, glow: 9, drag: 3, grav: 5, stretch: 0.02 });
     for (let i = 0; i < 5; i++) this.emit({ pos: p, vel: this.rv(0.25).add(new THREE.Vector3(0, 0.5 + i * 0.22, 0)), color: i % 2 ? 0xffd9a0 : 0xffa040, life: 0.07 + Math.random() * 0.07, size: 0.07, glow: 8, grow: 0.3 });
     for (let i = 0; i < 9; i++) this.emit({ pos: p, vel: this.rv(0.3).add(new THREE.Vector3(0, 0.6 + Math.random() * 0.9, 0)), color: 0xe9e6df, life: 0.7 + Math.random() * 0.8, size: 0.05, grow: 0.35, alpha: 0.4, drag: 3, grav: -0.3 });
-    this.flash.position.copy(p); this.flash.intensity = Math.max(this.flash.intensity, 7);
+    this.light(p, 7);
   }
   /** A ramrod for a bullet to carry. The oldest gives up its place. */
   rod(): Thrown {
@@ -162,19 +194,23 @@ export class Fx {
     // in the air it lasts only as long as somebody keeps moving it
     return { at: (p, d) => { put(p, d); r.life = 0.1; this.trail(p.clone().addScaledVector(d, -2.2), p, 0xffe6c0, 0.012, 0.03, false, 1.4); }, stick: (p, d) => { /* its own weight pulls the free end down */ put(p.clone().addScaledVector(d, 0.14), d.clone().add(new THREE.Vector3(0, 0.16, 0)).normalize()); r.life = this.loose(p) ? 0 : STUCK; r.stuck = 0; } };
   }
-  /** Fireball, dirt thrown up, sparks, a rolling skirt of dust and a scorch on the floor. */
+  /** A flash of light. What's burning nearby gets its light back once it has gone. */
+  light(p: THREE.Vector3, k: number) { this.flash.position.copy(p); this.flash.color.setHex(0xffb066); this.flash.intensity = Math.max(this.flash.intensity, k); }
+  /** Fireball, pieces of whatever it went off against, sparks, a rolling skirt of dust and a scorch on the floor. `k` is 1 for a frag. */
   explode(p: THREE.Vector3, k: number) {
-    for (let i = 0; i < 26 * k; i++) this.emit({ pos: p.clone().add(this.rv(0.35 * k)), vel: this.rv(5 * k).add(new THREE.Vector3(0, 2.6, 0)), color: i % 3 ? 0xff9a3c : 0xffe0a0, life: 0.12 + Math.random() * 0.2, size: 0.5 * k, grow: 4.5, glow: 6, drag: 7 });
-    for (let i = 0; i < 70 * k; i++) this.emit({ pos: p, vel: this.rv(11).add(new THREE.Vector3(0, 5, 0)), color: 0xffb45e, life: 0.25 + Math.random() * 0.6, size: 0.018, glow: 10, drag: 1.6, grav: 13, stretch: 0.03 });
-    for (let i = 0; i < 34 * k; i++) this.emit({ pos: p.clone().add(this.rv(0.4)), vel: this.rv(3.2).add(new THREE.Vector3(0, 2 + Math.random() * 5.5, 0)), color: i % 2 ? 0x4b443c : 0x7a6a56, life: 1 + Math.random() * 1.5, size: 0.45, grow: 1.5, alpha: 0.55, drag: 2.6, grav: -0.25 });
-    for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.28; this.emit({ pos: p, vel: new THREE.Vector3(Math.cos(a) * 9 * k, 0.5, Math.sin(a) * 9 * k), color: 0xb8a58a, life: 0.6 + Math.random() * 0.5, size: 0.3, grow: 1.8, alpha: 0.35, drag: 4.5 }); }
-    for (let i = 0; i < 16; i++) this.bit(2, p, this.rv(6).add(new THREE.Vector3(0, 5 + Math.random() * 4, 0)), new THREE.Vector3().setScalar(0.03 + Math.random() * 0.06), 3);
-    const floor = this.world.cast(p.clone().add(new THREE.Vector3(0, 0.1, 0)), new THREE.Vector3(0, -1, 0), 1.5);
-    if (floor) for (let i = 0; i < 5; i++) { this.holes.setMatrixAt(this.hi, new THREE.Matrix4().compose(floor.point.clone().addScaledVector(floor.normal, 0.007 + i * 0.001).add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.5)), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), floor.normal), new THREE.Vector3().setScalar((1 + Math.random()) * k))); this.hi = (this.hi + 1) % HOLES; } this.holes.instanceMatrix.needsUpdate = true;
-    this.flash.position.copy(p).add(new THREE.Vector3(0, 0.6, 0)); this.flash.intensity = 260 * k;
+    // to the centimetre, which is all that's sent to anybody else
+    const at = new THREE.Vector3(r2(p.x), r2(p.y), r2(p.z)), roll = dice(0, 0, at), few = fire.uBlast.value < 0.25, near = around(this.world, at, 1.7 * k, NEAR), floor = near.find((h) => h.normal.y > 0.6);
+    const lift = floor ? Math.max(0, 0.25 * k - floor.distance) : 0; at.y += lift;
+    for (const b of this.bits) if (b.life > 0 && shove(at, 5 * k, 9 * k, b.pos, b.vel, b.w)) b.life = Math.max(b.life, 1.5); this.chunks.push(at, 5 * k, 9 * k); chunksOff(near, k, this.chunks, this.dye, dice(1, 0, at));
+    stuffOf(floor?.surface ?? "sand", C1).lerp(C2.set(0xb8a58a), 0.5); const dust = C1.getHex();
+    for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.28 + roll(-0.1, 0.1); this.emit({ pos: at, vel: S1.set(Math.cos(a) * 9 * k, 0.5, Math.sin(a) * 9 * k), color: dust, life: roll(0.6, 1.1), size: 0.3, grow: 1.8, alpha: 0.35, drag: 4.5 }); }
+    this.fireball(at, k, roll);
+    for (let i = 0; i < (few ? 40 : 70) * k; i++) this.emit({ pos: at, vel: S1.set(roll(-11, 11), roll(-6, 16), roll(-11, 11)), color: i % 3 ? 0xffb45e : 0xff7a2c, life: roll(0.25, 0.85), size: roll(0.014, 0.026), glow: 10, drag: 1.6, grav: 13, stretch: 0.03 });
+    if (floor) for (let i = 0; i < 5; i++) { this.holes.setMatrixAt(this.hi, M1.compose(S1.copy(floor.point).addScaledVector(floor.normal, 0.007 + i * 0.001).add(S2.set(roll(-0.25, 0.25), 0, roll(-0.25, 0.25))), Q1.setFromUnitVectors(Z, floor.normal), S3.setScalar(roll(1, 2) * k))); this.hi = (this.hi + 1) % HOLES; } this.holes.instanceMatrix.needsUpdate = true;
+    this.light(S1.copy(at).setY(at.y + 0.5), 260 * k);
   }
   /** A stun going off: a hard white light and a spray of sparks. */
-  stun(p: THREE.Vector3) { this.flash.position.copy(p); this.flash.intensity = 420; for (let i = 0; i < 40; i++) this.emit({ pos: p, vel: new THREE.Vector3().randomDirection().multiplyScalar(4 + Math.random() * 9), color: 0xffffff, life: 0.15 + Math.random() * 0.3, size: 0.03, glow: 14, drag: 4, stretch: 0.03 }); this.puff(p, 0xe8e8ea, 14, 3, 1); }
+  stun(p: THREE.Vector3) { this.light(p, 420); for (let i = 0; i < 40; i++) this.emit({ pos: p, vel: new THREE.Vector3().randomDirection().multiplyScalar(4 + Math.random() * 9), color: 0xffffff, life: 0.15 + Math.random() * 0.3, size: 0.03, glow: 14, drag: 4, stretch: 0.03 }); this.puff(p, 0xe8e8ea, 14, 3, 1); }
   puff(p: THREE.Vector3, color: number, n: number, spread: number, rise = 0.4) { for (let i = 0; i < n; i++) this.emit({ pos: p.clone().add(this.rv(0.15)), vel: this.rv(spread).add(new THREE.Vector3(0, rise, 0)), color, life: 0.4 + Math.random() * 0.5, size: 0.14, grow: 1, alpha: 0.32, drag: 4 }); }
 
   /** glow: hot streak that dies in a blink. vapour: the slow trail a rifle round leaves. */
@@ -184,37 +220,43 @@ export class Fx {
   }
   private trailLife = new Float32Array(TRAILS); private trailMax = new Float32Array(TRAILS).fill(1);
 
+  private burn(p: P, i: number, dt: number) {
+    p.life -= dt; const { pos, vel, col, misc } = this.a, j = i * 4, t = p.max - p.life, worn = Math.min(1, t / p.max), gone = (1 - Math.exp(-p.drag * t)) / p.drag, over = 1 - Math.exp(-1.5 * t);
+    pos[j] = p.from.x + p.vel.x * gone; pos[j + 1] = p.from.y + p.vel.y * gone + p.rise * (t - (1 - Math.exp(-3 * t)) / 3); pos[j + 2] = p.from.z + p.vel.z * gone; pos[j + 3] = p.size + p.grow * (1 - Math.exp(-4 * t)) + (p.rise ? 0.3 * t : 0);
+    vel[j] = p.roll.x * over; vel[j + 1] = p.roll.y * over; vel[j + 2] = p.roll.z * over; vel[j + 3] = 0; const thin = 1 - THREE.MathUtils.smoothstep(worn, 0.3, 1);
+    col[j] = p.heat * Math.exp(-t / p.cool); col[j + 1] = worn; col[j + 2] = p.bare; col[j + 3] = p.life <= 0 ? 0 : Math.max(0.0001, p.alpha * thin); misc[i * 2] = -1; misc[i * 2 + 1] = p.rot;
+  }
   update(dt: number) {
-    const { a } = this;
-    this.ps.forEach((p, i) => {
-      if (p.life <= 0) { a.col[i * 4 + 3] = 0; return; }
+    const { pos, vel, col, misc } = this.a; let any = false;
+    for (let i = 0; i < N; i++) {
+      const p = this.ps[i]!, j = i * 4; if (p.life <= 0) { if (col[j + 3]) { col[j + 3] = 0; any = true; } continue; } any = true;
+      if (p.heat > 0) { this.burn(p, i, dt); continue; }
       const go = p.hang > 0 && p.max - p.life > AWAY ? 0 : dt; if (!go) p.hang -= dt;
       p.life -= go; p.vel.multiplyScalar(Math.exp(-p.drag * go)); p.vel.y -= p.grav * go; p.pos.addScaledVector(p.vel, go); p.size += p.grow * go;
       const t = Math.max(0, p.life / p.max);
-      a.pos.set([p.pos.x, p.pos.y, p.pos.z, p.size], i * 4); a.vel.set([p.vel.x, p.vel.y, p.vel.z, p.stretch], i * 4); a.col.set([p.color.r, p.color.g, p.color.b, Math.max(0.0001, p.alpha * (p.glow ? t : t * (2 - t)))], i * 4); a.misc.set([p.glow, p.rot], i * 2);
-      if (p.life <= 0) a.col[i * 4 + 3] = 0;
-    });
-    for (const n of ["iPos", "iVel", "iCol", "iMisc"]) (this.geo.attributes[n] as THREE.BufferAttribute).needsUpdate = true;
+      pos[j] = p.pos.x; pos[j + 1] = p.pos.y; pos[j + 2] = p.pos.z; pos[j + 3] = p.size; vel[j] = p.vel.x; vel[j + 1] = p.vel.y; vel[j + 2] = p.vel.z; vel[j + 3] = p.stretch;
+      col[j] = p.color.r; col[j + 1] = p.color.g; col[j + 2] = p.color.b; col[j + 3] = p.life <= 0 ? 0 : Math.max(0.0001, p.alpha * (p.glow ? t : t * (2 - t))); misc[i * 2] = p.glow; misc[i * 2 + 1] = p.rot;
+    }
+    // with nothing in the air there's nothing to send
+    if (any) for (const n of ["iPos", "iVel", "iCol", "iMisc"]) (this.geo.attributes[n] as THREE.BufferAttribute).needsUpdate = true;
     for (let i = 0; i < TRAILS; i++) { if (this.trailLife[i]! <= 0) { this.tc[i * 4 + 3] = 0; continue; } this.trailLife[i]! -= dt; const t = Math.max(0, this.trailLife[i]! / this.trailMax[i]!); this.tc[i * 4 + 3] = this.tt[i * 2 + 1]! > 0.5 ? t * 0.55 : t; if (this.tt[i * 2 + 1]! > 0.5) this.tt[i * 2] = this.tt[i * 2]! + dt * 0.05; }
     for (const n of ["iA", "iB", "iC", "iT"]) (this.trails.attributes[n] as THREE.BufferAttribute).needsUpdate = true;
-    const m = new THREE.Matrix4(), dq = new THREE.Quaternion(), step = new THREE.Vector3(), zero = new THREE.Vector3();
-    this.bits.forEach((b, i) => {
-      for (let k = 0; k < this.bitMeshes.length; k++) if (k !== b.kind || b.life <= 0) this.bitMeshes[k]!.setMatrixAt(i, m.compose(b.pos, b.q, zero));
-      if (b.life <= 0) return;
-      if (b.hang > 0) { if (b.hang < POP) { b.hang -= dt; this.bitMeshes[b.kind]!.setMatrixAt(i, m.compose(b.pos, b.q, b.size)); return; } b.hang -= dt; }
-      b.life -= dt; b.vel.y -= 13 * dt; const L = b.vel.length() * dt;
-      if (L > 1e-4) { const h = this.world.cast(b.pos, step.copy(b.vel).normalize(), L + 0.02);
-        if (h) { b.pos.copy(h.point).addScaledVector(h.normal, 0.012); b.vel.addScaledVector(h.normal, -1.42 * b.vel.dot(h.normal)).multiplyScalar(0.58); b.w.multiplyScalar(0.5); if (b.tink) { b.tink = false; this.onTink(b.pos); } if (b.vel.lengthSq() < 0.08) { b.vel.set(0, 0, 0); b.w.set(0, 0, 0); } }
-        else b.pos.addScaledVector(b.vel, dt); }
-      const w = b.w.length(); if (w > 0.01) b.q.premultiply(dq.setFromAxisAngle(step.copy(b.w).divideScalar(w), w * dt));
-      this.bitMeshes[b.kind]!.setMatrixAt(i, m.compose(b.pos, b.q, step.copy(b.size).multiplyScalar(Math.min(1, b.life * 3))));
-    });
-    for (const k of this.bitMeshes) k.instanceMatrix.needsUpdate = true;
+    const m = M1, dq = Q1, step = S1; let moved = false;
+    for (let i = 0; i < BITS; i++) {
+      const b = this.bits[i]!, kind = b.life > 0 ? b.kind : -1; if (b.drawn !== kind) { if (b.drawn >= 0) this.bitMeshes[b.drawn]!.setMatrixAt(i, m.makeScale(0, 0, 0)); b.drawn = kind; moved = true; } if (kind < 0) continue; moved = true;
+      if (b.hang > 0) { if (b.hang < POP) { b.hang -= dt; this.bitMeshes[b.kind]!.setMatrixAt(i, m.compose(b.pos, b.q, b.size)); continue; } b.hang -= dt; }
+      b.life -= dt; if (bounce(this.world, b.pos, b.vel, b.w, dt, 0.012)) { if (b.tink) { b.tink = false; this.onTink(b.pos); } if (b.vel.lengthSq() < 0.08) { b.vel.set(0, 0, 0); b.w.set(0, 0, 0); } }
+      tumble(b.q, b.w, dt); this.bitMeshes[b.kind]!.setMatrixAt(i, m.compose(b.pos, b.q, step.copy(b.size).multiplyScalar(Math.max(0, Math.min(1, b.life * 3)))));
+    }
+    if (this.chunks.update(dt)) moved = true;
+    if (moved) for (const k of this.bitMeshes) k.instanceMatrix.needsUpdate = true;
     for (const r of this.rods) {
       if (r.life <= 0) { r.mesh.visible = false; continue; } r.life -= dt; if (r.stuck < 0) continue; r.stuck += dt;
       // it hums where it struck
       r.mesh.quaternion.copy(r.lie).multiply(dq.setFromAxisAngle(step.set(1, 0, 0), 0.1 * Math.exp(-2.6 * r.stuck) * Math.sin(70 * r.stuck))); r.mesh.scale.setScalar(Math.min(1, r.life * 3));
     }
     this.flash.intensity *= Math.exp(-34 * dt); if (this.flash.intensity < 0.02) this.flash.intensity = 0;
+    // fire goes on lighting what's round it after the flash, redder as it cools
+    const f = this.blaze; if (f.t > 1.2) return; f.t += dt; const k = 34 * f.k * Math.exp(-f.t / 0.26) * (1 + 0.25 * Math.sin(f.t * 47) * Math.sin(f.t * 31)); if (k > this.flash.intensity) { this.flash.position.copy(f.p); this.flash.color.setRGB(1, 0.42 * Math.exp(-f.t * 1.6) + 0.06, 0.13 * Math.exp(-f.t * 4)); this.flash.intensity = k; }
   }
 }

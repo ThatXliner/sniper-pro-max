@@ -4,6 +4,7 @@ import { GI_GLSL, NOISE_GLSL, SHADOW_GLSL, SunShadows, shared } from "./lighting
 import type { Look } from "../world/kit";
 import type { Veil } from "../game/passage";
 import { PRESETS, qualityOf, type Graphics, type Quality } from "./graphics";
+import { fire } from "./fire";
 import { setLooks, unfit } from "./looks";
 import { hang, ready, rehearse, warm, type Part } from "./rehearse";
 import { RAYS, setSun, sun as sunLook, sunGlow } from "./rays";
@@ -429,7 +430,7 @@ export class Pipeline {
   /** What the shader for the air is built with. Beams stay in it once they've been on. */
   private march(q: Quality): Record<string, string | number> { return { STEPS: q.fog, ...(q.rays > 0 || "BEAMS" in (this.volume.material as THREE.ShaderMaterial).defines ? { BEAMS: "" } : {}) }; }
   private apply(q: Quality) {
-    const was = this.quality as Quality | undefined; this.quality = q; shared.uRelief.value = q.cracks; setRoomDetail(q.rooms); lookIn(q.rooms > 0); setLooks(q.rays, q.rich); this.glow.visible = q.rays > 0; setSunRich(this.sunlight, q.rich);
+    const was = this.quality as Quality | undefined; this.quality = q; shared.uRelief.value = q.cracks; fire.uBlast.value = q.blasts; setRoomDetail(q.rooms); lookIn(q.rooms > 0); setLooks(q.rays, q.rich); this.glow.visible = q.rays > 0; setSunRich(this.sunlight, q.rich);
     if (was?.shadows !== q.shadows) this.shadows = new SunShadows(this.renderer, q.shadows, this.shadows);
     const v = this.volume.material as THREE.ShaderMaterial, march = this.march(q);
     if (was?.fog !== q.fog || "BEAMS" in march !== "BEAMS" in v.defines) { v.defines = march; v.needsUpdate = true; }

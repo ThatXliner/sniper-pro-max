@@ -41,7 +41,7 @@ const SNAP = 70, TIP = { tin: 0.5, glass: 0.3 }, KEPT = 0.68;
 
 const V = (v: readonly number[]) => new THREE.Vector3(v[0], v[1], v[2]), UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 /** Dice for one hit, the same on every screen and every time a clip is played. */
-function dice(i: number, n: number, p: THREE.Vector3) {
+export function dice(i: number, n: number, p: THREE.Vector3) {
   const c = (v: number) => Math.round(Math.fround(v) * 200); let s = (Math.imul(i + 1, 2654435761) ^ Math.imul(n + 7, 40503) ^ Math.imul(c(p.x), 73856093) ^ Math.imul(c(p.y), 19349663) ^ Math.imul(c(p.z), 83492791)) >>> 0;
   return (a = 0, b = 1) => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return a + ((b - a) * ((t ^ (t >>> 14)) >>> 0)) / 4294967296; };
 }
