@@ -17,7 +17,7 @@ import { buckets, clock, FACES, goal, pegs, slate, spanners, switchgear } from "
 import { ringOfHills } from "./rustbelt/horizon";
 import { dish } from "../parts/lamps";
 import { instead, luck, seen, turned } from "../parts/hand";
-import { cab, cabinet, coil, hoist, ingot, louvres, melt, mended, mound, pipe, post, runner as channel, spill, spin, timber, wheels, type Box } from "./rustbelt/made";
+import { cab, cabinet, coil, hoist, ingot, louvres, melt, mended, mound, pipe, post, rocks, runner as channel, spill, spin, timber, turbine, wheels, type Box } from "./rustbelt/made";
 
 /*
  * A steel mill that never got told to stop. One blast furnace stands in the open middle of a long casting hall, and everything else feeds it.
@@ -105,7 +105,7 @@ function overhead(k: Kit) {
 function homes(k: Kit, st: Style, own: number) {
   // the power house, straight across from the hall's gate
   const power = building(k, { x0: -10, x1: 13, z0: 47.5, z1: 58, floors: 2, style: st, doors: [["z-", 0, 0, { w: 3 }], ["z+", 2, 0, { w: 3 }], ["z-", 11.4, 1, { w: 1.4, h: 2.4, bare: true }], ["x-", 53.4, 0, { w: 2 }], ["z-", -7.6]], windows: [["z-", -4, 1], ["z-", 5.6, 1]], stairs: [{ side: "x+", from: 56.7, toward: "-", floors: [0, 1] }, { side: "x-", from: 56.7, toward: "-", floors: [1, 2] }], walls: [["z", 7.4, [50.4], 0], ["z", 1.2, [55], 1]], dress: ["workshop", "office"], gaps: [["z-", 2, 2.4], ["x-", 50, 2]] });
-  for (const [x, z] of [[-5, 51], [2, 53.4]] as const) tubeLight(k, x, st.storey - 0.3, z, 2.2, "x", 0xf4e8d4, 60);
+  for (const [x, z] of [[-5, 51], [2, 53.4]] as const) tubeLight(k, x, st.storey - 0.3, z, 2.2, "x", 0xf4e8d4, 60); turbine(k, -7.2, 56.76, st.storey - 0.2);
   catwalk(k, [[11.4, st.storey, 47.6], [11.8, RUNWAY, 38.4], [11.9, RUNWAY, 36]], 1.3); for (const z of [41, 45]) beam(k, paint("enamel", IRON), [11.6, 0, z], [11.6, mix(st.storey, RUNWAY, (47.6 - z) / 9.2) - 0.15, z], 0.16, 0.16, true);
   // the engine shed: three tracks go straight through it
   building(k, { x0: -42, x1: -23, z0: 50, z1: 62, floors: 1, style: { ...st, storey: 5.4, roof: { kind: "gable", m: paint("corrugated", 0x9a8478), pitch: 0.36, over: 0.3, open: true } }, ridge: "z", blank: ["x-"], doors: RAILS.flatMap((x) => (["z-", "z+"] as const).map((d) => [d, x, 0, { w: 3.8, h: 4.5, bare: true }] as const)).map((d) => [...d]), dress: ["empty"] });
@@ -174,7 +174,7 @@ function oreYard(k: Kit, own: number) {
 function belts(k: Kit) {
   const [x, y, z] = BELT, h = 2.3, tint = 0xb8904a; lattice(k, x, 0, z, y - 0.2, 4.6, 4.2, { tint: STEEL, leg: 0.26, bay: 3 }); landing(k, x - h, x + h, y, z - h, z + h); rail(k, [x - h + 0.04, y, z + h - 0.04], [x - 0.95, y, z + h - 0.04], "iron"); rail(k, [x + 0.95, y, z + h - 0.04], [x + h, y, z + h - 0.04], "iron"); rail(k, [x + h - 0.04, y, z + h], [x + h - 0.04, y, z + 0.2], "iron"); rail(k, [x - h + 0.04, y, z + 0.4], [x - h + 0.04, y, z + h], "iron"); rail(k, [x - 0.4, y, z - h + 0.04], [x + 1, y, z - h + 0.04], "iron");
   for (const a of [-1, 1]) for (const b of [-1, 1]) post(k, x + a * 2.15, y, z + b * 2.15, 0.16, 3.2, 0.16, { tint: STEEL, plate: 0 }); k.slab("corrugated", x - 2.8, x + 2.8, y + 3.2, y + 3.3, z - 2.8, z + 2.8, { bevel: 0, tint: 0xa88070 }); k.slab("corrugated", x + 2.2, x + 2.28, y + 0.02, y + 3.2, z - 0.4, z + 2.3, { bevel: 0, tint: 0xa88070 }); box(k, "shipPaint", [x + 1.2, y, z + 1.0], 1.3, 1.2, 1, 0x4f6a6a);
-  conveyor(k, [x, 0.3, z + h + 21.4], [x, y, z + h - 0.05], 0, 1.7, { tint, load: 0x9a5a44 });
+  rocks(k, () => conveyor(k, [x, 0.3, z + h + 21.4], [x, y, z + h - 0.05], 0, 1.7, { tint, load: 0x9a5a44 }));
   // the second one rides over the stoves and the hall roof, so it stands on two towers and not on trestles
   const a: V3 = [x - h + 0.1, y, z - 1.1], b: V3 = [5.05, CROWN, 3.75]; conveyor(k, a, b, CROWN, 1.7, { tint }); const at = (t: number) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)] as const; const p = at(0.36); lattice(k, p[0], 0, p[2], p[1] - 0.35, 2.4, 1.6, { tint: STEEL, leg: 0.2, bay: 2.6 }); const q = at(0.7); lattice(k, q[0], EAVE - 0.4, 9.4, q[1] - EAVE, 1.6, 1.4, { tint: STEEL, leg: 0.14 });
   k.box("concrete", x, -0.05, z + h + 21.9, 3.4, 0.5, 1.6, { tint: 0xb0a8a0, bevel: 0.04 });

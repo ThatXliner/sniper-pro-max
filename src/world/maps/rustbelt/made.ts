@@ -173,3 +173,31 @@ export function tuyere(g: Kit, a: number) {
 /** For `spin`: stands it up along `n` from `p`. */
 export function facing(p: V3, n: V3): { put: Turn; way: Turn } { const d = unit(n), [e, f] = frame(d), way: Turn = ([x, y, z]) => add(add(times(f, x), d, y), e, z); return { way, put: (q) => add(way(q), p) }; }
 export { disc, sheet };
+/** A steam turbine and the generator it turns, end to end along x on one slab. Somebody gave it a name. `top` is where its pipe goes through the ceiling. */
+export function turbine(k: Kit, x: number, z: number, top: number) {
+  instead(k, () => { k.box("concrete", x, 0, z, 4.6, 0.35, 1.5, { tint: 0xb0a8a0, bevel: 0.03 }); k.box("shipPaint", x, 0.35, z, 4.2, 1.3, 1.24, { tint: 0x4f6a6a, bevel: 0.1 }); k.cyl("rust", x - 1.3, 1.6, z, 0.17, 0.17, top - 1.6, 10, { tint: 0xc8a898 }); }, (g) => {
+    const y = 1.0, along = facing([x, y, z], [1, 0, 0]).put, b = (s: SurfaceId, X: number, Y: number, Z: number, w: number, h: number, d: number, tint: number) => g.box(s, x + X, Y, z + Z, w, h, d, { bevel: 0, tint }), green = 0x567470, iron = 0x3a3e42;
+    g.box("concrete", x, 0, z, 4.6, 0.35, 1.5, { tint: 0xb0a8a0, bevel: 0.03 });
+    spin(g, "shipPaint", along, [[0, -2.12], [0.2, -2.12], [0.22, -1.9], [0.4, -1.86], [0.42, -1.64], [0.48, -1.6], [0.6, -1.02], [0.69, -1.0], [0.69, -0.86], [0.6, -0.84], [0.58, -0.34], [0.32, -0.24], [0.2, -0.22]], 20, { tint: green });
+    spin(g, "zinc", along, [[0.1, -0.26], [0.1, -0.1], [0.22, -0.1], [0.22, 0.02], [0.1, 0.02], [0.1, 0.2]], 12, { tint: 0xb8bcc0 });
+    const ribs: V2[] = [0.42, 0.72, 1.02, 1.32, 1.62].flatMap((q): V2[] => [[0.58, q - 0.05], [0.64, q - 0.045], [0.64, q + 0.045], [0.58, q + 0.05]]);
+    spin(g, "shipPaint", along, [[0.12, 0.12], [0.4, 0.14], [0.6, 0.26], ...ribs, [0.6, 1.78], [0.4, 1.9], [0.24, 1.91], [0.24, 2.18], [0.2, 2.22], [0, 2.22]], 20, { tint: 0x8a4a38 });
+    // the two halves of the casing are bolted together, and all of it stands on feet
+    b("shipPaint", -1.02, y - 0.04, 0, 1.36, 0.08, 1.36, shade(green, 0.8)); for (let i = 0; i < 6; i++) b("paint", -1.6 + i * 0.23, y + 0.04, -0.645, 0.05, 0.05, 0.05, iron);
+    for (const [X, w, h] of [[-1.7, 0.2, 0.3], [-0.55, 0.24, 0.24], [0.42, 0.2, 0.16], [1.62, 0.2, 0.16]] as const) b("shipPaint", X, 0.35, 0, w, h, 1.1, shade(X < 0 ? green : 0x8a4a38, 0.65));
+    // a guard over the shaft, the oil pump, and the steam coming down
+    b("paint", -0.04, y - 0.3, -0.3, 0.3, 0.56, 0.03, 0xd8a030); b("paint", -0.04, y + 0.26, -0.02, 0.3, 0.03, 0.59, 0xd8a030);
+    b("paint", -0.05, 0.35, -0.5, 0.34, 0.26, 0.3, iron); limb(g, "zinc", [[x - 0.1, 0.6, z - 0.5], [x - 0.3, 0.78, z - 0.58], [x - 0.8, 0.82, z - 0.66], [x - 1.5, 0.82, z - 0.6]], () => 0.022, 6, { ...SHOW, tint: 0xc08a58 });
+    spin(g, "rust", turned([x - 1.3, 0, z]).put, [[0.27, 1.5], [0.27, 1.62], [0.17, 1.63], [0.17, 2.1], [0.25, 2.11], [0.25, 2.2], [0.17, 2.21], [0.17, top]], 14, { tint: 0xc8a898 }); handwheel(g, [x - 1.3, 2.4, z - 0.15], [0, 0, -1], 0.2, 0xb03a2c);
+    // three dials nobody has believed for years
+    b("paint", -0.95, y + 0.62, -0.42, 0.72, 0.26, 0.05, iron); for (let i = 0; i < 3; i++) { const f = facing([x - 1.17 + i * 0.22, y + 0.75, z - 0.445], [0, 0, -1]), a = [0.6, 2.2, -0.9][i]!; disc(g, "limewash", f, 0.085, 0.004, 14, 0xf0ead8); sheet(g, "paint", [[-0.008, 0.008, 0], [0.008, 0.008, 0], [0, 0.008, -0.07]].map(([p, q, r]) => f.put([p! * Math.cos(a) - r! * Math.sin(a), q!, p! * Math.sin(a) + r! * Math.cos(a)])), i === 1 ? 0xb03a2c : 0x1a1818); }
+    b("limewash", 1.02, y - 0.12, -0.645, 0.62, 0.24, 0.03, 0xe8e0cc); write(g, "DORIS", [x + 1.02, y, z - 0.664], [-1, 0, 0], UP, 0.13, 0x2a2624, { middle: true });
+  });
+}
+/** What rides on a belt: broken rock in place of `make`'s boxes, each where its box was. */
+export function rocks(k: Kit, make: () => void) {
+  const { box } = k; k.box = (s, x, y, z, w, h, d, o) => {
+    if (s !== "rubble" || o?.solid !== false) return box.call(k, s, x, y, z, w, h, d, o);
+    instead(k, () => box.call(k, s, x, y, z, w, h, d, o), (g) => lump(g, s, [x, y + h * 0.4, z], [w * 0.6, h * 0.75, d * 0.6], o.tint ?? 0xffffff, { seg: 7, rows: 3, yaw: o.yaw, dent: (u, j) => 0.78 + 0.4 * hash(u * 7 + x * 9, j + z * 5) }));
+  }; try { make(); } finally { k.box = box; }
+}
