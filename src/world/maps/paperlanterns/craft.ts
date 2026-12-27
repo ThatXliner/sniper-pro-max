@@ -2,7 +2,7 @@
 import { vertex, type Kit } from "../../kit";
 import { batch, cross, hash, mix, rgb, unit } from "../../parts/mesh";
 import { step, type Dir, type V2, type V3 } from "../../parts/forms";
-import { lathe, luck, mossy, turned, type Luck } from "../../parts/hand";
+import { lathe, luck, lump, mossy, turned, uneven, type Luck } from "../../parts/hand";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
 import { MATT, patch, WORDS } from "./paper";
 
@@ -71,11 +71,11 @@ export function wheel(k: Kit, x: number, y: number, z: number, r: number, thick:
 export function onion(k: Kit, x: number, y: number, z: number, r = 0.075) { const g = rgb(0x4a7a66), m = rgb(BRONZE); lathe(k, "enamel", [x, y, z], [[r * 1.15, 0], [r * 1.12, r * 0.55], [r * 0.72, r * 0.8], [r * 1.12, r * 1.7], [r * 0.72, r * 2.5], [0, r * 3.5]], { seg: 9, tint: (_, j) => (j === 2 ? g : m) }); }
 
 /** Stone cut with flat sides. `line` is [corner radius, height] from the bottom up. `lift` turns the corners of the first point up, for a roof. */
-export function cut(k: Kit, p: V3, N: number, line: readonly V2[], tint: (q: V3) => V3, o: { yaw?: number; lift?: number; surf?: SurfaceId } = {}) {
-  const s = o.surf ?? "mossRock", b = batch(k, s), tile = surfaceOf(s).tile, n = o.lift ? N * 2 : N, c30 = Math.cos(Math.PI / N), pt = (i: number, j: number): V3 => { const a = (o.yaw ?? 0) + (i / n) * Math.PI * 2, mid = o.lift && i % 2, r = line[j]![0] * (mid ? c30 * 0.985 : 1), up = o.lift && !mid ? o.lift * (line[j]![0] / line[1]![0]) ** 5 : 0; return [p[0] + Math.cos(a) * r, p[1] + line[j]![1] + up, p[2] + Math.sin(a) * r]; };
+export function cut(k: Kit, p: V3, N: number, line: readonly V2[], tint: (q: V3) => V3, o: { yaw?: number; lift?: number; surf?: SurfaceId; zoom?: number } = {}) {
+  const s = o.surf ?? "mossRock", zoom = o.zoom ?? 1.7, b = batch(k, s), tile = surfaceOf(s).tile, n = o.lift ? N * 2 : N, c30 = Math.cos(Math.PI / N), pt = (i: number, j: number): V3 => { const a = (o.yaw ?? 0) + (i / n) * Math.PI * 2, mid = o.lift && i % 2, r = line[j]![0] * (mid ? c30 * 0.985 : 1), up = o.lift && !mid ? o.lift * (line[j]![0] / line[1]![0]) ** 5 : 0; return [p[0] + Math.cos(a) * r, p[1] + line[j]![1] + up, p[2] + Math.sin(a) * r]; };
   for (let j = 0; j < line.length - 1; j++) for (let i = 0; i < n; i++) {
-    const A = pt(i, j), B = pt(i, j + 1), D = pt(i + 1, j + 1), E = pt(i + 1, j), up = [D[0] - A[0], D[1] - A[1], D[2] - A[2]] as V3, ac = [E[0] - B[0], E[1] - B[1], E[2] - B[2]] as V3, m = unit(cross(up, ac)), base = b.pos.length / 3, w = i * line[0]![0];
-    for (const [q, u] of [[A, w], [B, w], [D, w + line[j]![0]], [E, w + line[j]![0]]] as const) vertex(b, q[0], q[1], q[2], m[0], m[1], m[2], ((u + p[0]) * 1.7) / tile, ((q[1] + Math.hypot(q[0] - p[0], q[2] - p[2])) * 1.7) / tile, tint(q));
+    const A = pt(i, j), B = pt(i, j + 1), D = pt(i + 1, j + 1), E = pt(i + 1, j), up = [D[0] - A[0], D[1] - A[1], D[2] - A[2]] as V3, ac = [E[0] - B[0], E[1] - B[1], E[2] - B[2]] as V3, m = unit(cross(up, ac)), base = b.pos.length / 3, side = 2 * Math.sin(Math.PI / N), w = i * side * line[0]![0];
+    for (const [q, u] of [[A, w], [B, w], [D, w + side * line[j]![0]], [E, w + side * line[j]![0]]] as const) vertex(b, q[0], q[1], q[2], m[0], m[1], m[2], ((u + p[0]) * zoom) / tile, ((q[1] + Math.hypot(q[0] - p[0], q[2] - p[2])) * zoom) / tile, tint(q));
     if (line[j + 1]![0] < 1e-3) b.idx.push(base, base + 1, base + 3); else if (line[j]![0] < 1e-3) b.idx.push(base, base + 1, base + 2); else b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
 }
@@ -95,4 +95,35 @@ export function lanternStone(k: Kit, x: number, y: number, z: number, high: numb
   }
   cut(k, P, 6, L([0.18, 1.285], [0.46, 1.27], [0.46, 1.315], [0.25, 1.4], [0.11, 1.5], [0.1, 1.53]), c, { yaw, lift: 0.055 * s });
   cut(k, P, 6, L([0.12, 1.5], [0.13, 1.54], [0.07, 1.56], [0.1, 1.62], [0.075, 1.68], [0, 1.77]), c, o);
+}
+
+/** A face of any shape with a colour of its own, and the scan laid on it at `o` metres across and up. */
+export function tile(k: Kit, s: SurfaceId, P: V3[], n: V3, uv: V2[], c: V3) { k.poly(s, P, n, uv, 0xffffff, false, false); const { col } = k.batches.get(s)!; for (let i = col.length - P.length * 3, j = 0; i < col.length; i++, j++) col[i] = c[j % 3]!; }
+/** Stones laid by eye between x0 and x1, in rows that aren't quite straight. The joints show dark. */
+export function flags(k: Kit, x0: number, x1: number, y: number, z0: number, z1: number, shades: readonly number[], s: SurfaceId = "greyRock") {
+  const l = luck([x0, y, z0], 21), wob = (x: number, z: number, q: number) => (hash(Math.round(x * 50) + q, Math.round(z * 50)) - 0.5) * 0.07; tile(k, "gravel", [[x0, y - 0.007, z1], [x1, y - 0.007, z1], [x1, y - 0.007, z0], [x0, y - 0.007, z0]], [0, 1, 0], [[0, 0], [x1 - x0, 0], [x1 - x0, z1 - z0], [0, z1 - z0]], [0.2, 0.15, 0.1]);
+  for (let z = z0; z < z1 - 0.05;) {
+    let e = z + l(0.55, 0.95); if (z1 - e < 0.45) e = z1; const n = l.pick([3, 4, 4, 5]), cuts = [x0, ...Array.from({ length: n - 1 }, (_, i) => x0 + ((x1 - x0) * (i + 1 + l(-0.27, 0.27))) / n), x1];
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [cuts[i]!, cuts[i + 1]!], g = 0.016, edge = (x: number, out: number) => (x === x0 || x === x1 ? out * l(-0.05, 0.07) : 0), P: V3[] = [[a + g + edge(a, -1), y, e - g + wob(a, e, 0)], [b - g + edge(b, 1), y, e - g + wob(b, e, 0)], [b - g + edge(b, 1), y, z + g + wob(b, z, 0)], [a + g + edge(a, -1), y, z + g + wob(a, z, 0)]];
+      const c = rgb(l.pick(shades), l(0.85, 1.25)), u = l(0, 4), v = l(0, 4), turn = l.one(2); tile(k, s, P, [0, 1, 0], P.map(([x, , w]): V2 => (turn ? [u + (w - z) * 1.6, v + (x - a) * 1.6] : [u + (x - a) * 1.6, v + (w - z) * 1.6])), c);
+    }
+    z = e;
+  }
+}
+/** A boulder: no two alike, and flat where it sits. */
+export function boulder(k: Kit, x: number, y: number, z: number, w: number, h: number, d: number, tint: number, s: SurfaceId = "greyRock", seg = 9) {
+  const l = luck([x, y, z], 23), a = l(0, 9), c = rgb(tint, l(0.8, 1.1)), dent = uneven(l, 0.13), moss = l(0, 9);
+  lump(k, s, [x, y + h * 0.25, z], [w / 2, h * 0.75, d / 2], (u, j) => { const f = 0.62 + 0.14 * j, m = j > 1 ? 0.35 * hash(Math.round(u * 24) + moss, j) : 0; return [c[0] * f * (1 - m), c[1] * f, c[2] * f * (1 - m * 1.2)]; }, { seg, rows: 4, yaw: a, dent });
+}
+/** A flat stone to step on, sunk in the ground. */
+export function stepping(k: Kit, x: number, y: number, z: number, r: number) {
+  const l = luck([x, y, z], 25), n = 9, c = rgb(0xa8a69c, l(0.8, 1.05)), P = Array.from({ length: n }, (_, i): V2 => { const a = (-i / n) * Math.PI * 2, q = r * l(0.86, 1.12); return [x + Math.cos(a) * q * 1.08, z + Math.sin(a) * q * 0.94]; }), u = l(0, 4);
+  tile(k, "greyRock", P.map(([a, b]) => [mix(a, x, 0.08), y, mix(b, z, 0.08)]), [0, 1, 0], P.map(([a, b]) => [a * 1.5 + u, b * 1.5]), c);
+  for (let i = 0; i < n; i++) { const p = P[i]!, q = P[(i + 1) % n]!, m = unit([(p[0] + q[0]) / 2 - x, 0.5, (p[1] + q[1]) / 2 - z]), I = (v: V2, t: number, h: number): V3 => [mix(v[0], x, t), h, mix(v[1], z, t)]; tile(k, "greyRock", [I(p, 0, y - 0.09), I(p, 0.08, y), I(q, 0.08, y), I(q, 0, y - 0.09)].reverse(), m, [[0, 0], [0, 0.15], [0.3, 0.15], [0.3, 0]], [c[0] * 0.7, c[1] * 0.75, c[2] * 0.65]); }
+}
+/** A pail of staves with two hoops, and dark inside. */
+export function pail(k: Kit, x: number, y: number, z: number, r: number, h: number, tint = 0xd8b888) {
+  const c = rgb(tint), l = luck([x, y, z], 27), s = l(0, 9), at: V3 = [x, y, z], stave = (u: number, j: number): V3 => { const f = (0.8 + 0.3 * hash(Math.round(u * 12), s)) * (j ? 1 : 0.75); return [c[0] * f, c[1] * f, c[2] * f]; };
+  lathe(k, "woodLight", at, [[r * 0.84, 0], [r, h], [r * 0.9, h], [r * 0.76, h * 0.25]], { seg: 12, tint: stave }); lathe(k, "woodLight", at, [[r * 0.76, h * 0.25], [0, h * 0.25]], { seg: 12, tint: () => rgb(tint, 0.45) }); for (const t of [0.22, 0.72]) lathe(k, "enamel", at, [[r * (0.85 + 0.16 * t), h * t], [r * (0.85 + 0.16 * (t + 0.09)), h * (t + 0.09)]], { seg: 12, tint: 0x9a7a40 });
 }
