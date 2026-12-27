@@ -44,10 +44,12 @@ const own = () => plan.by(ORANGE, BLUE);
 /** Vehicles without their undersides or the halves of the wheels that are up inside them. */
 const { airliner, smallPlane } = Ride, car = (k: Kit, p: V3, yaw: number, o: Parameters<typeof Ride.car>[3] & { kind: "hatch" | "saloon" | "estate" }) => { const L = o.kind === "hatch" ? 1.95 : 2.2; thin(k, () => Ride.car(k, p, yaw, o), inside(p, yaw, 0.87, 0.31, [-L + 0.72, L - 0.78])); };
 const van = (k: Kit, p: V3, yaw: number, o: Parameters<typeof Ride.van>[3]) => thin(k, () => Ride.van(k, p, yaw, o), inside(p, yaw, 0.94, 0.36, [-1.6, 1.62])), bus = (k: Kit, p: V3, yaw: number, o: Parameters<typeof Ride.bus>[3]) => { const hid = inside(p, yaw, 1.24, 0.48, [-3.4, 3.05], 0.7); thin(k, () => Ride.bus(k, p, yaw, o), (x, y, z, nx, ny, nz, top, s) => (s === "cloth" && y < p[1] + 1.24 && ny < -0.2) || hid(x, y, z, nx, ny, nz, top, s)); }, boxTruck = (k: Kit, p: V3, yaw: number, o: Parameters<typeof Ride.boxTruck>[3]) => thin(k, () => Ride.boxTruck(k, p, yaw, o), inside(p, yaw, 1.04, 0.45, [2.6]));
+/** Builds without the flat pieces, letters and folded sheet, that only eyes would know of. */
+const bare = (k: Kit, make: () => void) => { const { poly } = k; k.poly = () => {}; try { make(); } finally { k.poly = poly; } };
 /** The ribs are in the paint, not bent out of it: 3600 triangles each otherwise. Open ones keep the shared frame, floor and doors. */
 function container(k: Kit, x: number, y: number, z: number, L: number, axis: "x" | "z", o: Parameters<typeof can>[6]) {
   // the bake, the dice and bullets never hear of the ribs, so they aren't even folded
-  const { poly, rand } = k, plain = () => { k.poly = () => {}; k.rand = (a, b) => { const v = rand.call(k, a, b); return b === 999999 ? 1 : v; }; try { can(k, x, y, z, L, axis, { ...o, brand: "" }); } finally { k.poly = poly; k.rand = rand; } }, yaw = axis === "x" ? 0 : Math.PI / 2;
+  const { rand } = k, plain = () => { k.rand = (a, b) => { const v = rand.call(k, a, b); return b === 999999 ? 1 : v; }; try { bare(k, () => can(k, x, y, z, L, axis, { ...o, brand: "" })); } finally { k.rand = rand; } }, yaw = axis === "x" ? 0 : Math.PI / 2;
   if (!o.open) return instead(k, plain, (g) => crate(g, x, z, L, axis, o.tint)); thin(k, plain, (_x, b, _z, _nx, ny) => b < y + 0.2 && ny < -0.5); seen(k, (g) => { lids(g, x, z, L, yaw, o.tint, true); walls(g, x, z, L, yaw, o.tint); });
 }
 /** Seats without the undersides, which are too low to see. */
@@ -88,7 +90,7 @@ function belt(k: Kit, x0: number, x1: number, z0: number, z1: number, y: number,
 }
 /** Black board of flights. All of them late. */
 function board(k: Kit, f: Face, u: number, y: number, rows: string[]) {
-  instead(k, () => { const w = 5.2, h = 0.5 + rows.length * 0.42, p = spot(f, u, y, 0.1); k.box("paint", p[0], y, p[2], f.side[0] === "x" ? 0.18 : w, h, f.side[0] === "x" ? w : 0.18, { tint: 0x20242a, bevel: 0.03 }); const out: Face = { ...f, at: f.at + (f.side[1] === "+" ? 0.19 : -0.19) }; rows.forEach((r, i) => signboard(out, r, u, y + h - 0.62 - i * 0.42, 0.22, { board: paint("paint", i % 2 ? 0x262a32 : 0x1c2026), ink: r.includes("LATE") || r.includes("LOST") ? 0xf0a040 : 0xf4e8c0 })); }, (g) => flights(g, f.side, f.at, u, y, rows));
+  instead(k, () => { const w = 5.2, h = 0.5 + rows.length * 0.42, p = spot(f, u, y, 0.1); k.box("paint", p[0], y, p[2], f.side[0] === "x" ? 0.18 : w, h, f.side[0] === "x" ? w : 0.18, { tint: 0x20242a, bevel: 0.03 }); const out: Face = { ...f, at: f.at + (f.side[1] === "+" ? 0.19 : -0.19) }; bare(k, () => rows.forEach((r, i) => signboard(out, r, u, y + h - 0.62 - i * 0.42, 0.22, { board: paint("paint", i % 2 ? 0x262a32 : 0x1c2026) }))); }, (g) => flights(g, f.side, f.at, u, y, rows));
 }
 /** A shop you can walk round and stand on: counters, a roof, a name. */
 function kiosk(k: Kit, x: number, z: number, y: number, w: number, d: number, name: string, tint: number) {
