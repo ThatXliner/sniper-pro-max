@@ -68,6 +68,11 @@ export class Collision {
     // a clip volume hides nothing, but whatever stands behind it still does
     for (let near = 0; ;) { const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, near, L - 0.02); if (!h) return true; if (!this.clip[h.faceIndex!]) return false; near = h.distance + 0.01; }
   }
+  /** What a point going straight from `a` to `b` would pass through, map edges and all, and which way it faces back at you. Null when the way is clear, and on the way out of a clip volume. Things standing on the map don't count, since one can go up right where you are. */
+  crossed(a: THREE.Vector3, b: THREE.Vector3): THREE.Vector3 | null {
+    const d = this.ray.direction.subVectors(b, a), far = d.length(); if (far < 1e-6) return null; d.divideScalar(far); this.ray.origin.copy(a);
+    for (let near = 0; ;) { const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, near, far); if (!h) return null; const n = h.face!.normal, out = n.dot(d) > 0; if (out && this.clip[h.faceIndex!]) { near = h.distance + 1e-4; continue; } return out ? n.clone().negate() : n.clone(); }
+  }
   /** True when `p` is inside a clip volume. They're closed boxes, so straight up from inside one there are more of their faces to leave through than to come in by, however they overlap. */
   fenced(p: THREE.Vector3): boolean {
     this.ray.origin.copy(p); this.ray.direction.set(0, 1, 0); const at = this.bvh.geometry.attributes.position!, counted: { d: number; f: number }[] = []; let depth = 0;

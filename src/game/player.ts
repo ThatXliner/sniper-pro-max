@@ -46,12 +46,27 @@ const POP = 7, SLING = 0.55, FLING = 15, LAUNCH = 27;
 const LIFT = Math.sqrt(2 * G * 0.35 * 8), GLIDE = -2.4;
 const up = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 
+/** How a mantle goes. `out` is how far it backs off first, along `ox, oz`, to get round a lip overhead, and `over` how much higher than the top it goes, to clear a rail there. */
+interface Climb { from: THREE.Vector3; to: THREE.Vector3; dur: number; ox: number; oz: number; out: number; over: number }
+/** Seconds spent on each metre of backing off. */
+const BACKING = 0.12;
+/** Where a mantle has got you, `t` of the way through it: out from under anything, up, then over. */
+const climb = ({ from, to, dur, ox, oz, out, over }: Climb, t: number, at: THREE.Vector3) => {
+  const first = (out * BACKING) / dur; if (t < first) { const s = (t / first) * out; return at.set(from.x + ox * s, from.y, from.z + oz * s); }
+  t = (t - first) / (1 - first); const y = Math.min(1, t * 1.45), xz = Math.max(0, (t - 0.32) / 0.68), hop = over && over * Math.min(1, t / 0.32, (1 - t) / 0.3);
+  return at.set(THREE.MathUtils.lerp(from.x + ox * out, to.x, xz), THREE.MathUtils.lerp(from.y, to.y, 1 - (1 - y) ** 2) + hop, THREE.MathUtils.lerp(from.z + oz * out, to.z, xz));
+};
+/** The ways a mantle can go, as how far out and how far over. Straight up is nearly always clear, and the rest get you past a cornice, a gutter or a rail. */
+const WAYS = [[0, 0], [0.3, 0], [0.6, 0], [1, 0], [0, 0.6], [0.35, 0.6], [0, 1]] as const;
+/** How far up you a point is that's inside you however low you are, and how many straight bits a mantle's curve is checked in. */
+const MIDDLE = 0.5, BITS = 10;
+
 export type Move =
   | { at: "ground" }
   | { at: "air"; since: number; dived: boolean; /** a dive off a jump, which hangs on the way up */ high?: boolean; /** already sliding, and had the push for it */ pushed?: boolean; /** sprint was pressed since, so land running */ up?: boolean; /** jumped out of a slide, so a sprint tap adds a kick */ slid?: boolean; /** flung by the hook, so gravity goes easy until landing */ flung?: boolean }
   | { at: "slide"; since: number }
   | { at: "wall"; since: number; n: THREE.Vector3; side: 1 | -1 }
-  | { at: "mantle"; since: number; from: THREE.Vector3; to: THREE.Vector3; dur: number; exit: THREE.Vector3; /** tucked up small, to go through a window */ low?: boolean }
+  | ({ at: "mantle"; since: number; exit: THREE.Vector3; /** tucked up small, to go through a window */ low?: boolean } & Climb)
   | { at: "hook"; since: number; to: THREE.Vector3; len: number };
 
 export type MoveEvent = "jump" | "land" | "slide" | "tuck" | "dive" | "step" | "mantle" | "wall" | /** off a wall: 1, or 0 when it's the one you just used */ "walljump" | "hook" | "unhook" | "double" | "blink" | /** you started holding a glide, on a fall of your own */ "glide" | /** a tap of jump let go of the glide an updraft gave you */ "drop";
@@ -82,7 +97,7 @@ export class Player {
   /** a multiple on how quickly you pick up speed, bend it in the air and steer a slide */
   agile = 1;
   onEvent: (e: MoveEvent, power: number) => void = () => {};
-  private c = newContact(); private spare = newContact(); private from = new THREE.Vector3(); /** where you last found no way past, and which way you were heading */ private shut = { at: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3() };
+  private c = newContact(); private spare = newContact(); private from = new THREE.Vector3(); private barA = new THREE.Vector3(); private barB = new THREE.Vector3(); /** where you last found no way past, and which way you were heading */ private shut = { at: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3() };
   private crouched = false; private lastYaw = 0; private turn = 0; private carved = 0; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private squeezed = false; private stepAcc = 0; private dipV = 0;
   private lastWall = new THREE.Vector3(); private rest = 0; private tapped = 9; private kicks = 0; /** seconds left of being thrown off a wall, when holding a key toward it can't pull you back */ private flung = 0; /** how fast you last ran into something, and how long ago */ private ram = { into: 0, ago: 9 };
 
@@ -179,8 +194,7 @@ export class Player {
 
     if (m.at === "mantle") {
       if (m.low) this.height = Math.max(LOW, this.height - 9 * dt);
-      const t = Math.min(1, m.since / m.dur), y = Math.min(1, t * 1.45), xz = Math.max(0, (t - 0.32) / 0.68);
-      pos.set(THREE.MathUtils.lerp(m.from.x, m.to.x, xz), THREE.MathUtils.lerp(m.from.y, m.to.y, 1 - (1 - y) ** 2), THREE.MathUtils.lerp(m.from.z, m.to.z, xz));
+      const t = Math.min(1, m.since / m.dur); climb(m, t, pos);
       if (t >= 1) { vel.copy(m.exit); this.move = { at: "ground" }; }
       return;
     }
@@ -257,6 +271,7 @@ export class Player {
     const from = this.from.copy(pos); pos.addScaledVector(vel, dt); const run = vel.x * wish.x + vel.z * wish.z;
     const wasGround = this.grounded, vy = vel.y;
     this.world.capsule(pos, R, this.height, c);
+    const pushed = c.wall || c.ceil;
     if (c.wall && wasGround && this.stepUp(from, wish)) { c.wall = false; c.ground = true; c.groundN.set(0, 1, 0); }
     if (c.ceil && vel.y > 0) vel.y = 0;
     if (c.wall) { const into = vel.x * c.wallN.x + vel.z * c.wallN.z; if (into < -2) this.ram = { into: -into, ago: 0 }; if (into < 0) { vel.x -= c.wallN.x * into; vel.z -= c.wallN.z * into; } if (run > 0.05 && aiming < 0.5 && !this.crouched && (this.grounded || this.move.at === "air") && vel.x * wish.x + vel.z * wish.z < run * 0.6) this.slip(wish, Math.max(run, WALK * mob)); }
@@ -278,6 +293,8 @@ export class Player {
       }
       vel.y = Math.max(vel.y, -2);
     } else if (this.grounded) { this.coyote = wasGround ? 0.1 * this.agile : 0; vel.y = Math.min(vel.y, 1); this.move = { at: "air", since: 0.05, dived: false }; }
+    // being pushed out of a thin surface goes to whichever side your middle is on, so your middle may never get to the far one
+    if (pushed) { const n = this.barred(from, pos, this.height, this.height); if (n) { pos.copy(from); const into = vel.dot(n); if (into < 0) vel.addScaledVector(n, -into); } }
 
     if (this.legs === "flow" && this.move.at === "air" && this.wallLock <= 0 && fwd > 0 && vel.y < 11) this.tryWall(side);
     if (this.move.at === "wall") {
@@ -368,11 +385,24 @@ export class Player {
     return this.vault(top.point, look, rise, THREE.MathUtils.clamp(this.speed, WALK, SLIDE), low);
   }
 
-  /** Up onto `top` and out along `look` at `speed`. A mantle carries you through anything on the way, so it ends where you fit, and never somewhere the map keeps everyone out of. */
+  /** The surface your middle or your head would go through between two places, given how tall you are at each. */
+  private barred(a: THREE.Vector3, b: THREE.Vector3, tallA: number, tallB: number): THREE.Vector3 | null {
+    const p = this.barA, q = this.barB; return this.world.crossed(p.set(a.x, a.y + MIDDLE, a.z), q.set(b.x, b.y + MIDDLE, b.z)) ?? this.world.crossed(p.setY(a.y + tallA - R), q.setY(b.y + tallB - R));
+  }
+  /** The first way up to `to` that goes through nothing, or null. Nothing would stop you once you'd set off. */
+  private wayUp(to: THREE.Vector3, dur: number, look: THREE.Vector3, low: boolean): Climb | null {
+    const a = new THREE.Vector3(), b = new THREE.Vector3();
+    for (const [out, over] of WAYS) {
+      const c: Climb = { from: this.pos.clone(), to, dur: dur + out * BACKING, ox: -look.x, oz: -look.z, out, over }, tall = (t: number) => (low ? Math.max(LOW, this.height - 9 * t * c.dur) : this.height); let ok = true; a.copy(this.pos);
+      for (let i = 1; ok && i <= BITS; i++) { climb(c, i / BITS, b); ok = !this.barred(a, b, tall((i - 1) / BITS), tall(i / BITS)); a.copy(b); }
+      if (ok) return c;
+    } return null;
+  }
+  /** Up onto `top` and out along `look` at `speed`. It ends where you fit, with nothing in the way there, and never somewhere the map keeps everyone out of. */
   private vault(top: THREE.Vector3, look: THREE.Vector3, rise: number, speed: number, low: boolean): boolean {
     const to = top.clone(); to.y += 0.01; this.world.capsule(to, R, low ? LOW : this.height, this.spare);
-    if (this.world.fenced(new THREE.Vector3(to.x, to.y + 1, to.z))) return false;
-    this.move = { at: "mantle", since: 0, from: this.pos.clone(), to, dur: 0.17 + rise * 0.09, exit: look.clone().multiplyScalar(speed), low }; this.buffered = 0; this.onEvent("mantle", rise / 2); return true;
+    if (this.world.fenced(new THREE.Vector3(to.x, to.y + 1, to.z))) return false; const way = this.wayUp(to, 0.17 + rise * 0.09, look, low); if (!way) return false;
+    this.move = { at: "mantle", since: 0, ...way, exit: look.clone().multiplyScalar(speed), low }; this.buffered = 0; this.onEvent("mantle", rise / 2); return true;
   }
 
   /** Reeled in against a wall with its top within reach of the hook: over the edge, still moving. */
@@ -397,7 +427,8 @@ export class Player {
       let deep = 0.05; while (deep < 0.8 && this.world.cast(at(side, face + deep, pos.y + h), DOWN, pos.y + h - y + 0.1, 0, true)) deep += 0.05;
       // room for all of you from here to clear of the wall
       if (deep >= 0.8 || ![0, face, face + deep, face + deep + R + 0.05].every((on) => fits(side, on, y))) continue;
-      const rise = y - pos.y, to = at(side, face + deep, y).clone(); this.move = { at: "mantle", since: 0, from: pos.clone(), to, dur: 0.19 + rise * 0.09, exit: d.multiplyScalar(THREE.MathUtils.clamp(this.speed, WALK, SLIDE)), low: true }; this.buffered = 0; this.onEvent("mantle", rise / 2); return true;
+      const rise = y - pos.y, way = this.wayUp(at(side, face + deep, y).clone(), 0.19 + rise * 0.09, d, true); if (!way) continue;
+      this.move = { at: "mantle", since: 0, ...way, exit: d.multiplyScalar(THREE.MathUtils.clamp(this.speed, WALK, SLIDE)), low: true }; this.buffered = 0; this.onEvent("mantle", rise / 2); return true;
     } return false;
   }
 
