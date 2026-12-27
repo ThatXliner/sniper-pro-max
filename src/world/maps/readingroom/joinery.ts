@@ -52,10 +52,18 @@ export const boardFlat = (g: Kit, c: V3, yaw: number): Board => ({ g, c, r: [Mat
 export const on3 = (b: Board, x: number, y: number, z = 0): V3 => add(add(add(b.c, b.r, x), b.u, y), b.n, z);
 const facing = (b: Board, [x, y, z]: V3): V3 => add(add(add([0, 0, 0], b.r, x), b.u, y), b.n, z);
 
-/** A flat shape, corners counter-clockwise. A colour, or one for each corner. */
+/** The order to take the corners of a flat face in, so that all of the fan the kit makes of it looks the way of `n`, dents and all. */
+export function fan(pts: readonly V3[], n: V3): number[] {
+  const m = pts.length, whole = pts.reduce((a, p, i) => a + dot(cross(sub(p, pts[0]!), sub(pts[(i + 1) % m]!, pts[0]!)), n), 0), way = whole < 0 ? -1 : 1; let best: number[] = [], least = Infinity;
+  for (let from = 0; from < m && least > 0; from++) { const l = Array.from({ length: m }, (_, i) => (((from + i * way) % m) + m) % m); let bad = 0; for (let i = 1; i + 1 < m; i++) bad += Math.max(0, -dot(cross(sub(pts[l[i]!]!, pts[l[0]!]!), sub(pts[l[i + 1]!]!, pts[l[0]!]!)), n)); if (bad < 1e-9) bad = 0; if (bad < least) [best, least] = [l, bad]; }
+  return best;
+}
+/** A flat face that can't be drawn inside out: the corners go either way round. */
+export function flat(g: Kit, s: SurfaceId, pts: V3[], n: V3, uv: V2[], tint: number) { const l = fan(pts, n); g.poly(s, l.map((i) => pts[i]!), n, l.map((i) => uv[i]!), tint, false, false); }
+/** A flat shape, corners either way round. A colour, or one for each corner. */
 export function shape(b: Board, s: SurfaceId, pts: V2[], z: number, tint: number | V3[]) {
-  const flat = typeof tint === "number"; b.g.poly(s, pts.map(([x, y]) => on3(b, x, y, z)), b.n, pts.map(([x, y]) => [b.c[0] + b.c[2] + x, b.c[1] + y]), flat ? tint : 0xffffff, false, false);
-  if (!flat) { const col = batch(b.g, s).col, at = col.length - pts.length * 3; tint.forEach((c, i) => c.forEach((v, j) => (col[at + i * 3 + j] = v))); }
+  const at3 = pts.map(([x, y]) => on3(b, x, y, z)), l = fan(at3, b.n), plain = typeof tint === "number"; b.g.poly(s, l.map((i) => at3[i]!), b.n, l.map((i) => [b.c[0] + b.c[2] + pts[i]![0], b.c[1] + pts[i]![1]]), plain ? tint : 0xffffff, false, false);
+  if (!plain) { const col = batch(b.g, s).col, at = col.length - pts.length * 3; l.forEach((c, i) => tint[c]!.forEach((v, j) => (col[at + i * 3 + j] = v))); }
 }
 export const oval = (x: number, y: number, rx: number, ry: number, n = 12, from = 0, to = Math.PI * 2): V2[] => { const full = to - from > 6.28, m = full ? n : n + 1; return Array.from({ length: m }, (_, i) => { const a = from + ((to - from) * i) / n; return [x + Math.cos(a) * rx, y + Math.sin(a) * ry]; }); };
 export const rect = (x: number, y: number, w: number, h: number): V2[] => [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]];
@@ -63,7 +71,7 @@ export const stroke = (b: Board, s: SurfaceId, [x0, y0]: V2, [x1, y1]: V2, w0: n
 /** A block standing out of the board from `z0` to `z1`, without the back nobody sees. 10 triangles. `lean` draws its face in on all sides, for a bevel. */
 export function lug(b: Board, s: SurfaceId, x: number, y: number, w: number, h: number, z0: number, z1: number, tint: number, lean = 0) {
   const lo = rect(x, y, w, h), hi = rect(x, y, w - lean * 2, h - lean * 2); shape(b, s, hi, z1, tint);
-  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, p = [on3(b, ...lo[i]!, z0), on3(b, ...lo[j]!, z0), on3(b, ...hi[j]!, z1), on3(b, ...hi[i]!, z1)], d = z1 - z0, L = Math.hypot(d, lean) || 1, way = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[i]!; b.g.poly(s, p, facing(b, [(way[0] * d) / L, (way[1] * d) / L, lean / L]), [[0, 0], [i % 2 ? h : w, 0], [i % 2 ? h : w, d], [0, d]], tint, false, false); }
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, p = [on3(b, ...lo[i]!, z0), on3(b, ...lo[j]!, z0), on3(b, ...hi[j]!, z1), on3(b, ...hi[i]!, z1)], d = z1 - z0, L = Math.hypot(d, lean) || 1, way = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[i]!; flat(b.g, s, p, facing(b, [(way[0] * d) / L, (way[1] * d) / L, lean / L]), [[0, 0], [i % 2 ? h : w, 0], [i % 2 ? h : w, d], [0, d]], tint); }
 }
 /** Four mouldings round an opening `w` by `h`, `wide` across, mitred at the corners: up from the wall, over, and down to the picture. 32 triangles. */
 export function moulding(b: Board, s: SurfaceId, x: number, y: number, w: number, h: number, wide: number, z: number, tint: number) {

@@ -4,9 +4,9 @@ import { surfaceOf } from "../../surfaces";
 import { type Face, type V2, type V3 } from "../../parts/forms";
 import { hoop as roundBar } from "../../parts/round";
 import { lathe } from "../../parts/hand";
-import { batch, clamp, hash, mix, noise, rgb, smooth, unit } from "../../parts/mesh";
+import { batch, clamp, cross, dot, hash, mix, noise, rgb, smooth, sub, unit } from "../../parts/mesh";
 import { BRASS, OAK } from "./books";
-import { boardOn, hoopBar, moulding, on3, rect, shape } from "./joinery";
+import { boardOn, fan, hoopBar, moulding, on3, rect, shape } from "./joinery";
 
 /** The painted things that ought to be round: the globes, the planets, the chart on the wall and the sky over all of it. */
 
@@ -42,7 +42,12 @@ function atlas(nx: number, ny: number, sea: boolean, face: (p: Corner[], tint: (
     for (const tri of [[q[0]!, q[1]!, q[2]!], [q[0]!, q[2]!, q[3]!]]) { const [hi, rest] = cut(tri, 0.5), [mid, lo] = cut(rest, 0.3); if (hi.length > 2) face(hi, dry); if (mid.length > 2) face(mid, pale); if (sea && lo.length > 2) face(lo, blue); }
   }
 }
-function face(g: Kit, s: SurfaceId, pts: V3[], n: V3[], cols: V3[], uv: V2[]) { g.poly(s, pts, n, uv, 0xffffff, false, false); const col = batch(g, s).col, at = col.length - pts.length * 3; cols.forEach((c, i) => c.forEach((v, j) => (col[at + i * 3 + j] = v))); }
+function face(g: Kit, s: SurfaceId, pts: V3[], n: V3[], cols: V3[], uv: V2[]) {
+  const l = fan(pts, n[0]!), up = n[0]!, m = pts.length, dented = l.some((_, i) => i > 0 && i + 1 < m && dot(cross(sub(pts[l[i]!]!, pts[l[0]!]!), sub(pts[l[i + 1]!]!, pts[l[0]!]!)), up) < 0);
+  // a sliver by a pole that no one corner sees all of is cut up round its middle
+  if (dented && m > 3) { const mid = <T extends number[]>(a: T[]) => a[0]!.map((_, q) => a.reduce((t, v) => t + v[q]!, 0) / m) as T; for (let i = 0; i < m; i++) { const j = (i + 1) % m, of = <T extends number[]>(a: T[]) => [mid(a), a[i]!, a[j]!]; face(g, s, of(pts), of(n), of(cols), of(uv)); } return; }
+  g.poly(s, l.map((i) => pts[i]!), l.map((i) => n[i]!), l.map((i) => uv[i]!), 0xffffff, false, false); const col = batch(g, s).col, at = col.length - m * 3; l.forEach((c, i) => cols[c]!.forEach((v, j) => (col[at + i * 3 + j] = v)));
+}
 
 /** The world as a ball, its north leaning `tilt` toward +x of `yaw`. */
 export function earth(g: Kit, p: V3, r: number, yaw: number, tilt: number) {
