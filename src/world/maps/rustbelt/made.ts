@@ -188,7 +188,7 @@ export function turbine(k: Kit, x: number, z: number, top: number) {
     // a guard over the shaft, the oil pump, and the steam coming down
     b("paint", -0.04, y - 0.3, -0.3, 0.3, 0.56, 0.03, 0xd8a030); b("paint", -0.04, y + 0.26, -0.02, 0.3, 0.03, 0.59, 0xd8a030);
     b("paint", -0.05, 0.35, -0.5, 0.34, 0.26, 0.3, iron); limb(g, "zinc", [[x - 0.1, 0.6, z - 0.5], [x - 0.3, 0.78, z - 0.58], [x - 0.8, 0.82, z - 0.66], [x - 1.5, 0.82, z - 0.6]], () => 0.022, 6, { ...SHOW, tint: 0xc08a58 });
-    spin(g, "rust", turned([x - 1.3, 0, z]).put, [[0.27, 1.5], [0.27, 1.62], [0.17, 1.63], [0.17, 2.1], [0.25, 2.11], [0.25, 2.2], [0.17, 2.21], [0.17, top]], 14, { tint: 0xc8a898 }); handwheel(g, [x - 1.3, 2.4, z - 0.15], [0, 0, -1], 0.2, 0xb03a2c);
+    spin(g, "rust", turned([x - 1.3, 0, z]).put, [[0.27, 1.5], [0.27, 1.62], [0.17, 1.63], [0.17, 2.1], [0.25, 2.11], [0.25, 2.2], [0.17, 2.21], [0.17, top]], 14, { tint: 0xc8a898 }); handwheel(g, [x - 1.3, 2.4, z - 0.15], [0, 0, -1], 0.2, 0xb03a2c); b("zinc", -1.3, 2.385, -0.24, 0.03, 0.03, 0.2, 0xa8acb0);
     // three dials nobody has believed for years
     b("paint", -0.95, y + 0.62, -0.42, 0.72, 0.26, 0.05, iron); for (let i = 0; i < 3; i++) { const f = facing([x - 1.17 + i * 0.22, y + 0.75, z - 0.445], [0, 0, -1]), a = [0.6, 2.2, -0.9][i]!; disc(g, "limewash", f, 0.085, 0.004, 14, 0xf0ead8); sheet(g, "paint", [[-0.008, 0.008, 0], [0.008, 0.008, 0], [0, 0.008, -0.07]].map(([p, q, r]) => f.put([p! * Math.cos(a) - r! * Math.sin(a), q!, p! * Math.sin(a) + r! * Math.cos(a)])), i === 1 ? 0xb03a2c : 0x1a1818); }
     b("limewash", 1.02, y - 0.12, -0.645, 0.62, 0.24, 0.03, 0xe8e0cc); write(g, "DORIS", [x + 1.02, y, z - 0.664], [-1, 0, 0], UP, 0.13, 0x2a2624, { middle: true });
@@ -198,6 +198,11 @@ export function turbine(k: Kit, x: number, z: number, top: number) {
 export function rocks(k: Kit, make: () => void) {
   const { box } = k; k.box = (s, x, y, z, w, h, d, o) => {
     if (s !== "rubble" || o?.solid !== false) return box.call(k, s, x, y, z, w, h, d, o);
-    instead(k, () => box.call(k, s, x, y, z, w, h, d, o), (g) => lump(g, s, [x, y + h * 0.4, z], [w * 0.6, h * 0.75, d * 0.6], o.tint ?? 0xffffff, { seg: 7, rows: 3, yaw: o.yaw, dent: (u, j) => 0.78 + 0.4 * hash(u * 7 + x * 9, j + z * 5) }));
+    instead(k, () => box.call(k, s, x, y, z, w, h, d, o), (g) => {
+      // flat broken faces, so the stone's texture never bunches up at the top
+      const N = 6, f = turned([x, y, z], o.yaw ?? 0).put, ring = (j: number, r: number, t: number) => Array.from({ length: N }, (_, i): V3 => { const a = (-i / N) * TAU - j * 0.35, q = r * (0.78 + 0.44 * hash(i * 3.1 + x * 9, j + z * 5)); return f([Math.cos(a) * q * w * 0.62, t * h * (j === 1 ? 0.8 + 0.4 * hash(i + z * 7, x) : 1), Math.sin(a) * q * d * 0.62]); }), R = [ring(0, 1, 0), ring(1, 1.08, 0.7), ring(2, 0.55, 1.35)], tint = o.tint ?? 0xffffff;
+      for (let j = 0; j < 2; j++) for (let i = 0; i < N; i++) { const e = (i + 1) % N, [a, b, c, q] = [R[j]![i]!, R[j]![e]!, R[j + 1]![e]!, R[j + 1]![i]!], t = shade(tint, 0.8 + 0.3 * hash(i + x * 3, j + z)); sheet(g, s, [a, b, q], t); sheet(g, s, [b, c, q], t); }
+      sheet(g, s, R[2]!, shade(tint, 1.1));
+    });
   }; try { make(); } finally { k.box = box; }
 }
