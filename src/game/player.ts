@@ -421,9 +421,15 @@ export class Player {
   }
   /** Gives at the knees, as though you'd dropped into place. Only the picture feels it. */
   buckle(push: number) { this.dipV += push; }
-  /** Leaves here and arrives there, at rest. Returns the spot left behind. */
+  /** Leaves here and arrives there still doing what you were doing: a slide comes out a slide, a hop comes down as one, and your speed goes the way you went. Returns the spot left behind. */
   stepTo(to: THREE.Vector3): THREE.Vector3 {
-    const from = this.pos.clone(); this.pos.copy(to); this.vel.set(0, 0, 0); this.crouched = this.slideNext = false; this.buffered = 0; this.move = { at: "ground" }; this.onEvent("blink", 1); return from;
+    const from = this.pos.clone(), s = this.speed, way = new THREE.Vector3(to.x - from.x, 0, to.z - from.z), m = this.move;
+    if (way.lengthSq() > 0.25 && s > 0.01) { way.normalize(); this.vel.x = way.x * s; this.vel.z = way.z * s; }
+    this.pos.copy(to); this.vel.y = 0;
+    // A slide starts over at its usual rub, so it never gets the easy first moment of a fresh one for nothing. Off a wall, a rope or a ledge you come out falling.
+    if (m.at === "slide") this.move = { at: "slide", since: 0.2 };
+    else if (m.at !== "ground" && m.at !== "air") this.move = { at: "air", since: 0.3, dived: false };
+    this.onEvent("blink", 1); return from;
   }
   private present(dt: number, side: number, aiming: number) {
     const k = (r: number) => 1 - Math.exp(-r * dt);
