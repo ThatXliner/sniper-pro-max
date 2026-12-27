@@ -12,7 +12,7 @@ import { bridge, landing, rail, stairs, takeoff, wallLamp } from "../parts/ways"
 import { bench, lampPost, umbrella } from "../parts/yard";
 import { unseen } from "../shapes";
 import { belfry, dormer, leanTo, oriel } from "./firstlift/houses";
-import { clock, crowd, eaves, finish, icePillar, kickerBox, logs, runs, slit, startGate } from "./firstlift/outside";
+import { clock, crowd, eaves, finish, icePillar, kickerBox, logs, runs, slit, startGate, beyond } from "./firstlift/outside";
 import { bar, bit, bootRack, bunks, coats, firstAid, hireStand, homely, kicker, longTable, mapBench, picture, planTable, sledge, trophy, wallMap } from "./firstlift/rooms";
 import { berm, bullwheel, chair, engine, gate, groomer, icicles, lookout, mast, rope, sheaves, skis, snowFence, snowGun, snowman } from "./firstlift/things";
 
@@ -207,7 +207,7 @@ function middle(k: Kit) {
   // the clock everybody skis home by
   const m = 0xd8402c; for (const s of [-1, 1]) { k.box("paint", s * 1, HUTTOP, 0, 0.3, 5.4, 0.3, { tint: m }); for (let i = 0; i < 3; i++) beam(k, paint("paint", m), [-1, HUTTOP + i * 1.75 + 0.1, 0.02 * s], [1, HUTTOP + i * 1.75 + 1.75, 0.02 * s], 0.09); } k.box("paint", 0, HUTTOP + 3.2, 0, 6.2, 0.3, 0.44, { tint: m }); for (const s of [-1, 1] as const) sheaves(k, s * LINE, HUTTOP + 3.05, 0, s, [-0.5, 0, 0.5]);
   k.box("paint", 0, HUTTOP + 5.2, 0, 3, 3, 1.5, { tint: 0x2a3038, bevel: 0.08 }); k.box("snow", 0, HUTTOP + 8.2, 0, 3.3, 0.3, 1.8, { bevel: 0.1 }); seen(k, (g) => { for (const e of [-1, 1]) clock(g, [0, HUTTOP + 6.7, e * 0.775], [0, 0, e], 1.3, { dial: 0xfffaf0, ink: 0x20242a, hour: 10, min: 8, rim: m }); for (const s of [-1, 1]) for (const [y, w] of [[0.12, 1.3], [2.86, 1.3]] as const) bit(g, "paint", s * 1.503, HUTTOP + 5.2 + y, 0, 0.012, 0.05, w, 0x5a6470); });
-  seen(k, (g) => { for (const e of [-1, 1]) { bit(g, "wood", 0, HUTTOP - 0.34, e * 6.05, 15.3, 0.26, 0.1, 0xb08a68); bit(g, "wood", e * 7.55, HUTTOP - 0.34, 0, 0.1, 0.26, 12.2, 0xb08a68); } });
+  seen(k, (g) => { for (const e of [-1, 1]) { bit(g, "wood", 0, HUTTOP - 0.34, e * 6.05, 15.3, 0.26, 0.1, 0xb08a68, 0, true); bit(g, "wood", e * 7.55, HUTTOP - 0.34, 0, 0.1, 0.26, 12.2, 0xb08a68, 0, true); } });
   for (const s of [-1, 1]) { k.prop("wooden_picnic_table", s * 4.4, HUTTOP + 0.02, -0.4, Math.PI / 2); } snowman(k, [5.4, HUTTOP, 4.4], -0.7); snowman(k, [5.4, HUTTOP, -4.4], -2.4, 0x2f6fb0);
   signboard({ k, side: "x+", at: 7.5 }, "HALF WAY", 2.8, HUT + 2.75, 0.4, { board: paint("wood", 0x3a2c24) }); skis(k, [7.6, HUT, 2.6], Math.PI / 2, 8);
   // top of the run: the start hut, on a scaffold. Bottom: the finish
@@ -220,7 +220,7 @@ function middle(k: Kit) {
   bridge(k, [stream(0) - 6.4, land.y(stream(0) - 6.4, 0) + 0.05, 0], [stream(0) + 6.4, land.y(stream(0) + 6.4, 0) + 0.05, 0], { kind: "plank", w: 3, bed: land.y(stream(0), 0) - 0.2 });
   for (const s of [-1, 1]) { crowd(k, 42, land.sit(44, s * 12, 1.6), s > 0 ? 9 : -16, s > 0 ? 16 : -9); for (let i = 0; i < 3; i++) { const y = land.sit(44, s * 12, 1.6); k.slab("woodLight", 42 + i * 0.9, 42.9 + i * 0.9 + (i === 2 ? 0.7 : 0), y - 0.4, y + 0.45 + i * 0.45, s > 0 ? 9 : -16, s > 0 ? 16 : -9, { tint: [0xd8b080, 0xcca070, 0xd8b080][i]!, bevel: 0.02 }); } }
   // out past the edge
-  hemIn(k, [-X, X], [-Z, Z], 38, -14); horizon(k, "snowyMountains", { r: 230, y: 4 }); for (let i = 0; i < 170; i++) { const a = k.rand(0, 6.28), q = k.rand(1.08, 1.75), x = Math.cos(a) * (X + 4) * q, z = Math.sin(a) * (Z + 4) * q; if (Math.abs(x) < X + 3 && Math.abs(z) < Z + 3) continue; pine(k, at(x, z), { h: k.rand(9, 16), snow: true, far: true }); }
+  hemIn(k, [-X, X], [-Z, Z], 38, -14); horizon(k, "snowyMountains", { r: 230, y: 4 }); for (const [x, z, h] of beyond(X + 4, Z + 4)) pine(k, at(x, z), { h, snow: true, far: true });
 }
 
 // ---------------------------------------------------------------- bots
