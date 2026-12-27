@@ -47,6 +47,8 @@ const land: Land = ground({
   ],
 });
 const at = (x: number, z: number, up = 0): V3 => land.at(x, z, up);
+/** How high a stair 1.3 wide is that comes down along +z from `top` at `x`,`z` and has its foot on the ground, however the ground climbs to meet it. */
+const drop = (x: number, z: number, top: number) => { let h = 0; for (let i = 0; i < 30; i++) h = top - Math.min(...[-0.6, 0, 0.6].map((e) => land.y(x + e, z + h * 1.42))) + 0.04; return h; };
 
 const RED: Style = { ...STYLES.cottage, wall: paint("siding", 0xb4402e), base: undefined, trim: paint("limewash", 0xf4f0e6), frame: 0xf4f0e6, inner: paint("woodLight", 0xe0c8a8), quoins: false, thick: 0.3, storey: 2.9, window: { ...STYLES.cottage.window, boxes: 0.1, every: 3.6 }, door: { ...STYLES.cottage.door, tint: 0xf0ece0 }, roof: { kind: "gable", m: paint("slate", 0xd8dce0), pitch: 0.62, over: 0.3 }, chimney: paint("oldBrick") };
 const OCHRE: Style = { ...RED, wall: paint("siding", 0xd8a040), roof: { ...RED.roof, m: paint("meadow", 0xe0e8c0) } };
@@ -124,9 +126,9 @@ function village(k: Kit, st: Style): Built[] {
 // ---------------------------------------------------------------- the racks
 function racks(k: Kit) {
   for (const [x, z, long, yaw] of [[-13, 50, 20.8, 0.06], [-3, 49, 23.4, 0], [5.6, 51, 20.8, -0.05], [24, 50, 20.8, 0.08], [32.5, 52, 18.2, 0]] as const) rack(k, x, z, long, yaw, land.y, { full: 0.86 });
-  rack(k, -9, 78, 18.2, Math.PI / 2, land.y, { full: 0.8 });
+  rack(k, -9, 80, 18.2, Math.PI / 2, land.y, { full: 0.8 });
   // a ladder's worth of steps onto the nearest, and what the work leaves behind
-  { const z = 73.6, y = land.y(-3, z); stairs(k, -3, y - 0.2, z + 3.3 * 1.42, "z-", 1.1, 3.35, { kind: "open", rails: [1, -1], rail: "wood", m: paint("wood", 0xb0a08c) }); }
+  { const z = 73.53, top = land.y(-3, 73.6) + 3.15, h = drop(-3, z, top); stairs(k, -3, top - h, z + h * 1.42, "z-", 1.1, h, { kind: "open", rails: [1, -1], rail: "wood", m: paint("wood", 0xb0a08c) }); }
   tractor(k, at(13.4, 57, 0.02), 0.5, { tint: 0xb43a32, worn: 0.4 }); pallet(k, at(-8.2, 60), 0.2, { n: 7 }); pallet(k, at(0.8, 66), -0.1, { n: 6 }); crates(k, at(28.4, 62), 0.6); crate(k, at(-17.6, 57), 1.1, 0.4); crate(k, at(-17.4, 58.2), 0.9, 0.1); barrels(k, at(20, 72), 5, true); pallet(k, at(10.4, 71), 0.4, { n: 6 });
   stoneWall(k, land, [[-22, 46], [-15, 45.4], [-8, 46]], { h: 1 }); stoneWall(k, land, [[18, 45.6], [29, 46], [38, 47.6]], { h: 1 }); stoneWall(k, land, [[-23, 62], [-24, 70], [-22, 77]], { h: 1 }); 
   for (const [x, z, r, h] of [[-20, 53, 1.6, 1.8], [15.4, 66, 1.3, 1.4], [38.6, 60, 1.8, 2.2], [27.6, 74, 1.4, 1.5]] as const) boulder(k, at(x, z), r, h, { s: "mossRock" });
@@ -147,7 +149,7 @@ function cliffs(k: Kit) {
 
 // ---------------------------------------------------------------- the point, its oil tanks, and the breakwater
 function east(k: Kit) {
-  for (const [x, z] of [[51, 44], [60, 44]] as const) { const y = 5; tank(k, x, y, z, { r: 3.4, high: 4.6, legs: 0, steel: true, tint: plan.by(0xe8e4dc, 0xd8dcd8) }); } landing(k, 54.2, 56.8, 9.6, 42.6, 45.4, { kind: "steel", rails: ["z0"] }); { const h = 4.6; stairs(k, 55.5, 5, 45.4 + h * 1.42, "z-", 1.3, h, { kind: "iron", rails: [1, -1] }); } stoneWall(k, land, [[46.4, 37.6], [56, 37], [65, 38]], { h: 1, s: "blocks" }); crates(k, [66.6, land.y(66.6, 44), 44], 1); barrels(k, at(47, 47.6), 6);
+  for (const [x, z] of [[51, 44], [60, 44]] as const) { const y = 5; tank(k, x, y, z, { r: 3.4, high: 4.6, legs: 0, steel: true, tint: plan.by(0xe8e4dc, 0xd8dcd8) }); } landing(k, 54.2, 56.8, 9.6, 42.6, 45.4, { kind: "steel", rails: ["z0"] }); { const h = drop(55.5, 45.4, 9.6); stairs(k, 55.5, 9.6 - h, 45.4 + h * 1.42, "z-", 1.3, h, { kind: "iron", rails: [1, -1] }); } stoneWall(k, land, [[46.4, 37.6], [56, 37], [65, 38]], { h: 1, s: "blocks" }); crates(k, [66.6, land.y(66.6, 44), 44], 1); barrels(k, at(47, 47.6), 6);
   // the breakwater: a wall you can run, with a gap the sea made in it
   const T = 3.1, block = (z0: number, z1: number) => { k.slab("blocks", LIGHT - 1.6, LIGHT + 1.6, MUD - 0.6, T, z0, z1, { bevel: 0.06, tint: 0xc8c4bc }); for (let z = z0 + 0.8; z < z1; z += 2) for (const e of [-1, 1]) boulder(k, [LIGHT + e * k.rand(2.2, 2.9), MUD - 0.2, z], k.rand(0.8, 1.15), k.rand(0.8, 1.5), { s: "greyRock" }); };
   block(13.4, 21); block(4.6, 10.6); takeoff(k, [LIGHT - 1.4, 13.5], [LIGHT + 1.4, 13.5], T); takeoff(k, [LIGHT - 1.4, 10.5], [LIGHT + 1.4, 10.5], T); k.slab("limewash", LIGHT + 1.1, LIGHT + 1.6, T, T + 0.9, 15, 20, { tint: 0xd8d4cc }); k.slab("limewash", LIGHT + 1.1, LIGHT + 1.6, T, T + 0.9, 5.6, 9.4, { tint: 0xd8d4cc });
