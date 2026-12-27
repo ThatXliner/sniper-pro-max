@@ -47,5 +47,5 @@ function away(b: Batch, lo: readonly number[], hi: readonly number[]) {
 export function finish(k: Kit, bounds: { min: readonly number[]; max: readonly number[] }) {
   const of = (s: SurfaceId, f: (b: Batch, tile: number) => void) => { const b = k.batches.get(s); if (b) f(b, surfaceOf(s).tile); };
   of("wood", (b, t) => planks(b, t, WOOD, 0)); of("woodLight", (b, t) => planks(b, t, LIGHT, 1)); of("cloth", weave);
-  const lo = [bounds.min[0]! - 0.5, 0.05, bounds.min[2]! - 0.5], hi = bounds.max.map((v) => v + 0.5); for (const s of ["wood", "winWarm", "limewash", "rubber", "slate", "blocks", "oldBrick", "castle", "woodLight"] as const) of(s, (b) => away(b, lo, hi));
+  const lo = [bounds.min[0]! - 0.5, 0.05, bounds.min[2]! - 0.5], hi = bounds.max.map((v) => v + 0.5); for (const s of ["wood", "winWarm", "rubber", "slate", "blocks", "oldBrick", "castle", "woodLight"] as const) of(s, (b) => away(b, lo, hi));
 }

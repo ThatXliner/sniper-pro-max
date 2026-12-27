@@ -11,8 +11,8 @@ export const MATT = 0.3;
 const INK: V3 = [0.012, 0.009, 0.009], LINE: V3 = [0.03, 0.022, 0.02];
 /** A corner that gives off light of its own when `lit` is past 1. */
 const dot = (k: Kit) => { const b = batch(k, "drinks"), f = (b.fade ??= []); return (p: V3, n: V3, c: V3, lit: number) => { vertex(b, p[0], p[1], p[2], n[0], n[1], n[2], U, W, c); f.push(lit); return b.pos.length / 3 - 1; }; };
-/** A flat patch of lit paper, or of ink on it. Corners go round anticlockwise as you look at it. */
-export function patch(k: Kit, P: readonly V3[], n: V3, c: V3, lit: number | readonly number[]) { const put = dot(k), at = P.map((p, i) => put(p, n, c, typeof lit === "number" ? lit : lit[i]!)), { idx } = batch(k, "drinks"); for (let i = 1; i < at.length - 1; i++) idx.push(at[0]!, at[i]!, at[i + 1]!); }
+/** A flat patch of lit paper, or of ink on it. Its corners go round either way: `n` says which side is the front. */
+export function patch(k: Kit, P: readonly V3[], n: V3, c: V3, lit: number | readonly number[]) { const put = dot(k), at = P.map((p, i) => put(p, n, c, typeof lit === "number" ? lit : lit[i]!)), { idx } = batch(k, "drinks"), [a, b, e] = P as [V3, V3, V3], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = e[0] - a[0], vy = e[1] - a[1], vz = e[2] - a[2], back = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0; for (let i = 1; i < at.length - 1; i++) if (back) idx.push(at[0]!, at[i + 1]!, at[i]!); else idx.push(at[0]!, at[i]!, at[i + 1]!); }
 
 export type Dye = (t: number) => V3;
 const C = (hex: number) => rgb(hex), CREAM = [C(0xffcb7c), C(0xffbc68), C(0xffd894), C(0xffb058)], ICE = [C(0xcfe0ff), C(0xb4d0ff), C(0xe6eeff), C(0xa6c0f4)], RED = C(0xe8361c), ROSE = C(0xf0704a), SEA = C(0x2c62d8), MINT = C(0x8fd8d0);
