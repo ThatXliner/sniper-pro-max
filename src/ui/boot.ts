@@ -17,10 +17,11 @@ export class Tally {
 const label = (loaded: number, total: number) => inBytes ? `${(loaded / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB` : `${loaded} of ${total} files`;
 /** Progress only moves forward: the total grows as more files are found, and the bar must not step back. */
 export const advance = (seen: number, loaded: number, total: number) => Math.max(seen, total > 0 ? Math.min(loaded / total, 1) : 0);
-/** Share of the bar the stages before the map own; the files fill up to FILES_TO, and building the map, which downloads nothing, the rest. */
-const FILES_FROM = 0.08, FILES_TO = 0.9, SPAN = FILES_TO - FILES_FROM;
-/** How long building the map took here before; a guess until it has happened once. */
-const BUILD_MS = 1500;
+/** Where on the bar each kind of work starts and ends: files coming in, the map being put up, shaders being built, and textures going to the graphics card. Only `done` fills it. */
+export const PARTS = { files: [0.08, 0.4], map: [0.4, 0.45], light: [0.45, 0.7], paint: [0.7, 0.99] } as const;
+export type Part = keyof typeof PARTS;
+/** How full the bar is with `share` of a part done, from 0 to 1. */
+export const filled = (part: Part, share: number) => { const [from, to] = PARTS[part]; return from + (to - from) * Math.min(Math.max(share, 0), 1); };
 /** Something to read while it loads; {action} becomes that key as you have it bound. */
 export const TIPS = [
   "Tap {slide} while sprinting to slide, then {jump} to carry the speed",
@@ -38,7 +39,7 @@ const TIP_MS = 6500;
 
 class Boot {
   private root = document.querySelector<HTMLElement>("#boot")!; private label = this.root.querySelector("span")!; private fill = this.root.querySelector<HTMLElement>("#bar u")!; private files = this.root.querySelector<HTMLElement>("#files")!;
-  private seen = 0; private total = 0; private key = ""; private built = 0;
+  private seen = 0; private total = 0; private key = ""; private part: Part = "files"; private got = 0;
   private tip = this.root.querySelector<HTMLElement>("#tip")!; private tips = 0; private turn = 0;
   /** How a key reads to the player; set once their keys are known. */
   keyed: (a: Action) => string = (a) => a;
@@ -46,8 +47,8 @@ class Boot {
   private fraction(p: number) { this.seen = Math.max(this.seen, p); this.fill.style.transform = `scaleX(${this.seen})`; }
 
   stage(text: string, floor = 0) { this.label.textContent = text; this.fraction(floor); }
-  /** The last stage is CPU work with nothing to count, and it blocks the page, so the bar's transition (run off the main thread) fills the rest over as long as it took last time. */
-  build(text: string) { this.label.textContent = text; this.built = performance.now(); let ms = BUILD_MS; try { ms = Number(localStorage.getItem(`${this.key}-build`)) || BUILD_MS; } catch { /* private window */ } this.fill.style.transition = `transform ${ms}ms linear`; this.fraction(1); }
+  /** Work on the map once its files are in, `share` of that part done. */
+  work(text: string, part: Part, share = 0) { this.label.textContent = text; this.part = part; this.fraction(filled(part, share)); }
   /** One tip, then the next every few seconds, fading between them; starts on a random one so a quick load doesn't always show the first. */
   private rotate() {
     clearInterval(this.turn); this.tips = Math.floor(Math.random() * TIPS.length);
@@ -64,16 +65,16 @@ class Boot {
     const t = new Tally(), { itemStart, itemEnd } = m; stream.on = (u, n) => { t.part(u, n); this.progress(t.loaded, t.total); }; m.itemStart = (u) => { itemStart.call(m, u); t.start(u); this.progress(t.loaded, t.total); }; m.itemEnd = (u) => { itemEnd.call(m, u); t.end(u); this.progress(t.loaded, t.total); };
     return () => { stream.on = undefined; m.itemStart = itemStart; m.itemEnd = itemEnd; };
   }
-  progress(loaded: number, total: number) { this.total = Math.max(this.total, total); if (this.built) return; const done = advance((this.seen - FILES_FROM) / SPAN, loaded, this.total); this.fraction(FILES_FROM + SPAN * done); this.files.textContent = label(loaded, this.total); }
+  progress(loaded: number, total: number) { this.total = Math.max(this.total, total); if (this.part !== "files") return; this.got = advance(this.got, loaded, this.total); this.fraction(filled("files", this.got)); this.files.textContent = label(loaded, this.total); }
   /** Covers the page for a map loaded later, from the menu, counting what it fetches the way the first load does. */
   async over<T>(map: string, mode: string, load: (after: () => void) => Promise<T>) {
-    this.seen = this.total = this.built = 0; this.files.textContent = ""; this.fill.style.transition = "none"; this.fraction(0); void this.fill.offsetWidth; this.fill.style.transition = "";
+    this.seen = this.total = this.got = 0; this.part = "files"; this.files.textContent = ""; this.fill.style.transition = "none"; this.fraction(0); void this.fill.offsetWidth; this.fill.style.transition = "";
     this.root.classList.remove("out", "err"); this.expect(map, mode); this.stage("Setting the light", 0.08); const stop = this.watch(DefaultLoadingManager);
     try { return await load(stop); } finally { stop(); this.done(); }
   }
   fail(text: string) { this.label.textContent = text; this.root.classList.add("err"); }
   /** A map has loaded, so everything it took is worth keeping for playing offline. */
-  done() { keep(); this.fraction(1); clearInterval(this.turn); try { if (this.key && this.total) localStorage.setItem(this.key, String(this.total)); if (this.key && this.built) localStorage.setItem(`${this.key}-build`, String(Math.round(performance.now() - this.built))); } catch { /* private window */ } this.root.classList.add("out"); }
+  done() { keep(); this.fraction(1); clearInterval(this.turn); try { if (this.key && this.total) localStorage.setItem(this.key, String(this.total)); } catch { /* private window */ } this.root.classList.add("out"); }
 }
 
 export const boot = typeof document === "undefined" ? (null as unknown as Boot) : new Boot();

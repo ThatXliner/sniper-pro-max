@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { advance, Tally } from "../src/ui/boot";
+import { advance, filled, PARTS, Tally, type Part } from "../src/ui/boot";
 
 test("the bar never steps back when the total grows", () => {
   let p = advance(0, 3, 4); expect(p).toBe(0.75);
@@ -26,4 +26,10 @@ test("a big file moves the bar while it streams, and never counts more than it w
   t.part("sky", 300); expect(t.loaded).toBe(400);
   t.part("sky", 5000); expect(advance(0, t.loaded, t.total)).toBe(1);
   t.end("sky"); expect(t.loaded).toBe(1000);
+});
+
+test("the bar is never full while there is work left, and no part steps back from the one before", () => {
+  const order: Part[] = ["files", "map", "light", "paint"]; expect(Object.keys(PARTS)).toEqual(order);
+  let at = 0; for (const p of order) for (const share of [0, 0.5, 1]) { const now = filled(p, share); expect(now).toBeGreaterThanOrEqual(at); expect(now).toBeLessThan(1); at = now; }
+  for (const p of order) expect(filled(p, 0.5)).toBeGreaterThan(filled(p, 0));
 });

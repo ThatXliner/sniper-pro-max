@@ -58,6 +58,7 @@ import { Search, type Found } from "../net/search";
 import { ViewModel, type Bench, type GunAct } from "./viewmodel";
 import { surfaceOf } from "../world/surfaces";
 import type { Bell, Toll } from "../world/kit";
+import type { Part } from "../ui/boot";
 
 export type Phase = "menu" | "playing" | "paused" | "over";
 export interface Result { won: boolean; you: number; them: number; score: Score; time: number; /** who you fought, in a ranked match */ foe?: string; /** what a ranked match did to your rating, as the server settled it */ rated?: Extract<Down, { t: "rated" }> }
@@ -180,7 +181,7 @@ export class Game {
   }
 
   /** Told what the game is busy with once it has stopped waiting on downloads, so the boot screen can say so. */
-  onStage: (text: string, last?: boolean) => void = () => {};
+  onStage: (text: string, part?: Part, share?: number) => void = () => {};
   /** `after` runs once the map's own files are in, and before the guns for everyone else start downloading, which nothing waits for. */
   async load(id: string, after = () => {}) { if (this.world?.def.id === id) return; await this.pipe.hold(() => this.bringIn(id, after)); }
   private async bringIn(id: string, after: () => void) {
@@ -195,12 +196,12 @@ export class Game {
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
     for (let i = 0; i < 16; i++) { const r = new Rig(s); this.rigs.push(r); this.suit(r, "plain"); r.setVisible(false); this.scene.add(r.root, r.gun, r.palm); }
     this.self = new Self(this.player, (h) => this.onHurt(h));
-    await texturesReady(); after();
+    await texturesReady(); after(); this.onStage("Handing out the guns", "map", 1);
     // what a fight throws and carries isn't in the scene yet, but nothing should have to be built or sent to the card in the middle of one. On a slow line it goes on without everybody's guns
     const gear = await Promise.all((["viewmodel", "prop", "actor"] as const).map((k) => loadGear(k))), arms = await Promise.race([guns, new Promise<null>((r) => setTimeout(r, SLOW, null))]);
     const more = [...gear.flatMap((g) => [...KNIVES.map((k) => g.take(k.id)), ...(Object.keys(PACKS) as (keyof typeof PACKS)[]).map((k) => g.nade(k))]), ...(arms ?? [])]; for (const c of this.outfit.guns) if (c.gun.model !== this.base.model) more.push((await this.vm.ready(c.gun, c.paint, c.parts)).root);
     const crowd = CHARACTERS.map((c) => { const r = new Rig(s); dressActor(r.root, c.cloth, c.visor, "actor", c.vest, c.tool); return r.root; }); more.push(...crowd); this.shade.take(await heldModel(this.held));
-    await this.pipe.build(this.scene, this.cam, more, (k) => this.onStage(`Getting the light right, ${Math.floor(k * 100)}%`)); await this.pipe.warm(this.scene, this.cam, more, (k) => this.onStage(`Hanging the paintwork, ${Math.floor(k * 100)}%`));
+    await this.pipe.build(this.scene, this.cam, more, (k) => this.onStage(`Getting the light right, ${Math.floor(k * 100)}%`, "light", k)); await this.pipe.warm(this.scene, this.cam, more, (k) => this.onStage(`Hanging the paintwork, ${Math.floor(k * 100)}%`, "paint", k));
     crowd.forEach((o) => unload(o)); if (!arms) void guns.then((g) => { if (this.world === w) void this.pipe.build(this.scene, this.cam, g); });
   }
   /** Every gun as somebody else carries it. */

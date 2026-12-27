@@ -17,6 +17,7 @@ import { LAYER, lit, shared } from "./lighting";
 import type { Pipeline } from "./pipeline";
 import { layFloor } from "../game/floor";
 import type { Nav } from "../game/nav";
+import type { Part } from "../ui/boot";
 import { ready, rehearse } from "./rehearse";
 import { LIE, relief } from "./relief";
 import { isWet, shoreOf } from "./shore";
@@ -163,7 +164,7 @@ async function swap(next: NonNullable<typeof shown>) {
   for (const t of [...texCache.values(), ...(await Promise.all(propCache.values())).flat().flatMap(texturesOf)]) if (!textures.has(t)) t.dispose();
 }
 
-export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, last?: boolean) => void = () => {}): Promise<World> {
+export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, part?: Part) => void = () => {}): Promise<World> {
   const kit = buildKit(def), group = new THREE.Group(), room = findRoom(kit.soup, def.bounds), floor = layFloor(kit.soup, def), rough = isRough(def), shore = rough ? null : shoreOf(kit, def.bounds); setShore(shore);
   const shape = (b: Batch) => {
     const g = new THREE.BufferGeometry();
@@ -220,7 +221,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   const lamp = new THREE.DirectionalLight(new THREE.Color(...def.sky.sunColor), 1);
   lamp.position.copy(sun); group.add(lamp);
   scene.add(group);
-  stage("Waiting on textures"); await texturesReady(); stage("Building the map", true);
+  stage("Waiting on textures"); await texturesReady(); stage("Building the map", "map");
   pipe.setLook(def.look, def.sky.sunColor);
   const shade = () => pipe.shadows.renderStatic(scene, bounds); await ready(pipe.renderer, rehearse(pipe.renderer, shade)); shade();
   setRoom(await room); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
