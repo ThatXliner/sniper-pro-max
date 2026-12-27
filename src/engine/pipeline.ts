@@ -84,10 +84,12 @@ export interface ScreenState {
   scopeX: number; scopeY: number;
   scopeRadius: number;
   hurt: number; heal: number; flash: number; blink: number; speed: number; dead: number;
+  /** Extra speed effects, 0 to 1, and where on the screen their lines point, in screen heights from the middle. The seed changes which lines are drawn */
+  rush: number; rushX: number; rushY: number; rushSeed: number;
   /** the dark you're stepping through, and the colour that burns at its edges */
   veil: Veil | null; tint: THREE.Color;
 }
-export const screen: ScreenState = { scope: 0, scopeX: 0, scopeY: 0, scopeRadius: 0.43, hurt: 0, heal: 0, flash: 0, blink: 0, speed: 0, dead: 0, veil: null, tint: new THREE.Color(0x6fe3ff) };
+export const screen: ScreenState = { scope: 0, scopeX: 0, scopeY: 0, scopeRadius: 0.43, hurt: 0, heal: 0, flash: 0, blink: 0, speed: 0, rush: 0, rushX: 0, rushY: 0, rushSeed: 0, dead: 0, veil: null, tint: new THREE.Color(0x6fe3ff) };
 
 export class Pipeline {
   readonly renderer: THREE.WebGLRenderer;
@@ -282,7 +284,7 @@ export class Pipeline {
       varying vec2 vUv;
       uniform sampler2D uScene; uniform sampler2D uAo; uniform sampler2D uVol; uniform sampler2D uBloom; uniform sampler2D uSoft;
       uniform float uExposure; uniform float uBloomK; uniform float uSat; uniform vec3 uLift; uniform vec3 uGain; uniform float uAspect; uniform float uTime; uniform float uAoK;
-      uniform float uScope; uniform vec2 uScopeAt; uniform float uScopeR; uniform float uHurt; uniform float uHeal; uniform float uFlash; uniform float uBlink; uniform float uSpeed; uniform float uDead; uniform vec4 uVeil; uniform vec4 uVeilAt; uniform vec3 uTint; ${NOISE_GLSL}
+      uniform float uScope; uniform vec2 uScopeAt; uniform float uScopeR; uniform float uHurt; uniform float uHeal; uniform float uFlash; uniform float uBlink; uniform float uSpeed; uniform vec4 uRush; uniform float uDead; uniform vec4 uVeil; uniform vec4 uVeilAt; uniform vec3 uTint; ${NOISE_GLSL}
       /* What a prism makes of white light: red at 0, then orange, yellow, green, cyan, blue, and violet at 1. PRISM of them add up to white */
       const int PRISM = 8;
       float band( int i ) { return ( float( i ) + 0.5 ) / float( PRISM ); }
@@ -340,6 +342,14 @@ export class Pipeline {
         return max( o * v, 0.0 );
       }
       float hash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+      /* Action lines, as a comic draws speed: thin streaks from the frame in toward where you're heading, more and longer the faster you go, each one fat at the edge and drawn to a point */
+      float streaks( vec2 p ) {
+        const float N = 160.0; vec2 q = p - uRush.yz; float r = length( q ), a = atan( q.y, q.x ) / 6.28318 * N, id = floor( a ), f = fract( a ) - 0.5;
+        float h = hash( vec2( id, uRush.w ) ), h2 = hash( vec2( id + 41.0, uRush.w + 0.5 ) ), h3 = hash( vec2( id + 83.0, uRush.w + 0.25 ) );
+        float start = mix( 0.95, 0.5, pow( uRush.x, 0.7 ) * ( 0.4 + 0.6 * h2 ) ), grow = smoothstep( start, start + 0.45, r ), wide = mix( 0.7, 2.4, h3 * h3 ) * grow * ( 0.6 + 0.6 * uRush.x ) / fwidth( p.y ) / 720.0;
+        float d = abs( f - ( h2 - 0.5 ) * 0.5 ) * 6.28318 * r / N / fwidth( p.y );
+        return step( 1.0 - 0.5 * uRush.x, h ) * clamp( wide - d + 0.5, 0.0, 1.0 ) * smoothstep( start, start + 0.08, r );
+      }
       void main() {
         vec2 uv = vUv, c = uv - 0.5; float r2 = dot( c, c );
         vec2 warp = c * ( uBlink * -0.32 * r2 * 2.0 );
@@ -348,9 +358,11 @@ export class Pipeline {
         if ( uVeilAt.w > 0.0 ) uv += ( heart - c ) * uVeilAt.w * ( uVeil.y * ( 1.0 - uVeil.w ) * 0.34 * smoothstep( 0.0, 0.5, length( c - heart ) ) );
         vec3 col;
         float ca = 0.0012 * r2 * 4.0 + uBlink * 0.02 + uHurt * 0.004;
-        if ( uBlink > 0.01 || uSpeed > 0.01 ) {
-          col = vec3( 0.0 ); float k = uBlink * 0.16 + uSpeed * 0.018;
-          for ( int i = 0; i < 8; i++ ) { float f = ( float( i ) + hash( vUv + uTime ) ) / 8.0; col += world( uv - c * f * k * smoothstep( 0.02, 0.3, r2 ) ); }
+        /* Extra speed effects pull the colours further apart, and the blur toward where you're heading */
+        ca += uRush.x * 0.01 * smoothstep( 0.01, 0.22, r2 );
+        if ( uBlink > 0.01 || uSpeed > 0.01 || uRush.x > 0.01 ) {
+          col = vec3( 0.0 ); vec2 zoom = c * ( uBlink * 0.16 + uSpeed * 0.018 ) + ( c - uRush.yz / vec2( uAspect, 1.0 ) ) * uRush.x * 0.03;
+          for ( int i = 0; i < 8; i++ ) { float f = ( float( i ) + hash( vUv + uTime ) ) / 8.0; col += world( uv - zoom * f * smoothstep( 0.02, 0.3, r2 ) ); }
           col /= 8.0;
         } else col = world( uv );
         col.r = mix( col.r, world( uv + c * ca ).r, 0.8 ); col.b = mix( col.b, world( uv - c * ca ).b, 0.8 );
@@ -386,6 +398,8 @@ export class Pipeline {
         col = col * uGain + uLift * ( 1.0 - col );
         float l = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
         col = mix( vec3( l ), col, uSat * ( 1.0 - uDead * 0.85 ) );
+        /* the lines are white on the dark and ink on the sky */
+        if ( uRush.x > 0.01 ) col = mix( col, mix( vec3( 1.0 ), vec3( 0.04, 0.05, 0.07 ), smoothstep( 0.4, 0.62, l ) ), streaks( ( vUv - 0.5 ) * vec2( uAspect, 1.0 ) ) * 0.65 * scopeMask );
         float edge = smoothstep( 0.12, 0.62, length( c * vec2( 1.0, 0.92 ) ) );
         col = mix( col, col * vec3( 0.95, 0.3, 0.26 ) + vec3( 0.1, 0.0, 0.0 ) * l, edge * uHurt * 0.85 );
         col += vec3( 0.1, 0.28, 0.2 ) * edge * uHeal * 0.35;
@@ -394,7 +408,7 @@ export class Pipeline {
         gl_FragColor = vec4( pow( max( col, 0.0 ), vec3( 1.0 ) ), 1.0 );
       }`, {
       uScene: { value: null }, uAo: { value: null }, uVol: { value: null }, uBloom: { value: null }, uSoft: { value: null }, uExposure: { value: 1 }, uBloomK: { value: 0.06 }, uSat: { value: 1 }, uLift: { value: new THREE.Vector3() }, uGain: { value: new THREE.Vector3(1, 1, 1) }, uAspect: { value: 1 }, uTime: shared.uTime, uAoK: { value: 1 },
-      uScope: { value: 0 }, uScopeAt: { value: new THREE.Vector2() }, uScopeR: { value: 0.43 }, uHurt: { value: 0 }, uHeal: { value: 0 }, uFlash: { value: 0 }, uBlink: { value: 0 }, uSpeed: { value: 0 }, uDead: { value: 0 }, uVeil: { value: new THREE.Vector4() }, uVeilAt: { value: new THREE.Vector4() }, uTint: { value: new THREE.Color() },
+      uScope: { value: 0 }, uScopeAt: { value: new THREE.Vector2() }, uScopeR: { value: 0.43 }, uHurt: { value: 0 }, uHeal: { value: 0 }, uFlash: { value: 0 }, uBlink: { value: 0 }, uSpeed: { value: 0 }, uRush: { value: new THREE.Vector4() }, uDead: { value: 0 }, uVeil: { value: new THREE.Vector4() }, uVeilAt: { value: new THREE.Vector4() }, uTint: { value: new THREE.Color() },
     });
     this.setGraphics(graphics);
   }
@@ -526,7 +540,7 @@ export class Pipeline {
     const f = U(this.final);
     f.uScene!.value = this.hdr.texture; f.uAo!.value = this.aoA.texture; f.uAoK!.value = this.quality.corners; f.uVol!.value = this.vol.texture; f.uBloom!.value = this.ups[0]!.texture; f.uSoft!.value = this.ups[2]!.texture;
     f.uAspect!.value = W / H; f.uScope!.value = screen.scope; f.uScopeAt!.value.set(screen.scopeX, screen.scopeY); f.uScopeR!.value = screen.scopeRadius;
-    f.uHurt!.value = screen.hurt; f.uHeal!.value = screen.heal; f.uFlash!.value = screen.flash; /* the tape hears how dark it is as this too */ f.uBlink!.value = screen.veil ? 0 : screen.blink; f.uSpeed!.value = screen.speed; f.uDead!.value = screen.dead;
+    f.uHurt!.value = screen.hurt; f.uHeal!.value = screen.heal; f.uFlash!.value = screen.flash; /* the tape hears how dark it is as this too */ f.uBlink!.value = screen.veil ? 0 : screen.blink; f.uSpeed!.value = screen.speed; f.uRush!.value.set(screen.rush, screen.rushX, screen.rushY, screen.rushSeed); f.uDead!.value = screen.dead;
     const v = screen.veil; if (v) { f.uVeil!.value.set(v.drain, v.close, v.rush, v.tear); f.uVeilAt!.value.set(v.x, v.y, v.flow, v.k); f.uTint!.value.copy(screen.tint).convertLinearToSRGB(); } else f.uVeilAt!.value.w = 0;
     this.run(this.final, this.aside);
   }

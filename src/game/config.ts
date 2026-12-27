@@ -357,11 +357,11 @@ export interface Settings {
   tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; sandbox: SandboxSetup; map: string; /** what other people call you */ name: string; /** the code of the private game you play in */ code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; volume: number; music: number; /** how much of the picture is drawn, a level for each control */ graphics: Graphics;
   /** only the actions this player changed */ keys: Partial<Keys>;
-  toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number; /** keep your best moments after a match */ clips: boolean; /** how Highlights lists them */ order: Order;
+  toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number; /** stronger colour fringe, a wider view and action lines when you're fast */ speedFx: boolean; /** keep your best moments after a match */ clips: boolean; /** how Highlights lists them */ order: Order;
 }
 const DEFAULTS: Settings = {
   loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, lessons: [], tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, map: "souk", name: "", code: "",
-  sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, graphics: PRESETS.high, keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, shake: 1, clips: true, order: "best",
+  sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, graphics: PRESETS.high, keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, shake: 1, speedFx: false, clips: true, order: "best",
 };
 /** Radians turned per mouse count at sensitivity 1. */
 export const TURN = 0.0022;
@@ -399,7 +399,7 @@ export const onSettings = new Set<() => void>();
 export const saveSettings = (s: Settings) => { localStorage.setItem(KEY, JSON.stringify(s)); for (const f of onSettings) f(); };
 
 /** The settings that belong to you and not to the computer, so an account carries them. Picture quality and volume stay behind. */
-const YOURS = ["loadouts", "pick", "second", "tunes", "paints", "stamina", "lessons", "tool", "legs", "difficulty", "name", "sens", "scopeSens", "view", "keys", "toggleAds", "invertY", "markers", "dot", "shake"] as const;
+const YOURS = ["loadouts", "pick", "second", "tunes", "paints", "stamina", "lessons", "tool", "legs", "difficulty", "name", "sens", "scopeSens", "view", "keys", "toggleAds", "invertY", "markers", "dot", "shake", "speedFx"] as const;
 export type Prefs = Pick<Settings, (typeof YOURS)[number]>;
 export const prefsOf = (s: Settings): Prefs => structuredClone(Object.fromEntries(YOURS.map((k) => [k, s[k]]))) as Prefs;
 export const stockPrefs = () => prefsOf(tidy({}));
@@ -410,7 +410,7 @@ export function readPrefs(raw: unknown): Prefs {
 }
 /** What sets two setups apart, in a player's words. Which guns were last out and how good the bots are don't count. */
 export function apart(a: Prefs, b: Prefs): string[] {
-  const parts: [string, (keyof Prefs)[]][] = [["loadouts", ["loadouts", "tunes", "paints"]], ["character", ["tool", "legs"]], ["keys", ["keys"]], ["sensitivity", ["sens", "scopeSens"]], ["name", ["name"]], ["other settings", ["stamina", "view", "toggleAds", "invertY", "markers", "dot", "shake"]]];
+  const parts: [string, (keyof Prefs)[]][] = [["loadouts", ["loadouts", "tunes", "paints"]], ["character", ["tool", "legs"]], ["keys", ["keys"]], ["sensitivity", ["sens", "scopeSens"]], ["name", ["name"]], ["other settings", ["stamina", "view", "toggleAds", "invertY", "markers", "dot", "shake", "speedFx"]]];
   return parts.filter(([, ks]) => ks.some((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))).map(([what]) => what);
 }
 export function tuned(r: Rifle, tune: Partial<Tune> = {}): Rifle {

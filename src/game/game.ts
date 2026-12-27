@@ -45,6 +45,7 @@ import type { Deed } from "./manner";
 import { BREAK, canShoot, EARLY, LEVER_UP, loads, OUT, POUR, READY, SEAT, SHELLS, SHUT, THROWN } from "./reload";
 import { PRACTICE, Respawn } from "./respawn";
 import { Player, type MoveEvent } from "./player";
+import { eased, rushFor, speedOf, widen } from "./rush";
 import { DRILL, Tutorial, type Cue as Told, type Lesson, type Seen } from "./tutorial";
 import { FACING_LINE } from "../world/maps/yard/layout";
 import { Rig } from "./rig";
@@ -77,6 +78,9 @@ const DRILL_CUES: [at: number, cue: string][] = [[0.07, "bite"], [0.16, "prime"]
 const STUFF: Record<Throw["what"], [at: number, cue: string][]> = { potato: [[0.3, "potato_in"], [0.62, "hairspray"], [0.8, "igniter"]], paint: [[0.1, "lid_open"], [0.23, "paint_pour"], [0.66, "lid_close"]], firework: [[0.3, "rocket_in"], [0.66, "lighter"]] };
 /** How fast the picture moves under your hand while aiming, compared with hip fire. */
 const STEADY = 0.6;
+/** Asked for less motion, so Extra speed effects never push the view out and their lines hold still. */
+const STILL_PLEASE = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
+const AHEAD = new THREE.Vector3(), TURNED = new THREE.Quaternion();
 
 /** The person at the keyboard, as the bots and bullets see them. */
 class Self implements Person {
@@ -108,6 +112,7 @@ export class Game {
   you = 0; them = 0; clock = 0; now = 0;
   private fx!: Fx; private punch!: Punch; private thump = new Thump(); private bite = new Bite(); /** when you last fired */ private shotAt = -9; private mess!: Mess; private powder!: Powder; private bullets!: Bullets; private tracker = new Tracker(); private gadgets!: Gadgets; private nav!: Nav; private rigs: Rig[] = []; private shade: Shade | null = null; private shades!: Shades; private soldier: Awaited<ReturnType<typeof loadSoldier>> | null = null;
   private slot: 0 | 1 | 2 = 0; private ammo: [number, number, number] = [0, 0, 1]; /** what to go back to after a quick cut */ private back: 0 | 1 | null = null; /** what the knife key goes back to */ private lastGun: 0 | 1 = 0; private cuts = 0; private cookKey: "nade" | "smoke" = "nade"; private deaf = 0; private act: GunAct = { kind: "idle" }; private cool = 0; private pendingBolt = 0; /** the insides of a musket, for each slot that might hold one */ private locks = [0, 1, 2].map(() => new Flintlock());
+  /** how much Extra speed effects are on just now, eased */ private haste = 0;
   private ads = 0; private adsHeld = false; private fullAt = -9; /** by slot: which end of its zoom each gun was left on */ private zooms = [0, 0, 0]; /** by slot: the side sight is the one you want */ private sides = [false, false, false]; /** by slot: both barrels at once, on the guns that have two */ private volleys = [false, false, false]; /** 0 with the main sight in line, 1 with the side one */ private cant = 0; private recoil = new Recoil(); /** 1 at the top of the drop into a match, 0 once you're down */ private drop = 0; private shake = 0; private fovKick = 0; private trigger = 0; /** shots left in the burst under way */ private burst = 0;
   /** When the last kill's ding or kill sound plays, on `performance.now()`'s clock. A level-up waits for it. */ felt = 0; private steps = 0; private guided = false; /** a glide hint is up, until you use it or land */ private gliderTip = false; private thawed = ""; private wait = new Respawn(); private killer: Actor | null = null; private nemesis: Actor | null = null; private look = { x: 0, y: 0 }; private menuT = 0; private marks = new Map<Bot, number>(); private markTick = 0; private glints = new Map<Bot, number>(); private fallRoll = 0; private hookLoop = 0; private frames: number[] = [];
 
@@ -409,7 +414,7 @@ export class Game {
     return { head: of, name: l.name, say: `${l.flow ? "Your legs are on Flow for this one. " : ""}${l.say(k)}`, state: t.passed ? ("done" as const) : ("doing" as const) };
   }
   /** `keep` leaves you in the private room you're in, in its lobby. */
-  toMenu(keep = false) { this.coda = 0; this.run = null; this.search?.close(); this.search = null; if (keep) this.live?.leaveStage(); else { this.live?.close(); this.live = null; } this.shutBox(); this.setPhase("menu"); this.slot = 0; this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0, veil: null }); this.gadgets?.still(); this.shades?.off(); this.audio.clarity(1); this.indoors(); this.audio.playMusic("music_menu"); this.hold(); }
+  toMenu(keep = false) { this.coda = 0; this.run = null; this.search?.close(); this.search = null; if (keep) this.live?.leaveStage(); else { this.live?.close(); this.live = null; } this.shutBox(); this.setPhase("menu"); this.slot = 0; this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0, rush: 0, veil: null }); this.gadgets?.still(); this.shades?.off(); this.audio.clarity(1); this.indoors(); this.audio.playMusic("music_menu"); this.hold(); }
 
   /** The row of guns is up, so number keys pick one for your next spawn. */
   private picking = false; private shutAt = Infinity;
@@ -838,7 +843,7 @@ export class Game {
     this.cam.fov = 46; this.cam.updateProjectionMatrix(); this.cam.position.set(c.pos[0] + k * 0.5, c.pos[1] + Math.sin(this.menuT * 0.17) * 0.06, c.pos[2]); this.cam.lookAt(c.look[0] + k * 0.8, c.look[1], c.look[2]); this.cam.updateMatrixWorld();
     if (this.bench) { this.cam.position.set(...c.pos); this.cam.lookAt(c.look[0], this.bench === "who" ? c.pos[1] : c.look[1], c.look[2]); this.cam.updateMatrixWorld(); this.wall!.quaternion.copy(this.cam.quaternion); this.wall!.position.set(0, 0, -5).applyMatrix4(this.cam.matrixWorld); const u = (this.wall!.material as THREE.ShaderMaterial).uniforms, at = this.vm.frame, high = Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * 5; if (this.bench === "who") u.uLamp!.value.set(0.15, 0.55); else u.uLamp!.value.set(at.x * high * this.cam.aspect, at.y * high); }
     if (!this.bench) { this.stand(this.settings.tool, "actor"); this.cast?.rig.setVisible(!this.touring); } else if (this.bench === "who") this.stand(this.meeting, "studio");
-    this.vm.showcase(this.cam, this.menuT, dt, this.bench); if (this.bench) this.onBench(); else if (this.fly.busy) { if (this.input.take("fly")) this.endTour(); this.flyFrame(dt); } this.fx.update(dt); Object.assign(screen, { scope: 0, hurt: 0, dead: 0, speed: 0, blink: 0, flash: 0, veil: null }); this.audio.listen(this.cam.position, this.touring ? this.aimDir() : new THREE.Vector3(0, 0, -1));
+    this.vm.showcase(this.cam, this.menuT, dt, this.bench); if (this.bench) this.onBench(); else if (this.fly.busy) { if (this.input.take("fly")) this.endTour(); this.flyFrame(dt); } this.fx.update(dt); Object.assign(screen, { scope: 0, hurt: 0, dead: 0, speed: 0, rush: 0, blink: 0, flash: 0, veil: null }); this.audio.listen(this.cam.position, this.touring ? this.aimDir() : new THREE.Vector3(0, 0, -1));
   }
 
   private sprinting = false; private range: ShootingRange | null = null; private kept: (() => void) | null = null;
@@ -859,7 +864,7 @@ export class Game {
     if (!i.locked) { const k = Math.exp(-6 * dt); p.yaw *= k; p.pitch *= k; }
     const { e } = this.aim(dt, true, r); this.camera(dt, e, r); this.guns(dt); this.camera(0, e, r); if (this.act.kind === "reload") this.range!.done = true;
     this.vm.loaded = this.chambered; this.vm.trip = -1; this.range!.size(Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * 2 * FAR); this.fx.update(dt);
-    this.vm.lock = this.locks[this.slot]!.seen(this.ammo[this.slot]! > 0); this.vm.update(dt, this.cam, p, r, this.ads, this.act, this.look, false, picture(r) && screen.scope > 0.55, this.cant); Object.assign(screen, { hurt: 0, heal: 0, dead: 0, speed: 0, blink: 0, veil: null }); screen.flash *= Math.exp(-26 * dt); this.audio.listen(this.cam.position, this.aimDir());
+    this.vm.lock = this.locks[this.slot]!.seen(this.ammo[this.slot]! > 0); this.vm.update(dt, this.cam, p, r, this.ads, this.act, this.look, false, picture(r) && screen.scope > 0.55, this.cant); Object.assign(screen, { hurt: 0, heal: 0, dead: 0, speed: 0, rush: 0, blink: 0, veil: null }); screen.flash *= Math.exp(-26 * dt); this.audio.listen(this.cam.position, this.aimDir());
     this.hud.update({ rifle: r, reach: 1, ads: this.ads, spread: this.spread(), ammo: this.ammo[this.slot]!, faster: 0, mag: r.mag, stamina: 1, cook: 0, ...this.loading(r), through: null, swap: this.swap, hp: 100, most: 100, you: 0, them: 0, goal: 1, clock: "", hurry: false, tools: [], buzz: null, markers: [], target: null, cam: this.cam, canHook: false, dot: this.settings.dot, chain: 0 }); this.onBench();
   }
 
@@ -877,8 +882,10 @@ export class Game {
     this.ads = THREE.MathUtils.clamp(this.ads + (wantAds ? dt / r.ads : -dt / (r.ads * 0.7)), 0, 1); if (was < 0.62 && this.ads >= 0.62) this.fullAt = this.now; if (was === 0 && this.ads > 0) this.audio.play("scope_in"); if (was === 1 && this.ads < 1) this.audio.play("scope_out");
     const e = this.ads * this.ads * (3 - 2 * this.ads), rad = THREE.MathUtils.degToRad;
     // Scopes magnify from a fixed view, so a wide hip view doesn't shrink what you see through the glass.
-    const hip = Math.tan(rad(s.view) / 2) * this.gadgets.wide, zoom = (q: Rifle) => q.zoom[this.zooms[this.slot] ? 1 : 0], across = THREE.MathUtils.smoothstep(this.cant, 0, 1), glass = GLASS / (zoom(gun) ** (1 - across) * zoom(sighted(gun, true)) ** across), speedK = THREE.MathUtils.clamp((p.vel.length() - 7.8) / 9, 0, 1);
-    const tan = Math.pow(hip, 1 - e) * Math.pow(glass, e) * (1 + speedK * 0.08 * (1 - e) + this.fovKick * 0.008 + this.thump.wide(s.shake));
+    const hip = Math.tan(rad(s.view) / 2) * this.gadgets.wide, zoom = (q: Rifle) => q.zoom[this.zooms[this.slot] ? 1 : 0], across = THREE.MathUtils.smoothstep(this.cant, 0, 1), glass = GLASS / (zoom(gun) ** (1 - across) * zoom(sighted(gun, true)) ** across), speed = p.vel.length(), speedK = speedOf(speed);
+    // Extra speed effects: more of the same, and less of the view pushing out for anyone who asked the camera to keep still
+    this.haste = eased(this.haste, s.speedFx && live ? rushFor(Math.hypot(p.vel.x, p.vel.z), p.move, p.sliding) : 0, dt); const calm = STILL_PLEASE.matches ? 0 : Math.min(1, s.shake);
+    const tan = Math.pow(hip, 1 - e) * Math.pow(glass, e) * (1 + widen(speedK, this.haste * calm, e) + this.fovKick * 0.008 + this.thump.wide(s.shake));
     this.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tan)); this.fovKick *= Math.exp(-9 * dt);
     // Aiming scales with zoom, so every scope feels alike, then slows by STEADY for finer control.
     const sens = TURN * s.sens * Math.pow((glass / Math.tan(rad(80) / 2)) * STEADY * s.scopeSens, e); this.look.x = i.dx; this.look.y = i.dy;
@@ -928,7 +935,7 @@ export class Game {
     this.bullets.update(dt); this.bells.update(dt); this.panes.update(dt); for (const [who, s] of this.lit) if (!who.alive || this.now > s.until) this.lit.delete(who); else if (!who.human) this.mess.glitter(who as Bot, s.ink, dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.tracker.update(dt, this.cam.position);
     this.vm.loaded = this.chambered; this.vm.lock = this.locks[this.slot]!.seen(this.ammo[this.slot]! > 0); { const t = this.gadgets.trip; this.vm.trip = t && t.cut === null ? t.s : -1; } this.sprinting = live && i.down.has("sprint") && p.speed > 5.6 && !p.sliding && this.trigger <= 0 && this.cool <= 0; this.vm.update(dt, this.cam, p, r, this.ads, this.drawn, this.look, this.sprinting, !live || this.drop > 0.12 || (picture(r) && screen.scope > 0.55), this.cant);
     if (live && r.laser && this.ads < 0.9) { const o = p.eyePos(), h = this.world!.collision.cast(o, this.aimDir(), 90); if (h) this.fx.emit({ pos: h.point.clone().addScaledVector(h.normal, 0.02), color: 0xff2030, life: 0.03, size: 0.02 + h.distance * 0.0028, glow: 9 }); }
-    const k = (a: number) => Math.exp(-a * dt); screen.hurt = Math.max(screen.hurt * k(1.7), live ? Math.max(0, 0.45 - this.self.hp / 110) : flying ? 0 : 0.16); screen.heal *= k(3); screen.flash *= k(26); screen.blink *= k(7.5); screen.dead += ((alive || flying ? 0 : 1) - screen.dead) * (1 - k(6)); screen.speed = flying ? 0 : speedK * (1 - e);
+    const k = (a: number) => Math.exp(-a * dt); screen.hurt = Math.max(screen.hurt * k(1.7), live ? Math.max(0, 0.45 - this.self.hp / 110) : flying ? 0 : 0.16); screen.heal *= k(3); screen.flash *= k(26); screen.blink *= k(7.5); screen.dead += ((alive || flying ? 0 : 1) - screen.dead) * (1 - k(6)); screen.speed = flying ? 0 : speedK * (1 - e); this.lines(dt, flying ? 0 : this.haste * (1 - e));
     this.dim(); this.deaf = Math.max(0, this.deaf - dt * 0.4); if (live) this.audio.clarity(hushed(screen.veil) * (0.45 + 0.55 * Math.min(1, this.self.hp / 45)) * (1 - 0.75 * Math.min(1, this.deaf * 1.4))); else this.audio.clarity(flying ? 1 : 0.25); this.audio.listen(this.cam.position, this.aimDir());
     if (p.move.at === "hook") { this.hookLoop -= dt; if (this.hookLoop <= 0) { this.hookLoop = 0.09; this.audio.play("zoom", { gain: 0.5, rate: 0.8 + p.vel.length() / 30 }); } }
     if (this.live) { this.standing(); if (this.self.alive) this.live.me({ pos: p.pos, vel: p.vel, yaw: p.yaw, pitch: p.pitch, tall: p.bodyHeight, aim: this.slot === 2 ? 0 : this.ads, air: p.airborne, notice: this.self.notice }); }
@@ -939,6 +946,12 @@ export class Game {
   private loading(r: Rifle) { const a = this.act; return a.kind === "reload" ? { reloading: a.t, seated: a.t >= loads(r).seat || r.action === "lever", step: r.flint ? stepAt(a.t).say : "" } : { reloading: -1, seated: false, step: "" }; }
   /** What the sight key would do now, for the corner of the screen. */
   private get swap() { return blastOf(this.gun) ? `<kbd>${this.key("barrels")}</kbd> ${this.volleys[this.slot] ? "Both barrels" : "One barrel"}` : this.gun.side ? `<kbd>${this.key("sight")}</kbd> ${this.sides[this.slot] ? "Main" : "Backup"} sight` : ""; }
+
+  /** Points the action lines at the spot on the screen you're heading for, eased so a turn swings them round rather than jerking them. Going sideways or back, they close in on the middle. */
+  private lines(dt: number, k: number) {
+    const v = AHEAD.copy(this.player.vel).applyQuaternion(TURNED.copy(this.cam.quaternion).invert()), s = v.length(), front = s > 0.5 ? THREE.MathUtils.smoothstep(-v.z / s, 0.2, 0.75) : 0, tan = 2 * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * Math.max(-v.z, 1e-3), x = v.x / tan, y = v.y / tan, far = Math.max(1, Math.hypot(x, y) / 0.3), ease = 1 - Math.exp(-7 * dt);
+    screen.rush = k; screen.rushX += ((x / far) * front - screen.rushX) * ease; screen.rushY += ((y / far) * front - screen.rushY) * ease; screen.rushSeed = STILL_PLEASE.matches ? 0 : Math.floor(shared.uTime.value * 12) % 997;
+  }
 
   private camera(dt: number, e: number, r: Rifle) {
     const p = this.player, s = this.settings, t = shared.uTime.value;
