@@ -119,7 +119,7 @@ function dressing(k: Kit, cloth: number) {
   // under the ends of the rows
   for (const [x, z, a] of [[14.9, 14.6, 0.4], [-14.8, 22.6, 1.3], [-5.6, 21.2, 0.1], [10.6, 12.4, 0.8]] as const) cart(k, x, z, a); vitrine(k, 0, 0, 16.4, 0, "bust"); vitrine(k, 0, 0, 23.4, 0, "book"); vitrine(k, -15.2, 0, 11, Math.PI / 2, "bust"); vitrine(k, 14.9, 0, 9.6, Math.PI / 2, "book");
   vitrine(k, 18.6, L1, 20, Math.PI / 2, "book"); vitrine(k, -18.8, L1, 8.4, Math.PI / 2, "bust"); vitrine(k, -18.8, L1, 16.6, Math.PI / 2, "book"); table(k, -14.6, 30.6, L1); table(k, -5.7, 30.3, L1); table(k, 14.4, 30.4, L1); vitrine(k, 0, L1, 30.2, 0, "bust"); vitrine(k, 19.9, L2, 12, Math.PI / 2, "bust"); vitrine(k, -19.9, L2, 10.6, Math.PI / 2, "bust"); vitrine(k, 0, L2, 33.2, 0, "book"); vitrine(k, 19.9, L2, 23, Math.PI / 2, "book");
-  steps(k, 20.1, 29.4, -1, 1, L1, 2.2);
+  steps(k, 20.1, 29.4, -1, 1, L1, 1.75); // any taller and you duck under the gallery over it
   for (const x of [-12.2, 12.2]) k.drape([x - 1.1, L2 - 0.4, E2 - 0.12], [x + 1.1, L2 - 0.4, E2 - 0.12], [x + 1.1, L1 + 1.6, E2 - 0.12], [x - 1.1, L1 + 1.6, E2 - 0.12], 0.04, [cloth, cloth, 0xd8a850, cloth, cloth], 5);
   for (const x of [-AISLE, 0, AISLE]) chandelier(k, x, 19.3); world(k, 0, 19.3);
   // a light down every aisle, or the bottom shelves are only a rumour
