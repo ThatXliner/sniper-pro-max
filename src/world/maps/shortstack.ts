@@ -8,7 +8,7 @@ import { boxTruck } from "../parts/vehicles";
 import { landing, rail, stairs, takeoff } from "../parts/ways";
 import { barrels, barriers, crates, lampPost, level, pallet } from "../parts/yard";
 import { container, flat, type Box } from "./shortstack/box";
-import { facing, seen, stainAt } from "./shortstack/bits";
+import { facing, seen, stainAt, tyres } from "./shortstack/bits";
 import { FRAME, HAZARD, beamParts, cab, cabinet, drive, driven, engine, gripper, leg, load } from "./shortstack/carrier";
 import { say } from "./shortstack/letters";
 import { cabin, den, drain, hopscotch, line, mesh, plate, road, strapped, timber, trailer } from "./shortstack/yard";
@@ -117,7 +117,7 @@ function yard(k: Kit) {
   barriers(k, at, [[-12.6, 4.4], [-8.5, 4.4]]); crates(k, [-9.6, 0, 15.2], 0.2, 5); pallet(k, [-13.6, 0, 13], 0.1, { n: 2, load: "sacks" }); pallet(k, [-13.4, 0, 15.6], 1.4, { n: 5 }); barrels(k, [-5.6, 0, 16.4], 4); pallet(k, [-6.2, 0, 1.6], 0.3, { load: "boxes" });
   // east: marked bays, half cleared
   crates(k, [12, 0, 6.8], 1.7, 6); pallet(k, [10.4, 0, 1.6], 0.05, { n: 1, load: "bricks" }); barriers(k, at, [[19.6, 8.4], [22.2, 8.4]]); pallet(k, [13.7, 0, 11], 1.2, { n: 3 }); k.prop("hand_truck", 12.9, 0, 10.6, 2.4); k.prop("metal_tool_chest", 9, 0, 10.8, Math.PI / 2);
-  for (const [x, z, y] of [[4.9, 15.6, 0], [4.9, 15.6, 0.2], [5.5, 15.1, 0]] as const) k.prop("old_tyre", x, y, z, x + y);
+  tyres(k, 4.9, 15.6, 2); tyres(k, 4.3, 16.05, 1);
   k.prop("korean_fire_extinguisher_01", 5.86, 0, 8.2, -Math.PI / 2); for (const [x, z] of [[-3.1, 7.1], [3.1, 7.1], [-3.1, 16.4], [5, 11.5]] as const) cone(k, x, z);
 }
 function cone(k: Kit, x: number, z: number) { k.box("rubber", x, 0, z, 0.36, 0.04, 0.36, { solid: false, bevel: 0, tint: 0x55504c }); k.cyl("paint", x, 0.04, z, 0.13, 0.025, 0.6, 12, { solid: false, tint: 0xe0602a }); k.cyl("paint", x, 0.26, z, 0.094, 0.066, 0.14, 12, { solid: false, caps: false, tint: 0xf4eee0 }); }
@@ -130,7 +130,7 @@ function home(k: Kit) {
   // a box still on its trailer
   const tx = 8, tz = 25.2; trailer(k, tx, tz, side); container(k, tx, 1.2, tz, FT40, "x", { tint: hue(3), brand: plan.by("MUSTARD", "FATHOM"), under: true });
   cabin(k, -13.5, 27.6, side); k.prop("plastic_monobloc_chair_01", -13.1, 0, 25.7, Math.PI + 0.3); k.prop("metal_trash_can", -10.1, 0, 26.6, 0); lampPost(k, [-6.6, 0, 30.9], Math.PI, { kind: "twin", h: 7.5 }); lampPost(k, [18.8, 0, 23.4], -Math.PI / 2, { kind: "street", h: 7 });
-  barrels(k, [-19.8, 0, 22.4], 5); pallet(k, [-4.4, 0, 23.6], 0.2, { n: 6 }); pallet(k, [2.4, 0, 30.4], 0, { load: "boxes" }); pallet(k, [4.4, 0, 30.4], 0.1, { load: "sacks" }); crates(k, [18.4, 0, 30], 3.3, 4); for (let i = 0; i < 4; i++) k.prop("old_tyre", 15.6 + (i % 2) * 0.1, i * 0.2, 30.6, i); k.prop("portable_generator", -8.4, 0, 30.6, 0); k.prop("football", plan.by(-1.6, 3.2), 0, plan.by(29, 28.2), 0);
+  barrels(k, [-19.8, 0, 22.4], 5); pallet(k, [-4.4, 0, 23.6], 0.2, { n: 6 }); pallet(k, [2.4, 0, 30.4], 0, { load: "boxes" }); pallet(k, [4.4, 0, 30.4], 0.1, { load: "sacks" }); crates(k, [18.4, 0, 30], 3.3, 4); tyres(k, 15.6, 30.6, 4); k.prop("portable_generator", -8.4, 0, 30.6, 0); k.prop("football", plan.by(-1.6, 3.2), 0, plan.by(29, 28.2), 0);
   // the fence, on blocks, with the yard's rules on it
   for (const [a, b] of [[[SIDE, 0], [SIDE, END]], [[-SIDE, 0], [-SIDE, END]], [[-SIDE, END], [SIDE, END]]] as [V2, V2][]) mesh(k, a, b);
   plate(k, facing("z-", [-2, 0, END]), 0, 1.35, 1.1, plan.by(["NO SWIMMING", "NO FISHING", "NO REASON"], ["NO DIVING", "NO WAVING", "NO REFUNDS"]), 0xe8e4d8, 0xb02a24); plate(k, facing("x-", [SIDE, 0, 15.6]), 0, 1.4, 0.9, ["HARD HATS", "MUST BE", "SOFT INSIDE"], HAZARD, 0x1a1a1c, 0.11); plate(k, facing("x+", [-SIDE, 0, 11]), 0, 1.4, 0.95, plan.by(["NORTH IS", "THAT WAY"], ["SOUTH IS", "THAT WAY"]), 0x2c5a8a, 0xf0ece0);

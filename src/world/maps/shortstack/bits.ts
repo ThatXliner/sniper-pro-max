@@ -55,4 +55,8 @@ export function wheel(k: Kit, p: V3, r: number, w: number, axis: "x" | "z", out:
     for (let i = 0, n = o.nuts ?? 8; i < n; i++) { const a = start + (i / n) * Math.PI * 2; lathe(k, "plating", put(a, q * 0.63, e * h * 0.36), [[0.026, 0], [0.024, 0.03], [0, 0.034]], { ...flip, seg: 5, tint: 0xc0bcb0 }); }
   }
 }
+/** Old tyres lying in a heap, none of them quite straight. */
+export function tyres(k: Kit, x: number, z: number, n: number) {
+  seen(k, (g) => { const l = luck([x, 0, z], 72); for (let i = 0; i < n; i++) { const m = l(0.62, 0.95), f: V3 = [0.29 * m, 0.29 * m, 0.29 * m], old: V3 = [0.44 * m, 0.42 * m, 0.39 * m], e = 0.075, j = i ? 0.05 : 0; lathe(g, "tyre", [x + l(-j, j), 0.088 + i * 0.172, z + l(-j, j)], [[0.2, 0.05], [0.185, -e], [0.2, -e * 1.08], [0.27, -e * 1.1], [0.315, -e * 0.7], [0.32, 0], [0.315, e * 0.7], [0.27, e * 1.1], [0.2, e * 1.08], [0.185, e], [0.2, 0.05]], { seg: 28, yaw: l(0, 6), roll: i ? l(-0.03, 0.03) : 0, tint: (u, q) => q === 0 || q === 10 ? [0.05, 0.05, 0.05] : q > 3 && q < 7 ? (Math.round(u * 28) % 2 ? old : f) : f, dent: (u, q) => (q === 4 || q === 6 ? (Math.round(u * 28) % 2 ? 0.975 : 1) : 1) }); } });
+}
 export { chip, luck, seen, shade };
