@@ -57,7 +57,7 @@ export class Hud {
   /** The last half-minute starts, and what it changes. */
   final(seconds: number) {
     const say = `${seconds} seconds left`;
-    this.finale.innerHTML = `<p>${[...say].map((c, i) => `<b style="animation-delay:${i * 22}ms">${c === " " ? "&nbsp;" : esc(c)}</b>`).join("")}</p><i></i><small>Faster cooldowns · Double stamina</small>`;
+    this.finale.innerHTML = `<p>${[...say].map((c, i) => `<b style="animation-delay:${i * 22}ms">${c === " " ? "&nbsp;" : esc(c)}</b>`).join("")}</p><i></i><small>Faster cooldowns &amp; Double stamina</small>`;
     this.replay(this.finale, "go");
   }
   /** Whites the screen out, then lets it back in. `k` is how badly. */
