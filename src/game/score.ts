@@ -10,8 +10,6 @@ const RUNS: Record<number, string> = { 5: "On a roll", 10: "Unbothered", 15: "Un
 /** What it's called when one of these gets a body shot. */
 export const DONE: Record<string, string> = { "Potato cannon": "Mashed", "Paintball gun": "Painted" };
 export const MULTI_WINDOW = 4.5;
-/** What an assist pays, a fraction of what a plain kill does. */
-const ASSIST_POINTS = 40;
 /** What this many quick kills are called. */
 export const chainName = (n: number) => MULTI[Math.min(n, MULTI.length - 1)]!;
 
@@ -50,12 +48,10 @@ export class Score {
     const name = chainName(this.chain), chain = name ? this.chain * 50 : 0, got = a.reduce((s, x) => s + x.points, 0) + chain; this.points += got; this.xp += Math.round(got * rate);
     return { awards: a, chain, multi: name ? { level: this.chain, name } : null, run: RUNS[this.run] ?? null };
   }
-  /** You hurt someone and somebody else finished them. Worth a little, and nothing to the run or the chain. */
-  assist(rate = 1): Award { this.assists++; this.points += ASSIST_POINTS; this.xp += Math.round(ASSIST_POINTS * rate); return { text: "Assist", points: ASSIST_POINTS }; }
-  /** You did most of the damage and somebody else finished them, so it's a kill for you as well, under its own name. */
-  helpedKill(weapon: string, distance: number, now: number, rate = 1) {
-    const r = this.kill({ zone: "torso", distance, tags: noTags(), revenge: false, saved: false, weapon }, now, rate); r.awards[0] = { ...r.awards[0]!, text: "Assist count as kill" }; return r;
-  }
+  /** You hurt someone and somebody else finished them. Pays a point for each point of `damage` you did, and nothing to the run or the chain. */
+  assist(damage: number, rate = 1): Award { this.assists++; this.points += damage; this.xp += Math.round(damage * rate); return { text: "Assist", points: damage }; }
+  /** You did most of the damage and somebody else finished them, so it's a plain kill for you as well. */
+  helpedKill(weapon: string, distance: number, now: number, rate = 1) { return this.kill({ zone: "torso", distance, tags: noTags(), revenge: false, saved: false, weapon }, now, rate); }
   /** Kills in the chain you're on. */
   get chained() { return this.chain; }
   get accuracy() { return this.shots ? Math.min(1, this.hits / this.shots) : 0; }

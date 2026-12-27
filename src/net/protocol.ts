@@ -51,7 +51,7 @@ export type Down =
   /** somebody is on their way through the dark. Where to is theirs to know until they're there */
   | { t: "fade"; id: number }
   | { t: "hurt"; from: number; hp: number; damage: number; gun: string; head: boolean }
-  | { t: "kill"; k: number; v: number; life: number; gun: string; head: boolean; p: V; n: V; kills: number; deaths: number; /** who else was paid for it: a kill if they did most of the damage, else an assist, with their count of that */ help: { id: number; kill: boolean; n: number }[] }
+  | { t: "kill"; k: number; v: number; life: number; gun: string; head: boolean; p: V; n: V; kills: number; deaths: number; /** who else was paid for it: a kill if they did most of the damage, else an assist, with their count of that */ help: { id: number; kill: boolean; n: number; /** what they took off */ damage: number }[] }
   | { t: "nade"; id: number; n: number; kind: NadeId; p: V; v: V }
   /** `damage` is what a bot's does in the middle; people work out their own */
   | { t: "burst"; id: number; n: number; kind: NadeId; p: V; cooked: number; damage?: number }

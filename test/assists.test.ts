@@ -18,7 +18,7 @@ const body = () => { let t = 0; const v = who(9, 1), c = new Credit(() => t); re
 
 test("somebody else's kill pays you an assist, and the killer none", () => {
   const { v, c } = body(), me = who(1, 0), killer = who(2, 0); c.hurt(v, me, 30, "AK"); c.hurt(v, killer, 70, "AWP");
-  const r = c.settle(v, killer); expect(r.assists.map((h) => h.who)).toEqual([me]); expect(r.kills).toEqual([]);
+  const r = c.settle(v, killer); expect(r.assists).toEqual([{ who: me, weapon: "AK", damage: 30 }]); expect(r.kills).toEqual([]);
 });
 test("most of their health makes it a kill for you as well, and half exactly is still an assist", () => {
   const { v, c } = body(), me = who(1, 0), killer = who(2, 0); c.hurt(v, me, ASSIST_KILL * 100 + 10, "AK"); expect(c.settle(v, killer)).toMatchObject({ kills: [{ who: me, weapon: "AK" }], assists: [] });
@@ -38,14 +38,14 @@ test("one death pays once, and your own damage or your own side's doesn't count"
   expect(c.settle(v, who(2, 0)).assists.length).toBe(1); expect(c.settle(v, who(2, 0))).toEqual({ kills: [], assists: [] });
 });
 
-test("an assist is its own count, pays a little XP only where kills do, and is kept in the career", () => {
-  const s = new Score(), t = new Score(); expect(s.assist().points).toBeGreaterThan(0); t.assist(0);
-  expect([s.assists, s.kills, s.run]).toEqual([1, 0, 0]); expect(s.xp).toBeGreaterThan(0); expect(t.xp).toBe(0); expect(t.points).toBeGreaterThan(0);
+test("an assist is its own count, pays the damage you did as XP only where kills do, and is kept in the career", () => {
+  const s = new Score(), t = new Score(); expect(s.assist(37)).toEqual({ text: "Assist", points: 37 }); t.assist(37, 0);
+  expect([s.assists, s.kills, s.run, s.xp, s.points]).toEqual([1, 0, 0, 37, 37]); expect(t.xp).toBe(0); expect(t.points).toBe(37);
   const k = new Score(); k.kill({ zone: "torso", distance: 5, tags: { scoped: true, sinceScoped: 9, airborne: false, sliding: false, walls: 0, smoke: false, bodies: 0 }, revenge: false, saved: false, weapon: "AK" }, 0); expect(s.xp).toBeLessThan(k.xp);
-  let kept: string | null = null; const c = new Career({ getItem: () => kept, setItem: (_, v) => { kept = v; } }); c.bank(s); s.assist(); c.bank(s); c.bank(s); expect([c.totals.assists, c.totals.kills]).toEqual([2, 0]);
+  let kept: string | null = null; const c = new Career({ getItem: () => kept, setItem: (_, v) => { kept = v; } }); c.bank(s); s.assist(20); c.bank(s); c.bank(s); expect([c.totals.assists, c.totals.kills]).toEqual([2, 0]);
 });
-test("an assist that counts as a kill is a kill in every count, with a toast of its own", () => {
-  const s = new Score(), r = s.helpedKill("AK", 10, 0); expect(r.awards[0]!.text).toBe("Assist count as kill"); expect([s.kills, s.assists, s.guns.AK!.kills]).toEqual([1, 0, 1]); expect(s.xp).toBeGreaterThan(0);
+test("an assist that counts as a kill is a plain kill in every count, toast included", () => {
+  const s = new Score(), r = s.helpedKill("AK", 10, 0); expect(r.awards[0]!.text).toBe("Kill"); expect([s.kills, s.assists, s.guns.AK!.kills]).toEqual([1, 0, 1]); expect(s.xp).toBeGreaterThan(0);
 });
 test("saves from before assists read as none", () => { expect(readTotals({ kills: 4 }).assists).toBe(0); });
 
@@ -58,7 +58,7 @@ const trio = () => { const room = new Room("t", ground), a = enter(room, "a"), b
 
 test("in a room, what the first of you did to someone is paid when the other one finishes them", () => {
   const { room, a, b, c } = trio(); hit(room, a.g, b.g, 30); hit(room, c.g, b.g, 999);
-  expect([a.g.assists, a.g.kills, c.g.assists, c.g.kills]).toEqual([1, 0, 0, 1]); expect(c.got.findLast((m) => m.t === "kill")).toMatchObject({ k: c.g.id, help: [{ id: a.g.id, kill: false, n: 1 }] });
+  expect([a.g.assists, a.g.kills, c.g.assists, c.g.kills]).toEqual([1, 0, 0, 1]); expect(c.got.findLast((m) => m.t === "kill")).toMatchObject({ k: c.g.id, help: [{ id: a.g.id, kill: false, n: 1, damage: 30 }] });
   expect(room.score[a.g.team]).toBe(1);
 });
 test("in a room, most of someone's health counts as a kill for you too, and the match score stays the killer's", () => {

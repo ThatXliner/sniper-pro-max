@@ -5,7 +5,7 @@ export const ASSIST_WINDOW = 10;
 /** More than this share of someone's health taken by one person, and their death counts as a kill for them too. Less is an assist. */
 export const ASSIST_KILL = 0.5;
 const HEALTH = 100;
-export interface Helper { who: Actor; weapon: string }
+export interface Helper { who: Actor; weapon: string; /** what they took off, rounded, no more than a whole life */ damage: number }
 
 /** Who has been hurting one body lately, so whoever didn't land the last blow can still be paid. */
 export class Credit {
@@ -21,7 +21,7 @@ export class Credit {
     const t = this.now(), by = new Map<Actor, { sum: number; weapon: string }>();
     for (const e of this.log) if (t - e.at <= ASSIST_WINDOW && e.from !== killer && e.from !== owner) { const o = by.get(e.from); by.set(e.from, { sum: Math.min(HEALTH, (o?.sum ?? 0) + e.damage), weapon: e.weapon }); }
     this.log = []; const kills: Helper[] = [], assists: Helper[] = [];
-    for (const [who, { sum, weapon }] of by) (sum > ASSIST_KILL * HEALTH ? kills : assists).push({ who, weapon });
+    for (const [who, { sum, weapon }] of by) (sum > ASSIST_KILL * HEALTH ? kills : assists).push({ who, weapon, damage: Math.round(sum) });
     return { kills, assists };
   }
 }

@@ -187,7 +187,7 @@ export class Room {
     if (this.rest) return; this.quiet = 0;
     // blowing yourself up is a point for the other side
     if (k !== v) k.kills++; this.score[v.team ? 0 : 1]++; if (v instanceof Guest) v.diedAt = this.now;
-    const { kills, assists } = v.credit.settle(v, k), help = [...kills.map((h) => ({ ...h, kill: true })), ...assists.map((h) => ({ ...h, kill: false }))].map(({ who, kill }) => ({ id: who.id, kill, n: kill ? ++who.kills : ++who.assists }));
+    const { kills, assists } = v.credit.settle(v, k), help = [...kills.map((h) => ({ ...h, kill: true })), ...assists.map((h) => ({ ...h, kill: false }))].map(({ who, kill, damage }) => ({ id: who.id, kill, n: kill ? ++who.kills : ++who.assists, damage }));
     this.tell({ t: "kill", k: k.id, v: v.id, life: v.life, gun, head, p: flat(p), n: unit(n), kills: k.kills, deaths: v.deaths, help });
     this.settle();
   }

@@ -344,7 +344,7 @@ export class Game {
         this.report(b, dir, r, !!m.quiet);
       },
       hurt: (from, m) => { if (!this.self.alive) return; this.self.hp = m.hp; this.onHurt({ zone: m.head ? "head" : "torso", point: this.player.eyePos(), dir: new THREE.Vector3(), damage: m.damage, from, weapon: m.gun, distance: from.pos.distanceTo(this.player.pos), tags: noTags() }, true); },
-      helped: (v, gun, kill) => this.cheer(v, gun, kill),
+      helped: (v, gun, kill, damage) => this.cheer(v, gun, kill, damage),
       kill: (k, x, gun, head, at, dir, far) => { if (!k.you && shatters(gun)) this.shatter(at, dir); if (this.phase === "playing" || this.phase === "paused") this.mine = !!k.you; if (this.phase === "playing" || this.phase === "paused") this.hud.kill({ ...k, name: k.you ? "You" : k.name }, { ...x, name: x.you ? "You" : x.name }, gun, head, far); },
       nade: (key, m, b) => this.lobbed(key, b, m.kind, v(m.p), v(m.v)),
       // a stun from your own side leaves you alone
@@ -525,11 +525,11 @@ export class Game {
   /** Pays whoever hurt `v` before `killer` finished them: an assist, or a kill of their own when they did most of it. The feed and the match score stay the killer's. */
   private helped(v: Actor, killer: Actor) {
     const { kills, assists } = v.credit.settle(v, killer);
-    for (const [list, kill] of [[kills, true], [assists, false]] as const) for (const { who, weapon } of list) { if (kill) who.kills++; else who.assists++; if (who.human) this.cheer(v as Bot, weapon, kill); }
+    for (const [list, kill] of [[kills, true], [assists, false]] as const) for (const { who, weapon, damage } of list) { if (kill) who.kills++; else who.assists++; if (who.human) this.cheer(v as Bot, weapon, kill, damage); }
   }
-  /** Your own share of somebody else's kill, with the same toast and XP a kill of yours gets. */
-  private cheer(v: Bot, weapon: string, kill: boolean) {
-    const had = this.score.xp, rate = this.xpRate(v.real), r = kill ? this.score.helpedKill(weapon, this.player.pos.distanceTo(v.pos), this.now, rate) : null, awards = r ? r.awards : [this.score.assist(rate)];
+  /** Your own share of somebody else's kill: a kill's toast and XP when you did most of it, else an assist worth the `damage` you did. */
+  private cheer(v: Bot, weapon: string, kill: boolean, damage: number) {
+    const had = this.score.xp, rate = this.xpRate(v.real), r = kill ? this.score.helpedKill(weapon, this.player.pos.distanceTo(v.pos), this.now, rate) : null, awards = r ? r.awards : [this.score.assist(damage, rate)];
     const earned = this.score.practice ? 0 : this.score.xp - had;
     if (earned) { this.hud.awards(this.xpLines(awards, r?.chain ?? 0, earned, rate), " XP"); this.onXp(); } else this.hud.awards(this.sandbox ? awards.map((a) => ({ ...a, points: 0 })) : awards);
     if (r?.multi) this.hud.multikill(r.multi.level, r.multi.name);
