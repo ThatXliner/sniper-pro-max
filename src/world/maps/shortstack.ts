@@ -1,12 +1,13 @@
 import type { Kit, MapPlan } from "../kit";
-import { CAN_H, CAN_W, FT20, FT40, container, letters, paint as spray, rod, shade, textWidth, type Can } from "../steelwork";
+import { CAN_H, CAN_W, FT20, FT40, letters, paint as spray, rod, shade, textWidth } from "../steelwork";
 import { skyline } from "../parts/buildings";
-import { IRON, barrier, beam, paint, pole, type V2, type V3 } from "../parts/forms";
+import { IRON, barrier, beam, paint, pole, type Dir, type V2, type V3 } from "../parts/forms";
 import { lit } from "../parts/moods";
 import { Plan } from "../parts/plan";
 import { boxTruck } from "../parts/vehicles";
 import { landing, rail, stairs, takeoff } from "../parts/ways";
 import { barrels, barriers, crates, lampPost, level, pallet } from "../parts/yard";
+import { container, type Box } from "./shortstack/box";
 
 /*
  * The corner of a container yard, with a straddle carrier parked over the middle of it and a bin still hanging from its hoist.
@@ -25,20 +26,20 @@ function half(k: Kit) { floor(k); boxes(k); climb(k); yard(k); home(k); fights()
 
 // ---------------------------------------------------------------- boxes
 function boxes(k: Kit) {
-  const can = (x: number, z: number, L: number, axis: "x" | "z", tier: number, c: Can) => container(k, x, tier * CAN_H, z, L, axis, c);
+  const can = (x: number, z: number, L: number, axis: "x" | "z", tier: number, c: Box) => container(k, x, tier * CAN_H, z, L, axis, c);
   // the porch: run through it to the keyhole, or along the top and out over the gap to the bin
   can(0, 11.83, FT20, "z", 0, { tint: hue(2), open: true });
   // shed row, open at both ends, with a step on its far half
   can(-9.5, 10.42, FT40, "x", 0, { tint: hue(0), brand: plan.by("SLOWTIDE", "OH WELL"), open: true }); can(-12.56, 10.42, FT20, "x", 1, { tint: hue(4) });
   // the elbow, and the tower that answers the carrier
-  can(-17.2, 15.33, FT20, "z", 0, { tint: hue(1), open: true }); can(-17.2, 15.33, FT20, "z", 1, { tint: hue(3) });
-  can(-8.2, 18.7, FT40, "x", 0, { tint: hue(3), brand: plan.by("NOT OURS", "NOT MINE") }); can(-8.2, 18.7, FT40, "x", 1, { tint: hue(2) }); can(-8.2, 18.7, FT40, "x", 2, { tint: hue(0), brand: plan.by("PAPRIKA", "HERRING") });
+  can(-17.2, 15.33, FT20, "z", 0, { tint: hue(1), open: true, covered: true }); can(-17.2, 15.33, FT20, "z", 1, { tint: hue(3) });
+  can(-8.2, 18.7, FT40, "x", 0, { tint: hue(3), brand: plan.by("NOT OURS", "NOT MINE"), covered: true }); can(-8.2, 18.7, FT40, "x", 1, { tint: hue(2), covered: true }); can(-8.2, 18.7, FT40, "x", 2, { tint: hue(0), brand: plan.by("PAPRIKA", "HERRING") });
   // the screen in front of home, with a way along inside it
-  can(8.1, 19.3, FT40, "x", 0, { tint: hue(5), open: true }); can(8.1, 19.3, FT40, "x", 1, { tint: hue(1), brand: plan.by("TUNDRA", "GULL") });
+  can(8.1, 19.3, FT40, "x", 0, { tint: hue(5), open: true, covered: true }); can(8.1, 19.3, FT40, "x", 1, { tint: hue(1), brand: plan.by("TUNDRA", "GULL") });
   // the runner by the fence, with timber down its far side to stop anybody who comes in fast
   for (const z of [16.3, 18.3, 20.3]) timber(k, 17.98, T1, z); can(17.22, 18.26, FT20, "z", 0, { tint: hue(4), open: true });
   // the spine beside the carrier, and the box its stair goes over
-  can(7.2, 6.5, FT40, "z", 0, { tint: hue(0) }); can(7.2, 6.5, FT40, "z", 1, { tint: hue(5), brand: plan.by("KELP", "MOTH") }); can(8.58, 13.9, FT20, "x", 0, { tint: hue(2) });
+  can(7.2, 6.5, FT40, "z", 0, { tint: hue(0), covered: true }); can(7.2, 6.5, FT40, "z", 1, { tint: hue(5), brand: plan.by("KELP", "MOTH") }); can(8.58, 13.9, FT20, "x", 0, { tint: hue(2) });
 
   const y = T1 + 0.012, yy = T2 + 0.012, yyy = T3 + 0.012;
   takeoff(k, [-1, 8.85], [1, 8.85], y); takeoff(k, [-1.17, 9.4], [-1.17, 11.4], y); takeoff(k, [-3.46, 9.4], [-3.46, 11.4], y); // porch to bin, porch to shed row and back
@@ -131,7 +132,7 @@ function cone(k: Kit, x: number, z: number) { k.box("rubber", x, 0, z, 0.36, 0.0
 function home(k: Kit) {
   const at = level(0);
   // a box still on its trailer
-  const tx = 8, tz = 25.2, t = "enamel"; for (const e of [-0.45, 0.45]) k.box(t, tx, 0.85, tz + e, 12.2, 0.32, 0.16, { tint: 0x3a3d40, bevel: 0 }); for (const x of [-5.6, -2, 2, 5.6]) k.box(t, tx + x, 0.95, tz, 0.16, 0.25, 2.4, { tint: 0x3a3d40, bevel: 0 }); for (const x of [3.1, 4.4]) for (const e of [-0.95, 0.95]) { k.cyl("tyre", tx + x, 0.5, tz + e - 0.28, 0.5, 0.5, 0.56, 16, { pitch: Math.PI / 2, tint: 0x4a4a4a }); k.cyl("paint", tx + x, 0.5, tz + e + (e > 0 ? 0.27 : -0.31), 0.27, 0.27, 0.04, 12, { pitch: Math.PI / 2, solid: false, tint: 0xc8c4b8 }); } for (const e of [-0.7, 0.7]) k.box(t, tx - 3.8, 0, tz + e, 0.14, 0.95, 0.14, { tint: 0x55585a }); container(k, tx, 1.2, tz, FT40, "x", { tint: hue(3), brand: plan.by("MUSTARD", "FATHOM") });
+  const tx = 8, tz = 25.2, t = "enamel"; for (const e of [-0.45, 0.45]) k.box(t, tx, 0.85, tz + e, 12.2, 0.32, 0.16, { tint: 0x3a3d40, bevel: 0 }); for (const x of [-5.6, -2, 2, 5.6]) k.box(t, tx + x, 0.95, tz, 0.16, 0.25, 2.4, { tint: 0x3a3d40, bevel: 0 }); for (const x of [3.1, 4.4]) for (const e of [-0.95, 0.95]) { k.cyl("tyre", tx + x, 0.5, tz + e - 0.28, 0.5, 0.5, 0.56, 16, { pitch: Math.PI / 2, tint: 0x4a4a4a }); k.cyl("paint", tx + x, 0.5, tz + e + (e > 0 ? 0.27 : -0.31), 0.27, 0.27, 0.04, 12, { pitch: Math.PI / 2, solid: false, tint: 0xc8c4b8 }); } for (const e of [-0.7, 0.7]) k.box(t, tx - 3.8, 0, tz + e, 0.14, 0.95, 0.14, { tint: 0x55585a }); container(k, tx, 1.2, tz, FT40, "x", { tint: hue(3), brand: plan.by("MUSTARD", "FATHOM"), under: true });
   k.slab(t, tx - 6, tx + 6, 0.2, 0.85, tz - 0.04, tz + 0.04, { solid: false, bevel: 0, tint: 0x2a2c2e });
   cabin(k, -13.5, 27.6); lampPost(k, [-6.6, 0, 30.9], Math.PI, { kind: "twin", h: 7.5 }); lampPost(k, [18.8, 0, 23.4], -Math.PI / 2, { kind: "street", h: 7 });
   barrels(k, [-19.8, 0, 22.4], 5); pallet(k, [-4.4, 0, 23.6], 0.2, { n: 6 }); pallet(k, [2.4, 0, 30.4], 0, { load: "boxes" }); pallet(k, [4.4, 0, 30.4], 0.1, { load: "sacks" }); crates(k, [18.4, 0, 30], 3.3, 4); for (let i = 0; i < 4; i++) k.prop("old_tyre", 15.6 + (i % 2) * 0.1, i * 0.2, 30.6, i); k.prop("portable_generator", -8.4, 0, 30.6, 0); k.prop("football", plan.by(-1.6, 3.2), 0, plan.by(29, 28.2), 0);
@@ -155,9 +156,9 @@ function middle(k: Kit) {
   k.slab("tarmac", -SIDE - 0.2, SIDE + 0.2, -0.6, 0, -END - 0.3, END + 0.3, { bevel: 0, tint: 0xffffff }); carrier(k);
   for (const s of [-1, 1]) { k.slab("tarmac", s * (SIDE + 0.2), s * 170, -0.6, -0.02, -170, 46, { bevel: 0, solid: false, tint: 0xc8c0b4 }); } k.slab("tarmac", -SIDE - 0.2, SIDE + 0.2, -0.6, -0.02, -170, -END - 0.3, { bevel: 0, solid: false, tint: 0xc8c0b4 }); k.slab("tarmac", -SIDE - 0.2, SIDE + 0.2, -0.6, -0.02, END + 0.3, 46, { bevel: 0, solid: false, tint: 0xc8c0b4 });
   // stacks over the fence: high on the dark side, low where the sun comes from
-  const all = [...WARM, ...COOL], stack = (x: number, z: number, L: number, axis: "x" | "z", n: number) => { for (let i = 0; i < n; i++) container(k, x, i * CAN_H, z, L, axis, { tint: k.pick(all), doors: k.pick([1, -1] as const) }); };
-  for (let i = 0; i < 5; i++) { const z = -27 + i * 13.4; stack(-26.4, z, FT40, "z", [2, 3, 4, 3, 2][i]!); if (i % 2) stack(-29.2, z + 1, FT40, "z", 5); stack(27.4, z, FT40, "z", [1, 1, 0, 1, 2][i]!); }
-  for (const [x, n] of [[-15, 3], [-1.5, 2], [12, 3]] as const) stack(x, -39.5, FT40, "x", n); for (const [x, n] of [[-17, 2], [16, 1]] as const) stack(x, 37.5, FT40, "x", n);
+  const all = [...WARM, ...COOL], stack = (x: number, z: number, axis: "x" | "z", n: number, /** the side that faces away from the yard */ back: Dir, far = 2) => { for (let i = 0; i < n; i++) container(k, x, i * CAN_H, z, FT40, axis, { tint: k.pick(all), doors: k.pick([1, -1] as const), plain: [back], covered: i < n - 1, outside: true, far: i >= far }); };
+  for (let i = 0; i < 5; i++) { const z = -27 + i * 13.4; stack(-26.4, z, "z", [2, 3, 4, 3, 2][i]!, "x-"); if (i % 2) stack(-29.2, z + 1, "z", 5, "x-", 0); stack(27.4, z, "z", [1, 1, 0, 1, 2][i]!, "x+"); }
+  for (const [x, n] of [[-15, 3], [-1.5, 2], [12, 3]] as const) stack(x, -39.5, "x", n, "z-"); for (const [x, n] of [[-17, 2], [16, 1]] as const) stack(x, 37.5, "x", n, "z+");
   quay(k); far(k); skyline(k, { clear: [-150, 150, -150, 400], deep: 70, count: 90, high: [8, 30], size: [16, 34], roof: "flat", sides: ["z-", "x-", "x+"], keep: [[-300, 300, 40, 400]], lit: 0, paints: [paint("concrete", 0xc8c0b4), paint("tanBrick"), paint("limewash", 0xc0b8ac)] });
   for (const s of [-1, 1]) { k.clip(Math.min(s * (SIDE + 0.05), s * (SIDE + 2)), Math.max(s * (SIDE + 0.05), s * (SIDE + 2)), -1, 25, -END - 3, END + 3); k.clip(-SIDE - 3, SIDE + 3, -1, 25, Math.min(s * (END + 0.05), s * (END + 2)), Math.max(s * (END + 0.05), s * (END + 2))); } k.clip(-SIDE - 3, SIDE + 3, 24, 25, -END - 3, END + 3);
 }
