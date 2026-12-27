@@ -18,7 +18,7 @@ export function roofed<T>(k: Kit, draw: () => T, yOf: (made: T) => number, o: Ro
   const made = without(k, draw, (m) => { y = yOf(m); return (surf, a, b, c) => {
     const all = [a, b, c], h = (f: (n: number) => boolean) => all.every((p) => f(p[1] - y));
     if (surf === "tarRoof" && h((n) => Math.abs(n) < 1e-3)) { const s = (i: 0 | 2, g: "min" | "max") => Math[g](a[i], b[i], c[i]), r: Slab = [s(0, "min"), s(0, "max"), s(2, "min"), s(2, "max")]; if (!floor.some((q) => q.every((v, i) => Math.abs(v - r[i]!) < 1e-3))) floor.push(r); }
-    return surf === "rubber" ? h((n) => n > -0.021 && n < 0.007) : surf === "tarRoof" && all.some((p) => p[1] > y + 0.002) && h((n) => n < 0.1); }; });
+    return surf === "rubber" ? h((n) => n > -0.021 && n < 0.007) : surf === "tarRoof" && all.some((p) => p[1] > y + 0.002) && h((n) => n < 0.1); }; }, ["tarRoof", "rubber"]);
   if (!floor.length) return made;
   later(k, () => {
     const x0 = Math.min(...floor.map((f) => f[0])) + 0.32, x1 = Math.max(...floor.map((f) => f[1])) - 0.32, z0 = Math.min(...floor.map((f) => f[2])) + 0.32, z1 = Math.max(...floor.map((f) => f[3])) - 0.32, wide = 2.1, n = Math.round((z1 - z0) / wide), d = (z1 - z0) / n;

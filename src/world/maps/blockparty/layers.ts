@@ -16,10 +16,10 @@ export function later(k: Kit, draw: () => void) {
 export function ghost<T>(k: Kit, draw: () => T): T {
   const was = new Map([...k.batches].map(([s, b]) => [s, b.idx.length])), made = draw(); for (const [s, b] of k.batches) { const from = was.get(s) ?? 0; if (b.idx.length > from) { const l = hidden.get(b); if (l) l.push([from, b.idx.length]); else hidden.set(b, [[from, b.idx.length]]); } } return made;
 }
-/** Draws, then takes out of the picture whichever triangles `gone` picks once it knows what came back. They're as solid as ever. */
-export function without<T>(k: Kit, draw: () => T, gone: (made: T) => (surf: string, a: V3, b: V3, c: V3) => boolean): T {
+/** Draws, then takes out of the picture whichever triangles `gone` picks once it knows what came back. They're as solid as ever. `only` says which surfaces to look at. */
+export function without<T>(k: Kit, draw: () => T, gone: (made: T) => (surf: string, a: V3, b: V3, c: V3) => boolean, only?: string[]): T {
   const was = new Map([...k.batches].map(([s, b]) => [s, b.idx.length])), made = draw(), pick = gone(made);
-  for (const [s, b] of k.batches) { const at = (i: number): V3 => { const o = b.idx[i]! * 3; return [b.pos[o]!, b.pos[o + 1]!, b.pos[o + 2]!]; }; for (let i = was.get(s) ?? 0; i < b.idx.length; i += 3) if (pick(s, at(i), at(i + 1), at(i + 2))) { const l = hidden.get(b) ?? []; if (!l.length) hidden.set(b, l); const last = l[l.length - 1]; if (last && last[1] === i) last[1] = i + 3; else l.push([i, i + 3]); } }
+  for (const [s, b] of k.batches) { if (only && !only.includes(s)) continue; const at = (i: number): V3 => { const o = b.idx[i]! * 3; return [b.pos[o]!, b.pos[o + 1]!, b.pos[o + 2]!]; }; for (let i = was.get(s) ?? 0; i < b.idx.length; i += 3) if (pick(s, at(i), at(i + 1), at(i + 2))) { const l = hidden.get(b) ?? []; if (!l.length) hidden.set(b, l); const last = l[l.length - 1]; if (last && last[1] === i) last[1] = i + 3; else l.push([i, i + 3]); } }
   return made;
 }
 /** Whether a triangle turns its back on everywhere in the map there is to stand or fly. */

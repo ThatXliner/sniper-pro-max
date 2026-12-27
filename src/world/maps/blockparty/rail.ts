@@ -10,13 +10,13 @@ import { bunting, DECK, KERB, name, plan, PLAT, rope } from "./kit";
 
 const flat = { solid: false, bevel: 0 } as const, OUT = 4.5, P0 = -14, P1 = 20, IN = 3.95, BACK = 8.5, ROOF = 11.5;
 /** The sides of the sleepers under the train, and the ends of those with the platform against them. */
-const lost = (s: string, a: V3, b: V3, c: V3) => { const same = (i: 0 | 2) => Math.abs(a[i] - b[i]) + Math.abs(a[i] - c[i]) < 1e-3; return s === "wood" && ((same(0) && a[0] > 4.4 && a[0] < 40) || (same(2) && a[2] > 3 && a[0] > P0 && a[0] < P1)); };
+const lost = (_: string, a: V3, b: V3, c: V3) => { const same = (i: 0 | 2) => Math.abs(a[i] - b[i]) + Math.abs(a[i] - c[i]) < 1e-3; return (same(0) && a[0] > 4.4 && a[0] < 40) || (same(2) && a[2] > 3 && a[0] > P0 && a[0] < P1); };
 /** The bogies' far sides, which look at a platform from under the floor. */
 const under = (_: string, a: V3, b: V3, c: V3) => { if (Math.max(a[1], b[1], c[1]) > DECK + 1.04 || Math.max(a[2], b[2], c[2]) > 2.2) return false; const u = b.map((v, i) => v - a[i]!), w = c.map((v, i) => v - a[i]!), n = [u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!]; return n[2]! > 0.7 * Math.hypot(...n); };
 /** Half the elevated railway: one track, one platform, a stair at each end of it, and a train with its doors open. */
 export function railway(k: Kit) {
   const steel = plan.by(0x4a6a60, 0x7a4238), s = paint("shipPaint", steel), X = 93;
-  k.slab("concrete", -X, X, DECK - 0.4, DECK, 0, OUT, { bevel: 0, tint: 0xd8d0c8 }); without(k, () => track(k, [-X, DECK, 2.2], [X, DECK, 2.2], { ballast: false }), () => lost);
+  k.slab("concrete", -X, X, DECK - 0.4, DECK, 0, OUT, { bevel: 0, tint: 0xd8d0c8 }); without(k, () => track(k, [-X, DECK, 2.2], [X, DECK, 2.2], { ballast: false }), () => lost, ["wood"]);
   // plate girder down the side: a parapet you can crouch behind, but for the platform and the way down
   for (const [a, b] of [[-X, P0], [P1, 80.6], [83.2, X]] as const) { k.slab(s.surf, a, b, DECK - 0.4, DECK + 0.95, OUT - 0.2, OUT, { bevel: 0, tint: steel }); k.slab("enamel", a, b, DECK + 0.95, DECK + 1.03, OUT - 0.3, OUT + 0.1, { bevel: 0, tint: steel }); } k.slab(s.surf, -X, X, DECK - 1.5, DECK - 0.4, OUT - 0.2, OUT, { ...flat, tint: steel }); k.slab("enamel", -X, X, DECK - 1.58, DECK - 1.48, OUT - 0.35, OUT + 0.15, { ...flat, tint: steel });
   for (let x = -92; x < X; x += 2.3) k.box("enamel", x, DECK - 1.5, OUT + 0.05, 0.1, x > P0 - 1 && x < P1 + 1 ? 1.1 : 2.45, 0.12, { ...flat, tint: steel }); for (let x = -92; x < X; x += 4.6) k.slab("enamel", x - 0.12, x + 0.12, DECK - 1.1, DECK - 0.4, 0, OUT - 0.2, { ...flat, tint: steel });
