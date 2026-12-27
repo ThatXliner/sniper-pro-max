@@ -121,7 +121,7 @@ function cloudlet(k: Kit, x: number, y: number, z: number, s: number) { for (con
 /** Under the stage: posts, the trap lifts, the wave machine, and dead scenery. */
 function under(k: Kit) {
   for (const s of [-1, 1]) { k.slab(brick.surf, s * BOWL, s * (BOWL + 0.3), UNDER - 0.3, -0.3, REARWALL - 0.3, 0, { bevel: 0, tint: brick.tint }); k.slab(brick.surf, Math.min(s * 0.95, s * BOWL), Math.max(s * 0.95, s * BOWL), UNDER - 0.3, -0.3, REARWALL - 0.3, REARWALL, { bevel: 0, tint: brick.tint }); k.slab(brick.surf, s * 0.95, s * 1.25, UNDER - 0.3, -0.02, -21.6, REARWALL, { bevel: 0, tint: brick.tint }); }
-  k.slab("concrete", -1, 1, UNDER - 0.3, UNDER, -21.6, REARWALL, { bevel: 0, tint: 0xc8c0b4 }); stairs(k, 0, UNDER, -17.2, "z-", 1.9, -UNDER, { m: paint("concrete", 0xd8d0c4) }); for (const s of [-1, 1]) rail(k, [s * 1.1, 0, -21.3], [s * 1.1, 0, -18.2], "iron"); rail(k, [-1.1, 0, -18.15], [1.1, 0, -18.15], "iron");
+  k.slab("concrete", -1, 1, UNDER - 0.3, UNDER, -21.6, REARWALL, { bevel: 0, tint: 0xc8c0b4 }); stairs(k, 0, UNDER, -17.2, "z-", 1.9, -UNDER, { m: paint("concrete", 0xd8d0c4) }); for (const s of [-1, 1]) rail(k, [s * 1.1, 0, -21.3], [s * 1.1, 0, -17.8], "iron"); rail(k, [-1.1, 0, -17.75], [1.1, 0, -17.75], "iron");
   for (const x of [-7, -2.3, 2.3, 7]) for (const z of [-1.6, -7, -12.4]) { k.box("wood", x, UNDER, z, 0.22, 2.6, 0.22, { tint: 0xd8ac80, bevel: 0.01 }); for (const e of [-1, 1]) beam(k, black, [x, -1, z], [x + e * 0.8, -0.35, z], 0.1); } for (const z of [-1.6, -7, -12.4]) k.slab("wood", -BOWL, BOWL, -0.56, -0.3, z - 0.12, z + 0.12, { solid: false, bevel: 0, tint: 0xd8ac80 });
   // whitewashed overhead, the only thing that makes it bright enough to work in
   for (const q of around([-BOWL, BOWL, REARWALL, 0], traps)) k.slab("paint", q[0], q[1], -0.32, -0.3, q[2], q[3], { solid: false, bevel: 0, tint: 0xf0e8d8 });
@@ -132,7 +132,7 @@ function under(k: Kit) {
 }
 /** Behind the back wall: dressing rooms, wardrobe over them, and the loft over that. */
 function behind(k: Kit) {
-  const doors = [[0, 0, 3.2, 2.7], [-11.4, 0, 2.4, 2.7], [11.4, 0, 2.4, 2.7], [-5.5, T1, 2, 2.4], [5.5, T1, 2, 2.4]] as const, room = paint("limewash", 0xc8dcd0), lid = paint("paint", 0xdcd8c8), well: Rect = [-0.95, 0.95, -21.3, -18.2];
+  const doors = [[0, 0, 3.2, 2.7], [-11.4, 0, 2.4, 2.7], [11.4, 0, 2.4, 2.7], [-5.5, T1, 2, 2.4], [5.5, T1, 2, 2.4]] as const, room = paint("limewash", 0xc8dcd0), lid = paint("paint", 0xdcd8c8), well: Rect = [-0.95, 0.95, -21.3, -17.8];
   skin(k, paint("limewash", 0x5a7a98), "x", REARWALL - 0.15, -X, X, 0, T2 - 0.02, 0.3, doors.map(([at, lo, w, h]) => ({ at, w, lo, hi: lo + h }))); for (const [u, y, w, h] of doors) for (const [side, at] of [["z+", REARWALL], ["z-", REARWALL - 0.3]] as const) surround({ k, side, at }, u, y, w, h, { m: paint("wood", 0x4a5a70) });
   // night sky painted on it, lighter toward the sea
   const f: Face = { k, side: "z+", at: REARWALL }; for (let i = 0; i < 44; i++) { const u = k.rand(-14, 14), y = k.rand(2.9, 5.8); if (doors.some(([a, lo, w, h]) => Math.abs(u - a) < w / 2 + 0.4 && y > lo - 0.3 && y < lo + h + 0.4)) continue; on(f, "paint", u, y, 0.012, 0.09, 0.09, 0.02, { tint: 0xf4ecc8, ...{ roll: 0.785 } }); } for (const [a, b] of [[-14.9, -12.8], [-10, -1.8], [1.8, 10], [12.8, 14.9]] as const) { on(f, "paint", (a + b) / 2, 0, 0.01, b - a, 1.3, 0.02, { tint: 0x2f6080 }); on(f, "paint", (a + b) / 2, 1.3, 0.01, b - a, 0.12, 0.024, { tint: 0xb8d8e0 }); }
