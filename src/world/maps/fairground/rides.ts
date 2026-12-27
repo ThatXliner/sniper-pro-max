@@ -20,7 +20,7 @@ export const HELTER = { r: 2.45, lip: 3.85, deck: 8.4, turns: 1.5 } as const;
 export function helter(k: Kit, cx: number, cz: number) {
   const { r, lip, deck, turns } = HELTER, N = 20, at = (a: number, q: number, y: number): V3 => [cx + Math.cos(a) * q, y, cz + Math.sin(a) * q], cream = paint("siding", 0xf4ecd8);
   const block = (a0: number, a1: number, q0: number, q1: number, lo: [number, number], hi: [number, number], m = cream, hard = true) => { const b = [at(a0, q0, lo[0]), at(a1, q0, lo[1]), at(a1, q1, lo[1]), at(a0, q1, lo[0])], t = [at(a0, q0, hi[0]), at(a1, q0, hi[1]), at(a1, q1, hi[1]), at(a0, q1, hi[0])]; solid(k, m, [b, t, ...b.map((_, i) => { const j = (i + 1) % 4; return [b[i]!, b[j]!, t[j]!, t[i]!]; })], hard); };
-  const T = 0.2, sector = TAU / N, door = (i: number) => i === N / 2 || i === N / 2 - 1, over = Math.PI * 2.12, from = (a: number) => (((a - Math.PI) % TAU) + TAU) % TAU;
+  const T = 0.4, sector = TAU / N, door = (i: number) => i === N / 2 || i === N / 2 - 1, over = Math.PI * 2.12, from = (a: number) => (((a - Math.PI) % TAU) + TAU) % TAU;
   // the wall, and barber's stripes up it
   for (let i = 0; i < N; i++) {
     const a = i * sector, open = door(i), rim = from(a + sector / 2), foot = open ? 2.5 : 0, top = deck + (rim > Math.PI * 1.12 || rim < 0.3 ? 1 : -0.02);
@@ -28,7 +28,7 @@ export function helter(k: Kit, cx: number, cz: number) {
     const band = deck / 6, wide = band / N; for (let j = -2; j < 8; j++) { const y = (n: number, up: number) => Math.min(top, Math.max(foot, (j + up) * band + n * 2 * wide)), [p0, p1, q0, q1] = [y(i, 0), y(i, 1), y(i + 1, 0), y(i + 1, 1)]; const f = [...(p1 - p0 > 0.002 ? [at(a, r, p0), at(a, r, p1)] : [at(a, r, p0)]), ...(q1 - q0 > 0.002 ? [at(a + sector, r, q1), at(a + sector, r, q0)] : [at(a + sector, r, q0)])]; if (f.length > 2) flat(k, "siding", f, j % 2 ? RED : CREAM, false); }
     flat(k, "siding", [at(a, r - T, foot), at(a + sector, r - T, foot), at(a + sector, r - T, top), at(a, r - T, top)], 0xd8c8a8, false); if (top > deck) flat(k, "paint", [at(a, r, top), at(a, r - T, top), at(a + sector, r - T, top), at(a + sector, r, top)], GOLD, false);
   }
-  for (const e of [-1, 1]) { const a = Math.PI + e * sector * 0.98; k.box("paint", ...at(a, r - 0.02, 0), 0.34, 2.62, 0.16, { ...show, yaw: -a + Math.PI / 2, tint: GOLD }); } k.box("paint", cx - r - 0.02, 2.48, cz, 0.3, 0.3, 1.9, { ...show, tint: GOLD });
+  for (const e of [-1, 1]) { const a = Math.PI + e * sector * 0.98; k.box("paint", ...at(a, r - T / 2, 0), 0.34, 2.62, T + 0.06, { ...show, yaw: -a + Math.PI / 2, tint: GOLD }); } k.box("paint", cx - r + T / 2, 2.48, cz, T + 0.06, 0.3, 1.9, { ...show, tint: GOLD });
   // the stair inside
   const hub = 0.6, wind = 2, a0 = Math.PI + 0.5, steps = Math.round(deck / 0.2); k.cyl("siding", cx, 0, cz, hub, hub, deck + 0.95, 12, { tint: 0xe8d8b8 });
   for (let i = 0; i < steps; i++) { const p = a0 + (i / steps) * wind * TAU, q = a0 + ((i + 1.05) / steps) * wind * TAU, h = (deck * (i + 1)) / steps; block(p, q, hub - 0.02, r - T + 0.03, [h - 0.26, h - 0.26], [h, h], paint("woodLight", i % 2 ? 0xd8c0a0 : 0xc8ac88)); }

@@ -131,7 +131,8 @@ export const SURFACES = def({
   thatch: { tex: "thatch", tile: 1.8, deep: 0.06, tint: 0xf0d49a, gain: 4.4, rough: 1.3, impact: "cloth", soft: 1.2 },
   slate: { tex: "slate", tile: 2.2, deep: 0.025, gain: 1.15, impact: "tile", soft: 0.1 },
   rust: { tex: "rust", tile: 2.4, gain: 2, impact: "metal", soft: 0.2 },
-  siding: { tex: "siding", tile: 2.4, deep: 0.03, gain: 11, impact: "wood", soft: 0.5 },
+  // boards nailed up as a wall, not a crate: they stop a round about as well as plaster does
+  siding: { tex: "siding", tile: 2.4, deep: 0.03, gain: 11, impact: "wood", soft: 0.12 },
   rubbleWall: { tex: "rubbleWall", tile: 2.6, deep: 0.07, tint: 0xf4f6ff, gain: 1.45, impact: "stone", soft: 0.08 },
   castle: { tex: "castle", tile: 2.8, deep: 0.07, tint: 0xf2f6ff, gain: 1.6, impact: "stone", soft: 0.08 },
   carpet: { tex: "carpet", tile: 1.1, gain: 11, rough: 1.4, impact: "cloth", soft: 1 },
