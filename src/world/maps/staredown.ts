@@ -41,7 +41,7 @@ function island(k: Kit) {
   for (const [a, b, c, d, y] of [[-13, 13, 47.4, 50.2, 0.02], [-28, 28, 71, 77, 0.02], [-14.6, -12, 50, 71, 0.025], [12, 14.6, 50, 71, 0.025], [-31.4, -13, 48.4, 53.4, 0.03], [-34.6, -31.4, 51.4, 53.8, 0.02], [13, 31, 47, 50, 0.03]] as const) k.slab("cobble", a, b, -0.2, y, c, d, { bevel: 0, tint: 0xd6deec });
 }
 /** The front terrace on its arches, with a vault under it that opens onto the drop. */
-const HOLE = [3.4, 9.1, 45.7, 47.3] as const;
+const HOLE = [3.4, 9.3, 45.7, 47.3] as const;
 function terrace(k: Kit) {
   const m = paint("blocks", plan.by(0xd0daea, 0xdcd0c8)), X = 13, [z0, z1] = [39.4, 47.8], f: Face = { k, side: "z-", at: z0 };
   for (const [a, b, c, d] of around([-X, X, z0, z1], [[...HOLE]])) k.slab("cobble", a, b, -0.45, 0, c, d, { bevel: 0, tint: 0xd6deec });
@@ -126,7 +126,7 @@ const swap = ([x, z]: V2, y: number): V3 => [x, y, z];
 // ---------------------------------------------------------------- the middle
 function middle(k: Kit) {
   // a stump of rock with a room on it and the round court on top of that
-  rock(k, oval(0, 0, 8.4, 8.4, 2), LOW - 0.02, { top: "slab", green: 0xccd6e4 }); const N = 20, R = 8.8, holes = [5, -5].map((x) => [x - 0.85, x + 0.85, x > 0 ? -2.5 : -3.2, x > 0 ? 3.2 : 2.5] as [number, number, number, number]);
+  rock(k, oval(0, 0, 8.4, 8.4, 2), LOW - 0.02, { top: "slab", green: 0xccd6e4 }); const N = 20, R = 8.8, holes = [5, -5].map((x) => [x - 0.85, x + 0.85, x > 0 ? -3.15 : -3.2, x > 0 ? 3.2 : 3.15] as [number, number, number, number]);
   const disc = (y0: number, y1: number, r: number, m: Paint) => { for (let i = 0; i < 9; i++) { const u0 = -r + (i * r * 2) / 9, u1 = u0 + (r * 2) / 9, h = Math.sqrt(Math.max(0, r * r - Math.max(Math.abs(u0), Math.abs(u1)) ** 2)), H = Math.sqrt(r * r - Math.min(Math.abs(u0), Math.abs(u1), i === 4 ? 0 : 99) ** 2); for (const [a, b, c, d] of around([u0, u1, -h, h], holes)) k.slab(m.surf, a, b, y0, y1, c, d, { bevel: 0, tint: m.tint }); const lo = Math.abs(u0) > Math.abs(u1) ? 0 : 1; for (const s of [-1, 1]) if (i !== 4) solid(k, m, [[y0], [y1]].map(([y]): V3[] => [[u0, y!, s * h], [u1, y!, s * h], [lo ? u0 : u1, y!, s * H]]).flatMap((f, j, all) => (j ? [f] : [f, ...f.map((p, q) => { const w = (q + 1) % 3; return [p, f[w]!, all[1]![w]!, all[1]![q]!]; })])), true); } };
   disc(-0.95, 0.012, R, paint("cobble", 0xdce4f0)); for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283 + 0.3; if (Math.abs(Math.sin(a)) > 0.93) continue; column(k, Math.cos(a) * 7, LOW, Math.sin(a) * 7, 0.42, -LOW - 0.94, { m: paint("sandstone", 0xf0e4d4) }); }
   // the rim of the court: a parapet, open to the causeway at two ends and to the drop at two more
@@ -138,7 +138,7 @@ function middle(k: Kit) {
   const bronze = bell(k, { at: [0, 1.05, 0], outline: [[1.2, 0], [1.14, 0.18], [0.98, 0.6], [0.86, 1.2], [0.8, 1.6], [0.6, 1.95], [0.2, 2.08]], m: paint("paint", 0xa87838), seg: 24, bands: [[0.3, 1.12, 1.09, 0.08], [1.25, 0.92, 0.9, 0.08]], band: paint("paint", 0xd8a850), pivot: E - 0.1, toll: "temple", weight: 0.7 }); k.box("wood", 0, E - 0.1, 0, S * 2, 0.3, 0.3, { tint: 0x9a5a44 }); bronze.hang(() => k.cyl("plating", 0, 3.1, 0, 0.07, 0.07, 1.1, 8, { solid: false, tint: 0x3a3836 })); k.cyl("blocks", 0, 0, 0, 0.8, 0.7, 0.55, 12, { tint: 0xe8dccb });
   // a way up for legs: a block, then a taller one, then the eaves
   for (const s of [-1, 1]) { k.box("blocks", s * 4.9, 0, s * 4.6, 1.5, 1.15, 1.3, { tint: 0xc8d2e2 }); k.box("blocks", s * 3.4, 0, s * 5.1, 1.5, 2.3, 1.3, { tint: 0xd0daea }); }
-  for (const s of [-1, 1] as const) { stairs(k, s * 5, LOW, s * 3.1, s > 0 ? "z-" : "z+", 1.5, -LOW, { m: paint("blocks", 0xccd6e4) }); rail(k, [s * 4.1, 0, s * 3.2], [s * 4.1, 0, -s * 2.5], "wood"); rail(k, [s * 4.1, 0, s * 3.2], [s * 5.9, 0, s * 3.2], "wood"); rail(k, [s * 5.9, 0, s * 3.2], [s * 5.9, 0, -s * 2.5], "wood"); crates(k, [-s * 2.4, LOW, s * 4], s, 3); k.lamp([s * 2.6, LOW + 2.4, 0], 0xffb868, 16, 9); k.cyl("lampAmber", s * 2.6, LOW + 2.9, 0, 0.1, 0.13, 0.18, 8, { solid: false }); }
+  for (const s of [-1, 1] as const) { stairs(k, s * 5, LOW, s * 3.1, s > 0 ? "z-" : "z+", 1.5, -LOW, { m: paint("blocks", 0xccd6e4) }); rail(k, [s * 4.1, 0, s * 3.2], [s * 4.1, 0, -s * 3.1], "wood"); rail(k, [s * 4.1, 0, s * 3.2], [s * 5.9, 0, s * 3.2], "wood"); rail(k, [s * 5.9, 0, s * 3.2], [s * 5.9, 0, -s * 3.1], "wood"); crates(k, [-s * 2.4, LOW, s * 4], s, 3); k.lamp([s * 2.6, LOW + 2.4, 0], 0xffb868, 16, 9); k.cyl("lampAmber", s * 2.6, LOW + 2.9, 0, 0.1, 0.13, 0.18, 8, { solid: false }); }
   // the weather below, and what else sticks out of it
   clouds(k, -27); horizon(k, "mountains", { r: 250, y: -46, high: 1 });
   for (const [x, z, r, y] of [[-92, 34, 13, 6], [88, -52, 15, 12], [-104, -60, 11, -4], [112, 40, 10, 2], [-70, 122, 14, 16], [66, 130, 10, 4], [74, -128, 13, 9], [-64, -134, 11, 1], [150, -10, 18, 20], [-156, -14, 20, 26]] as const) { const sharp = Math.round(x) % 4 !== 0; rock(k, oval(x, z, r, r * 0.8, 2.2), y, { top: sharp ? "greyRock" : "meadow", green: sharp ? 0xffffff : 0xd8d8b0, rough: 1.6, low: 60, peak: sharp ? r * 1.7 : 0 }); if (!sharp) for (let i = 0; i < 4; i++) pine(k, [x + k.rand(-0.5, 0.5) * r, y, z + k.rand(-0.5, 0.5) * r], { far: true, h: k.rand(5, 9) }); }
