@@ -141,9 +141,9 @@ test("a level is told to everyone, clamped at the door, and a browser that sends
 describe("coming back", () => {
   const killed = (room: Room, a: ReturnType<typeof enter>, b: ReturnType<typeof enter>) => { far(room, a.g); far(room, b.g); shoot(room, a.g, b.g); expect(b.g.alive).toBe(false); };
   const still = (room: Room, g: Guest, seconds: number) => { for (let i = 0; i < seconds; i++) { run(room, 1); room.hear(g, { t: "here" }); } };
-  test("a spawn before the five seconds are up is refused, and one after them isn't", () => {
-    const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"); expect(room.rules.respawn).toBe(5); killed(room, a, b);
-    for (let i = 0; i < 8; i++) { run(room, 0.5); far(room, b.g); expect(b.g.alive).toBe(false); }
+  test("a spawn before the four seconds are up is refused, and one after them isn't", () => {
+    const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"); expect(room.rules.respawn).toBe(4); killed(room, a, b);
+    for (let i = 0; i < 6; i++) { run(room, 0.5); far(room, b.g); expect(b.g.alive).toBe(false); }
     run(room, 1); expect(b.g.alive).toBe(false); far(room, b.g); expect(b.g.alive).toBe(true);
   });
   test("nobody is put back by the server, and staying dead at the keyboard keeps your seat while the match goes on", () => {
@@ -157,6 +157,6 @@ describe("coming back", () => {
   });
   test("a screen that missed its own death isn't pulled about until it may come back", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), me = () => room.hear(b.g, { t: "me", p: [0, -50, 0], v: [0, 0, 0], yaw: 0, pitch: 0, tall: 1.78, aim: 0, air: false, notice: 0 }); killed(room, a, b);
-    for (let i = 0; i < 40; i++) { run(room, 0.1); me(); } expect(b.last("away")).toBeUndefined(); for (let i = 0; i < 10; i++) { run(room, 0.1); me(); } expect(b.got.filter((m) => m.t === "away").length).toBe(1);
+    for (let i = 0; i < 30; i++) { run(room, 0.1); me(); } expect(b.last("away")).toBeUndefined(); for (let i = 0; i < 10; i++) { run(room, 0.1); me(); } expect(b.got.filter((m) => m.t === "away").length).toBe(1);
   });
 });

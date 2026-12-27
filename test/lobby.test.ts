@@ -98,7 +98,7 @@ describe("a private room", () => {
     set(room, a.g, { respawn: 6 }); room.hear(a.g, { t: "start" }); run(room, 0.1); room.hear(a.g, { t: "spawn", p: [0, -50, 0] }); expect(a.g.alive).toBe(true);
   });
   test("a room's own wait is kept to, however long, but never holds anyone out of a match that's just begun", () => {
-    const room = lobby(), a = enter(room, "a"), b = enter(room, "b"), go = (g: Guest) => room.hear(g, { t: "spawn", p: [0, -50, 0] }); expect(room.rules.respawn).toBe(5); set(room, a.g, { respawn: 30 }); room.hear(a.g, { t: "start" }); go(a.g); go(b.g); expect(b.g.alive).toBe(true);
+    const room = lobby(), a = enter(room, "a"), b = enter(room, "b"), go = (g: Guest) => room.hear(g, { t: "spawn", p: [0, -50, 0] }); expect(room.rules.respawn).toBe(4); set(room, a.g, { respawn: 30 }); room.hear(a.g, { t: "start" }); go(a.g); go(b.g); expect(b.g.alive).toBe(true);
     room.hear(a.g, { t: "hit", v: b.g.id, life: b.g.life, zone: "head", damage: 999, gun: "Intervention", p: [0, 1, 0], n: [0, 0, 1] }); expect(b.g.alive).toBe(false); run(room, 29); go(b.g); expect(b.g.alive).toBe(false); run(room, 1); go(b.g); expect(b.g.alive).toBe(true);
   });
   test("an open game is not a lobby", () => { const room = new Room("o", grounds[0]!); expect(room.lobby).toBe(false); expect(room.rules.sides[0].seats).toBe(8); const a = enter(room, "a"); expect(a.last("welcome")!.priv).toBeUndefined(); room.hear(a.g, { t: "rules", p: { goal: 1 } }); expect(room.rules.goal).toBe(50); });

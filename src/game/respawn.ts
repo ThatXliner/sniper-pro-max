@@ -1,5 +1,5 @@
 /** Seconds from dying until you may come back, unless the room asks for another number, and in a sandbox, where nobody is keeping score. */
-export const WAIT = 5, PRACTICE = 0.6;
+export const WAIT = 4, PRACTICE = 0.6;
 /** Whatever you press this soon after dying was meant for the fight. */
 const LATE = 0.4;
 /** How far short of the wait the server lets a spawn in, so one bad moment on the line doesn't cost you a second press. */
