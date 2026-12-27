@@ -12,21 +12,21 @@ const WOOD = [0.055, 0.165, 0.28, 0.39, 0.5, 0.613, 0.727, 0.838, 0.95], LIGHT =
 const BOARD = 0.36;
 
 function planks(b: Batch, tile: number, seams: readonly number[], across: 0 | 1) {
-  const { pos, uv, idx } = b, along = 1 - across, n = idx.length, wide = (i: number, j: number) => { const p = i * 3, q = j * 3, x = pos[p]! - pos[q]!, y = pos[p + 1]! - pos[q + 1]!, z = pos[p + 2]! - pos[q + 2]!; return Math.sqrt(x * x + y * y + z * z); };
+  const { pos, uv, idx } = b, along = 1 - across, n = idx.length, /** squared */ wide = (i: number, j: number) => { const p = i * 3, q = j * 3, x = pos[p]! - pos[q]!, y = pos[p + 1]! - pos[q + 1]!, z = pos[p + 2]! - pos[q + 2]!; return x * x + y * y + z * z; };
   const roll = (v: number) => { const s = Math.sin(pos[v * 3]! * 12.99 + pos[v * 3 + 1]! * 78.23 + pos[v * 3 + 2]! * 37.72) * 43758.55; return s - Math.floor(s); };
   let lo = 0, room = 0; const plank = (h: number) => { const i = Math.floor(h * (seams.length - 1)); lo = seams[i]! + 0.008; room = seams[i + 1]! - 0.008 - lo; };
   for (let i = 0; i < n;) {
     const a = idx[i]!, c = idx[i + 2]!;
     // a flat board, four corners round
     if (idx[i + 1] === a + 1 && c === a + 2 && idx[i + 3] === a && idx[i + 4] === c && idx[i + 5] === a + 3 && !(idx[i + 6] === a && idx[i + 7] === a + 3)) {
-      i += 6; const w = wide(a, a + 1), h = wide(a + 1, a + 2), turn = w > h, short = turn ? h : w, long = turn ? w : h; if (short > BOARD || long < short * 2.2) continue;
+      i += 6; const w = wide(a, a + 1), h = wide(a + 1, a + 2), turn = w > h, s2 = turn ? h : w, l2 = turn ? w : h; if (s2 > BOARD * BOARD || l2 < s2 * 4.84) continue; const short = Math.sqrt(s2), long = Math.sqrt(l2);
       const r = roll(a); plank(r); const u = Math.min(room, short / tile), u0 = lo + (room - u) * ((r * 31) % 1), v0 = (r * 97) % 1, v1 = v0 + long / tile;
       for (let e = 0; e < 4; e++) { const q = (a + e) * 2, side = turn ? e > 1 : e === 1 || e === 2, far = turn ? e === 1 || e === 2 : e > 1; uv[q + across] = side ? u0 + u : u0; uv[q + along] = far ? v1 : v0; }
     }
     // a round post: the same plank there and back, so it has no joints
     else if (idx[i + 1] === a + 1 && c === a + 3 && idx[i + 3] === a && idx[i + 4] === c && idx[i + 5] === a + 2) {
       let e = a, last = i + 6; while (last < n && idx[last] === e + 2 && idx[last + 1] === e + 3 && idx[last + 2] === e + 5) { e += 2; last += 6; }
-      const sides = (e - a) / 2 + 1, w = Math.max(wide(a, a + 2), wide(a + 1, a + 3)), h = wide(a, a + 1); i = last; if (h < w * sides * 0.7) continue;
+      const sides = (e - a) / 2 + 1, w = Math.sqrt(Math.max(wide(a, a + 2), wide(a + 1, a + 3))), h = Math.sqrt(wide(a, a + 1)); i = last; if (h < w * sides * 0.7) continue;
       const r = roll(a); plank(r); let at = 0; for (let q = a; q <= e + 3; q += 2) { const t = (at / tile / room) % 2, u = lo + (t > 1 ? 2 - t : t) * room; for (let s = 0; s < 2; s++) { uv[(q + s) * 2 + across] = u; uv[(q + s) * 2 + along] = r + (s * h) / tile; } at += w; }
     }
     else i += 3;
@@ -52,8 +52,6 @@ const room = (b: { min: Ends; max: Ends }) => [[b.min[0]! - 0.5, 0.05, b.min[2]!
 export function faraway(k: Kit, bounds: { min: Ends; max: Ends }, make: () => void) {
   const was = sizes(k), [lo, hi] = room(bounds); make(); for (const [s, b] of k.batches) { const [v0, i0] = was.get(s) ?? [0, 0]; if (b.idx.length === i0) continue; away(b, lo, hi, i0, 0.1); squeeze(b, v0, i0); }
 }
-/** From here on, edges cut back by a centimetre or so stay square: the lip of a step, a window bar. You'd need your nose on one to tell, and there are hundreds, at four times the triangles each. */
-export function square(k: Kit) { const box = k.box; k.box = (s, x, y, z, w, h, d, o) => box.call(k, s, x, y, z, w, h, d, o?.bevel && o.bevel <= 0.0125 ? { ...o, bevel: 0 } : o); }
 /** Sets out a stall without the undersides of what's on it: fruit in a crate only shows its top half. */
 export function laid(k: Kit, make: () => void) {
   const was = sizes(k); make();

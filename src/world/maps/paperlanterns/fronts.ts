@@ -1,7 +1,7 @@
 import type { Kit } from "../../kit";
+import { instead } from "../../parts/hand";
 import { gableRoof, hipRoof } from "../../parts/buildings";
 import { beam, on, paint, prism, sign, spot, type Face, type Paint, type V2 } from "../../parts/forms";
-import { instead } from "./ghost";
 import { landing, takeoff } from "../../parts/ways";
 import { DARKWOOD, LACQUER } from "./festival";
 import { fireBell } from "./market";

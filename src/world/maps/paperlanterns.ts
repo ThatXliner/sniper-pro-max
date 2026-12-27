@@ -5,8 +5,8 @@ import { around, beam, paint, pole, prism, type Dir, type Face, type Rect, type 
 import { broadleaf, bush, pine } from "../parts/green";
 import { item, poster, signboard } from "../parts/inside";
 import { lowWall } from "../parts/masonry";
-import { seen } from "../parts/hand";
-import { instead } from "./paperlanterns/ghost";
+import { instead, seen } from "../parts/hand";
+import { prepare } from "./paperlanterns/ghost";
 import { MOODS } from "../parts/moods";
 import { Plan } from "../parts/plan";
 import { bridge, landing, rail, ramp, stairs, takeoff, wallLamp } from "../parts/ways";
@@ -14,7 +14,7 @@ import { weatherHouse, type Weather } from "../parts/wear";
 import { barrels, bench, crates, stall } from "../parts/yard";
 import { arcade, banner, battens, DARKWOOD, crest, dryingDeck, float, LACQUER, lantern, noren, redBridge, roped, slats, stoneLantern, string, tall, washing, type Glow } from "./paperlanterns/festival";
 import { bay, fireTower, lookout, vent } from "./paperlanterns/fronts";
-import { faraway, finish, laid, square as squared } from "./paperlanterns/grain";
+import { faraway, finish, laid } from "./paperlanterns/grain";
 import { heap, masks, mountain, planter, taps, teaCounter } from "./paperlanterns/market";
 import { pail, shut, stepping, facing } from "./paperlanterns/craft";
 import { cushions, matted, screen, scroll } from "./paperlanterns/shrine";
@@ -242,6 +242,6 @@ const paperlanterns: MapPlan = {
   spawns: plan.spawns([[-4.6, TEMPLE, 50.4], [4.6, TEMPLE, 50.4], [-9.4, TEMPLE, 48], [8.8, TEMPLE, 48.6], [-16.6, TEMPLE, 50], [17.6, TEMPLE, 50.6], [-20.4, TEMPLE, 50.6], [21.6, TEMPLE, 49]]),
   posts: plan.posts, menu: { pos: [13.5, 9.6, 24], look: [-3, 6.6, -4] },
   ambience: [{ cue: "wind", at: [0, 12, 0], radius: 45, gain: 0.35 }, { cue: "creak", at: [-5.6, 4, 10.6], radius: 12, gain: 0.5 }, { cue: "creak", at: [5.6, 4, -10.6], radius: 12, gain: 0.5 }, { cue: "fountain", at: [21.6, 0.5, 35.6], radius: 12, gain: 0.35 }],
-  build: (k) => { squared(k); plan.build(k, half, middle); finish(k); },
+  build: (k) => { prepare(k); plan.build(k, half, middle); finish(k); },
 };
 export default paperlanterns;
