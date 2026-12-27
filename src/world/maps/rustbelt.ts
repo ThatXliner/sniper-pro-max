@@ -16,7 +16,7 @@ import { catcher, CATCHER, CROWN, DRUM, furnace, gasholder, HOLDER, ladle, RING,
 import { buckets, clock, FACES, goal, pegs, slate, spanners, switchgear } from "./rustbelt/walls";
 import { ringOfHills } from "./rustbelt/horizon";
 import { dish } from "../parts/lamps";
-import { instead, luck, seen, turned } from "../parts/hand";
+import { instead, luck, pare, seen, turned } from "../parts/hand";
 import { cab, cabinet, coil, hoist, ingot, louvres, melt, mended, mound, pipe, post, rocks, runner as channel, spill, spin, timber, turbine, wheels, type Box } from "./rustbelt/made";
 
 /*
@@ -183,15 +183,17 @@ function belts(k: Kit) {
 }
 
 // ---------------------------------------------------------------- the edge of the works
-/** Houses beyond the wall, where no one can get within eight metres: thin bars on their windows are drawn without their backs, their ends and their undersides. `r` is the house, as x0, x1, z0, z1. */
+/** Houses beyond the wall, where no one can get within eight metres: thin bars on their windows are drawn without their backs, their ends and their undersides, and no edge is rounded. `r` is the house, as x0, x1, z0, z1. */
 function afar(k: Kit, r: readonly [number, number, number, number], make: () => void) {
   const { box } = k; k.box = (s, x, y, z, w, h, d, o) => {
-    if (o?.solid !== false || o.yaw || Math.min(w, h, d) > 0.09 || (s !== "enamel" && s !== "paint")) return box.call(k, s, x, y, z, w, h, d, o);
+    if (o?.solid !== false || o.yaw || Math.min(w, h, d) > 0.09 || (s !== "enamel" && s !== "paint")) return box.call(k, s, x, y, z, w, h, d, { ...o, bevel: 0 });
     const near = [Math.abs(x - r[0]), Math.abs(x - r[1]), Math.abs(z - r[2]), Math.abs(z - r[3])], i = near.indexOf(Math.min(...near)), e = i % 2 ? 1 : -1, X = i < 2, a = X ? d / 2 : w / 2, n: V3 = X ? [e, 0, 0] : [0, 0, e], c = X ? x + (e * w) / 2 : z + (e * d) / 2, q = X ? -e : e, P = (u: number, v: number): V3 => (X ? [c, y + v, z + q * u] : [x + q * u, y + v, c]);
 const deep = X ? w : d, tint = o.tint ?? 0xffffff, back = ([p, v, t]: V3): V3 => (X ? [p - e * deep, v, t] : [p, v, t - e * deep]), face = (l: V3[], way: V3, wide: number, high: number) => k.poly(s, l, way, [[0, 0], [wide, 0], [wide, high], [0, high]], tint, false, false);
     face([P(-a, 0), P(a, 0), P(a, h), P(-a, h)], n, a * 2, h); if (a * 2 > h) { face([P(-a, h), P(a, h), back(P(a, h)), back(P(-a, h))], [0, 1, 0], a * 2, deep); return; }
     for (const g of [-1, 1]) { const f = P(g * a, 0), t = P(g * a, h), l = [f, back(f), back(t), t]; face(g > 0 ? l : l.reverse(), X ? [0, 0, q * g] : [q * g, 0, 0], deep, h); }
-  }; try { make(); } finally { k.box = box; }
+  }; const away: V3 = r[0] >= SIDE ? [1, 0, 0] : r[1] <= -SIDE ? [-1, 0, 0] : [0, 0, 1];
+  // nor does anybody ever get behind them
+  try { pare(k, make, (x, y, z) => x * away[0] + y * away[1] + z * away[2] > 0.99); } finally { k.box = box; }
 }
 function edge(k: Kit) {
   const m = paint("oldBrick", 0xd8c0b4); for (const s of [-1, 1]) { k.slab(m.surf, s * SIDE, s * (SIDE + 0.5), -0.5, 4.2, 0, END + 0.5, { bevel: 0, tint: m.tint }); k.slab("limewash", s * SIDE - 0.08, s * SIDE + 0.58 * s, 4.2, 4.36, 0, END + 0.5, { tint: 0xb8aca0, bevel: 0 }); for (let z = 3; z < END; z += 6) k.box(m.surf, s * SIDE, 0, z, 0.36, 4.2, 0.8, { solid: false, bevel: 0.02, tint: 0xc8aea2 }); }
