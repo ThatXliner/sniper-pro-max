@@ -24,7 +24,7 @@ const NAMES = [
 ];
 
 type Brain =
-  | { do: "travel"; path: Way[]; i: number; post: Post | null; stuck: number; /** the person whose spot this is a way round to */ after?: number; /** running for cover, so nothing slows it down */ bolt?: boolean; /** going to look where it last saw somebody */ hunt?: THREE.Vector3; /** and flat out, because now is the time */ rush?: boolean; /** waits until then for its smoke to open */ hold?: number }
+  | { do: "travel"; path: Way[]; i: number; post: Post | null; stuck: number; /** the person whose spot this is a way round to */ after?: number; /** running for cover, so nothing slows it down */ bolt?: boolean; /** going to look where it last saw somebody */ hunt?: THREE.Vector3; /** and flat out, because now is the time */ rush?: boolean; /** waits until then for its smoke to open */ hold?: number; /** the closest it has come to the next stop on its way, which one that is, and since when */ best?: { i: number; far: number; since: number } }
   | { do: "duel"; until: number; /** which way it's dodging, and when it turns back */ side: 1 | -1; flip: number; low: boolean }
   | { do: "hide"; post: Post; until: number }
   | { do: "peek"; post: Post; until: number; /** where to lean out to, and how low */ at: THREE.Vector3; low: number; /** steps out fast */ keen?: boolean; /** sliding out until then */ slide?: number; /** how legs of its own mean to get it there */ how?: Exit }
@@ -536,7 +536,9 @@ export class Squad implements Cast {
         if (br.hold && this.now < br.hold) { speed = 0; crouch = 0.6; }
         // a sitting duck stops where it is when it sees you
         const duck = !this.skill.shoots && b.seen && !!b.target?.human; if (duck) speed = 0;
-        br.stuck = !duck && !(br.hold && this.now < br.hold) && b.vel.lengthSq() < 0.3 ? br.stuck + dt : 0; if (br.stuck > 1.1) b.brain = { do: "think" };
+        br.stuck = !duck && !(br.hold && this.now < br.hold) && b.vel.lengthSq() < 0.3 ? br.stuck + dt : 0; // one that slid down a bank keeps running at it and sliding back, never still and never any closer
+        if (!br.best || br.best.i !== br.i || duck || speed === 0 || L < br.best.far - 0.3) br.best = { i: br.i, far: L, since: this.now };
+        if (br.stuck > 1.1 || this.now - br.best.since > 3) b.brain = { do: "think" };
       }
     } else if (br.do === "hide") {
       const g = this.d.set(...br.post.cover); want.subVectors(g, b.pos).setY(0); const L = want.length(); if (L > 0.25) { want.divideScalar(L); speed = 3.4; }
