@@ -53,7 +53,14 @@ export const ball = (g: Kit, s: SurfaceId, p: V3, r: number, tint: number, n = 8
 // ---------------------------------------------------------------- on a wall
 
 /** A shape painted or pinned on a wall, its corners counter-clockwise as you'd draw them on a plan of the wall (along it, and up), `o` out from the plaster. */
-export const cut = (f: Face, s: SurfaceId, pts: readonly V2[], o: number, tint: number) => { const same = f.side === "z+" || f.side === "x-"; flat(f.k, s, (same ? pts : [...pts].reverse()).map(([u, y]) => spot(f, u, y, o)), tint, false); };
+export function cut(f: Face, s: SurfaceId, pts: readonly V2[], o: number, tint: number) {
+  const same = f.side === "z+" || f.side === "x-", turn = (a: V2, b: V2, c: V2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), put = (P: readonly V2[]) => flat(f.k, s, (same ? P : [...P].reverse()).map(([u, y]) => spot(f, u, y, o)), tint, false);
+  let area = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i]!, b = pts[(i + 1) % pts.length]!; area += a[0] * b[1] - b[0] * a[1]; }
+  const P = area < 0 ? [...pts].reverse() : [...pts], at = (i: number) => P[(i + P.length) % P.length]!; if (P.every((_, i) => turn(at(i - 1), at(i), at(i + 1)) > -1e-9)) return put(P);
+  // a shape with a bay in it: take off one ear after another, which costs no more triangles than a fan does
+  while (P.length > 3) { let i = P.findIndex((_, i) => { const a = at(i - 1), b = at(i), c = at(i + 1); return turn(a, b, c) > 1e-9 && !P.some((q) => q !== a && q !== b && q !== c && turn(a, b, q) > 0 && turn(b, c, q) > 0 && turn(c, a, q) > 0); }); if (i < 0) i = 0; put([at(i - 1), at(i), at(i + 1)]); P.splice(i, 1); }
+  put(P);
+}
 export const oval = (u: number, y: number, a: number, b: number, n = 10, from = 0, to = TAU): V2[] => Array.from({ length: to - from < TAU ? n + 1 : n }, (_, i) => { const t = from + ((to - from) * i) / n; return [u + Math.cos(t) * a, y + Math.sin(t) * b]; });
 /** Raised panel with a gilt edge. */
 export function panel(f: Face, a: number, b: number, y: number, h: number, tint: number, edge = 0.045) { slim(f, () => on(f, "enamel", (a + b) / 2, y, 0.012, b - a, h, 0.03, { tint: GOLD })); instead(f.k, () => on(f, "rosePlaster", (a + b) / 2, y + edge, 0.02, b - a - edge * 2, h - edge * 2, 0.036, { tint }), (g) => cut({ ...f, k: g }, "rosePlaster", [[a + edge, y + edge], [b - edge, y + edge], [b - edge, y + h - edge], [a + edge, y + h - edge]], 0.032, tint)); }
