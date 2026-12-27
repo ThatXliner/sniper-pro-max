@@ -15,9 +15,11 @@ import { SURFACES, SURFACE_IDS, hexLinear } from "../src/world/surfaces";
 declare const self: Worker;
 const isWorker = !Bun.isMainThread;
 const BOUNCES = 3, PROBES = 130_000;
+/** The least light shade in the open gets, as a share of the open sky's. An alley's true light is so far below the street's that the picture makes it black, where an eye would get used to it. */
+const SHADE = 0.18;
 const arg = (n: string, d: number) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? +process.argv[i + 1]! : d; };
 
-interface Job { map: string; step: number; rays: number; shared: SharedArrayBuffer; prev: SharedArrayBuffer; valid: SharedArrayBuffer }
+interface Job { map: string; step: number; rays: number; shared: SharedArrayBuffer; prev: SharedArrayBuffer; valid: SharedArrayBuffer; seen: SharedArrayBuffer }
 
 function sky(file: string, azimuth: number, skyScale: number) {
   const buf = readFileSync(`public/tex/${file}.hdr`);
@@ -56,12 +58,12 @@ async function scene(id: string, step: number) {
   const keep: number[] = [];
   kit.soup.solid.forEach((s, i) => { if (s !== 2) keep.push(i); });
   const pos = new Float32Array(keep.length * 9), albedo = new Float32Array(keep.length * 3), glow = new Float32Array(keep.length * 3), nrm = new Float32Array(keep.length * 3);
-  const cloth = new Uint8Array(keep.length);
+  const cloth = new Uint8Array(keep.length), leaf = new Uint8Array(keep.length);
   keep.forEach((t, k) => {
     for (let i = 0; i < 9; i++) pos[k * 9 + i] = kit.soup.pos[t * 9 + i]!;
     for (let i = 0; i < 3; i++) albedo[k * 3 + i] = Math.min(0.85, kit.soup.albedo[t * 3 + i]!);
-    const s = SURFACES[SURFACE_IDS[kit.soup.surface[t]!]!] as { emissive?: number; glow?: number; impact: string };
-    cloth[k] = s.impact === "cloth" && kit.soup.solid[t] === 0 ? 1 : 0;
+    const s = SURFACES[SURFACE_IDS[kit.soup.surface[t]!]!] as { emissive?: number; glow?: number; impact: string; leaf?: boolean };
+    cloth[k] = s.impact === "cloth" && kit.soup.solid[t] === 0 ? 1 : 0; leaf[k] = s.leaf ? 1 : 0;
     if (s.emissive !== undefined) hexLinear(s.emissive).forEach((c, i) => (glow[k * 3 + i] = Math.min(1.2, c * (s.glow ?? 1))));
     const p = pos.subarray(k * 9, k * 9 + 9);
     const u = [p[3]! - p[0]!, p[4]! - p[1]!, p[5]! - p[2]!] as const, v = [p[6]! - p[0]!, p[7]! - p[1]!, p[8]! - p[2]!] as const;
@@ -73,7 +75,7 @@ async function scene(id: string, step: number) {
   const bvh = new MeshBVH(geo, { indirect: true });
   const { min, max } = def.bounds;
   const dim = [0, 1, 2].map((i) => Math.ceil((max[i]! - min[i]!) / step) + 1) as [number, number, number];
-  return { def, kit, bvh, albedo, glow, nrm, cloth, dim, min };
+  return { def, kit, bvh, albedo, glow, nrm, cloth, leaf, dim, min };
 }
 
 function sampler(data: Float32Array, dim: number[], min: readonly number[], step: number) {
@@ -97,31 +99,40 @@ if (isWorker) {
   self.onmessage = async (e: MessageEvent<Job & { from: number; to: number; bounce: number }>) => {
     const j = e.data;
     if (!ctx) { ctx = await scene(j.map, j.step); sk = sky(ctx.def.sky.hdr, ctx.def.sky.sunAzimuth, ctx.def.sky.skyScale); }
-    const { bvh, albedo, glow, nrm, cloth, dim, min, kit, def } = ctx;
-    const out = new Float32Array(j.shared), prev = new Float32Array(j.prev), valid = new Uint8Array(j.valid);
+    const { bvh, albedo, glow, nrm, cloth, leaf, dim, min, kit, def } = ctx;
+    const out = new Float32Array(j.shared), prev = new Float32Array(j.prev), valid = new Uint8Array(j.valid), seen = new Uint8Array(j.seen);
     const probe = sampler(prev, dim, min, j.step);
     const ray = new THREE.Ray(), sunRay = new THREE.Ray();
     const sun = new THREE.Vector3(...sk.sun), sunE = def.sky.sunColor, L = new Float32Array(3), tmp = new Float32Array(3);
     const lampRay = new THREE.Ray();
-    const blocked = (r: THREE.Ray, far: number) => { const h = bvh.raycastFirst(r, THREE.DoubleSide, 0.002, far); return !!h; };
+    let sown = 0;
+    /** The first thing a ray meets. A card of leaves is mostly holes, so half the rays go on through it. Moves the ray up to the last leaf it went through. */
+    const meet = (r: THREE.Ray, far = Infinity) => {
+      for (let near = 0.002, gone = 0; ; near = 0.01) {
+        const h = bvh.raycastFirst(r, THREE.DoubleSide, near, far - gone); if (!h) return null;
+        if (!leaf[h.faceIndex!] || (sown = (sown + 0.618034) % 1) < 0.5) { h.distance += gone; return h; }
+        gone += h.distance; r.origin.copy(h.point);
+      }
+    };
+    const blocked = (r: THREE.Ray, far: number) => !!meet(r, far);
     const golden = Math.PI * (3 - Math.sqrt(5));
     for (let i = j.from; i < j.to; i++) {
       const ix = i % dim[0], iy = Math.floor(i / dim[0]) % dim[1], iz = Math.floor(i / (dim[0] * dim[1]));
       const px = min[0] + ix * j.step, py = min[1] + iy * j.step, pz = min[2] + iz * j.step;
       const acc = new Float64Array(12);
-      let back = 0;
+      let back = 0, behind = 0, sees = 0; sown = (i * 0.754877) % 1;
       const jitter = ((i * 0.754877 + j.bounce * 0.37) % 1) * Math.PI * 2;
       for (let r = 0; r < j.rays; r++) {
         const y = 1 - (2 * (r + 0.5)) / j.rays, rad = Math.sqrt(1 - y * y), a = golden * r + jitter;
         const dx = Math.cos(a) * rad, dz = Math.sin(a) * rad;
         ray.origin.set(px, py, pz); ray.direction.set(dx, y, dz);
-        const h = bvh.raycastFirst(ray, THREE.DoubleSide);
-        if (!h) sk.sample(dx, y, dz, L);
+        const h = meet(ray);
+        if (!h) { sk.sample(dx, y, dz, L); if (y > 0) sees++; }
         else {
           const t = h.faceIndex!, isCloth = cloth[t] === 1;
           let nx = nrm[t * 3]!, ny = nrm[t * 3 + 1]!, nz = nrm[t * 3 + 2]!;
           const facing = nx * dx + ny * y + nz * dz;
-          if (facing > 0) { if (!isCloth && h.distance < 1.2) back++; nx = -nx; ny = -ny; nz = -nz; }
+          if (facing > 0) { if (!isCloth) { behind++; if (h.distance < 1.2) back++; } nx = -nx; ny = -ny; nz = -nz; }
           const hx = h.point.x + nx * 0.01, hy = h.point.y + ny * 0.01, hz = h.point.z + nz * 0.01;
           probe(hx + nx * 0.3, hy + ny * 0.3, hz + nz * 0.3, [nx, ny, nz], tmp);
           const nl = nx * sun.x + ny * sun.y + nz * sun.z;
@@ -159,8 +170,9 @@ if (isWorker) {
         const f = (lp.power / Math.max(d2, 0.5)) * (1 - (d / lp.radius) ** 4);
         for (let k = 0; k < 3; k++) { const e2 = lp.color[k]! * f; acc[k * 4]! += 0.25 * e2; acc[k * 4 + 1]! += (0.5 * e2 * lx) / d; acc[k * 4 + 2]! += (0.5 * e2 * ly) / d; acc[k * 4 + 3]! += (0.5 * e2 * lz) / d; }
       }
-      valid[i] = back / j.rays > 0.22 ? 0 : 1;
-      for (let k = 0; k < 12; k++) out[i * 12 + k] = acc[k]!;
+      // inside a house nobody can go into there's nothing but the backs of its walls, however far off they are
+      valid[i] = back / j.rays > 0.22 || behind / j.rays > 0.5 ? 0 : 1;
+      seen[i] = Math.round((255 * sees) / (j.rays / 2)); for (let k = 0; k < 12; k++) out[i * 12 + k] = acc[k]!;
     }
     self.postMessage("done");
   };
@@ -174,13 +186,15 @@ if (isWorker) {
     const { dim } = await scene(def.id, step), n = dim[0] * dim[1] * dim[2];
     const workers = Array.from({ length: threads }, () => new Worker(import.meta.url));
     let cur = new SharedArrayBuffer(n * 48), prev = new SharedArrayBuffer(n * 48);
-    const valid = new SharedArrayBuffer(n);
+    const valid = new SharedArrayBuffer(n), seen = new SharedArrayBuffer(n), sk = sky(def.sky.hdr, def.sky.sunAzimuth, def.sky.skyScale), open = new Float32Array(3), tmp = new Float32Array(3);
+    for (let i = 0; i < 400; i++) { const y = (i + 0.5) / 400, r = Math.sqrt(1 - y * y), a = i * 2.39996; sk.sample(Math.cos(a) * r, y, Math.sin(a) * r, tmp); for (let k = 0; k < 3; k++) open[k]! += (tmp[k]! * y * 2 * Math.PI) / 400; }
     for (let b = 0; b < BOUNCES; b++) {
       let next = 0; const chunk = 512;
       await Promise.all(workers.map((w) => new Promise<void>((res, rej) => {
-        const go = () => { if (next >= n) return res(); const from = next; next += chunk; w.postMessage({ map: def.id, step, rays, shared: cur, prev, valid, from, to: Math.min(n, from + chunk), bounce: b }); };
+        const go = () => { if (next >= n) return res(); const from = next; next += chunk; w.postMessage({ map: def.id, step, rays, shared: cur, prev, valid, seen, from, to: Math.min(n, from + chunk), bounce: b }); };
         w.onmessage = go; w.onerror = (e) => rej(e); go();
       })));
+      if (b === BOUNCES - 1) lift(new Float32Array(cur), new Uint8Array(seen), open);
       dilate(new Float32Array(cur), new Uint8Array(valid), dim);
       [cur, prev] = [prev, cur];
       console.log(`${def.id} bounce ${b + 1}/${BOUNCES} ${((performance.now() - t0) / 1000).toFixed(1)}s`);
@@ -192,13 +206,19 @@ if (isWorker) {
     const planar = new Uint16Array(n * 12);
     for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) for (let k = 0; k < 4; k++) planar[(c * n + i) * 4 + k] = half[i * 12 + c * 4 + k]!;
     writeFileSync(`public/bake/${def.id}.bin`, Bun.gzipSync(new Uint8Array(planar.buffer)));
-    const sk = sky(def.sky.hdr, def.sky.sunAzimuth, def.sky.skyScale);
-    const open = new Float32Array(3), tmp = new Float32Array(3);
-    for (let i = 0; i < 400; i++) { const y = (i + 0.5) / 400, r = Math.sqrt(1 - y * y), a = i * 2.39996; sk.sample(Math.cos(a) * r, y, Math.sin(a) * r, tmp); for (let k = 0; k < 3; k++) open[k]! += (tmp[k]! * y * 2 * Math.PI) / 400; }
     writeFileSync(`public/bake/${def.id}.json`, JSON.stringify({ dim, step, min: def.bounds.min, sun: sk.sun, skyTurn: sk.turn, openSky: [...open] }));
     console.log(def.id, { dim, probes: n, sunElevationDeg: +((sk.elev * 180) / Math.PI).toFixed(1), openSky: [...open].map((x) => +x.toFixed(2)), seconds: +((performance.now() - t0) / 1000).toFixed(1) });
   }
   process.exit(0);
+}
+
+/** Brings shade that can see some sky up to SHADE, with light the colour of the sky and mostly from above. Rooms keep the dark they have. */
+function lift(d: Float32Array, seen: Uint8Array, open: Float32Array) {
+  const lum = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b, sky = lum(open[0]!, open[1]!, open[2]!);
+  for (let i = 0; i < seen.length; i++) {
+    const o = i * 12, short = SHADE * sky - lum(d[o]!, d[o + 4]!, d[o + 8]!), t = Math.min(1, Math.max(0, (seen[i]! / 255 - 0.01) / 0.05)); if (short <= 0 || !t) continue;
+    for (let k = 0; k < 3; k++) { const add = (short * t * t * (3 - 2 * t) * open[k]!) / sky; d[o + k * 4]! += add; d[o + k * 4 + 2]! += add * 0.5; }
+  }
 }
 
 /** Probes buried in walls copy their open neighbours so interpolation does not bleed darkness. */
