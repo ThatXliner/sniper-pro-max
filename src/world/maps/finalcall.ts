@@ -8,17 +8,17 @@ import { pendant, seating, signboard, tubeLight } from "../parts/inside";
 import { lit } from "../parts/moods";
 import { hash } from "../parts/mesh";
 import { Plan } from "../parts/plan";
-import { instead, luck, seen, stain } from "../parts/hand";
+import { instead, luck, pare, seen, stain } from "../parts/hand";
 import { cone } from "../parts/odds";
 import { coat, roundMark, roundRail, roundStrip, within, type Drum } from "../parts/round";
 import { unseen } from "../shapes";
 import { conveyor, tank } from "../parts/steel";
 import * as Ride from "../parts/vehicles";
 import { landing, rail, runOf, stairs, takeoff } from "../parts/ways";
-import { barriers, level, lampPost } from "../parts/yard";
+import { barriers as fences, level, lampPost } from "../parts/yard";
 import { tubes } from "../parts/lamps";
-import { crate, lids } from "./finalcall/crate";
-import { away, below, thin } from "./finalcall/shape";
+import { crate, lids, walls } from "./finalcall/crate";
+import { away, inside, thin } from "./finalcall/shape";
 import { console, drum } from "./finalcall/cab";
 import { advert, balustrade, bar, brewer, ceiling, clock, counter, flights, lockers, notices, onWall, plans, radiator, routes, scanner, stock, stripe, track, tub } from "./finalcall/indoors";
 import { pile } from "./finalcall/luggage";
@@ -33,7 +33,7 @@ import { dock, island, rack, tin, trolley, trough, tug } from "./finalcall/ramp"
 const plan = new Plan("mirror"), flatland = level(0), TAU = Math.PI * 2;
 /** A sign that still reads the right way round on the mirrored side. */
 function sign(f: Parameters<typeof signboard>[0], text: string, u: number, y: number, size: number, o: Parameters<typeof signboard>[5] = {}) {
-  const n = f.side[1] === "+" ? 1 : -1, X = f.side[0] === "x", put = () => thin(f.k, () => signboard(f, text, u, y, size, o), (_x, _y, _z, nx, ny, nz) => (X ? nx : nz) * n < -0.5 || (Math.abs(ny) < 0.98 && (X ? nx : nz) * n < 0.5 && Math.abs(ny) < 2 && false)), back = plan.by(false, true); if (!back) put(); else if (f.side[0] === "z") plan.at({ x: 2 * u, flip: true }, put); else plan.at({ z: 2 * u, yaw: Math.PI, flip: true }, put);
+  const n = f.side[1] === "+" ? 1 : -1, X = f.side[0] === "x", put = () => thin(f.k, () => signboard(f, text, u, y, size, o), (_x, _y, _z, nx, _ny, nz) => (X ? nx : nz) * n < -0.5), back = plan.by(false, true); if (!back) put(); else if (f.side[0] === "z") plan.at({ x: 2 * u, flip: true }, put); else plan.at({ z: 2 * u, yaw: Math.PI, flip: true }, put);
 }
 const W = -26, E = 2, L = 60, F = 5, R = 13, EDGE = 49, END = 80; // terminal walls, its half length, concourse floor, roof valleys, the map
 const GATE = 34, NOSE = 27.25, GEAR = 3.35, SILL = GEAR - 0.78, DOOR = NOSE - 7.5, WALK = 37.7, TIP = GEAR - 0.12, POD = 3.2, TOP = 17, PORCH = 2.4;
@@ -41,12 +41,24 @@ const WHITE = 0xf4f2ec, STEEL = 0x6a7a84, ORANGE = 0xe08a34, BLUE = 0x2f6f9a;
 const own = () => plan.by(ORANGE, BLUE);
 
 // ---------------------------------------------------------------- the shared parts, without what nobody can see of them
-/** A vehicle without its underside. */
-const trim = <A extends unknown[]>(f: (k: Kit, p: V3, ...a: A) => unknown) => (k: Kit, p: V3, ...a: A) => thin(k, () => f(k, p, ...a), below(p[1])), car = trim(Ride.car), van = trim(Ride.van), bus = trim(Ride.bus), boxTruck = trim(Ride.boxTruck), { airliner, smallPlane } = Ride;
-/** Shut ones have their ribs in the paint. Open ones keep theirs, but not in the roof. */
+/** Vehicles without their undersides or the halves of the wheels that are up inside them. */
+const { airliner, smallPlane } = Ride, car = (k: Kit, p: V3, yaw: number, o: Parameters<typeof Ride.car>[3] & { kind: "hatch" | "saloon" | "estate" }) => { const L = o.kind === "hatch" ? 1.95 : 2.2; thin(k, () => Ride.car(k, p, yaw, o), inside(p, yaw, 0.87, 0.31, [-L + 0.72, L - 0.78])); };
+const van = (k: Kit, p: V3, yaw: number, o: Parameters<typeof Ride.van>[3]) => thin(k, () => Ride.van(k, p, yaw, o), inside(p, yaw, 0.94, 0.36, [-1.6, 1.62])), bus = (k: Kit, p: V3, yaw: number, o: Parameters<typeof Ride.bus>[3]) => { const hid = inside(p, yaw, 1.24, 0.48, [-3.4, 3.05], 0.7); thin(k, () => Ride.bus(k, p, yaw, o), (x, y, z, nx, ny, nz, top, s) => (s === "cloth" && y < p[1] + 1.24 && ny < -0.2) || hid(x, y, z, nx, ny, nz, top, s)); }, boxTruck = (k: Kit, p: V3, yaw: number, o: Parameters<typeof Ride.boxTruck>[3]) => thin(k, () => Ride.boxTruck(k, p, yaw, o), inside(p, yaw, 1.04, 0.45, [2.6]));
+/** The ribs are in the paint, not bent out of it: 3600 triangles each otherwise. Open ones keep the shared frame, floor and doors. */
 function container(k: Kit, x: number, y: number, z: number, L: number, axis: "x" | "z", o: Parameters<typeof can>[6]) {
-  if (!o.open) return instead(k, () => can(k, x, y, z, L, axis, o), (g) => crate(g, x, z, L, axis, o.tint)); const X = axis === "x"; thin(k, () => can(k, x, y, z, L, axis, o), (a, b, c, _nx, ny) => (b < y + 0.2 && ny < 0.5 && ny < -0.5) || (b > y + 2.52 && Math.abs(ny) > 0.3 && Math.abs(X ? c - z : a - x) < 1.13 && Math.abs(X ? a - x : c - z) < L / 2 - 0.13)); seen(k, (g) => lids(g, x, z, L, X ? 0 : Math.PI / 2, o.tint, true));
+  if (!o.open) return instead(k, () => can(k, x, y, z, L, axis, o), (g) => crate(g, x, z, L, axis, o.tint)); const X = axis === "x"; thin(k, () => can(k, x, y, z, L, axis, o), (a, b, c, _nx, ny, _nz, top) => (b < y + 0.2 && ny < -0.5) || ((X ? Math.abs(a - x) : Math.abs(c - z)) < L / 2 - 0.13 && ((b > y + 2.52 && Math.abs(ny) > 0.3) || (Math.abs(ny) < 0.1 && top > y + 2.3 && Math.abs(X ? c - z : a - x) < 1.225 && Math.abs(X ? c - z : a - x) > 1.1 && b > y + 0.3 && b < y + 2.3)))); seen(k, (g) => { lids(g, x, z, L, X ? 0 : Math.PI / 2, o.tint, true); walls(g, x, z, L, X ? 0 : Math.PI / 2, o.tint); });
 }
+/** Seats without the undersides, which are too low to see. */
+const sat = (k: Kit, x: number, y: number, z: number, ...a: Parameters<typeof seating> extends [Kit, number, number, number, ...infer R] ? R : never) => thin(k, () => seating(k, x, y, z, ...a), (_x, h, _z, _nx, ny) => ny < -0.4 && h < y + 0.7);
+/** What faces away from the airfield, or is behind the wall at its end: the sheds' backs, their feet, and the thin edges of their window bars. */
+const behind = (x: number, y: number, z: number, nx: number, ny: number, nz: number, top: number, s: string) => top < 1.5 || (z > END + 11.5 && ny < 0.2) || (nz > -0.3 && (s === "enamel" || s === "pane")) || away(x, y, z, nx, ny, nz);
+/** Airliners across the runway: their cabins only show at the doors. */
+const far = (k: Kit, p: V3, yaw: number, stripe: number) => { const c = Math.cos(yaw), q = Math.sin(yaw); thin(k, () => airliner(k, p, yaw, { gear: true, stripe, lit: false, seats: false }), (x, y, z, nx, ny, nz, _t, s) => { const v = (x - p[0]) * q + (z - p[2]) * c; return (s === "panel" && Math.min(Math.abs(v - 7), Math.abs(v + 8)) > 2.2) || away(x, y, z, nx, ny, nz); }); };
+const barriers = (k: Kit, ...a: Parameters<typeof fences> extends [Kit, ...infer R] ? R : never) => thin(k, () => fences(k, ...a), (_x, y, _z, _nx, ny) => ny < -0.7 && y % F < 0.85);
+/** Lines on the ground: only their tops. */
+const painted = (_x: number, ny: number) => ny < 0.9;
+/** Boxes that stand with their ends against something. */
+const caps = (_x: number, ny: number) => Math.abs(ny) > 0.9;
 
 // ---------------------------------------------------------------- small things an airport is full of
 function bag(k: Kit, x: number, y: number, z: number, yaw = k.rand(0, 3), flat = false) {
@@ -87,7 +99,7 @@ const CHUTE: Rect = [-24.4, -22.3, 17.4, 26], WELL: Rect = [-20, -4, -9, 9];
 function terminal(k: Kit) {
   // two floors
   k.slab("slab", W, E, -0.4, 0.012, 0, L, { bevel: 0, tint: 0xd8d4cc }); for (const [a, b, c, d] of around([W, E, 0, L], [WELL, CHUTE])) { k.slab("floorTile", a, b, F - 0.08, F, c, d, { bevel: 0, tint: 0xe8e4dc }); k.slab("concrete", a, b, F - 0.4, F - 0.08, c, d, { bevel: 0, tint: 0xd8d8d4 }); }
-  for (const z of [6, 18, 30, 42, 54]) for (const x of [-21, -3]) { k.cyl("limewash", x, 0, z, 0.42, 0.42, F - 0.4, 18, { tint: 0xe8e4da }); if (z !== 18 || x !== -21) k.cyl("limewash", x, F, z, 0.36, 0.36, R - F, 18, { tint: WHITE }); for (const e of [-1, 1]) beam(k, paint("enamel", WHITE), [x, R - 1.8, z], [x + (x < -10 ? 1 : -1) * 4, R - 0.1, z + e * 2.4], 0.16, 0.2); }
+  for (const z of [6, 18, 30, 42, 54]) for (const x of [-21, -3]) { pare(k, () => { k.cyl("limewash", x, 0, z, 0.42, 0.42, F - 0.4, 18, { tint: 0xe8e4da }); if (z !== 18 || x !== -21) k.cyl("limewash", x, F, z, 0.36, 0.36, R - F, 18, { tint: WHITE }); }, caps); for (const e of [-1, 1]) beam(k, paint("enamel", WHITE), [x, R - 1.8, z], [x + (x < -10 ? 1 : -1) * 4, R - 0.1, z + e * 2.4], 0.16, 0.2); }
   gateWall(k); kerbWall(k); ends(k); folds(k); hall(k); concourse(k);
   // what's on the walls and round the columns
   seen(k, (g) => {
@@ -142,11 +154,11 @@ function hall(k: Kit) {
 }
 function concourse(k: Kit) {
   // two flights up from the hall, side by side, their feet in the middle
-  for (const x of [-15.75, -8.25]) stairs(k, x, 0, 1.75, "z+", 1.9, F, { kind: "open", rails: [1, -1], run: 7.2, m: paint("tread", 0xe8ecf0) }); const [a, b, , d] = WELL;
+  for (const x of [-15.75, -8.25]) thin(k, () => stairs(k, x, 0, 1.75, "z+", 1.9, F, { kind: "open", rails: [1, -1], run: 7.2, m: paint("tread", 0xe8ecf0) }), (_x, _y, _z, _nx, ny, nz, _t, s) => s === "tread" && (nz > 0.6 || (ny < -0.6 && ny > -0.8))); const [a, b, , d] = WELL;
   for (const [p, q] of [[a, -16.8], [-14.7, -9.3], [-7.2, b]] as V2[]) rail(k, [p, F, d], [q, F, d], "bars", 0x5a6a74); for (const x of [a, b]) rail(k, [x, F, 0], [x, F, d], "bars", 0x5a6a74);
   kiosk(k, -12, 24, F, 6, 4.4, "KELP COFFEE", own()); kiosk(k, -11.4, 50, F, 5, 4, plan.by("LAST SOCKS", "SMALL WHALES"), plan.by(0x3f7a5a, 0xb84a3a));
   // seats at the gates, in banks of two rows back to back
-  for (const [x, z] of [[-3.8, 15], [-3.8, 27], [-4.6, 51]] as const) for (const e of [-1, 1]) seating(k, x, F, z + e * 0.5, e > 0 ? 0 : Math.PI, 1, 4, { tint: plan.by(0xb0632c, 0x2f5f7f) }); for (const z of [21, 45]) seating(k, -18, F, z, Math.PI / 2, 2, 4, { tint: plan.by(0xb0632c, 0x2f5f7f) });
+  for (const [x, z] of [[-3.8, 15], [-3.8, 27], [-4.6, 51]] as const) for (const e of [-1, 1]) sat(k, x, F, z + e * 0.5, e > 0 ? 0 : Math.PI, 1, 4, { tint: plan.by(0xb0632c, 0x2f5f7f) }); for (const z of [21, 45]) sat(k, -18, F, z, Math.PI / 2, 2, 4, { tint: plan.by(0xb0632c, 0x2f5f7f) });
   // moving walkway: something to get low behind, with a long view down it
   instead(k, () => { for (const e of [-1, 1]) { k.slab("panel", -7.4 + e * 1.0 - 0.08, -7.4 + e * 1.0 + 0.08, F, F + 0.92, 30, 44, { bevel: 0.02 }); k.slab("rubber", -7.4 + e * 1.0 - 0.13, -7.4 + e * 1.0 + 0.13, F + 0.92, F + 0.98, 29.7, 44.3, { bevel: 0.02, solid: false }); } }, (g) => { for (const e of [-1, 1]) balustrade(g, -7.4 + e, F, 30, 44); track(g, -7.4, F, 29.4, 44.6, 1.8); }); k.slab("tread", -8.3, -6.5, F + 0.002, F + 0.03, 29.4, 44.6, { bevel: 0, tint: 0xb8c0c8 });
   // the lounge, for people with the right card
@@ -244,12 +256,12 @@ function weathered(k: Kit, x: number, y: number) {
 
 // ---------------------------------------------------------------- the kerb, and the road over it
 function kerb(k: Kit) {
-  k.slab("asphalt", -52, W, -0.4, 0, 0, END + 4, { bevel: 0, tint: 0xd0ccc8 }); k.slab("slab", -30, W, 0, 0.14, 0, 58, { tint: 0xd8d4cc, bevel: 0.02 }); for (const x of [-43.6, -34.4]) for (let z = 1; z < END; z += 4) k.slab("limewash", x - 0.07, x + 0.07, 0.002, 0.012, z, z + 2, { solid: false, bevel: 0, tint: 0xe8e4dc });
+  k.slab("asphalt", -52, W, -0.4, 0, 0, END + 4, { bevel: 0, tint: 0xd0ccc8 }); k.slab("slab", -30, W, 0, 0.14, 0, 58, { tint: 0xd8d4cc, bevel: 0.02 }); pare(k, () => { for (const x of [-43.6, -34.4]) for (let z = 1; z < END; z += 4) k.slab("limewash", x - 0.07, x + 0.07, 0.002, 0.012, z, z + 2, { solid: false, bevel: 0, tint: 0xe8e4dc }); }, painted);
   const x0 = -40, x1 = W - 0.18, z1 = 36, z2 = 62, T = 0.55, m = paint("concrete", 0xd8d4cc); k.slab("asphalt", x0, x1, F - 0.1, F, 0, z1, { bevel: 0, tint: 0xc8c4c0 }); k.slab("concrete", x0, x1, F - T, F - 0.1, 0, z1, { bevel: 0, tint: 0xd8d4cc }); prism(k, paint("asphalt", 0xc8c4c0), "x", x0, x1 - 4, [[z1, F], [z2, 0], [z2, -0.1], [z1, F - 0.1]]); prism(k, m, "x", x0, x1 - 4, [[z1, F - 0.1], [z2, -0.1], [z2, -0.3], [z1, F - T]]);
   k.slab("limewash", -33.1, -32.9, F, F + 0.01, 1, z1, { solid: false, bevel: 0, tint: 0xe8e4dc }); k.slab("slab", -28.6, x1, F, F + 0.12, 0, z1 - 0.4, { tint: 0xe0dcd4, bevel: 0.02 }); k.slab("concrete", x1 - 4, x1, F, F + 0.95, z1 - 0.3, z1, { bevel: 0.03, tint: WHITE });
   // parapets, and a gap in one where a coach went through
   for (const [a, b] of [[0, 17], [20.5, z1]] as const) k.slab("concrete", x0, x0 + 0.3, F, F + 0.95, a, b, { bevel: 0.03, tint: WHITE }); barriers(k, level(F), [[x0 + 1.2, 16.6], [x0 + 1.2, 20.8]], "striped"); for (const x of [x0 + 0.15, x1 - 4.15]) { prism(k, paint("concrete", WHITE), "x", x - 0.15, x + 0.15, [[z1, F], [z2, 0], [z2, 0.9], [z1, F + 0.95]]); }
-  for (const z of [4, 14, 24, 34]) for (const x of [-38, -32]) { k.cyl("concrete", x, 0, z, 0.5, 0.5, F - T - 0.5, 16, { tint: 0xd0ccc4 }); if (x === -38) k.box("concrete", -34.5, F - T - 0.6, z, 9.4, 0.6, 1.1, { tint: 0xc8c4bc, bevel: 0.04 }); }
+  for (const z of [4, 14, 24, 34]) for (const x of [-38, -32]) { pare(k, () => k.cyl("concrete", x, 0, z, 0.5, 0.5, F - T - 0.5, 16, { tint: 0xd0ccc4 }), caps); if (x === -38) k.box("concrete", -34.5, F - T - 0.6, z, 9.4, 0.6, 1.1, { tint: 0xc8c4bc, bevel: 0.04 }); }
   // taxis up top, buses below
   const TAXI = 0xe8b830; car(k, [-31, F, 13], 0.03, { tint: TAXI, kind: "saloon" }); car(k, [-31, F, 23], -0.02, { tint: TAXI, kind: "saloon" }); car(k, [-36.4, F, 7], 3.1, { tint: 0x7a2f3a, kind: "estate" }); van(k, [-36.6, F, 28], 3.2, { tint: own() }); car(k, [-35.4, (F * (62 - 47)) / 26, 47], 3.1, { tint: 0x4a6a4a, kind: "hatch" }); bus(k, [-45.4, 0, 14], 0.02, { tint: own() }); bus(k, [-45.6, 0, 47], 3.13, { tint: 0xe8e4d8 }); car(k, [-34.6, 0, 9], 0.05, { tint: TAXI, kind: "saloon" }); car(k, [-34.8, 0, 17.4], -0.03, { tint: 0x3a3f46, kind: "estate" }); boxTruck(k, [-35, 0, 29], 0, { tint: 0x4a6a4a, box: 0xe8e6de, open: true });
   for (const [x, z, y] of [[-27.2, 12, F + 0.12], [-27.3, 23, F + 0.12], [-28.4, 40, 0.14], [-28.4, 14, 0.14]] as const) heap(k, x, y, z, 0.95); barriers(k, flatland, [[-42, 58], [-42, 66]]); barriers(k, flatland, [[-32, 65.6], [-24, 65.6]]); barriers(k, flatland, [[-47, 30.6], [-41, 30.6]], "striped"); for (const z of [21, 52]) { instead(k, () => { k.box("panel", -28.2, 0.14, z, 1.6, 2.3, 0.2); k.box("zinc", -28.8, 2.44, z + 1.6, 3.2, 0.12, 4); }, (g) => shelter(g, -28.2, 0.14, z, own(), 1)); for (const u of [0.2, 3]) k.box("enamel", -30, 0.14, z + u, 0.1, 2.3, 0.1, { tint: STEEL }); }
@@ -261,7 +273,7 @@ function kerb(k: Kit) {
 /** The service yard at each end, where people start. */
 function yard(k: Kit) {
   k.slab("asphalt", W, E, -0.4, 0, L, END + 4, { bevel: 0, tint: 0xd8d4d0 }); const pale = plan.by(0xf0dcc0, 0xc8dce8); container(k, -23, 0, 70, 12.19, "z", { tint: own(), open: true }); container(k, 5.4, 0, 71, 6.06, "z", { tint: pale }); van(k, [-14.6, 0, 66.4], 1.3, { tint: pale }); boxTruck(k, [0, 0, 67.4], 1.7, { tint: own(), box: 0xf0ece4 }); uld(k, -7, 66.4, 0.2); uld(k, -7.1, 66.5, 0.1, 1.62); uld(k, -18.6, 66, 0); k.prop("portable_generator", -19.4, 0, 72, 0.4); heap(k, 9.6, 0, 74, 1.2); container(k, 27, 0, 72.4, 12.19, "x", { tint: own() }); container(k, 40, 0, 74, 12.19, "x", { tint: pale, open: true }); container(k, -38, 0, 74, 12.19, "x", { tint: pale });
-  for (const [x0, x1, s, n] of [[-48, -28, "factory", 2], [-26, -4, "shed", 2], [-2, 24, "factory", 2], [26, 52, "shed", 2]] as const) thin(k, () => mass(k, { x0, x1, z0: END + 3, z1: END + 14, style: s, floors: n, faces: ["z-"], doors: [["z-", (x0 + x1) / 2, 0, { shut: true }]] }), away); k.slab("oldBrick", -52, 52, -0.3, 2.8, END + 0.5, END + 0.9, { bevel: 0, tint: 0xe0d4cc }); k.slab("limewash", -52, 52, 2.8, 2.95, END + 0.4, END + 1, { bevel: 0.02, tint: WHITE });
+  for (const [x0, x1, s, n] of [[-48, -28, "factory", 2], [-26, -4, "shed", 2], [-2, 24, "factory", 2], [26, 52, "shed", 2]] as const) thin(k, () => mass(k, { x0, x1, z0: END + 3, z1: END + 14, style: s, floors: n, faces: ["z-"], doors: [["z-", (x0 + x1) / 2, 0, { shut: true }]] }), behind); k.slab("oldBrick", -52, 52, -0.3, 2.8, END + 0.5, END + 0.9, { bevel: 0, tint: 0xe0d4cc }); k.slab("limewash", -52, 52, 2.8, 2.95, END + 0.4, END + 1, { bevel: 0.02, tint: WHITE });
   for (let z = 1; z < END; z += 3.2) { instead(k, () => k.slab("shutter", EDGE + 1.2, EDGE + 1.35, 0, 1.9, z, z + 3, { bevel: 0 }), (g) => fence(g, EDGE + 1.2, z, 3, 0.2, Math.floor(z / 3.2) % 2 ? 0xe06a34 : WHITE)); beam(k, paint("enamel", STEEL), [EDGE + 1.3, 1.5, z + 1.5], [EDGE + 2.6, 0, z + 1.5], 0.1); }
 }
 function middle(k: Kit) {
@@ -272,7 +284,7 @@ function middle(k: Kit) {
   board(k, { k, side: "x+", at: W + 0.2 }, 0, F + 3.6, ["LISBON      LATE", "MALTA         LATE", "TOKYO         LATE", "YOUR HAT    LOST"]); beam(k, c, [-20, R - 0.6, 0], [-4, R - 0.6, 0], 0.3, 0.5);
   heap(k, 13.6, 0, 0, 1.6); for (const e of [-1, 1]) { uld(k, 20, e * 3, 0.2 * e); uld(k, 6, e * 2.6, 1.5); van(k, [48 - 0.6 - 0.4, 0, e * 14], 0.05, { tint: 0xe8c040 }); } car(k, [-46, 0, 0], 0, { tint: 0xe8b830, kind: "saloon" }); heap(k, -36, F, 0, 1.2); k.box("concrete", -31, 0, 0, 2.6, 1, 1.2, { tint: WHITE }); seen(k, (g) => blockade(g, [-31, 0, 0], [2.6, 1, 1.2]));
   // beyond the fence: grass, a runway, planes going nowhere, hills
-  k.slab("meadow", 52, 260, -0.5, -0.06, -260, 260, { bevel: 0, solid: false, tint: 0xf0f4d8 }); k.slab("asphalt", 92, 122, -0.4, -0.02, -260, 260, { bevel: 0, solid: false, tint: 0xc8c8cc }); for (let z = -240; z < 240; z += 14) k.slab("limewash", 106.4, 107.6, -0.02, 0, z, z + 7, { bevel: 0, solid: false }); thin(k, () => { airliner(k, [84, 0, -44], 0.3, { gear: true, stripe: 0x4a7a4a, lit: false, seats: false }); airliner(k, [106, 0, 60], 3.14, { gear: true, stripe: 0xb03a34, lit: false, seats: false }); }, away);
+  k.slab("meadow", 52, 260, -0.5, -0.06, -260, 260, { bevel: 0, solid: false, tint: 0xf0f4d8 }); k.slab("asphalt", 92, 122, -0.4, -0.02, -260, 260, { bevel: 0, solid: false, tint: 0xc8c8cc }); pare(k, () => { for (let z = -240; z < 240; z += 14) k.slab("limewash", 106.4, 107.6, -0.02, 0, z, z + 7, { bevel: 0, solid: false }); }, painted); far(k, [84, 0, -44], 0.3, 0x4a7a4a); far(k, [106, 0, 60], 3.14, 0xb03a34);
   for (const s of [-1, 1]) { k.slab("asphalt", -260, 52, -0.5, -0.06, s * (END + 1), s * 260, { bevel: 0, solid: false, tint: 0xc8c8c4 }); } k.slab("meadow", -260, -52, -0.5, -0.07, -END - 1, END + 1, { bevel: 0, solid: false, tint: 0xe0e8c8 }); thin(k, () => horizon(k, "hills", { r: 280, tint: 0xf0f4e8, high: 0.7 }), away);
   for (const s of [-1, 1]) { k.clip(Math.min(s * EDGE, s * (EDGE + 3)), Math.max(s * EDGE, s * (EDGE + 3)), -1, 40, -END - 3, END + 3); k.clip(-EDGE - 3, EDGE + 3, -1, 40, Math.min(s * END, s * (END + 3)), Math.max(s * END, s * (END + 3))); } k.clip(-EDGE - 3, EDGE + 3, 40, 41, -END - 3, END + 3);
 }

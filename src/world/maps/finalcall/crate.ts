@@ -11,6 +11,8 @@ const PI = Math.PI, W = 2.44, H = 2.59;
 const ribbed = (s: Spot, w: number, z: number, tint: number) => { const low = blend(tint, 0x3a2a1c, 0.45), a = w / 2, y = 0.14, m = 0.5, t = H - 0.1; sheet(s, "corrugated", [[-a, y, z], [a, y, z], [a, m, z], [-a, m, z]], [low, low, tint, tint], { fine: 0.8 }); sheet(s, "corrugated", [[-a, m, z], [a, m, z], [a, t, z], [-a, t, z]], tint, { fine: 0.8 }); };
 /** The roof, and the ceiling under it when you can walk in. */
 export function lids(g: Kit, x: number, z: number, L: number, yaw: number, tint: number, under: boolean) { const s = spotAt(g, [x, 0, z], yaw + PI / 2), a = W / 2 - 0.06, b = L / 2 - 0.1, up = H - 0.012; sheet(s, "corrugated", [[-a, up, b], [a, up, b], [a, up, -b], [-a, up, -b]], blend(tint, 0x6a5a48, 0.25), { fine: 0.8 }); if (under) sheet(s, "corrugated", [[-a, H - 0.05, -b], [a, H - 0.05, -b], [a, H - 0.05, b], [-a, H - 0.05, b]], blend(tint, 0, 0.2), { fine: 0.8 }); }
+/** The two long sides of one you can walk through, painted steel on the outside and dull on the inside. */
+export function walls(g: Kit, x: number, z: number, L: number, yaw: number, hex: number) { for (const f of [0, 1]) { const s = spotAt(g, [x, 0, z], yaw + f * PI), t = spotAt(g, [x, 0, z], yaw + f * PI + PI), D = W / 2; ribbed(s, L - 0.3, D - 0.03, near(luck([x, 0, z]), hex, 0.07)); ribbed(t, L - 0.3, 0.075 - D, blend(hex, 0, 0.15)); } }
 export function crate(g: Kit, x: number, z: number, L: number, axis: "x" | "z", hex: number) {
   const l = luck([x, 0, z]), tint = near(l, hex, 0.07), frame = blend(tint, 0, 0.22), yaw = axis === "x" ? 0 : PI / 2, code = `${l.pick(["KELP", "GULL", "MOTH", "WAIT"])} ${Math.floor(l(100000, 999999))}`; lids(g, x, z, L, yaw, tint, false);
   for (const f of [0, 1]) {

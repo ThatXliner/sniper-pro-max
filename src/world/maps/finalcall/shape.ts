@@ -14,19 +14,21 @@ export const spotAt = (g: Kit, at: V3, yaw = 0, pitch = 0, roll = 0): Spot => ({
 /** A spot inside another one. */
 export const inner = (s: Spot, at: V3, yaw = 0, pitch = 0, roll = 0): Spot => { const t = turned(at, yaw, pitch, roll); return { g: s.g, put: (p) => s.put(t.put(p)), way: (p) => s.way(t.way(p)) }; };
 
-/** Builds, then leaves out the triangles nobody can see. `hide` gets a corner of each, or its middle, and the way it really faces. The solid and the bake keep them. */
-export function thin(k: Kit, make: () => void, hide: (x: number, y: number, z: number, nx: number, ny: number, nz: number) => boolean) {
+/** Builds, then leaves out the triangles nobody can see. `hide` gets the middle of each, the way it really faces, its top and its surface. The solid and the bake keep them. */
+export function thin(k: Kit, make: () => void, hide: (x: number, y: number, z: number, nx: number, ny: number, nz: number, top: number, s: SurfaceId) => boolean) {
   const was = sizes(k); make(); for (const [s, b] of k.batches) {
     const [v0, i0] = was.get(s) ?? [0, 0], { idx, nor, pos } = b; if (pos.length === v0 * 3) continue; let w = i0;
     for (let i = i0; i < idx.length; i += 3) {
       const a = idx[i]! * 3, c = idx[i + 1]! * 3, d = idx[i + 2]! * 3, x = pos[a]!, y = pos[a + 1]!, z = pos[a + 2]!, ux = pos[c]! - x, uy = pos[c + 1]! - y, uz = pos[c + 2]! - z, vx = pos[d]! - x, vy = pos[d + 1]! - y, vz = pos[d + 2]! - z; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const m = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, f = nx * nor[a]! + ny * nor[a + 1]! + nz * nor[a + 2]! < 0 ? -1 / m : 1 / m; nx *= f; ny *= f; nz *= f;
-      if (hide(x + (ux + vx) / 3, y + (uy + vy) / 3, z + (uz + vz) / 3, nx, ny, nz)) continue; idx[w++] = idx[i]!; idx[w++] = idx[i + 1]!; idx[w++] = idx[i + 2]!;
+      if (hide(x + (ux + vx) / 3, y + (uy + vy) / 3, z + (uz + vz) / 3, nx, ny, nz, y + Math.max(0, uy, vy), s)) continue; idx[w++] = idx[i]!; idx[w++] = idx[i + 1]!; idx[w++] = idx[i + 2]!;
     }
     if (w < idx.length) { idx.length = w; squeeze(b, v0, i0); }
   }
 }
 /** Hides what faces away from every place inside the fence, up to over the tower. */
 export const away = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => Math.max(nx * (-51 - x), nx * (51 - x)) + Math.max(ny * -y, ny * (24 - y)) + Math.max(nz * (-82 - z), nz * (82 - z)) <= 0;
+/** Hides the inner parts of wheels: what is up inside a body `W` to each side, for wheels `r` high at `zs` along it. The black arch covers them outside. */
+export const inside = ([x, y, z]: V3, yaw: number, W: number, r: number, zs: readonly number[], up = 9) => { const c = Math.cos(yaw), q = Math.sin(yaw), under = below(y); return (a: number, b: number, d: number, nx: number, ny: number, nz: number, _top: number, s: SurfaceId) => { if (under(a, b, d, nx, ny)) return true; if ((s !== "tyre" && s !== "paint") || b < y + r + 0.02 || b > y + Math.min(up, r * 2 + 0.02)) return false; const u = Math.abs((a - x) * c - (d - z) * q), v = (a - x) * q + (d - z) * c; return u > 0.55 && u < W && zs.some((e) => Math.abs(v - e) < r); }; };
 /** Hides the undersides of something that stands on a floor at `y`: your eyes are never that low. */
 export const below = (y: number) => (_x: number, h: number, _z: number, _nx: number, ny: number) => ny < -0.7 && h < y + 0.85;
 
