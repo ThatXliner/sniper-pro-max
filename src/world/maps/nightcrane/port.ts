@@ -2,24 +2,12 @@ import type { Kit } from "../../kit";
 import { beam, paint, pole, unseen, type V2, type V3 } from "../../parts/forms";
 import { place } from "../../parts/plan";
 import { landing, rail, stairs } from "../../parts/ways";
-import { CAN_H, CAN_W, letters, paint as ink, rod, shade, textWidth, type Can } from "../../steelwork";
+import { CAN_H, CAN_W, letters, paint as ink, rod, shade, textWidth } from "../../steelwork";
 
 /** What stands in a container port: boxes, cranes, lorries and the lamps over them. */
 export type S = 1 | -1;
 const show = { solid: false, bevel: 0 } as const, plain = (tint: number) => paint("paint", tint);
 export const SODIUM = 0xffa24a, WHITE = 0xd4e6ff;
-
-/** A container for the upper tiers and the back rows, an eighth of the price of the real one: pressed sheet in the texture, a frame, and its name down both sides. */
-export function lite(k: Kit, x: number, y: number, z: number, L: number, axis: "x" | "z", c: Can, solid = true) {
-  const t = shade(c.tint, k.rand(0.86, 1.08)), frame = shade(t, 0.72), H = CAN_H, X = axis === "x", w = X ? L : CAN_W, d = X ? CAN_W : L, n = Math.round(L / 0.42);
-  k.box("shipPaint", x, y, z, w - 0.09, H - 0.02, d - 0.09, { tint: t, bevel: 0, solid: false }); if (solid) unseen(k, () => k.box("shipPaint", x, y, z, w, H, d, { tint: t, bevel: 0 }));
-  for (const a of [-1, 1]) {
-    for (let i = 0; i < n; i++) { const u = -L / 2 + (L * (i + 0.5)) / n, q = a * (CAN_W / 2 - 0.03); k.box("shipPaint", X ? x + u : x + q, y + 0.14, X ? z + q : z + u, X ? L / n - 0.17 : 0.03, H - 0.26, X ? 0.03 : L / n - 0.17, { ...show, tint: t }); }
-    for (const b of [0, H - 0.13]) { const q = a * (CAN_W / 2 - 0.05); k.box("shipPaint", X ? x : x + q, y + b, X ? z + q : z, X ? L : 0.1, 0.13, X ? 0.1 : L, { ...show, tint: frame }); const e = a * (L / 2 - 0.05); k.box("shipPaint", X ? x + e : x, y + b, X ? z : z + e, X ? 0.1 : CAN_W, 0.13, X ? CAN_W : 0.1, { ...show, tint: frame }); }
-    for (const b of [-1, 1]) k.box("shipPaint", x + (X ? a * (L / 2 - 0.07) : a * (CAN_W / 2 - 0.07)), y, z + (X ? b * (CAN_W / 2 - 0.07) : b * (L / 2 - 0.07)), 0.15, H, 0.15, { ...show, tint: frame });
-    if (c.brand) { const size = L > 8 ? 1.4 : 1.05, o = -textWidth(c.brand, size) / 2, f = X ? { o: [x + a * o, y + 0.55, z + a * CAN_W / 2] as V3, u: [a, 0, 0] as V3, v: [0, 1, 0] as V3, n: [0, 0, a] as V3 } : { o: [x + a * CAN_W / 2, y + 0.55, z - a * o] as V3, u: [0, 0, -a] as V3, v: [0, 1, 0] as V3, n: [a, 0, 0] as V3 }; ink(k, f, { tint: c.ink ?? 0xe8e6dc, shapes: letters(c.brand, 0, 0, size, 0.15).filter((q) => q.length < 8) }, 0.004); }
-  }
-}
 
 /** An open-topped container with both ends off: a trench in the air to run along, hidden from the sides and open to anybody above. */
 export function openTop(k: Kit, x: number, y: number, z: number, L: number, tint: number, name: string) {

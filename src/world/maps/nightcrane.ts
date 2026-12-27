@@ -5,8 +5,9 @@ import { horizon } from "../parts/ground";
 import { Plan } from "../parts/plan";
 import { bridge, landing, rail, ramp, stairs, takeoff, type StairOpts } from "../parts/ways";
 import { barriers, crates, fence, level, pallet } from "../parts/yard";
-import { CAN_H, FT20, FT40, container, letters, paint as ink, rod, textWidth, type Can } from "../steelwork";
-import { CRANE, SODIUM, WHITE, bollard, crane, dashes, hawser, lite, lorry, mast, openTop, stairTower, under, type S } from "./nightcrane/port";
+import { CAN_H, FT20, FT40, letters, paint as ink, rod, textWidth } from "../steelwork";
+import { CRANE, SODIUM, WHITE, bollard, crane, dashes, hawser, lorry, mast, openTop, stairTower, under, type S } from "./nightcrane/port";
+import { Stacks, loose, type Look } from "./nightcrane/box";
 
 /*
  * A container port on the night shift. From west to east: the ship, the quay under two cranes, three blocks of boxes with lanes between, the road, and the offices.
@@ -15,14 +16,15 @@ import { CRANE, SODIUM, WHITE, bollard, crane, dashes, hawser, lite, lorry, mast
  */
 const plan = new Plan("mirror"), show = { solid: false, bevel: 0 } as const, sides: readonly S[] = [1, -1];
 const DECK = 4.4, HOLD = -0.2, SEA = -3.2, PONT = -1.6, HULL: V2 = [-53, -37], QUAY = -34, EAST = 48.6, END = 80, T1 = CAN_H, T2 = CAN_H * 2, T3 = CAN_H * 3;
-const c = (tint: number, brand?: string, dark = 0xe8e6dc): Can => ({ tint, brand, ink: dark });
+const c = (tint: number, brand?: string, dark = 0xe8e6dc): Look => ({ tint, brand, ink: dark });
 const COLD = [c(0x2f8f98, "TARN"), c(0x33558c, "GANNET"), c(0xd0d4cc, "ORSKA", 0x2b4468), c(0x2f8f98, "TARN"), c(0x5f9fb8, "SMELT"), c(0x33558c), c(0x5a8a5c, "FEN")], WARM = [c(0xb04a32, "VOLE"), c(0xd08a30, "HERON"), c(0xd0c8b4, "ORSKA", 0x7a2f2a), c(0xb04a32, "VOLE"), c(0x8a3a3c, "MADDER"), c(0xd08a30), c(0x9a6a44, "FALLOW")];
 const both = (y: number, extra: Parameters<Plan["row"]>[1], ...list: [number, number, number, number][]) => { for (const s of sides) plan.row(y, extra, ...list.map(([a, b, p, q]): [number, number, number, number] => [a, s * b, p, s * q])); };
 
-let nth = 0;
-/** One box of a stack. `tier` 0 is on the ground. The dear ones go where people run past them. */
-function can(k: Kit, s: S, x: number, y: number, z: number, L: number, o: { axis?: "x" | "z"; open?: boolean; dear?: boolean; pick?: number } = {}) {
-  const set = s > 0 ? COLD : WARM, q = set[(o.pick ?? nth++) % set.length]!, axis = o.axis ?? "z"; if (o.open || o.dear) container(k, x, y, s * z, L, axis, { ...q, open: o.open, doors: (axis === "z" ? -s : 1) as 1 | -1 }); else lite(k, x, y, s * z, L, axis, q);
+const LOAD = { x: 0, y: 1.2, axis: "z", doors: -1, sat: true } as const;
+let nth = 0; const boxes = new Stacks();
+/** One box of a stack. The `dear` ones have small print too: they stand where people run past. `air` ones hang. */
+function can(k: Kit, s: S, x: number, y: number, z: number, L: number, o: { axis?: "x" | "z"; open?: boolean; dear?: boolean; pick?: number; blind?: boolean; cold?: boolean; air?: boolean } = {}) {
+  const set = s > 0 ? COLD : WARM, look = set[(o.pick ?? nth++) % set.length]!, axis = o.axis ?? "z"; boxes.put(k, { x, y, z: s * z, L, axis, look, doors: axis === "z" ? (-s as S) : 1, open: o.open, near: o.dear, cold: o.cold, sat: !o.air && ![T1, T2, DECK + 0.95 + T1].includes(y), blind: o.blind ? (s > 0 ? "z+" : "z-") : undefined });
 }
 
 // ---------------------------------------------------------------- the ground, the quay wall and the sea
@@ -94,7 +96,7 @@ function quay(k: Kit) {
   for (const x of [CRANE.water, CRANE.land]) { k.slab("plating", x - 0.07, x + 0.07, -0.02, 0.035, -END, END, { ...show, tint: 0xb0b4b4 }); for (const e of [-0.3, 0.3]) k.slab("limewash", x + e - 0.05, x + e + 0.05, -0.02, 0.012, -END, END, { ...show, tint: 0xd8a830 }); }
   for (const s of sides) {
     crane(k, s, s > 0 ? { main: 0x3a7fb4, dark: 0x274f70, shell: 0xb8d0e0 } : { main: 0xc8543a, dark: 0x7c3628, shell: 0xe8c8b0 });
-    const { x, y, z } = CRANE.box; can(k, s, x, y, z, FT40, { open: true, pick: 1 });
+    const { x, y, z } = CRANE.box; can(k, s, x, y, z, FT40, { open: true, pick: 1, air: true });
     under(k, -22, 15.9, s * CRANE.z, 330, 34); under(k, -44, 15.9, s * CRANE.z, 260, 32, WHITE); for (const x of [CRANE.house[0] - 2, CRANE.house[1] + 2]) k.lamp([x, CRANE.boom + 3.4, s * CRANE.z], 0xffd0a0, 26, 10); under(k, -30, 7.4, s * (CRANE.z + 5), 70, 17); under(k, -17, 7.4, s * (CRANE.z - 5), 70, 17);
     // hatch covers set down on the quay, waiting to go back on
     for (const [cx, cz, n] of [[-23.4, 7, 2], [-19.5, 49.5, 3], [-26, 66, 2]] as const) for (let i = 0; i < n; i++) { k.box("shipPaint", cx + i * 0.12, i * 0.52, s * cz, 7.4, 0.42, 4.6, { tint: i % 2 ? 0x4f6c6a : 0x5c7a78, bevel: 0.04 }); if (i) for (const e of [-1, 1]) k.box("wood", cx + e * 2.8, i * 0.52 - 0.1, s * cz, 0.3, 0.1, 4.4, { ...show, tint: 0xb39c80 }); }
@@ -134,14 +136,14 @@ function stacks(k: Kit) {
     stairs(k, B[2], 0, s * 64.5, s > 0 ? "z-" : "z+", 1.7, T2, { ...iron, run: 7.38 });
     // across the lanes: a steel bridge one way, a loaded lorry to hop over the other
     bridge(k, [9.4, T2, s * 34.6], [15.5, T2, s * 34.6], { kind: "steel", w: 2.2, tint: 0xd8a830 });
-    lorry(k, -1, s * 30, s > 0 ? Math.PI : 0, s > 0 ? 0xe0dcd0 : 0xb04a32, (q) => lite(q, 0, 1.2, -1.2, FT40, "z", s > 0 ? COLD[1]! : WARM[1]!));
+    lorry(k, -1, s * 30, s > 0 ? Math.PI : 0, s > 0 ? 0xe0dcd0 : 0xb04a32, (q) => loose(q, { ...LOAD, z: -1.2, L: FT40, look: s > 0 ? COLD[1]! : WARM[1]! }));
     takeoff(k, [4.8, s * 8.78], [6.7, s * 8.78], T2);
     for (const [x, z] of [[-1, 12], [12.4, 27], [12.4, 44], [-1, 52]] as const) { k.slab("limewash", x - 1.6, x + 1.6, -0.01, 0.011, s * z - 0.09, s * z + 0.09, { ...show, tint: 0xe0dcd0 }); k.slab("limewash", x - 0.09, x + 0.09, -0.01, 0.011, s * z, s * (z + 2.4), { ...show, tint: 0xe0dcd0 }); }
     for (const x of [-3.6, 1.6, 9.9, 15]) dashes(k, [x, s * 6], [x, s * 58], 0.1, 6, 0.6, 0xd8a830);
     // cover in the lanes
     k.prop("portable_generator", 11.1, 0, s * 38.6, 0.3); k.box("paint", 14.5, 0, s * 23, 1.3, 1.15, 2.2, { tint: s > 0 ? 0x3a7fb4 : 0xc8543a, bevel: 0.05 }); for (let i = 0; i < 4; i++) k.slab("tyre", 13.84, 13.86, 0.25 + i * 0.2, 0.33 + i * 0.2, s * 22.2, s * 23.8, show); barriers(k, level(), [[-3, s * 41.4], [1, s * 41.4]], "concrete"); barriers(k, level(), [[11, s * 47], [11, s * 51.2]], "concrete"); for (const [x, z, q] of [[-2.8, 46, 0.2], [0.8, 44, 1.2], [14.4, 57, 0.4]] as const) pallet(k, [x, 0, s * z], q, { n: 3, load: "sacks" }); k.prop("Barrel_01", 1.5, 0, s * 7.4, 0); k.prop("Barrel_01", 1.4, 0, s * 8.1, 2); k.prop("Barrel_01", -3.6, 0, s * 25.8, 1);
     // where people start: reefers in a row, their fans humming, and the wall of boxes behind
-    for (const [x, z] of [[-3, 67], [16, 66]] as const) can(k, s, x, 0, z, FT40, { axis: "x", dear: true, pick: 2 }); can(k, s, 16, T1, 66, FT20, { axis: "x", pick: 4 }); for (let x = -26; x < 48; x += 12.5) { can(k, s, x, 0, END + 1.4, FT40, { axis: "x" }); can(k, s, x + k.rand(-0.2, 0.2), T1, END + 1.4, FT40, { axis: "x" }); }
+    for (const [x, z] of [[-3, 67], [16, 66]] as const) can(k, s, x, 0, z, FT40, { axis: "x", dear: true, pick: 2, cold: true }); can(k, s, 16, T1, 66, FT20, { axis: "x", pick: 4 }); for (let x = -26; x < 48; x += 12.5) { can(k, s, x, 0, END + 1.4, FT40, { axis: "x", blind: true }); can(k, s, x + k.rand(-0.2, 0.2), T1, END + 1.4, FT40, { axis: "x", blind: true }); }
     for (const [x, z] of [[-10.4, 4.5], [13, 21], [-1, 43], [22, 40], [-12, 57], [21.4, 58.6], [22, 4]] as const) mast(k, x, s * z, 13.5, x < 0 ? 0.4 : 1.1, 230);
     mast(k, -6, s * 77.4, 9, 0, 130); mast(k, 33, s * 77.4, 9, 0, 130);
     for (const [x, z, load] of [[-13, 76.6, "boxes"], [-11.4, 76.9, "sacks"], [8, 77.6, "boxes"], [24, 77.4, "bricks"]] as const) pallet(k, [x, 0, s * z], x, { n: 2, load }); for (const [x, z] of [[1.4, 69.6], [3, 69.9], [44.4, 77]] as const) crates(k, [x, 0, s * z], x, 3); k.prop("tool_cart", 32.4, 0, s * 77.8, 0.4); k.prop("portable_generator", 9.6, 0, s * 69, 1.2); k.box("paint", 42.5, 0, s * 66, 6, 2.7, 2.6, { tint: s > 0 ? 0x5f9fb8 : 0xc89a50, bevel: 0.04 }); for (const e of [-1, 1]) for (const x of [40.8, 44.2]) k.box("winWarm", x, 1.0, s * 66 + e * 1.31, 1.3, 0.95, 0.03, show); k.box("paint", 42.5, 0.05, s * 66 - s * 1.31, 0.95, 2.1, 0.04, { ...show, tint: 0x3a4a50 }); k.box("paint", 42.5, 2.7, s * 66, 6.3, 0.1, 2.9, { tint: 0xd0d0c8, bevel: 0.02 });
@@ -168,7 +170,7 @@ function landside(k: Kit) {
     });
     under(k, 40, 4.4, s * 48.5, 60, 14); under(k, 32.4, 4.6, s * 22, 36, 14); k.lamp([47.4, 3.4, s * 24], SODIUM, 26, 13); k.box("lampAmber", 46.2, 3.6, s * 24, 0.1, 0.2, 0.5, show); k.lamp([47.4, 3.4, s * 46], SODIUM, 26, 13); k.box("lampAmber", 46.2, 3.6, s * 46, 0.1, 0.2, 0.5, show);
     // lorries waiting for a turn that isn't coming
-    lorry(k, 24.6, s * 21, 0, s > 0 ? 0x33558c : 0x8a3a3c, (q) => container(q, 0, 1.2, -1.2, FT40, "z", s > 0 ? COLD[0]! : WARM[0]!)); lorry(k, 29, s * 41, Math.PI, 0xe0dcd0, (q) => lite(q, 0, 1.2, -4, FT20, "z", s > 0 ? COLD[2]! : WARM[2]!)); lorry(k, 25, s * 62, 0, 0xc89a30);
+    lorry(k, 24.6, s * 21, 0, s > 0 ? 0x33558c : 0x8a3a3c, (q) => loose(q, { ...LOAD, z: -1.2, L: FT40, near: true, look: s > 0 ? COLD[0]! : WARM[0]! })); lorry(k, 29, s * 41, Math.PI, 0xe0dcd0, (q) => loose(q, { ...LOAD, z: -4, L: FT20, look: s > 0 ? COLD[2]! : WARM[2]! })); lorry(k, 25, s * 62, 0, 0xc89a30);
     dashes(k, [26.8, s * 8], [26.8, s * 78], 0.14, 3, 3, 0xe0dcd0); for (const x of [21.4, 32.4]) k.slab("limewash", x - 0.07, x + 0.07, -0.01, 0.012, s * 6, s * 78, { ...show, tint: 0xe0dcd0 }); k.slab("concrete", 33, EAST, -0.02, 0.03, s * 10, s * 39, { ...show, tint: 0xd0ccc4 });
     barriers(k, level(), [[33, s * 62], [38, s * 62]], "concrete"); barriers(k, level(), [[44, s * 70], [44, s * 74.2]], "concrete");
   }
@@ -224,6 +226,6 @@ const nightcrane: MapPlan = {
   spawns: plan.spawns([[-18, 0, 74], [-8, 0, 75], [-2, 0, 71], [4, 0, 75], [12, 0, 72], [18, 0, 75], [30, 0, 75], [38, 0, 72]]),
   posts: plan.posts, menu: { pos: [-1, 9.4, 30], look: [-18, 9, -14] },
   ambience: [{ cue: "waves", at: [-35.5, -1, 0], radius: 34, gain: 0.6 }, { cue: "generator", at: [14.5, 1, 23], radius: 18, gain: 0.55 }, { cue: "generator", at: [14.5, 1, -23], radius: 18, gain: 0.55 }, { cue: "creak", at: [5.75, 8, 0], radius: 24, gain: 0.7 }],
-  build: (k) => plan.build(k, () => {}, () => { nth = 0; ground(k); ship(k); quay(k); stacks(k); landside(k); fights(); }),
+  build: (k) => plan.build(k, () => {}, () => { nth = 0; ground(k); ship(k); quay(k); stacks(k); boxes.draw(k); landside(k); fights(); }),
 };
 export default nightcrane;
