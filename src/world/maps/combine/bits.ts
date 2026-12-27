@@ -2,7 +2,7 @@
 import type { Kit } from "../../kit";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
 import type { V3 } from "../../parts/forms";
-import { batch, rgb } from "../../parts/mesh";
+import { batch, LEAF, rgb } from "../../parts/mesh";
 import { vertex } from "../../kit";
 import { sizes, squeeze } from "../../parts/hand";
 
@@ -18,6 +18,13 @@ export function bag(g: Kit, x: number, y: number, z: number, w: number, h: numbe
   }
   for (const j of [0, V - 1]) { const q = base + j * (U + 1); b.idx.push(q + U, q + U + 1, q, q + U, q + U + U + 1, q + U + 1); } // the ends, under the seam
   for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const q = base + j * (U + 1) + i; b.idx.push(q, q + U + 2, q + 1, q, q + U + 1, q + U + 2); }
+}
+/** The kit's `card` for plants by the hundred: a flat spray of leaves, or one that bows over in `parts`. Same picture, a third of the time. */
+export function spray(g: Kit, cell: keyof typeof LEAF, x: number, y: number, z: number, dx: number, dy: number, dz: number, ex: number, ez: number, long: number, wide: number, [cr, cg, cb]: V3, up: number, deep: number, parts = 1, droop = 0) {
+  const b = batch(g, "leaves"), { pos, nor, uv, col, idx } = b, c = LEAF[cell], cu = c % 4, cv = 3 - Math.floor(c / 4), base = pos.length / 3, D = Math.sqrt(dx * dx + dy * dy + dz * dz), E = Math.sqrt(ex * ex + ez * ez); dx /= D; dy /= D; dz /= D; ex /= E; ez /= E;
+  let nx = -ez * dy, ny = ez * dx - ex * dz, nz = ex * dy; const L = Math.sqrt(nx * nx + ny * ny + nz * nz) * (ny < 0 ? -1 : 1), back = ny < 0; nx *= 1.25 / L; ny = ny * 1.25 / L + up; nz *= 1.25 / L; const N = Math.sqrt(nx * nx + ny * ny + nz * nz); nx /= N; ny /= N; nz /= N;
+  for (let j = 0; j <= parts; j++) { const t = j / parts, q = long * t, f = deep + (1.08 - deep) * t, v = (cv + 0.008 + t * 0.984) / 4; for (let e = -1; e < 2; e += 2) { const w = e * wide * 0.5; pos.push(x + dx * q + ex * w, y + dy * q - droop * t * t, z + dz * q + ez * w); nor.push(nx, ny, nz); uv.push((cu + (e < 0 ? 0.008 : 0.992)) / 4, v); col.push(cr * f, cg * f, cb * f); } }
+  for (let q = base, j = 0; j < parts; j++, q += 2) if (back) idx.push(q, q + 3, q + 1, q, q + 2, q + 3); else idx.push(q, q + 1, q + 3, q, q + 3, q + 2);
 }
 /** Builds, then drops whatever was drawn in `surfaces` with every corner where `hidden` says nobody can look. */
 export function cull(k: Kit, surfaces: readonly SurfaceId[], make: () => void, hidden: (x: number, y: number, z: number) => boolean) {

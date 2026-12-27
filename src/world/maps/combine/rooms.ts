@@ -20,28 +20,17 @@ const sheet = (g: Kit, s: SurfaceId, tint: number, [x0, x1, z0, z1]: Rect, y: nu
 /** Builds a house, then drops what lies flat against its walls and can't be seen: the backs of boards, frames and shutters. In a barn the rails of its curtains go as well. `rods` are the heights they hang at. */
 export function trimmed<T>(k: Kit, b: { x0: number; x1: number; z0: number; z1: number }, thick: number, open: readonly (readonly [side: "x-" | "x+" | "z-" | "z+", at: number])[], rods: readonly number[], make: () => T): T {
   const was = sizes(k), out = make(), WALLS = [["x-", 0, b.x0, 1], ["x+", 0, b.x1, -1], ["z-", 2, b.z0, 1], ["z+", 2, b.z1, -1]] as const;
-  for (const s of ["wood", "enamel"] as const) {
-    const c = k.batches.get(s); if (!c) continue; const [v0, i0] = was.get(s) ?? [0, 0], { pos, nor, idx } = c, m = idx.length, wood = s === "wood"; if (m === i0) continue; let w = i0;
-    // the sides of boards that lie edge to edge, a finger's width apart: what each is called, and what the one it would touch is called
-    const mine = new Float64Array(wood ? (m - i0) / 3 : 0), other = new Float64Array(mine.length), SIZE = 65535, table = new Float64Array(wood ? SIZE + 1 : 0), slot = (e: number) => { let h = (e % 1048573) * 40503 & SIZE; while (table[h] && table[h] !== e) h = (h + 1) & SIZE; return h; };
-    for (let t = 0, i = i0; t < mine.length; t++, i += 3) {
-      const p = idx[i]! * 3, nx = nor[p]!, nz = nor[p + 2]!, ax = nx > 0.985 || nx < -0.985 ? 0 : nz > 0.985 || nz < -0.985 ? 2 : -1; if (ax < 0) continue;
-      const q = idx[i + 1]! * 3, r = idx[i + 2]! * 3, o = 2 - ax, A = pos[p + o]!, B = pos[q + o]!, C = pos[r + o]!, deep = Math.min(A, B, C); if (Math.max(A, B, C) - deep > 0.05) continue;
-      const g = (ax ? nz : nx) > 0 ? 1 : 0, at = pos[p + ax]! + 160, rest = 1 + (Math.round(Math.min(pos[p + 1]!, pos[q + 1]!, pos[r + 1]!) * 25) & 1023) * 1024 + (Math.round(deep * 12) & 1023);
-      const e = mine[t] = ((ax + g) * 65536 + Math.round(at * 200)) * 1048576 + rest; other[t] = ((ax + 1 - g) * 65536 + Math.round((at + (g ? 0.01 : -0.01)) * 200)) * 1048576 + rest; table[slot(e)] = e;
+  const c = k.batches.get("wood"); if (!c) return out; const [v0, i0] = was.get("wood") ?? [0, 0], { pos, nor, idx } = c, m = idx.length; let w = i0;
+  for (let i = i0; i < m; i += 3) {
+    const p = idx[i]! * 3, q = idx[i + 1]! * 3, r = idx[i + 2]! * 3; let gone = false;
+    for (let n = 0; n < 4 && !gone; n++) {
+      const [side, ax, at, inn] = WALLS[n]!, deep = (pos[p + ax]! - at) * inn; if (deep < -0.06 || deep > thick + 0.12) continue; const u = pos[p + 2 - ax]!;
+      if (deep < 0.05) { if (nor[p + ax]! * inn > 0.96 && !open.some(([d, o]) => d === side && Math.abs(u - o) < 2.4)) gone = true; }
+      else if (deep > thick + 0.03) for (const y of rods) if (Math.abs(pos[p + 1]! - y) < 0.07 && Math.abs(pos[q + 1]! - y) < 0.07 && Math.abs(pos[r + 1]! - y) < 0.07 && Math.min((pos[q + ax]! - at) * inn, (pos[r + ax]! - at) * inn) > thick + 0.02) gone = true;
     }
-    for (let i = i0, t = 0; i < m; i += 3, t++) {
-      const p = idx[i]! * 3, q = idx[i + 1]! * 3, r = idx[i + 2]! * 3; let gone = wood && other[t]! > 0 && table[slot(other[t]!)] !== 0;
-      if (!gone) for (let n = 0; n < 4; n++) {
-        const [side, ax, at, inn] = WALLS[n]!, deep = (pos[p + ax]! - at) * inn; if (deep < -0.06 || deep > thick + 0.12) continue; const u = pos[p + 2 - ax]!;
-        if (deep < 0.05) { if (nor[p + ax]! * inn > 0.96 && !open.some(([d, o]) => d === side && Math.abs(u - o) < 2.4)) gone = true; }
-        else if (wood && deep > thick + 0.03) for (const y of rods) if (Math.abs(pos[p + 1]! - y) < 0.07 && Math.abs(pos[q + 1]! - y) < 0.07 && Math.abs(pos[r + 1]! - y) < 0.07 && Math.min((pos[q + ax]! - at) * inn, (pos[r + ax]! - at) * inn) > thick + 0.02) gone = true;
-        if (gone) break;
-      }
-      if (!gone) { if (w !== i) { idx[w] = idx[i]!; idx[w + 1] = idx[i + 1]!; idx[w + 2] = idx[i + 2]!; } w += 3; }
-    }
-    if (w === m) continue; idx.length = w; squeeze(c, v0, i0);
+    if (!gone) { if (w !== i) { idx[w] = idx[i]!; idx[w + 1] = idx[i + 1]!; idx[w + 2] = idx[i + 2]!; } w += 3; }
   }
+  if (w !== m) { idx.length = w; squeeze(c, v0, i0); }
   return out;
 }
 /** A clean floor over the shell's own, which the yard's gravel shows through. */
