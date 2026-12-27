@@ -36,12 +36,12 @@ export function worn(m: THREE.MeshStandardMaterial, much: number) {
 export function handled(m: THREE.MeshStandardMaterial, scan: THREE.Texture, marks: THREE.Texture, mean: number[], much: number) {
   const base = m.onBeforeCompile, key = m.customProgramCacheKey(), grey = 0.2126 * mean[0]! + 0.7152 * mean[1]! + 0.0722 * mean[2]!;
   m.onBeforeCompile = (s, r) => {
-    base.call(m, s, r); s.uniforms.uScan = { value: scan }; s.uniforms.uHands = { value: marks };
+    base.call(m, s, r); s.uniforms.uScan = { value: scan }; s.uniforms.uHands = { value: marks }; s.uniforms.uGrey = { value: grey };
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform sampler2D uScan; uniform sampler2D uHands;")
+      .replace("#include <common>", "#include <common>\nuniform sampler2D uScan; uniform sampler2D uHands; uniform float uGrey;")
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 hnN = abs( spmGeoN ); vec4 hnMark = texture2D( uHands, ( hnN.y > 0.7 ? vSpmPos.xz : vec2( hnN.x > hnN.z ? vSpmPos.z : vSpmPos.x, vSpmPos.y ) ) * 0.41 );
-        float hnScan = dot( texture2D( uScan, vNormalMapUv ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / ${grey.toFixed(4)};
+        float hnScan = dot( texture2D( uScan, vNormalMapUv ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / uGrey;
         diffuseColor.rgb *= mix( 1.0, clamp( hnScan, 0.4, 1.6 ), ${(much * 0.5).toFixed(3)} ) * ( 1.0 + ${(much * 0.3).toFixed(3)} * ( hnMark.r - 0.5 ) ) * ( 1.0 - ${(much * 0.3).toFixed(3)} * hnMark.g );`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
         /* the dips hold dirt, and dirt has no shine. Over its own average, so it's as light as it was */ diffuseColor.rgb *= mix( 1.0, texelRoughness.r / max( textureLod( roughnessMap, vRoughnessMapUv, 12.0 ).r, 0.2 ), ${(much * 0.7).toFixed(3)} );

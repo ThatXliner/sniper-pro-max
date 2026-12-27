@@ -5,13 +5,13 @@ interface Trod {
   /** how much of all this there is, from 0 to 1 */ much: number;
   /** what feet do to its shine along the ways people walk: below 0 they polish it, above 0 they dull it */ feet: number;
   /** how far apart its own boards and stones are pushed in colour. 1 leaves the scan alone */ grain?: number;
-  /** which tile of the scan a spot is on, so every one can be a little different */ tiles?: string;
+  /** which tile of the scan a spot is on, so every one can be a little different: how its coordinates turn into rows and columns, or how many metres a tile is */ tiles?: [xx: number, xy: number, yx: number, yy: number] | number;
   /** cloth takes no scuffs and holds no shine */ soft?: boolean;
 }
 const FLOORS: Partial<Record<SurfaceId, Trod>> = {
   parquet: { much: 1, feet: 0.16, grain: 1.35 }, wood: { much: 0.8, feet: -0.1, grain: 1.2 }, woodLight: { much: 0.8, feet: 0.12, grain: 1.25 },
-  floorTile: { much: 0.9, feet: -0.12, tiles: "vec2( vMapUv.x + vMapUv.y, vMapUv.x - vMapUv.y ) * 3.0" }, whiteTile: { much: 0.8, feet: 0.1 }, granite: { much: 0.9, feet: -0.16, tiles: "vMapUv * 5.0" }, terracotta: { much: 0.8, feet: -0.1 },
-  marble: { much: 0.85, feet: -0.14, tiles: "vSpmPos.xz / 1.5" }, slab: { much: 0.9, feet: -0.1 }, rubber: { much: 1, feet: -0.12 }, carpet: { much: 1, feet: 0, soft: true },
+  floorTile: { much: 0.9, feet: -0.12, tiles: [3, 3, 3, -3] }, whiteTile: { much: 0.8, feet: 0.1 }, granite: { much: 0.9, feet: -0.16, tiles: [5, 0, 0, 5] }, terracotta: { much: 0.8, feet: -0.1 },
+  marble: { much: 0.85, feet: -0.14, tiles: 1.5 }, slab: { much: 0.9, feet: -0.1 }, rubber: { much: 1, feet: -0.12 }, carpet: { much: 1, feet: 0, soft: true },
   concrete: { much: 1, feet: -0.2 }, enamel: { much: 0.8, feet: 0.1 },
 };
 
@@ -40,29 +40,29 @@ export function marks() {
 export function trod(m: THREE.MeshStandardMaterial, id: SurfaceId, mean: number) {
   const f = FLOORS[id]; if (!f) return; const base = m.onBeforeCompile, key = m.customProgramCacheKey(), n = (v: number) => v.toFixed(3);
   m.onBeforeCompile = (s, r) => {
-    base.call(m, s, r); s.uniforms.uMarks = { value: marks() };
+    base.call(m, s, r); s.uniforms.uMarks = { value: marks() }; s.uniforms.uTrod = { value: new THREE.Vector4(f.much, f.feet, (f.grain ?? 1) - 1, mean) }; if (Array.isArray(f.tiles)) s.uniforms.uTiles = { value: new THREE.Vector4(...f.tiles) };
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform sampler2D uMarks;")
+      .replace("#include <common>", `#include <common>\nuniform sampler2D uMarks; /* how much of it, what feet do to the shine, its grain, and how light the scan is */ uniform vec4 uTrod;${Array.isArray(f.tiles) ? " uniform vec4 uTiles;" : ""}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-        vec2 tdX = dFdx( vSpmPos.xz ) * ${n(1 / METRES)}, tdY = dFdy( vSpmPos.xz ) * ${n(1 / METRES)}; float tdRough = 0.0; vec2 tdTilt = vec2( 0.0 ); float tdOn = ${n(f.much)} * rmIn * smoothstep( 0.7, 0.9, spmGeoN.y );
+        vec2 tdX = dFdx( vSpmPos.xz ) * ${n(1 / METRES)}, tdY = dFdy( vSpmPos.xz ) * ${n(1 / METRES)}; float tdRough = 0.0; vec2 tdTilt = vec2( 0.0 ); float tdOn = uTrod.x * rmIn * smoothstep( 0.7, 0.9, spmGeoN.y );
         if ( tdOn > 0.0 ) {
           mat2 turn_ = mat2( 0.231, 0.139, -0.139, 0.231 ); vec2 q = vSpmPos.xz * ${n(1 / METRES)}; vec4 near_ = textureGrad( uMarks, q, tdX, tdY ), wide = textureLod( uMarks, turn_ * q + 0.31, max( 0.0, log2( max( length( tdX ), length( tdY ) ) * 276.0 ) - 1.0 ) );
           float edge = 1.0 - clamp( rmHere.x / 0.34, 0.0, 1.0 ), path = smoothstep( 0.44, 0.6, wide.r * 0.75 + near_.r * 0.25 ) * ( 1.0 - edge ), dirt = clamp( edge * edge * ( 0.55 + near_.a ) + ( smoothstep( 0.52, 0.3, wide.r ) * near_.r ) * 0.8, 0.0, 1.0 );
           vec3 c = diffuseColor.rgb; float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-          ${f.grain ? `{ c *= pow( clamp( dot( sampledDiffuseColor.rgb, vec3( 0.333 ) ) / ${n(mean)}, 0.25, 2.5 ), ${n(f.grain - 1)} ); }` : ""}
-          ${f.tiles ? `{ vec2 cell = floor( ${f.tiles} ); float h = spmHash( vec3( cell * 0.37 + 3.1, floor( vSpmPos.y ) ) ), g = fract( h * 57.3 ); c *= 0.9 + 0.18 * h; tdRough += ( g - 0.5 ) * 0.16; tdTilt = ( vec2( g, fract( h * 191.7 ) ) - 0.5 ) * 0.022; }` : ""}
+          ${f.grain ? `{ c *= pow( clamp( dot( sampledDiffuseColor.rgb, vec3( 0.333 ) ) / uTrod.w, 0.25, 2.5 ), uTrod.z ); }` : ""}
+          ${f.tiles ? `{ vec2 cell = floor( ${Array.isArray(f.tiles) ? "vec2( dot( vMapUv, uTiles.xy ), dot( vMapUv, uTiles.zw ) )" : `vSpmPos.xz / ${n(f.tiles)}`} ); float h = spmHash( vec3( cell * 0.37 + 3.1, floor( vSpmPos.y ) ) ), g = fract( h * 57.3 ); c *= 0.9 + 0.18 * h; tdRough += ( g - 0.5 ) * 0.16; tdTilt = ( vec2( g, fract( h * 191.7 ) ) - 0.5 ) * 0.022; }` : ""}
           c *= mix( mix( 0.72, 0.36, smoothstep( 0.03, 0.14, l ) ), 1.45, smoothstep( 0.2, 0.8, wide.r * 0.5 + near_.r * 0.5 ) );
           c = mix( c, ${f.soft ? "c * vec3( 0.7, 0.68, 0.66 )" : "mix( vec3( l ), c, 0.78 ) * 1.1 + 0.006"}, path * ${f.soft ? "0.55" : "0.8"} );
           c = mix( c, c * vec3( 0.5, 0.44, 0.38 ), dirt * ${f.soft ? "0.55" : "0.75"} );
           ${f.soft ? "" : `c = mix( c, l > 0.09 ? c * 0.14 : c * 1.8 + 0.035, min( near_.g * ( 0.6 + 0.8 * path ), 0.9 ) );`}
           c = mix( c, c * vec3( 0.3, 0.23, 0.17 ), min( near_.b * ( 0.5 + 0.9 * near_.a ), 0.9 ) );
           diffuseColor.rgb = mix( diffuseColor.rgb, c, tdOn );
-          tdRough = tdOn * ( tdRough + ( near_.r - 0.5 ) * 0.55 + ( wide.r - 0.5 ) * 0.4 + ( near_.a - 0.5 ) * 0.14 + path * ${n(f.feet)} + dirt * 0.3 + near_.g * 0.22 - near_.b * 0.14 );
+          tdRough = tdOn * ( tdRough + ( near_.r - 0.5 ) * 0.55 + ( wide.r - 0.5 ) * 0.4 + ( near_.a - 0.5 ) * 0.14 + path * uTrod.y + dirt * 0.3 + near_.g * 0.22 - near_.b * 0.14 );
         }`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
         roughnessFactor = clamp( roughnessFactor + tdRough, 0.12, 1.0 );`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         ${f.tiles ? "if ( tdOn > 0.0 ) normal = normalize( normal + ( viewMatrix * vec4( tdTilt.x, 0.0, tdTilt.y, 0.0 ) ).xyz * tdOn );" : ""}`);
   };
-  m.customProgramCacheKey = () => `trod${id}${key}`;
+  m.customProgramCacheKey = () => `trod${!!f.grain}${Array.isArray(f.tiles) ? "uv" : f.tiles ?? ""}${!!f.soft}${key}`;
 }
