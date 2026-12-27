@@ -30,7 +30,6 @@ const MOVEMENT: Group[] = [
     { title: "Climb ledges and windows", text: () => "Run at a ledge and press {jump}. You can also hold {jump} in the air as you reach one. A window you can't stand through, you tuck up small and climb out the other side." },
   ] },
   { title: "Speed", entries: [
-    { title: "Hard sprint", text: (c) => `Tap {sprint} twice and hold it on the second tap to run flat out. ${c.stamina ? "It uses up your stamina, and stops when that runs dry. It costs less with your knife out." : "Stamina is off in Settings, so there's no hard sprint right now."}` },
     { title: "Slide", text: () => "Tap {slide} while you sprint. Hold {sprint} to steer it. Let go and it goes straight, so you can look around. Tap {sprint} again to stand up, or {slide} to crouch." },
     { title: "Jump out of a slide", text: () => "Press {jump} mid-slide and you keep the speed through the air." },
     { title: "Slide-hop chain", text: () => "Sprint, jump, then tap {slide} in the air for a push. Land, tap {sprint} to get up without losing the speed, and jump again. Do it over and over to go faster than a plain sprint." },
@@ -41,8 +40,8 @@ const MOVEMENT: Group[] = [
     { title: "Dive", text: () => "Tap {dive} while you run and hold a direction. It throws you forward, and you land into a slide." },
     { title: "Super jump", text: () => "Tap {dive} while you're going up from a jump. The nearer the top you press it, the higher you go." },
   ] },
-  { title: "Stamina", note: (c) => (c.stamina ? "Stamina is on, which is the default." : "Stamina is off in Settings, so you wait between moves instead, and there is no hard sprint."), entries: [
-    { title: "What uses it up", text: (c) => c.stamina ? "Walking, sprinting and hopping are free. A hard sprint drains it as you run. A slide, a dive, a push in the air and a double jump each take a bite. It fills again when you ease off." : "Walking, sprinting and hopping are free. A slide, a dive, a push in the air and a double jump each make you wait before you can do another, and the bigger the move, the longer the wait." },
+  { title: "Stamina", note: (c) => (c.stamina ? "Stamina is on, which is the default." : "Stamina is off in Settings, so you wait between moves instead."), entries: [
+    { title: "What uses it up", text: (c) => c.stamina ? "Walking, sprinting and hopping are free. A slide, a dive, a push in the air and a double jump each take a bite. It fills again when you ease off." : "Walking, sprinting and hopping are free. A slide, a dive, a push in the air and a double jump each make you wait before you can do another, and the bigger the move, the longer the wait." },
   ] },
   { title: "Flow legs", note: (c) => (c.legs === "flow" ? "You're on Flow legs, so all of these work." : "You're on Classic legs, so these don't work yet. Pick Flow in the Legs choice on the Play page."), entries: [
     { title: "Run along a wall", flow: true, text: () => "In the air, fly at a wall with {forward} held. You run along it for a while." },

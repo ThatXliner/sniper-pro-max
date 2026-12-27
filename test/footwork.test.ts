@@ -29,7 +29,7 @@ describe("the keyboard they press", () => {
 describe("what they do with them", () => {
   test("a match has the whole range in it, on the way to somewhere and in a fight", () => {
     const moves = new Set<string>(), s = watch(SOUK, 90, (b) => moves.add(b.move)), t = s.tally; for (const m of ["ground", "slide", "air", "mantle"]) expect([...moves]).toContain(m);
-    for (const trick of ["link", "chain", "slide", "across", "hop", "pop", "dive", "hard"]) expect([trick, t[trick] ?? 0]).toEqual([trick, expect.any(Number)]); for (const trick of ["link", "chain", "slide", "across", "hop"]) expect(t[trick] ?? 0).toBeGreaterThan(0);
+    for (const trick of ["link", "chain", "slide", "across", "hop", "pop", "dive"]) expect([trick, t[trick] ?? 0]).toEqual([trick, expect.any(Number)]); for (const trick of ["link", "chain", "slide", "across", "hop"]) expect(t[trick] ?? 0).toBeGreaterThan(0);
     // wall runs and second jumps are for whoever plays with Flow
     expect(moves.has("wall")).toBe(false); expect(t.double ?? 0).toBe(0); expect(KINDS.reduce((a, k) => a + (t[k] ?? 0), 0)).toBeGreaterThan(10);
   });

@@ -125,9 +125,9 @@ describe("movement", () => {
     expect(low).toBeGreaterThan(6.5); expect(p.speed).toBeGreaterThan(11);
   });
   test("a strafe key without turning still dodges sideways out of a sprint jump", () => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, 0.05); i.down.delete("forward"); i.down.add("left"); run(p, i, 0.25); expect(p.vel.x).toBeLessThan(-4); });
-  const flatOut = () => { const q = sprintAt(); q.i.down.delete("sprint"); run(q.p, q.i, 0.05); q.i.tap("sprint"); run(q.p, q.i, 0.05); q.i.down.delete("sprint"); run(q.p, q.i, 0.05); q.i.tap("sprint"); run(q.p, q.i, 0.5); return q; };
-  test("double-tapping sprint runs flat out until the stamina goes, then it comes back", () => {
-    const { p, i } = flatOut(); expect(p.hard).toBe(true); expect(p.speed / STUD).toBeCloseTo(26, 0); expect(p.stamina).toBeLessThan(0.95); run(p, i, 3.5); expect(p.hard).toBe(false); expect(p.speed / STUD).toBeCloseTo(20.3, 0); run(p, i, 4); expect(p.stamina).toBe(1);
+  test("double-tapping sprint and holding it goes exactly as fast as holding it, and costs no stamina", () => {
+    const held = sprintAt(), tapped = sprintAt(), { p, i } = tapped; i.down.delete("sprint"); run(p, i, 0.05); i.tap("sprint"); run(p, i, 0.05); i.down.delete("sprint"); run(p, i, 0.05); i.tap("sprint"); run(p, i, 3);
+    run(held.p, held.i, 3.2); expect(p.speed).toBeCloseTo(held.p.speed, 5); expect(p.speed / STUD).toBeCloseTo(20.3, 0); expect(p.stamina).toBe(1);
   });
   test("sprinting and hopping never cost stamina", () => { const { p, i } = sprintAt(); run(p, i, 2); i.tap("jump"); run(p, i, 2); expect(p.stamina).toBe(1); });
   test("a tired slide has no push and a tired dive doesn't happen", () => {
@@ -135,14 +135,11 @@ describe("movement", () => {
     const dive = (stamina: number) => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, 0.15); p.stamina = stamina; i.tap("dive"); let y = 0; run(p, i, 0.8, () => (y = Math.max(y, p.pos.y))); return y; }; expect(dive(1)).toBeGreaterThan(dive(0.05) + 0.3);
   });
   test("in the last half-minute the bar goes twice as far", () => {
-    const spent = (stout: number) => { const { p, i } = flatOut(); p.stout = stout; const was = p.stamina; run(p, i, 1); return was - p.stamina; };
-    expect(spent(2)).toBeCloseTo(spent(1) / 2, 2);
     const slide = (stout: number) => { const { p, i } = sprintAt(); p.stout = stout; i.tap("slide"); run(p, i, 0.1); return 1 - p.stamina; };
     expect(slide(2)).toBeCloseTo(slide(1) / 2, 2);
   });
-  test("with endless stamina nothing runs out", () => { const { p, i } = flatOut(); p.tireless = true; run(p, i, 6); expect(p.hard).toBe(true); expect(p.stamina).toBe(1); });
-  test("with stamina off there's no hard sprint, and a move too soon after the last does nothing", () => {
-    const { p } = flatOut(); expect(p.hard).toBe(true); const q = sprintAt(); q.p.paced = true; q.i.down.delete("sprint"); run(q.p, q.i, 0.05); for (const _ of [0, 1]) { q.i.tap("sprint"); run(q.p, q.i, 0.05); q.i.down.delete("sprint"); run(q.p, q.i, 0.05); } q.i.down.add("sprint"); run(q.p, q.i, 0.5); expect(q.p.hard).toBe(false);
+  test("with endless stamina the bar stays full while you slide and dive", () => { const { p, i } = sprintAt(); p.tireless = true; i.tap("slide"); run(p, i, 0.3); expect(p.stamina).toBe(1); i.tap("jump"); run(p, i, 0.15); i.tap("dive"); run(p, i, 0.5); expect(p.stamina).toBe(1); });
+  test("with stamina off, a move too soon after the last does nothing", () => {
     const dive = (wait: number) => { const r = at(0, 0, 40), j = pad(), log: string[] = []; r.paced = true; r.legs = "flow"; r.onEvent = (e) => log.push(e); j.down.add("forward").add("sprint"); run(r, j, 0.5); j.tap("jump"); run(r, j, 0.1); j.down.delete("jump"); j.tap("jump"); run(r, j, 1 / 60); j.down.delete("jump"); expect(log).toContain("double"); r.stamina = wait; j.tap("dive"); run(r, j, 0.05); return log.includes("dive"); };
     expect(dive(0.5)).toBe(false); expect(dive(1)).toBe(true);
   });

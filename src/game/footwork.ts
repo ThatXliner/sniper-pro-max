@@ -49,11 +49,11 @@ export class Feet {
   readonly body: Player; private pad = new Pad(); private act: Generator<void, unknown> | null = null; trick: Trick | null = null;
   /** it has its head down and runs that way, so the gun is down and the eyes are ahead */ heading: number | null = null;
   /** its way didn't work out, so it needs another */ lost = false; private o!: Order; private dt = 0; private t = 0; private next = 0; private beat = 0; private mood: Order["mood"] = "idle"; private at: unknown = null; private spent: unknown = null; private fled: unknown = null; private raced = -9; private caught = 0; private hopped = -9; private jam = 0; private high = 0; private went = -9; private crawl = -9; /** the last it stood on */ private edge = new THREE.Vector3(); /** the jump it is in the middle of */ private over: Link | null = null; private strict = -9; private mark = new THREE.Vector3(); /** the bit of floor it backs off to when it has caught on something */ private nook: { at: THREE.Vector3; until: number } | null = null; private side = 1; private turn = 0; private coast = 0; private off = 0; private shaken = -9; private safe = new THREE.Vector3(); private home: THREE.Vector3 | null = null;
-  /** what this one likes doing, so no two get about the same */ private taste: { chain: number; slide: number; hop: number; dive: number; climb: number; hard: number };
+  /** what this one likes doing, so no two get about the same */ private taste: { chain: number; slide: number; hop: number; dive: number; climb: number };
   constructor(private b: Bot, private g: Ground, private tell: (kind: Cue, at: THREE.Vector3) => void) {
     this.body = new Player(g.world); this.body.onEvent = (e, power) => this.heard(e, power); this.taste = this.born();
   }
-  private born() { let s = (this.b.id * 7919 + this.b.life * 104729) >>> 0; const r = () => { s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x297a2d39) >>> 0; return (s % 1000) / 1000; }; r(); return { chain: 0.35 + r() * 0.6, slide: 0.45 + r() * 0.5, hop: 0.12 + r() * 0.3, dive: 0.15 + r() * 0.45, climb: 0.7 + r() * 0.7, hard: r() * 0.5 }; }
+  private born() { let s = (this.b.id * 7919 + this.b.life * 104729) >>> 0; const r = () => { s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x297a2d39) >>> 0; return (s % 1000) / 1000; }; r(); return { chain: 0.35 + r() * 0.6, slide: 0.45 + r() * 0.5, hop: 0.12 + r() * 0.3, dive: 0.15 + r() * 0.45, climb: 0.7 + r() * 0.7 }; }
   /** Stands it here with fresh legs. */
   place(at: THREE.Vector3, yaw: number) { this.body.place(at, yaw, 0); this.body.stamina = 1; this.act = this.trick = this.heading = this.home = this.nook = this.over = null; this.taste = this.born(); this.off = 0; this.shaken = -9; this.safe.copy(at); }
   get name(): MoveName { return this.body.move.at; }
@@ -207,7 +207,7 @@ export class Feet {
     if (stamina > 0.3 && r < taste.chain && this.knows("chain")) return this.start("chain", this.chain(1 + Math.floor(Math.random() * 4)));
     // slide-hopping down a straight is for the ones that chain. Below that a run is a run
     if (stamina > SLIDE + PUSH && r < taste.chain + 0.2 && this.knows("chain")) return this.start("slide", this.slide(false, true));
-    return stamina > 0.6 && Math.random() < taste.hard ? this.start("hard", this.hard()) : null;
+    return null;
   }
   private knows(trick: Trick) { return this.g.moves.includes(trick); }
   /** Nothing, if it never learnt that one. */
@@ -241,8 +241,6 @@ export class Feet {
     this.along(); this.pad.tap("slide"); yield; yield* this.ride(home ? 9 : hop ? 0.2 + Math.random() * 0.25 : 0.45 + Math.random() * 0.5, home); if (!hop || !this.o.run || this.ahead().straight < 6) return;
     this.along(); this.pad.tap("jump"); yield; for (const t0 = this.t; !this.body.grounded; ) { this.along(); if (this.t - t0 > 0.12 && this.t - t0 < 0.12 + this.dt * 1.5) this.pad.tap("sprint"); yield; }
   }
-  /** Taps sprint twice and runs flat out with the gun up by its ear. */
-  private *hard() { const { pad, body } = this; this.along(); pad.tap("sprint"); yield; for (const t = this.t + 0.12; this.t < t; ) { this.along(); yield; } pad.tap("sprint"); for (const t = this.t + 1.6; this.t < t && this.o.run && body.stamina > 0.35 && this.ahead().straight > 3; ) { this.along(); yield; } }
   private *dive(x: number, z: number) {
     const { body, pad } = this; for (const t = this.t + 0.3; this.t < t && !this.quick(); ) { this.run(x, z); yield; } if (!this.quick() || body.stamina < DIVE) return; this.run(x, z); pad.tap("dive"); yield;
     while (!body.grounded) { this.run(x, z); yield; } if (this.o.way) yield* this.ride(9, !!this.o.home); else for (const t = this.t + 0.4; body.move.at === "slide" && this.t < t; ) { this.pad.steer(x, z, this.b.yaw); yield; }
@@ -284,6 +282,6 @@ const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0), PROBE
 /** Where to look for floor: right there, and a hand to each side. */
 const NEARBY = [[0, 0], [0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]] as const;
 /** Moves that go on a long way after they start, whatever it wants by then. */
-const CARRIES: readonly Trick[] = ["slide", "chain", "dive", "hard"];
+const CARRIES: readonly Trick[] = ["slide", "chain", "dive"];
 /** How fast a body turns when it has these legs. */
 export const TURN = FLICK;

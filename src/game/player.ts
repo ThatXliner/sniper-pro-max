@@ -30,8 +30,8 @@ const RISER = 0.45, /** how far short of a step's face your middle is when your 
 const HANG = 0.6;
 /** Carving: turn into the strafe key in the air, at least this fast (rad/s), and speed builds by CARVE m/s each second. */
 const CARVE = 3, TURNING = 0.35;
-/** Stamina, as shares of a full bar. Walking, sprinting and hopping are free; the hard sprint drains it and slides, dives and double jumps each take a bite. */
-const HARD = 1.28, DRAIN = 0.3, SLIDE_COST = 0.26, PUSH_COST = 0.12, DIVE_COST = 0.3, DOUBLE_COST = 0.25, REFILL = 0.32, REST = 0.55;
+/** Stamina, as shares of a full bar. Walking, sprinting and hopping are free; slides, air pushes, dives and double jumps each take a bite. */
+const SLIDE_COST = 0.26, PUSH_COST = 0.12, DIVE_COST = 0.3, DOUBLE_COST = 0.25, REFILL = 0.32, REST = 0.55;
 /** Jumping off a wall: how fast it sends you away at least, and how much of each jump is left when you use the same wall again. */
 const SHOVE = 6.5, TIRED = 0.7;
 /** Pressing sprint again just after hopping out of a slide. */
@@ -82,10 +82,6 @@ export class Player {
   legs: Legs = "classic"; /** how hard the world pulls you down, as a share of normal */ gravity = 1;
   /** 0 to 1. `tireless` keeps it full. `paced` swaps the bar for a wait: a move empties it and it fills again over as long as the bar would take to pay for that move, so stamina off can never outlast stamina on. */
   stamina = 1; tireless = false; paced = false; private wait = 1;
-  /** running flat out, gun up */
-  hard = false;
-  /** hard sprinting costs half as much with a knife out */
-  light = false;
   /** holding jump on the way down slows the fall */
   glider = false; /** an updraft glides you down by itself until you tap jump or touch something */ floating = false; /** jump went down to let go of a glide and hasn't come up yet, so holding it on doesn't glide */ private letGo = false; private gliding = false;
   /** how fast stamina comes back, as a multiple */
@@ -99,7 +95,7 @@ export class Player {
   onEvent: (e: MoveEvent, power: number) => void = () => {};
   private c = newContact(); private spare = newContact(); private from = new THREE.Vector3(); private barA = new THREE.Vector3(); private barB = new THREE.Vector3(); /** where you last found no way past, and which way you were heading */ private shut = { at: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3() };
   private crouched = false; private lastYaw = 0; private turn = 0; private carved = 0; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private squeezed = false; private stepAcc = 0; private dipV = 0;
-  private lastWall = new THREE.Vector3(); private rest = 0; private tapped = 9; private kicks = 0; /** seconds left of being thrown off a wall, when holding a key toward it can't pull you back */ private flung = 0; /** how fast you last ran into something, and how long ago */ private ram = { into: 0, ago: 9 };
+  private lastWall = new THREE.Vector3(); private rest = 0; private kicks = 0; /** seconds left of being thrown off a wall, when holding a key toward it can't pull you back */ private flung = 0; /** how fast you last ran into something, and how long ago */ private ram = { into: 0, ago: 9 };
 
   constructor(public world: Collision) {}
 
@@ -113,7 +109,7 @@ export class Player {
   dir(out = new THREE.Vector3()) { return out.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
   eyePos(out = new THREE.Vector3()) { return out.set(this.pos.x, this.pos.y + this.eye, this.pos.z); }
 
-  spawn(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.move = { at: "air", since: 0, dived: true }; this.height = STAND; this.eye = 1.62; this.crouched = this.slideNext = false; this.pace = 0; this.lastYaw = yaw; this.turn = 0; this.stamina = 1; this.hard = false; this.tapped = 9; this.floating = this.letGo = this.gliding = false; }
+  spawn(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.move = { at: "air", since: 0, dived: true }; this.height = STAND; this.eye = 1.62; this.crouched = this.slideNext = false; this.pace = 0; this.lastYaw = yaw; this.turn = 0; this.stamina = 1; this.floating = this.letGo = this.gliding = false; }
   /** Stands you here at once, at rest, with nothing left over from before. The same jump from the same spot always starts the same way. */
   place(at: THREE.Vector3, yaw: number, pitch: number) {
     this.spawn(at, yaw); this.pitch = pitch; this.move = { at: "ground" }; this.c = newContact(); this.jumps = 1; this.squeezed = false;
@@ -132,16 +128,12 @@ export class Player {
     const sprint = !!inp?.down.has("sprint") && fwd > 0 && aiming < 0.3;
     if (inp?.take("jump")) { if (this.floating && this.move.at === "air") { this.floating = false; this.letGo = true; this.move.flung = false; this.onEvent("drop", 1); } else this.buffered = 0.13 * this.agile; }
     if (!inp?.down.has("jump")) this.letGo = false;
-    this.tapped += dt;
     if (inp?.take("sprint")) {
       this.crouched = false; const m = this.move;
       if (m.at === "slide") this.move = { at: "ground" }; if (m.at === "air" && this.slideNext) m.up = true;
       if (m.at === "air" && m.slid && m.since < 0.45) { m.slid = false; const s = this.speed, to = Math.max(s, Math.min(TOP * mobility, s + KICK)); if (s > 0.1) { this.vel.x *= to / s; this.vel.z *= to / s; } }
-      if (m.at === "ground" && this.tapped < 0.32 && fwd > 0 && !this.paced && (this.tireless || this.stamina > 0.1)) this.hard = true;
-      this.tapped = m.at === "ground" ? 0 : 9;
     }
-    if (this.hard && (!sprint || this.stamina <= 0)) this.hard = false;
-    if (this.tireless) this.stamina = 1; else if (this.paced) this.stamina = Math.min(1, this.stamina + dt / this.wait); else if (this.hard && this.move.at === "ground") { this.stamina = Math.max(0, this.stamina - (DRAIN * (this.light ? 0.5 : 1) * dt) / this.stout); this.rest = REST; } else if ((this.rest -= dt) <= 0) this.stamina = Math.min(1, this.stamina + REFILL * this.fresh * dt);
+    if (this.tireless) this.stamina = 1; else if (this.paced) this.stamina = Math.min(1, this.stamina + dt / this.wait); else if ((this.rest -= dt) <= 0) this.stamina = Math.min(1, this.stamina + REFILL * this.fresh * dt);
     if (inp?.take("slide")) this.lowTap(wish, mobility);
     if (inp?.take("dive")) this.dive(wish, mobility);
     const spun = Math.atan2(Math.sin(this.yaw - this.lastYaw), Math.cos(this.yaw - this.lastYaw)); this.lastYaw = this.yaw;
@@ -200,7 +192,7 @@ export class Player {
     }
 
     if (m.at === "ground") {
-      const low = this.crouched || this.squeezed, top = (low ? CROUCH : sprint ? SPRINT * (this.hard ? HARD : 1) : THREE.MathUtils.lerp(WALK, AIM, aiming)) * mob;
+      const low = this.crouched || this.squeezed, top = (low ? CROUCH : sprint ? SPRINT : THREE.MathUtils.lerp(WALK, AIM, aiming)) * mob;
       // Pace builds up and dies away; direction answers at once.
       this.pace += (top - this.pace) * (1 - Math.exp(-(this.pace > top ? 7 : 11 * this.agile) * dt));
       const s = this.speed, ahead = s > 0.1 ? (vel.x * wish.x + vel.z * wish.z) / s : 0, over = s > this.pace + 0.6 && ahead > 0, to = over ? s : this.pace, e = 1 - Math.exp(-20 * this.agile * dt);
@@ -286,7 +278,7 @@ export class Player {
         const { dived, pushed, up } = this.move as Extract<Move, { at: "air" }>;
         const hop = this.buffered > 0 || holdJump;
         this.dipV -= Math.min(3.2, -vy * 0.11) * (hop ? 0.4 : 1); this.jumps = 1; this.kicks = 0; this.lastWall.set(0, 0, 0);
-        this.onEvent("land", Math.min(1, -vy / 24)); this.pace = Math.min(this.speed, SPRINT * (this.hard ? HARD : 1) * mob);
+        this.onEvent("land", Math.min(1, -vy / 24)); this.pace = Math.min(this.speed, SPRINT * mob);
         if ((this.slideNext || dived) && this.speed > WALK * mob) { this.startSlide(wish, mob, pushed); if (up) this.move = { at: "ground" }; } else this.move = { at: "ground" };
         this.slideNext = false;
         if (hop) this.jump();

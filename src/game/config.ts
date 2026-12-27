@@ -292,9 +292,9 @@ export const toolOf = (name: unknown): Tool | null => { const t = RETOOLED[name 
 export type Legs = "classic" | "flow";
 export type Difficulty = "ducks" | "braindead" | "chill" | "normal" | "sharp" | "sweaty" | "promax";
 /** Something a bot does with its legs on purpose. */
-export type Trick = "link" | "chain" | "slide" | "round" | "hard" | "hop" | "pop" | "across" | "dive" | "wall";
+export type Trick = "link" | "chain" | "slide" | "round" | "hop" | "pop" | "across" | "dive" | "wall";
 /** What anybody picks up in their first few matches: climb and drop, and slide into cover. */
-const BASICS: readonly Trick[] = ["link", "slide"], EVERYTHING: readonly Trick[] = [...BASICS, "round", "hop", "across", "chain", "hard", "pop", "dive", "wall"];
+const BASICS: readonly Trick[] = ["link", "slide"], EVERYTHING: readonly Trick[] = [...BASICS, "round", "hop", "across", "chain", "pop", "dive", "wall"];
 /** What good players do besides shooting straight. A level without it does none of this. */
 export interface Craft {
   /** the soonest one ever fires after it sees you, in seconds, however ready it was */ quickest: number;

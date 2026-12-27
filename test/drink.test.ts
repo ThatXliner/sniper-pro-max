@@ -14,7 +14,7 @@ const { Gadgets } = await import("../src/game/gadgets");
 const k = new Kit(); k.slab("cobble", -400, 400, -1, 0, -400, 400); const world = new Collision(k.soup), hand = new THREE.Vector3();
 const run = { down: new Set(["sprint"]), take: () => false, axis: (_: string, to: string) => (to === "forward" ? 1 : 0) } as unknown as Input;
 let p: Player, g: InstanceType<typeof Gadgets>, heard: string[] = [], blasts = 0;
-/** Runs flat out for `s` seconds and says how fast that got you. */
+/** Holds sprint for `s` seconds and says how fast that got you. */
 const sprint = (s: number) => { let top = 0; for (let t = 0; t < s - 1e-6; t += 1 / 60) { p.update(1 / 60, run, 0, 1); g.update(1 / 60, p, hand); top = p.speed; } return top; };
 beforeEach(() => {
   p = new Player(world); p.spawn(new THREE.Vector3(0, 0, 0), 0); p.tireless = true; heard = []; blasts = 0;
