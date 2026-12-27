@@ -240,7 +240,12 @@ describe("the end of a grapple", () => {
   });
   test("with no top in reach, the release is a bigger hop (the old five metres a second was 8.5 m of rise here) and nothing more", () => {
     const { p, i } = place(8, 56); let was = false, rise = 0, from = 0; run(p, i, 3, () => { was ||= p.move.at === "mantle"; if (p.move.at === "air" && !from) from = p.pos.y; if (from) rise = Math.max(rise, p.pos.y - from); });
-    expect(was).toBe(false); expect(p.pos.x).toBeLessThan(60); console.log("RISE",rise);expect(rise).toBeGreaterThan(9.5);
+    expect(was).toBe(false); expect(p.pos.x).toBeLessThan(60); expect(rise).toBeGreaterThan(9.5);
+  });
+  test("letting go with rope still to reel throws you where you're looking, harder the more rope was left", () => {
+    const kick = (y: number) => { const { p, i } = place(y, 10); run(p, i, 0.1); const was = p.vel.x; i.tap("jump"); run(p, i, 1 / 60); expect(p.move.at).toBe("air"); return p.vel.x - was; };
+    const far = kick(30), near = kick(5);
+    expect(far).toBeGreaterThan(12); expect(near).toBeLessThan(far - 8);
   });
   test("a roof out of reach isn't climbed to", () => {
     const k = new Kit(); k.slab("cobble", 0, 100, -1, 0, -20, 20); k.slab("cobble", 40, 42, 0, 14, -3, 3);
