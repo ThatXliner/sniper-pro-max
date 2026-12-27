@@ -1,15 +1,16 @@
-import type { Kit } from "../../kit";
+import { linear, vertex, type Kit } from "../../kit";
+import { surfaceOf } from "../../surfaces";
 import { BOOK_PARTS } from "../../marks";
 import { mix, type Face, type V2, type V3 } from "../../parts/forms";
 import { blend, lathe, luck, near, seen, type Luck } from "../../parts/hand";
 import { bookcase, type Volume } from "../../parts/books";
-import { add, hash, limb, noise, rgb, skin, smooth, stick, sub, unit } from "../../parts/mesh";
+import { add, batch, hash, limb, noise, rgb, skin, smooth, stick, sub, unit } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 import { place } from "../../parts/plan";
 import { railMarks } from "../../parts/used";
 import { rail } from "../../parts/ways";
 import { BRASS, DARK, OAK } from "./books";
-import { arcTop, boardAt, boardOn, flat, hoopBar, laid, lug, moulding, on3, openBook, oval, paper, pileUp, rect, shape, staves, stroke, tome, type Board } from "./joinery";
+import { arcTop, boardAt, boardOn, cast, flat, hoopBar, laid, lug, moulding, on3, openBook, oval, paper, pileUp, rect, shape, staves, stroke, tome, type Board } from "./joinery";
 import { felt } from "./solids";
 
 /** What stands about in the reading room, as it looks from a chair. Everything in here is only drawn. */
@@ -19,7 +20,7 @@ const HIDES = [0x8c3428, 0x2f5548, 0xb8803c, 0x3c4a78, 0x6a3a50, 0x9a5a30];
 
 /** A banker's lamp: a trough of green glass on a brass stem, with a chain. 100 triangles. `yaw` is the way its reader sits. */
 export function banker(g: Kit, p: V3, yaw: number) {
-  place(g, { x: p[0], y: p[1], z: p[2], yaw }, () => {
+  cast(g, "banker", p, yaw, (g) => {
     lathe(g, "enamel", [0, 0, 0], [[0.092, 0], [0.086, 0.014], [0.013, 0.045], [0.011, 0.35]], { seg: 8, tint: BRASS });
     const L = 0.15, row = (e: number): V3[] => Array.from({ length: 7 }, (_, i): V3 => { const a = Math.PI * (i / 6); return [e, 0.315 + Math.sin(a) * 0.085, Math.cos(a) * 0.075]; }), deep = rgb(0x1f7a4c), light = rgb(0x4cb880), glass = (_: number, j: number) => { const t = Math.sin((j / 6) * Math.PI); return [0, 1, 2].map((q) => mix(light[q]!, deep[q]!, t * 0.85)) as V3; };
     skin(g, "paint", [row(-L), row(L)], { soup: false, solid: false, tint: glass, crease: 0.2 }); for (const e of [-1, 1]) { const f = row(e * L); g.poly("paint", e < 0 ? f : f.reverse(), [e, 0, 0], f.map((q): V2 => [q[2], q[1]]), 0x2a8a58, false, false); }
@@ -30,16 +31,17 @@ export function banker(g: Kit, p: V3, yaw: number) {
 
 /** Bent beech with a leather pad. `yaw` puts its back at -z. Nobody ever leaves two the same way. */
 export function bentwood(g: Kit, p: V3, yaw: number) {
-  const l = luck(p, 7), wood = near(l, 0xc88858, 0.16), hide = l.pick([0x8c3038, 0x7a2c30, 0x8a4a30, 0x2f5a48, 0x8c3038]), base = rgb(hide), worn = l(0.9, 1.35);
-  place(g, { x: p[0], y: p[1], z: p[2], yaw }, () => laid(g, () => {
-    const pipe = (pts: V3[], r: number, seg = 4) => limb(g, "wood", pts, () => r, seg, { solid: false, soup: false, tint: wood, crease: -1 });
-    lathe(g, "wood", [0, 0.42, 0], [[0.2, 0], [0.215, 0.02], [0.175, 0.04]], { seg: 12, tint: wood });
-    lathe(g, "paint", [0, 0.452, 0], [[0.18, 0], [0.172, 0.022], [0.09, 0.034], [0, 0.026]], { seg: 12, tint: (u, j) => { const f = [0.6, 0.85, worn, worn * 1.06][j]! * (0.92 + hash(Math.round(u * 12), j) * 0.16); return [base[0] * f, base[1] * f, base[2] * f]; } });
+  const l = luck(p, 7), wood = rgb(near(l, 0xc88858, 0.16)), base = rgb(l.pick([0x8c3038, 0x7a2c30, 0x8a4a30, 0x2f5a48, 0x8c3038])), worn = l(0.9, 1.35);
+  // in the mould the pad's colour is how bright it is, and then 1 where people sit
+  laid(g, () => cast(g, "bentwood", p, yaw, (g) => {
+    const pipe = (pts: V3[], r: number, seg = 4) => limb(g, "wood", pts, () => r, seg, { solid: false, soup: false, crease: -1 });
+    lathe(g, "wood", [0, 0.42, 0], [[0.2, 0], [0.215, 0.02], [0.175, 0.04]], { seg: 12 });
+    lathe(g, "paint", [0, 0.452, 0], [[0.18, 0], [0.172, 0.022], [0.09, 0.034], [0, 0.026]], { seg: 12, tint: (u, j) => [[0.6, 0.85, 1, 1.06][j]! * (0.92 + hash(Math.round(u * 12), j) * 0.16), j > 1 ? 1 : 0, 0] });
     for (const e of [-1, 1]) pipe([[e * 0.14, 0.43, 0.13], [e * 0.165, 0.2, 0.165], [e * 0.185, 0, 0.2]], 0.019, 3);
     // the back legs and the back are one stick, steamed and bent
     const back = (w: number, y0: number, y1: number, n: number): V3[] => Array.from({ length: n }, (_, i): V3 => { const a = Math.PI * (i / (n - 1)), y = y0 + Math.sin(a) ** 0.75 * (y1 - y0); return [-Math.cos(a) * w, y, -0.17 - Math.max(0, y - 0.43) * 0.16]; });
     pipe([[-0.18, 0, -0.23], [-0.172, 0.22, -0.19], ...back(0.17, 0.43, 0.93, 8), [0.172, 0.22, -0.19], [0.18, 0, -0.23]], 0.016); pipe(back(0.095, 0.45, 0.82, 6), 0.011, 3); pipe(Array.from({ length: 9 }, (_, i): V3 => [Math.cos((i / 8) * TAU) * 0.176, 0.24, Math.sin((i / 8) * TAU) * 0.176]), 0.009, 3);
-  }));
+  }, (s, m, i, q) => (s === "wood" ? wood[q]! : base[q]! * m[i]! * (m[i + 1] ? worn : 1))));
 }
 
 /** Out of the wall to where somebody's reading: an open book, or a few shut ones, or nothing. */
@@ -78,7 +80,8 @@ export function sitter(g: Kit, f: Face, u: number, y: number, h: number, who: nu
 export function drawer(b: Board, w: number, h: number, l: Luck) {
   const out = l.one(16) ? l(0.05, 0.16) : 0, z = 0.016 + out, tint = near(l, 0xf0c090, 0.13); lug(b, "wood", 0, 0, w, h, out ? 0 : 0.0, z, tint, out ? 0 : 0.005); const card = (["cardA", "cardB", "cardC", "cardD"] as const)[Math.floor(l(0, 4))]!, cw = 0.115, ch = 0.058, y = h * 0.16;
   shape(b, "enamel", rect(0, y, cw + 0.018, ch + 0.018), z + 0.0015, BRASS); if (!l.one(23)) paper(b.g, [on3(b, -cw / 2, y - ch / 2, z + 0.003), on3(b, cw / 2, y - ch / 2, z + 0.003), on3(b, cw / 2, y + ch / 2, z + 0.003), on3(b, -cw / 2, y + ch / 2, z + 0.003)], BOOK_PARTS[card], near(l, 0xf4e8d0, 0.1)); else shape(b, "paint", rect(0, y, cw, ch), z + 0.003, 0x4a3020);
-  const k = -h * 0.26, r = 0.017, ring = (q: number, o: number) => Array.from({ length: 5 }, (_, i): V3 => on3(b, Math.cos((i / 5) * TAU) * q, k + Math.sin((i / 5) * TAU) * q, z + o)), lo = ring(r * 0.55, 0), hi = ring(r, 0.02); for (let i = 0; i < 5; i++) { const j = (i + 1) % 5, a = ((i + 0.5) / 5) * TAU, n = [0, 1, 2].map((q) => b.r[q]! * Math.cos(a) + b.u[q]! * Math.sin(a)) as V3; b.g.poly("enamel", [lo[i]!, lo[j]!, hi[j]!, hi[i]!], n, [[0, 0], [0.02, 0], [0.02, 0.02], [0, 0.02]], BRASS, false, false); } shape(b, "enamel", oval(0, k, r, r, 5), z + 0.02, 0xe8c070);
+  const k = -h * 0.26, r = 0.017, q = batch(b.g, "enamel"), brass = linear(BRASS), T = 0.02 / surfaceOf("enamel").tile;
+  for (let i = 0; i < 5; i++) { const base = q.pos.length / 3, a = ((i + 0.5) / 5) * TAU, c = Math.cos(a), t = Math.sin(a); for (let j = 0; j < 4; j++) { const e = ((i + (j === 1 || j === 2 ? 1 : 0)) % 5) / 5 * TAU, w = j < 2 ? r * 0.55 : r, p = on3(b, Math.cos(e) * w, k + Math.sin(e) * w, j < 2 ? z : z + 0.02); vertex(q, p[0], p[1], p[2], b.r[0] * c + b.u[0] * t, b.r[1] * c + b.u[1] * t, b.r[2] * c + b.u[2] * t, j === 1 || j === 2 ? T : 0, j < 2 ? 0 : T, brass); } q.idx.push(base, base + 1, base + 2, base, base + 2, base + 3); } shape(b, "enamel", oval(0, k, r, r, 5), z + 0.02, 0xe8c070);
   if (out > 0) { const t = h / 2 - 0.03; for (let i = 0; i < 4; i++) { const q = 0.02 + (out / 4) * i; paper(b.g, [on3(b, -w * 0.4, t - 0.01, q), on3(b, w * 0.4, t - 0.01, q), on3(b, w * 0.4, t + 0.03 + (i % 2) * 0.012, q + 0.006), on3(b, -w * 0.4, t + 0.03 + (i % 2) * 0.012, q + 0.006)], BOOK_PARTS[i % 2 ? "slipB" : "slipA"], 0xf4ead4); } }
 }
 
@@ -151,8 +154,11 @@ export function candles(g: Kit, x: number, y: number, z: number, top: number) {
 
 /** An upright of a brass rail: `n` sided, `r` from its middle to its corners, turned by `yaw`. Two triangles a side. */
 function upright(g: Kit, p: V3, yaw: number, n: 3 | 4, r: number, lo: number, hi: number, tint: number) {
-  const at = (i: number): V2 => { const a = -yaw - ((i + 0.5) / n) * TAU; return [p[0] + Math.cos(a) * r, p[2] + Math.sin(a) * r]; };
-  for (let i = 0; i < n; i++) { const a = -yaw - ((i + 1) / n) * TAU, u = at(i), v = at(i + 1), w = r * 1.5; g.poly("enamel", [[u[0], p[1] + lo, u[1]], [v[0], p[1] + lo, v[1]], [v[0], p[1] + hi, v[1]], [u[0], p[1] + hi, u[1]]], [Math.cos(a), 0, Math.sin(a)], [[i * w, lo], [(i + 1) * w, lo], [(i + 1) * w, hi], [i * w, hi]], tint, false, false); }
+  const b = batch(g, "enamel"), tile = surfaceOf("enamel").tile, c = linear(tint), w = r * 1.5, y0 = p[1] + lo, y1 = p[1] + hi;
+  for (let i = 0; i < n; i++) {
+    const a = -yaw - ((i + 1) / n) * TAU, h = Math.PI / n, nx = Math.cos(a), nz = Math.sin(a), ux = p[0] + Math.cos(a + h) * r, uz = p[2] + Math.sin(a + h) * r, vx = p[0] + Math.cos(a - h) * r, vz = p[2] + Math.sin(a - h) * r, s0 = (i * w) / tile, s1 = ((i + 1) * w) / tile, base = b.pos.length / 3;
+    vertex(b, ux, y0, uz, nx, 0, nz, s0, lo / tile, c); vertex(b, vx, y0, vz, nx, 0, nz, s1, lo / tile, c); vertex(b, vx, y1, vz, nx, 0, nz, s1, hi / tile, c); vertex(b, ux, y1, uz, nx, 0, nz, s0, hi / tile, c); b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
 }
 /** The posts and bars of `long` metres of rail. `at` gives the floor at a share of the way, `yaw` which way the rail runs there. */
 function uprights(g: Kit, long: number, at: (t: number) => V3, yaw: (t: number) => number) {

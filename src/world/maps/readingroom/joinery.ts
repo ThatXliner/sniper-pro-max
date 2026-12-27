@@ -1,9 +1,9 @@
-import { linear, vertex, type Kit } from "../../kit";
+import { Kit, linear, vertex, type Batch } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 import { BOOK_PARTS, MARK_SHEET, SPINE } from "../../marks";
 import { surfaceOf } from "../../surfaces";
 import { spot, yawOf, type Face, type V2, type V3 } from "../../parts/forms";
-import { add, batch, cross, dot, hash, mix, rgb, sub, unit } from "../../parts/mesh";
+import { add, batch, cross, hash, mix, rgb, sub, unit } from "../../parts/mesh";
 
 /*
  * Cabinet making. The wood scan is a wall of rough boards, 9 to a repeat, and their gaps ran straight through drawers, table tops and door frames.
@@ -16,18 +16,24 @@ const made = new WeakMap<object, [number, number][]>();
 /** Keeps `fine` off wood whose grain has been laid already, such as anything bent. */
 export function laid(k: Kit, make: () => void) { const from = k.batches.get("wood")?.pos.length ?? 0; make(); const b = k.batches.get("wood"); if (b) { const l = made.get(b) ?? [], last = l.at(-1); if (last && last[1] === from / 3) last[1] = b.pos.length / 3; else l.push([from / 3, b.pos.length / 3]); made.set(b, l); } }
 
+/** Dice for a place, whole numbers in. A map has 40,000 faces of wood, too many to take a sine for each roll. */
+const roll = (x: number, y: number, n: number) => { let h = Math.imul(x, 0x9e3779b1) ^ Math.imul(y, 0x85ebca77) ^ Math.imul(n, 0xc2b2ae3d); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
+
 /** Builds, then lays the grain of all the wood in it. A face wider than a board becomes several. */
 export function fine(k: Kit, make: () => void) {
   const i0 = k.batches.get("wood")?.idx.length ?? 0; make(); const b = k.batches.get("wood"); if (!b) return;
   const { pos, nor, uv, col, idx } = b, tile = surfaceOf("wood").tile, end = idx.length, laidOut = new Uint8Array(pos.length / 3), uses = new Uint8Array(pos.length / 3); for (const [a, z] of made.get(b) ?? []) laidOut.fill(1, a, z); made.delete(b);
-  // everything the kit draws is a fan from its first corner. `next` is where the one that starts at `i` stops
-  const next = (i: number) => { const first = idx[i]; i += 3; while (i < end && idx[i] === first && idx[i + 1] === idx[i - 1]) i += 3; return i; };
-  for (let i = i0, to; i < end; i = to) { to = next(i); if (to - i > 6 || laidOut[idx[i]!]) continue; for (let j = 0; j < 3; j++) uses[idx[i + j]!]!++; if (to - i > 3) uses[idx[i + 5]!]!++; }
+  // everything the kit draws is a fan from its first corner: where each one starts and stops. Only faces whose corners don't follow on from each other can share them with a neighbour
+  const fans = new Int32Array(((end - i0) / 3) * 2); let count = 0;
+  for (let i = i0; i < end;) {
+    const at = i, first = idx[i]!; i += 3; while (i < end && idx[i] === first && idx[i + 1] === idx[i - 1]) i += 3; if (i - at > 6 || laidOut[first]) continue;
+    fans[count++] = at; fans[count++] = i; const b = idx[at + 1]!, c = idx[at + 2]!, d = i - at > 3 ? idx[at + 5]! : c + 1; if (b !== first + 1 || c !== first + 2 || d !== first + 3) { uses[first]!++; uses[b]!++; uses[c]!++; if (i - at > 3) uses[d]!++; }
+  }
   const copy = (v: number) => { pos.push(pos[v * 3]!, pos[v * 3 + 1]!, pos[v * 3 + 2]!); nor.push(nor[v * 3]!, nor[v * 3 + 1]!, nor[v * 3 + 2]!); col.push(col[v * 3]!, col[v * 3 + 1]!, col[v * 3 + 2]!); uv.push(0, 0); return pos.length / 3 - 1; };
   // the corners of the face in hand, and how far along the boards and across them each one is
   const ring = [0, 0, 0, 0], A = [0, 0, 0, 0], G = [0, 0, 0, 0], P = new Float64Array(12), C = new Float64Array(12);
-  for (let at = i0, to; at < end; at = to) {
-    to = next(at); if (to - at > 6 || laidOut[idx[at]!]) continue; const m = (to - at) / 3 + 2; let shared = false;
+  for (let q = 0; q < count; q += 2) {
+    const at = fans[q]!, m = (fans[q + 1]! - at) / 3 + 2; let shared = false;
     for (let j = 0; j < m; j++) { ring[j] = idx[at + (j < 3 ? j : 5)]!; if (uses[ring[j]!]! > 1) shared = true; }
     // corners that belong to a neighbour too, as on a turned leg, are this face's own from here on
     if (shared) { for (let j = 0; j < m; j++) if (uses[ring[j]!]! > 1) { uses[ring[j]!]!--; ring[j] = copy(ring[j]!); } for (let j = 1; j + 1 < m; j++) { idx[at + j * 3 - 3] = ring[0]!; idx[at + j * 3 - 2] = ring[j]!; idx[at + j * 3 - 1] = ring[j + 1]!; } }
@@ -37,10 +43,10 @@ export function fine(k: Kit, make: () => void) {
     const s0 = Math.round((pos[o]! + pos[f]!) * 40), s1 = Math.round((pos[o + 1]! + pos[f + 1]!) * 40) + Math.round((pos[o + 2]! + pos[f + 2]!) * 97), wide = hi - lo, n = m === 4 && ny > -0.9 ? Math.max(1, Math.ceil(wide / BOARD - 0.02)) : 1;
     // which way round the corners go, when it has to be sawn: 0 and 1 along one edge of the first board, 3 and 2 along the far edge of the last
     let turn = -1; if (n > 1) for (let j = 0; j < 4 && turn < 0; j++) if (A[j]! < lo + 1e-3 && A[(j + 1) % 4]! < lo + 1e-3) turn = j;
-    if (turn < 0) { const by = Math.min(1, CLEAR / Math.max(wide, 1e-6)), u = LANES[Math.floor(hash(s0 + 7, s1) * LANES.length)]! + hash(s0 + 14, s1) * Math.max(0, CLEAR - wide), run = hash(s0 + 21, s1) * tile - start; for (let j = 0; j < m; j++) { uv[ring[j]! * 2] = (u + (A[j]! - lo) * by) / tile; uv[ring[j]! * 2 + 1] = (run + G[j]!) / tile; } continue; }
+    if (turn < 0) { const by = Math.min(1, CLEAR / Math.max(wide, 1e-6)), u = LANES[Math.floor(roll(s0, s1, 1) * LANES.length)]! + roll(s0, s1, 2) * Math.max(0, CLEAR - wide), run = roll(s0, s1, 3) * tile - start; for (let j = 0; j < m; j++) { uv[ring[j]! * 2] = (u + (A[j]! - lo) * by) / tile; uv[ring[j]! * 2 + 1] = (run + G[j]!) / tile; } continue; }
     for (let j = 0; j < 4; j++) for (let e = 0; e < 3; e++) { const v = ring[(turn + j) % 4]! * 3 + e; P[j * 3 + e] = pos[v]!; C[j * 3 + e] = col[v]!; }
     for (let s = 0; s < n; s++) {
-      const lane = LANES[Math.floor(hash(s0 + (s + 11) * 7, s1) * LANES.length)]!, run = hash(s0 + (s + 31) * 7, s1) * tile, own = 0.93 + 0.14 * hash(s0 + (s + 51) * 7, s1), base = pos.length / 3;
+      const lane = LANES[Math.floor(roll(s0, s1, s + 11) * LANES.length)]!, run = roll(s0, s1, s + 31) * tile, own = 0.93 + 0.14 * roll(s0, s1, s + 51), base = pos.length / 3;
       for (let j = 0; j < 4; j++) {
         // the first board keeps the face's own corners, the others get new ones
         const far = j > 1 ? 1 : 0, t = (s + far) / n, a = j === 0 || j === 3 ? 0 : 3, z = 9 - a, v = s ? copy(ring[(turn + j) % 4]!) : ring[(turn + j) % 4]!;
@@ -70,7 +76,7 @@ export function fan(pts: readonly V3[], n: V3): number[] {
   const l: number[] = []; for (let i = 0; i < m; i++) l.push((first + i * way + m) % m); return l;
 }
 /** Over 0 when the corner a, b, c goes round to the left for somebody `n` points at. */
-function turnOf(a: V3, b: V3, c: V3, n: V3) { const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], u = c[0] - a[0], v = c[1] - a[1], w = c[2] - a[2]; return (y * w - z * v) * n[0] + (z * u - x * w) * n[1] + (x * v - y * u) * n[2]; }
+export function turnOf(a: V3, b: V3, c: V3, n: V3) { const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], u = c[0] - a[0], v = c[1] - a[1], w = c[2] - a[2]; return (y * w - z * v) * n[0] + (z * u - x * w) * n[1] + (x * v - y * u) * n[2]; }
 /** A flat face that can't be drawn inside out: the corners go either way round. */
 export function flat(g: Kit, s: SurfaceId, pts: V3[], n: V3, uv: V2[], tint: number) { const l = fan(pts, n); g.poly(s, l.map((i) => pts[i]!), n, l.map((i) => uv[i]!), tint, false, false); }
 /** A flat shape, corners either way round. A colour, or one for each corner. */
@@ -139,8 +145,35 @@ export function arcTop(g: Kit, s: SurfaceId, r0: number, r1: number, y: number, 
 }
 /** A square bar bent into a ring, or part of one, in any plane: `at(t)` is its middle at a turn of `t` radians, `side` and `up` the ways its width and height run there. 8 triangles a piece, 6 without its `back`, which is the side away from `up`. */
 export function hoopBar(g: Kit, s: SurfaceId, at: (t: number) => V3, side: (t: number) => V3, up: (t: number) => V3, w: number, h: number, n: number, tint: number | ((t: number) => V3), a0 = 0, a1 = Math.PI * 2, back = true) {
-  const col = typeof tint === "number" ? rgb(tint) : null, R = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
-  laid(g, () => { for (let i = 0; i < n; i++) { const t = [mix(a0, a1, i / n), mix(a0, a1, (i + 1) / n)] as const, ring = t.map((q) => R.map(([x, y]) => add(add(at(q), side(q), (x * w) / 2), up(q), (y * h) / 2))); for (let j = back ? 0 : 1; j < 4; j++) {
-    const e = (j + 1) % 4, way = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[j]!, N = (q: number): V3 => unit(add(add([0, 0, 0], side(q), way[0]), up(q), way[1])), p = [ring[0]![j]!, ring[1]![j]!, ring[1]![e]!, ring[0]![e]!], ns = [N(t[0]), N(t[1]), N(t[1]), N(t[0])], good = dot(cross(sub(p[1]!, p[0]!), sub(p[3]!, p[0]!)), ns[0]!) > 0, L = Math.hypot(...sub(at(t[1]), at(t[0]))), uv: V2[] = [[0.3, i * L], [0.3, (i + 1) * L], [0.3 + h, (i + 1) * L], [0.3 + h, i * L]], f = <T>(l: T[]) => (good ? l : [...l].reverse());
-    g.poly(s, f(p), f(ns), f(uv), typeof tint === "number" ? tint : 0xffffff, false, false); if (!col) { const c = batch(g, s).col, k0 = c.length - 12, cs = f([t[0], t[1], t[1], t[0]]).map(tint as (q: number) => V3); cs.forEach((v, m) => v.forEach((x, z) => (c[k0 + m * 3 + z] = x))); } } } });
+  laid(g, () => {
+    const b = batch(g, s), tile = surfaceOf(s).tile, one = typeof tint === "number" ? linear(tint) : null;
+    // each joint once: its middle, its four corners, the way each side faces there, and its colour
+    const joint = (i: number) => { const t = mix(a0, a1, i / n), c = at(t), r = side(t), u = up(t); return { c, ring: SQUARE.map(([x, y]) => add(add(c, r, (x * w) / 2), u, (y * h) / 2)), ways: WAYS.map(([x, y]): V3 => unit([r[0] * x + u[0] * y, r[1] * x + u[1] * y, r[2] * x + u[2] * y])), col: one ?? (tint as (t: number) => V3)(t) }; };
+    let from = joint(0); for (let i = 0; i < n; i++) {
+      const to = joint(i + 1), L = Math.hypot(to.c[0] - from.c[0], to.c[1] - from.c[1], to.c[2] - from.c[2]);
+      for (let j = back ? 0 : 1; j < 4; j++) {
+        const e = (j + 1) % 4, good = turnOf(from.ring[j]!, to.ring[j]!, from.ring[e]!, from.ways[j]!) > 0, base = b.pos.length / 3;
+        for (let q = 0; q < 4; q++) { const c = good ? q : 3 - q, far = c === 1 || c === 2, k = far ? to : from, p = k.ring[c < 2 ? j : e]!, m = k.ways[j]!; vertex(b, p[0], p[1], p[2], m[0], m[1], m[2], (c < 2 ? 0.3 : 0.3 + h) / tile, ((far ? i + 1 : i) * L) / tile, k.col); }
+        b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+      from = to;
+    }
+  });
+}
+const SQUARE = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const, WAYS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
+
+// ---------------------------------------------------------------- many of one thing
+
+const moulds = new Map<string, Map<SurfaceId, Batch>>();
+/** One of many that are all the same shape: `make` runs once, round 0,0,0, and every one after that is a copy put down at `p`. `dye` gives each its own colours, a channel at a time, from the ones in the mould. */
+export function cast(g: Kit, name: string, p: V3, yaw: number, make: (g: Kit) => void, dye?: (s: SurfaceId, mould: readonly number[], at: number, channel: number) => number) {
+  let mould = moulds.get(name); if (!mould) { const k = new Kit(); k.drawnOnly = true; make(k); moulds.set(name, (mould = k.batches)); }
+  const c = Math.cos(yaw), n = Math.sin(yaw);
+  for (const [s, { pos, nor, uv, col, idx }] of mould) {
+    const b = batch(g, s), base = b.pos.length / 3; for (let i = 0; i < idx.length; i++) b.idx.push(base + idx[i]!); for (let i = 0; i < uv.length; i++) b.uv.push(uv[i]!);
+    for (let i = 0; i < pos.length; i += 3) {
+      const x = pos[i]!, z = pos[i + 2]!, u = nor[i]!, w = nor[i + 2]!; b.pos.push(c * x + n * z + p[0], pos[i + 1]! + p[1], -n * x + c * z + p[2]); b.nor.push(c * u + n * w, nor[i + 1]!, -n * u + c * w);
+      if (dye) b.col.push(dye(s, col, i, 0), dye(s, col, i, 1), dye(s, col, i, 2)); else b.col.push(col[i]!, col[i + 1]!, col[i + 2]!);
+    }
+  }
 }

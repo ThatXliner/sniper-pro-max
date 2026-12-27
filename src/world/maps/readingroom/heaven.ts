@@ -1,12 +1,12 @@
-import type { Kit } from "../../kit";
+import { vertex, type Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 import { surfaceOf } from "../../surfaces";
 import { type Face, type V2, type V3 } from "../../parts/forms";
 import { hoop as roundBar } from "../../parts/round";
 import { lathe } from "../../parts/hand";
-import { batch, clamp, cross, dot, hash, mix, noise, rgb, smooth, sub, unit } from "../../parts/mesh";
+import { batch, clamp, hash, mix, noise, rgb, smooth, unit } from "../../parts/mesh";
 import { BRASS, OAK } from "./books";
-import { boardOn, fan, hoopBar, moulding, on3, rect, shape } from "./joinery";
+import { boardOn, fan, hoopBar, moulding, on3, rect, shape, turnOf } from "./joinery";
 
 /** The painted things that ought to be round: the globes, the planets, the chart on the wall and the sky over all of it. */
 
@@ -33,36 +33,41 @@ type Corner = { u: number; v: number; h: number };
 function cut(p: Corner[], level: number): [Corner[], Corner[]] {
   const hi: Corner[] = [], lo: Corner[] = []; p.forEach((a, i) => { const b = p[(i + 1) % p.length]!; (a.h >= level ? hi : lo).push(a); if (a.h >= level !== b.h >= level) { const t = (level - a.h) / (b.h - a.h), m = { u: mix(a.u, b.u, t), v: mix(a.v, b.v, t), h: level }; hi.push(m); lo.push(m); } }); return [hi, lo];
 }
-interface Patch { p: Corner[]; tint: V3[] }
-const drawnUp = new Map<string, Patch[]>();
-/** The world with real coasts: every square of the grid is cut along the shore. `sea` leaves the water out when there's something blue behind it already. Worked out once, since both sides of the map have the same one. */
-function atlas(nx: number, ny: number, sea: boolean): Patch[] {
-  const key = `${nx} ${ny} ${sea}`, had = drawnUp.get(key); if (had) return had; const out: Patch[] = []; drawnUp.set(key, out);
+interface Patch { p: Corner[]; tint: V3[]; sea: boolean }
+let drawnUp: Patch[] | undefined;
+/** The world with real coasts: every square of the grid is cut along the shore. `sea` is open water, which a map with something blue behind it can leave out. Worked out once, since the globes and the charts are all of one world. */
+function atlas(): Patch[] {
+  if (drawnUp) return drawnUp; const out: Patch[] = (drawnUp = []), nx = 40, ny = 20;
   const grid: Corner[] = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) grid.push({ u: i / nx, v: j / ny, h: ground(i === nx ? 0 : i / nx, j / ny) });
-  const at = (i: number, j: number) => grid[j * (nx + 1) + i]!, blue = (c: Corner): V3 => rgb(SEA, old(c.u, c.v)), pale = (c: Corner): V3 => rgb(SHOAL, old(c.u, c.v)), dry = (c: Corner) => country(c.u, c.v), face = (p: Corner[], tint: (c: Corner) => V3) => out.push({ p, tint: p.map(tint) });
+  const at = (i: number, j: number) => grid[j * (nx + 1) + i]!, blue = (c: Corner): V3 => rgb(SEA, old(c.u, c.v)), pale = (c: Corner): V3 => rgb(SHOAL, old(c.u, c.v)), dry = (c: Corner) => country(c.u, c.v), face = (p: Corner[], tint: (c: Corner) => V3) => out.push({ p, tint: p.map(tint), sea: tint === blue });
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     // as it's seen from outside, with north up
-    const q = [at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j)], top = Math.max(...q.map((c) => c.h)), low = Math.min(...q.map((c) => c.h)); if (low >= 0.5) { face(q, dry); continue; } if (top < 0.3) { if (sea) face(q, blue); continue; }
-    for (const tri of [[q[0]!, q[1]!, q[2]!], [q[0]!, q[2]!, q[3]!]]) { const [hi, rest] = cut(tri, 0.5), [mid, lo] = cut(rest, 0.3); if (hi.length > 2) face(hi, dry); if (mid.length > 2) face(mid, pale); if (sea && lo.length > 2) face(lo, blue); }
+    const q = [at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j)], top = Math.max(...q.map((c) => c.h)), low = Math.min(...q.map((c) => c.h)); if (low >= 0.5) { face(q, dry); continue; } if (top < 0.3) { face(q, blue); continue; }
+    for (const tri of [[q[0]!, q[1]!, q[2]!], [q[0]!, q[2]!, q[3]!]]) { const [hi, rest] = cut(tri, 0.5), [mid, lo] = cut(rest, 0.3); if (hi.length > 2) face(hi, dry); if (mid.length > 2) face(mid, pale); if (lo.length > 2) face(lo, blue); }
   }
   return out;
 }
 function face(g: Kit, s: SurfaceId, pts: V3[], n: V3[], cols: V3[], uv: V2[]) {
-  const l = fan(pts, n[0]!), up = n[0]!, m = pts.length, dented = l.some((_, i) => i > 0 && i + 1 < m && dot(cross(sub(pts[l[i]!]!, pts[l[0]!]!), sub(pts[l[i + 1]!]!, pts[l[0]!]!)), up) < 0);
+  const l = fan(pts, n[0]!), m = pts.length; let dented = false; for (let i = 1; i + 1 < m; i++) if (turnOf(pts[l[0]!]!, pts[l[i]!]!, pts[l[i + 1]!]!, n[0]!) < 0) dented = true;
   // a sliver by a pole that no one corner sees all of is cut up round its middle
   if (dented && m > 3) { const mid = <T extends number[]>(a: T[]) => a[0]!.map((_, q) => a.reduce((t, v) => t + v[q]!, 0) / m) as T; for (let i = 0; i < m; i++) { const j = (i + 1) % m, of = <T extends number[]>(a: T[]) => [mid(a), a[i]!, a[j]!]; face(g, s, of(pts), of(n), of(cols), of(uv)); } return; }
-  g.poly(s, l.map((i) => pts[i]!), l.map((i) => n[i]!), l.map((i) => uv[i]!), 0xffffff, false, false); const col = batch(g, s).col, at = col.length - m * 3; l.forEach((c, i) => cols[c]!.forEach((v, j) => (col[at + i * 3 + j] = v)));
+  const b = batch(g, s), base = b.pos.length / 3, tile = surfaceOf(s).tile; for (const i of l) { const p = pts[i]!, q = n[i]!, t = uv[i]!; vertex(b, p[0], p[1], p[2], q[0], q[1], q[2], t[0] / tile, t[1] / tile, cols[i]!); } for (let i = 1; i + 1 < m; i++) b.idx.push(base, base + i, base + i + 1);
 }
 
 /** The world as a ball, its north leaning `tilt` toward +x of `yaw`. */
 export function earth(g: Kit, p: V3, r: number, yaw: number, tilt: number) {
   const [cy, sy, ct, st] = [Math.cos(yaw), Math.sin(yaw), Math.cos(tilt), Math.sin(tilt)], dir = (c: Corner): V3 => { const a = -c.u * TAU, e = Math.PI / 2 - c.v * Math.PI, x = Math.cos(a) * Math.cos(e), y = Math.sin(e), z = Math.sin(a) * Math.cos(e), x1 = ct * x + st * y, y1 = -st * x + ct * y; return [cy * x1 + sy * z, y1, -sy * x1 + cy * z]; };
-  for (const { p: q, tint } of atlas(40, 20, true)) { const n = q.map(dir), keep = q.map((_, i) => i).filter((i) => { const a = n[i]!, b = n[(i + 1) % n.length]!; return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 1e-5; }); if (keep.length < 3) continue; face(g, "paint", keep.map((i) => [p[0] + n[i]![0] * r, p[1] + n[i]![1] * r, p[2] + n[i]![2] * r]), keep.map((i) => n[i]!), keep.map((i) => tint[i]!), keep.map((i) => [q[i]!.u * 4, q[i]!.v * 2])); }
+  const tight = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 1e-5;
+  for (const { p: q, tint } of atlas()) {
+    const n: V3[] = [], pts: V3[] = [], cols: V3[] = [], uv: V2[] = [], all = q.map(dir);
+    // all of a row's corners come together at a pole
+    all.forEach((d, i) => { if (tight(d, all[(i + 1) % all.length]!)) return; n.push(d); pts.push([p[0] + d[0] * r, p[1] + d[1] * r, p[2] + d[2] * r]); cols.push(tint[i]!); uv.push([q[i]!.u * 4, q[i]!.v * 2]); }); if (n.length > 2) face(g, "paint", pts, n, cols, uv);
+  }
 }
 /** The world flat, in a frame, with the folds it was carried home in. */
 export function chart(g: Kit, f: Face, u: number, y: number, w: number, h: number) {
   const b = boardOn(g, f, u, y), at = (c: Corner): V2 => [(c.u - 0.5) * w, (0.5 - c.v) * h]; moulding(b, "enamel", 0, 0, w + 0.24, h + 0.24, 0.12, 0.07, BRASS); shape(b, "paint", rect(0, 0, w + 0.24, h + 0.24), 0.012, 0xd8c8a0); shape(b, "paint", rect(0, 0, w + 0.05, h + 0.05), 0.014, 0x5a4630); shape(b, "paint", rect(0, 0, w, h), 0.017, SEA);
-  for (const { p: q, tint } of atlas(36, 18, false)) { const p = q.map(at); face(g, "paint", p.map(([x, z]) => on3(b, x, z, 0.022)), p.map(() => b.n), tint, p); }
+  for (const { p: q, tint, sea } of atlas()) { if (sea) continue; const p = q.map(at); face(g, "paint", p.map(([x, z]) => on3(b, x, z, 0.022)), p.map(() => b.n), tint, p); }
   for (let i = 1; i < 6; i++) shape(b, "paint", rect((i / 6 - 0.5) * w, 0, 0.006, h), 0.026, i % 2 ? 0x54707a : 0xb0a888); for (const v of [0.26, 0.5, 0.74]) shape(b, "paint", rect(0, (0.5 - v) * h, w, v === 0.5 ? 0.009 : 0.005), 0.027, v === 0.5 ? 0xb04a34 : 0x54707a);
 }
 
