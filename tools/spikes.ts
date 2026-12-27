@@ -1,6 +1,6 @@
 /**
  * Where a match's long frames come from: `bun tools/spikes.ts <dist> [map] [firefox|chrome|path to a Firefox] [high|medium|low] [seconds] [--quiet] [--cold]`. Needs `bun run build` first.
- * Plays a real match at the size of a Mac's screen and lists every frame over 25 ms with what ran in it. It rings the map's first bell every 20 s unless it's --quiet. With --cold the shaders are ones this Mac has never built, as after an update. The page writes everything down for itself, so it works in any Firefox.
+ * Plays a real match at the size of a Mac's screen and lists every frame over 25 ms with what ran in it. It rings the map's first bell every 20 s, uses everything you carry and watches two kill replays, unless it's --quiet. With --cold the shaders are ones this Mac has never built, as after an update. The page writes everything down for itself, so it works in any Firefox.
  * Lengths depend on what else the machine is doing. Shaders built during the match don't: there should be none, and it fails if there are, or if the page had an error.
  */
 import { chromium } from "playwright-core";
@@ -14,7 +14,7 @@ const args = process.argv.slice(2).filter((a) => !a.startsWith("--")), [dist = "
 const here = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8"), set = { map, graphics: PRESETS[preset as PresetId], secs: +secs, quiet: process.argv.includes("--quiet"), cold: process.argv.includes("--cold") ? Math.random() : 0, wait: 1000 * +(process.env.WAIT ?? 6) };
 const spy = `<script type="module">const SET = ${JSON.stringify(set)};\n${here("./spikes.js").replace("DRIVER", () => here("./driver.js"))}</script>`;
 interface Frame { /** when it began, by the clock on the wall */ at: number; t: number; gap: number; js: number; driven: number; ran: Record<string, [ms: number, n: number]>; notes: string[]; programs: number; tex: number; tris: number }
-interface Got { /** when a thread with nothing to do was kept waiting */ late?: [from: number, to: number][]; failed?: string; frames: Frame[]; errors: string[]; kills: number; deaths: number; programs: [number, number]; size: [number, number]; agent: string }
+interface Got { /** kill replays it watched */ shows?: number; /** on the card at the end */ left?: { geometries: number; textures: number }; /** when a thread with nothing to do was kept waiting */ late?: [from: number, to: number][]; failed?: string; frames: Frame[]; errors: string[]; kills: number; deaths: number; programs: [number, number]; size: [number, number]; agent: string }
 const { promise, resolve } = Promise.withResolvers<Got>();
 await alone("measure frames");
 /** The share of the processors nobody used over the next `ms`, from 0 to 1. A busy machine makes long frames of its own. */
@@ -27,18 +27,21 @@ const server = Bun.serve({ port: 0, idleTimeout: 120, maxRequestBodySize: 2 ** 3
   return p === "/" ? new Response((await f.text()).replace("<head>", () => "<head>" + spy), { headers: { "content-type": "text/html" } }) : new Response(f);
 } });
 const url = `http://localhost:${server.port}/`, prefs = { "layout.frame_rate": HZ, "layout.css.devPixelsPerPx": "2", "media.autoplay.default": 0, "media.autoplay.blocking_policy": 0, "media.volume_scale": "0.0" };
+/** With GC=<file> the browser writes down every time it clears up memory: Chrome all in there, a Firefox its big ones there and its small ones in <file>.small. */
+const gc = process.env.GC, loud = (to: string) => { const sh = join(mkdtempSync(join(tmpdir(), "spikes-")), "chrome.sh"); writeFileSync(sh, `#!/bin/sh\nexec "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "$@" >> "${to}" 2>/dev/null\n`, { mode: 0o755 }); return sh; };
 let close: () => unknown;
-if (which === "chrome") { const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required", "--mute-audio"] }); close = () => b.close(); await (await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 2 })).goto(url, { waitUntil: "commit" }); }
+if (which === "chrome") { const b = await chromium.launch({ ...(gc ? { executablePath: loud(gc) } : { channel: "chrome" }), headless: true, args: [...(gc ? ["--no-sandbox", "--js-flags=--trace-gc"] : []), "--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required", "--mute-audio"] }); close = () => b.close(); await (await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 2 })).goto(url, { waitUntil: "commit" }); }
 else {
   const path = which === "firefox" ? `${homedir()}/Library/Caches/ms-playwright/firefox-1572/firefox/Nightly.app/Contents/MacOS/firefox` : which, dir = mkdtempSync(join(tmpdir(), "spikes-"));
   writeFileSync(join(dir, "user.js"), Object.entries({ ...prefs, "browser.shell.checkDefaultBrowser": false, "browser.aboutwelcome.enabled": false, "datareporting.policy.dataSubmissionEnabled": false, "app.update.enabled": false, "zen.welcome-screen.seen": true }).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join("\n"));
-  const b = Bun.spawn([path, "--headless", "--no-remote", "--profile", dir, `--window-size=${W * 2},${(H + 86) * 2}`, url], { stdout: "ignore", stderr: "ignore", env: { ...process.env, MOZ_HEADLESS_WIDTH: String(W * 2), MOZ_HEADLESS_HEIGHT: String((H + 86) * 2), ...(process.env.GC ? { MOZ_GCTIMER: process.env.GC } : {}) } }); close = async () => { b.kill(); await b.exited; rmSync(dir, { recursive: true, force: true }); };
+  const b = Bun.spawn([path, "--headless", "--no-remote", "--profile", dir, `--window-size=${W * 2},${(H + 86) * 2}`, url], { stdout: "ignore", stderr: gc ? Bun.file(`${gc}.small`) : "ignore", env: { ...process.env, MOZ_HEADLESS_WIDTH: String(W * 2), MOZ_HEADLESS_HEIGHT: String((H + 86) * 2), ...(gc ? { MOZ_GCTIMER: gc, JS_GC_PROFILE_NURSERY: "0", MOZ_DISABLE_CONTENT_SANDBOX: "1" } : {}) } }); close = async () => { b.kill(); await b.exited; rmSync(dir, { recursive: true, force: true }); };
 }
 const got = await Promise.race([promise, Bun.sleep((+secs + 240) * 1000).then((): Got => ({ failed: "it never finished", frames: [], errors: [], kills: 0, deaths: 0, programs: [0, 0], size: [0, 0], agent: "" }))]); done = true; await close(); server.stop(true);
 if (got.failed) { console.log(got.failed); process.exit(1); }
 const gaps = got.frames.map((f) => f.gap).sort((a, b) => a - b), at = (q: number) => gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * q))]!.toFixed(1), over = (ms: number) => gaps.filter((g) => g > ms).length;
 if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(got));
 console.log(`${map} ${which.split("/").at(-1)} ${preset}, ${got.size.join("x")}, ${got.agent.split(" ").at(-1)}, processors idle ${Math.round(Math.min(...idle) * 100)} to ${Math.round(Math.max(...idle) * 100)}%, ${got.kills} kills, ${got.deaths} deaths, shader programs ${got.programs.join(" to ")}${got.errors.length ? `, errors: ${got.errors}` : ""}`);
+if (got.shows !== undefined) console.log(`${got.shows} kill replays, ${got.left!.geometries} shapes and ${got.left!.textures} textures on the card at the end`);
 console.log(`${gaps.length} frames: middle ${at(0.5)}, 99th ${at(0.99)}, 99.9th ${at(0.999)}, worst ${gaps.at(-1)!.toFixed(1)} ms. Over 25 ms: ${over(25)}, over 50: ${over(50)}, over 100: ${over(100)}`);
 /** How much of a frame the idle thread was held up for as well. */
 const held = (f: Frame) => (got.late ?? []).reduce((n, [a, b]) => n + Math.max(0, Math.min(b, f.at + f.gap) - Math.max(a, f.at)), 0), own = got.frames.filter((f) => f.gap > 25 && held(f) < f.gap * 0.3);

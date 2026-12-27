@@ -21,18 +21,22 @@ const run = async () => {
   const draw = g.pipe.renderer.renderBufferDirect; g.pipe.renderer.renderBufferDirect = function (cam, scene, geo, mat, o, group) { const s = now(); draw.call(this, cam, scene, geo, mat, o, group); const ms = now() - s; if (ms > 6) notes.push(`drew ${o.name || o.parent?.name || o.type} ${mat.name || mat.type} #${o.id} ${ms.toFixed(0)} ms`); };
   const strike = g.bells.strike.bind(g.bells); g.bells.strike = (...a) => { notes.push("bell struck"); strike(...a); };
   g.scene.traverse((o) => { if (o.isLight && o.layers.mask !== -1) errors.push(`${o.type} isn't on every layer, so every shader is looked up again every frame (see everywhere in lighting.ts)`); });
+  const quiet = (ms) => new Promise((r) => setTimeout(r, ms));
+  // a kill replay, watched from the pause menu as a player would, and then back to the match
+  const replay = async () => { if (!g.reel.clips.length) g.reel.keep(); const c = g.reel.clips.at(-1) ?? g.reel.takes.at(-1); if (!c) return; if (!menu.reel) await menu.films(); g.setPhase("paused"); const t = menu.reel.p.t; notes.push("replay on"); let ok = false; try { ok = await t.play({ ...c, roll: async () => c.roll }, "eyes"); shows += +ok; await quiet(4000); t.look("film"); await quiet(4000); } finally { t.stop(); notes.push(ok ? "replay off" : "no replay"); g.resume(true); } }; let shows = 0; const films = [0.45, 0.85].map((k) => SET.secs * k);
   const frames = [], info = g.pipe.renderer.info, T = now(), programs = info.programs.length; let last = 0, smoke = 8, ring = 12, over = false, kills = 0, deaths = 0, alive = true;
   const tap = (a) => { g.input.press(a); setTimeout(() => g.input.release(a), 60); }, props = [[14, "knife", () => tap("knife")], [16, "primary", () => tap("primary")], [18, "second gun", () => tap("secondary")], [20, "primary", () => tap("primary")], [24, "can", () => { g.gadgets.sipping = 0; }]];
   const frame = g.frame.bind(g); g.frame = (dt) => {
     const s = now(), t = (s - T) / 1000; if (over) return frame(dt);
     drive(); if (g.self.alive !== alive) { alive = g.self.alive; notes.push(alive ? "respawn" : "died"); deaths += +!alive; }
-    if (alive && t > smoke) { smoke = t + 20; g.input.press("smoke"); setTimeout(() => g.input.release("smoke"), 60); notes.push("smoke"); } if (alive && Math.abs(t % 23 - 1) < 0.02) { g.input.press("nade"); setTimeout(() => g.input.release("nade"), 60); }
+    if (alive && g.phase === "playing" && t > smoke) { smoke = t + 20; g.input.press("smoke"); setTimeout(() => g.input.release("smoke"), 60); notes.push("smoke"); } if (alive && Math.abs(t % 23 - 1) < 0.02) { g.input.press("nade"); setTimeout(() => g.input.release("nade"), 60); }
     if (!SET.quiet && t > ring && g.bells.list.length) { ring = t + 20; const b = g.bells.list[0]; g.bells.strike(0, new V(b.at[0] + 0.3, b.at[1] + 0.1, b.at[2]), new V(0.2, 0, 0.1)); }
     if (alive && !SET.quiet) while (props[0]?.[0] < t) { const [, name, use] = props.shift(); use(); notes.push(name); }
+    if (!SET.quiet && t > films[0]) { films.shift(); replay().catch((e) => errors.push(`replay: ${e.message}`)); }
     const driven = now() - s; frame(dt); const e = now(); if (frames.length && info.programs.length > frames.at(-1).programs) notes.push(`${info.programs.length - frames.at(-1).programs} shaders built`); if (g.score.kills !== kills) { kills = g.score.kills; notes.push("kill"); }
     // a frame's length is known when the next one starts, so what ran is kept with the gap that follows it
-    if (last) { const f = frames.at(-1); if (f) f.gap = s - last; } last = s; frames.push({ at: performance.timeOrigin + s, t, ads: +g.ads.toFixed(1), gap: 0, js: e - s - driven, driven, ran, notes, programs: info.programs.length, tex: info.memory.textures, tris: info.render.triangles }); ran = {}; notes = [];
-    if (t > SET.secs) { over = true; frames.pop(); canary.postMessage(0); canary.onmessage = ({ data: { late } }) => void say({ late, frames, errors, kills, deaths, programs: [programs, info.programs.length], size: [g.pipe.size.x, g.pipe.size.y], agent: navigator.userAgent, struck: g.bells.state.length }); }
+    if (last) { const f = frames.at(-1); if (f) { f.gap = s - last; if (f.gap < 14 && !f.notes.length) frames[frames.length - 1] = { at: f.at, t: f.t, gap: f.gap, js: f.js, ran: {}, notes: [], programs: f.programs }; } } last = s; frames.push({ at: performance.timeOrigin + s, t, ads: +g.ads.toFixed(1), gap: 0, js: e - s - driven, driven, ran, notes, programs: info.programs.length, tex: info.memory.textures, tris: info.render.triangles }); ran = {}; notes = [];
+    if (t > SET.secs) { over = true; frames.pop(); canary.postMessage(0); canary.onmessage = ({ data: { late } }) => void say({ late, shows, left: { geometries: info.memory.geometries, textures: info.memory.textures }, frames, errors, kills, deaths, programs: [programs, info.programs.length], size: [g.pipe.size.x, g.pipe.size.y], agent: navigator.userAgent, struck: g.bells.state.length }); }
   };
 };
 const wait = setInterval(() => { if (window.ready && game.world) { clearInterval(wait); run().catch((e) => say({ failed: String(e.stack ?? e) })); } }, 100);
