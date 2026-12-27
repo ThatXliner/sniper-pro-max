@@ -45,10 +45,10 @@ function sheet(g: Kit, at: (j: number, i: number, up: number) => V3, j0: number,
 }
 export function dish(k: Kit) {
   const at = (j: number, i: number, up: number): V3 => on(HUB + j * STEP, (i / SPOKES) * TAU, up), panels: [number, number][] = []; for (let j = 0; j < RINGS; j++) for (let i = 0; i < SPOKES; i++) if (!gone(j, i)) panels.push([j, i]);
-  const seams = paint("plating", 0x7a807c), under = (g: Kit, j: number, i: number, tint: number) => flat(g, "limewash", [at(j, i, -0.07), at(j + 1, i, -0.07), at(j + 1, i + 1, -0.07), at(j, i + 1, -0.07)], tint);
+  const under = (g: Kit, j: number, i: number, tint: number) => flat(g, "limewash", [at(j, i, -0.07), at(j + 1, i, -0.07), at(j + 1, i + 1, -0.07), at(j, i + 1, -0.07)], tint);
   // a lip wherever the next one is missing
   const lips = (g: Kit, j: number, i: number) => { if (gone(j, i + 1)) bar(g, LIP, at(j, i + 1, 0.02), at(j + 1, i + 1, 0.02), 0.09, 0.16); if (j + 1 < RINGS && gone(j + 1, i)) bar(g, LIP, at(j + 1, i, 0.02), at(j + 1, i + 1, 0.02), 0.09, 0.16); if (gone(j, i - 1)) bar(g, LIP, at(j, i, 0.02), at(j + 1, i, 0.02), 0.09, 0.16); if (j === 0 || gone(j - 1, i)) bar(g, LIP, at(j, i, 0.02), at(j, i + 1, 0.02), 0.09, 0.16); };
-  instead(k, () => { for (const [j, i] of panels) { const v = 0.84 + 0.16 * hash(j * 3.7, i * 1.9) - (hash(i, j) > 0.93 ? 0.2 : 0), c = Math.round(v * 246); flat(k, "limewash", [at(j, i, 0), at(j, i + 1, 0), at(j + 1, i + 1, 0), at(j + 1, i, 0)], (c << 16) | (c << 8) | Math.round(c * 0.96)); under(k, j, i, 0xb4bab4); beam(k, seams, at(j, i, 0.012), at(j + 1, i, 0.012), 0.05, 0.03); beam(k, seams, at(j, i, 0.012), at(j, i + 1, 0.012), 0.05, 0.03); lips(k, j, i); } }, (g) => stain(g, () => {
+  instead(k, () => { for (const [j, i] of panels) { const v = 0.84 + 0.16 * hash(j * 3.7, i * 1.9) - (hash(i, j) > 0.93 ? 0.2 : 0), c = Math.round(v * 246); flat(k, "limewash", [at(j, i, 0), at(j, i + 1, 0), at(j + 1, i + 1, 0), at(j + 1, i, 0)], (c << 16) | (c << 8) | Math.round(c * 0.96)); under(k, j, i, 0xb4bab4); } }, (g) => stain(g, () => {
     for (const [j, i] of panels) {
       const q = hash(j * 5.1, folded(i) * 2.3), v = 0.87 + 0.13 * hash(j * 3.7, i * 1.9), c = Math.round(v * 250), odd = q > 0.955, tint = odd ? (q > 0.985 ? 0xe0a878 : 0xc4d4d4) : (c << 16) | (c << 8) | Math.round(c * (0.95 + 0.05 * hash(i, j * 2.2))), m = odd || q < 0.05 ? "shipPaint" : "limewash";
       // far out they are too wide to press in one

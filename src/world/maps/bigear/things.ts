@@ -67,7 +67,7 @@ export function cast(g: Kit, l: Luck, a: V3, b: V3, w: number) {
 /** Dish panels nobody has put up yet, on edge in a rack. `long` along z, on a floor that climbs `tan` for every metre along x. 220 triangles. */
 export function spares(g: Kit, l: Luck, long: number, tan: number) {
   const iron = 0x6e5a4c, whites = [0xe4e4da, 0xd4d6ce, 0xf0eee4, 0xc4c8c2];
-  for (let i = 0; i < 4; i++) { const x = -0.165 + i * 0.11, y = tan * x + 0.01, h = l(1.24, 1.34) - y, d = long * l(0.86, 0.99); g.box(i % 2 ? "shipPaint" : "paint", x, y, l(-0.04, 0.04) * long, 0.045, h, d, { solid: false, tint: near(l, whites[i]!, 0.05), bevel: 0, roll: l(-0.02, 0.02) }); }
+  for (let i = 0; i < 4; i++) { const x = -0.165 + i * 0.11, y = tan * x + 0.01, h = l(1.24, 1.34) - y, d = long * l(0.86, 0.99); const z = l(-0.04, 0.04) * long, c = near(l, whites[i]!, 0.05), roll = l(-0.02, 0.02); pare(g, () => g.box(i % 2 ? "shipPaint" : "paint", x, y, z, 0.045, h, d, { solid: false, tint: c, bevel: 0, roll }), (u, v) => v < -0.9 || (i > 0 && u < -0.9) || (i < 3 && u > 0.9)); }
   // the folded edge each one bolts down by
   for (const s of [-1, 1]) for (const y of [0.2, 0.66, 1.12]) plate(g, "paint", s, s * 0.212, [y, y + 0.03], [-long * 0.42, long * 0.42], 0x9aa098);
   for (const e of [-1, 1]) { const z = e * long * 0.36; for (const s of [-1, 1]) { beam(g, paint("plating", iron), [s * 0.36, tan * s * 0.36 - 0.01, z], [s * 0.235, 1.4, z], 0.07, 0.05); bit(g, "plating", s * 0.38, tan * s * 0.38 - 0.005, z, 0.2, 0.03, 0.16, iron, { roll: Math.atan(tan) }); } bit(g, "plating", 0, 1.37, z, 0.56, 0.06, 0.08, iron); }
@@ -88,7 +88,7 @@ export function drum(g: Kit, l: Luck) {
 
 /** A lamp under the dish: a rod from the rib, a deep shade and the glass in it. `y` is the panel over it and `top` where the light hangs. */
 export function underLamp(g: Kit, x: number, y: number, z: number, top: number) {
-  taper(g, "rubber", [x, top + 0.1, z], [x, y, z], 0.018, 0.018, 0x50585a, 6, false); bit(g, "plating", x, y - 0.05, z, 0.24, 0.04, 0.24, 0x8a8078); lathe(g, "enamel", [x, top - 0.1, z], [[0.31, -0.02], [0.32, 0.02], [0.24, 0.12], [0.1, 0.17], [0.075, 0.27], [0, 0.29]], { seg: 10, tint: 0x3f5a50 }); lathe(g, "paint", [x, top - 0.1, z], [[0.09, 0.15], [0.225, 0.11], [0.3, 0]], { seg: 10, tint: 0xf4ecd8 }); lit(g, x, top - 0.07, z, 0.2);
+  taper(g, "rubber", [x, top + 0.1, z], [x, y, z], 0.018, 0.018, 0x50585a, 4, false); bit(g, "plating", x, y - 0.05, z, 0.24, 0.04, 0.24, 0x8a8078); lathe(g, "enamel", [x, top - 0.1, z], [[0.32, 0], [0.24, 0.12], [0.08, 0.18], [0.05, 0.28]], { seg: 9, tint: 0x3f5a50 }); lathe(g, "paint", [x, top - 0.1, z], [[0.09, 0.15], [0.31, 0]], { seg: 9, tint: 0xf4ecd8 }); lit(g, x, top - 0.07, z, 0.2);
 }
 
 /** What the end of a thick cable is poured into: a cone, a collar and the pin it hangs by. `from` is where the rope goes off to. */
@@ -206,4 +206,11 @@ export function little(g: Kit, l: Luck) {
   const rim = Array.from({ length: 33 }, (_, i): V3 => [Math.cos((i / 32) * TAU) * 3.57, 0.92, Math.sin((i / 32) * TAU) * 3.57]); limb(g, "paint", rim, () => 0.055, 5, { solid: false, soup: false, crease: -1, tint: 0xd8583a });
   for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, c = Math.cos(a), s = Math.sin(a); for (const [p, q] of [[0.4, 2], [2, 3.4]] as const) beam(g, paint("plating", 0x8a9296), [c * p, p * p * 0.075 - 0.13, s * p], [c * q, q * q * 0.075 - 0.13, s * q], 0.05, 0.14); flat(g, "plating", ([[0.3, -0.008], [3.5, -0.008], [3.5, 0.008], [0.3, 0.008]] as V2[]).map(([r, t]): V3 => [Math.cos(a + 0.39 + t / Math.max(0.6, r / 2)) * r, r * r * 0.075 + 0.008, Math.sin(a + 0.39 + t / Math.max(0.6, r / 2)) * r]).reverse(), 0x7a807c, false); }
   for (const a of [0, 2.1, 4.2]) taper(g, "shipPaint", [Math.cos(a) * 3.4, 0.85, Math.sin(a) * 3.4], [Math.cos(a) * 0.2, 2.66, Math.sin(a) * 0.2], 0.035, 0.035, 0x8a9296, 6, false); lathe(g, "shipPaint", [0, 2.3, 0], [[0, 0.02], [0.2, 0], [0.26, 0.06], [0.24, 0.3], [0.18, 0.42], [0.18, 0.62], [0, 0.68]], { seg: 12, tint: 0xd8583a }); lathe(g, "plating", [0, -0.62, 0], [[0.42, -0.05], [0.56, 0.1], [0.6, 0.5], [0.4, 0.6]], { seg: 12, tint: 0x8a9296 }); void l;
+}
+
+/** Three wires along `line`, on posts that have had enough, and what they are meant to say. Drawn in place of cables of a hundred triangles each. */
+export function strands(g: Kit, land: { y(x: number, z: number): number }, line: readonly V2[], h: number) {
+  const [a, b] = line as [V2, V2], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3), l = luck([a[0], h, Math.abs(a[1])], 6), P = (i: number, up: number): V3 => { const x = a[0] + ((b[0] - a[0]) * i) / n, z = a[1] + ((b[1] - a[1]) * i) / n; return [x, land.y(x, z) + up, z]; };
+  for (let i = 0; i <= n; i++) { bit(g, "wood", ...P(i, -0.2), 0.12, h + 0.3, 0.12, near(l, 0x9a8f80, 0.12), { yaw: l(-0.2, 0.2), roll: l(-0.03, 0.03), pitch: l(-0.03, 0.03) }); if (i < n) for (const y of [0.58, 1.17, 1.75]) { const mid = P(i + 0.5, y - l(0.02, 0.09)), from = P(i, y), to = P(i + 1, y); taper(g, "rubber", from, mid, 0.011, 0.011, 0x8a8a84, 3, false); taper(g, "rubber", mid, to, 0.011, 0.011, 0x8a8a84, 3, false); } }
+  const q = P((n >> 1) + 0.5, 0.92); bit(g, "paint", q[0], q[1], q[2], 0.03, 0.4, 0.9, CREAM); for (const e of [-1, 1]) write(g, "NO DOGS", [q[0] + e * 0.019, q[1] + 0.2, q[2]], [0, 0, -e], UP, 0.15, RED, { middle: true, l });
 }
