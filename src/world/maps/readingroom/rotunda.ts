@@ -70,7 +70,7 @@ export function orrery(k: Kit, top: number) {
   for (const a of [0, 90, 180, 270]) { k.lamp(polar(2.9, a, y + 2.1), 0xffe0b8, 22, 16); k.lamp(polar(8, a + 45, y + 2.4), 0xffe0b8, 26, 12); } for (const a of [45, 225]) k.lamp(polar(3, a, y - 1.6), 0xffe0b8, 22, 11);
   // planets, one to a corner, standing on their axles
   ([[42, 0.86], [138, 0.74], [222, 0.8], [318, 0.78]] as const).forEach(([a, r], i) => {
-    const p = polar((r0 + r1) / 2, a, y + r + 0.12); k.cyl("enamel", p[0], y, p[2], 0.3, 0.16, 0.24, 14, { solid: false, tint: BRASS }); globe(k, p, r, (g) => { orb(g, "paint", p, r, PLANETS[i]!, 36, 18); if (i === 3) rings(g, p); }); k.cyl("enamel", p[0], p[1] + r, p[2], 0.05, 0.03, 0.3, 8, { solid: false, tint: BRASS });
+    const p = polar((r0 + r1) / 2, a, y + r + 0.12); k.cyl("enamel", p[0], y, p[2], 0.3, 0.16, 0.24, 14, { solid: false, tint: BRASS }); globe(k, p, r, (g) => { orb(g, "paint", p, r, PLANETS[i]!, 32, 16); if (i === 3) rings(g, p); }); k.cyl("enamel", p[0], p[1] + r, p[2], 0.05, 0.03, 0.3, 8, { solid: false, tint: BRASS });
   });
 }
 

@@ -57,7 +57,7 @@ export function earth(g: Kit, p: V3, r: number, yaw: number, tilt: number) {
 /** The world flat, in a frame, with the folds it was carried home in. */
 export function chart(g: Kit, f: Face, u: number, y: number, w: number, h: number) {
   const b = boardOn(g, f, u, y), at = (c: Corner): V2 => [(c.u - 0.5) * w, (0.5 - c.v) * h]; moulding(b, "enamel", 0, 0, w + 0.24, h + 0.24, 0.12, 0.07, BRASS); shape(b, "paint", rect(0, 0, w + 0.24, h + 0.24), 0.012, 0xd8c8a0); shape(b, "paint", rect(0, 0, w + 0.05, h + 0.05), 0.014, 0x5a4630); shape(b, "paint", rect(0, 0, w, h), 0.017, SEA);
-  atlas(44, 22, false, (q, tint) => { const p = q.map(at); face(g, "paint", p.map(([x, z]) => on3(b, x, z, 0.022)), p.map(() => b.n), q.map(tint), p); });
+  atlas(36, 18, false, (q, tint) => { const p = q.map(at); face(g, "paint", p.map(([x, z]) => on3(b, x, z, 0.022)), p.map(() => b.n), q.map(tint), p); });
   for (let i = 1; i < 6; i++) shape(b, "paint", rect((i / 6 - 0.5) * w, 0, 0.006, h), 0.026, i % 2 ? 0x54707a : 0xb0a888); for (const v of [0.26, 0.5, 0.74]) shape(b, "paint", rect(0, (0.5 - v) * h, w, v === 0.5 ? 0.009 : 0.005), 0.027, v === 0.5 ? 0xb04a34 : 0x54707a);
 }
 
@@ -99,7 +99,7 @@ const SIGNS: { at: V2; s: number; stars: V2[]; lines: V2[] }[] = [
 ];
 /** The dome as you see it from below: a true curve, painted at dusk near the rim and at night by the eye. `holes` says which panels of the solid one are windows. */
 export function firmament(g: Kit, o: { r: number; base: number; squash: number; n: number; v: number; top: number; hole: (i: number, j: number) => boolean }) {
-  const M = 3, N = o.n * M, V = o.v * M, off = 5.625 * RAD, S = (az: number, el: number, r = o.r): V3 => [Math.cos(az) * Math.cos(el) * r, o.base + Math.sin(el) * r * o.squash, Math.sin(az) * Math.cos(el) * r], A = (i: number) => (i / N) * TAU + off, E = (j: number) => (j / V) * o.top * RAD, inward = (az: number, el: number): V3 => unit([-Math.cos(az) * Math.cos(el), -Math.sin(el) / o.squash, -Math.sin(az) * Math.cos(el)]);
+  const M = 2, N = o.n * M, V = o.v * M, off = 5.625 * RAD, S = (az: number, el: number, r = o.r): V3 => [Math.cos(az) * Math.cos(el) * r, o.base + Math.sin(el) * r * o.squash, Math.sin(az) * Math.cos(el) * r], A = (i: number) => (i / N) * TAU + off, E = (j: number) => (j / V) * o.top * RAD, inward = (az: number, el: number): V3 => unit([-Math.cos(az) * Math.cos(el), -Math.sin(el) / o.squash, -Math.sin(az) * Math.cos(el)]);
   const dusk = [0x86c0b8, 0x6fb4b8, 0x54a0ae, 0x3f889e, 0x32708c, 0x285a78, 0x204868, 0x1a3a5a].map((c) => rgb(c)), sky = (i: number, j: number): V3 => {
     const az = A(i % N), el = E(j), t = clamp((j / V) * 7.99, 0, 7), q = Math.floor(t), c = lerp3(dusk[q]!, dusk[Math.min(7, q + 1)]!, t - q), x = Math.cos(az) * (90 - el / RAD), z = Math.sin(az) * (90 - el / RAD), haze = smooth(0.35, 0.8, noise(x * 0.07 + 30, z * 0.07 + 30)), way = Math.exp(-(((x * 0.5 + z * 0.87) / 11) ** 2)) * (0.35 + 0.65 * noise(x * 0.13 + 70, z * 0.13 + 70)), damp = smooth(0.6, 0.85, noise(az * 5 + 11, el * 9)) * (1 - j / V) * 0.35;
     return [c[0] * (0.82 + haze * 0.36 - damp * 0.3) + way * 0.16, c[1] * (0.82 + haze * 0.36 - damp * 0.5) + way * 0.2, c[2] * (0.82 + haze * 0.36 - damp * 0.7) + way * 0.2];

@@ -34,10 +34,10 @@ export function bentwood(g: Kit, p: V3, yaw: number) {
     const pipe = (pts: V3[], r: number, seg = 4) => limb(g, "wood", pts, () => r, seg, { solid: false, soup: false, tint: wood, crease: -1 });
     lathe(g, "wood", [0, 0.42, 0], [[0.2, 0], [0.215, 0.02], [0.175, 0.04]], { seg: 12, tint: wood });
     lathe(g, "paint", [0, 0.452, 0], [[0.18, 0], [0.172, 0.022], [0.09, 0.034], [0, 0.026]], { seg: 12, tint: (u, j) => { const f = [0.6, 0.85, worn, worn * 1.06][j]! * (0.92 + hash(Math.round(u * 12), j) * 0.16); return [base[0] * f, base[1] * f, base[2] * f]; } });
-    for (const e of [-1, 1]) pipe([[e * 0.14, 0.43, 0.13], [e * 0.165, 0.2, 0.165], [e * 0.185, 0, 0.2]], 0.017);
+    for (const e of [-1, 1]) pipe([[e * 0.14, 0.43, 0.13], [e * 0.165, 0.2, 0.165], [e * 0.185, 0, 0.2]], 0.019, 3);
     // the back legs and the back are one stick, steamed and bent
     const back = (w: number, y0: number, y1: number, n: number): V3[] => Array.from({ length: n }, (_, i): V3 => { const a = Math.PI * (i / (n - 1)), y = y0 + Math.sin(a) ** 0.75 * (y1 - y0); return [-Math.cos(a) * w, y, -0.17 - Math.max(0, y - 0.43) * 0.16]; });
-    pipe([[-0.18, 0, -0.23], [-0.172, 0.22, -0.19], ...back(0.17, 0.43, 0.93, 8), [0.172, 0.22, -0.19], [0.18, 0, -0.23]], 0.016); pipe(back(0.095, 0.45, 0.82, 6), 0.011, 3); pipe(Array.from({ length: 10 }, (_, i): V3 => [Math.cos((i / 9) * TAU) * 0.176, 0.24, Math.sin((i / 9) * TAU) * 0.176]), 0.009, 3);
+    pipe([[-0.18, 0, -0.23], [-0.172, 0.22, -0.19], ...back(0.17, 0.43, 0.93, 8), [0.172, 0.22, -0.19], [0.18, 0, -0.23]], 0.016); pipe(back(0.095, 0.45, 0.82, 6), 0.011, 3); pipe(Array.from({ length: 9 }, (_, i): V3 => [Math.cos((i / 8) * TAU) * 0.176, 0.24, Math.sin((i / 8) * TAU) * 0.176]), 0.009, 3);
   }));
 }
 
@@ -171,7 +171,7 @@ export function straightRail(k: Kit, a: V3, b: V3) {
 }
 /** The same bent to a curve. Angles in radians. */
 export function bentRail(g: Kit, r: number, y: number, a0: number, a1: number) {
-  const long = (a1 - a0) * r, P = (a: number, up: number): V3 => [Math.cos(a) * r, y + up, Math.sin(a) * r], n = Math.max(2, Math.round(long / 0.7)), side = (t: number): V3 => [Math.cos(t), 0, Math.sin(t)];
+  const long = (a1 - a0) * r, P = (a: number, up: number): V3 => [Math.cos(a) * r, y + up, Math.sin(a) * r], n = Math.max(2, Math.round(long / 0.95)), side = (t: number): V3 => [Math.cos(t), 0, Math.sin(t)];
   for (const [h, w, t] of [[0.9775, 0.05, 0.045], [0.085, 0.03, 0.03]] as const) hoopBar(g, "enamel", (q) => P(q, h), side, () => UP, w, t, n, (q) => rubbed(q * r, r), a0, a1);
   uprights(g, long, (t) => P(mix(a0, a1, t), 0), (t) => -mix(a0, a1, t));
   for (let i = 0; i < Math.floor(long / 3); i++) { const m = mix(a0, a1, (i + 0.5) / Math.floor(long / 3)); railMarks(g, luck(P(m, 0), 40), (t, up) => P(m + ((t - 0.5) * 1.3) / r, up), "bars", 1); }
