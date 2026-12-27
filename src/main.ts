@@ -40,7 +40,7 @@ try {
   // your own gun and keys if they come quickly, without holding the game up for a slow server
   await Promise.race([signedIn, new Promise((r) => setTimeout(r, 1500))]);
   boot.stage("Setting the light", 0.08);
-  game.onStage = (t, part, share) => part ? boot.work(t, part, share) : boot.stage(t); await game.load(settings.map, unwatch);
+  game.onStage = (t, part, share) => part ? boot.work(t, part, share) : boot.stage(t); await game.load(settings.map, unwatch, true);
   game.audio.playMusic("music_menu");
   menu.show("menu");
   addEventListener("pointerdown", () => void game.audio.start(), { once: true });

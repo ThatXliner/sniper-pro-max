@@ -199,9 +199,15 @@ export class Game {
 
   /** Told what the game is busy with once it has stopped waiting on downloads, so the boot screen can say so. */
   onStage: (text: string, part?: Part, share?: number) => void = () => {};
-  /** `after` runs once the map's own files are in, and before the guns for everyone else start downloading, which nothing waits for. */
-  async load(id: string, after = () => {}) { if (this.world?.def.id === id) return; await this.pipe.hold(() => this.bringIn(id, after)); }
-  private async bringIn(id: string, after: () => void) {
+  /** what a match can show and the menu can't, still being got ready */ private owed: Promise<void> | null = null; private halt = () => {};
+  /** Whether a map is in with everything a match on it can show, so nothing has to be built while you play. */
+  has(id: string) { return this.world?.def.id === id && !this.owed; }
+  /** `after` runs once the map's own files are in, and before the guns for everyone else start downloading, which nothing waits for. With `menu` it's done as soon as the menu can be shown, and the rest comes in behind it: loading the same map again waits for that. */
+  async load(id: string, after = () => {}, menu = false) {
+    if (this.world?.def.id === id) { await this.owed; return; }
+    this.halt(); await this.owed; await this.pipe.hold(() => this.bringIn(id, after, menu));
+  }
+  private async bringIn(id: string, after: () => void, menu: boolean) {
     const def = await loadMap(id); this.kept?.(); this.wrap(); this.land();
     if (this.world) { this.scene.remove(this.world.group); for (const r of this.rigs) { this.scene.remove(r.root, r.gun, r.palm); unload(r.root); } for (const { group } of [this.fx, this.mess, this.gadgets, this.shades]) { this.scene.remove(group); unload(group); } this.scene.remove(this.tracker.group); this.rigs = []; }
     /* your gun and the gear its parts come from are only fitted once the world is in, but they download now, beside it (their loaders cache the result) */ void this.vm.ready(this.base, this.paint()); void loadGear(); const guns = this.stock();
@@ -213,14 +219,26 @@ export class Game {
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
     for (let i = 0; i < 16; i++) { const r = new Rig(s); this.rigs.push(r); this.suit(r, "plain"); r.setVisible(false); this.scene.add(r.root, r.gun, r.palm); }
     this.self = new Self(this.player, (h) => this.onHurt(h));
-    await texturesReady(); after(); this.onStage("Handing out the guns", "map", 1);
+    await texturesReady(); after();
+    let on = true; const still = () => on; this.halt = () => { on = false; };
+    if (!menu) return this.others(w, s, guns, still);
+    /* the menu has people in it */ const r = this.rigs[0]!; r.setVisible(true); await this.prepare(null, still); r.setVisible(false); const owed = this.others(w, s, guns, still).catch((e) => console.error(e)).finally(() => { if (this.owed === owed) this.owed = null; }); this.owed = owed;
+  }
+  /** Gets the shaders and the pictures for the scene and `more` onto the card, or only for what the menu shows. */
+  private async prepare(more: THREE.Object3D[] | null, still: () => boolean) {
+    const paint = (k: number) => this.onStage(`Hanging the paintwork, ${Math.floor(k * 100)}%`, "paint", k);
+    const parts = await this.pipe.build(this.scene, this.cam, more, (k) => this.onStage(`Getting the light right, ${Math.floor(k * 100)}%`, "light", k), still);
+    await this.pipe.hang(parts, (k) => paint(k / 2), still); await this.pipe.warm(this.scene, this.cam, more, (k) => paint(0.5 + k / 2), still);
+  }
+  /** Gets ready everything a match can show that isn't there yet. */
+  private async others(w: World, s: Awaited<ReturnType<typeof loadSoldier>>, guns: Promise<THREE.Object3D[]>, still: () => boolean) {
+    this.onStage("Handing out the guns", "map", 1);
     // what a fight throws and carries isn't in the scene yet, but nothing should have to be built or sent to the card in the middle of one. On a slow line it goes on without everybody's guns
     const gear = await Promise.all((["viewmodel", "prop", "actor"] as const).map((k) => loadGear(k))), arms = await Promise.race([guns, new Promise<null>((r) => setTimeout(r, SLOW, null))]);
     const more = [...gear.flatMap((g) => [...KNIVES.map((k) => g.take(k.id)), ...(Object.keys(PACKS) as (keyof typeof PACKS)[]).map((k) => g.nade(k))]), ...(arms ?? [])]; for (const c of this.outfit.guns) if (c.gun.model !== this.base.model) more.push((await this.vm.ready(c.gun, c.paint, c.parts)).root);
-    const crowd = CHARACTERS.map((c) => { const r = new Rig(s); dressActor(r.root, c.cloth, c.visor, "actor", c.vest, c.tool); return r.root; }); more.push(...crowd); this.shade.take(await heldModel(this.held));
-    const parts = await this.pipe.build(this.scene, this.cam, more, (k) => this.onStage(`Getting the light right, ${Math.floor(k * 100)}%`, "light", k)), paint = (k: number) => this.onStage(`Hanging the paintwork, ${Math.floor(k * 100)}%`, "paint", k);
-    await this.pipe.hang(parts, (k) => paint(k / 2)); await this.pipe.warm(this.scene, this.cam, more, (k) => paint(0.5 + k / 2));
-    crowd.forEach((o) => unload(o)); if (!arms) void guns.then((g) => { if (this.world === w) void this.pipe.build(this.scene, this.cam, g).then((p) => this.pipe.hang(p)); });
+    const crowd = CHARACTERS.map((c) => { const r = new Rig(s); dressActor(r.root, c.cloth, c.visor, "actor", c.vest, c.tool); return r.root; }); more.push(...crowd); this.shade!.take(await heldModel(this.held));
+    if (still()) await this.prepare(more, still);
+    crowd.forEach((o) => unload(o)); if (!arms && still()) void guns.then((g) => { if (this.world === w) void this.pipe.build(this.scene, this.cam, g).then((p) => this.pipe.hang(p)); });
   }
   /** Every gun as somebody else carries it. */
   private async stock() { return (await Promise.all(GUNS.map((r) => heldModel({ id: r.id, parts: {}, paint: r.paint })))).map((m) => m.root); }
@@ -257,7 +275,7 @@ export class Game {
   seek() { this.search?.close(); this.search = new Search(() => this.onSearch()); }
   /** Leaves the warm-up for the match the queue found, on the map it chose. Does not start it. */
   async match(f: Found) {
-    this.search?.close(); this.toMenu(); const s = this.settings; if (this.world?.def.id !== f.map) await this.load(f.map);
+    this.search?.close(); this.toMenu(); const s = this.settings; await this.load(f.map);
     this.live = await Live.join({ kind: "ranked", map: f.map, room: f.room, name: s.name, bots: "normal", lv: String(levelFor(this.xp())) }, `ranked ${f.room}`, true);
   }
   /** The live game the settings ask for, or nothing for a match of your own. */

@@ -149,7 +149,7 @@ export class Menu {
     try {
       if (this.phase === "paused") this.game.resume(fresh);
       else if (this.ready) { this.ready = false; this.card.show(null); this.game.start(); }
-      else { this.game.leaveOther(); const map = run ? YARD.id : this.s.map; if (this.game.world?.def.id !== map) await boot.over(map, this.game.mode, (after) => this.game.load(map, after));
+      else { this.game.leaveOther(); const map = run ? YARD.id : this.s.map; if (!this.game.has(map)) await boot.over(map, this.game.mode, (after) => this.game.load(map, after));
         if (run) { /* nothing to find or join */ } else if (this.s.mode === "ranked") { this.game.seek(); this.card.show(this.game.search); } else if (online(this.s.mode)) { if (!this.game.live) this.root.querySelector(".play")!.textContent = "Joining"; await this.game.join(); await this.nextRound(); }
         this.game.start(); }
     } catch (e) { this.trouble = (e as Error).message; document.exitPointerLock?.(); this.render(); } finally { this.busy = false; }
@@ -166,14 +166,14 @@ export class Menu {
   /** Goes from the lobby into the match the room is playing. */
   private async begin() {
     const live = this.game.live; if (this.busy || !live?.rules || live.lobby) return; this.busy = true; this.starting = false; this.reel?.stop(); void this.game.audio.start().then(() => {}); void this.game.input.lock();
-    try { const map = live.rules.map; if (this.game.world?.def.id !== map) await boot.over(map, this.s.mode, (after) => this.game.load(map, after)); await this.nextRound(); this.game.start(); }
+    try { const map = live.rules.map; if (!this.game.has(map)) await boot.over(map, this.s.mode, (after) => this.game.load(map, after)); await this.nextRound(); this.game.start(); }
     catch (e) { this.trouble = (e as Error).message; document.exitPointerLock?.(); this.lobbying = !!this.game.live?.rules; this.render(); } finally { this.busy = false; }
   }
   /** Puts the menu away and flies round the picked map until Esc. */
   private async look() {
     if (this.busy) return; this.busy = true; this.click(); this.reel?.stop(); this.shelf?.close(); void this.game.audio.start(); const g = this.game, asked = g.input.lock(), map = (this.lobbying && g.live?.rules?.map) || this.s.map;
     try {
-      if (g.world?.def.id !== map) await boot.over(map, this.s.mode, (after) => g.load(map, after));
+      if (!g.has(map)) await boot.over(map, this.s.mode, (after) => g.load(map, after));
       // the mouse is only yours a moment after the browser has said yes. Without it, or after Esc while the map loaded, the menu stays
       await asked; for (let i = 0; i < 20 && !g.input.locked; i++) await new Promise((r) => setTimeout(r, 25)); if (!g.input.locked || this.phase === "playing") return;
       const k = (a: Action) => `<kbd>${g.key(a)}</kbd>`; this.flight.innerHTML = `${k("forward")}${k("left")}${k("back")}${k("right")}to fly, ${k("sprint")}for faster, <kbd>Esc</kbd>to go back`; this.root.after(this.flight); void this.flight.offsetWidth; this.flight.classList.add("on"); this.root.classList.add("away"); this.root.inert = true; g.tour();
@@ -200,7 +200,7 @@ export class Menu {
     this.entering = true; this.game.audio.play("ui_click", { bus: "ui" }); await new Promise((r) => setTimeout(r, FOUND * 1000));
     if (this.game.search?.found !== f) { this.entering = false; return; }
     this.busy = true; this.trouble = "";
-    try { await (this.game.world?.def.id === f.map ? this.game.match(f) : boot.over(f.map, "ranked", () => this.game.match(f))); this.card.show(null); this.render(); if (this.game.input.locked) { this.game.start(); } else this.ready = true; }
+    try { await (this.game.has(f.map) ? this.game.match(f) : boot.over(f.map, "ranked", () => this.game.match(f))); this.card.show(null); this.render(); if (this.game.input.locked) { this.game.start(); } else this.ready = true; }
     catch (e) { this.trouble = (e as Error).message; this.card.show(null); this.game.toMenu(); }
     finally { this.busy = false; this.entering = false; this.render(); }
   }

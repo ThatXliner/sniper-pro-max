@@ -490,17 +490,18 @@ export class Pipeline {
   private offstage(scene: THREE.Scene, cam: THREE.PerspectiveCamera, more: THREE.Object3D[] = []) {
     const late = new THREE.Group(); if (more.length) late.add(...more); return () => { scene.add(late); this.aside = this.spare; try { this.draw(scene, cam, cam.position); } finally { this.aside = null; scene.remove(late); } };
   }
-  /** Builds the shader of everything the scene can show, whatever is on the screen now, while the page carries on. `more` is what only turns up later. */
-  async build(scene: THREE.Scene, cam: THREE.PerspectiveCamera, more: THREE.Object3D[], tell?: (share: number) => void) {
-    const first = scene.background !== this.sky; this.stir(scene); const parts = rehearse(this.renderer, this.offstage(scene, cam, more), [scene, ...more]);
+  /** Builds the shader of everything the scene can show, whatever is on the screen now, while the page carries on. `more` is what only turns up later. Without it, it's only what isn't hidden, by the settings as they are, which is all the menu shows. */
+  async build(scene: THREE.Scene, cam: THREE.PerspectiveCamera, more: THREE.Object3D[] | null, tell?: (share: number) => void, still?: () => boolean) {
+    const first = scene.background !== this.sky; this.stir(scene); const parts = rehearse(this.renderer, this.pass(scene, cam, more), [scene, ...(more ?? [])], !!more);
     // three made the sky's cube from a picture nobody drew, and has to forget it
     if (first && scene.background instanceof THREE.Texture) scene.background.dispose();
-    await ready(this.renderer, parts, tell); return parts;
+    await ready(this.renderer, parts, tell, still); return parts;
   }
   /** Sends the card the pictures for what `build` gave back. The game can go on meanwhile. */
-  hang(parts: Part[], tell?: (share: number) => void) { return hang(this.renderer, parts, tell); }
+  hang(parts: Part[], tell?: (share: number) => void, still?: () => boolean) { return hang(this.renderer, parts, tell, still); }
   /** Sends the card everything `build` built shaders for, a little at a time. The picture stands still meanwhile, but the page doesn't. */
-  warm(scene: THREE.Scene, cam: THREE.PerspectiveCamera, more: THREE.Object3D[], tell?: (share: number) => void) { return this.hold(() => warm(this.renderer, this.offstage(scene, cam, more), scene, more, tell)); }
+  warm(scene: THREE.Scene, cam: THREE.PerspectiveCamera, more: THREE.Object3D[] | null, tell?: (share: number) => void, still?: () => boolean) { return this.hold(() => warm(this.renderer, this.pass(scene, cam, more), scene, more ?? [], tell, still, !!more)); }
+  private pass(scene: THREE.Scene, cam: THREE.PerspectiveCamera, more: THREE.Object3D[] | null) { return more ? this.offstage(scene, cam, more) : () => this.draw(scene, cam, cam.position); }
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) { if (this.holds) return; this.last = [scene, cam]; this.draw(scene, cam, focus); }
   private draw(scene: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) {
     const r = this.renderer, U = (q: FullScreenQuad) => (q.material as THREE.ShaderMaterial).uniforms;
