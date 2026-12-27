@@ -54,13 +54,13 @@ export function blot(g: Kit, l: Luck, s: SurfaceId, x: number, y: number, z: num
 export function parapet(k: Kit, s: number, x: number, y: number, z: number, long: number, tint: number, high = 1.15) {
   barrier(k, () => prism(k, paint("enamel", tint), "x", x - 0.03, x + 0.03, [[z, y], [z + long, y], [z + long, y + high], [z, y + high]]));
   seen(k, (g) => {
-    const l = luck([x, y, z], 3), m = paint("enamel", tint), bars = Math.round(long / 0.235), out = (nx: number) => nx * s > 0.9;
+    const l = luck([x, y, z], 3), m = paint("enamel", tint), bars = Math.round(long / 0.36), out = (nx: number) => nx * s > 0.9;
     own(g, l, () => pare(g, () => { beam(g, m, [x, y + high, z], [x, y + high, z + long], 0.085, 0.05); beam(g, paint("enamel", shade(tint, 0.92)), [x, y + 0.13, z], [x, y + 0.13, z + long], 0.05, 0.05); }, (nx, ny, nz) => Math.abs(nz) > 0.9), 0.06);
     pare(g, () => { for (const t of [1 / 3, 2 / 3]) bit(g, "enamel", x, y - 0.05, z + long * t, 0.06, high, 0.05, tint); }, (nx, ny) => out(nx) || Math.abs(ny) > 0.9);
-    for (let i = 1; i < bars; i++) { const u = z + (long * i) / bars; if (Math.abs(((i / bars) * 3) % 1) < 0.02) continue; const e = 0.016, lean = l.one(40) ? l.pick([-0.05, 0.05]) : 0, a = y + 0.12, b = y + high - 0.04, tip: V2 = [x - s * e, u]; const c = l.one(30) ? shade(tint, 0.7) : tint;
+    for (let i = 1; i < bars; i++) { const u = z + (long * i) / bars; if (Math.abs(((i / bars) * 3) % 1) < 0.01) continue; const e = 0.021, lean = l.one(40) ? l.pick([-0.05, 0.05]) : 0, a = y + 0.12, b = y + high - 0.04, tip: V2 = [x - s * e, u]; const c = l.one(30) ? shade(tint, 0.7) : tint;
       for (const w of [-1, 1]) { const A: V3 = [x + s * e * 0.4, a, u + w * e], B: V3 = [tip[0], a, tip[1]], P = (p: V3): V3 => [p[0] + (p[1] === a ? lean * 0.4 : 0), b, p[2] + lean]; flat(g, "enamel", w * s > 0 ? [B, A, P(A), P(B)] : [A, B, P(B), P(A)], c, false); } }
     // bolted to the cover plate, and now and then somebody has left a padlock with a name on it
-    if (l.one(3)) { const n = Math.floor(l(1, 5)); for (let i = 0; i < n; i++) { const u = z + l(0.3, long - 0.3), h = l(0.5, 1) * high; bit(g, "enamel", x - s * 0.035, y + h - 0.09, u, 0.024, 0.055, 0.05, l.pick([0xc8a048, 0xb8bcc0, 0xc8503c, 0x4a7ab0]), { roll: l(-0.3, 0.3) }); bit(g, "enamel", x - s * 0.035, y + h - 0.045, u, 0.01, 0.05, 0.034, 0x9a9ea0); } }
+    if (l.one(3)) { const n = Math.floor(l(1, 5)); for (let i = 0; i < n; i++) { const u = z + (long * Math.floor(l(2, bars / 3 - 1))) / bars + 0.004, h = l(0.5, 1) * high; bit(g, "enamel", x - s * 0.035, y + h - 0.09, u, 0.024, 0.055, 0.05, l.pick([0xc8a048, 0xb8bcc0, 0xc8503c, 0x4a7ab0]), {}); bit(g, "enamel", x - s * 0.035, y + h - 0.045, u, 0.01, 0.05, 0.034, 0x9a9ea0); } }
   });
 }
 

@@ -29,7 +29,7 @@ export function locker(k: Kit, p: V3, yaw: number, o: Store) {
       const x = -w / 2 + 0.06 + (i + 0.5) * each, ajar = l.one(9), hinge = i % 2 ? 1 : -1, c = near(l, o.tint, 0.09); own(g, l, () => pare(g, () => bit(g, "paint", x, y0 + 0.05, z + 0.012, each - 0.03, top - y0 - 0.05, 0.028, c), unseenBy), 0.05, 9);
       for (const y of [0.32, h - 0.42]) bit(g, "enamel", x + hinge * (each / 2 - 0.05), y, z + 0.03, 0.09, 0.1, 0.02, 0x8a8680); latch(g, x - hinge * (each / 2 - 0.1), h * 0.52, z + 0.026, !ajar && i % 2 === 0); slots(g, x, h - 0.42, z + 0.027, each * 0.42); if (i < n - 1) pane(g, "paint", x + each / 2 - 0.012, x + each / 2 + 0.012, y0 + 0.05, top, z + 0.003, DARK);
     }
-    if (o.label) write(g, o.label, [0, h * 0.66, z + 0.031], [1, 0, 0], [0, 1, 0], Math.min(0.2, (w * 0.8) / (o.label.length * 0.71)), ink, { middle: true, l, s: "paint" });
+    if (o.label) write(g, o.label, [0, h * 0.69, z + 0.031], [1, 0, 0], [0, 1, 0], Math.min(0.17, (w * 0.8) / (o.label.length * 0.71)), ink, { middle: true, l, s: "paint" });
     // the back is pressed into two panels, with whatever number the last lot gave it
     for (const e of n > 1 ? [-1, 1] : [0]) own(g, l, () => pare(g, () => bit(g, "paint", e * w * 0.24, y0 + 0.14, -z - 0.012, w * (n > 1 ? 0.42 : 0.8), top - y0 - 0.26, 0.024, near(l, o.tint, 0.06)), (_x, _y, q) => q > 0.9), 0.05); if (o.back) stencil(g, l, o.back, [0, h * 0.6, -z - 0.026], [0, -1], 0.26, ink);
     worn(g, l, w - 0.1, h, z + 0.028); floor(g, "paint", -w / 2 + 0.1, w / 2 - 0.1, -d / 2 + 0.1, d / 2 - 0.1, h + 0.013, shade(o.tint, 0.78));
@@ -58,7 +58,7 @@ export function gritBin(k: Kit, p: V3, yaw: number, lid: number, words: string) 
     const T: V3[] = [[-W / 2 - 0.05, H + 0.06, z + 0.07], [W / 2 + 0.05, H + 0.06, z + 0.07], [W / 2 + 0.05, H + 0.15, -z - 0.05], [-W / 2 - 0.05, H + 0.15, -z - 0.05]], B = T.map(([x, , q]): V3 => [x, H, q]); flat(g, "paint", T, lid, false); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; flat(g, "paint", [B[i]!, B[j]!, T[j]!, T[i]!], shade(lid, 0.85), false); }
     for (const x of [-0.5, 0.5]) { bit(g, "enamel", x, H + 0.02, -z - 0.06, 0.16, 0.1, 0.05, 0x8a8680); } bit(g, "enamel", 0, H + 0.0, z + 0.09, 0.3, 0.03, 0.05, STEEL);
     write(g, words, [0, H * 0.54, z - 0.012], [1, 0, 0], [0, 0.995, 0.07], 0.24, 0x33302a, { middle: true, l, s: "paint" });
-    for (let i = 0; i < 3; i++) blot(g, l, "gravel", l(-0.7, 0.7), 0.006 + i * 0.003, z + l(-0.05, 0.12), l(0.08, 0.24), 0x9a9890, 10, 0.4);
+    for (let i = 0; i < 3; i++) blot(g, l, "concrete", l(-0.7, 0.7), 0.006 + i * 0.003, z + l(-0.05, 0.12), l(0.08, 0.24), 0xa8a090, 10, 0.4);
     if (l.one(2)) leftOn(g, l, [l(-0.7, 0.7), H + 0.11, 0], 1);
   }));
 }
@@ -70,7 +70,7 @@ export function winchBox(k: Kit, p: V3, yaw: number, tint: number, words: string
     lathe(g, "paint", [0.24, 1.22, z + 0.06], [[0.06, 0], [0.06, 0.012], [0, 0.012]], { seg: 8, pitch: Math.PI / 2, tint: 0xf0ece0 }); lathe(g, "paint", [0.44, 1.16, z + 0.06], [[0.045, 0], [0.04, 0.045], [0, 0.05]], { seg: 8, pitch: Math.PI / 2, tint: 0xc83028 }); bit(g, "paint", 0.24, 1.215, z + 0.074, 0.006, 0.045, 0.004, 0x1a1a1a, { roll: l(-1, 1) });
     // a yellow triangle with a bolt of lightning in it
     flat(g, "paint", [[-0.56, 1.06, z + 0.03], [-0.24, 1.06, z + 0.03], [-0.4, 1.34, z + 0.03]], 0xe8c030, false); flat(g, "paint", [[-0.41, 1.09, z + 0.034], [-0.35, 1.2, z + 0.034], [-0.42, 1.18, z + 0.034]], 0x1e1c1a, false); flat(g, "paint", [[-0.38, 1.29, z + 0.034], [-0.45, 1.17, z + 0.034], [-0.38, 1.19, z + 0.034]], 0x1e1c1a, false);
-    write(g, words, [0, 1.62, z + 0.012], [1, 0, 0], [0, 1, 0], Math.min(0.13, 1.35 / (words.length * 0.71)), 0xa8302a, { middle: true, l, s: "paint" });
+    write(g, words, [0.42, 0.72, z + 0.012], [1, 0, 0], [0, 1, 0], Math.min(0.13, 0.68 / (words.length * 0.71)), 0xa8302a, { middle: true, l, s: "paint" });
     for (const x of [-0.5, -0.38, -0.26]) lathe(g, "rubber", [x, 0, -0.86], [[0.035, 0], [0.035, 0.62], [0.05, 0.62], [0.05, 0.7], [0, 0.7]], { seg: 6, tint: 0x6a6864 });
   }));
 }
@@ -78,8 +78,8 @@ export function winchBox(k: Kit, p: V3, yaw: number, tint: number, words: string
 export function harnessBox(k: Kit, p: V3, yaw: number, slope: number) {
   seen(k, (g) => placed(g, p, yaw, () => {
     const l = luck([0, 0, 0], 25), W = 1.2, H = 0.95, D = 0.35, z = D / 2, c = near(l, 0xe8b43c, 0.05); bit(g, "paint", 0, 0.03, 0, W, H - 0.03, D, c, { bevel: 0.02 });
-    for (const e of [-1, 1]) { const low = Math.min(0, -Math.abs(slope) * W * 0.42) - 0.05; for (const q of [-0.12, 0.12]) bit(g, "enamel", e * (W / 2 - 0.08), low, q, 0.05, 0.04 - low, 0.05, 0x7a7872); pare(g, () => bit(g, "paint", e * 0.295, 0.09, z + 0.01, 0.54, H - 0.19, 0.024, near(l, c, 0.07)), unseenBy); latch(g, e * 0.07, 0.55, z + 0.02, e > 0); for (const y of [0.2, 0.72]) bit(g, "enamel", e * 0.55, y, z + 0.02, 0.05, 0.07, 0.02, 0x8a8680); }
-    write(g, "CLIP ON", [0, 0.72, z + 0.024], [1, 0, 0], [0, 1, 0], 0.12, 0x2a2622, { middle: true, l, s: "paint" }); worn(g, l, W - 0.06, H, z + 0.022);
+    for (const e of [-1, 1]) { const low = 0.04 - e * Math.sign(yaw) * slope * (W / 2 - 0.08); if (low < 0) for (const q of [-0.06, 0.12]) bit(g, "enamel", e * (W / 2 - 0.08), low, q, 0.05, 0.04 - low, 0.05, 0x7a7872); pare(g, () => bit(g, "paint", e * 0.295, 0.09, z + 0.01, 0.54, H - 0.19, 0.024, near(l, c, 0.07)), unseenBy); latch(g, e * 0.07, 0.55, z + 0.02, e > 0); for (const y of [0.2, 0.72]) bit(g, "enamel", e * 0.55, y, z + 0.02, 0.05, 0.07, 0.02, 0x8a8680); }
+    write(g, "CLIP ON", [0, 0.79, z + 0.024], [1, 0, 0], [0, 1, 0], 0.1, 0x2a2622, { middle: true, l, s: "paint" }); worn(g, l, W - 0.06, H, z + 0.022);
     // one strap got shut in the door
     const x = l(-0.3, 0.3); flat(g, "cloth", [[x, 0.09, z + 0.03], [x, -0.12, z + 0.03], [x + 0.045, -0.12, z + 0.035], [x + 0.045, 0.09, z + 0.03]], 0xc8402f, false);
   }));
