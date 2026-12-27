@@ -115,7 +115,7 @@ export class Replay {
       case "gadgets.cloud": if (!a[1]) this.fx.puff(this.rise(a[0] as THREE.Vector3), 0xe8e8ea, 24, 5, 1); return;
       case "gadgets.wall": if (!a[3]) for (const q of this.parts(this.wallOf(a[2] as string), WALL.rise)) if (q) burstUp(this.fx, q.block); return;
       case "bells.strike": this.bells.strike(...(a as [number, THREE.Vector3, THREE.Vector3])); return;
-      case "panes.strike": this.panes.strike(...(a as [number, THREE.Vector3, THREE.Vector3])); return; case "panes.clear": this.panes.clear(); return; case "panes.fell": this.panes.fell(...(a as [number, THREE.Vector3, THREE.Vector3, number])); return;
+      case "panes.strike": this.panes.strike(...(a as [number, THREE.Vector3, THREE.Vector3])); return; case "panes.clear": this.panes.clear(); return; case "panes.fling": this.panes.fling(a[0] as THREE.Vector3, a[1] as number); return; case "panes.fell": this.panes.fell(...(a as [number, THREE.Vector3, THREE.Vector3, number])); return;
       case "crack": { const q = this.parts(this.wallOf(a[0] as string), WALL.rise, 0)[a[1] as number]; if (q) shatter(this.fx, q.block, true); return; }
       case "vm.kick": this.vm.kick(a[0] as number, a[1] as number); return; case "vm.jolt": this.vm.jolt(a[0] as number); return; case "vm.bump": this.vm.bump(a[0] as number); return;
       case "punch.land": { const b = this.body(a[0] as number); if (b) this.punch.land(b, a[1] as THREE.Vector3, a[2] as THREE.Vector3, a[3] as Blow, a[4] as number, a[5] as number, a[6] as boolean); return; }

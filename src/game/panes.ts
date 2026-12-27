@@ -101,6 +101,19 @@ export class Panes {
   /** A blast knocks every pane it can get to. */
   blast(at: THREE.Vector3, hard: number, reach: number, sees: (p: THREE.Vector3) => boolean, one: (i: number, point: THREE.Vector3, push: THREE.Vector3) => void = (i, point, push) => this.strike(i, point, push)) { for (const b of blown(this.list, at, hard, reach, sees)) one(b.i, b.point, b.push); }
 
+  /** A blast throws the cans that are out: on the ground, in the air or rocking behind glass that went some time ago. A pane this very blast broke doesn't count, since not everybody hears of the two in the same order. `k` is 1 for a frag. */
+  fling(at: THREE.Vector3, k: number) {
+    const from = new THREE.Vector3(Math.round(at.x * 100) / 100, Math.round(at.y * 100) / 100 + 0.25, Math.round(at.z * 100) / 100), way = new THREE.Vector3(), far = 6 * k; let room = MOST - this.busy;
+    this.state.forEach((s, i) => {
+      if (!s.broken || s.broken.age < 0.5) return; const pane = this.list[i]!; if (from.distanceTo(V(pane.at)) > far + 12) return; let roll: Dice | null = null;
+      s.goods.forEach((g, j) => {
+        if (g.at !== "down" && g.at !== "fly" && g.at !== "rock") return; const d = way.subVectors(g.c, from).length(); if (d > far || (g.at === "down" && room-- <= 0)) return; way.divideScalar(d || 1); if (this.world?.cast(from, way, d - 0.12)) return; roll ??= dice(i, 7, from);
+        const good = pane.goods[j]!, hard = (2 + 8 * (1 - d / far)) * Math.sqrt(k); if (good.glass && hard > 6) { this.smash(g, good, g.c.clone()); s.turn++; return; }
+        if (g.at === "rock") way.copy(V(pane.out)); way.setY(0).normalize(); g.at = "fly"; g.t = 0; g.v.copy(way).multiplyScalar(hard * roll(0.7, 1.1)); g.v.y = hard * roll(0.35, 0.7); g.w.set(way.z, 0, -way.x).multiplyScalar(roll(8, 22)); this.live.add(i); s.turn++; this.clank("can_clank", g.c, 0.7);
+      });
+    });
+  }
+
   private shake(pane: Pane, s: Case, point: THREE.Vector3, push: THREE.Vector3, hard: number, roll: Dice) {
     const out = V(pane.out), right = V(pane.right), up = V(pane.up), d = push.clone().normalize(), into = -d.dot(out); let room = MOST - this.busy, spill = SPILL, struck: Loose | null = null;
     const rows = s.goods.flatMap((g, j) => {

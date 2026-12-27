@@ -654,7 +654,7 @@ export class Game {
       if (seen && whose !== "friend" && d < n.radius && this.self.alive) { const facing = THREE.MathUtils.smoothstep(this.aimDir().dot(from.clone().sub(eye).normalize()), -0.25, 0.75), k = (1 - (d / n.radius) * 0.6) * (0.2 + 0.8 * facing); this.hud.blind(k); if (k > 0.4) { this.deaf = k; this.audio.play("ringing", { bus: "ui", vary: 0 }); } }
       return;
     }
-    this.fx.explode(at, kind === "frag" ? 1 : 0.7); this.audio.play(at.distanceTo(this.lens) > 45 ? "blast_far" : "blast", { at, gain: kind === "frag" ? 2 : 1.6, rate: kind === "frag" ? 1 : 1.15, vary: 0.05 }); this.shake += 1.5 * Math.max(0, 1 - d / 26);
+    const k = kind === "frag" ? 1 : 0.7; this.fx.explode(at, k); if (!this.kept) this.panes.fling(at, k); this.audio.play(at.distanceTo(this.lens) > 45 ? "blast_far" : "blast", { at, gain: kind === "frag" ? 2 : 1.6, rate: kind === "frag" ? 1 : 1.15, vary: 0.05 }); this.shake += 1.5 * Math.max(0, 1 - d / 26);
     if (!this.live || whose === "mine") for (const c of this.gadgets.walls.blast(at, (m) => blastAt(n, m))) this.live?.chip(c);
     if (d < 7 && this.self.alive) { this.deaf = Math.max(this.deaf, 1 - d / 9); this.audio.play("ringing", { bus: "ui", gain: 1 - d / 8, vary: 0 }); }
     if (whose !== "mine") return;
