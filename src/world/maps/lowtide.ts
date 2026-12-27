@@ -13,9 +13,10 @@ import { weatherHouse, type Weather } from "../parts/wear";
 import { write } from "../parts/odds";
 import { flat } from "../shapes";
 import { landing, ramp, stairs, takeoff } from "../parts/ways";
-import { barrels, campfire, crates, jetty, lampPost, pallet, poles, sandbags, tent } from "../parts/yard";
-import { instead, luck, seen } from "../parts/hand";
+import { barrels, campfire, crates, jetty, lampPost, pallet, poles, tent } from "../parts/yard";
+import { instead, luck, seen, squeeze } from "../parts/hand";
 import { bricks, fuelTank, gun, leg, pit, shed, streak, through, vault, windsock } from "./lowtide/detail";
+import { bags } from "./lowtide/bags";
 import { craft } from "./lowtide/ship";
 import { DECK, NESTS, wreck } from "./lowtide/wreck";
 
@@ -62,12 +63,6 @@ const land = ground({
 const BUNKER: Style = { ...STYLES.castle, wall: paint("concrete", 0xe0d8c4), base: undefined, trim: paint("concrete", 0xd0c8b4), inner: paint("concrete", 0xf0e8d8), floor: paint("concrete", 0xc8c0b0), storey: 3, thick: 0.5, door: { kind: "plank", w: 1.8, h: 2.3, tint: 0x5a6a5a }, arch: false, quoins: false, bands: false, roof: { kind: "flat", m: paint("concrete", 0xd8d0c0) } };
 /** What salt and rain do to a wall out here, without the city's pipes and tags. */
 const WORN: Weather = { tags: 0, clutter: 0, pipes: 0, bars: 0, brick: 0, coat: 0, grime: 1, streaks: 1, cracks: 0.8 };
-/** Sandbags without the undersides, which lie on the row below. */
-const bags = (k: Kit, ...a: Parameters<typeof sandbags> extends [Kit, ...infer R] ? R : never) => {
-  const i0 = k.batches.get("cloth")?.idx.length ?? 0; sandbags(k, ...a); const { idx, nor } = k.batches.get("cloth")!; let w = i0;
-  // the corners stay behind unused: `pare` would close the gaps, and take longer over it than the bags did
-  for (let i = i0; i < idx.length; i += 3) if (nor[idx[i]! * 3 + 1]! + nor[idx[i + 1]! * 3 + 1]! + nor[idx[i + 2]! * 3 + 1]! > -2.3) { idx[w++] = idx[i]!; idx[w++] = idx[i + 1]!; idx[w++] = idx[i + 2]!; } idx.length = w;
-};
 /** A pillbox with two wide slots at the front, a door at the back and a stair up the side. */
 function bunker(k: Kit, x: number, z: number, yaw: number) {
   plan.at({ x, y: land.y(x, z) + 0.05, z, yaw }, () => {
@@ -170,7 +165,7 @@ function hollow(k: Kit) {
     for (let i = i0; i < idx.length; i += 3) { const n = idx[i]! * 3; if (Math.abs(nor[n]! * d[0]! + nor[n + 1]! * d[1]! + nor[n + 2]! * d[2]!) < L) { idx[w++] = idx[i]!; idx[w++] = idx[i + 1]!; idx[w++] = idx[i + 2]!; } } idx.length = w; return p;
   };
 }
-/** Takes the faces that lie wholly under the sand out of the picture: the roots of rocks, and posts driven in. Feet, bullets and the bake keep theirs. The corners stay behind unused, as closing the gaps takes longer than it saves. */
+/** Takes the faces that lie wholly under the sand out of the picture: the roots of rocks, and posts driven in. Feet, bullets and the bake keep theirs. */
 function buried(k: Kit) {
   const under = (pos: number[], v: number) => { const x = pos[v * 3]!, y = pos[v * 3 + 1]!, z = pos[v * 3 + 2]!; return y < 2.4 && Math.abs(x) < 90 && Math.abs(z) < 144 && y < land.y(x, z) - 0.04; };
   for (const s of ["greyRock", "wood", "siding", "tyre", "bark", "woodLight"] as const) {
@@ -180,8 +175,9 @@ function buried(k: Kit) {
       if (under(pos, p) && under(pos, q) && under(pos, r)) { const c = (j: number) => (pos[p * 3 + j]! + pos[q * 3 + j]! + pos[r * 3 + j]!) / 3; if (c(1) < land.y(c(0), c(2)) - 0.04) continue; }
       idx[w++] = p; idx[w++] = q; idx[w++] = r;
     }
-    idx.length = w;
+    idx.length = w; squeeze(b, 0, 0);
   }
+  squeeze(k.batches.get("rubber")!, 0, 0);
 }
 /** Floors, where nothing grows. */
 const indoors = (x: number, z: number) => Math.hypot(x + 80, z - 58) < 5 || (Math.abs(x - 14) < 5 && Math.abs(z - 103.6) < 5) || (Math.abs(x + 30) < 7 && (z < 8 || Math.abs(z - 42) < 9)) || Math.hypot(x + 78, z - 26) < 5.6 || (x < -60 && z < 4);
