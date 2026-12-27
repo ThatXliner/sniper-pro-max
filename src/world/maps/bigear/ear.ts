@@ -168,6 +168,6 @@ export function tower(k: Kit, anchor?: number) {
     // which one it is, for whoever is out on the dish; and plates over the gap round the shaft
     write(g, Math.abs(c[2]) < 1 ? "1" : g.mirrored ? "3" : "2", [-1.8, 19.6, 0], [0, 0, 1], [0, 1, 0], 3, 0xe85a34, { middle: true, thick: 0.5 }); for (const x of [-1.9, 1.9]) bit(g, "tread", x, GATE - 0.05, 0, 0.5, 0.055, 3.9, 0xd8d4cc); for (const z of [-1.75, 1.75]) bit(g, "tread", 0, GATE - 0.05, z, 3.4, 0.055, 0.42, 0xd8d4cc);
     // a ladder of cramps up the back, that only the painter uses
-    for (let y = GATE + 1; y < TOP - 0.6; y += 0.42) { const x = y < 31 ? 1.8 - (y - 15) * 0.0125 : 1.5 - (y - 31) * 0.0133; pare(g, () => bit(g, "rubber", x + 0.08, y, 0.9, 0.16, 0.035, 0.4, 0x8a5a48), (nx, _y, nz) => nx < -0.9 || Math.abs(nz) > 0.9); }
+    for (let y = GATE + 1; y < TOP - 0.6; y += 0.42) { const x = y < 31 ? 1.8 - (y - 15) * 0.0125 : 1.5 - (y - 31) * 0.0133; pare(g, () => bit(g, "rubber", x + 0.03, y, 0.9, 0.08, 0.03, 0.32, 0x8a5a48), (nx, _y, nz) => nx < -0.9 || Math.abs(nz) > 0.9); }
   });
 }
