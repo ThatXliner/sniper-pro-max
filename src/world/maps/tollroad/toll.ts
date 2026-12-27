@@ -13,7 +13,7 @@ const UP: V3 = [0, 1, 0], sides = (_x: number, y: number) => Math.abs(y) > 0.96;
 /** A fat steel drum full of sand at the end of an island, striped, dented and scraped by everybody who was looking for change. */
 export function buffer(k: Kit, x: number, y: number, z: number, away: number) {
   seen(k, (g) => {
-    const l = luck([x, y, z], 31), R = 0.515, H = 1, dents = Array.from({ length: 3 }, () => [away + l(-0.09, 0.09), l(0.25, 0.8), l(0.02, 0.07)] as const), rows = [0, 0.2, 0.36, 0.66, 0.82, 1.0], N = 14;
+    const l = luck([x, y, z], 31), R = 0.515, H = 1, dents = Array.from({ length: 3 }, () => [away + l(-0.09, 0.09), l(0.25, 0.8), l(0.02, 0.07)] as const), rows = [0, 0.2, 0.36, 0.66, 0.82, 1.0], N = 12;
     for (let j = 0; j < rows.length - 1; j++) { const black = j === 1 || j === 3, c = black ? 0x26251f : 0xe8c040; lathe(g, "paint", [x, y, z], [[R, rows[j]!], [R, rows[j + 1]!]], { seg: N, tint: near(l, c, 0.03), dent: (u, e) => { const h = rows[j + e]!; let d = 1; for (const [a, b, q] of dents) { const t = Math.hypot((((u - a + 1.5) % 1) - 0.5) * 5, (h - b) * 3); if (t < 1) d -= q * (1 - t); } return d; } }); }
     lathe(g, "gravel", [x, y + H - 0.05, z], [[R - 0.03, 0], [0, 0.06]], { seg: N, tint: 0xd0b890 }); lathe(g, "paint", [x, y + H, z], [[R, 0], [R - 0.035, 0], [R - 0.035, -0.05]], { seg: N, tint: 0xc8a838 });
   });
