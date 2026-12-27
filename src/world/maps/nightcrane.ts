@@ -7,10 +7,11 @@ import { Plan } from "../parts/plan";
 import { bridge, landing, rail, ramp, stairs, takeoff, type StairOpts } from "../parts/ways";
 import { barriers, crates, fence, level, pallet } from "../parts/yard";
 import { CAN_H, FT20, FT40, rod } from "../steelwork";
-import { CRANE, SODIUM, WHITE, block, bollard, crane, dashes, hawser, lorry, mast, openTop, stairTower, under, type S } from "./nightcrane/port";
-import { Stacks, loose, type Look } from "./nightcrane/box";
+import { CRANE, SODIUM, WHITE, block, bollard, crane, dashes, hawser, lorry, mast, stairTower, under, type S } from "./nightcrane/port";
+import { Stacks, loose, openTop, type Look } from "./nightcrane/box";
 import { Pen, chance, floor, hue, paintOn, wall } from "./nightcrane/draw";
 import { bin, cabin, fender, ribbed, vent, winch } from "./nightcrane/gear";
+import { hold, offices, ship as cabins, workshop } from "./nightcrane/rooms";
 import { barrier, booth, cooler, deckhouse, foot, funnel, hullPaint, hut, mesh, tank } from "./nightcrane/works";
 
 /*
@@ -93,7 +94,7 @@ function ship(k: Kit) {
   const h = building(k, { x0: -51, x1: -41.4, z0: -8, z1: 8, y: DECK, floors: 2, style: st, doors: [["z+", -44], ["z-", -44], ["x+", 0, 0, { w: 1.9 }]], windows: [["x+", 4.6, 1], ["x+", -4.6, 1], ["z+", -48.4, 1, { sill: 0.6 }], ["z-", -48.4, 1, { sill: 0.6 }]], stairs: [{ side: "x-", from: -3, toward: "+" }], dress: ["office", "office"], head: "open", gaps: [["x+", 0, 2.4], ["z+", -44, 2], ["z-", -44, 2]], lit: 0.7 });
   const R = h.y.at(-1)!; k.box(P, -47.4, R, -3.6, 2.4, 2.6, 2.6, { tint: 0xb8c0b8, bevel: 0.1 }); unseen(k, () => k.box(P, -47.4, R + 2.6, -3.6, 2.2, 2.4, 2.4, { tint: hull, bevel: 0.2 })); funnel(k, -47.4, R, -3.6, hull); block(k, -43.6, R, 3.6, 1.2, 1.05, 2, pale, "RAFT", P); block(k, -43.6, R, -3.6, 1.2, 1.05, 2, pale, "VESTS", P); pole(k, paint("shipPaint", pale), [-46, R, 0], [-46, R + 7, 0], 0.12); k.box(P, -46, R + 5.4, 0, 0.12, 0.12, 3, { ...show, tint: pale }); for (const z of [-1.4, 1.4]) { k.box("lampCool", -46, R + 5.5, z, 0.16, 0.22, 0.16, show); k.box(P, -46, R + 5.72, z, 0.2, 0.05, 0.2, { ...show, tint: hull }); } k.lamp([-44, R + 3.6, 0], WHITE, 60, 18);
   for (const s of sides) { under(k, -39.6, DECK + 2.9, s * 5, 26, 12, WHITE); k.prop("lifebuoy", -41.3, DECK + 1.3, s * 2.6, Math.PI / 2); }
-  plan.guard(h.windows.flat(), { marksman: true }); plan.guard(h.doors[0]!.slice(0, 2)); plan.post([-43.7, R, 5.4], [-42.2, R, 1.1], { marksman: true }); plan.post([-43.7, R, -5.4], [-42.2, R, -1.1], { marksman: true });
+  cabins(k, h.y[0]!, h.y[1]!); hold(k, HOLD); plan.guard(h.windows.flat(), { marksman: true }); plan.guard(h.doors[0]!.slice(0, 2)); plan.post([-43.7, R, 5.4], [-42.2, R, 1.1], { marksman: true }); plan.post([-43.7, R, -5.4], [-42.2, R, -1.1], { marksman: true });
 }
 /** Upright plate between two points of a hull. */
 function beamWall(k: Kit, a: V2, b: V2, y0: number, y1: number, tint: number) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); k.box("shipPaint", (a[0] + b[0]) / 2, y0, (a[1] + b[1]) / 2, 0.2, y1 - y0, L + 0.1, { ...show, tint, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) }); }
@@ -175,7 +176,7 @@ function landside(k: Kit) {
       k.prop("wooden_picnic_table", 36, 0, 33.4, 1.57); k.prop("utility_box_02", 33.7, 0, 27.4, -Math.PI / 2); k.prop("covered_car", 44, 0, 34.6, 0.1); k.prop("covered_car", 40.8, 0, 34.8, -0.05);
       both(0, {}, [33.2, 31.4, 32.2, 30.6]);
     });
-    mesh(k, EAST, s, END, 3.2); under(k, 40, 4.4, s * 48.5, 60, 14); under(k, 32.4, 4.6, s * 22, 36, 14); k.lamp([47.4, 3.4, s * 24], SODIUM, 26, 13); k.box("lampAmber", 46.2, 3.6, s * 24, 0.1, 0.2, 0.5, show); k.lamp([47.4, 3.4, s * 46], SODIUM, 26, 13); k.box("lampAmber", 46.2, 3.6, s * 46, 0.1, 0.2, 0.5, show);
+    mesh(k, EAST, s, END, 3.2); offices(k, s); workshop(k, s); under(k, 40, 4.4, s * 48.5, 60, 14); under(k, 32.4, 4.6, s * 22, 36, 14); k.lamp([47.4, 3.4, s * 24], SODIUM, 26, 13); k.box("lampAmber", 46.2, 3.6, s * 24, 0.1, 0.2, 0.5, show); k.lamp([47.4, 3.4, s * 46], SODIUM, 26, 13); k.box("lampAmber", 46.2, 3.6, s * 46, 0.1, 0.2, 0.5, show);
     // lorries waiting for a turn that isn't coming
     lorry(k, 24.6, s * 21, 0, s > 0 ? 0x33558c : 0x8a3a3c, (q) => loose(q, { ...LOAD, z: -1.2, L: FT40, near: true, look: s > 0 ? COLD[0]! : WARM[0]! })); lorry(k, 29, s * 41, Math.PI, 0xe0dcd0, (q) => loose(q, { ...LOAD, z: -4, L: FT20, look: s > 0 ? COLD[2]! : WARM[2]! })); lorry(k, 25, s * 62, 0, 0xc89a30);
     dashes(k, [26.8, s * 8], [26.8, s * 78], 0.14, 3, 3, 0xe0dcd0); for (const x of [21.4, 32.4]) k.slab("limewash", x - 0.07, x + 0.07, -0.01, 0.012, s * 6, s * 78, { ...show, tint: 0xe0dcd0 }); k.slab("concrete", 33, EAST, -0.02, 0.03, s * 10, s * 39, { ...show, tint: 0xd0ccc4 });

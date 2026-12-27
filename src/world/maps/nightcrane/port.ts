@@ -5,22 +5,12 @@ import { place } from "../../parts/plan";
 import { landing, rail, stairs } from "../../parts/ways";
 import { Pen, brick, chance, floor, hue, paintOn, wall } from "./draw";
 import { STEEL, beacon, bogie, bolts, cabin, cabinet, leg, tractor, winch } from "./gear";
-import { CAN_H, CAN_W, letters, paint as ink, rod, shade, textWidth } from "../../steelwork";
+import { CAN_H, rod } from "../../steelwork";
 
 /** What stands in a container port: boxes, cranes, lorries and the lamps over them. */
 export type S = 1 | -1;
 const show = { solid: false, bevel: 0 } as const, plain = (tint: number) => paint("paint", tint);
 export const SODIUM = 0xffa24a, WHITE = 0xd4e6ff;
-
-/** An open-topped container with both ends off: a trench in the air to run along, hidden from the sides and open to anybody above. */
-export function openTop(k: Kit, x: number, y: number, z: number, L: number, tint: number, name: string) {
-  const w = CAN_W / 2, n = Math.round(L / 0.42), size = 1.4, frame = shade(tint, 0.7); k.box("wood", x, y, z, CAN_W, 0.12, L, { tint: 0xb8a48c, bevel: 0 }); k.box("shipPaint", x, y - 0.14, z, CAN_W, 0.14, L, { ...show, tint: frame });
-  for (const e of [-1, 1]) {
-    k.box("shipPaint", x + e * (w - 0.06), y, z, 0.08, CAN_H, L, { tint, bevel: 0 }); for (const b of [-0.02, CAN_H - 0.1]) k.box("shipPaint", x + e * (w - 0.04), y + b, z, 0.14, 0.13, L, { ...show, tint: frame }); for (const f of [-1, 1]) k.box("shipPaint", x + e * (w - 0.06), y, z + f * (L / 2 - 0.08), 0.16, CAN_H + 0.03, 0.16, { ...show, tint: frame });
-    for (let i = 0; i < n; i++) for (const q of [w - 0.01, w - 0.115]) k.box("shipPaint", x + e * q, y + 0.14, z - L / 2 + (L * (i + 0.5)) / n, 0.03, CAN_H - 0.26, L / n - 0.17, { ...show, tint });
-    ink(k, { o: [x + e * (w + 0.006), y + 0.55, z + (e * textWidth(name, size)) / 2], u: [0, 0, -e], v: [0, 1, 0], n: [e, 0, 0] }, { tint: 0x2a3338, shapes: letters(name, 0, 0, size, 0.15) }, 0.004);
-  }
-}
 
 /** Steel stair in a frame, `levels` flights of `rise`. Its foot is at the near end (local -z) and it turns back on itself. `exits` names a floor and the side its landing opens on. */
 export function stairTower(k: Kit, x: number, z: number, yaw: number, levels: number, rise: number, tint: number, exits: [level: number, side: "x0" | "x1" | "end"][]) {

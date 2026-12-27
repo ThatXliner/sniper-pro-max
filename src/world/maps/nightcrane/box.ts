@@ -136,3 +136,14 @@ export class Stacks {
 const note = (k: Kit, b: Omit<Box, "tint" | "no">): Box => { const dear = b.open || b.near; return { ...b, tint: shade(b.look.tint, k.rand(dear ? 0.88 : 0.86, 1.08)), no: dear ? Math.floor(k.rand(100000, 999999)) : 100000 + Math.floor(chance(b.x + b.y, b.z, 77) * 899999) }; };
 /** One on its own, on a lorry say. */
 export function loose(k: Kit, b: Omit<Box, "tint" | "no">) { const box = note(k, b); solidBox(k, box); drawBox(k, box); }
+
+/** An open-topped container with both ends off: a trench in the air to run along, hidden from the sides and open to anybody above. */
+export function openTop(k: Kit, x: number, y: number, z: number, L: number, tint: number, name: string) {
+  k.box("wood", x, y, z, CAN_W, 0.12, L, { tint: 0xb8a48c, bevel: 0 }); unseen(k, () => { for (const e of [-1, 1]) k.box("shipPaint", x + e * (W - 0.06), y, z, 0.08, CAN_H, L, { tint, bevel: 0 }); });
+  const p = new Pen(k, "shipPaint"), c = hue(tint), low = tone(c, 0.66), frame = tone(c, 0.6), dark = tone(c, 0.35), roll = (i: number) => chance(x, z, i), foot = (i: number) => tone(low, 0.8 + roll(i) * 0.4), head = (i: number) => tone(c, 0.94 + roll(i + 30) * 0.12), w = L - EDGE * 2;
+  for (const s of [1, -1]) {
+    const f: Sheet = { o: [x + s * W, y, z + (s * L) / 2], u: [0, 0, -s], v: [0, 1, 0], n: [s, 0, 0], su: s, sv: 2 }, g: Sheet = { o: [x + s * (W - 0.1), y, z - (s * L) / 2], u: [0, 0, s], v: [0, 1, 0], n: [-s, 0, 0], su: s * 3, sv: 1 }, high = 1.4; pressed(p, { ...f, o: [x + s * (W - 0.012), y, z + (s * w) / 2] }, w, H - 0.1, PITCH, 0.036, foot, head, [[0, w]], [{ ink: hue(0x2a3338), shapes: words(name, (w - wide(name, high)) / 2, 0.55, high) }]); pressed(p, { ...g, o: [x + s * (W - 0.1), y + 0.12, z - (s * w) / 2] }, w, H - 0.22, PITCH, 0.03, foot, head);
+    for (const [q, d] of [[f, 0.012], [g, 0.02]] as const) { p.boss(q, 0, L, H - 0.12, H + 0.02, -0.05, d, frame, dark); for (const u of [0, L - EDGE]) p.boss(q, u, u + EDGE, 0, H - 0.12, -0.05, d, frame, dark); } p.boss(f, 0, L, -0.14, 0.14, -0.05, 0.012, frame, dark); for (const e of [1, -1]) p.plate({ o: [x + s * (W - 0.06), y, z + (e * L) / 2], u: [e, 0, 0], v: [0, 1, 0], n: [0, 0, e] }, -0.07, 0.07, 0, H + 0.02, 0.001, frame); for (let i = 0; i < 6; i++) p.boss(g, 1 + i * 2, 1.12 + i * 2, H - 0.24, H - 0.16, -0.02, 0.07, dark); // hooks for the sheet that used to cover it
+  }
+  p.plate({ o: [x, y - 0.14, z], u: [1, 0, 0], v: [0, 0, 1], n: [0, -1, 0] }, -W, W, -L / 2, L / 2, 0, dark); for (const e of [1, -1]) p.plate({ o: [x, y, z + (e * L) / 2], u: [e, 0, 0], v: [0, 1, 0], n: [0, 0, e] }, -W, W, -0.14, 0, 0.001, frame);
+}
