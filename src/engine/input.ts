@@ -1,6 +1,9 @@
 import { numberOn, keysFrom, type Action, type Keys } from "./keys";
 export type { Action } from "./keys";
 
+/** Pixels a browser reports for one notch of a wheel. */
+const NOTCH = 100;
+
 export class Input {
   readonly down = new Set<Action>();
   private hit = new Set<Action>();
@@ -8,6 +11,9 @@ export class Input {
   locked = false;
   /** Read the mouse before macOS or Windows applies its pointer curve. */
   raw = false;
+  /** Smooth: the wheel counts how far it rolled, a notch's worth a step. Off, every tick is one step whatever distance it claims. */
+  smoothWheel = false;
+  private rolled = 0; private rolledAt = 0;
   /** Takes the number keys away from their usual jobs for as long as it's set. */
   onGun: ((key: number) => void) | null = null;
   private lockedAt = 0; private jobs = new Map<string, Action>();
@@ -27,7 +33,7 @@ export class Input {
     el.addEventListener("mousedown", (e) => { if (!this.locked) { void this.lock(); return; } e.preventDefault(); const a = this.jobs.get(`Mouse${e.button}`); if (a) this.press(a); });
     window.addEventListener("mouseup", (e) => { if (this.locked && e.button > 2) e.preventDefault(); const a = this.jobs.get(`Mouse${e.button}`); if (a) this.down.delete(a); });
     window.addEventListener("contextmenu", (e) => e.preventDefault());
-    window.addEventListener("wheel", (e) => { if (this.locked) this.wheel += Math.sign(e.deltaY); }, { passive: true });
+    window.addEventListener("wheel", (e) => { if (this.locked) this.roll(e); }, { passive: true });
     window.addEventListener("mousemove", (e) => {
       // Chrome can report one absurd jump right after locking. Later on, big numbers are real flicks.
       const settling = performance.now() - this.lockedAt < 150, big = Math.max(Math.abs(e.movementX), Math.abs(e.movementY)) > 300;
@@ -35,6 +41,13 @@ export class Input {
     });
     window.addEventListener("blur", () => this.down.clear());
     document.addEventListener("pointerlockchange", () => { this.locked = document.pointerLockElement === el; this.lockedAt = performance.now(); if (!this.locked) this.down.clear(); this.onLock(this.locked); });
+  }
+  private roll(e: WheelEvent) {
+    if (!this.smoothWheel) { this.wheel += Math.sign(e.deltaY); return; }
+    // a pause starts a new roll, so half a notch left from the last one doesn't tip the next
+    if (e.timeStamp - this.rolledAt > 200) this.rolled = 0;
+    this.rolledAt = e.timeStamp; this.rolled += e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1);
+    const n = Math.trunc(this.rolled / NOTCH); this.wheel += n; this.rolled -= n * NOTCH;
   }
   /** Escape both frees the mouse and reaches the page in some browsers, and it should only do the first. */
   get justFreed() { return !this.locked && performance.now() - this.lockedAt < 300; }
