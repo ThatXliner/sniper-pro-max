@@ -397,6 +397,7 @@ export class Game {
   /** Starts the run the menu picked at its first lesson. */
   private guide() {
     const t = this.tutorial = new Tutorial(this.run!); t.onGo = (_, move) => this.lesson(move);
+    t.onTry = () => this.audio.play("ready", { bus: "ui" });
     t.onPass = (l, last) => { this.audio.play(last ? "levelup" : "ready", { bus: "ui" }); const s = this.settings; if (!s.lessons.includes(l.id)) { s.lessons = [...s.lessons, l.id]; saveSettings(s); } };
     // the last one done, back to the gallery to pick more
     t.onEnd = () => document.exitPointerLock?.();
@@ -407,13 +408,17 @@ export class Game {
     this.physics(); this.refit(); if (move) { this.gadgets.rest(); b.back(this.player); this.shake = this.drop = 0; }
   }
   /** How you are this frame, for the tutorial to judge. */
-  private seen(dt: number): Seen { return { p: this.player, held: (a) => this.input.down.has(a), ads: this.ads, dt }; }
+  private seen(dt: number): Seen { const a = this.act; return { p: this.player, held: (k) => this.input.down.has(k), ads: this.ads, dt, reload: a.kind === "reload" ? { t: a.t, seat: loads(this.rifle).seat } : null }; }
+  /** How fast time runs while you play: slowed by the sandbox's switch and by a lesson that's teaching you a sequence. */
+  private get pace() { return this.phase === "playing" ? (this.sandbox?.slow ? SLOWMO : 1) * (this.tutorial?.time ?? 1) : 1; }
   private hear(c: Told) { this.tutorial?.hear(c, this.seen(0)); }
   /** What the card at the top of the screen says about the lesson. */
   private get coaching() {
     const t = this.tutorial; if (!t) return null; const l = t.lesson, k = (a: Action) => `<kbd>${this.key(a)}</kbd>`, of = t.run.length > 1 ? `${l.group} · ${t.at + 1} of ${t.run.length}` : l.group;
     if (t.over) return { head: "Tutorial", name: t.run.length > 1 ? "That's the lot" : "Done", say: "Press <kbd>Esc</kbd> to pick more lessons.", state: "over" as const };
-    return { head: of, name: l.name, say: `${l.flow ? "Your legs are on Flow for this one. " : ""}${l.say(k)}`, state: t.passed ? ("done" as const) : ("doing" as const) };
+    const beats = t.beats(this.seen(0))?.map((b) => ({ ...b, keys: b.keys.map((a) => this.key(a)) })) ?? null;
+    const go = t.goes, count = t.progress, more = [go ? (go.n === 1 ? "Slow motion · go 1 of 2" : "Full speed · go 2 of 2") : t.time < 0.95 ? "Slow motion" : "", count ? `${count.n} of ${count.of} ${count.what}` : ""].filter(Boolean);
+    return { head: [of, ...more].join(" · "), name: l.name, say: `${l.flow ? "Your legs are on Flow for this one. " : ""}${l.say(k)}`, state: t.passed ? ("done" as const) : ("doing" as const), beats, note: t.note };
   }
   /** `keep` leaves you in the private room you're in, in its lobby. */
   toMenu(keep = false) { this.coda = 0; this.run = null; this.search?.close(); this.search = null; if (keep) this.live?.leaveStage(); else { this.live?.close(); this.live = null; } this.shutBox(); this.setPhase("menu"); this.slot = 0; this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0, rush: 0, veil: null }); this.gadgets?.still(); this.shades?.off(); this.audio.clarity(1); this.indoors(); this.audio.playMusic("music_menu"); this.hold(); }
@@ -819,7 +824,7 @@ export class Game {
   // ---- frame -------------------------------------------------------------
   frame(raw: number) {
     if (!this.world) return;
-    const real = Math.min(0.05, raw) * (this.phase === "playing" && this.sandbox?.slow ? SLOWMO : 1); this.now += real; if (this.phase === "playing" || this.coda > 0) this.reel.tick(real); shared.uTime.value += real;
+    const real = Math.min(0.05, raw) * this.pace; this.now += real; if (this.phase === "playing" || this.coda > 0) this.reel.tick(real); shared.uTime.value += real;
     // running dry shouldn't cost you a streak, but only once a kill, or you could reload forever to keep it. Topping up is your own choice
     if (this.phase === "paused" && this.live) this.wait.pass(real);
     if (this.phase === "paused" && !this.live) this.score.hold(real); else if (this.act.kind === "reload" && !this.act.warm) this.score.hold(real, this.rifle.reload);
@@ -927,6 +932,7 @@ export class Game {
     if (i.take("record")) this.reel.record(); if (i.take("keep")) this.reel.keep();
     if (i.take("loadout")) this.offer(!this.picking); if (live && this.now > this.shutAt) this.offer(false);
     if (live) this.choosing(); this.tinker();
+    if (live && this.tutorial) for (const a of this.tutorial.keys) if (i.has(a)) this.tutorial.press(a, this.seen(0));
     const { e, speedK } = this.aim(dt, live, r);
     if (alive) {
       if (live && i.take("tool")) this.gadgets.useTool(p); p.tireless = !!this.sandbox?.set.stamina; p.paced = !s.stamina; p.glider = tool === "updraft"; p.fresh = tool === "none" ? 2 : 1;
@@ -940,7 +946,7 @@ export class Game {
     }
     // whatever you just spawned with, not what you had when the frame began
     r = this.rifle; const { lit } = this.locks[this.slot]!; if (lit) i.keep("nade", "smoke"); this.grenades(live && !lit); this.self.notice = r.notice ?? 0;
-    this.camera(dt, e, r); this.guns(dt); this.camera(0, e, r); if (this.fly.busy) this.flyFrame(this.sandbox?.slow ? dt / SLOWMO : dt); this.hud.fly(this.fly.busy);
+    this.camera(dt, e, r); this.guns(dt); this.camera(0, e, r); if (this.fly.busy) this.flyFrame(dt / this.pace); this.hud.fly(this.fly.busy);
     this.gadgets.update(dt, p, this.vm.offHand); this.powder.update(dt); this.squad.update(dt); this.palms();
     for (const [key, f] of this.fizz) { f.t += dt; fly(this.world!.collision, f.pos, f.vel, dt); if (f.t > 6) this.fizz.delete(key); else if (f.t % 0.24 < 0.12) this.fx.emit({ pos: f.pos.clone().add(new THREE.Vector3(0, 0.08, 0)), color: 0xff2a3c, life: 0.05, size: 0.16 + f.pos.distanceTo(p.pos) * 0.012, glow: 6 }); }
     this.bullets.update(dt); this.bells.update(dt); this.panes.update(dt); for (const [who, s] of this.lit) if (!who.alive || this.now > s.until) this.lit.delete(who); else if (!who.human) this.mess.glitter(who as Bot, s.ink, dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.tracker.update(dt, this.cam.position);
@@ -994,7 +1000,9 @@ export class Game {
     this.hud.aim(r.tracker && this.slot !== 2 && this.ads > 0.62 && this.act.kind !== "reload" && this.act.kind !== "draw" ? [aimMark(this.world!.collision, this.cam, eye, this.squad.enemies, this.self.team, r, 150 * (this.world!.def.wide?.reach ?? 1))].filter((m) => !!m) : [], this.cam);
     this.hud.update({ rifle: r, reach: this.world!.def.wide?.reach ?? 1, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: (this.slot === 2 && this.back === null ? r.move / this.outfit.guns[this.lastGun].gun.move : 1) - 1, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, ...this.loading(r), through: sonar && sonar.power, swap: this.swap, hp: this.self.hp, most: this.live?.rules?.health ?? 100, you: this.you, them: this.them, goal: this.timeless ? Math.max(this.you, this.them, 1) : this.goal, clock, hurry: left <= FINAL.seconds, tools, buzz: g.buzz > 0 ? { left: g.buzz, share: g.buzz / DRINK.lasts } : null, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.left(this.now) });
     this.hud.out(this.outText, !this.self.alive); this.hud.guns(this.picking ? this.offerText : null, this.settings.loadouts, this.settings.pick, this.row);
-    this.hud.pace(this.sandbox?.set.speed ? { now: p.speed, best: this.sandbox.best, last: this.sandbox.last } : null);
+    // every movement lesson shows your speed, and one about speed marks what to beat
+    const lesson = this.tutorial?.over ? null : this.tutorial?.lesson, goal = lesson?.goal;
+    this.hud.pace(this.sandbox && (this.sandbox.set.speed || lesson?.group === "Movement") ? { now: p.speed, best: this.sandbox.best, last: this.sandbox.last, goal: goal ? { at: goal.at(p), say: goal.say } : null } : null);
     this.hud.coach(this.coaching); const board = !this.sandbox && this.input.down.has("scores"); this.hud.scoreboard(board, board ? this.table() : "");
   }
   /** seconds left when last looked */ private leftWas = 0;

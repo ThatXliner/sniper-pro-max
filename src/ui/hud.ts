@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { screen } from "../engine/pipeline";
 import type { Loadout, Rifle } from "../game/config";
 import type { Award } from "../game/score";
+import type { Light, Note } from "../game/tutorial";
 import { rack } from "./lobby";
 import { holds } from "./holds";
 import { RETICLE } from "./reticle";
@@ -74,8 +75,13 @@ export class Hud {
   }
   hurtFrom(angle: number) { const a = el("arc"); a.style.rotate = `${angle}rad`; this.arcs.append(a); setTimeout(() => a.remove(), 900); }
   /** The tutorial's card at the top: where you are in it, what this one's called and what to do. It says so when you've done it. */
-  coach(c: { head: string; name: string; say: string; state: "doing" | "done" | "over" } | null) {
-    this.set("coach", this.coachEl, c ? `<small>${c.head}</small><b>${c.name}${c.state === "done" ? "<i>Done</i>" : ""}</b><p>${c.say}</p>` : ""); this.coachEl.className = `coach ${c ? `on ${c.state}` : ""}`;
+  coach(c: { head: string; name: string; say: string; state: "doing" | "done" | "over"; beats?: { name: string; keys: string[]; light: Light }[] | null; note?: Note | null } | null) {
+    // the keys are drawn once and only their light changes, so it fades and pulses rather than starting over
+    const beats = c?.beats ? `<div class="beats">${c.beats.map((b) => `<span class="beat">${b.keys.map((k) => `<kbd>${k}</kbd>`).join("")}<em>${b.name}</em></span>`).join("")}</div><div class="note"></div>` : "";
+    this.set("coach", this.coachEl, c ? `<small>${c.head}</small><b>${c.name}${c.state === "done" ? "<i>Done</i>" : ""}</b><p>${c.say}</p>${beats}` : ""); this.coachEl.className = `coach ${c ? `on ${c.state}` : ""}`;
+    if (!c?.beats) return; const keys = this.coachEl.querySelectorAll(".beat"), note = this.coachEl.querySelector(".note")!;
+    c.beats.forEach((b, i) => { const k = keys[i]!, to = `beat ${b.light}`; if (k.className !== to) k.className = to; });
+    const say = c.note?.say ?? "", kind = `note${c.note ? " on" : ""}${c.note?.miss ? " miss" : ""}`; if (note.textContent !== say && c.note) note.textContent = say; if (note.className !== kind) note.className = kind;
   }
   tip(lines: string[]) { this.hint.innerHTML = lines.map((l, i) => `<p style="animation-delay:${i * 90}ms">${l}</p>`).join(""); }
   /** The guns you can spawn with next, along the bottom: those at `row`, in that order. `say` is the line above them, or null to put them away. */
@@ -85,7 +91,11 @@ export class Hud {
     Array.from(nav.children).forEach((c, at) => { const on = row[at] === now; c.classList.toggle("on", on); c.setAttribute("aria-pressed", String(on)); });
   }
   /** How fast you're going, in a sandbox. The best turns gold once it beats the time before. */
-  pace(s: { now: number; best: number; last: number } | null) { this.set("pace", this.speedo, s ? `<b>${s.now.toFixed(1)}</b> m/s<span class="${s.last && s.best > s.last ? "top" : ""}">best <b>${s.best.toFixed(1)}</b></span>${s.last ? `<span>last <b>${s.last.toFixed(1)}</b></span>` : ""}` : ""); }
+  /** Your speed along the bottom, and with a `goal`, a bar that fills toward its mark and goes gold past it. */
+  pace(s: { now: number; best: number; last: number; goal?: { at: number; say: string } | null } | null) {
+    const g = s?.goal, past = !!g && s!.now >= g.at, bar = g ? `<i class="goal${past ? " past" : ""}"><u style="width:${Math.min(100, (s!.now / (g.at * 1.5)) * 100).toFixed(1)}%"></u><s></s><em>${g.say}</em></i>` : "";
+    this.set("pace", this.speedo, s ? `<b>${s.now.toFixed(1)}</b> m/s<span class="${s.last && s.best > s.last ? "top" : ""}">best <b>${s.best.toFixed(1)}</b></span>${s.last ? `<span>last <b>${s.last.toFixed(1)}</b></span>` : ""}${bar}` : ""); this.speedo.classList.toggle("aimed", !!g);
+  }
   scoreboard(on: boolean, html = "") { this.board.classList.toggle("on", on); if (on) this.set("board", this.board, html); }
   deadBy(t: string | null) { this.dead.classList.toggle("on", t !== null); if (t !== null) this.dead.innerHTML = t; }
 

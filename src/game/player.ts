@@ -15,9 +15,12 @@ const RISE = JUMP / G, R = 0.34, STAND = 1.78, LOW = 1.0, ASIDE = [0, 0.1, -0.1,
 export const WALK = 14.5 * STUD;
 /** how far the body reaches out from its middle */
 export const BODY_RADIUS = R;
-const SPRINT = WALK * 1.4, AIM = WALK * 0.7, CROUCH = WALK * 0.55;
+/** A plain sprint, before the gun's weight. */
+export const SPRINT = WALK * 1.4;
+const AIM = WALK * 0.7, CROUCH = WALK * 0.55;
 /** A slide needs this much of a run-up, starts at SLIDE and lets you go at walking pace. TOP is the most a chain can reach. */
-const RUNUP = WALK * 1.2, SLIDE = 34 * STUD, TOP = 44 * STUD;
+const RUNUP = WALK * 1.2, TOP = 44 * STUD;
+export const SLIDE = 34 * STUD;
 /** The chain: sprint, jump, slide in the air for a push, land, sprint to get up. Getting up keeps the speed, which runs out at this rate, so the next jump can start from it. */
 const BLEED = 2.5;
 /** What a push in the air adds when you're already near slide speed, so each link of a chain is faster than the last. */
@@ -29,7 +32,7 @@ const RISER = 0.45, /** how far short of a step's face your middle is when your 
 /** Gravity on the way up in a super jump. */
 const HANG = 0.6;
 /** Carving: turn into the strafe key in the air, at least this fast (rad/s), and speed builds by CARVE m/s each second. */
-const CARVE = 1.5, TURNING = 0.35;
+export const CARVE = 1.5, TURNING = 0.35;
 /** Stamina, as shares of a full bar. Walking, sprinting and hopping are free; slides, air pushes, dives and double jumps each take a bite. */
 const SLIDE_COST = 0.26, PUSH_COST = 0.12, DIVE_COST = 0.3, DOUBLE_COST = 0.25, REFILL = 0.32, REST = 0.55;
 /** Jumping off a wall: how fast it sends you away at least, and how much of each jump is left when you use the same wall again. */
@@ -94,11 +97,12 @@ export class Player {
   agile = 1;
   onEvent: (e: MoveEvent, power: number) => void = () => {};
   private c = newContact(); private spare = newContact(); private from = new THREE.Vector3(); private barA = new THREE.Vector3(); private barB = new THREE.Vector3(); /** where you last found no way past, and which way you were heading */ private shut = { at: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3() };
-  private crouched = false; private lastYaw = 0; private turn = 0; private carved = 0; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private squeezed = false; private stepAcc = 0; private dipV = 0;
+  private mob = 1; private crouched = false; private lastYaw = 0; private turn = 0; private carved = 0; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private squeezed = false; private stepAcc = 0; private dipV = 0;
   private lastWall = new THREE.Vector3(); private rest = 0; private kicks = 0; /** seconds left of being thrown off a wall, when holding a key toward it can't pull you back */ private flung = 0; /** how fast you last ran into something, and how long ago */ private ram = { into: 0, ago: 9 };
 
   constructor(public world: Collision) {}
 
+  /** how fast the gun in your hands lets you go, as a share of bare-handed, at the last update */ get mobility() { return this.mob; }
   get grounded() { return this.move.at === "ground" || this.move.at === "slide"; }
   get speed() { return Math.hypot(this.vel.x, this.vel.z); }
   get bodyHeight() { return this.height; }
@@ -120,7 +124,7 @@ export class Player {
   private spend(n: number) { if (this.tireless) return true; n /= this.stout; if (this.paced) { if (this.stamina < 1) return false; this.stamina = 0; this.wait = REST + n / REFILL; return true; } if (this.stamina < n) return false; this.stamina -= n; this.rest = REST; return true; }
 
   update(dt: number, inp: Input | null, aiming: number, mobility: number) {
-    mobility *= this.haste;
+    mobility *= this.haste; this.mob = mobility;
     const steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps;
     const fwd = inp ? inp.axis("back", "forward") : 0, side = inp ? inp.axis("left", "right") : 0;
     const wish = new THREE.Vector3(side * Math.cos(this.yaw) - fwd * Math.sin(this.yaw), 0, -side * Math.sin(this.yaw) - fwd * Math.cos(this.yaw));
@@ -353,13 +357,28 @@ export class Player {
   }
 
   /** Jumps off a wall beside, ahead or behind. The faster you hit it the faster you leave, and the speed you had along it stays. True when there was one, or is about to be, so the press isn't spent on a double jump just short of it. */
-  private kick(wish: THREE.Vector3, mob: number): boolean {
+  /** The wall a jump in the air kicks off: its outward normal, "soon" when you'll reach one within `ahead` seconds, or null. */
+  private wallFor(wish: THREE.Vector3, ahead: number): THREE.Vector3 | "soon" | null {
     const { vel, pos } = this, s = this.speed, right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), heading = new THREE.Vector3(vel.x, 0, vel.z), o = new THREE.Vector3(pos.x, pos.y + 0.8, pos.z); let n: THREE.Vector3 | null = null, best = R + 0.4;
     for (const d of [heading, wish, right, right.clone().negate(), new THREE.Vector3(-right.z, 0, right.x), new THREE.Vector3(right.z, 0, -right.x)]) { if (d.lengthSq() < 0.01) continue; const h = this.world.cast(o, d.clone().normalize(), best); if (h && Math.abs(h.normal.y) < 0.3) { n = h.normal.setY(0).normalize(); best = h.distance; } }
-    if (!n) { const soon = s > 3 && this.world.cast(o, heading.normalize(), best + s * this.buffered); return !!soon && Math.abs(soon.normal.y) < 0.3; }
-    const into = -(vel.x * n.x + vel.z * n.z), away = Math.max(SHOVE, -into, 0.9 * Math.max(into, this.ram.ago < 0.2 ? this.ram.into : 0)), same = n.dot(this.lastWall) > 0.9;
+    if (n) return n; const soon = s > 3 && this.world.cast(o, heading.normalize(), best + s * ahead); return soon && Math.abs(soon.normal.y) < 0.3 ? "soon" : null;
+  }
+  private kick(wish: THREE.Vector3, mob: number): boolean {
+    const n = this.wallFor(wish, this.buffered); if (!n) return false; if (n === "soon") return true;
+    const { vel } = this, s = this.speed, into = -(vel.x * n.x + vel.z * n.z), away = Math.max(SHOVE, -into, 0.9 * Math.max(into, this.ram.ago < 0.2 ? this.ram.into : 0)), same = n.dot(this.lastWall) > 0.9;
     vel.addScaledVector(n, into + away); this.limit(Math.max(s, TOP * mob)); this.kicks = same ? this.kicks + 1 : 0; if (!same) this.jumps = 1;
     this.lastWall.copy(n); this.slideNext = false; this.wallLock = 0.22; this.flung = 0.25; this.jump(JUMP * 1.05 * TIRED ** this.kicks); this.onEvent("wall", 1); this.onEvent("walljump", +!same); return true;
+  }
+  /** Whether pressing that move's key right now does it, by the same checks the move makes, so the tutorial can light the key. It changes nothing. A jump pressed a moment early still counts, as the jump buffer lets it, less a frame, since the buffer has begun to run down by the time it's first checked. */
+  could(m: "slide" | "push" | "carve" | "double" | "kick"): boolean {
+    const mv = this.move, mob = this.mob, buffer = 0.13 * this.agile - 1 / 60;
+    if (m === "slide") return mv.at === "ground" && Math.max(this.pace, this.speed) > RUNUP * mob;
+    if (m === "carve") return this.speed > WALK * mob;
+    if (mv.at === "wall") return m === "kick" && this.legs === "flow";
+    if (mv.at !== "air") return false;
+    if (m === "push") return !this.slideNext && !mv.dived && this.speed > RUNUP * mob;
+    if (this.legs !== "flow" || mv.since + buffer <= 0.08) return false;
+    return m === "kick" ? this.wallFor(new THREE.Vector3(), buffer) !== null : this.jumps > 0 && !this.floating;
   }
 
   private tryMantle(wish: THREE.Vector3, highest = 2.25): boolean {
