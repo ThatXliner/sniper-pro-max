@@ -1,6 +1,7 @@
 // The boot screen's bar: it weighs the files three.js (and the bake fetches) have loaded by their size while the game starts.
 import { DefaultLoadingManager } from "three";
 import { inBytes, stream, weight } from "../engine/files";
+import { keep } from "../engine/offline";
 import type { Action } from "../engine/keys";
 import { cardOf } from "../world/catalogue";
 /** What has started and finished loading, each item weighed by its size so a 3 MB sky is worth more than a small texture. */
@@ -71,7 +72,8 @@ class Boot {
     try { return await load(stop); } finally { stop(); this.done(); }
   }
   fail(text: string) { this.label.textContent = text; this.root.classList.add("err"); }
-  done() { this.fraction(1); clearInterval(this.turn); try { if (this.key && this.total) localStorage.setItem(this.key, String(this.total)); if (this.key && this.built) localStorage.setItem(`${this.key}-build`, String(Math.round(performance.now() - this.built))); } catch { /* private window */ } this.root.classList.add("out"); }
+  /** A map has loaded, so everything it took is worth keeping for playing offline. */
+  done() { keep(); this.fraction(1); clearInterval(this.turn); try { if (this.key && this.total) localStorage.setItem(this.key, String(this.total)); if (this.key && this.built) localStorage.setItem(`${this.key}-build`, String(Math.round(performance.now() - this.built))); } catch { /* private window */ } this.root.classList.add("out"); }
 }
 
 export const boot = typeof document === "undefined" ? (null as unknown as Boot) : new Boot();

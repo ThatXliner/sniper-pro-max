@@ -14,7 +14,7 @@ import { Room, type Ground, type Guest } from "./room";
 /** Enough for friends and strangers, not enough to melt the machine. */
 const ROOMS: Record<Kind, number> = { live: 8, ranked: 64 }, SOCKETS = 80, TALK = 150;
 interface Talk { kind: Kind | "queue"; map: string; code: string; name: string; level: number; bots: string | null; room: Room | null; guest: Guest | null; said: number; since: number; /** the account, for a ranked match or the queue for one */ user: number; seeker: Seeker | null }
-const TYPES: Record<string, string> = { js: "text/javascript", glb: "model/gltf-binary", wav: "audio/wav", webm: "audio/webm", webp: "image/webp", woff2: "font/woff2", json: "application/json", css: "text/css", html: "text/html; charset=utf-8", bin: "application/octet-stream", svg: "image/svg+xml", png: "image/png" };
+const TYPES: Record<string, string> = { js: "text/javascript", glb: "model/gltf-binary", wav: "audio/wav", webm: "audio/webm", webp: "image/webp", woff2: "font/woff2", json: "application/json", css: "text/css", html: "text/html; charset=utf-8", bin: "application/octet-stream", svg: "image/svg+xml", png: "image/png", webmanifest: "application/manifest+json" };
 
 /** Serves the built game and runs its live matches, until it's stopped. */
 export async function serve() {

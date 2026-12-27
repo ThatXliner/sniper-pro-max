@@ -31,6 +31,8 @@ export class MapPicker {
     for (const [k, b] of this.tiles) { b.classList.toggle("on", k === id); b.ariaPressed = String(k === id); }
     this.chosen.innerHTML = `<img src="${poster(m)}" alt="" draggable="false"/><div><small>${title(m.size)}</small><b>${m.name}</b><p>${m.blurb}</p></div>`; this.chosen.append(this.around); this.rove(this.tiles.get(id));
   }
+  /** Greys out the maps that can't load with no network, or none when there is one. */
+  away(ready: Set<string> | null) { for (const [k, b] of this.tiles) { const off = !!ready && !ready.has(k); b.classList.toggle("away", off); b.title = off ? "Not downloaded yet. Play it once online to keep it" : ""; } }
   /** Shows the maps to somebody who can't choose between them. They can still look around. */
   lock(on: boolean) { for (const b of this.root.querySelectorAll<HTMLButtonElement>(".sift button")) b.disabled = on; for (const b of this.tiles.values()) b.disabled = on; }
   /** Call once it's back on the page, since taking it off one loses its place. */

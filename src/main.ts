@@ -1,5 +1,6 @@
 import { DefaultLoadingManager } from "three";
 import { boot } from "./ui/boot";
+import { install } from "./engine/offline";
 import { Career } from "./game/career";
 import { keyName, keysFrom } from "./engine/keys";
 import { loadSettings, onSettings, saveSettings } from "./game/config";
@@ -13,6 +14,7 @@ import { levelFor } from "./game/level";
 import { loadMap } from "./world/build";
 import { CATALOGUE, cardOf } from "./world/catalogue";
 
+install();
 const ui = document.querySelector("#ui")!, settings = loadSettings();
 if (!cardOf(settings.map)) settings.map = CATALOGUE[0]!.id;
 // a small file that everything about the map waits for. If it fails, loading the map says so
