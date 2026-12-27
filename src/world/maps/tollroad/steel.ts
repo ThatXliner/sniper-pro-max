@@ -1,6 +1,6 @@
 /** The bridge's own ironwork, where the shared parts don't fit it: rails, cable bands, sockets, joints in the road. Apart from `without` and `parapet` it's all only looked at. */
 import type { Kit } from "../../kit";
-import { lathe, luck, own, pare, seen, sizes, squeeze, under, type Luck } from "../../parts/hand";
+import { ends, lathe, luck, own, pare, seen, sizes, squeeze, under, type Luck } from "../../parts/hand";
 import { barrier, beam, paint, prism, type V2, type V3 } from "../../parts/forms";
 import { placed } from "../../parts/mesh";
 import { write } from "../../parts/odds";
@@ -22,6 +22,13 @@ export function without(k: Kit, gaps: readonly Zone[], make: () => void) {
   pos.length = w * 9; albedo.length = w * 3; surface.length = solid.length = w;
 }
 
+/** Builds, then stops drawing the triangles of one surface that `hidden` picks out by where their first corner is and which way it faces. Feet, bullets and the bake keep them. */
+export function thin(k: Kit, s: SurfaceId, make: () => void, hidden: (p: V3, n: V3) => boolean) {
+  const [v0, i0] = sizes(k).get(s) ?? [0, 0]; make(); const b = k.batches.get(s); if (!b) return; const { pos, nor, idx } = b; let w = i0;
+  for (let i = i0; i < idx.length; i += 3) { const q = idx[i]! * 3; if (hidden([pos[q]!, pos[q + 1]!, pos[q + 2]!], [nor[q]!, nor[q + 1]!, nor[q + 2]!])) continue; for (let j = 0; j < 3; j++) idx[w++] = idx[i + j]!; }
+  idx.length = w; squeeze(b, v0, i0);
+}
+
 // ---------------------------------------------------------------- small pieces
 
 /** A box that's only looked at, square-edged unless told. */
@@ -37,7 +44,7 @@ export function rivets(g: Kit, a: V3, b: V3, n: V3, tint: number, step = 0.3, r 
 }
 /** A puddle, a splash or a patch with an uneven edge. `n` triangles. */
 export function blot(g: Kit, l: Luck, s: SurfaceId, x: number, y: number, z: number, r: number, tint: number, n = 11, by = 0.35, long = 1) {
-  const turn = l(0, 6), ring = Array.from({ length: n }, (_, i): V3 => { const a = -(i / n) * Math.PI * 2, q = r * l(1 - by, 1 + by * 0.6), u = Math.cos(a) * q * long, v = Math.sin(a) * q; return [x + u * Math.cos(turn) - v * Math.sin(turn), y, z + u * Math.sin(turn) + v * Math.cos(turn)]; });
+  const turn = l(0, 6), p0 = l(0, 6), p1 = l(0, 6), p2 = l(0, 6), ring = Array.from({ length: n }, (_, i): V3 => { const a = -(i / n) * Math.PI * 2, q = r * (1 + by * (Math.sin(a * 2 + p0) * 0.5 + Math.sin(a * 3 + p1) * 0.45 + Math.sin(a * 5 + p2) * 0.3)) * l(0.97, 1.03), u = Math.cos(a) * q * long, v = Math.sin(a) * q; return [x + u * Math.cos(turn) - v * Math.sin(turn), y, z + u * Math.sin(turn) + v * Math.cos(turn)]; });
   for (let i = 0; i < n; i++) flat(g, s, [[x, y, z], ring[i]!, ring[(i + 1) % n]!], tint, false);
 }
 
@@ -47,7 +54,7 @@ export function blot(g: Kit, l: Luck, s: SurfaceId, x: number, y: number, z: num
 export function parapet(k: Kit, s: number, x: number, y: number, z: number, long: number, tint: number, high = 1.15) {
   barrier(k, () => prism(k, paint("enamel", tint), "x", x - 0.03, x + 0.03, [[z, y], [z + long, y], [z + long, y + high], [z, y + high]]));
   seen(k, (g) => {
-    const l = luck([x, y, z], 3), m = paint("enamel", tint), bars = Math.round(long / 0.21), out = (nx: number) => nx * s > 0.9;
+    const l = luck([x, y, z], 3), m = paint("enamel", tint), bars = Math.round(long / 0.235), out = (nx: number) => nx * s > 0.9;
     own(g, l, () => pare(g, () => { beam(g, m, [x, y + high, z], [x, y + high, z + long], 0.085, 0.05); beam(g, paint("enamel", shade(tint, 0.92)), [x, y + 0.13, z], [x, y + 0.13, z + long], 0.05, 0.05); }, (nx, ny, nz) => Math.abs(nz) > 0.9), 0.06);
     pare(g, () => { for (const t of [1 / 3, 2 / 3]) bit(g, "enamel", x, y - 0.05, z + long * t, 0.06, high, 0.05, tint); }, (nx, ny) => out(nx) || Math.abs(ny) > 0.9);
     for (let i = 1; i < bars; i++) { const u = z + (long * i) / bars; if (Math.abs(((i / bars) * 3) % 1) < 0.02) continue; const e = 0.016, lean = l.one(40) ? l.pick([-0.05, 0.05]) : 0, a = y + 0.12, b = y + high - 0.04, tip: V2 = [x - s * e, u]; const c = l.one(30) ? shade(tint, 0.7) : tint;
@@ -63,23 +70,23 @@ export const ROPE = 0.46;
 /** The clamp a pair of hangers is slung from: two halves of a casting bolted together round the cable. The middle of the cable is at `p`, and `up` is how steeply it climbs toward +z. The walkway hides the top of it, so it isn't there. */
 export function band(g: Kit, p: V3, up: number, tint: number) {
   placed(g, p, 0, () => {
-    const R = ROPE + 0.055, H = 0.3, N = 8, a0 = Math.PI * 0.9, a1 = Math.PI * 2.1, at = (i: number, r: number, z: number): V3 => { const a = a0 + ((a1 - a0) * i) / N; return [Math.cos(a) * r, Math.sin(a) * r, z]; };
+    const R = ROPE + 0.055, H = 0.3, N = 7, a0 = Math.PI * 0.9, a1 = Math.PI * 2.1, at = (i: number, r: number, z: number): V3 => { const a = a0 + ((a1 - a0) * i) / N; return [Math.cos(a) * r, Math.sin(a) * r, z]; };
     for (let i = 0; i < N; i++) { const n = [i, i + 1].map((j): V3 => at(j, 1, 0)); g.poly("shipPaint", [at(i, R, H), at(i, R, -H), at(i + 1, R, -H), at(i + 1, R, H)], [n[0]!, n[0]!, n[1]!, n[1]!], [[0, H], [0, -H], [0.2, -H], [0.2, H]], tint, false, false); for (const e of [-1, 1]) { const q = [at(i, ROPE - 0.02, e * H), at(i, R, e * H), at(i + 1, R, e * H), at(i + 1, ROPE - 0.02, e * H)]; flat(g, "shipPaint", e > 0 ? q : q.reverse(), shade(tint, 1.12), false); } }
-    for (const e of [-1, 1]) { bit(g, "shipPaint", e * (R + 0.055), 0.02, 0, 0.15, 0.11, H * 2, tint); pare(g, () => { for (const z of [-0.2, 0, 0.2]) bit(g, "plating", e * (R + 0.075), -0.03, z, 0.05, 0.21, 0.05, 0xb8b4ac, { yaw: 0.4 }); }, under); }
+    for (const e of [-1, 1]) { bit(g, "shipPaint", e * (R + 0.055), 0.02, 0, 0.15, 0.11, H * 2, tint); pare(g, () => { for (const z of [-0.17, 0.17]) bit(g, "enamel", e * (R + 0.075), -0.03, z, 0.05, 0.21, 0.05, 0xb8b4ac, { yaw: 0.4 }); }, ends); }
     // the lugs the ropes are pinned to
-    for (const e of [-0.22, 0.22]) { bit(g, "shipPaint", e, -R - 0.13, 0, 0.035, 0.22, 0.2, shade(tint, 0.9), { pitch: up }); bit(g, "plating", e, -R - 0.12, 0, 0.13, 0.05, 0.05, 0xc8c4bc, { pitch: up }); }
+    for (const e of [-0.22, 0.22]) { bit(g, "shipPaint", e, -R - 0.13, -(R + 0.05) * Math.tan(up), 0.035, 0.22, 0.2, shade(tint, 0.9), { pitch: up }); bit(g, "enamel", e, -R - 0.12, -(R + 0.1) * Math.tan(up), 0.13, 0.05, 0.05, 0xc8c4bc, { pitch: up }); }
   }, { pitch: -up });
 }
 /** Where a pair of hangers comes down to the footpath: two cast cones on a plate, with a nut at each corner. */
 export function sockets(g: Kit, l: Luck, x: number, y: number, z: number, tint: number) {
   own(g, l, () => {
-    pare(g, () => { bit(g, "shipPaint", x, y, z, 0.86, 0.05, 0.46, tint, { bevel: 0.012 }); for (const a of [-0.37, 0.37]) for (const b of [-0.17, 0.17]) bit(g, "plating", x + a, y + 0.05, z + b, 0.055, 0.05, 0.055, 0x9a948c, { yaw: 0.3 }); bit(g, "shipPaint", x, y + 0.05, z, 0.62, 0.1, 0.07, shade(tint, 0.9)); }, under);
-    for (const e of [-0.22, 0.22]) { lathe(g, "shipPaint", [x + e, y + 0.05, z], [[0.11, 0], [0.11, 0.1], [0.075, 0.14], [0.05, 0.44], [0.034, 0.5]], { seg: 7, tint: shade(tint, 1.08) }); pare(g, () => bit(g, "plating", x + e, y + 0.19, z, 0.06, 0.06, 0.26, 0xb8b4ac), under); }
+    pare(g, () => { bit(g, "shipPaint", x, y, z, 0.86, 0.05, 0.46, tint); for (const a of [-0.37, 0.37]) for (const b of [-0.17, 0.17]) bit(g, "enamel", x + a, y + 0.05, z + b, 0.055, 0.05, 0.055, 0x9a948c, { yaw: 0.3 }); bit(g, "shipPaint", x, y + 0.05, z, 0.62, 0.1, 0.07, shade(tint, 0.9)); }, under);
+    for (const e of [-0.22, 0.22]) { lathe(g, "shipPaint", [x + e, y + 0.05, z], [[0.115, 0], [0.1, 0.11], [0.05, 0.44], [0.03, 0.5]], { seg: 6, tint: shade(tint, 1.08) }); pare(g, () => bit(g, "enamel", x + e, y + 0.19, z, 0.06, 0.06, 0.26, 0xb8b4ac), under); }
   }, 0.1);
 }
 /** A finger joint across the road from `x0` to `x1`: two combs of steel that slide between each other as the bridge grows and shrinks. */
 export function fingers(g: Kit, x0: number, x1: number, z: number, y: number) {
-  const n = Math.round((x1 - x0) / 0.42), w = (x1 - x0) / n, W = 0.24; floor(g, "rubber", x0, x1, z - W, z + W, y, 0x3a3836);
+  const n = Math.round((x1 - x0) / 0.42), w = (x1 - x0) / n, W = 0.24; floor(g, "rubber", x0, x1, z - W, z + W, y, 0x121110);
   for (const e of [-1, 1]) { floor(g, "plating", x0, x1, Math.min(z + e * W, z + e * 0.12), Math.max(z + e * W, z + e * 0.12), y + 0.008, 0x9a9c98); for (let i = 0; i < n; i++) { const u = x0 + (i + (e > 0 ? 0.25 : 0.75)) * w, a = w * 0.21, b = w * 0.15, q: V3[] = [[u - a, y + 0.008, z + e * 0.12], [u + a, y + 0.008, z + e * 0.12], [u + b, y + 0.008, z - e * 0.08], [u - b, y + 0.008, z - e * 0.08]]; flat(g, "plating", e > 0 ? q : q.reverse(), i % 5 ? 0x9a9c98 : 0x86827a, false); } }
 }
 /** A grating by the kerb that the rain goes down, with what the rain brought. */
