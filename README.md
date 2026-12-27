@@ -40,7 +40,7 @@ There are 49, from one small house to a whole valley. Pick one, or press **Surpr
 | Move | `W` `A` `S` `D` |
 | Fire, aim | Left click, right click |
 | Jump, climb | `Space` |
-| Sprint, or hold your breath when scoped | `Shift` |
+| Sprint | `Shift` |
 | Slide, or crouch when you're not sprinting | `C` |
 | Dive | `X` |
 | Reload | `R` |

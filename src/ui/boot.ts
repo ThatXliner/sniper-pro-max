@@ -22,7 +22,6 @@ const FILES_FROM = 0.08, FILES_TO = 0.9, SPAN = FILES_TO - FILES_FROM;
 const BUILD_MS = 1500;
 /** Something to read while it loads; {action} becomes that key as you have it bound. */
 export const TIPS = [
-  "Hold {sprint} while scoped to hold your breath and steady the shot",
   "Tap {slide} while sprinting to slide, then {jump} to carry the speed",
   "Hold {jump} to keep hopping, and turn into {left} or {right} mid-air to build speed",
   "Sprint, jump, then {slide} in the air for a boost. Land, press {sprint} again to get up without losing it",
