@@ -84,7 +84,7 @@ export class Fx {
     this.bitMeshes = [new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), brass, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), shard, BITS), new THREE.InstancedMesh(rock, chip, BITS + CHUNKS), new THREE.InstancedMesh(shell, plastic, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), glass, BITS)];
     for (const m of this.bitMeshes) { m.frustumCulled = false; m.layers.enable(LAYER.dynShadow); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < m.count; i++) m.setMatrixAt(i, zero); }
     for (let i = 0; i < BITS; i++) this.bits.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), life: 0, size: new THREE.Vector3(), kind: 0, drawn: -1, tink: false, hang: 0 });
-    this.chunks = new Chunks(world, (i, p, q, size) => this.bitMeshes[2]!.setMatrixAt(BITS + i, M1.compose(p, q, S1.setScalar(size))), (p, k) => this.flame(p, S1.set(0, 0.3, 0), { size: k * 1.7, grow: -0.06, life: 0.3, heat: 2.5, cool: 0.3, alpha: 0, bare: 0.45 }));
+    this.chunks = new Chunks(world, (i, p, q, size) => this.bitMeshes[2]!.setMatrixAt(BITS + i, M1.compose(p, q, S1.setScalar(size))), (p, k) => this.flame(p, S1.set(0, 0.3, 0), { size: k * 1.5, grow: -0.08, life: 0.28, heat: 2.2, cool: 0.3, alpha: 0, bare: 0.45 }));
     // a musket's ramrod, tip at the origin and pointing along z. Twice as thick as it is in the hand, or nobody would see it
     const rod = new THREE.LatheGeometry([[0, 0], [0.018, 0], [0.021, 0.014], [0.012, 0.045], [0.0105, 1.02], [0, 1.02]].map(([x, y]) => new THREE.Vector2(x, y)), 10).rotateX(-Math.PI / 2), steel = lit(new THREE.MeshStandardMaterial({ color: 0xd2d4d6, metalness: 0.3, roughness: 0.35, side: THREE.DoubleSide }), "prop");
     for (let i = 0; i < RODS; i++) { const mesh = new THREE.Mesh(rod, steel); mesh.visible = false; mesh.layers.enable(LAYER.dynShadow); this.rods.push({ mesh, life: 0, stuck: -1, lie: new THREE.Quaternion() }); }
@@ -105,9 +105,9 @@ export class Fx {
     const n = Math.round(8 + 9 * k);
     for (let i = 0; i < n; i++) {
       // the first few are the middle and go up through it. The rest are flung out round them, and curl outward and down as they slow
-      const mid = i < n * 0.35, a = i * 2.4 + roll(-0.4, 0.4), c = Math.cos(a), s = Math.sin(a), out = mid ? roll(0, 0.7) : roll(1.6, 4.2), up = mid ? roll(5, 11) : roll(3.2, 7), drag = 3.4, hot = mid ? roll(4.4, 5.6) : roll(3.2, 4.6), size = roll(0.42, 0.7) * k;
+      const mid = i < n * 0.35, a = i * 2.4 + roll(-0.4, 0.4), c = Math.cos(a), s = Math.sin(a), out = mid ? roll(0, 0.7) : roll(1.6, 4.4), up = mid ? roll(4.4, 9.5) : roll(2.7, 5.8), drag = 3.4, hot = mid ? roll(4.4, 5.6) : roll(3.2, 4.6), size = roll(0.44, 0.74) * k;
       S1.set(c * out, up, s * out).multiplyScalar(k); const far = this.world.cast(p, S2.copy(S1).normalize(), room)?.distance ?? room, most = S1.length() / drag; if (most > far - size * 0.5) S1.multiplyScalar(Math.max(0.1, far - size * 0.5) / most);
-      this.flame(S2.copy(p).addScaledVector(S1, 0.02).setY(p.y + size * 0.35), S1, { size, grow: roll(0.6, 1.15) * k, life: roll(1.5, 2.5) * (0.4 + 0.6 * k), heat: hot, cool: roll(0.2, 0.32) * (0.55 + 0.45 * k), alpha: 0.6, bare: 0.4, drag, rise: mid ? 1.7 : 1.2, seed: roll(0, 6.28) }, S3.set(s, 0, -c).multiplyScalar(mid ? roll(-0.8, 0.8) : -roll(1.4, 2.6)));
+      this.flame(S2.copy(p).addScaledVector(S1, 0.02).setY(p.y + size * 0.35), S1, { size, grow: roll(0.65, 1.25) * k, life: roll(1.5, 2.5) * (0.4 + 0.6 * k), heat: hot, cool: roll(0.25, 0.4) * (0.55 + 0.45 * k), alpha: 0.6, bare: 0.34, drag, rise: mid ? 1.5 : 1.1, seed: roll(0, 6.28) }, S3.set(s, 0, -c).multiplyScalar(mid ? roll(-0.8, 0.8) : -roll(1.4, 2.6)));
     }
     Object.assign(this.blaze, { k, t: 0 }).p.copy(p).y += 0.7 * k;
   }

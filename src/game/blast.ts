@@ -56,7 +56,7 @@ export class Chunks {
   }
   private step(c: Chunk) {
     c.life -= STEP; c.was.copy(c.pos); if (c.still) { c.q.slerp(c.lie, 0.3); return; }
-    if (c.burns > 0) { c.burns -= STEP; this.trail(c.pos, c.size); }
+    if (c.burns > 0) { c.burns -= STEP; /* close enough together to run into one another */ const n = Math.min(3, Math.ceil((c.vel.length() * STEP) / (c.size * 0.7))); for (let i = 0; i < n; i++) this.trail(at.copy(c.pos).addScaledVector(c.vel, (-i * STEP) / n), c.size); }
     const h = bounce(this.world, c.pos, c.vel, c.w, STEP, c.size * 0.36); tumble(c.q, c.w, STEP); if (!h) return;
     if (h.normal.y > 0.6 && c.vel.lengthSq() < 0.5) this.settle(c, h);
     // it rolls the way it goes

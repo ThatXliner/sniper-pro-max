@@ -11,9 +11,10 @@ export const fire = { uPuff: { value: noise() }, uBlast: { value: 1 } };
 
 /** The part of a particle's shader that draws a ball of fire turning to smoke. `heat` is in thousands of kelvin. */
 export const FIRE_GLSL = /* glsl */ `
-uniform highp sampler3D uPuff; uniform float uBlast;
+uniform highp sampler3D uPuff; uniform float uBlast; uniform float uOpenSky;
 /* What something that hot gives off (Wien's law, white at 6500 K), with most of the difference in brightness squeezed out so that dull red still shows */
-vec3 spmGlow( float heat ) { return 13.0 * exp( vec3( 4.7, 7.6, 13.0 ) * ( 0.1538 - 1.0 / max( heat, 0.3 ) ) ); }
+/* Less of it under a dark sky, where the picture is let in brighter and all of it would be white */
+vec3 spmGlow( float heat ) { return mix( 4.5, 13.0, smoothstep( 0.25, 1.2, uOpenSky ) ) * exp( vec3( 4.7, 7.6, 13.0 ) * ( 0.1538 - 1.0 / max( heat, 0.3 ) ) ); }
 /* p is on the disc, turn is how far the ball has rolled over, worn is 0 when it's new and 1 when it's gone. Lit is the light there is and tint the colour of its smoke */
 vec4 spmFire( vec2 p, mat3 turn, float seed, float heat, float worn, float alpha, float bare, vec3 lit ) {
   float r = length( p ); if ( r >= 1.0 ) return vec4( 0.0 );
