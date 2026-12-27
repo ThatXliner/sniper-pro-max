@@ -56,7 +56,7 @@ export type Move =
   | { at: "mantle"; since: number; from: THREE.Vector3; to: THREE.Vector3; dur: number; exit: THREE.Vector3; /** tucked up small, to go through a window */ low?: boolean }
   | { at: "hook"; since: number; to: THREE.Vector3; len: number };
 
-export type MoveEvent = "jump" | "land" | "slide" | "tuck" | "dive" | "step" | "mantle" | "wall" | /** off a wall: 1, or 0 when it's the one you just used */ "walljump" | "hook" | "unhook" | "double" | "blink";
+export type MoveEvent = "jump" | "land" | "slide" | "tuck" | "dive" | "step" | "mantle" | "wall" | /** off a wall: 1, or 0 when it's the one you just used */ "walljump" | "hook" | "unhook" | "double" | "blink" | /** you started holding a glide, on a fall of your own */ "glide" | /** a tap of jump let go of the glide an updraft gave you */ "drop";
 
 export class Player {
   pos = new THREE.Vector3();
@@ -74,7 +74,7 @@ export class Player {
   /** hard sprinting costs half as much with a knife out */
   light = false;
   /** holding jump on the way down slows the fall */
-  glider = false;
+  glider = false; /** an updraft glides you down by itself until you tap jump or touch something */ floating = false; /** jump went down to let go of a glide and hasn't come up yet, so holding it on doesn't glide */ private letGo = false; private gliding = false;
   /** how fast stamina comes back, as a multiple */
   fresh = 1;
   /** a multiple on how fast you go, on top of what the gun in your hands allows */
@@ -98,7 +98,7 @@ export class Player {
   dir(out = new THREE.Vector3()) { return out.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
   eyePos(out = new THREE.Vector3()) { return out.set(this.pos.x, this.pos.y + this.eye, this.pos.z); }
 
-  spawn(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.move = { at: "air", since: 0, dived: true }; this.height = STAND; this.eye = 1.62; this.crouched = this.slideNext = false; this.pace = 0; this.lastYaw = yaw; this.turn = 0; this.stamina = 1; this.hard = false; this.tapped = 9; }
+  spawn(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.move = { at: "air", since: 0, dived: true }; this.height = STAND; this.eye = 1.62; this.crouched = this.slideNext = false; this.pace = 0; this.lastYaw = yaw; this.turn = 0; this.stamina = 1; this.hard = false; this.tapped = 9; this.floating = this.letGo = this.gliding = false; }
   /** Stands you here at once, at rest, with nothing left over from before. The same jump from the same spot always starts the same way. */
   place(at: THREE.Vector3, yaw: number, pitch: number) {
     this.spawn(at, yaw); this.pitch = pitch; this.move = { at: "ground" }; this.c = newContact(); this.jumps = 1; this.squeezed = false;
@@ -115,7 +115,8 @@ export class Player {
     const wish = new THREE.Vector3(side * Math.cos(this.yaw) - fwd * Math.sin(this.yaw), 0, -side * Math.sin(this.yaw) - fwd * Math.cos(this.yaw));
     if (wish.lengthSq() > 0) wish.normalize();
     const sprint = !!inp?.down.has("sprint") && fwd > 0 && aiming < 0.3;
-    if (inp?.take("jump")) this.buffered = 0.13 * this.agile;
+    if (inp?.take("jump")) { if (this.floating && this.move.at === "air") { this.floating = false; this.letGo = true; this.move.flung = false; this.onEvent("drop", 1); } else this.buffered = 0.13 * this.agile; }
+    if (!inp?.down.has("jump")) this.letGo = false;
     this.tapped += dt;
     if (inp?.take("sprint")) {
       this.crouched = false; const m = this.move;
@@ -171,6 +172,7 @@ export class Player {
   private jump(vy = JUMP) { this.vel.y = vy; this.crouched = false; this.buffered = 0; this.coyote = 0; this.move = { at: "air", since: 0, dived: false, slid: this.move.at === "slide" }; this.onEvent("jump", 1); }
 
   private step(dt: number, wish: THREE.Vector3, fwd: number, side: number, sprint: boolean, aiming: number, mob: number, spun: number, holdJump: boolean) {
+    if (this.move.at !== "air") this.floating = this.gliding = false;
     const { vel, pos, c } = this, m = this.move;
     this.buffered -= dt; this.coyote -= dt; this.slideReady -= dt; this.carved -= dt; this.wallLock -= dt; this.flung -= dt; this.ram.ago += dt;
     if (m.at !== "ground") (m as { since: number }).since += dt;
@@ -221,7 +223,8 @@ export class Player {
         const n = this.speed, keep = Math.min(s, Math.max(to, glide ? s : 0)); if (ahead > -0.3 * s && n > 0.1 && n < keep) { vel.x *= keep / n; vel.z *= keep / n; }
       }
       vel.y -= G * this.gravity * (m.flung ? 0.35 : m.high && vel.y > 0 ? HANG : 1) * dt;
-      if (this.glider && holdJump && vel.y < GLIDE && m.since > 0.2) vel.y += (GLIDE - vel.y) * (1 - Math.exp(-14 * dt));
+      const held = holdJump && !this.letGo, glide = this.glider && (this.floating || held) && vel.y < GLIDE && m.since > 0.2;
+      if (glide) vel.y += (GLIDE - vel.y) * (1 - Math.exp(-14 * dt)); if (glide && held && !this.floating && !this.gliding) this.onEvent("glide", 1); this.gliding = glide;
       if (this.buffered > 0 && this.coyote > 0) this.jump();
       else if (this.buffered > 0 && this.tryMantle(wish)) return;
       else if (this.buffered > 0 && this.legs === "flow" && m.since > 0.08 && this.kick(wish, mob)) { /* off the wall, or about to be */ }
@@ -398,8 +401,8 @@ export class Player {
     } return false;
   }
 
-  /** Straight up, keeping your speed. Gravity goes easy until you land. */
-  lift() { this.vel.y = LIFT; this.crouched = this.slideNext = false; this.coyote = this.buffered = 0; this.jumps = 1; this.move = { at: "air", since: 0, dived: false, flung: true }; }
+  /** Straight up, keeping your speed. Gravity goes easy until you land, and a glider glides the way down by itself. */
+  lift() { this.vel.y = LIFT; this.crouched = this.slideNext = false; this.coyote = this.buffered = 0; this.jumps = 1; this.move = { at: "air", since: 0, dived: false, flung: true }; this.floating = this.glider; }
   /** Something heavy landed next to you. It takes you off your feet, or the floor would stop you at once. */
   knock(push: THREE.Vector3, up: number) { this.vel.add(push); if (!this.grounded) return; this.vel.y = up; this.move = { at: "air", since: 0.05, dived: false }; }
   hook(to: THREE.Vector3) { this.move = { at: "hook", since: 0, to, len: 0 }; this.vel.y = Math.max(this.vel.y, 3); this.onEvent("hook", 1); }

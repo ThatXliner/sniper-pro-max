@@ -22,13 +22,18 @@ test("a pulse runs its time, then has to come back", () => {
   g.useTool(p); expect(went).toEqual(["pulse", "empty"]); wait(g, who.refill + 0.1); g.useTool(p); expect(went.at(-1)).toBe("pulse");
 });
 test("a kill brings a power back sooner", () => { const who = characterOf("pulse"), g = carry("pulse"); g.useTool(p); wait(g, who.lasts!); g.reward(); wait(g, who.refill - who.perKill + 0.1); g.useTool(p); expect(went.at(-1)).toBe("pulse"); });
-test("an updraft lifts you about eight metres, and holding jump floats you down", () => {
-  const drop = (hold: boolean) => {
-    p.spawn(new THREE.Vector3(0, 0, 0), 0); p.glider = true; const g = carry("updraft"); g.useTool(p); let top = 0, t = 0;
-    const down = new Set(hold ? ["jump"] : []), input = { down, hit: new Set(), take: () => false, axis: () => 0 };
-    for (; t < 12; t += 1 / 60) { p.update(1 / 60, input as never, 0, 1); top = Math.max(top, p.pos.y); if (t > 0.3 && p.pos.y < 0.05) break; } return { top, t };
+test("an updraft lifts you about eight metres and glides you down by itself, and a tap of jump drops you", () => {
+  /** `tap` is when jump goes down, in seconds after the updraft; `hold` keeps it down from then on */
+  const drop = (o: { updraft?: boolean; tap?: number; hold?: boolean; from?: number } = {}) => {
+    p.spawn(new THREE.Vector3(0, o.from ?? 0, 0), 0); p.glider = true; const g = carry("updraft"); if (o.updraft !== false) g.useTool(p); let top = 0, t = 0; const log: string[] = []; p.onEvent = (e) => log.push(e);
+    const down = new Set<string>(), hit = new Set<string>(), input = { down, hit, take: (a: string) => hit.delete(a), axis: () => 0 };
+    for (; t < 12; t += 1 / 60) { if (o.tap !== undefined && t >= o.tap && t < o.tap + 1 / 60) { hit.add("jump"); down.add("jump"); } if (!o.hold && t >= (o.tap ?? 0) + 0.1) down.delete("jump"); p.update(1 / 60, input as never, 0, 1); top = Math.max(top, p.pos.y); if (t > 0.3 && p.pos.y < 0.05) break; } return { top, t, log };
   };
-  const fall = drop(false), glide = drop(true); expect(fall.top).toBeGreaterThan(7.5); expect(fall.top).toBeLessThan(8.5); expect(glide.t).toBeGreaterThan(fall.t + 0.6);
+  const glide = drop(), tapped = drop({ tap: 1.2 }), held = drop({ tap: 1.2, hold: true });
+  expect(glide.top).toBeGreaterThan(7.5); expect(glide.top).toBeLessThan(8.5); expect(glide.t).toBeGreaterThan(tapped.t + 0.6); expect(tapped.log).toContain("drop");
+  expect(held.t).toBeCloseTo(tapped.t, 1); // the tap that let go doesn't glide again while it's held
+  expect(p.floating).toBe(false);
+  const fall = drop({ updraft: false, from: 8 }), hold = drop({ updraft: false, from: 8, tap: 0, hold: true }); expect(hold.t).toBeGreaterThan(fall.t + 0.4); expect(hold.log).toContain("glide"); expect(fall.log).not.toContain("glide");
 });
 test("changing character keeps what's in the air and gives you the other power", () => {
   const slots = Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)), g = new Gadgets(world, { room: new Float32Array(400), smoke: slots } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "none"), eye = new THREE.Vector3(0, 1.7, 0), blasts: string[] = []; g.onBlast = (k) => blasts.push(k);
