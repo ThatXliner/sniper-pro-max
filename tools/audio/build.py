@@ -399,6 +399,9 @@ for i, (n, user, a, d) in enumerate(((648134, 13481362, .02, 2.4), (155620, 2123
 for i, a in enumerate((3.893, 5.503, 34.103, 43.723), 1): out(f"can_clank{i}", VEND(829239, 367313, a, .24, 120), -19, 80, i=.001, o=.08)
 for i, a in enumerate((45.183, 49.893, 52.293), 1): out(f"can_drop{i}", VEND(829239, 367313, a, .5, 100), -15, 80, i=.001, o=.15)
 for i, a in enumerate((2.993, 7.763, 14.643), 1): out(f"tube_click{i}", VEND(875944, 16682330, a, .13, 400), -24, 64, i=.001, o=.05)
+# the last half-minute: a short zap as the title lands, a tesla coil's discharge crackling under the strikes, a Jacob's ladder's sizzle on top
+zap, coil, rung = (pk(freesound(n, g, u, "electric")) for n, g, u in ((136542, 136, 1206321), (415960, 415, 6668765), (449013, 449, 1036771)))
+out("finale", flt(mix(1.9, (flt(zap, 120), 0, .9), (flt(S(coil, 9.25, 1.7), 150) * lvl(1.7, [0, .03, .9, 1.7], [0, 1, .7, 0]), .04, .8), (flt(S(rung, 1.2, 1.5), 1500) * lvl(1.5, [0, .05, .8, 1.5], [0, 1, .6, 0]), .08, .5)), hi=9000), -21, 112, o=.4)
 # the level-up: brass, then celesta and piano over it for sparkle, all recordings, built by its own script
 if not ONLY or "levelup".startswith(ONLY): subprocess.run([sys.executable, "tools/audio/levelup_inst.py", "brass-sparkle", OUT + "levelup.webm"], check=True); meta["levelup"] = [1.44, "brass-sparkle"]
 else: meta["levelup"] = "kept"
