@@ -84,7 +84,7 @@ export function sandHeap(g: Kit, p: V3, r: number, high: number) {
 
 /** What a gondola was missing: a floor over the water, a proper seat, a fork for the oar and the iron on its bow. In its own coordinates, water at 0. `width` is half the hull at `z`. */
 export function gondolaFittings(g: Kit, width: (z: number) => number, cloth: number, covered: boolean) {
-  const l = luck([0, 0, 0], 67), Y = 0.055, zs = [-3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6]; for (let i = 0; i + 1 < zs.length; i++) for (let q = 0; q < 4; q++) { const [a, b] = [zs[i]!, zs[i + 1]!], [wa, wb] = [width(a) * 0.86, width(b) * 0.86], u = -1 + q / 2, v = u + 0.5 - 0.02; g.poly("wood", [[u * wb, Y, b], [u * wa, Y, a], [v * wa, Y, a], [v * wb, Y, b]], [0, 1, 0], [[u, b], [u, a], [v, a], [v, b]], near(l, 0x6a4a38, 0.14), false, false); }
+  const l = luck([0, 0, 0], 67), Y = 0.055, zs = [-3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6]; for (let i = 0; i + 1 < zs.length; i++) for (let q = 0; q < 4; q++) { const [a, b] = [zs[i]!, zs[i + 1]!], [wa, wb] = [width(a) * 0.86, width(b) * 0.86], u = -1 + q / 2, v = u + 0.5 - 0.02; g.poly("wood", [[u * wb, Y, b], [v * wb, Y, b], [v * wa, Y, a], [u * wa, Y, a]], [0, 1, 0], [[u, b], [v, b], [v, a], [u, a]], near(l, 0x6a4a38, 0.14), false, false); }
   if (!covered) {
   // the seat has a box under it, a rounded back and gilt along the top
   pare(g, () => { g.box("wood", 0, Y, -0.6, 0.94, 0.15, 0.62, { ...dull, tint: 0x2a2422 }); }, under); limb(g, "paint", [[-0.52, 0.4, -0.86], [-0.42, 0.66, -1.02], [-0.18, 0.8, -1.08], [0.18, 0.8, -1.08], [0.42, 0.66, -1.02], [0.52, 0.4, -0.86]], () => 0.026, 5, { solid: false, soup: false, crease: -0.4, tint: () => rgb(0xd8a848) });
