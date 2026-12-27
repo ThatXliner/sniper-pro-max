@@ -25,7 +25,7 @@ export type Quality = Record<ControlId, number>;
 
 export const PRESETS = {
   high: { sharpness: 2, smoothing: 2, shadows: 2, fog: 2, corners: 1, reflections: 2, cracks: 2, rooms: 1, rays: 2, rich: 2 },
-  medium: { sharpness: 1, smoothing: 2, shadows: 1, fog: 1, corners: 1, reflections: 1, cracks: 1, rooms: 0, rays: 2, rich: 2 },
+  medium: { sharpness: 1, smoothing: 2, shadows: 1, fog: 1, corners: 1, reflections: 1, cracks: 1, rooms: 0, rays: 0, rich: 0 },
   low: { sharpness: 0, smoothing: 1, shadows: 0, fog: 0, corners: 0, reflections: 0, cracks: 0, rooms: 0, rays: 0, rich: 0 },
 } satisfies Record<string, Graphics>;
 export type PresetId = keyof typeof PRESETS;
