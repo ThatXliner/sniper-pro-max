@@ -3,7 +3,7 @@ import type { Kit } from "../../kit";
 import { linear, vertex } from "../../kit";
 import { CAN_H, CAN_W, shade, unseen } from "../../steelwork";
 import { luck, type Luck } from "../../parts/hand";
-import { batch } from "../../parts/mesh";
+import { batch, rgb } from "../../parts/mesh";
 import type { SurfaceId } from "../../surfaces";
 import type { Dir, V2, V3 } from "../../parts/forms";
 import { at, badge, cut, letter, type Face } from "./letters";
@@ -45,7 +45,7 @@ export function rail(k: Kit, f: Face, u: number, v0: number, v1: number, d: numb
 
 interface Mark { shapes: V2[][]; tint: number }
 /** Pressed sheet with folded ribs. Rust comes down some folds from the top and mud comes up from the ground, and paint on it follows the folds. */
-function ribs(k: Kit, f: Face, w: number, h: number, depth: number, tint: number, l: Luck, o: { marks?: Mark[]; rust?: number; mud?: number } = {}) {
+export function ribs(k: Kit, f: Face, w: number, h: number, depth: number, tint: number, l: Luck, o: { marks?: Mark[]; rust?: number; mud?: number } = {}) {
   const n = Math.max(1, Math.round(w / 0.278)), p = w / n, b = batch(k, "shipPaint"), c = linear(tint), mud = o.mud ?? 0, U = l(0, 40), V = l(0, 40), way = l.one(2) ? 1 : -1, line: V2[] = [[0, 0]];
   for (let i = 0; i < n; i++) line.push([(i + 0.14) * p, 0], [(i + 0.36) * p, -depth], [(i + 0.64) * p, -depth], [(i + 0.86) * p, 0]);
   line.push([w, 0]);
@@ -93,8 +93,8 @@ export function container(k: Kit, x: number, y: number, z: number, L: number, ax
       ribs(k, { ...f, o: at(f, 0.15, 0.16, -0.012) }, w, H - 0.25, 0.036, tint, l, { marks: marks.map((m) => ({ ...m, shapes: m.shapes.map((q) => q.map(([a, b]): V2 => [a, b - 0.16])) })), rust: c.far ? 0.12 : 0.2, mud: ground ? 0.35 : 0.08 });
       // the number goes on a smooth panel let into the sheet, or half of it would be down in the folds
       if (!c.far || y > 2) {
-        const end = L - 0.42 - inset, q = 1.32, u0 = end - q, tone = shade(tint, 0.97), g: Face = { ...f, o: at(f, 0, 0, 0) }, put = (t: string, u: number, v: number, z: number) => { for (const e of letter(t, u, v, z)) k.poly("shipPaint", e.map(([a, b]) => at(f, a, b, 0.001)), f.n, e, ink, false, false); };
-        chip(k, g, end - q / 2, 1.99, q, 0.42, -0.03, -0.003, tone, "shipPaint", 0.012); put(`${owner} ${no}`, u0 + 0.06, 2.22, 0.12); const z = end - 0.14; put(check, z, 2.22, 0.12); if (!c.far) for (const e of [[z - 0.035, end - 0.028, 2.2, 2.21], [z - 0.035, end - 0.028, 2.35, 2.36], [z - 0.035, z - 0.025, 2.21, 2.35], [end - 0.038, end - 0.028, 2.21, 2.35]] as const) flat(k, f, e[0], e[1], e[2], e[3], 0.001, ink); put(L > 8 ? SIZES.long : SIZES.short, u0 + 0.06, 2.05, 0.1);
+        const end = L - 0.42 - inset, q = 1.32, u0 = end - q, tone = shade(tint, 0.97), [R, G] = rgb(tone), /* dark on a pale box, or nobody could read it */ small = R * 0.3 + G * 0.7 > 0.3 ? 0x2c2e30 : ink, g: Face = { ...f, o: at(f, 0, 0, 0) }, put = (t: string, u: number, v: number, z: number) => { for (const e of letter(t, u, v, z)) k.poly("shipPaint", e.map(([a, b]) => at(f, a, b, 0.001)), f.n, e, small, false, false); };
+        chip(k, g, end - q / 2, 1.99, q, 0.42, -0.03, -0.003, tone, "shipPaint", 0.012); put(`${owner} ${no}`, u0 + 0.06, 2.22, 0.12); const z = end - 0.14; put(check, z, 2.22, 0.12); if (!c.far) for (const e of [[z - 0.035, end - 0.028, 2.2, 2.21], [z - 0.035, end - 0.028, 2.35, 2.36], [z - 0.035, z - 0.025, 2.21, 2.35], [end - 0.038, end - 0.028, 2.21, 2.35]] as const) flat(k, f, e[0], e[1], e[2], e[3], 0.001, small); put(L > 8 ? SIZES.long : SIZES.short, u0 + 0.06, 2.05, 0.1);
       }
       if (!c.far) {
         // where a fork goes in, on the short ones
@@ -115,7 +115,7 @@ export function container(k: Kit, x: number, y: number, z: number, L: number, ax
   if (!c.covered) {
     const roof = shade(tint, 0.9); for (const [v0, v1] of [[0.006, 0.06], [CAN_W - 0.06, CAN_W - 0.006]] as const) flat(k, top, 0.15, L - 0.15, v0, v1, 0, frame); for (const [u0, u1] of [[0.006, 0.15], [L - 0.15, L - 0.006]] as const) flat(k, top, u0, u1, 0.006, CAN_W - 0.006, 0, frame);
     ribs(k, { ...top, o: at(top, 0.15, 0.05, -0.004) }, w, CAN_W - 0.1, 0.016, roof, l, { rust: 0.06 });
-    if (!c.far) { for (const u of [0.083, L - 0.083]) for (const v of [0.083, CAN_W - 0.083]) { chip(k, top, u, v - 0.083, 0.178, 0.166, -0.004, 0.008, dark); hole(k, top, u, v, 0.1, 0.055, 0.0088); } if (l.one(2)) { const u = l(1.5, L - 1.7), v = l(0.4, 1.3), a = l(0.4, 0.7), t = shade(roof, l.pick([0.8, 1.14])); flat(k, top, u - a / 2 - 0.015, u + a / 2 + 0.015, v - 0.015, v + 0.485, 0.001, shade(t, 0.55)); flat(k, top, u - a / 2, u + a / 2, v, v + 0.47, 0.004, t); } }
+    if (!c.far) { for (const u of [0.083, L - 0.083]) for (const v of [0.083, CAN_W - 0.083]) { chip(k, top, u, v - 0.083, 0.178, 0.166, -0.004, 0.008, dark); hole(k, top, u, v, 0.1, 0.055, 0.0088); } if (l.one(2)) { const u = l(1.5, L - 1.7), v = l(0.4, 1.3), a = l(0.4, 0.7), t = shade(roof, l.pick([0.8, 0.92])); flat(k, top, u - a / 2 - 0.015, u + a / 2 + 0.015, v - 0.015, v + 0.485, 0.001, shade(t, 0.55)); flat(k, top, u - a / 2, u + a / 2, v, v + 0.47, 0.004, t); } }
   }
   if (c.under) { const f: Face = { o: pt(-HW, 0, hl), u: dir(0, -1), v: dir(1, 0), n: [0, -1, 0] }; flat(k, f, 0, L, 0, CAN_W, -0.06, 0x2c2a28, "rubber"); if (!c.far) for (let u = 0.3; u < L; u += L > 8 ? 0.83 : 0.6) chip(k, f, u, 0.05, 0.05, CAN_W - 0.1, -0.06, -0.005, shade(frame, 0.7)); }
   if (c.open) {
