@@ -1,7 +1,7 @@
 import type { Kit } from "../../kit";
 import { lathe } from "../../parts/hand";
 import type { V2, V3 } from "../../parts/mesh";
-import { brick, floor, hue, paintOn, Pen, tone, wall, type Ink } from "./draw";
+import { brick, floor, hue, paintOn, Pen, tone, wall, wide, type Ink } from "./draw";
 import { BLACK, CREAM, RED, STEEL, YELLOW, cabinet, door, hatch, ladder, louvre, pane, porthole, stripes, warn, wheel } from "./gear";
 
 /** The one-off pieces of this map, each over its plain block. Nothing here stops a foot or a bullet. */
@@ -65,7 +65,7 @@ export function mesh(k: Kit, x: number, s: S, L: number, h: number) {
   const p = new Pen(k, "paint"), f = wall(x, 0, 0, -Math.PI / 2), grey = hue(0x8a9296), wire = hue(0xa4acae), at = (z: number) => s * z, span = (a: number, b: number): V2 => (s > 0 ? [a, b] : [-b, -a]), [u0, u1] = span(0, L);
   for (let z = 0; z <= L + 0.01; z += 2.5) { brick(p, x + 0.05, 0, at(Math.min(L - 0.05, z + 0.05)), 0.08, h, 0.08, grey, "yX"); const t = at(Math.min(L - 0.05, z + 0.05)); p.dot(f, t - 0.03, h, 0, grey); p.dot(f, t + 0.03, h, 0, grey); p.dot(f, t + 0.03, h + 0.36, 0.26, grey); p.dot(f, t - 0.03, h + 0.36, 0.26, grey); p.fan(4); }
   for (let z = 0.2; z < L; z += 0.2) p.plate(f, at(z) - 0.005, at(z) + 0.005, 0.04, h - 0.02, 0.012, wire); for (let v = 0.06; v < h; v += 0.39) p.plate(f, u0, u1, v, v + 0.012, 0.016, wire); for (const t of [0.12, 0.24, 0.36]) p.plate(f, u0, u1, h + t - 0.008, h + t + 0.008, t * 0.72, wire); for (let z = 0.25; z < L; z += 0.5) { const v = h + 0.12 * (1 + (Math.round(z * 2) % 3)); p.shape(f, [[at(z) - 0.05, v - 0.03], [at(z) + 0.05, v + 0.025], [at(z) + 0.05, v + 0.035], [at(z) - 0.05, v - 0.02]], (v - h) * 0.72 + 0.004, wire); }
-  for (const [z, t] of [[8, "NO WAY OUT"], [35, "BEWARE OF THE DUCK"], [62, "SMILE"]] as const) { const w = t.length > 12 ? 0.86 : 0.6; p.boss(f, at(z) - w, at(z) + w, 1.55, 1.95, 0.016, 0.035, YELLOW); paintOn(p, f, t, at(z), 1.68, 0.14, BLACK, { middle: true, lift: 0.039 }); } const c = new Pen(k, "cloth"); for (const z of [21.4, 47.3, 70.8]) c.shape(f, [[at(z) - 0.12, 0.5], [at(z) + 0.05, 0.42], [at(z) + 0.2, 0.55], [at(z) + 0.1, 0.78], [at(z) - 0.08, 0.74]], 0.05, [0.6, 0.62, 0.62]);
+  for (const [z, t] of [[8, "NO WAY OUT"], [35, "BEWARE OF THE DUCK"], [62, "SMILE"]] as const) { const w = wide(t, 0.14) / 2 + 0.12; p.boss(f, at(z) - w, at(z) + w, 1.55, 1.95, 0.016, 0.035, YELLOW); paintOn(p, f, t, at(z), 1.68, 0.14, BLACK, { middle: true, lift: 0.039 }); } const c = new Pen(k, "cloth"); for (const z of [21.4, 47.3, 70.8]) c.shape(f, [[at(z) - 0.12, 0.5], [at(z) + 0.05, 0.42], [at(z) + 0.2, 0.55], [at(z) + 0.1, 0.78], [at(z) - 0.08, 0.74]], 0.05, [0.6, 0.62, 0.62]);
 }
 /** An oil tank past the fence: a drum with a low cone on it, two bands and a stair winding up. */
 export function tank(k: Kit, x: number, z: number, r: number, tint: number, no: number) {
