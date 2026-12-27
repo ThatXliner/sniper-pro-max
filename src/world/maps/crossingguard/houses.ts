@@ -39,7 +39,7 @@ export function turret(k: Kit, x: number, y: number, z: number, r: number, high:
 function sash(g: Kit, p: V3, a: number, n: number) {
   const l = luck(p, n), c = Math.cos(a), s = Math.sin(a), at = (u: number, v: number, o: number): V3 => [p[0] + c * (0.09 + o) - s * u, p[1] + v, p[2] + s * (0.09 + o) + c * u], quad = (surf: "limewash" | "cloth" | "paint", u0: number, u1: number, v0: number, v1: number, o: number, t: number) => flat(g, surf, [at(u1, v0, o), at(u0, v0, o), at(u0, v1, o), at(u1, v1, o)], t, false), W = 0.31, H = 1.6;
   for (const e of [-1, 1]) if (!l.one(5)) { const w = l(0.08, 0.22), t = near(l, 0xd8c0a0, 0.15); quad("cloth", e > 0 ? W - w : -W, e > 0 ? W : -W + w, 0.02, H, 0.006, t); } quad("paint", -0.016, 0.016, 0, H, 0.014, 0xe8dcc8); for (const v of [0.4, 0.8, 1.2]) quad("paint", -W, W, v - 0.014, v + 0.014 + (v === 0.8 ? 0.03 : 0), 0.013, 0xe8dcc8);
-  g.box("limewash", ...at(0, -0.16, 0.05), 1.0, 0.07, 0.22, { yaw: Math.PI / 2 - a, solid: false, bevel: 0, tint: STONE }); if (l.one(4)) crock(g, "planter", at(l(-0.2, 0.2), -0.09, 0.07), 0.07, 0.12, l, { seg: 7 });
+  g.box("limewash", ...at(0, -0.15, -0.03), 0.84, 0.06, 0.13, { yaw: Math.PI / 2 - a, solid: false, bevel: 0, tint: STONE }); if (l.one(4)) crock(g, "planter", at(l(-0.2, 0.2), -0.09, -0.02), 0.045, 0.1, l, { seg: 7 });
 }
 /** Four columns and a flat lid over a front door. The lid is a terrace under the first-floor windows. */
 export function portico(k: Kit, x: number, z: number, out: number, y: number, top: number, tint: number) {

@@ -20,6 +20,8 @@ export function thin(k: Kit, o: Thin) {
       let front = 0; for (let e = 0; e < 3; e++) front += Math.max(n[e]! * (o.min[e]! - P[a + e]!), n[e]! * (o.max[e]! - P[a + e]!));
       // its back is to the whole map, and the sun has something else to land on
       if (front <= 0 && n[0]! * o.sun[0]! + n[1]! * o.sun[1]! + n[2]! * o.sun[2]! <= 0.02 * L) continue;
+      // the edges of window bars and frames across the wall round the map
+      if ((id === "enamel" ? Math.abs(n[2]!) < 0.5 * L : id === "limewash" && Math.abs(n[0]!) > 0.95 * L && L < 0.2) && Math.abs(P[a + 2]!) > o.max[2]! - 0.6) continue;
       // it lies on the ground, or on a floor, looking down
       if (n[1]! < -0.8 * L) { const x = (P[a]! + P[c]! + P[d]!) / 3, y = Math.max(P[a + 1]!, P[c + 1]!, P[d + 1]!), z = (P[a + 2]! + P[c + 2]! + P[d + 2]!) / 3, f = o.floor(x, y, z); if (f !== null && y < f + EYES) continue; }
       if (against(o.houses, P[a]!, Math.abs(P[a + 2]!), n[0]! / L, (n[2]! / L) * Math.sign(P[a + 2]!))) continue;

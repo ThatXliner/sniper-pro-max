@@ -31,11 +31,13 @@ const book = (g: Kit, l: Luck, p: V3) => { const yaw = l(0, 6), tint = l.pick([0
 export function spill(g: Kit, x: [number, number], z: [number, number], y: Height, how: Height, tint: number, papers: Paint[]) {
   const e = 0.5, nx = Math.ceil((x[1] - x[0]) / e), nz = Math.ceil((z[1] - z[0]) / e), base = rgb(tint), red = rgb(0xc88a6c), l = luck([x[0], y(x[0], z[0]), z[0]], g.mirrored ? 21 : 20), wash = l(0, 60);
   // settled rather than poured: ridges and pockets, white where it's plaster and red where it's brick
-  const rough: Height = (u, v) => { const q = how(u, v); return y(u, v) + (q > 0.04 && q < 0.96 ? 0.13 * (noise(u * 2.6 + wash, v * 2.6) - 0.62) : 0); };
-  g.field("rubbleWall", { x0: x[0], z0: z[0], step: e, nx, nz }, rough, (u, v) => { const c = 0.5 + 0.7 * noise(u * 1.9 + wash, v * 1.9), r = clamp((noise(u * 0.8 + 40, v * 0.8 + wash) - 0.35) * 2.2) * 0.7; return [0, 1, 2].map((i) => mix(base[i]!, red[i]!, r) * c) as V3; }, { solid: false, skip: (u, v) => Math.max(how(u, v), how(u + e, v), how(u, v + e), how(u + e, v + e)) < 0.015 });
+  const rough: Height = (u, v) => { const q = how(u, v); return y(u, v) + (q > 0.04 && q < 0.96 ? 0.34 * (noise(u * 1.7 + wash, v * 1.7) - 0.62) + 0.12 * (noise(u * 4.1, v * 4.1 + wash) - 0.5) : 0); };
+  g.field("soil", { x0: x[0], z0: z[0], step: e, nx, nz }, rough, (u, v) => { const c = 1.1 + 1.5 * noise(u * 1.9 + wash, v * 1.9), r = clamp((noise(u * 0.8 + 40, v * 0.8 + wash) - 0.35) * 2.2) * 0.5; return [0, 1, 2].map((i) => mix(base[i]!, red[i]!, r) * c * [0.92, 1.12, 1.4][i]!) as V3; }, { solid: false, skip: (u, v) => Math.max(how(u, v), how(u + e, v), how(u, v + e), how(u + e, v + e)) < 0.015 });
   const place = (n: number, lo: number, hi: number, make: (p: V3, i: number) => void) => { for (let i = 0; i < n; i++) for (let t = 0; t < 6; t++) { const u = l(...x), v = l(...z), q = how(u, v); if (q <= lo || q >= hi) continue; make([u, rough(u, v), v], i); break; } }, area = (x[1] - x[0]) * (z[1] - z[0]), faced = () => (l.one(3) ? paint("limewash", near(l, DUST)) : l.pick(papers));
-  place(Math.round(area * 1.3), 0.004, 0.95, (p) => brick(g, l, [p[0], p[1] - 0.012, p[2]]));
-  place(Math.round(area * 0.2), 0.05, 0.93, (p) => { const r = 0.16 + 0.3 * l() ** 2; chunk(g, l, [p[0], p[1] + r * 0.12, p[2]], r, l(0.09, 0.22), faced()); });
+  // bricks lie in drifts, thin on the ridges
+  place(Math.round(area * 1.55), 0.004, 0.95, (p) => { if (noise(p[0] * 0.9 + wash, p[2] * 0.9) > 0.34) brick(g, l, [p[0], p[1] - l(0.0, 0.04), p[2]], l(0, 6), l(-0.7, 0.7), l(-0.7, 0.7)); });
+  // and lumps of wall stand out of it at every size, sunk to about the middle, most of them bare brick or dust
+  place(Math.round(area * 0.95), 0.03, 0.96, (p) => { const r = 0.13 + 0.5 * l() ** 2.4, m = l(); pare(g, () => chunk(g, l, [p[0], p[1] + r * l(-0.05, 0.22), p[2]], r, r * l(0.45, 0.9), m < 0.45 ? paint("oldBrick", near(l, 0xe0c8b8, 0.14)) : m < 0.75 ? paint("limewash", near(l, DUST, 0.12)) : faced(), [l(0, 6), l(-1.9, -0.2), l(0, 6)], l.one(4) ? paint("concrete", near(l, 0xd8ccc0)) : paint("oldBrick", near(l, 0xf0e0d4, 0.12))), under); });
   place(Math.round(area * 0.07), 0.05, 0.9, (p) => plank(g, l, [p[0], p[1] + 0.02, p[2]]));
   place(Math.round(area * 0.05), 0.02, 0.9, (p) => sheet(g, l, [p[0], p[1] + 0.03, p[2]], near(l, l.pick([0xe8dcc0, 0xd8b8a8, 0xb8ccd0]))));
   if (area < 60) return;
@@ -48,7 +50,7 @@ export function spill(g: Kit, x: [number, number], z: [number, number], y: Heigh
 export function strewn(g: Kit, spots: V2[], at: Height, papers: Paint[]) {
   spots.forEach(([x, z], i) => { const l = luck([x, 0, z], (g.mirrored ? 60 : 50) + i), p: V3 = [x, at(x, z), z], kind = l();
     if (kind < 0.5) { const n = l.one(4) ? 3 : 1; for (let j = 0; j < n; j++) { const q: V3 = [x + l(-0.3, 0.3) * (n > 1 ? 1 : 0), 0, z + l(-0.3, 0.3) * (n > 1 ? 1 : 0)]; q[1] = at(q[0], q[2]) - 0.008; brick(g, l, q, l(0, 6), l(-0.06, 0.06), l(-0.06, 0.06)); } }
-    else if (kind < 0.68) { const r = l(0.07, 0.2); chunk(g, l, [x, p[1] + 0.03, z], r, l(0.04, 0.09), l.one(3) ? l.pick(papers) : paint("limewash", near(l, DUST)), [l(0, 6), l(-1.6, -1.45), l(0, 6)]); }
+    else if (kind < 0.68) { const r = l(0.07, 0.2); pare(g, () => chunk(g, l, [x, p[1] + 0.03, z], r, l(0.04, 0.09), l.one(3) ? l.pick(papers) : paint("limewash", near(l, DUST)), [l(0, 6), l(-1.6, -1.45), l(0, 6)]), under); }
     else if (kind < 0.8) sheet(g, l, [x, p[1] + 0.012, z], near(l, l.pick([0xf0e8d4, 0xd8d0b8, 0xc8d4d8])));
     else if (kind < 0.9) g.box("slate", x, p[1] - 0.002, z, l(0.12, 0.24), 0.014, l(0.16, 0.3), { solid: false, bevel: 0, tint: near(l, 0xd0d4dc), yaw: l(0, 6), roll: l(-0.05, 0.05) });
     else plank(g, l, [x, p[1] + 0.004, z], l(0.25, 0.7)); });
@@ -57,5 +59,5 @@ export function strewn(g: Kit, spots: V2[], at: Height, papers: Paint[]) {
 /** Bricks left sticking out where a wall was torn: `p` is the bottom of the edge, `d` the way it faces, along x or z. */
 export function teeth(g: Kit, p: V3, d: V2, high: number, thick: number, own: Paint, bare = false) {
   const l = luck(p, 5 + (g.mirrored ? 1 : 0)), n = Math.max(1, Math.round(high / 0.3));
-  for (let i = 0; i < n; i++) { const o = l(0.02, 0.16), y = p[1] + ((i + l(0.1, 0.8)) * high) / n, side = l(-0.5, 0.5) * Math.max(0, thick - 0.12), w = l(0.16, 0.24), red = bare || !l.one(4); g.box(red ? "rosePlaster" : own.surf, p[0] + d[0] * (o - 0.05) + Math.abs(d[1]) * side, y, p[2] + d[1] * (o - 0.05) + Math.abs(d[0]) * side, d[0] ? 0.2 : w * 0.6, l.one(3) ? 0.15 : 0.072, d[0] ? w * 0.6 : 0.2, { solid: false, bevel: 0, tint: red ? near(l, l.pick(BRICK), 0.1) : own.tint, yaw: l(-0.12, 0.12) }); }
+  for (let i = 0; i < n; i++) { const o = l(0.02, 0.16), y = p[1] + ((i + l(0.1, 0.8)) * high) / n, side = l(-0.5, 0.5) * Math.max(0, thick - 0.12), w = l(0.16, 0.24), red = bare || !l.one(4); pare(g, () => g.box(red ? "rosePlaster" : own.surf, p[0] + d[0] * (o - 0.05) + Math.abs(d[1]) * side, y, p[2] + d[1] * (o - 0.05) + Math.abs(d[0]) * side, d[0] ? 0.2 : w * 0.6, l.one(3) ? 0.15 : 0.072, d[0] ? w * 0.6 : 0.2, { solid: false, bevel: 0, tint: red ? near(l, l.pick(BRICK), 0.1) : own.tint, yaw: l(-0.12, 0.12) }), (nx, _y, nz) => nx * d[0] + nz * d[1] < -0.9); }
 }

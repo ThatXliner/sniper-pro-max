@@ -3,6 +3,7 @@ import { Kit } from "../../kit";
 import type { Built } from "../../parts/buildings";
 import { opposite, paint, pole, sign, spot, step, type Dir, type Face, type Gap, type Rect, type V2, type V3 } from "../../parts/forms";
 import { lathe, luck, near, seen, type Luck } from "../../parts/hand";
+import { propOf } from "../../props";
 import { item, poster } from "../../parts/inside";
 import { limb, mix, noise, rgb, skin } from "../../parts/mesh";
 import { bottle, cat, mug, posy, scrap } from "../../parts/odds";
@@ -14,6 +15,11 @@ import { strewn } from "./rubble";
 /** Something solid added after the map's own dice were cast, so everything built later still lands where it did. */
 export function extra(k: Kit, make: (g: Kit) => void) { const g = new Kit(); g.batches = k.batches; g.soup = k.soup; g.props = k.props; g.lamps = k.lamps; g.mirrored = k.mirrored; make(g); }
 
+/** A packing case of a few planks. The scanned ones cost far more than a corner of a top floor is worth. */
+function box(g: Kit, p: { id: Parameters<Kit["prop"]>[0]; pos: V3; yaw: number; scale: number }) {
+  const [hw, h, hd] = propOf(p.id).box!, l = luck(p.pos, 3), s = p.scale / (propOf(p.id).scale ?? 1), c = Math.cos(p.yaw), n = Math.sin(p.yaw), one = (u: number, y: number, v: number, w: number, t: number, d: number, tint: number) => g.box("woodLight", p.pos[0] + (u * c + v * n) * s, p.pos[1] + y * s, p.pos[2] + (v * c - u * n) * s, w * s, t * s, d * s, { solid: false, bevel: 0, yaw: p.yaw, tint });
+  one(0, 0.01, 0, hw * 2 - 0.03, h - 0.01, hd * 2 - 0.03, near(l, 0xc8a070)); for (const y of [0, h - 0.09]) one(0, y, 0, hw * 2, 0.09, hd * 2, near(l, 0xb08858));
+}
 /** One wall as you see it from in the room. `gaps` are its openings and `skip` where something tall stands against it. */
 export interface Wall { face: Face; from: number; to: number; gaps: readonly Gap[]; /** where something hangs, so the paper behind it stays up */ calm?: readonly V2[] }
 export interface Look { /** panelling at the bottom, and its rail */ dado: number; rail: number; /** strips of paper, wide and narrow */ paper: number; line: number; /** 0 to 1: how much of it has come away */ torn: number }
@@ -37,7 +43,7 @@ export function papered(w: Wall, y: number, high: number, look: Look) {
     if (bare && !cut.length) { const c = (a + b) / 2, d = l(0.08, 0.3), drop = l(0.1, 0.3), right = f.side === "z+" || f.side === "x-", [p, q] = right ? [a, b] : [b, a]; flat(f.k, "paint", [spot(f, p, y + D + 0.06, 0.006), spot(f, q, y + D + 0.06, 0.006), spot(f, q, hi - d, 0.006), spot(f, p, hi, 0.006)], look.paper, false); scrap(f.k, [spot(f, p, hi, 0.008), spot(f, q, hi - d, 0.008), spot(f, mix(q, c, 0.2), hi - d - drop, 0.07 + drop * 0.25), spot(f, mix(p, c, 0.3), hi - drop * 1.1, 0.06 + drop * 0.2)], 0xa89c84); } else pane(f, a, b, y + D + 0.06, hi, 0.006, look.paper);
     pane(f, a + 0.05, a + 0.085, y + D + 0.06, hi - (bare ? 0.32 : 0), 0.0085, look.line); }
   const flakes = Math.round(((to - from) / 6) * look.torn * 2.4); for (let i = 0; i < flakes; i++) { const u = l(from + 0.9, to - 0.9), v = l(y + 1.5, top - 0.3), W = l(0.9, 1.9); if (w.calm?.some(([p, q]) => u > p - 0.9 && u < q + 0.9)) continue; mark(f, l.pick(["flakeA", "flakeB", "flakeC"]), u, v, { wide: W, flip: l.one(2), out: 0.011, gaps: [...gaps.map((g) => ({ ...g, w: g.w + 0.34 })), { at: from - 5, w: 10, lo: y - 9, hi: y + 9 }, { at: to + 5, w: 10, lo: y - 9, hi: y + 9 }, { at: (from + to) / 2, w: to - from, lo: top, hi: top + 9 }, { at: (from + to) / 2, w: to - from, lo: y - 9, hi: y + D + 0.07 }] }); mark(f, l.pick(["crackA", "crackB", "crackC"]), u + l(-0.8, 0.8), v + 0.3, { wide: l(0.9, 1.6), tint: 0x3a3028, strength: 0.75, out: 0.0125, gaps: [...gaps, { at: from - 5, w: 10, lo: y - 9, hi: y + 9 }, { at: to + 5, w: 10, lo: y - 9, hi: y + 9 }, { at: u, w: 9, lo: top, hi: top + 9 }] }); }
-  strip(f, "runoff", from, to, top - 0.75, 0.75, { tint: 0x4a3a26, strength: 0.4, out: 0.0135, slide: l(0, 6), gaps: gaps.map((g) => ({ ...g, w: g.w + 0.34 })) });
+  strip(f, "runoff", from, to, top - 0.5, 0.5, { tint: 0x4a3a26, strength: 0.4, out: 0.0135, slide: l(0, 6), gaps: gaps.map((g) => ({ ...g, w: g.w + 0.34 })) });
 }
 /** Every wall of a room inside a house. `inner` lists the doors in the walls between rooms, by side. */
 export function walls(k: Kit, b: Built, [x0, x1, z0, z1]: Rect, y: number, high: number, look: Look, inner: Partial<Record<Dir, number[]>> = {}, calm: Partial<Record<Dir, V2[]>> = {}) {
@@ -104,7 +110,7 @@ const GREEN: Look = { dado: 0x98b898, rail: 0x8a5c40, paper: 0xf0e0b8, line: 0xb
 /** The hotel, floor by floor: its lobby, its rooms, and the top that nobody's been up to since the roof started letting in. */
 export function hotel(k: Kit, b: Built, south: boolean) {
   const [X0, X1, Z0, Z1] = [-32 + 0.38, -10 - 0.38, 9.38, 20.62], H = 3.4 - 0.26, [y0, y1, y2] = b.y as [number, number, number], lobby: Rect = [X0, -17.47, Z0, Z1], bar: Rect = [-17.33, X1, Z0, Z1];
-  reception(k, X0, Z0, y0, south); extra(k, (g) => { for (const [id, x, z, yaw] of [["bed", -26.8, 20.6, Math.PI], ["bed", -23.6, 20.6, Math.PI], ["wardrobe", -25.2, 13.4, 0], ["bookcase", -25.2, 13.4, Math.PI], ["wardrobe", -17.8, 16.2, Math.PI / 2], ["cabinet", -17.8, 14.6, -Math.PI / 2], ["crates", -12.6, 20.4, Math.PI]] as const) item(g, id, x, y2, z, yaw); });
+  reception(k, X0, Z0, y0, south); extra(k, (g) => { for (const [id, x, z, yaw] of [["bed", -26.8, 20.6, Math.PI], ["bed", -23.6, 20.6, Math.PI], ["wardrobe", -25.2, 13.4, 0], ["bookcase", -25.2, 13.4, Math.PI], ["wardrobe", -17.8, 16.2, Math.PI / 2], ["cabinet", -17.8, 14.6, -Math.PI / 2]] as const) item(g, id, x, y2, z, yaw); const n = g.props.length; item(g, "crates", -12.6, y2, 20.4, Math.PI); seen(g, (d) => { for (const p of g.props.splice(n)) box(d, p); }); });
   seen(k, (g) => {
     const l = luck([X0, y0, Z0], south ? 1 : 2); walls(g, b, lobby, y0, H, south ? GREEN : ROSE, { "x+": [12.6] }, { "x-": [[10.4, 14.4]] }); walls(g, b, bar, y0, H, south ? GREEN : ROSE, { "x-": [12.6] });
     walls(g, b, [X0, -24.67, Z0, Z1], y1, H, south ? ROSE : BLUE, { "x+": [16] }); walls(g, b, [-24.53, -17.47, Z0, Z1], y1, H, south ? BLUE : GREEN, { "x-": [16], "x+": [16] }); walls(g, b, [-17.33, X1, Z0, Z1], y1, H, south ? ROSE : BLUE, { "x-": [16] }); walls(g, b, [X0, X1, Z0, Z1], y2, H, DUST);
