@@ -177,7 +177,8 @@ export function hook(k: Kit, x: number, z: number) {
 
 /** Takes out what's drawn but can't be looked at: the undersides of whatever stands on a floor, and what's buried in the ground. `floor` gives the height of what you walk on there, `soft` is true where nothing can be dug in below it. Feet, bullets and the light still have it all. */
 export function bury(k: Kit, floor: (x: number, y: number, z: number) => number | undefined, soft: (x: number, z: number) => boolean) {
-  for (const b of k.batches.values()) {
+  for (const [surface, b] of k.batches) {
+    if (surface === "paint" || surface === "limewash" || surface === "shipPaint") continue; // these have lettering on them, which stays where the check for backwards signs saw it drawn
     const P = b.pos, n = P.length / 3, move = new Int32Array(n).fill(-1), idx = b.idx.splice(0), deep = (x: number, y: number, z: number) => { const f = soft(x, z) ? floor(x, y, z) : undefined; return f !== undefined && y < f - 0.12; }; const fade: number[] = []; let w = 0;
     for (let i = 0; i < idx.length; i += 3) {
       const [p, q, r] = [idx[i]! * 3, idx[i + 1]! * 3, idx[i + 2]! * 3], at = (a: number, c: number, d: number): V3 => [P[p]! * a + P[q]! * c + P[r]! * d, P[p + 1]! * a + P[q + 1]! * c + P[r + 1]! * d, P[p + 2]! * a + P[q + 2]! * c + P[r + 2]! * d], C = [at(1, 0, 0), at(0, 1, 0), at(0, 0, 1)], big = Math.max(...[0, 1, 2].map((e) => Math.hypot(...C[e]!.map((v, a) => v - C[(e + 1) % 3]![a]!)))) > 6;
