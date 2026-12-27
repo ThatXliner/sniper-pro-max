@@ -123,8 +123,8 @@ export const lived = (levels: readonly number[]) => (p: V3, n: V3): V3 => { let 
 export const tide = (bed: number, line: number) => (p: V3, n: V3): V3 => { const c = flat(p, n, 0.8), h = p[1] - bed, top = line + (c - 0.5) * 0.9; return times(times(dirty(SLIME, 1 - smooth(top - 0.35, top + 0.25, h)), dirty(WET, 1 - smooth(0, 0.5, h))), [mix(0.86, 1.08, c), mix(0.87, 1.06, c), mix(0.85, 1.05, c)]); };
 /** Damp brick underground. */
 export const damp = (floor: number) => (p: V3, n: V3): V3 => { const c = flat(p, n, 0.6), h = p[1] - floor; return times(dirty(WET, (1 - smooth(0, 1.3, h)) * mix(0.3, 1, c)), dirty(SLIME, (1 - smooth(0, 0.8, h)) * smooth(0.45, 0.8, c) * 0.8)); };
-/** Trodden ground: pale where people go, dark where they don't. `ways` are the paths, by their ends. */
-export const trodden = (ways: readonly (readonly [number, number, number, number])[], edge: (p: V3) => number = () => 0) => (p: V3, n: V3): V3 => {
-  let d = 9; for (const [a, b, c, e] of ways) { const x = c - a, z = e - b, t = clamp(((p[0] - a) * x + (p[2] - b) * z) / (x * x + z * z)); d = Math.min(d, Math.hypot(p[0] - a - x * t, p[2] - b - z * t)); }
-  const a = flat(p, n, 0.33), g = mix(1.1, 0.8, smooth(0.6, 3.2, d + (a - 0.5) * 2)) * mix(0.93, 1.05, flat(p, n, 1.3)), w = clamp(edge(p)); return [g * mix(1, 0.62, w), g * mix(0.99, 0.62, w), g * mix(0.96, 0.52, w)];
+/** Yards: darker and greener along the foot of whatever stands on them, and patched where rain has lain. */
+export const yard = (stands: readonly (readonly [number, number, number, number])[]) => (p: V3, n: V3): V3 => {
+  let d = 9; for (const [a, b, c, e] of stands) d = Math.min(d, Math.hypot(Math.max(a - p[0], 0, p[0] - b), Math.max(c - p[2], 0, p[2] - e))); const w = 1 - smooth(0.1, 1.9, d + flat(p, n, 0.7) * 0.8), a = mix(0.78, 1.12, flat(p, n, 0.28)) * mix(0.92, 1.07, flat(p, n, 0.9));
+  return [a * mix(1, 0.6, w), a * mix(1, 0.64, w), a * mix(1, 0.52, w)];
 };

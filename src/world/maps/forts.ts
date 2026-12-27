@@ -8,8 +8,8 @@ import { column, curtainWall, lowWall } from "../parts/masonry";
 import { Plan } from "../parts/plan";
 import { tank } from "../parts/steel";
 import { bridge, landing, mouth, rail, stairs, takeoff, tunnel, wallLamp } from "../parts/ways";
-import { beyond, bedClutter, flex, pool, vault } from "./forts/canal";
-import { damp, distant, grain, hang, hidden, hoops, lived, quick, rain, tide, trodden, weather, type Box } from "./forts/finish";
+import { beyond, bedClutter, flex, mud, pools, vault } from "./forts/canal";
+import { damp, distant, grain, hang, hidden, hoops, lived, quick, rain, tide, weather, yard, type Box } from "./forts/finish";
 import { busy, chalk, clock, coats, curtain, picture, rod, runner, shelf } from "./forts/rooms";
 import { bed, bench, block, flag, hay, lead, logs, plate, sheet, well } from "./forts/yard";
 
@@ -32,8 +32,9 @@ function half(k: Kit) {
 // ---------------------------------------------------------------- ground
 const WELL: Rect = [-8.6, -6.8, 32.4, 37];
 function ground(k: Kit) {
-  for (const [a, b, c, d] of around([-SIDE, SIDE, 7.4, 45], [WELL])) k.slab("cobble", a, b, -0.5, 0, c, d, { bevel: 0, tint: 0xf0e4d8 });
+  const bare = sizes(k); for (const [a, b, c, d] of around([-SIDE, SIDE, 7.4, 45], [WELL])) k.slab("cobble", a, b, -0.5, 0, c, d, { bevel: 0, tint: 0xf0e4d8 });
   k.slab("gravel", -SIDE, SIDE, -0.5, 0, 45, END, { bevel: 0, tint: 0xf0e0c8 });
+  const dirt = yard([[-17, 17, 18, 27], [-17, -9, 27, 45], [-9, 9, 38, 45], [9, 17, 27, 46.4], [-SIDE - 1, -SIDE, 0, END], [SIDE, SIDE + 1, 0, END], [-SIDE, SIDE, END, END + 1], [-SIDE, -17, 19, 20], [17, SIDE, 22, 23]]); for (const s of ["cobble", "gravel"] as const) weather(k, bare, s, { step: 1.5, only: (n) => n[1] > 0.5, tint: dirt });
   // the canal wall and its coping
   const was = sizes(k); k.slab("blocks", -SIDE, SIDE, BED - 0.3, -0.12, 7, 7.5, { bevel: 0, tint: 0xd8d0c8 }); for (let x = -SIDE; x < SIDE; x += 1.25) k.slab("limewash", x + 0.006, x + 1.244, -0.12, 0.02, 6.94, 7.52, { bevel: 0.02, tint: STONE });
   weather(k, was, "blocks", { step: 1.3, cuts: [0.32, 0.75, 1.2, 1.7, 2.6], only: (n) => n[2] < -0.5, tint: tide(BED, 0.85) }); instead(k, () => k.slab("mud", -SIDE, SIDE, BED - 0.02, BED + 0.7, 6.97, 7.01, { solid: false, bevel: 0, tint: 0x8a9a78 }), () => {});
@@ -46,8 +47,8 @@ function wings(k: Kit, st: Style, gable: Style, terrace: Style): Wings {
   const up = (make: () => Built, b: Box, floors: number, crown: [Face["side"], number, number][]) => {
     const was = sizes(k), models = k.props.length, out = make(), inside = [0, F1, F1 * 2].slice(0, floors), top = floors * F1, wet = rain(0, top), dry = lived(inside), T = st.thick; hang(k, was, b); busy(k, models);
     const outdoors = (p: V3, n: V3) => (n[0] > 0.5 ? p[0] > b.x1 - 0.01 : n[0] < -0.5 ? p[0] < b.x0 + 0.01 : n[2] > 0.5 ? p[2] > b.z1 - 0.01 : p[2] < b.z0 + 0.01);
-    weather(k, was, "limewash", { step: 1.25, cuts: [0.25, 0.8, 1.5, 2.6, 3.1, -0.3], from: 1.2, only: (n, p) => Math.abs(n[1]) < 0.5 && !outdoors(p, n) && p[0] > b.x0 + T && p[0] < b.x1 - T && p[2] > b.z0 + T && p[2] < b.z1 - T, tint: dry });
-    weather(k, was, "limewash", { step: 1.25, cuts: [0.9, 1.6, 2.9, 4.4, 6, -0.7], from: 1.2, only: (n, p) => Math.abs(n[1]) < 0.5 && outdoors(p, n), tint: wet });
+    weather(k, was, "limewash", { step: 1.25, cuts: [0.25, 0.8, 1.5, 2.6, 3.1, -0.3], from: 0.12, only: (n, p) => Math.abs(n[1]) < 0.5 && !outdoors(p, n) && p[0] > b.x0 + T && p[0] < b.x1 - T && p[2] > b.z0 + T && p[2] < b.z1 - T, tint: dry });
+    weather(k, was, "limewash", { step: 1.25, cuts: [0.9, 1.6, 2.9, 4.4, 6, -0.7], from: 0.12, only: (n, p) => Math.abs(n[1]) < 0.5 && outdoors(p, n), tint: wet });
     seen(k, (g) => { for (const [side, a, c] of crown) plate({ k: g, side, at: { "x-": b.x0, "x+": b.x1, "z-": b.z0, "z+": b.z1 }[side] }, a, c, top, st.trim.tint); for (const s of out.windows.flat()) { const y = s.at[1] + st.window.sill + st.window.h + 0.04, [ox, oz] = s.out, p: V3 = [s.at[0] - ox * 0.12, y, s.at[2] - oz * 0.12]; const A: V3 = [p[0] - oz * 0.95, y, p[2] - ox * 0.95], B: V3 = [p[0] + oz * 0.95, y, p[2] + ox * 0.95], tint = luck(p, 1).pick([0xf4e8d8, 0xd8a090, 0xa8c4c0, 0xe0c890]); rod(g, A, B, [ox, oz]); for (const [q, r] of [[A, B], [B, A]] as const) curtain(g, q, r, luck(q, 2)(0.4, 0.55), st.window.h + 0.2, [ox, oz], tint); } });
     return out;
   };
@@ -77,11 +78,11 @@ function rooms(k: Kit) {
   seen(k, (g) => {
     const w = (side: Face["side"], at: number): Face => ({ k: g, side, at });
     // the hall, and the tavern on either side of it
-    runner(g, -0.85, 0.85, 0.012, 18.7, 26.3, plan.by(0x2f6470, 0x8a3228), plan.by(0xd8c090, 0x2a3a4a)); coats(w("x+", -6.33), 24.6, 1.72, 4); picture(w("x+", -6.33), 19.6, 1.7, 0.8, 0.56, 0); picture(w("x-", 6.33), 24.4, 1.75, 0.62, 0.8, 2); picture(w("x-", 6.33), 25.5, 1.6, 0.44, 0.34, 1); clock(w("x-", 6.33), 19.9, 1.95); shelf(w("x-", -6.47), 24.5, 1.55, 1.3); picture(w("x+", 6.47), 24.6, 1.7, 0.9, 0.6, 1); chalk(w("x+", 6.47), plan.by("TAB CLOSED", "NO CREDIT"), 20, 1.75, 0.13);
+    runner(g, -0.85, 0.85, 0.012, 18.7, 26.3, plan.by(0x2f6470, 0x8a3228), plan.by(0xd8c090, 0x2a3a4a)); coats(w("x+", -6.33), 19.7, 1.72, 4); picture(w("x+", -6.33), 24, 1.75, 0.8, 0.56, 0); picture(w("x-", 6.33), 24.4, 1.75, 0.62, 0.8, 2); picture(w("x-", 6.33), 25.5, 1.6, 0.44, 0.34, 1); clock(w("x-", 6.33), 19.9, 1.95); shelf(w("x-", -6.47), 24.5, 1.55, 1.3); picture(w("x+", 6.47), 24.6, 1.7, 0.9, 0.6, 1); chalk(w("x+", 6.47), plan.by("TAB CLOSED", "NO CREDIT"), 20, 1.75, 0.13);
     // upstairs
     picture(w("x+", -7.33), 20.2, F1 + 1.7, 0.66, 0.84, 2); picture(w("x+", -7.33), 25.1, F1 + 1.65, 0.9, 0.58, 1); clock(w("x-", 7.33), 20.4, F1 + 1.95); shelf(w("x-", 7.33), 25, F1 + 1.5, 1.4); picture(w("x-", -7.47), 25, F1 + 1.7, 0.8, 0.56, 0); picture(w("x+", 7.47), 20.2, F1 + 1.7, 0.7, 0.5, 0);
     // where they sleep
-    coats(w("x-", -6.07), 39.4, 1.7, 3); shelf(w("x+", -5.93), 39.5, 1.6, 1.1); picture(w("x+", -5.93), 43.5, 1.7, 0.56, 0.7, 2); chalk(w("x-", -6.07), plan.by("DAY 212", "DAY 213"), 43.5, 1.8, 0.16);
+    coats(w("x-", -6.07), 43.6, 1.75, 3); shelf(w("x+", -5.93), 39.5, 1.6, 1.1); picture(w("x+", -5.93), 43.5, 1.7, 0.56, 0.7, 2); chalk(w("x-", -6.07), plan.by("DAY 212", "DAY 213"), 39.4, 1.85, 0.16);
   });
 }
 
@@ -144,8 +145,8 @@ function water(k: Kit) {
 function middle(k: Kit) {
   const hole: Rect[] = [[1.3, 5, 1.3, 2.9], [-5, -1.3, -2.9, -1.3]], was = sizes(k);
   for (const [a, b, c, d] of around([-SIDE, SIDE, -7, 7], hole)) k.slab("cracked", a, b, BED - 0.3, BED, c, d, { bevel: 0, tint: 0xd0c4a8 });
-  weather(k, was, "cracked", { step: 1.5, only: (n) => n[1] > 0.5, tint: trodden([[-10, 2, 0, 0], [10, -2, 0, 0], [-9, 5.8, -10, 2], [9, -5.8, 10, -2], [-20, 5, -9, 5], [20, -5, 9, -5]], (p) => Math.max(0, Math.abs(p[2]) - 5.4) * 0.7) });
-  const pools = [[-SIDE, -6], [6.4, SIDE]] as const; instead(k, () => { for (const [a, b] of pools) k.slab("water", a, b, BED + 0.012, BED + 0.03, -1.1, 0.9, { solid: false, bevel: 0 }); }, (g) => { pool(g, ...pools[0], BED, -SIDE); pool(g, ...pools[1], BED, SIDE); bedClutter(g, BED, pools); }); beyond(k, SIDE, BED);
+  weather(k, was, "cracked", { step: 0.95, only: (n) => n[1] > 0.5, tint: mud });
+  instead(k, () => { for (const [a, b] of [[-SIDE, -6], [6.4, SIDE]] as const) k.slab("water", a, b, BED + 0.012, BED + 0.03, -1.1, 0.9, { solid: false, bevel: 0 }); }, (g) => { pools(g, BED); bedClutter(g, BED); }); beyond(k, SIDE, BED);
   bridge(k, [0, 0.03, -8], [0, 0.03, 8], { kind: "covered", w: 4.4, bed: BED, eaves: 2.55, roof: paint("roof", 0xf0e0d4) });
   // the cistern
   const m = paint("oldBrick", 0xf0e0d4), S = SEWER, dry = sizes(k); vault(k, S, BED - 0.3, hole); k.slab("concrete", -9, 9, S - 0.4, S, -3.2, 3.2, { bevel: 0 }); for (const s of [-1, 1]) { k.wall(m.surf, "x", s * 3.2, -9, 9, S - 0.4, BED - 0.3, 0.4, [{ at: -s * 7.7, w: 2.2, h: 2.2, sill: 0.4 }], { tint: m.tint }); k.slab(m.surf, s * 9 - 0.2, s * 9 + 0.2, S - 0.4, BED - 0.3, -3.4, 3.4, { bevel: 0, tint: m.tint }); mouth({ k, side: s > 0 ? "z-" : "z+", at: s * 3 }, -s * 7.7, S, 2.2, 1.9); }
@@ -173,7 +174,7 @@ function jokes(k: Kit) {
   k.prop("football", plan.by(-15.4, 3), 0, plan.by(12, 9.4), 0); k.prop("concrete_cat_statue", 9.4, 0, 17.4, Math.PI); k.prop("planter_pot_clay", -2, 0, 17.3, 0); k.prop("planter_pot_clay", 2, 0, 17.3, 1); k.prop("wooden_ladder", plan.by(-14, 8), 0, plan.by(27.6, 28), 0.2);
   // a flag each
   pole(k, paint("wood", 0xc8b090), [9.6, TOP + 0.9, 38.4], [9.6, TOP + 5.4, 38.4], 0.05); const own = plan.by([0x2f7f90, 0xf4ece0, 0x2f7f90], [0xc8503c, 0xf4ece0, 0xc8503c]); instead(k, () => k.drape([9.65, TOP + 5.3, 38.4], [9.65, TOP + 3.9, 38.4], [12, TOP + 3.8, 38.7], [12, TOP + 5.2, 38.7], 0.12, own, 3), (g) => flag(g, [9.66, TOP + 5.3, 38.4], 2.4, 1.4, own));
-  instead(k, () => poster({ k, side: "z+", at: 27 }, "slipper", 5.6, 1.5), (g) => poster({ k: g, side: "x+", at: -9 }, "slipper", 28.6, 1.6));
+  instead(k, () => poster({ k, side: "z+", at: 27 }, "slipper", 5.6, 1.5), (g) => poster({ k: g, side: "x+", at: -9 }, "slipper", 28.68, 2.42));
 }
 
 // ---------------------------------------------------------------- bots

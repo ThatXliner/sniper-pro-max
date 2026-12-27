@@ -5,22 +5,23 @@ import { lump, luck, pare, seen, uneven } from "../../parts/hand";
 import { clamp, mix, noise, rgb, skin, smooth, type V3 } from "../../parts/mesh";
 import { blade, bottle, scrap } from "../../parts/odds";
 
-const MUD = 0xd0c4a8;
 /** How far the water reaches to either side of the middle of the canal at `x`. `x0` and `x1` are where the pool ends. */
 const shore = (x: number, x0: number, x1: number, e: 1 | -1) => { const t = Math.min(Math.abs(x - x0) / 2.2, Math.abs(x1 - x) / 2.2, 1); return (0.55 + noise(x * 0.42 + e * 31, e * 5) * 1.15) * Math.sqrt(clamp(t)); };
-/** What's left of the water: a pool that wanders, in mud that's still wet round it. The outer edge of the mud is the colour of the dry bed, on the same scan, so it has no edge. */
-export function pool(g: Kit, x0: number, x1: number, bed: number, open?: number) {
-  const n = Math.round((x1 - x0) / 1.1), base = rgb(MUD), wet = (f: number, a = 1): V3 => [base[0] * f, base[1] * f * a, base[2] * f * a * a], at = (i: number) => mix(x0, x1, i / n), end = (x: number) => (open !== undefined ? Math.abs(x - open) + 9 : 0), Z = (x: number, e: 1 | -1) => { const s = open === x0 ? shore(x, x0 - end(x), x1, e) : shore(x, x0, x1 + (open === x1 ? 9 : 0), e); return s; };
-  for (const e of [-1, 1] as const) {
-    const rows = [[0, 0.3, 0.92], [0.55, 0.36, 0.95], [1, 0.42, 0.96], [1.28, 0.62, 0.98], [1.9, 1, 1]] as const, P = Array.from({ length: n + 1 }, (_, i) => { const x = e > 0 ? at(i) : at(n - i), s = Z(x, e); return rows.map(([f], j): V3 => [x, bed + 0.008 + (j < 2 ? 0 : j === 2 ? 0.006 : 0.002), e * (j > 2 ? s + (f - 1) * 1.5 : s * f)]).reverse(); });
-    skin(g, "cracked", P, { solid: false, uv: (i, j) => [P[i]![j]![0], P[i]![j]![2]], tint: (_i, j) => { const r = rows[4 - j]!; return wet(r[1], r[2]); } });
-    const W = Array.from({ length: n + 1 }, (_, i) => { const x = e > 0 ? at(i) : at(n - i), s = Z(x, e); return [[x, bed + 0.026, e * s] as V3, [x, bed + 0.026, 0] as V3]; }); skin(g, "water", W, { solid: false, uv: (i, j) => [W[i]![j]![0], W[i]![j]![2]], tint: (_i, j) => (j ? [0.7, 0.8, 0.7] : [1, 1, 1]) });
-  }
+const POOLS = [[-25, -6, -25], [6.4, 25, 25]] as const;
+const reach = (x: number, [x0, x1, open]: readonly [number, number, number], e: 1 | -1) => shore(x, open === x0 ? x0 - 9 : x0, open === x1 ? x1 + 9 : x1, e);
+/** What's left of the water: a pool that wanders, open at the grating it comes in by. */
+export function pools(g: Kit, bed: number) {
+  for (const p of POOLS) { const n = Math.round((p[1] - p[0]) / 1.1); for (const e of [-1, 1] as const) { const W = Array.from({ length: n + 1 }, (_, i) => { const x = mix(p[0], p[1], e > 0 ? i / n : 1 - i / n); return [[x, bed + 0.026, e * reach(x, p, e)] as V3, [x, bed + 0.026, 0] as V3]; }); skin(g, "water", W, { solid: false, uv: (i, j) => [W[i]![j]![0], W[i]![j]![2]], tint: (_i, j) => (j ? [0.55, 0.62, 0.5] : [0.9, 0.9, 0.85]) }); } }
+}
+/** The bed: black and wet by the pool, drying out as it gets away from it, green at the foot of the walls and pale where people cross. */
+export function mud(p: V3): V3 {
+  const [x, , z] = p, e = z < 0 ? -1 : 1, near = POOLS.reduce((d, q) => { const c = clamp(x, q[0], q[1]); return Math.min(d, Math.hypot(x - c, Math.max(0, Math.abs(z) - reach(c, q, e)))); }, 9), wet = 1 - smooth(-0.1, 1.5, near), wall = smooth(5.6, 7, Math.abs(z)) * noise(x * 0.7, z), a = mix(0.8, 1.1, noise(x * 0.33 + 7, z * 0.33 + 3)) * mix(0.9, 1.06, noise(x * 1.3, z * 1.3));
+  return [a * mix(1, 0.34, wet) * mix(1, 0.6, wall), a * mix(1, 0.33, wet) * mix(1, 0.72, wall), a * mix(1, 0.28, wet) * mix(1, 0.5, wall)];
 }
 /** Stones, reeds and what people throw in, where nobody's feet care. */
-export function bedClutter(g: Kit, bed: number, pools: readonly (readonly [number, number])[]) {
-  for (const [x0, x1] of pools) for (let x = x0 + 1; x < x1; x += 1.35) for (const e of [-1, 1] as const) {
-    const l = luck([x, bed, e], 3), z = e * (shore(x, x0, x1, e) + l(0.05, 0.5)), kind = l(), px = x + l(-0.5, 0.5);
+export function bedClutter(g: Kit, bed: number) {
+  for (const q of POOLS) for (let x = q[0] + 1; x < q[1]; x += 1.35) for (const e of [-1, 1] as const) {
+    const l = luck([x, bed, e], 3), z = e * (reach(x, q, e) + l(0.05, 0.5)), kind = l(), px = x + l(-0.5, 0.5);
     if (kind < 0.45) for (let i = 0, n = 1 + Math.floor(l(0, 3)); i < n; i++) { const r = l(0.06, 0.2), c = rgb(l.pick([0x9a9488, 0x7f7a70, 0xb0a490])), y = l(0.4, 0.7); lump(g, "sandstone", [px + i * l(0.15, 0.3), bed + r * 0.1, z + l(-0.2, 0.2)], [r, r * y, r * l(0.7, 1.2)], (_, j) => [c[0] * (0.55 + j * 0.25), c[1] * (0.55 + j * 0.25), c[2] * (0.5 + j * 0.25)], { seg: 6, rows: 2, yaw: l(0, 6), dent: uneven(l, 0.16) }); }
     else if (kind < 0.8) for (let i = 0; i < 9; i++) blade(g, [px + l(-0.28, 0.28), bed, z + l(-0.16, 0.16)], l(0, 6.28), l(0.3, 0.75), l(0.06, 0.3), 0.012, l.pick([0x6f8a3e, 0x557034, 0x93984c, 0xa89a58]));
     else if (kind < 0.88) bottle(g, [px, bed, z], l, true); else if (kind < 0.94) { const w = l(0.1, 0.16), a = l(0, 6), c = Math.cos(a), s = Math.sin(a); scrap(g, [[px, bed + 0.02, z], [px + c * w, bed + 0.03, z + s * w], [px + c * w - s * w * 1.3, bed + 0.05, z + s * w + c * w * 1.3], [px - s * w * 1.3, bed + 0.02, z + c * w * 1.3]], l.pick([0xe8e0cc, 0xc8b890])); }
