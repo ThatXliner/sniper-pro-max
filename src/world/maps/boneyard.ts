@@ -3,7 +3,7 @@ import { block8, flat } from "../shapes";
 import { container as boxed } from "../steelwork";
 import * as buildings from "../parts/buildings";
 import { beam, IRON, paint, prism, type V2, type V3 } from "../parts/forms";
-import { ground, horizon, stones } from "../parts/ground";
+import { ground, horizon, stones as scattered } from "../parts/ground";
 import { clump, deadTree } from "../parts/green";
 import { signboard, tubeLight } from "../parts/inside";
 import { loft, placed } from "../parts/mesh";
@@ -13,9 +13,10 @@ import { gantry, pipes, tank } from "../parts/steel";
 import * as vehicles from "../parts/vehicles";
 import * as ways from "../parts/ways";
 import * as yard from "../parts/yard";
-import { instead, luck, seen } from "../parts/hand";
+import { instead, luck, pare, seen } from "../parts/hand";
 import { plane, standing, turbofan, type Badge, type Plane } from "./boneyard/planes";
 import { face } from "./boneyard/skin";
+import { cab, canDoors, clubroom, crushed, cutting, dado, weathered } from "./boneyard/works";
 
 /*
  * Where airliners go when nobody wants them. Teams start at the z ends and everything mirrors across z = 0, except the livery.
@@ -26,7 +27,9 @@ import { face } from "./boneyard/skin";
 const { rail, takeoff } = ways, { barrels, barriers, lampPost, poles } = yard, plan = new Plan("mirror"), X = 94, Z = 144;
 /** The shared part, with its smallest edges square. */
 const plainer = <F extends (...a: never[]) => unknown>(part: F) => ((...a: Parameters<F>) => { let made: unknown; square(a[0] as unknown as Kit, () => { made = part(...a); }); return made; }) as unknown as F;
-const boxTruck = plainer(vehicles.boxTruck), car = plainer(vehicles.car), dumpTruck = plainer(vehicles.dumpTruck), excavator = plainer(vehicles.excavator), smallPlane = plainer(vehicles.smallPlane), van = plainer(vehicles.van);
+const boxTruck = plainer(vehicles.boxTruck), cars = plainer(vehicles.car), car: typeof cars = (...a) => pare(a[0], () => cars(...a), (_x, y) => y < -0.75), dumpTruck = plainer(vehicles.dumpTruck), excavator = plainer(vehicles.excavator), smallPlane = plainer(vehicles.smallPlane), van = plainer(vehicles.van);
+/** Stones and cars without their undersides, which lie on the ground or a hand above it. */
+const stones: typeof scattered = (...a) => pare(a[0], () => scattered(...a), (_x, y) => y < -0.75);
 const crates = plainer(yard.crates), pallet = plainer(yard.pallet), landing = plainer(ways.landing), ramp = plainer(ways.ramp), stairs = plainer(ways.stairs), bridge = plainer(ways.bridge), building = plainer(buildings.building);
 /** A sign that still reads the right way round on the mirrored side. */
 function sign(f: Parameters<typeof signboard>[0], text: string, u: number, y: number, size: number, o: Parameters<typeof signboard>[5] = {}) {
@@ -79,10 +82,11 @@ function container(...a: Parameters<typeof boxed>) {
 function can(k: Kit, x: number, y: number, z: number, axis: "x" | "z", tint: number, L = 12.19) {
   const X1 = axis === "x", w = X1 ? L : 2.44, d = X1 ? 2.44 : L; k.box("profile", x, y + 0.1, z, w - 0.08, 2.46, d - 0.08, { tint, bevel: 0 }); for (const a of [-1, 1]) for (const b of [-1, 1]) k.box("shipPaint", x + a * (w / 2 - 0.08), y, z + b * (d / 2 - 0.08), 0.17, 2.6, 0.17, { tint, solid: false, bevel: 0 });
   for (const h of [0, 2.44]) for (const e of [-1, 1]) { k.box("shipPaint", x, y + h, z + e * (d / 2 - 0.05), w, 0.16, 0.1, { tint, solid: false, bevel: 0 }); k.box("shipPaint", x + e * (w / 2 - 0.05), y + h, z, 0.1, 0.16, d, { tint, solid: false, bevel: 0 }); } for (const e of [-0.7, -0.25, 0.25, 0.7]) k.box("plating", x + (X1 ? w / 2 + 0.02 : e), y + 0.1, z + (X1 ? e : d / 2 + 0.02), 0.05, 2.4, 0.05, { tint: 0xc0c8c8, solid: false, bevel: 0 });
+  seen(k, (g) => canDoors(g, x, y, z, X1, tint, L));
 }
 /** Aircraft skin crushed into cubes and piled, `rows` high. */
 function bales(k: Kit, x: number, z: number, yaw: number, n: number, rows = 2) {
-  const S = 1.25; plan.at({ x, z, yaw }, () => { for (let r = 0; r < rows; r++) for (let i = 0; i < n - r; i++) { const u = (i - (n - r - 1) / 2) * S * 1.03; k.box(k.pick(["stained", "plating", "plating"] as const), u, r * 0.98, k.rand(-0.06, 0.06), S, 0.97, S * 0.96, { yaw: k.rand(-0.05, 0.05), bevel: 0.09, tint: k.pick([0xe8ecee, 0xc8d0d4, 0xd8b8a8, 0xa8c0d0, 0xe0d8c0]) }); for (const e of [-0.35, 0.35]) k.box("plating", u + e, r * 0.98 - 0.004, 0, 0.04, 0.985, S * 0.99, { solid: false, bevel: 0, tint: 0x6a6258 }); } });
+  const S = 1.25; plan.at({ x, z, yaw }, () => { instead(k, () => { for (let r = 0; r < rows; r++) for (let i = 0; i < n - r; i++) { const u = (i - (n - r - 1) / 2) * S * 1.03; k.box(k.pick(["stained", "plating", "plating"] as const), u, r * 0.98, k.rand(-0.06, 0.06), S, 0.97, S * 0.96, { yaw: k.rand(-0.05, 0.05), bevel: 0.09, tint: k.pick([0xe8ecee, 0xc8d0d4, 0xd8b8a8, 0xa8c0d0, 0xe0d8c0]) }); for (const e of [-0.35, 0.35]) k.box("plating", u + e, r * 0.98 - 0.004, 0, 0.04, 0.985, S * 0.99, { solid: false, bevel: 0, tint: 0x6a6258 }); } }, (g) => { for (let r = 0; r < rows; r++) for (let i = 0; i < n - r; i++) { const u = (i - (n - r - 1) / 2) * S * 1.03, l = luck([u, r, 0], 75); placed(g, [u, r * 0.98, 0], l(-0.045, 0.045), () => crushed(g, 0, 0, S, 0.97, l, { lid: r === rows - 1 || i === 0 || i === n - r - 1, open: [...(i ? [] : [-1 as const]), ...(i < n - r - 1 ? [] : [1 as const])] })); } }); });
 }
 /** Part of an airliner on its own, its middle at x, z. */
 function piece(k: Kit, part: "nose" | "cabin" | "tail" | "left" | "right", x: number, y: number, z: number, yaw: number, o: Plane = {}) {
@@ -135,7 +139,7 @@ function train(k: Kit) {
     if (!seats) { for (const [u, v, a] of [[-0.95, -4, 0.2], [1.0, 1, -0.1], [-0.95, 4.6, 0]] as const) { k.prop("old_military_crate", x + u, TUBE, z + v, a + Math.PI / 2); if (v > 0) k.prop("cardboard_box_01", x + u, TUBE + 0.31, z + v, a); } }
     for (const e of [-1, 1]) if (i || e > 0) footholds(k, e < 0, x, z - 8.9, () => takeoff(k, [x - 0.7, z + e * 8.9 + (e > 0 ? 1.3 : 0)], [x + 0.7, z + e * 8.9 + (e > 0 ? 1.3 : 0)], LOG + (e > 0 ? 0.06 : 0)));
     // a springboard on the end of each roof: without it the gap is too far for a plain sprint
-    k.box("woodLight", x + Math.sign(-38 - x) * 0.3, LOG - 0.06, z + 8.8, 1.9, 0.12, 3, { tint: 0xd8c4a8, bevel: 0.02 });
+    k.box("woodLight", x + Math.sign(-38 - x) * 0.3, LOG - 0.06, z + 8.8, 1.9, 0.12, 3, { tint: 0xd8c4a8, bevel: 0.02 }); seen(k, (g) => { for (const u of [-1, 1]) for (const v of [7.6, 8.8]) { const q = x + Math.sign(-38 - x) * 0.3 + u * 0.8, d = Math.min(1.9, Math.abs(q - x)); g.box("wood", q, LOG - 1.95 + Math.sqrt(3.72 - d * d) - 0.04, z + v, 0.14, 1.95 - Math.sqrt(3.72 - d * d) - 0.02, 0.5, { bevel: 0, tint: 0x9a7a5c }); } });
     // boards from one to the next, and a way down to the ground beside them
     if (i + 1 < TRAIN.length) { const s = i % 2 ? 1 : -1, g = z + 10.5; landing(k, -40.2, -35.8, TUBE, g - 1.52, g + 1.52, { kind: "wood", legs: 0 }); for (const e of [-1, 1]) ramp(k, [-38 + e * 4.3, 0, g], [-38 + e * 2.2, TUBE, g], 2, { m: paint("woodLight", 0xd8c4a8) }); if (s > 0) barrels(k, [-33, 0, g - 3], 3); }
   });
@@ -166,7 +170,7 @@ function scrap(k: Kit) {
 function strip(k: Kit) {
   for (const [x, z, a, s] of [[83, 26, -1.75, 0xb43a32], [82, 42, -1.5, 0x2f5f8f], [84, 58, -1.65, 0xd98a2a], [81.5, 92, -1.2, 0x4a7a4a]] as const) smallPlane(k, [x, 0, z], a, { stripe: s, worn: 0.35 }); smallPlane(k, [84, 0.2, 108], 0.8, { stripe: 0x2f5f8f, worn: 0.8, roll: 0.2 });
   // the flying club that went first
-  building(k, { x0: 75, x1: 87.4, z0: 68, z1: 78, floors: 1, style: { ...buildings.STYLES.shed, roof: { kind: "flat", m: paint("tarRoof") }, storey: 3.6 }, doors: [["x-", 73], ["z-", 81], ["z+", 78]], windows: [["x-", 70.4], ["z-", 77.4]], stairs: [{ side: "x+", from: 69.4, toward: "+" }], dress: ["office"] }); sign({ k, side: "x-", at: 75 }, "FLYING CLUB", 73, 2.75, 0.42, { board: paint("wood", 0xb43a32) });
+  building(k, { x0: 75, x1: 87.4, z0: 68, z1: 78, floors: 1, style: { ...buildings.STYLES.shed, roof: { kind: "flat", m: paint("tarRoof") }, storey: 3.6 }, doors: [["x-", 73], ["z-", 81], ["z+", 78]], windows: [["x-", 70.4], ["z-", 77.4]], stairs: [{ side: "x+", from: 69.4, toward: "+" }], dress: ["office"] }); sign({ k, side: "x-", at: 75 }, "FLYING CLUB", 73, 2.75, 0.42, { board: paint("wood", 0xb43a32) }); seen(k, clubroom);
   tank(k, 77, 0, 51, { r: 1.5, high: 2.6, legs: 0, steel: true }); tank(k, 77, 0, 55, { r: 1.5, high: 2.6, legs: 0, steel: true, tint: 0xd8c8a0 }); pallet(k, [73, 0, 35], 0.2, { load: "sacks" }); crates(k, [73, 0, 86], 0.6, 4); barrels(k, [73, 0, 19], 5); bales(k, 74, 101, 0.3, 4); bales(k, 58, 122, 0.1, 5); car(k, [74, 0, 63], 0.1, { kind: "estate", worn: 0.6, tint: 0x8aa4a0 }); boxTruck(k, [75, 0, 118], 2.6, { tint: 0xb43a32, box: 0xd8dcd8, open: true, worn: 0.5 }); container(k, 88, 0, 122, 12.19, "z", { tint: 0x3f7f86, open: true });
   // ways over the wash, and things that rolled into it
   for (const z of [30, 84]) { const x = washX(z); bridge(k, [x - 6.4, 0.03, z], [x + 6.4, 0.03, z], { kind: "plank", w: 2.6, bed: -2.4 }); }
@@ -204,14 +208,14 @@ function stack(k: Kit) {
   { const y = H * 2; landing(k, cx - 2, cx + 2, y + 0.02, a - 4, a, { tint: 0xc89a40 }); landing(k, cx + 2, cx + 3.6, y + 0.02, a - D, 6.7, { tint: 0xc89a40 }); landing(k, cx - 3.6, cx - 2, y + 0.02, a - D, 6.7, { tint: 0xc89a40 }); landing(k, cx - 2, cx + 2, y + 0.02, b + 0.1, 6.7, { tint: 0xc89a40 }); for (const e of [-1, 1]) rail(k, [cx + e * 2.04, y, a], [cx + e * 2.04, y, b + 0.1], "iron", 0xc89a40); rail(k, [cx - 2, y, b + 0.14], [cx + 2, y, b + 0.14], "iron", 0xc89a40); }
   // the roof
   const y = H * 4, w = { kind: "steel" as const, tint: 0xc89a40 }; landing(k, cx - 6.4, cx, y + 0.02, -6.7, 6.7, w); landing(k, cx + 1.6, cx + 6.4, y + 0.02, -6.7, 6.7, w); landing(k, cx, cx + 1.6, y + 0.02, -6.7, a, w); landing(k, cx, cx + 1.6, y + 0.02, b - 0.8, 6.7, w); rail(k, [cx + 0.02, y, a + 0.1], [cx + 0.02, y, b - 0.8], "iron", 0xc89a40); rail(k, [cx + 1.6, y, a + 0.1], [cx + 1.6, y, b - 0.8], "iron", 0xc89a40); rail(k, [cx, y, b - 0.8], [cx + 1.6, y, b - 0.8], "iron", 0xc89a40);
-  for (const t of [1, 3]) for (const [px, pz] of [[-6.4, -4.2], [6.4, -4.2], [-6.4, 4.2], [6.4, 4.2]] as const) k.box("enamel", cx + px, H * t - 0.6, pz, 0.2, H * 0.98, 0.2, { tint: 0xc89a40 });
+  for (const t of [1, 3]) for (const [px, pz] of [[-6.4, -4.2], [6.4, -4.2], [-6.4, 4.2], [6.4, 4.2]] as const) instead(k, () => k.box("enamel", cx + px, H * t - 0.6, pz, 0.2, H * 0.98, 0.2, { tint: 0xc89a40 }), (g) => g.slab("enamel", cx + px - 0.1, cx + px + 0.1, H * t - 0.12, H * t - 0.6 + H * 0.98, pz - 0.1, pz + 0.1, { tint: 0xc89a40 }));
   fin(k, cx, y - 0.3, -5.6, Math.PI / 2, 9.6, [0xd06a2c, 0xd06a2c, 0xf0ece0, 0xd06a2c, 0xd06a2c], { disc: 0xf0ece0 }); fin(k, cx - 5.4, y - 0.3, 1.6, 0.12, 7.6, [0x2f7f8f, 0x2f7f8f, 0xe8d8a0, 0x2f7f8f], { disc: 0xe8d8a0 }); fin(k, cx + 5.4, y - 0.3, 1.2, -0.1, 8.4, [0xb03a34, 0xf4f0e4, 0xb03a34, 0xb03a34], { disc: 0xf0c048 }); fin(k, cx - 1.6, y - 0.3, 5.7, Math.PI / 2 + 0.06, 7, [0x3a4a8a, 0x3a4a8a, 0xf0c048], { disc: 0xf0c048 });
   for (const [x, z] of [[-3.4, -3], [3.6, -2.6], [3.5, 4.2], [-3.2, 3.6]] as const) k.prop("old_military_crate", cx + x, y + 0.02, z, 0.2 + x);
   for (const e of [-1, 1]) { plan.post([cx + 3.4, y, e * 2.2], [cx + 4, y, e * 4.6], { marksman: true }); plan.post([cx - 3.4, y, e * 2.2], [cx - 3.8, y, e * 4.6], { marksman: true }); plan.post([cx + 5.4, H, e * 1.6], [cx + 5.8, H, e * 3.2]); plan.post([cx - 7, TUBE, e * 5], [cx - 7, TUBE, e * 8]); }
 }
 function tower(k: Kit) {
   const cx = 80, y = 10.8, W = 4.5, G = 6.1, st: buildings.Style = { ...buildings.STYLES.modern, wall: paint("concrete", 0xf0e6d8), upper: paint("concrete", 0xf0e6d8), storey: 3.6, window: { ...buildings.STYLES.modern.window, w: 1.1, h: 1.5, every: 4.4 } };
-  building(k, { x0: cx - W, x1: cx + W, z0: -W, z1: W, floors: 3, style: st, doors: [["x-", 0], ["z-", cx - 2], ["z+", cx - 2]], windows: [["z-", cx - 1, 1], ["z+", cx - 1, 1], ["x-", 0, 2]], stairs: [{ side: "x+", from: -3.4, toward: "+" }], head: "open", bare: ["x-", "x+", "z-", "z+"], dress: ["office", "store", "office"] });
+  const walls = building(k, { x0: cx - W, x1: cx + W, z0: -W, z1: W, floors: 3, style: st, doors: [["x-", 0], ["z-", cx - 2], ["z+", cx - 2]], windows: [["z-", cx - 1, 1], ["z+", cx - 1, 1], ["x-", 0, 2]], stairs: [{ side: "x+", from: -3.4, toward: "+" }], head: "open", bare: ["x-", "x+", "z-", "z+"], dress: ["office", "store", "office"] }); seen(k, (g) => { weathered(g, walls, { grime: 1, streaks: 1, cracks: 0.7, fade: 0.8 }); dado(g, [["x-", cx - W, -W, W, 0], ["z-", -W, cx - W, cx + W, cx - 2], ["z+", W, cx - W, cx + W, cx - 2], ["x+", cx + W, -W, W, null]], 0xb8583a); cab(g, cx, y); });
   for (const [a, b, c, d] of [[-G, G, -G, -W], [-G, G, W, G], [-G, -W, -W, W], [W, G, -W, W]] as const) k.slab("concrete", cx + a, cx + b, y - 0.3, y, c, d, { bevel: 0, tint: 0xe8dccc }); for (const [a, b] of [[[-G, -G], [G, -G]], [[-G, G], [G, G]], [[-G, -G], [-G, G]], [[G, -G], [G, G]]] as [V2, V2][]) rail(k, [cx + a[0] * 0.99, y, a[1] * 0.99], [cx + b[0] * 0.99, y, b[1] * 0.99], "iron", 0xf0ece0);
   // the cab: waist-high wall, posts, no glass left in it
   const C = 4.3; for (const e of [-1, 1]) { k.wall("concrete", "x", e * C, cx - C, cx + C, y, y + 0.95, 0.2, [], { tint: 0xd06a2c }); k.wall("concrete", "z", cx + e * C, -C, C, y, y + 0.95, 0.2, e < 0 ? [{ at: 0, w: 1.5, h: 2 }] : [], { tint: 0xd06a2c }); for (const u of [-C, -C / 3, C / 3, C]) { k.box("enamel", cx + u, y + 0.95, e * C, 0.16, 2, 0.16, { tint: 0x3a4044 }); if (Math.abs(u) < C) k.box("enamel", cx + e * C, y + 0.95, u, 0.16, 2, 0.16, { tint: 0x3a4044 }); } }
@@ -234,6 +238,7 @@ function shed(k: Kit) {
   plane(k, [cx, 0, -2], 0, { gear: true, airline: 2, worn: 0.5, parts: ["cabin", "left"], stripe: 0xf0c048, tint: 0xf4f0e4, seats: false }); piece(k, "nose", cx + 9, 0, 11.5, -0.7, { stripe: 0xf0c048, tint: 0xf4f0e4 }); stairs(k, cx + 5.6, 0, 5.02, "x-", 1.6, GEAR - 0.78, { kind: "iron", rails: [1, -1] }); ramp(k, [cx, 0, -15.4], [cx, GEAR - 0.78, -11], 2, { m: paint("plating", 0xd0d4d4) }); ramp(k, [cx, 0, 11.4], [cx, GEAR - 0.78, 7], 2, { m: paint("plating", 0xd0d4d4) });
   gantry(k, [x0 + 1, 16.4], [x1 - 1, 16.4], 0, 6.4, { hoist: 0.4 }); gantry(k, [x0 + 1, -16.4], [x1 - 1, -16.4], 0, 6.4, { hoist: 0.6 }); for (const e of [-1, 1]) { bales(k, cx - 12, e * 8, 1.5, 4, 2); engine(k, cx + 12, e * -8, 0.4 * e, 0xf0c048); k.prop("tool_cart", cx + 7, 0.03, e * 3.4, 1); k.prop("portable_welding_cart", cx - 5, 0.03, e * 6, 0); crates(k, [cx - 13, 0.03, e * 18], 0, 5); barrels(k, [cx + 14.6, 0.03, e * 19], 4); for (const x of [cx - 8, cx + 8]) for (const z of [e * 4, e * 18.4]) tubeLight(k, x, H - 0.3, z, 2.4, "z"); }
   for (const x of [cx - 9, cx + 9]) for (const z of [-14, 0, 14]) k.lamp([x, H - 1.2, z], 0xfff0d8, 70, 17);
+  seen(k, (g) => cutting(g, { x0, x1, L, H, top }));
   // up to the roof from outside, one stair for each side
   for (const e of [-1, 1]) plan.at(e < 0 ? { yaw: Math.PI, flip: true } : {}, () => { const [sx, sy, sz] = switchback(k, x1 + 1.1, 0, 7.4, H + 0.1); landing(k, x1 + 0.1, sx + 0.7, sy, sz - 1.5, sz, { rails: ["x1", "z0"], legs: 0 }); plan.post([x1 - 5, H + 1.5, 6.6], [x1 - 3, H + 0.85, 9.6]); });
   sign({ k, side: "x+", at: x1 + 0.1 }, "PLANES BOUGHT", 0, 6.0, 0.9, { board: paint("wood", 0xb03a34) }); sign({ k, side: "x+", at: x1 + 0.1 }, "NONE SOLD", 17.4, 6.2, 0.9, { board: paint("wood", 0xb03a34) });
