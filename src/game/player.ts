@@ -30,8 +30,8 @@ const RISER = 0.45, /** how far short of a step's face your middle is when your 
 const HANG = 0.6;
 /** Carving: turn into the strafe key in the air, at least this fast (rad/s), and speed builds by CARVE m/s each second. */
 const CARVE = 3, TURNING = 0.35;
-/** Stamina, as shares of a full bar. Walking, sprinting and hopping are free; the hard sprint drains it and slides and dives each take a bite. */
-const HARD = 1.28, DRAIN = 0.3, SLIDE_COST = 0.26, PUSH_COST = 0.12, DIVE_COST = 0.3, REFILL = 0.32, REST = 0.55;
+/** Stamina, as shares of a full bar. Walking, sprinting and hopping are free; the hard sprint drains it and slides, dives and double jumps each take a bite. */
+const HARD = 1.28, DRAIN = 0.3, SLIDE_COST = 0.26, PUSH_COST = 0.12, DIVE_COST = 0.3, DOUBLE_COST = 0.25, REFILL = 0.32, REST = 0.55;
 /** Jumping off a wall: how fast it sends you away at least, and how much of each jump is left when you use the same wall again. */
 const SHOVE = 6.5, TIRED = 0.7;
 /** Pressing sprint again just after hopping out of a slide. */
@@ -223,7 +223,7 @@ export class Player {
       if (this.buffered > 0 && this.coyote > 0) this.jump();
       else if (this.buffered > 0 && this.tryMantle(wish)) return;
       else if (this.buffered > 0 && this.legs === "flow" && m.since > 0.08 && this.kick(wish, mob)) { /* off the wall, or about to be */ }
-      else if (this.buffered > 0 && this.legs === "flow" && this.jumps > 0 && m.since > 0.08) { this.jumps--; this.jump(JUMP * 0.95); vel.addScaledVector(wish, 1.6); this.onEvent("double", 1); }
+      else if (this.buffered > 0 && this.legs === "flow" && this.jumps > 0 && m.since > 0.08 && this.spend(DOUBLE_COST)) { this.jumps--; this.jump(JUMP * 0.95); vel.addScaledVector(wish, 1.6); this.onEvent("double", 1); }
       if (holdJump && fwd > 0 && vel.y < 7 && this.move.at === "air" && this.tryMantle(wish)) return;
     } else if (m.at === "wall") {
       vel.y += ((m.since < 0.25 ? 0.8 : -1.2) - vel.y) * (1 - Math.exp(-7 * dt)) - (m.since > 1.1 ? 9 * dt : 0);
@@ -421,15 +421,9 @@ export class Player {
   }
   /** Gives at the knees, as though you'd dropped into place. Only the picture feels it. */
   buckle(push: number) { this.dipV += push; }
-  /** Leaves here and arrives there still doing what you were doing: a slide comes out a slide, a hop comes down as one, and your speed goes the way you went. Returns the spot left behind. */
+  /** Leaves here and arrives there, at rest. Returns the spot left behind. */
   stepTo(to: THREE.Vector3): THREE.Vector3 {
-    const from = this.pos.clone(), s = this.speed, way = new THREE.Vector3(to.x - from.x, 0, to.z - from.z), m = this.move;
-    if (way.lengthSq() > 0.25 && s > 0.01) { way.normalize(); this.vel.x = way.x * s; this.vel.z = way.z * s; }
-    this.pos.copy(to); this.vel.y = 0;
-    // A slide starts over at its usual rub, so it never gets the easy first moment of a fresh one for nothing. Off a wall, a rope or a ledge you come out falling.
-    if (m.at === "slide") this.move = { at: "slide", since: 0.2 };
-    else if (m.at !== "ground" && m.at !== "air") this.move = { at: "air", since: 0.3, dived: false };
-    this.onEvent("blink", 1); return from;
+    const from = this.pos.clone(); this.pos.copy(to); this.vel.set(0, 0, 0); this.crouched = this.slideNext = false; this.buffered = 0; this.move = { at: "ground" }; this.onEvent("blink", 1); return from;
   }
   private present(dt: number, side: number, aiming: number) {
     const k = (r: number) => 1 - Math.exp(-r * dt);

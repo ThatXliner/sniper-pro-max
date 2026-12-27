@@ -200,7 +200,7 @@ export class Feet {
     // slides into the cover it's running for
     if (o.home && this.spent !== w && a.total > 3 && a.total < 7 && a.straight > a.total * 0.75 && stamina > SLIDE) { this.spent = w; return r < (o.mood === "bolt" ? 0.95 : taste.slide) ? (stamina > DIVE && this.knows("dive") && Math.random() < taste.dive * (o.mood === "bolt" ? 1.2 : 0.4) && a.total > 5 ? this.start("dive", this.dive(...this.toward(p!))) : this.start("slide", this.slide(true))) : null; }
     // and round a corner, before anyone holding it is ready
-    if (a.corner && !a.corner.via && a.bend > 0.6 && a.straight > 1.3 && a.straight < 3.2 && a.after > 3 && this.spent !== a.corner && stamina > SLIDE) { this.spent = a.corner; return r < taste.slide * 0.8 ? this.start("round", this.slide()) : null; }
+    if (a.corner && !a.corner.via && a.bend > 0.6 && a.straight > 1.3 && a.straight < 3.2 && a.after > 3 && this.spent !== a.corner && stamina > SLIDE) { this.spent = a.corner; return r < taste.slide * 0.8 ? this.start("slide", this.slide()) : null; }
     if (o.mood === "bolt" && this.fled !== w && a.straight > 3.5 && stamina > SLIDE) { this.fled = w; return this.start("slide", this.slide()); }
     if (t < this.next || a.straight < 7.5) return null; this.next = t + 0.5 + Math.random() * 1.3;
     if (o.mood === "bolt" && stamina > SLIDE) return this.start("slide", this.slide());
