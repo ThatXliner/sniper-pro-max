@@ -182,7 +182,7 @@ export const PARTS: Part[] = [
   { id: "longscope", slot: "optic", name: "Long range", note: "Up to twice the zoom. Slower to raise.", fit: (r) => ({ scope: "mildot", zoom: [r.zoom[0] * 1.5, Math.max(r.zoom[1], r.zoom[0] * 1.4) * 1.9], ads: r.ads * (r.scope === "none" ? 1.6 : 1.2) }) },
   { id: "suppressor", slot: "muzzle", name: "Suppressor", note: "They can't hear you fire, and take longer to find you. No flash. Slower bullet.", fit: (r) => ({ suppressed: true, velocity: r.velocity * 0.85, notice: (r.notice ?? 0) + 0.45 }) },
   { id: "brake", slot: "muzzle", name: "Muzzle brake", note: "Half the kick. Loud, so they find you sooner.", fit: (r) => ({ kick: r.kick * 0.5, notice: (r.notice ?? 0) - 0.12 }) },
-  { id: "bipod", slot: "under", name: "Bipod", note: "Crouch and stay put: no sway, little kick. Heavier.", fit: (r) => ({ bipod: true, move: r.move * 0.95 }) },
+  { id: "bipod", slot: "under", name: "Bipod", note: "No scope sway. Crouch and stay put for little kick. Heavier.", fit: (r) => ({ bipod: true, move: r.move * 0.95 }) },
   { id: "foregrip", slot: "under", name: "Foregrip", note: "Scopes in faster, kicks a little more.", fit: (r) => ({ ...raise(r, 0.8), kick: r.kick * 1.12 }) },
   { id: "laser", slot: "under", name: "Laser", note: "Much tighter from the hip. They can see it too.", fit: (r) => ({ laser: true, hipSpread: r.hipSpread * 0.4, notice: (r.notice ?? 0) - 0.1 }) },
   { id: "tracker", slot: "under", listed: true, name: "Ballistic tracker", note: "Scoped in, marks where to aim for the head you're looking at. Heavy and lopsided: slower to raise, kicks harder.", fit: (r) => ({ tracker: true, ads: r.ads * 1.15, move: r.move * 0.97, kick: r.kick * 1.25 }) },

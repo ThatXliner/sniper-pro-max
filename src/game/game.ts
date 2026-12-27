@@ -901,7 +901,7 @@ export class Game {
       this.recoil.settle(dt); this.drop = Math.max(0, this.drop - dt / 0.85);
       this.shake = Math.min(1.4, this.shake * Math.exp(-7.5 * dt)); 
     }
-    const sway = r.scope === "none" ? 0 : (this.braced(r) ? 0.06 : picture(r) ? 1 : 0.4) * e * (0.35 + Math.min(1, p.speed / 6) * 0.5) * 0.0021, sk = this.shake * this.shake * 0.02 * s.shake * (1 - e * 0.55), deg = Math.PI / 180;
+    const sway = r.scope === "none" || r.bipod ? 0 : (picture(r) ? 1 : 0.4) * e * (0.35 + Math.min(1, p.speed / 6) * 0.5) * 0.0021, sk = this.shake * this.shake * 0.02 * s.shake * (1 - e * 0.55), deg = Math.PI / 180;
     const bobY = Math.sin(p.gait) * 0.02 * (1 + 0.5 * this.heft) * p.bobAmp * (1 - e * 0.85), pitch = p.pitch + this.recoil.up * deg + (Math.sin(t * 1.13) + Math.sin(t * 2.31) * 0.4) * sway + (Math.random() - 0.5) * sk, yaw = p.yaw - this.recoil.right * deg + (Math.cos(t * 0.83) + Math.sin(t * 1.71) * 0.4) * sway + (Math.random() - 0.5) * sk;
     this.cam.position.copy(p.eyePos()); this.cam.position.y += bobY + p.dip * 0.22 - this.fallRoll * 1.1; this.cam.rotation.set(pitch, yaw, p.roll * (1 - e * 0.6) + this.fallRoll + this.thump.roll(s.shake), "YXZ"); this.cam.updateProjectionMatrix();
     if (this.drop > 0) { const d = this.drop * this.drop * (3 - 2 * this.drop); this.cam.position.addScaledVector(new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw)), d * 9).setY(this.cam.position.y + d * 24); this.cam.rotation.x -= d * 1.05; }
