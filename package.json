@@ -6,10 +6,10 @@
   "scripts": {
     "dev": "bun run live & vite",
     "live": "bun --watch server/main.ts --port 8102 --root public",
-    "build": "tsc --noEmit && vite build && bun tools/blog.ts",
+    "build": "tsrs --noEmit && vite build && bun tools/blog.ts",
     "blog": "bun tools/blog.ts",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "assets": "bun tools/fetch-assets.ts",
     "irs": "bun tools/fetch-irs.ts",
     "bake": "bun tools/bake.ts",
@@ -32,6 +32,7 @@
     "@types/three": "^0.188.0",
     "playwright-core": "^1.66.1",
     "sharp": "^0.35.6",
+    "tsrs": "^7.1.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"
   }
