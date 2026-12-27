@@ -13,11 +13,11 @@ import { gantry, pipes, tank } from "../parts/steel";
 import * as vehicles from "../parts/vehicles";
 import * as ways from "../parts/ways";
 import * as yard from "../parts/yard";
-import { luck, pare, seen } from "../parts/hand";
+import { luck, pare, seen, sizes } from "../parts/hand";
 import { plane, standing, turbofan, type Badge, type Plane } from "./boneyard/planes";
 import { face } from "./boneyard/skin";
-import { barrel, mouths, swap } from "./boneyard/solid";
-import { cab, canDoors, clubroom, crushed, cutting, dado, weathered } from "./boneyard/works";
+import { barrel, mouths, squared, swap } from "./boneyard/solid";
+import { cab, canDoors, clubroom, crushed, cutting, dado, parquet, weathered } from "./boneyard/works";
 
 /*
  * Where airliners go when nobody wants them. Teams start at the z ends and everything mirrors across z = 0, except the livery.
@@ -70,7 +70,7 @@ function engine(k: Kit, x: number, z: number, yaw: number, tint = 0xc8ccd0) {
   });
 }
 /** Most of the triangles in small things are edges rounded by a centimetre or less, which nobody can make out. In here those come square. */
-function square(k: Kit, make: () => void) { const own = k.box; k.box = function (s, x, y, z, w, h, d, o = {}) { own.call(this, s, x, y, z, w, h, d, (o.bevel ?? 1) < 0.018 ? { ...o, bevel: 0 } : o); }; try { make(); } finally { k.box = own; } }
+function square(k: Kit, make: () => void) { const own = k.box; k.box = function (s, x, y, z, w, h, d, o = {}) { if (Math.min(o.bevel ?? 1, w / 4, h / 4, d / 4) < 0.018) squared(this, s, x, y, z, w, h, d, o); else own.call(this, s, x, y, z, w, h, d, o); }; try { make(); } finally { k.box = own; } }
 /** A shipping container. Its roof and ceiling are pressed 16 mm deep, which shows as well on the scan as folded, and costs hundreds of triangles less. */
 function container(...a: Parameters<typeof boxed>) {
   const k = a[0], own = k.poly, lids = new Map<number, [V3, V3, number]>(); k.poly = function (s, pts, n, uv, tint, solid, soup) {
@@ -192,7 +192,7 @@ function camp(k: Kit) {
   wires(k, [-X + 0.6, 143.4], [X - 0.6, 143.4]); for (const s of [-1, 1]) wires(k, [s * (X - 0.6), 1.5], [s * (X - 0.6), 143.4]); poles(k, land, [[-91, 140], [-91, 96], [-91, 52], [-91, 8]]);
 }
 function dress(k: Kit) {
-  for (let i = 0; i < 90; i++) { const x = k.rand(-X + 3, X - 3), z = k.rand(3, Z - 3); if (Math.abs(x + 6) < 11 && k.rand() > 0.15) continue; if (k.rand() < 0.5) k.prop("wild_rooibos_bush", x, land.y(x, z) - 0.03, z, k.rand(0, 6), k.rand(0.3, 0.75)); else clump(k, land.at(x, z), "straw", k.rand(0.8, 1.6)); }
+  for (let i = 0; i < 90; i++) { const x = k.rand(-X + 3, X - 3), z = k.rand(3, Z - 3); if (Math.abs(x + 6) < 11 && k.rand() > 0.15) continue; if (k.rand() < 0.5) k.prop("wild_rooibos_bush", x, land.y(x, z) - 0.03, z, k.rand(0, 6), k.rand(0.3, 0.75)); else { const grow = () => clump(k, land.at(x, z), "straw", k.rand(0.8, 1.6)); if (x > -90 && x < -56 && z < 22) swap(k, grow, () => {}); else grow(); } }
   for (const [x, z] of [[-24, 74], [21, 112], [57, 48], [-50, 120], [70, 112], [-48, 50], [20, 20], [-20, 118]] as const) stones(k, land, x, z, 3, 9); deadTree(k, land.at(71, 45), { h: 5 }); deadTree(k, land.at(-49, 103), { h: 4.4 });
 }
 
@@ -216,7 +216,7 @@ function stack(k: Kit) {
 }
 function tower(k: Kit) {
   const cx = 80, y = 10.8, W = 4.5, G = 6.1, st: buildings.Style = { ...buildings.STYLES.modern, wall: paint("concrete", 0xf0e6d8), upper: paint("concrete", 0xf0e6d8), storey: 3.6, window: { ...buildings.STYLES.modern.window, w: 1.1, h: 1.5, every: 4.4 } };
-  const walls = building(k, { x0: cx - W, x1: cx + W, z0: -W, z1: W, floors: 3, style: st, doors: [["x-", 0], ["z-", cx - 2], ["z+", cx - 2]], windows: [["z-", cx - 1, 1], ["z+", cx - 1, 1], ["x-", 0, 2]], stairs: [{ side: "x+", from: -3.4, toward: "+" }], head: "open", bare: ["x-", "x+", "z-", "z+"], dress: ["office", "store", "office"] }); seen(k, (g) => { weathered(g, walls, { grime: 1, streaks: 1, cracks: 0.7, fade: 0.8 }); dado(g, [["x-", cx - W, -W, W, 0], ["z-", -W, cx - W, cx + W, cx - 2], ["z+", W, cx - W, cx + W, cx - 2], ["x+", cx + W, -W, W, null]], 0xb8583a); cab(g, cx, y); });
+  const walls = building(k, { x0: cx - W, x1: cx + W, z0: -W, z1: W, floors: 3, style: st, doors: [["x-", 0], ["z-", cx - 2], ["z+", cx - 2]], windows: [["z-", cx - 1, 1], ["z+", cx - 1, 1], ["x-", 0, 2]], stairs: [{ side: "x+", from: -3.4, toward: "+" }], head: "open", bare: ["x-", "x+", "z-", "z+"], dress: ["office", "store", "office"] }); seen(k, (g) => { weathered(g, walls, { grime: 1, streaks: 1, cracks: 0.7, fade: 0.8 }); dado(g, [["x-", cx - W, -W, W, 0], ["z-", -W, cx - W, cx + W, cx - 2], ["z+", W, cx - W, cx + W, cx - 2], ["x+", cx + W, -W, W, null]], 0xb8583a); cab(g, cx, y); parquet(g, cx); });
   for (const [a, b, c, d] of [[-G, G, -G, -W], [-G, G, W, G], [-G, -W, -W, W], [W, G, -W, W]] as const) k.slab("concrete", cx + a, cx + b, y - 0.3, y, c, d, { bevel: 0, tint: 0xe8dccc }); for (const [a, b] of [[[-G, -G], [G, -G]], [[-G, G], [G, G]], [[-G, -G], [-G, G]], [[G, -G], [G, G]]] as [V2, V2][]) rail(k, [cx + a[0] * 0.99, y, a[1] * 0.99], [cx + b[0] * 0.99, y, b[1] * 0.99], "iron", 0xf0ece0);
   // the cab: waist-high wall, posts, no glass left in it
   const C = 4.3; for (const e of [-1, 1]) { k.wall("concrete", "x", e * C, cx - C, cx + C, y, y + 0.95, 0.2, [], { tint: 0xd06a2c }); k.wall("concrete", "z", cx + e * C, -C, C, y, y + 0.95, 0.2, e < 0 ? [{ at: 0, w: 1.5, h: 2 }] : [], { tint: 0xd06a2c }); for (const u of [-C, -C / 3, C / 3, C]) { k.box("enamel", cx + u, y + 0.95, e * C, 0.16, 2, 0.16, { tint: 0x3a4044 }); if (Math.abs(u) < C) k.box("enamel", cx + e * C, y + 0.95, u, 0.16, 2, 0.16, { tint: 0x3a4044 }); } }
@@ -245,8 +245,12 @@ function shed(k: Kit) {
   sign({ k, side: "x+", at: x1 + 0.1 }, "PLANES BOUGHT", 0, 6.0, 0.9, { board: paint("wood", 0xb03a34) }); sign({ k, side: "x+", at: x1 + 0.1 }, "NONE SOLD", 17.4, 6.2, 0.9, { board: paint("wood", 0xb03a34) });
   for (const e of [-1, 1]) { plan.post([cx - 9, 0.03, e * 18], [cx - 6.6, 0.03, e * 19]); plan.post([cx + 9.6, 0.03, e * 19.6], [cx + 6.8, 0.03, e * 20.2]); plan.post([x1 - 1.6, 0.03, e * 6], [x1 - 1.4, 0.03, e * 3.2]); plan.post([cx, GEAR - 0.78, e * 3], [cx, GEAR - 0.78, e * 6.4]); }
 }
+/** The desert, without what lies under the floor of the shed. Feet and the bake keep that. */
+function bareGround(k: Kit) {
+  const was = sizes(k); land.build(k); for (const s of ["grit", "sand", "cracked"] as const) { const b = k.batches.get(s), i0 = was.get(s)?.[1] ?? 0; if (!b) continue; const { idx, pos } = b, under = (i: number) => { const x = pos[i * 3]!, z = pos[i * 3 + 2]!; return x >= -90 && x <= -56 && z >= -22 && z <= 22; }; let w = i0; for (let i = i0; i < idx.length; i += 3) { const [a, c, d] = [idx[i]!, idx[i + 1]!, idx[i + 2]!]; if (under(a) && under(c) && under(d)) continue; idx[w++] = a; idx[w++] = c; idx[w++] = d; } idx.length = w; }
+}
 function middle(k: Kit) {
-  parked(k, 0, 0); stack(k); tower(k); shed(k); land.build(k);
+  parked(k, 0, 0); stack(k); tower(k); shed(k); bareGround(k);
   bridge(k, [washX(0) - 6.4, 0.03, 0], [washX(0) + 6.4, 0.03, 0], { kind: "steel", w: 3, bed: -2.4 });
   engine(k, 12, 0, 0.1, 0xf0c048); for (const e of [-1, 1]) { bales(k, 21, e * 7, 1.57, 4); bales(k, -23.5, e * 3.4, 1.57, 3); crates(k, [-28, 0, e * 9], 0.3 * e, 5); bales(k, -51, e * 9, 1.5, 3); barrels(k, [52, 0, e * 6], 4); car(k, [70.5, 0, e * 9], 0.3 * e, { worn: 0.5 }); }
   horizon(k, "mountains", { r: 330, tint: 0xf0c49a, high: 0.5 });

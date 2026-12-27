@@ -1,5 +1,5 @@
 /** What the airliners here are drawn with: bent sheets, things turned about z, and wing sections. All of it is only looked at, and all of it lies just inside the solid shapes, so bullet holes show. */
-import { vertex, type Batch, type Kit } from "../../kit";
+import { linear, vertex, type Batch, type Kit } from "../../kit";
 import { MARKS, MARK_SHEET, type MarkId } from "../../marks";
 import { batch, cross, hash, lerp, mix, noise, rgb, sub, unit, type V2, type V3 } from "../../parts/mesh";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
@@ -8,10 +8,11 @@ export const DEG = Math.PI / 180, TAU = Math.PI * 2;
 export const times = (c: Readonly<V3>, f: number): V3 => [c[0] * f, c[1] * f, c[2] * f];
 /** Joins the last four corners into two triangles. */
 const four = (b: Batch) => { const q = b.pos.length / 3 - 4; b.idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
-/** A flat face from its corners, counter-clockwise as you look at it. */
-export function face(g: Kit, s: SurfaceId, p: V3[], tint: number | Readonly<V3>, uv?: V2[]) {
-  const n = unit(cross(sub(p[1]!, p[0]!), sub(p[2]!, p[0]!))), b = batch(g, s), t = surfaceOf(s).tile, c = typeof tint === "number" ? rgb(tint) : tint, q = b.pos.length / 3, [x, y, z] = n.map(Math.abs) as V3;
-  p.forEach((v, i) => { const w = uv?.[i] ?? (x > y && x > z ? [v[2], v[1]] : y > z ? [v[0], v[2]] : [v[0], v[1]]); vertex(b, v[0], v[1], v[2], n[0], n[1], n[2], w[0]! / t, w[1]! / t, c); }); for (let i = 1; i < p.length - 1; i++) b.idx.push(q, q + i, q + i + 1);
+/** A flat face from its corners, counter-clockwise as you look at it. `shade` darkens or lights each corner. */
+export function face(g: Kit, s: SurfaceId, p: V3[], tint: number | Readonly<V3>, uv?: V2[], shade?: readonly number[]) {
+  const a = p[0]!, d = p[1]!, e = p[2]!, ux = d[0] - a[0], uy = d[1] - a[1], uz = d[2] - a[2], vx = e[0] - a[0], vy = e[1] - a[1], vz = e[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l;
+  const b = batch(g, s), t = surfaceOf(s).tile, c = typeof tint === "number" ? linear(tint) : tint, q = b.pos.length / 3, x = Math.abs(nx), y = Math.abs(ny), z = Math.abs(nz), U = x > y && x > z ? 2 : 0, V = !U && y > z ? 2 : 1;
+  for (let i = 0; i < p.length; i++) { const v = p[i]!, w = uv?.[i]; vertex(b, v[0], v[1], v[2], nx, ny, nz, (w ? w[0] : v[U]!) / t, (w ? w[1] : v[V]!) / t, shade ? times(c, shade[i]!) : c); if (i > 1) b.idx.push(q, q + i - 1, q + i); }
 }
 /** The same, seen from both sides. Cloth already is. */
 export const sheet = (g: Kit, s: SurfaceId, p: V3[], tint: number, back = tint) => { face(g, s, p, tint); if (s !== "cloth") face(g, s, [...p].reverse(), back); };
@@ -22,11 +23,11 @@ export function crate(g: Kit, s: SurfaceId, x0: number, x1: number, y0: number, 
   if (has("y+")) face(g, s, [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], tint); if (has("y-")) face(g, s, [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], tint);
   if (has("z+")) face(g, s, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], tint); if (has("z-")) face(g, s, [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], tint);
 }
-/** An outline in y and z, drawn out from `x0` to `x1`. Corner by corner anticlockwise with z to the left. `open` leaves the last side off. */
+/** An outline in y and z, drawn out from `x0` to `x1`. Corner by corner clockwise with z to the left, and first the one every other can be seen from. `open` leaves the last side off. */
 export function drawn(g: Kit, s: SurfaceId, x0: number, x1: number, line: V2[], tint: number | ((i: number) => number), o: { open?: boolean; caps?: "both" | "x+" | "x-" | "none" } = {}) {
   const t = typeof tint === "number" ? () => tint : tint, n = line.length;
   for (let i = 0; i < n - (o.open ? 1 : 0); i++) { const [y, z] = line[i]!, [y2, z2] = line[(i + 1) % n]!; face(g, s, [[x0, y, z], [x1, y, z], [x1, y2, z2], [x0, y2, z2]], t(i)); }
-  if (o.caps !== "none" && o.caps !== "x-") face(g, s, line.map(([y, z]): V3 => [x1, y, z]), t(n)); if (o.caps !== "none" && o.caps !== "x+") face(g, s, line.map(([y, z]): V3 => [x0, y, z]).reverse(), t(n));
+  if (o.caps === "none") return; const [first, ...rest] = line as [V2, ...V2[]]; if (o.caps !== "x-") face(g, s, [first, ...rest.reverse()].map(([y, z]): V3 => [x1, y, z]), t(n)); if (o.caps !== "x+") face(g, s, line.map(([y, z]): V3 => [x0, y, z]), t(n));
 }
 
 // ---------------------------------------------------------------- round about z

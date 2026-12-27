@@ -1,8 +1,8 @@
-import { Turned, linear, type Kit } from "../../kit";
-import { cross, mix, placed, rgb, sub, type V2, type V3 } from "../../parts/mesh";
+import { Turned, linear, vertex, type Kit } from "../../kit";
+import { batch, cross, mix, placed, rgb, sub, type V2, type V3 } from "../../parts/mesh";
 import type { airliner } from "../../parts/vehicles";
 import { block8, flat, tube } from "../../shapes";
-import type { SurfaceId } from "../../surfaces";
+import { surfaceOf, type SurfaceId } from "../../surfaces";
 import { seen } from "../../parts/hand";
 
 /*
@@ -10,13 +10,20 @@ import { seen } from "../../parts/hand";
  * Building the plain ones whole and throwing the picture away took a quarter of the map's loading time, so in here only the solid triangles get made, the very same ones in the same order.
  */
 const SIDES = [[5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4], [4, 5, 7, 6], [1, 0, 2, 3]] as const;
+/** The eight corners of a box, as feet and bullets know it. */
+type Boxed = Parameters<Kit["box"]>;
+const corners = (x: number, y: number, z: number, w: number, h: number, d: number, R: Turned) => { const a = w / 2, b = h / 2, e = d / 2, cy = y + b, P: V3[] = []; for (let i = 0; i < 8; i++) { const lx = i & 1 ? a : -a, ly = i & 2 ? b : -b, lz = i & 4 ? e : -e; P.push([x + R.x(lx, ly, lz), cy + R.y(lx, ly, lz), z + R.z(lx, ly, lz)]); } return P; };
+const stops = (k: Kit, s: SurfaceId, P: V3[], c: Readonly<V3>, solid: boolean) => { for (const q of SIDES) { k.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, solid); k.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, solid); } };
+/** A box with square edges, and without the side it stands on when that's on the ground. */
+export function squared(k: Kit, s: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, o: NonNullable<Boxed[7]> = {}) {
+  const R = new Turned(o.yaw, o.pitch, o.roll), P = corners(x, y, z, w, h, d, R), c = linear(o.tint ?? 0xffffff), b = batch(k, s), tile = surfaceOf(s).tile, rests = y < 0.06 && !o.pitch && !o.roll, half = [w / 2, h / 2, d / 2] as const;
+  for (let q = 0; q < 6; q++) { if (q === 3 && rests) continue; const ax = q >> 1, sg = q & 1 ? -1 : 1, nx = ax === 0 ? sg : 0, ny = ax === 1 ? sg : 0, nz = ax === 2 ? sg : 0, X = R.x(nx, ny, nz), Y = R.y(nx, ny, nz), Z = R.z(nx, ny, nz), at = b.pos.length / 3; for (const i of SIDES[q]!) { const p = P[i]!, lx = i & 1 ? half[0] : -half[0], ly = i & 2 ? half[1] : -half[1], lz = i & 4 ? half[2] : -half[2]; vertex(b, p[0], p[1], p[2], X, Y, Z, (ax === 0 ? lz + z : lx + x) / tile, (ax === 1 ? lz + z : ly + y + half[1]) / tile, c); } b.idx.push(at, at + 1, at + 2, at, at + 2, at + 3); }
+  if (!k.drawnOnly) stops(k, s, P, c, o.solid ?? true);
+}
 /** In here boxes, polygons and cylinders leave their triangles and no picture. */
 export function solidly(k: Kit, make: () => void) {
   const { box, poly, cyl } = k;
-  k.box = (s, x, y, z, w, h, d, o = {}) => {
-    const R = new Turned(o.yaw, o.pitch, o.roll), a = w / 2, b = h / 2, e = d / 2, cy = y + b, c = linear(o.tint ?? 0xffffff), P: V3[] = []; for (let i = 0; i < 8; i++) { const lx = i & 1 ? a : -a, ly = i & 2 ? b : -b, lz = i & 4 ? e : -e; P.push([x + R.x(lx, ly, lz), cy + R.y(lx, ly, lz), z + R.z(lx, ly, lz)]); }
-    for (const q of SIDES) { k.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, o.solid ?? true); k.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, o.solid ?? true); }
-  };
+  k.box = (s, x, y, z, w, h, d, o = {}) => stops(k, s, corners(x, y, z, w, h, d, new Turned(o.yaw, o.pitch, o.roll)), linear(o.tint ?? 0xffffff), o.solid ?? true);
   k.poly = (s, pts, _n, _uv, tint = 0xffffff, solid = true, soup = true) => { if (soup) for (let i = 1, c = linear(tint); i < pts.length - 1; i++) k.tri(s, pts[0]!, pts[i]!, pts[i + 1]!, c, solid); };
   k.cyl = (s, x, y, z, r0, r1, h, seg = 14, o = {}) => {
     const c = linear(o.tint ?? 0xffffff), solid = o.solid ?? true, R = new Turned(o.yaw, o.pitch, o.roll), ring = (r: number, yy: number) => Array.from({ length: seg }, (_, i): V3 => { const a = (i / seg) * Math.PI * 2, lx = Math.cos(a) * r, lz = Math.sin(a) * r; return [x + R.x(lx, yy, lz), y + R.y(lx, yy, lz), z + R.z(lx, yy, lz)]; }), lo = ring(r0, 0), hi = ring(r1, h);

@@ -59,16 +59,17 @@ export function turbofan(g: Kit, at: V3, tint: number, l: Luck, o: { off?: boole
 const tyreAt = (g: Kit, x: number, r: number, z: number, w: number) => { const line: V2[] = [[r * 0.55, -w * 0.46], [r * 0.93, -w / 2], [r, -w * 0.28], [r, w * 0.28], [r * 0.93, w / 2], [r * 0.55, w * 0.46]]; placed(g, [x, r - 0.02, z], Math.PI / 2, () => { spin(g, "tyre", [0, 0, 0], line, 14, 0x4a4a4a); for (const e of [0, Math.PI]) placed(g, [0, 0, 0], e, () => spin(g, "paint", [0, 0, 0], (e > 0) === (x > 0) ? [[r * 0.6, w * 0.36], [0, w * 0.36]] : [[r * 0.6, w * 0.3], [r * 0.28, w * 0.36], [r * 0.22, w * 0.56], [0, w * 0.56]], 8, (j) => [0xb8bcbe, 0x8a8e90, 0x6a6e70][j]!)); }); };
 
 export function plane(k: Kit, p: V3, yaw: number, o: Plane = {}) {
-  airframe(k, p, yaw, o); seen(k, (g) => placed(g, p, yaw, () => build(g, o), { pitch: o.pitch, roll: o.roll }));
+  airframe(k, p, yaw, o); seen(k, (g) => placed(g, p, yaw, () => build(g, o, !p[1] && !o.gear), { pitch: o.pitch, roll: o.roll }));
 }
-function build(g: Kit, o: Plane) {
+/** `lies` on the ground, so nobody sees its keel. */
+function build(g: Kit, o: Plane, lies = false) {
   const bald = (o.worn ?? 0.5) > 0.7, has = (q: Part) => !o.parts || o.parts.includes(q), l = luck([0, 0, 0], 71), s: SurfaceId = bald ? "panel" : "paint", tint = o.tint ?? 0xf0f0ec, stripe = o.stripe ?? 0x2f5f8f, second = o.second ?? blend(stripe, 0xf0c048, 0.6), worn = 0.5 + (o.worn ?? 0.5) * 0.7, R = 1.95, cy = o.gear ? 3.35 : 1.85, F = cy - 0.78, old = aged(l(0, 60), worn);
   const hull = new Hull(cy, [[-17.6, 0.3, 1.05], [-16, 0.75, 0.85], [-13.5, 1.35, 0.45], [-11, 1.8, 0.12], [-9, R, 0], [10.2, R, 0], [11.6, 1.75, -0.06], [12.8, 1.35, -0.2], [13.7, 0.8, -0.38], [14.1, 0.25, -0.5], [14.17, 0.1, -0.52]], 0.9835);
   const style = bald ? 2 : Math.floor(l(0, 2)), belly = rgb(bald ? 0xb4b0a4 : 0xaeb4b8), main = rgb(tint), line = rgb(stripe), thin = rgb(second);
   const BAND = ROUND.slice(1).map((_, i): V3 => { const q = i < 15 ? i : 29 - i; if (q < 3) return style === 1 ? line : belly; if (q === 6) return line; if (q === 5 && style !== 1) return thin; if (q < 6) return style === 1 ? line : main; return main; });
   const paint = (i: number, a: number, z: number) => { const p: V3 = [Math.cos(a) * R, Math.sin(a) * R, z], up = Math.sin(a), f = old(p, up); return times(BAND[i]!, f); };
   if (has("cabin")) {
-    const Z = [-9, -8, -7, -2.5, 2.5, 7, 8, 9]; hull.lay(g, s, ROUND, Z, 0, paint, { skip: (i, j) => isDoor(i) && (j === 1 || j === 5) });
+    const Z = [-9, -8, -7, -2.5, 2.5, 7, 8, 9]; hull.lay(g, s, ROUND, Z, 0, paint, { skip: (i, j) => (lies && (!i || i === 29)) || (isDoor(i) && (j === 1 || j === 5)) });
     // panels that came off another one, or never got painted again
     for (let i = 0; i < 3; i++) { const q = l.pick([1, 2, 10, 11, 12, 15, 17, 18, 26, 27]), z = l(-6.4, 5), c = l.pick([ZINC, BARE, 0xb8bcb0, 0x8a9a6a, tint]); hull.lay(g, s, [ROUND[q]!, ROUND[q + 1]!, ROUND[q + 2]!], [z, z + l(0.7, 1.7)], 0.005, times(rgb(c), l(0.75, 0.95))); }
     for (const e of [-1, 1] as const) {
