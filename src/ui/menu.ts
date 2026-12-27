@@ -1,5 +1,6 @@
 import { at as file } from "../engine/files";
-import { CONTROLS, CONTROL_IDS, PRESETS, presetOf, type Graphics } from "../engine/graphics";
+import { CONTROLS, PRESETS, presetOf, type Graphics } from "../engine/graphics";
+import { costliest, measuredOn, presetSaves } from "../engine/cost";
 import { SLOTS, slotFor } from "../engine/own";
 import { ACTIONS, bind, gunOn, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
@@ -205,7 +206,7 @@ export class Menu {
 
   private choice<T extends string>(title: string, opts: Opt<T>[], cur: T, set: (v: T) => void) {
     const f = h("fieldset", "choice", `<legend>${title}</legend>`), row = h("div", "opts");
-    for (const o of opts) { const b = h("button", o.v === cur ? "on" : "", o.label) as HTMLButtonElement; b.type = "button"; b.setAttribute("aria-pressed", String(o.v === cur)); b.onclick = () => { set(o.v); this.save(); this.click(); this.render(); }; row.append(b); }
+    for (const o of opts) { const b = h("button", o.v === cur ? "on" : "", o.label) as HTMLButtonElement; b.type = "button"; b.setAttribute("aria-pressed", String(o.v === cur)); b.dataset.pick = `${title}/${o.v}`; b.onclick = (e) => { set(o.v); this.save(); this.click(); this.render(); /* everything was drawn again, and somebody on the keyboard goes on from here */ if (!e.detail) this.root.querySelector<HTMLElement>(`[data-pick="${CSS.escape(b.dataset.pick!)}"]`)?.focus({ preventScroll: true }); }; row.append(b); }
     f.append(row, h("p", "", opts.find((o) => o.v === cur)?.note ?? "")); return f;
   }
   private slider(label: string, v: number, min: number, max: number, step: number, set: (v: number) => void, fmt: (v: number) => string) { return slider(label, v, min, max, step, set, fmt, () => this.save()); }
@@ -248,9 +249,9 @@ export class Menu {
   /** Whether the controls under the graphics presets are out. */ private advanced = false;
   private graphics() {
     const s = this.s, now = presetOf(s.graphics), set = (g: Graphics) => { s.graphics = g; this.game.pipe.setGraphics(g); }, d = h("div", "graphics");
-    d.append(this.choice("Graphics", [{ v: "high", label: "High", note: "Everything on." }, { v: "medium", label: "Medium", note: "A slightly softer picture that runs faster." }, { v: "low", label: "Low", note: "For laptops on battery." }, ...(now === "custom" ? [{ v: "custom" as const, label: "Custom", note: "Your own mix from Advanced." }] : [])], now, (v) => { if (v !== "custom") set({ ...PRESETS[v] }); }));
+    d.append(this.choice("Graphics", [{ v: "high", label: "High", note: "Everything on." }, { v: "medium", label: "Medium", note: `A slightly softer picture. A frame takes about ${presetSaves("medium")} less time.` }, { v: "low", label: "Low", note: `For laptops on battery. A frame takes about ${presetSaves("low")} less time.` }, ...(now === "custom" ? [{ v: "custom" as const, label: "Custom", note: "Your own mix from Advanced." }] : [])], now, (v) => { if (v !== "custom") set({ ...PRESETS[v] }); }));
     const more = button("link", this.advanced ? "Hide advanced" : "Advanced", () => { this.advanced = !this.advanced; this.click(); this.render(); }); more.setAttribute("aria-expanded", String(this.advanced)); d.append(more); if (!this.advanced) return d;
-    d.append(...CONTROL_IDS.map((id) => { const { label, note, levels } = CONTROLS[id], f = this.choice(label, levels.map(([name], i) => ({ v: String(i), label: name, note })), String(s.graphics[id]), (v) => set({ ...s.graphics, [id]: +v })); f.classList.add("dial"); return f; }));
+    d.append(h("p", "measured", measuredOn()), ...costliest().map(({ id, size, says }) => { const { label, note, levels } = CONTROLS[id], f = this.choice(`${label} <small${size === "Big cost" ? ' class="big"' : ""}>${size}</small>`, levels.map(([name], i) => ({ v: String(i), label: name, note })), String(s.graphics[id]), (v) => set({ ...s.graphics, [id]: +v })); f.classList.add("dial"); const cost = h("p", "says", says); cost.id = `cost-${id}`; f.setAttribute("aria-describedby", cost.id); f.append(cost); return f; }));
     return d;
   }
   private sounds() {
