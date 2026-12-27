@@ -25,8 +25,9 @@ const SMALL = new Set<SurfaceId>(["paint", "rubber", "zinc", "cloth", "lens", "l
  */
 export function trim(k: Kit, ground: (x: number, z: number) => number, peak: number, half: readonly [number, number], [low, high]: readonly [number, number], floors: readonly (readonly [number, number, number, number, number])[], slabs: readonly (readonly [number, number, number, number, number])[]) {
   for (const [s, b] of k.batches) {
-    if (s === "leaves") continue; const { pos: p, idx } = b, land = !!b.fade || s === "grass", fine = !SMALL.has(s); let n = 0;
-    for (let i = 0; i < idx.length; i += 3) {
+    if (s === "leaves") continue; const { pos: p, idx } = b, land = !!b.fade || s === "grass", fine = !SMALL.has(s); let n = idx.length;
+    // the last triangle fills each gap, so the rest stay at the place in the list where they were drawn
+    for (let i = 0; i < n; ) {
       const a = idx[i]! * 3, c = idx[i + 1]! * 3, d = idx[i + 2]! * 3, ax = p[a]!, ay = p[a + 1]!, az = p[a + 2]!, ux = p[c]! - ax, uy = p[c + 1]! - ay, uz = p[c + 2]! - az, vx = p[d]! - ax, vy = p[d + 1]! - ay, vz = p[d + 2]! - az, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       let gone = Math.abs(nx) * half[0] + Math.max(ny * low, ny * high) + Math.abs(nz) * half[1] <= nx * ax + ny * ay + nz * az;
       if (!gone && land) gone = slabs.some(([x0, x1, z0, z1, y]) => [a, c, d].every((q) => p[q]! >= x0 && p[q]! <= x1 && Math.abs(p[q + 2]!) >= z0 && Math.abs(p[q + 2]!) <= z1 && p[q + 1]! < y));
@@ -35,7 +36,7 @@ export function trim(k: Kit, ground: (x: number, z: number) => number, peak: num
         if (!gone && ny < 0 && ny * ny > 0.92 * (nx * nx + ny * ny + nz * nz)) { const z = Math.abs(az), up = ay < peak ? ay - ground(ax, az) : 1; gone = (up < 0.12 && up > -0.5) || floors.some(([x0, x1, z0, z1, y]) => ax > x0 && ax < x1 && z > z0 && z < z1 && ay > y - 0.02 && ay < y + 0.12); }
         if (!gone && ay < peak && ay < ground(ax, az) - 0.03) gone = p[c + 1]! < ground(p[c]!, p[c + 2]!) - 0.03 && p[d + 1]! < ground(p[d]!, p[d + 2]!) - 0.03;
       }
-      if (gone) continue; idx[n++] = idx[i]!; idx[n++] = idx[i + 1]!; idx[n++] = idx[i + 2]!;
+      if (!gone) { i += 3; continue; } n -= 3; idx[i] = idx[n]!; idx[i + 1] = idx[n + 1]!; idx[i + 2] = idx[n + 2]!;
     }
     if (n === idx.length) continue; idx.length = n; if (!b.fade) squeeze(b, 0, 0);
   }
