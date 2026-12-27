@@ -2,7 +2,7 @@ import type { Kit } from "../../kit";
 import { lathe } from "../../parts/hand";
 import type { V2, V3 } from "../../parts/mesh";
 import { brick, floor, hue, paintOn, Pen, tone, wall, type Ink } from "./draw";
-import { BLACK, CREAM, RED, STEEL, YELLOW, bolts, cabinet, door, hatch, ladder, louvre, pane, porthole, stripes, warn, wheel } from "./gear";
+import { BLACK, CREAM, RED, STEEL, YELLOW, cabinet, door, hatch, ladder, louvre, pane, porthole, stripes, warn, wheel } from "./gear";
 
 /** The one-off pieces of this map, each over its plain block. Nothing here stops a foot or a bullet. */
 type S = 1 | -1;
@@ -23,8 +23,8 @@ export function deckhouse(k: Kit, s: S) {
 /** The funnel: eight-sided, a band with the heron on it, a black top and the pipes that come out of it. */
 export function funnel(k: Kit, x: number, y: number, z: number, hull: number) {
   const P = "shipPaint" as const, p = new Pen(k, P), W = 1.1, D = 1.2, q = 0.42, ring = (m: number): V2[] => [[-W + q, -D], [W - q, -D], [W, -D + q], [W, D - q], [W - q, D], [-W + q, D], [-W, D - q], [-W, -D + q]].map(([a, b]): V2 => [a! * m, b! * m]);
-  const strip = (y0: number, y1: number, m0: number, m1: number, c: Ink) => { const a = ring(m0), b = ring(m1); for (let i = 0; i < 8; i++) { const [p0, p1, q0, q1] = [a[i]!, a[(i + 1) % 8]!, b[i]!, b[(i + 1) % 8]!], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), n: V3 = [(p1[1] - p0[1]) / L, 0, -(p1[0] - p0[0]) / L]; const f = { o: [x + p0[0], y + y0, z + p0[1]] as V3, u: [-(p1[0] - p0[0]) / L, 0, -(p1[1] - p0[1]) / L] as V3, v: [0, 1, 0] as V3, n }; void q0; void q1; const s = m1 / m0, e = (L * (1 - s)) / 2; p.dot(f, -L, 0, 0, c); p.dot(f, 0, 0, 0, c); p.dot(f, -e, y1 - y0, 0, c); p.dot(f, -L + e, y1 - y0, 0, c); p.fan(4); } };
-  strip(2.6, 3.4, 1, 1, hue(hull)); strip(3.4, 4.1, 1.02, 1.02, hue(0xd08a30)); strip(4.1, 4.6, 1, 1, hue(hull)); strip(4.6, 5, 1.03, 1.03, BLACK); const top = floor(x, y + 5, z); p.shape(top, ring(1.03).map(([a, b]): V2 => [a, -b]).reverse(), 0, BLACK); for (const [a, b, r, h] of [[-0.35, 0, 0.26, 0.55], [0.4, 0.35, 0.16, 0.4], [0.4, -0.35, 0.16, 0.75]] as const) lathe(k, "plating", [x + a, y + 5, z + b], [[r, 0], [r, h], [r * 0.8, h]], { seg: 12, tint: 0x4a4844 });
+  const strip = (y0: number, y1: number, m: number, c: Ink) => { const a = ring(m); for (let i = 0; i < 8; i++) { const p0 = a[i]!, p1 = a[(i + 1) % 8]!, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), u: V3 = [-(p1[0] - p0[0]) / L, 0, -(p1[1] - p0[1]) / L]; p.plate({ o: [x + p0[0], y + y0, z + p0[1]], u, v: [0, 1, 0], n: [-u[2], 0, u[0]] }, -L, 0, 0, y1 - y0, 0, c); } };
+  strip(2.6, 5, 1, hue(hull)); strip(3.4, 4.1, 1.02, hue(0xd08a30)); strip(4.6, 5, 1.03, BLACK); const top = floor(x, y + 5, z); p.shape(top, ring(1.03).map(([a, b]): V2 => [a, -b]).reverse(), 0, BLACK); for (const [a, b, r, h] of [[-0.35, 0, 0.26, 0.55], [0.4, 0.35, 0.16, 0.4], [0.4, -0.35, 0.16, 0.75]] as const) lathe(k, "plating", [x + a, y + 5, z + b], [[r, 0], [r, h], [r * 0.8, h]], { seg: 12, tint: 0x4a4844 });
   for (const e of [1, -1] as const) { const f = wall(x + e * (W * 1.02 + 0.004), y + 3.4, z, (e * Math.PI) / 2); paintOn(p, f, "SH", 0, 0.12, 0.46, CREAM, { middle: true, weight: 0.17 }); const g = wall(x + e * 1.2, y, z, (e * Math.PI) / 2); louvre(p, g, -0.8, 0.8, 1.5, 2.2, 0, hue(0x9aa49c), 7); ladder(p, wall(x, y, z + e * 1.3, up(e)), e * 0.6, 0.1, 2.6, hue(0xe0e0d8)); hatch(k, wall(x, y, z + e * 1.3, up(e)), -e * 0.35, 0.2, 0.76, 1.7, 0x5c7a78); }
 }
 /** Her name on the hull, marks for how deep she sits, and rust under the drains. */
@@ -59,7 +59,6 @@ export function hut(k: Kit, s: S) {
     p.plate(f, -2.98, 2.98, 0, 0.3, 0.005, tone(c, 0.45)); p.boss(f, -3.05, 3.05, 2.58, 2.68, 0, 0.13, trim); p.bar(f, 2.85, 0.1, 2.58, 0.05, 0.04, trim); if (front) { door(k, f, 0, 0.9, 2.08, 0x3a4a50, "CREW"); p.boss(f, -0.5, 0.5, 2.24, 2.5, 0.02, 0.06, trim); paintOn(p, f, s > 0 ? "NIGHTS" : "LATES", 0, 2.3, 0.14, BLACK, { middle: true, lift: 0.064 }); }
   }
   for (const e of [1, -1] as const) { const f = wall(X + e * 3, 0, s * 66, (e * Math.PI) / 2); p.plate(f, -1.28, 1.28, 0, 0.3, 0.005, tone(c, 0.45)); for (let u = -1.16; u < 1.2; u += 0.29) p.plate(f, u - 0.012, u + 0.012, 0.32, 2.65, 0.003, low); if (e < 0) { p.boss(f, -0.5, 0.5, 1.1, 1.9, 0, 0.04, hue(0x6a5038)); for (const [u, v, w, h] of [[-0.42, 1.5, 0.24, 0.32], [-0.1, 1.42, 0.2, 0.26], [0.18, 1.56, 0.26, 0.2], [-0.36, 1.16, 0.3, 0.22], [0.1, 1.16, 0.3, 0.3]] as const) { p.plate(f, u, u + w, v, v + h, 0.044, CREAM); for (let i = 0; i < 3; i++) p.plate(f, u + 0.03, u + w - 0.03 - i * 0.02, v + h - 0.06 - i * 0.05, v + h - 0.045 - i * 0.05, 0.046, tone(BLACK, 6)); } paintOn(p, f, "SHIFT", 0, 1.94, 0.1, trim, { middle: true }); } else { cabinet(k, X + 3.22, 0, s * 66, 0.4, 0.9, 0.9, 0xa8aca8); } }
-  void bolts;
 }
 /** The port's own fence down one side of the map: posts, welded mesh, three strands of barbed wire leaning out. Nobody ever stands behind it, so it has only a front. `z` runs from 0 to `L` on side `s`. */
 export function mesh(k: Kit, x: number, s: S, L: number, h: number) {

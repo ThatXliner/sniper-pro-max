@@ -37,7 +37,7 @@ export function cabinet(k: Kit, x: number, y: number, z: number, w: number, h: n
   for (const e of [0, 1]) {
     const yaw = (along ? 0 : Math.PI / 2) + e * Math.PI, f = wall(x + (along ? 0 : (e ? -1 : 1) * (D / 2 - 0.02)), y, z + (along ? (e ? -1 : 1) * (D / 2 - 0.02) : 0), yaw), g = wall(x + (along ? (e ? -1 : 1) * (L / 2 - 0.02) : 0), y, z + (along ? 0 : (e ? 1 : -1) * (L / 2 - 0.02)), yaw + Math.PI / 2), n = L > 1.7 ? 3 : 2, s = (L - 0.12) / n;
     for (let i = 0; i < n; i++) { const a = -L / 2 + 0.06 + i * s, b = a + s, hinge = i % 2 ? b - 0.05 : a + 0.02, pull = i % 2 ? a + 0.08 : b - 0.12; p.plate(f, a + 0.006, b - 0.006, q + 0.02, top - 0.03, 0.003, rim); p.plate(f, a + 0.018, b - 0.018, q + 0.032, top - 0.042, 0.006, low, c); for (const v of [q + 0.14, top - 0.2]) p.boss(f, hinge, hinge + 0.03, v, v + 0.09, 0.006, 0.024, rim); p.boss(f, pull, pull + 0.04, h * 0.5, h * 0.5 + 0.16, 0.006, 0.04, BLACK); if (i !== 1 || n === 2) louvre(p, f, a + 0.12, b - 0.12, h * 0.66, h * 0.86, 0.006, c, 4); }
-    if (o.name) paintOn(p, f, o.name, 0, h * 0.24, 0.12, o.ink ?? CREAM, { middle: true, lift: 0.009 }); warn(p, f, -L / 2 + 0.06 + s * (n === 2 ? 1.5 : 1.5), h * (n === 2 ? 0.46 : 0.7), 0.1, 0.009); louvre(p, g, -D / 2 + 0.16, D / 2 - 0.16, h * 0.3, h * 0.8, 0, c, 6);
+    if (o.name) paintOn(p, f, o.name, 0, h * 0.24, 0.12, o.ink ?? (c[0] + c[1] > 0.9 ? BLACK : CREAM), { middle: true, lift: 0.009 }); warn(p, f, -L / 2 + 0.06 + s * (n === 2 ? 1.5 : 1.5), h * (n === 2 ? 0.46 : 0.7), 0.1, 0.009); louvre(p, g, -D / 2 + 0.16, D / 2 - 0.16, h * 0.3, h * 0.8, 0, c, 6);
   }
 }
 /** Rope on a drum between two cheeks, with the motor on one end. It lies along x or z. */
