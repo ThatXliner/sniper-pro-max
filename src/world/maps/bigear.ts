@@ -52,9 +52,16 @@ function edge(k: Kit) {
   for (const [i, a] of [5, 20, 33, 62, 90, 118, 128, 150, 160, 174].entries()) { const t = (a * Math.PI) / 180, r = i % 2 ? WALK[0] + 0.7 : WALK[1] - 0.7, x = Math.cos(t) * r, z = Math.sin(t) * r; k.box(i % 3 ? "concrete" : "shipPaint", x, EDGE + 0.04, z, 1, 1.15, 2, { yaw: -t, tint: i % 3 ? 0xd8d4c4 : 0xe0a83c, bevel: 0.04 }); const m = (WALK[0] + WALK[1]) / 2, w = 2.1 / m, o = i % 4 < 2 ? 1 : -1; if (i % 2) continue; plan.post([Math.cos(t + w * o) * m, EDGE + 0.06, Math.sin(t + w * o) * m], [Math.cos(t + w * 0.2 * o) * (WALK[0] + 0.7), EDGE + 0.06, Math.sin(t + w * 0.2 * o) * (WALK[0] + 0.7)], i % 4 === 0 ? { marksman: true } : {}); }
 }
 // ---------------------------------------------------------------- the buildings
+/** The bank up to the terrace starts here and is this far across. What the dice put on it stands beside the steps instead. */
+const STEPS = { x: -2.2, w: 6.4, from: 79.3, to: 85.8 } as const, onSteps = (x: number, z: number) => Math.abs(x - STEPS.x) < STEPS.w / 2 + 0.7 && z > STEPS.from - 0.8 && z < 90;
+const beside = (x: number, z: number): V3 => (onSteps(x, z) ? g(STEPS.x + (x < STEPS.x ? -1 : 1) * (STEPS.w / 2 + 1.1 + hash(x, z)), z) : g(x, z));
+/** Broad steps laid on the bank, and paving from their head to the terrace. */
+function frontSteps(k: Kit, Y: number) {
+  const { x, w, from, to } = STEPS, y = land.y(x, from) - 0.02, m = paint("concrete", 0xe0dccc); stairs(k, x, y, from, "z+", w, Y - y, { run: to - from, m }); k.slab("concrete", x - w / 2, x + w / 2, Y - 0.7, Y, to, 89, { bevel: 0, tint: m.tint });
+}
 function base(k: Kit): Built {
   const st = plan.by(VISITOR, SCIENCE), Y = TERRACE + 0.05;
-  k.slab("slab", -21, 17, TERRACE - 1, Y, 89, 117, { bevel: 0, tint: 0xe8e0d0 }); lowWall(k, [-20.6, 89.3], [-6, 89.3], Y, 0.95, paint("limewash", 0xf0e8d8)); lowWall(k, [1.6, 89.3], [16.6, 89.3], Y, 0.95, paint("limewash", 0xf0e8d8)); stairs(k, -2.2, land.y(-2.2, 81.5), 89 - (Y - land.y(-2.2, 81.5)) * 1.5, "z+", 6.4, Y - land.y(-2.2, 81.5), { run: 1.5 * (Y - land.y(-2.2, 81.5)), m: paint("concrete", 0xe0dccc) });
+  k.slab("slab", -21, 17, TERRACE - 1, Y, 89, 117, { bevel: 0, tint: 0xe8e0d0 }); lowWall(k, [-20.6, 89.3], [-6, 89.3], Y, 0.95, paint("limewash", 0xf0e8d8)); lowWall(k, [1.6, 89.3], [16.6, 89.3], Y, 0.95, paint("limewash", 0xf0e8d8)); frontSteps(k, Y);
   const main = building(k, { x0: -14, x1: 10, z0: 99, z1: 112, y: Y, floors: 2, style: st, doors: [["z-", -2, 0, { w: 2.8 }], ["z+", 4, 0, { w: 2 }], ["x-", 106], ["z-", -10, 1], ["x+", 102, 1]], windows: [["z-", -10, 0], ["z-", 6, 0], ["z-", 5.5, 1], ["z-", -2, 1]], head: "open", stairs: [{ side: "z+", from: -12.8, toward: "+", w: 1.7 }], walls: [["z", 1.6, [102.4]], ["z", 0, [101.6], 1]], dress: [plan.by("shop", "office"), "office"], gaps: [["z-", -2, 3], ["x+", 108, 2]] });
   // a deck in front upstairs, the length of the building, and a bridge from it to the roof next door
   landing(k, -14, 10, Y + 3.7, 95.6, 99, { kind: "wood", rails: ["x0"], legs: Y }); for (const [a, b] of [[-14, -8], [-5, 1], [4, 10]] as const) landing(k, a, b, Y + 3.7, 95.6, 95.7, { kind: "wood", rails: ["z0"] });
@@ -80,12 +87,12 @@ function base(k: Kit): Built {
 const clearing = (x: number, z: number, m = 0) => Math.hypot(x, z) < 73.5 + m || (z > 86 - m && x > -26 - m && x < 62 + m) || (x < -36 + m && x > -57 - m && Math.abs(z - 100) < 9 + m) || Math.hypot(x - TOWERS[1].x, z - TOWERS[1].z) < 13 + m || Math.hypot(x - 82, z) < 12 + m || Math.hypot(x + 64, z - 111) < 6;
 function jungle(k: Kit) {
   const trees = scatter(k, land, [-93, 93], [2, 137], 420, 8.5, (p, i) => { if (i % 5 === 4) palm(k, p, { h: k.rand(7, 11) }); else jungleTree(k, p, { h: k.rand(13, 20) }); }, (x, z) => !clearing(x, z, 2) && land.clear(x, z) > 2);
-  scatter(k, land, [-94, 94], [1, 138], 500, 3.4, (p, i) => { if (i % 3 === 0) fern(k, p); else if (i % 3 === 1) bigLeaf(k, p); else bush(k, p, { cell: "jungle", r: k.rand(0.8, 1.4) }); }, (x, z) => !clearing(x, z, 0.5));
+  scatter(k, land, [-94, 94], [1, 138], 500, 3.4, (q, i) => { const p = beside(q[0], q[2]); if (i % 3 === 0) fern(k, p); else if (i % 3 === 1) bigLeaf(k, p); else bush(k, p, { cell: "jungle", r: k.rand(0.8, 1.4) }); }, (x, z) => !clearing(x, z, 0.5));
   // something to get behind on the trails and the ring road
   const spots: [number, number, number][] = [[88.4, 14, 0], [84.6, 30, 1], [91, 44, 2], [83, 58, 0], [88.6, 72, 2], [73, 84, 1], [70, 106, 0], [57, 101, 2], [-83, 10, 1], [-77, 26, 0], [-88, 40, 2], [-79.6, 58, 0], [-89.6, 70, 1], [-76, 86, 2], [-83, 98, 0], [-66, 116, 1], [-34, 122, 2]];
   for (const [x, z, kind] of spots) { if (kind === 0) { boulder(k, g(x, z, -0.3), 2.2 + hash(x, z), 2.3, { s: "mossRock" }); stones(k, land, x, z, 3.4, 6, "mossRock"); } else if (kind === 1) { const t = hash(z, x) * 3, a = g(x - Math.cos(t) * 3, z - Math.sin(t) * 3, 0.35), b = g(x + Math.cos(t) * 3, z + Math.sin(t) * 3, 0.45); pole(k, paint("bark", 0xb0a890), a, b, 0.55, true, 10); fern(k, g(x, z + 1)); } else crates(k, g(x, z), x, 3); const l = Math.hypot(x, z), ox = x / l, oz = z / l; plan.post(g(x + ox * 2.6, z + oz * 2.6), g(x - oz * 3 - ox * 0.3, z + ox * 3 - oz * 0.3)); }
   for (const [a, kind] of [[8, 0], [28, 1], [58, 2], [84, 0], [112, 1], [146, 2], [170, 1]] as const) { const t = (a * Math.PI) / 180, x = Math.cos(t) * 71.2, z = Math.sin(t) * 71.2; if (kind === 0) crates(k, g(x, z), a, 3); else if (kind === 1) { const c = -Math.sin(t) * 2.1, s = Math.cos(t) * 2.1; barriers(k, land, [[x - c, z - s], [x + c, z + s]]); } else boulder(k, g(x, z, -0.2), 1.9, 1.9, { s: "mossRock" }); plan.post(g(x + Math.cos(t) * 2.2, z + Math.sin(t) * 2.2), g(x - Math.sin(t) * 2.9, z + Math.cos(t) * 2.9)); }
-  tufts(k, land, [-93, 93], [1, 138], 700, { cell: "grass", size: 1.2, tint: 0xd8f0b0, ok: (x, z) => Math.hypot(x, z) > 67 && !(z > 89 && z < 117 && x > -21 && x < 17) && !(z > 94 && z < 106 && x > -54 && x < -35) }); void trees;
+  tufts(k, { ...land, at: (x: number, z: number, up = 0) => { const p = beside(x, z); return [p[0], p[1] + up, p[2]] as V3; } }, [-93, 93], [1, 138], 700, { cell: "grass", size: 1.2, tint: 0xd8f0b0, ok: (x, z) => Math.hypot(x, z) > 67 && !(z > 89 && z < 117 && x > -21 && x < 17) && !(z > 94 && z < 106 && x > -54 && x < -35) }); void trees;
   // where the tower's cables come down
   const ax = -63.6, az = 110; k.box("concrete", ax, land.sit(ax, az, 2) - 0.5, az, 5, 2.9, 4, { yaw: 0.52, tint: 0xd0ccbc, bevel: 0.08 }); plan.post(g(ax - 1.8, az + 3.6), g(ax + 3.6, az + 1));
 }
