@@ -10,7 +10,10 @@ import { conveyor, silo, tank } from "../parts/steel";
 import { boxTruck, combine, tractor } from "../parts/vehicles";
 import { bridge, landing, rail, takeoff } from "../parts/ways";
 import { bale, baleStack, crates, fence, pallet, poles, stoneWall } from "../parts/yard";
+import { instead, seen } from "../parts/hand";
 import { block8 } from "../shapes";
+import { cabinet, harvester, hopper, siloTrim, spill, without } from "./combine/machines";
+import { housing, mast, rotor } from "./combine/turbine";
 
 /*
  * Two farms that share a lane, a brook and nothing else. Drawn for the south farm (z > 0) and turned half way round for the north, so every way over is the same for both; the paint is what tells them apart.
@@ -47,23 +50,24 @@ const TURBINE: V2 = [-70, 34], HUB = 21;
 /** A wind turbine stopped for good. The stair winds round the mast to a deck, the housing is a hide with slots to shoot out of, and one blade is level. */
 function turbine(k: Kit, x: number, y: number, z: number) {
   plan.at({ x, y, z }, () => {
-    const white = { tint: 0xf4f4f0 }, turns = 2.5, N = 54, R0 = 2.0, R1 = 4.3, /** it comes up beside the housing, clear of its underside all the way round */ end = 0.87, a0 = end - turns * Math.PI * 2, P = (t: number, r: number, h: number): V3 => { const a = a0 + t * turns * Math.PI * 2; return [Math.cos(a) * r, h, Math.sin(a) * r]; };
-    k.cyl("concrete", 0, -0.6, 0, 5.2, 5, 0.62, 24, { tint: 0xd8d4c8 }); k.cyl("paint", 0, 0, 0, 1.95, 1.5, HUB, 24, white); k.cyl("paint", 0, 3, 0, 1.92, 1.9, 0.9, 24, { solid: false, caps: false, tint: plan.by(0xc8402c, 0x2f6a94) });
-    for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N, h0 = HUB * t0, h1 = HUB * t1, T = 0.14, q = [P(t0, R0 - 0.4, h0), P(t0, R1, h0), P(t1, R1, h1), P(t1, R0 - 0.4, h1)]; block8(k, "tread", [...q.map((p): V3 => [p[0], p[1] - T, p[2]]), ...q], i % 2 ? 0xffffff : 0xe4e8ec); if (i % 2 === 0) beam(k, paint("enamel", 0x6a7478), P(t0, 1.4, h0 - 0.1), P(t0, R1, h0 - 0.14), 0.09, 0.12); }
-    for (let i = 0; i < N; i += 2) rail(k, P(i / N, R1 - 0.06, (HUB * i) / N), P((i + 2) / N, R1 - 0.06, (HUB * (i + 2)) / N), "iron", plan.by(0xc8402c, 0x2f6a94));
-    // the deck leaves out the last bit of stair
+    const white = { tint: 0xf4f4f0 }, red = plan.by(0xc8402c, 0x2f6a94), turns = 2.5, N = 54, R0 = 2.0, R1 = 4.3, /** it comes up beside the housing, clear of its underside all the way round */ end = 0.87, a0 = end - turns * Math.PI * 2, P = (t: number, r: number, h: number): V3 => { const a = a0 + t * turns * Math.PI * 2; return [Math.cos(a) * r, h, Math.sin(a) * r]; };
+    k.cyl("concrete", 0, -0.6, 0, 5.2, 5, 0.62, 24, { tint: 0xd8d4c8 }); instead(k, () => { k.cyl("paint", 0, 0, 0, 1.95, 1.5, HUB, 24, white); k.cyl("paint", 0, 3, 0, 1.92, 1.9, 0.9, 24, { solid: false, caps: false, tint: red }); }, (g) => mast(g, HUB, (h) => 1.94 - (h / HUB) * 0.45, red));
+    for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N, h0 = HUB * t0, h1 = HUB * t1, T = 0.14, q = [P(t0, R0 - 0.4, h0), P(t0, R1, h0), P(t1, R1, h1), P(t1, R0 - 0.4, h1)]; block8(k, "tread", [...q.map((p): V3 => [p[0], p[1] - T, p[2]]), ...q], i % 2 ? 0xffffff : 0xe4e8ec); if (i % 2 === 0) instead(k, () => beam(k, paint("enamel", 0x6a7478), P(t0, 1.4, h0 - 0.1), P(t0, R1, h0 - 0.14), 0.09, 0.12), (g) => beam(g, paint("shipPaint", 0x8a969a), P(t0 + 0.003, 1.5, h0 - 0.24), P(t0 + 0.003, R1 - 0.05, h0 - 0.12), 0.07, 0.1)); }
+    for (let i = 0; i < N; i += 2) rail(k, P(i / N, R1 - 0.06, (HUB * i) / N), P((i + 2) / N, R1 - 0.06, (HUB * (i + 2)) / N), "iron", red);
+    // the deck leaves out the last bit of stair, and its handrail stops at the housing on both sides
     const D = 18, ring = (i: number, r: number, h: number): V3 => { const a = end + (i / D) * Math.PI * 2; return [Math.cos(a) * r, h, Math.sin(a) * r]; };
-    for (let i = 0; i < D - 5; i++) { const q = [ring(i, 1.2, HUB), ring(i, 4.7, HUB), ring(i + 1, 4.7, HUB), ring(i + 1, 1.2, HUB)]; block8(k, "tread", [...q.map((p): V3 => [p[0], p[1] - 0.16, p[2]]), ...q]); rail(k, ring(i, 4.62, HUB), ring(i + 1, 4.62, HUB), "iron", plan.by(0xc8402c, 0x2f6a94)); } rail(k, ring(D - 5, 1.6, HUB), ring(D - 5, 4.62, HUB), "iron");
+    for (let i = 0; i < D - 5; i++) { const q = [ring(i, 1.2, HUB), ring(i, 4.7, HUB), ring(i + 1, 4.7, HUB), ring(i + 1, 1.2, HUB)], guard = () => rail(k, ring(i, 4.62, HUB), ring(i + 1, 4.62, HUB), "iron", red); block8(k, "tread", [...q.map((p): V3 => [p[0], p[1] - 0.16, p[2]]), ...q]); if (Math.abs(ring(i + 0.5, 4.62, 0)[0]) < 1.5) instead(k, guard, () => {}); else guard(); } instead(k, () => rail(k, ring(D - 5, 1.6, HUB), ring(D - 5, 4.62, HUB), "iron"), (g) => rail(g, ring(D - 5, 2.52, HUB), ring(D - 5, 4.62, HUB), "iron", red));
     // the housing: waist-high sides, a slot, a roof you can stand on
-    const y0 = HUB + 0.03, [z0, z1] = [-5.2, 4.6], W = 1.55; k.slab("tread", -W, W, HUB - 0.2, y0, z0, z1, { bevel: 0 });
-    for (const s of [-1, 1]) for (const [p, q] of s > 0 ? [[z0, -1.1], [3.4, z1]] as const : [[z0, -1.1], [1.1, z1]] as const) { k.slab("paint", s * W - 0.07, s * W + 0.07, HUB - 0.3, HUB + 1.0, p, q, { ...white, bevel: 0.03 }); k.slab("paint", s * W - 0.07, s * W + 0.07, HUB + 2.0, HUB + 2.5, p, q, { ...white, bevel: 0.03 }); for (const v of [p, q]) k.slab("paint", s * W - 0.07, s * W + 0.07, HUB + 1, HUB + 2, v === z0 ? v : v - 0.14 * (v === z1 || v === -1.1 ? 1 : 0), v === z0 ? v + 0.14 : v + (v === z1 || v === -1.1 ? 0 : 0.14), { ...white, bevel: 0 }); }
-    for (const [v, h] of [[z0, 2.5], [z1, 1.0]] as const) k.slab("paint", -W, W, HUB - 0.3, HUB + h, v - 0.08, v + 0.08, { ...white, bevel: 0.03 }); k.slab("paint", -W - 0.12, W + 0.12, HUB + 2.5, HUB + 2.66, z0 - 0.1, z1 + 0.15, { ...white, bevel: 0.05 });
-    k.box("enamel", 0, HUB + 0.03, 4, 1.3, 0.95, 0.9, { tint: 0x5a7a6a }); k.box("enamel", -0.8, HUB + 2.66, 3.2, 0.8, 0.95, 1.4, { tint: 0xd8dcd8 }); k.box("enamel", 0.7, HUB + 2.66, -2.6, 1.1, 0.6, 1, { tint: 0xd8dcd8 });
-    // rotor
-    const hy = HUB + 1.3, hz = z0 - 0.9; k.cyl("paint", 0, hy, z0 + 0.1, 1.15, 1.05, 1.5, 20, { ...white, pitch: -Math.PI / 2 }); k.dome("paint", 0, hy, hz - 0.5, 1.0, 1, 0xf4f4f0);
-    for (const a of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) { const c = Math.cos(a), s = Math.sin(a), B = (r: number, wide: number, thin: number): V3[] => ([[-1, 0], [1, 0], [1, 1], [-1, 1]] as const).map(([u, v]) => { const n = (v - 0.5) * thin, d = u * wide * 0.5; return [c * r - s * n, hy + s * r + c * n, hz + d] as V3; }), S: V3[] = [[0.5, 1.0, 0.7], [3.4, 1.7, 0.42], [10, 1.35, 0.3], [16.5, 0.8, 0.2]];
-      for (let i = 0; i < 3; i++) { const p = B(...S[i]!), q = B(...S[i + 1]!); block8(k, "paint", [p[0]!, q[0]!, q[1]!, p[1]!, p[3]!, q[3]!, q[2]!, p[2]!], i === 2 && a ? 0xd8483a : 0xf4f4f0); } }
-    k.box("enamel", 2.6, 0, 3.6, 1.6, 1.5, 0.9, { tint: 0x6a7c70 }); plan.row(HUB, { marksman: true }, [-2.6, 2, -3, -0.8], [0.6, -3.2, -0.6, -4.2]);
+    const y0 = HUB + 0.03, [z0, z1] = [-5.2, 4.6], W = 1.55, walls = [[1, z0, -1.1], [1, 3.4, z1], [-1, z0, -1.1], [-1, 1.1, z1]] as const, hy = HUB + 1.3, hz = z0 - 0.9, S: V3[] = [[0.5, 1.0, 0.7], [3.4, 1.7, 0.42], [10, 1.35, 0.3], [16.5, 0.8, 0.2]]; k.slab("tread", -W, W, HUB - 0.2, y0, z0, z1, { bevel: 0 });
+    instead(k, () => {
+      for (const [s, p, q] of walls) { k.slab("paint", s * W - 0.07, s * W + 0.07, HUB - 0.3, HUB + 1.0, p, q, white); k.slab("paint", s * W - 0.07, s * W + 0.07, HUB + 2.0, HUB + 2.5, p, q, white); for (const v of [p, q]) k.slab("paint", s * W - 0.07, s * W + 0.07, HUB + 1, HUB + 2, v === z0 ? v : v - 0.14 * (v === z1 || v === -1.1 ? 1 : 0), v === z0 ? v + 0.14 : v + (v === z1 || v === -1.1 ? 0 : 0.14), white); }
+      for (const [v, h] of [[z0, 2.5], [z1, 1.0]] as const) k.slab("paint", -W, W, HUB - 0.3, HUB + h, v - 0.08, v + 0.08, white); k.slab("paint", -W - 0.12, W + 0.12, HUB + 2.5, HUB + 2.66, z0 - 0.1, z1 + 0.15, white);
+      k.box("enamel", 0, HUB + 0.03, 4, 1.3, 0.95, 0.9, { tint: 0x5a7a6a }); k.box("enamel", -0.8, HUB + 2.66, 3.2, 0.8, 0.95, 1.4, { tint: 0xd8dcd8 }); k.box("enamel", 0.7, HUB + 2.66, -2.6, 1.1, 0.6, 1, { tint: 0xd8dcd8 });
+      k.cyl("paint", 0, hy, z0 + 0.1, 1.15, 1.05, 1.5, 20, { ...white, pitch: -Math.PI / 2 }); k.dome("paint", 0, hy, hz - 0.5, 1.0, 1, 0xf4f4f0);
+      for (const a of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) { const c = Math.cos(a), s = Math.sin(a), B = (r: number, wide: number, thin: number): V3[] => ([[-1, 0], [1, 0], [1, 1], [-1, 1]] as const).map(([u, v]) => { const n = (v - 0.5) * thin, d = u * wide * 0.5; return [c * r - s * n, hy + s * r + c * n, hz + d] as V3; });
+        for (let i = 0; i < 3; i++) { const p = B(...S[i]!), q = B(...S[i + 1]!); block8(k, "paint", [p[0]!, q[0]!, q[1]!, p[1]!, p[3]!, q[3]!, q[2]!, p[2]!], i === 2 && a ? 0xd8483a : 0xf4f4f0); } }
+    }, (g) => { housing(g, HUB, W, z0, z1, walls, red, plan.by("LOWER 1", "UPPER 2")); rotor(g, hy, hz, S, 1); });
+    instead(k, () => k.box("enamel", 2.6, 0, 3.6, 1.6, 1.5, 0.9, { tint: 0x6a7c70 }), (g) => cabinet(g, [2.6, 0, 3.6], [1.6, 1.5, 0.9], 0, 0x7f9a86, "LIVE")); plan.row(HUB, { marksman: true }, [-2.6, 2, -3, -0.8], [0.6, -3.2, -0.6, -4.2]);
   });
 }
 /** The same, for looking at. */
@@ -74,13 +78,14 @@ const SILOS = [-16, -6, 4] as const, SZ = 118, SR = 4.4, TALL = 14.6, WALK = YAR
 interface Farm { barn: Built; house: Built; shed: Built }
 function farmstead(k: Kit): Farm {
   const y = YARD, red = plan.by(true, false);
-  for (const x of SILOS) silo(k, x, y, SZ, SR, TALL, plan.by(0xe8ece8, 0x4a7898));
+  for (const x of SILOS) { without(k, "zinc", () => silo(k, x, y, SZ, SR, TALL, plan.by(0xe8ece8, 0x4a7898))); seen(k, (g) => siloTrim(g, x, y, SZ, SR, TALL)); }
   // along the eaves of the silos, and up to them by the grain belt
   const z = SZ - SR - 1.15; k.slab("tread", -21.5, 9.6, WALK - 0.1, WALK, z - 0.95, z + 1.3, { bevel: 0 }); for (const e of [z - 0.9, z + 1.25]) k.slab("enamel", -21.5, 9.6, WALK - 0.45, WALK - 0.1, e - 0.06, e + 0.06, { bevel: 0, tint: 0x5a6a70 });
   rail(k, [-21.5, WALK, z - 0.9], [9.6, WALK, z - 0.9], "iron"); rail(k, [-21.45, WALK, z - 0.9], [-21.45, WALK, z + 1.25], "iron"); for (const x of [-21, -11, -1, 9.2]) for (const e of [z - 0.8, z + 1.15]) k.box("enamel", x, y, e, 0.26, TALL + 0.2, 0.26, { tint: 0x5a6a70 }); for (const x of [-11, -1]) for (let h = 0; h < 4; h++) beam(k, paint("enamel", 0x5a6a70), [x, y + h * 3.6, z + (h % 2 ? 1.1 : -0.8)], [x, y + (h + 1) * 3.6, z + (h % 2 ? -0.8 : 1.1)], 0.1);
   for (const [a, b] of [[-19.4, -16.6], [-9, -7.4], [2.4, 4]] as const) k.slab("corrugated", a, b, WALK, WALK + 1.05, z - 0.75, z - 0.62, { bevel: 0, tint: red ? 0xd8583c : 0x3f7a9a });
   k.slab("corrugated", 5.4, 5.6, WALK, WALK + 2.4, z + 0.3, z + 1.25, { bevel: 0 }); k.slab("corrugated", 5.4, 9.2, WALK + 2.4, WALK + 2.5, z - 0.95, z + 1.3, { bevel: 0 }); for (const x of [5.5, 9.1]) k.box("enamel", x, WALK, z - 0.85, 0.1, 2.4, 0.1, { tint: 0x5a6a70 });
-  conveyor(k, [38, y, z + 0.15], [9.5, WALK, z + 0.15], y, 1.7, { tint: red ? 0xd8a030 : 0xc8503c, load: 0xe8c070 }); k.box("corrugated", 39.2, y, z + 0.15, 2, 1.1, 2.2, { tint: 0xc8ccc8 });
+  conveyor(k, [38, y, z + 0.15], [9.5, WALK, z + 0.15], y, 1.7, { tint: red ? 0xd8a030 : 0xc8503c }); seen(k, (g) => spill(g, (t, s, up) => [38 - 28.5 * t, y + (WALK - y) * t + up, z + 0.15 + s]));
+  instead(k, () => k.box("corrugated", 39.2, y, z + 0.15, 2, 1.1, 2.2), (g) => hopper(g, [39.2, y, z + 0.15], [2, 1.1, 2.2], red ? 0x4f7f8a : 0xc88a34));
   const st: Style = { ...STYLES.barn, storey: 4, wall: paint("wood", red ? 0xe06048 : 0x5f8f78), inner: paint("wood", 0xfff0dc), floor: paint("concrete", 0xe4dcd0), ceiling: 0xfff4e4, door: { ...STYLES.barn.door, tint: red ? 0xd05a44 : 0x55806c }, roof: { ...STYLES.barn.roof, m: paint("corrugated", red ? 0xc8c0bc : 0xa8b8c0) } };
   const barn = building(k, { x0: 24, x1: 42, z0: 93, z1: 109, y, floors: 2, style: st, ridge: "z", doors: [["z-", 33, 0, { w: 3.6 }], ["z+", 33, 0, { w: 3 }], ["x-", 100.5], ["z-", 33, 1, { w: 2.6, h: 2.6 }], ["x-", 104, 1, { w: 1.6, h: 2.3 }]], windows: [["x+", 97, 1]], stairs: [{ side: "x+", from: 107.4, toward: "-", w: 2.2 }], dress: ["barn", "store"], clear: [[31, 35, 93, 109]] }); for (const [px, pz] of [[28, 97], [38, 97], [28, 105], [37, 105]] as const) k.lamp([px, y + 3, pz], 0xffe0b8, 20, 9);
   landing(k, 19.4, 23.98, y + 4, 101.4, 106.4, { kind: "wood", legs: y, rails: ["z0"] }); // a deck by the loft door, over the hay
@@ -113,12 +118,12 @@ function irrigator(k: Kit) {
   }
   for (let i = 0; i + 1 < SPANS.length; i++) for (const x of [SPANS[i]![1] - 0.06, SPANS[i + 1]![0] + 0.06]) takeoff2(k, x, y);
   // the control box at the lane end doubles as the step up, and a stack of bales does at the other
-  k.box("enamel", 9.6, land.y(9.6, IZ), IZ, 2, 2.4, 1.6, { tint: plan.by(0x3a6a94, 0xb8503a) }); straw(k, 64.4, IZ, 2, 3);
+  instead(k, () => k.box("enamel", 9.6, land.y(9.6, IZ), IZ, 2, 2.4, 1.6), (g) => cabinet(g, [9.6, land.y(9.6, IZ), IZ], [2, 2.4, 1.6], 0, plan.by(0x4a7ea8, 0xb8604a), "WATER")); straw(k, 64.4, IZ, 2, 3);
 }
 const takeoff2 = (k: Kit, x: number, y: number) => takeoff(k, [x, IZ - 0.55], [x, IZ + 0.55], y);
 function fields(k: Kit) {
   crops(k, land, [12, 60], [12, 57], "wheat", 1, inWheat); crops(k, land, [14, 52], [68, 83], "maize", 1.8, (x, z) => Math.abs(x - 33) > 1.3 && Math.abs(z - 75.5) > 1.1); crops(k, land, [-60, -24], [12, 54], "stubble", 1.8);
-  combine(k, at(24, 19.4), -1.45, { tint: plan.by(0xb8342a, 0x3f7a34) }); boxTruck(k, at(33, 13.4), 1.3, { tint: plan.by(0xd8b04a, 0x4a7a9a), worn: 0.2 }); irrigator(k);
+  instead(k, () => combine(k, at(24, 19.4), -1.45, { tint: 0xb8342a }), (g) => harvester(g, at(24, 19.4), -1.45, plan.by(0xb8342a, 0x3f7a34), plan.by("OLD BESS", "BIG DORIS"))); boxTruck(k, at(33, 13.4), 1.3, { tint: plan.by(0xd8b04a, 0x4a7a9a), worn: 0.2 }); irrigator(k);
   // bales, stacked where the trailer will come for them and lying where they fell
   straw(k, -34, 35, 5, 4); straw(k, -47.4, 34.2, 4, 3); straw(k, -52, 18, 3, 3, 0.5); straw(k, -30, 16, 3, 2, -0.4); for (const [x, z, a] of [[-40, 24, 0.4], [-56, 27, 1.2], [-27, 47, 0.2], [-44, 48, 1.9], [-38, 10, 0.8], [-57, 46, 2.4], [-25, 26, 1.1], [-48, 8, 0.1], [47, 62, 0.5], [22, 63.4, 1.4]] as const) bale(k, at(x, z), a);
   // hedges between the fields, with gates worth watching
