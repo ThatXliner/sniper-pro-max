@@ -25,13 +25,13 @@ const CLOTH: V3 = [0.6, 0.6, 0.6];
 const poly = (k: Kit): Kit["poly"] => (s, pts, _n, _uv, tint = 0xffffff, solid = true, soup = true) => { if (!soup) return; const c = linear(tint); for (let i = 1; i < pts.length - 1; i++) k.tri(s, pts[0]!, pts[i]!, pts[i + 1]!, c, solid); };
 /**
  * Goes first, once for the map: no picture is worked out for what's drawn into a heap nobody keeps, as `instead` and `unseen` do.
- * And edges cut back by a centimetre or so stay square: the lip of a step, a window bar. You'd need your nose on one to tell, and there are hundreds, at four times the triangles each.
+ * And edges cut back by a centimetre or so stay square: the lip of a step, a window bar, a beam in a wall. You'd need your nose on one to tell, and there are hundreds, at four times the triangles each.
  */
 export function prepare(k: Kit) {
   let kept = k.batches; const apart = k.apart, drawn = [k.box, k.cyl, k.poly, k.drape, k.sack] as const, bare = [box(k), cyl(k), poly(k), drape(k)] as const;
   // a bell or a pane keeps a heap of its own
   k.apart = (into, draw, show) => { const was = kept; kept = into; try { apart.call(k, into, draw, show); } finally { kept = was; } };
-  k.box = (s, x, y, z, w, h, d, o) => { if (k.batches !== kept) return bare[0](s, x, y, z, w, h, d, o); const b = o?.bevel; if (!b || b > 0.0125) return drawn[0].call(k, s, x, y, z, w, h, d, o); o.bevel = 0; drawn[0].call(k, s, x, y, z, w, h, d, o); o.bevel = b; };
+  k.box = (s, x, y, z, w, h, d, o) => { if (k.batches !== kept) return bare[0](s, x, y, z, w, h, d, o); const b = o?.bevel; if (!b || b > 0.0155) return drawn[0].call(k, s, x, y, z, w, h, d, o); o.bevel = 0; drawn[0].call(k, s, x, y, z, w, h, d, o); o.bevel = b; };
   k.cyl = (s, x, y, z, r0, r1, h, seg, o) => { if (k.batches !== kept) bare[1](s, x, y, z, r0, r1, h, seg, o); else drawn[1].call(k, s, x, y, z, r0, r1, h, seg, o); };
   k.poly = (s, pts, n, uv, tint, solid, soup) => { if (k.batches !== kept) bare[2](s, pts, n, uv, tint, solid, soup); else drawn[2].call(k, s, pts, n, uv, tint, solid, soup); };
   k.drape = (a, b, c, d, sag, tints, stripes) => { if (k.batches !== kept) bare[3](a, b, c, d, sag, tints, stripes); else drawn[3].call(k, a, b, c, d, sag, tints, stripes); };
