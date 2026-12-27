@@ -13,9 +13,10 @@ import { catwalk, landing, rail, stairs, takeoff, wallLamp } from "../parts/ways
 import { barriers, crates, lampPost, level, pallet, poles } from "../parts/yard";
 import { container, shade } from "../steelwork";
 import { catcher, CATCHER, CROWN, DRUM, furnace, gasholder, HOLDER, ladle, RING, RUNWAY, STOVES, stoves, torpedo, WALK } from "./rustbelt/furnace";
+import { buckets, clock, FACES, goal, pegs, slate, spanners, switchgear } from "./rustbelt/walls";
 import { ringOfHills } from "./rustbelt/horizon";
 import { dish } from "../parts/lamps";
-import { instead, luck, turned } from "../parts/hand";
+import { instead, luck, seen, turned } from "../parts/hand";
 import { cab, cabinet, coil, hoist, ingot, louvres, melt, mended, mound, pipe, post, runner as channel, spill, spin, timber, wheels, type Box } from "./rustbelt/made";
 
 /*
@@ -40,7 +41,7 @@ function floor(k: Kit) {
   k.slab("concrete", -14, 14, -0.5, 0, 0, 47, { bevel: 0, tint: 0xb8aea6 }); k.slab("gravel", -SIDE, -14, -0.5, 0, 0, END, { bevel: 0, tint: 0xb8a698 }); k.slab("cracked", 14, SIDE, -0.5, 0, 0, 47, { bevel: 0, tint: 0xc09c88 }); k.slab("asphalt", -14, SIDE, -0.5, 0, 47, END, { bevel: 0, tint: 0xc4bcb4 });
   // the works road, worn through in places
   k.slab("asphalt", 14, 17.2, -0.02, 0.012, 0, 47, { solid: false, bevel: 0, tint: 0xb8b0a8 }); k.slab("asphalt", -20.5, -14, -0.02, 0.012, 41, 47, { solid: false, bevel: 0, tint: 0xb8b0a8 });
-  for (let i = 0; i < 26; i++) { const a = k.pick([[-22.5, -14.4], [14.4, 27], [-47, -41], [20, 47]] as const), x = k.rand(a[0], a[1]), z = k.rand(1, 73), r = k.rand(0.6, 1.8); const s = k.pick(["rubble", "soil", "gravel"] as const), yaw = k.rand(0, 3), tint = k.pick([0x9a7a6a, 0x8a6a5c, 0xa89484]); instead(k, () => k.cyl(s, x, -0.03, z, r, r * 0.8, 0.045 + i * 0.0006, 11, { yaw, solid: false, tint }), (g) => spill(g, s, x, 0.015 + i * 0.0006, z, r, tint)); }
+  for (let i = 0; i < 26; i++) { const a = k.pick([[-22.5, -14.4], [14.4, 27], [-47, -41], [20, 47]] as const), x = k.rand(a[0], a[1]), z = k.rand(1, 73), r = k.rand(0.6, 1.8); const s = k.pick(["rubble", "soil", "gravel"] as const), yaw = k.rand(0, 3), tint = k.pick([0x9a7a6a, 0x8a6a5c, 0xa89484]); instead(k, () => k.cyl(s, x, -0.03, z, r, r * 0.8, 0.045 + i * 0.0006, 11, { yaw, solid: false, tint }), (g) => spill(g, s, x, 0.015 + i * 0.0006, z, r, tint, x < -14 ? 0xb8a698 : z < 47 ? 0xc09c88 : 0xa89c90)); }
   for (let i = 0; i < 210; i++) { const near = k.rand(), x = near < 0.35 ? k.rand(-47.6, -41) : near < 0.6 ? k.pick(RAILS) + k.pick([-2.4, 2.4, -2.9]) + k.rand(-0.4, 0.4) : near < 0.8 ? k.rand(45.4, 47.7) : k.rand(-22, -14.5), z = k.rand(0.5, 74); if (Math.abs(x + 44.5) < 3.6 && z < 5) continue; clump(k, [x, 0, z], k.pick(["straw", "grass", "straw"] as const), k.rand(0.5, 1), k.pick([0xe8d8a0, 0xd0d090, 0xf0d8b0])); }
 }
 
@@ -69,9 +70,9 @@ function hall(k: Kit, own: number) {
   for (const s of [-1, 1]) instead(k, () => k.box("enamel", s * 2.9, 0, GABLE, 0.2, 4.9, 0.44, { tint: 0xd0a040, bevel: 0.02 }), (g) => g.box("enamel", s * 2.895, 0, GABLE, 0.23, 4.9, 0.46, { tint: 0xd0a040, bevel: 0.02 })); k.box("shutter", 0, 4.2, GABLE + 0.22, 5.8, 0.8, 0.24, { solid: false, tint: own, bevel: 0.02 }); for (const x of [-7.4, 7.4]) { k.box("pane", x, 5.6, GABLE + 0.13, 4.4, 1.9, 0.03, { solid: false, bevel: 0 }); for (let i = 0; i < 9; i++) k.box("enamel", x - 2.2 + i * 0.55, 5.6, GABLE + 0.16, 0.05, 1.9, 0.05, { solid: false, bevel: 0, tint: IRON }); wallLamp({ k, side: "z+", at: GABLE + 0.12 }, x * 0.56, 4.4); }
   // the vent along the ridge: run down either side of it, or over the top
   for (const s of [-1, 1]) for (const [a, b] of [[14, HATCH[0] - 0.1], [HATCH[1] + 0.1, 32]] as const) { k.slab("corrugated", s * 1.9 - 0.08, s * 1.9 + 0.08, roofAt(1.9) - 0.1, 13.3, a, b, { bevel: 0, tint: 0x8a6254 }); instead(k, () => { for (let z = a + 0.5; z < b; z += 0.75) k.box("enamel", s * 2, 12.1, z + 0.15, 0.05, 0.9, 0.5, { solid: false, bevel: 0, tint: 0x4a3f3a }); }, (g) => louvres(g, s * 1.98, 12.1, 0.9, a + 0.35, b - 0.35, s, 0x7a5c50)); }
-  for (const [a, b] of [[14, HATCH[0] - 0.1], [HATCH[1] + 0.1, 32]] as const) { k.slab("zinc", -2.25, 2.25, 13.3, 13.42, a - 0.2, b + 0.2, { bevel: 0, tint: 0xb09a90 }); for (const z of [a, b]) k.slab("corrugated", -1.9, 1.9, 11.4, 13.3, z - 0.08, z + 0.08, { bevel: 0, tint: 0x8a6254 }); }
+  for (const [a, b] of [[14, HATCH[0] - 0.1], [HATCH[1] + 0.1, 32]] as const) { k.slab("paint", -2.25, 2.25, 13.3, 13.42, a - 0.2, b + 0.2, { bevel: 0, tint: 0x7a6458 }); for (const z of [a, b]) k.slab("corrugated", -1.9, 1.9, 11.4, 13.3, z - 0.08, z + 0.08, { bevel: 0, tint: 0x8a6254 }); }
   for (const s of [-1, 1]) instead(k, () => { k.cyl("zinc", s * 8.4, roofAt(8.4) - 0.3, 17.2, 0.7, 0.7, 1.5, 14, { tint: 0xa89088 }); k.cyl("zinc", s * 8.4, roofAt(8.4) + 1.2, 17.2, 1, 0.3, 0.4, 14, { tint: 0x8a7a74 }); k.box("zinc", s * 7.6, roofAt(7.6) - 0.3, 29.4, 1.6, 1.4, 2.2, { tint: 0x9a8a82, bevel: 0.03 }); }, (g) => {
-    const f = turned([s * 8.4, roofAt(8.4) - 0.3, 17.2]).put; spin(g, "paint", f, [[0.68, 0], [0.68, 0.62], [0.72, 0.63], [0.72, 0.72], [0.68, 0.73], [0.68, 1.3], [0.6, 1.34], [0.6, 1.52]], 24, { sharp: true, tint: (a, j) => [0.34, 0.27, 0.23].map((c) => c * (j > 4 ? 0.3 : 0.85 + 0.3 * Math.abs(Math.sin(a * 21 + j)))) as V3 }); spin(g, "paint", f, [[0.6, 1.5], [0.98, 1.44], [0.99, 1.53], [0.3, 1.88], [0.22, 1.9], [0, 1.94]], 24, { sharp: true, tint: (a, j) => [0.3, 0.24, 0.2].map((c) => c * (Math.round(a * 24) % 4 ? 1 : 0.72) * (j ? 1 : 0.4)) as V3 });
+    const f = turned([s * 8.4, roofAt(8.4) - 0.3, 17.2]).put; spin(g, "paint", f, [[0.68, 0], [0.68, 0.62], [0.72, 0.63], [0.72, 0.72], [0.68, 0.73], [0.68, 1.3], [0.6, 1.34], [0.6, 1.52]], 24, { crease: 0.6, tint: (a, j) => [0.2, 0.13, 0.1].map((c) => c * (j > 4 ? 0.3 : 0.85 + 0.3 * Math.abs(Math.sin(a * 21 + j)))) as V3 }); spin(g, "paint", f, [[0.6, 1.5], [0.98, 1.44], [0.99, 1.53], [0.3, 1.88], [0.22, 1.9], [0, 1.94]], 24, { crease: 0.6, tint: (a, j) => [0.17, 0.11, 0.085].map((c) => c * (Math.round(a * 24) % 4 ? 1 : 0.72) * (j ? 1 : 0.4)) as V3 });
     const y = roofAt(7.6) - 0.3, X = s * 7.6; g.box("paint", X, y, 29.4, 1.56, 1.3, 2.16, { tint: 0x8a7468, bevel: 0 }); g.box("paint", X, y + 1.3, 29.4, 1.72, 0.09, 2.32, { tint: 0x6a5850, bevel: 0 }); for (const e of [-1, 1]) louvres(g, X + e * 0.78, y + 0.55, 0.62, 28.5, 30.3, e, 0x7a665c);
   });
   // off the end of the ridge onto the furnace, and off the eaves toward the crane
@@ -85,7 +86,7 @@ function hall(k: Kit, own: number) {
   for (const [x, z, a] of [[6.8, 17.4, 0], [-6.8, 13, 0], [-7.6, 26, 0.5]] as const) ladle(k, x, 0, z, { full: a === 0, yaw: a + Math.PI / 2 });
   for (const [x, z] of [[-7, 16.6], [7, 12.6], [-7, 29.4], [7, 29.4], [0, 33]] as const) { k.cyl("rubber", x, 8.1, z, 0.012, 0.012, 0.8, 5, { solid: false }); k.cyl("enamel", x, 7.8, z, 0.5, 0.12, 0.34, 14, { solid: false, tint: 0x4f6a6a }); unseen(k, () => k.cyl("lampWarm", x, 7.76, z, 0.2, 0.2, 0.05, 10, { solid: false })); dish(k, x, 7.76, z, 0.3); k.lamp([x, 6.4, z], 0xffd8a8, 150, 17); }
   // sand beds with pigs of iron cooling in them
-  for (const z of [22, 24.6]) { k.slab("wood", 3.6, 9.4, 0, 0.42, z - 0.9, z + 0.9, { tint: 0x8a7464, bevel: 0.03 }); k.slab("soil", 3.7, 9.3, 0.4, 0.45, z - 0.8, z + 0.8, { solid: false, bevel: 0, tint: 0x9a8474 }); instead(k, () => { for (let i = 0; i < 9; i++) k.box(i % 4 === 1 ? "lampAmber" : "rust", 4.1 + i * 0.6, 0.45, z, 0.26, 0.09, 1.3, { solid: false, bevel: 0.02, tint: 0xa89088 }); }, (g) => { const l = luck([6, 0, z]); for (let i = 0; i < 9; i++) { const x = 4.1 + i * 0.6, hot = i % 4 === 1, e = l(-0.05, 0.05); if (hot) g.box("lampAmber", x, 0.43, z + e, 0.32, 0.035, 1.36, { bevel: 0 }); for (const q of hot ? [-0.46, 0, 0.46] : [0]) ingot(g, x + l(-0.01, 0.01), 0.45, z + e + q, 0.27, l(0.08, 0.11), hot ? 0.42 : l(1.2, 1.36), hot ? 0x6a3c2c : l.pick([0xa89088, 0x8a7870, 0x98807a])); } }); }
+  for (const z of [22, 24.6]) { k.slab("wood", 3.6, 9.4, 0, 0.42, z - 0.9, z + 0.9, { tint: 0x8a7464, bevel: 0.03 }); k.slab("soil", 3.7, 9.3, 0.4, 0.45, z - 0.8, z + 0.8, { solid: false, bevel: 0, tint: 0x9a8474 }); instead(k, () => { for (let i = 0; i < 9; i++) k.box(i % 4 === 1 ? "lampAmber" : "rust", 4.1 + i * 0.6, 0.45, z, 0.26, 0.09, 1.3, { solid: false, bevel: 0.02, tint: 0xa89088 }); }, (g) => { const l = luck([6, 0, z]); for (let i = 0; i < 9; i++) { const x = 4.1 + i * 0.6, hot = i % 4 === 1, e = l(-0.05, 0.05); if (hot) g.box("lampAmber", x, 0.43, z + e, 0.22, 0.05, 1.1, { bevel: 0 }); for (const q of hot ? [-0.46, 0, 0.46] : [0]) ingot(g, x + l(-0.01, 0.01), 0.45, z + e + q, 0.27, l(0.08, 0.11), hot ? 0.42 : l(1.2, 1.36), hot ? 0x6a3c2c : l.pick([0xa89088, 0x8a7870, 0x98807a])); } }); }
   instead(k, () => { for (let i = 0; i < 3; i++) for (let j = 0; j < 4 - i; j++) k.box("rust", -9.4 + i * 0.1, 0.36 * i, 20.6 + j * 0.62 + i * 0.3, 1.5, 0.34, 0.54, { tint: 0xa08a80, bevel: 0.04 }); }, (g) => { const l = luck([-9.4, 0, 20.6]); for (let i = 0; i < 3; i++) for (let j = 0; j < 4 - i; j++) for (const h of [0, 0.18]) ingot(g, -9.4 + i * 0.1 + l(-0.05, 0.05), 0.36 * i + h, 20.6 + j * 0.62 + i * 0.3 + l(-0.02, 0.02), l(1.4, 1.54), 0.172, l(0.5, 0.56), l.pick([0xa08a80, 0x8a7870, 0xb09488])); });
   lowWall(k, [2.6, 28.6], [6.6, 28.6], 0); lowWall(k, [-4.4, 31.8], [-1.2, 31.8], 0); item(k, "machine", 6.1, 0, 35.7, Math.PI); item(k, "lockers", -8.6, 0, 35.7, Math.PI); item(k, "toolcart", -4.8, 0, 35.6, Math.PI); k.prop("portable_welding_cart", 10.2, 0, 19.9, 1); k.prop("Barrel_01", -10.6, 0, 18.4, 0); k.prop("Barrel_01", -10.2, 0, 19, 1.2); crates(k, [9.4, 0, 9.4], 0.2, 4); k.prop("tool_cart", 4.2, 0, 11.4, 0.7);
   // up to the crane rail, and the crane across it
@@ -118,7 +119,17 @@ function homes(k: Kit, st: Style, own: number) {
   for (const [x, z] of [[-6, 63.6], [17.4, 72.6]] as const) for (let i = 0; i < 4; i++) k.box("rust", x + k.rand(-0.1, 0.1), i * 0.24, z, 3.2, 0.2, 1.5, { yaw: k.rand(-0.05, 0.05), tint: 0xc8b0a4, bevel: 0.02 });
   for (const [x, z, a] of [[26, 71.6, 0], [28.2, 71.8, 0], [30.4, 71.6, 0]] as const) coil(k, [x - 0.9, 0.86, z], 0.86, 1.8, 18, () => k.cyl("zinc", x - 0.9, 0.86, z, 0.86, 0.86, 1.8, 18, { roll: -Math.PI / 2, yaw: a, tint: 0xa8acb0 })); heap(k, 40.4, 70, 3.4, 2.2, 0x6a5a58); ladle(k, 11.6, 0, 64.4, { yaw: 0.6 }); ladle(k, -10.6, 0, 73, { yaw: -0.3 }); lowWall(k, [-3, 64.4], [-3, 61.6], 0); barriers(k, flat, [[20.4, 65.6], [24.6, 65.6]]);
   instead(k, () => { for (let i = 0; i < 4; i++) { k.cyl("enamel", -16 - i * 0.5, 0.48, 66.4, 0.48, 0.48, 0.14, 16, { pitch: Math.PI / 2, solid: false, tint: 0x6a5a54 }); } k.box("rust", -16.8, 0, 66.5, 2.2, 0.9, 0.5, { tint: 0x8a7468, bevel: 0.1 }); }, (g) => wheels(g, -17.92, -15.68, 66.5, 4)); for (const [x, z, r] of [[5, 65, 2.6], [14, 63.4, 1.7], [-8, 67.4, 2]] as const) instead(k, () => k.cyl("tarmac", x, -0.03, z, r, r, 0.047, 13, { solid: false, tint: 0x8a8480 }), (g) => mended(g, x, z, r * 1.05, r * 0.7, 0x8a8480));
-  return power;
+  dress(k); return power;
+}
+/** What hangs on the walls of the hall, the power house, the engine shed and the stores. */
+function dress(k: Kit) {
+  seen(k, (g) => {
+    const W = FACES; slate(g, [12.87, 2, 20.2], W["x-"], ["DAYS SINCE", "A SPILL", "0"]); buckets(g, [12.87, 1.1, 24.6], W["x-"]); switchgear(g, [-12.87, 1.0, 20.2], W["x+"], 4); pegs(g, [-12.87, 1.9, 24.7], W["x+"], 7); goal(g, [6.6, 0.72, GABLE + 0.13], W["z+"], 3, 1.9);
+    // power house: where you clock on, on both sides of the way in, and the board nobody touches
+    clock(g, [7.32, 1.6, 52.6], W["x-"]); pegs(g, [7.32, 1.9, 55.3], W["x-"], 7); switchgear(g, [-1.9, 0.9, 57.59], W["z-"], 2.2); spanners(g, [-0.64, 1.6, 57.59], W["z-"]); buckets(g, [-2.3, 1.1, 47.91], W["z+"], 3);
+    // engine shed
+    const X = -41.59; slate(g, [X, 2.1, 56], W["x+"], ["TRAINS TODAY", "LATE", "LATER", "NO"], 2.2, 1.4); pegs(g, [X, 1.9, 52.6], W["x+"], 8); spanners(g, [X, 1.7, 59.2], W["x+"]); buckets(g, [-23.41, 1.1, 54], W["x-"], 2); switchgear(g, [-23.41, 1.0, 58], W["x-"], 3.2);
+  });
 }
 
 // ---------------------------------------------------------------- west: the rail yard
@@ -172,11 +183,21 @@ function belts(k: Kit) {
 }
 
 // ---------------------------------------------------------------- the edge of the works
+/** Houses beyond the wall, where no one can get within eight metres: thin bars on their windows are drawn without their backs, their ends and their undersides. `r` is the house, as x0, x1, z0, z1. */
+function afar(k: Kit, r: readonly [number, number, number, number], make: () => void) {
+  const { box } = k; k.box = (s, x, y, z, w, h, d, o) => {
+    if (o?.solid !== false || o.yaw || Math.min(w, h, d) > 0.09 || (s !== "enamel" && s !== "paint")) return box.call(k, s, x, y, z, w, h, d, o);
+    const near = [Math.abs(x - r[0]), Math.abs(x - r[1]), Math.abs(z - r[2]), Math.abs(z - r[3])], i = near.indexOf(Math.min(...near)), e = i % 2 ? 1 : -1, X = i < 2, a = X ? d / 2 : w / 2, n: V3 = X ? [e, 0, 0] : [0, 0, e], c = X ? x + (e * w) / 2 : z + (e * d) / 2, q = X ? -e : e, P = (u: number, v: number): V3 => (X ? [c, y + v, z + q * u] : [x + q * u, y + v, c]);
+const deep = X ? w : d, tint = o.tint ?? 0xffffff, back = ([p, v, t]: V3): V3 => (X ? [p - e * deep, v, t] : [p, v, t - e * deep]), face = (l: V3[], way: V3, wide: number, high: number) => k.poly(s, l, way, [[0, 0], [wide, 0], [wide, high], [0, high]], tint, false, false);
+    face([P(-a, 0), P(a, 0), P(a, h), P(-a, h)], n, a * 2, h); if (a * 2 > h) { face([P(-a, h), P(a, h), back(P(a, h)), back(P(-a, h))], [0, 1, 0], a * 2, deep); return; }
+    for (const g of [-1, 1]) { const f = P(g * a, 0), t = P(g * a, h), l = [f, back(f), back(t), t]; face(g > 0 ? l : l.reverse(), X ? [0, 0, q * g] : [q * g, 0, 0], deep, h); }
+  }; try { make(); } finally { k.box = box; }
+}
 function edge(k: Kit) {
   const m = paint("oldBrick", 0xd8c0b4); for (const s of [-1, 1]) { k.slab(m.surf, s * SIDE, s * (SIDE + 0.5), -0.5, 4.2, 0, END + 0.5, { bevel: 0, tint: m.tint }); k.slab("limewash", s * SIDE - 0.08, s * SIDE + 0.58 * s, 4.2, 4.36, 0, END + 0.5, { tint: 0xb8aca0, bevel: 0 }); for (let z = 3; z < END; z += 6) k.box(m.surf, s * SIDE, 0, z, 0.36, 4.2, 0.8, { solid: false, bevel: 0.02, tint: 0xc8aea2 }); }
   k.slab(m.surf, -SIDE, SIDE, -0.5, 4.2, END, END + 0.5, { bevel: 0, tint: m.tint }); k.slab("limewash", -SIDE, SIDE, 4.2, 4.36, END - 0.08, END + 0.58, { tint: 0xb8aca0, bevel: 0 }); for (let x = -45; x < SIDE; x += 6) k.box(m.surf, x, 0, END, 0.8, 4.2, 0.36, { solid: false, bevel: 0.02, tint: 0xc8aea2 });
-  const st: Style = { ...brick, wall: paint("oldBrick", 0xe0c8bc) }; for (const [z0, z1, f] of [[4, 24, 3], [27, 44, 2], [47, 74, 3]] as const) mass(k, { x0: SIDE + 7, x1: SIDE + 20, z0, z1, floors: f, style: st, faces: ["x-", "z-", "z+"] }); for (const [z0, z1, f] of [[10, 34, 2], [38, 70, 2]] as const) mass(k, { x0: -SIDE - 22, x1: -SIDE - 8, z0, z1, floors: f, style: { ...st, roof: { kind: "gable", m: paint("slate", 0xb0a8a4), pitch: 0.5, over: 0.3 } }, ridge: "z", faces: ["x+", "z-", "z+"] });
-  mass(k, { x0: -30, x1: 26, z0: END + 8, z1: END + 22, floors: 2, style: st, faces: ["z-", "x-", "x+"] });
+  const st: Style = { ...brick, wall: paint("oldBrick", 0xe0c8bc) }; for (const [z0, z1, f] of [[4, 24, 3], [27, 44, 2], [47, 74, 3]] as const) afar(k, [SIDE + 7, SIDE + 20, z0, z1], () => mass(k, { x0: SIDE + 7, x1: SIDE + 20, z0, z1, floors: f, style: st, faces: ["x-", "z-", "z+"] })); for (const [z0, z1, f] of [[10, 34, 2], [38, 70, 2]] as const) afar(k, [-SIDE - 22, -SIDE - 8, z0, z1], () => mass(k, { x0: -SIDE - 22, x1: -SIDE - 8, z0, z1, floors: f, style: { ...st, roof: { kind: "gable", m: paint("slate", 0xb0a8a4), pitch: 0.5, over: 0.3 } }, ridge: "z", faces: ["x+", "z-", "z+"] }));
+    afar(k, [-30, 26, END + 8, END + 22], () => mass(k, { x0: -30, x1: 26, z0: END + 8, z1: END + 22, floors: 2, style: st, faces: ["z-", "x-", "x+"] }));
   // stacks: the skyline you find your way by
   for (const [x, z, h, r] of [[SIDE + 28, 14, 46, 2.6], [SIDE + 30, 40, 52, 2.8], [-SIDE - 34, 30, 40, 2.4], [-14, END + 34, 48, 2.6], [22, END + 40, 42, 2.4]] as const) { k.cyl("oldBrick", x, -1, z, r, r * 0.62, h, 16, { solid: false, tint: 0xc8a898 }); for (const q of [0.82, 0.93]) k.cyl("limewash", x, h * q, z, r * 0.74, r * 0.72, 1.1, 16, { solid: false, caps: false, tint: 0xd8ccc0 }); k.cyl("lampAmber", x, h - 1, z, 0.4, 0.4, 0.2, 8, { solid: false }); }
 }
