@@ -10,7 +10,7 @@ import { MATT, patch, WORDS } from "./paper";
 export const BRONZE = 0x7a6a3c, SKIN = 0xf0dfbc, GILT = 0xd8a840;
 /** A flat place to paint on: its middle, and which ways are right, up and out toward you. */
 export interface Board { o: V3; right: V3; up: V3; out: V3 }
-const at = (b: Board, u: number, v: number, d = 0): V3 => [0, 1, 2].map((i) => b.o[i]! + b.right[i]! * u + b.up[i]! * v + b.out[i]! * d) as V3;
+const at = ({ o, right: r, up: t, out: n }: Board, u: number, v: number, d = 0): V3 => [o[0] + r[0] * u + t[0] * v + n[0] * d, o[1] + r[1] * u + t[1] * v + n[1] * d, o[2] + r[2] * u + t[2] * v + n[2] * d];
 /** On a wall that looks toward `side`. */
 export const facing = (o: V3, side: Dir): Board => { const [x, z] = step(side); return { o, right: [z, 0, -x], up: [0, 1, 0], out: [x, 0, z] }; };
 export const behind = (b: Board): Board => ({ ...b, right: b.right.map((v) => -v) as V3, out: b.out.map((v) => -v) as V3 });
@@ -74,8 +74,9 @@ export function onion(k: Kit, x: number, y: number, z: number, r = 0.075) { cons
 /** Stone cut with flat sides. `line` is [corner radius, height] from the bottom up. `lift` turns the corners of the first point up, for a roof. */
 export function cut(k: Kit, p: V3, N: number, line: readonly V2[], tint: (q: V3) => V3, o: { yaw?: number; lift?: number; surf?: SurfaceId; zoom?: number } = {}) {
   const s = o.surf ?? "mossRock", zoom = o.zoom ?? 1.7, b = batch(k, s), tile = surfaceOf(s).tile, n = o.lift ? N * 2 : N, c30 = Math.cos(Math.PI / N), pt = (i: number, j: number): V3 => { const a = (o.yaw ?? 0) + (i / n) * Math.PI * 2, mid = o.lift && i % 2, r = line[j]![0] * (mid ? c30 * 0.985 : 1), up = o.lift && !mid ? o.lift * (line[j]![0] / line[1]![0]) ** 5 : 0; return [p[0] + Math.cos(a) * r, p[1] + line[j]![1] + up, p[2] + Math.sin(a) * r]; };
+  const rows = line.map((_, j) => Array.from({ length: n + 1 }, (_, i) => pt(i, j)));
   for (let j = 0; j < line.length - 1; j++) for (let i = 0; i < n; i++) {
-    const A = pt(i, j), B = pt(i, j + 1), D = pt(i + 1, j + 1), E = pt(i + 1, j), up = [D[0] - A[0], D[1] - A[1], D[2] - A[2]] as V3, ac = [E[0] - B[0], E[1] - B[1], E[2] - B[2]] as V3, m = unit(cross(up, ac)), base = b.pos.length / 3, side = 2 * Math.sin(Math.PI / N), w = i * side * line[0]![0];
+    const A = rows[j]![i]!, B = rows[j + 1]![i]!, D = rows[j + 1]![i + 1]!, E = rows[j]![i + 1]!, up = [D[0] - A[0], D[1] - A[1], D[2] - A[2]] as V3, ac = [E[0] - B[0], E[1] - B[1], E[2] - B[2]] as V3, m = unit(cross(up, ac)), base = b.pos.length / 3, side = 2 * Math.sin(Math.PI / N), w = i * side * line[0]![0];
     for (const [q, u] of [[A, w], [B, w], [D, w + side * line[j]![0]], [E, w + side * line[j]![0]]] as const) vertex(b, q[0], q[1], q[2], m[0], m[1], m[2], ((u + p[0]) * zoom) / tile, ((q[1] + Math.hypot(q[0] - p[0], q[2] - p[2])) * zoom) / tile, tint(q));
     if (line[j + 1]![0] < 1e-3) b.idx.push(base, base + 1, base + 3); else if (line[j]![0] < 1e-3) b.idx.push(base, base + 1, base + 2); else b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }

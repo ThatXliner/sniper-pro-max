@@ -1,7 +1,8 @@
 /** The pagoda in the middle. The street runs under it, a gallery goes round it, and you can come out onto its tiles higher up. The same from both sides, so it's drawn once. */
 import type { Kit } from "../../kit";
 import { around, beam, on, paint, pole, sign, solid, type Dir, type Face, type Rect, type V3 } from "../../parts/forms";
-import { instead, seen } from "../../parts/hand";
+import { seen } from "../../parts/hand";
+import { instead } from "./ghost";
 import { rail, stairs, takeoff } from "../../parts/ways";
 import { drum, shut, trestle } from "./craft";
 import { LACQUER, lantern, skirt } from "./festival";

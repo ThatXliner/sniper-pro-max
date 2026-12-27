@@ -37,11 +37,13 @@ export function paper(k: Kit, o: Paper) {
   const wide = (t: number) => r * (1 - o.neck * Math.abs(2 * t - 1) ** 2.4), P = (a: number, q: number, y: number): V3 => { const x = Math.cos(a) * q, z = Math.sin(a) * q, d = y - h; return [o.p[0] + R.x(x, d, z), y0 + h + R.y(x, d, z), o.p[2] + R.z(x, d, z)]; }, D = (a: number, up: number): V3 => { const q = Math.sqrt(1 - up * up), x = Math.cos(a) * q, z = Math.sin(a) * q; return [R.x(x, up, z), R.y(x, up, z), R.z(x, up, z)]; };
   const rim = Math.min(0.045, h * 0.09), lo = rim, hi = h - rim, turn = (i: number) => (i / N) * Math.PI * 2;
   // the flame sits a little below the middle, and paper that's been folded flat all year never lights quite evenly
-  const glow = (t: number, i: number) => (lit ? 1 + lit * (0.42 + 1.0 * Math.exp(-(((t - 0.42) / 0.3) ** 2))) * (0.93 + 0.14 * hash(i % N, s * 40)) : 0.92);
-  for (let j = 0; j < K; j++) {
-    const t0 = j / K, t1 = (j + 1) / K, c = o.dye((t0 + t1) / 2), base = b.pos.length / 3, slope = (wide(t0) - wide(t1)) / (h / K), tilt = slope / Math.hypot(1, slope);
-    for (let i = 0; i <= N; i++) { const a = turn(i); put(P(a, wide(t0), mix(lo, hi, t0)), D(a, Math.max(-0.9, tilt - 0.4)), c, 1 + (glow(t0, i) - 1) * 0.56); put(P(a, wide(t1), mix(lo, hi, t1)), D(a, Math.min(0.9, tilt + 0.4)), c, glow(t1, i)); }
-    for (let i = 0; i < N; i++) { const q = base + i * 2; b.idx.push(q, q + 1, q + 3, q, q + 3, q + 2); }
+  const fade = (b.fade ??= []), round = Array.from({ length: N + 1 }, (_, i) => [Math.cos(turn(i)), Math.sin(turn(i)), 0.93 + 0.14 * hash(i % N, s * 40)] as const), row = (t: number) => ({ q: wide(t), d: mix(lo, hi, t) - h, glow: 0.42 + Math.exp(-(((t - 0.42) / 0.3) ** 2)) });
+  for (let j = 0, A = row(0); j < K; j++) {
+    const B = row((j + 1) / K), c = o.dye((j + 0.5) / K), base = b.pos.length / 3, slope = (A.q - B.q) / (h / K), tilt = slope / Math.hypot(1, slope);
+    for (const [ca, sa, uneven] of round) for (const [w, up, dim] of [[A, Math.max(-0.9, tilt - 0.4), 0.56], [B, Math.min(0.9, tilt + 0.4), 1]] as const) {
+      const x = ca * w.q, z = sa * w.q, q = Math.sqrt(1 - up * up), nx = ca * q, nz = sa * q; vertex(b, o.p[0] + R.x(x, w.d, z), y0 + h + R.y(x, w.d, z), o.p[2] + R.z(x, w.d, z), R.x(nx, up, nz), R.y(nx, up, nz), R.z(nx, up, nz), U, W, c); fade.push(1 + (lit ? lit * w.glow * uneven : -0.08) * dim);
+    }
+    for (let i = 0; i < N; i++) { const q = base + i * 2; b.idx.push(q, q + 1, q + 3, q, q + 3, q + 2); } A = B;
   }
   for (const up of [0, 1]) {
     const q = wide(up) * 1.05, ya = up ? hi : 0, yb = up ? h : lo, base = b.pos.length / 3, ye = up ? h : 0;
@@ -58,6 +60,6 @@ export function paper(k: Kit, o: Paper) {
 /** A bit of cord: three sides, for something as thin as that. */
 export function cord(k: Kit, a: V3, b: V3, r = 0.006, c: V3 = LINE) {
   const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d) || 1, e: V3 = Math.abs(d[1] / L) > 0.9 ? [1, 0, 0] : [0, 1, 0], x: V3 = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]], X = Math.hypot(...x), f: V3 = [(d[1] * x[2] - d[2] * x[1]) / (X * L), (d[2] * x[0] - d[0] * x[2]) / (X * L), (d[0] * x[1] - d[1] * x[0]) / (X * L)], put = dot(k), t = batch(k, "drinks"), base = t.pos.length / 3;
-  for (let i = 0; i < 3; i++) { const g = (i / 3) * Math.PI * 2 + 0.5, n = [0, 1, 2].map((q) => (x[q]! / X) * Math.cos(g) + f[q]! * Math.sin(g)) as V3; for (const p of [a, b]) put([p[0] + n[0] * r, p[1] + n[1] * r, p[2] + n[2] * r], n, c, c === LINE ? MATT : 1); }
+  for (let i = 0; i < 3; i++) { const g = (i / 3) * Math.PI * 2 + 0.5, u = Math.cos(g) / X, v = Math.sin(g), n: V3 = [x[0] * u + f[0] * v, x[1] * u + f[1] * v, x[2] * u + f[2] * v]; for (const p of [a, b]) put([p[0] + n[0] * r, p[1] + n[1] * r, p[2] + n[2] * r], n, c, c === LINE ? MATT : 1); }
   for (let i = 0; i < 3; i++) { const q = base + i * 2, s = base + ((i + 1) % 3) * 2; t.idx.push(q, s, s + 1, q, s + 1, q + 1); }
 }

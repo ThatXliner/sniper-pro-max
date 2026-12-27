@@ -1,7 +1,8 @@
 /** What the festival put up: paper lanterns and everything they hang from, banners, drying decks and the float. */
 import type { Kit } from "../../kit";
 import { barrier, beam, mix, on, paint, pole, solid, spot, step, unseen, type Dir, type Face, type Paint, type V2, type V3 } from "../../parts/forms";
-import { instead, luck, near, seen } from "../../parts/hand";
+import { luck, near, seen } from "../../parts/hand";
+import { instead } from "./ghost";
 import { rgb, unit, cross } from "../../parts/mesh";
 import { landing, takeoff } from "../../parts/ways";
 import type { SurfaceId } from "../../surfaces";

@@ -59,8 +59,7 @@ export function laid(k: Kit, make: () => void) {
   const was = sizes(k); make();
   for (const s of ["paint", "clay"] as const) { const b = k.batches.get(s), [v0, i0] = was.get(s) ?? [0, 0]; if (!b || b.idx.length === i0) continue; const { idx, nor } = b; let w = i0; for (let i = i0; i < idx.length; i += 3) { const a = idx[i]!, c = idx[i + 1]!, d = idx[i + 2]!; if (nor[a * 3 + 1]! + nor[c * 3 + 1]! + nor[d * 3 + 1]! < -0.45) continue; idx[w++] = a; idx[w++] = c; idx[w++] = d; } idx.length = w; squeeze(b, v0, i0); }
 }
-export function finish(k: Kit, bounds: { min: readonly number[]; max: readonly number[] }) {
+export function finish(k: Kit) {
   const of = (s: SurfaceId, f: (b: Batch, tile: number) => void) => { const b = k.batches.get(s); if (b) f(b, surfaceOf(s).tile); };
   of("wood", (b, t) => planks(b, t, WOOD, 0)); of("woodLight", (b, t) => planks(b, t, LIGHT, 1)); of("cloth", weave);
-  const [lo, hi] = room(bounds); for (const s of ["wood", "winWarm", "rubber", "slate", "blocks", "oldBrick", "castle", "woodLight"] as const) of(s, (b) => away(b, lo, hi));
 }

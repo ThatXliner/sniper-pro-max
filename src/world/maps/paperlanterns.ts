@@ -5,7 +5,8 @@ import { around, beam, paint, pole, prism, type Dir, type Face, type Rect, type 
 import { broadleaf, bush, pine } from "../parts/green";
 import { item, poster, signboard } from "../parts/inside";
 import { lowWall } from "../parts/masonry";
-import { instead, seen } from "../parts/hand";
+import { seen } from "../parts/hand";
+import { instead } from "./paperlanterns/ghost";
 import { MOODS } from "../parts/moods";
 import { Plan } from "../parts/plan";
 import { bridge, landing, rail, ramp, stairs, takeoff, wallLamp } from "../parts/ways";
@@ -241,6 +242,6 @@ const paperlanterns: MapPlan = {
   spawns: plan.spawns([[-4.6, TEMPLE, 50.4], [4.6, TEMPLE, 50.4], [-9.4, TEMPLE, 48], [8.8, TEMPLE, 48.6], [-16.6, TEMPLE, 50], [17.6, TEMPLE, 50.6], [-20.4, TEMPLE, 50.6], [21.6, TEMPLE, 49]]),
   posts: plan.posts, menu: { pos: [13.5, 9.6, 24], look: [-3, 6.6, -4] },
   ambience: [{ cue: "wind", at: [0, 12, 0], radius: 45, gain: 0.35 }, { cue: "creak", at: [-5.6, 4, 10.6], radius: 12, gain: 0.5 }, { cue: "creak", at: [5.6, 4, -10.6], radius: 12, gain: 0.5 }, { cue: "fountain", at: [21.6, 0.5, 35.6], radius: 12, gain: 0.35 }],
-  build: (k) => { squared(k); plan.build(k, half, middle); finish(k, paperlanterns.bounds); },
+  build: (k) => { squared(k); plan.build(k, half, middle); finish(k); },
 };
 export default paperlanterns;
