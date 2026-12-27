@@ -1,7 +1,7 @@
 import { vertex, type Kit } from "../../kit";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
 import type { V2, V3 } from "../../parts/forms";
-import { lathe, turned, type Turn } from "../../parts/hand";
+import { lathe, sizes, squeeze, turned, type Turn } from "../../parts/hand";
 import { batch, cross, rgb, sub, unit } from "../../parts/mesh";
 
 /*
@@ -14,11 +14,27 @@ export const spotAt = (g: Kit, at: V3, yaw = 0, pitch = 0, roll = 0): Spot => ({
 /** A spot inside another one. */
 export const inner = (s: Spot, at: V3, yaw = 0, pitch = 0, roll = 0): Spot => { const t = turned(at, yaw, pitch, roll); return { g: s.g, put: (p) => s.put(t.put(p)), way: (p) => s.way(t.way(p)) }; };
 
+/** Builds, then leaves out the triangles nobody can see. `hide` gets a corner of each, or its middle, and the way it really faces. The solid and the bake keep them. */
+export function thin(k: Kit, make: () => void, hide: (x: number, y: number, z: number, nx: number, ny: number, nz: number) => boolean) {
+  const was = sizes(k); make(); for (const [s, b] of k.batches) {
+    const [v0, i0] = was.get(s) ?? [0, 0], { idx, nor, pos } = b; if (pos.length === v0 * 3) continue; let w = i0;
+    for (let i = i0; i < idx.length; i += 3) {
+      const a = idx[i]! * 3, c = idx[i + 1]! * 3, d = idx[i + 2]! * 3, x = pos[a]!, y = pos[a + 1]!, z = pos[a + 2]!, ux = pos[c]! - x, uy = pos[c + 1]! - y, uz = pos[c + 2]! - z, vx = pos[d]! - x, vy = pos[d + 1]! - y, vz = pos[d + 2]! - z; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const m = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, f = nx * nor[a]! + ny * nor[a + 1]! + nz * nor[a + 2]! < 0 ? -1 / m : 1 / m; nx *= f; ny *= f; nz *= f;
+      if (hide(x + (ux + vx) / 3, y + (uy + vy) / 3, z + (uz + vz) / 3, nx, ny, nz)) continue; idx[w++] = idx[i]!; idx[w++] = idx[i + 1]!; idx[w++] = idx[i + 2]!;
+    }
+    if (w < idx.length) { idx.length = w; squeeze(b, v0, i0); }
+  }
+}
+/** Hides what faces away from every place inside the fence, up to over the tower. */
+export const away = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => Math.max(nx * (-51 - x), nx * (51 - x)) + Math.max(ny * -y, ny * (24 - y)) + Math.max(nz * (-82 - z), nz * (82 - z)) <= 0;
+/** Hides the undersides of something that stands on a floor at `y`: your eyes are never that low. */
+export const below = (y: number) => (_x: number, h: number, _z: number, _nx: number, ny: number) => ny < -0.7 && h < y + 0.85;
+
 const dark = (c: V3, f: number): V3 => [c[0] * f, c[1] * f, c[2] * f];
 export interface Shell {
   /** how round the corners are, seen from the front */ r?: number; /** how soft the front and back edges are */ b?: number; /** faces round each corner */ per?: number;
   tint: number; /** the front and back, when they aren't the colour of the sides */ face?: number; /** how much darker it is at the foot */ low?: number;
-  /** how much finer the scan is laid on */ fine?: number; /** ribs run up and down, not across */ up?: boolean; /** sides nobody can see */ bare?: readonly ("back" | "front")[];
+  /** how much finer the scan is laid on */ fine?: number; /** ribs run up and down, not across */ up?: boolean; /** sides nobody can see */ bare?: readonly ("back" | "front")[]; /** it stands on something, so its underside goes */ foot?: boolean;
   /** how much narrower it is at the top */ taper?: number;
 }
 /** A box with its corners rounded, the way things that get carried are. `at` is the middle of its foot. 60 triangles, or 38 without its back. */
@@ -29,11 +45,11 @@ export function shell(s: Spot, m: SurfaceId, at: V3, [w, h, d]: V3, o: Shell) {
   const small = ring.map(({ p }): V2 => [p[0] * (1 - (2 * e) / w), h / 2 + (p[1] - h / 2) * (1 - (2 * e) / h)]);
   // the sides, all the way round
   let base = b.pos.length / 3, run = 0; for (let i = 0; i <= n; i++) { const q = ring[i % n]!, was = ring[(i + n - 1) % n]!; if (i) run += Math.hypot(q.p[0] - was.p[0], q.p[1] - was.p[1]); const way = s.way([q.n[0], q.n[1], 0]); for (const z of [-d / 2 + e, d / 2 - e]) put(at0(q.p, z), way, run, z, side, q.p[1]); }
-  for (let i = 0; i < n; i++) { const q = base + i * 2; b.idx.push(q, q + 2, q + 3, q, q + 3, q + 1); }
+  const skip = (i: number) => !!o.foot && ring[i]!.n[1] < -0.2 && ring[(i + 1) % n]!.n[1] < -0.2; for (let i = 0; i < n; i++) { if (skip(i)) continue; const q = base + i * 2; b.idx.push(q, q + 2, q + 3, q, q + 3, q + 1); }
   for (const f of [1, -1]) {
     if (o.bare?.includes(f > 0 ? "front" : "back")) continue; base = b.pos.length / 3; const flat = s.way([0, 0, f]);
     ring.forEach((q, i) => { put(at0(q.p, f * (d / 2 - e)), s.way([q.n[0], q.n[1], 0]), q.p[0], q.p[1], front, q.p[1]); put(at0(small[i]!, (f * d) / 2), flat, small[i]![0], small[i]![1], front, q.p[1]); });
-    for (let i = 0; i < n; i++) { const q = base + i * 2, t = base + ((i + 1) % n) * 2; if (f > 0) b.idx.push(q, t, t + 1, q, t + 1, q + 1); else b.idx.push(q, t + 1, t, q, q + 1, t + 1); if (i > 0 && i < n - 1) { if (f > 0) b.idx.push(base + 1, q + 1, t + 1); else b.idx.push(base + 1, t + 1, q + 1); } }
+    for (let i = 0; i < n; i++) { const q = base + i * 2, t = base + ((i + 1) % n) * 2; if (skip(i)) { /* on the floor */ } else if (f > 0) b.idx.push(q, t, t + 1, q, t + 1, q + 1); else b.idx.push(q, t + 1, t, q, q + 1, t + 1); if (i > 0 && i < n - 1) { if (f > 0) b.idx.push(base + 1, q + 1, t + 1); else b.idx.push(base + 1, t + 1, q + 1); } }
   }
 }
 /** A stuffed pocket on the front of something, its foot at `at`. 10 triangles. */
