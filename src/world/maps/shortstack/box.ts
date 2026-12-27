@@ -6,7 +6,7 @@ import { luck, type Luck } from "../../parts/hand";
 import { batch, rgb } from "../../parts/mesh";
 import type { SurfaceId } from "../../surfaces";
 import type { Dir, V2, V3 } from "../../parts/forms";
-import { at, badge, cut, letter, type Face } from "./letters";
+import { at, badge, cut, letter, tidy, type Face } from "./letters";
 
 export interface Box { tint: number; brand?: string; ink?: number; /** which end the doors are on */ doors?: 1 | -1; /** no ends: run straight through */ open?: boolean; /** sides nobody can look at from inside the fence */ plain?: Dir[]; /** a box stands on it, so its roof is hidden */ covered?: boolean; /** its underside shows */ under?: boolean; /** too far away for small things */ far?: boolean; /** it stands outside the fence, so its ends are only ever seen aslant */ outside?: boolean }
 type C3 = Readonly<V3>;
@@ -39,8 +39,8 @@ const neg = (a: V3): V3 => [-a[0], -a[1], -a[2]];
 function hole(k: Kit, f: Face, u: number, v: number, w: number, h: number, d: number) { const r = Math.min(w, h) / 2, a = w / 2 - r, b = h / 2 - r, p: V2[] = []; for (let i = 0; i < 8; i++) { const t = (i + 0.5) * (Math.PI / 4), x = Math.cos(t), y = Math.sin(t); p.push([u + Math.sign(x) * a + x * r, v + Math.sign(y) * b + y * r]); } k.poly("rubber", p.map(([x, y]) => at(f, x, y, d)), f.n, p, 0x101010, false, false); }
 /** A round bar up a face with no ends. */
 export function rail(k: Kit, f: Face, u: number, v0: number, v1: number, d: number, r: number, tint: number, s: SurfaceId = "plating", seg = 6) {
-  const b = batch(k, s), c = linear(tint), q = b.pos.length / 3, t = TILE[s] ?? 3; for (let i = 0; i <= seg; i++) { const a = (i / seg) * Math.PI * 2, x = Math.cos(a), y = Math.sin(a); for (const v of [v0, v1]) { const p = at(f, u + x * r, v, d + y * r); vertex(b, p[0], p[1], p[2], f.u[0] * x + f.n[0] * y, f.u[1] * x + f.n[1] * y, f.u[2] * x + f.n[2] * y, (a * r + u) / t, v / t, c); } }
-  for (let i = 0; i < seg; i++) { const j = q + i * 2; b.idx.push(j, j + 2, j + 3, j, j + 3, j + 1); }
+  const b = batch(k, s), c = linear(tint), q = b.pos.length / 3, t = TILE[s] ?? 3, [m, w, n] = [f.u, f.v, f.n], left = (m[1] * w[2] - m[2] * w[1]) * n[0] + (m[2] * w[0] - m[0] * w[2]) * n[1] + (m[0] * w[1] - m[1] * w[0]) * n[2] < 0; for (let i = 0; i <= seg; i++) { const a = (i / seg) * Math.PI * 2, x = Math.cos(a), y = Math.sin(a); for (const v of [v0, v1]) { const p = at(f, u + x * r, v, d + y * r); vertex(b, p[0], p[1], p[2], f.u[0] * x + f.n[0] * y, f.u[1] * x + f.n[1] * y, f.u[2] * x + f.n[2] * y, (a * r + u) / t, v / t, c); } }
+  for (let i = 0; i < seg; i++) { const j = q + i * 2; if (left) b.idx.push(j, j + 2, j + 3, j, j + 3, j + 1); else b.idx.push(j, j + 3, j + 2, j, j + 1, j + 3); }
 }
 
 interface Mark { shapes: V2[][]; tint: number }
@@ -59,7 +59,7 @@ export function ribs(k: Kit, f: Face, w: number, h: number, depth: number, tint:
   for (const m of o.marks ?? []) { const ink = m.tint; for (const q of m.shapes) {
     let lo = Infinity, hi = -Infinity; for (const [u] of q) { lo = Math.min(lo, u); hi = Math.max(hi, u); }
     for (let i = Math.max(0, Math.floor(lo / p) * 4); i < side.length && line[i]![0] < hi; i++) {
-      const [u0, d0] = line[i]!, [u1, d1] = line[i + 1]!; if (u1 <= lo) continue; const c2 = cut(cut(q, 0, u0, 1), 0, u1, -1); if (c2.length < 3) continue;
+      const [u0, d0] = line[i]!, [u1, d1] = line[i + 1]!; if (u1 <= lo) continue; const c2 = tidy(cut(cut(q, 0, u0, 1), 0, u1, -1)); if (c2.length < 3) continue;
       k.poly("shipPaint", c2.map(([u, v]) => at(f, u, v, d0 + ((d1 - d0) * (u - u0)) / (u1 - u0) + 0.004)), side[i]!, c2.map(([u, v]) => [u + U, v + V]), ink, false, false);
     }
   } }
@@ -126,7 +126,7 @@ export function container(k: Kit, x: number, y: number, z: number, L: number, ax
   // the ends
   for (const e of long2) {
     const f: Face = { o: pt(-e * HW, 0, e * hl), u: dir(e, 0), v: [0, 1, 0], n: dir(0, e) }, doors = e === (c.doors ?? 1), far = c.far || c.outside;
-    if (c.open) { edge(f, CAN_W, 0.12, 0.13, true); const q: Face = { o: pt(-e * HW, H - 0.13, e * hl), u: dir(e, 0), v: dir(0, -e), n: [0, -1, 0] }; flat(k, q, 0.15, CAN_W - 0.15, 0, 0.15, 0, frame); continue; }
+    if (c.open) { edge(f, CAN_W, 0.12, 0.13, true); const q: Face = { o: pt(e * HW, H - 0.13, e * hl), u: dir(-e, 0), v: dir(0, -e), n: [0, -1, 0] }; flat(k, q, 0.15, CAN_W - 0.15, 0, 0.15, 0, frame); continue; }
     if (plain(0, e)) { flat(k, f, 0, CAN_W, 0, H, 0, tint); continue; }
     edge(f, CAN_W, 0.16, 0.11, true);
     if (!doors) { ribs(k, { ...f, o: at(f, 0.15, 0.16, -0.012) }, CAN_W - 0.3, H - 0.27, 0.036, tint, l, { rust: 0.15, mud: ground ? 0.35 : 0.08 }); continue; }

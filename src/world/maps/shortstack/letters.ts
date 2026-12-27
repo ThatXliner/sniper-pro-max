@@ -19,13 +19,21 @@ type Piece = V2[];
 export function cut(p: Piece, ax: 0 | 1, line: number, keep: 1 | -1): Piece {
   const out: Piece = []; for (let i = 0; i < p.length; i++) { const a = p[i]!, b = p[(i + 1) % p.length]!, A = (a[ax] - line) * keep, B = (b[ax] - line) * keep; if (A >= 0) out.push(a); if (A * B < 0) { const t = A / (A - B); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return out;
 }
+/** The same shape, starting from a corner that can see all the others, so none of the triangles fanned out of it is folded over. */
+export function tidy(p: Piece): Piece {
+  const n = p.length, over = (s: number) => { const a = p[s]!; let w = 0; for (let i = 1; i < n - 1; i++) { const b = p[(s + i) % n]!, c = p[(s + i + 1) % n]!; w += Math.min(0, (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])); } return w; };
+  let s = 0, best = over(0); for (let i = 1; i < n && best < 0; i++) { const w = over(i); if (w > best) { best = w; s = i; } } return s ? [...p.slice(s), ...p.slice(0, s)] : p;
+}
 /** A band along some points, half `h` to either side, joined without gaps. */
 export function band(pts: V2[], h: number, closed = false): Piece[] {
   const n = pts.length, side = pts.map((p, i): [V2, V2] => {
     const a = closed || i ? pts[(i + n - 1) % n]! : null, b = closed || i < n - 1 ? pts[(i + 1) % n]! : null, d1 = a ? [p[0] - a[0], p[1] - a[1]] : [b![0] - p[0], b![1] - p[1]], d2 = b ? [b[0] - p[0], b[1] - p[1]] : d1, l1 = Math.hypot(d1[0]!, d1[1]!), l2 = Math.hypot(d2[0]!, d2[1]!);
     const x = -d1[1]! / l1 - d2[1]! / l2, y = d1[0]! / l1 + d2[0]! / l2, L = Math.hypot(x, y) || 1, m = Math.min(3.4, 2 / L) * h; return [[p[0] + (x / L) * m, p[1] + (y / L) * m], [p[0] - (x / L) * m, p[1] - (y / L) * m]];
   });
-  return Array.from({ length: closed ? n : n - 1 }, (_, i) => { const a = side[i]!, b = side[(i + 1) % n]!; return [a[1], b[1], b[0], a[0]]; });
+  return Array.from({ length: closed ? n : n - 1 }, (_, i) => { const a = side[i]!, b = side[(i + 1) % n]!, p = pts[i]!, q = pts[(i + 1) % n]!;
+    // on the inside of a corner tighter than the stroke the edge would run backwards: it comes to a point instead
+    const [[a0, b0], [a1, b1]] = ([0, 1] as const).map((s): [V2, V2] => { const e = a[s], f = b[s]; if ((f[0] - e[0]) * (q[0] - p[0]) + (f[1] - e[1]) * (q[1] - p[1]) >= 0) return [e, f]; const m: V2 = [(e[0] + f[0]) / 2, (e[1] + f[1]) / 2]; return [m, m]; }) as [[V2, V2], [V2, V2]];
+    return [a1, b1, b0, a0]; });
 }
 const shapes = new Map<string, Piece[]>();
 /** One letter on its grid. `h` is half the stroke and `fine` how many pieces go round a corner. */
@@ -53,7 +61,7 @@ export const long = (text: string, size: number, weight = 0.16) => { const g = s
 /** Lettering in convex pieces, from its lower left corner. `weight` is the thickness of a stroke against the height. */
 export function letter(text: string, u: number, v: number, size: number, weight = 0.16, fine = size > 0.9 ? 6 : size > 0.4 ? 4 : size > 0.12 ? 2 : 1): Piece[] {
   const g = size / (6 + 6 * weight), h = weight * 3, out: Piece[] = []; let x = h;
-  for (const c of text) { const w = wide(c), back = w ? 0 : 2; for (const p of glyph(c, h, fine)) out.push(p.map(([a, b]): V2 => [u + (x + a - back) * g, v + (b + h) * g])); x += w + h * 2 + 0.95; }
+  for (const c of text) { const w = wide(c), back = w ? 0 : 2; for (const p of glyph(c, h, fine)) out.push(tidy(p.map(([a, b]): V2 => [u + (x + a - back) * g, v + (b + h) * g]))); x += w + h * 2 + 0.95; }
   return out;
 }
 /** Lettering on a flat face. `mid` centres it on `u`. */
