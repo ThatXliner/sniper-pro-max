@@ -17,6 +17,7 @@ import { barrels, barriers, bench, crates, fence, lampPost, pallet, umbrella } f
 import { landing, ramp, stairs } from "../parts/ways";
 import { DECK, GATE, HOLES, SPAN, box, covered, dish, girder, hole, on, platform, ringwalk, stack, tower } from "./bigear/ear";
 import { bit, bunk, cast, climber, console, drum, frame, front, hung, little, logbook, mending, model, planter, stand, tapes, underLamp, weight } from "./bigear/things";
+import { controlRoom, visitorCentre, workshop } from "./bigear/rooms";
 import { EDGE, HALF, TERRACE, TOWERS, WALK, dishY, land } from "./bigear/land";
 
 /*
@@ -58,6 +59,8 @@ function edge(k: Kit) {
 /** The bank up to the terrace starts here and is this far across. What the dice put on it stands beside the steps instead. */
 const STEPS = { x: -2.2, w: 6.4, from: 79.3, to: 85.8 } as const, onSteps = (x: number, z: number) => Math.abs(x - STEPS.x) < STEPS.w / 2 + 0.7 && z > STEPS.from - 0.8 && z < 90;
 const beside = (x: number, z: number): V3 => (onSteps(x, z) ? g(STEPS.x + (x < STEPS.x ? -1 : 1) * (STEPS.w / 2 + 1.1 + hash(x, z)), z) : g(x, z));
+/** The rooms are furnished by hand now. This throws the dice as often as the stock furniture did, so that everything that comes after still lands where it always has. */
+const skip = (k: Kit, n: number) => { for (let i = 0; i < n; i++) k.rand(); };
 /** Broad steps laid on the bank, and paving from their head to the terrace. */
 function frontSteps(k: Kit, Y: number) {
   const { x, w, from, to } = STEPS, y = land.y(x, from) - 0.02, m = paint("concrete", 0xe0dccc); stairs(k, x, y, from, "z+", w, Y - y, { run: to - from, m }); k.slab("concrete", x - w / 2, x + w / 2, Y - 0.7, Y, to, 89, { bevel: 0, tint: m.tint });
@@ -67,7 +70,7 @@ function frontSteps(k: Kit, Y: number) {
 function base(k: Kit): Built {
   const st = plan.by(VISITOR, SCIENCE), Y = TERRACE + 0.05;
   k.slab("slab", -21, 17, TERRACE - 1, Y, 89, 117, { bevel: 0, tint: 0xe8e0d0 }); lowWall(k, [-20.6, 89.3], [-6, 89.3], Y, 0.95, paint("limewash", 0xf0e8d8)); lowWall(k, [1.6, 89.3], [16.6, 89.3], Y, 0.95, paint("limewash", 0xf0e8d8)); frontSteps(k, Y);
-  const main = building(k, { x0: -14, x1: 10, z0: 99, z1: 112, y: Y, floors: 2, style: st, doors: [["z-", -2, 0, { w: 2.8 }], ["z+", 4, 0, { w: 2 }], ["x-", 106], ["z-", -10, 1], ["x+", 102, 1]], windows: [["z-", -10, 0], ["z-", 6, 0], ["z-", 5.5, 1], ["z-", -2, 1]], head: "open", stairs: [{ side: "z+", from: -12.8, toward: "+", w: 1.7 }], walls: [["z", 1.6, [102.4]], ["z", 0, [101.6], 1]], dress: [plan.by("shop", "office"), "office"], gaps: [["z-", -2, 3], ["x+", 108, 2]] });
+  const main = building(k, { x0: -14, x1: 10, z0: 99, z1: 112, y: Y, floors: 2, style: st, doors: [["z-", -2, 0, { w: 2.8 }], ["z+", 4, 0, { w: 2 }], ["x-", 106], ["z-", -10, 1], ["x+", 102, 1]], windows: [["z-", -10, 0], ["z-", 6, 0], ["z-", 5.5, 1], ["z-", -2, 1]], head: "open", stairs: [{ side: "z+", from: -12.8, toward: "+", w: 1.7 }], walls: [["z", 1.6, [102.4]], ["z", 0, [101.6], 1]], dress: [plan.by("shop", "office"), "office"], clear: [[-14, 10, 99, 112]], gaps: [["z-", -2, 3], ["x+", 108, 2]] }); skip(k, plan.by(1828, 1748));
   // a deck in front upstairs, the length of the building, and a bridge from it to the roof next door
   landing(k, -14, 10, Y + 3.7, 95.6, 99, { kind: "wood", rails: ["x0"], legs: Y }); for (const [a, b] of [[-14, -8], [-5, 1], [4, 10]] as const) landing(k, a, b, Y + 3.7, 95.6, 95.7, { kind: "wood", rails: ["z0"] });
   landing(k, 10, 12.4, Y + 3.7, 95.6, 103.4, { kind: "wood", rails: ["z0", "x1"], legs: Y }); stairs(k, 11.2, Y, 103.4 + 3.7 * 1.42, "z-", 2, 3.7, { kind: "open", rails: [1, -1], m: paint("woodLight", 0xd8c4a8), rail: "wood" });
@@ -75,9 +78,10 @@ function base(k: Kit): Built {
   // what they do all day: listen, write it down, and put it on a shelf
   const U = Y + 3.7, put = (x: number, y: number, z: number, size: V3, draw: (g: Kit, l: Luck) => void) => stand(k, [x, y, z], 0, size, "wood", 0xb88058, draw);
   put(-6, U, 105.4, [3.6, 0.78, 0.8], console); unseen(k, () => k.box("enamel", -6.6, U + 0.78, 105.2, 2.4, 0.5, 0.32, { bevel: 0, tint: 0x8a9894 })); put(5, U, 106, [3, 1.9, 0.5], tapes); put(-6.2, Y, 105.5, [1.7, 0.85, 1.7], model); put(5.9, Y, 105.5, [1.6, 0.78, 0.8], logbook); put(46, TERRACE + 0.05, 119, [3.2, 0.86, 1.8], mending);
+  visitorCentre(k, Y, plan.side > 0); controlRoom(k, U, plan.side > 0); workshop(k, TERRACE + 0.05, plan.side > 0);
   roofwork(k, main.y.at(-1)!);
   // stores and the generator house over by the back trail, one floor, a roof to hold
-  const shed = building(k, { x0: 38, x1: 54, z0: 114, z1: 124, y: TERRACE + 0.05, floors: 1, style: { ...STYLES.factory, storey: 4.2, wall: paint("limewash", plan.by(0xffe8c0, 0xd8f0f0)) }, doors: [["z-", 46, 0, { w: 3 }], ["x-", 119, 0, { w: 2.4 }]], windows: [["z-", 41, 0], ["x+", 119, 0]], dress: ["workshop"], gaps: [["x-", 121.6, 2]] }); k.slab("concrete", 36, 56, TERRACE - 1, TERRACE + 0.05, 112, 126, { bevel: 0, tint: 0xd8d0c0 }); stairs(k, 36.9, TERRACE + 0.05, 120.6 - 4.2 * 1.42, "z+", 2, shed.y.at(-1)! - TERRACE - 0.05, { kind: "iron", rails: [1] }); landing(k, 35.8, 38, shed.y.at(-1)!, 120.5, 122.8, { rails: ["x0", "z1"] });
+  const shed = building(k, { x0: 38, x1: 54, z0: 114, z1: 124, y: TERRACE + 0.05, floors: 1, style: { ...STYLES.factory, storey: 4.2, wall: paint("limewash", plan.by(0xffe8c0, 0xd8f0f0)) }, doors: [["z-", 46, 0, { w: 3 }], ["x-", 119, 0, { w: 2.4 }]], windows: [["z-", 41, 0], ["x+", 119, 0]], dress: ["workshop"], clear: [[38, 54, 114, 124]], gaps: [["x-", 121.6, 2]] }); skip(k, plan.by(152, 182)); k.slab("concrete", 36, 56, TERRACE - 1, TERRACE + 0.05, 112, 126, { bevel: 0, tint: 0xd8d0c0 }); stairs(k, 36.9, TERRACE + 0.05, 120.6 - 4.2 * 1.42, "z+", 2, shed.y.at(-1)! - TERRACE - 0.05, { kind: "iron", rails: [1] }); landing(k, 35.8, 38, shed.y.at(-1)!, 120.5, 122.8, { rails: ["x0", "z1"] });
   // the cabin on the west trail, up on legs
   const cy = TERRACE - 0.6; landing(k, -53, -39, cy + 2.6, 95, 105, { kind: "wood", rails: ["x0"], legs: cy - 0.5 }); k.wall("siding", "x", 97.6, -50.5, -41.5, cy + 2.6, cy + 5.4, 0.18, [{ at: -46, w: 2, h: 1.2, sill: 0.95 }, { at: -43, w: 1.5, h: 2.3 }], { tint: plan.by(0xd8ccb0, 0xa8c4c4) }); k.wall("siding", "x", 104.4, -50.5, -41.5, cy + 2.6, cy + 5.4, 0.18, [{ at: -48.6, w: 1.5, h: 2.3 }], { tint: plan.by(0xd8ccb0, 0xa8c4c4) }); for (const x of [-50.5, -41.5]) k.wall("siding", "z", x, 97.6, 104.4, cy + 2.6, cy + 5.4, 0.18, [{ at: 101, w: 2, h: 1.2, sill: 0.95 }], { tint: plan.by(0xd8ccb0, 0xa8c4c4) }); k.slab("corrugated", -51.4, -40.6, cy + 5.4, cy + 5.52, 96.6, 105.4, { bevel: 0, tint: 0xd8dcd4 }); k.lamp([-46, cy + 4, 101], 0xffd8a0, 18, 7); stairs(k, -39 + 2.6 * 1.42, cy, 96.4, "x-", 2.2, 2.6, { kind: "open", rails: [1, -1], m: paint("woodLight", 0xd8c4a8), rail: "wood" }); k.prop("wooden_table_02", -49, cy + 2.6, 102.6, 0.2); k.prop("metal_tool_chest", -42.4, cy + 2.6, 103.4, 0);
   lodge(k, cy + 2.6);

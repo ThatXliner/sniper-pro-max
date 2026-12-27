@@ -22,7 +22,7 @@ export function stand(k: Kit, p: V3, yaw: number, [w, h, d]: V3, m: SurfaceId, t
 
 const NAMES = ["AMP 1", "AMP 2", "HV", "PUMP", "LNA 3", "FAN", "SPARE", "TEA", "AMP 7", "MOTOR", "NOT TEA", "LOUD"] as const;
 /** A round flat face that looks along +z. */
-const disc = (g: Kit, m: SurfaceId, x: number, y: number, z: number, r: number, n: number, tint: number, turn = 0) => g.poly(m, Array.from({ length: n }, (_, i): V3 => [x + Math.cos(turn + (i / n) * TAU) * r, y + Math.sin(turn + (i / n) * TAU) * r, z]), [0, 0, 1], Array.from({ length: n }, (_, i): V2 => [Math.cos((i / n) * TAU) * r, Math.sin((i / n) * TAU) * r]), tint, false, false);
+export const disc = (g: Kit, m: SurfaceId, x: number, y: number, z: number, r: number, n: number, tint: number, turn = 0) => g.poly(m, Array.from({ length: n }, (_, i): V3 => [x + Math.cos(turn + (i / n) * TAU) * r, y + Math.sin(turn + (i / n) * TAU) * r, z]), [0, 0, 1], Array.from({ length: n }, (_, i): V2 => [Math.cos((i / n) * TAU) * r, Math.sin((i / n) * TAU) * r]), tint, false, false);
 /** A steel cabinet of electronics, `w` by `h` by `d`, doors along both its long sides, which run along z. It fits inside a plain box of that size. 260 triangles for one two metres long. */
 export function cabinet(g: Kit, l: Luck, w: number, h: number, d: number, hex: number) {
   const tint = near(l, hex, 0.07), dull = blend(tint, 0x3a3a34, 0.35), light = blend(tint, 0xffffff, 0.16), X = w / 2 - 0.035, n = Math.max(1, Math.round(d / 0.95)), wide = (d - 0.14) / n, named = Math.floor(l(0, n)), side = l.pick([-1, 1]);
@@ -123,7 +123,7 @@ export function bay(g: Kit, l: Luck, x: number, kind: "tape" | "dials" | "scope"
 
 /** Earphones lying on something. */
 export function phones(g: Kit, p: V3, yaw: number) { placed(g, p, yaw, () => { limb(g, "rubber", Array.from({ length: 7 }, (_, i): V3 => { const a = Math.PI * (i / 6); return [Math.cos(a) * 0.09, 0.03, Math.sin(a) * 0.12]; }), () => 0.011, 4, { solid: false, soup: false, crease: -1, tint: 0x3a3a3c }); for (const e of [-1, 1]) { g.cyl("rubber", e * 0.09 - 0.02, 0.036, -0.01, 0.036, 0.036, 0.04, 9, { roll: -Math.PI / 2, solid: false, tint: 0x5a3028 }); } }); }
-export const mug = (g: Kit, p: V3, tint: number) => { lathe(g, "paint", p, [[0.036, 0], [0.04, 0.09], [0.034, 0.09], [0.032, 0.075], [0, 0.075]], { seg: 9, tint: (_, j) => (j > 2 ? [0.03, 0.015, 0.006] : [((tint >> 16) & 255) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255]) }); limb(g, "paint", [[p[0] + 0.038, p[1] + 0.075, p[2]], [p[0] + 0.07, p[1] + 0.06, p[2]], [p[0] + 0.065, p[1] + 0.03, p[2]], [p[0] + 0.037, p[1] + 0.02, p[2]]], () => 0.006, 4, { solid: false, soup: false, crease: -1, tint }); };
+export const mug = (g: Kit, p: V3, tint: number) => { lathe(g, "paint", p, [[0.036, 0], [0.04, 0.09], [0.033, 0.086], [0, 0.074]], { seg: 7, tint: (_, j) => (j > 2 ? [0.03, 0.015, 0.006] : [((tint >> 16) & 255) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255]) }); limb(g, "paint", [[p[0] + 0.038, p[1] + 0.075, p[2]], [p[0] + 0.07, p[1] + 0.06, p[2]], [p[0] + 0.065, p[1] + 0.03, p[2]], [p[0] + 0.037, p[1] + 0.02, p[2]]], () => 0.007, 3, { solid: false, soup: false, crease: -1, tint }); };
 
 /** A pen recorder and the paper it has let run on to the floor, with the one spike anybody ever ringed. Sits on a table `high` up, over the edge at `edge`. */
 export function recorder(g: Kit, l: Luck, x: number, high: number, edge: number) {
