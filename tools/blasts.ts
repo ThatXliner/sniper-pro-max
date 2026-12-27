@@ -51,15 +51,15 @@ try {
       const to = pages.length > 1 ? out.replace(/(\.\w+)$/, `-${i ? "after" : "before"}$1`) : out; await sharp({ create: { width: cols * w, height: Math.ceil(cells.length / cols) * h, channels: 3, background: "#111" } }).composite(cells).jpeg({ quality: 88 }).toFile(to); console.log(to);
     }
   } else if (mode === "cost") {
-    const all = new Map<string, { worst: number[]; mean: number[]; idle: number[]; own: number[]; ownWorst: number[] }>(pages.map(([d]) => [d, { worst: [], mean: [], idle: [], own: [], ownWorst: [] }]));
+    const all = new Map<string, { worst: number[]; mean: number[]; idle: number[]; own: number[]; ownWorst: number[]; ownMost: number[] }>(pages.map(([d]) => [d, { worst: [], mean: [], idle: [], own: [], ownWorst: [], ownMost: [] }]));
     for (let r = 0; r < +o.rounds!; r++) for (const [d, p] of r % 2 ? pages.toReversed() : pages) {
       const got = (await p.evaluate(`(() => { const { go, step, draw, wait } = lab, idle = [], worst = [], all = [], own = []; const one = (f) => { const a = performance.now(); f?.(); step(1 / 60); const b = performance.now(); draw(); wait(); return [performance.now() - a, b - a]; };
         lab.reseed(${r + 7}); for (let i = 0; i < 300; i++) step(1 / 30); for (let i = 0; i < 10; i++) one(); for (let i = 0; i < 90; i++) idle.push(one()[0]);
         for (let n = 0; n < 10; n++) { let most = 0; for (let i = 0; i < 90; i++) { const [ms, mine] = one(i ? null : () => go(${JSON.stringify(o.what)})); most = Math.max(most, ms); all.push(ms); own.push(mine); } worst.push(most); } return { idle, worst, all, own }; })()`)) as Record<"idle" | "worst" | "all" | "own", number[]>, a = all.get(d)!, mean = (x: number[]) => x.reduce((s, v) => s + v, 0) / x.length;
-      a.idle.push(middle(got.idle)); a.mean.push(mean(got.all)); a.worst.push(...got.worst); a.own.push(mean(got.own)); a.ownWorst.push(Math.max(...got.own));
+      a.idle.push(middle(got.idle)); a.mean.push(mean(got.all)); a.worst.push(...got.worst); a.own.push(mean(got.own)); a.ownWorst.push(Math.max(...got.own)); for (let i = 0; i < got.own.length; i += 90) a.ownMost.push(Math.max(...got.own.slice(i, i + 90)));
     }
-    console.log(`${map}, ${o.graphics}, ${o.what} at ${o.far} m, ${o.rounds} rounds of ten, load ${loadavg()[0]!.toFixed(0)}. Milliseconds:\n   idle    mean   worst (middle of each blast's)   worst of all   page's own mean / worst`);
-    for (const [d, a] of all) console.log(`${f(middle(a.idle))} ${f(middle(a.mean))} ${f(middle(a.worst))} ${" ".repeat(24)} ${f(Math.max(...a.worst))} ${" ".repeat(8)} ${f(middle(a.own))} / ${f(Math.max(...a.ownWorst))}   ${d}`);
+    console.log(`${map}, ${o.graphics}, ${o.what} at ${o.far} m, ${o.rounds} rounds of ten, load ${loadavg()[0]!.toFixed(0)}. Milliseconds:\n   idle    mean   worst (middle of each blast's)   worst of all   page's own mean / middle of each blast's worst / worst`);
+    for (const [d, a] of all) console.log(`${f(middle(a.idle))} ${f(middle(a.mean))} ${f(middle(a.worst))} ${" ".repeat(24)} ${f(Math.max(...a.worst))} ${" ".repeat(8)} ${f(middle(a.own))} / ${f(middle(a.ownMost))} / ${f(Math.max(...a.ownWorst))}   ${d}`);
   } else {
     const times = [...Array(26)].map((_, i) => +(0.05 + i * 0.1).toFixed(2)), rows: string[] = [`seconds  ${times.map((t) => t.toFixed(2)).join(" ")}`];
     for (const [d, p] of pages) {
