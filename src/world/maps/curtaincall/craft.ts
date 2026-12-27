@@ -1,10 +1,12 @@
 import { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 import { flat } from "../../shapes";
-import { beam, on, paint, spot, type Face, type V2, type V3 } from "../../parts/forms";
-import { blend, instead, lathe, near, seen, type Luck } from "../../parts/hand";
+import { beam, on, paint, spot, type Face, type Paint, type V2, type V3 } from "../../parts/forms";
+import { blend, instead, lathe, near, pare, seen, type Luck } from "../../parts/hand";
 import { batch, mix, rgb, skin } from "../../parts/mesh";
+import { surround } from "../../parts/buildings";
 import { pendant } from "../../parts/inside";
+import { shade } from "../../steelwork";
 import { wallLamp } from "../../parts/ways";
 
 /*
@@ -54,7 +56,23 @@ export const ball = (g: Kit, s: SurfaceId, p: V3, r: number, tint: number, n = 8
 export const cut = (f: Face, s: SurfaceId, pts: readonly V2[], o: number, tint: number) => { const same = f.side === "z+" || f.side === "x-"; flat(f.k, s, (same ? pts : [...pts].reverse()).map(([u, y]) => spot(f, u, y, o)), tint, false); };
 export const oval = (u: number, y: number, a: number, b: number, n = 10, from = 0, to = TAU): V2[] => Array.from({ length: to - from < TAU ? n + 1 : n }, (_, i) => { const t = from + ((to - from) * i) / n; return [u + Math.cos(t) * a, y + Math.sin(t) * b]; });
 /** Raised panel with a gilt edge. */
-export function panel(f: Face, a: number, b: number, y: number, h: number, tint: number, edge = 0.045) { on(f, "enamel", (a + b) / 2, y, 0.012, b - a, h, 0.03, { tint: GOLD }); on(f, "rosePlaster", (a + b) / 2, y + edge, 0.02, b - a - edge * 2, h - edge * 2, 0.036, { tint }); }
+export function panel(f: Face, a: number, b: number, y: number, h: number, tint: number, edge = 0.045) { slim(f, () => on(f, "enamel", (a + b) / 2, y, 0.012, b - a, h, 0.03, { tint: GOLD })); instead(f.k, () => on(f, "rosePlaster", (a + b) / 2, y + edge, 0.02, b - a - edge * 2, h - edge * 2, 0.036, { tint }), (g) => cut({ ...f, k: g }, "rosePlaster", [[a + edge, y + edge], [b - edge, y + edge], [b - edge, y + h - edge], [a + edge, y + h - edge]], 0.032, tint)); }
+/** Drawn without the side that's against the wall, and with `flush` without the ends that meet the trim over and under it. */
+export function slim(f: Face, make: () => void, flush = false) { const s = f.side[1] === "+" ? 1 : -1, x = f.side[0] === "x"; pare(f.k, make, (nx, ny, nz) => (x ? nx : nz) * s < -0.96 || (flush && Math.abs(ny) > 0.96)); }
+/**
+ * A door through a wall, framed on both sides. The shared frame draws two more inside the wall, whose faces flicker against the reveal; here a lining goes over it.
+ * The wall runs along x or z, from `lo` to `hi` through.
+ */
+export function doorway(k: Kit, along: "x" | "z", lo: number, hi: number, u: number, y: number, w: number, h: number, m: Paint, lining = shade(m.tint, 0.8)) {
+  const faces = (g: Kit): Face[] => [{ k: g, side: along === "x" ? "z-" : "x-", at: lo }, { k: g, side: along === "x" ? "z+" : "x+", at: hi }];
+  instead(k, () => { for (const f of faces(k)) surround(f, u, y, w, h, { m }); }, (g) => {
+    for (const f of faces(g)) surround(f, u, y, w, h, { m, inside: false });
+    const e = 0.006, P = (a: number, b: number, c: number): V3 => (along === "x" ? [a, b, c] : [c, b, a]), a = u - w / 2 + e, b = u + w / 2 - e, t = y + h - e, quad = (q: [V3, V3, V3, V3], n: V3) => { const [o, i, , j] = q, s = [0, 1, 2].reduce((t, c) => { const d = (c + 1) % 3, e = (c + 2) % 3; return t + ((i[d]! - o[d]!) * (j[e]! - o[e]!) - (i[e]! - o[e]!) * (j[d]! - o[d]!)) * n[c]!; }, 0), uv: V2[] = [[0, 0], [hi - lo, 0], [hi - lo, h], [0, h]]; g.poly(m.surf, s < 0 ? [...q].reverse() : q, n, s < 0 ? uv.reverse() : uv, lining, false); };
+    quad([P(a, y, lo), P(a, y, hi), P(a, t, hi), P(a, t, lo)], P(1, 0, 0)); quad([P(b, y, lo), P(b, y, hi), P(b, t, hi), P(b, t, lo)], P(-1, 0, 0)); quad([P(a, t, lo), P(b, t, lo), P(b, t, hi), P(a, t, hi)], [0, -1, 0]);
+  });
+}
+/** Boxes in `make` come out with sharp edges: nobody has ever looked at the bevel of a stair nosing. `up` is the way a stair climbs: its nosings lose the sides that are inside the steps. */
+export function sharp(k: Kit, make: () => void, up?: V2) { const own = Object.getOwnPropertyDescriptor(k, "box"), box = k.box; k.box = (s, x, y, z, w, h, d, o) => box.call(k, s, x, y, z, w, h, d, { ...o, bevel: 0 }); const plain = k.box; k.box = (s, x, y, z, w, h, d, o) => (w === 0.018 && d === 0.018 ? k.cyl(s, x, y, z, 0.0125, 0.0125, h, 3, { yaw: (o?.yaw ?? 0) + 0.4, solid: false, caps: false, ...(o?.tint === undefined ? {} : { tint: o.tint }) }) : up && h === 0.05 && d === 0.06 ? pare(k, () => plain(s, x, y, z, w, h, d, o), (nx, ny, nz) => ny < -0.96 || nx * up[0] + nz * up[1] > 0.96) : plain(s, x, y, z, w, h, d, o)); try { make(); } finally { if (own) Object.defineProperty(k, "box", own); else delete (k as Partial<Kit>).box; } }
 /** A row of them between `a` and `b`, each about `wide`. */
 export function panels(f: Face, a: number, b: number, y: number, h: number, tint: number, wide = 2.2, gap = 0.22) { const n = Math.max(1, Math.round((b - a) / (wide + gap))), w = (b - a) / n; for (let i = 0; i < n; i++) panel(f, a + w * i + gap / 2, a + w * (i + 1) - gap / 2, y, h, tint); }
 /** One of the stars of seasons past, in a gilt frame. Nobody remembers their names, or why there was a fish. About 70 triangles. */
@@ -90,7 +108,6 @@ export function globe(k: Kit, x: number, top: number, z: number, drop = 0.4, pow
 export function bowl(g: Kit, p: V3, top: number, s = 1) {
   rod(g, "enamel", [p[0], p[1], p[2]], [p[0], top, p[2]], 0.012, GOLD, 3); lathe(g, "enamel", [p[0], top - 0.05, p[2]], [[0.03, 0], [0.09, 0.05]], { seg: 6, tint: GOLD });
   lathe(g, "enamel", p, [[0.175 * s, -0.07 * s], [0.165 * s, -0.035 * s], [0.02 * s, 0.09 * s]], { seg: 8, tint: GOLD }); lathe(g, "lampWarm", p, [[0, -0.21 * s], [0.1 * s, -0.175 * s], [0.155 * s, -0.07 * s]], { seg: 8, tint: 0xd8c0a0 }); lathe(g, "enamel", [p[0], p[1] - 0.25 * s, p[2]], [[0, 0], [0.028 * s, 0.05 * s]], { seg: 4, tint: GOLD });
-  lathe(g, "enamel", p, [[0.17 * s, -0.07 * s], [0.175 * s, -0.04 * s], [0.06 * s, 0.05 * s], [0.02 * s, 0.09 * s]], { seg: 10, tint: GOLD }); lathe(g, "lampWarm", p, [[0, -0.21 * s], [0.09 * s, -0.18 * s], [0.155 * s, -0.07 * s]], { seg: 10, tint: 0xd8c0a0 }); lathe(g, "enamel", [p[0], p[1] - 0.25 * s, p[2]], [[0, 0], [0.018 * s, 0.03 * s], [0.03 * s, 0.05 * s]], { seg: 5, tint: GOLD });
 }
 /** The street's lamp on a bracket, as a pair of candles. */
 export function bracket(f: Face, u: number, y: number, power: number, tint: number) { instead(f.k, () => wallLamp(f, u, y, power, tint), (g) => { const p = spot(f, u, y + 0.1, 0.045), o = f.side[1] === "+" ? 1 : -1; sconce(g, p, f.side[0] === "x" ? [o, 0] : [0, o], 1.6); }); }
@@ -102,7 +119,7 @@ export const sheet = (g: Kit, x: number, y: number, z: number, yaw: number, w: n
 /** A programme, open where it was dropped. */
 export function programme(g: Kit, x: number, y: number, z: number, yaw: number, tint: number, tip = 0) { const c = Math.cos(yaw), q = Math.sin(yaw), P = (a: number, h: number, b: number): V3 => [x + c * a + q * b, y + h + tip * b, z - q * a + c * b]; for (const e of [-1, 1]) flat(g, "limewash", e < 0 ? [P(-0.13, 0.004, 0.1), P(0, 0.022, 0.1), P(0, 0.022, -0.1), P(-0.13, 0.004, -0.1)] : [P(0, 0.022, 0.1), P(0.13, 0.004, 0.1), P(0.13, 0.004, -0.1), P(0, 0.022, -0.1)], e < 0 ? tint : blend(tint, 0xb83a42, 0.12), false); }
 /** Top hat, brim down. */
-export const topper = (g: Kit, p: V3, tint = 0x202024) => { lathe(g, "paint", p, [[0.15, 0.012], [0.095, 0.02], [0.09, 0.05], [0.098, 0.17], [0, 0.172]], { seg: 9, tint: (_, j) => rgb(j === 2 ? 0xa83238 : tint) }); };
+export const topper = (g: Kit, p: V3, tint = 0x202024) => { lathe(g, "paint", p, [[0.15, 0.012], [0.094, 0.02], [0.0938, 0.0205], [0.091, 0.055], [0.0912, 0.0555], [0.1, 0.18], [0, 0.182]], { seg: 8, tint: (_, j) => rgb(j === 2 || j === 3 ? 0xa83238 : tint) }); };
 /** Champagne glass, with some left in it or none. */
 export const flute = (g: Kit, p: V3, full: boolean) => lathe(g, "limewash", p, [[0.03, 0.003], [0.005, 0.012], [0.006, 0.09], [0.027, 0.13], [0.024, 0.21], [0, full ? 0.19 : 0.1]], { seg: 6, tint: (_, j) => rgb(j > 3 ? (full ? 0xf0c860 : 0x9aa0a4) : 0xe0e8ec) });
 /** An ice from the interval, or what's left of one. */
