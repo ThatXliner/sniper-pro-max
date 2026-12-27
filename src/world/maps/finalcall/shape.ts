@@ -1,0 +1,73 @@
+import { vertex, type Kit } from "../../kit";
+import { surfaceOf, type SurfaceId } from "../../surfaces";
+import type { V2, V3 } from "../../parts/forms";
+import { lathe, turned, type Turn } from "../../parts/hand";
+import { batch, cross, rgb, sub, unit } from "../../parts/mesh";
+
+/*
+ * What this airport's luggage, carts and counters are drawn with. Drawn only: call these inside `seen` or `instead`.
+ */
+export type Put = (p: V3) => V3;
+/** A place to draw in, with x to the right, y up and z toward whoever looks at its front. */
+export interface Spot { g: Kit; put: Turn; way: Turn }
+export const spotAt = (g: Kit, at: V3, yaw = 0, pitch = 0, roll = 0): Spot => ({ g, ...turned(at, yaw, pitch, roll) });
+/** A spot inside another one. */
+export const inner = (s: Spot, at: V3, yaw = 0, pitch = 0, roll = 0): Spot => { const t = turned(at, yaw, pitch, roll); return { g: s.g, put: (p) => s.put(t.put(p)), way: (p) => s.way(t.way(p)) }; };
+
+const dark = (c: V3, f: number): V3 => [c[0] * f, c[1] * f, c[2] * f];
+export interface Shell {
+  /** how round the corners are, seen from the front */ r?: number; /** how soft the front and back edges are */ b?: number; /** faces round each corner */ per?: number;
+  tint: number; /** the front and back, when they aren't the colour of the sides */ face?: number; /** how much darker it is at the foot */ low?: number;
+  /** how much finer the scan is laid on */ fine?: number; /** ribs run up and down, not across */ up?: boolean; /** sides nobody can see */ bare?: readonly ("back" | "front")[];
+  /** how much narrower it is at the top */ taper?: number;
+}
+/** A box with its corners rounded, the way things that get carried are. `at` is the middle of its foot. 60 triangles, or 38 without its back. */
+export function shell(s: Spot, m: SurfaceId, at: V3, [w, h, d]: V3, o: Shell) {
+  const b = batch(s.g, m), tile = surfaceOf(m).tile / (o.fine ?? 1), r = Math.min(o.r ?? 0.05, w * 0.49, h * 0.49), e = Math.min(o.b ?? 0.03, d * 0.45, w * 0.2, h * 0.2), per = o.per ?? 1, side = rgb(o.tint), front = rgb(o.face ?? o.tint), low = o.low ?? 0.72, ring: { p: V2; n: V2 }[] = [];
+  for (const [cx, cy, a0] of [[w / 2 - r, r, -0.5], [w / 2 - r, h - r, 0], [-w / 2 + r, h - r, 0.5], [-w / 2 + r, r, 1]] as const) for (let i = 0; i <= per; i++) { const a = (a0 + i / per / 2) * Math.PI, y = cy + Math.sin(a) * r, x = (cx + Math.cos(a) * r) * (1 - (o.taper ?? 0) * (y / h)); ring.push({ p: [x, y], n: [Math.cos(a), Math.sin(a)] }); }
+  const n = ring.length, at0 = (q: V2, z: number): V3 => s.put([at[0] + q[0], at[1] + q[1], at[2] + z]), put = (p: V3, way: V3, u: number, v: number, c: V3, y: number) => { const f = low + (1 - low) * Math.min(1, (y / h) * 2.2); vertex(b, p[0], p[1], p[2], way[0], way[1], way[2], (o.up ? v : u) / tile, (o.up ? u : v) / tile, dark(c, f)); };
+  const small = ring.map(({ p }): V2 => [p[0] * (1 - (2 * e) / w), h / 2 + (p[1] - h / 2) * (1 - (2 * e) / h)]);
+  // the sides, all the way round
+  let base = b.pos.length / 3, run = 0; for (let i = 0; i <= n; i++) { const q = ring[i % n]!, was = ring[(i + n - 1) % n]!; if (i) run += Math.hypot(q.p[0] - was.p[0], q.p[1] - was.p[1]); const way = s.way([q.n[0], q.n[1], 0]); for (const z of [-d / 2 + e, d / 2 - e]) put(at0(q.p, z), way, run, z, side, q.p[1]); }
+  for (let i = 0; i < n; i++) { const q = base + i * 2; b.idx.push(q, q + 2, q + 3, q, q + 3, q + 1); }
+  for (const f of [1, -1]) {
+    if (o.bare?.includes(f > 0 ? "front" : "back")) continue; base = b.pos.length / 3; const flat = s.way([0, 0, f]);
+    ring.forEach((q, i) => { put(at0(q.p, f * (d / 2 - e)), s.way([q.n[0], q.n[1], 0]), q.p[0], q.p[1], front, q.p[1]); put(at0(small[i]!, (f * d) / 2), flat, small[i]![0], small[i]![1], front, q.p[1]); });
+    for (let i = 0; i < n; i++) { const q = base + i * 2, t = base + ((i + 1) % n) * 2; if (f > 0) b.idx.push(q, t, t + 1, q, t + 1, q + 1); else b.idx.push(q, t + 1, t, q, q + 1, t + 1); if (i > 0 && i < n - 1) { if (f > 0) b.idx.push(base + 1, q + 1, t + 1); else b.idx.push(base + 1, t + 1, q + 1); } }
+  }
+}
+/** A stuffed pocket on the front of something, its foot at `at`. 10 triangles. */
+export function pad(s: Spot, m: SurfaceId, [x, y, z]: V3, [w, h, d]: V3, tint: number, slope = 0.03) {
+  const a: V3[] = [[x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z]], b: V3[] = [[x - w / 2 + slope, y + slope, z + d], [x + w / 2 - slope, y + slope, z + d], [x + w / 2 - slope, y + h - slope, z + d], [x - w / 2 + slope, y + h - slope, z + d]]; sheet(s, m, b, tint); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; sheet(s, m, [a[i]!, a[j]!, b[j]!, b[i]!], tint); }
+}
+/** A band round something a `shell` drew, standing a hair off it: a zip, a seam or a strap. 16 triangles, or 10 with its underside left out. */
+export function band(s: Spot, m: SurfaceId, at: V3, [w, h]: V2, r: number, z: number, wide: number, tint: number, out = 0.004, under = true) {
+  const b = batch(s.g, m), tile = surfaceOf(m).tile, c = rgb(tint), ring: [V2, V2][] = []; for (const [cx, cy, a0] of [[w / 2 - r, r, -0.5], [w / 2 - r, h - r, 0], [-w / 2 + r, h - r, 0.5], [-w / 2 + r, r, 1]] as const) for (let i = 0; i < 2; i++) { const a = (a0 + i / 2) * Math.PI; ring.push([[cx + Math.cos(a) * (r + out), cy + Math.sin(a) * (r + out)], [Math.cos(a), Math.sin(a)]]); }
+  const base = b.pos.length / 3; ring.forEach(([p, n]) => { const way = s.way([n[0], n[1], 0]); for (const q of [z - wide / 2, z + wide / 2]) { const v = s.put([at[0] + p[0], at[1] + p[1], at[2] + q]); vertex(b, v[0], v[1], v[2], way[0], way[1], way[2], (p[0] + p[1]) / tile, q / tile, c); } });
+  for (let i = under ? 0 : 1; i < (under ? 8 : 6); i++) { const q = base + i * 2, t = base + ((i + 1) % 8) * 2; b.idx.push(q, t, t + 1, q, t + 1, q + 1); }
+}
+/** A flat piece with as many corners as you like, going round to the left as you look at it. A colour for each corner, or one for all. */
+export function sheet(s: Spot, m: SurfaceId, pts: V3[], tint: number | number[], o: { both?: boolean; fine?: number } = {}) {
+  const b = batch(s.g, m), tile = surfaceOf(m).tile / (o.fine ?? 1), n = unit(cross(sub(pts[1]!, pts[0]!), sub(pts[2]!, pts[0]!))), [x, y, z] = n.map(Math.abs) as V3;
+  for (const f of o.both ? [1, -1] : [1]) { const base = b.pos.length / 3, way = s.way([n[0] * f, n[1] * f, n[2] * f]); pts.forEach((p, i) => { const q = s.put(p), uv: V2 = x > y && x > z ? [p[2], p[1]] : y > z ? [p[0], p[2]] : [p[0], p[1]]; vertex(b, q[0], q[1], q[2], way[0], way[1], way[2], uv[0] / tile, uv[1] / tile, rgb(typeof tint === "number" ? tint : tint[i]!)); }); for (let i = 1; i < pts.length - 1; i++) b.idx.push(base, base + (f > 0 ? i : i + 1), base + (f > 0 ? i + 1 : i)); }
+}
+/** A strip of webbing or bent wire through some points, `wide` along `across`, seen from both sides. */
+export function ribbon(s: Spot, m: SurfaceId, pts: V3[], across: V3, wide: number, tint: number, both = true) { const e = (p: V3, f: number): V3 => [p[0] + across[0] * wide * f, p[1] + across[1] * wide * f, p[2] + across[2] * wide * f]; for (let i = 1; i < pts.length; i++) sheet(s, m, [e(pts[i - 1]!, -0.5), e(pts[i]!, -0.5), e(pts[i]!, 0.5), e(pts[i - 1]!, 0.5)], tint, { both }); }
+/** An upright box by its foot, its sides darker low down. `bare` leaves out what nobody sees. 10 or 12 triangles. */
+export function block(s: Spot, m: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, tint: number, o: { low?: number; bare?: string; fine?: number } = {}) {
+  const X = w / 2, Z = d / 2, at = (a: number, b: number, c: number): V3 => [x + a * X, y + b * h, z + c * Z], lo = o.low === undefined ? tint : (["r", "g", "b"].reduce((c, _, i) => c | (Math.round(((tint >> (16 - i * 8)) & 255) * o.low!) << (16 - i * 8)), 0)), t = [lo, lo, tint, tint];
+  const put = (id: string, p: V3[], c: number | number[]) => { if (!o.bare?.includes(id)) sheet(s, m, p, c, { fine: o.fine }); };
+  put("f", [at(-1, 0, 1), at(1, 0, 1), at(1, 1, 1), at(-1, 1, 1)], t); put("b", [at(1, 0, -1), at(-1, 0, -1), at(-1, 1, -1), at(1, 1, -1)], t); put("r", [at(1, 0, 1), at(1, 0, -1), at(1, 1, -1), at(1, 1, 1)], t); put("l", [at(-1, 0, -1), at(-1, 0, 1), at(-1, 1, 1), at(-1, 1, -1)], t); put("t", [at(-1, 1, 1), at(1, 1, 1), at(1, 1, -1), at(-1, 1, -1)], tint); put("u", [at(-1, 0, -1), at(1, 0, -1), at(1, 0, 1), at(-1, 0, 1)], lo);
+}
+/** A flat round thing facing z. */
+export const disc = (s: Spot, m: SurfaceId, [x, y, z]: V3, r: number, tint: number, seg = 12) => sheet(s, m, Array.from({ length: seg }, (_, i): V3 => { const a = (i / seg) * Math.PI * 2; return [x + Math.cos(a) * r, y + Math.sin(a) * r, z]; }), tint);
+
+const TYRE: V3 = [0.028, 0.027, 0.027], WALL: V3 = [0.045, 0.043, 0.042];
+/** A wheel standing up, its axle along x, with its outside toward +x or -x. Rubber, a dished rim in `rim` and a hub. */
+export function wheel(g: Kit, at: V3, r: number, w: number, out: 1 | -1, rim: number, o: { seg?: number; plain?: boolean } = {}) {
+  const c = rgb(rim), hub = rgb(rim, 0.45), seg = o.seg ?? 14, roll = -out * (Math.PI / 2); if (o.plain) {
+    lathe(g, "paint", at, [[r, 0], [r, w * 0.82], [r * 0.9, w], [r * 0.5, w]], { seg, roll, tint: (_, j) => (j < 2 ? TYRE : WALL) }); const s = spotAt(g, at, out * (Math.PI / 2)); disc(s, "paint", [0, 0, w + 0.002], r * 0.62, rim, seg); disc(s, "paint", [0, 0, w + 0.004], r * 0.24, 0x4a4e52, 6); for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; disc(s, "paint", [Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42, w + 0.004], r * 0.075, 0x33373b, 4); } return;
+  }
+  const line: [V2, V3][] = [[[r, 0], TYRE], [[r, w * 0.82], TYRE], [[r * 0.9, w], WALL], [[r * 0.64, w], WALL], [[r * 0.6, w * 0.7], c], [[r * 0.26, w * 0.78], c], [[r * 0.22, w * 1.02], hub], [[0, w * 1.02], hub]];
+  lathe(g, "paint", at, line.map(([p]) => p), { seg, roll, tint: (_, j) => line[j]![1] });
+}
