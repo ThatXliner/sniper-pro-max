@@ -16,7 +16,7 @@ const PAPER: Record<Glow, readonly SurfaceId[]> = { warm: ["winDim", "winWarm", 
 export function lantern(k: Kit, p: V3, r = 0.24, glow: Glow = "warm", light = 0) {
   instead(k, () => oldLantern(k, p, r, glow, light), (g) => {
     const l = luck(p, 1), slim = l(), h = r * (slim < 0.2 ? 2.7 : slim < 0.35 ? 1.75 : 2.15), y = p[1] - 0.07, big = r >= 0.28, out = !light && !big && l.one(16), lean = big ? 0 : l(-0.09, 0.09);
-    paper(g, { p: [p[0], y, p[2]], r: slim < 0.2 ? r * 0.88 : r, h, neck: slim < 0.2 ? 0.3 : 0.44, hoops: big ? 8 : light ? 6 : 5, seg: big ? 14 : light ? 10 : 9, dye: dye(l, glow === "cool"), lit: out ? 0 : l(0.85, 1.1), lean, word: big ? l.pick([0, 1, 2, 4]) : undefined });
+    paper(g, { p: [p[0], y, p[2]], r: slim < 0.2 ? r * 0.88 : r, h, neck: slim < 0.2 ? 0.3 : 0.44, hoops: big ? 8 : light ? 5 : 4, seg: big ? 12 : light ? 10 : 8, dye: dye(l, glow === "cool"), lit: out ? 0 : l(0.85, 1.1), lean, word: big ? l.pick([0, 1, 2, 4]) : undefined });
     cord(g, [p[0], y - 0.01, p[2]], [p[0], p[1] + 0.015, p[2]]); if (big || l.one(3)) { const x = p[0] + Math.sin(lean) * h, b = y - h; cord(g, [x, b - 0.05, p[2]], [x, b, p[2]]); g.cyl("cloth", x, b - 0.05 - r * 0.45, p[2], r * 0.1, r * 0.04, r * 0.45, 5, { caps: false, tint: glow === "warm" ? 0xb8281c : 0x2c4c9c }); }
   });
 }
@@ -28,13 +28,13 @@ function oldLantern(k: Kit, p: V3, r: number, glow: Glow, light: number) {
 /** A long one with a word on it, as they hang outside shops, on an arm that comes `arm` metres out of the wall. */
 export function tall(k: Kit, p: V3, glow: Glow = "warm", arm = 0, r = 0.2, h = 0.72) {
   instead(k, () => oldTall(k, p, glow, r, h), (g) => {
-    const l = luck(p, 2), ink = rgb(glow === "warm" ? 0xe8361c : 0x2c62d8), sheet = rgb(glow === "warm" ? 0xffdc98 : 0xcfe0ff), kind = l(); paper(g, { p: [p[0], p[1] - 0.05, p[2]], r: r * 0.95, h, neck: 0.16, hoops: 10, seg: 12, dye: kind < 0.6 ? (t) => (t < 0.14 || t > 0.86 ? ink : sheet) : () => sheet, word: l.pick([0, 1, 2, 3, 4]), yaw: arm ? (arm > 0 ? Math.PI : 0) + Math.PI / 2 : 0, lit: l(0.85, 1.05) });
+    const l = luck(p, 2), ink = rgb(glow === "warm" ? 0xe8361c : 0x2c62d8), sheet = rgb(glow === "warm" ? 0xffdc98 : 0xcfe0ff), kind = l(); paper(g, { p: [p[0], p[1] - 0.05, p[2]], r: r * 0.95, h, neck: 0.16, hoops: 8, seg: 10, dye: kind < 0.6 ? (t) => (t < 0.14 || t > 0.86 ? ink : sheet) : () => sheet, word: l.pick([0, 1, 2, 3, 4]), yaw: arm ? (arm > 0 ? Math.PI : 0) + Math.PI / 2 : 0, lit: l(0.85, 1.05) });
     if (arm) { cord(g, [p[0], p[1] - 0.06, p[2]], [p[0], p[1] + 0.05, p[2]]); beam(g, paint("wood", DARKWOOD), [p[0] - Math.sign(arm) * 0.07, p[1] + 0.07, p[2]], [p[0] + arm, p[1] + 0.07, p[2]], 0.035, 0.045); beam(g, paint("wood", DARKWOOD), [p[0] + arm * 0.45, p[1] + 0.05, p[2]], [p[0] + arm, p[1] - 0.2, p[2]], 0.025, 0.03); }
   });
 }
 function oldTall(k: Kit, p: V3, glow: Glow, r: number, h: number) { const y = p[1] - h - 0.05; k.cyl(PAPER[glow][glow === "warm" ? 1 : 0]!, p[0], y, p[2], r, r, h, 9, { solid: false, caps: false }); for (const t of [0, 0.31, 0.62, 0.93]) k.cyl("enamel", p[0], y + h * t, p[2], r * 1.03, r * 1.03, 0.045, 9, { solid: false, tint: 0x2a2426 }); }
 /** A wire that hangs in a curve. */
-export function wire(k: Kit, a: V3, b: V3, sag: number, r: number) { let at!: (t: number) => V3; instead(k, () => { at = k.cable(a, b, sag, r); }, (g) => { for (let i = 0; i < 9; i++) cord(g, at(i / 9), at((i + 1) / 9), r); }); return at; }
+export function wire(k: Kit, a: V3, b: V3, sag: number, r: number) { let at!: (t: number) => V3; instead(k, () => { at = k.cable(a, b, sag, r); }, (g) => { for (let i = 0; i < 8; i++) cord(g, at(i / 8), at((i + 1) / 8), r); }); return at; }
 /** Lanterns on a wire from `a` to `b`, one every `gap` metres. `light` is what the middle one throws. */
 export function string(k: Kit, a: V3, b: V3, glow: Glow = "warm", o: { gap?: number; sag?: number; r?: number; light?: number } = {}) {
   const at = wire(k, a, b, o.sag ?? 0.5, 0.01), n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / (o.gap ?? 1.5))); for (let i = 1; i < n; i++) lantern(k, at(i / n), (o.r ?? 0.21) * k.rand(0.9, 1.15), glow, i === Math.round(n / 2) ? o.light ?? 0 : 0);
