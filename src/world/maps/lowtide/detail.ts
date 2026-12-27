@@ -52,7 +52,7 @@ const GUN = 0x74846a, DARK = 0x4a5648;
 /** The gun house, its shield and its barrel. It points at -z, and stands on concrete at 0.12. */
 export function gun(g: Kit, l: Luck, n: string) {
   lathe(g, "shipPaint", [0, 0, 0], [[1.5, 0.1], [1.5, 0.2], [1.3, 0.22], [1.2, 0.62], [1.36, 0.66], [1.36, 0.8], [0.9, 0.8]], { seg: 22, tint: 0x6a7a62 }); for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; rivet(g, [Math.cos(a) * 1.41, 0.2, Math.sin(a) * 1.41], UP, 0.045, 0x8a8478); }
-  for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + 0.2, c = Math.cos(a), s = Math.sin(a); for (const e of [-1, 1]) { const o = 0.02 * e, P = (r: number, y: number): V3 => [c * r - s * o, y, s * r + c * o]; const f = [P(1.2, 0.2), P(1.42, 0.2), P(1.31, 0.64), P(1.18, 0.64)]; g.poly("shipPaint", e > 0 ? f.reverse() : f, [-s * e, 0, c * e], f.map((p): V2 => [p[0] + p[2], p[1]]), GUN, false, false); } }
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + 0.2, c = Math.cos(a), s = Math.sin(a); for (const e of [-1, 1]) { const o = 0.02 * e, P = (r: number, y: number): V3 => [c * r - s * o, y, s * r + c * o]; const f = [P(1.2, 0.2), P(1.42, 0.2), P(1.31, 0.64), P(1.18, 0.64)]; g.poly("shipPaint", e < 0 ? f.reverse() : f, [-s * e, 0, c * e], f.map((p): V2 => [p[0] + p[2], p[1]]), GUN, false, false); } }
   // the house: plates on an angle-iron frame, a door at the back, a hatch on top
   stain(g, () => g.box("shipPaint", 0, 0.8, 0.3, 2.3, 1.5, 1.9, { tint: GUN, bevel: 0.05 }), (p) => 0.82 + 0.3 * noise(p[0] * 2 + 7, p[2] * 2 + p[1]));
   for (const e of [-1, 1]) {
