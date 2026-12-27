@@ -15,6 +15,7 @@ import * as ways from "../parts/ways";
 import * as yard from "../parts/yard";
 import { luck, pare, seen, sizes } from "../parts/hand";
 import { plane, standing, turbofan, type Badge, type Plane } from "./boneyard/planes";
+import { openCan } from "./boneyard/cans";
 import { face } from "./boneyard/skin";
 import { barrel, mouths, squared, swap } from "./boneyard/solid";
 import { cab, canDoors, clubroom, crushed, cutting, dado, parquet, weathered } from "./boneyard/works";
@@ -71,14 +72,7 @@ function engine(k: Kit, x: number, z: number, yaw: number, tint = 0xc8ccd0) {
 }
 /** Most of the triangles in small things are edges rounded by a centimetre or less, which nobody can make out. In here those come square. */
 function square(k: Kit, make: () => void) { const own = k.box; k.box = function (s, x, y, z, w, h, d, o = {}) { if (Math.min(o.bevel ?? 1, w / 4, h / 4, d / 4) < 0.018) squared(this, s, x, y, z, w, h, d, o); else own.call(this, s, x, y, z, w, h, d, o); }; try { make(); } finally { k.box = own; } }
-/** A shipping container. Its roof and ceiling are pressed 16 mm deep, which shows as well on the scan as folded, and costs hundreds of triangles less. */
-function container(...a: Parameters<typeof boxed>) {
-  const k = a[0], own = k.poly, lids = new Map<number, [V3, V3, number]>(); k.poly = function (s, pts, n, uv, tint, solid, soup) {
-    const up = typeof n[1] === "number" ? n[1] : 0; if (soup !== false || Math.abs(up) < 0.2) { own.call(this, s, pts, n, uv, tint, solid, soup); return; }
-    const l = lids.get(Math.sign(up)) ?? [[Infinity, -9, Infinity], [-Infinity, -9, -Infinity], tint ?? 0xffffff]; for (const p of pts) { l[0] = [Math.min(l[0][0], p[0]), Math.max(l[0][1], p[1]), Math.min(l[0][2], p[2])]; l[1] = [Math.max(l[1][0], p[0]), Math.max(l[1][1], p[1]), Math.max(l[1][2], p[2])]; } lids.set(Math.sign(up), l);
-  }; try { square(k, () => boxed(...a)); } finally { k.poly = own; }
-  seen(k, (g) => { for (const [up, [p, q, tint]] of lids) { const y = Math.max(p[1], q[1]), c: V3[] = [[p[0], y, q[2]], [q[0], y, q[2]], [q[0], y, p[2]], [p[0], y, p[2]]], along = q[0] - p[0] > q[2] - p[2]; if (up < 0) c.reverse(); face(g, "profile", c, tint, c.map((v) => (along ? [v[0], v[2]] : [v[2], v[0]]))); } });
-}
+const shutCan = plainer(boxed), container: typeof boxed = (...a) => (a[6].open ? openCan : shutCan)(...a);
 /** A shipping container nobody sees up close: ribbed sheet, corner posts, doors. */
 function can(k: Kit, x: number, y: number, z: number, axis: "x" | "z", tint: number, L = 12.19) {
   const X1 = axis === "x", w = X1 ? L : 2.44, d = X1 ? 2.44 : L; k.box("profile", x, y + 0.1, z, w - 0.08, 2.46, d - 0.08, { tint, bevel: 0 }); for (const a of [-1, 1]) for (const b of [-1, 1]) k.box("shipPaint", x + a * (w / 2 - 0.08), y, z + b * (d / 2 - 0.08), 0.17, 2.6, 0.17, { tint, solid: false, bevel: 0 });
