@@ -5,7 +5,7 @@ import { Credit } from "../src/game/credit";
 import { cleanLevel } from "../src/game/level";
 import { Bot, Squad } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, HEAL, NADES, RIFLES, earshot, healed, weaponOf, type Difficulty, type Held, type NadeId, type Tool } from "../src/game/config";
+import { DIFFICULTY, FINAL, HEAL, NADES, RIFLES, earshot, healed, weaponOf, type Difficulty, type Held, type NadeId, type Tool } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import type { Nav } from "../src/game/nav";
 import { blown, nearest, type Sheet } from "../src/game/panes";
@@ -273,7 +273,7 @@ export class Room {
     if (this.match && !this.done) this.watch(); if (this.ranked && !this.begun) return;
     if (this.rest) { this.rest -= dt; if (this.rest <= 0) { if (this.grounds) this.toLobby(); else this.begin(); } }
     else {
-      this.clock += dt; if (this.ranked && (this.quiet += dt) > QUIET) { this.quiet -= AGAIN; this.tell({ t: "ping" }); } this.smoke.update(dt); this.walls.update(dt); this.squad.update(dt); this.bullets.update(dt); this.settle();
+      this.clock += dt; this.squad.rush = this.rules.limit > 0 && this.rules.limit - this.clock <= FINAL.seconds; if (this.ranked && (this.quiet += dt) > QUIET) { this.quiet -= AGAIN; this.tell({ t: "ping" }); } this.smoke.update(dt); this.walls.update(dt); this.squad.update(dt); this.bullets.update(dt); this.settle();
       for (const g of this.people) { if (g.alive && this.now - g.heard > SILENT) this.recall(g); if (g.alive && g.hp < 100 && this.now - g.hitAt > HEAL.after) g.hp = healed(g.hp, dt, this.now - g.hitAt); }
     }
     for (const g of [...this.people]) if (g.alive) g.played = this.now; else if (!this.ranked && this.now - g.played > IDLE) { g.send({ t: "idle" }); this.leave(g); }

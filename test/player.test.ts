@@ -134,6 +134,12 @@ describe("movement", () => {
     const go = (stamina: number) => { const { p, i } = sprintAt(); p.stamina = stamina; i.tap("slide"); run(p, i, 0.1); return p.speed; }; expect(go(1) - go(0.05)).toBeGreaterThan(3);
     const dive = (stamina: number) => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, 0.15); p.stamina = stamina; i.tap("dive"); let y = 0; run(p, i, 0.8, () => (y = Math.max(y, p.pos.y))); return y; }; expect(dive(1)).toBeGreaterThan(dive(0.05) + 0.3);
   });
+  test("in the last half-minute the bar goes twice as far", () => {
+    const spent = (stout: number) => { const { p, i } = flatOut(); p.stout = stout; const was = p.stamina; run(p, i, 1); return was - p.stamina; };
+    expect(spent(2)).toBeCloseTo(spent(1) / 2, 2);
+    const slide = (stout: number) => { const { p, i } = sprintAt(); p.stout = stout; i.tap("slide"); run(p, i, 0.1); return 1 - p.stamina; };
+    expect(slide(2)).toBeCloseTo(slide(1) / 2, 2);
+  });
   test("with endless stamina nothing runs out", () => { const { p, i } = flatOut(); p.tireless = true; run(p, i, 6); expect(p.hard).toBe(true); expect(p.stamina).toBe(1); });
   test("with stamina off there's no hard sprint, and a move too soon after the last does nothing", () => {
     const { p } = flatOut(); expect(p.hard).toBe(true); const q = sprintAt(); q.p.paced = true; q.i.down.delete("sprint"); run(q.p, q.i, 0.05); for (const _ of [0, 1]) { q.i.tap("sprint"); run(q.p, q.i, 0.05); q.i.down.delete("sprint"); run(q.p, q.i, 0.05); } q.i.down.add("sprint"); run(q.p, q.i, 0.5); expect(q.p.hard).toBe(false);

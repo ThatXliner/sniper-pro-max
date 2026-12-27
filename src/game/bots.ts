@@ -6,7 +6,7 @@ import { Credit } from "./credit";
 import type { Bullets } from "./bullets";
 import { choose, drillOf, scoped, type Drill } from "./arsenal";
 import { allows, ruled, strike, type Rules } from "../net/rules";
-import { NADES, blastAt, fitted, rapid, weaponOf, RIFLES, type BotSkill, type Held, type Legs, type NadeId, type Rifle } from "./config";
+import { FINAL, NADES, blastAt, fitted, rapid, weaponOf, RIFLES, type BotSkill, type Held, type Legs, type NadeId, type Rifle } from "./config";
 import { WALK } from "./player";
 import { Feet, Ground, TURN, type Exit, type MoveName, type Order } from "./footwork";
 import { Haunts, type Haunt } from "./haunts";
@@ -143,7 +143,7 @@ export class Squad implements Cast {
   private taken = new Map<Post, Bot>(); private now = 0; /** seconds since each person last had an enemy in view */ private quiet = new Map<number, number>(); private made = 0; private pathBudget = 0;
   private e = new THREE.Vector3(); private h = new THREE.Vector3(); private d = new THREE.Vector3(); private c = newContact();
   /** how much farther apart fights are here than on a map the size of a street, for scoped rifles and for the rest */ private reach: number; private near: number;
-  /** what each side knows about where people keep killing it from */ readonly haunts: [Haunts, Haunts]; private rallied = [-99, -99]; private lobbed = [-99, -99]; private cans: { b: Bot; n: number; kind: NadeId; pos: THREE.Vector3; vel: THREE.Vector3; t: number; down: boolean; to: THREE.Vector3; /** who it was meant for */ who?: number }[] = []; private thrown = 0;
+  /** what each side knows about where people keep killing it from */ readonly haunts: [Haunts, Haunts]; /** the last half-minute, set by whoever keeps the clock */ rush = false; private rallied = [-99, -99]; private lobbed = [-99, -99]; private cans: { b: Bot; n: number; kind: NadeId; pos: THREE.Vector3; vel: THREE.Vector3; t: number; down: boolean; to: THREE.Vector3; /** who it was meant for */ who?: number }[] = []; private thrown = 0;
   /** the last each side saw or heard of every enemy */ private sights = [new Map<number, Sight>(), new Map<number, Sight>()] as const; /** one of each side firing at a corner while another goes round it */ private duo: [Duo | null, Duo | null] = [null, null];
   /** what legs like yours know about this map. Only there at the levels that have them */ private ground: Ground | null = null; /** which legs you're playing with, so theirs are never better */ legs: Legs = "classic"; /** how hard everything is pulled down, as a share of normal, and what a room does to guns and hits */ gravity = 1; private room: Rules | null = null;
   constructor(private def: MapDef, private world: Collision, private nav: Nav, private skill: BotSkill, /** never empty while this runs */ private people: () => Person[], private bullets: Bullets, private hooks: SquadHooks, private makeRig: (team: 0 | 1) => Rig, sizes: [number, number], /** true when people play on both sides, so neither side's bots go easy */ private even = false) {
@@ -253,6 +253,7 @@ export class Squad implements Cast {
     for (const p of this.people()) { this.quiet.set(p.id, (this.quiet.get(p.id) ?? 0) + dt); if (p.decoy && p.decoy.until < this.now) p.decoy = null; if (!p.alive) for (const h of this.haunts) h.forget(p.id); }
     for (const h of this.haunts) h.update(dt); if (this.skill.craft) { this.keep(); this.hark(); } this.nades(dt);
     for (const b of this.bots) {
+      if (b.feet) b.feet.body.stout = this.rush ? FINAL.stamina : 1;
       if (!b.alive) {
         if (b.brain.do !== "dead") { this.release(b); this.mourn(b); b.brain = { do: "dead", at: this.now }; }
         const since = this.now - (b.brain as { at: number }).at;
@@ -359,7 +360,7 @@ export class Squad implements Cast {
   }
   private nades(dt: number) {
     for (const team of [0, 1] as const) {
-      if (this.now - this.lobbed[team]! < (this.skill.craft?.gap ?? NADE_GAP)) continue; const b = this.bots[Math.floor(Math.random() * this.bots.length)]; if (!b?.alive || b.team !== team || b.target || b.reload > 0 || this.now < b.blind) continue;
+      if (this.now - this.lobbed[team]! < (this.skill.craft?.gap ?? NADE_GAP) / (this.rush ? FINAL.refill : 1)) continue; const b = this.bots[Math.floor(Math.random() * this.bots.length)]; if (!b?.alive || b.team !== team || b.target || b.reload > 0 || this.now < b.blind) continue;
       if (!this.skill.craft) { const t = this.eject(b); if (t) this.lob(b, t); continue; }
       if (b.flee || b.cook || b.lift || b.brain.do === "bait") continue;
       // smoke before stepping into a street, then whoever has dug in, then whoever just ducked

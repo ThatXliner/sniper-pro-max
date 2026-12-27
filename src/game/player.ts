@@ -75,6 +75,8 @@ export class Player {
   glider = false; /** an updraft glides you down by itself until you tap jump or touch something */ floating = false; /** jump went down to let go of a glide and hasn't come up yet, so holding it on doesn't glide */ private letGo = false; private gliding = false;
   /** how fast stamina comes back, as a multiple */
   fresh = 1;
+  /** how many times as far stamina goes */
+  stout = 1;
   /** a multiple on how fast you go, on top of what the gun in your hands allows */
   haste = 1;
   /** a multiple on how quickly you pick up speed, bend it in the air and steer a slide */
@@ -104,7 +106,7 @@ export class Player {
     // under something low you come back ducked, or you'd be shoved out of the floor
     if (this.world.cast(new THREE.Vector3(at.x, at.y + LOW - 0.1, at.z), up, STAND - LOW + 0.1)) { this.height = LOW; this.eye = LOW - 0.16; }
   }
-  private spend(n: number) { if (this.tireless) return true; if (this.paced) { if (this.stamina < 1) return false; this.stamina = 0; this.wait = REST + n / REFILL; return true; } if (this.stamina < n) return false; this.stamina -= n; this.rest = REST; return true; }
+  private spend(n: number) { if (this.tireless) return true; n /= this.stout; if (this.paced) { if (this.stamina < 1) return false; this.stamina = 0; this.wait = REST + n / REFILL; return true; } if (this.stamina < n) return false; this.stamina -= n; this.rest = REST; return true; }
 
   update(dt: number, inp: Input | null, aiming: number, mobility: number) {
     mobility *= this.haste;
@@ -124,7 +126,7 @@ export class Player {
       this.tapped = m.at === "ground" ? 0 : 9;
     }
     if (this.hard && (!sprint || this.stamina <= 0)) this.hard = false;
-    if (this.tireless) this.stamina = 1; else if (this.paced) this.stamina = Math.min(1, this.stamina + dt / this.wait); else if (this.hard && this.move.at === "ground") { this.stamina = Math.max(0, this.stamina - DRAIN * (this.light ? 0.5 : 1) * dt); this.rest = REST; } else if ((this.rest -= dt) <= 0) this.stamina = Math.min(1, this.stamina + REFILL * this.fresh * dt);
+    if (this.tireless) this.stamina = 1; else if (this.paced) this.stamina = Math.min(1, this.stamina + dt / this.wait); else if (this.hard && this.move.at === "ground") { this.stamina = Math.max(0, this.stamina - (DRAIN * (this.light ? 0.5 : 1) * dt) / this.stout); this.rest = REST; } else if ((this.rest -= dt) <= 0) this.stamina = Math.min(1, this.stamina + REFILL * this.fresh * dt);
     if (inp?.take("slide")) this.lowTap(wish, mobility);
     if (inp?.take("dive")) this.dive(wish, mobility);
     const spun = Math.atan2(Math.sin(this.yaw - this.lastYaw), Math.cos(this.yaw - this.lastYaw)); this.lastYaw = this.yaw;

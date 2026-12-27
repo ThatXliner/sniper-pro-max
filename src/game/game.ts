@@ -14,7 +14,7 @@ import { Credit } from "./credit";
 import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
-import { aims, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, zeroLift, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
+import { aims, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, zeroLift, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Freecam, flies } from "./freecam";
@@ -59,8 +59,6 @@ import { ViewModel, type Bench, type GunAct } from "./viewmodel";
 import { surfaceOf } from "../world/surfaces";
 import type { Bell, Toll } from "../world/kit";
 
-/** The clock turns red with this many seconds to go. */
-const HURRY = 30;
 export type Phase = "menu" | "playing" | "paused" | "over";
 export interface Result { won: boolean; you: number; them: number; score: Score; time: number; /** who you fought, in a ranked match */ foe?: string; /** what a ranked match did to your rating, as the server settled it */ rated?: Extract<Down, { t: "rated" }> }
 /** How hard each grenade knocks a bell right beside it, see `kick`. */
@@ -353,6 +351,8 @@ export class Game {
   private get timeless() { return untimed(this.settings.mode) || this.warm; }
   private get goal() { return this.rules.goal; }
   /** Ends a match against bots once somebody has won it. The server ends live ones. */
+  /** The last half-minute of a timed match, overtime included, when everyone gets their powers back sooner and runs further. */
+  private get rush() { return !this.timeless && this.rules.limit > 0 && this.rules.limit - this.clock <= FINAL.seconds; }
   private settle() { if (this.settings.mode !== "skirmish" || this.phase !== "playing" || !settled(this.rules, this.you, this.them, this.clock)) return false; this.finish(); return true; }
   /** Reads the score off the server, with your side first. */
   private standing() { const l = this.live; if (!l) return; this.you = l.score[l.side]; this.them = l.score[l.side ? 0 : 1]; this.clock = l.clock; }
@@ -854,7 +854,7 @@ export class Game {
   private playFrame(dt: number) {
     if (this.input.take("fly")) this.takeOff();
     // while you fly your body stays where it is, and nothing you press reaches it
-    const { input: i, player: p, settings: s } = this, alive = this.self.alive, flying = this.fly.busy, live = alive && !flying, { tool } = this.outfit; let r = this.rifle; this.clock += dt; if (this.settle()) return; this.score.seconds += dt;
+    const { input: i, player: p, settings: s } = this, alive = this.self.alive, flying = this.fly.busy, live = alive && !flying, { tool } = this.outfit; let r = this.rifle; this.clock += dt; if (this.settle()) return; this.score.seconds += dt; const rush = this.rush; p.stout = rush ? FINAL.stamina : 1; this.gadgets.quick = rush ? FINAL.refill : 1; if (this.squad instanceof Squad) this.squad.rush = rush;
     this.thump.update(dt); this.bite.update(dt, this.act.kind === "lunge" ? r.flint!.bayonet.swing : this.knife.swing);
     if (i.take("record")) this.reel.record(); if (i.take("keep")) this.reel.keep();
     if (i.take("loadout")) this.offer(!this.picking); if (live && this.now > this.shutAt) this.offer(false);
@@ -916,9 +916,9 @@ export class Game {
     const seen = 2.5 - (this.now - this.pinged); if (seen > 0 && !sonar) for (const b of this.squad.enemies) if (b.alive) markers.push({ pos: b.chest(new THREE.Vector3()), alpha: Math.min(1, seen * 2), body: 0.86 / eye.distanceTo(b.pos) / tan });
     if (!sonar) for (const [who, { until, ours }] of this.lit) if (ours && who.team === 1) markers.push({ pos: who.chest(new THREE.Vector3()), alpha: Math.min(1, (until - this.now) * 2), body: 0.86 / eye.distanceTo(who.pos) / tan, spark: true });
     const limit = this.timeless ? Infinity : this.rules.limit || Infinity, left = limit - this.clock, shown = Math.max(0, limit < Infinity ? Math.ceil(left) : Math.floor(this.clock)), over = left <= 0, clock = over ? "Next kill wins" : `${Math.floor(shown / 60)}:${String(shown % 60).padStart(2, "0")}`;
-    if (left <= HURRY && this.leftWas > HURRY && !over) this.hud.runText(`${HURRY} seconds left`); this.leftWas = left;
+    if (left <= FINAL.seconds && this.leftWas > FINAL.seconds && !over) this.hud.final(FINAL.seconds); this.leftWas = left;
     this.hud.aim(r.tracker && this.slot !== 2 && this.ads > 0.62 && this.act.kind !== "reload" && this.act.kind !== "draw" ? [aimMark(this.world!.collision, this.cam, eye, this.squad.enemies, this.self.team, r, 150 * (this.world!.def.wide?.reach ?? 1))].filter((m) => !!m) : [], this.cam);
-    this.hud.update({ rifle: r, reach: this.world!.def.wide?.reach ?? 1, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: (this.slot === 2 && this.back === null ? r.move / this.outfit.guns[this.lastGun].gun.move : 1) - 1, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, ...this.loading(r), through: sonar && sonar.power, swap: this.swap, hp: this.self.hp, most: this.live?.rules?.health ?? 100, you: this.you, them: this.them, goal: this.timeless ? Math.max(this.you, this.them, 1) : this.goal, clock, hurry: left <= HURRY, tools, buzz: g.buzz > 0 ? { left: g.buzz, share: g.buzz / DRINK.lasts } : null, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.left(this.now) });
+    this.hud.update({ rifle: r, reach: this.world!.def.wide?.reach ?? 1, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: (this.slot === 2 && this.back === null ? r.move / this.outfit.guns[this.lastGun].gun.move : 1) - 1, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, ...this.loading(r), through: sonar && sonar.power, swap: this.swap, hp: this.self.hp, most: this.live?.rules?.health ?? 100, you: this.you, them: this.them, goal: this.timeless ? Math.max(this.you, this.them, 1) : this.goal, clock, hurry: left <= FINAL.seconds, tools, buzz: g.buzz > 0 ? { left: g.buzz, share: g.buzz / DRINK.lasts } : null, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.left(this.now) });
     this.hud.out(this.outText, !this.self.alive); this.hud.guns(this.picking ? this.offerText : null, this.settings.loadouts, this.settings.pick);
     this.hud.pace(this.sandbox?.set.speed ? { now: p.speed, best: this.sandbox.best, last: this.sandbox.last } : null);
     const board = !this.sandbox && this.input.down.has("scores"); this.hud.scoreboard(board, board ? this.table() : "");

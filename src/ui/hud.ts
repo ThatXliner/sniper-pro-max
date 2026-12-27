@@ -22,13 +22,13 @@ const stone = (power: number) => `${Math.ceil(power * 10 - 0.01)} cm`;
 
 export class Hud {
   readonly root = el("hud");
-  private feed = el("feed"); private pops = el("pops"); private multi = el("multi"); private runEl = el("run"); private cross = el("cross", "<i></i><i></i><i></i><i></i><b></b>"); private hit = el("hit", "<i></i><i></i><i></i><i></i>"); private aims = el("aims");
+  private feed = el("feed"); private pops = el("pops"); private multi = el("multi"); private finale = el("finale"); private runEl = el("run"); private cross = el("cross", "<i></i><i></i><i></i><i></i><b></b>"); private hit = el("hit", "<i></i><i></i><i></i><i></i>"); private aims = el("aims");
   private tape = el("tape"); private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<p><b></b><small></small></p><u><s></s><i></i></u>"); private life = 1; private score = el("score"); private kit = el("kit"); private buzz = el("buzz"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private back = el("back"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private speedo = el("speedo"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE);
   private pool: HTMLElement[] = []; private pins: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
-  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.aims, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.buzz, this.hp, this.speedo, this.hint, this.dead, this.back, this.picker, this.board); this.picker.inert = true; }
+  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.aims, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.finale, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.buzz, this.hp, this.speedo, this.hint, this.dead, this.back, this.picker, this.board); this.picker.inert = true; }
   private set(k: string, e: Element, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
   private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
-  reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
+  reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.finale.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
 
   /** A small diamond at each of `at`, the spot on screen to put the crosshair. Pooled, and any spare is put away. */
   aim(at: THREE.Vector3[], cam: THREE.Camera) {
@@ -53,6 +53,12 @@ export class Hud {
     this.textUntil = Math.max(this.textUntil, performance.now() + 2000);
     const many = level > 3; this.multi.innerHTML = `<span data-l="${Math.min(6, level)}">${[...name].map((c, i) => `<b style="animation-delay:${i * 13}ms">${c === " " ? "&nbsp;" : esc(c)}</b>`).join("")}${many ? `<em><b style="animation-delay:${name.length * 13 + 60}ms">×${level}</b></em>` : ""}</span>`;
     this.multi.classList.toggle("many", many); this.replay(this.multi, "go");
+  }
+  /** The last half-minute starts, and what it changes. */
+  final(seconds: number) {
+    const say = `${seconds} seconds left`;
+    this.finale.innerHTML = `<p>${[...say].map((c, i) => `<b style="animation-delay:${i * 22}ms">${c === " " ? "&nbsp;" : esc(c)}</b>`).join("")}</p><i></i><small>Faster cooldowns · Double stamina</small>`;
+    this.replay(this.finale, "go");
   }
   /** Whites the screen out, then lets it back in. `k` is how badly. */
   blind(k: number) { this.white.getAnimations().forEach((a) => a.cancel()); this.white.animate([{ opacity: Math.min(1, k * 1.3) }, { opacity: Math.min(1, k * 1.2), offset: 0.35 * k }, { opacity: 0 }], { duration: 600 + 2800 * k, easing: "ease-in" }); }
@@ -90,7 +96,7 @@ export class Hud {
     this.scope.style.opacity = String(scoped > 0.6 ? (scoped - 0.6) / 0.4 : 0); this.scope.style.transform = `translate(${screen.scopeX * H}px, ${-screen.scopeY * H}px)`;
     this.cross.style.opacity = String(s.rifle.bare ? 1 : Math.max(0, 1 - s.ads * 2.2)); this.cross.style.setProperty("--s", `${Math.min(46, 5 + s.spread * (H / s.cam.fov) * 0.55)}px`); this.cross.classList.toggle("hook", s.canHook); this.cross.classList.toggle("nodot", !s.dot);
     this.set("ammo", this.ammo, `${s.ammo === null ? "" : `<b class="${s.ammo <= s.mag * 0.25 ? "low" : ""}">${s.reloading >= 0 && !s.seated ? "–" : s.ammo}</b>`}${s.faster > 0 ? `<em>${Math.round(s.faster * 100)}% faster</em>` : ""}${s.through !== null ? `<em class="through">Goes through ${stone(s.through)} of stone</em>` : ""}${s.step ? `<em>${s.step}</em>` : ""}<span>${esc(s.rifle.name)}</span>${s.swap ? `<small>${s.swap}</small>` : ""}`);
-    this.stamina.style.opacity = s.stamina < 0.995 ? "1" : "0"; this.stamina.classList.toggle("low", s.stamina < 0.26); (this.stamina.firstChild as HTMLElement).style.scale = `${s.stamina} 1`;
+    this.stamina.style.opacity = s.stamina < 0.995 ? "1" : "0"; this.stamina.classList.toggle("low", s.stamina < 0.26); this.root.classList.toggle("rush", s.hurry); (this.stamina.firstChild as HTMLElement).style.scale = `${s.stamina} 1`;
     this.cook.style.opacity = s.cook > 0 ? "1" : "0"; this.cook.style.setProperty("--c", `${s.cook * 360}deg`); this.cook.classList.toggle("late", s.cook > 0.7); this.red.style.opacity = s.rifle.scope === "dot" && s.ads > 0.8 ? "1" : "0";
     this.ammo.style.setProperty("--r", String(Math.max(0, s.reloading)));
     this.ammo.classList.toggle("busy", s.reloading >= 0); this.ammo.classList.toggle("in", s.seated);

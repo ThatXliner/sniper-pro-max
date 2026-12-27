@@ -48,7 +48,7 @@ export class Gadgets {
   cooking: { kind: NadeId; t: number } | null = null;
   mark: Mark | null = null;
   /** your trip through the dark, from the moment you go until the last of it has blown away */ trip: Trip | null = null;
-  /** whose power it is */ kind: Tool = "none"; tool = new Pocket(0, 1); /** seconds left of a power that runs for a while */ running = 0; private charges = new Map<Tool, Pocket>();
+  /** whose power it is */ kind: Tool = "none"; tool = new Pocket(0, 1); /** seconds left of a power that runs for a while */ running = 0; private charges = new Map<Tool, Pocket>(); /** how many times as fast charges come back */ quick = 1;
   /** in the air or lying about */ cans: Can[] = []; /** where your rope ends, while it's out */ end: THREE.Vector3 | null = null; private smoke: Smoke; private thrown = 0;
   private dots: THREE.InstancedMesh; private rope = new Rope();
   /** where you'd step out */ private spot = new THREE.Vector3(); private glow = new THREE.Color(); /** there's somewhere to step out */ private shown = false;
@@ -153,8 +153,8 @@ export class Gadgets {
   foreignBurst(key: string, kind: NadeId, at: THREE.Vector3) { this.cans = this.cans.filter((c) => { if (c.key !== key) return true; this.group.remove(c.mesh); return false; }); if (kind === "smoke") this.cloud(at); }
   cloud(at: THREE.Vector3, age = 0) { const c = this.smoke.add(at, age); if (!age) { this.fx.puff(c, 0xe8e8ea, 24, 5, 1); this.onEvent("pop", c); } }
   update(dt: number, p: Player, hand: THREE.Vector3) {
-    for (const k of Object.values(this.pockets)) k.tick(dt); this.running = Math.max(0, this.running - dt); // Reel gets a burst of swings, not a life in the air, so hooks wait for the ground
-    for (const c of this.charges.values()) if (c !== this.tool || (!this.running && (this.kind !== "grapple" || p.grounded))) c.tick(dt);
+    for (const k of Object.values(this.pockets)) k.tick(dt * this.quick); this.running = Math.max(0, this.running - dt); // Reel gets a burst of swings, not a life in the air, so hooks wait for the ground
+    for (const c of this.charges.values()) if (c !== this.tool || (!this.running && (this.kind !== "grapple" || p.grounded))) c.tick(dt * this.quick);
     if (this.sipping !== null) { const was = this.sipping / DRINK.sip; this.sipping += dt; const now = this.sipping / DRINK.sip; for (const [at, e] of SIP) if (was < at && now >= at) this.onEvent(e, p.pos); if (now >= 1) { this.sipping = null; this.buzz = DRINK.lasts; } }
     this.buzz = Math.max(0, this.buzz - dt); p.haste = 1 + (DRINK.speed - 1) * this.rush; p.agile = 1 + (DRINK.agile - 1) * this.rush;
     if (this.cooking) { this.cooking.t += dt; if (this.cooking.t >= NADES[this.cooking.kind].fuse) { const c = this.cooking; this.cooking = null; this.burst(c.kind, this.aim(p).pos, c.t); } }

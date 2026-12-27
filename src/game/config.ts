@@ -275,6 +275,8 @@ export const TUNE_RANGE: { key: keyof Tune; label: string; min: number; max: num
 export const PAINTS = [0x5d6b52, 0x3f6f73, 0x77716a, 0x8b6a3f, 0x2b2d31, 0xd8d2c4, 0xa33b32, 0xd98a2b, 0x4a5a94, 0xc77fa0];
 
 /** Health starts coming back `after` seconds past the last hit. It comes slowly at first and speeds up over `ramp` seconds, to `peak` health a second. */
+/** The last half-minute of a timed match: powers and grenades come back `refill` times as fast, and stamina goes `stamina` times as far. */
+export const FINAL = { seconds: 30, refill: 2, stamina: 2 } as const;
 export const HEAL = { after: 5, ramp: 4, peak: 12.5 };
 /** Health healed in the first `t` seconds of healing: the rate follows a smoothstep up to the peak, so the climb is an S. */
 const healedBy = (t: number) => { const x = Math.min(Math.max(t, 0) / HEAL.ramp, 1); return HEAL.peak * (HEAL.ramp * (x ** 3 - x ** 4 / 2) + Math.max(0, t - HEAL.ramp)); };
