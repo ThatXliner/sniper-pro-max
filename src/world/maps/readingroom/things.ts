@@ -1,6 +1,6 @@
 import type { Kit } from "../../kit";
 import { BOOK_PARTS } from "../../marks";
-import { mix, unseen, type Face, type V2, type V3 } from "../../parts/forms";
+import { mix, type Face, type V2, type V3 } from "../../parts/forms";
 import { blend, lathe, luck, near, seen, type Luck } from "../../parts/hand";
 import { bookcase, type Volume } from "../../parts/books";
 import { add, hash, limb, noise, rgb, skin, smooth, stick, sub, unit } from "../../parts/mesh";
@@ -10,6 +10,7 @@ import { railMarks } from "../../parts/used";
 import { rail } from "../../parts/ways";
 import { BRASS, DARK, OAK } from "./books";
 import { arcTop, boardAt, boardOn, flat, hoopBar, laid, lug, moulding, on3, openBook, oval, paper, pileUp, rect, shape, staves, stroke, tome, type Board } from "./joinery";
+import { felt } from "./solids";
 
 /** What stands about in the reading room, as it looks from a chair. Everything in here is only drawn. */
 
@@ -162,7 +163,7 @@ function uprights(g: Kit, long: number, at: (t: number) => V3, yaw: (t: number) 
 const rubbed = (t: number, seed: number): V3 => rgb(BRASS, 0.84 + 0.3 * smooth(0.3, 0.8, noise(t * 0.6 + 7, seed)));
 /** Brass rail from `a` to `b`, level: posts, bars and a rail worn bright on top. What stops people is the kit's own. */
 export function straightRail(k: Kit, a: V3, b: V3) {
-  unseen(k, () => rail(k, a, b, "bars", BRASS));
+  felt(k, (k) => rail(k, a, b, "bars", BRASS));
   seen(k, (g) => {
     const d = unit(sub(b, a)), long = Math.hypot(...sub(b, a)), P = (t: number, up = 0): V3 => { const p = add(a, d, t * long); return [p[0], p[1] + up, p[2]]; }, side: V3 = [-d[2], 0, d[0]], n = Math.max(1, Math.round(long / 1.4));
     for (const [h, w, t] of [[0.9775, 0.05, 0.045], [0.085, 0.03, 0.03]] as const) hoopBar(g, "enamel", (q) => P(q, h), () => side, () => UP, w, t, n, (q) => rubbed(q * long, a[0] + a[2]), 0, 1);

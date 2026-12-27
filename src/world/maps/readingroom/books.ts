@@ -2,11 +2,12 @@ import type { Kit } from "../../kit";
 import { shade } from "../../steelwork";
 import { board, books, panel, post, recess, shelfCard, type Pile, type Volume } from "../../parts/books";
 import { seen } from "../../parts/hand";
-import { on, paint, step, unseen, beam, type Face } from "../../parts/forms";
+import { on, paint, step, beam, type Face } from "../../parts/forms";
 import { signboard } from "../../parts/inside";
 import { rail, spread, stairs, takeoff } from "../../parts/ways";
 import { dice, mark, strip, trim } from "../../parts/wear";
 import { boardOn, lug } from "./joinery";
+import { felt } from "./solids";
 
 export const OAK = 0xf0c494, DARK = 0xc08c62, BACKING = 0xa07858, BRASS = 0xd8a850;
 /** Leather and cloth, a set to a row of volumes. */
@@ -16,10 +17,10 @@ const HIDES = [0x8c3428, 0x2f5548, 0xb8803c, 0x3c4a78, 0xe0ccA4, 0x6a3a50, 0x9a5
  * What's drawn stands apart from what the baked light was made with, which is the plain joinery: change either, or the order the dice are rolled in, and the map needs baking again. */
 export function shelved(f: Face, u0: number, u1: number, y: number, high: number, deep = 0.12, hollow = 0) {
   const { k } = f, rows = Math.round((high - 0.3) / 0.37), rise = (high - 0.3) / rows, bays = spread(u0, u1, 1.25), back = 0.006 - hollow, lip = deep * 0.7;
-  unseen(k, () => {
-    on(f, "wood", (u0 + u1) / 2, y, deep / 2 + 0.02, u1 - u0, 0.16, deep + 0.04, { tint: DARK });
-    for (let r = 0; r <= rows; r++) on(f, "wood", (u0 + u1) / 2, y + 0.14 + r * rise, deep / 2, u1 - u0, 0.035, deep, { tint: OAK });
-    for (const u of bays) on(f, "wood", u, y, deep / 2 + 0.01, 0.07, high, deep + 0.02, { tint: DARK });
+  felt(k, (k) => { const s: Face = { ...f, k };
+    on(s, "wood", (u0 + u1) / 2, y, deep / 2 + 0.02, u1 - u0, 0.16, deep + 0.04, { tint: DARK });
+    for (let r = 0; r <= rows; r++) on(s, "wood", (u0 + u1) / 2, y + 0.14 + r * rise, deep / 2, u1 - u0, 0.035, deep, { tint: OAK });
+    for (const u of bays) on(s, "wood", u, y, deep / 2 + 0.01, 0.07, high, deep + 0.02, { tint: DARK });
   });
   board(f, u0, u1, y + 0.16, 0.16, 0, deep + 0.04, DARK); for (let r = 0; r <= rows; r++) board(f, u0, u1, y + 0.175 + r * rise, 0.035, back, deep, OAK);
   bays.forEach((u, i) => post(f, u, 0.07, y, y + high, back, deep + 0.02, DARK, i ? (i === bays.length - 1 ? 1 : 0) : -1)); recess(f, u0, u1, y + 0.17, y + high - 0.15, back); panel(f, u0, u1, y + high - 0.16, y + high, deep * 0.6, DARK);
@@ -38,7 +39,7 @@ export function shelved(f: Face, u0: number, u1: number, y: number, high: number
 }
 /** Bookcase built into a wall, with a cornice over it and a brass rail for a ladder. */
 export function wallCase(f: Face, u0: number, u1: number, y: number, high: number) {
-  unseen(f.k, () => on(f, "wood", (u0 + u1) / 2, y, 0.12, u1 - u0, high, 0.24, { tint: BACKING, solid: true })); shelved({ ...f, at: f.at + step(f.side)[f.side[0] === "x" ? 0 : 1] * 0.24 }, u0, u1, y, high, 0.12, 0.2);
+  felt(f.k, (k) => on({ ...f, k }, "wood", (u0 + u1) / 2, y, 0.12, u1 - u0, high, 0.24, { tint: BACKING, solid: true })); shelved({ ...f, at: f.at + step(f.side)[f.side[0] === "x" ? 0 : 1] * 0.24 }, u0, u1, y, high, 0.12, 0.2);
   on(f, "wood", (u0 + u1) / 2, y + high, 0.22, u1 - u0 + 0.1, 0.16, 0.48, { tint: DARK, bevel: 0.03 }); on(f, "enamel", (u0 + u1) / 2, y + high - 0.3, 0.44, u1 - u0, 0.035, 0.035, { tint: BRASS });
 }
 /** Old painted panelling on a stretch of bare wall, `out` from it: a skirting, a rail at the height of a chair back, a frame above and one below. Drawn only. */
@@ -54,10 +55,10 @@ export function wainscot(f: Face, u0: number, u1: number, y: number, high: numbe
 /** A free-standing bookstack along z, books on both sides, whose top is a street of its own. */
 export const HIGH = 2.9, HALF = 0.66;
 export function stack(k: Kit, x: number, z0: number, z1: number, label?: string) {
-  unseen(k, () => k.slab("wood", x - HALF, x + HALF, 0, HIGH, z0, z1, { bevel: 0 })); unseen(k, () => k.slab("rubber", x - HALF + 0.13, x + HALF - 0.13, 0, HIGH - 0.05, z0 + 0.03, z1 - 0.03, { solid: false, bevel: 0, tint: 0x9a7a60 }));
+  felt(k, (k) => k.slab("wood", x - HALF, x + HALF, 0, HIGH, z0, z1, { bevel: 0 })); felt(k, (k) => k.slab("rubber", x - HALF + 0.13, x + HALF - 0.13, 0, HIGH - 0.05, z0 + 0.03, z1 - 0.03, { solid: false, bevel: 0, tint: 0x9a7a60 }));
   for (const s of [-1, 1] as const) shelved({ k, side: s > 0 ? "x+" : "x-", at: x + s * (HALF - 0.13) }, z0 + 0.06, z1 - 0.06, 0, HIGH - 0.12, 0.12, 0.24);
   k.slab("wood", x - HALF - 0.06, x + HALF + 0.06, HIGH - 0.13, HIGH - 0.015, z0 - 0.05, z1 + 0.05, { solid: false, tint: DARK, bevel: 0.03 }); k.slab("parquet", x - HALF + 0.03, x + HALF - 0.03, HIGH - 0.03, HIGH, z0 + 0.04, z1 - 0.04, { solid: false, bevel: 0, tint: 0xf0dcc8 });
-  for (const [z, side] of [[z0, "z-"], [z1, "z+"]] as const) { const f: Face = { k, side, at: z }; unseen(k, () => { on(f, "wood", x, 0, 0, HALF * 2, HIGH - 0.13, 0.06, { tint: OAK }); for (const e of [-1, 1]) on(f, "wood", x + e * (HALF - 0.09), 0, 0.04, 0.16, HIGH - 0.13, 0.05, { tint: DARK, bevel: 0.01 }); on(f, "wood", x, 0.3, 0.035, 0.8, 1.0, 0.03, { tint: 0xd8a070, bevel: 0.012 }); });
+  for (const [z, side] of [[z0, "z-"], [z1, "z+"]] as const) { const f: Face = { k, side, at: z }; felt(k, (k) => { const s: Face = { ...f, k }; on(s, "wood", x, 0, 0, HALF * 2, HIGH - 0.13, 0.06, { tint: OAK }); for (const e of [-1, 1]) on(s, "wood", x + e * (HALF - 0.09), 0, 0.04, 0.16, HIGH - 0.13, 0.05, { tint: DARK, bevel: 0.01 }); on(s, "wood", x, 0.3, 0.035, 0.8, 1.0, 0.03, { tint: 0xd8a070, bevel: 0.012 }); });
     seen(k, (g) => { const H = HIGH - 0.13, b = boardOn(g, { ...f, k: g }, x, H / 2); lug(b, "wood", 0, 0, HALF * 2, H, -0.03, 0.03, OAK); for (const e of [-1, 1]) lug(b, "wood", e * (HALF - 0.09), 0, 0.16, H, 0.03, 0.065, DARK, 0.008); lug(b, "wood", 0, 0.8 - H / 2, 0.8, 1.0, 0.03, 0.05, 0xd8a070, 0.012); }); if (label) signboard(f, label, x, 1.7, 0.26, { board: paint("paint", 0x2f4a40), ink: 0xf0d890 }); }
   for (const z of [z0, z1]) takeoff(k, [x - HALF + 0.1, z + (z === z0 ? 0.14 : -0.14)], [x + HALF - 0.1, z + (z === z0 ? 0.14 : -0.14)], HIGH + 0.004);
 }
