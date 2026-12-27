@@ -2,11 +2,11 @@
  * What the mill's things look like from a metre away. All of it is only drawn: the plain shapes that stop feet and bullets stay as they were, and so do the kit's dice.
  * Rounds lie just inside the flat sides they stand for, so bullet holes still show.
  */
-import type { Kit } from "../../kit";
-import type { SurfaceId } from "../../surfaces";
+import { vertex, type Kit } from "../../kit";
+import { surfaceOf, type SurfaceId } from "../../surfaces";
 import { shade } from "../../steelwork";
 import { instead, luck, lump, stain, turned, type Luck, type Turn } from "../../parts/hand";
-import { add, cross, frame, hash, limb, mix, noise, rgb, skin, smooth, sub, unit, type V2, type V3 } from "../../parts/mesh";
+import { add, batch, cross, frame, hash, limb, mix, noise, rgb, skin, smooth, sub, unit, type V2, type V3 } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 import { within } from "../../parts/round";
 
@@ -17,7 +17,18 @@ const SHOW = { solid: false, soup: false } as const;
 interface Spin { tint?: number | ((a: number, j: number) => V3); crease?: number; /** each face keeps one colour */ sharp?: boolean; uv?: (i: number, j: number) => V2 }
 /** Turned on a lathe with its texture at its real size. `line` is the outline as [radius, height], up the outside and inward over the top. `put` stands it where it goes. */
 export function spin(g: Kit, s: SurfaceId, put: Turn, line: readonly V2[], seg: number, o: Spin = {}) {
-  skin(g, s, Array.from({ length: seg }, (_, i) => { const a = (-i / seg) * TAU, c = Math.cos(a), e = Math.sin(a); return line.map(([r, h]) => put([c * r, h, e * r])); }), { ...SHOW, closed: true, crease: o.crease ?? 0.5, sharp: o.sharp, uv: o.uv, tint: typeof o.tint === "function" ? (i, j) => (o.tint as (a: number, j: number) => V3)(i / seg, j) : o.tint });
+  // `put` only ever turns, moves and stretches, so its four corners say all there is to know, and the way each strip faces needs working out once
+  const b = batch(g, s), tile = surfaceOf(s).tile, O = put([0, 0, 0]), X = sub(put([1, 0, 0]), O), Y = sub(put([0, 1, 0]), O), Z = sub(put([0, 0, 1]), O), CX = cross(Y, Z), CY = cross(Z, X), CZ = cross(X, Y), m = line.length, crease = o.crease ?? 0.5, plain = typeof o.tint === "function" ? null : rgb(o.tint ?? 0xffffff);
+  const faces = Array.from({ length: m - 1 }, (_, j): V2 => { const r = line[j + 1]![0] - line[j]![0], h = line[j + 1]![1] - line[j]![1], l = Math.hypot(r, h); return l < 1e-7 ? [0, 0] : [h / l, -r / l]; }), meet = (j: number, k: number): V2 => { const f = faces[j]!, q = faces[k]; return q && f[0] * q[0] + f[1] * q[1] > crease ? [f[0] + q[0], f[1] + q[1]] : f; };
+  const wide = 2 * Math.sin(Math.PI / seg) * Math.max(line[0]![0], line[m >> 1]![0], line[m - 1]![0]) * Math.hypot(...X), round = Array.from({ length: seg + 1 }, (_, i): V2 => { const a = (-(i % seg) / seg) * TAU; return [Math.cos(a), Math.sin(a)]; }); let long = 0;
+  for (let j = 0; j < m - 1; j++) {
+    const lo = line[j]!, hi = line[j + 1]!, base = b.pos.length / 3, next = long + Math.hypot(hi[0] - lo[0], hi[1] - lo[1]) * Math.hypot(...Y), ends = [[lo, meet(j, j - 1), long, j], [hi, meet(j, j + 1), next, j + 1]] as const; long = next; if (!faces[j]![0] && !faces[j]![1]) continue;
+    for (let i = 0; i <= seg; i++) for (const [[r, h], [out, up], v, c] of ends) {
+      const [p, q] = round[i]!, x = p * r, z = q * r, nx = p * out, nz = q * out, n0 = nx * CX[0] + up * CY[0] + nz * CZ[0], n1 = nx * CX[1] + up * CY[1] + nz * CZ[1], n2 = nx * CX[2] + up * CY[2] + nz * CZ[2], l = Math.sqrt(n0 * n0 + n1 * n1 + n2 * n2) || 1, t = o.uv?.(i, c);
+      vertex(b, O[0] + x * X[0] + h * Y[0] + z * Z[0], O[1] + x * X[1] + h * Y[1] + z * Z[1], O[2] + x * X[2] + h * Y[2] + z * Z[2], n0 / l, n1 / l, n2 / l, (t ? t[0] : i * wide) / tile, (t ? t[1] : v) / tile, plain ?? (o.tint as (a: number, j: number) => V3)((i % seg) / seg, o.sharp ? j : c));
+    }
+    for (let i = 0; i < seg; i++) { const q = base + i * 2; if (lo[0] > 1e-6) b.idx.push(q, q + 2, q + 3); if (hi[0] > 1e-6) b.idx.push(q, q + 3, q + 1); }
+  }
 }
 /** A flat round, looking up out of `f`. */
 function disc(g: Kit, s: SurfaceId, f: { put: Turn; way: Turn }, r: number, h: number, seg: number, tint = 0xffffff) { const p = Array.from({ length: seg }, (_, i): V3 => { const a = (-i / seg) * TAU; return [Math.cos(a) * r, h, Math.sin(a) * r]; }); g.poly(s, p.map(f.put), f.way(UP), p.map((q) => [q[0], -q[2]]), tint, false, false); }
@@ -108,7 +119,7 @@ export function mound(k: Kit, s: SurfaceId, x: number, z: number, r: number, h: 
     const l = luck([x, 0, z]), o = l(0, 90), M = 28, rings = [0, 0.13, 0.27, 0.43, 0.6, 0.78, 0.95, 1.16], c = rgb(tint), high = (t: number) => (t < 0.12 ? h - 0.12 : t < 0.42 ? mix(h - 0.12, h * 0.62 - 0.11, (t - 0.12) / 0.3) : mix(h * 0.62 - 0.1, -0.1, (t - 0.42) / 0.58));
     const P = Array.from({ length: M }, (_, i) => { const a = (-i / M) * TAU, u = Math.cos(a), v = Math.sin(a), lobe = 0.9 + 0.2 * noise(u * 1.9 + o, v * 1.9 + o); return rings.map((t, j): V3 => { const q = t * r * (j > 5 ? lobe : 1), n = noise(u * t * 5 + o, v * t * 5 + o + j * 0.4), gully = noise(i * 0.55 + o, t * 1.2) * smooth(0.1, 0.5, t); return [x + u * q, j === 7 ? -0.02 : Math.max(high(t) - 0.02 - (0.1 * n + 0.13 * gully) * h * 0.55, j === 6 ? 0.05 + 0.1 * n : 0), z + v * q]; }).reverse(); });
     skin(g, s, P, { ...SHOW, closed: true, crease: -0.2, uv: (i, j) => { const p = P[i % M]![j]!; return [p[0], p[2] + p[1] * 0.5]; }, tint: (i, j) => { const p = P[i]![j]!; return times(c, 0.74 + 0.34 * noise(p[0] * 1.3 + o, p[2] * 1.3) + (0.18 * p[1]) / h - (j === 0 ? 0.12 : 0)); } });
-    for (let i = 0; i < 24; i++) { const a = l(0, TAU), q = r * l(0.9, 1.25), e = l(0.05, 0.12) + (l.one(6) ? 0.1 : 0), t = l(0.7, 1.15); lump(g, s, [x + Math.cos(a) * q, 0, z + Math.sin(a) * q], [e * l(1, 1.6), e, e * l(0.9, 1.3)], (u, j) => times(c, t * (0.75 + 0.35 * hash(u * 5, j + i))), { seg: 5, rows: 2, yaw: l(0, 6), dent: (u, j) => 0.75 + 0.45 * hash(u * 9 + i, j) }); }
+    for (let i = 0; i < 15; i++) { const a = l(0, TAU), q = r * l(0.9, 1.25), e = l(0.05, 0.12) + (l.one(6) ? 0.1 : 0), t = l(0.7, 1.15); lump(g, s, [x + Math.cos(a) * q, 0, z + Math.sin(a) * q], [e * l(1, 1.6), e, e * l(0.9, 1.3)], (u, j) => times(c, t * (0.75 + 0.35 * hash(u * 5, j + i))), { seg: 5, rows: 2, yaw: l(0, 6), dent: (u, j) => 0.75 + 0.45 * hash(u * 9 + i, j) }); }
   });
 }
 /** Worn or spilt ground with a ragged edge that takes after what's round it. `y` is how high it lies. */

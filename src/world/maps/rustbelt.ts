@@ -104,13 +104,13 @@ function overhead(k: Kit) {
 // ---------------------------------------------------------------- where the crews start
 function homes(k: Kit, st: Style, own: number) {
   // the power house, straight across from the hall's gate
-  const power = building(k, { x0: -10, x1: 13, z0: 47.5, z1: 58, floors: 2, style: st, doors: [["z-", 0, 0, { w: 3 }], ["z+", 2, 0, { w: 3 }], ["z-", 11.4, 1, { w: 1.4, h: 2.4, bare: true }], ["x-", 53.4, 0, { w: 2 }], ["z-", -7.6]], windows: [["z-", -4, 1], ["z-", 5.6, 1]], stairs: [{ side: "x+", from: 56.7, toward: "-", floors: [0, 1] }, { side: "x-", from: 56.7, toward: "-", floors: [1, 2] }], walls: [["z", 7.4, [50.4], 0], ["z", 1.2, [55], 1]], dress: ["workshop", "office"], gaps: [["z-", 2, 2.4], ["x-", 50, 2]] });
+  const power = thinBars(k, [-10, 13, 47.5, 58], false, () => building(k, { x0: -10, x1: 13, z0: 47.5, z1: 58, floors: 2, style: st, doors: [["z-", 0, 0, { w: 3 }], ["z+", 2, 0, { w: 3 }], ["z-", 11.4, 1, { w: 1.4, h: 2.4, bare: true }], ["x-", 53.4, 0, { w: 2 }], ["z-", -7.6]], windows: [["z-", -4, 1], ["z-", 5.6, 1]], stairs: [{ side: "x+", from: 56.7, toward: "-", floors: [0, 1] }, { side: "x-", from: 56.7, toward: "-", floors: [1, 2] }], walls: [["z", 7.4, [50.4], 0], ["z", 1.2, [55], 1]], dress: ["workshop", "office"], gaps: [["z-", 2, 2.4], ["x-", 50, 2]] }));
   for (const [x, z] of [[-5, 51], [2, 53.4]] as const) tubeLight(k, x, st.storey - 0.3, z, 2.2, "x", 0xf4e8d4, 60); turbine(k, -7.2, 56.76, st.storey - 0.2);
   catwalk(k, [[11.4, st.storey, 47.6], [11.8, RUNWAY, 38.4], [11.9, RUNWAY, 36]], 1.3); for (const z of [41, 45]) beam(k, paint("enamel", IRON), [11.6, 0, z], [11.6, mix(st.storey, RUNWAY, (47.6 - z) / 9.2) - 0.15, z], 0.16, 0.16, true);
   // the engine shed: three tracks go straight through it
-  building(k, { x0: -42, x1: -23, z0: 50, z1: 62, floors: 1, style: { ...st, storey: 5.4, roof: { kind: "gable", m: paint("corrugated", 0x9a8478), pitch: 0.36, over: 0.3, open: true } }, ridge: "z", blank: ["x-"], doors: RAILS.flatMap((x) => (["z-", "z+"] as const).map((d) => [d, x, 0, { w: 3.8, h: 4.5, bare: true }] as const)).map((d) => [...d]), dress: ["empty"] });
+  thinBars(k, [-42, -23, 50, 62], false, () => building(k, { x0: -42, x1: -23, z0: 50, z1: 62, floors: 1, style: { ...st, storey: 5.4, roof: { kind: "gable", m: paint("corrugated", 0x9a8478), pitch: 0.36, over: 0.3, open: true } }, ridge: "z", blank: ["x-"], doors: RAILS.flatMap((x) => (["z-", "z+"] as const).map((d) => [d, x, 0, { w: 3.8, h: 4.5, bare: true }] as const)).map((d) => [...d]), dress: ["empty"] }));
   // stores on the ore side
-  building(k, { x0: 20, x1: 38, z0: 52, z1: 61, floors: 1, style: { ...STYLES.shed, wall: paint("corrugated", plan.by(0xd0a898, 0xa8c0bc)), storey: 4.2, roof: { ...STYLES.shed.roof, pitch: 0.34 } }, ridge: "x", doors: [["z-", 25, 0, { w: 3, h: 3 }], ["z+", 33, 0, { w: 3, h: 3 }], ["x-", 56.5, 0, { w: 2, h: 2.6 }]], dress: ["store"] });
+  thinBars(k, [20, 38, 52, 61], false, () => building(k, { x0: 20, x1: 38, z0: 52, z1: 61, floors: 1, style: { ...STYLES.shed, wall: paint("corrugated", plan.by(0xd0a898, 0xa8c0bc)), storey: 4.2, roof: { ...STYLES.shed.roof, pitch: 0.34 } }, ridge: "x", doors: [["z-", 25, 0, { w: 3, h: 3 }], ["z+", 33, 0, { w: 3, h: 3 }], ["x-", 56.5, 0, { w: 2, h: 2.6 }]], dress: ["store"] }));
   // yard at the back: covers the way out, and shows what the place is for
   container(k, 16.4, 0, 60.4, 6.06, "z", { tint: own, open: true }); container(k, -16.4, 0, 60.6, 6.06, "z", { tint: 0xa88a5a }); boxTruck(k, [44, 0, 62], Math.PI + 0.06, { tint: plan.by(0xc8b89a, 0x9ab0b0), worn: 0.6 }); lampPost(k, [-15.4, 0, 50.6], 1.2, { on: true }); lampPost(k, [17.6, 0, 49.6], -1.4, { on: true }); lampPost(k, [15.6, 0, 70], 2.4);
   for (const [x, z, a] of [[8, 60.2, 0.1], [9.4, 60.4, -0.2], [27.4, 63, 1.4], [-20, 72.4, 0.3]] as const) pallet(k, [x, 0, z], a, { load: k.pick(["sacks", "boxes", "bricks"] as const) }); item(k, "bench", -4, 0, 58.2, 0); item(k, "crates", -7.8, 0, 58.2, 0); item(k, "barrels", 6.4, 0, 58.2, 0); k.prop("covered_car", 4, 0, 72, 1.5); k.prop("covered_car", 10, 0, 72.2, 1.64);
@@ -183,17 +183,24 @@ function belts(k: Kit) {
 }
 
 // ---------------------------------------------------------------- the edge of the works
-/** Houses beyond the wall, where no one can get within eight metres: thin bars on their windows are drawn without their backs, their ends and their undersides, and no edge is rounded. `r` is the house, as x0, x1, z0, z1. */
-function afar(k: Kit, r: readonly [number, number, number, number], make: () => void) {
+type Plot = readonly [x0: number, x1: number, z0: number, z1: number];
+/** Bars in and round the windows of the house on `r` are drawn without the back that lies on the glass and the ends that butt into the next bar. For houses out of reach (`far`) that goes for the stone round the windows and the panes as well, the bricks behind the panes are left out, and no edge is rounded. */
+function thinBars<T>(k: Kit, r: Plot, far: boolean, make: () => T): T {
   const { box } = k; k.box = (s, x, y, z, w, h, d, o) => {
-    if (o?.solid !== false || o.yaw || Math.min(w, h, d) > 0.09 || (s !== "enamel" && s !== "paint")) return box.call(k, s, x, y, z, w, h, d, { ...o, bevel: 0 });
-    const near = [Math.abs(x - r[0]), Math.abs(x - r[1]), Math.abs(z - r[2]), Math.abs(z - r[3])], i = near.indexOf(Math.min(...near)), e = i % 2 ? 1 : -1, X = i < 2, a = X ? d / 2 : w / 2, n: V3 = X ? [e, 0, 0] : [0, 0, e], c = X ? x + (e * w) / 2 : z + (e * d) / 2, q = X ? -e : e, P = (u: number, v: number): V3 => (X ? [c, y + v, z + q * u] : [x + q * u, y + v, c]);
-const deep = X ? w : d, tint = o.tint ?? 0xffffff, back = ([p, v, t]: V3): V3 => (X ? [p - e * deep, v, t] : [p, v, t - e * deep]), face = (l: V3[], way: V3, wide: number, high: number) => k.poly(s, l, way, [[0, 0], [wide, 0], [wide, high], [0, high]], tint, false, false);
-    face([P(-a, 0), P(a, 0), P(a, h), P(-a, h)], n, a * 2, h); if (a * 2 > h) { face([P(-a, h), P(a, h), back(P(a, h)), back(P(-a, h))], [0, 1, 0], a * 2, deep); return; }
-    for (const g of [-1, 1]) { const f = P(g * a, 0), t = P(g * a, h), l = [f, back(f), back(t), t]; face(g > 0 ? l : l.reverse(), X ? [0, 0, q * g] : [q * g, 0, 0], deep, h); }
-  }; const away: V3 = r[0] >= SIDE ? [1, 0, 0] : r[1] <= -SIDE ? [-1, 0, 0] : [0, 0, 1];
-  // nor does anybody ever get behind them
-  try { pare(k, make, (x, y, z) => x * away[0] + y * away[1] + z * away[2] > 0.99); } finally { k.box = box; }
+    if (far && s === "oldBrick" && o?.tint === 0x333333) return instead(k, () => box.call(k, s, x, y, z, w, h, d, o), () => {});
+    const near = [Math.abs(x - r[0]), Math.abs(x - r[1]), Math.abs(z - r[2]), Math.abs(z - r[3])], out = Math.min(...near), pane = s === "pane", bar = s === "enamel" || s === "paint";
+    if (o?.solid !== false || o.yaw || o.pitch || o.roll || Math.min(w, h, d) > (far ? 0.11 : 0.09) || !(bar || (far && (pane || s === "concrete"))) || (!far && out > 0.2)) return box.call(k, s, x, y, z, w, h, d, far ? { ...o, bevel: 0 } : o);
+    const i = near.indexOf(out), e = i % 2 ? 1 : -1, X = i < 2, a = X ? d / 2 : w / 2, deep = X ? w : d, c = (X ? x : z) + (e * deep) / 2, q = X ? -e : e, tint = o.tint ?? 0xffffff, P = (u: number, v: number, b = 0): V3 => (X ? [c - e * b, y + v, z + q * u] : [x + q * u, y + v, c - e * b]);
+    const face = (l: V3[], way: V3, wide: number, high: number) => k.poly(s, l, way, [[0, 0], [wide, 0], [wide, high], [0, high]], tint, false, false);
+    face([P(-a, 0), P(a, 0), P(a, h), P(-a, h)], X ? [e, 0, 0] : [0, 0, e], a * 2, h); if (pane) return;
+    if (a * 2 > h) { face([P(-a, h), P(a, h), P(a, h, deep), P(-a, h, deep)], [0, 1, 0], a * 2, deep); if (!far || s === "concrete") face([P(-a, 0, deep), P(a, 0, deep), P(a, 0), P(-a, 0)], [0, -1, 0], a * 2, deep); return; }
+    for (const g of [-1, 1]) { const l = [P(g * a, 0), P(g * a, 0, deep), P(g * a, h, deep), P(g * a, h)]; face(g > 0 ? l : l.reverse(), X ? [0, 0, q * g] : [q * g, 0, 0], deep, h); }
+  }; try { return make(); } finally { k.box = box; }
+}
+/** Houses beyond the wall, where no one can get within eight metres and nobody ever gets behind them. */
+function afar(k: Kit, r: Plot, make: () => void) {
+  const away: V3 = r[0] >= SIDE ? [1, 0, 0] : r[1] <= -SIDE ? [-1, 0, 0] : [0, 0, 1];
+  pare(k, () => thinBars(k, r, true, make), (x, y, z) => x * away[0] + y * away[1] + z * away[2] > 0.99);
 }
 function edge(k: Kit) {
   const m = paint("oldBrick", 0xd8c0b4); for (const s of [-1, 1]) { k.slab(m.surf, s * SIDE, s * (SIDE + 0.5), -0.5, 4.2, 0, END + 0.5, { bevel: 0, tint: m.tint }); k.slab("limewash", s * SIDE - 0.08, s * SIDE + 0.58 * s, 4.2, 4.36, 0, END + 0.5, { tint: 0xb8aca0, bevel: 0 }); for (let z = 3; z < END; z += 6) k.box(m.surf, s * SIDE, 0, z, 0.36, 4.2, 0.8, { solid: false, bevel: 0.02, tint: 0xc8aea2 }); }
@@ -217,7 +224,7 @@ function middle(k: Kit) {
 /** The signalman could see the whole yard, and so can you. */
 function signalBox(k: Kit) {
   const st: Style = { ...STYLES.shed, wall: paint("oldBrick", 0xe8d0c4), upper: paint("wood", 0xc8a080), inner: paint("wood", 0xd8c0a0), floor: paint("woodLight", 0xc8b090), storey: 3.2, thick: 0.2, roof: { kind: "gable", m: paint("slate", 0xb8b0ac), pitch: 0.55, over: 0.5 }, window: { kind: "sash", w: 1.8, h: 1.2, sill: 1.0, every: 2.4 }, door: { kind: "plank", w: 1.4, h: 2.2, tint: 0x4a5a50 } };
-  const b = building(k, { x0: -47.4, x1: -42, z0: -5, z1: 5, floors: 2, style: st, ridge: "z", doors: [["x+", -3.4, 0], ["x+", 3.4, 0], ["z-", -44.6, 1], ["z+", -44.6, 1]], windows: [["x+", 0, 1, { w: 2.4 }]], stairs: [{ side: "x-", from: 3.9, toward: "-" }], dress: ["empty", "office"], chimneys: [[-46.4, 0]] });
+  const b = thinBars(k, [-47.4, -42, -5, 5], false, () => building(k, { x0: -47.4, x1: -42, z0: -5, z1: 5, floors: 2, style: st, ridge: "z", doors: [["x+", -3.4, 0], ["x+", 3.4, 0], ["z-", -44.6, 1], ["z+", -44.6, 1]], windows: [["x+", 0, 1, { w: 2.4 }]], stairs: [{ side: "x-", from: 3.9, toward: "-" }], dress: ["empty", "office"], chimneys: [[-46.4, 0]] }));
   for (const s of [-1, 1]) { landing(k, -47.2, -42.2, 3.2, Math.min(s * 5, s * 6.9), Math.max(s * 5, s * 6.9), { kind: "wood", rails: [s > 0 ? "z1" : "z0"], legs: 0 }); }
   for (const s of [-1, 1]) { const g = s > 0 ? 0 : 1; plan.post([-46.4, 3.2, s * 5.9], [-43.4, 3.2, s * 6], { team: g as 0 | 1, marksman: true }); } void b;
 }
