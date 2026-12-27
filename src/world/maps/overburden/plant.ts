@@ -1,7 +1,7 @@
 /** What stands on the plain at each end: a crusher house and its bins for one side, the workshops for the other. Same shapes, so it's fair; different work, so you know where you are. */
 import type { Kit } from "../../kit";
 import { building, STYLES, type Built, type Style } from "../../parts/buildings";
-import { beam, IRON, paint, pole, type V3 } from "../../parts/forms";
+import { beam, IRON, paint, pole, type V2, type V3 } from "../../parts/forms";
 import { signboard } from "../../parts/inside";
 import { skin } from "../../parts/mesh";
 import type { Plan } from "../../parts/plan";
@@ -10,7 +10,9 @@ import { boxTruck, dumpTruck, excavator } from "../../parts/vehicles";
 import { placed } from "../../parts/mesh";
 import { barrels, barriers, crates, fence, lampPost, pallet } from "../../parts/yard";
 import { catwalk, landing, rail, stairs } from "../../parts/ways";
+import { dusty, haulTruck, oldTyre, wireFence } from "./gear";
 import { land } from "./land";
+import { instead, luck } from "../../parts/hand";
 import { tubes } from "../../parts/lamps";
 
 const F = 4.2, ROOF = F * 2, HEAD = 7;
@@ -22,8 +24,12 @@ export function cabin(k: Kit, x: number, z: number, yaw: number, tint: number, y
   placed(k, [x, y, z], yaw, () => { k.box("corrugated", 0, 0.15, 0, 6, 2.6, 2.5, { tint, bevel: 0.03 }); k.box("zinc", 0, 2.75, 0, 6.2, 0.12, 2.7, { tint: 0xd8dcdc, bevel: 0.02 }); for (const u of [-2.4, 2.4]) k.box("concrete", u, -0.3, 0, 0.5, 0.45, 2.3, { bevel: 0, tint: 0xb8b0a4 }); for (const s of [-1, 1]) { k.box("pane", -1.2, 1.15, s * 1.26, 1.5, 0.95, 0.03, { solid: false, bevel: 0 }); for (const [a, b, w, h] of [[-1.2, 1.07, 1.7, 0.08], [-1.2, 2.1, 1.7, 0.08], [-2.02, 1.07, 0.08, 1.1], [-0.38, 1.07, 0.08, 1.1]] as const) k.box("enamel", a, b, s * 1.27, w, h, 0.06, { solid: false, bevel: 0 }); } k.box("enamel", 1.6, 0.2, 1.27, 0.95, 2.1, 0.05, { solid: false, bevel: 0.01, tint: 0xf0ece0 }); });
 }
 /** A haul truck, wheels taller than you. */
-export const hauler = (k: Kit, x: number, z: number, yaw: number, tint = 0xe0a020, y = land.sit(x, z, 3)) => placed(k, [x, y, z], yaw, () => dumpTruck(k, [0, 0, 0], 0, { tint, worn: 0.4 }), { scale: 2 });
-export const tyres = (k: Kit, x: number, z: number, n = 3) => { const y = land.sit(x, z, 1); for (let i = 0; i < n; i++) { const r = 1.25; k.cyl("tyre", x + k.rand(-0.08, 0.08), y + i * 0.62, z + k.rand(-0.08, 0.08), r, r, 0.6, 20, { tint: 0xb8b0a8 }); k.cyl("rubber", x, y + i * 0.62 + 0.6, z, r * 0.52, r * 0.52, 0.012, 16, { solid: false, tint: 0x4a4644 }); } };
+export const hauler = (k: Kit, x: number, z: number, yaw: number, tint = 0xe0a020, y = land.sit(x, z, 3)) => placed(k, [x, y, z], yaw, () => instead(k, () => dumpTruck(k, [0, 0, 0], 0, { tint, worn: 0.4 }), (g) => dusty(g, 1.7, () => haulTruck(g, tint))), { scale: 2 });
+/** Tyres off the trucks, stacked on their sides. */
+export function tyres(k: Kit, x: number, z: number, n = 3) {
+  const y = land.sit(x, z, 1), r = 1.25, at: V3[] = [];
+  instead(k, () => { for (let i = 0; i < n; i++) { const p: V3 = [x + k.rand(-0.08, 0.08), y + i * 0.62, z + k.rand(-0.08, 0.08)]; at.push(p); k.cyl("tyre", ...p, r, r, 0.6, 20, { tint: 0xb8b0a8 }); k.cyl("rubber", x, y + i * 0.62 + 0.6, z, r * 0.52, r * 0.52, 0.012, 16, { solid: false, tint: 0x4a4644 }); } }, (g) => at.forEach((p, i) => oldTyre(g, p, r - 0.05, 0.62, luck(p, 72), i === n - 1)));
+}
 
 export function plant(k: Kit, plan: Plan): Built {
   const st = plan.by(OCHRE, COOL), g = (x: number, z: number, up = 0): V3 => land.at(x, z, up);
@@ -49,7 +55,7 @@ export function plant(k: Kit, plan: Plan): Built {
   hauler(k, 31, 103.5, 1.9, plan.by(0xe0a020, 0xd8dcd8)); hauler(k, 72, 98, 3.0, plan.by(0xe0a020, 0xd8dcd8)); hauler(k, -72, 110, 0.15, plan.by(0xd89a24, 0xd0d8d8)); boxTruck(k, g(18, 112), 2.9, { tint: plan.by(0xc8703c, 0x3f8296), open: true }); excavator(k, g(-52, 95.5), 2.6, { turn: 0.5, reach: 0.5 });
   tyres(k, 40, 113, 3); tyres(k, 43, 114.5, 2); tyres(k, 41.5, 110.4, 1); crates(k, g(9, 100.4), 0.3); crates(k, g(-20.5, 100.8), 1.8); barrels(k, g(14.6, 104.6), 5); pallet(k, g(47, 104), 0.3, { load: "bricks" }); pallet(k, g(11.6, 116), 0.1, { n: 3 }); barrels(k, g(62, 108.6), 3);
   barriers(k, land, [[-6, 98], [-12.2, 98.4]]); barriers(k, land, [[12, 97], [18, 98.6]]); barriers(k, land, [[-64, 99], [-58, 97.6]]); barriers(k, land, [[52, 100], [58, 99]]); barriers(k, land, [[-2, 118], [4, 118]], "striped");
-  fence(k, land, [[-88, 133.4], [-30, 133.4], [30, 133.4], [88, 133.4]], { kind: "wire", h: 2.2 }); for (const x of [-34, 12, 46]) lampPost(k, g(x, 125), Math.PI, { h: 8 });
+  const round: V2[] = [[-88, 133.4], [-30, 133.4], [30, 133.4], [88, 133.4]]; instead(k, () => fence(k, land, round, { kind: "wire", h: 2.2 }), (g) => wireFence(g, (x, z) => land.y(x, z), round, 2.2)); for (const x of [-34, 12, 46]) lampPost(k, g(x, 125), Math.PI, { h: 8 });
   // the flag of the place, over the hall
   pole(k, paint("enamel", 0xd8d8d0), [5.6, ROOF, 112.8], [5.6, ROOF + 6, 112.8], 0.05); k.drape([5.65, ROOF + 5.9, 112.8], [5.65, ROOF + 4.4, 112.8], [8.4, ROOF + 4.3, 112.5], [8.4, ROOF + 5.8, 112.5], 0.12, plan.by([0xc8703c, 0xf4ece0], [0x2f7f90, 0xf4ece0]), 4);
   return hall;
