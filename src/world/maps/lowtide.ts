@@ -38,7 +38,7 @@ const BARS: { pts: V2[]; w: number; h: number }[] = [
   { pts: [[74, 104], [80, 84], [76, 60], [70, 36], [73, 14], [70, 0]], w: 4.6, h: 0.4 },
   { pts: [[22, 34], [40, 40], [58, 52], [75, 58]], w: 2.6, h: 0.18 },
 ];
-const bar = (x: number, z: number) => { let up = -1; for (const b of BARS) for (let i = 1; i < b.pts.length; i++) { const [p, q] = [b.pts[i - 1]!, b.pts[i]!], ux = q[0] - p[0], uz = q[1] - p[1], t = Math.min(1, Math.max(0, ((x - p[0]) * ux + (Math.abs(z) - p[1]) * uz) / (ux * ux + uz * uz))), d = Math.hypot(x - p[0] - ux * t, Math.abs(z) - p[1] - uz * t) + 2.4 * (noise(x / 6, z / 6) - 0.5); up = Math.max(up, mix(b.h, -1, smooth(b.w * 0.55, b.w + 3.5, d))); } return up; };
+const bar = (x: number, z: number) => { let up = -1; const ragged = 2.4 * (noise(x / 6, z / 6) - 0.5); for (const b of BARS) for (let i = 1; i < b.pts.length; i++) { const [p, q] = [b.pts[i - 1]!, b.pts[i]!], ux = q[0] - p[0], uz = q[1] - p[1], t = Math.min(1, Math.max(0, ((x - p[0]) * ux + (Math.abs(z) - p[1]) * uz) / (ux * ux + uz * uz))), d = Math.hypot(x - p[0] - ux * t, Math.abs(z) - p[1] - uz * t) + ragged; up = Math.max(up, mix(b.h, -1, smooth(b.w * 0.55, b.w + 3.5, d))); } return up; };
 /** Islands in the lagoon, high enough to walk round: x, z, how wide, how high. */
 const ISLETS: [number, number, number, number][] = [[2, 40, 7.5, 3.3], [32, 58, 7, 3.2], [60, 34, 7.5, 3.4], [58, 68, 6, 2.8], [7, 17, 5.4, 2.7], [85, 22, 5.6, 2.7], [-5, 60, 5.4, 2.6], [26, 40, 3.6, 1.6]];
 const bump = (x: number, z: number, cx: number, cz: number, rx: number, rz: number) => Math.exp(-(((x - cx) / rx) ** 2) - ((z - cz) / rz) ** 2);
@@ -172,10 +172,14 @@ function hollow(k: Kit) {
 }
 /** Takes the faces that lie wholly under the sand out of the picture: the roots of rocks, and posts driven in. Feet, bullets and the bake keep theirs. The corners stay behind unused, as closing the gaps takes longer than it saves. */
 function buried(k: Kit) {
-  for (const s of ["greyRock", "wood", "siding", "tyre", "bark", "woodLight", "shipPaint", "concrete"] as const) {
-    const b = k.batches.get(s); if (!b) continue; const { pos, idx } = b, n = pos.length / 3, low = new Uint8Array(n); let w = 0;
-    for (let v = 0; v < n; v++) { const x = pos[v * 3]!, y = pos[v * 3 + 1]!, z = pos[v * 3 + 2]!; if (y < 2.4 && Math.abs(x) < 90 && Math.abs(z) < 144 && y < land.y(x, z) - 0.04) low[v] = 1; }
-    for (let i = 0; i < idx.length; i += 3) { const [p, q, r] = [idx[i]!, idx[i + 1]!, idx[i + 2]!]; if (low[p] && low[q] && low[r]) { const c = (j: number) => (pos[p * 3 + j]! + pos[q * 3 + j]! + pos[r * 3 + j]!) / 3; if (c(1) < land.y(c(0), c(2)) - 0.04) continue; } idx[w++] = p; idx[w++] = q; idx[w++] = r; }
+  const under = (pos: number[], v: number) => { const x = pos[v * 3]!, y = pos[v * 3 + 1]!, z = pos[v * 3 + 2]!; return y < 2.4 && Math.abs(x) < 90 && Math.abs(z) < 144 && y < land.y(x, z) - 0.04; };
+  for (const s of ["greyRock", "wood", "siding", "tyre", "bark", "woodLight"] as const) {
+    const b = k.batches.get(s); if (!b) continue; const { pos, idx } = b; let w = 0;
+    for (let i = 0; i < idx.length; i += 3) {
+      const p = idx[i]!, q = idx[i + 1]!, r = idx[i + 2]!;
+      if (under(pos, p) && under(pos, q) && under(pos, r)) { const c = (j: number) => (pos[p * 3 + j]! + pos[q * 3 + j]! + pos[r * 3 + j]!) / 3; if (c(1) < land.y(c(0), c(2)) - 0.04) continue; }
+      idx[w++] = p; idx[w++] = q; idx[w++] = r;
+    }
     idx.length = w;
   }
 }
