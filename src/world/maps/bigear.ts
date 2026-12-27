@@ -5,7 +5,7 @@ import { boulder, hemIn, scatter, stones } from "../parts/ground";
 import { bigLeaf, bush, fern, ivy, jungleTree, palm, tufts } from "../parts/green";
 import { poster, signboard } from "../parts/inside";
 import { lowWall } from "../parts/masonry";
-import { instead, lathe, luck, near, seen, type Luck } from "../parts/hand";
+import { instead, lathe, luck, near, seen, there, type Luck } from "../parts/hand";
 import { hash, placed } from "../parts/mesh";
 import { flat } from "../shapes";
 import { lit } from "../parts/moods";
@@ -121,13 +121,18 @@ function lodge(k: Kit, y: number) {
 // ---------------------------------------------------------------- jungle
 const ANCHOR: V2 = [-63.6, 110];
 const clearing = (x: number, z: number, m = 0) => Math.hypot(x, z) < 73.5 + m || (z > 86 - m && x > -26 - m && x < 62 + m) || (x < -36 + m && x > -57 - m && Math.abs(z - 100) < 9 + m) || Math.hypot(x - TOWERS[1].x, z - TOWERS[1].z) < 13 + m || Math.hypot(x - 82, z) < 12 + m || Math.hypot(x + 64, z - 111) < 6;
+/** Crates on the bank, and blocks under whichever corners the ground falls away from. */
+function banked(k: Kit, x: number, z: number, yaw: number) {
+  const p = g(x, z); crates(k, p, yaw, 3);
+  seen(k, (d) => placed(d, p, yaw, () => { for (const [cx, cz, s] of [[0, 0, 1.1], [1.15, 0.1, 0.95]] as const) for (const u of [-1, 1]) for (const v of [-1, 1]) { const a = cx + u * (s / 2 - 0.13), b = cz + v * (s / 2 - 0.13), w = there([a, 0, b]), gap = w[1] - land.y(w[0], w[2]); if (gap > 0.04) bit(d, "wood", a, -gap - 0.12, b, 0.2, gap + 0.125, 0.2, 0x9a7048); } }));
+}
 function jungle(k: Kit) {
   const trees = scatter(k, land, [-93, 93], [2, 137], 420, 8.5, (p, i) => { if (i % 5 === 4) palm(k, p, { h: k.rand(7, 11) }); else jungleTree(k, p, { h: k.rand(13, 20) }); }, (x, z) => !clearing(x, z, 2) && land.clear(x, z) > 2);
   scatter(k, land, [-94, 94], [1, 138], 500, 3.4, (q, i) => { const p = beside(q[0], q[2]); if (i % 3 === 0) fern(k, p); else if (i % 3 === 1) bigLeaf(k, p); else bush(k, p, { cell: "jungle", r: k.rand(0.8, 1.4) }); }, (x, z) => !clearing(x, z, 0.5));
   // something to get behind on the trails and the ring road
   const spots: [number, number, number][] = [[88.4, 14, 0], [84.6, 30, 1], [91, 44, 2], [83, 58, 0], [88.6, 72, 2], [73, 84, 1], [70, 106, 0], [57, 101, 2], [-83, 10, 1], [-77, 26, 0], [-88, 40, 2], [-79.6, 58, 0], [-89.6, 70, 1], [-76, 86, 2], [-83, 98, 0], [-66, 116, 1], [-34, 122, 2]];
-  for (const [x, z, kind] of spots) { if (kind === 0) { boulder(k, g(x, z, -0.3), 2.2 + hash(x, z), 2.3, { s: "mossRock" }); stones(k, land, x, z, 3.4, 6, "mossRock"); } else if (kind === 1) { const t = hash(z, x) * 3, a = g(x - Math.cos(t) * 3, z - Math.sin(t) * 3, 0.35), b = g(x + Math.cos(t) * 3, z + Math.sin(t) * 3, 0.45); pole(k, paint("bark", 0xb0a890), a, b, 0.55, true, 10); fern(k, g(x, z + 1)); } else crates(k, g(x, z), x, 3); const l = Math.hypot(x, z), ox = x / l, oz = z / l; plan.post(g(x + ox * 2.6, z + oz * 2.6), g(x - oz * 3 - ox * 0.3, z + ox * 3 - oz * 0.3)); }
-  for (const [a, kind] of [[8, 0], [28, 1], [58, 2], [84, 0], [112, 1], [146, 2], [170, 1]] as const) { const t = (a * Math.PI) / 180, x = Math.cos(t) * 71.2, z = Math.sin(t) * 71.2; if (kind === 0) crates(k, g(x, z), a, 3); else if (kind === 1) { const c = -Math.sin(t) * 2.1, s = Math.cos(t) * 2.1; barriers(k, land, [[x - c, z - s], [x + c, z + s]]); } else boulder(k, g(x, z, -0.2), 1.9, 1.9, { s: "mossRock" }); plan.post(g(x + Math.cos(t) * 2.2, z + Math.sin(t) * 2.2), g(x - Math.sin(t) * 2.9, z + Math.cos(t) * 2.9)); }
+  for (const [x, z, kind] of spots) { if (kind === 0) { boulder(k, g(x, z, -0.3), 2.2 + hash(x, z), 2.3, { s: "mossRock" }); stones(k, land, x, z, 3.4, 6, "mossRock"); } else if (kind === 1) { const t = hash(z, x) * 3, a = g(x - Math.cos(t) * 3, z - Math.sin(t) * 3, 0.35), b = g(x + Math.cos(t) * 3, z + Math.sin(t) * 3, 0.45); pole(k, paint("bark", 0xb0a890), a, b, 0.55, true, 10); fern(k, g(x, z + 1)); } else banked(k, x, z, x); const l = Math.hypot(x, z), ox = x / l, oz = z / l; plan.post(g(x + ox * 2.6, z + oz * 2.6), g(x - oz * 3 - ox * 0.3, z + ox * 3 - oz * 0.3)); }
+  for (const [a, kind] of [[8, 0], [28, 1], [58, 2], [84, 0], [112, 1], [146, 2], [170, 1]] as const) { const t = (a * Math.PI) / 180, x = Math.cos(t) * 71.2, z = Math.sin(t) * 71.2; if (kind === 0) banked(k, x, z, a); else if (kind === 1) { const c = -Math.sin(t) * 2.1, s = Math.cos(t) * 2.1; barriers(k, land, [[x - c, z - s], [x + c, z + s]]); } else boulder(k, g(x, z, -0.2), 1.9, 1.9, { s: "mossRock" }); plan.post(g(x + Math.cos(t) * 2.2, z + Math.sin(t) * 2.2), g(x - Math.sin(t) * 2.9, z + Math.cos(t) * 2.9)); }
   tufts(k, { ...land, at: (x: number, z: number, up = 0) => { const p = beside(x, z); return [p[0], p[1] + up, p[2]] as V3; } }, [-93, 93], [1, 138], 700, { cell: "grass", size: 1.2, tint: 0xd8f0b0, ok: (x, z) => Math.hypot(x, z) > 67 && !(z > 89 && z < 117 && x > -21 && x < 17) && !(z > 94 && z < 106 && x > -54 && x < -35) }); void trees;
   // where the tower's cables come down
   const [ax, az] = ANCHOR; k.box("concrete", ax, land.sit(ax, az, 2) - 0.5, az, 5, 2.9, 4, { yaw: 0.52, tint: 0xd0ccbc, bevel: 0.08 }); plan.post(g(ax - 1.8, az + 3.6), g(ax + 3.6, az + 1));
