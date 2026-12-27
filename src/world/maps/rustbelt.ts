@@ -1,4 +1,6 @@
-import type { Kit, MapPlan } from "../kit";
+import { linear, vertex, type Kit, type MapPlan } from "../kit";
+import { surfaceOf } from "../surfaces";
+import { batch } from "../parts/mesh";
 import { building, mass, skin, skyline, STYLES, type Built, type Style } from "../parts/buildings";
 import { beam, IRON, mix, paint, pole, prism, unseen, type Face, type V3 } from "../parts/forms";
 import { clump } from "../parts/green";
@@ -186,12 +188,12 @@ function belts(k: Kit) {
 type Plot = readonly [x0: number, x1: number, z0: number, z1: number];
 /** Bars in and round the windows of the house on `r` are drawn without the back that lies on the glass and the ends that butt into the next bar. For houses out of reach (`far`) that goes for the stone round the windows and the panes as well, the bricks behind the panes are left out, and no edge is rounded. */
 function thinBars<T>(k: Kit, r: Plot, far: boolean, make: () => T): T {
-  const { box } = k; k.box = (s, x, y, z, w, h, d, o) => {
-    if (far && s === "oldBrick" && o?.tint === 0x333333) return instead(k, () => box.call(k, s, x, y, z, w, h, d, o), () => {});
+  const { box } = k, lost: Kit["batches"] = new Map(); k.box = (s, x, y, z, w, h, d, o) => {
+    if (far && s === "oldBrick" && o?.tint === 0x333333) { const drawn = k.batches; k.batches = lost; try { box.call(k, s, x, y, z, w, h, d, o); } finally { k.batches = drawn; } return; }
     const near = [Math.abs(x - r[0]), Math.abs(x - r[1]), Math.abs(z - r[2]), Math.abs(z - r[3])], out = Math.min(...near), pane = s === "pane", bar = s === "enamel" || s === "paint";
     if (o?.solid !== false || o.yaw || o.pitch || o.roll || Math.min(w, h, d) > (far ? 0.11 : 0.09) || !(bar || (far && (pane || s === "concrete"))) || (!far && out > 0.2)) return box.call(k, s, x, y, z, w, h, d, far ? { ...o, bevel: 0 } : o);
     const i = near.indexOf(out), e = i % 2 ? 1 : -1, X = i < 2, a = X ? d / 2 : w / 2, deep = X ? w : d, c = (X ? x : z) + (e * deep) / 2, q = X ? -e : e, tint = o.tint ?? 0xffffff, P = (u: number, v: number, b = 0): V3 => (X ? [c - e * b, y + v, z + q * u] : [x + q * u, y + v, c - e * b]);
-    const face = (l: V3[], way: V3, wide: number, high: number) => k.poly(s, l, way, [[0, 0], [wide, 0], [wide, high], [0, high]], tint, false, false);
+    const b = batch(k, s), c3 = linear(tint), tile = surfaceOf(s).tile, face = (l: V3[], [nx, ny, nz]: V3, wide: number, high: number) => { const q = b.pos.length / 3; for (let v = 0; v < 4; v++) { const [px, py, pz] = l[v]!; vertex(b, px, py, pz, nx, ny, nz, v === 1 || v === 2 ? wide / tile : 0, v > 1 ? high / tile : 0, c3); } b.idx.push(q, q + 1, q + 2, q, q + 2, q + 3); };
     face([P(-a, 0), P(a, 0), P(a, h), P(-a, h)], X ? [e, 0, 0] : [0, 0, e], a * 2, h); if (pane) return;
     if (a * 2 > h) { face([P(-a, h), P(a, h), P(a, h, deep), P(-a, h, deep)], [0, 1, 0], a * 2, deep); if (!far || s === "concrete") face([P(-a, 0, deep), P(a, 0, deep), P(a, 0), P(-a, 0)], [0, -1, 0], a * 2, deep); return; }
     for (const g of [-1, 1]) { const l = [P(g * a, 0), P(g * a, 0, deep), P(g * a, h, deep), P(g * a, h)]; face(g > 0 ? l : l.reverse(), X ? [0, 0, q * g] : [q * g, 0, 0], deep, h); }
