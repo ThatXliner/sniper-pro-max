@@ -327,9 +327,12 @@ export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
 export const XP_RATE: Record<Difficulty, number> = { ducks: 0, braindead: 0, chill: 0, normal: 1, sharp: 1.25, sweaty: 1.75, promax: 2 };
 /** In the order the menu shows them. */
 export const MODES = ["skirmish", "endless", "sandbox", "live", "private", "ranked"] as const;
-export type Mode = (typeof MODES)[number];
+/** Those, or the tutorial, which is only ever played as a run of lessons picked from its gallery and so is never the one you've picked. */
+export type Mode = (typeof MODES)[number] | "tutorial";
 /** No clock and nobody wins. You stop when you've had enough. */
-export const untimed = (m: Mode) => m === "endless" || m === "sandbox";
+export const untimed = (m: Mode) => m === "endless" || m === "sandbox" || m === "tutorial";
+/** Nothing counts and nothing can go wrong: your own sandbox, or the tutorial, which is a sandbox with lessons in it. */
+export const practice = (m: Mode) => m === "sandbox" || m === "tutorial";
 /** Played on the server, with other people. */
 export const online = (m: Mode): m is "live" | "private" | "ranked" => m === "live" || m === "private" || m === "ranked";
 /** How far a lined-up shot may miss by and still count, in metres at about 30 m. Never any against other people, whatever level their bots are. */
@@ -340,7 +343,7 @@ export const FIELD = 9;
 /** How a sandbox is set up. It has its own bots, so a lazy afternoon in here leaves your matches as hard as they were. */
 export interface SandboxSetup { bots: number; level: Difficulty; /** you can't die */ safe: boolean; ammo: boolean; stamina: boolean; /** no wait for your power or grenades */ power: boolean; /** your speed on screen */ speed: boolean }
 /** How good the bots are in the mode you've picked. */
-export const levelOf = (s: Pick<Settings, "mode" | "difficulty" | "sandbox">) => (s.mode === "sandbox" ? s.sandbox.level : s.difficulty);
+export const levelOf = (s: Pick<Settings, "mode" | "difficulty" | "sandbox">) => (s.mode === "sandbox" ? s.sandbox.level : s.mode === "tutorial" ? "ducks" : s.difficulty);
 
 /** A gun and everything you carry with it. There is exactly one for each gun. */
 export interface Loadout { rifle: string; parts: Fitted; knife: string; nade: NadeSlot }
@@ -350,14 +353,14 @@ export const rifleOf = (l: Loadout) => GUNS.find((r) => r.id === l.rifle) ?? RIF
 /** How Highlights lists them: the shelf's own order, by date either way, or by name. */
 export const ORDERS = ["best", "new", "old", "name"] as const; export type Order = (typeof ORDERS)[number];
 export interface Settings {
-  /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the sidearm in slot 2, whichever rifle is in slot 1 */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean;
+  /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the sidearm in slot 2, whichever rifle is in slot 1 */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean; /** ids of the tutorial lessons you've done */ lessons: string[];
   tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; sandbox: SandboxSetup; map: string; /** what other people call you */ name: string; /** the code of the private game you play in */ code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; volume: number; music: number; /** how much of the picture is drawn, a level for each control */ graphics: Graphics;
   /** only the actions this player changed */ keys: Partial<Keys>;
   toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number; /** keep your best moments after a match */ clips: boolean; /** how Highlights lists them */ order: Order;
 }
 const DEFAULTS: Settings = {
-  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, map: "souk", name: "", code: "",
+  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, lessons: [], tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, map: "souk", name: "", code: "",
   sens: 1, scopeSens: 1, view: 80, rawMouse: false, volume: 0.8, music: 0.45, graphics: PRESETS.high, keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, shake: 1, clips: true, order: "best",
 };
 /** Radians turned per mouse count at sensitivity 1. */
@@ -372,7 +375,7 @@ const fuss = (l: Loadout) => Object.keys(l.parts).length + +(l.knife !== "kabar"
 function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown }): Settings {
   // before loadouts there was one saved rifle; it becomes the pick
   const { rifle, known: _, ...saved } = raw, s: Settings = { ...structuredClone(DEFAULTS), ...saved }, now = (id: string) => RENAMED[id] ?? id;
-  s.tool = toolOf(s.tool) ?? DEFAULTS.tool; if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty; if (!MODES.includes(s.mode)) s.mode = DEFAULTS.mode; if (!ORDERS.includes(s.order)) s.order = DEFAULTS.order; s.graphics = graphicsFrom(saved.graphics);
+  s.tool = toolOf(s.tool) ?? DEFAULTS.tool; if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty; if (!(MODES as readonly string[]).includes(s.mode)) s.mode = DEFAULTS.mode; s.lessons = Array.isArray(s.lessons) ? [...new Set(s.lessons.filter((l) => typeof l === "string"))] : []; if (!ORDERS.includes(s.order)) s.order = DEFAULTS.order; s.graphics = graphicsFrom(saved.graphics);
   const box: SandboxSetup = { ...DEFAULTS.sandbox, ...saved.sandbox }; s.sandbox = { ...box, bots: Math.min(FIELD, Math.max(0, Math.floor(box.bots) || 0)), level: LEVELS.includes(box.level) ? box.level : DEFAULTS.sandbox.level };
   // a loadout's gun could once be swapped, leaving two of one gun and none of another; the one in use wins, then the one with the most done to it
   const held = s.loadouts[s.pick], rank = (l: Loadout) => (l === held ? 99 : fuss(l));
@@ -396,7 +399,7 @@ export const onSettings = new Set<() => void>();
 export const saveSettings = (s: Settings) => { localStorage.setItem(KEY, JSON.stringify(s)); for (const f of onSettings) f(); };
 
 /** The settings that belong to you and not to the computer, so an account carries them. Picture quality and volume stay behind. */
-const YOURS = ["loadouts", "pick", "second", "tunes", "paints", "stamina", "tool", "legs", "difficulty", "name", "sens", "scopeSens", "view", "keys", "toggleAds", "invertY", "markers", "dot", "shake"] as const;
+const YOURS = ["loadouts", "pick", "second", "tunes", "paints", "stamina", "lessons", "tool", "legs", "difficulty", "name", "sens", "scopeSens", "view", "keys", "toggleAds", "invertY", "markers", "dot", "shake"] as const;
 export type Prefs = Pick<Settings, (typeof YOURS)[number]>;
 export const prefsOf = (s: Settings): Prefs => structuredClone(Object.fromEntries(YOURS.map((k) => [k, s[k]]))) as Prefs;
 export const stockPrefs = () => prefsOf(tidy({}));

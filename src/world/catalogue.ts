@@ -61,4 +61,6 @@ export const CATALOGUE: readonly Card[] = [
   { id: "greenstone", name: "Green Stone", blurb: "Two pyramids and the jungle that kept them. Run the trees, play the ball court, or go under it all.", size: "large", load: () => import("./maps/greenstone"), links: () => import("./links/greenstone.json") },
   { id: "blockparty", name: "Block Party", blurb: "Six blocks, one avenue, and a very large duck. Everybody went home but you.", size: "huge", load: () => import("./maps/blockparty"), links: () => import("./links/blockparty.json") },
 ];
-export const cardOf = (id: string) => CATALOGUE.find((m) => m.id === id);
+/** The training yard. It's only for Training, so it isn't in the list you pick from, nor in room codes. */
+export const YARD: Card = { id: "yard", name: "The Yard", blurb: "Where the Tutorial's lessons happen: a field, a wall to climb, an alley and a range, and nobody shooting back.", size: "small", load: () => import("./maps/yard"), links: () => import("./links/yard.json") };
+export const cardOf = (id: string) => CATALOGUE.find((m) => m.id === id) ?? (id === YARD.id ? YARD : undefined);

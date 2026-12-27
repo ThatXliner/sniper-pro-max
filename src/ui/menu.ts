@@ -12,7 +12,7 @@ import { freshCode, readInvite, roomCode } from "../net/invite";
 import { PLACED, label } from "../net/glicko";
 import { RULES } from "../net/protocol";
 import type { Found } from "../net/search";
-import { CATALOGUE } from "../world/catalogue";
+import { CATALOGUE, YARD } from "../world/catalogue";
 import { accountPanel } from "./account";
 import { CharacterScreen, powerIcon } from "./character";
 import { rank } from "./badge";
@@ -29,6 +29,8 @@ import { line, record, tally } from "./record";
 import type { Highlights, ReelScreen } from "./reel";
 import { cap, crowd, switches, tools } from "./sandbox";
 import { connected, kept } from "../engine/offline";
+import { gallery, paused as held } from "./tutorial";
+import { runOf } from "../game/tutorial";
 
 type Opt<T> = { v: T; label: string; note: string };
 /** Seconds the card that says who you got stays up before the match loads. */
@@ -49,7 +51,7 @@ const CREDITS = `
 
 export class Menu {
   readonly root = h("div", "menu");
-  private panel: "none" | "controls" | "settings" | "credits" | "howto" | "stats" | "account" | "highlights" | "loadout" | "character" = "none"; /** the key slot waiting to be told its new key */ private asking: { action: Action; slot: number } | null = null; private said = ""; private stale = false; /** which page of How to play is open */ private lesson: Tab = "movement";
+  private panel: "none" | "controls" | "settings" | "credits" | "howto" | "stats" | "account" | "highlights" | "loadout" | "character" | "tutorial" = "none"; /** tutorial lessons ticked to play together */ private picked = new Set<string>(); /** the key slot waiting to be told its new key */ private asking: { action: Action; slot: number } | null = null; private said = ""; private stale = false; /** which page of How to play is open */ private lesson: Tab = "movement";
   private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private trouble = ""; /** a friend's room code, not used yet */ private typed = ""; private people: { waiting?: string[] } & Record<string, unknown> = {}; private bench: LoadoutScreen; private cast: CharacterScreen; private card = new SearchCard(); /** the queue found somebody and the match is being set up */ private entering = false; /** a ranked match is loaded and waiting for a click to start */ private ready = false; /** made the first time there's something to show */ /** the lobby of the private room you're in, and whether it's what the Play page shows */ private lounge: Lounge | null = null; private lobbying = false; private starting = false; private reel: ReelScreen | null = null; private shelf: Highlights | null = null; private loading = false; /** whether the reel has the right-hand side */ private watching = false;
   private maps = new MapPicker((id) => { this.s.map = id; this.save(); this.click(); /* the room code and who's about depend on it, and nothing else does */ if (online(this.s.mode)) this.render(); else this.maps.show(id); }, () => void this.look());
   /** how to fly, along the bottom, while you look round a map */ private flight = h("p", "flight");
@@ -81,7 +83,7 @@ export class Menu {
   /** The row of modes, in the two groups it's split into, with a line about the one picked. */
   private modes() {
     const s = this.s, f = h("fieldset", "choice modes", "<legend>Match</legend>"), groups = h("div", "groups"), notes: Record<Mode, string> = {
-      skirmish: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.`, endless: "No score limit. Stay as long as you like.", sandbox: "You, the map and as many bots as you like. No clock, no score, no way to lose. Set one bot for a 1v1.",
+      skirmish: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.`, endless: "No score limit. Stay as long as you like.", sandbox: "You, the map and as many bots as you like. No clock, no score, no way to lose. Set one bot for a 1v1.", tutorial: "Lessons from the Tutorial, one move or trick at a time.",
       live: this.playing(), private: "Your own room, with a code to send. Bots fill the empty seats.", ranked: `One on one against somebody near your rank. First to ${RULES.ranked.goal}, or ahead after ${RULES.ranked.limit / 60} minutes. Leaving for good counts as a loss.`,
     };
     const group = (title: string, sub: string, list: [Mode, string][]) => {
@@ -91,10 +93,13 @@ export class Menu {
     };
     groups.append(group("On your own", "against bots", [["skirmish", `First to ${RULES.live.goal}`], ["endless", "Endless"], ["sandbox", "Sandbox"]]), group("With people", connected() ? `<span class="here">${this.here()}</span>` : "needs a connection", [["live", "Live"], ["private", "Private"], ["ranked", "Ranked"]]));
     if (!connected()) { groups.lastElementChild!.classList.add("away"); if (online(s.mode)) notes[s.mode] = "You're offline. Playing with people needs a connection, but bots and the sandbox work without one."; }
-    const note = h("p", s.mode === "live" && connected() ? "online" : "", notes[s.mode]); f.append(groups, note); return f;
+    const note = h("p", s.mode === "live" && connected() ? "online" : "", notes[s.mode]); f.append(groups, note);
+    // until you've done a lesson, the tutorial is offered to you whatever you've picked
+    if (!s.lessons.length) { const offer = h("p", "offer", "New here? "); offer.append(button("link", "Try the Tutorial", () => { this.click(); this.go("tutorial"); }), " Short lessons on every move and gun trick."); f.append(offer); }
+    return f;
   }
   /** Turns to another page. */
-  private go(to: Menu["panel"], at?: Bench) { this.asking = null; if (this.panel === "loadout" || this.panel === "character") this.bench.close(); if (this.panel === "highlights") this.shelf?.close(); if (this.panel === "none") this.reel?.stop(); this.panel = to; if (to === "loadout") this.bench.open(at); if (to === "character") this.cast.open(); this.render(); }
+  private go(to: Menu["panel"], at?: Bench) { this.asking = null; if (this.panel === "loadout" || this.panel === "character") this.bench.close(); if (this.panel === "highlights") this.shelf?.close(); if (this.panel === "none") this.reel?.stop(); /* another page opens at its top */ if (to !== this.panel) for (const e of this.root.querySelectorAll(".sheet, main")) e.scrollTop = 0; this.panel = to; if (to === "loadout") this.bench.open(at); if (to === "character") this.cast.open(); this.render(); }
 
   show(p: Phase, r?: Result) { if (r?.rated) this.account.rating = { r: r.rated.r, rd: r.rated.rd, wins: r.rated.wins, losses: r.rated.losses }; if (!this.game.search && !this.entering) this.card.show(null); this.asking = null; this.bench.close(); this.reel?.stop(); this.shelf?.close(); this.watching = p === "over" || p === "menu"; this.phase = p; this.result = r ?? null; this.panel = "none"; this.root.dataset.phase = p; this.root.classList.toggle("on", p !== "playing"); this.render(); }
   /** The account has something new to say. Not worth losing what you're typing or doing over. */
@@ -120,7 +125,7 @@ export class Menu {
     if (e.code.startsWith("Arrow") && (e.target as HTMLElement).closest(".wall")) return;
     if (e.code === "Escape" && this.panel !== "none") { if (this.panel !== "loadout" || !this.bench.back()) this.go("none"); return; }
     if (e.code === "Escape" && this.watching && this.reel?.root.isConnected) { this.skip(); return; }
-    if (e.code === "Space") { e.preventDefault(); if (!e.repeat && this.panel !== "controls") void this.play(); return; }
+    if (e.code === "Space") { e.preventDefault(); if (!e.repeat && this.panel === "tutorial") { if (this.picked.size && this.phase === "menu") this.learn([...this.picked]); } else if (!e.repeat && this.panel !== "controls") void this.play(); return; }
     if (this.panel === "loadout") { this.bench.key(e); return; } if (this.panel === "character") { this.cast.key(e); return; }
     if (this.panel === "none") { const n = this.s.loadouts.length, d = gunOn(e.code), by = e.code === "ArrowRight" ? 1 : e.code === "ArrowLeft" ? n - 1 : 0; if (this.s.loadouts[d]) this.pick(d); else if (by) { this.pick((this.s.pick + by) % n); e.preventDefault(); } }
     if (e.code === "Enter" && (e.target as HTMLElement).tagName !== "BUTTON") void this.play();
@@ -130,24 +135,27 @@ export class Menu {
   /** `fresh` gives up the life you paused in for a new one, with whatever you've picked. */
   async play(fresh = false) {
     if (this.busy) return;
-    if (this.s.mode === "ranked" && this.phase !== "paused" && !this.ready && !this.account.user) { this.trouble = "Ranked needs an account, so your rating follows you."; this.go("account"); return; }
+    const run = !!this.game.run; if (!run && this.s.mode === "ranked" && this.phase !== "paused" && !this.ready && !this.account.user) { this.trouble = "Ranked needs an account, so your rating follows you."; this.go("account"); return; }
     if (this.phase !== "paused" && !connected()) {
-      if (online(this.s.mode)) { this.trouble = "You're offline. Pick a match against bots, or the sandbox."; this.render(); return; }
-      if (this.game.world?.def.id !== this.s.map && !(await kept([this.s.map])).has(this.s.map)) { this.trouble = "That map isn't downloaded yet. Pick one you've played before."; this.render(); return; }
+      if (!run && online(this.s.mode)) { this.trouble = "You're offline. Pick a match against bots, or the sandbox."; this.render(); return; }
+      const map = run ? YARD.id : this.s.map; if (this.game.world?.def.id !== map && !(await kept([map])).has(map)) { this.trouble = "That map isn't downloaded yet. Pick one you've played before."; this.render(); return; }
     }
-    if (this.typed.trim() && this.phase !== "paused" && online(this.s.mode)) { const ok = this.enter(this.typed); if (ok) this.typed = ""; this.trouble = ok ? "" : "That isn't a room code."; this.render(); if (!ok) return; }
-    if (this.game.lobbied && this.phase !== "paused") { await this.room(); return; }
+    if (!run && this.typed.trim() && this.phase !== "paused" && online(this.s.mode)) { const ok = this.enter(this.typed); if (ok) this.typed = ""; this.trouble = ok ? "" : "That isn't a room code."; this.render(); if (!ok) return; }
+    if (!run && this.game.lobbied && this.phase !== "paused") { await this.room(); return; }
     this.busy = true; this.reel?.stop(); this.shelf?.close();
     void this.game.audio.start().then(() => {});
     void this.game.input.lock(); this.trouble = ""; this.root.querySelector(".trouble")?.remove();
     try {
       if (this.phase === "paused") this.game.resume(fresh);
       else if (this.ready) { this.ready = false; this.card.show(null); this.game.start(); }
-      else { this.game.leaveOther(); if (this.game.world?.def.id !== this.s.map) await boot.over(this.s.map, this.s.mode, (after) => this.game.load(this.s.map, after));
-        if (this.s.mode === "ranked") { this.game.seek(); this.card.show(this.game.search); } else if (online(this.s.mode)) { if (!this.game.live) this.root.querySelector(".play")!.textContent = "Joining"; await this.game.join(); await this.nextRound(); }
+      else { this.game.leaveOther(); const map = run ? YARD.id : this.s.map; if (this.game.world?.def.id !== map) await boot.over(map, this.game.mode, (after) => this.game.load(map, after));
+        if (run) { /* nothing to find or join */ } else if (this.s.mode === "ranked") { this.game.seek(); this.card.show(this.game.search); } else if (online(this.s.mode)) { if (!this.game.live) this.root.querySelector(".play")!.textContent = "Joining"; await this.game.join(); await this.nextRound(); }
         this.game.start(); }
     } catch (e) { this.trouble = (e as Error).message; document.exitPointerLock?.(); this.render(); } finally { this.busy = false; }
   }
+
+  /** Plays these tutorial lessons back to back, leaving whatever you're in for them. */
+  private learn(ids: string[]) { if (this.busy) return; this.click(); if (this.phase !== "menu") this.game.toMenu(); this.game.run = runOf(ids); this.picked.clear(); this.panel = "none"; void this.play(); }
 
   /** Joins the private room the settings ask for, and shows its lobby. */
   private async room() {
@@ -218,7 +226,8 @@ export class Menu {
     if (changed && !box) d.append(h("p", "", live ? `You'll come back with <b>${name}</b>.` : `Waiting for your next spawn: <b>${name}</b>.`)); if (this.game.living) d.append(button("solid", "Respawn", () => void this.play(true))); return d;
   }
   private setup() {
-    const s = this.s, k = h("section", "setup"), opts = h("div", "more"), paused = this.phase === "paused", box = paused ? this.game.sandbox : null, sandbox = s.mode === "sandbox";
+    const s = this.s, k = h("section", "setup"), opts = h("div", "more"), paused = this.phase === "paused", tutor = paused ? this.game.tutorial : null, box = paused && !tutor ? this.game.sandbox : null, sandbox = s.mode === "sandbox";
+    if (tutor) { k.append(h("h1", "", "Paused"), held(tutor, s.lessons, () => { this.click(); void this.play(); }, () => { this.click(); this.go("tutorial"); })); return k; }
     if (paused) k.append(this.halt()); else if (this.phase === "over" && this.result) k.append(this.report(this.result));
     const done = this.phase === "over" && !!this.result?.rated;
     if (!paused && !done) {
@@ -300,15 +309,15 @@ export class Menu {
   /** The strip along the top: pages on the left, everything else on the right. */
   private bar() {
     const p = this.phase, a = this.account, bar = h("header", "bar", "<strong>Sniper Pro Max</strong>"), tabs = h("nav", "tabs"), rest = h("nav"), link = (to: HTMLElement, label: string, page: Menu["panel"], cls = "") => { const b = button(`link ${cls} ${this.panel === page ? "on" : ""}`, "", () => { this.click(); this.go(this.panel === page && to === rest ? "none" : page); }); b.textContent = label; if (this.panel === page) b.setAttribute("aria-current", "page"); to.append(b); };
-    link(tabs, p !== "paused" ? "Play" : this.game.sandbox ? "Sandbox" : "Match", "none"); link(tabs, "Loadout", "loadout"); link(tabs, "Character", "character"); link(tabs, "Stats", "stats"); link(tabs, "Highlights", "highlights");
+    link(tabs, p !== "paused" ? "Play" : this.game.tutorial ? "Lesson" : this.game.sandbox ? "Sandbox" : "Match", "none"); link(tabs, "Loadout", "loadout"); link(tabs, "Character", "character"); link(tabs, "Stats", "stats"); link(tabs, "Highlights", "highlights");
     if (this.stale && p !== "paused") rest.append(button("link fresh", "Update ready. Reload", () => location.reload())); if (p !== "menu") rest.append(button("link", this.game.sandbox ? "Leave" : p === "over" && this.s.mode === "ranked" ? "Main menu" : "Leave match", () => { this.click(); this.game.toMenu(); }));
-    if (a.known) link(rest, a.user?.name ?? "Sign in", "account", a.offer || a.setup ? "fresh" : ""); link(rest, "How to play", "howto"); link(rest, "Controls", "controls"); link(rest, "Settings", "settings"); link(rest, "Credits", "credits"); bar.append(tabs, rest); return bar;
+    if (a.known) link(rest, a.user?.name ?? "Sign in", "account", a.offer || a.setup ? "fresh" : ""); link(rest, "Tutorial", "tutorial"); link(rest, "How to play", "howto"); link(rest, "Controls", "controls"); link(rest, "Settings", "settings"); link(rest, "Credits", "credits"); bar.append(tabs, rest); return bar;
   }
   render() {
     const r = this.root, p = this.phase, studio = this.panel === "loadout" || this.panel === "character", scroll = (r.querySelector(".sheet") ?? r.querySelector("main"))?.scrollTop ?? 0, held = this.maps.root.contains(document.activeElement) ? document.activeElement as HTMLElement : null; r.innerHTML = ""; r.classList.toggle("studio", studio); r.classList.toggle("reading", !studio && this.panel !== "none");
     const ranked = this.s.mode === "ranked", bar = this.bar(), go = button("play", this.ready ? "Enter the match" : p === "paused" ? "Resume" : p === "over" ? (ranked ? "Find another match" : this.game.live ? "Next round" : "Again") : ranked ? (this.account.user ? "Find a match" : "Sign in to play") : "Drop in", () => void this.play()); go.title = "Space"; r.append(bar);
     if (studio) { bar.append(go); r.append(this.panel === "loadout" ? this.bench.root : this.cast.root); this.bench.measure(); return; }
-    const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" || this.game.score.practice ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "controls" ? [this.controls()] : this.panel === "howto" ? [howto({ key: (a) => this.game.key(a), legs: this.s.legs, stamina: this.s.stamina, toggleAds: this.s.toggleAds, tool: this.s.tool }, this.lesson, (t) => { this.lesson = t; this.click(); this.render(); })] : this.panel === "credits" ? [h("section", "sheet credits", CREDITS)] : this.panel === "highlights" ? this.kept() : this.lobbying && this.game.live?.rules ? [this.lobby()] : [this.setup(), this.screening() ?? this.you()]));
+    const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" || this.game.score.practice ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "controls" ? [this.controls()] : this.panel === "howto" ? [howto({ key: (a) => this.game.key(a), legs: this.s.legs, stamina: this.s.stamina, toggleAds: this.s.toggleAds, tool: this.s.tool }, this.lesson, (t) => { this.lesson = t; this.click(); this.render(); }, () => { this.click(); this.go("tutorial"); })] : this.panel === "tutorial" ? [gallery({ done: this.s.lessons, picked: this.picked, play: (ids) => this.learn(ids), pick: (id) => { if (!this.picked.delete(id)) this.picked.add(id); this.click(); this.render(); }, set: (ids) => { this.picked = new Set(ids); this.click(); this.render(); } })] : this.panel === "credits" ? [h("section", "sheet credits", CREDITS)] : this.panel === "highlights" ? this.kept() : this.lobbying && this.game.live?.rules ? [this.lobby()] : [this.setup(), this.screening() ?? this.you()]));
     const lobby = this.panel === "none" && this.lobbying && !!this.game.live?.rules, foot = h("footer"); if (this.trouble) foot.append(h("p", "trouble", this.trouble)); if (!lobby) foot.append(rack(this.s.loadouts, this.s.pick, (i) => this.pick(i)), go); r.append(main, foot); r.classList.toggle("lobby", lobby);
     (r.querySelector(".sheet") ?? main).scrollTop = scroll; if (lobby) this.lounge?.settle(); if (this.maps.root.isConnected) { this.maps.settle(); held?.focus({ preventScroll: true }); }
   }

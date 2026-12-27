@@ -30,6 +30,10 @@ export class Sandbox {
     const at = p.pos.clone(); if (!p.grounded) { const h = this.world.cast(at.clone().setY(at.y + 0.3), new THREE.Vector3(0, -1, 0), 60); if (!h || h.normal.y < 0.7) return false; at.y = h.point.y + 0.01; }
     this.spots.set(this.map, { at, yaw: p.yaw, pitch: p.pitch }); this.show(); return true;
   }
+  /** Puts the marker somewhere, facing `yaw`, without anybody standing there. */
+  mark(at: THREE.Vector3, yaw: number) { this.spots.set(this.map, { at: at.clone(), yaw, pitch: 0 }); this.show(); }
+  /** One more of them, stood at `at` facing `yaw`. */
+  stand(at: THREE.Vector3, yaw: number) { if (this.count < FIELD) this.squad.put(1, at, yaw); }
   /** Where every life in here starts: on the marker. The first time that's wherever you came in, looking down the longest view there is. */
   enter(p: Player) {
     if (!this.spot) { let far = 0; const eye = p.eyePos(); for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, d = this.world.cast(eye, new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a)), 200)?.distance ?? 0; if (d > far) { far = d; p.yaw = a; } } if (!this.save(p)) return; }

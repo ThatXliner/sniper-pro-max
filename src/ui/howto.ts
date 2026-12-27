@@ -90,8 +90,10 @@ export const PAGES: Record<Tab, Group[]> = { movement: MOVEMENT, guns: GUNS };
 export const say = (text: string, key: Ctx["key"]) => text.replace(/\{([a-z]+)\}/g, (_, a: Action) => `<kbd>${key(a)}</kbd>`);
 
 /** One tab of the page. */
-export function howto(c: Ctx, tab: Tab, pick: (t: Tab) => void) {
+/** `learn` opens the tutorial, for trying the moves rather than reading about them. */
+export function howto(c: Ctx, tab: Tab, pick: (t: Tab) => void, learn?: () => void) {
   const d = h("section", "sheet howto", "<h2>How to play</h2>"), tabs = h("div", "opts");
+  if (learn) { const p = h("p", "learn", "Rather try them than read about them? "); p.append(button("link", "Open the Tutorial", learn)); d.append(p); }
   for (const t of TABS) { const b = button(t.id === tab ? "on" : "", t.label, () => pick(t.id)); b.setAttribute("aria-pressed", String(t.id === tab)); tabs.append(b); }
   d.append(tabs);
   for (const g of PAGES[tab]) {
