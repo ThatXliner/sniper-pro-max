@@ -39,7 +39,7 @@ function shell(k: Kit, h: Shell, make: () => Built): Built {
         if (a > -0.2 && a < -0.05 && b > h.thick) return [cut((p) => p[i] * s - at * s - h.thick), { ...GLOSS, within: [(p) => at * s + h.thick - p[i] * s] }];
         if (flat && a > -0.015 && a < 0.004 && out > 0.9) return []; // backs
         if (flat && near(a, -SKIN, 0.004) && out < -0.9 && hi[1] - lo[1] > 0.05) { const level = h.floors.findIndex(([y, c]) => lo[1] > y - 0.05 && hi[1] < c + 0.05); if (level >= 0) return h.wall(side, level, lo, hi); }
-        if (h.floors.length > 1 && side === "z+" && !flat && near(a, -SKIN, 0.004) && n[1] > 0.9 && near(lo[1], h.floors[0]![1])) return [{ ...GLOSS, within: [past(0, -0.32), upTo(0, 3.3)] }]; // the lip you look down on from the landing
+        if (h.floors.length > 1 && side === "z+" && !flat && near(a, -SKIN, 0.004) && (n[1] > 0.9 && near(lo[1], h.floors[0]![1]) || n[1] < -0.9 && near(lo[1], h.floors[1]![0]))) return [{ ...GLOSS, within: [past(0, -0.32), upTo(0, 3.3)] }]; // the lips you see from the landing and from the stairs
         if (!flat && near(a, -SKIN, 0.004) && b < 0.004 && (Math.abs(n[1]) > 0.9 && h.floors.some(([y, c]) => near(lo[1], y) || near(lo[1], c)) || Math.abs(n[1]) < 0.9 && hi[1] - lo[1] > 1.6 && Math.abs(b - a) < 0.045 && h.floors.some(([y]) => near(lo[1], y)) && (near(lo[2 - i], i ? h.x0 : h.z0) || near(hi[2 - i], i ? h.x1 : h.z1)))) return [];
         if (a > -0.13 && b < 0.004) return [GLOSS];
       }

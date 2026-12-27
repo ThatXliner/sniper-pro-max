@@ -79,7 +79,7 @@ export function furnish(k: Kit, by: By) {
   seen(k, (g) => {
     const l = luck([1, 0, 14], 92), at = (side: Face["side"], a: number): Face => ({ k: g, side, at: a }), W = at("x+", -8.7), E = at("x-", 4.7), S = at("z+", 12.3), N = at("z-", 21.7), M = at("z-", 16.93), B = at("z+", 17.07);
     // curtains
-    curtains(S, 2.667, 0.85, 1.7, 1.4, cloth); curtains(N, -2, 0.85, 1.7, 1.4, cloth); curtains(S, -6.4, 0.85, 2.2, 1.4, cloth, true); curtains(E, 14.5, 3.85, 1.7, 1.4, cloth); for (const u of [-6.6, 2]) curtains(S, u, 3.85, 1.7, 1.4, cloth, true); curtains(W, 19.5, 3.85, 1.7, 1.4, cloth2); curtains(N, -2, 3.85, 1.7, 1.4, cloth2); curtains(N, 2.667, 3.85, 1.7, 1.4, cloth2); curtains(N, -6.6, 3.85, 1.7, 1.4, cloth2, true);
+    curtains(S, 2.667, 0.85, 1.7, 1.4, cloth); curtains(N, -2, 0.85, 1.52, 1.4, cloth); curtains(S, -6.4, 0.85, 2.2, 1.4, cloth, true); curtains(E, 14.5, 3.85, 1.7, 1.4, cloth); for (const u of [-6.6, 2]) curtains(S, u, 3.85, 1.7, 1.4, cloth, true); curtains(W, 19.5, 3.85, 1.7, 1.4, cloth2); curtains(N, -2, 3.85, 1.7, 1.4, cloth2); curtains(N, 2.667, 3.85, 1.7, 1.4, cloth2); curtains(N, -6.6, 3.85, 1.7, 1.4, cloth2, true);
     rug(g, -8.1, -5.1, 15.1, 17.7, 0.03, by([0xb8e8e4, 0xfff0d8, 0xffc8a0, 0xfff0d8, 0x9cd0d8], [0xffb8a0, 0xfff0d8, 0xa8dcd8, 0xfff0d8, 0xffd890])); rug(g, 2, 4.2, 13.9, 16.5, 0.03, [0xfff0c0, 0xe8a060, 0xfff0c0]);
     // the chimney piece: a fire that never needs a log, because it's a show house, and a cat over it that can't come down
     for (const [a, b, q] of [[13.98, 14.46, 0.09], [14.02, 14.5, 0.1], [13.96, 14.4, 0.17]] as const) rod(g, [-8.4 + (q > 0.15 ? 0.05 : (a - 13.98) * 3), q, a], [-8.34 + (q > 0.15 ? -0.02 : (a - 13.98) * 3), q + 0.02, b], 0.045, 0xe0b890, "wood", 7);
