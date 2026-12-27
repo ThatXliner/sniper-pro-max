@@ -1,10 +1,11 @@
 import type { Kit, MapPlan, Opening, Post } from "../kit";
 import type { PropId } from "../props";
 import type { SurfaceId } from "../surfaces";
-import { CAN_H, CAN_W, FT20, FT40, barrier, container, lashing, letters, paint, railing, rod, shade, textWidth, unseen, type Can } from "../steelwork";
+import { CAN_H, FT20, FT40, barrier, lashing, letters, paint, railing, rod, shade, textWidth, unseen, type Can } from "../steelwork";
 import { boom, bridge, funnel, lookout } from "./freighter/heights";
 import { bollards, boxes, breakwater, bulkhead, casing, coaming, coil, flood, foredeck, holdSides, hydrant, lifeboat, mains, pedestal, shield, split, stock, straps, vent, winch, windlass } from "./freighter/gear";
-import { crisp, flight, fold, hide } from "./freighter/fittings";
+import { shipCan } from "./freighter/can";
+import { flight, fold } from "./freighter/fittings";
 import { control, corridor, mess, office, redone } from "./freighter/inside";
 import { tubes } from "../parts/lamps";
 import { instead, seen } from "../parts/hand";
@@ -35,14 +36,7 @@ const side = (k: Kit, s: 1 | -1): Side => {
     slab: (m, x0, x1, y0, y1, z0, z1, o) => k.slab(m, s * x0, s * x1, y0, y1, s * z0, s * z1, o),
     can: (x, y, z, L, axis, c, gone = "") => {
       const top = gone.includes("top"), wall = gone.includes("in") ? s * (x - Math.sign(x) * 1.22) : 99;
-      // the insides of the frame of a shut one, which its panels cover
-      const hw = CAN_W / 2 - 0.2, hl = L / 2, along = axis === "x", inward = (dx: number, dz: number, nx: number, nz: number) => {
-        const l = along ? dx : dz, a = along ? dz : dx, nl = along ? nx : nz, na = along ? nz : nx, m = Math.abs(l); if (m >= hl - 0.02) return false;
-        return Math.abs(na) > 0.95 ? Math.abs(a) > hw && na * a < 0 : Math.abs(nl) > 0.95 && m > hl - 0.17 && nl * l < 0;
-      };
-      // and the slot at each end of the roof is stopped, or the deck shows through it. Level with the top: any lower is in the dark, inside the solid
-      if (!top) seen(k, (g) => { for (const e of [1, -1]) { const m = s * (axis === "x" ? x : z) + e * (hl - 0.125), [cx, cz, w, d] = axis === "x" ? [m, s * z, 0.035, CAN_W / 2 - 0.1] : [s * x, m, CAN_W / 2 - 0.1, 0.035], v = y + CAN_H + 0.001; g.poly("shipPaint", [[cx - w, v, cz + d], [cx + w, v, cz + d], [cx + w, v, cz - d], [cx - w, v, cz - d]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], shade(c.tint, 0.85), false, false); } });
-      hide(k, () => crisp(k, () => container(k, s * x, y, s * z, L, axis, { ...c, doors: ((c.doors ?? 1) * s) as 1 | -1 })), (px, py, pz, nx, ny, nz) => (ny < -0.7 && py < y + 0.2) || (!c.open && Math.abs(ny) < 0.3 && inward(px - s * x, pz - s * z, nx, nz)) || (top && ny > 0.3 && py > y + CAN_H - 0.14) || (Math.abs(px - wall) < 0.09 && ny < 0.3 && Math.abs(nz) < 0.9));
+      shipCan(k, s * x, y, s * z, L, axis, { ...c, doors: ((c.doors ?? 1) * s) as 1 | -1 }, top, wall);
     },
     rail: (x0, z0, x1, z1, y) => railing(k, s * x0, s * z0, s * x1, s * z1, y),
     stair: (x, w, za, ya, zb, yb, rails) => flight(k, s * x, w, s * za, ya, s * zb, yb, rails?.map((r) => (r * s) as 1 | -1)),
