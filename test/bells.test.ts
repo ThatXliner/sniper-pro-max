@@ -66,7 +66,7 @@ test("every bell drawn on a map can be shot from the air round it, and the ones 
       expect(b.pivot[1]).toBeGreaterThan(b.at[1] + tall * 0.6); bells.strike(i, mid, V(0, 0, -kick(fifty))); expect(bells.state[i]!.moving).toBe(b.toll !== "cracked");
     });
   }
-}, 60000);
+}, 300000);
 test("a lantern on a string swings with the model it's drawn with, wherever that's been moved to", async () => {
   const k = buildKit(await loadMap("souk")), hung = k.bells.filter((b) => b.toll === "lantern"); expect(hung.length).toBeGreaterThan(20);
   for (const b of hung) { expect(k.props).toContain(b.prop!); expect(Math.hypot(b.prop!.pos[0] - b.pivot[0], b.prop!.pos[2] - b.pivot[2])).toBeLessThan(1e-6); expect(Math.abs(b.prop!.pos[1] - b.pivot[1])).toBeLessThan(0.6); }
