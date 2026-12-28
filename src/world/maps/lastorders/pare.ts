@@ -42,10 +42,10 @@ function boxes(k: Kit, make: () => void, look: (s: SurfaceId, x: number, y: numb
     if (o.yaw || o.pitch || o.roll) { box.call(this, s, x, y, z, w, h, d, o); return; }
     const { index, albedo, tile } = kind(s), a = w / 2, b = h / 2, c = d / 2, m = y + b, tint = linear(o.tint ?? 0xffffff), shown = !(this.batches instanceof Nowhere);
     if (shown) {
-      const bv = Math.min(o.bevel ?? 0.025, w / 4, h / 4, d / 4), cut = bv > 0.004, any = this.batches === drawn && look(s, x, y, z, w, h, d, cut ? bv : 0, hid), { pos, nor, uv, col, idx } = batch(this, s); let base = pos.length / 3; const [r, g, l] = tint;
+      const bv = Math.min(o.bevel ?? 0.025, w / 4, h / 4, d / 4), cut = bv > 0.004, any = this.batches === drawn && look(s, x, y, z, w, h, d, cut ? bv : 0, hid), { pos, nor, uv, col, idx } = batch(this, s); let base = pos.length / 3; const [r, g, l] = tint, draw = o.draw;
       for (let q = 0, n = cut ? 26 : 6; q < n; q++) {
         if (any) { const e = BESIDE[q]!; if (q < 6 ? hid[q] : hid[e[0]!]! + hid[e[1]!]! + (q > 17 ? hid[e[2]!]! : 0) > 1) continue; }
-        const p = PIECES[q]!, corners = q > 17 ? 3 : 4; for (let i = 0, e = corners * 8; i < e; i += 8) { const lx = p[i]! * (a - p[i + 3]! * bv), ly = p[i + 1]! * (b - p[i + 4]! * bv), lz = p[i + 2]! * (c - p[i + 5]! * bv), f = WAYS[p[i + 6]!]!, ax = p[i + 7]!; pos.push(x + lx, m + ly, z + lz); nor.push(f[0], f[1], f[2]); uv.push((ax === 0 ? lz + z : lx + x) / tile, (ax === 1 ? lz + z : ly + m) / tile); col.push(r, g, l); }
+        const p = PIECES[q]!, corners = q > 17 ? 3 : 4; for (let i = 0, e = corners * 8; i < e; i += 8) { const lx = p[i]! * (a - p[i + 3]! * bv), ly = p[i + 1]! * (b - p[i + 4]! * bv), lz = p[i + 2]! * (c - p[i + 5]! * bv), f = WAYS[p[i + 6]!]!, ax = p[i + 7]!; pos.push(x + lx + ((lx < 0 ? draw?.min : draw?.max)?.[0] ?? 0), m + ly + ((ly < 0 ? draw?.min : draw?.max)?.[1] ?? 0), z + lz + ((lz < 0 ? draw?.min : draw?.max)?.[2] ?? 0)); nor.push(f[0], f[1], f[2]); uv.push((ax === 0 ? lz + z : lx + x) / tile, (ax === 1 ? lz + z : ly + m) / tile); col.push(r, g, l); }
         if (corners > 3) idx.push(base, base + 1, base + 2, base, base + 2, base + 3); else idx.push(base, base + 1, base + 2); base += corners;
       }
     }
