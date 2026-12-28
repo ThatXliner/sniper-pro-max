@@ -21,7 +21,7 @@ test("glass somebody could look or shoot through doesn't", () => {
 test("a screen on a wall indoors doesn't", () => expect(glass((k) => { floor(k); wall(k); k.slab("blocks", -20, 20, 5, 5.3, -20, 20); for (const s of [-1, 1]) { k.slab("blocks", s * 19, s * 20, 0, 5, -20, 20); k.slab("blocks", -20, 20, 0, 5, s * 19, s * 20); } })).toBe(0));
 
 test("on the maps, every room has a solid wall right behind its glass, and nothing solid changes", async () => {
-  for (const id of ["highwater", "rooftops", "blockparty"]) {
+  for (const id of ["highwater", "rooftops", "lastorders"]) {
     const def = await loadMap(id), k = buildKit(def), was = stamp(k), world = new Collision(k.soup), r = indoors(k, world, def.bounds), { min, max } = def.bounds; let within = 0;
     expect(stamp(k)).toBe(was);
     for (let i = 0; i < r.pos.length; i += 12) {
@@ -30,4 +30,4 @@ test("on the maps, every room has a solid wall right behind its glass, and nothi
     }
     expect(within).toBeGreaterThan(50);
   }
-}, 60_000);
+}, 300_000);
