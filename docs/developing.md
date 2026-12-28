@@ -113,7 +113,7 @@ Nothing about a map loads until somebody plays it. The menu, room codes and the 
 2. Add a line at the end of the catalogue. Room codes count on the order.
 3. Run `bun tools/links.ts <id>` and add `links: () => import("./links/<id>.json")` to the line.
 4. Run `bun run bake <id>`, then `bun tools/posters.ts <id>` while `bun run dev` runs.
-5. Run `bun tools/mapcheck.ts <id>` and `bun test test/maps.test.ts`.
+5. Run `bun tools/mapcheck.ts <id>` and `bun test test/maps.test.ts`. Then `bun tools/flicker.ts <id>` lists surfaces that share a plane and flicker as you move; end one where the other starts, or give the hidden one `draw` to move only what's drawn.
 
 The tools that go through maps (`bake`, `posters`, `links`, `mapcheck`, `snags`, `windows`, `bots` and `legs`) take one name or several, as in `souk,dunes`, and load only those. Without a name they do every map.
 

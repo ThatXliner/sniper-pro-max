@@ -64,6 +64,9 @@ function tree(faces: Face[]) {
   return new MeshBVH(g, { indirect: true });
 }
 
+// The same three corners come out at the same depth to the last bit, so whichever is drawn later always wins. Ground patches are laid over the land that way.
+const twins = (a: Face, b: Face) => a.v.every((p) => b.v.some((q) => p[0] === q[0] && p[1] === q[1] && p[2] === q[2]));
+
 function matches(a: Face, b: Face, p: P[]) {
   if (a.s !== b.s) return false;
   const def = surfaceOf(a.s), pa = a.p, pb = b.ax === a.ax ? b.p : project(b.v, a.ax);
@@ -132,7 +135,7 @@ export function* overlaps(def: MapDef, kit = buildKit(def)): IterableIterator<Sp
       intersectsRange: (start, count) => {
         for (let k = start; k < start + count; k++) {
           const j = nearby.resolveTriangleIndex(k); if (j <= i) continue;
-          const b = all[j]!; if (a.layered !== b.layered || dot(a.n, b.n) < 0.99999) continue;
+          const b = all[j]!; if (a.layered !== b.layered || dot(a.n, b.n) < 0.99999 || twins(a, b)) continue;
           const d0 = dot(b.n, a.v[0]!) - b.d, d1 = dot(b.n, a.v[1]!) - b.d, d2 = dot(b.n, a.v[2]!) - b.d;
           if (Math.min(d0, d1, d2) > DEPTH || Math.max(d0, d1, d2) < -DEPTH) continue;
           const poly = clip(a.winding, b.ax === a.ax ? b.winding : ccw(project(b.v, a.ax))), size = area(poly) / Math.abs(a.n[a.ax]!);
