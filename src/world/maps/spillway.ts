@@ -1,6 +1,6 @@
 import type { Kit, MapPlan } from "../kit";
 import { building, mass, skin, STYLES, type Built, type Style } from "../parts/buildings";
-import { beam, IRON, mix, paint, pole, prism, type Face, type V2, type V3 } from "../parts/forms";
+import { beam, IRON, mix, paint, pole, prism, unseen, type Face, type V2, type V3 } from "../parts/forms";
 import { falls } from "../parts/falls";
 import { bush, pine, tufts } from "../parts/green";
 import { boulder, ground, hemIn, horizon, noise, smooth, stones } from "../parts/ground";
@@ -87,7 +87,7 @@ function aged(g: Kit) {
 /** The spillway: eight great steps under five gates, with a stair for people down each side. */
 function chute(k: Kit) {
   const m = paint("concrete", 0xe4ded2), wet = paint("concrete", 0xb0b2a8);
-  for (let i = 0; i < 7; i++) { const x0 = 2 + TREAD * i, x1 = x0 + TREAD, top = SILL - FALL * i, low = x1 < 7.2 ? 13.6 : x1 < 9.8 ? 13.4 : 8.2; k.slab(m.surf, x0, x1 + 0.02, low, top, 0, WEIR, { bevel: 0, tint: i % 2 ? m.tint : 0xdcd6ca }); k.slab("limewash", x1 - 0.12, x1 + 0.05, top - 0.12, top + 0.012, 0, WEIR, { bevel: 0, tint: 0xc4beb0, solid: false });
+  for (let i = 0; i < 7; i++) { const x0 = 2 + TREAD * i, x1 = x0 + TREAD, top = SILL - FALL * i, low = x1 < 7.2 ? 13.6 : x1 < 9.8 ? 13.4 : 8.2; k.slab(m.surf, x0, x1 + 0.02, low, top, 0, WEIR, { bevel: 0, tint: i % 2 ? m.tint : 0xdcd6ca, draw: i ? undefined : { max: [0, 0.008, 0] } }); k.slab("limewash", x1 - 0.12, x1 + 0.05, top - 0.12, top + 0.012, 0, WEIR, { bevel: 0, tint: 0xc4beb0, solid: false });
     // the wet: a skin over each step where a gate leaks
     for (const [a, b] of [[0, 2.6], [12.4, 16.2]] as const) { k.slab("river", x0 + 0.05, x1 + 0.04, top + 0.014, top + 0.03, a, b, { solid: false, bevel: 0, tint: 0xe0f0f0 }); falls(k, [x1 + 0.06, top + 0.036, mid(a, b)], b - a, FALL, { yaw: Math.PI / 2, lip: TREAD, speed: 0.7, flow: 0.45 }); } }
   // footholds up the edge, for anyone with short legs
@@ -158,7 +158,7 @@ function bore(g: Kit) {
 // ---------------------------------------------------------------- the road along the top
 function crest(k: Kit) {
   k.slab(GREY.surf, -6, 2, 21.2, CREST, 0, WEIR + 0.2, { bevel: 0, tint: GREY.tint }); k.slab("asphalt", -4.4, 1.2, CREST - 0.02, CREST + 0.02, 0, 60, { solid: false, bevel: 0, tint: 0xb8b4ac }); for (let z = 1.5; z < 58; z += 4.5) k.slab("limewash", -1.7, -1.55, CREST, CREST + 0.026, z, z + 2, { solid: false, bevel: 0, tint: 0xe0dccc });
-  for (const z of [3.6, 10.8]) pier(k, z, SILL, 21.2); gate(k, 0, 0); gate(k, 14.4, 0); gate(k, 7.2, 2.75);
+  for (const z of [3.6, 10.8]) pier(k, z, SILL, 21.2); if (plan.side > 0) gate(k, 0, 0); else unseen(k, () => gate(k, 0, 0)); gate(k, 14.4, 0); gate(k, 7.2, 2.75);
   // parapets, open where there's a way down
   const wall = (x: number, a: number, b: number) => { k.slab(PALE.surf, x - 0.18, x + 0.18, CREST, CREST + 0.95, a, b, { bevel: 0, tint: PALE.tint }); k.slab("limewash", x - 0.24, x + 0.24, CREST + 0.95, CREST + 1.03, a, b, { bevel: 0, tint: 0xc4beb0 }); };
   wall(-5.8, 4.7, 31.9); wall(-5.8, 35.2, 58); wall(1.8, 0, 6); wall(1.8, 8.6, WEIR + 0.2); wall(2.8, FLANK - 0.3, 58); k.slab(PALE.surf, 1.62, 2.98, CREST, CREST + 0.95, 20.9, FLANK, { bevel: 0, tint: PALE.tint }); takeoff(k, [1.9, 6.2], [1.9, 8.4], CREST);
