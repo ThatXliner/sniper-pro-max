@@ -295,6 +295,6 @@ const closingdown: MapPlan = {
   spawns: plan.spawns([[-18, 0, 71.6], [-11, 0, 72], [-6, 0, 78], [0, 0, 71.4], [5, 0, 77.8], [11, 0, 72], [18, 0, 72.6], [14, 0, 77.6], [-14, 0, 77.4]]),
   posts: plan.posts, menu: { pos: [-11, 10.6, -12], look: [4, 3, 12] },
   ambience: [{ cue: "wind", at: [0, 17, 0], radius: 45, gain: 0.5 }, { cue: "fountain", at: [2, 0, 24], radius: 14, gain: 0.25 }, { cue: "creak", at: [-37, 4, 0], radius: 18, gain: 0.5 }, { cue: "traffic", at: [38, 2, 0], radius: 40, gain: 0.35 }],
-  build: (k) => { plan.build(k, half, middle); grounded(k, [0, F1, ROOF, ROOF + 0.05, TOP, TOP + 0.03]); },
+  build: (k) => { row = 0; plan.build(k, half, middle); grounded(k, [0, F1, ROOF, ROOF + 0.05, TOP, TOP + 0.03]); },
 };
 export default closingdown;
