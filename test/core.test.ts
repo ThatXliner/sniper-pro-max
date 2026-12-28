@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { SLIDE_START, SLIDE_TURN } from "../src/game/core";
 import { SPRINT } from "../src/game/player";
 import { chain } from "../tools/hop";
-import { airSlide, carveHop, downhill, hops, pfChain, rig, slide, slideTurn, spend, superJump } from "../tools/core";
+import { airSlide, bump, carveHop, downhill, hops, pfChain, rig, slide, slideTurn, spend, stop, superJump } from "../tools/core";
 
 describe("Core physics", () => {
   test("only contact slows you: the air keeps your speed, a slide rubs a little off, the ground a lot", () => {
@@ -74,6 +74,19 @@ describe("Core physics", () => {
     expect(low).toBeGreaterThan(standing);
     expect(hard).toBeGreaterThan(low);
   });
+  test("letting go stops you within a couple of steps, even running fast off a chain landing, while holding the way you're going keeps the speed", () => {
+    const sprint = stop("core", "sprint", "let go"), chained = stop("core", "chain", "let go");
+    expect(sprint.metres).toBeLessThan(1); expect(chained.was).toBeGreaterThan(12); expect(chained.seconds).toBeLessThan(0.5); expect(chained.metres).toBeLessThan(2);
+    const { p, down, step } = rig("core"); down.add("forward").add("sprint"); step(60); p.vel.z = -chained.was; step(); const was = p.speed; step(30);
+    expect(p.speed).toBeGreaterThan(was - 2);
+  });
+  test("pressing back stops you sooner and shorter than letting go, from a walk, a sprint or a chain landing", () => {
+    for (const from of ["walk", "sprint", "chain"] as const) {
+      const back = stop("core", from, "back"), go = stop("core", from, "let go");
+      expect(back.seconds).toBeLessThan(go.seconds); expect(back.metres).toBeLessThan(go.metres / 2);
+    }
+    expect(stop("core", "sprint", "back").metres).toBeLessThan(0.3); expect(stop("core", "chain", "back").metres).toBeLessThan(1);
+  });
   test("stamina on moves at least as well as off", () => { expect(spend("core", "on")).toBeGreaterThanOrEqual(spend("core", "off")); });
   test("a dive from a sprint lays you flat and stops you, never throwing you forward, and costs nothing", () => {
     const { p, down, tap, step } = rig("core"); down.add("forward").add("sprint"); step(60); const was = p.speed, stamina = p.stamina; tap("dive"); step();
@@ -121,4 +134,22 @@ describe("Core physics", () => {
     const back = superJump("core", null, { back: true }), ahead = superJump("core", null);
     expect(ahead.landed).toBeGreaterThan(2); expect(back.landed).toBeLessThan(-1);
   });
+});
+
+describe("bumping into things, under either physics", () => {
+  for (const physics of ["current", "core"] as const) {
+    test(`${physics}: the harder you hit a wall, the more speed it takes, from a stop head-on to most of it kept on a graze`, () => {
+      for (const how of ["sprint", "slide"] as const) {
+        const kept = [0, 30, 60, 85].map((a) => bump(physics, how, "box", a).kept);
+        expect(kept[0]!).toBeLessThan(0.05); expect(kept[1]!).toBeLessThan(0.25); expect(kept[3]!).toBeGreaterThan(0.85);
+        expect(kept[1]!).toBeGreaterThanOrEqual(kept[0]!); expect(kept[2]!).toBeGreaterThan(kept[1]! + 0.3); expect(kept[3]!).toBeGreaterThan(kept[2]! + 0.2);
+      }
+    });
+    test(`${physics}: sliding into a pole off its middle doesn't send you round it at sliding speed`, () => {
+      expect(bump(physics, "slide", "pole", 0.5).kept).toBeLessThan(0.65);
+    });
+    test(`${physics}: a slide through a doorway that clips the frame still gets through with most of its speed`, () => {
+      expect(bump(physics, "slide", "door", 2).kept).toBeGreaterThan(0.8);
+    });
+  }
 });
