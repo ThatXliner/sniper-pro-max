@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { Input } from "../engine/input";
 import { newContact, type Collision, type RayHit } from "../engine/world";
-import type { Legs } from "./config";
+import type { Legs, Physics } from "./config";
+import { ACCEL, AIR, AIR_CAP, RUB, SLIDE_RUB, accelerate, drag, rub } from "./core";
 
 /** Speeds and heights are written in Roblox studs so they can be checked against Phantom Forces. An R6 character is 5 studs tall, which is 1.78 m here. `bun tools/hop.ts` prints how the chain plays out. */
 const STUD = 1.78 / 5;
@@ -82,7 +83,7 @@ export class Player {
   /** smoothed presentation values the camera and gun read */
   /** where you are in your stride, in radians */ get gait() { return (this.bob / STEP) * Math.PI * 2; }
   eye = 1.62; roll = 0; dip = 0; bob = 0; bobAmp = 0;
-  legs: Legs = "classic"; /** how hard the world pulls you down, as a share of normal */ gravity = 1;
+  legs: Legs = "classic"; /** the rules underneath either legs: today's, or the trial in core.ts */ physics: Physics = "current"; /** how hard the world pulls you down, as a share of normal */ gravity = 1;
   /** 0 to 1. `tireless` keeps it full. `paced` swaps the bar for a wait: a move empties it and it fills again over as long as the bar would take to pay for that move, so stamina off can never outlast stamina on. */
   stamina = 1; tireless = false; paced = false; private wait = 1;
   /** holding jump on the way down slows the fall */
@@ -134,8 +135,10 @@ export class Player {
     if (!inp?.down.has("jump")) this.letGo = false;
     if (inp?.take("sprint")) {
       this.crouched = false; const m = this.move;
-      if (m.at === "slide") this.move = { at: "ground" }; if (m.at === "air" && this.slideNext) m.up = true;
-      if (m.at === "air" && m.slid && m.since < 0.45) { m.slid = false; const s = this.speed, to = Math.max(s, Math.min(TOP * mobility, s + KICK)); if (s > 0.1) { this.vel.x *= to / s; this.vel.z *= to / s; } }
+      if (m.at === "slide") this.move = { at: "ground" };
+      if (this.core) { if (m.at === "air") this.slideNext = false; }
+      else if (m.at === "air" && this.slideNext) m.up = true;
+      if (!this.core && m.at === "air" && m.slid && m.since < 0.45) { m.slid = false; const s = this.speed, to = Math.max(s, Math.min(TOP * mobility, s + KICK)); if (s > 0.1) { this.vel.x *= to / s; this.vel.z *= to / s; } }
     }
     if (this.tireless) this.stamina = 1; else if (this.paced) this.stamina = Math.min(1, this.stamina + dt / this.wait); else if ((this.rest -= dt) <= 0) this.stamina = Math.min(1, this.stamina + REFILL * this.fresh * dt);
     if (inp?.take("slide")) this.lowTap(wish, mobility);
@@ -147,7 +150,8 @@ export class Player {
   }
 
   private lowTap(wish: THREE.Vector3, mob: number) {
-    if (this.move.at === "air") {
+    if (this.move.at === "air" && this.core) this.slideNext = true;
+    else if (this.move.at === "air") {
       if (this.slideNext) return; this.slideNext = true; const { vel, move } = this, s = this.speed; if (move.dived || s <= RUNUP * mob || !this.spend(PUSH_COST)) return;
       const to = Math.max(s, Math.min(TOP * mob, Math.max(SLIDE * mob, s + PUSH))), held = vel.x * wish.x + vel.z * wish.z > 0; move.pushed = true; this.onEvent("tuck", 1);
       vel.x = (held ? wish.x : vel.x / s) * to; vel.z = (held ? wish.z : vel.z / s) * to;
@@ -160,6 +164,7 @@ export class Player {
     const m = this.move; if (wish.lengthSq() === 0 || (m.at !== "ground" && m.at !== "slide" && m.at !== "air") || (m.at === "air" && m.dived)) return;
     if (m.at === "ground" && Math.max(this.pace, this.speed) <= RUNUP * mob) return;
     if (!this.spend(DIVE_COST)) return;
+    if (this.core) return this.coreDive(wish, mob, m.at === "air" ? m.since : null);
     const jumped = m.at === "air", s = Math.min(TOP * mob, Math.max(this.speed, SPRINT * 1.5 * mob));
     this.vel.x = wish.x * s; this.vel.z = wish.z * s;
     // The closer to the top of the jump you press it, the higher you end up, to about twice a plain jump. A plain one tops out at RISE seconds.
@@ -169,6 +174,7 @@ export class Player {
   }
   /** Goes the way you're holding, so letting go of sprint first lets you slide sideways or backwards. */
   private startSlide(wish: THREE.Vector3, mob: number, pushed = false) {
+    if (this.core) return this.coreSlide(wish, mob);
     const s = this.speed, fresh = !pushed && this.slideReady <= 0 && this.spend(SLIDE_COST), to = fresh ? Math.max(s, SLIDE * mob) : s;
     const d = wish.lengthSq() > 0 ? wish : new THREE.Vector3(this.vel.x, 0, this.vel.z).normalize();
     this.vel.x = d.x * to; this.vel.z = d.z * to; this.limit(TOP * mob); this.crouched = this.slideNext = false;
@@ -195,7 +201,8 @@ export class Player {
       return;
     }
 
-    if (m.at === "ground") {
+    if (this.core && (m.at === "ground" || m.at === "slide" || m.at === "air")) { if (this.coreMove(dt, m, wish, fwd, sprint, aiming, mob, holdJump)) return; }
+    else if (m.at === "ground") {
       const low = this.crouched || this.squeezed, top = (low ? CROUCH : sprint ? SPRINT : THREE.MathUtils.lerp(WALK, AIM, aiming)) * mob;
       // Pace builds up and dies away; direction answers at once.
       this.pace += (top - this.pace) * (1 - Math.exp(-(this.pace > top ? 7 : 11 * this.agile) * dt));
@@ -233,8 +240,7 @@ export class Player {
         const n = this.speed, keep = Math.min(s, Math.max(to, glide ? s : 0)); if (ahead > -0.3 * s && n > 0.1 && n < keep) { vel.x *= keep / n; vel.z *= keep / n; }
       }
       vel.y -= G * this.gravity * (m.flung ? 0.35 : m.high && vel.y > 0 ? HANG : 1) * dt;
-      const held = holdJump && !this.letGo, glide = this.glider && (this.floating || held) && vel.y < GLIDE && m.since > 0.2;
-      if (glide) vel.y += (GLIDE - vel.y) * (1 - Math.exp(-14 * dt)); if (glide && held && !this.floating && !this.gliding) this.onEvent("glide", 1); this.gliding = glide;
+      this.glide(dt, m, holdJump);
       if (this.buffered > 0 && this.coyote > 0) this.jump();
       else if (this.buffered > 0 && this.tryMantle(wish)) return;
       else if (this.buffered > 0 && this.legs === "flow" && m.since > 0.08 && this.kick(wish, mob)) { /* off the wall, or about to be */ }
@@ -242,7 +248,7 @@ export class Player {
       if (holdJump && fwd > 0 && vel.y < 7 && this.move.at === "air" && this.tryMantle(wish)) return;
     } else if (m.at === "wall") {
       vel.y += ((m.since < 0.25 ? 0.8 : -1.2) - vel.y) * (1 - Math.exp(-7 * dt)) - (m.since > 1.1 ? 9 * dt : 0);
-      const along = new THREE.Vector3(vel.x, 0, vel.z).addScaledVector(m.n, -(vel.x * m.n.x + vel.z * m.n.z)); const want = Math.max(along.length(), 9.2 * mob);
+      const along = new THREE.Vector3(vel.x, 0, vel.z).addScaledVector(m.n, -(vel.x * m.n.x + vel.z * m.n.z)); const want = this.core ? along.length() : Math.max(along.length(), 9.2 * mob);
       if (along.lengthSq() > 0.01) along.setLength(want);
       vel.x = along.x - m.n.x * 1.5; vel.z = along.z - m.n.z * 1.5;
       if (this.buffered > 0) {
@@ -280,7 +286,7 @@ export class Player {
     if (c.ground && !rising) {
       if (!this.grounded) {
         const { dived, pushed, up } = this.move as Extract<Move, { at: "air" }>;
-        const hop = this.buffered > 0 || holdJump;
+        const hop = this.buffered > 0 || (holdJump && !this.core);
         this.dipV -= Math.min(3.2, -vy * 0.11) * (hop ? 0.4 : 1); this.jumps = 1; this.kicks = 0; this.lastWall.set(0, 0, 0);
         this.onEvent("land", Math.min(1, -vy / 24)); this.pace = Math.min(this.speed, SPRINT * mob);
         if ((this.slideNext || dived) && this.speed > WALK * mob) { this.startSlide(wish, mob, pushed); if (up) this.move = { at: "ground" }; } else this.move = { at: "ground" };
@@ -303,6 +309,58 @@ export class Player {
       // a foot lands when the view is at its lowest, so what you hear is what you see
       if (Math.floor(this.bob / STEP - 0.75) > this.stepAcc) { this.stepAcc = Math.floor(this.bob / STEP - 0.75); this.onEvent("step", Math.min(1, s / 8)); }
     }
+  }
+
+  /** A glider's fall: held jump, or an updraft's, slows you to GLIDE. */
+  private glide(dt: number, m: Extract<Move, { at: "air" }>, holdJump: boolean) {
+    const held = holdJump && !this.letGo, glide = this.glider && (this.floating || held) && this.vel.y < GLIDE && m.since > 0.2;
+    if (glide) this.vel.y += (GLIDE - this.vel.y) * (1 - Math.exp(-14 * dt)); if (glide && held && !this.floating && !this.gliding) this.onEvent("glide", 1); this.gliding = glide;
+  }
+
+  // Core physics (core.ts). If it wins, what's above that it replaces goes, and so does `physics`.
+  private get core() { return this.physics === "core"; }
+  /** The ground, a slide and the air under Core physics. True when a climb has begun and the step is over. */
+  private coreMove(dt: number, m: Extract<Move, { at: "ground" | "slide" | "air" }>, wish: THREE.Vector3, fwd: number, sprint: boolean, aiming: number, mob: number, holdJump: boolean): boolean {
+    const { vel, c } = this, top = TOP * mob, climbs = () => fwd > 0 && this.tryMantle(wish, 1.45);
+    if (m.at === "ground") {
+      const run = (this.crouched || this.squeezed ? CROUCH : sprint ? SPRINT : THREE.MathUtils.lerp(WALK, AIM, aiming)) * mob;
+      rub(vel, RUB, dt); accelerate(vel, wish, run, ACCEL * this.agile * run, top, dt); this.pace = this.speed; this.hug(dt);
+      if (this.buffered > 0 && !climbs()) this.jump();
+      return this.move.at === "mantle";
+    }
+    if (m.at === "slide") {
+      // a slope pulls you down it, as far as top speed
+      const was = this.speed; drag(vel, SLIDE_RUB, dt); if (c.ground) { const g = G * this.gravity * c.groundN.y * dt; vel.x += c.groundN.x * g; vel.z += c.groundN.z * g; }
+      const s = this.speed, most = Math.max(was, top); if (s > most) { vel.x *= most / s; vel.z *= most / s; }
+      accelerate(vel, wish, AIR_CAP * mob, AIR * this.agile, top, dt); this.hug(dt); this.pace = Math.min(this.speed, SPRINT * mob);
+      if (this.buffered > 0) { if (climbs()) return true; this.jump(); }
+      else if (this.speed < (sprint ? SPRINT : WALK) * mob) this.move = { at: "ground" };
+      return false;
+    }
+    accelerate(vel, wish, AIR_CAP * mob, AIR * this.agile, top, dt);
+    vel.y -= G * this.gravity * (m.flung ? 0.35 : 1) * dt; this.glide(dt, m, holdJump);
+    if (this.buffered > 0 && this.coyote > 0) this.jump();
+    else if (this.buffered > 0 && this.tryMantle(wish)) return true;
+    else if (this.buffered > 0 && this.legs === "flow" && m.since > 0.08 && this.kick(wish, mob)) { /* off the wall, or about to be */ }
+    // a press that lands within the buffer is the next hop, not a double jump
+    else if (this.buffered > 0 && this.legs === "flow" && this.jumps > 0 && m.since > 0.08 && !this.landsWithin(this.buffered) && this.spend(DOUBLE_COST)) { this.jumps--; this.jump(Math.max(vel.y, JUMP * 0.95)); vel.addScaledVector(wish, 1.6); this.onEvent("double", 1); }
+    return holdJump && fwd > 0 && vel.y < 7 && this.move.at === "air" && this.tryMantle(wish);
+  }
+  /** Whether falling as you are reaches the floor within `t` seconds. */
+  private landsWithin(t: number) {
+    const { pos, vel } = this; if (vel.y >= 0) return false;
+    return !!this.world.cast(new THREE.Vector3(pos.x, pos.y + 0.1, pos.z), DOWN, 0.1 - vel.y * t + 0.5 * G * this.gravity * t * t);
+  }
+  /** A slide keeps the way you're going. From below slide speed it starts you at it, once in a while, for stamina. */
+  private coreSlide(wish: THREE.Vector3, mob: number) {
+    const { vel } = this, s = this.speed, boost = s < SLIDE * mob && this.slideReady <= 0 && this.spend(SLIDE_COST);
+    if (boost) { const d = s > 0.5 ? new THREE.Vector3(vel.x / s, 0, vel.z / s) : wish; vel.x = d.x * SLIDE * mob; vel.z = d.z * SLIDE * mob; this.slideReady = 0.85; }
+    this.crouched = this.slideNext = false; this.move = { at: "slide", since: 0 }; this.onEvent("slide", boost ? 1 : 0.5);
+  }
+  /** Throws you the way you're holding, at least at a dive's speed, and up at least as fast as a double jump. `since` is how long you've been in the air, or null from the ground. */
+  private coreDive(wish: THREE.Vector3, mob: number, since: number | null) {
+    const s = Math.max(this.speed, SPRINT * 1.5 * mob); this.vel.x = wish.x * s; this.vel.z = wish.z * s; this.vel.y = Math.max(this.vel.y, JUMP * 0.95);
+    this.crouched = false; this.move = { at: "air", since: since ?? 0, dived: true }; this.onEvent("dive", 1);
   }
 
   /** On the ground and into something no taller than RISER with room on top: your feet roll up over its edge, as they would up a ramp, keeping your pace. */
@@ -365,6 +423,7 @@ export class Player {
   }
   private kick(wish: THREE.Vector3, mob: number): boolean {
     const n = this.wallFor(wish, this.buffered); if (!n) return false; if (n === "soon") return true;
+    if (this.core && n.dot(this.lastWall) > 0.9) return false;
     const { vel } = this, s = this.speed, into = -(vel.x * n.x + vel.z * n.z), away = Math.max(SHOVE, -into, 0.9 * Math.max(into, this.ram.ago < 0.2 ? this.ram.into : 0)), same = n.dot(this.lastWall) > 0.9;
     vel.addScaledVector(n, into + away); this.limit(Math.max(s, TOP * mob)); this.kicks = same ? this.kicks + 1 : 0; if (!same) this.jumps = 1;
     this.lastWall.copy(n); this.slideNext = false; this.wallLock = 0.22; this.flung = 0.25; this.jump(JUMP * 1.05 * TIRED ** this.kicks); this.onEvent("wall", 1); this.onEvent("walljump", +!same); return true;
@@ -448,7 +507,7 @@ export class Player {
   /** Something heavy landed next to you. It takes you off your feet, or the floor would stop you at once. */
   knock(push: THREE.Vector3, up: number) { this.vel.add(push); if (!this.grounded) return; this.vel.y = up; this.move = { at: "air", since: 0.05, dived: false }; }
   hook(to: THREE.Vector3) { this.move = { at: "hook", since: 0, to, len: 0 }; this.vel.y = Math.max(this.vel.y, 3); this.onEvent("hook", 1); }
-  releaseHook(boost: boolean) { if (this.move.at !== "hook") return; this.jumps = 1; this.onEvent("unhook", 1); if (boost && this.hookTop(this.move.to)) return; if (boost) { const left = Math.max(0, this.move.len - 2.1); this.vel.y = Math.max(this.vel.y, 0) + POP; this.vel.addScaledVector(this.dir(), Math.min(FLING, SLING * left)); if (this.vel.length() > LAUNCH) this.vel.setLength(LAUNCH); } this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: true }; }
+  releaseHook(boost: boolean) { if (this.move.at !== "hook") return; this.jumps = 1; this.onEvent("unhook", 1); if (boost && this.hookTop(this.move.to)) return; if (boost) { const left = Math.max(0, this.move.len - 2.1); this.vel.y = Math.max(this.vel.y, 0) + POP; this.vel.addScaledVector(this.dir(), Math.min(FLING, SLING * left)); if (this.vel.length() > LAUNCH) this.vel.setLength(LAUNCH); } this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: !this.core }; }
 
   /** Finds where you'd stand if you went where you're looking, or null when there's no room. The top of a wall means on top of it, the rest of a wall means its foot, and open air means whatever is below. The path is the drop from where you're looking to there. */
   point(range: number): Route | null {

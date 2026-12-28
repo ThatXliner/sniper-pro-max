@@ -1,0 +1,133 @@
+/** Plays scripted inputs into Flow legs under Current and Core physics and prints what comes out: `bun tools/core.ts`. Pass `--quick` to skip the wall-climb sweep. */
+import * as THREE from "three";
+import type { Action, Input } from "../src/engine/input";
+import { Collision } from "../src/engine/world";
+import type { Physics } from "../src/game/config";
+import { AIR, AIR_CAP } from "../src/game/core";
+import { Player } from "../src/game/player";
+import { Kit } from "../src/world/kit";
+import { chain } from "./hop";
+import { measureClimb } from "./kick";
+
+const HZ = 60, DT = 1 / HZ, SUB = DT / Math.ceil(DT * 120);
+
+/** A floor 400 m square, with a 400 m slope down `tilt` radians off to one side when asked. */
+function floor(tilt = 0) {
+  const k = new Kit(); k.slab("cobble", -200, 200, -1, 0, -200, 200);
+  if (tilt) k.box("cobble", 0, 300, -400, 40, 1, 420, { pitch: -tilt, bevel: 0 });
+  return new Collision(k.soup);
+}
+const FLAT = floor();
+
+export function rig(physics: Physics, world = FLAT, stamina: "on" | "off" = "on") {
+  const p = new Player(world), down = new Set<Action>(), hit = new Set<Action>();
+  const input = { down, take: (a: Action) => hit.delete(a), axis: (n: Action, q: Action) => Number(down.has(q)) - Number(down.has(n)) } as unknown as Input;
+  p.legs = "flow"; p.physics = physics; p.paced = stamina === "off";
+  p.place(new THREE.Vector3(0, 0, 150), 0, 0);
+  const tap = (a: Action) => { hit.add(a); };
+  const step = (n = 1) => { for (let i = 0; i < n; i++) p.update(DT, input, 0, 1); };
+  return { p, down, tap, step };
+}
+
+/** Sprint for a second, then slide and see how far it goes. */
+export function slide(physics: Physics) {
+  const { p, down, tap, step } = rig(physics); down.add("forward").add("sprint"); step(HZ); const run = p.speed, z = p.pos.z;
+  tap("slide"); step(2); const start = p.speed; let t = 0; while (p.move.at === "slide" && t < 5) { step(); t += DT; }
+  return { run, start, seconds: t, metres: z - p.pos.z };
+}
+
+type Style = "skilled" | "sloppy" | "forward only" | "strafe, no turning";
+/**
+ * Sprint, slide, jump out of it, then hop for `seconds`, playing one of these:
+ * Current hops by holding jump, as it lets you; Core has to press it.
+ * - skilled: holds one strafe key and turns at the angle that adds the most, swapping sides each hop; jumps buffered just before landing.
+ * - sloppy: holds forward and a strafe key and turns at a steady 1.5 rad/s, swapping sides each hop; jumps three frames after landing.
+ * - forward only: forward held, no turning, jumps buffered.
+ * - strafe, no turning: forward and a strafe key, no turning, jumps buffered.
+ */
+export function hops(physics: Physics, style: Style, seconds = 8, stamina: "on" | "off" = "on") {
+  const { p, down, tap, step } = rig(physics, FLAT, stamina); down.add("forward").add("sprint"); step(HZ); tap("slide"); step(6); tap("jump"); step();
+  const from = p.pos.clone(), at: number[] = []; let side = 1, landed = -1, top = 0, frames = 0, f = 0;
+  const heading = (a: number) => new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a)), hold = physics === "current" && style !== "sloppy";
+  p.onEvent = (e) => { if (e === "land") { landed = f; side = -side; } };
+  for (; f < seconds * HZ; f++) {
+    const air = p.airborne;
+    down.clear(); down.add("sprint"); if (hold) down.add("jump");
+    const v = new THREE.Vector3(p.vel.x, 0, p.vel.z), s = v.length();
+    if (style === "skilled" && air && s > 0.5) {
+      // put the strafe key at the angle where the speed it adds along it is just short of the cap
+      const vh = v.clone().divideScalar(s), perp = new THREE.Vector3(-vh.z, 0, vh.x).multiplyScalar(side), c = THREE.MathUtils.clamp((AIR_CAP - AIR * SUB * 1.1) / s, -1, 1), w = vh.clone().multiplyScalar(c).addScaledVector(perp, Math.sqrt(1 - c * c));
+      // which key that is depends on which way you face: keep facing roughly the way you go
+      const yawR = Math.atan2(-w.z, w.x), yawL = Math.atan2(w.z, -w.x), key = heading(yawR).dot(vh) >= 0 ? "right" : "left"; p.yaw = key === "right" ? yawR : yawL; down.add(key);
+    } else if (style === "sloppy") { down.add("forward").add(side > 0 ? "right" : "left"); if (air) p.yaw -= side * 1.5 * DT; }
+    else if (style === "strafe, no turning") down.add("forward").add(side > 0 ? "right" : "left");
+    else down.add("forward");
+    if (style !== "sloppy" && !hold && air && p.vel.y < 0 && p.pos.y + p.vel.y * 0.06 < 0.05) tap("jump");
+    if (style === "sloppy" && !air && f - landed === 3) tap("jump");
+    step(); frames++; top = Math.max(top, p.speed);
+    if (frames % HZ === 0) at.push(p.speed);
+  }
+  return { at, top, mean: Math.hypot(p.pos.x - from.x, p.pos.z - from.z) / seconds };
+}
+
+/** Spends stamina as fast as it can for `seconds`: jump, dive near the top, land in the slide that makes, jump out of it, again. Distance covered. */
+export function spend(physics: Physics, stamina: "on" | "off", seconds = 10) {
+  const { p, down, tap, step } = rig(physics, FLAT, stamina), z = p.pos.z; down.add("forward").add("sprint"); step(HZ); let t = 0;
+  while (t < seconds) { tap("jump"); step(); t += DT; for (let n = 0; p.airborne && n < HZ; n++) { if (n === 12) tap("dive"); if (p.vel.y < 0 && p.pos.y + p.vel.y * 0.06 < 0.05) tap("jump"); step(); t += DT; } step(); t += DT; }
+  return z - p.pos.z;
+}
+
+/** A plain jump, and a jump with dive pressed `after` seconds in. Peak height at the feet. */
+export function dive(physics: Physics, after: number | null) {
+  const { p, down, tap, step } = rig(physics); down.add("forward").add("sprint"); step(HZ); tap("jump"); step();
+  let t = DT, peak = 0, pressed = after === null; while (p.airborne && t < 3) { if (!pressed && t >= after!) { tap("dive"); pressed = true; } step(); t += DT; peak = Math.max(peak, p.pos.y); }
+  return peak;
+}
+
+/** Sprint, hook a point 20 m ahead and 8 m up, reel for `reel` s, let go with jump, and see how far you fly before you land. */
+export function sling(physics: Physics, reel = 0.5) {
+  const { p, down, tap, step } = rig(physics); down.add("forward").add("sprint"); step(HZ);
+  const z = p.pos.z; p.hook(new THREE.Vector3(0, 9.6, z - 20)); step(Math.round(reel * HZ)); p.pitch = 0.25; tap("jump"); step(); const off = p.speed, left = p.pos.z;
+  let t = 0; while (p.airborne && t < 6) { step(); t += DT; }
+  return { off, flown: left - p.pos.z, total: z - p.pos.z };
+}
+
+/** Slide, jump out of it, and tap sprint `after` s later: the slide-jump-shift. Speed a second on. */
+export function shift(physics: Physics, after: number | null) {
+  const { p, down, tap, step } = rig(physics); down.add("forward").add("sprint"); step(HZ); tap("slide"); step(6); tap("jump"); step();
+  if (after !== null) { step(Math.round(after * HZ)); tap("sprint"); } step(2); return p.speed;
+}
+
+/** Sprint down a slope `deg` degrees steep and slide. Speed after `seconds`. */
+export function downhill(physics: Physics, deg: number, seconds = 2) {
+  const world = floor((deg * Math.PI) / 180), { p, down, tap, step } = rig(physics, world);
+  const top = world.cast(new THREE.Vector3(0, 400, -300), new THREE.Vector3(0, -1, 0), 500)!; p.place(top.point.clone().setY(top.point.y + 0.05), Math.PI * +(top.normal.z > 0), 0);
+  down.add("forward").add("sprint"); step(30); const run = p.speed; tap("slide"); step(2); const start = p.speed; down.delete("sprint"); step(Math.round(seconds * HZ));
+  return { run, start, end: p.speed, at: p.move.at };
+}
+
+if (import.meta.main) {
+  const f = (n: number) => n.toFixed(1), both = ["current", "core"] as const;
+  console.log("Flow legs. Speeds in m/s, heights and distances in metres.\n");
+  for (const ph of both) { const s = slide(ph); console.log(`${ph.padEnd(7)} sprint ${f(s.run)}, slide starts ${f(s.start)}, lasts ${s.seconds.toFixed(2)} s over ${f(s.metres)} m`); }
+  const c = chain(6); console.log(`current hop.ts chain (sprint, jump, slide-push, land, sprint, again): best link ${f(Math.max(...c.links))}, ${f(c.metres / c.seconds)} average`);
+  console.log("\nHopping for 8 s after a slide-jump: speed at each second, top, and average over the ground");
+  for (const style of ["skilled", "sloppy", "strafe, no turning", "forward only"] as Style[]) for (const ph of both) {
+    const h = hops(ph, style); console.log(`${style.padEnd(19)} ${ph.padEnd(7)} ${h.at.map(f).join(" ")}  top ${f(h.top)}  avg ${f(h.mean)}`);
+  }
+  { const h = hops("core", "skilled", 20); console.log(`skilled core, 20 s: top ${f(h.top)}, avg ${f(h.mean)}`); }
+  for (const ph of both) console.log(`${ph.padEnd(7)} dive and slide hop for 10 s: stamina on ${f(spend(ph, "on"))} m, off ${f(spend(ph, "off"))} m`);
+  console.log("\nDive in the air: peak height by when it's pressed (plain jump first)");
+  for (const ph of both) console.log(`${ph.padEnd(7)} plain ${dive(ph, null).toFixed(2)} | ${[0.05, 0.1, 0.15, 0.2, 0.25, 0.3].map((t) => `${t}s ${dive(ph, t).toFixed(2)}`).join("  ")}`);
+  console.log("\nGrapple sling (hook 20 m out, 8 m up, reel 0.5 s, let go with jump)");
+  for (const ph of both) { const s = sling(ph); console.log(`${ph.padEnd(7)} leaves at ${f(s.off)}, flies ${f(s.flown)} m, ${f(s.total)} m from where it hooked`); }
+  console.log("\nSlide, jump, tap sprint: speed just after");
+  for (const ph of both) console.log(`${ph.padEnd(7)} no tap ${f(shift(ph, null))}, tap at 0.1 s ${f(shift(ph, 0.1))}`);
+  console.log("\nSlide down a slope, sprint let go: speed at the start and 2 s on");
+  for (const deg of [5, 10, 20]) for (const ph of both) { const d = downhill(ph, deg); console.log(`${String(deg).padStart(2)}° ${ph.padEnd(7)} run ${f(d.run)}, slide ${f(d.start)} → ${f(d.end)} (${d.at})`); }
+  if (!process.argv.includes("--quick")) {
+    console.log("\nWall to wall: share of 256 jittered tries that climb 8 m, straight | turning");
+    for (const gap of [2, 2.5, 3, 3.5, 4]) console.log(`${gap.toFixed(1)} m  ${both.map((ph) => `${ph} ${(100 * measureClimb(gap, "straight", ph).rate).toFixed(0)}% | ${(100 * measureClimb(gap, "turning", ph).rate).toFixed(0)}%`).join("   ")}`);
+  }
+  process.exit(0);
+}
