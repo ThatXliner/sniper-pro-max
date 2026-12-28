@@ -94,6 +94,10 @@ test("normal bots aren't all alike: most fight less than sharp ones, and a few a
   expect(sweaty).toBeGreaterThan(0.1); expect(sweaty).toBeLessThan(0.3); expect(fights.every((f) => f >= 0.5 && f <= DIFFICULTY.sharp.fight)).toBe(true);
   for (const d of LEVELS.filter((l) => !DIFFICULTY[l].mixed)) expect(fightOf(DIFFICULTY[d], 0.7)).toBe(DIFFICULTY[d].fight);
 });
+test("calm normal bots sometimes stand still to take their shot, and sweaty ones never do", () => {
+  const still = (d: Difficulty) => { const m = match(d, nest); let n = 0; const sq = m.squad as unknown as { now: number }; m.run(90, () => { for (const b of m.squad.bots) if (b.alive && ((b.brain.do === "travel" && (b.brain.plant ?? 0) > sq.now) || (b.brain.do === "duel" && (b.brain.still ?? 0) > sq.now))) n++; if (Math.random() < 0.02) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b); } }); return n; };
+  expect(still("normal")).toBeGreaterThan(0); expect(still("sweaty")).toBe(0);
+});
 test("normal and sharp go easier on you until the cap, and a level never catches the one above it", () => {
   const { normal, sharp, sweaty } = DIFFICULTY, top = (s: BotSkill) => seasoned(s, GROWN);
   for (const s of LEVELS.map((l) => DIFFICULTY[l])) { expect(seasoned(s, 1)).toEqual(s); expect(seasoned(s, GROWN + 50)).toEqual(top(s)); }

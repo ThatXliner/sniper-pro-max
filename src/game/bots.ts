@@ -24,8 +24,8 @@ const NAMES = [
 ];
 
 type Brain =
-  | { do: "travel"; path: Way[]; i: number; post: Post | null; stuck: number; /** the person whose spot this is a way round to */ after?: number; /** running for cover, so nothing slows it down */ bolt?: boolean; /** going to look where it last saw somebody */ hunt?: THREE.Vector3; /** and flat out, because now is the time */ rush?: boolean; /** waits until then for its smoke to open */ hold?: number; /** the closest it has come to the next stop on its way, which one that is, and since when */ best?: { i: number; far: number; since: number } }
-  | { do: "duel"; until: number; /** which way it's dodging, and when it turns back */ side: 1 | -1; flip: number; low: boolean }
+  | { do: "travel"; path: Way[]; i: number; post: Post | null; stuck: number; /** the person whose spot this is a way round to */ after?: number; /** running for cover, so nothing slows it down */ bolt?: boolean; /** going to look where it last saw somebody */ hunt?: THREE.Vector3; /** and flat out, because now is the time */ rush?: boolean; /** stands where it is to take its shot until then */ plant?: number; /** waits until then for its smoke to open */ hold?: number; /** the closest it has come to the next stop on its way, which one that is, and since when */ best?: { i: number; far: number; since: number } }
+  | { do: "duel"; until: number; /** which way it's dodging, and when it turns back */ side: 1 | -1; flip: number; low: boolean; /** stands still until then, between one way and the other */ still?: number }
   | { do: "hide"; post: Post; until: number }
   | { do: "peek"; post: Post; until: number; /** where to lean out to, and how low */ at: THREE.Vector3; low: number; /** steps out fast */ keen?: boolean; /** sliding out until then */ slide?: number; /** how legs of its own mean to get it there */ how?: Exit }
   | { do: "bait"; post: Post; /** shows a shoulder here until `back` */ at: THREE.Vector3; back: number; /** then waits this long for a shot. Once one comes it's when to swing */ until: number; taken: boolean }
@@ -472,7 +472,9 @@ export class Squad implements Cast {
     }
     if (!b.fresh || !b.seen || !b.target || b.react > 0.12) return; b.fresh = false;
     // caught out in the open: dodge and shoot, or get behind something
-    if (b.brain.do !== "travel" || b.brain.bolt || !clever) return;
+    if (b.brain.do !== "travel" || b.brain.bolt) return;
+    // one with no fight in it often stops dead to take its shot, which is what you were waiting for
+    if (!clever) { if (Math.random() < 0.7) b.brain.plant = this.now + 0.8 + Math.random(); return; }
     if ((b.drill.charge > 0 || b.reload > 0 || b.hp < 60 || (!b.brain.rush && Math.random() < (b.feet && b.target.pos.distanceTo(b.pos) > 26 * this.near ? /* a street's length away is no place to stand and dance */ 0.75 : 0.35))) && this.bolt(b, b.target.pos)) return;
     this.release(b); b.brain = { do: "duel", until: this.now + 1.4 + Math.random() * 1.6, side: Math.random() < 0.5 ? 1 : -1, flip: this.now + 0.3 + Math.random() * 0.5, low: false };
   }
@@ -523,9 +525,9 @@ export class Squad implements Cast {
       const t = b.target; if (!t || !b.seen || b.reload > 0 || this.now > br.until) { if (!t || !this.bolt(b, t.pos)) b.brain = { do: "think" }; }
       else {
         // the sweaty ones cut back and forth hard; the rest sway, slower and less often, and you can lead them
-        const f = this.fight(b); if (this.now > br.flip) { br.side = br.side === 1 ? -1 : 1; br.flip = this.now + (0.35 + Math.random() * 0.6) * (2.5 - 1.5 * f); br.low = Math.random() < f * f * 0.25; }
+        const f = this.fight(b); if (this.now > br.flip) { br.side = br.side === 1 ? -1 : 1; br.flip = this.now + (0.35 + Math.random() * 0.6) * (2.5 - 1.5 * f); br.low = Math.random() < f * f * 0.25; if (Math.random() > f) br.still = this.now + 0.25 + Math.random() * 0.3; }
         const to = this.d.subVectors(t.pos, b.pos).setY(0), L = to.length(); to.divideScalar(L || 1); const step = () => want.set(-to.z * br.side, 0, to.x * br.side).addScaledVector(to, L > b.drill.range * 1.2 ? 0.5 : L < 7 ? -0.5 : 0).normalize(), open = () => this.nav.floor(this.h.copy(b.pos).addScaledVector(want, 0.8)) !== null;
-        step(); speed = br.low ? 1.8 : 3.9 * (0.3 + 0.7 * f); crouch = br.low ? 0.7 : 0; if (!open()) { br.side = br.side === 1 ? -1 : 1; step(); if (!open()) speed = 0; }
+        step(); speed = br.still && this.now < br.still ? 0 : br.low ? 1.8 : 3.9 * (0.3 + 0.7 * f); crouch = br.low ? 0.7 : 0; if (!open()) { br.side = br.side === 1 ? -1 : 1; step(); if (!open()) speed = 0; }
       }
     } else if (br.do === "travel") {
       const p = br.path[br.i];
@@ -534,9 +536,10 @@ export class Squad implements Cast {
         want.subVectors(p, b.pos).setY(0); const L = want.length();
         if (L < 0.35 && !b.feet) br.i++; else { want.divideScalar(L); speed = br.bolt ? 5.9 : br.hunt && !br.rush && br.hunt.distanceTo(b.pos) < 12 ? 3.4 : b.seen && b.react <= 0 && b.reload <= 0 ? (after && b.target!.pos.distanceTo(b.pos) < 6 ? 1.2 : 3.1) : 5.3; }
         if (br.hold && this.now < br.hold) { speed = 0; crouch = 0.6; }
+        if (br.plant && this.now < br.plant) { if (b.seen) speed = 0; else br.plant = 0; }
         // a sitting duck stops where it is when it sees you
         const duck = !this.skill.shoots && b.seen && !!b.target?.human; if (duck) speed = 0;
-        br.stuck = !duck && !(br.hold && this.now < br.hold) && b.vel.lengthSq() < 0.3 ? br.stuck + dt : 0; // one that slid down a bank keeps running at it and sliding back, never still and never any closer
+        br.stuck = !duck && !(br.hold && this.now < br.hold) && !(br.plant && this.now < br.plant) && b.vel.lengthSq() < 0.3 ? br.stuck + dt : 0; // one that slid down a bank keeps running at it and sliding back, never still and never any closer
         if (!br.best || br.best.i !== br.i || duck || speed === 0 || L < br.best.far - 0.3) br.best = { i: br.i, far: L, since: this.now };
         if (br.stuck > 1.1 || this.now - br.best.since > 3) b.brain = { do: "think" };
       }
