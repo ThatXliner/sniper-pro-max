@@ -1,5 +1,10 @@
 import type { Kit, MapPlan, Opening, Post } from "../kit";
-import { bar, flat, patch, rig, tube, unseen } from "../shapes";
+import { flat, patch, rig, tube, unseen } from "../shapes";
+import { instead, lathe, luck, seen } from "../parts/hand";
+import { brush, face, hewn, hole, shard, smear, stop, stopSlab, timber } from "./quarry/stone";
+import { beam, DARK, drawCar, drawFlywheel, drawHoist, drawHook, drawLoader, drawTruck, drawWireSaw, foot, girder, merge, pipe, rail, RUST, STEEL, upright, YELLOW } from "./quarry/plant";
+import { derrickFoot, frame, lunch, marbleDuck, office as officeThings, rope, shedWalls } from "./quarry/rooms";
+import { hash, placed, rgb } from "../parts/mesh";
 
 type V3 = [number, number, number];
 type Axis = "x" | "z";
@@ -14,7 +19,6 @@ const flip = (s: number, x: number) => (s > 0 ? x : 2 * MID - x);
 const span = (a: number, b: number): [number, number] => (a < b ? [a, b] : [b, a]);
 
 const STONE = [0xffffff, 0xf3f5f7, 0xe9ecee, 0xfbf6ec, 0xe0e4e8, 0xf5eee0, 0xffffff];
-const RUST = 0xb1492c, YELLOW = 0xe0a81e, STEEL = 0x8d969c, DARK = 0x3a4046;
 
 const posts: Post[] = [];
 const post = (cover: V3, peek: V3, extra: Partial<Post> = {}) => posts.push({ cover, peek, team: peek[2] > 0 ? 0 : 1, ...extra });
@@ -29,19 +33,29 @@ const rock = (k: Kit, x0: number, x1: number, y0: number, y1: number, z0: number
 /** The marks a quarry leaves on a wall: big sawn panels, each off by a few centimetres, some split rough, some with drill holes down them. */
 function cut(k: Kit, run: Axis, at: number, out: 1 | -1, a: number, b: number, y0: number, y1: number, o: { row?: number; wide?: number; deep?: number; raw?: number; far?: boolean } = {}) {
   const rows = Math.max(1, Math.round((y1 - y0) / (o.row ?? LIFT / 2))), rh = (y1 - y0) / rows, wide = o.wide ?? 1;
+  const right: V3 = run === "x" ? [out, 0, 0] : [0, 0, -out], n: V3 = run === "x" ? [0, 0, out] : [out, 0, 0], up: V3 = [0, 1, 0], P = (g: number, y: number, w: number): V3 => (run === "x" ? [g, y, w] : [w, y, g]);
   for (let r = 0; r < rows; r++) for (let p = a; p < b - 0.05; ) {
     let w = k.rand(1.8, 4.6) * wide; if (b - p - w < 1.3 * wide) w = b - p;
     const d = (o.deep ?? 0.1) * k.rand(0.15, 1), raw = k.rand() < (o.raw ?? 0.1), lo = p + 0.012, hi = p + w - 0.012, q0 = y0 + r * rh + (r ? 0.01 : 0), q1 = y0 + (r + 1) * rh - (r === rows - 1 ? 0.025 : 0.01), from = at - out * 0.06, to = at + out * d;
     p += w; if (k.rand() < 0.04 && !o.far) continue;
-    const s = raw ? "marbleRaw" : "marble", opt = { tint: k.pick(STONE), bevel: 0.022, solid: false };
+    const s = raw ? "marbleRaw" : "marble", tint = k.pick(STONE), l = luck(P(lo, q0, to), 3), left = right[0] + right[2] > 0 ? lo : hi, W = hi - lo, H = q1 - q0;
     // only the face stops you: a solid panel has a top a few centimetres wide, and climbing onto it squeezes you into the rock
-    if (!o.far) { const at3 = (g: number, y: number): V3 => (run === "x" ? [g, y, to] : [to, y, g]); unseen(k, () => flat(k, s, [at3(lo, q0), at3(hi, q0), at3(hi, q1), at3(lo, q1)])); }
-    if (run === "x") k.slab(s, lo, hi, q0, q1, from, to, opt); else k.slab(s, from, to, q0, q1, lo, hi, opt);
-    if (raw || o.far || k.rand() > 0.24) continue;
-    const drop = k.rand(0.35, 0.95) * (q1 - q0), face = at + out * (d + 0.002);
-    for (let g = lo + 0.2; g < hi - 0.1; g += 0.3) run === "x" ? k.box("marble", g, q1 - drop, face, 0.035, drop - 0.03, 0.008, { solid: false, bevel: 0, tint: 0x9d9f9e }) : k.box("marble", face, q1 - drop, g, 0.008, drop - 0.03, 0.035, { solid: false, bevel: 0, tint: 0x9d9f9e });
+    if (!o.far) unseen(k, () => flat(k, s, [P(lo, q0, to), P(hi, q0, to), P(hi, q1, to), P(lo, q1, to)]));
+    if (run === "x") stopSlab(k, s, lo, hi, q0, q1, from, to, { tint, solid: false }); else stopSlab(k, s, from, to, q0, q1, lo, hi, { tint, solid: false });
+    face(k, s, l, P(left, q0, to), right, up, n, W, H, d + 0.015, { tint, chip: o.far ? 0 : 0.11, often: 0.36, raw: raw && !(o.far && y0 > 9) ? Math.min(0.09, d * 0.8) : 0 });
+    if (raw || o.far) continue;
+    const mid = (g: number, y: number) => P(left + (right[0] + right[2]) * g, y, to);
+    // damp and dust where the wall meets the floor, and what the rain has brought down over the top
+    if (r === 0) smear(k, "grime", mid(W / 2, q0 + 0.22), right, up, n, W, l(0.34, 0.5), 0x8a7a62, 0.62, { from: l() });
+    if (r === rows - 1 && l.one(2)) smear(k, "runoff", mid(W / 2, q1 - 0.35), right, up, n, W - 0.03, l(0.5, 0.75), l.pick([0x8a6a48, 0x6f6e68]), l(0.3, 0.55), { from: l() }); else if (l.one(20)) smear(k, l.pick(["crackA", "crackC", "crackD"]), mid(W * l(0.35, 0.65), (q0 + q1) / 2), right, up, n, Math.min(W * 0.7, l(1, 1.7)), Math.min(H * 0.8, 1), 0x7a746a, 0.4, { flip: l.one(2) });
+    if (k.rand() > 0.24) continue;
+    const drop = k.rand(0.35, 0.95) * H; const every = l.pick([0.24, 0.3, 0.38]), r1 = l(0.017, 0.026), gap = l.one(3) ? l.pick([2, 3, 4]) : 99;
+    const flush = at + out * (d + 0.002); for (let g = lo + 0.2; g < hi - 0.1; g += 0.3) run === "x" ? stop(k, "marble", g, q1 - drop, flush, 0.035, drop - 0.03, 0.008, { solid: false, tint: 0x9d9f9e }) : stop(k, "marble", flush, q1 - drop, g, 0.008, drop - 0.03, 0.035, { solid: false, tint: 0x9d9f9e });
+    // half of each hole goes with the block and half stays here
+    for (let g = 0.2 + l(0, 0.1), i = 0; g < W - 0.12; g += every * l(0.88, 1.12), i++) if (i % gap !== gap - 1) hole(k, add3(mid(g, q1 - 0.004), n, 0.003), right, n, [right[0] * l(-0.02, 0.02), -1, right[2] * l(-0.02, 0.02)], Math.min(H - 0.12, drop * (l.one(6) ? l(0.3, 0.7) : l(0.9, 1.1))), r1, 0xe6e6e2);
   }
 }
+const add3 = (a: V3, b: V3, s = 1): V3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
 /** A cut wall you can pass through: rock around the openings, clad on both sides. */
 function cutWall(k: Kit, z0: number, z1: number, x0: number, x1: number, y0: number, y1: number, doors: Opening[]) {
   k.wall("marble", "z", (x0 + x1) / 2, z0, z1, y0, y1, x1 - x0, doors, { tint: 0xc9cdd0 });
@@ -56,51 +70,67 @@ function cutWall(k: Kit, z0: number, z1: number, x0: number, x1: number, y0: num
 function flags(k: Kit, x0: number, x1: number, z0: number, z1: number, y: number, size = 1) {
   for (let z = z0; z < z1 - 0.05; ) {
     let d = k.rand(2.6, 4.8) * size; if (z1 - z - d < 1.4) d = z1 - z;
-    for (let x = x0; x < x1 - 0.05; ) { let w = k.rand(2.4, 5.6) * size; if (x1 - x - w < 1.4) w = x1 - x; k.slab("marble", x + 0.008, x + w - 0.008, y - 0.12, y, z + 0.008, z + d - 0.008, { tint: k.pick(STONE), bevel: 0.014 }); x += w; }
+    for (let x = x0; x < x1 - 0.05; ) { let w = k.rand(2.4, 5.6) * size; if (x1 - x - w < 1.4) w = x1 - x; const tint = k.pick(STONE), l = luck([x, y, z], 5); stopSlab(k, "marble", x + 0.008, x + w - 0.008, y - 0.12, y, z + 0.008, z + d - 0.008, { tint }); face(k, "marble", l, [x + 0.008, y, z + d - 0.008], [1, 0, 0], [0, 0, -1], [0, 1, 0], w - 0.016, d - 0.016, 0.12, { tint, bevel: 0.012, chip: 0.1, often: 0.24 }); if (l.one(4)) smear(k, l.one(3) ? "crackD" : "blotch", [x + w / 2, y, z + d / 2], [1, 0, 0], [0, 0, -1], [0, 1, 0], w * 0.8, d * 0.75, l.pick([0x9a8c74, 0x807a70]), l(0.25, 0.5), { flip: l.one(2) }); x += w; }
     z += d;
   }
 }
-/** A drift of stone dust with a ragged edge. */
+/** A drift of stone dust: thick in the middle and gone by the edge, with the grit that came down with it. */
 let drift = 0;
 function dust(k: Kit, x: number, z: number, y: number, rx: number, rz: number, tint = 0xffffff) {
   const n = 22, o = k.rand(0, 6), h = y + 0.006 + (drift++ % 9) * 0.0016;
-  patch(k, "rubble", [x, h, z], Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * Math.PI * 2, r = 0.9 + 0.11 * Math.sin(a * 3 + o) + 0.07 * Math.sin(a * 5 + o * 2) + k.rand(-0.03, 0.03); return [x + Math.cos(a) * rx * r, h, z - Math.sin(a) * rz * r]; }), tint, false);
+  unseen(k, () => patch(k, "rubble", [x, h, z], Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * Math.PI * 2, r = 0.9 + 0.11 * Math.sin(a * 3 + o) + 0.07 * Math.sin(a * 5 + o * 2) + k.rand(-0.03, 0.03); return [x + Math.cos(a) * rx * r, h, z - Math.sin(a) * rz * r]; }), tint, false));
+  const l = luck([x, y, z], 9), long = rx > rz;
+  for (let i = 0; i < 3; i++) { const a = l(0, 6), q = i ? 0.3 : 0, w = (long ? rx : rz) * l(2.1, 2.7) * (i ? 0.75 : 1), d = (long ? rz : rx) * l(2.2, 2.8) * (i ? 0.75 : 1), t = (long ? 0 : Math.PI / 2) + l(-0.25, 0.25), c = Math.cos(t), s = Math.sin(t); smear(k, "blotch", [x + Math.cos(a) * rx * q, y + 0.002 * i, z + Math.sin(a) * rz * q], [c, 0, s], [s, 0, -c], [0, 1, 0], w, d, l.pick([0xc2bdb2, 0xb2ada4, 0xcfcac0]), l(0.5, 0.75), { flip: l.one(2) }); }
+  for (let i = Math.round(rx * rz * 3.2) + 3; i > 0; i--) { const a = l(0, 6.3), r = Math.sqrt(l()) * 0.95, q = 0.02 + 0.06 * l() ** 3; shard(k, l.one(3) ? "marbleRaw" : "marble", l, [x + Math.cos(a) * rx * r, y, z + Math.sin(a) * rz * r], [q * 2, q, q * 1.6], l.pick(STONE)); }
 }
 /** Waste from splitting: angular lumps, half buried. */
 function chips(k: Kit, x: number, z: number, y: number, rx: number, rz: number, n: number, big = 0.34) {
-  for (let i = 0; i < n; i++) { const s = 0.07 + big * k.rand() ** 3; k.box(k.rand() < 0.5 ? "marbleRaw" : "marble", x + k.rand(-rx, rx), y - s * 0.3, z + k.rand(-rz, rz), s * k.rand(0.8, 1.6), s, s * k.rand(0.8, 1.5), { yaw: k.rand(0, 6), pitch: k.rand(-0.5, 0.5), roll: k.rand(-0.5, 0.5), bevel: 0.3 * s, solid: false, tint: k.pick(STONE) }); }
+  for (let i = 0; i < n; i++) { const s = 0.07 + big * k.rand() ** 3, m = k.rand() < 0.5 ? "marbleRaw" : "marble", at: V3 = [x + k.rand(-rx, rx), y - s * 0.3, z + k.rand(-rz, rz)], w = s * k.rand(0.8, 1.6), d = s * k.rand(0.8, 1.5), o = { yaw: k.rand(0, 6), pitch: k.rand(-0.5, 0.5), roll: k.rand(-0.5, 0.5), solid: false, tint: k.pick(STONE) }; stop(k, m, ...at, w, s, d, o); shard(k, m, luck(at, 1), [at[0], y, at[2]], [w * 1.15, s * 0.85, d * 1.15], o.tint); }
 }
-/** Strokes of the numbers a foreman paints on a block, in a unit square. */
+/** How many strokes each of the foreman's old numbers took, which is what the bake knows them by. */
 const PAINT = [[[0.1, 0.9, 0.8, 0.9], [0.8, 0.9, 0.35, 0.05]], [[0.2, 0.9, 0.1, 0.4], [0.1, 0.4, 0.85, 0.4], [0.65, 0.95, 0.6, 0.05]], [[0.1, 0.1, 0.9, 0.9], [0.1, 0.9, 0.9, 0.1]], [[0.45, 0.95, 0.45, 0.05], [0.2, 0.7, 0.45, 0.95]], [[0.2, 0.9, 0.2, 0.1], [0.5, 0.9, 0.5, 0.1], [0.8, 0.9, 0.8, 0.1]]];
+/** What he writes on them now. */
+const SAYS = ["7", "14", "X", "3A", "28", "^", "#", "61", "K9", "40", "5", "v", "19", "X8", "A2", "37"];
 /** A quarried block on timber bearers, sawn on most sides and painted with its number. */
 function block(k: Kit, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0, o: { bare?: boolean } = {}) {
-  const r = rig(k, x, y, z, yaw), lift = o.bare ? 0 : 0.13;
-  if (lift) for (const e of [-1, 1]) w > d ? r.box("wood", e * w * 0.3, 0, 0, 0.2, 0.15, d + 0.24, { solid: false }) : r.box("wood", 0, 0, e * d * 0.3, w + 0.24, 0.15, 0.2, { solid: false });
-  r.box("marble", 0, lift, 0, w, h - lift, d, { tint: k.pick(STONE), bevel: 0.045 });
-  const side = k.rand() < 0.5 ? 1 : -1; if (k.rand() < 0.65) r.box("marbleRaw", side * (w / 2 + 0.012), lift + 0.05, 0, 0.06, h - lift - 0.1, d - 0.1, { tint: 0xf4f4f4, bevel: 0.025 });
-  if (k.rand() < 0.5) for (let q = -d / 2 + 0.2; q < d / 2 - 0.1; q += 0.24) r.box("marble", -side * (w / 2 + 0.001), h * 0.45, q, 0.006, h * 0.5, 0.032, { solid: false, bevel: 0, tint: 0x9d9f9e });
-  if (h > 0.9 && k.rand() < 0.75) { const f = k.rand() < 0.5 ? 1 : -1, u = 0.52, ox = k.rand(-w * 0.3, w * 0.12), oy = lift + (h - lift) * 0.34, tint = k.pick([0xc4392b, 0xc4392b, 0x2f5fa8]); for (const [a, b, c, e] of k.pick(PAINT) as [number, number, number, number][]) r.bar("plaster", [ox + a * u * f, oy + b * u, f * (d / 2 + 0.001)], [ox + c * u * f, oy + e * u, f * (d / 2 + 0.001)], 0.008, 0.055, tint); }
+  const r = rig(k, x, y, z, yaw), lift = o.bare ? 0 : 0.13, l = luck([x, y, z], 2), way = (a: number, b: number, c: number): V3 => { const p = r.at(a, b, c), q = r.at(0, 0, 0); return [p[0] - q[0], p[1] - q[1], p[2] - q[2]]; };
+  if (lift) for (const e of [-1, 1]) {
+    const [a, b]: [V3, V3] = w > d ? [[e * w * 0.3, 0, -d / 2 - l(0.06, 0.2)], [e * w * 0.3 + l(-0.06, 0.06), 0, d / 2 + l(0.06, 0.2)]] : [[-w / 2 - l(0.06, 0.2), 0, e * d * 0.3], [w / 2 + l(0.06, 0.2), 0, e * d * 0.3 + l(-0.06, 0.06)]];
+    stop(k, "wood", ...r.at(w > d ? e * w * 0.3 : 0, 0, w > d ? 0 : e * d * 0.3), w > d ? 0.2 : w + 0.24, 0.15, w > d ? d + 0.24 : 0.2, { yaw, solid: false }); timber(k, l, r.at(...a), r.at(...b), l(0.17, 0.21), lift + 0.012, l.pick([0xffffff, 0xe8d8c4, 0xd0c4b8]));
+  }
+  const tint = k.pick(STONE); stop(k, "marble", ...r.at(0, lift, 0), w, h - lift, d, { yaw, tint });
+  const side = k.rand() < 0.5 ? 1 : -1, split = k.rand() < 0.65; if (split) stop(k, "marbleRaw", ...r.at(side * (w / 2 + 0.012), lift + 0.05, 0), 0.06, h - lift - 0.1, d - 0.1, { yaw, tint: 0xf4f4f4 });
+  const grow = split ? 0.03 : 0; hewn(k, "marble", l, ...r.at((side * grow) / 2, lift, 0), w + grow, h - lift, d, { yaw, tint, split: split ? side : undefined, foot: 0.8 });
+  if (k.rand() < 0.5) { for (let q = -d / 2 + 0.2; q < d / 2 - 0.1; q += 0.24) stop(k, "marble", ...r.at(-side * (w / 2 + 0.001), h * 0.45, q), 0.006, h * 0.5, 0.032, { yaw, solid: false, tint: 0x9d9f9e }); const every = l(0.2, 0.3), r1 = l(0.018, 0.026), n = way(-side, 0, 0); for (let q = -d / 2 + l(0.14, 0.26); q < d / 2 - 0.14; q += every * l(0.9, 1.1)) hole(k, r.at(-side * (w / 2 + 0.003), h - 0.05, q), way(0, 0, 1), n, [0, -1, 0], h * (l.one(5) ? l(0.2, 0.4) : l(0.48, 0.56)), r1, 0xe6e6e2); }
+  if (h > 0.9 && k.rand() < 0.75) {
+    const f = k.rand() < 0.5 ? 1 : -1, u = 0.52, ox = k.rand(-w * 0.3, w * 0.12), oy = lift + (h - lift) * 0.34, was = k.pick([0xc4392b, 0xc4392b, 0x2f5fa8]), old = k.pick(PAINT) as [number, number, number, number][];
+    unseen(k, () => { for (const [a, b, c, e] of old) r.bar("plaster", [ox + a * u * f, oy + b * u, f * (d / 2 + 0.001)], [ox + c * u * f, oy + e * u, f * (d / 2 + 0.001)], 0.008, 0.055, was); });
+    const text = w < 1.2 ? l.pick(["7", "X", "4", "^", "v", "9"]) : l.pick(SAYS), high = Math.min((h - lift) * 0.5, l(0.42, 0.66)), W = text.length * high * 0.72, from = Math.max(-w / 2 + 0.2, Math.min(w / 2 - 0.2 - W, l(-w * 0.35, w * 0.35 - W)));
+    brush(k, "plaster", l, text, r.at(f * from, lift + (h - lift) * l(0.24, 0.4), f * (d / 2 + 0.004)), way(f, 0, 0), [0, 1, 0], way(0, 0, f), high, was);
+  }
 }
 /** Stone steps, each one a long slab lying on the last; you walk on the slope through their noses. */
 function steps(k: Kit, x: number, y: number, z: number, dir: "x+" | "x-" | "z+" | "z-", w: number, run: number, rise: number) {
   const n = Math.max(2, Math.round(rise / 0.2)), sr = run / n, sh = rise / n, sgn = dir[1] === "+" ? 1 : -1, ax = dir[0] === "x", at = (t: number, side: number, h: number): V3 => (ax ? [x + sgn * t, y + h, z + side] : [x + side, y + h, z + sgn * t]);
-  for (let i = 0; i < n; i++) { const l = run - sr * i, c = at(sr * i + l / 2, k.rand(-0.012, 0.012), sh * i); k.box("marble", ...c, ax ? l : w, sh - 0.004, ax ? w : l, { solid: false, bevel: 0.014, tint: k.pick(STONE) }); }
+  for (let i = 0; i < n; i++) { const l = run - sr * i, c = at(sr * i + l / 2, k.rand(-0.012, 0.012), sh * i); const tint = k.pick(STONE), q = luck(c, 4); stop(k, "marble", ...c, ax ? l : w, sh - 0.004, ax ? w : l, { solid: false, tint }); hewn(k, "marble", q, ...c, ax ? l : w, sh - 0.004, ax ? w : l, { tint, bevel: 0.016, chip: 0.05, often: 0.22, skip: (a, g) => (a === 1 ? g < 0 : a === (ax ? 0 : 2) && g === sgn) }); }
   const e = w / 2, a = at(0, -e, 0), b = at(0, e, 0), c = at(run, -e, rise), d = at(run, e, rise), g = at(run, -e, 0), h = at(run, e, 0);
   unseen(k, () => { for (const q of [[a, b, d, c], [g, h, d, c], [a, c, g], [b, h, d]] as V3[][]) flat(k, "marble", q); });
 }
 
+/** `k.cable`, drawn round. */
+const lead = (k: Kit, a: V3, b: V3, sag: number, r = 0.012) => instead(k, () => k.cable(a, b, sag, r), (g) => rope(g, a, b, sag, r));
 /** Chequer-plate gangway with cleats and handrails. */
 function gangway(k: Kit, a: V3, b: V3, w: number, tint = STEEL) {
   const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], run = Math.hypot(dx, dz), L = Math.hypot(run, dy), sx = (-dz / run) * (w / 2), sz = (dx / run) * (w / 2);
   const p = (t: number, s: number, h = 0): V3 => [a[0] + dx * t + sx * s, a[1] + dy * t + h, a[2] + dz * t + sz * s];
   flat(k, "tread", [p(0, 1), p(1, 1), p(1, -1), p(0, -1)], tint); flat(k, "tread", [p(0, -1, -0.03), p(1, -1, -0.03), p(1, 1, -0.03), p(0, 1, -0.03)], tint, false);
-  for (let i = 0.5; i < L / 0.32; i++) bar(k, "enamel", p((i * 0.32) / L, -0.94, 0.02), p((i * 0.32) / L, 0.94, 0.02), 0.05, 0.05, 0x767f85);
-  for (const s of [-1, 1]) { bar(k, "enamel", p(0, s, -0.02), p(1, s, -0.02), 0.07, 0.22, RUST); railing(k, p(0, s), p(1, s)); }
+  for (let i = 0.5; i < L / 0.32; i++) girder(k, p((i * 0.32) / L, -0.94, 0.02), p((i * 0.32) / L, 0.94, 0.02), 0.05, 0.05, 0x767f85);
+  for (const s of [-1, 1]) { girder(k, p(0, s, -0.02), p(1, s, -0.02), 0.07, 0.22, RUST); railing(k, p(0, s), p(1, s)); }
 }
 /** Tube handrail that follows a slope. */
 function railing(k: Kit, a: V3, b: V3, tint = YELLOW) {
   const up = (p: V3, h: number): V3 => [p[0], p[1] + h, p[2]], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.round(L / 1.6));
-  for (let i = 0; i <= n; i++) { const p = a.map((v, j) => v + ((b[j]! - v) * i) / n) as V3; tube(k, "enamel", p, up(p, 1.02), 0.022, tint, false, 6); }
+  for (let i = 0; i <= n; i++) { const p = a.map((v, j) => v + ((b[j]! - v) * i) / n) as V3; tube(k, "enamel", p, up(p, 1.02), 0.022, tint, false, 6); seen(k, (g) => g.box("paint", p[0], p[1], p[2], 0.1, 0.014, 0.1, { bevel: 0, tint })); }
   for (const h of [0.52, 1.02]) tube(k, "enamel", up(a, h), up(b, h), 0.022, tint, false, 6);
 }
 
@@ -142,7 +172,7 @@ function pit(k: Kit) {
   flat(k, "water", [[hx[0] + 0.05, PIT - 0.2, hz - 0.05], [hx[1] - 0.05, PIT - 0.2, hz - 0.05], [hx[1] - 0.05, PIT - 0.2, -hz + 0.05], [hx[0] + 0.05, PIT - 0.2, -hz + 0.05]], 0xffffff, false);
   // boards across the water, blocks left standing in it
   for (const x of [-6.4, -2.75, 0.9]) k.box("marble", x, bed, 0, 1.1, 0.55, 1.9, { tint: 0xe4e8ea });
-  for (const e of [-0.62, 0, 0.62]) k.box("wood", cx + e * 0.3, PIT - 0.02, e, hx[1] - hx[0] + 0.6 - Math.abs(e) * 0.5, 0.09, 0.56, { bevel: 0.015 });
+  for (const e of [-0.62, 0, 0.62]) { const long = hx[1] - hx[0] + 0.6 - Math.abs(e) * 0.5, m = cx + e * 0.3, l = luck([m, PIT, e]); stop(k, "wood", m, PIT - 0.02, e, long, 0.09, 0.56); seen(k, (g) => { for (const q of [-0.187, 0, 0.187]) { const a = l(-0.18, 0.12), b = l(-0.12, 0.18), j = l(-0.3, 0.3) * long * 0.5; for (const [x0, x1] of [[-long / 2 + a, j], [j + 0.012, long / 2 + b]] as const) timber(g, l, [m + x0, PIT - 0.02 + l(-0.006, 0.004), e + q + l(-0.004, 0.004)], [m + x1, PIT - 0.02 + l(-0.006, 0.004), e + q + l(-0.004, 0.004)], 0.176, 0.09, l.pick([0xffffff, 0xe0d4c4, 0xc8bcac, 0xf4e8d8])); } }); }
   for (const [x, z, w, h, d, y] of [[-5.6, 4.9, 2.3, 1.75, 1.5, 0.2], [0.1, -4.9, 2.3, 1.75, 1.5, 0.2], [-0.4, 7.2, 1.6, 1.3, 1.6, -0.5], [-5.1, -7.2, 1.6, 1.3, 1.6, -0.5]] as const) { block(k, x, bed - 0.05, z, w, h, d, y, { bare: true }); guard(x, bed, z, w / 2 + 0.15, d / 2 + 0.1, x < MID ? 1 : -1, { crouch: h < 1.5 }); }
   k.prop("rubber_duck_toy", -3.9, PIT - 0.27, 3.4, 2.4, 1.3);
   maze(k);
@@ -152,7 +182,7 @@ function slipped(k: Kit, a: V3, b: V3, w: number) {
   const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as V3, L = Math.hypot(...d), yaw = Math.atan2(d[0], d[2]), pitch = -Math.asin(d[1] / L), t = 0.42;
   // sink the box so its top face runs through a and b
   const n: V3 = [Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), Math.cos(yaw) * Math.sin(pitch)];
-  k.box("marble", (a[0] + b[0]) / 2 - n[0] * t / 2, (a[1] + b[1]) / 2 - n[1] * t / 2 - t / 2, (a[2] + b[2]) / 2 - n[2] * t / 2, w, t, L + 0.5, { yaw, pitch, bevel: 0.05, tint: 0xf4f1ea });
+  const at: V3 = [(a[0] + b[0]) / 2 - (n[0] * t) / 2, (a[1] + b[1]) / 2 - (n[1] * t) / 2 - t / 2, (a[2] + b[2]) / 2 - (n[2] * t) / 2], tint = 0xf4f1ea; stop(k, "marble", ...at, w, t, L + 0.5, { yaw, pitch, tint }); hewn(k, "marble", luck(a, 6), ...at, w, t, L + 0.5, { yaw, pitch, tint, chip: 0.2 });
 }
 /** Haul road: crushed stone, wheel tracks, and the walls it is sunk between. */
 function haul(k: Kit, s: number) {
@@ -163,7 +193,7 @@ function haul(k: Kit, s: number) {
   cut(k, "z", x0, 1, z0, z1, -4.4, 0); cut(k, "z", x1, -1, z0, z1, -4.4, 0);
   for (let i = 0; i < 5; i++) { const z = foot + s * (1.5 + i * 3); for (const e of [-1, 0, 1]) { chips(k, x0 + 0.4, z + e, p(0, z + e)[1], 0.3, 0.1, 2, 0.25); chips(k, x1 - 0.4, z + e, p(0, z + e)[1], 0.3, 0.1, 2, 0.25); } }
   // blocks half blocking the way down
-  const q = s * 31.5; k.box("marble", x0 + 1.05, p(0, q)[1] - 0.5, q, 1.7, 1.85, 1.4, { yaw: 0.2, tint: 0xf3f5f7, bevel: 0.05 }); post([x0 + 1.1, p(0, q + s * 1.5)[1], q + s * 1.55], [x0 + 2.6, p(0, q + s * 1.1)[1], q + s * 1.1], { crouch: true });
+  const q = s * 31.5, w: V3 = [x0 + 1.05, p(0, q)[1] - 0.5, q]; stop(k, "marble", ...w, 1.7, 1.85, 1.4, { yaw: 0.2, tint: 0xf3f5f7 }); hewn(k, "marble", luck(w), ...w, 1.7, 1.85, 1.4, { yaw: 0.2, tint: 0xf3f5f7, chip: 0.2 }); post([x0 + 1.1, p(0, q + s * 1.5)[1], q + s * 1.55], [x0 + 2.6, p(0, q + s * 1.1)[1], q + s * 1.1], { crouch: true });
 }
 /** Blocks stacked by the water, close enough together to lose somebody in. */
 function maze(k: Kit) {
@@ -178,9 +208,9 @@ function maze(k: Kit) {
     block(k, X(-3.35), PIT + 2.6, Z(13.5), 1.4, 1.2, 2.0, 0.12); block(k, X(-6.1), PIT + 2.7, Z(17.7), 1.4, 1.1, 1.9, -0.1); block(k, X(-7.6), PIT + 1.7, Z(13.9), 1.5, 1.1, 1.3, 0.2);
     guard(X(-7.9), PIT, Z(13.9), 1.3, 0.75, -s as 1 | -1); guard(X(-2.2), PIT, Z(17.4), 1.45, 0.75, s as 1 | -1);
     for (const [x, z, a, b] of [[-5, 15.6, 2.6, 1.3], [-8.5, 19.6, 1.6, 2.4], [0.6, 18.6, 1.7, 2.2], [3.6, 12, 1.5, 3]] as const) dust(k, X(x), Z(z), PIT, a, b, 0xffffff);
-    k.prop("Barrel_01", X(-10.6), PIT, Z(24.9), 1); k.prop("Barrel_01", X(-10.0), PIT, Z(25.2), 2); k.prop("old_tyre", X(-10.4), PIT + 0.1, Z(20.6), 0.4, 1.5);
+    k.prop("Barrel_01", X(-10.6), PIT, Z(24.9), 1); k.prop("Barrel_01", X(-10.0), PIT, Z(25.2), 2); k.prop("old_tyre", X(-10.4), PIT + 0.4, Z(20.6), 0.4, 1.5);
   }
-  k.prop("portable_generator", 4.9, PIT, 9.3, -1.4); k.cable([4.6, PIT + 0.25, 8.9], [2.2, PIT + 0.02, 7.6], 0.05, 0.03); k.cable([2.2, PIT + 0.02, 7.6], [0.6, PIT - 0.35, 6.4], 0.02, 0.03);
+  k.prop("portable_generator", 4.9, PIT, 9.3, -1.4); lead(k, [4.6, PIT + 0.25, 8.9], [2.2, PIT + 0.02, 7.6], 0.05, 0.03); lead(k, [2.2, PIT + 0.02, 7.6], [0.6, PIT - 0.35, 6.4], 0.02, 0.03);
 }
 
 // ---------------------------------------------------------------- west: the rim, the gallery under it
@@ -263,8 +293,9 @@ function rim(k: Kit) {
   // lunch, with the best view in the province
   k.prop("wooden_table_02", -25.9, RIM, 9.3, 0.2); k.prop("plastic_monobloc_chair_01", -25.6, RIM, 8.3, 0.4); k.prop("plastic_monobloc_chair_01", -26.1, RIM, 10.5, 3.3); k.prop("boombox", -25.8, RIM + 0.8, 9.2, 1.9); k.prop("jug_01", -26.1, RIM + 0.8, 9.55, 1);
   k.drape([-26.95, RIM + 3.1, 7.3], [-26.95, RIM + 3.1, 11.5], [-23.9, RIM + 2.5, 11.5], [-23.9, RIM + 2.5, 7.3], 0.2, [0xd9583a, 0xf5efe0], 9); for (const z of [7.35, 11.45]) tube(k, "enamel", [-23.95, RIM, z], [-23.95, RIM + 2.52, z], 0.03, 0xd8dde0);
+  seen(k, (g) => lunch(g, RIM));
   // wire saw on its rails, still threaded into the rock
-  const r = rig(k, -24.6, RIM, -24.2, Math.PI / 2); for (const e of [-0.45, 0.45]) r.bar("enamel", [e, 0.05, -2.2], [e, 0.05, 2.2], 0.07, 0.09, 0x9aa3a8); r.box("enamel", 0, 0.14, 0.4, 1.1, 0.75, 1.5, { tint: YELLOW }); r.box("enamel", 0, 0.89, 0.8, 0.8, 0.45, 0.6, { tint: DARK }); r.tube("enamel", [0.56, 0.95, -0.1], [0.7, 0.95, -0.1], 0.52, RUST, false, 24); r.tube("enamel", [0.7, 0.95, -0.1], [0.73, 0.95, -0.1], 0.16, 0xcfd6da, false, 12); k.cable(r.at(0.63, 1.47, -0.1), [CLIFF + 0.05, RIM + 2.6, -26.6], 0.1); k.cable(r.at(0.63, 0.43, -0.1), [CLIFF + 0.05, RIM + 0.4, -26.6], 0.05);
+  const r = rig(k, -24.6, RIM, -24.2, Math.PI / 2); instead(k, () => { for (const e of [-0.45, 0.45]) r.bar("enamel", [e, 0.05, -2.2], [e, 0.05, 2.2], 0.07, 0.09, 0x9aa3a8); r.box("enamel", 0, 0.14, 0.4, 1.1, 0.75, 1.5, { tint: YELLOW }); r.box("enamel", 0, 0.89, 0.8, 0.8, 0.45, 0.6, { tint: DARK }); r.tube("enamel", [0.56, 0.95, -0.1], [0.7, 0.95, -0.1], 0.52, RUST, false, 24); r.tube("enamel", [0.7, 0.95, -0.1], [0.73, 0.95, -0.1], 0.16, 0xcfd6da, false, 12); }, (g) => drawWireSaw(g, [-24.6, RIM, -24.2], Math.PI / 2)); lead(k, r.at(0.63, 1.47, -0.1), [CLIFF + 0.05, RIM + 2.6, -26.6], 0.1); lead(k, r.at(0.63, 0.43, -0.1), [CLIFF + 0.05, RIM + 0.4, -26.6], 0.05);
   k.prop("tool_cart", -26.3, RIM, -10.4, 1.4); k.prop("hand_truck", -26.2, RIM, -9.0, 1.2);
 }
 
@@ -275,27 +306,32 @@ function crane(k: Kit) {
   k.slab("tread", FRONT, b, y - 0.09, y, -w, w, { bevel: 0, tint: STEEL });
   for (const e of [-1, 1]) {
     const z = e * (w + 0.12), top = y + 1.55, low = y - 0.42;
-    bar(k, "enamel", [a, low, z], [b, low, z], 0.2, 0.34, RUST, true); bar(k, "enamel", [a, top, z], [12, top, z], 0.18, 0.18, RUST, true);
-    for (let x = a, i = 0; x < 11.9; x += 1.91, i++) { bar(k, "enamel", [x, low, z], [x, top, z], 0.1, 0.1, RUST); const x1 = Math.min(12, x + 1.91); i % 2 ? bar(k, "enamel", [x, low, z], [x1, top, z], 0.08, 0.08, RUST) : bar(k, "enamel", [x, top, z], [x1, low, z], 0.08, 0.08, RUST); }
+    girder(k, [a, low, z], [b, low, z], 0.2, 0.34, RUST, true); girder(k, [a, top, z], [12, top, z], 0.18, 0.18, RUST, true);
+    for (let x = a, i = 0; x < 11.9; x += 1.91, i++) { girder(k, [x, low, z], [x, top, z], 0.1, 0.1, RUST); const x1 = Math.min(12, x + 1.91); i % 2 ? girder(k, [x, low, z], [x1, top, z], 0.08, 0.08, RUST) : girder(k, [x, top, z], [x1, low, z], 0.08, 0.08, RUST); }
     // sheets wired to the truss, the only cover up here
     for (const x of [-13.4, -6.6, 0.6, 7.2]) k.slab("corrugated", x, x + 2.3, y - 0.05, y + 1.12, z - e * 0.09, z - e * 0.055, { bevel: 0, tint: e > 0 ? 0xc3ccd2 : 0xd7c9b4 });
+    seen(k, (g) => { for (const x of [-13.4, -6.6, 0.6, 7.2]) { const l = luck([x, y, z]); for (const a of [0.12, 2.18]) for (const h of [0.1, 1.04]) { const q: V3 = [x + a, y + h + l(-0.02, 0.02), z - e * 0.1]; pipe(g, [[q[0] - 0.03, q[1], q[2]], [q[0], q[1] + 0.012, q[2] - e * 0.012], [q[0] + 0.03, q[1], q[2]], [q[0] + 0.05, q[1] - 0.05, q[2] - e * 0.02]], 0.004, 3, STEEL); } } });
   }
-  for (const x of [-12.2, -3, 6]) { bar(k, "enamel", [x, y - 0.42, -w - 0.1], [x, y - 0.42, w + 0.1], 0.14, 0.2, RUST); }
+  for (const x of [-12.2, -3, 6]) { girder(k, [x, y - 0.42, -w - 0.1], [x, y - 0.42, w + 0.1], 0.14, 0.2, RUST); }
   for (const [x, s] of [[-12.2, 1], [-5.4, -1], [1.8, 1], [8.4, -1]] as const) post([x, y, 0], [x + s * 1.6, y, 0], { crouch: true, team: s > 0 ? 0 : 1 });
   // where it lands on the rim
   for (const e of [-1, 1]) k.box("concrete", a + 0.3, y, e * 1.45, 1.3, 0.7, 0.5, { bevel: 0.04 });
   // east leg, standing on the lower bench
-  for (const e of [-1, 1]) { for (const x of [8.2, 9.8]) { bar(k, "enamel", [x, BENCH + 0.35, e * 2.7], [9, y - 0.6, e * 1.15], 0.24, 0.24, RUST, true); k.box("concrete", x, BENCH, e * 2.7, 0.7, 0.4, 0.7, { bevel: 0.04 }); } for (const h of [0.25, 0.5, 0.75]) { const z = 2.7 - 1.55 * h, yy = BENCH + 0.35 + (y - 0.95 - BENCH) * h, q = 0.8 * (1 - h); bar(k, "enamel", [9 - q, yy, e * z], [9 + q, yy, e * z], 0.12, 0.12, RUST); } }
-  bar(k, "enamel", [9, 0.9, -1.9], [9, 0.9, 1.9], 0.14, 0.14, RUST); bar(k, "enamel", [9, BENCH + 0.5, -2.6], [9, 0.9, 1.9], 0.09, 0.09, RUST); bar(k, "enamel", [9, BENCH + 0.5, 2.6], [9, 0.9, -1.9], 0.09, 0.09, RUST);
+  for (const e of [-1, 1]) { for (const x of [8.2, 9.8]) { girder(k, [x, BENCH + 0.35, e * 2.7], [9, y - 0.6, e * 1.15], 0.24, 0.24, RUST, true); k.box("concrete", x, BENCH, e * 2.7, 0.7, 0.4, 0.7, { bevel: 0.04 }); } for (const h of [0.25, 0.5, 0.75]) { const z = 2.7 - 1.55 * h, yy = BENCH + 0.35 + (y - 0.95 - BENCH) * h, q = 0.8 * (1 - h); girder(k, [9 - q, yy, e * z], [9 + q, yy, e * z], 0.12, 0.12, RUST); } }
+  girder(k, [9, 0.9, -1.9], [9, 0.9, 1.9], 0.14, 0.14, RUST); girder(k, [9, BENCH + 0.5, -2.6], [9, 0.9, 1.9], 0.09, 0.09, RUST); girder(k, [9, BENCH + 0.5, 2.6], [9, 0.9, -1.9], 0.09, 0.09, RUST);
+  // what the long braces come down to, and the plates it all stands on
+  seen(k, (g) => { for (const e of [-1, 1]) { beam(g, [8.1, BENCH + 0.52, e * 2.62], [9.9, BENCH + 0.52, e * 2.62], 0.1, 0.12, RUST); for (const x of [8.2, 9.8]) foot(g, [x, BENCH + 0.4, e * 2.7], 0.42, RUST); } });
   // stairs down to the shed
-  k.slab("tread", 12, 14.2, y - 0.09, y, -1.35, 1.2, { bevel: 0, tint: STEEL }); for (const [x, z] of [[12.15, 1.05], [14.05, 1.05], [12.15, -1.2], [14.05, -1.2]] as const) k.box("enamel", x, 0, z, 0.16, y - 0.09, 0.16, { tint: RUST }); railing(k, [14.15, y, -1.3], [14.15, y, 1.15]); railing(k, [12.05, y, 1.15], [14.15, y, 1.15]); for (const e of [-1, 1]) bar(k, "enamel", [12.15, 0.2, e < 0 ? -1.2 : 1.05], [14.05, 4.6, e < 0 ? -1.2 : 1.05], 0.07, 0.07, RUST);
+  k.slab("tread", 12, 14.2, y - 0.09, y, -1.35, 1.2, { bevel: 0, tint: STEEL }); for (const [x, z] of [[12.15, 1.05], [14.05, 1.05], [12.15, -1.2], [14.05, -1.2]] as const) upright(k, x, 0, z, 0.16, y - 0.09, 0.16, { tint: RUST }); railing(k, [14.15, y, -1.3], [14.15, y, 1.15]); railing(k, [12.05, y, 1.15], [14.15, y, 1.15]); for (const e of [-1, 1]) girder(k, [12.15, 0.2, e < 0 ? -1.2 : 1.05], [14.05, 4.6, e < 0 ? -1.2 : 1.05], 0.07, 0.07, RUST);
   gangway(k, [13.1, 0, -9.6], [13.1, y, -1.35], 1.6);
   // trolley, falls and the block nobody came back for
-  const bx = -2.6; for (const e of [-1, 1]) k.box("enamel", bx, y - 0.62, e * (w + 0.12), 1.7, 0.16, 0.34, { solid: false, tint: YELLOW }); k.box("enamel", bx, y - 1.35, 0, 1.5, 0.6, 1.3, { tint: YELLOW }); k.box("enamel", bx, y - 0.78, 0, 1.2, 0.18, 2.3, { solid: false, tint: DARK }); tube(k, "enamel", [bx - 0.55, y - 1.35, 0], [bx + 0.55, y - 1.35, 0], 0.27, 0xb9c0c4, false, 16);
-  for (const e of [-0.2, 0.2]) tube(k, "rubber", [bx + e, 1.25, 0], [bx + e, y - 1.4, 0], 0.018, 0x4a4a4a, false, 6); k.box("enamel", bx, 0.95, 0, 0.62, 0.42, 0.3, { tint: YELLOW, solid: false }); tube(k, "enamel", [bx, 0.6, 0], [bx, 1.0, 0], 0.07, DARK);
-  const by = -1.95, bw = 3.1, bh = 1.7, bd = 1.8; k.box("marble", bx, by, 0, bw, bh, bd, { yaw: 0.16, bevel: 0.05, tint: 0xffffff }); const r = rig(k, bx, by, 0, 0.16); r.box("marbleRaw", bw / 2 + 0.01, 0.06, 0, 0.07, bh - 0.12, bd - 0.12, { tint: 0xf4f4f4 });
+  const bx = -2.6; instead(k, () => {
+    for (const e of [-1, 1]) k.box("enamel", bx, y - 0.62, e * (w + 0.12), 1.7, 0.16, 0.34, { solid: false, tint: YELLOW }); k.box("enamel", bx, y - 1.35, 0, 1.5, 0.6, 1.3, { tint: YELLOW }); k.box("enamel", bx, y - 0.78, 0, 1.2, 0.18, 2.3, { solid: false, tint: DARK }); tube(k, "enamel", [bx - 0.55, y - 1.35, 0], [bx + 0.55, y - 1.35, 0], 0.27, 0xb9c0c4, false, 16);
+    for (const e of [-0.2, 0.2]) tube(k, "rubber", [bx + e, 1.25, 0], [bx + e, y - 1.4, 0], 0.018, 0x4a4a4a, false, 6); k.box("enamel", bx, 0.95, 0, 0.62, 0.42, 0.3, { tint: YELLOW, solid: false }); tube(k, "enamel", [bx, 0.6, 0], [bx, 1.0, 0], 0.07, DARK);
+  }, (g) => { drawHoist(g, bx, y, w + 0.12); for (const e of [-0.19, 0.19]) tube(g, "tyre", [bx + e, 1.2, 0], [bx + e * 1.3, y - 1.2, 0], 0.018, 0x4a4a4a, false, 6); drawHook(g, [bx, 1.2, 0]); });
+  const by = -1.95, bw = 3.1, bh = 1.7, bd = 1.8; const r = rig(k, bx, by, 0, 0.16), l = luck([bx, by, 0]); stop(k, "marble", bx, by, 0, bw, bh, bd, { yaw: 0.16, tint: 0xffffff }); stop(k, "marbleRaw", ...r.at(bw / 2 + 0.01, 0.06, 0), 0.07, bh - 0.12, bd - 0.12, { yaw: 0.16, tint: 0xf4f4f4 }); hewn(k, "marble", l, ...r.at(0.015, 0, 0), bw + 0.03, bh, bd, { yaw: 0.16, tint: 0xffffff, split: 1, skip: () => false });
   for (const e of [-0.85, 0.85]) { r.box("cloth", e, -0.012, 0, 0.16, 0.012, bd + 0.03, { solid: false, bevel: 0, tint: YELLOW }); for (const f of [-1, 1]) { r.box("cloth", e, 0, f * (bd / 2 + 0.008), 0.16, bh, 0.012, { solid: false, bevel: 0, tint: YELLOW }); r.bar("cloth", [e, bh, f * (bd / 2)], [0, bh + 0.9, 0], 0.12, 0.02, YELLOW); } }
-  r.bar("plaster", [-0.4, 1.2, bd / 2 + 0.002], [0.25, 1.2, bd / 2 + 0.002], 0.008, 0.07, 0xc4392b); r.bar("plaster", [0.25, 1.2, bd / 2 + 0.002], [-0.1, 0.45, bd / 2 + 0.002], 0.008, 0.07, 0xc4392b);
+  unseen(k, () => { r.bar("plaster", [-0.4, 1.2, bd / 2 + 0.002], [0.25, 1.2, bd / 2 + 0.002], 0.008, 0.07, 0xc4392b); r.bar("plaster", [0.25, 1.2, bd / 2 + 0.002], [-0.1, 0.45, bd / 2 + 0.002], 0.008, 0.07, 0xc4392b); }); brush(k, "plaster", l, "7", r.at(-0.4, 0.4, bd / 2 + 0.004), [Math.cos(0.16), 0, -Math.sin(0.16)], [0, 1, 0], [Math.sin(0.16), 0, Math.cos(0.16)], 0.85, 0xc4392b, 0.1);
 }
 
 // ---------------------------------------------------------------- east: bench, shed
@@ -322,17 +358,17 @@ function shed(k: Kit) {
   const m = (SX0 + SX1) / 2, W = SX1 - SX0, sheet = 0xc2ccd1, post0 = 0x5b7f86, z = (i: number) => -SZ + i * BAY;
   // columns, ties and the north-light roof: each bay climbs toward the sun and opens there
   for (let i = 0; i <= 8; i++) {
-    for (const x of [SX0, SX1 - 0.1]) { k.box("enamel", x, 0, z(i), 0.26, PEAK, 0.12, { tint: post0 }); for (const e of [-1, 1]) k.box("enamel", x, 0, z(i) + e * 0.09, 0.26, PEAK, 0.03, { tint: post0, solid: false }); k.box("concrete", x, 0, z(i), 0.5, 0.35, 0.5, { bevel: 0.04 }); }
-    bar(k, "enamel", [SX0, EAVE - 0.12, z(i)], [SX1, EAVE - 0.12, z(i)], 0.14, 0.24, post0, true); bar(k, "enamel", [SX0, PEAK - 0.1, z(i)], [SX1, PEAK - 0.1, z(i)], 0.12, 0.16, post0);
-    for (let n = 0; n < 8; n++) { const x0 = SX0 + (W * n) / 8, x1 = SX0 + (W * (n + 1)) / 8; bar(k, "enamel", [x0, n % 2 ? PEAK - 0.1 : EAVE, z(i)], [x1, n % 2 ? EAVE : PEAK - 0.1, z(i)], 0.07, 0.07, post0); if (i > 0 && i < 8) { bar(k, "enamel", [x1, EAVE, z(i) + 0.1], [x1, PEAK - 0.1, z(i) + 0.1], 0.05, 0.05, 0xd9dfe1); if (k.rand() < 0.3) k.slab("corrugated", x0, x1, EAVE + 0.02, PEAK - 0.15, z(i) + 0.13, z(i) + 0.15, { bevel: 0, tint: 0xaebac0 }); } }
+    for (const x of [SX0, SX1 - 0.1]) { upright(k, x, 0, z(i), 0.26, PEAK, 0.12, { tint: post0 }); for (const e of [-1, 1]) upright(k, x, 0, z(i) + e * 0.09, 0.26, PEAK, 0.03, { tint: post0, solid: false }); k.box("concrete", x, 0, z(i), 0.5, 0.35, 0.5, { bevel: 0.04 }); }
+    girder(k, [SX0, EAVE - 0.12, z(i)], [SX1, EAVE - 0.12, z(i)], 0.14, 0.24, post0, true); girder(k, [SX0, PEAK - 0.1, z(i)], [SX1, PEAK - 0.1, z(i)], 0.12, 0.16, post0);
+    for (let n = 0; n < 8; n++) { const x0 = SX0 + (W * n) / 8, x1 = SX0 + (W * (n + 1)) / 8; girder(k, [x0, n % 2 ? PEAK - 0.1 : EAVE, z(i)], [x1, n % 2 ? EAVE : PEAK - 0.1, z(i)], 0.07, 0.07, post0); if (i > 0 && i < 8) { girder(k, [x1, EAVE, z(i) + 0.1], [x1, PEAK - 0.1, z(i) + 0.1], 0.05, 0.05, 0xd9dfe1); if (k.rand() < 0.3) k.slab("corrugated", x0, x1, EAVE + 0.02, PEAK - 0.15, z(i) + 0.13, z(i) + 0.15, { bevel: 0, tint: 0xaebac0 }); } }
     if (i === 8) continue;
     const rise = PEAK - EAVE, len = Math.hypot(BAY, rise), mid = (z(i) + z(i + 1)) / 2;
     k.box("corrugated", m, (EAVE + PEAK) / 2 - 0.03, mid, W + 0.9, 0.06, len + 0.25, { pitch: -Math.atan(rise / BAY), bevel: 0, tint: k.pick([0xc9d1d4, 0xb9c4c9, 0xd6cdbd]) });
-    for (const t of [0.2, 0.5, 0.8]) bar(k, "enamel", [SX0, EAVE + rise * t - 0.12, z(i) + BAY * t], [SX1, EAVE + rise * t - 0.12, z(i) + BAY * t], 0.08, 0.1, post0);
+    for (const t of [0.2, 0.5, 0.8]) girder(k, [SX0, EAVE + rise * t - 0.12, z(i) + BAY * t], [SX1, EAVE + rise * t - 0.12, z(i) + BAY * t], 0.08, 0.1, post0);
     // end triangles of each saw-tooth
     for (const [x, o] of [[SX0 - 0.02, -1], [SX1 + 0.02, 1]] as const) { const a: V3 = [x, EAVE, z(i)], b: V3 = [x, EAVE, z(i + 1)], c: V3 = [x, PEAK, z(i + 1)]; flat(k, "corrugated", o < 0 ? [a, b, c] : [a, c, b], sheet, false); flat(k, "corrugated", o < 0 ? [a, c, b] : [a, b, c], sheet, false); }
     // west side: what each bay shows the pit
-    const kind = "cho hohc"[i]; k.slab("corrugated", SX0 - 0.03, SX0 + 0.03, 3.3, EAVE, z(i) + 0.13, z(i + 1) - 0.13, { bevel: 0, tint: sheet }); bar(k, "enamel", [SX0, 3.28, z(i)], [SX0, 3.28, z(i + 1)], 0.12, 0.1, post0);
+    const kind = "cho hohc"[i]; k.slab("corrugated", SX0 - 0.03, SX0 + 0.03, 3.3, EAVE, z(i) + 0.13, z(i + 1) - 0.13, { bevel: 0, tint: sheet }); girder(k, [SX0, 3.28, z(i)], [SX0, 3.28, z(i + 1)], 0.12, 0.1, post0);
     if (kind === "h" || kind === "c") { k.slab("concrete", SX0 - 0.13, SX0 + 0.13, 0, 1.05, z(i) + 0.2, z(i + 1) - 0.2, { bevel: 0.02 }); k.slab("enamel", SX0 - 0.17, SX0 + 0.17, 1.05, 1.1, z(i) + 0.2, z(i + 1) - 0.2, { bevel: 0.01, solid: false, tint: 0xb0b8bc }); }
     if (kind === "c") k.wall("corrugated", "z", SX0, z(i) + 0.13, z(i + 1) - 0.13, 1.1, 3.3, 0.06, [{ at: mid, w: 1.9, h: 1.0, sill: 0.1 }], { tint: sheet });
     if (kind !== "o" && kind !== " ") { const f = mid > 0 ? 1 : -1; post([SX0 + 1.3, 0, mid + f * 1.9], [SX0 + 0.75, 0, mid], { crouch: false }); }
@@ -342,7 +378,7 @@ function shed(k: Kit) {
     const big = s > 0 ? 23 : 17.4, top = s > 0 ? PEAK : EAVE; k.wall("corrugated", "x", s * SZ, SX0, SX1, 0, top, 0.06, s > 0 ? [{ at: big, w: 4, h: 3.7 }, { at: 16.6, w: 1.5, h: 2.4 }] : [{ at: big, w: 4, h: 3.7 }], { tint: sheet });
     for (const e of [-1, 1]) k.box("enamel", big + e * 2.05, 0, s * SZ, 0.14, 3.8, 0.2, { tint: YELLOW }); k.box("enamel", big, 3.7, s * SZ, 4.3, 0.18, 0.2, { tint: YELLOW });
     // rails in from the yard, and the saw at the end of them
-    for (const e of [-0.6, 0.6]) k.slab("enamel", big + e - 0.035, big + e + 0.035, 0, 0.05, ...span(s * 9, s * 31), { solid: false, tint: 0xb4b9bd, bevel: 0.008 });
+    for (const e of [-0.6, 0.6]) { stopSlab(k, "enamel", big + e - 0.035, big + e + 0.035, 0, 0.05, ...span(s * 9, s * 31), { solid: false, tint: 0xb4b9bd }); rail(k, [big + e, 0, s * 9], [big + e, 0, s * 31], 0xb4b9bd, 0.075); }
     saw(k, big, s * 9.6, s); trolley(k, big, s * 27.2);
     post([big - 3, 0, s * (SZ - 1.2)], [big - 1.2, 0, s * (SZ - 0.9)]); post([big + 0.4, 0, s * (SZ - 3)], [big + 0.4, 0, s * (SZ + 0.6)]);
     const other = s > 0 ? 17.4 : 23.4; for (const [z, tint] of [[4.2, [0xffffff, 0xf1f3f4]], [12.4, [0x8b949c, 0xa3abb1]]] as const) { rack(k, other, s * z, tint as unknown as number[]); guard(other, 0, s * z, 0.75, 1.6, s > 0 ? 1 : -1); guard(other, 0, s * z, 0.75, 1.6, s > 0 ? -1 : 1, { crouch: true }); }
@@ -350,6 +386,7 @@ function shed(k: Kit) {
   rack(k, 20.5, 0, [0x3b4045, 0x4b5157]); post([20.5, 0, 2.6], [19.2, 0, 2.2]); post([20.5, 0, -2.6], [21.8, 0, -2.2]);
   for (const zz of [-15.6, -4.9, 4.9, 15.6]) for (const x of [17.6, 23.4]) { k.prop("hanging_industrial_lamp", x, EAVE + 0.4, zz, zz, 1.1); k.lamp([x, 3.1, zz], 0xfff0dc, 105, 14); }
   sculptor(k); office(k);
+  seen(k, (g) => { shedWalls(g); for (const i of [0, 7]) frame(g, "z", SX0, (z(i) + z(i + 1)) / 2, 1.9, 1.2, 2.2, post0); frame(g, "x", SZ, 16.6, 1.5, 0, 2.4, post0, 0.13, false); });
   k.prop("portable_welding_cart", 25.7, 0, 2.6, -1.4); k.prop("tool_cart", 25.9, 0, 4.2, -1.5); k.prop("Barrel_01", 25.9, 0, -8.6, 0); k.prop("Barrel_01", 25.8, 0, -7.8, 1); k.prop("hand_truck", 25.8, 0, 14.4, -1.4); k.prop("tool_cart", 15.6, 0, -15.8, 0.2); k.prop("wooden_crate_02", 15.7, 0, -20.6, 0.4);
 }
 /** Frame saw: a rack of blades swung through a block by a flywheel. */
@@ -361,19 +398,19 @@ function saw(k: Kit, x: number, z: number, s: number) {
   // the block, sawn halfway into slabs
   r.box("marble", 0, 0.42, 0, 1.7, 0.85, 2.6, { bevel: 0.02, tint: 0xf3f5f7 }); for (let i = 0; i < 11; i++) { const o = -0.775 + i * 0.155; r.box("marble", o, 1.27, 0, 0.12, 0.75, 2.6, { bevel: 0.006, tint: 0xffffff }); if (i) r.box("enamel", o - 0.078, 1.32, 0, 0.012, 0.16, 3.9, { solid: false, bevel: 0, tint: 0xd0d6da }); }
   for (const d of [-1.98, 1.98]) r.box("enamel", 0, 1.24, d, 2.2, 0.32, 0.16, { tint: YELLOW }); for (const e of [-1.02, 1.02]) r.box("enamel", e, 1.3, 0, 0.12, 0.2, 3.9, { tint: YELLOW });
-  r.tube("enamel", [-1.95, 1.7, 0.4], [-2.12, 1.7, 0.4], 1.25, RUST, true, 26); r.tube("enamel", [-1.75, 1.7, 0.4], [-2.3, 1.7, 0.4], 0.17, DARK, false, 12); r.bar("enamel", [-2.2, 2.6, 0.4], [-1.2, 1.4, -1.9], 0.1, 0.14, 0xb9c0c4);
+  instead(k, () => { r.tube("enamel", [-1.95, 1.7, 0.4], [-2.12, 1.7, 0.4], 1.25, RUST, true, 26); r.tube("enamel", [-1.75, 1.7, 0.4], [-2.3, 1.7, 0.4], 0.17, DARK, false, 12); r.bar("enamel", [-2.2, 2.6, 0.4], [-1.2, 1.4, -1.9], 0.1, 0.14, 0xb9c0c4); }, (g) => placed(g, [x, 0, z], s > 0 ? 0 : Math.PI, () => drawFlywheel(g, [-2.035, 1.7, 0.4])));
   r.tube("enamel", [-1.4, 3.05, 0], [1.4, 3.05, 0], 0.05, 0x9fb0b6); for (let i = -4; i <= 4; i++) r.tube("enamel", [i * 0.3, 2.75, 0], [i * 0.3, 3.05, 0], 0.018, 0x9fb0b6, false, 6);
   guard(x, 0, z, 1.9, 1.9, s > 0 ? 1 : -1); guard(x, 0, z, 2.3, 1.9, s > 0 ? -1 : 1);
   dust(k, x, z + s * 2.9, 0, 1.6, 0.9, 0xdfe4e6);
 }
 /** Flat rail car with a block on it, waiting its turn. */
 function trolley(k: Kit, x: number, z: number) {
-  for (const e of [-0.6, 0.6]) for (const d of [-0.9, 0.9]) tube(k, "enamel", [x + e - 0.06, 0.24, z + d], [x + e + 0.06, 0.24, z + d], 0.2, 0x59605f, false, 14);
-  k.box("enamel", x, 0.36, z, 1.9, 0.2, 2.9, { tint: YELLOW }); block(k, x, 0.56, z, 1.7, 1.45, 2.4, 0.03); guard(x, 0, z, 1, 1.5, x > 20 ? -1 : 1);
+  instead(k, () => { for (const e of [-0.6, 0.6]) for (const d of [-0.9, 0.9]) tube(k, "enamel", [x + e - 0.06, 0.24, z + d], [x + e + 0.06, 0.24, z + d], 0.2, 0x59605f, false, 14);
+  k.box("enamel", x, 0.36, z, 1.9, 0.2, 2.9, { tint: YELLOW }); }, (g) => drawCar(g, luck([x, 0, z]), x, 0, z)); block(k, x, 0.56, z, 1.7, 1.45, 2.4, 0.03); guard(x, 0, z, 1, 1.5, x > 20 ? -1 : 1);
 }
 /** Finished slabs leaning on an A-frame, a different stone each. */
 function rack(k: Kit, x: number, z: number, tints: number[]) {
-  const L = 3.1; for (const d of [-1.2, 1.2]) { for (const e of [-1, 1]) bar(k, "enamel", [x + e * 0.62, 0.1, z + d], [x, 2.0, z + d], 0.09, 0.09, DARK); k.box("enamel", x, 0.04, z + d, 1.55, 0.12, 0.14, { tint: DARK }); }
+  const L = 3.1; for (const d of [-1.2, 1.2]) { for (const e of [-1, 1]) girder(k, [x + e * 0.62, 0.1, z + d], [x, 2.0, z + d], 0.09, 0.09, DARK); k.box("enamel", x, 0.04, z + d, 1.55, 0.12, 0.14, { tint: DARK }); }
   for (const e of [-1, 1]) for (let i = 0; i < 6; i++) { const h = k.rand(1.55, 1.85), l = L - k.rand(0, 0.5); k.box("marble", x + e * (0.33 + i * 0.062), 0.16, z + k.rand(-0.1, 0.1), 0.03, h, l, { roll: e * 0.2, tint: tints[i % tints.length], bevel: 0.004 }); }
   // the slabs lean in over the gap between them, so anyone who slid in under them couldn't stand up or get out again
   k.clip(x - 0.15, x + 0.15, 0, 1, z - 1.2, z + 1.2);
@@ -381,10 +418,10 @@ function rack(k: Kit, x: number, z: number, tints: number[]) {
 /** Someone here has been using the offcuts. */
 function sculptor(k: Kit) {
   const x = 17.4, z = 18.6;
-  k.box("marble", x, 0, z, 1.9, 0.75, 1.9, { bevel: 0.03, tint: 0xffffff }); chips(k, x, z, 0, 2.2, 2.2, 46, 0.18); dust(k, x, z, 0, 2.2, 1.9);
+  stop(k, "marble", x, 0, z, 1.9, 0.75, 1.9, { tint: 0xffffff }); hewn(k, "marble", luck([x, 0, z]), x, 0, z, 1.9, 0.75, 1.9, { tint: 0xffffff, chip: 0.16, often: 1.6 }); chips(k, x, z, 0, 2.2, 2.2, 46, 0.18); dust(k, x, z, 0, 2.2, 1.9);
   // the duck, half out of its block
-  k.dome("marble", x, 0.74, z, 0.8, 0.95, 0xffffff); k.dome("marble", x, 1.42, z - 0.32, 0.42, 1.2, 0xffffff); k.cyl("marble", x, 1.2, z - 0.32, 0.36, 0.42, 0.24, 20, { solid: false }); k.box("marble", x, 1.5, z - 0.8, 0.34, 0.11, 0.3, { bevel: 0.04, solid: false, tint: 0xf3f5f7 }); for (const e of [-1, 1]) k.box("granite", x + e * 0.27, 1.66, z - 0.6, 0.06, 0.07, 0.05, { solid: false, bevel: 0.02 }); k.box("marble", x, 1.05, z + 0.72, 0.5, 0.42, 0.3, { bevel: 0.08, solid: false, pitch: 0.5 });
-  for (const [a, b, h, id, sc, yaw] of [[15.6, 21.4, 1.05, "marble_bust_01", 1.5, 2.6], [19.6, 21.6, 0.95, "marble_bust_01", 1.3, 3.6], [15.5, 18.3, 0.8, "horse_statue_01", 5, 1.2]] as const) { k.box("marble", a, 0, b, 0.62, h, 0.62, { bevel: 0.03, tint: k.pick(STONE) }); k.prop(id, a, h, b, yaw, sc); }
+  instead(k, () => { k.dome("marble", x, 0.74, z, 0.8, 0.95, 0xffffff); k.dome("marble", x, 1.42, z - 0.32, 0.42, 1.2, 0xffffff); k.cyl("marble", x, 1.2, z - 0.32, 0.36, 0.42, 0.24, 20, { solid: false }); k.box("marble", x, 1.5, z - 0.8, 0.34, 0.11, 0.3, { bevel: 0.04, solid: false, tint: 0xf3f5f7 }); for (const e of [-1, 1]) k.box("granite", x + e * 0.27, 1.66, z - 0.6, 0.06, 0.07, 0.05, { solid: false, bevel: 0.02 }); k.box("marble", x, 1.05, z + 0.72, 0.5, 0.42, 0.3, { bevel: 0.08, solid: false, pitch: 0.5 }); }, (g) => marbleDuck(g, [x, 0.75, z]));
+  for (const [a, b, h, id, sc, yaw] of [[15.6, 21.4, 1.05, "marble_bust_01", 1.5, 2.6], [19.6, 21.6, 0.95, "marble_bust_01", 1.3, 3.6], [15.5, 18.3, 0.8, "horse_statue_01", 5, 1.2]] as const) { const tint = k.pick(STONE); stop(k, "marble", a, 0, b, 0.62, h, 0.62, { tint }); hewn(k, "marble", luck([a, 0, b]), a, 0, b, 0.62, h, 0.62, { tint, bevel: 0.015, chip: 0.05 }); k.prop(id, a, h, b, yaw, sc); }
   k.prop("wooden_table_02", 20.3, 0, 19.6, 1.5); k.prop("Lantern_01", 20.35, 0.8, 19.2, 0, 1.2); k.lamp([18.2, 2.4, 19.4], 0xffd6a2, 9, 7);
   post([x + 0.2, 0, z + 1.9], [x - 1.7, 0, z + 1.4]);
 }
@@ -393,6 +430,7 @@ function office(k: Kit) {
   k.wall("panel", "z", x0, z0, z1, 0, h, 0.12, [{ at: -21.8, w: 1.3, h: 2.2 }, { at: -19.4, w: 2, h: 1.1, sill: 1.05 }], { tint: 0xffffff }); k.wall("enamel", "x", z1, x0, x1, 0, h, 0.12, [{ at: 24, w: 2.4, h: 1.1, sill: 1.05 }], o); k.slab("enamel", x0 - 0.12, x1, h, h + 0.12, z0, z1 + 0.12, o);
   k.box("enamel", x0, 1.02, -19.4, 0.2, 0.05, 2.1, { solid: false }); k.box("enamel", 24, 1.02, z1, 2.5, 0.05, 0.2, { solid: false });
   k.prop("metal_office_desk", 25, 0, -21.9, 0); k.prop("classic_laptop", 25, 0.79, -21.9, 0.3); k.prop("steel_frame_shelves_01", 26, 0, -19, Math.PI / 2); k.prop("plastic_monobloc_chair_01", 24.8, 0, -20.7, 2.8); k.box("lampCool", 24, h - 0.08, -20.2, 1.3, 0.05, 0.16, { solid: false }); k.lamp([24, 2.2, -20.2], 0xe4efff, 12, 7);
+  seen(k, officeThings);
   post([23.2, 0, -20.4], [22.5, 0, -19.4]); post([25.4, 0, -19.4], [24, 0, -18.4]);
 }
 
@@ -429,21 +467,26 @@ function yards(k: Kit) {
 /** Wheel loader with forks, parked mid-job. */
 function loader(k: Kit, x: number, y: number, z: number, yaw: number) {
   const r = rig(k, x, y, z, yaw), Y = { tint: YELLOW };
-  for (const e of [-1, 1]) for (const d of [-1.55, 1.45]) { r.tube("rubber", [e * 0.78, 0.82, d], [e * 1.38, 0.82, d], 0.82, 0x6a6a6a, true, 22); r.tube("enamel", [e * 1.36, 0.82, d], [e * 1.4, 0.82, d], 0.42, YELLOW, false, 16); r.tube("enamel", [e * 1.39, 0.82, d], [e * 1.45, 0.82, d], 0.14, DARK, false, 10); }
-  r.box("enamel", 0, 0.75, -1.9, 1.5, 1.25, 2.5, { ...Y, bevel: 0.09 }); r.box("enamel", 0, 1.98, -2.1, 1.2, 0.16, 1.7, { ...Y, bevel: 0.05 }); for (let i = 0; i < 5; i++) r.box("enamel", 0, 1.0 + i * 0.16, -3.16, 1.1, 0.07, 0.03, { tint: DARK, solid: false }); r.box("enamel", 0, 0.62, -3.05, 1.9, 0.42, 0.3, { tint: DARK });
-  r.box("enamel", 0, 0.7, 0.6, 1.0, 0.75, 2.4, { ...Y, bevel: 0.05 }); r.tube("enamel", [0.45, 2.1, -2.3], [0.45, 2.75, -2.3], 0.06, DARK);
-  // cab: posts, roof, dark glass
-  r.box("enamel", 0, 1.45, -0.35, 1.45, 0.45, 1.35, Y); r.box("granite", 0, 1.9, -0.35, 1.34, 0.95, 1.24, { tint: 0x55606a, bevel: 0.03 }); for (const e of [-1, 1]) for (const d of [-1, 1]) r.box("enamel", e * 0.69, 1.9, -0.35 + d * 0.64, 0.09, 0.98, 0.09, { tint: DARK, solid: false }); r.box("enamel", 0, 2.86, -0.35, 1.6, 0.14, 1.55, { ...Y, bevel: 0.05 }); r.box("lampAmber", 0.5, 3.0, -0.7, 0.14, 0.13, 0.14, { solid: false });
-  for (const e of [-1, 1]) { r.bar("enamel", [e * 0.52, 1.75, 0.7], [e * 0.52, 1.2, 2.6], 0.18, 0.36, YELLOW, true); r.bar("enamel", [e * 0.52, 1.2, 2.6], [e * 0.52, 0.55, 3.0], 0.16, 0.3, YELLOW); r.tube("enamel", [e * 0.3, 1.1, 1.2], [e * 0.45, 1.35, 2.3], 0.05, 0xd5dade); r.box("enamel", e * 0.45, 0.28, 3.75, 0.16, 0.09, 1.5, { tint: DARK, solid: false }); }
-  r.box("enamel", 0, 0.3, 3.02, 1.9, 1.1, 0.14, { tint: DARK }); const at = r.at(0, 0.36, 3.95); block(k, ...at, 2.1, 1.05, 1.5, yaw, { bare: true });
+  instead(k, () => {
+    for (const e of [-1, 1]) for (const d of [-1.55, 1.45]) { r.tube("rubber", [e * 0.78, 0.82, d], [e * 1.38, 0.82, d], 0.82, 0x6a6a6a, true, 22); r.tube("enamel", [e * 1.36, 0.82, d], [e * 1.4, 0.82, d], 0.42, YELLOW, false, 16); r.tube("enamel", [e * 1.39, 0.82, d], [e * 1.45, 0.82, d], 0.14, DARK, false, 10); }
+    r.box("enamel", 0, 0.75, -1.9, 1.5, 1.25, 2.5, { ...Y, bevel: 0.09 }); r.box("enamel", 0, 1.98, -2.1, 1.2, 0.16, 1.7, { ...Y, bevel: 0.05 }); for (let i = 0; i < 5; i++) r.box("enamel", 0, 1.0 + i * 0.16, -3.16, 1.1, 0.07, 0.03, { tint: DARK, solid: false }); r.box("enamel", 0, 0.62, -3.05, 1.9, 0.42, 0.3, { tint: DARK });
+    r.box("enamel", 0, 0.7, 0.6, 1.0, 0.75, 2.4, { ...Y, bevel: 0.05 }); r.tube("enamel", [0.45, 2.1, -2.3], [0.45, 2.75, -2.3], 0.06, DARK);
+    // cab: posts, roof, dark glass
+    r.box("enamel", 0, 1.45, -0.35, 1.45, 0.45, 1.35, Y); r.box("granite", 0, 1.9, -0.35, 1.34, 0.95, 1.24, { tint: 0x55606a, bevel: 0.03 }); for (const e of [-1, 1]) for (const d of [-1, 1]) r.box("enamel", e * 0.69, 1.9, -0.35 + d * 0.64, 0.09, 0.98, 0.09, { tint: DARK, solid: false }); r.box("enamel", 0, 2.86, -0.35, 1.6, 0.14, 1.55, { ...Y, bevel: 0.05 }); r.box("lampAmber", 0.5, 3.0, -0.7, 0.14, 0.13, 0.14, { solid: false });
+    for (const e of [-1, 1]) { r.bar("enamel", [e * 0.52, 1.75, 0.7], [e * 0.52, 1.2, 2.6], 0.18, 0.36, YELLOW, true); r.bar("enamel", [e * 0.52, 1.2, 2.6], [e * 0.52, 0.55, 3.0], 0.16, 0.3, YELLOW); r.tube("enamel", [e * 0.3, 1.1, 1.2], [e * 0.45, 1.35, 2.3], 0.05, 0xd5dade); r.box("enamel", e * 0.45, 0.28, 3.75, 0.16, 0.09, 1.5, { tint: DARK, solid: false }); }
+    r.box("enamel", 0, 0.3, 3.02, 1.9, 1.1, 0.14, { tint: DARK });
+  }, (g) => drawLoader(g, [x, y, z], yaw));
+  const at = r.at(0, 0.36, 3.95); block(k, ...at, 2.1, 1.05, 1.5, yaw, { bare: true });
 }
 /** Old flatbed with two blocks on. */
 function truck(k: Kit, x: number, y: number, z: number, yaw: number) {
   const r = rig(k, x, y, z, yaw), c = 0x3f8088;
-  for (const e of [-1, 1]) for (const d of [-2.7, -1.6, 2.7]) { r.tube("rubber", [e * 0.85, 0.52, d], [e * 1.2, 0.52, d], 0.52, 0x6a6a6a, true, 20); r.tube("enamel", [e * 1.18, 0.52, d], [e * 1.22, 0.52, d], 0.26, 0xb9b2a2, false, 14); }
-  for (const e of [-0.45, 0.45]) r.box("enamel", e, 0.6, -0.4, 0.16, 0.3, 7, { tint: DARK }); r.box("enamel", 0, 0.92, -1.2, 2.5, 0.2, 5.4, { tint: DARK }); r.box("wood", 0, 1.12, -1.2, 2.44, 0.06, 5.34); for (const e of [-1, 1]) for (let i = 0; i < 6; i++) r.box("enamel", e * 1.26, 0.95, -3.6 + i, 0.05, 0.24, 0.1, { tint: 0xb9b2a2, solid: false });
-  r.box("enamel", 0, 0.7, 2.7, 2.3, 1.0, 1.9, { tint: c, bevel: 0.1 }); r.box("granite", 0, 1.68, 2.62, 2.12, 0.78, 1.6, { tint: 0x55606a, bevel: 0.06 }); for (const e of [-1, 1]) { for (const d of [1.84, 3.38]) r.box("enamel", e * 1.05, 1.68, d, 0.09, 0.8, 0.1, { tint: c, solid: false }); r.box("lampWarm", e * 0.85, 0.95, 3.66, 0.3, 0.2, 0.04, { solid: false, tint: 0x555555 }); r.box("enamel", e * 1.28, 1.75, 3.3, 0.06, 0.4, 0.22, { tint: DARK, solid: false }); }
-  r.box("enamel", 0, 2.44, 2.62, 2.24, 0.14, 1.78, { tint: c, bevel: 0.06 }); r.box("enamel", 0, 0.45, 3.72, 2.4, 0.28, 0.16, { tint: 0xb9b2a2 }); for (let i = 0; i < 4; i++) r.box("enamel", 0, 0.95 + i * 0.13, 3.66, 1.1, 0.05, 0.03, { tint: DARK, solid: false }); r.box("enamel", 0, 1.15, 1.6, 2.4, 1.1, 0.1, { tint: DARK });
+  instead(k, () => {
+    for (const e of [-1, 1]) for (const d of [-2.7, -1.6, 2.7]) { r.tube("rubber", [e * 0.85, 0.52, d], [e * 1.2, 0.52, d], 0.52, 0x6a6a6a, true, 20); r.tube("enamel", [e * 1.18, 0.52, d], [e * 1.22, 0.52, d], 0.26, 0xb9b2a2, false, 14); }
+    for (const e of [-0.45, 0.45]) r.box("enamel", e, 0.6, -0.4, 0.16, 0.3, 7, { tint: DARK }); r.box("enamel", 0, 0.92, -1.2, 2.5, 0.2, 5.4, { tint: DARK }); r.box("wood", 0, 1.12, -1.2, 2.44, 0.06, 5.34); for (const e of [-1, 1]) for (let i = 0; i < 6; i++) r.box("enamel", e * 1.26, 0.95, -3.6 + i, 0.05, 0.24, 0.1, { tint: 0xb9b2a2, solid: false });
+    r.box("enamel", 0, 0.7, 2.7, 2.3, 1.0, 1.9, { tint: c, bevel: 0.1 }); r.box("granite", 0, 1.68, 2.62, 2.12, 0.78, 1.6, { tint: 0x55606a, bevel: 0.06 }); for (const e of [-1, 1]) { for (const d of [1.84, 3.38]) r.box("enamel", e * 1.05, 1.68, d, 0.09, 0.8, 0.1, { tint: c, solid: false }); r.box("lampWarm", e * 0.85, 0.95, 3.66, 0.3, 0.2, 0.04, { solid: false, tint: 0x555555 }); r.box("enamel", e * 1.28, 1.75, 3.3, 0.06, 0.4, 0.22, { tint: DARK, solid: false }); }
+    r.box("enamel", 0, 2.44, 2.62, 2.24, 0.14, 1.78, { tint: c, bevel: 0.06 }); r.box("enamel", 0, 0.45, 3.72, 2.4, 0.28, 0.16, { tint: 0xb9b2a2 }); for (let i = 0; i < 4; i++) r.box("enamel", 0, 0.95 + i * 0.13, 3.66, 1.1, 0.05, 0.03, { tint: DARK, solid: false }); r.box("enamel", 0, 1.15, 1.6, 2.4, 1.1, 0.1, { tint: DARK });
+  }, (g) => drawTruck(g, [x, y, z], yaw));
   block(k, ...r.at(0, 1.18, 0.2), 1.9, 1.35, 2.0, yaw + 0.03); block(k, ...r.at(0, 1.18, -2.5), 1.8, 1.15, 1.7, yaw - 0.05);
 }
 /** Guyed derrick: the thing you steer by. */
@@ -453,11 +496,11 @@ function derrick(k: Kit, x: number, z: number) {
     const p = (t: number, i: number): V3 => { const g = w * (0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, Math.max(0, t)))), e = [[-1, -1], [1, -1], [1, 1], [-1, 1]][i & 3]!; return [0, 1, 2].map((q) => a[q]! + d[q]! * t + uu[q]! * e[0]! * g + v[q]! * e[1]! * g) as V3; };
     for (let j = 0; j < n; j++) for (let i = 0; i < 4; i++) { tube(k, "enamel", p(j / n, i), p((j + 1) / n, i), 0.05, RUST, false, 6); tube(k, "enamel", p(j / n, i), p((j + 1) / n, i + 1), 0.026, RUST, false, 5); }
   };
-  k.box("concrete", x, 0, z, 2.2, 0.5, 2.2, { bevel: 0.05 }); k.cyl("enamel", x, 0.5, z, 0.7, 0.6, 0.35, 20, { tint: DARK }); k.box("enamel", x, 0.8, z, 0.8, 2.2, 0.8, { tint: RUST, solid: true });
+  k.box("concrete", x, 0, z, 2.2, 0.5, 2.2, { bevel: 0.05 }); instead(k, () => { k.cyl("enamel", x, 0.5, z, 0.7, 0.6, 0.35, 20, { tint: DARK }); k.box("enamel", x, 0.8, z, 0.8, 2.2, 0.8, { tint: RUST, solid: true }); }, (g) => derrickFoot(g, x, z));
   lattice([x, 1, z], [x + 0.01, H, z], 0.42, 14); const tip: V3 = [x - 6.4, 10.6, z + 9.5]; lattice([x - 0.5, 1.6, z + 0.7], tip, 0.36, 12);
-  k.cyl("enamel", x, H, z, 0.35, 0.35, 0.3, 14, { tint: DARK, solid: false }); for (const e of [-0.12, 0.12]) k.cable([x + e, H + 0.1, z], [tip[0] + e, tip[1], tip[2]], 0.15, 0.016);
-  for (const p of [[27.2, 8.9, -52], [27.2, 8.9, -26], [-8, 8.9, -END - 0.2], [18, 8.9, -END - 0.2]] as V3[]) k.cable([x, H + 0.15, z], p, 0.35, 0.016);
-  for (const e of [-0.1, 0.1]) k.cable([tip[0] + e, tip[1] - 0.1, tip[2]], [tip[0] + e, 6.2, tip[2]], 0, 0.014); k.box("enamel", tip[0], 5.8, tip[2], 0.4, 0.5, 0.24, { tint: YELLOW, solid: false }); tube(k, "enamel", [tip[0], 5.35, tip[2]], [tip[0], 5.85, tip[2]], 0.05, DARK);
+  k.cyl("enamel", x, H, z, 0.35, 0.35, 0.3, 14, { tint: DARK, solid: false }); for (const e of [-0.12, 0.12]) lead(k, [x + e, H + 0.1, z], [tip[0] + e, tip[1], tip[2]], 0.15, 0.016);
+  for (const p of [[27.2, 8.9, -52], [27.2, 8.9, -26], [-8, 8.9, -END - 0.2], [18, 8.9, -END - 0.2]] as V3[]) lead(k, [x, H + 0.15, z], p, 0.35, 0.016);
+  for (const e of [-0.1, 0.1]) lead(k, [tip[0] + e, tip[1] - 0.1, tip[2]], [tip[0] + e, 6.2, tip[2]], 0, 0.014); k.box("enamel", tip[0], 5.8, tip[2], 0.4, 0.5, 0.24, { tint: YELLOW, solid: false }); tube(k, "enamel", [tip[0], 5.35, tip[2]], [tip[0], 5.85, tip[2]], 0.05, DARK);
   guard(x, 0, z, 1.1, 1.1, 1);
 }
 
@@ -480,14 +523,24 @@ function beyond(k: Kit) {
   for (const s of [1, -1]) for (let x = -24; x <= 26; x += k.rand(5, 10)) { ledge(x, 8.85, s * 60.6); ledge(x + 3, 14.75, s * 66.4); ledge(x, 22, s * 74); }
   peaks(k);
 }
-/** A dark flame of a tree: a core, and sprays of foliage closing up around it. */
+/** A dark flame of a tree, drawn as one lumpy skin with a few sprays standing off it. What the bake and the dice know is the core and 24 spindles it used to be made of. */
 function cypress(k: Kit, x: number, y: number, z: number, h: number) {
-  const greens = [0x2c4326, 0x3a5530, 0x243a24, 0x456238], fat = h * k.rand(0.075, 0.1); k.cyl("wood", x, y - 0.3, z, 0.13, 0.1, h * 0.16 + 0.3, 6, { solid: false });
-  k.cyl("rubble", x, y + h * 0.07, z, fat * 0.7, fat * 0.8, h * 0.4, 7, { solid: false, tint: greens[2], caps: false }); k.cyl("rubble", x, y + h * 0.47, z, fat * 0.8, 0.02, h * 0.5, 7, { solid: false, tint: greens[2], caps: false });
-  for (let i = 0; i < 24; i++) {
-    const t = i / 24, a = i * 2.4 + k.rand(-0.4, 0.4), w = fat * Math.sin(Math.PI * Math.min(1, 0.2 + t * 0.85)) ** 0.7, q = w * 0.62, y0 = y + h * (0.05 + t * 0.68), l = h * k.rand(0.24, 0.36);
-    tuft(k, [x + Math.cos(a) * q, y0, z + Math.sin(a) * q], [x + Math.cos(a) * q * 0.75, y0 + l, z + Math.sin(a) * q * 0.75], w * k.rand(0.36, 0.52), k.pick(greens));
-  }
+  const greens = [0x2c4326, 0x3a5530, 0x243a24, 0x456238], fat = h * k.rand(0.075, 0.1);
+  instead(k, () => {
+    k.cyl("wood", x, y - 0.3, z, 0.13, 0.1, h * 0.16 + 0.3, 6, { solid: false });
+    k.cyl("rubble", x, y + h * 0.07, z, fat * 0.7, fat * 0.8, h * 0.4, 7, { solid: false, tint: greens[2], caps: false }); k.cyl("rubble", x, y + h * 0.47, z, fat * 0.8, 0.02, h * 0.5, 7, { solid: false, tint: greens[2], caps: false });
+    for (let i = 0; i < 24; i++) {
+      const t = i / 24, a = i * 2.4 + k.rand(-0.4, 0.4), w = fat * Math.sin(Math.PI * Math.min(1, 0.2 + t * 0.85)) ** 0.7, q = w * 0.62, y0 = y + h * (0.05 + t * 0.68), l = h * k.rand(0.24, 0.36);
+      tuft(k, [x + Math.cos(a) * q, y0, z + Math.sin(a) * q], [x + Math.cos(a) * q * 0.75, y0 + l, z + Math.sin(a) * q * 0.75], w * k.rand(0.36, 0.52), k.pick(greens));
+    }
+  }, (g) => {
+    const l = luck([x, y, z], 7), s = l(0, 50), lean = l(-0.03, 0.03), leaf = [rgb(0x31482a), rgb(0x3d5a32), rgb(0x54733e)], line: [number, number][] = [[0.4, 0.05], [0.86, 0.13], [1.08, 0.26], [1.12, 0.4], [0.98, 0.55], [0.76, 0.69], [0.5, 0.82], [0.25, 0.92], [0, 1.02]];
+    lathe(g, "wood", [x, y - 0.3, z], [[0.13, 0], [0.1, h * 0.1 + 0.3]], { seg: 5 });
+    // clumps wind up round it, light where they stick out and dark in between
+    const clump = (u: number, j: number) => 0.5 + 0.5 * Math.sin(u * Math.PI * 2 * 3 + j * 2.1 + s) * Math.cos(u * Math.PI * 2 * 2 - j * 1.7 + s * 2);
+    lathe(g, "rubble", [x, y, z], line.map(([r, t]) => [r * fat, t * h]), { seg: 10, yaw: s, roll: lean, dent: (u, j) => 0.68 + 0.4 * clump(u, j) + (hash(Math.round(u * 10) + s, j) - 0.5) * 0.5, tint: (u, j) => { const c = clump(u, j), a = leaf[c > 0.55 ? 1 : 0]!, b = leaf[c > 0.8 ? 2 : 1]!, m = Math.min(1, Math.max(0, c * (0.7 + j * 0.05) + (hash(Math.round(u * 10) + s, j) - 0.5) * 0.9)); return [0, 1, 2].map((i) => a[i]! * (1 - m) * 0.35 + b[i]! * m * 1.15) as V3; } });
+    for (let i = 0; i < 4; i++) { const a = i * 2.4 + s, t = 0.1 + i * 0.17 + l(-0.03, 0.03), q = fat * Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.85)) * 0.8, y0 = y + h * t, o: [number, number] = [Math.cos(a) * q, Math.sin(a) * q]; tuft(g, [x + o[0], y0, z + o[1]], [x + o[0] * 1.15, y0 + h * l(0.16, 0.26), z + o[1] * 1.15], fat * l(0.26, 0.42), l.pick(greens)); }
+  });
 }
 /** Spindle: thickest a third of the way up, pointed at both ends. */
 function tuft(k: Kit, a: V3, b: V3, r: number, tint: number) {
@@ -513,6 +566,8 @@ function build(k: Kit) {
   posts.length = 0; drift = 0;
   pit(k); west(k); crane(k); east(k); yards(k); beyond(k);
   k.clip(-34, 28, 14.8, 17, -60, 60); k.clip(-34, -26.95, 13.9, 17, -60, 60); k.clip(26.95, 35, 8.86, 17, -64, 64); k.clip(26.62, 27.1, 0, 8.9, -23.2, 23.2); for (const s of [1, -1]) k.clip(-34, 35, 8.86, 17, ...span(s * (END - 0.05), s * 64));
+  // enamel is done in the scan of concrete, pits and all. Painted steel isn't pitted, and what's left of the rubber can share a draw with the tyres
+  merge(k, "enamel", "paint"); merge(k, "rubber", "tyre"); merge(k, "panel", "paint");
 }
 
 const quarry: MapPlan = {
