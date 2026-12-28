@@ -13,6 +13,7 @@ import { bale, barriers, bench, campfire, crates, fence, level, tent } from "../
 import { CREAM, HELTER, MUSTARD, NAVY, RED, TEAL, dodgems, helter, tentTop } from "./fairground/rides";
 import { balloons, booth, bunting, cableRun, festoon, hoopla, living, machine, payBox, striker } from "./fairground/stands";
 import { gallopers } from "./fairground/gallopers";
+import { afar } from "./fairground/afar";
 import { globe, shade } from "./fairground/toys";
 
 /*
@@ -99,9 +100,9 @@ function middle(k: Kit) {
   signboard({ k, side: "x+", at: -7.28 }, "DODGEMS", 4.6, ROOF + 0.16, 0.5, { board: paint("paint", NAVY) }); signboard({ k, side: "x+", at: -7.28 }, "DODGEMS", -4.6, ROOF + 0.16, 0.5, { board: paint("paint", NAVY) });
   // the village the fair has come to
   // nobody can get round behind these houses, so their backs aren't drawn, and from here nobody can see a rounded edge
-  for (const s of [-1, 1]) { for (const [z0, z1, style] of [[-30, -20, "cottage"], [-15, -4, "timbered"], [2, 12, "cottage"], [18, 29, "timbered"]] as const) pare(k, () => plainly(k, () => mass(k, { x0: s > 0 ? 40 : -50, x1: s > 0 ? 50 : -40, z0: z0 + s * 3, z1: z1 + s * 3, style, floors: 2, faces: [s > 0 ? "x-" : "x+", "z-", "z+"], ridge: "z", lit: 0.5 })), (x) => x * s > 0.3); for (const x of [-26, 14]) pare(k, () => plainly(k, () => mass(k, { x0: x, x1: x + 13, z0: s > 0 ? 58 : -67, z1: s > 0 ? 67 : -58, style: "cottage", floors: 2, faces: [s > 0 ? "z-" : "z+", "x-", "x+"], ridge: "x", lit: 0.5 })), (_x, _y, z) => z * s > 0.3); }
-  church(k, -16, 74); const trees: [number, number][] = [[27, -34], [28, -10], [30, 14], [26, 32], [-28, -36], [-29, -18], [-27, 14], [-30, 33], [-8, 44], [9, 47], [24, 45], [-24, 48], [6, -46], [-12, -45], [22, -48], [34, 34], [-36, 2], [36, -22]]; for (const [x, z] of trees) broadleaf(k, [x, 0, z], { h: k.rand(9, 14) });
-  for (const [x, z, a] of [[25, 6, 0.1], [25.4, -16, 3.1], [-25.2, 27, 0.05], [-25, -28, 3.2]] as const) pare(k, () => plainly(k, () => boxTruck(k, [x, 0, z], a, { tint: k.pick([RED, NAVY, MUSTARD]), box: 0xe8dcc0 })), (nx, ny) => nx * x > 20 || ny < -0.9); tufts(k, land, [-40, 40], [-55, 55], 900, { size: 0.8, ok: (x, z) => Math.abs(x) > W + 0.4 || Math.abs(z) > END + 0.4 }); tufts(k, land, [-20, 20], [-33, 33], 260, { size: 0.55, ok: (x, z) => Math.abs(z) > 22 && Math.abs(x) > 3 });
+  for (const s of [-1, 1]) { for (const [z0, z1, style] of [[-30, -20, "cottage"], [-15, -4, "timbered"], [2, 12, "cottage"], [18, 29, "timbered"]] as const) afar(k, () => plainly(k, () => mass(k, { x0: s > 0 ? 40 : -50, x1: s > 0 ? 50 : -40, z0: z0 + s * 3, z1: z1 + s * 3, style, floors: 2, faces: [s > 0 ? "x-" : "x+", "z-", "z+"], ridge: "z", lit: 0.5 })), 0.09); for (const x of [-26, 14]) afar(k, () => plainly(k, () => mass(k, { x0: x, x1: x + 13, z0: s > 0 ? 58 : -67, z1: s > 0 ? 67 : -58, style: "cottage", floors: 2, faces: [s > 0 ? "z-" : "z+", "x-", "x+"], ridge: "x", lit: 0.5 })), 0.09); }
+  church(k, -16, 74); const trees: [number, number][] = [[27, -34], [28, -10], [30, 14], [26, 32], [-28, -36], [-29, -18], [-27, 14], [-30, 33], [-8, 44], [9, 47], [24, 45], [-24, 48], [6, -46], [-12, -45], [22, -48], [34, 34], [-36, 2], [36, -22]]; for (const [x, z] of trees) afar(k, () => broadleaf(k, [x, 0, z], { h: k.rand(9, 14) }), 0);
+  for (const [x, z, a] of [[25, 6, 0.1], [25.4, -16, 3.1], [-25.2, 27, 0.05], [-25, -28, 3.2]] as const) afar(k, () => plainly(k, () => boxTruck(k, [x, 0, z], a, { tint: k.pick([RED, NAVY, MUSTARD]), box: 0xe8dcc0 }))); tufts(k, land, [-40, 40], [-55, 55], 900, { size: 0.8, ok: (x, z) => Math.abs(x) > W + 0.4 || Math.abs(z) > END + 0.4 }); tufts(k, land, [-20, 20], [-33, 33], 260, { size: 0.55, ok: (x, z) => Math.abs(z) > 22 && Math.abs(x) > 3 });
   horizon(k, "hills", { r: 170, tint: 0xa8b8a0 }); hemIn(k, [-W - 0.15, W + 0.15], [-END - 0.15, END + 0.15], 28, -2);
 }
 /** Builds with every edge left sharp, for what's only ever seen from a long way off. What's solid is the same either way. */
