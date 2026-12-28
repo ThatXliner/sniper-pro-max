@@ -152,7 +152,7 @@ function roof(h: Half, r: Roof) {
     const alongZ = side[0] === "x", [a, b] = alongZ ? [z0, z1] : [x0 + T, x1 - T], e = side[1] === "0" ? 1 : -1, c = (alongZ ? r[side as "x0"] : r[side as "z0"]) + (e * T) / 2;
     // the strip under the parapet, so a gap in it is a clean threshold
     const edge: Opts = { bevel: 0, tint: 0xd8cfc6, draw: { min: [0, 0.008, 0], max: [0, 0.008, 0] } };
-    if (alongZ) h.slab("concrete", c - T / 2, c + T / 2, y - 0.26, y, a, b, edge); else h.slab("concrete", a, b, y - 0.26, y, c - T / 2, c + T / 2, { ...edge, draw: { min: [0, 0.008, e * h.s > 0 ? -0.035 : 0], max: [0, 0.008, e * h.s < 0 ? 0.035 : 0] } });
+    if (alongZ) h.slab("concrete", c - T / 2, c + T / 2, y - 0.26, y, a, b, { ...edge, draw: { min: [e * h.s > 0 ? -0.035 : 0, 0.008, 0], max: [e * h.s < 0 ? 0.035 : 0, 0.008, 0] } }); else h.slab("concrete", a, b, y - 0.26, y, c - T / 2, c + T / 2, { ...edge, draw: { min: [0, 0.008, e * h.s > 0 ? -0.035 : 0], max: [0, 0.008, e * h.s < 0 ? 0.035 : 0] } });
     if (r.bare?.includes(side)) continue;
     h.wall(r.paint.surf, alongZ ? "z" : "x", c, a, b, y, y + PH, T, gaps, { tint: r.paint.tint });
     let cur = a; for (const g of [...gaps.sort((m, n) => m.at - n.at), { at: b + 1, w: 2, h: 0 }]) { const end = Math.min(b, g.at - g.w / 2); if (end - cur > 0.2) { if (alongZ) h.slab("concrete", c - T / 2 - 0.05, c + T / 2 + 0.05, y + PH, y + PH + 0.07, cur, end, { bevel: 0.02, tint: STONE }); else h.slab("concrete", cur, end, y + PH, y + PH + 0.07, c - T / 2 - 0.05, c + T / 2 + 0.05, { bevel: 0.02, tint: STONE }); } cur = g.at + g.w / 2; }
@@ -599,7 +599,7 @@ function party(h: Half) {
 /** Low corner building by the hotel: a cafe in the street, pigeons or washing on the roof, a shack up in the corner. */
 function corner(h: Half, p: Paint) {
   const N = h.s > 0, k = h.k, X0 = 11, X1 = 24, Z0 = -7, Z1 = 13, I = 17.5, C = -3.2, o = { bevel: 0, tint: p.tint };
-  h.slab(p.surf, I, X1, ST, C, Z0 + 0.24, Z1 - 0.24, o); h.slab(p.surf, X0 + 0.24, I, ST, C, 4, Z1 - 0.24, o); h.slab(p.surf, X0 + 0.24, 13.75, ST, C, Z0 + 0.24, -5, o); h.slab(p.surf, 15.25, I, ST, C, Z0 + 0.24, -5, o); h.slab(p.surf, 13.75, 15.25, ST + 2.3, C, Z0 + 0.24, -5, o);
+  h.slab(p.surf, I, X1, ST, C, Z0 + 0.24, Z1 - 0.24, { ...o, draw: N ? { min: [0.018, 0, 0] } : { max: [-0.018, 0, 0] } }); h.slab(p.surf, X0 + 0.24, I, ST, C, 4, Z1 - 0.24, o); h.slab(p.surf, X0 + 0.24, 13.75, ST, C, Z0 + 0.24, -5, o); h.slab(p.surf, 15.25, I, ST, C, Z0 + 0.24, -5, o); h.slab(p.surf, 13.75, 15.25, ST + 2.3, C, Z0 + 0.24, -5, o);
   h.slab(p.surf, X0 + 0.24, X1, C, -0.26, Z0 + 0.24, Z1 - 0.24, o);
   const doors: Opening[] = [{ at: 2.2, w: 1.6, h: 2.3 }, { at: -3.3, w: 1.6, h: 2.3 }, { at: -0.55, w: 2.9, h: 1.55, sill: 0.95 }], back: Opening[] = [{ at: 14.5, w: 1.5, h: 2.3 }];
   facade({ h, side: "x-", at: X0, a: Z0, b: Z1, y0: ST, y1: 0, paint: p, rows: [-2.1], holes: doors, balconies: 0.4, skip: [[-7, -6.8]] });
@@ -607,7 +607,7 @@ function corner(h: Half, p: Paint) {
   const west: Face = { h, side: "x-", at: X0 }, south: Face = { h, side: "z-", at: Z0 }; cornice(west, Z0, Z1, 0); cornice({ h, side: "z+", at: Z1 }, X0, X1, 0); cornice(south, X0, X1, 0, 0.12);
   for (const g of doors) surround(west, g.at, ST + (g.sill ?? 0), g.w, g.h, !!g.sill, 0.24); surround(south, 14.5, ST, 1.5, 2.3, false, 0.24); on(west, TRIM, 3, -3.05, 0.03, 20, 0.14, 0.08, { tint: STONE });
   // cafe
-  h.slab("floorTile", X0, I, ST - 0.02, ST + 0.012, -5, 4, { bevel: 0, tint: h.by(0xd8b0a0, 0xa8c0b8) }); h.slab("limewash", X0 + 0.24, I, C - 0.05, C, -5, 4, { bevel: 0, tint: 0xf0e4d0 });
+  h.slab("floorTile", X0, I, ST - 0.02, ST + 0.012, -5, 4, { bevel: 0, tint: h.by(0xd8b0a0, 0xa8c0b8) }); h.slab("limewash", X0 + 0.24, I, C - 0.05, C, -5, 4, { bevel: 0, tint: 0xf0e4d0, draw: N ? { max: [0.018, 0, 0.018] } : { min: [-0.018, 0, -0.018] } });
   for (const [m, y0, y1, t] of [["whiteTile", ST, -4.7, h.by(0xc8e0d4, 0xe8d0b0)], ["limewash", -4.7, C, 0xf0d8b8]] as const) {
     lining(h, m, t, "z", X0 + 0.27, -5, 4, y0, y1, doors.map((g) => ({ ...g, sill: ST + (g.sill ?? 0) - y0 })).filter((g) => g.sill + g.h > 0).map((g) => (g.sill < 0 ? { ...g, sill: 0, h: g.h + g.sill } : g))); h.slab(m, I - 0.05, I, y0, y1, -5, 4, { bevel: 0, tint: t }); h.slab(m, X0 + 0.3, I - 0.05, y0, y1, 3.95, 4, { bevel: 0, tint: t });
     h.wall(m, "x", -4.975, X0 + 0.3, I - 0.05, y0, y1, 0.05, [{ at: 14.5, w: 1.5, h: m === "whiteTile" ? 1.3 : 1.0 }], { tint: t });

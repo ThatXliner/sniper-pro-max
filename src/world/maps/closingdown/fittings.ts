@@ -51,7 +51,7 @@ export function skylight(k: Kit, z0: number, z1: number, line: V2[], gone: strin
 export interface Unit { /** where its middle is along the wall */ at: number; w: number; high: number; y: number; open: boolean; board: Paint; shutter: number }
 /** A shop front in a wall: pilasters, a board for its name, and a shutter that's either down or stuck half way. */
 export function shopfront(f: Face, u: Unit) {
-  const W = u.w, [a, b] = [u.at - W / 2, u.at + W / 2], H = 3.2; for (const e of [a, b]) on(f, "limewash", e, u.y, 0.06, 0.6, u.high, 0.14, { tint: 0xe8dcc8 });
+  const W = u.w, [a, b] = [u.at - W / 2, u.at + W / 2], H = 3.2; for (const e of [a, b]) on(f, "limewash", e, u.y, 0.06, 0.6, u.high, 0.14, { tint: 0xe8dcc8, draw: { min: [0, 0, -0.018], max: [0, 0, 0.018] } });
   on(f, u.board.surf, u.at, u.y + H, 0.08, W - 0.6, 0.85, 0.16, { tint: u.board.tint, bevel: 0.02 }); on(f, "enamel", u.at, u.y + H - 0.06, 0.1, W - 0.6, 0.06, 0.22, { tint: DARK });
   { const l = luck([u.at, u.y, f.at]); seen(f.k, (k) => { const q = { ...f, k }; for (const e of [a, b]) { on(q, "limewash", e, u.y, 0.08, 0.68, 0.3, 0.16, { tint: 0x8a7a68 }); on(q, "limewash", e, u.y + H - 0.12, 0.08, 0.66, 0.1, 0.17, { tint: 0xf4ead8 }); } if (!u.open) { for (const e of [-1, 1]) { on(q, "paint", u.at + e * W * 0.3, u.y + 0.06, 0.11, 0.16, 0.1, 0.03, { tint: 0xb8bec2 }); on(q, "paint", u.at + e * W * 0.3 + 0.02, u.y + 0.02, 0.135, 0.06, 0.07, 0.03, { tint: 0xc8a040 }); } on(q, "paint", u.at + l(-2, 2), u.y + 0.45, 0.07, 0.3, 0.05, 0.03, { tint: DARK }); } }); }
   if (!u.open) { on(f, "shutter", u.at, u.y, 0.03, W - 0.6, H, 0.06, { tint: u.shutter }); on(f, "enamel", u.at, u.y, 0.07, W - 0.6, 0.1, 0.06, { tint: DARK }); return; }
