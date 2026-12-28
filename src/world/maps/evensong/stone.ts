@@ -23,7 +23,7 @@ export function cut(g: Kit, s: SurfaceId, [x, y, z, w, h, d]: Box, o: Cut = {}) 
     for (let e = 0; e < 4; e++) { const j = ids[e]! * 3; vertex(b, PLACED[j]!, PLACED[j + 1]!, PLACED[j + 2]!, nx, ny, nz, (LOCAL[j + ua]! + ou) / tile, (LOCAL[j + va]! + ov) / tile, c); } b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
 }
-const LOCAL = new Float64Array(24), PLACED = new Float64Array(24);
+const LOCAL: number[] = Array(24).fill(0.5), PLACED: number[] = Array(24).fill(0.5);
 const SIDES = CORNERS;
 /** What feet, bullets and the bake know of a box that's drawn some other way: just what `k.box` would have told them, in the same order. */
 export function ghost(k: Kit, s: SurfaceId, [x, y, z, w, h, d]: Box, o: { yaw?: number; pitch?: number; roll?: number; tint?: number; solid?: boolean } = {}) {
@@ -31,11 +31,9 @@ export function ghost(k: Kit, s: SurfaceId, [x, y, z, w, h, d]: Box, o: { yaw?: 
   for (let i = 0; i < 8; i++) { const lx = i & 1 ? hx : -hx, ly = i & 2 ? hy : -hy, lz = i & 4 ? hz : -hz; P.push([x + R.x(lx, ly, lz), cy + R.y(lx, ly, lz), z + R.z(lx, ly, lz)]); }
   for (const q of SIDES) { k.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, hard); k.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, hard); }
 }
-class Nowhere extends Array<number> { override push() { return 0; } }
-const nowhere: Batch = { pos: new Nowhere(), nor: new Nowhere(), uv: new Nowhere(), col: new Nowhere(), idx: new Nowhere() };
-class Unkept extends Map<SurfaceId, Batch> { override get() { return nowhere; } }
-/** Builds for feet, bullets, the bake and the dice, and doesn't so much as work out a picture. */
-export function untold(k: Kit, make: () => void) { const drawn = k.batches; k.batches = new Unkept(); try { make(); } finally { k.batches = drawn; } }
+const scrap = new Map<SurfaceId, Batch>();
+/** Builds for feet, bullets, the bake and the dice, and throws the picture away. The lists it draws into are ordinary ones used again and again: a list with a `push` of its own made every other list in the build slower. */
+export function untold(k: Kit, make: () => void) { const drawn = k.batches; k.batches = scrap; try { make(); } finally { k.batches = drawn; for (const b of scrap.values()) b.pos.length = b.nor.length = b.uv.length = b.col.length = b.idx.length = 0; } }
 /** Keeps `was` for feet, bullets, the bake and the dice, and shows `now` in its place. */
 export const instead = (k: Kit, was: () => void, now: (g: Kit) => void) => { untold(k, was); seen(k, now); };
 /** Draws with `now` what `k` would have drawn as a plain box. */
@@ -82,8 +80,8 @@ export function spin(g: Kit, m: Paint, at: V3, line: readonly V2[], o: { seg?: n
   }
 }
 /** Corners of a square with its own corners off, as so much of its half side and so much of that less the cut, for x and then z. */
-const OCT = [[1, 0, 0, -1], [1, 0, 0, 1], [0, 1, 1, 0], [0, -1, 1, 0], [-1, 0, 0, 1], [-1, 0, 0, -1], [0, -1, -1, 0], [0, 1, -1, 0]] as const, rings = new Map<number, Float64Array>();
-const ring = (n: number) => { let q = rings.get(n); if (!q) { q = new Float64Array(n * 2 + 2); for (let i = 0; i <= n; i++) { const a = ((i % n) / n) * Math.PI * 2; q[i * 2] = Math.cos(a); q[i * 2 + 1] = Math.sin(a); } rings.set(n, q); } return q; };
+const OCT = [[1, 0, 0, -1], [1, 0, 0, 1], [0, 1, 1, 0], [0, -1, 1, 0], [-1, 0, 0, 1], [-1, 0, 0, -1], [0, -1, -1, 0], [0, 1, -1, 0]] as const, rings = new Map<number, number[]>();
+const ring = (n: number) => { let q = rings.get(n); if (!q) { q = []; for (let i = 0; i <= n; i++) { const a = ((i % n) / n) * Math.PI * 2; q[i * 2] = Math.cos(a); q[i * 2 + 1] = Math.sin(a); } rings.set(n, q); } return q; };
 
 /** `stain` with `mossy`, worked out in numbers, for things with a great many corners. */
 export function mossed(k: Kit, l: Luck, y0: number, high: number, much: number, make: () => void) {
