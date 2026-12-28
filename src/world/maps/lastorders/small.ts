@@ -1,5 +1,5 @@
 /** Small painted things, all on the `drinks` sheet: one draw call for the lot, any colour, and light of their own where they have some. Drawn only. */
-import type { Kit } from "../../kit";
+import { linear, vertex, type Kit } from "../../kit";
 import { DRINK_PARTS, DRINK_SHEET, type DrinkCell, type DrinkPart } from "../../marks";
 import { add, batch, cross, dot, frame, rgb, sub, unit, type V2, type V3 } from "../../parts/mesh";
 import { lathe, turned, type Lathe, type Turn } from "../../parts/hand";
@@ -14,20 +14,23 @@ export function as(g: Kit, part: DrinkPart, make: () => void, lit: Lit = 1) {
 export const round = (g: Kit, part: DrinkPart, at: V3, line: readonly V2[], o: Lathe = {}, lit: Lit = 1) => as(g, part, () => lathe(g, "drinks", at, line, o), lit);
 /** A flat face, turned to look along `n`. Give it a `cell` for a picture, with its corners from the bottom left round. */
 export function face(g: Kit, pts: readonly V3[], n: V3 | readonly V3[], tint: number | readonly number[], lit: number | readonly number[] = 1, part: DrinkPart = "plain", cell?: DrinkCell) {
-  const b = batch(g, "drinks"), fade = (b.fade ??= []), base = b.pos.length / 3, many = Array.isArray(n[0]), N = pts.map((_, i) => (many ? (n as readonly V3[])[i]! : (n as V3))), [x, y, w, h] = cell ?? DRINK_PARTS[part], back = dot(cross(sub(pts[1]!, pts[0]!), sub(pts[2]!, pts[0]!)), N[0]!) < 0;
-  pts.forEach((p, i) => { const e = 1.5, s = cell ? (i === 1 || i === 2 ? w - e : e) : w / 2, t = cell ? (i > 1 ? e : h - e) : h / 2; b.pos.push(...p); b.nor.push(...N[i]!); b.uv.push((x + s) / DRINK_SHEET, 1 - (y + t) / DRINK_SHEET); b.col.push(...rgb(typeof tint === "number" ? tint : tint[i]!)); fade.push(typeof lit === "number" ? lit : lit[i]!); });
-  for (let i = 1; i < pts.length - 1; i++) { /* the inside of a tight bend folds over itself: that half is behind the rest, so it goes */ if (i > 1 && dot(cross(sub(pts[i]!, pts[0]!), sub(pts[i + 1]!, pts[0]!)), N[0]!) < 0 !== back) continue; b.idx.push(base, base + (back ? i + 1 : i), base + (back ? i : i + 1)); }
+  // thousands of these in a map, so it works in plain numbers and makes no lists
+  const b = batch(g, "drinks"), fade = (b.fade ??= []), base = b.pos.length / 3, each = typeof n[0] === "number" ? null : (n as readonly V3[]), one = each ? each[0]! : (n as V3), [x, y, w, h] = cell ?? DRINK_PARTS[part], a = pts[0]!, count = pts.length;
+  for (let i = 0; i < count; i++) { const p = pts[i]!, q = each ? each[i]! : one, c = linear(typeof tint === "number" ? tint : tint[i]!), s = cell ? (i === 1 || i === 2 ? w - 1.5 : 1.5) : w / 2, t = cell ? (i > 1 ? 1.5 : h - 1.5) : h / 2; vertex(b, p[0], p[1], p[2], q[0], q[1], q[2], (x + s) / DRINK_SHEET, 1 - (y + t) / DRINK_SHEET, c); fade.push(typeof lit === "number" ? lit : lit[i]!); }
+  const side = (p: V3, q: V3) => { const ux = p[0] - a[0], uy = p[1] - a[1], uz = p[2] - a[2], vx = q[0] - a[0], vy = q[1] - a[1], vz = q[2] - a[2]; return (uy * vz - uz * vy) * one[0] + (uz * vx - ux * vz) * one[1] + (ux * vy - uy * vx) * one[2]; }, back = side(pts[1]!, pts[2]!) < 0;
+  for (let i = 1; i < count - 1; i++) { /* the inside of a tight bend folds over itself: that half is behind the rest, so it goes */ if (i > 1 && side(pts[i]!, pts[i + 1]!) < 0 !== back) continue; b.idx.push(base, base + (back ? i + 1 : i), base + (back ? i : i + 1)); }
 }
 export interface Spot { put: Turn; way: Turn }
 /** A place to build round, turned. */
 export const at = (p: V3, yaw = 0, pitch = 0, roll = 0): Spot => turned(p, yaw, pitch, roll);
 /** One thing set down on another. */
 export const on2 = (s: Spot, p: V3, yaw = 0, pitch = 0, roll = 0): Spot => { const t = turned(p, yaw, pitch, roll); return { put: (q) => s.put(t.put(q)), way: (q) => s.way(t.way(q)) }; };
-const SIX: readonly (readonly [V3, V3, V3])[] = [[[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]];
+const CORNERS: readonly V3[] = [[-1, -1, -1], [1, -1, -1], [-1, 1, -1], [1, 1, -1], [-1, -1, 1], [1, -1, 1], [-1, 1, 1], [1, 1, 1]];
+const SIX: readonly { name: string; n: V3; at: readonly [number, number, number, number] }[] = [{ name: "x+", n: [1, 0, 0], at: [5, 1, 3, 7] }, { name: "x-", n: [-1, 0, 0], at: [0, 4, 6, 2] }, { name: "y+", n: [0, 1, 0], at: [6, 7, 3, 2] }, { name: "y-", n: [0, -1, 0], at: [0, 1, 5, 4] }, { name: "z+", n: [0, 0, 1], at: [4, 5, 7, 6] }, { name: "z-", n: [0, 0, -1], at: [1, 0, 2, 3] }];
 /** A plain block, `x` and `z` its middle and `y` its underside. `skip` names the faces nobody sees: "x+", "x-", "y+", "y-", "z+", "z-". Without its underside unless told, so 10 triangles. `foot` is how dark it gets at the bottom. */
 export function block(g: Kit, s: Spot, x: number, y: number, z: number, w: number, h: number, d: number, tint: number, o: { part?: DrinkPart; skip?: string; lit?: number; foot?: number } = {}) {
-  const half: V3 = [w / 2, h / 2, d / 2], c: V3 = [x, y + h / 2, z], skip = o.skip ?? "y-", lit = o.lit ?? 1, foot = o.foot ?? lit;
-  SIX.forEach(([n, a, b], i) => { if (skip.includes("xyz"[i >> 1]! + "+-"[i & 1]!)) return; const P = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([p, q]): V3 => s.put([0, 1, 2].map((e) => c[e]! + (n[e]! + a[e]! * p + b[e]! * q) * half[e]!) as V3)); face(g, P, s.way(n), tint, b[1] ? [foot, foot, lit, lit] : n[1] > 0 ? lit : foot, o.part); });
+  const a = w / 2, b = h / 2, c = d / 2, m = y + b, skip = o.skip ?? "y-", lit = o.lit ?? 1, foot = o.foot ?? lit, up = [foot, foot, lit, lit], P = CORNERS.map(([i, j, k]) => s.put([x + i * a, m + j * b, z + k * c]));
+  for (const { name, n, at: q } of SIX) if (!skip.includes(name)) face(g, [P[q[0]]!, P[q[1]]!, P[q[2]]!, P[q[3]]!], s.way(n), tint, name[0] !== "y" ? up : name === "y+" ? lit : foot, o.part);
 }
 
 // ---------------------------------------------------------------- bent tube
