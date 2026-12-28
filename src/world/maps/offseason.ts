@@ -11,7 +11,7 @@ import { bus, boxTruck, car, van } from "../parts/vehicles";
 import { landing, rail, ramp, stairs, takeoff } from "../parts/ways";
 import { barriers, bench, carousel, coaster, crates, fence, ferrisWheel, lampPost, stall, umbrella } from "../parts/yard";
 import { coffin, goldfish, island, portrait, range, servery, tickets, turnstile, web } from "./offseason/rooms";
-import { type Gone, hides, spare } from "./offseason/shape";
+import { butted, type Gone, hides, spare } from "./offseason/shape";
 import { counter, headstone, kiosk, photo, pumpHouse, tallEnough } from "./offseason/stalls";
 import { chute, coasterCar, dodgem, helter, logBoat, planter, striker, swings, teacups } from "./offseason/rides";
 
@@ -126,16 +126,18 @@ function home(k: Kit) {
 }
 
 // ---------------------------------------------------------------- what nobody can see
-/** The fence round the edge: its back and foot, and the edges of planks that stand side by side. */
-const unseenFence: Gone = (_s, x, _y, z, nx, ny, nz, long) => { const end = L - Math.abs(z) < W - Math.abs(x), off = Math.abs(end ? Math.abs(z) - L : Math.abs(x) - W), out = end ? nz * Math.sign(z) : nx * Math.sign(x), plank = off > 0.02 && off < 0.05; return ny < -0.9 || out > 0.7 || (plank && (ny > 0.9 ? long < 0.5 : Math.abs(end ? nx : nz) > 0.9)); };
+/** The fence round the edge: its back and foot, the tops of the planks, the ends of the rails in the posts, and the edges of planks that lean shut. */
+const unseenFence = (shut: Set<number>): Gone => (s, x, _y, z, nx, ny, nz, long, i) => { const end = L - Math.abs(z) < W - Math.abs(x), off = Math.abs(end ? Math.abs(z) - L : Math.abs(x) - W); return ny < -0.9 || (end ? nz * Math.sign(z) : nx * Math.sign(x)) > 0.5 || shut.has(i) || (s === "wood" && ((ny > 0.9 && off > 0.02 && off < 0.05 && long < 0.5) || (long < 0.12 && Math.abs(ny) < 0.3))); };
 /** Ends of beams that run into others, the bottom of the rails, and what lies against the deck. */
 const unseenTrack: Gone = (s, _x, _y, _z, _nx, ny, _nz, long) => (s === "siding" ? long < 0.24 || (ny > 0.8 && long < 1.35) : s === "paint" && ny < -0.8);
 /** The ends of rods and lamp cases, which are sunk in what holds them up. */
 const unseenEnds: Gone = (s, _x, _y, _z, _nx, ny, _nz, long) => long < 0.15 && ((s === "enamel" && Math.abs(ny) < 0.9) || (s === "lampWarm" && ny > -0.9));
 const string = (k: Kit, a: V3, b: V3, n: number, sag: number, power: number) => hides(k, () => bulbs(k, a, b, n, sag, power), (s, _x, _y, _z, _nx, ny, _nz, long) => s === "rubber" && (ny < -0.9 || long < 0.03));
 const shop = (k: Kit, b: Parameters<typeof building>[1]) => hides(k, () => building(k, b), unseenEnds);
-/** Undersides on the ground, the far slope of the hills, and meadow under tarmac that has no holes in it. */
-const unseenAnywhere: Gone = (s, x, y, z, nx, ny, nz) => (ny < -0.9 && y < 0.12) || (s === "meadow" && (Math.abs(x) > 150 || Math.abs(z) > 180 ? nx * x + nz * z > 0.05 * Math.hypot(x, z) && Math.hypot(x, z) > 188 : Math.abs(x) < 24 && [-1.5, 0, 1.5].every((u) => [-1.5, 0, 1.5].every((v) => tarred(x + u, z + v) > 0.999))));
+/** Tarmac without holes over a whole square of the ground, which is 2 m across. */
+const sealed = (x: number, z: number) => [0, 2].every((u) => [0, 2].every((v) => tarred(x + u, z + v) > 0.9999));
+/** Undersides on the ground, the far slope and the foot of the hills, the plain they stand on, and meadow under tarmac that has no holes in it. */
+const unseenAnywhere: Gone = (s, x, y, z, nx, ny, nz) => (ny < -0.9 && y < 0.12) || (s === "meadow" && (Math.hypot(x, z) > 188 ? nx * x + nz * z > 0.05 * Math.hypot(x, z) || (ny > 0.99 && y < 1 && Math.hypot(x, z) > 245) || (y < 2 && Math.hypot(x, z) > 355) : Math.abs(x) < 30 && Math.abs(z) < 80 && sealed(Math.floor(x / 2) * 2, Math.floor(z / 2) * 2)));
 
 // ---------------------------------------------------------------- the middle
 function middle(k: Kit) {
@@ -145,7 +147,7 @@ function middle(k: Kit) {
   for (let i = 1; i < 6; i++) { const a = (i / 12) * Math.PI * 2, x = Math.cos(a) * WHEEL, y = WHEEL + 2.3 + Math.sin(a) * WHEEL - 1.75; for (const e of [-1, 1]) for (let j = 0; j < 3; j++) k.box("woodLight", x + e * 0.62, y + 0.72 + j * 0.31, 0, 0.05, 0.29, 1.3, { tint: [0xd8c4a0, 0xc8b08c, 0xe0ccaa][(i + j) % 3]!, bevel: 0, roll: 0 }); }
   for (const e of [-1, 1] as const) { counter(k, e * 3.6, 0, e, e > 0 ? "NO DOGS" : "ONE AT A TIME"); k.prop("wooden_crate_02", e * 4.4, 0, e * 1.4, 0.3); fence(k, level0, [[e * 6.4, -1.6], [e * 6.4, 1.6]], { kind: "iron", h: 1 }); }
   haunted(k); flume(k); platforms(k); wood(k);
-  hemIn(k, [-W, W], [-L, L], 44); hides(k, () => fence(k, land, [[-W, -L], [W, -L], [W, L], [-W, L], [-W, -L]], { kind: "board", h: 3, tint: 0xb8ac98, worn: 0.4 }), unseenFence); horizon(k, "hills", { r: 190, y: -4 });
+  hemIn(k, [-W, W], [-L, L], 44); const from = k.batches.get("wood")?.idx.length ?? 0, shut = new Set<number>(); hides(k, () => { fence(k, land, [[-W, -L], [W, -L], [W, L], [-W, L], [-W, -L]], { kind: "board", h: 3, tint: 0xb8ac98, worn: 0.4 }); for (const i of butted(k, from, W, L)) shut.add(i); }, unseenFence(shut)); horizon(k, "hills", { r: 190, y: -4 });
 }
 
 function haunted(k: Kit) {

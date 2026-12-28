@@ -52,8 +52,8 @@ export function tub(g: Kit, s: SurfaceId, o: Tub) {
   cut(0, 3, body); cut(3, 5, () => trim); const front = (i: number) => at[i % at.length]!.p[1] > o.dash && at[(i + 1) % at.length]!.p[1] > o.dash; cut(5, 7, (i, j) => (front(i) ? body(i, j + 5) : inside));
 }
 
-/** Says a face can go, by its surface, its middle, the way it points and its longest edge. */
-export type Gone = (s: SurfaceId, x: number, y: number, z: number, nx: number, ny: number, nz: number, long: number) => boolean;
+/** Says a face can go, by its surface, its middle, the way it points, its longest edge and its place in the list. */
+export type Gone = (s: SurfaceId, x: number, y: number, z: number, nx: number, ny: number, nz: number, long: number, i: number) => boolean;
 const marks = new WeakMap<Kit, Map<SurfaceId, [from: number, to: number, gone: Gone][]>>();
 /** Builds something that has sides nobody can get to see. `spare` takes them away. */
 export function hides<T>(k: Kit, make: () => T, gone: Gone): T {
@@ -72,9 +72,20 @@ export function spare(k: Kit, make: () => void, yard: V3, gone: Gone) {
       const a = idx[i]!, c = idx[i + 1]!, d = idx[i + 2]!, A = a * 3, C = c * 3, D = d * 3, ax = pos[A]!, ay = pos[A + 1]!, az = pos[A + 2]!, cx = pos[C]!, cy = pos[C + 1]!, cz = pos[C + 2]!, dx = pos[D]!, dy = pos[D + 1]!, dz = pos[D + 2]!, x = (ax + cx + dx) / 3, y = (ay + cy + dy) / 3, z = (az + cz + dz) / 3, nx = nor[A]!, ny = nor[A + 1]!, nz = nor[A + 2]!;
       while (m < l.length && i >= l[m]![1]) m++;
       const ux = cx - ax, uy = cy - ay, uz = cz - az, vx = dx - ax, vy = dy - ay, vz = dz - az, fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
-      if ((!thin && Math.abs(fx) * yard[0] + Math.max(0, fy) * yard[1] + Math.abs(fz) * yard[2] <= fx * ax + fy * ay + fz * az) || gone(s, x, y, z, nx, ny, nz, 0) || (m < l.length && i >= l[m]![0] && l[m]![2](s, x, y, z, nx, ny, nz, Math.sqrt(Math.max((ax - cx) ** 2 + (ay - cy) ** 2 + (az - cz) ** 2, (cx - dx) ** 2 + (cy - dy) ** 2 + (cz - dz) ** 2, (ax - dx) ** 2 + (ay - dy) ** 2 + (az - dz) ** 2))))) continue;
+      if ((!thin && Math.abs(fx) * yard[0] + Math.max(0, fy) * yard[1] + Math.abs(fz) * yard[2] <= fx * ax + fy * ay + fz * az) || gone(s, x, y, z, nx, ny, nz, 0, i) || (m < l.length && i >= l[m]![0] && l[m]![2](s, x, y, z, nx, ny, nz, Math.sqrt(Math.max((ax - cx) ** 2 + (ay - cy) ** 2 + (az - cz) ** 2, (cx - dx) ** 2 + (cy - dy) ** 2 + (cz - dz) ** 2, (ax - dx) ** 2 + (ay - dy) ** 2 + (az - dz) ** 2)), i))) continue;
       idx[w] = a; idx[w + 1] = c; idx[w + 2] = d; w += 3;
     }
     if (w < n) { idx.length = w; squeeze(b, 0, 0); }
   }
+}
+/** Which edges of the planks in a fence lean shut against the next plank, all the way up. The others let you see past, so they stay. Planks stand along the edge of a yard `W` by `L`. */
+export function butted(k: Kit, from: number, W: number, L: number): Set<number> {
+  const b = k.batches.get("wood")!, { idx, pos, nor } = b, sides: { i: number; low: number; high: number }[][] = Array.from({ length: 8 }, () => []), shut = new Set<number>();
+  for (let i = from; i < idx.length; i += 3) {
+    const a = idx[i]! * 3, end = L - Math.abs(pos[a + 2]!) < W - Math.abs(pos[a]!), n = end ? nor[a]! : nor[a + 2]!, off = [0, 1, 2].map((j) => pos[idx[i + j]! * 3 + (end ? 2 : 0)]!); if (Math.abs(n) < 0.9 || Math.max(...off) - Math.min(...off) > 0.035) continue; // the posts are thicker
+    let lo = a, hi = a; for (const j of [1, 2]) { const v = idx[i + j]! * 3; if (pos[v + 1]! < pos[lo + 1]!) lo = v; if (pos[v + 1]! > pos[hi + 1]!) hi = v; } if (pos[hi + 1]! - pos[lo + 1]! < 2) continue;
+    const q = end ? 0 : 2; sides[(end ? 0 : 4) + (pos[a + (end ? 2 : 0)]! > 0 ? 2 : 0) + (n > 0 ? 1 : 0)]!.push({ i, low: pos[lo + q]!, high: pos[hi + q]! });
+  }
+  for (let w = 0; w < 8; w += 2) { const [left, right] = [sides[w]!, sides[w + 1]!].map((l) => l.sort((a, b) => a.low - b.low)) as [typeof sides[0], typeof sides[0]]; let at = 0; for (const r of right) { while (at < left.length && left[at]!.low < r.low - 0.05) at++; for (let j = at; j < left.length && left[j]!.low < r.low + 0.004; j++) if (left[j]!.high < r.high + 0.012) { shut.add(r.i); shut.add(left[j]!.i); } } }
+  return shut;
 }
