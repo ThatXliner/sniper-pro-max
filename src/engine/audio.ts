@@ -4,7 +4,7 @@ import cues from "./cues.json";
 import { OCCLUDE_FROM, bend, shade, travel } from "./acoustics";
 import { Places, type Emitter } from "./ambience";
 import { forget, keep, kept, level, measureBuffer, SLOTS, type Own, type Slot } from "./own";
-import { CLIP_SHUT, dress, Probe, rig, rooms, spaceOfBed, SPACES, type Cast, type IrName, type Space } from "./space";
+import { CLIP_SHUT, dress, Probe, rig, rooms, SOME_WALLS, spaceOfBed, SPACES, type Cast, type IrName, type Space, type Walls } from "./space";
 
 /** The bed sits back so the places stand out of it. */
 const BED = 0.7;
@@ -51,7 +51,7 @@ export class Audio {
   private track: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null; private bed: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null;
   /** sounds this player picked to override the defaults */ readonly own = new Map<Slot, Own>();
   private vol = 0.8; private music = 0.45; private wanted: { music?: string; bed?: string | null; places?: readonly Emitter[] } = {}; private places: Places | null = null;
-  private space: Space = SPACES.souk; private shut = 0; private irs = new Map<IrName, AudioBuffer>(); private cast: Cast | null = null; private probe = new Probe();
+  private space: Space = SPACES.souk; private shut = 0; private walls: Walls = SOME_WALLS; private irs = new Map<IrName, AudioBuffer>(); private cast: Cast | null = null; private probe = new Probe();
 
   constructor() { void kept().then((all) => all.forEach(([slot, o]) => this.own.set(slot, o))).catch((e) => console.warn("own sounds", e)); }
 
@@ -74,9 +74,9 @@ export class Audio {
   setSpace(space: Space, cast: Cast | null) { this.space = space; this.cast = cast; this.shut = 0; this.probe = new Probe(); void this.furnish(); }
   /** Back to the open, with nothing to ask. */
   outside() { this.cast = null; this.enclose(0); }
-  private async furnish() { const c = this.ctx, space = this.space; if (!c) return; const irs = await rooms(c, space, ir); if (this.space === space && this.ctx === c) { this.irs = irs; dress(this.desk.room, space, this.shut, irs, c.currentTime, 0.001, true); } }
-  /** 0 in the open to 1 closed in, moving there over a third of a second. */
-  enclose(k: number) { this.shut = k; if (this.ctx && this.irs.size) dress(this.desk.room, this.space, k, this.irs, this.ctx.currentTime, 0.35, false); }
+  private async furnish() { const c = this.ctx, space = this.space; if (!c) return; const irs = await rooms(c, space, ir); if (this.space === space && this.ctx === c) { this.irs = irs; dress(this.desk.room, space, this.shut, irs, c.currentTime, 0.001, true, this.walls); } }
+  /** 0 in the open to 1 closed in, by walls like `walls`, moving there over a third of a second. */
+  enclose(k: number, walls = this.walls) { this.shut = k; this.walls = walls; if (this.ctx && this.irs.size) dress(this.desk.room, this.space, k, this.irs, this.ctx.currentTime, 0.35, false, walls); }
   get ready() { return this.buf.size > 0; }
   record() { if (!this.ctx) return null; this.tap = this.ctx.createMediaStreamDestination(); this.master.connect(this.tap); return this.tap.stream; }
   setVolume(v: number, m: number) { this.vol = v; this.music = m; if (!this.ctx) return; this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03); if (!this.hush) this.musicBus.gain.setTargetAtTime(m, this.ctx.currentTime, 0.03); }
@@ -121,7 +121,7 @@ export class Audio {
     this.eye.copy(p);
     const l = this.ctx?.listener; if (!l) return;
     this.places?.hear([p.x, p.y, p.z]);
-    if (this.cast) { const k = this.probe.tick(this.ctx!.currentTime, p, this.cast); if (k !== null) this.enclose(k); }
+    if (this.cast) { const room = this.probe.tick(this.ctx!.currentTime, p, this.cast); if (room) this.enclose(room.k, room); }
     if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z; l.upY.value = 1; l.upZ.value = 0; }
     else { l.setPosition(p.x, p.y, p.z); l.setOrientation(f.x, f.y, f.z, 0, 1, 0); }
   }

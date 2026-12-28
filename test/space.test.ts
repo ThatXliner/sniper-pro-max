@@ -2,14 +2,16 @@ import { expect, test } from "bun:test";
 import { existsSync, statSync } from "node:fs";
 import * as THREE from "three";
 import { Collision } from "../src/engine/world";
-import { CLIP_SHUT, IR_NAMES, Probe, SPACES, enclosed, enclosure, legs, spaceOfBed, type Cast } from "../src/engine/space";
+import { CLIP_SHUT, DEAD_RT, IR_NAMES, Probe, SPACES, deaden, dress, enclosed, enclosure, legs, ring, spaceOfBed, surveyed, type Cast, type Rig } from "../src/engine/space";
+import { absorbOf, type SurfaceId } from "../src/world/surfaces";
 import { buildKit, loadMap } from "../src/world/build";
 import { IRS, trim } from "../tools/fetch-irs";
 
-/** A box room with walls `wall` high and a ceiling at `ceiling`, if any. */
-const room = (half: number, ceiling: number | null, wall = ceiling ?? 3): Cast => (o, d, far) => {
+/** A box room with walls `wall` high and a ceiling at `ceiling`, if any, its walls of `sides` and its roof of `top`. */
+const room = (half: number, ceiling: number | null, wall = ceiling ?? 3, sides: SurfaceId = "concrete", top: SurfaceId = sides): Cast => (o, d, far) => {
   const side = [d.x > 0 ? (half - o.x) / d.x : d.x < 0 ? (-half - o.x) / d.x : Infinity, d.z > 0 ? (half - o.z) / d.z : d.z < 0 ? (-half - o.z) / d.z : Infinity].filter((t) => o.y + d.y * t <= wall);
-  const t = Math.min(...side, ceiling !== null && d.y > 0 ? (ceiling - o.y) / d.y : Infinity); return t <= far ? { distance: t } : null;
+  const w = Math.min(...side), c = ceiling !== null && d.y > 0 ? (ceiling - o.y) / d.y : Infinity, t = Math.min(w, c);
+  return t <= far ? { distance: t, surface: c < w ? top : sides } : null;
 };
 const eye = new THREE.Vector3(0, 1.6, 0);
 
@@ -31,6 +33,54 @@ test("the world is only asked four times a second", () => {
   expect(p.tick(10, eye, counted)).not.toBeNull(); const first = asked; expect(first).toBe(13);
   expect(p.tick(10.1, eye, counted)).toBeNull(); expect(asked).toBe(first);
   expect(p.tick(10.26, eye, counted)).not.toBeNull();
+});
+
+test("a hard room rings louder, longer and brighter than a soft one the same size", () => {
+  const stone = surveyed(room(4, 3.5, undefined, "concrete"), eye), cloth = surveyed(room(4, 3.5, undefined, "wood", "cloth"), eye), tiled = surveyed(room(4, 3.5, undefined, "whiteTile"), eye);
+  expect(stone.k).toBeCloseTo(cloth.k); expect(stone.size).toBeCloseTo(cloth.size);
+  expect(stone.hard).toBeGreaterThan(0.8); expect(tiled.hard).toBeGreaterThan(stone.hard); expect(cloth.hard).toBeLessThan(0.4);
+  const hard = ring(stone), soft = ring(cloth);
+  expect(hard.live + hard.dead).toBeGreaterThan((soft.live + soft.dead) * 1.5);
+  expect(hard.live / (hard.live + hard.dead)).toBeGreaterThan(soft.live / (soft.live + soft.dead) + 0.2);
+  expect(hard.bright).toBeGreaterThan(soft.bright * 3);
+});
+test("walls and floor count together: plaster walls on a stone floor sit between a plaster room and a stone one", () => {
+  const plaster = surveyed(room(4, 3.5, undefined, "plaster"), eye).hard, stone = surveyed(room(4, 3.5, undefined, "concrete"), eye).hard, mixed = surveyed(room(4, 3.5, undefined, "plaster", "concrete"), eye).hard;
+  expect(mixed).toBeGreaterThan(plaster); expect(mixed).toBeLessThan(stone);
+});
+test("a big steel hall rings longer than a small steel room", () => {
+  const hall = ring(surveyed(room(9, 9, undefined, "plating"), eye)), closet = ring(surveyed(room(1.5, 2.5, undefined, "plating"), eye));
+  expect(hall.live / (hall.live + hall.dead)).toBeGreaterThan(closet.live / (closet.live + closet.dead));
+});
+test("the absorption of materials runs from metal and tile through stone and plaster to wood, earth and cloth", () => {
+  const order: SurfaceId[] = ["plating", "whiteTile", "concrete", "plaster", "wood", "sand", "cloth"], a = order.map(absorbOf);
+  for (let i = 1; i < a.length; i++) expect(a[i]!).toBeGreaterThan(a[i - 1]!);
+  expect(absorbOf("glass")).toBeLessThan(absorbOf("concrete")); expect(absorbOf("carpet")).toBeGreaterThan(absorbOf("wood"));
+});
+
+/** A rig that writes down what it was told, by leg. */
+const fake = () => {
+  type Told = { set: number[]; target: [number, number, number][] }; const said: Record<string, Told> = {};
+  const param = (name: string) => { const s: Told = { set: [], target: [] }; said[name] = s; return { set value(v: number) { s.set.push(v); }, cancelScheduledValues() {}, setTargetAtTime(v: number, t: number, c: number) { s.target.push([v, t, c]); } }; };
+  const leg = (name: string) => ({ conv: { buffer: null }, wet: { gain: param(name) } });
+  return { said, rig: { send: {}, out: {}, tone: { frequency: param("tone") }, open: leg("open"), live: leg("live"), dead: leg("dead") } as unknown as Rig };
+};
+const last = (s: { target: [number, number, number][] }) => s.target[s.target.length - 1]![0];
+test("in the open the walls change nothing, and under a roof they glide rather than jump", () => {
+  const hard = { hard: 0.95, size: 6 }, soft = { hard: 0.1, size: 6 }, a = fake(), b = fake();
+  dress(a.rig, SPACES.souk, 0, new Map(), 3, 0.35, false, hard); dress(b.rig, SPACES.souk, 0, new Map(), 3, 0.35, false, soft);
+  expect(last(a.said.open!)).toBeCloseTo(SPACES.souk.open.wet); expect(last(b.said.open!)).toBeCloseTo(SPACES.souk.open.wet);
+  for (const leg of ["live", "dead"]) { expect(last(a.said[leg]!)).toBeCloseTo(0); expect(last(b.said[leg]!)).toBeCloseTo(0); }
+  const c = fake(); dress(c.rig, SPACES.souk, 1, new Map(), 3, 0.35, false, soft); dress(c.rig, SPACES.souk, 1, new Map(), 3.25, 0.35, false, hard);
+  for (const s of Object.values(c.said)) { expect(s.set).toEqual([]); for (const [, , tc] of s.target) expect(tc).toBe(0.35); }
+});
+test("the ring moves a little when the walls change a little", () => {
+  let was = ring({ hard: 0, size: 4 });
+  for (let h = 0.01; h <= 1; h += 0.01) { const now = ring({ hard: h, size: 4 }); expect(Math.abs(now.live - was.live) + Math.abs(now.dead - was.dead)).toBeLessThan(0.05); expect(now.bright / was.bright).toBeLessThan(1.05); was = now; }
+});
+test("the cut-short room is the same recording, falling faster", () => {
+  const rate = 1000, x = new Float32Array(3000).fill(1), d = deaden(x, rate);
+  expect(d.length).toBeLessThan(x.length); expect(d[0]).toBe(1); expect(d[Math.round(DEAD_RT * rate)]!).toBeCloseTo(0.001, 4);
 });
 
 test("the fade between legs keeps its power and ends in the right room", () => {
