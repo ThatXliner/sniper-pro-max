@@ -5,7 +5,7 @@ import { CREAM, IRON, STONE, beam, paint, pole, prism, solid, type Face, type V2
 import { bush, ivy, olive } from "../parts/green";
 import { cliff, horizon } from "../parts/ground";
 import { seating, signboard } from "../parts/inside";
-import { instead, luck, pare, near, seen, sizes, uneven } from "../parts/hand";
+import { luck, pare, near, seen, sizes, uneven } from "../parts/hand";
 import { lowWall } from "../parts/masonry";
 import { add, mix, noise, smooth, rgb } from "../parts/mesh";
 import { lit } from "../parts/moods";
@@ -14,6 +14,7 @@ import { fishingBoat, skiff } from "../parts/vehicles";
 import { shade } from "../steelwork";
 import { landing, rail, stairs, takeoff, wallLamp } from "../parts/ways";
 import { barrels, crates, umbrella } from "../parts/yard";
+import { instead } from "./goatpath/ghost";
 import { goat as drawGoat, tufts, type Manner } from "./goatpath/herd";
 import { octopus as driedOctopus, pithos, tray, type Crop } from "./goatpath/larder";
 import { bollard as iron, coil, lighthouse, net, pot, tideline } from "./goatpath/quay";
@@ -72,14 +73,15 @@ function houses(k: Kit): Houses {
   const lookout = house(k, { x0: -22.5, x1: -16, z0: 23.4, z1: 34.6, y: UP, floors: 2, style: look(1, { wall: FIELD, upper: look(1).wall, roof: { kind: "flat", m: look(1).wall }, arch: false, window: panes({ w: 1.3, h: 1.5, every: 3.7 }) }), doors: [["x+", 31.6], ["x-", 25.6, 1]], windows: [["x+", 27.4, 0], ["x+", 26.4, 1], ["x+", 31.6, 1]], blank: [["x-", 23.4, 34.6]], stairs: [{ side: "x-", from: 33.4, toward: "-" }], dress: ["store", "home"], gaps: [["z-", -19.4, 2.2], ["x+", 29, 2]] });
   return { tavern, captain, boats, baker, chapel, goatherd, lookout };
 }
-const inside = (p: V3, x0: number, x1: number, z0: number, z1: number, y: number) => p[0] > x0 && p[0] < x1 && p[2] > z0 && p[2] < z1 && Math.abs(p[1] - y) < 0.06;
+/** Is it part of this floor? */
+const floor = (x0: number, x1: number, z0: number, z1: number, h: number) => (_: number, x: number, y: number, z: number) => x > x0 && x < x1 && z > z0 && z < z1 && Math.abs(y - h) < 0.06, home = floor(-0.1, 8.1, 15.9, 27.1, MID), bed = floor(-12.6, -4.4, 2.8, 15.1, UP);
 /** Only floors are tiled: the sides of a stair are plastered like the wall it climbs. Upstairs has boards, sheds have whatever they were built on, and no ceiling is made of rubble. */
 const SKINS = [
-  { from: "floorTile", to: "limewash", where: (n: V3) => n[1] < 0.5, tint: [1.02, 1.04, 1.06] as V3 },
-  { from: "floorTile", to: "woodLight", where: (_: V3, p: V3) => inside(p, -0.1, 8.1, 15.9, 27.1, MID) || inside(p, -12.6, -4.4, 2.8, 15.1, UP), tint: [0.72, 0.6, 0.48] as V3 },
-  { from: "floorTile", to: "sandstone", where: (_: V3, p: V3) => inside(p, -22.6, -15.9, 10.9, 20.5, UP), tint: [0.95, 0.95, 0.95] as V3 },
-  { from: "floorTile", to: "concrete", where: (_: V3, p: V3) => inside(p, -0.1, 8.1, 26.9, 38.1, QUAY), tint: [0.62, 0.64, 0.66] as V3 },
-  { from: "rubbleWall", to: "limewash", where: (n: V3) => n[1] < -0.9, tint: [1, 1, 1] as V3 },
+  { from: "floorTile", to: "limewash", where: (up: number) => up < 0.5, tint: [1.02, 1.04, 1.06] as V3 },
+  { from: "floorTile", to: "woodLight", where: (up: number, x: number, y: number, z: number) => home(up, x, y, z) || bed(up, x, y, z), tint: [0.72, 0.6, 0.48] as V3 },
+  { from: "floorTile", to: "sandstone", where: floor(-22.6, -15.9, 10.9, 20.5, UP), tint: [0.95, 0.95, 0.95] as V3 },
+  { from: "floorTile", to: "concrete", where: floor(-0.1, 8.1, 26.9, 38.1, QUAY), tint: [0.62, 0.64, 0.66] as V3 },
+  { from: "rubbleWall", to: "limewash", where: (up: number) => up < -0.9, tint: [1, 1, 1] as V3 },
 ] as const;
 /** What they've put up on the walls. The two teams' houses are the same shape and nobody would say they were alike. */
 function rooms(k: Kit) {
@@ -91,24 +93,23 @@ function rooms(k: Kit) {
     [[4, QUAY, 13 - T], N, [[shelf(1.5, glasses, 0.14), 2.1, 2.1], [portrait("sea"), 2.1, 1.65]]],
     // the captain keeps his gear downstairs and his memories up
     [[0 + T, QUAY, 20], E, s ? [[oars, 0.6, 1.75], [hank, -1.4, 1.9], [hank, -1.85, 1.85], [shelf(1.4, jars), -3, 1.9], [lifebelt(), 2.4, 2]] : [[shelf(1.8, jars), 1.6, 1.9], [oars, -1.4, 1.8], [hank, 0, 1.9], [trophy(), -3.4, 2]]],
-    [[4, QUAY, 16 + T], 0, [[pegs, -1.6, 1.95], [chart, 0.6, 1.9]]],
-    [[0 + T, MID, 22.4], E, s ? [[chart, 0.5, 1.85], [portrait("captain"), -2.9, 1.95], [plates(3), 1.6, 2.35], [clock, -0.7, 2.2]] : [[portrait("boat"), 0.6, 1.9], [portrait("captain"), 0, 1.95], [portrait("sea"), -0.65, 1.85], [trophy(), -3.2, 2.1]]],
-    [[4, MID, 16 + T], 0, [[shelf(1.4, jars), -1.2, 1.85], [portrait("sea"), 0.7, 1.9], [pegs, 2.2, 1.9]]],
+    [[0 + T, MID, 22.4], E, s ? [[chart, 0.36, 1.85], [portrait("captain"), -2.9, 1.95], [plates(3), 1.72, 2.35], [clock, -0.7, 2.2]] : [[portrait("boat"), 0.72, 1.92], [portrait("captain"), 0, 2], [portrait("sea"), -0.78, 1.86], [trophy(), -3.2, 2.1]]],
+    [[4, MID, 16 + T], 0, [[shelf(1.1, jars), -0.7, 1.85], [portrait("sea"), 0.6, 1.9]]],
     // a shed for boats with no boat in it
     [[0 + T, QUAY, 32.5], E, s ? [[oars, 3.2, 1.9], [lifebelt(), 1.6, 2.4], [hank, 0.2, 2.6], [hank, -0.3, 2.55]] : [[lifebelt(blue), 3, 2.1], [oars, 1, 2.5], [hank, -0.8, 2.6], [trophy(), -2.6, 2.6]]],
-    [[4, QUAY, 27 + T], 0, s ? [[hank, -0.4, 2], [board(["TODO", "FIX ROOF", "FIX BOAT", "NAP"]), 0.6, 2.1]] : [[board(["TODO", "NAP", "FIX NAP"]), 0.4, 2.1], [hank, 1.4, 2]]],
+    [[4, QUAY, 27 + T], 0, s ? [[hank, -0.4, 2], [board(["TODO", "FIX ROOF", "FIX BOAT", "NAP"]), 0.6, 2.1]] : [[board(["TODO", "NAP", "FIX NAP"]), 0.4, 2.1], [hank, -0.5, 2]]],
     // the baker
-    [[-8.5, MID, 15 - T], N, [[shelf(2, loaves, 0.24), 1.6, 1.35], [shelf(2, loaves, 0.26), 1.6, 1.85], [board(["BREAD", s ? "5" : "4 - ISH"]), -0.4, 2], [garlic(0.6), 3, 2.3]]],
-    [[-12.5 + T, MID, 9], E, [[clock, 1.4, 2.45], [portrait("goat"), -3.1, 1.95]]],
-    [[-12.5 + T, UP, 7.6], E, [[icon(red), 1.6, 1.8], [portrait("sea"), 0.4, 1.8], [portrait("captain"), -1.2, 1.85], [pegs, -2.4, 1.9]]],
+    [[-8.5, MID, 15 - T], N, [[shelf(1.3, loaves, 0.24), 1.28, 1.35], [shelf(1.3, loaves, 0.26), 1.28, 1.85], [board(["BREAD", s ? "5" : "4 - ISH"]), -1.52, 2]]],
+    [[-12.5 + T, MID, 9], E, [[clock, 1.4, 2.45], [portrait("goat"), -0.78, 1.95]]],
+    [[-12.5 + T, UP, 7.6], E, [[icon(red), 1.6, 1.8], [portrait("sea"), 0.4, 1.8], [portrait("captain"), -1.2, 1.85], [pegs, 2.6, 1.9]]],
     // the goatherd, who has his favourites
-    [[-22.5 + T, UP, 15.6], E, [[herdBells, 1.7, 2.3], [portrait("goat"), 0.2, 2.35], [portrait("goat"), -0.5, 2.3], [shelf(1.4, cheeses, 0.23), -2.2, 1.9]]],
-    [[-19.2, UP, 11 + T], 0, [[pegs, -1.2, 1.9], [hank, 0.5, 1.9], [garlic(0.7), 1.2, 2.2], [peppers(0.6), 1.5, 2.2]]],
+    [[-22.5 + T, UP, 15.6], E, [[herdBells, 1.7, 2.3], [portrait("goat"), 0.2, 2.35], [portrait("goat"), -0.5, 2.3], [shelf(0.95, cheeses, 0.23), -1.7, 1.9]]],
+    [[-19.2, UP, 11 + T], 0, [[pegs, -1.2, 1.9]]],
     // the lookout
     [[-22.5 + T, UP, 26], E, [[board(s ? ["NO GOATS", "THIS MEANS", "YOU"] : ["GOATS SEEN", "12", "13", "ALL OF THEM"]), 0.7, 2.05], [hank, -0.6, 2]]],
-    [[-19.2, UP, 23.4 + T], 0, [[shelf(1.6, jars), 0, 1.85], [hank, -1.6, 1.9]]],
-    [[-22.5 + T, UP + 3.6, 30.6], E, [[portrait("goat"), 1.2, 1.9], [chart, -0.2, 1.9], [icon(blue), -1.4, 1.8]]],
-    [[-19.2, UP + 3.6, 23.4 + T], 0, [[plates(4), 0.4, 2.2], [clock, -1.4, 2]]],
+    [[-19.2, UP, 23.4 + T], 0, [[shelf(1.2, jars), 1.75, 1.85]]],
+    [[-22.5 + T, UP + 3.6, 30.6], E, [[portrait("goat"), 1.2, 1.9]]],
+    [[-19.2, UP + 3.6, 23.4 + T], 0, [[clock, -1.4, 2], [chart, 1.9, 1.95]]],
     // the chapel: three saints over the pews
     [[-8.5, MID, 15 + T], 0, [[icon(red, 1.15), 0.9, 1.85], [icon(blue, 1.4), 1.6, 1.95], [icon(0x4a6a3a, 1.15), 2.3, 1.85]]],
     [[-8.5, MID, 26 - T], N, [[icon(blue), -1.2, 1.85], [icon(red), -1.9, 1.85], [icon(0x6a4a7a), -2.6, 1.85]]],
