@@ -100,6 +100,13 @@ test("chill bots take every scoped shot standing still", () => {
   let shots = 0; for (const d of ["chill", "chill", "chill"] as const) { const r = moving(d); shots += r.shots; expect(r.ran).toBe(0); } expect(shots).toBeGreaterThan(10);
 
 });
+test("a calm bot strafes to its own beat, and a sweaty one breaks it", () => {
+  // how far each bot's gaps between turns wander from its own average: 0 is a metronome
+  const wander = (d: Difficulty, calm: (b: Bot) => boolean) => { const m = match(d, nest), gaps = new Map<Bot, number[]>(), last = new Map<Bot, number>(); m.run(150, () => { for (const b of m.squad.bots) { const br = b.brain; if (!b.alive || br.do !== "duel" || !calm(b)) { last.delete(b); continue; } const was = last.get(b); if (was !== undefined && br.flip !== was) { const g = gaps.get(b) ?? []; g.push(br.flip - m.clock.t); gaps.set(b, g); } last.set(b, br.flip); } if (Math.random() < 0.02) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b); } });
+    const all = [...gaps.values()].filter((g) => g.length >= 2).flatMap((g) => { const mean = g.reduce((a, x) => a + x, 0) / g.length; return g.map((x) => Math.abs(x / mean - 1)); }); return all.length ? Math.max(...all) : null; };
+  const calm = wander("normal", (b) => fightOf(DIFFICULTY.normal, b.nerve) < 0.8), sweaty = wander("sweaty", () => true);
+  expect(calm).not.toBeNull(); expect(calm!).toBeLessThan(0.1); expect(sweaty).not.toBeNull(); expect(sweaty!).toBeGreaterThan(0.15);
+});
 test("normal and sharp go easier on you until the cap, and a level never catches the one above it", () => {
   const { normal, sharp, sweaty } = DIFFICULTY, top = (s: BotSkill) => seasoned(s, GROWN);
   for (const s of LEVELS.map((l) => DIFFICULTY[l])) { expect(seasoned(s, 1)).toEqual(s); expect(seasoned(s, GROWN + 50)).toEqual(top(s)); }
