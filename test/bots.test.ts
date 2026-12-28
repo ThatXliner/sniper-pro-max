@@ -6,7 +6,7 @@ import type { Person } from "../src/game/actor";
 import { SNIPERS, choose, drillOf, scoped } from "../src/game/arsenal";
 import { Squad, type Bot, type Cue, type SquadHooks } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, LEVELS, NADES, PARTS, RIFLES, earshot, fitted, rapid, type BotSkill, type Difficulty, type NadeId } from "../src/game/config";
+import { DIFFICULTY, LEVELS, fightOf, NADES, PARTS, RIFLES, earshot, fitted, rapid, type BotSkill, type Difficulty, type NadeId } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { Haunts, SPOT } from "../src/game/haunts";
 import { fly } from "../src/game/lob";
@@ -88,6 +88,11 @@ test("a hit from behind makes it look round or run, not carry on", () => {
 test("one that meets you in the open dodges or takes cover, and the chill ones don't", () => {
   const share = (d: Difficulty) => { const m = match(d, nest); let met = 0, moved = 0, dodged = false; const was = new Map<Bot, string>(); m.run(120, () => { for (const b of m.squad.bots) { const now = b.alive ? `${b.brain.do}${b.brain.do === "travel" && b.brain.bolt ? "!" : ""}` : "dead"; if (b.alive && b.fresh === false && was.get(b) === "travel+" && b.seen) { met++; if (now === "duel" || now === "travel!") moved++; } if (now === "duel" || now === "travel!") dodged = true; was.set(b, b.fresh && now === "travel" && b.seen ? "travel+" : now); } if (Math.random() < 0.02) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b); } }); return { share: moved / met, dodged }; };
   const sharp = share("sharp"), old = share("chill"); expect(sharp.share).toBeGreaterThan(0.75); expect(old.dodged).toBe(false);
+});
+test("normal bots aren't all alike: most fight less than sharp ones, and a few as much", () => {
+  const n = DIFFICULTY.normal, fights = Array.from({ length: 1000 }, (_, i) => fightOf(n, i / 1000)), sweaty = fights.filter((f) => f > 0.9).length / fights.length;
+  expect(sweaty).toBeGreaterThan(0.1); expect(sweaty).toBeLessThan(0.3); expect(fights.every((f) => f >= 0.5 && f <= DIFFICULTY.sharp.fight)).toBe(true);
+  for (const d of LEVELS.filter((l) => !DIFFICULTY[l].mixed)) expect(fightOf(DIFFICULTY[d], 0.7)).toBe(DIFFICULTY[d].fight);
 });
 test("sitting ducks never fire a round or throw anything", () => { const m = match("ducks", nest), full = () => m.squad.bots.every((b) => !b.alive || b.mag === b.gun.mag); m.run(10); m.farm(12); m.run(60, () => expect(full()).toBe(true)); expect(m.thrown.length).toBe(0); expect(m.coming().length).toBe(0); });
 test("never more scopes out than allowed, over a long match", () => { const m = match("sharp", nest); let most = 0; m.run(60, () => { most = Math.max(most, m.squad.bots.filter((b) => b.alive && scoped(b.held)).length); if (Math.random() < 0.05) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b, nest.clone().add(v(Math.random() * 60, 0, 0))); } }); expect(most).toBeLessThanOrEqual(SNIPERS); expect(most).toBeGreaterThan(0); });
