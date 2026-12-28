@@ -31,14 +31,22 @@ function close(b: Batch) {
   for (let v = 0; v < n; v++) if (to[v]) { if (w !== v) { for (let j = 0; j < 3; j++) { pos[w * 3 + j] = pos[v * 3 + j]!; nor[w * 3 + j] = nor[v * 3 + j]!; col[w * 3 + j] = col[v * 3 + j]!; } uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; if (fade && v < fade.length) fade[w] = fade[v]!; else if (fade && w < fade.length) fade[w] = 2; } to[v] = w++; }
   pos.length = nor.length = col.length = w * 3; uv.length = w * 2; if (fade && fade.length > w) fade.length = w; for (let i = 0; i < idx.length; i++) idx[i] = to[idx[i]!]!;
 }
+/** Leaves out whatever a part drew that something of the map's own now stands in front of: the faces with every corner where `is` says. */
+export function drop(k: Kit, id: SurfaceId, is: (x: number, y: number, z: number) => boolean) {
+  const b = k.batches.get(id); if (!b) return; const { pos, idx } = b, at = (i: number) => { const q = idx[i]! * 3; return is(pos[q]!, pos[q + 1]!, pos[q + 2]!); }; let w = 0;
+  for (let i = 0; i < idx.length; i += 3) { if (at(i) && at(i + 1) && at(i + 2)) continue; for (let j = 0; j < 3; j++) idx[w++] = idx[i + j]!; } idx.length = w;
+}
 /** Boards are cut along the grain. The parts lay the scan on by the compass, so a rail that runs east shows a stack of plank ends: this turns it round on every long narrow face, and puts the gap between two planks where it won't show. */
 export function grain(k: Kit) {
-  const b = k.batches.get("wood"); if (!b) return; const { pos, uv, idx } = b, PLANK = 1 / 9;
-  for (let i = 0; i + 5 < idx.length; i += 3) {
-    const v = idx[i]!; if (idx[i + 1] !== v + 1 || idx[i + 2] !== v + 2 || idx[i + 3] !== v || idx[i + 4] !== v + 2 || idx[i + 5] !== v + 3) continue; i += 3;
-    const len = (p: number, q: number) => Math.hypot(pos[p * 3]! - pos[q * 3]!, pos[p * 3 + 1]! - pos[q * 3 + 1]!, pos[p * 3 + 2]! - pos[q * 3 + 2]!), s = len(v, v + 1), t = len(v + 1, v + 2), long = Math.max(s, t), thin = Math.min(s, t); if (thin > 0.4 || long < thin * 1.4) continue;
-    const e = s > t ? 0 : 1, p = v + e, q = p + 1, along = Math.abs(uv[p * 2]! - uv[q * 2]!) > Math.abs(uv[p * 2 + 1]! - uv[q * 2 + 1]!); if (along) for (let j = v; j < v + 4; j++) { const u = uv[j * 2]!; uv[j * 2] = uv[j * 2 + 1]!; uv[j * 2 + 1] = u; }
-    if (thin > 0.19) continue; let mid = 0; for (let j = v; j < v + 4; j++) mid += uv[j * 2]! / 4; const by = (Math.floor(mid / PLANK) + 0.5) * PLANK + 0.004 - mid; for (let j = v; j < v + 4; j++) uv[j * 2] = uv[j * 2]! + by;
+  // the dark boards lie along v on their sheet and the pale ones along u
+  for (const [id, way] of [["wood", 1], ["woodLight", 0]] as const) {
+    const b = k.batches.get(id); if (!b) continue; const { pos, uv, idx } = b, PLANK = 1 / 9, len = (p: number, q: number) => Math.hypot(pos[p * 3]! - pos[q * 3]!, pos[p * 3 + 1]! - pos[q * 3 + 1]!, pos[p * 3 + 2]! - pos[q * 3 + 2]!);
+    for (let i = 0; i + 5 < idx.length; i += 3) {
+      const v = idx[i]!; if (idx[i + 1] !== v + 1 || idx[i + 2] !== v + 2 || idx[i + 3] !== v || idx[i + 4] !== v + 2 || idx[i + 5] !== v + 3) continue; i += 3;
+      const s = len(v, v + 1), t = len(v + 1, v + 2), long = Math.max(s, t), thin = Math.min(s, t); if (thin > 0.4 || long < thin * 1.4) continue;
+      const p = v + (s > t ? 0 : 1), q = p + 1, on = Math.abs(uv[p * 2 + way]! - uv[q * 2 + way]!), off = Math.abs(uv[p * 2 + 1 - way]! - uv[q * 2 + 1 - way]!); if (off > on) for (let j = v; j < v + 4; j++) { const u = uv[j * 2]!; uv[j * 2] = uv[j * 2 + 1]!; uv[j * 2 + 1] = u; }
+      if (thin > 0.19 || !way) continue; let mid = 0; for (let j = v; j < v + 4; j++) mid += uv[j * 2]! / 4; const by = (Math.floor(mid / PLANK) + 0.5) * PLANK + 0.004 - mid; for (let j = v; j < v + 4; j++) uv[j * 2] = uv[j * 2]! + by;
+    }
   }
 }
 /** Faces that got the wrong stuff on them because a part has only one paint for the whole of a thing. `is` picks them out by their middle and the way they face. */
