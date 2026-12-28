@@ -9,7 +9,7 @@ const TAU = Math.PI * 2, by = (c: V3, f: number): V3 => [c[0] * f, c[1] * f, c[2
 export const DARK = 0x24282c, STEEL = 0xa8acae, WHITE = 0xf0ece2, ORANGE = 0xd8642c, TEAL = 0x2f8094, GOLD = 0xe0a840;
 type Opt = NonNullable<Parameters<Kit["box"]>[7]>;
 /** A plain box, twelve triangles. */
-const bit = (g: Kit, s: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, tint: number, o: Opt = {}) => g.box(s, x, y, z, w, h, d, { tint, bevel: 0, solid: false, ...o });
+export const bit = (g: Kit, s: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, tint: number, o: Opt = {}) => g.box(s, x, y, z, w, h, d, { tint, bevel: 0, solid: false, ...o });
 
 /** Something flat to draw on: where its middle is, and which way is right and up on it. Everything on it is a sheet a few millimetres out. */
 export function board(g: Kit, at: V3, right: V3 = X, up: V3 = Y) {
@@ -27,7 +27,7 @@ export function board(g: Kit, at: V3, right: V3 = X, up: V3 = Y) {
 /** A round bar through some points. */
 const pipe = (g: Kit, s: SurfaceId, pts: V3[], r: number, tint: number, seg = 5, cap = false) => limb(g, s, pts, () => r, seg, { tint, solid: false, soup: false, crease: 0.2, cap });
 /** A cable that hangs or lies in a curve. */
-const lead = (g: Kit, a: V3, b: V3, sag: number, r = 0.012, tint = 0x2a2a2c, n = 5) => pipe(g, "tyre", Array.from({ length: n + 1 }, (_, i): V3 => { const t = i / n; return [mix(a[0], b[0], t), mix(a[1], b[1], t) - 4 * t * (1 - t) * sag, mix(a[2], b[2], t)]; }), r, tint, 3);
+export const lead = (g: Kit, a: V3, b: V3, sag: number, r = 0.012, tint = 0x2a2a2c, n = 5) => pipe(g, "tyre", Array.from({ length: n + 1 }, (_, i): V3 => { const t = i / n; return [mix(a[0], b[0], t), mix(a[1], b[1], t) - 4 * t * (1 - t) * sag, mix(a[2], b[2], t)]; }), r, tint, 3);
 const out = { solid: false, soup: false } as const;
 
 // ---------------------------------------------------------------- the rover

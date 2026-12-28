@@ -48,8 +48,8 @@ const beds = (P: V3[][], u: (i: number) => number, seed: number, rows = 3) => (i
 /** Black water marks down from the rim, and beds that are a little lighter or darker than the next. */
 const streaked = (p: V3, c: V3): V3 => { const a = Math.atan2(p[2], p[0]) * 55, t = smooth(0.52, 0.8, noise(a / 2.3 + 8, p[1] / 30)) * smooth(0.3, 0.65, noise(a / 21, 7)) * smooth(-2, 14, p[1]), q = 1 + 0.22 * (noise(a / 15, p[1] / 9) - 0.5); return [c[0] * q * (1 - 0.62 * t), c[1] * q * (1 - 0.56 * t), c[2] * q * (1 - 0.46 * t)]; };
 const LOW = 9, UP = 15, SHOWN = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 15];
-/** The canyon wall, closed on itself: a face, a ledge, another face, and the rim. `mouths` says which bits to leave open. */
-export function canyon(k: Kit, S: Station[], mouths: (p: V3) => boolean, grey: (x: number, z: number) => number) {
+/** The canyon wall, closed on itself: a face, a ledge, another face, and the rim. `mouths` says which bits to leave open, and `pokes` which come through the wall of a cave and aren't drawn. */
+export function canyon(k: Kit, S: Station[], mouths: (p: V3) => boolean, pokes: (p: V3) => boolean, grey: (x: number, z: number) => number) {
   const at = (s: Station, o: number, y: number): V3 => [s.p[0] + s.n[0] * o, y, s.p[1] + s.n[1] * o], closed = <T>(x: T[]) => [...x, x[0]!], here = closed(S);
   // u jumps back to nothing where the loop closes, so the roughness is mixed across the join
   const end = S[S.length - 1]!.u, rough = (s: Station, y: number, seed: number) => { const a = knobs(s.u, y, seed), t = smooth(end - 12, end, s.u); return t ? mix(a, knobs(s.u - end, y, seed), t) : a; };
@@ -60,7 +60,7 @@ export function canyon(k: Kit, S: Station[], mouths: (p: V3) => boolean, grey: (
   const shelf = here.map((s, i) => [low[i]![LOW - 1]!, at(s, mix(s.wide, 0, 0.35), s.ledge + 0.03), at(s, mix(s.wide, 0, 0.7), s.ledge + 0.04), at(s, 0.1, s.ledge + 0.02)]); sheet(k, "grit", shelf, (i) => at(here[i]!, 1, 60), { tint: dusty, skip: mouths, hidden: buried, crease: 0.5, wash: (p, c) => { const t = grey(p[0], p[2]); return t ? [mix(c[0], 0.46, t), mix(c[1], 0.55, t), mix(c[2], 0.78, t)] : c; } });
   const top = here.map((s) => { const y0 = Math.max(s.ledge, s.foot - 0.7), rise = s.high - y0; return [...Array.from({ length: UP }, (_, j): V3 => { const t = j / (UP - 1), y = y0 + rise * t; return at(s, 0.1 + (j ? rough(s, y, 9) * smooth(0, 0.16, t) + 0.5 * smooth(0, 0.12, t) : 0) - t * rise * 0.12, y); }), ...Array.from({ length: 10 }, (_, j) => at(s, -rise * 0.12 - 2.8 * (j + 1), s.high + 0.6 * noise(s.u / 5, j)))]; });
   // the flat top behind the rim is for the bake: nobody ever gets to see it. High up, every other row does
-  sheet(k, "cliff", top, (i) => at(here[i]!, 40, 9), { skip: mouths, crease: 0.7, uv: beds(top, along, 8), wash: streaked, rows: SHOWN });
+  sheet(k, "cliff", top, (i) => at(here[i]!, 40, 9), { skip: mouths, crease: 0.7, uv: beds(top, along, 8), wash: streaked, rows: SHOWN, hidden: (_, __, p) => pokes(p) });
   // you can hook the rock but you can't get out over the rim
   barrier(k, () => skin(k, "cliff", here.map((s) => [at(s, 0.9 - (19 - s.ledge) * 0.05, 19), at(s, 0.4, 25), at(s, 0.4, 34)]), { crease: 0 }));
 }
@@ -73,16 +73,16 @@ export const within = (c: Tube, p: V3, by = 0) => { for (let i = 0; i < c.path.l
 export function cave(k: Kit, c: Tube, open: (p: V3) => boolean, seed: number, hidden: (p: V3) => boolean) {
   const n = c.path.length, line = c.path.map((p, i) => { const a = c.path[Math.max(0, i - 1)]!, b = c.path[Math.min(n - 1, i + 1)]!, L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return { p, side: [(b[2] - a[2]) / L, 0, -(b[0] - a[0]) / L] as V3, t: i / (n - 1) }; });
   const walls = line.map(({ p, side, t }, i) => Array.from({ length: SIDES + 1 }, (_, j): V3 => { const a = (j / SIDES) * Math.PI, r = c.r(t), h = c.h(t), up = Math.sin(a), rough = (noise(i * 0.55 + seed, j * 0.8) - 0.5) * 0.9 + (noise(i * 0.21 + seed, j * 0.4 + 9) - 0.5) * 1.1, q = 1 + (rough / r) * smooth(0.05, 0.4, up); return add(add(p, side, Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.8 * r * q), [0, up ** 0.85 * h * q - 0.25 * (1 - up), 0]); }));
-  // beds lie level along the walls, and the roof is one slab seen from below. Measured along each row, so a bend doesn't squeeze the stones
+  // beds lie level along the walls and carry on over the roof to the crown. Measured along each row, so a bend doesn't squeeze the stones
   const run = walls.map(() => new Float32Array(SIDES + 1)); for (let i = 1; i < n; i++) for (let j = 0; j <= SIDES; j++) run[i]![j] = run[i - 1]![j]! + Math.hypot(walls[i]![j]![0] - walls[i - 1]![j]![0], walls[i]![j]![2] - walls[i - 1]![j]![2]);
-  sheet(k, "cliff", walls, (i) => add(line[i]!.p, [0, 1.5, 0]), { uv: (i, j, qj) => { const p = walls[i]![j]!; return qj < 4 || qj > SIDES - 5 ? [run[i]![j]! * 0.92 + (qj < 4 ? seed : seed + 17), p[1] * 1.05 + 0.8 * noise(run[i]![j]! / 9, seed)] : [p[0] * 0.8 + seed, p[2] * 0.8]; }, skip: open, tint: pale, hidden: (_, __, p) => hidden(p) });
+  sheet(k, "cliff", walls, (i) => add(line[i]!.p, [0, 1.5, 0]), { uv: (i, j, qj) => { const row = walls[i]!, left = qj < SIDES / 2, e = left ? 1 : -1, from = left ? 3 : SIDES - 3, a = run[i]![j]!; let v = row[(from - j) * e >= 0 ? j : from]![1]; for (let q = from; (j - q) * e > 0; q += e) v += Math.hypot(...sub(row[q + e]!, row[q]!)); return [a * 0.92 + (left ? seed : seed + 17), v * 1.05 + 0.8 * noise(a / 9, seed)]; }, skip: open, tint: pale, hidden: (_, __, p) => hidden(p) });
   const floor = line.map(({ p, side, t }) => [-1.04, -0.5, 0, 0.5, 1.04].map((s) => add(p, side, s * c.r(t)))); sheet(k, "grit", floor, (i) => add(line[i]!.p, [0, 9, 0]), { tint: (p) => { const v = dusty(p); return [v[0], v[1] * 1.1, v[2] * 1.15]; } });
 }
-/** The rock round a hole, thick enough to hide where two skins meet. `dir` is the way through it. */
+/** The rock round a hole, thick enough to hide where two skins meet. `dir` is the way through it. The far end of a fat one would come through the wall of the cave behind it, so that isn't drawn. */
 export function collar(k: Kit, p: V3, dir: V2, r: number, h: number, fat = 1, seed = 1) {
   const L = Math.hypot(...dir), d: V3 = [dir[0] / L, 0, dir[1] / L], side: V3 = [d[2], 0, -d[0]], N = 26, M = 9;
   const P = Array.from({ length: N + 1 }, (_, i) => { const a = mix(-0.12, Math.PI + 0.12, i / N), c = Math.cos(a), s = Math.sin(a), out = unit([side[0] * c, s, side[2] * c]), m = add(add(p, side, Math.sign(c) * Math.abs(c) ** 0.8 * (r + fat * 0.35)), [0, Math.sign(s) * Math.abs(s) ** 0.85 * (h + fat * 0.35), 0]); return Array.from({ length: M + 1 }, (_, j): V3 => { const b = ((j % M) / M) * Math.PI * 2, q = fat * (0.55 + 0.75 * noise(i * 0.34 + seed, (j % M) * 0.7) + 0.25 * noise(i * 0.9 + seed, (j % M) * 1.3) + 0.6 * smooth(8, 0, Math.min(i, N - i))); return add(add(m, out, Math.cos(b) * q * 0.8), d, Math.sin(b) * q * 1.25); }); });
-  const mids = P.map((r) => r.slice(0, M).reduce((s, q) => add(s, q, 1 / M), [0, 0, 0] as V3)); sheet(k, "cliff", P, (i, j) => add(P[i]![j]!, sub(P[i]![j]!, mids[i]!)));
+  const mids = P.map((r) => r.slice(0, M).reduce((s, q) => add(s, q, 1 / M), [0, 0, 0] as V3)); sheet(k, "cliff", P, (i, j) => add(P[i]![j]!, sub(P[i]![j]!, mids[i]!)), { hidden: (_, __, q) => fat > 1.2 && dot(sub(q, p), d) > 1.6 });
 }
 
 /** A stone bridge the weather left, along x. `under` is the height of its underside, or null where it goes down into the ground. */
