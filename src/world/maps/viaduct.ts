@@ -168,6 +168,6 @@ const map: MapPlan = {
   spawns: plan.spawns([at(10, 145), at(15, 142), at(20, 141.4), at(-9, 141), at(-15, 139), at(-20, 143), at(24, 143), at(-28, 145)]),
   posts: plan.posts, menu: { pos: [40, 17, 47], look: [-8, 11, -6] },
   ambience: [{ cue: "fountain", at: [-19, 0, 0], radius: 26, gain: 0.7 }, { cue: "creak", at: [-20, 2, 0], radius: 20, gain: 0.5 }, { cue: "wind", at: [0, 22, 60], radius: 60, gain: 0.6 }, { cue: "wind", at: [0, 22, -60], radius: 60, gain: 0.6 }],
-  build: (k) => { planed(k, () => plan.build(k, half, middle)); shallow(k, "rubber"); },
+  build: (k) => { planed(() => plan.build(k, half, middle)); shallow(k, "rubber"); },
 };
 export default map;

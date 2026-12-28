@@ -48,18 +48,29 @@ const PLANKS = [0, 1, 2].map((L) => {
   for (const sg of [1, -1]) for (let i = 0; i < 4; i++) { const p = i === 1 || i === 2 ? 1 : -1, q = i > 1 ? 1 : -1; out.push(sg, sg > 0 ? p : q, 0, sg > 0 ? q : p, 0, sg, 0, 0, L); }
   return Float64Array.from(out);
 });
-/** Draws every thin box in `make` as a plank with its long edges rounded and its ends sawn off straight: 20 triangles for 44, and nobody can tell. There are two thousand of them in stairs, rails, wagons and corner stones. The bake and the feet get the plain box they always had. */
-export function planed(k: Kit, make: () => void) {
-  const whole = Kit.prototype.box, l = new Float64Array(3), n = new Float64Array(3); k.box = (s, x, y, z, w, h, d, o = {}) => {
-    const thin = Math.min(w, h, d), bv = Math.min(o.bevel ?? 0.025, thin / 4); if (bv <= 0) { sharp(k, s, x, y, z, w, h, d, o); return; } if (bv <= 0.004 || thin >= 0.21) { whole.call(k, s, x, y, z, w, h, d, o); return; }
-    const L = w >= h && w >= d ? 0 : h >= d ? 1 : 2, U = (L + 1) % 3, V = (L + 2) % 3, R = o.yaw || o.pitch || o.roll ? new Turned(o.yaw, o.pitch, o.roll) : null, c = linear(o.tint ?? 0xffffff), { pos, nor, uv, col, idx } = batch(k, s), tile = surfaceOf(s).tile, hw = w / 2, hh = h / 2, hd = d / 2, hl = L === 0 ? hw : L === 1 ? hh : hd, hu = U === 0 ? hw : U === 1 ? hh : hd, hv = V === 0 ? hw : V === 1 ? hh : hd, cy = y + hh, c0 = c[0], c1 = c[1], c2 = c[2], i0 = pos.length / 3, T = PLANKS[L]!;
-    for (let i = 0; i < T.length; i += 9) {
-      l[L] = T[i]! * hl; l[U] = T[i + 1]! * (hu - T[i + 2]! * bv); l[V] = T[i + 3]! * (hv - T[i + 4]! * bv); n[L] = T[i + 5]!; n[U] = T[i + 6]!; n[V] = T[i + 7]!; const a = l[0]!, b = l[1]!, e = l[2]!, p = n[0]!, q = n[1]!, r = n[2]!, ax = T[i + 8]!;
-      if (R) { pos.push(x + R.x(a, b, e), cy + R.y(a, b, e), z + R.z(a, b, e)); nor.push(R.x(p, q, r), R.y(p, q, r), R.z(p, q, r)); } else { pos.push(x + a, cy + b, z + e); nor.push(p, q, r); } uv.push((ax === 0 ? e + z : a + x) / tile, (ax === 1 ? e + z : b + cy) / tile); col.push(c0, c1, c2);
+/** A box with all its edges and corners cut, in the kit's own order: for each corner its side along x, y and z, whether each is drawn in by the bevel, which way it faces, and the axis its picture lies along. Then the triangles. */
+const WHOLE = ((): { at: Float64Array; idx: number[] } => {
+  const out: number[] = [], idx: number[] = [], l = [0, 0, 0], f = [0, 0, 0], corner = (ax: number, sg: number, laid: number) => { out.push(l[0]!, f[0]!, l[1]!, f[1]!, l[2]!, f[2]!, ax === 0 ? sg : 0, ax === 1 ? sg : 0, ax === 2 ? sg : 0, laid); }, fan = (n: number) => { const at = out.length / 10 - n; for (let i = 1; i < n - 1; i++) idx.push(at, at + i, at + i + 1); };
+  for (let ax = 0; ax < 3; ax++) for (const sg of [1, -1]) { const u = (ax + 1) % 3, v = (ax + 2) % 3; l[ax] = sg; f[ax] = 0; f[u] = f[v] = 1; for (let i = 0; i < 4; i++) { const p = i === 1 || i === 2 ? 1 : -1, q = i > 1 ? 1 : -1; l[u] = sg > 0 ? p : q; l[v] = sg > 0 ? q : p; corner(ax, sg, ax); } fan(4); }
+  for (let ax = 0; ax < 3; ax++) for (const su of [1, -1]) for (const sv of [1, -1]) { const u = (ax + 1) % 3, v = (ax + 2) % 3; for (let i = 0; i < 4; i++) { const j = su * sv > 0 ? 3 - i : i, on = j < 2; l[ax] = j === 1 || j === 2 ? 1 : -1; f[ax] = 1; l[u] = su; f[u] = on ? 0 : 1; l[v] = sv; f[v] = on ? 1 : 0; if (on) corner(u, su, u); else corner(v, sv, u); } fan(4); }
+  for (const x of [1, -1]) for (const y of [1, -1]) for (const z of [1, -1]) { l[0] = x; l[1] = y; l[2] = z; for (let i = 0; i < 3; i++) { const j = x * y * z < 0 ? 2 - i : i; for (let a = 0; a < 3; a++) f[a] = a === j ? 0 : 1; corner(j, l[j]!, 0); } fan(3); }
+  return { at: Float64Array.from(out), idx };
+})();
+/** Draws every thin box in `make` as a plank with its long edges rounded and its ends sawn off straight: 20 triangles for 44, and nobody can tell. There are two thousand of them in stairs, rails, wagons and corner stones. The bake and the feet get the plain box they always had, and a thick box looks as the kit draws it, only sooner. The kit has its own way back afterwards. */
+export function planed(make: () => void) {
+  const kit = Kit.prototype, whole = kit.box, l = new Float64Array(3), n = new Float64Array(3); kit.box = function (this: Kit, s, x, y, z, w, h, d, o = {}) {
+    const thin = Math.min(w, h, d), bv = Math.min(o.bevel ?? 0.025, thin / 4); if (bv <= 0) { sharp(this, s, x, y, z, w, h, d, o); return; } if (bv <= 0.004) { whole.call(this, s, x, y, z, w, h, d, o); return; }
+    const R = o.yaw || o.pitch || o.roll ? new Turned(o.yaw, o.pitch, o.roll) : null, c = linear(o.tint ?? 0xffffff), { pos, nor, uv, col, idx } = batch(this, s), tile = surfaceOf(s).tile, hw = w / 2, hh = h / 2, hd = d / 2, cy = y + hh, c0 = c[0], c1 = c[1], c2 = c[2], i0 = pos.length / 3;
+    const put = (a: number, b: number, e: number, p: number, q: number, r: number, ax: number) => { if (R) { pos.push(x + R.x(a, b, e), cy + R.y(a, b, e), z + R.z(a, b, e)); nor.push(R.x(p, q, r), R.y(p, q, r), R.z(p, q, r)); } else { pos.push(x + a, cy + b, z + e); nor.push(p, q, r); } uv.push((ax === 0 ? e + z : a + x) / tile, (ax === 1 ? e + z : b + cy) / tile); col.push(c0, c1, c2); };
+    if (thin >= 0.21) { const T = WHOLE.at; for (let i = 0; i < T.length; i += 10) put(T[i]! * (hw - T[i + 1]! * bv), T[i + 2]! * (hh - T[i + 3]! * bv), T[i + 4]! * (hd - T[i + 5]! * bv), T[i + 6]!, T[i + 7]!, T[i + 8]!, T[i + 9]!); for (const i of WHOLE.idx) idx.push(i0 + i); }
+    else {
+      const L = w >= h && w >= d ? 0 : h >= d ? 1 : 2, U = (L + 1) % 3, V = (L + 2) % 3, hl = L === 0 ? hw : L === 1 ? hh : hd, hu = U === 0 ? hw : U === 1 ? hh : hd, hv = V === 0 ? hw : V === 1 ? hh : hd, T = PLANKS[L]!;
+      for (let i = 0; i < T.length; i += 9) { l[L] = T[i]! * hl; l[U] = T[i + 1]! * (hu - T[i + 2]! * bv); l[V] = T[i + 3]! * (hv - T[i + 4]! * bv); n[L] = T[i + 5]!; n[U] = T[i + 6]!; n[V] = T[i + 7]!; put(l[0]!, l[1]!, l[2]!, n[0]!, n[1]!, n[2]!, T[i + 8]!); }
+      for (let at = i0; at < i0 + 40; at += 4) idx.push(at, at + 1, at + 2, at, at + 2, at + 3);
     }
-    for (let at = i0; at < i0 + 40; at += 4) idx.push(at, at + 1, at + 2, at, at + 2, at + 3); if (k.drawnOnly) return; corners(R, x, cy, z, w, h, d); block(k, s, c, o.solid ?? true);
+    if (this.drawnOnly) return; corners(R, x, cy, z, w, h, d); block(this, s, c, o.solid ?? true);
   };
-  try { make(); } finally { delete (k as Partial<Kit>).box; }
+  try { make(); } finally { kit.box = whole; }
 }
 /** Takes the sides off the grooves in every plank door: they're 4 mm deep, two thousand triangles nobody has ever seen. */
 export function shallow(k: Kit, s: SurfaceId, under = 0.0045) {
