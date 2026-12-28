@@ -1,4 +1,5 @@
 import type { Kit } from "../../kit";
+import { pare } from "../../parts/hand";
 import { flatRoof } from "../../parts/buildings";
 import { on, paint, pole, sign, step, type Dir, type Face, type V3 } from "../../parts/forms";
 import { buttress, gateway } from "../../parts/masonry";
@@ -19,7 +20,14 @@ export interface Stretch {
 /** One stretch of the castle wall, from the bed of the moat to a walk along the top. It runs from `a` to `b` with its outside at `at`. Returns the gaps between its merlons. */
 export function wall(k: Kit, side: Dir, at: number, a: number, b: number, o: Stretch = {}): Spot[] {
   const X = side[0] === "x", s = sign(side), back = at - s * DEEP, inner = ((X ? "x" : "z") + (s > 0 ? "-" : "+")) as Dir, ends = (X ? ["z-", "z+"] : ["x-", "x+"]) as Dir[], r = X ? { x0: Math.min(at, back), x1: Math.max(at, back), z0: a, z1: b } : { x0: a, x1: b, z0: Math.min(at, back), z1: Math.max(at, back) }, f: Face = { k, side, at }, g = o.gate;
-  k.wall(ASHLAR.surf, X ? "z" : "x", (at + back) / 2, a, b, BED - 0.4, WALK - 0.26, DEEP, g ? [{ at: g.at, w: g.w, h: g.h, sill: (g.sill ?? 0) - BED + 0.4 }] : [], { tint: ASHLAR.tint });
+  if (g?.sill === BED) {
+    const lo = BED - 0.4, hi = WALK - 0.26, p = g.at - g.w / 2, q = g.at + g.w / 2, axis = X ? "z" : "x";
+    const piece = (a: number, b: number, y: number, top: number) => k.wall(ASHLAR.surf, axis, (at + back) / 2, a, b, y, top, DEEP, [], { tint: ASHLAR.tint });
+    piece(a, p, lo, hi);
+    pare(k, () => piece(p, q, lo, BED), (_x, y) => y > 0.99);
+    piece(p, q, BED + g.h, hi);
+    piece(q, b, lo, hi);
+  } else k.wall(ASHLAR.surf, X ? "z" : "x", (at + back) / 2, a, b, BED - 0.4, WALK - 0.26, DEEP, g ? [{ at: g.at, w: g.w, h: g.h, sill: (g.sill ?? 0) - BED + 0.4 }] : [], { tint: ASHLAR.tint });
   const out = flatRoof(k, { ...r, y: WALK, wall: ASHLAR, floor: SLABS, coping: DRESSED, edge: o.bald ? "none" : "merlons", bare: [inner, ...ends], gaps: (o.gaps ?? []).map(([u, w]) => [side, u, w]) });
   // courses outside: a splayed foot, a string under the battlements, corbels
   on(f, "rubbleWall", (a + b) / 2, BED - 0.4, 0.14, b - a, 1.5, 0.28, { tint: 0xd8dccc }); on(f, DRESSED.surf, (a + b) / 2, WALK - 0.42, 0.06, b - a, 0.16, 0.14, { tint: DRESSED.tint, bevel: 0.02 });

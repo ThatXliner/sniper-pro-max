@@ -52,7 +52,7 @@ export function stairs(k: Kit, x: number, y: number, z: number, dir: Dir, w: num
     if (kind === "solid") prismHidden(k, m, w, [[0, 0], [run, rise], [run, 0]]);
     else {
       prismHidden(k, m, w, line(0, run, 0, 0.14));
-      if (kind === "open") prism(k, m, "x", -w / 2 + 0.01, w / 2 - 0.01, [[0.25, 0], [run, rise - 0.3], [run, rise - 0.06], [0.05, 0]], false);
+      if (kind === "open") prism(k, m, "x", -w / 2 + 0.01, w / 2 - 0.01, [[0.25, 0], [run, rise - 0.3], [run, rise - 0.06], [0.05, 0]], false, sh >= 0.14 && rise >= 0.3 ? [3] : undefined);
       else for (const e of [-1, 1]) prism(k, paint("enamel", o.tint ?? IRON), "x", e * (w / 2 - 0.02) - 0.02, e * (w / 2 - 0.02) + 0.02, line(0, run, 0.03, 0.2), false);
       // nobody can be squeezed into the wedge at the foot
       const reach = Math.min(run, (1.5 / rise) * run); if (!o.above) barrier(k, () => prism(k, m, "x", -w / 2, w / 2, [[0.3, 0], [reach, 0], [reach, (rise * reach) / run - 0.15]]));
@@ -140,13 +140,14 @@ export function bridge(k: Kit, a: V3, b: V3, o: BridgeOpts) {
     for (const z of spread(L * 0.22, L * 0.78, 6)) { k.cyl("enamel", 0, y(z) + eave - 0.22, z, 0.17, 0.05, 0.14, 10, { solid: false, tint: IRON }); unseen(k, () => k.cyl("lampWarm", 0, y(z) + eave - 0.27, z, 0.05, 0.07, 0.08, 8, { solid: false })); jar(k, [0, y(z) + eave - 0.18, z], 0.07, 0.13); k.lamp([0, y(z) + eave - 0.6, z], 0xffb86a, 9, 7); }
   });
 }
-export interface TunnelOpts { kind?: "brick" | "concrete" | "timber"; /** water or mud down the middle */ stream?: boolean; lamps?: boolean; /** gaps in the walls: which side, how far along, how wide */ doors?: { side: 1 | -1; at: number; w: number }[]; /** gaps in the roof: from, to along the way */ shafts?: V2[]; /** cap an end with a wall */ shut?: ("a" | "b")[] }
+export interface TunnelOpts { /** Picture offsets at a joint with the ground and a gate */ draw?: { floor: number; jamb: number }; kind?: "brick" | "concrete" | "timber"; /** water or mud down the middle */ stream?: boolean; lamps?: boolean; /** gaps in the walls: which side, how far along, how wide */ doors?: { side: 1 | -1; at: number; w: number }[]; /** gaps in the roof: from, to along the way */ shafts?: V2[]; /** cap an end with a wall */ shut?: ("a" | "b")[] }
 /** Straight passage underground from `a` to `b`, `w` wide and `h` high inside. Leave a hole in whatever ground it passes under. */
 export function tunnel(k: Kit, a: V3, b: V3, w: number, h: number, o: TunnelOpts = {}) {
   const L = Math.hypot(b[0] - a[0], b[2] - a[2]), kind = o.kind ?? "brick", m = kind === "brick" ? paint("oldBrick", 0xe8dcd4) : kind === "timber" ? paint("mud", 0xc8b8a8) : paint("concrete", 0xd8d4cc), T = 0.35, side = w / 2;
   place(k, { x: a[0], y: a[1], z: a[2], yaw: Math.atan2(b[0] - a[0], b[2] - a[2]) }, () => {
-    k.slab(kind === "timber" ? "gravel" : "concrete", -side, side, -0.4, 0, 0, L, { bevel: 0, tint: 0xb8b0a4 });
-    for (const e of [1, -1] as const) { k.wall(m.surf, "z", e * (side + T / 2), 0, L, -0.4, h, T, (o.doors ?? []).filter((d) => d.side === e).map((d) => ({ at: d.at, w: d.w, h: 2.2, sill: 0.4 })), { tint: m.tint }); }
+    const floor = o.draw?.floor ?? 0, jamb = o.draw?.jamb ?? 0, lift = floor ? { max: [0, floor, 0] as V3 } : undefined;
+    k.slab(kind === "timber" ? "gravel" : "concrete", -side, side, -0.4, 0, 0, L, { bevel: 0, tint: 0xb8b0a4, draw: lift });
+    for (const e of [1, -1] as const) { k.wall(m.surf, "z", e * (side + T / 2), 0, L, -0.4, h, T, (o.doors ?? []).filter((d) => d.side === e).map((d) => ({ at: d.at, w: d.w, h: 2.2, sill: 0.4 })), { tint: m.tint, draw: jamb ? (e > 0 ? { min: [jamb, 0, 0] } : { max: [-jamb, 0, 0] }) : undefined }); }
     const spans: V2[] = []; let from = 0; for (const [p, q] of [...(o.shafts ?? [])].sort((p, q) => p[0] - q[0])) { spans.push([from, p]); from = q; } spans.push([from, L]);
     for (const [p, q] of spans) { if (q - p < 0.05) continue; if (kind === "brick") { k.arch(m.surf, "x", (p + q) / 2, 0, w, h - w * 0.36, h + 0.05, q - p, 0, m.tint); k.slab(m.surf, -side - T, side + T, h + 0.05, h + 0.25, p, q, { bevel: 0, tint: m.tint }); } else k.slab(m.surf, -side - T, side + T, h, h + 0.25, p, q, { bevel: 0, tint: m.tint }); }
     for (const z of spread(0.3, L - 0.3, kind === "timber" ? 1.8 : 3.6)) {
@@ -157,7 +158,7 @@ export function tunnel(k: Kit, a: V3, b: V3, w: number, h: number, o: TunnelOpts
     { const l = luck([0, 0, 0], 47), bays = spread(0.3, L - 0.3, kind === "timber" ? 1.8 : 3.6).slice(1).map((q, i, all) => (q + (i ? all[i - 1]! : 0.3)) / 2).filter((q) => ![...(o.doors ?? []).map((d) => [d.at - d.w / 2, d.at + d.w / 2] as V2), ...(o.shafts ?? [])].some(([p, r]) => q > p - 1.3 && q < r + 1.3)); if (bays.length) seen(k, (g) => tunnelMarks(g, l, side, l.pick(bays), kind === "timber")); }
     // pipes and a cable along one wall
     if (kind !== "timber") for (const [y, r, t] of [[1.75, 0.055, 0x7a6a58], [1.58, 0.03, 0x5a6a62]] as const) for (const [p, q] of doorless(L, (o.doors ?? []).filter((d) => d.side === 1))) pole(k, paint("enamel", t), [side - 0.1, y - (kind === "brick" ? 0.2 : 0), p], [side - 0.1, y - (kind === "brick" ? 0.2 : 0), q], r);
-    if (o.stream) { k.slab("water", -0.45, 0.45, 0.004, 0.02, 0, L, { solid: false, bevel: 0 }); for (const e of [-1, 1]) k.slab("concrete", e * 0.45, e * 0.55, 0, 0.035, 0, L, { solid: false, bevel: 0, tint: 0x9a948a }); }
+    if (o.stream) { k.slab("water", -0.45, 0.45, 0.004, 0.02, 0, L, { solid: false, bevel: 0, draw: lift }); for (const e of [-1, 1]) k.slab("concrete", e * 0.45, e * 0.55, 0, 0.035, 0, L, { solid: false, bevel: 0, tint: 0x9a948a, draw: lift }); }
     if (o.lamps !== false) for (const z of spread(2.2, L - 2.2, 7)) { if ((o.shafts ?? []).some(([p, q]) => z > p - 1 && z < q + 1)) continue; const y = h - 0.28; k.cyl("enamel", 0, y + 0.02, z, 0.1, 0.1, 0.25, 8, { solid: false, tint: IRON }); k.cyl("lampAmber", 0, y - 0.08, z, 0.07, 0.09, 0.1, 8, { solid: false }); k.lamp([0, y - 0.35, z], 0xffb060, 9, 8); }
     for (const s of o.shut ?? []) k.slab(m.surf, -side - T, side + T, -0.4, h + 0.25, s === "a" ? -T : L, s === "a" ? 0 : L + T, { bevel: 0, tint: m.tint });
   });

@@ -120,7 +120,8 @@ function gateWall(k: Kit) {
   for (const z of [18.25, 32, 54.25]) instead(k, () => { k.slab("shutter", E + 0.2, E + 0.42, 3.4, 3.9, z - 2, z + 2, { solid: false }); for (const e of [-1, 1]) k.box("shutter", E + 0.3, 0, z + e * 1.95, 0.24, 3.4, 0.2, { solid: false }); }, (g) => dock(g, E, z, own()));
   for (let z = 0; z < L; z += 6) { const at = (a: number, b: number, y0: number, y1: number, s: "pane" | "panel" | "enamel" | "concrete", t = 0xffffff, thick = 0.16) => k.slab(s, E - thick / 2, E + thick / 2, F + y0, F + y1, z + a, z + b, { bevel: 0, tint: t });
     const gate = z === 36, low = open.some(([a]) => a === z); if (gate) { at(0, 0.45, 0, 2.7, "panel", own()); at(2.95, 6, 0, 2.7, "panel", own()); } else if (low) { at(0, 6, 0, 0.95, "panel", 0xd8dcdc); } else { at(0, 6, 0, 0.5, "panel", 0xd8dcdc); at(0, 6, 0.5, 2.6, "panel", 0xa9c6c8); for (const u of [1.5, 3, 4.5]) at(u - 0.04, u + 0.04, 0.5, 2.6, "enamel", frame, 0.22); }
-    at(-0.14, 0.14, 0, R - F, "enamel", frame, 0.34); for (const y of [2.6, 5.2]) at(0, 6, y, y + 0.16, "enamel", frame, 0.26); if (!gate) for (const u of [2, 4]) at(u - 0.05, u + 0.05, low ? 2.7 : 2.7, R - F, "enamel", frame, 0.18); at(0, 6, R - F - 0.35, R - F, "enamel", frame, 0.3);
+    if (z || plan.side > 0) at(-0.14, 0.14, 0, R - F, "enamel", frame, 0.34);
+    else unseen(k, () => at(-0.14, 0.14, 0, R - F, "enamel", frame, 0.34)); for (const y of [2.6, 5.2]) at(0, 6, y, y + 0.16, "enamel", frame, 0.26); if (!gate) for (const u of [2, 4]) at(u - 0.05, u + 0.05, low ? 2.7 : 2.7, R - F, "enamel", frame, 0.18); at(0, 6, R - F - 0.35, R - F, "enamel", frame, 0.3);
   }
   // you can see them from the far end: a number over each gate
   sign({ k, side: "x-", at: E - 0.1 }, plan.by("GATE 2", "GATE 1"), WALK, F + 2.95, 0.7, { board: paint("wood", own()) });
@@ -140,7 +141,10 @@ function ends(k: Kit) {
 function folds(k: Kit) {
   const m = paint("zinc", 0xe4e8ea), H = 1.5, T = 0.3; for (let v = 0; v < L; v += 12) for (const [a, b] of [[v, v + 6], [v + 12, v + 6]] as V2[]) { const y0 = R, y1 = R + H, slab = (x0: number, x1: number, s = 0, t = 1) => { const za = a + (b - a) * s, zb = a + (b - a) * t, ya = y0 + (y1 - y0) * s, yb = y0 + (y1 - y0) * t; prism(k, m, "x", x0, x1, [[za, ya], [zb, yb], [zb, yb - T], [za, ya - T]]); };
     if (a > b && v % 24 === 0) { slab(W - 1.6, -17); slab(-17, -7, 0, 0.18); slab(-17, -7, 0.86, 1); slab(-7, E + 2.4); for (const x of [-17, -13.7, -10.4, -7]) prism(k, paint("enamel", STEEL), "x", x - 0.06, x + 0.06, [[a - 1.08, R + 0.29], [b + 0.84, R + 1.32], [b + 0.84, R + 1.02], [a - 1.08, R - 0.01]], false); } else slab(W - 1.6, E + 2.4); }
-  for (let z = 6; z < L; z += 12) { k.box("zinc", (W + E) / 2, R + H - 0.06, z, E - W + 4, 0.12, 0.5, { tint: 0xc8d0d4, bevel: 0.02 }); } for (let z = 0; z <= L; z += 6) beam(k, paint("enamel", WHITE), [W, R - 0.5 + (z % 12 ? H : 0), z], [E + 2, R - 0.5 + (z % 12 ? H : 0), z], 0.24, 0.4);
+  for (let z = 6; z < L; z += 12) { k.box("zinc", (W + E) / 2, R + H - 0.06, z, E - W + 4, 0.12, 0.5, { tint: 0xc8d0d4, bevel: 0.02 }); } for (let z = 0; z <= L; z += 6) {
+    const joist = () => beam(k, paint("enamel", WHITE), [W, R - 0.5 + (z % 12 ? H : 0), z], [E + 2, R - 0.5 + (z % 12 ? H : 0), z], 0.24, 0.4);
+    if (z || plan.side > 0) joist(); else unseen(k, joist);
+  }
   for (const [x, z, w, h, d] of [[-21, 12.6, 3, 1.4, 2], [-3, 24, 2.4, 1.2, 2], [-20.5, 36, 2.4, 1.5, 2.6], [-4, 48, 3, 1.3, 2]] as const) instead(k, () => { k.box("shutter", x, R, z, w, h, d, { bevel: 0.03 }); k.cyl("rubber", x, R + h, z, 0.7, 0.7, 0.05, 16, { solid: false }); }, (g) => cooler(g, [x, R, z], [w, h, d]));
 }
 function hall(k: Kit) {
