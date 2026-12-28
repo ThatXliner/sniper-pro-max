@@ -44,9 +44,6 @@ def limit(x, ceil, look=.0015, rel=.02):
 def let_go(x, t, hold=.06):
     """x let go over t seconds once `hold` is past, or left as it is when t is None. The near takes were recorded outdoors and carry their own echo, so a gun that shouldn't ring has to be cut short"""
     return x if t is None else x * np.exp(-np.maximum(0, np.arange(len(x)) / SR - hold) / t)[:, None]
-def blast(x, pre=.002):
-    """x from just before its loudest sample. A take from down range opens on the bullet's crack and the blast lands 25-35 ms later; behind the gun they arrive together"""
-    return x[max(0, int(np.argmax(np.abs(x).max(1))) - int(pre * SR)):]
 def street(x, ir, w, lo=150):
     """x with the street answering only what's above lo. Fed a shot's thump, the tail swells into a boom 100-200 ms late that buries the shot"""
     y = wet(flt(x, lo) if lo else x, ir, w, 0); y[:len(x)] += x; return y
@@ -75,19 +72,27 @@ def out(name, x, lufs, br=112, i=.0004, o=.05, peak=.89, limited=False):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libopus", "-b:a", f"{br}k", f"{OUT}{name}.webm"], input=x.astype(np.float32).tobytes(), check=True)
     meta[name] = [round(len(x) / SR, 2), round(20 * np.log10(np.abs(x).max()), 1)]
 
-def shot(name, body, crack, k, low, L=2.5, thump=(130, 42), tail=.5, lufs=-12, tone=1.0, dr=2.2, room=150, hush=None):
-    """body: a take from down range, pitched by k and driven for weight. crack: the take beside the shooter at the speed it was recorded, only its top, so the first 20 ms snap"""
-    b = drive(pk(flt(blast(pitch(body, k)), 45)), dr); c = pk(flt(head(crack), 700))
-    rng.normal(size=(int(.02 * SR), 2))  # a synthetic snap's noise used to be drawn here; drawing it still keeps every later cue's noise the same
-    dry = mix(1.3, (b * decay(len(b), .22), 0, .8), (c * decay(len(c), .07), 0, 1.2 * tone), (sub(*thump, .5, .07), .002, .25 * low))
-    out(name, let_go(street(dry, STREET, tail * .5, room), hush), lufs, limited=True)
+def presence(x, lift, hold, gone, lo=2000, hi=5000):
+    """x with its lo-hi band up `lift` dB for its first `hold` s, eased back out by `gone`, so the start of a shot gets clearer and its tail keeps its colour"""
+    t = np.arange(len(x)) / SR; w = np.clip((gone - t) / (gone - hold), 0, 1); w = (.5 - .5 * np.cos(np.pi * w))[:, None]
+    return x + flt(x, lo, hi) * (10 ** (lift / 20) - 1) * w
+def snap(x, L, t, lo=1800, hi=14000):
+    """the first L s of a near take, its top only, with the energy a noise burst of that shape would have. A synthetic burst used to be the snap; its noise is still drawn, so every later cue's stays the same"""
+    z = flt(head(x), lo, hi)[:int(L * SR)] * decay(int(L * SR), t); was = pk(noise(L, lo, hi) * decay(int(L * SR), t))
+    return z * np.sqrt((was ** 2).sum() / (z ** 2).sum())
+def shot(name, body, crack, k, low, L=2.5, thump=(130, 42), tail=.5, lufs=-7.5, tone=1.0, dr=2.2, lift=6):
+    """body: the take from mid distance, pitched by k and driven for weight, its first 30 ms a little clearer. crack: the take beside the shooter, pitched with it, only its top, and its own first 20 ms for the snap.
+    The weight is the thump, the drive on the sum and the whole street answering: thin those out and the gun sounds like somebody else's, down the road"""
+    b = presence(drive(pk(flt(pitch(body, k), 45)), dr), lift, .03, .08); cp = pitch(crack, k * 1.04); c = pk(flt(cp, 900))
+    dry = mix(1.3, (b * decay(len(b), .22), 0, .8), (c * decay(len(c), .07), 0, .55 * tone), (snap(cp, .02, .0035), (len(cp) - len(head(cp))) / SR, .5 * tone), (sub(*thump, .5, .11), .002, .95 * low))
+    out(name, wet(drive(dry, 1.5), STREET, tail), lufs)
 g = lambda p, a, d=1.4: load(GUN + p, a, d)
-shot("shot_heavy", g("Tikka/W_24P.wav", .745), g("Tikka/W_29P.wav", .565), .88, 1.2, tail=.74, lufs=-11.9, dr=1.6, tone=1.6, hush=.2)
-shot("shot_light", g("Savage 10 .300 Blackout/T_17P.wav", .855), g("Savage 10 .300 Blackout/T_27P.wav", .945), 1.08, .54, thump=(170, 62), tail=.38, lufs=-12.7, dr=1.6, hush=.2)
-shot("shot_wood", g("Mosin Nagant/M_26P.wav", 1.135), g("Mosin Nagant/M_21P.wav", 1.025), .96, 1.02, tail=.72, lufs=-12.5, hush=.2)
-shot("shot_semi", g("AR-15/D_24P.wav", .545), g("AR-15/D_32P.wav", .695), .97, .72, thump=(150, 55), tail=.48, lufs=-11.4, hush=.2)
-shot("shot_fifty", g("1917/B_16P.wav", .595), g("Arisaka/E_25P.wav", .515), .66, 3, thump=(105, 31), tail=.85, lufs=-12.0, dr=3, room=80, tone=2)
-shot("shot_pistol", g("Walther PPQ/X_31P.wav", 1.075), g("Walther PPQ/X_39P.wav", 1.405), 1.02, .16, thump=(180, 70), tail=.34, lufs=-13.2, dr=1.5, hush=.2)
+shot("shot_heavy", g("Tikka/W_24P.wav", .745), g("Tikka/W_29P.wav", .565), .88, 1.0, tail=.62, lufs=-6.5)
+shot("shot_light", g("Savage 10 .300 Blackout/T_17P.wav", .855), g("Savage 10 .300 Blackout/T_27P.wav", .945), 1.08, .45, thump=(170, 62), tail=.32, lufs=-9.5, dr=1.6)
+shot("shot_wood", g("Mosin Nagant/M_26P.wav", 1.135), g("Mosin Nagant/M_21P.wav", 1.025), .96, .85, tail=.6, lufs=-7)
+shot("shot_semi", g("AR-15/D_24P.wav", .545), g("AR-15/D_32P.wav", .695), .97, .6, thump=(150, 55), tail=.4, lufs=-8)
+shot("shot_fifty", g("1917/B_16P.wav", .595), g("Arisaka/E_25P.wav", .519), .66, 1.5, thump=(105, 31), tail=.85, lufs=-5.5, dr=3)
+shot("shot_pistol", g("Walther PPQ/X_31P.wav", 1.075), g("Walther PPQ/X_39P.wav", 1.405), 1.02, .4, thump=(180, 70), tail=.28, lufs=-10, dr=1.5)
 for i, (p, a) in enumerate((("SKS/U_19P.wav", 2.605), ("Marlin 336/I_17P.wav", .595), ("Mosin Nagant/M_26P.wav", 6.095))): out(f"far{i + 1}", wet(flt(pk(g(p, a, .9)), 80, 1100), FAR, .9, .35), -20, 64)
 
 # handling
@@ -193,18 +198,17 @@ for i, (s, k) in enumerate(((4, 1.15), (7, 1.0), (9, 1.25))): out(f"knife_swing{
 out("knife_hit1", mix(.6, (pk(sl), 0, .8), (pk(stb), 0, .6), (drive(sub(170, 60, .14, .045), 2), .02, .7)), -11, 80); out("knife_hit2", mix(.6, (pitch(pk(stb), .92), 0, .9), (pitch(pk(sl), 1.12), .015, .6), (drive(sub(150, 55, .14, .045), 2), .02, .7)), -11, 80)
 out("knife_draw", mix(.5, (flt(pk(uns), 500), 0, .8), (flt(pk(sw(9)), None, 2500), 0, .25)), -23, 64)
 q = g("Savage 10 .300 Blackout/T_17P.wav", .855); q = flt(pk(pitch(q, .95)), 60, 5000) * decay(len(pitch(q, .95)), .06)
-out("shot_quiet", let_go(wet(mix(.8, (drive(q, 2), 0, .8), (sub(150, 60, .16, .05), 0, .12), (noise(.12, 900, 5200) * decay(int(.12 * SR), .03), .004, .16), (pk(a) * .5, .015, .35)), room, .12), .12), -20.1, 96, limited=True)
-def rapid(name, takes, k, low, thump, lufs, tone=1.0, tail=.2, dr=2.0, rattle=.0, hush=.25):
-    """Automatic fire: short and tight, because the next shot is already on its way. One cue per take, so held fire never repeats itself."""
+out("shot_quiet", wet(mix(.8, (drive(q, 2), 0, .8), (sub(150, 60, .16, .05), 0, .6), (noise(.12, 900, 5200) * decay(int(.12 * SR), .03), .004, .16), (pk(a) * .5, .015, .35)), room, .2), -13.5, 96)
+def rapid(name, takes, k, low, thump, lufs, tone=1.0, tail=.2, dr=2.0, rattle=.0, lift=6):
+    """Automatic fire: short and tight, because the next shot is already on its way. One cue per take, so held fire never repeats itself. Built like shot(), shorter"""
     for i, (body, crack) in enumerate(takes):
-        b = drive(pk(flt(blast(pitch(body, k)), 55)), dr); c = pk(flt(head(crack), 800))
-        rng.normal(size=(int(.016 * SR), 2))  # where a synthetic snap drew its noise, as in shot()
-        dry = mix(.8, (b * decay(len(b), .085), 0, .85), (c * decay(len(c), .035), 0, 1.1 * tone), (sub(*thump, .3, .04), .001, .1 * low), (pk(a), .02, rattle))
-        out(f"{name}{i + 1}", let_go(street(dry, STREET[:int(.9 * SR)], tail * 1)[:int(1.3 * SR)], hush), lufs, o=.3, limited=True)
+        b = presence(drive(pk(flt(pitch(body, k), 55)), dr), lift, .02, .05); cp = pitch(crack, k * 1.04); c = pk(flt(cp, 1100))
+        dry = mix(.8, (b * decay(len(b), .085), 0, .85), (c * decay(len(c), .035), 0, .6 * tone), (snap(cp, .016, .003), (len(cp) - len(head(cp))) / SR, .5 * tone), (sub(*thump, .3, .06), .001, low), (pk(a), .02, rattle))
+        out(f"{name}{i + 1}", wet(drive(dry, 1.6), STREET[:int(.9 * SR)], tail)[:int(1.3 * SR)], lufs, o=.3)
 AK, AR, PP = (lambda f, at: g(f, at, .7)), lambda f, at: g(f"AR-15/{f}", at, .7), lambda at: g("PPSh/P_30P.wav", at, .5)
-rapid("shot_ak", [(AK("AK-47/C_31P.wav", .35), AK("AK-47/C_28P.wav", .605)), (AK("AK-47/C_31P.wav", 4.41), AK("AK-47/C_28P.wav", 3.25)), (AK("AK-47/C_31P.wav", .35), AK("AK-47/C_28P.wav", 6.015))], .94, 1.0, (135, 46), -12.5, tail=.26, dr=2.6)
-rapid("shot_burst", [(AR("D_24P.wav", .54), AR("D_32P.wav", .695)), (AR("D_24P.wav", 3.905), AR("D_32P.wav", 5.64)), (AR("D_32P.wav", .695), AR("D_24P.wav", 3.905))], 1.1, .5, (175, 70), -12.9, tone=1.25, dr=1.7)
-rapid("shot_hose", [(PP(.96), PP(4.38)), (PP(4.38), PP(8.235)), (PP(8.235), PP(11.415)), (PP(11.415), PP(.96))], 1.06, .4, (200, 85), -14.7, tail=.16, dr=1.8, rattle=.07)
+rapid("shot_ak", [(AK("AK-47/C_31P.wav", .35), AK("AK-47/C_28P.wav", .605)), (AK("AK-47/C_31P.wav", 4.41), AK("AK-47/C_28P.wav", 3.25)), (AK("AK-47/C_31P.wav", .35), AK("AK-47/C_28P.wav", 6.015))], .94, 1.0, (135, 46), -8, tail=.26, dr=2.6)
+rapid("shot_burst", [(AR("D_24P.wav", .54), AR("D_32P.wav", .695)), (AR("D_24P.wav", 3.905), AR("D_32P.wav", 5.64)), (AR("D_32P.wav", .695), AR("D_32P.wav", 5.64))], 1.1, .5, (175, 70), -9.5, tone=1.25, dr=1.7)
+rapid("shot_hose", [(PP(.96), PP(4.38)), (PP(4.38), PP(8.235)), (PP(8.235), PP(11.415)), (PP(11.415), PP(.96))], 1.06, .4, (200, 85), -11, tail=.16, dr=1.8, rattle=.14)
 
 # quarry: wind over the rims, cicadas in the cypresses, a chisel somewhere. Everything periodic fits the loop a whole number of times, so the seam is silent.
 def cicadas(L, seed):
@@ -262,8 +266,8 @@ nailer, line, letgo, extinguisher = (freesound(n, n // 1000, user, "grapple") fo
 out("hook_vent", mix(.9, (pk(flt(S(nailer, .2835, .3), 40)) * decay(int(.3 * SR), .09), 0, 1), (let_go(pk(flt(S(letgo, .117, .7), 35)), .14, .05), 0, 1.05),
     (env(pk(flt(S(extinguisher, .006, .8), 150)), (0, .3), (.03, 1), (.22, .65), (.8, 0)), .004, .62), (env(pk(flt(S(line, .34, .42), 300)), (0, .7), (.06, 1), (.3, .75), (.42, 0)), .18, .2)), -16.5, 96, o=.2, limited=True)
 # the sidearms: a twelve gauge that booms and gets racked, shells thumbed in one at a time, and a pistol that sounds like a small rifle
-shot("shot_pump", g("Model 12/K_17P.wav", .905), g("Mossberg/N_26P.wav", .785), .89, 1.62, thump=(120, 36), tail=.72, lufs=-12.4, tone=.8, dr=2.8, hush=.2)
-shot("shot_magnum", g("1911/A_34P.wav", 1.54), g("1911/A_42P.wav", .94), .89, 1.32, thump=(150, 44), tail=.55, lufs=-11.1, tone=1.1, dr=2.6, hush=.2)
+shot("shot_pump", g("Model 12/K_17P.wav", .905), g("Mossberg/N_30P.wav", 1.6955), .84, 1.35, thump=(120, 36), tail=.6, lufs=-6.5, tone=.8, dr=2.8)
+shot("shot_magnum", g("1911/A_34P.wav", 1.54), g("1911/A_42P.wav", .94), .8, 1.1, thump=(150, 44), tail=.46, lufs=-7.5, tone=1.1, dr=2.6)
 rail = lambda L: flt(noise(L, 700, 4200), 700) * np.sin(np.linspace(0, np.pi, int(L * SR)))[:, None] * .12
 out("pump_back", wet(mix(.3, (rail(.12), 0, .9), (pitch(a, .86), .0, .9), (sub(190, 85, .07, .025), .07, .35)), room, .14), -15.5)
 out("pump_fwd", wet(mix(.34, (rail(.1), 0, .9), (pitch(b, .86), .0, .95), (sub(200, 75, .08, .03), .06, .45)), room, .14), -14.5)
@@ -378,7 +382,7 @@ muffled = mix(3, (real, 0, 1), (under, 0, 1)); muffled /= loudest(muffled)
 # on top of that: the Barrett's shot slowed down to sound bigger, a real Barrett's crack and bark so it reads as a gun, and the thud's shove, with 30% of the muffled mix above under it
 crack = head(pk(flt(deck, 60))); bite = pk(flt(crack, 1500, None, 4)) * decay(len(crack), .045); bark2 = head(pk(flt(deck2, 60))); bark2 = pk(flt(bark2 * np.exp(-np.maximum(0, np.arange(len(bark2)) / SR - .08) / .3)[:, None], 250, 7000))
 deeper = drive(mix(3, (pk(pitch(head(load(OUT + "shot_fifty.webm")), .86)), 0, 1), (bite, 0, .8), (bark2, .001, .5), (pk(flt(head(pk(S(thud, .5, .5))), None, 300)), 0, .4)), 1.3); deeper /= loudest(deeper)
-out("shot_bfg", mix(3, (deeper, 0, 1), (muffled, 0, .3)), -11.6, 128, o=.6, limited=True)
+out("shot_bfg", mix(3, (deeper, 0, 1), (muffled, 0, .3)), -5.5, 128, o=.6)
 # melee, all recordings at the speed they were made: a short sword's swipe for the machete, a baseball bat through the air, a short stick's flick for the hammer, long bamboo for the stick;
 # a bat on a head with punches to a body under it, a hammer on a thigh, a wooden stick on a medicine ball and on a head
 MEL = lambda n, user: freesound(n, n // 1000, user, "melee")
@@ -398,7 +402,7 @@ for i, a in enumerate((16.35, 17.25, 21.4)): out(f"hammer_hit{i + 1}", pk(flt(ta
 for i, (x, a) in enumerate(((ball, 1.75), (ball, 3.05), (crown, 0))): out(f"stick_hit{i + 1}", pk(flt(take(x, a, .3), 70)), -11.5, 96, o=.16)
 # the double-barrel, all of it recordings at the speed they were made and cut, never pitched or built up. The shots are three cuts from two close-range side-by-side shotguns by moosegravy (CC0), each with the loudest sample inside its first 20 ms. The break, the shells and the close are a Stoeger Coach Gun from smill.and.welson (CC BY 4.0)
 duo, duo2 = freesound(435405, 435, 6138164, "break"), freesound(435403, 435, 6138164, "break")
-for i, (x, at, L) in enumerate(((duo, .5484, 1.0), (duo2, .3271, .85), (duo2, 1.2454, 1.4))): out(f"shot_break{i + 1}", let_go(wet(S(x, at - .005, L), STREET, .06), .2, .1), -6, o=.3)
+for i, (x, at, L) in enumerate(((duo, .5484, 1.0), (duo2, .3271, .85), (duo2, 1.2454, 1.4))): out(f"shot_break{i + 1}", wet(S(x, at - .005, L), STREET, .12), -6, o=.3)
 coach = lambda n: pk(freesound(n, 858, 15125049, "break"))
 out("break_open", mix(.34, (coach(858548), 0, 1)), -16)
 for i, n in enumerate((858578, 858582)): out(f"break_out{i + 1}", mix(.26, (coach(n), 0, 1)), -20)
