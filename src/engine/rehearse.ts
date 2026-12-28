@@ -67,17 +67,18 @@ export async function ready(r: THREE.WebGLRenderer, parts: Part[], tell: (share:
   }
 }
 
+const packed = (t: THREE.Texture): t is THREE.Texture<HTMLImageElement> => t.image instanceof HTMLImageElement;
 /** Pictures being unpacked at the same time. */
 const AHEAD = 4;
-/** Sends the card every picture these are painted with, one at a time. A picture still packed is unpacked while the page waits, up to a quarter of a second for a big one, so the browser unpacks a copy beside the page first and that's what is sent. */
+/** Sends the card every picture these are painted with, one at a time. A picture still packed is unpacked while the page waits, up to a quarter of a second for a big one, so the browser unpacks a copy beside the page first and that's what is sent. Tables and pictures already unpacked go now too: sent between the first draws, even a small one waits for the card to set itself up for those. */
 export async function hang(r: THREE.WebGLRenderer, parts: Part[], tell: (share: number) => void = () => {}, still = () => true) {
   const props = r.properties as unknown as { get(o: object): { uniforms?: Record<string, { value: unknown }>; __version?: number } }, found = new Set<THREE.Texture>();
-  for (const { material: m } of parts) for (const v of [...Object.values(m), ...Object.values(props.get(m).uniforms ?? {}).map((u) => u.value)]) if (v instanceof THREE.Texture && v.image instanceof HTMLImageElement && v.image.complete && v.version && props.get(v).__version !== v.version) found.add(v);
-  const all = [...found], unpack = async ({ image, flipY }: THREE.Texture) => { try { return await createImageBitmap(await (await fetch((image as HTMLImageElement).src)).blob(), { imageOrientation: flipY ? "flipY" : "none", premultiplyAlpha: "none", colorSpaceConversion: "none" }); } catch { /* it's unpacked when it's first drawn */ return null; } }, coming = all.slice(0, AHEAD).map(unpack);
+  for (const { material: m } of parts) for (const v of [...Object.values(m), ...Object.values(props.get(m).uniforms ?? {}).map((u) => u.value)]) if (v instanceof THREE.Texture && v.image && !Array.isArray(v.image) && (!packed(v) || v.image.complete) && v.version && props.get(v).__version !== v.version) found.add(v);
+  const all = [...found], unpack = async (t: THREE.Texture) => { if (!packed(t)) return null; const { image, flipY } = t; try { return await createImageBitmap(await (await fetch(image.src)).blob(), { imageOrientation: flipY ? "flipY" : "none", premultiplyAlpha: "none", colorSpaceConversion: "none" }); } catch { /* it's unpacked when it's first drawn */ return null; } }, coming = all.slice(0, AHEAD).map(unpack);
   for (const [i, t] of all.entries()) {
     const copy = await coming[i]!; if (!still()) { copy?.close(); return; } if (all[i + AHEAD]) coming.push(unpack(all[i + AHEAD]!));
     // the picture itself stays, since changing maps takes it off the card and it may be needed again
-    if (copy) { const { image } = t; t.image = copy; try { r.initTexture(t); } finally { t.image = image; copy.close(); } }
+    if (copy) { const { image } = t; t.image = copy; try { r.initTexture(t); } finally { t.image = image; copy.close(); } } else if (!packed(t)) r.initTexture(t);
     tell((i + 1) / all.length); if (i % AHEAD === AHEAD - 1) await settled(r); else await breathe();
   }
 }
