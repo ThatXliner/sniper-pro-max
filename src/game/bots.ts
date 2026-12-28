@@ -550,7 +550,7 @@ export class Squad implements Cast {
     } else if (br.do === "peek") {
       want.subVectors(br.at, b.pos).setY(0); const L = want.length();
       if (L > 0.22) { want.divideScalar(L); speed = br.slide && this.now < br.slide ? 6.4 : br.keen ? 4.6 : 2.9; } else crouch = br.low; if (br.slide && this.now < br.slide) crouch = 1; else if (b.lift) speed = Math.max(speed, L > 0.22 ? 4.2 : 0);
-      if (b.reload > 0) b.brain = { do: "hide", post: br.post, until: this.now + b.reload }; else if (this.now > br.until) b.brain = Math.random() < (!this.skill.fight ? 0.3 : this.now - b.lastSeen > 4 ? 0.55 : 0.25) ? { do: "think" } : { do: "hide", post: br.post, until: this.now + (0.5 + Math.random() * 1.0) / Math.sqrt(this.skill.peek) };
+      if (b.reload > 0) b.brain = { do: "hide", post: br.post, until: this.now + b.reload }; else if (this.now > br.until) b.brain = Math.random() < (this.skill.roam ?? (!this.skill.fight ? 0.3 : this.now - b.lastSeen > 4 ? 0.55 : 0.25)) ? { do: "think" } : { do: "hide", post: br.post, until: this.now + (0.5 + Math.random() * 1.0) / Math.sqrt(this.skill.peek) };
     }
     const blind = this.now < b.blind;
     if (b.cook) speed = crouch = 0;

@@ -213,3 +213,10 @@ describe("walls", () => {
     expect(through).toEqual([]); expect(lets.size).toBeLessThan(15);
   });
 });
+
+test("chill bots hold their spots: they stand still for over a quarter of the match", () => {
+  const m = match("chill", nest); let still = 0, n = 0; const last = new Map<Bot, THREE.Vector3>();
+  m.run(150, () => { for (const b of m.squad.bots) { if (!b.alive) { last.delete(b); continue; } const l = last.get(b); if (l) { const d = Math.hypot(b.pos.x - l.x, b.pos.z - l.z); if (d < 2) { n++; if (d < 0.01) still++; } } last.set(b, b.pos.clone()); } if (Math.random() < 0.01) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b); } });
+  // they used to stand for about a fifth of it
+  expect(still / n).toBeGreaterThan(0.26);
+});
