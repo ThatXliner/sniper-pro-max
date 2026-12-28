@@ -3,12 +3,14 @@ import { flat, unseen } from "../../shapes";
 import { ball, hoop, loft, placed } from "../../parts/mesh";
 import { tubeLight } from "../../parts/inside";
 import { paint, pole, solid, type V3 } from "../../parts/forms";
+import { instead } from "../../parts/hand";
+import { globes } from "./toys";
 import { rail, takeoff } from "../../parts/ways";
 
 /** Rides. Each is drawn whole, round its own middle, and has something to stand on. */
 const TAU = Math.PI * 2, GOLD = 0xe0b04a, show = { solid: false, bevel: 0 } as const;
 export const RED = 0xc23a30, CREAM = 0xf6ecd4, TEAL = 0x2f8088, MUSTARD = 0xe0a238, NAVY = 0x3d6ea0;
-export const lampRow = (k: Kit, a: V3, b: V3, gap = 0.5) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.round(L / gap)); for (let i = 0; i <= n; i++) { const t = i / n; k.box("lampWarm", a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 0.04, a[2] + (b[2] - a[2]) * t, 0.08, 0.08, 0.08, show); } };
+export const lampRow = (k: Kit, a: V3, b: V3, gap = 0.5, n: V3 = [0, 1, 0]) => instead(k, () => { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.round(L / gap)); for (let i = 0; i <= n; i++) { const t = i / n; k.box("lampWarm", a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 0.04, a[2] + (b[2] - a[2]) * t, 0.08, 0.08, 0.08, show); } }, (g) => globes(g, a, b, gap, 0.045, n));
 
 // ---------------------------------------------------------------- the helter-skelter
 
