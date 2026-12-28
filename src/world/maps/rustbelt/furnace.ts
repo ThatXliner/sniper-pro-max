@@ -41,7 +41,11 @@ const band = (k: Kit, x: number, y: number, z: number, r: number, h = 0.16, tint
 export function furnace(k: Kit) {
   const S = 28, stack: [number, number][] = [[0, 4.6], [4.6, 4.6], [7.6, 5.3], [9.4, 5.3], [CROWN, 3.3]];
   stack.slice(1).forEach(([y, r], i) => { const [y0, r0] = stack[i]!; k.cyl(i ? RUST.surf : "oldBrick", 0, y0, 0, r0, r, y - y0, S, { tint: i ? RUST.tint : 0xc8a898, bevel: 0 }); });
-  for (const y of [0.4, 1.8, 3.2]) band(k, 0, y, 0, 4.66, 0.18); for (let y = 10.2; y < CROWN; y += 1.7) band(k, 0, y, 0, mix(5.3, 3.3, (y - 9.4) / (CROWN - 9.4)) + 0.05, 0.12, 0x6a4a3c);
+  for (const y of [0.4, 1.8, 3.2]) band(k, 0, y, 0, 4.66, 0.18); for (let y = 10.2; y < CROWN; y += 1.7) {
+    const r = mix(5.3, 3.3, (y - 9.4) / (CROWN - 9.4)) + 0.05;
+    if (Math.abs(y - (RING - 0.1)) < 0.001) instead(k, () => band(k, 0, y, 0, r, 0.12, 0x6a4a3c), (g) => band(g, 0, y - 0.018, 0, r, 0.138, 0x6a4a3c));
+    else band(k, 0, y, 0, r, 0.12, 0x6a4a3c);
+  }
   // the pipe that brings the blast, and the pipes that let it in
   instead(k, () => { for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU, b = ((i + 1) / 24) * TAU; pole(k, paint("rust", 0xd8b0a0), [Math.cos(a) * 6.3, 4.5, Math.sin(a) * 6.3], [Math.cos(b) * 6.3, 4.5, Math.sin(b) * 6.3], 0.42, false, 10); if (i % 2) { pole(k, SOOT, [Math.cos(a) * 6.2, 4.2, Math.sin(a) * 6.2], [Math.cos(a) * 5.3, 2.9, Math.sin(a) * 5.3], 0.16, false, 8); pole(k, SOOT, [Math.cos(a) * 5.4, 2.95, Math.sin(a) * 5.4], [Math.cos(a) * 4.5, 2.6, Math.sin(a) * 4.5], 0.2, false, 8); k.cyl("lampAmber", Math.cos(a) * 5.5, 2.92, Math.sin(a) * 5.5, 0.09, 0.09, 0.06, 8, { solid: false }); } } }, (g) => { ringPipe(g, 0, 4.5, 0, 6.3, 0.41, 12, 0xd8b0a0); for (let i = 1; i < 24; i += 2) tuyere(g, (i / 24) * TAU); });
   // tapholes, still running
