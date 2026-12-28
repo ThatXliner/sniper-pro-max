@@ -1,26 +1,49 @@
 /**
  * Core physics: one small set of rules for the ground, a slide and the air, so the moves come out of how they meet instead of a rule each.
- * - Friction only on contact: the ground rubs speed off hard, a slide a little, the air not at all.
- * - Accelerating only adds speed along the way you're holding until you're going that fast that way. In the air that's a small amount, so a strafe key held while you turn bends your path and adds to it.
- * - Your own legs, the air and slopes never take you past `top`. Moves (a slide's start, a dive, a jump off a wall, a double jump, a rope) can.
+ * - The ground grips at running speed and lets faster movement coast. Sliding trades grip for momentum, and slopes can carry a slide as fast as normal slide speed.
+ * - The air only adds speed along your input and up to a cap, so turning through a strafe builds speed.
+ * - Tucking prepares a low landing. A low landing redirects some of the fall along the ground, with less room to gain as you approach the cap.
  * It's a trial against the current rules: Player uses it when `physics` is "core". `bun tools/core.ts` measures it.
  */
 import type * as THREE from "three";
 
 /** How hard the ground slows you, per second, and the speed under which it stops you as fast as from this. */
-export const RUB = 7, STOP = 2.5;
+const RUB = 7, STOP = 2.5;
+const LATERAL_GRIP = 6;
+/** Speed lost per second when coasting above sprint speed. */
+const COAST_DRAG = 2.8;
 /** How fast you get up to speed on the ground, as multiples of that speed per second. */
 export const ACCEL = 12;
 /** What a slide loses each second on the flat, in m/s. */
-export const SLIDE_RUB = 6;
+export const SLIDE_RUB = 7.5;
+/** A slide's opening speed and the ceiling for redirecting a fall into it, in m/s. */
+export const SLIDE_START = 11.7, LAND_TOP = 13.5;
+/** How quickly the redirected impact fills the available speed, per m/s of fall. */
+const LAND_TRANSFER = 0.14;
 /** In the air or a slide: push toward the held direction at AIR m/s² while going slower than AIR_CAP that way. */
-export const AIR = 26, AIR_CAP = 0.9;
+export const AIR = 16, AIR_CAP = 0.9, AIR_TOP = 14.4;
 
-/** Slows a horizontal velocity by friction `rub`, never past zero. */
-export function rub(vel: THREE.Vector3, rate: number, dt: number) {
-  const s = Math.hypot(vel.x, vel.z); if (s < 1e-4) return;
-  const k = Math.max(0, s - Math.max(s, STOP) * rate * dt) / s; vel.x *= k; vel.z *= k;
+/** Slows surplus speed gently, with normal grip at a run and across the direction you're holding. */
+export function rub(vel: THREE.Vector3, wish: THREE.Vector3, run: number, dt: number) {
+  const speed = Math.hypot(vel.x, vel.z);
+  if (speed < 1e-4) return;
+  const coast = Math.min(dt, Math.max(0, speed - run) / COAST_DRAG);
+  const s = speed - COAST_DRAG * coast;
+  const k = Math.max(0, s - Math.max(s, STOP) * RUB * (dt - coast)) / speed;
+  vel.x *= k;
+  vel.z *= k;
+  const cross = vel.x * wish.z - vel.z * wish.x;
+  const grip = cross * (1 - Math.exp(-LATERAL_GRIP * dt));
+  vel.x -= wish.z * grip;
+  vel.z += wish.x * grip;
 }
+
+/** Redirects a harder landing into more speed, tapering at the slide's landing ceiling. */
+export function carryLanding(speed: number, fall: number, top: number) {
+  const share = -Math.expm1(-fall * LAND_TRANSFER);
+  return speed + Math.max(0, top - speed) * share;
+}
+
 /** Takes speed off in a straight line, `drop` m/s each second. */
 export function drag(vel: THREE.Vector3, drop: number, dt: number) {
   const s = Math.hypot(vel.x, vel.z); if (s < 1e-4) return;
