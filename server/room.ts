@@ -13,7 +13,7 @@ import { soonest } from "../src/game/respawn";
 import { Rig } from "../src/game/rig";
 import { Smoke } from "../src/game/smoke";
 import { blinds, caught, SHOVE, thrower } from "../src/game/throws";
-import { FALL, WALL, Walls } from "../src/game/wall";
+import { FALL, WALL, Walls, owner } from "../src/game/wall";
 import { AGAIN, BREAK, EVERY, GRACE, IDLE, MOST, QUIET, most, RULES, r2, r3, settled, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "../src/net/protocol";
 import { LIVE, botsFor, fresh, mend, playable, strike, type Rules } from "../src/net/rules";
 import { cardOf } from "../src/world/catalogue";
@@ -79,7 +79,7 @@ export class Room {
   /** Builds the map's world and everybody in it who isn't a person, from the rules as they stand. */
   private arena() {
     const { def, nav, soldier } = this.ground, collision = this.world = this.ground.collision.apart(), still = { impact() {}, trail() {} } as unknown as Fx;
-    this.panes.clear(); this.walls = new Walls(collision); this.smoke = new Smoke(collision, Array.from({ length: 6 }, () => new THREE.Vector4()));
+    this.panes.clear(); this.walls = new Walls(collision, undefined, (key) => this.people.find((p) => p.id === owner(key))?.team); this.smoke = new Smoke(collision, Array.from({ length: 6 }, () => new THREE.Vector4()));
     this.bullets = new Bullets(collision, still, () => this.squad.bots, () => new THREE.Vector3(0, -999, 0), {
       onHit: (b, v, zone, p, killed) => { const n = new THREE.Vector3().subVectors(p, b.from.pos).normalize(); if (killed) this.kill(b.from as Bot, v as Bot, b.gun.name, zone === "head", p, n); else this.struck(v as Bot, p, n, zone === "head"); },
       onImpact() {}, onNearMiss() {}, smokeOnLine: () => false, onBlock: (b, damage) => { const c = this.walls.hurt(b, damage); if (c) this.tell({ t: "chip", ...c }); },

@@ -17,7 +17,9 @@ export const FALL = 12;
 export interface Plan { at: THREE.Vector3; yaw: number; parts: ({ foot: THREE.Vector3; tall: number } | null)[] }
 /** One part of a wall, standing. */
 export interface Part { block: Block; hp: number }
-export interface Wall { key: string; plan: Plan; /** seconds since it went up */ t: number; parts: (Part | null)[] }
+export interface Wall { key: string; plan: Plan; /** seconds since it went up */ t: number; parts: (Part | null)[]; /** the side of whoever raised it, who see and shoot through it. Unknown, it's ice to everyone */ team?: number }
+/** Who raised the wall called `key`. */
+export const owner = (key: string) => Number(key.slice(0, key.indexOf(":")));
 /** What somebody did to one part. */
 export interface Chip { key: string; i: number; damage: number }
 
@@ -49,12 +51,12 @@ export const middle = (b: Block) => new THREE.Vector3(b.x, b.y + b.tall / 2, b.z
 /** Every wall standing, and the blocks that make them solid. It only keeps count: what a wall looks and sounds like is up to whoever is told. */
 export class Walls {
   list: Wall[] = [];
-  /** @param broke a part has just gone, shot down or melted when its time was up */
-  constructor(private world: Collision, private broke: (w: Wall, i: number, was: Block, why: "shot" | "time") => void = () => {}) {}
+  /** @param broke a part has just gone, shot down or melted when its time was up @param side the side of the one who raised the wall called `key`, as this screen numbers them */
+  constructor(private world: Collision, private broke: (w: Wall, i: number, was: Block, why: "shot" | "time") => void = () => {}, private side: (key: string) => number | undefined = () => undefined) {}
   /** Puts one up. `age` and `gone` are for one that was already standing when you came in. Null when it has nowhere to stand. */
   raise(key: string, at: THREE.Vector3, yaw: number, age = 0, gone = 0): Wall | null {
     const p = plan(this.world.bare, at, yaw); if (!p || age >= WALL.life) return null;
-    const w: Wall = { key, plan: p, t: age, parts: stand(p, age, gone) }; this.list.push(w); for (const q of w.parts) if (q) this.world.blocks.push(q.block); this.world.stir(); return w;
+    const team = this.side(key), w: Wall = { key, plan: p, t: age, parts: stand(p, age, gone), team }; this.list.push(w); for (const q of w.parts) if (q) { q.block.team = team; this.world.blocks.push(q.block); } this.world.stir(); return w;
   }
   private drop(w: Wall, i: number, why: "shot" | "time") { const q = w.parts[i]; if (!q) return; w.parts[i] = null; this.world.blocks.splice(this.world.blocks.indexOf(q.block), 1); this.world.stir(); this.broke(w, i, q.block, why); }
   /** Takes whole points off one part. False when there's no such part to hit. */

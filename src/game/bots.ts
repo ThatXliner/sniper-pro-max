@@ -466,7 +466,7 @@ export class Squad implements Cast {
         const c = a.chest(new THREE.Vector3()), D = c.distanceTo(eye); if (D > 95 * (b.drill.charge > 0 ? this.reach : 1)) return fade();
         const dx = c.x - eye.x, dz = c.z - eye.z, side = Math.abs(turn(Math.atan2(-dx, -dz) - b.yaw)), up = Math.abs(Math.atan2(c.y - eye.y, Math.hypot(dx, dz)) - pitch);
         if (side > ACROSS + CORNER || up > UPDOWN + CORNER) return fade();
-        const hd = a.head(new THREE.Vector3()), w = this.world, hid = this.hid, k = Math.min(a.id, b.id) * 4096 + Math.max(a.id, b.id), seen = w.clear(eye, hd, hid.get(k)) || (w.blocker >= 0 && hid.set(k, w.blocker), w.clear(eye, c, hid.get(k))) || (w.blocker >= 0 && hid.set(k, w.blocker), false);
+        const hd = a.head(new THREE.Vector3()), w = this.world, hid = this.hid, k = Math.min(a.id, b.id) * 4096 + Math.max(a.id, b.id), seen = w.clear(eye, hd, hid.get(k), b.team) || (w.blocker >= 0 && hid.set(k, w.blocker), w.clear(eye, c, hid.get(k), b.team)) || (w.blocker >= 0 && hid.set(k, w.blocker), false);
         if (!seen || this.hooks.smoked(eye, c)) return fade();
         const now = a === b.target ? 1 : Math.min(1, had + took * this.glance(b, a, D, side, side > ACROSS || up > UPDOWN, hd)); b.spot.set(a.id, now); if (now < 1) return;
         const v = D * (a.human ? 0.8 : 1) - (a === b.target ? 8 : 0); if (v < bs) { bs = v; best = a; }
@@ -559,7 +559,7 @@ export class Squad implements Cast {
     else if (br.do === "think") { if (this.pathBudget-- > 0) this.plan(b); }
     else if (br.do === "stand") { if (b.home!.at.distanceTo(b.pos) > 1.5) b.brain = { do: "think" }; }
     else if (br.do === "travel" && br.after !== undefined && (!after || this.swept(b, after, br.after))) b.brain = { do: "think" };
-    else if (br.do === "travel" && br.hunt && !b.seen && br.hunt.distanceTo(b.pos) < 6 && this.world.clear(b.rig.j.head, this.h.set(br.hunt.x, br.hunt.y + 1.2, br.hunt.z))) { b.lost = null; b.brain = { do: "think" }; }
+    else if (br.do === "travel" && br.hunt && !b.seen && br.hunt.distanceTo(b.pos) < 6 && this.world.clear(b.rig.j.head, this.h.set(br.hunt.x, br.hunt.y + 1.2, br.hunt.z), -1, b.team)) { b.lost = null; b.brain = { do: "think" }; }
     else if (br.do === "duel") {
       const t = b.target; if (!t || !b.seen || b.reload > 0 || this.now > br.until) { if (!t || !b.lost || !this.bolt(b, b.lost.at)) b.brain = { do: "think" }; }
       else {
@@ -609,7 +609,7 @@ export class Squad implements Cast {
   }
 
   /** Close enough to see the spot for itself. If nobody's there, word gets round. */
-  private swept(b: Bot, h: Haunt, id: number) { if (b.seen || h.at.distanceTo(b.pos) > 7 || !this.world.clear(b.rig.j.head, this.h.set(h.at.x, h.at.y + 1.2, h.at.z))) return false; this.haunts[b.team].forget(id); return true; }
+  private swept(b: Bot, h: Haunt, id: number) { if (b.seen || h.at.distanceTo(b.pos) > 7 || !this.world.clear(b.rig.j.head, this.h.set(h.at.x, h.at.y + 1.2, h.at.z), -1, b.team)) return false; this.haunts[b.team].forget(id); return true; }
 
   private shoot(b: Bot, dt: number) {
     const t = b.target, sk = this.skill, sp = Math.hypot(b.vel.x, b.vel.z), up = b.aim; let ty: number, tp = 0, far = 0, on = false; b.react -= dt; b.nextShot -= dt; b.cool -= dt; b.draw -= dt; b.kick.cool(dt); b.kick.settle(dt);

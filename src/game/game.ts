@@ -63,6 +63,7 @@ import { Search, type Found } from "../net/search";
 import { Tethers } from "./tether";
 import { Vent } from "./vent";
 import { ViewModel, type Bench, type GunAct } from "./viewmodel";
+import { owner } from "./wall";
 import { surfaceOf } from "../world/surfaces";
 import { below, type Bell, type Toll } from "../world/kit";
 import type { Part } from "../ui/boot";
@@ -307,7 +308,8 @@ export class Game {
     this.scene.remove(this.gadgets.group); unload(this.gadgets.group); this.gadgets.still(); this.shades.off(); Object.assign(screen, { blink: 0, veil: null }); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, s.tool, this.shade); this.scene.add(this.gadgets.group); this.gadgets.onEvent = (e, at) => this.onGadget(e, at); this.gadgets.onBlast = (k, at, cooked) => this.onBlast(k, at, cooked); this.gadgets.onStep = (from) => this.squad.dropDecoy(this.self, from); this.back = null; this.deaf = 0;
     // a wall's parts all melt on the same frame, and that is one sound
     this.gadgets.onBroke = (key, i, at, shot) => { if (shot) { this.audio.play("wall_break", { at, gain: 1.5 }); this.reel.tape.note("crack", key, i); } else if (key !== this.thawed) { this.thawed = key; this.audio.play("wall_melt", { at, gain: 0.8 }); } };
-    if (live) { this.gadgets.id = live.id; this.gadgets.onThrow = (n, k, p, v) => live.nade(n, k, p, v); this.gadgets.onBurst = (n, k, at, c) => live.burst(n, k, at, c); this.gadgets.onWall = (n, at, yaw) => live.wall(n, at, yaw); }
+    this.gadgets.bodies = () => [this.self, ...this.squad.bots];
+    if (live) { this.gadgets.id = live.id; this.gadgets.side = (key) => live.sideOf(owner(key)); this.gadgets.onThrow = (n, k, p, v) => live.nade(n, k, p, v); this.gadgets.onBurst = (n, k, at, c) => live.burst(n, k, at, c); this.gadgets.onWall = (n, at, yaw) => live.wall(n, at, yaw); }
     this.reel.tape.watch({ fx: this.fx, mess: this.mess, powder: this.powder, gadgets: this.gadgets, vm: this.vm, punch: this.punch, bells: this.bells, panes: this.panes });
     this.rigs.forEach((r) => r.setVisible(false));
     this.self = new Self(this.player, (h) => this.onHurt(h), live?.id); const room = live?.rules; if (room) this.self.strike = (h) => strike(room, h.zone, h.weapon, h.damage); this.wait = new Respawn(this.atEase ? PRACTICE : room?.respawn);
@@ -1049,7 +1051,7 @@ export class Game {
 
   private drawHud(e: number, r: Rifle) {
     const p = this.player, eye = this.lens, markers: Marker[] = []; let target: string | null = null; const d = this.aimDir(), far = eye.clone().addScaledVector(d, 110 * (this.world!.def.wide?.reach ?? 1));
-    if (this.markTick-- <= 0) { this.markTick = 4; const t = new THREE.Vector3(); for (const b of this.squad.enemies) if (b.alive && this.world!.collision.clear(eye, b.head(t))) { t.sub(eye); const L = t.length(); if (t.dot(d) / L <= 0.55 || this.powder.hides(eye, b.head(new THREE.Vector3()))) continue; if (!this.gadgets.blocks(eye, b.head(t))) this.marks.set(b, Math.max(this.marks.get(b) ?? 0, this.now - 0.5)); } }
+    if (this.markTick-- <= 0) { this.markTick = 4; const t = new THREE.Vector3(); for (const b of this.squad.enemies) if (b.alive && this.world!.collision.clear(eye, b.head(t), -1, this.self.team)) { t.sub(eye); const L = t.length(); if (t.dot(d) / L <= 0.55 || this.powder.hides(eye, b.head(new THREE.Vector3()))) continue; if (!this.gadgets.blocks(eye, b.head(t))) this.marks.set(b, Math.max(this.marks.get(b) ?? 0, this.now - 0.5)); } }
     for (const [b, at] of this.marks) { const age = this.now - at; if (!b.alive || age > 1.4) { this.marks.delete(b); continue; } const h = b.head(new THREE.Vector3()); if (this.settings.markers) { h.y += 0.36 + eye.distanceTo(h) * 0.006 / (1 + e * 3); markers.push({ pos: h, alpha: Math.min(1, (1.4 - age) * 2) }); } if (segSeg(eye, far, b.rig.j.pelvis, b.rig.j.head)[0] < 0.7 && age < 0.7) target = b.name; }
     const pocket = (key: string, k: NadeId | "drink") => { const q = this.gadgets.pockets[k]; return { key, name: PACKS[k].name, n: q.n, max: q.max, fill: q.fill }; }, tools: { key: string; name: string; n: number; max: number; fill: number; run?: number }[] = [...(this.outfit.nade ? [pocket(this.key("nade"), this.outfit.nade)] : []), ...(this.outfit.smoke ? [pocket(this.key("smoke"), "smoke")] : [])], cook = this.gadgets.cooking, who = characterOf(this.gadgets.kind), g = this.gadgets; if (g.kind !== "none") tools.unshift({ key: this.key("tool"), name: who.power, n: g.running > 0 ? 1 : g.tool.n, max: g.tool.max, fill: g.tool.fill, run: g.running / (who.lasts ?? 1) });
     const sonar = g.kind === "pulse" && g.running > 0 ? (this.slot === 2 ? this.outfit.guns[this.back ?? this.lastGun].gun : r) : null, tan = Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2));

@@ -91,6 +91,8 @@ export class Live implements Cast {
   get rest() { return this.closed ? 0 : Math.max(0, (this.next - performance.now()) / 1000); }
   /** Sides as you see them: yours is always 0. */
   mine(team: Team): Team { return team === this.side ? 0 : 1; }
+  /** Somebody's side as you see it, yours included. Undefined for somebody who isn't in the room. */
+  sideOf(id: number): Team | undefined { if (id === this.id) return 0; const x = this.roster.find((o) => o.id === id); return x && this.mine(x.team); }
   private send(m: Up) { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
   /** The match is over and the field is empty, but you're still in the room. */
   leaveStage() { if (this.stage) for (const b of this.bots) this.drop(b); this.bots = []; this.stage = null; this.who = null; this.snaps = []; }

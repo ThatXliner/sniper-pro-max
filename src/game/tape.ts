@@ -30,7 +30,7 @@ const FIRST = {
   sound: "wnnnnbwbv", dip: "nn", can: "nwvnn", hold: "w", arm: "nw", pin: "w", wear: "w", shot: "vvnnb", hit: "bb", kill: "wwbnvvn",
 } as const;
 /** Things added since. They go after the rest and stay out of FORMAT, so the clips people kept before there were any still play. */
-const OPS = { ...FIRST, "gadgets.wall": "vnwnn", crack: "wn", suit: "nw", "bells.strike": "nvv", "punch.land": "avvwnnb", "vm.bump": "n", "panes.strike": "nvv", "panes.fell": "nvvn", "panes.clear": "", "panes.fling": "vn" } as const;
+const OPS = { ...FIRST, "gadgets.wall": "vnwnn", crack: "wn", suit: "nw", "bells.strike": "nvv", "punch.land": "avvwnnb", "vm.bump": "n", "panes.strike": "nvv", "panes.fell": "nvvn", "panes.clear": "", "panes.fling": "vn", ours: "w" } as const;
 export type Op = keyof typeof OPS;
 const NAMES = Object.keys(OPS) as Op[], CODE = Object.fromEntries(NAMES.map((n, i) => [n, i])) as Record<Op, number>;
 const SPARK = ["life", "size", "grow", "alpha", "drag", "grav", "glow", "stretch"] as const, BLANK = [0, 0.2, 0, 1, 1, 0, 0, 0];
@@ -44,9 +44,9 @@ export const FORMAT = print(JSON.stringify([ME, BODY, FALL, FIRST, AT, JOINTS]))
 /** What's in your hands: a gun as it was built, or a knife. */
 export type Grip = { gun: Rifle; paint: number; parts: Fitted } | { knife: string };
 /** How things stood when a piece begins. */
-/** A wall as a clip knows it: what it's called, where it went up and which way it faces, when, and a bit for each part that was broken by then. */
-export interface Raised { key: string; p: THREE.Vector3; yaw: number; at: number; gone: number }
-interface Start { hold: string; pin: string; /** seconds it had been in the left hand by then */ pinAge: number; wear: string; arms: [rig: number, held: string][]; clouds: [x: number, y: number, z: number, age: number, up: boolean][]; walls?: [key: string, x: number, y: number, z: number, yaw: number, age: number, gone: number][]; /** who isn't in a bot's plain kit */ suits?: [rig: number, kit: string][]; /** bells that were already swinging, see `Bells.save` */ bells?: number[][]; /** glass that had gone by then, and what fell out, see `Panes.save` */ panes?: number[][] }
+/** A wall as a clip knows it: what it's called, where it went up and which way it faces, when, a bit for each part that was broken by then, and whether it was your side's. */
+export interface Raised { key: string; p: THREE.Vector3; yaw: number; at: number; gone: number; /** raised by somebody on your side, so you saw through it */ ours?: boolean }
+interface Start { hold: string; pin: string; /** seconds it had been in the left hand by then */ pinAge: number; wear: string; arms: [rig: number, held: string][]; clouds: [x: number, y: number, z: number, age: number, up: boolean][]; walls?: [key: string, x: number, y: number, z: number, yaw: number, age: number, gone: number, ours?: number][]; /** who isn't in a bot's plain kit */ suits?: [rig: number, kit: string][]; /** bells that were already swinging, see `Bells.save` */ bells?: number[][]; /** glass that had gone by then, and what fell out, see `Panes.save` */ panes?: number[][] }
 /** About a second of a match. */
 export interface Piece { from: number; me: Float32Array<ArrayBuffer>; bodies: Int16Array<ArrayBuffer>; falls: Int16Array<ArrayBuffer>; log: Float32Array<ArrayBuffer>; words: string[]; start: Start }
 /** A stretch of a match, whole enough to play by itself. */
@@ -81,7 +81,7 @@ export class Tape {
   /** Bytes held, which is what a match costs in memory. */
   get bytes() { return this.pieces.reduce((n, p) => n + size(p), 0) + (this.me.n + this.log.n) * 4 + (this.bodies.n + this.falls.n) * 2; }
 
-  private flush() { this.me.n = this.bodies.n = this.falls.n = this.log.n = 0; this.words = []; this.index.clear(); this.from = this.now; this.clouds = this.clouds.filter((c) => this.now - c.at < 17); this.walls = this.walls.filter((w) => this.now - w.at < WALL.life); for (const s of this.seen.values()) s.whole = false; this.start = { hold: this.held, pin: this.pinned, pinAge: this.now - this.pinnedAt, wear: this.worn, arms: [...this.arms], clouds: this.clouds.map((c) => [c.p.x, c.p.y, c.p.z, this.now - c.at, c.up]), walls: this.walls.map((w) => [w.key, w.p.x, w.p.y, w.p.z, w.yaw, this.now - w.at, w.gone]), suits: [...this.suits], ...(this.bells?.save().length ? { bells: this.bells.save() } : {}), ...((rows) => (rows?.length ? { panes: rows } : {}))(this.panes?.save()) }; }
+  private flush() { this.me.n = this.bodies.n = this.falls.n = this.log.n = 0; this.words = []; this.index.clear(); this.from = this.now; this.clouds = this.clouds.filter((c) => this.now - c.at < 17); this.walls = this.walls.filter((w) => this.now - w.at < WALL.life); for (const s of this.seen.values()) s.whole = false; this.start = { hold: this.held, pin: this.pinned, pinAge: this.now - this.pinnedAt, wear: this.worn, arms: [...this.arms], clouds: this.clouds.map((c) => [c.p.x, c.p.y, c.p.z, this.now - c.at, c.up]), walls: this.walls.map((w) => [w.key, w.p.x, w.p.y, w.p.z, w.yaw, this.now - w.at, w.gone, +!!w.ours]), suits: [...this.suits], ...(this.bells?.save().length ? { bells: this.bells.save() } : {}), ...((rows) => (rows?.length ? { panes: rows } : {}))(this.panes?.save()) }; }
   private seal() { if (this.me.n) this.pieces.push({ from: this.from, me: this.me.take(), bodies: this.bodies.take(), falls: this.falls.take(), log: this.log.take(), words: this.words, start: this.start }); this.flush(); }
   /** Everything from one moment to another, with a run-up. */
   cut(from: number, to: number): { from: number; to: number; pieces: Piece[] } | null { this.seal(); const pieces = this.pieces.filter((p) => p.from < to && p.from + PIECE * 1.2 > from - LEAD); return pieces.length ? { from: Math.max(from, pieces[0]!.from), to, pieces } : null; }
@@ -130,13 +130,14 @@ export class Tape {
     for (const [name, it] of Object.entries(all) as [string, Record<string, Fn>][]) {
       if (this.wrapped.has(it)) continue; this.wrapped.add(it);
       const wrap = (key: string, told: ((a: unknown[]) => void) | null, out?: (r: unknown, a: unknown[]) => unknown) => { const real = it[key]!; it[key] = (...a: unknown[]) => { if (!this.on) return real.apply(it, a); if (told && !this.deep) { told(a); if (key === "cloud") this.risen(a[0] as THREE.Vector3, (a[1] as number) ?? 0); if (key === "wall") this.walls.push({ key: a[2] as string, p: (a[0] as THREE.Vector3).clone(), yaw: a[1] as number, at: this.now - ((a[3] as number) ?? 0), gone: (a[4] as number) ?? 0 }); } this.deep++; try { const r = real.apply(it, a); return out ? out(r, a) : r; } finally { this.deep--; } }; };
-      for (const op of NAMES) { const [who, key] = op.split(".") as [string, string]; if (who === name) wrap(key, (a) => this.note(op, ...a)); }
+      for (const op of NAMES) { const [who, key] = op.split(".") as [string, string]; if (who === name) wrap(key, (a) => this.note(op, ...a), op === "gadgets.wall" ? (r, a) => { if ((r as { team?: number } | null)?.team === 0) this.ours(a[2] as string); return r; } : undefined); }
       if (name === "fx" || name === "mess" || name === "panes") wrap("update", null);
       const quiet = (f: Fn): Fn => (...a) => { this.deep++; try { return f(...a); } finally { this.deep--; } };
       if (name === "fx") wrap("rod", null, (r) => { const id = ++this.ids, { at, stick } = r as { at: Fn; stick: Fn }, a = quiet(at), s = quiet(stick); return { at: (p: unknown, d: unknown) => { this.note("rod.at", id, p, d); a(p, d); }, stick: (p: unknown, d: unknown, on: unknown) => { this.note("rod.stick", id, p, d); s(p, d, on); } }; });
       if (name === "mess") wrap("fly", null, (r, [what, ink]) => { const id = ++this.ids, at = quiet(r as Fn); return (p: unknown, d: unknown) => { this.note("fly.at", id, what, ink, p, d); at(p, d); }; });
     }
   }
+  private ours(key: string) { const w = this.walls.findLast((o) => o.key === key); if (w) w.ours = true; this.note("ours", key); }
   private risen(p: THREE.Vector3, age: number) { this.clouds.push({ p: p.clone(), at: this.now - age, up: age > 0 }); }
 }
 const O = new THREE.Vector3();
@@ -159,7 +160,7 @@ export interface Story { roll: Roll; me: Me[]; bodies: Map<number, Body[]>; fall
 export function read(roll: Roll): Story {
   const s: Story = { roll, me: [], bodies: new Map(), falls: new Map(), events: [], holds: [], pins: [], wears: [], arms: new Map(), suits: new Map(), clouds: [], walls: [] }, put = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); }, first = roll.pieces[0];
   for (const [x, y, z, age, up] of first?.start.clouds ?? []) s.clouds.push({ p: new THREE.Vector3(x, y, z), at: first!.from - age, up });
-  for (const [key, x, y, z, yaw, age, gone] of first?.start.walls ?? []) s.walls.push({ key, p: new THREE.Vector3(x, y, z), yaw, at: first!.from - age, gone, cracks: [] });
+  for (const [key, x, y, z, yaw, age, gone, ours] of first?.start.walls ?? []) s.walls.push({ key, p: new THREE.Vector3(x, y, z), yaw, at: first!.from - age, gone, ours: !!ours, cracks: [] });
   // something can change while the match is paused, and then only the next piece knows
   const now = (l: { t: number; w: string }[], t: number, w: string) => { if (l.at(-1)?.w !== w) l.push({ t, w }); };
   for (const p of roll.pieces) {
@@ -173,7 +174,7 @@ export function read(roll: Roll): Story {
       for (const c of OPS[op]) switch (c) { case "v": args.push(new THREE.Vector3(l[i], l[i + 1], l[i + 2])); i += 3; break; case "w": args.push(p.words[l[i++]!]); break; case "b": args.push(!!l[i++]); break; case "e": args.push({ pos: new THREE.Vector3(l[i], l[i + 1], l[i + 2]), vel: new THREE.Vector3(l[i + 3], l[i + 4], l[i + 5]), color: l[i + 6], ...Object.fromEntries(SPARK.map((k, n) => [k, l[i + 7 + n]])) }); i += 7 + SPARK.length; break; default: args.push(l[i++]); }
       if (op === "hold") s.holds.push({ t, w: args[0] as string }); else if (op === "pin") s.pins.push({ t, w: args[0] as string }); else if (op === "wear") s.wears.push({ t, w: toolOf(args[0]) ?? "none" }); else if (op === "arm") put(s.arms, args[0] as number, { t, w: args[1] as string }); else if (op === "suit") { if (!s.suits.has(args[0] as number)) s.suits.set(args[0] as number, [{ t: -Infinity, w: "plain" }]); s.suits.get(args[0] as number)!.push({ t, w: toolOf(args[1]) ?? "plain" }); } else {
         if (op === "gadgets.cloud") s.clouds.push({ p: (args[0] as THREE.Vector3).clone(), at: t - (args[1] as number), up: (args[1] as number) > 0 });
-        if (op === "gadgets.wall") { const [at, yaw, key, age, gone] = args as [THREE.Vector3, number, string, number, number]; s.walls.push({ key, p: at, yaw, at: t - age, gone, cracks: [] }); } if (op === "crack") s.walls.findLast((w) => w.key === args[0])?.cracks.push({ t, i: args[1] as number });
+        if (op === "gadgets.wall") { const [at, yaw, key, age, gone] = args as [THREE.Vector3, number, string, number, number]; s.walls.push({ key, p: at, yaw, at: t - age, gone, cracks: [] }); } if (op === "crack") s.walls.findLast((w) => w.key === args[0])?.cracks.push({ t, i: args[1] as number }); if (op === "ours") { const w = s.walls.findLast((o) => o.key === args[0]); if (w) w.ours = true; continue; }
         s.events.push({ t, op, args });
       }
     }

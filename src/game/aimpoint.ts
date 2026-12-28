@@ -48,7 +48,7 @@ export function aimMark(world: Collision, cam: THREE.PerspectiveCamera, eye: THR
   for (const b of foes) {
     if (!b.alive || b.team === team) continue;
     b.head(head); to.subVectors(head, eye); const d = to.length(), off = to.dot(fwd) / d;
-    if (d > reach || off < near || !world.clear(eye, head)) continue;
+    if (d > reach || off < near || !world.clear(eye, head, -1, team)) continue;
     best = b; near = off; L = d;
   }
   if (!best) return null;

@@ -4,7 +4,7 @@ import { SURFACE_IDS, type SurfaceId } from "../world/surfaces";
 
 export interface RayHit { point: THREE.Vector3; normal: THREE.Vector3; distance: number; surface: SurfaceId; /** the thing it met, when that isn't the map */ block?: Block }
 /** An upright box that isn't part of the map but is every bit as solid while it's in `Collision.blocks`. `x,y,z` is the middle of its foot, `ux,uz` the way its width runs, and the rest are half its width, half its depth and its height, which may change while it stands. */
-export interface Block { x: number; y: number; z: number; ux: number; uz: number; wide: number; deep: number; tall: number; surface: SurfaceId }
+export interface Block { x: number; y: number; z: number; ux: number; uz: number; wide: number; deep: number; tall: number; surface: SurfaceId; /** the side that sees and shoots through it as if it weren't there. Bodies and grenades still meet it */ team?: number }
 const AXES = [0, 1, 2] as const;
 /** The leaves of the map's tree that touch `box`, in the order the tree walks them: each leaf's bounds, where its triangles start in `tris`, and each triangle with its index. */
 interface Patch { box: THREE.Box3; leaves: number[]; starts: number[]; tris: ExtendedTriangle[]; ids: number[]; /** per triangle: its bounds, its plane, then an upright plane out through each edge, each plane as normal and offset. NaN for a triangle with no area */ shape: number[] }
@@ -42,19 +42,20 @@ export class Collision {
   /** Whether a spot is under a block, or within `pad` metres of being. With `y`, only a block somebody standing at that height would walk into. */
   walled(x: number, z: number, pad: number, y?: number) { return this.blocks.some((b) => (y === undefined || (y > b.y - 1.8 && y < b.y + b.tall)) && Math.abs((x - b.x) * b.ux + (z - b.z) * b.uz) < b.wide + pad && Math.abs((z - b.z) * b.ux - (x - b.x) * b.uz) < b.deep + pad); }
   stir() { this.stirred++; }
-  /** Where a ray meets a block, as the map's own triangles would answer: the near face, or the far one from inside. */
-  private meet(o: THREE.Vector3, d: THREE.Vector3, near: number, far: number): RayHit | null {
+  /** The nearest block a ray meets, leaving out the ones `team` sees through. */
+  private meet(o: THREE.Vector3, d: THREE.Vector3, near: number, far: number, team?: number): RayHit | null {
     let best: RayHit | null = null;
-    for (const b of this.blocks) {
-      const p = [(o.x - b.x) * b.ux + (o.z - b.z) * b.uz, o.y - b.y, (o.z - b.z) * b.ux - (o.x - b.x) * b.uz], v = [d.x * b.ux + d.z * b.uz, d.y, d.z * b.ux - d.x * b.uz], lo = [-b.wide, 0, -b.deep], hi = [b.wide, b.tall, b.deep]; let t0 = -Infinity, t1 = Infinity, a0 = 0, a1 = 0;
-      for (const a of AXES) { if (Math.abs(v[a]!) < 1e-9) { if (p[a]! < lo[a]! || p[a]! > hi[a]!) { t0 = Infinity; break; } continue; } const x = (lo[a]! - p[a]!) / v[a]!, y = (hi[a]! - p[a]!) / v[a]!, i = Math.min(x, y), j = Math.max(x, y); if (i > t0) { t0 = i; a0 = a; } if (j < t1) { t1 = j; a1 = a; } }
-      if (t0 > t1) continue; const out = t0 < near, t = out ? t1 : t0, a = out ? a1 : a0; if (t < near || t > (best?.distance ?? far)) continue;
-      const n = [0, 0, 0]; n[a] = v[a]! > 0 ? -1 : 1; best = { point: o.clone().addScaledVector(d, t), normal: new THREE.Vector3(n[0]! * b.ux - n[2]! * b.uz, n[1]!, n[0]! * b.uz + n[2]! * b.ux), distance: t, surface: b.surface, block: b };
-    }
+    for (const b of this.blocks) { if (team !== undefined && b.team === team) continue; const t = into(b, o, d, near, this.n); if (t <= (best?.distance ?? far)) best = { point: o.clone().addScaledVector(d, t), normal: this.n.clone(), distance: t, surface: b.surface, block: b }; }
     return best;
   }
-  cast(o: THREE.Vector3, d: THREE.Vector3, far: number, near = 0, clips = false): RayHit | null {
-    const map = this.map(o, d, far, near, clips); return this.blocks.length ? this.meet(o, d, near, map?.distance ?? far) ?? map : map;
+  /** The blocks `team` sees through within `far` of `o` along `d`, each where the ray goes in. */
+  windows(o: THREE.Vector3, d: THREE.Vector3, far: number, team: number): RayHit[] {
+    const out: RayHit[] = []; for (const b of this.blocks) { if (b.team !== team) continue; const t = into(b, o, d, 0, this.n); if (t <= far) out.push({ point: o.clone().addScaledVector(d, t), normal: this.n.clone(), distance: t, surface: b.surface, block: b }); } return out;
+  }
+  private n = new THREE.Vector3();
+  /** @param team the side whose own blocks it goes through */
+  cast(o: THREE.Vector3, d: THREE.Vector3, far: number, near = 0, clips = false, team?: number): RayHit | null {
+    const map = this.map(o, d, far, near, clips); return this.blocks.length ? this.meet(o, d, near, map?.distance ?? far, team) ?? map : map;
   }
   private map(o: THREE.Vector3, d: THREE.Vector3, far: number, near: number, clips: boolean): RayHit | null {
     this.ray.origin.copy(o); this.ray.direction.copy(d);
@@ -68,11 +69,11 @@ export class Collision {
       return { point: h.point.clone(), normal: n, distance: h.distance, surface: SURFACE_IDS[this.surf[f]!]! };
     }
   }
-  /** True when nothing solid lies between two points. `was` is a triangle of the map that blocked this line of sight before: when it still does, that settles it without searching the map. After a false, `blocker` is the triangle that did it, or -1. */
-  clear(a: THREE.Vector3, b: THREE.Vector3, was = -1): boolean {
+  /** True when nothing solid lies between two points. `was` is a triangle of the map that blocked this line of sight before: when it still does, that settles it without searching the map. After a false, `blocker` is the triangle that did it, or -1. `team` sees through its own blocks. */
+  clear(a: THREE.Vector3, b: THREE.Vector3, was = -1, team?: number): boolean {
     this.blocker = -1; this.ray.origin.copy(a); this.ray.direction.subVectors(b, a);
     const L = this.ray.direction.length(); if (L < 1e-3) return true;
-    this.ray.direction.divideScalar(L); if (this.blocks.length && this.meet(a, this.ray.direction, 0, L - 0.02)) return false;
+    this.ray.direction.divideScalar(L); if (this.blocks.length && this.meet(a, this.ray.direction, 0, L - 0.02, team)) return false;
     if (was >= 0 && this.still(was, L - 0.02)) { this.blocker = was; return false; }
     // a clip volume hides nothing, but whatever stands behind it still does
     for (let near = 0; ;) { const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, near, L - 0.02); if (!h) return true; if (!this.clip[h.faceIndex!]) { this.blocker = h.faceIndex!; return false; } near = h.distance + 0.01; }
@@ -197,6 +198,13 @@ export class Collision {
     });
     ps.unshift(p); if (ps.length > PATCHES) ps.pop(); return p;
   }
+}
+/** How far along a ray it meets block `b`, as the map's own triangles would answer: the near face, or the far one from inside. Sets `n` to the way that face looks. NaN when it misses, or meets it only before `near`. */
+function into(b: Block, o: THREE.Vector3, d: THREE.Vector3, near: number, n: THREE.Vector3): number {
+  const p = [(o.x - b.x) * b.ux + (o.z - b.z) * b.uz, o.y - b.y, (o.z - b.z) * b.ux - (o.x - b.x) * b.uz], v = [d.x * b.ux + d.z * b.uz, d.y, d.z * b.ux - d.x * b.uz], lo = [-b.wide, 0, -b.deep], hi = [b.wide, b.tall, b.deep]; let t0 = -Infinity, t1 = Infinity, a0 = 0, a1 = 0;
+  for (const a of AXES) { if (Math.abs(v[a]!) < 1e-9) { if (p[a]! < lo[a]! || p[a]! > hi[a]!) return NaN; continue; } const x = (lo[a]! - p[a]!) / v[a]!, y = (hi[a]! - p[a]!) / v[a]!, i = Math.min(x, y), j = Math.max(x, y); if (i > t0) { t0 = i; a0 = a; } if (j < t1) { t1 = j; a1 = a; } }
+  if (t0 > t1) return NaN; const out = t0 < near, t = out ? t1 : t0, a = out ? a1 : a0; if (t < near) return NaN;
+  const m = [0, 0, 0]; m[a] = v[a]! > 0 ? -1 : 1; n.set(m[0]! * b.ux - m[2]! * b.uz, m[1]!, m[0]! * b.uz + m[2]! * b.ux); return t;
 }
 export interface Contact { ground: boolean; wall: boolean; ceil: boolean; groundN: THREE.Vector3; wallN: THREE.Vector3 }
 export const newContact = (): Contact => ({ ground: false, wall: false, ceil: false, groundN: new THREE.Vector3(), wallN: new THREE.Vector3() });

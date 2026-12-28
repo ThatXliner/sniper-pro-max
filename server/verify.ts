@@ -31,7 +31,7 @@ const BLASTS = new Map<string, Nade>(Object.values(NADES).map((n) => [n.name, n]
 export interface Shot { at: number; o: V; d: V; speed: number; drop: number; w: string; hits: number }
 interface Fix { at: number; x: number; y: number; z: number; tall: number; yaw: number }
 /** Somebody to judge, as far as the judging needs them. */
-export interface Who { ledger: Ledger; pos: THREE.Vector3; tall: number }
+export interface Who { ledger: Ledger; pos: THREE.Vector3; tall: number; team: number }
 
 /** The point `p` nearest the line from `a` to `b`, and how far off it is. */
 const toSegment = (p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3) => { const ab = b.clone().sub(a), k = Math.min(1, Math.max(0, p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))); return a.clone().addScaledVector(ab, k).distanceTo(p); };
@@ -105,7 +105,7 @@ export function judge(world: Collision, now: number, by: Who, victim: Who, m: Cl
     // along the way the round goes: an arc, except for a ball that bounces
     if (!gun.bead && strays(o, d, s.speed, s.drop, p, range + 2) > ARC + range * 0.01) continue;
     // through nothing, or only what the gun can chew through
-    let share = 1; if (!world.clear(o, p)) { const spent = needed(world, o, p, { velocity: s.speed, drop: s.drop }); if (spent > gun.power * 1.25) continue; share = through(spent, gun.power); }
+    let share = 1; if (!world.clear(o, p, -1, by.team)) { const spent = needed(world, o, p, { velocity: s.speed, drop: s.drop }, by.team); if (spent > gun.power * 1.25) continue; share = through(spent, gun.power); }
     s.hits++;
     const metres = range, claimed = m.damage, cap = most(m.gun, m.zone, by.pos.distanceTo(victim.pos)) * share;
     // a gun that sends pellets or bounces its ball can only be capped. Everything else does what its gun does
