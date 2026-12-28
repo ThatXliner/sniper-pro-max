@@ -5,7 +5,7 @@ import { bottle, mug, posy, scrap, write } from "../../parts/odds";
 import { placed, rgb, skin, stick, type V2, type V3 } from "../../parts/mesh";
 import { notice } from "../../parts/street";
 import { beam, bolts, DARK, pane, pipe, plaque, RUST, STEEL, wheelish, YELLOW } from "./plant";
-import { shard, smear, timber } from "./stone";
+import { shard, timber } from "./stone";
 
 const BLACK = 0x1c1e20, PAPER = 0xf2eee2, UP: V3 = [0, 1, 0], show = { solid: false, soup: false } as const;
 
@@ -104,5 +104,5 @@ export function derrickFoot(g: Kit, x: number, z: number) {
   for (const e of [-1, 1]) { beam(g, [x + e * 0.34, 1.02, z - 0.43], [x + e * 0.34, 1.1, z - 0.88], 0.05, 0.26, DARK); wheelish(g, "paint", [x + e * 0.38, 1.12, z - 0.78], e, [[0.05, 0], [0.05, 0.1], [0, 0.1]], 8, STEEL); beam(g, [x + e * 0.46, 1.12, z - 0.78], [x + e * 0.46, 1.12 - e * 0.3, z - 0.78 - 0.1], 0.03, 0.045, DARK); pipe(g, [[x + e * 0.46, 1.12 - e * 0.3, z - 0.88], [x + e * 0.64, 1.12 - e * 0.3, z - 0.88]], 0.022, 7, 0xb87a4a, "paint", true); } const D: V2[] = [[0.2, -0.3], [0.2, -0.27], [0.13, -0.265]]; for (let i = 0; i < 7; i++) D.push([0.152, -0.24 + i * 0.075], [0.13, -0.2 + i * 0.075]); D.push([0.2, 0.275], [0.2, 0.3]); wheelish(g, "paint", [x, 1.12, z - 0.78], 1, D, 14, (_, j) => (j < 3 || j > D.length - 3 ? rgb(STEEL) : [0.13, 0.12, 0.11])); rope(g, [x - 0.1, 1.26, z - 0.8], [x - 0.08, 4.6, z - 0.2], 0, 0.014);
   // the pin the boom swings on
   for (const e of [-0.24, 0.24]) beam(g, [x - 0.5 + e, 1.52, z + 0.38], [x - 0.5 + e, 1.62, z + 0.92], 0.05, 0.3, RUST); wheelish(g, "paint", [x - 0.82, 1.6, z + 0.72], 1, [[0, 0], [0.07, 0.002], [0.07, 0.64], [0, 0.642]], 10, STEEL);
-  bolts(g, [x + 0.431, 1.2, z], 1, 0.12, 6, 0.02, 0xb9c0c4); const l = luck([x, 0, z], 8); plaque(g, "paint", z + 0.432, x - 0.2, x + 0.2, 1.2, 1.42, 0xe6c23a, 1); write(g, "5 T", [x, 1.31, z + 0.437], [1, 0, 0], UP, 0.13, BLACK, { middle: true, l }); smear(g, "runoff", [x + 0.433, 1.38, z], [0, 0, -1], UP, [1, 0, 0], 0.8, 0.4, 0x5a3220, 0.6, { from: 0.3 });
+  bolts(g, [x + 0.431, 1.2, z], 1, 0.12, 6, 0.02, 0xb9c0c4); const l = luck([x, 0, z], 8); plaque(g, "paint", z + 0.432, x - 0.2, x + 0.2, 1.2, 1.42, 0xe6c23a, 1); write(g, "5 T", [x, 1.31, z + 0.437], [1, 0, 0], UP, 0.13, BLACK, { middle: true, l });
 }

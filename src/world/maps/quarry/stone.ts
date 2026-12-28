@@ -1,6 +1,5 @@
 /** The stone of the quarry as it's looked at: sawn faces with knocked edges, drill holes, painted numbers, splinters and dust. Nothing in here is solid or baked, except through `stop`, which leaves exactly the box `k.box` would. */
 import { linear, Turned, vertex, type Kit } from "../../kit";
-import { MARKS, MARK_SHEET, type MarkId } from "../../marks";
 import { batch, type V2, type V3 } from "../../parts/mesh";
 import type { Luck } from "../../parts/hand";
 import { SURFACE_IDS, surfaceAlbedo, surfaceOf, type SurfaceId } from "../../surfaces";
@@ -155,13 +154,6 @@ export function shard(g: Kit, s: SurfaceId, l: Luck, at: V3, r: V3, tint: number
   const hi = Array.from({ length: M }, (_, i): V3 => { const a = a0 + 0.3 + ((i + l(-0.3, 0.3)) / M) * Math.PI * 2, x = Math.cos(a) * 0.46 + tip * 0.5, z = Math.sin(a) * 0.46; return [at[0] + x * r[0], at[1] + r[1] * (0.55 + x * tip * 2.4 + l(-0.16, 0.16)), at[2] + z * r[2]]; });
   const tri = (p: V3, q: V3, t: V3) => { let nx = (q[1] - p[1]) * (t[2] - p[2]) - (q[2] - p[2]) * (t[1] - p[1]), ny = (q[2] - p[2]) * (t[0] - p[0]) - (q[0] - p[0]) * (t[2] - p[2]), nz = (q[0] - p[0]) * (t[1] - p[1]) - (q[1] - p[1]) * (t[0] - p[0]); const L = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= L; ny /= L; nz /= L; const i = b.pos.length / 3; for (const v of [p, q, t]) vertex(b, v[0], v[1], v[2], nx, ny, nz, uo + (v[0] + v[1] * 0.6) * K, vo + (v[2] + v[1] * 0.6) * K, c); b.idx.push(i, i + 1, i + 2); };
   for (let i = 0; i < N; i++) { const j = (i + 1) % N, p = Math.floor((i * M) / N), q = Math.floor(((i + 1) * M) / N) % M; tri(lo[i]!, hi[p]!, lo[j]!); if (p !== q) tri(lo[j]!, hi[p]!, hi[q]!); } for (let i = 1; i < M - 1; i++) tri(hi[0]!, hi[i + 1]!, hi[i]!);
-}
-
-/** Dirt, damp, dust or a crack off the wear sheet, on anything flat: its middle, the ways it runs and how big it is. All of them in a map are one draw. 2 triangles. */
-export function smear(g: Kit, id: MarkId, at: V3, right: V3, up: V3, n: V3, w: number, h: number, tint: number, strength: number, o: { flip?: boolean; /** for the strips that go on for ever: how far along to begin */ from?: number } = {}) {
-  const [cx, cy, cw, ch, metres] = MARKS[id], b = batch(g, "wear"), c = linear(tint), base = b.pos.length / 3, e = 2, along = o.from !== undefined, u = (t: number) => (along ? o.from! + (t * w) / metres : (cx + e + (o.flip ? 1 - t : t) * (cw - e * 2)) / MARK_SHEET), v = (t: number) => 1 - (cy + e + (1 - t) * (ch - e * 2)) / MARK_SHEET;
-  for (const [p, q] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) { const a = (p - 0.5) * w, d = (q - 0.5) * h; vertex(b, at[0] + right[0] * a + up[0] * d + n[0] * 0.004, at[1] + right[1] * a + up[1] * d + n[1] * 0.004, at[2] + right[2] * a + up[2] * d + n[2] * 0.004, n[0], n[1], n[2], u(p), v(q), c); (b.fade ??= []).push(strength); }
-  facing(b, base, base + 1, base + 2, n); facing(b, base, base + 2, base + 3, n);
 }
 
 /** A sawn timber from `a` to `b`, with the grain running along it and rough ends. 10 triangles, since nobody sees its underside. */

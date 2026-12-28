@@ -1,11 +1,11 @@
-import type { Kit, MapPlan, Opening, Post } from "../kit";
-import type { SurfaceId } from "../surfaces";
+import { vertex, type Kit, type MapPlan, type Opening, type Post } from "../kit";
+import { surfaceOf, type SurfaceId } from "../surfaces";
 import { flat, patch, rig, tube, unseen } from "../shapes";
 import { instead, lathe, luck, seen } from "../parts/hand";
-import { brush, face, hewn, hole, shard, smear, stop, stopFlat, stopSlab, timber } from "./quarry/stone";
+import { brush, face, hewn, hole, shard, stop, stopFlat, stopSlab, timber } from "./quarry/stone";
 import { beam, DARK, drawCar, drawFlywheel, drawHoist, drawHook, drawLoader, drawTruck, drawWireSaw, foot, girder, merge, pipe, rail, RUST, STEEL, upright, YELLOW } from "./quarry/plant";
 import { derrickFoot, frame, lunch, marbleDuck, office as officeThings, rope, shedWalls } from "./quarry/rooms";
-import { hash, placed, rgb } from "../parts/mesh";
+import { batch, hash, placed, rgb } from "../parts/mesh";
 
 type V3 = [number, number, number];
 type Axis = "x" | "z";
@@ -46,7 +46,6 @@ function cut(k: Kit, run: Axis, at: number, out: 1 | -1, a: number, b: number, y
     face(k, s, l, P(left, q0, to), right, up, n, W, H, d + 0.015, { tint, chip: o.far ? 0 : 0.11, often: 0.36, raw: raw && !(o.far && y0 > 9) ? Math.min(0.09, d * 0.8) : 0 });
     if (raw || o.far) continue;
     const mid = (g: number, y: number) => P(left + (right[0] + right[2]) * g, y, to);
-    if (l.one(22)) smear(k, l.pick(["crackA", "crackC", "crackD"]), mid(W * l(0.35, 0.65), (q0 + q1) / 2), right, up, n, Math.min(W * 0.7, l(1, 1.7)), Math.min(H * 0.8, 1), 0x7a746a, 0.4, { flip: l.one(2) });
     if (k.rand() > 0.24) continue;
     const drop = k.rand(0.35, 0.95) * H; const every = l.pick([0.24, 0.3, 0.38]), r1 = l(0.017, 0.026), gap = l.one(3) ? l.pick([2, 3, 4]) : 99;
     const flush = at + out * (d + 0.002); for (let g = lo + 0.2; g < hi - 0.1; g += 0.3) run === "x" ? stop(k, "marble", g, q1 - drop, flush, 0.035, drop - 0.03, 0.008, { solid: false, tint: 0x9d9f9e }) : stop(k, "marble", flush, q1 - drop, g, 0.008, drop - 0.03, 0.035, { solid: false, tint: 0x9d9f9e });
@@ -69,18 +68,24 @@ function cutWall(k: Kit, z0: number, z1: number, x0: number, x1: number, y0: num
 function flags(k: Kit, x0: number, x1: number, z0: number, z1: number, y: number, size = 1) {
   for (let z = z0; z < z1 - 0.05; ) {
     let d = k.rand(2.6, 4.8) * size; if (z1 - z - d < 1.4) d = z1 - z;
-    for (let x = x0; x < x1 - 0.05; ) { let w = k.rand(2.4, 5.6) * size; if (x1 - x - w < 1.4) w = x1 - x; const tint = k.pick(STONE), l = luck([x, y, z], 5); stopSlab(k, "marble", x + 0.008, x + w - 0.008, y - 0.12, y, z + 0.008, z + d - 0.008, { tint }); face(k, "marble", l, [x + 0.008, y, z + d - 0.008], [1, 0, 0], [0, 0, -1], [0, 1, 0], w - 0.016, d - 0.016, 0.12, { tint, bevel: 0.012, chip: 0.1, often: 0.24 }); if (l.one(9)) smear(k, "crackD", [x + w / 2, y, z + d / 2], [1, 0, 0], [0, 0, -1], [0, 1, 0], Math.min(2.4, w * 0.7), Math.min(1.6, d * 0.6), 0x807a70, l(0.3, 0.5), { flip: l.one(2) }); x += w; }
+    for (let x = x0; x < x1 - 0.05; ) { let w = k.rand(2.4, 5.6) * size; if (x1 - x - w < 1.4) w = x1 - x; const tint = k.pick(STONE), l = luck([x, y, z], 5); stopSlab(k, "marble", x + 0.008, x + w - 0.008, y - 0.12, y, z + 0.008, z + d - 0.008, { tint }); face(k, "marble", l, [x + 0.008, y, z + d - 0.008], [1, 0, 0], [0, 0, -1], [0, 1, 0], w - 0.016, d - 0.016, 0.12, { tint, bevel: 0.012, chip: 0.1, often: 0.24 }); x += w; }
     z += d;
   }
 }
 /** A drift of stone dust: thick in the middle and gone by the edge, with the grit that came down with it. */
 let drift = 0;
-function dust(k: Kit, x: number, z: number, y: number, rx: number, rz: number, tint = 0xffffff) {
+/** The colour of the gravel on each level that has some. */
+const ON = new Map([[PIT, 0xe9e4da], [0, 0xf4efe6]]);
+function dust(k: Kit, x: number, z: number, y: number, rx: number, rz: number, tint = 0xffffff, gravel = true) {
   const n = 22, o = k.rand(0, 6), h = y + 0.006 + (drift++ % 9) * 0.0016;
   const ring = Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * Math.PI * 2, r = 0.9 + 0.11 * Math.sin(a * 3 + o) + 0.07 * Math.sin(a * 5 + o * 2) + k.rand(-0.03, 0.03); return [x + Math.cos(a) * rx * r, h, z - Math.sin(a) * rz * r]; }); stopFlat(k, "rubble", ring.map((p, i) => [[x, h, z], p, ring[(i + 1) % n]!]), tint, false);
-  const l = luck([x, y, z], 9), long = rx > rz;
-  // one sheet and not three: see-through ones laid over each other are what costs
-  const w = (long ? rx : rz) * 1.6, d = (long ? rz : rx) * 1.6, t = (long ? 0 : Math.PI / 2) + l(-0.2, 0.2), c = Math.cos(t), s = Math.sin(t); smear(k, "blotch", [x, y, z], [c, 0, s], [s, 0, -c], [0, 1, 0], w, d, l.pick([0xc2bdb2, 0xb8b3aa, 0xcfcac0]), l(0.8, 0.95), { flip: l.one(2) });
+  const l = luck([x, y, z], 9), at = gravel && ON.get(y);
+  // on gravel it's the same gravel under a dusting, as light as the ground by its edge, so there's no edge to see. On sawn stone only the grit shows
+  if (at) {
+    const b = batch(k, "rubble"), T = surfaceOf("rubble").tile, base = b.pos.length / 3, put = (px: number, pz: number, f: number) => vertex(b, px, h, pz, 0, 1, 0, px / T, pz / T, rgb(at, f)); put(x, z, 1.3);
+    for (const [q, f] of [[0.5, 1.22], [1, 1]] as const) for (const p of ring) put(x + (p[0] - x) * q, z + (p[2] - z) * q, f);
+    for (let i = 1; i <= n; i++) { const j = (i % n) + 1; b.idx.push(base, base + i, base + j, base + i, base + i + n, base + j + n, base + i, base + j + n, base + j); }
+  }
   for (let i = Math.round(rx * rz * 3.2) + 3; i > 0; i--) { const a = l(0, 6.3), r = Math.sqrt(l()) * 0.95, q = 0.02 + 0.06 * l() ** 3; shard(k, l.one(3) ? "marbleRaw" : "marble", l, [x + Math.cos(a) * rx * r, y, z + Math.sin(a) * rz * r], [q * 2, q, q * 1.6], l.pick(STONE)); }
 }
 /** Waste from splitting: angular lumps, half buried. */
@@ -403,7 +408,7 @@ function saw(k: Kit, x: number, z: number, s: number) {
   instead(k, () => { r.tube("enamel", [-1.95, 1.7, 0.4], [-2.12, 1.7, 0.4], 1.25, RUST, true, 26); r.tube("enamel", [-1.75, 1.7, 0.4], [-2.3, 1.7, 0.4], 0.17, DARK, false, 12); r.bar("enamel", [-2.2, 2.6, 0.4], [-1.2, 1.4, -1.9], 0.1, 0.14, 0xb9c0c4); }, (g) => placed(g, [x, 0, z], s > 0 ? 0 : Math.PI, () => drawFlywheel(g, [-2.035, 1.7, 0.4])));
   r.tube("enamel", [-1.4, 3.05, 0], [1.4, 3.05, 0], 0.05, 0x9fb0b6); for (let i = -4; i <= 4; i++) r.tube("enamel", [i * 0.3, 2.75, 0], [i * 0.3, 3.05, 0], 0.018, 0x9fb0b6, false, 6);
   guard(x, 0, z, 1.9, 1.9, s > 0 ? 1 : -1); guard(x, 0, z, 2.3, 1.9, s > 0 ? -1 : 1);
-  dust(k, x, z + s * 2.9, 0, 1.6, 0.9, 0xdfe4e6);
+  dust(k, x, z + s * 2.9, 0, 1.6, 0.9, 0xdfe4e6, false);
 }
 /** Flat rail car with a block on it, waiting its turn. */
 function trolley(k: Kit, x: number, z: number) {
@@ -420,7 +425,7 @@ function rack(k: Kit, x: number, z: number, tints: number[]) {
 /** Someone here has been using the offcuts. */
 function sculptor(k: Kit) {
   const x = 17.4, z = 18.6;
-  stop(k, "marble", x, 0, z, 1.9, 0.75, 1.9, { tint: 0xffffff }); hewn(k, "marble", luck([x, 0, z]), x, 0, z, 1.9, 0.75, 1.9, { tint: 0xffffff, chip: 0.16, often: 1.6 }); chips(k, x, z, 0, 2.2, 2.2, 46, 0.18); dust(k, x, z, 0, 2.2, 1.9);
+  stop(k, "marble", x, 0, z, 1.9, 0.75, 1.9, { tint: 0xffffff }); hewn(k, "marble", luck([x, 0, z]), x, 0, z, 1.9, 0.75, 1.9, { tint: 0xffffff, chip: 0.16, often: 1.6 }); chips(k, x, z, 0, 2.2, 2.2, 46, 0.18); dust(k, x, z, 0, 2.2, 1.9, 0xffffff, false);
   // the duck, half out of its block
   instead(k, () => { k.dome("marble", x, 0.74, z, 0.8, 0.95, 0xffffff); k.dome("marble", x, 1.42, z - 0.32, 0.42, 1.2, 0xffffff); k.cyl("marble", x, 1.2, z - 0.32, 0.36, 0.42, 0.24, 20, { solid: false }); k.box("marble", x, 1.5, z - 0.8, 0.34, 0.11, 0.3, { bevel: 0.04, solid: false, tint: 0xf3f5f7 }); for (const e of [-1, 1]) k.box("granite", x + e * 0.27, 1.66, z - 0.6, 0.06, 0.07, 0.05, { solid: false, bevel: 0.02 }); k.box("marble", x, 1.05, z + 0.72, 0.5, 0.42, 0.3, { bevel: 0.08, solid: false, pitch: 0.5 }); }, (g) => marbleDuck(g, [x, 0.75, z]));
   for (const [a, b, h, id, sc, yaw] of [[15.6, 21.4, 1.05, "marble_bust_01", 1.5, 2.6], [19.6, 21.6, 0.95, "marble_bust_01", 1.3, 3.6], [15.5, 18.3, 0.8, "horse_statue_01", 5, 1.2]] as const) { const tint = k.pick(STONE); stop(k, "marble", a, 0, b, 0.62, h, 0.62, { tint }); hewn(k, "marble", luck([a, 0, b]), a, 0, b, 0.62, h, 0.62, { tint, bevel: 0.015, chip: 0.05 }); k.prop(id, a, h, b, yaw, sc); }
