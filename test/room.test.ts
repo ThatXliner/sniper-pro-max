@@ -52,6 +52,12 @@ describe("a live room", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), fade = readUp(JSON.stringify({ t: "fade", to: [1, 2, 3] }))!; far(room, a.g); far(room, b.g); room.hear(a.g, fade); expect(b.last("fade")).toEqual({ t: "fade", id: a.g.id }); expect(a.last("fade")).toBeUndefined();
     shoot(room, a.g, b.g); room.hear(b.g, fade); expect(a.last("fade")).toBeUndefined();
   });
+  test("others are told where your rope is made fast and how hard you were thrown, but only while you live, and never more than a full throw", () => {
+    const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"); far(room, a.g); far(room, b.g);
+    room.hear(a.g, readUp('{"t":"hook","p":[1,2,3]}')!); room.hear(a.g, readUp('{"t":"unhook","k":7}')!); expect(b.last("hook")).toEqual({ t: "hook", id: a.g.id, p: [1, 2, 3] }); expect(b.last("unhook")).toEqual({ t: "unhook", id: a.g.id, k: 1 }); expect(a.last("hook")).toBeUndefined(); expect(a.last("unhook")).toBeUndefined();
+    expect(readUp('{"t":"hook","p":[1,2]}')).toBeNull(); expect(readUp('{"t":"unhook","k":"lots"}')).toBeNull();
+    shoot(room, b.g, a.g); b.got.length = 0; room.hear(a.g, { t: "hook", p: [1, 2, 3] }); expect(b.last("hook")).toBeUndefined();
+  });
   test("asking to respawn is a death and the usual wait, and a kill for nobody", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), ask = () => room.hear(a.g, readUp('{"t":"respawn"}')!); far(room, a.g); far(room, b.g); shoot(room, b.g, a.g, { damage: 90 }); expect(a.g.alive).toBe(true);
     room.hear(a.g, { t: "away" }); ask(); ask(); expect(a.g.deaths).toBe(1); expect(room.score[b.g.team]).toBe(1); expect(room.score[a.g.team]).toBe(0); expect([b.g.kills, b.g.assists, a.g.kills]).toEqual([0, 0, 0]);

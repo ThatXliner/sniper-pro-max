@@ -37,6 +37,8 @@ export interface Stage {
   /** a pane of glass went, just now or before you came */ pane(i: number, p: THREE.Vector3, push: THREE.Vector3, old: boolean): void;
   /** something somebody threw has landed, your own too: that one only says who sparkles */ splat(by: Bot | null, m: Extract<Down, { t: "splat" }>): void;
   /** somebody on their way through the dark, as far as they've got, or null once it's over */ trip(b: Bot, t: Trip | null, now?: "gone" | "here"): void;
+  /** somebody's hook bit something there, so their rope runs to it, or it's no longer where it was */ hook(b: Bot, to: THREE.Vector3): void;
+  /** somebody let go of the rope, with this share of a full throw left in it: the rope goes, and a small enough throw has no gas */ unhook(b: Bot, k: number): void; /** somebody's body goes back to the pool: their rope and gas with it */ left(b: Bot): void; /** everybody has moved: whatever hangs off them moves too */ drift(dt: number): void;
   away(): void; over(): void; round0(): void; /** a private room's match is over for good and everybody is back in the lobby */ lobby(): void; /** the connection to a ranked match dropped, or came back */ link(up: boolean): void; /** a look at everyone, because it's been quiet */ ping(): void; lost(why: string): void;
 }
 
@@ -98,7 +100,7 @@ export class Live implements Cast {
   private arm(b: Puppet, h: Held) { if (JSON.stringify(b.held) === JSON.stringify(h) && b.armed) return; b.armed = true; b.wear(h); this.stage!.hooks.arm(b); }
   private clothe(b: Puppet, tool?: Tool) { if (b.tool === tool) return; b.tool = tool; this.stage!.dress(b, tool); }
   /** Takes someone off the field, and hands their body back as it came. */
-  private drop(b: Puppet) { this.lost(b); b.rig.setVisible(false); this.clothe(b); this.stage!.free(b.team, b.rig); }
+  private drop(b: Puppet) { this.lost(b); this.stage!.left(b); b.rig.setVisible(false); this.clothe(b); this.stage!.free(b.team, b.rig); }
   private lost(b: Puppet) { if (b.away) { b.away = null; this.stage!.trip(b, null); } }
   private claim(p: Puppet, h: Hit) { if (!h.from.human) return; p.struck = this.t; p.sure = false; this.send({ t: "hit", v: p.id, life: p.life, zone: h.zone, damage: r2(h.damage), gun: h.weapon, p: flat(h.point), n: unit(h.dir) }); }
 
@@ -118,6 +120,8 @@ export class Live implements Cast {
     else if (m.t === "hold") { const x = this.roster.find((q) => q.id === m.id), b = by(m.id); if (x) x.held = m.held; if (b) this.arm(b, m.held); }
     else if (m.t === "wear") { const x = this.roster.find((q) => q.id === m.id), b = by(m.id); if (x) x.tool = m.tool; if (b) this.clothe(b, m.tool); }
     else if (m.t === "fade") { const b = by(m.id); if (b?.alive) { b.away = new Crossing(b.pos, BEHIND); s.trip(b, b.away.trip, "gone"); } }
+    else if (m.t === "hook") { const b = by(m.id); if (b?.alive) s.hook(b, new THREE.Vector3(...m.p)); }
+    else if (m.t === "unhook") { const b = by(m.id); if (b) s.unhook(b, m.k); }
     else if (m.t === "hurt") { const b = by(m.from); if (b) s.hurt(b, m); }
     else if (m.t === "kill") {
       const k = by(m.k), v = by(m.v), name = (b: Puppet | undefined, id: number) => { const x = this.roster.find((q) => q.id === id); return { name: x?.name ?? "Someone", team: b?.team ?? (0 as Team), you: id === this.id }; };
@@ -154,6 +158,7 @@ export class Live implements Cast {
       b.target = q[15] === this.id ? this.who : null; b.seen = !!b.target; if (b.target) b.lastSeen = this.t;
       animate(b, dt, s.hooks.step);
     }
+    s.drift(dt);
     for (const b of this.bots) { const a = b.away; if (!a) continue; const was = a.here; a.step(b.alive ? b.pos : null, dt); if (over(a.trip)) this.lost(b); else s.trip(b, a.trip, a.here && !was ? "here" : undefined); }
   }
   scare(at: THREE.Vector3) { this.send({ t: "land", p: flat(at) }); }
@@ -175,6 +180,10 @@ export class Live implements Cast {
   here() { if (this.t - this.said < 10) return; this.said = this.t; this.send({ t: "here" }); }
   spawn(p: THREE.Vector3) { this.born = this.t; this.send({ t: "spawn", p: flat(p) }); }
   fade() { this.send({ t: "fade" }); }
+  /** Your hook bit something there. */
+  hook(to: THREE.Vector3) { this.send({ t: "hook", p: flat(to) }); }
+  /** You let go of the rope with `k` of a full throw left in it. */
+  unhook(k: number) { this.send({ t: "unhook", k: r2(k) }); }
   /** Gives up this life for a new one. */
   respawn() { this.send({ t: "respawn" }); }
   leaveField() { this.send({ t: "away" }); }

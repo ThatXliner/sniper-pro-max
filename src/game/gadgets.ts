@@ -27,12 +27,13 @@ const ARC = 26, AMBER = new THREE.Color(0xffc94a).multiplyScalar(2.2);
 /** A refilling pocket: `n` charges, one back every `every` seconds. */
 export class Pocket { t = 0; n: number; constructor(readonly max: number, readonly every: number) { this.n = max; } tick(dt: number) { if (this.n >= this.max) { this.t = 0; return; } this.t += dt; if (this.t >= this.every) { this.t = 0; this.n++; } } /** `s` seconds off the wait */ feed(s: number) { if (this.n < this.max) this.tick(s); } use() { if (this.n <= 0) return false; this.n--; return true; } get fill() { return this.t / this.every; } }
 
+const LINE = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 /** The grapple's rope, from a hand to whatever it bit. */
 export class Rope {
   readonly group = new THREE.Group(); private rope: THREE.Mesh; private claw: THREE.Mesh;
   constructor() { const steel = lit(new THREE.MeshStandardMaterial({ color: 0x24272b, metalness: 0.7, roughness: 0.45 }), "prop"); this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6).translate(0, 0.5, 0), steel); this.claw = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 6), steel); this.rope.frustumCulled = this.claw.frustumCulled = false; this.rope.visible = this.claw.visible = false; this.group.add(this.rope, this.claw); }
   put(hand: THREE.Vector3, end: THREE.Vector3 | null) {
-    this.rope.visible = this.claw.visible = !!end; if (!end) return; const d = new THREE.Vector3().subVectors(end, hand), L = d.length(); d.divideScalar(L); this.rope.position.copy(hand); this.rope.scale.y = L; this.rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); this.claw.position.copy(end); this.claw.quaternion.copy(this.rope.quaternion);
+    this.rope.visible = this.claw.visible = !!end; if (!end) return; const d = LINE.subVectors(end, hand), L = d.length(); d.divideScalar(L); this.rope.position.copy(hand); this.rope.scale.y = L; this.rope.quaternion.setFromUnitVectors(UP, d); this.claw.position.copy(end); this.claw.quaternion.copy(this.rope.quaternion);
   }
 }
 /** What you're in the middle of choosing: somewhere to step to, or already on the way there, or where a wall goes. `way` and `plan` are null while there's nowhere for it. */

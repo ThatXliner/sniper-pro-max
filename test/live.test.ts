@@ -13,10 +13,10 @@ const awp: Held = { id: "awp", parts: {}, paint: 0 }, ak: Held = { id: "ak47", p
 const seat = (id: number, team: 0 | 1, held: Held): Seat => ({ id, name: `p${id}`, team, real: true, kills: 0, assists: 0, deaths: 0, held });
 /** A seat in a game whose server is this test. */
 function sit() {
-  const me = { id: 1, human: true, alive: true, pos: new THREE.Vector3(), kills: 0, deaths: 0 } as unknown as Person, armed: string[] = [], cues: unknown[] = [], dressed: [number, string?][] = [], kills: string[] = [], trips: (string | null)[] = [];
-  const stage = { rig: () => new Rig(soldier), free() {}, dress: (b: { id: number }, tool?: string) => dressed.push([b.id, tool]), smoke() {}, trip: (_b: unknown, t: unknown, now?: string) => { if (now || !t) trips.push(now ?? null); }, kill: (_k: unknown, _v: unknown, gun: string) => kills.push(gun), hooks: { arm: (b: { held: Held }) => armed.push(b.held.id), cue: (b: { id: number }, kind: string, at: THREE.Vector3) => cues.push([b.id, kind, at.toArray()]) } } as unknown as Stage;
+  const me = { id: 1, human: true, alive: true, pos: new THREE.Vector3(), kills: 0, deaths: 0 } as unknown as Person, armed: string[] = [], cues: unknown[] = [], dressed: [number, string?][] = [], kills: string[] = [], trips: (string | null)[] = [], ropes: unknown[] = [];
+  const stage = { rig: () => new Rig(soldier), free() {}, dress: (b: { id: number }, tool?: string) => dressed.push([b.id, tool]), smoke() {}, hook: (b: { id: number }, to: THREE.Vector3) => ropes.push([b.id, "hook", to.toArray()]), unhook: (b: { id: number }, k: number) => ropes.push([b.id, "unhook", k]), left: (b: { id: number }) => ropes.push([b.id, "left"]), drift() {}, trip: (_b: unknown, t: unknown, now?: string) => { if (now || !t) trips.push(now ?? null); }, kill: (_k: unknown, _v: unknown, gun: string) => kills.push(gun), hooks: { arm: (b: { held: Held }) => armed.push(b.held.id), cue: (b: { id: number }, kind: string, at: THREE.Vector3) => cues.push([b.id, kind, at.toArray()]) } } as unknown as Stage;
   const live = new (Live as unknown as new (...a: unknown[]) => Live)({ readyState: 3 }, 1, 0, [seat(1, 0, awp), seat(2, 1, awp), seat(3, 0, awp)], [], [], [], "t"); live.enter(stage, me);
-  return { live, armed, cues, kills, trips, dressed, hear: (m: Down) => (live as unknown as { hear(m: Down): void }).hear(m), who: (id: number) => live.bots.find((b) => b.id === id)! };
+  return { live, armed, cues, ropes, kills, trips, dressed, hear: (m: Down) => (live as unknown as { hear(m: Down): void }).hear(m), who: (id: number) => live.bots.find((b) => b.id === id)! };
 }
 test("you see what others switch to, and nothing is redrawn when it hasn't changed", () => {
   const s = sit(); expect(s.armed).toEqual(["awp", "awp"]); s.hear({ t: "hold", id: 2, held: ak }); expect(s.who(2).held).toEqual(ak); expect(s.who(2).gun.suppressed).toBe(true);
@@ -28,6 +28,10 @@ test("you see who others play as, when they come back as someone else, and their
   s.hear({ t: "seats", seats: [seat(1, 0, awp), { ...seat(3, 0, awp), tool: "blink" }] }); expect(s.dressed.slice(3)).toEqual([[2, undefined]]);
 });
 test("you hear a bot pull a pin, unless it's already dead", () => { const s = sit(), pin = () => s.hear({ t: "cue", id: 2, kind: "pin", p: [1, 0, 1] }); pin(); expect(s.cues).toEqual([]); s.who(2).alive = true; pin(); expect(s.cues).toEqual([[2, "pin", [1, 0, 1]]]); });
+test("you see where somebody else's rope is made fast, and when they let go, unless they're dead", () => {
+  const s = sit(); s.hear({ t: "hook", id: 2, p: [1, 5, 2] }); expect(s.ropes).toEqual([]); s.who(2).alive = true; s.hear({ t: "hook", id: 2, p: [1, 5, 2] }); s.hear({ t: "unhook", id: 2, k: 0.6 }); expect(s.ropes).toEqual([[2, "hook", [1, 5, 2]], [2, "unhook", 0.6]]);
+  s.hear({ t: "seats", seats: [seat(1, 0, awp), seat(3, 0, awp)] }); expect(s.ropes.at(-1)).toEqual([2, "left"]);
+});
 for (const [k, by] of [[1, "you"], [3, "someone else"]] as const) test(`a kill by ${by} drops the body`, () => {
   const s = sit(), v = s.who(2); v.alive = true; s.hear({ t: "kill", k, v: 2, life: v.life, gun: "AWP", head: false, p: [0, 1, 0], n: [0, 0, -1], kills: 1, deaths: 1, help: [] } as Down); expect(v.alive).toBe(false); expect(s.kills).toEqual(["AWP"]);
 });

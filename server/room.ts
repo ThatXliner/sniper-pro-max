@@ -218,6 +218,8 @@ export class Room {
     else if (m.t === "hold") { if (JSON.stringify(m.held) === JSON.stringify(g.held)) return; g.held = m.held; this.tell({ t: "hold", id: g.id, held: g.held }, g); }
     else if (m.t === "wear") { if (m.tool === g.tool) return; g.tool = m.tool; this.tell({ t: "wear", id: g.id, tool: m.tool }, g); }
     else if (m.t === "fade") { g.ledger.leap(this.now); if (g.alive) this.tell({ t: "fade", id: g.id }, g); }
+    else if (m.t === "hook") { if (g.alive) this.tell({ t: "hook", id: g.id, p: m.p }, g); }
+    else if (m.t === "unhook") this.tell({ t: "unhook", id: g.id, k: THREE.MathUtils.clamp(m.k, 0, 1) }, g);
     else if (m.t === "hit") this.hit(g, m);
     else if (m.t === "ouch") {
       const from = m.from === g.id ? g : this.squad.bots.find((b) => b.id === m.from); if (!from || !g.alive || (from !== g && from.team === g.team)) return;
