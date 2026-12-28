@@ -47,9 +47,23 @@ export const buried = (k: Kit, y: (x: number, z: number) => number, make: () => 
 function cut(k: Kit, make: () => void, gone: (x: number, y: number, z: number) => boolean) {
   const was = sizes(k); make();
   for (const [s, b] of k.batches) {
-    const [v0, i0] = was.get(s) ?? [0, 0], { idx, pos } = b; if (pos.length === v0 * 3) continue; let w = i0;
-    for (let i = i0; i < idx.length; i += 3) { if ([0, 1, 2].every((j) => { const q = idx[i + j]! * 3; return gone(pos[q]!, pos[q + 1]!, pos[q + 2]!); })) continue; for (let j = 0; j < 3; j++) idx[w++] = idx[i + j]!; }
-    idx.length = w; squeeze(b, v0, i0);
+    const [v0, i0] = was.get(s) ?? [0, 0], { idx, pos } = b;
+    if (idx.length === i0) continue;
+    const checked = new Uint8Array(pos.length / 3 - v0);
+    const hidden = (v: number) => {
+      const j = v - v0, p = v * 3;
+      let state = checked[j];
+      if (!state) checked[j] = state = gone(pos[p]!, pos[p + 1]!, pos[p + 2]!) ? 2 : 1;
+      return state === 2;
+    };
+    let w = i0;
+    for (let i = i0; i < idx.length; i += 3) {
+      const a = idx[i]!, c = idx[i + 1]!, d = idx[i + 2]!;
+      if (hidden(a) && hidden(c) && hidden(d)) continue;
+      if (w !== i) { idx[w] = a; idx[w + 1] = c; idx[w + 2] = d; }
+      w += 3;
+    }
+    if (w !== idx.length) { idx.length = w; squeeze(b, v0, i0); }
   }
 }
 export function thin(k: Kit, o: Thin) {
@@ -67,15 +81,16 @@ export function thin(k: Kit, o: Thin) {
       // it lies on the ground, or on a floor, looking down
       if (ny < -0.8 * L) { const top = Math.max(y, P[c + 1]!, P[d + 1]!), f = o.floor((x + P[c]! + P[d]!) / 3, top, (z + P[c + 2]! + P[d + 2]!) / 3); if (f !== null && top < f + EYES) continue; }
       if ((Math.abs(nx) >= 0.95 * L || Math.abs(nz) >= 0.95 * L) && against(o.houses, x, Math.abs(z), nx / L, (nz / L) * Math.sign(z))) continue;
-      I[w] = I[i]!; I[w + 1] = I[i + 1]!; I[w + 2] = I[i + 2]!; w += 3;
+      if (w !== i) { I[w] = I[i]!; I[w + 1] = I[i + 1]!; I[w + 2] = I[i + 2]!; }
+      w += 3;
     }
     I.length = w;
   }
 }
 
+const into = (deep: number, look: number, T: number) => (look < -0.95 && deep > -0.012 && deep < 0.05) || (look > 0.95 && deep > T - 0.02 && deep < T + 0.045);
 /** Whether a face at x,z looks straight into the wall it's fixed to, from the street or from the room. */
 function against(houses: Thin["houses"], x: number, z: number, nx: number, nz: number) {
-  const into = (deep: number, look: number, T: number) => (look < -0.95 && deep > -0.012 && deep < 0.05) || (look > 0.95 && deep > T - 0.02 && deep < T + 0.045);
   for (const h of houses) { const x0 = h[0], x1 = h[1], z0 = h[2], z1 = h[3], T = h[4]; if (x < x0 - 0.1 || x > x1 + 0.1 || z < z0 - 0.1 || z > z1 + 0.1) continue; if (into(x - x0, -nx, T) || into(x1 - x, nx, T) || into(z - z0, -nz, T) || into(z1 - z, nz, T)) return true; }
   return false;
 }

@@ -52,10 +52,36 @@ const signboard = (...args: Parameters<typeof sharedSignboard>) =>
 const sandbags = (k: Kit, on: typeof land, line: V2[], rows: number) => packed(k, line, () => bags(k, on, line, rows));
 /** Every floor in every building, for telling what lies on one. Nothing in the subway counts, since people look up out of it. */
 const STOREYS: [Rect, number[]][] = [[LOW, [0, 1, 2, 3].map((i) => F.low + i * H.low)], [HOTEL, [0, 1, 2, 3].map((i) => F.hotel + i * H.hotel)], [BANK, [0, 1, 2].map((i) => F.bank + i * H.bank)], [HIGH, [0, 1, 2, 3].map((i) => F.high + i * H.high)]];
-const floorUnder = (x: number, up: number, z: number) => { const a = Math.abs(z); if (x < X0 || x > X1 || a > END || (x > 6.6 && x < 9.4 && a < 18.4)) return null; const own = STOREYS.find(([[x0, x1, z0, z1]]) => x > x0 - 1.4 && x < x1 + 1.4 && a > z0 && a < z1); const f = own?.[1].findLast((q) => q <= up + 0.05); return f ?? (/* well clear of the hill, so no need to know exactly */ up > hill(x) + 2 ? null : y(x, z)); };
+const floorUnder = (x: number, up: number, z: number) => {
+  const a = Math.abs(z);
+  if (x < X0 || x > X1 || a > END || (x > 6.6 && x < 9.4 && a < 18.4)) return null;
+  for (const [r, floors] of STOREYS) {
+    if (x <= r[0] - 1.4 || x >= r[1] + 1.4 || a <= r[2] || a >= r[3]) continue;
+    for (let i = floors.length - 1; i >= 0; i--) if (floors[i]! <= up + 0.05) return floors[i]!;
+    break;
+  }
+  return up > hill(x) + 2 ? null : y(x, z);
+};
 
 function ground(k: Kit) {
-  const lay = (s: SurfaceId, [a, b, c, d]: Rect, tint: number, up = 0, holes: Rect[] = []) => k.field(s, { x0: a, z0: c, step: 1, nx: b - a, nz: d - c }, (x, z) => hill(x) + soft(x, z) + crater(x, z) + up, (x, z) => { const v = 0.84 + 0.3 * noise(x / 4, z / 4) - 0.25 * smooth(-0.05, -0.4, crater(x, z)); return [((tint >> 16) / 255) * v, (((tint >> 8) & 255) / 255) * v, ((tint & 255) / 255) * v]; }, { skip: (x, z) => holes.some((h) => x >= h[0] && x < h[1] && z >= h[2] && z < h[3]) });
+  // The field reads the same one-metre samples for adjacent vertices and their normals.
+  const stride = X1 - X0 + 3, dents = new Float64Array(stride * (END + 2)), heights = new Float64Array(dents.length);
+  const at = (x: number, z: number) => x - X0 + 1 + Math.abs(z) * stride;
+  for (let x = X0 - 1; x <= X1 + 1; x++) {
+    const grade = hill(x);
+    for (let z = 0; z <= END + 1; z++) {
+      const i = at(x, z), dent = crater(x, z);
+      dents[i] = dent;
+      heights[i] = grade + soft(x, z) + dent;
+    }
+  }
+  const lay = (s: SurfaceId, [a, b, c, d]: Rect, tint: number, up = 0, holes: Rect[] = []) => {
+    const r = (tint >> 16) / 255, g = ((tint >> 8) & 255) / 255, bl = (tint & 255) / 255;
+    k.field(s, { x0: a, z0: c, step: 1, nx: b - a, nz: d - c }, (x, z) => heights[at(x, z)]! + up, (x, z) => {
+      const v = 0.84 + 0.3 * noise(x / 4, z / 4) - 0.25 * smooth(-0.05, -0.4, dents[at(x, z)]!);
+      return [r * v, g * v, bl * v];
+    }, { skip: holes.length ? (x, z) => holes.some((h) => x >= h[0] && x < h[1] && z >= h[2] && z < h[3]) : undefined });
+  };
   const houses = [SHOP, LOW, HOTEL, BANK, HIGH], tower: Rect = [55, 64, 0, 4], nave: Rect = [64, 84, 0, 8];
   lay("cobble", [X0, 55, 0, 6], 0xc8c0bc); lay("concrete", [X0, -10, 6, FRONT], 0xe8dccc, KERB); lay("concrete", [10, 55, 6, FRONT], 0xe8dccc, KERB);
   lay("cobble", [-10, 10, 6, 34], 0xd0c8c0, 0, [WELL]); lay("cobble", [X0, -10, FRONT, 23], 0xb8b0a4, 0, houses); lay("cobble", [10, 55, FRONT, 23], 0xb8b0a4, 0, houses); lay("cobble", [55, 60, 0, 12], 0xd8d0c8, 0, [tower]); lay("meadow", [60, X1, 0, 12], 0xd8d8c0, 0, [tower, nave]); lay("meadow", [55, X1, 12, 34], 0xd8d8c0);

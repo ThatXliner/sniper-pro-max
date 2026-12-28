@@ -35,7 +35,20 @@ export function spill(g: Kit, x: [number, number], z: [number, number], y: Heigh
   const rough: Height = (u, v) => { const q = how(u, v); return y(u, v) + (q > 0.04 && q < 0.96 ? 0.34 * (noise(u * 1.7 + wash, v * 1.7) - 0.62) + 0.12 * (noise(u * 4.1, v * 4.1 + wash) - 0.5) : 0); };
   g.field("soil", { x0: x[0], z0: z[0], step: e, nx, nz }, rough, (u, v) => { const c = 1.1 + 1.5 * noise(u * 1.9 + wash, v * 1.9), r = clamp((noise(u * 0.8 + 40, v * 0.8 + wash) - 0.35) * 2.2) * 0.5; return [0, 1, 2].map((i) => mix(base[i]!, red[i]!, r) * c * [0.92, 1.12, 1.4][i]!) as V3; }, { solid: false, skip: (u, v) => Math.max(how(u, v), how(u + e, v), how(u, v + e), how(u + e, v + e)) < 0.015 });
   // as it's drawn: flat between the corners of its grid, so things lie on it and don't hang over a dip that isn't there
-  const lies: Height = (u, v) => { const a = (u - x[0]) / e, b = (v - z[0]) / e, i = Math.floor(a), j = Math.floor(b), s = a - i, t = b - j, h = (p: number, q: number) => rough(x[0] + p * e, z[0] + q * e), h0 = h(i, j), h1 = h(i + 1, j + 1); return t > s ? h0 + t * (h(i, j + 1) - h0) + s * (h1 - h(i, j + 1)) : h0 + s * (h(i + 1, j) - h0) + t * (h1 - h(i + 1, j)); };
+  // The pieces on the ground and their buried corners query the same grid points.
+  const stride = nx + 3, heights = new Float64Array(stride * (nz + 3)).fill(NaN);
+  const sample = (i: number, j: number) => {
+    if (i < -1 || i > nx + 1 || j < -1 || j > nz + 1) return rough(x[0] + i * e, z[0] + j * e);
+    const index = (j + 1) * stride + i + 1, h = heights[index]!;
+    return Number.isNaN(h) ? heights[index] = rough(x[0] + i * e, z[0] + j * e) : h;
+  };
+  const lies: Height = (u, v) => {
+    const a = (u - x[0]) / e, b = (v - z[0]) / e, i = Math.floor(a), j = Math.floor(b), s = a - i, t = b - j;
+    const h0 = sample(i, j), h1 = sample(i + 1, j + 1);
+    if (t > s) { const h = sample(i, j + 1); return h0 + t * (h - h0) + s * (h1 - h); }
+    const h = sample(i + 1, j);
+    return h0 + s * (h - h0) + t * (h1 - h);
+  };
   const place = (n: number, lo: number, hi: number, make: (p: V3, i: number) => void) => { for (let i = 0; i < n; i++) for (let t = 0; t < 6; t++) { const u = l(...x), v = l(...z), q = how(u, v); if (q <= lo || q >= hi) continue; make([u, lies(u, v), v], i); break; } }, area = (x[1] - x[0]) * (z[1] - z[0]), faced = () => (l.one(3) ? paint("limewash", near(l, DUST)) : l.pick(papers));
   buried(g, lies, () => {
     // bricks lie in drifts, thin on the ridges
