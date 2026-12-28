@@ -241,14 +241,28 @@ function house(k: Kit, o: House) {
 function trench(k: Kit) {
   const G = TOWN; for (const way of DITCH) for (let i = 0; i < way.length - 1; i++) {
     const [ax, az, ay] = way[i]!, [bx, bz, by] = way[i + 1]!, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, nx = uz, nz = -ux, n = Math.max(1, Math.round(L / 0.5)), p = (t: number, o: number, y: number): V3 => [ax + ux * t + nx * o, y, az + uz * t + nz * o], fl = (t: number) => mix(ay, by, clamp(t / L));
+    const miter = (a: V3 | undefined, b: V3 | undefined): V2 | undefined => {
+      if (!a || !b) return;
+      const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), dot = (dx * ux + dz * uz) / len;
+      if (dot > 0.9995) return [(nx + dz / len) / (1 + dot), (nz - dx / len) / (1 + dot)];
+    };
+    const start = miter(way[i - 1], way[i]), end = miter(way[i + 1], way[i + 2]);
     flat(k, "concrete", [p(0, -DW - 0.1, ay), p(L, -DW - 0.1, by), p(L, DW + 0.1, by), p(0, DW + 0.1, ay)], 0xe8cfae);
     // a sill where it comes out, over the edge of the sand
     for (const [end, t, s] of [[ay, 0, -1], [by, L, 1]] as const) if (end === TOWN) { const [a, b] = [t - 0.25, t + s * 1.1].sort((g, h) => g - h) as [number, number]; flat(k, "concrete", [p(a, -DW - 0.6, TOWN + 0.05), p(b, -DW - 0.6, TOWN + 0.05), p(b, DW + 0.6, TOWN + 0.05), p(a, DW + 0.6, TOWN + 0.05)], 0xe8cfae); }
     if (i) flat(k, "concrete", Array.from({ length: 14 }, (_, j): V3 => [ax + Math.cos((j / 14) * 6.283) * (DW + 0.1), ay - 0.006, az - Math.sin((j / 14) * 6.283) * (DW + 0.1)]), 0xe8cfae);
     for (const s of [1, -1] as const) for (let j = 0; j < n; j++) {
       const t0 = (j * L) / n - (j ? 0 : 0.3), t1 = ((j + 1) * L) / n + (j === n - 1 ? 0.3 : 0), mid = p((t0 + t1) / 2, s * (DW + 0.2), 0); if (DITCH.some((w) => w !== way && ditchTo(mid[0], mid[2], [w]) < DW - 0.22)) continue;
-      const slab = (g: Kit, o0: number, o1: number, lo0: number, lo1: number, hi: number, tint: number, shift = 0) => { const [a, b] = s > 0 ? [o0, o1] : [-o1, -o0], u = t0 + shift, v = t1 + shift; block8(g, "concrete", [p(u, a, lo0), p(u, b, lo0), p(v, b, lo1), p(v, a, lo1), p(u, a, hi), p(u, b, hi), p(v, b, hi), p(v, a, hi)], tint); };
-      slab(k, DW, DW + 0.35, fl(t0) - 0.4, fl(t1) - 0.4, G + 0.3, j % 6 ? 0xe6cdaa : 0xd8bf9c); if (!DITCH.some((w) => w !== way && ditchTo(mid[0] + nx * s * 0.45, mid[2] + nz * s * 0.45, [w]) < DW + 0.6)) instead(k, () => slab(k, DW + 0.3, DW + 1, G - 0.5, G - 0.5, G + 0.13, 0xefd8b6), (g) => slab(g, DW + 0.35, DW + 1, G - 0.5, G - 0.5, G + 0.13, 0xefd8b6, 0.035));
+      const head = j === 0 ? start : undefined, tail = j === n - 1 ? end : undefined;
+      const slab = (g: Kit, o0: number, o1: number, lo0: number, lo1: number, hi: number, tint: number, draw = false, shift = 0) => {
+        const [a, b] = s > 0 ? [o0, o1] : [-o1, -o0];
+        const first = (o: number, y: number): V3 => draw && head ? [ax + head[0] * o, y, az + head[1] * o] : p(t0 + shift, o, y);
+        const last = (o: number, y: number): V3 => draw && tail ? [bx + tail[0] * o, y, bz + tail[1] * o] : p(t1 + shift, o, y);
+        block8(g, "concrete", [first(a, lo0), first(b, lo0), last(b, lo1), last(a, lo1), first(a, hi), first(b, hi), last(b, hi), last(a, hi)], tint);
+      };
+      const wall = (g: Kit, draw = false) => slab(g, DW, DW + 0.35, fl(t0) - 0.4, fl(t1) - 0.4, G + 0.3, j % 6 ? 0xe6cdaa : 0xd8bf9c, draw);
+      if (head || tail) instead(k, () => wall(k), (g) => wall(g, true)); else wall(k);
+      if (!DITCH.some((w) => w !== way && ditchTo(mid[0] + nx * s * 0.45, mid[2] + nz * s * 0.45, [w]) < DW + 0.6)) instead(k, () => slab(k, DW + 0.3, DW + 1, G - 0.5, G - 0.5, G + 0.13, 0xefd8b6), (g) => slab(g, DW + 0.35, DW + 1, G - 0.5, G - 0.5, G + 0.13, 0xefd8b6, true, 0.035));
     }
     if (i) { const s: Side = i % 2 ? 1 : -1; post([ax + nx * s * 1.05 + ux * 1.7, ay, az + nz * s * 1.05 + uz * 1.7], [ax - nx * s * 0.4, ay, az - nz * s * 0.4]); post([ax - nx * s * 1.05 - ux * 1.7, ay, az - nz * s * 1.05 - uz * 1.7], [ax + nx * s * 0.4, ay, az + nz * s * 0.4]); }
   }
