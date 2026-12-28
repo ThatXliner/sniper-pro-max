@@ -50,23 +50,9 @@ export function bared(k: Kit, make: () => void, over: SurfaceId[]) {
 }
 
 type Box = readonly [x0: number, x1: number, z0: number, z1: number];
-/** Leaves out the rock nobody can meet: what's under the sea, and faces out there turned away from everywhere in `play`. The bake keeps it all. */
-export function unmet(k: Kit, sea: number, play: readonly [V3, V3]) {
-  const eyes = [0, 1, 2, 3, 4, 5, 6, 7].map((i): V3 => [play[i & 1]![0], play[(i >> 1) & 1]![1], play[(i >> 2) & 1]![2]]);
-  for (const s of ["greyRock", "castle"] as const) {
-    const { idx, pos } = k.batches.get(s)!; let w = 0;
-    for (let i = 0; i < idx.length; i += 3) {
-      const a = idx[i]! * 3, b = idx[i + 1]! * 3, c = idx[i + 2]! * 3, ax = pos[a]!, ay = pos[a + 1]!, az = pos[a + 2]!, by = pos[b + 1]!, cy = pos[c + 1]!; let gone = ay < sea && by < sea && cy < sea;
-      if (!gone && (Math.abs(ax) > 20 || Math.abs(az) > 30)) { const ux = pos[b]! - ax, uy = by - ay, uz = pos[b + 2]! - az, vx = pos[c]! - ax, vy = cy - ay, vz = pos[c + 2]! - az, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; gone = eyes.every((e) => (e[0] - ax) * nx + (e[1] - ay) * ny + (e[2] - az) * nz <= 0); }
-      if (gone) continue; if (w !== i) { idx[w] = idx[i]!; idx[w + 1] = idx[i + 1]!; idx[w + 2] = idx[i + 2]!; } w += 3;
-    }
-    idx.length = w;
-  }
-}
-
 /** The kit's corner stones are two plates that miss each other at the corner. These are stones: each goes round it, long on one side and short on the other, turn about. */
 export function quoins(k: Kit, make: () => void, b: Box, from: number, top: number, tint: number) {
-  const [x0, x1, z0, z1] = b, corners = [[x0, z0, 1, 1], [x1, z0, -1, 1], [x1, z1, -1, -1], [x0, z1, 1, -1]] as const, on = (px: number, py: number, pz: number) => { if (py > from - 0.005) for (const [x, z] of corners) { const u = Math.abs(px - x), v = Math.abs(pz - z); if ((u < 0.53 && v < 0.06) || (v < 0.53 && u < 0.06)) return 1; } return 0; };
+  const [x0, x1, z0, z1] = b, corners = [[x0, z0, 1, 1], [x1, z0, -1, 1], [x1, z1, -1, -1], [x0, z1, 1, -1]] as const, on = (px: number, py: number, pz: number) => { if (py > from - 0.005 && Math.min(Math.abs(px - x0), Math.abs(px - x1)) < 0.53 && Math.min(Math.abs(pz - z0), Math.abs(pz - z1)) < 0.53) for (const [x, z] of corners) { const u = Math.abs(px - x), v = Math.abs(pz - z); if ((u < 0.53 && v < 0.06) || (v < 0.53 && u < 0.06)) return 1; } return 0; };
   bury(k, make, on, "concrete");
   seen(k, (g) => { for (const [x, z, sx, sz] of corners) for (let y = from, i = 0; y < top - 0.5; y += 0.42, i++) {
     const l = luck([x, y, z], 72), [A, B] = i % 2 ? [0.5, 0.29] : [0.29, 0.5], O = 0.05 + l(-0.006, 0.006), e = 0.012, line: V2[] = [[0, 0], [O - e, 0], [O, e], [O, 0.39 - e], [O - e, 0.39], [0, 0.39]], c = near(l, tint, 0.09), P = (u: number, v: number, h: number): V3 => [x + sx * u, y + h, z + sz * v];
@@ -102,7 +88,7 @@ export function pot(g: Kit, x: number, y: number, z: number, yaw: number) {
   for (const w of [-0.2, 0, 0.2]) board(g, P(-X, 0.03, w), P(X, 0.03, w), 0.09, 0.022, wood(), "woodLight"); for (const u of [-X, 0, X]) { board(g, P(u, 0, -W), P(u, 0, W), 0.055, 0.032, wood(), "woodLight"); limb(g, "woodLight", Array.from({ length: 7 }, (_, i) => { const [w, v] = arc(i / 6); return P(u, v, w); }), () => 0.016, 4, { ...dress, crease: -1, tint: wood() }); }
   for (let i = 0; i < 8; i++) { const [w, v] = arc((i + 0.5) / 8), s = l(-0.012, 0.012); if (l.one(11)) continue; stick(g, "woodLight", P(-X - 0.02, v + 0.012 + s, w), P(X + 0.02, v + 0.012 - s, w), 0.03, 0.014, wood()); }
   // tarred net over the ends, and the way in
-  for (const e of [-1, 1]) for (let i = 1; i < 4; i++) { const [w, v] = arc(i / 8), [w2, v2] = arc(1 - i / 8); rope(g, [P(e * X, v, w), P(e * (X - 0.02), 0.05, w * 0.6)], 0.005, 0x2f3a3a, 3); rope(g, [P(e * X, v2, w2), P(e * (X - 0.02), 0.05, w2 * 0.6)], 0.005, 0x2f3a3a, 3); rope(g, [P(e * X, v, w), P(e * X, v2, w2)], 0.005, 0x2f3a3a, 3); }
+  const cord = (a: V3, b: V3) => { const d = unit(sub(b, a)), m = unit(cross(d, Math.abs(d[1]) > 0.7 ? [1, 0, 0] : [0, 1, 0])), o = cross(d, m), at = (p: V3, i: number) => { const t = (i * TAU) / 3; return add(add(p, m, Math.cos(t) * 0.006), o, Math.sin(t) * 0.006); }; for (let i = 0; i < 3; i++) face(g, "cloth", [at(a, i), at(a, i + 1), at(b, i + 1), at(b, i)], [[0, 0], [0.01, 0], [0.01, 0.3], [0, 0.3]], 0x2f3a3a); }; for (const e of [-1, 1]) for (let i = 1; i < 4; i++) { const [w, v] = arc(i / 8), [w2, v2] = arc(1 - i / 8), p = P(e * X, v, w), q = P(e * X, v2, w2); cord(p, P(e * (X - 0.02), 0.05, w * 0.6)); cord(q, P(e * (X - 0.02), 0.05, w2 * 0.6)); cord(p, q); }
   lathe(g, "greyRock", P(l(-0.2, 0.2), 0.055, l(-0.1, 0.1)), [[0.07, 0], [0.09, 0.03], [0, 0.06]], { seg: 6 });
 }
 /** An iron bollard, worn bright where ropes turn round it. */
@@ -125,14 +111,14 @@ export function davit(g: Kit, x: number, z: number, far: number) {
 // ---------------------------------------------------------------- boats, bones and timber
 
 const RIBS = [[-1.7, 0.5, 0.42, 0.12], [-1, 0.68, 0.4, 0.2], [0.4, 0.68, 0.42, 0.2], [1.3, 0.4, 0.5, 0.15], [1.8, 0.03, 0.62, -0.2]] as const;
-/** A clinker boat lying keel up, its middle at `p`. Seven boards a side, each lapped over the one below it, and a transom. */
+/** A clinker boat lying keel up, its middle at `p`. Six boards a side, each lapped over the one below it, and a transom. */
 export function upturned(g: Kit, p: V3, yaw: number, tint: number) {
   const { put } = turned(p, yaw), l = luck(p, 63), zs = [-1.7, -1.3, -0.7, 0, 0.6, 1.1, 1.5, 1.8], rib = (z: number) => { let i = 0; while (i < RIBS.length - 2 && z > RIBS[i + 1]![0]) i++; const a = RIBS[i]!, b = RIBS[i + 1]!, t = (z - a[0]) / (b[0] - a[0]), s = t * t * (3 - 2 * t), q = (n: 1 | 2 | 3) => mix(a[n], b[n], n === 1 ? mix(t, s, 0.5) : t); return { b: q(1), h: q(2), d: q(3) }; };
   // round the hull from one gunwale to the other: `w` runs from 0 to 1, and `out` is how far a lap stands off
   const at = (w: number, z: number, out: number): V3 => { const { b, h, d } = rib(z), a = w * Math.PI, c = Math.cos(a), s = Math.sin(a), x = -Math.sign(c) * Math.abs(c) ** 0.55 * Math.max(0.005, b), y = h - (h + d) * s ** 0.75, k = out / Math.max(0.3, Math.hypot(c, s * 0.8)); return put([x - c * k, -y + s * k, z]); };
-  const N = 14, base = rgb(tint), white = rgb(0xd8ccb0), bare = rgb(0x8a7a62), foul = rgb(0x5a6a4a), P: V3[][] = [], C: ((j: number) => V3)[] = [], up = (i: number) => Math.min(i, N - i);
+  const N = 12, base = rgb(tint), white = rgb(0xd8ccb0), bare = rgb(0x8a7a62), foul = rgb(0x5a6a4a), P: V3[][] = [], C: ((j: number) => V3)[] = [], up = (i: number) => Math.min(i, N - i);
   const worn = zs.map((_, j) => Array.from({ length: N }, (_, i) => smooth(0.52, 0.78, noise(j * 0.9 + i * 3.7 + p[2], i * 1.3)) * 0.75));
-  for (let i = 0; i < N; i++) for (const e of [0, 1]) { const w = (i + e) / N, low = i < N / 2 ? e === 0 : e === 1, own = l(0.86, 1.1), n = up(i + (i < N / 2 ? 0 : 1)); P.push(zs.map((z) => at(w, z, low ? 0.016 : 0))); C.push((j) => { const c = n < 1 ? white : n > 5 ? foul : base, t = worn[j]![i]!; return [0, 1, 2].map((q) => mix(c[q]! * own, bare[q]!, t) * (low ? 1 : 0.74)) as V3; }); }
+  for (let i = 0; i < N; i++) for (const e of [0, 1]) { const w = (i + e) / N, low = i < N / 2 ? e === 0 : e === 1, own = l(0.86, 1.1), n = up(i + (i < N / 2 ? 0 : 1)); P.push(zs.map((z) => at(w, z, low ? 0.016 : 0))); C.push((j) => { const c = n < 1 ? white : n > 4 ? foul : base, t = worn[j]![i]!; return [0, 1, 2].map((q) => mix(c[q]! * own, bare[q]!, t) * (low ? 1 : 0.74)) as V3; }); }
   P.reverse(); C.reverse(); skin(g, "paint", P, { ...dress, crease: 0.75, tint: (i, j) => C[i]!(j) });
   const T = Array.from({ length: 9 }, (_, i) => at(i / 8, -1.7, 0.01)), mid = put([0, -0.16, -1.7]), q = add(put([0, 0, -1.72]), put([0, 0, 0]), -1), n = unit(q); for (let i = 0; i < 8; i++) { const f = [mid, T[i + 1]!, T[i]!], c = cross(sub(f[1]!, f[0]!), sub(f[2]!, f[0]!)); if (c[0] * n[0] + c[2] * n[2] < 0) f.reverse(); g.poly("wood", f, n, f.map((v): V2 => [v[1], (v[0] - p[0]) * Math.cos(yaw) - (v[2] - p[2]) * Math.sin(yaw)]), 0xb09468, false, false); }
   limb(g, "wood", zs.map((z) => { const { d } = rib(z); return put([0, d + 0.02, z]); }), () => 0.034, 4, { ...dress, cap: true, crease: 0.3, tint: 0x8a7050 }); for (const w of [0, 1]) limb(g, "wood", zs.map((z) => at(w, z, 0.02)), () => 0.03, 5, { ...dress, cap: true, crease: -1, tint: 0xc0a880 });
@@ -145,10 +131,11 @@ export function jaw(g: Kit, x: number, top: V3, bulge: number) {
 }
 /** The iron that holds two jaws together at the top. */
 export function pin(g: Kit, p: V3) { for (const e of [-1, 1]) { g.box("enamel", p[0], p[1] - 0.09, p[2] + e * 0.1, 0.56, 0.12, 0.02, { solid: false, bevel: 0, tint: 0x5a4438 }); for (const u of [-0.2, 0.2]) lathe(g, "enamel", [p[0] + u, p[1] - 0.03, p[2] + e * 0.11], [[0.03, 0], [0.026, 0.02], [0, 0.026]], { seg: 6, pitch: (e * Math.PI) / 2, tint: IRON }); } }
+const rgbHex = (h: number, v: number) => [16, 8, 0].reduce((q, b) => q | (Math.round(Math.min(255, ((h >> b) & 255) * v)) << b), 0);
 /** A sawn log along z from `p`, bark outside and rings at both ends. */
 export function log(g: Kit, p: V3, r: number, long: number) {
-  const l = luck(p, 64), a = l(-0.09, 0.06), b = long + l(-0.06, 0.12), R = r * l(0.93, 1.02), bark = rgb(near(l, 0xd8c0a0, 0.1)), cut = rgb(near(l, 0xc8a878, 0.1)); skin(g, "bark", Array.from({ length: 11 }, (_, i) => { const q = (i / 10) * TAU, d = R * (1 + 0.05 * Math.sin(q * 2 + p[0] * 9)); return [b, a].map((y): V3 => [p[0] + Math.cos(q) * d, p[1] - Math.sin(q) * d, p[2] + y]); }), { ...dress, crease: -1, tint: () => bark, uv: (i, j) => [(i / 10) * 1.1 + p[0], (j ? a : b) + p[1] * 7] });
-  for (const [y, e] of [[a, -1], [b, 1]] as const) { const line: V2[] = [[R * 0.98, y], [R * 0.8, y + e * 0.002], [0, y + e * 0.004]]; lathe(g, "paint", p, e < 0 ? line.reverse() : line, { seg: 10, pitch: Math.PI / 2, tint: (_, j) => { const q = e < 0 ? 2 - j : j, v = [0.42, 1, 0.66][q]!; return [cut[0] * v, cut[1] * v, cut[2] * v]; }, dent: (u) => 1 + 0.05 * Math.sin(u * TAU * 2 + p[0] * 9) }); }
+  const l = luck(p, 64), a = l(-0.09, 0.06), b = long + l(-0.06, 0.12), R = r * l(0.93, 1.02), bark = rgb(near(l, 0xd8c0a0, 0.1)), cut = near(l, 0xc8a878, 0.1); skin(g, "bark", Array.from({ length: 11 }, (_, i) => { const q = (i / 10) * TAU, d = R * (1 + 0.05 * Math.sin(q * 2 + p[0] * 9)); return [b, a].map((y): V3 => [p[0] + Math.cos(q) * d, p[1] - Math.sin(q) * d, p[2] + y]); }), { ...dress, crease: -1, tint: () => bark, uv: (i, j) => [(i / 10) * 1.1 + p[0], (j ? a : b) + p[1] * 7] });
+  const hex = (v: number) => rgbHex(cut, v); for (const [y, e] of [[a, -1], [b, 1]] as const) for (const [r, out, tint] of [[0.99, 0, hex(0.45)], [0.86, 0.003, hex(0.95)], [0.3, 0.006, hex(0.66)]] as const) { const q = Array.from({ length: 10 }, (_, i): V3 => { const t = (e * i * TAU) / 10, d = R * r * (1 + 0.05 * Math.sin(-t * 2 + p[0] * 9)); return [p[0] + Math.cos(t) * d, p[1] + Math.sin(t) * d, p[2] + y + e * out]; }); g.poly("paint", q, [0, 0, e], q.map((v): V2 => [v[0], v[1]]), tint, false, false); }
 }
 /** A stone that fell off the wall: one squared block with its corners gone, not a small piece of masonry. */
 export function stone(g: Kit, x: number, y: number, z: number, s: number, yaw: number) {

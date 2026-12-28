@@ -13,7 +13,7 @@ import { Plan } from "../parts/plan";
 import { fishingBoat, skiff } from "../parts/vehicles";
 import { landing, rail, stairs, takeoff, wallLamp } from "../parts/ways";
 import { barrels, bench, fence, stoneWall } from "../parts/yard";
-import { bared, bed, bollard, bury, chair, davit, flagpole, horn, jaw, log, logbook, pin, pot, quoins, restone, stone, tank, torn, unmet, upturned, washing } from "./lamproom/things";
+import { bared, bed, bollard, bury, chair, davit, flagpole, horn, jaw, log, logbook, pin, pot, quoins, restone, stone, tank, torn, upturned, washing } from "./lamproom/things";
 import { TOWER, tower } from "./lamproom/tower";
 
 /*
@@ -145,9 +145,8 @@ function middle(k: Kit) {
   for (const [x, z, r] of pools) { const n = 16; k.poly("river", Array.from({ length: n }, (_, i): V3 => { const a = (-i / n) * Math.PI * 2; return [x + Math.cos(a) * r, POOL - 0.3, z + Math.sin(a) * r]; }), [0, 1, 0], Array.from({ length: n }, (_, i): [number, number] => [Math.cos(i), Math.sin(i)]), 0xffffff, false, false); }
   for (const [s, out] of [[1, "NO VISITORS"], [-1, "ESPECIALLY YOU"]] as const) { const sign = (k: Kit, u: number) => signboard({ k, side: s > 0 ? "z-" : "z+", at: s * 18 }, out, u, 2.72, 0.24, { board: paint("wood", TRIM[s > 0 ? 0 : 1]) }); instead(k, () => sign(k, 0.8), (g) => sign(g, 1.9)); }
   // the rest of the reef, and the coast they'd rather be on
-  for (const [x, z, r, h] of [[34, -12, 5, 3], [39, 9, 7, 5], [31, 30, 4, 3], [-38, 22, 5, 4], [-42, -14, 7, 5], [-33, -34, 4, 3], [12, 55, 6, 4], [-14, -56, 7, 5], [48, -36, 9, 8]] as const) boulder(k, [x, SEA - 1.5, z], r, h, { s: "greyRock", tint: 0xc8c4bc }); horizon(k, "sea", { r: 90, y: SEA }); for (let i = 0; i < 26; i++) { const side = i % 4, u = k.rand(-1, 1), x = side < 2 ? u * 24 : (side === 2 ? -27 : 28) + k.rand(-1, 2), z = side < 2 ? (side ? -46 : 46) + k.rand(-2, 3) : u * 42; if (side === 2 && Math.abs(z) < 21) continue; const r = k.rand(1.2, 3.2); boulder(k, [x, SEA - 0.6, z], r, r * k.rand(0.7, 1.2), { s: "greyRock", tint: 0xc4c0b8 }); }
+  bury(k, () => { for (const [x, z, r, h] of [[34, -12, 5, 3], [39, 9, 7, 5], [31, 30, 4, 3], [-38, 22, 5, 4], [-42, -14, 7, 5], [-33, -34, 4, 3], [12, 55, 6, 4], [-14, -56, 7, 5], [48, -36, 9, 8]] as const) boulder(k, [x, SEA - 1.5, z], r, h, { s: "greyRock", tint: 0xc8c4bc }); horizon(k, "sea", { r: 90, y: SEA }); for (let i = 0; i < 26; i++) { const side = i % 4, u = k.rand(-1, 1), x = side < 2 ? u * 24 : (side === 2 ? -27 : 28) + k.rand(-1, 2), z = side < 2 ? (side ? -46 : 46) + k.rand(-2, 3) : u * 42; if (side === 2 && Math.abs(z) < 21) continue; const r = k.rand(1.2, 3.2); boulder(k, [x, SEA - 0.6, z], r, r * k.rand(0.7, 1.2), { s: "greyRock", tint: 0xc4c0b8 }); } }, (_x, y) => +(y < SEA - 0.1), "greyRock");
   bury(k, () => tufts(k, land, [-17, 11.5], [-34, 34], 700, { size: 0.62, ok: (x, z) => { const a = Math.abs(z); return !(x < -10 && a < 5.4) && !(x < -11.2 && a > 7.6 && a < 14) && !(x > -7.2 && x < 9.8 && a > 17.8 && a < 26.2); } }), (x, _y, z) => +(Math.hypot(x, z) < 5.25), "leaves"); for (let i = 0; i < 60; i++) { const x = k.rand(-17, 11), z = k.rand(19, 34) * (i % 2 ? 1 : -1); if (Math.abs(x + 1.5) > 7) clump(k, land.at(x, z), "flower", 0.7, 0xffd0e0); }
-  unmet(k, SEA - 0.1, [[-WEST - 2, -1.6, -END - 2], [EAST + 2, 21, END + 2]]);
   hemIn(k, [-WEST - 0.1, EAST], [-END - 0.3, END + 0.3], 34, -6);
 }
 
