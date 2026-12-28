@@ -36,7 +36,7 @@ export const CARVE = 1.5, TURNING = 0.35;
 /** Stamina, as shares of a full bar. Walking, sprinting and hopping are free; slides, air pushes, dives and double jumps each take a bite. */
 const SLIDE_COST = 0.26, PUSH_COST = 0.12, DIVE_COST = 0.3, DOUBLE_COST = 0.25, REFILL = 0.32, REST = 0.55;
 /** Jumping off a wall: how fast it sends you away at least, and how much of each jump is left when you use the same wall again. */
-const SHOVE = 6.5, TIRED = 0.7;
+const SHOVE = 7.475, TIRED = 0.7;
 /** Pressing sprint again just after hopping out of a slide. */
 const KICK = 2.5 * STUD;
 /** An updraft clears eight metres, and a glide falls this fast. */

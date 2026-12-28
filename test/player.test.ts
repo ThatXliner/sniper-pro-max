@@ -7,6 +7,7 @@ import { buildKit } from "../src/world/build";
 import { MAPS } from "./originals";
 import { Kit } from "../src/world/kit";
 import { chain } from "../tools/hop";
+import { measureClimb } from "../tools/kick";
 
 const pad = () => {
   const down = new Set<Action>(), hit = new Set<Action>();
@@ -100,6 +101,9 @@ describe("movement", () => {
     test("pressing just before you touch still hops, without spending the double jump", () => { const { p, i, log } = enter(); press(p, i); until(p, i, 0.8); press(p, i); expect(log).not.toContain("wall"); run(p, i, 0.12); expect(log).toContain("wall"); expect(log).not.toContain("double"); });
     const climb = (turn: boolean) => { const { p, i } = enter(); let top = 0, wait = 0; press(p, i); for (let n = 0; n < 480; n++) { wait--; if (wait < 0 && 2 - Math.abs(p.pos.x) < 0.7 && p.vel.x * p.pos.x >= 0) { press(p, i); wait = 9; if (turn) p.yaw += Math.PI; } else run(p, i, 1 / 60); top = Math.max(top, p.pos.y); } return top; };
     test("wall to wall climbs, one wall alone runs out", () => { expect(climb(true)).toBeGreaterThan(8); expect(climb(false)).toBeLessThan(5.5); });
+    test("a 3.5 m gap climbs reliably from standing with jump alone", () => {
+      expect(measureClimb(3.5).rate).toBeGreaterThanOrEqual(0.9);
+    });
     test("going wall to wall makes a run of wall jumps, and one wall alone doesn't", () => { const longest = (turn: boolean) => { const { p, i } = enter(); let wait = 0, row = 0, most = 0; p.onEvent = (e, fresh) => { if (e === "land") row = 0; if (e === "walljump" && fresh) most = Math.max(most, ++row); }; press(p, i); for (let n = 0; n < 200; n++) { wait--; if (wait < 0 && 2 - Math.abs(p.pos.x) < 0.7 && p.vel.x * p.pos.x >= 0) { press(p, i); wait = 9; if (turn) p.yaw += Math.PI; } else run(p, i, 1 / 60); } return most; }; expect(longest(true)).toBeGreaterThan(4); expect(longest(false)).toBe(1); });
     test("a double jump costs stamina, and a tired one doesn't happen", () => { const go = (stamina: number) => { const p = at(0, 0, 40), i = pad(); p.legs = "flow"; const log: string[] = []; p.onEvent = (e) => log.push(e); i.down.add("forward").add("sprint"); press(p, i); run(p, i, 0.15); p.stamina = stamina; press(p, i); run(p, i, 0.05); return { p, log }; }; const fresh = go(1); expect(fresh.log).toContain("double"); expect(fresh.p.stamina).toBeLessThan(0.8); expect(go(0.1).log).not.toContain("double"); });
     test("nothing to hop off out in the open", () => { const p = at(0, 0, 40), i = pad(); p.legs = "flow"; let off = 0; p.onEvent = (e) => { if (e === "wall") off++; }; i.down.add("forward").add("sprint"); press(p, i); run(p, i, 0.15); press(p, i); run(p, i, 0.2); expect(off).toBe(0); });
