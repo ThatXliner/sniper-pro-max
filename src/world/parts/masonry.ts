@@ -62,8 +62,8 @@ export function curtainWall(k: Kit, side: Dir, at: number, a: number, b: number,
   if (o.buttress) for (const u of spread(a + 0.8, b - 0.8, 5)) if (!o.gate || Math.abs(u - o.gate.at) > o.gate.w / 2 + 1) buttress(f, u, y, high * 0.78); return gaps;
 }
 /** Arched surround for a gate in a thick wall: the arch itself is filled in, and dressed stones go round it. */
-export function gateway(f: Face, u: number, y: number, w: number, h: number, o: { trim?: Paint; m?: Paint } = {}) {
-  const l = luck(f.side[0] === "x" ? [f.at, y, u] : [u, y, f.at], 71), t = o.trim ?? DRESSED, rise = w * 0.4, spring = y + h - rise - 0.05; f.k.arch((o.m ?? WALL).surf, f.side[0] === "x" ? "z" : "x", f.at - sign(f.side) * 0.3, u, w, spring, y + h, 0.6, 0, (o.m ?? WALL).tint);
+export function gateway(f: Face, u: number, y: number, w: number, h: number, o: { trim?: Paint; m?: Paint; arch?: false } = {}) {
+  const l = luck(f.side[0] === "x" ? [f.at, y, u] : [u, y, f.at], 71), t = o.trim ?? DRESSED, rise = w * 0.4, spring = y + h - rise - 0.05; if (o.arch !== false) f.k.arch((o.m ?? WALL).surf, f.side[0] === "x" ? "z" : "x", f.at - sign(f.side) * 0.3, u, w, spring, y + h, 0.6, 0, (o.m ?? WALL).tint);
   for (const e of [-1, 1]) for (let q = 0, i = 0; q < spring - y; q += 0.44, i++) own(f.k, l, () => on(f, t.surf, u + e * (w / 2 + (i % 2 ? 0.24 : 0.16)), y + q, 0.05, i % 2 ? 0.48 : 0.32, Math.min(0.42, spring - y - q), 0.16, { tint: shade(t.tint, i % 3 ? 1 : 0.93), bevel: 0.02 }), 0.13, 20);
   for (let i = 0; i <= 12; i++) { const a = (Math.PI * i) / 12, r = w / 2 + 0.2, c = Math.cos(a) * r, s = Math.sin(a) * (rise + 0.22), p = a - Math.PI / 2; own(f.k, l, () => on(f, t.surf, u + c, spring + s - 0.2, 0.06, w * 0.13 + 0.06, 0.42, 0.18, { tint: i % 2 ? t.tint : shade(t.tint, 0.92), bevel: 0.02, ...(f.side[0] === "x" ? { pitch: -p } : { roll: p }) }), 0.13); }
 }

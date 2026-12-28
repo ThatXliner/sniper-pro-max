@@ -67,14 +67,14 @@ export function stairs(k: Kit, x: number, y: number, z: number, dir: Dir, w: num
 const weed = (k: Kit, p: V3, n: number) => { const l = luck(p, 44); if (l.one(n)) seen(k, (g) => weeds(g, l, p)); };
 const prismHidden = (k: Kit, m: Paint, w: number, outline: V2[]) => unseen(k, () => prism(k, m, "x", -w / 2, w / 2, outline));
 
-export interface DeckOpts { kind?: "steel" | "wood" | "stone"; /** visual edge of the steel deck where it meets another floor */ draw?: NonNullable<Parameters<Kit["box"]>[7]>["draw"]; /** sides with a handrail */ rails?: ("x0" | "x1" | "z0" | "z1")[]; rail?: RailKind; /** posts down to this height */ legs?: number; tint?: number }
+export interface DeckOpts { kind?: "steel" | "wood" | "stone"; /** visual edge of the deck where it meets another floor */ draw?: NonNullable<Parameters<Kit["box"]>[7]>["draw"]; /** sides with a handrail */ rails?: ("x0" | "x1" | "z0" | "z1")[]; rail?: RailKind; /** posts down to this height */ legs?: number; tint?: number }
 /** Level platform with its top at `y`: a stair landing, a balcony, a bit of jetty. */
 export function landing(k: Kit, x0: number, x1: number, y: number, z0: number, z1: number, o: DeckOpts = {}) {
   const kind = o.kind ?? "steel", edge = paint(kind === "steel" ? "enamel" : "wood", o.tint ?? (kind === "steel" ? IRON : TIMBER));
   const l = luck([(x0 + x1) / 2, y, (z0 + z1) / 2], 43); if (x1 - x0 > 0.7 && z1 - z0 > 0.7) seen(k, (g) => leftOn(g, l, [l.one(2) ? x0 + 0.2 : x1 - 0.2, y + 0.004, l.one(2) ? z0 + 0.2 : z1 - 0.2], 13));
   if (kind === "steel") { own(k, l, () => { k.slab("tread", x0, x1, y - 0.08, y, z0, z1, { bevel: 0, draw: o.draw }); k.slab("enamel", x0 + 0.05, x1 - 0.05, y - 0.2, y - 0.08, z0 + 0.05, z1 - 0.05, { bevel: 0, tint: edge.tint, draw: o.draw }); }, 0.09); }
-  else if (kind === "stone") { k.slab("concrete", x0, x1, y - 0.22, y, z0, z1, { bevel: 0.03, tint: o.tint ?? STONE }); weed(k, [l.one(2) ? x0 : x1, y, (z0 + z1) / 2], 4); }
-  else planks(k, x0, x1, y, z0, z1, x1 - x0 > z1 - z0 ? "x" : "z");
+  else if (kind === "stone") { k.slab("concrete", x0, x1, y - 0.22, y, z0, z1, { bevel: 0.03, tint: o.tint ?? STONE, draw: o.draw }); weed(k, [l.one(2) ? x0 : x1, y, (z0 + z1) / 2], 4); }
+  else planks(k, x0, x1, y, z0, z1, x1 - x0 > z1 - z0 ? "x" : "z", undefined, undefined, o.draw);
   const c = 0.04, run = { x0: [[x0 + c, y, z0 + c], [x0 + c, y, z1 - c]], x1: [[x1 - c, y, z0 + c], [x1 - c, y, z1 - c]], z0: [[x0 + c, y, z0 + c], [x1 - c, y, z0 + c]], z1: [[x0 + c, y, z1 - c], [x1 - c, y, z1 - c]] } as const;
   for (const r of o.rails ?? []) rail(k, [...run[r][0]!] as V3, [...run[r][1]!] as V3, o.rail ?? (kind === "steel" ? "iron" : "wood"), o.tint);
   if (o.legs !== undefined) for (const x of spread(x0 + 0.1, x1 - 0.1, 3.4)) for (const z of spread(z0 + 0.1, z1 - 0.1, 3.4)) k.box(edge.surf, x, o.legs, z, kind === "steel" ? 0.1 : 0.16, y - 0.12 - o.legs, kind === "steel" ? 0.1 : 0.16, { bevel: 0.01, tint: edge.tint });
@@ -82,9 +82,9 @@ export function landing(k: Kit, x0: number, x1: number, y: number, z0: number, z
 /** Even places from `a` to `b`, no farther apart than `most`. */
 export const spread = (a: number, b: number, most: number) => { const n = Math.max(1, Math.ceil((b - a) / most)); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n); };
 /** Boards you can see the gaps between, on joists, with one plain floor under them for feet. `run` is the way the platform goes; boards lie across it. */
-export function planks(k: Kit, x0: number, x1: number, y: number, z0: number, z1: number, run: "x" | "z", tint = 0xd8c4a8, thick = 0.07) {
+export function planks(k: Kit, x0: number, x1: number, y: number, z0: number, z1: number, run: "x" | "z", tint = 0xd8c4a8, thick = 0.07, draw?: DeckOpts["draw"]) {
   const along = run === "x", [a, b] = along ? [x0, x1] : [z0, z1], n = Math.max(1, Math.round((b - a) / 0.3)), p = (b - a) / n, l = luck([(x0 + x1) / 2, y, (z0 + z1) / 2], 45);
-  for (let i = 0; i < n; i++) { const t = shade(tint, k.rand(0.82, 1.08)), c0 = a + p * i + 0.008, c1 = a + p * (i + 1) - 0.008, e = k.rand(0, 0.04); own(k, l, () => k.slab("woodLight", along ? c0 : x0 - e, along ? c1 : x1 + e, y - thick, y, along ? z0 - e : c0, along ? z1 + e : c1, { solid: false, bevel: 0, tint: t }), 0.05, 24); }
+  for (let i = 0; i < n; i++) { const t = shade(tint, k.rand(0.82, 1.08)), c0 = a + p * i + 0.008, c1 = a + p * (i + 1) - 0.008, e = k.rand(0, 0.04); own(k, l, () => k.slab("woodLight", along ? c0 : x0 - e, along ? c1 : x1 + e, y - thick, y, along ? z0 - e : c0, along ? z1 + e : c1, { solid: false, bevel: 0, tint: t, draw }), 0.05, 24); }
   unseen(k, () => k.slab("wood", x0, x1, y - 0.16, y, z0, z1, { bevel: 0 }));
   for (const e of [0.1, 0.5, 0.9]) if (along) k.slab("wood", x0, x1, y - thick - 0.16, y - thick, z0 + (z1 - z0) * e - 0.06, z0 + (z1 - z0) * e + 0.06, { solid: false, bevel: 0, tint: TIMBER }); else k.slab("wood", x0 + (x1 - x0) * e - 0.06, x0 + (x1 - x0) * e + 0.06, y - thick - 0.16, y - thick, z0, z1, { solid: false, bevel: 0, tint: TIMBER });
 }

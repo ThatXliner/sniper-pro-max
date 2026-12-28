@@ -88,7 +88,7 @@ function houses(k: Kit, st: Style, band: Paint, cap: Paint): Houses {
   // the big stair up the front
   stairs(k, 0, 0, 50 - 5.68, "z+", 4.8, P1, { m: paint("blocks", 0xd6deec), rails: [-1, 1], rail: "wood" });
   // a gallery round the second floor, its east arm reaching for the next roof
-  const Y = P1 + F; landing(k, -8.6, 9.3, Y, 52.4, 55, { kind: "wood", legs: P1 }); landing(k, 7, SHELF, Y, 55, 59.4, { kind: "wood", legs: P1 }); landing(k, -9.4, -7, Y, 53.4, 60.4, { kind: "wood", legs: P1 });
+  const Y = P1 + F; landing(k, -8.6, 9.3, Y, 52.4, 55, { kind: "wood", legs: P1 }); landing(k, 7, SHELF, Y, 55, 59.4, { kind: "wood", legs: P1 }); landing(k, -9.4, -7, Y, 53.4, 60.4, { kind: "wood", legs: P1, draw: { min: [0, -0.018, 0], max: [0, -0.018, 0] } });
   for (const [a, b] of [[[-8.6, Y, 52.45], [-4.6, Y, 52.45]], [[-1.8, Y, 52.45], [1.8, Y, 52.45]], [[4.6, Y, 52.45], [9.3, Y, 52.45]], [[9.25, Y, 52.4], [9.25, Y, 55]], [[9.3, Y, 55.04], [SHELF, Y, 55.04]], [[7, Y, 59.36], [SHELF, Y, 59.36]], [[-9.35, Y, 53.4], [-9.35, Y, 60.4]], [[-9.4, Y, 60.36], [-7, Y, 60.36]]] as [V3, V3][]) rail(k, a, b, "wood"); for (const x of [-3.2, 3.2]) { k.slab("wood", x - 1.4, x + 1.4, Y, Y + 0.95, 52.4, 52.52, { tint: band.tint }); k.slab("wood", x - 1.45, x + 1.45, Y + 0.95, Y + 1.02, 52.36, 52.56, { tint: 0xc89868 }); }
   takeoff(k, [SHELF - 0.1, 55.8], [SHELF - 0.1, 58.8], Y);
   // the lantern on the roof: the highest thing here, and open on every side

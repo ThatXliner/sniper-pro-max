@@ -141,7 +141,7 @@ function high(k: Kit) {
   const [, , hz] = stairs(k, -12.6, 0, 20.4, "z-", 1.2, WALK, { kind: "iron", rails: [1, -1] }); landing(k, -13.25, -11.95, WALK, 1.45, hz, {}); rail(k, [-13.21, WALK, 1.5], [-13.21, WALK, 11.4], "iron"); rail(k, [-13.21, WALK, 13.6], [-13.21, WALK, hz], "iron");
   rail(k, [-11.99, WALK, 3.2], [-11.99, WALK, hz], "iron"); for (const z of [2.6, 8, 13.6]) for (const x of [-13.1, -12.1]) k.box("paint", x, 0, z, 0.1, WALK - 0.2, 0.1, { tint: STEEL, bevel: 0 }); takeoff(k, [-13.15, 1.55], [-12.05, 1.55], WALK); takeoff(k, [-13.15, 11.6], [-13.15, 13.4], WALK); for (const [z, w] of [[5, 1.1], [9.6, 1.1]] as V2[]) k.slab("paint", -13.28, -13.2, WALK, WALK + 1, z - w / 2, z + w / 2, { tint: team(), bevel: 0 });
   // up to the tower from the lounge
-  stairs(k, 2.1, 0, 7.3, "z-", 1.3, TOWER, { kind: "open", rails: [1, -1], rail: "wood" });
+  stairs(k, 2.1, 0, 7.3, "z-", 1.3, TOWER, { kind: "open", hideStringerEnd: true, rails: [1, -1], rail: "wood" });
   for (const [a, b] of [[-3, -1.4], [0.2, 1.4], [2.8, 3]] as V2[]) ply(k, "x", 2.96, a, b, [], -1, 0.95, TOWER); takeoff(k, [-2.9, 0.7], [-2.9, 2.6], TOWER);
   takeoff(k, [-5.5, 0.4], [-5.5, 2.7], ROOF + 0.06); ramp(k, [3, TOWER, 2], [5.45, ROOF + 0.06, 2], 1.1, { rails: false, cleats: false }); ramp(k, [10, ROOF + 0.06, 1.2], [11.05, OFFICE, 1.2], 1.4, { rails: false, cleats: false });
 }

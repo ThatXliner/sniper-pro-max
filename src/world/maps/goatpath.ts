@@ -164,7 +164,7 @@ function mill(k: Kit) {
   top(-28, -19.3, 0, 11); top(-19.3, -16, 0, 4.4); stairs(k, -17.8, UP, 9.55, "z-", 2.6, 3.6, { m: TREADS }); k.slab("limewash", -16.5, -16.1, UP, UP + 0.7, 4.4, 9.4, { tint: 0xffffff });
   lowWall(k, [-16.2, 2], [-16.2, 4.3], LEDGE, 0.95, paint("limewash", 0xffffff)); rail(k, [-19.25, LEDGE, 4.6], [-19.25, LEDGE, 10.8], "wood");
   // up to the gallery, from the goats' side
-  stairs(k, -22.4, LEDGE, 8.9, "z-", 1.4, 3.3, { m: TREADS, rails: [1, -1], rail: "wood" }); k.slab("woodLight", -23.1, -21.7, LEDGE + 3.14, LEDGE + 3.3, 3, 4.25, { bevel: 0, tint: 0xd8c0a0, draw: { max: [0, -0.017, 0] } });
+  stairs(k, -22.4, LEDGE, 8.9, "z-", 1.4, 3.3, { m: TREADS, rails: [1, -1], rail: "wood" }); k.slab("woodLight", -23.1, -21.7, LEDGE + 3.14, LEDGE + 3.3, 3, 4.25, { bevel: 0, tint: 0xd8c0a0, draw: { min: [0, 0.018, 0], max: [0, -0.017, 0] } });
 }
 function windmill(k: Kit) {
   const [x, z] = HUB, y = LEDGE, high = 7.6, N = 20, at = (i: number, r: number, h: number): V3 => { const a = (i / N) * Math.PI * 2; return [x + Math.cos(a) * r, h, z + Math.sin(a) * r]; }, G = y + 3.3;

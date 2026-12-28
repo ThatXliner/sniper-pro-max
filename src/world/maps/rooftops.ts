@@ -152,7 +152,7 @@ function roof(h: Half, r: Roof) {
     const alongZ = side[0] === "x", [a, b] = alongZ ? [z0, z1] : [x0 + T, x1 - T], e = side[1] === "0" ? 1 : -1, c = (alongZ ? r[side as "x0"] : r[side as "z0"]) + (e * T) / 2;
     // the strip under the parapet, so a gap in it is a clean threshold
     const edge: Opts = { bevel: 0, tint: 0xd8cfc6, draw: { min: [0, 0.008, 0], max: [0, 0.008, 0] } };
-    if (alongZ) h.slab("concrete", c - T / 2, c + T / 2, y - 0.26, y, a, b, edge); else h.slab("concrete", a, b, y - 0.26, y, c - T / 2, c + T / 2, edge);
+    if (alongZ) h.slab("concrete", c - T / 2, c + T / 2, y - 0.26, y, a, b, edge); else h.slab("concrete", a, b, y - 0.26, y, c - T / 2, c + T / 2, { ...edge, draw: { min: [0, 0.008, e * h.s > 0 ? -0.035 : 0], max: [0, 0.008, e * h.s < 0 ? 0.035 : 0] } });
     if (r.bare?.includes(side)) continue;
     h.wall(r.paint.surf, alongZ ? "z" : "x", c, a, b, y, y + PH, T, gaps, { tint: r.paint.tint });
     let cur = a; for (const g of [...gaps.sort((m, n) => m.at - n.at), { at: b + 1, w: 2, h: 0 }]) { const end = Math.min(b, g.at - g.w / 2); if (end - cur > 0.2) { if (alongZ) h.slab("concrete", c - T / 2 - 0.05, c + T / 2 + 0.05, y + PH, y + PH + 0.07, cur, end, { bevel: 0.02, tint: STONE }); else h.slab("concrete", cur, end, y + PH, y + PH + 0.07, c - T / 2 - 0.05, c + T / 2 + 0.05, { bevel: 0.02, tint: STONE }); } cur = g.at + g.w / 2; }
