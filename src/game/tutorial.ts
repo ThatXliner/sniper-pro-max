@@ -12,6 +12,7 @@ import { BODY_RADIUS, CARVE, JUMP, SLIDE, SPRINT, TURNING, WALK, type MoveEvent,
  * A run is just a list of lessons, played back to back. One card is a run of one.
  * A lesson that teaches a sequence lists it as beats: each key in turn, and checks on how you are right now that say when pressing it works. The card lights each key as its moment comes and says when a press was too early or too late.
  * Time runs at full speed and dips into slow motion only as a key's moment comes, back up the moment you press it or it's gone. Each time you get a beat right its dip is smaller, then there's none, and a lesson's second go is all at full speed.
+ * A key you hold through its moment, as a strafe key is through a turn, keeps time slowed for as long as the moment lasts. While time is slowed the mouse turns you slower by as much, so a hand moving as it would at full speed turns you as fast in the game, and what you learn slowed works at full speed.
  * A hard move is taught in drills first: each part on its own, ticked off on the card, then the whole thing. While you're in the air a gauge by the crosshair shows the part that's hard as you do it, and standing still the card plays the move done for real with its keys lit.
  * A lesson follows the Physics setting. Where Core's rules make a move go differently, the lesson's `core` says what changes; the judges and beats read which rules you're on from the player.
  */
@@ -75,6 +76,7 @@ export interface Beat {
   /** the move a press just before its moment still makes, as a jump buffered before landing does */ does?: MoveEvent;
   /** a word on what to do instead, after "Too early" or "Too late" */ tips?: { early?: string; late?: string };
   /** a press out of time says nothing, for keys you hold rather than tap */ quiet?: boolean;
+  /** held through its moment rather than pressed at it: pressing it never ticks it off, so it stays lit and time stays slowed until the moment's over */ hold?: boolean;
   /** its moment is coming or here, so time slows for it. A beat without one never slows anything */ soon?: (s: Seen) => boolean;
   /** pressed straight after the beat before it, too soon for time to slow in between, so time slows for it while that one is ready to press */ follows?: boolean;
 }
@@ -264,8 +266,8 @@ const chained = (fail: Fail): Judge => { let n = 0, flying = false, pushed = fal
 const PUSH: Beat = { name: "Push", keys: ["slide"], here: ({ p }) => { const m = air(p); return !!m && !m.pushed && !m.dived; }, open: ({ p }) => p.could("push"), soon: ({ p }) => p.could("push"), does: "tuck", tips: { late: "Sprint first, so there's speed to push." } };
 /** Carving's beats: a jump from a run, then the strafe key held while you turn toward it. */
 const CARVE_JUMP: Beat = { ...BEAT.start, open: ({ p }) => p.could("carve"), early: always };
-/** Under Core time doesn't slow for the turn: the mouse turns as fast as your hand does, so slowed down the same hand turns too fast, and there turning too fast loses speed. */
-const TURN: Beat = { name: "Turn", keys: ["left", "right"], here: ({ p }) => p.move.at === "air", open: ({ p }) => p.could("carve"), soon: ({ p }) => p.physics !== "core" && p.could("carve"), quiet: true };
+/** Slowed the whole time you're up, as the turn is the whole of the jump. */
+const TURN: Beat = { name: "Turn", keys: ["left", "right"], here: ({ p }) => p.move.at === "air", open: ({ p }) => p.could("carve"), soon: ({ p }) => p.could("carve"), quiet: true, hold: true };
 const SPRINT_JUMP: Beat = { name: "Jump", keys: ["jump"], here: ({ p }) => p.move.at === "ground" || p.move.at === "slide", open: canSlide, early: always, does: "jump", tips: { early: "Get running first." } };
 
 /** Seconds ahead a landing slows time, so it's slowed by the moment its key lights. */
@@ -278,6 +280,8 @@ const HOP_PUSHED: Beat = {
   soon: (s) => (s.p.move.at === "slide" ? fast(s) : s.p.vel.y < 0 && s.p.landsWithin(LANDING)),
   tips: { early: "Wait until you're nearly down.", late: "You touched down first and lost speed." },
 };
+/** Under Core's carve: the jump as you land that carries the turn on into the next jump, timed as the chain's is. Only as the landing comes, so the turn is the beat until then. */
+const LAND_HOP: Beat = { ...HOP_PUSHED, here: ({ p }) => p.move.at === "air" && p.vel.y < 0 && p.landsWithin(LANDING) };
 
 /*
  * Core's slide hop is the PF chain, a steady rhythm about a second round: jump and tap slide almost together, let go of sprint in the air, and press it again as you touch down.
@@ -452,11 +456,11 @@ export const LESSONS: Lesson[] = [
     core: {
       blurb: "Strafe and turn in the air to build speed.",
       drills: [
-        { name: "Left", say: (k) => `Sprint and jump. In the air let go of ${k("forward")}, hold ${k("left")} and sweep the mouse left, smoothly. The gauge under the crosshair goes green while it's adding speed.`, beats: [CARVE_JUMP, { ...TURN, keys: ["left"] }], watch: (fail) => swept([-1], fail) },
+        { name: "Left", say: (k) => `Sprint and jump. In the air let go of ${k("forward")}, hold ${k("left")} and sweep the mouse left, smoothly. The gauge under the crosshair goes green while it adds speed. If it says ease off, turn slower.`, beats: [CARVE_JUMP, { ...TURN, keys: ["left"] }], watch: (fail) => swept([-1], fail) },
         { name: "Both ways", say: (k) => `Now the other way too: ${k("right")} with the mouse right, and ${k("left")} with the mouse left. One jump each, no ${k("forward")}.`, beats: [CARVE_JUMP, TURN], watch: (fail) => swept([-1, 1], fail) },
       ],
-      say: (k) => `Sprint and jump, then hold only ${k("left")} or ${k("right")} and turn that way. Too fast a turn adds nothing. Press ${k("jump")} as you land to keep going, and pass the mark.`,
-      watch: strafed,
+      say: (k) => `Sprint and jump, hold only ${k("left")} or ${k("right")} and turn that way to keep the gauge green. If it says ease off, turn slower. Press ${k("jump")} just before you land to keep going past the mark.`,
+      beats: [CARVE_JUMP, TURN, LAND_HOP], loop: 1, watch: strafed,
     },
   },
   { id: "super", group: "Movement", name: "Super jump", blurb: "Dive at the top of a jump to go higher.", at: "field", demo: true, say: (k) => `Jump, then press ${k("dive")} near the top, while the marker by the crosshair is in the gold. The later you press it, the higher you go. You land flat, and ${k("sprint")} gets you up.`, watch: (fail) => lofted(false, fail), beats: [BEAT.start, BEAT.dive(false)],
@@ -550,7 +554,7 @@ export class Cadence {
   /** A key went down. Says what it missed, if that's already plain. */
   press(a: Action, s: Seen): Missed | null {
     const i = this.find(s), b = this.beats[i];
-    if (b && !this.pressed[i] && hit(b, a)) { if (b.open(s)) { this.hit(i); this.since[i] = Infinity; return null; } return b.quiet ? null : { beat: b, miss: b.early?.(s) ? "early" : "late" }; }
+    if (b && !this.pressed[i] && hit(b, a)) { if (b.open(s)) { if (!b.hold) { this.hit(i); this.since[i] = Infinity; } return null; } return b.quiet ? null : { beat: b, miss: b.early?.(s) ? "early" : "late" }; }
     // a beat you just missed, or the next one before you've got to it, unless its moment comes in time
     const late = this.beats.findIndex((c, j) => j !== i && !this.pressed[j] && this.since[j] < LATE && hit(c, a)), next = this.after(i >= 0 ? i : this.at), go = late >= 0 ? late : next >= 0 && hit(this.beats[next]!, a) ? next : -1;
     if (go >= 0 && !this.beats[go]!.quiet) this.waiting = { beat: go, miss: late >= 0 ? "late" : "early", left: GRACE };
@@ -558,7 +562,8 @@ export class Cadence {
   }
   /** A move happened. A press waiting on it was in time after all. */
   heard(e: MoveEvent) { const w = this.waiting; if (w && this.beats[w.beat]!.does === e) { this.hit(w.beat); this.waiting = null; } }
-  private hit(i: number) { const b = this.beats[i]!; this.pressed[i] = true; this.right.set(b.name, (this.right.get(b.name) ?? 0) + 1); if (!this.beats[i]!.quiet) this.hits++; }
+  /** Only a beat that slows time counts toward its dips getting smaller, so a plain jump to start doesn't use up the slow motion of a jump with a moment, of the same name, later on. */
+  private hit(i: number) { const b = this.beats[i]!; this.pressed[i] = true; if (b.soon) this.right.set(b.name, (this.right.get(b.name) ?? 0) + 1); if (!b.quiet) this.hits++; }
   /** How fast time should run now: slowed while the beat you're at has its moment coming and you've yet to press it, by less each time you've got it right. `snap` when it's for a beat that follows straight on, so time should get there quickly. */
   dip(s: Seen): { to: number; snap: boolean } {
     const i = this.find(s), b = this.beats[i]; if (!b || this.pressed[i]) return { to: 1, snap: false };
@@ -598,6 +603,7 @@ const STILL = 0.8;
 export class Tutorial {
   at = 0; /** the last lesson is behind you, done or skipped */ over = false;
   /** how fast time runs: full speed, but for a dip as each beat's moment comes on the first go */ time = 1;
+  /** how far a mouse count turns you, as a share of usual: slowed with time, so the same hand turns you as fast in game time slowed as at full speed */ get look() { return this.time; }
   /** which of the lesson's drills you're on. Past the last is the whole move */ drill = 0;
   /** a lesson is starting. `move` when you should be put on its spot: the first, one somewhere else, or one started over */ onGo: (l: Lesson, move: boolean) => void = () => {};
   /** one was done. `last` when it was the run's last */ onPass: (l: Lesson, last: boolean) => void = () => {};
@@ -648,12 +654,14 @@ export class Tutorial {
   press(a: Action, s: Seen) { if (!this.busy || !this.cadence) return; const m = this.cadence.press(a, s); if (m) this.miss(m); this.nice(); }
   hear(c: Cue, s: Seen) { if (c.kind === "move") { this.cadence?.heard(c.e); this.nice(); } if (this.busy && this.judge !== this.slowJudge && this.judge.hear?.(c, s)) this.won(); }
   tick(s: Seen) {
+    // a press waiting on its beat is settled first, so time doesn't dip for a moment that's just been pressed
+    const missed = this.busy ? (this.cadence?.tick(s) ?? null) : null;
     const real = s.dt / this.time, d = this.busy && this.tries === 0 ? this.cadence?.dip(s) : undefined, to = d?.to ?? 1; this.time += (to - this.time) * (1 - Math.exp(-(to < this.time ? (d?.snap ? SNAP : INTO) : OUT) * real));
     if (this.told && (this.told.left -= real) <= 0) this.told = null;
     this.still = s.p.grounded && s.p.speed < 0.6 ? this.still + real : 0; if (s.p.speed > RUNNING) this.moved = true;
     if (this.cheer > 0) { this.cheer -= s.dt; if (this.cheer <= 0) { if (this.at + 1 < this.run.length) this.go(this.at + 1, false); else this.end(); } return; }
     if (!this.busy) return;
-    const m = this.cadence?.tick(s); if (m) this.miss(m); this.nice();
+    if (missed) this.miss(missed); this.nice();
     // the go at full speed starts once time is nearly back to it, and back on the spot after a moment where you got to if the lesson says so
     if (this.tries === 1 && this.judge === this.slowJudge) { if (this.time < FULL || (this.rest -= s.dt) > 0) return; if (this.lesson.restart) this.onGo(this.lesson, true); this.judge = this.part.watch(this.fail); }
     if (this.judge.tick?.(s)) this.won();

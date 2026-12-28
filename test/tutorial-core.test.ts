@@ -72,7 +72,7 @@ const superJump = (slide: boolean) => ({ p, i, tut }: { p: Player; i: Pad; t: nu
 const strafer = (rate = 1.5) => { let n = 0, since = -1, ground = 0; return ({ p, i, tut }: { p: Player; i: Pad; t: number; tut: Tutorial }) => {
   const m = p.move; if (m.at === "air" && (since < 0 || m.since < since)) n++; since = m.at === "air" ? m.since : -1;
   const key = tut.drill !== 1 || n % 2 ? "left" : "right";
-  if (m.at === "air") { ground = 0; i.down.delete("forward"); i.down.delete("sprint"); i.down.add(key); i.down.delete(key === "left" ? "right" : "left"); p.yaw += (key === "left" ? rate : -rate) * D; if (landing(p) && tut.drill >= 2 && p.speed < (tut.goal?.at(p) ?? 0)) i.tap("jump"); return; }
+  if (m.at === "air") { ground = 0; i.down.delete("forward"); i.down.delete("sprint"); i.down.add(key); i.down.delete(key === "left" ? "right" : "left"); p.yaw += (key === "left" ? rate : -rate) * D * tut.look; if (landing(p) && tut.drill >= 2 && p.speed < (tut.goal?.at(p) ?? 0)) i.tap("jump"); return; }
   i.down.delete("left"); i.down.delete("right"); run(i); p.yaw += (STANDS.field.yaw - p.yaw) * 0.2; ground += D; const along = Math.atan2(-p.vel.x, -p.vel.z) - p.yaw; if (ground > 0.3 && Math.abs(STANDS.field.yaw - p.yaw) < 0.05 && Math.abs(Math.atan2(Math.sin(along), Math.cos(along))) < 0.05 && p.speed > 6.5 && p.speed < 7.4) i.tap("jump");
 }; };
 /** On Flow legs, into the alley wall on your right. */
@@ -105,8 +105,7 @@ describe("under Core, every movement lesson is done by a person's hands, drills,
   for (const l of movement) test(l.id, () => {
     const r = drive([l.id], HANDS[l.id]!, l.id === "climb" ? 40 : 25);
     expect([l.id, r.done, r.notes.filter((n) => n.startsWith("Too"))]).toEqual([l.id, [l.id], []]);
-    // under Core the carve's turn doesn't slow time, see TURN
-    if (l.beats && l.id !== "carve") expect([l.id, r.slowest < 0.65]).toEqual([l.id, true]);
+    if (l.beats) expect([l.id, r.slowest < 0.65]).toEqual([l.id, true]);
   });
   test("the slide hop is coming up running out of a slide landing, then the chain, then the chain at full speed", () => {
     expect(drive(["chain"], HANDS.chain!).stages).toEqual(["Come up running", "Chain", "Full speed"]);
@@ -119,6 +118,40 @@ describe("under Core, every movement lesson is done by a person's hands, drills,
     expect(Math.abs(at.get("slide")! - at.get("sprint")!)).toBeLessThan(0.1);
   });
   test("carving is left, then both ways, then past the mark", () => expect(drive(["carve"], HANDS.carve!).stages).toEqual(["Left", "Both ways", "Past the mark", "Full speed"]));
+  test("time stays slowed for the whole turn, the strafe key held or not, and the mouse slows with it, so the same hand turns you as fast as at full speed", () => {
+    // a hand turning a radian and a half a second of real time, slowed by the game as it slows the mouse
+    const lows: number[] = [], turns: number[] = [];
+    const r = drive(["carve"], (q) => {
+      const { p, tut } = q, up = p.move.at === "air" && p.move.since > 0.05 && tut.drill === 0, yaw = p.yaw;
+      HANDS.carve!(q);
+      // this frame's game time is D of real time slowed by the tutorial's pace
+      if (up) { lows.push(tut.time); expect(tut.look).toBe(tut.time); if (tut.time < 0.9) turns.push(Math.abs(p.yaw - yaw) / (D * tut.time)); }
+    });
+    expect(r.done).toEqual(["carve"]);
+    // slowed from the jump to the landing, not just until the key went down
+    expect(Math.max(...lows.slice(10))).toBeLessThan(0.65);
+    // in game time the turn is the hand's
+    expect(turns.length).toBeGreaterThan(10); for (const w of turns) expect(w).toBeCloseTo(1.5, 5);
+  });
+  test("at full speed the mouse is as it always is", () => { const t = new Tutorial(runOf(["carve"]), "core"); expect(t.look).toBe(1); });
+  test("the whole move lights jump and slows time as each landing comes, and a hop there carries the turn on, the gauge still showing the speed gained since the jump that started it", () => {
+    // turning too gently to pass the mark in one jump, so it takes a hop or two
+    const gentle = strafer(0.8), lights: Light[] = [], slowed: number[] = [], starts: number[] = []; let hops = 0;
+    const r = drive(["carve"], (q) => {
+      const { p, tut } = q, whole = tut.drill === 2 && tut.goes?.n === 1, s: Seen = { p, held: (a) => q.i.down.has(a), ads: 0, dt: 0 };
+      // the jump's own slow motion, not the turn's still easing off
+      if (whole && p.move.at === "air" && p.vel.y < 0 && p.landsWithin(0.2)) { const l = tut.beats(s)![2]!.light; lights.push(l); if (lit(l)) slowed.push(tut.time); }
+      // what the gauge says it's added, taken off your speed, is your speed when the go began: the same all the way through a go, hops and all
+      const m = tut.meter; if (whole && m?.kind === "turn" && p.move.at === "air") starts.push(p.speed - m.gain);
+      if (whole && landing(p) && p.speed < (tut.goal?.at(p) ?? 0)) hops++;
+      gentle(q);
+    });
+    expect(r.done).toEqual(["carve"]); expect(r.notes.filter((n) => n.startsWith("Too"))).toEqual([]);
+    expect(hops).toBeGreaterThan(0);
+    expect(lights.some(lit)).toBe(true); expect(slowed[0]).toBeLessThan(0.65);
+    expect(core("carve").beats!.map((b) => b.name)).toEqual(["Jump", "Turn", "Jump"]);
+    expect(Math.max(...starts) - Math.min(...starts)).toBeLessThan(1e-9);
+  });
 });
 
 describe("under Core, the lessons teach Core's moves", () => {
@@ -195,20 +228,20 @@ describe("under Core, a try that doesn't count says why", () => {
   test("sprint held through the landing says to let go of it", () => expect(pfNotes("letGo")).toContain("Let go of sprint in the air, then press it as you land."));
   test("jumping straight out of the slide says to come up running first", () => expect(pfNotes("sprint")).toContain("Press sprint as you land, and jump once you're up and running."));
   test("holding jump says it never hops", () => expect(pfNotes("jump")).toContain("Holding jump never hops. Press it again."));
-  /** The carve's first drill, playing `hands` in the air after a sprint jump. */
-  const carveNotes = (air: (p: Player, i: Pad) => void) => drive(["carve"], ({ p, i }) => { if (p.move.at === "air") { i.down.delete("sprint"); air(p, i); return; } i.down.clear(); run(i); if (p.speed > 6.5) i.tap("jump"); }, 3);
+  /** The carve's first drill, playing `hands` in the air after a sprint jump. `step` is how far a hand turning a radian a second turns you this frame, as the game slows the mouse with time. */
+  const carveNotes = (air: (p: Player, i: Pad, step: number) => void) => drive(["carve"], ({ p, i, tut }) => { if (p.move.at === "air") { i.down.delete("sprint"); air(p, i, D * tut.look); return; } i.down.clear(); run(i); if (p.speed > 6.5) i.tap("jump"); }, 3);
   test("carving with forward held says to let go of it", () => {
     // forward and a strafe key push you on at an angle, so a turn that would carve with the strafe key alone adds nothing
-    const r = carveNotes((p, i) => { i.down.add("left"); p.yaw += 1.2 * D; });
+    const r = carveNotes((p, i, step) => { i.down.add("left"); p.yaw += 1.2 * step; });
     expect(r.notes).toContain("Let go of forward. Hold only the strafe key."); expect(r.meters.some((m) => m.kind === "turn" && m.say === "Let go of forward")).toBe(true);
-    expect(carveNotes((p, i) => { i.down.delete("forward"); i.down.add("left"); p.yaw += 1.2 * D; }).notes).not.toContain("Let go of forward. Hold only the strafe key.");
+    expect(carveNotes((p, i, step) => { i.down.delete("forward"); i.down.add("left"); p.yaw += 1.2 * step; }).notes).not.toContain("Let go of forward. Hold only the strafe key.");
   });
   test("turning far too fast says to ease off, and the gauge says so as you do it", () => {
-    const r = carveNotes((p, i) => { i.down.delete("forward"); i.down.add("left"); p.yaw += 8 * D; });
+    const r = carveNotes((p, i, step) => { i.down.delete("forward"); i.down.add("left"); p.yaw += 8 * step; });
     expect(r.notes).toContain("Too fast a turn. Ease off the mouse."); expect(r.meters.some((m) => m.kind === "turn" && m.say === "Ease off")).toBe(true);
   });
   test("carving's gauge goes green only while the air is really adding speed, and shows what it's added", () => {
-    const good = carveNotes((p, i) => { i.down.delete("forward"); i.down.add("left"); p.yaw += 1.5 * D; }).meters, still = carveNotes((p, i) => { i.down.delete("forward"); i.down.add("left"); }).meters;
+    const good = carveNotes((p, i, step) => { i.down.delete("forward"); i.down.add("left"); p.yaw += 1.5 * step; }).meters, still = carveNotes((p, i) => { i.down.delete("forward"); i.down.add("left"); }).meters;
     expect(good.some((m) => m.kind === "turn" && m.carving && m.gain > 0.1)).toBe(true);
     expect(still.filter((m) => m.kind === "turn" && m.carving).length).toBeLessThan(3);
   });

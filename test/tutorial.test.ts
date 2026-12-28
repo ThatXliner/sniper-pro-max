@@ -235,7 +235,7 @@ describe("a sequence lesson, followed by its lights, is done once with slow moti
     // left on one jump, right on the next, the mouse turning the same way as the key
     const h = hopper(); let n = 0; const r = coached("carve", ({ i, p, log, tut }) => {
       n += log.splice(0).filter((e) => e === "jump").length; const key = tut.drill === 0 || n % 2 ? "left" : "right";
-      if (p.move.at === "air") { i.down.delete("forward"); i.down.add(key); i.up("jump"); p.yaw += (key === "left" ? 1.4 : -1.4) * D; return; }
+      if (p.move.at === "air") { i.down.delete("forward"); i.down.add(key); i.up("jump"); p.yaw += (key === "left" ? 1.4 : -1.4) * D * tut.look; return; }
       // back on the ground, look down the lane again, as you would
       run(i); i.down.delete("left"); i.down.delete("right"); h(i, p); p.yaw += (STANDS.field.yaw - p.yaw) * 0.2;
     }); expectCoached(r); expect(r.stages).toEqual(["Left", "Both ways", "Past the mark", "Full speed"]);
@@ -366,7 +366,7 @@ describe("a hard move is taught a part at a time, with what's hard shown as you 
 /** Carves the way the card says: left for the first part, then a side a jump, turning with the key, hopping between. */
 const carver = () => { const h = hopper(); let n = 0; return ({ i, p, tut }: { i: Pad; p: Player; t: number; tut: Tutorial }) => {
   const key = tut.drill === 0 || n % 2 ? "left" : "right";
-  if (p.move.at === "air") { i.down.delete("forward"); i.down.add(key); i.up("jump"); p.yaw += (key === "left" ? 1.4 : -1.4) * D; return; }
+  if (p.move.at === "air") { i.down.delete("forward"); i.down.add(key); i.up("jump"); p.yaw += (key === "left" ? 1.4 : -1.4) * D * tut.look; return; }
   if (i.down.has("left") || i.down.has("right")) n++; run(i); i.down.delete("left"); i.down.delete("right"); h(i, p); p.yaw += (STANDS.field.yaw - p.yaw) * 0.2;
 }; };
 /** Slides and hops out of it, and with `dive` dives at the top too; or for the plain super jump part, jumps from a run and dives. */

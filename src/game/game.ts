@@ -957,8 +957,8 @@ export class Game {
     this.haste = eased(this.haste, s.speedFx && live ? rushFor(Math.hypot(p.vel.x, p.vel.z), p.move, p.sliding) : 0, dt); const calm = STILL_PLEASE.matches ? 0 : Math.min(1, s.shake);
     const tan = Math.pow(hip, 1 - e) * Math.pow(glass, e) * (1 + widen(speedK, this.haste * calm, e) + this.fovKick * 0.008 + this.thump.wide(s.shake));
     this.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tan)); this.fovKick *= Math.exp(-9 * dt);
-    // Aiming scales with zoom, so every scope feels alike, then slows by STEADY for finer control.
-    const sens = TURN * s.sens * Math.pow((glass / Math.tan(rad(80) / 2)) * STEADY * s.scopeSens, e); this.look.x = i.dx; this.look.y = i.dy;
+    // Aiming scales with zoom, so every scope feels alike, then slows by STEADY for finer control. In the tutorial's slow motion it slows with time, so your hand turns you as fast in game time as it would at full speed.
+    const sens = TURN * s.sens * Math.pow((glass / Math.tan(rad(80) / 2)) * STEADY * s.scopeSens, e) * (this.tutorial?.look ?? 1); this.look.x = i.dx; this.look.y = i.dy;
     if (live) { p.yaw -= i.dx * sens; p.pitch = THREE.MathUtils.clamp(p.pitch - i.dy * sens * (s.invertY ? -1 : 1), -1.54, 1.54); }
     return { e, speedK };
   }
