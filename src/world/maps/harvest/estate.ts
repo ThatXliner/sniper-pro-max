@@ -18,15 +18,15 @@ export type Grape = "red" | "white";
 const SKINS: Record<Grape, readonly number[]> = { red: [0x6a2e62, 0x4c2550, 0x7c3a5c, 0x3e2a58], white: [0xc4c458, 0xaeb84e, 0xd0b85a] };
 /** A bunch hanging from `p`: dark and light by turns, so it reads as berries. `n` rows of them. 10 triangles at one, 25 at two. */
 export function bunch(g: Kit, p: V3, l: Luck, kind: Grape = "red", s = 1, n: 1 | 2 | 3 = 1, tip = 0) {
-  const c = rgb(l.pick(SKINS[kind])), r = 0.062 * s, h = 0.2 * s, line: V2[] = n === 1 ? [[0, -h], [r, -h * 0.4], [0, 0]] : n === 2 ? [[0, -h], [r * 0.8, -h * 0.62], [r, -h * 0.24], [0, 0]] : [[0, -h], [r * 0.7, -h * 0.76], [r * 1.05, -h * 0.46], [r * 0.95, -h * 0.18], [0, 0]], N = n === 1 ? 5 : n === 2 ? 5 : 6;
+  const c = rgb(l.pick(SKINS[kind])), r = 0.062 * s, h = 0.2 * s, line: V2[] = n === 1 ? [[0, -h], [r, -h * 0.4], [0, 0]] : n === 2 ? [[0, -h], [r * 0.8, -h * 0.62], [r, -h * 0.24], [0, 0]] : [[0, -h], [r * 0.7, -h * 0.76], [r * 1.05, -h * 0.46], [r * 0.95, -h * 0.18], [0, 0]], N = n < 3 ? 5 : 6;
   lathe(g, "cloth", p, line, { seg: N, yaw: l(0, TAU), pitch: tip, roll: l(-0.12, 0.12), dent: (u, j) => ((Math.round(u * N) + j) % 2 ? 1.16 : 0.82), tint: (u, j) => { const f = (Math.round(u * N) + j) % 2 ? 1.9 : 0.75; return [c[0] * f, c[1] * f, c[2] * f]; } });
 }
 /** A heap of them on a level box, higher in the middle, with a few leaves that came along. */
 export function heap(g: Kit, at: V3, w: number, d: number, high: number, l: Luck, o: { yaw?: number; kind?: Grape; n?: number; leaves?: number } = {}) {
   const f = turned(at, o.yaw ?? 0).put, up = (u: number, v: number) => high * Math.max(0, 1 - u * u) ** 0.5 * Math.max(0, 1 - v * v) ** 0.5, c = rgb(SKINS[o.kind ?? "red"][0]!), I = Math.max(4, Math.round(d / 0.24)), J = Math.max(4, Math.round(w / 0.22)), P = Array.from({ length: J + 1 }, (_, j) => Array.from({ length: I + 1 }, (_, i): V3 => { const u = (i / I) * 2 - 1, v = (j / J) * 2 - 1; return f([v * w * 0.5, up(u, v) - 0.02 + ((i + j) % 2 ? 0.035 : -0.03), u * d * 0.5]); }));
   skin(g, "cloth", P, { solid: false, soup: false, crease: 0, flip: true, tint: (i, j) => { const q = (i + j) % 2 ? 1.5 : 0.35; return [c[0] * q, c[1] * q, c[2] * q]; } }); const n = o.n ?? 12;
-  for (let i = 0; i < n; i++) { const a = i * 2.4 + l(0, 0.6), q = Math.sqrt((i + 0.5) / n) * 0.84, u = Math.cos(a) * q, v = Math.sin(a) * q; bunch(g, f([v * w * 0.5, up(u, v) + 0.055, u * d * 0.5]), l, o.kind, l(1.15, 1.5), 2, l.pick([-1, 1]) * l(1.2, 1.7)); }
-  for (let i = 0; i < (o.leaves ?? 3); i++) { const u = l(-0.7, 0.7), v = l(-0.7, 0.7), a = l(0, TAU); card(g, { cell: "ivy", at: f([v * w * 0.5, up(u, v) + 0.09, u * d * 0.5]), dir: [Math.cos(a), 0.15, Math.sin(a)], side: [-Math.sin(a), 0, Math.cos(a)], long: 0.24, wide: 0.24, tint: [2.2, 1.7, 0.6], up: 1 }); }
+  for (let i = 0; i < n; i++) { const a = i * 2.4 + l(0, 0.6), q = Math.sqrt((i + 0.5) / n) * (w < 0.6 ? 0.7 : 0.84), u = Math.cos(a) * q, v = Math.sin(a) * q; bunch(g, f([v * w * 0.5, up(u, v) + 0.055, u * d * 0.5]), l, o.kind, l(1.15, 1.5) * (w < 0.6 ? 0.78 : 1), 2, l.pick([-1, 1]) * l(1.2, 1.7)); }
+  for (let i = 0; i < (o.leaves ?? 3); i++) { const u = l(-0.7, 0.7), v = l(-0.7, 0.7), a = l(0, TAU); card(g, { cell: "ivy", at: f([v * w * 0.5, up(u, v) + 0.05, u * d * 0.5]), dir: [Math.cos(a), 0.45, Math.sin(a)], side: [-Math.sin(a), 0, Math.cos(a)], long: 0.24, wide: 0.24, tint: [2.2, 1.7, 0.6], up: 1 }); }
 }
 
 // ---------------------------------------------------------------- what grows
@@ -47,7 +47,7 @@ export function vine(g: Kit, a: V3, b: V3, h: number, [r, gr, bl]: V3, kind: Gra
     const s = i % 2 ? 1 : -1, m = (L * (i + l())) / n, top = i % 9 === 0, y = top ? h + l(-0.02, 0.14) : mix(0.92, h - 0.12, ((i * 0.618) % 1) * 0.9 + l(0, 0.1)), v = l(0.72, 1.28) * (y < 1.1 ? 0.85 : 1), warm = l(0.8, 1.25), out: V3 = add(add([e[0] * s, l(0.05, 0.5), e[2] * s], d, l(-0.4, 0.4)), [0, top ? 0.4 : 0, 0]);
     spray(g, at(m, y, s * l(0.1, 0.24)), out, l(-1.1, 1.1) + (l.one(3) ? Math.PI : 0), l(0.45, 0.66), [r * v * warm, gr * v, bl * v], at(m, y - 0.5));
   }
-  const many = Math.round(L * 0.8); for (let i = 0; i < many; i++) { const s = i % 2 ? 1 : -1, m = (L * (i + l(0.1, 0.9))) / many; bunch(g, at(m, l(0.8, 0.98), s * l(0.12, 0.24)), l, kind, l(1, 1.4), 2); }
+  const many = Math.round(L * 0.8); for (let i = 0; i < many; i++) { const s = i % 2 ? 1 : -1, m = (L * (i + l(0.1, 0.9))) / many; bunch(g, at(m, l(0.8, 0.98), s * l(0.12, 0.24)), l, kind, l(0.8, 1.15), 2); }
 }
 const TURNING: readonly V3[] = [[3.2, 0.85, 0.42], [3.3, 1.2, 0.4], [2.5, 0.6, 0.4], [2.9, 1.6, 0.5], [1.6, 1.0, 0.45]];
 /** Creeper on a wall, in its autumn red: thick at the foot, thinning out along its own stems. `a` and `b` are its foot, `a` on the left seen from outside. */
@@ -93,11 +93,11 @@ const CHALK = ["1961 GOOD", "1962 NOT YET", "ASK ME IN MAY", "NO 4 - GRAN", "WED
 export function tun(g: Kit, x: number, y: number, z: number, r: number, long: number, face: 1 | -1, n: number, /** somebody can get round behind it */ back = true) {
   const N = 24, h = long / 2, cy = y + r, l = luck([x, y, z], 231), J = [-1, -0.72, -0.3, 0.3, 0.72, 1], rad = (t: number) => r * (1 - 0.115 * t * t), ring = (t: number, q = 0): V3[] => Array.from({ length: N }, (_, i) => { const a = -(i / N) * TAU; return [x + t * h, cy + Math.cos(a) * (rad(t) + q), z + Math.sin(a) * (rad(t) + q)]; });
   const rows = J.map((t) => ring(t)), stave = Array.from({ length: N }, () => { const c = rgb(near(l, OAK, 0.13)), f = l.one(9) ? 0.72 : 1; return [c[0] * f, c[1] * f, c[2] * f] as V3; });
-  skin(g, "woodLight", Array.from({ length: N }, (_, i) => rows.map((q) => q[i]!)), { closed: true, solid: false, soup: false, crease: 0.9, sharp: true, tint: (i) => stave[i]! });
-  for (const [t, w] of [[-0.93, 0.09], [-0.62, 0.08], [0.62, 0.08], [0.93, 0.09]] as const) { const e = w / 2 / h, lip = [ring(t - e, -0.003), ring(t - e * 0.7, 0.016), ring(t + e, -0.003)]; skin(g, "plating", Array.from({ length: N }, (_, i) => lip.map((q) => q[i]!)), { closed: true, solid: false, soup: false, crease: 0.9, tint: IRON }); }
+  skin(g, "woodLight", Array.from({ length: N }, (_, i) => rows.map((q) => q[i]!)), { closed: true, solid: false, soup: false, crease: 0.9, sharp: true, flip: true, tint: (i) => stave[i]! });
+  for (const [t, w] of [[-0.93, 0.09], [-0.62, 0.08], [0.62, 0.08], [0.93, 0.09]] as const) { const e = w / 2 / h, lip = [ring(t - e, -0.003), ring(t - e * 0.7, 0.016), ring(t + e, -0.003)]; skin(g, "plating", Array.from({ length: N }, (_, i) => lip.map((q) => q[i]!)), { closed: true, solid: false, soup: false, crease: 0.9, flip: true, tint: IRON }); }
   for (const s of back ? [face, -face] as const : [face]) { // the head sits a hand's breadth inside the ends of the staves
     const X = x + s * h, inX = X - s * 0.09, R = rad(1), q = R - 0.055, edge = [[X, R], [X, q], [inX, q]].map(([px, pr]) => Array.from({ length: N }, (_, i): V3 => { const a = -(i / N) * TAU; return [px!, cy + Math.cos(a) * pr!, z + Math.sin(a) * pr!]; }));
-    skin(g, "woodLight", Array.from({ length: N }, (_, i) => edge.map((c) => c[i]!)), { closed: true, solid: false, soup: false, crease: 0.6, flip: s < 0, tint: 0xa87a54 });
+    skin(g, "woodLight", Array.from({ length: N }, (_, i) => edge.map((c) => c[i]!)), { closed: true, solid: false, soup: false, crease: 0.6, flip: s > 0, tint: 0xa87a54 });
     const B = 7, w = (2 * q) / B; for (let i = 0; i < B; i++) { const a = -q + w * i + 0.006, b = -q + w * (i + 1) - 0.006, half = (v: number) => Math.sqrt(Math.max(0, q * q - v * v)), m = (a + b) / 2, pts = ([[a, -half(a)], [b, -half(b)], [m, -half(m)], [b, half(b)], [m, half(m)], [a, half(a)]] as V2[]), order = [pts[0]!, pts[2]!, pts[1]!, pts[3]!, pts[4]!, pts[5]!]; g.poly("wood", (s < 0 ? order : [...order].reverse()).map(([u, v]): V3 => [inX, cy + v, z + u]), [s, 0, 0], (s < 0 ? order : [...order].reverse()).map(([u, v]): V2 => [u + i * 0.37, v]), near(l, 0xb88a60, 0.12), false, false); }
     g.poly("rubber", Array.from({ length: 16 }, (_, i): V3 => { const a = (s * i * TAU) / 16; return [inX - s * 0.012, cy + Math.cos(a) * q, z + Math.sin(a) * q]; }), [s, 0, 0], Array.from({ length: 16 }, (): V2 => [0, 0]), 0x3a2c22, false, false);
   }
