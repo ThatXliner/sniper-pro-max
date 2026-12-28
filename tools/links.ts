@@ -1,4 +1,4 @@
-/** Finds the ways round each map that walking can't manage: `bun tools/links.ts [map,map]`. Runs, jumps, climbs and drops off every edge of the floor with your own legs, keeps what saves a good stretch of walking and comes off every time, and writes them to `src/world/links/`, a file for each map, so several of these can run at once. Run it after moving geometry. */
+/** Finds the ways round each map that walking can't manage: `bun tools/links.ts [map,map]`. Runs, jumps, climbs and drops off every edge of the floor with your own legs under Core physics, keeps what saves a good stretch of walking and comes off every time, and writes them to `src/world/links/`, a file for each map, so several of these can run at once. Run it after moving geometry. */
 import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import { KINDS, TRIALS, attempt, leaps, type Link, type LinkKind, type Row } from "../src/game/links";
@@ -41,13 +41,13 @@ export function find(def: MapDef) {
   }
   // the most useful first, and only one of any two that do the same job. A plain jump beats a clever one
   const plain = (k: LinkKind) => (k === "super" || k === "double" ? 0.5 : k === "leap" ? 0.8 : 1); found.sort((a, b) => b.saves * plain(b.kind) - a.saves * plain(a.kind)); const kept: Link[] = [];
-  for (const l of found) { if (kept.length >= MOST) break; if (kept.some((k) => k.from.distanceTo(l.from) < APART && k.to.distanceTo(l.to) < APART)) continue; let secs = 0; if (!TRIALS.every((t) => { const r = attempt(world, l, l.kind === "double" ? { ...t, flow: true } : t); runs++; secs = Math.max(secs, r.secs); return r.ok; })) continue; kept.push({ ...l, secs }); }
+  for (const l of found) { if (kept.length >= MOST) break; if (kept.some((k) => k.from.distanceTo(l.from) < APART && k.to.distanceTo(l.to) < APART)) continue; let secs = 0; if (!TRIALS.every((t) => { const r = attempt(world, l, { ...t, flow: l.kind === "double" || t.flow, physics: "core" }); runs++; secs = Math.max(secs, r.secs); return r.ok; })) continue; kept.push({ ...l, secs }); }
   // nothing that only leads somewhere you can't get out of
   const { from } = leaps(nav, kept), used = new Set([...from.values()].flat().map((e) => e.link)), links = kept.filter((l) => used.has(l)); return { links, nav, runs, found: found.length };
 }
 /** Where one try ends up, whether or not that's where it was aimed. */
 function land(world: Collision, l: Link): { at: THREE.Vector3; secs: number; low: boolean } | null {
-  const wide = { ...l, to: l.to.clone() }; let r = attempt(world, wide); if (!r.ok) { if (r.at.distanceTo(l.from) < 0.9 || r.at.y < l.from.y - 9) return null; wide.to.copy(r.at); r = attempt(world, wide); if (!r.ok) return null; }
+  const wide = { ...l, to: l.to.clone() }; let r = attempt(world, wide, { physics: "core" }); if (!r.ok) { if (r.at.distanceTo(l.from) < 0.9 || r.at.y < l.from.y - 9) return null; wide.to.copy(r.at); r = attempt(world, wide, { physics: "core" }); if (!r.ok) return null; }
   const mid = l.from.clone().lerp(r.at, 0.5).setY(Math.max(l.from.y, r.at.y) + 1.75), low = l.kind === "vault" && !world.clear(mid.clone().setY(mid.y - 0.5), mid.clone().setY(mid.y + 1.2)); return { at: r.at, secs: r.secs, low };
 }
 if (import.meta.main) {
