@@ -12,7 +12,7 @@ import { tank } from "../parts/steel";
 import { bus, boxTruck, car } from "../parts/vehicles";
 import { landing, stairs } from "../parts/ways";
 import { barrels, bench, crates, pallet, stall, tent } from "../parts/yard";
-import { swept, basin, embers, planter, spreadTable, teaParty, turnedAway, tyres, underfoot, without } from "./longwayround/craft";
+import { aged, swept, basin, embers, planter, spreadTable, teaParty, turnedAway, tyres, underfoot, without } from "./longwayround/craft";
 import { blocks, longRoad, plaza, PIT, type Blocks } from "./longwayround/east";
 import { barrel, front, vents, type Front } from "./longwayround/houses";
 import { brush, chalk, earth, EARTH, facing, gateLeaf, HIGH, jars, NORTH_CLOTH, S, sails, SOUTH_CLOTH, tiled, TOP, vigas } from "./longwayround/look";
@@ -73,6 +73,7 @@ function middle(k: Kit) {
 function southYard(k: Kit) {
   // the lorry park: a house in the way of anyone looking up the middle, and a way out to every side
   mass(k, { x0: -6, x1: 9.4, z0: 53, z1: 60, floors: 1, style: earth(3, { roof: { kind: "gable", m: paint("terracotta", 0xffd0b0), pitch: 0.5, over: 0.7 } }), faces: ["x-", "x+", "z-", "z+"], doors: [["z+", 3], ["z-", -2]] }); vigas(facing(k, "z-", 53), -6, 9.4, S); vigas(facing(k, "z+", 60), -6, 9.4, S);
+  aged(k, [facing(k, "x-", -14.25), facing(k, "x+", -13.75)], { from: 50, to: 78, y1: 3.4, gaps: [{ at: 55, w: 6, lo: 0, hi: 3.4 }], wall: EARTH[1]! }); aged(k, [facing(k, "x-", 29.75), facing(k, "x+", 30.25)], { from: 46, to: 78, y1: 3.4, gaps: [{ at: 53, w: 6.4, lo: 0, hi: 3.4 }], wall: EARTH[1]! }); aged(k, [facing(k, "z-", 50), facing(k, "z+", 50.5)], { from: -46, to: -16, y1: 4.4, gaps: [{ at: -21.6, w: 6, lo: 0, hi: 4.4 }], wall: EARTH[0]! });
   const m = EARTH[1]!; k.wall(m.surf, "z", -14, 50, 78, 0, 3.4, 0.5, [{ at: 55, w: 5, h: 3 }], { tint: m.tint }); k.wall(m.surf, "z", 30, 45, 78, 0, 3.4, 0.5, [{ at: 53, w: 5.4, h: 3 }], { tint: m.tint }); for (const [x, z0, z1] of [[-14, 50, 78], [30, 46, 78]] as const) k.slab("sandstone", x - 0.32, x + 0.32, 3.4, 3.52, z0, z1, { tint: 0xffe8cc });
   // a stair to the low roofs on the south street
   stairs(k, 17.6, 0, 45.95, "x+", 1.7, S, { m: paint("sandstone", 0xf8dcc0), rails: [1], rail: "wood" }); landing(k, 22.7, 26, S, 45, 46.8, { kind: "stone", rails: ["x1", "z1"], rail: "wood" }); k.slab("clay", 22.7, 26, 0, S - 0.2, 45, 46.8, { ...flat, tint: 0xffe2c4 });
@@ -83,7 +84,8 @@ function southYard(k: Kit) {
 function northYard(k: Kit) {
   // the oasis, with the tents of whoever is stopping there
   mass(k, { x0: -9.4, x1: 6, z0: -60, z1: -54, floors: 1, style: chalk(1), faces: ["x-", "x+", "z-", "z+"], doors: [["z-", -3], ["z+", 2]], gaps: [["z+", -5, 2.4]] }); barrel(k, "z", -6.4, 4.2, -59, -55, S, 1.6); barrel(k, "z", -1.8, 4.2, -59, -55, S, 1.6); vents(facing(k, "z+", -54), -5.54, 1.7, 4); tiled(facing(k, "z+", -54), -9, 5.6, S - 0.2, 3); vigas(facing(k, "z-", -60), -9.4, 6, S);
-  const m = paint("limewash", 0xf4ecdc); k.wall(m.surf, "z", -30, -78, -50, 0, 3.4, 0.5, [{ at: -55, w: 5, h: 3 }], { tint: m.tint }); k.wall(m.surf, "z", 14, -78, -62, 0, 3.4, 0.5, [], { tint: m.tint }); k.wall(m.surf, "x", -62.2, 14, 30, 0, HIGH + 3, 0.5, [], { tint: m.tint }); k.wall(m.surf, "x", -50.2, 6, 19, 0, S, 0.4, [], { tint: m.tint });
+  const m = paint("limewash", 0xf4ecdc); aged(k, [facing(k, "x-", -30.25), facing(k, "x+", -29.75)], { from: -78, to: -50, y1: 3.4, gaps: [{ at: -55, w: 6, lo: 0, hi: 3.4 }], wall: m }); aged(k, [facing(k, "x-", 13.75)], { from: -78, to: -62, y1: 3.4, wall: m }); aged(k, [facing(k, "z-", -62.45)], { from: 14, to: 30, y1: 5.4, wall: m });
+  k.wall(m.surf, "z", -30, -78, -50, 0, 3.4, 0.5, [{ at: -55, w: 5, h: 3 }], { tint: m.tint }); k.wall(m.surf, "z", 14, -78, -62, 0, 3.4, 0.5, [], { tint: m.tint }); k.wall(m.surf, "x", -62.2, 14, 30, 0, HIGH + 3, 0.5, [], { tint: m.tint }); k.wall(m.surf, "x", -50.2, 6, 19, 0, S, 0.4, [], { tint: m.tint });
   for (const [x, z0, z1] of [[-30, -78, -50], [14, -78, -62]] as const) k.slab("limewash", x - 0.32, x + 0.32, 3.4, 3.52, z0, z1, { tint: 0x7ab8bc });
   // the pool
   const [px, pz] = [-14, -67]; instead(k, () => { k.cyl("sandstone", px, 0, pz, 4.2, 4, 0.34, 22, { tint: 0xfff0dc }); k.cyl("river", px, 0.3, pz, 3.6, 3.6, 0.06, 22, { solid: false }); }, (g) => { basin(g, "sandstone", [px, 0, pz], [[4.2, 0], [4.08, 0.24]], 44, 0xfff0dc); basin(g, "blocks", [px, 0, pz], [[4.06, 0.22], [4.16, 0.25], [4.14, 0.35], [3.62, 0.35], [3.58, 0.06]], 44, 0xf4e6cc); g.cyl("cracked", px, 0.03, pz, 3.6, 3.6, 0.04, 30, { tint: 0xd8b888 }); g.cyl("river", px, 0.23, pz, 3.61, 3.61, 0.03, 44, {}); }); for (const [x, z, h, l] of [[-18.6, -64.4, 9.4, 1.4], [-17.6, -70.6, 7.6, -1], [-9.4, -70.8, 8.6, 1.2], [-24.8, -72.6, 9, -1.2], [9.6, -73.4, 8.4, -1.4], [-26.4, -60.6, 7.4, 1], [2.4, -74.6, 7, 0.8]] as const) palm(k, [x, 0, z], { h, lean: l }); for (let i = 0; i < 11; i++) { const a = i * 1.9; bush(k, [px + Math.cos(a) * 4.7, 0, pz + Math.sin(a) * 4.7], { r: 0.5 + (i % 3) * 0.12 }); }

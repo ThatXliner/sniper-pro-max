@@ -4,7 +4,8 @@ import type { SurfaceId } from "../../surfaces";
 import { surfaceOf } from "../../surfaces";
 import { rod, shade } from "../../steelwork";
 import { on, spot, step, type Face, type Rect } from "../../parts/forms";
-import { blend, lathe, luck, lump, near, pare, sizes, squeeze, turned, uneven, type Luck } from "../../parts/hand";
+import { weather, type OneWall, type Weather } from "../../parts/wear";
+import { seen, blend, lathe, luck, lump, near, pare, sizes, squeeze, turned, uneven, type Luck } from "../../parts/hand";
 import { add, cross, dot, hash, limb, noise, rgb, skin, sub, type V2, type V3 } from "../../parts/mesh";
 import { bird, priceCard } from "../../parts/odds";
 
@@ -201,3 +202,7 @@ export function spreadTable(g: Kit, [x, y, z]: V3, yaw: number) {
 }
 /** A palm in a bed with its fallen husks swept up: they'd stick out through the wall. */
 export const swept = (k: Kit, x: number, z: number, make: () => void, y = 0) => without(k, make, (...t) => t.every((p) => p[1] < y + 0.5 && Math.hypot(p[0] - x, p[2] - z) > 0.32));
+/** What years of sun and hands do to a wall here: dirt at its foot, runs under its sills, a crack or two and the brick coming through. */
+export const AGE: Weather = { grime: 1, streaks: 0.8, cracks: 0.7, brick: 0.6, fade: 0.6, coat: 0.25, tags: 0, pipes: 0, clutter: 0, bars: 0 };
+/** Ages both sides of a yard wall that stands on its own. It's drawn and nothing else. */
+export function aged(k: Kit, faces: readonly Face[], o: Pick<OneWall, "from" | "to" | "y1" | "gaps" | "wall">) { seen(k, (g) => { for (const f of faces) weather({ ...f, k: g }, { ...AGE, y0: 0, ...o }); }); }

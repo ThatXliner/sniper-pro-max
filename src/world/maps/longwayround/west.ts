@@ -1,3 +1,4 @@
+import { weatherHouse } from "../../parts/wear";
 import type { Kit } from "../../kit";
 import { building, mass, type Built } from "../../parts/buildings";
 import { on, paint, pole, prism, type Dir, type Face, type Rect } from "../../parts/forms";
@@ -7,7 +8,7 @@ import { colonnade, gateway, lowWall } from "../../parts/masonry";
 import { landing, rail, ramp, stairs, takeoff, wallLamp } from "../../parts/ways";
 import { barrels, crates, stall } from "../../parts/yard";
 import { instead, seen } from "../../parts/hand";
-import { swept, basin, cushion, kilim, lathed, onFloor, piece, planter, round, shopShutter, spice, tea as teaSet, teaParty, type Weave } from "./craft";
+import { AGE, swept, basin, cushion, kilim, lathed, onFloor, piece, planter, round, shopShutter, spice, tea as teaSet, teaParty, type Weave } from "./craft";
 import { barrel, bay, dovecote, screenBox, teeth, tinShade, vents } from "./houses";
 import { brush, carpet, chalk, earth, EARTH, edges, facing, jars, ROOF, S, sails, SOUTH_CLOTH, tiled, TOP, vigas, washing } from "./look";
 
@@ -105,7 +106,7 @@ export function row(k: Kit): Row {
   mass(k, { x0, x1, z0: -2.5, z1: 10, floors: 2, style: earth(0, { upper: EARTH[3]! }), faces: ["x+", "x-", "z+", "z-"], doors: [["x+", 5.4]], gaps: [["x+", 0, 2.4], ["x+", 6.3, 3], ["z-", -11.6, 2.4], ["z+", -11.6, 2.4]] }); bay(k, "x+", x1, 3.4, 9.4, S, 1.2, earth(5, { wall: EARTH[4]! }));
   mass(k, { x0, x1, z0: -19, z1: -2.5, floors: 1, style: chalk(3), faces: ["x+"], bare: ["x-", "z-", "z+"], doors: [["x+", -7.4], ["x+", -14.4]], gaps: [["x+", -11, 2.4]] }); vigas(facing(k, "x+", x1), -19, -2.6, S);
   gateway(facing(k, "x+", x1), -21, 0, 3.6, 3.2, { m: paint("limewash", 0xf6ead0), trim: paint("sandstone", 0xfff4e4) }); k.slab("limewash", -7.3, -7, S - 0.3, S + 0.62, -23, -19, { ...flat, tint: 0xf6ead0 }); for (const [a, b] of [[-23, -22.8], [-19.2, -19]] as const) k.slab("limewash", -7.5, -7, 0, S, a, b, { ...flat, tint: 0xf6ead0 });
-  const inn = building(k, { x0, x1, z0: -50, z1: -23, floors: 2, style: chalk(0, { upper: paint("plaster", 0xfff4e6) }), doors: [["x+", -30], ["z-", -11], ["x-", -32, 1, wide], ["z+", -14, 1, wide]], windows: [["x+", -26, 1], ["x+", -36.4, 1], ["x+", -42, 1]], blank: ["x-"], stairs: [{ side: "x-", from: -47.6, toward: "+" }], walls: [["x", -39.4, [-12]]], dress: ["home", "bedroom"], gaps: [["x+", -34, 2.4], ["x-", -28, 2.4]], head: "hut" }); vigas(facing(k, "x+", x1), -50, -23, TOP); screenBox(facing(k, "x+", x1), -31, S + 0.75, 2.2, 1.9, 0.8, 0x5a98a0); screenBox(facing(k, "x+", x1), -46.6, S + 0.75, 1.8, 1.9, 0.8, 0x5a98a0); barrel(k, "x", -46.6, 4.6, -13.6, -7.6, TOP, 1.7); tiled(facing(k, "x+", x1), -49.6, -23.4, S - 0.2, 3); seen(k, (g) => teaParty(g, [-11.7, 0.012, -35.9], 1.4, "blue", [0x3f7a8a, 0xe0d0b0, 0x2a5a78])); return { tea, home, inn };
+  const inn = building(k, { x0, x1, z0: -50, z1: -23, floors: 2, style: chalk(0, { upper: paint("plaster", 0xfff4e6) }), doors: [["x+", -30], ["z-", -11], ["x-", -32, 1, wide], ["z+", -14, 1, wide]], windows: [["x+", -26, 1], ["x+", -36.4, 1], ["x+", -42, 1]], blank: ["x-"], stairs: [{ side: "x-", from: -47.6, toward: "+" }], walls: [["x", -39.4, [-12]]], dress: ["home", "bedroom"], gaps: [["x+", -34, 2.4], ["x-", -28, 2.4]], head: "hut" }); vigas(facing(k, "x+", x1), -50, -23, TOP); screenBox(facing(k, "x+", x1), -31, S + 0.75, 2.2, 1.9, 0.8, 0x5a98a0); screenBox(facing(k, "x+", x1), -46.6, S + 0.75, 1.8, 1.9, 0.8, 0x5a98a0); barrel(k, "x", -46.6, 4.6, -13.6, -7.6, TOP, 1.7); tiled(facing(k, "x+", x1), -49.6, -23.4, S - 0.2, 3); seen(k, (g) => teaParty(g, [-11.7, 0.012, -35.9], 1.4, "blue", [0x3f7a8a, 0xe0d0b0, 0x2a5a78])); seen(k, () => { for (const b of [tea, home, inn]) weatherHouse(b, { ...AGE, sides: ["x+", "x-", "z-", "z+"], hidden: b === tea ? [["z-", -13.8, -8.6]] : b === home ? [["z+", -13.8, -8.6]] : [] }); }); return { tea, home, inn };
 }
 /** Out of the north yard and round to the covered ways. */
 export function northLane(k: Kit) {

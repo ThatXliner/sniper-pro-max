@@ -1,3 +1,4 @@
+import { weatherHouse } from "../../parts/wear";
 import type { Kit } from "../../kit";
 import { building, mass, type Built } from "../../parts/buildings";
 import { on, paint } from "../../parts/forms";
@@ -8,7 +9,7 @@ import { rail, ramp, stairs, takeoff } from "../../parts/ways";
 import { barrels, crates, pallet, sandbags, level, stall } from "../../parts/yard";
 import { boxTruck, car } from "../../parts/vehicles";
 import { instead, pare, seen, under } from "../../parts/hand";
-import { basin, fallen, inside, kilim, lathed, onFloor, round, tyres, without } from "./craft";
+import { AGE, basin, fallen, inside, kilim, lathed, onFloor, round, tyres, without } from "./craft";
 import { barrel, bay, halfBuilt, porch, screenBox, teeth, tinShade } from "./houses";
 import { carpet, chalk, earth, EARTH, facing, gateLeaf, HIGH, jars, NORTH_CLOTH, RED, S, sails, SOUTH_CLOTH, tiled, TOP, vigas, washing } from "./look";
 
@@ -37,7 +38,7 @@ export function blocks(k: Kit): Blocks {
   k.slab("cobble", 11.6, 30, -0.1, 0.012, 6.5, 9.5, { ...flat, tint: 0xfff4e4 }); k.slab("sandstone", 11.6, 13, 0, HIGH, 6.5, 9.5, { ...flat, tint: 0xf4dcbc }); stairs(k, 13 + 1.42 * HIGH, 0, 8, "x-", 2.9, HIGH, { m: paint("sandstone", 0xf4dcbc), rails: [] }); sails(k, 21.4, 29.6, 6.7, 9.3, 5.4, SOUTH_CLOTH, 0.4); for (const x of [21.4, 29.6]) k.box("wood", x, 5.2, 8, 0.12, 0.14, 3, { ...flat, solid: false, tint: 0xb08860 }); jars(k, 28.8, 0, 9, 3); carpet(facing(k, "z-", 9.5), 19.4, 3.4, 1.5, 2, RED, "red", -1.75);
   const customs = building(k, { x0: 7.6, x1: 19, z0: -50, z1: -30, y: HIGH, floors: 2, style: chalk(3, { wall: paint("limewash", 0xf0e6d4), upper: paint("plaster", 0xfff4e6), roof: { kind: "hip", m: paint("terracotta", 0xffc8a8), pitch: 0.42, over: 0.6 } }), doors: [["x+", -34], ["x+", -46], ["z-", 15.6]], windows: [["x-", -34, 1], ["x-", -40, 1], ["z+", 11, 1], ["x+", -40, 1], ["z+", 14.6, 0]], stairs: [{ side: "x-", from: -47.6, toward: "+" }], walls: [["x", -41, [15]]], dress: ["office", "office"] });
   k.slab("limewash", 7.6, 19, 0, HIGH - 0.02, -50, -30, { ...flat, tint: 0xf4ecdc }); tiled(facing(k, "z+", -30), 8.2, 18.4, HIGH + S - 0.15, 3); tiled(facing(k, "x+", 19), -49.6, -30.4, HIGH + S - 0.15, 3); signboard(facing(k, "z+", -30), "CUSTOMS", 13.2, HIGH + S + 2, 0.7, { board: paint("wood", 0x2f7fa8), ink: 0xf8f0dc }); vigas(facing(k, "x-", 7.6), -50, -30, HIGH + TOP);
-  return { press, khan, customs };
+  seen(k, () => { weatherHouse(khan, { ...AGE, sides: ["x+", "z+"] }); weatherHouse(press, { ...AGE, sides: ["x+", "z-"] }); weatherHouse(customs, AGE); }); return { press, khan, customs };
 }
 
 /** The long road up the east side: the doors at its foot, the corner pit, the bridge that never got finished, and the ramp to the plaza. */
