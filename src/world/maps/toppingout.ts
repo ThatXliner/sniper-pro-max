@@ -85,7 +85,7 @@ function bars(k: Kit, x: number, y: number, z: number, long: number, axis: "x" |
 function back(k: Kit): Built {
   const f = firm(), st: Style = { ...CONCRETE, wall: paint("limewash", plan.by(0xe4e0d8, 0xb8c8d0)), door: { ...CONCRETE.door, tint: f.steel } };
   const core = building(k, { x0: -7, x1: 7, z0: 33, z1: 44, floors: 2, style: st, blank: ["x-", "x+", "z-", "z+"], doors: [["z-", 3.4], ["x+", 40.5], ["z+", 0], ["x+", 38.4, 1], ["z+", 1.5, 1]], windows: [["z-", 0, 1, { w: 2.2 }]],
-    stairs: [{ side: "x-", from: 42.9, toward: "-" }], walls: [["z", 0.8, [35.4, 41.6]], ["z", 0.8, [36, 41.6], 1]], dress: ["office", "workshop"], gaps: [["x+", 41, 1.7], ["z-", 0, 3]] });
+    stairs: [{ side: "x-", from: 42.4, toward: "-" }], walls: [["z", 0.8, [35.4, 41.6]], ["z", 0.8, [36, 41.6], 1]], dress: ["office", "workshop"], gaps: [["x+", 41, 1.7], ["z-", 0, 3]] });
   // up from the roof of the core to the crane
   stairs(k, 6.4, CORE, 41, "x+", 1.5, JIB - CORE, { kind: "iron", rails: [1, -1], tint: f.steel }); landing(k, 12.02, 12.52, JIB, 40.2, 41.8, { rails: ["z0", "z1"], tint: f.steel }); for (const z of [40.4, 41.6]) k.box("enamel", 11.9, UP, z, 0.16, JIB - UP - 0.2, 0.16, { tint: f.steel });
   // the slab's edge: shutters with gaps to shoot from, then mesh
