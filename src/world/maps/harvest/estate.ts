@@ -2,7 +2,7 @@
 import type { Kit } from "../../kit";
 import { spirit, standing } from "../../parts/drinks";
 import { beam, on, paint, pole, spot, STONE, type Face, type Rect, type V2, type V3 } from "../../parts/forms";
-import { ends, lathe, luck, near, pare, sizes, turned, under, uneven, type Luck } from "../../parts/hand";
+import { ends, lathe, luck, near, pare, turned, under, uneven, type Luck } from "../../parts/hand";
 import { add, batch, card, cross, limb, mix, noise, rgb, skin, unit } from "../../parts/mesh";
 import { bottle, scrap, write } from "../../parts/odds";
 import { shade } from "../../steelwork";
@@ -10,11 +10,11 @@ import { shade } from "../../steelwork";
 const TAU = Math.PI * 2, IRON = 0x4a4440, OAK = 0xc89a70, BRASS = 0xc0a050;
 const bit = (g: Kit, s: Parameters<Kit["box"]>[0], x: number, y: number, z: number, w: number, h: number, d: number, tint: number, yaw = 0) => g.box(s, x, y, z, w, h, d, { bevel: 0, tint, yaw });
 /** Whatever this builds on `s`, with its picture stretched or shrunk: `u` and `v` times as many of it. */
-function sized(g: Kit, s: Parameters<Kit["box"]>[0], u: number, v: number, make: () => void) { const was = sizes(g).get(s)?.[0] ?? 0; make(); const uv = g.batches.get(s)?.uv ?? []; for (let i = was * 2; i < uv.length; i += 2) { uv[i]! *= u; uv[i + 1]! *= v; } }
+function sized(g: Kit, s: Parameters<Kit["box"]>[0], u: number, v: number, make: () => void) { const was = g.batches.get(s)?.uv.length ?? 0; make(); const uv = g.batches.get(s)?.uv ?? []; for (let i = was; i < uv.length; i += 2) { uv[i]! *= u; uv[i + 1]! *= v; } }
 /** A stick whose ends run into something: four sides and no more. */
 function rung(g: Kit, a: V3, b: V3, w: number, h: number, tint: number, s: Parameters<Kit["box"]>[0] = "wood") {
   const d = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), e = unit(cross(Math.abs(d[1]) > 0.95 ? [0, 0, 1] : [0, 1, 0], d)), f = cross(d, e), L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-  for (const [n, u, p, q] of [[e, f, w, h], [f, [-e[0], -e[1], -e[2]], h, w], [[-e[0], -e[1], -e[2]], [-f[0], -f[1], -f[2]], w, h], [[-f[0], -f[1], -f[2]], e, h, w]] as [V3, V3, number, number][]) { const c = (o: V3, t: number) => add(add(o, n, p / 2), u, (t * q) / 2); g.poly(s, [c(a, -1), c(a, 1), c(b, 1), c(b, -1)].reverse(), n, [[0, 0], [q, 0], [q, L], [0, L]].reverse() as V2[], tint, false, false); }
+  for (const [n, u, p, q] of [[e, f, w, h], [f, [-e[0], -e[1], -e[2]], h, w], [[-e[0], -e[1], -e[2]], [-f[0], -f[1], -f[2]], w, h], [[-f[0], -f[1], -f[2]], e, h, w]] as [V3, V3, number, number][]) { const c = (o: V3, t: number) => add(add(o, n, p / 2), u, (t * q) / 2); g.poly(s, [c(a, -1), c(a, 1), c(b, 1), c(b, -1)], n, [[0, 0], [q, 0], [q, L], [0, L]], tint, false, false); }
 }
 export type Grape = "red" | "white";
 const SKINS: Record<Grape, readonly number[]> = { red: [0x6a2e62, 0x4c2550, 0x7c3a5c, 0x3e2a58], white: [0xc4c458, 0xaeb84e, 0xd0b85a] };

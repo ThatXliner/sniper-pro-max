@@ -216,7 +216,7 @@ function aqueduct(k: Kit) {
   for (const [a, b] of runs) {
     k.slab(stone.surf, AQ - W / 2, AQ + W / 2, crown, DECK, a, b, { tint: stone.tint, bevel: 0.03 });
     // the sides of the channel, knocked down here and there
-    for (const s of [-1, 1]) for (let z = a; z < b - 0.2; z += 1.5) { const e = Math.min(b, z + 1.5), q = noise(z / 3 + s * 7, 3); if (q < 0.28 || Math.min(z - a, b - e) < 1) continue; pare(k, () => k.slab(stone.surf, AQ + s * (W / 2) - s * 0.3, AQ + s * (W / 2), DECK, DECK + (q > 0.62 ? 0.95 : 0.5), z, e, { tint: q > 0.5 ? 0xf0dcc4 : 0xe4d0b8, bevel: 0.03, draw: { min: [0, -0.03, 0] } }), below); }
+    for (const s of [-1, 1]) for (let z = a; z < b - 0.2; z += 1.5) { const e = Math.min(b, z + 1.5), q = noise(z / 3 + s * 7, 3); if (q < 0.28 || Math.min(z - a, b - e) < 1) continue; pare(k, () => k.slab(stone.surf, AQ + s * (W / 2) - s * 0.3, AQ + s * (W / 2), DECK, DECK + (q > 0.62 ? 0.95 : 0.5), z, e, { tint: q > 0.5 ? 0xf0dcc4 : 0xe4d0b8, bevel: 0.03, draw: { min: [0, -0.07, 0] } }), below); }
   }
   for (const c of LOST) { seen(k, (g) => { for (const s of [-1, 1] as const) see.broken(g, AQ, 1.1, crown, c + s * 1.4, s); }); for (const s of [-1, 1]) takeoff(k, [AQ - 0.85, c + s * 1.42], [AQ + 0.85, c + s * 1.42], DECK); for (let i = 0; i < 4; i++) boulder(k, land.at(AQ + k.rand(-2, 2), c + k.rand(-1.6, 1.6)), k.rand(0.5, 0.95), k.rand(0.5, 0.8), { s: "oldBrick", tint: 0xf0d8c0 }); stones(k, land, AQ, c, 3.4, 14, "oldBrick", 0xf0d8c0); }
   // up from the hill, down to the farm

@@ -51,7 +51,8 @@ export function strip<T>(k: Kit, only: SurfaceId, make: () => T, gone: (a: V3, b
 export function pick<T>(k: Kit, make: () => T, gone: (p: V3, n: V3, /** which way it really faces: a chamfer goes by the normal of the side it's on */ face: () => V3) => boolean): T {
   const was = sizes(k), out = make(), p: V3 = [0, 0, 0], n: V3 = [0, 0, 0];
   for (const [s, b] of k.batches) { const [v0, i0] = was.get(s) ?? [0, 0], { idx, pos, nor } = b; if (b.fade || idx.length === i0) continue; let w = i0;
-    for (let i = i0; i < idx.length; i += 3) { const u = idx[i]! * 3, v = idx[i + 1]! * 3, q = idx[i + 2]! * 3; for (let j = 0; j < 3; j++) { p[j] = (pos[u + j]! + pos[v + j]! + pos[q + j]!) / 3; n[j] = nor[u + j]!; } if (gone(p, n, () => unit(cross([pos[v]! - pos[u]!, pos[v + 1]! - pos[u + 1]!, pos[v + 2]! - pos[u + 2]!], [pos[q]! - pos[u]!, pos[q + 1]! - pos[u + 1]!, pos[q + 2]! - pos[u + 2]!])))) continue; for (let j = 0; j < 3; j++) idx[w++] = idx[i + j]!; }
+    let u = 0, v = 0, q = 0; const face = () => unit(cross([pos[v]! - pos[u]!, pos[v + 1]! - pos[u + 1]!, pos[v + 2]! - pos[u + 2]!], [pos[q]! - pos[u]!, pos[q + 1]! - pos[u + 1]!, pos[q + 2]! - pos[u + 2]!]));
+    for (let i = i0; i < idx.length; i += 3) { u = idx[i]! * 3; v = idx[i + 1]! * 3; q = idx[i + 2]! * 3; for (let j = 0; j < 3; j++) { p[j] = (pos[u + j]! + pos[v + j]! + pos[q + j]!) / 3; n[j] = nor[u + j]!; } if (gone(p, n, face)) continue; for (let j = 0; j < 3; j++) idx[w++] = idx[i + j]!; }
     if (w < idx.length) { idx.length = w; squeeze(b, v0, i0); } }
   return out;
 }
@@ -78,18 +79,22 @@ export function repaint(k: Kit, from: SurfaceId, to: SurfaceId) {
 }
 /** Those faces on one surface that the test picks go over to another, in the colour given. */
 export function regrain(k: Kit, from: SurfaceId, to: SurfaceId, tint: V3, which: (p: V3, n: V3) => boolean) {
-  const a = k.batches.get(from); if (!a) return; const b = batch(k, to), f = surfaceOf(from).tile / surfaceOf(to).tile, { idx, pos, nor, uv } = a; let w = 0;
+  const a = k.batches.get(from); if (!a) return; const b = batch(k, to), f = surfaceOf(from).tile / surfaceOf(to).tile, { idx, pos, nor, uv } = a, p: V3 = [0, 0, 0], n: V3 = [0, 0, 0]; let w = 0;
   for (let i = 0; i < idx.length; i += 3) {
-    const t = [idx[i]!, idx[i + 1]!, idx[i + 2]!], q = t[0]! * 3; if (!which([0, 1, 2].map((j) => (pos[t[0]! * 3 + j]! + pos[t[1]! * 3 + j]! + pos[t[2]! * 3 + j]!) / 3) as V3, [nor[q]!, nor[q + 1]!, nor[q + 2]!])) { for (const v of t) idx[w++] = v; continue; }
-    for (const v of t) { b.idx.push(b.pos.length / 3); for (let j = 0; j < 3; j++) { b.pos.push(pos[v * 3 + j]!); b.nor.push(nor[v * 3 + j]!); b.col.push(tint[j]!); } b.uv.push(uv[v * 2]! * f, uv[v * 2 + 1]! * f); if (b.fade) b.fade.push(2); }
+    const x = idx[i]!, y = idx[i + 1]!, z = idx[i + 2]!; for (let j = 0; j < 3; j++) { p[j] = (pos[x * 3 + j]! + pos[y * 3 + j]! + pos[z * 3 + j]!) / 3; n[j] = nor[x * 3 + j]!; } if (!which(p, n)) { idx[w++] = x; idx[w++] = y; idx[w++] = z; continue; }
+    for (const v of [x, y, z]) { b.idx.push(b.pos.length / 3); for (let j = 0; j < 3; j++) { b.pos.push(pos[v * 3 + j]!); b.nor.push(nor[v * 3 + j]!); b.col.push(tint[j]!); } b.uv.push(uv[v * 2]! * f, uv[v * 2 + 1]! * f); if (b.fade) b.fade.push(2); }
   } idx.length = w;
 }
 /** Where two faces of the parts lie in one plane and would flicker, the one on `s` through each of these points goes 4 mm into what it belongs to. */
 export function settle(k: Kit, spots: readonly (readonly [SurfaceId, readonly V3[]])[]) {
+  // one look at each surface for whatever is near any of its points, then the points in their order
+  const near = new Map<SurfaceId, number[]>(); for (const [s] of spots) { const b = k.batches.get(s); if (!b || near.has(s)) continue; const { pos, idx } = b, all = spots.filter((o) => o[0] === s).flatMap((o) => o[1]).sort((c, d) => c[0] - d[0]), N = all.length, xs = all.map((p) => p[0]), ys = all.map((p) => p[1]), zs = all.map((p) => p[2]), found: number[] = [];
+    for (let i = 0; i < idx.length; i += 3) { const u = idx[i]! * 3, v = idx[i + 1]! * 3, w = idx[i + 2]! * 3, a = pos[u]!, c = pos[v]!, d = pos[w]!, x0 = (a < c ? (a < d ? a : d) : c < d ? c : d) - 0.02, x1 = (a > c ? (a > d ? a : d) : c > d ? c : d) + 0.02;
+      for (let e = 0; e < N; e++) { const x = xs[e]!; if (x < x0) continue; if (x > x1) break; const y = ys[e]!, z = zs[e]!, y0 = pos[u + 1]! - y, y1 = pos[v + 1]! - y, y2 = pos[w + 1]! - y, z0 = pos[u + 2]! - z, z1 = pos[v + 2]! - z, z2 = pos[w + 2]! - z; if ((y0 > 0.02 && y1 > 0.02 && y2 > 0.02) || (y0 < -0.02 && y1 < -0.02 && y2 < -0.02) || (z0 > 0.02 && z1 > 0.02 && z2 > 0.02) || (z0 < -0.02 && z1 < -0.02 && z2 < -0.02)) continue; found.push(i); break; } }
+    near.set(s, found); }
   for (const [s, at] of spots) { const b = k.batches.get(s); if (!b) continue; const { pos, idx } = b, left = new Set(at);
-    for (let i = 0; i < idx.length && left.size; i += 3) { const u = idx[i]! * 3, v = idx[i + 1]! * 3, w = idx[i + 2]! * 3, ux = pos[u]!, uy = pos[u + 1]!, uz = pos[u + 2]!;
-      for (const p of left) { let near = true; for (let j = 0; near && j < 3; j++) { const c = p[j]!, d = pos[u + j]!, e = pos[v + j]!, f = pos[w + j]!; near = !((d < c - 0.002 && e < c - 0.002 && f < c - 0.002) || (d > c + 0.002 && e > c + 0.002 && f > c + 0.002)); } if (!near) continue;
-        const n = unit(cross([pos[v]! - ux, pos[v + 1]! - uy, pos[v + 2]! - uz], [pos[w]! - ux, pos[w + 1]! - uy, pos[w + 2]! - uz])); if (Math.abs((p[0] - ux) * n[0] + (p[1] - uy) * n[1] + (p[2] - uz) * n[2]) > 0.0009) continue; const X = Math.abs(n[0]) > 0.7 ? 1 : 0, Y = Math.abs(n[1]) > 0.7 ? 2 : X ? 2 : 1, side = (c: number, d: number) => (pos[d + X]! - pos[c + X]!) * (p[Y]! - pos[c + Y]!) - (pos[d + Y]! - pos[c + Y]!) * (p[X]! - pos[c + X]!), A = side(u, v), B = side(v, w), C = side(w, u);
+    for (const i of near.get(s)!) { const u = idx[i]! * 3, v = idx[i + 1]! * 3, w = idx[i + 2]! * 3, ux = pos[u]!, uy = pos[u + 1]!, uz = pos[u + 2]!, n = unit(cross([pos[v]! - ux, pos[v + 1]! - uy, pos[v + 2]! - uz], [pos[w]! - ux, pos[w + 1]! - uy, pos[w + 2]! - uz])), X = Math.abs(n[0]) > 0.7 ? 1 : 0, Y = Math.abs(n[1]) > 0.7 ? 2 : X ? 2 : 1;
+      for (const p of left) { if (Math.abs((p[0] - ux) * n[0] + (p[1] - uy) * n[1] + (p[2] - uz) * n[2]) > 0.0009) continue; const side = (c: number, d: number) => (pos[d + X]! - pos[c + X]!) * (p[Y]! - pos[c + Y]!) - (pos[d + Y]! - pos[c + Y]!) * (p[X]! - pos[c + X]!), A = side(u, v), B = side(v, w), C = side(w, u);
         if (Math.min(A, B, C) < -1e-6 && Math.max(A, B, C) > 1e-6) continue; left.delete(p);
         // and the other half of its square with it
         const all = new Set([u, v, w]); for (let j = Math.max(0, i - 3); j < Math.min(idx.length, i + 6); j += 3) { const o = [idx[j]! * 3, idx[j + 1]! * 3, idx[j + 2]! * 3]; if (o.filter((c) => all.has(c)).length > 1) for (const c of o) all.add(c); } for (const c of all) for (let j = 0; j < 3; j++) pos[c + j]! -= n[j]! * 0.004; break; } }
