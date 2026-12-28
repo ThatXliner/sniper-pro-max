@@ -53,8 +53,8 @@ function blocks(k: Kit) {
  * The paint has had fifty winters: salt and splashed mud at the foot, rust run down from the gallery's bolts, and the weather side worse than the lee.
  */
 function outside(k: Kit) {
-  const { base, rise, gallery, lamp } = TOWER, deck = base + rise, top = deck + lamp, M = N * 3, face = (y: number) => within(outer(y), N), open = [...new Set(Array.from({ length: N }, (_, i) => holes(i)).flat(2))];
-  coat(k, "paint", 0, 0, [[face(base), base - 0.02], [face(top), top]], { tint: colour, bands: [base + 2.9, base + 5.3, base + 8.3, base + 10.4], cuts: open, sides: M, step: 0.45, foot: base, ledges: [[deck - 0.2, 5.5], [top, 2.2, 0.7]], crease: 0.2, skip: (a, y) => holes(Math.floor((((a % TAU) + TAU) % TAU) / sector)).some(([p, q]) => y > p && y < q) });
+  const { base, rise, gallery, lamp } = TOWER, deck = base + rise, top = deck + lamp, M = N * 2, face = (y: number) => within(outer(y), N), open = [...new Set(Array.from({ length: N }, (_, i) => holes(i)).flat(2))];
+  coat(k, "paint", 0, 0, [[face(base), base - 0.02], [face(top), top]], { tint: colour, bands: [base + 2.9, base + 5.3, base + 8.3, base + 10.4], cuts: open, sides: M, step: 0.7, foot: base, ledges: [[deck - 0.2, 5.5], [top, 2.2, 0.7]], crease: 0.2, skip: (a, y) => holes(Math.floor((((a % TAU) + TAU) % TAU) / sector)).some(([p, q]) => y > p && y < q) });
   // rust from under both ledges, splashed mud, and paint that has let go
   const wall: Drum = { k, x: 0, z: 0, r: face }, clear = (y: number) => (a: number) => holes(Math.floor((((a % TAU) + TAU) % TAU) / sector)).some(([p, q]) => y > p - 0.3 && y < q + 0.1);
   roundStrip(wall, "runoff", deck - 2.7, 2.35, { tint: 0x5a3420, strength: 0.75 }); roundStrip(wall, "runoff", top - 1.4, 1.24, { tint: 0x6a4028, strength: 0.6, skip: clear(top - 1) }); roundStrip(wall, "grime", base - 0.06, 1.1, { tint: 0x4a4030, strength: 0.85, skip: clear(base + 0.5) });

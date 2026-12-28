@@ -2,7 +2,7 @@ import type { Kit, MapPlan } from "../kit";
 import { building, mass, STYLES, type Built, type Style } from "../parts/buildings";
 import { beam, IRON, paint, pole, prism, spot, type V3 } from "../parts/forms";
 import { bush, clump, tufts } from "../parts/green";
-import { instead, luck, pare, seen, stain } from "../parts/hand";
+import { instead, luck, pare, seen } from "../parts/hand";
 import { boulder, ground, hemIn, horizon, noise, smooth, stones } from "../parts/ground";
 import { item, signboard } from "../parts/inside";
 import { lowWall } from "../parts/masonry";
@@ -13,7 +13,7 @@ import { Plan } from "../parts/plan";
 import { fishingBoat, skiff } from "../parts/vehicles";
 import { landing, rail, stairs, takeoff, wallLamp } from "../parts/ways";
 import { barrels, bench, fence, stoneWall } from "../parts/yard";
-import { bared, bed, bollard, bury, chair, davit, flagpole, horn, jaw, log, logbook, pin, pot, quoins, stone, tank, torn, unmet, upturned, washing } from "./lamproom/things";
+import { bared, bed, bollard, bury, chair, davit, flagpole, horn, jaw, log, logbook, pin, pot, quoins, restone, stone, tank, torn, unmet, upturned, washing } from "./lamproom/things";
 import { TOWER, tower } from "./lamproom/tower";
 
 /*
@@ -41,7 +41,10 @@ const BOATS: Style = { ...STYLES.barn, wall: paint("siding", 0xdfe6e4), trim: pa
 const HUT: Style = { ...STYLES.greek, wall: paint("plaster", 0xffffff), trim: paint("concrete", 0xd8dcdc), frame: 0x3a5a6a, storey: 3.2, thick: 0.34, arch: false, base: { ...paint("rubble", 0xd8d4cc), high: 0.6 }, window: { ...STYLES.greek.window, shutters: undefined, boxes: 0 }, door: { kind: "plank", w: 1.4, h: 2.3, tint: 0x3a5a6a }, roof: { kind: "flat", m: paint("concrete", 0xd8dcdc) } };
 
 /** A low wall. The bake knows it in pebbledash; you see the stone it was built of. */
-const dyke = (k: Kit, a: [number, number], b: [number, number], y: number, high?: number) => instead(k, () => lowWall(k, a, b, y, high), (g) => stain(g, () => lowWall(g, a, b, y, high, paint("rubbleWall", 0xf0ece4)), () => [0.84, 0.88, 0.96]));
+const dyke = (k: Kit, a: [number, number], b: [number, number], y: number, high = 0.95) => {
+  restone(k, () => lowWall(k, a, b, y, high), "rubble", "rubbleWall", [0.87, 0.92, 1.02]);
+  seen(k, (g) => g.box("concrete", (a[0] + b[0]) / 2, y + high - 0.13, (a[1] + b[1]) / 2, 0.43, 0.045, Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.03, { yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), solid: false, bevel: 0, tint: 0xa8a294 })); // the bed of mortar the coping lies in
+};
 
 function half(k: Kit) { const h = cottage(k), f = fogSignal(k); seaWall(k); quay(k); yard(k); garden(k); fights(h, f); }
 
@@ -125,24 +128,26 @@ function crop(g: Kit, what: number, x: number) {
 
 /** Out of the wind behind the cottage: cabbages, coal, and somewhere to wake up. */
 function garden(k: Kit) {
-  // nobody can get round the far side of the end wall, or under a coping stone
-  pare(k, () => stoneWall(k, land, [[-17, END], [EAST - 6, END]], { h: 1.5 }), (_x, y, z) => z > 0.5 || y < -0.5); pare(k, () => { stoneWall(k, land, [[-17, END], [-17.6, 28], [-17.6, 19]], { h: 1.4 }); stoneWall(k, land, [[EAST - 6, END], [EAST - 4.6, 28], [EAST - 5.6, 24.6]], { h: 1.4 }); }, (_x, y) => y < -0.5); dyke(k, [-7.4, 27.4], [-13.6, 27.4], 0, 1.5); dyke(k, [4.2, 27.4], [11, 27.4], 0, 1.5);
+  // nobody can get round the far side of the end wall
+  pare(k, () => stoneWall(k, land, [[-17, END], [EAST - 6, END]], { h: 1.5 }), (_x, y, z) => z > 0.5 || y < -0.5); stoneWall(k, land, [[-17, END], [-17.6, 28], [-17.6, 19]], { h: 1.4 }); stoneWall(k, land, [[EAST - 6, END], [EAST - 4.6, 28], [EAST - 5.6, 24.6]], { h: 1.4 }); dyke(k, [-7.4, 27.4], [-13.6, 27.4], 0, 1.5); dyke(k, [4.2, 27.4], [11, 27.4], 0, 1.5);
   for (const [i, x] of [-6, -2.6, 0.8].entries()) instead(k, () => { k.slab("wood", x, x + 2.4, -0.1, 0.28, 31.2, 32.6, { tint: 0xa89070, bevel: 0.02 }); k.slab("soil", x + 0.08, x + 2.32, 0.26, 0.3, 31.28, 32.52, { bevel: 0, solid: false }); for (let i = 0; i < 10; i++) bush(k, [x + 0.3 + (i % 5) * 0.45, 0.28, 31.6 + Math.floor(i / 5) * 0.6], { r: 0.2, h: 0.24, cell: "big", tint: 0xb8d0a0 }); }, (g) => bed(g, x, x + 2.4, 31.2, 32.6, (g) => crop(g, (i + plan.by(0, 1)) % 3, x)));
   quoins(k, () => mass(k, { x0: 11.6, x1: 15, z0: 30, z1: 33.4, floors: 1, style: { ...HOUSE, storey: 2.4 }, faces: ["x-", "x+", "z-", "z+"], blank: ["x-", "x+", "z-", "z+"], doors: [["x-", 31.6]] }), [11.6, 15, 30, 33.4], 0.78, 2.4, HOUSE.trim.tint); item(k, "crates", -12.2, 0, 35.6, Math.PI); item(k, "barrels", 7.4, 0, 35.6, Math.PI); item(k, "sacks", 2.6, 0, 26.05, 0); item(k, "bench", -1, 0, 26.05, 0); k.prop("wooden_ladder", -6.4, 0, 26.2, 0); fence(k, land, [[-15.8, 29.4], [-13, 29.4], [-13, 33]], { kind: "picket", h: 0.9 });
   for (let i = 0; i < 12; i++) { const p: V3 = [-15.8 + (i % 4) * 0.36 + (Math.floor(i / 4) % 2) * 0.18, 0.16 + Math.floor(i / 4) * 0.3, 24]; instead(k, () => k.cyl("bark", ...p, 0.17, 0.17, 1.6, 8, { pitch: Math.PI / 2, tint: 0xd8c0a0 }), (g) => log(g, p, 0.178, 1.6)); } k.prop("tree_stump_01", -13.6, 0, 24.6, 0); ashore(k, [12, 0.45, 26.4], 1.2, plan.by(0xe0dcd0, 0xd9a13a));
 }
 
-/** Where there's a floor over the ground. */
-const FLOORS: ((p: V3) => boolean)[] = [([x, , z]) => Math.hypot(x, z) < 5, ([x, , z]) => x >= -7 && x <= 4 && Math.abs(z) >= 18 && Math.abs(z) <= 26, ([x, , z]) => x >= -18 && x <= -12.6 && Math.abs(z) >= 8 && Math.abs(z) <= 13.6, ([x, , z]) => x >= -19.4 && x <= -10.6 && Math.abs(z) <= 5];
+/** Where there's a floor over the ground, on both sides of the middle. */
+const FLOORS = [[-7, 4, 18, 26], [-18, -12.6, 8, 13.6], [-19.4, -10.6, 0, 5]] as const;
+/** The places nobody sees the ground: deep in the sea, under the tower and its doorstep, and under each floor. One bit each. */
+const hidden = (x: number, y: number, z: number) => { const a = Math.abs(z); let q = +(y < SEA - 0.5) | (x * x + z * z < 25 ? 2 : 0); for (let i = 0; i < 3; i++) { const [x0, x1, z0, z1] = FLOORS[i]!; if (x >= x0 && x <= x1 && a >= z0 && a <= z1) q |= (z < 0 && z0 ? 32 : 4) << i; } return q; };
 function middle(k: Kit) {
   // no ground under a floor or the doorstep, none under the sea, and no grass under solid rock
-  bury(k, () => bared(k, () => land.build(k), ["greyRock", "gravel"]), (a, b, c) => [a, b, c].every((p) => p[1] < SEA - 0.5) || FLOORS.some((f) => [a, b, c].every(f))); tower(k); boathouse(k);
+  bury(k, () => bared(k, () => land.build(k), ["greyRock", "gravel"]), hidden); tower(k); boathouse(k);
   for (const [x, z, r] of pools) { const n = 16; k.poly("river", Array.from({ length: n }, (_, i): V3 => { const a = (-i / n) * Math.PI * 2; return [x + Math.cos(a) * r, POOL - 0.3, z + Math.sin(a) * r]; }), [0, 1, 0], Array.from({ length: n }, (_, i): [number, number] => [Math.cos(i), Math.sin(i)]), 0xffffff, false, false); }
   for (const [s, out] of [[1, "NO VISITORS"], [-1, "ESPECIALLY YOU"]] as const) { const sign = (k: Kit, u: number) => signboard({ k, side: s > 0 ? "z-" : "z+", at: s * 18 }, out, u, 2.72, 0.24, { board: paint("wood", TRIM[s > 0 ? 0 : 1]) }); instead(k, () => sign(k, 0.8), (g) => sign(g, 1.9)); }
   // the rest of the reef, and the coast they'd rather be on
   for (const [x, z, r, h] of [[34, -12, 5, 3], [39, 9, 7, 5], [31, 30, 4, 3], [-38, 22, 5, 4], [-42, -14, 7, 5], [-33, -34, 4, 3], [12, 55, 6, 4], [-14, -56, 7, 5], [48, -36, 9, 8]] as const) boulder(k, [x, SEA - 1.5, z], r, h, { s: "greyRock", tint: 0xc8c4bc }); horizon(k, "sea", { r: 90, y: SEA }); for (let i = 0; i < 26; i++) { const side = i % 4, u = k.rand(-1, 1), x = side < 2 ? u * 24 : (side === 2 ? -27 : 28) + k.rand(-1, 2), z = side < 2 ? (side ? -46 : 46) + k.rand(-2, 3) : u * 42; if (side === 2 && Math.abs(z) < 21) continue; const r = k.rand(1.2, 3.2); boulder(k, [x, SEA - 0.6, z], r, r * k.rand(0.7, 1.2), { s: "greyRock", tint: 0xc4c0b8 }); }
-  bury(k, () => tufts(k, land, [-17, 11.5], [-34, 34], 700, { size: 0.62, ok: (x, z) => { const a = Math.abs(z); return !(x < -10 && a < 5.4) && !(x < -11.2 && a > 7.6 && a < 14) && !(x > -7.2 && x < 9.8 && a > 17.8 && a < 26.2); } }), (a) => Math.hypot(a[0], a[2]) < 5.25, "leaves"); for (let i = 0; i < 60; i++) { const x = k.rand(-17, 11), z = k.rand(19, 34) * (i % 2 ? 1 : -1); if (Math.abs(x + 1.5) > 7) clump(k, land.at(x, z), "flower", 0.7, 0xffd0e0); }
-  unmet(k, [[[-7, 4, 18, 26], 0.38], [[11.6, 15, 30, 33.4], 0.38], [[-18, -12.6, 8, 13.6], 0.34], [[5.6, 9.6, 20, 24.6], 0.34]], SEA - 0.1, [[-WEST - 2, -1.6, -END - 2], [EAST + 2, 21, END + 2]]);
+  bury(k, () => tufts(k, land, [-17, 11.5], [-34, 34], 700, { size: 0.62, ok: (x, z) => { const a = Math.abs(z); return !(x < -10 && a < 5.4) && !(x < -11.2 && a > 7.6 && a < 14) && !(x > -7.2 && x < 9.8 && a > 17.8 && a < 26.2); } }), (x, _y, z) => +(Math.hypot(x, z) < 5.25), "leaves"); for (let i = 0; i < 60; i++) { const x = k.rand(-17, 11), z = k.rand(19, 34) * (i % 2 ? 1 : -1); if (Math.abs(x + 1.5) > 7) clump(k, land.at(x, z), "flower", 0.7, 0xffd0e0); }
+  unmet(k, SEA - 0.1, [[-WEST - 2, -1.6, -END - 2], [EAST + 2, 21, END + 2]]);
   hemIn(k, [-WEST - 0.1, EAST], [-END - 0.3, END + 0.3], 34, -6);
 }
 
