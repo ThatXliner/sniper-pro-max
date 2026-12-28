@@ -2,7 +2,6 @@ import { setSkyTurn } from "./turn";
 import { at as file, stream, streaming } from "./files";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { raise, type Drawn } from "./raise";
 import type { MapDef } from "../world/kit";
@@ -23,6 +22,7 @@ import type { Part } from "../ui/boot";
 import { ready, rehearse, turns } from "./rehearse";
 import { LIE, relief } from "./relief";
 import { isWet, shoreOf } from "./shore";
+import { loadSky } from "./sky";
 import { setSkyHue } from "./rich";
 import { damp, isRough, seaMaterial, setShore, waterMaterial } from "./water";
 import { handled, worn } from "./worn";
@@ -167,7 +167,7 @@ async function swap(next: NonNullable<typeof shown>) {
 }
 
 export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, part?: Part) => void = () => {}): Promise<World> {
-  /* the sky is the biggest file and needs nothing from the map or the bake, so it downloads beside them and not after */ const skyFile = new HDRLoader().loadAsync(file(`/tex/${def.sky.hdr}.hdr`), streaming(file(`/tex/${def.sky.hdr}.hdr`))); skyFile.catch(() => {});
+  /* the sky is the biggest file and needs nothing from the map or the bake, so it downloads beside them and not after */ const skyFile = loadSky(file(`/tex/${def.sky.hdr}.hdr`)); skyFile.catch(() => {});
   const baked = Promise.all([counted(file(`/bake/${def.id}.json`), (r) => r.json()), counted(file(`/bake/${def.id}.bin`), (r) => r.blob().then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()))]); baked.catch(() => {});
   const kit = await raise(def), turn = turns(), group = new THREE.Group(), room = findRoom(kit.soup, def.bounds), floor = layFloor(kit.soup, def), rough = isRough(def), shore = kit.shore && shoreOf(kit.shore); setShore(shore);
   const shape = (b: Drawn) => {
