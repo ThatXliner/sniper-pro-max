@@ -4,7 +4,7 @@ import { building, flatRoof, STYLES } from "../parts/buildings";
 import { beam, paint, pole, prism, solid, type Paint, type V2, type V3 } from "../parts/forms";
 import { birch, broadleaf, bush, cypress, ivy, tufts, flowers } from "../parts/green";
 import { boulder, ground, horizon, stones } from "../parts/ground";
-import { instead, luck, mossy, near, seen, stain, there } from "../parts/hand";
+import { luck, mossy, near, seen, stain, there } from "../parts/hand";
 import { item, signboard } from "../parts/inside";
 import { colonnade, column, curtainWall, lowWall, ruin } from "../parts/masonry";
 import { noise, placed, skin, stick } from "../parts/mesh";
@@ -14,7 +14,7 @@ import { place, Plan, type Spot } from "../parts/plan";
 import { rail, stairs, takeoff, wallLamp } from "../parts/ways";
 import { bench, gravestone } from "../parts/yard";
 import { unseen } from "../shapes";
-import { arched, around, chunk, cut, E, face, flagged, flags, ghost, grain, inWall, N, quoined, reskin, S, spin, swap, TOP as LID, UNDER, W, warp, without } from "./evensong/stone";
+import { arched, around, chunk, cut, E, face, flagged, flags, ghost, grain, instead, inWall, N, quoined, reskin, S, spin, swap, TOP as LID, UNDER, W, ivyRolls, mossed, warp, without } from "./evensong/stone";
 import { bale, candle, cask, chair, cloisterPier, drum, headstone, heap, openBook, pier, ringCross, well } from "./evensong/things";
 
 /*
@@ -54,7 +54,7 @@ function dress(k: Kit, axis: "x" | "z", at: number, u: number, w: number, y0: nu
   seen(k, (g) => {
     const ch = o.ch ?? 0.016, half = thick / 2 + 0.06, n = Math.max(1, Math.round((spring - y0) / 0.42)), p = (spring - y0) / n, l = luck([u, y0, at], 41), tone = () => { const m = l.pick(TRIM); return { ...m, tint: near(l, m.tint, 0.05) }; };
     if (spring - y0 > 0.1) for (const e of [-1, 1]) for (let i = 0; i < n; i++) { const long = (i + (e > 0 ? 1 : 0)) % 2, a = u + e * (w / 2 - 0.04), b = u + e * (w / 2 + (long ? 0.31 : 0.2)); inWall(g, tone(), axis, at, half, [[a, y0 + p * i], [b, y0 + p * i], [b, y0 + p * (i + 1)], [a, y0 + p * (i + 1)]], ch, long ? [0, 1, 2, 3] : [1, 3], o.sides); }
-    arched(g, TRIM.map((m) => ({ ...m, tint: near(l, m.tint, 0.04) })), axis, at, half, Array.from({ length: 13 }, (_, i) => P(i, 0)), 0.04, 0.2, ch);
+    arched(g, TRIM.map((m) => ({ ...m, tint: near(l, m.tint, 0.04) })), axis, at, half, Array.from({ length: 13 }, (_, i) => P(i, 0)), 0.04, 0.2, top - y0 > 6 ? 0 : ch);
   });
 }
 
@@ -251,7 +251,7 @@ function grave(k: Kit, p: V3, yaw: number, kind: "slab" | "cross" | "obelisk" | 
   if (kind !== "round" && kind !== "cross") return gravestone(k, p, yaw, kind, tint);
   // the same rolls it's about to make: how it leans, how wide and how high
   let seed = k["seed"]; const roll = (a: number, b: number) => { seed = (seed * 16807) % 2147483647; return a + ((seed - 1) / 2147483646) * (b - a); }, lean = roll(-0.09, 0.09), w = kind === "round" ? roll(0.27, 0.36) : 0, h = kind === "round" ? roll(0.7, 1.05) : 0, l = luck(p, 58), m = paint(l.one(3) ? "greyRock" : "limewash", near(l, l.pick([0xe0d6c4, 0xd0c8b8, 0xe8dcc8]), 0.05));
-  instead(k, () => gravestone(k, p, yaw, kind, tint), (g) => placed(g, [p[0], p[1] - 0.12, p[2]], yaw, () => stain(g, () => { if (kind === "cross") ringCross(g, m, l); else headstone(g, m, w, h, l, l.pick(WORDS), `${Math.floor(l(1680, 1899))}`); }, mossy(l, 0.1, 1.2, 0.85)), { pitch: lean, roll: lean * 0.5 }));
+  instead(k, () => gravestone(k, p, yaw, kind, tint), (g) => placed(g, [p[0], p[1] - 0.12, p[2]], yaw, () => mossed(g, l, 0.1, 1.2, 0.85, () => { if (kind === "cross") ringCross(g, m, l); else headstone(g, m, w, h, l, l.pick(WORDS), `${Math.floor(l(1680, 1899))}`); }), { pitch: lean, roll: lean * 0.5 }));
 }
 
 /** A dry-stone wall that has settled: no two lengths of it are quite the same height. */
@@ -260,14 +260,14 @@ function dry(k: Kit, line: V2[], o: { h: number; w?: number; ivy?: number; worn?
     const moss = mossy(luck([a[0], 0, a[1]], 63), 0, o.h * 1.1, 0.6); let group = 0, left = 0, off: V2 = [0, 0]; for (let j = 0; j < n; j++) {
       const [x, z] = P((j + 0.5) / n), h = o.h * (1 - (o.worn ?? 0.15) * Math.max(0, noise(x / 3, z / 3) - 0.4)), l = luck([x, 0, z], 59); ghost(k, WORN.surf, [x, -0.3, z, w, h + 0.3, p + 0.01], { yaw, tint: WORN.tint });
       const copes = [0, 1, 2, 3].map((q) => { const [u, v] = P((j + (q + 0.5) / 4) / n), box: [number, number, number, number, number, number] = [u, h - 0.03, v, w * k.rand(0.9, 1.12), k.rand(0.1, 0.2), (p / 4) * 0.94], turn = yaw + k.rand(-0.1, 0.1), roll = k.rand(-0.06, 0.06), tint = k.pick([0xffffff, 0xe8dccc, 0xf4e8d8]); ghost(k, WORN.surf, box, { yaw: turn, roll, solid: false, tint }); return { box, turn, roll, tint }; });
-      seen(k, (g) => stain(g, () => {
+      seen(k, (g) => {
         // each few metres comes from its own part of the scan, and the join is behind a pier
         if (!left) { left = 2 + Math.floor(l(0, 3)); group = j; off = [l(0, 2.6), l(-0.4, 0.4)]; if (j) { const [u, v] = P(j / n); cut(g, WORN.surf, [u, -0.1, v, w + 0.05, h + 0.1, l(0.42, 0.6)], { yaw, tint: near(l, WORN.tint, 0.05), skip: UNDER | blind, off: [l(0, 2.6), l(0, 2.6)], rough: 0.012, l }); } } left--;
-        cut(g, WORN.surf, [x, -0.1, z, w, h + 0.1, p + 0.01], { yaw, tint: near(l, WORN.tint, 0.05), skip: LID | UNDER | blind | (j ? N : 0) | (j < n - 1 ? S : 0), off: [off[0] + (j - group) * p, off[1] + h / 2] });
+        stain(g, () => cut(g, WORN.surf, [x, -0.1, z, w, h + 0.1, p + 0.01], { yaw, tint: near(l, WORN.tint, 0.05), skip: LID | UNDER | blind | (j ? N : 0) | (j < n - 1 ? S : 0), off: [off[0] + (j - group) * p, off[1] + h / 2] }), moss);
         for (const { box, turn, roll, tint } of copes) { const long = p / 4 + l(-0.06, 0.03); cut(g, WORN.surf, [box[0], box[1], box[2], box[3], 0.1 + (box[4] - 0.1) * 0.75, long], { yaw: turn, roll: roll * 1.6, pitch: l(-0.05, 0.05), tint: near(l, tint, 0.1), skip: UNDER | blind, off: [l(0, 2.6), l(0, 2.6)], rough: 0.026, l }); }
-      }, moss));
+      });
     }
-    if (o.ivy) for (let q = 0; q < L - 4; q += 5) if (k.rand() < o.ivy * 1.6) { const [s, f] = [P(q / L), P((q + 4) / L)], c: V2 = [e[0] * w * 0.52, e[1] * w * 0.52], grow = (side: number, from: V2, till: V2) => { const make = () => ivy(k, [from[0] + side * c[0], 0, from[1] + side * c[1]], [till[0] + side * c[0], 0, till[1] + side * c[1]], o.h, { thick: 1.1 }); if (blind && (side > 0 ? blind === E : blind === W)) unseen(k, make); else make(); }; grow(1, f, s); grow(-1, s, f); } }
+    if (o.ivy) for (let q = 0; q < L - 4; q += 5) if (k.rand() < o.ivy * 1.6) { const [s, f] = [P(q / L), P((q + 4) / L)], c: V2 = [e[0] * w * 0.52, e[1] * w * 0.52], grow = (side: number, from: V2, till: V2) => { const make = () => ivy(k, [from[0] + side * c[0], 0, from[1] + side * c[1]], [till[0] + side * c[0], 0, till[1] + side * c[1]], o.h, { thick: 1.1 }); if (blind && (side > 0 ? blind === E : blind === W)) ivyRolls(k, Math.hypot(till[0] - from[0], till[1] - from[1]), o.h, 1.1); else make(); }; grow(1, f, s); grow(-1, s, f); } }
 }
 // ---------------------------------------------------------------- the yard in front, and between the halves
 function yard(k: Kit) {

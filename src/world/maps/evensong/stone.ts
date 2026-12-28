@@ -16,13 +16,14 @@ export interface Cut { yaw?: number; pitch?: number; roll?: number; tint?: numbe
 
 /** A block with square edges, its base at y as with `k.box`, and only the sides you ask for. Two triangles a side. */
 export function cut(g: Kit, s: SurfaceId, [x, y, z, w, h, d]: Box, o: Cut = {}) {
-  const R = new Turned(o.yaw, o.pitch, o.roll), b = batch(g, s), c = linear(o.tint ?? 0xffffff), tile = surfaceOf(s).tile, [ou, ov] = o.off ?? [x + z, y], skip = o.skip ?? 0, cy = y + h / 2, L: V3[] = [], P: V3[] = [], q = o.rough ?? 0, l = o.l;
-  for (let i = 0; i < 8; i++) { const r = () => (q && l ? l(-q, q) : 0), p: V3 = [(i & 1 ? w : -w) / 2 + r(), (i & 2 ? h : -h) / 2 + r(), (i & 4 ? d : -d) / 2 + r()]; L.push(p); P.push([x + R.x(...p), cy + R.y(...p), z + R.z(...p)]); }
+  const R = new Turned(o.yaw, o.pitch, o.roll), b = batch(g, s), c = linear(o.tint ?? 0xffffff), tile = surfaceOf(s).tile, off = o.off, ou = off ? off[0] : x + z, ov = off ? off[1] : y, skip = o.skip ?? 0, cy = y + h / 2, q = o.rough ?? 0, l = q ? o.l : undefined;
+  for (let i = 0; i < 8; i++) { const lx = (i & 1 ? w : -w) / 2 + (l ? l(-q, q) : 0), ly = (i & 2 ? h : -h) / 2 + (l ? l(-q, q) : 0), lz = (i & 4 ? d : -d) / 2 + (l ? l(-q, q) : 0), j = i * 3; LOCAL[j] = lx; LOCAL[j + 1] = ly; LOCAL[j + 2] = lz; PLACED[j] = x + R.x(lx, ly, lz); PLACED[j + 1] = cy + R.y(lx, ly, lz); PLACED[j + 2] = z + R.z(lx, ly, lz); }
   for (let f = 0; f < 6; f++) {
     if (skip & (1 << f)) continue; const ids = CORNERS[f]!, n = NORMALS[f]!, nx = R.x(n[0], n[1], n[2]), ny = R.y(n[0], n[1], n[2]), nz = R.z(n[0], n[1], n[2]), base = b.pos.length / 3, ax = f >> 1; let ua = ax === 0 ? 2 : 0, va = ax === 1 ? 2 : 1; if (o.grain === ua) [ua, va] = [va, ua];
-    for (const i of ids) { const p = P[i]!, t = L[i]!; vertex(b, p[0], p[1], p[2], nx, ny, nz, (t[ua]! + ou) / tile, (t[va]! + ov) / tile, c); } b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    for (let e = 0; e < 4; e++) { const j = ids[e]! * 3; vertex(b, PLACED[j]!, PLACED[j + 1]!, PLACED[j + 2]!, nx, ny, nz, (LOCAL[j + ua]! + ou) / tile, (LOCAL[j + va]! + ov) / tile, c); } b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
 }
+const LOCAL = new Float64Array(24), PLACED = new Float64Array(24);
 const SIDES = CORNERS;
 /** What feet, bullets and the bake know of a box that's drawn some other way: just what `k.box` would have told them, in the same order. */
 export function ghost(k: Kit, s: SurfaceId, [x, y, z, w, h, d]: Box, o: { yaw?: number; pitch?: number; roll?: number; tint?: number; solid?: boolean } = {}) {
@@ -30,6 +31,13 @@ export function ghost(k: Kit, s: SurfaceId, [x, y, z, w, h, d]: Box, o: { yaw?: 
   for (let i = 0; i < 8; i++) { const lx = i & 1 ? hx : -hx, ly = i & 2 ? hy : -hy, lz = i & 4 ? hz : -hz; P.push([x + R.x(lx, ly, lz), cy + R.y(lx, ly, lz), z + R.z(lx, ly, lz)]); }
   for (const q of SIDES) { k.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, hard); k.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, hard); }
 }
+class Nowhere extends Array<number> { override push() { return 0; } }
+const nowhere: Batch = { pos: new Nowhere(), nor: new Nowhere(), uv: new Nowhere(), col: new Nowhere(), idx: new Nowhere() };
+class Unkept extends Map<SurfaceId, Batch> { override get() { return nowhere; } }
+/** Builds for feet, bullets, the bake and the dice, and doesn't so much as work out a picture. */
+export function untold(k: Kit, make: () => void) { const drawn = k.batches; k.batches = new Unkept(); try { make(); } finally { k.batches = drawn; } }
+/** Keeps `was` for feet, bullets, the bake and the dice, and shows `now` in its place. */
+export const instead = (k: Kit, was: () => void, now: (g: Kit) => void) => { untold(k, was); seen(k, now); };
 /** Draws with `now` what `k` would have drawn as a plain box. */
 export const swap = (k: Kit, s: SurfaceId, at: Box, o: { yaw?: number; pitch?: number; roll?: number; tint?: number; solid?: boolean }, now: (g: Kit) => void) => { ghost(k, s, at, o); seen(k, now); };
 
@@ -41,13 +49,16 @@ export function face(g: Kit, m: Paint, pts: V3[], out: V3, uv: V2[]) {
 
 /** A stone set in a wall that runs along `axis`, showing on both sides. `q` is its outline, along the wall and up. `ch` cuts its edges back, so that two of them meet in a groove. `rims` says which of its edges can be seen from the side. 8 triangles plain, 24 with its edges cut. */
 export function inWall(g: Kit, m: Paint, axis: "x" | "z", at: number, half: number, q: readonly V2[], ch: number, rims: readonly number[], sides: readonly number[] = [1, -1]) {
-  const n = q.length, mid: V2 = [q.reduce((s, p) => s + p[0], 0) / n, q.reduce((s, p) => s + p[1], 0) / n], P = (p: V2, o: number): V3 => (axis === "x" ? [p[0], p[1], at + o] : [at + o, p[1], p[0]]), way = (u: number, v: number, o: number): V3 => (axis === "x" ? [u, v, o] : [o, v, u]);
-  const inner = ch ? q.map((p): V2 => [p[0] + Math.sign(mid[0] - p[0]) * Math.min(ch, Math.abs(mid[0] - p[0]) * 0.5), p[1] + Math.sign(mid[1] - p[1]) * Math.min(ch, Math.abs(mid[1] - p[1]) * 0.5)]) : q;
-  for (const e of sides) {
-    face(g, m, inner.map((p) => P(p, e * half)), way(0, 0, e), inner.map((p): V2 => [p[0] + at, p[1]]));
-    if (ch) for (let i = 0; i < n; i++) { const j = (i + 1) % n; face(g, m, [P(q[i]!, e * (half - ch)), P(q[j]!, e * (half - ch)), P(inner[j]!, e * half), P(inner[i]!, e * half)], way((q[i]![0] + q[j]![0]) / 2 - mid[0], (q[i]![1] + q[j]![1]) / 2 - mid[1], e), [[q[i]![0] + at, q[i]![1]], [q[j]![0] + at, q[j]![1]], [inner[j]![0] + at, inner[j]![1]], [inner[i]![0] + at, inner[i]![1]]]); }
+  const n = q.length, b = batch(g, m.surf), tile = surfaceOf(m.surf).tile, c = linear(m.tint), X = axis === "x", h = half - ch; let mu = 0, mv = 0, area = 0; for (let i = 0; i < n; i++) { const p = q[i]!, r = q[(i + 1) % n]!; mu += p[0] / n; mv += p[1] / n; area += p[0] * r[1] - r[0] * p[1]; }
+  // along the wall, up, and out of it: `f` turns the outline the right way round for whichever side it's seen from
+  const put = (u: number, v: number, o: number, nu: number, nv: number, no: number, s: number, t: number) => (X ? vertex(b, u, v, at + o, nu, nv, no, s / tile, t / tile, c) : vertex(b, at + o, v, u, no, nv, nu, s / tile, t / tile, c)), ccw = area > 0 === X, fan = (base: number, k: number, f: boolean) => { for (let i = 1; i < k - 1; i++) if (f) b.idx.push(base, base + i, base + i + 1); else b.idx.push(base, base + i + 1, base + i); };
+  const cu = (p: V2) => (ch ? p[0] + Math.sign(mu - p[0]) * Math.min(ch, Math.abs(mu - p[0]) * 0.5) : p[0]), cv = (p: V2) => (ch ? p[1] + Math.sign(mv - p[1]) * Math.min(ch, Math.abs(mv - p[1]) * 0.5) : p[1]);
+  for (const e of sides) { const base = b.pos.length / 3; for (let i = 0; i < n; i++) { const u = cu(q[i]!), v = cv(q[i]!); put(u, v, e * half, 0, 0, e, u + at, v); } fan(base, n, ccw === e > 0); }
+  for (let i = 0; i < n; i++) {
+    const p = q[i]!, r = q[(i + 1) % n]!, du = r[0] - p[0], dv = r[1] - p[1], L = Math.hypot(du, dv) || 1, s = area > 0 ? 1 : -1, nu = (dv / L) * s, nv = (-du / L) * s;
+    if (ch) for (const e of sides) { const base = b.pos.length / 3, z = Math.SQRT1_2; put(p[0], p[1], e * h, nu * z, nv * z, e * z, p[0] + at, p[1]); put(r[0], r[1], e * h, nu * z, nv * z, e * z, r[0] + at, r[1]); put(cu(r), cv(r), e * half, nu * z, nv * z, e * z, cu(r) + at, cv(r)); put(cu(p), cv(p), e * half, nu * z, nv * z, e * z, cu(p) + at, cv(p)); fan(base, 4, ccw === e > 0); }
+    if (rims.includes(i)) { const base = b.pos.length / 3, v0 = p[0] + p[1]; put(p[0], p[1], -h, nu, nv, 0, -h, v0); put(r[0], r[1], -h, nu, nv, 0, -h, v0 + L); put(r[0], r[1], h, nu, nv, 0, h, v0 + L); put(p[0], p[1], h, nu, nv, 0, h, v0); fan(base, 4, ccw); }
   }
-  for (const i of rims) { const a = q[i]!, b = q[(i + 1) % n]!, L = Math.hypot(b[0] - a[0], b[1] - a[1]), h = half - ch, v0 = a[0] + a[1]; face(g, m, [P(a, -h), P(b, -h), P(b, h), P(a, h)], way((a[0] + b[0]) / 2 - mid[0], (a[1] + b[1]) / 2 - mid[1], 0), [[-h, v0], [-h, v0 + L], [h, v0 + L], [h, v0]]); }
 }
 /** The stones of an arch, cut to a wedge each, along the curve through `pts`. They reach `lip` inside it and `deep` outside. */
 export function arched(g: Kit, m: readonly Paint[], axis: "x" | "z", at: number, half: number, pts: readonly V2[], lip: number, deep: number, ch: number, closed = false) {
@@ -57,31 +68,50 @@ export function arched(g: Kit, m: readonly Paint[], axis: "x" | "z", at: number,
 
 /** Something turned on a lathe, or a square pier with its corners cut off when there's a `corner`. The scan keeps its size. `line` is [radius, height] from the bottom up. */
 export function spin(g: Kit, m: Paint, at: V3, line: readonly V2[], o: { seg?: number; yaw?: number; pitch?: number; roll?: number; /** half of a side less this is where its corners are cut */ corner?: number; tints?: (j: number) => number; off?: number; dent?: (u: number, j: number) => number } = {}) {
-  const b = batch(g, m.surf), R = new Turned(o.yaw, o.pitch, o.roll), tile = surfaceOf(m.surf).tile, sq = o.corner, seg = sq ? 8 : (o.seg ?? 16), off = o.off ?? at[0] * 1.7 + at[2];
-  const round = (i: number, r: number): V2 => { if (!sq) { const a = (i / seg) * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r]; } const c = Math.max(0.001, r - sq), q = [[r, -c], [r, c], [c, r], [-c, r], [-r, c], [-r, -c], [-c, -r], [c, -r]][i % 8]!; return q as V2; };
-  const slopes = line.slice(1).map((q, j): V2 => { const r = q[0] - line[j]![0], y = q[1] - line[j]![1], L = Math.hypot(r, y) || 1; return [y / L, -r / L]; }), wide = Math.max(...line.map((p) => p[0])); let run = 0;
-  for (let j = 0; j + 1 < line.length; j++) {
-    const f = slopes[j]!, c = linear(o.tints?.(j) ?? m.tint), base = b.pos.length / 3, L = Math.hypot(line[j + 1]![0] - line[j]![0], line[j + 1]![1] - line[j]![1]), ends = [j - 1, j + 1].map((e): V2 => { const h = slopes[e]; return h && h[0] * f[0] + h[1] * f[1] > 0.6 ? [f[0] + h[0], f[1] + h[1]] : f; });
-    const put = (i: number, e: number, a: number) => { const [r, y] = line[j + e]!, k = o.dent ? o.dent((i % seg) / seg, j + e) : 1, p = round(i, r), n = ends[e]!, l = Math.hypot(n[0], n[1]) || 1, x = p[0] * k, z = p[1] * k, nx = (Math.cos(a) * n[0]) / l, ny = n[1] / l, nz = (Math.sin(a) * n[0]) / l; vertex(b, R.x(x, y, z) + at[0], R.y(x, y, z) + at[1], R.z(x, y, z) + at[2], R.x(nx, ny, nz), R.y(nx, ny, nz), R.z(nx, ny, nz), ((i / seg) * Math.PI * 2 * wide + off) / tile, (run + e * L + at[1]) / tile, c); };
-    if (sq) for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, q = base + i * 4; put(i, 0, a); put(i, 1, a); put(i + 1, 1, a); put(i + 1, 0, a); b.idx.push(q, q + 1, q + 2, q, q + 2, q + 3); }
-    else { for (let i = 0; i <= seg; i++) { const a = (i / seg) * Math.PI * 2; put(i, 0, a); put(i, 1, a); } for (let i = 0; i < seg; i++) { const q = base + i * 2; if (line[j + 1]![0] > 1e-4) b.idx.push(q, q + 1, q + 3); else b.idx.push(q, q + 1, q + 2); if (line[j]![0] > 1e-4 && line[j + 1]![0] > 1e-4) b.idx.push(q, q + 3, q + 2); } }
-    run += L;
+  const b = batch(g, m.surf), R = o.yaw || o.pitch || o.roll ? new Turned(o.yaw, o.pitch, o.roll) : null, tile = surfaceOf(m.surf).tile, sq = o.corner, seg = sq ? 8 : (o.seg ?? 16), off = o.off ?? at[0] * 1.7 + at[2], [X, Y, Z] = at, circle = sq ? null : ring(seg), eighth = sq ? ring(8) : null;
+  let wide = 0; for (const q of line) wide = Math.max(wide, q[0]); const slope = (j: number): V2 | null => { const p = line[j], q = line[j + 1]; if (!p || !q) return null; const r = q[0] - p[0], y = q[1] - p[1], L = Math.hypot(r, y) || 1; return [y / L, -r / L]; };
+  const put = (px: number, y: number, pz: number, ca: number, n0: number, n1: number, sa: number, u: number, v: number, c: Readonly<V3>) => { const nx = ca * n0, nz = sa * n0; if (R) vertex(b, R.x(px, y, pz) + X, R.y(px, y, pz) + Y, R.z(px, y, pz) + Z, R.x(nx, n1, nz), R.y(nx, n1, nz), R.z(nx, n1, nz), u, v, c); else vertex(b, px + X, y + Y, pz + Z, nx, n1, nz, u, v, c); };
+  let run = 0, before = null as V2 | null, f = slope(0); for (let j = 0; j + 1 < line.length; j++) {
+    const after = slope(j + 1), [r0, y0] = line[j]!, [r1, y1] = line[j + 1]!, c = linear(o.tints?.(j) ?? m.tint), base = b.pos.length / 3, L = Math.hypot(r1 - r0, y1 - y0), blend = (h: V2 | null): V2 => { if (!h || h[0] * f![0] + h[1] * f![1] <= 0.6) return f!; const x = f![0] + h[0], y = f![1] + h[1], q = Math.hypot(x, y) || 1; return [x / q, y / q]; }, [a0, a1] = blend(before), [b0, b1] = blend(after), v0 = (run + Y) / tile, v1 = (run + L + Y) / tile, step = (Math.PI * 2 * wide) / seg / tile, u0 = off / tile;
+    if (sq) for (let i = 0; i < 8; i++) { const ca = eighth![i * 2]!, sa = eighth![i * 2 + 1]!, q = base + i * 4, k = (i + 1) % 8, l0 = Math.max(0.001, r0 - sq), l1 = Math.max(0.001, r1 - sq), sx = OCT[i]!, ex = OCT[k]!; put(sx[0] * r0 + sx[1] * l0, y0, sx[2] * r0 + sx[3] * l0, ca, a0, a1, sa, u0 + i * step, v0, c); put(sx[0] * r1 + sx[1] * l1, y1, sx[2] * r1 + sx[3] * l1, ca, b0, b1, sa, u0 + i * step, v1, c); put(ex[0] * r1 + ex[1] * l1, y1, ex[2] * r1 + ex[3] * l1, ca, b0, b1, sa, u0 + (i + 1) * step, v1, c); put(ex[0] * r0 + ex[1] * l0, y0, ex[2] * r0 + ex[3] * l0, ca, a0, a1, sa, u0 + (i + 1) * step, v0, c); b.idx.push(q, q + 1, q + 2, q, q + 2, q + 3); }
+    else {
+      for (let i = 0; i <= seg; i++) { const ca = circle![i * 2]!, sa = circle![i * 2 + 1]!, k0 = o.dent ? r0 * o.dent((i % seg) / seg, j) : r0, k1 = o.dent ? r1 * o.dent((i % seg) / seg, j + 1) : r1; put(ca * k0, y0, sa * k0, ca, a0, a1, sa, u0 + i * step, v0, c); put(ca * k1, y1, sa * k1, ca, b0, b1, sa, u0 + i * step, v1, c); }
+      for (let i = 0; i < seg; i++) { const q = base + i * 2; if (r1 > 1e-4) b.idx.push(q, q + 1, q + 3); else b.idx.push(q, q + 1, q + 2); if (r0 > 1e-4 && r1 > 1e-4) b.idx.push(q, q + 3, q + 2); }
+    }
+    run += L; before = f; f = after;
   }
+}
+/** Corners of a square with its own corners off, as so much of its half side and so much of that less the cut, for x and then z. */
+const OCT = [[1, 0, 0, -1], [1, 0, 0, 1], [0, 1, 1, 0], [0, -1, 1, 0], [-1, 0, 0, 1], [-1, 0, 0, -1], [0, -1, -1, 0], [0, 1, -1, 0]] as const, rings = new Map<number, Float64Array>();
+const ring = (n: number) => { let q = rings.get(n); if (!q) { q = new Float64Array(n * 2 + 2); for (let i = 0; i <= n; i++) { const a = ((i % n) / n) * Math.PI * 2; q[i * 2] = Math.cos(a); q[i * 2 + 1] = Math.sin(a); } rings.set(n, q); } return q; };
+
+/** `stain` with `mossy`, worked out in numbers, for things with a great many corners. */
+export function mossed(k: Kit, l: Luck, y0: number, high: number, much: number, make: () => void) {
+  const was = sizes(k), s = l(0, 90); make();
+  for (const [q, b] of k.batches) for (let i = (was.get(q)?.[0] ?? 0) * 3; i < b.pos.length; i += 3) { const x = b.pos[i]!, y = b.pos[i + 1]!, t = Math.max(0, Math.min(1, (noise(x * 1.7 + s, b.pos[i + 2]! * 1.7 + y * 2.3) - 0.35) * 1.8)) * Math.max(0.15, 1 - (y - y0) / high) * much; b.col[i] = b.col[i]! * (1 - 0.55 * t); b.col[i + 1] = b.col[i + 1]! * (1 - 0.2 * t); b.col[i + 2] = b.col[i + 2]! * (1 - 0.75 * t); }
+}
+/** Rolls the kit's dice as often as `ivy` over the same ground would, for ivy on a side nobody sees. It has to keep step with `ivy` in parts/green.ts, or everything built after it moves. */
+export function ivyRolls(k: Kit, L: number, h: number, thick = 1) {
+  const s = k.rand(0, 99); for (let i = Math.round(L * h * 4.4 * thick); i > 0; i--) { const u = k.rand(), v = k.rand(); if (v > 0.35 + 0.75 * noise(u * L * 0.6 + s, 2) + 0.2 * (noise(u * L * 2.3, s) - 0.5)) continue; for (let j = 0; j < 7; j++) k.rand(); }
 }
 
 /** Builds, then moves each corner of what it drew a little, the same way for corners that meet, so a block looks broken and not sawn. */
 export function warp(k: Kit, by: number, size: number, make: () => void, only?: SurfaceId) {
-  const was = sizes(k); make(); for (const [s, b] of k.batches) if (!only || s === only) for (let i = (was.get(s)?.[0] ?? 0) * 3; i < b.pos.length; i += 3) { const x = b.pos[i]! / size, y = b.pos[i + 1]! / size, z = b.pos[i + 2]! / size; b.pos[i] = b.pos[i]! + (noise(x + y * 0.7, z + 3) - 0.5) * 2 * by; b.pos[i + 1] = b.pos[i + 1]! + (noise(z + 9, x + y) - 0.5) * by; b.pos[i + 2] = b.pos[i + 2]! + (noise(y - z * 0.6 + 21, x) - 0.5) * 2 * by; }
+  const was = sizes(k); make(); for (const [s, b] of k.batches) if (!only || s === only) for (let i = (was.get(s)?.[0] ?? 0) * 3; i < b.pos.length; i += 3) { const x = b.pos[i]! / size, y = b.pos[i + 1]! / size, z = b.pos[i + 2]! / size; b.pos[i] = b.pos[i]! + Math.sin(x * 2.3 + y * 3.1 + z * 4.7) * by * 0.7; b.pos[i + 1] = b.pos[i + 1]! + Math.sin(z * 2.9 + x * 4.1 - y * 1.7 + 2) * by * 0.4; b.pos[i + 2] = b.pos[i + 2]! + Math.sin(y * 3.7 - z * 2.1 + x * 3.3 + 4) * by * 0.7; }
 }
 /** Builds, then lights each face by the way it really lies, so its edges are sharp. For things made of loose faces, as a box is. */
 export function facet(k: Kit, s: SurfaceId, make: () => void) {
   const b = batch(k, s), i0 = b.idx.length; make(); const { pos: p, nor, idx } = b;
   for (let i = i0; i < idx.length; i += 3) { const [a, c, d] = [idx[i]! * 3, idx[i + 1]! * 3, idx[i + 2]! * 3], u = [p[c]! - p[a]!, p[c + 1]! - p[a + 1]!, p[c + 2]! - p[a + 2]!] as V3, v = [p[d]! - p[a]!, p[d + 1]! - p[a + 1]!, p[d + 2]! - p[a + 2]!] as V3, n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], L = Math.hypot(...n) || 1; for (const q of [a, c, d]) for (let j = 0; j < 3; j++) nor[q + j] = nor[q + j]! * 0.25 + (n[j]! / L) * 0.75; }
 }
-/** A piece of broken masonry lying about: one stone, sawn once and knocked since. 42 triangles, or 10 without its edges. */
-export function chunk(g: Kit, m: Paint, at: V3, size: V3, l: Luck, o: { yaw?: number; pitch?: number; roll?: number; plain?: boolean } = {}) {
-  const r = Math.min(...size), t = { yaw: o.yaw ?? 0, pitch: o.pitch ?? 0, roll: o.roll ?? 0, tint: m.tint };
-  if (o.plain) cut(g, m.surf, [...at, ...size], { ...t, skip: UNDER, off: [l(0, 5), l(0, 5)], rough: r * 0.13, l }); else facet(g, m.surf, () => warp(g, r * 0.2, r * 0.8, () => g.box(m.surf, ...at, ...size, { ...t, solid: false, bevel: r * l(0.07, 0.15) })));
+/** Six stones knocked about in six ways, each 1.4 by 0.8 by 1, worked out the first time one is wanted. Doing it for every stone took longer than the rest of the abbey. */
+let quarry: Batch[] | null = null;
+const cutOnce = () => Array.from({ length: 6 }, (_, i): Batch => { const g = new Kit(); g.drawnOnly = true; facet(g, "limewash", () => warp(g, 0.16, 0.64, () => g.box("limewash", i * 7.3, -0.4, i * 3.1, 1.4, 0.8, 1, { solid: false, bevel: 0.05 + (i % 4) * 0.022 }))); const b = g.batches.get("limewash")!; for (let j = 0; j < b.pos.length; j += 3) { b.pos[j] = b.pos[j]! - i * 7.3; b.pos[j + 2] = b.pos[j + 2]! - i * 3.1; } return b; });
+/** A piece of broken masonry lying about: one stone, sawn once and knocked since. 44 triangles. */
+export function chunk(g: Kit, m: Paint, at: V3, size: V3, l: Luck, o: { yaw?: number; pitch?: number; roll?: number } = {}) {
+  const q = (quarry ??= cutOnce())[Math.floor(l(0, 6))]!, b = batch(g, m.surf), base = b.pos.length / 3, R = new Turned(o.yaw, o.pitch, o.roll), sx = size[0] / 1.4, sy = size[1] / 0.8, sz = size[2], c = linear(m.tint), f = (surfaceOf("limewash").tile / surfaceOf(m.surf).tile) * sz, ou = l(), ov = l(), { pos, nor, uv } = q;
+  for (let i = 0, j = 0; i < pos.length; i += 3, j += 2) { const x = pos[i]! * sx, y = pos[i + 1]! * sy, z = pos[i + 2]! * sz, n0 = nor[i]!, n1 = nor[i + 1]!, n2 = nor[i + 2]!; vertex(b, at[0] + R.x(x, y, z), at[1] + size[1] / 2 + R.y(x, y, z), at[2] + R.z(x, y, z), R.x(n0, n1, n2), R.y(n0, n1, n2), R.z(n0, n1, n2), uv[j]! * f + ou, uv[j + 1]! * f + ov, c); }
+  for (const i of q.idx) b.idx.push(base + i);
 }
 
 /** Builds, then leaves out the triangles `gone` says yes to, going by their three corners. */
@@ -90,8 +120,8 @@ export function without(k: Kit, make: () => void, gone: (s: SurfaceId, b: Batch,
 }
 /** Builds, then draws some of it in other stuff: the scan is put back to its right size and the colour multiplied. */
 export function reskin(k: Kit, make: () => void, to: Partial<Record<SurfaceId, Paint & { /** brighter by this much, for a dark scan */ gain?: number }>>) {
-  const all = k.batches, mine = new Map<SurfaceId, Batch>(); k.batches = mine; try { make(); } finally { k.batches = all; }
-  for (const [s, from] of mine) { const m = to[s], b = batch(k, m?.surf ?? s), base = b.pos.length / 3, f = m ? surfaceOf(s).tile / surfaceOf(m.surf).tile : 1, c = linear(m?.tint ?? 0xffffff); for (const v of from.pos) b.pos.push(v); for (const v of from.nor) b.nor.push(v); for (const v of from.uv) b.uv.push(v * f); for (let i = 0; i < from.col.length; i++) b.col.push(from.col[i]! * c[i % 3]! * (m?.gain ?? 1)); for (const v of from.idx) b.idx.push(v + base); }
+  const all = k.batches, mine = new Map(all); for (const s of Object.keys(to) as SurfaceId[]) mine.delete(s); k.batches = mine; try { make(); } finally { k.batches = all; }
+  for (const [s, from] of mine) { const m = to[s]; if (!m) { if (!all.has(s)) all.set(s, from); continue; } const b = batch(k, m.surf), base = b.pos.length / 3, f = surfaceOf(s).tile / surfaceOf(m.surf).tile, c = linear(m.tint), n = m.gain ?? 1; for (const v of from.pos) b.pos.push(v); for (const v of from.nor) b.nor.push(v); for (const v of from.uv) b.uv.push(v * f); for (let i = 0; i < from.col.length; i++) b.col.push(from.col[i]! * c[i % 3]! * n); for (const v of from.idx) b.idx.push(v + base); }
 }
 
 /** Lays paving on a floor that `make` builds with its top at `y`. The floor's own top drops 2 cm and goes dark, and shows between the flags. */
