@@ -1,11 +1,10 @@
 import type { Kit } from "../../kit";
-import { flat } from "../../shapes";
 import { blend, luck, near, turned } from "../../parts/hand";
 import { mix, rgb, skin, type V2, type V3 } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 import { TAU, barber, dim, ring, round, rosette, wrap } from "./bends";
 import { globe } from "./toys";
-import { lathe, tube } from "./quick";
+import { flat, lathe, tube } from "./quick";
 
 /** What the helter-skelter looks like, about its own middle. `helter` in rides.ts says what's solid, and each of these stands in for one piece of that. */
 const GOLD = 0xe0a63c, RED = 0xc23a30, CREAM = 0xf4e8cc, NAVY = 0x2f4f7c, loose = { solid: false, soup: false } as const;

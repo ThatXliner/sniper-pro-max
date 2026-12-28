@@ -1,12 +1,11 @@
 import type { Kit } from "../../kit";
-import { flat } from "../../shapes";
 import { blend, luck, near, turned, type Luck } from "../../parts/hand";
 import { add, rgb, skin, stick, type V2, type V3 } from "../../parts/mesh";
 import { potPlant, scrap, write } from "../../parts/odds";
 import { TAU, dim } from "./bends";
 import { casement } from "./windows";
 import { globe, notice } from "./toys";
-import { lathe, tube } from "./quick";
+import { flat, lathe, tube } from "./quick";
 
 /** The pay box and the showmen's living wagons, as seen. What's solid is in stands.ts. */
 const GOLD = 0xe0a63c, CREAM = 0xf4e8cc, INK = 0x2a2426, show = { solid: false, bevel: 0 } as const, loose = { solid: false, soup: false } as const;

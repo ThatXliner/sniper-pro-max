@@ -1,5 +1,4 @@
 import type { Kit } from "../../kit";
-import { flat } from "../../shapes";
 import { bell } from "../../parts/bells";
 import { paint, pole, prism, type V2, type V3 } from "../../parts/forms";
 import { limb, mix, rgb, stick } from "../../parts/mesh";
@@ -12,7 +11,7 @@ import { bunch, coconut, floss, globes, jar, notice, shade, tin, toy } from "./t
 import { bulbs, pendant } from "../../parts/inside";
 import { cull } from "./afar";
 import { CREAM, MUSTARD, NAVY, RED, TEAL, lampRow } from "./rides";
-import { instead, lathe, placed, tube } from "./quick";
+import { flat, instead, lathe, placed, tube } from "./quick";
 
 /** What lines the midway, and what the showmen sleep in. All of them stand at `x,z` and look along +z until turned. */
 const show = { solid: false, bevel: 0 } as const, GOLD = 0xe0b04a, TAU = Math.PI * 2;

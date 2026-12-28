@@ -1,9 +1,9 @@
 import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
-import { flat } from "../../shapes";
 import type { Luck } from "../../parts/hand";
 import { add, skin, type V2, type V3 } from "../../parts/mesh";
 import { write } from "../../parts/odds";
+import { flat } from "./quick";
 
 /** Round things that look round: everything here is drawn about the y axis, with the light running smoothly over it. Angles run from +x towards +z. */
 export const TAU = Math.PI * 2;

@@ -1,12 +1,11 @@
 import type { Kit } from "../../kit";
-import { flat } from "../../shapes";
 import { luck, near, turned } from "../../parts/hand";
 import { rgb, type V2, type V3 } from "../../parts/mesh";
 import { duck, mug } from "../../parts/odds";
 import { cull } from "./afar";
 import { TAU, dim } from "./bends";
 import { jar, notice, toy, urn } from "./toys";
-import { lathe, lump } from "./quick";
+import { flat, lathe, lump } from "./quick";
 
 /** What's for sale in the tea tent and what you could win in the arcade. All drawn: the counters are in fairground.ts. */
 const CREAM = 0xf4e8cc, GOLD = 0xe0a63c, INK = 0x2a2426, show = { solid: false, bevel: 0 } as const;

@@ -1,6 +1,6 @@
 import { Turned, linear, vertex, type Batch, type Kit } from "../../kit";
 import { sizes } from "../../parts/hand";
-import { batch } from "../../parts/mesh";
+import { batch, type V3 } from "../../parts/mesh";
 import { surfaceOf } from "../../surfaces";
 import { boxed } from "./quick";
 
@@ -50,9 +50,9 @@ export function cull(k: Kit, make: () => void, gone: (nx: number, ny: number, nz
 }
 /** Whether a face at x,y,z pointing nx,ny,nz is turned from every eye inside the fence. */
 export const away = (nx: number, ny: number, nz: number, x: number, y: number, z: number) => (nx > 0 ? X - x : -X - x) * nx + ((ny > 0 ? HIGH : LOW) - y) * ny + (nz > 0 ? Z - z : -Z - z) * nz <= 0;
-/** Boxes built in here have sharp edges, and the sides `gone` picks out are never drawn at all, which is quicker than taking them away after. What's solid is the same either way. */
+/** Boxes built in here have sharp edges, and the sides and flat faces `gone` picks out are never drawn at all, which is quicker than taking them away after. What's solid is the same either way. */
 export function sides(k: Kit, make: () => void, gone: (nx: number, ny: number, nz: number, x: number, y: number, z: number) => boolean) {
-  const { box } = k;
+  const { box, poly } = k;
   k.box = (s, x, y, z, w, h, d, o = {}) => {
     const R = new Turned(o.yaw, o.pitch, o.roll), half = [w / 2, h / 2, d / 2], cy = y + h / 2, c = linear(o.tint ?? 0xffffff), b = batch(k, s), tile = surfaceOf(s).tile, ways = [R.all(1, 0, 0), R.all(0, 1, 0), R.all(0, 0, 1)];
     for (let ax = 0; ax < 3; ax++) for (let sg = 1; sg > -2; sg -= 2) {
@@ -62,5 +62,6 @@ export function sides(k: Kit, make: () => void, gone: (nx: number, ny: number, n
     }
     if (!k.drawnOnly) boxed(k, s, x, y, z, w, h, d, o);
   };
-  try { make(); } finally { k.box = box; }
+  k.poly = (s, pts, n, uv, tint = 0xffffff, solid = true, soup = true) => { const [nx, ny, nz] = n as V3; if (typeof nx !== "number" || !gone(nx, ny, nz, ...pts[0]!)) return poly.call(k, s, pts, n, uv, tint, solid, soup); if (soup) { const c = linear(tint); for (let i = 1; i < pts.length - 1; i++) k.tri(s, pts[0]!, pts[i]!, pts[i + 1]!, c, solid); } };
+  try { make(); } finally { k.box = box; k.poly = poly; }
 }

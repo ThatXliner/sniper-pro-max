@@ -1,9 +1,8 @@
 import type { Kit } from "../../kit";
-import { flat } from "../../shapes";
 import { blend, luck, near, turned, uneven, type Luck } from "../../parts/hand";
 import { add, hash, mix, rgb, stick, type V2, type V3 } from "../../parts/mesh";
 import { scrap, star, write } from "../../parts/odds";
-import { lathe, lump, tube } from "./quick";
+import { flat, lathe, lump, tube } from "./quick";
 
 /** Prizes, sweets and light bulbs. All only looked at: draw them on the kit that `seen` or `instead` hands you. `p` is what they stand on, and they look along +z of `yaw`. */
 const by = (c: V3, f: number): V3 => [c[0] * f, c[1] * f, c[2] * f];

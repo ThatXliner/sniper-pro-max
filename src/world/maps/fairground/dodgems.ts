@@ -1,5 +1,4 @@
 import type { Kit } from "../../kit";
-import { flat } from "../../shapes";
 import { blend, luck, near, turned, type Luck } from "../../parts/hand";
 import { hash, hoop, loft, mix, noise, rgb, skin, stick, type V2, type V3 } from "../../parts/mesh";
 import { mug, write } from "../../parts/odds";
@@ -7,7 +6,7 @@ import { cull } from "./afar";
 import { TAU, dim } from "./bends";
 import { casement } from "./windows";
 import { globes, notice } from "./toys";
-import { DYES, lathe, stamp, tube } from "./quick";
+import { DYES, flat, lathe, stamp, tube } from "./quick";
 
 /** What the dodgems look like. What's solid is in rides.ts. */
 const GOLD = 0xe0a63c, INK = 0x1c1512, CHROME = 0xb8c0c4, loose = { solid: false, soup: false } as const, show = { solid: false, bevel: 0 } as const;

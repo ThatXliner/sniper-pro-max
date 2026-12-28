@@ -1,10 +1,9 @@
 import type { Kit } from "../../kit";
-import { flat } from "../../shapes";
 import { DRINK_PARTS, DRINK_SHEET } from "../../marks";
 import { blend, luck, near, type Luck } from "../../parts/hand";
 import { cross, mix, rgb, sub, unit, type V2, type V3 } from "../../parts/mesh";
 import { scrap, write } from "../../parts/odds";
-import { DYES, lathe, lump, stamp, tube } from "./quick";
+import { DYES, flat, lathe, lump, stamp, tube } from "./quick";
 
 /*
  * The penny arcade's machines. Only the picture: `machine` in stands.ts keeps the plain box that stops you.

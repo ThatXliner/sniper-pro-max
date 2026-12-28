@@ -1,12 +1,19 @@
 import { Kit, linear, Turned, vertex, type Batch } from "../../kit";
 import { seen, sizes, within, type Lathe } from "../../parts/hand";
 import { batch, mix, rgb, type V2, type V3 } from "../../parts/mesh";
+import * as shapes from "../../shapes";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
 
 /** The same shapes as `lathe` and `limb` in parts/, made in less time and with fewer corners, because neighbouring faces share theirs. And two ways to build less: things that come in dozens are made once and set down many times, and what's only there for the bake isn't drawn first. */
 const rounds: Float64Array[] = [];
 /** Cosine and sine for each of `n` sides, and the first again at the end. */
 const round = (n: number) => { let r = rounds[n]; if (!r) { rounds[n] = r = new Float64Array(n * 2 + 2); for (let i = 0; i <= n; i++) { const a = ((i % n) / n) * Math.PI * 2; r[i * 2] = Math.cos(a); r[i * 2 + 1] = Math.sin(a); } } return r; };
+/** `flat` from shapes.ts. */
+export function flat(g: Kit, s: SurfaceId, pts: V3[], tint = 0xffffff, solid = true) {
+  if (!g.drawnOnly) return shapes.flat(g, s, pts, tint, solid);
+  const a = pts[0]!, b = pts[1]!, c = pts[2]!, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, L = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, x = Math.abs(nx), y = Math.abs(ny), z = Math.abs(nz), B = batch(g, s), base = B.pos.length / 3, tile = surfaceOf(s).tile, k = linear(tint), i = x > y && x > z ? 2 : 0, j = i || y <= z ? 1 : 2;
+  for (const p of pts) vertex(B, p[0], p[1], p[2], nx / L, ny / L, nz / L, p[i]! / tile, p[j]! / tile, k); for (let q = 1; q < pts.length - 1; q++) B.idx.push(base, base + q, base + q + 1);
+}
 /** `lathe` from parts/hand.ts. */
 export function lathe(g: Kit, s: SurfaceId, at: V3, line: readonly V2[], o: Lathe = {}) {
   const b = batch(g, s), N = o.seg ?? 8, T = round(N), R = new Turned(o.yaw, o.pitch, o.roll), tint = typeof o.tint === "function" ? o.tint : null, plain = tint ? null : linear((o.tint as number | undefined) ?? 0xffffff), last = line.length - 1, from = o.from ?? 0, way: V2[] = [];

@@ -1,12 +1,11 @@
 import type { Kit } from "../../kit";
-import { flat } from "../../shapes";
 import { blend, luck, near, type Luck } from "../../parts/hand";
 import { add, loft, mix, noise, rgb, skin, stick, type V2, type V3 } from "../../parts/mesh";
 import { duck, write } from "../../parts/odds";
 import { carousel } from "../../parts/yard";
 import { TAU, dim, ring, rosette, wrap } from "./bends";
 import { globe } from "./toys";
-import { instead, lathe, placed, tube } from "./quick";
+import { flat, instead, lathe, placed, tube } from "./quick";
 
 /** The gallopers: the shared `carousel` for feet and bullets, and these in its place to look at. Everything stands where it stood. */
 const GOLD = 0xe0a63c, BLUE = 0x2f5f7f, INK = 0x1c1512, R = 4.4, loose = { solid: false, soup: false, crease: -0.5 } as const;

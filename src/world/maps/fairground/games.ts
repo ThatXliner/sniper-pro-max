@@ -1,11 +1,10 @@
 import type { Kit } from "../../kit";
-import { flat } from "../../shapes";
 import { luck, near, turned, type Luck } from "../../parts/hand";
 import { mix, rgb, type V2, type V3 } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 import { TAU, barber, canopy, dim, ring, round, wrap } from "./bends";
 import { globe, jar, notice, toy } from "./toys";
-import { lathe, tube } from "./quick";
+import { flat, lathe, tube } from "./quick";
 
 /** The hoopla and the strength machine, as seen. What's solid is in stands.ts. */
 const GOLD = 0xe0a63c, CREAM = 0xf4e8cc, INK = 0x2a2426, show = { solid: false, bevel: 0 } as const;
