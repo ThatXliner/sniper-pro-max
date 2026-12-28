@@ -14,7 +14,8 @@ import { CREAM, HELTER, MUSTARD, NAVY, RED, TEAL, dodgems, helter, tentTop } fro
 import { balloons, booth, bunting, cableRun, festoon, hoopla, living, machine, payBox, roped, striker } from "./fairground/stands";
 import { gallopers } from "./fairground/gallopers";
 import { afar, cull } from "./fairground/afar";
-import { prizes, tea } from "./fairground/indoors";
+import { flames, prizes, tea } from "./fairground/indoors";
+import { washing } from "./fairground/wagons";
 import { globe, shade } from "./fairground/toys";
 
 /*
@@ -44,7 +45,7 @@ function arcade(k: Kit): Built {
   for (let i = 0; i < 4; i++) { machine(k, -13.6, 15 + i * 0.9, Math.PI / 2, i); machine(k, -13.68, 15 + i * 0.9, -Math.PI / 2, i + 2); } for (let i = 0; i < 3; i++) machine(k, -9.32, 15.4 + i * 0.85, -Math.PI / 2, i + 1); for (let i = 0; i < 3; i++) machine(k, -17.4 + i * 0.86, 20.68, Math.PI, i + 3, i === 1);
   k.slab("wood", -11.8, -11, 0, 0.9, 11.1, 12.9, { tint: 0xb08860, bevel: 0.02 }); k.slab("paint", -11.9, -10.9, 0.9, 0.97, 11, 13, { tint: CREAM, bevel: 0.02 }); k.prop("CoffeeCart_01", -18.6, 0, 11.6, 0); k.prop("metal_trash_can", -16.3, 0, 11.2, 0);
   for (const [x, z] of [[-16, 13], [-11.4, 14], [-11.4, 18.6], [-16, 18]] as const) { instead(k, () => { k.cyl("enamel", x, 3.2, z, 0.24, 0.08, 0.2, 12, { solid: false, tint: RED }); k.cyl("lampWarm", x, 3.16, z, 0.07, 0.07, 0.08, 8, { solid: false }); }, (g) => shade(g, x, ARCADE - 0.2, z, 0.2, 0.26, RED, luck([x, 3, z], 41))); k.lamp([x, 2.7, z], 0xffc890, 15, 8); }
-  seen(k, (g) => { prizes(g, -9.3, 20.7); for (const [side, at, id, u, y] of [["z+", 10.9, "dancing", -17.4, 1.75], ["z+", 10.9, "pigeons", -19.4, 1.8], ["z-", 20.7, "nobody", -18.6, 2.1]] as const) poster({ k: g, side, at }, id, u, y, 1.7); });
+  seen(k, (g) => { prizes(g, -9.3, 20.7); for (const [side, at, id, u, y] of [["z+", 10.9, "dancing", -17.4, 1.75], ["z+", 10.9, "pigeons", -19.4, 1.8], ["z-", 20.7, "nobody", -16.5, 2.55]] as const) poster({ k: g, side, at }, id, u, y, 1.7); });
   // on the roof: the showman's chair, and boards to lie behind
   k.prop("plastic_monobloc_chair_01", -11.4, ARCADE, 17.6, 1); k.prop("plastic_crate_02", -12.2, ARCADE, 18.2, 0.4); k.slab("siding", -16.4, -13, ARCADE, ARCADE + 0.95, 15.6, 15.75, { tint: 0xd8c8a8, bevel: 0.01 }); for (const x of [-16, -13.4]) k.box("wood", x, ARCADE, 16.1, 0.09, 0.9, 0.7, { solid: false, pitch: -0.5 }); bunting(k, [-9.1, ARCADE + 0.9, 11], [-9.1, ARCADE + 0.9, 20.8], 0.2);
   return b;
@@ -74,9 +75,9 @@ function midway(k: Kit) {
 /** Behind the stalls: where the showmen live, and what the electric comes out of. */
 function lane(k: Kit) {
   living(k, 19, 9.6, 0, plan.by(0x9c2f2c, 0x24605c), MUSTARD); parked(k, 18.8, 19.6, 0, () => boxTruck(k, [18.8, 0, 19.6], Math.PI, { tint: plan.by(RED, NAVY), box: plan.by(0xf0dcb0, 0xd0e0dc), open: true }));
-  cull(k, () => campfire(k, [16.6, 0, 14.6]), (_x, ny, _z, _u, y) => ny < -0.25 && y < 0.2); k.prop("plastic_monobloc_chair_01", 17.6, 0, 15.3, -2.2); k.prop("plastic_monobloc_chair_01", 15.6, 0, 15.3, 2.4); k.prop("wooden_crate_02", 16.9, 0, 13.4, 1.2);
+  cull(k, () => campfire(k, [16.6, 0, 14.6]), (_x, ny, _z, _u, y) => ny < -0.25 && y < 0.2); seen(k, (g) => flames(g, [16.6, 0, 14.6])); k.prop("plastic_monobloc_chair_01", 17.6, 0, 15.3, -2.2); k.prop("plastic_monobloc_chair_01", 15.6, 0, 15.3, 2.4); k.prop("wooden_crate_02", 16.9, 0, 13.4, 1.2);
   k.prop("portable_generator", 14.4, 0, 13.6, 0.1); cableRun(k, [[14.4, 13.9], [14.1, 15.6], [14.5, 18], [14, 20.4], [14.3, 23]]); k.prop("small_lpg_tank", 13.95, 0, 12.6, 0); cull(k, () => crates(k, [14.6, 0, 24.6], 0.2, 4), (_x, ny, _z, _u, y) => ny < -0.9 && y < 1.2); landing(k, 13.7, 15.2, 1.5, 19.3, 21, { kind: "wood", legs: 0 });
-  roped(k, () => void k.cable([17.4, 2.3, 12.8], [20.6, 2.1, 14.4], 0.1)); k.box("wood", 20.6, 0, 14.4, 0.09, 2.2, 0.09, { solid: false }); k.drape([17.8, 2.22, 13], [18.7, 2.15, 13.45], [18.7, 1.3, 13.45], [17.8, 1.35, 13], 0.06, [CREAM]); k.drape([19, 2.12, 13.6], [20, 2.1, 14.1], [20, 1.1, 14.1], [19, 1.15, 13.6], 0.06, [plan.by(RED, TEAL), CREAM], 5);
+  roped(k, () => void k.cable([17.4, 2.3, 12.8], [20.6, 2.1, 14.4], 0.1)); k.box("wood", 20.6, 0, 14.4, 0.09, 2.2, 0.09, { solid: false }); instead(k, () => { k.drape([17.8, 2.22, 13], [18.7, 2.15, 13.45], [18.7, 1.3, 13.45], [17.8, 1.35, 13], 0.06, [CREAM]); k.drape([19, 2.12, 13.6], [20, 2.1, 14.1], [20, 1.1, 14.1], [19, 1.15, 13.6], 0.06, [plan.by(RED, TEAL), CREAM], 5); }, (g) => washing(g, [17.4, 2.3, 12.8], [20.6, 2.1, 14.4], 0.1, plan.side > 0 ? RED : TEAL, CREAM));
   k.lamp([16.4, 2.6, 11], 0xffc070, 9, 8); k.lamp([16.4, 2.4, 23], 0xffc070, 9, 8);
 }
 

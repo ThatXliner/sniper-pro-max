@@ -8,11 +8,11 @@ import { scrap, star, write } from "../../parts/odds";
 const by = (c: V3, f: number): V3 => [c[0] * f, c[1] * f, c[2] * f];
 const INK = 0x1c1512;
 
-/** A round bulb in its holder, instead of a glowing cube. `n` points out of the wall. 35 triangles. */
+/** A round bulb in its holder, instead of a glowing cube. `n` points out of the wall. 42 or 56 triangles. */
 export function globe(g: Kit, p: V3, r: number, n: V3 = [0, 1, 0]) {
-  const pitch = Math.acos(Math.max(-1, Math.min(1, n[1]))), yaw = Math.atan2(n[0], n[2]);
-  lathe(g, "lampWarm", p, [[r * 0.62, -r * 0.78], [r, 0.05 * r], [r * 0.66, r * 0.78], [0, r * 1.08]], { seg: 5, yaw, pitch });
-  lathe(g, "rubber", p, [[r * 0.72, -r * 1.5], [r * 0.66, -r * 0.62]], { seg: 5, yaw, pitch, tint: 0x8a7a68 });
+  const pitch = Math.acos(Math.max(-1, Math.min(1, n[1]))), yaw = Math.atan2(n[0], n[2]), seg = Math.abs(n[1]) < 0.5 ? 8 : 6; // rounder where it faces you
+  lathe(g, "lampWarm", p, [[r * 0.62, -r * 0.78], [r, 0.05 * r], [r * 0.66, r * 0.78], [0, r * 1.08]], { seg, yaw, pitch });
+  lathe(g, "rubber", p, [[r * 0.72, -r * 1.5], [r * 0.66, -r * 0.62]], { seg, yaw, pitch, tint: 0x8a7a68 });
 }
 /** Bulbs along a line. The same places as the cubes they stand in for. */
 export function globes(g: Kit, a: V3, b: V3, gap: number, r = 0.043, n: V3 = [0, 1, 0]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), c = Math.max(1, Math.round(L / gap)); for (let i = 0; i <= c; i++) { const t = i / c; globe(g, [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)], r, n); } }
