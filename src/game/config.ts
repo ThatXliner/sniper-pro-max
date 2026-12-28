@@ -316,19 +316,20 @@ export interface BotSkill {
   /** 0 to 1, how often it moves on to somewhere else when a peek ends, rather than ducking back and peeking the same spot again. Left out, it moves on now and then, more once you've gone quiet */ roam?: number;
   /** what it does on legs like yours: footwork.ts. With none it walks, sprints and crouches, and hops only to get over something it has caught on */ moves: readonly Trick[];
   /** 0 to 1, the share of its scoped shots it stands still for, moving only between them. The rest it takes on the run. Anything without a scope fires on the run at every level */ steady: number;
+  /** how quickly it picks out somebody in view who isn't drawing the eye, 1 for an ordinary player. What it can see doesn't change, only how soon it notices */ eyes: number;
   craft?: Craft;
   /** what it has become by the time you reach `GROWN`, for the numbers that change. Below that it's partway there */ grown?: Grown;
 }
-type Grown = { steady?: number; react?: number; aim?: number; settle?: number; peek?: number; wits?: number; mixed?: Partial<NonNullable<BotSkill["mixed"]>>; craft?: Partial<Craft> };
+type Grown = { steady?: number; eyes?: number; react?: number; aim?: number; settle?: number; peek?: number; wits?: number; mixed?: Partial<NonNullable<BotSkill["mixed"]>>; craft?: Partial<Craft> };
 /** Easiest first, the way the menu shows them. */
 export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: string }> = {
-  ducks: { name: "Sitting ducks", react: 9, aim: 8, settle: 9, shoots: false, assist: 0.075, peek: 20, camp: 999, push: 0, rally: 99, frags: false, wits: 0, fight: 0, moves: [], steady: 1, blurb: "They stand there. Nobody shoots back." },
-  braindead: { name: "Braindead", react: 1.8, aim: 14, settle: 2.8, shoots: true, assist: 0.075, peek: 1.5, camp: 6, push: 1, rally: 9, frags: false, wits: 0.3, fight: 0, moves: [], steady: 1, blurb: "They stroll about and mostly miss." },
-  chill: { name: "Chill", react: 1.2, aim: 9, settle: 3.2, shoots: true, assist: 0.04, peek: 1.4, roam: 0.15, camp: 4, push: 2, rally: 8, frags: true, wits: 0.6, fight: 0, moves: [], steady: 1, blurb: "They shoot back, but they won't dodge." },
-  normal: { name: "Normal", react: 1.1, aim: 8.3, settle: 2.9, shoots: true, assist: 0, peek: 1.15, camp: 4, push: 2, rally: 6, frags: true, wits: 0.7, fight: 0.95, mixed: { low: 0.35, high: 0.55, sweaty: 0.1 }, moves: BASICS, steady: 0.95, grown: { steady: 0.75, react: 1, aim: 7.5, settle: 2.6, wits: 0.8, mixed: { low: 0.5, high: 0.7, sweaty: 0.2 } }, blurb: "They run, climb and slide like you do." },
-  sharp: { name: "Sharp", react: 0.75, aim: 5.6, settle: 1.8, shoots: true, assist: 0, peek: 0.85, camp: 3, push: 3, rally: 3.5, frags: true, wits: 0.97, fight: 0.97, moves: EVERYTHING, steady: 0.7, craft: { quickest: 0.5, gap: 15, cook: 0, bait: 0.15, punish: 0.35, trade: 0.35, leap: 0.1, pairs: false, listen: 0, read: 0, hold: 0.1, track: 0 }, grown: { steady: 0.45, react: 0.6, aim: 5, settle: 1.6, craft: { quickest: 0.4, gap: 13, bait: 0.25, punish: 0.5, trade: 0.5, leap: 0.15, hold: 0.2 } }, blurb: "Stand still or reload loudly and you're done." },
-  sweaty: { name: "Sweaty", react: 0.18, aim: 5.5, settle: 1.5, shoots: true, assist: 0, peek: 0.65, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, moves: EVERYTHING, steady: 0.3, craft: { quickest: 0.18, gap: 9, cook: 0, bait: 0.5, punish: 0.85, trade: 0.95, leap: 0.3, pairs: true, listen: 0.5, read: 0.5, hold: 0.4, track: 0.25 }, blurb: "You're cooked." },
-  promax: { name: "Sweaty Pro Max", react: 0.18, aim: 5.5, settle: 1.5, shoots: true, assist: 0, peek: 0.65, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, moves: EVERYTHING, steady: 0, craft: { quickest: 0.18, gap: 6, cook: 1.3, bait: 0.6, punish: 0.95, trade: 1, leap: 0.4, pairs: true, listen: 1, read: 0.9, hold: 0.75, track: 0.6 }, blurb: "No showers. One group chat. They can hear you sprint." },
+  ducks: { name: "Sitting ducks", eyes: 0.4, react: 9, aim: 8, settle: 9, shoots: false, assist: 0.075, peek: 20, camp: 999, push: 0, rally: 99, frags: false, wits: 0, fight: 0, moves: [], steady: 1, blurb: "They stand there. Nobody shoots back." },
+  braindead: { name: "Braindead", eyes: 0.5, react: 1.8, aim: 14, settle: 2.8, shoots: true, assist: 0.075, peek: 1.5, camp: 6, push: 1, rally: 9, frags: false, wits: 0.3, fight: 0, moves: [], steady: 1, blurb: "They stroll about and mostly miss." },
+  chill: { name: "Chill", eyes: 0.7, react: 1.2, aim: 9, settle: 3.2, shoots: true, assist: 0.04, peek: 1.4, roam: 0.15, camp: 4, push: 2, rally: 8, frags: true, wits: 0.6, fight: 0, moves: [], steady: 1, blurb: "They shoot back, but they won't dodge." },
+  normal: { name: "Normal", eyes: 0.9, react: 1.1, aim: 8.3, settle: 2.9, shoots: true, assist: 0, peek: 1.15, camp: 4, push: 2, rally: 6, frags: true, wits: 0.7, fight: 0.95, mixed: { low: 0.35, high: 0.55, sweaty: 0.1 }, moves: BASICS, steady: 0.95, grown: { steady: 0.75, eyes: 1.05, react: 1, aim: 7.5, settle: 2.6, wits: 0.8, mixed: { low: 0.5, high: 0.7, sweaty: 0.2 } }, blurb: "They run, climb and slide like you do." },
+  sharp: { name: "Sharp", eyes: 1.25, react: 0.75, aim: 5.6, settle: 1.8, shoots: true, assist: 0, peek: 0.85, camp: 3, push: 3, rally: 3.5, frags: true, wits: 0.97, fight: 0.97, moves: EVERYTHING, steady: 0.7, craft: { quickest: 0.5, gap: 15, cook: 0, bait: 0.15, punish: 0.35, trade: 0.35, leap: 0.1, pairs: false, listen: 0, read: 0, hold: 0.1, track: 0 }, grown: { steady: 0.45, eyes: 1.45, react: 0.6, aim: 5, settle: 1.6, craft: { quickest: 0.4, gap: 13, bait: 0.25, punish: 0.5, trade: 0.5, leap: 0.15, hold: 0.2 } }, blurb: "Stand still or reload loudly and you're done." },
+  sweaty: { name: "Sweaty", eyes: 1.7, react: 0.18, aim: 5.5, settle: 1.5, shoots: true, assist: 0, peek: 0.65, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, moves: EVERYTHING, steady: 0.3, craft: { quickest: 0.18, gap: 9, cook: 0, bait: 0.5, punish: 0.85, trade: 0.95, leap: 0.3, pairs: true, listen: 0.5, read: 0.5, hold: 0.4, track: 0.25 }, blurb: "You're cooked." },
+  promax: { name: "Sweaty Pro Max", eyes: 2.2, react: 0.18, aim: 5.5, settle: 1.5, shoots: true, assist: 0, peek: 0.65, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, moves: EVERYTHING, steady: 0, craft: { quickest: 0.18, gap: 6, cook: 1.3, bait: 0.6, punish: 0.95, trade: 1, leap: 0.4, pairs: true, listen: 1, read: 0.9, hold: 0.75, track: 0.6 }, blurb: "No showers. One group chat. They can hear you sprint." },
 };
 export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
 /** The player level where Normal and Sharp reach full strength, about sixty matches in: before it they go easier on you. Normal at its best is still short of Sharp at its least. */
@@ -383,9 +384,11 @@ export interface Settings {
   /** only the actions this player changed */ keys: Partial<Keys>;
   toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; /** a frame-rate readout in the corner */ fps: boolean; shake: number; /** stronger colour fringe, a wider view and action lines when you're fast */ speedFx: boolean; /** keep your best moments after a match */ clips: boolean; /** how Highlights lists them */ order: Order;
 }
+/** The view everybody starts with, in vertical degrees. Bots see as much as this shows */
+export const VIEW = 80;
 const DEFAULTS: Settings = {
   loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, lessons: [], toured: false, tool: "grapple", legs: "classic", physics: "current", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, map: "souk", name: "", code: "",
-  sens: 1, scopeSens: 1, view: 80, rawMouse: false, wheel: "kinetic", volume: 0.8, music: 0.45, graphics: PRESETS.high, keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, fps: false, shake: 1, speedFx: false, clips: true, order: "best",
+  sens: 1, scopeSens: 1, view: VIEW, rawMouse: false, wheel: "kinetic", volume: 0.8, music: 0.45, graphics: PRESETS.high, keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, fps: false, shake: 1, speedFx: false, clips: true, order: "best",
 };
 /** Radians turned per mouse count at sensitivity 1. */
 export const TURN = 0.0022;
