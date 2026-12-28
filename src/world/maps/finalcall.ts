@@ -158,7 +158,7 @@ function hall(k: Kit) {
   // the middle: help desk, green things, trolleys
   for (const e of [-1, 1]) { k.box("concrete", -12 + e * 6.6, 0, 3.4, 1.2, 0.6, 3.2, { tint: 0xe8e4dc, bevel: 0.03 }); k.box("mud", -12 + e * 6.6, 0.58, 3.4, 1, 0.05, 3, { solid: false, bevel: 0, tint: 0x6a5648 }); for (let i = 0; i < 3; i++) bush(k, [-12 + e * 6.6, 0.55, 2.4 + i], { r: 0.55, h: 0.9 }); }
   for (const [x, z] of [[-24.6, 14], [-1, 12.6], [-24.4, 9.8]] as const) instead(k, () => { k.box("shutter", x, 0, z, 0.7, 1.05, 2.6, { bevel: 0.04 }); for (let i = 0; i < 5; i++) k.box("enamel", x, 1.0, z - 1.1 + i * 0.55, 0.72, 0.05, 0.05, { solid: false, bevel: 0 }); }, (g) => rack(g, [x, 0, z], 2.6, own()));
-  for (const z of [14, 24, 33, 42, 50, 57]) for (const x of [-17, -7]) tubeLight(k, x, F - 0.4, z, 2.4, "z", 0xf4f0e4, 46); for (const x of [-23, -1]) for (const z of [12, 22, 40, 53]) tubeLight(k, x, F - 0.4, z, 1.6, "z", 0xf4f0e4, 34);
+  for (const z of [14, 24, 33, 42, 50, 57]) for (const x of [-17, -7]) tubeLight(k, x, F - 0.4, z, 2.4, "z", 0xf4f0e4, 46); for (const x of [-23, -1]) for (const z of [12, 22, 40, 53]) tubeLight(k, x < -20 && z === 22 ? CHUTE[1] + 0.7 : x, F - 0.4, z, 1.6, "z", 0xf4f0e4, 34);
 }
 function concourse(k: Kit) {
   // two flights up from the hall, side by side, their feet in the middle

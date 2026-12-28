@@ -5,7 +5,7 @@ import { flat, unseen } from "../../shapes";
 import { bag, bar, tube } from "./bits";
 import { around, type Rect, type V2, type V3 } from "../../parts/forms";
 import { blend, lathe, luck, lump, pare, seen, sizes, squeeze, type Luck } from "../../parts/hand";
-import { item, pendant, tubeLight } from "../../parts/inside";
+import { item, pendant, tubeLight, type Under } from "../../parts/inside";
 import { placed, rgb } from "../../parts/mesh";
 import { bottle, cat, crock, football, hen, mug, posy, write } from "../../parts/odds";
 import { nest } from "../../parts/used";
@@ -76,7 +76,7 @@ function store(k: Kit, x: number, y: number, z: number, w: number, s: 1 | -1, wh
 }
 /** Boards across to keep animals apart: posts, four rails, a gate folded back on it. Along x. */
 function partition(k: Kit, x0: number, x1: number, y: number, z: number) { hard(k, "wood", x0, x1, y, y + 1.3, z - 0.06, z + 0.06); seen(k, (g) => { for (const x of [x0 + 0.07, (x0 + x1) / 2, x1 - 0.07]) bit(g, "wood", OLD, x - 0.07, x + 0.07, y, y + (x > x1 - 0.1 ? 1.5 : 1.3), z - 0.07, z + 0.07); for (let i = 0; i < 4; i++) bit(g, "wood", i % 2 ? PINE : OAK, x0, x1, y + 0.12 + i * 0.3, y + 0.36 + i * 0.3, z - 0.025, z + 0.025); }); }
-const lamps = (k: Kit, y: number, list: readonly V2[], power: number, tint: number, drop = 0.4) => { for (const [x, z] of list) pendant(k, x, y, z, drop, power, tint); };
+const lamps = (k: Kit, y: number, list: readonly V2[], power: number, tint: number, drop = 0.4, under?: Under) => { for (const [x, z] of list) pendant(k, x, y, z, drop, power, tint, under); };
 /** Drawn barrel on its side in a cradle, end toward `s`. */
 const cask = (g: Kit, [x, y, z]: V3, r: number, long: number) => { lathe(g, "wood", [x, y + r + 0.12, z - long / 2], [[0, 0.03], [r * 0.8, 0.03], [r * 0.82, 0], [r, long * 0.36], [r, long * 0.64], [r * 0.82, long], [r * 0.8, long - 0.03], [0, long - 0.03]], { seg: 14, pitch: Math.PI / 2, tint: OAK }); for (const t of [0.12, 0.32, 0.68, 0.88]) lathe(g, "plating", [x, y + r + 0.12, z - long / 2 + long * t - 0.02], [[r * (t < 0.2 || t > 0.8 ? 0.9 : 1) + 0.008, 0], [r * (t < 0.2 || t > 0.8 ? 0.9 : 1) + 0.008, 0.05]], { seg: 14, pitch: Math.PI / 2, tint: IRON }); for (const e of [-0.3, 0.3]) bit(g, "wood", OLD, x - r * 0.8, x + r * 0.8, y, y + 0.16, z + e * long - 0.05, z + e * long + 0.05); };
 
@@ -98,9 +98,9 @@ export function barnFloor(k: Kit, y: number, red: boolean, top: number) {
   });
 }
 /** The hay, stacked in steps, and what gets kept up here because it's dry. */
-export function barnLoft(k: Kit, y: number, top: number) {
+export function barnLoft(k: Kit, y: number, top: number, under?: Under) {
   hay(k, 24.36, y, 93.5, [[4, 4, 4, 3, 3, 2], [4, 4, 3, 3, 2, 1], [3, 3, 2, 2, 1, 0], [2, 1, 1, 0, 0, 0]]); hay(k, 35.6, y, 106.2, [[1, 2, 3], [2, 3, 3], [1, 2, 3]]); hay(k, 37.6, y, 93.5, [[3, 2], [3, 3], [3, 3]]); sacks(k, 28.2, y, 108.3, 3);
-  lamps(k, top, [[28.6, 97.2], [37.4, 97.2], [28.6, 104.8], [37.4, 104.8]], 26, IRON, 0.5);
+  lamps(k, top, [[28.6, 97.2], [37.4, 97.2], [28.6, 104.8], [37.4, 104.8]], 26, IRON, 0.5, under);
   seen(k, (g) => { const l = luck([30, y, 100], 2); mound(g, [25.7, y, 107.3], [1.15, 0.8, 1.1]); bar(g, "wood", [26.1, y + 0.4, 107], [27.1, y + 1.7, 106.7], 0.035, 0.035, PINE); litter(g, 30.6, y + 0.008, 97.6, 1.6, 1.1); litter(g, 34.6, y + 0.008, 103.6, 1.3, 1.2); hen(g, [30.7, y + 0.01, 94.2], 1, l);
     // the hoist by the front doors: beam, pulley, rope and a hook with nothing on it
     bar(g, "wood", [33, y + 3.72, 93.4], [33, y + 3.72, 97.4], 0.16, 0.2, OLD); lathe(g, "plating", [32.95, y + 3.36, 94.6], [[0.14, 0], [0.11, 0.03], [0.11, 0.07], [0.14, 0.1], [0, 0.1]], { seg: 10, roll: -Math.PI / 2, tint: IRON }); bar(g, "cloth", [32.9, y + 2.5, 94.6], [32.9, y + 3.36, 94.6], 0.03, 0.03, 0xc8a868); tube(g, "plating", [32.9, y + 2.3, 94.6], [32.9, y + 2.52, 94.6], 0.035, IRON, 6); });
@@ -108,10 +108,10 @@ export function barnLoft(k: Kit, y: number, top: number) {
 
 // ---------------------------------------------------------------- the machine shed
 
-export function shedFloor(k: Kit, y: number, red: boolean, top: number) {
+export function shedFloor(k: Kit, y: number, red: boolean, top: number, under?: Under) {
   hard(k, "shipPaint", 66.3, 67.8, y, y + 1.0, 110.2, 113.2); hard(k, "wood", 56.4, 58.4, y, y + 1.3, 109.2, 112.8); hard(k, "plating", 76.1, 77.1, y, y + 1.2, 110.2, 111.6); hard(k, "tyre", 56.5, 59.2, y, y + 1.4, 119.3, 120.7); hard(k, "shipPaint", 74.6, 76.4, y, y + 1.5, 119.6, 120.7);
   item(k, "bench", 61.6, y, 120.74, Math.PI); item(k, "bench", 71.4, y, 120.74, Math.PI); item(k, "shelves", 63.9, y, 120.74, Math.PI); for (const [i, [x, z]] of ([[77.2, 118.2], [77.2, 117.5], [76.5, 118.1]] as V2[]).entries()) k.prop("barrel_03", x, y, z, i);
-  for (const x of [59.8, 67, 74.2]) for (const z of [111.3, 117.7]) tubeLight(k, x, top, z, 2.4, "x", undefined, 26);
+  for (const x of [59.8, 67, 74.2]) for (const z of [111.3, 117.7]) tubeLight(k, x, top, z, 2.4, "x", undefined, 26, under);
   seen(k, (g) => {
     const l = luck([67, y, 114], 1); plough(g, [67.05, y, 111.7], 0, red ? 0x2f6a94 : 0xc8402c); cart(g, [57.4, y, 110.9], 0, red ? 0xc88a34 : 0x5a7a9a, (h) => { for (let i = 0; i < 6; i++) bag(g, -0.42 + (i % 2) * 0.84, h + (i > 3 ? 0.2 : 0), -1.2 + Math.floor(i / 2) * 0.62 - (i > 3 ? 0.9 : 0), 0.78, 0.24, 0.5, l(-0.1, 0.1), l.pick(SACK)); }); engine(g, [76.5, y, 110.9], 0, 0xc8a040);
     tyres(g, [57.15, y, 120], 4, 0.6); tyres(g, [58.55, y, 120.02], 2, 0.6); lathe(g, "tyre", [59.75, y + 0.58, 120.3], [[0.33, 0], [0.54, 0], [0.6, 0.09], [0.6, 0.25], [0.54, 0.34], [0.33, 0.34]], { seg: 14, pitch: -Math.PI / 2 + 0.2, tint: 0x565450 });
@@ -138,8 +138,8 @@ export function oldFloor(k: Kit, y: number, top: number) {
     tools(g, [81.56, y, 13.0], [0, 0.62], [-1, 0]); litter(g, 73.4, y, 6, 1.1, 1.4); litter(g, 74.8, y, 12.4, 1, 1.2); hen(g, [75.8, y, 7.4], 2, l); hen(g, [71.6, y, 8.4], 4, l); nest(g, l, [72.6, y + 2.88, 14.4], 0.9);
   });
 }
-export function oldLoft(k: Kit, y: number, top: number) {
-  store(k, 70.6, y, 14.56, 2.6, -1, "pumpkins"); store(k, 74, y, 14.56, 2.6, -1, "apples"); hay(k, 72.4, y, 3.44, [[2, 1], [3, 2], [3, 1]]); hard(k, "wood", 66.5, 67.5, y, y + 0.36, 11.9, 14.1); lamps(k, top, [[70.2, 9], [76.8, 9]], 30, IRON, 0.3);
+export function oldLoft(k: Kit, y: number, top: number, under?: Under) {
+  store(k, 70.6, y, 14.56, 2.6, -1, "pumpkins"); store(k, 74, y, 14.56, 2.6, -1, "apples"); hay(k, 72.4, y, 3.44, [[2, 1], [3, 2], [3, 1]]); hard(k, "wood", 66.5, 67.5, y, y + 0.36, 11.9, 14.1); lamps(k, top, [[70.2, 9], [76.8, 9]], 30, IRON, 0.3, under);
   seen(k, (g) => { const l = luck([74, y, 9], 2), Y = y + 0.008;
     // somebody sleeps here at harvest time
     bit(g, "wood", OLD, 66.5, 67.5, Y, Y + 0.18, 11.9, 14.1); g.box("cloth", 67, Y + 0.16, 13, 0.92, 0.18, 2.1, { bevel: 0.05, tint: 0xe0d4b8 }); g.box("cloth", 67.01, Y + 0.24, 12.65, 0.98, 0.13, 1.36, { bevel: 0.05, tint: 0x7a4a40 }); g.box("cloth", 67, Y + 0.33, 13.82, 0.6, 0.11, 0.34, { bevel: 0.04, tint: 0xf0ead8 }); bottle(g, [67.8, Y, 13.4], l); mug(g, [67.86, Y, 13.0], l); crock(g, "jug", [68.0, Y, 13.8], 0.09, 0.22, l);

@@ -4,7 +4,7 @@ import { building, hipRoof, STYLES, surround, type Built, type Style } from "../
 import { around, beam, on, paint, pole, prism, STONE, type Face, type Rect, type V2, type V3 } from "../parts/forms";
 import { boulder, ground, hemIn, horizon, mix, noise, scatter, smooth, stones as rubble, type Land } from "../parts/ground";
 import { broadleaf, bush, core, cypress, flowers, olive, tufts } from "../parts/green";
-import { item, pendant, seating } from "../parts/inside";
+import { item, pendant, seating, type Under } from "../parts/inside";
 import { curtainWall, lowWall as parapet, roundTower } from "../parts/masonry";
 import { lit } from "../parts/moods";
 import { Plan, type Spot } from "../parts/plan";
@@ -117,7 +117,7 @@ function hill(k: Kit): Fort {
     stairs: [{ side: "x-", from: 58.8, toward: "-" }], walls: [["z", -4.6, [50.4, 57.6]], ["z", 5.6, [51.4]], ["z", -4.6, [51], 1], ["z", 5.6, [54.6], 1]], dress: ["tavern", "bedroom"], gaps: [["x+", 54, 2], ["z-", 0, 2.4], ["x-", 50, 2]], clear: [[-1.4, 1.4, 48, 60]] }))); indoors(k);
   // the barrel store stands at the edge of the hill with the cellar under it, one big room over another
   const store = building(k, { x0: -42, x1: -28, z0: 44, z1: 60, y: CELLAR, floors: 2, style: STORE, ridge: "z", blank: ["x-", "x+", "z-", "z+"], doors: [["z-", TUNNEL, 0, { w: 3.6, bare: true }], ["x+", 47.4, 1], ["z+", -33, 1]], windows: [["z-", -32, 1], ["z-", -38.5, 1], ["x+", 55, 1], ["x-", 49, 1, { shut: true }], ["x-", 56, 1, { shut: true }], ["z+", -39, 1, { shut: true }]], stairs: [{ side: "x-", from: 45.4, toward: "+", w: 1.8 }], dress: [null, null] });
-  cellar(k); yard(k);
+  cellar(k, store.under!); yard(k);
   // the pergola on the sunny side, and a step up to the roof
   landing(k, 14.02, 20.4, y + 2.6, 49.4, 57, { kind: "wood", legs: 0 }); for (let z = 49.8; z < 57; z += 1.2) k.box("wood", 17.6, y + 2.62, z, 6.4, 0.1, 0.1, { solid: false, tint: 0xa88868 }); ivyDice(k, 56.9 - 49.5, 2.7, 0.35); seen(k, (g) => { see.arbour(g, 20.3, y, [49.5, 53.2, 56.9], 2.6, 49.5, 56.9); see.lunch(g, [18.75, y + 0.755, 53.2], 0.1, 2.6, 0.9, 6); }); k.prop("wooden_picnic_table", 18.75, y, 53.2, 0.1); k.prop("wine_barrel_01", 19.4, y, 50.4, 0.3);
   return { villa, store };
@@ -145,7 +145,7 @@ function indoors(k: Kit) {
 function refit(k: Kit) {
   seen(k, (g) => { k.props = k.props.filter((p) => { if (p.id === "plastic_monobloc_chair_01") see.chair(g, p.pos, p.yaw); else if (p.id === "classic_laptop") see.letters(g, p.pos, p.yaw); else return true; return false; }); }); for (const p of k.props) if (p.id === "barrel_03") p.id = "wine_barrel_01";
 }
-function cellar(k: Kit) {
+function cellar(k: Kit, under: Under) {
   const y = CELLAR; tunnel(k, [TUNNEL, y, 44], [TUNNEL, y, T1 + 2], 4, 3); k.slab("concrete", TUNNEL - 2, TUNNEL + 2, y - 0.4, y, T1 - 0.6, T1 + 2, { bevel: 0, tint: 0xc8bca8 });
   for (const z of [47.2, 50.6, 54]) cask(k, -30.1, y, z, 1.45, 2.8, -1); cask(k, -33.4, y, 58, 1.25, 2.4, -1); cask(k, -36.8, y, 58, 1.25, 2.4, 1);
   for (const [x, z] of [[-35, 48.6], [-35, 55]] as const) { k.box("sandstone", x, y, z, 0.7, 5.36, 0.7, { tint: 0xf4e8d4 }); k.box("limewash", x, y + 5, z, 1.1, 0.36, 1.1, { tint: STONE, solid: false }); }
@@ -156,7 +156,7 @@ function cellar(k: Kit) {
   // upstairs: the press, and this year's
   const u = HILL; instead(k, () => { k.cyl("wood", -32.2, u, 50.6, 0.9, 0.9, 0.9, 16, { tint: 0xb08860 }); k.cyl("plating", -32.2, u + 0.1, 50.6, 0.93, 0.93, 0.08, 16, { solid: false, tint: 0x4a4440 }); k.cyl("plating", -32.2, u + 0.7, 50.6, 0.93, 0.93, 0.08, 16, { solid: false, tint: 0x4a4440 }); k.cyl("plating", -32.2, u + 0.9, 50.6, 0.06, 0.06, 1.3, 10, { tint: 0x6a6460 }); k.box("wood", -32.2, u + 2, 50.6, 1.8, 0.14, 0.14, { yaw: 0.5, solid: false, tint: 0x8a6448 }); }, (g) => { see.press(g, -32.2, u, 50.6, 0.5); see.hoops({ k: g, side: "x+", at: -41.56 }, 53.6, u + 2.1); for (const [x, z, n] of [[-41.1, 57.4, 1], [-41.15, 58, 1.1], [-40.6, 57.8, 0.8], [-41.1, 58.7, 0.9]] as const) see.demijohn(g, x, u, z, n); });
   for (const [x, z] of [[-29, 57.4], [-29, 58.4], [-30, 58.9], [-37.4, 45.2], [-34.8, 45.1]] as const) k.prop("wine_barrel_01", x, u, z, x * z); item(k, "sacks", -36, u, 59.5, Math.PI); pallet(k, [-31.6, u, 45.6], 0.1, { load: "boxes" });
-  for (const z of [49, 55.6]) pendant(k, -34, u + 5.4, z, 1.6, 34, 0x4a5a48);
+  for (const z of [49, 55.6]) pendant(k, -34, u + 5.4, z, 1.6, 34, 0x4a5a48, under);
 }
 function yard(k: Kit) {
   const y = HILL; for (const x of [-7, 7]) { instead(k, () => k.box("limewash", x, y, 45, 1.3, 0.5, 1.3, { tint: STONE }), (g) => see.plinth(g, x, y, 45, 1.3, 0.5, x < 0 ? "LAST IN 1962" : "GREAT NONNO")); k.prop(x < 0 ? "horse_statue_01" : "marble_bust_01", x, y + 0.5, 45, Math.PI, x < 0 ? 5 : 2.4); }

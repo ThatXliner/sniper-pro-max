@@ -3,7 +3,7 @@ import { rod, shade } from "../steelwork";
 import { CREAM, GLOW, IRON, STONE, around, beam, mix, on, opposite, paint, prism, sign, solid, spot, step, type BoxOpts, type Dir, type Face, type Front, type Paint, type Rect, type V2, type V3, yawOf } from "./forms";
 import { against, doorstep, dressed, drawn, lived, planted, pots, rooftop, tiles } from "./fronts";
 import { instead, luck, near, pare, seen } from "./hand";
-import { furnish, type Dress } from "./inside";
+import { furnish, type Dress, type Under } from "./inside";
 import { placed } from "./mesh";
 import { place, type Spot } from "./plan";
 import { STYLES, type Style, type StyleId } from "./styles";
@@ -23,7 +23,7 @@ export interface Building {
   /** what each storey is furnished as, from the ground up */ dress?: (Dress | null)[]; /** keep these bits of floor clear, on every storey */ clear?: Rect[];
   /** gaps in the parapet: side, middle, width */ gaps?: [Dir, number, number][]; /** sides with no parapet */ bare?: Dir[]; /** which way the ridge runs */ ridge?: "x" | "z"; chimneys?: V2[]; /** share of glazed windows with a light on */ lit?: number;
 }
-export interface Built { style: Style; /** height of each storey's floor, then the roof or eaves */ y: number[]; /** its real windows and doors, storey by storey */ windows: Spot[][]; doors: Spot[][]; /** gaps between merlons */ gaps: Spot[]; /** its outside walls, for `weatherHouse` */ fronts: Front[] }
+export interface Built { style: Style; /** height of each storey's floor, then the roof or eaves */ y: number[]; /** its real windows and doors, storey by storey */ windows: Spot[][]; doors: Spot[][]; /** gaps between merlons */ gaps: Spot[]; /** its outside walls, for `weatherHouse` */ fronts: Front[]; /** the inside of its roof, if there's no ceiling under it */ under?: Under }
 
 interface Hole { at: number; w: number; /** heights from the foot of the building */ lo: number; hi: number; kind: "door" | "window"; open: boolean; bare?: boolean; balcony?: boolean; floor: number }
 const along = (d: Dir): "x" | "z" => (d[0] === "x" ? "z" : "x");
@@ -164,9 +164,12 @@ export function flatRoof(k: Kit, r: FlatRoof): Spot[] {
 }
 
 export interface PitchedRoof { x0: number; x1: number; z0: number; z1: number; /** height of the wall it sits on */ y: number; m: Paint; wall: Paint; pitch?: number; over?: number; ridge?: "x" | "z"; trim?: Paint; timber?: number; /** see the rafters from inside, instead of a ceiling */ open?: boolean }
+const ridgeOf = (r: { x0: number; x1: number; z0: number; z1: number; ridge?: "x" | "z" }) => r.ridge ?? (r.x1 - r.x0 >= r.z1 - r.z0 ? "x" : "z");
+/** The inside of a gable roof. */
+const underGable = (r: { x0: number; x1: number; z0: number; z1: number; ridge?: "x" | "z" }, y: number, pitch = 0.6): Under => (x, z) => y + pitch * (ridgeOf(r) === "x" ? (r.z1 - r.z0) / 2 - Math.abs(z - (r.z0 + r.z1) / 2) : (r.x1 - r.x0) / 2 - Math.abs(x - (r.x0 + r.x1) / 2));
 /** Two slopes you can run up and over, with a gable wall at each end. Returns the height of the ridge. */
 export function gableRoof(k: Kit, r: PitchedRoof): number {
-  const ridge = r.ridge ?? (r.x1 - r.x0 >= r.z1 - r.z0 ? "x" : "z"), long = ridge === "x" ? r.x1 - r.x0 : r.z1 - r.z0, half = (ridge === "x" ? r.z1 - r.z0 : r.x1 - r.x0) / 2, p = r.pitch ?? 0.6, over = r.over ?? 0.35, T = 0.16, top = half * p, trim = r.trim ?? paint("wood", 0xb09070), dark = paint(r.m.surf, shade(r.m.tint, 0.7)), metal = r.m.surf === "corrugated" || r.m.surf === "zinc", END = Math.min(over, 0.55);
+  const ridge = ridgeOf(r), long = ridge === "x" ? r.x1 - r.x0 : r.z1 - r.z0, half = (ridge === "x" ? r.z1 - r.z0 : r.x1 - r.x0) / 2, p = r.pitch ?? 0.6, over = r.over ?? 0.35, T = 0.16, top = half * p, trim = r.trim ?? paint("wood", 0xb09070), dark = paint(r.m.surf, shade(r.m.tint, 0.7)), metal = r.m.surf === "corrugated" || r.m.surf === "zinc", END = Math.min(over, 0.55);
   // drawn with the ridge along x, then turned
   place(k, { x: (r.x0 + r.x1) / 2, y: r.y, z: (r.z0 + r.z1) / 2, yaw: ridge === "x" ? 0 : Math.PI / 2 }, () => {
     const L = long / 2 + END, reach = half + over, at = (z: number) => top - Math.abs(z) * p;
@@ -270,7 +273,7 @@ export function building(k: Kit, b: Building): Built {
     if (st.inner.surf !== "blocks") levels.slice(0, -1).forEach((y) => { let from = a; for (const h of [...open.filter((h) => h.lo < y + 0.1 && h.hi > y + 0.2), { at: c + 1, w: 2 }].sort((p, q) => p.at - q.at)) { const end = Math.min(c, h.at - h.w / 2); if (end - from > 0.05) on(f, "wood", (from + end) / 2, y, 0.015, end - from, 0.13, 0.03, { tint: 0xd8c8b4 }); from = h.at + h.w / 2; } }); }
   // floors
   const F = st.floor; k.slab(F.surf, b.x0 + 0.02, b.x1 - 0.02, y0 - 0.3, y0 + 0.012, b.z0 + 0.02, b.z1 - 0.02, { bevel: 0, tint: F.tint });
-  const loft = !!st.roof.open;
+  const loft = !!st.roof.open; if (loft && st.roof.kind === "gable") out.under = underGable(b, top, st.roof.pitch);
   for (let i = 1; i < n + (flat || loft ? 0 : 1); i++) for (const [p, q, c, d] of around([ix0, ix1, iz0, iz1], wells[i])) { const y = levels[i]!; k.slab(F.surf, p, q, y - 0.06, y, c, d, { bevel: 0, tint: F.tint }); k.slab("limewash", p, q, y - 0.24, y - 0.06, c, d, { bevel: 0, tint: st.ceiling }); }
   for (let i = 1; i <= n; i++) if ((i < n || !loft) && st.trim.surf === "wood") for (const x of spread(ix0 + 1.2, ix1 - 1.2, 2.4)) for (const [, , c, d] of around([x - 0.09, x + 0.09, iz0, iz1], wells[i])) if (d - c > 0.3) k.slab("wood", x - 0.09, x + 0.09, levels[i]! - 0.42, levels[i]! - 0.23, c, d, { solid: false, bevel: 0, tint: st.trim.tint });
   // thresholds in upstairs doorways
@@ -283,7 +286,7 @@ export function building(k: Kit, b: Building): Built {
     const kind = b.dress?.[fl]; if (kind === null) return; const parts = (b.walls ?? []).filter((w) => (w[3] ?? 0) === fl); let rooms: Rect[] = [[ix0 + 0.04, ix1 - 0.04, iz0 + 0.04, iz1 - 0.04]];
     for (const [axis, at] of parts) rooms = rooms.flatMap(([p, q, c, d]): Rect[] => (axis === "x" ? (at > c && at < d ? [[p, q, c, at - 0.07], [p, q, at + 0.07, d]] : [[p, q, c, d]]) : at > p && at < q ? [[p, at - 0.07, c, d], [at + 0.07, q, c, d]] : [[p, q, c, d]]));
     const keep: Rect[] = [...lanes, ...(b.clear ?? [])]; for (const side of sides) for (const h of holes[side]) if (h.open && h.floor === fl) { const w = h.w / 2 + (h.kind === "door" ? 0.35 : 0.1), deep = h.kind === "door" ? 1.7 : 1.2, p = box(b, side), q = p - sign(side) * (T + deep), r = [Math.min(p, q), Math.max(p, q)] as const; keep.push(side[0] === "x" ? [r[0], r[1], h.at - w, h.at + w] : [h.at - w, h.at + w, r[0], r[1]]); }
-    for (const [axis, at, doors] of parts) for (const d of doors) keep.push(axis === "x" ? [d - 1, d + 1, at - 1.6, at + 1.6] : [at - 1.6, at + 1.6, d - 1, d + 1]); for (const r of rooms) furnish(k, kind ?? "empty", r, y, H - 0.26, keep, undefined, lanes);
+    for (const [axis, at, doors] of parts) for (const d of doors) keep.push(axis === "x" ? [d - 1, d + 1, at - 1.6, at + 1.6] : [at - 1.6, at + 1.6, d - 1, d + 1]); for (const r of rooms) furnish(k, kind ?? "empty", r, y, H - 0.26, keep, undefined, lanes, fl === n - 1 ? out.under : undefined);
   });
 
   // roof

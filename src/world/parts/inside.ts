@@ -62,7 +62,7 @@ const ROOMS: Record<Dress, { walls: ItemId[]; middle?: "table" | "rug" | "crates
  * Furnishes a room and hangs its lamp. `room` is the clear floor inside the walls and `keep` is what must stay clear of furniture: doorways, stairs, windows people climb through.
  * Nothing goes where it would leave less than a body's width to get by. `share` is how much of what fits is used.
  */
-export function furnish(k: Kit, kind: Dress, room: Rect, y: number, high: number, keep: Rect[] = [], share = 0.8, /** where no lamp hangs: over stairs */ shafts: Rect[] = []) {
+export function furnish(k: Kit, kind: Dress, room: Rect, y: number, high: number, keep: Rect[] = [], share = 0.8, /** where no lamp hangs: over stairs */ shafts: Rect[] = [], /** the roof over it, where there's no ceiling: how high it is at x, z */ under?: Under) {
   const [x0, x1, z0, z1] = room, w = x1 - x0, d = z1 - z0, R = ROOMS[kind], used: Rect[] = [...keep], clash = (r: Rect, pad: number) => used.some((u) => r[0] - pad < u[1] && r[1] + pad > u[0] && r[2] - pad < u[3] && r[3] + pad > u[2]);
   const walls = ([["z0", w], ["x1", d], ["z1", w], ["x0", d]] as const).map(([side, long]) => ({ side, long, at: 0.12 })).sort((a, b) => b.long - a.long), todo = [...R.walls]; let area = w * d * 0.3 * share;
   for (let n = 0; n < 26 && walls.length && todo.length && area > 0; n++) {
@@ -78,15 +78,19 @@ export function furnish(k: Kit, kind: Dress, room: Rect, y: number, high: number
     if (R.middle === "table" && w > 4.6 && d > 4.4) { k.prop("wooden_table_02", cx, y, cz, 0.06); k.prop("plastic_monobloc_chair_01", cx + 0.1, y, cz + 0.75, Math.PI + 0.2); k.prop("plastic_monobloc_chair_01", cx - 0.3, y, cz - 0.75, 0.3); k.prop("jug_01", cx + 0.2, y + 0.8, cz, 0.4); }
     if (R.middle === "crates" && w > 4.6 && d > 4.6) { k.prop("wooden_crate_02", cx, y, cz, 0.3); k.prop("wooden_crate_01", cx + 0.1, y + 0.45, cz, 0.6); }
   }
-  const nx = Math.max(1, Math.round(w / 7)), nz = Math.max(1, Math.round(d / 7)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = x0 + (w * (i + 0.5)) / nx, z = z0 + (d * (j + 0.5)) / nz, top = y + high; if (shafts.some((r) => x > r[0] - 0.3 && x < r[1] + 0.3 && z > r[2] - 0.3 && z < r[3] + 0.3) && nx * nz > 1) continue; if (R.lamp === "tube") tubeLight(k, x, top, z, Math.min(2.4, w * 0.4), "x", undefined, 26); else pendant(k, x, top, z, R.lamp === "lantern" ? 0.3 : 0.4, 30, R.lamp === "lantern" ? IRON : k.pick([0x9c3f34, 0x4a7a70, 0xc8a050])); }
+  const nx = Math.max(1, Math.round(w / 7)), nz = Math.max(1, Math.round(d / 7)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = x0 + (w * (i + 0.5)) / nx, z = z0 + (d * (j + 0.5)) / nz, top = y + high; if (shafts.some((r) => x > r[0] - 0.3 && x < r[1] + 0.3 && z > r[2] - 0.3 && z < r[3] + 0.3) && nx * nz > 1) continue; if (R.lamp === "tube") tubeLight(k, x, top, z, Math.min(2.4, w * 0.4), "x", undefined, 26, under); else pendant(k, x, top, z, R.lamp === "lantern" ? 0.3 : 0.4, 30, R.lamp === "lantern" ? IRON : k.pick([0x9c3f34, 0x4a7a70, 0xc8a050]), under); }
 }
 
 /** How far below a ceiling its light is baked from. Nearer than this and a coarse bake leaves a black patch over the lamp. */
 const UNDER = 1.3;
-/** Shade on a flex from a ceiling at `top`. */
-export function pendant(k: Kit, x: number, top: number, z: number, drop = 0.4, power = 16, tint = 0x9c3f34) { k.cyl("rubber", x, top - drop, z, 0.01, 0.01, drop, 5, { solid: false }); k.cyl("enamel", x, top - drop - 0.2, z, 0.26, 0.07, 0.22, 16, { solid: false, tint }); k.cyl("lampWarm", x, top - drop - 0.2, z, 0.08, 0.06, 0.1, 10, { solid: false }); k.lamp([x, top - Math.max(drop + 0.42, UNDER), z], 0xffcf9c, power, 8); }
-/** Strip light against a ceiling. */
-export function tubeLight(k: Kit, x: number, top: number, z: number, long: number, axis: "x" | "z", tint = 0xe4ecff, power = 15) { const [w, d] = axis === "x" ? [long, 0.16] : [0.16, long]; bit(k, "enamel", x, top - 0.07, z, w + 0.08, 0.07, d + 0.06); tubes(k, x, top - 0.1, z, axis === "x" ? w - 0.06 : 0.07, 0.04, axis === "x" ? 0.07 : d - 0.06, "cool"); k.lamp([x, top - UNDER, z], tint, power, 8); }
+/** How high a roof is at x, z, from inside. */
+export type Under = (x: number, z: number) => number;
+/** Flex up to an open roof, for a light with no ceiling at `top` to hang from. */
+const flex = (k: Kit, x: number, top: number, z: number, under: Under) => k.cyl("rubber", x, top, z, 0.012, 0.012, under(x, z) - top, 5, { solid: false, caps: false });
+/** Shade on a flex from a ceiling at `top`, or from the roof `under` says is over it. */
+export function pendant(k: Kit, x: number, top: number, z: number, drop = 0.4, power = 16, tint = 0x9c3f34, under?: Under) { if (under) flex(k, x, top, z, under); k.cyl("rubber", x, top - drop, z, 0.01, 0.01, drop, 5, { solid: false }); k.cyl("enamel", x, top - drop - 0.2, z, 0.26, 0.07, 0.22, 16, { solid: false, tint }); k.cyl("lampWarm", x, top - drop - 0.2, z, 0.08, 0.06, 0.1, 10, { solid: false }); k.lamp([x, top - Math.max(drop + 0.42, UNDER), z], 0xffcf9c, power, 8); }
+/** Strip light against a ceiling at `top`, or on two flexes from the roof `under` says is over it. */
+export function tubeLight(k: Kit, x: number, top: number, z: number, long: number, axis: "x" | "z", tint = 0xe4ecff, power = 15, under?: Under) { if (under) for (const e of [-0.4, 0.4]) flex(k, x + (axis === "x" ? e * long : 0), top, z + (axis === "z" ? e * long : 0), under); const [w, d] = axis === "x" ? [long, 0.16] : [0.16, long]; bit(k, "enamel", x, top - 0.07, z, w + 0.08, 0.07, d + 0.06); tubes(k, x, top - 0.1, z, axis === "x" ? w - 0.06 : 0.07, 0.04, axis === "x" ? 0.07 : d - 0.06, "cool"); k.lamp([x, top - UNDER, z], tint, power, 8); }
 /** Little bulbs on a sagging wire, out of doors. */
 export function bulbs(k: Kit, a: V3, b: V3, n = 14, sag = 0.4, power = 7) { const p = k.cable(a, b, sag, 0.008); for (let i = 1; i < n; i++) { const q = p(i / n); bit(k, "rubber", q[0], q[1] - 0.09, q[2], 0.04, 0.07, 0.04); k.cyl("lampWarm", q[0], q[1] - 0.17, q[2], 0.028, 0.045, 0.09, 7, { solid: false }); } for (const t of [0.3, 0.7]) { const q = p(t); k.lamp([q[0], q[1] - 0.3, q[2]], 0xffb870, power, 8); } }
 
