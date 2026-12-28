@@ -299,9 +299,9 @@ export type Legs = "classic" | "flow";
 export type Physics = "current" | "core";
 export type Difficulty = "ducks" | "braindead" | "chill" | "normal" | "sharp" | "sweaty" | "promax";
 /** Something a bot does with its legs on purpose. */
-export type Trick = "link" | "chain" | "slide" | "round" | "hop" | "pop" | "across" | "dive" | "wall" | /** side to side on its spot while it shoots */ "strafe";
+export type Trick = "link" | "chain" | "slide" | "round" | "hop" | "pop" | "across" | "wall" | /** side to side on its spot while it shoots */ "strafe";
 /** What anybody picks up in their first few matches: climb and drop, and slide into cover. */
-const BASICS: readonly Trick[] = ["link", "slide", "strafe"], EVERYTHING: readonly Trick[] = [...BASICS, "round", "hop", "across", "chain", "pop", "dive", "wall"];
+const BASICS: readonly Trick[] = ["link", "slide", "strafe"], EVERYTHING: readonly Trick[] = [...BASICS, "round", "hop", "across", "chain", "pop", "wall"];
 /** What good players do besides shooting straight. A level without it does none of this. */
 export interface Craft {
   /** least seconds between two grenades from one side, and the longest one holds a frag with the pin out */ gap: number; cook: number;
