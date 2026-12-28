@@ -270,6 +270,11 @@ describe("the end of a grapple", () => {
     const far = kick(30), near = kick(5);
     expect(far).toBeGreaterThan(12); expect(near).toBeLessThan(far - 8);
   });
+  test("the faster you already go, the less letting go throws you, so a quick pull doesn't carry you past where you meant to land", () => {
+    const gain = (speed: number) => { const { p, i } = place(30, 10); run(p, i, 0.1); p.vel.setLength(speed); const was = p.vel.length(); i.tap("jump"); run(p, i, 1 / 60); return p.vel.length() - was; };
+    const slow = gain(8), quick = gain(24), flat = gain(31.5);
+    expect(slow).toBeGreaterThan(quick + 6); expect(flat).toBeLessThan(1);
+  });
   test("letting go says how hard it threw you: most with lots of rope left, nothing at the end of it", () => {
     const strength = (y: number, letGo: boolean) => { const { p, i } = place(y, 10); let said = -1; p.onEvent = (e, k) => { if (e === "unhook") said = k; }; run(p, i, 0.1); if (letGo) i.tap("jump"); run(p, i, letGo ? 1 / 60 : 3); return said; };
     const far = strength(30, true), near = strength(5, true), end = strength(8, false);
@@ -283,14 +288,14 @@ describe("the end of a grapple", () => {
       p.hook(new THREE.Vector3(0, 9.6, p.pos.z - 20)); run(p, i, reel); expect(p.move.at).toBe("hook"); p.pitch = pitch; i.hit.add("jump"); run(p, i, 1 / 60);
       const y = p.pos.y, z = p.pos.z; let peak = 0; run(p, i, 6, () => { if (p.airborne) peak = Math.max(peak, p.pos.y - y); }); return { flown: z - p.pos.z, peak };
     };
-    test("throws you well up and a long way, far more than the old throw did (3 m up, 26 m along)", () => {
-      const s = sling(0.2, 0.25); expect(s.peak).toBeGreaterThan(5); expect(s.flown).toBeGreaterThan(35);
+    test("throws you well up and a long way, more than the old throw did (3 m up, 26 m along), even with a sprint's worth of speed already", () => {
+      const s = sling(0.2, 0.25); expect(s.peak).toBeGreaterThan(4); expect(s.flown).toBeGreaterThan(35);
     });
     test("an early release flings you further and higher than a late one, with less rope left to give", () => {
-      const early = sling(0.2, 0.25), late = sling(0.8, 0.25); expect(early.flown).toBeGreaterThan(late.flown + 3); expect(early.peak).toBeGreaterThan(late.peak + 1);
+      const early = sling(0.2, 0.25), late = sling(0.8, 0.25); expect(early.flown).toBeGreaterThan(late.flown + 1.5); expect(early.peak).toBeGreaterThan(late.peak + 0.5);
     });
     test("looking higher as you let go throws you higher and further", () => {
-      const flat = sling(0.3, 0), up = sling(0.3, 0.6); expect(up.peak).toBeGreaterThan(flat.peak + 2); expect(up.flown).toBeGreaterThan(flat.flown);
+      const flat = sling(0.3, 0), up = sling(0.3, 0.6); expect(up.peak).toBeGreaterThan(flat.peak + 1); expect(up.flown).toBeGreaterThan(flat.flown);
     });
   });
   test("a roof out of reach isn't climbed to", () => {
