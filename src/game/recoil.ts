@@ -1,4 +1,5 @@
-import { manual, type Rifle } from "./config";
+import * as THREE from "three";
+import { manual, picture, zeroLift, type Flight, type Rifle } from "./config";
 
 /** How far a gun walks off when it fires, shared by the match and the recoil test. Angles are in degrees: up and to the right are positive. */
 export class Recoil {
@@ -31,6 +32,27 @@ export const lift = (r: Rifle, much = 1) => 1 + ((r.blow?.up ?? 1) - 1) * much;
 export const STILL = 0.55;
 /** How far off a shot from the hip can go while you stand still, in degrees. */
 export const loose = (r: Rifle) => r.hipSpread * STILL + (r.flint?.wander ?? 0);
+/** How far up a sight has to come before a shot goes where it looks. */
+export const AIMED = 0.62;
+/** What anybody's body is doing, as far as their gun cares. */
+export interface Gait { airborne: boolean; sliding: boolean; speed: number }
+/** Degrees a shot can go off from the hip, before firing adds to it: wider on the move and wider still in the air, and a fifth of that with the sight `ads` of the way up. */
+export const hip = (r: Pick<Rifle, "hipSpread" | "flint">, g: Gait, ads: number) => r.hipSpread * (g.airborne ? 1.7 : g.sliding ? 0.8 : STILL + g.speed * 0.07) * (1 - ads * 0.8) + (r.flint?.wander ?? 0);
+/** Degrees a shot can go off for anybody holding `r`: with the sight up only what firing left behind, otherwise the hip. `heat` is the bloom from firing. */
+export const spreadOf = (r: Pick<Rifle, "hipSpread" | "flint">, g: Gait, ads: number, heat: number) => (ads > AIMED ? r.flint?.wander ?? 0 : hip(r, g, ads)) + heat;
+/** How much a round kicks somebody with a bipod down, or not. */
+export const kickOf = (r: Rifle, braced: boolean) => r.kick * (braced ? 0.35 : 1);
+/** Radians a raised sight drifts about, `e` of the way up, moving at `speed`. Open sights barely do and a bipod holds it still. */
+export const swayOf = (r: Rifle, e: number, speed: number) => (r.scope === "none" || r.bipod ? 0 : (picture(r) ? 1 : 0.4) * e * (0.35 + Math.min(1, speed / 6) * 0.5) * 0.0021);
+/** Where a sway of `k` has the sight at time `t`: up, and round to the left. */
+export const swayed = (k: number, t: number) => ({ up: (Math.sin(t * 1.13) + Math.sin(t * 2.31) * 0.4) * k, left: (Math.cos(t * 0.83) + Math.sin(t * 1.71) * 0.4) * k });
+/** Turns `d` somewhere within `wide` degrees of itself, anywhere in that circle alike. */
+export function scatter(d: THREE.Vector3, wide: number, rand: () => number = Math.random) {
+  if (wide <= 0) return d; const s = THREE.MathUtils.degToRad(wide), a = rand() * 6.28, k = Math.sqrt(rand()) * s, x = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), y = new THREE.Vector3().crossVectors(x, d);
+  return d.addScaledVector(x, Math.cos(a) * k).addScaledVector(y, Math.sin(a) * k).normalize();
+}
+/** Tilts `d` up by as much as the barrel is tilted to be true where the sights are zeroed. `right` is the shooter's right. */
+export const zeroed = (d: THREE.Vector3, right: THREE.Vector3, r: Flight) => d.addScaledVector(new THREE.Vector3().crossVectors(right, d), zeroLift(r)).normalize();
 
 export interface Hole { up: number; right: number; at: number }
 /** Fires a gun at a target on paper: hold the trigger for `rounds` and never correct. */

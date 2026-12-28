@@ -6,7 +6,9 @@ import { Credit } from "./credit";
 import type { Bullets } from "./bullets";
 import { choose, drillOf, scoped, type Drill } from "./arsenal";
 import { allows, ruled, strike, type Rules } from "../net/rules";
-import { FINAL, NADES, blastAt, fightOf, fitted, rapid, weaponOf, RIFLES, VIEW, type BotSkill, type Held, type Legs, type NadeId, type Rifle } from "./config";
+import { FINAL, NADES, aims, blastAt, drawTime, fightOf, fitted, holdover, manual, picture, rapid, unscopes, weaponOf, RIFLES, VIEW, type BotSkill, type Held, type Legs, type NadeId, type Rifle } from "./config";
+import { Focus, Past } from "./focus";
+import { AIMED, Recoil, kickOf, scatter, spreadOf, swayOf, swayed, zeroed, type Gait } from "./recoil";
 import { WALK } from "./player";
 import { Feet, Ground, TURN, type Exit, type MoveName, type Order } from "./footwork";
 import { Haunts, type Haunt } from "./haunts";
@@ -42,7 +44,6 @@ export interface SquadHooks {
   /** it let go of a grenade, and later that went off. `damage` is what it does in the middle */ nade(b: Bot, n: number, kind: NadeId, p: THREE.Vector3, v: THREE.Vector3): void; burst(b: Bot, n: number, kind: NadeId, at: THREE.Vector3, damage: number): void;
   /** its grenade caught an enemy bot */ hit(b: Bot, v: Bot, killed: boolean, at: THREE.Vector3): void;
   cue(b: Bot, kind: Cue, at: THREE.Vector3): void;
-  glint(b: Bot): void;
   step(b: Bot): void;
   smoked(a: THREE.Vector3, b: THREE.Vector3): boolean;
 }
@@ -51,7 +52,9 @@ export class Bot implements Actor {
   readonly human = false; /** a person in a live game, drawn from what the server says */ real = false; /** counts lives, so news about an old one can be ignored */ life = 0; air = 0; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit();
   pos = new THREE.Vector3(0, -50, 0); vel = new THREE.Vector3(); yaw = 0; pitch = 0;
   brain: Brain = { do: "dead", at: -99 };
-  target: Actor | null = null; seen = false; heat = 0; react = 0; burst = 0; nextShot = 0; charge = 0;
+  target: Actor | null = null; seen = false; react = 0; burst = 0; nextShot = 0;
+  /** where its eyes are off what it means to look at, and how fast its view turned last frame, in radians a second */ focus = new Focus(); spin = 0; /** since when it has had its target in view this time, and where it meant to look last frame while it did */ since = -99; private meant: { yaw: number; pitch: number } | null = null;
+  /** how far up its sight is, as yours, seconds until the gun is ready to fire again and until it is out, and what firing does to it */ ads = 0; cool = 0; draw = 0; readonly kick = new Recoil();
   aim = 0; crouch = 0; manner = new Manner(); /** somebody else moves it, and all that's known is what they send */ readonly puppet: boolean = false; phase = Math.random(); recoil = 0; flinch = 0; /** seconds a body still hangs where it was hit before it falls */ hang = 0; strafe = 0; strafeAt = 0; /** 0 to 1, its own temper, kept for the match: at levels where bots differ, whether this is one of the sweaty ones */ nerve = Math.random(); /** its own strafe rhythm, seconds one way before turning back, kept for the match */ beat = 0.45 + Math.random() * 0.4; /** stands still for its next scoped shot */ steady = true; stride = 0; lastSeen = -99; nextLook = Math.random();
   /** how near it is to picking out each one it has in view, 0 to 1, and when it last looked */ spot = new Map<number, number>(); looked = 0;
   /** can't see until then */ blind = -9; /** running from a grenade */ flee: { from: THREE.Vector3; at: number; until: number } | null = null;
@@ -69,7 +72,17 @@ export class Bot implements Actor {
   /** Off the ground. */
   get aloft() { return !!this.feet?.airborne; }
   /** Puts something else in its hands. */
-  wear(h: Held) { this.held = h; this.manner.broken = false; this.gun = this.ruled(fitted(weaponOf(h.id)!, h.parts)); this.drill = drillOf(h.id); this.mag = this.gun.mag; this.reload = 0; }
+  wear(h: Held) { this.held = h; this.manner.broken = false; this.gun = this.ruled(fitted(weaponOf(h.id)!, h.parts)); this.drill = drillOf(h.id); this.mag = this.gun.mag; this.reload = 0; this.draw = drawTime(this.gun); this.ads = this.cool = 0; this.kick.reset(); }
+  /** What its body is doing, as far as its gun cares. */
+  get gait(): Gait { const f = this.feet?.body; return f ? { airborne: f.airborne, sliding: f.move.at === "slide", speed: f.speed } : { airborne: this.air > 0.5, sliding: this.manner.slide > 0.5, speed: Math.hypot(this.vel.x, this.vel.z) }; }
+  /** Which way it is looking, with whatever firing and the sway of its sight do to that. Its rounds leave this way. */
+  view(o: THREE.Vector3, t: number) { const sw = swayed(swayOf(this.gun, this.ads * this.ads * (3 - 2 * this.ads), this.gait.speed), t + this.id * 7), deg = Math.PI / 180, yaw = this.yaw - this.kick.right * deg + sw.left, pitch = this.pitch + this.kick.up * deg + sw.up; return o.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); }
+  /** Turns its view toward `yaw` and `pitch`, as fast as it can turn and no faster. `follow` keeps up with somewhere that is moving, as a hand on a mouse does. */
+  turnTo(yaw: number, pitch: number, k: number, most: number, dt: number, follow: boolean) {
+    const m = this.meant, ff = follow && m && dt > 0 ? [turn(yaw - m.yaw), pitch - m.pitch] : [0, 0]; this.meant = follow ? { yaw, pitch } : null;
+    let dy = turn(yaw - this.yaw) * k + ff[0]!, dp = (pitch - this.pitch) * k + ff[1]!; const L = Math.hypot(dy, dp); if (L > most) { dy *= most / L; dp *= most / L; }
+    this.yaw += dy; this.pitch += dp; this.spin = dt > 0 ? Math.min(L, most) / dt : 0; return Math.hypot(turn(yaw - this.yaw), pitch - this.pitch);
+  }
   head(o: THREE.Vector3) { return o.copy(this.rig.j.head).lerp(this.rig.j.neck, 0.45); }
   chest(o: THREE.Vector3) { return o.copy(this.rig.j.chest); }
   trace(a: THREE.Vector3, b: THREE.Vector3, slack: number) {
@@ -131,6 +144,13 @@ const ACROSS = Math.atan(Math.tan(THREE.MathUtils.degToRad(VIEW / 2)) * 16 / 9),
 /** Seconds before word from one bot reaches the rest, at the least, and how much longer it can take. */
 const WORD = 0.6, WORDY = 0.6;
 
+/** How a bot's aim settles: to a twentieth in `settle` seconds, and never under a fifth of where it began. It opens by this much for each radian a second its view turns and each metre a second it moves, and more in the air. */
+const NARROW = 3, FLOOR = 0.2, TURNED = 0.012, MOVED = 0.002, AIRBORNE = 0.01;
+/** Radians a second it can follow somebody across its view and still settle half as fast, for a bot that settles in a second: a slower one follows slower, and tracking skill makes up some of it. */
+const FOLLOW = 1.1;
+/** Metres inside which it fires from the hip without waiting for the sight. */
+const CLOSE = 8;
+
 /** `who` is the one it's meant for. */
 interface Throw { kind: NadeId; to: THREE.Vector3; who?: number }
 interface Duo { pin: Bot; move: Bot; until: number }
@@ -139,7 +159,8 @@ interface Duo { pin: Bot; move: Bot; until: number }
 export class Squad implements Cast {
   bots: Bot[] = [];
   private taken = new Map<Post, Bot>(); private now = 0; /** when each one last fired, which anybody looking their way would notice */ private loud = new Map<number, number>(); /** what one bot has told the others, and when it gets to them */ private said: { t: number; go: () => void }[] = []; private made = 0; private pathBudget = 0;
-  private e = new THREE.Vector3(); private h = new THREE.Vector3(); private d = new THREE.Vector3();
+  private e = new THREE.Vector3(); private h = new THREE.Vector3(); private d = new THREE.Vector3(); private u = new THREE.Vector3();
+  /** the last second of everyone, so a bot only knows where somebody was a reaction time ago */ private past = new Map<Actor, Past>();
   /** how much farther apart fights are here than on a map the size of a street, for scoped rifles and for the rest */ private reach: number; private near: number;
   /** what each side knows about where people keep killing it from */ readonly haunts: [Haunts, Haunts]; /** the last half-minute, set by whoever keeps the clock */ rush = false; private rallied = [-99, -99]; private lobbed = [-99, -99]; private cans: { b: Bot; n: number; kind: NadeId; pos: THREE.Vector3; vel: THREE.Vector3; t: number; down: boolean; to: THREE.Vector3; /** who it was meant for */ who?: number }[] = []; private thrown = 0;
   /** the last each side saw or heard of every enemy */ private sights = [new Map<number, Sight>(), new Map<number, Sight>()] as const; /** one of each side firing at a corner while another goes round it */ private duo: [Duo | null, Duo | null] = [null, null];
@@ -169,7 +190,7 @@ export class Squad implements Cast {
   private stirred = 0;
   private barred() { if (this.stirred === this.world.stirred) return; this.stirred = this.world.stirred; for (const b of this.bots) { const br = b.brain; if (!b.alive || br.do !== "travel") continue; let from = b.pos; for (let i = br.i; i < br.path.length; i++) { const to = br.path[i]!; if (!this.world.clear(this.h.copy(from).setY(from.y + 0.9), this.d.copy(to).setY(to.y + 0.9)) && this.world.bare.clear(this.h, this.d)) { b.brain = { do: "think" }; break; } from = to; } } }
   /** Gives up one seat, a dead bot's if there is one. */
-  drop(team: 0 | 1) { const mine = this.bots.filter((b) => b.team === team), b = mine.find((o) => !o.alive) ?? mine.at(-1); if (!b) return null; this.release(b); this.bots.splice(this.bots.indexOf(b), 1); for (const o of this.bots) if (o.target === b) { o.target = null; o.seen = false; } return b; }
+  drop(team: 0 | 1) { const mine = this.bots.filter((b) => b.team === team), b = mine.find((o) => !o.alive) ?? mine.at(-1); if (!b) return null; this.release(b); this.past.delete(b); this.bots.splice(this.bots.indexOf(b), 1); for (const o of this.bots) if (o.target === b) { o.target = null; o.seen = false; } return b; }
   /** The person a bot's plans revolve around: the nearest one alive, enemies first. An enemy counts from where its side last saw or heard them, and one nobody has word of comes last. */
   private focus(b: Bot): Person { const all = this.people(); let best = all[0]!, bs = Infinity; for (const p of all) { const foe = p.team !== b.team, at = foe ? this.intel(b.team, p.id)?.at : p.pos, v = (at ? at.distanceTo(b.pos) : 200 * this.reach) + (foe ? 0 : 30 * this.reach) + (p.alive ? 0 : 500); if (v < bs) { bs = v; best = p; } } return best; }
   /** The freshest word a side has of where somebody is: what it last saw or heard of them, or the spot they keep killing from. */
@@ -195,7 +216,7 @@ export class Squad implements Cast {
       if (v > bs) { bs = v; best = s; }
     }
     const n = this.nav.nearest(b.home?.at ?? best); if (n < 0) return;
-    b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.life++; b.heat = 0; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.charge = 0; b.flinch = 0; b.blind = -9; b.flee = null; b.steady = Math.random() < this.skill.steady;
+    b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.life++; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.focus.reset(this.wide); b.flinch = 0; b.blind = -9; b.flee = null; b.steady = Math.random() < this.skill.steady;
     b.wound = b.felt = b.mind = b.burnt = b.lost = null; b.spot.clear(); b.quarry = undefined; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.cook = null; b.manner = new Manner();
     const was = b.held; b.wear(choose({ allow: this.room ? (id) => allows(this.room!, id) : undefined, snipers: this.bots.filter((o) => o !== b && o.alive && o.team === b.team && scoped(o.held)).length, most: this.def.wide?.snipers, last: b.life > 1 ? was : null, push: !!this.hot(b) && Math.random() < 0.5 })); if (b.held !== was || b.life === 1) this.hooks.arm(b);
     b.yaw = b.home?.yaw ?? (b.team === 1 ? Math.PI : 0); b.pitch = 0; b.brain = { do: "think" }; b.feet!.place(b.pos, b.yaw); b.rig.setVisible(true);
@@ -252,6 +273,7 @@ export class Squad implements Cast {
     if (this.said.length) { const due = this.said.filter((w) => w.t <= this.now); this.said = this.said.filter((w) => w.t > this.now); for (const w of due) w.go(); }
     for (const p of this.people()) { if (p.decoy && p.decoy.until < this.now) p.decoy = null; if (!p.alive) for (const h of this.haunts) h.forget(p.id); }
     for (const h of this.haunts) h.update(dt); this.keep(); if (this.skill.craft) this.hark(); this.nades(dt);
+    for (const a of [...this.people(), ...this.bots]) if (a.alive) { let p = this.past.get(a); if (!p) this.past.set(a, (p = new Past())); p.note(this.now, a.chest(this.h), a.vel); }
     for (const b of this.bots) {
       b.feet!.body.stout = this.rush ? FINAL.stamina : 1;
       if (!b.alive) {
@@ -315,7 +337,7 @@ export class Squad implements Cast {
       if (D < earshot) { if (D < nd) { nd = D; near = b; } if (!b.target) { b.nextLook = 0; if (Math.random() < this.skill.wits * 0.5) b.mind = { at: this.guess(b, from), until: this.now + 2 }; } }
       const along = c.dot(dir); if (along <= 2) continue; const off = c.addScaledVector(dir, -along).length(), br = b.brain; if (off < 1.1) this.spook(b); if (!craft) continue;
       // it fell for the shoulder, and has a bolt to work before the next one
-      if (br.do === "bait" && !br.taken && off < 2.6 && cycle > 0.4) { br.taken = true; br.until = this.now + craft.quickest; }
+      if (br.do === "bait" && !br.taken && off < 2.6 && cycle > 0.4) { br.taken = true; br.until = this.now + this.skill.lag; }
     }
     if (!near) return; const team = who.team ? 0 : 1, at = this.floored(this.guess(near, from).setY(from.y - 1.5));
     this.sights[team].set(who.id, { at, going: new THREE.Vector3(), t: this.now }); this.haunts[team].sign(who.id, at);
@@ -425,9 +447,9 @@ export class Squad implements Cast {
   scare(at: THREE.Vector3, radius: number, fuse: number, team: 0 | 1 = 0) {
     for (const b of this.bots) if (b.team !== team && b.alive && this.now > b.blind && b.pos.distanceTo(at) < radius && this.world.clear(b.head(new THREE.Vector3()), at.clone().add(new THREE.Vector3(0, 0.25, 0)))) b.flee = { from: at.clone(), at: this.now + 0.35 + this.skill.react * (0.5 + Math.random() * 1.2), until: this.now + fuse };
   }
-  stagger(b: Bot, push: THREE.Vector3) { b.feet!.knock(push, KNOCK); b.flinch = 1; b.heat = b.charge = b.burst = 0; b.react = Math.max(b.react, FRIGHT); }
-  blind(b: Bot, seconds: number) { b.blind = Math.max(b.blind, this.now + seconds); b.target = null; b.seen = false; b.heat = b.charge = 0; b.flee = null; }
-  dropDecoy(who: Person, p: THREE.Vector3) { who.decoy = { pos: p.clone(), until: this.now + 1.3 }; for (const b of this.bots) if (b.target === who) b.heat *= 0.3; }
+  stagger(b: Bot, push: THREE.Vector3) { b.feet!.knock(push, KNOCK); b.flinch = 1; b.focus.shake(1); b.burst = 0; b.react = Math.max(b.react, FRIGHT); }
+  blind(b: Bot, seconds: number) { b.blind = Math.max(b.blind, this.now + seconds); b.target = null; b.seen = false; b.focus.shake(1); b.flee = null; }
+  dropDecoy(who: Person, p: THREE.Vector3) { who.decoy = { pos: p.clone(), until: this.now + 1.3 }; for (const b of this.bots) if (b.target === who) b.focus.shake(0.7); }
 
   private look(b: Bot, dt: number) {
     if (this.now < b.blind) { b.flinch = Math.max(b.flinch, 0.7); return; }
@@ -449,14 +471,15 @@ export class Squad implements Cast {
       };
       for (const p of this.people()) consider(p); for (const o of this.bots) consider(o);
       const t = best as Actor | null;
-      if (t && t !== b.target) { b.react = (this.skill.react + Math.random() * Math.min(0.35, this.skill.react * 1.3)) * (b.team === 0 && !this.even ? 1.3 : 1) + (t.human ? (t as Person).notice : 0); b.heat = 0; b.fresh = true; b.chase = false;
+      // a glance this soon is as fast as anybody reacts, and coming back into view starts it again
+      if (t && (t !== b.target || this.now - b.lastSeen > 0.25)) b.since = this.now;
+      if (t && t !== b.target) { b.react = this.skill.react + Math.random() * Math.min(0.35, this.skill.react * 1.3) + (t.human ? (t as Person).notice : 0); b.focus.reset(this.wide); b.fresh = true; b.chase = false;
         // already looking down the right line with the gun up, so it's quicker
-        const c = t.pos; if (this.skill.fight && b.aim > 0.5 && Math.abs(turn(Math.atan2(-(c.x - b.pos.x), -(c.z - b.pos.z)) - b.yaw)) < 0.35) { b.react *= 0.7; b.heat = this.craft(b.team)?.hold ?? 0; }
+        const c = t.pos; if (this.skill.fight && b.aim > 0.5 && Math.abs(turn(Math.atan2(-(c.x - b.pos.x), -(c.z - b.pos.z)) - b.yaw)) < 0.35) { b.react *= 0.7; b.focus.reset(this.wide, this.skill.craft?.hold ?? 0); }
         if (t.human && Math.random() < this.fight(b)) this.call(b, t);
       }
       const c = this.skill.craft; if (t) {
-        // a glance this soon is as fast as a good player gets, and coming back into view starts it again
-        if (c && (t !== b.target || this.now - b.lastSeen > 0.25)) b.react = Math.max(b.react, c.quickest + dt); const seat = t.human ? (t as Person).decoy : null;
+        const seat = t.human ? (t as Person).decoy : null;
         this.sights[b.team].set(t.id, { at: (seat?.pos ?? t.pos).clone(), going: seat ? new THREE.Vector3() : t.vel.clone().setY(0), t: this.now }); if (!t.human && c) this.haunts[b.team].sign(t.id, t.pos);
       }
       const met = t !== b.target; b.seen = !!t; if (t) { b.target = t; b.quarry = t.id; b.lastSeen = this.now; b.lost = { at: (t.human && (t as Person).decoy?.pos || t.pos).clone(), until: this.now + 10 }; if (t.human && !(t as Person).decoy) this.haunts[b.team].sign(t.id, t.pos); if (met && t.human && c?.pairs) this.say(() => { if (b.alive && b.target === t && b.lost) this.pair(b, t); }); } else if (this.now - b.lastSeen > (this.pins(b) ? 3 : 1.2)) { if (b.target?.human && b.target.alive && b.drill.charge === 0 && Math.random() < this.fight(b)) b.chase = true; b.target = null; }
@@ -470,9 +493,12 @@ export class Squad implements Cast {
     return (edge ? 3 * moving + 5 * firing : (0.7 + 3 * moving + 5 * firing) * (1 + 0.8 * (1 - side / ACROSS))) * near * low * sought * this.skill.eyes;
   }
 
-  private track(b: Bot) { return this.craft(b.team)?.track ?? 0; }
-  /** How much of the lead a moving target needs it gives them. */
-  private lead(b: Bot) { return 0.6 + 0.4 * this.track(b); }
+  /** How well it follows somebody crossing its view, the same on either side. */
+  private get track() { return this.skill.craft?.track ?? 0; }
+  /** How much of the lead a round's flight needs it gives a moving target. */
+  private get lead() { return 0.6 + 0.4 * this.track; }
+  /** Radians its aim is off by when it first has somebody in view. */
+  private get wide() { return THREE.MathUtils.degToRad(this.skill.aim); }
   private pins(b: Bot) { return this.duo[b.team]?.pin === b; }
   /** Tells whoever is near and free where it saw them. By the time they hear it, that's where they were. */
   private call(b: Bot, t: Actor) { const at = ((t as Person).decoy?.pos ?? t.pos).clone(); this.say(() => { if (b.alive) for (const o of this.bots) if (o !== b && o.alive && o.team === b.team && !o.target && o.pos.distanceTo(b.pos) < 30) o.lost = { at: at.clone(), until: this.now + 6 }; }); }
@@ -533,7 +559,7 @@ export class Squad implements Cast {
     else if (br.do === "travel" && br.after !== undefined && (!after || this.swept(b, after, br.after))) b.brain = { do: "think" };
     else if (br.do === "travel" && br.hunt && !b.seen && br.hunt.distanceTo(b.pos) < 6 && this.world.clear(b.rig.j.head, this.h.set(br.hunt.x, br.hunt.y + 1.2, br.hunt.z))) { b.lost = null; b.brain = { do: "think" }; }
     else if (br.do === "duel") {
-      const t = b.target; if (!t || !b.seen || b.reload > 0 || this.now > br.until) { if (!t || !this.bolt(b, t.pos)) b.brain = { do: "think" }; }
+      const t = b.target; if (!t || !b.seen || b.reload > 0 || this.now > br.until) { if (!t || !b.lost || !this.bolt(b, b.lost.at)) b.brain = { do: "think" }; }
       else {
         // the sweaty ones cut back and forth hard; the rest sway, slower and less often. Each keeps its own beat, so you can learn it and match it, and the sweatier one is the more it breaks the beat once you have
         const f = this.fight(b), mix = f ** 4; if (this.now > br.flip) { br.side = br.side === 1 ? -1 : 1; br.flip = this.now + b.beat * (2.5 - 1.5 * f) * (1 + mix * (Math.random() - 0.5)); br.low = Math.random() < f * f * 0.25; if (Math.random() > f) br.still = this.now + 0.25 + Math.random() * 0.3; }
@@ -563,7 +589,7 @@ export class Squad implements Cast {
     }
     if (b.cook) go = low = false;
     // most scoped shots below Sweaty are taken standing still: it moves while the bolt goes back, then plants its feet for the next one. Running for cover it doesn't shoot those at all
-    if (this.plants(b) && b.seen && b.react <= 0.15 && b.reload <= 0 && (b.drill.charge > 0 ? b.charge > -0.3 : b.nextShot < 0.3) && !(br.do === "travel" && br.bolt)) go = false;
+    if (this.plants(b) && b.seen && b.react <= 0.15 && b.reload <= 0 && b.nextShot < 0.3 && !(br.do === "travel" && br.bolt)) go = false;
     if (this.now < b.blind) low = true; else if (b.flee) { if (this.now > b.flee.until) { b.flee = null; b.brain = { do: "think" }; } else if (this.now > b.flee.at) { want.subVectors(b.pos, b.flee.from); go = true; low = false; } }
     if (go) want.setY(0).normalize(); else want.set(0, 0, 0);
     // one standing in another steps out of it
@@ -584,47 +610,49 @@ export class Squad implements Cast {
   private swept(b: Bot, h: Haunt, id: number) { if (b.seen || h.at.distanceTo(b.pos) > 7 || !this.world.clear(b.rig.j.head, this.h.set(h.at.x, h.at.y + 1.2, h.at.z))) return false; this.haunts[b.team].forget(id); return true; }
 
   private shoot(b: Bot, dt: number) {
-    const t = b.target, sp = Math.hypot(b.vel.x, b.vel.z), up = b.aim; let ty: number, tp = 0; b.react -= dt; b.nextShot -= dt;
-    const { gun, drill } = b, marks = drill.charge > 0, pins = this.pins(b), busy = !!b.cook || (!!b.feet && (b.feet.heading !== null || b.move === "mantle" || (b.aloft && b.vel.y > 0))) || b.brain.do === "bait";
-    if (b.reload > 0) { b.reload -= dt; if (b.reload <= 0) b.mag = gun.mag; } else if (b.mag <= 0 || (!t && b.mag < gun.mag * 0.4 && this.now - b.lastSeen > 2)) { b.reload = gun.reload; b.burst = 0; b.charge = 0; }
+    const t = b.target, sk = this.skill, sp = Math.hypot(b.vel.x, b.vel.z), up = b.aim; let ty: number, tp = 0, far = 0, on = false; b.react -= dt; b.nextShot -= dt; b.cool -= dt; b.draw -= dt; b.kick.cool(dt); b.kick.settle(dt);
+    const { gun, drill } = b, marks = drill.charge > 0, pins = this.pins(b), busy = !!b.cook || (!!b.feet && b.feet.heading !== null) || b.brain.do === "bait";
+    if (b.reload > 0) { b.reload -= dt; if (b.reload <= 0) b.mag = gun.mag; } else if (b.mag <= 0 || (!t && b.mag < gun.mag * 0.4 && this.now - b.lastSeen > 2)) { b.reload = gun.reload; b.burst = 0; }
     if (t && (b.seen || this.now - b.lastSeen < (pins ? 2.5 : 0.8))) {
-      const decoy = t.human ? (t as Person).decoy : null, c = decoy ? this.h.copy(decoy.pos).setY(decoy.pos.y + 1.2) : b.seen || !b.lost ? t.chest(this.h) : /* out of sight: the corner they went behind, not where they are now */ this.h.copy(b.lost.at).setY(b.lost.at.y + 1.2), from = b.rig.j.chest;
-      const lead = (c.distanceTo(from) / gun.velocity) * this.lead(b); if (!decoy && b.seen) c.addScaledVector(t.vel, lead); c.y += sag(gun, c.distanceTo(from));
-      const v = this.d.subVectors(c, from); ty = Math.atan2(-v.x, -v.z); tp = Math.atan2(v.y, Math.hypot(v.x, v.z));
-      // it finds its aim fast on somebody standing, slower on a runner, and never on somebody hopping flat out
-      const run = Math.hypot(t.vel.x, t.vel.z); b.heat = THREE.MathUtils.clamp(b.heat + ((this.skill.fight ? 0.85 - 0.95 * Math.min(1, run / 10) * (1 - this.track(b)) : /* the easy ones only ever find somebody standing */ 0.75 - Math.min(1, run / 7.5)) / this.skill.settle) * dt, 0, 1);
-      b.aim += ((b.reload > 0 ? 0.3 : 1) - b.aim) * (1 - Math.exp(-10 * dt));
-      const off = Math.abs(Math.atan2(Math.sin(ty - b.yaw), Math.cos(ty - b.yaw)));
-      if (b.react <= 0 && (b.seen || (!marks && this.fight(b) > 0.5 && this.now - b.lastSeen < (pins ? 2.5 : 0.5))) && off < 0.16 && b.reload <= 0 && !busy && this.skill.shoots && !(this.plants(b) && sp > 1)) {
-        const pulls = () => { b.burst = b.burst > 0 ? b.burst - 1 : drill.pull[0] + Math.floor(Math.random() * (drill.pull[1] - drill.pull[0] + 1)) - 1; this.fire(b); b.steady = Math.random() < this.skill.steady; }, rest = () => drill.rest[0] + Math.random() * (drill.rest[1] - drill.rest[0]);
-        // the glint gives you time to move; steadying a scope on the run takes longer
-        if (marks) { b.charge += dt * (sp > 2.5 ? 0.5 : 1); if (b.charge > 0) this.hooks.glint(b); if (b.charge > drill.charge && b.nextShot <= 0) { pulls(); b.charge = b.burst > 0 ? drill.charge - 0.5 : -rest(); } }
-        else if (b.nextShot <= 0) { const late = Math.max(b.nextShot, -0.02); pulls(); b.nextShot = b.burst > 0 ? gun.cycle + late : rest(); }
+      const decoy = t.human ? (t as Person).decoy : null, eye = b.rig.j.head, going = this.u.set(0, 0, 0);
+      const c = decoy ? this.h.copy(decoy.pos).setY(decoy.pos.y + 1.2) : b.seen ? /* where they were a reaction ago, and which way they were going */ this.past.get(t)?.when(this.now - sk.lag, this.h, going) ?? t.chest(this.h) : b.lost ? /* out of sight: the corner they went behind, not where they are now */ this.h.copy(b.lost.at).setY(b.lost.at.y + 1.2) : null;
+      // it follows somebody moving steadily as you would, and only a change of direction catches it out. With nothing it saw to go on it holds its view
+      if (!c) { ty = b.yaw; tp = b.pitch; } else {
+        far = c.distanceTo(eye); if (!decoy && b.seen) c.addScaledVector(going, sk.lag + (far / gun.velocity) * this.lead);
+        const v = this.d.subVectors(c, eye); ty = Math.atan2(-v.x, -v.z); tp = Math.atan2(v.y, Math.hypot(v.x, v.z)) + holdover(gun, far); on = true;
       }
+      b.aim += ((b.reload > 0 ? 0.3 : 1) - b.aim) * (1 - Math.exp(-10 * dt));
     } else {
       const m = b.mind && this.now < b.mind.until ? b.mind.at : null, last = m ?? (b.lost && this.now < b.lost.until ? b.lost.at : null) ?? this.hot(b)?.h.at;
-      const wary = this.skill.fight && last && (b.brain.do === "peek" || b.brain.do === "hide" || (b.brain.do === "travel" && b.brain.hunt && last.distanceTo(b.pos) < 14));
-      b.charge = 0; b.heat = 0; ty = wary ? Math.atan2(-(last.x - b.pos.x), -(last.z - b.pos.z)) : m && (sp < 3.5 || b.mind!.until - this.now < 3) ? Math.atan2(-(m.x - b.pos.x), -(m.z - b.pos.z)) : sp > 0.8 ? Math.atan2(-b.vel.x, -b.vel.z)
+      const wary = sk.fight && last && (b.brain.do === "peek" || b.brain.do === "hide" || (b.brain.do === "travel" && b.brain.hunt && last.distanceTo(b.pos) < 14));
+      b.focus.shake(1); ty = wary ? Math.atan2(-(last.x - b.pos.x), -(last.z - b.pos.z)) : m && (sp < 3.5 || b.mind!.until - this.now < 3) ? Math.atan2(-(m.x - b.pos.x), -(m.z - b.pos.z)) : sp > 0.8 ? Math.atan2(-b.vel.x, -b.vel.z)
         // it never knows where you really are: it watches the last place it has word of, or sweeps the far end of the map
         : last ? Math.atan2(-(last.x - b.pos.x), -(last.z - b.pos.z)) : (b.home?.yaw ?? (b.team === 1 ? Math.PI : 0)) + Math.sin(this.now * 0.6 + b.id) * 0.8;
       b.aim += ((b.reload > 0 ? 0 : b.brain.do === "peek" || m || wary ? 0.85 : 0) - b.aim) * (1 - Math.exp(-6 * dt));
     }
     // you can't sprint with your eyes and your gun somewhere else, and neither can they
-    if (b.feet && b.feet.heading !== null) { ty = b.feet.heading; tp = 0; b.aim = up * Math.exp(-14 * dt); b.charge = Math.min(b.charge, 0); }
-    const dy = Math.atan2(Math.sin(ty - b.yaw), Math.cos(ty - b.yaw)); b.yaw += dy * (1 - Math.exp(-(b.feet ? TURN : 9) * dt)); b.pitch += (tp - b.pitch) * (1 - Math.exp(-9 * dt));
+    if (b.feet && b.feet.heading !== null) { ty = b.feet.heading; tp = 0; b.aim = up * Math.exp(-14 * dt); on = false; }
+    // its eyes go where it means to look, off by however much its aim has yet to settle
+    if (on) { ty += b.focus.x; tp += b.focus.y; }
+    const behind = b.turnTo(ty, tp, 1 - Math.exp(-(b.feet ? TURN : 9) * dt), sk.turn * dt, dt, on), gait = b.gait;
+    const least = this.wide * FLOOR + b.spin * TURNED * (1 - 0.6 * this.track) + gait.speed * MOVED + (gait.airborne ? AIRBORNE : 0); if (on) b.focus.step(dt, NARROW / sk.settle / (1 + (b.spin * sk.settle / (FOLLOW * (1 + 2 * this.track))) ** 2), least);
+    // its sight comes up and goes down as yours does, and a bolt to work takes it off the glass
+    const want = (on || (b.brain.do === "peek" && b.aim > 0.5)) && !busy && b.draw <= 0 && (b.reload <= 0 || aims(gun, 1 - b.reload / gun.reload, true)) && !unscopes(gun, manual(gun) && b.cool > 0);
+    b.ads = THREE.MathUtils.clamp(b.ads + (want ? dt / gun.ads : -dt / (gun.ads * 0.7)), 0, 1);
+    if (!on || !t) return;
+    if (b.react > 0 || this.now - b.since < sk.lag || !(b.seen || (!marks && this.fight(b) > 0.5 && this.now - b.lastSeen < (pins ? 2.5 : 0.5))) || b.reload > 0 || b.draw > 0 || b.cool > 0 || b.mag <= 0 || busy || !sk.shoots || (this.plants(b) && sp > 1)) return;
+    const pulls = () => { b.burst = b.burst > 0 ? b.burst - 1 : drill.pull[0] + Math.floor(Math.random() * (drill.pull[1] - drill.pull[0] + 1)) - 1; this.fire(b); b.steady = Math.random() < sk.steady; }, rest = () => drill.rest[0] + Math.random() * (drill.rest[1] - drill.rest[0]);
+    // the rest of a burst goes with the trigger held; a fresh pull waits for the sight to be up and the aim to settle, as far as the level wants or as far as it will go
+    if (b.burst > 0 || (b.nextShot <= 0 && (b.ads >= AIMED || (!picture(gun) && far < CLOSE)) && ((b.focus.wide + behind) * far <= sk.sure || (b.focus.wide < least * 1.15 && behind < b.focus.wide)))) { pulls(); if (b.burst <= 0) b.nextShot = rest(); }
   }
   private fire(b: Bot) {
-    const marks = b.drill.charge > 0, spread = THREE.MathUtils.degToRad(this.skill.aim * (marks ? 0.32 / this.near : 1 - 0.78 * b.heat) * (b.team === 0 && !this.even ? 1.1 : 1) * (b.feet?.wobble ?? 1) + 0.12), a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * spread, o = b.rig.breech;
-    const aimAt = b.target!, decoy = aimAt.human ? (aimAt as Person).decoy : null, c = decoy ? decoy.pos.clone().setY(decoy.pos.y + 1.2) : !b.seen && b.lost ? b.lost.at.clone().setY(b.lost.at.y + 1.2) : aimAt.chest(new THREE.Vector3()).addScaledVector(aimAt.vel, (aimAt.pos.distanceTo(b.pos) / b.gun.velocity) * this.lead(b));
-    c.y += sag(b.gun, c.distanceTo(o));
-    const d = c.sub(o).normalize(), x = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), y = new THREE.Vector3().crossVectors(x, d);
-    d.addScaledVector(x, Math.cos(a) * r).addScaledVector(y, Math.sin(a) * r).normalize();
-    // the gun's own round, as if a person had fired it
-    this.bullets.fire({ origin: o, muzzle: o, dir: d, speed: b.gun.velocity, drop: b.gun.drop, power: b.gun.power, from: b, gun: b.gun, slack: 0, tags: noTags(), ...tracer(b) });
-    b.recoil = 1; b.mag--; this.hooks.shot(b, { origin: o, dir: d, speed: b.gun.velocity });
+    const g = b.gun, o = b.rig.j.head.clone(), gait = b.gait, d = b.view(new THREE.Vector3(), this.now), deg = Math.PI / 180;
+    // the gun's own round, as if a person had fired it from where its eyes are, along its view
+    zeroed(scatter(d, spreadOf(g, gait, b.ads, b.kick.heat)), this.u.set(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), g);
+    this.bullets.fire({ origin: o, muzzle: b.rig.breech, dir: d, speed: g.velocity, drop: g.drop, power: g.power, from: b, gun: g, slack: 0, tags: noTags(), ...tracer(b) });
+    const m = b.kick.shot(g, kickOf(g, !!g.bipod && !gait.airborne && b.crouch > 0.5 && gait.speed < 0.7), b.ads >= AIMED); b.pitch = Math.min(1.54, b.pitch + m.up * deg); b.yaw -= m.right * deg;
+    b.cool = g.cycle + (g.auto ? THREE.MathUtils.clamp(b.cool, -0.017, 0) : 0); b.recoil = 1; b.mag--; this.hooks.shot(b, { origin: o, dir: d, speed: g.velocity });
   }
 }
 /** How a bot's round is drawn: coloured by side, so you can tell whose it is. It flies as fast as yours would. */
 export const tracer = (b: Bot) => ({ color: b.team === 1 ? 0xff5a3c : 0x59c8ff, wake: !rapid(b.gun), light: rapid(b.gun) });
-/** How far a round from this gun has fallen by `metres`, so that is how far above the target to aim. */
-const sag = (g: Pick<Rifle, "drop" | "velocity">, metres: number) => (g.drop * metres * metres) / (2 * g.velocity ** 2);

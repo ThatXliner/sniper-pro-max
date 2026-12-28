@@ -85,7 +85,7 @@ export class Feet {
     if (o.mood !== this.mood) { this.mood = o.mood; this.next = Math.min(this.next, this.t + 0.1); this.beat = this.t + 0.15 + Math.random() * 0.4; }
     for (let k = 0; k < 2; k++) { if (!this.act && !(this.act = this.pick())) { this.plain(); break; } if (!this.act.next().done) break; this.act = this.trick = null; pad.clear(); }
     this.brake(); if (pad.down.has("sprint")) this.raced = this.t;
-    const was = body.pos.clone(); body.yaw = b.yaw; body.update(dt, pad.input, b.aim, b.gun.move);
+    const was = body.pos.clone(); body.yaw = b.yaw; body.update(dt, pad.input, b.ads, b.gun.move);
     if (body.grounded) this.edge.copy(body.pos); this.mind(dt); b.pos.copy(body.pos); if (body.move.at === "mantle") b.vel.subVectors(body.pos, was).divideScalar(dt || 1); else b.vel.copy(body.vel);
     b.air += (+(body.airborne || body.move.at === "mantle") - b.air) * smooth(14, dt); b.crouch = THREE.MathUtils.clamp((1.78 - body.bodyHeight) / 0.78, 0, 1);
   }
