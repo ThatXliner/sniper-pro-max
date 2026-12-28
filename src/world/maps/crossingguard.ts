@@ -6,7 +6,7 @@ import { beam, IRON, paint, pole, prism, STONE, type Face, type Rect, type V2, t
 import { birch, broadleaf, bush, clump, cypress, ivy } from "../parts/green";
 import { clamp, noise, smooth } from "../parts/ground";
 import { inked } from "./crossingguard/inked";
-import { item, seating, signboard as sharedSignboard } from "../parts/inside";
+import { item, pendant, seating, signboard as sharedSignboard } from "../parts/inside";
 import { column, lowWall } from "../parts/masonry";
 import { lit } from "../parts/moods";
 import { Plan } from "../parts/plan";
@@ -112,6 +112,9 @@ function street(k: Kit): Street {
   const bank = building(k, { x0: BANK[0], x1: BANK[1], z0: FRONT, z1: BACK, y: F.bank, floors: 2, style: BANK_ST(), doors: [["z-", 20, 0, { w: 1.9 }], ["z+", 20], ["x-", 17, 0], ["x+", 14.6, 1]], windows: [["z-", 14, 1], ["z-", 25.5, 1], ["x-", 12.4, 1], ["z+", 14, 1]], stairs: [{ side: "z+", from: 28.9, toward: "-" }], walls: [["z", 16.6, [14]], ["z", 18.4, [16], 1]], dress: ["office", "home"], clear: [[21, 30, 12.8, 16.4]], gaps: [["x-", 12, 2.2]], blank: ["x+"] });
   const low = flats(k, { x0: LOW[0], x1: LOW[1], z0: FRONT, z1: BACK, y: F.low, storey: H.low, wall: paint(plan.by("limewash", "blue"), plan.by(0xe8b09a, 0xffe8dc)), keep: "x0", papers: plan.by([paint("whiteTile"), paint("ochre", 0xffe8a8), paint("blue", 0xc8e4ec), paint("rosePlaster", 0xffc8c0), paint("limewash", 0xb8d0a0), paint("ochre", 0xf0c890)], [paint("whiteTile"), paint("rosePlaster", 0xffc8b0), paint("limewash", 0xe8c860), paint("blue", 0xb0d8e8), paint("ochre", 0xffe0b0), paint("limewash", 0xa8c8b0)]), side: [["x1", 14.6, 1], ["x0", 17.4, 0]], frame: 0xe9e2d4 });
   const high = flats(k, { x0: HIGH[0], x1: HIGH[1], z0: FRONT, z1: BACK, y: F.high, storey: H.high, wall: paint(plan.by("ochre", "limewash"), plan.by(0xfff0dc, 0xf0dcd0)), keep: "x1", papers: [paint("limewash", 0xa8c8c0), paint("whiteTile"), paint("rosePlaster", 0xffd0b8), paint("limewash", 0xf0d070), paint("blue", 0xd0e8f0), paint("ochre", 0xffe0b0)], side: [["x0", 14.6, 1], ["x1", 17.4, 0]], frame: 0xe9e2d4 });
+  // somebody left a light on where no daylight gets in: the hotel's top floor and the flats' ground floors
+  for (const [x, z] of [[-13.5, 15], [-21, 14.5], [-28, 14.5]] as const) pendant(k, x, F.hotel + 3 * H.hotel - 0.3, z, 0.4, 12);
+  for (const [[x0, x1], top] of [[LOW, F.low + H.low], [HIGH, F.high + H.high]] as const) for (const q of [0.27, 0.73]) pendant(k, x0 + (x1 - x0) * q, top - 0.3, 17, 0.4, 12);
   // the fronts, on the pavement, sloping up to the first floor
   for (const [f, top] of [[low, F.low + H.low], [high, F.high + H.high]] as const) { const c = (f.gone[0] + f.gone[1]) / 2 + f.dir * 0.8; heap(k, [c - 5.6, c + 5.6], [3.4, 13.6], y, top - 0.02, (x, z) => { const side = smooth(5.2, 2.5, Math.abs(x - c) + 1.1 * (noise(x / 1.6, z / 1.6) - 0.5)), up = clamp((z - 4.2) / 7.5); return side * up * (z > 11.9 ? smooth(13.4, 11.9, z) : 1); }, f.papers); lean(k, [c + 3.7, y(c + 3.7, 5.4) + 0.5, 5.6], 2.6, 3, 0.4, -0.5); lean(k, [c - 4, y(c - 4, 6) + 0.35, 6], 2.2, 2.6, -0.5, -0.32, "oldBrick", 0xf0dcd0); beam(k, paint("wood", 0x9a7a5c), [c - 2.8, y(c, 5) + 0.3, 4.6], [c - 4.4, top - 0.7, 11], 0.2, 0.26); beam(k, paint("wood", 0x8a6a50), [c + 4.8, y(c, 5) + 0.1, 6.8], [c + 2.7, top + 0.4, 11.6], 0.2, 0.26); }
   // over the alleys, a storey up
@@ -207,6 +210,7 @@ function edges(k: Kit) {
 function church(k: Kit) {
   const S = paint("castle", 0xf0e6d8), Y = F.church, trim = paint("limewash", STONE), tall = 7.4, T = 0.9;
   const tower = building(k, { x0: 55, x1: 64, z0: -4.5, z1: 4.5, y: Y, floors: 3, style: { ...STYLES.castle, quoins: false, wall: S, storey: 4.2, thick: 0.6, inner: paint("castle", 0xf4ece0) }, doors: [["x-", 0, 0, { w: 2.2, h: 3.1 }], ["x+", 0, 0, { w: 2.2, h: 3 }], ["x-", 0, 1, { w: 1.8, h: 2.7, bare: true }], ["x+", 1.6, 1, { w: 1.5 }]], windows: [["x-", 0, 2, { w: 1.4, h: 2.1, sill: 0.95 }]], stairs: [{ side: "z-", from: 56.4, toward: "+" }], dress: [null, null, null], head: "open" }); quoins(k, [55, 64, -4.5, 4.5], Y, 1.1, Y + 12.6, 0xf0e8dc, "sandstone");
+  for (const j of [0, 1, 2]) pendant(k, 60.5, Y + 4.2 * (j + 1) - 0.3, 0.8, 0.5, 12);
   // the stump: jagged corners where the steeple snapped off
   const top = tower.y.at(-1)!; for (const [x, z] of [[55.6, -3.9], [55.6, 3.9], [63.4, 3.9], [63.4, -3.9]] as const) for (let j = 0; j < 4; j++) k.box(S.surf, x + k.rand(-0.1, 0.1), top + j * 0.62, z, 1.25 - j * 0.22, 0.62, 1.25 - j * 0.24, { yaw: j * 0.05, tint: S.tint, bevel: 0.03 });
   // a clock with its hands at ten to
