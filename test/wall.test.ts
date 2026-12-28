@@ -88,6 +88,10 @@ test("your own round goes through it, but the part it went through takes what it
   expect(shoot(rifle("r870"), v(-1, 1.5, 0)).chips.length).toBeGreaterThan(5);
   for (let i = 1; i < Math.ceil(WALL.hp / theirs.chips[0]!.damage); i++) shoot(gun, v(1, 1.5, 0)); expect(broke).toEqual([[2, "shot"]]);
 });
+test("a shell through your own ice cracks it once, and still knocks on whatever it hits behind", () => {
+  up("2:1"); const { marks } = shoot(rifle("r870"), v(-1, 1.5, 0));
+  expect(marks.filter((p) => Math.abs(p.z + 10) < 1).length).toBe(1); expect(marks.filter((p) => p.z < -29).length).toBe(3);
+});
 test("the other side's rounds still stop on it and wear it down", () => { const w = up("2:1"), s = shoot(rifle("intervention"), v(1, 1.5, -20), v(0, 0, 1), foe); expect(s.flying).toBe(0); expect(s.marks.every((p) => p.z < -9)).toBe(true); expect(s.chips.length).toBe(1); expect(w.parts[2]!.hp).toBeLessThan(WALL.hp); });
 test("it melts after ten seconds, all at once, and leaves nothing behind", () => { up(); tick(WALL.life - WALL.rise - 0.2); expect(world.blocks.length).toBe(WALL.parts); tick(0.3); expect(world.blocks.length).toBe(0); expect(walls.list.length).toBe(0); expect(broke.map((b) => b[1])).toEqual(["time", "time", "time", "time"]); expect(characterOf("wall").lasts).toBe(WALL.life); });
 test("a part has nothing to stand on over a drop, behind a corner or under a low roof", () => {

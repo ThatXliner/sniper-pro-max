@@ -11,7 +11,7 @@ type Gun = Pick<Rifle, "damage" | "name" | "falloff" | "pellets" | "bead" | "thr
 /** What one round or pellet did to somebody. */
 interface Blow { zone: Hit["zone"]; point: THREE.Vector3; dir: THREE.Vector3; /** how much of the gun's damage is left at this distance, after any walls */ share: number; distance: number; tags: ShotTags }
 /** Everything out of one shotgun shell. The pellets fly and stop by themselves, but all that land on somebody add up to one hit. */
-interface Shell { from: Actor; gun: Gun; blows: Map<Actor, Blow[]>; /** people hit so far */ bodies: number; /** pellets that met a wall */ knocks: number; /** went past your ear */ near: boolean }
+interface Shell { from: Actor; gun: Gun; blows: Map<Actor, Blow[]>; /** people hit so far */ bodies: number; /** pellets that met a wall */ knocks: number; /** has made its one sound going through its own side's ice */ cracked: boolean; /** went past your ear */ near: boolean }
 
 /** Something solid enough to see in the air, and to stay where it lands. */
 export interface Thrown { at(p: THREE.Vector3, d: THREE.Vector3): void; stick(p: THREE.Vector3, d: THREE.Vector3, /** the way the wall faces, or back the way it came, and whoever it landed on */ on: { n: THREE.Vector3; who: Actor | null }): void }
@@ -71,7 +71,7 @@ export class Bullets {
 
   fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Gun; slack: number; tags: ShotTags; color: number; drop?: number; rifle?: boolean; light?: boolean; wake?: boolean; thrown?: Thrown; only?: (a: Actor) => boolean; trace?: { path: THREE.Vector3[]; done(): void } }) {
     // rounded the way it goes over the wire, or two screens would send a firework two ways
-    const aim = o.dir.clone().normalize(), mils = (n: number) => Math.round(n * 1000), seed = (Math.abs(mils(o.dir.x) * 7919 + mils(o.dir.y) * 6101 + mils(o.dir.z) * 4447) % 6283) / 1000, shell: Shell | null = o.gun.pellets ? { from: o.from, gun: o.gun, blows: new Map(), bodies: 0, knocks: 0, near: false } : null; if (shell) this.shells.push(shell);
+    const aim = o.dir.clone().normalize(), mils = (n: number) => Math.round(n * 1000), seed = (Math.abs(mils(o.dir.x) * 7919 + mils(o.dir.y) * 6101 + mils(o.dir.z) * 4447) % 6283) / 1000, shell: Shell | null = o.gun.pellets ? { from: o.from, gun: o.gun, blows: new Map(), bodies: 0, knocks: 0, cracked: false, near: false } : null; if (shell) this.shells.push(shell);
     for (const d of o.gun.pellets ? fan(aim, o.gun.pellets) : [aim]) this.live.push({ p: o.origin.clone(), d, v: d.clone().multiplyScalar(o.speed), drop: o.drop ?? 0, power: o.power, spent: 0, from: o.from, gun: o.gun, shell, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), rung: new Set(), glazed: new Set(), thawed: new Set(), start: o.muzzle.clone(), color: o.color, near: false, rifle: o.rifle ?? o.from.human, light: o.light ?? false, wake: o.wake ?? false, only: o.only ?? null, visual: o.muzzle.clone(), aside: o.muzzle.clone().sub(o.origin), thrown: o.thrown ?? null, age: 0, aim: d.clone(), seed, trace: o.trace ?? null });
   }
 
@@ -109,7 +109,7 @@ export class Bullets {
     if (!this.world.blocks.length) return;
     for (const h of this.world.windows(b.p, b.d, far, b.from.team)) {
       if (b.thawed.has(h.block!)) continue; b.thawed.add(h.block!); this.hooks.onBlock?.(h.block!, this.bite(b, h.point), b.from);
-      this.fx.impact(h.point, h.normal, "ice", b.shell ? 0.3 : 0.6, false); if (!b.shell || b.shell.knocks++ < 3) this.hooks.onImpact(h.point, "ice", b.from.human);
+      this.fx.impact(h.point, h.normal, "ice", b.shell ? 0.3 : 0.6, false); if (!b.shell || !b.shell.cracked) { if (b.shell) b.shell.cracked = true; this.hooks.onImpact(h.point, "ice", b.from.human); }
     }
   }
   private advance(b: Bullet, dt: number): boolean {
