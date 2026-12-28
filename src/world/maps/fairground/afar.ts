@@ -54,10 +54,10 @@ export const away = (nx: number, ny: number, nz: number, x: number, y: number, z
 export function sides(k: Kit, make: () => void, gone: (nx: number, ny: number, nz: number, x: number, y: number, z: number) => boolean) {
   const { box, poly } = k;
   k.box = (s, x, y, z, w, h, d, o = {}) => {
-    const R = new Turned(o.yaw, o.pitch, o.roll), half = [w / 2, h / 2, d / 2], cy = y + h / 2, c = linear(o.tint ?? 0xffffff), b = batch(k, s), tile = surfaceOf(s).tile, ways = [R.all(1, 0, 0), R.all(0, 1, 0), R.all(0, 0, 1)];
+    const R = new Turned(o.yaw, o.pitch, o.roll), half = [w / 2, h / 2, d / 2], ends = [0, 1, 2].map((i) => [-half[i]! + (o.draw?.min?.[i] ?? 0), half[i]! + (o.draw?.max?.[i] ?? 0)] as const), cy = y + h / 2, c = linear(o.tint ?? 0xffffff), b = batch(k, s), tile = surfaceOf(s).tile, ways = [R.all(1, 0, 0), R.all(0, 1, 0), R.all(0, 0, 1)];
     for (let ax = 0; ax < 3; ax++) for (let sg = 1; sg > -2; sg -= 2) {
-      const u = (ax + 1) % 3, v = (ax + 2) % 3, A = ways[ax]!, U = ways[u]!, V = ways[v]!, e = half[ax]! * sg, nx = A[0] * sg, ny = A[1] * sg, nz = A[2] * sg, mx = x + A[0] * e, my = cy + A[1] * e, mz = z + A[2] * e; if (gone(nx, ny, nz, mx, my, mz)) continue; const base = b.pos.length / 3;
-      for (let i = 0; i < 4; i++) { const p = i === 1 || i === 2 ? 1 : -1, q = i > 1 ? 1 : -1, f = (sg > 0 ? p : q) * half[u]!, g = (sg > 0 ? q : p) * half[v]!, lx = ax === 0 ? e : ax === 1 ? g : f, ly = ax === 0 ? f : ax === 1 ? e : g, lz = ax === 0 ? g : ax === 1 ? f : e; vertex(b, mx + U[0] * f + V[0] * g, my + U[1] * f + V[1] * g, mz + U[2] * f + V[2] * g, nx, ny, nz, (ax === 0 ? lz + z : lx + x) / tile, (ax === 1 ? lz + z : ly + cy) / tile, c); }
+      const u = (ax + 1) % 3, v = (ax + 2) % 3, A = ways[ax]!, U = ways[u]!, V = ways[v]!, e = ends[ax]![sg > 0 ? 1 : 0], nx = A[0] * sg, ny = A[1] * sg, nz = A[2] * sg, mx = x + A[0] * e, my = cy + A[1] * e, mz = z + A[2] * e; if (gone(nx, ny, nz, mx, my, mz)) continue; const base = b.pos.length / 3;
+      for (let i = 0; i < 4; i++) { const p = i === 1 || i === 2 ? 1 : -1, q = i > 1 ? 1 : -1, f = ends[u]![(sg > 0 ? p : q) > 0 ? 1 : 0], g = ends[v]![(sg > 0 ? q : p) > 0 ? 1 : 0], lx = ax === 0 ? e : ax === 1 ? g : f, ly = ax === 0 ? f : ax === 1 ? e : g, lz = ax === 0 ? g : ax === 1 ? f : e; vertex(b, mx + U[0] * f + V[0] * g, my + U[1] * f + V[1] * g, mz + U[2] * f + V[2] * g, nx, ny, nz, (ax === 0 ? lz + z : lx + x) / tile, (ax === 1 ? lz + z : ly + cy) / tile, c); }
       b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
     if (!k.drawnOnly) boxed(k, s, x, y, z, w, h, d, o);

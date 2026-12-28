@@ -33,6 +33,9 @@ const land = ground({ x: [-W - 1, W + 1], z: [-END - 2, END + 2], height: () => 
 
 const shed: Style = { ...STYLES.shed, wall: paint("siding", 0xf0dcc0), base: { ...paint("paint", CREAM), high: 0.45 }, trim: paint("paint", CREAM), inner: paint("siding", 0xe8d0b8), floor: paint("woodLight", 0xb89878), ceiling: 0xc8b8a0, storey: ARCADE, thick: 0.24, window: { kind: "casement", w: 1.5, h: 1.3, sill: 0.95, every: 99 }, door: { kind: "plank", w: 1.4, h: 2.4, tint: 0xc23a30 }, crown: "coping", roof: { kind: "flat", m: paint("tarRoof") } };
 
+/** For shared pieces with two sides in one plane, which shimmer: `by` says how far to move what's drawn of a box. What's solid stays put. */
+function eased(k: Kit, make: () => void, by: (s: string, y: number, w: number) => { min: V3; max: V3 } | null) { const { box } = k; k.box = (s, x, y, z, w, h, d, o) => { const draw = by(s, y, w); box.call(k, s, x, y, z, w, h, d, draw ? { ...o, draw } : o); }; try { make(); } finally { k.box = box; } }
+
 function half(k: Kit) {
   const hall = arcade(k); marquee(k); midway(k); lane(k); yard(k); fights(hall);
 }
@@ -40,7 +43,7 @@ function half(k: Kit) {
 function arcade(k: Kit): Built {
   const wall = plan.by(paint("siding", 0xc84a38), paint("siding", 0x3a7f88)); let b!: Built;
   // against the fence, and the ends of the treads against the wall: nobody gets behind either
-  cull(k, () => { b = building(k, { x0: -20.5, x1: -9, z0: 10.6, z1: 21, floors: 1, style: { ...shed, wall }, blank: ["x-", "x+", "z-", "z+"], dress: [null], doors: [["z-", -14.2, 0, { w: 2.6, h: 2.6, bare: true }], ["x+", 13.6, 0, { w: 2.4, h: 2.6, bare: true }], ["z+", -12, 0, { w: 1.6 }]], windows: [["x+", 18.4, 0, { w: 1.9 }]], stairs: [{ side: "x-", from: 19.9, toward: "-" }], gaps: [["z-", -14.2, 3.2], ["x+", 19, 2]] }); }, (nx, _y, _z, x) => nx < -0.5 && x < -19.4);
+  cull(k, () => eased(k, () => { b = building(k, { x0: -20.5, x1: -9, z0: 10.6, z1: 21, floors: 1, style: { ...shed, wall }, blank: ["x-", "x+", "z-", "z+"], dress: [null], doors: [["z-", -14.2, 0, { w: 2.6, h: 2.6, bare: true }], ["x+", 13.6, 0, { w: 2.4, h: 2.6, bare: true }], ["z+", -12, 0, { w: 1.6 }]], windows: [["x+", 18.4, 0, { w: 1.9 }]], stairs: [{ side: "x-", from: 19.9, toward: "-" }], gaps: [["z-", -14.2, 3.2], ["x+", 19, 2]] }); }, (s, y) => (s === "enamel" && y > ARCADE - 0.1 ? { min: [-0.004, -0.004, -0.004], max: [0.004, 0.004, 0.004] } : null)), (nx, _y, _z, x) => nx < -0.5 && x < -19.4);
   takeoff(k, [-15.6, 10.72], [-12.8, 10.72], ARCADE);
   // machines back to back down the middle, more along the walls
   for (let i = 0; i < 4; i++) { machine(k, -13.6, 15 + i * 0.9, Math.PI / 2, i); machine(k, -13.68, 15 + i * 0.9, -Math.PI / 2, i + 2); } for (let i = 0; i < 3; i++) machine(k, -9.32, 15.4 + i * 0.85, -Math.PI / 2, i + 1); for (let i = 0; i < 3; i++) machine(k, -17.4 + i * 0.86, 20.68, Math.PI, i + 3, i === 1);
@@ -54,7 +57,7 @@ function arcade(k: Kit): Built {
 
 /** The tea tent, with a counter and tables under it. You can run over the top. */
 function marquee(k: Kit) {
-  roped(k, () => tent(k, [0, 0, 19], 0, { kind: "marquee", tint2: plan.by(RED, TEAL) })); tentTop(k, 0, 19); takeoff(k, [-1.3, 13.1], [1.3, 13.1], 4.06);
+  roped(k, () => tent(k, [0, 0, 19], 0, { kind: "marquee", tint2: plan.by(RED, TEAL) }), (b) => (b[0] > 5 && b[2] < -5 ? [b[0], b[1], -5.1] : b)); /* one rope goes round the coffee cart */ tentTop(k, 0, 19); takeoff(k, [-1.3, 13.1], [1.3, 13.1], 4.06);
   k.slab("wood", -2.2, 1.6, 0, 0.98, 23.2, 23.9, { tint: 0xb89068, bevel: 0.01 }); k.slab("woodLight", -2.3, 1.7, 0.98, 1.05, 23.1, 24, { tint: 0xf0dcb8, bevel: 0.02 }); instead(k, () => { for (const [x, z] of [[-1.6, 23.5], [-1.2, 23.6], [0.9, 23.5]] as const) k.cyl("zinc", x, 1.05, z, 0.11, 0.11, 0.34, 12, { solid: false, tint: 0xf0f0f0 }); for (let i = 0; i < 7; i++) k.cyl("whiteTile", -0.6 + (i % 4) * 0.17, 1.05, 23.4 + Math.floor(i / 4) * 0.2, 0.045, 0.055, 0.08, 8, { solid: false }); }, (g) => tea(g, 1.05, 23.55, 23.195));
   for (const [x, z, a] of [[-2.4, 16, 0.1], [2.2, 17.2, -0.1], [-2.1, 20.6, 0]] as const) k.prop("wooden_picnic_table", x, 0, z, a); item(k, "barrels", 2.9, 0, 24.2, Math.PI); k.prop("wicker_basket_01", 0.4, 1.05, 23.6, 0); bale(k, [2.6, 0, 20.9], 0.2, "square"); bale(k, [2.7, 0, 21.6], -0.1, "square"); bale(k, [2.65, 0.45, 21.2], 0.1, "square");
   festoon(k, [-3.8, 2.7, 13.4], [3.8, 2.7, 24.6], 16, 0.25, 9); festoon(k, [3.8, 2.7, 13.4], [-3.8, 2.7, 24.6], 16, 0.25, 9);
@@ -69,7 +72,8 @@ function midway(k: Kit) {
   for (const [x, z, y] of [[8.4, 14.5, 0.2], [8.55, 15.1, 0.05]] as const) { bale(k, [x, 0, z], y, "square"); bale(k, [x, 0.45, z], y + 0.1, "square"); } barriers(k, level(), [[5.8, 23.6], [7.9, 24.4]], "striped"); k.prop("wooden_crate_02", 9.8, 0, 25.2, 0.3); k.prop("wooden_crate_01", 9.7, 0.45, 25.2, 0.1); k.prop("painted_wooden_bench", 9.9, 0, 19.2, -Math.PI / 2);
   for (const z of [9.4, 17.2, 24.8]) { festoon(k, [4, 4.4, z], [10.9, 4.2, z + 0.8], 14, 0.5, 11); pole(k, paint("paint", CREAM), [10.75, 2.9, z + 0.8], [10.75, 4.3, z + 0.8], 0.04, false, 8); pole(k, paint("paint", CREAM), [4, 0, z], [4, 4.5, z], 0.05, false, 8); } bunting(k, [4, 4.3, 13], [10.8, 3.4, 20.4], 0.6); bunting(k, [4, 4.3, 21], [10.8, 3.4, 13.4], 0.6);
   // between the tent and the arcade
-  bench(k, [-8.7, 0, 15.8], Math.PI / 2); k.prop("wine_barrel_01", -5.3, 0, 13.6, 0); k.prop("wine_barrel_01", -5.1, 0, 14.4, 1); balloons(k, [-5.3, 0.9, 13.6], 7, 1.6); k.prop("metal_trash_can", -8.6, 0, 20.4, 0.4); festoon(k, [-9, 3.6, 12.2], [-4, 2.7, 15], 10, 0.35, 9); festoon(k, [-9, 3.6, 20], [-4, 2.7, 17], 10, 0.35, 9);
+  // a gull sits on this one with its head in the arcade's wall, so it has flown off
+  cull(k, () => bench(k, [-8.7, 0, 15.8], Math.PI / 2), (_nx, _ny, _nz, _x, y) => y > 0.882); k.prop("wine_barrel_01", -5.3, 0, 13.6, 0); k.prop("wine_barrel_01", -5.1, 0, 14.4, 1); balloons(k, [-5.3, 0.9, 13.6], 7, 1.6); k.prop("metal_trash_can", -8.6, 0, 20.4, 0.4); festoon(k, [-9, 3.6, 12.2], [-4, 2.7, 15], 10, 0.35, 9); festoon(k, [-9, 3.6, 20], [-4, 2.7, 17], 10, 0.35, 9);
   k.prop("wooden_crate_02", -6, 0, 10.6, 0.5); k.prop("wooden_crate_02", -5.7, 0, 11.3, 0.1); k.prop("wooden_crate_02", -5.9, 0.45, 10.9, 0.9); bunting(k, [-7.3, 5, 7.6], [-1.8, 2.8, 8.4], 0.6);
 }
 
@@ -91,9 +95,10 @@ function yard(k: Kit) {
   const f = level(), tint = plan.by(0xd8b890, 0xb8c4c0); // the boards touch, so their edges, their feet and their backs aren't drawn
   const boards = (...line: V2[]) => { const along = line[0]![0] === line[1]![0], at = line[0]![along ? 0 : 1], out = Math.sign(at); sides(k, () => fence(k, f, line, { kind: "board", h: 2.2, tint }), (nx, ny, nz, x, y, z) => { const n = along ? nx : nz, q = along ? x : z; return ny < -0.9 || n * out > 0.9 || (Math.abs(q - at) > 0.02 && y < 2.1 && Math.abs(along ? nz : nx) > 0.9); }); };
   boards([-W, END], [-1.8, END]); boards([1.8, END], [W, END]); boards([W, END], [W, 0]); boards([-W, 21], [-W, END]); boards([-W, 8], [-W, 10.7]); fence(k, f, [[-1.8, END], [1.8, END]], { kind: "iron", h: 2 });
-  for (const e of [-1, 1]) { k.box("siding", e * 1.9, 0, END - 0.1, 0.5, 4, 0.5, { tint: CREAM }); instead(k, () => { for (let y = 0.4; y < 4; y += 0.45) k.box("lampWarm", e * 1.9, y, END - 0.38, 0.09, 0.09, 0.06, { solid: false, bevel: 0 }); }, (g) => { for (let y = 0.4; y < 4; y += 0.45) globe(g, [e * 1.9, y + 0.045, END - 0.39], 0.05, [0, 0, -1]); }); } k.box("paint", 0, 3.7, END - 0.1, 5, 0.9, 0.3, { tint: plan.by(RED, TEAL) }); k.lamp([0, 2.6, END - 2], 0xffc070, 12, 9);
-  item(k, "hay", -17.4, 0, 33.7, Math.PI); item(k, "crates", 7.6, 0, 33.7, Math.PI); item(k, "sacks", -6.6, 0, 33.7, Math.PI); k.prop("wooden_picnic_table", 13.6, 0, 32, Math.PI / 2); k.prop("old_tyre", 18.4, 0, 31.6, 0.2); k.prop("metal_jerrycan", 17.9, 0, 32.1, 0.6); roped(k, () => tent(k, [-18.4, 0, 25.2], Math.PI / 2 + 0.2, { kind: "ridge" })); k.prop("wooden_crate_02", -16, 0, 24, 0.3); bale(k, [-7, 0, 24.4], 0.2, "square"); bale(k, [-7, 0.45, 24.45], 0.1, "square"); bale(k, [-6, 0, 24.3], 0, "square"); cull(k, () => crates(k, [4.6, 0, 27.4], 0.4, 3), (_x, ny, _z, _u, y) => ny < -0.9 && y < 1.2); festoon(k, [-8.4, 3.2, 28.4], [-3.4, 3.2, 28.6], 10, 0.4, 9); festoon(k, [2.8, 3.2, 28.6], [8, 2.5, 28.2], 10, 0.4, 9);
-  bunting(k, [-1.9, 3.9, 33.6], [-12, 3, 29.6], 0.7); bunting(k, [1.9, 3.9, 33.6], [10, 2.4, 29.2], 0.7);
+  for (const e of [-1, 1]) { k.box("siding", e * 1.9, 0, END - 0.1, 0.5, 4, 0.5, { tint: CREAM, draw: { min: [e > 0 ? -0.004 : 0, 0, 0], max: [e > 0 ? 0 : 0.004, -0.29, 0] } }); // up to the sign, not through it
+    instead(k, () => { for (let y = 0.4; y < 4; y += 0.45) k.box("lampWarm", e * 1.9, y, END - 0.38, 0.09, 0.09, 0.06, { solid: false, bevel: 0 }); }, (g) => { for (let y = 0.4; y < 4; y += 0.45) globe(g, [e * 1.9, y + 0.045, END - 0.39], 0.05, [0, 0, -1]); }); } k.box("paint", 0, 3.7, END - 0.1, 5, 0.9, 0.3, { tint: plan.by(RED, TEAL) }); k.lamp([0, 2.6, END - 2], 0xffc070, 12, 9);
+  item(k, "hay", -17.4, 0, 33.7, Math.PI); item(k, "crates", 7.6, 0, 33.7, Math.PI); item(k, "sacks", -6.6, 0, 33.7, Math.PI); k.prop("wooden_picnic_table", 13.6, 0, 32, Math.PI / 2); k.prop("old_tyre", 18.4, 0, 31.6, 0.2); k.prop("metal_jerrycan", 17.9, 0, 32.1, 0.6); eased(k, () => roped(k, () => tent(k, [-18.4, 0, 25.2], Math.PI / 2 + 0.2, { kind: "ridge" })), (s, _y, w) => (s === "wood" && w > 0.055 ? { min: [0, 0, 0.012], max: [0, 0, -0.012] } : null)); k.prop("wooden_crate_02", -16, 0, 24, 0.3); bale(k, [-7, 0, 24.4], 0.2, "square"); bale(k, [-7, 0.45, 24.45], 0.1, "square"); bale(k, [-6, 0, 24.3], 0, "square"); cull(k, () => crates(k, [4.6, 0, 27.4], 0.4, 3), (_x, ny, _z, _u, y) => ny < -0.9 && y < 1.2); festoon(k, [-8.4, 3.2, 28.4], [-3.4, 3.2, 28.6], 10, 0.4, 9); festoon(k, [2.8, 3.2, 28.6], [8, 2.5, 28.2], 10, 0.4, 9);
+  bunting(k, [-1.9, 3.9, 33.6], [-12, 3, 29.6], 0.7, undefined, [-2, 3.4, 33.62]); bunting(k, [1.9, 3.9, 33.6], [10, 2.4, 29.2], 0.7, undefined, [2, 3.4, 33.62]);
 }
 
 function middle(k: Kit) {
@@ -103,12 +108,14 @@ function middle(k: Kit) {
   for (const e of [-1, 1]) { festoon(k, [SLIDE - 3.4, 11.2, e * 0.6], [0, 5.5, 0], 18, 0.9, 6); festoon(k, [-7.3, 5.2, e * 7.6], [0, 5.5, 0], 14, 0.5, 6); }
   for (const team of [0, 1] as const) plan.post([SLIDE + 1.4, HELTER.deck, -2.8], [SLIDE + (team ? -1.4 : 0.2), HELTER.deck, -3], { team, marksman: true });
   // both ends are written here, because each has its own words
+  eased(k, () => {
   const lit = { lit: true } as const; for (const [e, one, two, three, out] of [[1, "HOOK A DUCK", "COCONUT SHY", "CANDY FLOSS", "FAIR ENOUGH"], [-1, "EVERYONE LOSES", "ALL ARE FIXED", "TIN CAN ALLEY", "NO REFUNDS"]] as const) {
     const f = { k, side: "x-", at: 10.62 } as const; signboard(f, one, e * 10.9, 2.98, 0.3, { board: paint("paint", NAVY) }); signboard(f, two, e * 16.4, 2.98, 0.32, { board: paint("paint", RED) }); signboard(f, three, e * 22, 2.98, 0.32, { board: paint("paint", e > 0 ? 0xb85a80 : TEAL) });
     signboard({ k, side: "x+", at: -9 }, e > 0 ? "PENNY ARCADE" : "FUN HOUSE", e * 15.8, 2.86, 0.46, { board: paint("paint", NAVY), ...lit }); signboard({ k, side: e > 0 ? "z-" : "z+", at: e * 10.6 }, e > 0 ? "THIS WAY TO WIN" : "MIND YOUR HEAD", -14.2, 2.8, 0.3, { board: paint("paint", MUSTARD), ink: 0x3a2418 });
     signboard({ k, side: e > 0 ? "z-" : "z+", at: e * (END - 0.25) }, out, 0, 3.78, 0.42, { board: paint("paint", e > 0 ? RED : TEAL) }); poster({ k, side: e > 0 ? "z+" : "z-", at: e * 21 }, "dancing", -15, 1.6, 2); poster({ k, side: "x+", at: -9 }, "slipper", e * 20.4, 1.6, 1.6);
   }
   signboard({ k, side: "x+", at: -7.28 }, "DODGEMS", 4.6, ROOF + 0.16, 0.5, { board: paint("paint", NAVY) }); signboard({ k, side: "x+", at: -7.28 }, "DODGEMS", -4.6, ROOF + 0.16, 0.5, { board: paint("paint", NAVY) });
+  }, (s) => (s === "wood" ? { min: [0, -0.004, 0], max: [0, 0.004, 0] } : null));
   // the village the fair has come to
   // nobody can get round behind these houses, so their backs aren't drawn, and from here nobody can see a rounded edge
   afar(k, () => sides(k, () => { for (const s of [-1, 1]) { for (const [z0, z1, style] of [[-30, -20, "cottage"], [-15, -4, "timbered"], [2, 12, "cottage"], [18, 29, "timbered"]] as const) mass(k, { x0: s > 0 ? 40 : -50, x1: s > 0 ? 50 : -40, z0: z0 + s * 3, z1: z1 + s * 3, style, floors: 2, faces: [s > 0 ? "x-" : "x+", "z-", "z+"], ridge: "z", lit: 0.5 }); for (const x of [-26, 14]) mass(k, { x0: x, x1: x + 13, z0: s > 0 ? 58 : -67, z1: s > 0 ? 67 : -58, style: "cottage", floors: 2, faces: [s > 0 ? "z-" : "z+", "x-", "x+"], ridge: "x", lit: 0.5 }); } }, away), 0.12);

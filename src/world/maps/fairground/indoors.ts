@@ -28,7 +28,7 @@ export function tea(g: Kit, top: number, z: number, front: number) {
 /** Tongues of flame between the logs, each a leaf bent in the middle and lit from both sides. 48 triangles. */
 export function flames(g: Kit, p: V3) {
   const l = luck(p, 103); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + l(0, 0.6), r = i ? 0.13 : 0, high = i % 2 ? l(0.34, 0.46) : l(0.5, 0.66), w = l(0.06, 0.09), at = (t: number, y: number, e: number): V3 => [p[0] + Math.cos(a) * r * t - Math.sin(a) * e, p[1] + y, p[2] + Math.sin(a) * r * t + Math.cos(a) * e], lean = l(-0.05, 0.05), foot = [at(1, 0.06, -w * 0.6), at(1, 0.06, w * 0.6)] as const, mid = [at(1.25, high * 0.42, w), at(1.25, high * 0.42, -w)] as const, tip = at(0.5, high, lean);
-    for (const f of [[foot[0], foot[1], mid[0], mid[1]], [mid[1], mid[0], tip]]) { flat(g, "lampAmber", f, 0xffffff, false); flat(g, "lampAmber", [...f].reverse(), 0xffffff, false); } }
+    for (const [f, c] of [[[foot[0], foot[1], mid[0], mid[1]], 0xffa040], [[mid[1], mid[0], tip], 0xe04810]] as const) { flat(g, "lampAmber", [...f], c, false); flat(g, "lampAmber", [...f].reverse(), c, false); } }
 }
 /** The arcade's prize corner: a shelf nobody has enough tickets for, a till, and who's best. `x` is the wall behind, `back` the wall at the far end. */
 export function prizes(g: Kit, x: number, back: number) {

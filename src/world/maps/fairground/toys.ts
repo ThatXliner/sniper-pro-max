@@ -90,8 +90,8 @@ export function urn(g: Kit, p: V3, yaw: number, l: Luck, s = 1) {
 /** A board with words on, hung on something that faces along +z of `yaw`. `lines` from the top down. */
 export function notice(g: Kit, at: V3, yaw: number, lines: readonly string[], high: number, board: number, ink: number, o: { tilt?: number; l?: Luck; border?: number; s?: "paint" | "wood" } = {}) {
   const t = turned(at, yaw, 0, o.tilt ?? 0), n = Math.max(...lines.map((q) => q.length)), w = n * high * 0.71 + high * 1.1, h = lines.length * high * 1.5 + high * 0.8, R = t.way([1, 0, 0]), U = t.way([0, 1, 0]), q = (e: number, z: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => t.put([a! * (w / 2 - e), b! * (h / 2 - e), z])) as V3[];
-  g.box(o.s ?? "paint", ...t.put([0, -h / 2, 0.01]), w, h, 0.02, { solid: false, bevel: 0, yaw, roll: o.tilt, tint: board }); if (o.border !== undefined) { flat(g, "paint", q(high * 0.2, 0.0215), o.border, false); flat(g, "paint", q(high * 0.28, 0.023), board, false); }
-  lines.forEach((s, i) => write(g, s, t.put([0, h / 2 - high * (0.4 + 0.75 + i * 1.5), 0.026]), R, U, high, ink, { middle: true, l: o.l }));
+  g.box(o.s ?? "paint", ...t.put([0, -h / 2, 0.01]), w, h, 0.02, { solid: false, bevel: 0, yaw, roll: o.tilt, tint: board }); if (o.border !== undefined) { flat(g, "paint", q(high * 0.2, 0.0222), o.border, false); flat(g, "paint", q(high * 0.28, 0.0244), board, false); }
+  lines.forEach((s, i) => write(g, s, t.put([0, h / 2 - high * (0.4 + 0.75 + i * 1.5), 0.0275]), R, U, high, ink, { middle: true, l: o.l }));
 }
 /** A tin shade you can see up into, white inside, with its bulb hanging where a bulb would. `top` is the ceiling. 90 triangles. */
 export function shade(g: Kit, x: number, top: number, z: number, drop: number, r: number, tint: number, l: Luck) {
