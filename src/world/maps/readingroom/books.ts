@@ -64,7 +64,7 @@ export function stack(k: Kit, x: number, z0: number, z1: number, label?: string)
 }
 /** Library steps on wheels: a stair with a small platform at the head, level with the stacks. Foot at `z`, climbing toward `to`. */
 export function steps(k: Kit, x: number, z: number, to: 1 | -1, open: 1 | -1, y = 0, high = HIGH) {
-  const run = high * 1.36, head = z + to * run, end = head + to * 1.15, wood = paint("wood", 0xf4cc9c); stairs(k, x, y, z, to > 0 ? "z+" : "z-", 1.1, high, { kind: "open", run, m: wood });
+  const run = high * 1.36, head = z + to * run, end = head + to * 1.15, wood = paint("wood", 0xf4cc9c); stairs(k, x, y, z, to > 0 ? "z+" : "z-", 1.1, high, { kind: "open", hideStringerEnd: true, run, m: wood });
   const [a, b] = [Math.min(head, end), Math.max(head, end)]; k.slab("wood", x - 0.55, x + 0.55, y + high - 0.1, y + high, a, b, { tint: 0xf4cc9c, bevel: 0.01 });
   for (const zz of [a + 0.08, b - 0.08]) for (const e of [-1, 1]) { k.box("wood", x + e * 0.48, y + 0.16, zz, 0.08, high - 0.26, 0.08, { tint: OAK, bevel: 0 }); k.cyl("enamel", x + e * 0.48 - 0.03, y + 0.08, zz, 0.08, 0.08, 0.06, 10, { roll: -Math.PI / 2, solid: false, tint: BRASS }); }
   beam(k, paint("wood", OAK), [x - 0.48, y + 0.5, a + 0.08], [x - 0.48, y + high - 0.3, b - 0.08], 0.05, 0.05); beam(k, paint("wood", OAK), [x + 0.48, y + 0.5, b - 0.08], [x + 0.48, y + high - 0.3, a + 0.08], 0.05, 0.05);

@@ -167,7 +167,7 @@ function middle(k: Kit) {
 /** Down from the courtyard, under the front wing and the bank, and into the cistern. */
 function sewer(k: Kit) {
   const x = -7.7, m = paint("oldBrick", 0xe8dcd4), foot = 28.2; const was = sizes(k); stain(k, () => tunnel(k, [x, SEWER, foot], [x, SEWER, 3.4], 2.2, 2.4, { stream: true }), (p) => (p[1] < SEWER + 0.022 && p[1] > SEWER + 0.003 && Math.abs(p[0] - x) < 0.46 ? [0.42, 0.3, 0.2] : 1)); weather(k, was, "oldBrick", { step: 1.4, cuts: [0.55, 0.95, 1.5], from: 6, only: (n, p) => Math.abs(n[0]) > 0.5 && Math.abs(p[0] - x) < 1.12, tint: damp(SEWER) }); weather(k, was, "concrete", { step: 1.1, from: 6, only: (n) => n[1] > 0.5, tint: damp(SEWER - 0.35) }); stairs(k, x, SEWER, foot, "z+", 1.8, -SEWER, { m: paint("blocks", 0xdcd4cc) });
-  for (const [a, b] of [[WELL[0] - 0.35, WELL[0]], [WELL[1], WELL[1] + 0.35]] as const) k.slab(m.surf, a, b, SEWER - 0.4, -0.01, foot - 0.02, WELL[3] + 0.3, { bevel: 0, tint: m.tint }); k.slab(m.surf, WELL[0] - 0.3, WELL[1] + 0.3, SEWER + 2.4, -0.5, foot - 0.35, foot, { bevel: 0, tint: m.tint }); k.lamp([x, SEWER + 2.6, foot + 1.8], 0xffb060, 10, 7);
+  for (const [a, b] of [[WELL[0] - 0.35, WELL[0]], [WELL[1], WELL[1] + 0.35]] as const) k.slab(m.surf, a, b, SEWER - 0.4, -0.01, foot - 0.02, WELL[3] + 0.3, { bevel: 0, tint: m.tint, draw: b === WELL[0] ? { max: [0.035, 0, 0] } : { min: [-0.035, 0, 0] } }); k.slab(m.surf, WELL[0] - 0.3, WELL[1] + 0.3, SEWER + 2.4, -0.5, foot - 0.35, foot, { bevel: 0, tint: m.tint }); k.lamp([x, SEWER + 2.6, foot + 1.8], 0xffb060, 10, 7);
 }
 
 // ---------------------------------------------------------------- the feud

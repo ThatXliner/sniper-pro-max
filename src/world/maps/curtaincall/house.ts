@@ -18,7 +18,7 @@ export const MID = 12, R = 10.5;
 const gilt = paint("enamel", GILT);
 
 /** Floor with a plain underside. */
-export function deck(k: Kit, r: Rect, y: number, holes: Rect[] = [], top: Paint = paint("parquet", 0xe8c8a8), under: Paint = CREAM, lip = 0) { for (const [a, b, c, d] of around(r, holes)) { k.slab(top.surf, a, b, y - 0.18, y, c, d, { bevel: 0, tint: top.tint, draw: c === r[2] && lip ? { min: [0, 0, -lip] } : undefined }); k.slab(under.surf, a, b, y - 0.3, y - 0.18, c, d, { bevel: 0, tint: under.tint }); } }
+export function deck(k: Kit, r: Rect, y: number, holes: Rect[] = [], top: Paint = paint("parquet", 0xe8c8a8), under: Paint = CREAM, rise = 0) { for (const [a, b, c, d] of around(r, holes)) { k.slab(top.surf, a, b, y - 0.18, y, c, d, { bevel: 0, tint: top.tint, draw: rise ? { max: [0, rise, 0] } : undefined }); k.slab(under.surf, a, b, y - 0.3, y - 0.18, c, d, { bevel: 0, tint: under.tint }); } }
 const block = (k: Kit, m: Paint, lo: V3[], high: number, hard = true) => { const hi = lo.map((v): V3 => [v[0], v[1] + high, v[2]]); solid(k, m, [lo, hi, ...lo.map((v, i) => [v, lo[(i + 1) % lo.length]!, hi[(i + 1) % lo.length]!, hi[i]!])], hard); };
 /** The front of the horseshoe as points, from the stage end on the left round to the right. Pushed `o` out from the middle. */
 export function curve(o = 0, z0 = 0.4, n = 16): V2[] { const r = R + o, out: V2[] = [[-r, z0], [-r, 4], [-r, 8]]; for (let i = 0; i <= n; i++) { const a = Math.PI - (Math.PI * i) / n; out.push([Math.cos(a) * r, MID + Math.sin(a) * r]); } out.push([r, 8], [r, 4], [r, z0]); return out; }

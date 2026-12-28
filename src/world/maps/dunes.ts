@@ -4,6 +4,7 @@ import { block8, flat, rig, tube, unseen } from "../shapes";
 import { flight, railing } from "../steelwork";
 import type { SurfaceId } from "../surfaces";
 
+type V2 = [number, number];
 type V3 = [number, number, number];
 type Side = 1 | -1;
 

@@ -1,6 +1,6 @@
 import type { Kit, MapPlan } from "../kit";
 import { skin, surround } from "../parts/buildings";
-import { around, beam, CREAM, mix, on, paint, type Face, type Rect, type V3 } from "../parts/forms";
+import { around, beam, mix, on, paint, type Face, type Rect, type V3 } from "../parts/forms";
 import { item, pendant, poster, signboard } from "../parts/inside";
 import { blend, instead, lathe, luck, near, seen, turned } from "../parts/hand";
 import { flat } from "../shapes";
@@ -11,7 +11,7 @@ import { rgb, skin as bent } from "../parts/mesh";
 import { MOODS } from "../parts/moods";
 import { place, Plan } from "../parts/plan";
 import { landing, rail as railing, stairs, takeoff } from "../parts/ways";
-import { chandelier, curve, deck, BOWL, BRIDGE, FLY, GEM, GILT, LID, LOW, PIT, proscenium, rake, seat, stalls, T1, T2, tier, WINE, X } from "./curtaincall/house";
+import { chandelier, curve, deck, BOWL, BRIDGE, CREAM, FLY, GEM, GILT, LID, LOW, PIT, proscenium, rake, seat, stalls, T1, T2, tier, WINE, X } from "./curtaincall/house";
 import { ball, bracket, cord, cut, doorway, flute, globe, hoop, ice, lying, panel, oval, panels, plush, portrait, programme, rod, sharp, sheet, slack, slim, topper, trim } from "./curtaincall/craft";
 import { cloud, cloudlet, costumes, DECK, flat as wingFlat, hamper, moon, pegs, props, rock, rolls, serpent, ship, tailor, vanity, waves } from "./curtaincall/scenery";
 
@@ -131,7 +131,7 @@ function foyer(k: Kit) {
   skin(k, WINE, "x", FOYER + 0.2, -X, X, 0, LID, 0.4, doors.map(([at, lo, w, h]) => ({ at, w, lo, hi: lo + h }))); for (const [u, y, w, h] of doors) doorway(k, "x", FOYER, FOYER + 0.4, u, y, w, h, paint("enamel", GILT));
   k.slab("floorTile", -X, X, -0.4, 0, FOYER, END, { bevel: 0, tint: 0xf8ecdc }); k.slab(rose.surf, -X - 0.5, X + 0.5, -0.4, LID, END, END + 0.5, { bevel: 0, tint: rose.tint });
   const h1 = (s: number): Rect => [Math.min(s * 13.2, s * X), Math.max(s * 13.2, s * X), 29.6, 33], h2 = (s: number): Rect => [Math.min(s * 11.1, s * 12.75), Math.max(s * 11.1, s * 12.75), 30.2, 33.8];
-  deck(k, [-X, X, FOYER, END], T1, [h1(-1), h1(1)], paint("carpet", 0x9c3a42), CREAM, 0.035); deck(k, [-X, X, FOYER, END], T2, [h2(-1), h2(1)], paint("carpet", 0x9c3a42), CREAM, 0.035); const lid = (g: Kit, z: number) => g.slab("paint", -X, X, ROOF, ROOF + 0.3, z, END, { bevel: 0, tint: 0xf4e2c4 }); instead(k, () => lid(k, FOYER), (g) => lid(g, FOYER + 0.3)); // its end would show through the wall of the house
+  deck(k, [-X, X, FOYER, END], T1, [h1(-1), h1(1)], paint("carpet", 0x9c3a42), CREAM, 0.018); deck(k, [-X, X, FOYER, END], T2, [h2(-1), h2(1)], paint("carpet", 0x9c3a42), CREAM, 0.018); const lid = (g: Kit, z: number) => g.slab("paint", -X, X, ROOF, ROOF + 0.3, z, END, { bevel: 0, tint: 0xf4e2c4 }); instead(k, () => lid(k, FOYER), (g) => lid(g, FOYER + 0.3)); // its end would show through the wall of the house
   for (const s of [-1, 1] as const) {
     flight(k, s * 14.05, 0, 28.6, "z+", 1.6, T1, { m: paint("marble", 0xf8ece0), rails: [s], rail: "bars", tint: GILT }); flight(k, s * 11.9, T1, 34.6, "z-", 1.5, T1, { m: paint("marble", 0xf8ece0), kind: "open", rails: [1, -1], rail: "bars", tint: GILT });
     rail(k, [s * 13.25, T1, 29.6], [s * 13.25, T1, 33], "bars", GILT); rail(k, [s * 13.25, T1, 29.6], [s * X, T1, 29.6], "bars", GILT); rail(k, [s * 11.05, T2, 30.2], [s * 11.05, T2, 33.8], "bars", GILT); rail(k, [s * 12.8, T2, 30.2], [s * 12.8, T2, 33.8], "bars", GILT); rail(k, [s * 11.05, T2, 33.85], [s * 12.8, T2, 33.85], "bars", GILT);
