@@ -22,7 +22,7 @@ export function sheet(g: Kit, P: readonly (readonly V3[])[], lies: (i: number, j
     b.pos.push(p[0], p[1], p[2]); b.nor.push(nx, ny, nz); b.uv.push(p[0] / TILE, p[2] / TILE); b.col.push(c[0], c[1], c[2]); fade.push(lies(i, j));
   }
   for (let i = 0; i + 1 < n; i++) for (let j = 0; j + 1 < m; j++) {
-    const q = base + i * m + j, r = q + m; if (fade[q]! + fade[r]! + fade[q + 1]! + fade[r + 1]! < 0.35) continue; const tri = (x: number, y: number, z: number) => { const X = x * 3, Y = y * 3, Z = z * 3, s = b.pos; if (Math.abs((s[Y]! - s[X]!) * (s[Z + 2]! - s[X + 2]!) - (s[Y + 2]! - s[X + 2]!) * (s[Z]! - s[X]!)) < 1e-6 && Math.abs(s[Y + 1]! - s[X + 1]!) + Math.abs(s[Z + 1]! - s[X + 1]!) < 1e-4) return; if (down) b.idx.push(x, z, y); else b.idx.push(x, y, z); }; tri(q, r, r + 1); tri(q, r + 1, q + 1);
+    const q = base + i * m + j, r = q + m; if (fade[q]! + fade[r]! + fade[q + 1]! + fade[r + 1]! < 0.35) continue; const tri = (x: number, y: number, z: number) => { const X = x * 3, Y = y * 3, Z = z * 3, s = b.pos; if (Math.abs((s[Y]! - s[X]!) * (s[Z + 2]! - s[X + 2]!) - (s[Y + 2]! - s[X + 2]!) * (s[Z]! - s[X]!)) < 1e-6 && Math.abs(s[Y + 1]! - s[X + 1]!) + Math.abs(s[Z + 1]! - s[X + 1]!) < 1e-4) return; /* folded over on itself, where it was held back by a wall */ if (((s[Y]! - s[X]!) * (s[Z + 2]! - s[X + 2]!) - (s[Y + 2]! - s[X + 2]!) * (s[Z]! - s[X]!)) * (down ? 1 : -1) < 1e-5) return; if (down) b.idx.push(x, z, y); else b.idx.push(x, y, z); }; tri(q, r, r + 1); tri(q, r + 1, q + 1);
   }
 }
 /** A low heap: how high it is and how much of it lies there, from the middle out. */

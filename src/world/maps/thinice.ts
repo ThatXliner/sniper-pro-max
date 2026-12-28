@@ -1,5 +1,5 @@
 import type { Kit, MapPlan } from "../kit";
-import { instead, lathe, luck, lump, seen, under, pare } from "../parts/hand";
+import { instead, lathe, sizes, luck, lump, seen, under, pare } from "../parts/hand";
 import { building, mass, STYLES, type Built, type Style } from "../parts/buildings";
 import { beam, IRON, on, paint, pole, prism, STONE, type Dir, type Face, type V3 } from "../parts/forms";
 import { pine } from "../parts/green";
@@ -9,7 +9,7 @@ import { Plan } from "../parts/plan";
 import { narrowBoat, skiff } from "../parts/vehicles";
 import { bridge, landing, rail, runOf, stairs, takeoff, wallLamp } from "../parts/ways";
 import { barrels, bench, campfire, lampPost, stall } from "../parts/yard";
-import { drop, grain, recover, unseeable, type Ground, type Swap } from "./thinice/finish";
+import { grain, recover, unseeable, without, type Ground, type Swap } from "./thinice/finish";
 import { cut, fire, ice, kerb, lived, rowboat, shards, strides } from "./thinice/fair";
 import { deck, ship } from "./thinice/ship";
 import { lived as rooms } from "./thinice/rooms";
@@ -109,7 +109,7 @@ function fair(k: Kit) {
   });
   for (const x of [-8.6, 8.6]) for (let z = 3; z < 23; z += 1.7) if (!(x > 0 && z < 17)) drift(k, x, ICE, z + k.rand(-0.4, 0.4), k.rand(0.5, 1), 0.35, CANAL);
   // the bridge, and lights strung from her mast to the gables
-  bridge(k, [-BANK - 0.2, 0.02, 13], [BANK + 0.2, 0.02, 13], { kind: "stone", w: 3.2, bed: ICE - 0.1, m: paint("oldBrick", 0xe0c8bc) });
+  without(k, "limewash", oldArch, () => bridge(k, [-BANK - 0.2, 0.02, 13], [BANK + 0.2, 0.02, 13], { kind: "stone", w: 3.2, bed: ICE - 0.1, m: paint("oldBrick", 0xe0c8bc) }));
   // its dressed stones, shoulder to shoulder
   { const L = 2 * BANK + 0.4, span = L - 1.2, bed = ICE - 0.12, low = (u: number) => bed + Math.sqrt(1 - u * u) * (0.54 - bed - 0.55), n = 44; instead(k, () => { for (let i = 0; i < n; i++) { const t = -Math.cos((Math.PI * i) / n) * 0.995, q = -Math.cos((Math.PI * (i + 1)) / n) * 0.995, a = [t * span / 2, low(t)] as const, b = [q * span / 2, low(q)] as const, l = Math.hypot(b[0] - a[0], b[1] - a[1]), o = [-(b[1] - a[1]) / l * 0.46, (b[0] - a[0]) / l * 0.46] as const; for (const e of [-1, 1]) prism(k, paint("limewash", i % 2 ? STONE : 0xd6c8b4), "z", 13 + e * 1.6, 13 + e * 1.74, [[a[0], a[1]], [b[0], b[1]], [b[0] + o[0], b[1] + o[1]], [a[0] + o[0], a[1] + o[1]]], false); } }, (g) => {
     // cut to meet: each joint square to the arch
@@ -141,7 +141,7 @@ function square(k: Kit) {
 }
 
 // ---------------------------------------------------------------- the rest of the town
-function around(k: Kit) {
+function around(k: Kit) { const was = sizes(k);
   const wall = paint("oldBrick", 0xd8c0b4); for (const s of [-1, 1]) for (const [a, b] of s < 0 ? [[-0.0, 2.5], [11.5, 14.6], [24.6, END]] as const : [[0, 2.4], [11, 14.4], [24.4, END]] as const) { k.slab(wall.surf, s > 0 ? BACK : -BACK - 0.4, s > 0 ? BACK + 0.4 : -BACK, -0.2, 3, a, b, { bevel: 0, tint: wall.tint }); k.slab("snow", s > 0 ? BACK - 0.05 : -BACK - 0.45, s > 0 ? BACK + 0.45 : -BACK + 0.05, 3, 3.16, a, b, { bevel: 0.05 }); }
   // where two walls don't quite meet you could see out over the snow
   seen(k, (g) => { pare(g, () => { g.slab(wall.surf, -BACK - 0.4, -20.9, -0.2, 3, END + 0.02, END + 0.32, { bevel: 0, tint: wall.tint }); g.slab(wall.surf, -21.2, BACK + 1, -0.2, 9, END + 0.9, END + 1, { bevel: 0, tint: 0x8a7468 }); for (const s of [-1, 1]) g.slab(wall.surf, Math.min(s * (BACK + 2.9), s * (BACK + 3)), Math.max(s * (BACK + 2.9), s * (BACK + 3)), -0.2, 9, 0, END, { bevel: 0, tint: 0x8a7468 }); }, under); loaf(g, luck([-BACK, 3, END], 72), (t) => [-BACK - 0.4 + 1.6 * t, 2.99, END + 0.17], 4, [0, 0, 1], 0.42, 0.14, false); });
@@ -149,6 +149,7 @@ function around(k: Kit) {
   const house = (x0: number, x1: number, z0: number, z1: number, face: Dir, floors: number) => { const st = looks[n++ % 5]!, r = { x0, x1, z0, z1, ridge: face[0] as "x" | "z" }; mass(k, { ...r, floors, style: st, faces: [face], lit: 0.35 }); snowGable(k, { ...r, y: floors * 3.4, pitch: 1, over: 0.12 }); };
   for (const s of [-1, 1]) for (const [z0, z1, f] of [[-0.2, 6.2, 3], [6.3, 12.4, 4], [12.5, 19, 3], [19.1, 25.4, 4], [25.5, 32, 3]] as const) house(s > 0 ? BACK + 2 : -BACK - 9, s > 0 ? BACK + 9 : -BACK - 2, z0, z1, s > 0 ? "x-" : "x+", f);
   for (const [x0, x1, f] of [[-21, -14.8, 3], [-14.7, -8.4, 4], [-8.3, -2.2, 3], [-2.1, 4.4, 4], [4.5, 10.6, 3], [10.7, 17, 4], [17.1, 23, 3]] as const) house(x0, x1, END + 0.3, END + 8, "z-", f);
+  unseeable(k, FLOORS, was);
 }
 function middle(k: Kit) {
   instead(k, () => k.slab("packIce", -BANK - 0.1, BANK + 0.1, ICE - 0.5, ICE, -24.1, 24.1, { bevel: 0, tint: 0xf4faff }), (g) => ice(g, BANK + 0.1, 24.1, ICE, [[-5.8, 5.6], [5.8, -5.6]], 0xf4faff)); ship(k, plan);
@@ -168,7 +169,7 @@ function fights(h: Houses) {
 /** What things stand on. The ice is as low as anybody gets, so it needs no telling. */
 const FLOORS: Ground[] = [[-BACK, BACK, 24.7, END, 0], [-BACK, BACK, -END, -24.7, 0], [-BACK, -BANK - 0.1, -24.6, 24.6, 0], [BANK + 0.1, BACK, -24.6, 24.6, 0], ...[1, -1].flatMap((s): Ground[] => [[-BACK, -FRONT, 2.5, 24.6, F1], [FRONT, BACK, 14.4, 24.4, F1], [FRONT, BACK, 2.4, 11, SHED], [-BACK, -FRONT, 2.5, 24.6, ROOF]].map(([a, b, c, d, y]) => s > 0 ? [a!, b!, c!, d!, y!] : [-b!, -a!, -d!, -c!, y!]))];
 /** The bridge comes with loose stones round its arch. The dressed ring laid over them is the one to see. */
-const oldArch = (x: number, y: number, z: number) => { const d = Math.abs(Math.abs(z) - 13); return d > 1.565 && d < 1.6705 && Math.abs(d - 1.66) > 0.003 && Math.abs(d - 1.6) > 0.001 && y < 1.3 && Math.abs(x) < BANK + 0.1; };
+const oldArch = (x: number, y: number, z: number) => { const d = Math.abs(Math.abs(z) - 13); return d > 1.565 && d < 1.6705 && Math.abs(d - 1.66) > 0.003 && y < 1.3 && Math.abs(x) < BANK + 0.1; };
 /** A flat roof is one paint right through, so the rooms under it had snow for a ceiling, and stairs in a room with a wooden floor had it up their sides. */
 const indoors = (x: number, z: number) => Math.abs(x) > FRONT && Math.abs(x) < BACK && Math.abs(z) > 2.4 && Math.abs(z) < 24.6, WRONG: Swap[] = [
   { from: "snow", to: "limewash", tint: 0xf6efe2, is: (x, y, z, _x, ny) => y > 3 && y < 6.61 && ny < 0.1 && indoors(x, z) && (ny < -0.9 || (Math.abs(x) < BACK - 0.05 && Math.abs(x) > FRONT + 0.05)) && !(y > SHED && y < 6.3) },
@@ -190,6 +191,6 @@ const thinice: MapPlan = {
   spawns: plan.spawns([[-19, 0, 28.6], [-16, 0, 30.6], [-20.6, 0, 31.6], [-1, 0, 31.4], [1.6, 0, 32], [15, 0, 29.4], [17.6, 0, 31], [20, 0, 28.8]]),
   posts: plan.posts, menu: { pos: [11.6, 4.4, 15.6], look: [-4, 0.2, -4] },
   ambience: [{ cue: "creak", at: [0, -0.5, 0], radius: 14, gain: 0.7 }, { cue: "wind", at: [0, 9, 0], radius: 45, gain: 0.35 }],
-  build: (k) => { plan.build(k, half, middle); recover(k, WRONG); drop(k, "limewash", oldArch); unseeable(k, FLOORS); grain(k); },
+  build: (k) => { plan.build(k, half, middle); recover(k, WRONG); unseeable(k, FLOORS); grain(k); },
 };
 export default thinice;

@@ -32,7 +32,7 @@ function planked(g: Kit, ribs: Rib[]) {
     for (const [t, h, hex] of [[0.03, 0.1, 0xc89a3a], [0.21, 0.06, 0xc89a3a]] as const) { const line = ribs.map((r) => { const a = at(r, e, t), b = at(r, e, t + h); return [[a[0], a[1], a[2]], [a[0], a[1], a[2] + e * 0.065], [b[0], b[1], b[2] + e * 0.065], [b[0], b[1], b[2]]] as V3[]; }); skin(g, "woodLight", line, { ...ghost, crease: 0.6, flip: e > 0, tint: hex, uv: (i, j) => [X[i]!, j * 0.1 + t] }); }
   }
   const bottom = ribs.map((r) => { const p = ring(r); return [p[2]!, p[3]!]; }); skin(g, "siding", bottom, { ...ghost, tint: 0x2c2624, uv: (i, j) => [X[i]!, j * 0.9] }); skin(g, "woodLight", ribs.map((r) => { const p = ring(r); return [p[0]!, p[5]!]; }), { ...ghost, flip: true, crease: 0.2, tint: DECK.tint, uv: (i, j) => [X[i]!, ring(ribs[i]!)[j ? 5 : 0]![2]] });
-  for (const [r, w] of [[ribs[0]!, -1], [ribs.at(-1)!, 1]] as const) { const p = ring(r); if (w < 0) p.reverse(); g.poly("siding", p, [w, 0, 0], p.map((q): V2 => [q[2], q[1]]), HULL.tint, false, false); }
+  for (const [r, w] of [[ribs[0]!, -1], [ribs.at(-1)!, 1]] as const) { const p = ring(r); if (w > 0) p.reverse(); g.poly("siding", p, [w, 0, 0], p.map((q): V2 => [q[2], q[1]]), HULL.tint, false, false); }
 }
 function plain(k: Kit, ribs: Rib[]) {
   for (let i = 0; i + 1 < ribs.length; i++) {
