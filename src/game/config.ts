@@ -330,7 +330,7 @@ type Grown = { steady?: number; eyes?: number; listen?: number; react?: number; 
 export const CAST: Record<Difficulty, string> = {
   ducks: "Target practice. They stand there and never fire.",
   braindead: "Lost tourists. They wander, aim badly and never dodge.",
-  chill: "Someone who just bought the game. They look the part, but stop to shoot and never dodge.",
+  chill: "Someone who just bought the game. They seem to know what they're doing, but they stop to shoot and never dodge.",
   normal: "A casual lobby. Most walk and hold angles. Some never dodge, most dodge half-heartedly, and the odd sweat bunny hops.",
   sharp: "Regulars, each out for themselves. They all dodge hard, aim tighter and rush you when they hear a reload, and some know the advanced moves.",
   sweaty: "A try-hard squad. Everyone moves with everything, and they bait, trade, flank and hold angles together.",
