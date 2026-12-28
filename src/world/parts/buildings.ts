@@ -134,8 +134,8 @@ export interface FlatRoof { x0: number; x1: number; z0: number; z1: number; y: n
 /** A deck to fight on, inside a parapet with gaps where people cross. Returns the gaps between merlons. */
 export function flatRoof(k: Kit, r: FlatRoof): Spot[] {
   const { x0, x1, z0, z1, y } = r, T = 0.3, m = r.floor ?? paint("tarRoof"), cop = r.coping ?? paint("limewash", STONE), edge = r.edge ?? "parapet", teeth = edge === "merlons", PH = r.high ?? (teeth ? 0.92 : 0.6), out: Spot[] = [];
-  const IN = 0.01; // just inside the walls, or its edge flickers through them
-  for (const [a, b, c, d] of around([x0 + IN, x1 - IN, z0 + IN, z1 - IN], r.holes)) k.slab(m.surf, a, b, y - 0.26, y, c, d, { bevel: 0, tint: m.tint });
+  const IN = 0.01, felt = 0.008; // keep the roof finish clear of the wall caps
+  for (const [a, b, c, d] of around([x0 + IN, x1 - IN, z0 + IN, z1 - IN], r.holes)) k.slab(m.surf, a, b, y - 0.26, y, c, d, { bevel: 0, tint: m.tint, draw: { max: [0, felt, 0] } });
   if (edge !== "none") for (const side of ["x-", "x+", "z-", "z+"] as const) {
     if (r.bare?.includes(side)) continue; const X = side[0] === "x", [a, b] = X ? [z0, z1] : [x0 + T, x1 - T], c = box(r, side) - (sign(side) * T) / 2, gaps = (r.gaps ?? []).filter((g) => g[0] === side).map(([, at, w]) => ({ at, w, h: PH })).sort((p, q) => p.at - q.at), f: Face = { k, side, at: box(r, side) };
     k.wall(r.wall.surf, X ? "z" : "x", c, a, b, y, y + PH, T, gaps, { tint: r.wall.tint });
@@ -146,7 +146,19 @@ export function flatRoof(k: Kit, r: FlatRoof): Spot[] {
     }
   }
   if (!teeth) seen(k, (g) => rooftop(g, { x0, x1, z0, z1, y, edge: edge === "none" || r.bare?.length || r.gaps?.length ? 0 : PH + 0.07 }));
-  if (m.surf === "tarRoof") { for (let z = z0 + 1.3; z < z1 - 0.5; z += 1.9) for (const [a, b, c, d] of around([x0 + 0.32, x1 - 0.32, z - 0.035, z + 0.035], r.holes)) k.slab("rubber", a, b, y - 0.02, y + 0.006, c, d, { solid: false, bevel: 0, tint: 0x8a8a90 }); for (let i = 0; i < ((x1 - x0) * (z1 - z0)) / 34; i++) { const x = k.rand(x0 + 1.6, x1 - 1.6), z = k.rand(z0 + 1.6, z1 - 1.6); if ((r.holes ?? []).some((h) => x > h[0] - 1.3 && x < h[1] + 1.3 && z > h[2] - 1.3 && z < h[3] + 1.3)) continue; k.box("tarRoof", x, y - 0.03 + i * 0.0004, z, k.rand(1, 2.4), 0.042, k.rand(0.8, 1.9), { solid: false, bevel: 0, tint: k.pick([0xb7b2b8, 0xe9dccb, 0x9fa6b5]) }); } }
+  if (m.surf === "tarRoof") {
+    for (let z = z0 + 1.3; z < z1 - 0.5; z += 1.9) for (const [a, b, c, d] of around([x0 + 0.32, x1 - 0.32, z - 0.035, z + 0.035], r.holes)) k.slab("rubber", a, b, y - 0.02, y + felt + 0.006, c, d, { solid: false, bevel: 0, tint: 0x8a8a90 });
+    const patches: { x: number; z: number; w: number; d: number; layer: number }[] = [];
+    for (let i = 0; i < ((x1 - x0) * (z1 - z0)) / 34; i++) {
+      const x = k.rand(x0 + 1.6, x1 - 1.6), z = k.rand(z0 + 1.6, z1 - 1.6);
+      if ((r.holes ?? []).some((h) => x > h[0] - 1.3 && x < h[1] + 1.3 && z > h[2] - 1.3 && z < h[3] + 1.3)) continue;
+      const w = k.rand(1, 2.4), d = k.rand(0.8, 1.9);
+      let layer = 0;
+      for (const p of patches) if (Math.abs(p.x - x) * 2 < p.w + w && Math.abs(p.z - z) * 2 < p.d + d) layer = Math.max(layer, p.layer + 1);
+      patches.push({ x, z, w, d, layer });
+      k.box("tarRoof", x, y - 0.03, z, w, 0.042, d, { solid: false, bevel: 0, tint: k.pick([0xb7b2b8, 0xe9dccb, 0x9fa6b5]), draw: { max: [0, felt + 0.008 * layer, 0] } });
+    }
+  }
   return out;
 }
 
@@ -236,7 +248,12 @@ export function building(k: Kit, b: Building): Built {
     const w = s.w ?? 1.4, [lo, hi] = s.floors ?? [0, flat ? n : n - 1], X = s.side[0] === "x", g = s.toward === "+" ? 1 : -1, run = runOf(H), end = s.from + g * run, [a, c] = X ? [iz0, iz1] : [ix0, ix1], far = end + g * 0.95; if (Math.min(s.from, far) < a - 0.01 || Math.max(s.from, far) > c + 0.01) oops(`the stair along ${s.side} needs ${(run + 0.95).toFixed(1)} m from ${s.from} toward ${s.toward}, and the room only runs from ${a.toFixed(1)} to ${c.toFixed(1)}`);
     if ((g > 0 ? s.from - a : c - s.from) < 0.7) oops(`the stair along ${s.side} starts at ${s.from}, too close to the wall behind it to step onto. Start it 0.7 m clear, ${g > 0 ? `${(a + 0.7).toFixed(1)} or more` : `${(c - 0.7).toFixed(1)} or less`}`);
     const wall = box(b, s.side) - sign(s.side) * T, across = [Math.min(wall, wall - sign(s.side) * w), Math.max(wall, wall - sign(s.side) * w)] as const, mid = (across[0] + across[1]) / 2, dir = ((X ? "z" : "x") + s.toward) as Dir, [dx, dz] = step(dir), [ox, oz] = step(s.side), openSide = (-dz * -ox + dx * -oz > 0 ? 1 : -1) as 1 | -1, rect = (p: number, q: number): Rect => (X ? [across[0], across[1], Math.min(p, q), Math.max(p, q)] : [Math.min(p, q), Math.max(p, q), across[0], across[1]]), m = st.trim.surf === "wood" || st.floor.surf !== "concrete" ? paint(st.floor.surf === "gravel" ? "woodLight" : st.floor.surf, shade(st.floor.tint, 0.94)) : st.floor;
-    for (let i = lo; i < hi; i++) { stairs(k, X ? mid : s.from, levels[i]!, X ? s.from : mid, dir, w - 0.02, H, { kind: i === lo ? "solid" : "open", above: i > lo, rails: [openSide], rail: st.trim.surf === "wood" ? "wood" : "bars", m }); wells[i + 1]!.push(rect(s.from + g * 0.7, end)); }
+    for (let i = lo; i < hi; i++) {
+      stairs(k, X ? mid : s.from, levels[i]!, X ? s.from : mid, dir, w - 0.02, H, { kind: i === lo ? "solid" : "open", above: i > lo, rails: [openSide], rail: st.trim.surf === "wood" ? "wood" : "bars", m });
+      const hole = rect(s.from + g * 0.7, end);
+      if (i + 1 === n && flat) hole[(X ? 0 : 2) + (sign(s.side) > 0 ? 1 : 0)]! -= sign(s.side) * 0.01;
+      wells[i + 1]!.push(hole);
+    }
     // the last hole has nothing over it, so it wants a rail of its own
     const Y = levels[hi]!, e = wall - sign(s.side) * (w + 0.04), P = (u: number, v: number): V3 => (X ? [v, Y, u] : [u, Y, v]); if (hi < n || b.head === "open") { rail(k, P(s.from + g * 0.66, e), P(end - g * 0.05, e), st.trim.surf === "wood" ? "wood" : "bars"); rail(k, P(s.from + g * 0.66, wall), P(s.from + g * 0.66, e), st.trim.surf === "wood" ? "wood" : "bars"); }
     if (hi === n && (b.head ?? "hut") === "hut") { const [h0, h1] = [wall + sign(s.side) * (T - 0.32), wall - sign(s.side) * (w + 0.18)], u = [s.from + g * 0.2, end + g * 0.98] as const, r = X ? { x0: Math.min(h0, h1), x1: Math.max(h0, h1), z0: Math.min(...u), z1: Math.max(...u) } : { x0: Math.min(...u), x1: Math.max(...u), z0: Math.min(h0, h1), z1: Math.max(h0, h1) }; hut(k, r, Y, 2.35, st.upper ?? st.wall, dir, mid, 1.2, st.trim); }

@@ -128,7 +128,7 @@ export interface MapDef extends MapPlan {
   /** the ways round it that can't be walked, as `tools/links.ts` wrote them down */ links: { cells: number; rows: number[][] } | null;
 }
 
-interface BoxOpts { yaw?: number; tint?: number; solid?: boolean; bevel?: number; pitch?: number; roll?: number; cast?: boolean }
+interface BoxOpts { yaw?: number; tint?: number; solid?: boolean; bevel?: number; pitch?: number; roll?: number; cast?: boolean; /** Move the lower and upper faces in local axes, for joints that share a plane. The soup keeps the original box. */ draw?: { min?: V3; max?: V3 } }
 export interface Opening { at: number; w: number; h: number; sill?: number }
 
 /** Turns about z, then x, then y. One number at a time, since a map turns hundreds of thousands of corners and an array for each is what took the time. */
@@ -239,7 +239,17 @@ export class Kit {
     const R = new Turned(o.yaw, o.pitch, o.roll), half: V3 = [w / 2, h / 2, d / 2], cy = y + half[1], bv = Math.min(o.bevel ?? 0.025, w / 4, h / 4, d / 4), c = linear(o.tint ?? 0xffffff), b = this.batch(s), tile = surfaceOf(s).tile;
     const ways = [R.all(1, 0, 0), R.all(-1, 0, 0), R.all(0, 1, 0), R.all(0, -1, 0), R.all(0, 0, 1), R.all(0, 0, -1)], way = (ax: number, sg: number) => ways[ax * 2 + (sg > 0 ? 0 : 1)]!;
     // `l` is where it is on the box, and the scan is laid on looking along `ax`
-    const corner = (l: V3, n: V3, ax: number) => { const [lx, ly, lz] = l; vertex(b, x + R.x(lx, ly, lz), cy + R.y(lx, ly, lz), z + R.z(lx, ly, lz), n[0], n[1], n[2], (ax === 0 ? lz + z : lx + x) / tile, (ax === 1 ? lz + z : ly + cy) / tile, c); };
+    const draw = o.draw;
+    const corner = (l: V3, n: V3, ax: number) => {
+      const [lx, ly, lz] = l;
+      let dx = lx, dy = ly, dz = lz;
+      if (draw) {
+        dx += (lx < 0 ? draw.min : draw.max)?.[0] ?? 0;
+        dy += (ly < 0 ? draw.min : draw.max)?.[1] ?? 0;
+        dz += (lz < 0 ? draw.min : draw.max)?.[2] ?? 0;
+      }
+      vertex(b, x + R.x(dx, dy, dz), cy + R.y(dx, dy, dz), z + R.z(dx, dy, dz), n[0], n[1], n[2], (ax === 0 ? lz + z : lx + x) / tile, (ax === 1 ? lz + z : ly + cy) / tile, c);
+    };
     const l: V3 = [0, 0, 0];
     for (let ax = 0; ax < 3; ax++) for (let sg = 1; sg > -2; sg -= 2) {
       const u = (ax + 1) % 3, v = (ax + 2) % 3, n = way(ax, sg); l[ax] = sg * half[ax]!;
