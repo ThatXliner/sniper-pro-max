@@ -44,7 +44,7 @@ describe("what they fire", () => {
   test("from the hip on the move a bot's rounds go as wide as yours would with that gun", () => {
     const m = match("chill", away, MAPS[0], [0, 0]), b = m.squad.put(1, nest, 0), seen = v(0, 0, 0), fire = (m.squad as unknown as { fire(b: Bot): void }).fire.bind(m.squad);
     for (const id of ["ak47", "scout", "awp"]) {
-      b.wear({ id, parts: {}, paint: 0 }); const g = weaponOf(id)!; b.vel.set(4, 0, 0); b.ads = 0; b.target = m.me; let most = 0;
+      b.wear({ id, parts: {}, paint: 0 }); const g = weaponOf(id)!; b.vel.set(4, 0, 0); b.feet!.body.vel.set(4, 0, 0); b.ads = 0; b.target = m.me; let most = 0;
       for (let i = 0; i < 400; i++) { b.kick.reset(); b.mag = 9; fire(b); most = Math.max(most, m.rounds.at(-1)!.dir.angleTo(b.view(seen, 0))); }
       const yours = hip(g, { airborne: false, sliding: false, speed: 4 }, 0) * (Math.PI / 180); expect(most).toBeLessThanOrEqual(yours + zeroLift(g) + 0.01); expect(most).toBeGreaterThan(yours * 0.9);
     }
