@@ -25,7 +25,8 @@ export function yard(g: Kit) {
   for (let i = 0; i < 43; i++) { const z = -43 + i * 2; if (i % 3 === 0) continue; f.patch(rect(24.93, 25.24, z + 0.02, z + 1.98), l() < 0.4 ? CEMENT : OLD); } for (const s of [-1, 1]) for (let x = -12; x < 24.5; x += 2) f.patch(rect(x + 0.02, x + 1.98, Math.min(s * 43.12, s * 43.43), Math.max(s * 43.12, s * 43.43)), l() < 0.4 ? CEMENT : OLD);
 
   // wheels: in off the lane and round into a bay, or straight through. They all brake in the same places
-  f.tyres([[15.2, 21], [15.1, 27], [14.9, 31.5], [13, 35.2], [9.8, 37.3], [7.9, 39.3], [7.5, 42.2]]); f.tyres([[14.4, 30.8], [12.2, 35.6], [6, 37.7], [0, 37.6], [-5.4, 37.8], [-8.2, 38.6]], { k: 0.8 });
+  // (at this end they stop at the turn: the sun is so low over these bays that nobody could see them, and they'd still be paid for)
+  f.tyres([[15.2, 21], [15.1, 27], [14.9, 31.5], [13.6, 34.4]]);
   f.tyres([[16.4, -16], [15.6, -24], [15.1, -31], [12.8, -35.4], [8.6, -37.4], [3.4, -38.3], [2.5, -42.3]]); f.tyres([[14.4, -33.6], [10, -36.9], [4.4, -37.4], [-1.4, -37.7], [-7.2, -39], [-7.5, -42.4]], { k: 0.8 });
   f.tyres([[15.9, 13.5], [16.1, 7], [16.3, 1], [16.5, -4]], { k: 0.7, ends: 3 }); f.tyres([[16.6, -1], [16.5, -5.2], [16.1, -8.8]], { by: [0.2, 0.2, 0.22], ends: 0.7, wide: 0.26 });
   f.tyres([[15.7, 21.6], [16.6, 17.6], [19, 16.2], [22.6, 15.4]], { k: 0.8 }); f.tyres([[16.2, -13], [17, -16.8], [19.4, -17.8], [23.2, -18.4]], { k: 0.8 });
@@ -35,7 +36,7 @@ export function yard(g: Kit) {
   // oil where things stand: under both cars, by the barrels, at the doors of the containers
   for (const [x, z, s] of [[-7.6, 40.5, 1], [9.4, -40.7, -1]] as const) { f.blot(x, z, 0.75, OIL, { stretch: 1.3 }); f.blot(x + s * 1.3, z - s * 0.5, 0.2, OIL); f.drips(curve([[x + s * 0.4, z - s * 1.2], [x + s * 1.2, z - s * 2.6], [x + s * 3.2, z - s * 3.3]], 0.5), OIL, 0.06); }
   for (const [x, z] of [[14.6, 29], [24.4, 12], [14.4, -1.2], [24.4, -12], [14.6, -29.2]] as const) { f.blot(x + (x > 20 ? -0.6 : 0.62), z + 0.4, 0.5, OIL, { stretch: 1.25, yaw: z }); f.blot(x + (x > 20 ? -1.4 : 1.5), z + 0.1, 0.13, OIL); }
-  for (const [x, z, r] of [[18.6, 14.9, 0.55], [18.1, -16.6, 0.6], [23, 31, 0.6], [23.2, -30.6, 0.5], [13.4, 33.4, 0.5], [17.1, 8.8, 0.35], [15.2, 17.8, 0.42], [15.5, -20.2, 0.5], [2.6, 40.2, 0.6], [-2.4, -40.6, 0.55]] as const) { f.blot(x, z, r, OIL, { yaw: x, stretch: 1.3 }); f.blot(x + r * 1.5, z + r * 0.8, r * 0.28, OIL); }
+  for (const [x, z, r] of [[18.6, 14.9, 0.55], [18.1, -16.6, 0.6], [23, 31, 0.6], [23.2, -30.6, 0.5], [13.4, 33.4, 0.5], [17.1, 8.8, 0.35], [15.2, 17.8, 0.42], [15.5, -20.2, 0.5], [-2.4, -40.6, 0.55]] as const) { f.blot(x, z, r, OIL, { yaw: x, stretch: 1.3 }); f.blot(x + r * 1.5, z + r * 0.8, r * 0.28, OIL); }
   // a container stood here for years: clean where it was, rust where its corners were
   f.blot(18.6, 20.4, 1.6, 1.35, { stretch: 1.5, yaw: Math.PI / 2, core: 0.75 }); for (const x of [17.5, 19.8]) for (const z of [17.7, 23.1]) { f.blot(x, z, 0.32, RUSTY); const u = x < 18 ? 1 : -1, v = z < 20 ? 1 : -1; f.line([[x, z], [x + u * 0.7, z]], 0.1, WHITE, { worn: 0.5 }); f.line([[x, z], [x, z + v * 0.7]], 0.1, WHITE, { worn: 0.5 }); } f.say("B3", 18.65, 23.6, SOUTH, 0.62, 0xa8a494);
 
