@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Block, Collision } from "../engine/world";
 
 /** Shift's wall: metres away it can go up, how many parts stand side by side, half the width and half the depth of one, how tall it gets, seconds until all of it stands and seconds it stands, and the damage one part takes before it breaks. */
-export const WALL = { reach: 10, parts: 4, wide: 1, deep: 0.25, tall: 3, rise: 0.6, life: 10, hp: 400 };
+export const WALL = { reach: 10, parts: 4, wide: 1, deep: 0.5, tall: 3, rise: 0.6, life: 10, hp: 400 };
 /** Seconds the end parts come up after the middle ones. */
 const LAG = 0.08;
 /** Seconds since part `i` started up. The middle ones go first and the ends after. */

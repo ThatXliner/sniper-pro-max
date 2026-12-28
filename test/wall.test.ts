@@ -46,7 +46,7 @@ test("turned, it still faces whoever raised it", () => { walls.raise("1:1", v(-2
 test("it slams up middle first, and can only be shot and seen over for that moment", () => { const w = walls.raise("1:1", v(0, 0, -10), 0)!; expect(w.parts[0]!.block.tall).toBeLessThan(0.1); expect(world.clear(v(0, 1.7, 0), v(0, 1.7, -20))).toBe(true); tick(0.1); expect(w.parts[1]!.block.tall).toBeGreaterThan(w.parts[0]!.block.tall + 0.5); tick(WALL.rise - 0.1); expect(world.clear(v(0, 1.7, 0), v(0, 1.7, -20))).toBe(false); expect(w.parts.map((q) => q!.block.tall)).toEqual(Array(WALL.parts).fill(WALL.tall)); expect(WALL.rise).toBeLessThan(1); });
 test("anyone planning a way through hears about it again once it's tall enough to stop them", () => { walls.raise("1:1", v(0, 0, -10), 0); const told = world.stirred; tick(WALL.rise); expect(world.stirred).toBe(told + 1); expect(world.clear(v(0, 0.9, 0), v(0, 0.9, -20))).toBe(false); });
 test("nobody sees through it, from either side, and the map alone never knew it was there", () => {
-  const a = v(0, 1.6, 0), b = v(0, 1.6, -20); expect(world.clear(a, b)).toBe(true); up(); expect(world.clear(a, b)).toBe(false); expect(world.clear(b, a)).toBe(false); expect(world.clear(a, v(0, 4.5, -20))).toBe(true); expect(world.bare.clear(a, b)).toBe(true); expect(map.clear(a, b)).toBe(true);
+  const a = v(0, 1.6, 0), b = v(0, 1.6, -20); expect(world.clear(a, b)).toBe(true); up(); expect(world.clear(a, b)).toBe(false); expect(world.clear(b, a)).toBe(false); expect(world.clear(a, v(0, 5, -20))).toBe(true); expect(world.bare.clear(a, b)).toBe(true); expect(map.clear(a, b)).toBe(true);
 });
 test("you can't walk through it, round the end is fine, and it gives way when it melts", () => {
   up(); const walk = (x: number, secs: number) => { const p = new Player(world); p.spawn(v(x, 0, -4), 0); for (let t = 0; t < secs; t += 1 / 60) p.update(1 / 60, pad("forward") as never, 0, 1); return p.pos.z; };
@@ -55,6 +55,11 @@ test("you can't walk through it, round the end is fine, and it gives way when it
 test("one that comes up under you lifts you onto it", () => {
   const p = new Player(world); p.spawn(v(-1, 0, -10), 0); walls.raise("1:1", v(0, 0, -10), 0);
   tick(WALL.rise + 0.5, () => p.update(1 / 60, pad() as never, 0, 1)); expect(p.pos.y).toBeCloseTo(WALL.tall, 1); expect(p.grounded).toBe(true);
+});
+test("its top is wide enough to stand on off the middle and walk along", () => {
+  const p = new Player(world); p.spawn(v(-1, 0, -10 + 0.4), 0); walls.raise("1:1", v(0, 0, -10), 0);
+  tick(WALL.rise + 0.5, () => p.update(1 / 60, pad() as never, 0, 1)); expect(p.pos.y).toBeCloseTo(WALL.tall, 1);
+  tick(0.6, () => p.update(1 / 60, pad("right") as never, 0, 1)); expect(p.pos.x).toBeGreaterThan(0.5); expect(p.pos.y).toBeCloseTo(WALL.tall, 1); expect(p.grounded).toBe(true);
 });
 test("a body pressed against its side is pushed straight back out", () => { up(); const p = v(0, 0, -10 + WALL.deep + 0.1), c = world.capsule(p, 0.35, 1.78, newContact()); expect(c.wall).toBe(true); expect(c.wallN.z).toBeCloseTo(1, 3); expect(p.z).toBeCloseTo(-10 + WALL.deep + 0.35, 3); });
 test("rounds stop on it, however much the gun goes through", () => {
