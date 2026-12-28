@@ -186,7 +186,7 @@ function office(k: Kit) {
 
 // ---------------------------------------------------------------- where people get ready
 function ready(k: Kit) {
-  k.wall("whiteTile", "x", 22, -SIDE, SIDE, -0.1, 2.4, 0.2, [{ at: -14, w: 3, h: 2.4, sill: 0.1 }, { at: -3, w: 2, h: 2.4, sill: 0.1 }, { at: 14.8, w: 3.4, h: 2.4, sill: 0.1 }], { tint: 0xf4f4ec }); k.slab("corrugated", -SIDE, SIDE, 2.4, 4.4, 21.92, 22.08, { bevel: 0, tint: 0xe4ecec }); k.slab("paint", -SIDE, SIDE, 4.4, 4.55, 21.85, 22.15, { tint: team() });
+  k.wall("whiteTile", "x", 22, -SIDE, SIDE, -0.1, 2.4, 0.2, [{ at: -14, w: 3, h: 2.4, sill: 0.1 }, { at: -3, w: 2, h: 2.4, sill: 0.1 }, { at: 14.8, w: 3.4, h: 2.4, sill: 0.1 }], { tint: 0xf4f4ec, draw: { max: [0, 0.018, 0] } }); k.slab("corrugated", -SIDE, SIDE, 2.4, 4.4, 21.92, 22.08, { bevel: 0, tint: 0xe4ecec }); k.slab("paint", -SIDE, SIDE, 4.4, 4.55, 21.85, 22.15, { tint: team() });
   for (const [x, w] of [[-14, 1.5], [-3, 1], [14.8, 1.7]] as V2[]) for (const e of [-1, 1]) for (const g of [-1, 1]) k.box("paint", x + e * (w + 0.05), 0, 22 + g * 0.11, 0.14, 2.45, 0.06, { solid: false, tint: YELLOW });
   // lockers, a table to load at, tea
   const S = Math.PI, own = team(); [-12, -10.3, -8.6, 7, 8.7].forEach((x, i) => lockers(k, x, 30.99, S, i, own)); lockers(k, 1.4, 22.11, 0, 5, own); lockers(k, 3.1, 22.11, 0, 6, own); shelves(k, -19.99, 26, Math.PI / 2, "stores"); shelves(k, -19.99, 28, Math.PI / 2, "stores", [[-0.8, -0.1], [0.3, 0.8]]); workbench(k, 6.6, 22.11, 0, own); turningLathe(k, -17, 30.95, S, plan.by(0x5f8a70, 0x5a7a9a));

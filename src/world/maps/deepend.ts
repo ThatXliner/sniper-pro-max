@@ -83,7 +83,7 @@ function hall(k: Kit) {
   const tile = tone(), wall: Face = { k, side: "z-", at: HZ };
   // poolside, with the edge you were told not to run along
   for (const [a, b, c, d] of around([-HX, HX, 0, HZ], [[-PX, PX, 0, PZ], WELL])) {
-    k.slab("whiteTile", a, b, -0.35, 0, c, d, { bevel: 0, tint: 0xf4ead8, draw: { min: [0, 0, c === PZ || c === WELL[3] ? 0.01 : 0], max: [0, 0.008, d === WELL[2] ? -0.01 : 0] } });
+    k.slab("whiteTile", a, b, -0.35, 0, c, d, { bevel: 0, tint: 0xf4ead8, draw: { min: [a === PX && c < PZ ? 0.018 : 0, 0, c === PZ || c === WELL[3] ? 0.01 : 0], max: [b === -PX && c < PZ ? -0.018 : 0, 0.008, d === WELL[2] ? -0.01 : 0] } });
   }
   k.slab("limewash", -PX - 0.4, PX + 0.4, -0.02, 0.035, PZ - 0.04, PZ + 0.42, { solid: false, tint: WHITE, bevel: 0.015 }); k.slab("whiteTile", -PX - 0.9, PX + 0.9, -0.02, 0.012, PZ + 0.42, PZ + 0.62, { solid: false, bevel: 0, tint: tile });
   // pool wall, tiled, with the arch down in the pit

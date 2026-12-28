@@ -31,9 +31,9 @@ const box = (b: { x0: number; x1: number; z0: number; z1: number }, d: Dir) => (
 const LEAN: Record<Dir, 1 | -1> = { "x+": 1, "x-": -1, "z+": 1, "z-": -1 };
 
 /** Wall with openings stacked over each other, cut in upright strips so the piers between windows stay whole. */
-export function skin(k: Kit, m: Paint, axis: "x" | "z", fixed: number, a: number, b: number, y0: number, y1: number, thick: number, holes: { at: number; w: number; lo: number; hi: number }[]) {
+export function skin(k: Kit, m: Paint, axis: "x" | "z", fixed: number, a: number, b: number, y0: number, y1: number, thick: number, holes: { at: number; w: number; lo: number; hi: number }[], draw?: NonNullable<Parameters<Kit["box"]>[7]>["draw"]) {
   const span = holes.map((g) => ({ l: Math.max(a, g.at - g.w / 2), r: Math.min(b, g.at + g.w / 2), lo: Math.max(y0, g.lo), hi: Math.min(y1, g.hi) })).filter((g) => g.r > g.l && g.hi > g.lo), cuts = [...new Set([a, b, ...span.flatMap((g) => [g.l, g.r])])].sort((p, q) => p - q);
-  const put = (p: number, q: number, lo: number, hi: number) => { if (q - p > 0.005 && hi - lo > 0.005) k.wall(m.surf, axis, fixed, p, q, lo, hi, thick, [], { tint: m.tint }); }; let from = a;
+  const put = (p: number, q: number, lo: number, hi: number) => { if (q - p > 0.005 && hi - lo > 0.005) k.wall(m.surf, axis, fixed, p, q, lo, hi, thick, [], { tint: m.tint, draw }); }; let from = a;
   for (let i = 0; i + 1 < cuts.length; i++) { const p = cuts[i]!, q = cuts[i + 1]!, mid = (p + q) / 2, through = span.filter((g) => g.l < mid && g.r > mid).sort((c, d) => c.lo - d.lo); if (!through.length) continue; put(from, p, y0, y1); from = q; let y = y0; for (const g of through) { put(p, q, y, g.lo); y = Math.max(y, g.hi); } put(p, q, y, y1); }
   put(from, b, y0, y1);
 }
@@ -300,11 +300,11 @@ export function hut(k: Kit, r: { x0: number; x1: number; z0: number; z1: number 
   const f: Face = { k, side: door, at: box(r, door) }; for (const e of [-1, 1]) on(f, "enamel", at + e * (w / 2 + 0.05), y, 0.02, 0.1, 2.16, 0.1, { tint: 0x3f5d60 }); on(f, "enamel", at, y + 2.1, 0.02, w + 0.2, 0.1, 0.1, { tint: 0x3f5d60 }); on(f, "lampWarm", at, y + 2.24, 0.06, 0.24, 0.07, 0.08); k.lamp(spot(f, at, y + 1.9, GLOW), 0xffb56c, 9, 6);
 }
 
-export interface Mass { x0: number; x1: number; z0: number; z1: number; y?: number; floors?: number; style: StyleId | Style; /** the sides anybody can see */ faces: Dir[]; blank?: Building["blank"]; ridge?: "x" | "z"; doors?: Way[]; gaps?: [Dir, number, number][]; bare?: Dir[]; chimneys?: V2[]; lit?: number }
+export interface Mass { x0: number; x1: number; z0: number; z1: number; y?: number; floors?: number; /** local offsets for the solid core in the picture */ draw?: NonNullable<Parameters<Kit["box"]>[7]>["draw"]; style: StyleId | Style; /** the sides anybody can see */ faces: Dir[]; blank?: Building["blank"]; ridge?: "x" | "z"; doors?: Way[]; gaps?: [Dir, number, number][]; bare?: Dir[]; chimneys?: V2[]; lit?: number }
 /** A building nobody goes into. Solid, much cheaper, and just as good from the street. You can still stand on its roof. */
 export function mass(k: Kit, m: Mass): Built {
   const st = styleOf(m.style), T = st.thick, y0 = m.y ?? 0, n = m.floors ?? 2, levels = Array.from({ length: n + 1 }, (_, i) => y0 + st.storey * i), top = levels[n]!, has = (d: Dir) => m.faces.includes(d), flat = st.roof.kind === "flat" || st.roof.kind === "merlons", gaps: Spot[] = [], fronts: Front[] = [];
-  k.slab(st.wall.surf, m.x0 + (has("x-") ? T : 0), m.x1 - (has("x+") ? T : 0), y0, top - (flat ? 0.26 : 0), m.z0 + (has("z-") ? T : 0), m.z1 - (has("z+") ? T : 0), { bevel: 0, tint: st.wall.tint });
+  k.slab(st.wall.surf, m.x0 + (has("x-") ? T : 0), m.x1 - (has("x+") ? T : 0), y0, top - (flat ? 0.26 : 0), m.z0 + (has("z-") ? T : 0), m.z1 - (has("z+") ? T : 0), { bevel: 0, tint: st.wall.tint, draw: m.draw });
   for (const side of m.faces) { const X = side[0] === "x", [a, c] = X ? [m.z0, m.z1] : [m.x0, m.x1], shut: Hole[] = (m.doors ?? []).filter((d) => d[0] === side).map(([, at, fl = 0, o = {}]) => ({ at, w: o.w ?? st.door.w, lo: fl * st.storey, hi: fl * st.storey + Math.min(o.h ?? st.door.h, st.storey - 0.3), kind: "door", open: false, floor: fl })); fronts.push(carried(outside(k, st, m, side, y0, levels, [...shut, ...glazed(st, side, a, c, levels, y0, shut, m.blank)], m.lit ?? 0, has), st, m)); }
   if (flat) gaps.push(...flatRoof(k, { ...m, y: top, wall: st.upper ?? st.wall, floor: st.roof.m, coping: st.trim, edge: st.roof.kind === "merlons" ? "merlons" : "parapet" })); else pitched(k, st, m, top, false);
   for (const [x, z] of m.chimneys ?? []) chimney(k, x, flat ? top : top - 0.2, z, flat ? 1.8 : (Math.min(m.x1 - m.x0, m.z1 - m.z0) / 2) * (st.roof.pitch ?? 0.6) + 1.3, st.chimney ?? st.wall);

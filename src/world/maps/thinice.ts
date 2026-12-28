@@ -5,7 +5,7 @@ import { beam, IRON, on, paint, pole, prism, STONE, type Dir, type Face, type V3
 import { pine } from "../parts/green";
 import { bulbs, item, pendant, signboard } from "../parts/inside";
 import { lit } from "../parts/moods";
-import { Plan } from "../parts/plan";
+import { place, Plan } from "../parts/plan";
 import { narrowBoat, skiff } from "../parts/vehicles";
 import { bridge, landing, rail, runOf, stairs, takeoff, wallLamp } from "../parts/ways";
 import { barrels, bench, campfire, lampPost, stall } from "../parts/yard";
@@ -147,7 +147,12 @@ function around(k: Kit) {
   // where two walls don't quite meet you could see out over the snow
   seen(k, (g) => { pare(g, () => { g.slab(wall.surf, -BACK - 0.4, -20.9, -0.2, 3, END + 0.02, END + 0.32, { bevel: 0, tint: wall.tint }); g.slab(wall.surf, -21.2, BACK + 1, -0.2, 9, END + 0.9, END + 1, { bevel: 0, tint: 0x8a7468 }); for (const s of [-1, 1]) g.slab(wall.surf, Math.min(s * (BACK + 2.9), s * (BACK + 3)), Math.max(s * (BACK + 2.9), s * (BACK + 3)), -0.2, 9, 0, END, { bevel: 0, tint: 0x8a7468 }); }, under); loaf(g, luck([-BACK, 3, END], 72), (t) => [-BACK - 0.4 + 1.6 * t, 2.99, END + 0.17], 4, [0, 0, 1], 0.42, 0.14, false); });
   const looks: Style[] = [RED, CREAM, BROWN, PALE, { ...brick, wall: paint("limewash", 0xe0a894) }].map((s) => ({ ...s, storey: 3.4, roof: { kind: "gable", m: paint("slate", 0xd0d4e0), pitch: 1.0, over: 0.12 } })); let n = 0;
-  const house = (x0: number, x1: number, z0: number, z1: number, face: Dir, floors: number) => { const st = looks[n++ % 5]!, r = { x0, x1, z0, z1, ridge: face[0] as "x" | "z" }; mass(k, { ...r, floors, style: st, faces: [face], lit: 0.35 }); snowGable(k, { ...r, y: floors * 3.4, pitch: 1, over: 0.12 }); };
+  const house = (x0: number, x1: number, z0: number, z1: number, face: Dir, floors: number) => {
+    const st = looks[n++ % 5]!, r = { x0, x1, z0, z1, ridge: face[0] as "x" | "z" }, draw = (g: Kit) => {
+      mass(g, { ...r, floors, style: st, faces: [face], lit: 0.35 }); snowGable(g, { ...r, y: floors * 3.4, pitch: 1, over: 0.12 });
+    };
+    if (z0 < 0 && plan.side < 0) instead(k, () => draw(k), (g) => place(g, { x: face === "x+" ? 0.035 : -0.035 }, () => draw(g))); else draw(k);
+  };
   for (const s of [-1, 1]) for (const [z0, z1, f] of [[-0.2, 6.2, 3], [6.3, 12.4, 4], [12.5, 19, 3], [19.1, 25.4, 4], [25.5, 32, 3]] as const) house(s > 0 ? BACK + 2 : -BACK - 9, s > 0 ? BACK + 9 : -BACK - 2, z0, z1, s > 0 ? "x-" : "x+", f);
   for (const [x0, x1, f] of [[-21, -14.8, 3], [-14.7, -8.4, 4], [-8.3, -2.2, 3], [-2.1, 4.4, 4], [4.5, 10.6, 3], [10.7, 17, 4], [17.1, 23, 3]] as const) house(x0, x1, END + 0.3, END + 8, "z-", f);
 }
