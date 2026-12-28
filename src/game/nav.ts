@@ -14,7 +14,7 @@ export class Nav {
   x: number[] = []; y: number[] = []; z: number[] = [];
   private col = new Map<number, number[]>();
   private links: Int32Array; private cost: Float32Array;
-  private g: Float32Array; private from: Int32Array; private stamp: Int32Array; /** the search that last finished with a cell */ private done: Int32Array; private run = 0;
+  private g: Float32Array; private from: Int32Array; private stamp: Int32Array; /** the search that last finished with a cell */ private done: Int32Array; private run = 0; private hf = new Float64Array(1024); private hi = new Int32Array(1024); private memo?: { h: Float64Array; hAt: Int32Array; toll: Float64Array; tollAt: Int32Array };
   private nx: number; private min: THREE.Vector3; private cell: number;
   constructor(private world: Collision, { bounds, wide }: Pick<MapDef, "bounds" | "wide">) {
     const CELL = this.cell = wide?.cell ?? 0.5, roof = wide?.roof ?? ROOF, min = this.min = new THREE.Vector3(...bounds.min), max = new THREE.Vector3(...bounds.max);
@@ -81,15 +81,21 @@ export class Nav {
   path(a: THREE.Vector3, b: THREE.Vector3, toll?: (x: number, z: number) => number, leaps?: Leaps, ease: (l: { cost: number; link: NonNullable<Way["via"]> }) => number = (l) => l.cost): Way[] | null {
     const s = leaps ? this.nearest(a, 5, leaps.open, 10) : this.nearest(a), t = this.nearest(b), via = new Map<number, NonNullable<Way["via"]>>(); if (s < 0 || t < 0) return null;
     // with a toll every step costs more than its length, so the guess of what's left has to grow too or the search spreads over the whole map
-    const CELL = this.cell, run = ++this.run, heap: [number, number][] = [], far = toll ? 1.3 : 1, H = (i: number) => far * Math.hypot(this.x[i]! - this.x[t]!, this.z[i]! - this.z[t]!, (this.y[i]! - this.y[t]!) * 1.5);
-    const push = (f: number, i: number) => { let c = heap.length; heap.push([f, i]); while (c > 0) { const p = (c - 1) >> 1; if (heap[p]![0] <= f) break; heap[c] = heap[p]!; c = p; } heap[c] = [f, i]; };
-    const pop = () => { const r = heap[0]!, l = heap.pop()!; if (heap.length) { let c = 0; for (;;) { let k = c * 2 + 1; if (k >= heap.length) break; if (k + 1 < heap.length && heap[k + 1]![0] < heap[k]![0]) k++; if (heap[k]![0] >= l[0]) break; heap[c] = heap[k]!; c = k; } heap[c] = l; } return r; };
+    const CELL = this.cell, run = ++this.run, far = toll ? 1.3 : 1, N = this.x.length;
+    // up to eight cells reach each one, so its guess and its toll are worked out once a search
+    const memo = (this.memo ??= { h: new Float64Array(N), hAt: new Int32Array(N), toll: new Float64Array(N), tollAt: new Int32Array(N) });
+    const H = (i: number) => memo.hAt[i] === run ? memo.h[i]! : ((memo.hAt[i] = run), (memo.h[i] = far * Math.hypot(this.x[i]! - this.x[t]!, this.z[i]! - this.z[t]!, (this.y[i]! - this.y[t]!) * 1.5)));
+    const T = toll ? (j: number) => memo.tollAt[j] === run ? memo.toll[j]! : ((memo.tollAt[j] = run), (memo.toll[j] = toll(this.x[j]!, this.z[j]!))) : () => 1;
+    // the open list as a binary heap in two flat arrays kept between searches, so a long search makes no garbage
+    let n = 0, hf = this.hf, hi = this.hi;
+    const push = (f: number, i: number) => { if (n === hf.length) { const F = new Float64Array(n * 2), I = new Int32Array(n * 2); F.set(hf); I.set(hi); this.hf = hf = F; this.hi = hi = I; } let c = n++; while (c > 0) { const p = (c - 1) >> 1; if (hf[p]! <= f) break; hf[c] = hf[p]!; hi[c] = hi[p]!; c = p; } hf[c] = f; hi[c] = i; };
+    const pop = () => { const r = hi[0]!, lf = hf[--n]!, li = hi[n]!; if (n) { let c = 0; for (;;) { let k = c * 2 + 1; if (k >= n) break; if (k + 1 < n && hf[k + 1]! < hf[k]!) k++; if (hf[k]! >= lf) break; hf[c] = hf[k]!; hi[c] = hi[k]!; c = k; } hf[c] = lf; hi[c] = li; } return r; };
     this.g[s] = 0; this.from[s] = -1; this.stamp[s] = run; push(H(s), s);
     let found = false, guard = 0;
-    while (heap.length && guard++ < 90000) {
-      const i = pop()[1]; if (i === t) { found = true; break; } if (this.done[i] === run) continue; this.done[i] = run;
-      for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j < 0 || this.done[j] === run) continue; const ng = this.g[i]! + (di < 4 ? CELL : CELL * 1.414) * this.cost[j]! * (toll ? toll(this.x[j]!, this.z[j]!) : 1); if (this.stamp[j] !== run || ng < this.g[j]! - 1e-4) { this.stamp[j] = run; this.g[j] = ng; this.from[j] = i; if (leaps) via.delete(j); push(ng + H(j), j); } }
-      for (const l of leaps?.from.get(i) ?? []) { const j = l.to, ng = this.g[i]! + ease(l) * (toll ? toll(this.x[j]!, this.z[j]!) : 1); if (this.done[j] !== run && (this.stamp[j] !== run || ng < this.g[j]! - 1e-4)) { this.stamp[j] = run; this.g[j] = ng; this.from[j] = i; via.set(j, l.link); push(ng + H(j), j); } }
+    while (n && guard++ < 90000) {
+      const i = pop(); if (i === t) { found = true; break; } if (this.done[i] === run) continue; this.done[i] = run;
+      for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j < 0 || this.done[j] === run) continue; const ng = this.g[i]! + (di < 4 ? CELL : CELL * 1.414) * this.cost[j]! * T(j); if (this.stamp[j] !== run || ng < this.g[j]! - 1e-4) { this.stamp[j] = run; this.g[j] = ng; this.from[j] = i; if (leaps) via.delete(j); push(ng + H(j), j); } }
+      for (const l of leaps?.from.get(i) ?? []) { const j = l.to, ng = this.g[i]! + ease(l) * T(j); if (this.done[j] !== run && (this.stamp[j] !== run || ng < this.g[j]! - 1e-4)) { this.stamp[j] = run; this.g[j] = ng; this.from[j] = i; via.set(j, l.link); push(ng + H(j), j); } }
     }
     if (!found) return null;
     const raw: number[] = []; for (let i = t; i >= 0; i = this.from[i]!) raw.push(i); raw.reverse();

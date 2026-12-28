@@ -160,6 +160,7 @@ export class Squad implements Cast {
   bots: Bot[] = [];
   private taken = new Map<Post, Bot>(); private now = 0; /** when each one last fired, which anybody looking their way would notice */ private loud = new Map<number, number>(); /** what one bot has told the others, and when it gets to them */ private said: { t: number; go: () => void }[] = []; private made = 0; private pathBudget = 0;
   private e = new THREE.Vector3(); private h = new THREE.Vector3(); private d = new THREE.Vector3(); private u = new THREE.Vector3();
+  /** for each two that might see each other, the bit of the map that last stood between them: most of the time it still does */ private hid = new Map<number, number>();
   /** the last second of everyone, so a bot only knows where somebody was a reaction time ago */ private past = new Map<Actor, Past>();
   /** how much farther apart fights are here than on a map the size of a street, for scoped rifles and for the rest */ private reach: number; private near: number;
   /** what each side knows about where people keep killing it from */ readonly haunts: [Haunts, Haunts]; /** the last half-minute, set by whoever keeps the clock */ rush = false; private rallied = [-99, -99]; private lobbed = [-99, -99]; private cans: { b: Bot; n: number; kind: NadeId; pos: THREE.Vector3; vel: THREE.Vector3; t: number; down: boolean; to: THREE.Vector3; /** who it was meant for */ who?: number }[] = []; private thrown = 0;
@@ -464,8 +465,8 @@ export class Squad implements Cast {
         const c = a.chest(new THREE.Vector3()), D = c.distanceTo(eye); if (D > 95 * (b.drill.charge > 0 ? this.reach : 1)) return fade();
         const dx = c.x - eye.x, dz = c.z - eye.z, side = Math.abs(turn(Math.atan2(-dx, -dz) - b.yaw)), up = Math.abs(Math.atan2(c.y - eye.y, Math.hypot(dx, dz)) - pitch);
         if (side > ACROSS + CORNER || up > UPDOWN + CORNER) return fade();
-        const hd = a.head(new THREE.Vector3());
-        if ((!this.world.clear(eye, hd) && !this.world.clear(eye, c)) || this.hooks.smoked(eye, c)) return fade();
+        const hd = a.head(new THREE.Vector3()), w = this.world, hid = this.hid, k = Math.min(a.id, b.id) * 4096 + Math.max(a.id, b.id), seen = w.clear(eye, hd, hid.get(k)) || (w.blocker >= 0 && hid.set(k, w.blocker), w.clear(eye, c, hid.get(k))) || (w.blocker >= 0 && hid.set(k, w.blocker), false);
+        if (!seen || this.hooks.smoked(eye, c)) return fade();
         const now = a === b.target ? 1 : Math.min(1, had + took * this.glance(b, a, D, side, side > ACROSS || up > UPDOWN, hd)); b.spot.set(a.id, now); if (now < 1) return;
         const v = D * (a.human ? 0.8 : 1) - (a === b.target ? 8 : 0); if (v < bs) { bs = v; best = a; }
       };

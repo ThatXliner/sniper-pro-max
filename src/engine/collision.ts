@@ -1,11 +1,19 @@
 import * as THREE from "three";
-import { MeshBVH } from "three-mesh-bvh";
+import { ExtendedTriangle, MeshBVH } from "three-mesh-bvh";
 import { SURFACE_IDS, type SurfaceId } from "../world/surfaces";
 
 export interface RayHit { point: THREE.Vector3; normal: THREE.Vector3; distance: number; surface: SurfaceId; /** the thing it met, when that isn't the map */ block?: Block }
 /** An upright box that isn't part of the map but is every bit as solid while it's in `Collision.blocks`. `x,y,z` is the middle of its foot, `ux,uz` the way its width runs, and the rest are half its width, half its depth and its height, which may change while it stands. */
 export interface Block { x: number; y: number; z: number; ux: number; uz: number; wide: number; deep: number; tall: number; surface: SurfaceId }
 const AXES = [0, 1, 2] as const;
+/** The leaves of the map's tree that touch `box`, in the order the tree walks them: each leaf's bounds, where its triangles start in `tris`, and each triangle with its index. */
+interface Patch { box: THREE.Box3; leaves: number[]; starts: number[]; tris: ExtendedTriangle[]; ids: number[]; /** per triangle: its bounds, its plane, then an upright plane out through each edge, each plane as normal and offset. NaN for a triangle with no area */ shape: number[] }
+/** Metres a patch reaches past the body it was made for, so it lasts that body a few frames. How many are kept: a couple for each body on the map. */
+const SPARE = 0.75, PATCHES = 40;
+/** Numbers in `Patch.shape` for each triangle. */
+const SHAPE = 22;
+/** Metres across a square of the grid that finds clip triangles. */
+const FENCE = 4;
 
 /** The map, and whatever else stands on it for a while: raycasts for bullets and sight, capsule sweeps for bodies. */
 export class Collision {
@@ -27,7 +35,7 @@ export class Collision {
     this.bvh = new MeshBVH(g, { indirect: true });
   }
   /** The same map with nothing standing on it, for a room that shares the map with other rooms. */
-  apart(): Collision { return Object.assign(Object.create(Collision.prototype) as Collision, this, { blocks: [], stirred: 0, alone: undefined }); }
+  apart(): Collision { return Object.assign(Object.create(Collision.prototype) as Collision, this, { blocks: [], stirred: 0, alone: undefined, patches: [] }); }
   private alone?: Collision;
   /** The map with nothing standing on it. */
   get bare(): Collision { return (this.alone ??= this.apart()); }
@@ -60,13 +68,37 @@ export class Collision {
       return { point: h.point.clone(), normal: n, distance: h.distance, surface: SURFACE_IDS[this.surf[f]!]! };
     }
   }
-  /** True when nothing solid lies between two points. */
-  clear(a: THREE.Vector3, b: THREE.Vector3): boolean {
-    this.ray.origin.copy(a); this.ray.direction.subVectors(b, a);
+  /** True when nothing solid lies between two points. `was` is a triangle of the map that blocked this line of sight before: when it still does, that settles it without searching the map. After a false, `blocker` is the triangle that did it, or -1. */
+  clear(a: THREE.Vector3, b: THREE.Vector3, was = -1): boolean {
+    this.blocker = -1; this.ray.origin.copy(a); this.ray.direction.subVectors(b, a);
     const L = this.ray.direction.length(); if (L < 1e-3) return true;
     this.ray.direction.divideScalar(L); if (this.blocks.length && this.meet(a, this.ray.direction, 0, L - 0.02)) return false;
+    if (was >= 0 && this.still(was, L - 0.02)) { this.blocker = was; return false; }
     // a clip volume hides nothing, but whatever stands behind it still does
-    for (let near = 0; ;) { const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, near, L - 0.02); if (!h) return true; if (!this.clip[h.faceIndex!]) return false; near = h.distance + 0.01; }
+    for (let near = 0; ;) { const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, near, L - 0.02); if (!h) return true; if (!this.clip[h.faceIndex!]) { this.blocker = h.faceIndex!; return false; } near = h.distance + 0.01; }
+  }
+  blocker = -1;
+  /** Whether the ray meets solid triangle `i` before `far`, measured as the tree measures it. The search in `clear` steps a centimetre past each clip face it meets, so with a clip face just in front of `i` this says no and lets the search decide. */
+  private still(i: number, far: number) {
+    if (this.clip[i]) return false; const pos = this.bvh.geometry.attributes.position!, { a, b, c } = this.tri;
+    a.fromBufferAttribute(pos, i * 3); b.fromBufferAttribute(pos, i * 3 + 1); c.fromBufferAttribute(pos, i * 3 + 2);
+    if (!this.ray.intersectTriangle(a, b, c, false, this.a)) return false; const d = this.ray.origin.distanceTo(this.a); if (d < 0 || d > far) return false;
+    // the bit of the ray where a clip face would matter, as a box
+    const o = this.ray.origin, v = this.ray.direction, n = Math.max(0, d - 0.02), f = d + 0.001, e = 1e-3, x0 = Math.min(o.x + v.x * n, o.x + v.x * f) - e, x1 = Math.max(o.x + v.x * n, o.x + v.x * f) + e, y0 = Math.min(o.y + v.y * n, o.y + v.y * f) - e, y1 = Math.max(o.y + v.y * n, o.y + v.y * f) + e, z0 = Math.min(o.z + v.z * n, o.z + v.z * f) - e, z1 = Math.max(o.z + v.z * n, o.z + v.z * f) + e;
+    const { cells, bounds } = this.clipGrid();
+    for (let gx = Math.floor(x0 / FENCE); gx <= Math.floor(x1 / FENCE); gx++) for (let gz = Math.floor(z0 / FENCE); gz <= Math.floor(z1 / FENCE); gz++) for (const t of cells.get(gx * 65536 + gz) ?? []) { const k = t * 6; if (bounds[k]! <= x1 && bounds[k + 3]! >= x0 && bounds[k + 1]! <= y1 && bounds[k + 4]! >= y0 && bounds[k + 2]! <= z1 && bounds[k + 5]! >= z0) return false; }
+    return true;
+  }
+  /** The bounds of each clip triangle, and which of them reach into each square of the map. */
+  private clipIndex?: { cells: Map<number, number[]>; bounds: Float64Array };
+  private clipGrid() {
+    if (this.clipIndex) return this.clipIndex; const pos = this.bvh.geometry.attributes.position!, cells = new Map<number, number[]>(), bounds = new Float64Array(this.clip.length * 6), p = new THREE.Vector3();
+    for (let i = 0; i < this.clip.length; i++) {
+      if (!this.clip[i]) continue; const k = i * 6; bounds.fill(Infinity, k, k + 3); bounds.fill(-Infinity, k + 3, k + 6);
+      for (let j = 0; j < 3; j++) { p.fromBufferAttribute(pos, i * 3 + j); bounds[k] = Math.min(bounds[k]!, p.x); bounds[k + 1] = Math.min(bounds[k + 1]!, p.y); bounds[k + 2] = Math.min(bounds[k + 2]!, p.z); bounds[k + 3] = Math.max(bounds[k + 3]!, p.x); bounds[k + 4] = Math.max(bounds[k + 4]!, p.y); bounds[k + 5] = Math.max(bounds[k + 5]!, p.z); }
+      for (let gx = Math.floor(bounds[k]! / FENCE); gx <= Math.floor(bounds[k + 3]! / FENCE); gx++) for (let gz = Math.floor(bounds[k + 2]! / FENCE); gz <= Math.floor(bounds[k + 5]! / FENCE); gz++) { const c = gx * 65536 + gz; let l = cells.get(c); if (!l) cells.set(c, (l = [])); l.push(i); }
+    }
+    return (this.clipIndex = { cells, bounds });
   }
   /** What a point going straight from `a` to `b` would pass through, map edges and all, and which way it faces back at you. Null when the way is clear, and on the way out of a clip volume. Things standing on the map don't count, since one can go up right where you are. */
   crossed(a: THREE.Vector3, b: THREE.Vector3): THREE.Vector3 | null {
@@ -91,25 +123,25 @@ export class Collision {
   capsule(p: THREE.Vector3, radius: number, height: number, out: Contact, clips = true): Contact {
     out.ground = false; out.wall = false; out.ceil = false; out.groundN.set(0, 0, 0); out.wallN.set(0, 0, 0);
     for (let it = 0; it < 4; it++) {
-      let moved = false;
+      this.moved = false;
       this.seg.start.set(p.x, p.y + radius, p.z); this.seg.end.set(p.x, p.y + Math.max(radius + 0.01, height - radius), p.z);
-      this.box.setFromPoints([this.seg.start, this.seg.end]).expandByScalar(radius);
-      this.bvh.shapecast({
-        intersectsBounds: (b) => b.intersectsBox(this.box),
-        intersectsTriangle: (t: THREE.Triangle, i: number) => {
-          if (!clips && this.clip[i]) return false;
-          this.tri.copy(t);
-          const d = (t as unknown as { closestPointToSegment(s: THREE.Line3, a: THREE.Vector3, b: THREE.Vector3): number }).closestPointToSegment(this.seg, this.a, this.b);
-          if (d >= radius) return false;
-          const n = this.b.sub(this.a);
-          if (d < 1e-6) { this.tri.getNormal(n); } else n.divideScalar(d);
-          const push = radius - d;
-          this.seg.start.addScaledVector(n, push); this.seg.end.addScaledVector(n, push);
-          moved = true;
-          if (n.y > 0.64) { out.ground = true; out.groundN.add(n); } else if (n.y < -0.5) out.ceil = true; else { out.wall = true; out.wallN.add(n); }
-          return false;
-        },
-      });
+      this.box.set(this.a.set(p.x, Math.min(this.seg.start.y, this.seg.end.y), p.z), this.b.set(p.x, Math.max(this.seg.start.y, this.seg.end.y), p.z)).expandByScalar(radius);
+      const patch = this.patch(this.box);
+      // the triangles the tree would hand over for this box, in its order, so a body ends up exactly where walking the tree would put it
+      if (patch) { const { leaves, starts, tris, ids, shape: f } = patch, { start: s, end: e } = this.seg, bx = this.box, r = radius + 1e-4;
+        for (let l = 0, n = starts.length; l < n; l++) {
+          const k = l * 6; if (leaves[k]! > bx.max.x || leaves[k + 3]! < bx.min.x || leaves[k + 1]! > bx.max.y || leaves[k + 4]! < bx.min.y || leaves[k + 2]! > bx.max.z || leaves[k + 5]! < bx.min.z) continue;
+          for (let j = starts[l]!, end = starts[l + 1] ?? tris.length; j < end; j++) {
+            // skip only triangles that can't be within the radius: too far off along an axis, wholly to one side of their plane, or out past an edge
+            const q = j * SHAPE; if (f[q]! > Math.max(s.x, e.x) + r || f[q + 3]! < Math.min(s.x, e.x) - r || f[q + 1]! > Math.max(s.y, e.y) + r || f[q + 4]! < Math.min(s.y, e.y) - r || f[q + 2]! > Math.max(s.z, e.z) + r || f[q + 5]! < Math.min(s.z, e.z) - r) continue;
+            const w = q + 6, sx = s.x, sy = s.y, sz = s.z, ex = e.x, ey = e.y, ez = e.z, ps = f[w]! * sx + f[w + 1]! * sy + f[w + 2]! * sz - f[w + 3]!, pe = f[w]! * ex + f[w + 1]! * ey + f[w + 2]! * ez - f[w + 3]!;
+            if ((ps >= r && pe >= r) || (ps <= -r && pe <= -r)) continue; let off = false;
+            for (let k = w + 4; k < q + SHAPE; k += 4) if (f[k]! * sx + f[k + 1]! * sy + f[k + 2]! * sz - f[k + 3]! >= r && f[k]! * ex + f[k + 1]! * ey + f[k + 2]! * ez - f[k + 3]! >= r) { off = true; break; }
+            if (!off) this.touch(tris[j]!, ids[j]!, radius, clips, out);
+          }
+        }
+      } else this.bvh.shapecast({ intersectsBounds: (b) => b.intersectsBox(this.box), intersectsTriangle: (t: THREE.Triangle, i: number) => this.touch(t as ExtendedTriangle, i, radius, clips, out) });
+      let moved = this.moved;
       for (const k of this.blocks) {
         // upright against upright, so in the block's own frame it's a point against a rectangle and one span of heights against another
         const s = this.seg.start, lx = (s.x - k.x) * k.ux + (s.z - k.z) * k.uz, lz = (s.z - k.z) * k.ux - (s.x - k.x) * k.uz, lo = s.y - k.y, hi = this.seg.end.y - k.y, n = this.a;
@@ -124,6 +156,46 @@ export class Collision {
     if (out.wall) { out.wallN.y = 0; if (out.wallN.lengthSq() > 1e-6) out.wallN.normalize(); else out.wall = false; }
     if (out.ground) out.groundN.normalize();
     return out;
+  }
+  private moved = false;
+  /** Pushes the capsule's segment out of a triangle within its radius. */
+  private touch(t: ExtendedTriangle, i: number, radius: number, clips: boolean, out: Contact) {
+    if (!clips && this.clip[i]) return false;
+    this.tri.copy(t);
+    const d = t.closestPointToSegment(this.seg, this.a, this.b);
+    if (d >= radius) return false;
+    const n = this.b.sub(this.a);
+    if (d < 1e-6) { this.tri.getNormal(n); } else n.divideScalar(d);
+    const push = radius - d;
+    this.seg.start.addScaledVector(n, push); this.seg.end.addScaledVector(n, push);
+    this.moved = true;
+    if (n.y > 0.64) { out.ground = true; out.groundN.add(n); } else if (n.y < -0.5) out.ceil = true; else { out.wall = true; out.wallN.add(n); }
+    return false;
+  }
+  /** Every body is pushed out of the map three times a frame, nearly where it was last time, so it walks the tree once for a bigger box and reuses that for a few frames. Null for a box too big to keep. */
+  private patches: Patch[] = []; private ready: ExtendedTriangle[] = []; private shapes: number[][] = [];
+  private patch(box: THREE.Box3): Patch | null {
+    const ps = this.patches;
+    for (let i = 0; i < ps.length; i++) { const p = ps[i]!; if (p.box.containsBox(box)) { if (i > 0) { ps.splice(i, 1); ps.unshift(p); } return p; } }
+    if (box.max.y - box.min.y > 3 || box.max.x - box.min.x > 2) return null;
+    const big = box.clone().expandByScalar(SPARE), p: Patch = { box: big, leaves: [], starts: [], tris: [], ids: [], shape: [] }, all = new THREE.Box3(new THREE.Vector3(-Infinity, -Infinity, -Infinity), new THREE.Vector3(Infinity, Infinity, Infinity)), pos = this.bvh.geometry.attributes.position!;
+    let leaf: THREE.Box3 | null = null;
+    this.bvh.shapecast({
+      intersectsBounds: (b, isLeaf) => { const hit = b.intersectsBox(big); if (hit && isLeaf) leaf = b.clone(); return hit; },
+      // a tree that is one leaf goes straight to its triangles without asking about bounds
+      intersectsRange: () => { const b = leaf ?? all; leaf = null; p.leaves.push(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z); p.starts.push(p.tris.length); return false; },
+      intersectsTriangle: (_t: THREE.Triangle, i: number) => {
+        let e = this.ready[i], f = this.shapes[i];
+        if (!e || !f) {
+          e = this.ready[i] = new ExtendedTriangle(); e.a.fromBufferAttribute(pos, i * 3); e.b.fromBufferAttribute(pos, i * 3 + 1); e.c.fromBufferAttribute(pos, i * 3 + 2); e.needsUpdate = true;
+          f = this.shapes[i] = [Math.min(e.a.x, e.b.x, e.c.x), Math.min(e.a.y, e.b.y, e.c.y), Math.min(e.a.z, e.b.z, e.c.z), Math.max(e.a.x, e.b.x, e.c.x), Math.max(e.a.y, e.b.y, e.c.y), Math.max(e.a.z, e.b.z, e.c.z)];
+          const n = this.b.subVectors(e.c, e.b).cross(this.a.subVectors(e.a, e.b)), L = n.length(); if (L > 1e-12) n.divideScalar(L); else n.set(NaN, NaN, NaN); f.push(n.x, n.y, n.z, n.dot(e.a));
+          for (const [u, v] of [[e.a, e.b], [e.b, e.c], [e.c, e.a]] as const) { const m = this.a.subVectors(v, u).cross(n).normalize(); f.push(m.x, m.y, m.z, m.dot(u)); }
+        }
+        p.tris.push(e); p.ids.push(i); for (let k = 0; k < SHAPE; k++) p.shape.push(f[k]!); return false;
+      },
+    });
+    ps.unshift(p); if (ps.length > PATCHES) ps.pop(); return p;
   }
 }
 export interface Contact { ground: boolean; wall: boolean; ceil: boolean; groundN: THREE.Vector3; wallN: THREE.Vector3 }
