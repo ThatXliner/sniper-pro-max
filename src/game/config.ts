@@ -326,24 +326,23 @@ export interface BotSkill {
   /** what it has become by the time you reach `GROWN`, for the numbers that change. Below that it's partway there */ grown?: Grown;
 }
 type Grown = { steady?: number; eyes?: number; listen?: number; react?: number; aim?: number; settle?: number; sure?: number; lag?: number; turn?: number; peek?: number; wits?: number; mixed?: Partial<NonNullable<BotSkill["mixed"]>>; craft?: Partial<Craft> };
-/** Who each level plays like, for the menu's info mark. A line each, with the level's name before the colon. */
-export const CAST = [
-  "Sitting ducks: target practice. They stand there and never fire.",
-  "Braindead: lost tourists. They wander, aim badly and never dodge.",
-  "Chill: someone who just bought the game. They look the part, but stop to shoot and never dodge.",
-  "Normal: a casual lobby. Most walk and hold angles. Some never dodge, most dodge half-heartedly, and the odd sweat bunny hops.",
-  "Sharp: regulars, each out for themselves. They all dodge hard and aim tighter, and some know the advanced moves.",
-  "Sweaty: a try-hard squad. Everyone moves with everything, and they bait, trade, flank and punish your reloads.",
-  "Sweaty Pro Max: the five-stack with a group chat. They hear every sprint and never stand still.",
-  "Normal and Sharp get better as you level up, until level 30. Every bot has your body, view and recoil; only their choices differ.",
-].join("\n");
+/** Who each level plays like, for the menu's card about the bots. */
+export const CAST: Record<Difficulty, string> = {
+  ducks: "Target practice. They stand there and never fire.",
+  braindead: "Lost tourists. They wander, aim badly and never dodge.",
+  chill: "Someone who just bought the game. They look the part, but stop to shoot and never dodge.",
+  normal: "A casual lobby. Most walk and hold angles. Some never dodge, most dodge half-heartedly, and the odd sweat bunny hops.",
+  sharp: "Regulars, each out for themselves. They all dodge hard, aim tighter and rush you when they hear a reload, and some know the advanced moves.",
+  sweaty: "A try-hard squad. Everyone moves with everything, and they bait, trade, flank and hold angles together.",
+  promax: "The five-stack with a group chat. They hear every sprint and never stand still.",
+};
 /** Easiest first, the way the menu shows them. */
 export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: string }> = {
   ducks: { name: "Sitting ducks", eyes: 0.4, listen: 0, react: 9, aim: 8, settle: 9, sure: 3, lag: 0.6, turn: 3, shoots: false, assist: 0.075, peek: 20, camp: 999, push: 0, rally: 99, frags: false, wits: 0, fight: 0, moves: [], steady: 1, blurb: "They stand there. Nobody shoots back." },
   braindead: { name: "Braindead", eyes: 0.5, listen: 0, react: 1.8, aim: 16, settle: 3.6, sure: 4, lag: 0.35, turn: 3, shoots: true, assist: 0.075, peek: 1.5, camp: 6, push: 1, rally: 9, frags: false, wits: 0.3, fight: 0, moves: [], steady: 1, blurb: "They stroll about and mostly miss." },
   chill: { name: "Chill", eyes: 0.7, listen: 0.03, react: 1.2, aim: 13, settle: 3.2, sure: 3.2, lag: 0.3, turn: 4, shoots: true, assist: 0.04, peek: 1.4, roam: 0.15, camp: 4, push: 2, rally: 8, frags: true, wits: 0.6, fight: 0, moves: [], steady: 1, blurb: "They shoot back, but they won't dodge." },
   normal: { name: "Normal", eyes: 0.9, listen: 0.05, react: 1.1, aim: 8.3, settle: 2.9, sure: 1.5, lag: 0.25, turn: 6, shoots: true, assist: 0, peek: 1.15, camp: 4, push: 2, rally: 6, frags: true, wits: 0.7, fight: 0.95, mixed: { low: 0.35, high: 0.55, sweaty: 0.1 }, moves: BASICS, steady: 0.95, grown: { eyes: 1.05, listen: 0.1, steady: 0.75, react: 1, aim: 7.5, settle: 2.6, sure: 1.25, lag: 0.22, turn: 7, wits: 0.8, mixed: { low: 0.5, high: 0.7, sweaty: 0.2 } }, blurb: "A casual lobby, with the odd sweat." },
-  sharp: { name: "Sharp", eyes: 1.25, listen: 0.12, react: 0.75, aim: 5.6, settle: 1.8, sure: 1, lag: 0.16, turn: 9, shoots: true, assist: 0, peek: 0.85, camp: 3, push: 3, rally: 3.5, frags: true, wits: 0.97, fight: 0.97, moves: EVERYTHING, steady: 0.7, craft: { gap: 15, cook: 0, bait: 0.15, punish: 0.35, trade: 0.35, leap: 0.1, pairs: false, read: 0, hold: 0.1, track: 0 }, grown: { eyes: 1.45, listen: 0.2, steady: 0.45, react: 0.6, aim: 5, settle: 1.6, sure: 0.9, lag: 0.14, turn: 11, craft: { gap: 13, bait: 0.25, punish: 0.5, trade: 0.5, leap: 0.15, hold: 0.2 } }, blurb: "Good players, each out for themselves." },
+  sharp: { name: "Sharp", eyes: 1.25, listen: 0.12, react: 0.75, aim: 5.6, settle: 1.8, sure: 1, lag: 0.16, turn: 9, shoots: true, assist: 0, peek: 0.85, camp: 3, push: 3, rally: 3.5, frags: true, wits: 0.97, fight: 0.97, moves: EVERYTHING, steady: 0.7, craft: { gap: 15, cook: 0, bait: 0.15, punish: 0.35, trade: 0.35, leap: 0.1, pairs: false, read: 0, hold: 0.1, track: 0 }, grown: { eyes: 1.45, listen: 0.2, steady: 0.45, react: 0.6, aim: 5, settle: 1.6, sure: 0.9, lag: 0.14, turn: 11, craft: { gap: 13, bait: 0.25, punish: 0.5, trade: 0.5, leap: 0.15, hold: 0.2 } }, blurb: "Stand still or reload loudly and you're done." },
   sweaty: { name: "Sweaty", eyes: 1.7, listen: 0.5, react: 0.18, aim: 5.5, settle: 1.5, sure: 0.9, lag: 0.08, turn: 14, shoots: true, assist: 0, peek: 0.65, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, moves: EVERYTHING, steady: 0.3, craft: { gap: 9, cook: 0, bait: 0.5, punish: 0.85, trade: 0.95, leap: 0.3, pairs: true, read: 0.5, hold: 0.4, track: 0.25 }, blurb: "You're cooked." },
   promax: { name: "Sweaty Pro Max", eyes: 2.2, listen: 1, react: 0.18, aim: 5.5, settle: 1.5, sure: 0.9, lag: 0.08, turn: 14, shoots: true, assist: 0, peek: 0.65, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, moves: EVERYTHING, steady: 0, craft: { gap: 6, cook: 1.3, bait: 0.6, punish: 0.95, trade: 1, leap: 0.4, pairs: true, read: 0.9, hold: 0.75, track: 0.6 }, blurb: "No showers. One group chat. They can hear you sprint." },
 };
