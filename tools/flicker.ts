@@ -122,7 +122,7 @@ function viewpoints(def: MapDef, k: Kit, opaque: MeshBVH) {
 export interface Spot { area: number; score: number; at: V; from: V; normal: V; pair: [string, string]; twin: boolean }
 const label = (f: Face) => `${f.s} ${f.b.col.slice(f.b.idx[f.i]! * 3, f.b.idx[f.i]! * 3 + 3).map((v) => v.toFixed(3)).join()}`;
 
-export function flicker(def: MapDef, kit = buildKit(def)) {
+export function* overlaps(def: MapDef, kit = buildKit(def)): IterableIterator<Spot> {
   const all = faces(kit), nearby = tree(all), opaque = tree(all.filter((f) => !f.layered)), visible = viewpoints(def, kit, opaque);
   const patches = new Map<string, { normal: V; pair: Spot["pair"]; sides: boolean; area: number; samples: { at: V; size: number }[] }>(), query = new THREE.Box3(), p = new THREE.Vector3();
   for (let i = 0; i < all.length; i++) {
@@ -150,7 +150,6 @@ export function flicker(def: MapDef, kit = buildKit(def)) {
       },
     });
   }
-  const spots: Spot[] = [];
   for (const { normal, pair, sides, area, samples } of patches.values()) {
     const chosen: V[] = [];
     let best = 0, at: V | undefined, from: V | undefined, shown = 0;
@@ -163,11 +162,12 @@ export function flicker(def: MapDef, kit = buildKit(def)) {
     }
     if (at && from) {
       const seen = area * shown / chosen.length;
-      spots.push({ at, from, normal, area: seen, pair, score: best * seen * (normal[1] < -0.75 ? 0.35 : 1), twin: pair[0] === pair[1] });
+      yield { at, from, normal, area: seen, pair, score: best * seen * (normal[1] < -0.75 ? 0.35 : 1), twin: pair[0] === pair[1] };
     }
   }
-  return spots.sort((a, b) => b.score - a.score);
 }
+
+export const flicker = (def: MapDef, kit?: Kit) => [...overlaps(def, kit)].sort((a, b) => b.score - a.score);
 
 export function measure(kit: Kit) {
   const count = (batches: Iterable<Batch>) => [...batches].reduce((n, b) => n + b.idx.length / 3, 0);
