@@ -82,7 +82,7 @@ export function tin(g: Kit, p: V3, l: Luck, tint: number, over = false) {
 /** A steel urn for the tea, with a tap that's never quite off. 130 triangles. */
 export function urn(g: Kit, p: V3, yaw: number, l: Luck, s = 1) {
   const P = turned(p, yaw).put, steel: V3 = [0.5, 0.51, 0.52], q = (r: number, y: number): V2 => [r * s, y * s];
-  lathe(g, "enamel", p, [q(0.1, 0), q(0.115, 0.012), q(0.1, 0.03), q(0.108, 0.05), q(0.112, 0.17), q(0.108, 0.29), q(0.118, 0.297), q(0.118, 0.31), q(0.09, 0.335), q(0.035, 0.35), q(0, 0.352)], { seg: 14, yaw, tint: (u, j) => by(steel, (0.72 + 0.5 * Math.abs(Math.sin(u * 9.42))) * (j === 6 || j === 7 ? 1.25 : 1)) });
+  lathe(g, "enamel", p, [q(0.1, 0), q(0.1, 0.03), q(0.111, 0.055), q(0.108, 0.29), q(0.118, 0.297), q(0.118, 0.31), q(0.085, 0.338), q(0, 0.352)], { seg: 11, yaw, tint: (u, j) => by(steel, (0.72 + 0.5 * Math.abs(Math.sin(u * 9.42))) * (j === 4 || j === 5 ? 1.25 : 1)) });
   lathe(g, "rubber", P([0, 0.35 * s, 0]), [[0.012 * s, 0], [0.022 * s, 0.02 * s], [0, 0.036 * s]], { seg: 6, tint: 0x3a3030 }); for (const e of [-1, 1]) limb(g, "rubber", [P([e * 0.108 * s, 0.25 * s, 0]), P([e * 0.15 * s, 0.24 * s, 0]), P([e * 0.15 * s, 0.17 * s, 0]), P([e * 0.108 * s, 0.16 * s, 0])], () => 0.008 * s, 4, { solid: false, soup: false, crease: -1, tint: 0x4a3a34 });
   limb(g, "enamel", [P([0, 0.07 * s, 0.105 * s]), P([0, 0.07 * s, 0.155 * s]), P([0, 0.035 * s, 0.16 * s])], () => 0.011 * s, 5, { solid: false, soup: false, crease: -1, cap: true, tint: 0xc8a050 }); stick(g, "enamel", P([-0.028 * s, 0.092 * s, 0.14 * s]), P([0.028 * s, 0.092 * s, 0.14 * s]), 0.008, 0.008, 0x2a2624);
   flat(g, "paint", [P([-0.045 * s, 0.19 * s, 0.116 * s]), P([0.045 * s, 0.19 * s, 0.116 * s]), P([0.045 * s, 0.235 * s, 0.116 * s]), P([-0.045 * s, 0.235 * s, 0.116 * s])], 0xf0e6cc, false); write(g, l.pick(["TEA", "TEA", "HOT"]), P([0, 0.2125 * s, 0.119 * s]), turned([0, 0, 0], yaw).way([1, 0, 0]), [0, 1, 0], 0.03 * s, 0x8a2f28, { middle: true });
@@ -90,7 +90,7 @@ export function urn(g: Kit, p: V3, yaw: number, l: Luck, s = 1) {
 /** A board with words on, hung on something that faces along +z of `yaw`. `lines` from the top down. */
 export function notice(g: Kit, at: V3, yaw: number, lines: readonly string[], high: number, board: number, ink: number, o: { tilt?: number; l?: Luck; border?: number; s?: "paint" | "wood" } = {}) {
   const t = turned(at, yaw, 0, o.tilt ?? 0), n = Math.max(...lines.map((q) => q.length)), w = n * high * 0.71 + high * 1.1, h = lines.length * high * 1.5 + high * 0.8, R = t.way([1, 0, 0]), U = t.way([0, 1, 0]), q = (e: number, z: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => t.put([a! * (w / 2 - e), b! * (h / 2 - e), z])) as V3[];
-  g.box(o.s ?? "paint", ...t.put([0, -h / 2, 0.01]), w, h, 0.02, { solid: false, bevel: 0.004, yaw, roll: o.tilt, tint: board }); if (o.border !== undefined) { flat(g, "paint", q(high * 0.2, 0.0215), o.border, false); flat(g, "paint", q(high * 0.28, 0.023), board, false); }
+  g.box(o.s ?? "paint", ...t.put([0, -h / 2, 0.01]), w, h, 0.02, { solid: false, bevel: 0, yaw, roll: o.tilt, tint: board }); if (o.border !== undefined) { flat(g, "paint", q(high * 0.2, 0.0215), o.border, false); flat(g, "paint", q(high * 0.28, 0.023), board, false); }
   lines.forEach((s, i) => write(g, s, t.put([0, h / 2 - high * (0.4 + 0.75 + i * 1.5), 0.026]), R, U, high, ink, { middle: true, l: o.l }));
 }
 /** A tin shade you can see up into, white inside, with its bulb hanging where a bulb would. `top` is the ceiling. 90 triangles. */
