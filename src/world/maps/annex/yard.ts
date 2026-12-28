@@ -125,11 +125,6 @@ export function walls(g: Kit) {
   for (const z of [27, 8, -6, -25]) { on(inner, "paint", z, 3.28, 0.06, 1.44, 0.2, 0.12, { tint: 0x4a5256, bevel: 0.01 }); on(inner, "paint", z + 0.5, 3.0, 0.03, 0.05, 0.3, 0.05, { tint: 0x5a6266 }); }
   g.cyl("paint", 12.36, 3.44, -29.5, 0.022, 0.022, 59, 5, { pitch: Math.PI / 2, solid: false, caps: false, tint: 0x5a6266 });
 }
-/** What the wheels wait behind: bays, an arrow and some oil, on the tarmac. */
-export function ground(g: Kit) {
-  const flat = (x0: number, x1: number, z0: number, z1: number, t: number) => { const v: V3[] = [[x0, 0.006, z1], [x1, 0.006, z1], [x1, 0.006, z0], [x0, 0.006, z0]]; g.poly("paint", v, [0, 1, 0], v.map((p): V2 => [p[0], p[2]]), t, false, false); }, W = 0xb8b4a4;
-  for (let i = 0; i < 26; i++) { const z = -38 + i * 3; if (i % 9 !== 4) flat(15.93, 16.07, z, z + 1.7, i % 4 ? W : 0x9a978a); } for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) flat(-10 + i * 5 - 0.05, -10 + i * 5 + 0.05, Math.min(s * 38.4, s * 43), Math.max(s * 38.4, s * 43), W); for (let i = 0; i < 6; i++) flat(-2.4 + i * 0.86, -2.0 + i * 0.86, Math.min(s * 33.7, s * 35.3), Math.max(s * 33.7, s * 35.3), W); }
-}
 /** A tower, of which only two sides are ever seen: rows of dark windows on the two sides you can see, and something on its roof. */
 /** A lit window: which way it looks, and where. */
 export type Lit = ["x" | "z", x: number, y: number, z: number];

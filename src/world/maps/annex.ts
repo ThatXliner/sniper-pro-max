@@ -3,10 +3,11 @@ import type { PropId } from "../props";
 import type { Face } from "../parts/forms";
 import { instead, luck, seen } from "../parts/hand";
 import { tubes } from "../parts/lamps";
-import type { V2 } from "../parts/mesh";
+import { batch, type V2 } from "../parts/mesh";
 import { unseen } from "../steelwork";
 import { block, box, hang, HIDE, on, placed, shape, slabShape, stairShape, STEEL, tube, tubeShape } from "./annex/bits";
 import * as gear from "./annex/gear";
+import * as ground from "./annex/ground";
 import * as hall from "./annex/hall";
 import * as stop from "./annex/station";
 import * as out from "./annex/yard";
@@ -187,7 +188,7 @@ function train(k: Kit, x0: number, x1: number, z0: number, z1: number) {
 
 function yard(k: Kit) {
   const X = 25.5;
-  k.slab("slab", 12.3, X, -0.4, 0, -44, 44, { bevel: 0, tint: 0x8f98a2 }); for (const s of [-1, 1]) k.slab("slab", -12.3, 12.3, -0.4, 0, Math.min(s * 30, s * 44), Math.max(s * 30, s * 44), { bevel: 0, tint: 0x8f98a2 });
+  const tarmac = (g: Kit, tint: number) => { g.slab("slab", 12.3, X, -0.4, 0, -44, 44, { bevel: 0, tint }); for (const s of [-1, 1]) g.slab("slab", -12.3, 12.3, -0.4, 0, Math.min(s * 30, s * 44), Math.max(s * 30, s * 44), { bevel: 0, tint }); }; instead(k, () => tarmac(k, 0x8f98a2), (g) => tarmac(g, ground.TARMAC));
   k.wall("concrete", "z", X, -44, 44, 0, 6.2, 0.5); for (const s of [-1, 1]) k.wall("concrete", "x", s * 43.7, -12.3, X, 0, 6.2, 0.5);
   for (let z = -42; z <= 42; z += 6) k.box("concrete", X - 0.35, 0, z, 0.3, 6.4, 0.5);
   const TEAL = 0x3f8f92, RUST = 0xc4623a, SAND = 0xd8b066, BONE = 0xcfd3cf;
@@ -214,7 +215,7 @@ function yard(k: Kit) {
   for (const [x, z, s] of [[24.9, 20, -1], [24.9, -8, -1], [24.9, -34, -1], [24.9, 38, -1]] as const) { instead(k, () => { tubeShape(k, "profile", x, 0, z, 0.08, 0.06, 7.4, 10, { tint: 0x4a5056 }); shape(k, "panel", x + s * 0.45, 7.2, z, 1.1, 0.12, 0.5, { solid: false, tint: 0x4a5056 }); }, (g) => out.floodlight(g, x, z, s, z > 30 ? 1 : z > 0 ? 2 : z > -20 ? 3 : 4)); k.box("lampAmber", x + s * 0.55, 7.13, z, 0.8, 0.07, 0.38, { solid: false }); k.lamp([x + s * 1.4, 6.5, z], 0xffa552, 210, 20); }
   for (const z of [27, 8, -6, -25]) { k.box("lampCool", 12.42, 3.3, z, 0.14, 0.1, 1.3, { solid: false }); k.lamp([13.2, 3.1, z], 0xd6e6ff, 26, 11); }
   for (const s of [-1, 1]) { k.wall("concrete", "x", s * 30.1, -12.3, 12.3, 0, RY, 0.36, [{ at: 0, w: CW * 2, h: 3 }], { draw: { min: [0.018, 0, 0], max: [-0.018, 0, 0] } }); instead(k, () => slabShape(k, "panel", -3.6, 3.6, 3.05, 3.2, Math.min(s * 30, s * 32.2), Math.max(s * 30, s * 32.2), { tint: 0x2e6d70 }), (g) => out.canopy(g, s > 0 ? 1 : -1, s > 0 ? "NIGHT SHIFT" : "STAFF ONLY")); strip(k, 0, 3.05, s * 31.3, "x", 4, 14, "lampWarm"); for (const e of [-1, 1]) { k.box("lampCool", e * 9, 3.2, s * 30.34, 1.2, 0.09, 0.1, { solid: false }); k.lamp([e * 9, 3, s * 31.2], 0xd6e6ff, 16, 9); post([e * 4.4, 0, s * 31.6], [e * 1.9, 0, s * 31]); } }
-  seen(k, (g) => { out.walls(g); out.ground(g); });
+  seen(k, out.walls);
   // city past the wall
   for (let i = 0; i < 40; i++) {
     const a = k.rand(-0.2, Math.PI * 1.25) - 0.3, r = k.rand(62, 110), x = Math.cos(a - Math.PI / 2.4) * r, z = Math.sin(a - Math.PI / 2.4) * r * 1.1; if (Math.abs(x) < 30 && Math.abs(z) < 54) continue;
@@ -225,8 +226,13 @@ function yard(k: Kit) {
   for (const [x, z] of [[44, -30], [49, -22]] as const) { k.cyl("concrete", x, 0, z, 3, 2, 46, 20, { solid: false }); k.cyl("lampAmber", x, 46, z, 0.25, 0.25, 0.4, 8, { solid: false, tint: 0xff5544 }); }
 }
 
+const ORDER = ["concrete", "shipPaint", "paint", "whiteTile", "pane", "slab", "granite", "rubber"] as const;
 function build(k: Kit) {
   posts.length = 0;
+  // walls first and floors last: a frame draws the surfaces in this order, and what's behind something already drawn is skipped
+  for (const s of ORDER) batch(k, s);
+  // what lies on the floors is drawn before them, so the floor underneath it costs nothing
+  seen(k, (g) => { ground.yard(g); ground.corridor(g); ground.platform(g); ground.rooms(g); });
   corridor(k); rooms(k, "w"); rooms(k, "e"); roof(k); station(k); yard(k);
   k.clip(-28, 26, 12, 13, -45, 45); k.clip(25.2, 28, 0, 13, -45, 45); k.clip(-13, 26, 6, 13, 43.4, 46); k.clip(-13, 26, 6, 13, -46, -43.4);
   for (const s of [-1, 1]) k.clip(-13, -12, HALL, 13, Math.min(s * 40, s * 45), Math.max(s * 40, s * 45));
