@@ -17,8 +17,8 @@ const CLEAR = /* glsl */ `{ float vein = smoothstep( 0.03, 0.0, abs( spmNoise( v
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.97, 0.99, 1.0 ), max( vein, edge ) * 0.8 ); diffuseColor.a = clamp( 0.06 + edge * 0.55 + vein * 0.28 + rim * 0.3, 0.0, 1.0 ); }`;
 /** Metres in front of a part's middle that a shape behind it is drawn: past the roughest bulge of its face. */
 const FACE = WALL.deep * 1.25 + 0.01;
-/** How far behind the ice somebody still shows through it, in metres, and how dark they show right up against it. */
-const SHOWS = 4, DARK = 0.8;
+/** How far behind the ice somebody still shows through it, in metres, and how dark they show right up against it. It's blended in linear light, where half dark reads as barely there, so it stays dark well back from the face. */
+const SHOWS = 4, DARK = 0.95;
 /** Somebody behind frosted ice: a body and a head, both as soft as the ice is thick between you. Each quad is one part's face, so a shape stops where the part does. */
 const shapeMaterial = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false,
@@ -56,7 +56,7 @@ export class Ice {
       const k = (away - FACE) / (away + back), at = (p: THREE.Vector3, o: THREE.Vector3) => o.copy(eye).lerp(p, k), f = at(feet, this.b), across = (f.x - b.x) * x.x + (f.z - b.z) * x.z, low = f.y - b.y, high = at(top, this.b).y + 0.12 * k - b.y;
       const blur = 0.06 + 0.18 * deep, wide = 0.27 * k, half = (high - low) / 2;
       if (Math.abs(across) - wide - blur > b.wide || high + blur < 0 || low - blur > b.tall) continue;
-      this.body.setXYZW(n, across, low + half, wide, half); this.soft.setXYZW(n, blur, DARK * (1 - deep / SHOWS) ** 1.2, b.wide * 2, b.tall);
+      this.body.setXYZW(n, across, low + half, wide, half); this.soft.setXYZW(n, blur, DARK * (1 - deep / SHOWS) ** 0.7, b.wide * 2, b.tall);
       this.q.setFromRotationMatrix(this.m.makeBasis(x, THREE.Object3D.DEFAULT_UP, z)); this.shapes.setMatrixAt(n++, this.m.compose(this.a.set(b.x, b.y, b.z).addScaledVector(z, FACE), this.q, this.b.set(b.wide * 2, b.tall, 1)));
     }
     return n;
