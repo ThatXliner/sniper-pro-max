@@ -46,9 +46,7 @@ function cut(k: Kit, run: Axis, at: number, out: 1 | -1, a: number, b: number, y
     face(k, s, l, P(left, q0, to), right, up, n, W, H, d + 0.015, { tint, chip: o.far ? 0 : 0.11, often: 0.36, raw: raw && !(o.far && y0 > 9) ? Math.min(0.09, d * 0.8) : 0 });
     if (raw || o.far) continue;
     const mid = (g: number, y: number) => P(left + (right[0] + right[2]) * g, y, to);
-    // damp and dust where the wall meets the floor, and what the rain has brought down over the top
-    if (r === 0) smear(k, "grime", mid(W / 2, q0 + 0.22), right, up, n, W, l(0.34, 0.5), 0x8a7a62, 0.62, { from: l() });
-    if (r === rows - 1 && l.one(2)) smear(k, "runoff", mid(W / 2, q1 - 0.35), right, up, n, W - 0.03, l(0.5, 0.75), l.pick([0x8a6a48, 0x6f6e68]), l(0.3, 0.55), { from: l() }); else if (l.one(20)) smear(k, l.pick(["crackA", "crackC", "crackD"]), mid(W * l(0.35, 0.65), (q0 + q1) / 2), right, up, n, Math.min(W * 0.7, l(1, 1.7)), Math.min(H * 0.8, 1), 0x7a746a, 0.4, { flip: l.one(2) });
+    if (l.one(22)) smear(k, l.pick(["crackA", "crackC", "crackD"]), mid(W * l(0.35, 0.65), (q0 + q1) / 2), right, up, n, Math.min(W * 0.7, l(1, 1.7)), Math.min(H * 0.8, 1), 0x7a746a, 0.4, { flip: l.one(2) });
     if (k.rand() > 0.24) continue;
     const drop = k.rand(0.35, 0.95) * H; const every = l.pick([0.24, 0.3, 0.38]), r1 = l(0.017, 0.026), gap = l.one(3) ? l.pick([2, 3, 4]) : 99;
     const flush = at + out * (d + 0.002); for (let g = lo + 0.2; g < hi - 0.1; g += 0.3) run === "x" ? stop(k, "marble", g, q1 - drop, flush, 0.035, drop - 0.03, 0.008, { solid: false, tint: 0x9d9f9e }) : stop(k, "marble", flush, q1 - drop, g, 0.008, drop - 0.03, 0.035, { solid: false, tint: 0x9d9f9e });
@@ -71,7 +69,7 @@ function cutWall(k: Kit, z0: number, z1: number, x0: number, x1: number, y0: num
 function flags(k: Kit, x0: number, x1: number, z0: number, z1: number, y: number, size = 1) {
   for (let z = z0; z < z1 - 0.05; ) {
     let d = k.rand(2.6, 4.8) * size; if (z1 - z - d < 1.4) d = z1 - z;
-    for (let x = x0; x < x1 - 0.05; ) { let w = k.rand(2.4, 5.6) * size; if (x1 - x - w < 1.4) w = x1 - x; const tint = k.pick(STONE), l = luck([x, y, z], 5); stopSlab(k, "marble", x + 0.008, x + w - 0.008, y - 0.12, y, z + 0.008, z + d - 0.008, { tint }); face(k, "marble", l, [x + 0.008, y, z + d - 0.008], [1, 0, 0], [0, 0, -1], [0, 1, 0], w - 0.016, d - 0.016, 0.12, { tint, bevel: 0.012, chip: 0.1, often: 0.24 }); if (l.one(4)) smear(k, l.one(3) ? "crackD" : "blotch", [x + w / 2, y, z + d / 2], [1, 0, 0], [0, 0, -1], [0, 1, 0], w * 0.8, d * 0.75, l.pick([0x9a8c74, 0x807a70]), l(0.25, 0.5), { flip: l.one(2) }); x += w; }
+    for (let x = x0; x < x1 - 0.05; ) { let w = k.rand(2.4, 5.6) * size; if (x1 - x - w < 1.4) w = x1 - x; const tint = k.pick(STONE), l = luck([x, y, z], 5); stopSlab(k, "marble", x + 0.008, x + w - 0.008, y - 0.12, y, z + 0.008, z + d - 0.008, { tint }); face(k, "marble", l, [x + 0.008, y, z + d - 0.008], [1, 0, 0], [0, 0, -1], [0, 1, 0], w - 0.016, d - 0.016, 0.12, { tint, bevel: 0.012, chip: 0.1, often: 0.24 }); if (l.one(9)) smear(k, "crackD", [x + w / 2, y, z + d / 2], [1, 0, 0], [0, 0, -1], [0, 1, 0], Math.min(2.4, w * 0.7), Math.min(1.6, d * 0.6), 0x807a70, l(0.3, 0.5), { flip: l.one(2) }); x += w; }
     z += d;
   }
 }
@@ -81,7 +79,8 @@ function dust(k: Kit, x: number, z: number, y: number, rx: number, rz: number, t
   const n = 22, o = k.rand(0, 6), h = y + 0.006 + (drift++ % 9) * 0.0016;
   const ring = Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * Math.PI * 2, r = 0.9 + 0.11 * Math.sin(a * 3 + o) + 0.07 * Math.sin(a * 5 + o * 2) + k.rand(-0.03, 0.03); return [x + Math.cos(a) * rx * r, h, z - Math.sin(a) * rz * r]; }); stopFlat(k, "rubble", ring.map((p, i) => [[x, h, z], p, ring[(i + 1) % n]!]), tint, false);
   const l = luck([x, y, z], 9), long = rx > rz;
-  for (let i = 0; i < 3; i++) { const a = l(0, 6), q = i ? 0.3 : 0, w = (long ? rx : rz) * l(2.1, 2.7) * (i ? 0.75 : 1), d = (long ? rz : rx) * l(2.2, 2.8) * (i ? 0.75 : 1), t = (long ? 0 : Math.PI / 2) + l(-0.25, 0.25), c = Math.cos(t), s = Math.sin(t); smear(k, "blotch", [x + Math.cos(a) * rx * q, y + 0.002 * i, z + Math.sin(a) * rz * q], [c, 0, s], [s, 0, -c], [0, 1, 0], w, d, l.pick([0xc2bdb2, 0xb2ada4, 0xcfcac0]), l(0.5, 0.75), { flip: l.one(2) }); }
+  // one sheet and not three: see-through ones laid over each other are what costs
+  const w = (long ? rx : rz) * 1.6, d = (long ? rz : rx) * 1.6, t = (long ? 0 : Math.PI / 2) + l(-0.2, 0.2), c = Math.cos(t), s = Math.sin(t); smear(k, "blotch", [x, y, z], [c, 0, s], [s, 0, -c], [0, 1, 0], w, d, l.pick([0xc2bdb2, 0xb8b3aa, 0xcfcac0]), l(0.8, 0.95), { flip: l.one(2) });
   for (let i = Math.round(rx * rz * 3.2) + 3; i > 0; i--) { const a = l(0, 6.3), r = Math.sqrt(l()) * 0.95, q = 0.02 + 0.06 * l() ** 3; shard(k, l.one(3) ? "marbleRaw" : "marble", l, [x + Math.cos(a) * rx * r, y, z + Math.sin(a) * rz * r], [q * 2, q, q * 1.6], l.pick(STONE)); }
 }
 /** Waste from splitting: angular lumps, half buried. */
