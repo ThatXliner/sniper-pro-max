@@ -386,8 +386,8 @@ export const LESSONS: Lesson[] = [
     goal: PAST_SPRINT, fresh: "Sprint to start again.", watch: hopped,
   },
   { id: "dive", group: "Movement", name: "Dive", blurb: "Throw yourself forward.", at: "field", say: (k) => `Sprint and press ${k("dive")} to throw yourself forward.`, watch: () => once("dive", ({ p }) => !air(p)?.high),
-    // under Core no dive is marked high, and one in the air is the super jump: only one off the floor counts here
-    core: { watch: () => once("dive", ({ p }) => air(p)?.since === 0) } },
+    // under Core a dive off the floor lays you flat and stops you, and one in the air is the super jump: only one from a sprint on the floor counts here
+    core: { blurb: "Drop flat to the ground.", say: (k) => `Sprint and press ${k("dive")} to drop flat. You stop almost at once. ${k("jump")} or ${k("sprint")} gets you up again.`, watch: () => once("dive", ({ p }) => p.prone && p.grounded && p.speed > RUNNING) } },
   { id: "ledge", group: "Movement", name: "Climb", blurb: "Pull yourself up onto a ledge.", at: "ledge", say: (k) => `Run at the ledge, jump and keep holding ${k("jump")}. You pull yourself up.`, watch: () => once("mantle") },
   { id: "window", group: "Movement", name: "Window", blurb: "Vault through a window.", at: "window", say: (k) => `Jump at the window while holding ${k("forward")} to climb through it.`, watch: () => once("mantle", ({ p }) => p.move.at === "mantle" && !!p.move.low) },
   {
@@ -448,7 +448,7 @@ export const LESSONS: Lesson[] = [
     },
   },
   { id: "super", group: "Movement", name: "Super jump", blurb: "Dive at the top of a jump to go higher.", at: "field", demo: true, say: (k) => `Jump, then press ${k("dive")} near the top of the jump, while the marker by the crosshair is in the gold. The later you press it, the higher you go.`, watch: (fail) => lofted(false, fail), beats: [BEAT.start, BEAT.dive(false)],
-    core: { say: (k) => `Jump, then press ${k("dive")} at the top of the jump, while the marker by the crosshair is in the gold. It throws you up again from there, so right at the top goes highest.` } },
+    core: { say: (k) => `Sprint, jump, and press ${k("dive")} at the very top, while the marker by the crosshair is in the gold. It throws you up again from there. You land flat, and ${k("sprint")} gets you up.` } },
   {
     id: "slidesuper", group: "Movement", name: "Slide super jump", blurb: "The big one: slide, jump, dive, fly.", at: "field", demo: true, fresh: "Sprint to start again.",
     drills: [

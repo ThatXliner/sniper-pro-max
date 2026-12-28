@@ -58,9 +58,10 @@ const slideHop = (low: (tut: Tutorial) => boolean): Hands => ({ p, i, tut }) => 
   if (p.move.at === "air" && !p.move.dived && low(tut) && !p.sliding && p.vel.y > 0) i.tap("slide");
   if (landing(p)) i.tap("jump");
 };
-/** Jumps from a run, and dives at the top, where the gauge is gold. */
+/** Jumps from a run, and dives at the top, where the gauge is gold. Landed flat, it taps sprint to get up. */
 const superJump = (slide: boolean) => ({ p, i, tut }: { p: Player; i: Pad; t: number; tut: Tutorial }) => {
   run(i); const plain = !slide || tut.part.name === "Dive at the top";
+  if (p.prone && p.grounded) i.tap("sprint");
   if (p.move.at === "ground" && (plain ? p.speed > 6 : p.could("slide"))) i.tap(plain ? "jump" : "slide");
   if (p.move.at === "slide" && p.move.since > 0.12) i.tap("jump");
   if (p.move.at === "air" && !p.move.dived && p.move.since > 0.1 && Math.abs(p.vel.y) < 0.1 * JUMP) i.tap("dive");

@@ -1,10 +1,10 @@
 import type { Action } from "../engine/keys";
 import { CHARACTERS } from "../game/characters";
-import type { Legs, Tool } from "../game/config";
+import type { Legs, Physics, Tool } from "../game/config";
 import { button, h } from "./dom";
 
 /** What the page needs to know about you right now, so it never says a key you haven't got or a move your settings leave out. */
-export interface Ctx { key: (a: Action) => string; legs: Legs; stamina: boolean; toggleAds: boolean; tool: Tool }
+export interface Ctx { key: (a: Action) => string; legs: Legs; stamina: boolean; toggleAds: boolean; tool: Tool; /** Current when it isn't said */ physics?: Physics }
 export type Tab = "movement" | "guns";
 /** `text` names keys as `{jump}`, which become the player's own key for that action. Nothing a rebalance would change goes in a title or a line: no damage, metres, seconds or percentages. */
 export interface Entry { title: string; text: (c: Ctx) => string; /** only with the Flow legs setting */ flow?: true; /** the character's power, which is the one you play as */ tool?: Tool }
@@ -37,8 +37,8 @@ const MOVEMENT: Group[] = [
   ] },
   { title: "In the air", entries: [
     { title: "Carve", text: () => "Hold a strafe key ({left} or {right}) in the air and turn your mouse the same way. Your speed builds as you curve." },
-    { title: "Dive", text: () => "Tap {dive} while you run and hold a direction. It throws you forward, and you land into a slide." },
-    { title: "Super jump", text: () => "Tap {dive} while you're going up from a jump. The nearer the top you press it, the higher you go." },
+    { title: "Dive", text: (c) => c.physics === "core" ? "Tap {dive} on the ground to drop flat. Lying flat stops you almost at once. {jump} or {sprint} gets you up." : "Tap {dive} while you run and hold a direction. It throws you forward, and you land into a slide." },
+    { title: "Super jump", text: (c) => c.physics === "core" ? "Sprint, jump, and tap {dive} at the top of the jump. It throws you up again from there, and you land flat." : "Tap {dive} while you're going up from a jump. The nearer the top you press it, the higher you go." },
   ] },
   { title: "Stamina", note: (c) => (c.stamina ? "Stamina is on, which is the default." : "Stamina is off in Settings, so you wait between moves instead."), entries: [
     { title: "What uses it up", text: (c) => c.stamina ? "Walking, sprinting and hopping are free. A slide, a dive, a push in the air and a double jump each take a bite. It fills again when you ease off." : "Walking, sprinting and hopping are free. A slide, a dive, a push in the air and a double jump each make you wait before you can do another, and the bigger the move, the longer the wait." },

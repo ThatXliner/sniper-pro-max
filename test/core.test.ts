@@ -50,4 +50,22 @@ describe("Core physics", () => {
     expect(hard).toBeGreaterThan(low);
   });
   test("stamina on moves at least as well as off", () => { expect(spend("core", "on")).toBeGreaterThanOrEqual(spend("core", "off")); });
+  test("a dive from a sprint lays you flat and stops you, never throwing you forward, and costs nothing", () => {
+    const { p, down, tap, step } = rig("core"); down.add("forward").add("sprint"); step(60); const was = p.speed, stamina = p.stamina; tap("dive"); step();
+    expect(p.airborne).toBe(false); expect(p.prone).toBe(true); expect(p.speed).toBeLessThanOrEqual(was); expect(p.stamina).toBe(stamina);
+    step(30); expect(p.speed).toBe(0); expect(p.eye).toBeLessThan(0.8);
+  });
+  test("a dive in the air still lifts you, and you land flat with none of a slide's landing boost", () => {
+    const { p, down, tap, step } = rig("core"); down.add("forward").add("sprint"); step(60); tap("jump"); step(); while (p.vel.y > 0.5) step(); tap("dive"); step();
+    expect(p.vel.y).toBeGreaterThan(10); const before = p.speed; while (p.airborne) step();
+    expect(p.prone).toBe(true); expect(p.move.at).toBe("ground"); expect(p.speed).toBeLessThanOrEqual(before); step(30); expect(p.speed).toBe(0);
+  });
+  test("lying flat, jump or sprint stands you up, and a jump pressed before a flat landing is no hop", () => {
+    for (const key of ["jump", "sprint"] as const) {
+      const { p, down, tap, step } = rig("core"); down.add("forward").add("sprint"); step(60); tap("dive"); step(60);
+      tap(key); step(); expect([key, p.prone, p.airborne]).toEqual([key, false, false]); step(15); expect(p.bodyHeight).toBeCloseTo(1.78, 5); expect(p.speed).toBeGreaterThan(6);
+    }
+    const { p, down, tap, step } = rig("core"); down.add("forward").add("sprint"); step(60); tap("jump"); step(); while (p.vel.y > 0.5) step(); tap("dive"); step();
+    while (!p.landsWithin(0.05)) step(); tap("jump"); for (let n = 0; n < 30; n++) step(); expect(p.prone).toBe(true); expect(p.airborne).toBe(false);
+  });
 });

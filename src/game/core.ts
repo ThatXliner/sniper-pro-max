@@ -3,6 +3,7 @@
  * - The ground grips at running speed and lets faster movement coast. Sliding trades grip for momentum, and slopes can carry a slide as fast as normal slide speed.
  * - The air only adds speed along your input and up to a cap, so turning through a strafe builds speed.
  * - Tucking prepares a low landing. A low landing redirects some of the fall along the ground, with less room to gain as you approach the cap.
+ * - Each stance has its own grip. Lying flat grips hardest, so a dive puts you down and stops you, and only a slide turns a fall into speed.
  * It's a trial against the current rules: Player uses it when `physics` is "core". `bun tools/core.ts` measures it.
  */
 import type * as THREE from "three";
@@ -12,6 +13,8 @@ const RUB = 7, STOP = 2.5;
 const LATERAL_GRIP = 6;
 /** Speed lost per second when coasting above sprint speed. */
 const COAST_DRAG = 2.8;
+/** How many times harder than on your feet the ground holds you when you lie flat. */
+export const PRONE_GRIP = 6;
 /** How fast you get up to speed on the ground, as multiples of that speed per second. */
 export const ACCEL = 12;
 /** What a slide loses each second on the flat, in m/s. */
@@ -25,19 +28,19 @@ export const SLIDE_STEER = 16, SLIDE_STEER_CAP = 0.9;
 /** Air acceleration redirects you quickly. The cap along the input limits the speed that redirection can add. */
 export const AIR = 54, AIR_CAP = 0.82, AIR_TOP = 13.95;
 
-/** Slows surplus speed gently, with normal grip at a run and across the direction you're holding. */
-export function rub(vel: THREE.Vector3, wish: THREE.Vector3, run: number, dt: number) {
+/** Slows surplus speed gently, with normal grip at a run and across the direction you're holding. `grip` scales both for a stance that holds you harder. */
+export function rub(vel: THREE.Vector3, wish: THREE.Vector3, run: number, dt: number, grip = 1) {
   const speed = Math.hypot(vel.x, vel.z);
   if (speed < 1e-4) return;
-  const coast = Math.min(dt, Math.max(0, speed - run) / COAST_DRAG);
-  const s = speed - COAST_DRAG * coast;
-  const k = Math.max(0, s - Math.max(s, STOP) * RUB * (dt - coast)) / speed;
+  const coast = Math.min(dt, Math.max(0, speed - run) / (COAST_DRAG * grip));
+  const s = speed - COAST_DRAG * grip * coast;
+  const k = Math.max(0, s - Math.max(s, STOP) * RUB * grip * (dt - coast)) / speed;
   vel.x *= k;
   vel.z *= k;
   const cross = vel.x * wish.z - vel.z * wish.x;
-  const grip = cross * (1 - Math.exp(-LATERAL_GRIP * dt));
-  vel.x -= wish.z * grip;
-  vel.z += wish.x * grip;
+  const pull = cross * (1 - Math.exp(-LATERAL_GRIP * dt));
+  vel.x -= wish.z * pull;
+  vel.z += wish.x * pull;
 }
 
 /** Redirects a harder landing into more speed, tapering at the slide's landing ceiling. */
