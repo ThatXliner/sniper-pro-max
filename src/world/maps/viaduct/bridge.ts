@@ -11,13 +11,15 @@ import { drystone, leg, plainWall, vault } from "./detail";
 type Ground = Pick<Land, "y">;
 /** A dry-stone wall over uneven ground, cheap enough to have half a kilometre of. */
 export function dyke(k: Kit, land: Ground, line: V2[], high = 1.05) {
+  // round a corner each face runs on until it meets the next wall's, by the tangent of half the turn
+  const N = line.length - 1, first = line[0]!, last = line[N]!, ring = Math.hypot(first[0] - last[0], first[1] - last[1]) < 0.1, way = (i: number) => Math.atan2(line[i + 1]![0] - line[i]![0], line[i + 1]![1] - line[i]![1]), bend = (i: number) => { if (!ring && (i === 0 || i === N)) return 0; const d = way(i % N) - way((i + N - 1) % N); return Math.min(1.2, Math.abs(Math.tan(Math.atan2(Math.sin(d), Math.cos(d)) / 2))); };
   for (let i = 0; i + 1 < line.length; i++) {
     const [a, b] = [line[i]!, line[i + 1]!], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 1.5)), l = L / n;
     for (let j = 0; j < n; j++) {
       const p = [a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n] as V2, q = [a[0] + ((b[0] - a[0]) * (j + 1)) / n, a[1] + ((b[1] - a[1]) * (j + 1)) / n] as V2, y0 = land.y(...p), y1 = land.y(...q), up = y1 - y0;
       place(k, { x: p[0], y: y0, z: p[1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) }, () => {
         const tint = shade(0xf0e8dc, k.rand(0.92, 1.05)), cope = k.rand(0.15, 0.24), yaw = k.rand(-0.07, 0.07); plainWall(k, l, up, high, tint, cope, yaw, shade(0xf0ece4, k.rand(0.85, 1.05)));
-        drystone(k, l, up, high, tint, (i * 3.7 + j * l) % 40, [!i && !j, i + 2 === line.length && j === n - 1]);
+        drystone(k, l, up, high, tint, (i * 3.7 + j * l) % 40, [!i && !j, i + 2 === line.length && j === n - 1], [j ? 0 : bend(i), j < n - 1 ? 0 : bend(i + 1)]);
       });
     }
   }
