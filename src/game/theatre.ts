@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Score } from "../engine/audio";
 import { draw } from "../engine/overlay";
+import { turns } from "../engine/rehearse";
 import { SIZE, save, type Part } from "../engine/save";
 import { cardOf } from "../world/catalogue";
 import type { Film } from "./director";
@@ -41,13 +42,14 @@ export class Theatre {
   /** Gets the clip ready on the stage. Everything waits its turn, so quick clicks can't mix two clips up. */
   private ready(c: Showing, view: View | undefined, still: () => boolean, source?: Roll | Prepared): Promise<boolean> {
     const go = async () => {
-      if (!still()) return false; const g = this.game; if (!g.has(c.map)) { this.drop(); await g.load(c.map); if (!still()) return false; } this.raise(); if (this.replay?.world !== g.world) { this.drop(); this.replay = await Replay.on(g.world!, g.pipe); this.replay.onSound = (v) => g.audio.again(v); this.replay.onDip = (delay, to) => g.audio.againDip(delay, to); } if (!still()) return false;
+      if (!still()) return false; const g = this.game; if (!g.has(c.map)) { this.drop(); await g.load(c.map); if (!still()) return false; } const turn = turns(0); this.raise(); await turn(); if (!still()) return false; if (this.replay?.world !== g.world) { this.drop(); this.replay = await Replay.on(g.world!, g.pipe); this.replay.onSound = (v) => g.audio.again(v); this.replay.onDip = (delay, to) => g.audio.againDip(delay, to); } if (!still()) return false;
       const r = this.replay!, cached = this.on === c && this.prepared ? this.prepared : source;
       const prepared = cached && "story" in cached ? cached : undefined;
       const roll = prepared?.story.roll ?? (cached && "pieces" in cached ? cached : await c.roll());
       if (!still()) return false;
       const story = roll.shape === r.world.stamp && (prepared?.story ?? Replay.inspect(roll, r.world.stamp));
       if (!story) throw new Gone();
+      await turn(); if (!still()) return false;
       if (!r.group.parent) g.scene.add(r.group);
       if (!prepared || r.story !== story || r.film !== prepared.film) await r.load(story, prepared?.film);
       if (!still()) return false;
