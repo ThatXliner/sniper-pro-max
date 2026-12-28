@@ -41,7 +41,7 @@ function rows(g: Kit, P: readonly (readonly V3[])[], n: (j: number, t: number) =
   for (let i = 0; i < tris.length; i += 3) sum += flat(tris[i]!, tris[i + 1]!, tris[i + 2]!); const sg = sum > 0 ? 1 : -1;
   for (let i = 0; i < tris.length; i += 3) { const x = tris[i]!, y = tris[i + 1]!, z = tris[i + 2]!; if (flat(x, y, z) * sg < 1e-5) continue; if (sg > 0) b.idx.push(x, z, y); else b.idx.push(x, y, z); }
 }
-const WHITE = surfaceAlbedo("snow"), [, DUST, , DUSTY] = MARKS.grime;
+const WHITE = surfaceAlbedo("snow").map((v) => v * 0.82) as V3, [, DUST, , DUSTY] = MARKS.grime;
 /** Where snow runs out over the ground: a dusting off the sheet of wear, thick along `from` and gone by `to`. It takes the place of a see-through edge on the snow itself, which would slow down every roof and field of it. */
 export function fringe(g: Kit, from: readonly V3[], to: readonly V3[], slide = 0) {
   const b = batch(g, "wear"), n = from.length, base = b.pos.length / 3, fade = (b.fade ??= []), side = (a: V3, c: V3, d: V3) => (c[0] - a[0]) * (d[2] - a[2]) - (c[2] - a[2]) * (d[0] - a[0]); while (fade.length < base) fade.push(1); let run = slide;
