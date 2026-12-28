@@ -12,13 +12,21 @@ import { surfaceOf, type SurfaceId } from "../../surfaces";
 export function ghost(k: Kit, make: () => void) {
   const drawn = k.batches, was = k.box; k.batches = new Map();
   if (was === Kit.prototype.box) k.box = (s, x, y, z, w, h, d, o = {}) => {
-    if (k.drawnOnly) return; const R = new Turned(o.yaw, o.pitch, o.roll), a = w / 2, b = h / 2, e = d / 2, cy = y + b, c = linear(o.tint ?? 0xffffff), P: V3[] = [];
-    for (let i = 0; i < 8; i++) { const p = i & 1 ? a : -a, q = i & 2 ? b : -b, r = i & 4 ? e : -e; P.push([x + R.x(p, q, r), cy + R.y(p, q, r), z + R.z(p, q, r)]); }
-    for (const q of SIDES) { k.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, o.solid ?? true); k.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, o.solid ?? true); }
+    if (k.drawnOnly) return; const R = new Turned(o.yaw, o.pitch, o.roll), cy = y + h / 2, C = CORNERS, { pos, surface, albedo, solid } = k.soup;
+    for (let i = 0; i < 8; i++) { const p = i & 1 ? w / 2 : -w / 2, q = i & 2 ? h / 2 : -h / 2, r = i & 4 ? d / 2 : -d / 2; C[i * 3] = x + R.x(p, q, r); C[i * 3 + 1] = cy + R.y(p, q, r); C[i * 3 + 2] = z + R.z(p, q, r); }
+    // the kit puts down the first triangle, and the other eleven take their surface and light from it
+    const at = surface.length; k.tri(s, NOWHERE, NOWHERE, NOWHERE, linear(o.tint ?? 0xffffff), o.solid ?? true); const S = surface[at]!, r0 = albedo[at * 3]!, r1 = albedo[at * 3 + 1]!, r2 = albedo[at * 3 + 2]!, hard = solid[at]!; pos.length = at * 9;
+    for (let i = 0; i < 36; i += 3) { const p = ROUND[i]! * 3, q = ROUND[i + 1]! * 3, r = ROUND[i + 2]! * 3; pos.push(C[p]!, C[p + 1]!, C[p + 2]!, C[q]!, C[q + 1]!, C[q + 2]!, C[r]!, C[r + 1]!, C[r + 2]!); if (i) { surface.push(S); albedo.push(r0, r1, r2); solid.push(hard); } }
   };
   try { make(); } finally { k.batches = drawn; /* put back, not deleted: a kit with something deleted from it is slow ever after */ k.box = was; }
 }
-const SIDES = [[5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4], [4, 5, 7, 6], [1, 0, 2, 3]] as const;
+const ROUND = [[5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4], [4, 5, 7, 6], [1, 0, 2, 3]].flatMap(([a, b, c, d]) => [a!, b!, c!, a!, c!, d!]), CORNERS = new Array<number>(24).fill(0), NOWHERE: V3 = [0, 0, 0];
+
+const pens = new WeakMap<Map<SurfaceId, unknown>, Kit>();
+/** `seen` from the hand kit with one drawing kit for a whole batch map, since this map has two thousand small things to draw. */
+export function seen(k: Kit, make: (g: Kit) => void) { let g = pens.get(k.batches); if (!g) { g = new Kit(); g.drawnOnly = true; g.batches = k.batches; pens.set(k.batches, g); } g.mirrored = k.mirrored; g.panes = k.panes; make(g); }
+/** Builds a solid stair without the backs and undersides of its lips, which lie against the next step, or its ends where `walled` says a wall stands against them. `way` is where it climbs. */
+export const steps = (k: Kit, way: V2, make: () => void, walled: (z: number) => boolean = () => false) => shed(k, make, (_x, _y, z, nx, ny, nz) => { const on = nx * way[0] + nz * way[1], side = Math.abs(nx * way[1] + nz * way[0]); return side > 0.6 ? walled(z) : ny < 0.3 && on > -0.3; });
 
 /** Builds, then leaves out the faces `gone` picks by a corner and the way they face: the ones against something, and the ones that get a better drawing. The bake keeps them. */
 export function shed(k: Kit, make: () => void, gone: (x: number, y: number, z: number, nx: number, ny: number, nz: number) => boolean) {
@@ -132,7 +140,7 @@ export function sheet(g: Kit, s: SurfaceId, at: Board, x0: number, x1: number, y
 }
 /** Slabs laid over a board from 0,0 to `w`,`h` with a joint round each: courses about `high`, each stone about `long`, every one from another bed. `rim` metres of worn edge lead down into the joint. */
 export function slabs(g: Kit, s: SurfaceId, at: Board, w: number, h: number, long: number, high: number, tint: number, o: { up?: number; rim?: number; gap?: number; green?: number; vary?: number; skip?: (x: number, y: number) => boolean } = {}) {
-  const l = luck(at.o, 311), rows = Math.max(1, Math.round(h / high)), H = h / rows, up = o.up ?? 0.014, rim = o.rim ?? 0.03, gap = (o.gap ?? 0.02) / 2, c = rgb(tint, s === "greyRock" ? 2.5 : 1), vary = o.vary ?? 0.13;
+  const l = luck(at.o, 311), rows = Math.max(1, Math.round(h / high)), H = h / rows, up = o.up ?? 0.014, rim = o.rim ?? 0.03, gap = (o.gap ?? 0.02) / 2, c = rgb(tint), vary = o.vary ?? 0.13;
   for (let j = 0; j < rows; j++) for (let x = j % 2 ? -long * l(0.3, 0.6) : 0; x < w - 0.02; ) {
     const L = long * l(0.75, 1.25), a = Math.max(0, x) + gap, e = w - x - L < long * 0.35 ? w : x + L, b = Math.min(w, e) - gap; x = e; if (b - a < 0.08) continue; const y0 = j * H + gap, y1 = (j + 1) * H - gap, f = l(1 - vary, 1 + vary), warm = l(-0.05, 0.05), uv: V2 = [l(), l()]; if (o.skip?.((a + b) / 2, (y0 + y1) / 2)) continue; stone(g, s, at, a, b, y0, y1, up, rim, (p) => { const q = age(p, o.green); return [c[0] * q[0] * (f + warm), c[1] * q[1] * f, c[2] * q[2] * (f - warm)]; }, uv);
   }
@@ -156,7 +164,7 @@ export interface Rock { yaw?: number; /** how much is worn off its upright edges
 const near0 = (v: number, m: number) => v - Math.sign(v) * Math.min(m, Math.abs(v));
 /** One dressed stone with worn corners, 38 triangles, standing with the middle of its foot at `p`. No scan lies the same way on two of them. */
 export function rock(g: Kit, p: V3, w: number, h: number, d: number, tint: number, o: Rock = {}) {
-  const s = o.s ?? "concrete", b = batch(g, s), t = surfaceOf(s).tile, l = luck(p, 77), c = rgb(tint, l(0.92, 1.06) * (s === "greyRock" ? 2.5 : 1)), R = new Turned(o.yaw), r = Math.min(o.round ?? 0.05, w / 4, d / 4), e = Math.min(o.rim ?? 0.04, h / 4), du = l(0, 3), dv = l(0, 3), T = o.taper ?? 0;
+  const s = o.s ?? "concrete", b = batch(g, s), t = surfaceOf(s).tile, l = luck(p, 77), c = rgb(tint, l(0.92, 1.06)), R = new Turned(o.yaw), r = Math.min(o.round ?? 0.05, w / 4, d / 4), e = Math.min(o.rim ?? 0.04, h / 4), du = l(0, 3), dv = l(0, 3), T = o.taper ?? 0;
   const X = w / 2, Z = d / 2, ring: [number, number, number, number][] = [[X - r, Z, 0, 1], [r - X, Z, 0, 1], [-X, Z - r, -1, 0], [-X, r - Z, -1, 0], [r - X, -Z, 0, -1], [X - r, -Z, 0, -1], [X, r - Z, 1, 0], [X, Z - r, 1, 0]];
   const rows: [number, number, number, number][] = [...(o.foot ? [[0, e, -1, 0.62] as [number, number, number, number]] : []), [o.foot ? e : 0, 0, 0, o.low ?? 0.72], ...(o.topless && !o.foot ? [[h, 0, 0, 1] as [number, number, number, number]] : [[h - e, 0, 0, 1], [h, e, 1, 1.08]] as [number, number, number, number][])];
   /* it ages by its four sides, foot and top, which is enough for one stone */ const worn = [0, 1, 2, 3].map((i): V3 => (o.plain ? ONE : age([p[0] + (i & 1 ? X : -X), p[1] + (i & 2 ? h : 0), p[2] + (i & 1 ? Z : -Z)], o.green))) as [V3, V3, V3, V3];

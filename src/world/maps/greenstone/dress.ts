@@ -1,11 +1,11 @@
 import type { Kit } from "../../kit";
 import { on, type Face, type Paint, type V2, type V3 } from "../../parts/forms";
-import { lathe, luck, lump, seen, turned, type Luck } from "../../parts/hand";
+import { lathe, luck, lump, turned, type Luck } from "../../parts/hand";
 import { rgb } from "../../parts/mesh";
 import { crock, write } from "../../parts/odds";
 import { weeds } from "../../parts/used";
 import { shade } from "../../steelwork";
-import { age, board, cord, flake, frame, ghost, grain, lying, plank, quad, rock, sheet, shift, stamp, upon, type Board } from "./carve";
+import { age, board, cord, flake, frame, ghost, grain, lying, plank, quad, rock, seen, sheet, shift, stamp, upon, type Board } from "./carve";
 import { BEAD, BEASTS, BROW, CURL, DAYS, DUCK, EYES, FANGS, HANDS, HOOK, KING, PORTER, QUETZAL, SKULL, SNAKE } from "./pictures";
 import type { Quarry } from "./temple";
 
@@ -26,8 +26,8 @@ const FAR = [QUETZAL, SNAKE, SKULL, DUCK];
 export function panel(f: Face, u: number, y: number, w: number, h: number, dye: Paint, trim: Paint, which: number, near = true) {
   seen(f.k, (g) => {
     const at = board({ ...f, k: g }, u, y, 0.012), l = luck(at.o, 5); frame(g, shift(at, 0, 0, -0.012), w, h, 0.13, 0.075, shade(trim.tint, 0.96)); sheet(g, dye.surf, at, -w / 2 + 0.12, w / 2 - 0.12, 0.12, h - 0.12, 4, 2, faded(dye.tint, shade(trim.tint, 0.8)));
-    const H = h - 0.4, one = (x: number, pic: (typeof BEASTS)[number], flip: boolean) => { const cell = Math.min(H / pic.rows.length, 0.09); stamp(g, shift(at, x, 0.2 + (H - cell * pic.rows.length) / 2), pic, { cell, deep: 0.05, tint: shade(trim.tint, 1.04), flip, green: 0.4 }); };
-    if (which % 3 === 0 && w > 2) { const cell = Math.min((w - 0.5) / 27, H / 7); for (const e of [-1, 1]) stamp(g, shift(at, e * cell * 6.9, 0.2 + (H - cell * 7) / 2), HOOK, { cell, deep: 0.05, tint: shade(trim.tint, 1.04), flip: e < 0, green: 0.4 }); }
+    const H = h - 0.4, one = (x: number, pic: (typeof BEASTS)[number], flip: boolean) => { const cell = Math.min(H / pic.rows.length, 0.09); stamp(g, shift(at, x, 0.2 + (H - cell * pic.rows.length) / 2), pic, { cell, deep: near ? 0.05 : 0.02, tint: shade(trim.tint, 1.04), flip, green: 0.4, flat: !near }); };
+    if (which % 3 === 0 && w > 2) { const cell = Math.min((w - 0.5) / 27, H / 7); for (const e of [-1, 1]) stamp(g, shift(at, e * cell * 6.9, 0.2 + (H - cell * 7) / 2), HOOK, { cell, deep: near ? 0.05 : 0.02, tint: shade(trim.tint, 1.04), flip: e < 0, green: 0.4, flat: !near }); }
     else { one(0, near ? BEASTS[(which - Math.floor(which / 3)) % BEASTS.length]! : FAR[which % FAR.length]!, l.one(2)); if (w > 2 && near) for (const e of [-1, 1]) stamp(g, shift(at, e * (w / 2 - 0.42), 0.2 + H / 2 - 0.2), DAYS[(which * 2 + (e + 1) / 2) % 6]!, { cell: 0.066, deep: 0.045, tint: trim.tint, green: 0.4 }); }
   });
 }
@@ -55,14 +55,14 @@ export function pillar(k: Kit, x: number, z: number, h: number, wide: number, q:
   seen(k, (g) => {
     const l = luck([x, 0, z], 12), top = o.cap ? h - 0.26 : h; rock(g, [x, 0, z], 1.12, 0.26, 1.12, q.trim.tint, { round: 0.06, green: 0.4 });
     const cuts = [0.26]; if (o.band) cuts.push(0.8, 1.3); while (top - cuts.at(-1)! > 0.95) cuts.push(cuts.at(-1)! + l(0.55, 0.8)); cuts.push(top);
-    for (let i = 0; i + 1 < cuts.length; i++) { const a = cuts[i]!, b = cuts[i + 1]!, band = o.band && a === 0.8, last = i + 2 === cuts.length, w = wide * (band ? 1.03 : l(0.95, 1)); rock(g, [x + l(-0.02, 0.02), a, z + l(-0.02, 0.02)], w, b - a, w, band ? q.dye.tint : shade(q.wall.tint, l(0.86, 1.02)), { yaw: l(-0.03, 0.03), s: band ? "limewash" : "greyRock", round: 0.07, rim: 0.035, foot: true, topless: !last || !!o.cap, green: 0.4 }); if (band) for (const side of ["x-", "x+", "z-", "z+"] as const) { const f: Face = { k: g, side, at: (side[0] === "x" ? x : z) + (side[1] === "+" ? 1 : -1) * w / 2 }; stamp(g, board(f, side[0] === "x" ? z : x, a + 0.08, -0.004), DAYS[Math.floor(l(0, 6))]!, { cell: 0.056, deep: 0.035, tint: q.trim.tint, green: 0.4 }); } }
+    for (let i = 0; i + 1 < cuts.length; i++) { const a = cuts[i]!, b = cuts[i + 1]!, band = o.band && a === 0.8, last = i + 2 === cuts.length, w = wide * (band ? 1.03 : l(0.95, 1)); rock(g, [x + l(-0.02, 0.02), a, z + l(-0.02, 0.02)], w, b - a, w, band ? q.dye.tint : shade(q.block, l(0.92, 1.06)), { yaw: l(-0.03, 0.03), s: band ? "limewash" : "concrete", round: 0.07, rim: 0.035, foot: true, topless: !last || !!o.cap, green: 0.4 }); if (band) for (const side of ["x-", "x+", "z-", "z+"] as const) { const f: Face = { k: g, side, at: (side[0] === "x" ? x : z) + (side[1] === "+" ? 1 : -1) * w / 2 }; stamp(g, board(f, side[0] === "x" ? z : x, a + 0.08, -0.004), DAYS[Math.floor(l(0, 6))]!, { cell: 0.056, deep: 0.035, tint: q.trim.tint, green: 0.4 }); } }
     if (o.cap) rock(g, [x, h - 0.26, z], 1.12, 0.26, 1.12, q.trim.tint, { round: 0.06, foot: true, topless: true, under: true }); else { weeds(g, l, [x + 0.1, h, z - 0.12], 4); }
   });
 }
 /** The great snake with its chin on the plaza: `at` is the middle of the block it was cut from, and it looks toward -z. */
 export function serpent(k: Kit, x: number, y: number, z: number, q: Quarry) {
   seen(k, (g) => {
-    const cell = 0.083, long = FANGS.rows[0]!.length * cell, half = 0.42, tint = shade(q.trim.tint, 0.8); rock(g, [x, y - 0.2, z], 1.3, 0.42, 1.3, q.wall.tint, { s: "greyRock", round: 0.06, green: 0.5 }); const Y = y + 0.22;
+    const cell = 0.083, long = FANGS.rows[0]!.length * cell, half = 0.42, tint = shade(q.trim.tint, 0.8); rock(g, [x, y - 0.2, z], 1.3, 0.42, 1.3, q.block, { round: 0.06, green: 0.5 }); const Y = y + 0.22;
     for (const e of [-1, 1]) { stamp(g, { o: [x, Y, z], r: [0, 0, -e], u: [0, 1, 0], n: [e, 0, 0] }, FANGS, { cell, deep: half, tint, s: "limewash", flip: e > 0, lean: 0.25, green: 0.4 });
       // a painted eye with a lid, a nostril, and three plumes laid back along its neck
       const eye: V3 = [x + e * (half + 0.0), Y + 9.1 * cell, z - long / 2 + 4.6 * cell]; lathe(g, "limewash", eye, [[0.115, 0], [0.1, 0.05], [0.05, 0.075], [0, 0.08]], { seg: 9, roll: -e * Math.PI / 2, tint: q.dye.tint }); lathe(g, "greyRock", [eye[0] + e * 0.07, eye[1], eye[2] - 0.02], [[0.045, 0], [0, 0.03]], { seg: 7, roll: -e * Math.PI / 2, tint: 0x24201c });

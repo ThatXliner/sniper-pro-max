@@ -7,8 +7,8 @@ import { lit } from "../parts/moods";
 import { Plan, type Spot } from "../parts/plan";
 import { bridge, takeoff } from "../parts/ways";
 import { campfire, crates, tent } from "../parts/yard";
-import { lathe, luck, seen } from "../parts/hand";
-import { ghost, lying, shift, stamp } from "./greenstone/carve";
+import { lathe, luck } from "../parts/hand";
+import { ghost, lying, seen, shift, stamp } from "./greenstone/carve";
 import { ball, basket, dig, finds, idol, offerings, ropeBridge, tag, theodolite } from "./greenstone/dress";
 import { SUN } from "./greenstone/pictures";
 import { altar, court, pyramid, rings, stela, stelaShape, tablet, TOP, WAY, type Quarry } from "./greenstone/temple";
@@ -21,8 +21,8 @@ import { ADIT, adit, cenote, DEEP, perch, POOL, RIM, shelf, TURF } from "./green
  * Up high: each temple looks at the other. The tree decks, the house roofs and the court's walls look back.
  */
 const plan = new Plan("mirror"), TABLE = 0.585, EDGE = 52, END = 80, WET = -0.75;
-const GREEN: Quarry = { wall: paint("sandstone", 0xb8ccb0), trim: paint("concrete", 0xe4ecd0), dye: paint("limewash", 0x3f9e80), paving: paint("concrete", 0xd4dcc0) };
-const RED: Quarry = { wall: paint("sandstone", 0xf4e8d8), trim: paint("concrete", 0xfcf0dc), dye: paint("limewash", 0xc04a30), paving: paint("concrete", 0xf4e4c8), stucco: paint("limewash", 0xcc6a4c) };
+const GREEN: Quarry = { wall: paint("sandstone", 0xb8ccb0), trim: paint("concrete", 0xe4ecd0), dye: paint("limewash", 0x3f9e80), paving: paint("concrete", 0xd4dcc0), block: 0xf6eec4 };
+const RED: Quarry = { wall: paint("sandstone", 0xf4e8d8), trim: paint("concrete", 0xfcf0dc), dye: paint("limewash", 0xc04a30), paving: paint("concrete", 0xf4e4c8), block: 0xffe6c2, stucco: paint("limewash", 0xcc6a4c) };
 const pond = (x: number, z: number) => Math.hypot(x - POOL[0], z - POOL[2]), strip = (x: number, z: number) => Math.abs(x - ADIT) < 1.6 && Math.abs(z) < 46.5;
 
 /** Under paving. Patches laid on the land show through from far off, so there are none here. */

@@ -1,18 +1,18 @@
 import type { Kit } from "../../kit";
 import { around, on, paint, prism, sign, spot, type Face, type Paint, type Rect, type V2, type V3 } from "../../parts/forms";
-import { lathe, luck, seen } from "../../parts/hand";
+import { lathe, luck } from "../../parts/hand";
 import { rgb } from "../../parts/mesh";
 import { crock } from "../../parts/odds";
 import { weeds } from "../../parts/used";
 import type { Spot } from "../../parts/plan";
 import { stairs } from "../../parts/ways";
 import { shade } from "../../steelwork";
-import { age, board, cord, flake, ghost, lying, quad, rock, shed, sheet, shift, slabs, slope, stamp } from "./carve";
+import { age, board, cord, flake, ghost, lying, quad, rock, seen, shed, sheet, shift, slabs, slope, stamp, steps } from "./carve";
 import { ball, basket, faded, fretShape, kingstone, mark, mat, mural, offerings, panel, peel, serpent } from "./dress";
 import { BEASTS, SUN } from "./pictures";
 
 /** What one city was built of: its wall stone, the dressed stone round edges, and what's left of its paint. */
-export interface Quarry { wall: Paint; trim: Paint; dye: Paint; paving: Paint; /** stucco still on some of its terraces */ stucco?: Paint }
+export interface Quarry { wall: Paint; trim: Paint; dye: Paint; paving: Paint; /** colour of the big blocks: warmer than the trim, like the steps */ block: number; /** stucco still on some of its terraces */ stucco?: Paint }
 export const TIER = 2, STEP = 1.7, TIERS = 6, HALF = 17, MID = 50, TOP = TIER * TIERS, CLIMB = 17, WAY = 50.67;
 /** Half the width of a tier, counted from the ground. */
 export const halfOf = (i: number) => HALF - STEP * i;
@@ -46,10 +46,10 @@ export function pyramid(k: Kit, q: Quarry): { doors: Spot[]; gaps: Spot[] } {
   // half way up the inner stair, a passage out to the terrace on either side
   for (const e of [-1, 1]) { const x0 = Math.min(e * inside, e * halfOf(5)), x1 = Math.max(e * inside, e * halfOf(5)); k.slab(q.wall.surf, x0, x1, 10.5, TOP, WAY - 1, WAY + 1, { bevel: 0, tint: q.wall.tint }); k.lamp([e * 5, 9.7, WAY], 0xffc080, 8, 7); const f: Face = { k, side: e > 0 ? "x+" : "x-", at: e * halfOf(4) }; on(f, q.trim.surf, WAY, 10, -0.2, 3.2, 0.42, 0.9, { tint: q.trim.tint, solid: true, bevel: 0.04 }); for (const g of [-1, 1]) on(f, q.trim.surf, WAY + g * 1.2, 8, 0.05, 0.4, 2, 0.3, { tint: q.trim.tint, bevel: 0.03 }); }
   // the great stair, with a slope either side that ends in a carved block
-  const z0 = MID - halfOf(5) - CLIMB; steps(k, 1, () => stairs(k, 0, 0, z0, "z+", 5.4, TOP, { run: CLIMB, m: paint(q.wall.surf, shade(q.wall.tint, 1.02)) }), () => true);
+  const z0 = MID - halfOf(5) - CLIMB; steps(k, [0, 1], () => stairs(k, 0, 0, z0, "z+", 5.4, TOP, { run: CLIMB, m: paint(q.wall.surf, shade(q.wall.tint, 1.02)) }), () => true);
   for (const e of [-1, 1]) { ghost(k, () => prism(k, q.trim, "x", e * 3.1 - 0.4, e * 3.1 + 0.4, [[z0 - 0.4, -0.3], [z0 - 0.4, 0.45], [z0 + CLIMB, TOP + 0.45], [z0 + CLIMB, 0]])); balustrade(k, q, e, z0); serpent(k, e * 3.1, 0, z0 - 0.8, q); ghost(k, () => { k.box(q.wall.surf, e * 3.1, -0.2, z0 - 0.8, 1.2, 1.35, 1.2, { tint: q.wall.tint, bevel: 0.05 }); k.box(q.dye.surf, e * 3.1, 0.35, z0 - 0.8, 1.26, 0.4, 1.26, { solid: false, tint: q.dye.tint, bevel: 0.02 }); k.box(q.trim.surf, e * 3.1, 1.15, z0 - 0.8, 1.34, 0.14, 1.34, { tint: q.trim.tint }); }); }
   // the stair inside, and its door at the back
-  steps(k, -1, () => stairs(k, 0, 0, foot, "z-", inside * 2 - 0.02, TOP, { run: CLIMB, m: paint(q.wall.surf, shade(q.wall.tint, 0.94)) }), (z) => Math.abs(z - WAY) > 1.4);
+  steps(k, [0, -1], () => stairs(k, 0, 0, foot, "z-", inside * 2 - 0.02, TOP, { run: CLIMB, m: paint(q.wall.surf, shade(q.wall.tint, 0.94)) }), (z) => Math.abs(z - WAY) > 1.4);
   const B = MID + HALF; for (const e of [-1, 1]) { k.slab(q.wall.surf, e * 1.15, e * 2.5, -0.3, 4, B, B + 1.5, { tint: q.wall.tint, bevel: 0.04 }); k.slab(q.wall.surf, e * 1.15, e * 2.5, 2, 4, B - STEP, B, { tint: q.wall.tint, bevel: 0 }); } k.slab(q.trim.surf, -2.7, 2.7, 2.55, 3.05, B - STEP, B + 1.7, { tint: q.trim.tint, bevel: 0.03 }); k.slab(q.wall.surf, -2.5, 2.5, 3.05, 4, B - STEP, B + 1.5, { tint: q.wall.tint, bevel: 0 }); for (const e of [-1, 1]) tablet({ k, side: "z+", at: B + 1.5 }, e * 1.2, 3.12, 0.82, q.dye, e as 1 | -1, 1.3, 3.07, 0.92, q.dye, q.trim, 1);
   for (const [y, z] of [[2.9, foot + 1.2], [5.2, foot - 4], [9, foot - 9.5]] as const) { k.lamp([0, y, z], 0xffdcb4, 14, 11); }
   for (const e of [-1, 1]) for (const z of [foot + 0.4, foot - 5.6, foot - 11.2]) { const y = Math.max(0, (foot - z) / G) + 1.55; k.box("rust", e * (z > foot ? 3.9 : 1.22), y, z, 0.12, 0.08, 0.26, { solid: false, bevel: 0 }); k.cyl("lampAmber", e * (z > foot ? 3.78 : 1.14), y + 0.08, z, 0.05, 0.02, 0.16, 7, { solid: false }); }
@@ -79,7 +79,7 @@ export function court(k: Kit, q: Quarry) {
   const L = 13, y = 4.4; for (const s of [-1, 1]) {
     ghost(k, () => prism(k, q.paving, "z", 0, L, [[s * 4, -0.3], [s * 4, 0.7], [s * 6.62, 2.4], [s * 6.62, -0.3]])); bank(k, q, s, L); shed(k, () => k.slab(q.wall.surf, s * 6.6, s * 12, -0.4, y, 0, L, { bevel: 0, tint: q.wall.tint }), (_x, _y, _z, _nx, ny, nz) => Math.abs(ny) > 0.9 || nz < -0.9); ghost(k, () => k.slab(q.paving.surf, s * 6.6, s * 12, y, y + 0.012, 0, L, { solid: false, bevel: 0, tint: q.paving.tint })); roofing(k, q, s > 0 ? 12 : -6.6, y, 0, 5.4, L);
     const f: Face = { k, side: s > 0 ? "x-" : "x+", at: s * 6.6 }, out: Face = { k, side: s > 0 ? "x+" : "x-", at: s * 12 }; for (const g of [f, out]) on(g, q.trim.surf, L / 2, y - 0.26, 0.07, L, 0.26, 0.2, { tint: q.trim.tint, bevel: 0.03 }); on(f, q.dye.surf, L / 2, 2.4, 0.03, L, 0.5, 0.06, { tint: q.dye.tint }); peel(f, 0.2, L, 2.42, 2.88, q.wall, 0.066, 1.1); for (let u = 3.6, j = 0; u < L - 0.8; u += 2.3, j++) tablet(f, u, 3, 0.95, q.trim, s as 1 | -1, 1.7, 2.95, 1.18, q.dye, q.trim, j * 2 + (s > 0 ? 1 : 5)); for (let u = 1.6, j = 0; u < L; u += 2.6, j++) if (Math.abs(u - 9) > 1.7) tablet(out, u, 1.4, 1.2, q.trim, s as 1 | -1, 2.3, 1.1, 1.6, q.dye, q.trim, j + (s > 0 ? 3 : 8));
-    ghost(k, () => on(f, q.trim.surf, L / 2, 0, 2.62, L, 0.72, 0.06, { tint: q.trim.tint })); stairs(k, s * (12 + (y + 0.3) * 1.42), -0.3, 9, s > 0 ? "x-" : "x+", 2.4, y + 0.3, { m: q.wall }); // walls along the top to duck behind, with room to run between them
+    ghost(k, () => on(f, q.trim.surf, L / 2, 0, 2.62, L, 0.72, 0.06, { tint: q.trim.tint })); steps(k, [-s, 0], () => stairs(k, s * (12 + (y + 0.3) * 1.42), -0.3, 9, s > 0 ? "x-" : "x+", 2.4, y + 0.3, { m: q.wall })); // walls along the top to duck behind, with room to run between them
     for (const [a, b] of [[2.6, 5.6], [8.4, 11.6]] as V2[]) { ghost(k, () => k.slab(q.trim.surf, s * 6.7, s * 7.15, y, y + 0.95, a, b, { tint: q.trim.tint, bevel: 0.04 })); parapet(k, q, [s * 6.925, a], [s * 6.925, b], y, 0.95, 0.45); } ghost(k, () => k.slab(q.wall.surf, s * 9.4, s * 11.9, y, y + 1.5, L - 1.8, L - 0.1, { tint: q.wall.tint, bevel: 0.05 })); parapet(k, q, [s * 9.4, L - 0.95], [s * 11.9, L - 0.95], y, 1.5, 1.7);
   }
   ghost(k, () => k.cyl(q.trim.surf, 0, -0.02, 7.6, 0.7, 0.68, 0.05, 16, { solid: false, tint: q.trim.tint }));
@@ -95,8 +95,6 @@ export function rings(k: Kit, q: Quarry) {
 // ---------------------------------------------------------------- how it's drawn
 
 const tone = (hex: number, much = 0.4) => { const c = rgb(hex); return (p: V3): V3 => { const a = age(p, much); return [c[0] * a[0], c[1] * a[1], c[2] * a[2]]; }; };
-/** A stair between two walls, climbing toward +z or -z, without the backs and undersides of its lips, or its ends where `walled` says a wall stands against them. */
-const steps = (k: Kit, way: 1 | -1, make: () => void, walled: (z: number) => boolean) => shed(k, make, (_x, _y, z, nx, ny, nz) => (ny < 0.3 && nz * way > -0.3 && Math.abs(nx) < 0.6) || (Math.abs(nx) > 0.6 && walled(z)));
 /** The four faces of one tier: big squared stones, darker at the foot and under the ledge, or stucco with holes in it. Nothing is drawn behind the great stair or the porch. */
 function skinOf(k: Kit, q: Quarry, i: number, h: number, y: number, stucco: boolean) {
   seen(k, (g) => {
@@ -129,11 +127,11 @@ export function roofing(k: Kit, q: Quarry, x: number, y: number, z: number, w: n
 }
 /** Two or three stones in a row with one lying on them, in place of a plain block from `a` to `b`. */
 export function parapet(k: Kit, q: Quarry, a: V2, b: V2, y: number, high: number, deep: number) {
-  seen(k, (g) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), yaw = Math.atan2(a[1] - b[1], b[0] - a[0]), l = luck([a[0], y, a[1]], 17), n = Math.max(1, Math.round(L / 1.15)), rows = Math.max(1, Math.round((high - 0.2) / 0.7)), H = (high - 0.2) / rows, at = (t: number, h: number): V3 => [a[0] + (b[0] - a[0]) * t, y + h, a[1] + (b[1] - a[1]) * t]; for (let r = 0; r < rows; r++) { const c = [0.04 / L, ...Array.from({ length: n - 1 }, (_, i) => (i + (r % 2 ? 0.7 : 1) + l(-0.12, 0.12)) / n), 1 - 0.04 / L]; for (let i = 0; i + 1 < c.length; i++) rock(g, at((c[i]! + c[i + 1]!) / 2, r * H), (c[i + 1]! - c[i]!) * L - 0.008, H, deep - 0.07, shade(q.wall.tint, l(0.84, 1.02)), { yaw, s: "greyRock", topless: true, foot: r > 0, round: 0.05, rim: 0.03, green: 0.5 }); } const m = L > 2 ? 2 : 1; for (let i = 0; i < m; i++) rock(g, at((i + 0.5) / m, high - 0.2), L / m - 0.01, 0.2, deep, shade(q.trim.tint, l(0.88, 1)), { yaw, foot: true, under: true, round: 0.02, rim: 0.035, green: 0.5 }); });
+  seen(k, (g) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), yaw = Math.atan2(a[1] - b[1], b[0] - a[0]), l = luck([a[0], y, a[1]], 17), n = Math.max(1, Math.round(L / 1.15)), rows = Math.max(1, Math.round((high - 0.2) / 0.7)), H = (high - 0.2) / rows, at = (t: number, h: number): V3 => [a[0] + (b[0] - a[0]) * t, y + h, a[1] + (b[1] - a[1]) * t]; for (let r = 0; r < rows; r++) { const c = [0.04 / L, ...Array.from({ length: n - 1 }, (_, i) => (i + (r % 2 ? 0.7 : 1) + l(-0.12, 0.12)) / n), 1 - 0.04 / L]; for (let i = 0; i + 1 < c.length; i++) rock(g, at((c[i]! + c[i + 1]!) / 2, r * H), (c[i + 1]! - c[i]!) * L - 0.008, H, deep - 0.07, shade(q.block, l(0.9, 1.04)), { yaw, topless: true, foot: r > 0, round: 0.05, rim: 0.03, green: 0.5 }); } const m = L > 2 ? 2 : 1; for (let i = 0; i < m; i++) rock(g, at((i + 0.5) / m, high - 0.2), L / m - 0.01, 0.2, deep, shade(q.trim.tint, l(0.88, 1)), { yaw, foot: true, under: true, round: 0.02, rim: 0.035, green: 0.5 }); });
 }
 /** A block people put things on: a foot, a waist and a top that stands out. */
 export function altar(k: Kit, q: Quarry, x: number, y: number, z: number, w: number, h: number, d: number) {
-  seen(k, (g) => { rock(g, [x, y, z], w, 0.14, d, q.trim.tint, { round: 0.04 }); rock(g, [x, y + 0.14, z], w * 0.88, h - 0.28, d * 0.88, q.wall.tint, { s: "greyRock", topless: true, round: 0.05 }); rock(g, [x, y + h - 0.15, z], w, 0.15, d, q.trim.tint, { round: 0.05, foot: true, rim: 0.03, under: w > 1.3 }); const l = luck([x, y, z], 18); for (const [side, at, u, room] of [["z-", z - d * 0.44, x, w], ["z+", z + d * 0.44, x, w], ["x-", x - w * 0.44, z, d], ["x+", x + w * 0.44, z, d]] as const) { const f: Face = { k: g, side, at }, S = Math.min(h - 0.36, 0.5), step = S * 1.3, n = Math.floor((room * 0.84) / step), rows = Math.max(1, Math.floor((h - 0.3) / (S * 1.2))), odd = Math.floor(l(0, 4)); for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) mark(f, u + (i - (n - 1) / 2) * step, y + 0.14 + (h - 0.3) * ((r + 0.5) / rows) - S * 0.5, S, q.dye, odd + i + r, -0.004); } });
+  seen(k, (g) => { rock(g, [x, y, z], w, 0.14, d, q.trim.tint, { round: 0.04 }); rock(g, [x, y + 0.14, z], w * 0.88, h - 0.28, d * 0.88, shade(q.block, 0.96), { topless: true, round: 0.05 }); rock(g, [x, y + h - 0.15, z], w, 0.15, d, q.trim.tint, { round: 0.05, foot: true, rim: 0.03, under: w > 1.3 }); const l = luck([x, y, z], 18); for (const [side, at, u, room] of [["z-", z - d * 0.44, x, w], ["z+", z + d * 0.44, x, w], ["x-", x - w * 0.44, z, d], ["x+", x + w * 0.44, z, d]] as const) { const f: Face = { k: g, side, at }, S = Math.min(h - 0.36, 0.5), step = S * 1.3, n = Math.floor((room * 0.84) / step), rows = Math.max(1, Math.floor((h - 0.3) / (S * 1.2))), odd = Math.floor(l(0, 4)); for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) mark(f, u + (i - (n - 1) / 2) * step, y + 0.14 + (h - 0.3) * ((r + 0.5) / rows) - S * 0.5, S, q.dye, odd + i + r, -0.004); } });
 }
 /** The sloped side of the court: a kerb, then three courses of slabs that knees have polished. */
 function bank(k: Kit, q: Quarry, s: number, L: number) {

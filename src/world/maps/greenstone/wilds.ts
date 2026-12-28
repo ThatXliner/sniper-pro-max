@@ -3,12 +3,12 @@ import { around, paint, prism, type Rect, type V2, type V3 } from "../../parts/f
 import { fern, ivy, jungleTree, lilyPads } from "../../parts/green";
 import { clamp, noise } from "../../parts/ground";
 import { limb, mix, skin } from "../../parts/mesh";
-import { lathe, luck, seen, stain } from "../../parts/hand";
+import { lathe, luck, stain } from "../../parts/hand";
 import { rgb } from "../../parts/mesh";
 import { place } from "../../parts/plan";
 import { bridge, catwalk, landing, rail, stairs } from "../../parts/ways";
 import { shade } from "../../steelwork";
-import { board, cord, ghost, lying, rock as dressed, sheet, shift, slabs, stamp } from "./carve";
+import { board, cord, ghost, lying, rock as dressed, seen, sheet, shift, slabs, stamp, steps } from "./carve";
 import { faded, ropeBridge, treeDeck } from "./dress";
 import { BEASTS, DAYS } from "./pictures";
 import type { Quarry } from "./temple";
@@ -45,7 +45,7 @@ function passage(k: Kit, q: Quarry, z0: number, z1: number) {
 
 /** One city's way down: a stair by the pyramid's foot, a passage lit by two shafts, and a mouth on the shelf over the water. */
 export function adit(k: Kit, q: Quarry) {
-  const [a, b, c, d] = HATCH, m = q.wall; stairs(k, ADIT, DEEP, c, "z+", 2.16, -DEEP + 0.08, { m: q.trim, run: d - c }); for (const r of around([-30.6, -23.4, 14.6, 48.4], [[a, b, c + 0.3, d]])) pave(k, q, r, 0.08, 0.05);
+  const [a, b, c, d] = HATCH, m = q.wall; steps(k, [0, 1], () => stairs(k, ADIT, DEEP, c, "z+", 2.16, -DEEP + 0.08, { m: q.trim, run: d - c }), () => true); for (const r of around([-30.6, -23.4, 14.6, 48.4], [[a, b, c + 0.3, d]])) pave(k, q, r, 0.08, 0.05);
   for (const [p, r] of [[a - 0.5, a], [b, b + 0.5]] as V2[]) { k.slab(m.surf, p, r, DEEP - 0.4, -0.02, c - 0.1, d + 0.4, { bevel: 0, tint: m.tint }); k.slab(q.trim.surf, p, r, 0, 0.95, c + 0.1, d - 0.6, { tint: q.trim.tint, bevel: 0.04 }); } k.slab(m.surf, a - 0.5, b + 0.5, DEEP + 2.4, 0.05, c - 0.3, c + 0.3, { bevel: 0, tint: m.tint }); k.slab(q.trim.surf, a - 0.5, b + 0.5, 0, 0.95, c - 0.15, c + 0.3, { tint: q.trim.tint, bevel: 0.04 }); k.slab(m.surf, a, b, DEEP - 0.4, 0, d, d + 0.4, { bevel: 0, tint: m.tint });
   const end = 7.4; passage(k, q, end, c);
   // rock behind the hole the mouth makes in the side of the pool, so there's no way in round it
@@ -86,8 +86,8 @@ function underground(k: Kit, q: Quarry, z0: number, z1: number) {
 /** The way in from the pool: mossy blocks that lean in, a great lintel with a face on it, and boulders packed in the hole on either side. */
 function mouth(k: Kit, q: Quarry, end: number) {
   seen(k, (g) => {
-    const tint = q.trim.tint, l = luck([ADIT, DEEP, end], 72); for (const e of [-1, 1]) for (let i = 0; i < 5; i++) dressed(g, [ADIT + e * (1.45 - Math.max(0, i - 3) * 0.2), DEEP + i * 0.52 - (i ? 0 : 0.15), end + 0.25 + l(-0.03, 0.03)], 0.7, i ? 0.52 : 0.67, 0.9, shade(tint, l(0.82, 1)), { s: "greyRock", foot: i > 0, topless: i < 4, round: 0.07, rim: 0.045, green: 0.7 });
-    dressed(g, [ADIT, DEEP + 2.42, end + 0.25], 3.8, 0.55, 1, shade(tint, 0.96), { s: "greyRock", foot: true, under: true, round: 0.08, rim: 0.06, green: 0.7 }); const f = board({ k: g, side: "z-", at: end - 0.25 }, ADIT, DEEP + 2.5, -0.01); for (let i = 0; i < 5; i++) stamp(g, shift(f, (i - 2) * 0.62, 0.02), DAYS[(i + 2) % 6]!, { cell: 0.06, deep: 0.045, tint, green: 0.5 });
+    const tint = q.trim.tint, l = luck([ADIT, DEEP, end], 72); for (const e of [-1, 1]) for (let i = 0; i < 5; i++) dressed(g, [ADIT + e * (1.45 - Math.max(0, i - 3) * 0.2), DEEP + i * 0.52 - (i ? 0 : 0.15), end + 0.25 + l(-0.03, 0.03)], 0.7, i ? 0.52 : 0.67, 0.9, shade(tint, l(0.82, 1)), { foot: i > 0, topless: i < 4, round: 0.07, rim: 0.045, green: 0.7 });
+    dressed(g, [ADIT, DEEP + 2.42, end + 0.25], 3.8, 0.55, 1, shade(tint, 0.96), { foot: true, under: true, round: 0.08, rim: 0.06, green: 0.7 }); const f = board({ k: g, side: "z-", at: end - 0.25 }, ADIT, DEEP + 2.5, -0.01); for (let i = 0; i < 5; i++) stamp(g, shift(f, (i - 2) * 0.62, 0.02), DAYS[(i + 2) % 6]!, { cell: 0.06, deep: 0.045, tint, green: 0.5 });
     for (const [x, y, z, w, h, d] of [[-29.35, DEEP - 0.6, 8.6, 1.5, 1.7, 1.3], [-29.5, DEEP + 1.0, 8.9, 1.4, 1.5, 1.2], [-29.2, DEEP + 2.35, 8.9, 1.5, 1.4, 1.2], [-24.75, DEEP - 0.6, 7.55, 1.3, 1.6, 1.2], [-24.6, DEEP + 0.9, 7.7, 1.3, 1.6, 1.1], [-24.9, DEEP + 2.4, 8.0, 1.5, 1.3, 1.2]] as const) dressed(g, [x, y, z], w, h, d, 0xc8ccb0, { s: "mossRock", yaw: l(-0.3, 0.3), round: 0.32, rim: 0.28, foot: true, taper: 0.06, plain: true, low: 0.6 });
   });
 }
