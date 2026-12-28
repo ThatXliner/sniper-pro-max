@@ -107,7 +107,7 @@ export class Replay {
       const dt = Math.min(STRIDE, to - this.t); this.t += dt; this.bodies(dt); this.you(dt); for (let e; (e = events[this.next]) && e.t <= this.t + 1e-6; this.next++) this.happen(e.op, e.args);
       this.powder.update(dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.bells.update(dt); this.panes.update(dt); yield;
     }
-    this.bodies(0); this.haze(); this.frost();
+    this.bodies(0); this.haze();
   }
   /** Settles once whatever your hands are reaching for is in them. */
   get settled() { return this.busy; }
@@ -220,7 +220,7 @@ export class Replay {
   private place(t: number) { const s = this.view === "film" ? this.film.shot(t) : null, c = this.cam; if (!s) { this.look(between(this.story.me, t)); return s; } c.position.copy(s.pos); c.up.set(0, 1, 0); c.lookAt(s.look); c.fov = s.fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); return s; }
   /** Puts the camera and the lens where they belong for this moment, and draws. Whatever the game had on the lens is put back after. */
   draw(aspect: number, hide: readonly THREE.Object3D[]) {
-    const { t, cam, pipe } = this, m = between(this.story.me, t), film = this.view === "film"; cam.aspect = aspect; const shot = this.place(t);
+    const { t, cam, pipe } = this, m = between(this.story.me, t), film = this.view === "film"; cam.aspect = aspect; const shot = this.place(t); this.frost();
     for (const c of this.cans.values()) { const n = last(c.at, t), a = c.at[n], b = c.at[n + 1]; c.mesh.visible = !!a && (!!b || t - a.t < 0.05); if (!a) continue; const u = b ? (t - a.t) / (b.t - a.t) : 0; c.mesh.position.copy(a.p); if (b) c.mesh.position.lerp(b.p, u); c.mesh.rotation.set(a.x + (b ? (b.x - a.x) * u : 0), 0, a.z + (b ? (b.z - a.z) * u : 0)); }
     this.round.visible = !!shot?.bullet; if (shot?.bullet) { this.round.position.copy(shot.bullet); this.round.lookAt(shot.look); }
     const lens = { ...screen }, smoke = pipe.smoke.map((s) => s.clone()), thick = pipe.thick.slice(), room = pipe.room.slice(), time = shared.uTime.value, seen = hide.filter((o) => o.visible);
