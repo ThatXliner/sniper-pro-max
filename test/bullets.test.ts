@@ -112,12 +112,12 @@ const scoped = RIFLES.filter((r) => picture(r) && !r.throws);
 const STONE = 0.42 / 0.1, PARTITION = 0.25 / 0.12, SLANT = 1 / Math.cos(Math.PI / 4);
 
 describe("Intervention: the plain sniper, the same near or far until it tires", () => {
-  test("one body shot kills from point blank out to about 80 m, and a body takes two past that", () => {
-    for (const m of [0, 10, 40, 75]) expect(takes("intervention", "torso", m)).toBe(1);
-    for (const m of [95, 150, 290]) expect(takes("intervention", "torso", m)).toBe(2);
+  test("one body shot kills from point blank out to about 110 m, and a body takes two past that", () => {
+    for (const m of [0, 10, 40, 75, 100]) expect(takes("intervention", "torso", m)).toBe(1);
+    for (const m of [120, 150, 290]) expect(takes("intervention", "torso", m)).toBe(2);
   });
   test("its damage holds steady and then only falls away, and a head dies to one round anywhere", () => {
-    const r = rifle("intervention"); expect(fade(r, 0)).toBe(fade(r, 50)); expect(fade(r, 150)).toBeLessThan(fade(r, 50));
+    const r = rifle("intervention"); expect(fade(r, 0)).toBe(fade(r, 75)); expect(fade(r, 150)).toBeLessThan(fade(r, 50));
     for (const m of EVERY) expect(takes("intervention", "head", m)).toBe(1);
   });
   test("past the AWP's reach and out to about 80 m it kills a body sooner than any other scoped gun", () => { for (const m of [60, 70, 80]) for (const r of scoped) if (r.id !== "intervention") expect(body("intervention", m)).toBeLessThan(ttk(r, "torso", m)); });
@@ -138,8 +138,8 @@ describe("Barrett M82: the semi-auto .50, all firepower and the heaviest to hand
   test("it fires again far sooner than the other big snipers, and holds more rounds than the BFG 50", () => {
     const b = rifle("barrett"); expect(b.action).toBe("semi"); for (const id of ["intervention", "awp", "bfg50"]) expect(gap(b)).toBeLessThan(gap(rifle(id)) / 1.5); expect(b.mag).toBeGreaterThan(rifle("bfg50").mag);
   });
-  test("one body shot kills up close and across a street, a body takes two farther off, and a head dies to one anywhere", () => {
-    for (const m of [0, 20, 40]) expect(takes("barrett", "torso", m)).toBe(1); for (const m of [50, 90, 290]) expect(takes("barrett", "torso", m)).toBe(2);
+  test("one body shot kills out to about 100 m, a body takes two farther off, and a head dies to one anywhere", () => {
+    for (const m of [0, 40, 75, 90]) expect(takes("barrett", "torso", m)).toBe(1); for (const m of [110, 150, 290]) expect(takes("barrett", "torso", m)).toBe(2);
     for (const m of EVERY) expect(takes("barrett", "head", m)).toBe(1);
   });
   test("it gets through more wall than anything but the BFG 50, and two quick shots kill a body behind a Saffron Row house wall, even at an angle", () => {
@@ -150,9 +150,9 @@ describe("Barrett M82: the semi-auto .50, all firepower and the heaviest to hand
 });
 
 describe("BFG 50: one round, one perfect shot, and the most wall", () => {
-  test("a head dies to one round anywhere, a body out to about 140 m, and a leg never", () => {
+  test("a head dies to one round anywhere, a body out to about 190 m, and a leg never", () => {
     for (const m of EVERY) { expect(takes("bfg50", "head", m)).toBe(1); expect(takes("bfg50", "limb", m)).toBeGreaterThan(1); }
-    for (const m of [0, 100, 135]) expect(takes("bfg50", "torso", m)).toBe(1); for (const m of [150, 290]) expect(takes("bfg50", "torso", m)).toBe(2);
+    for (const m of [0, 100, 180]) expect(takes("bfg50", "torso", m)).toBe(1); for (const m of [210, 290]) expect(takes("bfg50", "torso", m)).toBe(2);
   });
   test("its body shot reaches farther than the Barrett's, the AWP's or the Intervention's", () => { for (const id of ["barrett", "awp", "intervention"]) expect(reach("bfg50")).toBeGreaterThan(reach(id)); });
   test("it kicks harder than every other gun, since you come off the scope to work its bolt anyway", () => { const bfg = rifle("bfg50"); for (const r of GUNS) if (r !== bfg) expect(r.kick).toBeLessThan(bfg.kick); });
