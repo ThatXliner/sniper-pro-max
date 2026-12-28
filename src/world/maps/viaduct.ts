@@ -7,12 +7,12 @@ import { boulder, ground, hemIn, horizon, mix, scatter, smooth, stones, type Lan
 import { item } from "../parts/inside";
 import { lowWall } from "../parts/masonry";
 import { lit } from "../parts/moods";
-import { Plan } from "../parts/plan";
+import { place, Plan } from "../parts/plan";
 import { bridge, landing, stairs } from "../parts/ways";
 import { coach, locomotive, skiff, tractor, track, wagon } from "../parts/vehicles";
 import { bale, barrels, bench, crate, crates, fence, lampPost, level, poles, stall } from "../parts/yard";
 import { DECK, dyke, GALLERY, STAIR, viaduct } from "./viaduct/bridge";
-import { churn, crumbs, heap, log, signalKit, swapped } from "./viaduct/detail";
+import { bufferFaces, churn, crumbs, fountain, heap, lining, log, luggage, picnic, planed, shallow, signalKit, smokebox, swapped } from "./viaduct/detail";
 import { bagged, bin, flags, millstones, spurWheel, upright } from "./viaduct/rooms";
 import { BRICK, STONEY, signs, village as town } from "./viaduct/village";
 
@@ -56,7 +56,7 @@ function village(k: Kit) {
   // the quay, the market under the arches, and everybody's gardens
   for (let x = 12; x < 62; x += 2) if (Math.abs(x + 1 - 33) > 3) { k.slab("blocks", x, x + 2, -2, 0.1, 7.2, 7.9, { bevel: 0.02, tint: x % 4 ? 0xd4d8e0 : 0xc8ccd6 }); } for (const [a, b] of [[14, 19], [22, 28], [38, 44], [49, 54]] as const) lowWall(k, [a, 8.1], [b, 8.1], 0.02, 0.95, paint("rubbleWall", 0xf0e4d4));
   for (const x of [15, 29.4, 51]) lampPost(k, [x, 0, 10.4], 0, { kind: "old" }); stall(k, [2.6, 0, 13], Math.PI, { wares: "fruit" }); stall(k, [-2.8, 0, 17.4], 0, { wares: "pots" }); stall(k, [2.2, 0, 34], Math.PI / 2, { wares: "cloth" }); crates(k, [-3, 0, 31], 0.4, 3); barrels(k, [-2.4, 0, 12], 4, true); bench(k, [47, 0, 10], Math.PI); barrels(k, [35.2, 0, 13], 3, true); swapped(k, () => item(k, "barrels", 21, 0, 13.9, Math.PI)); item(k, "crates", 50, 0, 20, 0);
-  k.cyl("blocks", 33, 0, 27.6, 1.7, 1.6, 0.55, 18, { tint: 0xd4d8e0 }); k.cyl("river", 33, 0.5, 27.6, 1.35, 1.35, 0.06, 18, { solid: false, tint: 0xa0c0c0 }); k.box("blocks", 33, 0, 27.6, 0.6, 1.9, 0.6, { tint: 0xe8dcd0 }); k.cyl("limewash", 33, 1.9, 27.6, 0.4, 0.05, 0.4, 4, { tint: 0xe8dcc8, yaw: Math.PI / 4 });
+  k.cyl("blocks", 33, 0, 27.6, 1.7, 1.6, 0.55, 18, { tint: 0xd4d8e0 }); k.cyl("river", 33, 0.5, 27.6, 1.35, 1.35, 0.06, 18, { solid: false, tint: 0xa0c0c0 }); k.box("blocks", 33, 0, 27.6, 0.6, 1.9, 0.6, { tint: 0xe8dcd0 }); k.cyl("limewash", 33, 1.9, 27.6, 0.4, 0.05, 0.4, 4, { tint: 0xe8dcc8, yaw: Math.PI / 4 }); seen(k, (g) => { fountain(g, 33, 0, 27.6); picnic(g, [9.4, land.y(9.4, 10.2) + 0.01, 10.2], 0.5); });
   wall([[12.6, 28], [12.6, 40.8], [16.5, 40.8]]); wall([[20.5, 40.8], [24, 40.8]]); wall([[23.4, 28], [29.6, 28]]); wall([[37, 27], [42, 27]]); wall([[57, 25], [57, 38], [46, 39.6]]); fence(k, g, [[62, 10], [62, 24]], { kind: "picket", h: 1 });
   for (const z of [30, 32.4, 34.8]) { k.slab("soil", 24.6, 29.4, -0.05, 0.2, z - 0.5, z + 0.5, { bevel: 0.05, tint: 0xd8c0a8 }); for (let x = 25; x < 29.4; x += 0.7) bush(k, [x, 0.18, z], { r: 0.3, h: 0.4, tint: 0xd0e0a0 }); } broadleaf(k, [25.4, 0, 38], { h: 7 }); broadleaf(k, [51, 0, 25.4], { h: 8 }); broadleaf(k, [15.4, 0, 26.4], { h: 8.5 }); flowers(k, land, 60, 28, 2);
   item(k, "hay", 10.9, 0, 34, -Math.PI / 2); crate(k, [8, 0, 14], 1, 0.3); crate(k, [8.9, 0, 14.5], 0.8, 0.7); tractor(k, plan.by([-9, 0, 26.6], [-9.4, 0, 28]), 0.4); wall([[-8, 33], [-8, 40]]); wall([[-15, 22], [-10.6, 22]]); bale(k, [-13, 0, 30.4], 0.6); bale(k, [-14.4, 0, 31.6], 1.2);
@@ -72,7 +72,7 @@ function slope(k: Kit) {
   // crags: something tall in the open, and the only thing out here that hides you from the train
   for (const [x, z, r, h] of [[-18, 47, 2.6, 4.4], [24, 78, 3, 4.8], [-40, 80, 3.2, 5], [52, 60, 2.8, 4.6], [-26, 104, 3, 4.6], [16, 63, 2.4, 4], [40, 112, 3, 4.6], [-52, 50, 2.6, 4.2], [-56, 91, 2.2, 3.6]] as const) { boulder(k, land.at(x, z, -0.3), r, h, { s: "mossRock" }); boulder(k, land.at(x + r * 0.9, z + r * 0.8), r * 0.45, r * 0.5, { s: "mossRock" }); }
   for (const [x, z, h] of [[30, 74, 9], [-12, 66, 8], [-32, 80, 10], [38, 94, 8], [-24, 98, 9], [68, 90, 10], [50, 74, 8], [-50, 106, 9], [32, 116, 9], [14, 95, 8], [-20, 118, 8]] as const) broadleaf(k, land.at(x, z), { h, tint: k.pick([0xffffff, 0xf0f8d0, 0xe0f0d0]) });
-  crates(k, [50.4, FARM, 89], 0.2, 4); item(k, "hay", 51.9, FARM, 84.4, -Math.PI / 2); wagon(k, land.at(66.4, 86), 0.1, { kind: "flat", long: 5 }); bench(k, [-39, BOTHY, 72], 0); swapped(k, () => item(k, "barrels", -44.4, BOTHY, 66, -Math.PI / 2));
+  crates(k, [50.4, FARM, 89], 0.2, 4); item(k, "hay", 51.9, FARM, 84.4, -Math.PI / 2); pare(k, () => wagon(k, land.at(66.4, 86), 0.1, { kind: "flat", long: 5 }), under); bench(k, [-39, BOTHY, 72], 0); swapped(k, () => item(k, "barrels", -44.4, BOTHY, 66, -Math.PI / 2));
   poles(k, land, [[11, 122], [12, 104], [12, 86], [12, 68], [11, 48]], { wires: 2 }); fence(k, land, [[36, 116], [33, 104], [29, 97]], { kind: "rail" }); fence(k, land, [[-62, 92], [-56, 84], [-54, 78]], { kind: "rail", worn: 0.5 });
   tufts(k, land, [-60, 72], [44, 118], 270, { cell: "grass", size: 0.9 }); tufts(k, land, [-60, 72], [44, 118], 60, { cell: "flower" });
 }
@@ -81,16 +81,17 @@ function slope(k: Kit) {
 function halt(k: Kit) {
   pare(k, () => { for (const x of [-2.1, 2.1]) track(k, [x, DECK + 0.13, 0], [x, DECK + 0.13, 147]); }, under);
   // on into the dark, for as far as anybody can see
-  seen(k, (g) => { for (const x of [-2.1, 2.1]) { for (let z = 147.3; z < 151.3; z += 0.7) g.box("wood", x, DECK + 0.06, z, 2.5, 0.13, 0.24, { bevel: 0, tint: 0x8a7a6a }); for (const e of [-1, 1]) { g.box("plating", x + e * 0.72, DECK + 0.18, 149.2, 0.13, 0.03, 4.4, { bevel: 0, tint: 0x6a5548 }); g.box("plating", x + e * 0.72, DECK + 0.21, 149.2, 0.07, 0.08, 4.4, { bevel: 0, tint: 0xb8b4b0 }); } } });
+  seen(k, (g) => { for (const x of [-2.1, 2.1]) { for (let z = 147.3; z < 151.3; z += 0.7) g.box("wood", x, DECK + 0.06, z, 2.5, 0.13, 0.24, { bevel: 0, tint: 0x8a7a6a }); for (const e of [-1, 1]) { g.box("plating", x + e * 0.72, DECK + 0.18, 149.2, 0.13, 0.03, 4.4, { bevel: 0, tint: 0x6a5548 }); g.box("plating", x + e * 0.72, DECK + 0.21, 149.2, 0.07, 0.08, 4.4, { bevel: 0, tint: 0xb8b4b0 }); } } lining(g, HALT, 149.7, 151.38); });
   // stopped short of the train: a truck of ballast, and what the gang left on the other line
-  const Y = DECK + 0.16; wagon(k, [2.1, Y, 47], 0, { kind: "flat", long: 8, tint: 0x6a5a4a }); wagon(k, [-2.1, Y, 70], 0, { kind: "flat", long: 9 }); wagon(k, [2.1, Y, 92], 0, { kind: "flat", tint: plan.by(0x4a6a58, 0x8a3f30) }); crates(k, [1.9, Y + 1.24, 89], 1.7, 3); crate(k, [2.4, Y + 1.24, 94.6], 1.1, 0.2);
+  const Y = DECK + 0.16; pare(k, () => { wagon(k, [2.1, Y, 47], 0, { kind: "flat", long: 8, tint: 0x6a5a4a }); wagon(k, [-2.1, Y, 70], 0, { kind: "flat", long: 9 }); wagon(k, [2.1, Y, 92], 0, { kind: "flat", tint: plan.by(0x4a6a58, 0x8a3f30) }); }, under); crates(k, [1.9, Y + 1.24, 89], 1.7, 3); crate(k, [2.4, Y + 1.24, 94.6], 1.1, 0.2);
+  seen(k, (g) => { for (const [x, z, L] of [[2.1, 47, 4], [-2.1, 70, 4.5], [2.1, 92, 5.5]] as const) for (const w of [1, -1] as const) place(g, { x, y: Y, z }, () => bufferFaces(g, (L + 0.45) * w, w)); });
   crates(k, [-1.6, Y, 109], 0.2, 3); barrels(k, [2.4, Y + 1.24, 48.4], 3); for (let i = 0; i < 10; i++) k.box("wood", 3.4 - (i % 5) * 0.27, DECK + 0.1 + Math.floor(i / 5) * 0.17, 21.4, 0.24, 0.16, 2.5, { tint: k.pick([0xa08c78, 0x8f7d6a]) }); crate(k, [2, Y, 31.6], 1, 0.2); crate(k, [-3.2, Y, 54], 0.95, 0.5); crate(k, [3.1, Y, 64.6], 1, 0.4); barrels(k, [3.2, Y, 76.6], 2, true); crate(k, [-3, Y, 84.6], 1.05, 0.1); crate(k, [1.2, Y, 77], 0.9, 0.6); for (let i = 0; i < 6; i++) { const r = i < 3 ? 0 : i < 5 ? 1 : 2, x = -4.16 + r * 0.065 + (i - [0, 3, 5][r]!) * 0.13, y = DECK + 0.14 + r * 0.112; pole(k, paint("plating", i % 2 ? 0xb08868 : 0xa07858), [x, y, 90 + (i % 3) * 0.12], [x, y, 97 - (i % 2) * 0.16], 0.063); } seen(k, (g) => { for (const z of [91, 93.6, 96]) g.box("wood", -4.02, DECK + 0.01, z, 0.52, 0.07, 0.09, { bevel: 0, tint: 0x8a7a6a }); });
   // signals, the platform, the tunnel
   for (const [x, z] of [[4.05, 72], [-4.05, 104]] as const) { k.cyl("enamel", x, DECK, z, 0.12, 0.09, 6, 10, { tint: 0xf0ece4 }); k.cyl("enamel", x, DECK + 6, z, 0.2, 0.01, 0.5, 8, { tint: 0xc83a2e }); k.box("paint", x - Math.sign(x) * 0.7, DECK + 5.1, z, 1.3, 0.3, 0.06, { tint: 0xc83a2e, solid: false }); k.box("paint", x - Math.sign(x) * 1.05, DECK + 5.1, z - 0.005, 0.18, 0.3, 0.075, { tint: 0xf4f0e8, solid: false }); seen(k, (g) => signalKit(g, x, DECK, z, -Math.sign(x))); }
   k.slab("blocks", 4.6, 8.6, HALT - 0.4, HALT + 0.75, 122, 141, { bevel: 0.03, tint: 0xd4d8e0 }); prism(k, paint("blocks", 0xd4d8e0), "x", 4.6, 8.6, [[122, HALT - 0.1], [122, HALT + 0.75], [119.4, HALT - 0.02]]); prism(k, paint("blocks", 0xd4d8e0), "x", 4.6, 8.6, [[141, HALT - 0.1], [141, HALT + 0.75], [143.6, HALT - 0.02]]); prism(k, paint("blocks", 0xd4d8e0), "z", 125, 136, [[8.5, HALT - 0.1], [8.5, HALT + 0.75], [9, HALT + 0.35], [9, HALT - 0.1]]); bench(k, [7.8, HALT + 0.75, 137], -Math.PI / 2); lampPost(k, [7.6, HALT + 0.75, 123.4], 0, { kind: "old" }); barrels(k, [7.6, HALT + 0.75, 139.6], 2);
   k.wall("blocks", "x", 149, -16, 16, HALT - 1, HALT + 9, 1.6, [{ at: 0, w: 8.4, h: 6.6, sill: 1 }], { tint: 0xd4d6de }); k.arch("blocks", "x", 149, 0, 8.4, HALT + 3.4, HALT + 6.62, 1.6, 0, 0xd4d6de); k.slab("limewash", -16, 16, HALT + 9, HALT + 9.4, 148, 150, { tint: 0xe8dcc8 }); k.slab("rubber", -4.6, 4.6, HALT, HALT + 7, 151.4, 151.6, { bevel: 0, tint: 0x202428 }); for (const s of [-1, 1]) k.slab("mossRock", s * 4.2, s * 4.6, HALT - 1, HALT + 7, 149.6, 151.6, { bevel: 0, tint: 0x505450 }); k.slab("rubber", -4.6, 4.6, HALT + 6.6, HALT + 7, 149.6, 151.6, { bevel: 0, tint: 0x202428 });
   // somewhere to get up behind
-  lowWall(k, [12, 138], [22, 138], HALT, 1.1, paint("rubbleWall", 0xf0e4d4)); fence(k, land, [[24, 138], [40, 134]], { kind: "board", h: 1.8 }); fence(k, land, [[-20, 136], [-42, 132]], { kind: "board", h: 1.8 }); mass(k, { x0: 27, x1: 36, z0: 141, z1: 148, y: HALT - 0.6, floors: 1, style: "shed", faces: ["x-", "x+", "z-", "z+"] }); crates(k, [22, land.y(22, 145), 145], 0.4, 4); bale(k, land.at(-32, 141), 0.4); barrels(k, land.at(-14, 146), 3);
+  lowWall(k, [12, 138], [22, 138], HALT, 1.1, paint("rubbleWall", 0xf0e4d4)); pare(k, () => { fence(k, land, [[24, 138], [40, 134]], { kind: "board", h: 1.8 }); fence(k, land, [[-20, 136], [-42, 132]], { kind: "board", h: 1.8 }); }, under); mass(k, { x0: 27, x1: 36, z0: 141, z1: 148, y: HALT - 0.6, floors: 1, style: "shed", faces: ["x-", "x+", "z-", "z+"] }); crates(k, [22, land.y(22, 145), 145], 0.4, 4); bale(k, land.at(-32, 141), 0.4); barrels(k, land.at(-14, 146), 3);
 }
 
 /** What a halt keeps: water for engines, coal, spare sleepers and the morning's milk. */
@@ -118,7 +119,7 @@ function woods(k: Kit) {
 // ---------------------------------------------------------------- the river and what's on it
 function middle(k: Kit) {
   signs(k, HALT);
-  land.build(k); const Y = DECK + 0.16; locomotive(k, [-2.1, Y, 30.6], 0, { tint: 0x2f4a3c }); coach(k, [-2.1, Y, 12.6], 0, { tint: 0x7a2f34, seats: false }); wagon(k, [-2.1, Y, -3], 0, { kind: "flat" }); wagon(k, [-2.1, Y, -15.4], 0, { kind: "box", tint: 0x5a4a3a }); wagon(k, [-2.1, Y, -27.8], 0, { kind: "tank" });
+  land.build(k); const Y = DECK + 0.16; locomotive(k, [-2.1, Y, 30.6], 0, { tint: 0x2f4a3c }); coach(k, [-2.1, Y, 12.6], 0, { tint: 0x7a2f34, seats: false }); pare(k, () => wagon(k, [-2.1, Y, -3], 0, { kind: "flat" }), under); wagon(k, [-2.1, Y, -15.4], 0, { kind: "box", tint: 0x5a4a3a }); pare(k, () => wagon(k, [-2.1, Y, -27.8], 0, { kind: "tank" }), under); seen(k, (g) => { place(g, { x: -2.1, y: Y, z: 30.6 }, () => smokebox(g)); place(g, { x: -2.1, y: Y, z: 12.6 }, () => luggage(g)); for (const [z, L] of [[-3, 5.5], [-15.4, 5.5], [-27.8, 5.5], [12.6, 9]] as const) for (const w of [1, -1] as const) place(g, { x: -2.1, y: Y, z }, () => bufferFaces(g, (L + 0.45) * w, w)); });
   // the bridge in the village, planks in the woods, stones below the weir
   bridge(k, [33, 0.03, 8.4], [33, 0.03, -8.4], { kind: "stone", w: 4.4, bed: -1.7, m: paint("blocks", 0xdcdfe4) }); for (const x of [82, -80]) { const e = land.y(x, 7); bridge(k, [x, e + 0.04, 7], [x, e + 0.04, -7], { kind: "plank", w: 2.4, bed: -1.7 }); }
   for (const z of [-4.6, 0, 4.6]) { boulder(k, [-52, -1.7, z], 1.35, 1.7); for (const e of [-1, 1]) if (z || e) k.box("limewash", -52, -1, z, 0.01, 0.01, 0.01, { solid: false, bevel: 0 }); } for (let z = -4.4; z <= 4.4; z += 1.1) k.box("greyRock", -44 + Math.sin(z) * 0.3, -1.9, z, 1.6, 1.0, 1.15, { yaw: z, tint: 0xf0ece4 }); mill(k);
@@ -167,6 +168,6 @@ const map: MapPlan = {
   spawns: plan.spawns([at(10, 145), at(15, 142), at(20, 141.4), at(-9, 141), at(-15, 139), at(-20, 143), at(24, 143), at(-28, 145)]),
   posts: plan.posts, menu: { pos: [40, 17, 47], look: [-8, 11, -6] },
   ambience: [{ cue: "fountain", at: [-19, 0, 0], radius: 26, gain: 0.7 }, { cue: "creak", at: [-20, 2, 0], radius: 20, gain: 0.5 }, { cue: "wind", at: [0, 22, 60], radius: 60, gain: 0.6 }, { cue: "wind", at: [0, 22, -60], radius: 60, gain: 0.6 }],
-  build: (k) => plan.build(k, half, middle),
+  build: (k) => { planed(k, () => plan.build(k, half, middle)); shallow(k, "rubber"); },
 };
 export default map;

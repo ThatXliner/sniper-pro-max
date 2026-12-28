@@ -1,29 +1,52 @@
 /** What you only notice from a metre away. Nearly all of it is drawn and nothing else: feet, bullets, the bake and the kit's dice never hear of it. */
-import { linear, type Kit } from "../../kit";
-import { beam, paint, pole, prism, type Paint, type V2, type V3 } from "../../parts/forms";
-import { blend, lathe, luck, near, seen, sizes, squeeze, stain, uneven, type Lathe } from "../../parts/hand";
-import { ball, batch, limb, mix, noise, placed, rgb, skin } from "../../parts/mesh";
-import type { SurfaceId } from "../../surfaces";
+import { Kit, linear, Turned, vertex } from "../../kit";
+import { beam, paint, prism, type Paint, type V2, type V3 } from "../../parts/forms";
+import { blend, lathe, luck, near, seen, sizes, squeeze, uneven } from "../../parts/hand";
+import { batch, limb, mix, noise, placed, rgb, skin } from "../../parts/mesh";
+import { surfaceOf, type SurfaceId } from "../../surfaces";
 
 const OAK = 0x8a6448, IRON = 0x4a4e52, plain = { bevel: 0, solid: false } as const;
 /** Goes over what `make` drew on some surfaces and takes away the triangles whose middle is where `gone` says. */
-export function prune(k: Kit, make: () => void, on: readonly SurfaceId[], gone: (x: number, y: number, z: number) => boolean) {
+export function prune(k: Kit, make: () => void, on: readonly SurfaceId[], gone: (x: number, y: number, z: number, s: SurfaceId) => boolean) {
   const was = sizes(k); make();
   for (const s of on) {
     const b = k.batches.get(s); if (!b) continue; const [v0, i0] = was.get(s) ?? [0, 0], { idx, pos } = b; let w = i0;
-    for (let i = i0; i < idx.length; i += 3) { const [p, q, r] = [idx[i]! * 3, idx[i + 1]! * 3, idx[i + 2]! * 3], m = (a: number) => (pos[p + a]! + pos[q + a]! + pos[r + a]!) / 3; if (gone(m(0), m(1), m(2))) continue; for (let j = 0; j < 3; j++) idx[w++] = idx[i + j]!; }
+    for (let i = i0; i < idx.length; i += 3) { const [p, q, r] = [idx[i]! * 3, idx[i + 1]! * 3, idx[i + 2]! * 3], m = (a: number) => (pos[p + a]! + pos[q + a]! + pos[r + a]!) / 3; if (gone(m(0), m(1), m(2), s)) continue; for (let j = 0; j < 3; j++) idx[w++] = idx[i + j]!; }
     idx.length = w; squeeze(b, v0, i0);
   }
 }
 
+/** The sides of a box as the kit gives them to feet and bullets. */
+const SIDES = [[5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4], [4, 5, 7, 6], [1, 0, 2, 3]] as const;
+/** Draws every thin box in `make` as a plank with its long edges rounded and its ends sawn off straight: 20 triangles for 44, and nobody can tell. There are two thousand of them in stairs, rails, wagons and corner stones. The bake and the feet get the plain box they always had. */
+export function planed(k: Kit, make: () => void) {
+  const whole = Kit.prototype.box; k.box = (s, x, y, z, w, h, d, o = {}) => {
+    const size = [w, h, d] as const, thin = Math.min(w, h, d), bv = Math.min(o.bevel ?? 0.025, thin / 4); if (bv <= 0.004 || thin >= 0.21) { whole.call(k, s, x, y, z, w, h, d, o); return; }
+    const L = w >= h && w >= d ? 0 : h >= d ? 1 : 2, U = (L + 1) % 3, V = (L + 2) % 3, R = new Turned(o.yaw, o.pitch, o.roll), c = linear(o.tint ?? 0xffffff), b = batch(k, s), tile = surfaceOf(s).tile, hl = size[L]! / 2, hu = size[U]! / 2, hv = size[V]! / 2, cy = y + h / 2, l: V3 = [0, 0, 0], n: V3 = [0, 0, 0];
+    const put = (q: V3, m: V3, ax: number) => vertex(b, x + R.x(q[0], q[1], q[2]), cy + R.y(q[0], q[1], q[2]), z + R.z(q[0], q[1], q[2]), R.x(m[0], m[1], m[2]), R.y(m[0], m[1], m[2]), R.z(m[0], m[1], m[2]), (ax === 0 ? q[2] + z : q[0] + x) / tile, (ax === 1 ? q[2] + z : q[1] + cy) / tile, c);
+    // round the section: a flat side, the corner after it, and so on. Two corners in a row that lie on one flat side share the way it faces, so the corner between two sides shades from one to the other
+    const ring = [[hu, -hv + bv, 0], [hu, hv - bv, 0], [hu - bv, hv, 1], [-hu + bv, hv, 1], [-hu, hv - bv, 2], [-hu, -hv + bv, 2], [-hu + bv, -hv, 3], [hu - bv, -hv, 3]] as const, way = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const, i0 = b.pos.length / 3;
+    for (let i = 0; i < 8; i++) { const p = ring[i]!, q = ring[(i + 1) % 8]!, ax = p[2] === q[2] ? (p[2] % 2 ? V : U) : U; for (const [e, sg] of [[p, -1], [q, -1], [q, 1], [p, 1]] as const) { l[L] = sg * hl; l[U] = e[0]; l[V] = e[1]; n[L] = 0; n[U] = way[e[2]]![0]; n[V] = way[e[2]]![1]; put(l, n, ax); } const at = i0 + i * 4; b.idx.push(at, at + 1, at + 2, at, at + 2, at + 3); }
+    for (const sg of [1, -1]) { const at = b.pos.length / 3; n[L] = sg; n[U] = n[V] = 0; for (let i = 0; i < 4; i++) { const p = i === 1 || i === 2 ? 1 : -1, q = i > 1 ? 1 : -1; l[L] = sg * hl; l[U] = (sg > 0 ? p : q) * hu; l[V] = (sg > 0 ? q : p) * hv; put(l, n, L); } b.idx.push(at, at + 1, at + 2, at, at + 2, at + 3); }
+    if (k.drawnOnly) return; const P: V3[] = []; for (let i = 0; i < 8; i++) { const q = R.all(i & 1 ? w / 2 : -w / 2, i & 2 ? h / 2 : -h / 2, i & 4 ? d / 2 : -d / 2); P.push([x + q[0], cy + q[1], z + q[2]]); }
+    for (const q of SIDES) { k.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, o.solid ?? true); k.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, o.solid ?? true); }
+  };
+  try { make(); } finally { delete (k as Partial<Kit>).box; }
+}
+/** Takes the sides off the grooves in every plank door: they're 4 mm deep, two thousand triangles nobody has ever seen. */
+export function shallow(k: Kit, s: SurfaceId, under = 0.0045) {
+  const b = k.batches.get(s); if (!b) return; const { pos, idx } = b; let w = 0;
+  for (let i = 0; i < idx.length; i += 3) { const p = idx[i]! * 3, q = idx[i + 1]! * 3, r = idx[i + 2]! * 3, ux = pos[q]! - pos[p]!, uy = pos[q + 1]! - pos[p + 1]!, uz = pos[q + 2]! - pos[p + 2]!, vx = pos[r]! - pos[p]!, vy = pos[r + 1]! - pos[p + 1]!, vz = pos[r + 2]! - pos[p + 2]!, area = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx), long = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)); if (area < under * long) continue; idx[w++] = idx[i]!; idx[w++] = idx[i + 1]!; idx[w++] = idx[i + 2]!; }
+  idx.length = w; squeeze(b, 0, 0);
+}
+
 // ---------------------------------------------------------------- things to put in place of other things
 
-/** A cask with iron hoops, standing up, 0.92 high. 134 triangles. */
+/** A cask with iron hoops, standing up, 0.92 high. 170 triangles. */
 export function cask(g: Kit, p: V3, r = 0.31, h = 0.9, lie?: number) {
   const l = luck(p, 11), hex = near(l, 0xa87c54, 0.12), dark = blend(hex, 0x3a2a1e, 0.55), at: V3 = lie === undefined ? p : [p[0], p[1] + r, p[2]], turn = lie === undefined ? { yaw: l(0, 6) } : { yaw: lie, pitch: Math.PI / 2 };
-  lathe(g, "wood", at, [[r * 0.82, 0], [r * 0.98, h * 0.28], [r, h * 0.5], [r * 0.98, h * 0.72], [r * 0.82, h]], { seg: 10, tint: hex, ...turn });
-  lathe(g, "wood", at, [[r * 0.82, h], [r * 0.76, h], [r * 0.75, h - 0.03], [0, h - 0.03]], { seg: 10, tint: dark, ...turn, from: 1 });
-  for (const t of [0.05, 0.3, 0.66, 0.9]) { const q = (y: number) => r * (0.82 + 0.18 * Math.sin(Math.PI * y)) + 0.006; lathe(g, "plating", at, [[q(t), h * t], [q(t + 0.05), h * (t + 0.05)]], { seg: 10, tint: 0x5a5450, ...turn }); }
+  lathe(g, "wood", at, [[r * 0.84, 0], [r, h * 0.33], [r, h * 0.67], [r * 0.84, h], [r * 0.77, h - 0.002], [r * 0.76, h - 0.03], [0, h - 0.03]], { seg: 9, tint: (_u, j) => rgb(j > 4 ? dark : hex), ...turn });
+  for (const [t, q] of [[0.06, 0.875], [0.3, 0.985], [0.64, 1.003], [0.88, 0.905]] as const) lathe(g, "plating", at, [[r * q + 0.006, h * t], [r * (t < 0.4 ? q + 0.03 : q - 0.03) + 0.006, h * (t + 0.05)]], { seg: 9, tint: 0x5a5450, ...turn });
 }
 /** A kitchen chair of sticks, facing +z. */
 export function chair(g: Kit, p: V3, yaw: number) {
@@ -75,7 +98,7 @@ export function swapped(k: Kit, make: () => void, only?: readonly string[]) {
 /** A heap of something loose: steep in the middle, running out thin at the edges, never quite round. `tris` 2 × seg × 3. */
 export function heap(g: Kit, s: SurfaceId, at: V3, [rx, h, rz]: V3, tint: number, o: { seg?: number; rows?: readonly number[]; rough?: number } = {}) {
   const l = luck(at, 21), seg = o.seg ?? 14, rows = o.rows ?? [1.08, 0.72, 0.38, 0.1], rough = o.rough ?? 0.16, off = l(0, 50), [mx, mz] = [l(-0.14, 0.14), l(-0.14, 0.14)];
-  const P = Array.from({ length: seg }, (_, i) => [...rows, 0].map((r): V3 => { const a = (-i / seg) * Math.PI * 2, n = 1 + (noise(Math.cos(a) * 1.7 + off, Math.sin(a) * 1.7 + r * 2) - 0.5) * 2 * rough, q = r * n, up = Math.max(0, 1 - r) ** 0.85 * (1 + (noise(off + i * 1.3, r * 5) - 0.5) * rough); return [at[0] + (Math.cos(a) * q + mx * (1 - r)) * rx, at[1] + up * h, at[2] + (Math.sin(a) * q + mz * (1 - r)) * rz]; }));
+  const P = Array.from({ length: seg }, (_, i) => [...rows, 0].map((r): V3 => { const a = (-i / seg) * Math.PI * 2, n = 1 + (noise(Math.cos(a) * 1.7 + off, Math.sin(a) * 1.7 + r * 2) - 0.5) * 2 * rough, q = r * n, up = (Math.max(0, 1.03 - Math.sqrt(r * r + 0.03)) / 0.86) * (r ? 1 + (noise(off + i * 1.3, r * 5) - 0.5) * rough : 1); return [at[0] + (Math.cos(a) * q + mx * (1 - r)) * rx, at[1] + up * h, at[2] + (Math.sin(a) * q + mz * (1 - r)) * rz]; }));
   const c = rgb(tint); skin(g, s, P, { closed: true, solid: false, crease: 0.2, tint: (i, j) => { const f = (j ? 1 : 0.72) * (0.9 + 0.2 * noise(i * 0.9 + off, j)); return [c[0] * f, c[1] * f, c[2] * f]; }, uv: (i, j) => [P[i % seg]![j]![0], P[i % seg]![j]![2]] });
 }
 /** Loose lumps round a heap. 20 triangles each. */
@@ -85,9 +108,9 @@ export function crumbs(g: Kit, s: SurfaceId, at: V3, r: number, n: number, size:
 
 /** A felled trunk from `a` to `b`: bark round the outside, and pale ends that darken toward the edge. */
 export function log(g: Kit, a: V3, b: V3, r: number) {
-  const l = luck([(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2], 31), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, L = Math.hypot(...d), yaw = Math.atan2(d[0], d[2]), pitch = Math.acos(d[1] / L), bark = near(l, 0xc8a888, 0.16), q = r * l(0.94, 1.03), sun = near(l, 0xe8c898, 0.1), rim = rgb(blend(sun, 0x5a3a24, 0.72)), mid = rgb(sun), heart = rgb(blend(sun, 0x9a5a34, 0.4)), end = (_u: number, j: number) => (j === 0 ? rim : j === 1 ? mid : heart);
-  lathe(g, "bark", a, [[q, 0], [q * 0.96, L]], { seg: 9, yaw, pitch, tint: bark });
-  lathe(g, "woodLight", b, [[q * 0.96, 0], [q * 0.84, 0.012], [0, 0.014]], { seg: 9, yaw, pitch, tint: end }); lathe(g, "woodLight", a, [[q, 0], [q * 0.86, 0.012], [0, 0.014]], { seg: 9, yaw: yaw + Math.PI, pitch: Math.PI - pitch, tint: end });
+  const l = luck([(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2], 31), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, L = Math.hypot(...d), yaw = Math.atan2(d[0], d[2]), pitch = Math.acos(d[1] / L), bark = near(l, 0xc8a888, 0.16), q = r * l(0.94, 1.03), sun = near(l, 0xd8b080, 0.1), rim = rgb(blend(sun, 0x6a4a30, 0.65)), mid = rgb(blend(sun, 0xffffff, 0.1)), end = (_u: number, j: number) => (j ? mid : rim);
+  lathe(g, "bark", a, [[q, 0], [q * 0.96, L]], { seg: 10, yaw, pitch, tint: bark });
+  lathe(g, "limewash", b, [[q * 0.96, 0], [0, 0.012]], { seg: 10, yaw, pitch, tint: end }); lathe(g, "limewash", a, [[q, 0], [0, 0.012]], { seg: 10, yaw: yaw + Math.PI, pitch: Math.PI - pitch, tint: end });
 }
 /** A milk churn with its lid on and two handles. */
 export function churn(g: Kit, p: V3) {
@@ -159,4 +182,44 @@ export function leg(g: Kit, m: Paint, [x0, x1, x2, x3]: readonly [number, number
   for (let i = 0; i < 3; i++) { const A = ring(ys[i]!), B = ring(ys[i + 1]!); for (let j = 0; j < 4; j++) { const q: V3[] = [A[j]!, A[(j + 1) % 4]!, B[(j + 1) % 4]!, B[j]!]; wind2(g, m.surf, q, [[0, 0, -1], [Math.sign(x1 - x0), 0, 0], [0, 0, 1], [Math.sign(x0 - x1), 0, 0]][j] as V3, q.map(tone)); } }
 }
 export { limbs, OAK, IRON, plain };
-void ball; void pole; void stain; void 0 as unknown as Lathe;
+
+// ---------------------------------------------------------------- the railway
+
+/** Round faces on a wagon's buffers, a little domed and rubbed bright in the middle, over the flat ones. `z` is where they end. */
+export function bufferFaces(g: Kit, z: number, way: 1 | -1, y = 0.98) { for (const x of [-0.85, 0.85]) lathe(g, "plating", [x, y, z], [[0.205, -0.05], [0.2, 0.012], [0, 0.045]], { seg: 14, pitch: (Math.PI / 2) * way, tint: (_u, j) => rgb(j > 1 ? 0xa8a49c : j ? 0x5a5654 : 0x3e3a38) }); }
+/** What a flat smokebox was missing: the round door in its ring, two strap hinges, the wheel that shuts it, and steps up to it. The engine stands at 0,0,0 facing +z. */
+export function smokebox(g: Kit) {
+  const y = 2.35, iron = 0x55585a; lathe(g, "plating", [0, y, 4.74], [[0.74, 0], [0.74, 0.05], [0.66, 0.06], [0.64, 0.09], [0.4, 0.17], [0, 0.2]], { seg: 20, pitch: Math.PI / 2, tint: (_u, j) => rgb(j < 2 ? 0x2a2a2a : 0x3c3e40) });
+  for (const e of [0.24, -0.24]) { g.box("plating", 0.2, y + e - 0.035, 4.9, 0.78, 0.07, 0.03, { ...plain, yaw: 0.18, tint: iron }); limbs(g, [0.62, y + e - 0.08, 4.83], [0.62, y + e + 0.08, 4.83], 0.03, iron, "plating", 6); } lathe(g, "plating", [0, y, 4.9], [[0.05, 0], [0.045, 0.12], [0, 0.13]], { seg: 8, pitch: Math.PI / 2, tint: 0x9a9ea0 }); for (const a of [0.5, 2.3]) limbs(g, [Math.cos(a) * -0.02, y, 5.0], [Math.cos(a) * 0.24, y - Math.sin(a) * 0.24, 5.0], 0.014, 0xa8acb0, "plating", 5);
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; lathe(g, "plating", [Math.cos(a) * 0.79, y + Math.sin(a) * 0.79, 4.68], [[0.022, 0], [0, 0.02]], { seg: 5, pitch: Math.PI / 2, tint: 0x5a5c5e }); }
+  for (const e of [-1, 1]) { g.box("plating", e * 0.62, 1.32, 4.98, 0.3, 0.03, 0.22, { ...plain, tint: iron }); limbs(g, [e * 0.7, 1.66, 4.55], [e * 0.98, 1.3, 5.2], 0.022, 0x3a3634, "plating", 5); lathe(g, "paint", [e * 0.95, 1.2, 5.16], [[0.07, 0], [0.07, 0.13], [0.03, 0.16], [0.03, 0.2]], { seg: 8, tint: 0x2a2a2c }); lathe(g, "lens", [e * 0.95, 1.27, 5.23], [[0.05, 0], [0, 0.02]], { seg: 10, pitch: Math.PI / 2, tint: 0xf8f0d8 }); }
+  limb(g, "plating", [[0, 0.98, 5.31], [0, 0.98, 5.5], [0, 0.86, 5.54], [0, 0.82, 5.46]], () => 0.03, 6, { tint: 0x4a4644, cap: true, solid: false }); for (let i = 0; i < 3; i++) g.box("plating", 0, 0.62 - i * 0.13, 5.45, i % 2 ? 0.03 : 0.09, 0.16, i % 2 ? 0.09 : 0.03, { ...plain, tint: 0x3a3634 }); bufferFaces(g, 5.7, 1);
+}
+/** Racks with everyone's cases still on them, lamps along the ceiling, and a strip of carpet: they only went to see why it stopped. The coach stands at 0,0,0 along z. */
+export function luggage(g: Kit) {
+  const l = luck([0, 0, 0], 71), F = 1.2, brass = 0xc89a4a; for (const e of [-1, 1]) for (const [z0, z1] of [[-7.2, -2.7], [-2.3, 2.3], [2.7, 7.2]] as const) {
+    for (const o of [0.99, 1.12]) limbs(g, [e * o, F + 1.86, z0], [e * o, F + 1.86, z1], 0.012, brass, "paint", 5); limbs(g, [e * 0.96, F + 1.94, z0], [e * 0.96, F + 1.94, z1], 0.012, brass, "paint", 5); for (const z of [z0 + 0.1, (z0 + z1) / 2, z1 - 0.1]) limb(g, "paint", [[e * 1.35, F + 1.72, z], [e * 1.12, F + 1.84, z], [e * 0.96, F + 1.86, z], [e * 0.96, F + 1.95, z]], () => 0.013, 4, { tint: brass, solid: false });
+    for (let z = z0 + 0.35; z < z1 - 0.5; ) { const w = l(0.42, 0.72), kind = l(); if (kind > 0.3) suitcase(g, [e * 1.15, F + 1.875, z + w / 2], w, l(0.15, 0.24), Math.PI / 2 + l(-0.08, 0.08), l); z += w + l(0.15, 1.1); }
+  }
+  for (const [x, z, w, h] of [[-0.95, 7.5, 0.7, 0.46], [0.98, -7.4, 0.62, 0.4], [0.9, -6.9, 0.5, 0.5]] as const) suitcase(g, [x, F + 0.004, z], w, h, l(-0.4, 0.4), l, true); for (const z of [-5, 0, 5]) { lathe(g, "paint", [0, 3.72, z], [[0.1, 0.16], [0.1, 0.13], [0.03, 0.1], [0.03, 0]], { seg: 10, tint: brass }); lathe(g, "limewash", [0, 3.52, z], [[0, 0], [0.09, 0.05], [0.12, 0.13], [0.07, 0.21]], { seg: 10, tint: 0xfff4dc }); }
+  for (const [w, y, tint] of [[0.42, 0.006, 0x3a2a24], [0.38, 0.009, 0x7a3434]] as const) g.poly("cloth", [[-w, F + y, 8.7], [w, F + y, 8.7], [w, F + y, -8.7], [-w, F + y, -8.7]], [0, 1, 0], [[0, 0], [w * 2, 0], [w * 2, 17.4], [0, 17.4]], tint, false);
+}
+/** A leather case with straps, corners and a handle. `up` stands it on its edge. */
+export function suitcase(g: Kit, p: V3, w: number, h: number, yaw: number, l: ReturnType<typeof luck>, up = false) { const hex = l.pick([0x8a5a3a, 0x6a4030, 0x4a5a4a, 0xa88058, 0x5a3a48]), d = up ? 0.17 : 0.4; placed(g, p, yaw, () => { g.box("cloth", 0, 0, 0, w, h, d, { solid: false, bevel: 0.02, tint: hex }); for (const x of [-0.28, 0.28]) g.box("cloth", x * w, -0.002, 0, 0.035, h + 0.008, d + 0.01, { ...plain, tint: blend(hex, 0x1a1210, 0.6) }); if (up) limb(g, "cloth", [[-0.07, h, 0], [-0.05, h + 0.045, 0], [0.05, h + 0.045, 0], [0.07, h, 0]], () => 0.011, 4, { tint: 0x2a1c16, solid: false }); else limb(g, "cloth", [[-0.07, h / 2, d / 2], [-0.05, h / 2, d / 2 + 0.04], [0.05, h / 2, d / 2 + 0.04], [0.07, h / 2, d / 2]], () => 0.011, 4, { tint: 0x2a1c16, solid: false }); g.box("limewash", 0.06 * w, h * 0.5, d / 2 + 0.002, 0.09, 0.06, 0.004, { ...plain, roll: l(-0.3, 0.3), tint: l.pick([0xe8c890, 0x9ac0d0, 0xe0a090]) }); }); }
+/** The brick lining of the tunnel, going from daylight to nothing. The black wall at the end of it is solid. */
+export function lining(g: Kit, y: number, z0: number, z1: number) { const N = 14, c = linear(0xb8b4b0), at = (i: number, z: number): V3 => { const t = i / N; if (t < 0.18) return [-4.12, y + 3.5 * (t / 0.18), z]; if (t > 0.82) return [4.12, y + 3.5 * ((1 - t) / 0.18), z]; const a = Math.PI * (1 - (t - 0.18) / 0.64); return [Math.cos(a) * 4.12, y + 3.5 + Math.sin(a) * 3.05, z]; }, S = [z0, mix(z0, z1, 0.45), z1], f = [0.55, 0.2, 0.03]; skin(g, "blocks", Array.from({ length: N + 1 }, (_, i) => S.map((z) => at(i, z))), { solid: false, crease: 0.3, flip: true, tint: (_i, j) => [c[0] * f[j]!, c[1] * f[j]!, c[2] * f[j]!] }); }
+
+// ---------------------------------------------------------------- the village
+
+/** A turned rim on the fountain, four spouts with the water still running, a carved cap, and green where it drips. */
+export function fountain(g: Kit, x: number, y: number, z: number) {
+  const pale = linear(0xe8dcc8), wet = shaded(pale, 0.72, 0.8); lathe(g, "limewash", [x, y, z], [[1.71, 0.02], [1.69, 0.12], [1.64, 0.4], [1.73, 0.47], [1.76, 0.54], [1.72, 0.6], [1.4, 0.6], [1.37, 0.46]], { seg: 28, tint: (u, j) => (j < 1 || j > 6 ? wet : shaded(pale, j === 1 ? 0.8 : 1, 0.5 * noise(u * 9, j))) }); lathe(g, "limewash", [x, y, z], [[0.5, 0.5], [0.46, 0.66], [0.33, 0.74]], { seg: 14, tint: 0xb8c0a0 });
+  lathe(g, "limewash", [x, y + 1.62, z], [[0.44, 0], [0.5, 0.08], [0.5, 0.2], [0.44, 0.3]], { seg: 4, yaw: Math.PI / 4, tint: 0xe8dcc8 }); lathe(g, "limewash", [x, y + 2.22, z], [[0.06, 0], [0.13, 0.08], [0.13, 0.18], [0, 0.28]], { seg: 9, tint: 0xe8dcc8 });
+  for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, c = Math.cos(a), s = Math.sin(a), at = (r: number, h: number): V3 => [x + c * r, y + h, z + s * r]; lathe(g, "paint", at(0.295, 1.22), [[0.13, 0], [0.13, 0.03], [0.06, 0.06], [0, 0.06]], { seg: 10, pitch: Math.PI / 2, yaw: Math.PI / 2 - a, tint: 0x8a7a4a }); limb(g, "paint", [at(0.32, 1.22), at(0.46, 1.24), at(0.53, 1.17)], () => 0.026, 6, { tint: 0x8a7a4a, solid: false }); limb(g, "limewash", [at(0.53, 1.17), at(0.6, 1.02), at(0.66, 0.8), at(0.7, 0.55)], (t) => 0.016 + 0.012 * t, 5, { tint: 0xc8e0e4, solid: false }); lathe(g, "limewash", at(0.7, 0.562), [[0.13, 0], [0.05, 0.02], [0, 0.03]], { seg: 9, tint: 0xd8ecf0 }); }
+}
+/** Somebody's lunch on a checked rug, left to go and look at the train. */
+export function picnic(g: Kit, p: V3, yaw: number) {
+  placed(g, p, yaw, () => { const nx = 8, nz = 6, at = (i: number, j: number): V3 => [(i / nx - 0.5) * 1.8, 0.02 + 0.012 * noise(i * 0.9, j * 1.1), (0.5 - j / nz) * 1.35]; skin(g, "cloth", Array.from({ length: nx + 1 }, (_, i) => Array.from({ length: nz + 1 }, (_, j) => at(i, j))), { solid: false, sharp: true, crease: 0, tint: (i, j) => rgb((i + j) % 2 ? 0xd8584a : i % 2 ? 0xf4ece0 : 0xe8a89c) });
+    g.box("thatch", -0.45, 0.03, -0.3, 0.52, 0.27, 0.34, { solid: false, bevel: 0.02, tint: 0xc89a68 }); g.box("thatch", -0.45, 0.32, -0.5, 0.54, 0.3, 0.035, { ...plain, pitch: -0.35, tint: 0xb88a58 }); g.box("cloth", -0.45, 0.285, -0.3, 0.46, 0.02, 0.28, { ...plain, tint: 0xf4ece0 }); for (const x of [-0.6, -0.3]) g.box("cloth", x, 0.05, -0.125, 0.035, 0.2, 0.012, { ...plain, tint: 0x5a3426 });
+    lathe(g, "enamel", [0.1, 0.035, -0.35], [[0.04, 0], [0.042, 0.17], [0.016, 0.23], [0.018, 0.3], [0, 0.3]], { seg: 9, tint: 0x2f5a3a }); jug(g, [0.32, 0.032, -0.3], 1, 0.75); for (const [x, z] of [[0.05, 0.2], [0.5, 0.05]] as const) { lathe(g, "enamel", [x, 0.034, z], [[0.07, 0], [0.12, 0.014], [0.115, 0.016], [0, 0.006]], { seg: 12, tint: 0xf0ece0 }); lathe(g, "thatch", [x, 0.042, z], [[0.06, 0], [0.065, 0.03], [0, 0.05]], { seg: 7, tint: 0xd8a868 }); } lathe(g, "thatch", [-0.45, 0.03, 0.32], [[0.21, 0], [0.2, 0.012], [0.105, 0.02], [0.1, 0.1], [0.06, 0.125], [0, 0.12]], { seg: 14, tint: (_u, j) => rgb(j === 3 ? 0x7a2f34 : 0xf0d8a0) }); ledger(g, [0.62, 0.03, 0.42], 0.6); });
+}
