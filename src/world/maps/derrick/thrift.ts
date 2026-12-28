@@ -1,12 +1,21 @@
 /** What the rig's details are paid for with: things drawn with the faces nobody can see left out. Feet, bullets, the baked light and the kit's dice never notice, since they still get the plain old shape. */
 import type { Batch, Kit } from "../../kit";
-import { squeeze } from "../../parts/hand";
+import { instead, squeeze } from "../../parts/hand";
 import { add, batch, cross, rgb, sub, unit, type V3 } from "../../parts/mesh";
-import { Turned, vertex } from "../../kit";
+import { Turned, linear, vertex } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 
 /** Runs `make` with one of the kit's own ways of drawing swapped for another. */
-function swapped<K extends "box" | "cable" | "sack">(k: Kit, key: K, by: Kit[K], make: () => void) { k[key] = by; try { make(); } finally { delete (k as Partial<Kit>)[key]; } }
+function swapped<K extends "box" | "cable" | "sack">(k: Kit, key: K, by: Kit[K], make: () => void) { const was = Object.hasOwn(k, key) ? k[key] : null; k[key] = by; try { make(); } finally { if (was) k[key] = was; else delete (k as Partial<Kit>)[key]; } }
+/** The corners of each side of a box, numbered as `Kit.box` numbers them and in its order, so the bake can't tell the difference. */
+const SIDES = [[5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4], [4, 5, 7, 6], [1, 0, 2, 3]] as const;
+/** What feet, bullets and the bake know of a box, without drawing it. */
+const plain: Kit["box"] = function (this: Kit, s, x, y, z, w, h, d, o = {}) {
+  const R = new Turned(o.yaw, o.pitch, o.roll), c = linear(o.tint ?? 0xffffff), half = [w / 2, h / 2, d / 2] as const, cy = y + half[1], solid = o.solid ?? true, P: V3[] = []; for (let i = 0; i < 8; i++) { const a = i & 1 ? half[0] : -half[0], b = i & 2 ? half[1] : -half[1], e = i & 4 ? half[2] : -half[2]; P.push([x + R.x(a, b, e), cy + R.y(a, b, e), z + R.z(a, b, e)]); }
+  for (const q of SIDES) { this.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, solid); this.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, solid); }
+};
+/** `instead`, for something made of boxes: quicker, since the old ones are never drawn at all. */
+export const swap = (k: Kit, was: () => void, now: (g: Kit) => void) => instead(k, () => swapped(k, "box", plain, was), now);
 
 /** How much one batch holds so far, in corners and in triangle ends. */
 const size = (k: Kit, s: SurfaceId): readonly [number, number] => { const b = k.batches.get(s); return b ? [b.pos.length / 3, b.idx.length] : [0, 0]; };
@@ -25,8 +34,8 @@ function shard(k: Kit, s: SurfaceId, p: V3, w: number, h: number, d: number, o: 
 }
 /** Loose stones: the ones past the fence get simpler, and those inside it lose the side they lie on. */
 export function pebbles(k: Kit, near: (x: number, z: number) => boolean, make: () => void) {
-  const box = k.box, spare = new Map(); swapped(k, "box", (s, x, y, z, w, h, d, o = {}) => {
-    if (!near(x, z) && h < 0.24) { const drawn = k.batches; k.batches = spare; try { box.call(k, s, x, y, z, w, h, d, { ...o, bevel: 0 }); } finally { k.batches = drawn; } shard(k, s, [x, y, z], w, h, d, o); return; }
+  const box = k.box; swapped(k, "box", (s, x, y, z, w, h, d, o = {}) => {
+    if (!near(x, z) && h < 0.24) { plain.call(k, s, x, y, z, w, h, d, o); shard(k, s, [x, y, z], w, h, d, o); return; }
     const was = size(k, s); box.call(k, s, x, y, z, w, h, d, o);
     const b = k.batches.get(s)!, { idx, nor } = b; let q = was[1]; for (let i = was[1]; i < idx.length; i += 3) { if (nor[idx[i]! * 3 + 1]! < -0.55) continue; for (let j = 0; j < 3; j++) idx[q++] = idx[i + j]!; } idx.length = q; squeeze(b, was[0], was[1]);
   }, make);
@@ -34,7 +43,7 @@ export function pebbles(k: Kit, near: (x: number, z: number) => boolean, make: (
 /** Wire with three sides and as many pieces as its bend needs. */
 export function wires(k: Kit, make: () => void) {
   const cable = k.cable; swapped(k, "cable", (a, b, sag, r = 0.012) => {
-    const drawn = k.batches; let at!: (t: number) => V3; k.batches = new Map(); try { at = cable.call(k, a, b, sag, r); } finally { k.batches = drawn; }
+    let at!: (t: number) => V3; swapped(k, "box", plain, () => { at = cable.call(k, a, b, sag, r); });
     const n = sag > 0.2 ? 9 : 3, B = batch(k, "rubber"), c = rgb(0xffffff), d = unit(sub(b, a)), e = unit(cross([0, 1, 0], d)), f = cross(d, e), base = B.pos.length / 3;
     for (let i = 0; i <= n; i++) { const p = at(i / n); for (let j = 0; j < 3; j++) { const q = (j / 3) * Math.PI * 2 + 0.5, m = add(add([0, 0, 0], e, Math.cos(q)), f, Math.sin(q)), v = add(p, m, r * 1.25); vertex(B, v[0], v[1], v[2], m[0], m[1], m[2], i, j, c); } }
     for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const p = base + i * 3 + j, q = base + i * 3 + ((j + 1) % 3); B.idx.push(p, q, p + 3, q, q + 3, p + 3); }

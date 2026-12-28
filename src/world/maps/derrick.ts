@@ -16,7 +16,7 @@ import { limb } from "../parts/mesh";
 import { notice } from "../parts/street";
 import { bentRail, broth, caravan, crossover, flame, hatch, hut, shadowBoard, stirrer, tankEnd, tankSide } from "./derrick/camp";
 import { block3, cabinet, chest, crown, foot, lying, plates, preventer, rotary, stands, winch } from "./derrick/rig";
-import { bars, broad, lee, pebbles, sacks, sink, wires } from "./derrick/thrift";
+import { bars, broad, lee, pebbles, sacks, sink, swap, wires } from "./derrick/thrift";
 import { flange, spill, type Pipe } from "./derrick/tools";
 import { barrels, crates, lampPost, pallet, poles, sandbags } from "../parts/yard";
 
@@ -33,8 +33,8 @@ const half = (y: number) => mix(4.3, 1.25, (y - FLOOR) / (19.6 - FLOOR));
 
 const land = ground({
   x: [-SIDE - 2, SIDE + 2], z: [-END - 2, END + 2], step: 2, s: "sand", tint: 0xfff4e4, steep: null, beyond: 320, rim: { h: 7, w: 26 },
-  height: (x, z) => { const u = Math.hypot(Math.max(0, Math.abs(x) - SIDE), Math.max(0, Math.abs(z) - END)); return u * 0.05 * noise(x / 30 + 3, z / 30) + smooth(40, 200, u) * 14 * noise(x / 80, z / 80 + 5); },
-  patches: [{ s: "grit", tint: 0xf4e4d0, where: (x, z) => 1 - smooth(9, 16, Math.hypot(x * 0.75, z * 0.55)) }, { s: "cracked", tint: 0xf0e0cc, where: (x, z) => smooth(0.62, 0.8, noise(x / 8 + 9, z / 8 + 2)) * (Math.abs(x) < SIDE && Math.abs(z) < END ? 0.8 : 0) }],
+  height: (x, z) => { const u = Math.hypot(Math.max(0, Math.abs(x) - SIDE), Math.max(0, Math.abs(z) - END)); return u && u * 0.05 * noise(x / 30 + 3, z / 30) + (u > 40 ? smooth(40, 200, u) * 14 * noise(x / 80, z / 80 + 5) : 0); },
+  patches: [{ s: "grit", tint: 0xf4e4d0, where: (x, z) => 1 - smooth(9, 16, Math.hypot(x * 0.75, z * 0.55)) }, { s: "cracked", tint: 0xf0e0cc, where: (x, z) => (Math.abs(x) < SIDE && Math.abs(z) < END ? smooth(0.62, 0.8, noise(x / 8 + 9, z / 8 + 2)) * 0.8 : 0) }],
 });
 
 function side(k: Kit) { rig(k); const house = west(k); east(k); home(k); fights(house); }
@@ -138,9 +138,10 @@ function mud(k: Kit, z0: number, z1: number, name: string, drain: number) {
 function east(k: Kit) {
   const own = plan.by(RED, TEAL), a = { x: 16.6, z: 7.4, r: 3.3, h: 5.2 }, b = { x: 17, z: 15.2, r: 2.7, h: 4 };
   for (const t of [a, b]) { const [x, z] = [t.x, t.z]; k.cyl("concrete", x, -0.05, z, t.r + 0.35, t.r + 0.3, 0.2, 28, { tint: 0xd8ccb8 }); // the lid is drawn a finger lower than the ways that rest on it
-    const hue = t === a ? BONE : plan.by(0xd8a878, 0x9cc0b8), drum = (g: Kit, low: number) => { g.cyl("shipPaint", x, 0.1, z, t.r, t.r, t.h - 0.1 - low, 32, { tint: hue }); for (const y of [0.15, t.h * 0.36, t.h * 0.7, t.h - 0.14 - low * 2]) g.cyl("shipPaint", x, y, z, t.r + 0.04, t.r + 0.04, 0.12, 32, { solid: false, tint: own }); };
-    instead(k, () => { drum(k, 0); k.cyl("shipPaint", x + 1, t.h, z + 0.8, 0.4, 0.4, 0.14, 14, { solid: false, tint: GREY }); }, (g) => { drum(g, 0.012); hatch(g, x + 1, t.h, z + 0.8, own, t === a ? 0.6 : 2.4); tankSide(g, t, Math.PI, t === a ? "OUR OIL" : plan.by("EMPTY", "EMPTY 2"), own); }); }
-  for (const [t, gaps] of [[a, [[-2.62, -1.8], [1.15, 2.1]]], [b, [[-2, -1.05], [2.5, 3.7]]]] as [typeof a, V2[]][]) instead(k, () => tankRail(k, t, gaps), (g) => bentRail(g, t, (m) => !gaps.some(([p, q]) => m > p && m < q), 22, 0x5a5e5c));
+    const hue = t === a ? BONE : plan.by(0xd8a878, 0x9cc0b8), first = k.batches.get("shipPaint")?.pos.length ?? 0; k.cyl("shipPaint", x, 0.1, z, t.r, t.r, t.h - 0.1, 32, { tint: hue }); for (const y of [0.15, t.h * 0.36, t.h * 0.7, t.h - 0.14]) k.cyl("shipPaint", x, y, z, t.r + 0.04, t.r + 0.04, 0.12, 32, { solid: false, tint: own });
+    const at = k.batches.get("shipPaint")!.pos; for (let i = first + 1; i < at.length; i += 3) if (at[i]! > t.h - 0.2) at[i]! -= at[i]! > t.h - 0.01 ? 0.012 : 0.024;
+    instead(k, () => k.cyl("shipPaint", x + 1, t.h, z + 0.8, 0.4, 0.4, 0.14, 14, { solid: false, tint: GREY }), (g) => { hatch(g, x + 1, t.h, z + 0.8, own, t === a ? 0.6 : 2.4); tankSide(g, t, Math.PI, t === a ? "OUR OIL" : plan.by("EMPTY", "EMPTY 2"), own); }); }
+  for (const [t, gaps] of [[a, [[-2.62, -1.8], [1.15, 2.1]]], [b, [[-2, -1.05], [2.5, 3.7]]]] as [typeof a, V2[]][]) swap(k, () => tankRail(k, t, gaps), (g) => bentRail(g, t, (m) => !gaps.some(([p, q]) => m > p && m < q), 22, 0x5a5e5c));
   // up, across, and out along the pipes to the floor: no rail on that bit
   stairs(k, 13.5, 0, 21.4, "z-", 1.2, b.h, { kind: "iron", rails: [1, -1], tint: own }); landing(k, 12.9, 15.4, b.h, 14.1, 21.4 - b.h * 1.42, { rails: ["x0", "z0"], legs: 0 });
   catwalk(k, [[17.6, b.h, 13], [17.6, a.h, 10.2]], 1.3, { tint: own });
