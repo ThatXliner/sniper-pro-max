@@ -37,7 +37,8 @@ function tubed(g: Kit, text: string, u: number, v: number, size: number, hue: Hu
 /** Words in bent tube on a dark board, with the light they throw. `u` is the middle. A sign you can get round behind has a `back`, and one that hangs has straps `hung` that long. `drawn` is where it's shown when something stands in front of the place the light and bullets know it by: along, up, out, and its letters' size. */
 export function neon(f: Face, text: string, u: number, y: number, size: number, hue: Hue, o: { board?: number | false; power?: number; second?: Hue; back?: boolean; hung?: number; drawn?: readonly [number, number, number, number] } = {}) {
   const { k } = f, w = textWidth(text, size), wide = w + size * 1.1, hi = size * 1.8, yaw = yawOf(f.side), r: V3 = [Math.cos(yaw), 0, -Math.sin(yaw)], n: V3 = [Math.sin(yaw), 0, Math.cos(yaw)], c = spot(f, u, y + size * 0.4, o.board === false ? 0.09 : 0.165);
-  const board = (g: Kit, u: number, y: number, out: number, wide: number, hi: number) => { if (o.board !== false) on({ ...f, k: g }, "enamel", u, y, 0.07 + out, wide, hi, 0.14, { tint: o.board ?? DARK, bevel: 0.02 }); }; if (!o.drawn) board(k, u, y, 0, wide, hi);
+  const inset: V3 = f.side[0] === "x" ? [0.014, 0, 0] : [0, 0, 0.014], draw = sign(f.side) < 0 ? { min: inset } : { max: inset.map((v) => -v) as V3 };
+  const board = (g: Kit, u: number, y: number, out: number, wide: number, hi: number) => { if (o.board !== false) on({ ...f, k: g }, "enamel", u, y, 0.07 + out, wide, hi, 0.14, { tint: o.board ?? DARK, bevel: 0.02, draw }); }; if (!o.drawn) board(k, u, y, 0, wide, hi);
   const [du, dy, out, S] = o.drawn ?? [0, 0, 0, size];
   instead(k, () => { if (o.drawn) board(k, u, y, 0, wide, hi); if (o.board !== false) for (const q of [0.05, hi - 0.09]) on(f, TUBE[o.second ?? hue], u, y + q, 0.155, wide - 0.1, 0.035, 0.03); write(k, TUBE[hue], letters(text, -w / 2, 0, size, 0.12), 0, (a, b) => [c[0] + r[0] * a, c[1] + b, c[2] + r[2] * a], n, 0xffffff, true); }, (g) => {
     const size = S, w = textWidth(text, size), wide = w + size * 1.1, hi = size * 1.8; if (o.drawn) board(g, u + du, y + dy, out, wide, hi);
@@ -59,7 +60,8 @@ export function neon(f: Face, text: string, u: number, y: number, size: number, 
 /** A sign standing out from a wall with its letters one over the other, lit from inside or in tube. It's a real box: you can get up on it. */
 export function blade(f: Face, u: number, y: number, text: string, hue: Hue, o: { size?: number; lit?: boolean; deep?: number } = {}) {
   const { k } = f, size = o.size ?? 0.42, deep = o.deep ?? 0.85, pitch = size * 1.32, high = pitch * text.length + size * 0.5, T = 0.26, s = sign(f.side), X = f.side[0] === "x", m = 0.12 + deep / 2;
-  on(f, "enamel", u, y, m, T, high, deep, { solid: true, tint: o.lit ? 0xe8e0d4 : DARK, bevel: 0.03 }); for (const q of [0.3, high - 0.4]) on(f, "enamel", u, y + q, 0.08, 0.06, 0.06, 0.2, { tint: 0x5a6066 });
+  const draw = { min: X ? [0, 0, 0.014] : [0.014, 0, 0], max: X ? [0, 0, -0.014] : [-0.014, 0, 0] } satisfies { min: V3; max: V3 };
+  on(f, "enamel", u, y, m, T, high, deep, { solid: true, tint: o.lit ? 0xe8e0d4 : DARK, bevel: 0.03, draw }); for (const q of [0.3, high - 0.4]) on(f, "enamel", u, y + q, 0.08, 0.06, 0.06, 0.2, { tint: 0x5a6066 });
   for (const e of [-1, 1]) {
     const n: V3 = X ? [0, 0, e] : [e, 0, 0], side = u + e * (T / 2 + 0.012), mid = f.at + s * m, dir = X ? e : -e, P = (a: number, b: number, off: number): V3 => (X ? [mid + dir * a, b, side + e * off] : [side + e * off, b, mid + dir * a]), W = deep / 2 - 0.05, ink = hue === "rose" ? 0xa82434 : 0x24304a;
     instead(k, () => {

@@ -2,7 +2,7 @@ import type { Kit, MapPlan } from "../kit";
 import { building, mass, skyline, STYLES, type Built, type Style } from "../parts/buildings";
 import { around, beam, IRON, paint, pole, prism, STONE, type Face, type Rect, type V3 } from "../parts/forms";
 import { bulbs, item, poster, signboard } from "../parts/inside";
-import { instead, luck, seen, sizes, stain } from "../parts/hand";
+import { instead, pare, luck, seen, sizes, stain } from "../parts/hand";
 import { placed } from "../parts/mesh";
 import { column, curtainWall, lowWall } from "../parts/masonry";
 import { Plan } from "../parts/plan";
@@ -154,7 +154,8 @@ function middle(k: Kit) {
   weather(k, dry, "oldBrick", { step: 1.3, cuts: [0.55, 1, 1.7, 2.5], from: 3, only: (n) => Math.abs(n[1]) < 0.5, tint: damp(S) }); weather(k, dry, "concrete", { step: 1.2, only: (n) => n[1] > 0.5, tint: (p, n) => { const d = Math.abs(p[2]); return damp(S - (d < 1.3 ? 0 : d < 2.4 ? 0.7 : 1.2))(p, n); } });
   for (const s of [-1, 1] as const) { stairs(k, s * 0.75, S, s * 2.1, s > 0 ? "x+" : "x-", 1.5, BED - S, { m: paint("blocks", 0xdcd4cc) }); for (const [x, z] of [[7, -1.2], [3, 1.4]] as const) { k.lamp([s * x, S + 1.9, s * z], 0xffc080, 26, 9); k.cyl("lampAmber", s * x, S + 2.25, s * z, 0.1, 0.12, 0.12, 10, { solid: false }); k.cyl("enamel", s * x, S + 2.36, s * z, 0.16, 0.1, 0.34, 10, { solid: false, tint: IRON }); seen(k, (g) => flex(g, s * x, s * z, S + 2.68, BED - 0.3)); } }
   // the world outside
-  k.slab("cobble", -260, -SIDE - 0.4, -0.6, -0.1, 7.4, 260, { bevel: 0, solid: false }); k.slab("cobble", SIDE + 0.4, 260, -0.6, -0.1, 7.4, 260, { bevel: 0, solid: false }); k.slab("cobble", -260, -SIDE - 0.4, -0.6, -0.1, -260, -7.4, { bevel: 0, solid: false }); k.slab("cobble", SIDE + 0.4, 260, -0.6, -0.1, -260, -7.4, { bevel: 0, solid: false }); for (const s of [-1, 1]) { k.slab("gravel", -SIDE - 0.4, SIDE + 0.4, -0.6, -0.1, s * (END + 0.4), s * 260, { bevel: 0, solid: false }); k.slab("water", s * (SIDE + 0.4), s * 260, BED, BED + 0.5, -7.4, 7.4, { bevel: 0, solid: false }); }
+  for (const e of [1, -1]) pare(k, () => { for (const s of [-1, 1]) k.slab("cobble", s * (SIDE + 0.4), s * 260, -0.6, -0.1, e * 7.4, e * 260, { bevel: 0, solid: false }); }, (_x, _y, z) => z * e < -0.99);
+  for (const s of [-1, 1]) { k.slab("gravel", -SIDE - 0.4, SIDE + 0.4, -0.6, -0.1, s * (END + 0.4), s * 260, { bevel: 0, solid: false }); k.slab("water", s * (SIDE + 0.4), s * 260, BED, BED + 0.5, -7.4, 7.4, { bevel: 0, solid: false }); }
   skyline(k, { clear: [-SIDE - 16, SIDE + 16, -END - 6, END + 6], deep: 40, count: 110, high: [6, 13], keep: [[-300, 300, -14, 14]] });
   // nobody leaves: all of this is outside the walls, and the lid is far over the towers
   for (const s of [-1, 1]) { k.clip(Math.min(s * (SIDE + 0.05), s * (SIDE + 3)), Math.max(s * (SIDE + 0.05), s * (SIDE + 3)), BED - 1, 27, -END - 3, END + 3); k.clip(-SIDE - 3, SIDE + 3, -1, 27, Math.min(s * (END + 0.05), s * (END + 3)), Math.max(s * (END + 0.05), s * (END + 3))); } k.clip(-SIDE - 3, SIDE + 3, 26, 27, -END - 3, END + 3);

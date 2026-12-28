@@ -61,7 +61,23 @@ function carpark(k: Kit) {
       for (const s of [0, 1]) for (let x = 20.6; x < 36; x += 2.6) k.slab("limewash", x - 0.05, x + 0.05, y, y + 0.01, s ? 84 : 58, s ? 89 : 63, { ...flat, tint: 0xf4f0e4, draw: i ? undefined : { max: [0, finish, 0] } });
       if (i) for (const x of [21.9, 29.7]) for (let z = 68; z < 82; z += 2.6) if (i < LEVELS || z < 76) k.slab("limewash", x - 2.4, x + 2.4, y, y + 0.01, z - 0.05, z + 0.05, { ...flat, tint: 0xf4f0e4 });
     }, () => (_, ...p) => p.some((v) => v[1] < y + 0.01 + finish - 1e-4), ["limewash"]);
-    const lip = (axis: "x" | "z", at: number, a: number, b: number, gaps: readonly (readonly [number, number])[]) => { let from = a; for (const [g, w] of [...gaps, [b + 9, 18] as const]) { const to = Math.min(b, g - w / 2); if (to - from > 0.1) { if (axis === "x") k.slab(conc.surf, from, to, y - 0.5, y + 0.95, at - 0.13, at + 0.13, { bevel: 0, tint: conc.tint }); else k.slab(conc.surf, at - 0.13, at + 0.13, y - 0.5, y + 0.95, from, to, { bevel: 0, tint: conc.tint }); } from = g + w / 2; } };
+    const lip = (axis: "x" | "z", at: number, a: number, b: number, gaps: readonly (readonly [number, number])[]) => {
+      const across = axis === "x", near = across ? at < (z0 + z1) / 2 : at < (x0 + x1) / 2, edge = 0.035;
+      let from = a;
+      for (const [g, w] of [...gaps, [b + 9, 18] as const]) {
+        const to = Math.min(b, g - w / 2);
+        if (to - from > 0.1) {
+          // The lips stand proud of the slab edges and meet at the inside of the returns.
+          const lo = from === a, hi = to === b;
+          const draw = across
+            ? { min: [lo ? 0.26 : 0, 0, near ? -edge : 0] as V3, max: [hi ? -0.26 : 0, 0, near ? 0 : edge] as V3 }
+            : { min: [near ? -edge : 0, 0, lo ? -edge : 0] as V3, max: [near ? 0 : edge, 0, hi ? edge : 0] as V3 };
+          if (across) k.slab(conc.surf, from, to, y - 0.5, y + 0.95, at - 0.13, at + 0.13, { bevel: 0, tint: conc.tint, draw });
+          else k.slab(conc.surf, at - 0.13, at + 0.13, y - 0.5, y + 0.95, from, to, { bevel: 0, tint: conc.tint, draw });
+        }
+        from = g + w / 2;
+      }
+    };
     lip("z", x0 + 0.13, z0, z1, i === 0 ? [[80, 3]] : i === 3 ? [[65, 2.6]] : []); lip("z", x1 - 0.13, z0, z1, i === 0 ? [[84, 6]] : i === 4 ? [[65, 2.6]] : []); lip("x", z0 + 0.13, x0, x1, i === 0 ? [[26, 6]] : i === 2 ? [[26, 2.4]] : []); lip("x", z1 - 0.13, x0, x1, i === 0 ? [[24, 3]] : []);
     if (i === LEVELS) break;
     for (const x of [14.5, 22, 30, 37.2, 45.6]) for (const z of [56.5, 65, 75, 85, 93.5]) { if (i === 3 && x === 14.5 && z === 65) continue; if (i === 0 && x === 14.5 && z === 85) continue; k.box(conc.surf, x, y, z, 0.5, RISE - 0.28, 0.5, { bevel: 0, tint: conc.tint }); if (x > 15 && x < 40 && z > 60 && z < 90) k.box("paint", x, y + 0.9, z, 0.53, 0.5, 0.53, { ...flat, tint: pop }); }

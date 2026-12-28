@@ -2,7 +2,7 @@ import type { Kit, MapPlan } from "../kit";
 import { hut, skin, skyline } from "../parts/buildings";
 import { around, beam, on, opposite, paint, prism, STONE, type Dir, type Face, type Rect, type V2, type V3 } from "../parts/forms";
 import { broadleaf, bush, hedge, jungleTree } from "../parts/green";
-import { instead, luck, seen } from "../parts/hand";
+import { instead, luck, pare, seen } from "../parts/hand";
 import { furnish, item, poster, signboard, tubeLight } from "../parts/inside";
 import { MOODS } from "../parts/moods";
 import { write } from "../parts/odds";
@@ -31,12 +31,18 @@ const land = level(0);
 function half(k: Kit) { atrium(k); concourse(k); store(k); roofs(k); deck(k); yard(k); front(k); fights(); }
 
 const lampAt = (k: Kit, x: number, top: number, z: number, axis: "x" | "z" = "z", power = 55) => tubeLight(k, x, top, z, 2.2, axis, 0xfff0d8, power);
-const slabs = (k: Kit, r: Rect, holes: Rect[], y: number, thick = 0.4) => { for (const [a, b, c, d] of around(r, holes)) { k.slab(FLOOR.surf, a, b, y - 0.1, y, c, d, { bevel: 0, tint: FLOOR.tint }); k.slab("limewash", a, b, y - thick, y - 0.1, c, d, { bevel: 0, tint: 0xf4eee2 }); } };
+function slabs(k: Kit, r: Rect, holes: Rect[], y: number, thick = 0.4, inset?: Rect) {
+  for (const [a, b, c, d] of around(r, holes)) {
+    const draw = inset && { min: [a === r[0] ? inset[0] : 0, 0, c === r[2] ? inset[2] : 0] as V3, max: [b === r[1] ? -inset[1] : 0, 0, d === r[3] ? -inset[3] : 0] as V3 };
+    k.slab(FLOOR.surf, a, b, y - 0.1, y, c, d, { bevel: 0, tint: FLOOR.tint, draw });
+    k.slab("limewash", a, b, y - thick, y - 0.1, c, d, { bevel: 0, tint: 0xf4eee2, draw });
+  }
+}
 
 // ---------------------------------------------------------------- the atrium
 function atrium(k: Kit) {
   const t = tone(), col = (x: number, z: number) => { k.cyl("limewash", x, 0, z, 0.42, 0.42, TOP - 0.4, 16, { tint: CREAM }); for (const y of [0, F1, ROOF]) k.cyl("enamel", x, y, z, 0.5, 0.5, 0.35, 16, { solid: false, tint: t }); };
-  slabs(k, [-SIDE, SIDE, 0, ATR], [[-AX, AX, 0, AZ]], F1); slabs(k, [-SIDE, SIDE, 0, ATR], [[-AX, AX, 0, AZ], NOTCH], ROOF); slabs(k, [-SIDE, SIDE, 0, ATR + 0.3], [[-AX, AX, 0, AZ]], TOP);
+  slabs(k, [-SIDE, SIDE, 0, ATR], [[-AX, AX, 0, AZ]], F1); slabs(k, [-SIDE, SIDE, 0, ATR], [[-AX, AX, 0, AZ], NOTCH], ROOF); slabs(k, [-SIDE, SIDE, 0, ATR + 0.3], [[-AX, AX, 0, AZ]], TOP, 0.4, [0.3, 0.3, 0, 0.3]);
   for (const [x, z] of [[-13.6, 12.6], [13.6, 12.6], [-13.6, 4.6], [13.6, 4.6]] as const) col(x, z);
   // rails round the holes, with a planter here and there to duck behind
   for (const y of [F1, ROOF]) {
@@ -101,7 +107,7 @@ function concourse(k: Kit) {
         k.slab("limewash", Math.min(s * HALL, s * (HALL + 0.3)), Math.max(s * HALL, s * (HALL + 0.3)), y, y + F1, zone[2], zone[3], { bevel: 0, tint: CREAM, draw: { min: [0, 0, 0.01], max: [0, -0.01, -0.01] } }); continue;
       }
       const back = s * (SIDE - 0.15), mid = s * 17.4, inner = paint("limewash", 0xf4ead8), door = u.back === "door"; k.wall("limewash", "z", s * (HALL + 0.15), zone[2], zone[3], y, y + F1, 0.3, [{ at: u.at, w: 7.6, h: 3.2 }], { tint: CREAM });
-      for (const z of [zone[2] + 0.08, zone[3] - 0.08]) k.slab(inner.surf, zone[0], zone[1], y, y + F1 - 0.4, z - 0.08, z + 0.08, { bevel: 0, tint: inner.tint, draw: { min: [0.01, 0, 0.01], max: [-0.01, 0, -0.01] } }); if (u.up) slabs(k, zone, [], F1); slabs(k, zone, [], y + F1);
+      for (const z of [zone[2] + 0.08, zone[3] - 0.08]) k.slab(inner.surf, zone[0], zone[1], y, y + F1 - 0.4, z - 0.08, z + 0.08, { bevel: 0, tint: inner.tint, draw: { min: [0.01, 0, 0.01], max: [-0.01, 0, -0.01] } }); if (u.up) slabs(k, zone, [], F1, 0.4, s > 0 ? [0, 0.035, 0, 0] : [0.035, 0, 0, 0]); slabs(k, zone, [], y + F1, 0.4, s > 0 ? [0, 0.3, 0, 0] : [0.3, 0, 0, 0]);
       k.wall(inner.surf, "z", mid, zone[2] + 0.16, zone[3] - 0.16, y, y + F1 - 0.4, 0.14, [{ at: u.at + 2.6, w: 1.7, h: 2.4 }], { tint: u.tint }); k.wall(brick.surf, "z", back, zone[2], zone[3], y, y + F1, 0.3, [door ? { at: u.at - 2.4, w: 1.9, h: 2.5 } : { at: u.at - 1.8, w: 3, h: 1.4, sill: 0.95 }], { tint: brick.tint });
       const X = (p: number, q: number): [number, number] => [Math.min(s * p, s * q), Math.max(s * p, s * q)]; const own = () => furnish(k, u.dress!, [...X(9.8, 17.2), zone[2] + 0.2, zone[3] - 0.2], y, F1 - 0.45, [[...X(9, 11.8), u.at - 3.6, u.at + 3.6], [...X(15.4, 17.4), u.at + 1.4, u.at + 3.9]], 1); if (u.trade) { forgotten(k, own); place(k, { x: s * (17.4 - 0.07), y, z: u.at, yaw: -s * Math.PI / 2 }, () => shopRoom(k, plan.by(...u.trade!), s * 2.6, u.tint, F1 - 0.4)); } else { own(); place(k, { x: s * (17.4 - 0.07), y, z: u.at, yaw: -s * Math.PI / 2 }, () => shopRoom(k, "loans", s * 2.6, u.tint, F1 - 0.4)); } furnish(k, "store", [...X(17.6, 22.6), zone[2] + 0.2, zone[3] - 0.2], y, F1 - 0.45, [[...X(17.4, 19.2), u.at + 1.4, u.at + 3.9], [...X(20.4, 23), u.at - 4, u.at - 0.2]], 0.8);
       const out: Face = { k, side: s > 0 ? "x+" : "x-", at: s * SIDE }; if (door) { on(out, "enamel", u.at - 2.4, 2.5, 0.05, 2.3, 0.14, 0.12, { tint: DARK }); on(out, "lampWarm", u.at - 2.4, 2.72, 0.1, 0.5, 0.1, 0.12); k.lamp([s * (SIDE + 1.5), 2.5, u.at - 2.4], 0xffc890, 16, 8); }
@@ -141,7 +147,7 @@ function store(k: Kit) {
   const bay = (at: number, w: number, lo: number, h: number) => ({ at, w, lo, hi: lo + h }), wall = (m: ReturnType<typeof paint>, axis: "x" | "z", at: number, a: number, b: number, th: number, holes: ReturnType<typeof bay>[]) => skin(k, m, axis, at, a, b, 0, ROOF, th, holes);
   const front = [bay(0, 12, 0, 3.9), bay(-7.2, 2.8, F1, 3), bay(7.2, 2.8, F1, 3), bay(0, 4.4, F1 + 0.95, 1.6)], rear = [-11, 11].map((x) => bay(x, 3.4, 0, 2.9)), west = [bay(50, 2.4, 0, 2.8), bay(56, 3, F1 + 0.95, 1.5)], east = [bay(50, 2.4, 0, 2.8), bay(56, 3, F1 + 0.95, 1.5)];
   wall(paint("limewash", deep), "x", z0 + 0.15, -SIDE, SIDE, 0.3, front); wall(out, "x", z1 - 0.1, -SIDE, SIDE, 0.2, rear); wall(inner, "x", z1 - 0.3, -SIDE + 0.3, SIDE - 0.3, 0.2, rear); for (const [s, h] of [[-1, west], [1, east]] as const) { wall(out, "z", s * (SIDE - 0.1), z0, z1, 0.2, h); wall(inner, "z", s * (SIDE - 0.3), z0 + 0.3, z1 - 0.4, 0.2, h); }
-  slabs(k, [-SIDE + 0.2, SIDE - 0.2, z0 + 0.3, z1 - 0.2], [hole, well], F1); slabs(k, [-SIDE, SIDE, z0, z1], [well], ROOF); slabs(k, [-HALL, HALL, SHOP - 3.4, SHOP], [], F1); guard(k, [-VOID, F1, SHOP - 3.35], [VOID, F1, SHOP - 3.35]); k.slab("enamel", -VOID, VOID, F1 - 0.42, F1 + 0.02, SHOP - 3.46, SHOP - 3.4, { solid: false, bevel: 0, tint: t });
+  slabs(k, [-SIDE + 0.2, SIDE - 0.2, z0 + 0.3, z1 - 0.2], [hole, well], F1); slabs(k, [-SIDE, SIDE, z0, z1], [well], ROOF, 0.4, [0.2, 0.2, 0.3, 0.4]); slabs(k, [-HALL, HALL, SHOP - 3.4, SHOP], [], F1); guard(k, [-VOID, F1, SHOP - 3.35], [VOID, F1, SHOP - 3.35]); k.slab("enamel", -VOID, VOID, F1 - 0.42, F1 + 0.02, SHOP - 3.46, SHOP - 3.4, { solid: false, bevel: 0, tint: t });
   escalator(k, 1.6, 0, 61.4, "z-", F1, t); { const [a, b, c, d] = hole; guard(k, [a, F1, c], [a, F1, d]); guard(k, [b, F1, c], [b, F1, d]); guard(k, [a, F1, d], [b, F1, d]); guard(k, [a, F1, c], [0.7, F1, c]); }
   // back stairs, the whole way to the roof
   const [, , wz0, wz1] = well; stairs(k, -21.9, 0, 66, "z-", 1.4, F1, { m: paint("concrete", 0xd8d0c4), rails: [-1] }); stairs(k, -21.9, F1, 66, "z-", 1.4, F1, { kind: "open", m: paint("concrete", 0xd8d0c4), rails: [-1] }); guard(k, [-21.05, F1, 59], [-21.05, F1, 65.2]); k.slab("limewash", -21.1, -20.98, 0, F1 - 0.4, 58.6, 63, { bevel: 0, tint: CREAM }); k.slab("limewash", -21.11, -20.99, F1 - 0.4, F1 + 0.6, 58.95, 65.2, { bevel: 0, tint: CREAM }); hut(k, { x0: -23, x1: -20.9, z0: wz0 - 1.2, z1: wz1 + 0.2 }, ROOF, 2.4, out, "z-", -21.9, 1.3);
@@ -202,12 +208,12 @@ function unitUp(k: Kit, x: number, z: number) { const l = luck([x, TOP, z]); ins
 
 // ---------------------------------------------------------------- the car park
 function deck(k: Kit) {
-  const t = tone(), con = paint("concrete", 0xe0dad0), Z = 38, Y = F1; k.slab("tarmac", W0, DECK, Y - 0.12, Y, 0, Z, { bevel: 0, tint: 0xe8e4dc }); k.slab(con.surf, W0, DECK, Y - 0.5, Y - 0.12, 0, Z, { bevel: 0, tint: con.tint });
+  const t = tone(), con = paint("concrete", 0xe0dad0), Z = 38, Y = F1; k.slab("tarmac", W0, DECK, Y - 0.12, Y, 0, Z, { bevel: 0, tint: 0xe8e4dc, draw: { min: [0.035, 0, 0] } }); k.slab(con.surf, W0, DECK, Y - 0.5, Y - 0.12, 0, Z, { bevel: 0, tint: con.tint, draw: { min: [0.035, 0, 0] } });
   for (const z of [4, 12.5, 21, 29.5, 37.4]) { for (const x of [W0 + 0.5, -37, DECK - 0.4]) k.box("limewash", x, 0, z, 0.6, Y - 0.5, 0.6, { tint: 0xe8e0d0, bevel: 0.03 }); k.slab(con.surf, W0, DECK, Y - 0.85, Y - 0.5, z - 0.25, z + 0.25, { bevel: 0, tint: 0xd0c8bc }); for (const x of [-37]) { k.box("enamel", x, 0.5, z, 0.64, 0.5, 0.64, { solid: false, bevel: 0, tint: 0xe8b83a }); seen(k, (g) => { for (const e of [-1, 1]) write(g, plan.by("A", "B") + String([4, 12.5, 21, 29.5, 37.4].indexOf(z) + 1), [x, 1.62, z + e * 0.306], [e, 0, 0], [0, 1, 0], 0.34, 0x2a2c30, { middle: true }); }); } }
   const par = (x0: number, x1: number, z0: number, z1: number, y = Y) => { k.slab(con.surf, x0, x1, y - 0.5, y + 0.95, z0, z1, { bevel: 0, tint: con.tint }); k.slab("enamel", x0 - 0.02, x1 + 0.02, y + 0.6, y + 0.78, z0 - 0.02, z1 + 0.02, { solid: false, bevel: 0, tint: t }); };
   par(W0, W0 + 0.25, 0, Z); par(DECK - 0.25, DECK, 2.4, 24.8); par(DECK - 0.25, DECK, 27.6, Z); par(-39, DECK - 0.25, Z - 0.25, Z);
   // the way up for cars, and the way up for people
-  const run = 14; prism(k, paint("tarmac", 0xe0dcd4), "x", W0, -39, [[Z, Y], [Z + run, 0], [Z + run, -0.3], [Z, Y - 0.5]]); for (const x of [W0, -39.25]) prism(k, con, "x", x, x + 0.25, [[Z, Y + 0.95], [Z + run, 0.95], [Z + run, -0.2], [Z, Y - 0.5]]); for (let i = 1; i < 6; i++) k.box("limewash", -42.5, Y - (Y * i) / 6 - 0.03, Z + (run * i) / 6, 0.14, 0.05, 1.2, { pitch: Math.atan(Y / run), solid: false, bevel: 0 });
+  const run = 14; pare(k, () => prism(k, paint("tarmac", 0xe0dcd4), "x", W0, -39, [[Z, Y], [Z + run, 0], [Z + run, -0.3], [Z, Y - 0.5]]), (x) => Math.abs(x) > 0.99); for (const x of [W0, -39.25]) prism(k, con, "x", x, x + 0.25, [[Z, Y + 0.95], [Z + run, 0.95], [Z + run, -0.2], [Z, Y - 0.5]]); for (let i = 1; i < 6; i++) k.box("limewash", -42.5, Y - (Y * i) / 6 - 0.03, Z + (run * i) / 6, 0.14, 0.05, 1.2, { pitch: Math.atan(Y / run), solid: false, bevel: 0 });
   const [, , hz] = stairs(k, -26.9, 0, 33.4, "z-", 1.3, Y, { kind: "iron", rails: [1, -1] }); landing(k, DECK, -26.2, Y, hz - 1.6, hz, { rails: ["x1", "z0"], legs: 0 });
   // bays, and who never came back for theirs
   for (const y of [0, Y]) for (const [x0, x1] of [[W0 + 0.4, -41], [-33, DECK - 0.4]] as const) for (let z = 2.2; z < Z - 1; z += 2.75) k.slab("limewash", x0, x1, y, y + 0.012, z - 0.05, z + 0.05, { solid: false, bevel: 0 });
