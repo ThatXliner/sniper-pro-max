@@ -50,7 +50,7 @@ const KICK = 2.5 * STUD;
 const STEP = 2.15;
 /** How far above the hook the top of a wall can be, and how far from the wall you can be when you look for it. */
 const HOOK_TOP = 3, HOOKED = 3.5;
-/** The hop off the end of a rope: up, on top of what you had. Let go with rope still to reel and the pull you gave up throws you where you're looking instead, SLING m/s for each metre of it, up to FLING, and lifts you by up to LOFT more on top of the hop. The faster you already go the less of both you get, none at LAUNCH, so a quick pull isn't carried past where you meant to land; the hop itself stays whole, for the ledge at the end. Never faster than LAUNCH. */
+/** The hop off the end of a rope: up, on top of what you had. Let go with rope still to reel and the pull you gave up throws you where you're looking instead, SLING m/s for each metre of it, up to FLING, and lifts you by up to LOFT more on top of the hop. The faster you already go the less of both you get, little at a swing's pace and none at LAUNCH, so a quick pull isn't carried past where you meant to land; the hop itself stays whole, for the ledge at the end. Never faster than LAUNCH. */
 const POP = 7, LOFT = 7, SLING = 0.8, FLING = 20, LAUNCH = 32;
 const LIFT = Math.sqrt(2 * G * 0.35 * 8), GLIDE = -2.4;
 const up = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
@@ -576,7 +576,7 @@ export class Player {
   /** Something heavy landed next to you. It takes you off your feet, or the floor would stop you at once. */
   knock(push: THREE.Vector3, up: number) { this.vel.add(push); if (!this.grounded) return; this.vel.y = up; this.move = { at: "air", since: 0.05, dived: false }; }
   hook(to: THREE.Vector3) { this.flat = false; this.move = { at: "hook", since: 0, to, len: 0 }; this.vel.y = Math.max(this.vel.y, 3); this.onEvent("hook", 1); }
-  releaseHook(boost: boolean) { if (this.move.at !== "hook") return; this.jumps = 1; const share = boost ? Math.min(1, SLING * Math.max(0, this.move.len - 2.1) / FLING) : 0; if (boost && this.hookTop(this.move.to)) { this.onEvent("unhook", 0); return; } if (boost) { const k = share * Math.max(0, 1 - this.vel.length() / LAUNCH); this.vel.y = Math.max(this.vel.y, 0) + POP + LOFT * k; this.vel.addScaledVector(this.dir(), FLING * k); if (this.vel.length() > LAUNCH) this.vel.setLength(LAUNCH); } this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: true }; this.onEvent("unhook", share); }
+  releaseHook(boost: boolean) { if (this.move.at !== "hook") return; this.jumps = 1; const share = boost ? Math.min(1, SLING * Math.max(0, this.move.len - 2.1) / FLING) : 0; if (boost && this.hookTop(this.move.to)) { this.onEvent("unhook", 0); return; } if (boost) { const k = share * Math.max(0, 1 - (this.vel.length() / LAUNCH) ** 1.5); this.vel.y = Math.max(this.vel.y, 0) + POP + LOFT * k; this.vel.addScaledVector(this.dir(), FLING * k); if (this.vel.length() > LAUNCH) this.vel.setLength(LAUNCH); } this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: true }; this.onEvent("unhook", share); }
 
   /** Finds where you'd stand if you went where you're looking, or null when there's no room. The top of a wall means on top of it, the rest of a wall means its foot, and open air means whatever is below. The path is the drop from where you're looking to there. */
   point(range: number): Route | null {
