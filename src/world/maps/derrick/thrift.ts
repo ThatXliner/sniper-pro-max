@@ -1,13 +1,15 @@
 /** What the rig's details are paid for with: things drawn with the faces nobody can see left out. Feet, bullets, the baked light and the kit's dice never notice, since they still get the plain old shape. */
 import type { Batch, Kit } from "../../kit";
-import { squeeze, sizes } from "../../parts/hand";
+import { squeeze } from "../../parts/hand";
 import { add, batch, cross, rgb, sub, unit, type V3 } from "../../parts/mesh";
-import { vertex } from "../../kit";
+import { Turned, vertex } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 
 /** Runs `make` with one of the kit's own ways of drawing swapped for another. */
 function swapped<K extends "box" | "cable" | "sack">(k: Kit, key: K, by: Kit[K], make: () => void) { k[key] = by; try { make(); } finally { delete (k as Partial<Kit>)[key]; } }
 
+/** How much one batch holds so far, in corners and in triangle ends. */
+const size = (k: Kit, s: SurfaceId): readonly [number, number] => { const b = k.batches.get(s); return b ? [b.pos.length / 3, b.idx.length] : [0, 0]; };
 /** Drops the ends off a square bar that was just drawn: they're always buried in something. A box draws its z faces last. */
 const endless = (b: Batch) => { b.pos.length -= 24; b.nor.length -= 24; b.col.length -= 24; b.uv.length -= 16; b.idx.length -= 12; };
 /** Everything longer than it's wide loses its two ends, and with `plain` its rounded edges, for steelwork nobody gets near. */
@@ -16,10 +18,16 @@ export function bars(k: Kit, make: () => void, plain = false) {
     const bevel = plain ? 0 : (o.bevel ?? 0.025); box.call(k, s, x, y, z, w, h, d, { ...o, bevel }); if (!bevel && d > 0.8 && d > w * 4 && d > h * 2) endless(k.batches.get(s)!);
   }, make);
 }
-/** Loose stones: the small ones far from the fence lose their rounded edges, and all of them the side they lie on. */
+/** A stone with four faces and a point, for the ones past the fence that nobody can walk up to. */
+function shard(k: Kit, s: SurfaceId, p: V3, w: number, h: number, d: number, o: NonNullable<Parameters<Kit["box"]>[7]>) {
+  const R = new Turned(o.yaw, (o.pitch ?? 0) * 0.5, (o.roll ?? 0) * 0.5), b = batch(k, s), c = rgb(typeof o.tint === "number" ? o.tint : 0xffffff), at = (x: number, y: number, z: number): V3 => add(p, R.all(x * w, y * h, z * d)), foot = [at(-0.6, 0, 0.6), at(0.6, 0, 0.6), at(0.6, 0, -0.6), at(-0.6, 0, -0.6)], top = at((o.roll ?? 0) * 0.7, 1.15, (o.pitch ?? 0) * 0.7);
+  for (let i = 0; i < 4; i++) { const q = foot[i]!, r = foot[(i + 1) % 4]!, n = unit(cross(sub(r, q), sub(top, q))), base = b.pos.length / 3; for (const [v, u, y] of [[q, 0, 0], [r, w, 0], [top, w / 2, h]] as const) vertex(b, v[0], v[1], v[2], n[0], n[1], n[2], u + p[0], y + p[2], c); b.idx.push(base, base + 1, base + 2); }
+}
+/** Loose stones: the ones past the fence get simpler, and those inside it lose the side they lie on. */
 export function pebbles(k: Kit, near: (x: number, z: number) => boolean, make: () => void) {
-  const box = k.box; swapped(k, "box", (s, x, y, z, w, h, d, o = {}) => {
-    const was = sizes(k).get(s) ?? [0, 0] as const; box.call(k, s, x, y, z, w, h, d, near(x, z) || h > 0.24 ? o : { ...o, bevel: 0 });
+  const box = k.box, spare = new Map(); swapped(k, "box", (s, x, y, z, w, h, d, o = {}) => {
+    if (!near(x, z) && h < 0.24) { const drawn = k.batches; k.batches = spare; try { box.call(k, s, x, y, z, w, h, d, { ...o, bevel: 0 }); } finally { k.batches = drawn; } shard(k, s, [x, y, z], w, h, d, o); return; }
+    const was = size(k, s); box.call(k, s, x, y, z, w, h, d, o);
     const b = k.batches.get(s)!, { idx, nor } = b; let q = was[1]; for (let i = was[1]; i < idx.length; i += 3) { if (nor[idx[i]! * 3 + 1]! < -0.55) continue; for (let j = 0; j < 3; j++) idx[q++] = idx[i + j]!; } idx.length = q; squeeze(b, was[0], was[1]);
   }, make);
 }
@@ -33,17 +41,40 @@ export function wires(k: Kit, make: () => void) {
     return at;
   }, make);
 }
-/** Sacks in a pile, `x`, `z` the middle of it: the flat of each lies on the one below, and the sides that touch another are never seen. `top` is where the uppermost begin. */
+/** Sacks in a pile: the flat of each lies on the one below, where nobody sees it. */
 export function sacks(k: Kit, make: () => void) {
-  const sack = k.sack, row = new Map<number, number>(); swapped(k, "sack", (s, x, y, z, w, h, d, yaw, tint) => {
-    const was = sizes(k).get(s) ?? [0, 0] as const; sack.call(k, s, x, y, z, w, h, d, yaw, tint); const n = (row.get(0) ?? 0) + 1; row.set(0, n);
-    const b = k.batches.get(s)!, { idx, nor, pos } = b, top = (n - 1) % 16 >= 12; let q = was[1];
+  const sack = k.sack; let count = 0; swapped(k, "sack", (s, x, y, z, w, h, d, yaw, tint) => {
+    const was = size(k, s); const n = count++, r = n % 16 >> 2; if (r % 2 && n % 4 === 3) z = -z; /* that corner had no sack, and the next one had two */ sack.call(k, s, x, y, z, w, h, d, yaw, tint);
+    const b = k.batches.get(s)!, { idx, nor, pos } = b, top = r === 3; let q = was[1];
     for (let i = was[1]; i < idx.length; i += 3) {
-      let ny = 0, nx = 0, nz = 0, px = 0, pz = 0; for (let j = 0; j < 3; j++) { const v = idx[i + j]! * 3; nx += nor[v]! / 3; ny += nor[v + 1]! / 3; nz += nor[v + 2]! / 3; px += pos[v]! / 3; pz += pos[v + 2]! / 3; }
-      if (ny < -0.72 || (!top && ny > 0.8) || (nx * x < -0.05 && Math.abs(px) < 0.13) || (nz * z < -0.05 && Math.abs(pz) < 0.13 && Math.abs(ny) < 0.6)) continue; for (let j = 0; j < 3; j++) idx[q++] = idx[i + j]!;
+      let ny = 0, px = 0, pz = 0; for (let j = 0; j < 3; j++) { const v = idx[i + j]! * 3; ny += nor[v + 1]! / 3; px += pos[v]! / 3; pz += pos[v + 2]! / 3; }
+      if ((ny < -0.75 || (!top && ny > 0.75)) && Math.abs(px - x) < 0.13 && Math.abs(pz - z) < 0.11) continue; for (let j = 0; j < 3; j++) idx[q++] = idx[i + j]!;
     }
     idx.length = q; squeeze(b, was[0], was[1]);
   }, make);
 }
 /** Sinks whatever ground was drawn inside a building, so none of it comes up through the floor. */
 export function sink(k: Kit, s: readonly SurfaceId[], inside: (x: number, z: number) => boolean, by: number) { for (const id of s) { const b = k.batches.get(id); if (b) for (let i = 0; i < b.pos.length; i += 3) if (inside(b.pos[i]!, b.pos[i + 2]!)) b.pos[i + 1]! -= by; } }
+/** Drops the far sides of dunes more than `past` metres out: ground that slopes away from every place in the box a player, or the camera on the menu, can ever be. */
+export function lee(k: Kit, s: readonly SurfaceId[], x: number, y: number, z: number, past: number) {
+  for (const id of s) {
+    const b = k.batches.get(id); if (!b) continue; const { idx, pos } = b; let w = 0;
+    for (let i = 0; i < idx.length; i += 3) {
+      const p = idx[i]! * 3, q = idx[i + 1]! * 3, r = idx[i + 2]! * 3, px = pos[p]!, py = pos[p + 1]!, pz = pos[p + 2]!; let gone = false;
+      if (Math.hypot(px, pz) > past) { const a = pos[q]! - px, c = pos[q + 1]! - py, d = pos[q + 2]! - pz, e = pos[r]! - px, f = pos[r + 1]! - py, g = pos[r + 2]! - pz, nx = c * g - d * f, ny = d * e - a * g, nz = a * f - c * e; /* the spot in the box that sees most of its face */ gone = Math.abs(nx) * x + ny * (ny > 0 ? y : 0) + Math.abs(nz) * z < nx * px + ny * py + nz * pz; }
+      if (!gone) { idx[w++] = idx[i]!; idx[w++] = idx[i + 1]!; idx[w++] = idx[i + 2]!; }
+    }
+    if (w < idx.length) { idx.length = w; squeeze(b, 0, 0); }
+  }
+}
+/** Draws the ground outside the rectangle `x` by `z` in squares of 16 m where it was in squares of 8. `x0`, `z0` is the corner the squares are counted from. Where the two meet, the small squares are pulled flat along the edge so that no sky shows through. */
+export function broad(k: Kit, s: SurfaceId, x0: number, z0: number, x: number, z: number) {
+  const b = k.batches.get(s)!, { idx, pos } = b, at = new Map<number, number>(), key = (u: number, v: number) => Math.round(u - x0) * 4096 + Math.round(v - z0), far = (u: number, v: number) => Math.abs(u) > x || Math.abs(v) > z; let w = 0;
+  for (let i = 0; i < idx.length; i += 3) {
+    const p = idx[i]!, q = idx[i + 1]!, r = idx[i + 2]!; if (!far((pos[p * 3]! + pos[q * 3]! + pos[r * 3]!) / 3, (pos[p * 3 + 2]! + pos[q * 3 + 2]! + pos[r * 3 + 2]!) / 3)) { idx[w++] = p; idx[w++] = q; idx[w++] = r; continue; }
+    for (const v of [p, q, r]) at.set(key(pos[v * 3]!, pos[v * 3 + 2]!), v);
+  }
+  idx.length = w; for (let u = x0; u < -x0; u += 16) for (let v = z0; v < -z0; v += 16) { if (!far(u + 8, v + 8)) continue; const [a, c, d, e] = [at.get(key(u, v)), at.get(key(u, v + 16)), at.get(key(u + 16, v + 16)), at.get(key(u + 16, v))]; if (a !== undefined && c !== undefined && d !== undefined && e !== undefined) idx.push(a, c, d, a, d, e); }
+  const flat = (u: number, v: number, du: number, dv: number) => { const m = at.get(key(u, v)), p = at.get(key(u - du, v - dv)), q = at.get(key(u + du, v + dv)); if (m !== undefined && p !== undefined && q !== undefined) pos[m * 3 + 1] = (pos[p * 3 + 1]! + pos[q * 3 + 1]!) / 2; };
+  for (const e of [-1, 1]) { for (let v = -z + 8; v < z; v += 16) flat(e * x, v, 0, 8); for (let u = -x + 8; u < x; u += 16) flat(u, e * z, 8, 0); }
+}
