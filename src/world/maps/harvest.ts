@@ -2,8 +2,8 @@ import type { Kit, MapPlan } from "../kit";
 import { bell, lantern } from "../parts/bells";
 import { building, hipRoof, STYLES, surround, type Built, type Style } from "../parts/buildings";
 import { around, beam, on, paint, pole, prism, STONE, type Face, type Rect, type V2, type V3 } from "../parts/forms";
-import { boulder, ground, hemIn, horizon, noise, scatter, smooth, stones as rubble, type Land } from "../parts/ground";
-import { broadleaf, bush, cypress, flowers, ivy, olive, tufts, vineRow } from "../parts/green";
+import { boulder, ground, hemIn, horizon, mix, noise, scatter, smooth, stones as rubble, type Land } from "../parts/ground";
+import { broadleaf, bush, core, cypress, flowers, olive, tufts } from "../parts/green";
 import { item, pendant, seating } from "../parts/inside";
 import { curtainWall, lowWall as parapet, roundTower } from "../parts/masonry";
 import { lit } from "../parts/moods";
@@ -57,11 +57,14 @@ const VINES: Block[] = [
   { x: [-32, -9], z: [-41, -32], along: "x", gap: 3, tint: [3.1, 1.75, 0.5] },
 ];
 function inVines(x: number, z: number) { return VINES.some((b) => x > b.x[0] - 1 && x < b.x[1] + 1 && z > b.z[0] - 0.6 && z < b.z[1] + 0.6); }
+const throwAway = (k: Kit, n: number) => { while (n-- > 0) k.rand(); };
+/** The dice `ivy` throws for a wall `L` long, without the ivy. */
+function ivyDice(k: Kit, L: number, h: number, thick: number) { const s = k.rand(0, 99); for (let i = Math.round(L * h * 4.4 * thick); i > 0; i--) { const u = k.rand(), v = k.rand(); if (v <= 0.35 + 0.75 * noise(u * L * 0.6 + s, 2) + 0.2 * (noise(u * L * 2.3, s) - 0.5)) throwAway(k, 7); } }
 /** Vines you can't see through, bots included, but can shoot through. */
 function vines(k: Kit, a: V2, b: V2, tint: V3) {
-  const n = k.soup.solid.length, L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  instead(k, () => vineRow(k, land.at(...a), land.at(...b), { h: 1.85 }), (g) => see.vine(g, land.at(...a), land.at(...b), 1.85, tint, tint[0] < 2.5 ? "white" : "red")); for (let i = n; i < k.soup.solid.length; i++) if (k.soup.solid[i] === 2) k.soup.solid[i] = 1;
-  for (let i = 0; i < Math.ceil(L * 8) * 8; i++) k.rand(); // the dice an older kind of leaf threw, so all that's built after it comes out as it was
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  instead(k, () => { const p = land.at(...a), q = land.at(...b), m = Math.max(1, Math.round(L / 4)); core(k, p, q, 0.24, 1.85 * 0.85, "thatch"); for (let i = 0; i <= m; i++) k.cyl("wood", mix(p[0], q[0], i / m), mix(p[1], q[1], i / m) - 0.2, mix(p[2], q[2], i / m), 0.05, 0.045, 2.1, 6, { solid: false, tint: 0xd8c8b0 }); }, (g) => see.vine(g, land.at(...a), land.at(...b), 1.85, tint, tint[0] < 2.5 ? "white" : "red"));
+  throwAway(k, Math.round(L * 6.5) * 7 + Math.ceil(L * 8) * 8); // the dice an older kind of leaf threw, so all that's built after it comes out as it was
 }
 function vineyards(k: Kit) {
   for (const b of VINES) { const [p, q, r0, r1] = b.along === "z" ? [b.z[0], b.z[1], b.x[0], b.x[1]] : [b.x[0], b.x[1], b.z[0], b.z[1]]; let i = 0;
@@ -77,7 +80,7 @@ const GONE: Rect[] = [[-42, -28, 44, 60], [TUNNEL - 3, TUNNEL + 3, T1, T1 + 2]],
 /** Where there's a floor, or water, and the ground would show through it: villa, pool, barn, house, dairy, chapel, both towers. */
 const INDOORS: V2[][] = [...GONE.map((r) => corners(r, 0)), ...([[-14, 14, 48, 60], [25.5, 34.5, 50.5, 56.5], [-31, -17, -58, -44], [-13, 6, -70, -60], [11, 24, -66, -56], [-25.6, -16.4, -25, -10], [-15.8, -11, -13.8, -9]] as Rect[]).map((r) => corners(r)), Array.from({ length: 14 }, (_, i): V2 => [28.6 + Math.cos(i * 0.4488) * 2.7, -48 + Math.sin(i * 0.4488) * 2.7])];
 /** Creeper on a wall. */
-const climbs = (k: Kit, a: V3, b: V3, h: number, thick = 1) => instead(k, () => ivy(k, a, b, h, { thick }), (g) => see.creeper(g, a, b, h, { thick }));
+const climbs = (k: Kit, a: V3, b: V3, h: number, thick = 1) => { ivyDice(k, Math.hypot(b[0] - a[0], b[2] - a[2]), h, thick); seen(k, (g) => see.creeper(g, a, b, h, { thick })); };
 function terraces(k: Kit) {
   const wall = paint("rubbleWall", 0xf4e4cc), cap = (x0: number, x1: number, y: number, z0: number, z1: number) => k.slab("sandstone", x0, x1, y, y + 0.06, z0, z1, { bevel: 0, tint: 0xe8d8c0 });
   // the lower one is a storey high, with a path along the top of it
@@ -113,7 +116,7 @@ function hill(k: Kit): Fort {
   const store = building(k, { x0: -42, x1: -28, z0: 44, z1: 60, y: CELLAR, floors: 2, style: STORE, ridge: "z", blank: ["x-", "x+", "z-", "z+"], doors: [["z-", TUNNEL, 0, { w: 3.6, bare: true }], ["x+", 47.4, 1], ["z+", -33, 1]], windows: [["z-", -32, 1], ["z-", -38.5, 1], ["x+", 55, 1], ["x-", 49, 1, { shut: true }], ["x-", 56, 1, { shut: true }], ["z+", -39, 1, { shut: true }]], stairs: [{ side: "x-", from: 45.4, toward: "+", w: 1.8 }], dress: [null, null] });
   cellar(k); yard(k);
   // the pergola on the sunny side, and a step up to the roof
-  landing(k, 14.02, 20.4, y + 2.6, 49.4, 57, { kind: "wood", legs: 0 }); for (let z = 49.8; z < 57; z += 1.2) k.box("wood", 17.6, y + 2.62, z, 6.4, 0.1, 0.1, { solid: false, tint: 0xa88868 }); instead(k, () => ivy(k, [20.45, y, 49.5], [20.45, y, 56.9], 2.7, { thick: 0.35 }), (g) => { see.arbour(g, 20.3, y, [49.5, 53.2, 56.9], 2.6, 49.5, 56.9); see.lunch(g, [18.75, y + 0.755, 53.2], 0.1, 2.6, 0.9, 6); }); k.prop("wooden_picnic_table", 18.75, y, 53.2, 0.1); k.prop("wine_barrel_01", 19.4, y, 50.4, 0.3);
+  landing(k, 14.02, 20.4, y + 2.6, 49.4, 57, { kind: "wood", legs: 0 }); for (let z = 49.8; z < 57; z += 1.2) k.box("wood", 17.6, y + 2.62, z, 6.4, 0.1, 0.1, { solid: false, tint: 0xa88868 }); ivyDice(k, 56.9 - 49.5, 2.7, 0.35); seen(k, (g) => { see.arbour(g, 20.3, y, [49.5, 53.2, 56.9], 2.6, 49.5, 56.9); see.lunch(g, [18.75, y + 0.755, 53.2], 0.1, 2.6, 0.9, 6); }); k.prop("wooden_picnic_table", 18.75, y, 53.2, 0.1); k.prop("wine_barrel_01", 19.4, y, 50.4, 0.3);
   return { villa, store };
 }
 /** Inside the villa: plaster over the bedrooms, beams, boards to the waist, a proper side to the stair; and in the hall a table laid for tasting, with the good years along the walls. */

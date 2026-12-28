@@ -3,7 +3,7 @@ import type { Kit } from "../../kit";
 import { spirit, standing } from "../../parts/drinks";
 import { beam, on, paint, pole, spot, STONE, type Face, type Rect, type V2, type V3 } from "../../parts/forms";
 import { ends, lathe, luck, near, pare, turned, under, uneven, type Luck } from "../../parts/hand";
-import { add, card, cross, limb, mix, noise, rgb, skin, unit } from "../../parts/mesh";
+import { add, batch, card, cross, limb, mix, noise, rgb, skin, unit } from "../../parts/mesh";
 import { bottle, scrap, write } from "../../parts/odds";
 import { shade } from "../../steelwork";
 
@@ -33,7 +33,17 @@ export function heap(g: Kit, at: V3, w: number, d: number, high: number, l: Luck
 /** A spray that faces `out`, its middle at `p`, hanging or climbing at its own angle. Square to the way it faces, or the leaves smear. */
 function spray(g: Kit, p: V3, out: V3, turn: number, size: number, tint: V3, round: V3, deep = 0.72) {
   const n = unit(out), e = unit(cross(Math.abs(n[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0], n)), f = cross(n, e), c = Math.cos(turn), s = Math.sin(turn), dir: V3 = [f[0] * c + e[0] * s, f[1] * c + e[1] * s, f[2] * c + e[2] * s];
-  card(g, { cell: "ivy", at: add(p, dir, -size / 2), dir, side: cross(dir, n), long: size, wide: size, round, tint, deep });
+  leafy(g, p, dir, cross(dir, n), size / 2, round, tint, deep);
+}
+/** `card` for one flat square of ivy round `p`, half of it `h` long, along two directions square to each other. A map of vines has eighteen thousand of them, so it's written out. */
+function leafy(g: Kit, p: V3, d: V3, e: V3, h: number, round: V3, tint: V3, deep: number) {
+  const b = batch(g, "leaves"), { pos, nor, uv, col, idx } = b, q = pos.length / 3, nx = e[1] * d[2] - e[2] * d[1], ny = e[2] * d[0] - e[0] * d[2], nz = e[0] * d[1] - e[1] * d[0], up = ny < 0 ? -0.25 : 0.25;
+  for (let i = 0; i < 4; i++) {
+    const u = i & 1 ? h : -h, v = i & 2 ? h : -h, f = i & 2 ? 1.08 : deep, x = p[0] + d[0] * v + e[0] * u, y = p[1] + d[1] * v + e[1] * u, z = p[2] + d[2] * v + e[2] * u, ox = x - round[0], oy = y - round[1], oz = z - round[2], ol = Math.sqrt(ox * ox + oy * oy + oz * oz) || 1, a = ox / ol + nx * up, c = oy / ol + ny * up + 0.45, w = oz / ol + nz * up, l = Math.sqrt(a * a + c * c + w * w) || 1;
+    pos.push(x, y, z); nor.push(a / l, c / l, w / l); uv.push(i & 1 ? 0.498 : 0.252, i & 2 ? 0.248 : 0.002); col.push(tint[0] * f, tint[1] * f, tint[2] * f);
+  }
+  // both halves wound towards the way their first corner faces
+  if (nx * nor[q * 3]! + ny * nor[q * 3 + 1]! + nz * nor[q * 3 + 2]! < 0) idx.push(q, q + 3, q + 1, q, q + 2, q + 3); else idx.push(q, q + 1, q + 3, q, q + 3, q + 2);
 }
 /** One row of vines: old wood at the foot, posts and wires, leaves you can't see through and this year's grapes under them. */
 export function vine(g: Kit, a: V3, b: V3, h: number, [r, gr, bl]: V3, kind: Grape) {

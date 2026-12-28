@@ -17,9 +17,9 @@ export function cutOut(k: Kit, holes: readonly (readonly V2[])[]) {
   for (const b of k.batches.values()) {
     const { pos, idx } = b, n = idx.length; let w = 0; const more: number[] = [];
     for (let i = 0; i < n; i += 3) {
-      const A = idx[i]!, B = idx[i + 1]!, C = idx[i + 2]!, xa = pos[A * 3]!, xb = pos[B * 3]!, xc = pos[C * 3]!, za = pos[A * 3 + 2]!, zb = pos[B * 3 + 2]!, zc = pos[C * 3 + 2]!; let left: number[][] | null = null;
+      const A = idx[i]!, B = idx[i + 1]!, C = idx[i + 2]!, xa = pos[A * 3]!, xb = pos[B * 3]!, xc = pos[C * 3]!, za = pos[A * 3 + 2]!, zb = pos[B * 3 + 2]!, zc = pos[C * 3 + 2]!; const lx = Math.min(xa, xb, xc), hx = Math.max(xa, xb, xc), lz = Math.min(za, zb, zc), hz = Math.max(za, zb, zc); let left: number[][] | null = null;
       for (const { h, b: [x0, x1, z0, z1], way } of all) {
-        if (Math.max(xa, xb, xc) <= x0 || Math.min(xa, xb, xc) >= x1 || Math.max(za, zb, zc) <= z0 || Math.min(za, zb, zc) >= z1) continue; const next: number[][] = [];
+        if (hx <= x0 || lx >= x1 || hz <= z0 || lz >= z1) continue; const next: number[][] = [];
         for (const piece of left ?? [[A, B, C]]) { let rest = piece;
           for (let e = 0; e < h.length && rest.length > 2; e++) { const p = h[e]!, q = h[(e + 1) % h.length]!, L = Math.hypot(q[0] - p[0], q[1] - p[1]), far = rest.map((v) => (-way * ((q[0] - p[0]) * (pos[v * 3 + 2]! - p[1]) - (q[1] - p[1]) * (pos[v * 3]! - p[0]))) / L), out: number[] = [], within: number[] = [];
             rest.forEach((v, j) => { const m = (j + 1) % rest.length, d = far[j]!, g = far[m]!; if (d > -1e-5) out.push(v); if (d < 1e-5) within.push(v); if ((d > 1e-5 && g < -1e-5) || (d < -1e-5 && g > 1e-5)) { const c = between(b, v, rest[m]!, d / (d - g)); out.push(c); within.push(c); } });
