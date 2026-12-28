@@ -9,7 +9,7 @@ import { noTags, type Person } from "../src/game/actor";
 import { Squad, type Bot, type SquadHooks } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
 import { Career } from "../src/game/career";
-import { DIFFICULTY, FIELD, forgiven, levelOf, loadSettings, MODES, NADES, online, plain, prefsOf, RIFLES, untimed, type Difficulty, type Mode, type SandboxSetup, type Settings } from "../src/game/config";
+import { DIFFICULTY, FIELD, forgiven, levelOf, loadSettings, MODES, NADE_GAP, NADES, online, plain, prefsOf, RIFLES, untimed, type Difficulty, type Mode, type SandboxSetup, type Settings } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { Nav } from "../src/game/nav";
 import { tunable } from "../src/game/outfit";
@@ -97,7 +97,7 @@ describe("the switches", () => {
   test("magazines never run down, but a gun with one round still gets loaded", () => { expect([box({}).endless({ mag: 7 }), box({}).endless({ mag: 1 }), box({ ammo: false }).endless({ mag: 7 })]).toEqual([true, false, false]); });
   test("a refill fills every pocket at once", () => {
     const k = new Kit(); k.slab("cobble", -60, 60, -1, 0, -60, 60); const w = new Collision(k.soup), p = new Player(w); p.spawn(v(0, 0, 0), 0); const g = new Gadgets(w, { room: new Float32Array(400), smoke: Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)) } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "none");
-    while (g.pull("frag", p)) g.toss(p); expect(g.pockets.frag.n).toBe(0); g.refill(); expect(g.pockets.frag.n).toBe(NADES.frag.carry); expect(g.pull("frag", p)).toBe(true);
+    while (g.pull("frag", p)) { g.toss(p); g.update(NADE_GAP, p, v(0, 0, 0)); } expect(g.pockets.frag.n).toBe(0); g.refill(); expect(g.pockets.frag.n).toBe(NADES.frag.carry); expect(g.pull("frag", p)).toBe(true);
   });
 });
 
