@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Collision } from "../engine/world";
-import type { Bot, Cue } from "./bots";
+import type { Bot } from "./bots";
+import type { Cue } from "./manner";
 import type { Legs, Physics, Trick } from "./config";
 import { leaps, linksOf, perform, type Leaps, type Link, type Way } from "./links";
 import type { MapDef } from "../world/kit";

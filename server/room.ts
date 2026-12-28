@@ -42,6 +42,9 @@ const FLY = 3, PANES = 6;
 /** How hard each grenade pushes glass right beside it, as on the screens. */
 const PUSH: Record<NadeId, number> = { frag: 0.45, impact: 0.35, stun: 0.15, smoke: 0 };
 
+/** Cues somebody may send at once, and in each second after that however long they keep at it: a flat-out run off a wall and down into a slide makes about five. */
+export const CUES = 8;
+
 /** Joints for aiming and hit tests, with nobody to look at them. */
 export class Bones extends Rig { constructor(src: THREE.Object3D) { super(src); } override setVisible() { this.root.visible = false; } override startRagdoll() {} }
 
@@ -50,6 +53,9 @@ export class Guest implements Person {
   readonly human = true; level = 0; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit(); life = 0; notice = 0; decoy: Person["decoy"] = null;
   pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; /** when somebody last killed them in this match */ diedAt = -Infinity; /** they paused in the middle of a life, which they may still give up */ paused = false; /** when they last raised a wall */ walled = -9; /** when they were last told to come back */ told = -9; /** what they've thrown that hasn't landed yet */ thrown: { w: string; at: number; o: THREE.Vector3 }[] = []; /** shots and blasts of theirs that could still break a pane, and when they last broke some */ sent: { at: number; o: V; d: V }[] = []; blasts: { at: number; p: V; kind: NadeId }[] = []; broke: number[] = []; held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; /** whose clothes they have on, once they've said */ tool?: Tool;
   /** what this room makes of a hit on them */ strike: (h: Hit) => number = (h) => h.damage;
+  /** cues they may still send, and when that was worked out */ private cues = CUES; private cued = 0;
+  /** Whether a cue of theirs goes out now, or they've sent more than any pair of legs could. */
+  cue(now: number) { this.cues = Math.min(CUES, this.cues + (now - this.cued) * CUES); this.cued = now; if (this.cues < 1) return false; this.cues--; return true; }
   /** whose account they play for, in a ranked match */ user = 0; /** when they dropped out, if they have */ gone: number | null = null; readonly ledger = new Ledger();
   constructor(readonly id: number, readonly name: string, public team: Team, public send: (m: Down) => void) {}
   eye(o: THREE.Vector3) { return o.set(this.pos.x, this.pos.y + this.tall - 0.16, this.pos.z); }
@@ -220,6 +226,7 @@ export class Room {
     else if (m.t === "fade") { g.ledger.leap(this.now); if (g.alive) this.tell({ t: "fade", id: g.id }, g); }
     else if (m.t === "hook") { if (g.alive) this.tell({ t: "hook", id: g.id, p: m.p }, g); }
     else if (m.t === "unhook") this.tell({ t: "unhook", id: g.id, k: THREE.MathUtils.clamp(m.k, 0, 1) }, g);
+    else if (m.t === "cue") { if (g.alive && g.cue(this.now)) this.tell({ t: "cue", id: g.id, kind: m.kind, p: flat(g.pos) }, g); }
     else if (m.t === "hit") this.hit(g, m);
     else if (m.t === "ouch") {
       const from = m.from === g.id ? g : this.squad.bots.find((b) => b.id === m.from); if (!from || !g.alive || (from !== g && from.team === g.team)) return;

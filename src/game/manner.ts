@@ -9,6 +9,13 @@ export const THROW = 0.55, GONE = 0.42;
 /** What someone's hands have started on, as everyone else is told: a reload, a swig from a fresh bottle, a cut, a bayonet thrust, or a grenade or can taken in the left hand. */
 export type Deed = "reload" | "swig" | "swing" | "lunge" | NadeId | "drink";
 export const DEEDS: readonly Deed[] = ["reload", "swig", "swing", "lunge", ...(Object.keys(NADES) as NadeId[]), "drink"];
+/** Things somebody does that you have to see or hear coming: pulls a pin, leaves cover in a slide or a jump, runs along a wall or kicks off it, rides an updraft, sends out a Sonar pulse. */
+export type Cue = "pin" | "slide" | "jump" | "land" | "dive" | "mantle" | "wall" | "updraft" | "pulse";
+/** The cues a person's own screen tells the room about. A pin goes out with the grenade it belongs to. */
+export const OWN = ["slide", "jump", "land", "dive", "mantle", "wall", "updraft", "pulse"] as const satisfies readonly Cue[];
+export type Own = (typeof OWN)[number];
+/** The recording each cue plays where it happened. A wall sounds like a light landing. */
+export const HEARD: Record<Cue, string> = { pin: "pin", slide: "slide", jump: "jump", land: "land", dive: "dive", mantle: "mantle", wall: "land", updraft: "power_updraft", pulse: "power_pulse" };
 /** Guns that have to be worked by hand after every shot. */
 export const manual = (g?: Pick<Rifle, "action">) => g?.action === "bolt" || g?.action === "pump" || g?.action === "lever";
 

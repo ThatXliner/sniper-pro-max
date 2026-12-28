@@ -14,7 +14,7 @@ import { Feet, Ground, TURN, type Exit, type MoveName, type Order } from "./foot
 import { Haunts, type Haunt } from "./haunts";
 import { aimLob, fly } from "./lob";
 import type { Way } from "./links";
-import { Manner, grip, type Deed } from "./manner";
+import { Manner, grip, type Cue, type Deed } from "./manner";
 import type { Nav } from "./nav";
 import { eyed, HITBOX, Rig, type Zone } from "./rig";
 import { crossing, shoulder, type Sight } from "./tactics";
@@ -36,8 +36,6 @@ type Brain =
   | { do: "stand" }
   | { do: "dead"; at: number };
 
-/** Things a bot does that you have to see or hear coming: pulls a pin, leaves cover in a slide or a jump. The rest are the sounds your own legs make. */
-export type Cue = "pin" | "slide" | "jump" | "land" | "dive" | "mantle";
 export interface SquadHooks {
   shot(b: Bot, round: { origin: THREE.Vector3; dir: THREE.Vector3; speed: number }): void;
   /** it has something else in its hands now */ arm(b: Bot): void;

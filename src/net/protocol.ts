@@ -1,7 +1,6 @@
 import { KNIVES, LEVELS, NADES, PAINTS, RAMROD, RIFLES, SIDEARMS, fade, partsFor, weaponOf, type Difficulty, type Fitted, type Held, type NadeId, type Tool } from "../game/config";
-import type { Cue } from "../game/bots";
 import { CHARACTERS } from "../game/characters";
-import { DEEDS, type Deed } from "../game/manner";
+import { DEEDS, OWN, type Cue, type Deed, type Own } from "../game/manner";
 import type { Zone } from "../game/rig";
 import type { Totals } from "../game/totals";
 import type { Standing } from "./glicko";
@@ -64,7 +63,7 @@ export type Down =
   | ({ t: "chip" } & Chip)
   /** a pane of glass went, hit there with that push */
   | { t: "pane"; i: number; p: V; d: V }
-  /** a bot is up to something you should see or hear coming. `to` is where it ends up, `s` the seconds until it does */
+  /** somebody is up to something you should see or hear coming, there */
   | { t: "cue"; id: number; kind: Cue; p: V }
   /** what somebody threw has landed. `on` is who it landed on, 0 for a wall, and `lit` is who sparkles now */
   | { t: "splat"; id: number; w: string; p: V; n: V; on: number; lit: number[] }
@@ -114,7 +113,9 @@ export type Up =
   | { t: "fade" }
   /** your hook bit something there, or you let go with `k` of a full throw in it */
   | { t: "hook"; p: V }
-  | { t: "unhook"; k: number };
+  | { t: "unhook"; k: number }
+  /** your legs or your power just did something everybody should see or hear. The server says where */
+  | { t: "cue"; kind: Own };
 
 /** The most one hit from each weapon can take, by the name it goes by in the feed. */
 export const MOST: Record<string, number> = Object.fromEntries([...[...RIFLES, ...SIDEARMS].map((r) => [r.name, r.bead?.eye ?? r.damage.head * (r.pellets?.count ?? 1) * (r.both ? r.mag : 1)]), ...[...KNIVES, ...RIFLES.flatMap((r) => r.flint?.bayonet ?? [])].map((k) => [k.name, k.back]), [RAMROD.name, RAMROD.damage.head], ...Object.values(NADES).map((n) => [n.name, n.damage])]);
@@ -139,15 +140,15 @@ export const isDifficulty = (s: unknown): s is Difficulty => LEVELS.includes(s a
 export const r2 = (n: number) => Math.round(n * 100) / 100;
 export const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held" | "tool" | "deed" | "any">;
+type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held" | "tool" | "deed" | "cue" | "any">;
 const UP: Record<Up["t"], Shape> = {
   rules: { p: "any" }, move: { id: "num", team: "num" }, start: {},
   me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {}, respawn: {}, here: {},
   shot: { o: "vec", d: "vec", speed: "num", w: "str", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
-  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, pane: { i: "num", p: "vec", d: "vec" }, decoy: { p: "vec" }, act: { a: "deed" }, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {}, hook: { p: "vec" }, unhook: { k: "num" },
+  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, pane: { i: "num", p: "vec", d: "vec" }, decoy: { p: "vec" }, act: { a: "deed" }, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {}, hook: { p: "vec" }, unhook: { k: "num" }, cue: { kind: "cue" },
 };
 const num = (x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < 1e5;
-const fits = { any: (x: unknown) => !!x && typeof x === "object", num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id), tool: (x: unknown) => CHARACTERS.some((c) => c.tool === x), deed: (x: unknown) => DEEDS.includes(x as Deed) };
+const fits = { any: (x: unknown) => !!x && typeof x === "object", num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id), tool: (x: unknown) => CHARACTERS.some((c) => c.tool === x), deed: (x: unknown) => DEEDS.includes(x as Deed), cue: (x: unknown) => OWN.includes(x as Own) };
 /** Keeps the parts that exist and go where they say, and a paint the game has, so nobody can make others load something odd. */
 export function cleanHeld(h: Held): Held {
   const gun = RIFLES.find((r) => r.id === h.id), parts: Fitted = {}; if (!gun) return { id: h.id, parts, paint: SIDEARMS.find((r) => r.id === h.id)?.paint ?? 0 };
@@ -159,7 +160,7 @@ export function readUp(raw: string): Up | null {
   let m: Record<string, unknown>; try { m = JSON.parse(raw); } catch { return null; }
   if (!m || typeof m !== "object" || typeof m.t !== "string" || !Object.hasOwn(UP, m.t)) return null;
   for (const [k, kind] of Object.entries(UP[m.t as Up["t"]])) if (!fits[kind](m[k])) return null;
-  if ("kind" in m && !Object.hasOwn(NADES, m.kind as string)) return null; if ("zone" in m && !["head", "torso", "limb"].includes(m.zone as string)) return null;
+  if ("kind" in m && m.t !== "cue" && !Object.hasOwn(NADES, m.kind as string)) return null; if ("zone" in m && !["head", "torso", "limb"].includes(m.zone as string)) return null;
   if ("held" in m) m.held = cleanHeld(m.held as Held);
   return m as unknown as Up;
 }

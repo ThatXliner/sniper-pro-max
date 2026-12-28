@@ -2,7 +2,8 @@ import * as THREE from "three";
 import type { Collision } from "../engine/world";
 import type { Hit, Person } from "../game/actor";
 import { Bot, animate, collapse, type Cast, type SquadHooks } from "../game/bots";
-import { Manner, type Deed } from "../game/manner";
+import { Manner, OWN, type Deed, type Own } from "../game/manner";
+import type { MoveEvent } from "../game/player";
 import { Crossing, over, type Trip } from "../game/passage";
 import type { Rig } from "../game/rig";
 import { shatters, type Held, type Tool } from "../game/config";
@@ -10,6 +11,8 @@ import type { Chip } from "../game/wall";
 import { strike, type Rules } from "./rules";
 import { BREAK, r2, r3, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "./protocol";
 
+/** What everybody else is told of something your legs or your power just did, if anything. A double jump is a jump to them, and a tuck is part of the slide they already heard. */
+export const cueOf = (e: MoveEvent | "pulse" | "updraft"): Own | null => (e === "double" ? "jump" : OWN.includes(e as Own) ? (e as Own) : null);
 /** Seconds the picture runs behind the server, so there is always a next one to glide toward. */
 const BEHIND = 0.1;
 /** Seconds a dropped ranked match is tried for. The server holds the seat for twenty. */
@@ -184,6 +187,8 @@ export class Live implements Cast {
   hook(to: THREE.Vector3) { this.send({ t: "hook", p: flat(to) }); }
   /** You let go of the rope with `k` of a full throw left in it. */
   unhook(k: number) { this.send({ t: "unhook", k: r2(k) }); }
+  /** Your legs or your power did something, which everybody else hears about if it's worth it. */
+  cue(e: MoveEvent | "pulse" | "updraft") { const kind = cueOf(e); if (kind) this.send({ t: "cue", kind }); }
   /** Gives up this life for a new one. */
   respawn() { this.send({ t: "respawn" }); }
   leaveField() { this.send({ t: "away" }); }

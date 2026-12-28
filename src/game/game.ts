@@ -11,7 +11,7 @@ import { TIPS } from "../ui/sandbox";
 import { loadMap } from "../world/build";
 import { noTags, segSeg, type Actor, type Hit, type Person, type ShotTags } from "./actor";
 import { Credit } from "./credit";
-import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
+import { Squad, tracer, type Bot, type Cast, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
 import { aims, seasoned, xpRateAt, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, KNIVES, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
@@ -42,7 +42,7 @@ import { Reel } from "./reel";
 import { ACTS, FLAG, MOVES } from "./tape";
 import { FAR, ShootingRange } from "./range";
 import { boltRate, STRIP } from "./acts";
-import type { Deed } from "./manner";
+import { HEARD, type Cue, type Deed } from "./manner";
 import { BREAK, canShoot, EARLY, LEVER_UP, loads, OUT, POUR, READY, SEAT, SHELLS, SHUT, THROWN } from "./reload";
 import { PRACTICE, Respawn } from "./respawn";
 import { Player, type MoveEvent } from "./player";
@@ -398,8 +398,12 @@ export class Game {
   }
   /** Something a bot does that would feel unfair if you couldn't see or hear it coming. */
   private onCue(kind: Cue, at: THREE.Vector3, foe: boolean) {
-    const a = this.audio; if (kind === "pin") a.play("pin", { at, gain: 2 }); else { if (at.distanceTo(this.ear) < 24) a.play(kind, { at, gain: foe ? 1.2 : 0.6 }); if (kind === "slide") this.fx.puff(at, 0xd9c4a5, 10, 1.8, 0.3); }
+    const a = this.audio, sound = HEARD[kind]; if (kind === "pin") a.play(sound, { at, gain: 2 });
+    else if (kind === "updraft" || kind === "pulse") { a.play(sound, { at, gain: 1.6 }); if (kind === "pulse") this.ring(at); else this.fx.puff(at, 0xe9e4d6, 26, 3.4, 0.5); }
+    else { if (at.distanceTo(this.ear) < 24) a.play(sound, { at, gain: (foe ? 1.2 : 0.6) * (kind === "wall" ? 0.5 : 1) }); if (kind === "slide") this.fx.puff(at, 0xd9c4a5, 10, 1.8, 0.3); }
   }
+  /** A Sonar pulse going out flat from somebody's waist. */
+  private ring(at: THREE.Vector3) { for (let i = 0; i < 90; i++) { const y = i / 90 * Math.PI * 2, d = new THREE.Vector3(Math.cos(y), 0, Math.sin(y)); this.fx.emit({ pos: at.clone().addScaledVector(d, 1).setY(at.y + 0.5), vel: d.multiplyScalar(63), color: 0xb8ff6a, life: 0.65, size: 0.09, glow: 3, drag: 0.4 }); } }
   /** when a quiet ranked match last showed you both to each other */ private pinged = -9;
   /** Says who you're up against in a ranked match. */
   private facing() { const foe = this.squad.enemies[0]; if (this.mode === "ranked" && this.live && foe) this.hud.runText(`You against ${foe.name}. First to ${this.goal}.`); }
@@ -545,14 +549,14 @@ export class Game {
   /** A glider hint goes up, or comes down with `null`. */
   private teach(lines: string[] | null) { this.gliderTip = !!lines; this.hud.tip(lines ?? []); }
   private onMove(e: string, p: number) {
-    const a = this.audio; this.hear({ kind: "move", e: e as MoveEvent, power: p });
+    const a = this.audio; this.hear({ kind: "move", e: e as MoveEvent, power: p }); this.live?.cue(e as MoveEvent);
     if (e === "land") { this.reel.land(); if (this.gliderTip) this.teach(null); } if (e === "step") { const heft = this.heft; a.play("step", { gain: (0.4 + 0.5 * p) * (1 + 0.4 * heft), vary: 0.08 }); if (p > 0.8 || heft) a.play("rustle", { gain: 0.8 + 0.5 * heft, vary: 0.12 }); } else if (e === "land") { a.play("land", { gain: 0.35 + p }); this.vm.jolt(-0.5 - p); this.shake += p * 0.3; if (p > 0.4) this.fx.puff(this.player.pos, 0xd9c4a5, 8, 1.6, 0.2); }
     else if (e === "slide") { a.play("slide", { gain: 1.1 * p + 0.3 }); this.fx.puff(this.player.pos, 0xd9c4a5, 10, 1.8, 0.3); } else if (e === "tuck") { a.play("dive", { rate: 1.12 }); this.fovKick = Math.max(this.fovKick, 5); } else if (e === "double") a.play("dive", { rate: 1.25 }); else if (e === "wall") a.play("land", { gain: 0.5 }); else if (e === "walljump") this.reel.hop(p > 0); else if (e === "glide" || e === "drop") { learn(e); if (this.gliderTip) this.teach(null); } else if (e === "unhook") { this.vented(p); this.live?.unhook(p); } else if (e === "hook") { if (this.player.move.at === "hook") this.live?.hook(this.player.move.to); } else if (e === "blink") { /* gadget sounds cover this */ } else a.play(e);
   }
   /** Let go of the rope with `k` of a full throw left in it: the harness vents, as loud and as big as the throw, and the view punches out with it as far as the shake setting allows. */
   private vented(k: number) { if (!this.vent.burst(k, this.player.pos, this.player.vel, this.cam)) return; this.audio.play("hook_vent", { gain: 0.3 + 1.1 * k, vary: 0 }); this.fovKick = Math.max(this.fovKick, 7 * k * Math.min(1, this.settings.shake)); this.shake += 0.22 * k; }
   private onGadget(e: string, at: THREE.Vector3) {
-    const a = this.audio; if (e === "throw" || e === "pin") a.play(e); else if (e === "crack") { a.play("can_crack", { gain: 0.9 }); this.fx.puff(this.vm.offHand, 0xf2f6f8, 8, 0.6, 0.35); } else if (e === "gulp") a.play("can_gulp", { gain: 0.8 }); else if (e === "bounce") a.play("nade_bounce", { at, vary: 0.1 }); else if (e === "land") this.squad.scare(at, 8, NADES.frag.fuse); else if (e === "pop") a.play("smoke_pop", { at }); else if (e === "shoot") a.play("hook_shoot"); else if (e === "bite") { a.play("hook_bite", { at, gain: 1.4 }); this.shake += 0.25; this.snag(at); } else if (e === "mark") { a.play("ui_click", { rate: 0.7, gain: 0.7 }); if (this.steps++ < 3) { this.guided = true; this.hud.tip(this.gadgets.kind === "wall" ? [`Let go of ${this.key("tool")} to raise it there`, `${this.key("fire")} to shoot instead`] : [`${this.key("fire")} to go there`, `${this.key("ads")} to back out`]); } } else if (e === "fade") { a.play("veil", { bus: "ui" }); this.live?.fade(); } else if (e === "through") a.play("through", { bus: "ui" }); else if (e === "blink") { a.play("arrive", { bus: "ui" }); this.player.buckle(LANDING); this.fovKick = Math.max(this.fovKick, 9); this.shake += 0.22; } else if (e === "wall") a.play("wall_rise", { at, gain: 1.6 }); else if (e === "pulse" || e === "updraft") { a.play(`power_${e}`); if (e === "updraft") { this.shake += 0.3; if (!learned("drop")) this.teach([`Tap ${this.key("jump")} to drop`]); } if (e === "pulse") for (let i = 0; i < 90; i++) { const y = i / 90 * Math.PI * 2, d = new THREE.Vector3(Math.cos(y), 0, Math.sin(y)); this.fx.emit({ pos: this.player.pos.clone().addScaledVector(d, 1).setY(this.player.pos.y + 0.5), vel: d.multiplyScalar(63), color: 0xb8ff6a, life: 0.65, size: 0.09, glow: 3, drag: 0.4 }); } } else a.play("dry", { gain: 0.6 });
+    const a = this.audio; if (e === "throw" || e === "pin") a.play(e); else if (e === "crack") { a.play("can_crack", { gain: 0.9 }); this.fx.puff(this.vm.offHand, 0xf2f6f8, 8, 0.6, 0.35); } else if (e === "gulp") a.play("can_gulp", { gain: 0.8 }); else if (e === "bounce") a.play("nade_bounce", { at, vary: 0.1 }); else if (e === "land") this.squad.scare(at, 8, NADES.frag.fuse); else if (e === "pop") a.play("smoke_pop", { at }); else if (e === "shoot") a.play("hook_shoot"); else if (e === "bite") { a.play("hook_bite", { at, gain: 1.4 }); this.shake += 0.25; this.snag(at); } else if (e === "mark") { a.play("ui_click", { rate: 0.7, gain: 0.7 }); if (this.steps++ < 3) { this.guided = true; this.hud.tip(this.gadgets.kind === "wall" ? [`Let go of ${this.key("tool")} to raise it there`, `${this.key("fire")} to shoot instead`] : [`${this.key("fire")} to go there`, `${this.key("ads")} to back out`]); } } else if (e === "fade") { a.play("veil", { bus: "ui" }); this.live?.fade(); } else if (e === "through") a.play("through", { bus: "ui" }); else if (e === "blink") { a.play("arrive", { bus: "ui" }); this.player.buckle(LANDING); this.fovKick = Math.max(this.fovKick, 9); this.shake += 0.22; } else if (e === "wall") a.play("wall_rise", { at, gain: 1.6 }); else if (e === "pulse" || e === "updraft") { a.play(`power_${e}`); if (e === "updraft") { this.shake += 0.3; if (!learned("drop")) this.teach([`Tap ${this.key("jump")} to drop`]); } if (e === "pulse") this.ring(this.player.pos); this.live?.cue(e); } else a.play("dry", { gain: 0.6 });
   }
   /** `told` when it was the server that said so. */
   private onHurt(h: Hit, told = false) {
