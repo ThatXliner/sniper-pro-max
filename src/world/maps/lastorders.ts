@@ -1,7 +1,7 @@
 import type { Kit, MapPlan } from "../kit";
 import { aerial, building, mass, skyline, STYLES, type Built, type Style } from "../parts/buildings";
 import { around, beam, on, paint, pole, type Dir, type Face, type Gap, type Rect, type V3 } from "../parts/forms";
-import { instead, luck, seen } from "../parts/hand";
+import { luck, seen } from "../parts/hand";
 import { item, poster, tubeLight } from "../parts/inside";
 import { lowWall } from "../parts/masonry";
 import { MOODS } from "../parts/moods";
@@ -14,7 +14,7 @@ import { barrels } from "../parts/yard";
 import { capsules, hangingRoom, roofBar } from "./lastorders/addons";
 import { ashtray, backbar, bottleAt, counter, drink, nuts, pendant, stool, taps, towel } from "./lastorders/bar";
 import { awning, blade, chalk, empties, glass, neon, vending } from "./lastorders/neon";
-import { facing } from "./lastorders/pare";
+import { distant, facing, instead, snug } from "./lastorders/pare";
 import { at, block, on2 } from "./lastorders/small";
 import { bill, bills, rooms } from "./lastorders/rooms";
 import { cooler, kiosk, manhole, puddle, sandwich, shrine, shutter } from "./lastorders/street";
@@ -44,7 +44,7 @@ function ground(k: Kit) {
   for (const [x, z] of [[1.6, 12.4], [-11.4, 16.8], [11.6, 6.6]] as const) instead(k, () => k.cyl("plating", x, 0, z, 0.36, 0.36, 0.014, 16, { solid: false, tint: 0x9a9ea4 }), (g) => manhole(g, x, z));
 }
 /** Rain lying in the low places. */
-function pool(k: Kit, x: number, z: number, a: number, b: number) { instead(k, () => { for (let i = 0; i < 5; i++) k.cyl("glass", x + k.rand(-a, a) * 0.6, 0.004 + i * 0.0006, z + k.rand(-b, b) * 0.6, a * k.rand(0.4, 0.8), a * k.rand(0.4, 0.8), 0.006, 14, { solid: false }); }, (g) => puddle(g, x, z, a, b)); }
+function pool(k: Kit, x: number, z: number, a: number, b: number) { instead(k, () => { for (let i = 0; i < 5; i++) k.cyl("glass", x + k.rand(-a, a) * 0.6, 0.004 + i * 0.0006, z + k.rand(-b, b) * 0.6, a * k.rand(0.4, 0.8), a * k.rand(0.4, 0.8), 0.006, 14, { solid: false }); }, (g) => puddle(g, x, z, a, b, plan.by(0xff4a78, 0x30d8d0))); }
 
 // ---------------------------------------------------------------- the bars
 type Keep = NonNullable<NonNullable<Parameters<typeof weatherHouse>[1]>["keep"]>[number];
@@ -155,16 +155,19 @@ function insides(k: Kit) {
   seen(k, (g) => rooms(g, F, DECK, (a, b) => plan.by(a, b)));
 }
 
-function middle(k: Kit) {
-  // the smallest bar of all, in the middle of the crossing, with the biggest sign
+/** The smallest bar of all, in the middle of the crossing, with the biggest sign. */
+function crossing(k: Kit) {
   const R = 1.55; for (const s of [-1, 1]) for (const [x, z] of [[s * R, R], [s * R, -R]] as const) k.box("wood", x, 0, z, 0.16, 2.9, 0.16, { tint: 0x7a4a3c }); for (const s of [-1, 1]) { k.slab("wood", -R, R, 0, 1.02, s * R - 0.12, s * R + 0.12, { tint: 0x9a5a48 }); k.slab("woodLight", -R - 0.1, R + 0.1, 1.02, 1.08, s * R - 0.28, s * R + 0.28, { tint: 0xc08a68, bevel: 0.015 }); k.slab("wood", s * R - 0.12, s * R + 0.12, 0, 1.02, -R, R, { tint: 0x9a5a48 }); for (const x of [-0.9, 0, 0.9]) stool(k, x, 0, s * (R + 0.65), s > 0 ? 0xc83c34 : 0x2f7f8c); }
   k.box("wood", 0, 0, 0, 1.1, 2.86, 1.1, { tint: 0x5a3a34 }); for (const s of [-1, 1]) for (const y of [1.2, 1.7, 2.2]) for (let i = 0; i < 6; i++) { const x = -0.42 + i * 0.17; instead(k, () => k.cyl("glass", x, y, s * 0.66, 0.04, 0.03, 0.26, 7, { solid: false }), (g) => bottleAt(g, [x, y, s * 0.66], s > 0 ? 0 : Math.PI, 0.26)); if (!i) k.slab("wood", -0.55, 0.55, y - 0.04, y, s * 0.54 - 0.02, s * 0.54 + s * 0.26 + 0.02, { solid: false, bevel: 0, tint: 0x8a5a44 }); }
   seen(k, (g) => { for (const s of [-1, 1]) { const l = luck([0, 1, s * R], 23), top = (x: number, z: number, yaw = 0) => at([x, 1.081, s * R + s * z], (s > 0 ? 0 : Math.PI) + yaw); taps(g, top(s * 0.35, -0.12), l); towel(g, top(-s * 0.55, 0.28, 0.05), l); for (const x of [-1.05, -0.1, 0.85]) if (l.one(5)) nuts(g, top(x, 0.12), l); else drink(g, [x + l(-0.1, 0.1), 1.081, s * R + s * l(0.1, 0.2)], l); } });
   seen(k, (g) => { for (const s of [-1, 1]) { const q = at([s * 0.554, 0, 0], (s * Math.PI) / 2), n = q.way([0, 0, 1]), l = luck([s, 1, 0], 24), P = (z: number) => (a: number, b: number) => q.put([a, b, z]); block(g, q, 0, 1.22, 0.012, 0.92, 1.02, 0.024, 0x7a4a30, { part: "gloss", skip: "z-" }); block(g, q, 0, 1.26, 0.022, 0.84, 0.94, 0.008, 0x1c2422, { part: "matt", skip: "z-" }); chalk(g, "DRINKS", 0, 2.04, 0.1, P(0.028), n, 0xf0e8d8); (s > 0 ? [["WET", "3"], ["WETTER", "4"], ["BEIGE", "2"], ["REGRET", "9"], ["WATER", "12"]] : [["COLD", "3"], ["WARM", "3"], ["BROWN", "4"], ["THE USUAL", "7"], ["AIR", "1"]]).forEach(([a, b], i) => { const v = 1.86 - i * 0.12; chalk(g, a!, -0.36 + a!.length * 0.0285, v, 0.058, P(0.028), n, i === 3 ? 0xf0a878 : 0xd8e0d8); chalk(g, b!, 0.32, v, 0.058, P(0.028), n, 0xf0d078); }); bill(g, on2(q, [0.02, 0.52, 0.004], 0, 0, 0.04), s > 0 ? ["NO TABS", "ASK DAVE"] : ["NO TABS", "NO DAVE"], l, 0.4); } });
   k.slab("zinc", -2.1, 2.1, 2.86, 3, -2.1, 2.1, { tint: 0x8a9096, bevel: 0.03 }); for (const side of ["x-", "x+", "z-", "z+"] as const) neon({ k, side, at: side[1] === "+" ? 1.98 : -1.98 }, "LAST ORDERS", 0, 2.5, 0.27, side[0] === "x" ? "amber" : "rose", { power: 9 }); k.lamp([0, 1.7, 1.2], 0xffb070, 12, 6); k.lamp([0, 1.7, -1.2], 0xffb070, 12, 6);
   glass(k, 0, 3, 0, 0.5);
+}
+function middle(k: Kit) {
+  snug(k, () => crossing(k));
   for (const s of [-1, 1]) { k.slab("asphalt", s * SIDE, s * 220, -0.6, -0.1, -220, 220, { bevel: 0, solid: false, tint: 0x8a8e98 }); k.slab("asphalt", -SIDE, SIDE, -0.6, -0.1, s * END, s * 220, { bevel: 0, solid: false, tint: 0x8a8e98 }); }
-  facing(k, ...INSIDE, () => skyline(k, { clear: [-SIDE - 1, SIDE + 1, -END - 1, END + 1], deep: 60, count: 110, high: [9, 26], size: [8, 15], roof: "flat", lit: 0.42, paints: [paint("concrete", 0x8a90a0), paint("tanBrick", 0x9a8c90), paint("whiteTile", 0x8a98a8), paint("oldBrick", 0x9a8890)] }));
+  distant(k, ...INSIDE, () => skyline(k, { clear: [-SIDE - 1, SIDE + 1, -END - 1, END + 1], deep: 60, count: 110, high: [9, 26], size: [8, 15], roof: "flat", lit: 0.42, paints: [paint("concrete", 0x8a90a0), paint("tanBrick", 0x9a8c90), paint("whiteTile", 0x8a98a8), paint("oldBrick", 0x9a8890)] }));
   for (const s of [-1, 1]) { k.clip(Math.min(s * (SIDE + 0.02), s * (SIDE + 3)), Math.max(s * (SIDE + 0.02), s * (SIDE + 3)), -1, 27, -END - 3, END + 3); k.clip(-SIDE - 3, SIDE + 3, -1, 27, Math.min(s * (END + 0.02), s * (END + 3)), Math.max(s * (END + 0.02), s * (END + 3))); } k.clip(-SIDE - 3, SIDE + 3, 26, 27, -END - 3, END + 3);
 }
 
@@ -188,6 +191,6 @@ const lastorders: MapPlan = {
   ),
   spawns: plan.spawns([[2, 0, 32.6], [-5, 0, 33.4], [-9, 0, 32.6], [6.6, 0, 32.4], [10.4, 0, 32], [-12, 0, 31.8], [-1.6, 0, 33.6], [4.4, 0, 32]]), posts: plan.posts, menu: { pos: [6.2, 6.9, 3.8], look: [-6, 5.4, -10] },
   ambience: [{ cue: "aircon", at: [-12.3, 2.4, 12.4], radius: 12, gain: 0.6 }, { cue: "aircon", at: [12.3, 2.4, -12.4], radius: 12, gain: 0.6 }, { cue: "traffic", at: [0, 6, 34], radius: 34, gain: 0.5 }, { cue: "traffic", at: [0, 6, -34], radius: 34, gain: 0.5 }],
-  build: (k) => plan.build(k, half, middle),
+  build: (k) => plan.build(k, (g) => snug(g, () => half(g)), middle),
 };
 export default lastorders;

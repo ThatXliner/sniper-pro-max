@@ -1,5 +1,5 @@
 /** Small painted things, all on the `drinks` sheet: one draw call for the lot, any colour, and light of their own where they have some. Drawn only. */
-import { linear, vertex, type Kit } from "../../kit";
+import { Kit, linear, vertex } from "../../kit";
 import { DRINK_PARTS, DRINK_SHEET, type DrinkCell, type DrinkPart } from "../../marks";
 import { add, batch, cross, dot, frame, rgb, sub, unit, type V2, type V3 } from "../../parts/mesh";
 import { lathe, turned, type Lathe, type Turn } from "../../parts/hand";
@@ -35,23 +35,54 @@ export function block(g: Kit, s: Spot, x: number, y: number, z: number, w: numbe
 
 // ---------------------------------------------------------------- bent tube
 
-/** Rounds the corners of a line off by `r`, and sharp ones by enough to bend a tube of radius `w` round. */
+/** Rounds the corners of a line off by `r`, and sharp ones by enough to bend a tube of radius `w` round. Letters are cut with their corners off already, so the slight turns that leaves stay one point, and so does every turn with no `steps`. */
 export function bend(p: readonly V2[], r: number, steps: number, closed = false, w = 0): V2[] {
   const n = p.length, out: V2[] = [], L = (a: V2, b: V2) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   for (let i = 0; i < n; i++) {
-    const c = p[i]!; if (!closed && (!i || i === n - 1)) { out.push(c); continue; } const a = p[(i + n - 1) % n]!, b = p[(i + 1) % n]!, la = L(a, c), lb = L(c, b), cos = ((a[0] - c[0]) * (b[0] - c[0]) + (a[1] - c[1]) * (b[1] - c[1])) / (la * lb), q = Math.min(Math.max(r, 1.3 * w * Math.sqrt((1 + cos) / Math.max(1e-6, 1 - cos))), la * 0.45, lb * 0.45), s: V2 = [c[0] + ((a[0] - c[0]) * q) / la, c[1] + ((a[1] - c[1]) * q) / la], e: V2 = [c[0] + ((b[0] - c[0]) * q) / lb, c[1] + ((b[1] - c[1]) * q) / lb];
+    const c = p[i]!; if (!steps || (!closed && (!i || i === n - 1))) { out.push(c); continue; } const a = p[(i + n - 1) % n]!, b = p[(i + 1) % n]!, la = L(a, c), lb = L(c, b), cos = ((a[0] - c[0]) * (b[0] - c[0]) + (a[1] - c[1]) * (b[1] - c[1])) / (la * lb); if (cos < -0.6) { out.push(c); continue; } const q = Math.min(Math.max(r, 1.3 * w * Math.sqrt((1 + cos) / Math.max(1e-6, 1 - cos))), la * 0.45, lb * 0.45), s: V2 = [c[0] + ((a[0] - c[0]) * q) / la, c[1] + ((a[1] - c[1]) * q) / la], e: V2 = [c[0] + ((b[0] - c[0]) * q) / lb, c[1] + ((b[1] - c[1]) * q) / lb];
     for (let j = 0; j <= steps; j++) { const t = j / steps, u = 1 - t; out.push([u * u * s[0] + 2 * u * t * c[0] + t * t * e[0], u * u * s[1] + 2 * u * t * c[1] + t * t * e[1]]); }
   }
   return out;
 }
-/** Glass tube with gas in it, laid along a line on a board: hot down the middle, its colour at the sides, and dark where it goes in at the ends, or at those of them `tips` says. `put` takes a point of the board and how far off it. 4 triangles a leg. */
-export function glow(g: Kit, line: readonly V2[], closed: boolean, r: number, colour: number, core: number, put: (u: number, v: number, o: number) => V3, tips: readonly [boolean, boolean] = [true, true]) {
-  const n = line.length, zero = put(0, 0, 0), way = (u: number, v: number, o: number) => unit(sub(put(u, v, o), zero)), out = way(0, 0, 1), P: { p: V2; m: V2; end: boolean }[] = [];
-  const dir = (a: V2, b: V2): V2 => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
-  for (let i = 0; i < n + (closed ? 1 : 0); i++) { const c = line[i % n]!, d0 = closed || i ? dir(line[(i + n - 1) % n]!, c) : dir(c, line[1]!), d1 = closed || i < n - 1 ? dir(c, line[(i + 1) % n]!) : d0, m: V2 = [-(d0[1] + d1[1]), d0[0] + d1[0]], l = Math.max(0.5, Math.hypot(...m)), e = 2 / (l * l); P.push({ p: c, m: [m[0] * e, m[1] * e], end: false }); if (!closed && (i ? i === n - 1 && tips[1] : tips[0])) { const s = i ? 1 : -1, q = { p: [c[0] + d0[0] * r * 1.5 * s, c[1] + d0[1] * r * 1.5 * s] as V2, m: P[P.length - 1]!.m, end: true }; if (i) P.push(q); else P.unshift(q); } }
-  const DARK = 0x2a2624, row = P.map(({ p: [u, v], m: [a, b], end }) => ({ l: put(u + a * r, v + b * r, 0), c: put(u, v, r * (end ? 0.4 : 1.1)), r: put(u - a * r, v - b * r, 0), nl: way(a, b, 0.6), nr: way(-a, -b, 0.6), end }));
-  for (let i = 0; i + 1 < row.length; i++) { const a = row[i]!, b = row[i + 1]!, e = a.end || b.end, S = e ? DARK : colour, C = e ? 0x6a5a50 : core, ls = e ? 1 : 4.2, lc = e ? 1 : 9.5;
-    face(g, [a.l, b.l, b.c, a.c], [a.nl, b.nl, out, out], [S, S, C, C], [ls, ls, lc, lc]); face(g, [a.c, b.c, b.r, a.r], [out, out, b.nr, a.nr], [C, C, S, S], [lc, lc, ls, ls]); }
+/** A line on a board as cross-sections: the middle, and how far its left side is from there. `dark` is the capped end of a tube, past the end of the line. */
+interface Cut { u: number; v: number; a: number; b: number; dark: boolean }
+/** Cuts a line across at each of its corners, for a tube or a brush of radius `r`. `tips` caps an end, and `square` carries both ends on by half the width. */
+export function cuts(line: readonly V2[], closed: boolean, r: number, tips: readonly [boolean, boolean] = [false, false], square = false): Cut[] {
+  const n = line.length, out: Cut[] = [], dir = (a: V2, b: V2): V2 => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  for (let i = 0; i < n + (closed ? 1 : 0); i++) {
+    const c = line[i % n]!, d0 = closed || i ? dir(line[(i + n - 1) % n]!, c) : dir(c, line[1]!), d1 = closed || i < n - 1 ? dir(c, line[(i + 1) % n]!) : d0, x = -(d0[1] + d1[1]), y = d0[0] + d1[0], l = Math.max(0.5, Math.hypot(x, y)), e = 2 / (l * l), q: Cut = { u: c[0], v: c[1], a: x * e, b: y * e, dark: false };
+    if (closed || (i && i < n - 1)) { out.push(q); continue; } const s = i ? r : -r; if (square) { q.u += d0[0] * s; q.v += d0[1] * s; } if (!tips[i ? 1 : 0]) { out.push(q); continue; } const t: Cut = { ...q, u: c[0] + d0[0] * s * 1.5, v: c[1] + d0[1] * s * 1.5, dark: true }; if (i) out.push(q, t); else out.push(t, q);
+  }
+  return out;
+}
+const MIDDLE = (part: DrinkPart): V2 => { const [x, y, w, h] = DRINK_PARTS[part]; return [(x + w / 2) / DRINK_SHEET, 1 - (y + h / 2) / DRINK_SHEET]; }, PLAIN = MIDDLE("plain");
+/** Glass tube with gas in it, laid along a line on a board: hot down the middle, its colour at the sides, and dark where it's capped. `put` takes a point of the board and how far off it. The line can be a drawing of any size: `o` says where its corner goes, how much bigger to draw it and how thick the tube is then. 4 triangles a leg. */
+export function tube(g: Kit, line: readonly Cut[], o: readonly [u: number, v: number, size: number, r: number], colour: number, core: number, put: (u: number, v: number, o: number) => V3) {
+  const [u0, v0, size, r] = o, zero = put(0, 0, 0), X = unit(sub(put(1, 0, 0), zero)), Y = unit(sub(put(0, 1, 0), zero)), N = unit(sub(put(0, 0, 1), zero)), b = batch(g, "drinks"), fade = (b.fade ??= []), ccw = dot(cross(X, Y), N) > 0, flat = 0.6;
+  const row = (q: Cut, dark: boolean) => {
+    const u = u0 + q.u * size, v = v0 + q.v * size, L = Math.hypot(q.a, q.b, flat), edge = linear(dark ? 0x2a2624 : colour), mid = linear(dark ? 0x6a5a50 : core);
+    for (let e = 1; e > -2; e--) { const p = put(u + q.a * r * e, v + q.b * r * e, e ? 0 : r * (q.dark ? 0.4 : 1.1)), a = (q.a * e) / L, c = (q.b * e) / L, f = e ? flat / L : 1; vertex(b, p[0], p[1], p[2], X[0] * a + Y[0] * c + N[0] * f, X[1] * a + Y[1] * c + N[1] * f, X[2] * a + Y[2] * c + N[2] * f, PLAIN[0], PLAIN[1], e ? edge : mid); fade.push(dark ? 1 : e ? 4.2 : 9.5); }
+  };
+  for (let i = 0, was: boolean | null = null; i + 1 < line.length; i++) { const p = line[i]!, q = line[i + 1]!, dark = p.dark || q.dark; if (dark !== was) row(p, dark); was = dark; row(q, dark); const n = b.pos.length / 3 - 6; for (let e = 0; e < 2; e++) { const k = n + e; if (ccw) b.idx.push(k, k + 1, k + 4, k, k + 4, k + 3); else b.idx.push(k, k + 4, k + 1, k, k + 3, k + 4); } }
+}
+/** One straight tube, or any line drawn at its own size. */
+export const glow = (g: Kit, line: readonly V2[], closed: boolean, r: number, colour: number, core: number, put: (u: number, v: number, o: number) => V3, tips: readonly [boolean, boolean] = [true, true]) => tube(g, cuts(line, closed, r, tips), [0, 0, 1, r], colour, core, put);
+/** A painted line of one width with its corners joined, laid out the way `tube` is. */
+export function brush(g: Kit, line: readonly Cut[], [u0, v0, size, r]: readonly [number, number, number, number], tint: number, put: (u: number, v: number) => V3, n: V3) {
+  const b = batch(g, "drinks"), fade = (b.fade ??= []), c = linear(tint), zero = put(0, 0), ccw = dot(cross(sub(put(1, 0), zero), sub(put(0, 1), zero)), n) > 0;
+  line.forEach((q, i) => { const u = u0 + q.u * size, v = v0 + q.v * size; for (let e = 1; e > -2; e -= 2) { const p = put(u + q.a * r * e, v + q.b * r * e); vertex(b, p[0], p[1], p[2], n[0], n[1], n[2], PLAIN[0], PLAIN[1], c); fade.push(1); } if (!i) return; const k = b.pos.length / 3 - 4; if (ccw) b.idx.push(k, k + 1, k + 3, k, k + 3, k + 2); else b.idx.push(k, k + 3, k + 1, k, k + 2, k + 3); });
+}
+
+// ---------------------------------------------------------------- many of one thing
+
+interface Shape { pos: number[]; nor: number[]; uv: number[]; fade: number[]; idx: number[]; /** which of the paints each corner has */ ink: number[] }
+const shapes = new Map<string, Shape>();
+/** The first time anybody asks for a `name`, `make` builds one at 0,0,0 in paints numbered from 1. After that it's copied: turned by `yaw`, in the colours of `tints`, with whatever is higher up than `over` lifted by `lift`. Only for things all on `drinks`. */
+export function stamp(g: Kit, name: string, [x, y, z]: V3, yaw: number, tints: readonly number[], make: (g: Kit) => void, over = Infinity, lift = 0) {
+  let s = shapes.get(name); if (!s) { const t = new Kit(); t.drawnOnly = true; make(t); const b = batch(t, "drinks"), inks = tints.map((_, i) => linear(i + 1)[2]); shapes.set(name, (s = { pos: b.pos, nor: b.nor, uv: b.uv, fade: b.fade!, idx: b.idx, ink: b.fade!.map((_, i) => inks.indexOf(b.col[i * 3 + 2]!)) })); }
+  const b = batch(g, "drinks"), fade = (b.fade ??= []), base = b.pos.length / 3, c = Math.cos(yaw), n = Math.sin(yaw), { pos, nor, uv } = s, cols = tints.map(linear);
+  for (let i = 0, e = s.fade.length; i < e; i++) { const p = i * 3, X = pos[p]!, Y = pos[p + 1]!, Z = pos[p + 2]!, u = nor[p]!, w = nor[p + 2]!; vertex(b, c * X + n * Z + x, Y + y + (Y > over ? lift : 0), -n * X + c * Z + z, c * u + n * w, nor[p + 1]!, -n * u + c * w, uv[i * 2]!, uv[i * 2 + 1]!, cols[s.ink[i]!]!); fade.push(s.fade[i]!); }
+  for (const i of s.idx) b.idx.push(base + i);
 }
 /** A hose, a wire or a bent rail through some points, without a twist in it. */
 export function hose(g: Kit, part: DrinkPart, pts: readonly V3[], r: number, seg: number, tint: number, o: { closed?: boolean; lit?: Lit; ends?: boolean } = {}) {
