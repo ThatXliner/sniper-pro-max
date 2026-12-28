@@ -15,7 +15,7 @@ import { Film, frames } from "./director";
 import type { Lock } from "./flintlock";
 import { Fx } from "./fx";
 import { Rope } from "./gadgets";
-import { Ice, burstUp, shatter } from "./ice";
+import { Ice, burstUp, shatter, type Body as Shape } from "./ice";
 import { GONE as LEFT, Manner, THROW, grip } from "./manner";
 import { Mess } from "./mess";
 import { dressActor, heldModel, loadGear, loadSoldier, type Kit } from "./models";
@@ -142,14 +142,22 @@ export class Replay {
   private body(i: number) { return (i >= 0 ? this.who[i] : i === -1 ? { human: true } : null) as unknown as (Bot & Actor) | null; }
 
   // ---- people ---------------------------------------------------------------
+  /** Everybody else on their feet at `t`, for the ice to show behind it. */
+  private standing: Shape[] = [];
+  private shapes = new Map<number, Shape & { rig: Rig }>();
+  private shapeOf(i: number, r: Rig) {
+    let s = this.shapes.get(i); if (!s) { const made: Shape & { rig: Rig } = { pos: new THREE.Vector3(), alive: true, rig: r, head: (o: THREE.Vector3) => o.copy(made.rig.j.head).lerp(made.rig.j.neck, 0.45) }; this.shapes.set(i, (s = made)); }
+    s.rig = r; return s;
+  }
   private bodies(dt: number) {
-    const { t, story } = this; for (let i = 0; i < this.rigs.length; i++) {
+    const { t, story } = this; this.standing.length = 0; for (let i = 0; i < this.rigs.length; i++) {
       const r = this.rigs[i]!, rows = story.bodies.get(i) ?? [], n = last(rows, t), a = rows[n], b = rows[n + 1]; if (!a || (t - a.t > GONE && (!b || b.t - a.t > 0.25))) { r.setVisible(false); continue; } r.setVisible(true); this.who[i]!.life = a.life; this.give(i, r);
       if (!a.state) { const f = story.falls.get(i) ?? [], k = last(f, t), p = f[k], q = f[k + 1]; if (!p) { r.setVisible(false); continue; } const u = q && q.t - p.t < 0.1 ? (t - p.t) / (q.t - p.t) : 0; r.lay(u ? p.j.map((x, j) => x.clone().lerp(q!.j[j]!, u)) : p.j); r.gun.position.copy(p.gun); r.gun.quaternion.copy(p.turn); if (u) { r.gun.position.lerp(q!.gun, u); r.gun.quaternion.slerp(q!.turn, u); } continue; }
       const u = b && b.life === a.life && b.t - a.t < 0.25 && Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) < 2.5 ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 0, mix = (k: keyof Body) => (u ? a[k] + (b![k] - a[k]) * u : a[k]), turned = u ? a.yaw + wrap(b!.yaw - a.yaw) * u : a.yaw, stride = u && b!.phase < a.phase && a.phase - b!.phase > 0.5 ? (a.phase + (b!.phase + 1 - a.phase) * u) % 1 : mix("phase");
       let w = this.manners[i]; if (!w || w.life !== a.life || t < w.t) this.manners[i] = w = { life: a.life, t, it: new Manner() }; const m = w.it, vel = v(mix("vx"), mix("vy"), mix("vz")), crouch = mix("crouch"), air = mix("air"), recoil = mix("recoil"), gun = this.guns.get(`${i} ${this.inHand[i]}`)?.gun; w.t = t;
       m.step(dt, { vel, crouch, air, recoil }, gun ?? BARE);
-      r.pose({ dt, pos: v(mix("x"), mix("y"), mix("z")), yaw: turned, pitch: clamp(mix("pitch"), -0.9, 0.9), vel, phase: stride, crouch: crouch * (1 - m.slide), slide: m.slide, dive: mix("dive"), prone: mix("prone"), tilt: mix("tilt"), climb: mix("climb"), reach: mix("climb"), rope: a.edge ? grip(v(mix("edgeX"), mix("edgeY"), mix("edgeZ")), turned) : undefined, aim: mix("aim"), recoil, air, flinch: mix("flinch"), act: DOING[a.act], at: u && b!.act === a.act && b!.at >= a.at ? mix("at") : a.at });
+      const pos = v(mix("x"), mix("y"), mix("z")), shape = this.shapeOf(i, r); shape.pos.copy(pos); this.standing.push(shape);
+      r.pose({ dt, pos, yaw: turned, pitch: clamp(mix("pitch"), -0.9, 0.9), vel, phase: stride, crouch: crouch * (1 - m.slide), slide: m.slide, dive: mix("dive"), prone: mix("prone"), tilt: mix("tilt"), climb: mix("climb"), reach: mix("climb"), rope: a.edge ? grip(v(mix("edgeX"), mix("edgeY"), mix("edgeZ")), turned) : undefined, aim: mix("aim"), recoil, air, flinch: mix("flinch"), act: DOING[a.act], at: u && b!.act === a.act && b!.at >= a.at ? mix("at") : a.at });
     }
     for (const [i, r] of this.rigs.entries()) { const p = under(this.theirs.filter((q) => q.rig === i), t), at = p && r.root.visible ? tripOf(p, t) : null; /* through your own eyes you couldn't see where they were headed */ if (at && at.s < FADE && this.view === "eyes") at.to.y = -500; this.shades.show(r, at, story.bodies.get(i)?.[Math.max(0, last(story.bodies.get(i)!, t))]?.y); }
   }
@@ -202,7 +210,11 @@ export class Replay {
   private wallOf(key: string) { return this.story.walls.findLast((w) => w.key === key && w.at <= this.t + 1e-3); }
   /** A wall's parts `age` seconds after it went up, less the ones broken by now. */
   private parts(w: Story["walls"][number] | undefined, age: number, gone = w ? w.cracks.reduce((n, c) => (c.t <= this.t ? n | (1 << c.i) : n), w.gone) : 0) { const p = w && this.plans.get(w); return p ? stand(p, age, gone) : []; }
-  private frost() { this.ice.draw(this.story.walls.flatMap((w) => (w.at <= this.t && this.t - w.at < WALL.life ? [{ t: this.t - w.at, parts: this.parts(w, this.t - w.at), team: w.ours ? 0 : 1 }] : [])), this.choosing, new THREE.Color(characterOf("wall").visor).multiplyScalar(1.7), { team: 0, eye: this.cam.position, bodies: [] }); }
+  private seenBehind() {
+    const m = between(this.story.me, this.t); if (this.view !== "film" || !(m.flags & FLAG.alive)) return this.standing;
+    const me = this.shapeOf(-1, this.self); me.pos.set(m.x, m.y, m.z); return [...this.standing, me];
+  }
+  private frost() { this.ice.draw(this.story.walls.flatMap((w) => (w.at <= this.t && this.t - w.at < WALL.life ? [{ t: this.t - w.at, parts: this.parts(w, this.t - w.at), team: w.ours ? 0 : 1 }] : [])), this.choosing, new THREE.Color(characterOf("wall").visor).multiplyScalar(1.7), { team: 0, eye: this.cam.position, bodies: this.seenBehind() }); }
   private haze() { const up = this.story.clouds.filter((c) => c.at <= this.t && this.t - c.at < LIFE); for (let i = 0; i < MAX_SMOKE; i++) this.slots[i]!.w = 0; this.smoke.clouds = up.slice(-MAX_SMOKE).map((c, slot) => ({ at: c.up ? c.p : this.rise(c.p), t: this.t - c.at, slot })); this.smoke.update(0); }
   /** Puts the camera where it belongs at a moment. */
   private place(t: number) { const s = this.view === "film" ? this.film.shot(t) : null, c = this.cam; if (!s) { this.look(between(this.story.me, t)); return s; } c.position.copy(s.pos); c.up.set(0, 1, 0); c.lookAt(s.look); c.fov = s.fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); return s; }
