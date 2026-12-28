@@ -1,7 +1,7 @@
 /** The machines of the quarry, as they're looked at. Everything here is drawn only: the plain shapes that stop people and bullets stay in `quarry.ts`. */
 import { linear, vertex, type Kit } from "../../kit";
-import { blend, lathe, luck, type Luck } from "../../parts/hand";
-import { add, batch, hoop, limb, loft, placed, rgb, sub, unit, type V2, type V3 } from "../../parts/mesh";
+import { blend, lathe, luck, within, type Luck } from "../../parts/hand";
+import { add, batch, hoop, limb, loft, rgb, sub, unit, type V2, type V3 } from "../../parts/mesh";
 import { surfaceAlbedo, surfaceOf, type SurfaceId } from "../../surfaces";
 import { brush, stop, timber } from "./stone";
 
@@ -25,6 +25,12 @@ export function girder(k: Kit, a: V3, b: V3, w: number, h: number, tint: number,
 }
 /** An upright of square steel, solid and baked like the box it was, with its foot and head out of sight. */
 export function upright(k: Kit, x: number, y: number, z: number, w: number, h: number, d: number, o: { tint: number; solid?: boolean }) { stop(k, "enamel", x, y, z, w, h, d, o); beam(k, [x, y, z], [x, y + h, z], w, d, o.tint, false); }
+/** `placed`, for something that's only drawn and stands level: turned where it lies, a number at a time. */
+export function stand(g: Kit, p: V3, yaw: number, make: () => void) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), was = new Map<SurfaceId, number>(); for (const [id, b] of g.batches) was.set(id, b.pos.length);
+  within(([x, y, z]) => [p[0] + c * x + s * z, p[1] + y, p[2] - s * x + c * z], make);
+  for (const [id, { pos, nor }] of g.batches) for (let i = was.get(id) ?? 0; i < pos.length; i += 3) { let x = pos[i]!, z = pos[i + 2]!; pos[i] = p[0] + c * x + s * z; pos[i + 1] = pos[i + 1]! + p[1]; pos[i + 2] = p[2] - s * x + c * z; x = nor[i]!; z = nor[i + 2]!; nor[i] = c * x + s * z; nor[i + 2] = -s * x + c * z; }
+}
 /** Whatever is still done in one surface goes over to another, in the colour it had: a draw less for each. For surfaces that are even, or nearly. */
 export function merge(k: Kit, from: SurfaceId, to: SurfaceId) {
   const a = k.batches.get(from); if (!a) return; const b = batch(k, to), n = b.pos.length / 3, p = surfaceAlbedo(from), q = surfaceAlbedo(to), f = p.map((v, i) => v / q[i]!) as V3, g = surfaceOf(from).tile / surfaceOf(to).tile;
@@ -69,7 +75,7 @@ const beacon = (g: Kit, at: V3) => { lathe(g, "paint", at, [[0.085, 0], [0.085, 
 
 /** Wheel loader with forks on. It looks along +z from the middle of its wheels. About 7000 triangles. */
 export function drawLoader(g: Kit, p: V3, yaw: number) {
-  placed(g, p, yaw, () => {
+  stand(g, p, yaw, () => {
     const l = luck([0, 0, 0], 31), Y = 0xe2a51c, c = rgb(Y), dusty = (i: number, j: number): V3 => { const low = i % 12 > 5 ? 0.78 : 1; return [c[0] * low, c[1] * low * (low < 1 ? 1.02 : 1), c[2] * low * (low < 1 ? 1.3 : 1) + (j % 2) * 0.002]; };
     for (const e of [-1, 1]) for (const d of [-1.55, 1.45]) { tyre(g, e * 1.08, 0.82, d, 0.82, 0.58, Y, { lugs: true }); guard(g, ...(e > 0 ? [0.72, 1.4] : [-1.4, -0.72]) as V2, 0.82, d, 0.95, d < 0 ? 0.55 : 0.75, d < 0 ? 2.75 : 2.5, Y); }
     // engine cover, with its louvres, latches and grille
@@ -101,7 +107,7 @@ export function drawLoader(g: Kit, p: V3, yaw: number) {
 
 /** Old flatbed lorry, cab forward, looking along +z. The bed is empty: its load is put on afterwards. About 5500 triangles. */
 export function drawTruck(g: Kit, p: V3, yaw: number) {
-  placed(g, p, yaw, () => {
+  stand(g, p, yaw, () => {
     const l = luck([0, 0, 0], 32), C = 0x3f8088, c = rgb(C), IVORY = 0xe6e0cc, paint = (i: number, j: number): V3 => (i % 12 > 5 ? [c[0] * 0.75, c[1] * 0.68, c[2] * 0.62] : [c[0], c[1], c[2] + (j % 2) * 0.001]);
     for (const e of [-1, 1]) { tyre(g, e * 1.02, 0.52, 2.7, 0.52, 0.32, 0xc8c0ac); for (const d of [-2.7, -1.6]) { tyre(g, e * 1.06, 0.52, d, 0.52, 0.27, 0xc8c0ac); tyre(g, e * 0.74, 0.52, d, 0.52, 0.27, DARK, { plain: true, seg: 18 }); guard(g, ...(e > 0 ? [0.6, 1.23] : [-1.23, -0.6]) as V2, 0.52, d, 0.58, 0.35, 2.8, BLACK); } guard(g, ...(e > 0 ? [0.8, 1.21] : [-1.21, -0.8]) as V2, 0.52, 2.7, 0.62, 0.05, 3.1, blend(C, 0, 0.35));
       beam(g, [e * 0.45, 0.75, -3.95], [e * 0.45, 0.75, 3.3], 0.09, 0.24, 0x4a3a34); for (const [z, y0, y1] of [[-3.3, 0.2, 0.8]] as const) g.box("tyre", e * 0.98, y0, z, 0.52, y1 - y0, 0.02, { solid: false, bevel: 0, tint: 0x4a4a4a }); }
@@ -150,7 +156,7 @@ export function drawFlywheel(g: Kit, at: V3) {
 
 /** The wire saw: a motor on a carriage that backs away from the rock as the wire eats into it. Its own shape in its own frame, rails along z. */
 export function drawWireSaw(g: Kit, p: V3, yaw: number) {
-  placed(g, p, yaw, () => {
+  stand(g, p, yaw, () => {
     const l = luck([0, 0, 0], 33); for (const e of [-0.45, 0.45]) rail(g, [e, 0.05, -2.3], [e, 0.05, 2.3], 0x9aa3a8, 0.09); for (let i = 0; i < 6; i++) timber(g, l, [-0.72 + l(-0.05, 0.05), 0, -2.05 + i * 0.82], [0.72 + l(-0.05, 0.05), 0, -2.05 + i * 0.82], 0.17, 0.055, l.pick([0xffffff, 0xd8c8b4, 0xb8a898]));
     for (const e of [-1, 1]) { for (const d of [-0.1, 0.9]) flanged(g, [e * 0.45, 0.24, d], e, 0.1); beam(g, [e * 0.45, 0.36, -0.36], [e * 0.45, 0.36, 1.16], 0.12, 0.14, DARK); } for (const d of [-0.32, 1.12]) beam(g, [-0.5, 0.36, d], [0.5, 0.36, d], 0.1, 0.12, DARK);
     // casing, motor with its fins, belt cover

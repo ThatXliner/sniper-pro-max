@@ -2,9 +2,9 @@
 import type { Kit } from "../../kit";
 import { lathe, luck, lump, turned, type Luck } from "../../parts/hand";
 import { bottle, mug, posy, scrap, write } from "../../parts/odds";
-import { placed, rgb, skin, stick, type V2, type V3 } from "../../parts/mesh";
+import { rgb, skin, stick, type V2, type V3 } from "../../parts/mesh";
 import { notice } from "../../parts/street";
-import { beam, bolts, DARK, pane, pipe, plaque, RUST, STEEL, wheelish, YELLOW } from "./plant";
+import { beam, bolts, DARK, pane, pipe, plaque, RUST, stand, STEEL, wheelish, YELLOW } from "./plant";
 import { shard, timber } from "./stone";
 
 const BLACK = 0x1c1e20, PAPER = 0xf2eee2, UP: V3 = [0, 1, 0], show = { solid: false, soup: false } as const;
@@ -76,7 +76,7 @@ export function shedWalls(g: Kit) {
   // hose on a hook
   const c: V3 = [X - 0.08, 1.75, 13.2], loop: V3[] = []; for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI * 2 * 3, r = 0.27 + Math.sin(i * 1.3) * 0.015; loop.push([c[0] - (i / 40) * 0.09, c[1] + Math.cos(a) * r * 1.15 - 0.1, c[2] + Math.sin(a) * r]); } loop.push([X - 0.2, 1.1, 13.5], [X - 0.24, 0.4, 13.55], [X - 0.5, 0.03, 13.4], [X - 1.0, 0.03, 13.8]); pipe(g, loop, 0.018, 5, 0x3f7a4a); beam(g, [X + 0.04, 1.95, 13.2], [X - 0.2, 1.98, 13.2], 0.05, 0.05, DARK);
   // switchboard, with the pipes its wires go off in
-  placed(g, [0, 0, -0.4], 0, () => { g.box("paint", X - 0.04, 1.2, -6.3, 0.2, 1.0, 0.75, { solid: false, bevel: 0.015, tint: 0x8f9a9c }); pane(g, "tyre", [[X - 0.142, 1.24, -6.3], [X - 0.142, 1.24, -6.29], [X - 0.142, 2.16, -6.29], [X - 0.142, 2.16, -6.3]], N, BLACK); const T: [number, number][] = [[-6.62, 1.86], [-6.4, 1.86], [-6.51, 2.05]]; pane(g, "paint", T.map(([z, y]): V3 => [X - 0.143, y, z]), N, 0xe8c030); pane(g, "paint", [[X - 0.145, 2.0, -6.5], [X - 0.145, 1.94, -6.55], [X - 0.145, 1.94, -6.49]], N, BLACK); for (const [y, t] of [[1.45, 0x2f8a3a], [1.58, 0xb8281c]] as const) lathe(g, "paint", [X - 0.14, y, -6.12], [[0.03, 0], [0.03, 0.02], [0, 0.028]], { seg: 8, roll: Math.PI / 2, tint: t }); for (const z of [-6.5, -6.3, -6.1]) pipe(g, [[X - 0.02, 2.18, z], [X - 0.02, 4.3, z]], 0.02, 6, 0xa0a6a8); });
+  stand(g, [0, 0, -0.4], 0, () => { g.box("paint", X - 0.04, 1.2, -6.3, 0.2, 1.0, 0.75, { solid: false, bevel: 0.015, tint: 0x8f9a9c }); pane(g, "tyre", [[X - 0.142, 1.24, -6.3], [X - 0.142, 1.24, -6.29], [X - 0.142, 2.16, -6.29], [X - 0.142, 2.16, -6.3]], N, BLACK); const T: [number, number][] = [[-6.62, 1.86], [-6.4, 1.86], [-6.51, 2.05]]; pane(g, "paint", T.map(([z, y]): V3 => [X - 0.143, y, z]), N, 0xe8c030); pane(g, "paint", [[X - 0.145, 2.0, -6.5], [X - 0.145, 1.94, -6.55], [X - 0.145, 1.94, -6.49]], N, BLACK); for (const [y, t] of [[1.45, 0x2f8a3a], [1.58, 0xb8281c]] as const) lathe(g, "paint", [X - 0.14, y, -6.12], [[0.03, 0], [0.03, 0.02], [0, 0.028]], { seg: 8, roll: Math.PI / 2, tint: t }); for (const z of [-6.5, -6.3, -6.1]) pipe(g, [[X - 0.02, 2.18, z], [X - 0.02, 4.3, z]], 0.02, 6, 0xa0a6a8); });
   // fire extinguisher and a broom by the way in
   lathe(g, "paint", [26.28, 0.55, 21.2], [[0, 0], [0.075, 0.01], [0.08, 0.03], [0.08, 0.4], [0.05, 0.47], [0.025, 0.49], [0.025, 0.53], [0, 0.53]], { seg: 12, tint: (_, j) => (j > 4 ? rgb(BLACK) : rgb(0xc02a20)) }); pipe(g, [[26.28, 1.05, 21.2], [26.2, 1.1, 21.14], [26.16, 0.9, 21.12], [26.18, 0.68, 21.14]], 0.011, 5, BLACK, "tyre"); pane(g, "paint", [[26.2, 0.72, 21.23], [26.2, 0.72, 21.17], [26.2, 0.86, 21.17], [26.2, 0.86, 21.23]], N, PAPER); notice(g, l, [X, 1.5, 21.2], -Math.PI / 2, "FIRE", 0.36, 0xc02a20, PAPER);
   timber(g, l, [26.3, 0.1, 19.8], [26.5, 1.6, 19.72], 0.03, 0.03, 0xffffff, true); g.box("wood", 26.27, 0.06, 19.8, 0.06, 0.05, 0.42, { solid: false, bevel: 0 }); g.box("tyre", 26.27, 0, 19.8, 0.05, 0.07, 0.42, { solid: false, bevel: 0, tint: 0x8a7a50 });

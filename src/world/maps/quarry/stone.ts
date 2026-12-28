@@ -37,12 +37,15 @@ function bites(l: Luck, long: number, base: number, chip: number, often: number)
 
 /** Fills an outline that may be bitten into anywhere, by cutting off one corner at a time: 2 triangles fewer than it has points, and none of them folded over a bite the way a fan from the middle is. `id` is where point i of it went. */
 function fill(idx: number[], P: readonly V2[], id: (i: number) => number, turn: boolean) {
-  const cr = (a: V2, b: V2, c: V2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), left = P.map((_, i) => i), E = 1e-9; let i = 0, idle = 0;
-  while (left.length > 2 && idle < left.length) {
-    const n = left.length, h = left[(i + n - 1) % n]!, m = left[i % n]!, j = left[(i + 1) % n]!, a = P[h]!, b = P[m]!, c = P[j]!; let ear = cr(a, b, c) > E;
-    for (let q = 0; ear && q < n; q++) { const o = left[q]!; if (o === h || o === m || o === j) continue; const v = P[o]!; if (cr(a, b, v) > -E && cr(b, c, v) > -E && cr(c, a, v) > -E) ear = false; }
-    if (!ear) { i = (i + 1) % n; idle++; continue; }
-    if (turn) idx.push(id(h), id(j), id(m)); else idx.push(id(h), id(m), id(j)); left.splice(i % n, 1); i %= left.length; idle = 0;
+  const N = P.length, left: number[] = [], dents: number[] = [], E = 1e-9, put = (h: number, m: number, j: number) => { if (turn) idx.push(id(h), id(j), id(m)); else idx.push(id(h), id(m), id(j)); };
+  for (let m = 0; m < N; m++) { const a = P[m ? m - 1 : N - 1]!, b = P[m]!, c = P[m + 1 < N ? m + 1 : 0]!; left.push(m); if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) <= E) dents.push(m); }
+  if (!dents.length) { for (let i = 1; i + 1 < N; i++) put(0, i, i + 1); return; }
+  // only a point that's bent inwards can be in the way of a corner
+  for (let i = 0, idle = 0, n = N; n > 2 && idle < n; ) {
+    const h = left[i ? i - 1 : n - 1]!, m = left[i]!, j = left[i + 1 < n ? i + 1 : 0]!, a = P[h]!, b = P[m]!, c = P[j]!, ax = a[0], ay = a[1], bx = b[0], by = b[1], cx = c[0], cy = c[1]; let ear = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) > E;
+    for (let q = 0; ear && q < dents.length; q++) { const o = dents[q]!; if (o === h || o === m || o === j) continue; const x = P[o]![0], y = P[o]![1]; if ((bx - ax) * (y - ay) - (by - ay) * (x - ax) > -E && (cx - bx) * (y - by) - (cy - by) * (x - bx) > -E && (ax - cx) * (y - cy) - (ay - cy) * (x - cx) > -E) ear = false; }
+    if (!ear) { i = i + 1 < n ? i + 1 : 0; idle++; continue; }
+    put(h, m, j); left.splice(i, 1); n--; if (i >= n) i = 0; idle = 0;
   }
 }
 type Put = (x: number, y: number, out: number, nx: number, ny: number, n: number) => void;
