@@ -2,14 +2,25 @@
 import type { Kit } from "../../kit";
 import { beam, paint, prism, type Paint, type V2, type V3 } from "../../parts/forms";
 import type { Land } from "../../parts/ground";
+import { instead } from "../../parts/hand";
 import { place } from "../../parts/plan";
 import { catwalk, landing, rail, stairs, takeoff } from "../../parts/ways";
 import { shade } from "../../steelwork";
+import { drystone, leg, vault } from "./detail";
 
 type Ground = Pick<Land, "y">;
 /** A dry-stone wall over uneven ground, cheap enough to have half a kilometre of. */
 export function dyke(k: Kit, land: Ground, line: V2[], high = 1.05) {
-  for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i]!, line[i + 1]!], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 1.5)); for (let j = 0; j < n; j++) { const p = [a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n] as V2, q = [a[0] + ((b[0] - a[0]) * (j + 1)) / n, a[1] + ((b[1] - a[1]) * (j + 1)) / n] as V2, y0 = land.y(...p), y1 = land.y(...q), l = L / n; place(k, { x: p[0], y: y0, z: p[1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) }, () => { prism(k, paint("rubbleWall", shade(0xf0e8dc, k.rand(0.92, 1.05))), "x", -0.22, 0.22, [[0, -0.5], [0, high - 0.12], [l, y1 - y0 + high - 0.12], [l, y1 - y0 - 0.5]]); { const u = 0.5; k.box("greyRock", 0, (y1 - y0) * u + high - 0.14, l * u, 0.52, k.rand(0.15, 0.24), l - 0.02, { yaw: k.rand(-0.07, 0.07), solid: false, bevel: 0, tint: shade(0xf0ece4, k.rand(0.85, 1.05)) }); } }); } }
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [a, b] = [line[i]!, line[i + 1]!], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 1.5)), l = L / n;
+    for (let j = 0; j < n; j++) {
+      const p = [a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n] as V2, q = [a[0] + ((b[0] - a[0]) * (j + 1)) / n, a[1] + ((b[1] - a[1]) * (j + 1)) / n] as V2, y0 = land.y(...p), y1 = land.y(...q), up = y1 - y0;
+      place(k, { x: p[0], y: y0, z: p[1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) }, () => {
+        let tint = 0; instead(k, () => { prism(k, paint("rubbleWall", (tint = shade(0xf0e8dc, k.rand(0.92, 1.05)))), "x", -0.22, 0.22, [[0, -0.5], [0, high - 0.12], [l, up + high - 0.12], [l, up - 0.5]]); k.box("greyRock", 0, up * 0.5 + high - 0.14, l * 0.5, 0.52, k.rand(0.15, 0.24), l - 0.02, { yaw: k.rand(-0.07, 0.07), solid: false, bevel: 0, tint: shade(0xf0ece4, k.rand(0.85, 1.05)) }); },
+          (g) => drystone(g, l, up, high, tint, (i * 3.7 + j * l) % 40, [!i && !j, i + 2 === line.length && j === n - 1]));
+      });
+    }
+  }
 }
 
 export const DECK = 20, GALLERY = 12, BAY = 14.5, HALF = 4.4, WALL = 121;
@@ -24,10 +35,10 @@ export function viaduct(k: Kit, land: Land) {
   for (let i = 0; i < 7; i++) {
     const z = BAY * (i + 0.5), foot = Math.min(land.y(4, z), land.y(-4, z), land.y(0, z)) - 1.2, r = (BAY - T * 2) / 2, mid = BAY * i;
     // a pier is two legs, with a way through between them
-    for (const e of [-1, 1]) { prism(k, m(z), "z", z - T, z + T, [[e * 1.55, foot], [e * (HALF + 0.9), foot], [e * HALF, SPRING], [e * 1.55, SPRING]]); k.box("blocks", e * 3.1, foot, z, 4.7, Math.max(1.9, 2.4), T * 2 + 0.8, { bevel: 0.04, tint: 0xc4c8d2 }); k.box(PALE.surf, e * (HALF - 1.42), SPRING - 0.32, z, 3.3, 0.34, T * 2 + 0.6, { tint: PALE.tint }); }
+    for (const e of [-1, 1]) { instead(k, () => prism(k, m(z), "z", z - T, z + T, [[e * 1.55, foot], [e * (HALF + 0.9), foot], [e * HALF, SPRING], [e * 1.55, SPRING]]), (g) => leg(g, m(z), [e * 1.55, e * (HALF + 0.9), e * 1.55, e * HALF], z - T, z + T, foot, SPRING - 0.3, foot + 1.2)); k.box("blocks", e * 3.1, foot, z, 4.7, Math.max(1.9, 2.4), T * 2 + 0.8, { bevel: 0.04, tint: 0xc4c8d2 }); k.box(PALE.surf, e * (HALF - 1.42), SPRING - 0.32, z, 3.3, 0.34, T * 2 + 0.6, { tint: PALE.tint }); }
     k.slab(STONE.surf, -1.6, 1.6, GALLERY + 2.7, SPRING + 2.4, z - T, z + T, { bevel: 0, tint: STONE.tint }); for (let j = 0; j < 2; j++) k.slab(STONE.surf, j ? -HALF : 1.55, j ? -1.55 : HALF, SPRING, SPRING + 2.4, z - T, z + T, { bevel: 0, tint: STONE.tint });
     // the arch on this side of the pier's bay
-    const spans = i ? [mid] : [0], N = 12; for (const c of spans) { const from = i ? 0 : N / 2, at = (n: number): V2 => { const a = Math.PI * (1 - n / N); return [c + Math.cos(a) * r, SPRING + Math.sin(a) * (CROWN - SPRING)]; }; for (let n = from; n < N; n++) { const [p, q] = [at(n), at(n + 1)]; const tone = m(c + (n > 5 ? 3 : 0)), top: V2[] = [[q[0], DECK - 0.45], [p[0], DECK - 0.45]], clear = GALLERY + 2.7; if (Math.min(p[1], q[1]) > clear) prism(k, tone, "x", -HALF, HALF, [p, q, ...top]); else { for (const e of [-1, 1]) prism(k, tone, "x", e * 1.55, e * HALF, [p, q, ...top]); prism(k, tone, "x", -1.55, 1.55, [[p[0], Math.max(p[1], clear)], [q[0], Math.max(q[1], clear)], ...top]); } } arch(k, c, r, i ? 0 : 0.5); }
+    const c = i ? mid : 0, N = 12; instead(k, () => { const from = i ? 0 : N / 2, at = (n: number): V2 => { const a = Math.PI * (1 - n / N); return [c + Math.cos(a) * r, SPRING + Math.sin(a) * (CROWN - SPRING)]; }; for (let n = from; n < N; n++) { const [p, q] = [at(n), at(n + 1)]; const tone = m(c + (n > 5 ? 3 : 0)), top: V2[] = [[q[0], DECK - 0.45], [p[0], DECK - 0.45]], clear = GALLERY + 2.7; if (Math.min(p[1], q[1]) > clear) prism(k, tone, "x", -HALF, HALF, [p, q, ...top]); else { for (const e of [-1, 1]) prism(k, tone, "x", e * 1.55, e * HALF, [p, q, ...top]); prism(k, tone, "x", -1.55, 1.55, [[p[0], Math.max(p[1], clear)], [q[0], Math.max(q[1], clear)], ...top]); } } arch(k, c, r, i ? 0 : 0.5); }, (g) => vault(g, { c, r, spring: SPRING, crown: CROWN, top: DECK - 0.45, half: HALF, gate: 1.55, clear: GALLERY + 2.7, whole: i > 0, stone: m(c), pale: PALE }));
     for (const e of [-1, 1]) { k.box(PALE.surf, e * (HALF + 0.12), SPRING + 0.02, z, 0.3, DECK - SPRING + 0.5, 1.5, { solid: false, tint: shade(PALE.tint, 0.96) }); }
     k.slab(STONE.surf, -HALF, HALF, SPRING + 2.38, DECK - 0.45, z - T, z + T, { bevel: 0, tint: STONE.tint });
   }
@@ -52,7 +63,7 @@ function stair(k: Kit, land: Land) {
   for (let i = 0; i < levels; i++) {
     const up = i % 2 ? -1 : 1, x = up > 0 ? (mid + x1) / 2 : (x0 + mid) / 2, foot = up > 0 ? z0 + end : z1 - end; stairs(k, x, Y(i), foot, up > 0 ? "z+" : "z-", (x1 - x0) / 2 - 0.15, rise, { kind: "open", run, rails: [1, -1], rail: "wood", m: paint("woodLight", 0xd0b090) });
     const [a, b] = up > 0 ? [z1 - end, z1] : [z0, z0 + end], y = Y(i + 1), out = i === 2 || i === 4; landing(k, x0, x1, y, a, b, { kind: "wood", rails: ["x1", up > 0 ? "z1" : "z0", ...(out ? [] : ["x0" as const])], rail: "wood" });
-    for (const e of [x0, x1]) { beam(k, wood, [e, Y(i) + 0.2, z0 + end], [e, y - 0.2, z1 - end], 0.1, 0.14); beam(k, wood, [e, Y(i) + 0.2, z1 - end], [e, y - 0.2, z0 + end], 0.1, 0.14); }
+    for (const e of [x0 + 0.17, x1]) { beam(k, wood, [e, Y(i) + 0.2, z0 + end], [e, y - 0.2, z1 - end], 0.1, 0.14); beam(k, wood, [e, Y(i) + 0.2, z1 - end], [e, y - 0.2, z0 + end], 0.1, 0.14); }
   }
   // the top landing stops short of the last flight, which needs the air
   rail(k, [mid, DECK, z1 - end], [x0, DECK, z1 - end], "wood");
