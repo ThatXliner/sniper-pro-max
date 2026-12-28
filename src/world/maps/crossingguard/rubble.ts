@@ -5,12 +5,10 @@ import { luck, near, pare, turned, type Luck } from "../../parts/hand";
 import { clamp, mix, noise, rgb } from "../../parts/mesh";
 import { duck, mug, scrap } from "../../parts/odds";
 import { flat } from "../../shapes";
+import { buried } from "./thin";
 
 export type Height = (x: number, z: number) => number;
 const BRICK = [0xb8a888, 0xa89470, 0xd0b48c, 0x8c7c64, 0xc8c0a8, 0xb09c74], DUST = 0xe6dccc;
-
-/** Leaves out what faces down into a heap, or onto the road, however it's lying. Round a whole heap and not each brick, since `pare` counts every surface on the map before it starts. */
-const sunk = (g: Kit, make: () => void) => pare(g, make, (_x, y) => y < -0.25);
 
 /** One brick, a whole one or most of one. */
 export function brick(g: Kit, l: Luck, p: V3, yaw = l(0, 6), pitch = l(-0.35, 0.35), roll = l(-0.35, 0.35), tint = near(l, l.pick(BRICK), 0.12)) { g.box("rosePlaster", p[0], p[1], p[2], l.one(3) ? l(0.09, 0.15) : 0.215, 0.068, 0.102, { solid: false, bevel: 0, tint, yaw, pitch, roll }); }
@@ -36,24 +34,26 @@ export function spill(g: Kit, x: [number, number], z: [number, number], y: Heigh
   // settled rather than poured: ridges and pockets, white where it's plaster and red where it's brick
   const rough: Height = (u, v) => { const q = how(u, v); return y(u, v) + (q > 0.04 && q < 0.96 ? 0.34 * (noise(u * 1.7 + wash, v * 1.7) - 0.62) + 0.12 * (noise(u * 4.1, v * 4.1 + wash) - 0.5) : 0); };
   g.field("soil", { x0: x[0], z0: z[0], step: e, nx, nz }, rough, (u, v) => { const c = 1.1 + 1.5 * noise(u * 1.9 + wash, v * 1.9), r = clamp((noise(u * 0.8 + 40, v * 0.8 + wash) - 0.35) * 2.2) * 0.5; return [0, 1, 2].map((i) => mix(base[i]!, red[i]!, r) * c * [0.92, 1.12, 1.4][i]!) as V3; }, { solid: false, skip: (u, v) => Math.max(how(u, v), how(u + e, v), how(u, v + e), how(u + e, v + e)) < 0.015 });
-  const place = (n: number, lo: number, hi: number, make: (p: V3, i: number) => void) => { for (let i = 0; i < n; i++) for (let t = 0; t < 6; t++) { const u = l(...x), v = l(...z), q = how(u, v); if (q <= lo || q >= hi) continue; make([u, rough(u, v), v], i); break; } }, area = (x[1] - x[0]) * (z[1] - z[0]), faced = () => (l.one(3) ? paint("limewash", near(l, DUST)) : l.pick(papers));
-  sunk(g, () => {
+  // as it's drawn: flat between the corners of its grid, so things lie on it and don't hang over a dip that isn't there
+  const lies: Height = (u, v) => { const a = (u - x[0]) / e, b = (v - z[0]) / e, i = Math.floor(a), j = Math.floor(b), s = a - i, t = b - j, h = (p: number, q: number) => rough(x[0] + p * e, z[0] + q * e), h0 = h(i, j), h1 = h(i + 1, j + 1); return t > s ? h0 + t * (h(i, j + 1) - h0) + s * (h1 - h(i, j + 1)) : h0 + s * (h(i + 1, j) - h0) + t * (h1 - h(i + 1, j)); };
+  const place = (n: number, lo: number, hi: number, make: (p: V3, i: number) => void) => { for (let i = 0; i < n; i++) for (let t = 0; t < 6; t++) { const u = l(...x), v = l(...z), q = how(u, v); if (q <= lo || q >= hi) continue; make([u, lies(u, v), v], i); break; } }, area = (x[1] - x[0]) * (z[1] - z[0]), faced = () => (l.one(3) ? paint("limewash", near(l, DUST)) : l.pick(papers));
+  buried(g, lies, () => {
     // bricks lie in drifts, thin on the ridges
-    place(Math.round(area * 1.55), 0.004, 0.95, (p) => { if (noise(p[0] * 0.9 + wash, p[2] * 0.9) > 0.34) brick(g, l, [p[0], p[1] - l(0.0, 0.04), p[2]], l(0, 6), l(-0.7, 0.7), l(-0.7, 0.7)); });
+    place(Math.round(area * 1.55), 0.004, 0.95, (p) => { if (noise(p[0] * 0.9 + wash, p[2] * 0.9) > 0.34) brick(g, l, [p[0], p[1] - l(0.02, 0.06), p[2]], l(0, 6), l(-0.7, 0.7), l(-0.7, 0.7)); });
     // and lumps of wall stand out of it at every size, sunk to about the middle, most of them bare brick or dust
-    place(Math.round(area * 0.95), 0.03, 0.96, (p) => { const r = 0.13 + 0.29 * l() ** 2, m = l(); chunk(g, l, [p[0], p[1] + r * l(-0.05, 0.22), p[2]], r, r * l(0.4, 0.7), m < 0.45 ? paint("oldBrick", near(l, 0xe0c8b8, 0.14)) : m < 0.75 ? paint("limewash", near(l, DUST, 0.12)) : faced(), [l(0, 6), l(-1.9, -0.2), l(0, 6)], l.one(4) ? paint("concrete", near(l, 0xd8ccc0)) : paint("oldBrick", near(l, 0xf0e0d4, 0.12))); });
-    place(Math.round(area * 0.07), 0.05, 0.9, (p) => plank(g, l, [p[0], p[1] + 0.02, p[2]]));
+    place(Math.round(area * 0.95), 0.03, 0.96, (p) => { const r = 0.13 + 0.29 * l() ** 2, m = l(); chunk(g, l, [p[0], p[1] + r * l(-0.25, 0.05), p[2]], r, r * l(0.4, 0.7), m < 0.45 ? paint("oldBrick", near(l, 0xe0c8b8, 0.14)) : m < 0.75 ? paint("limewash", near(l, DUST, 0.12)) : faced(), [l(0, 6), l(-1.9, -0.2), l(0, 6)], l.one(4) ? paint("concrete", near(l, 0xd8ccc0)) : paint("oldBrick", near(l, 0xf0e0d4, 0.12))); });
+    place(Math.round(area * 0.07), 0.05, 0.9, (p) => plank(g, l, [p[0], p[1] - 0.02, p[2]]));
   });
   place(Math.round(area * 0.05), 0.02, 0.9, (p) => sheet(g, l, [p[0], p[1] + 0.03, p[2]], near(l, l.pick([0xe8dcc0, 0xd8b8a8, 0xb8ccd0]))));
   if (area < 60) return;
   // a shelf's worth of somebody's things
-  place(4, 0.1, 0.9, (p) => book(g, l, [p[0], p[1] + 0.02, p[2]])); place(1, 0.2, 0.8, (p) => duck(g, [p[0], p[1] + 0.02, p[2]], l(0, 6), 1.3)); place(1, 0.1, 0.8, (p) => mug(g, p, l));
-  place(1, 0.3, 0.8, (p) => { const yaw = l(0, 6), { put, way } = turned([p[0], p[1] + 0.1, p[2]], yaw, -1.2, l(-0.3, 0.3)), b = (u: number, v: number, w: number, h: number, t: number) => { const q = [[u, v], [u + w, v], [u + w, v + h], [u, v + h]] as V2[]; flat(g, "paint", q.map(([a, c]) => put([a, c, 0.02])), t, false); }; g.poly("wood", ([[-0.32, -0.24], [0.32, -0.24], [0.32, 0.24], [-0.32, 0.24]] as V2[]).map(([a, c]) => put([a, c, 0.012])), way([0, 0, 1]), [[0, 0], [0.6, 0], [0.6, 0.4], [0, 0.4]], 0xd8a850, false, false); b(-0.27, -0.19, 0.54, 0.38, 0x8aa8b0); b(-0.27, -0.19, 0.54, 0.13, 0x5a7a4a); b(0.05, -0.08, 0.14, 0.12, 0xe8e0cc); });
+  place(4, 0.1, 0.9, (p) => book(g, l, [p[0], p[1] - 0.02, p[2]])); place(1, 0.2, 0.8, (p) => duck(g, [p[0], p[1] + 0.02, p[2]], l(0, 6), 1.3)); place(1, 0.1, 0.8, (p) => mug(g, p, l));
+  place(1, 0.3, 0.8, (p) => { const yaw = l(0, 6), { put, way } = turned([p[0], p[1] + 0.04, p[2]], yaw, -1.2, l(-0.3, 0.3)), b = (u: number, v: number, w: number, h: number, t: number, over = 0) => { const q = [[u, v], [u + w, v], [u + w, v + h], [u, v + h]] as V2[]; flat(g, "paint", q.map(([a, c]) => put([a, c, 0.02 + over])), t, false); }; g.poly("wood", ([[-0.32, -0.24], [0.32, -0.24], [0.32, 0.24], [-0.32, 0.24]] as V2[]).map(([a, c]) => put([a, c, 0.012])), way([0, 0, 1]), [[0, 0], [0.6, 0], [0.6, 0.4], [0, 0.4]], 0xd8a850, false, false); b(-0.27, -0.19, 0.54, 0.38, 0x8aa8b0); b(-0.27, -0.19, 0.54, 0.13, 0x5a7a4a, 0.004); b(0.05, -0.08, 0.14, 0.12, 0xe8e0cc, 0.008); });
 }
 
 /** Bits in the road: most of it bricks, with plaster, paper and slates. `at` says where the ground is. */
 export function strewn(g: Kit, spots: V2[], at: Height, papers: Paint[]) {
-  sunk(g, () => spots.forEach(([x, z], i) => { const l = luck([x, 0, z], (g.mirrored ? 60 : 50) + i), p: V3 = [x, at(x, z), z], kind = l();
+  buried(g, at, () => spots.forEach(([x, z], i) => { const l = luck([x, 0, z], (g.mirrored ? 60 : 50) + i), p: V3 = [x, at(x, z), z], kind = l();
     if (kind < 0.5) { const n = l.one(4) ? 3 : 1; for (let j = 0; j < n; j++) { const q: V3 = [x + l(-0.3, 0.3) * (n > 1 ? 1 : 0), 0, z + l(-0.3, 0.3) * (n > 1 ? 1 : 0)]; q[1] = at(q[0], q[2]) - 0.008; brick(g, l, q, l(0, 6), l(-0.06, 0.06), l(-0.06, 0.06)); } }
     else if (kind < 0.68) { const r = l(0.07, 0.2); chunk(g, l, [x, p[1] + 0.03, z], r, l(0.04, 0.09), l.one(3) ? l.pick(papers) : paint("limewash", near(l, DUST)), [l(0, 6), l(-1.6, -1.45), l(0, 6)]); }
     else if (kind < 0.8) sheet(g, l, [x, p[1] + 0.012, z], near(l, l.pick([0xf0e8d4, 0xd8d0b8, 0xc8d4d8])));

@@ -2,12 +2,13 @@
 import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 import { balcony, mass, STYLES, type Style } from "../../parts/buildings";
-import { beam, IRON, on, paint, pole, prism, spot, STONE, type Face, type Paint, type Rect, type V3 } from "../../parts/forms";
+import { beam, IRON, on, paint, pole, prism, spot, STONE, type Face, type Paint, type Rect, type V2, type V3 } from "../../parts/forms";
 import { instead, luck, near, seen } from "../../parts/hand";
 import { crock } from "../../parts/odds";
 import { colonnade } from "../../parts/masonry";
 import { tank } from "../../parts/steel";
 import { flat } from "../../shapes";
+import { capped } from "./thin";
 import { shade as shadeOf } from "../../steelwork";
 
 const bare = (st: Style, o: Partial<Style>): Style => ({ ...st, ...o, window: { ...st.window, ...o.window } });
@@ -16,7 +17,8 @@ const bare = (st: Style, o: Partial<Style>): Style => ({ ...st, ...o, window: { 
 export function bar(k: Kit, [x0, x1, z0, z1]: Rect, y: number, out: number, south: boolean) {
   const low = bare(STYLES.townhouse, { wall: paint(south ? "limewash" : "tanBrick", south ? 0xe8d8b8 : 0xf4e4d8), quoins: false, crown: undefined, roof: { kind: "flat", m: paint("tarRoof") }, window: { kind: "shop", w: 2.2, h: 1.9, sill: 0.55, every: 4 } });
   const up = south ? bare(STYLES.timbered, { storey: 3.2, base: undefined, crown: undefined, roof: { kind: "flat", m: paint("terracotta", 0xf0d0c0) }, window: { ...STYLES.timbered.window, boxes: 0, every: 3.4 } }) : bare(STYLES.tenement, { storey: 3.2, base: undefined, wall: paint("tanBrick", 0xf4e4d8), arch: true, roof: { kind: "flat", m: paint("terracotta", 0xf0d0c0) }, window: { ...STYLES.tenement.window, w: 0.95, h: 1.8, sill: 0.6, every: 2.8 } });
-  const below = mass(k, { x0, x1, z0, z1, y, floors: 1, style: low, faces: ["x-", "x+", "z-", "z+"], doors: [["z-", (x0 + x1) / 2, 0, { w: 2, shut: true }]] });
+  // no roof to see on the ground floor, since the upstairs stands on all of it
+  let below!: ReturnType<typeof mass>; capped(k, y + 3.2, () => { below = mass(k, { x0, x1, z0, z1, y, floors: 1, style: low, faces: ["x-", "x+", "z-", "z+"], doors: [["z-", (x0 + x1) / 2, 0, { w: 2, shut: true }]] }); });
   colonnade(k, "z-", out + 0.28, x0 + 0.3, x1 - 0.3, y, { bay: 2.9, high: 2.3, top: 3.2, m: low.wall, thick: 0.5 });
   const above = mass(k, { x0, x1, z0: out, z1, y: y + 3.2, floors: 1, style: up, faces: ["x-", "x+", "z-", "z+"] });
   // the room on the roof, set back at the corner
@@ -31,13 +33,14 @@ export function across(k: Kit, [x0, x1, z0, z1]: Rect, y: number, south: boolean
 }
 /** A round turret on a corner, from the first floor up past the roof. */
 export function turret(k: Kit, x: number, y: number, z: number, r: number, high: number, wall: Paint, cone: Paint) {
-  const trim = paint("limewash", STONE); k.cyl(trim.surf, x, y - 0.9, z, 0.35, r, 0.9, 20, { tint: trim.tint }); k.cyl(wall.surf, x, y, z, r, r, high, 20, { tint: wall.tint }); for (const h of [0, 3.4, high - 0.3]) k.cyl(trim.surf, x, y + h, z, r + 0.12, r + 0.12, 0.2, 20, { solid: false, tint: trim.tint });
+  const trim = paint("limewash", STONE); k.cyl(trim.surf, x, y - 0.9, z, 0.35, r, 0.9, 20, { tint: trim.tint }); k.cyl(wall.surf, x, y, z, r, r, high, 20, { tint: wall.tint }); for (const h of [0, 3.4, high - 0.3]) { const ring = (g: Kit, v: number) => g.cyl(trim.surf, x, v, z, r + 0.12, r + 0.12, 0.2, 20, { solid: false, tint: trim.tint }); if (h) ring(k, y + h); else /* a hair lower than the wall it goes round */ instead(k, () => ring(k, y), (g) => ring(g, y - 0.012)); }
   k.cyl(cone.surf, x, y + high, z, r + 0.4, 0.05, r * 2.1, 20, { tint: cone.tint }); k.cyl("enamel", x, y + high + r * 2.1 - 0.1, z, 0.03, 0.02, 1.1, 6, { solid: false, tint: 0xd8b04a });
-  for (let h = 0.75; h < high - 1.8; h += 3.4) for (let i = 0; i < 5; i++) { const a = -Math.PI * (0.9 - i * 0.2), c = Math.cos(a), s = Math.sin(a); for (const [surf, w, e, d, t] of [["limewash", 0.86, 1.86, 0, STONE], ["pane", 0.62, 1.6, 0.05, 0xffffff]] as const) k.box(surf, x + c * (r * 0.985 + d), y + h + (1.86 - e) / 2, z + s * (r * 0.985 + d), w, e, 0.08, { yaw: Math.PI / 2 - a, solid: false, bevel: 0, tint: t }); seen(k, (g) => sash(g, [x + c * r * 0.985, y + h + 0.13, z + s * r * 0.985], a, Math.round(h) + i)); }
+  for (let h = 0.75; h < high - 1.8; h += 3.4) for (let i = 0; i < 5; i++) { const a = -Math.PI * (0.9 - i * 0.2), c = Math.cos(a), s = Math.sin(a); const lit = (g: Kit, surf: "limewash" | "pane", w: number, e: number, d: number, t: number) => g.box(surf, x + c * (r * 0.985 + d), y + h + (1.86 - e) / 2, z + s * (r * 0.985 + d), w, e, 0.08, { yaw: Math.PI / 2 - a, solid: false, bevel: 0, tint: t }); lit(k, "limewash", 0.86, 1.86, 0, STONE);
+    /* the glass lies in the frame, not on it */ instead(k, () => lit(k, "pane", 0.62, 1.6, 0.05, 0xffffff), (g) => flat(g, "pane", ([[0.31, 0], [-0.31, 0], [-0.31, 1.6], [0.31, 1.6]] as V2[]).map(([u, v]): V3 => [x + c * (r * 0.985 + 0.046) - s * u, y + h + 0.13 + v, z + s * (r * 0.985 + 0.046) + c * u]), 0xffffff, false)); seen(k, (g) => sash(g, [x + c * r * 0.985, y + h + 0.13, z + s * r * 0.985], a, Math.round(h) + i)); }
 }
 /** What makes a dark pane a window: bars, a sill with a pot on it, and curtains somebody drew. `a` is the way it looks. */
 function sash(g: Kit, p: V3, a: number, n: number) {
-  const l = luck(p, n), c = Math.cos(a), s = Math.sin(a), at = (u: number, v: number, o: number): V3 => [p[0] + c * (0.09 + o) - s * u, p[1] + v, p[2] + s * (0.09 + o) + c * u], quad = (surf: "limewash" | "cloth" | "paint", u0: number, u1: number, v0: number, v1: number, o: number, t: number) => flat(g, surf, [at(u1, v0, o), at(u0, v0, o), at(u0, v1, o), at(u1, v1, o)], t, false), W = 0.31, H = 1.6;
+  const l = luck(p, n), c = Math.cos(a), s = Math.sin(a), at = (u: number, v: number, o: number): V3 => [p[0] + c * (0.047 + o) - s * u, p[1] + v, p[2] + s * (0.047 + o) + c * u], quad = (surf: "limewash" | "cloth" | "paint", u0: number, u1: number, v0: number, v1: number, o: number, t: number) => flat(g, surf, [at(u1, v0, o), at(u0, v0, o), at(u0, v1, o), at(u1, v1, o)], t, false), W = 0.31, H = 1.6;
   for (const e of [-1, 1]) if (!l.one(5)) { const w = l(0.08, 0.22), t = near(l, 0xd8c0a0, 0.15); quad("cloth", e > 0 ? W - w : -W, e > 0 ? W : -W + w, 0.02, H, 0.006, t); } quad("paint", -0.016, 0.016, 0, H, 0.014, 0xe8dcc8); for (const v of [0.4, 0.8, 1.2]) quad("paint", -W, W, v - 0.014, v + 0.014 + (v === 0.8 ? 0.03 : 0), 0.013, 0xe8dcc8);
   g.box("limewash", ...at(0, -0.15, -0.03), 0.84, 0.06, 0.13, { yaw: Math.PI / 2 - a, solid: false, bevel: 0, tint: STONE }); if (l.one(4)) crock(g, "planter", at(l(-0.2, 0.2), -0.09, -0.02), 0.045, 0.1, l, { seg: 7 });
 }
@@ -54,7 +57,7 @@ export function crest(k: Kit, x: number, z: number, y: number, w: number, m: Pai
 /** Another floor, as far as it got: columns with their rods showing, beams, and half a slab. */
 export function unfinished(k: Kit, [x0, x1, z0, z1]: Rect, y: number) {
   const C = paint("concrete", 0xe0d8cc), H = 2.9, xs = [x0 + 0.2, (x0 + x1) / 2, x1 - 0.2], zs = [z0 + 0.2, z1 - 0.2];
-  for (const x of xs) for (const z of zs) { k.box(C.surf, x, y, z, 0.36, H, 0.36, { tint: C.tint, bevel: 0.02 }); if (x === xs[2]) for (const [a, b] of [[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]] as const) pole(k, paint("rust"), [x + a, y + H, z + b], [x + a * 1.8, y + H + 0.9, z + b * 1.4], 0.015); }
+  for (const x of xs) for (const z of zs) { k.box(C.surf, x, y, z, 0.36, H, 0.36, { tint: C.tint, bevel: 0.02, draw: { max: [0, -0.03, 0] } }); if (x === xs[2]) for (const [a, b] of [[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]] as const) pole(k, paint("rust"), [x + a, y + H, z + b], [x + a * 1.8, y + H + 0.9, z + b * 1.4], 0.015); }
   for (const z of zs) beam(k, C, [x0, y + H - 0.16, z], [x1, y + H - 0.16, z], 0.3, 0.32, true); for (const x of xs) beam(k, C, [x, y + H - 0.16, z0], [x, y + H - 0.16, z1], 0.3, 0.32, true); k.slab(C.surf, x0 - 0.15, xs[1]! + 0.4, y + H, y + H + 0.16, z0 - 0.15, z1 + 0.15, { tint: C.tint, bevel: 0.02 });
   for (let i = 0; i < 4; i++) k.slab("blocks", x0 + 0.4, xs[1]! - 0.2 - i * 0.5, y + i * 0.24, y + (i + 1) * 0.24, z1 - 0.3, z1 - 0.1, { bevel: 0.01, tint: 0xd0c8c0 });
 }

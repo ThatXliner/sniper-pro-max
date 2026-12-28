@@ -1,5 +1,7 @@
 /** Takes away the faces in Crossing Guard that nobody can get to see, which pays for the small things people do. The bake and everybody's feet keep them. */
 import type { Kit } from "../../kit";
+import { IRON } from "../../parts/forms";
+import { sizes, squeeze } from "../../parts/hand";
 import type { SurfaceId } from "../../surfaces";
 
 export interface Thin { min: readonly number[]; max: readonly number[]; /** which way the sun is, which still needs the faces it lands on */ sun: readonly number[]; /** houses: x from and to, z from and to, and how thick their walls are. What's flat against a wall has its back to it */ houses: readonly (readonly [number, number, number, number, number])[]; /** the highest floor at or under this spot. Null where nothing goes */ floor: (x: number, y: number, z: number) => number | null }
@@ -8,9 +10,43 @@ const EYES = 0.4;
 /** What enough of faces the wrong way to be worth going over. Everything else on the map is twice the triangles for a quarter of the gain. */
 const WORTH: readonly SurfaceId[] = ["enamel", "wood", "limewash", "woodLight", "pane", "parquet", "tyre", "roof"];
 
-/** Boxes get square edges where a rounded one would never show: across the wall round the map, and on bars so thin the rounding is a centimetre and a half. Feet and the bake always had square ones. */
+/** Boxes get square edges where a rounded one would never show: across the wall round the map, and on bars so thin the rounding is a centimetre and a half. Feet and the bake always had square ones. Of the square ones, only the sides that show are drawn. */
 export function square(k: Kit, x0: number, x1: number, z1: number) {
-  const box = k.box.bind(k); k.box = (s, x, y, z, w, h, d, o = {}) => box(s, x, y, z, w, h, d, o.bevel !== 0 && (Math.min(o.bevel ?? 0.025, w / 4, h / 4, d / 4) < (s === "enamel" || Math.min(w, h, d) * 6 < Math.max(w, h, d) ? 0.0165 : 0.0105) || Math.abs(z) > z1 || x < x0 || x > x1) ? { ...o, bevel: 0 } : o);
+  const box = k.box.bind(k); k.box = (s, x, y, z, w, h, d, o = {}) => {
+    const far = Math.abs(z) > z1 || x < x0 || x > x1, plain = o.bevel === 0 || far || Math.min(o.bevel ?? 0.025, w / 4, h / 4, d / 4) < (s === "enamel" || Math.min(w, h, d) * 6 < Math.max(w, h, d) ? 0.0165 : 0.0105);
+    box(s, x, y, z, w, h, d, plain && o.bevel !== 0 ? { ...o, bevel: 0 } : o); if (!plain || o.yaw || o.pitch || o.roll) return;
+    const thinX = w < d, bar = !o.solid && Math.min(w, d) < 0.1; let drop = 0;
+    // the dark behind a shut window is packed in between the glass and the room
+    if (o.tint === 0x333333 && Math.min(w, d) < 0.4 && o.bevel === 0) drop |= thinX ? 0b111100 : 0b001111;
+    // a sheet of glass has no edges in a frame
+    else if (s === "pane" && Math.min(w, d) <= 0.051) drop |= thinX ? 0b111100 : 0b001111;
+    // window bars end in the frame, and the frame in the wall
+    else if (s === "enamel" && bar && o.tint !== IRON && o.solid === false) { if (h < 0.09 && Math.max(w, d) > 0.3) drop |= thinX ? 0b110000 : 0b000011; else if (h > 0.5 && Math.max(w, d) < 0.09) drop |= 0b001100; }
+    // the stone round a window has more stone above it and a sill below
+    else if (s === "limewash" && bar && o.solid === false && h > 0.6 && Math.max(w, d) < 0.15) drop |= 0b001100;
+    // across the wall round the map you only see one side of anything
+    if (z > z1) drop |= 0b010000; else if (z < -z1) drop |= 0b100000; if (x > x1) drop |= 0b000001;
+    if (drop) without(k, s, drop);
+  };
+}
+/** Takes sides off the square box that was drawn last. One bit for each, lowest first: x+, x-, y+, y-, z+, z-. */
+function without(k: Kit, s: SurfaceId, drop: number) {
+  const b = k.batches.get(s)!, v = b.pos.length / 3 - 24, i = b.idx.length - 36; let n = 0;
+  for (let f = 0; f < 6; f++) { if (drop & (1 << f)) continue; if (n < f) for (let c = 0; c < 4; c++) { for (let j = 0; j < 3; j++) for (const a of [b.pos, b.nor, b.col]) a[(v + n * 4 + c) * 3 + j] = a[(v + f * 4 + c) * 3 + j]!; for (let j = 0; j < 2; j++) b.uv[(v + n * 4 + c) * 2 + j] = b.uv[(v + f * 4 + c) * 2 + j]!; } n++; }
+  b.idx.length = i + n * 6; b.pos.length = b.nor.length = b.col.length = (v + n * 4) * 3; b.uv.length = (v + n * 4) * 2;
+}
+/** Builds, then leaves out whatever it drew above `y`: the top of something that has another thing standing on all of it. */
+export const capped = (k: Kit, y: number, make: () => void) => cut(k, make, (_x, h) => h > y - 0.002);
+/** Builds, then leaves out whatever went under the ground, which is at `y` for each spot. What's only partly under stays whole. */
+export const buried = (k: Kit, y: (x: number, z: number) => number, make: () => void) => cut(k, make, (x, h, z) => h < y(x, z) - 0.002);
+/** Builds, then drops the triangles that have all three corners where `gone` says. */
+function cut(k: Kit, make: () => void, gone: (x: number, y: number, z: number) => boolean) {
+  const was = sizes(k); make();
+  for (const [s, b] of k.batches) {
+    const [v0, i0] = was.get(s) ?? [0, 0], { idx, pos } = b; if (pos.length === v0 * 3) continue; let w = i0;
+    for (let i = i0; i < idx.length; i += 3) { if ([0, 1, 2].every((j) => { const q = idx[i + j]! * 3; return gone(pos[q]!, pos[q + 1]!, pos[q + 2]!); })) continue; for (let j = 0; j < 3; j++) idx[w++] = idx[i + j]!; }
+    idx.length = w; squeeze(b, v0, i0);
+  }
 }
 export function thin(k: Kit, o: Thin) {
   const [ax, ay, az] = o.min as [number, number, number], [bx, by, bz] = o.max as [number, number, number], [sx, sy, sz] = o.sun as [number, number, number];
