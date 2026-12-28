@@ -25,9 +25,9 @@ export const filled = (part: Part, share: number) => { const [from, to] = PARTS[
 /** Something to read while it loads; {action} becomes that key as you have it bound. */
 export const TIPS = [
   "Tap {slide} while sprinting to slide, then {jump} to carry the speed",
-  "Hold {jump} to keep hopping, and turn into {left} or {right} mid-air to build speed",
+  "Press {jump} just before you land to hop again, and turn into {left} or {right} mid-air to build speed",
   "Sprint, jump, then {slide} in the air for a boost. Land, press {sprint} again to get up without losing it",
-  "{dive} dives. Press it near the top of a jump to go higher",
+  "{dive} drops you flat. Press it near the top of a jump to go higher",
   "With Flow legs, jump at a wall to run along it, and press {jump} against it in the air to hop off",
   "Hold {nade} or {smoke} to cook it before you throw",
   "{knife} pulls your knife so you run faster. {melee} is a quick cut",

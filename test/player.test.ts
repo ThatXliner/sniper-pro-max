@@ -16,6 +16,9 @@ const pad = () => {
 type Pad = ReturnType<typeof pad>;
 const run = (p: Player, i: Pad, s: number, each?: () => void) => { for (let t = 0; t < s; t += 1 / 60) { p.update(1 / 60, i as unknown as Input, 0, 1); each?.(); } };
 
+/** Presses jump just before a landing, as the jump buffer carries it to the touchdown, for as long as jump is held: hopping the way a player does. Holding it alone doesn't hop. */
+const rehop = (p: Player, i: Pad) => { if (i.down.has("jump") && p.vel.y < 0 && p.landsWithin(0.08)) i.hit.add("jump"); };
+
 let world: Collision;
 beforeAll(() => {
   const k = new Kit();
@@ -68,7 +71,7 @@ describe("movement", () => {
   test("a run carrying slide speed still turns at once", () => { const { p, i } = sprintAt(0); i.tap("slide"); run(p, i, 0.1); i.tap("sprint"); run(p, i, 0.05); p.yaw = -Math.PI / 2; run(p, i, 0.15); expect(p.vel.x).toBeGreaterThan(6); expect(Math.abs(p.vel.z)).toBeLessThan(1.5); });
   test("hops chain: each tap in the air keeps the burst going, until the stamina's gone", () => {
     const { p, i } = sprintAt(55), run0 = p.speed, z = p.pos.z; let air = 9; p.onEvent = (e) => { if (e === "jump") air = 0; }; i.tap("jump"); let low = 9;
-    run(p, i, 3, () => { air++; if (air === 2) i.down.delete("slide"); if (air === 5) i.tap("slide"); if (p.pos.z < z - 6) low = Math.min(low, p.speed / run0); }); expect(low).toBeGreaterThan(1.3);
+    run(p, i, 3, () => { rehop(p, i); air++; if (air === 2) i.down.delete("slide"); if (air === 5) i.tap("slide"); if (p.pos.z < z - 6) low = Math.min(low, p.speed / run0); }); expect(low).toBeGreaterThan(1.3);
   });
   describe("a teleport keeps what you were doing", () => {
     test("a slide comes out a slide, its speed turned the way you went", () => {
@@ -108,8 +111,8 @@ describe("movement", () => {
     test("a double jump costs stamina, and a tired one doesn't happen", () => { const go = (stamina: number) => { const p = at(0, 0, 40), i = pad(); p.legs = "flow"; const log: string[] = []; p.onEvent = (e) => log.push(e); i.down.add("forward").add("sprint"); press(p, i); run(p, i, 0.15); p.stamina = stamina; press(p, i); run(p, i, 0.05); return { p, log }; }; const fresh = go(1); expect(fresh.log).toContain("double"); expect(fresh.p.stamina).toBeLessThan(0.8); expect(go(0.1).log).not.toContain("double"); });
     test("nothing to hop off out in the open", () => { const p = at(0, 0, 40), i = pad(); p.legs = "flow"; let off = 0; p.onEvent = (e) => { if (e === "wall") off++; }; i.down.add("forward").add("sprint"); press(p, i); run(p, i, 0.15); press(p, i); run(p, i, 0.2); expect(off).toBe(0); });
   });
-  const hopping = (each: (p: Player, i: Pad, t: number) => void, seconds = 4) => { const p = at(0, 0, 50), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.6); i.tap("slide"); run(p, i, 0.1); i.down.delete("slide"); i.tap("jump"); let t = 0; run(p, i, seconds, () => each(p, i, (t += 1 / 60))); return p; };
-  test("holding jump chains hops without losing the slide's speed", () => {
+  const hopping = (each: (p: Player, i: Pad, t: number) => void, seconds = 4) => { const p = at(0, 0, 50), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.6); i.tap("slide"); run(p, i, 0.1); i.down.delete("slide"); i.tap("jump"); let t = 0; run(p, i, seconds, () => { rehop(p, i); each(p, i, (t += 1 / 60)); }); return p; };
+  test("a jump pressed just before each landing chains hops without losing the slide's speed", () => {
     let landings = 0; const p = hopping((q) => { q.onEvent = (e) => { if (e === "land") landings++; }; });
     expect(landings).toBeGreaterThan(3); expect(p.speed).toBeGreaterThan(10.5);
   });
@@ -125,7 +128,7 @@ describe("movement", () => {
     expect(t0).toBeGreaterThan(2); expect(p.speed).toBeGreaterThan(13); expect(p.vel.z).toBeLessThan(-9);
   });
   test("weaving a plain sprint jump gains some speed without holding forward, but nowhere near a slide", () => {
-    const { p, i } = sprintAt(50); i.tap("jump"); let t = 0, low = 99; run(p, i, 3, () => { t += 1 / 60; const left = Math.sin(t * 5) > 0; i.down.delete("forward"); i.down.delete(left ? "right" : "left"); i.down.add(left ? "left" : "right"); p.yaw = (1 - Math.cos(t * 5)) * 0.25; low = Math.min(low, p.speed); });
+    const { p, i } = sprintAt(50); i.tap("jump"); let t = 0, low = 99; run(p, i, 3, () => { rehop(p, i); t += 1 / 60; const left = Math.sin(t * 5) > 0; i.down.delete("forward"); i.down.delete(left ? "right" : "left"); i.down.add(left ? "left" : "right"); p.yaw = (1 - Math.cos(t * 5)) * 0.25; low = Math.min(low, p.speed); });
     expect(low).toBeGreaterThan(6.5); expect(p.speed).toBeGreaterThan(8); expect(p.speed).toBeLessThan(10);
   });
   test("a strafe key without turning still dodges sideways out of a sprint jump", () => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, 0.05); i.down.delete("forward"); i.down.add("left"); run(p, i, 0.25); expect(p.vel.x).toBeLessThan(-4); });

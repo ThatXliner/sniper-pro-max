@@ -97,7 +97,8 @@ describe("each movement lesson is done by doing it, and only by doing it", () =>
     expect(attempt("slidesuper", go(true, 0.02))).toBe(false);
   });
   test("climb the ledge", () => {
-    expect(attempt("ledge", ({ i, p }) => { run(i); if (LEDGE.face - p.pos.z > -1.9 && !i.down.has("jump")) i.tap("jump"); })).toBe(true);
+    // jumped from a little further back than a sprint jump that goes over it, and held, so it pulls you up
+    expect(attempt("ledge", ({ i, p }) => { run(i); if (LEDGE.face - p.pos.z > -2.5 && !i.down.has("jump")) i.tap("jump"); })).toBe(true);
     expect(attempt("ledge", ({ i }) => run(i))).toBe(false);
   });
   test("through the window", () => {
@@ -225,8 +226,8 @@ describe("a sequence lesson, followed by its lights, is done once with slow moti
     expect(r.start).toBe(1); expect(r.slowest).toBeLessThan(0.65); expect(r.stray).toBe(0); expect(r.atPass).toBeGreaterThan(0.97); expect(r.after).toBeGreaterThan(0.98);
   };
   test("jump out of a slide", () => expectCoached(coached("hop", ({ i }) => run(i))));
-  test("slide hop, a push, then a bounce, then the chain, with jump held once you're up as the card says", () => {
-    const r = coached("chain", ({ i, p }) => { run(i); if (p.airborne) i.down.add("jump"); }); expectCoached(r); expect(r.stages).toEqual(["Push", "Bounce", "Chain", "Full speed"]);
+  test("slide hop, a push, then a bounce, then the chain, with jump pressed as you land as the lights say", () => {
+    const r = coached("chain", ({ i }) => run(i)); expectCoached(r); expect(r.stages).toEqual(["Push", "Bounce", "Chain", "Full speed"]);
   });
   test("slide super jump, the hop out of a slide and the dive at the top first", () => { const h = hopper(); const r = coached("slidesuper", ({ i, p }) => { run(i); h(i, p); }); expectCoached(r); expect(r.stages).toEqual(["Jump from a slide", "Dive at the top", "Together", "Full speed"]); });
   test("super jump", () => { const h = hopper(); expectCoached(coached("super", ({ i, p }) => { run(i); h(i, p); })); });
@@ -305,17 +306,21 @@ function drive(id: string, hands: (q: { p: Player; i: Pad; t: number; tut: Tutor
 }
 
 describe("a hard move is taught a part at a time, with what's hard shown as you do it", () => {
-  /** sprint, jump once, and from then on keep jump held and push `when` seconds into every hop, if `when` isn't null */
-  /** without `holdJump`, tapping jump again once you've been down a moment */
-  const hops = (when: number | null, holdJump = true) => { let down = 0; return ({ i, p, t }: { i: Pad; p: Player; t: number }) => {
-    run(i); down = p.move.at === "air" ? 0 : down + D; if (at(t, 0.6) || (!holdJump && t > 0.6 && down > 0.2)) { i.tap("jump"); down = 0; } else if (t > 0.6 && holdJump) i.down.add("jump"); else if (t > 0.65) i.up("jump");
+  /** sprint, jump once, and from then on push `when` seconds into every hop, if `when` isn't null, and press jump just before each landing. With `late`, jump is pressed again once you've been down a moment, and with `held`, it's held down through the landing instead of pressed. */
+  const hops = (when: number | null, how: "early" | "late" | "held" = "early") => { let down = 0; return ({ i, p, t }: { i: Pad; p: Player; t: number }) => {
+    run(i); down = p.move.at === "air" ? 0 : down + D;
+    if (at(t, 0.6) || (how === "late" && t > 0.6 && down > 0.2)) { i.tap("jump"); down = 0; }
+    else if (t > 0.6 && how === "held") i.down.add("jump");
+    else if (t > 0.6 && how === "early" && p.move.at === "air" && p.vel.y < 0 && p.landsWithin(0.08)) i.tap("jump");
+    else if (t > 0.65) i.up("jump");
     if (when !== null && p.move.at === "air" && !p.move.pushed && p.move.since >= when) i.tap("slide");
   }; };
-  test("slide hop: a push, a bounce with jump held, then two in a row, wherever in the air you push", () => {
+  test("slide hop: a push, a bounce with jump pressed as you land, then two in a row, wherever in the air you push", () => {
     for (const when of [0.03, 0.15, 0.3]) { const r = drive("chain", hops(when), 8); expect([when, r.done, r.passes.map((x) => x.part)]).toEqual([when, true, ["Push", "Bounce", "Chain", "Chain"]]); }
   });
-  test("slide hop's bounce says to keep jump held, as you push without it and as you land", () => {
-    const r = drive("chain", hops(0.15, false), 4); expect(r.drill).toBe(1); expect(r.notes).toContain("Hold jump down now, so you hop as you land."); expect(r.notes).toContain("You stopped. Keep jump held as you land.");
+  test("slide hop's bounce says to press jump as you land, when you press it late, and that holding doesn't hop", () => {
+    const late = drive("chain", hops(0.15, "late"), 4); expect(late.drill).toBe(1); expect(late.notes).toContain("You stopped. Press jump just before you land."); expect(late.notes.join("|")).not.toContain("Keep jump held");
+    const held = drive("chain", hops(0.15, "held"), 4); expect(held.drill).toBe(1); expect(held.notes).toContain("Holding jump doesn't hop. Press it again just before you land.");
   });
   test("slide hop's chain counts a hop without a push against you, and says so", () => {
     // the whole move's judge, with one push and then none
@@ -327,7 +332,7 @@ describe("a hard move is taught a part at a time, with what's hard shown as you 
   });
   test("once you've stopped, the card says how to start again instead of what went wrong", () => {
     // a push, then let go of everything and stand
-    const r = drive("chain", ({ i, p, t }) => { if (t < 2) hops(0.15, false)({ i, p, t }); else for (const a of [...i.down]) i.up(a); }, 5);
+    const r = drive("chain", ({ i, p, t }) => { if (t < 2) hops(0.15, "late")({ i, p, t }); else for (const a of [...i.down]) i.up(a); }, 5);
     expect(r.notes.at(-1)).toBe("Sprint to start a new chain."); expect(r.tut.idle).toBe(true);
   });
   test("the speed a part asks you to beat is the speed you pass it at", () => {

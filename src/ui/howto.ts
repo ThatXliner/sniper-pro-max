@@ -24,7 +24,7 @@ const POWERS: Record<Tool, (c: Ctx) => string> = {
 
 const MOVEMENT: Group[] = [
   { title: "Getting around", entries: [
-    { title: "Move and jump", text: () => "{forward} {left} {back} {right} walk. {jump} jumps. Hold it and you hop again the moment you land." },
+    { title: "Move and jump", text: () => "{forward} {left} {back} {right} walk. {jump} jumps. Press it again just before you land and you hop straight back up." },
     { title: "Sprint", text: () => "Hold {sprint} while you go forward. You can't sprint while you're aiming." },
     { title: "Crouch", text: () => "Tap {slide} when you're walking or standing still, and again to stand." },
     { title: "Climb ledges and windows", text: () => "Run at a ledge and press {jump}. You can also hold {jump} in the air as you reach one. A window you can't stand through, you tuck up small and climb out the other side." },
@@ -37,8 +37,8 @@ const MOVEMENT: Group[] = [
   ] },
   { title: "In the air", entries: [
     { title: "Carve", text: () => "Hold a strafe key ({left} or {right}) in the air and turn your mouse the same way. Your speed builds as you curve." },
-    { title: "Dive", text: (c) => c.physics === "core" ? "Tap {dive} on the ground to drop flat. Lying flat stops you almost at once. {jump} or {sprint} gets you up." : "Tap {dive} while you run and hold a direction. It throws you forward, and you land into a slide." },
-    { title: "Super jump", text: (c) => c.physics === "core" ? "Sprint, jump, and tap {dive} at the top of the jump. It throws you up again from there, and you land flat." : "Tap {dive} while you're going up from a jump. The nearer the top you press it, the higher you go." },
+    { title: "Dive", text: () => "Tap {dive} while you run or slide to drop flat. Lying flat stops you almost at once. {jump} or {sprint} gets you up." },
+    { title: "Super jump", text: (c) => c.physics === "core" ? "Sprint, jump, and tap {dive} at the top of the jump. It throws you up again from there, and you land flat." : "Tap {dive} while you're going up from a jump. The nearer the top you press it, the higher you go, and you throw yourself the way you're holding. You land flat, and {sprint} gets you up." },
   ] },
   { title: "Stamina", note: (c) => (c.stamina ? "Stamina is on, which is the default." : "Stamina is off in Settings, so you wait between moves instead."), entries: [
     { title: "What uses it up", text: (c) => c.stamina ? "Walking, sprinting and hopping are free. A slide, a dive, a push in the air and a double jump each take a bite. It fills again when you ease off." : "Walking, sprinting and hopping are free. A slide, a dive, a push in the air and a double jump each make you wait before you can do another, and the bigger the move, the longer the wait." },

@@ -127,7 +127,7 @@ export class Feet {
   }
 
   // what the keys do
-  private walk(x: number, z: number) { this.pad.steer(x, z, this.b.yaw); }
+  private walk(x: number, z: number) { if (this.body.prone) this.pad.tap("sprint"); this.pad.steer(x, z, this.b.yaw); }
   /** Head down that way. The gun comes up again when this stops being called. */
   private run(x: number, z: number, look = facing(x, z)) { this.heading = look; if (this.body.ducked) this.pad.tap("sprint"); this.pad.steer(x, z, this.b.yaw); this.pad.hold("sprint"); }
   /** On along its way, ticking off the corners as it passes them. With the gun `up` it goes there without looking where. */
@@ -250,6 +250,8 @@ export class Feet {
   }
   private *dive(x: number, z: number) {
     const { body, pad } = this; for (const t = this.t + 0.3; this.t < t && !this.quick(); ) { this.run(x, z); yield; } if (!this.quick() || body.stamina < DIVE) return; this.run(x, z); pad.tap("dive"); yield;
+    // a dive off the floor lays it flat, stopped, and it lies there a moment before it gets up
+    if (body.prone) { for (const until = this.t + 0.25 + Math.random() * 0.3; body.prone && this.t < until; ) yield; return; }
     while (!body.grounded) { this.run(x, z); yield; } if (this.o.way) yield* this.ride(9, !!this.o.home); else for (const t = this.t + 0.4; body.move.at === "slide" && this.t < t; ) { this.pad.steer(x, z, this.b.yaw); yield; }
   }
   /** Sideways in the open with the gun up: a couple of quick steps with its shoulder to them, then down on one hip and shooting. */

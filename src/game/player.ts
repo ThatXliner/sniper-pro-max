@@ -111,7 +111,7 @@ export class Player {
   /** how fast the gun in your hands lets you go, as a share of bare-handed, at the last update */ get mobility() { return this.mob; }
   get grounded() { return this.move.at === "ground" || this.move.at === "slide"; }
   get speed() { return Math.hypot(this.vel.x, this.vel.z); }
-  /** Lying flat: dived under Core, and not up again yet. */
+  /** Lying flat: dived, and not up again yet. */
   get prone() { return this.flat; }
   get bodyHeight() { return this.height; }
   /** down low because they asked to: crouching, or lying flat */ get ducked() { return this.crouched || this.flat; }
@@ -160,7 +160,8 @@ export class Player {
   private lowTap(wish: THREE.Vector3, mob: number) {
     if (this.move.at === "air" && this.core) this.coreTuck(wish, mob);
     else if (this.move.at === "air") {
-      if (this.slideNext) return; this.slideNext = true; const { vel, move } = this, s = this.speed; if (move.dived || s <= RUNUP * mob || !this.spend(PUSH_COST)) return;
+      // a dive lands you flat, so a slide asked for after it doesn't change where you come down
+      if (this.slideNext || this.move.dived) return; this.slideNext = true; const { vel, move } = this, s = this.speed; if (s <= RUNUP * mob || !this.spend(PUSH_COST)) return;
       const to = Math.max(s, Math.min(TOP * mob, Math.max(SLIDE * mob, s + PUSH))), held = vel.x * wish.x + vel.z * wish.z > 0; move.pushed = true; this.onEvent("tuck", 1);
       vel.x = (held ? wish.x : vel.x / s) * to; vel.z = (held ? wish.z : vel.z / s) * to;
     }
@@ -168,18 +169,21 @@ export class Player {
     else if (this.move.at === "ground" && this.flat) { this.flat = false; this.crouched = true; }
     else if (this.move.at === "ground") { if (Math.max(this.pace, this.speed) > RUNUP * mob) this.startSlide(wish, mob); else this.crouched = !this.crouched; }
   }
-  /** From a sprint this throws you forward. On the way up from a jump it adds height instead, which is the super jump. */
+  /** From a sprint or a slide on the floor a dive lays you flat, and lying flat stops you. On the way up from a jump it adds height and throws you the way you're holding instead, which is the super jump, and you land flat. */
   private dive(wish: THREE.Vector3, mob: number) {
     if (this.core) return this.coreDive(wish);
-    const m = this.move; if (wish.lengthSq() === 0 || (m.at !== "ground" && m.at !== "slide" && m.at !== "air")) return;
-    if (m.at === "ground" && Math.max(this.pace, this.speed) <= RUNUP * mob) return;
-    if ((m.at === "air" && m.dived) || !this.spend(DIVE_COST)) return;
-    const jumped = m.at === "air", s = Math.min(TOP * mob, Math.max(this.speed, SPRINT * 1.5 * mob));
+    const m = this.move;
+    if (m.at === "ground" || m.at === "slide") {
+      if (this.flat || (m.at === "ground" && Math.max(this.pace, this.speed) <= RUNUP * mob)) return;
+      this.lieDown(); this.move = { at: "ground" }; this.onEvent("dive", 1); return;
+    }
+    if (m.at !== "air" || wish.lengthSq() === 0 || m.dived || !this.spend(DIVE_COST)) return;
+    const s = Math.min(TOP * mob, Math.max(this.speed, SPRINT * 1.5 * mob));
     this.vel.x = wish.x * s; this.vel.z = wish.z * s;
     // The closer to the top of the jump you press it, the higher you end up, to about twice a plain jump. A plain one tops out at RISE seconds.
-    const t = jumped ? m.since / RISE : 9, peak = 1.35 + 0.7 * Math.min(1, t / 0.85), sofar = 1 - (1 - Math.min(1, t)) ** 2;
-    this.vel.y = jumped ? (t < 1.3 ? JUMP * Math.sqrt((peak - sofar) * HANG) : this.vel.y) : JUMP * 0.85;
-    this.crouched = false; this.move = { at: "air", since: jumped ? m.since : 0, dived: true, high: jumped }; this.onEvent("dive", 1);
+    const t = m.since / RISE, peak = 1.35 + 0.7 * Math.min(1, t / 0.85), sofar = 1 - (1 - Math.min(1, t)) ** 2;
+    if (t < 1.3) this.vel.y = JUMP * Math.sqrt((peak - sofar) * HANG);
+    this.crouched = this.slideNext = false; this.move = { at: "air", since: m.since, dived: true, high: true }; this.onEvent("dive", 1);
   }
   /** Goes the way you're holding, so letting go of sprint first lets you slide sideways or backwards. */
   private startSlide(wish: THREE.Vector3, mob: number, pushed = false) {
@@ -213,7 +217,12 @@ export class Player {
     }
 
     if (this.core && (m.at === "ground" || m.at === "slide" || m.at === "air")) { if (this.coreMove(dt, m, wish, fwd, sprint, aiming, mob, holdJump)) return; }
-    else if (m.at === "ground") {
+    else if (m.at === "ground" && this.flat) {
+      // flat on the floor you don't go anywhere, and the floor holds you hard
+      rub(vel, wish, 0, dt, PRONE_GRIP); this.pace = this.speed; this.hug(dt);
+      if (this.buffered > 0 && !(fwd > 0 && this.tryMantle(wish, 1.45))) this.jump();
+      if (this.move.at === "mantle") return;
+    } else if (m.at === "ground") {
       const low = this.crouched || this.squeezed, top = (low ? CROUCH : sprint ? SPRINT : THREE.MathUtils.lerp(WALK, AIM, aiming)) * mob;
       // Pace builds up and dies away; direction answers at once.
       this.pace += (top - this.pace) * (1 - Math.exp(-(this.pace > top ? 7 : 11 * this.agile) * dt));
@@ -297,13 +306,14 @@ export class Player {
     }
     if (c.ground && !rising) {
       if (!this.grounded) {
-        const { dived, pushed, up } = this.move as Extract<Move, { at: "air" }>;
+        const { high, pushed, up } = this.move as Extract<Move, { at: "air" }>, lies = !this.core && !!high;
         // flat out, there's no hopping out of it: a jump pressed in the air is lost
-        if (this.flat) this.buffered = 0;
-        const hop = this.buffered > 0 || (holdJump && !this.core);
+        if (this.flat || lies) this.buffered = 0;
+        const hop = this.buffered > 0;
         this.dipV -= Math.min(3.2, -vy * 0.11) * (hop ? 0.4 : 1); this.jumps = 1; this.kicks = 0; this.lastWall.set(0, 0, 0);
         this.onEvent("land", Math.min(1, -vy / 24)); this.pace = Math.min(this.speed, SPRINT * mob);
-        if ((this.slideNext || (!this.core && dived)) && this.speed > WALK * mob) {
+        if (lies) { this.lieDown(); this.move = { at: "ground" }; }
+        else if (this.slideNext && this.speed > WALK * mob) {
           if (this.core) this.coreSlide(wish, mob, Math.max(0, -vy));
           else { this.startSlide(wish, mob, pushed); if (up) this.move = { at: "ground" }; }
         } else this.move = { at: "ground" };
