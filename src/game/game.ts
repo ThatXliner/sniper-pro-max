@@ -187,12 +187,12 @@ export class Game {
   turnCast(by: number) { this.castYaw += by; }
 
   /** What the loadout screen is looking at, or null when it's closed. */
-  bench: Bench | null = null; onBench: () => void = () => {}; private wall: THREE.Mesh | null = null; private hidden: THREE.Object3D[] = [];
+  bench: Bench | null = null; onBench: () => void = () => {}; private wall: THREE.Mesh | null = null; private hidden: THREE.Object3D[] = []; /** the lamps in what's hidden, where they belong and how strong they were */ private lamps: [lamp: THREE.Light, home: THREE.Object3D, strength: number][] = [];
   /** Clears the set and puts one loadout under the light. Closing it brings the map back. */
   study(at: Bench | null, l = this.loadout) { this.audio.leave(at !== null);
     if (at !== "recoil") this.kept?.(); if (at !== "who" || !this.bench) this.dismiss();
-    if (at && !this.bench) { this.wall ??= studioWall(); this.hidden = this.scene.children.filter((o) => o.visible && o !== this.vm.root && !(o instanceof THREE.Light)); this.hidden.forEach((o) => (o.visible = false)); this.scene.add(this.wall); }
-    if (!at && this.bench) { this.hidden.forEach((o) => (o.visible = true)); this.hidden = []; this.wall!.removeFromParent(); }
+    if (at && !this.bench) { this.wall ??= studioWall(); this.hidden = this.scene.children.filter((o) => o.visible && o !== this.vm.root && !(o instanceof THREE.Light)); this.hidden.forEach((o) => (o.visible = false)); /* with another number of lamps every shader would have to be built again, so they stay, turned off */ for (const o of this.hidden) o.traverse((l) => { if (l instanceof THREE.Light) this.lamps.push([l, l.parent!, l.intensity]); }); for (const [l] of this.lamps) { l.intensity = 0; this.scene.add(l); } this.scene.add(this.wall); }
+    if (!at && this.bench) { this.hidden.forEach((o) => (o.visible = true)); this.hidden = []; this.wall!.removeFromParent(); for (const [l, home, strength] of this.lamps) { l.intensity = strength; home.add(l); } this.lamps = []; }
     if (this.wall) this.wall.visible = at !== "recoil"; const lamp = !!at && at !== "recoil", { look, sky } = this.world!.def; shared.uStudio.value = +lamp; this.pipe.setLook(lamp ? STUDIO : look, sky.sunColor); this.bench = at; void this.vm.prop(at === "knife" ? l.knife : at === "nade" ? l.nade : null); const r = rifleOf(l);
     if (at) void this.vm.equip(r, this.paint(r), l.parts); else this.hold(); if (at === "recoil") this.enterRange(l.rifle === this.settings.second ? 1 : 0);
   }
@@ -225,6 +225,12 @@ export class Game {
     let on = true; const still = () => on; this.halt = () => { on = false; };
     if (!menu) return this.others(w, s, guns, still);
     /* the menu has people in it */ const r = this.rigs[0]!; r.setVisible(true); await this.prepare(null, still); r.setVisible(false); const owed = this.others(w, s, guns, still).catch((e) => console.error(e)).finally(() => { if (this.owed === owed) this.owed = null; }); this.owed = owed;
+    void owed.then(() => this.screens(s, () => on && this.phase === "menu")).catch((e) => console.error(e));
+  }
+  /** Builds what only the loadout and character screens show, behind the menu. A match doesn't wait for it, and it stops when one starts. */
+  private async screens(s: Awaited<ReturnType<typeof loadSoldier>>, still: () => boolean) {
+    const gun = await heldModel(this.primed, "studio"); if (!still()) return; void this.entrance; const crowd = CHARACTERS.map((c) => { const r = new Rig(s); dressActor(r.root, c.cloth, c.visor, "studio", c.vest, c.tool); return r.root; });
+    const parts = await this.pipe.build(this.scene, this.cam, [gun.root, ...crowd, ...(this.wall ? [] : [(this.wall = studioWall())])], undefined, still); if (still()) await this.pipe.hang(parts, undefined, still); crowd.forEach((o) => unload(o));
   }
   /** Gets the shaders and the pictures for the scene and `more` onto the card, or only for what the menu shows. */
   private async prepare(more: THREE.Object3D[] | null, still: () => boolean) {
