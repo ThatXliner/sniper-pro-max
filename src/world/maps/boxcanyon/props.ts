@@ -171,7 +171,7 @@ export function suit(g: Kit, p: V3, n: number) {
 }
 /** A tin of paint somebody left where they stopped. */
 export function tin(g: Kit, p: V3, tint: number) {
-  const l = luck(p, 4), c = rgb(tint), d = rgb(0xb0b4b6), paper = rgb(0xe0dccc), a = l(0, TAU); lathe(g, "paint", p, [[0.165, 0], [0.172, 0.012], [0.163, 0.03], [0.163, 0.07], [0.163, 0.07], [0.163, 0.25], [0.163, 0.25], [0.163, 0.325], [0.175, 0.34], [0.175, 0.36], [0.15, 0.36], [0.146, 0.31], [0, 0.31]], { seg: 16, yaw: a, tint: (u, j) => (j > 10 ? c : j > 6 && hash(Math.round(u * 16), 5) > 0.55 ? c : j === 4 || j === 5 ? (u > 0.25 && u < 0.6 ? c : paper) : d) });
+  const l = luck(p, 4), c = rgb(tint), d = rgb(0xb0b4b6), paper = rgb(0xe0dccc), a = l(0, TAU); lathe(g, "paint", p, [[0.165, 0], [0.172, 0.012], [0.163, 0.03], [0.163, 0.07], [0.163, 0.07], [0.163, 0.25], [0.163, 0.25], [0.163, 0.325], [0.175, 0.34], [0.175, 0.36], [0.15, 0.36], [0.146, 0.31], [0, 0.31]], { seg: 14, yaw: a, tint: (u, j) => (j > 10 ? c : j > 6 && hash(Math.round(u * 14), 5) > 0.55 ? c : j === 4 || j === 5 ? (u > 0.25 && u < 0.6 ? c : paper) : d) });
   const f = turned(p, a).put; pipe(g, "paint", [f([0.17, 0.3, 0]), f([0.2, 0.2, 0.1]), f([0.12, 0.14, 0.2]), f([-0.12, 0.14, 0.2]), f([-0.2, 0.2, 0.1]), f([-0.17, 0.3, 0])], 0.006, 0x8a8e90, 4);
   if (!l.one(3)) { const h = turned([p[0], p[1] + 0.365, p[2]], a + 0.8).put; stick(g, "wood", h([-0.26, 0.018, 0.02]), h([0.06, 0.012, 0.02]), 0.03, 0.016, 0xc89868); stick(g, "paint", h([0.06, 0.012, 0.02]), h([0.13, 0.012, 0.02]), 0.055, 0.02, STEEL); stick(g, "cloth", h([0.13, 0.012, 0.02]), h([0.24, 0.0, 0.02]), 0.055, 0.022, tint); }
 }

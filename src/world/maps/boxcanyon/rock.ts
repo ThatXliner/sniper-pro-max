@@ -61,6 +61,15 @@ export function canyon(k: Kit, S: Station[], mouths: (p: V3) => boolean, pokes: 
   const top = here.map((s) => { const y0 = Math.max(s.ledge, s.foot - 0.7), rise = s.high - y0; return [...Array.from({ length: UP }, (_, j): V3 => { const t = j / (UP - 1), y = y0 + rise * t; return at(s, 0.1 + (j ? rough(s, y, 9) * smooth(0, 0.16, t) + 0.5 * smooth(0, 0.12, t) : 0) - t * rise * 0.12, y); }), ...Array.from({ length: 10 }, (_, j) => at(s, -rise * 0.12 - 2.8 * (j + 1), s.high + 0.6 * noise(s.u / 5, j)))]; });
   // the flat top behind the rim is for the bake: nobody ever gets to see it. High up, every other row does
   sheet(k, "cliff", top, (i) => at(here[i]!, 40, 9), { skip: mouths, crease: 0.7, uv: beds(top, along, 8), wash: streaked, rows: SHOWN, hidden: (_, __, p) => pokes(p) });
+  // but it does keep the sun off everything under it, on the side the sun comes from: one long face for every two of the wall, just below the rim
+  const ROW = 12, lid: [V3, V3][] = here.map((s, i) => { let back = Infinity, y = Infinity; for (let d = -2; d <= 2; d++) { const q = (i + d + S.length) % S.length, p = top[q]![ROW]!, r = S[q]!; back = Math.min(back, (p[0] - r.p[0]) * r.n[0] + (p[2] - r.p[1]) * r.n[1]); y = Math.min(y, p[1]); } return [at(s, back - 0.25, y), at(s, -s.high * 0.12 - 28, y)]; });
+  const b = batch(k, "cliff"), face = (p: V3, q: V3, r: V3, t: V3) => { const n = b.pos.length / 3, up = (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]) > 0; for (const c of [p, q, r, t]) { b.pos.push(...c); b.nor.push(0, 1, 0); b.uv.push(0, 0); b.col.push(0.5, 0.3, 0.2); } b.idx.push(...(up ? [n, n + 1, n + 2, n + 1, n + 3, n + 2] : [n, n + 2, n + 1, n + 1, n + 2, n + 3])); };
+  for (let i = 0; i < S.length; i += 2) {
+    if (S[i]!.n[0] > 0.2) continue; const [p, q] = lid[i]!, [r, t] = lid[Math.min(i + 2, S.length)]!, on = (a: V3, c: V3, e: number): V3 => [mix(a[0], c[0], e), mix(a[1], c[1], e), mix(a[2], c[2], e)];
+    // the hole over the big cave stays open
+    let from = 2, to = -1; for (let e = 0; e <= 40; e++) if ([0, 0.5, 1].some((w) => mouths(on(on(p, q, e / 40), on(r, t, e / 40), w)))) { from = Math.min(from, e / 40); to = e / 40; }
+    if (to < 0) face(p, q, r, t); else { face(p, on(p, q, from), r, on(r, t, from)); face(on(p, q, to), q, on(r, t, to), t); }
+  }
   // you can hook the rock but you can't get out over the rim
   barrier(k, () => skin(k, "cliff", here.map((s) => [at(s, 0.9 - (19 - s.ledge) * 0.05, 19), at(s, 0.4, 25), at(s, 0.4, 34)]), { crease: 0 }));
 }

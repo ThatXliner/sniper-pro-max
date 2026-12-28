@@ -59,7 +59,7 @@ const door: Tube = { path: bore([[43, 0], [33.6, 0]], () => DECK + 0.02), r: () 
 const window = (s: number): Tube => ({ path: bore([[51.2, s * 30.4], [35, s * 30.4]], (x) => mix(roll(36, 30) + 0.25, 8.02, clamp((x - 36.5) / 13.5))), r: () => 2.5, h: (t) => 3.4 + 0.8 * t });
 const TUBES = [main, door, window(1), window(-1)], SKY = 2.4;
 /** Where a cave's own wall would show outside the thick rock round the way in, or hang across the daylight shaft. */
-const inRock = (i: number, p: V3) => (i === 0 ? (Math.abs(p[2]) > 66 && p[0] - 46 - 0.75 * (Math.abs(p[2]) - 72.3) < 0) || (p[1] > DECK + 5 && Math.hypot(p[0] - CHAMBER[0], p[2]) < SKY + 1.5) : p[0] < (i === 1 ? 34.4 : 36.7));
+const inRock = (i: number, p: V3) => (i === 0 ? (Math.abs(p[2]) > 66 && p[0] - 46 - 0.75 * (Math.abs(p[2]) - 72.3) < -1.2) || (p[1] > DECK + 5 && Math.hypot(p[0] - CHAMBER[0], p[2]) < SKY + 1.5) : p[0] < (i === 1 ? 34.4 : 36.7));
 function caves(k: Kit) {
   const well = (p: V3) => p[1] > DECK + 5.5 && Math.hypot(p[0] - CHAMBER[0], p[2]) < SKY + 0.5;
   canyon(k, S, (p) => p[0] > 28 && (TUBES.some((t) => within(t, p, -0.4)) || well(p)), (p) => p[0] > 45 && p[1] < 5 && Math.abs(Math.abs(p[2]) - 68.2) < 1.6 && within(main, p, -1.3), (x, z) => clamp(GREY(x, z)));
