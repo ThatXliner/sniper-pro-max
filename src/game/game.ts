@@ -225,9 +225,9 @@ export class Game {
     let on = true; const still = () => on; this.halt = () => { on = false; };
     if (!menu) return this.others(w, s, guns, still);
     /* the menu has people in it */ const r = this.rigs[0]!; r.setVisible(true); await this.prepare(null, still); r.setVisible(false); const owed = this.others(w, s, guns, still).catch((e) => console.error(e)).finally(() => { if (this.owed === owed) this.owed = null; }); this.owed = owed;
-    void owed.then(() => this.screens(s, () => on && this.phase === "menu")).catch((e) => console.error(e));
+    void owed.then(() => this.screens(s, () => on && this.phase === "menu" && !this.show)).catch((e) => console.error(e));
   }
-  /** Builds what only the loadout and character screens show, behind the menu. A match doesn't wait for it, and it stops when one starts. */
+  /** Builds what only the loadout and character screens show, behind the menu. A match doesn't wait for it, and it stops when one starts, or a highlight. */
   private async screens(s: Awaited<ReturnType<typeof loadSoldier>>, still: () => boolean) {
     const gun = await heldModel(this.primed, "studio"); if (!still()) return; void this.entrance; const crowd = CHARACTERS.map((c) => { const r = new Rig(s); dressActor(r.root, c.cloth, c.visor, "studio", c.vest, c.tool); return r.root; });
     const parts = await this.pipe.build(this.scene, this.cam, [gun.root, ...crowd, ...(this.wall ? [] : [(this.wall = studioWall())])], undefined, still); if (still()) await this.pipe.hang(parts, undefined, still); crowd.forEach((o) => unload(o));
