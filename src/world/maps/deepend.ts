@@ -9,6 +9,7 @@ import { pipes, tank } from "../parts/steel";
 import { van, car } from "../parts/vehicles";
 import { catwalk, landing, planks, rail, ramp, spread, stairs, takeoff, wallLamp } from "../parts/ways";
 import { bench, lampPost } from "../parts/yard";
+import { thinEdge, turnedAway, without, type Gone } from "./deepend/draw";
 
 /*
  * Edwardian swimming baths, drained. The pool runs along x, shallow at the west and deep at the east, so both sides look over the same slope: gentlemen came in from the south (z > 0), ladies from the north.
@@ -173,7 +174,10 @@ function under(k: Kit) {
 }
 
 // ---------------------------------------------------------------- the street
-function street(k: Kit) {
+/** The houses past the lane stand 3.6 m behind its wall, so you only see them from upstairs and the roofs. A metre apart, they hide each other's sides. */
+const edges = thinEdge(0), overTheWall: Gone = (x, y, z, nx, ny, nz, b, i) => edges(x, y, z, nx, ny, nz, b, i) || (x < LANE - 5.6 && z > 0 && z < 16.2 && y < 6 && Math.abs(nz) < 0.96 && (z < 1.2 || z > 14.8));
+const street = (k: Kit) => without(k, () => outdoors(k), turnedAway);
+function outdoors(k: Kit) {
   const z0 = 26; k.slab("slab", LANE, HX + 0.4, -0.5, -0.0, z0, 29.4, { bevel: 0, tint: 0xe4dcd0 }); k.slab("blocks", LANE, HX + 0.4, -0.5, 0.015, 29.4, 29.65, { bevel: 0, tint: 0xd8d0c4 }); k.slab("cobble", LANE, HX + 0.4, -0.5, -0.12, 29.65, END + 0.4, { bevel: 0, tint: 0xe8dcd0 }); k.slab("cobble", LANE, -HX, -0.5, 0, 0, z0, { bevel: 0, tint: 0xe0d8d0 });
   // the terrace over the road, behind its railings
   for (const [a, b, style, floors] of [[-32, -19, "tenement", 2], [-18.6, -5, "townhouse", 3], [-4.4, 11, "tenement", 3], [11.4, 26, "townhouse", 2]] as const) mass(k, { x0: a, x1: b, z0: END + 2.4, z1: END + 11, floors, style, faces: ["z-"], ridge: "x", chimneys: [[a + 2, END + 7]] });
@@ -184,7 +188,7 @@ function street(k: Kit) {
   lowWall(k, [LANE + 0.2, 20], [-27.6, 20], 0, 0.95, paint("oldBrick", 0xe0d4c8)); lowWall(k, [-26.6, 9], [-HX - 0.4, 9], 0, 0.95, paint("oldBrick", 0xe0d4c8)); k.prop("Barrel_01", -29.6, 0, 6.6, 0); k.prop("Barrel_01", -29.7, 0, 7.4, 2); item(k, "crates", -24.45, 0, 14.6, -Math.PI / 2); for (const [x, z, s] of [[-29.4, 13.8, 1.2], [-29.8, 12.8, 0.9], [-29, 14.7, 0.8]] as const) k.cyl("rubble", x, -0.1, z, s, 0.1, s * 0.8, 9, { tint: 0x3a3a40 }); k.prop("metal_trash_can", -24.9, 0, 17.4, 1); k.prop("trashbag", -25, 0, 18.1, 2);
   const f: Face = { k, side: "x-", at: -HX - 0.35 }; wallLamp(f, 12, 3); wallLamp({ k, side: "z+", at: 26 }, -2.9, 2.6); wallLamp({ k, side: "z+", at: 26 }, 2.9, 2.6);
   k.slab("oldBrick", LANE - 0.35, LANE, -0.5, 4.2, 0, END + 0.4, { bevel: 0, tint: 0xe8d8cc }); k.slab("limewash", LANE - 0.42, LANE + 0.07, 4.2, 4.32, 0, END + 0.4, { tint: STONE }); for (let z = 3; z < END; z += 4.5) k.box("oldBrick", LANE + 0.02, 0, z, 0.24, 4.2, 0.5, { solid: false, bevel: 0.02, tint: 0xd8c8bc });
-  for (const [a, b, style] of [[1, 15, "townhouse"], [16, 30, "tenement"]] as const) mass(k, { x0: LANE - 13, x1: LANE - 3.6, z0: a, z1: b, floors: 2, style, faces: ["x+", "z+", "z-"], ridge: "z", chimneys: [[LANE - 8, a + 2]] });
+  for (const [a, b, style] of [[1, 15, "townhouse"], [16, 30, "tenement"]] as const) without(k, () => mass(k, { x0: LANE - 13, x1: LANE - 3.6, z0: a, z1: b, floors: 2, style, faces: ["x+", "z+", "z-"], ridge: "z", chimneys: [[LANE - 8, a + 2]] }), overTheWall);
   mass(k, { x0: HX + 0.4, x1: HX + 12, z0: 10.4, z1: 27, floors: 3, style: "tenement", faces: ["z+", "x-"], blank: ["x-"] }); k.slab("oldBrick", HX, HX + 0.4, -0.5, 5, 26, END + 0.4, { bevel: 0, tint: 0xe8d8cc }); k.slab("limewash", HX - 0.06, HX + 0.46, 5, 5.12, 27, END + 0.4, { tint: STONE });
 }
 
@@ -239,7 +243,9 @@ function words(k: Kit) {
 }
 function middle(k: Kit) {
   ends(k); words(k); tank(k, -27.3, 0, 0, { r: 1.9, high: 2.6, legs: 8.2, steel: true, tint: 0x7f9a8c });
-  // the town outside
+  without(k, () => town(k), turnedAway);
+}
+function town(k: Kit) {
   const far = (a: number, b: number, c: number, d: number) => k.slab("cobble", a, b, -0.7, -0.2, c, d, { bevel: 0, solid: false }); far(-220, LANE - 0.3, -220, 220); far(HX + 0.3, 220, -220, 220); for (const s of [-1, 1]) far(LANE - 0.3, HX + 0.3, Math.min(s * (END + 2), s * 220), Math.max(s * (END + 2), s * 220)); mass(k, { x0: HX + 0.4, x1: HX + 10, z0: -10, z1: 10, floors: 2, style: "tenement", faces: ["z+", "z-"] });
   skyline(k, { clear: [LANE - 15, HX + 14, -END - 13, END + 13], deep: 40, count: 90, high: [7, 14] });
   const T = 28; for (const s of [-1, 1]) { k.clip(LANE - 3, HX + 3, -1, T, Math.min(s * (END - 0.02), s * (END + 3)), Math.max(s * (END - 0.02), s * (END + 3))); } k.clip(LANE - 3, LANE + 0.02, -1, T, -END - 3, END + 3); k.clip(HX + 0.02, HX + 3, 5.12, T, -END - 3, END + 3); k.clip(LANE - 3, HX + 3, T - 1, T, -END - 3, END + 3);
