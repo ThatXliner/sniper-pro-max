@@ -198,6 +198,8 @@ export const partsOf = (f: Fitted = {}) => {
   const side = altPart(f.under) ?? altPart(f.side);
   return PARTS.filter((p) => p.alt ? p === side : f[p.slot] === p.id);
 };
+/** Whether a gun is loaded from a stripper clip pushed in from above rather than a magazine: the Mosin, until it's fitted a box. It's the same on your screen and everybody else's, and the model shows it. */
+export const clipFed = (r: Pick<Rifle, "id" | "model" | "action" | "turnbolt" | "flint" | "throws" | "only" | "refuses">, f?: Fitted) => r.model === "bolt_action_rifle_7_62" && !partsFor(r, f).some((p) => p.id === "extended");
 export const fitted = (r: Rifle, f?: Fitted): Rifle => partsFor(r, f).reduce((q, p) => ({ ...q, ...p.fit(q) }), r);
 
 /** How a hand works the thing: a knife cuts across and thrusts, a bat sweeps level, a hammer comes down from above, a stick sweeps low and long. */

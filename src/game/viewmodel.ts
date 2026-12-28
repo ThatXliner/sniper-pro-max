@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { AHEAD, MOUNT, fit, loadGear, loadGun, loadHands, type Gear, type GunModel } from "./models";
 import { drawTime, manual, picture, type Fitted, type Knife, type Style, type NadeId, type Rifle, type Slot } from "./config";
 import { scriptFor, type Script, type Stop } from "./acts";
+import { boltTime } from "./manner";
 import { Glove, JOINTS, SHAPE, facing, hold, holdsOf, type Hold } from "./hands";
 import { clamp, Glide, IN, IO, OUT, seg, Settle, Spring } from "./ease";
 import type { Player } from "./player";
@@ -156,7 +157,7 @@ export class ViewModel {
   /** It's loaded from a strip of rounds pushed in from above. */
   get clip() { return this.shown === "bolt_action_rifle_7_62" && !!this.gun?.mag?.userData.shy; }
   /** How long this job takes, as near as the hands need to know: it sets where in it each sound is heard. */
-  private lasts(r: Rifle, kind: GunAct["kind"]) { return kind === "reload" ? r.reload : kind === "draw" ? drawTime(r) : kind === "bolt" ? (manual(r) ? Math.max(0.16, r.cycle - 0.1) : Math.min(0.16, r.cycle * 0.95)) : 1; }
+  private lasts(r: Rifle, kind: GunAct["kind"]) { return kind === "reload" ? r.reload : kind === "draw" ? drawTime(r) : kind === "bolt" ? boltTime(r) : 1; }
   update(dt: number, cam: THREE.PerspectiveCamera, p: Player, r: Rifle, ads: number, act: GunAct, look: { x: number; y: number }, sprinting: boolean, hidden: boolean, /** 0 on the main sight, 1 on the side one */ cant = 0) {
     const g = this.gun, h = this.hands; if (!g || !h) return;
     this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion); this.root.visible = !hidden;

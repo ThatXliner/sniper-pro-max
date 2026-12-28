@@ -42,7 +42,7 @@ import { Reel } from "./reel";
 import { ACTS, FLAG, MOVES } from "./tape";
 import { FAR, ShootingRange } from "./range";
 import { clatter, trickle, type Play } from "./clatter";
-import { HEARD, type Act, type Cue, type Deed } from "./manner";
+import { BEAT, HEARD, boltTime, type Act, type Cue, type Deed } from "./manner";
 import { canShoot, EARLY, loads, POUR, SEAT } from "./reload";
 import { PRACTICE, Respawn } from "./respawn";
 import { Player, type MoveEvent } from "./player";
@@ -759,7 +759,7 @@ export class Game {
     } else { this.vm.kick(kick * (r.handgun ? 0.55 : 1), this.ads); this.shake += 0.32 * kick * up; this.fovKick = 1.9 * kick * up; screen.flash = r.bead || r.throws ? 0 : r.suppressed ? 0.08 : 0.5; }
     if (r.throws) this.whoosh(r.throws.what, this.self, mz, d); else if (!r.bead) this.fx.muzzle(mz, d, (tube ? 0.16 : r.handgun ? 0.44 + r.kick * 0.4 : fast ? 0.45 : 0.75 + r.kick * 0.35) * (r.suppressed ? 0.18 : 1)); if (r.suppressed && !r.bead && !r.throws) this.audio.play("shot_quiet", { rate: r.sound.pitch * (1.12 - r.sound.low * 0.12), vary: 0.03, ...(fast ? { over: "you" } : {}) }); else { this.audio.play(r.sound.shot, { rate: r.sound.pitch, vary: 0.018, ...(fast ? { over: "you" } : {}) }); this.stack(r, {}); }
     if (r.blow && !r.suppressed) this.fx.billow(mz, d, r.blow.dust);
-    if (manual(r)) { if (this.ammo[this.slot]! > 0) this.pendingBolt = 0.1; } else if (r.action !== "single" && r.action !== "break") { this.act = { kind: "bolt", t: 0 }; if (!r.throws) this.eject(); }
+    if (manual(r)) { if (this.ammo[this.slot]! > 0) this.pendingBolt = BEAT; } else if (r.action !== "single" && r.action !== "break") { this.act = { kind: "bolt", t: 0 }; if (!r.throws) this.eject(); }
     if (r.flint) this.smoulder(mz, d);
     if (!this.kept) this.squad.heard(this.self, o, d, earshot(r, r.suppressed), r.cycle);
   }
@@ -814,7 +814,7 @@ export class Game {
     if (b.pos.distanceTo(this.ear) > HANDS_HEARD) return; this.working = b; const g = b.gun;
     if (act === "sip") { for (const [k, e] of SIP) if (was < k && t >= k) this.theirs(e === "crack" ? "can_crack" : "can_gulp", { gain: e === "crack" ? 0.9 : 0.8 }); }
     else if (act === "reload" && g.blade) { swigged(was, t, this.theirs); if (was < SWIG.catch && t >= SWIG.catch) this.theirs("bottle_catch", { vary: 0.03 }); }
-    else if (act === "reload" || act === "bolt") { clatter(g, act, was, t, act === "bolt" ? Math.max(0.16, Math.min(g.cycle, 1.1) - 0.1) : g.reload, { strip: false, warm: false }, this.theirs, NOWHERE); if (act === "reload" && g.action === "lever") trickle(was, t, this.theirs); }
+    else if (act === "reload" || act === "bolt") { clatter(g, b.held.parts, act, was, t, false, this.theirs, NOWHERE); if (act === "reload" && g.action === "lever") trickle(was, t, this.theirs); }
   }
   /** Your own gun's working, heard as it goes. */
   private clank: Play = (cue, o) => this.audio.play(cue, o); private ejector = () => this.eject();
@@ -835,10 +835,10 @@ export class Game {
     const a = this.act;
     if (this.slot === 2 && a.kind === "reload") this.drinking(a, dt);
     else if (a.kind !== "idle") {
-      const dur = a.kind === "draw" ? (this.slot === 2 ? 0.3 : drawTime(r)) : a.kind === "swing" ? this.knife.swing : a.kind === "lunge" ? r.flint!.bayonet.swing : a.kind === "reload" ? r.reload : manual(r) ? Math.max(0.16, r.cycle - 0.1) : Math.min(0.16, r.cycle * 0.95), was = a.t; a.t += dt / dur; const at = (k: number) => was < k && a.t >= k;
-      if (a.kind === "bolt" || a.kind === "reload") clatter(r, a.kind, was, a.t, dur, { strip: this.vm.clip, warm: a.kind === "reload" && a.warm }, this.clank, this.ejector);
+      const dur = a.kind === "draw" ? (this.slot === 2 ? 0.3 : drawTime(r)) : a.kind === "swing" ? this.knife.swing : a.kind === "lunge" ? r.flint!.bayonet.swing : a.kind === "reload" ? r.reload : boltTime(r), was = a.t; a.t += dt / dur; const at = (k: number) => was < k && a.t >= k;
+      if (a.kind === "bolt" || a.kind === "reload") clatter(r, this.held.parts, a.kind, was, a.t, a.kind === "reload" && a.warm, this.clank, this.ejector);
       // they run in a few at a time, and you can shoot with whatever is in there
-      if (a.kind === "reload" && r.action === "lever") { const had = this.ammo[this.slot]!, sum = (t: number) => Math.floor(r.mag * THREE.MathUtils.clamp((t - POUR[0]) / (POUR[1] - POUR[0]), 0, 1)), more = sum(a.t) - sum(was); if (more) { this.ammo[this.slot] = Math.min(r.mag, had + more); a.warm = true; if (Math.floor(a.t * 18) !== Math.floor(was * 18)) this.audio.play("bb_pour", { vary: 0.06 }); if (had + more >= r.mag) a.t = Math.max(a.t, POUR[1]); } }
+      if (a.kind === "reload" && r.action === "lever") { const had = this.ammo[this.slot]!, sum = (t: number) => Math.floor(r.mag * THREE.MathUtils.clamp((t - POUR[0]) / (POUR[1] - POUR[0]), 0, 1)), more = sum(a.t) - sum(was); if (more) { this.ammo[this.slot] = Math.min(r.mag, had + more); a.warm = true; trickle(was, a.t, this.clank); if (had + more >= r.mag) a.t = Math.max(a.t, POUR[1]); } }
       if (a.kind === "reload" && r.flint) { if (at(loads(r).seat)) this.ammo[this.slot] = r.mag; lock.drill(a.t); }
       else if (a.kind === "reload" && r.action !== "lever" && at(SEAT)) this.ammo[this.slot] = r.mag;
       if (a.kind === "swing" || a.kind === "lunge") this.chop(was, a.t);

@@ -18,6 +18,12 @@ export type Own = (typeof OWN)[number];
 export const HEARD: Record<Cue, string> = { pin: "pin", slide: "slide", jump: "jump", land: "land", dive: "dive", mantle: "mantle", wall: "land", updraft: "power_updraft", pulse: "power_pulse" };
 /** Guns that have to be worked by hand after every shot. */
 export const manual = (g?: Pick<Rifle, "action">) => g?.action === "bolt" || g?.action === "pump" || g?.action === "lever";
+/** A semi-auto .50 still throws its heavy bolt back and slams it home after every shot, and you hear it though nobody works it. */
+export const clacks = (g?: { action: Rifle["action"]; sound?: Pick<Rifle["sound"], "works"> }) => g?.action === "semi" && g.sound?.works === "fifty";
+/** Seconds after a shot before a hand-worked gun's bolt, pump or lever starts to move. */
+export const BEAT = 0.1;
+/** Seconds the working after a shot takes: a hand-worked gun takes most of its cycle, anything else is a flick. */
+export const boltTime = (g: Pick<Rifle, "action" | "cycle">) => (manual(g) ? Math.max(0.16, g.cycle - BEAT) : Math.min(0.16, g.cycle * 0.95));
 
 /** What a body is up to that nobody says outright, worked out from what everybody gets told anyway: it's low at a run, so it's sliding; it fired, so there's a bolt to work; that was its last round, so it's reloading. What its hands start on that can't be guessed, a cut or a drink, it's told (`did`), and a bottle breaks when the feed says it killed somebody. */
 export class Manner {
@@ -37,12 +43,12 @@ export class Manner {
     else if (d === "swing" || d === "lunge") { this.blow = d; this.cut = 0; this.n++; this.cutFor = (d === "lunge" ? g.flint?.bayonet : g.blade)?.swing ?? 0; } else this.pulls(d);
   }
   /** @param told seconds of a reload still to go, when somebody knows. `b.doing` is the move its legs are in, when it has legs that say */
-  step(dt: number, b: { vel: Vector3; crouch: number; air: number; recoil: number; doing?: Move | null }, g: Pick<Rifle, "action" | "cycle" | "mag" | "reload">, told?: number) {
+  step(dt: number, b: { vel: Vector3; crouch: number; air: number; recoil: number; doing?: Move | null }, g: Pick<Rifle, "action" | "cycle" | "mag" | "reload"> & { sound?: Pick<Rifle["sound"], "works"> }, told?: number) {
     const fast = Math.hypot(b.vel.x, b.vel.z), d = b.doing, k = (rate: number) => 1 - Math.exp(-rate * dt); this.slide += (+(d ? d.at === "slide" : b.crouch > 0.5 && fast > 4.8 && b.air < 0.5) - this.slide) * k(13);
     this.dive += (+(d?.at === "air" && d.dived) - this.dive) * k(11); this.climb += (+(d?.at === "mantle") - this.climb) * k(18); this.tilt += ((d?.at === "wall" ? d.side * 0.38 : 0) - this.tilt) * k(9); if (d?.at === "mantle") this.edge = d.to; else if (this.climb < 0.02) this.edge = null;
     this.toss += dt; this.pin -= dt; this.since += dt; this.sip += dt; this.cut += dt; this.left = Math.max(0, this.left - dt); if (b.recoil > this.was + 0.25) { this.since = 0; if (!this.told && ++this.shots >= g.mag) { this.shots = 0; this.left = g.reload; } } this.was = b.recoil;
-    const load = told ?? this.left, turn = Math.min(g.cycle, 1.1), work = (this.since - 0.1) / (turn - 0.1);
-    if (this.toss < THROW) { this.act = "throw"; this.at = Math.max(0, this.toss / THROW); } else if (this.sip < DRINK.sip) { this.act = "sip"; this.at = this.sip / DRINK.sip; } else if (this.cut < this.cutFor) { this.act = this.blow; this.at = this.cut / this.cutFor; } else if (this.pin > 0) { this.act = "cook"; this.at = 0; } else if (load > 0) { this.act = "reload"; this.at = Math.min(1, Math.max(0, 1 - load / g.reload)); } else if (manual(g) && work >= 0 && work < 1) { this.act = "bolt"; this.at = work; } else { this.act = "idle"; this.at = 0; }
+    const load = told ?? this.left, turn = Math.min(g.cycle, 1.1), by = manual(g), work = by ? (this.since - BEAT) / (turn - BEAT) : this.since / boltTime(g);
+    if (this.toss < THROW) { this.act = "throw"; this.at = Math.max(0, this.toss / THROW); } else if (this.sip < DRINK.sip) { this.act = "sip"; this.at = this.sip / DRINK.sip; } else if (this.cut < this.cutFor) { this.act = this.blow; this.at = this.cut / this.cutFor; } else if (this.pin > 0) { this.act = "cook"; this.at = 0; } else if (load > 0) { this.act = "reload"; this.at = Math.min(1, Math.max(0, 1 - load / g.reload)); } else if ((by || clacks(g)) && work >= 0 && work < 1) { this.act = "bolt"; this.at = work; } else { this.act = "idle"; this.at = 0; }
   }
 }
 
