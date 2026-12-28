@@ -80,7 +80,7 @@ export function strapped(k: Kit, x: number, y: number, z: number, tint: number) 
 // ---------------------------------------------------------------- the fence
 
 /** Chain-link on posts, with barbed wire along the top and whatever the wind has blown into it. */
-export function mesh(k: Kit, a: V2, b: V2, h = 2.7) {
+export function mesh(k: Kit, a: V2, b: V2, h = 2.7, startPost = true) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), P = (u: number, y: number): V3 => [a[0] + ((b[0] - a[0]) * u) / L, y, a[1] + ((b[1] - a[1]) * u) / L];
   barrier(k, () => beam(k, paint("plating", 0xc0c8c8), P(0, h), P(L, h), 0.08, h));
   seen(k, (g) => {
@@ -88,7 +88,7 @@ export function mesh(k: Kit, a: V2, b: V2, h = 2.7) {
     const d: V3 = [(b[0] - a[0]) / L, 0, (b[1] - a[1]) / L], mid = P(L / 2, 0), n: V3 = Math.abs(d[0]) > 0.5 ? [0, 0, -Math.sign(mid[2])] : [-Math.sign(mid[0]), 0, 0], u: V3 = [n[2], 0, -n[0]], flip = u[0] * d[0] + u[2] * d[2] < 0, f: Face = { o: flip ? P(L, 0) : P(0, 0), u, v: [0, 1, 0], n }, l = luck(mid, 13), c = linear(0xc0c8c8), old = linear(0x9a8a78);
     for (let i = -h, j = 0; i < L; i += 0.34, j++) for (const e of [0, 1]) { const u0 = Math.max(0, -i), u1 = Math.min(h - 0.05, L - i); if (u1 - u0 < 0.05) continue; wire(g, f, [i + u0, e ? h - u0 : u0 + 0.04], [i + u1, e ? h - u1 : u1 + 0.04], 0.0055, (j * 7 + e * 3) % 11 ? c : old, e * 0.003); }
     const m = Math.round(L / 3.1), arm: V3[] = [];
-    for (let i = 0; i <= m; i++) { const x = (L * i) / m, big = i === 0 || i === m; bar(g, f, x, 0, h + 0.05, 0, big ? 0.045 : 0.035, 0xc0c8c8, "plating", 8); chip(g, f, x, 0, 0.2, 0.012, -0.1, 0.1, 0x8a8f8c, "plating"); g.cyl("plating", ...at(f, x, h + 0.05, 0), big ? 0.05 : 0.04, 0.02, 0.03, 6, { tint: 0xa8b0b0 }); beam(g, paint("plating", 0xb0b8b8), at(f, x, h, 0), at(f, x, h + 0.36, -0.28), 0.035); arm.push(at(f, x, h, 0)); for (const y of [0.5, 1.35, 2.2]) if (!big) chip(g, f, x, y, 0.09, 0.03, 0.015, 0.042, 0x9aa09c, "plating", 0.003); }
+    for (let i = 0; i <= m; i++) { if (!startPost && i === (flip ? m : 0)) continue; const x = (L * i) / m, big = i === 0 || i === m; bar(g, f, x, 0, h + 0.05, 0, big ? 0.045 : 0.035, 0xc0c8c8, "plating", 8); chip(g, f, x, 0, 0.2, 0.012, -0.1, 0.1, 0x8a8f8c, "plating"); g.cyl("plating", ...at(f, x, h + 0.05, 0), big ? 0.05 : 0.04, 0.02, 0.03, 6, { tint: 0xa8b0b0 }); beam(g, paint("plating", 0xb0b8b8), at(f, x, h, 0), at(f, x, h + 0.36, -0.28), 0.035); arm.push(at(f, x, h, 0)); for (const y of [0.5, 1.35, 2.2]) if (!big) chip(g, f, x, y, 0.09, 0.03, 0.015, 0.042, 0x9aa09c, "plating", 0.003); }
     for (const y of [0.06, h]) wire(g, f, [0, y], [L, y], 0.022, c, y > 1 ? 0.012 : 0);
     // three strands that sag from arm to arm, with their barbs
     for (let q = 1; q < 4; q++) for (let i = 0; i < m; i++) { const x0 = (L * i) / m, x1 = (L * (i + 1)) / m, y = h + q * 0.115, z = -q * 0.09, s = l(0.015, 0.07); wire(g, f, [x0, y], [(x0 + x1) / 2, y - s], 0.005, old, z); wire(g, f, [(x0 + x1) / 2, y - s], [x1, y], 0.005, old, z); for (let t = 0.2; t < 1; t += 0.2) { const x = x0 + (x1 - x0) * t, v = y - s * (1 - Math.abs(t * 2 - 1)); wire(g, f, [x - 0.022, v - 0.03], [x + 0.022, v + 0.03], 0.004, old, z); } }

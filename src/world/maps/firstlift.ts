@@ -77,7 +77,7 @@ function lodge(k: Kit, st: Style, accent: number) {
   // out at the back, a stair down from upstairs
   landing(k, 7.4, 12.4, DECK, 106, 107.8, { kind: "wood", rails: ["x1", "z1"], legs: LODGE }); stairs(k, 7.4 - UP * 1.42, LODGE, 106.9, "x+", 1.5, UP, { kind: "open", rails: [1], rail: "wood", m: paint("woodLight", 0xd8b890) });
   // the terrace in front
-  for (const s of [-1, 1]) { k.slab("blocks", s > 0 ? 5.4 : -16, s > 0 ? 16 : -5.4, LODGE - 0.6, LODGE + 0.04, 83.4, 92, { bevel: 0, tint: 0xd4dae0 }); for (const [x, z] of [[8.4, 86], [12.8, 87.4]] as const) { k.prop("wooden_picnic_table", s * x, LODGE + 0.04, z, 0.2 * s); if (x > 9) umbrella(k, [s * (x + 0.1), LODGE + 0.04, z - 1.9], { tints: [accent, 0xf4eee0] }); } skis(k, [s * 13.2, LODGE + 0.04, 91.2], Math.PI); }
+  for (const s of [-1, 1]) { k.slab("blocks", s > 0 ? 5.4 : -16, s > 0 ? 16 : -5.4, LODGE - 0.6, LODGE + 0.04, 83.4, 92, { bevel: 0, tint: 0xd4dae0, draw: { max: [0, -0.018, 0] } }); for (const [x, z] of [[8.4, 86], [12.8, 87.4]] as const) { k.prop("wooden_picnic_table", s * x, LODGE + 0.04, z, 0.2 * s); if (x > 9) umbrella(k, [s * (x + 0.1), LODGE + 0.04, z - 1.9], { tints: [accent, 0xf4eee0] }); } skis(k, [s * 13.2, LODGE + 0.04, 91.2], Math.PI); }
   for (const s of [-1, 1]) berm(k, land, [[s * 16.6, 91], [s * 17, 84], [s * 9, 82.4]], 1, 1.1);
   signboard({ k, side: "z-", at: 92 }, plan.by("RED LODGE", "FAR LODGE"), 10, DECK - 0.42, 0.42, { board: paint("wood", 0x3a2c24) }); eaves(k, { x0: -15.5, x1: 15.5, z0: 92, z1: 106 }, LODGE + UP * 2, "x", 0.42, 1.1, plan.by(0xe0b080, 0xc8b8a0));
   for (const x of [-12.8, 12.6]) wallLamp({ k, side: "z-", at: 92 }, x, LODGE + 2.7); wallLamp({ k, side: "z+", at: 106 }, 3, LODGE + 2.7);

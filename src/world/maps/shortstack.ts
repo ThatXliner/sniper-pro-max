@@ -132,7 +132,7 @@ function home(k: Kit) {
   cabin(k, -13.5, 27.6, side); k.prop("plastic_monobloc_chair_01", -13.1, 0, 25.7, Math.PI + 0.3); k.prop("metal_trash_can", -10.1, 0, 26.6, 0); lampPost(k, [-6.6, 0, 30.9], Math.PI, { kind: "twin", h: 7.5 }); lampPost(k, [18.8, 0, 23.4], -Math.PI / 2, { kind: "street", h: 7 });
   barrels(k, [-19.8, 0, 22.4], 5); pallet(k, [-4.4, 0, 23.6], 0.2, { n: 6 }); pallet(k, [2.4, 0, 30.4], 0, { load: "boxes" }); pallet(k, [4.4, 0, 30.4], 0.1, { load: "sacks" }); crates(k, [18.4, 0, 30], 3.3, 4); tyres(k, 15.6, 30.6, 4); k.prop("portable_generator", -8.4, 0, 30.6, 0); k.prop("football", plan.by(-1.6, 3.2), 0, plan.by(29, 28.2), 0);
   // the fence, on blocks, with the yard's rules on it
-  for (const [a, b] of [[[SIDE, 0], [SIDE, END]], [[-SIDE, 0], [-SIDE, END]], [[-SIDE, END], [SIDE, END]]] as [V2, V2][]) mesh(k, a, b);
+  for (const [a, b] of [[[SIDE, 0], [SIDE, END]], [[-SIDE, 0], [-SIDE, END]], [[-SIDE, END], [SIDE, END]]] as [V2, V2][]) mesh(k, a, b, 2.7, a[1] !== 0 || plan.side > 0);
   plate(k, facing("z-", [-2, 0, END]), 0, 1.35, 1.1, plan.by(["NO SWIMMING", "NO FISHING", "NO REASON"], ["NO DIVING", "NO WAVING", "NO REFUNDS"]), 0xe8e4d8, 0xb02a24); plate(k, facing("x-", [SIDE, 0, 15.6]), 0, 1.4, 0.9, ["HARD HATS", "MUST BE", "SOFT INSIDE"], HAZARD, 0x1a1a1c, 0.11); plate(k, facing("x+", [-SIDE, 0, 11]), 0, 1.4, 0.95, plan.by(["NORTH IS", "THAT WAY"], ["SOUTH IS", "THAT WAY"]), 0x2c5a8a, 0xf0ece0);
   for (const s of [-1, 1]) barriers(k, at, [[s * (SIDE + 0.5), 0.1], [s * (SIDE + 0.5), END]]); barriers(k, at, [[-SIDE, END + 0.5], [SIDE, END + 0.5]]);
 }

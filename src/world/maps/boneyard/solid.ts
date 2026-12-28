@@ -12,12 +12,19 @@ import { seen } from "../../parts/hand";
 const SIDES = [[5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4], [4, 5, 7, 6], [1, 0, 2, 3]] as const;
 /** The eight corners of a box, as feet and bullets know it. */
 type Boxed = Parameters<Kit["box"]>;
-const corners = (x: number, y: number, z: number, w: number, h: number, d: number, R: Turned) => { const a = w / 2, b = h / 2, e = d / 2, cy = y + b, P: V3[] = []; for (let i = 0; i < 8; i++) { const lx = i & 1 ? a : -a, ly = i & 2 ? b : -b, lz = i & 4 ? e : -e; P.push([x + R.x(lx, ly, lz), cy + R.y(lx, ly, lz), z + R.z(lx, ly, lz)]); } return P; };
+const corners = (x: number, y: number, z: number, w: number, h: number, d: number, R: Turned, draw?: NonNullable<Boxed[7]>["draw"]) => {
+  const a = w / 2, b = h / 2, e = d / 2, cy = y + b, P: V3[] = [];
+  for (let i = 0; i < 8; i++) {
+    let lx = i & 1 ? a : -a, ly = i & 2 ? b : -b, lz = i & 4 ? e : -e;
+    if (draw) { lx += (i & 1 ? draw.max : draw.min)?.[0] ?? 0; ly += (i & 2 ? draw.max : draw.min)?.[1] ?? 0; lz += (i & 4 ? draw.max : draw.min)?.[2] ?? 0; }
+    P.push([x + R.x(lx, ly, lz), cy + R.y(lx, ly, lz), z + R.z(lx, ly, lz)]);
+  } return P;
+};
 const stops = (k: Kit, s: SurfaceId, P: V3[], c: Readonly<V3>, solid: boolean) => { for (const q of SIDES) { k.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, solid); k.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, solid); } };
 /** A box with square edges, and without the side it stands on when that's on the ground. */
 export function squared(k: Kit, s: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, o: NonNullable<Boxed[7]> = {}) {
-  const R = new Turned(o.yaw, o.pitch, o.roll), P = corners(x, y, z, w, h, d, R), c = linear(o.tint ?? 0xffffff), b = batch(k, s), tile = surfaceOf(s).tile, rests = y < 0.06 && !o.pitch && !o.roll, half = [w / 2, h / 2, d / 2] as const;
-  for (let q = 0; q < 6; q++) { if (q === 3 && rests) continue; const ax = q >> 1, sg = q & 1 ? -1 : 1, nx = ax === 0 ? sg : 0, ny = ax === 1 ? sg : 0, nz = ax === 2 ? sg : 0, X = R.x(nx, ny, nz), Y = R.y(nx, ny, nz), Z = R.z(nx, ny, nz), at = b.pos.length / 3; for (const i of SIDES[q]!) { const p = P[i]!, lx = i & 1 ? half[0] : -half[0], ly = i & 2 ? half[1] : -half[1], lz = i & 4 ? half[2] : -half[2]; vertex(b, p[0], p[1], p[2], X, Y, Z, (ax === 0 ? lz + z : lx + x) / tile, (ax === 1 ? lz + z : ly + y + half[1]) / tile, c); } b.idx.push(at, at + 1, at + 2, at, at + 2, at + 3); }
+  const R = new Turned(o.yaw, o.pitch, o.roll), P = corners(x, y, z, w, h, d, R), D = o.draw ? corners(x, y, z, w, h, d, R, o.draw) : P, c = linear(o.tint ?? 0xffffff), b = batch(k, s), tile = surfaceOf(s).tile, rests = y < 0.06 && !o.pitch && !o.roll, half = [w / 2, h / 2, d / 2] as const;
+  for (let q = 0; q < 6; q++) { if (q === 3 && rests) continue; const ax = q >> 1, sg = q & 1 ? -1 : 1, nx = ax === 0 ? sg : 0, ny = ax === 1 ? sg : 0, nz = ax === 2 ? sg : 0, X = R.x(nx, ny, nz), Y = R.y(nx, ny, nz), Z = R.z(nx, ny, nz), at = b.pos.length / 3; for (const i of SIDES[q]!) { const p = D[i]!, lx = i & 1 ? half[0] : -half[0], ly = i & 2 ? half[1] : -half[1], lz = i & 4 ? half[2] : -half[2]; vertex(b, p[0], p[1], p[2], X, Y, Z, (ax === 0 ? lz + z : lx + x) / tile, (ax === 1 ? lz + z : ly + y + half[1]) / tile, c); } b.idx.push(at, at + 1, at + 2, at, at + 2, at + 3); }
   if (!k.drawnOnly) stops(k, s, P, c, o.solid ?? true);
 }
 /** In here boxes, polygons and cylinders leave their triangles and no picture. */

@@ -213,7 +213,7 @@ function tower(k: Kit) {
   seen(k, (g) => {
     for (const [h, x0, x1, z0, z1, a0, a1, b0, b1] of [[y + 2.996, -35.2, -24.3, -6.7, 6.7, -25.7, -24.3, 0.514, 4.5], [y + 9.236, -32.5, -27.1, -3.45, 3.45, -32.5, -30.9, -2, 1.702]] as const) {
       for (const [p, q, u, v] of [[x0, x1, z0, b0], [x0, x1, b1, z1], [x0, a0, b0, b1], [a1, x1, b0, b1]] as const) if (q - p > 0.01) g.poly("limewash", [[p, h, u], [q, h, u], [q, h, v], [p, h, v]], [0, -1, 0], [[p, u], [q, u], [q, v], [p, v]], 0xf4ecdc, false, false);
-      g.slab("limewash", a0, a1, h - 0.01, h + 0.12, b0 - 0.03, b0, { solid: false, bevel: 0, tint: 0xe8e0d0 }); g.slab("limewash", a0, a1, h - 0.01, h + 0.12, b1, b1 + 0.03, { solid: false, bevel: 0, tint: 0xe8e0d0 }); const e = a1 === x1 ? a0 : a1; g.slab("limewash", e - 0.015, e + 0.015, h - 0.01, h + 0.12, b0, b1, { solid: false, bevel: 0, tint: 0xe8e0d0 });
+      g.slab("limewash", a0, a1, h - 0.01, h + 0.12, b0 - 0.03, b0, { solid: false, bevel: 0, tint: 0xe8e0d0, draw: { max: [0, 0, 0.018] } }); g.slab("limewash", a0, a1, h - 0.01, h + 0.12, b1, b1 + 0.03, { solid: false, bevel: 0, tint: 0xe8e0d0, draw: { min: [0, 0, -0.018] } }); const e = a1 === x1 ? a0 : a1; g.slab("limewash", e - 0.015, e + 0.015, h - 0.01, h + 0.12, b0, b1, { solid: false, bevel: 0, tint: 0xe8e0d0 });
     }
     for (const e of [-1, 1]) { write(g, e > 0 ? "LOW" : "TIDE", [-26.935, top + 1.35, e * 2.2], [0, 0, -1], [0, 1, 0], 1.05, 0x2f5f6a, { middle: true, l: luck([-27, top, e], 1), thick: 0.17 }); for (const h of [0.06, 2.44]) g.box("wood", -26.93, top + h - 0.04, e * 2.2, 0.05, 0.09, 2.78, { solid: false, bevel: 0, tint: 0x9a8a72 }); }
   });

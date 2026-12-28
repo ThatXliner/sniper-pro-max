@@ -263,7 +263,7 @@ function dry(k: Kit, line: V2[], o: { h: number; w?: number; ivy?: number; worn?
       seen(k, (g) => {
         // each few metres comes from its own part of the scan, and the join is behind a pier
         if (!left) { left = 2 + Math.floor(l(0, 3)); group = j; off = [l(0, 2.6), l(-0.4, 0.4)]; if (j) { const [u, v] = P(j / n); cut(g, WORN.surf, [u, -0.1, v, w + 0.05, h + 0.1, l(0.42, 0.6)], { yaw, tint: near(l, WORN.tint, 0.05), skip: UNDER | blind, off: [l(0, 2.6), l(0, 2.6)], rough: 0.012, l }); } } left--;
-        stain(g, () => cut(g, WORN.surf, [x, -0.1, z, w, h + 0.1, p + 0.01], { yaw, tint: near(l, WORN.tint, 0.05), skip: LID | UNDER | blind | (j ? N : 0) | (j < n - 1 ? S : 0), off: [off[0] + (j - group) * p, off[1] + h / 2] }), moss);
+        stain(g, () => cut(g, WORN.surf, [x, -0.1, z, w, h + 0.1, p], { yaw, tint: near(l, WORN.tint, 0.05), skip: LID | UNDER | blind | (j ? N : 0) | (j < n - 1 ? S : 0), off: [off[0] + (j - group) * p, off[1] + h / 2] }), moss);
         for (const { box, turn, roll, tint } of copes) { const long = p / 4 + l(-0.06, 0.03); cut(g, WORN.surf, [box[0], box[1], box[2], box[3], 0.1 + (box[4] - 0.1) * 0.75, long], { yaw: turn, roll: roll * 1.6, pitch: l(-0.05, 0.05), tint: near(l, tint, 0.1), skip: UNDER | blind, off: [l(0, 2.6), l(0, 2.6)], rough: 0.026, l }); }
       });
     }
