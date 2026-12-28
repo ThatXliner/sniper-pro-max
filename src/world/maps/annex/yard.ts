@@ -38,25 +38,35 @@ function ribs(g: Kit, f: Side, w: number, h: number, depth: number, tint: number
     for (const m of marks) { if (m.to <= u0 || m.from >= u1) continue; const c = cut(cut(m.shape, u0, 1), u1, -1); if (c.length > 2) g.poly("shipPaint", c.map(([u, v]) => at(u, v, d0 + ((d1 - d0) * (u - u0)) / (u1 - u0) + 0.005)), nor, c, m.tint, false, false); }
   }
 }
-/** A 20 ft container round 0, 0 with its doors at +z, or open from end to end. Drawn the way the shared one is, short of the undersides and the edges that are turned away from everybody. */
-function crate(g: Kit, tint: number, brand: string, ink: number, code: string, open = false, sides: readonly [Kit, Kit] = [g, g]) {
+/** What goes apart from the rest of a closed container, so each one is only given what somebody can see of it. */
+interface Parts { /** its lettered sides, +x first */ sides: readonly [Kit, Kit]; /** the same two bare, for one that faces a wall and is only seen along it */ bare: readonly [Kit, Kit]; /** what's under one that stands on another */ under: Kit }
+/** A flat piece facing down. */
+const below = (g: Kit, x: number, y: number, z: number, w: number, d: number, tint: number) => { const v: V3[] = [[x - w / 2, y, z - d / 2], [x + w / 2, y, z - d / 2], [x + w / 2, y, z + d / 2], [x - w / 2, y, z + d / 2]]; g.poly("shipPaint", v, [0, -1, 0], v.map((p): V2 => [p[0], p[2]]), tint, false, false); };
+/** A 20 ft container round 0, 0 with its doors at +z, or open from end to end. Drawn the way the shared one is, short of the edges that are turned away from everybody. */
+function crate(g: Kit, tint: number, brand: string, ink: number, code: string, open = false, parts?: Parts) {
   const hw = 1.22, hl = open ? 3 : 3.025, H = 2.6, L = hl * 2, w = L - 0.26, frame = shade(tint, 0.82), dark = shade(frame, 0.6), S = "shipPaint", { right, left, top, under, front, back } = HIDE;
-  for (const a of [1, -1]) for (const l of [1, -1]) { const inner = open ? 0 : (a > 0 ? left : right) | (l > 0 ? back : front); box(g, S, a * (hw - 0.075), 0.1, l * (hl - 0.075), 0.15, H - 0.2, 0.15, frame, 0, top | under | inner); for (const b of [0, H - 0.118]) box(g, S, a * (hw - 0.083), b, l * (hl - 0.09), 0.178, 0.122, 0.19, dark, 0, (b ? 0 : under) | inner); }
+  for (const a of [1, -1]) for (const l of [1, -1]) { const inner = open ? 0 : l > 0 ? back : front; box(g, S, a * (hw - 0.075), 0.1, l * (hl - 0.075), 0.15, H - 0.2, 0.15, frame, 0, top | under | inner); for (const b of [0, H - 0.118]) box(g, S, a * (hw - 0.083), b, l * (hl - 0.09), 0.178, 0.122, 0.19, dark, 0, (b ? 0 : under) | inner | (open ? 0 : a > 0 ? left : right)); }
   for (const a of [1, -1]) { const inner = open ? 0 : a > 0 ? left : right; box(g, S, a * (hw - 0.045), 0.012, 0, 0.09, 0.15, L - 0.36, frame, 0, top | under | front | back | inner); box(g, S, a * (hw - 0.035), H - 0.09, 0, 0.07, 0.085, L - 0.36, frame, 0, under | front | back | inner); }
   for (const l of [1, -1]) { const inner = open ? 0 : l > 0 ? back : front; box(g, S, 0, 0.012, l * (hl - 0.05), 2.1, open ? 0.1 : 0.15, 0.1, frame, 0, under | left | right | inner); box(g, S, 0, H - 0.115, l * (hl - 0.05), 2.1, 0.11, 0.1, frame, 0, (open ? 0 : under) | left | right | inner); }
   const text = (t: string, x: number, y: number, size: number) => strokes(t, 0.16).map((q) => q.map(([u, v]): V2 => [x + u * size, y + v * size])), number = code.slice(4), words = [...mark(text(brand, (w - textWidth(brand, 1.15)) / 2, 0.585, 1.15), ink), ...mark(text(number, w - textWidth(number, 0.15) - 0.25, 2.02, 0.15), ink)];
-  for (const s of [1, -1] as const) { ribs(s > 0 ? sides[0] : sides[1], { o: [s * (hw - 0.012), 0.16, (s * w) / 2], u: [0, 0, -s], v: [0, 1, 0], n: [s, 0, 0] }, w, H - 0.2, 0.036, tint, words, -0.14); if (open) ribs(g, { o: [s * (hw - 0.055), 0.12, (-s * w) / 2], u: [0, 0, s], v: [0, 1, 0], n: [-s, 0, 0] }, w, H - 0.17, -0.036, shade(tint, 0.9)); }
-  const lid = (up: 1 | -1, y: number, t: number) => ribs(g, { o: [up * (hw - 0.05), y, w / 2], u: [0, 0, -1], v: [-up, 0, 0], n: [0, up, 0] }, w, 2.34, 0.016, t, [], 0, 0.6); lid(1, H - 0.004, shade(tint, 0.9));
+  for (const s of [1, -1] as const) { const i = s > 0 ? 0 : 1, f: Side = { o: [s * (hw - 0.012), 0.16, (s * w) / 2], u: [0, 0, -s], v: [0, 1, 0], n: [s, 0, 0] }; ribs(parts?.sides[i] ?? g, f, w, H - 0.2, 0.036, tint, words, -0.14); if (parts) ribs(parts.bare[i], f, w, H - 0.2, 0.036, tint, [], -0.14); if (open) ribs(g, { o: [s * (hw - 0.055), 0.12, (-s * w) / 2], u: [0, 0, s], v: [0, 1, 0], n: [-s, 0, 0] }, w, H - 0.17, -0.036, shade(tint, 0.9)); }
+  const lid = (up: 1 | -1, y: number, t: number, to = g) => ribs(to, { o: [up * (hw - 0.05), y, w / 2], u: [0, 0, -1], v: [-up, 0, 0], n: [0, up, 0] }, w, 2.34, 0.016, t, [], 0, 0.6); lid(1, H - 0.004, shade(tint, 0.9));
   if (open) {
     lid(-1, H - 0.05, shade(tint, 0.85)); box(g, "woodLight", 0, 0.03, 0, 2.32, 0.09, L - 0.04, 0x8a745c, 0, under);
     for (const l of [1, -1]) for (const a of [1, -1]) { box(g, S, a * (hw + 0.045), 0.14, l * (hl - 0.62), 0.05, H - 0.3, 1.1, shade(tint, 0.95)); for (const t of [0.35, 0.8]) g.cyl("shipPaint", a * (hw + 0.095), 0.12, l * (hl - t), 0.018, 0.018, H - 0.26, 6, { solid: false, caps: false, tint: 0xb9c0c2 }); }
     return;
   }
+  // what hangs over your head: the lips of the frame and the door gear on every one, and the whole floor of one that stands on another
+  for (const a of [1, -1]) { below(g, a * (hw - 0.035), H - 0.09, 0, 0.07, L - 0.36, frame); for (const t of [0.24, 0.8]) for (const b of [1.75, H - 0.2]) below(g, a * t, b, hl + 0.012, 0.1, 0.05, frame); for (const b of [1.5, 2.1]) below(g, a * (hw - 0.13), b, hl + 0.004, 0.12, 0.04, shade(frame, 0.8)); } for (const l of [1, -1]) below(g, 0, H - 0.115, l * (hl - 0.05), 2.1, 0.1, frame);
+  if (parts) {
+    const { under: u } = parts; lid(-1, 0.05, shade(tint, 0.55), u); below(u, 0, 0.07, 0, 2.4, L - 0.06, shade(tint, 0.4)); for (const a of [1, -1]) { below(u, a * (hw - 0.045), 0.012, 0, 0.09, L - 0.36, frame); box(u, S, a * (hw - 0.045), 0.012, 0, 0.09, 0.15, L - 0.36, frame, 0, 63 ^ (a > 0 ? left : right)); for (const l of [1, -1]) { below(u, a * (hw - 0.083), 0, l * (hl - 0.09), 0.178, 0.19, dark); box(u, S, a * (hw - 0.083), 0, l * (hl - 0.09), 0.178, 0.122, 0.19, dark, 0, 63 ^ (a > 0 ? left : right) ^ (l > 0 ? back : front)); } for (const t of [0.24, 0.8]) { for (const b of [0.1, 0.55]) below(u, a * t, b, hl + 0.012, 0.1, 0.05, frame); below(u, a * (t + 0.13), 1.02 + (t > 0.5 ? 0.12 : 0), hl + 0.034, 0.32, 0.022, 0xc3c9ca); } for (const b of [0.3, 0.9]) below(u, a * (hw - 0.13), b, hl + 0.004, 0.12, 0.04, shade(frame, 0.8)); }
+    for (const l of [1, -1]) { below(u, 0, 0.012, l * (hl - 0.05), 2.1, 0.1, frame); box(u, S, 0, 0.012, l * (hl - 0.05), 2.1, 0.15, 0.1, frame, 0, 63 ^ (l > 0 ? back : front)); }
+  }
   ribs(g, { o: [hw - 0.15, 0.16, -(hl - 0.012)], u: [-1, 0, 0], v: [0, 1, 0], n: [0, 0, -1] }, 2.14, H - 0.2, 0.036, tint, [], -0.03);
   box(g, "rubber", 0, 0.08, hl - 0.075, 2.36, H - 0.13, 0.04, 0x222222, 0, 63 ^ front);
   for (const a of [1, -1]) {
     box(g, S, a * 0.532, 0.18, hl - 0.045, 1.04, H - 0.32, 0.05, tint, 0, back | under); for (const b of [0.36, 0.95, 1.54]) box(g, S, a * 0.532, b, hl - 0.018, 0.86, 0.44, 0.012, shade(tint, 0.96), 0, back | under);
-    for (const t of [0.24, 0.8]) { g.cyl("shipPaint", a * t, 0.09, hl + 0.022, 0.017, 0.017, H - 0.17, 6, { solid: false, caps: false, tint: 0xc3c9ca }); for (const b of [0.1, 0.55, 1.75, H - 0.2]) box(g, S, a * t, b, hl + 0.012, 0.1, 0.07, 0.05, frame, 0, back | under | left | right); box(g, "shipPaint", a * (t + 0.13), 1.02 + (t > 0.5 ? 0.12 : 0), hl + 0.034, 0.32, 0.035, 0.022, 0xc3c9ca, 0, back | under | left | right); }
+    for (const t of [0.24, 0.8]) { g.cyl("shipPaint", a * t, 0.09, hl + 0.022, 0.017, 0.017, H - 0.17, 6, { solid: false, caps: false, tint: 0xc3c9ca }); for (const b of [0.1, 0.55, 1.75, H - 0.2]) box(g, S, a * t, b, hl + 0.012, 0.1, 0.07, 0.05, frame, 0, back | under); box(g, "shipPaint", a * (t + 0.13), 1.02 + (t > 0.5 ? 0.12 : 0), hl + 0.034, 0.32, 0.035, 0.022, 0xc3c9ca, 0, back | under); }
     for (const b of [0.3, 0.9, 1.5, 2.1]) box(g, S, a * (hw - 0.13), b, hl + 0.004, 0.12, 0.08, 0.04, shade(frame, 0.8), 0, back | under);
   }
   for (const q of [...text(code, 1.345, 2.2, 0.068), ...text("MAX 30400", 1.345, 2.09, 0.058)]) g.poly(S, q.map(([u, v]): V3 => [u - 1.07, v, hl - 0.004]), [0, 0, 1], q, ink, false, false);
@@ -64,13 +74,13 @@ function crate(g: Kit, tint: number, brand: string, ink: number, code: string, o
 /** The one you can run straight through. */
 export function through(g: Kit, p: V3, tint: number) { placed(g, p, 0, () => crate(g, tint, "NOX", 0x2a4a50, "NOX 4172", true)); }
 
-/** Four firms' containers, each built once and then set down as often as it's needed. `turn` counts quarter turns, and no two get the same scuffs or quite the same colour. One that stands along a wall goes without the side that faces it: `blind` is 1 for its own +x and -1 for its -x. */
+/** Four firms' containers, each built once and then set down as often as it's needed. `turn` counts quarter turns, and no two get the same scuffs or quite the same colour. One that stands along a wall has no lettering on the side that faces it: `blind` is 1 for its own +x and -1 for its -x. */
 export function containers(): (g: Kit, p: V3, turn: 0 | 1 | 2 | 3, tint: number, blind?: 1 | -1) => void {
-  const LIVERY: Record<number, [brand: string, ink: number, code: string]> = { 0x3f8f92: ["OWL", 0xe8e2d0, "OWL 2047"], 0xc4623a: ["TARDY", 0xe8e2d0, "TAR 5301"], 0xd8b066: ["KELP", 0x2a4a50, "KEL 1173"], 0xcfd3cf: ["NOX", 0x2a4a50, "NOX 3410"] }, built = new Map<number, [Kit, Kit, Kit]>();
+  const LIVERY: Record<number, [brand: string, ink: number, code: string]> = { 0x3f8f92: ["OWL", 0xe8e2d0, "OWL 2047"], 0xc4623a: ["TARDY", 0xe8e2d0, "TAR 5301"], 0xd8b066: ["KELP", 0x2a4a50, "KEL 1173"], 0xcfd3cf: ["NOX", 0x2a4a50, "NOX 3410"] }, built = new Map<number, Parts & { body: Kit }>();
   return (g, p, turn, tint, blind) => {
-    let made = built.get(tint); if (!made) { const [t, a, b] = (made = [new Kit(), new Kit(), new Kit()]); for (const q of made) q.drawnOnly = true; crate(t, tint, ...LIVERY[tint]!, false, [a, b]); built.set(tint, made); }
+    let made = built.get(tint); if (!made) { const kit = () => { const q = new Kit(); q.drawnOnly = true; return q; }; made = { body: kit(), sides: [kit(), kit()], bare: [kit(), kit()], under: kit() }; crate(made.body, tint, ...LIVERY[tint]!, false, made); built.set(tint, made); }
     const l = luck(p), c = [1, 0, -1, 0][turn]!, s = [0, 1, 0, -1][turn]!, f0 = l(0.82, 1.1), f1 = l(0.86, 1.08), f2 = l(0.82, 1.1), du = l(0, 1), dv = l(0, 1);
-    for (const [n, part] of made.entries()) if (n === 0 || n !== (blind === 1 ? 1 : blind === -1 ? 2 : -1)) for (const [id, { pos, nor, uv, col, idx }] of part.batches) {
+    for (const part of [made.body, (blind === 1 ? made.bare : made.sides)[0], (blind === -1 ? made.bare : made.sides)[1], ...(p[1] > 0 ? [made.under] : [])]) for (const [id, { pos, nor, uv, col, idx }] of part.batches) {
       const b = batch(g, id), v0 = b.pos.length / 3;
       for (let i = 0, j = 0; i < pos.length; i += 3, j += 2) { const x = pos[i]!, z = pos[i + 2]!, m = nor[i]!, n = nor[i + 2]!; b.pos.push(p[0] + c * x + s * z, p[1] + pos[i + 1]!, p[2] - s * x + c * z); b.nor.push(c * m + s * n, nor[i + 1]!, c * n - s * m); b.col.push(col[i]! * f0, col[i + 1]! * f1, col[i + 2]! * f2); b.uv.push(uv[j]! + du, uv[j + 1]! + dv); }
       for (let i = 0; i < idx.length; i += 3) b.idx.push(v0 + idx[i]!, v0 + idx[i + 1]!, v0 + idx[i + 2]!);
