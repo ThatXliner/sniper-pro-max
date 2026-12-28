@@ -1,7 +1,7 @@
 import { at as file } from "./files";
 import * as THREE from "three";
 import cues from "./cues.json";
-import { OCCLUDE_FROM, bend, shade, travel } from "./acoustics";
+import { NEAR, OCCLUDE_FROM, bend, ringBeside, shade, travel } from "./acoustics";
 import { Places, type Emitter } from "./ambience";
 import { forget, keep, kept, level, measureBuffer, SLOTS, type Own, type Slot } from "./own";
 import { CLIP_SHUT, dress, IR_NAMES, Probe, rig, rooms, SOME_WALLS, spaceOfBed, SPACES, type Cast, type IrName, type Space, type Walls } from "./space";
@@ -23,20 +23,22 @@ const gain = (c: BaseAudioContext, v: number) => { const n = c.createGain(); n.g
 /** The desk everything goes through, the same for playing live and for a saved clip. */
 function desk(c: BaseAudioContext) {
   // Your hits get their own limiter. Sharing one with the gun meant every shot pushed down the sound of what it hit.
-  const out = limiter(c, -3, 20), under = gain(c, 1), world = gain(c, 1), ui = gain(c, 1), bed = gain(c, 1), duck = c.createBiquadFilter(), room = rig(c); duck.type = "lowpass"; duck.frequency.value = 20000;
-  world.connect(duck); world.connect(room.send); room.out.connect(duck); bed.connect(duck); duck.connect(under).connect(limiter(c, -5, 14)).connect(out); ui.connect(limiter(c, -4, 14)).connect(out); return { world, ui, bed, duck, under, out, room, tails: new Map<string, GainNode>() };
+  // `world` rings the room at full strength, for the places in a map. A single sound goes to `dry` and feeds the room itself, by how near it is.
+  const out = limiter(c, -3, 20), under = gain(c, 1), world = gain(c, 1), dry = gain(c, 1), ui = gain(c, 1), bed = gain(c, 1), duck = c.createBiquadFilter(), room = rig(c); duck.type = "lowpass"; duck.frequency.value = 20000;
+  world.connect(dry); world.connect(room.send); dry.connect(duck); room.out.connect(duck); bed.connect(duck); duck.connect(under).connect(limiter(c, -5, 14)).connect(out); ui.connect(limiter(c, -4, 14)).connect(out); return { world, dry, ui, bed, duck, under, out, room, tails: new Map<string, GainNode>() };
 }
 type Desk = ReturnType<typeof desk>;
 const murk = (k: number) => 260 * Math.pow(20000 / 260, k);
 const dip = ({ under: { gain: g } }: Desk, t: number, to: number) => { g.setTargetAtTime(to, t, 0.012); g.setTargetAtTime(1, t + 0.16, 0.14); };
-/** Puts one sound through the desk, `now` being when it was asked for. */
-function speak(c: BaseAudioContext, d: Desk, { buffer, gain: loud }: Sound, v: Voice, now: number) {
+/** Puts one sound through the desk, `now` being when it was asked for and `ear` where the listener is. */
+function speak(c: BaseAudioContext, d: Desk, { buffer, gain: loud }: Sound, v: Voice, now: number, ear: THREE.Vector3) {
   const s = c.createBufferSource(), g = gain(c, v.gain * loud); s.buffer = buffer; s.playbackRate.value = v.rate; if (v.bend) { const t = now + v.delay, end = t + buffer.duration / v.rate; s.playbackRate.setValueAtTime(v.rate * v.bend[0], t); s.playbackRate.linearRampToValueAtTime(v.rate * v.bend[1], end); } let head: AudioNode = s;
   if (v.muffle) { const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 9000 * Math.pow(0.07, v.muffle); head.connect(f); head = f; }
   if (v.over) { d.tails.get(v.over)?.gain.setTargetAtTime(0, now + v.delay, 0.03); d.tails.set(v.over, g); }
   head.connect(g); let tail: AudioNode = g;
-  if (v.at) { const p = c.createPanner(); p.panningModel = "HRTF"; p.distanceModel = "inverse"; p.refDistance = 5; p.rolloffFactor = 1.1; p.maxDistance = 200; p.positionX.value = v.at.x; p.positionY.value = v.at.y; p.positionZ.value = v.at.z; g.connect(p); tail = p; }
-  tail.connect(v.ui ? d.ui : d.world); s.start(now + v.delay); return { s, tail };
+  if (v.at) { const p = c.createPanner(); p.panningModel = "HRTF"; p.distanceModel = "inverse"; p.refDistance = NEAR; p.rolloffFactor = 1.1; p.maxDistance = 200; p.positionX.value = v.at.x; p.positionY.value = v.at.y; p.positionZ.value = v.at.z; g.connect(p); tail = p; }
+  if (v.ui) tail.connect(d.ui); else { tail.connect(d.dry); tail.connect(gain(c, ringBeside(v.at ? v.at.distanceTo(ear) : 0))).connect(d.room.send); }
+  s.start(now + v.delay); return { s, tail };
 }
 
 const ir = (n: IrName) => fetch(file(`/audio/${n}.webm`)).then((r) => r.arrayBuffer());
@@ -102,7 +104,7 @@ export class Audio {
     const v: Voice = { pick, gain, rate: (o.rate ?? 1) * (1 + (Math.random() - 0.5) * 2 * (o.vary ?? 0.04)), delay, muffle, ui: o.bus === "ui", over: o.over, at: o.at, ...(o.passing ? { bend: bend(o.passing) } : {}) }; this.ear?.(v); this.say(v);
   }
   private sound(pick: string): Sound | undefined { const mine = this.own.get(pick as Slot); return mine ? { buffer: mine.buffer, gain: level(mine, pick as Slot) } : this.buf.get(pick); }
-  private say(v: Voice) { const c = this.ctx, sound = this.sound(v.pick); if (!c || !sound || c.state !== "running" || this.voices > 56) return; const { s, tail } = speak(c, this.desk, sound, v, c.currentTime); this.voices++; s.onended = () => { this.voices--; tail.disconnect(); }; return s; }
+  private say(v: Voice) { const c = this.ctx, sound = this.sound(v.pick); if (!c || !sound || c.state !== "running" || this.voices > 56) return; const { s, tail } = speak(c, this.desk, sound, v, c.currentTime, this.eye); this.voices++; s.onended = () => { this.voices--; tail.disconnect(); }; return s; }
 
   // ---- clips ---------------------------------------------------------------
   private playing = new Set<AudioBufferSourceNode>();
@@ -115,7 +117,7 @@ export class Audio {
   async mix(o: Score): Promise<AudioBuffer> {
     await this.start(); const rate = 48000, c = new OfflineAudioContext(2, Math.ceil(o.seconds * rate), rate), d = desk(c); d.out.connect(c.destination); const space = spaceOfBed(o.bed); dress(d.room, space, CLIP_SHUT, await rooms(c, ir), 0, 0.001); const bed = await fetch(file(`/audio/${o.bed}.webm`)).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).catch(() => null);
     if (bed) { const s = c.createBufferSource(); s.buffer = bed; s.loop = true; s.connect(d.bed); s.start(0, Math.min(8, bed.duration / 2)); }
-    o.clear.forEach(({ t, k }, i) => { if (i) d.duck.frequency.setTargetAtTime(murk(k), t, 0.06); else d.duck.frequency.value = murk(k); }); for (const { t, to } of o.dips) dip(d, t, to); for (const { t, v } of o.voices) { const s = this.sound(v.pick); if (s) speak(c, d, s, v, t); } return c.startRendering();
+    o.clear.forEach(({ t, k }, i) => { if (i) d.duck.frequency.setTargetAtTime(murk(k), t, 0.06); else d.duck.frequency.value = murk(k); }); for (const { t, to } of o.dips) dip(d, t, to); /* a clip places its sounds from the camera */ const camera = new THREE.Vector3(); for (const { t, v } of o.voices) { const s = this.sound(v.pick); if (s) speak(c, d, s, v, t, camera); } return c.startRendering();
   }
   /** whether the first point can see the second, to tell what a wall stands in front of. Set once a map is up. */ sees: ((from: THREE.Vector3, to: THREE.Vector3) => boolean) | null = null; private eye = new THREE.Vector3(); /** short of the source, so the ground under a footstep or the wall a round hit doesn't count as in the way */ private near = new THREE.Vector3();
   listen(p: THREE.Vector3, f: THREE.Vector3) {

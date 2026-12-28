@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { OCCLUDE_FROM, SOUND_SPEED, bend, shade, travel } from "../src/engine/acoustics";
+import { NEAR, OCCLUDE_FROM, ON_YOU, SOUND_SPEED, bend, ringBeside, shade, travel } from "../src/engine/acoustics";
 
 test("a shot a kilometre off is heard about three seconds later", () => {
   expect(travel(1000)).toBeCloseTo(2.915, 2);
@@ -33,4 +33,11 @@ test("a slower thing bends less, and a still one not at all", () => {
 
 test("sources inside the occlusion floor are close enough to skip the wall test", () => {
   expect(OCCLUDE_FROM).toBeGreaterThan(0); expect(OCCLUDE_FROM).toBeLessThan(5);
+});
+
+test("the room rings beside a sound in step with how near it is: least for your own, full from the panner's reach on", () => {
+  expect(ringBeside(0)).toBe(ON_YOU / NEAR); expect(ringBeside(ON_YOU / 2)).toBe(ringBeside(0));
+  expect(ringBeside(NEAR)).toBe(1); expect(ringBeside(80)).toBe(1);
+  expect(ringBeside(2 * ON_YOU) / ringBeside(ON_YOU)).toBeCloseTo(2);
+  for (let d = 0; d < 10; d += 0.25) expect(ringBeside(d + 0.25)).toBeGreaterThanOrEqual(ringBeside(d));
 });
