@@ -1,5 +1,5 @@
 import type { Kit, MapPlan } from "../kit";
-import { lathe, luck, lump, seen, under, pare } from "../parts/hand";
+import { lathe, luck, sizes, lump, seen, under, pare } from "../parts/hand";
 import { building, mass, STYLES, type Built, type Style } from "../parts/buildings";
 import { beam, IRON, on, paint, pole, prism, STONE, type Dir, type Face, type V3 } from "../parts/forms";
 import { pine } from "../parts/green";
@@ -9,7 +9,7 @@ import { Plan } from "../parts/plan";
 import { narrowBoat, skiff } from "../parts/vehicles";
 import { bridge, landing, rail, runOf, stairs, takeoff, wallLamp } from "../parts/ways";
 import { barrels, bench, campfire, lampPost, stall } from "../parts/yard";
-import { grain, recover, unseeable, without, type Ground, type Swap } from "./thinice/finish";
+import { grain, recover, unseeable, without, type Swap } from "./thinice/finish";
 import { instead } from "./thinice/lean";
 import { cut, fire, ice, kerb, lived, rowboat, shards, strides } from "./thinice/fair";
 import { deck, ship } from "./thinice/ship";
@@ -57,7 +57,7 @@ function ground(k: Kit) {
 interface Houses { tall: Built; tavern: Built; boats: Built; cafe: Built }
 function houses(k: Kit): Houses {
   const own = plan.by(RED, PALE), next = plan.by(BROWN, CREAM), third = plan.by(CREAM, BROWN);
-  const scans = k.props.length;
+  const scans = k.props.length, was = sizes(k);
   // left bank: two tall ones, an alley between them that the bridge runs into
   const tall = building(k, { x0: -BACK, x1: -FRONT, z0: 2.5, z1: 11.5, floors: 2, style: own, doors: [["x+", 8.6], ["z+", -15.6], ["z-", -15.4], ["z-", -17.6, 1, { w: 1.6 }]], windows: [["x+", 5, 1], ["x+", 9, 1], ["z+", -15.6, 1]], stairs: [{ side: "x-", from: 10.4, toward: "-" }], dress: ["shop", "home"], gaps: [["z+", -16.4, 3.4], ["z-", -17.6, 3]], chimneys: [[-20.4, 10.4]], lit: 0.4, blank: ["x-"] });
   const tavern = building(k, { x0: -BACK, x1: -FRONT, z0: 14.6, z1: 24.6, floors: 2, style: next, doors: [["x+", 21.8], ["z+", -16], ["z-", -15.6]], windows: [["x+", 17.6], ["x+", 17.6, 1], ["z+", -16, 1]], stairs: [{ side: "x-", from: 23.4, toward: "-" }], dress: ["tavern", "bedroom"], gaps: [["z-", -16.4, 3.4]], chimneys: [[-20.4, 15.6]], lit: 0.4, blank: ["x-"] });
@@ -79,7 +79,7 @@ function houses(k: Kit): Houses {
   // signs, lamps and icicles
   const left: Face = { k, side: "x+", at: -FRONT }, right: Face = { k, side: "x-", at: FRONT }; signboard(left, plan.by("SKATES FOR HIRE", "CHEESE - EELS"), 5, 2.72, 0.3, { board: paint("wood", plan.by(0x2f6a58, 0xb8602f)) }); signboard(left, plan.by("THE LAST HERRING", "THE WARM GOOSE"), 17.6, 2.72, 0.3, { board: paint("wood", plan.by(0x8a3428, 0x2f5f88)) }); signboard(right, plan.by("HOT SOUP", "PEA SOUP"), 17.4, 2.72, 0.34, { board: paint("wood", plan.by(0x2f5f88, 0x8a3428)) }); signboard(right, plan.by("TAR AND ROPE", "OARS MENDED"), 4.4, 2.75, 0.3, { board: paint("wood", 0xf0e4cc), ink: 0x3a3028 });
   for (const [f, z] of [[left, 10.4], [left, 20], [right, 19.6], [right, 10]] as const) wallLamp(f, z, 2.7, 22); icicles(left, 3, 11, ROOF - 0.3, 0.24, ROOF - 0.15, 0.255); icicles(left, 15, 24, ROOF - 0.3, 0.24, ROOF - 0.15, 0.255); icicles(right, 2.8, 5.6, SHED - 0.05, 0.05, 4.0, 0.045); for (const s of [2.4, 11]) icicles({ k, side: s > 5 ? "z+" : "z-", at: s }, 14, 21.6, SHED - 0.3, 0.05, SHED - 0.095, 0.0);
-  rooms(k, plan, F1, scans); return { tall, tavern, boats, cafe };
+  rooms(k, plan, F1, scans); recover(k, WRONG, was); return { tall, tavern, boats, cafe };
 }
 /** The false front of a canal house: a stepped gable standing over the parapet, with a round window and a hoist. */
 function steps(k: Kit, side: Dir, at: number, z: number, y: number, st: Style) {
@@ -166,8 +166,6 @@ function fights(h: Houses) {
   plan.row(ICE, {}, [-4.8, 10.6, -6.6, 11.2], [0.6, 11.9, -2, 11.4], [5, 19.2, 6.9, 18.6], [-6.8, 15.2, -4.6, 15.4], [2.2, 6.3, 0.2, 6.4]);
   plan.row(0, {}, [-12, 2.4, -10.4, 1.4], [-12.2, 16.7, -10.6, 16.4], [12.2, 12.6, 10.6, 12.2], [11.2, 19, 12.6, 18.6], [-11.9, 28.8, -10, 28.6], [13.8, 27.7, 11.6, 27.4], [-19, 13, -17, 12.6], [16.4, 0.9, 14.6, 0.4]);
 }
-/** What things stand on. The ice is as low as anybody gets, so it needs no telling. */
-const FLOORS: Ground[] = [[-BACK, BACK, 24.7, END, 0], [-BACK, BACK, -END, -24.7, 0], [-BACK, -BANK - 0.1, -24.6, 24.6, 0], [BANK + 0.1, BACK, -24.6, 24.6, 0], ...[1, -1].flatMap((s): Ground[] => [[-BACK, -FRONT, 2.5, 24.6, F1], [FRONT, BACK, 14.4, 24.4, F1], [FRONT, BACK, 2.4, 11, SHED], [-BACK, -FRONT, 2.5, 24.6, ROOF]].map(([a, b, c, d, y]) => s > 0 ? [a!, b!, c!, d!, y!] : [-b!, -a!, -d!, -c!, y!]))];
 /** The bridge comes with loose stones round its arch. The dressed ring laid over them is the one to see. */
 const oldArch = (x: number, y: number, z: number) => { const d = Math.abs(Math.abs(z) - 13); return d > 1.565 && d < 1.6705 && Math.abs(d - 1.66) > 0.003 && y < 1.3 && Math.abs(x) < BANK + 0.1; };
 /** A flat roof is one paint right through, so the rooms under it had snow for a ceiling, and stairs in a room with a wooden floor had it up their sides. */
@@ -191,6 +189,6 @@ const thinice: MapPlan = {
   spawns: plan.spawns([[-19, 0, 28.6], [-16, 0, 30.6], [-20.6, 0, 31.6], [-1, 0, 31.4], [1.6, 0, 32], [15, 0, 29.4], [17.6, 0, 31], [20, 0, 28.8]]),
   posts: plan.posts, menu: { pos: [11.6, 4.4, 15.6], look: [-4, 0.2, -4] },
   ambience: [{ cue: "creak", at: [0, -0.5, 0], radius: 14, gain: 0.7 }, { cue: "wind", at: [0, 9, 0], radius: 45, gain: 0.35 }],
-  build: (k) => { plan.build(k, half, middle); recover(k, WRONG); unseeable(k, FLOORS); grain(k); },
+  build: (k) => { plan.build(k, half, middle); unseeable(k, "slate"); grain(k); },
 };
 export default thinice;
