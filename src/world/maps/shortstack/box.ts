@@ -126,7 +126,7 @@ export function container(k: Kit, x: number, y: number, z: number, L: number, ax
   // the ends
   for (const e of long2) {
     const f: Face = { o: pt(-e * HW, 0, e * hl), u: dir(e, 0), v: [0, 1, 0], n: dir(0, e) }, doors = e === (c.doors ?? 1), far = c.far || c.outside;
-    if (c.open) { edge(f, CAN_W, 0.12, 0.13, true); const q: Face = { o: pt(e * HW, H - 0.13, e * hl), u: dir(-e, 0), v: dir(0, -e), n: [0, -1, 0] }; flat(k, q, 0.15, CAN_W - 0.15, 0, 0.15, 0, frame); continue; }
+    if (c.open) { edge(f, CAN_W, 0.12, 0.13, true); const q: Face = { o: pt(e * HW, H - 0.13, e * hl), u: dir(-e, 0), v: dir(0, -e), n: [0, -1, 0] }; flat(k, q, 0.15, CAN_W - 0.15, 0, 0.15, 0.014, frame); continue; }
     if (plain(0, e)) { flat(k, f, 0, CAN_W, 0, H, 0, tint); continue; }
     edge(f, CAN_W, 0.16, 0.11, true);
     if (!doors) { ribs(k, { ...f, o: at(f, 0.15, 0.16, -0.012) }, CAN_W - 0.3, H - 0.27, 0.036, tint, l, { rust: 0.15, mud: ground ? 0.35 : 0.08 }); continue; }

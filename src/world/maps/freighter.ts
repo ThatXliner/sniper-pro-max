@@ -326,7 +326,7 @@ function bow(k: Kit) {
 
   // stairs up from the rails, bulwarks, and the plate in from the stacks
   for (const s of [1, -1] as const) {
-    flight(k, s * 13.72, 2.2, -31.8, DECK, -36, TOP, [-s as 1 | -1]); k.slab(D, s * 12.3, s * 14.9, TOP - 0.14, TOP, -36.6, -36, { bevel: 0, solid: false });
+    flight(k, s * 13.72, 2.2, -31.8, DECK, -36, TOP, [-s as 1 | -1]); k.slab(D, s * 12.3, s * 14.9, TOP - 0.14, TOP, -36.6, -36, { bevel: 0, solid: false, draw: { min: [0, 0.018, 0] } });
     railing(k, s * 12.6, F + 0.05, s * 2.05, F + 0.05, TOP);
     const line: [number, number][] = [[14.9, -33.9], ...BOW.slice(1).map(([x, z]): [number, number] => [x - 0.08, z + 0.05])];
     for (let i = 0; i + 1 < line.length; i++) {
