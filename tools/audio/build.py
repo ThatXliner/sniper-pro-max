@@ -254,6 +254,9 @@ env = lambda x, *at: x * np.interp(np.arange(len(x)) / SR, *zip(*at))[:, None]
 out("veil", mix(.72, (env(flt(pk(S(gasp, 1.45, .56)), 180), (0, .25), (.45, 1), (.56, .1)), .04, .8), (env(flt(pk(S(blow, .6, .66)), 120, 2200), (0, .1), (.6, 1), (.66, 0)), 0, .2), (env(flt(pk(S(gale, .8, .62)), 250), (0, .1), (.55, 1), (.62, .2)), .06, .55)), -19, o=.08)
 out("through", mix(.52, (pk(S(coat, .42, .4)), 0, .9), (pk(S(coat, 2.16, .34)), .1, .8), (env(flt(pk(S(gale, 1.25, .5)), 300), (0, .1), (.2, 1), (.3, .9), (.5, 0)), 0, .7)), -17, 80, o=.12)
 out("arrive", mix(1.7, (pk(S(thud, .535, .5)), 0, .8), (env(flt(pk(S(drum, 0, 1.68)), 34), (0, 1), (.6, .8), (1.68, .5)), .012, .85), (flt(pk(flap), 160), .015, .4), (env(flt(pk(S(gale, 1.55, 1.1)), 220, 5000), (0, 0), (.08, 1), (1.1, .4)), .05, .32)), -14.5, o=.6)
+# letting go of the rope early: the harness vents its gas. The valve's knock and the hiss are a nail gun's air line letting go (reg7783, 131302), the burst in front of them air blown past a mic (JustInvoke, 138477), CC0 and at the speed they were recorded
+line, gust = freesound(131302, 131, 2394357, "grapple"), freesound(138477, 138, 758593, "grapple")
+out("hook_vent", mix(.62, (pk(flt(S(line, 1.555, .05), 300)), 0, .3), (pk(flt(gust, 120)), .003, .85), (env(pk(flt(S(line, .34, .42), 160)), (0, .7), (.06, 1), (.3, .75), (.42, 0)), .025, .8)), -24, 80, o=.12)
 # the sidearms: a twelve gauge that booms and gets racked, shells thumbed in one at a time, and a pistol that sounds like a small rifle
 shot("shot_pump", g("Model 12/K_17P.wav", .905), g("Mossberg/N_26P.wav", .785), .89, 1.62, thump=(120, 36), tail=.72, lufs=-12.4, tone=.8, dr=2.8, hush=.2)
 shot("shot_magnum", g("1911/A_34P.wav", 1.54), g("1911/A_42P.wav", .94), .89, 1.32, thump=(150, 44), tail=.55, lufs=-11.1, tone=1.1, dr=2.6, hush=.2)

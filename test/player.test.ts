@@ -267,6 +267,11 @@ describe("the end of a grapple", () => {
     const far = kick(30), near = kick(5);
     expect(far).toBeGreaterThan(12); expect(near).toBeLessThan(far - 8);
   });
+  test("letting go says how hard it threw you: most with lots of rope left, nothing at the end of it", () => {
+    const strength = (y: number, letGo: boolean) => { const { p, i } = place(y, 10); let said = -1; p.onEvent = (e, k) => { if (e === "unhook") said = k; }; run(p, i, 0.1); if (letGo) i.tap("jump"); run(p, i, letGo ? 1 / 60 : 3); return said; };
+    const far = strength(30, true), near = strength(5, true), end = strength(8, false);
+    expect(far).toBeGreaterThan(0.8); expect(far).toBeLessThanOrEqual(1); expect(near).toBeLessThan(far - 0.4); expect(end).toBe(0);
+  });
   test("a roof out of reach isn't climbed to", () => {
     const k = new Kit(); k.slab("cobble", 0, 100, -1, 0, -20, 20); k.slab("cobble", 40, 42, 0, 14, -3, 3);
     const p = new Player(new Collision(k.soup)); p.spawn(new THREE.Vector3(36, 0, 0), 0); run(p, pad(), 0.2); p.hook(new THREE.Vector3(39.95, 6, 0)); let was = false; run(p, pad(), 3, () => { was ||= p.move.at === "mantle"; }); expect(was).toBe(false); expect(p.pos.y).toBeLessThan(13);

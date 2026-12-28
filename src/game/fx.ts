@@ -216,7 +216,7 @@ export class Fx {
   /** glow: hot streak that dies in a blink. vapour: the slow trail a rifle round leaves. */
   trail(a: THREE.Vector3, b: THREE.Vector3, hex: number, width: number, life: number, vapour: boolean, strength = 1) {
     const i = this.ti; this.ti = (this.ti + 1) % TRAILS; a.toArray(this.ta, i * 3); b.toArray(this.tb, i * 3);
-    const c = new THREE.Color(hex).multiplyScalar(strength); this.tc.set([c.r, c.g, c.b, 1], i * 4); this.tt.set([width, vapour ? 1 : 0], i * 2); this.trailLife[i] = this.trailMax[i] = life;
+    const c = C1.setHex(hex).multiplyScalar(strength); this.tc.set([c.r, c.g, c.b, 1], i * 4); this.tt.set([width, vapour ? 1 : 0], i * 2); this.trailLife[i] = this.trailMax[i] = life;
   }
   private trailLife = new Float32Array(TRAILS); private trailMax = new Float32Array(TRAILS).fill(1);
 

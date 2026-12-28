@@ -78,7 +78,7 @@ export type Move =
   | ({ at: "mantle"; since: number; exit: THREE.Vector3; /** tucked up small, to go through a window */ low?: boolean } & Climb)
   | { at: "hook"; since: number; to: THREE.Vector3; len: number };
 
-export type MoveEvent = "jump" | "land" | "slide" | "tuck" | "dive" | "step" | "mantle" | "wall" | /** off a wall: 1, or 0 when it's the one you just used */ "walljump" | "hook" | "unhook" | "double" | "blink" | /** you started holding a glide, on a fall of your own */ "glide" | /** a tap of jump let go of the glide an updraft gave you */ "drop";
+export type MoveEvent = "jump" | "land" | "slide" | "tuck" | "dive" | "step" | "mantle" | "wall" | /** off a wall: 1, or 0 when it's the one you just used */ "walljump" | "hook" | /** you let go of the rope: how hard it threw you, 0 to 1 */ "unhook" | "double" | "blink" | /** you started holding a glide, on a fall of your own */ "glide" | /** a tap of jump let go of the glide an updraft gave you */ "drop";
 
 export class Player {
   pos = new THREE.Vector3();
@@ -560,7 +560,7 @@ export class Player {
   /** Something heavy landed next to you. It takes you off your feet, or the floor would stop you at once. */
   knock(push: THREE.Vector3, up: number) { this.vel.add(push); if (!this.grounded) return; this.vel.y = up; this.move = { at: "air", since: 0.05, dived: false }; }
   hook(to: THREE.Vector3) { this.flat = false; this.move = { at: "hook", since: 0, to, len: 0 }; this.vel.y = Math.max(this.vel.y, 3); this.onEvent("hook", 1); }
-  releaseHook(boost: boolean) { if (this.move.at !== "hook") return; this.jumps = 1; this.onEvent("unhook", 1); if (boost && this.hookTop(this.move.to)) return; if (boost) { const left = Math.max(0, this.move.len - 2.1); this.vel.y = Math.max(this.vel.y, 0) + POP; this.vel.addScaledVector(this.dir(), Math.min(FLING, SLING * left)); if (this.vel.length() > LAUNCH) this.vel.setLength(LAUNCH); } this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: true }; }
+  releaseHook(boost: boolean) { if (this.move.at !== "hook") return; this.jumps = 1; const fling = boost ? Math.min(FLING, SLING * Math.max(0, this.move.len - 2.1)) : 0; if (boost && this.hookTop(this.move.to)) { this.onEvent("unhook", 0); return; } if (boost) { this.vel.y = Math.max(this.vel.y, 0) + POP; this.vel.addScaledVector(this.dir(), fling); if (this.vel.length() > LAUNCH) this.vel.setLength(LAUNCH); } this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: true }; this.onEvent("unhook", fling / FLING); }
 
   /** Finds where you'd stand if you went where you're looking, or null when there's no room. The top of a wall means on top of it, the rest of a wall means its foot, and open air means whatever is below. The path is the drop from where you're looking to there. */
   point(range: number): Route | null {
