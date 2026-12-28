@@ -72,7 +72,7 @@ export interface Result { won: boolean; you: number; them: number; score: Score;
 /** How hard each grenade knocks a bell right beside it, see `kick`. */
 const BELLS: Record<NadeId, number> = { frag: 0.45, impact: 0.35, stun: 0.15, smoke: 0 };
 /** How loud each is when it's hit as hard as can be, and how fast that's lost with distance. Everything else loses 1.1. */
-const CARRY: Record<Toll, { gain: number; lost: number }> = { church: { gain: 1.15, lost: 0.2 }, chapel: { gain: 1, lost: 0.25 }, temple: { gain: 1.15, lost: 0.2 }, cracked: { gain: 1.1, lost: 0.6 }, lantern: { gain: 0.9, lost: 1.1 } };
+const CARRY: Record<Toll, { gain: number; lost: number }> = { church: { gain: 1.5, lost: 0.025 }, chapel: { gain: 1.3, lost: 0.04 }, temple: { gain: 1.5, lost: 0.025 }, cracked: { gain: 1.3, lost: 0.15 }, lantern: { gain: 0.9, lost: 1.1 } };
 /** Metres off that somebody else's hands are still heard working. */
 const HANDS_HEARD = 30;
 /** Somebody else's empty cases fly where nobody looks. */
@@ -259,10 +259,10 @@ export class Game {
   private bells!: Bells; private panes!: Panes;
   /** Something goes through a pane. In a live game the glass goes when whoever did it says so, bots by way of the server, so it's whole or broken for everybody. The cans behind it are only for show, and each screen shakes its own. */
   private glass(i: number, point: THREE.Vector3, push: THREE.Vector3, mine: boolean) { const live = this.live, b = this.panes.state[i]!.broken; /* the round that broke it, a moment after the news of it */ if (live && !mine && b && b.age < 0.5 && b.p.distanceTo(point) < 0.05) return; if (!live || b) this.panes.strike(i, point, push); else if (mine) this.panes.strike(i, ...live.pane(i, point, push)); }
-  /** A bell rings. It has to be heard from one end of the map to the other, so it loses less on the way than other sounds do, but it does get duller. */
+  /** A bell rings. It has to be heard from one end of the map to the other, so it loses hardly anything on the way, but it does get duller. The panner stops taking any off at 200 m, so nothing is given back past that. */
   private peal(b: Bell, i: number, loud: number) {
     const eye = this.cam.position, at = this.bells.face(i, eye), d = at.distanceTo(eye), far = Math.max(0, d - 5);
-    this.audio.play(`bell_${b.toll}`, { at, gain: CARRY[b.toll].gain * loud * ((5 + 1.1 * far) / (5 + CARRY[b.toll].lost * far)), rate: b.pitch, vary: 0, muffle: Math.min(0.4, d / 400 + 0.25 * (1 - loud)), over: `bell${i}` });
+    this.audio.play(`bell_${b.toll}`, { at, gain: CARRY[b.toll].gain * loud * ((5 + 1.1 * Math.min(far, 195)) / (5 + CARRY[b.toll].lost * far)), rate: b.pitch, vary: 0, muffle: Math.min(0.4, d / 600 + 0.25 * (1 - loud)), over: `bell${i}` });
   }
   /** Your hook bites something. If that's a bell, it gets a tug. */
   private snag(at: THREE.Vector3) { const d = at.clone().sub(this.player.eyePos()).normalize(), m = this.bells.meet(at.clone().addScaledVector(d, -0.4), d, 0.8); if (m) this.bells.strike(m.i, m.point, d.multiplyScalar(0.1)); }
