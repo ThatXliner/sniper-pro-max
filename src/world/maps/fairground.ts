@@ -9,9 +9,10 @@ import { MOODS } from "../parts/moods";
 import { Plan } from "../parts/plan";
 import { boxTruck, van } from "../parts/vehicles";
 import { landing, takeoff } from "../parts/ways";
-import { bale, barriers, bench, campfire, carousel, crates, fence, level, tent } from "../parts/yard";
+import { bale, barriers, bench, campfire, crates, fence, level, tent } from "../parts/yard";
 import { CREAM, HELTER, MUSTARD, NAVY, RED, TEAL, dodgems, helter, tentTop } from "./fairground/rides";
 import { balloons, booth, bunting, cableRun, festoon, hoopla, living, machine, payBox, striker } from "./fairground/stands";
+import { gallopers } from "./fairground/gallopers";
 import { shade } from "./fairground/toys";
 
 /*
@@ -84,7 +85,7 @@ function yard(k: Kit) {
 }
 
 function middle(k: Kit) {
-  land.build(k); carousel(k, [0, 0, 0], { lit: true, tints: [RED, CREAM] }); helter(k, SLIDE, 0); dodgems(k, -W, -7.4, 8, ROOF); payBox(k, 7.1, 0); takeoff(k, [7.95, -0.8], [7.95, 0.8], 2.72); 
+  land.build(k); gallopers(k, [RED, CREAM]); helter(k, SLIDE, 0); dodgems(k, -W, -7.4, 8, ROOF); payBox(k, 7.1, 0); takeoff(k, [7.95, -0.8], [7.95, 0.8], 2.72); 
   // the plank somebody nailed to the top of the helter-skelter, for a dare
   k.slab("woodLight", 8.6, SLIDE - 3.5, HELTER.deck - 0.12, HELTER.deck + 0.015, -1.6, -0.62, { tint: 0xe8c890, bevel: 0.015 }); for (const z of [-1.4, -0.82]) beam(k, paint("paint", NAVY), [8.9, HELTER.deck - 0.14, z], [SLIDE - 3.7, HELTER.deck - 0.9, z], 0.07); takeoff(k, [8.7, -1.55], [8.7, -0.67], HELTER.deck + 0.015);
   for (const e of [-1, 1]) { festoon(k, [SLIDE - 3.4, 11.2, e * 0.6], [0, 5.5, 0], 18, 0.9, 6); festoon(k, [-7.3, 5.2, e * 7.6], [0, 5.5, 0], 14, 0.5, 6); }
