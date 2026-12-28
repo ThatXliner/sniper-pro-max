@@ -18,7 +18,6 @@ import { aims, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, KNIVES, PACK
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Freecam, flies } from "./freecam";
-import { travel } from "../engine/acoustics";
 import { Fx } from "./fx";
 import { Bells } from "./bells";
 import { Panes, blown } from "./panes";
@@ -570,8 +569,8 @@ export class Game {
     if (killed) { this.audio.play("bodyfall", { at: v.pos, gain: 1, delay: 0.45, vary: 0.1 }); if (!from.human) { from.kills++; if (!this.live) this.helped(v, from); this.point(from.team, from, v, weapon, zone === "head", dist); } }
     if (!from.human) return;
     this.score.hit(tags, weapon); this.hud.hitmark(zone === "head", killed); this.reel.tape.note("hit", zone === "head", killed);
-    // You see a hit at once but hear it only once its sound has come back from where it landed, so a far one clicks late. A kill also waits for the gun's own crack to pass, so its click and crunch land in the clear.
-    const head = zone === "head", hear = Math.max(travel(p.distanceTo(this.cam.position)), (head || killed ? 0.1 : 0.03) - (blew(tags.by) ? 0 : this.now - this.shotAt));
+    // A kill waits for the gun's own crack to pass, so its click and crunch land in the clear. A round that took a while has done the waiting on its way.
+    const head = zone === "head", hear = Math.max(0, (head || killed ? 0.1 : 0.03) - (blew(tags.by) ? 0 : this.now - this.shotAt));
     if (!killed) { this.audio.hit("mark", hear, head ? 1.5 : 1); return; }
     this.gadgets.reward(); this.self.kills++; if (zone === "head") this.self.heads++; if (!this.live) this.helped(v, this.self);
     const saved = !!bot.target && !bot.target.human && this.now - bot.lastSeen < 1;
