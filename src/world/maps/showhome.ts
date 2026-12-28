@@ -128,7 +128,8 @@ function back(k: Kit) {
 }
 
 // ---------------------------------------------------------------- the shelter
-const HALL = 1.35;
+/** Half as wide as a passage is, and half as long as the room between them. A passage starts where the room stops: this half is built twice, once turned round, and two walls in one place with their patterns running opposite ways flicker. */
+const HALL = 1.35, ROOM = 3.4;
 function shelter(k: Kit) { underground(k, () => plan.by(true, false), true, () => passage(k)); dugout(k, by); }
 /** Boxes that stood for books and tins: \`dugout\` puts the real thing on these shelves. */
 const cleared = (k: Kit, x: number) => repaint(k, () => item(k, "shelves", x, LOW, 3.35, Math.PI), ({ surf }) => (surf === "wood" || surf === "woodLight" ? null : []));
@@ -139,8 +140,8 @@ function passage(k: Kit) {
   for (const [a, b] of [[sx0, sx0 + 0.2], [sx1 - 0.2, sx1]] as V2[]) k.slab(m.surf, a, b, LOW - 0.3, -0.5, foot - 0.4, sz1 + 0.2, { bevel: 0, tint: m.tint }); k.slab(m.surf, sx0, sx1, LOW - 0.3, -0.1, foot + 4.7, sz1 + 0.2, { bevel: 0, tint: m.tint });
   unseen(k, () => { for (const e of [-1, 1]) k.box("paint", x + e * 1.3, 0.93, 29.4, 1.05, 0.06, 2.4, { roll: e * -1.1, tint: plan.by(TEAL, CORAL), solid: false }); }); hatch(k, x, 29.4, sz0 - 0.25, by);
   // the passage to the street, then round into the long room under it
-  k.slab(m.surf, x - HALL, x + HALL, LOW - 0.3, LOW, HALL, foot + 5, { bevel: 0, tint: 0xd8d0c0 }); k.slab(m.surf, x - HALL - 0.2, x + HALL + 0.2, -0.95, -0.5, HALL, foot - 0.1, { bevel: 0, tint: m.tint });
-  k.slab(m.surf, x - HALL - 0.2, x - HALL, LOW - 0.3, -0.5, HALL, foot, { bevel: 0, tint: m.tint }); k.slab(m.surf, x + HALL, x + HALL + 0.2, LOW - 0.3, -0.5, -HALL, foot, { bevel: 0, tint: m.tint }); k.slab(m.surf, x - HALL - 0.2, x + HALL + 0.2, -0.95, -0.5, foot - 0.1, foot + 0.3, { bevel: 0, tint: m.tint });
+  k.slab(m.surf, x - HALL, x + HALL, LOW - 0.3, LOW, HALL, foot + 5, { bevel: 0, tint: 0xd8d0c0 }); k.slab(m.surf, x - HALL - 0.2, x + HALL + 0.2, -0.95, -0.5, ROOM + 0.2, foot - 0.1, { bevel: 0, tint: m.tint });
+  k.slab(m.surf, x - HALL - 0.2, x - HALL, LOW - 0.3, -0.5, HALL, foot, { bevel: 0, tint: m.tint }); k.slab(m.surf, x + HALL, x + HALL + 0.2, LOW - 0.3, -0.5, ROOM, foot, { bevel: 0, tint: m.tint }); k.slab(m.surf, x - HALL - 0.2, x + HALL + 0.2, -0.95, -0.5, foot - 0.1, foot + 0.3, { bevel: 0, tint: m.tint });
   for (const z of [22, 14, 6]) tubeLight(k, x, -0.96, z, 1.2, "z", 0xfff0d0, 15); for (const z of [18.4, 10]) { for (const e of [-1, 1]) k.box("paint", x + e * (HALL - 0.09), LOW, z, 0.18, -0.95 - LOW, 0.3, { tint: plan.by(TEAL, CORAL) }); k.box("paint", x, -1.2, z, HALL * 2, 0.25, 0.3, { tint: plan.by(TEAL, CORAL), solid: false }); }
   // each family keeps its own end of the room: bunks, tins, a piano
   cleared(k, 13); cleared(k, 11.2); item(k, "bed", 7.4, LOW, 3.35, Math.PI); item(k, plan.by("piano", "kitchen"), 4.4, LOW, 3.35, Math.PI); item(k, "cabinet", 9.4, LOW, -3.35, 0); item(k, "crates", 12.6, LOW, -3.35, 0);
@@ -150,8 +151,8 @@ function passage(k: Kit) {
 // ---------------------------------------------------------------- the street
 function middle(k: Kit) {
   // the long room: walls with the passages let into its corners
-  const m = paint("concrete", 0xe8e4d4), X = 16.2 + HALL, W = 3.4; underground(k, () => true, false, () => { k.slab(m.surf, -X, X, LOW - 0.3, LOW - 0.012, -W, W, { bevel: 0, tint: 0xd8d0c0 }); k.slab(m.surf, -X, X, -0.95, -0.52, -W, W, { bevel: 0, tint: m.tint });
-  for (const s of [-1, 1]) { k.wall(m.surf, "x", s * (W + 0.1), -X, X, LOW - 0.3, -0.5, 0.2, [{ at: s * 16.2, w: HALL * 2, h: 2.65 }], { tint: m.tint }); k.slab(m.surf, s * X, s * (X + 0.2), LOW - 0.3, -0.5, -W, W, { bevel: 0, tint: m.tint }); } });
+  const m = paint("concrete", 0xe8e4d4), X = 16.2 + HALL, W = ROOM; underground(k, () => true, false, () => { k.slab(m.surf, -X, X, LOW - 0.3, LOW - 0.012, -W, W, { bevel: 0, tint: 0xd8d0c0 }); k.slab(m.surf, -X, X, -0.95, -0.52, -W, W, { bevel: 0, tint: m.tint });
+  for (const s of [-1, 1]) { k.wall(m.surf, "x", s * (W + 0.1), -X, X, LOW - 0.3, -0.5, 0.2, [{ at: s * 16.2, w: HALL * 2 + 0.02, h: 2.65 }], { tint: m.tint }); k.slab(m.surf, s * X, s * (X + 0.2), LOW - 0.3, -0.5, -W, W, { bevel: 0, tint: m.tint }); } });
   k.wall("limewash", "z", 0, -W, W, LOW, -0.95, 0.16, [{ at: 0, w: 2, h: 2.05 }], { tint: 0xf4e8d4 }); signboard({ k, side: "x+", at: 0.08 }, "KNOCK FIRST", -2.2, LOW + 1.3, 0.2); signboard({ k, side: "x-", at: -0.08 }, "KNOCK FIRST", 2.2, LOW + 1.3, 0.2);
   // the turning circle, and the road out to the rest of the estate
   k.cyl("concrete", 0, -0.02, 0, 10.6, 10.6, 0.05, 48, { solid: false, tint: 0xf4ece4 }); k.slab("concrete", 0, 60, -0.02, 0.028, -6.2, 6.2, { solid: false, bevel: 0, tint: 0xf4ece4 }); k.slab("concrete", -15.2, 0, -0.02, 0.028, -6.2, 6.2, { solid: false, bevel: 0, tint: 0xf4ece4 });
