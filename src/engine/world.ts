@@ -1,3 +1,4 @@
+import { setSkyTurn } from "./turn";
 import { at as file, stream, streaming } from "./files";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -64,7 +65,7 @@ const DUNE = (mean: number[]) => /* glsl */ `{
 /** Ground you can look across. Up close it's the scan, laid twice at different turns and sizes. */
 const LAND = (mean: number[]) => /* glsl */ `{
   float away = smoothstep( 16.0, 90.0, length( vViewPosition ) ), broad = spmNoise( vSpmPos * vec3( 0.07, 0.0, 0.07 ) ) * 0.62 + spmNoise( vSpmPos * vec3( 0.021, 0.0, 0.021 ) + 5.0 ) * 0.38;
-  if ( rlPick > 0.01 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * textureGrad( map, ${LIE.turn} * rlUv + 0.37, ${LIE.turn} * rlDx, ${LIE.turn} * rlDy ).rgb * mix( 1.0, rlDark, 0.6 ) * mix( 0.8, 1.14, spmBig ), rlPick );
+  if ( rlPick > 0.01 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * textureGrad( map, ${LIE.turn("rlUv")} + 0.37, ${LIE.turn("rlDx")}, ${LIE.turn("rlDy")} ).rgb * mix( 1.0, rlDark, 0.6 ) * mix( 0.8, 1.14, spmBig ), rlPick );
   diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * vec3( ${mean.map((v) => v.toFixed(4)).join(", ")} ), away * 0.7 ) * mix( vec3( 0.78, 0.8, 0.76 ), vec3( 1.16, 1.13, 1.1 ), broad );
 }`;
 /** Where one ground gives out over another the edge follows the grain of both. */
@@ -217,7 +218,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   const light = pm.fromEquirectangular(hdr); scene.environment = light.texture; pm.dispose();
   scene.background = hdr;
   scene.backgroundIntensity = def.sky.skyScale * 1.6; scene.environmentIntensity = def.sky.skyScale;
-  scene.backgroundRotation.y = scene.environmentRotation.y = meta.skyTurn as number;
+  scene.backgroundRotation.y = scene.environmentRotation.y = meta.skyTurn as number; setSkyTurn(scene.environmentRotation);
 
   const lamp = new THREE.DirectionalLight(new THREE.Color(...def.sky.sunColor), 1);
   lamp.layers = everywhere(); lamp.position.copy(sun); group.add(lamp);

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
+import { setView } from "./turn";
 import { GI_GLSL, NOISE_GLSL, SHADOW_GLSL, SunShadows, shared } from "./lighting";
 import type { Look } from "../world/kit";
 import type { Veil } from "../game/passage";
@@ -515,7 +516,7 @@ export class Pipeline {
     const { x: W, y: H } = this.size;
     this.shadows.renderDynamic(scene, focus);
     if (this.before) [this.hdr, this.before] = [this.before, this.hdr];
-    r.setRenderTarget(this.hdr);
+    r.setRenderTarget(this.hdr); setView(cam);
     r.render(scene, cam);
     setSeen(cam, this.hdr, this.quality.reflections);
 

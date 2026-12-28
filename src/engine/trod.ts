@@ -46,7 +46,7 @@ export function trod(m: THREE.MeshStandardMaterial, id: SurfaceId, mean: number)
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec2 tdX = dFdx( vSpmPos.xz ) * ${n(1 / METRES)}, tdY = dFdy( vSpmPos.xz ) * ${n(1 / METRES)}; float tdRough = 0.0; vec2 tdTilt = vec2( 0.0 ); float tdOn = uTrod.x * rmIn * smoothstep( 0.7, 0.9, spmGeoN.y );
         if ( tdOn > 0.0 ) {
-          mat2 turn_ = mat2( 0.231, 0.139, -0.139, 0.231 ); vec2 q = vSpmPos.xz * ${n(1 / METRES)}; vec4 near_ = textureGrad( uMarks, q, tdX, tdY ), wide = textureLod( uMarks, turn_ * q + 0.31, max( 0.0, log2( max( length( tdX ), length( tdY ) ) * 276.0 ) - 1.0 ) );
+          vec2 q = vSpmPos.xz * ${n(1 / METRES)}; vec4 near_ = textureGrad( uMarks, q, tdX, tdY ), wide = textureLod( uMarks, spmSpin( vec2( 0.231, 0.139 ), q ) + 0.31, max( 0.0, log2( max( length( tdX ), length( tdY ) ) * 276.0 ) - 1.0 ) );
           float edge = 1.0 - clamp( rmHere.x / 0.34, 0.0, 1.0 ), path = smoothstep( 0.44, 0.6, wide.r * 0.75 + near_.r * 0.25 ) * ( 1.0 - edge ), dirt = clamp( edge * edge * ( 0.55 + near_.a ) + ( smoothstep( 0.52, 0.3, wide.r ) * near_.r ) * 0.8, 0.0, 1.0 );
           vec3 c = diffuseColor.rgb; float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
           ${f.grain ? `{ c *= pow( clamp( dot( sampledDiffuseColor.rgb, vec3( 0.333 ) ) / uTrod.w, 0.25, 2.5 ), uTrod.z ); }` : ""}
@@ -62,7 +62,7 @@ export function trod(m: THREE.MeshStandardMaterial, id: SurfaceId, mean: number)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
         roughnessFactor = clamp( roughnessFactor + tdRough, 0.12, 1.0 );`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        ${f.tiles ? "if ( tdOn > 0.0 ) normal = normalize( normal + ( viewMatrix * vec4( tdTilt.x, 0.0, tdTilt.y, 0.0 ) ).xyz * tdOn );" : ""}`);
+        ${f.tiles ? "if ( tdOn > 0.0 ) normal = normalize( normal + spmToEye( vec3( tdTilt.x, 0.0, tdTilt.y ) ) * tdOn );" : ""}`);
   };
   m.customProgramCacheKey = () => `trod${!!f.grain}${Array.isArray(f.tiles) ? "uv" : f.tiles ?? ""}${!!f.soft}${key}`;
 }

@@ -43,14 +43,14 @@ export function weathered(m: THREE.MeshStandardMaterial, rust: number) {
         float wtNear = smoothstep( 24.0, 7.0, length( vViewPosition ) );
         if ( wtOut * wtNear * wtUp > 0.05 ) {
           vec2 wtR = ( dropRing( vSpmPos.xz * 3.7, uTime * 1.7 ) + dropRing( vSpmPos.xz * 5.9 + 7.3, uTime * 2.1 ) ) * wtNear * ( 0.05 + 0.13 * wtPool );
-          normal = normalize( mix( normal, normalize( ( viewMatrix * vec4( spmGeoN, 0.0 ) ).xyz ), wtPool * 0.94 ) + ( viewMatrix * vec4( wtR.x, 0.0, wtR.y, 0.0 ) ).xyz );
+          normal = normalize( mix( normal, normalize( spmToEye( spmGeoN ) ), wtPool * 0.94 ) + spmToEye( vec3( wtR.x, 0.0, wtR.y ) ) );
         }`)
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
         {
           /* baked lamps only reach the diffuse term. The probes know which way most light comes from, so wet steel can glint with it */
           vec3 gq = spmGiUv( vSpmPos + spmGeoN * 0.42 ); vec4 gr = texture( uGiR, gq ), gg = texture( uGiG, gq ), gb = texture( uGiB, gq );
           vec3 gd = gr.yzw * 0.3 + gg.yzw * 0.55 + gb.yzw * 0.15; float gl = length( gd ); gd /= max( gl, 1e-4 );
-          vec3 gv = normalize( ( vec4( geometryViewDir, 0.0 ) * viewMatrix ).xyz ), gh = normalize( gd + gv );
+          vec3 gv = normalize( spmToWorld( geometryViewDir ) ), gh = normalize( gd + gv );
           float ga = max( material.roughness, 0.24 ); ga *= ga; float nh = max( dot( spmWN, gh ), 0.0 ), dd = nh * nh * ( ga * ga - 1.0 ) + 1.0;
           float lobe = min( ga * ga / ( 3.14159 * dd * dd ), 6.0 ) * 0.25 * ( 0.04 + 0.96 * pow( 1.0 - max( dot( gh, gv ), 0.0 ), 5.0 ) );
           reflectedLight.directSpecular += vec3( length( gr.yzw ), length( gg.yzw ), length( gb.yzw ) ) * lobe * ( 0.4 + 1.6 * wtOut ) * max( dot( spmWN, gd ), 0.0 ) * 2.0;

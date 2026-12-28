@@ -40,7 +40,7 @@ export function seaMaterial(tint: number, rough: number, ripples: THREE.Texture)
         vec2 ripple( vec2 p ) { return texture2D( uRipple, p ).xy * 2.0 - 1.0; }`)
       .replace("#include <color_fragment>", `
         float wDist = length( vViewPosition ), wFar = smoothstep( 20.0, 160.0, wDist );
-        vec3 wV = normalize( ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz );
+        vec3 wV = normalize( spmToWorld( vViewPosition ) );
         vec2 wDrift = vec2( 0.31, 0.95 ) * uTime;
         vec2 wR = ripple( vRest * 0.11 + wDrift * 0.012 ) + ripple( vRest.yx * 0.19 - wDrift * 0.017 );
         wR += ( ripple( vRest * 0.53 + wDrift.yx * 0.045 ) + ripple( vRest.yx * 0.71 - wDrift * 0.05 ) ) * ( 1.0 - wFar ) * 0.7;
@@ -60,7 +60,7 @@ export function seaMaterial(tint: number, rough: number, ripples: THREE.Texture)
         /* far ripples are smaller than a pixel, so they become roughness */
         roughnessFactor = mix( roughnessFactor + 0.16 * wFar * wChop, 0.85, wFoam );`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        normal = normalize( ( viewMatrix * vec4( wN, 0.0 ) ).xyz );
+        normal = normalize( spmToEye( wN ) );
         vec3 wEye = normalize( vViewPosition ); normal = normalize( normal + wEye * 0.3 * smoothstep( 0.2, -0.1, dot( normal, wEye ) ) );`)
       .replace("#include <opaque_fragment>", `
         #ifdef USE_ENVMAP
@@ -128,7 +128,7 @@ export function waterMaterial(tint: number, rough: number, clear: number, ripple
           return vec4( 0.0 );
         }`)
       .replace("#include <color_fragment>", `
-        vec3 wV = normalize( ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz ); vec2 wP = vSpmPos.xz;
+        vec3 wV = normalize( spmToWorld( vViewPosition ) ); vec2 wP = vSpmPos.xz;
         float wAway = length( vViewPosition ), wPx = max( length( dFdx( wP ) ), length( dFdy( wP ) ) );
         float wTide = tideNow() * vStill.y, wOpen = smoothstep( 0.55, 0.9, vStill.z ), wFilm = step( 1.5, vStill.x );
         /* metres deep, and metres to the edge. Anything the map doesn't cover is a basin of its own */
@@ -162,16 +162,16 @@ export function waterMaterial(tint: number, rough: number, clear: number, ripple
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
         roughnessFactor = pow( pow( roughnessFactor, 4.0 ) + 2.0 * wBlur, 0.25 );`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        normal = normalize( ( viewMatrix * vec4( wN, 0.0 ) ).xyz );
+        normal = normalize( spmToEye( wN ) );
         /* a ripple that faces away from you is hidden behind the one before it */
         vec3 wEye = normalize( vViewPosition ); normal = normalize( normal + wEye * max( 0.0, 0.04 - dot( normal, wEye ) ) );`)
       /* the light over the water, and not the dark the bake found under it */
       .replace("vSpmPos + spmGeoN * 0.42", "vSpmPos + ( spmGeoN.y < 0.9 ? spmGeoN * 0.42 : vec3( 0.0, 1.3, 0.0 ) )").replace("vSpmPos + spmGeoN * 0.5", "vSpmPos + ( spmGeoN.y < 0.9 ? spmGeoN * 0.5 : vec3( 0.0, 1.6, 0.0 ) )")
       .replace("#include <opaque_fragment>", `{
         /* far off you only see the sides of ripples that lean your way */ float lean = sqrt( 2.0 * wBlur ), face = min( 1.0, clamp( dot( normal, wEye ), 0.0, 1.0 ) + lean ), shine = 0.02 + 0.98 * pow( 1.0 - face, 5.0 ); shine *= smoothstep( 0.0, 0.03, wDeep );
-        vec3 way = reflect( -wV, normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ) ); way.y = abs( way.y ) + lean; way = normalize( way );
+        vec3 way = reflect( -wV, normalize( spmToWorld( normal ) ) ); way.y = abs( way.y ) + lean; way = normalize( way );
         /* the sky, or the light off the walls where there's no sky to be had */
-        vec3 up = normalize( ( viewMatrix * vec4( way, 0.0 ) ).xyz ), sky = getIBLRadiance( up, up, roughnessFactor ), walls = spmGi( vSpmPos + vec3( 0.0, 1.0, 0.0 ) + way * 2.5, way ) * 0.32, over = mix( walls, sky, clamp( spmOpen * 1.4 - 0.15, 0.0, 1.0 ) );
+        vec3 up = normalize( spmToEye( way ) ), sky = getIBLRadiance( up, up, roughnessFactor ), walls = spmGi( vSpmPos + vec3( 0.0, 1.0, 0.0 ) + way * 2.5, way ) * 0.32, over = mix( walls, sky, clamp( spmOpen * 1.4 - 0.15, 0.0, 1.0 ) );
         if ( uSteps > 0 && shine > 0.03 ) { vec3 off = reflect( -wV, wCalm ); /* never down into the water itself */ off.y = max( abs( off.y ), 0.02 ); vec4 hit = mirrored( vSpmPos, off ); over = mix( over, hit.rgb, hit.a ); }
         vec3 body = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, glint = min( reflectedLight.directSpecular * smoothstep( 0.0, 0.05, wDeep ), vec3( 24.0 ) );
         float lets = wThrough * ( 1.0 - mix( 0.1, 0.4, wFilm ) * smoothstep( 0.0, 0.03, wDeep ) );

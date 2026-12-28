@@ -4,7 +4,7 @@ import { LEVEL } from "../world/surfaces";
 /** The second lie of the scan on ground you can look across: where it shows, from 0 to 1, and how it's turned. `LAND` in world.ts paints with the same two. */
 export const LIE = {
   pick: "smoothstep( 0.4, 0.6, spmNoise( vSpmPos * 0.21 + 3.0 ) * 0.6 + spmNoise( vSpmPos * 0.83 ) * 0.4 )",
-  turn: "( mat2( 0.788, 0.616, -0.616, 0.788 ) * 0.57 )",
+  turn: (v: string) => `( vec2( 0.788 * ${v}.x - 0.616 * ${v}.y, 0.616 * ${v}.x + 0.788 * ${v}.y ) * 0.57 )`,
 };
 /** Metres off where cracks start to sink in, and where they're fully there. A scope never sees them come and go, as it's far past both. */
 const FAR = 14, NEAR = 7;
@@ -37,7 +37,7 @@ const BLUFF = /* glsl */ `
       float apart = w[ a ] - w[ b ], away = smoothstep( 12.0, 60.0, length( vViewPosition ) ), pick = smoothstep( 0.35, 0.65, g.g );
       rlUv = rlSide( a, vSpmPos ); rlDx = rlSide( a, px ); rlDy = rlSide( a, py ); rlFlat = smoothstep( 0.24, 0.0, apart );
       if ( apart < 0.24 ) { rlTo = rlSide( b, vSpmPos ); rlToLod = rlSharp( rlSide( b, px ), rlSide( b, py ) ); rlMore = 0.5 * rlFlat; }
-      else { rlTo = mat2( 0.955, 0.296, -0.296, 0.955 ) * 0.21 * rlUv + 0.61; rlToLod = rlSharp( rlDx, rlDy ) - 2.25; rlMore = smoothstep( 0.24, 0.4, apart ) * rlSteep * mix( 0.45 * pick, 0.4 + 0.5 * pick, away ); }
+      else { rlTo = vec2( 0.955 * rlUv.x - 0.296 * rlUv.y, 0.296 * rlUv.x + 0.955 * rlUv.y ) * 0.21 + 0.61; rlToLod = rlSharp( rlDx, rlDy ) - 2.25; rlMore = smoothstep( 0.24, 0.4, apart ) * rlSteep * mix( 0.45 * pick, 0.4 + 0.5 * pick, away ); }
     } }`;
 const BEDS = (land: boolean) => /* glsl */ `
   if ( rlMore > 0.003 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * textureLod( map, rlTo, rlToLod ).rgb, rlMore );
@@ -61,7 +61,7 @@ const HEAD = (land: boolean, slopes: boolean) => /* glsl */ `
   vec2 rlUv, rlDx, rlDy; vec3 rlU, rlV; float rlOn = 0.0, rlLod = 0.0, rlHigh = 0.0, rlDark = 1.0, rlPick = 0.0; bool rlMoved = false;
   /* saying how the scan runs across the screen costs several times what leaving it to the card does, so only where it was moved */
   vec4 rlLook( sampler2D m, vec2 uv ) { if ( rlMoved ) return textureGrad( m, rlUv, rlDx, rlDy ); return texture2D( m, uv ); }
-  float rlAt( vec2 p ) { return textureLod( roughnessMap, ${land ? `rlPick > 0.5 ? ${LIE.turn} * p + 0.37 : p, rlPick > 0.5 ? rlLod - 0.8 : rlLod` : "p, rlLod"} ).b; }
+  float rlAt( vec2 p ) { return textureLod( roughnessMap, ${land ? `rlPick > 0.5 ? ${LIE.turn("p")} + 0.37 : p, rlPick > 0.5 ? rlLod - 0.8 : rlLod` : "p, rlLod"} ).b; }
   /* how far the scan slides under you for each metre you go along w */
   vec2 rlAlong( vec3 w ) { return vec2( dot( rlU, w ), dot( rlV, w ) ); }
   /* how much of the sun gets down to here past the edges round it */
@@ -104,7 +104,7 @@ export function relief(m: THREE.MeshStandardMaterial, { deep, land = false, slop
   const base = m.onBeforeCompile, key = m.customProgramCacheKey(), hills = slopes !== undefined;
   m.onBeforeCompile = (s, r) => {
     base.call(m, s, r); Object.assign(s.uniforms, { uDeep: { value: deep }, ...(hills ? { uTile: { value: tile }, uSlopes: { value: slopes }, uNoises: { value: noises() } } : {}) });
-    const lie = `if ( rlPick > 0.01 ) { vec3 o = textureGrad( normalMap, ${LIE.turn} * rlUv + 0.37, ${LIE.turn} * rlDx, ${LIE.turn} * rlDy ).xyz * 2.0 - 1.0; o.xy = o.xy * ${LIE.turn}; mapN = mix( mapN, normalize( o ), rlPick ); }`;
+    const lie = `if ( rlPick > 0.01 ) { vec3 o = textureGrad( normalMap, ${LIE.turn("rlUv")} + 0.37, ${LIE.turn("rlDx")}, ${LIE.turn("rlDy")} ).xyz * 2.0 - 1.0; o.xy = vec2( 0.788 * o.x + 0.616 * o.y, 0.788 * o.y - 0.616 * o.x ) * 0.57; mapN = mix( mapN, normalize( o ), rlPick ); }`;
     s.fragmentShader = s.fragmentShader
       .replace("#include <clipping_planes_pars_fragment>", `#include <clipping_planes_pars_fragment>${HEAD(land, hills)}`)
       .replace("#include <map_fragment>", `${MARCH(land, hills)}${look(C.map_fragment, "map", "vMapUv")}${hills ? BEDS(land) : ""}

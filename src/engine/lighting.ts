@@ -3,6 +3,7 @@ import { liftPeople } from "./room";
 import { flourished, looks } from "./looks";
 import { RIM, sun } from "./rays";
 import { RICH, air } from "./rich";
+import { TURN_GLSL, sky, view } from "./turn";
 
 /** Uniforms every lit material shares. Mutate `.value`, never replace the holder. */
 export const shared = {
@@ -15,8 +16,8 @@ export const shared = {
   uOpenSky: { value: 1 },
   uShStatic: { value: null as THREE.Texture | null },
   uShDyn: { value: null as THREE.Texture | null },
-  uShStaticM: { value: new THREE.Matrix4() },
-  uShDynM: { value: new THREE.Matrix4() },
+  uShStaticM: { value: new THREE.Matrix4().elements },
+  uShDynM: { value: new THREE.Matrix4().elements },
   uShTexel: { value: new THREE.Vector2(1 / 4096, 1 / 2048) },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uTime: { value: 0 },
@@ -32,9 +33,10 @@ export const shared = {
 export const SHADOW_GLSL = /* glsl */ `
 uniform highp sampler2DShadow uShStatic;
 uniform highp sampler2DShadow uShDyn;
-uniform mat4 uShStaticM;
-uniform mat4 uShDynM;
+uniform vec4 uShStaticM[4];
+uniform vec4 uShDynM[4];
 uniform vec2 uShTexel;
+vec3 spmFrom(vec4 m[4], vec3 p) { return (m[0] * p.x + m[1] * p.y + m[2] * p.z + m[3]).xyz; }
 float spmTap(highp sampler2DShadow m, vec3 c) { return texture(m, c); }
 /* 5x5 tent from nine bilinear taps */
 float spmTent(highp sampler2DShadow m, vec3 c, float texel) {
@@ -52,19 +54,19 @@ float spmTent(highp sampler2DShadow m, vec3 c, float texel) {
 bool spmInside(vec3 c) { return all(greaterThan(c, vec3(0.002))) && all(lessThan(c, vec3(0.998))); }
 float spmSun(vec3 p, vec3 n) {
   float lit = 1.0;
-  vec3 a = (uShStaticM * vec4(p + n * 0.045, 1.0)).xyz;
+  vec3 a = spmFrom(uShStaticM, p + n * 0.045);
   if (spmInside(a)) lit = spmTent(uShStatic, vec3(a.xy, a.z - 0.0002), uShTexel.x);
   if (lit > 0.0) {
-    vec3 b = (uShDynM * vec4(p + n * 0.03, 1.0)).xyz;
+    vec3 b = spmFrom(uShDynM, p + n * 0.03);
     if (spmInside(b)) lit = min(lit, spmTent(uShDyn, vec3(b.xy, b.z - 0.0006), uShTexel.y));
   }
   return lit;
 }
 float spmSunHard(vec3 p) {
   float lit = 1.0;
-  vec3 a = (uShStaticM * vec4(p, 1.0)).xyz;
+  vec3 a = spmFrom(uShStaticM, p);
   if (spmInside(a)) lit = texture(uShStatic, a);
-  vec3 b = (uShDynM * vec4(p, 1.0)).xyz;
+  vec3 b = spmFrom(uShDynM, p);
   if (spmInside(b)) lit = min(lit, texture(uShDyn, b));
   return lit;
 }`;
@@ -105,6 +107,7 @@ export const BAND_GLSL = /* glsl */ `
 export type LitKind = "world" | "prop" | "actor" | "viewmodel" | "studio";
 interface LitOpts { grime?: boolean; cloth?: boolean; /** lit the way its normals say from both sides, and stirring in the wind */ leaf?: boolean; /** ground with a ragged edge, see `Batch.fade` */ laid?: boolean; /** paint and dirt over a wall that's already drawn */ decal?: boolean; objectDetail?: { map: THREE.Texture; scale: number; gain: number; mix: number }; extraFragment?: string; uniforms?: Record<string, THREE.IUniform> }
 
+const mirror = THREE.ShaderChunk.envmap_physical_pars_fragment.replace("uniform mat3 envMapRotation;", "").replace(/envMapRotation \* (\w+)/g, "spmSkyward( $1 )");
 const begin = THREE.ShaderChunk.lights_fragment_begin.replace(
   "getDirectionalLightInfo( directionalLight, directLight );",
   `getDirectionalLightInfo( directionalLight, directLight );
@@ -131,7 +134,7 @@ const WHITE = "3.4";
 export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind, o: LitOpts = {}): T {
   const body = kind === "actor" || kind === "studio"; if (body) bands.set(mat, { kind, o, uBand: { value: new THREE.Vector4() }, uBandTint: { value: new THREE.Color() }, uFlare: { value: new THREE.Vector2() } });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, looks, sun, air, o.uniforms ?? {}); if (body) { const { uBand, uBandTint, uFlare } = bands.get(mat)!; Object.assign(s.uniforms, { uBand, uBandTint, uFlare }); }
+    Object.assign(s.uniforms, shared, view, sky, looks, sun, air, o.uniforms ?? {}); if (body) { const { uBand, uBandTint, uFlare } = bands.get(mat)!; Object.assign(s.uniforms, { uBand, uBandTint, uFlare }); }
     if (o.objectDetail) { const { map, scale, gain, mix } = o.objectDetail; s.uniforms.uDetail = { value: map }; /* numbers in the text would make each paint a shader of its own */ s.uniforms.uDetailBy = { value: new THREE.Vector3(scale, gain, mix) }; }
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `#include <common>
@@ -165,6 +168,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
         uniform float uOpenSky; uniform float uStudio; ${RIM.head} ${kind === "world" || kind === "prop" ? RICH.head : ""}
         ${o.objectDetail ? "uniform sampler2D uDetail; uniform vec3 uDetailBy;" : ""}
+        ${TURN_GLSL}
         ${SHADOW_GLSL}
         ${GI_GLSL}
         ${NOISE_GLSL}${body ? `${BAND_GLSL} uniform vec2 uFlare;` : ""}
@@ -187,8 +191,9 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         diffuseColor.rgb *= mix( 1.0, spmDl * uDetailBy.y, uDetailBy.z );` : ""}
         ${o.decal ? "diffuseColor.a *= vFade;" : ""}${o.extraFragment ?? ""}`)
       .replace("#include <lights_fragment_begin>", begin)
+      .replace("#include <envmap_physical_pars_fragment>", mirror).replace("#include <colorspace_fragment>", "")
       .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>
-        vec3 spmWN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
+        vec3 spmWN = normalize( spmToWorld( normal ) );
         irradiance = spmGi( vSpmPos + spmGeoN * 0.42, spmWN ); ${kind === "world" || kind === "prop" ? RICH.shade : ""}
         #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
           vec3 spmLocal = vec3( spmSeenR.x, spmSeenG.x, spmSeenB.x );
@@ -260,7 +265,7 @@ export class SunShadows {
     rt.depthTexture = d;
     return rt;
   }
-  private aim(cam: THREE.OrthographicCamera, center: THREE.Vector3, half: number, depth: number, size: number, out: THREE.Matrix4) {
+  private aim(cam: THREE.OrthographicCamera, center: THREE.Vector3, half: number, depth: number, size: number, out: number[]) {
     const dir = shared.uSunDir.value;
     cam.left = cam.bottom = -half; cam.right = cam.top = half; cam.near = 0; cam.far = depth * 2;
     cam.up.set(0, 1, 0);
@@ -274,7 +279,7 @@ export class SunShadows {
     cam.position.add(new THREE.Vector3(dx, dy, 0).transformDirection(cam.matrixWorld).multiplyScalar(Math.hypot(dx, dy)));
     cam.updateMatrixWorld(); cam.updateProjectionMatrix();
     cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
-    out.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+    new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse).toArray(out);
   }
   private draw(scene: THREE.Scene, cam: THREE.Camera, rt: THREE.WebGLRenderTarget, layer: number) {
     const bg = scene.background, env = scene.environment, prev = this.r.getRenderTarget();

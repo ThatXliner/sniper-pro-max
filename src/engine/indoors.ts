@@ -92,7 +92,7 @@ export function glowing(m: THREE.MeshStandardMaterial) {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 room; varying vec2 vPane; flat varying vec3 vRoom;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPane = uv; vRoom = room;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vPane; flat varying vec3 vRoom;").replace("#include <color_fragment>", `#include <color_fragment>${ROOM}`)
       // no two panes sit quite straight in their frames, so each has its own bit of sky in it
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nif ( vRoom.x > 0.0 ) normal = normalize( normal + ( viewMatrix * vec4( inSide * ( inOwn - 0.5 ) * 0.05 + vec3( 0.0, ( fract( inOwn * 17.0 ) - 0.5 ) * 0.05, 0.0 ), 0.0 ) ).xyz );")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nif ( vRoom.x > 0.0 ) normal = normalize( normal + spmToEye( inSide * ( inOwn - 0.5 ) * 0.05 + vec3( 0.0, ( fract( inOwn * 17.0 ) - 0.5 ) * 0.05, 0.0 ) ) );")
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += inGlow;");
   };
   m.customProgramCacheKey = () => `glow${key}`;

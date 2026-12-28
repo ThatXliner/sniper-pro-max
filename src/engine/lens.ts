@@ -85,7 +85,7 @@ export function lensMaterial() {
         if ( ! lRound && lNear > 0.0 ) {
           vec2 g = lq / 0.021, id = floor( g ); vec3 at = vec3( id, floor( lSeed * 512.0 ) ); float pick = spmHash( at + 0.37 );
           if ( pick < 0.02 + 0.42 * lLow ) {
-            float a = spmHash( at + 4.7 ) * 6.283; vec2 c = fract( g ) - 0.5 - ( vec2( spmHash( at + 1.3 ), spmHash( at + 2.9 ) ) - 0.5 ) * 0.45; c = mat2( cos( a ), sin( a ), - sin( a ), cos( a ) ) * c;
+            float a = spmHash( at + 4.7 ) * 6.283; vec2 c = fract( g ) - 0.5 - ( vec2( spmHash( at + 1.3 ), spmHash( at + 2.9 ) ) - 0.5 ) * 0.45; c = spmSpin( vec2( cos( a ), sin( a ) ), c );
             float body = smoothstep( 1.0, 0.7, length( c / vec2( 0.09, 0.21 ) ) ), wing = smoothstep( 1.0, 0.8, length( ( vec2( abs( c.x ) - 0.12, c.y + 0.06 ) ) / vec2( 0.1, 0.17 ) ) ) * 0.4; lFly = max( body, wing ) * lNear;
           }
         }

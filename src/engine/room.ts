@@ -84,7 +84,7 @@ export function roomy(m: THREE.MeshStandardMaterial, o: { edges?: boolean } = {}
           }
           rmDark = mix( max( rmDark, 0.3 ), 1.0, 0.3 * rmDim ); irradiance *= mix( 1.0, rmDark * ( 1.15 + 1.1 * rmDim ), rmIn );
           #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-            vec3 rmV = normalize( ( vec4( geometryViewDir, 0.0 ) * viewMatrix ).xyz ), rmSee = rmLocal * rmShine * ( 1.0 + 2.0 * rmDim ) * rmDark;
+            vec3 rmV = normalize( spmToWorld( geometryViewDir ) ), rmSee = rmLocal * rmShine * ( 1.0 + 2.0 * rmDim ) * rmDark;
             if ( rmFine > 0.0 && material.roughness < 0.7 && spmGeoN.y > 0.7 ) {
               /* what's over there, as blurred as the probes are */
               vec3 to = reflect( -rmV, spmWN ); float t = 0.5; t += 2.4 * max( rmAt( vSpmPos + spmGeoN * 0.04 + to * t ).x, 0.0 );
