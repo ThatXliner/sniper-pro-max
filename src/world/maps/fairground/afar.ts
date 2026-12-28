@@ -26,3 +26,16 @@ export function afar(k: Kit, make: () => void, thin = 0.05) {
     idx.length = w; squeeze(k.batches.get(s)!, v0, i0);
   }
 }
+/** Builds, then takes away the faces `gone` picks out by the way they point (first three) and the middle of them (last three), where it's being drawn. Like `pare`, but it can tell one place from another. The bake keeps them. */
+export function cull(k: Kit, make: () => void, gone: (nx: number, ny: number, nz: number, x: number, y: number, z: number) => boolean) {
+  const was = sizes(k); make();
+  for (const [s, b] of k.batches) {
+    const [v0, i0] = was.get(s) ?? [0, 0], { pos, idx } = b; let w = i0; if (idx.length === i0) continue;
+    for (let i = i0; i < idx.length; i += 3) {
+      const p = idx[i]! * 3, q = idx[i + 1]! * 3, r = idx[i + 2]! * 3, ux = pos[q]! - pos[p]!, uy = pos[q + 1]! - pos[p + 1]!, uz = pos[q + 2]! - pos[p + 2]!, vx = pos[r]! - pos[p]!, vy = pos[r + 1]! - pos[p + 1]!, vz = pos[r + 2]! - pos[p + 2]!, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, L = Math.hypot(nx, ny, nz) || 1;
+      if (gone(nx / L, ny / L, nz / L, (pos[p]! + pos[q]! + pos[r]!) / 3, (pos[p + 1]! + pos[q + 1]! + pos[r + 1]!) / 3, (pos[p + 2]! + pos[q + 2]! + pos[r + 2]!) / 3)) continue;
+      idx[w++] = idx[i]!; idx[w++] = idx[i + 1]!; idx[w++] = idx[i + 2]!;
+    }
+    if (w < idx.length) { idx.length = w; squeeze(b, v0, i0); }
+  }
+}
