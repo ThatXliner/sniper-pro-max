@@ -39,7 +39,7 @@ export class Entrance {
       if (at(LET_GO + 0.1)) fx.puff(mark, 0xd9c4a5, 12, 1.8, 0.2);
     } else if (tool === "wall") {
       const parts: Part[] = s < BREAK ? [-1, 0, 1].map((i) => ({ hp: WALL.hp, block: this.piece(mark, side, to, i, Math.max(0.02, 2.2 * out(s / FROZEN))) })) : [];
-      this.ice.draw(parts, null, new THREE.Color()); if (at(0)) for (const i of [-1, 0, 1]) burstUp(fx, this.piece(mark, side, to, i)); if (at(BREAK)) for (const i of [-1, 0, 1]) shatter(fx, this.piece(mark, side, to, i), true);
+      this.ice.draw([{ t: s, parts }], null, new THREE.Color()); if (at(0)) for (const i of [-1, 0, 1]) burstUp(fx, this.piece(mark, side, to, i)); if (at(BREAK)) for (const i of [-1, 0, 1]) shatter(fx, this.piece(mark, side, to, i), true);
     } else if (tool === "pulse") {
       const mid = mark.clone().setY(mark.y + 1.25).addScaledVector(to, -0.45); for (let r = 0; r < 3; r++) if (at(r * RING)) for (let i = 0; i < 110; i++) { const y = (i / 110) * Math.PI * 2, d = side.clone().multiplyScalar(Math.cos(y)).setY(Math.sin(y)); fx.emit({ pos: mid.clone().addScaledVector(d, 0.2), vel: d.multiplyScalar(3.4), color: tint, life: 0.75, size: 0.05, glow: 2.4, drag: 0.5 }); }
     } else if (tool === "updraft") {

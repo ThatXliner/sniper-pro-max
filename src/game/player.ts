@@ -48,8 +48,8 @@ const KICK = 2.5 * STUD;
 /** An updraft clears eight metres, and a glide falls this fast. */
 /** Metres a step covers. The view dips once in each. */
 const STEP = 2.15;
-/** How far above the hook the top of a wall can be, and how far from the wall you can be when you look for it. */
-const HOOK_TOP = 3, HOOKED = 3.5;
+/** How far above the hook the top of a wall can be, and still be climbed when you get there, and how far from the wall you can be when you look for it. */
+const HOOK_TOP = 5, HOOKED = 3.5;
 /** The hop off the end of a rope: up, on top of what you had. Let go with rope still to reel and the pull you gave up throws you where you're looking instead, SLING m/s for each metre of it, up to FLING, and lifts you by up to LOFT more on top of the hop. The faster you already go the less of both you get, little at a swing's pace and none at LAUNCH, so a quick pull isn't carried past where you meant to land; the hop itself stays whole, for the ledge at the end. Never faster than LAUNCH. */
 const POP = 7, LOFT = 7, SLING = 0.8, FLING = 20, LAUNCH = 32;
 const LIFT = Math.sqrt(2 * G * 0.35 * 8), GLIDE = -2.4;
@@ -281,6 +281,8 @@ export class Player {
       vel.multiplyScalar(1 - 0.55 * dt); if (vel.length() > 21) vel.setLength(21);
       m.len = L;
       if (this.buffered > 0 || L < 2.1 || m.since > 2.6) { this.releaseHook(this.buffered > 0 || L < 2.1); if (this.move.at === "mantle") return; }
+      // hooked on top of the wall you're dragged against, so the lip is between you and the hook: grab it and climb over, rather than hang there till the rope gives up
+      else if (this.hookTop(m.to, true)) { this.jumps = 1; this.onEvent("unhook", 0); return; }
     }
 
     // you go down to how tall your stance is, and come up as far as there's room
@@ -544,12 +546,12 @@ export class Player {
     this.move = { at: "mantle", since: 0, ...way, exit: look.clone().multiplyScalar(speed), low }; this.buffered = 0; this.onEvent("mantle", rise / 2); return true;
   }
 
-  /** Reeled in against a wall with its top within reach of the hook: over the edge, still moving. */
-  private hookTop(at: THREE.Vector3): boolean {
+  /** Reeled in against a wall with its top within reach of the hook: over the edge, still moving. `onTop` asks only whether the hook is up on that top, as when its lip keeps you from reaching it. */
+  private hookTop(at: THREE.Vector3, onTop = false): boolean {
     const { pos } = this, look = new THREE.Vector3(at.x - pos.x, 0, at.z - pos.z); if (look.lengthSq() < 1e-4) return false; look.normalize();
-    const wall = this.world.cast(new THREE.Vector3(pos.x, at.y, pos.z), look, HOOKED); if (!wall || Math.abs(wall.normal.y) > 0.4) return false;
+    const wall = this.world.cast(new THREE.Vector3(pos.x, Math.min(at.y - 0.05, pos.y + this.height - 0.2), pos.z), look, HOOKED); if (!wall || Math.abs(wall.normal.y) > 0.4) return false;
     const over = new THREE.Vector3(wall.point.x, at.y + HOOK_TOP + 0.3, wall.point.z).addScaledVector(look, 0.4), top = this.world.cast(over, DOWN, at.y + HOOK_TOP + 0.3 - pos.y - 0.3);
-    if (!top || top.normal.y < 0.75 || top.point.y - pos.y < 0.35 || top.point.y - at.y > HOOK_TOP || this.world.cast(new THREE.Vector3(top.point.x, top.point.y + 0.05, top.point.z), up, STAND)) return false;
+    if (!top || top.normal.y < 0.75 || top.point.y - pos.y < 0.35 || top.point.y - at.y > HOOK_TOP || (onTop && top.point.y < at.y - 0.5) || this.world.cast(new THREE.Vector3(top.point.x, top.point.y + 0.05, top.point.z), up, STAND)) return false;
     return this.vault(top.point, look, top.point.y - pos.y, Math.max(SPRINT, Math.min(this.speed, SLIDE)), false);
   }
 

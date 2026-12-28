@@ -1,8 +1,16 @@
 import * as THREE from "three";
 import type { Block, Collision } from "../engine/world";
 
-/** Shift's wall: metres away it can go up, how many parts stand side by side, half the width and half the depth of one, how tall it gets, seconds it takes to rise and seconds it stands, and the damage one part takes before it breaks. */
-export const WALL = { reach: 10, parts: 4, wide: 1, deep: 0.25, tall: 3, rise: 2, life: 10, hp: 400 };
+/** Shift's wall: metres away it can go up, how many parts stand side by side, half the width and half the depth of one, how tall it gets, seconds until all of it stands and seconds it stands, and the damage one part takes before it breaks. */
+export const WALL = { reach: 10, parts: 4, wide: 1, deep: 0.25, tall: 3, rise: 0.6, life: 10, hp: 400 };
+/** Seconds the end parts come up after the middle ones. */
+const LAG = 0.08;
+/** Seconds since part `i` started up. The middle ones go first and the ends after. */
+export const since = (t: number, i: number) => t - LAG * (Math.abs(i - (WALL.parts - 1) / 2) - 0.5);
+/** How far up part `i` looks `t` seconds after the wall went up. It slams past its full height and settles back, so it runs a little over 1. */
+export const lift = (t: number, i: number) => { const u = THREE.MathUtils.clamp(since(t, i) / (WALL.rise - LAG), 0, 1) - 1; return 1 + 2.7 * u ** 3 + 1.7 * u ** 2; };
+/** How far up part `i` stands, from 0 to 1. The ice you can see over the top of it is only for show. */
+export const grown = (t: number, i: number) => Math.min(1, lift(t, i));
 /** How far under where you're looking the ground may be. */
 export const FALL = 12;
 /** Where a wall goes: the middle of its foot, the way whoever raised it was facing, and for each part where it stands and how tall it can get there, or null where there's nothing to stand on. */
@@ -33,8 +41,8 @@ export function plan(map: Collision, at: THREE.Vector3, yaw: number): Plan | nul
 }
 /** A plan's parts as they are `t` seconds after going up. `gone` has a bit set for each one that's broken. */
 export function stand(p: Plan, t: number, gone = 0): (Part | null)[] {
-  const ux = Math.cos(p.yaw), uz = -Math.sin(p.yaw), up = Math.min(1, t / WALL.rise);
-  return p.parts.map((q, i) => (!q || (gone >> i) & 1 ? null : { block: { x: q.foot.x, y: q.foot.y, z: q.foot.z, ux, uz, wide: WALL.wide, deep: WALL.deep, tall: Math.max(0.02, q.tall * up), surface: "ice" }, hp: WALL.hp }));
+  const ux = Math.cos(p.yaw), uz = -Math.sin(p.yaw);
+  return p.parts.map((q, i) => (!q || (gone >> i) & 1 ? null : { block: { x: q.foot.x, y: q.foot.y, z: q.foot.z, ux, uz, wide: WALL.wide, deep: WALL.deep, tall: Math.max(0.02, q.tall * grown(t, i)), surface: "ice" }, hp: WALL.hp }));
 }
 export const middle = (b: Block) => new THREE.Vector3(b.x, b.y + b.tall / 2, b.z);
 
@@ -61,7 +69,7 @@ export class Walls {
   gone(w: Wall) { return w.parts.reduce((n, q, i) => (q || !w.plan.parts[i] ? n : n | (1 << i)), 0); }
   update(dt: number) {
     this.list = this.list.filter((w) => {
-      w.t += dt; if (w.t >= WALL.life) w.parts.forEach((_, i) => this.drop(w, i, "time")); else if (w.t - dt < WALL.rise) w.parts.forEach((q, i) => { if (q) q.block.tall = Math.max(0.02, w.plan.parts[i]!.tall * Math.min(1, w.t / WALL.rise)); });
+      w.t += dt; if (w.t >= WALL.life) w.parts.forEach((_, i) => this.drop(w, i, "time")); else if (w.t - dt < WALL.rise) w.parts.forEach((q, i) => { if (q) q.block.tall = Math.max(0.02, w.plan.parts[i]!.tall * grown(w.t, i)); });
       // it starts too low to be in anyone's way, so whoever is headed over it has to look again once it isn't
       if (w.t >= WALL.rise / 2 && w.t - dt < WALL.rise / 2) this.world.stir(); return w.parts.some((q) => q);
     });

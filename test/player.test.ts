@@ -298,6 +298,17 @@ describe("the end of a grapple", () => {
       const flat = sling(0.3, 0), up = sling(0.3, 0.6); expect(up.peak).toBeGreaterThan(flat.peak + 1); expect(up.flown).toBeGreaterThan(flat.flown);
     });
   });
+  describe("getting where you hooked grabs the top and climbs over", () => {
+    // a 10 m block from x=40, a run up from x=20
+    const reach = (at: THREE.Vector3) => {
+      const k = new Kit(); k.slab("cobble", -100, 100, -1, 0, -50, 50); k.slab("cobble", 40, 60, 0, 10, -20, 20);
+      const p = new Player(new Collision(k.soup)); p.spawn(new THREE.Vector3(20, 0, 0), 0); p.yaw = Math.atan2(-1, 0); run(p, pad(), 0.2); p.hook(at); run(p, pad(), 4); return p;
+    };
+    test("from a hook four and a half metres under the top", () => { const p = reach(new THREE.Vector3(39.95, 5.5, 0)); expect(p.pos.y).toBeCloseTo(10, 1); expect(p.pos.x).toBeGreaterThan(40); });
+    test("from a hook on the roof past the lip, which you'd never reach from under it", () => {
+      for (const x of [43, 52]) { const p = reach(new THREE.Vector3(x, 10, 0)); expect(p.pos.y).toBeCloseTo(10, 1); expect(p.pos.x).toBeGreaterThan(40); }
+    });
+  });
   test("a roof out of reach isn't climbed to", () => {
     const k = new Kit(); k.slab("cobble", 0, 100, -1, 0, -20, 20); k.slab("cobble", 40, 42, 0, 14, -3, 3);
     const p = new Player(new Collision(k.soup)); p.spawn(new THREE.Vector3(36, 0, 0), 0); run(p, pad(), 0.2); p.hook(new THREE.Vector3(39.95, 6, 0)); let was = false; run(p, pad(), 3, () => { was ||= p.move.at === "mantle"; }); expect(was).toBe(false); expect(p.pos.y).toBeLessThan(13);

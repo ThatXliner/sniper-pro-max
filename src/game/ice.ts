@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Block } from "../engine/world";
 import { LAYER, lit } from "../engine/lighting";
 import type { Fx } from "./fx";
-import { WALL, middle, stand, type Part, type Plan } from "./wall";
+import { WALL, grown, lift, middle, since, stand, type Part, type Plan } from "./wall";
 
 const MOST = 48, WHOLE = new THREE.Color(0xa8d8f6), WORN = new THREE.Color(0xf4fbff);
 /** One block of ice, a metre each way and standing on the origin: rough sides and a broken top, so a row of them doesn't look poured. */
@@ -22,16 +22,26 @@ export class Ice {
     this.solid = new THREE.InstancedMesh(geo, ice, MOST); this.ghost = new THREE.InstancedMesh(geo, this.glow, WALL.parts); this.solid.layers.enable(LAYER.dynShadow); this.ghost.renderOrder = 4;
     for (const m of [this.solid, this.ghost]) { m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); } this.solid.setColorAt(0, WHOLE); this.group.add(this.solid, this.ghost);
   }
-  private put(mesh: THREE.InstancedMesh, i: number, b: Block) { mesh.setMatrixAt(i, this.m.compose(new THREE.Vector3(b.x, b.y, b.z), this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(-b.uz, b.ux)), new THREE.Vector3(b.wide * 2, b.tall, b.deep * 2))); }
-  /** @param tint the colour of whoever is choosing */
-  draw(parts: Iterable<Part | null>, choosing: Plan | null, tint: THREE.Color) {
-    let n = 0; for (const p of parts) { if (!p || n >= MOST) continue; this.put(this.solid, n, p.block); this.solid.setColorAt(n++, this.c.copy(WORN).lerp(WHOLE, Math.max(0, p.hp / WALL.hp))); }
+  /** @param over how much taller than its block it's drawn @param thin how much narrower */
+  private put(mesh: THREE.InstancedMesh, i: number, b: Block, over = 1, thin = 1) { mesh.setMatrixAt(i, this.m.compose(new THREE.Vector3(b.x, b.y, b.z), this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(-b.uz, b.ux)), new THREE.Vector3(b.wide * 2 * thin, b.tall * over, b.deep * 2 * thin))); }
+  /** @param walls each with how many seconds it has been up @param tint the colour of whoever is choosing */
+  draw(walls: Iterable<{ t: number; parts: (Part | null)[] }>, choosing: Plan | null, tint: THREE.Color) {
+    let n = 0;
+    for (const { t, parts } of walls) parts.forEach((p, i) => {
+      if (!p || n >= MOST) return; const up = grown(t, i), fresh = Math.exp(-Math.max(0, since(t, i)) * 4);
+      // lean and bright while it's shooting up, then it fills out, overshoots and dulls to plain ice
+      this.put(this.solid, n, p.block, up > 0 ? lift(t, i) / up : 1, 1 - 0.3 * (1 - up)); this.solid.setColorAt(n++, this.c.copy(WORN).lerp(WHOLE, Math.max(0, p.hp / WALL.hp)).multiplyScalar(1 + 1.6 * fresh));
+    });
     this.solid.count = n; this.solid.instanceMatrix.needsUpdate = true; this.solid.instanceColor!.needsUpdate = true;
     n = 0; if (choosing) { this.glow.color.copy(tint); for (const p of stand(choosing, WALL.rise)) if (p) this.put(this.ghost, n++, p.block); } this.ghost.count = n; this.ghost.instanceMatrix.needsUpdate = true;
   }
 }
-/** A part of a wall coming up out of the ground. */
-export function burstUp(fx: Fx, b: Block) { fx.puff(new THREE.Vector3(b.x, b.y + 0.15, b.z), 0xdff1ff, 10, 2.2, 0.8); }
+/** A part of a wall bursting up out of the ground: the ground cracks open in a ring of frost and chips of it are thrown up with the ice. */
+export function burstUp(fx: Fx, b: Block) {
+  const foot = new THREE.Vector3(b.x, b.y + 0.1, b.z), r = () => Math.random() - 0.5; fx.puff(foot, 0xdff1ff, 14, 3.2, 0.5);
+  for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28, s = 3 + Math.random() * 3; fx.emit({ pos: foot.clone().add(new THREE.Vector3(r() * b.wide * 2, 0, r() * b.deep * 2)), vel: new THREE.Vector3(Math.cos(a) * s, 0.4 + Math.random(), Math.sin(a) * s), color: 0xeef8ff, life: 0.6 + Math.random() * 0.6, size: 0.25, grow: 1.8, alpha: 0.35, drag: 4 }); }
+  for (let i = 0; i < 26; i++) fx.emit({ pos: foot.clone().add(new THREE.Vector3(r() * b.wide * 2, Math.random() * 0.4, r() * b.deep * 2)), vel: new THREE.Vector3(r() * 4, 6 + Math.random() * 7, r() * 4), color: i % 3 ? 0xd4ecff : 0xffffff, life: 0.6 + Math.random() * 0.6, size: 0.025 + Math.random() * 0.035, glow: 2.4, drag: 0.6, grav: 16, stretch: 0.02 });
+}
 /** A part going to pieces where it stood: shards when it was shot down, and only a cold mist when its time was up. */
 export function shatter(fx: Fx, b: Block, shot: boolean) {
   const mid = middle(b), at = () => new THREE.Vector3((Math.random() - 0.5) * b.wide * 2, (Math.random() - 0.5) * b.tall, (Math.random() - 0.5) * b.deep * 2), turn = (v: THREE.Vector3) => v.set(v.x * b.ux - v.z * b.uz, v.y, v.x * b.uz + v.z * b.ux).add(mid);

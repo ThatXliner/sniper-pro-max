@@ -202,7 +202,7 @@ export class Replay {
   private wallOf(key: string) { return this.story.walls.findLast((w) => w.key === key && w.at <= this.t + 1e-3); }
   /** A wall's parts `age` seconds after it went up, less the ones broken by now. */
   private parts(w: Story["walls"][number] | undefined, age: number, gone = w ? w.cracks.reduce((n, c) => (c.t <= this.t ? n | (1 << c.i) : n), w.gone) : 0) { const p = w && this.plans.get(w); return p ? stand(p, age, gone) : []; }
-  private frost() { this.ice.draw(this.story.walls.flatMap((w) => (w.at <= this.t && this.t - w.at < WALL.life ? this.parts(w, this.t - w.at) : [])), this.choosing, new THREE.Color(characterOf("wall").visor).multiplyScalar(1.7)); }
+  private frost() { this.ice.draw(this.story.walls.flatMap((w) => (w.at <= this.t && this.t - w.at < WALL.life ? [{ t: this.t - w.at, parts: this.parts(w, this.t - w.at) }] : [])), this.choosing, new THREE.Color(characterOf("wall").visor).multiplyScalar(1.7)); }
   private haze() { const up = this.story.clouds.filter((c) => c.at <= this.t && this.t - c.at < LIFE); for (let i = 0; i < MAX_SMOKE; i++) this.slots[i]!.w = 0; this.smoke.clouds = up.slice(-MAX_SMOKE).map((c, slot) => ({ at: c.up ? c.p : this.rise(c.p), t: this.t - c.at, slot })); this.smoke.update(0); }
   /** Puts the camera where it belongs at a moment. */
   private place(t: number) { const s = this.view === "film" ? this.film.shot(t) : null, c = this.cam; if (!s) { this.look(between(this.story.me, t)); return s; } c.position.copy(s.pos); c.up.set(0, 1, 0); c.lookAt(s.look); c.fov = s.fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); return s; }

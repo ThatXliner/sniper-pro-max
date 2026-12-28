@@ -171,7 +171,7 @@ export class Gadgets {
       c.mesh.rotation.x += dt * c.spin.x; c.mesh.rotation.z += dt * c.spin.z;
       if (!done && c.t < 12) return true; this.group.remove(c.mesh); if (!c.key) this.burst(c.kind, c.mesh.position, c.cooked, c.n); return false;
     });
-    this.smoke.update(dt); this.walls.update(dt); this.ice.draw(this.walls.list.flatMap((w) => w.parts), this.mark?.to === "wall" ? this.mark.plan : null, this.glow);
+    this.smoke.update(dt); this.walls.update(dt); this.ice.draw(this.walls.list, this.mark?.to === "wall" ? this.mark.plan : null, this.glow);
     let end: THREE.Vector3 | null = null;
     if (this.flying) { const f = this.flying, D = f.from.distanceTo(f.to); f.t += (dt * 130) / D; if (f.t >= 1) { this.flying = null; end = f.to; p.hook(f.to); this.onEvent("bite", f.to); this.fx.puff(f.to, 0xd9c4a5, 6, 1.4); } else end = f.from.clone().lerp(f.to, f.t); } else if (p.move.at === "hook") end = p.move.to;
     this.end = end; this.rope.put(hand, end);
