@@ -2,6 +2,13 @@ import albedo from "./albedo.json";
 
 export type Impact = "stone" | "wood" | "metal" | "cloth" | "sand" | "tile" | "ice";
 
+/** How much of a gunshot a wall of it soaks up instead of sending back, from 0 for a mirror to 1 for none at all. Rooms of hard stuff ring long and bright; rooms of soft stuff ring less and duller. By what a round hits, then the surfaces that sound unlike the rest of their kind. See src/engine/space.ts */
+const ABSORB: Record<Impact, number> = { metal: 0.04, ice: 0.04, tile: 0.08, stone: 0.15, wood: 0.5, sand: 0.75, cloth: 0.9 };
+const ABSORB_OWN: Partial<Record<SurfaceId, number>> = {
+  plaster: 0.35, clay: 0.35, ochre: 0.35, blue: 0.35, limewash: 0.35, rosePlaster: 0.35, flakedPlaster: 0.35, mud: 0.45,
+  water: 0.05, sea: 0.05, river: 0.05, snow: 0.9, carpet: 0.95, thatch: 0.85, books: 0.85, siding: 0.45,
+};
+
 export interface Surface {
   /** texture set in public/tex */
   tex: keyof typeof albedo;
@@ -163,6 +170,7 @@ export const SURFACES = def({
 export type SurfaceId = keyof typeof SURFACES;
 export const SURFACE_IDS = Object.keys(SURFACES) as SurfaceId[];
 export const surfaceOf = (id: SurfaceId): Surface => SURFACES[id];
+export const absorbOf = (id: SurfaceId): number => ABSORB_OWN[id] ?? ABSORB[surfaceOf(id).impact];
 
 /** Scans that carry their heights, whichever surface asked. */
 export const RAISED = new Set<string>(SURFACE_IDS.filter((id) => surfaceOf(id).deep).map((id) => surfaceOf(id).tex));
