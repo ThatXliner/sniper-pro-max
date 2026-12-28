@@ -7,7 +7,11 @@ import { lit } from "../parts/moods";
 import { Plan, type Spot } from "../parts/plan";
 import { bridge, takeoff } from "../parts/ways";
 import { campfire, crates, tent } from "../parts/yard";
-import { court, fret, pyramid, rings, stela, TOP, WAY, type Quarry } from "./greenstone/temple";
+import { lathe, luck, seen } from "../parts/hand";
+import { ghost, lying, shift, stamp } from "./greenstone/carve";
+import { ball, basket, dig, finds, idol, offerings, ropeBridge, tag, theodolite } from "./greenstone/dress";
+import { SUN } from "./greenstone/pictures";
+import { altar, court, pyramid, rings, stela, stelaShape, tablet, TOP, WAY, type Quarry } from "./greenstone/temple";
 import { hall, house, hut, low as bank, pave, stump } from "./greenstone/town";
 import { ADIT, adit, cenote, DEEP, perch, POOL, RIM, shelf, TURF } from "./greenstone/wilds";
 
@@ -16,7 +20,7 @@ import { ADIT, adit, cenote, DEEP, perch, POOL, RIM, shelf, TURF } from "./green
  * Ways over: straight through the ball court, along the top of it, round the pool or over it on the rope bridge, under it by the tunnels, and along the trees. The jump line runs from the court's wall over two stumps of tower into the great tree.
  * Up high: each temple looks at the other. The tree decks, the house roofs and the court's walls look back.
  */
-const plan = new Plan("mirror"), EDGE = 52, END = 80, WET = -0.75;
+const plan = new Plan("mirror"), TABLE = 0.585, EDGE = 52, END = 80, WET = -0.75;
 const GREEN: Quarry = { wall: paint("sandstone", 0xb8ccb0), trim: paint("concrete", 0xe4ecd0), dye: paint("limewash", 0x3f9e80), paving: paint("concrete", 0xd4dcc0) };
 const RED: Quarry = { wall: paint("sandstone", 0xf4e8d8), trim: paint("concrete", 0xfcf0dc), dye: paint("limewash", 0xc04a30), paving: paint("concrete", 0xf4e4c8), stucco: paint("limewash", 0xcc6a4c) };
 const pond = (x: number, z: number) => Math.hypot(x - POOL[0], z - POOL[2]), strip = (x: number, z: number) => Math.abs(x - ADIT) < 1.6 && Math.abs(z) < 46.5;
@@ -41,18 +45,31 @@ function city(k: Kit): Lookouts {
   const q = plan.by(GREEN, RED), lost = plan.by(true, false); pave(k, q, [-15, 15, 13, 34.6], 0.06, lost ? 0.09 : 0.03); pave(k, q, [-4.02, 4.02, 0, 13], 0.05, lost ? 0.05 : 0);
   const t = pyramid(k, q), h = house(k, q); court(k, q); hall(k, q); adit(k, q);
   // the plaza: carved stones, a platform to dance on, low walls along the edges
-  for (const [x, z, y] of [[-5.6, 21.6, 0.06], [5.2, 23.6, -0.08], [-10.2, 25.4, 0.3], [10.4, 20.4, -0.2], [0.2, 17.6, 0]] as const) stela(k, x, 0.06, z, y, q, 2.4 + ((x * 7) % 3) * 0.12); k.box(q.wall.surf, -11, -0.3, 17.6, 3.6, 1.35, 3.2, { tint: q.wall.tint, bevel: 0.06 }); k.box(q.trim.surf, -11, 0.98, 17.6, 3.9, 0.16, 3.5, { tint: q.trim.tint, bevel: 0.04 }); for (const u of [-12, -10]) fret({ k, side: "z-", at: 16 }, u, 0.12, 0.7, q.dye, u < -11 ? 1 : -1); k.box(q.wall.surf, -8.7, -0.2, 17.6, 1, 0.75, 1.8, { tint: q.wall.tint, bevel: 0.05 });
+  for (const [x, z, y] of [[-5.6, 21.6, 0.06], [5.2, 23.6, -0.08], [-10.2, 25.4, 0.3], [10.4, 20.4, -0.2], [0.2, 17.6, 0]] as const) stela(k, x, 0.06, z, y, q, 2.4 + ((x * 7) % 3) * 0.12); ghost(k, () => { k.box(q.wall.surf, -11, -0.3, 17.6, 3.6, 1.35, 3.2, { tint: q.wall.tint, bevel: 0.06 }); k.box(q.trim.surf, -11, 0.98, 17.6, 3.9, 0.16, 3.5, { tint: q.trim.tint, bevel: 0.04 }); }); for (const u of [-12, -10]) tablet({ k, side: "z-", at: 16 }, u, 0.12, 0.7, q.dye, u < -11 ? 1 : -1, 0, 0, 0, q.dye, q.trim, 0); ghost(k, () => k.box(q.wall.surf, -8.7, -0.2, 17.6, 1, 0.75, 1.8, { tint: q.wall.tint, bevel: 0.05 })); stage(k, q);
   const low = (a: V2, b: V2, y = 0) => bank(k, q, a, b, y); low([14.7, 14.4], [14.7, 19]); low([14.7, 23.6], [14.7, 29]); low([-14.6, 30.4], [-14.6, 34]); low([-4.6, 13.4], [-1.8, 13.4]); low([31.4, 30.6], [36, 32.2], land.y(33, 31) - 0.05); low([-36.4, 24], [-32, 22.6], land.y(-34, 23) - 0.05); low([-43, 14], [-38.4, 17], land.y(-41, 15) - 0.05); low([-33.4, 52], [-29, 53], land.y(-31, 52) - 0.05); low([20, 34], [24, 33], land.y(22, 33) - 0.05); low([37, 12], [41, 10.6], land.y(39, 11) - 0.05);
   // houses the trees have had, either side of the pyramid
   const r = paint("rubbleWall", lost ? 0xdce4c8 : 0xf4e8d4), g = -0.32; ruin(k, "x", 55, -31, -22, g, 3, { m: r, holes: [{ at: -26, w: 1.6, h: 2.1 }] }); ruin(k, "x", 62, -31, -22, g, 2.2, { m: r, holes: [{ at: -28, w: 1.6, h: 2 }] }); ruin(k, "z", -31, 55, 62, g, 2.8, { m: r, holes: [{ at: 58.4, w: 1.2, h: 1.1, sill: 0.95 }] }); ruin(k, "z", 21.6, 53, 60, g, 2.7, { m: r, holes: [{ at: 56, w: 1.6, h: 2.1 }] }); ruin(k, "x", 60, 21.6, 28, g, 2.4, { m: r });
   // high up: the bridge from the terrace into the trees
-  perch(k, A, land.sit(A[0], A[2], 1), 19, [["x-", 0.6], ["z-", 0.6]]); perch(k, B, land.sit(B[0], B[2], 1), 18, [["z+", -0.6], ["z-", 0]]); bridge(k, [11.5, 8.02, WAY + 0.6], [A[0] - 2.6, A[1], A[2] + 0.6], { kind: "rope", w: 1.8 }); bridge(k, [A[0] + 0.6, A[1], A[2] - 2.6], [B[0] - 0.6, B[1], B[2] + 2.6], { kind: "rope", w: 1.8 }); bridge(k, [B[0], B[1], B[2] - 2.6], [C[0], C[1], 2.6], { kind: "rope", w: 1.8 });
+  perch(k, A, land.sit(A[0], A[2], 1), 19, [["x-", 0.6], ["z-", 0.6]]); perch(k, B, land.sit(B[0], B[2], 1), 18, [["z+", -0.6], ["z-", 0]]); for (const [a, b] of [[[11.5, 8.02, WAY + 0.6], [A[0] - 2.6, A[1], A[2] + 0.6]], [[A[0] + 0.6, A[1], A[2] - 2.6], [B[0] - 0.6, B[1], B[2] + 2.6]], [[B[0], B[1], B[2] - 2.6], [C[0], C[1], 2.6]]] as [V3, V3][]) ropeBridge(k, () => bridge(k, a, b, { kind: "rope", w: 1.8 }), a, b, 1.8);
   // the back of the city: where you start
   if (lost) { hut(k, 24.6, 72.6, q); hut(k, -25, 73, q); stela(k, -6.4, land.y(-6.4, 72), 72, 0.4, q, 2.2); stela(k, 8.6, land.y(8.6, 70.6), 70.6, -0.3, q, 2.4); campfire(k, land.at(17.4, 74.4)); for (const [x, z] of [[-12, 77.4], [4, 78], [15.6, 78]] as V2[]) boulder(k, land.at(x, z), 1.1, 1.2, { s: "mossRock" }); }
-  else { tent(k, land.at(24.6, -72.6).map((v, i) => (i === 2 ? -v : v)) as V3, Math.PI, { kind: "army", tint: 0xc8bc94, tint2: 0x8a7a50 }); tent(k, [-25, -0.3, 73], Math.PI, { kind: "marquee", tint: 0xe8e0c8, tint2: 0x5a7a68 }); crates(k, [16.6, -0.2, 75], 0.4, 4); crates(k, [-12.6, -0.2, 74.6], 1.2, 5); k.prop("wooden_table_02", -6.6, -0.22, 73, 0.2); campfire(k, [18.6, -0.25, 69.6]); stela(k, 8.2, -0.3, 71.4, 0.5, q, 2.2); }
+  else { tent(k, land.at(24.6, -72.6).map((v, i) => (i === 2 ? -v : v)) as V3, Math.PI, { kind: "army", tint: 0xc8bc94, tint2: 0x8a7a50 }); tent(k, [-25, -0.3, 73], Math.PI, { kind: "marquee", tint: 0xe8e0c8, tint2: 0x5a7a68 }); crates(k, [16.6, -0.2, 75], 0.4, 4); crates(k, [-12.6, -0.2, 74.6], 1.2, 5); k.prop("wooden_table_02", -6.6, -0.22, 73, 0.2); campfire(k, [18.6, -0.25, 69.6]); stela(k, 8.2, -0.3, 71.4, 0.5, q, 2.2); survey(k); }
   ivy(k, [15.28, 2.1, 60], [15.28, 2.1, 55], 1.8, { hang: true, thick: lost ? 1 : 0.4 }); if (lost) { for (const [x, z, w] of [[-16.98, 44, 8], [-15.28, 56, 6], [-13.58, 47, 5]] as const) { const y = x < -16 ? 0 : x < -15 ? 2 : 4; ivy(k, [x - 0.05, y, z], [x - 0.05, y, z + w], 1.95, { hang: true, thick: 0.9 }); } for (const [x, y, z] of [[-14.4, 4, 36.6], [14.2, 4, 40], [-11, 8, 60], [12.8, 6, 37.4], [16.1, 2, 62], [-9.4, 10, 43]] as const) { bush(k, [x, y, z], { r: 0.7, cell: "jungle" }); fern(k, [x + 0.3, y, z + 1.1], 0.6); } palm(k, [-16.1, 2, 63], { h: 5, lean: 1.2 });
     for (const [x, w, y, z] of [[-14, 5, 0, 67], [5, 4, 0, 67], [12, 4.5, 0, 67], [-9, 5, 2, 65.3], [7, 6, 2, 65.3], [-11, 7, 4, 63.6], [3, 6, 4, 63.6], [-6, 8, 6, 61.9]] as const) { ivy(k, [x, y, z + 0.06], [x + w, y, z + 0.06], 1.95, { hang: true, thick: 1 }); if (y) bush(k, [x + w / 2, y, z + 0.9], { r: 0.6, cell: "jungle" }); } }
   return { temple: t.doors, roof: t.gaps, doors: h.doors, top: h.gaps };
+}
+
+/** The platform they danced on, with the sun set in the top of it and a step up. */
+function stage(k: Kit, q: Quarry) { altar(k, q, -11, 0, 17.6, 3.9, 1.14, 3.5); altar(k, q, -8.55, 0, 17.6, 0.72, 0.55, 1.8); seen(k, (g) => { const l = luck([-11, 1, 17.6], 41); stamp(g, shift(lying([-11, 1.146, 17.6 - 1.17]), 0, 0), SUN, { cell: 0.18, deep: 0.025, tint: q.dye.tint, s: "limewash" }); offerings(g, [-12.5, 1.145, 18.9], 0, 0.8, l, false); }); }
+/** What the survey has got up to so far: a dig under the marquee, a table of finds, a level set up by the crates, and a number on everything. In the half's own coordinates. */
+function survey(k: Kit) {
+  seen(k, (g) => {
+    const l = luck([0, 0, 73], 42), ground = (x: number, z: number) => land.y(x, z * (plan.side > 0 ? 1 : -1)); dig(g, ground, -25, 73.2, 3, 4, l, 0.1); finds(g, [-6.6, TABLE, 73], 0.2, l); theodolite(g, [14.2, ground(14.2, 73.2), 73.2], 0.2);
+    for (const [x, z, y, t] of [[7.3, 71.0, 0.6, "14"], [-23.0, 70.6, -0.2, "3"], [16.4, 73.7, 0.3, "7"], [-5.2, 72.2, 0.4, "21"]] as const) tag(g, [x, ground(x, z) - 0.05, z], y + Math.PI, t);
+    // under the canvas: things on the benches, buckets, sieves and somebody's boots
+    basket(g, [-23.2, ground(-23.2, 76), 76], 0.24, 0.26, l); for (const [x, z] of [[-26.9, 75.9], [-26.4, 76.1], [23.2, 74.9]] as const) lathe(g, "zinc", [x, ground(x, z), z], [[0.11, 0], [0.15, 0.27], [0.155, 0.285], [0.14, 0.28], [0.1, 0.05], [0, 0.05]], { seg: 11, tint: (_u, j) => (j > 3 ? [0.35, 0.34, 0.33] : [1, 1, 1]) });
+    ball(g, [-7.6, ground(-7.6, 73.6), 73.6], 0.13, l);
+  });
 }
 
 /** Bark and timber come out nearly black under this sun, so they're lifted once everything's drawn. */
@@ -62,7 +79,7 @@ function brighten(k: Kit) { for (const [s, by] of [["bark", 2.1], ["wood", 1.9]]
 function middle(k: Kit) {
   land.build(k); cenote(k); rings(k, RED); stump(k, GREEN, 14.9, 20.2, 5.2); stump(k, GREEN, 23.1, 28.5, 6.4); stump(k, RED, -20.2, -14.9, 4.2, 1.9); perch(k, C, -0.3, 23, [["x-", 0], ["z-", 0], ["z+", 0]], true); for (const s of [-1, 1]) takeoff(k, [s * 11.88, -1.5], [s * 11.88, 1.5], 4.41); takeoff(k, [31.5, -0.9], [31.5, 0.9], TREE);
   // the green stone itself, on its rock in the pool
-  const [x, y, z] = POOL, J = paint("enamel", 0x2f9a78); stela(k, x, y + 2.05, z, 1.2, { ...GREEN, wall: J, trim: paint("enamel", 0x6fd0a8) }, 3); k.lamp([x + 1.5, y + 3.4, z + 1.5], 0x9affd8, 9, 9);
+  const [x, y, z] = POOL, J = paint("enamel", 0x2f9a78); ghost(k, () => stelaShape(k, x, y + 2.05, z, 1.2, { ...GREEN, wall: J, trim: paint("enamel", 0x6fd0a8) }, 3)); idol(k, x, y + 2.05, z, 1.2); k.lamp([x + 1.5, y + 3.4, z + 1.5], 0x9affd8, 9, 9);
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.box("mossRock", x + 7.9 - i * 0.7, y - 0.6, z + s * 3, 1.3, 1.6 - i * 0.42, 1.6, { tint: 0xc8ccb0, bevel: 0.1 });
   // the jungle
   const open = (u: number, v: number) => { const a = Math.abs(v); return Math.abs(u) > 31 + (a > 68 ? -8 : 0) && pond(u, v) > 20 && !(u > 26 && u < 40 && a < 6) && Math.hypot(u - A[0], a - A[2]) > 4 && Math.hypot(u - B[0], a - B[2]) > 4 && Math.abs(Math.abs(u) - 41) > 1.6; };
