@@ -66,7 +66,7 @@ export function digger(k: Kit, plan: Plan) {
     rail(k, [6.95, MAIN, -7.4], [6.95, MAIN, -1.9]); rail(k, [6.95, MAIN, -7.4], [9.3, MAIN, -7.4]); rail(k, [10.36, MAIN, -ROOT], [10.36, MAIN, ROOT]); for (const e of [-1, 1]) rail(k, [e * 2.2, MAIN, ROOT - 0.04], [e * 10.4, MAIN, ROOT - 0.04]);
     cased(k, "engine", [5.6, MAIN, 11.4], [2.6, 1.15, 1.2], 0x5c8a80, () => k.box("shipPaint", 5.6, MAIN, 11.4, 2.6, 1.15, 1.2, { tint: 0x5c7a80, bevel: 0.05 })); cased(k, "switch", [-5.4, MAIN, 11.6], [1.8, 2, 1.4], PALE, () => { k.box("shipPaint", -5.4, MAIN, 11.6, 1.8, 2, 1.4, { tint: PALE, bevel: 0.05 }); k.box("plating", -5.4, MAIN + 0.3, 12.32, 1.3, 1.3, 0.04, { solid: false, bevel: 0, tint: 0x3a4044 }); });
     // the way up onto the house
-    stairs(k, -8.7, MAIN, 0.4 - 7.6, "z+", 2, HOUSE - MAIN - 0.0, { kind: "iron", rails: [-1, 1] }); landing(k, -9.8, -6, HOUSE, -0.7, 1.4, { rails: ["x0", "z1"], tint: RED });
+    stairs(k, -8.7, MAIN, 0.4 - 7.6, "z+", 2, HOUSE - MAIN - 0.0, { kind: "iron", rails: [-1, 1] }); landing(k, -9.8, -6, HOUSE, -0.7, 1.4, { rails: ["x0", "z1"], tint: RED, draw: { max: [0, 0.018, 0] } });
     plan.post([5.6, MAIN, 9.9], [3.4, MAIN, 11.6]); plan.post([-3.6, MAIN, 9.6], [-1.2, MAIN, 12.2], { marksman: true }); 
   });
   // the machine house: a hall you run through, with the drums that wind the booms up and down

@@ -99,7 +99,7 @@ function wing(k: Kit) {
     const gap = door + WX - 1, look = s > 0 ? 3 : 7; glaze(k, { n: [10, 2], at: (i, j) => [-WX + i, [SILL, 1.9, LOW][j]!, s * WZ], pane: (i) => (i === gap || i === gap + 1 ? "gone" : i === look ? "clear" : "frost") }); mossed(k, "z", s * WZ, -WX, -HX, SILL, LOW, [[door - 1, door + 1], [look - WX, look + 1 - WX]]);
     for (const x of [-WX, door - 1.05, door + 1.05, -15]) k.box(WHITE.surf, x, 0, s * WZ, 0.13, LOW, 0.2, { tint: WHITE.tint }); k.slab(WHITE.surf, -WX - 0.2, -HX, LOW - 0.1, LOW + 0.05, s * WZ - 0.1, s * WZ + 0.22, { bevel: 0.02, tint: WHITE.tint });
     // two slopes of glass, easy enough to run on
-    glaze(k, { n: [10, 3], at: (i, j) => { const z = WZ - ((WZ - RIDGE) * j) / 3; return [-WX + i, roofAt(z), s * z]; }, pane: (i, j) => (i === 5 && j === 1 && s < 0 ? "gone" : (j === 0 && noise(i / 1.7 + s * 5, 3) > 0.4) ? "frost" : "clear"), bar: [0.055, 0.08] });
+    glaze(k, { n: [10, 3], at: (i, j) => { const z = WZ - ((WZ - RIDGE) * j) / 3; return [-WX + i, roofAt(z), s * z]; }, pane: (i, j) => (i === 5 && j === 1 && s < 0 ? "gone" : (j === 0 && noise(i / 1.7 + s * 5, 3) > 0.4) ? "frost" : "clear"), bar: [0.045, 0.08], drawWidth: 0.055 });
     for (const x of [-WX + 0.1, -16.6, -13.3]) for (let j = 0; j < 3; j++) { const z = (q: number) => WZ - 0.05 - ((WZ - RIDGE) * q) / 3; beam(k, WHITE, [x, roofAt(z(j)) - 0.14, s * z(j)], [x, roofAt(z(j + 1)) - 0.14, s * z(j + 1)], 0.1, 0.16, true); }
     for (const x of [-16.6, -13.3]) { k.cyl(WHITE.surf, x, 0, s * RIDGE, 0.075, 0.06, G - 0.15, 10, { tint: WHITE.tint }); }
   }

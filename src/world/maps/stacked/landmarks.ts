@@ -3,6 +3,7 @@ import { rod, shade } from "../../steelwork";
 import { bell } from "../../parts/bells";
 import { hipRoof, mass } from "../../parts/buildings";
 import { beam, on, paint, prism, solid, spot, type Face, type Paint, type V2 } from "../../parts/forms";
+import { instead } from "../../parts/hand";
 import { rail, stairs, takeoff } from "../../parts/ways";
 import { pallet } from "../../parts/yard";
 import { BRICK, HOLLOW, house } from "./look";
@@ -25,7 +26,7 @@ export function chapel(k: Kit, y: number, o: { wall: number; trim: number; door:
   mass(k, { x0, x1: 32, z0, z1, y, floors: 1, style: st, faces: ["x-", "z-"], ridge: "x", doors: [["x-", mid, 0, { w: 1.7, h: 2.5 }]] }); for (const [i, w] of [[0, 3.2], [1, 2.5]] as const) k.slab("concrete", x0 - 0.9 + i * 0.4, x0, y - 0.05, y + 0.15 * (i + 1), mid - w / 2, mid + w / 2, { tint: 0xe8dcd0, bevel: 0.02 });
  fanlight({ k, side: "x-", at: x0 }, mid, y + 2.66, 0.85, trim);
   // the front, taller than what's behind it
-  const top: V2[] = [[z0 - 0.05, e - 0.25], [z1 + 0.05, e - 0.25], [z1 - 0.25, e + 0.75], [mid + 0.75, e + 2.4], [mid - 0.75, e + 2.4], [z0 + 0.25, e + 0.75]]; prism(k, wall, "x", x0 - 0.12, x0 + 0.24, top); for (let i = 2; i < 5; i++) { const a = top[i]!, b = top[i + 1]!; beam(k, trim, [x0 + 0.04, a[1] + 0.12, a[0]], [x0 + 0.04, b[1] + 0.12, b[0]], 0.5, 0.18); }
+  const top: V2[] = [[z0 - 0.05, e - 0.25], [z1 + 0.05, e - 0.25], [z1 - 0.25, e + 0.75], [mid + 0.75, e + 2.4], [mid - 0.75, e + 2.4], [z0 + 0.25, e + 0.75]]; const front = (g: Kit, back: number) => prism(g, wall, "x", x0 - 0.12, x0 + back, top); instead(k, () => front(k, 0.24), (g) => front(g, 0.275)); for (let i = 2; i < 5; i++) { const a = top[i]!, b = top[i + 1]!; beam(k, trim, [x0 + 0.04, a[1] + 0.12, a[0]], [x0 + 0.04, b[1] + 0.12, b[0]], 0.5, 0.18); }
   on(f, "limewash", mid, e - 0.3, 0.07, z1 - z0 + 0.3, 0.2, 0.24, { tint: o.trim, bevel: 0.03 }); oculus(f, mid, e + 0.85, 0.62, o.trim, !o.church); for (const s of [-1, 1]) k.box("limewash", x0 + 0.05, e + 0.8, mid + s * (z1 - z0) * 0.44, 0.4, 0.9, 0.4, { tint: o.trim });
   const Y = e + 2.5; if (o.church) { k.box("limewash", x0 + 0.05, Y, mid, 0.14, 1.2, 0.14, { ...flat, solid: false, tint: 0xf4ece0 }); k.box("limewash", x0 + 0.05, Y + 0.72, mid, 0.14, 0.14, 0.7, { ...flat, solid: false, tint: 0xf4ece0 }); } else { rod(k, [x0 + 0.05, Y - 0.1, mid], [x0 + 0.05, Y + 1.7, mid], 0.03, 0xe8e4dc); k.drape([x0 + 0.05, Y + 1.65, mid], [x0 + 0.05, Y + 1.6, mid + 1.2], [x0 + 0.05, Y + 0.95, mid + 1.2], [x0 + 0.05, Y + 1, mid], 0.05, [0x4a8ab8, 0xf4d060], 4); }
   // the tower: a floor to stand on behind a low wall, a bell, and arches to look out of

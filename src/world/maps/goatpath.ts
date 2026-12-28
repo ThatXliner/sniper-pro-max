@@ -49,7 +49,7 @@ function climb(k: Kit, foot: number, y: number, z: number, w: number, edge: numb
 }
 function terraces(k: Kit) {
   const step = (x0: number, x1: number, y: number, face: number) => { k.slab("rubbleWall", x0, x1, face, y - 0.12, 0, END, { bevel: 0, tint: 0xf4e8d8 }); k.slab("sandstone", x0, x1, y - 0.12, y, 0, END, { bevel: 0, tint: PAVE }); };
-  k.slab("cobble", 0, 12, -2, QUAY, 0, 17, { bevel: 0, tint: 0xf0e0cc }); k.slab("cobble", 0, 22, -2, QUAY, 17, END, { bevel: 0, tint: 0xf0e0cc }); step(-12.5, 0, MID, -0.5); step(-28, -12.5, UP, MID - 0.5);
+  k.slab("cobble", 0, 12, -2, QUAY, 0, 17, { bevel: 0, tint: 0xf0e0cc, draw: { min: [-0.035, 0, 0] } }); k.slab("cobble", 0, 22, -2, QUAY, 17, END, { bevel: 0, tint: 0xf0e0cc, draw: { min: [-0.035, 0, 0] } }); step(-12.5, 0, MID, -0.5); step(-28, -12.5, UP, MID - 0.5);
   // coping where a terrace ends in the open
   for (let z = 0; z < 17; z += 1.25) k.slab("limewash", 11.7, 12.05, -0.1, 0.03, z, z + 1.24, { bevel: 0.02, tint: STONE }); for (let x = 12; x < 22; x += 1.25) k.slab("limewash", x, x + 1.24, -0.1, 0.03, 16.95, 17.3, { bevel: 0.02, tint: STONE });
   // the great steps, then a stair up each alley, never one over another
