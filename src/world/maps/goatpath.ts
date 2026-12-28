@@ -5,7 +5,7 @@ import { CREAM, IRON, STONE, beam, paint, pole, prism, solid, type Face, type V2
 import { bush, ivy, olive } from "../parts/green";
 import { cliff, horizon } from "../parts/ground";
 import { seating, signboard } from "../parts/inside";
-import { luck, pare, near, seen, sizes, uneven } from "../parts/hand";
+import { luck, pare, near, seen, sizes, squeeze, uneven } from "../parts/hand";
 import { lowWall } from "../parts/masonry";
 import { add, mix, noise, smooth, rgb } from "../parts/mesh";
 import { lit } from "../parts/moods";
@@ -14,7 +14,7 @@ import { fishingBoat, skiff } from "../parts/vehicles";
 import { shade } from "../steelwork";
 import { landing, rail, stairs, takeoff, wallLamp } from "../parts/ways";
 import { barrels, crates, umbrella } from "../parts/yard";
-import { instead } from "./goatpath/ghost";
+import { instead, quick } from "./goatpath/ghost";
 import { goat as drawGoat, tufts, type Manner } from "./goatpath/herd";
 import { octopus as driedOctopus, pithos, tray, type Crop } from "./goatpath/larder";
 import { bollard as iron, coil, lighthouse, net, pot, tideline } from "./goatpath/quay";
@@ -39,7 +39,7 @@ const look = (hue: number, own: Partial<Style> = {}): Style => { const wall = ow
 const panes = (o: Partial<Style["window"]>) => ({ ...plan.by(south, north).window, ...o }), FIELD = paint("rubbleWall", 0xf4e8d8);
 
 interface Houses { tavern: Built; captain: Built; boats: Built; baker: Built; chapel: Built; goatherd: Built; lookout: Built }
-function half(k: Kit) { terraces(k); let h!: Houses; reface(k, () => { h = houses(k); }, SKINS); rooms(k); mill(k); goatLedge(k); harbour(k); fronts(k); streets(k); roofs(k); yards(k); fights(h); }
+function half(k: Kit) { quick(k); terraces(k); let h!: Houses; reface(k, () => { h = houses(k); }, SKINS); rooms(k); mill(k); goatLedge(k); harbour(k); fronts(k); streets(k); roofs(k); yards(k); fights(h); }
 
 // ---------------------------------------------------------------- the lie of the land
 /** Steps up one terrace, and the block of ground at their head. */
@@ -302,6 +302,7 @@ function yards(k: Kit) {
 /** The hills round the bay run down into the sea on both sides of its mouth, and don't stop as if they'd been cut with a knife. */
 function level(k: Kit, from: number) { const b = k.batches.get("sand"); if (!b) return; for (let i = from * 3; i < b.pos.length; i += 3) { const a = (Math.atan2(b.pos[i + 2]!, b.pos[i]! - 30) + Math.PI * 2) % (Math.PI * 2), off = Math.min(Math.abs(a - 5.85), Math.abs(a - 0.3)), t = smooth(0.02, 0.6, off); b.pos[i + 1] = -4.2 + (b.pos[i + 1]! + 4) * t; } }
 function middle(k: Kit) {
+  /* the corners of the faces that went */ for (const s of ["floorTile", "enamel"] as const) squeeze(k.batches.get(s)!, 0, 0);
   windmill(k);
   k.slab("mud", 21.9, 26, -2.4, BED, -1.4, 1.4, { bevel: 0, tint: 0xc8c0a8 }); k.slab("water", 22, 25.6, WATER - 0.02, WATER, -1.36, 1.36, { solid: false, bevel: 0 });
   // the rock over the village, the sea in front of it, and the rest of the bay

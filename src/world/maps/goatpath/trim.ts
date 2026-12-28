@@ -7,14 +7,17 @@ const T = 0.44, STOREY = 3.6;
 /** The back of the lip along a step, which is let into the step: `n` is how far the face looks up the stairs. */
 const lip = (pos: number[], a: number, b: number, c: number, n: number) => n > 0.5 && Math.max(pos[a + 1]!, pos[b + 1]!, pos[c + 1]!) - Math.min(pos[a + 1]!, pos[b + 1]!, pos[c + 1]!) < 0.052;
 /** Steps going up toward -x, without the backs of their lips. */
-export function steps<R>(k: Kit, make: () => R): R { const was = sizes(k), out = make(); for (const [s, q] of k.batches) { if (s !== "limewash" && s !== "enamel") continue; const i0 = was.get(s)?.[1] ?? 0, { idx, pos, nor } = q, bars = s === "enamel"; let w = i0; for (let i = i0; i < idx.length; i += 3) { const a = idx[i]! * 3, b = idx[i + 1]! * 3, c = idx[i + 2]! * 3; if (bars ? Math.abs(nor[a + 1]!) > 0.96 && Math.max(Math.abs(pos[a]! - pos[c]!), Math.abs(pos[a]! - pos[b]!), Math.abs(pos[a + 2]! - pos[c + 2]!), Math.abs(pos[a + 2]! - pos[b + 2]!)) < 0.034 : lip(pos, a, b, c, -nor[a]!)) continue; idx[w++] = idx[i]!; idx[w++] = idx[i + 1]!; idx[w++] = idx[i + 2]!; } idx.length = w; } return out; }
+export function steps<R>(k: Kit, make: () => R): R {
+  const b0 = k.batches.get("limewash"), i0 = b0 ? b0.idx.length : 0, out = make(), b = k.batches.get("limewash"); if (!b) return out; const { idx, pos, nor } = b; let w = i0;
+  for (let i = i0; i < idx.length; i += 3) { const p = idx[i]!, q = idx[i + 1]!, r = idx[i + 2]!; if (lip(pos, p * 3, q * 3, r * 3, -nor[p * 3]!)) continue; idx[w++] = p; idx[w++] = q; idx[w++] = r; } idx.length = w; return out;
+}
 /**
- * Builds a house, then takes away what's inside its walls: the backs of frames, shutters and shelves that are fixed to them, the feet of whatever stands on a floor, and the buried edges of the shutters' slats. Nobody can get where these could be seen from. Feet, bullets and the bake keep them.
+ * Builds a house, then takes away what's inside its walls: the backs of shutters and shelves that are fixed to them, the feet of whatever stands on a floor, and the buried edges of the shutters' slats. Nobody can get where these could be seen from. Feet, bullets and the bake keep them.
  */
 function bare<R>(k: Kit, b: Building, make: () => R): R {
   const was = sizes(k), out = make(), { x0, x1, z0, z1, y = 0 } = b, st = b.stairs?.[0], way = st ? (st.toward === "+" ? 1 : -1) : 0, along = st?.side[0] === "x" ? 2 : 0;
   for (const [s, q] of k.batches) {
-    if (s !== "limewash" && s !== "enamel" && s !== "wood" && s !== "floorTile" && s !== "rosePlaster") continue; const i0 = was.get(s)?.[1] ?? 0, { idx, pos, nor } = q, enamel = s === "enamel", tread = way !== 0 && s === "floorTile"; let w = i0;
+    if (s !== "enamel" && s !== "wood" && s !== "floorTile") continue; const i0 = was.get(s)?.[1] ?? 0, { idx, pos, nor } = q, enamel = s === "enamel", tread = way !== 0 && s === "floorTile"; let w = i0;
     for (let i = i0; i < idx.length; i += 3) {
       const a = idx[i]! * 3, e = idx[i + 1]! * 3, c = idx[i + 2]! * 3, nx = nor[a]!, ny = nor[a + 1]!, nz = nor[a + 2]!; let gone = false, side0 = 0;
       if (ny < -0.96) { const h = pos[a + 1]! - y, floor = Math.round(h / STOREY) * STOREY; gone = Math.abs(h - floor) < 0.012 && Math.abs(pos[e + 1]! - y - floor) < 0.012 && Math.abs(pos[c + 1]! - y - floor) < 0.012; }

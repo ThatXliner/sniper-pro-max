@@ -54,13 +54,14 @@ export function limb(g: Kit, s: SurfaceId, pts: readonly V3[], r: (t: number) =>
 /** A flat spray of leaves off the leaf sheet: where the stem comes in, the way it goes, and the way its width runs. 2 triangles. */
 export function leaf(g: Kit, cell: Leaf, x: number, y: number, z: number, dir: V3, side: V3, long: number, wide: number, tint: Readonly<V3>, deep: number, /** what it's gathered round */ round?: V3, up = 0.45, droop = 0) {
   const b = batch(g, "leaves"), n = LEAF[cell], pad = 0.008, u0 = ((n % 4) + pad) / 4, u1 = ((n % 4) + 1 - pad) / 4, w0 = (3 - (n >> 2) + pad) / 4, w1 = (4 - (n >> 2) - pad) / 4, D = Math.hypot(dir[0], dir[1], dir[2]) || 1, S = Math.hypot(side[0], side[1], side[2]) || 1, dx = dir[0] / D, dy = dir[1] / D, dz = dir[2] / D, sx = side[0] / S, sy = side[1] / S, sz = side[2] / S;
-  let nx = sy * dz - sz * dy, ny = sz * dx - sx * dz, nz = sx * dy - sy * dx; const flip = ny < 0 ? -1 : 1, L = (Math.hypot(nx, ny, nz) || 1) * flip; nx /= L; ny /= L; nz /= L; const base = b.pos.length / 3, h = wide / 2; let facing = 0;
+  let nx = sy * dz - sz * dy, ny = sz * dx - sx * dz, nz = sx * dy - sy * dx; const L = (Math.hypot(nx, ny, nz) || 1) * (ny < 0 ? -1 : 1); nx /= L; ny /= L; nz /= L; const base = b.pos.length / 3, h = wide / 2;
   for (let j = 0; j < 2; j++) for (let e = -1; e < 2; e += 2) {
-    const px = x + dx * long * j + sx * h * e, py = y + dy * long * j + sy * h * e - droop * j, pz = z + dz * long * j + sz * h * e; let ax = nx, ay = ny, az = nz; if (round) { ax = px - round[0]; ay = py - round[1]; az = pz - round[2]; const l = Math.hypot(ax, ay, az) || 1; ax /= l; ay /= l; az /= l; } ax += nx * 0.25; ay += ny * 0.25 + up; az += nz * 0.25; const l = Math.hypot(ax, ay, az) || 1, f = j ? 1.08 : deep; if (j + e === -1) facing = ax * nx + ay * ny + az * nz;
+    const px = x + dx * long * j + sx * h * e, py = y + dy * long * j + sy * h * e - droop * j, pz = z + dz * long * j + sz * h * e; let ax = nx, ay = ny, az = nz; if (round) { ax = px - round[0]; ay = py - round[1]; az = pz - round[2]; const l = Math.hypot(ax, ay, az) || 1; ax /= l; ay /= l; az /= l; } ax += nx * 0.25; ay += ny * 0.25 + up; az += nz * 0.25; const l = Math.hypot(ax, ay, az) || 1, f = j ? 1.08 : deep;
     vertex(b, px, py, pz, ax / l, ay / l, az / l, 0, 0, tint); const t = b.uv.length, c = b.col.length; b.uv[t - 2] = e < 0 ? u0 : u1; b.uv[t - 1] = j ? w1 : w0; b.col[c - 3] = tint[0] * f; b.col[c - 2] = tint[1] * f; b.col[c - 1] = tint[2] * f;
   }
   // the side the light is worked out for is the front of it
-  if (facing * flip < 0) b.idx.push(base, base + 3, base + 1, base, base + 2, base + 3); else b.idx.push(base, base + 1, base + 3, base, base + 3, base + 2);
+  const { pos: P, nor: M } = b, o = base * 3, faces = (q: number, r: number) => { const ax = P[q]! - P[o]!, ay = P[q + 1]! - P[o + 1]!, az = P[q + 2]! - P[o + 2]!, bx = P[r]! - P[o]!, by = P[r + 1]! - P[o + 1]!, bz = P[r + 2]! - P[o + 2]!; return (ay * bz - az * by) * M[o]! + (az * bx - ax * bz) * M[o + 1]! + (ax * by - ay * bx) * M[o + 2]! >= 0; };
+  if (faces(o + 3, o + 9)) b.idx.push(base, base + 1, base + 3); else b.idx.push(base, base + 3, base + 1); if (faces(o + 9, o + 6)) b.idx.push(base, base + 3, base + 2); else b.idx.push(base, base + 2, base + 3);
 }
 /** A flat scrap of leaf, paper or cloth, the same from both sides: the map has thousands, so it's put straight in the list. */
 export function scrap(g: Kit, pts: readonly V3[], tint: number) {
