@@ -47,7 +47,7 @@ const times = (c: Readonly<V3>, t: V3, f = 1): V3 => [c[0] * t[0] * f, c[1] * t[
 
 // ---------------------------------------------------------------- pictures cut from a grid
 
-interface Cut { loops: V2[][]; /** corners of the front, all loops in one list */ pts: V2[]; tris: number[]; w: number; h: number }
+interface Cut { loops: V2[][]; w: number; h: number }
 /** Walks round every patch of `ink` in the picture, with stone on the left. Corners are cut off by up to half a square, so steps of one square come out as a slope. */
 function trace(rows: readonly string[], ink: string, cut: number): Cut {
   const H = rows.length, W = Math.max(...rows.map((r) => r.length)), on = (x: number, y: number) => ink.includes(rows[H - 1 - y]?.[x] ?? ".") && x >= 0 && y >= 0, next = new Map<string, V2[]>(), key = (p: V2) => `${p[0]},${p[1]}`, edge = (a: V2, b: V2) => { const q = next.get(key(a)); if (q) q.push(b); else next.set(key(a), [b]); };
@@ -60,7 +60,7 @@ function trace(rows: readonly string[], ink: string, cut: number): Cut {
     let l = straight(loop); if (cut) l = straight(l.flatMap((p, i): V2[] => { const a = l[(i + l.length - 1) % l.length]!, b = l[(i + 1) % l.length]!, to = (q: V2): V2 => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), t = Math.min(cut, L / 2) / L; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; }; return [to(a), to(b)]; }).filter((p, i, all) => { const a = all[(i + all.length - 1) % all.length]!; return Math.hypot(p[0] - a[0], p[1] - a[1]) > 1e-6; }));
     loops.push(l);
   }
-  for (const l of loops) ease(l, loops); return { ...fill(loops), w: W, h: H };
+  for (const l of loops) ease(l, loops); return { loops, w: W, h: H };
 }
 /** Takes out the corners nobody would miss, the slightest first, so a curve is a few long strokes and not a stair of short ones. */
 function ease(l: V2[], all: V2[][]) {
@@ -70,7 +70,7 @@ function ease(l: V2[], all: V2[][]) {
 const SLIGHT = 0.4;
 const area = (l: V2[]) => l.reduce((s, p, i) => { const q = l[(i + 1) % l.length]!; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2, turn = (a: V2, b: V2, c: V2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 /** Fills in between the loops: the ones that go round the other way are holes. */
-function fill(loops: V2[][]): Omit<Cut, "w" | "h"> {
+function fill(loops: V2[][]): { tris: number[] } {
   const pts = loops.flat(), first = loops.map((_, i) => loops.slice(0, i).reduce((s, l) => s + l.length, 0)), ring = (i: number) => loops[i]!.map((_, j) => first[i]! + j), outs = loops.map((l, i) => i).filter((i) => area(loops[i]!) > 0), tris: number[] = [];
   const within = (p: V2, l: V2[]) => { let c = false; l.forEach((a, i) => { const b = l[(i + 1) % l.length]!; if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; }); return c; }, crosses = (a: V2, b: V2, c: V2, d: V2) => turn(a, b, c) * turn(a, b, d) < -1e-9 && turn(c, d, a) * turn(c, d, b) < -1e-9;
   const same = (p: V2, q: V2) => p[0] === q[0] && p[1] === q[1], blocks = (q: V2, a: V2, b: V2, c: V2) => turn(a, b, q) > -1e-9 && turn(b, c, q) > -1e-9 && turn(c, a, q) > -1e-9 && !same(q, a) && !same(q, b) && !same(q, c);
@@ -85,7 +85,7 @@ function fill(loops: V2[][]): Omit<Cut, "w" | "h"> {
     }
     if (poly.length === 3) tris.push(...poly);
   }
-  return { loops, pts, tris };
+  return { tris };
 }
 export interface Picture { rows: readonly string[]; /** which squares are stone. Everything that isn't a dot or a blank unless told otherwise */ ink?: string; /** how much comes off each corner, in squares */ cut?: number }
 export interface Stamp { /** metres a square */ cell: number; deep: number; tint: number | V3; flip?: boolean; green?: number; /** no edges, for paint */ flat?: boolean; /** how far the edges lean in, in squares */ lean?: number; s?: SurfaceId; plain?: boolean }
@@ -94,8 +94,10 @@ interface Block { at: Float32Array; idx: number[]; w: number; h: number }
 const blocks = new WeakMap<Picture, Map<number, Block>>();
 function block(pic: Picture, flat: boolean, lean: number): Block {
   let mine = blocks.get(pic); if (!mine) blocks.set(pic, (mine = new Map())); const id = flat ? -1 : lean, had = mine.get(id); if (had) return had;
-  const c = trace(pic.rows, pic.ink ?? "#", pic.cut ?? 0.5), out: number[] = [], idx = [...c.tris], inset: V2[] = [];
-  for (const l of c.loops) for (let i = 0; i < l.length; i++) { const p = l[i]!; if (!lean) { inset.push(p); continue; } const a = l[(i + l.length - 1) % l.length]!, z = l[(i + 1) % l.length]!, d = unit([p[0] - a[0], p[1] - a[1], 0]), w = unit([z[0] - p[0], z[1] - p[1], 0]), m: V2 = [-d[1] - w[1], d[0] + w[0]], k = lean / Math.max(0.5, (m[0] * m[0] + m[1] * m[1]) / 2); inset.push([p[0] + m[0] * k, p[1] + m[1] * k]); }
+  const c = trace(pic.rows, pic.ink ?? "#", pic.cut ?? 0.5), out: number[] = [], rims: V2[][] = [];
+  for (const l of c.loops) { const inset: V2[] = []; rims.push(inset); for (let i = 0; i < l.length; i++) { const p = l[i]!; if (!lean) { inset.push(p); continue; } const a = l[(i + l.length - 1) % l.length]!, z = l[(i + 1) % l.length]!, d = unit([p[0] - a[0], p[1] - a[1], 0]), w = unit([z[0] - p[0], z[1] - p[1], 0]), m: V2 = [-d[1] - w[1], d[0] + w[0]], room = 0.3 * Math.min(Math.hypot(p[0] - a[0], p[1] - a[1]), Math.hypot(z[0] - p[0], z[1] - p[1])), k = Math.min(lean, room) / Math.max(0.5, (m[0] * m[0] + m[1] * m[1]) / 2); inset.push([p[0] + m[0] * k, p[1] + m[1] * k]); } }
+  // the front is filled in after its edges have moved, so no piece of it can turn over
+  const inset = rims.flat(), idx = fill(rims).tris;
   for (const p of inset) out.push(p[0] - c.w / 2, p[1], 1, 0, 0, 1, 1);
   let e = 0; if (!flat) for (const l of c.loops) { for (let i = 0; i < l.length; i++) { const j = (i + 1) % l.length, d = unit([l[j]![0] - l[i]![0], l[j]![1] - l[i]![1], 0]), nx = d[1] * 0.94, ny = -d[0] * 0.94, k = out.length / 7; for (const [p, z, s] of [[l[i]!, 0, 0.5], [l[j]!, 0, 0.5], [inset[e + j]!, 1, 0.92], [inset[e + i]!, 1, 0.92]] as const) out.push(p[0] - c.w / 2, p[1], z, nx, ny, 0.34, s); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); } e += l.length; }
   const made = { at: Float32Array.from(out), idx, w: c.w, h: c.h }; mine.set(id, made); return made;
@@ -143,13 +145,15 @@ export function stone(g: Kit, s: SurfaceId, at: Board, a: number, b: number, y0:
 }
 /** A ragged patch where paint or plaster has come away, or where some is left. `edge` keeps it from going past a line, 1 for the top of a band and -1 for its foot. */
 export function flake(g: Kit, s: SurfaceId, at: Board, x: number, y: number, rx: number, ry: number, tint: number, l: Luck, n = 8, edge = 0) {
-  const c = rgb(tint, l(0.85, 1.1)), pts = Array.from({ length: n }, (_, i): V2 => { const a = ((i + l(0, 0.7)) / n) * Math.PI * 2, r = l(0.6, 1.1), v = Math.sin(a) * r * ry; return [x + Math.cos(a) * r * rx, y + (edge > 0 ? Math.min(0, v) : edge < 0 ? Math.max(0, v) : v)]; }), b = batch(g, s), t = surfaceOf(s).tile, base = b.pos.length / 3;
-  for (const p of pts) { const q = upon(at, p[0], p[1]), w = age(q); vertex(b, q[0], q[1], q[2], at.n[0], at.n[1], at.n[2], (q[0] * at.r[0] + q[2] * at.r[2]) / t, (q[1] * at.u[1] + q[0] * at.u[0] + q[2] * at.u[2]) / t, times(c, w)); } for (let i = 1; i < n - 1; i++) b.idx.push(base, base + i, base + i + 1);
+  const c = rgb(tint, l(0.85, 1.1)), b = batch(g, s), t = surfaceOf(s).tile, base = b.pos.length / 3, put = (u: number, v: number) => { const q = upon(at, u, v), w = age(q); vertex(b, q[0], q[1], q[2], at.n[0], at.n[1], at.n[2], (q[0] * at.r[0] + q[2] * at.r[2]) / t, (q[1] * at.u[1] + q[0] * at.u[0] + q[2] * at.u[2]) / t, times(c, w)); };
+  put(x, y); for (let i = 0; i < n; i++) { const a = edge ? (i / (n - 1) + (edge > 0 ? 1 : 0)) * Math.PI : ((i + l(0, 0.7)) / n) * Math.PI * 2, r = l(0.6, 1.1); put(x + Math.cos(a) * r * rx, y + Math.sin(a) * r * ry); } for (let i = 1; i < (edge ? n : n + 1); i++) b.idx.push(base, base + i, base + (i % n) + 1);
 }
 
 // ---------------------------------------------------------------- stones with weight
 
 export interface Rock { yaw?: number; /** how much is worn off its upright edges */ round?: number; /** and off its top and bottom edges */ rim?: number; /** the bottom edge shows, and not only the top one */ foot?: boolean; /** something stands on it */ topless?: boolean; green?: number; s?: SurfaceId; /** its top is this much smaller all round */ taper?: number; plain?: boolean; low?: number; /** it stands out over what holds it up, so its underside shows */ under?: boolean }
+/** `m` nearer to nought, and never past it. */
+const near0 = (v: number, m: number) => v - Math.sign(v) * Math.min(m, Math.abs(v));
 /** One dressed stone with worn corners, 38 triangles, standing with the middle of its foot at `p`. No scan lies the same way on two of them. */
 export function rock(g: Kit, p: V3, w: number, h: number, d: number, tint: number, o: Rock = {}) {
   const s = o.s ?? "concrete", b = batch(g, s), t = surfaceOf(s).tile, l = luck(p, 77), c = rgb(tint, l(0.92, 1.06) * (s === "greyRock" ? 2.5 : 1)), R = new Turned(o.yaw), r = Math.min(o.round ?? 0.05, w / 4, d / 4), e = Math.min(o.rim ?? 0.04, h / 4), du = l(0, 3), dv = l(0, 3), T = o.taper ?? 0;
@@ -157,9 +161,9 @@ export function rock(g: Kit, p: V3, w: number, h: number, d: number, tint: numbe
   const rows: [number, number, number, number][] = [...(o.foot ? [[0, e, -1, 0.62] as [number, number, number, number]] : []), [o.foot ? e : 0, 0, 0, o.low ?? 0.72], ...(o.topless && !o.foot ? [[h, 0, 0, 1] as [number, number, number, number]] : [[h - e, 0, 0, 1], [h, e, 1, 1.08]] as [number, number, number, number][])];
   /* it ages by its four sides, foot and top, which is enough for one stone */ const worn = [0, 1, 2, 3].map((i): V3 => (o.plain ? ONE : age([p[0] + (i & 1 ? X : -X), p[1] + (i & 2 ? h : 0), p[2] + (i & 1 ? Z : -Z)], o.green))) as [V3, V3, V3, V3];
   const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, side: boolean, f: number) => { const px = R.x(x, 0, z) + p[0], pz = R.z(x, 0, z) + p[2], u = (x / X + z / Z) / 4 + 0.5, w = y / h, m = (j: 0 | 1 | 2) => (worn[0][j] * (1 - u) + worn[1][j] * u) * (1 - w) + (worn[2][j] * (1 - u) + worn[3][j] * u) * w, a: V3 = [m(0), m(1), m(2)]; vertex(b, px, p[1] + y, pz, R.x(nx, 0, nz), ny, R.z(nx, 0, nz), (side ? z : x) / t + du, (ny > 0.9 ? z : y) / t + dv, times(c, a, f)); };
-  for (let i = 0; i < 8; i++) { const A = ring[i]!, B = ring[(i + 1) % 8]!, side = Math.abs(A[2]) + Math.abs(B[2]) > Math.abs(A[3]) + Math.abs(B[3]); for (let j = 0; j + 1 < rows.length; j++) { const k = b.pos.length / 3; for (const [v, q] of [[A, rows[j]!], [A, rows[j + 1]!], [B, rows[j + 1]!], [B, rows[j]!]] as const) { const m = q[1] + T * (q[0] / h), x = v[0] - Math.sign(v[0]) * Math.min(m, Math.abs(v[0])), z = v[1] - Math.sign(v[1]) * Math.min(m, Math.abs(v[1])), up = q[2]; put(x, q[0], z, up ? v[2] * 0.4 : v[2], up * 0.92, up ? v[3] * 0.4 : v[3], side, q[3]); } b.idx.push(k, k + 1, k + 2, k, k + 2, k + 3); } }
-  if (o.under) { const k = b.pos.length / 3, m = o.foot ? e : 0; for (const v of ring) put(v[0] - Math.sign(v[0]) * m, 0, v[1] - Math.sign(v[1]) * m, 0, -1, 0, false, 0.55); for (let i = 1; i < 7; i++) b.idx.push(k, k + i, k + i + 1); }
-  if (o.topless) return; const k = b.pos.length / 3; for (const v of ring) { const m = e + T; put(v[0] - Math.sign(v[0]) * m, h, v[1] - Math.sign(v[1]) * m, 0, 1, 0, false, 1.04); } for (let i = 1; i < 7; i++) b.idx.push(k, k + i + 1, k + i);
+  for (let i = 0; i < 8; i++) { const A = ring[i]!, B = ring[(i + 1) % 8]!, side = Math.abs(A[2]) + Math.abs(B[2]) > Math.abs(A[3]) + Math.abs(B[3]); for (let j = 0; j + 1 < rows.length; j++) { const k = b.pos.length / 3; for (const [v, q] of [[A, rows[j]!], [A, rows[j + 1]!], [B, rows[j + 1]!], [B, rows[j]!]] as const) { const m = q[1] + T * (q[0] / h), x = near0(v[0], m), z = near0(v[1], m), up = q[2]; put(x, q[0], z, up ? v[2] * 0.4 : v[2], up * 0.92, up ? v[3] * 0.4 : v[3], side, q[3]); } b.idx.push(k, k + 1, k + 2, k, k + 2, k + 3); } }
+  if (o.under) { const k = b.pos.length / 3, m = o.foot ? e : 0; for (const v of ring) put(near0(v[0], m), 0, near0(v[1], m), 0, -1, 0, false, 0.55); for (let i = 1; i < 7; i++) b.idx.push(k, k + i, k + i + 1); }
+  if (o.topless) return; const k = b.pos.length / 3; for (const v of ring) { const m = e + T; put(near0(v[0], m), h, near0(v[1], m), 0, 1, 0, false, 1.04); } for (let i = 1; i < 7; i++) b.idx.push(k, k + i + 1, k + i);
 }
 
 // ---------------------------------------------------------------- wood and rope
@@ -177,7 +181,7 @@ export function plank(g: Kit, a: V3, b: V3, w: number, t: number, tint: number, 
 }
 /** Rope, vine or string through some points, `n` sides. */
 export function cord(g: Kit, pts: readonly V3[], r: number, tint: number, n = 4, s: SurfaceId = "thatch") {
-  const b = batch(g, s), c = rgb(tint), base = b.pos.length / 3; let run = 0;
-  pts.forEach((p, i) => { const q = pts[Math.min(pts.length - 1, i + 1)]!, o = pts[Math.max(0, i - 1)]!, d = unit([q[0] - o[0], q[1] - o[1], q[2] - o[2]]), e = Math.abs(d[1]) > 0.9 ? unit(cross([1, 0, 0], d)) : unit(cross([0, 1, 0], d)), f = cross(d, e); if (i) { const w = pts[i - 1]!; run += Math.hypot(p[0] - w[0], p[1] - w[1], p[2] - w[2]); } for (let j = 0; j <= n; j++) { const a = (j / n) * Math.PI * 2 + 0.6, x = Math.cos(a), y = Math.sin(a), m: V3 = [e[0] * x + f[0] * y, e[1] * x + f[1] * y, e[2] * x + f[2] * y], k = 0.62 + 0.5 * Math.max(0, m[1]); vertex(b, p[0] + m[0] * r, p[1] + m[1] * r, p[2] + m[2] * r, m[0], m[1], m[2], (j / n) * 0.08, run * 1.2, [c[0] * k, c[1] * k, c[2] * k]); } });
+  const b = batch(g, s), c = rgb(tint), base = b.pos.length / 3; let run = 0, last: V3 | null = null;
+  pts.forEach((p, i) => { const q = pts[Math.min(pts.length - 1, i + 1)]!, o = pts[Math.max(0, i - 1)]!, d = unit([q[0] - o[0], q[1] - o[1], q[2] - o[2]]), from: V3 = last ? cross(d, last) : [0, 0, 0], e = last ? unit(cross(from, d)) : unit(cross(Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], d)), f = cross(d, e); last = e; if (i) { const w = pts[i - 1]!; run += Math.hypot(p[0] - w[0], p[1] - w[1], p[2] - w[2]); } for (let j = 0; j <= n; j++) { const a = (j / n) * Math.PI * 2 + 0.6, x = Math.cos(a), y = Math.sin(a), m: V3 = [e[0] * x + f[0] * y, e[1] * x + f[1] * y, e[2] * x + f[2] * y], k = 0.62 + 0.5 * Math.max(0, m[1]); vertex(b, p[0] + m[0] * r, p[1] + m[1] * r, p[2] + m[2] * r, m[0], m[1], m[2], (j / n) * 0.08, run * 1.2, [c[0] * k, c[1] * k, c[2] * k]); } });
   const w = n + 1; for (let i = 0; i + 1 < pts.length; i++) for (let j = 0; j < n; j++) { const q = base + i * w + j; b.idx.push(q, q + 1, q + w + 1, q, q + w + 1, q + w); }
 }
