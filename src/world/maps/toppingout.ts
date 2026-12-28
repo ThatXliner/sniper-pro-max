@@ -36,7 +36,7 @@ function half(k: Kit) {
 const DOWN: Rect[] = [[-20.9, -19.1, 20.4, 25.3], [7.7, 9.5, 21.7, 27.1]];
 function slabs(k: Kit) {
   const f = firm(), S = { bevel: 0, tint: f.slab } as const;
-  for (const [a, b, c, d] of around([-W, W, EDGE, BACK], DOWN)) k.slab("concrete", a, b, -0.3, 0, c, d, S);
+  for (const [a, b, c, d] of around([-W, W, EDGE, BACK], DOWN)) k.slab("concrete", a, b, -0.3, 0, c, d, { ...S, draw: { min: [0, 0.01, 0], max: [0, -0.008, 0] } });
   k.slab("concrete", -W, W, LOW - 0.4, LOW, EDGE, 34.3, { bevel: 0, tint: 0xd8d4cc });
   for (const [a, b, c, d] of around([-W, W, 35, BACK], [[-7, 7, 32, 44]])) k.slab("concrete", a, b, UP - 0.3, UP, c, d, S);
   for (const [a, b, c, d] of around([-W, W, EDGE, 34], DOWN)) k.slab("limewash", a, b, -0.32, -0.3, c, d, { ...S, solid: false }); for (const [a, b, c, d] of around([-W, W, 35, BACK], [[-7, 7, 32, 44]])) k.slab("limewash", a, b, UP - 0.32, UP - 0.3, c, d, { ...S, solid: false });
@@ -169,7 +169,7 @@ function crossings(k: Kit) {
   for (const e of [-1, 1]) for (let z = -12.6; z < 13; z += 4.2) { const x = SIDE + e * 1.14; k.box("enamel", x, 0, z, 0.08, 2.5, 0.08, { tint: f.steel, bevel: 0, solid: false }); if (z < 12) beam(k, paint("enamel", f.steel), [x, e * z > 0 ? 1.0 : 2.5, z], [x, e * z > 0 ? 2.5 : 1.0, z + 4.2], 0.06); if (z < 12) beam(k, paint("enamel", f.steel), [x, 2.5, z], [x, 2.5, z + 4.2], 0.08); }
   for (const [a, b] of [[-10.5, -4.2], [4.2, 10.5]] as const) k.slab("profile", SIDE + 1.08, SIDE + 1.14, 0.05, 1.05, a, b, { bevel: 0, tint: 0xf0ece0 }); k.slab("profile", SIDE - 1.14, SIDE - 1.08, 0.05, 1.05, -3.2, 3.2, { bevel: 0, tint: f.net });
   // the crane
-  towerCrane(k, CRANE, 0, MAST, JIB, MAST + 21.75, Math.PI, f.crane); k.slab("concrete", CRANE - 2, CRANE + 2, -0.1, 0.62, MAST - 2, MAST + 2, { bevel: 0.03, tint: 0xd0ccc4, solid: false });
+  towerCrane(k, CRANE, 0, MAST, JIB, MAST + 21.75, Math.PI, f.crane); k.slab("concrete", CRANE - 2.01, CRANE + 2.01, -0.1, 0.62, MAST - 2.01, MAST + 2.01, { bevel: 0.03, tint: 0xd0ccc4, solid: false });
 }
 /** Three flights up to the end of the other firm's crane. */
 function climb(k: Kit) {

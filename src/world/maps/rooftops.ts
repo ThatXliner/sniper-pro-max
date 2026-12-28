@@ -146,19 +146,20 @@ interface Roof { x0: number; x1: number; z0: number; z1: number; y: number; pain
 /** Roof deck with felt seams and repairs, inside a coped parapet with gaps where people cross. */
 function roof(h: Half, r: Roof) {
   const k = h.k, { x0, x1, z0, z1, y } = r, PH = r.ph ?? 0.6, T = 0.28;
-  for (const [a, b, c, d] of around(x0 + 0.24, x1 - 0.24, z0 + 0.24, z1 - 0.24, r.hole)) h.slab(r.floor ?? "tarRoof", a, b, y - 0.26, y, c, d, { bevel: 0, tint: r.tint ?? 0xffffff });
+  for (const [a, b, c, d] of around(x0 + T, x1 - T, z0 + T, z1 - T, r.hole)) h.slab(r.floor ?? "tarRoof", a, b, y - 0.26, y, c, d, { bevel: 0, tint: r.tint ?? 0xffffff });
   for (const side of ["x0", "x1", "z0", "z1"] as const) {
     const gaps = (r.gaps ?? []).filter((g) => g.side === side).map((g) => ({ at: g.at, w: g.w, h: PH }));
     const alongZ = side[0] === "x", [a, b] = alongZ ? [z0, z1] : [x0 + T, x1 - T], e = side[1] === "0" ? 1 : -1, c = (alongZ ? r[side as "x0"] : r[side as "z0"]) + (e * T) / 2;
     // the strip under the parapet, so a gap in it is a clean threshold
-    if (alongZ) h.slab("concrete", c - T / 2, c + T / 2, y - 0.26, y, a, b, { bevel: 0, tint: 0xd8cfc6 }); else h.slab("concrete", a, b, y - 0.26, y, c - T / 2, c + T / 2, { bevel: 0, tint: 0xd8cfc6 });
+    const edge: Opts = { bevel: 0, tint: 0xd8cfc6, draw: { min: [0, 0.008, 0], max: [0, 0.008, 0] } };
+    if (alongZ) h.slab("concrete", c - T / 2, c + T / 2, y - 0.26, y, a, b, edge); else h.slab("concrete", a, b, y - 0.26, y, c - T / 2, c + T / 2, edge);
     if (r.bare?.includes(side)) continue;
     h.wall(r.paint.surf, alongZ ? "z" : "x", c, a, b, y, y + PH, T, gaps, { tint: r.paint.tint });
     let cur = a; for (const g of [...gaps.sort((m, n) => m.at - n.at), { at: b + 1, w: 2, h: 0 }]) { const end = Math.min(b, g.at - g.w / 2); if (end - cur > 0.2) { if (alongZ) h.slab("concrete", c - T / 2 - 0.05, c + T / 2 + 0.05, y + PH, y + PH + 0.07, cur, end, { bevel: 0.02, tint: STONE }); else h.slab("concrete", cur, end, y + PH, y + PH + 0.07, c - T / 2 - 0.05, c + T / 2 + 0.05, { bevel: 0.02, tint: STONE }); } cur = g.at + g.w / 2; }
   }
   if (r.floor && r.floor !== "tarRoof") return;
   for (let z = z0 + 1.3; z < z1 - 0.5; z += 1.9) { const l = r.hole && z > r.hole[2] - 0.1 && z < r.hole[3] + 0.1 ? r.hole[1] + 0.1 : x0 + 0.3; h.slab("rubber", l, x1 - 0.3, y - 0.02, y + 0.006, z - 0.035, z + 0.035, { solid: false, bevel: 0, tint: 0x8a8a90 }); }
-  for (let i = 0; i < 4; i++) h.box("tarRoof", k.rand((r.hole?.[1] ?? x0) + 1.6, x1 - 1.6), y - 0.03, k.rand(z0 + 1.4, z1 - 1.4), k.rand(1, 2.4), 0.042, k.rand(0.8, 1.9), { solid: false, bevel: 0, tint: k.pick([0xb7b2b8, 0xe9dccb, 0x9fa6b5]) });
+  for (let i = 0; i < 4; i++) h.box("tarRoof", k.rand((r.hole?.[1] ?? x0) + 1.6, x1 - 1.6), y - 0.03, k.rand(z0 + 1.4, z1 - 1.4), k.rand(1, 2.4), 0.042 + i * 0.008, k.rand(0.8, 1.9), { solid: false, bevel: 0, tint: k.pick([0xb7b2b8, 0xe9dccb, 0x9fa6b5]) });
 }
 /** The rectangle as pieces that leave out the hole. */
 function around(x0: number, x1: number, z0: number, z1: number, hole?: [number, number, number, number]) {
@@ -741,8 +742,8 @@ function edges(k: Kit) {
     k.slab("blocks", -24.4, -24, ST, ST + 0.95, z0, z1, { bevel: 0, tint: 0xe0d0c4 }); k.slab(TRIM, -24.46, -23.94, ST + 0.95, ST + 1.05, z0, z1, { bevel: 0.02, tint: STONE });
     k.slab("enamel", -24.23, -24.18, ST + 1.4, ST + 1.45, z0, z1, { bevel: 0, tint: IRON }); for (let z = z0 + 0.1; z < z1; z += 0.4) k.box("enamel", -24.2, ST + 1.05, z, 0.03, 0.36, 0.03, { solid: false, bevel: 0, tint: IRON });
   }
-  const glow = (x: number, y: number, z: number, w: number, h: number, d: number) => k.box(k.rand() < 0.25 ? "winDim" : "winWarm", x, y, z, w, h, d, { solid: false, bevel: 0 });
   const block = (x: number, z: number, w: number, d: number, base: number, top: number) => { const P = k.pick([CREAM, ROSE, OCHRE, TAN, BRICK, FLAKED, TEAL]); k.box(P.surf, x, base, z, w, top - base, d, { solid: false, bevel: 0, tint: P.tint }); k.box("roof", x, top, z, w + 0.4, 0.25, d + 0.4, { solid: false, bevel: 0 });
+    const windows = new Set<string>(), glow = (x: number, y: number, z: number, w: number, h: number, d: number) => { const m = k.rand() < 0.25 ? "winDim" : "winWarm", at = `${x},${y},${z},${w}`; if (!windows.has(at)) k.box(m, x, y, z, w, h, d, { solid: false, bevel: 0 }); windows.add(at); };
     for (let n = 0; n < (top - base) * 0.9; n++) { const y = top - 2.2 - Math.floor(k.rand(0, Math.max(1, (top - base - 2) / 2.9))) * 2.9; if (k.rand() < 0.5) glow(x - Math.sign(x) * (w / 2 + 0.02), y, z + Math.round(k.rand(-d / 2 + 1, d / 2 - 1)), 0.06, 1.3, 0.9); else glow(x + Math.round(k.rand(-w / 2 + 1, w / 2 - 1)), y, z - Math.sign(z) * (d / 2 + 0.02), 0.9, 1.3, 0.06); } };
   for (let i = 0; i < 46; i++) { const x = k.rand(36, 100), z = k.rand(-105, 105); block(x, z, k.rand(8, 14), k.rand(8, 14), -6, k.rand(3, 8) + (x - 30) * k.rand(0.06, 0.28)); }
   for (const s of [-1, 1]) for (let i = 0; i < 18; i++) { const z = s * k.rand(66, 115), x = k.rand(-60, 36); block(x, z, k.rand(8, 14), k.rand(8, 14), x < -24 ? -36 : -10, x < -24 ? k.rand(-13, -8) : k.rand(1, 8) + (Math.abs(z) - 60) * 0.12); }
@@ -750,7 +751,7 @@ function edges(k: Kit) {
   // church on the slope, a landmark in the west
   k.box("limewash", -78, -20, 24, 4.4, 25, 4.4, { solid: false, bevel: 0, tint: 0xe8d8c8 }); k.box("limewash", -78, 5, 24, 5, 0.5, 5, { solid: false, bevel: 0, tint: STONE }); for (const a of [-1.6, 1.6]) for (const b of [-1.6, 1.6]) k.box("limewash", -78 + a, 5.5, 24 + b, 0.9, 3.4, 0.9, { solid: false, bevel: 0, tint: 0xe8d8c8 }); k.box("winWarm", -78, 5.6, 24, 1.0, 1.6, 1.0, { solid: false, bevel: 0 }); k.box("limewash", -78, 8.9, 24, 5, 0.5, 5, { solid: false, bevel: 0, tint: STONE }); k.cyl("zinc", -78, 9.4, 24, 2.9, 0.05, 6.5, 8, { solid: false, tint: 0x8ab0a8 }); k.box("roof", -86, -20, 24, 14, 20, 9, { solid: false, bevel: 0 });
   for (const [x, z] of [[58, -34], [74, 40]] as const) { k.cyl("oldBrick", x, -6, z, 1.6, 1.1, 38, 16, { solid: false }); k.cyl("lampAmber", x, 32, z, 0.25, 0.25, 0.4, 8, { solid: false, tint: 0xff5544 }); }
-  k.slab("sea", -3200, -25, -40, -34, -3200, 3200, { solid: false, bevel: 0 }); k.slab("asphalt", 24.4, 170, -7, ST - 0.02, -170, 170, { solid: false, bevel: 0 }); for (const s of [-1, 1]) k.slab("asphalt", -24.8, 24.4, -7, ST - 0.02, Math.min(s * 50.4, s * 170), Math.max(s * 50.4, s * 170), { solid: false, bevel: 0 }); k.slab("roof", -112, -25, -35, -33, -125, 125, { solid: false, bevel: 0, tint: 0x6a5a5a });
+  k.slab("sea", -3200, -25, -40, -34, -3200, 3200, { solid: false, bevel: 0 }); k.slab("asphalt", 24.4, 170, -7, ST - 0.02, -170, 170, { solid: false, bevel: 0 }); for (const s of [-1, 1]) k.slab("asphalt", -24.8, 24.4, -7, ST - 0.03, Math.min(s * 50.4, s * 170), Math.max(s * 50.4, s * 170), { solid: false, bevel: 0 }); k.slab("roof", -112, -25, -35, -33, -125, 125, { solid: false, bevel: 0, tint: 0x6a5a5a });
 }
 
 function clips(k: Kit) {
