@@ -172,7 +172,10 @@ const turning = () => { let yaw: number | null = null, turn = 0, was = -1; retur
   if (yaw !== null && dt > 0) turn += (Math.atan2(Math.sin(p.yaw - yaw), Math.cos(p.yaw - yaw)) / dt - turn) * (1 - Math.exp(-18 * dt)); yaw = p.yaw;
   const into = -side * turn;
   if (p.physics !== "core") return { side, into, hard: HARD, carving: into > TURNING && p.speed > WALK * p.mobility };
-  const gaining = was >= 0 && dt > 0 ? (p.speed - was) / dt : 0, hard = (AIR * p.agile * BEST) / Math.max(p.speed, 1); was = p.speed;
+  const gaining = was >= 0 && dt > 0 ? (p.speed - was) / dt : 0;
+  // Losing speed in an oversweep shouldn't raise the gauge's recommended turn rate.
+  const hard = (AIR * p.agile * BEST) / Math.max(p.speed, SPRINT * p.mobility, 1);
+  was = p.speed;
   const carving = side !== 0 && into > 0 && gaining > GAINING;
   return { side, into, hard, carving, say: carving ? undefined : held("forward") ? "Let go of forward" : side && into > hard * OVER ? "Ease off" : undefined };
 }; };
@@ -197,7 +200,7 @@ const swept = (want: readonly (-1 | 1)[], fail: Fail): Judge => {
       if (c.e === "jump") { flying = true; t = gain = 0; carved = 0; wrong = ahead = over = false; from = p.speed; base = -1; }
       else if (c.e === "land" && flying) {
         flying = false; const need = want.find((w) => !got.has(w));
-        if (need !== undefined && t < CARVED) fail(from <= WALK * p.mobility ? "Sprint before you jump." : ahead && t === 0 ? "Let go of forward. Hold only the strafe key." : over && t === 0 ? "Too fast a turn. Ease off the mouse." : wrong ? `Turn the way of the key you hold: ${SIDE[need]} key, mouse ${SIDE[need]}.` : t > 0 ? "Good. Keep sweeping until you land." : `Hold the ${SIDE[need]} key and sweep the mouse ${SIDE[need]}.`);
+        if (need !== undefined && t < CARVED) fail(from <= WALK * p.mobility ? "Sprint before you jump." : ahead && t === 0 ? "Let go of forward. Hold only the strafe key." : over ? "Too fast a turn. Ease off the mouse." : wrong ? `Turn the way of the key you hold: ${SIDE[need]} key, mouse ${SIDE[need]}.` : t > 0 ? "Good. Keep sweeping until you land." : `Hold the ${SIDE[need]} key and sweep the mouse ${SIDE[need]}.`);
       }
       return false;
     },

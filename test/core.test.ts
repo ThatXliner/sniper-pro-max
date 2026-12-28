@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { downhill, hops, rig, slide, spend } from "../tools/core";
+import { carveHop, downhill, hops, rig, slide, spend } from "../tools/core";
 
 describe("Core physics", () => {
   test("only contact slows you: the air keeps your speed, a slide rubs a little off, the ground a lot", () => {
@@ -12,6 +12,12 @@ describe("Core physics", () => {
   test("turning into a strafe key in the air builds speed, and pays far more than hopping sloppily", () => {
     const skilled = hops("core", "skilled"), straight = hops("core", "forward only"), sloppy = hops("core", "sloppy");
     expect(skilled.top).toBeGreaterThan(straight.top + 3); expect(skilled.mean).toBeGreaterThan(straight.mean + 2); expect(straight.mean).toBeGreaterThan(sloppy.mean + 2);
+  });
+  test("carving adds speed across human turn rates", () => {
+    const straight = carveHop("core", 0);
+    for (const rate of [1, 1.5, 2, 2.5, 3, 3.5, 4]) {
+      expect(carveHop("core", rate)).toBeGreaterThan(straight + 0.2);
+    }
   });
   test("holding jump doesn't hop again on landing; a press just before it does, and keeps every bit of speed", () => {
     const held = rig("core"); held.down.add("forward").add("sprint").add("jump"); held.step(60); held.tap("jump"); held.step(); let hops = 0; held.p.onEvent = (e) => { if (e === "jump") hops++; }; held.step(60);

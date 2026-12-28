@@ -20,8 +20,10 @@ export const SLIDE_RUB = 7.5;
 export const SLIDE_START = 11.7, LAND_TOP = 13.5;
 /** How quickly the redirected impact fills the available speed, per m/s of fall. */
 const LAND_TRANSFER = 0.14;
-/** In the air or a slide: push toward the held direction at AIR m/s² while going slower than AIR_CAP that way. */
-export const AIR = 16, AIR_CAP = 0.9, AIR_TOP = 14.4;
+/** A slide steers by adding a small amount of speed across its current path. */
+export const SLIDE_STEER = 16, SLIDE_STEER_CAP = 0.9;
+/** Air acceleration redirects you quickly. The cap along the input limits the speed that redirection can add. */
+export const AIR = 54, AIR_CAP = 0.82, AIR_TOP = 13.95;
 
 /** Slows surplus speed gently, with normal grip at a run and across the direction you're holding. */
 export function rub(vel: THREE.Vector3, wish: THREE.Vector3, run: number, dt: number) {

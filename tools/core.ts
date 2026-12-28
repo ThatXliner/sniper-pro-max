@@ -10,6 +10,8 @@ import { chain } from "./hop";
 import { measureClimb } from "./kick";
 
 const HZ = 60, DT = 1 / HZ, SUB = DT / Math.ceil(DT * 120);
+/** Keep the Current reference's input stable as Core's steering changes. */
+const CURRENT_AIM_ALONG = 0.75;
 
 /** A floor 400 m square, with a 400 m slope down `tilt` radians off to one side when asked. */
 function floor(tilt = 0) {
@@ -36,6 +38,23 @@ export function slide(physics: Physics) {
   return { run, start, seconds: t, metres: z - p.pos.z };
 }
 
+/** Speed added over one sprint jump while holding right and turning right at `rate` radians/s. */
+export function carveHop(physics: Physics, rate: number, forward = false) {
+  const { p, down, tap, step } = rig(physics);
+  down.add("forward").add("sprint");
+  step(HZ);
+  tap("jump");
+  step();
+  const start = p.speed;
+  if (!forward) down.delete("forward");
+  down.add("right");
+  for (let n = 0; p.airborne && n < HZ; n++) {
+    p.yaw -= rate * DT;
+    step();
+  }
+  return p.speed - start;
+}
+
 type Style = "skilled" | "sloppy" | "forward only" | "strafe, no turning";
 /**
  * Sprint, slide, jump out of it, then hop for `seconds`, playing one of these:
@@ -49,6 +68,7 @@ export function hops(physics: Physics, style: Style, seconds = 8, stamina: "on" 
   const { p, down, tap, step } = rig(physics, FLAT, stamina); down.add("forward").add("sprint"); step(HZ); tap("slide"); step(6); tap("jump"); step();
   const from = p.pos.clone(), at: number[] = []; let side = 1, landed = -1, top = 0, frames = 0, f = 0;
   const heading = (a: number) => new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a)), hold = physics === "current" && style !== "sloppy";
+  const aimAlong = physics === "current" ? CURRENT_AIM_ALONG : AIR_CAP - AIR * SUB * 1.1;
   p.onEvent = (e) => { if (e === "land") { landed = f; side = -side; } };
   for (; f < seconds * HZ; f++) {
     const air = p.airborne;
@@ -56,7 +76,7 @@ export function hops(physics: Physics, style: Style, seconds = 8, stamina: "on" 
     const v = new THREE.Vector3(p.vel.x, 0, p.vel.z), s = v.length();
     if (style === "skilled" && air && s > 0.5) {
       // put the strafe key at the angle where the speed it adds along it is just short of the cap
-      const vh = v.clone().divideScalar(s), perp = new THREE.Vector3(-vh.z, 0, vh.x).multiplyScalar(side), c = THREE.MathUtils.clamp((AIR_CAP - AIR * SUB * 1.1) / s, -1, 1), w = vh.clone().multiplyScalar(c).addScaledVector(perp, Math.sqrt(1 - c * c));
+      const vh = v.clone().divideScalar(s), perp = new THREE.Vector3(-vh.z, 0, vh.x).multiplyScalar(side), c = THREE.MathUtils.clamp(aimAlong / s, -1, 1), w = vh.clone().multiplyScalar(c).addScaledVector(perp, Math.sqrt(1 - c * c));
       // which key that is depends on which way you face: keep facing roughly the way you go
       const yawR = Math.atan2(-w.z, w.x), yawL = Math.atan2(w.z, -w.x), key = heading(yawR).dot(vh) >= 0 ? "right" : "left"; p.yaw = key === "right" ? yawR : yawL; down.add(key);
     } else if (style === "sloppy") { down.add("forward").add(side > 0 ? "right" : "left"); if (air) p.yaw -= side * 1.5 * DT; }
@@ -116,6 +136,8 @@ if (import.meta.main) {
     const h = hops(ph, style); console.log(`${style.padEnd(19)} ${ph.padEnd(7)} ${h.at.map(f).join(" ")}  top ${f(h.top)}  avg ${f(h.mean)}`);
   }
   { const h = hops("core", "skilled", 20); console.log(`skilled core, 20 s: top ${f(h.top)}, avg ${f(h.mean)}`); }
+  console.log("\nSpeed gained over one sprint jump, by turn rate (rad/s)");
+  for (const rate of [1, 1.5, 2, 2.5, 3, 3.5, 4]) console.log(`${rate.toFixed(1)}  ${both.map(ph => `${ph} ${carveHop(ph, rate).toFixed(2)}`).join("   ")}   core with forward ${carveHop("core", rate, true).toFixed(2)}`);
   for (const ph of both) console.log(`${ph.padEnd(7)} dive and slide hop for 10 s: stamina on ${f(spend(ph, "on"))} m, off ${f(spend(ph, "off"))} m`);
   console.log("\nDive in the air: peak height by when it's pressed (plain jump first)");
   for (const ph of both) console.log(`${ph.padEnd(7)} plain ${dive(ph, null).toFixed(2)} | ${[0.05, 0.1, 0.15, 0.2, 0.25, 0.3].map((t) => `${t}s ${dive(ph, t).toFixed(2)}`).join("  ")}`);
