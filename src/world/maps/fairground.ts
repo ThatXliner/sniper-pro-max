@@ -13,7 +13,7 @@ import { bale, barriers, bench, campfire, crates, fence, level, tent } from "../
 import { CREAM, HELTER, MUSTARD, NAVY, RED, TEAL, dodgems, helter, tentTop } from "./fairground/rides";
 import { balloons, booth, bunting, cableRun, festoon, hoopla, living, machine, payBox, striker } from "./fairground/stands";
 import { gallopers } from "./fairground/gallopers";
-import { shade } from "./fairground/toys";
+import { globe, shade } from "./fairground/toys";
 
 /*
  * A travelling fair on the village green, the last night before it moves on.
@@ -79,7 +79,7 @@ function lane(k: Kit) {
 function yard(k: Kit) {
   living(k, -0.4, 28.6, Math.PI / 2, plan.by(0x2c5a52, 0x8c3a34), CREAM); living(k, -11.6, 28.4, -Math.PI / 2, plan.by(0xb87a2a, 0x3a5a8a), plan.by(0x7a2a28, 0xe0b04a)); van(k, [10.6, 0, 28.2], Math.PI / 2 + 0.06, { tint: 0xe8dcc0, camper: true }); van(k, [16.4, 0, 28.6], -Math.PI / 2 + 0.1, { tint: 0x7a9a94 });
   const f = level(), tint = plan.by(0xd8b890, 0xb8c4c0); pare(k, () => fence(k, f, [[-W, END], [-1.8, END]], { kind: "board", h: 2.2, tint }), (_x, y, z) => z > 0.9 || y < -0.9); pare(k, () => fence(k, f, [[1.8, END], [W, END]], { kind: "board", h: 2.2, tint }), (_x, y, z) => z > 0.9 || y < -0.9); pare(k, () => fence(k, f, [[W, END], [W, 0]], { kind: "board", h: 2.2, tint }), (x, y) => x > 0.9 || y < -0.9); pare(k, () => fence(k, f, [[-W, 21], [-W, END]], { kind: "board", h: 2.2, tint }), (x, y) => x < -0.9 || y < -0.9); pare(k, () => fence(k, f, [[-W, 8], [-W, 10.7]], { kind: "board", h: 2.2, tint }), (x, y) => x < -0.9 || y < -0.9); fence(k, f, [[-1.8, END], [1.8, END]], { kind: "iron", h: 2 });
-  for (const e of [-1, 1]) { k.box("siding", e * 1.9, 0, END - 0.1, 0.5, 4, 0.5, { tint: CREAM }); for (let y = 0.4; y < 4; y += 0.45) k.box("lampWarm", e * 1.9, y, END - 0.38, 0.09, 0.09, 0.06, { solid: false, bevel: 0 }); } k.box("paint", 0, 3.7, END - 0.1, 5, 0.9, 0.3, { tint: plan.by(RED, TEAL) }); k.lamp([0, 2.6, END - 2], 0xffc070, 12, 9);
+  for (const e of [-1, 1]) { k.box("siding", e * 1.9, 0, END - 0.1, 0.5, 4, 0.5, { tint: CREAM }); instead(k, () => { for (let y = 0.4; y < 4; y += 0.45) k.box("lampWarm", e * 1.9, y, END - 0.38, 0.09, 0.09, 0.06, { solid: false, bevel: 0 }); }, (g) => { for (let y = 0.4; y < 4; y += 0.45) globe(g, [e * 1.9, y + 0.045, END - 0.39], 0.05, [0, 0, -1]); }); } k.box("paint", 0, 3.7, END - 0.1, 5, 0.9, 0.3, { tint: plan.by(RED, TEAL) }); k.lamp([0, 2.6, END - 2], 0xffc070, 12, 9);
   item(k, "hay", -17.4, 0, 33.7, Math.PI); item(k, "crates", 7.6, 0, 33.7, Math.PI); item(k, "sacks", -6.6, 0, 33.7, Math.PI); k.prop("wooden_picnic_table", 13.6, 0, 32, Math.PI / 2); k.prop("old_tyre", 18.4, 0, 31.6, 0.2); k.prop("metal_jerrycan", 17.9, 0, 32.1, 0.6); tent(k, [-18.4, 0, 25.2], Math.PI / 2 + 0.2, { kind: "ridge" }); k.prop("wooden_crate_02", -16, 0, 24, 0.3); bale(k, [-7, 0, 24.4], 0.2, "square"); bale(k, [-7, 0.45, 24.45], 0.1, "square"); bale(k, [-6, 0, 24.3], 0, "square"); crates(k, [4.6, 0, 27.4], 0.4, 3); festoon(k, [-8.4, 3.2, 28.4], [-3.4, 3.2, 28.6], 10, 0.4, 9); festoon(k, [2.8, 3.2, 28.6], [8, 2.5, 28.2], 10, 0.4, 9);
   bunting(k, [-1.9, 3.9, 33.6], [-12, 3, 29.6], 0.7); bunting(k, [1.9, 3.9, 33.6], [10, 2.4, 29.2], 0.7);
 }
