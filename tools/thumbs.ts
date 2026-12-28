@@ -9,8 +9,9 @@ import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:f
 import { $ } from "bun";
 import { chromium } from "playwright-core";
 import sharp from "sharp";
-import { weaponOf } from "../src/game/config";
+import { holdover, weaponOf } from "../src/game/config";
 import { JUMP } from "../src/game/player";
+import { SEAT } from "../src/game/reload";
 import { LESSONS } from "../src/game/tutorial";
 import { ALLEY, LEDGE, STANDS, TARGETS, WINDOW } from "../src/world/maps/yard/layout";
 
@@ -27,6 +28,10 @@ interface Shot {
   /** at full speed throughout, as a demo is */ full?: boolean;
   /** where to start, if not the lesson's own spot, and which way to face */ from?: V3; yaw?: number;
   /** a point to look at before it starts, with the sights up when `aim` */ face?: V3; aim?: boolean; /** what `s` starts with */ pad?: Record<string, number>;
+  /** the part of the frame kept, as shares of it: left, top and width, the height going with it. Never under half, so nothing is blown up. */ crop?: [number, number, number];
+  /** Draws the path of the first round you fire, where it really went frame by frame, from the muzzle until it meets something, and the straight line it was
+   *  sent along beside it, for a camera that isn't your eye. `s.landed` is when it got there. */ trail?: boolean;
+  /** seconds the loop goes on past the kept frame */ after?: number;
 }
 
 const run = "hold('forward'); hold('sprint');";
@@ -37,9 +42,12 @@ const ALLEY_IN = `${run} if (p.pos.x > ${ALLEY.x0 + 1} && !s.in) { s.in = 1; p.y
 const CLIMBING = "s.wait = (s.wait ?? 0) - 1; if (near(t, 0.1)) { tap('jump'); return; } if (t > 0.2 && s.wait < 0 && p.could('kick') && !(p.move.at === 'air' && p.move.since < 0.1)) { tap('jump'); s.wait = 6; }";
 /** Notes when a climb starts, in `s.up`. */
 const CLIMBED = "if (p.move.at === 'mantle') s.up ??= t;";
-/** How far a round falls on its way to the far target, so the drop shot aims that much over it. */
-const sharps = weaponOf("sharps")!, far = Math.hypot(TARGETS.far[0] - STANDS.range.at[0], TARGETS.far[2] - STANDS.range.at[2]), fall = 0.5 * sharps.drop * (far / sharps.velocity) ** 2;
+/** How far over the far target the drop shot aims, for the Sharps' sights as they're set. */
+const far = Math.hypot(TARGETS.far[0] - STANDS.range.at[0], TARGETS.far[2] - STANDS.range.at[2]), fall = Math.tan(holdover(weaponOf("sharps")!, far)) * far;
 const chest = (at: V3, y: number): V3 => [at[0], y, at[2]];
+/** Low beside the far target, looking back up the range at the round coming down onto it, under the line it was sent along. The sights can't show this:
+ *  the Sharps kicks them off your eye before its round gets there. */
+const DROP: View = { from: [33, 1.15, 25.5], to: [17.8, 3.9, 14.5], fov: 48, world: true };
 const SHOTS: Record<string, Shot> = {
   sprint: { go: run, at: "t > 1.25", view: { from: [1.5, 1.15, -3], to: [0, 0.95, 0], fov: 46 } },
   slide: { go: `${run} if (near(t, 0.9)) tap('slide');`, at: "p.move.at === 'slide' && p.move.since > 0.2", view: { from: [1.6, 0.55, -3], to: [0, 0.5, 0], fov: 46 } },
@@ -61,9 +69,9 @@ const SHOTS: Record<string, Shot> = {
   },
   scope: { face: chest(TARGETS.near[1]!, 1.45), aim: true, go: "if (near(t, 0.5)) i.wheel = -1;", at: "t > 0.9", view: "eye" },
   flat: { face: chest(TARGETS.far, 1.3), aim: true, go: "if (near(t, 0.2)) i.wheel = -1;", at: "t > 0.7", view: "eye" },
-  drop: { face: chest(TARGETS.far, 1.3 + fall), aim: true, go: "if (near(t, 0.4)) tap('fire');", at: "t > 0.4 + s.fly", view: "eye", pad: { fly: far / sharps.velocity * 0.7 } },
-  bolt: { face: chest(TARGETS.near[1]!, 1.4), aim: true, go: "if (near(t, 0.2)) tap('fire');", at: "g.act.kind !== 'idle' && g.act.t > 0.25", view: "eye" },
-  cancel: { face: chest(TARGETS.near[1]!, 0.4), go: "if (near(t, 0.1)) g.ammo[g.slot] = 1; if (near(t, 0.2)) tap('reload');", at: "g.act.kind === 'reload' && g.act.t > 0.62", view: "eye" },
+  drop: { face: chest(TARGETS.far, 1.3 + fall), aim: true, trail: true, go: "if (near(t, 0.5)) { const b = g.squad.bots[0].pos, e = p.eyePos(); p.yaw = Math.atan2(e.x - b.x, e.z - b.z); } if (near(t, 0.6)) tap('fire');", at: "t > s.landed + 0.04", view: DROP, after: 0.5 },
+  bolt: { face: chest(TARGETS.near[1]!, 1.4), aim: true, go: "hold('ads'); if (near(t, 0.6)) tap('fire');", at: "g.act.kind === 'bolt' && g.act.t > 0.47", view: "eye", crop: [0.4, 0.38, 0.6] },
+  cancel: { face: chest(TARGETS.near[1]!, 0.4), full: true, go: `if (near(t, 0.1)) g.ammo[g.slot] = 1; if (near(t, 0.2)) tap('reload'); if (g.act.kind === 'reload' && g.act.t >= ${SEAT} && !s.swap) { s.swap = 1; tap('secondary'); }`, at: "g.act.kind === 'reload' && g.act.t > 0.42", view: "eye", crop: [0.12, 0.3, 0.7], after: 0.55 },
   wall: { face: chest(TARGETS.booth, 1.3), aim: true, go: "if (near(t, 0.3)) tap('fire');", at: "t > 0.4", view: { from: [31, 7.5, -50], to: [39.5, 0.6, -44.5], fov: 58, world: true } },
   cook: { face: chest(TARGETS.pit, 4), go: "if (t > 0.2) hold('nade');", at: "t > 1.4", view: "eye" },
 };
@@ -101,19 +109,30 @@ await p.goto(`http://localhost:${env.PORT ?? 5188}/`); await p.waitForFunction("
 type Any = any;
 await p.evaluate(async () => {
   const w = window as Any, g = w.game, f = w.film;
-  const [{ runOf }, { Rig }, { dressActor, heldModel }, { Manner }, { characterOf }] = await Promise.all(["/src/game/tutorial.ts", "/src/game/rig.ts", "/src/game/models.ts", "/src/game/manner.ts", "/src/game/characters.ts"].map((m) => import(/* @vite-ignore */ m)));
+  const [{ runOf }, { Rig }, { dressActor, heldModel }, { Manner }, { characterOf }, { screen }] = await Promise.all(["/src/game/tutorial.ts", "/src/game/rig.ts", "/src/game/models.ts", "/src/game/manner.ts", "/src/game/characters.ts", "/src/engine/pipeline.ts"].map((m) => import(/* @vite-ignore */ m)));
   w.menu.root.style.display = "none"; document.head.insertAdjacentHTML("beforeend", "<style>#boot, .hud { display: none !important }</style>"); g.audio.play = () => {}; g.audio.playMusic = () => {};
   g.run = runOf(["sprint"]); await g.load("yard"); g.start();
   // you, as anyone else sees you: the body bots wear, moved the way your legs move
   const who = characterOf(g.settings.tool); let rig: Any = null;
   const Vec = g.player.pos.constructor, V = (x = 0, y = 0, z = 0) => new Vec(x, y, z), cam = new g.cam.constructor(50, innerWidth / innerHeight, 0.05, 600), D = 1 / 60;
   const once = () => { g.frame(D); f.tick(1000 * D); };
+  // the same three the game runs on, as the dev server handed it over
+  const THREE = await import(/* @vite-ignore */ performance.getEntriesByType("resource").map((e) => e.name).find((n) => /\/deps\/three\.js/.test(n))!);
+  const lit = (color: number, opacity = 1) => new THREE.MeshBasicMaterial({ color, toneMapped: false, transparent: opacity < 1, opacity, depthWrite: opacity === 1, fog: false });
+  const rod = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).rotateX(Math.PI / 2), hot = lit(0xffa630), sent = lit(0x15191e), marks = new THREE.Group();
+  /** Lays the path as rods that look as thick near as far, seen from `eye`, and the line it was sent along as dashes as long. */
+  const draw = (path: Any[], along: Any, eye: Any) => {
+    marks.clear(); const rodTo = (a: Any, b: Any, mat: Any, k: number) => { const m = new THREE.Mesh(rod, mat), r = k * eye.distanceTo(a.clone().lerp(b, 0.5)); m.position.copy(a).lerp(b, 0.5); m.lookAt(b); m.scale.set(r, r, a.distanceTo(b)); marks.add(m); };
+    const from = path[0], length = from.distanceTo(path.at(-1)) * 1.02;
+    for (let k = 0; k < length; k += 2.4) rodTo(from.clone().addScaledVector(along, k), from.clone().addScaledVector(along, Math.min(length, k + 1.2)), sent, 0.0034);
+    for (let k = 1; k < path.length; k++) rodTo(path[k - 1], path[k], hot, 0.004);
+  };
   f.freeze();
   /** Gets one lesson's take ready to play from its first frame. */
   f.ready = async (id: string, s: Any) => {
     // models load in real time, so the clock runs while the lesson hands you its gun
     f.on = false; g.toMenu(); g.run = runOf([id]); g.start(); const i = g.input, pl = g.player; i.down.clear();
-    if (rig) g.scene.remove(rig.root, rig.gun); rig = new Rig(g.soldier); dressActor(rig.root, who.cloth, who.visor, "actor", who.vest, g.settings.tool); g.scene.add(rig.root, rig.gun); rig.take(await heldModel(g.primed));
+    if (rig) g.scene.remove(rig.root, rig.gun); g.scene.remove(marks); marks.clear(); rig = new Rig(g.soldier); dressActor(rig.root, who.cloth, who.visor, "actor", who.vest, g.settings.tool); g.scene.add(rig.root, rig.gun); rig.take(await heldModel(g.primed));
     for (let k = 0; k < 20; k++) { once(); await new Promise((r) => setTimeout(r, 50)); } f.freeze();
     // a demo is the move at full speed, with no key's moment to slow time for
     if (s.full && g.tutorial.cadence) Object.getPrototypeOf(g.tutorial.cadence).dip = () => 1;
@@ -128,16 +147,29 @@ await p.evaluate(async () => {
     const log: { a: string; from: number; to: number }[] = [], down = new Map<string, number>(), mark = (a: string, on: boolean) => { if (on && !down.has(a)) down.set(a, t); else if (!on && down.has(a)) { log.push({ a, from: down.get(a)!, to: t }); down.delete(a); } };
     const proto = Object.getPrototypeOf(i); i.press = (a: string) => { mark(a, true); proto.press.call(i, a); }; i.release = (a: string) => { mark(a, false); proto.release.call(i, a); };
     f.keys = () => { for (const a of [...down.keys()]) mark(a, false); return log; };
+    const path: Any[] = [], way = V(); let ender: Any = null;
+    if (s.trail) {
+      // where the round meets somebody, it stops being drawn
+      const hooks = g.bullets.hooks, hit = hooks.onHit; hooks.onHit = (...a: Any[]) => { ender ??= a[3].clone(); hit(...a); }; g.scene.add(marks);
+    }
     /** One frame of the take, drawn. True once it's at the frame to keep. */
     f.step = () => {
       hands(pl, i, t, tap, pad, near, hold, g); const turned = pl.yaw - was; was = pl.yaw; mark("look-left", turned > 0.004); mark("look-right", turned < -0.004); once(); t += D;
+      if (s.trail && pad.landed === undefined) {
+        const b = g.bullets.live.find((b: Any) => b.from === g.self);
+        if (b && !path.length) { path.push(b.start.clone()); way.copy(b.d); }
+        if (ender || (!b && path.length)) { if (ender) path.push(ender); pad.landed = t; } else if (b) path.push(b.p.clone());
+      }
       const mv = pl.move; air += ((mv.at === "air" || mv.at === "wall" ? 1 : 0) - air) * (1 - Math.exp(-14 * D)); m.step(D, { vel: pl.vel, crouch: 0, air, recoil: 0, doing: mv }, g.rifle);
       rig.pose({ dt: D, pos: pl.pos, yaw: pl.yaw, pitch: Math.max(-0.9, Math.min(0.9, pl.pitch)), vel: pl.vel, crouch: 0, slide: m.slide, dive: m.dive, tilt: m.tilt, climb: m.climb, reach: m.climb, rope: m.edge ?? undefined, aim: g.ads, recoil: 0, air, flinch: 0 });
       const v = s.view; rig.setVisible(v !== "eye");
       if (v !== "eye") {
         const fwd = V(-Math.sin(pl.yaw), 0, -Math.cos(pl.yaw)), right = V(Math.cos(pl.yaw), 0, -Math.sin(pl.yaw)), off = (o: number[], base: Any) => base.clone().addScaledVector(right, o[0]).add(V(0, o[1], 0)).addScaledVector(fwd, -o[2]);
         cam.position.copy(v.world ? V(...v.from) : off(v.from, v.ground ? V(pl.pos.x, 0, pl.pos.z) : pl.pos)); cam.fov = v.fov; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
-        cam.lookAt(v.world ? V(...v.to) : off(v.to, pl.pos)); cam.updateMatrixWorld(); g.vm.root.visible = false; g.pipe.render(g.scene, cam, cam.position); g.vm.root.visible = true;
+        cam.lookAt(v.world ? V(...v.to) : off(v.to, pl.pos)); cam.updateMatrixWorld();
+        if (path.length > 1) draw(path, way, cam.position);
+        // from out here there's no gun in your hands and no scope over your eye
+        const glass = screen.scope; screen.scope = 0; g.vm.root.visible = false; g.pipe.render(g.scene, cam, cam.position); g.vm.root.visible = true; screen.scope = glass;
       }
       return t > 6 || (t > 0.1 && done(pl, g, t, pad)) ? { t: +t.toFixed(2), at: mv.at, gun: g.rifle.id, ads: +g.ads.toFixed(2), act: g.act.kind, pos: pl.pos.toArray().map((x: number) => +x.toFixed(1)) } : null;
     };
@@ -171,18 +203,21 @@ for (const l of LESSONS) {
   if (want && !want.includes(l.id)) continue;
   await p.evaluate(([id, s]) => (window as Any).film.ready(id, s), [l.id, SHOTS[l.id]] as const);
   // the last stretch before the moment, kept as it goes
-  const keep = Math.round(LOOP.secs * LOOP.fps), every = Math.round(60 / LOOP.fps), frames: Buffer[] = [];
+  const s = SHOTS[l.id]!, keep = Math.round(LOOP.secs * LOOP.fps), every = Math.round(60 / LOOP.fps), frames: Buffer[] = [], later: Buffer[] = [];
+  const crop = s.crop && { left: Math.round(s.crop[0] * W), top: Math.round(s.crop[1] * H), width: Math.round(s.crop[2] * W), height: Math.round(s.crop[2] * H) };
+  const snap = async () => { await p.evaluate(() => (window as Any).film.real()); const png = await p.screenshot({ type: "png" }); return crop ? sharp(png).extract(crop).png().toBuffer() : png; };
   for (let n = 0; ; n++) {
     const end = await p.evaluate(() => (window as Any).film.step()) as unknown; if (end) console.log(l.id, JSON.stringify(end));
     if (!end && n % every) continue;
-    await p.evaluate(() => (window as Any).film.real());
-    const png = await p.screenshot({ type: "png" }); if (end) { shots.push({ id: l.id, png }); break; } frames.push(png); if (frames.length > keep) frames.shift();
+    const png = await snap(); if (end) { shots.push({ id: l.id, png }); break; } frames.push(png); if (frames.length > keep) frames.shift();
   }
+  for (let n = 1; n <= Math.round((s.after ?? 0) * 60); n++) { await p.evaluate(() => (window as Any).film.step()); if (n % every === 0) later.push(await snap()); }
+  if (later.length) frames.splice(0, later.length);
   const png = shots.at(-1)!.png, still = `${OUT}/${l.id}.webp`, loop = `${OUT}/${l.id}.webm`, tmp = `${RAW}/.${l.id}`;
   if (env.RAW) writeFileSync(`${RAW}/${l.id}.png`, new Uint8Array(png));
   await sharp(png).resize(STILL.w, STILL.h).webp({ quality: 66, effort: 6 }).toFile(still);
-  // the loop ends on the still, so the card settles back onto it
-  rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp); [...frames, png].forEach((f, n) => writeFileSync(`${tmp}/${String(n).padStart(3, "0")}.png`, new Uint8Array(f)));
+  // the loop ends on the still, so the card settles back onto it, unless the lesson's move goes on past it
+  rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp); [...frames, png, ...later].forEach((f, n) => writeFileSync(`${tmp}/${String(n).padStart(3, "0")}.png`, new Uint8Array(f)));
   await $`ffmpeg -loglevel error -y -framerate ${LOOP.fps} -i ${tmp}/%03d.png -vf scale=${LOOP.w}:${LOOP.h}:flags=lanczos -c:v libvpx-vp9 -b:v 0 -crf 52 -deadline good -row-mt 1 -an -pix_fmt yuv420p ${loop}`; rmSync(tmp, { recursive: true });
   const kb = (statSync(still).size + statSync(loop).size) / 1024; total += kb;
   console.log(`${l.id}: still ${(statSync(still).size / 1024).toFixed(1)} KB, loop ${(statSync(loop).size / 1024).toFixed(1)} KB`);
