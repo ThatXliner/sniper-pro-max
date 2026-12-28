@@ -333,7 +333,7 @@ describe("a hard move is taught a part at a time, with what's hard shown as you 
   test("once you've stopped, the card says how to start again instead of what went wrong", () => {
     // a push, then let go of everything and stand
     const r = drive("chain", ({ i, p, t }) => { if (t < 2) hops(0.15, "late")({ i, p, t }); else for (const a of [...i.down]) i.up(a); }, 5);
-    expect(r.notes.at(-1)).toBe("Sprint to start a new chain."); expect(r.tut.idle).toBe(true);
+    expect(r.notes.at(-1)).toBe("Sprint, then jump."); expect(r.tut.idle).toBe(true);
   });
   test("the speed a part asks you to beat is the speed you pass it at", () => {
     for (const id of ["chain", "hop", "carve", "slidesuper"]) {

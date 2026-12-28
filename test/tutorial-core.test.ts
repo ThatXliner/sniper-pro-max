@@ -52,12 +52,14 @@ function drive(ids: string[], hands: Hands, secs = 20) {
 
 /** Slides whenever you're running on the ground, and jumps out of it a moment in. */
 const slideJump = (q: { p: Player; i: Pad }) => { const { p, i } = q; run(i); if (p.move.at === "ground" && p.could("slide")) i.tap("slide"); if (p.move.at === "slide" && p.move.since > 0.12) i.tap("jump"); };
-/** The slide hop: slide, jump, and each time you're about to touch down, jump; with `low`, slide in the air first. */
-const slideHop = (low: (tut: Tutorial) => boolean): Hands => ({ p, i, tut }) => {
-  slideJump({ p, i });
-  if (p.move.at === "air" && !p.move.dived && low(tut) && !p.sliding && p.vel.y > 0) i.tap("slide");
-  if (landing(p)) i.tap("jump");
-};
+/** The PF chain in its rhythm, as the card says it: jump, slide a moment after, sprint let go in the air and pressed once you're down in the slide, then run RUN seconds and go again. `skip` leaves a step out. */
+const RUN = 0.6;
+const pf = (skip: "" | "slide" | "letGo" | "sprint" | "jump" = ""): Hands => { let ran = 0; return ({ p, i }) => {
+  i.down.add("forward");
+  if (p.move.at === "air") { ran = 0; if (skip !== "letGo") i.up("sprint"); if (skip !== "slide" && !p.sliding && !p.move.dived && p.move.since > 0.05) i.tap("slide"); }
+  else if (p.move.at === "slide") { if (skip === "sprint") { if (p.move.since > 0.1) i.tap("jump"); } else if (skip !== "letGo") i.tap("sprint"); }
+  else { i.down.add("sprint"); ran += D; if (skip === "jump") { i.up("jump"); i.down.add("jump"); } else if (p.speed > 6 && (p.speed < 8 || ran >= RUN)) i.tap("jump"); }
+}; };
 /** Jumps from a run, and dives at the top, where the gauge is gold. Landed flat, it taps sprint to get up. */
 const superJump = (slide: boolean) => ({ p, i, tut }: { p: Player; i: Pad; t: number; tut: Tutorial }) => {
   run(i); const plain = !slide || tut.part.name === "Dive at the top";
@@ -83,7 +85,7 @@ const HANDS: Record<string, Hands> = {
   dive: ({ i, p }) => { run(i); if (p.move.at === "ground" && p.speed > 6) i.tap("dive"); },
   ledge: ({ i, p }) => { run(i); if (LEDGE.face - p.pos.z > -1.9) i.tap("jump"); },
   window: ({ i, p }) => { i.down.add("forward"); if (p.pos.z - WINDOW.z < 1.2) i.tap("jump"); },
-  chain: slideHop((tut) => tut.drill > 0),
+  chain: pf(),
   carve: strafer(),
   super: superJump(false),
   slidesuper: superJump(true),
@@ -106,20 +108,31 @@ describe("under Core, every movement lesson is done by a person's hands, drills,
     // under Core the carve's turn doesn't slow time, see TURN
     if (l.beats && l.id !== "carve") expect([l.id, r.slowest < 0.65]).toEqual([l.id, true]);
   });
-  test("the slide hop is a hop, then a landing in a slide, then a chain, then the chain at full speed", () => {
-    expect(drive(["chain"], HANDS.chain!).stages).toEqual(["Hop", "Land in a slide", "Chain", "Full speed"]);
+  test("the slide hop is coming up running out of a slide landing, then the chain, then the chain at full speed", () => {
+    expect(drive(["chain"], HANDS.chain!).stages).toEqual(["Come up running", "Chain", "Full speed"]);
+  });
+  test("the slide hop slows time for the slide straight after the jump and the sprint as you land, and not for the jump, which isn't timed", () => {
+    const tut = new Tutorial(runOf(["chain"]), "core"); tut.drill = 1; const p = new Player(world), i = pad(), slowed = new Set<string>();
+    p.physics = "core"; p.tireless = true; p.place(new THREE.Vector3(...STANDS.field.at), STANDS.field.yaw, 0);
+    const c = new Cadence(tut.part.beats!, tut.part.loop), seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt });
+    p.onEvent = (e) => c.heard(e);
+    for (let t = 0; t < 4; t += D) {
+      const s = seen(D), lights = c.lights(s); if (c.dip(s) < 1) slowed.add(c.beats[lights.findIndex((l) => l !== "done" && l !== "next")]!.name);
+      pf()({ p, i, t, tut }); for (const a of [...i.hit]) c.press(a, s); p.update(D, i as unknown as Input, 0, 1); i.pass(D); c.tick(seen(D));
+    }
+    expect([...slowed].sort()).toEqual(["As you land", "Straight after"]);
   });
   test("carving is left, then both ways, then past the mark", () => expect(drive(["carve"], HANDS.carve!).stages).toEqual(["Left", "Both ways", "Past the mark", "Full speed"]));
 });
 
 describe("under Core, the lessons teach Core's moves", () => {
   test("a run under Core gets Core's lessons and a run under Current today's", () => {
-    expect(new Tutorial(runOf(["chain"]), "core").part.name).toBe("Hop"); expect(new Tutorial(runOf(["chain"])).part.name).toBe("Push");
+    expect(new Tutorial(runOf(["chain"]), "core").part.name).toBe("Come up running"); expect(new Tutorial(runOf(["chain"])).part.name).toBe("Push");
     expect(new Tutorial(runOf(["chain"])).physics).toBe("current");
   });
-  test("no Core lesson asks for a push, held jump or the land-running sprint tap", () => {
+  test("no Core lesson asks for a push or held jump", () => {
     for (const l of LESSONS.map((x) => under(x, "core"))) for (const part of [l, ...(l.drills ?? [])]) {
-      const say = part.say((a) => `<kbd>${a}</kbd>`); expect([l.id, /push|keep <kbd>jump<\/kbd> held|hold <kbd>jump<\/kbd> down|press <kbd>sprint<\/kbd> again/i.test(say)]).toEqual([l.id, false]);
+      const say = part.say((a) => `<kbd>${a}</kbd>`); expect([l.id, /push|keep <kbd>jump<\/kbd> held|hold <kbd>jump<\/kbd> down/i.test(say)]).toEqual([l.id, false]);
       for (const b of part.beats ?? []) expect([l.id, b.name]).not.toEqual([l.id, "Push"]);
     }
   });
@@ -155,24 +168,19 @@ function timed(l: Lesson, press: (q: { p: Player; i: Pad; t: number }) => void, 
 const lit = (l: Light | undefined) => l === "open" || l === "best";
 
 describe("under Core, a key lights when pressing it works", () => {
-  test("the hop's jump lights as the landing comes, and only a press while it's lit hops with your speed", () => {
-    // slide, jump out of it, then press jump `lead` seconds before that jump lands, or after with a lead below nought
-    const drill = core("chain").drills![0]!, hop = { ...core("chain"), beats: drill.beats, loop: drill.loop, watch: drill.watch };
-    const go = (lead: number) => timed(hop, ({ i, t }) => {
-      run(i); if (Math.round((t - 0.6) / D) === 0) i.tap("slide"); if (Math.round((t - 0.75) / D) === 0) i.tap("jump");
-      if (Math.round((t - (LANDS - lead)) / D) === 0) i.tap("jump");
-    });
-    // the same go with no second press, to see when it lands
-    let LANDS = 0; timed(hop, ({ p, i, t }) => { run(i); if (Math.round((t - 0.6) / D) === 0) i.tap("slide"); if (Math.round((t - 0.75) / D) === 0) i.tap("jump"); if (!LANDS && t > 0.8 && p.move.at !== "air") LANDS = t; }, 1.6);
-    expect(LANDS).toBeGreaterThan(1);
+  test("sprint lights once you're down in the slide, and only a press while it's lit brings you up running past a sprint", () => {
+    // sprint and jump, slide early in the air with sprint let go, then press sprint `after` seconds from touching down, or before it with `after` below nought
+    const go = (after: number) => { let down = -1; return timed({ ...core("chain"), watch: core("chain").drills![0]!.watch }, ({ p, i, t }) => {
+      i.down.add("forward"); if (t < 0.5) i.down.add("sprint"); if (Math.round((t - 0.5) / D) === 0) { i.up("sprint"); i.tap("jump"); } if (Math.round((t - 0.6) / D) === 0) i.tap("slide");
+      if (down < 0 && t > 0.6 && p.move.at !== "air") down = t; if (after < 0 ? p.move.at === "air" && t > 0.7 && p.landsWithin(-after) && !i.hit.size && down < 0 && !p.landsWithin(-after - D * 1.5) : down >= 0 && Math.round((t - down - after) / D) === 0) i.tap("sprint");
+    }); };
     let yes = 0, no = 0;
-    for (let lead = -0.1; lead <= 0.3; lead += D) {
-      const r = go(lead), press = r.taps.filter((x) => x.key === "jump")[1];
-      expect([lead.toFixed(2), lit(press?.light)]).toEqual([lead.toFixed(2), r.done]); if (r.done) yes++; else no++;
-      // a press out of time says which way it missed
-      if (!r.done) expect([lead.toFixed(2), r.said[0]]).toEqual([lead.toFixed(2), lead > 0 ? "early" : "late"]);
+    for (const after of [-0.08, -0.04, 0, 0.05, 0.1, 0.2, 0.4, 0.8, 1.2]) {
+      const r = go(after), press = r.taps.find((x) => x.key === "sprint");
+      expect([after, lit(press?.light)]).toEqual([after, r.done]); if (r.done) yes++; else no++;
+      if (after < 0) expect([after, r.said[0]]).toEqual([after, "early"]);
     }
-    expect(yes).toBeGreaterThan(4); expect(no).toBeGreaterThan(8);
+    expect(yes).toBeGreaterThan(2); expect(no).toBeGreaterThan(2);
   });
   test("the super jump's dive lights around the top, and only a dive while it's lit goes high", () => {
     let inside = 0, outside = 0;
@@ -185,19 +193,12 @@ describe("under Core, a key lights when pressing it works", () => {
 });
 
 describe("under Core, a try that doesn't count says why", () => {
-  /** The slide hop's first drill: slide and jump out of it, and from then on `after` with the keys, forward and sprint held. Its notes. */
-  const hopNotes = (after: (p: Player, i: Pad, t: number) => void) => { let out = false; return drive(["chain"], ({ p, i, t }) => { if (p.move.at === "air") out = true; if (!out) slideJump({ p, i }); else { run(i); after(p, i, t); } }, 2).notes; };
-  test("a jump pressed after touching down is too late, and says you lost speed", () => {
-    let down = -1; expect(hopNotes((p, i, t) => { if (down < 0 && p.move.at === "ground") down = t; if (Math.round((t - down - 0.1) / D) === 0) i.tap("jump"); })).toContain("Too late. You touched down first and lost speed.");
-  });
-  test("one pressed well before the landing is too early", () => {
-    expect(hopNotes((p, i) => { if (p.vel.y < 0 && p.landsWithin(0.2) && !p.landsWithin(0.16)) i.tap("jump"); })).toContain("Too early. Wait until you're nearly down.");
-  });
-  test("holding jump through the landing, as Current lets you, says it doesn't hop", () => {
-    // jump stays down from the press that jumped out of the slide
-    expect(hopNotes((_, i) => { i.up("jump"); i.down.add("jump"); })).toContain("Holding jump doesn't hop. Press it again as you land.");
-  });
-  test("no jump at all says to press it", () => expect(hopNotes(() => {})).toContain("No hop. Press jump just before you land."));
+  /** The slide hop with a step of the PF chain left out. Its notes. */
+  const pfNotes = (skip: Parameters<typeof pf>[0]) => drive(["chain"], (q) => (skip === "jump" && q.tut.drill === 0 ? pf() : pf(skip))(q), 4).notes;
+  test("no slide in the air says to tap it", () => expect(pfNotes("slide")).toContain("Tap slide in the air, so you land in a slide."));
+  test("sprint held through the landing says to let go of it", () => expect(pfNotes("letGo")).toContain("Let go of sprint in the air, then press it as you land."));
+  test("jumping straight out of the slide says to come up running first", () => expect(pfNotes("sprint")).toContain("Press sprint as you land, and jump once you're up and running."));
+  test("holding jump says it never hops", () => expect(pfNotes("jump")).toContain("Holding jump never hops. Press it again."));
   /** The carve's first drill, playing `hands` in the air after a sprint jump. */
   const carveNotes = (air: (p: Player, i: Pad) => void) => drive(["carve"], ({ p, i }) => { if (p.move.at === "air") { i.down.delete("sprint"); air(p, i); return; } i.down.clear(); run(i); if (p.speed > 6.5) i.tap("jump"); }, 3);
   test("carving with forward held says to let go of it", () => {

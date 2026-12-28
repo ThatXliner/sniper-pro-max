@@ -57,7 +57,7 @@ export interface Lesson {
   /** the whole move's name on the card, after its drills */ whole?: string;
   /** how to start over, said once you've come to a stop */ fresh?: string;
   /** has a recording of the move done for real, public/lessons/<id>.demo.webm with the keys in <id>.demo.json, played on the card while you stand still */ demo?: boolean;
-  /** what's different under Core physics, where its rules make the move go another way */ core?: Partial<Pick<Lesson, "blurb" | "say" | "watch" | "goal" | "beats" | "loop" | "drills" | "whole" | "fresh" | "demo">>;
+  /** what's different under Core physics, where its rules make the move go another way */ core?: Partial<Pick<Lesson, "blurb" | "say" | "watch" | "goal" | "beats" | "loop" | "drills" | "whole" | "fresh" | "demo" | "restart">>;
 }
 /** The lesson as it's taught under these physics. */
 export const under = (l: Lesson, physics: Physics): Lesson => (physics === "core" && l.core ? { ...l, ...l.core } : l);
@@ -267,60 +267,69 @@ const CARVE_JUMP: Beat = { ...BEAT.start, open: ({ p }) => p.could("carve"), ear
 const TURN: Beat = { name: "Turn", keys: ["left", "right"], here: ({ p }) => p.move.at === "air", open: ({ p }) => p.could("carve"), soon: ({ p }) => p.physics !== "core" && p.could("carve"), quiet: true };
 const SPRINT_JUMP: Beat = { name: "Jump", keys: ["jump"], here: ({ p }) => p.move.at === "ground" || p.move.at === "slide", open: canSlide, early: always, does: "jump", tips: { early: "Get running first." } };
 
-/*
- * Core's slide hop. A jump keeps all your speed and holding jump doesn't hop again, so the chain is a jump pressed as you touch down: the buffer carries a press
- * made just before landing to the landing itself, and a frame on the ground costs speed. Tap slide in the air and you land in a slide, which tops you back up.
- */
-/** Seconds ahead a landing slows time, so it's slowed by the moment the jump lights. */
+/** Seconds ahead a landing slows time, so it's slowed by the moment its key lights. */
 const LANDING = 0.25;
 const flying = (p: Player) => { const m = air(p); return !!m && !m.dived && m.since > 0.05; };
-/** Jump as you touch down: out of a slide while it's fast, or as you land. `low` only once you've tapped slide in the air, so you land in a slide. */
-const hopBeat = (low: boolean): Beat => ({
-  name: "Jump", keys: ["jump"], here: ({ p }) => p.move.at === "slide" || (flying(p) && (!low || p.sliding)),
+/** Current's chain: the jump as you touch down from a push, or out of the slide it lands you in. Before the push it's the push's moment. */
+const HOP_PUSHED: Beat = {
+  name: "Jump", keys: ["jump"], here: ({ p }) => p.move.at === "slide" || (flying(p) && !!air(p)?.pushed),
   open: (s) => (s.p.move.at === "slide" ? fast(s) : s.p.could("hop")), early: ({ p }) => p.move.at === "air",
   soon: (s) => (s.p.move.at === "slide" ? fast(s) : s.p.vel.y < 0 && s.p.landsWithin(LANDING)),
   tips: { early: "Wait until you're nearly down.", late: "You touched down first and lost speed." },
-});
-const HOP = hopBeat(false), HOP_LOW = hopBeat(true);
-/** Current's chain: the jump as you touch down from a push, or out of the slide it lands you in. Before the push it's the push's moment. */
-const HOP_PUSHED: Beat = { ...HOP, here: ({ p }) => p.move.at === "slide" || (flying(p) && !!air(p)?.pushed) };
-/** Slide tapped in the air, any time before you land. */
-const TUCK: Beat = { name: "Air slide", keys: ["slide"], here: ({ p }) => flying(p) && !p.sliding, open: always, quiet: true };
-/** Under Core: `want` hops in a row, each a jump right as you touch down while still past a sprint, with `low` each one landed in a slide. A slide you land in counts as touching down, and the jump out of it as the hop. */
-const hopping = (want: number, low: boolean, fail: Fail): Judge => {
-  /** `up`: in the air on a go; `landed`: how you came down this frame, before you jumped or didn't; `slid`: landed in a slide you're still in; `early`: jump went down in the air since the last jump; `down`: seconds on the ground since a landing that didn't hop */
-  let n = 0, up = false, landed: "ground" | "slide" | null = null, slid = false, early = false, was = false, down = -1, first = true;
+};
+
+/*
+ * Core's slide hop is the PF chain, a steady rhythm about a second round: jump and tap slide almost together, let go of sprint in the air, and press it again as you touch down.
+ * You land in a slide and come up running, faster than a sprint, run a moment and go again. Nothing is pressed just before landing.
+ * Its judge looks only at what happens to you, landing into a slide and then on your feet and fast, so it holds however the legs get you there.
+ */
+const up = (p: Player) => { const m = air(p); return !!m && !m.dived; };
+/** The jump, from a run: to start, and again once you've come up running out of the slide and run a moment. Not timed, so time doesn't slow for it. */
+const PF_JUMP: Beat = { name: "Jump", keys: ["jump"], here: ground, open: ({ p }) => p.speed > RUNNING, early: always, does: "jump", tips: { early: "Sprint first." } };
+/** Slide in the air, best straight after the jump, almost with it. */
+const AIR_SLIDE: Beat = { name: "Straight after", keys: ["slide"], here: ({ p }) => up(p) && !p.sliding, open: always, best: ({ p }) => (air(p)?.since ?? 1) < 0.15, soon: always, quiet: true };
+/** Sprint pressed as you hit the ground in a slide, to come up running while it's still fast. */
+const LAND_SPRINT: Beat = {
+  name: "As you land", keys: ["sprint"], here: ({ p }) => (up(p) && p.sliding) || p.move.at === "slide",
+  open: (s) => s.p.move.at === "slide" && fast(s), best: ({ p }) => p.move.at === "slide" && p.move.since < 0.15, early: ({ p }) => p.move.at === "air",
+  soon: (s) => (s.p.move.at === "slide" ? fast(s) : s.p.vel.y < 0 && s.p.landsWithin(LANDING)),
+  tips: { early: "Wait until you touch down.", late: "Press it sooner, while the slide's still fast." },
+};
+/**
+ * Under Core: the PF chain, `want` in a row, each a jump from a slide landing you came up running out of, still past a sprint.
+ * With `want` 0, coming up running once is enough.
+ */
+const pfChain = (want: number, fail: Fail): Judge => {
+  /** `aloft`: in the air from a jump; `landed`: touched down this frame; `slid`: landed into a slide; `ran`: came up out of it on your feet; `held`: sprint not let go of in the air since the jump */
+  let n = 0, aloft = false, landed = false, slid = false, ran = false, held = false, first = true;
+  const reset = (why: string) => { aloft = slid = ran = false; n = 0; fail(why); };
   return {
     hear: (c, { p }) => {
       if (c.kind !== "move") return false;
-      if (c.e === "land") landed = "ground";
-      else if (c.e === "slide" && landed) landed = "slide";
-      // sliding again instead of jumping: that landing had no hop
-      else if (c.e === "slide" && down >= 0) { down = -1; fail("No hop. Press jump just before you land."); }
+      if (c.e === "land") landed = true;
+      else if (c.e === "slide" && landed) slid = true;
       else if (c.e === "jump") {
-        const hop = up && (landed !== null || slid), lowly = landed === "slide" || slid; landed = null; slid = early = false; was = true; down = -1; up = true;
-        if (!hop) { n = 0; return false; }
-        if (p.speed < PAST_SPRINT.at(p)) { n = 0; fail("Too slow to count. Slide and jump out of it first."); return false; }
-        if (low && !lowly) { n = 0; fail("Tap slide in the air, so you land in a slide."); return false; }
-        return ++n >= want;
+        const was = { ran, slid }; landed = slid = ran = false; aloft = held = true;
+        if (was.ran) { if (p.speed < PAST_SPRINT.at(p)) { n = 0; fail("Jump sooner, while you're still fast."); return false; } return want > 0 && ++n >= want; }
+        if (was.slid) { n = 0; fail("Press sprint as you land, and jump once you're up and running."); }
       }
       return false;
     },
-    tick: ({ p, held, dt }) => {
-      // started in the air from the hop that passed the drill before, that hop carries on
-      if (first) { first = false; up = !!air(p) && !air(p)!.dived; }
-      const j = held("jump"); if (j && !was && p.move.at === "air") early = true; was = j;
-      if (landed === "slide") { landed = null; slid = true; }
-      else if (landed === "ground") {
-        landed = null;
-        // pressed too early, it's been said already; held from before, it's the old habit; neither, wait to see if it comes late
-        if (up) { up = false; n = 0; if (j && !early) fail("Holding jump doesn't hop. Press it again as you land."); else if (!early) down = 0; }
+    tick: ({ p, held: down }) => {
+      // started from the drill before, which you passed by coming up running
+      if (first) { first = false; aloft = up(p); ran = p.move.at === "ground" && p.speed >= PAST_SPRINT.at(p); }
+      if (p.move.at === "air" && !down("sprint")) held = false;
+      if (landed) { landed = false; if (aloft) { aloft = false; if (!slid) reset("Tap slide in the air, so you land in a slide."); } }
+      if (slid && !ran && p.move.at !== "slide" && p.move.at !== "air") {
+        if (p.speed < PAST_SPRINT.at(p)) reset("Press sprint the moment you land, while the slide's still fast.");
+        else { ran = true; if (want === 0) return true; }
       }
-      if (slid && p.move.at === "ground") { slid = up = false; n = 0; fail("The slide ran out. Jump out of it sooner."); }
-      if (down >= 0 && (down += dt) > 0.3) { down = -1; fail("No hop. Press jump just before you land."); }
+      if (slid && !ran && p.move.at === "slide" && p.speed < PAST_SPRINT.at(p)) reset(held ? "Let go of sprint in the air, then press it as you land." : "Press sprint as you land, so you come up running.");
+      // a press would have jumped you, so jump still down is jump held
+      if (ran && p.move.at === "ground" && p.speed < PAST_SPRINT.at(p)) reset(down("jump") ? "Holding jump never hops. Press it again." : "Jump sooner, while you're still fast.");
       return false;
     },
-    ...(want > 1 ? { progress: () => ({ n, of: want, what: "hops in a row" }) } : {}),
+    ...(want > 1 ? { progress: () => ({ n, of: want, what: "jumps in a row" }) } : {}),
   };
 };
 
@@ -392,7 +401,7 @@ export const LESSONS: Lesson[] = [
   { id: "ledge", group: "Movement", name: "Climb", blurb: "Pull yourself up onto a ledge.", at: "ledge", say: (k) => `Run at the ledge, jump and keep holding ${k("jump")}. You pull yourself up.`, watch: () => once("mantle") },
   { id: "window", group: "Movement", name: "Window", blurb: "Vault through a window.", at: "window", say: (k) => `Jump at the window while holding ${k("forward")} to climb through it.`, watch: () => once("mantle", ({ p }) => p.move.at === "mantle" && !!p.move.low) },
   {
-    id: "chain", group: "Movement", name: "Slide hop", blurb: "Chain pushes and keep going fast.", at: "field", demo: true, fresh: "Sprint to start a new chain.",
+    id: "chain", group: "Movement", name: "Slide hop", blurb: "Chain pushes and keep going fast.", at: "field", demo: true, fresh: "Sprint, then jump.",
     drills: [
       { name: "Push", say: (k) => `Sprint and jump. While you're in the air, tap ${k("slide")}. That's a push: it throws you forward faster.`, beats: [SPRINT_JUMP, PUSH], goal: PAST_SPRINT, watch: pushOnce },
       { name: "Bounce", say: (k) => `Now push in the air with ${k("slide")} and press ${k("jump")} just before you land. You hop straight back up, still fast. Holding it doesn't hop.`, beats: [SPRINT_JUMP, PUSH, HOP_PUSHED], goal: PAST_SPRINT, watch: bounced },
@@ -400,15 +409,16 @@ export const LESSONS: Lesson[] = [
     whole: "Chain",
     say: (k) => `Tap ${k("slide")} once every time you're in the air and press ${k("jump")} just before each landing. Each push adds speed. Get two pushes in a row.`, loop: 1,
     beats: [SPRINT_JUMP, PUSH, HOP_PUSHED], goal: PAST_SLIDE, watch: chained,
-    // no push in the air and no hop from holding jump: you keep a slide's speed by jumping the moment you touch down, and a slide tapped in the air lands you in a fresh one
+    // no push in the air and no hop from holding jump: the PF chain, a slide landing you come up running out of, faster than a sprint
     core: {
-      blurb: "Jump as you land and keep a slide's speed.", fresh: "Sprint and slide to start a new chain.", demo: false,
+      blurb: "Land in a slide, come up running faster, and jump again.", fresh: "Sprint, then jump.", demo: false,
+      // the chain covers ground, so the go at full speed starts back on the spot rather than at the far wall
+      restart: true,
       drills: [
-        { name: "Hop", say: (k) => `Slide, jump out of it with ${k("jump")}, and press ${k("jump")} again just before you land. You hop straight back up at the same speed. Holding it doesn't hop.`, beats: [BEAT.slide, HOP], loop: 1, goal: PAST_SPRINT, watch: (fail) => hopping(1, false, fail) },
-        { name: "Land in a slide", say: (k) => `Now tap ${k("slide")} in the air as well. You land in a slide, which tops your speed back up, and jump straight out of it with ${k("jump")}.`, beats: [BEAT.slide, TUCK, HOP_LOW], loop: 1, goal: PAST_SPRINT, watch: (fail) => hopping(1, true, fail) },
+        { name: "Come up running", say: (k) => `Sprint, press ${k("jump")} and tap ${k("slide")} straight after, almost together. Let go of ${k("sprint")} in the air and press it as you touch down: you land in a slide and come up running, faster.`, beats: [PF_JUMP, AIR_SLIDE, LAND_SPRINT], goal: PAST_SPRINT, watch: (fail) => pfChain(0, fail) },
       ],
-      say: (k) => `Slide and jump, then keep going: tap ${k("slide")} in the air and press ${k("jump")} just before each landing. A few hops in a row without stopping.`,
-      beats: [BEAT.slide, TUCK, HOP_LOW], loop: 1, goal: PAST_SPRINT, watch: (fail) => hopping(3, false, fail),
+      say: (k) => `Sprint, then press ${k("jump")} and ${k("slide")} almost together. Let go of ${k("sprint")} and press it as you touch down. Run a moment, then go again, in a steady rhythm. Holding ${k("jump")} never hops.`,
+      beats: [PF_JUMP, AIR_SLIDE, LAND_SPRINT], loop: 0, goal: PAST_SPRINT, watch: (fail) => pfChain(3, fail),
     },
   },
   {
