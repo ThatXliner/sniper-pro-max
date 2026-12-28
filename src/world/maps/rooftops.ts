@@ -90,7 +90,7 @@ function facade(o: Facade) {
     open.push({ at: u, w: W, h: H, sill: y - o.y0 });
     pane(f, u, y, W, H, glow);
     on(f, TRIM, u, y - 0.09, 0.05, W + 0.26, 0.09, 0.22, trim);
-    on(f, TRIM, u, y + H, 0.02, W + 0.3, 0.16, 0.1, trim);
+    on(f, TRIM, u, y + H, 0.02, W + 0.3, 0.16, 0.1, { ...trim, draw: { min: [0, -0.018, 0] } });
     for (const e of [-1, 1]) on(f, TRIM, u + e * (W / 2 + 0.07), y, 0.015, 0.13, H, 0.07, trim);
     if (door) balcony(f, u, y, W + 1.1);
     else {
@@ -394,7 +394,7 @@ function westRoofs(h: Half) {
 /** The house that grew over the street. Its roof carries on from the tall one and steps up to the hotel. */
 function crossing(h: Half, p: Paint) {
   const o = { tint: p.tint }, x0 = -11, x1 = -4.4, z0 = 10, z1 = 14, lo = -2.6, top = 4.4;
-  h.slab(p.surf, x0, -6, lo, top - 0.26, z0 + 0.24, z1 - 0.24, { bevel: 0, ...o }); h.slab(p.surf, -6, x1 - 0.24, 0, top - 0.26, z0 + 0.24, z1 - 0.24, { bevel: 0, ...o });
+  h.slab(p.surf, x0, -6, lo, top - 0.26, z0 + 0.24, z1 - 0.24, { bevel: 0, ...o, draw: h.s > 0 ? { max: [-0.018, 0, 0] } : { min: [0.018, 0, 0] } }); h.slab(p.surf, -6, x1 - 0.24, 0, top - 0.26, z0 + 0.24, z1 - 0.24, { bevel: 0, ...o, draw: h.s > 0 ? { min: [-0.018, 0, 0] } : { max: [0.018, 0, 0] } });
   for (const [side, at] of [["z-", z0], ["z+", z1]] as const) { facade({ h, side, at, a: x0, b: -6, y0: lo, y1: top, paint: p, rows: [-1.35, 1.35], high: 1.3, every: 2.5, lit: 0.8 }); h.wall(p.surf, "x", at + (side === "z-" ? 0.12 : -0.12), -6, x1, 0, top, 0.24, [], o); cornice({ h, side, at }, x0, x1, top, 0.2); }
   facade({ h, side: "x+", at: x1, a: z0 + 0.24, b: z1 - 0.24, y0: 0, y1: top, paint: p, rows: [2.6], high: 1.2, every: 4 });
   h.arch(p.surf, "x", (z0 + z1) / 2, -8.5, 5, -4.75, lo, z1 - z0, 0, p.tint);
@@ -411,7 +411,7 @@ function crossing(h: Half, p: Paint) {
 function surround(f: Face, u: number, y: number, w: number, high: number, sill: boolean, thick = 0.3) {
   for (const o of [0.02, -thick - 0.028]) {
     for (const e of [-1, 1]) on(f, TRIM, u + e * (w / 2 + 0.07), y, o, 0.14, high, 0.08, { tint: STONE });
-    on(f, TRIM, u, y + high, o, w + 0.3, 0.16, 0.1, { tint: STONE });
+    on(f, TRIM, u, y + high, o, w + 0.3, 0.16, 0.1, { tint: STONE, draw: { min: [0, -0.018, 0] } });
   }
   if (sill) on(f, TRIM, u, y - 0.08, -thick / 2, w + 0.24, 0.085, thick + 0.22, { tint: STONE });
 }

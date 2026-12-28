@@ -64,12 +64,12 @@ export function stairs(k: Kit, x: number, y: number, z: number, dir: Dir, w: num
 const weed = (k: Kit, p: V3, n: number) => { const l = luck(p, 44); if (l.one(n)) seen(k, (g) => weeds(g, l, p)); };
 const prismHidden = (k: Kit, m: Paint, w: number, outline: V2[]) => unseen(k, () => prism(k, m, "x", -w / 2, w / 2, outline));
 
-export interface DeckOpts { kind?: "steel" | "wood" | "stone"; /** sides with a handrail */ rails?: ("x0" | "x1" | "z0" | "z1")[]; rail?: RailKind; /** posts down to this height */ legs?: number; tint?: number }
+export interface DeckOpts { kind?: "steel" | "wood" | "stone"; /** visual edge of the steel deck where it meets another floor */ draw?: NonNullable<Parameters<Kit["box"]>[7]>["draw"]; /** sides with a handrail */ rails?: ("x0" | "x1" | "z0" | "z1")[]; rail?: RailKind; /** posts down to this height */ legs?: number; tint?: number }
 /** Level platform with its top at `y`: a stair landing, a balcony, a bit of jetty. */
 export function landing(k: Kit, x0: number, x1: number, y: number, z0: number, z1: number, o: DeckOpts = {}) {
   const kind = o.kind ?? "steel", edge = paint(kind === "steel" ? "enamel" : "wood", o.tint ?? (kind === "steel" ? IRON : TIMBER));
   const l = luck([(x0 + x1) / 2, y, (z0 + z1) / 2], 43); if (x1 - x0 > 0.7 && z1 - z0 > 0.7) seen(k, (g) => leftOn(g, l, [l.one(2) ? x0 + 0.2 : x1 - 0.2, y + 0.004, l.one(2) ? z0 + 0.2 : z1 - 0.2], 13));
-  if (kind === "steel") { own(k, l, () => { k.slab("tread", x0, x1, y - 0.08, y, z0, z1, { bevel: 0 }); k.slab("enamel", x0 + 0.05, x1 - 0.05, y - 0.2, y - 0.08, z0 + 0.05, z1 - 0.05, { bevel: 0, tint: edge.tint }); }, 0.09); }
+  if (kind === "steel") { own(k, l, () => { k.slab("tread", x0, x1, y - 0.08, y, z0, z1, { bevel: 0, draw: o.draw }); k.slab("enamel", x0 + 0.05, x1 - 0.05, y - 0.2, y - 0.08, z0 + 0.05, z1 - 0.05, { bevel: 0, tint: edge.tint, draw: o.draw }); }, 0.09); }
   else if (kind === "stone") { k.slab("concrete", x0, x1, y - 0.22, y, z0, z1, { bevel: 0.03, tint: o.tint ?? STONE }); weed(k, [l.one(2) ? x0 : x1, y, (z0 + z1) / 2], 4); }
   else planks(k, x0, x1, y, z0, z1, x1 - x0 > z1 - z0 ? "x" : "z");
   const c = 0.04, run = { x0: [[x0 + c, y, z0 + c], [x0 + c, y, z1 - c]], x1: [[x1 - c, y, z0 + c], [x1 - c, y, z1 - c]], z0: [[x0 + c, y, z0 + c], [x1 - c, y, z0 + c]], z1: [[x0 + c, y, z1 - c], [x1 - c, y, z1 - c]] } as const;
