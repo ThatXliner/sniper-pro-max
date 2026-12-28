@@ -14,7 +14,7 @@ import { Credit } from "./credit";
 import { Squad, tracer, tread, type Bot, type Cast, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
-import { aims, seasoned, xpRateAt, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, KNIVES, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
+import { aims, seasoned, xpRateAt, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, KNIVES, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw, type Difficulty } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Freecam, flies } from "./freecam";
@@ -134,6 +134,10 @@ export class Game {
   get mode(): Mode { return this.run ? "tutorial" : this.settings.mode; }
   /** How good the bots are in it. */
   private get level() { return levelOf({ ...this.settings, mode: this.mode }); }
+  /** The level the bots in this match were trained to. */
+  private trained: Difficulty = "normal";
+  /** Bots that learn the level you picked on the pause menu, so they play at the level the XP pays for. */
+  train() { if (this.squad instanceof Squad && !this.sandbox && !this.warm && this.level !== this.trained) { this.trained = this.level; this.squad.train(seasoned(DIFFICULTY[this.level], levelFor(this.xp()))); } }
   private xpRate(real: boolean) { return real ? 1 : xpRateAt(this.level, levelFor(this.xp())); }
   /** The awards, then the chain's bonus and the level's, so the XP shown adds up to what the bar gains. */
   private xpLines(awards: Award[], chain: number, earned: number, rate: number): Award[] {
@@ -296,7 +300,7 @@ export class Game {
   leaveOther() { if (this.live && this.live.game !== this.wanted) { this.live.close(); this.live = null; } }
 
   start() {
-    this.kept?.(); this.wrap(); this.land(); const live = this.live, s = this.settings, w = this.world!, skill = this.warm ? DIFFICULTY.normal : seasoned(DIFFICULTY[this.level], levelFor(this.xp())); /* bots that stand still for you aren't highlights */ this.reel.begin(w.def.id, w.stamp, !practice(this.mode)); this.shutBox();
+    this.kept?.(); this.wrap(); this.land(); const live = this.live, s = this.settings, w = this.world!, skill = this.warm ? DIFFICULTY.normal : seasoned(DIFFICULTY[this.level], levelFor(this.xp())); this.trained = this.level; /* bots that stand still for you aren't highlights */ this.reel.begin(w.def.id, w.stamp, !practice(this.mode)); this.shutBox();
     this.score = new Score(practice(this.mode) || this.warm); this.you = this.them = 0; this.clock = 0; this.hud.reset(); this.killer = this.nemesis = null; this.marks.clear(); this.pinged = -9; this.fizz.clear(); this.lit.clear(); this.mess.clear(); this.tethers.clear(); this.punch.clear(); this.thump.still(); this.bite.still(); this.powder.clear(); this.bells.clear(); this.panes.clear(); this.pipe.smoke.forEach((q) => (q.w = 0));
     this.scene.remove(this.gadgets.group); unload(this.gadgets.group); this.gadgets.still(); this.shades.off(); Object.assign(screen, { blink: 0, veil: null }); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, s.tool, this.shade); this.scene.add(this.gadgets.group); this.gadgets.onEvent = (e, at) => this.onGadget(e, at); this.gadgets.onBlast = (k, at, cooked) => this.onBlast(k, at, cooked); this.gadgets.onStep = (from) => this.squad.dropDecoy(this.self, from); this.back = null; this.deaf = 0;
     // a wall's parts all melt on the same frame, and that is one sound
