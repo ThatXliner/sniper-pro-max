@@ -1,7 +1,8 @@
 import type { Kit, MapPlan, Opening, Post } from "../kit";
+import type { SurfaceId } from "../surfaces";
 import { flat, patch, rig, tube, unseen } from "../shapes";
 import { instead, lathe, luck, seen } from "../parts/hand";
-import { brush, face, hewn, hole, shard, smear, stop, stopSlab, timber } from "./quarry/stone";
+import { brush, face, hewn, hole, shard, smear, stop, stopFlat, stopSlab, timber } from "./quarry/stone";
 import { beam, DARK, drawCar, drawFlywheel, drawHoist, drawHook, drawLoader, drawTruck, drawWireSaw, foot, girder, merge, pipe, rail, RUST, STEEL, upright, YELLOW } from "./quarry/plant";
 import { derrickFoot, frame, lunch, marbleDuck, office as officeThings, rope, shedWalls } from "./quarry/rooms";
 import { hash, placed, rgb } from "../parts/mesh";
@@ -40,7 +41,7 @@ function cut(k: Kit, run: Axis, at: number, out: 1 | -1, a: number, b: number, y
     p += w; if (k.rand() < 0.04 && !o.far) continue;
     const s = raw ? "marbleRaw" : "marble", tint = k.pick(STONE), l = luck(P(lo, q0, to), 3), left = right[0] + right[2] > 0 ? lo : hi, W = hi - lo, H = q1 - q0;
     // only the face stops you: a solid panel has a top a few centimetres wide, and climbing onto it squeezes you into the rock
-    if (!o.far) unseen(k, () => flat(k, s, [P(lo, q0, to), P(hi, q0, to), P(hi, q1, to), P(lo, q1, to)]));
+    if (!o.far) stopFlat(k, s, [[P(lo, q0, to), P(hi, q0, to), P(hi, q1, to), P(lo, q1, to)]]);
     if (run === "x") stopSlab(k, s, lo, hi, q0, q1, from, to, { tint, solid: false }); else stopSlab(k, s, from, to, q0, q1, lo, hi, { tint, solid: false });
     face(k, s, l, P(left, q0, to), right, up, n, W, H, d + 0.015, { tint, chip: o.far ? 0 : 0.11, often: 0.36, raw: raw && !(o.far && y0 > 9) ? Math.min(0.09, d * 0.8) : 0 });
     if (raw || o.far) continue;
@@ -78,7 +79,7 @@ function flags(k: Kit, x0: number, x1: number, z0: number, z1: number, y: number
 let drift = 0;
 function dust(k: Kit, x: number, z: number, y: number, rx: number, rz: number, tint = 0xffffff) {
   const n = 22, o = k.rand(0, 6), h = y + 0.006 + (drift++ % 9) * 0.0016;
-  unseen(k, () => patch(k, "rubble", [x, h, z], Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * Math.PI * 2, r = 0.9 + 0.11 * Math.sin(a * 3 + o) + 0.07 * Math.sin(a * 5 + o * 2) + k.rand(-0.03, 0.03); return [x + Math.cos(a) * rx * r, h, z - Math.sin(a) * rz * r]; }), tint, false));
+  const ring = Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * Math.PI * 2, r = 0.9 + 0.11 * Math.sin(a * 3 + o) + 0.07 * Math.sin(a * 5 + o * 2) + k.rand(-0.03, 0.03); return [x + Math.cos(a) * rx * r, h, z - Math.sin(a) * rz * r]; }); stopFlat(k, "rubble", ring.map((p, i) => [[x, h, z], p, ring[(i + 1) % n]!]), tint, false);
   const l = luck([x, y, z], 9), long = rx > rz;
   for (let i = 0; i < 3; i++) { const a = l(0, 6), q = i ? 0.3 : 0, w = (long ? rx : rz) * l(2.1, 2.7) * (i ? 0.75 : 1), d = (long ? rz : rx) * l(2.2, 2.8) * (i ? 0.75 : 1), t = (long ? 0 : Math.PI / 2) + l(-0.25, 0.25), c = Math.cos(t), s = Math.sin(t); smear(k, "blotch", [x + Math.cos(a) * rx * q, y + 0.002 * i, z + Math.sin(a) * rz * q], [c, 0, s], [s, 0, -c], [0, 1, 0], w, d, l.pick([0xc2bdb2, 0xb2ada4, 0xcfcac0]), l(0.5, 0.75), { flip: l.one(2) }); }
   for (let i = Math.round(rx * rz * 3.2) + 3; i > 0; i--) { const a = l(0, 6.3), r = Math.sqrt(l()) * 0.95, q = 0.02 + 0.06 * l() ** 3; shard(k, l.one(3) ? "marbleRaw" : "marble", l, [x + Math.cos(a) * rx * r, y, z + Math.sin(a) * rz * r], [q * 2, q, q * 1.6], l.pick(STONE)); }
@@ -87,6 +88,8 @@ function dust(k: Kit, x: number, z: number, y: number, rx: number, rz: number, t
 function chips(k: Kit, x: number, z: number, y: number, rx: number, rz: number, n: number, big = 0.34) {
   for (let i = 0; i < n; i++) { const s = 0.07 + big * k.rand() ** 3, m = k.rand() < 0.5 ? "marbleRaw" : "marble", at: V3 = [x + k.rand(-rx, rx), y - s * 0.3, z + k.rand(-rz, rz)], w = s * k.rand(0.8, 1.6), d = s * k.rand(0.8, 1.5), o = { yaw: k.rand(0, 6), pitch: k.rand(-0.5, 0.5), roll: k.rand(-0.5, 0.5), solid: false, tint: k.pick(STONE) }; stop(k, m, ...at, w, s, d, o); shard(k, m, luck(at, 1), [at[0], y, at[2]], [w * 1.15, s * 0.85, d * 1.15], o.tint); }
 }
+/** `bar`, for what's no longer drawn. */
+const stopBar = (k: Kit, s: SurfaceId, a: V3, b: V3, w: number, h: number, tint: number) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as V3, L = Math.hypot(...d); stop(k, s, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - h / 2, (a[2] + b[2]) / 2, w, h, L, { yaw: Math.atan2(d[0], d[2]), pitch: -Math.asin(d[1] / L), tint, solid: false }); };
 /** How many strokes each of the foreman's old numbers took, which is what the bake knows them by. */
 const PAINT = [[[0.1, 0.9, 0.8, 0.9], [0.8, 0.9, 0.35, 0.05]], [[0.2, 0.9, 0.1, 0.4], [0.1, 0.4, 0.85, 0.4], [0.65, 0.95, 0.6, 0.05]], [[0.1, 0.1, 0.9, 0.9], [0.1, 0.9, 0.9, 0.1]], [[0.45, 0.95, 0.45, 0.05], [0.2, 0.7, 0.45, 0.95]], [[0.2, 0.9, 0.2, 0.1], [0.5, 0.9, 0.5, 0.1], [0.8, 0.9, 0.8, 0.1]]];
 /** What he writes on them now. */
@@ -104,7 +107,7 @@ function block(k: Kit, x: number, y: number, z: number, w: number, h: number, d:
   if (k.rand() < 0.5) { for (let q = -d / 2 + 0.2; q < d / 2 - 0.1; q += 0.24) stop(k, "marble", ...r.at(-side * (w / 2 + 0.001), h * 0.45, q), 0.006, h * 0.5, 0.032, { yaw, solid: false, tint: 0x9d9f9e }); const every = l(0.2, 0.3), r1 = l(0.018, 0.026), n = way(-side, 0, 0); for (let q = -d / 2 + l(0.14, 0.26); q < d / 2 - 0.14; q += every * l(0.9, 1.1)) hole(k, r.at(-side * (w / 2 + 0.003), h - 0.05, q), way(0, 0, 1), n, [0, -1, 0], h * (l.one(5) ? l(0.2, 0.4) : l(0.48, 0.56)), r1, 0xe6e6e2); }
   if (h > 0.9 && k.rand() < 0.75) {
     const f = k.rand() < 0.5 ? 1 : -1, u = 0.52, ox = k.rand(-w * 0.3, w * 0.12), oy = lift + (h - lift) * 0.34, was = k.pick([0xc4392b, 0xc4392b, 0x2f5fa8]), old = k.pick(PAINT) as [number, number, number, number][];
-    unseen(k, () => { for (const [a, b, c, e] of old) r.bar("plaster", [ox + a * u * f, oy + b * u, f * (d / 2 + 0.001)], [ox + c * u * f, oy + e * u, f * (d / 2 + 0.001)], 0.008, 0.055, was); });
+    for (const [a, b, c, e] of old) stopBar(k, "plaster", r.at(ox + a * u * f, oy + b * u, f * (d / 2 + 0.001)), r.at(ox + c * u * f, oy + e * u, f * (d / 2 + 0.001)), 0.008, 0.055, was);
     const text = w < 1.2 ? l.pick(["7", "X", "4", "^", "v", "9"]) : l.pick(SAYS), high = Math.min((h - lift) * 0.5, l(0.42, 0.66)), W = text.length * high * 0.72, from = Math.max(-w / 2 + 0.2, Math.min(w / 2 - 0.2 - W, l(-w * 0.35, w * 0.35 - W)));
     brush(k, "plaster", l, text, r.at(f * from, lift + (h - lift) * l(0.24, 0.4), f * (d / 2 + 0.004)), way(f, 0, 0), [0, 1, 0], way(0, 0, f), high, was);
   }
@@ -113,8 +116,8 @@ function block(k: Kit, x: number, y: number, z: number, w: number, h: number, d:
 function steps(k: Kit, x: number, y: number, z: number, dir: "x+" | "x-" | "z+" | "z-", w: number, run: number, rise: number) {
   const n = Math.max(2, Math.round(rise / 0.2)), sr = run / n, sh = rise / n, sgn = dir[1] === "+" ? 1 : -1, ax = dir[0] === "x", at = (t: number, side: number, h: number): V3 => (ax ? [x + sgn * t, y + h, z + side] : [x + side, y + h, z + sgn * t]);
   for (let i = 0; i < n; i++) { const l = run - sr * i, c = at(sr * i + l / 2, k.rand(-0.012, 0.012), sh * i); const tint = k.pick(STONE), q = luck(c, 4); stop(k, "marble", ...c, ax ? l : w, sh - 0.004, ax ? w : l, { solid: false, tint }); hewn(k, "marble", q, ...c, ax ? l : w, sh - 0.004, ax ? w : l, { tint, bevel: 0.016, chip: 0.05, often: 0.22, skip: (a, g) => (a === 1 ? g < 0 : a === (ax ? 0 : 2) && g === sgn) }); }
-  const e = w / 2, a = at(0, -e, 0), b = at(0, e, 0), c = at(run, -e, rise), d = at(run, e, rise), g = at(run, -e, 0), h = at(run, e, 0);
-  unseen(k, () => { for (const q of [[a, b, d, c], [g, h, d, c], [a, c, g], [b, h, d]] as V3[][]) flat(k, "marble", q); });
+  const e = w / 2, a = at(0, -e, 0), b = at(0, e, 0), c = at(run, -e, rise), d = at(run, e, rise), g = at(run, -e, 0), h = at(run, e, 0); k.flights.push({ foot: at(0, 0, 0), head: at(run, 0, rise), w });
+  stopFlat(k, "marble", [[a, b, d, c], [g, h, d, c], [a, c, g], [b, h, d]]);
 }
 
 /** `k.cable`, drawn round. */
@@ -122,7 +125,7 @@ const lead = (k: Kit, a: V3, b: V3, sag: number, r = 0.012) => instead(k, () => 
 /** Chequer-plate gangway with cleats and handrails. */
 function gangway(k: Kit, a: V3, b: V3, w: number, tint = STEEL) {
   const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], run = Math.hypot(dx, dz), L = Math.hypot(run, dy), sx = (-dz / run) * (w / 2), sz = (dx / run) * (w / 2);
-  const p = (t: number, s: number, h = 0): V3 => [a[0] + dx * t + sx * s, a[1] + dy * t + h, a[2] + dz * t + sz * s];
+  const p = (t: number, s: number, h = 0): V3 => [a[0] + dx * t + sx * s, a[1] + dy * t + h, a[2] + dz * t + sz * s]; if (dy > 1) k.flights.push({ foot: a, head: b, w });
   flat(k, "tread", [p(0, 1), p(1, 1), p(1, -1), p(0, -1)], tint); flat(k, "tread", [p(0, -1, -0.03), p(1, -1, -0.03), p(1, 1, -0.03), p(0, 1, -0.03)], tint, false);
   for (let i = 0.5; i < L / 0.32; i++) girder(k, p((i * 0.32) / L, -0.94, 0.02), p((i * 0.32) / L, 0.94, 0.02), 0.05, 0.05, 0x767f85);
   for (const s of [-1, 1]) { girder(k, p(0, s, -0.02), p(1, s, -0.02), 0.07, 0.22, RUST); railing(k, p(0, s), p(1, s)); }
@@ -531,21 +534,21 @@ function cypress(k: Kit, x: number, y: number, z: number, h: number) {
     k.cyl("rubble", x, y + h * 0.07, z, fat * 0.7, fat * 0.8, h * 0.4, 7, { solid: false, tint: greens[2], caps: false }); k.cyl("rubble", x, y + h * 0.47, z, fat * 0.8, 0.02, h * 0.5, 7, { solid: false, tint: greens[2], caps: false });
     for (let i = 0; i < 24; i++) {
       const t = i / 24, a = i * 2.4 + k.rand(-0.4, 0.4), w = fat * Math.sin(Math.PI * Math.min(1, 0.2 + t * 0.85)) ** 0.7, q = w * 0.62, y0 = y + h * (0.05 + t * 0.68), l = h * k.rand(0.24, 0.36);
-      tuft(k, [x + Math.cos(a) * q, y0, z + Math.sin(a) * q], [x + Math.cos(a) * q * 0.75, y0 + l, z + Math.sin(a) * q * 0.75], w * k.rand(0.36, 0.52), k.pick(greens));
+      stopFlat(k, "rubble", spindle([x + Math.cos(a) * q, y0, z + Math.sin(a) * q], [x + Math.cos(a) * q * 0.75, y0 + l, z + Math.sin(a) * q * 0.75], w * k.rand(0.36, 0.52)), k.pick(greens), false);
     }
   }, (g) => {
     const l = luck([x, y, z], 7), s = l(0, 50), lean = l(-0.03, 0.03), leaf = [rgb(0x31482a), rgb(0x3d5a32), rgb(0x54733e)], line: [number, number][] = [[0.4, 0.05], [0.86, 0.13], [1.08, 0.26], [1.12, 0.4], [0.98, 0.55], [0.76, 0.69], [0.5, 0.82], [0.25, 0.92], [0, 1.02]];
     lathe(g, "wood", [x, y - 0.3, z], [[0.13, 0], [0.1, h * 0.1 + 0.3]], { seg: 5 });
     // clumps wind up round it, light where they stick out and dark in between
     const clump = (u: number, j: number) => 0.5 + 0.5 * Math.sin(u * Math.PI * 2 * 3 + j * 2.1 + s) * Math.cos(u * Math.PI * 2 * 2 - j * 1.7 + s * 2);
-    lathe(g, "rubble", [x, y, z], line.map(([r, t]) => [r * fat, t * h]), { seg: 10, yaw: s, roll: lean, dent: (u, j) => 0.68 + 0.4 * clump(u, j) + (hash(Math.round(u * 10) + s, j) - 0.5) * 0.5, tint: (u, j) => { const c = clump(u, j), a = leaf[c > 0.55 ? 1 : 0]!, b = leaf[c > 0.8 ? 2 : 1]!, m = Math.min(1, Math.max(0, c * (0.7 + j * 0.05) + (hash(Math.round(u * 10) + s, j) - 0.5) * 0.9)); return [0, 1, 2].map((i) => a[i]! * (1 - m) * 0.35 + b[i]! * m * 1.15) as V3; } });
-    for (let i = 0; i < 4; i++) { const a = i * 2.4 + s, t = 0.1 + i * 0.17 + l(-0.03, 0.03), q = fat * Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.85)) * 0.8, y0 = y + h * t, o: [number, number] = [Math.cos(a) * q, Math.sin(a) * q]; tuft(g, [x + o[0], y0, z + o[1]], [x + o[0] * 1.15, y0 + h * l(0.16, 0.26), z + o[1] * 1.15], fat * l(0.26, 0.42), l.pick(greens)); }
+    lathe(g, "rubble", [x, y, z], line.map(([r, t]) => [r * fat, t * h]), { seg: 10, yaw: s, roll: lean, dent: (u, j) => 0.68 + 0.4 * clump(u, j) + (hash(Math.round(u * 10) + s, j) - 0.5) * 0.5, tint: (u, j) => { const c = clump(u, j), a = leaf[c > 0.55 ? 1 : 0]!, b = leaf[c > 0.8 ? 2 : 1]!, m = Math.min(1, Math.max(0, c * (0.7 + j * 0.05) + (hash(Math.round(u * 10) + s, j) - 0.5) * 0.9)); const f = (1 - m) * 0.35, g = m * 1.15; return [a[0] * f + b[0] * g, a[1] * f + b[1] * g, a[2] * f + b[2] * g]; } });
+    for (let i = 0; i < 4; i++) { const a = i * 2.4 + s, t = 0.1 + i * 0.17 + l(-0.03, 0.03), q = fat * Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.85)) * 0.8, long = h * l(0.16, 0.26); lathe(g, "rubble", [x + Math.cos(a) * q, y + h * t, z + Math.sin(a) * q], [[0, 0], [fat * l(0.26, 0.42), long * 0.36], [0, long]], { seg: 5, yaw: a, tint: l.pick(greens) }); }
   });
 }
 /** Spindle: thickest a third of the way up, pointed at both ends. */
-function tuft(k: Kit, a: V3, b: V3, r: number, tint: number) {
+function spindle(a: V3, b: V3, r: number): V3[][] {
   const n = 5, m = a.map((v, i) => v + (b[i]! - v) * 0.36) as V3, ring = Array.from({ length: n }, (_, i): V3 => { const g = (i / n) * Math.PI * 2 + a[1]; return [m[0] + Math.cos(g) * r, m[1], m[2] - Math.sin(g) * r]; });
-  ring.forEach((p, i) => { const q = ring[(i + 1) % n]!; flat(k, "rubble", [p, q, b], tint, false); flat(k, "rubble", [q, p, a], tint, false); });
+  return ring.flatMap((p, i) => { const q = ring[(i + 1) % n]!; return [[p, q, b], [q, p, a]]; });
 }
 /** The range behind: ridges that fork on the way down, with the same white scars higher up. */
 function peaks(k: Kit) {

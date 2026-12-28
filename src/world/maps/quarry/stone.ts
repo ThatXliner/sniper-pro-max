@@ -3,7 +3,7 @@ import { linear, Turned, vertex, type Kit } from "../../kit";
 import { MARKS, MARK_SHEET, type MarkId } from "../../marks";
 import { batch, type V2, type V3 } from "../../parts/mesh";
 import type { Luck } from "../../parts/hand";
-import { surfaceOf, type SurfaceId } from "../../surfaces";
+import { SURFACE_IDS, surfaceAlbedo, surfaceOf, type SurfaceId } from "../../surfaces";
 
 /** The scans of marble are 5 m across, which is soft from a metre off. Laid on this much closer, and each stone from its own place on the scan, they're sharp and no vein runs on into the next stone. */
 const CLOSE = 1.75;
@@ -12,10 +12,20 @@ const SIDES = [[5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4], [4, 5, 7,
 interface Lie { yaw?: number; pitch?: number; roll?: number }
 /** What `k.box` tells feet, bullets and the bake, without drawing a thing. */
 export function stop(k: Kit, s: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, o: Lie & { tint?: number; solid?: boolean } = {}) {
-  const R = new Turned(o.yaw, o.pitch, o.roll), a = w / 2, b = h / 2, e = d / 2, cy = y + b, c = linear(o.tint ?? 0xffffff), P: V3[] = [];
-  for (let i = 0; i < 8; i++) { const lx = i & 1 ? a : -a, ly = i & 2 ? b : -b, lz = i & 4 ? e : -e; P.push([x + R.x(lx, ly, lz), cy + R.y(lx, ly, lz), z + R.z(lx, ly, lz)]); }
-  for (const q of SIDES) { k.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, o.solid ?? true); k.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, o.solid ?? true); }
+  const plain = !o.yaw && !o.pitch && !o.roll, R = plain ? null : new Turned(o.yaw, o.pitch, o.roll), a = w / 2, b = h / 2, e = d / 2, cy = y + b, P: V3[] = [];
+  for (let i = 0; i < 8; i++) { const lx = i & 1 ? a : -a, ly = i & 2 ? b : -b, lz = i & 4 ? e : -e; P.push(R ? [x + R.x(lx, ly, lz), cy + R.y(lx, ly, lz), z + R.z(lx, ly, lz)] : [x + lx, cy + ly, z + lz]); }
+  const to = told(k, s, o.tint, o.solid); if (to) for (const q of SIDES) { to(P[q[0]]!, P[q[1]]!, P[q[2]]!); to(P[q[0]]!, P[q[2]]!, P[q[3]]!); }
 }
+/** What the bake knows a surface by, looked up once. */
+const known = new Map<SurfaceId, { index: number; light: Readonly<V3> }>();
+/** Tells feet, bullets and the bake about triangles of one stuff and colour, and nothing else: the same as `k.tri`, for when there are many. */
+function told(k: Kit, s: SurfaceId, tint = 0xffffff, solid = true) {
+  if (k.drawnOnly) return null; let q = known.get(s); if (!q) known.set(s, (q = { index: SURFACE_IDS.indexOf(s), light: surfaceAlbedo(s) }));
+  const { pos, surface, albedo, solid: stops } = k.soup, c = linear(tint), { index, light } = q, r = light[0] * c[0], g = light[1] * c[1], b = light[2] * c[2], yes = solid ? 1 : 0;
+  return (u: V3, v: V3, w: V3) => { pos.push(u[0], u[1], u[2], v[0], v[1], v[2], w[0], w[1], w[2]); surface.push(index); albedo.push(r, g, b); stops.push(yes); };
+}
+/** What `flat` tells them, for polygons that aren't drawn. */
+export function stopFlat(k: Kit, s: SurfaceId, all: readonly (readonly V3[])[], tint = 0xffffff, solid = true) { const to = told(k, s, tint, solid); if (to) for (const p of all) for (let i = 1; i < p.length - 1; i++) to(p[0]!, p[i]!, p[i + 1]!); }
 /** `stop` for a slab given by its extents. */
 export const stopSlab = (k: Kit, s: SurfaceId, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, o: { tint?: number; solid?: boolean } = {}) => stop(k, s, (x0 + x1) / 2, Math.min(y0, y1), (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), o);
 
@@ -61,7 +71,7 @@ export function face(g: Kit, s: SurfaceId, l: Luck, at: V3, right: V3, up: V3, o
     const put = (t: number, i: number, end: boolean) => { const q = (x: number, y: number): V2 => (e === 0 ? [x, y] : e === 1 ? [W - y, x] : e === 2 ? [W - x, H - y] : [y, H - x]), f = end ? q(i, i) : q(t, i), h = end ? q(0, 0) : q(t, 0), n = end ? q(-0.7, -0.7) : q(0, -1), z = q(0, 0); F.push([f[0], f[1], h[0], h[1], n[0] - z[0], n[1] - z[1]]); };
     const c1 = cor[e]!, c2 = cor[(e + 1) % 4]!, L = size[e]!, lead = Math.max(c1 * 2, bv * 2), tail = Math.max(c2 * 2, bv * 2); ends.push(F.length); put(0, c1, true); if (c1 > bv) put(c1 * 1.9, bv, false); for (const [t, i] of bites(l, L - lead - tail, bv, chip, often)) put(t + lead, Math.min(i, H * 0.3, W * 0.3), false); if (c2 > bv) put(L - c2 * 1.9, bv, false);
   }
-  const n = F.length, base = b.pos.length / 3, V = (x: number, y: number, w: number, nx: number, ny: number, nw: number) => { const L = Math.hypot(nx, ny, nw); nx /= L; ny /= L; nw /= L; vertex(b, at[0] + right[0] * x + up[0] * y + out[0] * w, at[1] + right[1] * x + up[1] * y + out[1] * w, at[2] + right[2] * x + up[2] * y + out[2] * w, right[0] * nx + up[0] * ny + out[0] * nw, right[1] * nx + up[1] * ny + out[1] * nw, right[2] * nx + up[2] * ny + out[2] * nw, u0 + (x + w * 0.5) * sx, v0 + (y + w * 0.5) * sy, c); };
+  const n = F.length, base = b.pos.length / 3, V = (x: number, y: number, w: number, nx: number, ny: number, nw: number) => { const L = Math.sqrt(nx * nx + ny * ny + nw * nw); nx /= L; ny /= L; nw /= L; vertex(b, at[0] + right[0] * x + up[0] * y + out[0] * w, at[1] + right[1] * x + up[1] * y + out[1] * w, at[2] + right[2] * x + up[2] * y + out[2] * w, right[0] * nx + up[0] * ny + out[0] * nw, right[1] * nx + up[1] * ny + out[1] * nw, right[2] * nx + up[2] * ny + out[2] * nw, u0 + (x + w * 0.5) * sx, v0 + (y + w * 0.5) * sy, c); };
   for (const [x, y, hx, hy, ex, ey] of F) { V(x, y, 0, 0, 0, 1); V(x, y, 0, ex * 0.7, ey * 0.7, 0.7); V(hx, hy, -thick, ex, ey, 0.12); }
   const P = F.map(([x, y]): V2 => [x, y]);
   if (raw) crust(b, l, P, ends, base, 3, 0, 0, W, H, raw, V, false); else fill(b.idx, P, (i) => base + i * 3, false);
@@ -74,7 +84,7 @@ export function hewn(g: Kit, s: SurfaceId, l: Luck, x: number, y: number, z: num
   const R = new Turned(o.yaw, o.pitch, o.roll), H: V3 = [w / 2, h / 2, d / 2], cy = y + h / 2, c0 = linear(o.tint), c1: V3 = [c0[0] * (o.foot ?? 1), c0[1] * (o.foot ?? 1) * 0.985, c0[2] * (o.foot ?? 1) * 0.95], least = Math.min(w, h, d), bv = Math.min(o.bevel ?? 0.03, least / 5), chip = Math.min(o.chip ?? 0.13, least / 4), often = o.often ?? 0.75, K = CLOSE, skip = o.skip ?? ((ax, sg) => ax === 1 && sg < 0);
   const cor = Array.from({ length: 8 }, () => (chip && l.one(4) ? bv + chip * l(0.2, 0.8) : bv * l(0.7, 1.4))), at = (p: V3) => (p[0] > 0 ? 1 : 0) + (p[1] > 0 ? 2 : 0) + (p[2] > 0 ? 4 : 0), out = (ax: number, sg: number): V3 => { const n: V3 = [0, 0, 0]; n[ax] = sg; return n; };
   const off = Array.from({ length: 6 }, (): V2 => [l(0, 5), l(0, 5)]), b = batch(g, s), tile = surfaceOf(s).tile;
-  const put = (p: V3, n: V3, fa: number, sg: number, bb = b, tl = tile) => { const L = Math.hypot(n[0], n[1], n[2]), q = off[fa * 2 + (sg > 0 ? 0 : 1)]!, low = p[1] < -H[1] + 0.2; vertex(bb, x + R.x(p[0], p[1], p[2]), cy + R.y(p[0], p[1], p[2]), z + R.z(p[0], p[1], p[2]), R.x(n[0], n[1], n[2]) / L, R.y(n[0], n[1], n[2]) / L, R.z(n[0], n[1], n[2]) / L, (((fa === 0 ? p[2] : p[0]) + q[0]) * K) / tl, (((fa === 1 ? p[2] : p[1]) + q[1]) * K) / tl, low ? c1 : c0); };
+  const put = (p: V3, n: V3, fa: number, sg: number, bb = b, tl = tile) => { const L = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]), q = off[fa * 2 + (sg > 0 ? 0 : 1)]!, low = p[1] < -H[1] + 0.2; vertex(bb, x + R.x(p[0], p[1], p[2]), cy + R.y(p[0], p[1], p[2]), z + R.z(p[0], p[1], p[2]), R.x(n[0], n[1], n[2]) / L, R.y(n[0], n[1], n[2]) / L, R.z(n[0], n[1], n[2]) / L, (((fa === 0 ? p[2] : p[0]) + q[0]) * K) / tl, (((fa === 1 ? p[2] : p[1]) + q[1]) * K) / tl, low ? c1 : c0); };
   // every edge once, as [how far along, inset on the face that looks along u, inset on the one that looks along v]
   const edges: V3[][] = []; for (let ax = 0; ax < 3; ax++) for (let e = 0; e < 4; e++) {
     const u = (ax + 1) % 3, v = (ax + 2) % 3, p: V3 = [0, 0, 0]; p[u] = e & 1 ? 1 : -1; p[v] = e & 2 ? 1 : -1; p[ax] = -1; const a = cor[at(p)]!; p[ax] = 1; const q = cor[at(p)]!, from = -H[ax]! + Math.max(a * 2, bv * 2), long = 2 * H[ax]! - Math.max(a * 2, bv * 2) - Math.max(q * 2, bv * 2);
@@ -143,7 +153,7 @@ export function brush(g: Kit, s: SurfaceId, l: Luck, text: string, at: V3, right
 export function shard(g: Kit, s: SurfaceId, l: Luck, at: V3, r: V3, tint: number) {
   const b = batch(g, s), c = linear(tint), N = l.pick([4, 4, 5]), M = l.pick([3, N]), a0 = l(0, 6), tip = l(-0.3, 0.3), K = 2 / surfaceOf(s).tile, uo = l(), vo = l(), lo = Array.from({ length: N }, (_, i): V3 => { const a = a0 + ((i + l(-0.28, 0.28)) / N) * Math.PI * 2; return [at[0] + Math.cos(a) * r[0] * 0.6, at[1] - 0.012, at[2] + Math.sin(a) * r[2] * 0.6]; });
   const hi = Array.from({ length: M }, (_, i): V3 => { const a = a0 + 0.3 + ((i + l(-0.3, 0.3)) / M) * Math.PI * 2, x = Math.cos(a) * 0.46 + tip * 0.5, z = Math.sin(a) * 0.46; return [at[0] + x * r[0], at[1] + r[1] * (0.55 + x * tip * 2.4 + l(-0.16, 0.16)), at[2] + z * r[2]]; });
-  const tri = (p: V3, q: V3, t: V3) => { let nx = (q[1] - p[1]) * (t[2] - p[2]) - (q[2] - p[2]) * (t[1] - p[1]), ny = (q[2] - p[2]) * (t[0] - p[0]) - (q[0] - p[0]) * (t[2] - p[2]), nz = (q[0] - p[0]) * (t[1] - p[1]) - (q[1] - p[1]) * (t[0] - p[0]); const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L; const i = b.pos.length / 3; for (const v of [p, q, t]) vertex(b, v[0], v[1], v[2], nx, ny, nz, uo + (v[0] + v[1] * 0.6) * K, vo + (v[2] + v[1] * 0.6) * K, c); b.idx.push(i, i + 1, i + 2); };
+  const tri = (p: V3, q: V3, t: V3) => { let nx = (q[1] - p[1]) * (t[2] - p[2]) - (q[2] - p[2]) * (t[1] - p[1]), ny = (q[2] - p[2]) * (t[0] - p[0]) - (q[0] - p[0]) * (t[2] - p[2]), nz = (q[0] - p[0]) * (t[1] - p[1]) - (q[1] - p[1]) * (t[0] - p[0]); const L = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= L; ny /= L; nz /= L; const i = b.pos.length / 3; for (const v of [p, q, t]) vertex(b, v[0], v[1], v[2], nx, ny, nz, uo + (v[0] + v[1] * 0.6) * K, vo + (v[2] + v[1] * 0.6) * K, c); b.idx.push(i, i + 1, i + 2); };
   for (let i = 0; i < N; i++) { const j = (i + 1) % N, p = Math.floor((i * M) / N), q = Math.floor(((i + 1) * M) / N) % M; tri(lo[i]!, hi[p]!, lo[j]!); if (p !== q) tri(lo[j]!, hi[p]!, hi[q]!); } for (let i = 1; i < M - 1; i++) tri(hi[0]!, hi[i + 1]!, hi[i]!);
 }
 
