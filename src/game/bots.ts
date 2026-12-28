@@ -273,7 +273,7 @@ export class Squad implements Cast {
     this.now += dt; this.pathBudget = 2; this.barred(); const g = this.ground; g.now = this.now; g.legs = this.legs; g.physics = this.physics; g.gravity = this.gravity; g.paced = this.paced; g.moves = this.skill.moves;
     if (this.said.length) { const due = this.said.filter((w) => w.t <= this.now); this.said = this.said.filter((w) => w.t > this.now); for (const w of due) w.go(); }
     for (const p of this.people()) { if (p.decoy && p.decoy.until < this.now) p.decoy = null; if (!p.alive) for (const h of this.haunts) h.forget(p.id); }
-    for (const h of this.haunts) h.update(dt); this.keep(); if (this.skill.craft) this.hark(); this.nades(dt);
+    for (const h of this.haunts) h.update(dt); this.keep(); if (this.skill.listen) this.hark(); this.nades(dt);
     for (const a of [...this.people(), ...this.bots]) if (a.alive) { let p = this.past.get(a); if (!p) this.past.set(a, (p = new Past())); p.note(this.now, a.chest(this.h), a.vel); }
     for (const b of this.bots) {
       b.feet!.body.stout = this.rush ? FINAL.stamina : 1;
@@ -297,9 +297,9 @@ export class Squad implements Cast {
   private hark() {
     if (this.now < this.harked) return; this.harked = this.now + HARK;
     for (const p of this.people()) {
-      const team = p.team ? 0 : 1, c = this.craft(team); if (!c || !p.alive || Math.hypot(p.vel.x, p.vel.z) < LOUD) continue;
+      const team = p.team ? 0 : 1, ear = team === 1 || this.even ? this.skill.listen : 0; if (!ear || !p.alive || Math.hypot(p.vel.x, p.vel.z) < LOUD) continue;
       for (const b of this.bots) {
-        if (!b.alive || b.team !== team || b.target || this.now < b.blind || b.pos.distanceTo(p.pos) > FOOTFALL || Math.random() >= c.listen) continue;
+        if (!b.alive || b.team !== team || b.target || this.now < b.blind || b.pos.distanceTo(p.pos) > FOOTFALL || Math.random() >= ear) continue;
         const at = this.guess(b, p.pos); this.sights[team].set(p.id, { at, going: new THREE.Vector3(), t: this.now }); b.quarry = p.id; b.lost = { at, until: this.now + 5 }; b.mind = { at, until: this.now + 1.5 }; b.nextLook = 0;
       }
     }
