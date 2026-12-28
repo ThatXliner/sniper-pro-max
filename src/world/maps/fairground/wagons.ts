@@ -1,11 +1,12 @@
 import type { Kit } from "../../kit";
 import { flat } from "../../shapes";
-import { blend, lathe, luck, near, turned, type Luck } from "../../parts/hand";
-import { add, limb, rgb, skin, stick, type V2, type V3 } from "../../parts/mesh";
+import { blend, luck, near, turned, type Luck } from "../../parts/hand";
+import { add, rgb, skin, stick, type V2, type V3 } from "../../parts/mesh";
 import { potPlant, scrap, write } from "../../parts/odds";
 import { TAU, dim } from "./bends";
 import { casement } from "./windows";
 import { globe, notice } from "./toys";
+import { lathe, tube } from "./quick";
 
 /** The pay box and the showmen's living wagons, as seen. What's solid is in stands.ts. */
 const GOLD = 0xe0a63c, CREAM = 0xf4e8cc, INK = 0x2a2426, show = { solid: false, bevel: 0 } as const, loose = { solid: false, soup: false } as const;
@@ -57,14 +58,14 @@ export function trim(g: Kit, W: number, L: number, F: number, E: number, c1: num
   const b = -L, back = (u: number, y: number, o: number): V3 => [-u, y, b - o], sheet = (w: number, y0: number, y1: number, o: number, t: number) => flat(g, "enamel", [back(-w, y0, o), back(w, y0, o), back(w, y1, o), back(-w, y1, o)], t, false); casement(g, [0, F + 0.95, b - 0.002], Math.PI, 0.62, 0.7, { bars: [1, 1], sill: "cat", curtain: 0xc8503c }, l); for (const [y, h, w, o] of [[F + 0.87, 0.08, 1.3, 0.12], [F + 1.65, 0.06, 1.24, 0.1], [F + 1.71, 0.05, 1.32, 0.13]] as const) g.box("paint", 0, y, b - o / 2, w, h, o, { ...show, tint: GOLD }); for (const s of [-1, 1]) { g.box("enamel", s * 0.46, F + 0.95, b - 0.02, 0.27, 0.7, 0.04, { ...show, tint: c2 }); for (let i = 0; i < 6; i++) flat(g, "enamel", [back(s * 0.46 - 0.095, F + 1.0 + i * 0.1, 0.041), back(s * 0.46 + 0.095, F + 1.0 + i * 0.1, 0.041), back(s * 0.46 + 0.095, F + 1.045 + i * 0.1, 0.041), back(s * 0.46 - 0.095, F + 1.045 + i * 0.1, 0.041)], blend(c2, 0x1a1210, 0.5), false); }
   sheet(0.87, F + 0.18, F + 0.66, 0.012, GOLD); sheet(0.85, F + 0.2, F + 0.64, 0.014, pale); for (const [i, w] of ["BEWARE OF", "THE DUCK"].entries()) write(g, w, back(0, F + 0.52 - i * 0.2, 0.017), [-1, 0, 0], [0, 1, 0], 0.13, 0x7a2420, { middle: true, l, s: "enamel", thick: 0.021 });
   // a kettle and a bucket hung underneath, and a stovepipe with a hat on
-  const pipe: V3 = [0.45, E + 0.15, -1.9]; lathe(g, "enamel", pipe, [[0.12, 0.03], [0.075, 0.07], [0.07, 0.42], [0.08, 0.43], [0.08, 0.46], [0.066, 0.47], [0.064, 0.84]], { seg: 10, tint: (_, j) => dim([0.13, 0.125, 0.13], j > 4 ? 0.7 : 1.2) }); lathe(g, "enamel", [pipe[0], pipe[1] + 0.86, pipe[2]], [[0.15, 0], [0.15, 0.02], [0.03, 0.13], [0, 0.14]], { seg: 10, roll: 0.08, tint: 0x6a6664 }); for (let i = 0; i < 3; i++) stick(g, "enamel", [pipe[0] + Math.cos(i * 2.09) * 0.06, pipe[1] + 0.82, pipe[2] + Math.sin(i * 2.09) * 0.06], [pipe[0] + Math.cos(i * 2.09) * 0.09, pipe[1] + 0.9, pipe[2] + Math.sin(i * 2.09) * 0.09], 0.01, 0.01, INK); limb(g, "rubber", [[W * 0.2, E + 0.47, -1.2], pipe.map((v, i) => v + [0, 0.6, 0][i]!) as V3], () => 0.004, 3, { ...loose, crease: -1 });
+  const pipe: V3 = [0.45, E + 0.15, -1.9]; lathe(g, "enamel", pipe, [[0.12, 0.03], [0.075, 0.07], [0.07, 0.42], [0.08, 0.43], [0.08, 0.46], [0.066, 0.47], [0.064, 0.84]], { seg: 10, tint: (_, j) => dim([0.13, 0.125, 0.13], j > 4 ? 0.7 : 1.2) }); lathe(g, "enamel", [pipe[0], pipe[1] + 0.86, pipe[2]], [[0.15, 0], [0.15, 0.02], [0.03, 0.13], [0, 0.14]], { seg: 10, roll: 0.08, tint: 0x6a6664 }); for (let i = 0; i < 3; i++) stick(g, "enamel", [pipe[0] + Math.cos(i * 2.09) * 0.06, pipe[1] + 0.82, pipe[2] + Math.sin(i * 2.09) * 0.06], [pipe[0] + Math.cos(i * 2.09) * 0.09, pipe[1] + 0.9, pipe[2] + Math.sin(i * 2.09) * 0.09], 0.01, 0.01, INK); tube(g, "rubber", [[W * 0.2, E + 0.47, -1.2], pipe.map((v, i) => v + [0, 0.6, 0][i]!) as V3], () => 0.004, 3);
 }
 /** The week's washing along a line from `a` to `b`: a striped towel, a shirt, long johns, a sock and the other sock. Each hangs in folds that open towards the hem. 420 triangles. */
 export function washing(g: Kit, a: V3, b: V3, sag: number, c1: number, c2: number) {
   const L = Math.hypot(b[0] - a[0], b[2] - a[2]), ux = (b[0] - a[0]) / L, uz = (b[2] - a[2]) / L, l = luck(a, 104), on = (m: number, down: number, out: number): V3 => { const t = m / L; return [a[0] + ux * m + uz * out, a[1] + (b[1] - a[1]) * t - 4 * t * (1 - t) * sag - down, a[2] + uz * m - ux * out]; };
   const hang = (m: number, w: number, high: number, tint: (i: number, j: number) => V3, o: { top?: number; slide?: number; taper?: number; n?: number } = {}) => { const n = o.n ?? 8, s = l(0, 6), top = o.top ?? 0; skin(g, "cloth", Array.from({ length: n + 1 }, (_, i) => Array.from({ length: 5 }, (_, j): V3 => { const u = i / n - 0.5, v = 1 - j / 4, wide = w * (1 + (o.taper ?? 0) * v); return on(m + u * wide + (o.slide ?? 0) * v, top + high * v + (i % n ? 0.012 * Math.sin(u * 19 + s) * v : 0), (top + high * v) * 0.1 + Math.sin(u * 17 + s) * 0.034 * v ** 0.7 + 0.02 * v * Math.sin(v * 5 + s)); })), { ...loose, crease: 0, tint: (i, j) => { const c = tint(i, 4 - j), f = 0.86 + 0.16 * Math.sin((i / n) * 17 + s); return [c[0] * f, c[1] * f, c[2] * f]; } }); };
   // a hook on the corner of the wagon for the near end
-  limb(g, "enamel", [add(a, [0.52, -0.16, -0.2]), add(a, [0.1, 0.02, -0.04]), a, add(a, [-0.03, 0.07, 0.012])], () => 0.014, 5, { ...loose, crease: 0, cap: true, tint: 0x3a3634 });
+  tube(g, "enamel", [add(a, [0.52, -0.16, -0.2]), add(a, [0.1, 0.02, -0.04]), a, add(a, [-0.03, 0.07, 0.012])], () => 0.014, 5, { cap: true, tint: 0x3a3634 });
   const peg = (m: number) => { const p = on(m, 0.035, 0.012), q = on(m, -0.03, 0.006); stick(g, "wood", p, q, 0.014, 0.02, 0xd8b078); }, one = (c: number) => { const v = rgb(c); return () => v; }, A = rgb(c1), B = rgb(c2);
   hang(0.72, 0.62, 0.92, (_i, j) => (j % 2 ? A : B)); peg(0.45); peg(0.99);
   const shirt = 0x6f93b0; hang(1.55, 0.44, 0.62, one(shirt), { taper: 0.12 }); for (const e of [-1, 1]) { hang(1.55 + e * 0.27, 0.15, 0.4, one(blend(shirt, 0x203040, 0.12)), { top: 0.015, slide: e * 0.07, n: 3 }); peg(1.55 + e * 0.2); }

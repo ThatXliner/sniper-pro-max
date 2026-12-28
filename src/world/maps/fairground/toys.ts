@@ -1,8 +1,9 @@
 import type { Kit } from "../../kit";
 import { flat } from "../../shapes";
-import { blend, lathe, lump, luck, near, turned, uneven, type Luck } from "../../parts/hand";
-import { add, hash, limb, mix, rgb, stick, type V2, type V3 } from "../../parts/mesh";
+import { blend, luck, near, turned, uneven, type Luck } from "../../parts/hand";
+import { add, hash, mix, rgb, stick, type V2, type V3 } from "../../parts/mesh";
 import { scrap, star, write } from "../../parts/odds";
+import { lathe, lump, tube } from "./quick";
 
 /** Prizes, sweets and light bulbs. All only looked at: draw them on the kit that `seen` or `instead` hands you. `p` is what they stand on, and they look along +z of `yaw`. */
 const by = (c: V3, f: number): V3 => [c[0] * f, c[1] * f, c[2] * f];
@@ -25,14 +26,14 @@ export function toy(g: Kit, p: V3, yaw: number, s: number, l: Luck, tint = l.pic
   // arms hang, legs stick out at you with a pale sole
   for (const e of [-1, 1]) {
     const up = l.one(6) ? 0.5 : 0, hand = B([e * s * 0.47, s * (0.42 + up), s * (0.2 + up * 0.2)]);
-    limb(g, "cloth", [B([e * s * 0.27, s * 0.72, 0]), B([e * s * 0.43, s * (0.58 + up * 0.55), s * 0.09]), hand], (t) => s * mix(0.115, 0.1, t), 5, { solid: false, soup: false, crease: -0.4, cap: true, tint: () => fur });
-    const foot = B([e * s * 0.29, s * 0.13, s * 0.5]); limb(g, "cloth", [B([e * s * 0.2, s * 0.14, s * 0.1]), foot], () => s * 0.145, 8, { solid: false, soup: false, crease: -0.4, tint: () => fur }); lathe(g, "cloth", foot, [[s * 0.145, 0], [s * 0.1, s * 0.035], [0, s * 0.05]], { seg: 8, yaw, pitch: Math.PI / 2, tint: blend(tint, 0xf6e8cc, 0.62) });
+    tube(g, "cloth", [B([e * s * 0.27, s * 0.72, 0]), B([e * s * 0.43, s * (0.58 + up * 0.55), s * 0.09]), hand], (t) => s * mix(0.115, 0.1, t), 5, { cap: true, tint: () => fur });
+    const foot = B([e * s * 0.29, s * 0.13, s * 0.5]); tube(g, "cloth", [B([e * s * 0.2, s * 0.14, s * 0.1]), foot], () => s * 0.145, 8, { tint: () => fur }); lathe(g, "cloth", foot, [[s * 0.145, 0], [s * 0.1, s * 0.035], [0, s * 0.05]], { seg: 8, yaw, pitch: Math.PI / 2, tint: blend(tint, 0xf6e8cc, 0.62) });
   }
   const at = B([0, s * 1.05, s * 0.05]), head = turned(at, yaw + look, nod, lean * 1.6), H = head.put, face = { yaw: yaw + look, pitch: nod, roll: lean * 1.6 };
   lump(g, "cloth", at, [s * 0.32, s * 0.29, s * 0.28], (_, j) => by(fur, j ? 1 : 0.7), { ...face, seg: 9, rows: 4, whole: true });
   lump(g, "cloth", H([0, -s * 0.07, s * 0.22]), [s * 0.15, s * 0.115, s * 0.14], () => pale, { ...face, seg: 7, rows: 3, whole: true });
   for (const e of [-1, 1]) {
-    if (rabbit) { const flop = e > 0 && l.one(3), tip = flop ? H([e * s * 0.36, s * 0.42, s * 0.12]) : H([e * s * 0.19, s * 0.78, -s * 0.08]); limb(g, "cloth", [H([e * s * 0.12, s * 0.2, 0]), H([e * s * 0.17, s * 0.5, -s * 0.03]), tip], (t) => s * [0.055, 0.085, 0.03][Math.round(t * 2)]!, 5, { solid: false, soup: false, crease: -0.4, cap: true, tint: (i) => (i === 1 || i === 2 ? pale : fur) }); }
+    if (rabbit) { const flop = e > 0 && l.one(3), tip = flop ? H([e * s * 0.36, s * 0.42, s * 0.12]) : H([e * s * 0.19, s * 0.78, -s * 0.08]); tube(g, "cloth", [H([e * s * 0.12, s * 0.2, 0]), H([e * s * 0.17, s * 0.5, -s * 0.03]), tip], (t) => s * [0.055, 0.085, 0.03][Math.round(t * 2)]!, 5, { cap: true, tint: (i) => (i === 1 || i === 2 ? pale : fur) }); }
     else { lump(g, "cloth", H([e * s * 0.23, s * 0.21, 0]), [s * 0.115, s * 0.115, s * 0.06], () => fur, { ...face, seg: 7, rows: 2, whole: true }); scrap(g, [H([e * s * 0.23 - s * 0.055, s * 0.18, s * 0.062]), H([e * s * 0.23 + s * 0.055, s * 0.18, s * 0.062]), H([e * s * 0.23, s * 0.28, s * 0.05])], blend(tint, 0xf6e8cc, 0.62)); }
     // glass eyes, with a light in them. Now and then one has been a button for years
     const odd = e > 0 && l.one(7), r = s * (odd ? 0.05 : 0.036), q: V3 = [e * s * 0.115, s * 0.075, s * 0.25], ring = (x: number, y: number, k: number, z: number) => Array.from({ length: 6 }, (_, i) => H([q[0] + x + Math.cos(i * 1.0472) * k, q[1] + y + Math.sin(i * 1.0472) * k, q[2] + z])); flat(g, "enamel", ring(0, 0, r, 0.004), odd ? 0x9a2f28 : INK, false); flat(g, "enamel", ring(-r * 0.3, r * 0.35, r * 0.3, 0.007).slice(0, 4), 0xffffff, false);
@@ -49,7 +50,7 @@ export function balloon(g: Kit, p: V3, l: Luck, tint = l.pick(RUBBER), r = l(0.1
   lathe(g, "enamel", p, [[0, 0], [r * 0.12, 0.002], [r * 0.09, r * 0.1], [r * 0.62, r * 0.62], [r, r * 1.35], [r * 0.82, r * 2.02], [r * 0.4, r * 2.36], [0, r * 2.44]], { seg: 10, roll, pitch, yaw: l(0, 6), tint: (_, j) => (j < 3 ? by(c, 0.55) : by(c, [1, 1, 1, 0.82, 0.95, 1.12, 1.25, 1.3][j]!)) });
 }
 /** A bunch on strings. The strings are three-sided, because nobody has ever looked at the back of a string. */
-export function bunch(g: Kit, p: V3, n: number, up: number) { const l = luck(p, 61); for (let i = 0; i < n; i++) { const a = i * 2.4, r = 0.12 + Math.sqrt(i) * 0.2, q: V3 = [p[0] + Math.cos(a) * r, p[1] + up + 0.31 - r * 0.5 + (i % 3) * 0.2, p[2] + Math.sin(a) * r], bend = l(0.02, 0.06); balloon(g, q, l, RUBBER[(i + (p[0] > 0 ? 0 : 3)) % RUBBER.length]); limb(g, "rubber", [p, [mix(p[0], q[0], 0.4), mix(p[1], q[1], 0.45), mix(p[2], q[2], 0.4) + bend], q], () => 0.0032, 3, { solid: false, soup: false, crease: -1, tint: 0xf0e8dc }); } limb(g, "rubber", [[p[0], p[1] - 0.02, p[2]], [p[0], p[1] + 0.05, p[2]]], () => 0.022, 5, { solid: false, soup: false, crease: -1, cap: true, tint: 0xc8a878 }); }
+export function bunch(g: Kit, p: V3, n: number, up: number) { const l = luck(p, 61); for (let i = 0; i < n; i++) { const a = i * 2.4, r = 0.12 + Math.sqrt(i) * 0.2, q: V3 = [p[0] + Math.cos(a) * r, p[1] + up + 0.31 - r * 0.5 + (i % 3) * 0.2, p[2] + Math.sin(a) * r], bend = l(0.02, 0.06); balloon(g, q, l, RUBBER[(i + (p[0] > 0 ? 0 : 3)) % RUBBER.length]); tube(g, "rubber", [p, [mix(p[0], q[0], 0.4), mix(p[1], q[1], 0.45), mix(p[2], q[2], 0.4) + bend], q], () => 0.0032, 3, { tint: 0xf0e8dc }); } tube(g, "rubber", [[p[0], p[1] - 0.02, p[2]], [p[0], p[1] + 0.05, p[2]]], () => 0.022, 5, { cap: true, tint: 0xc8a878 }); }
 
 /** Spun sugar on a paper cone, held up by whatever `p` is. 120 triangles. */
 export function floss(g: Kit, p: V3, l: Luck, tint = l.pick([0xf29cc0, 0xf29cc0, 0x9ccbe8])) {
@@ -83,8 +84,8 @@ export function tin(g: Kit, p: V3, l: Luck, tint: number, over = false) {
 export function urn(g: Kit, p: V3, yaw: number, l: Luck, s = 1) {
   const P = turned(p, yaw).put, steel: V3 = [0.5, 0.51, 0.52], q = (r: number, y: number): V2 => [r * s, y * s];
   lathe(g, "enamel", p, [q(0.1, 0), q(0.1, 0.03), q(0.111, 0.055), q(0.108, 0.29), q(0.118, 0.297), q(0.118, 0.31), q(0.085, 0.338), q(0, 0.352)], { seg: 11, yaw, tint: (u, j) => by(steel, (0.72 + 0.5 * Math.abs(Math.sin(u * 9.42))) * (j === 4 || j === 5 ? 1.25 : 1)) });
-  lathe(g, "rubber", P([0, 0.35 * s, 0]), [[0.012 * s, 0], [0.022 * s, 0.02 * s], [0, 0.036 * s]], { seg: 6, tint: 0x3a3030 }); for (const e of [-1, 1]) limb(g, "rubber", [P([e * 0.108 * s, 0.25 * s, 0]), P([e * 0.15 * s, 0.24 * s, 0]), P([e * 0.15 * s, 0.17 * s, 0]), P([e * 0.108 * s, 0.16 * s, 0])], () => 0.008 * s, 4, { solid: false, soup: false, crease: -1, tint: 0x4a3a34 });
-  limb(g, "enamel", [P([0, 0.07 * s, 0.105 * s]), P([0, 0.07 * s, 0.155 * s]), P([0, 0.035 * s, 0.16 * s])], () => 0.011 * s, 5, { solid: false, soup: false, crease: -1, cap: true, tint: 0xc8a050 }); stick(g, "enamel", P([-0.028 * s, 0.092 * s, 0.14 * s]), P([0.028 * s, 0.092 * s, 0.14 * s]), 0.008, 0.008, 0x2a2624);
+  lathe(g, "rubber", P([0, 0.35 * s, 0]), [[0.012 * s, 0], [0.022 * s, 0.02 * s], [0, 0.036 * s]], { seg: 6, tint: 0x3a3030 }); for (const e of [-1, 1]) tube(g, "rubber", [P([e * 0.108 * s, 0.25 * s, 0]), P([e * 0.15 * s, 0.24 * s, 0]), P([e * 0.15 * s, 0.17 * s, 0]), P([e * 0.108 * s, 0.16 * s, 0])], () => 0.008 * s, 4, { tint: 0x4a3a34 });
+  tube(g, "enamel", [P([0, 0.07 * s, 0.105 * s]), P([0, 0.07 * s, 0.155 * s]), P([0, 0.035 * s, 0.16 * s])], () => 0.011 * s, 5, { cap: true, tint: 0xc8a050 }); stick(g, "enamel", P([-0.028 * s, 0.092 * s, 0.14 * s]), P([0.028 * s, 0.092 * s, 0.14 * s]), 0.008, 0.008, 0x2a2624);
   flat(g, "paint", [P([-0.045 * s, 0.19 * s, 0.116 * s]), P([0.045 * s, 0.19 * s, 0.116 * s]), P([0.045 * s, 0.235 * s, 0.116 * s]), P([-0.045 * s, 0.235 * s, 0.116 * s])], 0xf0e6cc, false); write(g, l.pick(["TEA", "TEA", "HOT"]), P([0, 0.2125 * s, 0.119 * s]), turned([0, 0, 0], yaw).way([1, 0, 0]), [0, 1, 0], 0.03 * s, 0x8a2f28, { middle: true });
 }
 /** A board with words on, hung on something that faces along +z of `yaw`. `lines` from the top down. */
@@ -95,7 +96,7 @@ export function notice(g: Kit, at: V3, yaw: number, lines: readonly string[], hi
 }
 /** A tin shade you can see up into, white inside, with its bulb hanging where a bulb would. `top` is the ceiling. 90 triangles. */
 export function shade(g: Kit, x: number, top: number, z: number, drop: number, r: number, tint: number, l: Luck) {
-  const y = top - drop, roll = l(-0.05, 0.05), o = { seg: 14, roll } as const; limb(g, "rubber", [[x, top, z], [x, y, z]], () => 0.008, 4, { solid: false, soup: false, crease: -1 }); lathe(g, "enamel", [x, top - 0.02, z], [[0.045, 0], [0.04, 0.02]], { seg: 8, tint: 0x3a3634 });
+  const y = top - drop, roll = l(-0.05, 0.05), o = { seg: 14, roll } as const; tube(g, "rubber", [[x, top, z], [x, y, z]], () => 0.008, 4); lathe(g, "enamel", [x, top - 0.02, z], [[0.045, 0], [0.04, 0.02]], { seg: 8, tint: 0x3a3634 });
   lathe(g, "enamel", [x, y, z], [[r, -0.2], [r * 0.93, -0.14], [r * 0.4, -0.045], [r * 0.24, -0.02], [r * 0.2, 0.03], [0, 0.035]], { ...o, tint });
   // the inside, wound the other way so it shows from below
   lathe(g, "enamel", [x, y, z], [[r * 0.22, -0.045], [r * 0.39, -0.055], [r * 0.92, -0.145], [r, -0.2]], { ...o, tint: 0xf0e6cc });

@@ -1,13 +1,14 @@
 import type { Kit } from "../../kit";
 import { flat, unseen } from "../../shapes";
-import { ball, hoop, loft, placed } from "../../parts/mesh";
+import { ball, hoop, loft } from "../../parts/mesh";
 import { tubeLight } from "../../parts/inside";
 import { paint, pole, solid, type V3 } from "../../parts/forms";
-import { instead, luck, seen } from "../../parts/hand";
+import { luck, seen } from "../../parts/hand";
 import { brim, chute, hat, lintel, mats, tower, type Tower } from "./skelter";
 import { car, kiosk, lantern, starry } from "./dodgems";
 import { globes } from "./toys";
 import { rail, takeoff } from "../../parts/ways";
+import { instead, placed } from "./quick";
 
 /** Rides. Each is drawn whole, round its own middle, and has something to stand on. */
 const TAU = Math.PI * 2, GOLD = 0xe0b04a, show = { solid: false, bevel: 0 } as const;
@@ -62,7 +63,7 @@ export function dodgem(k: Kit, x: number, y: number, z: number, yaw: number, tin
     const d = { solid: false } as const; loft(k, "tyre", [hoop(-1, 0.35, 0.1, 0.32, 0.1), hoop(-0.9, 0.56, 0.08, 0.34, 0.12), hoop(0.7, 0.6, 0.08, 0.34, 0.12), hoop(1.02, 0.34, 0.1, 0.32, 0.1)], { ...d, crease: 0.4, tint: 0x5a5a5a });
     loft(k, "paint", [hoop(-0.94, 0.38, 0.3, 0.72, 0.16), hoop(-0.66, 0.53, 0.28, 0.98, 0.2), hoop(-0.52, 0.53, 0.28, 0.98, 0.2)], { ...d, crease: 0.5, tint }); loft(k, "paint", [hoop(0.02, 0.54, 0.28, 0.72, 0.16), hoop(0.5, 0.52, 0.28, 0.66, 0.2), hoop(0.9, 0.3, 0.3, 0.48, 0.09)], { ...d, crease: 0.5, tint });
     for (const e of [-1, 1]) k.box("paint", e * 0.48, 0.3, -0.25, 0.1, 0.3, 0.6, { ...show, tint }); k.box("carpet", 0, 0.28, -0.3, 0.86, 0.14, 0.5, { ...show, tint: 0x4a2a26 }); k.box("carpet", 0, 0.42, -0.52, 0.8, 0.46, 0.08, { ...show, tint: 0x4a2a26 });
-    k.box("paint", 0, 0.58, 0.55, 0.14, 0.1, 0.8, { ...show, tint: CREAM }); for (const e of [-1, 1]) ball(k, "lampWarm", [e * 0.3, 0.5, 0.86], 0.065); k.cyl("enamel", 0, 0.74, -0.02, 0.17, 0.17, 0.03, 12, { ...show, pitch: 0.9, tint: 0x222222 });
+    k.box("paint", 0, 0.58, 0.55, 0.14, 0.1, 0.8, { ...show, tint: CREAM }); k.cyl("enamel", 0, 0.74, -0.02, 0.17, 0.17, 0.03, 12, { ...show, pitch: 0.9, tint: 0x222222 });
     k.cyl("paint", 0, 0.7, -0.84, 0.022, 0.022, roof - 0.72, 6, { solid: false, tint: 0xb8bcc0 }); k.box("lampCool", 0, roof - 0.06, -0.84, 0.05, 0.05, 0.16, show); }, (g) => car(g, n, tint, roof, luck([0, 0, 0], 90)));
     unseen(k, () => { k.slab("panel", -0.56, 0.56, 0, 0.66, -0.95, 0.95, { bevel: 0 }); k.slab("panel", -0.5, 0.5, 0.66, 0.96, -0.92, -0.5, { bevel: 0 }); });
   });

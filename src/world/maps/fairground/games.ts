@@ -1,16 +1,17 @@
 import type { Kit } from "../../kit";
 import { flat } from "../../shapes";
-import { lathe, luck, near, turned, type Luck } from "../../parts/hand";
-import { limb, mix, rgb, type V2, type V3 } from "../../parts/mesh";
+import { luck, near, turned, type Luck } from "../../parts/hand";
+import { mix, rgb, type V2, type V3 } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 import { TAU, barber, canopy, dim, ring, round, wrap } from "./bends";
 import { globe, jar, notice, toy } from "./toys";
+import { lathe, tube } from "./quick";
 
 /** The hoopla and the strength machine, as seen. What's solid is in stands.ts. */
-const GOLD = 0xe0a63c, CREAM = 0xf4e8cc, INK = 0x2a2426, loose = { solid: false, soup: false } as const, show = { solid: false, bevel: 0 } as const;
+const GOLD = 0xe0a63c, CREAM = 0xf4e8cc, INK = 0x2a2426, show = { solid: false, bevel: 0 } as const;
 
 /** A wooden hoop lying at `at`, tipped over by `tip`. 72 triangles. */
-export function band(g: Kit, at: V3, r: number, tint: number, yaw = 0, tip = 0) { const { put } = turned(at, yaw, tip); limb(g, "enamel", Array.from({ length: 12 }, (_, i): V3 => put([Math.cos((i / 11) * TAU) * r, 0.008, Math.sin((i / 11) * TAU) * r])), () => 0.009, 3, { ...loose, crease: -1, tint }); }
+export function band(g: Kit, at: V3, r: number, tint: number, yaw = 0, tip = 0) { const { put } = turned(at, yaw, tip); tube(g, "enamel", Array.from({ length: 12 }, (_, i): V3 => put([Math.cos((i / 11) * TAU) * r, 0.008, Math.sin((i / 11) * TAU) * r])), () => 0.009, 3, { tint }); }
 /** A goldfish in a bowl, going round. 110 triangles. */
 function bowl(g: Kit, p: V3, yaw: number, l: Luck) {
   const r = 0.115, y = 0.1; lathe(g, "enamel", p, [[0.06, 0], [0.09, 0.03], [r, 0.1], [0.098, 0.16]], { seg: 12, tint: (_, j) => dim([0.24, 0.5, 0.55], [0.7, 0.85, 1.05, 1.2][j]!) }); lathe(g, "enamel", p, [[0.098, 0.16], [0.075, 0.195], [0.088, 0.21], [0.07, 0.2], [0.09, 0.158], [0, 0.156]], { seg: 12, tint: (_, j) => (j > 4 ? [0.5, 0.78, 0.8] : [0.62, 0.72, 0.72]) });
@@ -44,8 +45,8 @@ export function strength(g: Kit, tints: readonly number[]) {
   for (const e of [-1, 1]) g.box("enamel", e * 0.243, 0.3, -0.35, 0.012, 5.15, 0.012, { ...show, tint: 0x9aa0a4 }); g.box("enamel", 0, 2.53, -0.35, 0.54, 0.045, 0.045, { solid: false, bevel: 0.01, tint: 0x2f3438 }); lathe(g, "enamel", [0, 2.5525, -0.325], [[0.05, 0], [0.045, 0.02], [0, 0.026]], { seg: 9, pitch: Math.PI / 2, tint: 0xc23a30 });
   flat(g, "enamel", [[-0.2, 0.28, z], [0.2, 0.28, z], [0.2, 0.62, z], [-0.2, 0.62, z]], INK, false); write(g, "HIT", [0, 0.53, z + 0.003], [1, 0, 0], [0, 1, 0], 0.11, 0xffe0a0, { middle: true, l }); flat(g, "enamel", [[-0.07, 0.42, z + 0.003], [0, 0.31, z + 0.003], [0.07, 0.42, z + 0.003]], 0xffe0a0, false);
   // the pad on its spring, a worn patch where people stand, and the stripes round the edge
-  limb(g, "enamel", Array.from({ length: 19 }, (_, i): V3 => [Math.cos(i * 1.05) * 0.14, 0.185 + (i / 18) * 0.075, 0.35 + Math.sin(i * 1.05) * 0.14]), () => 0.011, 3, { ...loose, crease: -1, tint: 0x8a9094 }); lathe(g, "rubber", [0, 0.24, 0.35], [[0.2, 0], [0.205, 0.03], [0.19, 0.06], [0, 0.066]], { seg: 14, tint: (_, j) => (j > 2 ? [0.75, 0.7, 0.68] : [0.4, 0.38, 0.38]) }); flat(g, "enamel", [[-0.6, 0.1835, 0.68], [0.6, 0.1835, 0.68], [0.6, 0.1835, 0.62], [-0.6, 0.1835, 0.62]], GOLD, false);
+  tube(g, "enamel", Array.from({ length: 19 }, (_, i): V3 => [Math.cos(i * 1.05) * 0.14, 0.185 + (i / 18) * 0.075, 0.35 + Math.sin(i * 1.05) * 0.14]), () => 0.011, 3, { tint: 0x8a9094 }); lathe(g, "rubber", [0, 0.24, 0.35], [[0.2, 0], [0.205, 0.03], [0.19, 0.06], [0, 0.066]], { seg: 14, tint: (_, j) => (j > 2 ? [0.75, 0.7, 0.68] : [0.4, 0.38, 0.38]) }); flat(g, "enamel", [[-0.6, 0.1835, 0.68], [0.6, 0.1835, 0.68], [0.6, 0.1835, 0.62], [-0.6, 0.1835, 0.62]], GOLD, false);
   // the mallet, bound with iron, left leaning
-  const top: V3 = [0.78, 1.05, -0.32], foot: V3 = [0.47, 0.3, 0.2]; limb(g, "enamel", [[mix(foot[0], top[0], -0.08), mix(foot[1], top[1], -0.08), mix(foot[2], top[2], -0.08)], foot, [mix(foot[0], top[0], 0.5) + 0.01, mix(foot[1], top[1], 0.5) - 0.012, mix(foot[2], top[2], 0.5)], top], (t) => mix(0.026, 0.02, t), 6, { ...loose, crease: 0, cap: true, tint: 0xd0a468 }); const yaw = 0.6; lathe(g, "wood", turned([0.47, 0.3, 0.2], yaw).put([0, 0, -0.17]), [[0, 0], [0.095, 0], [0.108, 0.02], [0.112, 0.17], [0.108, 0.32], [0.095, 0.34], [0, 0.34]], { seg: 12, yaw, pitch: Math.PI / 2, tint: (_, j) => (j < 2 || j > 4 ? [0.72, 0.56, 0.38] : [0.6, 0.4, 0.24]) }); for (const q of [0.05, 0.26]) lathe(g, "enamel", turned([0.47, 0.3, 0.2], yaw).put([0, 0, -0.17 + q]), [[0.11, 0], [0.118, 0.004], [0.118, 0.036], [0.11, 0.04]], { seg: 12, yaw, pitch: Math.PI / 2, tint: 0x4a4e52 });
+  const top: V3 = [0.78, 1.05, -0.32], foot: V3 = [0.47, 0.3, 0.2]; tube(g, "enamel", [[mix(foot[0], top[0], -0.08), mix(foot[1], top[1], -0.08), mix(foot[2], top[2], -0.08)], foot, [mix(foot[0], top[0], 0.5) + 0.01, mix(foot[1], top[1], 0.5) - 0.012, mix(foot[2], top[2], 0.5)], top], (t) => mix(0.026, 0.02, t), 6, { cap: true, tint: 0xd0a468 }); const yaw = 0.6; lathe(g, "wood", turned([0.47, 0.3, 0.2], yaw).put([0, 0, -0.17]), [[0, 0], [0.095, 0], [0.108, 0.02], [0.112, 0.17], [0.108, 0.32], [0.095, 0.34], [0, 0.34]], { seg: 12, yaw, pitch: Math.PI / 2, tint: (_, j) => (j < 2 || j > 4 ? [0.72, 0.56, 0.38] : [0.6, 0.4, 0.24]) }); for (const q of [0.05, 0.26]) lathe(g, "enamel", turned([0.47, 0.3, 0.2], yaw).put([0, 0, -0.17 + q]), [[0.11, 0], [0.118, 0.004], [0.118, 0.036], [0.11, 0.04]], { seg: 12, yaw, pitch: Math.PI / 2, tint: 0x4a4e52 });
   notice(g, [-0.02, 0.06, 0.702], 0, ["1 GO 1 - RING IT AND WIN"], 0.055, CREAM, 0x8a2f28, { l });
 }

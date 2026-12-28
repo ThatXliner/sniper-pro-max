@@ -2,7 +2,7 @@ import type { Kit, MapPlan } from "../kit";
 import { building, mass, STYLES, type Built, type Style } from "../parts/buildings";
 import { beam, paint, pole, type V2, type V3 } from "../parts/forms";
 import { broadleaf, tufts } from "../parts/green";
-import { instead, luck, seen } from "../parts/hand";
+import { luck, seen } from "../parts/hand";
 import { ground, hemIn, horizon, smooth } from "../parts/ground";
 import { item, poster, signboard } from "../parts/inside";
 import { MOODS } from "../parts/moods";
@@ -13,10 +13,11 @@ import { bale, barriers, bench, campfire, crates, fence, level, tent } from "../
 import { CREAM, HELTER, MUSTARD, NAVY, RED, TEAL, dodgems, helter, tentTop } from "./fairground/rides";
 import { balloons, booth, bunting, cableRun, festoon, hoopla, living, machine, payBox, roped, striker } from "./fairground/stands";
 import { gallopers } from "./fairground/gallopers";
-import { afar, cull } from "./fairground/afar";
+import { afar, away, cull, sides } from "./fairground/afar";
 import { flames, prizes, tea } from "./fairground/indoors";
 import { washing } from "./fairground/wagons";
 import { globe, shade } from "./fairground/toys";
+import { instead } from "./fairground/quick";
 
 /*
  * A travelling fair on the village green, the last night before it moves on.
@@ -88,7 +89,7 @@ function parked(k: Kit, x: number, z: number, turn: number, make: () => void, ac
 function yard(k: Kit) {
   living(k, -0.4, 28.6, Math.PI / 2, plan.by(0x2c5a52, 0x8c3a34), CREAM); living(k, -11.6, 28.4, -Math.PI / 2, plan.by(0xb87a2a, 0x3a5a8a), plan.by(0x7a2a28, 0xe0b04a)); parked(k, 10.6, 28.2, 0.06, () => van(k, [10.6, 0, 28.2], Math.PI / 2 + 0.06, { tint: 0xe8dcc0, camper: true }), true); parked(k, 16.4, 28.6, 0.1, () => van(k, [16.4, 0, 28.6], -Math.PI / 2 + 0.1, { tint: 0x7a9a94 }), true);
   const f = level(), tint = plan.by(0xd8b890, 0xb8c4c0); // the boards touch, so their edges, their feet and their backs aren't drawn
-  const boards = (...line: V2[]) => { const along = line[0]![0] === line[1]![0], at = line[0]![along ? 0 : 1], out = Math.sign(at); cull(k, () => plainly(k, () => fence(k, f, line, { kind: "board", h: 2.2, tint })), (nx, ny, nz, x, y, z) => { const n = along ? nx : nz, q = along ? x : z; return ny < -0.9 || n * out > 0.9 || (Math.abs(q - at) > 0.02 && y < 2.1 && Math.abs(along ? nz : nx) > 0.9); }); };
+  const boards = (...line: V2[]) => { const along = line[0]![0] === line[1]![0], at = line[0]![along ? 0 : 1], out = Math.sign(at); sides(k, () => fence(k, f, line, { kind: "board", h: 2.2, tint }), (nx, ny, nz, x, y, z) => { const n = along ? nx : nz, q = along ? x : z; return ny < -0.9 || n * out > 0.9 || (Math.abs(q - at) > 0.02 && y < 2.1 && Math.abs(along ? nz : nx) > 0.9); }); };
   boards([-W, END], [-1.8, END]); boards([1.8, END], [W, END]); boards([W, END], [W, 0]); boards([-W, 21], [-W, END]); boards([-W, 8], [-W, 10.7]); fence(k, f, [[-1.8, END], [1.8, END]], { kind: "iron", h: 2 });
   for (const e of [-1, 1]) { k.box("siding", e * 1.9, 0, END - 0.1, 0.5, 4, 0.5, { tint: CREAM }); instead(k, () => { for (let y = 0.4; y < 4; y += 0.45) k.box("lampWarm", e * 1.9, y, END - 0.38, 0.09, 0.09, 0.06, { solid: false, bevel: 0 }); }, (g) => { for (let y = 0.4; y < 4; y += 0.45) globe(g, [e * 1.9, y + 0.045, END - 0.39], 0.05, [0, 0, -1]); }); } k.box("paint", 0, 3.7, END - 0.1, 5, 0.9, 0.3, { tint: plan.by(RED, TEAL) }); k.lamp([0, 2.6, END - 2], 0xffc070, 12, 9);
   item(k, "hay", -17.4, 0, 33.7, Math.PI); item(k, "crates", 7.6, 0, 33.7, Math.PI); item(k, "sacks", -6.6, 0, 33.7, Math.PI); k.prop("wooden_picnic_table", 13.6, 0, 32, Math.PI / 2); k.prop("old_tyre", 18.4, 0, 31.6, 0.2); k.prop("metal_jerrycan", 17.9, 0, 32.1, 0.6); roped(k, () => tent(k, [-18.4, 0, 25.2], Math.PI / 2 + 0.2, { kind: "ridge" })); k.prop("wooden_crate_02", -16, 0, 24, 0.3); bale(k, [-7, 0, 24.4], 0.2, "square"); bale(k, [-7, 0.45, 24.45], 0.1, "square"); bale(k, [-6, 0, 24.3], 0, "square"); cull(k, () => crates(k, [4.6, 0, 27.4], 0.4, 3), (_x, ny, _z, _u, y) => ny < -0.9 && y < 1.2); festoon(k, [-8.4, 3.2, 28.4], [-3.4, 3.2, 28.6], 10, 0.4, 9); festoon(k, [2.8, 3.2, 28.6], [8, 2.5, 28.2], 10, 0.4, 9);
@@ -110,13 +111,11 @@ function middle(k: Kit) {
   signboard({ k, side: "x+", at: -7.28 }, "DODGEMS", 4.6, ROOF + 0.16, 0.5, { board: paint("paint", NAVY) }); signboard({ k, side: "x+", at: -7.28 }, "DODGEMS", -4.6, ROOF + 0.16, 0.5, { board: paint("paint", NAVY) });
   // the village the fair has come to
   // nobody can get round behind these houses, so their backs aren't drawn, and from here nobody can see a rounded edge
-  for (const s of [-1, 1]) { for (const [z0, z1, style] of [[-30, -20, "cottage"], [-15, -4, "timbered"], [2, 12, "cottage"], [18, 29, "timbered"]] as const) afar(k, () => plainly(k, () => mass(k, { x0: s > 0 ? 40 : -50, x1: s > 0 ? 50 : -40, z0: z0 + s * 3, z1: z1 + s * 3, style, floors: 2, faces: [s > 0 ? "x-" : "x+", "z-", "z+"], ridge: "z", lit: 0.5 })), 0.12); for (const x of [-26, 14]) afar(k, () => plainly(k, () => mass(k, { x0: x, x1: x + 13, z0: s > 0 ? 58 : -67, z1: s > 0 ? 67 : -58, style: "cottage", floors: 2, faces: [s > 0 ? "z-" : "z+", "x-", "x+"], ridge: "x", lit: 0.5 })), 0.12); }
-  church(k, -16, 74); const trees: [number, number][] = [[27, -34], [28, -10], [30, 14], [26, 32], [-28, -36], [-29, -18], [-27, 14], [-30, 33], [-8, 44], [9, 47], [24, 45], [-24, 48], [6, -46], [-12, -45], [22, -48], [34, 34], [-36, 2], [36, -22]]; for (const [x, z] of trees) afar(k, () => broadleaf(k, [x, 0, z], { h: k.rand(9, 14) }), 0);
-  for (const [x, z, a] of [[25, 6, 0.1], [25.4, -16, 3.1], [-25.2, 27, 0.05], [-25, -28, 3.2]] as const) afar(k, () => plainly(k, () => boxTruck(k, [x, 0, z], a, { tint: k.pick([RED, NAVY, MUSTARD]), box: 0xe8dcc0 })), 0.07); tufts(k, land, [-40, 40], [-55, 55], 900, { size: 0.8, ok: (x, z) => Math.abs(x) > W + 0.4 || Math.abs(z) > END + 0.4 }); tufts(k, land, [-20, 20], [-33, 33], 260, { size: 0.55, ok: (x, z) => Math.abs(z) > 22 && Math.abs(x) > 3 });
+  afar(k, () => sides(k, () => { for (const s of [-1, 1]) { for (const [z0, z1, style] of [[-30, -20, "cottage"], [-15, -4, "timbered"], [2, 12, "cottage"], [18, 29, "timbered"]] as const) mass(k, { x0: s > 0 ? 40 : -50, x1: s > 0 ? 50 : -40, z0: z0 + s * 3, z1: z1 + s * 3, style, floors: 2, faces: [s > 0 ? "x-" : "x+", "z-", "z+"], ridge: "z", lit: 0.5 }); for (const x of [-26, 14]) mass(k, { x0: x, x1: x + 13, z0: s > 0 ? 58 : -67, z1: s > 0 ? 67 : -58, style: "cottage", floors: 2, faces: [s > 0 ? "z-" : "z+", "x-", "x+"], ridge: "x", lit: 0.5 }); } }, away), 0.12);
+  church(k, -16, 74); const trees: [number, number][] = [[27, -34], [28, -10], [30, 14], [26, 32], [-28, -36], [-29, -18], [-27, 14], [-30, 33], [-8, 44], [9, 47], [24, 45], [-24, 48], [6, -46], [-12, -45], [22, -48], [34, 34], [-36, 2], [36, -22]]; afar(k, () => { for (const [x, z] of trees) broadleaf(k, [x, 0, z], { h: k.rand(9, 14) }); }, 0);
+  afar(k, () => sides(k, () => { for (const [x, z, a] of [[25, 6, 0.1], [25.4, -16, 3.1], [-25.2, 27, 0.05], [-25, -28, 3.2]] as const) boxTruck(k, [x, 0, z], a, { tint: k.pick([RED, NAVY, MUSTARD]), box: 0xe8dcc0 }); }, () => false), 0.07); tufts(k, land, [-40, 40], [-55, 55], 900, { size: 0.8, ok: (x, z) => Math.abs(x) > W + 0.4 || Math.abs(z) > END + 0.4 }); tufts(k, land, [-20, 20], [-33, 33], 260, { size: 0.55, ok: (x, z) => Math.abs(z) > 22 && Math.abs(x) > 3 });
   afar(k, () => horizon(k, "hills", { r: 170, tint: 0xa8b8a0 }), 0); hemIn(k, [-W - 0.15, W + 0.15], [-END - 0.15, END + 0.15], 28, -2);
 }
-/** Builds with every edge left sharp, for what's only ever seen from a long way off. What's solid is the same either way. */
-function plainly(k: Kit, make: () => void) { const { box } = k; k.box = (s, x, y, z, w, h, d, o) => box.call(k, s, x, y, z, w, h, d, { ...o, bevel: 0 }); try { make(); } finally { k.box = box; } }
 /** The church over the roofs to the south, so there's always a south. */
 function church(k: Kit, x: number, z: number) { k.box("castle", x, 0, z, 7, 17, 7, { bevel: 0.05, solid: false }); k.cyl("slate", x, 17, z, 5, 0.05, 13, 4, { solid: false, yaw: Math.PI / 4 }); k.box("castle", x + 14, 0, z, 21, 8, 9, { bevel: 0, solid: false }); for (const y of [4, 11]) k.box("winWarm", x, y, z - 3.52, 1.2, 2.6, 0.04, { solid: false, bevel: 0 }); for (let i = 0; i < 4; i++) k.box("winWarm", x + 7 + i * 4.4, 2.6, z - 4.52, 1.3, 3.2, 0.04, { solid: false, bevel: 0 }); }
 

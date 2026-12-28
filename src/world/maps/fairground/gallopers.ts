@@ -1,11 +1,12 @@
 import type { Kit } from "../../kit";
 import { flat } from "../../shapes";
-import { blend, instead, lathe, luck, near, type Luck } from "../../parts/hand";
-import { add, limb, loft, mix, noise, placed, rgb, skin, stick, type V2, type V3 } from "../../parts/mesh";
+import { blend, luck, near, type Luck } from "../../parts/hand";
+import { add, loft, mix, noise, rgb, skin, stick, type V2, type V3 } from "../../parts/mesh";
 import { duck, write } from "../../parts/odds";
 import { carousel } from "../../parts/yard";
 import { TAU, dim, ring, rosette, wrap } from "./bends";
 import { globe } from "./toys";
+import { instead, lathe, placed, tube } from "./quick";
 
 /** The gallopers: the shared `carousel` for feet and bullets, and these in its place to look at. Everything stands where it stood. */
 const GOLD = 0xe0a63c, BLUE = 0x2f5f7f, INK = 0x1c1512, R = 4.4, loose = { solid: false, soup: false, crease: -0.5 } as const;
@@ -40,13 +41,13 @@ function horse(g: Kit, p: V3, yaw: number, c: Coat, n: number) {
     // legs, no two gaits the same: thigh, knee, fetlock, hoof
     const kick = l(-0.05, 0.05), legs: [number, V2[]][] = [[-1, [[0.27, 0.98], [0.47, 0.83 + kick], [0.4, 0.62], [0.43, 0.53]]], [1, [[0.25, 0.98], [0.42, 0.74 - kick], [0.62, 0.6], [0.69, 0.55]]], [-1, [[-0.42, 1], [-0.37, 0.8], [-0.56, 0.62 + kick], [-0.66, 0.47]]], [1, [[-0.42, 1], [-0.3, 0.78], [-0.44, 0.58], [-0.46, 0.41 + kick]]]];
     for (const [e, line] of legs) {
-      const at = line.map(([z, y], i): V3 => [e * [0.055, 0.1, 0.092, 0.09][i]!, y, z]), r = line[0]![0] < 0 ? [0.098, 0.066, 0.036, 0.032] : [0.085, 0.05, 0.033, 0.03]; limb(g, "paint", at, (t) => r[Math.round(t * 3)]!, 6, { ...loose, tint: (_, j) => (j > 1 && c.how === "socks" ? white : j > 2 && !zebra ? dark : zebra && j % 2 ? dim(rgb(INK), 1.4) : dim(paint(at[j]!, 1), 0.92)) });
+      const at = line.map(([z, y], i): V3 => [e * [0.055, 0.1, 0.092, 0.09][i]!, y, z]), r = line[0]![0] < 0 ? [0.098, 0.066, 0.036, 0.032] : [0.085, 0.05, 0.033, 0.03]; tube(g, "paint", at, (t) => r[Math.round(t * 3)]!, 6, { tint: (_, j) => (j > 1 && c.how === "socks" ? white : j > 2 && !zebra ? dark : zebra && j % 2 ? dim(rgb(INK), 1.4) : dim(paint(at[j]!, 1), 0.92)) });
       const [a, b] = [at[2]!, at[3]!], pitch = Math.atan2(b[2] - a[2], -(b[1] - a[1])); lathe(g, "enamel", b, [[0, -0.075], [0.047, -0.072], [0.034, 0.012]], { seg: 6, pitch: -pitch, tint: n === 5 ? GOLD : 0x3a2c28 });
     }
     // a mane carved in curls that fall to one side, and one over the eyes
-    const side = n % 2 ? 1 : -1, hair = rgb(c.mane), lock = (z: number, y: number, long: number, out: number, back: number, f: number) => limb(g, "paint", [[-side * 0.012, y, z], [side * out * 0.75, y - long * 0.12, z - back * 0.35], [side * out, y - long * 0.62, z - back * 0.7], [side * out * 0.8, y - long, z - back * 0.3]], (t) => [0.045, 0.062, 0.046, 0.006][Math.round(t * 3)]!, 5, { ...loose, tint: (i, j) => dim(hair, f * (i % 2 ? 1.12 : 0.75) * (j === 3 ? 0.7 : 1)) });
-    for (let i = 0; i < 6; i++) { const t = 6.35 + i * 0.68, top = girth(t, 0.97, 4)[1]!; lock(top[2], top[1], 0.29 - i * 0.02, 0.14 - i * 0.012, l(0.08, 0.14), l(0.88, 1.1)); } limb(g, "paint", [[0, 1.685, 0.57], [side * 0.02, 1.7, 0.66], [side * 0.03, 1.61, 0.745]], (t) => [0.03, 0.034, 0.005][Math.round(t * 2)]!, 5, { ...loose, tint: () => hair });
-    const flick = l(-0.09, 0.09); limb(g, "paint", [[0, 1.1, -0.55], [flick * 0.3, 1.155, -0.655], [flick * 0.7, 1.09, -0.755], [flick, 0.95, -0.8], [flick * 1.5, 0.76, -0.815], [flick, 0.6, -0.89]], (t) => [0.03, 0.045, 0.058, 0.068, 0.052, 0.005][Math.round(t * 5)]!, 6, { ...loose, tint: (i, j) => dim(hair, (i % 2 ? 1.15 : 0.75) * (j > 2 ? 0.85 : 1)) });
+    const side = n % 2 ? 1 : -1, hair = rgb(c.mane), lock = (z: number, y: number, long: number, out: number, back: number, f: number) => tube(g, "paint", [[-side * 0.012, y, z], [side * out * 0.75, y - long * 0.12, z - back * 0.35], [side * out, y - long * 0.62, z - back * 0.7], [side * out * 0.8, y - long, z - back * 0.3]], (t) => [0.045, 0.062, 0.046, 0.006][Math.round(t * 3)]!, 5, { tint: (i, j) => dim(hair, f * (i % 2 ? 1.12 : 0.75) * (j === 3 ? 0.7 : 1)) });
+    for (let i = 0; i < 6; i++) { const t = 6.35 + i * 0.68, top = girth(t, 0.97, 4)[1]!; lock(top[2], top[1], 0.29 - i * 0.02, 0.14 - i * 0.012, l(0.08, 0.14), l(0.88, 1.1)); } tube(g, "paint", [[0, 1.685, 0.57], [side * 0.02, 1.7, 0.66], [side * 0.03, 1.61, 0.745]], (t) => [0.03, 0.034, 0.005][Math.round(t * 2)]!, 5, { tint: () => hair });
+    const flick = l(-0.09, 0.09); tube(g, "paint", [[0, 1.1, -0.55], [flick * 0.3, 1.155, -0.655], [flick * 0.7, 1.09, -0.755], [flick, 0.95, -0.8], [flick * 1.5, 0.76, -0.815], [flick, 0.6, -0.89]], (t) => [0.03, 0.045, 0.058, 0.068, 0.052, 0.005][Math.round(t * 5)]!, 6, { tint: (i, j) => dim(hair, (i % 2 ? 1.15 : 0.75) * (j > 2 ? 0.85 : 1)) });
     // ears, eyes with lids, nostrils and a mouth that's been open since 1911
     for (const e of [-1, 1]) {
       lathe(g, "paint", [e * 0.042, 1.67, 0.545], [[0.024, 0], [0.026, 0.04], [0, 0.115]], { seg: 5, roll: -e * 0.28, pitch: l(-0.35, 0.1), tint: (u, j) => (j === 1 && u > 0.1 && u < 0.4 ? dim(dark, 0.8) : zebra ? hide : dim(hide, 0.95)) });
@@ -54,14 +55,14 @@ function horse(g: Kit, p: V3, yaw: number, c: Coat, n: number) {
       eye(0.03, 0.021, 0.004, zebra ? 0xf4ecdc : blend(c.hide, 0x201418, 0.8)); eye(0.021, 0.016, 0.006, 0x3a1c10); eye(0.006, 0.006, 0.0075, 0xffffff, 0.006, 0.006);
       const nose = (z: number, y: number, a: number, b: number): V3[] => { const q: V3[] = [[e * 0.044, y + b, z - a], [e * 0.047, y, z + a], [e * 0.044, y - b, z - a * 0.4]]; return e < 0 ? q : q.reverse(); }; flat(g, "enamel", nose(0.885, 1.375, 0.012, 0.012), INK, false); stick(g, "enamel", [e * 0.04, 1.335, 0.868], [e * 0.041, 1.372, 0.832], 0.006, 0.006, 0x7a2a2a);
       // reins, and a rosette where they meet the bridle
-      limb(g, "enamel", [[e * 0.052, 1.39, 0.83], [e * 0.14, 1.27, 0.5], [e * 0.1, 1.27, 0.2]], () => 0.0075, 3, { ...loose, tint: c.cloth }); lathe(g, "enamel", [e * 0.066, 1.655, 0.645], [[0.024, 0], [0.014, 0.014], [0, 0.016]], { seg: 6, roll: -e * 1.5, tint: GOLD });
+      tube(g, "enamel", [[e * 0.052, 1.39, 0.83], [e * 0.14, 1.27, 0.5], [e * 0.1, 1.27, 0.2]], () => 0.0075, 3, { tint: c.cloth }); lathe(g, "enamel", [e * 0.066, 1.655, 0.645], [[0.024, 0], [0.014, 0.014], [0, 0.016]], { seg: 6, roll: -e * 1.5, tint: GOLD });
     }
     strap(g, 12.7, 0.34, 1.08, c.cloth); strap(g, 10.35, 0.22, 1.06, c.cloth); strap(g, 6.15, 0.3, 1.05, c.cloth); strap(g, 4.25, 0.3, 1.04, 0x5a3426);
     // a cloth over its back with a gold hem, its name on, and a saddle with a lip each end
     const back = (z: number, a: number, out: number): V3 => { const q = girth(z < -0.06 ? 3 + (z + 0.28) / 0.22 : 4 + (z + 0.06) / 0.22, 1, 4), w = q[0]![0], mid = q[0]![1], h = q[1]![1] - mid; return [Math.sin(a) * (w + out), mid + Math.cos(a) * (h + out), z]; };
     const drape = (z0: number, z1: number, span: number, out: number, rows: number, tint: (i: number, j: number) => V3, lip = 0) => { const P = Array.from({ length: 9 }, (_, i) => Array.from({ length: rows + 1 }, (_, j) => { const t = j / rows, up = lip * (2 * t - 1) ** 2 * Math.max(0, 1 - (Math.abs(i - 4) / 3) ** 2); return back(mix(z0, z1, t), (i / 4 - 1) * span, out + up); })); skin(g, "enamel", P, { ...loose, tint, flip: true, sharp: true }); }, cl = rgb(c.cloth), gold = rgb(GOLD);
     drape(-0.27, 0.15, 1.72, 0.012, 3, (i, j) => (i === 0 || i === 7 ? gold : j === 0 || j === 2 ? dim(cl, 0.7) : cl)); drape(-0.2, 0.09, 1.1, 0.03, 4, (i, j) => dim(rgb(0x7a4426), (j === 0 || j === 3 ? 1.35 : 0.9) * (i === 0 || i === 7 ? 0.7 : 1)), 0.055);
-    for (const e of [-1, 1]) { write(g, c.name, [e * 0.18, 1.045, -0.06], [0, 0, -e], [e * 0.12, 0.99, 0], 0.062, c.how === "socks" ? 0xfff4d8 : 0xffe9b0, { l, middle: true, s: "enamel", thick: 0.011 }); stick(g, "enamel", [e * 0.183, 1, 0.075], [e * 0.2, 0.8, 0.08], 0.016, 0.006, 0x5a3426); limb(g, "enamel", [[e * 0.2, 0.81, 0.08], [e * 0.2, 0.745, 0.035], [e * 0.2, 0.745, 0.125], [e * 0.2, 0.81, 0.08]], () => 0.007, 3, { ...loose, tint: GOLD }); }
+    for (const e of [-1, 1]) { write(g, c.name, [e * 0.18, 1.045, -0.06], [0, 0, -e], [e * 0.12, 0.99, 0], 0.062, c.how === "socks" ? 0xfff4d8 : 0xffe9b0, { l, middle: true, s: "enamel", thick: 0.011 }); stick(g, "enamel", [e * 0.183, 1, 0.075], [e * 0.2, 0.8, 0.08], 0.016, 0.006, 0x5a3426); tube(g, "enamel", [[e * 0.2, 0.81, 0.08], [e * 0.2, 0.745, 0.035], [e * 0.2, 0.745, 0.125], [e * 0.2, 0.81, 0.08]], () => 0.007, 3, { tint: GOLD }); }
     if (n === 7) duck(g, [0, 1.215, -0.06], 0, 1.7);
     // the pole, twisted brass above and worn bright where hands go
     const y0 = 0.35 - p[1], P: V3[][] = Array.from({ length: 6 }, (_, i) => Array.from({ length: 6 }, (_, j): V3 => { const t = j / 5, a = (i / 6) * TAU + t * 5, r = i % 2 ? 0.026 : 0.018; return [Math.cos(a) * r, mix(1.18, y0 + 3.07, t), 0.05 + Math.sin(a) * r]; })); skin(g, "enamel", P.reverse(), { ...loose, closed: true, tint: (i, j) => dim(gold, (i % 2 ? 1.25 : 0.6) * (j < 3 ? 1.12 : 0.85)) }); lathe(g, "enamel", [0, y0, 0.05], [[0.05, 0], [0.045, 0.018], [0.02, 0.03], [0.02, 0.87 - y0]], { seg: 6, tint: (_, j) => dim(gold, j ? 0.85 : 0.5) });

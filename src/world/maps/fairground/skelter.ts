@@ -1,10 +1,11 @@
 import type { Kit } from "../../kit";
 import { flat } from "../../shapes";
-import { blend, lathe, luck, near, turned } from "../../parts/hand";
-import { limb, mix, rgb, skin, type V2, type V3 } from "../../parts/mesh";
+import { blend, luck, near, turned } from "../../parts/hand";
+import { mix, rgb, skin, type V2, type V3 } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 import { TAU, barber, dim, ring, round, rosette, wrap } from "./bends";
 import { globe } from "./toys";
+import { lathe, tube } from "./quick";
 
 /** What the helter-skelter looks like, about its own middle. `helter` in rides.ts says what's solid, and each of these stands in for one piece of that. */
 const GOLD = 0xe0a63c, RED = 0xc23a30, CREAM = 0xf4e8cc, NAVY = 0x2f4f7c, loose = { solid: false, soup: false } as const;
@@ -27,7 +28,7 @@ export function tower(g: Kit, t: Tower) {
   barber(g, "enamel", t.hub, 14, 0.5, 1, [0xf0e2c0, 0xf0e2c0, 0xb8503c], () => [0, deck + 0.95]); const y = (q: number) => (q / t.wind) * deck + 1.42; for (const [q, words] of [[0.42, "NO RUNNING"], [0.98, "HALF WAY"], [1.42, "KEEP GOING"], [1.78, "HOLD ON"]] as const) round(g, words, t.from + q * TAU, t.hub + 0.004, y(q), 0.1, 0x2a2426, { climb: deck / t.wind / TAU, l });
   lathe(g, "enamel", [0, deck + 0.95, 0], [[t.hub + 0.04, -0.03], [t.hub + 0.04, 0.03], [t.hub - 0.04, 0.05], [0, 0.05]], { seg: 14, tint: (_, j) => dim(rgb(j === 3 || j === 2 ? 0x5a4a40 : GOLD), 1) });
   // a rope to hold, on iron eyes, and boards to stand on at the bottom
-  const N = 44, R = r - T - 0.07, rope = (i: number): V3 => { const q = 0.02 + (i / N) * 0.95, sag = Math.abs(Math.sin((i / 4) * Math.PI)) * 0.045; return ring(t.from + q * t.wind * TAU, R, q * deck + 0.92 - sag); }; limb(g, "cloth", Array.from({ length: N + 1 }, (_, i) => rope(i)), () => 0.02, 5, { ...loose, crease: -1, tint: (i, j) => dim(rgb(0xc8a870), (i + j) % 2 ? 1.1 : 0.7) }); for (let i = 0; i <= N; i += 4) { const p = rope(i), a = Math.atan2(p[2], p[0]); limb(g, "enamel", [p, ring(a, r - T, p[1] + 0.03)], () => 0.014, 4, { ...loose, crease: -1, tint: 0x3a3634 }); }
+  const N = 44, R = r - T - 0.07, rope = (i: number): V3 => { const q = 0.02 + (i / N) * 0.95, sag = Math.abs(Math.sin((i / 4) * Math.PI)) * 0.045; return ring(t.from + q * t.wind * TAU, R, q * deck + 0.92 - sag); }; tube(g, "cloth", Array.from({ length: N + 1 }, (_, i) => rope(i)), () => 0.02, 5, { tint: (i, j) => dim(rgb(0xc8a870), (i + j) % 2 ? 1.1 : 0.7) }); for (let i = 0; i <= N; i += 4) { const p = rope(i), a = Math.atan2(p[2], p[0]); tube(g, "enamel", [p, ring(a, r - T, p[1] + 0.03)], () => 0.014, 4, { tint: 0x3a3634 }); }
   const floor = Array.from({ length: 40 }, (_, i) => ring(-(i / 40) * TAU, r - T + 0.004, 0.018)); g.poly("woodLight", floor, [0, 1, 0], floor.map(([x, , z]): V2 => [z, x]), 0x9a8468, false, false);
 }
 /** Over the door. */
@@ -57,13 +58,13 @@ export function chute(g: Kit, t: Tower, y: (t: number) => number) {
 export function mats(g: Kit, x: number, z: number) {
   const l = luck([x, 0, z], 84), at = (u: number, v: number, y = 0.052): V3 => [x + u, y, z + v], q = (u0: number, u1: number, v0: number, v1: number, tint: number, y?: number) => flat(g, "enamel", [at(u0, v1, y), at(u1, v1, y), at(u1, v0, y), at(u0, v0, y)], tint, false); g.box("enamel", x, 0, z, 1.5, 0.05, 2, { solid: false, bevel: 0.015, tint: 0x7a2824 });
   for (let i = 0; i < 4; i++) q(-0.68, 0.68, -0.92 + i * 0.465, -0.92 + i * 0.465 + 0.445, near(l, [0xb43c32, 0xa83830][i % 2]!, 0.07)); write(g, "OOF", at(0.02, -0.02, 0.0535), [0, 0, 1], [1, 0, 0], 0.62, 0xe8d8b4, { middle: true, l, thick: 0.1 }); q(-0.5, -0.3, 0.5, 0.52, 0xd8d0c0, 0.054); q(-0.41, -0.39, 0.41, 0.61, 0xd8d0c0, 0.0542);
-  for (let i = 0; i < 6; i++) { const p: V3 = [1.05 + x + l(-0.05, 0.05), 0.005 + i * 0.055, z - 1.38 + l(-0.05, 0.05)], yaw = 1.2 + l(-0.16, 0.16), T = turned(p, yaw).put, c = near(l, 0xb88c50, 0.16); g.box("thatch", ...p, 0.52, 0.05, 0.8, { solid: false, bevel: 0.016, yaw, tint: c }); limb(g, "cloth", [T([-0.09, 0.03, 0.4]), T([-0.06, 0.02, 0.47]), T([0.06, 0.02, 0.47]), T([0.09, 0.03, 0.4])], () => 0.011, 4, { ...loose, crease: -1, tint: 0xd8c8a0 }); }
+  for (let i = 0; i < 6; i++) { const p: V3 = [1.05 + x + l(-0.05, 0.05), 0.005 + i * 0.055, z - 1.38 + l(-0.05, 0.05)], yaw = 1.2 + l(-0.16, 0.16), T = turned(p, yaw).put, c = near(l, 0xb88c50, 0.16); g.box("thatch", ...p, 0.52, 0.05, 0.8, { solid: false, bevel: 0.016, yaw, tint: c }); tube(g, "cloth", [T([-0.09, 0.03, 0.4]), T([-0.06, 0.02, 0.47]), T([0.06, 0.02, 0.47]), T([0.09, 0.03, 0.4])], () => 0.011, 4, { tint: 0xd8c8a0 }); }
 }
 /** The hat: stripes, a scalloped hem, and ribs you can count from underneath. */
 export function hat(g: Kit, eave: number) {
   const red = rgb(RED), cream = rgb(CREAM), gold = rgb(GOLD), pick = (i: number, n: number, f = 1) => dim(Math.floor(i / n) % 2 ? red : cream, f); wrap(g, "paint", 32, () => [[3.52, eave], [1.4, eave + 1.2], [0.03, eave + 2.28]], (i) => pick(i, 2), 0.3); wrap(g, "enamel", 32, () => [[3.52, eave - 0.03], [3.58, eave], [3.5, eave + 0.035]], () => gold);
   const hem = (i: number) => eave - 0.27 - Math.sin(((i % 4) / 4) * Math.PI) * 0.13; wrap(g, "paint", 64, (i) => [[3.53, hem(i)], [3.53, hem(i) + 0.035], [3.53, eave]], (i, j) => (j ? pick(i + 4, 4) : gold)); skin(g, "paint", Array.from({ length: 32 }, (_, i) => [ring((i / 32) * TAU, 3.51, hem(i * 2)), ring((i / 32) * TAU, 3.51, eave)]), { ...loose, closed: true, tint: 0xd8c8a4 });
   skin(g, "cloth", Array.from({ length: 24 }, (_, i) => [ring((i / 24) * TAU, 3.5, eave - 0.01), ring((i / 24) * TAU, 1.4, eave + 1.18), ring((i / 24) * TAU, 0.05, eave + 2.26)]), { ...loose, closed: true, sharp: true, tint: (i) => rgb(Math.floor(i / 3) % 2 ? 0xc88078 : 0xf0e4c8) });
-  for (let i = 0; i < 6; i++) { const a = Math.PI + 0.62 + (i / 6) * TAU; limb(g, "enamel", [ring(a, 3.48, eave - 0.03), ring(a, 1.4, eave + 1.14), ring(a, 0.05, eave + 2.2)], () => 0.035, 4, { ...loose, tint: 0x8a6a44 }); } wrap(g, "enamel", 24, () => [[2.33, eave - 0.02], [2.4, eave - 0.02], [2.4, eave + 0.06], [2.33, eave + 0.06]], () => gold, 0.3);
+  for (let i = 0; i < 6; i++) { const a = Math.PI + 0.62 + (i / 6) * TAU; tube(g, "enamel", [ring(a, 3.48, eave - 0.03), ring(a, 1.4, eave + 1.14), ring(a, 0.05, eave + 2.2)], () => 0.035, 4, { tint: 0x8a6a44 }); } wrap(g, "enamel", 24, () => [[2.33, eave - 0.02], [2.4, eave - 0.02], [2.4, eave + 0.06], [2.33, eave + 0.06]], () => gold, 0.3);
   for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; globe(g, ring(a, 3.6, eave - 0.05), 0.055, ring(a, 1, 0)); if (i % 2) rosette(g, ((i + 0.5) / 16) * TAU, 3.545, eave - 0.17, 0.075, RED); }
 }
