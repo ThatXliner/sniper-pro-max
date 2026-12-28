@@ -328,13 +328,13 @@ export interface BotSkill {
 type Grown = { steady?: number; eyes?: number; listen?: number; react?: number; aim?: number; settle?: number; sure?: number; lag?: number; turn?: number; peek?: number; wits?: number; mixed?: Partial<NonNullable<BotSkill["mixed"]>>; craft?: Partial<Craft> };
 /** Who each level plays like, for the menu's card about the bots. */
 export const CAST: Record<Difficulty, string> = {
-  ducks: "Target practice. They stand there and never fire.",
-  braindead: "Lost tourists. They wander, aim badly and never dodge.",
-  chill: "Someone who just bought the game. They seem to know what they're doing, but they stop to shoot and never dodge.",
-  normal: "A casual lobby. Most walk and hold angles. Some never dodge, most dodge half-heartedly, and the odd sweat bunny hops.",
-  sharp: "Regulars, each out for themselves. They all dodge hard, aim tighter and rush you when they hear a reload, and some know the advanced moves.",
-  sweaty: "A try-hard squad. Everyone moves with everything, and they bait, trade, flank and hold angles together.",
-  promax: "The five-stack with a group chat. They hear every sprint and never stand still.",
+  ducks: "Target practice. They stand there, barely notice you and never fire. Good for trying out a gun or a sightline.",
+  braindead: "Lost tourists. They stroll about the map and never dodge. They notice you late, aim badly and take ages to steady it, and they only ever throw smoke. You can walk right up to one.",
+  chill: "Someone who just bought the game. They peek corners, hold spots and fire back, so they seem to know what they're doing. But they stop and plant to shoot, never dodge, aim slowly and peek the same spot again and again. They're here to make you feel cracked.",
+  normal: "A casual lobby. Most walk around, look about and hold angles, and sprint when they've somewhere to be. They climb, slide into cover and strafe a little in a fight, and usually stop to take a scoped shot. Some never dodge, most dodge half-heartedly, and the odd one is a sweat who dodges hard and bunny hops. They sometimes smoke to cross open ground, and they come for a spot you keep getting kills from.",
+  sharp: "Regulars who play every day, each out for themselves. Every one dodges hard when caught, notices you faster and aims tighter, and more of them shoot on the move as you level up. Reload where they can hear it and they come for you. Some know the advanced moves, like the PF chain and the bunny hop; the rest move like Normal.",
+  sweaty: "A try-hard squad. Quick to react, tight aim, and every one of them moves with everything: chains, bunny hops, wall runs, sliding round corners. They mostly shoot on the run. They play as a team: they bait your shot and swing while you work the bolt, trade a teammate straight away, hold angles with their aim already settled, pin you while another flanks, and head for where you were going.",
+  promax: "The five-stack with a group chat. Everything Sweaty does, turned up all the way. They spot you first, hear every sprint, never stand still to shoot, cook their frags, and track you cleanly as you cross their view.",
 };
 /** Easiest first, the way the menu shows them. */
 export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: string }> = {

@@ -14,5 +14,5 @@ function open() {
   d.append(list, h("p", "note", "Normal and Sharp get better as you level up, until level 30. Every bot has your body, view and recoil. Only their choices differ."), shut);
   // the menu has its own Escape, which would go back a page as well
   d.onkeydown = (e) => e.stopPropagation(); d.onclick = (e) => { if (e.target === d) d.close(); }; d.onclose = () => d.remove();
-  document.body.append(d); d.showModal(); shut.focus();
+  document.body.append(d); d.showModal(); shut.focus({ preventScroll: true });
 }
