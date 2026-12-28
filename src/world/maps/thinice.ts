@@ -14,7 +14,7 @@ import { instead } from "./thinice/lean";
 import { cut, fire, ice, kerb, lived, rowboat, shards, strides } from "./thinice/fair";
 import { deck, ship } from "./thinice/ship";
 import { lived as rooms } from "./thinice/rooms";
-import { bank, blown, bunting, clear, cushion, drift, icicles, inside, lee, loaf, patch, sledge, snowGable } from "./thinice/snow";
+import { bank, blown, bunting, clear, cushion, drift, icicles, inside, lee, loaf, patch, sledge, snowGable, trodden } from "./thinice/snow";
 
 /*
  * A canal frozen solid between two rows of tall houses, with a skating fair on it and a barge jammed right across the middle.
@@ -38,7 +38,7 @@ function ground(k: Kit) {
     // the coping, one stone at a time
     for (let z = 0; z < 24; z += 1.5) k.slab("limewash", s > 0 ? BANK - 0.06 : -BANK - 0.6, s > 0 ? BANK + 0.6 : -BANK + 0.06, -0.28, 0.02, z + 0.006, z + 1.494, { bevel: 0.02, tint: STONE });
     // trodden snow: thick by the walls, thin down the middle
-    const quay = inside(s > 0 ? BANK + 0.05 : -FRONT + 0.01, s > 0 ? FRONT - 0.01 : -BANK - 0.05, 0, 24.6); instead(k, () => { for (let z = 1; z < 24; z += 1.9) patch(k, s * (FRONT - 0.35), 0, z, k.rand(0.7, 1.2), 1.5); }, () => {}); for (let i = 0; i < 9; i++) patch(k, s * k.rand(BANK + 1.3, FRONT - 1.6), i * 0.0012, k.rand(1, 23), k.rand(0.5, 0.9), k.rand(1.2, 2.6), k.rand(-0.2, 0.2), quay);
+    const quay = inside(s > 0 ? BANK + 0.05 : -FRONT + 0.01, s > 0 ? FRONT - 0.01 : -BANK - 0.05, 0, 24.6); for (let z = 1; z < 24; z += 1.9) trodden(k, s * (FRONT - 0.35), 0, z, k.rand(0.7, 1.2), 1.5); for (let i = 0; i < 9; i++) patch(k, s * k.rand(BANK + 1.3, FRONT - 1.6), i * 0.0012, k.rand(1, 23), k.rand(0.5, 0.9), k.rand(1.2, 2.6), k.rand(-0.2, 0.2), quay);
     // iron rings and bollards along the edge
     for (const z of [5.4, 10.2, 17.4, 22]) { k.cyl("plating", s * (BANK + 0.42), 0, z, 0.15, 0.11, 0.5, 10, { tint: 0x33383c }); instead(k, () => k.cyl("snow", s * (BANK + 0.42), 0.5, z, 0.14, 0.09, 0.06, 10, { solid: false }), (g) => lump(g, "snow", [s * (BANK + 0.42), 0.51, z], [0.118, 0.075, 0.118], 0xffffff, { seg: 9, rows: 2, yaw: z })); }
   }

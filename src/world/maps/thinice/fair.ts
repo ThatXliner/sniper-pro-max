@@ -2,7 +2,7 @@ import type { Kit } from "../../kit";
 import { paint, prism, type V2, type V3 } from "../../parts/forms";
 import { blend, lathe, luck, lump, near, pare, seen, under, uneven, type Luck } from "../../parts/hand";
 import { clamp, limb, mix, noise, placed, rgb, skin } from "../../parts/mesh";
-import { sheet } from "./snow";
+import { fringe, sheet } from "./snow";
 import { slat } from "./lean";
 
 /*
@@ -33,7 +33,7 @@ export function shards(g: Kit, x: number, y: number, z: number) {
   const l = luck([x, y, z], 66), hx = x, hz = z;
   const piece = (cx: number, cz: number, r: number, lean: number, low: number) => { const n = l.pick([4, 5, 5]), a0 = l(0, TAU), away = Math.atan2(cz - hz, cx - hx), ring = Array.from({ length: n }, (_, i): V2 => { const a = a0 + ((i + l(-0.28, 0.28)) / n) * TAU, q = r * l(0.7, 1.15); return [Math.cos(a) * q, Math.sin(a) * q]; }), at = ([u, v]: V2, up: number): V3 => { const d = u * Math.cos(away) + v * Math.sin(away); return [cx + u - up * lean * Math.cos(away), low + up + (d + r) * lean, cz + v - up * lean * Math.sin(away)]; }, top = [...ring].reverse().map((p) => at(p, 0.075)), N = Math.hypot(lean, 1); flat(g, "packIce", top, [(-lean * Math.cos(away)) / N, 1 / N, (-lean * Math.sin(away)) / N], near(l, 0xeefaff, 0.05)); for (let i = 0; i < n; i++) { const p = ring[i]!, q = ring[(i + 1) % n]!, L = Math.hypot(q[0] - p[0], q[1] - p[1]); g.poly("packIce", [at(q, 0), at(p, 0), at(p, 0.075), at(q, 0.075)], [(q[1] - p[1]) / L, 0, -(q[0] - p[0]) / L], [[0, 0], [L, 0], [L, 0.1], [0, 0.1]], 0xa8dcf0, false, false); } };
   for (let i = 0; i < 8; i++) { const a = i * 0.79 + l(-0.2, 0.2); piece(x + Math.cos(a) * 1.16, z + Math.sin(a) * 1.16, l(0.16, 0.34), l(0.06, 0.42), y - 0.012); } for (let i = 0; i < 3; i++) { const a = i * 2.2 + 0.7; piece(x + Math.cos(a) * 0.45, z + Math.sin(a) * 0.42, l(0.12, 0.2), 0.03, y - 0.1); }
-  const s = l(0, 90); sheet(g, Array.from({ length: 15 }, (_, i) => { const a = ((i % 14) / 14) * TAU, w = 0.8 + 0.4 * noise(Math.cos(a) * 2 + s, Math.sin(a) * 2); return [1.08, 1.3, 1.62].map((r, j): V3 => [x + Math.cos(a) * (j ? r * w + 0.12 : r), y + [0.004, 0.02, 0.004][j]!, z + Math.sin(a) * (j ? r * w + 0.12 : r)]); }), (_, j) => [0.35, 1, 0][j]!);
+  const s = l(0, 90), P = Array.from({ length: 15 }, (_, i) => { const a = ((i % 14) / 14) * TAU, w = 0.8 + 0.4 * noise(Math.cos(a) * 2 + s, Math.sin(a) * 2); return [1.06, 1.24, 1.75].map((r, j): V3 => [x + Math.cos(a) * (j ? r * w + 0.12 : r), y + [0.004, 0.018, 0.005][j]!, z + Math.sin(a) * (j ? r * w + 0.12 : r)]); }); sheet(g, P.map((r) => r.slice(0, 2))); fringe(g, P.map((r) => r[1]!), P.map((r) => r[2]!), s);
 }
 /** A line cut by a blade: thin, bowed, and running out to nothing. */
 export function cut(g: Kit, y: number, at: (t: number) => V2, n: number, wide: number, ok: (x: number, z: number) => boolean) {
@@ -74,7 +74,10 @@ export function rowboat(g: Kit, p: V3, yaw: number, tint: number, over = false) 
     for (const e of [-1, 1]) { const A: V3 = [e * 0.22, 0.262, 1.1], B: V3 = [e * 0.3, 0.27, -1.0]; limb(g, "wood", [A, B], () => 0.022, 6, { ...show, cap: true, tint: 0xd8c098 }); g.box("wood", B[0], 0.26, B[2] - 0.28, 0.13, 0.02, 0.6, { ...bare, yaw: 0, tint: 0xe8d8b0 }); }
   }, over ? { roll: Math.PI } : {});
   // the snow that has settled along her bottom
-  if (over) placed(g, p, yaw, () => { const w = (z: number) => 0.3 + 0.22 * noise(z * 1.6 + p[0], 3); sheet(g, Array.from({ length: 9 }, (_, i) => { const z = -1.35 + i * 0.28, H = 0.69 * Math.min(1, 0.8 + 0.25 * Math.sin(((z + 1.7) / 2.6) * Math.PI)); return [-1, -0.62, -0.25, 0.25, 0.62, 1].map((u): V3 => { const x = u * w(z), v = Math.asin(Math.min(1, (Math.abs(x) / H) ** (1 / 0.72))), y = mix(0.2, -0.41, 1 - Math.cos(v) ** 1.35); return [x, y + (Math.abs(u) > 0.9 ? 0.012 : 0.055), z]; }); }), (i, j) => (i === 0 || i === 8 || j === 0 || j === 5 ? 0.2 : 2)); });
+  if (over) placed(g, p, yaw, () => {
+    const w = (z: number) => 0.3 + 0.22 * noise(z * 1.6 + p[0], 3), on = (z: number, u: number, up: number): V3 => { const H = 0.69 * Math.min(1, 0.8 + 0.25 * Math.sin(((z + 1.7) / 2.6) * Math.PI)), x = u * w(z), v = Math.asin(Math.min(1, (Math.abs(x) / H) ** (1 / 0.72))); return [x, mix(0.2, -0.41, 1 - Math.cos(v) ** 1.35) + up, z]; }, Z = Array.from({ length: 9 }, (_, i) => -1.35 + i * 0.28);
+    sheet(g, Z.map((z) => [-0.85, -0.55, -0.25, 0.25, 0.55, 0.85].map((u) => on(z, u, Math.abs(u) > 0.8 ? 0.015 : 0.055)))); for (const e of [-1, 1]) fringe(g, Z.map((z) => on(z, e * 0.85, 0.015)), Z.map((z) => on(z, e * 1.35, 0.02)), e); for (const i of [0, 8]) { const U = [-0.85, 0, 0.85]; fringe(g, U.map((u) => on(Z[i]!, u, u ? 0.015 : 0.055)), U.map((u) => on(Z[i]! + (i ? 0.22 : -0.22), u, 0.03)), i); }
+  });
 }
 /** What the canal boat in the ice never had: a stern, doors to her cabin, curtains, and somebody at home. */
 export function lived(g: Kit, p: V3, L: number, tint: number, trim: number) {

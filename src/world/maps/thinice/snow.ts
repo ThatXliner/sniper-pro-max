@@ -1,7 +1,9 @@
-import type { Kit } from "../../kit";
+import { vertex, type Kit } from "../../kit";
 import { beam, paint, solid, type Face, type V2, type V3, on, spot } from "../../parts/forms";
 import { lathe, luck, near, seen, turned, type Luck } from "../../parts/hand";
 import { batch, clamp, limb, loft, mix, noise, rgb, smooth } from "../../parts/mesh";
+import { MARKS, MARK_SHEET } from "../../marks";
+import { surfaceAlbedo } from "../../surfaces";
 import { place } from "../../parts/plan";
 import { felt, instead, slat } from "./lean";
 
@@ -12,39 +14,67 @@ export type Within = (x: number, z: number) => V2;
 export const inside = (x0: number, x1: number, z0: number, z1: number): Within => (x, z) => [clamp(x, x0, x1), clamp(z, z0, z1)];
 
 /**
- * Snow through a grid of points, seen from above. `lies` is how much of it there is at each: 0 is none and 1 is all, with a ragged edge where it runs out between them, and 2 is a clean edge. The scan is laid on by the compass, so one heap runs on into the next.
+ * Snow through a grid of points, seen from above. The scan is laid on by the compass, so one heap runs on into the next.
  */
-export function sheet(g: Kit, P: readonly (readonly V3[])[], lies: (i: number, j: number) => number, tint = 0xffffff) {
-  const b = batch(g, "snow"), base = b.pos.length / 3, n = P.length, m = P[0]!.length, c = rgb(tint), fade = (b.fade ??= []); while (fade.length < base) fade.push(2);
+export function sheet(g: Kit, P: readonly (readonly V3[])[], tint = 0xffffff) {
+  const b = batch(g, "snow"), base = b.pos.length / 3, n = P.length, m = P[0]!.length, c = rgb(tint);
   const at = (i: number, j: number) => P[clamp(i, 0, n - 1)]![clamp(j, 0, m - 1)]!, ring = Math.hypot(P[0]![0]![0] - P[n - 1]![0]![0], P[0]![0]![2] - P[n - 1]![0]![2]) < 1e-6 && Math.hypot(P[0]![m - 1]![0] - P[n - 1]![m - 1]![0], P[0]![m - 1]![2] - P[n - 1]![m - 1]![2]) < 1e-6, A = P[0]!, B = P[1]!; let sum = 0;
   for (let j = 0; j + 1 < m; j++) { const a = A[j]!, p = B[j]!, q = A[j + 1]!; sum += (p[0] - a[0]) * (q[2] - a[2]) - (p[2] - a[2]) * (q[0] - a[0]); } const down = sum > 0;
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
     const p = at(i, j), l = ring && i === 0 ? at(n - 2, j) : at(i - 1, j), r = ring && i === n - 1 ? at(1, j) : at(i + 1, j), u = at(i, j + 1), d = at(i, j - 1), ax = r[0] - l[0], ay = r[1] - l[1], az = r[2] - l[2], bx = u[0] - d[0], by = u[1] - d[1], bz = u[2] - d[2]; let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const L = (Math.hypot(nx, ny, nz) || 1) * (ny < 0 ? -1 : 1); nx /= L; ny /= L; nz /= L; if (Math.abs(ny) < 1e-4) { nx = nz = 0; ny = 1; }
-    b.pos.push(p[0], p[1], p[2]); b.nor.push(nx, ny, nz); b.uv.push(p[0] / TILE, p[2] / TILE); b.col.push(c[0], c[1], c[2]); fade.push(lies(i, j));
+    b.pos.push(p[0], p[1], p[2]); b.nor.push(nx, ny, nz); b.uv.push(p[0] / TILE, p[2] / TILE); b.col.push(c[0], c[1], c[2]);
   }
   for (let i = 0; i + 1 < n; i++) for (let j = 0; j + 1 < m; j++) {
-    const q = base + i * m + j, r = q + m; if (fade[q]! + fade[r]! + fade[q + 1]! + fade[r + 1]! < 0.35) continue; const tri = (x: number, y: number, z: number) => { const X = x * 3, Y = y * 3, Z = z * 3, s = b.pos; if (Math.abs((s[Y]! - s[X]!) * (s[Z + 2]! - s[X + 2]!) - (s[Y + 2]! - s[X + 2]!) * (s[Z]! - s[X]!)) < 1e-6 && Math.abs(s[Y + 1]! - s[X + 1]!) + Math.abs(s[Z + 1]! - s[X + 1]!) < 1e-4) return; /* folded over on itself, where it was held back by a wall */ if (((s[Y]! - s[X]!) * (s[Z + 2]! - s[X + 2]!) - (s[Y + 2]! - s[X + 2]!) * (s[Z]! - s[X]!)) * (down ? 1 : -1) < 1e-5) return; if (down) b.idx.push(x, z, y); else b.idx.push(x, y, z); }; tri(q, r, r + 1); tri(q, r + 1, q + 1);
+    const q = base + i * m + j, r = q + m; const tri = (x: number, y: number, z: number) => { const X = x * 3, Y = y * 3, Z = z * 3, s = b.pos; if (Math.abs((s[Y]! - s[X]!) * (s[Z + 2]! - s[X + 2]!) - (s[Y + 2]! - s[X + 2]!) * (s[Z]! - s[X]!)) < 1e-6 && Math.abs(s[Y + 1]! - s[X + 1]!) + Math.abs(s[Z + 1]! - s[X + 1]!) < 1e-4) return; /* folded over on itself, where it was held back by a wall */ if (((s[Y]! - s[X]!) * (s[Z + 2]! - s[X + 2]!) - (s[Y + 2]! - s[X + 2]!) * (s[Z]! - s[X]!)) * (down ? 1 : -1) < 1e-5) return; if (down) b.idx.push(x, z, y); else b.idx.push(x, y, z); }; tri(q, r, r + 1); tri(q, r + 1, q + 1);
   }
 }
-/** A low heap: how high it is and how much of it lies there, from the middle out. */
-type Heap = readonly (readonly [r: number, high: number, lies: number])[];
-const FLAT: Heap = [[0, 1, 2], [0.54, 0.8, 1.6], [1, 0.1, 0]], SOFT: Heap = [[0, 1, 2], [0.4, 0.8, 2], [0.76, 0.24, 1.15], [1.12, 0.02, 0]];
-function heap(g: Kit, l: Luck, x: number, y: number, z: number, rx: number, rz: number, yaw: number, high: number, line: Heap, n: number, keep: Within) {
-  const s = l(0, 90), c = Math.cos(yaw), e = Math.sin(yaw); sheet(g, Array.from({ length: n + 1 }, (_, i) => { const a = ((i % n) / n) * TAU, wob = 0.74 + 0.52 * noise(Math.cos(a) * 1.5 + s, Math.sin(a) * 1.5 + 4); return line.map(([r, h], j): V3 => { const q = r * wob, u = Math.cos(a) * q * rx, v = Math.sin(a) * q * rz, [X, Z] = keep(x + c * u + e * v, z - e * u + c * v), up = high * h * (j ? 0.84 + 0.32 * noise(X * 2.2 + s, Z * 2.2) : 1); return [X, y + up, Z]; }); }), (_, j) => line[j]![2]);
+/** Rows of points across a heap or along a drift, from the top out to where it ends, each with as many as the one before or some times more, so the edge can wander while the middle costs little. `n` says which way each point leans outward, on the level, and `dip` how far down each row slopes. `ring` joins the ends. */
+function rows(g: Kit, P: readonly (readonly V3[])[], n: (j: number, t: number) => V2, dip: readonly number[], ring: boolean) {
+  const b = batch(g, "snow"), c = rgb(0xffffff), at: number[] = [], pos = b.pos; let sum = 0;
+  for (let j = 0; j < P.length; j++) { const r = P[j]!, L = Math.hypot(1, dip[j]!), m = r.length - (ring ? 0 : 1) || 1; at.push(pos.length / 3); for (let i = 0; i < r.length; i++) { const p = r[i]!, o = n(j, i / m), f = dip[j]! / L; pos.push(p[0], p[1], p[2]); b.nor.push(o[0] * f, 1 / L, o[1] * f); b.uv.push(p[0] / TILE, p[2] / TILE); b.col.push(c[0], c[1], c[2]); } }
+  const flat = (x: number, y: number, z: number) => { x *= 3; y *= 3; z *= 3; return (pos[y]! - pos[x]!) * (pos[z + 2]! - pos[x + 2]!) - (pos[y + 2]! - pos[x + 2]!) * (pos[z]! - pos[x]!); }, tris: number[] = [];
+  for (let j = 0; j + 1 < P.length; j++) {
+    const A = P[j]!.length, B = P[j + 1]!.length, a = at[j]!, d = at[j + 1]!; if (A === 1) { for (let i = 0; i < B; i++) tris.push(a, d + i, d + ((i + 1) % B)); continue; }
+    const S = ring ? A : A - 1, k = (ring ? B : B - 1) / S, half = k >> 1; for (let i = 0; i < S; i++) { const p = a + i, q = a + ((i + 1) % A), e = (u: number) => d + ((i * k + u) % B); for (let u = 0; u < k; u++) tris.push(u < half ? p : q, e(u), e(u + 1)); tris.push(p, e(half), q); }
+  }
+  // held back by a wall, some of it folds over on itself: that part goes
+  for (let i = 0; i < tris.length; i += 3) sum += flat(tris[i]!, tris[i + 1]!, tris[i + 2]!); const sg = sum > 0 ? 1 : -1;
+  for (let i = 0; i < tris.length; i += 3) { const x = tris[i]!, y = tris[i + 1]!, z = tris[i + 2]!; if (flat(x, y, z) * sg < 1e-5) continue; if (sg > 0) b.idx.push(x, z, y); else b.idx.push(x, y, z); }
+}
+const WHITE = surfaceAlbedo("snow"), [, DUST, , DUSTY] = MARKS.grime;
+/** Where snow runs out over the ground: a dusting off the sheet of wear, thick along `from` and gone by `to`. It takes the place of a see-through edge on the snow itself, which would slow down every roof and field of it. */
+export function fringe(g: Kit, from: readonly V3[], to: readonly V3[], slide = 0) {
+  const b = batch(g, "wear"), n = from.length, base = b.pos.length / 3, fade = (b.fade ??= []), side = (a: V3, c: V3, d: V3) => (c[0] - a[0]) * (d[2] - a[2]) - (c[2] - a[2]) * (d[0] - a[0]); while (fade.length < base) fade.push(1); let run = slide;
+  for (let i = 0; i < n; i++) { const p = from[i]!, q = to[i]!, o = from[Math.max(0, i - 1)]!; run += Math.hypot(p[0] - o[0], p[2] - o[2]) / 3.4; vertex(b, p[0], p[1], p[2], 0, 1, 0, run, 1 - (DUST + DUSTY - 3) / MARK_SHEET, WHITE); vertex(b, q[0], q[1], q[2], 0, 1, 0, run, 1 - (DUST + 40) / MARK_SHEET, WHITE); fade.push(1.7, 1.3); if (i) { const v = base + i * 2 - 2, f = side(o, p, q), h = side(o, q, to[i - 1]!); if (f < -1e-5) b.idx.push(v, v + 2, v + 3); else if (f > 1e-5) b.idx.push(v, v + 3, v + 2); if (h < -1e-5) b.idx.push(v, v + 3, v + 1); else if (h > 1e-5) b.idx.push(v, v + 1, v + 3); } }
+}
+/** A low heap: how high it is from the middle out, and how far the dusting round it reaches. */
+interface Heap { line: readonly (readonly [r: number, high: number])[]; reach: number }
+const FLAT: Heap = { line: [[0, 1], [0.48, 0.8], [0.76, 0.2]], reach: 1.14 }, SOFT: Heap = { line: [[0, 1], [0.4, 0.8], [0.74, 0.25], [0.94, 0.04]], reach: 1.3 };
+function heap(g: Kit, l: Luck, x: number, y: number, z: number, rx: number, rz: number, yaw: number, high: number, { line, reach }: Heap, n: number, fine: number, keep: Within) {
+  const s = l(0, 90), c = Math.cos(yaw), e = Math.sin(yaw), size = (rx + rz) / 2, last = line.length - 1, dirs = Array.from({ length: fine }, (_, i): V2 => { const a = (i / fine) * TAU; return [Math.cos(a), Math.sin(a)]; }), wob = dirs.map(([u, v]) => 0.74 + 0.52 * noise(u * 1.5 + s, v * 1.5 + 4)), at = (w: number, q: number): V2 => { const u = dirs[w]![0] * q * rx, v = dirs[w]![1] * q * rz; return keep(x + c * u + e * v, z - e * u + c * v); };
+  const P = line.map(([r, h], j) => Array.from({ length: j ? (j < last ? n : fine) : 1 }, (_, i): V3 => { const w = j < last ? (i * fine) / n : i, [X, Z] = at(w, r * wob[w]!); return [X, y + high * h * (j ? 0.84 + 0.32 * noise(X * 2.2 + s, Z * 2.2) : 1), Z]; }));
+  rows(g, P, (j, t) => { const [u, v] = dirs[Math.round(t * fine) % fine]!; return j ? [c * u + e * v, -e * u + c * v] : [0, 0]; }, line.map(([r, h], j) => { const a = line[Math.max(0, j - 1)]!, o = line[j + 1] ?? [r, h]; return j ? Math.min(1.2, ((a[1] - o[1]) * high) / ((o[0] - a[0]) * size)) * (j === last ? 0.5 : 1) : 0; }), true);
+  const edge = P[last]!; fringe(g, [...edge, edge[0]!], [...edge, edge[0]!].map((_, i): V3 => { const w = i % fine, [X, Z] = at(w, reach * wob[w]!); return [X, y, Z]; }), s);
 }
 /** A thin blow of it, drawn and nothing more. */
-export const blown = (g: Kit, l: Luck, x: number, y: number, z: number, rx: number, rz: number, yaw = 0, keep: Within = (u, v) => [u, v]) => heap(g, l, x, y, z, rx, rz, yaw, 0.012, FLAT, 12, keep);
+export const blown = (g: Kit, l: Luck, x: number, y: number, z: number, rx: number, rz: number, yaw = 0, keep: Within = (u, v) => [u, v]) => heap(g, l, x, y, z, rx, rz, yaw, 0.012, FLAT, 6, 12, keep);
 /** Snow with a rounded top along a ledge: `at` is the middle of it, from one end to the other, and `deep` how far it reaches across, along `side`. It wanders, and thins away at both ends. */
 export function loaf(g: Kit, l: Luck, at: (t: number) => V3, n: number, side: V3, deep: number, high = 0.09, ends = true) {
-  const s = l(0, 90); sheet(g, Array.from({ length: n + 1 }, (_, i) => { const t = i / n, p = at(t), e = ends ? Math.sqrt(clamp(Math.min(t, 1 - t) * n * 0.7 + 0.04)) : 1, h = high * e * (0.62 + 0.76 * noise(i * 0.7 + s, 2)), a = 0.5 - 0.09 * noise(i * 0.9 + s, 7), b = 0.5 - 0.09 * noise(i * 0.9 + s, 11); return ([[-a, 0], [-a * 0.93, 0.62], [-a * 0.45, 1], [b * 0.45, 1], [b * 0.93, 0.62], [b, 0]] as const).map(([u, v]): V3 => [p[0] + side[0] * u * deep, p[1] + v * h, p[2] + side[2] * u * deep]); }), () => 2);
+  const s = l(0, 90); sheet(g, Array.from({ length: n + 1 }, (_, i) => { const t = i / n, p = at(t), e = ends ? Math.sqrt(clamp(Math.min(t, 1 - t) * n * 0.7 + 0.04)) : 1, h = high * e * (0.62 + 0.76 * noise(i * 0.7 + s, 2)), a = 0.5 - 0.09 * noise(i * 0.9 + s, 7), b = 0.5 - 0.09 * noise(i * 0.9 + s, 11); return ([[-a, 0], [-a * 0.93, 0.62], [-a * 0.45, 1], [b * 0.45, 1], [b * 0.93, 0.62], [b, 0]] as const).map(([u, v]): V3 => [p[0] + side[0] * u * deep, p[1] + v * h, p[2] + side[2] * u * deep]); }));
 }
 /** The same on something with a flat top, such as a crate: pressed down round the rim, deepest off the middle. */
 export function cushion(g: Kit, l: Luck, x: number, y: number, z: number, w: number, d: number, high = 0.1, yaw = 0) {
-  const s = l(0, 90), c = Math.cos(yaw), e = Math.sin(yaw), K = [-0.5, -0.47, -0.3, 0.02, 0.32, 0.47, 0.5]; sheet(g, K.map((u) => K.map((v): V3 => { const r = Math.max(Math.abs(u), Math.abs(v)), k = 0.95 + 0.07 * noise(u * 3 + s, v * 3), X = u * w * k, Z = v * d * k, h = r > 0.49 ? 0 : (r > 0.4 ? 0.58 : 1) * (0.66 + 0.6 * noise(u * 2.6 + s, v * 2.6 + 3)); return [x + c * X + e * Z, y + h * high, z - e * X + c * Z]; })), () => 2);
+  const s = l(0, 90), c = Math.cos(yaw), e = Math.sin(yaw), K = [-0.5, -0.47, -0.3, 0.02, 0.32, 0.47, 0.5]; sheet(g, K.map((u) => K.map((v): V3 => { const r = Math.max(Math.abs(u), Math.abs(v)), k = 0.95 + 0.07 * noise(u * 3 + s, v * 3), X = u * w * k, Z = v * d * k, h = r > 0.49 ? 0 : (r > 0.4 ? 0.58 : 1) * (0.66 + 0.6 * noise(u * 2.6 + s, v * 2.6 + 3)); return [x + c * X + e * Z, y + h * high, z - e * X + c * Z]; })));
 }
 /** Snow blown up against the foot of a wall that runs from `a` to `b` along `axis`, as deep as `deep` says it is there: nothing in a doorway. It leans on the plane at `at` and faces `out`. */
 export function lee(k: Kit, axis: "x" | "z", at: number, out: 1 | -1, a: number, b: number, deep: (u: number) => number, y = 0, salt = 0) {
-  seen(k, (g) => { const l = luck([at, y, (a + b) / 2], 70 + salt), s = l(0, 90), n = Math.max(2, Math.round((b - a) / 0.62)), D: number[] = []; sheet(g, Array.from({ length: n + 1 }, (_, i) => { const u = mix(a, b, i / n), d = deep(u) * (0.72 + 0.62 * noise(u * 0.8 + s, 5)); D.push(d); const w = 0.16 + d * 0.85, h = 0.03 + 0.24 * d * d; return ([[0, 1], [0.3, 0.62], [0.66, 0.16], [1.05, 0.03]] as const).map(([o, up]): V3 => { const q = at + out * o * w * (o > 0.9 ? 0.85 + 0.4 * noise(u * 1.4 + s, 9) : 1), p = y + 0.004 + h * up; return axis === "x" ? [u, p, q] : [q, p, u]; }); }), (i, j) => (D[i]! < 0.12 ? 0 : [2, 2, D[i]! < 0.3 ? 0.7 : 1.15, 0][j]!)); });
+  seen(k, (g) => {
+    const l = luck([at, y, (a + b) / 2], 70 + salt), s = l(0, 90), n = Math.max(2, Math.round((b - a) / 0.9)), D = (u: number) => deep(u) * (0.72 + 0.62 * noise(u * 0.8 + s, 5)), LINE: readonly V2[] = [[0, 1], [0.44, 0.42], [0.84, 0.05], [1.5, 0]], K = 2, put = (u: number, q: number, p: number): V3 => (axis === "x" ? [u, p, q] : [q, p, u]);
+    // from one doorway to the next, tapering off at each
+    const run = (i0: number, i1: number) => { const S = i1 - i0, one = (t: number, [o, up]: V2, j: number): V3 => { const u = mix(a, b, (i0 + t) / n), d = D(u), thin = smooth(0.02, 0.2, d) * Math.sqrt(clamp(Math.min(t, S - t) + 0.02)), w = (0.16 + d * 0.85) * thin, rag = j > 1 ? (noise(u * 2.4 + s, 9) - 0.5) * 0.5 + (noise(u * 6.5 + s, 3) - 0.5) * 0.24 : 0; return put(u, at + out * w * (o + rag), y + 0.004 + (0.03 + 0.24 * d * d) * up * thin); };
+      const P = LINE.map((q, j) => Array.from({ length: S * (j > 1 ? K : 1) + 1 }, (_, i) => one(j > 1 ? i / K : i, q, j))); fringe(g, P[2]!, P.pop()!, s); rows(g, P, () => (axis === "x" ? [0, out] : [out, 0]), [0.35, 0.5, 0.2], false); };
+    let from = -1; for (let i = 0; i <= n; i++) { const some = D(mix(a, b, i / n)) > 0.05; if (some && from < 0) from = i; if ((!some || i === n) && from >= 0) { const e = some ? i : i - 1; if (e > from) run(from, e); from = -1; } }
+  });
 }
 /** Leaves out doorways: how near `u` is to the nearest of them, from 0 in one to 1 well clear. */
 export const clear = (doors: readonly V2[]) => (u: number) => doors.reduce((q, [at, w]) => Math.min(q, smooth(w / 2 - 0.1, w / 2 + 0.9, Math.abs(u - at))), 1);
@@ -56,20 +86,22 @@ export function bank(k: Kit, a: V2, b: V2, y = 0, high = 0.95, w = 1.5, spade = 
     const at = (i: number, j: number): V3 => { const t = i / n, end = Math.min(1, Math.min(t, 1 - t) * n * 0.42), up = Math.sqrt(end * (2 - end)), u = 1 - (j / 4), wob = 0.86 + 0.24 * noise(t * L * 1.1 + s, j * 0.7); return [u * (w / 2) * (0.35 + 0.65 * up) * (0.94 + 0.12 * noise(t * L + s, u > 0 ? 3 : 8)), -0.05 + (high + 0.05) * (0.1 + 0.9 * up) * Math.max(0, 1 - Math.abs(u) ** 3.2) * (Math.abs(u) < 0.6 ? wob * 1.02 : 1), t * L]; }, P = Array.from({ length: 9 }, (_, j) => Array.from({ length: n + 1 }, (_, i) => at(i, j)));
     // bullets meet the plain bank. What's drawn follows it a hair inside, thrown up a shovelful at a time, and runs out over the ground
     instead(k, () => felt(k, "snow", P, true), (g) => {
-      const l = luck([0, 0, L / 2], 61), N = Math.round(n * 1.5), row = (i: number): V3[] => { const t = (i / N) * n, i0 = Math.min(n - 1, Math.floor(t)), f = t - i0, end = i === 0 || i === N; return Array.from({ length: 11 }, (_, q): V3 => { const r = q === 0 || q === 10 ? 0 : (q - 1); const j = clamp(r, 0, 8), p = at(i0, j), o = at(i0 + 1, j), v: V3 = [mix(p[0], o[0], f), mix(p[1], o[1], f), mix(p[2], o[2], f)]; if (q === 0 || q === 10) { const e = q ? -1 : 1; return [e * (Math.abs(q ? mix(at(i0, 8)[0], at(i0 + 1, 8)[0], f) : v[0]) + 0.16 + 0.16 * noise(i * 0.8 + s, q)), 0.006, v[2] + (i === 0 ? -0.2 : i === N ? 0.2 : 0)]; }
-        const m = (q - 5) / 4, dip = 0.05 * noise(v[2] * 3.4 + s, m * 2.6 + 9) * (1 - Math.abs(m) ** 6) + (end ? 0.02 : 0); return [v[0] * (1 - 0.03 * noise(v[2] * 2.7, m * 3 + s)), Math.max(q === 1 || q === 9 ? 0.02 : 0.03, v[1] - dip), v[2]]; }); }, rows = Array.from({ length: N + 1 }, (_, i) => row(i));
-      const cap = (r: V3[], d: number): V3[] => r.map((p, q): V3 => [p[0] * (q === 0 || q === 10 ? 0.9 : 1.1), 0.006, p[2] + d * (0.16 + 0.12 * (1 - Math.abs(q - 5) / 5))]);
-      sheet(g, [cap(rows[0]!, -1), ...rows, cap(rows[N]!, 1)], (i, j) => (i === 0 || i === N + 2 || j === 0 || j === 10 ? 0 : i === 1 || i === N + 1 ? 1.2 : 2)); for (let i = 0; i < 3; i++) { const e = l.pick([-1, 1]), r = l(0.05, 0.1); lathe(g, "snow", [e * (w / 2 + l(0.05, 0.3)), r * 0.3, l(0.2, L - 0.2)], [[r * 1.1, -r * 0.3], [r, r * 0.4], [r * 0.5, r], [0, r * 1.05]], { seg: 5, yaw: l(0, 6), dent: (u) => 0.8 + 0.4 * noise(u * 9, i + s) }); }
+      const l = luck([0, 0, L / 2], 61), N = Math.round(n * 1.5), row = (i: number): V3[] => { const t = (i / N) * n, i0 = Math.min(n - 1, Math.floor(t)), f = t - i0, end = i === 0 || i === N; return Array.from({ length: 11 }, (_, q): V3 => { const r = q === 0 || q === 10 ? 0 : (q - 1); const j = clamp(r, 0, 8), p = at(i0, j), o = at(i0 + 1, j), v: V3 = [mix(p[0], o[0], f), mix(p[1], o[1], f), mix(p[2], o[2], f)]; if (q === 0 || q === 10) { const e = q ? -1 : 1; return [e * (Math.abs(q ? mix(at(i0, 8)[0], at(i0 + 1, 8)[0], f) : v[0]) + 0.06 + 0.2 * noise(i * 0.8 + s, q)), -0.03, v[2] + (i === 0 ? -0.1 : i === N ? 0.1 : 0)]; }
+        const m = (q - 5) / 4, dip = 0.05 * noise(v[2] * 3.4 + s, m * 2.6 + 9) * (1 - Math.abs(m) ** 6) + (end ? 0.02 : 0); return [v[0] * (1 - 0.03 * noise(v[2] * 2.7, m * 3 + s)), Math.max(q === 1 || q === 9 ? 0.02 : 0.03, v[1] - dip), v[2]]; }); }, lines = Array.from({ length: N + 1 }, (_, i) => row(i));
+      const cap = (r: V3[], d: number): V3[] => r.map((p, q): V3 => [p[0] * (q === 0 || q === 10 ? 0.9 : 1.05), -0.03, p[2] + d * (0.1 + 0.12 * (1 - Math.abs(q - 5) / 5))]);
+      sheet(g, [cap(lines[0]!, -1), ...lines, cap(lines[N]!, 1)]); for (let i = 0; i < 3; i++) { const e = l.pick([-1, 1]), r = l(0.05, 0.1); lathe(g, "snow", [e * (w / 2 + l(0.05, 0.3)), r * 0.3, l(0.2, L - 0.2)], [[r * 1.1, -r * 0.3], [r, r * 0.4], [r * 0.5, r], [0, r * 1.05]], { seg: 5, yaw: l(0, 6), dent: (u) => 0.8 + 0.4 * noise(u * 9, i + s) }); }
       if (spade) { const c = turned([w * 0.16, high - 0.3, L * 0.5], l(-0.4, 0.4), 0.16, 0.2); limb(g, "wood", [c.put([0, 0, 0]), c.put([0, 1.02, 0])], () => 0.017, 5, { solid: false, soup: false, tint: 0xc49a68 }); limb(g, "wood", [c.put([-0.09, 1.03, 0]), c.put([0.09, 1.03, 0])], () => 0.016, 5, { solid: false, soup: false, cap: true, tint: 0xa87a4c }); g.box("zinc", w * 0.16, high - 0.34, L * 0.5, 0.26, 0.3, 0.012, { solid: false, bevel: 0, yaw: 0, pitch: 0.16, roll: 0.2, tint: 0x9aa4ac }); }
     });
   });
 }
-/** Trodden snow over stone: flat, ragged at the edge, too thin to feel. */
-export function patch(k: Kit, x: number, y: number, z: number, rx: number, rz: number, yaw = 0, keep: Within = (u, v) => [u, v]) {
-  const n = 18, s = k.rand(0, 90), h = 0.03 + k.rand(0, 0.012); instead(k, () => place(k, { x, y, z, yaw }, () => { const ring = (q: number, up: number) => Array.from({ length: n + 1 }, (_, i): V3 => { const a = ((i % n) / n) * Math.PI * 2, r = q * (0.72 + 0.5 * noise(Math.cos(a) * 1.7 + s, Math.sin(a) * 1.7)); return [Math.cos(a) * r * rx, up, Math.sin(a) * r * rz]; }); felt(k, "snow", [ring(1, -0.02), ring(0.88, h * 0.8), ring(0.02, h)], false); }), (g) => { const l = luck([x, 0, z], 62); heap(g, l, x, y + 0.006, z, rx * 1.2, rz * 1.2, yaw, 0.022, FLAT, 12, keep); });
+/** Trodden snow over stone as the bake knows it: too thin to feel. */
+export function trodden(k: Kit, x: number, y: number, z: number, rx: number, rz: number, yaw = 0) {
+  const n = 18, s = k.rand(0, 90), h = 0.03 + k.rand(0, 0.012); place(k, { x, y, z, yaw }, () => { const ring = (q: number, up: number) => Array.from({ length: n + 1 }, (_, i): V3 => { const a = ((i % n) / n) * Math.PI * 2, r = q * (0.72 + 0.5 * noise(Math.cos(a) * 1.7 + s, Math.sin(a) * 1.7)); return [Math.cos(a) * r * rx, up, Math.sin(a) * r * rz]; }); felt(k, "snow", [ring(1, -0.02), ring(0.88, h * 0.8), ring(0.02, h)], false); });
 }
+/** The same to look at: flat, ragged at the edge. */
+export function patch(k: Kit, x: number, y: number, z: number, rx: number, rz: number, yaw = 0, keep: Within = (u, v) => [u, v]) { trodden(k, x, y, z, rx, rz, yaw); seen(k, (g) => heap(g, luck([x, 0, z], 62), x, y + 0.006, z, rx * 1.2, rz * 1.2, yaw, 0.03, FLAT, 9, 18, keep)); }
 /** A soft heap, for corners and the feet of walls. Too low to stop anybody. */
-export function drift(k: Kit, x: number, y: number, z: number, r = 1, squash = 0.3, keep: Within = (u, v) => [u, v]) { instead(k, () => k.dome("snow", x, y - 0.04, z, r, squash, 0xffffff, false), (g) => { const l = luck([x, y, z], 63); heap(g, l, x, y + 0.004, z, r * l(1, 1.25), r * l(0.85, 1.05), l(0, 6), r * squash * 0.86, SOFT, 12, keep); }); }
+export function drift(k: Kit, x: number, y: number, z: number, r = 1, squash = 0.3, keep: Within = (u, v) => [u, v]) { instead(k, () => k.dome("snow", x, y - 0.04, z, r, squash, 0xffffff, false), (g) => { const l = luck([x, y, z], 63); heap(g, l, x, y + 0.004, z, r * l(1, 1.25), r * l(0.85, 1.05), l(0, 6), r * squash * 0.86, SOFT, 12, 12, keep); }); }
 /** Snow lying on two slopes, short of the eaves so the tiles show. The numbers are the roof's own. */
 export function snowGable(k: Kit, r: { x0: number; x1: number; z0: number; z1: number; y: number; pitch: number; over: number; ridge: "x" | "z" }, thick = 0.13) {
   const X = r.ridge === "x", half = (X ? r.z1 - r.z0 : r.x1 - r.x0) / 2, mid = X ? (r.z0 + r.z1) / 2 : (r.x0 + r.x1) / 2, [a, b] = X ? [r.x0, r.x1] : [r.z0, r.z1], reach = half + r.over - 0.32, top = r.y + half * r.pitch + 0.15, n = Math.max(2, Math.round((b - a) / 1.9)), at = (c: number, u: number, h: number): V3 => (X ? [c, h, mid + u] : [mid + u, h, c]);

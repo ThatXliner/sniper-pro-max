@@ -1,7 +1,7 @@
 import { Kit, Turned, linear, vertex } from "../../kit";
 import type { V3 } from "../../parts/forms";
 import { seen } from "../../parts/hand";
-import { batch, cross, sub } from "../../parts/mesh";
+import { batch } from "../../parts/mesh";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
 
 /*
@@ -16,8 +16,17 @@ function box(this: Kit, ...[s, x, y, z, w, h, d, o = {}]: Box) {
   for (const q of SIDES) { this.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, stops); this.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, stops); }
 }
 function dome(this: Kit, ...[s, x, y, z, r, squash = 1, tint = 0xffffff, solid = true]: Dome) {
-  const U = 20, V = 8, c = linear(tint), P: V3[] = []; for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { const a = (i / U) * Math.PI * 2, e = (j / V) * Math.PI / 2; P.push([x + Math.cos(a) * Math.cos(e) * r, y + Math.sin(e) * r * squash, z + Math.sin(a) * Math.cos(e) * r]); }
-  for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const q = j * (U + 1) + i, a = P[q]!, b = P[q + U + 2]!; this.tri(s, a, P[q + U + 1]!, b, c, solid); this.tri(s, a, b, P[q + 1]!, c, solid); }
+  const U = 20, V = 8, W = U + 1, X: number[] = [], Y: number[] = [], Z: number[] = []; for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { X.push(x + ROUND[i]![0] * RISE[j]![0] * r); Y.push(y + RISE[j]![1] * r * squash); Z.push(z + ROUND[i]![1] * RISE[j]![0] * r); }
+  const put = many(this, s, linear(tint), solid), at = (a: number, b: number, c: number) => put(X[a]!, Y[a]!, Z[a]!, X[b]!, Y[b]!, Z[b]!, X[c]!, Y[c]!, Z[c]!);
+  for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const q = j * W + i; at(q, q + W, q + W + 1); at(q, q + W + 1, q + 1); }
+}
+const turnsOf = (n: number, full: number) => Array.from({ length: n + 1 }, (_, i) => { const a = full === 2 ? (i / n) * Math.PI * 2 : (i / n) * Math.PI / 2; return [Math.cos(a), Math.sin(a)] as const; }), ROUND = turnsOf(20, 2), RISE = turnsOf(8, 0.5);
+/** `Kit.tri` for a lot of triangles in one stuff and colour, which only has to look those up for the first of them. */
+function many(k: Kit, s: SurfaceId, c: Readonly<V3>, solid: boolean) {
+  const { pos, surface, albedo, solid: stops } = k.soup; let n = -1, r = 0, g = 0, b = 0; return (ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number) => {
+    if (n < 0) { k.tri(s, [ax, ay, az], [bx, by, bz], [cx, cy, cz], c, solid); n = surface[surface.length - 1]!; b = albedo[albedo.length - 1]!; g = albedo[albedo.length - 2]!; r = albedo[albedo.length - 3]!; return; }
+    pos.push(ax, ay, az, bx, by, bz, cx, cy, cz); surface.push(n); albedo.push(r, g, b); stops.push(solid ? 1 : 0);
+  };
 }
 function poly(this: Kit, ...[s, pts, , , tint = 0xffffff, solid = true, soup = true]: Poly) { if (soup) { const c = linear(tint); for (let i = 1; i < pts.length - 1; i++) this.tri(s, pts[0]!, pts[i]!, pts[i + 1]!, c, solid); } }
 /** The kit's `instead`, without drawing `was` first only to throw it away. */
@@ -26,7 +35,8 @@ export function instead(k: Kit, was: () => void, now: (g: Kit) => void) {
 }
 /** What `skin` leaves for feet, bullets and the bake, in white. */
 export function felt(k: Kit, s: SurfaceId, P: V3[][], solid: boolean) {
-  const c = linear(0xffffff); for (let i = 0; i + 1 < P.length; i++) for (let j = 0; j + 1 < P[0]!.length; j++) { const a = P[i]![j]!, q = [P[i + 1]![j]!, P[i + 1]![j + 1]!, P[i]![j + 1]!] as const; for (let h = 0; h < 2; h++) { const g = cross(sub(q[h]!, a), sub(q[h + 1]!, a)); if (Math.hypot(g[0], g[1], g[2]) >= 1e-7) k.tri(s, a, q[h]!, q[h + 1]!, c, solid); } }
+  const put = many(k, s, linear(0xffffff), solid), tri = (a: V3, b: V3, c: V3) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) >= 1e-7) put(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); };
+  for (let i = 0; i + 1 < P.length; i++) { const p = P[i]!, q = P[i + 1]!; for (let j = 0; j + 1 < p.length; j++) { tri(p[j]!, q[j]!, q[j + 1]!); tri(p[j]!, q[j + 1]!, p[j + 1]!); } }
 }
 
 const WAYS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
