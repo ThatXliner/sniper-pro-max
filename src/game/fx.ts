@@ -113,11 +113,7 @@ export class Fx {
   }
   private rv(s: number, out = new THREE.Vector3()) { return out.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * s); }
 
-  /** `debris` off leaves only the hole: most rounds hit clean, so the dust, sparks and chips are kept for the heavy ones in stone. */
-  impact(p: THREE.Vector3, n: THREE.Vector3, kind: Impact, power: number, debris = true) {
-    // a hole would be left hanging in the air once the ice is gone
-    if (kind !== "cloth" && kind !== "ice") this.hole(p, n, 0.14 + 0.1 * power);
-    if (!debris) return;
+  impact(p: THREE.Vector3, n: THREE.Vector3, kind: Impact, power: number) {
     const [a, b] = DUST[kind];
     for (let i = 0; i < 7 * power; i++) this.emit({ pos: p, vel: this.rv(0.9).addScaledVector(n, 1 + Math.random() * 3.4 * power), color: Math.random() < 0.6 ? a : b, life: 0.5 + Math.random() * 0.8, size: 0.12, grow: 1.1, alpha: 0.55, drag: 4, grav: 0.6 });
     const sparks = kind === "metal" ? 14 : kind === "stone" || kind === "tile" ? 4 : 0;
@@ -125,6 +121,8 @@ export class Fx {
     if (kind !== "cloth" && kind !== "metal" && kind !== "ice") for (let i = 0; i < 3 * power; i++) this.bit(2, p, this.rv(1.4).addScaledVector(n, 2 + Math.random() * 3), new THREE.Vector3().setScalar(0.014 + Math.random() * 0.03), 2.5, 0, a);
     // the biggest rounds knock pieces out of it
     if (power > 1.5) { const h = this.world.cast(S1.copy(p).addScaledVector(n, 0.06), S2.copy(n).negate(), 0.2); if (h) { NEAR.length = 0; NEAR.push(h); chunksOff(NEAR, 0.32, this.chunks, this.dye, dice(1, 0, p)); } }
+    // a hole would be left hanging in the air once the ice is gone
+    if (kind !== "cloth" && kind !== "ice") this.hole(p, n, 0.14 + 0.1 * power);
   }
   private hole(p: THREE.Vector3, n: THREE.Vector3, size: number) {
     if (this.loose(p)) return;
@@ -133,6 +131,7 @@ export class Fx {
   }
   /** All a BB does to a wall. */
   peck(p: THREE.Vector3, n: THREE.Vector3, kind: Impact) {
+    for (let i = 0; i < 3; i++) this.emit({ pos: p, vel: this.rv(0.3).addScaledVector(n, 0.4 + Math.random()), color: DUST[kind][i % 2]!, life: 0.25 + Math.random() * 0.3, size: 0.03, grow: 0.35, alpha: 0.5, drag: 4 });
     if (kind !== "cloth" && kind !== "ice") this.hole(p, n, 0.035);
   }
   /** A BB with no fight left in it, rolling off. */

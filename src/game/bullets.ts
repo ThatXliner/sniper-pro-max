@@ -42,8 +42,6 @@ export function wobble(aim: THREE.Vector3, seed: number, age: number) {
 
 /** What a ball keeps of its speed along a wall and away from it, and the slowest it still bounces, in m/s. */
 const SLIDE = 0.75, SPRING = 0.5, SPENT = 6;
-/** The gun power from which a round kicks dust, sparks and chips out of stone: the Intervention, Barrett and BFG. Everything else leaves a clean hole. */
-const HEAVY = 6;
 
 /** Where a shell's pellets go. They fill the circle evenly, so a good shot never slips through a gap in the middle, but it's turned a new way each time. */
 export function fan(dir: THREE.Vector3, { count, cone }: NonNullable<Rifle["pellets"]>) {
@@ -141,7 +139,7 @@ export class Bullets {
       if (this.hooks.bells) for (let met; (met = this.hooks.bells.list.meet(b.p, b.d, reach + 0.02, b.rung)); ) {
         b.rung.add(met.i); this.hooks.bells.onBell(met, b.d, kick(b.gun, fade(b.gun, b.start.distanceTo(met.point)) * through(b.spent, b.gun.power)));
         // most small ones only look solid, so nothing below will mark it
-        if (!met.bell.solid && !(b.shell && b.shell.knocks++ > 3)) { this.fx.impact(met.point, met.normal, "metal", 0.5, false); this.hooks.onImpact(met.point, "metal", b.from.human); }
+        if (!met.bell.solid && !(b.shell && b.shell.knocks++ > 3)) { this.fx.impact(met.point, met.normal, "metal", 0.5); this.hooks.onImpact(met.point, "metal", b.from.human); }
       }
       if (this.hooks.panes?.list.length) for (let met; (met = meets(this.hooks.panes.list, b.p, b.d, reach + 0.02, b.glazed)); ) { b.glazed.add(met.i); this.hooks.panes.onPane(met, b.d, kick(b.gun, fade(b.gun, b.start.distanceTo(met.point)) * through(b.spent, b.gun.power)), b.from); }
       if (!wall) { b.p.copy(end); b.travelled += reach; left = 0; break; }
@@ -149,14 +147,13 @@ export class Bullets {
       if (b.gun.bead) { const kept = this.bounce(b, wall, b.gun.bead.bounces); left = (left - reach) * kept; b.travelled += reach; alive = kept > 0; continue; }
       if (t) { b.thrown?.stick(wall.point, b.d, { n: wall.normal, who: null }); return false; }
       const s = surfaceOf(wall.surface);
-      const debris = b.gun.power >= HEAVY && s.impact === "stone";
-      this.fx.impact(wall.point, wall.normal, s.impact, b.shell ? 0.3 : b.rifle ? Math.min(1.7, 0.6 + b.power * 0.25) : 0.5, debris);
+      this.fx.impact(wall.point, wall.normal, s.impact, b.shell ? 0.3 : b.rifle ? Math.min(1.7, 0.6 + b.power * 0.25) : 0.5);
       // a mark for every pellet, but three knocks are as many as an ear picks out
       if (!b.shell || b.shell.knocks++ < 3) this.hooks.onImpact(wall.point, s.impact, b.from.human);
       b.thrown?.stick(wall.point, b.d, { n: wall.normal, who: null }); const back = !b.thrown ? punch(this.world, wall, b.d) : null;
       if (!back || back.cost > b.power) { b.p.copy(wall.point); alive = false; break; }
       b.power -= back.cost; b.spent += back.cost; b.tags = { ...b.tags, walls: b.tags.walls + 1 };
-      this.fx.impact(back.point, b.d, s.impact, b.shell ? 0.3 : 1, debris);
+      this.fx.impact(back.point, b.d, s.impact, b.shell ? 0.3 : 1);
       b.p.copy(back.point).addScaledVector(b.d, 0.01); left -= reach + back.thick; b.travelled += reach + back.thick;
     }
     if (late) { b.thrown?.stick(b.p, b.d, { n: new THREE.Vector3(0, 1, 0), who: null }); return false; }
