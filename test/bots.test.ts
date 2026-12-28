@@ -90,14 +90,14 @@ test("one that meets you in the open dodges or takes cover, and the chill ones d
   const sharp = share("sharp"), old = share("chill"); expect(sharp.share).toBeGreaterThan(0.75); expect(old.dodged).toBe(false);
 });
 test("normal bots aren't all alike: most fight less than sharp ones, and a few as much", () => {
-  const n = DIFFICULTY.normal, fights = Array.from({ length: 1000 }, (_, i) => fightOf(n, i / 1000)), sweaty = fights.filter((f) => f > 0.9).length / fights.length;
+  const n = seasoned(DIFFICULTY.normal, GROWN), fights = Array.from({ length: 1000 }, (_, i) => fightOf(n, i / 1000)), sweaty = fights.filter((f) => f > 0.9).length / fights.length;
   expect(sweaty).toBeGreaterThan(0.1); expect(sweaty).toBeLessThan(0.3); expect(fights.every((f) => f >= 0.5 && f <= DIFFICULTY.sharp.fight)).toBe(true);
   for (const d of LEVELS.filter((l) => !DIFFICULTY[l].mixed)) expect(fightOf(DIFFICULTY[d], 0.7)).toBe(DIFFICULTY[d].fight);
 });
-test("normal and sharp keep up with you until the cap, and a level never catches the one above it", () => {
+test("normal and sharp go easier on you until the cap, and a level never catches the one above it", () => {
   const { normal, sharp, sweaty } = DIFFICULTY, top = (s: BotSkill) => seasoned(s, GROWN);
   for (const s of LEVELS.map((l) => DIFFICULTY[l])) { expect(seasoned(s, 1)).toEqual(s); expect(seasoned(s, GROWN + 50)).toEqual(top(s)); }
-  expect(seasoned(normal, 15).react).toBeLessThan(normal.react); expect(seasoned(normal, 15).react).toBeGreaterThan(top(normal).react);
+  expect(top(normal).react).toBeLessThan(normal.react); expect(top(sharp).craft!.punish).toBeGreaterThan(sharp.craft!.punish); expect(seasoned(normal, 15).react).toBeLessThan(normal.react); expect(seasoned(normal, 15).react).toBeGreaterThan(top(normal).react);
   expect(top(normal).react).toBeGreaterThan(sharp.react); expect(top(normal).aim).toBeGreaterThan(sharp.aim); expect(top(normal).settle).toBeGreaterThan(sharp.settle); expect(top(normal).mixed!.high).toBeLessThan(sharp.fight);
   const ts = top(sharp); expect(ts.react).toBeGreaterThan(sweaty.react); for (const k of ["bait", "punish", "trade", "leap", "listen", "read", "hold", "track"] as const) expect(ts.craft![k]).toBeLessThan(sweaty.craft![k]); expect(ts.craft!.pairs).toBe(false);
   for (const l of ["ducks", "braindead", "chill", "sweaty", "promax"] as const) expect(top(DIFFICULTY[l])).toEqual(DIFFICULTY[l]);
