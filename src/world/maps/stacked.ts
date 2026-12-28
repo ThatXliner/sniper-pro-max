@@ -43,7 +43,7 @@ function ground(k: Kit) {
   const wall = plan.by(paint("limewash", 0xf4d8a0), paint("limewash", 0xb8dcd8)), face = (x: number, y: number, z0: number, z1: number, t = wall) => { k.slab(t.surf, x - 0.02, x + 0.4, y - 0.3, y + H - 0.12, z0, z1, { ...flat, tint: t.tint }); k.slab("concrete", x - 0.08, x + 0.42, y + H - 0.14, y + H + 0.005, z0, z1, { bevel: 0.02, tint: STONE }); };
   k.slab("tarmac", -W, -17.4, -0.5, 0, 0, END, flat); // what's drawn of it stops at the houses, whose own floors are at the same height
   const apron = (g: Kit, z0: number, z1: number, x1 = -7) => g.slab("concrete", -17.4, x1, -0.5, 0.012, z0, z1, { ...flat, tint: 0xd8d0c4 }); instead(k, () => apron(k, 0, END), (g) => { apron(g, 0, 14); apron(g, 22, 25); apron(g, 38.5, END); apron(g, 14, 22, -16.98); apron(g, 25, 38.5, -16.98); }); for (let z = 1.5; z < END; z += 4) k.slab("limewash", -21.3, -21.18, -0.01, 0.012, z, z + 2, { ...flat, solid: false, tint: 0xf0e8d0 });
-  k.slab("cobble", -7, 6, -0.5, LOW, 14, END, { ...flat, tint: 0xf4e8dc }); k.slab("soil", -7, 7.2, -0.5, LOW - 0.006, 0, 14, { ...flat, tint: 0xf4d4b0 });
+  k.slab("cobble", -7, 6, -0.5, LOW, 14, END, { ...flat, tint: 0xf4e8dc }); k.slab("soil", -7, 7.2, -0.5, LOW - 0.006, 0, 14, { ...flat, tint: 0xf4d4b0, draw: { max: [-0.018, 0, 0] } });
   k.slab("concrete", 6, 19, 0, HIGH, 14, END, { ...flat, tint: 0xf0e4d8 }); k.slab("concrete", 7.2, 19, 0, HIGH, 0, 14, { ...flat, tint: 0xf0e4d8 }); k.slab("cobble", 19, W + 8, 0, TOP, 0, END, { ...flat, tint: 0xf4e4d4 });
   // the faces of the steps where no house hides them
   face(-7, 0, 38.5, 49.5); face(6, LOW, 38.5, END); face(6, LOW, 14, 16); face(19, HIGH, 42.5, END); face(19, HIGH, 0, 14);

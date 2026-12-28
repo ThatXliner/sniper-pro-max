@@ -161,7 +161,7 @@ function crest(k: Kit) {
   for (const z of [3.6, 10.8]) pier(k, z, SILL, 21.2); if (plan.side > 0) gate(k, 0, 0); else unseen(k, () => gate(k, 0, 0)); gate(k, 14.4, 0); gate(k, 7.2, 2.75);
   // parapets, open where there's a way down
   const wall = (x: number, a: number, b: number) => { k.slab(PALE.surf, x - 0.18, x + 0.18, CREST, CREST + 0.95, a, b, { bevel: 0, tint: PALE.tint }); k.slab("limewash", x - 0.24, x + 0.24, CREST + 0.95, CREST + 1.03, a, b, { bevel: 0, tint: 0xc4beb0 }); };
-  wall(-5.8, 4.7, 31.9); wall(-5.8, 35.2, 58); wall(1.8, 0, 6); wall(1.8, 8.6, WEIR + 0.2); wall(2.8, FLANK - 0.3, 58); k.slab(PALE.surf, 1.62, 2.98, CREST, CREST + 0.95, 20.9, FLANK, { bevel: 0, tint: PALE.tint }); takeoff(k, [1.9, 6.2], [1.9, 8.4], CREST);
+  wall(-5.8, 4.7, 31.9); wall(-5.8, 35.2, 58); wall(1.8, 0, 6); wall(1.8, 8.6, WEIR + 0.2); wall(2.8, FLANK - 0.3, 58); k.slab(PALE.surf, 1.62, 2.98, CREST, CREST + 0.95, 20.9, FLANK, { bevel: 0, tint: PALE.tint, draw: { min: [0, 0, -0.035] } }); takeoff(k, [1.9, 6.2], [1.9, 8.4], CREST);
   seen(k, (g) => {
     const l = luck([0, CREST, 30], 344); for (const [x, a, b] of [[-5.8, 4.7, 31.9], [-5.8, 35.2, 58], [1.8, 0, 6], [1.8, 8.6, WEIR + 0.2], [2.8, FLANK - 0.3, 58]] as const) for (const side of ["x+", "x-"] as const) {
       const f: Face = { k: g, side, at: x + (side === "x+" ? 0.18 : -0.18) }, road = (x < 0) === (side === "x+"); strip(f, "runoff", a, b, CREST + 0.45, 0.5, { tint: DIRT, strength: 0.75, slide: l() }); strip(f, "grime", a, b, CREST, 0.42, { tint: road ? DIRT : SLIME, strength: 0.75, slide: l() });

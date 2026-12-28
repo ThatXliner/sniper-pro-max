@@ -35,7 +35,7 @@ export function ramp(k: Kit, a: V3, b: V3, w: number, o: RampOpts = {}) {
   });
 }
 
-export interface StairOpts { /** "solid" is stone or concrete down to the ground, "open" hangs in the air with a sloped underside, "iron" is a fire stair you can see through */ kind?: "solid" | "open" | "iron"; m?: Paint; /** which sides get a handrail, 1 on the right going up */ rails?: (1 | -1)[]; rail?: RailKind; run?: number; /** it climbs over another flight, not over floor, so there is no wedge at the foot to keep people out of */ above?: boolean; tint?: number }
+export interface StairOpts { /** The last step covers the end of the open stringer. */ hideStringerEnd?: boolean; /** "solid" is stone or concrete down to the ground, "open" hangs in the air with a sloped underside, "iron" is a fire stair you can see through */ kind?: "solid" | "open" | "iron"; m?: Paint; /** which sides get a handrail, 1 on the right going up */ rails?: (1 | -1)[]; rail?: RailKind; run?: number; /** it climbs over another flight, not over floor, so there is no wedge at the foot to keep people out of */ above?: boolean; tint?: number }
 /** How much floor a comfortable stair needs for a rise. */
 export const runOf = (rise: number) => rise * 1.42;
 /** Stair with its foot in the middle at `x,y,z`, climbing `rise` toward `dir`. Walked as a slope, so it never catches a foot. Returns where its head is. */
@@ -52,7 +52,10 @@ export function stairs(k: Kit, x: number, y: number, z: number, dir: Dir, w: num
     if (kind === "solid") prismHidden(k, m, w, [[0, 0], [run, rise], [run, 0]]);
     else {
       prismHidden(k, m, w, line(0, run, 0, 0.14));
-      if (kind === "open") prism(k, m, "x", -w / 2 + 0.01, w / 2 - 0.01, [[0.25, 0], [run, rise - 0.3], [run, rise - 0.06], [0.05, 0]], false);
+      if (kind === "open") {
+        const stringer = () => prism(k, m, "x", -w / 2 + 0.01, w / 2 - 0.01, [[0.25, 0], [run, rise - 0.3], [run, rise - 0.06], [0.05, 0]], false);
+        if (o.hideStringerEnd) pare(k, stringer, (_x, _y, nz) => nz > 0.99); else stringer();
+      }
       else for (const e of [-1, 1]) prism(k, paint("enamel", o.tint ?? IRON), "x", e * (w / 2 - 0.02) - 0.02, e * (w / 2 - 0.02) + 0.02, line(0, run, 0.03, 0.2), false);
       // nobody can be squeezed into the wedge at the foot
       const reach = Math.min(run, (1.5 / rise) * run); if (!o.above) barrier(k, () => prism(k, m, "x", -w / 2, w / 2, [[0.3, 0], [reach, 0], [reach, (rise * reach) / run - 0.15]]));
