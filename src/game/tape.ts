@@ -10,7 +10,7 @@ import { JOINTS, type Rig } from "./rig";
 /** What one frame of you is made of, in the order it's written down: where you looked from, how you stood, what your hands were doing and what the lens showed. */
 const ME = ["t", "cx", "cy", "cz", "pitch", "yaw", "roll", "fov", "x", "y", "z", "vx", "vy", "vz", "turn", "tilt", "tall", "gait", "amp", "dip", "move", "ads", "cant", "act", "at", "n", "lookX", "lookY", "flags", "done", "rod", "scope", "scopeX", "scopeY", "hurt", "heal", "flash", "blink", "speed", "dead", "clear", "gap", "cross", "hx", "hy", "hz", "sx", "sy", "sz", "sk"] as const;
 /** The same for somebody else, twenty times a second. */
-const BODY = ["t", "rig", "life", "state", "x", "y", "z", "vx", "vy", "vz", "yaw", "pitch", "phase", "crouch", "aim", "recoil", "air", "flinch", "act", "at"] as const;
+const BODY = ["t", "rig", "life", "state", "x", "y", "z", "vx", "vy", "vz", "yaw", "pitch", "phase", "crouch", "aim", "recoil", "air", "flinch", "act", "at", "dive", "climb", "tilt", "prone", "edgeX", "edgeY", "edgeZ", "edge"] as const;
 /** And for somebody falling: every joint, then their gun. */
 const FALL = 2 + JOINTS.length * 3 + 3 + 4;
 export type Me = Record<(typeof ME)[number], number>;
@@ -36,7 +36,7 @@ const NAMES = Object.keys(OPS) as Op[], CODE = Object.fromEntries(NAMES.map((n, 
 const SPARK = ["life", "size", "grow", "alpha", "drag", "grav", "glow", "stretch"] as const, BLANK = [0, 0.2, 0, 1, 1, 0, 0, 0];
 const LOG_WIDTH = NAMES.map((op) => [...OPS[op]].reduce((n, arg) => n + (arg === "v" ? 3 : arg === "e" ? 7 + SPARK.length : 1), 2));
 /** Metres, turns and everything else, squeezed into two bytes each. */
-const AT = 200, TURN = 32767 / Math.PI, ANY = 1000, SQUEEZE: Partial<Record<(typeof BODY)[number], number>> = { t: 1, rig: 1, life: 1, state: 1, act: 1, x: AT, y: AT, z: AT, yaw: TURN };
+const AT = 200, TURN = 32767 / Math.PI, ANY = 1000, SQUEEZE: Partial<Record<(typeof BODY)[number], number>> = { t: 1, rig: 1, life: 1, state: 1, act: 1, x: AT, y: AT, z: AT, yaw: TURN, edgeX: AT, edgeY: AT, edgeZ: AT };
 
 const print = (s: string) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return h >>> 0; };
 /** Changes by itself whenever anything above does, so a clip written the old way is never read the new way. */
@@ -95,7 +95,7 @@ export class Tape {
     for (const b of bots) {
       if (!b.rig.root.visible) continue; let s = this.seen.get(b.rig); const turned = !s || s.life !== b.life || s.alive !== b.alive; if (!s) this.seen.set(b.rig, (s = { at: 0, life: 0, alive: false, whole: false }));
       if (!turned && s.whole && this.now - s.at < (b.alive ? LOOK : DROP) - 0.004) continue; const rig = rigs.indexOf(b.rig), a = this.bodies; s.at = this.now; s.life = b.life; s.alive = b.alive;
-      const row = [t, rig, b.life % 30000, +b.alive, b.pos.x, b.pos.y, b.pos.z, b.vel.x, b.vel.y, b.vel.z, Math.atan2(Math.sin(b.yaw), Math.cos(b.yaw)), b.pitch, b.phase, b.crouch, b.aim, b.recoil, b.air, b.flinch, DOING.indexOf(b.manner.act), b.manner.at]; for (let i = 0; i < row.length; i++) a.add(Math.max(-32767, Math.min(32767, Math.round(row[i]! * (SQUEEZE[BODY[i]!] ?? ANY)))));
+      const row = [t, rig, b.life % 30000, +b.alive, b.pos.x, b.pos.y, b.pos.z, b.vel.x, b.vel.y, b.vel.z, Math.atan2(Math.sin(b.yaw), Math.cos(b.yaw)), b.pitch, b.phase, b.crouch, b.aim, b.recoil, b.air, b.flinch, DOING.indexOf(b.manner.act), b.manner.at, b.manner.dive ?? 0, b.manner.climb ?? 0, b.manner.tilt ?? 0, b.feet ? +b.feet.body.prone : b.prone ?? 0, b.manner.edge?.x ?? 0, b.manner.edge?.y ?? 0, b.manner.edge?.z ?? 0, +!!b.manner.edge]; for (let i = 0; i < row.length; i++) a.add(Math.max(-32767, Math.min(32767, Math.round(row[i]! * (SQUEEZE[BODY[i]!] ?? ANY)))));
       if (!b.alive && (turned || !s.whole || b.rig.falling)) { const f = this.falls, g = b.rig.gun, at = (p: THREE.Vector3) => { f.add(Math.round(p.x * AT)); f.add(Math.round(p.y * AT)); f.add(Math.round(p.z * AT)); }; f.add(t); f.add(rig); for (const n of JOINTS) at(b.rig.j[n]); at(g.position); for (const q of [g.quaternion.x, g.quaternion.y, g.quaternion.z, g.quaternion.w]) f.add(Math.round(q * 32767)); }
       s.whole = true;
     }

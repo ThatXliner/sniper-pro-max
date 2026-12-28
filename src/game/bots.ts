@@ -55,7 +55,7 @@ export class Bot implements Actor {
   target: Actor | null = null; seen = false; react = 0; burst = 0; nextShot = 0;
   /** where its eyes are off what it means to look at, and how fast its view turned last frame, in radians a second */ focus = new Focus(); spin = 0; /** since when it has had its target in view this time, and where it meant to look last frame while it did */ since = -99; private meant: { yaw: number; pitch: number } | null = null;
   /** how far up its sight is, as yours, seconds until the gun is ready to fire again and until it is out, and what firing does to it */ ads = 0; cool = 0; draw = 0; readonly kick = new Recoil();
-  aim = 0; crouch = 0; manner = new Manner(); /** somebody else moves it, and all that's known is what they send */ readonly puppet: boolean = false; phase = Math.random(); recoil = 0; flinch = 0; /** seconds a body still hangs where it was hit before it falls */ hang = 0; strafe = 0; strafeAt = 0; /** 0 to 1, its own temper, kept for the match: at levels where bots differ, whether this is one of the sweaty ones */ nerve = Math.random(); /** its own strafe rhythm, seconds one way before turning back, kept for the match */ beat = 0.45 + Math.random() * 0.4; /** stands still for its next scoped shot */ steady = true; stride = 0; lastSeen = -99; nextLook = Math.random();
+  aim = 0; crouch = 0; prone = 0; manner = new Manner(); /** somebody else moves it, and all that's known is what they send */ readonly puppet: boolean = false; phase = Math.random(); recoil = 0; flinch = 0; /** seconds a body still hangs where it was hit before it falls */ hang = 0; strafe = 0; strafeAt = 0; /** 0 to 1, its own temper, kept for the match: at levels where bots differ, whether this is one of the sweaty ones */ nerve = Math.random(); /** its own strafe rhythm, seconds one way before turning back, kept for the match */ beat = 0.45 + Math.random() * 0.4; /** stands still for its next scoped shot */ steady = true; stride = 0; lastSeen = -99; nextLook = Math.random();
   /** how near it is to picking out each one it has in view, 0 to 1, and when it last looked */ spot = new Map<number, number>(); looked = 0;
   /** can't see until then */ blind = -9; /** running from a grenade */ flee: { from: THREE.Vector3; at: number; until: number } | null = null;
   gunVel = new THREE.Vector3();
@@ -72,7 +72,7 @@ export class Bot implements Actor {
   /** Off the ground. */
   get aloft() { return !!this.feet?.airborne; }
   /** Puts something else in its hands. */
-  wear(h: Held) { this.held = h; this.manner.broken = false; this.gun = this.ruled(fitted(weaponOf(h.id)!, h.parts)); this.drill = drillOf(h.id); this.mag = this.gun.mag; this.reload = 0; this.draw = drawTime(this.gun); this.ads = this.cool = 0; this.kick.reset(); }
+  wear(h: Held) { this.held = h; this.manner.broken = false; this.manner.rearm(); this.gun = this.ruled(fitted(weaponOf(h.id)!, h.parts)); this.drill = drillOf(h.id); this.mag = this.gun.mag; this.reload = 0; this.draw = drawTime(this.gun); this.ads = this.cool = 0; this.kick.reset(); }
   /** What its body is doing, as far as its gun cares. */
   get gait(): Gait { const f = this.feet?.body; return f ? { airborne: f.airborne, sliding: f.move.at === "slide", speed: f.speed } : { airborne: this.air > 0.5, sliding: this.manner.slide > 0.5, speed: Math.hypot(this.vel.x, this.vel.z) }; }
   /** Which way it is looking, with whatever firing and the sway of its sight do to that. Its rounds leave this way. */
@@ -108,7 +108,7 @@ export class Bot implements Actor {
 export function animate(b: Bot, dt: number, onStep: (b: Bot) => void) {
   b.recoil *= Math.exp(-14 * dt); b.flinch *= Math.exp(-7 * dt);
   const m = b.manner; m.step(dt, b, b.gun, b.reload > 0 ? b.reload : b.puppet ? undefined : 0);
-  b.rig.pose({ dt, pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, crouch: b.crouch * (1 - m.slide), slide: m.slide, dive: m.dive, tilt: m.tilt, climb: m.climb, reach: m.climb, rope: m.edge ? grip(m.edge, b.yaw) : undefined, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch, act: m.act, at: m.at, n: m.n, broken: m.broken });
+  b.rig.pose({ dt, pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, crouch: b.crouch * (1 - m.slide), slide: m.slide, dive: m.dive, prone: b.feet ? +b.feet.body.prone : b.prone, tilt: m.tilt, climb: m.climb, reach: m.climb, rope: m.edge ? grip(m.edge, b.yaw) : undefined, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch, act: m.act, at: m.at, n: m.n, broken: m.broken });
   const before = b.phase; b.phase = b.rig.gait.phase; if (b.air < 0.5 && !(m.slide > 0.5 && (b.feet || b.puppet)) && Math.hypot(b.vel.x, b.vel.z) > 1.5 && (b.phase < before - 0.5 || (before < 0.5 && b.phase >= 0.5))) onStep(b);
 }
 /** One frame of a dead one: the body settles and the gun falls. */

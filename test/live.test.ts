@@ -36,7 +36,7 @@ for (const [k, by] of [[1, "you"], [3, "someone else"]] as const) test(`a kill b
   const s = sit(), v = s.who(2); v.alive = true; s.hear({ t: "kill", k, v: 2, life: v.life, gun: "AWP", head: false, p: [0, 1, 0], n: [0, 0, -1], kills: 1, deaths: 1, help: [] } as Down); expect(v.alive).toBe(false); expect(s.kills).toEqual(["AWP"]);
 });
 test("somebody else's trip starts when you're told, ends where they turn up, and is over if they leave", () => {
-  const s = sit(), at = (id: number, x: number): Body => [id, 1, 1, 100, x, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; let t = 0, x = 0;
+  const s = sit(), at = (id: number, x: number): Body => [id, 1, 1, 100, x, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; let t = 0, x = 0;
   const run = (secs: number) => { for (let i = 0; i < secs * 60; i++) { t += 1 / 60; if (i % 3 === 0) s.hear({ t: "snap", at: t, clock: t, score: [0, 0], b: [at(2, x), at(3, 0)] }); s.live.update(1 / 60); } };
   run(0.5); s.hear({ t: "fade", id: 2 }); run(0.66); expect(s.trips).toEqual(["gone"]); x = 20; run(0.3); expect(s.trips).toEqual(["gone", "here"]); expect(s.who(2).pos.x).toBe(20); run(2); expect(s.trips).toEqual(["gone", "here", null]);
   s.hear({ t: "fade", id: 2 }); run(0.2); s.hear({ t: "seats", seats: [seat(1, 0, awp), seat(3, 0, awp)] }); expect(s.trips.at(-1)).toBeNull(); expect(s.trips).toHaveLength(5);
@@ -45,4 +45,10 @@ test("you see the level somebody says they are, and it follows them when it chan
   const s = sit(); s.hear({ t: "seats", seats: [seat(1, 0, awp), { ...seat(2, 1, awp), level: 31 }, seat(3, 0, awp)] }); expect([2, 3].map((id) => s.live.levelOf(id))).toEqual([31, 0]);
   s.hear({ t: "level", id: 3, n: 8 }); s.hear({ t: "level", id: 99, n: 8 }); expect([2, 3, 99].map((id) => s.live.levelOf(id))).toEqual([31, 8, 0]);
   s.hear({ t: "seats", seats: [seat(1, 0, awp), { ...seat(2, 1, awp), level: 32 }, seat(3, 0, awp)] }); expect([2, 3].map((id) => s.live.levelOf(id))).toEqual([32, 0]);
+});
+
+test("a prone snapshot makes the remote hitbox lie flat", () => {
+  const s = sit(), row: Body = [2, 1, 1, 100, 0, 0, 0, 0, 0, 0, 0, 0, 1.1, 0, 0, 0, 1];
+  for (let i = 0; i < 60; i++) { s.hear({ t: "snap", at: i / 60, clock: 0, score: [0, 0], b: [row] }); s.live.update(1 / 60); }
+  const b = s.who(2); expect(b.prone).toBe(1); expect(b.rig.j.head.y - b.pos.y).toBeLessThan(1);
 });

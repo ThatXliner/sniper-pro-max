@@ -29,7 +29,7 @@ const BLADES = new Map<string, Knife>([...KNIVES, ...RIFLES.flatMap((r) => r.fli
 const BLASTS = new Map<string, Nade>(Object.values(NADES).map((n) => [n.name, n]));
 
 export interface Shot { at: number; o: V; d: V; speed: number; drop: number; w: string; hits: number }
-interface Fix { at: number; x: number; y: number; z: number; tall: number }
+interface Fix { at: number; x: number; y: number; z: number; tall: number; yaw: number }
 /** Somebody to judge, as far as the judging needs them. */
 export interface Who { ledger: Ledger; pos: THREE.Vector3; tall: number }
 
@@ -46,14 +46,14 @@ export class Ledger {
   /** Where they stood just now, and how tall. Null before the first word. */
   get fix() { return this.trail.at(-1) ?? null; }
   /** Back to nothing known, as after a spawn. */
-  clear(now: number, p: V, tall: number) { this.trail = [{ at: now, x: p[0], y: p[1], z: p[2], tall }]; this.last = { at: now, p }; this.leaps = -Infinity; }
+  clear(now: number, p: V, tall: number) { this.trail = [{ at: now, x: p[0], y: p[1], z: p[2], tall, yaw: 0 }]; this.last = { at: now, p }; this.leaps = -Infinity; }
   /** They said they're teleporting, so one long step is allowed. */
   leap(now: number) { this.leaps = now; }
   /** Whether they could have got to `p`, and if so notes it. */
-  move(now: number, p: V, tall: number): boolean {
+  move(now: number, p: V, tall: number, yaw = 0): boolean {
     const l = this.last, dt = Math.max(0.05, l ? now - l.at : 0);
     if (l) { const side = Math.hypot(p[0] - l.p[0], p[2] - l.p[2]), up = Math.abs(p[1] - l.p[1]), free = now - this.leaps < KEEP ? LEAP : 0; if (side > RUN * dt + SLACK + free || up > FALL * dt + SLACK + free) return false; }
-    this.last = { at: now, p }; this.trail.push({ at: now, x: p[0], y: p[1], z: p[2], tall }); while (this.trail.length > 1 && now - this.trail[0]!.at > KEEP) this.trail.shift(); return true;
+    this.last = { at: now, p }; this.trail.push({ at: now, x: p[0], y: p[1], z: p[2], tall, yaw }); while (this.trail.length > 1 && now - this.trail[0]!.at > KEEP) this.trail.shift(); return true;
   }
   /** Whether a gun could have fired just now. Each gun has its own pace, with a little room for messages that come bunched, and no gun's pace is anybody's but the gun's. */
   fire(now: number, w: string, cycle: number, room = 0.25): boolean {
@@ -63,8 +63,9 @@ export class Ledger {
   }
   /** The body that stood in the last stretch before `now`: from their feet to the top of their head, one for each message heard. */
   bodies(now: number, back = LAG, fwd = 0.1): [THREE.Vector3, THREE.Vector3][] {
-    const out = this.trail.filter((f) => f.at >= now - back && f.at <= now + fwd).map((f): [THREE.Vector3, THREE.Vector3] => [new THREE.Vector3(f.x, f.y, f.z), new THREE.Vector3(f.x, f.y + f.tall, f.z)]);
-    return out.length ? out : this.trail.slice(-1).map((f) => [new THREE.Vector3(f.x, f.y, f.z), new THREE.Vector3(f.x, f.y + f.tall, f.z)]);
+    const body = (f: Fix): [THREE.Vector3, THREE.Vector3] => f.tall < 0.9 ? [new THREE.Vector3(f.x + Math.sin(f.yaw) * 0.8, f.y + 0.4, f.z + Math.cos(f.yaw) * 0.8), new THREE.Vector3(f.x - Math.sin(f.yaw) * 0.8, f.y + 0.4, f.z - Math.cos(f.yaw) * 0.8)] : [new THREE.Vector3(f.x, f.y, f.z), new THREE.Vector3(f.x, f.y + f.tall, f.z)];
+    const out = this.trail.filter((f) => f.at >= now - back && f.at <= now + fwd).map(body);
+    return out.length ? out : this.trail.slice(-1).map(body);
   }
   /** How near `p` comes to anywhere somebody was in that stretch. */
   near(now: number, p: THREE.Vector3, back = LAG, fwd = 0.1) { return Math.min(Infinity, ...this.bodies(now, back, fwd).map(([a, b]) => toSegment(p, a, b))); }

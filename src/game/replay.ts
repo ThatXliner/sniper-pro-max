@@ -16,7 +16,7 @@ import type { Lock } from "./flintlock";
 import { Fx } from "./fx";
 import { Rope } from "./gadgets";
 import { Ice, burstUp, shatter } from "./ice";
-import { GONE as LEFT, Manner, THROW } from "./manner";
+import { GONE as LEFT, Manner, THROW, grip } from "./manner";
 import { Mess } from "./mess";
 import { dressActor, heldModel, loadGear, loadSoldier, type Kit } from "./models";
 import { AFTER } from "./moments";
@@ -149,7 +149,7 @@ export class Replay {
       const u = b && b.life === a.life && b.t - a.t < 0.25 && Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) < 2.5 ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 0, mix = (k: keyof Body) => (u ? a[k] + (b![k] - a[k]) * u : a[k]), turned = u ? a.yaw + wrap(b!.yaw - a.yaw) * u : a.yaw, stride = u && b!.phase < a.phase && a.phase - b!.phase > 0.5 ? (a.phase + (b!.phase + 1 - a.phase) * u) % 1 : mix("phase");
       let w = this.manners[i]; if (!w || w.life !== a.life || t < w.t) this.manners[i] = w = { life: a.life, t, it: new Manner() }; const m = w.it, vel = v(mix("vx"), mix("vy"), mix("vz")), crouch = mix("crouch"), air = mix("air"), recoil = mix("recoil"), gun = this.guns.get(`${i} ${this.inHand[i]}`)?.gun; w.t = t;
       m.step(dt, { vel, crouch, air, recoil }, gun ?? BARE);
-      r.pose({ dt, pos: v(mix("x"), mix("y"), mix("z")), yaw: turned, pitch: clamp(mix("pitch"), -0.9, 0.9), vel, phase: stride, crouch: crouch * (1 - m.slide), slide: m.slide, aim: mix("aim"), recoil, air, flinch: mix("flinch"), act: DOING[a.act], at: u && b!.act === a.act && b!.at >= a.at ? mix("at") : a.at });
+      r.pose({ dt, pos: v(mix("x"), mix("y"), mix("z")), yaw: turned, pitch: clamp(mix("pitch"), -0.9, 0.9), vel, phase: stride, crouch: crouch * (1 - m.slide), slide: m.slide, dive: mix("dive"), prone: mix("prone"), tilt: mix("tilt"), climb: mix("climb"), reach: mix("climb"), rope: a.edge ? grip(v(mix("edgeX"), mix("edgeY"), mix("edgeZ")), turned) : undefined, aim: mix("aim"), recoil, air, flinch: mix("flinch"), act: DOING[a.act], at: u && b!.act === a.act && b!.at >= a.at ? mix("at") : a.at });
     }
     for (const [i, r] of this.rigs.entries()) { const p = under(this.theirs.filter((q) => q.rig === i), t), at = p && r.root.visible ? tripOf(p, t) : null; /* through your own eyes you couldn't see where they were headed */ if (at && at.s < FADE && this.view === "eyes") at.to.y = -500; this.shades.show(r, at, story.bodies.get(i)?.[Math.max(0, last(story.bodies.get(i)!, t))]?.y); }
   }

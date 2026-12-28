@@ -173,3 +173,10 @@ describe("coming back", () => {
     for (let i = 0; i < 30; i++) { run(room, 0.1); me(); } expect(b.last("away")).toBeUndefined(); for (let i = 0; i < 10; i++) { run(room, 0.1); me(); } expect(b.got.filter((m) => m.t === "away").length).toBe(1);
   });
 });
+
+test("snapshots distinguish a person lying flat from crouching", () => {
+  const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"); far(room, a.g); far(room, b.g);
+  const say = (tall: number) => room.hear(a.g, { t: "me", p: [0, -50, 0], v: [0, 0, 0], yaw: 0, pitch: 0, tall, aim: 0, air: false, notice: 0 });
+  say(1.1); run(room, 0.2); expect(b.last("snap")!.b.find((x) => x[0] === a.g.id)![16]).toBe(0);
+  say(0.8); run(room, 0.2); expect(b.last("snap")!.b.find((x) => x[0] === a.g.id)![16]).toBe(1);
+});

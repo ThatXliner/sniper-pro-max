@@ -18,6 +18,10 @@ export class Manner {
   /** which cut it's on */ n = 0; /** a bottle in its hand is down to the neck */ broken = false; private pinned: NadeId = "frag"; private sip = 9; private cut = 9; private blow: "swing" | "lunge" = "swing"; private cutFor = 0;
   /** @param told it says when it reloads, so its shots needn't be counted */ constructor(readonly told = false) {}
   /** It pulled a pin and holds on to what's left. Somebody who says so holds on till they say it's thrown. */ pulls(kind: NadeId = "frag") { this.pin = this.told ? 30 : 3; this.pinned = kind; }
+  /** A grenade went off in its hand. */
+  burst() { this.pin = 0; }
+  /** A different gun cancels the old reload and its shot count. */
+  rearm() { this.left = 0; this.shots = 0; }
   /** Something left its hand, or is about to in `early` seconds. */ throws(early = 0) { this.toss = THROW * GONE - early; this.pin = 0; }
   /** What its left hand has hold of, if anything. */ get palm(): NadeId | "drink" | null { return this.sip < DRINK.sip ? "drink" : this.pin > 0 ? this.pinned : null; }
   /** It started on something, with `g` in its hands. */

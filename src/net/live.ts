@@ -132,7 +132,7 @@ export class Live implements Cast {
       for (const h of m.help) { const x = by(h.id), me = h.id === this.id && this.who; if (x) { if (h.kill) x.kills = h.n; else x.assists = h.n; } else if (me) { if (h.kill) me.kills = h.n; else me.assists = h.n; } if (me && v) s.helped(v, m.gun, h.kill, h.damage); }
       const at = new THREE.Vector3(...m.p), from = k?.pos ?? (m.k === this.id ? this.who?.pos : undefined); s.kill(name(k, m.k), name(v, m.v), m.gun, m.head, at, new THREE.Vector3(...m.n), from && m.k !== m.v ? from.distanceTo(at) : null);
     }
-    else if (m.t === "nade") { by(m.id)?.manner.throws(); s.nade(`${m.id}:${m.n}`, m, by(m.id)); } else if (m.t === "burst") s.burst(`${m.id}:${m.n}`, m, by(m.id)?.team !== 0, by(m.id));
+    else if (m.t === "nade") { by(m.id)?.manner.throws(); s.nade(`${m.id}:${m.n}`, m, by(m.id)); } else if (m.t === "burst") { if (m.n === 0) by(m.id)?.manner.burst(); s.burst(`${m.id}:${m.n}`, m, by(m.id)?.team !== 0, by(m.id)); }
     else if (m.t === "wall") s.wall(`${m.id}:${m.n}`, new THREE.Vector3(...m.p), m.yaw); else if (m.t === "chip") s.chip({ key: m.key, i: m.i, damage: m.damage }); else if (m.t === "pane") s.pane(m.i, new THREE.Vector3(...m.p), new THREE.Vector3(...m.d), false);
     else if (m.t === "cue") { const b = by(m.id); if (b?.alive && m.kind === "pin") b.manner.pulls(); if (b?.alive) s.hooks.cue(b, m.kind, new THREE.Vector3(...m.p)); }
     else if (m.t === "splat") { const b = by(m.id); if (b || m.id === this.id) s.splat(b ?? null, m); }
@@ -153,8 +153,8 @@ export class Live implements Cast {
       // gone without a kill: they paused or dropped out
       if (!alive && life === b.life) { b.alive = false; b.over = life; b.sure = true; b.rig.setVisible(false); continue; }
       if (life !== b.life) { b.life = life; b.manner = new Manner(b.real); } if (this.t - b.struck > 0.5) b.hp = hp;
-      const jump = Math.hypot(q[4] - p[4], q[5] - p[5], q[6] - p[6]) > (b.away && !b.away.here ? 1.5 : 4) || p[1] !== q[1], u = jump ? 1 : k, mix = (i: 4 | 5 | 6 | 8 | 9 | 10 | 11 | 12 | 13) => p[i] + (q[i] - p[i]) * u;
-      b.pos.set(mix(4), mix(5), mix(6)); b.vel.set(mix(9), mix(10), mix(11)); b.yaw = turn(p[7], q[7], u); b.pitch = mix(8); b.crouch = mix(12); b.aim = mix(13); const was = b.air; b.air += (q[14] - b.air) * (1 - Math.exp(-14 * dt)); if (!b.real && was > 0.6 && b.air <= 0.6) s.hooks.cue(b, "land", b.pos);
+      const jump = Math.hypot(q[4] - p[4], q[5] - p[5], q[6] - p[6]) > (b.away && !b.away.here ? 1.5 : 4) || p[1] !== q[1], u = jump ? 1 : k, mix = (i: 4 | 5 | 6 | 8 | 9 | 10 | 11 | 12 | 13 | 16) => p[i] + (q[i] - p[i]) * u;
+      b.pos.set(mix(4), mix(5), mix(6)); b.vel.set(mix(9), mix(10), mix(11)); b.yaw = turn(p[7], q[7], u); b.pitch = mix(8); b.crouch = mix(12); b.prone = mix(16); b.aim = mix(13); const was = b.air; b.air += (q[14] - b.air) * (1 - Math.exp(-14 * dt)); if (!b.real && was > 0.6 && b.air <= 0.6) s.hooks.cue(b, "land", b.pos);
       b.target = q[15] === this.id ? this.who : null; b.seen = !!b.target; if (b.target) b.lastSeen = this.t;
       animate(b, dt, s.hooks.step);
     }

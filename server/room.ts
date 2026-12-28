@@ -207,7 +207,7 @@ export class Room {
     // looking around while dead keeps your seat, except in a ranked match, where staying out would be a way to sit on a lead
     if (m.t === "here") { if (!this.ranked) g.heard = g.played = this.now; return; }
     g.heard = this.now; if (this.ranked && (this.done || g.gone !== null)) return;
-    if (m.t === "me") { if (!g.alive) { if (!this.rest && this.waited(g) && this.now - Math.max(g.diedAt, g.told) > 1) this.recall(g); return; } if (this.ranked && !g.ledger.move(this.now, m.p, THREE.MathUtils.clamp(m.tall, 0.8, 1.8))) return; g.pos.set(...m.p); g.vel.set(...m.v).clampLength(0, 60); g.yaw = m.yaw; g.pitch = m.pitch; g.tall = THREE.MathUtils.clamp(m.tall, 0.8, 1.8); g.aim = THREE.MathUtils.clamp(m.aim, 0, 1); g.air = m.air; g.notice = THREE.MathUtils.clamp(m.notice, -0.5, 1); }
+    if (m.t === "me") { if (!g.alive) { if (!this.rest && this.waited(g) && this.now - Math.max(g.diedAt, g.told) > 1) this.recall(g); return; } if (this.ranked && !g.ledger.move(this.now, m.p, THREE.MathUtils.clamp(m.tall, 0.8, 1.8), m.yaw)) return; g.pos.set(...m.p); g.vel.set(...m.v).clampLength(0, 60); g.yaw = m.yaw; g.pitch = m.pitch; g.tall = THREE.MathUtils.clamp(m.tall, 0.8, 1.8); g.aim = THREE.MathUtils.clamp(m.aim, 0, 1); g.air = m.air; g.notice = THREE.MathUtils.clamp(m.notice, -0.5, 1); }
     else if (m.t === "spawn") { if (this.rest || (!g.alive && !this.waited(g)) || (this.ranked && !this.spot(g, m.p))) return; g.ledger.clear(this.now, m.p, 1.78); g.pos.set(...m.p); g.vel.set(0, 0, 0); g.hp = 100; g.alive = true; g.paused = false; g.life++; g.decoy = null; }
     else if (m.t === "away") { g.paused ||= g.alive; this.away(g); }
     else if (m.t === "respawn") this.giveUp(g);
@@ -288,7 +288,7 @@ export class Room {
     if (this.ticks++ % EVERY === 0) this.tell({ t: "snap", at: r3(this.now), clock: r2(this.clock), score: this.score, b: this.picture() });
   }
   private picture(): Body[] {
-    return [...this.people.map((g): Body => [g.id, g.life, g.alive ? 1 : 0, Math.round(g.hp), ...flat(g.pos), r3(g.yaw), r3(g.pitch), ...flat(g.vel), r2(Math.min(1.1, (1.78 - g.tall) / 0.7)), r2(0.35 + 0.65 * g.aim), g.air ? 1 : 0, 0]),
-      ...this.squad.bots.map((b): Body => [b.id, b.life, b.alive ? 1 : 0, Math.round(b.hp), ...flat(b.pos), r3(b.yaw), r3(b.pitch), ...flat(b.vel), r2(b.crouch), r2(b.aim), b.aloft ? 1 : 0, b.target?.id ?? 0])];
+    return [...this.people.map((g): Body => [g.id, g.life, g.alive ? 1 : 0, Math.round(g.hp), ...flat(g.pos), r3(g.yaw), r3(g.pitch), ...flat(g.vel), r2(Math.min(1.1, (1.78 - g.tall) / 0.7)), r2(0.35 + 0.65 * g.aim), g.air ? 1 : 0, 0, g.tall < 0.9 ? 1 : 0]),
+      ...this.squad.bots.map((b): Body => [b.id, b.life, b.alive ? 1 : 0, Math.round(b.hp), ...flat(b.pos), r3(b.yaw), r3(b.pitch), ...flat(b.vel), r2(b.crouch), r2(b.aim), b.aloft ? 1 : 0, b.target?.id ?? 0, +(b.feet?.body.prone ?? false)])];
   }
 }
