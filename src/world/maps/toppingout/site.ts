@@ -282,6 +282,12 @@ export function sling(g: Kit, x0: number, x1: number, y: number, z: number, tint
   const q = l(0, 9), at = (u: number, v: number): V3 => [x0 + (x1 - x0) * u, y - 0.6 + v * 0.8 - 4 * u * (1 - u) * (0.35 + 2.6 * v * (1 - v)) * 0.5 + Math.sin(u * 21 + v * 5 + q) * 0.02, z - v * 1.7]; sheet(g, "cloth", 8, 5, at, (_, v) => (v < 0.7 ? blend(tint, 0x6a5a48, 0.3) : tint), [x1 - x0, 1.9], q);
   for (let i = 0; i < 3; i++) { const p = plus(at(l(0.35, 0.65), l(0.3, 0.6)), UP, 0.05), a = l(0, 3); bar(g, "woodLight", p, plus(p, [Math.cos(a) * 0.4, 0.02, Math.sin(a) * 0.4]), 0.08, 0.04, near(l, 0xd8b080, 0.15), { off: l(0, 9) }); }
 }
+/** Six scaffold boards with bands round their ends, on a frame of thin tube with a foot under each leg. */
+export function perch(g: Kit, x0: number, x1: number, y: number, z0: number, z1: number, foot: number, l: Luck, steel: number) {
+  const n = 6, w = (x1 - x0) / n; for (let i = 0; i < n; i++) { const x = x0 + w * (i + 0.5), a = z0 - l(0, 0.05), b = z1 + l(0, 0.05); bar(g, "woodLight", [x, y - 0.019, a], [x, y - 0.019, b], w - 0.014, 0.038, near(l, 0xd8b888, 0.14), { off: l(0, 9) }); for (const e of [a + 0.03, b - 0.03]) bar(g, "zinc", [x - w / 2 + 0.006, y - 0.019, e], [x + w / 2 - 0.006, y - 0.019, e], 0.035, 0.042, 0xb8c0c0); }
+  for (const z of [z0 + 0.1, z1 - 0.1]) bar(g, "enamel", [x0, y - 0.05, z], [x1, y - 0.05, z], 0.05, 0.024, steel); for (const x of [x0 + 0.1, x1 - 0.1]) bar(g, "enamel", [x, y - 0.05, z0 + 0.02], [x, y - 0.05, z1 - 0.02], 0.05, 0.022, steel);
+  for (const x of [x0 + 0.1, x1 - 0.1]) for (const z of [z0 + 0.1, z1 - 0.1]) { tube(g, "enamel", [x, foot, z], [x, y - 0.05, z], 0.04, 9, near(l, steel, 0.08), l(0, 5)); tube(g, "enamel", [x, foot + 0.55, z], [x, foot + 0.62, z], 0.052, 9, 0x8a9094); bar(g, "enamel", [x - 0.09, foot + 0.006, z], [x + 0.09, foot + 0.006, z], 0.18, 0.012, 0x8a9094, { hide: "b" }); }
+}
 /** Plates and bolts where a steel column comes down on the slab. */
 export function shoe(g: Kit, x: number, y: number, z: number, tint: number) { bar(g, "shipPaint", [x - 0.41, y + 0.015, z], [x + 0.41, y + 0.015, z], 0.82, 0.03, tint, { hide: "b" }); for (const a of [-1, 1]) for (const b of [-1, 1]) { const p: V3 = [x + a * 0.355, y + 0.03, z + b * 0.355]; tube(g, "enamel", p, plus(p, UP, 0.03), 0.026, 6, 0x8a8c8c); disc(g, "enamel", plus(p, UP, 0.03), UP, 0.026, 6, 0xa0a4a4); } }
 /** Somebody's lunch, left on the table the wireless is on: the paper, half a sandwich and a hand of cards. */

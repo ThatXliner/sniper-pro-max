@@ -73,6 +73,13 @@ function shutter(k: Kit, axis: "x" | "z", at: number, a: number, b: number, y: n
 function starter(k: Kit, x: number, y: number, z: number, high: number) {
   const f = firm(); k.box("concrete", x, y, z, 0.62, high, 0.62, { tint: f.slab, bevel: 0.02 }); instead(k, () => { for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 1], [0, -1]] as const) rod(k, [x + a * 0.2, y + high - 0.05, z + b * 0.2], [x + a * 0.2 + k.rand(-0.03, 0.03), y + high + 1 + k.rand(0, 0.2), z + b * 0.2], 0.018, 0x9a5a3a); for (const h of [0.3, 0.6]) k.box("enamel", x, y + high + h, z, 0.46, 0.025, 0.46, { solid: false, bevel: 0, tint: 0x8a5038 }); }, (g) => { const l = luck([x, y, z], 22); site.starterBars(g, x, y, z, high, l, l.pick(["C1", "C2", "C3", "D4", "D5", "A7", "B2", "E1"]), plan.by(0xc0382c, 0x2a5ab0)); });
 }
+/** Scaffold boards on a thin steel frame, between a floor and a ceiling with only just room for somebody to stand both under it and on it. */
+function perch(k: Kit, x0: number, x1: number, y: number, z0: number, z1: number, foot: number) {
+  instead(k, () => {
+    // the deck this replaced rolled twice for each of its seven boards, and everything after it counts on that
+    for (let i = 0; i < 14; i++) k.rand(); k.slab("wood", x0, x1, y - 0.05, y, z0, z1, { bevel: 0 }); for (const x of [x0 + 0.1, x1 - 0.1]) for (const z of [z0 + 0.1, z1 - 0.1]) k.box("wood", x, foot, z, 0.1, y - 0.05 - foot, 0.1, { bevel: 0 });
+  }, (g) => site.perch(g, x0, x1, y, z0, z1, foot, luck([x0, y, z0], 35), firm().steel));
+}
 /** Steel bars in a bundle on timbers. */
 function bars(k: Kit, x: number, y: number, z: number, long: number, axis: "x" | "z") {
   instead(k, () => {
@@ -153,7 +160,7 @@ function crossings(k: Kit) {
     edge(k, [s * 4.92, 0, 1.6], [s * 4.92, 0, 5]); edge(k, [s * 4.92, 0, 9], [s * 4.92, 0, EDGE - 0.1]); shutter(k, "z", s * 4.9, 5, 9, 0, 0.95, s > 0 ? -1 : 1);
   }
   sheet(k, "z", 4.88, 7.9, EDGE - 0.1, LOW + 0.95, -0.3); beam(k, paint("enamel", f.steel), [0, LOW - 2.7, 0], [0, LOW - 2.7, EDGE], 0.5, 0.5); shutter(k, "x", 8.4, -3.6, -0.4, 0, 0.95, 1); shutter(k, "x", 11.6, 1.2, 4, 0, 2.4, 1); pallet(k, [3.4, 0, 4.4], 0.1, { load: "boxes" });
-  pallet(k, [-3.6, LOW, 5.4], 0, { load: "bricks" }); pallet(k, [-2.2, LOW, 5.5], 0.1, { load: "sacks" }); k.prop("concrete_road_barrier", 2.6, LOW, 9.8, 0.1); landing(k, 2.9, 4.7, LOW + 1.9, 0.2, 2.4, { kind: "wood", legs: LOW }); for (const z of [4, 11]) tubeLight(k, 0, -0.3, z, 1.6, "x", 0xfff0dc, 60);
+  pallet(k, [-3.6, LOW, 5.4], 0, { load: "bricks" }); pallet(k, [-2.2, LOW, 5.5], 0.1, { load: "sacks" }); k.prop("concrete_road_barrier", 2.6, LOW, 9.8, 0.1); perch(k, 2.9, 4.7, LOW + 1.875, 0.2, 2.4, LOW); for (const z of [4, 11]) tubeLight(k, 0, -0.3, z, 1.6, "x", 0xfff0dc, 60);
   // a girder out from the edge, and the slab hung off the crane that it was meant for
   for (const s of [-1, 1]) { k.slab("enamel", s * CRANE - 0.8, s * CRANE + 0.8, -0.1, 0, 6.95, EDGE + 0.6, { bevel: 0.01, tint: f.steel }); k.slab("enamel", s * CRANE - 0.12, s * CRANE + 0.12, -0.7, -0.1, 7, EDGE, { bevel: 0, tint: f.steel }); k.slab("enamel", s * CRANE - 0.6, s * CRANE + 0.6, -0.8, -0.7, 7, EDGE, { bevel: 0, tint: f.steel }); k.slab("tread", s * CRANE - 0.74, s * CRANE + 0.74, 0, 0.015, 7.2, EDGE + 0.4, { bevel: 0, solid: false }); takeoff(k, [s * CRANE - 0.7, 7.08], [s * CRANE + 0.7, 7.08], 0.01); }
   k.slab("concrete", CRANE - 2.6, CRANE + 2.6, -0.35, 0, -4.05, 4.05, { bevel: 0.03, tint: 0xe8e4dc }); for (const e of [-1, 1]) { takeoff(k, [CRANE - 2.2, e * 3.95], [CRANE + 2.2, e * 3.95], 0); for (const a of [-1, 1]) { rod(k, [CRANE + a * 2.45, 0, e * 3.7], [CRANE, 5.6, 0], 0.03, 0x4a4c50); k.box("enamel", CRANE + a * 2.45, -0.02, e * 3.7, 0.24, 0.14, 0.24, { solid: false, tint: f.steel }); } rod(k, [CRANE + e * 0.2, 5.6, 0], [CRANE + e * 0.2, JIB - 1.3, 0], 0.025, 0x4a4c50); } k.box("enamel", CRANE, 5.4, 0, 0.6, 0.5, 0.35, { solid: false, tint: f.crane }); pallet(k, [CRANE - 1.4, 0, 0.7], 0, { n: 1, load: "bricks" }); pallet(k, [CRANE + 1.4, 0, -0.7], 0, { n: 1, load: "bricks" });
