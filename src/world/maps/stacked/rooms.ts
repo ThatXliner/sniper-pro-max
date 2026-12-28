@@ -1,5 +1,5 @@
 import type { Kit } from "../../kit";
-import type { Built } from "../../parts/buildings";
+import { ROOF_FINISH, type Built } from "../../parts/buildings";
 import { paint, sign, type Dir, type Paint, type V3 } from "../../parts/forms";
 import { runOf } from "../../parts/ways";
 import { shade } from "../../steelwork";
@@ -32,6 +32,11 @@ export function indoors(k: Kit, h: Inside, make: () => Built): Built {
     const { surf, n, lo, hi } = face, own = h.first?.(face); if (own) return own;
     if (hi[0] < x0 - 0.01 || lo[0] > x1 + 0.01 || hi[2] < z0 - 0.01 || lo[2] > z1 + 0.01 || lo[1] < h.y - 0.4 || hi[1] > top + 0.3) return null;
     if (h.gone?.some(({ box: b, of }) => of.includes(surf) && lo[0] > b[0] && hi[0] < b[1] && lo[1] > b[2] && hi[1] < b[3] && lo[2] > b[4] && hi[2] < b[5])) return [];
+    // The short slab ends run into the full-width slab across the stairwell.
+    if (surf === h.roof && Math.abs(n[2]) > 0.99 && near(lo[1], top - 0.26) && near(hi[1], top + ROOF_FINISH) && hi[0] - lo[0] < h.x1 - h.x0 - 0.03 && stairs.some((s) => {
+      const edge = s.side === "z+" ? z1 : z0, inner = s.side === "z+" ? edge - 1.4 : edge + 1.4;
+      return near(lo[2], edge, 0.02) || near(lo[2], inner, 0.02);
+    })) return [];
     const flat = near(lo[1], hi[1], 0.002), level = Math.max(0, Math.min(h.rooms.length - 1, Math.floor((lo[1] - h.y + 0.3) / H))), y = h.y + H * level, r = h.rooms[level]!;
     if (surf === "lampAmber" && h.stove) return []; // one square log of light
     if (surf === "oldBrick" && h.stove && lo[0] > x0 && hi[0] < x1 && lo[2] > z0 && hi[2] < z1) return n[1] < -0.9 ? [] : [paint("limewash", h.stove)];

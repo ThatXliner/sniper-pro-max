@@ -138,7 +138,7 @@ function garden(k: Kit) {
 /** Where there's a floor over the ground, on both sides of the middle. */
 const FLOORS = [[-7, 4, 18, 26], [-18, -12.6, 8, 13.6], [-19.4, -10.6, 0, 5]] as const;
 /** The places nobody sees the ground: deep in the sea, under the tower and its doorstep, and under each floor. One bit each. */
-const hidden = (x: number, y: number, z: number) => { const a = Math.abs(z); let q = +(y < SEA - 0.5) | (x * x + z * z < 25 ? 2 : 0); for (let i = 0; i < 3; i++) { const [x0, x1, z0, z1] = FLOORS[i]!; if (x >= x0 && x <= x1 && a >= z0 && a <= z1) q |= (z < 0 && z0 ? 32 : 4) << i; } return q; };
+const hidden = (x: number, y: number, z: number) => { const a = Math.abs(z); let q = +(y < SEA - 0.48) | (x * x + z * z < 25 ? 2 : 0); for (let i = 0; i < 3; i++) { const [x0, x1, z0, z1] = FLOORS[i]!; if (x >= x0 && x <= x1 && a >= z0 && a <= z1) q |= (z < 0 && z0 ? 32 : 4) << i; } return q; };
 function middle(k: Kit) {
   // no ground under a floor or the doorstep, none under the sea, and no grass under solid rock
   bury(k, () => bared(k, () => land.build(k), ["greyRock", "gravel"]), hidden); tower(k); boathouse(k);
