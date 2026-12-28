@@ -52,5 +52,10 @@ export function aimMark(world: Collision, cam: THREE.PerspectiveCamera, eye: THR
     best = b; near = off; L = d;
   }
   if (!best) return null;
-  const sol = aimFor(eye, best.head(head), best.vel, r); return sol && cam.position.clone().addScaledVector(sol.dir, L);
+  return holdAt(cam, eye, best.head(head), best.vel, r, L);
+}
+
+/** Where in the world, on the line from your eye, to put the crosshair so a round from `r` falls onto `head` at `vel`, `L` metres out. Null when it can't reach. */
+export function holdAt(cam: THREE.Camera, eye: THREE.Vector3, head: THREE.Vector3, vel: THREE.Vector3, r: Flight, L = eye.distanceTo(head)): THREE.Vector3 | null {
+  const sol = aimFor(eye, head, vel, r); return sol && cam.position.clone().addScaledVector(sol.dir, L);
 }

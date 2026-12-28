@@ -15,7 +15,7 @@ import type { Fx } from "../src/game/fx";
 import { Powder } from "../src/game/powder";
 import { Range } from "../src/game/recoil";
 import { Rig } from "../src/game/rig";
-import { aimFor, aimMark } from "../src/game/aimpoint";
+import { aimFor, aimMark, holdAt } from "../src/game/aimpoint";
 import { Score } from "../src/game/score";
 import { MOST } from "../src/net/protocol";
 import { Kit } from "../src/world/kit";
@@ -153,6 +153,13 @@ test("and leads one that walks sideways at a steady pace", () => {
 test("the aim is higher the further off the head is, and sits at the head up close", () => {
   const fit = fitted(musket, { under: "tracker" }), angle = (m: number) => { const foe = stand(m), h = foe.head(new THREE.Vector3()), sol = aimFor(EYE, h, foe.vel, fit)!; return Math.asin(sol.dir.y) - Math.atan2(h.y - EYE.y, m); };
   expect(angle(90)).toBeGreaterThan(angle(20)); expect(angle(20)).toBeGreaterThan(-0.01);
+});
+
+test("Sonar's head mark sits over the head by as much as that gun's round falls", () => {
+  const cam = new THREE.PerspectiveCamera(50, 16 / 9); cam.position.copy(EYE); cam.updateMatrixWorld();
+  const rise = (r: typeof musket, m: number) => { const h = stand(m).head(new THREE.Vector3()); return holdAt(cam, EYE, h, new THREE.Vector3(), r)!.y - h.y; };
+  for (const r of [musket, RIFLES.find((g) => g.id === "scout")!]) for (const m of [40, 90]) expect(rise(r, m)).toBeCloseTo(Math.tan(holdover(r, m)) * m, 1);
+  expect(rise(musket, 90)).toBeGreaterThan(rise(musket, 40));
 });
 
 test("a marker is for the enemy you're looking at: not a teammate, not one behind a wall, not one behind you or off to the side", () => {
