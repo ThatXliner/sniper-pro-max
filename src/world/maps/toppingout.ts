@@ -10,7 +10,7 @@ import { bridge, landing, rail, ramp, stairs, takeoff, type StairOpts } from "..
 import { barrels, level, pallet as load, sandbags } from "../parts/yard";
 import { container, rod, unseen } from "../steelwork";
 import { city } from "./toppingout/city";
-import { shaft, strip } from "./toppingout/made";
+import { hung, shaft, strip } from "./toppingout/made";
 import * as site from "./toppingout/site";
 
 /*
@@ -58,7 +58,7 @@ function pallet(k: Kit, p: V3, yaw = 0, o: Parameters<typeof load>[3] = {}) {
 /** Mesh along an open edge: stops feet, not bullets, and you can still jump it. */
 function edge(k: Kit, a: V3, b: V3, net = true) {
   const f = firm(); rail(k, a, b, "iron", f.steel, 1.05); if (!net) return; const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 3)), P = (t: number, y: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + y, a[2] + (b[2] - a[2]) * t];
-  for (let i = 0; i < n; i++) instead(k, () => k.drape(P(i / n, 0.98), P((i + 1) / n - 0.01, 0.98), P((i + 1) / n - 0.01, 0.12), P(i / n, 0.12), 0.03, [f.net], 1), (g) => site.net(g, P(i / n, 0.99), P((i + 1) / n - 0.01, 0.99), 0.88, f.net, luck(P(i / n, 0), 11)));
+  for (let i = 0; i < n; i++) instead(k, () => hung(k, P(i / n, 0.98), P((i + 1) / n - 0.01, 0.98), P((i + 1) / n - 0.01, 0.12), P(i / n, 0.12), 0.03, f.net), (g) => site.net(g, P(i / n, 0.99), P((i + 1) / n - 0.01, 0.99), 0.88, f.net, luck(P(i / n, 0), 11)));
 }
 /** Shutters standing on edge, propped from behind. `s` is the side the props are on. */
 function shutter(k: Kit, axis: "x" | "z", at: number, a: number, b: number, y: number, high: number, s: 1 | -1, text?: string) {
@@ -197,7 +197,7 @@ function dress(k: Kit) {
   // the core's roof: plant, and the tree they put up when a building tops out
   instead(k, () => { k.box("panel", -1.6, CORE, 40, 2.4, 1.5, 1.8, { tint: 0xd8dcd8 }); k.box("zinc", -1.6, CORE + 1.5, 40, 1.6, 0.12, 1.2, { tint: 0x5a6468 }); k.box("panel", 3.4, CORE, 36.6, 1.6, 1.0, 2.4, { tint: 0xc8d0cc }); }, (g) => site.plant(g, CORE, luck([-1.6, CORE, 40], 33), plan.by(0xd4d6cc, 0xb4c4c4))); pole(k, paint("enamel", 0xe8e4dc), [0.4, CORE, 43.2], [0.4, CORE + 6.5, 43.2], 0.06, true); k.drape([0.46, CORE + 6.4, 43.2], [0.46, CORE + 4.8, 43.2], [3.4, CORE + 4.7, 43.5], [3.4, CORE + 6.2, 43.5], 0.15, [f.net, 0xf4ece0, f.net], 3);
   // nets slung out under the edges
-  for (let x = -W + 1; x < W - 3; x += 4.6) { if (Math.abs(x + 2.2) < 7 || Math.abs(Math.abs(x + 2.2) - SIDE) < 2.6) continue; instead(k, () => k.drape([x, LOW - 0.6, EDGE], [x + 4.4, LOW - 0.6, EDGE], [x + 4.4, LOW + 0.2, EDGE - 1.7], [x, LOW + 0.2, EDGE - 1.7], 0.5, [f.net], 1), (g) => site.sling(g, x, x + 4.4, LOW, EDGE, f.net, luck([x, LOW, EDGE], 34))); for (const u of [x, x + 4.4]) beam(k, paint("enamel", 0x9aa4a8), [u, LOW - 0.7, EDGE], [u, LOW + 0.24, EDGE - 1.75], 0.05); }
+  for (let x = -W + 1; x < W - 3; x += 4.6) { if (Math.abs(x + 2.2) < 7 || Math.abs(Math.abs(x + 2.2) - SIDE) < 2.6) continue; instead(k, () => hung(k, [x, LOW - 0.6, EDGE], [x + 4.4, LOW - 0.6, EDGE], [x + 4.4, LOW + 0.2, EDGE - 1.7], [x, LOW + 0.2, EDGE - 1.7], 0.5, f.net), (g) => site.sling(g, x, x + 4.4, LOW, EDGE, f.net, luck([x, LOW, EDGE], 34))); for (const u of [x, x + 4.4]) beam(k, paint("enamel", 0x9aa4a8), [u, LOW - 0.7, EDGE], [u, LOW + 0.24, EDGE - 1.75], 0.05); }
   seen(k, (g) => marks(g));
 }
 /** What's only on the surface: how it was poured, who has been here, and what they wrote. */
