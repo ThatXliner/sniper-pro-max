@@ -11,7 +11,7 @@ import { bus, boxTruck, car, van } from "../parts/vehicles";
 import { landing, rail, ramp, stairs, takeoff } from "../parts/ways";
 import { barriers, bench, carousel, coaster, crates, fence, ferrisWheel, lampPost, stall, umbrella } from "../parts/yard";
 import { coffin, goldfish, island, portrait, range, servery, tickets, turnstile, web } from "./offseason/rooms";
-import { cull } from "./offseason/shape";
+import { type Gone, hides, spare } from "./offseason/shape";
 import { counter, headstone, kiosk, photo, pumpHouse, tallEnough } from "./offseason/stalls";
 import { chute, coasterCar, dodgem, helter, logBoat, planter, striker, swings, teacups } from "./offseason/rides";
 
@@ -32,12 +32,15 @@ const fair = (wall: number, trim: number): Style => ({ ...STYLES.cottage, wall: 
 const hills = (x: number, z: number) => { const s = z < 0 ? -1 : 1, u = x * s, v = z * s, /** dug level for the teacups, or their deck goes under on one side */ dug = smooth(6, 9, Math.hypot(u + 29, v - 30)); return dug * 1.9 * noise(u / 13 + 3, v / 13) * smooth(29, 36, Math.abs(x)) * smooth(17, 26, v) * (1 - smooth(56, 62, v)); };
 /** Tarmac where people were meant to walk, worn through at the edges. */
 const paved = (x: number, z: number) => { const a = Math.abs(x), b = Math.abs(z); return Math.max(1 - smooth(9, 11.5, a), (1 - smooth(20, 23, a)) * (1 - smooth(11, 14, b)), smooth(47, 49, b) * (1 - smooth(27, 30, a)) * (1 - smooth(66, 69, b))); };
+/** Within the fence, or as good as. Nobody sees what lies on the ground past it. */
+const near = (x: number, z: number) => (Math.abs(x) < W + 2 && Math.abs(z) < L + 2 ? 1 : 0);
+const tarred = (x: number, z: number) => paved(x, z) * near(x, z) * (noise(x / 4 + 7, z / 4) > 0.8 ? 0.45 : 1);
 const land = ground({
   x: [-W - 1, W + 1], z: [-L - 1, L + 1], height: hills, s: "meadow", tint: 0xf0e8d0, beyond: 150, steep: null,
   patches: [
-    { s: "asphalt", tint: 0xe8e0d8, where: (x, z) => paved(x, z) * (noise(x / 4 + 7, z / 4) > 0.8 ? 0.45 : 1) },
-    { s: "gravel", tint: 0xf0e0c8, where: (x, z) => (1 - smooth(1.5, 3, Math.abs(Math.abs(x) - 25.5 - 2.5 * Math.sin(z / 11)))) * smooth(10, 14, Math.abs(z)) * 0.9 },
-    { s: "leafLitter", where: (x, z) => smooth(0.55, 0.75, noise(x / 7, z / 7 + 20)) * smooth(28, 33, Math.abs(x)) * 0.85 },
+    { s: "asphalt", tint: 0xe8e0d8, where: tarred },
+    { s: "gravel", tint: 0xf0e0c8, where: (x, z) => (1 - smooth(1.5, 3, Math.abs(Math.abs(x) - 25.5 - 2.5 * Math.sin(z / 11)))) * smooth(10, 14, Math.abs(z)) * 0.9 * near(x, z) },
+    { s: "leafLitter", where: (x, z) => near(x, z) * smooth(0.55, 0.75, noise(x / 7, z / 7 + 20)) * smooth(28, 33, Math.abs(x)) * 0.85 },
   ],
 });
 
@@ -47,14 +50,14 @@ function awning(k: Kit, x: number, out: 1 | -1, z0: number, z1: number, tint: nu
 function half(k: Kit) {
   const a = plan.by(TEAL, RED), b = plan.by(GOLD, ROSE), c = plan.by(ROSE, TEAL);
   // ---- west row: the arcade, an alley, the shooting gallery
-  const arcade = building(k, { x0: -19.8, x1: -9.5, z0: 14.5, z1: 28, y: LIFT, floors: 1, style: fair(plan.by(0x9fd0cc, 0xe8b0a0), a), doors: [["x+", 18], ["x+", 25], ["x-", 21.5], ["z+", -14.5]], windows: [["z-", -14.5, 0, { w: 1.7 }]], blank: ["z-"], stairs: [{ side: "x-", from: 26.9, toward: "-" }], dress: ["shop"], gaps: [["z+", -13, 4], ["x+", 23.2, 2.6], ["z-", -12.4, 2.4]] });
-  const gallery = building(k, { x0: -18.5, x1: -9.5, z0: 30.8, z1: 40.5, y: LIFT, floors: 1, style: fair(plan.by(0xf0d890, 0xa8d0b0), b), doors: [["x+", 38], ["x-", 32.3], ["z-", -14.5]], windows: [["x+", 33.4, 0, { w: 2.4 }]], dress: ["store"], gaps: [["z-", -13, 4], ["x+", 35.6, 3], ["x-", 34.6, 1.8]] });
+  const arcade = shop(k, { x0: -19.8, x1: -9.5, z0: 14.5, z1: 28, y: LIFT, floors: 1, style: fair(plan.by(0x9fd0cc, 0xe8b0a0), a), doors: [["x+", 18], ["x+", 25], ["x-", 21.5], ["z+", -14.5]], windows: [["z-", -14.5, 0, { w: 1.7 }]], blank: ["z-"], stairs: [{ side: "x-", from: 26.9, toward: "-" }], dress: ["shop"], gaps: [["z+", -13, 4], ["x+", 23.2, 2.6], ["z-", -12.4, 2.4]] });
+  const gallery = shop(k, { x0: -18.5, x1: -9.5, z0: 30.8, z1: 40.5, y: LIFT, floors: 1, style: fair(plan.by(0xf0d890, 0xa8d0b0), b), doors: [["x+", 38], ["x-", 32.3], ["z-", -14.5]], windows: [["x+", 33.4, 0, { w: 2.4 }]], dress: ["store"], gaps: [["z-", -13, 4], ["x+", 35.6, 3], ["x-", 34.6, 1.8]] });
   stairs(k, -19.35, 0, 41.2, "z-", 1.6, HALL, { kind: "open", rails: [-1], rail: "wood", m: paint("siding", 0xc0a888) }); landing(k, -20.15, -18.5, HALL, 33.6, 35.55, { kind: "wood", rails: ["x0", "z0"], legs: 0 });
   takeoff(k, [-14.8, 27.85], [-11.2, 27.85], HALL); takeoff(k, [-14.8, 30.95], [-11.2, 30.95], HALL);
   awning(k, -9.45, 1, 16.4, 19.6, a); awning(k, -9.45, 1, 23.4, 26.6, a); awning(k, -9.45, 1, 32, 34.8, b);
   signboard({ k, side: "x+", at: -9.4 }, plan.by("PENNY ARCADE", "HALL OF MIRRORS"), 18.1, 3.55, 0.5, { board: paint("wood", a) }); signboard({ k, side: "x+", at: -9.4 }, plan.by("WIN A GOLDFISH", "TIN CAN ALLEY"), 36.2, 3.5, 0.42, { board: paint("wood", plan.by(0x8a5a30, 0x3a6a5a)) });
   // ---- east row: the dodgems, open on all sides, and the café behind them
-  dodgems(k); stairs(k, 23.95, 0, 14.9, "z+", 1.6, HALL, { kind: "open", rails: [-1], rail: "wood", m: paint("siding", 0xc0a888) }); landing(k, 23, 24.75, HALL, 20.55, 23.4, { kind: "wood", rails: ["x1", "z1"], legs: 0 }); const cafe = building(k, { x0: 9.5, x1: 19, z0: 29.2, z1: 38.4, y: LIFT, floors: 1, style: fair(plan.by(0xf0c0b4, 0xa8ccd8), c), doors: [["x-", 32], ["x+", 34], ["z-", 12.4]], windows: [["x-", 36, 0, { w: 2.2 }]], stairs: [{ side: "z+", from: 10.5, toward: "+" }], dress: ["tavern"], gaps: [["z-", 16.6, 3.2], ["x+", 34, 2.6]] });
+  dodgems(k); stairs(k, 23.95, 0, 14.9, "z+", 1.6, HALL, { kind: "open", rails: [-1], rail: "wood", m: paint("siding", 0xc0a888) }); landing(k, 23, 24.75, HALL, 20.55, 23.4, { kind: "wood", rails: ["x1", "z1"], legs: 0 }); const cafe = shop(k, { x0: 9.5, x1: 19, z0: 29.2, z1: 38.4, y: LIFT, floors: 1, style: fair(plan.by(0xf0c0b4, 0xa8ccd8), c), doors: [["x-", 32], ["x+", 34], ["z-", 12.4]], windows: [["x-", 36, 0, { w: 2.2 }]], stairs: [{ side: "z+", from: 10.5, toward: "+" }], dress: ["tavern"], gaps: [["z-", 16.6, 3.2], ["x+", 34, 2.6]] });
   takeoff(k, [15.2, 29.35], [18, 29.35], HALL); awning(k, 9.45, -1, 30.6, 33.4, c); awning(k, 9.45, -1, 34.6, 37.4, c); signboard({ k, side: "x-", at: 9.4 }, plan.by("CHIPS AND TEA", "HOT DONUTS"), 34, 3.55, 0.5, { board: paint("wood", plan.by(0x9a4038, 0x2f5f7a)) });
   // ---- what's in them
   island(k, -14.5, LIFT, 23.6, plan.by(false, true)); range(k, -18.22, LIFT, 35.15, Math.PI / 2, plan.by(false, true)); goldfish(k, -11, 2.7, 34.6, -Math.PI / 2, 6); servery(k, 14.5, LIFT, 29.47, 0, plan.by(false, true));
@@ -70,9 +73,9 @@ function half(k: Kit) {
   planter(k, 5.4, 0, 10.4, 1.7, a); planter(k, -12.6, 0, 9.4, 1.5, b); for (let i = 0; i < 26; i++) { const t = i * 2.4, q = Math.sqrt(i / 26) * 1.3, own = i % 2 ? [5.4, 10.4] : [-12.6, 9.4]; clump(k, [own[0]! + Math.cos(t) * q, 0.98, own[1]! + Math.sin(t) * q], i % 3 ? "straw" : "flower", k.rand(0.6, 0.95)); }
   striker(k, -3.4, 0, 7.4, 2.6, c, plan.by(0, 1)); k.prop("CoffeeCart_01", 14.6, 0, 9.6, 2.4); umbrella(k, [18.6, 0, 11.4], { tints: [a, CREAM], tilt: 0.1 }); k.prop("outdoor_table_chair_set_01", 18.6, 0, 11.4, 0.4); k.prop("outdoor_table_chair_set_01", -16.4, 0, 11.6, 1.1); lowWall(k, [9.8, 12.8], [12.8, 12.8], 0); photo(k, -8.4, 0, 6.6, 0.5, plan.by(0, 1)); bench(k, [-8.8, 0, 11.6], 1.9); k.prop("trashbag", 1.6, 0, 9.2, 0.5); k.prop("cardboard_box_01", -6.6, 0, 9.8, 0.8); k.prop("old_tyre", 10.4, 0, 7.6, 0.2);
   for (const [x, z] of [[-8.7, 13], [8.7, 26.8], [-8.7, 43.4]] as const) lampPost(k, [x, 0, z], 0, { kind: "old", tint: 0x2f5f5c });
-  bulbs(k, [-9.5, 4.9, 31], [9.5, 4.9, 30], 18, 0.9, 5); bulbs(k, [-9.5, 4.9, 40], [9.5, 4.9, 37], 18, 0.8, 5);
+  string(k, [-9.5, 4.9, 31], [9.5, 4.9, 30], 18, 0.9, 5); string(k, [-9.5, 4.9, 40], [9.5, 4.9, 37], 18, 0.8, 5);
   // ---- the gate: over two storeys, with the ticket windows upstairs for some reason
-  const gate = building(k, { x0: -9, x1: 9, z0: 51.6, z1: 60.4, y: LIFT, floors: 2, style: { ...fair(plan.by(0xf4e8d0, 0xf4e8d0), a), storey: 3.6 }, doors: [["z-", 0, 0, { w: 3 }], ["z+", 0, 0, { w: 3 }], ["x-", 57], ["z-", 0, 1, { w: 1.7 }]], windows: [["z-", -5.6, 1], ["z-", 5.6, 1]], walls: [["z", -3, [54]], ["z", 3, [54]]], stairs: [{ side: "x+", from: 59.4, toward: "-" }], dress: ["office", "store"], clear: [[-2.6, 2.6, 51, 61]], gaps: [["z-", -5, 3], ["z-", 3, 2.4]] }), top = gate.y.at(-1)!;
+  const gate = shop(k, { x0: -9, x1: 9, z0: 51.6, z1: 60.4, y: LIFT, floors: 2, style: { ...fair(plan.by(0xf4e8d0, 0xf4e8d0), a), storey: 3.6 }, doors: [["z-", 0, 0, { w: 3 }], ["z+", 0, 0, { w: 3 }], ["x-", 57], ["z-", 0, 1, { w: 1.7 }]], windows: [["z-", -5.6, 1], ["z-", 5.6, 1]], walls: [["z", -3, [54]], ["z", 3, [54]]], stairs: [{ side: "x+", from: 59.4, toward: "-" }], dress: ["office", "store"], clear: [[-2.6, 2.6, 51, 61]], gaps: [["z-", -5, 3], ["z-", 3, 2.4]] }), top = gate.y.at(-1)!;
   signboard({ k, side: "z-", at: 49.88 }, plan.by("WAY OUT", "NO WAY OUT"), 0, 2.84, 0.44, { board: paint("wood", RED) }); signboard({ k, side: "z+", at: 60.45 }, plan.by("WONDERLAND", "STAFF ONLY"), 0, 6.16, 1, { board: paint("wood", a) }); landing(k, -2.4, 2.4, 3.6, 49.9, 51.6, { kind: "wood", rails: ["x0", "x1"], legs: 0 }); aerial(k, 7.4, top, 58.6, 2.6);
   for (const x of [-8.4, 8.4]) { pole(k, paint("paint", CREAM), [x, top, 52.2], [x, top + 3.4, 52.2], 0.05); k.drape([x, top + 3.3, 52.2], [x, top + 2.2, 52.2], [x + 1.7, top + 2.1, 52.5], [x + 1.7, top + 3.2, 52.5], 0.1, [a]); }
   for (const e of [-1, 1]) { tickets(k, e * 2.87, LIFT, 57.4, (-e * Math.PI) / 2, plan.by(false, true)); turnstile(k, e * 2.3, LIFT, 55.7, e > 0 ? 0 : Math.PI); }
@@ -122,20 +125,32 @@ function home(k: Kit) {
   k.slab("limewash", -9, 9, 0, 0.012, 65.4, 65.55, { solid: false, bevel: 0 }); crates(k, [12, 0, 66], 0.5, 5); crates(k, [-22.6, 0, 65.4], 0.2, 4); k.prop("concrete_road_barrier", 3.6, 0, 64.6, 0.1); k.prop("concrete_road_barrier", -4, 0, 65, -0.2); for (const x of [-6, 16]) lampPost(k, [x, 0, 74], Math.PI, { kind: "twin" });
 }
 
+// ---------------------------------------------------------------- what nobody can see
+/** The fence round the edge: its back and foot, and the edges of planks that stand side by side. */
+const unseenFence: Gone = (_s, x, _y, z, nx, ny, nz, long) => { const end = L - Math.abs(z) < W - Math.abs(x), off = Math.abs(end ? Math.abs(z) - L : Math.abs(x) - W), out = end ? nz * Math.sign(z) : nx * Math.sign(x), plank = off > 0.02 && off < 0.05; return ny < -0.9 || out > 0.7 || (plank && (ny > 0.9 ? long < 0.5 : Math.abs(end ? nx : nz) > 0.9)); };
+/** Ends of beams that run into others, the bottom of the rails, and what lies against the deck. */
+const unseenTrack: Gone = (s, _x, _y, _z, _nx, ny, _nz, long) => (s === "siding" ? long < 0.24 || (ny > 0.8 && long < 1.35) : s === "paint" && ny < -0.8);
+/** The ends of rods and lamp cases, which are sunk in what holds them up. */
+const unseenEnds: Gone = (s, _x, _y, _z, _nx, ny, _nz, long) => long < 0.15 && ((s === "enamel" && Math.abs(ny) < 0.9) || (s === "lampWarm" && ny > -0.9));
+const string = (k: Kit, a: V3, b: V3, n: number, sag: number, power: number) => hides(k, () => bulbs(k, a, b, n, sag, power), (s, _x, _y, _z, _nx, ny, _nz, long) => s === "rubber" && (ny < -0.9 || long < 0.03));
+const shop = (k: Kit, b: Parameters<typeof building>[1]) => hides(k, () => building(k, b), unseenEnds);
+/** Undersides on the ground, the far slope of the hills, and meadow under tarmac that has no holes in it. */
+const unseenAnywhere: Gone = (s, x, y, z, nx, ny, nz) => (ny < -0.9 && y < 0.12) || (s === "meadow" && (Math.abs(x) > 150 || Math.abs(z) > 180 ? nx * x + nz * z > 0.05 * Math.hypot(x, z) && Math.hypot(x, z) > 188 : Math.abs(x) < 24 && [-1.5, 0, 1.5].every((u) => [-1.5, 0, 1.5].every((v) => tarred(x + u, z + v) > 0.999))));
+
 // ---------------------------------------------------------------- the middle
 function middle(k: Kit) {
-  land.build(k); coaster(k, land, LOOP, { closed: true, tint: 0xf0e8d8, rail: RED });
-  ferrisWheel(k, [0, 0, 0], Math.PI / 2, { r: WHEEL, cars: 12, tint: 0xf4ece0 });
+  land.build(k); hides(k, () => coaster(k, land, LOOP, { closed: true, tint: 0xf0e8d8, rail: RED }), unseenTrack);
+  hides(k, () => ferrisWheel(k, [0, 0, 0], Math.PI / 2, { r: WHEEL, cars: 12, tint: 0xf4ece0 }), (s, _x, _y, _z, _nx, ny, _nz, long) => s === "paint" && long < 0.15 && Math.abs(ny) < 0.9);
   // the high cars are boarded up at the ends for the winter, so whoever sits up there sees the midway and little else
   for (let i = 1; i < 6; i++) { const a = (i / 12) * Math.PI * 2, x = Math.cos(a) * WHEEL, y = WHEEL + 2.3 + Math.sin(a) * WHEEL - 1.75; for (const e of [-1, 1]) for (let j = 0; j < 3; j++) k.box("woodLight", x + e * 0.62, y + 0.72 + j * 0.31, 0, 0.05, 0.29, 1.3, { tint: [0xd8c4a0, 0xc8b08c, 0xe0ccaa][(i + j) % 3]!, bevel: 0, roll: 0 }); }
   for (const e of [-1, 1] as const) { counter(k, e * 3.6, 0, e, e > 0 ? "NO DOGS" : "ONE AT A TIME"); k.prop("wooden_crate_02", e * 4.4, 0, e * 1.4, 0.3); fence(k, level0, [[e * 6.4, -1.6], [e * 6.4, 1.6]], { kind: "iron", h: 1 }); }
   haunted(k); flume(k); platforms(k); wood(k);
-  hemIn(k, [-W, W], [-L, L], 44); cull(k, () => fence(k, land, [[-W, -L], [W, -L], [W, L], [-W, L], [-W, -L]], { kind: "board", h: 3, tint: 0xb8ac98, worn: 0.4 }), /** nobody sees the back of it, nor its foot */ ([x, , z], n) => n[1] < -0.9 || (L - Math.abs(z) < W - Math.abs(x) ? n[2] * Math.sign(z) > 0.7 : n[0] * Math.sign(x) > 0.7)); horizon(k, "hills", { r: 190, y: -4 });
+  hemIn(k, [-W, W], [-L, L], 44); hides(k, () => fence(k, land, [[-W, -L], [W, -L], [W, L], [-W, L], [-W, -L]], { kind: "board", h: 3, tint: 0xb8ac98, worn: 0.4 }), unseenFence); horizon(k, "hills", { r: 190, y: -4 });
 }
 
 function haunted(k: Kit) {
   const st: Style = { ...STYLES.tenement, wall: paint("siding", 0x8a8098), upper: paint("siding", 0x9a90a8), base: { ...paint("blocks", 0x9a949c), high: 0.6 }, trim: paint("wood", 0x5a5068), frame: 0x4a4258, inner: paint("rosePlaster", 0xc8b0b8), floor: paint("siding", 0xa89080), storey: HOUSE, window: { kind: "sash", w: 1.2, h: 1.8, sill: 0.9, every: 3 }, door: { kind: "panel", w: 1.7, h: 2.6, tint: 0x4a3a50 }, crown: "brackets", roof: { kind: "flat", m: paint("slate", 0xe0dce8) } };
-  const h = building(k, { x0: -37, x1: -22, z0: -10, z1: 10, y: LIFT, floors: 2, style: st, doors: [["x+", 0, 0, { w: 2.4 }], ["z+", -25], ["z-", -25], ["x-", 0], ["z+", -33, 1], ["z-", -33, 1]], balconies: [["x+", 0, 1]], windows: [["x+", -6, 1], ["x+", 6, 1], ["z+", -27.6, 1], ["z-", -27.6, 1]], walls: [["z", -29, [-6, 6]], ["z", -29, [-6, 0, 6], 1]], stairs: [{ side: "x-", from: 8.9, toward: "-", floors: [0, 1] }, { side: "x-", from: -1.4, toward: "-", floors: [1, 2] }], dress: ["home", "bedroom"], gaps: [["x+", 0, 2.4], ["z+", -27, 2.4], ["z-", -27, 2.4]], lit: 0.25 });
+  const h = shop(k, { x0: -37, x1: -22, z0: -10, z1: 10, y: LIFT, floors: 2, style: st, doors: [["x+", 0, 0, { w: 2.4 }], ["z+", -25], ["z-", -25], ["x-", 0], ["z+", -33, 1], ["z-", -33, 1]], balconies: [["x+", 0, 1]], windows: [["x+", -6, 1], ["x+", 6, 1], ["z+", -27.6, 1], ["z-", -27.6, 1]], walls: [["z", -29, [-6, 6]], ["z", -29, [-6, 0, 6], 1]], stairs: [{ side: "x-", from: 8.9, toward: "-", floors: [0, 1] }, { side: "x-", from: -1.4, toward: "-", floors: [1, 2] }], dress: ["home", "bedroom"], gaps: [["x+", 0, 2.4], ["z+", -27, 2.4], ["z-", -27, 2.4]], lit: 0.25 });
   const top = h.y.at(-1)!; signboard({ k, side: "x+", at: -21.52 }, "HOUSE OF MILD PERIL", 0, 7.0, 0.75, { board: paint("wood", 0x3a3048), ink: 0xf0d080 });
   for (const e of [-1, 1]) {
     coffin(k, -28.87, LIFT, e * 2.3, Math.PI / 2, e > 0); for (const [z, y, r] of [[0.75, 1.9, 0.05], [3.95, 1.75, -0.08], [8.3, 1.85, 0.03]] as const) portrait(k, -28.86, LIFT + y, e * z, Math.PI / 2, r * e); for (const [z, r] of [[2.4, -0.06], [3.6, 0.04], [8.4, 0.1]] as const) portrait(k, -28.86, HOUSE + LIFT + 1.75, e * z, Math.PI / 2, r * e);
@@ -199,6 +214,6 @@ const offseason: MapPlan = {
   spawns: plan.spawns([[-7, 0, 69], [-2, 0, 71], [3, 0, 69], [8, 0, 71], [13, 0, 69.6], [-23, 0, 68.6], [32, 0, 68], [-1, 0, 67]]),
   posts: plan.posts, menu: { pos: [-7.6, 2.4, 44], look: [2, 8, 0] },
   ambience: [{ cue: "creak", at: [0, 14, 0], radius: 34, gain: 0.7 }, { cue: "wind", at: [-36, 8, 38], radius: 40, gain: 0.5 }, { cue: "wind", at: [36, 8, -38], radius: 40, gain: 0.5 }, { cue: "fountain", at: [15, 0.4, 0], radius: 18, gain: 0.35 }],
-  /** Undersides lying on the ground go: nobody can get under them. */ build: (k) => cull(k, () => plan.build(k, half, middle), (p, n) => n[1] < -0.9 && p[1] < 0.12),
+  build: (k) => spare(k, () => plan.build(k, half, middle), [W, 44, L], unseenAnywhere),
 };
 export default offseason;

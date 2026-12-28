@@ -52,12 +52,29 @@ export function tub(g: Kit, s: SurfaceId, o: Tub) {
   cut(0, 3, body); cut(3, 5, () => trim); const front = (i: number) => at[i % at.length]!.p[1] > o.dash && at[(i + 1) % at.length]!.p[1] > o.dash; cut(5, 7, (i, j) => (front(i) ? body(i, j + 5) : inside));
 }
 
-/** Builds, then takes away what it drew that `gone` says nobody can get to see, by where a face is and the way it points. The bake keeps it. */
-export function cull(k: Kit, make: () => void, gone: (p: V3, n: V3) => boolean) {
-  const was = sizes(k); make();
+/** Says a face can go, by its surface, its middle, the way it points and its longest edge. */
+export type Gone = (s: SurfaceId, x: number, y: number, z: number, nx: number, ny: number, nz: number, long: number) => boolean;
+const marks = new WeakMap<Kit, Map<SurfaceId, [from: number, to: number, gone: Gone][]>>();
+/** Builds something that has sides nobody can get to see. `spare` takes them away. */
+export function hides<T>(k: Kit, make: () => T, gone: Gone): T {
+  const was = sizes(k), made = make(), all = marks.get(k); if (!all) return made;
+  for (const [s, b] of k.batches) { const i0 = was.get(s)?.[1] ?? 0; if (b.idx.length > i0) { const l = all.get(s); if (l) l.push([i0, b.idx.length, gone]); else all.set(s, [[i0, b.idx.length, gone]]); } }
+  return made;
+}
+/** Surfaces drawn from both sides. */
+const THIN = new Set<SurfaceId>(["leaves", "cloth", "glass", "water"]);
+/** Builds a whole map, then goes over it once and leaves out what `gone` and every `hides` in it say nobody can see, and what turns its back on the whole `yard` people are kept in: x, height and z. The bake and the bullets keep it. */
+export function spare(k: Kit, make: () => void, yard: V3, gone: Gone) {
+  const all = new Map<SurfaceId, [number, number, Gone][]>(); marks.set(k, all); make(); marks.delete(k);
   for (const [s, b] of k.batches) {
-    const [v0, i0] = was.get(s) ?? [0, 0], { idx, nor, pos } = b; if (pos.length === v0 * 3 || b.fade) continue; let w = i0;
-    for (let i = i0; i < idx.length; i += 3) { const [a, c, d] = [idx[i]! * 3, idx[i + 1]! * 3, idx[i + 2]! * 3]; if (gone([(pos[a]! + pos[c]! + pos[d]!) / 3, (pos[a + 1]! + pos[c + 1]! + pos[d + 1]!) / 3, (pos[a + 2]! + pos[c + 2]! + pos[d + 2]!) / 3], [nor[a]!, nor[a + 1]!, nor[a + 2]!])) continue; for (let j = 0; j < 3; j++) idx[w++] = idx[i + j]!; }
-    idx.length = w; squeeze(b, v0, i0);
+    if (b.fade) continue; const { idx, nor, pos } = b, n = idx.length, thin = THIN.has(s), l = all.get(s) ?? []; let w = 0, m = 0;
+    for (let i = 0; i < n; i += 3) {
+      const a = idx[i]!, c = idx[i + 1]!, d = idx[i + 2]!, A = a * 3, C = c * 3, D = d * 3, ax = pos[A]!, ay = pos[A + 1]!, az = pos[A + 2]!, cx = pos[C]!, cy = pos[C + 1]!, cz = pos[C + 2]!, dx = pos[D]!, dy = pos[D + 1]!, dz = pos[D + 2]!, x = (ax + cx + dx) / 3, y = (ay + cy + dy) / 3, z = (az + cz + dz) / 3, nx = nor[A]!, ny = nor[A + 1]!, nz = nor[A + 2]!;
+      while (m < l.length && i >= l[m]![1]) m++;
+      const ux = cx - ax, uy = cy - ay, uz = cz - az, vx = dx - ax, vy = dy - ay, vz = dz - az, fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+      if ((!thin && Math.abs(fx) * yard[0] + Math.max(0, fy) * yard[1] + Math.abs(fz) * yard[2] <= fx * ax + fy * ay + fz * az) || gone(s, x, y, z, nx, ny, nz, 0) || (m < l.length && i >= l[m]![0] && l[m]![2](s, x, y, z, nx, ny, nz, Math.sqrt(Math.max((ax - cx) ** 2 + (ay - cy) ** 2 + (az - cz) ** 2, (cx - dx) ** 2 + (cy - dy) ** 2 + (cz - dz) ** 2, (ax - dx) ** 2 + (ay - dy) ** 2 + (az - dz) ** 2))))) continue;
+      idx[w] = a; idx[w + 1] = c; idx[w + 2] = d; w += 3;
+    }
+    if (w < n) { idx.length = w; squeeze(b, 0, 0); }
   }
 }
