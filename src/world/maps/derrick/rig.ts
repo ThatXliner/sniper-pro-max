@@ -30,12 +30,12 @@ export function preventer(k: Kit, was: () => void) {
   });
 }
 
-/** Steel plates for a floor, each cut and trodden differently, with gaps you can see between them. */
-export function plates(g: Kit, s: "tread" | "plating", [x0, x1, z0, z1]: readonly [number, number, number, number], y: number, thick: number, w: number, tint: number) {
-  const nx = Math.max(1, Math.round((x1 - x0) / w)), nz = Math.max(1, Math.round((z1 - z0) / w)), dx = (x1 - x0) / nx, dz = (z1 - z0) / nz, e = 0.006;
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const f = 0.82 + 0.3 * hash(i + x0 * 3.1, j + z0 * 1.7 + y); plate(g, s, [[x0 + i * dx + e, y, z0 + (j + 1) * dz - e], [x0 + (i + 1) * dx - e, y, z0 + (j + 1) * dz - e], [x0 + (i + 1) * dx - e, y, z0 + j * dz + e], [x0 + i * dx + e, y, z0 + j * dz + e]], shade(tint, f)); }
+/** Steel plates for a floor, each trodden differently, with gaps you can see between them. Mixed ones are painted, and a few with grip have been let in where somebody slipped. */
+export function plates(g: Kit, s: "tread" | "mixed", [x0, x1, z0, z1]: readonly [number, number, number, number], y: number, thick: number, w: number, tint: number) {
+  const nx = Math.max(1, Math.round((x1 - x0) / w)), nz = Math.max(1, Math.round((z1 - z0) / w)), dx = (x1 - x0) / nx, dz = (z1 - z0) / nz, e = 0.009;
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const f = 0.82 + 0.3 * hash(i + x0 * 3.1, j + z0 * 1.7 + y), grip = s === "tread" || hash(j * 2.3 + x0, i * 1.9 + y + z0) < 0.3; plate(g, grip ? "tread" : "enamel", [[x0 + i * dx + e, y, z0 + (j + 1) * dz - e], [x0 + (i + 1) * dx - e, y, z0 + (j + 1) * dz - e], [x0 + (i + 1) * dx - e, y, z0 + j * dz + e], [x0 + i * dx + e, y, z0 + j * dz + e]], grip ? shade(0xffffff, f) : shade(tint, f)); }
   // the edges, the underside, and what's dark between the plates
-  g.slab("enamel", x0, x1, y - thick, y - 0.008, z0, z1, { bevel: 0, solid: false, tint: 0x5a544c });
+  g.slab("enamel", x0, x1, y - thick, y - 0.008, z0, z1, { bevel: 0, solid: false, tint: 0x3a352e });
 }
 
 /** The turntable in the middle of the floor, and the square block that grips the pipe. */
