@@ -91,8 +91,6 @@ export function vending(f: Face, u: number, y: number, tint: number) {
     on(f, "enamel", u, y, 0.4, 1, 1.85, 0.78, { solid: true, tint, bevel: 0.03 }); on(f, "winBlue", u - 0.08, y + 0.85, 0.795, 0.74, 0.86, 0.02); for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) on(f, "enamel", u - 0.37 + i * 0.116, y + 0.88 + r * 0.29, 0.815, 0.07, 0.17, 0.03, { tint: f.k.pick([0xd04438, 0xe8b040, 0x3f8f5a, 0xf0ece0, 0x4a7ac0]) }); on(f, "rubber", u - 0.08, y + 0.3, 0.795, 0.7, 0.24, 0.02); on(f, "lampTeal", u + 0.39, y + 1.2, 0.8, 0.07, 0.16, 0.02); f.k.lamp(spot(f, u, y + 1.4, GLOW + 0.5), 0xb8ccff, 7, 6);
   }, (k) => machine({ ...f, k }, u, y, tint));
 }
-/** A stool at a bar. */
-export const stool = (k: Kit, x: number, y: number, z: number, tint = 0xa83c34) => { k.cyl("enamel", x, y, z, 0.17, 0.14, 0.04, 10, { solid: false, tint: 0x8a9096 }); k.cyl("enamel", x, y, z, 0.03, 0.03, 0.62, 8, { solid: false, tint: 0x8a9096 }); k.cyl("cloth", x, y + 0.62, z, 0.18, 0.17, 0.09, 12, { solid: false, tint }); };
 /** Yellow crates of empties, the top one with its necks showing. */
 export function empties(k: Kit, x: number, y: number, z: number, yaw = 0, n = 3) {
   for (let i = 0; i < n; i++) { const t = i % 2 ? 0xd8483a : 0xe8b838; k.box("enamel", x, y + i * 0.3, z, 0.46, 0.29, 0.36, { yaw: yaw + i * 0.06, tint: t, bevel: 0.02 }); for (const e of [-1, 1]) k.box("rubber", x, y + i * 0.3 + 0.16, z, 0.16, 0.05, 0.37, { yaw: yaw + i * 0.06, solid: false, bevel: 0 }), void e; }
