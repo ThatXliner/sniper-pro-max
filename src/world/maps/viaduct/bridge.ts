@@ -6,7 +6,7 @@ import { instead } from "../../parts/hand";
 import { place } from "../../parts/plan";
 import { catwalk, landing, rail, stairs, takeoff } from "../../parts/ways";
 import { shade } from "../../steelwork";
-import { drystone, leg, vault } from "./detail";
+import { drystone, leg, plainWall, vault } from "./detail";
 
 type Ground = Pick<Land, "y">;
 /** A dry-stone wall over uneven ground, cheap enough to have half a kilometre of. */
@@ -16,8 +16,8 @@ export function dyke(k: Kit, land: Ground, line: V2[], high = 1.05) {
     for (let j = 0; j < n; j++) {
       const p = [a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n] as V2, q = [a[0] + ((b[0] - a[0]) * (j + 1)) / n, a[1] + ((b[1] - a[1]) * (j + 1)) / n] as V2, y0 = land.y(...p), y1 = land.y(...q), up = y1 - y0;
       place(k, { x: p[0], y: y0, z: p[1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) }, () => {
-        let tint = 0; instead(k, () => { prism(k, paint("rubbleWall", (tint = shade(0xf0e8dc, k.rand(0.92, 1.05)))), "x", -0.22, 0.22, [[0, -0.5], [0, high - 0.12], [l, up + high - 0.12], [l, up - 0.5]]); k.box("greyRock", 0, up * 0.5 + high - 0.14, l * 0.5, 0.52, k.rand(0.15, 0.24), l - 0.02, { yaw: k.rand(-0.07, 0.07), solid: false, bevel: 0, tint: shade(0xf0ece4, k.rand(0.85, 1.05)) }); },
-          (g) => drystone(g, l, up, high, tint, (i * 3.7 + j * l) % 40, [!i && !j, i + 2 === line.length && j === n - 1]));
+        const tint = shade(0xf0e8dc, k.rand(0.92, 1.05)), cope = k.rand(0.15, 0.24), yaw = k.rand(-0.07, 0.07); plainWall(k, l, up, high, tint, cope, yaw, shade(0xf0ece4, k.rand(0.85, 1.05)));
+        drystone(k, l, up, high, tint, (i * 3.7 + j * l) % 40, [!i && !j, i + 2 === line.length && j === n - 1]);
       });
     }
   }

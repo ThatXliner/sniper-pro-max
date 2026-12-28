@@ -18,10 +18,25 @@ export function prune(k: Kit, make: () => void, on: readonly SurfaceId[], gone: 
 
 /** The sides of a box as the kit gives them to feet and bullets. */
 const SIDES = [[5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4], [4, 5, 7, 6], [1, 0, 2, 3]] as const;
+/** The same sides in the order the kit draws them, and the way each of them faces: which axis, and whether it looks along it or back. */
+const DRAWN = [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]].map(([ax, sg]) => ({ ax: ax!, sg: sg!, at: [0, 1, 2, 3].map((i) => { const p = i === 1 || i === 2 ? 1 : 0, q = i > 1 ? 1 : 0, u = (ax! + 1) % 3, v = (ax! + 2) % 3; return ((sg! > 0 ? 1 : 0) << ax!) | ((sg! > 0 ? p : q) << u) | ((sg! > 0 ? q : p) << v); }) }));
+const X = new Float64Array(8), Y = new Float64Array(8), Z = new Float64Array(8);
+/** A box with sharp edges, exactly as the kit draws it, without an array for each corner. Half of a big map's build is boxes. */
+function sharp(k: Kit, s: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, o: NonNullable<Parameters<Kit["box"]>[7]>) {
+  const c = linear(o.tint ?? 0xffffff), b = batch(k, s), tile = surfaceOf(s).tile, cy = y + h / 2, turned = !!(o.yaw || o.pitch || o.roll), R = turned ? new Turned(o.yaw, o.pitch, o.roll) : null, { pos, nor, uv, col, idx } = b;
+  for (let i = 0; i < 8; i++) { const lx = i & 1 ? w / 2 : -w / 2, ly = i & 2 ? h / 2 : -h / 2, lz = i & 4 ? d / 2 : -d / 2; X[i] = x + (R ? R.x(lx, ly, lz) : lx); Y[i] = cy + (R ? R.y(lx, ly, lz) : ly); Z[i] = z + (R ? R.z(lx, ly, lz) : lz); }
+  for (const { ax, sg, at } of DRAWN) {
+    const ex = ax === 0 ? sg : 0, ey = ax === 1 ? sg : 0, ez = ax === 2 ? sg : 0, nx = R ? R.x(ex, ey, ez) : ex, ny = R ? R.y(ex, ey, ez) : ey, nz = R ? R.z(ex, ey, ez) : ez, i0 = pos.length / 3;
+    for (let i = 0; i < 4; i++) { const q = at[i]!, lz = (q & 4 ? d / 2 : -d / 2) + z; pos.push(X[q]!, Y[q]!, Z[q]!); nor.push(nx, ny, nz); uv.push((ax === 0 ? lz : (q & 1 ? w / 2 : -w / 2) + x) / tile, (ax === 1 ? lz : (q & 2 ? h / 2 : -h / 2) + cy) / tile); col.push(c[0], c[1], c[2]); }
+    idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
+  }
+  if (k.drawnOnly) return; const P: V3[] = []; for (let i = 0; i < 8; i++) P.push([X[i]!, Y[i]!, Z[i]!]); const stops = o.solid ?? true;
+  for (const q of SIDES) { k.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, stops); k.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, stops); }
+}
 /** Draws every thin box in `make` as a plank with its long edges rounded and its ends sawn off straight: 20 triangles for 44, and nobody can tell. There are two thousand of them in stairs, rails, wagons and corner stones. The bake and the feet get the plain box they always had. */
 export function planed(k: Kit, make: () => void) {
   const whole = Kit.prototype.box; k.box = (s, x, y, z, w, h, d, o = {}) => {
-    const size = [w, h, d] as const, thin = Math.min(w, h, d), bv = Math.min(o.bevel ?? 0.025, thin / 4); if (bv <= 0.004 || thin >= 0.21) { whole.call(k, s, x, y, z, w, h, d, o); return; }
+    const size = [w, h, d] as const, thin = Math.min(w, h, d), bv = Math.min(o.bevel ?? 0.025, thin / 4); if (bv <= 0) { sharp(k, s, x, y, z, w, h, d, o); return; } if (bv <= 0.004 || thin >= 0.21) { whole.call(k, s, x, y, z, w, h, d, o); return; }
     const L = w >= h && w >= d ? 0 : h >= d ? 1 : 2, U = (L + 1) % 3, V = (L + 2) % 3, R = new Turned(o.yaw, o.pitch, o.roll), c = linear(o.tint ?? 0xffffff), b = batch(k, s), tile = surfaceOf(s).tile, hl = size[L]! / 2, hu = size[U]! / 2, hv = size[V]! / 2, cy = y + h / 2, l: V3 = [0, 0, 0], n: V3 = [0, 0, 0];
     const put = (q: V3, m: V3, ax: number) => vertex(b, x + R.x(q[0], q[1], q[2]), cy + R.y(q[0], q[1], q[2]), z + R.z(q[0], q[1], q[2]), R.x(m[0], m[1], m[2]), R.y(m[0], m[1], m[2]), R.z(m[0], m[1], m[2]), (ax === 0 ? q[2] + z : q[0] + x) / tile, (ax === 1 ? q[2] + z : q[1] + cy) / tile, c);
     // round the section: a flat side, the corner after it, and so on. Two corners in a row that lie on one flat side share the way it faces, so the corner between two sides shades from one to the other
@@ -56,7 +71,7 @@ export function chair(g: Kit, p: V3, yaw: number) {
     beam(g, m, [-0.18, 0.2, 0], [0.18, 0.2, 0], 0.02, 0.025); g.box("wood", 0, 0.82, -0.235, 0.4, 0.12, 0.025, { ...plain, pitch: -0.16, tint: hex }); g.box("wood", 0, 0.62, -0.2, 0.36, 0.06, 0.02, { ...plain, pitch: -0.16, tint: hex });
   });
 }
-const limbs = (g: Kit, a: V3, b: V3, r: number, tint: number, s: SurfaceId = "wood", seg = 5) => limb(g, s, [a, b], () => r, seg, { tint, solid: false });
+const limbs = (g: Kit, a: V3, b: V3, r: number, tint: number, s: SurfaceId = "wood", seg = 5) => { const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], L = Math.hypot(x, y, z); g.cyl(s, a[0], a[1], a[2], r, r, L, seg, { yaw: Math.atan2(x, z), pitch: Math.acos(y / L), tint, solid: false, caps: false }); };
 export function stool(g: Kit, p: V3, h = 0.46) { const l = luck(p, 13), hex = near(l, OAK, 0.14); lathe(g, "wood", [p[0], p[1] + h - 0.045, p[2]], [[0.15, 0], [0.17, 0.02], [0.16, 0.045], [0, 0.04]], { seg: 10, tint: hex }); for (let i = 0; i < 3; i++) { const a = i * 2.094 + l(0, 1); limbs(g, [p[0] + Math.cos(a) * 0.18, p[1], p[2] + Math.sin(a) * 0.18], [p[0] + Math.cos(a) * 0.1, p[1] + h - 0.03, p[2] + Math.sin(a) * 0.1], 0.02, blend(hex, 0x000000, 0.15)); } }
 /** An earthenware jug. */
 function jug(g: Kit, p: V3, yaw: number, s = 1) {
@@ -175,7 +190,16 @@ export function drystone(g: Kit, l: number, up: number, high: number, tint: numb
     if (i ? v > big[i - 1]! : true) wind2(g, "greyRock", A, [0, 0, -1], [dark, t, t, dark]); if (i < 2 ? v > big[i + 1]! : true) wind2(g, "greyRock", B, [0, 0, 1], [dark, t, t, dark]);
   }
 }
-function wind2(g: Kit, s: SurfaceId, q: V3[], n: V3, tints: V3[], run = 0) { const [a, b, c] = [q[0]!, q[1]!, q[2]!], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], w: V3 = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!], L = Math.hypot(...w) || 1, back = w[0] * n[0] + w[1] * n[1] + w[2] * n[2] < 0, sg = back ? -1 : 1, nn: V3 = [(w[0] / L) * sg, (w[1] / L) * sg, (w[2] / L) * sg]; face(g, s, back ? [...q].reverse() : q, nn, (p) => (Math.abs(nn[1]) > 0.7 ? [p[0], p[2] + run] : Math.abs(nn[0]) > 0.5 ? [p[2] + run, p[1]] : [p[0], p[1]]), back ? [...tints].reverse() : tints); }
+function wind2(g: Kit, s: SurfaceId, q: V3[], n: V3, tints: V3[], run = 0) {
+  const a = q[0]!, c = q[1]!, e = q[2]!, ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = e[0] - a[0], vy = e[1] - a[1], vz = e[2] - a[2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, L = Math.hypot(x, y, z) || 1, back = x * n[0] + y * n[1] + z * n[2] < 0, sg = back ? -1 / L : 1 / L, nx = x * sg, ny = y * sg, nz = z * sg, b = batch(g, s), tile = surfaceOf(s).tile, at = b.pos.length / 3, flat = Math.abs(ny) > 0.7, side = Math.abs(nx) > 0.5;
+  for (let i = 0; i < 4; i++) { const p = q[i]!; vertex(b, p[0], p[1], p[2], nx, ny, nz, (side && !flat ? p[2] + run : p[0]) / tile, (flat ? p[2] + run : p[1]) / tile, tints[i]!); } if (back) b.idx.push(at, at + 2, at + 1, at, at + 3, at + 2); else b.idx.push(at, at + 1, at + 2, at, at + 2, at + 3);
+}
+/** What feet, bullets and the bake know of that stretch: the plain wall, and the plain slab along the top that only the bake sees. */
+export function plainWall(k: Kit, l: number, up: number, high: number, tint: number, cope: number, yaw: number, cap: number) {
+  const c = linear(tint), top = high - 0.12, s = "rubbleWall", w = 0.22, at = (x: number, i: number): V3 => (i === 0 ? [x, -0.5, 0] : i === 1 ? [x, top, 0] : i === 2 ? [x, up + top, l] : [x, up - 0.5, l]), P = [0, 1, 2, 3].map((i) => at(-w, i)), Q = [0, 1, 2, 3].map((i) => at(w, i)), quad = (a: V3, b: V3, d: V3, e: V3) => { k.tri(s, a, b, d, c, true); k.tri(s, a, d, e, c, true); };
+  quad(P[3]!, P[2]!, P[1]!, P[0]!); quad(Q[0]!, Q[1]!, Q[2]!, Q[3]!); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(P[i]!, P[j]!, Q[j]!, Q[i]!); }
+  const R = new Turned(yaw, 0, 0), y = up * 0.5 + high - 0.14, d = linear(cap), B: V3[] = []; for (let i = 0; i < 8; i++) { const q = R.all(i & 1 ? 0.26 : -0.26, 0, (i & 4 ? 0.5 : -0.5) * (l - 0.02)); B.push([q[0], y + (i & 2 ? cope : 0), l * 0.5 + q[2]]); } for (const q of SIDES) { k.tri("greyRock", B[q[0]]!, B[q[1]]!, B[q[2]]!, d, false); k.tri("greyRock", B[q[0]]!, B[q[2]]!, B[q[3]]!, d, false); }
+}
 /** One leg of a pier: `x0` to `x1` at the foot, `x2` to `x3` at the top. Green and dark from the ground up. */
 export function leg(g: Kit, m: Paint, [x0, x1, x2, x3]: readonly [number, number, number, number], z0: number, z1: number, y0: number, y1: number, ground: number) {
   const c = linear(m.tint), ys = [y0, ground + 2.4, ground + 5.2, y1], ring = (y: number): V3[] => { const t = (y - y0) / (y1 - y0), a = mix(x0, x2, t), b = mix(x1, x3, t); return [[a, y, z0], [b, y, z0], [b, y, z1], [a, y, z1]]; }, tone = (p: V3) => { const u = Math.max(0, 1 - (p[1] - ground - 1.5) / 4); return shaded(c, 1 - 0.3 * u, 0.75 * u * (0.5 + noise(p[0] * 0.8, p[2] * 0.6 + 3) * 0.8)); };
