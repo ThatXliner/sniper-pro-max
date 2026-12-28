@@ -82,7 +82,9 @@ const WELL: Rect = [2.84, 8.4, 10.3, 11.7];
 function hall(k: Kit) {
   const tile = tone(), wall: Face = { k, side: "z-", at: HZ };
   // poolside, with the edge you were told not to run along
-  for (const [a, b, c, d] of around([-HX, HX, 0, HZ], [[-PX, PX, 0, PZ], WELL])) k.slab("whiteTile", a, b, -0.35, 0, c, d, { bevel: 0, tint: 0xf4ead8 });
+  for (const [a, b, c, d] of around([-HX, HX, 0, HZ], [[-PX, PX, 0, PZ], WELL])) {
+    k.slab("whiteTile", a, b, -0.35, 0, c, d, { bevel: 0, tint: 0xf4ead8, draw: { min: [0, 0, c === PZ || c === WELL[3] ? 0.01 : 0], max: [0, 0.008, d === WELL[2] ? -0.01 : 0] } });
+  }
   k.slab("limewash", -PX - 0.4, PX + 0.4, -0.02, 0.035, PZ - 0.04, PZ + 0.42, { solid: false, tint: WHITE, bevel: 0.015 }); k.slab("whiteTile", -PX - 0.9, PX + 0.9, -0.02, 0.012, PZ + 0.42, PZ + 0.62, { solid: false, bevel: 0, tint: tile });
   // pool wall, tiled, with the arch down in the pit
   k.wall("whiteTile", "x", PZ + 0.17, -PX - 0.34, PX + 0.34, DEEP - 0.4, -0.001, 0.34, [{ at: 13, w: 2.4, h: 2.4, sill: 0.4 }], { tint: 0xd8f0f0 }); k.slab("whiteTile", -PX, PX, -0.32, -0.18, PZ - 0.012, PZ + 0.02, { solid: false, bevel: 0, tint: tile });
@@ -158,7 +160,7 @@ const GONE = ["x.x..xx..x.x..x.", ".xx.x.xx.x.xx.x."];
 function roof(k: Kit) {
   const iron = paint("enamel", 0xe4e8e0), n = 16, w = (HX * 2) / n, mid = (FLAT + LIP) / 2, S = (z: number, up: number): V2 => [z, slope(z) + up];
   // leads over the gallery, level with the roof of the wing
-  k.slab("zinc", -HX, HX, TOP - 0.1, TOP, FLAT - 0.1, HZ + 0.36, { bevel: 0, tint: 0xd4dce0 }); k.slab("limewash", -HX, HX, TOP - 0.26, TOP - 0.1, FLAT - 0.1, HZ, { bevel: 0, tint: 0xf4f0e4 }); for (let x = -22; x < 24; x += 2) k.box("zinc", x, TOP - 0.01, 11.9, 0.05, 0.045, 4.4, { solid: false, bevel: 0, tint: 0xa8b0b8 });
+  k.slab("zinc", -HX, HX, TOP - 0.1, TOP, FLAT - 0.1, HZ + 0.36, { bevel: 0, tint: 0xd4dce0, draw: { max: [0, 0.016, 0] } }); k.slab("limewash", -HX, HX, TOP - 0.26, TOP - 0.1, FLAT - 0.1, HZ, { bevel: 0, tint: 0xf4f0e4 }); for (let x = -22; x < 24; x += 2) k.box("zinc", x, TOP - 0.01, 11.9, 0.05, 0.045, 4.4, { solid: false, bevel: 0, tint: 0xa8b0b8 });
   for (let i = 0; i <= n; i++) { const x = -HX + w * i, r = i % 2 ? 0.07 : 0.14; prism(k, iron, "x", Math.max(-HX, x - r), Math.min(HX, x + r), [S(FLAT, 0.02), S(LIP, 0.02), S(LIP, i % 2 ? -0.16 : -0.34), S(FLAT, i % 2 ? -0.16 : -0.34)]); }
   for (const z of [FLAT - 0.06, mid, LIP + 0.06]) prism(k, iron, "x", -HX, HX, [S(z + 0.07, 0.025), S(z - 0.07, 0.025), S(z - 0.07, -0.18), S(z + 0.07, -0.18)]);
   GONE.forEach((row, r) => [...row].forEach((c, i) => {
@@ -219,7 +221,7 @@ function outdoors(k: Kit) {
 
 // ---------------------------------------------------------------- the ends of the hall, and what stands between
 function ends(k: Kit) {
-  const gable: V2[] = [[-FLAT, TOP - 0.3], [FLAT, TOP - 0.3], [FLAT, TOP], [LIP, RIDGE], [-LIP, RIDGE], [-FLAT, TOP]], out = paint("oldBrick", 0xffe8dc), W = 0.35, arches = [-7.4, 0, 7.4];
+  const gable: V2[] = [[-FLAT, TOP], [FLAT, TOP], [LIP, RIDGE], [-LIP, RIDGE]], out = paint("oldBrick", 0xffe8dc), W = 0.35, arches = [-7.4, 0, 7.4];
   // west: doors to the lane, and three tall windows with nothing in them
   const west = [...[-10.8, 10.8].map((at) => ({ at, w: 1.8, lo: 0, hi: 2.6 })), ...arches.map((at) => ({ at, w: 3.4, lo: UP + 1, hi: TOP - 0.5 }))];
   skin(k, out, "z", -HX - W / 2, -HZ, HZ, -0.5, TOP, W, west); skin(k, paint("whiteTile", 0xf4eedc), "z", -HX + 0.02, -HZ, HZ, 0, TOP - 0.2, 0.04, west); prism(k, out, "x", -HX - W, -HX, gable); prism(k, paint("limewash", STONE), "x", -HX - W - 0.05, -HX + 0.1, [[FLAT + 4.6, TOP], [FLAT, TOP + 0.02], [LIP, RIDGE + 0.02], [LIP, RIDGE + 0.2], [FLAT, TOP + 0.2], [FLAT + 4.6, TOP + 0.2]].slice(1, 5) as V2[], false); prism(k, paint("limewash", STONE), "x", -HX - W - 0.05, -HX + 0.1, [[-FLAT, TOP + 0.02], [-LIP, RIDGE + 0.02], [-LIP, RIDGE + 0.2], [-FLAT, TOP + 0.2]], false);
