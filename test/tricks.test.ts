@@ -13,14 +13,14 @@ const played: Record<Legs, { done: Done[]; carves: Carve[]; flee: number; fleePr
 beforeAll(() => {
   for (const def of MAPS) {
     const world = new Collision(buildKit(def).soup), nav = new Nav(world, def);
-    for (const legs of ["classic", "flow"] as const) { const m = match(def, world, nav, legs, 60), p = played[legs]; p.done.push(...m.done); p.carves.push(...m.carves); p.flee += m.flee; p.fleeProne += m.fleeProne; }
+    for (const legs of ["classic", "flow"] as const) { const m = match(def, world, nav, "core", legs, 60), p = played[legs]; p.done.push(...m.done); p.carves.push(...m.carves); p.flee += m.flee; p.fleeProne += m.fleeProne; }
   }
 });
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 
 describe("every trick a bot knows, on Core legs", () => {
   test("every way round a map that can't be walked comes off, from every start a bot might take it from", () => {
-    const by = links(MAPS, 10); for (const k of KINDS) if (by[k].tried) expect([k, by[k].made / by[k].tried]).toEqual([k, 1]);
+    const by = links(MAPS, "core", 10); for (const k of KINDS) if (by[k].tried) expect([k, by[k].made / by[k].tried]).toEqual([k, 1]);
   });
   for (const legs of ["classic", "flow"] as const) {
     // every one comes off from a standing start, but in a match a bot can come at one from anywhere, with anyone in the way

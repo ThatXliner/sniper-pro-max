@@ -1,8 +1,8 @@
-/** How well bots pull off each trick they know under Core physics: `bun tools/tricks.ts [seconds, 90] [map,map]`. Tries every way round each map that can't be walked with the keys a bot presses, then plays matches and follows every trick from start to end: whether it got where it was going, whether it stalled, how fast it went and how long it lay flat. EVERY=n tries only every nth way round. */
+/** How well bots pull off each trick they know: `bun tools/tricks.ts [current|core, core] [seconds, 90] [map,map]`. Tries every way round each map that can't be walked with the keys a bot presses, then plays matches and follows every trick from start to end: whether it got where it was going, whether it stalled, how fast it went and how long it lay flat. EVERY=n tries only every nth way round. */
 import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import type { Bot, Squad } from "../src/game/bots";
-import { DIFFICULTY, type Difficulty, type Legs, type Trick } from "../src/game/config";
+import { DIFFICULTY, type Difficulty, type Legs, type Physics, type Trick } from "../src/game/config";
 import { KINDS, TRIALS, attempt, linksOf, type LinkKind } from "../src/game/links";
 import { Nav } from "../src/game/nav";
 import { buildKit } from "../src/world/build";
@@ -20,12 +20,12 @@ const GOES: readonly Trick[] = ["link", "chain", "slide", "round", "across"];
 const seeded = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** Every `every`th link on these maps, from each of the starts a bot might come at it with, on Core legs. Made and tried, by kind. */
-export function links(maps: readonly MapDef[], every = 1) {
+/** Every `every`th link on these maps, from each of the starts a bot might come at it with. Made and tried, by kind. */
+export function links(maps: readonly MapDef[], physics: Physics, every = 1) {
   const by = Object.fromEntries(KINDS.map((k) => [k, { made: 0, tried: 0 }])) as Record<LinkKind, { made: number; tried: number }>;
   for (const def of maps) {
     const world = new Collision(buildKit(def).soup), nav = new Nav(world, def);
-    linksOf(def, nav).forEach((l, n) => { if (n % every) return; for (const t of TRIALS) { const r = attempt(world, l, { ...t, flow: l.kind === "double" || t.flow, physics: "core" }); by[l.kind].tried++; if (r.ok) by[l.kind].made++; } });
+    linksOf(def, nav).forEach((l, n) => { if (n % every) return; for (const t of TRIALS) { const r = attempt(world, l, { ...t, flow: l.kind === "double" || t.flow, physics }); by[l.kind].tried++; if (r.ok) by[l.kind].made++; } });
   }
   return by;
 }
@@ -41,14 +41,14 @@ interface Open extends Done { b: Bot; life: number; from: THREE.Vector3; ended: 
 /** One jump that turned: speed gained from take-off to landing, and how far it turned. */
 export interface Carve { gain: number; turn: number; trick: Trick | null }
 
-/** A match on `map` at `level` with Core physics, and every trick anybody did in it. */
-export function match(map: MapDef, world: Collision, nav: Nav, legs: Legs, secs: number, level: Difficulty = "promax", seed = 1) {
+/** A match on `map` at `level`, and every trick anybody did in it. */
+export function match(map: MapDef, world: Collision, nav: Nav, physics: Physics, legs: Legs, secs: number, level: Difficulty = "promax", seed = 1) {
   const rand = Math.random, done: Done[] = [], carves: Carve[] = [], open = new Map<Bot, Open>(), closing: Open[] = [], air = new Map<Bot, { v: number; yaw: number; turn: number; trick: Trick | null }>(), flat: Record<string, number> = {};
   let squad!: Squad, cost = 0, frames = 0, prone = 0, flee = 0, fleeProne = 0, travel = 0, far = 0, now = 0, missed = 0;
   Math.random = seeded(seed);
   try {
     play(map, world, nav, level, secs, (s) => {
-      if (!squad) { squad = s; s.physics = "core"; s.legs = legs; const update = s.update.bind(s); s.update = (d: number) => { const t = performance.now(); update(d); cost += performance.now() - t; frames++; }; }
+      if (!squad) { squad = s; s.physics = physics; s.legs = legs; const update = s.update.bind(s); s.update = (d: number) => { const t = performance.now(); update(d); cost += performance.now() - t; frames++; }; }
       now += STEP; const n = KINDS.reduce((a, k) => a + (s.tally[`missed ${k}`] ?? 0), 0), miss = n > missed; missed = n;
       for (const b of s.bots) {
         const f = b.feet; if (!f) continue; let o = open.get(b);
@@ -90,12 +90,13 @@ export function table(done: Done[]) {
 }
 
 if (import.meta.main) {
-  const [secs = "90", only] = process.argv.slice(2), maps = await pick(only ?? "souk,annex,quarry,rooftops,freighter,dunes");
-  const l = links(maps, +(process.env.EVERY ?? 1)); console.log("links on Core:", KINDS.filter((k) => l[k].tried).map((k) => `${k} ${l[k].made}/${l[k].tried} (${((100 * l[k].made) / l[k].tried).toFixed(1)}%)`).join("  "));
+  const [physics = "core", secs = "90", only] = process.argv.slice(2) as [Physics?, string?, string?], maps = await pick(only ?? "souk,annex,quarry,rooftops,freighter,dunes");
+  if (physics !== "current" && physics !== "core") throw new Error(`physics is current or core, not ${physics}`);
+  const l = links(maps, physics, +(process.env.EVERY ?? 1)); console.log(`links on ${physics}:`, KINDS.filter((k) => l[k].tried).map((k) => `${k} ${l[k].made}/${l[k].tried} (${((100 * l[k].made) / l[k].tried).toFixed(1)}%)`).join("  "));
   for (const legs of ["classic", "flow"] as const) {
     const all: Done[] = [], carves: Carve[] = [], tally: Record<string, number> = {}, flat: Record<string, number> = {}; let ms = 0, prone = 0, flee = 0, fleeProne = 0, travel = 0;
     for (const def of maps) {
-      const world = new Collision(buildKit(def).soup), nav = new Nav(world, def), m = match(def, world, nav, legs, +secs); all.push(...m.done); carves.push(...m.carves);
+      const world = new Collision(buildKit(def).soup), nav = new Nav(world, def), m = match(def, world, nav, physics, legs, +secs); all.push(...m.done); carves.push(...m.carves);
       for (const [k, v] of Object.entries(m.tally)) tally[k] = (tally[k] ?? 0) + v; for (const [k, v] of Object.entries(m.flat)) flat[k] = (flat[k] ?? 0) + v; ms += m.ms / maps.length; prone += m.prone; flee += m.flee; fleeProne += m.fleeProne; travel += m.travel / maps.length;
     }
     const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
