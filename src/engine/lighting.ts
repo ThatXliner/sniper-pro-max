@@ -180,10 +180,15 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         diffuseColor.rgb *= mix( 0.8, 1.14, spmBig );` : ""}
         ${o.grime ? `
         float spmUp = 1.0 - abs( spmGeoN.y );
-        float spmLow = smoothstep( 1.1, 0.0, vSpmPos.y + spmNoise( vSpmPos * 2.1 ) * 0.7 - 0.25 ) * spmUp;
-        diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.6, 0.54, 0.47 ), spmLow * 0.75 );
-        float spmDrip = smoothstep( 0.62, 0.9, spmNoise( vec3( vSpmPos.x * 3.1, vSpmPos.y * 0.25, vSpmPos.z * 3.1 ) ) ) * spmUp;
-        diffuseColor.rgb *= 1.0 - 0.22 * spmDrip;` : ""}
+        if ( spmUp > 0.0 ) {
+          /* The noise only raises this height, so it cannot add dirt above the cutoff. */
+          if ( vSpmPos.y - 0.25 < 1.1 ) {
+            float spmLow = smoothstep( 1.1, 0.0, vSpmPos.y + spmNoise( vSpmPos * 2.1 ) * 0.7 - 0.25 ) * spmUp;
+            diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.6, 0.54, 0.47 ), spmLow * 0.75 );
+          }
+          float spmDrip = smoothstep( 0.62, 0.9, spmNoise( vec3( vSpmPos.x * 3.1, vSpmPos.y * 0.25, vSpmPos.z * 3.1 ) ) ) * spmUp;
+          diffuseColor.rgb *= 1.0 - 0.22 * spmDrip;
+        }` : ""}
         ${o.objectDetail ? `
         vec3 spmW3 = pow( abs( normalize( vSpmObjN ) ), vec3( 4.0 ) ); spmW3 /= spmW3.x + spmW3.y + spmW3.z;
         vec3 spmD = texture2D( uDetail, vSpmObj.zy * uDetailBy.x ).rgb * spmW3.x + texture2D( uDetail, vSpmObj.xz * uDetailBy.x ).rgb * spmW3.y + texture2D( uDetail, vSpmObj.xy * uDetailBy.x ).rgb * spmW3.z;
