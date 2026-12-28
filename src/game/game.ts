@@ -824,6 +824,7 @@ export class Game {
   // ---- frame -------------------------------------------------------------
   frame(raw: number) {
     if (!this.world) return;
+    this.hud.fps(raw, this.settings.fps);
     const real = Math.min(0.05, raw) * this.pace; this.now += real; if (this.phase === "playing" || this.coda > 0) this.reel.tick(real); shared.uTime.value += real;
     // running dry shouldn't cost you a streak, but only once a kill, or you could reload forever to keep it. Topping up is your own choice
     if (this.phase === "paused" && this.live) this.wait.pass(real);
