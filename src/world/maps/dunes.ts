@@ -25,6 +25,7 @@ const hash = (i: number, j: number) => { const s = Math.sin(i * 127.1 + j * 311.
 const noise = (x: number, z: number) => { const i = Math.floor(x), j = Math.floor(z), u = smooth(0, 1, x - i), v = smooth(0, 1, z - j); return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
 
 const wadiX = (z: number) => -66 + 8 * Math.sin(z / 27 + 0.4), roadX = (z: number) => 27 + 6 * Math.sin(z / 41 - 0.5), pipeX = (z: number) => 58 + 2.5 * Math.sin(z / 31);
+const roadY = (z: number) => 0.09 + Math.max(0, Math.abs(z) - 146) * 0.1;
 const wadiDepth = (z: number) => 3.3 * smooth(108, 88, Math.abs(z));
 /** The big dune in front of each camp: where its crest runs, and how high. The road and the wadi go through it. */
 const ridge = (x: number) => 111 + 4 * Math.sin(x / 19 + 0.6) + 2.2 * Math.sin(x / 8.3);
@@ -72,12 +73,14 @@ function sandHeight(x: number, z: number) {
   const t = inTown(x, z); if (t > 0) { const near = 1 - smooth(4, 7, ditchTo(x, z)); y = mix(y, TOWN + knoll(x, z) + (under(x, z) ? -0.12 : mix((noise(x / 7, z / 7) - 0.56) * 0.62, 0.02, near)), t); }
   y = mix(y, -0.07 + (noise(x / 5, z / 9) - 0.5) * 0.5, 1 - smooth(3.6, t > 0.5 ? 6 : 11, r));
   for (const [px, pz, rad, fade, h] of PADS) { const t = 1 - smooth(rad, rad + fade, Math.hypot(x - px, a - pz)); if (t > 0) y = mix(y, h + (noise(x / 6, z / 6) - 0.5) * 0.16, t); }
-  return y + erg(x, z);
+  y += erg(x, z);
+  // Support the thin asphalt all the way to its edges. Leave room for the
+  // 2 m sand grid to straddle the shoulder without opening up a lip.
+  return y + Math.max(0, roadY(z) - 0.035 - y) * (1 - smooth(5.6, 8.5, r));
 }
 /** Hard gravelly ground. It shows wherever the sand lies thin. */
 const hardHeight = (x: number, z: number) => { let y = base(x, z) + (noise(x / 19 + 40, z / 19) - 0.5) * 1.1 - 0.05; const t = inTown(x, z); if (t > 0) y = mix(y, TOWN + knoll(x, z) - 0.07 + (noise(x / 9 + 3, z / 9) - 0.5) * 0.1 - 0.6 * (1 - smooth(5, 10, ditchTo(x, z))), t); for (const [px, pz, rad, fade, h] of PADS) y = mix(y, h - 0.12 + (noise(x / 9 + 3, z / 9) - 0.45) * 0.3, 1 - smooth(rad, rad + fade, Math.hypot(x - px, Math.abs(z) - pz))); return y; };
 const bedHeight = (x: number, z: number) => { const d = wadiDepth(z); return (noise(x / 33, z / 33) - 0.5) * 1.7 - d + 0.12 + (noise(x / 7, z / 7) - 0.5) * 0.5 - (1 - d / 3.3) * 0.9; };
-const ROAD = 0.09;
 
 /** A height read off the same triangles that get drawn, so things sit on the ground and not near it. */
 function sheet(x0: number, z0: number, step: number, nx: number, nz: number, f: (x: number, z: number) => number) {
@@ -93,7 +96,7 @@ const outer = sheet(-352, -352, FAR, 88, 88, sandHeight);
 const sand = sheet(-IN[0], -IN[1], 2, IN[0], IN[1], (x, z) => (Math.abs(x) >= IN[0] || Math.abs(z) >= IN[1] ? outer.height(x, z) : sandHeight(x, z)));
 const hard = sheet(-IN[0], -IN[1], 4, IN[0] / 2, IN[1] / 2, hardHeight), bed = sheet(-88, -110, 2, 22, 110, bedHeight);
 const cut = (x: number, z: number, half: number) => Math.abs(x) < 30 && Math.abs(z) < 60 && ditchTo(x, z) < DW + 0.3 + half * 1.415;
-const ground = (x: number, z: number) => (Math.abs(x) < 24 && Math.abs(z) < 50 && ditchTo(x, z) < DW ? ditch(x, z).y : Math.max(sand.height(x, z), hard.height(x, z), Math.abs(x + 66) < 21 && Math.abs(z) < 109 ? bed.height(x, z) : -99, Math.abs(x - roadX(z)) < 3.1 ? ROAD : -99));
+const ground = (x: number, z: number) => (Math.abs(x) < 24 && Math.abs(z) < 50 && ditchTo(x, z) < DW ? ditch(x, z).y : Math.max(sand.height(x, z), hard.height(x, z), Math.abs(x + 66) < 21 && Math.abs(z) < 109 ? bed.height(x, z) : -99, Math.abs(x - roadX(z)) < 3.1 ? roadY(z) : -99));
 const on = (x: number, z: number, up = 0): V3 => [x, ground(x, z) + up, z];
 /** Lowest ground under something, so no corner of it hangs in the air. */
 const sit = (x: number, z: number, r: number) => Math.min(...[[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => ground(x + a! * r, z + b! * r)));
@@ -109,8 +112,8 @@ function land(k: Kit) {
   k.field("grit", hard.grid, hard.height, (x, z) => { const v = 0.82 + 0.3 * noise(x / 14, z / 14 + 8); return [v, v, v]; }, { skip: (x, z) => Math.abs(x) > 104 || Math.abs(z) > 156 || cut(x + 2, z + 2, 2) });
   k.field("cracked", bed.grid, bed.height, (x, z) => { const v = 0.85 + 0.3 * noise(x / 9, z / 9); return [v, v * 0.98, v * 0.95]; });
   for (let z = -170; z < 170; z += 4) {
-    const a = roadX(z), b = roadX(z + 4), lift = (q: number) => ROAD + Math.max(0, Math.abs(q) - 146) * 0.1;
-    flat(k, "asphalt", [[a - 3.2, lift(z), z], [b - 3.2, lift(z + 4), z + 4], [b + 3.2, lift(z + 4), z + 4], [a + 3.2, lift(z), z]], 0xd9cbb8);
+    const a = roadX(z), b = roadX(z + 4);
+    flat(k, "asphalt", [[a - 3.2, roadY(z), z], [b - 3.2, roadY(z + 4), z + 4], [b + 3.2, roadY(z + 4), z + 4], [a + 3.2, roadY(z), z]], 0xd9cbb8);
   }
   // the sand sea has no end you can see
   const ring = (r: number, y: number, i: number): V3 => { const a = (i / 48) * Math.PI * 2; return [Math.cos(a) * r, y, -Math.sin(a) * r]; };

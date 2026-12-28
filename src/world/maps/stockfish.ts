@@ -25,6 +25,7 @@ import { BOAT, bridgework, cod, highBridge, lighthouse, rack, trawler, weed } fr
  * On either shore: a run of boathouse roofs, the quay in front of them, the mud under them, and the drying racks up the hill, which you can go under or along.
  */
 const plan = new Plan("mirror"), X = 78, Z = 128, MUD = -0.6, QUAY = 2.2, EDGE = 17, BX = -58, ROAD = 16.4, LIGHT = 57, WATER = -0.72, BUILD = 7;
+const BRIDGE_END = 32, BRIDGE_WIDTH = 5.4;
 
 function height(x: number, z: number) {
   const a = Math.abs(z), out = Math.max(0, Math.abs(x) - X, a - Z), cliff = smooth(-33 + 13 * smooth(46, 84, a), -53 + 7 * smooth(46, 84, a), x), rough = (noise(x / 8 + 4, a / 8) - 0.5) * 1.5 + (noise(x / 23, a / 23 + 9) - 0.5) * 2.4;
@@ -49,6 +50,13 @@ const land: Land = ground({
     { s: "meadow", where: (x, z) => 0.8 * smooth(0.45, 0.7, noise(x / 12, z / 12 + 4)) * smooth(2, 3, height(x, z)) },
     { s: "mossRock", tint: 0xd0d0c8, where: (x, z) => smooth(11, 7, Math.hypot(x - LIGHT, z)) },
   ],
+});
+/** The ground rises to meet the deck at both bridge abutments. */
+const bridgeLand = ground({
+  ...land.plan,
+  pads: [...pads, ...[-1, 1].map((side) => ({
+    x: BX, z: side * (BRIDGE_END + 2), w: BRIDGE_WIDTH, d: 4, y: ROAD - 0.06, fade: 2,
+  }))],
 });
 const at = (x: number, z: number, up = 0): V3 => land.at(x, z, up);
 /** How high a stair 1.3 wide is that comes down along +z from `top` at `x`,`z` and has its foot on the ground, however the ground climbs to meet it. */
@@ -211,10 +219,10 @@ function home(k: Kit, st: Style) {
 
 // ---------------------------------------------------------------- the inlet
 function middle(k: Kit) {
-  land.build(k); trawler(k, 2, MUD); highBridge(k, BX, ROAD, 32, -1.4); lighthouse(k, LIGHT, 3.5, 0);
+  bridgeLand.build(k); trawler(k, 2, MUD); highBridge(k, BX, ROAD, BRIDGE_END, -1.4, BRIDGE_WIDTH); lighthouse(k, LIGHT, 3.5, 0);
   k.slab("mossRock", LIGHT - 6, LIGHT - 2.6, 2.6, 3.52, -1.6, 1.6, { bevel: 0.05, tint: 0xd0d0c8 });
   // the bridge isn't empty: a van that stopped for the view and what the road men left
-  for (const s of [-1, 1]) { crate(k, [BX - 1.7, ROAD, s * 10.6], 1.1, 0.2); crate(k, [BX + 1.6, ROAD, s * 22], 1.1, -0.2); crate(k, [BX + 1.5, ROAD, s * 20.8], 0.9, 0.3); instead(k, () => k.box("paint", BX + 1.5, ROAD, s * 5, 1.6, 0.95, 0.6, { tint: 0xd8402c, bevel: 0.04 }), (g) => barrier(g, [BX + 1.5, ROAD, s * 5])); } seen(k, (g) => bridgework(g, BX, ROAD, 32)); van(k, [BX - 0.9, ROAD + 0.01, 0], 0.05, { tint: 0x3f7a9a, camper: true });
+  for (const s of [-1, 1]) { crate(k, [BX - 1.7, ROAD, s * 10.6], 1.1, 0.2); crate(k, [BX + 1.6, ROAD, s * 22], 1.1, -0.2); crate(k, [BX + 1.5, ROAD, s * 20.8], 0.9, 0.3); instead(k, () => k.box("paint", BX + 1.5, ROAD, s * 5, 1.6, 0.95, 0.6, { tint: 0xd8402c, bevel: 0.04 }), (g) => barrier(g, [BX + 1.5, ROAD, s * 5])); } seen(k, (g) => bridgework(g, BX, ROAD, BRIDGE_END, BRIDGE_WIDTH)); van(k, [BX - 0.9, ROAD + 0.01, 0], 0.05, { tint: 0x3f7a9a, camper: true });
   // the water that stayed behind, and the sea past the light
   const sheet = (x0: number, x1: number, z: number, y: number) => { for (let x = x0; x < x1; x += 30) flat(k, "sea", [[x, y, z], [x + 30, y, z], [x + 30, y, -z], [x, y, -z]], 0xffffff, false); }; sheet(-90, 90, 27, WATER); sheet(90, 420, 60, WATER); sheet(-420, -90, 60, WATER);
   hemIn(k, [-X, X], [-Z, Z], 40, -8); horizon(k, "snowyMountains", { r: 250, y: -2 });
