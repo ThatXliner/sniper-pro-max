@@ -1,5 +1,6 @@
 import type { Kit } from "../../kit";
 import { on, paint, prism, type Dir, type Face, type V3 } from "../../parts/forms";
+import { instead } from "../../parts/hand";
 import { skin } from "../../parts/mesh";
 import { place, type Plan } from "../../parts/plan";
 import { locomotive, track, wagon } from "../../parts/vehicles";
@@ -27,7 +28,10 @@ function carriage(k: Kit, z: number, tint: number) {
     // the ends, with a way through
     for (const e of [-1, 1]) { const f: Face = { k, side: e > 0 ? "z+" : "z-", at: e * HALF }; for (const s of [-1, 1]) on(f, "shipPaint", s * 1.09, FLOOR, -0.04, 0.66, EAVES - FLOOR, 0.08, { ...hard, tint }); on(f, "shipPaint", 0, 3.35, -0.04, 1.6, EAVES - 3.35, 0.08, { ...hard, tint }); }
     const arc = Array.from({ length: 11 }, (_, i): V3[] => { const a = (i / 10) * Math.PI, x = Math.cos(a) * (W + 0.05), y = EAVES + Math.sin(a) ** 0.8 * 0.38; return [[x, y, -HALF - 0.05], [x, y, HALF + 0.05]]; }); skin(k, "zinc", arc, { solid: false, tint: 0xb0aca4, crease: 0.3 }); skin(k, "panel", arc.map((q) => q.map((v): V3 => [v[0], v[1] - 0.05, v[2]])), { solid: false, soup: false, flip: true, tint: 0xf4ead4, crease: 0.2 });
-    for (const e of [-1, 1]) { const end = arc.map((q): V3 => [q[0]![0], q[0]![1], e * HALF]); prism(k, paint("shipPaint", tint), "z", e * HALF - (e > 0 ? 0.04 : 0), e * HALF + (e > 0 ? 0 : 0.04), end.map((v) => [v[0], v[1]]), false); }
+    for (const e of [-1, 1]) {
+      const a = e * HALF - (e > 0 ? 0.04 : 0), b = e * HALF + (e > 0 ? 0 : 0.04), cap = (g: Kit, dz: number, dy: number) => prism(g, paint("shipPaint", tint), "z", a + dz, b + dz, arc.map((q) => [q[0]![0], q[0]![1] + dy]), false);
+      instead(k, () => cap(k, 0, 0), (g) => cap(g, -e * 0.014, -0.018));
+    }
     // what you stand on up there
     k.box("limewash", 0, EAVES, 0, W * 2 - 0.02, 0.14, HALF * 2, { tint: 0xf4ead4, bevel: 0 }); prism(k, paint("zinc", 0xb0aca4), "z", -HALF, HALF, [[-W, EAVES + 0.1], [W, EAVES + 0.1], [W * 0.72, EAVES + 0.33], [-W * 0.72, EAVES + 0.33]]);
     // benches in pairs along the east wall, racks over them

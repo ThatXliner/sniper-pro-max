@@ -134,7 +134,7 @@ function kerbWall(k: Kit) {
 /** The end wall, and the stair outside it that goes to the concourse and on to the roof. */
 function ends(k: Kit) {
   k.wall("limewash", "x", L, W, E, 0, R + 0.2, 0.4, [{ at: -16.25, w: 3, h: 3 }, { at: -11.25, w: 2.4, h: 2.7, sill: F }, { at: -21, w: 2.6, h: 1.25, sill: F + 0.95 }], { tint: 0xf0ece4 }); k.slab("concrete", W, E, F - 0.4, F - 0.02, L - 0.1, L + 0.28, { bevel: 0.02, tint: WHITE, solid: false });
-  const z = L + 1.25; stairs(k, -20, 0, z, "x+", 1.7, F, { kind: "iron", rails: [1, -1], run: 7.2 }); landing(k, -12.8, -9.6, F, z - 0.95, z + 0.85, { rails: ["z1"], legs: 0 }); stairs(k, -9.6, F, z, "x+", 1.5, R + 0.1 - F, { kind: "iron", rails: [1, -1], run: 11.6 }); landing(k, 2, 4.4, R + 0.1, z - 1.2, z + 0.85, { rails: ["z1", "x1"], legs: 0 }); k.slab("concrete", E - 0.2, 4.4, F - 0.4, R, L - 0.2, L + 0.1, { tint: 0xf0ece4, bevel: 0 });
+  const z = L + 1.25; stairs(k, -20, 0, z, "x+", 1.7, F, { kind: "iron", rails: [1, -1], run: 7.2 }); landing(k, -12.8, -9.6, F, z - 0.95, z + 0.85, { rails: ["z1"], legs: 0 }); stairs(k, -9.6, F, z, "x+", 1.5, R + 0.1 - F, { kind: "iron", rails: [1, -1], run: 11.6 }); landing(k, 2, 4.4, R + 0.1, z - 1.2, z + 0.85, { rails: ["z1", "x1"], legs: 0 }); k.slab("concrete", E - 0.2, 4.4, F - 0.4, R, L - 0.2, L + 0.1, { tint: 0xf0ece4, bevel: 0, draw: { min: [0, 0, 0.035] } });
   sign({ k, side: "z+", at: L + 0.2 }, "SALTMARSH FIELD", -12, R - 2.2, 1.3, { board: paint("wood", own()) });
 }
 /** A roof like folded paper: ridges to hide behind, and bays left open to the hall. */
