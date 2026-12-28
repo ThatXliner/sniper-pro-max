@@ -14,7 +14,7 @@ import { Credit } from "./credit";
 import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
-import { aims, seasoned, xpRateAt, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, KNIVES, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, zeroLift, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
+import { aims, seasoned, xpRateAt, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, KNIVES, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Freecam, flies } from "./freecam";
@@ -37,7 +37,7 @@ import { Powder } from "./powder";
 import { built, compare, favourites, outfit, picked, snapAlong, takeFirst, type Outfit } from "./outfit";
 import { practice, saveSettings, type Mode, type Settings as Setup } from "./config";
 import type { Guns } from "./totals";
-import { lift, Recoil, STILL } from "./recoil";
+import { hip, kickOf, lift, Recoil, scatter, swayOf, swayed, zeroed } from "./recoil";
 import { Reel } from "./reel";
 import { ACTS, FLAG, MOVES } from "./tape";
 import { FAR, ShootingRange } from "./range";
@@ -310,7 +310,7 @@ export class Game {
       shot: (b) => this.report(b, b.rig.fwd, b.gun, !!b.gun.suppressed), arm: (b) => void this.arm(b),
       nade: (b, n, kind, p, v) => this.lobbed(`${b.id}:${n}`, b, kind, p, v), burst: (b, n, kind, at, damage) => this.landed(`${b.id}:${n}`, b, kind, at, damage),
       hit: (b, v, killed, at) => this.onHit(b, noTags(), v, "torso", at, killed, b.pos.distanceTo(v.pos), NADES.frag.name), cue: (b, kind, at) => this.onCue(kind, at, b.team === 1),
-      glint: (b) => { const eye = this.lens, k = 0.6 + b.charge * 1.1; this.fx.emit({ pos: b.rig.muzzle.clone().lerp(eye, 0.02), color: 0xffe0ea, life: 0.05, size: 0.35 * k + eye.distanceTo(b.pos) * 0.007 * k, glow: 5 * k }); if (b.charge > 0.7 && b.target?.human) this.fx.trail(b.rig.muzzle, eye.clone().add(new THREE.Vector3(0, -0.12, 0)), 0xff2a55, 0.006, 0.03, false, 1.4); if (this.now - (this.glints.get(b) ?? -9) > 2) { this.glints.set(b, this.now); if (b.target?.human) this.audio.play("glint", { gain: 1.1 }); } this.marks.set(b, this.now); },
+      glint: (b) => { const eye = this.lens, k = 0.6 + b.glint * 1.4; this.fx.emit({ pos: b.rig.muzzle.clone().lerp(eye, 0.02), color: 0xffe0ea, life: 0.05, size: 0.35 * k + eye.distanceTo(b.pos) * 0.007 * k, glow: 5 * k }); if (b.glint > 0.55 && b.target?.human) this.fx.trail(b.rig.muzzle, eye.clone().add(new THREE.Vector3(0, -0.12, 0)), 0xff2a55, 0.006, 0.03, false, 1.4); if (this.now - (this.glints.get(b) ?? -9) > 2) { this.glints.set(b, this.now); if (b.target?.human) this.audio.play("glint", { gain: 1.1 }); } this.marks.set(b, this.now); },
       step: (b) => { if (b.pos.distanceTo(this.ear) < 17) this.audio.play("step", { at: b.pos, gain: b.team === 1 ? 1.5 : 0.6, vary: 0.09 }); },
       smoked: (a, b) => this.gadgets.blocks(a, b),
     }, spare = [this.rigs.slice(9), this.rigs.slice(0, 9)] as const, rig = (team: 0 | 1) => spare[team].shift()!;
@@ -715,9 +715,9 @@ export class Game {
   // ---- shooting ----------------------------------------------------------
   /** Which way a round leaves: somewhere within `wide` degrees of your aim, and tilted up to be true at the range the sights are set for. */
   private leaves(wide: number, r: Flight & Pick<Rifle, "pellets">) {
-    const d = this.aimDir(); if (wide > 0) { const s = THREE.MathUtils.degToRad(wide), a = Math.random() * 6.28, k = Math.sqrt(Math.random()) * s, x = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), y = new THREE.Vector3().crossVectors(x, d); d.addScaledVector(x, Math.cos(a) * k).addScaledVector(y, Math.sin(a) * k).normalize(); }
+    const d = scatter(this.aimDir(), wide);
     if (this.kept) this.range!.hit(this.player.eyePos().sub(this.player.pos), r.pellets ? fan(d, r.pellets) : [d]);
-    const lift = new THREE.Vector3().crossVectors(new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion), d); return d.addScaledVector(lift, zeroLift(r)).normalize();
+    return zeroed(d, new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion), r);
   }
   private fire() {
     this.shotAt = this.now;
@@ -726,7 +726,7 @@ export class Game {
     const tags: ShotTags = { ...noTags(), scoped: scoped || r.scope === "none" || !!fast, sinceScoped: r.scope === "none" || fast ? 9 : this.now - this.fullAt, airborne: p.airborne, sliding: p.move.at === "slide" };
     const tube = scoped && picture(r), mz = tube ? o.clone().addScaledVector(d, 0.9).add(new THREE.Vector3(0, -0.09, 0)) : this.vm.muzzle.clone();
     if (!this.kept) { this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, drop: r.drop, power: r.power, from: this.self, gun: r, /* a near miss counts for a shot you lined up, not for a spray that climbed past an ear or a stray pellet */ slack: r.throws ? r.throws.girth : fast || r.pellets || r.bead ? 0 : forgiven(this.mode, this.level), tags, color: 0xffffff, light: !!fast || !!r.pellets, ...(r.throws ? { thrown: this.toss(this.self, r) } : r.tracker ? { trace: this.tracker.follow(mz, d) } : {}) }); this.reel.tape.note("shot", mz, d, r.velocity, r.drop, !r.pellets && !r.throws && !r.bead); this.live?.shot(o, d, r); /* a firework isn't meant to hit anybody, so it can't miss */ if (r.throws?.what !== "firework") this.score.shot(r.name); if (this.score.shots < 2) this.hud.tip([]); /* the tips cover the fight */ }
-    const kick = r.kick * (this.braced(r) ? 0.35 : 1), /* how much a big round throws you about is up to the shake setting */ much = Math.min(1, this.settings.shake), up = lift(r, much), move = this.recoil.shot(r, kick, scoped, much); if (!this.endless(base)) this.ammo[this.slot]! -= spent;
+    const kick = kickOf(r, this.braced(r)), /* how much a big round throws you about is up to the shake setting */ much = Math.min(1, this.settings.shake), up = lift(r, much), move = this.recoil.shot(r, kick, scoped, much); if (!this.endless(base)) this.ammo[this.slot]! -= spent;
     // carry the part of a frame that was left over, or the rate would depend on the frame rate
     this.cool = r.cycle + (fast ? THREE.MathUtils.clamp(this.cool, -0.017, 0) : 0);
     if (fast) {
@@ -779,7 +779,7 @@ export class Game {
   /** Bipod down: crouched, still and on the ground. */
   private braced(r: Rifle) { const p = this.player; return !!r.bipod && p.move.at === "ground" && p.bodyHeight < 1.3 && p.speed < 0.7; }
   private eject() { const fast = !!this.rifle.auto, v = new THREE.Vector3((fast ? 3.2 : 1.5) + Math.random(), 1.7 + Math.random() * 0.8, fast ? -0.6 : 0.5).applyQuaternion(this.cam.quaternion).add(this.player.vel), big = this.rifle.id === PISTOL.id ? 0 : this.rifle.kick * (this.rifle.handgun ? 0.2 : 1); this.fx.bit(this.rifle.pellets ? 3 : 0, this.vm.eject, v, this.rifle.pellets ? new THREE.Vector3(0.022, 0.065, 0.022) : new THREE.Vector3(0.011 + big * 0.003, 0.03 + big * 0.022, 0.011 + big * 0.003).multiplyScalar(fast ? 0.5 : 1), 5); }
-  spread() { const p = this.player; return this.rifle.hipSpread * (p.airborne ? 1.7 : p.move.at === "slide" ? 0.8 : STILL + p.speed * 0.07) * (1 - this.ads * 0.8) + this.recoil.heat + (this.rifle.flint?.wander ?? 0); }
+  spread() { const p = this.player; return hip(this.rifle, { airborne: p.airborne, sliding: p.move.at === "slide", speed: p.speed }, this.ads) + this.recoil.heat; }
   private aimDir() { return new THREE.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion); }
 
   private guns(dt: number) {
@@ -1005,8 +1005,8 @@ export class Game {
       this.recoil.settle(dt); this.drop = Math.max(0, this.drop - dt / 0.85);
       this.shake = Math.min(1.4, this.shake * Math.exp(-7.5 * dt)); 
     }
-    const sway = r.scope === "none" || r.bipod ? 0 : (picture(r) ? 1 : 0.4) * e * (0.35 + Math.min(1, p.speed / 6) * 0.5) * 0.0021, sk = this.shake * this.shake * 0.02 * s.shake * (1 - e * 0.55), deg = Math.PI / 180;
-    const bobY = Math.sin(p.gait) * 0.02 * (1 + 0.5 * this.heft) * p.bobAmp * (1 - e * 0.85), pitch = p.pitch + this.recoil.up * deg + (Math.sin(t * 1.13) + Math.sin(t * 2.31) * 0.4) * sway + (Math.random() - 0.5) * sk, yaw = p.yaw - this.recoil.right * deg + (Math.cos(t * 0.83) + Math.sin(t * 1.71) * 0.4) * sway + (Math.random() - 0.5) * sk;
+    const sway = swayed(swayOf(r, e, p.speed), t), sk = this.shake * this.shake * 0.02 * s.shake * (1 - e * 0.55), deg = Math.PI / 180;
+    const bobY = Math.sin(p.gait) * 0.02 * (1 + 0.5 * this.heft) * p.bobAmp * (1 - e * 0.85), pitch = p.pitch + this.recoil.up * deg + sway.up + (Math.random() - 0.5) * sk, yaw = p.yaw - this.recoil.right * deg + sway.left + (Math.random() - 0.5) * sk;
     this.cam.position.copy(p.eyePos()); this.cam.position.y += bobY + p.dip * 0.22 - this.fallRoll * 1.1; this.cam.rotation.set(pitch, yaw, p.roll * (1 - e * 0.6) + this.fallRoll + this.thump.roll(s.shake), "YXZ"); this.cam.updateProjectionMatrix();
     if (this.drop > 0) { const d = this.drop * this.drop * (3 - 2 * this.drop); this.cam.position.addScaledVector(new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw)), d * 9).setY(this.cam.position.y + d * 24); this.cam.rotation.x -= d * 1.05; }
     this.cam.updateMatrixWorld();

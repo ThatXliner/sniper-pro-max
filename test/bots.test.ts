@@ -3,10 +3,11 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Collision } from "../src/engine/world";
 import type { Person } from "../src/game/actor";
-import { SNIPERS, choose, drillOf, scoped } from "../src/game/arsenal";
+import { SNIPERS, choose, scoped } from "../src/game/arsenal";
 import { Squad, type Bot, type Cue, type SquadHooks } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, GROWN, LEVELS, fightOf, seasoned, NADES, PARTS, RIFLES, earshot, fitted, rapid, type BotSkill, type Difficulty, type NadeId } from "../src/game/config";
+import { DIFFICULTY, GROWN, LEVELS, fightOf, seasoned, NADES, PARTS, RIFLES, earshot, fitted, picture, weaponOf, zeroLift, type BotSkill, type Difficulty, type NadeId } from "../src/game/config";
+import { AIMED, hip } from "../src/game/recoil";
 import type { Fx } from "../src/game/fx";
 import { Haunts, SPOT } from "../src/game/haunts";
 import { fly } from "../src/game/lob";
@@ -35,13 +36,47 @@ describe("what they fire", () => {
     for (const o of m.rounds) { const g = (o.from as Bot).gun; expect(o).toMatchObject({ speed: g.velocity, drop: g.drop, power: g.power, gun: g }); expect(o.gun.damage).toBe(g.damage); }
   });
   test("sitting ducks never fire", () => { const m = match("ducks", nest); m.run(40); expect(m.rounds.length).toBe(0); });
+  test("a bot's round leaves along its view, inside the spread its gun has right then", () => {
+    const m = match("normal", nest), seen = v(0, 0, 0); let n = 0; const fire = m.squad["bullets"].fire.bind(m.squad["bullets"]);
+    m.squad["bullets"].fire = (o) => { const b = o.from as Bot, g = b.gun, k = b.gait; n++; expect(o.origin.distanceTo(b.rig.j.head)).toBeLessThan(1e-6); expect(o.dir.angleTo(b.view(seen, 0))).toBeLessThanOrEqual((hip(g, k, b.ads) * (b.ads > AIMED ? 0 : 1) + (g.flint?.wander ?? 0) + b.kick.heat) * (Math.PI / 180) + zeroLift(g) + 0.01); fire(o); };
+    m.run(60); expect(n).toBeGreaterThan(20);
+  });
+  test("from the hip on the move a bot's rounds go as wide as yours would with that gun", () => {
+    const m = match("chill", away, MAPS[0], [0, 0]), b = m.squad.put(1, nest, 0), seen = v(0, 0, 0), fire = (m.squad as unknown as { fire(b: Bot): void }).fire.bind(m.squad);
+    for (const id of ["ak47", "scout", "awp"]) {
+      b.wear({ id, parts: {}, paint: 0 }); const g = weaponOf(id)!; b.vel.set(4, 0, 0); b.ads = 0; b.target = m.me; let most = 0;
+      for (let i = 0; i < 400; i++) { b.kick.reset(); b.mag = 9; fire(b); most = Math.max(most, m.rounds.at(-1)!.dir.angleTo(b.view(seen, 0))); }
+      const yours = hip(g, { airborne: false, sliding: false, speed: 4 }, 0) * (Math.PI / 180); expect(most).toBeLessThanOrEqual(yours + zeroLift(g) + 0.01); expect(most).toBeGreaterThan(yours * 0.9);
+    }
+  });
+  test("bots on your side aim just like the ones against you", () => {
+    const rand = Math.random; Math.random = () => 0.5;
+    try {
+      const { nav, world } = worlds.get(MAPS[0]!.id)!, at = (i: number) => v(nav.x[i]!, nav.y[i]!, nav.z[i]!); let a = -1, b = -1;
+      for (let i = 0; i < nav.x.length && b < 0; i += 7) { const j = nav.nearest(at(i).add(v(22, 0, 0)), 0.3); if (j >= 0 && Math.abs(nav.y[j]! - nav.y[i]!) < 0.01 && world.clear(at(i).add(v(0, 1.4, 0)), at(j).add(v(0, 1.4, 0))) && world.clear(at(i).add(v(0, 0.5, 0)), at(j).add(v(0, 0.5, 0)))) { a = i; b = j; } }
+      expect(b).toBeGreaterThan(-1);
+      const m = match("promax", away, MAPS[0], [0, 0], { ...DIFFICULTY.promax, moves: [] }), ours = m.squad.put(0, at(a), -Math.PI / 2), theirs = m.squad.put(1, at(b), Math.PI / 2), first = new Map<Bot, { t: number; off: number }>();
+      /* each watches where the other stands, or they would be sweeping their views each its own way */ for (const o of [ours, theirs]) { o.wear({ id: "ak47", parts: {}, paint: 0 }); o.mind = { at: (o === ours ? theirs : ours).pos.clone(), until: 99 }; }
+      m.run(4, () => { for (const r of m.rounds) { const o = r.from as Bot; if (!first.has(o)) first.set(o, { t: m.clock.t, off: r.dir.angleTo((o === ours ? theirs : ours).chest(v(0, 0, 0)).sub(r.origin).normalize()) }); } });
+      const x = first.get(ours)!, y = first.get(theirs)!; expect(x).toBeDefined(); expect(y).toBeDefined(); expect(Math.abs(x.t - y.t)).toBeLessThan(0.03); expect(Math.abs(x.off - y.off)).toBeLessThan(0.003);
+    } finally { Math.random = rand; }
+  });
+  test("a raised scope glints at you the whole time it's on you, with no wait before the shot", () => {
+    // a match has few scoped shots or many, so play until there are some
+    const lead: number[] = []; let glints = 0;
+    for (let i = 0; i < 5 && lead.length < 4; i++) {
+      const m = match("sharp", nest), shown = new Map<Bot, number>();
+      m.squad["hooks"].glint = (b: Bot) => { glints++; expect(picture(b.gun)).toBe(true); expect(b.ads).toBeGreaterThanOrEqual(AIMED); expect(b.target).toBe(m.me); if (!shown.has(b)) shown.set(b, m.clock.t); };
+      m.run(120, () => { for (const { b, t } of m.shots.splice(0)) if (scoped(b.held) && shown.has(b)) lead.push(t - shown.get(b)!); for (const b of m.squad.bots) if (!b.alive || !b.seen || b.glint === 0) shown.delete(b); if (Math.random() < 0.02) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b); } });
+    }
+    expect(glints).toBeGreaterThan(0); expect(lead.length).toBeGreaterThan(3); expect(Math.min(...lead)).toBeLessThan(1);
+  });
 });
 
 describe("what they carry", () => {
   test("only guns you can pick, with parts that exist", () => { for (let i = 0; i < 500; i++) { const h = choose({ snipers: 0 }); expect(RIFLES.some((r) => r.id === h.id)).toBe(true); for (const [slot, id] of Object.entries(h.parts)) expect(PARTS.some((p) => p.id === id && p.slot === slot)).toBe(true); } });
   test("no more scopes than allowed, and nobody rushes with one", () => { const keen = { id: "awp", parts: {}, paint: 0 }; for (let i = 0; i < 300; i++) { expect(scoped(choose({ snipers: SNIPERS, last: keen }))).toBe(false); expect(scoped(choose({ snipers: 0, push: true, last: keen }))).toBe(false); } });
   test("every gun turns up, and most keep theirs from one life to the next", () => { const seen = new Set<string>(); let kept = 0; for (let i = 0; i < 2000; i++) { const h = choose({ snipers: 0 }); seen.add(h.id); if (choose({ snipers: 0, last: h }) === h) kept++; } expect([...seen].sort()).toEqual(RIFLES.filter((r) => !r.flint && !r.throws).map((r) => r.id).sort()); expect(kept / 2000).toBeGreaterThan(0.5); expect(kept / 2000).toBeLessThan(0.75); });
-  test("every scope gives you over a second's warning, and nothing else does", () => { for (const r of RIFLES) expect(drillOf(r.id).charge).toBe(rapid(r) ? 0 : 1.25); });
 });
 
 let soldier: THREE.Object3D; const worlds = new Map<string, { world: Collision; nav: Nav }>();
@@ -111,8 +146,8 @@ test("normal and sharp go easier on you until the cap, and a level never catches
   const { normal, sharp, sweaty } = DIFFICULTY, top = (s: BotSkill) => seasoned(s, GROWN);
   for (const s of LEVELS.map((l) => DIFFICULTY[l])) { expect(seasoned(s, 1)).toEqual(s); expect(seasoned(s, GROWN + 50)).toEqual(top(s)); }
   expect(top(normal).steady).toBeLessThan(normal.steady); expect(top(normal).steady).toBeGreaterThan(sharp.steady); expect(top(sharp).steady).toBeLessThan(sharp.steady); expect(top(sharp).steady).toBeGreaterThan(sweaty.steady); expect(DIFFICULTY.chill.steady).toBe(1); expect(top(normal).react).toBeLessThan(normal.react); expect(top(sharp).craft!.punish).toBeGreaterThan(sharp.craft!.punish); expect(seasoned(normal, 15).react).toBeLessThan(normal.react); expect(seasoned(normal, 15).react).toBeGreaterThan(top(normal).react);
-  expect(top(normal).react).toBeGreaterThan(sharp.react); expect(top(normal).aim).toBeGreaterThan(sharp.aim); expect(top(normal).settle).toBeGreaterThan(sharp.settle); expect(top(normal).mixed!.high).toBeLessThan(sharp.fight);
-  const ts = top(sharp); expect(ts.react).toBeGreaterThan(sweaty.react); for (const k of ["bait", "punish", "trade", "leap", "listen", "read", "hold", "track"] as const) expect(ts.craft![k]).toBeLessThan(sweaty.craft![k]); expect(ts.craft!.pairs).toBe(false);
+  expect(top(normal).react).toBeGreaterThan(sharp.react); expect(top(normal).aim).toBeGreaterThan(sharp.aim); expect(top(normal).settle).toBeGreaterThan(sharp.settle); expect(top(normal).sure).toBeGreaterThan(sharp.sure); expect(top(normal).lag).toBeGreaterThan(sharp.lag); expect(top(normal).turn).toBeLessThan(sharp.turn); expect(top(normal).mixed!.high).toBeLessThan(sharp.fight);
+  const ts = top(sharp); expect(ts.react).toBeGreaterThan(sweaty.react); expect(ts.lag).toBeGreaterThan(sweaty.lag); expect(ts.turn).toBeLessThan(sweaty.turn); for (const k of ["bait", "punish", "trade", "leap", "listen", "read", "hold", "track"] as const) expect(ts.craft![k]).toBeLessThan(sweaty.craft![k]); expect(ts.craft!.pairs).toBe(false);
   for (const l of ["ducks", "braindead", "chill", "sweaty", "promax"] as const) expect(top(DIFFICULTY[l])).toEqual(DIFFICULTY[l]);
 });
 test("sitting ducks never fire a round or throw anything", () => { const m = match("ducks", nest), full = () => m.squad.bots.every((b) => !b.alive || b.mag === b.gun.mag); m.run(10); m.farm(12); m.run(60, () => expect(full()).toBe(true)); expect(m.thrown.length).toBe(0); expect(m.coming().length).toBe(0); });
@@ -155,12 +190,12 @@ describe("playing clever", () => {
     expect(PLAIN).toEqual(["ducks", "braindead", "chill", "normal"]);
     for (const d of PLAIN) { const m = match(d, nest, MAPS[0], [6, 8]); m.run(45, () => { for (const b of m.squad.bots) if (b.alive && (b.lift || b.cook || b.brain.do === "bait" || (b.brain.do === "travel" && (b.brain.rush || b.brain.hold)))) throw new Error(`${d}: ${b.brain.do}`); if (Math.random() < 0.05) m.squad.reloading(m.me); if (Math.random() < 0.03) { const b = m.squad.enemies.find((x) => x.alive); if (b) m.kill(b); } }); expect(m.cues.filter((c) => c.kind === "pin").length).toBe(0); expect(m.nades.filter((g) => g.b.team === 0).length).toBe(0); }
   });
-  for (const d of CLEVER) test(`${d}: nobody fires sooner than ${DIFFICULTY[d].craft!.quickest} s after seeing you, however loud your gun`, () => {
+  for (const d of CLEVER) test(`${d}: nobody fires sooner than its ${DIFFICULTY[d].lag} s reaction after seeing you, however loud your gun`, () => {
     const m = match(d, nest), since = new Map<Bot, number>(), last = new Map<Bot, number>(), took: number[] = []; m.me.notice = -0.22; let counted = 0;
     for (let i = 0; i < 90; i++) { m.there.seen = i % 3 < 2; m.run(0.7, () => {
       for (; counted < m.shots.length; counted++) { const s = m.shots[counted]!; if (s.b.seen && since.has(s.b)) { took.push(s.t - since.get(s.b)!); since.delete(s.b); } }
       for (const b of m.squad.bots) { const sees = b.alive && b.seen; if (sees && !(m.clock.t - last.get(b)! < 0.3)) since.set(b, m.clock.t); if (sees) last.set(b, m.clock.t); else if (!b.alive) { since.delete(b); last.delete(b); } }
-    }); } expect(took.length).toBeGreaterThan(20); expect(Math.min(...took)).toBeGreaterThanOrEqual(DIFFICULTY[d].craft!.quickest - 1e-6); if (d !== "sharp") expect(Math.min(...took)).toBeLessThan(0.35);
+    }); } expect(took.length).toBeGreaterThan(20); expect(Math.min(...took)).toBeGreaterThanOrEqual(DIFFICULTY[d].lag - 1e-6); if (d !== "sharp") expect(Math.min(...took)).toBeLessThan(0.35);
   });
   for (const d of CLEVER) test(`${d}: never two frags at you at once, and each lies there long enough to leave`, () => {
     const { craft, ...rest } = DIFFICULTY[d], m = match(d, nest, MAPS[0], [0, 8], { ...rest, craft: { ...craft!, gap: 0 } }), down = new Map<number, number>(); let most = 0, near = 0;
@@ -198,7 +233,7 @@ describe("playing clever", () => {
   for (const d of CLEVER) test(`${d}: some come out sliding and some jumping, and they land where they can stand`, () => { const m = match(d, nest); let low = 9, high = 0; m.run(60, () => { for (const b of m.squad.bots) if (b.alive) { const g = m.nav.floor(b.pos.clone().setY(b.pos.y - b.lift)); if (g === null) continue; const h = b.head(v(0, 0, 0)).y - g; low = Math.min(low, h); high = Math.max(high, h); if (b.lift) expect(b.lift).toBeLessThan(0.9); } }); expect(m.cues.some((c) => c.kind === "slide")).toBe(true); expect(m.cues.some((c) => c.kind === "jump")).toBe(true); expect(high - low).toBeGreaterThan(0.8); });
   test("while one has you in its sights another comes round", () => { const pairs = (d: Difficulty) => { let n = 0; for (let i = 0; i < 8; i++) { const m = match(d, nest); m.run(12, () => { if (m.squad.bots.some((b) => b.alive && b.seen && b.target === m.me) && m.squad.bots.some((o) => o.alive && !o.seen && o.brain.do === "travel" && o.brain.rush)) n++; }); } return n; }; expect(pairs("promax")).toBeGreaterThan(20); expect(pairs("sweaty")).toBeGreaterThan(20); expect(pairs("normal")).toBe(0); });
   test("step out where Pro Max was watching and it's half way to a good shot already, and Normal starts from nothing", () => {
-    const best = (d: Difficulty) => { const m = match(d, nest), had = new Map<Bot, boolean>(); let heat = 0; for (let i = 0; i < 40; i++) { m.there.seen = i % 2 === 0; m.run(i % 2 ? 1.6 : 0.6, () => { for (const b of m.squad.enemies) { const has = b.alive && !!b.target; if (has && !had.get(b)) heat = Math.max(heat, b.heat); had.set(b, has); } }); } return heat; };
+    const best = (d: Difficulty) => { const m = match(d, nest), had = new Map<Bot, boolean>(); let heat = 0; for (let i = 0; i < 40; i++) { m.there.seen = i % 2 === 0; m.run(i % 2 ? 1.6 : 0.6, () => { for (const b of m.squad.enemies) { const has = b.alive && !!b.target; if (has && !had.get(b)) heat = Math.max(heat, b.focus.settled); had.set(b, has); } }); } return heat; };
     expect(best("promax")).toBeGreaterThan(0.7); expect(best("normal")).toBeLessThan(0.1);
   });
   /** Somebody close by behind a wall, going this fast. How many of those near enough turned to look. */

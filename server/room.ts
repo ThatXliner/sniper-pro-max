@@ -287,6 +287,6 @@ export class Room {
   }
   private picture(): Body[] {
     return [...this.people.map((g): Body => [g.id, g.life, g.alive ? 1 : 0, Math.round(g.hp), ...flat(g.pos), r3(g.yaw), r3(g.pitch), ...flat(g.vel), r2(Math.min(1.1, (1.78 - g.tall) / 0.7)), r2(0.35 + 0.65 * g.aim), g.air ? 1 : 0, 0, 0]),
-      ...this.squad.bots.map((b): Body => [b.id, b.life, b.alive ? 1 : 0, Math.round(b.hp), ...flat(b.pos), r3(b.yaw), r3(b.pitch), ...flat(b.vel), r2(b.crouch), r2(b.aim), b.aloft ? 1 : 0, r2(Math.max(0, b.charge)), b.target?.id ?? 0])];
+      ...this.squad.bots.map((b): Body => [b.id, b.life, b.alive ? 1 : 0, Math.round(b.hp), ...flat(b.pos), r3(b.yaw), r3(b.pitch), ...flat(b.vel), r2(b.crouch), r2(b.aim), b.aloft ? 1 : 0, r2(b.glint), b.target?.id ?? 0])];
   }
 }

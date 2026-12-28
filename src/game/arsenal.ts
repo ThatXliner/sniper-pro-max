@@ -4,7 +4,7 @@ import { PARTS, PAINTS, PISTOL, RIFLES, picture, rapid, takes, weaponOf, type He
 export interface Drill {
   /** metres it likes to fight at */ range: number;
   /** rounds per pull of the trigger, and the seconds it waits between pulls */ pull: [least: number, most: number]; rest: [least: number, most: number];
-  /** seconds its scope glints before a shot, 0 for guns that just fire */ charge: number;
+  /** seconds longer it peeks with a scope, to line up a shot, and 0 for guns that just fire */ charge: number;
 }
 
 const drills = new Map<string, Drill>();
