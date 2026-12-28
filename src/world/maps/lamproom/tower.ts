@@ -1,9 +1,11 @@
 import type { Kit } from "../../kit";
 import { unseen } from "../../shapes";
 import { IRON, paint, pole, solid, type V3 } from "../../parts/forms";
-import { ball, hash, mix, skin } from "../../parts/mesh";
+import { seen } from "../../parts/hand";
+import { ball, hash, mix } from "../../parts/mesh";
 import { coat, roundMark, roundStrip, within, type Drum } from "../../parts/round";
 import { rail } from "../../parts/ways";
+import { edge, look } from "./look";
 
 /**
  * The lighthouse. Two stairs wind up inside it, half a turn apart, one from each door, and they never meet.
@@ -12,18 +14,20 @@ import { rail } from "../../parts/ways";
  */
 export const TOWER = { base: 1.2, rise: 11, wind: 2.25, inner: 3, gallery: 5.5, lamp: 2.6 } as const;
 const TAU = Math.PI * 2, show = { solid: false, bevel: 0 } as const, WHITE = 0xfbf7ee, RED = 0xc63a2e, N = 24, sector = TAU / N;
-export function tower(k: Kit) {
-  const { base, rise, wind, inner, gallery, lamp } = TOWER, deck = base + rise, top = deck + lamp, outer = (y: number) => 4.25 - (0.75 * (y - base)) / rise, at = (a: number, q: number, y: number): V3 => [Math.cos(a) * q, y, Math.sin(a) * q];
+const outer = (y: number) => 4.25 - (0.75 * (y - TOWER.base)) / TOWER.rise;
+// holes: a door each at the foot, a door each at the gallery, and one window on each stair halfway up
+const holes = (i: number): [number, number][] => { const { base, rise } = TOWER, j = ((i % 12) + 12) % 12, deck = base + rise; return j === 5 || j === 6 ? [[base, base + 2.4]] : j === 1 || j === 2 ? [[deck, deck + 2.25]] : j === 11 ? [[base + 6.4, base + 7.8]] : []; };
+const colour = (y: number) => { const h = y - TOWER.base; return (h > 2.9 && h < 5.3) || (h > 8.3 && h < 10.4) ? RED : WHITE; };
+/** Feet, bullets and the light know it as a pile of flat-sided blocks. What you see is round: `outside` here and the rest in `look.ts`. */
+export function tower(k: Kit) { unseen(k, () => blocks(k)); outside(k); seen(k, (g) => look(g, { ...TOWER, outer, holes, colour })); }
+function blocks(k: Kit) {
+  const { base, rise, wind, inner, gallery, lamp } = TOWER, deck = base + rise, top = deck + lamp, at = (a: number, q: number, y: number): V3 => [Math.cos(a) * q, y, Math.sin(a) * q];
   const block = (a0: number, a1: number, lo: [number, number, number], hi: [number, number, number], m = paint("paint", WHITE), hard = true, hide: number[] = []) => { const b = [at(a0, lo[0], lo[2]), at(a1, lo[0], lo[2]), at(a1, lo[1], lo[2]), at(a0, lo[1], lo[2])], t = [at(a0, hi[0], hi[2]), at(a1, hi[0], hi[2]), at(a1, hi[1], hi[2]), at(a0, hi[1], hi[2])]; solid(k, m, [b, t, ...b.map((_, i) => { const j = (i + 1) % 4; return [b[i]!, b[j]!, t[j]!, t[i]!]; })], hard, hide); };
-  // holes: a door each at the foot, a door each at the gallery, and one window on each stair halfway up
-  const holes = (i: number): [number, number][] => { const j = i % 12; return j === 5 || j === 6 ? [[base, base + 2.4]] : j === 1 || j === 2 ? [[deck, deck + 2.25]] : j === 11 ? [[base + 6.4, base + 7.8]] : []; };
-  const colour = (y: number) => (y > base + 2.9 && y < base + 5.3) || (y > base + 8.3 && y < base + 10.4) ? RED : WHITE;
   const solidAt = (i: number, y: number) => !holes((i + N) % N).some(([p, q]) => y > p && y < q); // where two panels meet nobody sees the join, and its corner would stick out of the curve
   for (let i = 0; i < N; i++) {
     const a = i * sector, b = a + sector, cuts = [...new Set([base - 0.5, ...holes(i).flat(), base + 2.9, base + 5.3, base + 8.3, base + 10.4, top])].sort((p, q) => p - q);
     for (let j = 0; j + 1 < cuts.length; j++) { const lo = cuts[j]!, hi = cuts[j + 1]!, mid = (lo + hi) / 2; if (holes(i).some(([p, q]) => mid > p && mid < q)) continue; block(a, b, [inner, outer(lo), lo], [inner, outer(hi), hi], paint("paint", colour(mid)), true, [4, ...(solidAt(i + 1, mid) ? [3] : []), ...(solidAt(i - 1, mid) ? [5] : [])]); }
   }
-  outside(k, outer, holes, colour);
   for (const s of [0, 1]) {
     const T = (i: number) => (i + s * 12) * sector; // frames round the openings, and a step at the door
     for (const [i0, i1, lo, hi] of [[5, 7, base, base + 2.4], [1, 3, deck, deck + 2.25], [11, 12, base + 6.4, base + 7.8]] as const) { for (const i of [i0, i1]) { const r = outer(lo) + 0.02; k.box("concrete", ...at(T(i), r, lo), 0.22, hi - lo, 0.2, { ...show, yaw: Math.PI / 2 - T(i), tint: 0xc8ccd0 }); } const m = (T(i0) + T(i1)) / 2, w = 2 * outer(hi) * Math.sin(((i1 - i0) * sector) / 2) + 0.3; k.box("concrete", ...at(m, outer(hi) * Math.cos(((i1 - i0) * sector) / 2) + 0.05, hi), w, 0.24, 0.24, { ...show, yaw: Math.PI / 2 - m, tint: 0xc8ccd0 }); if (i0 === 11) k.box("concrete", ...at(m, outer(lo) - 0.1, lo - 0.1), w, 0.1, 0.5, { ...show, yaw: Math.PI / 2 - m, tint: 0xc8ccd0 }); }
@@ -40,7 +44,7 @@ export function tower(k: Kit) {
   for (let i = 0; i < N; i++) { const a = i * sector, b = a + sector; block(a, b, [0.5, 4.1, top], [0.5, 4.1, top + 0.18], paint("concrete", 0xe8e8e4)); block(a, b, [3.3, 4.16, top - 0.16], [3.3, 4.2, top + 0.02], paint("paint", RED), false); }
   const F = top + 0.18; k.cyl("paint", 0, F, 0, 1.9, 1.9, 0.7, 16, { tint: WHITE }); k.cyl("lampWarm", 0, F + 1.0, 0, 0.3, 0.3, 1.1, 12, { solid: false }); for (let j = 0; j < 9; j++) { const r = 0.78 - Math.abs(j - 4) * 0.07; k.cyl("glass", 0, F + 0.78 + j * 0.18, 0, r, r - 0.05, 0.1, 16, { solid: false, tint: 0xffe8b0 }); } k.cyl("zinc", 0, F + 0.7, 0, 0.6, 0.5, 0.1, 16, { solid: false, tint: 0xe0b860 });
   for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, b = ((i + 0.5) / 12) * TAU, c = ((i + 1) / 12) * TAU; pole(k, paint("enamel", RED), at(a, 1.8, F + 0.7), at(a, 1.8, F + 2.6), 0.04, true, 6); pole(k, paint("enamel", RED), at(a, 1.8, F + 1.65), at(c, 1.8, F + 1.65), 0.025); if (i % 2) k.box("zinc", ...at(b, 1.8, F + 0.72), 0.86, 0.04, 0.04, { ...show, yaw: Math.PI / 2 - b, tint: 0xe0b860 }); }
-  unseen(k, () => k.cyl("enamel", 0, F + 0.7, 0, 1.0, 1.0, 1.9, 10)); k.cyl("enamel", 0, F + 2.6, 0, 2.15, 2.15, 0.14, 20, { tint: RED }); k.dome("enamel", 0, F + 2.74, 0, 2, 0.55, RED); ball(k, "zinc", [0, F + 4.0, 0], 0.24, 0xe0b860); pole(k, paint("zinc", 0xb8bcc0), [0, F + 4.1, 0], [0, F + 5.8, 0], 0.03); k.box("zinc", 0, F + 5.1, 0, 0.9, 0.05, 0.05, { ...show, yaw: 0.6 }); k.box("zinc", 0.3, F + 5.0, -0.2, 0.3, 0.26, 0.03, { ...show, yaw: 0.6, tint: 0xe0b860 });
+  k.cyl("enamel", 0, F + 0.7, 0, 1.0, 1.0, 1.9, 10); k.cyl("enamel", 0, F + 2.6, 0, 2.15, 2.15, 0.14, 20, { tint: RED }); k.dome("enamel", 0, F + 2.74, 0, 2, 0.55, RED); ball(k, "zinc", [0, F + 4.0, 0], 0.24, 0xe0b860); pole(k, paint("zinc", 0xb8bcc0), [0, F + 4.1, 0], [0, F + 5.8, 0], 0.03); k.box("zinc", 0, F + 5.1, 0, 0.9, 0.05, 0.05, { ...show, yaw: 0.6 }); k.box("zinc", 0.3, F + 5.0, -0.2, 0.3, 0.26, 0.03, { ...show, yaw: 0.6, tint: 0xe0b860 });
   k.lamp([0, F + 2, 0], 0xffd890, 30, 14);
 }
 
@@ -48,9 +52,9 @@ export function tower(k: Kit) {
  * What you see of the outside: the wall is 24 flat panels, so this goes round it as a true curve, just inside them, and only drawn.
  * The paint has had fifty winters: salt and splashed mud at the foot, rust run down from the gallery's bolts, and the weather side worse than the lee.
  */
-function outside(k: Kit, outer: (y: number) => number, holes: (i: number) => [number, number][], colour: (y: number) => number) {
-  const { base, rise, gallery, lamp } = TOWER, deck = base + rise, top = deck + lamp, M = N * 4, face = (y: number) => within(outer(y), N), open = [...new Set(Array.from({ length: N }, (_, i) => holes(i)).flat(2))], ring = (i: number, r: number, y: number): V3 => { const a = (-i / M) * TAU; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
-  coat(k, "paint", 0, 0, [[face(base - 0.5), base - 0.5], [face(top), top]], { tint: colour, bands: [base + 2.9, base + 5.3, base + 8.3, base + 10.4], cuts: open, sides: M, foot: base, ledges: [[deck - 0.2, 5.5], [top, 2.2, 0.7]], crease: 0.2, skip: (a, y) => holes(Math.floor((((a % TAU) + TAU) % TAU) / sector)).some(([p, q]) => y > p && y < q) });
+function outside(k: Kit) {
+  const { base, rise, gallery, lamp } = TOWER, deck = base + rise, top = deck + lamp, M = N * 3, face = (y: number) => within(outer(y), N), open = [...new Set(Array.from({ length: N }, (_, i) => holes(i)).flat(2))];
+  coat(k, "paint", 0, 0, [[face(base), base - 0.02], [face(top), top]], { tint: colour, bands: [base + 2.9, base + 5.3, base + 8.3, base + 10.4], cuts: open, sides: M, foot: base, ledges: [[deck - 0.2, 5.5], [top, 2.2, 0.7]], crease: 0.2, skip: (a, y) => holes(Math.floor((((a % TAU) + TAU) % TAU) / sector)).some(([p, q]) => y > p && y < q) });
   // rust from under both ledges, splashed mud, and paint that has let go
   const wall: Drum = { k, x: 0, z: 0, r: face }, clear = (y: number) => (a: number) => holes(Math.floor((((a % TAU) + TAU) % TAU) / sector)).some(([p, q]) => y > p - 0.3 && y < q + 0.1);
   roundStrip(wall, "runoff", deck - 2.7, 2.35, { tint: 0x5a3420, strength: 0.75 }); roundStrip(wall, "runoff", top - 1.4, 1.24, { tint: 0x6a4028, strength: 0.6, skip: clear(top - 1) }); roundStrip(wall, "grime", base - 0.06, 1.1, { tint: 0x4a4030, strength: 0.85, skip: clear(base + 0.5) });
@@ -58,6 +62,6 @@ function outside(k: Kit, outer: (y: number) => number, holes: (i: number) => [nu
   for (let i = 0; i < 26; i++) { const a = hash(i, 71) * TAU, y = mix(base + 0.9, deck - 0.9, hash(i, 72)), wide = 0.35 + hash(i, 73) * 0.75; if (free(a, y, wide, wide)) roundMark(wall, (["flakeA", "flakeB", "flakeC"] as const)[i % 3]!, a, y, { wide, out: 0.011 }); }
   for (let i = 0; i < 24; i++) { const a = ((i + hash(i, 81) * 0.7) / 24) * TAU, high = 1.8 + hash(i, 82) * 3.4, y = deck - 0.38 - high / 2; if (free(a, y, 0.3, high)) roundMark(wall, (["streakA", "streakB", "streakC"] as const)[i % 3]!, a, y, { wide: 0.5 + hash(i, 83) * 0.7, high, tint: 0x7a3410, strength: 0.75 + hash(i, 84) * 0.25, out: 0.014 }); }
   for (const s of [0, 1]) for (const u of [-0.34, 0.3]) roundMark(wall, "streakB", (11.5 + s * 12) * sector + u / 4, base + 5.75, { wide: 0.2, high: 1.1, tint: 0x4a3a2c, strength: 0.8, out: 0.014 });
-  // the two rims, round as well
-  for (const [r, y0, y1, w, s, tint] of [[gallery + 0.135, deck - 0.372, deck - 0.188, 0.3, "concrete", 0xd8dcdc], [4.215, top - 0.172, top + 0.032, 0.14, "paint", RED]] as const) skin(k, s, Array.from({ length: M }, (_, i) => [ring(i, r - w, y0), ring(i, r, y0), ring(i, r, y1), ring(i, r - w, y1)]), { closed: true, solid: false, soup: false, crease: 0.6, tint });
+  edge(k, [[3.4, deck - 0.37], [gallery + 0.1, deck - 0.372], [gallery + 0.135, deck - 0.34], [gallery + 0.135, deck - 0.2], [gallery - 0.05, deck - 0.185], [gallery - 0.05, deck]], "concrete", 0xe0e2e0);
+  edge(k, [[3.3, top - 0.172], [4.18, top - 0.172], [4.215, top - 0.14], [4.215, top + 0.01], [4.19, top + 0.032], [4.06, top + 0.034]], "paint", RED); edge(k, [[4.063, top + 0.034], [4.063, top + 0.18]], "concrete", 0xe8e8e4);
 }
