@@ -362,8 +362,8 @@ export class Player {
     else if (this.buffered > 0 && this.legs === "flow" && this.jumps > 0 && m.since > 0.08 && !this.landsWithin(this.buffered) && this.spend(DOUBLE_COST)) { this.jumps--; this.jump(Math.max(vel.y, JUMP * 0.95)); vel.addScaledVector(wish, 1.6); this.onEvent("double", 1); }
     return holdJump && fwd > 0 && vel.y < 7 && this.move.at === "air" && this.tryMantle(wish);
   }
-  /** Whether falling as you are reaches the floor within `t` seconds. */
-  private landsWithin(t: number) {
+  /** Whether falling as you are reaches the floor within `t` seconds. Public so the tutorial can see a landing coming. */
+  landsWithin(t: number) {
     const { pos, vel } = this; if (vel.y >= 0) return false;
     return !!this.world.cast(new THREE.Vector3(pos.x, pos.y + 0.1, pos.z), DOWN, 0.1 - vel.y * t + 0.5 * G * this.gravity * t * t);
   }
@@ -467,16 +467,20 @@ export class Player {
     vel.addScaledVector(n, into + away); this.limit(Math.max(s, TOP * mob)); this.kicks = same ? this.kicks + 1 : 0; if (!same) this.jumps = 1;
     this.lastWall.copy(n); this.slideNext = false; this.wallLock = 0.22; this.flung = 0.25; this.jump(JUMP * 1.05 * TIRED ** this.kicks); this.onEvent("wall", 1); this.onEvent("walljump", +!same); return true;
   }
-  /** Whether pressing that move's key right now does it, by the same checks the move makes, so the tutorial can light the key. It changes nothing. A jump pressed a moment early still counts, as the jump buffer lets it, less a frame, since the buffer has begun to run down by the time it's first checked. */
-  could(m: "slide" | "push" | "carve" | "double" | "kick"): boolean {
+  /** Whether pressing that move's key right now does it, by the same checks the move makes, so the tutorial can light the key. It changes nothing. A jump pressed a moment early still counts, as the jump buffer lets it, less a frame, since the buffer has begun to run down by the time it's first checked.
+   *  `hop` is a jump that keeps all your speed: off the floor or a slide at once, or in the air pressed late enough that the buffer carries it to the landing. */
+  could(m: "slide" | "push" | "carve" | "double" | "kick" | "hop"): boolean {
     const mv = this.move, mob = this.mob, buffer = 0.13 * this.agile - 1 / 60;
     if (m === "slide") return mv.at === "ground" && Math.max(this.pace, this.speed) > RUNUP * mob;
     if (m === "carve") return this.speed > WALK * mob;
+    // the buffer runs down a step at a time from the press, and is checked as each step lands, so it reaches a landing up to a step short of all of it
+    if (m === "hop") return mv.at === "ground" || mv.at === "slide" || (mv.at === "air" && this.vel.y < 0 && this.landsWithin(0.13 * this.agile - 1 / 120));
     if (mv.at === "wall") return m === "kick" && this.legs === "flow";
     if (mv.at !== "air") return false;
     if (m === "push") return !this.slideNext && (this.core || (!mv.dived && this.speed > RUNUP * mob));
     if (this.legs !== "flow" || mv.since + buffer <= 0.08) return false;
-    return m === "kick" ? this.wallFor(new THREE.Vector3(), buffer) !== null : this.jumps > 0 && !this.floating;
+    if (m === "kick") { const n = this.wallFor(new THREE.Vector3(), buffer); return n === "soon" || (!!n && !(this.core && n.dot(this.lastWall) > 0.9)); }
+    return this.jumps > 0 && !this.floating && !(this.core && this.landsWithin(buffer));
   }
 
   private tryMantle(wish: THREE.Vector3, highest = 2.25): boolean {

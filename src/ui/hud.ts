@@ -105,7 +105,7 @@ export class Hud {
       l.style.setProperty("--f", way < 0 ? f.toFixed(3) : "0"); r.style.setProperty("--f", way > 0 ? f.toFixed(3) : "0");
       l.classList.toggle("want", m.side < 0); r.classList.toggle("want", m.side > 0);
       const state = m.carving ? "good" : m.side && m.into < 0 ? "bad" : ""; if (e.className !== `gauge ${state}`) e.className = `gauge ${state}`;
-      this.set("gaugeText", e.querySelector(".turn b")!, m.carving ? `+${Math.max(0, m.gain).toFixed(1)} m/s` : m.side ? `Turn ${m.side < 0 ? "left" : "right"}` : "Hold left or right");
+      this.set("gaugeText", e.querySelector(".turn b")!, m.say ?? (m.carving ? `+${Math.max(0, m.gain).toFixed(1)} m/s` : m.side ? `Turn ${m.side < 0 ? "left" : "right"}` : "Hold left or right"));
     } else {
       // up the bar as the jump slows toward its top; the gold is when a dive goes high
       const y = (v: number) => THREE.MathUtils.clamp((1 - v) / (1 - m.shuts), 0, 1), d = e.querySelector(".rise") as HTMLElement;

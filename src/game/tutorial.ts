@@ -2,7 +2,8 @@ import * as THREE from "three";
 import type { Action } from "../engine/keys";
 import { SHAFT, STANDS, TARGETS, type Place } from "../world/maps/yard/layout";
 import type { V3 } from "../world/parts/forms";
-import { PISTOL, plain, weaponOf, type Legs, type SandboxSetup, type Settings } from "./config";
+import { PISTOL, plain, weaponOf, type Legs, type Physics, type SandboxSetup, type Settings } from "./config";
+import { AIR } from "./core";
 import { BODY_RADIUS, CARVE, JUMP, SLIDE, SPRINT, TURNING, WALK, type MoveEvent, type Player } from "./player";
 
 /*
@@ -12,6 +13,7 @@ import { BODY_RADIUS, CARVE, JUMP, SLIDE, SPRINT, TURNING, WALK, type MoveEvent,
  * A lesson that teaches a sequence lists it as beats: each key in turn, and checks on how you are right now that say when pressing it works. The card lights each key as its moment comes and says when a press was too early or too late.
  * Time runs at full speed and dips into slow motion only as a key's moment comes, back up the moment you press it or it's gone. Each time you get a beat right its dip is smaller, then there's none, and a lesson's second go is all at full speed.
  * A hard move is taught in drills first: each part on its own, ticked off on the card, then the whole thing. While you're in the air a gauge by the crosshair shows the part that's hard as you do it, and standing still the card plays the move done for real with its keys lit.
+ * A lesson follows the Physics setting. Where Core's rules make a move go differently, the lesson's `core` says what changes; the judges and beats read which rules you're on from the player.
  */
 
 /** Something the game saw you do. Moves come straight from your legs, the rest from your hands. */
@@ -30,7 +32,7 @@ export interface Judge { hear?(c: Cue, s: Seen): boolean; tick?(s: Seen): boolea
   /** the stages of a lesson taught a bit at a time, each ticked off on the card as you get to it */ stages?(): { name: string; done: boolean }[];
   /** the hard part as you do it, for the gauge by the crosshair */ meter?(): Meter | null }
 /** The hard part of a move, live. `turn`: the strafe key held (-1 left, 1 right, 0 neither), how hard you're turning toward it from -1 to 1 (1 as hard as pays), whether that's carving, and the speed it's added this jump. `rise`: how fast you're still rising as a share of a jump's, and once you've dived, the moment you did and whether it was in time. */
-export type Meter = { kind: "turn"; side: number; into: number; carving: boolean; gain: number } | { kind: "rise"; at: number; opens: number; best: number; shuts: number; pressed: boolean; good: boolean };
+export type Meter = { kind: "turn"; side: number; into: number; carving: boolean; gain: number; /** what to fix, over the usual words */ say?: string } | { kind: "rise"; at: number; opens: number; best: number; shuts: number; pressed: boolean; good: boolean };
 /** Says why a try didn't count, in a few plain words. */
 export type Fail = (why: string) => void;
 /** A speed to beat, marked on the speedometer. Where passing it is the point, passing it is what the judge looks for. */
@@ -55,7 +57,10 @@ export interface Lesson {
   /** the whole move's name on the card, after its drills */ whole?: string;
   /** how to start over, said once you've come to a stop */ fresh?: string;
   /** has a recording of the move done for real, public/lessons/<id>.demo.webm with the keys in <id>.demo.json, played on the card while you stand still */ demo?: boolean;
+  /** what's different under Core physics, where its rules make the move go another way */ core?: Partial<Pick<Lesson, "blurb" | "say" | "watch" | "goal" | "beats" | "loop" | "drills" | "whole" | "fresh" | "demo">>;
 }
+/** The lesson as it's taught under these physics. */
+export const under = (l: Lesson, physics: Physics): Lesson => (physics === "core" && l.core ? { ...l, ...l.core } : l);
 /** One part of a hard move, practised on its own: what to do, the keys for it, and what counts. */
 export interface Drill { name: string; say: Lesson["say"]; watch: (fail: Fail) => Judge; beats?: readonly Beat[]; loop?: number; goal?: Goal }
 
@@ -97,6 +102,9 @@ const air = (p: Player) => (p.move.at === "air" ? p.move : null);
 
 /** The dive's moment in a super jump, by how fast you're still rising. Before it the dive adds little, and once you're falling it adds nothing. Best near the top, where it adds most. */
 const LIFT = { opens: 0.5, best: 0.15, shuts: -0.3 };
+/** Under Core a dive in the air is a fresh jump from wherever you are, so it goes highest right at the top, and a little after the top still beats a plain jump by as much as a little before. */
+const CORE_LIFT = { opens: 0.55, best: 0.15, shuts: -0.55 };
+const liftOf = (p: Player) => (p.physics === "core" ? CORE_LIFT : LIFT);
 const rising = (p: Player) => p.vel.y / JUMP;
 const ground = ({ p }: Seen) => p.move.at === "ground";
 const sliding = ({ p }: Seen) => p.move.at === "slide";
@@ -115,9 +123,9 @@ const BEAT = {
   /** a dive on the way up a jump that hasn't had one, from a slide when `slid` */
   dive: (slid: boolean): Beat => ({
     name: "Dive", keys: ["dive"], here: ({ p }) => { const m = air(p); return !!m && !m.dived && (!slid || !!m.slid); },
-    open: ({ p }) => rising(p) <= LIFT.opens && rising(p) > LIFT.shuts, best: ({ p }) => rising(p) <= LIFT.best, early: ({ p }) => rising(p) > LIFT.opens,
+    open: ({ p }) => rising(p) <= liftOf(p).opens && rising(p) > liftOf(p).shuts, best: ({ p }) => rising(p) <= liftOf(p).best, early: ({ p }) => rising(p) > liftOf(p).opens,
     // the whole way up, since a jump is over in a blink
-    soon: ({ p }) => rising(p) > LIFT.shuts,
+    soon: ({ p }) => rising(p) > liftOf(p).shuts,
     tips: { early: "Wait until the jump slows near the top.", late: "Dive before you start to fall." },
   }),
   /** a jump that only gets you started, any time on the ground */ start: { name: "Jump", keys: ["jump"], here: ground, open: always, does: "jump", quiet: true },
@@ -127,12 +135,13 @@ const BEAT = {
 /** A super jump: a jump, then a dive while LIFT is open, and up you go. */
 const lofted = (fromSlide: boolean, fail: Fail): Judge => {
   /** `rise` is how fast you were rising last frame, which is how you were when dive was pressed */
-  let from: number | null = null, top = 0, slid = false, dived = false, high = false, rise = 1, at = 1;
+  let from: number | null = null, top = 0, slid = false, dived = false, high = false, rise = 1, at = 1, lift = LIFT;
   return {
     hear: (c, { p }) => {
       if (c.kind !== "move") return false;
       if (c.e === "jump") { from = top = p.pos.y; slid = !!air(p)?.slid; dived = high = false; }
-      else if (c.e === "dive") { dived = true; at = rise; high = !!air(p)?.high && rise <= LIFT.opens && rise > LIFT.shuts; }
+      // under Core every dive in the air lifts you, and only when you press it decides how high
+      else if (c.e === "dive") { const lift = liftOf(p); dived = true; at = rise; high = (p.physics === "core" ? (air(p)?.since ?? 0) > 0 : !!air(p)?.high) && rise <= lift.opens && rise > lift.shuts; }
       else if (c.e === "land" && from !== null) {
         const ok = high && top - from > SUPER && (slid || !fromSlide);
         // a dive out of time has been told already, as too early or too late
@@ -141,9 +150,9 @@ const lofted = (fromSlide: boolean, fail: Fail): Judge => {
       }
       return false;
     },
-    tick: ({ p }) => { top = Math.max(top, p.pos.y); rise = rising(p); return false; },
+    tick: ({ p }) => { top = Math.max(top, p.pos.y); rise = rising(p); lift = liftOf(p); return false; },
     // only on a jump the dive could make super: from a slide if it has to be
-    meter: () => (from === null || (fromSlide && !slid) ? null : { kind: "rise", at: dived ? at : rise, ...LIFT, pressed: dived, good: high }),
+    meter: () => (from === null || (fromSlide && !slid) ? null : { kind: "rise", at: dived ? at : rise, ...lift, pressed: dived, good: high }),
   };
 };
 /** A jump out of a slide that's still fast, so you fly faster than you could run. */
@@ -156,15 +165,24 @@ const hopped = (fail: Fail): Judge => { let off: boolean | null = null, fast = f
   tick: ({ p }) => { if (off && p.move.at === "air" && p.speed >= PAST_SPRINT.at(p)) fast = true; return false; },
 }; };
 
-/** How you're turning in the air, read the way the legs read it: the strafe key held, and how fast you turn toward it, smoothed as theirs is. Fed every frame. */
-const turning = () => { let yaw: number | null = null, turn = 0; return ({ p, held, dt }: Seen) => {
+/** How you're turning in the air, read the way the legs read it: the strafe key held, and how fast you turn toward it, smoothed as theirs is. Fed every frame.
+ *  `hard` is the turn that pays most. Under Current you're carving once you turn past TURNING; under Core you're carving while the air is really adding speed, read off the speed itself. */
+const turning = () => { let yaw: number | null = null, turn = 0, was = -1; return ({ p, held, dt }: Seen) => {
   const side = (held("right") ? 1 : 0) - (held("left") ? 1 : 0);
   if (yaw !== null && dt > 0) turn += (Math.atan2(Math.sin(p.yaw - yaw), Math.cos(p.yaw - yaw)) / dt - turn) * (1 - Math.exp(-18 * dt)); yaw = p.yaw;
-  return { side, into: -side * turn, carving: -side * turn > TURNING && p.speed > WALK * p.mobility };
+  const into = -side * turn;
+  if (p.physics !== "core") return { side, into, hard: HARD, carving: into > TURNING && p.speed > WALK * p.mobility };
+  const gaining = was >= 0 && dt > 0 ? (p.speed - was) / dt : 0, hard = (AIR * p.agile * BEST) / Math.max(p.speed, 1); was = p.speed;
+  const carving = side !== 0 && into > 0 && gaining > GAINING;
+  return { side, into, hard, carving, say: carving ? undefined : held("forward") ? "Let go of forward" : side && into > hard * OVER ? "Ease off" : undefined };
 }; };
+/** Still holding forward well after the jump, rather than letting go as you leave the ground. */
+const leaned = (p: Player) => (air(p)?.since ?? 0) > 0.1;
 /** How hard a turn into the key pays most: carving adds less below it. */
 const HARD = 1.2;
-const turnMeter = (r: ReturnType<ReturnType<typeof turning>>, gain: number): Meter => ({ kind: "turn", side: r.side, into: THREE.MathUtils.clamp(r.into / HARD, -1, 1), carving: r.carving, gain });
+/** Under Core: the turn that adds most, as a share of AIR over your speed, a turn this many times that which adds next to nothing, and the m/s each second of speed coming in that counts as adding it. */
+const BEST = 0.7, OVER = 1.45, GAINING = 0.3;
+const turnMeter = (r: ReturnType<ReturnType<typeof turning>>, gain: number): Meter => ({ kind: "turn", side: r.side, into: THREE.MathUtils.clamp(r.into / r.hard, -1, 1), carving: r.carving, gain, ...(r.say ? { say: r.say } : {}) });
 /** Seconds of carving in one jump that show you've got the feel of it. */
 const CARVED = 0.15;
 const SIDE = { [-1]: "left", 1: "right" } as Record<number, string>;
@@ -172,13 +190,14 @@ const SIDE = { [-1]: "left", 1: "right" } as Record<number, string>;
 const swept = (want: readonly (-1 | 1)[], fail: Fail): Judge => {
   /** `base` is your speed on your first frame in the air, which carving adds to */
   const read = turning(), got = new Set<number>(); let flying = false, t = 0, carved = 0, wrong = false, from = 0, base = -1, gain = 0, m: Meter | null = null;
+  /** under Core: forward held, or turning so fast it adds nothing */ let ahead = false, over = false;
   return {
     hear: (c, { p }) => {
       if (c.kind !== "move") return false;
-      if (c.e === "jump") { flying = true; t = gain = 0; carved = 0; wrong = false; from = p.speed; base = -1; }
+      if (c.e === "jump") { flying = true; t = gain = 0; carved = 0; wrong = ahead = over = false; from = p.speed; base = -1; }
       else if (c.e === "land" && flying) {
         flying = false; const need = want.find((w) => !got.has(w));
-        if (need !== undefined && t < CARVED) fail(from <= WALK * p.mobility ? "Sprint before you jump." : wrong ? `Turn the way of the key you hold: ${SIDE[need]} key, mouse ${SIDE[need]}.` : t > 0 ? "Good. Keep sweeping until you land." : `Hold the ${SIDE[need]} key and sweep the mouse ${SIDE[need]}.`);
+        if (need !== undefined && t < CARVED) fail(from <= WALK * p.mobility ? "Sprint before you jump." : ahead && t === 0 ? "Let go of forward. Hold only the strafe key." : over && t === 0 ? "Too fast a turn. Ease off the mouse." : wrong ? `Turn the way of the key you hold: ${SIDE[need]} key, mouse ${SIDE[need]}.` : t > 0 ? "Good. Keep sweeping until you land." : `Hold the ${SIDE[need]} key and sweep the mouse ${SIDE[need]}.`);
       }
       return false;
     },
@@ -186,6 +205,7 @@ const swept = (want: readonly (-1 | 1)[], fail: Fail): Judge => {
       const r = read(s), { p } = s; if (!flying || p.move.at !== "air") { m = null; return false; }
       if (r.carving && want.includes(r.side as -1 | 1)) { if (carved !== r.side) t = 0; carved = r.side; t += s.dt; if (t >= CARVED) got.add(r.side); }
       else if (r.side && r.into < -TURNING) wrong = true;
+      if (p.physics === "core") { if (s.held("forward") && leaned(p)) ahead = true; if (r.side && r.into > r.hard * OVER) over = true; }
       if (base < 0) base = p.speed; gain = p.speed - base; m = turnMeter(r, gain); return want.every((w) => got.has(w));
     },
     meter: () => m,
@@ -241,8 +261,95 @@ const chained = (fail: Fail): Judge => { let n = 0, flying = false, pushed = fal
 const PUSH: Beat = { name: "Push", keys: ["slide"], here: ({ p }) => { const m = air(p); return !!m && !m.pushed && !m.dived; }, open: ({ p }) => p.could("push"), soon: ({ p }) => p.could("push"), does: "tuck", tips: { late: "Sprint first, so there's speed to push." } };
 /** Carving's beats: a jump from a run, then the strafe key held while you turn toward it. */
 const CARVE_JUMP: Beat = { ...BEAT.start, open: ({ p }) => p.could("carve"), early: always };
-const TURN: Beat = { name: "Turn", keys: ["left", "right"], here: ({ p }) => p.move.at === "air", open: ({ p }) => p.could("carve"), soon: ({ p }) => p.could("carve"), quiet: true };
+/** Under Core time doesn't slow for the turn: the mouse turns as fast as your hand does, so slowed down the same hand turns too fast, and there turning too fast loses speed. */
+const TURN: Beat = { name: "Turn", keys: ["left", "right"], here: ({ p }) => p.move.at === "air", open: ({ p }) => p.could("carve"), soon: ({ p }) => p.physics !== "core" && p.could("carve"), quiet: true };
 const HOLD_JUMP: Beat = { name: "Hold jump", keys: ["jump"], here: ({ p }) => p.move.at === "ground" || p.move.at === "slide", open: canSlide, early: always, does: "jump", tips: { early: "Get running first." } };
+
+/*
+ * Core's slide hop. A jump keeps all your speed and holding jump doesn't hop again, so the chain is a jump pressed as you touch down: the buffer carries a press
+ * made just before landing to the landing itself, and a frame on the ground costs speed. Tap slide in the air and you land in a slide, which tops you back up.
+ */
+/** Seconds ahead a landing slows time, so it's slowed by the moment the jump lights. */
+const LANDING = 0.25;
+const flying = (p: Player) => { const m = air(p); return !!m && !m.dived && m.since > 0.05; };
+/** Jump as you touch down: out of a slide while it's fast, or as you land. `low` only once you've tapped slide in the air, so you land in a slide. */
+const hopBeat = (low: boolean): Beat => ({
+  name: "Jump", keys: ["jump"], here: ({ p }) => p.move.at === "slide" || (flying(p) && (!low || p.sliding)),
+  open: (s) => (s.p.move.at === "slide" ? fast(s) : s.p.could("hop")), early: ({ p }) => p.move.at === "air",
+  soon: (s) => (s.p.move.at === "slide" ? fast(s) : s.p.vel.y < 0 && s.p.landsWithin(LANDING)),
+  tips: { early: "Wait until you're nearly down.", late: "You touched down first and lost speed." },
+});
+const HOP = hopBeat(false), HOP_LOW = hopBeat(true);
+/** Slide tapped in the air, any time before you land. */
+const TUCK: Beat = { name: "Air slide", keys: ["slide"], here: ({ p }) => flying(p) && !p.sliding, open: always, quiet: true };
+/** Under Core: `want` hops in a row, each a jump right as you touch down while still past a sprint, with `low` each one landed in a slide. A slide you land in counts as touching down, and the jump out of it as the hop. */
+const hopping = (want: number, low: boolean, fail: Fail): Judge => {
+  /** `up`: in the air on a go; `landed`: how you came down this frame, before you jumped or didn't; `slid`: landed in a slide you're still in; `early`: jump went down in the air since the last jump; `down`: seconds on the ground since a landing that didn't hop */
+  let n = 0, up = false, landed: "ground" | "slide" | null = null, slid = false, early = false, was = false, down = -1, first = true;
+  return {
+    hear: (c, { p }) => {
+      if (c.kind !== "move") return false;
+      if (c.e === "land") landed = "ground";
+      else if (c.e === "slide" && landed) landed = "slide";
+      // sliding again instead of jumping: that landing had no hop
+      else if (c.e === "slide" && down >= 0) { down = -1; fail("No hop. Press jump just before you land."); }
+      else if (c.e === "jump") {
+        const hop = up && (landed !== null || slid), lowly = landed === "slide" || slid; landed = null; slid = early = false; was = true; down = -1; up = true;
+        if (!hop) { n = 0; return false; }
+        if (p.speed < PAST_SPRINT.at(p)) { n = 0; fail("Too slow to count. Slide and jump out of it first."); return false; }
+        if (low && !lowly) { n = 0; fail("Tap slide in the air, so you land in a slide."); return false; }
+        return ++n >= want;
+      }
+      return false;
+    },
+    tick: ({ p, held, dt }) => {
+      // started in the air from the hop that passed the drill before, that hop carries on
+      if (first) { first = false; up = !!air(p) && !air(p)!.dived; }
+      const j = held("jump"); if (j && !was && p.move.at === "air") early = true; was = j;
+      if (landed === "slide") { landed = null; slid = true; }
+      else if (landed === "ground") {
+        landed = null;
+        // pressed too early, it's been said already; held from before, it's the old habit; neither, wait to see if it comes late
+        if (up) { up = false; n = 0; if (j && !early) fail("Holding jump doesn't hop. Press it again as you land."); else if (!early) down = 0; }
+      }
+      if (slid && p.move.at === "ground") { slid = up = false; n = 0; fail("The slide ran out. Jump out of it sooner."); }
+      if (down >= 0 && (down += dt) > 0.3) { down = -1; fail("No hop. Press jump just before you land."); }
+      return false;
+    },
+    ...(want > 1 ? { progress: () => ({ n, of: want, what: "hops in a row" }) } : {}),
+  };
+};
+
+/** Under Core, carving is air strafing: only a strafe key, the mouse turning that way, as fast as adds speed and no faster. From a sprint jump past the mark, over as many hops as it takes, so long as each is pressed as you land. */
+const strafed = (fail: Fail): Judge => {
+  const read = turning(); let on = false, from = 0, base = -1, landed = false, turned = false, away = false, over = false, ahead = false, jolted = false, first = true, m: Meter | null = null;
+  const start = (p: Player) => { on = true; from = p.speed; base = -1; turned = away = over = ahead = jolted = false; };
+  return {
+    hear: (c, { p }) => {
+      if (c.kind !== "move") return false;
+      if (c.e === "land") landed = true;
+      else if (c.e === "jump") {
+        // a hop as you land carries a go on, and never starts one
+        if (landed) { landed = false; return false; }
+        start(p); if (from >= PAST_SPRINT.at(p)) fail("Too fast to start. Sprint and jump, no slide.");
+      // a low landing turns the fall into speed, which isn't the turn's
+      } else if (c.e === "tuck" || c.e === "dive" || c.e === "double" || c.e === "walljump") jolted = true;
+      return false;
+    },
+    tick: (s) => {
+      const r = read(s), { p } = s;
+      // started in the air from the drill before, that jump is a go of its own
+      if (first) { first = false; if (air(p) && p.speed < PAST_SPRINT.at(p)) start(p); }
+      if (landed) { landed = false; if (on && p.move.at !== "air") { on = false; fail(jolted ? "Just turn. No slide or dive." : ahead && !turned ? "Let go of forward. Hold only the strafe key." : over && !turned ? "Too fast a turn. Ease off the mouse." : away ? "Turn into the key, not away from it." : turned ? "Not there yet. Keep turning, and hop as you land." : "Didn't turn into the key."); } }
+      if (!on || p.move.at !== "air") { m = null; return false; }
+      if (base < 0) base = p.speed; if (s.held("forward") && leaned(p)) ahead = true;
+      if (r.carving) turned = true; else if (r.side && r.into < -TURNING) away = true; if (r.side && r.into > r.hard * OVER) over = true;
+      m = turnMeter(r, p.speed - base);
+      const ok = turned && !jolted && from < PAST_SPRINT.at(p) && p.speed >= PAST_SPRINT.at(p); if (ok) on = false; return ok;
+    },
+    meter: () => m,
+  };
+};
 
 /** Wall to wall a bit at a time: off one wall to the other, back again, then up past every mark and onto a roof. Touching the ground starts the row again, but a stage once ticked stays ticked. */
 const climbing = (fail: Fail): Judge => {
@@ -275,7 +382,9 @@ export const LESSONS: Lesson[] = [
     id: "hop", group: "Movement", name: "Jump out of a slide", blurb: "Take the slide's speed into the air.", at: "field", say: (k) => `Slide, then press ${k("jump")} before it stops. You keep the slide's speed in the air.`, beats: [BEAT.slide, BEAT.hopOut],
     goal: PAST_SPRINT, fresh: "Sprint to start again.", watch: hopped,
   },
-  { id: "dive", group: "Movement", name: "Dive", blurb: "Throw yourself forward.", at: "field", say: (k) => `Sprint and press ${k("dive")} to throw yourself forward.`, watch: () => once("dive", ({ p }) => !air(p)?.high) },
+  { id: "dive", group: "Movement", name: "Dive", blurb: "Throw yourself forward.", at: "field", say: (k) => `Sprint and press ${k("dive")} to throw yourself forward.`, watch: () => once("dive", ({ p }) => !air(p)?.high),
+    // under Core no dive is marked high, and one in the air is the super jump: only one off the floor counts here
+    core: { watch: () => once("dive", ({ p }) => air(p)?.since === 0) } },
   { id: "ledge", group: "Movement", name: "Climb", blurb: "Pull yourself up onto a ledge.", at: "ledge", say: (k) => `Run at the ledge, jump and keep holding ${k("jump")}. You pull yourself up.`, watch: () => once("mantle") },
   { id: "window", group: "Movement", name: "Window", blurb: "Vault through a window.", at: "window", say: (k) => `Jump at the window while holding ${k("forward")} to climb through it.`, watch: () => once("mantle", ({ p }) => p.move.at === "mantle" && !!p.move.low) },
   {
@@ -287,6 +396,16 @@ export const LESSONS: Lesson[] = [
     whole: "Chain",
     say: (k) => `Keep ${k("jump")} held and tap ${k("slide")} once every time you're in the air. Each push adds speed. Get two pushes in a row.`, loop: 1,
     beats: [HOLD_JUMP, PUSH], goal: PAST_SLIDE, watch: chained,
+    // no push in the air and no hop from holding jump: you keep a slide's speed by jumping the moment you touch down, and a slide tapped in the air lands you in a fresh one
+    core: {
+      blurb: "Jump as you land and keep a slide's speed.", fresh: "Sprint and slide to start a new chain.", demo: false,
+      drills: [
+        { name: "Hop", say: (k) => `Slide, jump out of it with ${k("jump")}, and press ${k("jump")} again just before you land. You hop straight back up at the same speed. Holding it doesn't hop.`, beats: [BEAT.slide, HOP], loop: 1, goal: PAST_SPRINT, watch: (fail) => hopping(1, false, fail) },
+        { name: "Land in a slide", say: (k) => `Now tap ${k("slide")} in the air as well. You land in a slide, which tops your speed back up, and jump straight out of it with ${k("jump")}.`, beats: [BEAT.slide, TUCK, HOP_LOW], loop: 1, goal: PAST_SPRINT, watch: (fail) => hopping(1, true, fail) },
+      ],
+      say: (k) => `Slide and jump, then keep going: tap ${k("slide")} in the air and press ${k("jump")} just before each landing. A few hops in a row without stopping.`,
+      beats: [BEAT.slide, TUCK, HOP_LOW], loop: 1, goal: PAST_SPRINT, watch: (fail) => hopping(3, false, fail),
+    },
   },
   {
     id: "carve", group: "Movement", name: "Carve", blurb: "Turn in the air to build speed.", at: "field", demo: true, fresh: "Sprint, then jump.",
@@ -314,8 +433,19 @@ export const LESSONS: Lesson[] = [
       },
       meter: () => m,
     }; },
+    // air strafing: forward held cancels it, and turning too fast adds nothing, so the gauge reads the speed you're really gaining
+    core: {
+      blurb: "Strafe and turn in the air to build speed.",
+      drills: [
+        { name: "Left", say: (k) => `Sprint and jump. In the air let go of ${k("forward")}, hold ${k("left")} and sweep the mouse left, smoothly. The gauge under the crosshair goes green while it's adding speed.`, beats: [CARVE_JUMP, { ...TURN, keys: ["left"] }], watch: (fail) => swept([-1], fail) },
+        { name: "Both ways", say: (k) => `Now the other way too: ${k("right")} with the mouse right, and ${k("left")} with the mouse left. One jump each, no ${k("forward")}.`, beats: [CARVE_JUMP, TURN], watch: (fail) => swept([-1, 1], fail) },
+      ],
+      say: (k) => `Sprint and jump, then hold only ${k("left")} or ${k("right")} and turn that way. Too fast a turn adds nothing. Press ${k("jump")} as you land to keep going, and pass the mark.`,
+      watch: strafed,
+    },
   },
-  { id: "super", group: "Movement", name: "Super jump", blurb: "Dive at the top of a jump to go higher.", at: "field", demo: true, say: (k) => `Jump, then press ${k("dive")} near the top of the jump, while the marker by the crosshair is in the gold. The later you press it, the higher you go.`, watch: (fail) => lofted(false, fail), beats: [BEAT.start, BEAT.dive(false)] },
+  { id: "super", group: "Movement", name: "Super jump", blurb: "Dive at the top of a jump to go higher.", at: "field", demo: true, say: (k) => `Jump, then press ${k("dive")} near the top of the jump, while the marker by the crosshair is in the gold. The later you press it, the higher you go.`, watch: (fail) => lofted(false, fail), beats: [BEAT.start, BEAT.dive(false)],
+    core: { say: (k) => `Jump, then press ${k("dive")} at the top of the jump, while the marker by the crosshair is in the gold. It throws you up again from there, so right at the top goes highest.` } },
   {
     id: "slidesuper", group: "Movement", name: "Slide super jump", blurb: "The big one: slide, jump, dive, fly.", at: "field", demo: true, fresh: "Sprint to start again.",
     drills: [
@@ -455,7 +585,8 @@ export class Tutorial {
   /** seconds you've stood still, and whether you've got going at all this part, as how to start over is no news before you have */ private still = 0; private moved = false; /** beats got right this lesson, by name */ private right = new Map<string, number>();
   /** what a judge says when a try doesn't count, shown unless the lesson's between goes */
   private fail: Fail = (why) => { if (why && this.busy && this.judge !== this.slowJudge) this.tell(why, true); };
-  constructor(readonly run: readonly Lesson[]) { if (!run.length) throw new Error("a run needs a lesson"); this.judge = this.part.watch(this.fail); this.ready(); }
+  /** the lessons, as they're taught under `physics` */ readonly run: readonly Lesson[];
+  constructor(run: readonly Lesson[], /** the rules your legs follow for the whole run */ readonly physics: Physics = "current") { if (!run.length) throw new Error("a run needs a lesson"); this.run = run.map((l) => under(l, physics)); this.judge = this.part.watch(this.fail); this.ready(); }
   get lesson() { return this.run[this.at]!; }
   /** the drill you're on, or the whole move once they're done */
   get part(): Drill { const l = this.lesson, d = l.drills?.[this.drill]; return d ?? { name: l.whole ?? l.name, say: l.say, watch: l.watch, beats: l.beats, loop: l.loop, goal: l.goal }; }
