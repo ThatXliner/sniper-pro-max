@@ -257,7 +257,7 @@ function fights(power: Built) {
 const HOME: V3[] = [[2, 0, 67], [2, 0, 60]], swap = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 const rustbelt: MapPlan = {
   ...lit("morning", -1.2, { exposure: 0.84, haze: 0.0012 }), id: "rustbelt", sound: { music: "freighter", bed: "annex" },
-  bounds: { min: [-SIDE - 1, -2, -END - 1], max: [SIDE + 1, 31, END + 1] }, wide: { cell: 0.5, roof: 21, reach: 1.35, snipers: 3 }, uniform: { enemy: 0x2f4a55, friend: 0xb8683c },
+  bounds: { min: [-SIDE - 1, -2, -END - 1], max: [SIDE + 1, 31, END + 1] }, wide: { cell: 0.5, roof: 21, reach: 1.35 }, uniform: { enemy: 0x2f4a55, friend: 0xb8683c },
   lanes: plan.lanes(
     swap([...HOME, [2, 0, 56], [0, 0, 49], [0, 0, 41], [0, 0, 34], [-1.6, 0, 27], [2.6, 0, 20], [8.8, 0, 12], [9.6, 0, 3]]),
     swap([[-12, 0, 66], [-20.4, 0, 60], [-20.4, 0, 53], [-24, 0, 47], [-29.4, 0, 33], [-29.4, 0, 12], [-29.4, 0, 3]]),

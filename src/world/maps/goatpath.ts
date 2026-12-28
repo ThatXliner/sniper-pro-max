@@ -335,7 +335,7 @@ function fights(h: Houses) {
 const own: V3[] = [[-6.5, MID, 48.6], [-3.4, MID, 43.6]], across = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 const goatpath: MapPlan = {
   id: "goatpath", sound: { music: "souk", bed: "quarry" }, ...lit("highNoon", 1.57, { exposure: 0.7 }),
-  bounds: { min: [-28, -2.7, -END], max: [26, 21, END] }, wide: { cell: 0.5, roof: 15, reach: 1, snipers: 3 }, uniform: { enemy: 0xb8443a, friend: 0x2f6fa8 },
+  bounds: { min: [-28, -2.7, -END], max: [26, 21, END] }, wide: { cell: 0.5, roof: 15, reach: 1 }, uniform: { enemy: 0xb8443a, friend: 0x2f6fa8 },
   lanes: plan.lanes(
     across([...own, [-3.3, MID, 40.4], [-1.2, MID, 38], [-1.2, MID, 32], [-2.4, MID, 27], [-1.6, MID, 18], [-3.6, MID, 13], [-1.4, MID, 3]]),
     across([[-3, MID, 48.6], [0.6, MID, 48.6], [8, QUAY, 48.6], [16, QUAY, 47], [19, QUAY, 46.6], [23, WALL, 46.6], [23.6, WALL, 33.6], [22.8, WALL, 19.6], [18.6, QUAY, 19.6], [10.4, QUAY, 18], [10, QUAY, 4]]),

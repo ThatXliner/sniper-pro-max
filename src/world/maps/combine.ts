@@ -183,7 +183,7 @@ const over = (a: V3[], b: V3[]): V3[] => [...a, ...b.map((p) => plan.twinOf(p)).
 const field: MapPlan = {
   id: "combine", ...lit("highNoon", 1.45), sound: { music: "dunes", bed: "dunes" },
   bounds: { min: [-SIDE, -4.6, -END], max: [SIDE, 32, END] },
-  wide: { cell: 1, roof: 26, reach: 2.2, snipers: 4 }, uniform: { enemy: 0xc05038, friend: 0x3a7fa0 },
+  wide: { cell: 1, roof: 26, reach: 2.2 }, uniform: { enemy: 0xc05038, friend: 0x3a7fa0 },
   lanes: plan.lanes(over(own.road, own.road), over(own.east, own.west), over(own.brook, own.brook), over(own.wheat, own.wheat)),
   spawns: plan.spawns([[-14, 1, 133], [2, 1, 138], [18, 1, 136], [34, 1, 133], [-28, 1, 137], [50, 1, 136], [-42, 1, 133], [8, 1, 132]]),
   posts: plan.posts, menu: { pos: [-40, 9, 66], look: [-62, 12, 10] },

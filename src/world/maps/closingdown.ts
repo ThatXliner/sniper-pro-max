@@ -295,7 +295,7 @@ const closingdown: MapPlan = {
   ...MOODS.highNoon, id: "closingdown", sound: { music: "rooftops", bed: "annex" },
   sky: { ...MOODS.highNoon.sky, sunAzimuth: -1.2, sunColor: [9, 8.1, 6.7], skyScale: 1.1 }, look: { ...MOODS.highNoon.look, exposure: 0.84 },
   bounds: { min: [W0 - 0.5, -1.4, -EDGE - 0.5], max: [E1 + 0.5, 21, EDGE + 0.5] },
-  wide: { cell: 0.6, roof: 19, reach: 1.7, snipers: 4 }, uniform: { enemy: 0xc4552f, friend: 0x3f7f9c },
+  wide: { cell: 0.6, roof: 19, reach: 1.7 }, uniform: { enemy: 0xc4552f, friend: 0x3f7f9c },
   lanes: plan.lanes(
     across([...IN, [-5.2, 0, 4]]), across([[11, 0, 70], [11, 0, 65], [5, 0, 58], [4.6, 0, 52], [4, 0, 45.6], [5, 0, 41.6], [6, 0, 34], [4.8, 0, 26], [4.6, 0, 19], [11.4, 0, 11], [18, 0, 8], [18, 0, 2]]),
     across([...OUT, [4.4, 0, 63.6], [1.6, 0, 62.6], [1.6, F1, 52.6], [-6.8, F1, 48.6], [-7.2, F1, 43], [-7.6, F1, 30], [-8, F1, 18], [-15.6, F1, 14.6], [-16.2, F1, 3]]),

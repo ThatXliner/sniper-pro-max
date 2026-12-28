@@ -237,7 +237,7 @@ const { sky } = MOODS.dusk, look = { ...MOODS.dusk.look, fogTint: [0.9, 0.98, 1.
 const paperlanterns: MapPlan = {
   id: "paperlanterns", sound: { music: "rooftops", bed: "rooftops" },
   bounds: { min: [-26, -1.5, -58], max: [26, 17, 58] }, sky, look,
-  wide: { cell: 0.5, roof: 12, reach: 1, snipers: 3 }, uniform: { enemy: 0xf0d8b8, friend: 0x3f7f9c },
+  wide: { cell: 0.5, roof: 12, reach: 1 }, uniform: { enemy: 0xf0d8b8, friend: 0x3f7f9c },
   lanes: plan.lanes(across(STREET), across(FLATS), [...WEST, ...EAST.map((p) => plan.twinOf(p)).reverse()], across(HIGH)),
   spawns: plan.spawns([[-4.6, TEMPLE, 50.4], [4.6, TEMPLE, 50.4], [-9.4, TEMPLE, 48], [8.8, TEMPLE, 48.6], [-16.6, TEMPLE, 50], [17.6, TEMPLE, 50.6], [-20.4, TEMPLE, 50.6], [21.6, TEMPLE, 49]]),
   posts: plan.posts, menu: { pos: [13.5, 9.6, 24], look: [-3, 6.6, -4] },

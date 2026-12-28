@@ -359,7 +359,7 @@ const across = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse
 const FRONT: V3[] = [[5, 0, 52.6], [4.6, 0, 45], [5.2, 0, 39.6], [5.4, 0, 28], [5, 0, 16], [11, 0, 15.6], [13, 0, 8]], LEFT: V3[] = [[4.2, 0, 53.4], [-9.4, 0, 53.4], [-11, 0, 44.6], [-10.6, 0, 40.8], [-10.8, 0, 33.4], [-10.6, 0, 23.6], [-10.6, 0, 15.6], [-14, 0, 15.6], [-15, 0, 11], [-15, 0, 7.4]];
 const highwater: MapPlan = {
   id: "highwater", sound: { music: "rooftops", bed: "rooftops" }, ...lit("morning", 1.35, { fogDensity: 0.0075, fogHeight: 5, haze: 0.0024, exposure: 1.05, saturation: 1, lift: [0.004, 0.009, 0.016] }),
-  bounds: { min: [-SIDE - 1, -2.4, -END - 1], max: [SIDE + 1, 25, END + 1] }, wide: { cell: 0.5, roof: 15.4, reach: 1, snipers: 3 }, uniform: { enemy: 0xb8443a, friend: 0x2f6f8c },
+  bounds: { min: [-SIDE - 1, -2.4, -END - 1], max: [SIDE + 1, 25, END + 1] }, wide: { cell: 0.5, roof: 15.4, reach: 1 }, uniform: { enemy: 0xb8443a, friend: 0x2f6f8c },
   lanes: plan.lanes(
     // by the islet and out of its other side
     across([...FRONT, [14.6, 0, 4.2], [9, 1.5, 4.2], [3.4, 0, 4.2], [4.2, 0, 0]]),

@@ -4,7 +4,7 @@ import { below, type MapDef, type Post } from "../world/kit";
 import { noTags, segSeg, type Actor, type Hit, type Person } from "./actor";
 import { Credit } from "./credit";
 import type { Bullets } from "./bullets";
-import { choose, drillOf, scoped, type Drill } from "./arsenal";
+import { choose, drillOf, scoped, snipersFor, type Drill } from "./arsenal";
 import { allows, ruled, strike, type Rules } from "../net/rules";
 import { FINAL, NADES, aims, blastAt, drawTime, fightOf, fitted, holdover, manual, picture, rapid, unscopes, weaponOf, RIFLES, VIEW, type BotSkill, type Held, type Legs, type NadeId, type Physics, type Rifle } from "./config";
 import { Focus, Past } from "./focus";
@@ -220,7 +220,7 @@ export class Squad implements Cast {
     const n = this.nav.nearest(b.home?.at ?? best); if (n < 0) return;
     b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.life++; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.focus.reset(this.wide); b.flinch = 0; b.blind = -9; b.flee = null; b.steady = Math.random() < this.skill.steady;
     b.wound = b.felt = b.mind = b.burnt = b.lost = null; b.spot.clear(); b.quarry = undefined; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.cook = null; b.manner = new Manner();
-    const was = b.held; b.wear(choose({ allow: this.room ? (id) => allows(this.room!, id) : undefined, snipers: this.bots.filter((o) => o !== b && o.alive && o.team === b.team && scoped(o.held)).length, most: this.def.wide?.snipers, last: b.life > 1 ? was : null, push: !!this.hot(b) && Math.random() < 0.5 })); if (b.held !== was || b.life === 1) this.hooks.arm(b);
+    const was = b.held; b.wear(choose({ allow: this.room ? (id) => allows(this.room!, id) : undefined, snipers: this.bots.filter((o) => o !== b && o.alive && o.team === b.team && scoped(o.held)).length, most: snipersFor(this.bots.filter((o) => o.team === b.team).length), last: b.life > 1 ? was : null, push: !!this.hot(b) && Math.random() < 0.5 })); if (b.held !== was || b.life === 1) this.hooks.arm(b);
     b.yaw = b.home?.yaw ?? (b.team === 1 ? Math.PI : 0); b.pitch = 0; b.brain = { do: "think" }; b.feet!.place(b.pos, b.yaw); b.rig.setVisible(true);
   }
 
@@ -617,7 +617,7 @@ export class Squad implements Cast {
     if (b.reload > 0) { b.reload -= dt; if (b.reload <= 0) b.mag = gun.mag; } else if (b.mag <= 0 || (!t && b.mag < gun.mag * 0.4 && this.now - b.lastSeen > 2)) { b.reload = gun.reload; b.burst = 0; }
     if (t && (b.seen || this.now - b.lastSeen < (pins ? 2.5 : 0.8))) {
       const decoy = t.human ? (t as Person).decoy : null, eye = b.rig.j.head, going = this.u.set(0, 0, 0);
-      const c = decoy ? this.h.copy(decoy.pos).setY(decoy.pos.y + 1.2) : b.seen ? /* where they were a reaction ago, and which way they were going */ this.past.get(t)?.when(this.now - sk.lag, this.h, going) ?? t.chest(this.h) : b.lost ? /* out of sight: the corner they went behind, not where they are now */ this.h.copy(b.lost.at).setY(b.lost.at.y + 1.2) : null;
+      const c = decoy ? this.h.copy(decoy.pos).setY(decoy.pos.y + 1.2) : b.seen ? /* where they were a reaction ago, and which way they were going, but never from before it caught sight of them: it can't aim at what it didn't see */ this.past.get(t)?.when(Math.max(this.now - sk.lag, b.since),this.h, going) ?? t.chest(this.h) : b.lost ? /* out of sight: the corner they went behind, not where they are now */ this.h.copy(b.lost.at).setY(b.lost.at.y + 1.2) : null;
       // it follows somebody moving steadily as you would, and only a change of direction catches it out. With nothing it saw to go on it holds its view
       if (!c) { ty = b.yaw; tp = b.pitch; } else {
         far = c.distanceTo(eye); if (!decoy && b.seen) c.addScaledVector(going, sk.lag + (far / gun.velocity) * this.lead);

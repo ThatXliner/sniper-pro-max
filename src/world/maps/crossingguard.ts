@@ -254,7 +254,7 @@ function fights({ hotel, bank, low, high }: Street) {
 const across = (l: V3[]): V3[] => [...l, ...l.map((p): V3 => [p[0], p[1], -p[2]]).reverse()], way = (...l: V2[]): V3[] => l.map(([x, z]) => on(x, z)), at = (x: number, h: number, z: number): V3 => [x, h, z];
 const crossingguard: MapPlan = {
   id: "crossingguard", sound: { music: "souk", bed: "quarry" }, bounds: { min: [X0 - 1, -2.4, -END - 1], max: [X1 + 1, 27, END + 1] }, ...lit("morning", -1.57, { shafts: 1.1 }),
-  wide: { cell: 0.75, roof: 22, reach: 1.4, snipers: 3 }, uniform: { enemy: 0x9a4a3a, friend: 0x4a6a8a },
+  wide: { cell: 0.75, roof: 22, reach: 1.4 }, uniform: { enemy: 0x9a4a3a, friend: 0x4a6a8a },
   lanes: [
     across([...way([-5, 41], [-7.6, 30], [-7.4, 20], [-6, 9]), ...way([-5, 7.6]), at(-2.5, hill(-2.5) + 0.45, 6)]),
     across([...way([5, 41], [7.4, 30], [6, 21], [8, 19.2]), at(8, SUB, 11), at(8, SUB, 3)]),

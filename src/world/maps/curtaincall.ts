@@ -338,7 +338,7 @@ const opera: MapPlan = {
   id: "curtaincall", sound: { music: "souk", bed: "annex", space: { open: { ir: "ir_hall", wet: 0.3 }, shut: 0.38 } },
   bounds: { min: [-15, -4.3, -27], max: [15, 13.2, 36] },
   sky: { ...MOODS.indoorWarm.sky, sunColor: [0.4, 0.4, 0.5] }, look: { ...MOODS.indoorWarm.look, exposure: 1.12, shafts: 0.3, fogTint: [1.02, 1, 0.98], gain: [0.98, 1, 1.06], saturation: 1 },
-  wide: { cell: 0.5, roof: 9.6, reach: 1, snipers: 2 }, uniform: { enemy: 0xd8a030, friend: 0x3f8a9c },
+  wide: { cell: 0.5, roof: 9.6, reach: 1 }, uniform: { enemy: 0xd8a030, friend: 0x3f8a9c },
   lanes, spawns: plan.spawns([[-8.6, 0, 33.8], [-5.6, 0, 33.4], [-3.4, 0, 34.6], [0, 0, 34.2], [3.4, 0, 34.6], [5.6, 0, 33.4], [8.6, 0, 33.8], [-10.4, 0, 31.4]], [[-9.4, 0, -24.8], [-8.6, 0, -21.6], [-4.6, 0, -25], [-2.6, 0, -23.4], [2.6, 0, -23.4], [4.6, 0, -25], [8.6, 0, -21.6], [9.4, 0, -24.8]]),
   posts: plan.posts, menu: { pos: [0, 8.6, 24], look: [0, 4, -6] },
   ambience: [{ cue: "creak", at: [0, 8, -8], radius: 18, gain: 0.55 }, { cue: "creak", at: [0, 9, 11], radius: 12, gain: 0.35 }, { cue: "waves", at: [0, -1.6, -9.6], radius: 9, gain: 0.3 }, { cue: "aircon", at: [0, 3, 32], radius: 12, gain: 0.25 }],

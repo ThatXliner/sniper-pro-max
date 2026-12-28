@@ -323,7 +323,7 @@ const across = (l: V3[]): V3[] => [...l, ...l.map(([x, y, z]): V3 => [x, y, -z])
 const stacked: MapPlan = {
   ...lit("tropical", -1.25, { exposure: 0.66 }), id: "stacked", sound: { music: "souk", bed: "rooftops" },
   bounds: { min: [-26, -1.6, -56], max: [26, 28, 56] },
-  wide: { cell: 0.5, roof: 12.6, reach: 1.1, snipers: 3 }, uniform: { enemy: 0x2e3a5c, friend: 0xf4ece0 },
+  wide: { cell: 0.5, roof: 12.6, reach: 1.1 }, uniform: { enemy: 0x2e3a5c, friend: 0xf4ece0 },
   lanes: plan.lanes(
     across([[-3, LOW, 48], [-6, LOW, 52], [-8.4, LOW, 52], [-14.4, 0, 52], [-18.4, 0, 48.6], [-20.6, 0, 42], [-20.6, 0, 28], [-20.6, 0, 14], [-20, 0, 2]]),
     across([[0, LOW, 48], [-3.3, LOW, 44], [-5.4, LOW, 40], [-5.4, LOW, 28], [-5.4, LOW, 20], [-5.6, LOW, 14], [-5, LOW, 4]]),

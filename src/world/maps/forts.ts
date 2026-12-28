@@ -200,7 +200,7 @@ const forts: MapPlan = {
   bounds: { min: [-26, -7.5, -56], max: [26, 15, 56] },
   sky: { hdr: "kloofendal_48d_partly_cloudy_puresky", sunAzimuth: 1.57, sunColor: [12, 11, 9.2], skyScale: 1.2 },
   look: { exposure: 0.62, fogDensity: 0.0022, fogHeight: 7, fogTint: [1.02, 1, 0.96], shafts: 0.6, lift: [0, 0.002, 0.008], gain: [1.02, 1, 0.98], saturation: 1.08, bloom: 0.06 },
-  wide: { cell: 0.5, roof: 12, reach: 1, snipers: 3 }, uniform: { enemy: 0xc85a40, friend: 0x3f8a9c },
+  wide: { cell: 0.5, roof: 12, reach: 1 }, uniform: { enemy: 0xc85a40, friend: 0x3f8a9c },
   lanes: plan.lanes(
     across([...own.yard, [-9, 0, 42], [-7, 0, 41.6], [-3, 0, 41.6], [-2.4, 0, 36], [0, 0, 30], [0, 0, 22], [0, 0, 15], [0, 0, 8]]),
     [...WEST, ...EAST.map((p) => plan.twinOf(p)).reverse()],

@@ -185,7 +185,7 @@ const mood = lit("morning", 1.25, { exposure: 0.8, fogTint: [0.94, 1, 1.1], gain
 const thinice: MapPlan = {
   id: "thinice", ...mood, sky: { ...mood.sky, sunColor: [10.6, 9.9, 8.7] }, sound: { music: "souk", bed: "rooftops" },
   bounds: { min: [-BACK - 0.5, ICE - 1.4, -END - 0.5], max: [BACK + 0.5, 11.5, END + 0.5] },
-  wide: { cell: 0.5, roof: 8, reach: 1, snipers: 2 }, uniform: { enemy: 0xc04a2c, friend: 0x2c6a94 },
+  wide: { cell: 0.5, roof: 8, reach: 1 }, uniform: { enemy: 0xc04a2c, friend: 0x2c6a94 },
   lanes: [...plan.lanes(
     across([[4.6, 0, 29], [3.2, 0, 26], [0, 0, 25], [0, ICE, 20], [0.6, ICE, 16.4], [-3.4, ICE, 12], [-0.4, ICE, 7.6], [-0.4, ICE, 2]]),
     [[-10, 0, 26.6], [-11, 0, 20], [-11, 0, 13], [-10.6, 0, 7], [-11, 0, 0], [-10.6, 0, -6], [-11, 0, -13], [-11, 0, -20], [-10, 0, -26.6]],

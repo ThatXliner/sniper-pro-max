@@ -252,7 +252,7 @@ const toppingout: MapPlan = {
   id: "toppingout", sound: { music: "rooftops", bed: "rooftops" },
   bounds: { min: [-32, -6, -59], max: [32, 18, 59] },
   ...lit("highNoon", 1.35, { fogDensity: 0.002, haze: 0.0014 }),
-  wide: { cell: 0.5, roof: 13, reach: 1.1, snipers: 3 }, uniform: { enemy: 0xb83a2c, friend: 0x2f6f90 },
+  wide: { cell: 0.5, roof: 13, reach: 1.1 }, uniform: { enemy: 0xb83a2c, friend: 0x2f6f90 },
   lanes: plan.lanes(
     across([[0, 0, 50], [0, 0, 46], [9.6, 0, 42], [19, 0, 42], [19.2, 0, 37], [13.4, 0, 33.4], [8.6, 0, 29], [8.6, LOW, 28.6], [3.4, LOW, 25], [0, LOW, 15], [0, LOW, 3]]),
     [[-10, 0, 48], [-18.4, 0, 42], [-18.4, 0, 37], [-17.4, 0, 28], [-21.2, 0, 17], [-SIDE, 0, 13], [-SIDE, 0, 0], [-SIDE, 0, -13], [-21, 0, -18], [-21, 0, -30], [-14, 0, -36], [-19.2, 0, -39], [-19.2, 0, -42], [-10, 0, -48]],

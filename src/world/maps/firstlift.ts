@@ -240,7 +240,7 @@ const firstlift: MapPlan = {
   ...lit("highNoon", 1.35, { exposure: 0.42, fogTint: [0.94, 0.98, 1.05], saturation: 1.12, haze: 0.0007, fogDensity: 0.0016 }),
   id: "firstlift", sound: { music: "quarry", bed: "dunes" },
   bounds: { min: [-X, -13, -Z], max: [X, 27, Z] },
-  wide: { cell: 1, roof: 20, reach: 2.2, snipers: 4 }, uniform: { enemy: 0xd8402c, friend: 0x2f6fb0 },
+  wide: { cell: 1, roof: 20, reach: 2.2 }, uniform: { enemy: 0xd8402c, friend: 0x2f6fb0 },
   lanes: [
     across([on(0, 114), [0, LODGE, 104], [0, LODGE, 95], [-9.5, LODGE, 94.6], [-9.5, LODGE, 90], on(-15, 66), on(WALK, 58), on(WALK, 30), on(WALK, 14)]),
     across([on(16, 114), on(20, 104), on(15, 70), on(15, 50), on(12, 30), on(12, 10)]),

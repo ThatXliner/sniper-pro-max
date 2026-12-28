@@ -187,7 +187,7 @@ const EAST: V3[] = [[13, 0, 23.8], [17, 0, 22.8], [20.6, 0, 20.6], [20.6, 0, 13]
 const shortstack: MapPlan = {
   ...lit("golden", 1.32, { exposure: 1.02 }), id: "shortstack", sound: { music: "freighter", bed: "quarry" },
   bounds: { min: [-23.6, -1.5, -33], max: [23.6, 13, 33] },
-  wide: { cell: 0.5, roof: 10, reach: 1, snipers: 2 }, uniform: { enemy: 0x2f7f90, friend: 0xc8693a },
+  wide: { cell: 0.5, roof: 10, reach: 1 }, uniform: { enemy: 0x2f7f90, friend: 0xc8693a },
   lanes: plan.lanes(
     across([[-1, 0, 24], [-0.6, 0, 20], [0, 0, 16], [0, 0, 8], [0, 0, 3]]),
     [...WEST, ...EAST.map((p) => plan.twinOf(p)).reverse()],

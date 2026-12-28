@@ -23,17 +23,19 @@ export function drillOf(id: string): Drill {
   drills.set(id, d); return d;
 }
 
-/** Most scoped rifles one side's bots carry at a time. */
-export const SNIPERS = 2;
+/** It's a sniper game: of one side's bots, at most this share carry a scoped rifle at a time, and a fresh pick is scoped about as often. The rest bring something fast for up close. */
+export const SNIPERS = 0.75;
+/** How many of a side of `side` bots may be out with scopes. */
+export const snipersFor = (side: number) => Math.max(1, Math.round(side * SNIPERS));
 export const scoped = (h: Held) => { const r = RIFLES.find((q) => q.id === h.id); return !!r && picture(r); };
 /** Parts that suit each kind of gun. A bot never hides the scope that gives it away. */
 const FITS: Record<"scoped" | "rapid", string[]> = { scoped: ["bipod", "brake", "extended", "quickmag"], rapid: ["reddot", "acog", "suppressor", "brake", "foregrip", "laser", "extended", "quickmag"] };
 
 /** Picks what a bot carries into its next life. Most keep what they had, the way people do. */
-export function choose(o: { /** scoped rifles its side already has out */ snipers: number; last?: Held | null; /** and the most it may have */ most?: number; /** wants to get in close */ push?: boolean; rand?: () => number; /** what this room lets anyone carry */ allow?: (id: string) => boolean }): Held {
-  const ok = (id: string) => o.allow?.(id) ?? true, rand = o.rand ?? Math.random, pick = <T>(xs: T[]) => xs[Math.min(xs.length - 1, Math.floor(rand() * xs.length))]!, most = o.most ?? SNIPERS, full = o.snipers >= most || !!o.push;
+export function choose(o: { /** scoped rifles its side already has out */ snipers: number; last?: Held | null; /** and the most it may have; four of a side of five when left out */ most?: number; /** wants to get in close */ push?: boolean; rand?: () => number; /** what this room lets anyone carry */ allow?: (id: string) => boolean }): Held {
+  const ok = (id: string) => o.allow?.(id) ?? true, rand = o.rand ?? Math.random, pick = <T>(xs: T[]) => xs[Math.min(xs.length - 1, Math.floor(rand() * xs.length))]!, most = o.most ?? snipersFor(5), full = o.snipers >= most || !!o.push;
   if (o.last && !(full && scoped(o.last)) && rand() < 0.6) return o.last;
-  const far = !full && rand() < 0.14 * most, pool = RIFLES.filter((q) => ok(q.id) && (far ? picture(q) : rapid(q))), r = pick(pool.length ? pool : RIFLES.filter((q) => ok(q.id) && (picture(q) || rapid(q)))), kind = picture(r) ? "scoped" : "rapid", parts: Partial<Record<Slot, string>> = {};
+  const far = !full && rand() < SNIPERS, pool = RIFLES.filter((q) => ok(q.id) && (far ? picture(q) : rapid(q))), r = pick(pool.length ? pool : RIFLES.filter((q) => ok(q.id) && (picture(q) || rapid(q)))), kind = picture(r) ? "scoped" : "rapid", parts: Partial<Record<Slot, string>> = {};
   const fits = FITS[kind].filter((q) => ok(q) && takes(r, PARTS.find((p) => p.id === q)!)); if (fits.length && rand() < 0.3) { const id = pick(fits), p = PARTS.find((q) => q.id === id)!; parts[p.slot] = id; }
   return { id: r.id, parts, paint: rand() < 0.25 ? pick(PAINTS) : r.paint };
 }

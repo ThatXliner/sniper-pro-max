@@ -324,7 +324,7 @@ const HIGH: V3[] = [[-10, 0, 48], [-12.6, 0, 44], [-12, 0, 33], [-17.6, 0, 29.4]
 const evensong: MapPlan = {
   sky: { ...MOODS.golden.sky, sunAzimuth: 1.15, skyScale: 1.1 }, look: { ...MOODS.golden.look, exposure: 0.95, lift: [0.004, 0.007, 0.016] }, id: "evensong", sound: { music: "quarry", bed: "souk" },
   bounds: { min: [-SIDE - 1.6, -2.3, -END - 1.6], max: [SIDE + 1.6, 19, END + 1.6] },
-  wide: { cell: 0.5, roof: 15, reach: 1.15, snipers: 3 }, uniform: { enemy: 0xb83a2c, friend: 0x3a78a8 },
+  wide: { cell: 0.5, roof: 15, reach: 1.15 }, uniform: { enemy: 0xb83a2c, friend: 0x3a78a8 },
   lanes: plan.lanes(join(MAIN, MAIN), join(LEFT, RIGHT), join(HIGH, HIGH), join(AISLE, AISLE), join(ALURE, LEFT)),
   spawns: plan.spawns([[-9.8, 0, 48.6], [-6.4, 0, 51.4], [-3, 0, 50.4], [2.6, 0, 51.6], [6.6, 0, 48.4], [9.6, 0, 51.8], [12.4, 0, 47.4], [-12.6, 0, 51.6]]),
   posts: plan.posts, menu: { pos: [19, 6.4, 37], look: [-2, 7, 4] },

@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Collision } from "../src/engine/world";
 import type { Person } from "../src/game/actor";
-import { SNIPERS, choose, scoped } from "../src/game/arsenal";
+import { choose, scoped, snipersFor } from "../src/game/arsenal";
 import { Squad, type Bot, type SquadHooks } from "../src/game/bots";
 import type { Cue } from "../src/game/manner";
 import { Bullets } from "../src/game/bullets";
@@ -66,7 +66,9 @@ describe("what they fire", () => {
 
 describe("what they carry", () => {
   test("only guns you can pick, with parts that exist", () => { for (let i = 0; i < 500; i++) { const h = choose({ snipers: 0 }); expect(RIFLES.some((r) => r.id === h.id)).toBe(true); for (const [slot, id] of Object.entries(h.parts)) expect(PARTS.some((p) => p.id === id && p.slot === slot)).toBe(true); } });
-  test("no more scopes than allowed, and nobody rushes with one", () => { const keen = { id: "awp", parts: {}, paint: 0 }; for (let i = 0; i < 300; i++) { expect(scoped(choose({ snipers: SNIPERS, last: keen }))).toBe(false); expect(scoped(choose({ snipers: 0, push: true, last: keen }))).toBe(false); } });
+  test("it's a sniper game: most fresh picks are scoped", () => { let n = 0; for (let i = 0; i < 2000; i++) if (scoped(choose({ snipers: 0, most: 4 }))) n++; expect(n / 2000).toBeGreaterThan(0.6); });
+  test("most of a side carry scopes, but never all of a big one", () => { expect(snipersFor(5)).toBe(4); expect(snipersFor(4)).toBe(3); expect(snipersFor(1)).toBe(1); });
+  test("no more scopes than allowed, and nobody rushes with one", () => { const keen = { id: "awp", parts: {}, paint: 0 }; for (let i = 0; i < 300; i++) { expect(scoped(choose({ snipers: snipersFor(5), last: keen }))).toBe(false); expect(scoped(choose({ snipers: 0, push: true, last: keen }))).toBe(false); } });
   test("every gun turns up, and most keep theirs from one life to the next", () => { const seen = new Set<string>(); let kept = 0; for (let i = 0; i < 2000; i++) { const h = choose({ snipers: 0 }); seen.add(h.id); if (choose({ snipers: 0, last: h }) === h) kept++; } expect([...seen].sort()).toEqual(RIFLES.filter((r) => !r.flint && !r.throws).map((r) => r.id).sort()); expect(kept / 2000).toBeGreaterThan(0.5); expect(kept / 2000).toBeLessThan(0.75); });
 });
 
@@ -147,7 +149,7 @@ test("normal and sharp go easier on you until the cap, and a level never catches
   for (const l of ["ducks", "braindead", "chill", "sweaty", "promax"] as const) expect(top(DIFFICULTY[l])).toEqual(DIFFICULTY[l]);
 });
 test("sitting ducks never fire a round or throw anything", () => { const m = match("ducks", nest), full = () => m.squad.bots.every((b) => !b.alive || b.mag === b.gun.mag); m.run(10); m.farm(12); m.run(60, () => expect(full()).toBe(true)); expect(m.thrown.length).toBe(0); expect(m.coming().length).toBe(0); });
-test("never more scopes out than allowed, over a long match", () => { const m = match("sharp", nest); let most = 0; m.run(60, () => { most = Math.max(most, m.squad.bots.filter((b) => b.alive && scoped(b.held)).length); if (Math.random() < 0.05) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b, nest.clone().add(v(Math.random() * 60, 0, 0))); } }); expect(most).toBeLessThanOrEqual(SNIPERS); expect(most).toBeGreaterThan(0); });
+test("never more scopes out than allowed, over a long match", () => { const m = match("sharp", nest); let most = 0, cap = 0; m.run(60, () => { for (const t of [0, 1]) { const side = m.squad.bots.filter((b) => b.team === t); if (side.length) { most = Math.max(most, side.filter((b) => b.alive && scoped(b.held)).length); cap = Math.max(cap, snipersFor(side.length)); } } if (Math.random() < 0.05) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b, nest.clone().add(v(Math.random() * 60, 0, 0))); } }); expect(most).toBeLessThanOrEqual(cap); expect(most).toBeGreaterThan(0); });
 test("a bot that has to reload does it behind cover or on the move", () => { const m = match("normal", nest); let still = 0, busy = 0; m.run(90, () => { for (const b of m.squad.bots) if (b.alive && b.reload > 0) { busy++; if (b.brain.do === "peek") still++; } }); expect(busy).toBeGreaterThan(0); expect(still / busy).toBeLessThan(0.05); });
 for (const def of MAPS) test(`${def.id}: no bot freezes on an edge`, () => {
   const m = match("normal", v(...def.lanes[0]![1]!), def), last = new Map<Bot, { at: THREE.Vector3; t: number }>(); let worst = 0;

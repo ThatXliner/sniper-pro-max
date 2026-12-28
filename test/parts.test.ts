@@ -21,7 +21,7 @@ const field = (draw: (k: Kit) => void) => { const k = new Kit(); k.slab("gravel"
 const far = 1.2;
 /** Whether a bot can walk from one spot to another, and stand where it was told to. */
 function walks(k: Kit, from: V3, to: V3) {
-  const nav = new Nav(new Collision(k.soup), { bounds: { min: [-20, -1, -20], max: [20, 16, 20] }, wide: { cell: 0.5, roof: 14, reach: 1, snipers: 2 } }), at = (p: V3) => { const v = new THREE.Vector3(...p), i = nav.nearest(v); return i < 0 ? 99 : Math.hypot(nav.x[i]! - v.x, nav.y[i]! - v.y, nav.z[i]! - v.z); };
+  const nav = new Nav(new Collision(k.soup), { bounds: { min: [-20, -1, -20], max: [20, 16, 20] }, wide: { cell: 0.5, roof: 14, reach: 1 } }), at = (p: V3) => { const v = new THREE.Vector3(...p), i = nav.nearest(v); return i < 0 ? 99 : Math.hypot(nav.x[i]! - v.x, nav.y[i]! - v.y, nav.z[i]! - v.z); };
   if (at(from) > far || at(to) > far) return `nowhere to stand: ${at(from).toFixed(1)} from the start, ${at(to).toFixed(1)} from the end`;
   return nav.path(new THREE.Vector3(...from), new THREE.Vector3(...to)) ? "yes" : "no way there";
 }

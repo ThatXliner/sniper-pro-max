@@ -332,7 +332,7 @@ const footing = (x: number, y: number, z: number) => { if (dug(x, z)) return lan
 const g = (x: number, z: number): V3 => land.at(x, z), swap = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 const spillway: MapPlan = {
   ...lit("morning", 1.15, { exposure: 0.84 }), id: "spillway", sound: { music: "quarry", bed: "quarry" }, water: "calm",
-  bounds: { min: [-25, -2.4, -END - 1], max: [56, 36, END + 1] }, wide: { cell: 0.5, roof: 33.5, reach: 1.35, snipers: 3 }, uniform: { enemy: 0xc8602c, friend: 0x3a6f94 },
+  bounds: { min: [-25, -2.4, -END - 1], max: [56, 36, END + 1] }, wide: { cell: 0.5, roof: 33.5, reach: 1.35 }, uniform: { enemy: 0xc8602c, friend: 0x3a6f94 },
   lanes: plan.lanes(
     swap([g(12, 74), g(4, 68.2), g(-1, 60), [-1.4, CREST, 54], [-1.6, CREST, 46], [-1.6, CREST, 32], [-1.2, CREST, 20], [-1.4, CREST, 9]]),
     swap([g(12, 74), g(4, 68.2), g(-9, 59), g(-11, 53), g(-8.4, 41), g(-8.4, 20), g(-10, 7.2), g(-14.4, 3)]),

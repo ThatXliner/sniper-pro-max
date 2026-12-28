@@ -216,7 +216,7 @@ const WEST: V3[] = [[-10.4, 0, 24.6], [-10, 0, 20], [-10.2, 0, 16], [-9.6, 0, 11
 const derrick: MapPlan = {
   ...lit("desertHaze", 1.35, { gusts: 0.5, exposure: 0.76, saturation: 1.02 }), id: "derrick", sound: { music: "dunes", bed: "dunes" },
   bounds: { min: [-SIDE - 1, -1.6, -END - 1], max: [SIDE + 1, 23, END + 1] },
-  wide: { cell: 0.5, roof: 16, reach: 1, snipers: 2 }, uniform: { enemy: 0x2f8c98, friend: 0xc4552f },
+  wide: { cell: 0.5, roof: 16, reach: 1 }, uniform: { enemy: 0x2f8c98, friend: 0xc4552f },
   lanes: plan.lanes(
     across([[2.6, 0, 25], [0, 0, 24], [0, 0.9, 20], [0, 0.9, 13.6], [0, FLOOR, 4.6], [1.6, FLOOR, 1.2]]),
     [...WEST, ...EAST.map((p) => plan.twinOf(p)).reverse()], [...EAST, ...WEST.map((p) => plan.twinOf(p)).reverse()],

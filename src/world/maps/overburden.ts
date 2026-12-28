@@ -126,7 +126,7 @@ const overburden: MapPlan = {
   id: "overburden", sound: { music: "dunes", bed: "quarry" },
   bounds: { min: [-HALF[0], FLOOR - 4, -HALF[1]], max: [HALF[0], 26, HALF[1]] },
   ...lit("highNoon", 1.5, { haze: 0.0011, fogTint: [1.02, 0.99, 0.95] }),
-  wide: { cell: 1, roof: 14, reach: 2.2, snipers: 4 }, uniform: { enemy: 0x2f5fa8, friend: 0xe0dccc },
+  wide: { cell: 1, roof: 14, reach: 2.2 }, uniform: { enemy: 0x2f5fa8, friend: 0xe0dccc },
   lanes: plan.lanes(
     [...l([...START, [-3, 95]]), ...l([[-3, 80], [-6, 76]]), ...l([[-6, 58.6], [2, 57]]), ...l([[4, 42], [0, 24], [0, 8]]), ...turned([...l([...START, [-3, 95]]), ...l([[-3, 80], [-6, 76]]), ...l([[-6, 58.6], [2, 57]]), ...l([[4, 42], [0, 24], [0, 8]])])],
     [...l([[4, 128], [14, 119], [27, 112]]), ...Array.from({ length: 9 }, (_, i) => { const t = 0.1 + i * 0.1, [x, z] = ring(18 + 132 * t, -6 + 51 * t); return g(x, z); }), ...l([[16, -44], [4, -42]]), ...turned(l([[4, 128], [12, 100], [-3, 95], [-3, 80], [-6, 76], [-6, 58.6], [2, 57], [4, 42]])).slice(1)],

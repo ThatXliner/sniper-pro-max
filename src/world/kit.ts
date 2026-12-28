@@ -92,8 +92,6 @@ export interface Wide {
   roof: number;
   /** how many times farther apart people fight than on the other maps */
   reach: number;
-  /** scoped rifles one side's bots carry at a time */
-  snipers: number;
 }
 
 /** What a map's own file says. Its name and blurb are in the catalogue. */

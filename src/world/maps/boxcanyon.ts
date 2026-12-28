@@ -200,7 +200,7 @@ const BED = lane([12, 108], [8, 98], [1, 92], [-1, 82], [10, 74], [22, 66], [30,
 const noon = lit("highNoon", 1.57, { gusts: 0.35, exposure: 0.68, saturation: 1 }), LIGHT = { ...noon, sky: { ...noon.sky, skyScale: 1.9 } };
 const boxcanyon: MapPlan = {
   id: "boxcanyon", sound: { music: "dunes", bed: "dunes" }, bounds: { min: [-61, -4.6, -119], max: [61, 22, 119] }, ...LIGHT, 
-  wide: { cell: 1, roof: 15, reach: 2, snipers: 4 }, uniform: { enemy: 0x2f6f88, friend: 0xe8e0d0 },
+  wide: { cell: 1, roof: 15, reach: 2 }, uniform: { enemy: 0x2f6f88, friend: 0xe8e0d0 },
   lanes: [over(TRAIL), over(HIGH), over(DEEP), over(BED), [...HIGH, [-26, DECK, 2], [-3, DECK, 2.1], [19, DECK, 2], [36, DECK, 0], [44, DECK, 1], ...DEEP.map((p): V3 => [p[0], p[1], -p[2]]).reverse()], [...DEEP, [44, DECK, -1], [36, DECK, 0], [19, DECK, -2], [-3, DECK, -2.1], [-26, DECK, -2], ...HIGH.map((p): V3 => [p[0], p[1], -p[2]]).reverse()]],
   spawns: plan.spawns(([[-24, 106], [-16, 107], [-11, 109], [2, 109], [8, 107], [14, 109], [20, 108], [30, 106]] as const).map(([x, z]) => at(x, z))),
   posts: plan.posts, menu: { pos: [-30, 9, 62], look: [2, 7, -4] },

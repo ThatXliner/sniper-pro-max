@@ -165,7 +165,7 @@ const at = (x: number, z: number): V3 => land.at(x, z), up = (x: number, z: numb
 const mood = lit("morning", 1.25, { exposure: 0.7, fogDensity: 0.0022, fogHeight: 9, haze: 0.0011, saturation: 1.12 });
 const map: MapPlan = {
   ...mood, id: "viaduct", sound: { music: "quarry", bed: "dunes" },
-  bounds: { min: [-EDGE, -4, -END], max: [EDGE, 41, END] }, wide: { cell: 1, roof: 25, reach: 2.2, snipers: 4 }, uniform: { enemy: 0x9a3a2c, friend: 0x3f6f98 },
+  bounds: { min: [-EDGE, -4, -END], max: [EDGE, 41, END] }, wide: { cell: 1, roof: 25, reach: 2.2 }, uniform: { enemy: 0x9a3a2c, friend: 0x3f6f98 },
   lanes: plan.lanes(
     across([at(4, 146), up(0.2, 121), up(0.2, 100), up(3.4, 82), up(3.3, 70), up(0.2, 58), up(0.2, 40), up(1.6, 20), up(1.6, 4)]), across([...from(ROAD.slice(0, 6)), at(33, 34), at(30.4, 25.6), at(32.6, 20), at(33, 9.4)]), across([...from(LANE.slice(0, 6)), at(-28, 14), [-28, 0.2, 7]]), across(from(RIDE)), across(from(GLADE)),
     across([at(-8, 100), at(-7, 94), at(-1, 92.4), [0, GALLERY, 80], [0, GALLERY, 44], [0, GALLERY, 29.2], [4, GALLERY, 29.2], [7.8, 0, STAIR.z0 + 1], at(8, 12), at(20, 10), at(31, 11), at(33, 9.4)]),

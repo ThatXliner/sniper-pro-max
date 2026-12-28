@@ -231,7 +231,7 @@ const INNER: V3[] = [[24, 0, 119], [2, 0, 104], [-16, 0, 86], [-23, 0, 66], [-15
 const lowtide: MapPlan = {
   id: "lowtide", sound: { music: "dunes", bed: "dunes" },
   bounds: { min: [X[0], -2.6, -Z], max: [X[1], 26, Z] }, ...lit("tropical", 1.4),
-  wide: { cell: 0.75, roof: 17, reach: 2.2, snipers: 4 }, uniform: { enemy: 0xa03c30, friend: 0x2f7080 },
+  wide: { cell: 0.75, roof: 17, reach: 2.2 }, uniform: { enemy: 0xa03c30, friend: 0x2f7080 },
   lanes: plan.lanes(...[RUNWAY, BEACH, SAND, REEF, INNER].map((l) => [...l, ...l.slice(0, -1).map((p) => plan.twinOf(p)).reverse()])),
   spawns: plan.spawns([[17, 0, 126.6], [21, 0, 127.6], [28, 0, 129], [33.4, 0, 128], [36, 0, 125.6], [42, 0, 125], [10, 0, 126], [47, 0, 129]].map(([x, , z]) => land.at(x!, z!))),
   posts: plan.posts, menu: { pos: [30, 5.2, 92], look: [14, 5, 0] },

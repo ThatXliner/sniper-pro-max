@@ -264,7 +264,7 @@ function half(k: Kit) {
 const over = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()], g = (y: number, ...p: V2[]): V3[] => p.map(([x, z]) => [x, y, z]);
 const tollroad: MapPlan = {
   ...lit("morning", 1.25, { fogDensity: 0.0095, fogHeight: 9, fogTint: [1.02, 1, 0.95], haze: 0.0026, shafts: 1.7, bloom: 0.11 }), id: "tollroad", sound: { music: "freighter", bed: "rooftops" },
-  bounds: { min: [-SIDE - 1, -8, -END - 1], max: [SIDE + 1, 34, END + 1] }, wide: { cell: 1, roof: 31, reach: 2.2, snipers: 4 }, uniform: { enemy: 0x3a4652, friend: 0xd8a860 },
+  bounds: { min: [-SIDE - 1, -8, -END - 1], max: [SIDE + 1, 34, END + 1] }, wide: { cell: 1, roof: 31, reach: 2.2 }, uniform: { enemy: 0x3a4652, friend: 0xd8a860 },
   lanes: [
     over(g(0, [0, 161], [0, 148], [0.6, 131], [-4.6, 121], [-4.6, 100], [-4.8, 80], [-0.6, 68], [0, 52], [-4.8, 47], [-4.6, 32], [-4.6, 14], [-0.5, 3])),
     over([...g(0, [11, 161], [22.6, 150], [22.6, 136], [16.4, 128], [16.4, 121]), ...g(0.14, [16.4, 112], [16.4, 92], [16.4, 76], [16.4, 56], [16.6, 36], [16.6, 16], [16.8, 2])]),

@@ -235,7 +235,7 @@ const mood = lit("highNoon", 1.45, { exposure: 0.6, fogDensity: 0.0022, fogHeigh
 const staredown: MapPlan = {
   ...mood, id: "staredown", sound: { music: "quarry", bed: "dunes" },
   bounds: { min: [-46, -11, -86], max: [46, 33, 86] },
-  wide: { cell: 0.5, roof: 17, reach: 1.7, snipers: 4 }, uniform: { enemy: 0x8c2f2a, friend: 0x3f6f98 },
+  wide: { cell: 0.5, roof: 17, reach: 1.7 }, uniform: { enemy: 0x8c2f2a, friend: 0x3f6f98 },
   lanes: plan.lanes(
     across([[-4, 0, 79], [-4, 0, 72], [-4, 0, 66], [-6, 0, 60.5], [-8, 0, 55], [-8, 0, 49], [-3.4, 0, 45], [cx(38), 0, 38], ...[33, 27, 22, 16, 10].map((z): V3 => [edge(z, z === 22 ? 1.4 : z === 27 ? 0.6 : -1)[0], 0, edge(z, z === 22 ? 1.4 : z === 27 ? 0.6 : -1)[1]]), [2.2, 0, 5.4]]),
     [...LEFT, [WX, PATH, 0], ...RIGHT.map((p) => plan.twinOf(p)).reverse()],
