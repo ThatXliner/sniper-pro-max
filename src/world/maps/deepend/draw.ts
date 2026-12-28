@@ -2,7 +2,7 @@
 import { vertex, type Batch, type Kit } from "../../kit";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
 import type { V2, V3 } from "../../parts/forms";
-import { sizes } from "../../parts/hand";
+import { blend, lathe, sizes } from "../../parts/hand";
 import { batch, rgb } from "../../parts/mesh";
 
 /** Drops the corners from `v0` on that no triangle from `i0` on still uses. Like `squeeze`, and it takes the marks' strength along. */
@@ -52,4 +52,21 @@ export function bit(g: Kit, s: SurfaceId, [x0, x1, y0, y1, z0, z1]: readonly [nu
 export function face(g: Kit, s: SurfaceId, pts: V3[], tint: number, uv?: V2[]) {
   const [a, b, c] = [pts[0]!, pts[1]!, pts[2]!], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n: V3 = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!], L = Math.hypot(...n) || 1; n[0] /= L; n[1] /= L; n[2] /= L;
   const big = Math.abs(n[1]) > 0.7 ? 1 : Math.abs(n[0]) > 0.7 ? 0 : 2; g.poly(s, pts, n, uv ?? pts.map((p): V2 => (big === 1 ? [p[0], p[2]] : big === 0 ? [p[2], p[1]] : [p[0], p[1]])), tint, false, false);
+}
+/** A piece of cloth without the seams of the scan: its corners go bottom left, bottom right, top right, top left. Seen from both sides. */
+export function cloth(g: Kit, [a, b, c, d]: readonly [V3, V3, V3, V3], tint: number) {
+  const long = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]) / 0.7; face(g, "cloth", [a, b, c, d], tint, [[0.45, 0], [0.9, 0], [0.9, long], [0.45, long]]);
+}
+/** A rug of woven stripes with a border, flat on a floor at `y`. */
+export function rug(g: Kit, [x0, x1, z0, z1]: readonly [number, number, number, number], y: number, tint: number, trim: number) {
+  const n = Math.max(3, Math.round((z1 - z0) / 0.42)), d = (z1 - z0) / n; for (let i = 0; i < n; i++) { const a = z0 + d * i, b = a + d, edge = i === 0 || i === n - 1; cloth(g, [[x0, y, a], [x0, y, b], [x1, y, b], [x1, y, a]], edge ? trim : i % 2 ? tint : blend(tint, 0xf0e4cc, 0.16)); }
+  for (const [p, q] of [[x0 - 0.07, x0], [x1, x1 + 0.07]] as const) for (let i = 0; i < n * 3; i++) { const a = z0 + (d * (i + 0.15)) / 3, b = a + (d * 0.7) / 3; cloth(g, [[p, y, a], [p, y, b], [q, y, b], [q, y, a]], 0xe8dcc0); }
+}
+/** A disc on the end of something round, or a dial: it looks along `way`. */
+export function disc(g: Kit, s: SurfaceId, at: V3, way: "x-" | "x+" | "z-" | "z+" | "y", r: number, tint: number, seg = 12) {
+  lathe(g, s, at, [[r, 0], [0, 0.0001]], { seg, tint, ...(way === "y" ? {} : way[0] === "z" ? { pitch: way === "z+" ? Math.PI / 2 : -Math.PI / 2 } : { roll: way === "x+" ? -Math.PI / 2 : Math.PI / 2 }) });
+}
+/** A round bar between two points, without its ends. */
+export function rod(g: Kit, s: SurfaceId, a: V3, b: V3, r: number, tint: number, seg = 6) {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, L = Math.hypot(...d); lathe(g, s, a, [[r, 0], [r, L]], { seg, tint, yaw: Math.atan2(d[0], d[2]), pitch: Math.acos(Math.max(-1, Math.min(1, d[1] / L))) });
 }
