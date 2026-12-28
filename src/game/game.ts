@@ -390,6 +390,8 @@ export class Game {
   resume(fresh = false) { this.kept?.(); if (!this.wait.out) { if (fresh) this.giveUp(); else if (this.live) this.spawn(); else if (this.sandbox) this.refit(); } this.physics(); this.hold(); this.reel.carryOn(!!this.live); this.setPhase("playing"); if (!this.self.alive && !this.fly.on) this.offer(true); }
   /** You're in the middle of a life, even if pausing took you off a live field. */
   get living() { return !this.wait.out; }
+  /** Below this you've fallen out of the map: 12 m down, or further on a map dug deeper than that, like the bottom of a mine. */
+  private get under() { return Math.min(-12, (this.world?.def.bounds.min[1] ?? 0) - 5); }
   private giveUp() { this.live?.respawn(); this.self.hp = 0; this.self.credit.settle(this.self, this.self); this.die(this.self, "Respawn", false, 0, "<b>Respawning</b>"); }
   /** Your legs and how hard the world pulls on you: yours, unless a private room says otherwise. */
   private physics() { const r = this.live?.rules, legs = this.tutorial?.legs ?? (r && legsOf(r)) ?? this.settings.legs; this.player.legs = legs; this.player.gravity = (r?.gravity ?? 100) / 100; if (this.squad instanceof Squad) this.squad.legs = legs; }
@@ -939,7 +941,7 @@ export class Game {
       if (live && i.take("tool")) this.gadgets.useTool(p); p.tireless = !!this.sandbox?.set.stamina; p.paced = !s.stamina; p.glider = tool === "updraft"; p.fresh = tool === "none" ? 2 : 1;
       if (live && p.glider && p.airborne && !p.floating && p.vel.y < -6 && !this.gliderTip && !learned("glide")) this.teach([`Hold ${this.key("jump")} to glide`]);
       p.update(dt, flying || this.gadgets.going ? null : i, this.ads, r.move); this.tutorial?.tick(this.seen(dt));
-      if (p.pos.y < -12) { if (this.sandbox) this.toSpot(); else this.spawn(); } this.sandbox?.track(p);
+      if (p.pos.y < this.under) { if (this.sandbox) this.toSpot(); else this.spawn(); } this.sandbox?.track(p);
       if (this.now - this.self.hitAt > HEAL.after && this.self.hp < 100) { this.self.hp = healed(this.self.hp, dt, this.now - this.self.hitAt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
     } else {
       p.update(dt, null, 0, 1); this.fallRoll += (0.9 - this.fallRoll) * (1 - Math.exp(-5 * dt)); if (this.killer) { const d = new THREE.Vector3().subVectors(this.killer.chest(new THREE.Vector3()), p.pos), y = Math.atan2(-d.x, -d.z); p.yaw += Math.atan2(Math.sin(y - p.yaw), Math.cos(y - p.yaw)) * (1 - Math.exp(-4 * dt)); }
