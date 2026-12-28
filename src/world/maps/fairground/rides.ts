@@ -3,8 +3,9 @@ import { flat, unseen } from "../../shapes";
 import { ball, hoop, loft, placed } from "../../parts/mesh";
 import { tubeLight } from "../../parts/inside";
 import { paint, pole, solid, type V3 } from "../../parts/forms";
-import { instead } from "../../parts/hand";
+import { instead, luck, seen } from "../../parts/hand";
 import { brim, chute, hat, lintel, mats, tower, type Tower } from "./skelter";
+import { car, kiosk, lantern, starry } from "./dodgems";
 import { globes } from "./toys";
 import { rail, takeoff } from "../../parts/ways";
 
@@ -56,13 +57,13 @@ export function helter(k: Kit, cx: number, cz: number) {
 // ---------------------------------------------------------------- the dodgems
 
 /** A dodgem: a rubber tyre all round, a bucket seat, and a pole up to the live ceiling at `roof`. Bonnet at 0.6, seat back at 1. */
-export function dodgem(k: Kit, x: number, y: number, z: number, yaw: number, tint: number, roof = 4) {
-  placed(k, [x, y, z], yaw, () => {
+export function dodgem(k: Kit, x: number, y: number, z: number, yaw: number, tint: number, roof = 4, n = 0) {
+  placed(k, [x, y, z], yaw, () => { instead(k, () => {
     const d = { solid: false } as const; loft(k, "tyre", [hoop(-1, 0.35, 0.1, 0.32, 0.1), hoop(-0.9, 0.56, 0.08, 0.34, 0.12), hoop(0.7, 0.6, 0.08, 0.34, 0.12), hoop(1.02, 0.34, 0.1, 0.32, 0.1)], { ...d, crease: 0.4, tint: 0x5a5a5a });
     loft(k, "paint", [hoop(-0.94, 0.38, 0.3, 0.72, 0.16), hoop(-0.66, 0.53, 0.28, 0.98, 0.2), hoop(-0.52, 0.53, 0.28, 0.98, 0.2)], { ...d, crease: 0.5, tint }); loft(k, "paint", [hoop(0.02, 0.54, 0.28, 0.72, 0.16), hoop(0.5, 0.52, 0.28, 0.66, 0.2), hoop(0.9, 0.3, 0.3, 0.48, 0.09)], { ...d, crease: 0.5, tint });
     for (const e of [-1, 1]) k.box("paint", e * 0.48, 0.3, -0.25, 0.1, 0.3, 0.6, { ...show, tint }); k.box("carpet", 0, 0.28, -0.3, 0.86, 0.14, 0.5, { ...show, tint: 0x4a2a26 }); k.box("carpet", 0, 0.42, -0.52, 0.8, 0.46, 0.08, { ...show, tint: 0x4a2a26 });
     k.box("paint", 0, 0.58, 0.55, 0.14, 0.1, 0.8, { ...show, tint: CREAM }); for (const e of [-1, 1]) ball(k, "lampWarm", [e * 0.3, 0.5, 0.86], 0.065); k.cyl("enamel", 0, 0.74, -0.02, 0.17, 0.17, 0.03, 12, { ...show, pitch: 0.9, tint: 0x222222 });
-    k.cyl("paint", 0, 0.7, -0.84, 0.022, 0.022, roof - 0.72, 6, { solid: false, tint: 0xb8bcc0 }); k.box("lampCool", 0, roof - 0.06, -0.84, 0.05, 0.05, 0.16, show);
+    k.cyl("paint", 0, 0.7, -0.84, 0.022, 0.022, roof - 0.72, 6, { solid: false, tint: 0xb8bcc0 }); k.box("lampCool", 0, roof - 0.06, -0.84, 0.05, 0.05, 0.16, show); }, (g) => car(g, n, tint, roof, luck([0, 0, 0], 90)));
     unseen(k, () => { k.slab("panel", -0.56, 0.56, 0, 0.66, -0.95, 0.95, { bevel: 0 }); k.slab("panel", -0.5, 0.5, 0.66, 0.96, -0.92, -0.5, { bevel: 0 }); });
   });
 }
@@ -76,17 +77,17 @@ export function dodgems(k: Kit, x0: number, x1: number, zz: number, roof: number
   const low = (axis: "x" | "z", at: number, a: number, b: number) => { const n = Math.max(1, Math.round((b - a) / 1.35)), p = (b - a) / n; k.wall("paint", axis, at, a, b, 0, 0.88, 0.22, [], { tint: CREAM }); k.wall("rubber", axis, at, a - 0.03, b + 0.03, 0.88, 0.98, 0.32, [], { bevel: 0.03, tint: 0x5a5a60 }); for (let i = 0; i < n; i++) for (const e of [-1, 1]) { const c = a + p * (i + 0.5), w = p - 0.2, o = at + e * 0.115; if (axis === "x") k.box("paint", c, 0.16, o, w, 0.56, 0.02, { ...show, tint: i % 2 ? RED : TEAL }); else k.box("paint", o, 0.16, c, 0.02, 0.56, w, { ...show, tint: i % 2 ? RED : TEAL }); } };
   low("z", x1 - 0.15, -5.3, 5.3); for (const e of [-1, 1]) { low("x", e * (zz - 0.15), x0 + 0.3, mid - 2.2); low("x", e * (zz - 0.15), mid + 2.2, x1 - 0.3); }
   // the back wall and its painted stars
-  k.slab("siding", x0, x0 + 0.2, 0, roof - 0.24, -zz, zz, { bevel: 0, tint: NAVY }); for (let i = 0; i < 26; i++) { const z = -zz + 0.6 + ((i * 6.13) % (zz * 2 - 1.2)), y = 0.7 + ((i * 1.37) % 2.7), s = 0.12 + ((i * 7) % 5) * 0.045; for (const q of [0, Math.PI / 4]) k.box("paint", x0 + 0.215, y, z, 0.02, s * 1.5, s * 1.5, { ...show, pitch: q, tint: i % 3 ? MUSTARD : CREAM }); }
+  k.slab("siding", x0, x0 + 0.2, 0, roof - 0.24, -zz, zz, { bevel: 0, tint: NAVY }); instead(k, () => { for (let i = 0; i < 26; i++) { const z = -zz + 0.6 + ((i * 6.13) % (zz * 2 - 1.2)), y = 0.7 + ((i * 1.37) % 2.7), s = 0.12 + ((i * 7) % 5) * 0.045; for (const q of [0, Math.PI / 4]) k.box("paint", x0 + 0.215, y, z, 0.02, s * 1.5, s * 1.5, { ...show, pitch: q, tint: i % 3 ? MUSTARD : CREAM }); } }, (g) => starry(g, x0 + 0.2, zz, roof));
   for (const x of [x0 + 3, x0 + 6.8, x1 - 2.6]) for (const z of [-5, 0, 5]) tubeLight(k, x, roof - 0.3, z, 2.4, "z", 0xf4ecff, 13);
   // where the man with the change sits
-  k.slab("siding", x0 + 0.2, x0 + 2, 0, 1.05, -1.3, 1.3, { bevel: 0.02, tint: RED }); k.slab("woodLight", x0 + 0.2, x0 + 2.1, 1.05, 1.12, -1.4, 1.4, { bevel: 0.02 }); for (const z of [-1.2, 1.2]) k.box("paint", x0 + 1.9, 1.1, z, 0.08, 1.5, 0.08, { ...show, tint: GOLD }); k.slab("paint", x0 + 0.2, x0 + 2.2, 2.55, 2.68, -1.5, 1.5, { bevel: 0.02, tint: CREAM }); k.prop("boombox", x0 + 1.2, 1.12, 0.7, 1.2);
-  const cars: [number, number, number, number][] = [[-10.2, 3.1, 0.7, RED], [-12.8, -1.2, 2.4, TEAL], [-16.6, 3.6, -0.6, MUSTARD], [-17.2, -3.4, 1.9, RED], [-10.4, -4, -1.1, NAVY], [-13.6, 5.2, 1.5, CREAM], [-14.6, -5.6, 0.1, MUSTARD], [-19.3, 5.6, 0.2, TEAL], [-19.4, -5.7, 0.15, CREAM], [-15.4, 0.7, -2, NAVY]]; for (const [x, z, a, c] of cars) dodgem(k, x, 0.05, z, a, c, roof - 0.3);
+  k.slab("siding", x0 + 0.2, x0 + 2, 0, 1.05, -1.3, 1.3, { bevel: 0.02, tint: RED }); k.slab("woodLight", x0 + 0.2, x0 + 2.1, 1.05, 1.12, -1.4, 1.4, { bevel: 0.02 }); for (const z of [-1.2, 1.2]) k.box("paint", x0 + 1.9, 1.1, z, 0.08, 1.5, 0.08, { ...show, tint: GOLD }); k.slab("paint", x0 + 0.2, x0 + 2.2, 2.55, 2.68, -1.5, 1.5, { bevel: 0.02, tint: CREAM }); k.prop("boombox", x0 + 1.2, 1.12, 0.7, 1.2); seen(k, (g) => kiosk(g, x0 + 0.2 - 0.2));
+  const cars: [number, number, number, number][] = [[-10.2, 3.1, 0.7, RED], [-12.8, -1.2, 2.4, TEAL], [-16.6, 3.6, -0.6, MUSTARD], [-17.2, -3.4, 1.9, RED], [-10.4, -4, -1.1, NAVY], [-13.6, 5.2, 1.5, CREAM], [-14.6, -5.6, 0.1, MUSTARD], [-19.3, 5.6, 0.2, TEAL], [-19.4, -5.7, 0.15, CREAM], [-15.4, 0.7, -2, NAVY]]; cars.forEach(([x, z, a, c], i) => dodgem(k, x, 0.05, z, a, c, roof - 0.3, i));
   // the painted front stands up past the roof: something to hide behind up there, with gaps where people jump
   const F = 1, face = (axis: "x" | "z", at: number, out: number, a: number, b: number) => { const n = Math.max(1, Math.round((b - a) / 1.2)), p = (b - a) / n; k.wall("paint", axis, at, a, b, roof - 0.3, roof + F, 0.14, [], { tint: CREAM }); for (let i = 0; i < n; i++) { const c = a + p * (i + 0.5), o = at + out * 0.08; if (axis === "z") k.box("paint", o, roof - 0.2, c, 0.03, F + 0.05, p - 0.14, { ...show, tint: i % 2 ? RED : TEAL }); else k.box("paint", c, roof - 0.2, o, p - 0.14, F + 0.05, 0.03, { ...show, tint: i % 2 ? RED : TEAL }); } k.wall("paint", axis, at, a - 0.04, b + 0.04, roof + F, roof + F + 0.08, 0.24, [], { tint: GOLD, bevel: 0.02 }); const q = at + out * 0.14; lampRow(k, axis === "z" ? [q, roof + F + 0.02, a] : [a, roof + F + 0.02, q], axis === "z" ? [q, roof + F + 0.02, b] : [b, roof + F + 0.02, q], 0.6); };
   for (const e of [-1, 1]) { const [a, b] = e > 0 ? [1.7, zz] : [-zz, -1.7]; face("z", x1, 1, a, b); face("x", e * zz, e, x0, mid - 1.7); face("x", e * zz, e, mid + 1.7, x1); }
   k.slab("paint", x1 - 0.07, x1 + 0.07, roof - 0.3, roof, -1.7, 1.7, { bevel: 0, tint: RED, solid: false }); takeoff(k, [x1 - 0.1, -1.5], [x1 - 0.1, 1.5], roof + 0.02); for (const e of [-1, 1]) { takeoff(k, [mid - 1.5, e * (zz - 0.12)], [mid + 1.5, e * (zz - 0.12)], roof + 0.02); k.slab("paint", mid - 1.7, mid + 1.7, roof - 0.3, roof, e * zz - 0.07, e * zz + 0.07, { bevel: 0, tint: RED, solid: false }); }
   // up there: the lantern that lets the light in, and the box the current comes in by
-  k.slab("siding", -18, -15.6, roof, roof + 1.05, -2.4, 2.4, { bevel: 0.02, tint: CREAM }); k.slab("zinc", -18.15, -15.45, roof + 1.05, roof + 1.15, -2.55, 2.55, { bevel: 0.02 }); for (const z of [-1.6, 0, 1.6]) for (const x of [-18.01, -15.59]) k.box("winWarm", x, roof + 0.25, z, 0.03, 0.6, 1.1, show); k.prop("utility_box_02", -19.9, roof, 3.4, Math.PI / 2); k.prop("wooden_crate_02", -10, roof, 5.6, 0.4); k.prop("wooden_crate_02", -10.2, roof, -5.4, -0.3); k.prop("exterior_aircon_unit", -19.6, roof, -4.6, Math.PI / 2);
+  k.slab("siding", -18, -15.6, roof, roof + 1.05, -2.4, 2.4, { bevel: 0.02, tint: CREAM }); k.slab("zinc", -18.15, -15.45, roof + 1.05, roof + 1.15, -2.55, 2.55, { bevel: 0.02 }); instead(k, () => { for (const z of [-1.6, 0, 1.6]) for (const x of [-18.01, -15.59]) k.box("winWarm", x, roof + 0.25, z, 0.03, 0.6, 1.1, show); }, lantern); k.prop("utility_box_02", -19.9, roof, 3.4, Math.PI / 2); k.prop("wooden_crate_02", -10, roof, 5.6, 0.4); k.prop("wooden_crate_02", -10.2, roof, -5.4, -0.3); k.prop("exterior_aircon_unit", -19.6, roof, -4.6, Math.PI / 2);
   for (const e of [-1, 1]) k.lamp([x1 + 1.5, roof - 0.4, e * 4.6], 0xffc070, 16, 10);
 }
 
