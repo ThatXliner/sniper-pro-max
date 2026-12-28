@@ -120,7 +120,7 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, public settings: Settings) {
     this.outfit = outfit(settings); this.pipe = new Pipeline(canvas, settings.graphics); this.input = new Input(canvas, keysFrom(settings.keys)); this.reel = new Reel(this.audio, settings, () => this.rigs); this.reel.onSay = (t) => this.hud.runText(t);
     this.scene.add(this.vm.root);
-    this.input.raw = settings.rawMouse; this.input.wheelByRoll = settings.wheelByRoll; this.input.onLock = (l) => { if (!l) this.endTour(); if (!l && this.phase === "playing") { this.setPhase("paused"); this.live?.leaveField(); if (this.live) this.self.alive = false; } };
+    this.input.raw = settings.rawMouse; this.input.wheelMode = settings.wheel; this.input.onLock = (l) => { if (!l) this.endTour(); if (!l && this.phase === "playing") { this.setPhase("paused"); this.live?.leaveField(); if (this.live) this.self.alive = false; } };
   }
   /** Whether anybody you can shoot here counts toward your level. Real people always do. */
   /** What a kill or assist on this one is worth toward your level, times its points. Real players always count once. */

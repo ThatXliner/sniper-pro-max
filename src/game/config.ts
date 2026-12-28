@@ -1,4 +1,5 @@
 import { graphicsFrom, PRESETS, type Graphics } from "../engine/graphics";
+import { WHEELS, type Wheel } from "../engine/input";
 import type { Keys } from "../engine/keys";
 import { EARLY, LEVER_UP, loads, SEAT, SHUT } from "./reload";
 /** What a silly gun throws. It flies slowly enough to watch and is done at the first person or wall it meets. `girth` is about how thick it is, in metres. */
@@ -358,13 +359,13 @@ export const ORDERS = ["best", "new", "old", "name"] as const; export type Order
 export interface Settings {
   /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the sidearm in slot 2, whichever rifle is in slot 1 */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean; /** ids of the tutorial lessons you've done */ lessons: string[]; /** you've opened the Tutorial page, so its tab stops flashing */ toured: boolean;
   tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; sandbox: SandboxSetup; map: string; /** what other people call you */ name: string; /** the code of the private game you play in */ code: string;
-  sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; /** each roll of the wheel is one swap or zoom step, not each tick */ wheelByRoll: boolean; volume: number; music: number; /** how much of the picture is drawn, a level for each control */ graphics: Graphics;
+  sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; rawMouse: boolean; /** whether a roll of the wheel or each click of it is one swap or zoom step */ wheel: Wheel; volume: number; music: number; /** how much of the picture is drawn, a level for each control */ graphics: Graphics;
   /** only the actions this player changed */ keys: Partial<Keys>;
   toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; shake: number; /** stronger colour fringe, a wider view and action lines when you're fast */ speedFx: boolean; /** keep your best moments after a match */ clips: boolean; /** how Highlights lists them */ order: Order;
 }
 const DEFAULTS: Settings = {
   loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, lessons: [], toured: false, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, map: "souk", name: "", code: "",
-  sens: 1, scopeSens: 1, view: 80, rawMouse: false, wheelByRoll: true, volume: 0.8, music: 0.45, graphics: PRESETS.high, keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, shake: 1, speedFx: false, clips: true, order: "best",
+  sens: 1, scopeSens: 1, view: 80, rawMouse: false, wheel: "kinetic", volume: 0.8, music: 0.45, graphics: PRESETS.high, keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, shake: 1, speedFx: false, clips: true, order: "best",
 };
 /** Radians turned per mouse count at sensitivity 1. */
 export const TURN = 0.0022;
@@ -378,7 +379,7 @@ const fuss = (l: Loadout) => Object.keys(l.parts).length + +(l.knife !== "kabar"
 function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown }): Settings {
   // before loadouts there was one saved rifle; it becomes the pick
   const { rifle, known: _, ...saved } = raw, s: Settings = { ...structuredClone(DEFAULTS), ...saved }, now = (id: string) => RENAMED[id] ?? id;
-  s.tool = toolOf(s.tool) ?? DEFAULTS.tool; if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty; if (!(MODES as readonly string[]).includes(s.mode)) s.mode = DEFAULTS.mode; s.lessons = Array.isArray(s.lessons) ? [...new Set(s.lessons.filter((l) => typeof l === "string"))] : []; if (!ORDERS.includes(s.order)) s.order = DEFAULTS.order; s.graphics = graphicsFrom(saved.graphics);
+  s.tool = toolOf(s.tool) ?? DEFAULTS.tool; if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty; if (!(MODES as readonly string[]).includes(s.mode)) s.mode = DEFAULTS.mode; s.lessons = Array.isArray(s.lessons) ? [...new Set(s.lessons.filter((l) => typeof l === "string"))] : []; if (!ORDERS.includes(s.order)) s.order = DEFAULTS.order; if (!WHEELS.includes(s.wheel)) s.wheel = DEFAULTS.wheel; s.graphics = graphicsFrom(saved.graphics);
   const box: SandboxSetup = { ...DEFAULTS.sandbox, ...saved.sandbox }; s.sandbox = { ...box, bots: Math.min(FIELD, Math.max(0, Math.floor(box.bots) || 0)), level: LEVELS.includes(box.level) ? box.level : DEFAULTS.sandbox.level };
   // a loadout's gun could once be swapped, leaving two of one gun and none of another; the one in use wins, then the one with the most done to it
   const held = s.loadouts[s.pick], rank = (l: Loadout) => (l === held ? 99 : fuss(l));

@@ -45,4 +45,4 @@ export const presetSaves = (id: Exclude<PresetId, "high">, costs = COSTS) => per
 /** The controls with the one that saves the most first. */
 export const costliest = (costs = COSTS) => CONTROL_IDS.map((id) => ({ id, ...costOf(id, costs) })).sort((a, b) => b.saves - a.saves);
 /** Said once, over all of them. */
-export const measuredOn = (costs = COSTS) => `The costliest come first. Percentages are roughly how much less time a frame takes, measured on an ${costs.chip}. Other computers will differ.`;
+export const measuredOn = (costs = COSTS) => `Percentages are roughly how much less time a frame takes, measured on an ${costs.chip}. Other computers will differ.`;

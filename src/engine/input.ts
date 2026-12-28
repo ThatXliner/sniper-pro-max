@@ -3,6 +3,8 @@ export type { Action } from "./keys";
 
 /** Milliseconds the wheel must rest before the next roll counts. */
 const ROLL_GAP = 180;
+/** Kinetic: each roll of the wheel is one step, however many clicks it has. Discrete: every click is a step. */
+export const WHEELS = ["kinetic", "discrete"] as const; export type Wheel = (typeof WHEELS)[number];
 
 export class Input {
   readonly down = new Set<Action>();
@@ -11,8 +13,7 @@ export class Input {
   locked = false;
   /** Read the mouse before macOS or Windows applies its pointer curve. */
   raw = false;
-  /** Each roll of the wheel is one step, however many ticks it has. Off, every tick is a step. */
-  wheelByRoll = true;
+  wheelMode: Wheel = "kinetic";
   private rolledAt = -Infinity;
   /** Takes the number keys away from their usual jobs for as long as it's set. */
   onGun: ((key: number) => void) | null = null;
@@ -45,7 +46,7 @@ export class Input {
   private roll(e: WheelEvent) {
     // a roll ends once the wheel rests; ticks and a free wheel's spin-down before then belong to it
     const fresh = e.timeStamp - this.rolledAt > ROLL_GAP; this.rolledAt = e.timeStamp;
-    if (fresh || !this.wheelByRoll) this.wheel += Math.sign(e.deltaY);
+    if (fresh || this.wheelMode === "discrete") this.wheel += Math.sign(e.deltaY);
   }
   /** Escape both frees the mouse and reaches the page in some browsers, and it should only do the first. */
   get justFreed() { return !this.locked && performance.now() - this.lockedAt < 300; }
