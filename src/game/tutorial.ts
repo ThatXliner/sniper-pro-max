@@ -11,8 +11,9 @@ import { BODY_RADIUS, CARVE, JUMP, SLIDE, SPRINT, TURNING, WALK, type MoveEvent,
  * A lesson says what to press, watches for you doing it, and moves you on. Every lesson is a row in LESSONS: its words, where it is, what it lends you, and a judge that's handed what happens and says when you've done it.
  * A run is just a list of lessons, played back to back. One card is a run of one.
  * A lesson that teaches a sequence lists it as beats: each key in turn, and checks on how you are right now that say when pressing it works. The card lights each key as its moment comes and says when a press was too early or too late.
- * Time runs at full speed and dips into slow motion only as a key's moment comes, back up the moment you press it or it's gone. Each time you get a beat right its dip is smaller, then there's none, and a lesson's second go is all at full speed.
- * A key you hold through its moment, as a strafe key is through a turn, keeps time slowed for as long as the moment lasts. While time is slowed the mouse turns you slower by as much, so a hand moving as it would at full speed turns you as fast in the game, and what you learn slowed works at full speed.
+ * Time runs at full speed and dips into slow motion only as a key's moment comes, back up the moment you press it or it's gone. The first time, a key you tap slows time all the way to a stop as its moment comes, and the world waits there, lit, until you press it.
+ * Each time you get a beat right its dip is smaller, then there's none, and a lesson's second go is all at full speed.
+ * A key you hold through its moment, as a strafe key is through a turn, keeps time slowed for as long as the moment lasts, and never stopped. While time is slowed the mouse turns you slower by as much, so a hand moving as it would at full speed turns you as fast in the game, and what you learn slowed works at full speed. Stopped, it doesn't turn you at all.
  * A hard move is taught in drills first: each part on its own, ticked off on the card, then the whole thing. While you're in the air a gauge by the crosshair shows the part that's hard as you do it, and standing still the card plays the move done for real with its keys lit.
  * A lesson follows the Physics setting. Where Core's rules make a move go differently, the lesson's `core` says what changes; the judges and beats read which rules you're on from the player.
  */
@@ -530,10 +531,15 @@ export const lend = (s: Settings, gun: string | null): Settings => { const i = g
 export const runOf = (ids: Iterable<string>) => { const want = new Set(ids); return LESSONS.filter((l) => want.has(l.id)); };
 /** Seconds to enjoy having done one before the next begins. */
 export const CHEER = 1.4;
-/** How fast time runs as a beat's moment comes, by how many times you've got that beat right: slowest the first time, less the next, then not at all. */
-export const DIPS = [0.4, 0.7] as const;
+/**
+ * How fast time runs as a beat's moment comes, by how many times you've got that beat right: stopped the first time, slowed the next two, less each time, then not at all.
+ * A key you hold through its moment starts a step in, as time stopped would stop the turn it's held for.
+ */
+export const DIPS = [0, 0.4, 0.7] as const;
 /** How quickly time eases down into a dip and back up out of it, per second of real time: down quick enough to be there by the moment, up quicker, so it reads as a cue and not a slow lesson. */
 const INTO = 10, OUT = 14;
+/** How quickly time eases on down to a stop once a tapped key's moment is here, per second of real time: slow enough that the world visibly crawls to a halt, quick enough that it halts well inside the moment. Below REST it's stopped. */
+const STOP = 9, REST = 0.015;
 /** How quickly time eases down for a beat that follows straight on from the one before, whose moment is a blink after that press: quick enough to be most of the way down by then. */
 const SNAP = 30;
 /** Near enough full speed for the last go to count as at full speed. */
@@ -564,12 +570,17 @@ export class Cadence {
   heard(e: MoveEvent) { const w = this.waiting; if (w && this.beats[w.beat]!.does === e) { this.hit(w.beat); this.waiting = null; } }
   /** Only a beat that slows time counts toward its dips getting smaller, so a plain jump to start doesn't use up the slow motion of a jump with a moment, of the same name, later on. */
   private hit(i: number) { const b = this.beats[i]!; this.pressed[i] = true; if (b.soon) this.right.set(b.name, (this.right.get(b.name) ?? 0) + 1); if (!b.quiet) this.hits++; }
-  /** How fast time should run now: slowed while the beat you're at has its moment coming and you've yet to press it, by less each time you've got it right. `snap` when it's for a beat that follows straight on, so time should get there quickly. */
-  dip(s: Seen): { to: number; snap: boolean } {
-    const i = this.find(s), b = this.beats[i]; if (!b || this.pressed[i]) return { to: 1, snap: false };
+  /**
+   * How fast time should run now: slowed while the beat you're at has its moment coming and you've yet to press it, by less each time you've got it right. `snap` when it's for a beat that follows straight on, so time should get there quickly.
+   * The first time, a key you tap stops time: slowed as its moment nears, then stopped once it's here, at its best if it has one, which it is until you press it, as nothing moves while time's stopped. `stop` is that beat.
+   */
+  dip(s: Seen): { to: number; snap: boolean; stop: Beat | null } {
+    const i = this.find(s), b = this.beats[i]; if (!b || this.pressed[i]) return { to: 1, snap: false, stop: null };
     // a beat that follows straight on is slowed for already, while the one before it is ready, so time is down by the moment it comes
     const next = this.beats[this.after(i)], c = b.soon?.(s) ? b : next?.follows && b.open(s) ? next : null;
-    return { to: c ? (DIPS[this.right.get(c.name) ?? 0] ?? 1) : 1, snap: !!c?.follows };
+    if (!c) return { to: 1, snap: false, stop: null };
+    const to = DIPS[(this.right.get(c.name) ?? 0) + (c.hold ? 1 : 0)] ?? 1, here = c === b && b.open(s) && (b.best?.(s) ?? true);
+    return { to: to > 0 || here ? to : DIPS[1], snap: !!c.follows, stop: to === 0 && here ? b : null };
   }
   /** Each frame. Says what a waiting press missed once it's clear it did. */
   tick(s: Seen): Missed | null {
@@ -602,14 +613,15 @@ const STILL = 0.8;
 /** One run: its lessons back to back, from the first to the end of the last, or to leaving. */
 export class Tutorial {
   at = 0; /** the last lesson is behind you, done or skipped */ over = false;
-  /** how fast time runs: full speed, but for a dip as each beat's moment comes on the first go */ time = 1;
-  /** how far a mouse count turns you, as a share of usual: slowed with time, so the same hand turns you as fast in game time slowed as at full speed */ get look() { return this.time; }
+  /** how fast time runs: full speed, but for a dip as each beat's moment comes on the first go, down to a stop for a key you tap */ time = 1;
+  /** how far a mouse count turns you, as a share of usual: slowed with time, so the same hand turns you as fast in game time slowed as at full speed, and not at all while time's stopped */ get look() { return this.time; }
+  /** the beat time's stopped for, waiting on its key */ get stopped(): Beat | null { return this.time === 0 ? this.stop : null; }
   /** which of the lesson's drills you're on. Past the last is the whole move */ drill = 0;
   /** a lesson is starting. `move` when you should be put on its spot: the first, one somewhere else, or one started over */ onGo: (l: Lesson, move: boolean) => void = () => {};
   /** one was done. `last` when it was the run's last */ onPass: (l: Lesson, last: boolean) => void = () => {};
   /** a drill was done, or a sequence lesson done slowed down that now wants it once at full speed */ onTry: () => void = () => {};
   /** the run is over */ onEnd: () => void = () => {};
-  private judge: Judge; private cheer = 0; private cadence: Cadence | null = null; private tries = 0; /** the slowed go's judge, done with and kept until time's back up */ private slowJudge: Judge | null = null; private told: { note: Note; left: number } | null = null; private hits = 0; /** seconds left on the first go's spot before the second starts back on the lesson's */ private rest = 0;
+  private judge: Judge; private cheer = 0; private cadence: Cadence | null = null; private tries = 0; /** the slowed go's judge, done with and kept until time's back up */ private slowJudge: Judge | null = null; private told: { note: Note; left: number } | null = null; private hits = 0; /** seconds left on the first go's spot before the second starts back on the lesson's */ private rest = 0; private stop: Beat | null = null;
   /** seconds you've stood still, and whether you've got going at all this part, as how to start over is no news before you have */ private still = 0; private moved = false; /** beats got right this lesson, by name */ private right = new Map<string, number>();
   /** what a judge says when a try doesn't count, shown unless the lesson's between goes */
   private fail: Fail = (why) => { if (why && this.busy && this.judge !== this.slowJudge) this.tell(why, true); };
@@ -653,10 +665,13 @@ export class Tutorial {
   /** A key went down, before it does anything. */
   press(a: Action, s: Seen) { if (!this.busy || !this.cadence) return; const m = this.cadence.press(a, s); if (m) this.miss(m); this.nice(); }
   hear(c: Cue, s: Seen) { if (c.kind === "move") { this.cadence?.heard(c.e); this.nice(); } if (this.busy && this.judge !== this.slowJudge && this.judge.hear?.(c, s)) this.won(); }
-  tick(s: Seen) {
+  /** Each frame, `s.dt` being game time and `real` the seconds that really went by, as game time stands still while time's stopped. */
+  tick(s: Seen, real: number) {
     // a press waiting on its beat is settled first, so time doesn't dip for a moment that's just been pressed
     const missed = this.busy ? (this.cadence?.tick(s) ?? null) : null;
-    const real = s.dt / this.time, d = this.busy && this.tries === 0 ? this.cadence?.dip(s) : undefined, to = d?.to ?? 1; this.time += (to - this.time) * (1 - Math.exp(-(to < this.time ? (d?.snap ? SNAP : INTO) : OUT) * real));
+    const d = this.busy && this.tries === 0 ? this.cadence?.dip(s) : undefined, to = d?.to ?? 1; this.stop = d?.stop ?? null;
+    // on down to a stop as gently as the dip came, unless it follows straight on and has no time to spare
+    this.time += (to - this.time) * (1 - Math.exp(-(to < this.time ? (d?.snap ? SNAP : d?.stop ? STOP : INTO) : OUT) * real)); if (to === 0 && this.time < REST) this.time = 0;
     if (this.told && (this.told.left -= real) <= 0) this.told = null;
     this.still = s.p.grounded && s.p.speed < 0.6 ? this.still + real : 0; if (s.p.speed > RUNNING) this.moved = true;
     if (this.cheer > 0) { this.cheer -= s.dt; if (this.cheer <= 0) { if (this.at + 1 < this.run.length) this.go(this.at + 1, false); else this.end(); } return; }
@@ -667,7 +682,7 @@ export class Tutorial {
     if (this.judge.tick?.(s)) this.won();
   }
   private get busy() { return !this.over && this.cheer <= 0; }
-  private ready() { const p = this.part; this.cadence = p.beats ? new Cadence(p.beats, p.loop, this.right) : null; this.tries = this.hits = 0; this.time = 1; this.slowJudge = null; this.told = null; }
+  private ready() { const p = this.part; this.cadence = p.beats ? new Cadence(p.beats, p.loop, this.right) : null; this.tries = this.hits = 0; this.time = 1; this.stop = null; this.slowJudge = null; this.told = null; }
   private tell(say: string, miss: boolean, left = NOTE) { this.told = { note: { say, miss }, left }; }
   /** A beat pressed in time gets a quick word, unless something says more. */
   private nice() { const c = this.cadence; if (!c || c.hits === this.hits) return; this.hits = c.hits; if (!this.told || this.told.left < NOTE - 0.3) this.tell(this.hits % 2 ? "Nice." : "Got it.", false, NICE); }

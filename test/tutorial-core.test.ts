@@ -33,23 +33,31 @@ type Hands = (q: { p: Player; i: Pad; t: number; tut: Tutorial }) => void;
 
 /** A run of lessons as the game plays it under Core: every frame is D of real time, slowed by the tutorial's pace. What it said, the stages it ticked, how slow time got, and the lessons done. */
 function drive(ids: string[], hands: Hands, secs = 20) {
-  const tut = new Tutorial(runOf(ids), "core"), done: string[] = [], p = new Player(world), i = pad(), notes: string[] = [], stages: string[] = [], meters: Meter[] = [];
+  const tut = new Tutorial(runOf(ids), "core"), done: string[] = [], p = new Player(world), i = pad(), notes: string[] = [], stages: string[] = [], meters: Meter[] = [], stops: string[] = [];
   const put = () => { p.place(new THREE.Vector3(...tut.stand.at), tut.stand.yaw, 0); p.legs = tut.legs ?? "classic"; };
-  p.physics = tut.physics; p.tireless = true; put(); let slowest = 1;
+  p.physics = tut.physics; p.tireless = true; put(); let slowest = 1, stopped = 0;
   const seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt });
   p.onEvent = (e, power) => tut.hear({ kind: "move", e, power }, seen(0));
   tut.onGo = (_, move) => { if (move) put(); }; tut.onPass = (l) => done.push(l.id);
   for (let t = 0; t < secs && !tut.over; t += D) {
-    if (tut.passed) { tut.tick(seen(D)); continue; }
-    hands({ p, i, t, tut }); for (const a of tut.keys) if (i.hit.has(a)) tut.press(a, seen(0));
-    const dt = D * tut.time; p.update(dt, i as unknown as Input, 0, 1); i.pass(D); tut.tick(seen(dt)); slowest = Math.min(slowest, tut.time);
+    if (tut.passed) { tut.tick(seen(D), D); continue; }
+    hands({ p, i, t, tut });
+    // time stopped on a key: whatever the hands were waiting for, nothing moves until a person presses it, a reaction after it stops
+    const st = tut.stopped; stopped = st ? stopped + D : 0; if (st && stopped >= REACT) i.tap(st.keys[0]!); if (st && stopped === D) stops.push(st.name);
+    for (const a of tut.keys) if (i.hit.has(a)) tut.press(a, seen(0));
+    const dt = D * tut.time; p.update(dt, i as unknown as Input, 0, 1); i.pass(D); tut.tick(seen(dt), D); slowest = Math.min(slowest, tut.time);
     if (tut.note && notes.at(-1) !== tut.note.say) notes.push(tut.note.say); for (const st of tut.stages ?? []) if (st.done && !stages.includes(st.name)) stages.push(st.name);
     const m = tut.meter; if (m) meters.push(m);
   }
-  for (let s = 0; s < CHEER + 0.1; s += D) tut.tick(seen(D));
-  return { done, notes, stages, slowest, meters, tut };
+  for (let s = 0; s < CHEER + 0.1; s += D) tut.tick(seen(D), D);
+  return { done, notes, stages, slowest, meters, tut, stops };
 }
 
+/** `hands` that leave `keys` alone, as a person waiting for the lights would, until time's stopped on each the first time: then they're pressed a reaction after it stops. */
+const waiting = (hands: Hands, keys: (q: Parameters<Hands>[0]) => readonly Action[]): Hands => { const seen = new Set<Action>(); return (q) => {
+  hands(q); const st = q.tut.stopped; if (st) for (const a of st.keys) seen.add(a);
+  for (const a of keys(q)) if (!seen.has(a) && q.i.hit.has(a)) { q.i.up(a); q.i.hit.delete(a); }
+}; };
 /** Slides whenever you're running on the ground, and jumps out of it a moment in. */
 const slideJump = (q: { p: Player; i: Pad }) => { const { p, i } = q; run(i); if (p.move.at === "ground" && p.could("slide")) i.tap("slide"); if (p.move.at === "slide" && p.move.since > 0.12) i.tap("jump"); };
 /** The PF chain in its rhythm, as the card says it: jump, slide a moment after, sprint let go in the air and pressed once you're down in the slide, then run RUN seconds and go again. `skip` leaves a step out. */
@@ -110,12 +118,13 @@ describe("under Core, every movement lesson is done by a person's hands, drills,
   test("the slide hop is coming up running out of a slide landing, then the chain, then the chain at full speed", () => {
     expect(drive(["chain"], HANDS.chain!).stages).toEqual(["Come up running", "Chain", "Full speed"]);
   });
-  test("the slide hop's timed presses come with time well slowed: the slide straight after the jump as much as the sprint as you land", () => {
-    // how fast time ran the first time each key went down, on the first drill
-    const at = new Map<string, number>(), hands = pf();
-    drive(["chain"], (q) => { hands(q); if (q.tut.drill === 0) for (const a of q.i.hit) if (!at.has(a)) at.set(a, q.tut.time); }, 6);
-    expect(at.get("slide")!).toBeLessThan(0.5); expect(at.get("sprint")!).toBeLessThan(0.5);
-    expect(Math.abs(at.get("slide")! - at.get("sprint")!)).toBeLessThan(0.1);
+  test("the slide hop's timed presses stop time the first time: the slide straight after the jump as well as the sprint as you land", () => {
+    // left alone, the hands would tap slide and sprint as the lights say; time stops on each before they get to
+    const r = drive(["chain"], waiting(pf(), () => ["slide", "sprint"]), 6); expect(r.stops.slice(0, 2)).toEqual(["Straight after", "As you land"]); expect(r.slowest).toBe(0);
+  });
+  test("the carve stops time for the landing jump and never for the turn", () => {
+    // turning gently enough to need a hop to pass the mark, left to the lights; the jump from a run isn't timed, so it never waits
+    const r = drive(["carve"], waiting(strafer(0.8), ({ p }) => (p.move.at === "air" ? ["jump"] : []))); expect(r.done).toEqual(["carve"]); expect(r.stops).toEqual(["Jump"]); expect(r.slowest).toBe(0);
   });
   test("carving is left, then both ways, then past the mark", () => expect(drive(["carve"], HANDS.carve!).stages).toEqual(["Left", "Both ways", "Past the mark", "Full speed"]));
   test("time stays slowed for the whole turn, the strafe key held or not, and the mouse slows with it, so the same hand turns you as fast as at full speed", () => {
@@ -223,7 +232,8 @@ describe("under Core, a key lights when pressing it works", () => {
 
 describe("under Core, a try that doesn't count says why", () => {
   /** The slide hop with a step of the PF chain left out. Its notes. */
-  const pfNotes = (skip: Parameters<typeof pf>[0]) => drive(["chain"], (q) => (skip === "jump" && q.tut.drill === 0 ? pf() : pf(skip))(q), 4).notes;
+  // the first time, time stops on each key and waits for it, so it's the go after that a step can be left out of
+  const pfNotes = (skip: Parameters<typeof pf>[0]) => drive(["chain"], (q) => (skip === "jump" && q.tut.drill === 0 ? pf() : pf(skip))(q), 12).notes;
   test("no slide in the air says to tap it", () => expect(pfNotes("slide")).toContain("Tap slide in the air, so you land in a slide."));
   test("sprint held through the landing says to let go of it", () => expect(pfNotes("letGo")).toContain("Let go of sprint in the air, then press it as you land."));
   test("jumping straight out of the slide says to come up running first", () => expect(pfNotes("sprint")).toContain("Press sprint as you land, and jump once you're up and running."));

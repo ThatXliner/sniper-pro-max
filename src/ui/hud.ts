@@ -86,11 +86,11 @@ export class Hud {
   }
   hurtFrom(angle: number) { const a = el("arc"); a.style.rotate = `${angle}rad`; this.arcs.append(a); setTimeout(() => a.remove(), 900); }
   /** The tutorial's card at the top: where you are in it, what this one's called and what to do. It says so when you've done it. */
-  /** `stages` are the parts of a lesson taught a bit at a time, ticked as you get them. `slow` while time's dipped for a key's moment. */
-  coach(c: { head: string; name: string; say: string; state: "doing" | "done" | "over"; beats?: { name: string; keys: string[]; light: Light }[] | null; stages?: { name: string; done: boolean }[] | null; note?: Note | null; slow?: boolean } | null) {
+  /** `stages` are the parts of a lesson taught a bit at a time, ticked as you get them. `slow` while time's dipped for a key's moment, with what the card says of it: that it's slowed, or what to press while it's `stopped`. */
+  coach(c: { head: string; name: string; say: string; state: "doing" | "done" | "over"; beats?: { name: string; keys: string[]; light: Light }[] | null; stages?: { name: string; done: boolean }[] | null; note?: Note | null; slow?: { say: string; stopped: boolean } | null } | null) {
     // the keys are drawn once and only their light changes, so it fades and pulses rather than starting over
     const beats = c?.beats ? `<div class="beats">${c.beats.map((b) => `<span class="beat">${b.keys.map((k) => `<kbd>${k}</kbd>`).join("")}<em>${b.name}</em></span>`).join("")}</div><div class="note"></div>` : "", stages = c?.stages ? `<ol class="stages">${c.stages.map((s) => `<li>${s.name}</li>`).join("")}</ol>` : "";
-    this.set("coach", this.coachEl, c ? `<small>${c.head}</small><b>${c.name}${c.state === "done" ? "<i>Done</i>" : ""}</b><p>${c.say}</p>${stages}${beats}` : ""); this.coachEl.className = `coach ${c ? `on ${c.state}` : ""}${c?.slow ? " slow" : ""}`;
+    this.set("coach", this.coachEl, c ? `<small>${c.head}</small><b>${c.name}${c.state === "done" ? "<i>Done</i>" : ""}</b><p>${c.say}</p>${stages}${beats}` : ""); this.coachEl.className = `coach ${c ? `on ${c.state}` : ""}${c?.slow ? ` slow${c.slow.stopped ? " stopped" : ""}` : ""}`; if (c?.slow) this.coachEl.dataset.slow = c.slow.say;
     c?.stages?.forEach((s, i) => { const e = this.coachEl.querySelectorAll(".stages li")[i]!, to = s.done ? "done" : c.stages!.findIndex((x) => !x.done) === i ? "now" : ""; if (e.className !== to) e.className = to; });
     if (!c?.beats) return; const keys = this.coachEl.querySelectorAll(".beat"), note = this.coachEl.querySelector(".note")!;
     c.beats.forEach((b, i) => { const k = keys[i]!, to = `beat ${b.light}`; if (k.className !== to) k.className = to; });
