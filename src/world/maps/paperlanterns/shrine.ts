@@ -26,7 +26,7 @@ export function niche(g: Kit, x: number, z: number, side: Dir) {
   box("blocks", 0, 0.76, 1.66, 0.16, 0.46, 0xd8d0c4, 0.03); box("blocks", 0, 0.36, 1.2, 0.4, 0.3, 0xb8b0a4); for (const s of [-1, 1]) { box("blocks", s * 0.68, 0.92, 0.18, 1.62, 0.3, 0xd0c8bc); } box("wood", 0, 2.54, 1.66, 0.16, 0.32, RED); coping(g, "x", x - 0.98, x + 0.98, z, 2.7, 0.52, [e], 0x8a96a0, 0.26);
   // soot over the candles, light behind them
   const wall = rgb(0xc88a4c), lit = (u: number, v: number) => 0.3 + 1.5 * Math.exp(-((u / 0.62) ** 2) - ((v - 1.2) / 0.62) ** 2); for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, c]): V2 => [-0.6 + a! * 0.3, 0.92 + c! * 0.324]); patch(g, q.map(([u, v]) => at(u, v, 0.006)), b.out, wall, q.map(([u, v]) => lit(u, v))); }
-  for (const s of [-1, 1]) { const P = [at(s * 0.59, 0.92, 0), at(s * 0.59, 0.92, 0.3), at(s * 0.59, 2.54, 0.3), at(s * 0.59, 2.54, 0)]; patch(g, s < 0 ? P : P.reverse(), b.right.map((v) => -s * v) as V3, wall, s < 0 ? [1.3, 0.5, 0.25, 0.25] : [0.25, 0.25, 0.5, 1.3]); }
+  for (const s of [-1, 1]) { const P = [at(s * 0.578, 0.92, 0), at(s * 0.578, 0.92, 0.3), at(s * 0.578, 2.54, 0.3), at(s * 0.578, 2.54, 0)]; patch(g, s < 0 ? P : P.reverse(), b.right.map((v) => -s * v) as V3, wall, s < 0 ? [1.3, 0.5, 0.25, 0.25] : [0.25, 0.25, 0.5, 1.3]); }
   jizo(g, b, -0.06, 0.92, 0.17, 1.55, RED); jizo(g, b, 0.36, 0.92, 0.2, 0.85, l.pick([0x3a62a8, 0xd8a030, 0x4a8a50])); if (l.one(2)) jizo(g, b, -0.42, 0.92, 0.2, 0.7, 0xe8d8c0);
   for (let i = 0; i < 7; i++) { const u = -0.62 + i * 0.2 + l(-0.05, 0.05); candle(g, at(u, 0.92, 0.38 + l(-0.03, 0.04)), l(0.03, 0.15), !l.one(5)); }
   // two oranges, and what they were wrapped in

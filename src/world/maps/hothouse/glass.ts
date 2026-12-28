@@ -2,7 +2,7 @@ import type { Kit } from "../../kit";
 import { instead, luck, pare, seen } from "../../parts/hand";
 import { cross, dot, limb, mix, noise, skin, sub, unit } from "../../parts/mesh";
 import { scrap, write } from "../../parts/odds";
-import { barrier, beam, paint, pole, solid, type Dir, type Gap, type Paint, type V2, type V3 } from "../../parts/forms";
+import { barrier, beam, paint, pole, solid, unseen, type Dir, type Gap, type Paint, type V2, type V3 } from "../../parts/forms";
 import { rail } from "../../parts/ways";
 import { strip } from "../../parts/wear";
 
@@ -10,14 +10,14 @@ import { strip } from "../../parts/wear";
 export type Pane = "clear" | "frost" | "gone";
 export const WHITE: Paint = paint("paint", 0xeaf4ff), FROST: Paint = paint("paint", 0xd4e4e6);
 
-export interface Glazing { /** columns and rows */ n: [number, number]; /** a corner of the grid. Rows go up */ at: (i: number, j: number) => V3; pane: (i: number, j: number) => Pane; /** how thick a bar is, and how deep */ bar?: [number, number]; /** frost gathers in the corners of clear panes, from 0 to 1 */ rime?: number }
+export interface Glazing { /** columns and rows */ n: [number, number]; /** a corner of the grid. Rows go up */ at: (i: number, j: number) => V3; pane: (i: number, j: number) => Pane; /** how thick a bar is, and how deep */ bar?: [number, number]; /** Corner bars are drawn by the adjoining wall. */ joinEnds?: boolean; /** frost gathers in the corners of clear panes, from 0 to 1 */ rime?: number }
 /** A wall or a roof of glass in thin iron bars. Bars stop nothing. */
 export function glaze(k: Kit, g: Glazing) {
   const [N, M] = g.n, P = g.at, [w, h] = g.bar ?? [0.045, 0.07], kind = (i: number, j: number): Pane => (i < 0 || j < 0 || i >= N || j >= M ? "gone" : g.pane(i, j)), there = (i: number, j: number) => kind(i, j) !== "gone";
   const straight = (a: V3, b: V3, c: V3) => dot(unit(sub(b, a)), unit(sub(c, b))) > 0.9999;
   // bars run on as far as they're straight, and stop at a hole
   const runs = (n: number, at: (q: number) => V3, need: (q: number) => boolean) => { let from = -1; for (let q = 0; q <= n; q++) { const on = q < n && need(q); if (from >= 0 && (!on || !straight(at(from), at(q), at(q + 1)))) { bar(k, at(from), at(q), w, h); from = -1; } if (on && from < 0) from = q; } };
-  for (let i = 0; i <= N; i++) runs(M, (j) => P(i, j), (j) => there(i, j) || there(i - 1, j));
+  for (let i = 0; i <= N; i++) { const column = () => runs(M, (j) => P(i, j), (j) => there(i, j) || there(i - 1, j)); if (g.joinEnds && (i === 0 || i === N)) unseen(k, column); else column(); }
   for (let j = 0; j <= M; j++) runs(N, (i) => P(i, j), (i) => there(i, j) || there(i, j - 1));
   for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
     const what = kind(i, j); if (what === "gone") continue;

@@ -31,7 +31,7 @@ export function pagoda(k: Kit) {
   // the storeys: plaster between red posts, paper windows lit from behind, and a skirt of tiles over each
   const plank = (h: number, top: number, holes: Rect[] = []) => { for (const [a, b, c, d] of around([-h, h, -h, h], holes)) k.slab("woodLight", a, b, top - 0.16, top, c, d, { bevel: 0, tint: 0xd8b89c }); };
   storey(k, CORE, GALLERY, 3.2, { "z+": [0.6, 2], "z-": [-0.6, 2], "x+": [2.9, 1.3], "x-": [-2.9, 1.3] }); storey(k, NECK, LOFT, 3.0, { "z+": [0.8, 1.5], "z-": [-0.4, 1.5], "x+": [-0.6, 1.5], "x-": [2.2, 1.4] }); storey(k, 2.7, 11, 2.6, {});
-  stairs(k, -2.4, GALLERY, 2.72, "z-", 1.4, LOFT - GALLERY, { run: 4.75, kind: "open", rails: [1], rail: "wood", m: paint("woodLight", 0xd8b89c) }); k.slab("wood", -CORE + 0.24, -3.11, GALLERY, LOFT - 0.16, -2, 2.75, { bevel: 0, tint: 0xb89078 });
+  stairs(k, -2.4, GALLERY, 2.72, "z-", 1.4, LOFT - GALLERY, { run: 4.75, kind: "open", hideStringerEnd: true, rails: [1], rail: "wood", m: paint("woodLight", 0xd8b89c) }); k.slab("wood", -CORE + 0.24, -3.11, GALLERY, LOFT - 0.16, -2, 2.75, { bevel: 0, tint: 0xb89078 });
   plank(CORE, LOFT, [[-3.12, -1.68, -2.03, 1.1]]); rail(k, [-1.64, LOFT, 1.12], [-1.64, LOFT, -1.95], "wood", LACQUER); rail(k, [-3.1, LOFT, 1.14], [-1.64, LOFT, 1.14], "wood", LACQUER);
   k.slab("wood", -2.6, 2.6, 11, 13.6, -2.6, 2.6, { bevel: 0, tint: 0x6a4438 }); plank(NECK, 11.1);
   skirt(k, 0, 0, NECK, 6.6, LOFT, 6.78, TILES, { under: 0.56 }); skirt(k, 0, 0, 2.7, 5.5, 11.3, 10.25, TILES); skirt(k, 0, 0, 0, 4.7, 15.6, 13.6, TILES, { lift: 0.6 });
@@ -47,7 +47,7 @@ export function pagoda(k: Kit) {
 function storey(k: Kit, h: number, y: number, high: number, holes: Partial<Record<Dir, [at: number, w: number]>>) {
   const T = 0.24, wall = paint("limewash", 0xffe6c8); for (const side of ["x-", "x+", "z-", "z+"] as const) {
     const X = side[0] === "x", g = holes[side], f: Face = { k, side, at: sign(side) * h }, a = X ? h - T : h; k.wall(wall.surf, X ? "z" : "x", sign(side) * (h - T / 2), -a, a, y, y + high, T, g ? [{ at: g[0], w: g[1], h: 2.3 }] : [], { tint: wall.tint });
-    for (const u of [-h + 0.1, h - 0.1]) on(f, "wood", u, y, 0.02, 0.24, high, 0.12, { tint: LACQUER }); for (const q of [0, 0.86, 2.3, high - 0.2]) for (const [p, r] of g && q < 2.2 ? [[-h, g[0] - g[1] / 2], [g[0] + g[1] / 2, h]] as const : [[-h, h]] as const) on(f, "wood", (p + r) / 2, y + q, 0.03, r - p, 0.14, 0.1, { tint: LACQUER });
+    for (const u of [-h + 0.1, h - 0.1]) on(f, "wood", u, y, 0.02, 0.24, high, 0.12, { tint: LACQUER }); for (const q of [0, 0.86, 2.3, high - 0.2]) for (const [p, r] of g && q < 2.2 ? [[-h, g[0] - g[1] / 2], [g[0] + g[1] / 2, h]] as const : [[-h, h]] as const) on(f, "wood", (p + r) / 2, y + q, 0.03, r - p, 0.14, 0.1, { tint: LACQUER, draw: { min: [0, -0.006, 0], max: [0, 0.012, 0] } });
     if (g) for (const e of [-1, 1]) { on(f, "wood", g[0] + e * (g[1] / 2 + 0.05), y, -T / 2, 0.12, 2.3, T + 0.12, { tint: LACQUER }); }
     instead(k, () => {
       const n = Math.round((h * 2 - 0.4) / 1.15), w = (h * 2 - 0.4) / n; for (let i = 0; i < n; i++) { const u = -h + 0.2 + w * (i + 0.5); if (g && Math.abs(u - g[0]) < (g[1] + w) / 2) continue; on(f, i % 2 ? "winDim" : "winWarm", u, y + 1.04, 0.01, w - 0.24, 1.2, 0.03); for (const e of [-0.25, 0, 0.25]) on(f, "wood", u + e * w, y + 1.02, 0.035, 0.035, 1.24, 0.03, { tint: 0x7a3428 }); for (const q of [1.4, 1.8]) on(f, "wood", u, y + q, 0.035, w - 0.2, 0.035, 0.03, { tint: 0x7a3428 }); }
