@@ -3,6 +3,7 @@ import type { Voice } from "../engine/audio";
 import { shared } from "../engine/lighting";
 import type { Look } from "../engine/overlay";
 import { MAX_SMOKE, ROOM, screen, type Pipeline } from "../engine/pipeline";
+import { turns } from "../engine/rehearse";
 import type { World } from "../engine/world";
 import type { Actor } from "./actor";
 import { Bells } from "./bells";
@@ -46,10 +47,12 @@ export class Replay {
   private fx: Fx; private punch: Punch; private bells: Bells; private panes: Panes; private mess: Mess; private slots = Array.from({ length: 9 }, () => new THREE.Vector4(0, -100, 0, 0)); private thick = new Float32Array(9).fill(1); private room = new Float32Array(MAX_SMOKE * ROOM); private powder: Powder; private smoke: Smoke; private vm = new ViewModel(); private rope = new Rope(); private ice = new Ice(); /** where each wall in the clip stands */ private plans = new Map<Story["walls"][number], Plan | null>(); /** the wall you're choosing a place for */ private choosing: Plan | null = null; private shade: Shade; private shades: Shades; private trips: Passage[] = []; private theirs: Theirs[] = []; private figured: Passage | null = null; private shaped = ""; private cans = new Map<number, { mesh: THREE.Group; kind: NadeId; at: { t: number; p: THREE.Vector3; x: number; z: number }[] }>();
   private next = 0; private flying = new Map<number, ReturnType<Fx["rod"]>["at"] | ReturnType<Mess["fly"]>>(); private rods = new Map<number, ReturnType<Fx["rod"]>>(); private grip = ""; private pinned = ""; private palmed = ""; private palmOn: Rig | null = null; private worn = ""; private round: THREE.Mesh; private busy: Promise<unknown> = Promise.resolve(); private who: { rig: Rig; life: number; human: false }[] = [];
 
-  static async on(world: World, pipe: Pipeline) { const r = new Replay(world, pipe, await loadSoldier()); await r.vm.init(); return r; }
+  /** Sixteen bodies take a while to make, so the page gets on between them. */
+  static async on(world: World, pipe: Pipeline) { const soldier = await loadSoldier(), turn = turns(0); await turn(); const r = new Replay(world, pipe, soldier); await turn(); for (let i = 0; i < 16; i++) { r.join(i); if (i % 4 === 3) await turn(); } await r.vm.init(); return r; }
+  private join(i: number) { const r = new Rig(this.soldier); this.rigs.push(r); this.suit(i, r); r.setVisible(false); this.group.add(r.root, r.gun); this.who.push({ rig: r, life: 0, human: false }); }
   private constructor(readonly world: World, private pipe: Pipeline, private soldier: THREE.Object3D) {
     const w = world.collision; this.fx = new Fx(w); this.punch = new Punch(this.fx); this.bells = new Bells(world.belfry.list); this.panes = new Panes(world.glazing.list, w, this.fx); this.fx.loose = (p) => this.bells.on(p) || this.panes.on(p); this.mess = new Mess(w, this.fx); this.powder = new Powder(w, this.slots.slice(MAX_SMOKE), this.thick, MAX_SMOKE); this.smoke = new Smoke(w, this.slots.slice(0, MAX_SMOKE), this.room); this.group.visible = false;
-    for (let i = 0; i < 16; i++) { const r = new Rig(soldier); this.rigs.push(r); this.suit(i, r); r.setVisible(false); this.group.add(r.root, r.gun); this.who.push({ rig: r, life: 0, human: false }); } this.self = new Rig(soldier);
+    this.self = new Rig(soldier);
     this.shade = new Shade(soldier, characterOf("blink").visor); this.shade.world = w; this.shades = new Shades(soldier, characterOf("blink").visor, w);
     // a real one is far too small to see, and this is what the camera rides behind
     this.round = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.05, 4, 10).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc67a).multiplyScalar(2.4) })); this.round.visible = false;
@@ -64,17 +67,17 @@ export class Replay {
   }
   private static known(s: Story) { return s.me.length > 2 && [...s.arms.values()].flat().every((a) => !!weaponOf((JSON.parse(a.w) as Held).id)) && s.holds.every((h) => { if (!h.w) return true; const g = JSON.parse(h.w) as Grip; return "knife" in g ? KNIVES.some((k) => k.id === g.knife) : !!weaponOf(g.gun.id); }) && s.wears.length > 0; }
 
-  /** Gets everything a clip needs, so nothing turns up late once it's playing. */
+  /** Gets everything a clip needs, so nothing turns up late once it's playing. It's nowhere yet until it's told to `arrive`. */
   async load(s: Story, film?: Film) {
     const { roll } = s;
-    this.roll = roll; this.story = s; this.film = film ?? await Film.plan(s, roll.from, roll.to, this.world.collision); this.stances = stances(s.me, s.events.filter((e) => e.op === "shot")); this.deaths = deaths(s.me); this.trips = passages(s); this.theirs = crossings(s);
+    const turn = turns(); this.roll = roll; this.story = s; this.film = film ?? await Film.plan(s, roll.from, roll.to, this.world.collision); await turn(); this.stances = stances(s.me, s.events.filter((e) => e.op === "shot")); this.deaths = deaths(s.me); await turn(); this.trips = passages(s); this.theirs = crossings(s); await turn();
     this.plans = new Map(s.walls.map((w) => [w, plan(this.world.collision.bare, w.p, w.yaw)])); this.shades.off(); this.figured = null; this.shaped = "";
     for (const c of this.cans.values()) this.group.remove(c.mesh); this.cans.clear(); for (const e of s.events) if (e.op === "can") { const [n, kind, p, x, z] = e.args as [number, NadeId, THREE.Vector3, number, number]; let c = this.cans.get(n); if (!c) { const mesh = new THREE.Group(); mesh.visible = false; this.group.add(mesh); this.cans.set(n, (c = { mesh, kind, at: [] })); } c.at.push({ t: e.t, p, x, z }); }
     this.tosses = [...this.cans.values()].flatMap(({ at: [a] }) => (a && this.near(a.t, a.p) === -1 ? [a.t] : []));
     for (const r of this.selves.values()) r.setVisible(false); for (const { w } of s.wears) if (!this.selves.has(w)) { const who = characterOf(w as Tool), r = new Rig(this.soldier); dressActor(r.root, who.cloth, who.visor, "actor", who.vest, who.tool); r.setVisible(false); this.group.add(r.root, r.gun, r.palm); this.selves.set(w, r); } this.worn = "";
     this.guns.clear(); this.inHand = []; this.selfHeld = this.grip = this.pinned = this.palmed = ""; const want: Promise<unknown>[] = [...this.cans.values()].map((c) => loadGear("prop").then((g) => c.mesh.add(g.nade(c.kind)))); const get = (key: string, h: Held) => { want.push(heldModel(h).then((m) => this.guns.set(key, m))); };
     for (const [rig, all] of s.arms) for (const { w } of all) get(`${rig} ${w}`, JSON.parse(w) as Held); for (const { w } of s.holds) if (w) { const g = JSON.parse(w) as Grip; get(`me ${w}`, "knife" in g ? { id: g.knife, parts: {}, paint: 0 } : { id: g.gun.id, parts: g.parts, paint: g.paint }); if (!("knife" in g)) want.push(this.vm.ready(g.gun, g.paint)); }
-    await Promise.all(want); const gun = s.holds.map((h) => h.w && (JSON.parse(h.w) as Grip)).find((g) => g && "gun" in g); if (gun && "gun" in gun) await this.vm.equip(gun.gun, gun.paint, gun.parts); this.seek(roll.from); await this.busy;
+    await Promise.all(want); await turn(); const gun = s.holds.map((h) => h.w && (JSON.parse(h.w) as Grip)).find((g) => g && "gun" in g); if (gun && "gun" in gun) await this.vm.equip(gun.gun, gun.paint, gun.parts);
   }
   /** Whoever stood where something was thrown from. */
   private near(t: number, p: THREE.Vector3) {
@@ -86,18 +89,23 @@ export class Replay {
 
   // ---- time ---------------------------------------------------------------
   /** Goes to a moment, however far away, running through the seconds before it without a sound. */
-  seek(t: number) {
-    const from = Math.max(this.story.me[0]!.t, t - RUNUP); this.fx.update(99); this.punch.clear(); this.mess.clear(); this.powder.clear(); this.rods.clear(); this.flying.clear(); this.fell = -1; this.t = from; this.peal(from); this.glaze(from); this.next = last(this.story.events, from - 1e-6) + 1; const { onSound, onDip } = this; this.onSound = this.onDip = () => {}; this.advance(t); this.onSound = onSound; this.onDip = onDip;
+  seek(t: number) { for (const _ of this.runup(t)); }
+  /** The same a little at a time, so the page can get on meanwhile, and done once your hands hold what they should. It gives up once `still` says no. */
+  async arrive(t: number, still: () => boolean) { const turn = turns(); await turn(); for (const _ of this.runup(t)) { await this.busy; await turn(); if (!still()) return; } await this.busy; }
+  private *runup(t: number) {
+    const from = Math.max(this.story.me[0]!.t, t - RUNUP); this.fx.update(99); this.punch.clear(); this.mess.clear(); this.powder.clear(); this.rods.clear(); this.flying.clear(); this.fell = -1; this.t = from; this.peal(from); this.glaze(from); this.next = last(this.story.events, from - 1e-6) + 1;
+    const { onSound, onDip } = this; this.onSound = this.onDip = () => {}; try { for (const _ of this.steps(t)) yield; } finally { this.onSound = onSound; this.onDip = onDip; }
   }
   /** Puts the bells as they were at a moment. They swing for longer than anything else lasts, so it starts from the beginning. */
   private peal(to: number) { const { roll, events } = this.story, { bells } = this, first = roll.pieces[0]!; let t = first.from; bells.load(first.start.bells ?? []); for (const e of events) { if (e.t > to - 1e-6) break; if (e.op !== "bells.strike") continue; bells.update(e.t - t); t = e.t; bells.strike(...(e.args as [number, THREE.Vector3, THREE.Vector3])); } bells.update(to - t); }
   /** Puts the glass, and what stood behind it, as it was at a moment. */
   private glaze(to: number) { const { roll, events } = this.story, { panes } = this, first = roll.pieces[0]!; let t = first.from; panes.quietly(() => { panes.load(first.start.panes ?? []); for (const e of events) { if (e.t > to - 1e-6) break; if (!e.op.startsWith("panes.")) continue; panes.update(e.t - t); t = e.t; this.happen(e.op, e.args); } panes.update(to - t); }); }
   /** Plays on to a moment a little later. */
-  advance(to: number) {
+  advance(to: number) { for (const _ of this.steps(to)); }
+  private *steps(to: number) {
     const { events } = this.story; while (this.t < to - 1e-9) {
       const dt = Math.min(STRIDE, to - this.t); this.t += dt; this.bodies(dt); this.you(dt); for (let e; (e = events[this.next]) && e.t <= this.t + 1e-6; this.next++) this.happen(e.op, e.args);
-      this.powder.update(dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.bells.update(dt); this.panes.update(dt);
+      this.powder.update(dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.bells.update(dt); this.panes.update(dt); yield;
     }
     this.bodies(0); this.haze(); this.frost();
   }

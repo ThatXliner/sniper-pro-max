@@ -52,15 +52,18 @@ export class Theatre {
       if (!prepared || r.story !== story || r.film !== prepared.film) await r.load(story, prepared?.film);
       if (!still()) return false;
       r.view = view ?? this.views.get(c.id) ?? (OUTSIDE.has(c.kind) || r.film.grand ? "film" : "eyes");
-      this.times = r.frames(c.from, c.to, RATE); this.on = c; this.prepared = { story, film: r.film };
+      const times = r.frames(c.from, c.to, RATE); await r.arrive(times[0] ?? 0, still); if (!still()) return false;
+      this.times = times; this.on = c; this.prepared = { story, film: r.film };
       return true;
     }; const p = this.line.then(go); this.line = p.catch(() => {}); return p;
   }
 
   /** Puts a clip on. False if something else was asked for before it was ready. */
-  async play(c: Showing, view?: View, prepared?: Prepared): Promise<boolean> { const mine = ++this.turn; this.playing = false; if (!(await this.ready(c, view, () => mine === this.turn, prepared))) return false; this.go(0); this.playing = true; this.onTick(); return true; }
+  async play(c: Showing, view?: View, prepared?: Prepared): Promise<boolean> { const mine = ++this.turn; this.playing = false; if (!(await this.ready(c, view, () => mine === this.turn, prepared))) return false; this.cue(0); this.playing = true; this.onTick(); return true; }
   /** Goes to a frame. */
-  private go(n: number) { const r = this.replay!; this.game.audio.stage(false); this.game.audio.stage(true); this.at = n; r.seek(this.times[Math.floor(n)] ?? 0); this.stale = true; }
+  private go(n: number) { this.cue(n); this.replay!.seek(this.times[Math.floor(n)] ?? 0); }
+  /** Everything about being at a frame but the replay getting there. */
+  private cue(n: number) { this.game.audio.stage(false); this.game.audio.stage(true); this.at = n; this.stale = true; }
   toggle() { if (!this.on) return; if (!this.playing && this.at >= this.times.length - 1) this.go(0); this.playing = !this.playing; this.onTick(); }
   /** Goes to a share of the way through. */
   seek(k: number) { if (this.on) { this.go(k * (this.times.length - 1)); this.onTick(); } }
