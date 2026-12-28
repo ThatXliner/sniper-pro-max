@@ -16,7 +16,7 @@ const under = (_: string, a: V3, b: V3, c: V3) => { if (Math.max(a[1], b[1], c[1
 /** Half the elevated railway: one track, one platform, a stair at each end of it, and a train with its doors open. */
 export function railway(k: Kit) {
   const steel = plan.by(0x4a6a60, 0x7a4238), s = paint("shipPaint", steel), X = 93;
-  k.slab("concrete", -X, X, DECK - 0.4, DECK, 0, OUT, { bevel: 0, tint: 0xd8d0c8 }); without(k, () => track(k, [-X, DECK, 2.2], [X, DECK, 2.2], { ballast: false }), () => lost, ["wood"]);
+  k.slab("concrete", -X, X, DECK - 0.4, DECK, 0, OUT, { bevel: 0, tint: 0xd8d0c8, draw: { max: [0, 0, -0.01] } }); without(k, () => track(k, [-X, DECK, 2.2], [X, DECK, 2.2], { ballast: false }), () => lost, ["wood"]);
   // plate girder down the side: a parapet you can crouch behind, but for the platform and the way down
   for (const [a, b] of [[-X, P0], [P1, 80.6], [83.2, X]] as const) { k.slab(s.surf, a, b, DECK - 0.4, DECK + 0.95, OUT - 0.2, OUT, { bevel: 0, tint: steel }); k.slab("enamel", a, b, DECK + 0.95, DECK + 1.03, OUT - 0.3, OUT + 0.1, { bevel: 0, tint: steel }); } k.slab(s.surf, -X, X, DECK - 1.5, DECK - 0.4, OUT - 0.2, OUT, { ...flat, tint: steel }); k.slab("enamel", -X, X, DECK - 1.58, DECK - 1.48, OUT - 0.35, OUT + 0.15, { ...flat, tint: steel });
   for (let x = -92; x < X; x += 2.3) k.box("enamel", x, DECK - 1.5, OUT + 0.05, 0.1, x > P0 - 1 && x < P1 + 1 ? 1.1 : 2.45, 0.12, { ...flat, tint: steel }); for (let x = -92; x < X; x += 4.6) k.slab("enamel", x - 0.12, x + 0.12, DECK - 1.1, DECK - 0.4, 0, OUT - 0.2, { ...flat, tint: steel });
