@@ -59,7 +59,7 @@ export class Ground {
 export class Feet {
   readonly body: Player; private pad = new Pad(); private act: Generator<void, unknown> | null = null; trick: Trick | null = null;
   /** it has its head down and runs that way, so the gun is down and the eyes are ahead */ heading: number | null = null;
-  /** its way didn't work out, so it needs another */ lost = false; /** it fell out of the world or can't get back to a floor, so it needs to start again */ stranded = false; private o!: Order; private dt = 0; private t = 0; private next = 0; private beat = 0; private mood: Order["mood"] = "idle"; private at: unknown = null; private spent: unknown = null; private fled: unknown = null; private raced = -9; private caught = 0; private hopped = -9; private jam = 0; private high = 0; private went = -9; private crawl = -9; /** the last it stood on */ private edge = new THREE.Vector3(); /** the jump it is in the middle of */ private over: Link | null = null; private strict = -9; private mark = new THREE.Vector3(); /** the bit of floor it backs off to when it has caught on something */ private nook: { at: THREE.Vector3; until: number } | null = null; private side = 1; private turn = 0; private coast = 0; private off = 0; private shaken = -9; private safe = new THREE.Vector3(); private home: THREE.Vector3 | null = null;
+  /** its way didn't work out, so it needs another */ lost = false; /** it fell out of the world or can't get back to a floor, so it needs to start again */ stranded = false; private o!: Order; private dt = 0; private t = 0; private next = 0; private beat = 0; private mood: Order["mood"] = "idle"; private at: unknown = null; private spent: unknown = null; private fled: unknown = null; private raced = -9; private caught = 0; private hopped = -9; private jam = 0; private high = 0; private went = -9; private crawl = -9; /** the last it stood on */ private edge = new THREE.Vector3(); /** the jump it is in the middle of */ private over: Link | null = null; private strict = -9; private mark = new THREE.Vector3(); /** the bit of floor it backs off to when it has caught on something */ private nook: { at: THREE.Vector3; until: number } | null = null; private side = 1; private turn = 0; private coast = 0; private off = 0; private shaken = -9; private safe = new THREE.Vector3(); private glanced = false; private home: THREE.Vector3 | null = null;
   /** what this one likes doing, so no two get about the same */ private taste: { chain: number; slide: number; hop: number; climb: number };
   constructor(private b: Bot, private g: Ground, private tell: (kind: Cue, at: THREE.Vector3) => void) {
     this.body = new Player(g.world); this.body.onEvent = (e, power) => this.heard(e, power); this.taste = this.born();
@@ -115,16 +115,19 @@ export class Feet {
   }
   /** A drop there with nothing at the bottom it could walk on. The side of a canyon is rock all the way down and still no place to land. */
   private void(x: number, z: number) {
-    const { y } = this.body.pos, { nav, world, floor, leaps } = this.g; let deep: THREE.Vector3 | null = null;
-    // a ray on its own can slip through a crack between two pieces of floor
-    for (const [dx, dz] of NEARBY) { const h = world.cast(PROBE.set(x + dx, y + 0.5, z + dz), DOWN, y + 0.5 - floor); if (h && y - h.point.y < 1.5) return false; if (h) deep = h.point; }
+    const { y } = this.body.pos, { nav, world, floor, leaps } = this.g, far = y + 0.5 - floor; let deep: THREE.Vector3 | null = null;
+    // a ray on its own can slip through a crack between two pieces of floor. Short rays first, since floor close below is what nearly every look finds and a ray down to the bottom of the world costs far more
+    for (const [dx, dz] of NEARBY) if (world.cast(PROBE.set(x + dx, y + 0.5, z + dz), DOWN, Math.min(far, 2))) return false;
+    for (let i = NEARBY.length - 1; i >= 0 && !deep && far > 2; i--) deep = world.cast(PROBE.set(x + NEARBY[i]![0], y + 0.5, z + NEARBY[i]![1]), DOWN, far)?.point ?? null;
     if (!deep) return true; const n = nav.nearest(deep, 2, leaps.open); return n < 0 || Math.abs(nav.y[n]! - deep.y) > 1.5;
   }
   /** Going on that way for `far` metres would take it over a drop it can't come back from. */
   private sheer(x: number, z: number, far: number) { const { pos } = this.body, L = Math.hypot(x, z); if (L < 0.01) return false; for (let d = 1; d <= far; d++) if (this.void(pos.x + (x / L) * d, pos.z + (z / L) * d)) return true; return false; }
   /** Too fast for the edge in front of it, so it gets up and turns back to the floor it knows. A jump on its way is meant to go over. */
   private brake() {
-    const { body, pad } = this, { pos, vel, speed } = body; if (!body.grounded || this.trick === "link" || speed < 1) return; const on = 0.3 + speed * 0.14; if (!this.void(pos.x + (vel.x / speed) * on, pos.z + (vel.z / speed) * on)) return;
+    const { body, pad } = this, { pos, vel, speed } = body; if (!body.grounded || this.trick === "link" || speed < 1) return;
+    // every other frame is soon enough, since it looks further ahead than a frame takes it, and a look down costs more than the rest of its thinking
+    if ((this.glanced = !this.glanced)) return; const on = 0.3 + speed * 0.14; if (!this.void(pos.x + (vel.x / speed) * on, pos.z + (vel.z / speed) * on)) return;
     this.g.count("braked"); this.strict = this.t + 2.5; this.act = this.trick = this.heading = null; pad.clear(); if (body.move.at === "slide") pad.tap("sprint"); const x = this.safe.x - pos.x, z = this.safe.z - pos.z; if (Math.hypot(x, z) > 0.2 && x * vel.x + z * vel.z <= 0) this.walk(x, z); else this.walk(-vel.x, -vel.z);
   }
   /** It is done for here, and starts again somewhere else. Whatever jump it was in the middle of is never tried again. */
