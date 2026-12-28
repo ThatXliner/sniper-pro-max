@@ -1,0 +1,61 @@
+/** Small painted things, all on the `drinks` sheet: one draw call for the lot, any colour, and light of their own where they have some. Drawn only. */
+import type { Kit } from "../../kit";
+import { DRINK_PARTS, DRINK_SHEET, type DrinkCell, type DrinkPart } from "../../marks";
+import { add, batch, cross, dot, frame, rgb, sub, unit, type V2, type V3 } from "../../parts/mesh";
+import { lathe, turned, type Lathe, type Turn } from "../../parts/hand";
+
+export type Lit = number | ((p: V3, n: V3) => number);
+/** Whatever `make` draws on `drinks` is made of one plain part of the sheet. `lit` is how much light gets to it: 1 is all there is, and past that it glows. */
+export function as(g: Kit, part: DrinkPart, make: () => void, lit: Lit = 1) {
+  const b = batch(g, "drinks"), fade = (b.fade ??= []), from = b.pos.length / 3; make(); const [x, y, w, h] = DRINK_PARTS[part], u = (x + w / 2) / DRINK_SHEET, v = 1 - (y + h / 2) / DRINK_SHEET;
+  for (let i = from, e = b.pos.length / 3; i < e; i++) { b.uv[i * 2] = u; b.uv[i * 2 + 1] = v; fade[i] = typeof lit === "number" ? lit : lit([b.pos[i * 3]!, b.pos[i * 3 + 1]!, b.pos[i * 3 + 2]!], [b.nor[i * 3]!, b.nor[i * 3 + 1]!, b.nor[i * 3 + 2]!]); }
+}
+/** Something round, from its outline. */
+export const round = (g: Kit, part: DrinkPart, at: V3, line: readonly V2[], o: Lathe = {}, lit: Lit = 1) => as(g, part, () => lathe(g, "drinks", at, line, o), lit);
+/** A flat face, turned to look along `n`. Give it a `cell` for a picture, with its corners from the bottom left round. */
+export function face(g: Kit, pts: readonly V3[], n: V3 | readonly V3[], tint: number | readonly number[], lit: number | readonly number[] = 1, part: DrinkPart = "plain", cell?: DrinkCell) {
+  const b = batch(g, "drinks"), fade = (b.fade ??= []), base = b.pos.length / 3, many = Array.isArray(n[0]), N = pts.map((_, i) => (many ? (n as readonly V3[])[i]! : (n as V3))), [x, y, w, h] = cell ?? DRINK_PARTS[part], back = dot(cross(sub(pts[1]!, pts[0]!), sub(pts[2]!, pts[0]!)), N[0]!) < 0;
+  pts.forEach((p, i) => { const e = 1.5, s = cell ? (i === 1 || i === 2 ? w - e : e) : w / 2, t = cell ? (i > 1 ? e : h - e) : h / 2; b.pos.push(...p); b.nor.push(...N[i]!); b.uv.push((x + s) / DRINK_SHEET, 1 - (y + t) / DRINK_SHEET); b.col.push(...rgb(typeof tint === "number" ? tint : tint[i]!)); fade.push(typeof lit === "number" ? lit : lit[i]!); });
+  for (let i = 1; i < pts.length - 1; i++) { /* the inside of a tight bend folds over itself: that half is behind the rest, so it goes */ if (i > 1 && dot(cross(sub(pts[i]!, pts[0]!), sub(pts[i + 1]!, pts[0]!)), N[0]!) < 0 !== back) continue; b.idx.push(base, base + (back ? i + 1 : i), base + (back ? i : i + 1)); }
+}
+export interface Spot { put: Turn; way: Turn }
+/** A place to build round, turned. */
+export const at = (p: V3, yaw = 0, pitch = 0, roll = 0): Spot => turned(p, yaw, pitch, roll);
+/** One thing set down on another. */
+export const on2 = (s: Spot, p: V3, yaw = 0, pitch = 0, roll = 0): Spot => { const t = turned(p, yaw, pitch, roll); return { put: (q) => s.put(t.put(q)), way: (q) => s.way(t.way(q)) }; };
+const SIX: readonly (readonly [V3, V3, V3])[] = [[[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]];
+/** A plain block, `x` and `z` its middle and `y` its underside. `skip` names the faces nobody sees: "x+", "x-", "y+", "y-", "z+", "z-". Without its underside unless told, so 10 triangles. `foot` is how dark it gets at the bottom. */
+export function block(g: Kit, s: Spot, x: number, y: number, z: number, w: number, h: number, d: number, tint: number, o: { part?: DrinkPart; skip?: string; lit?: number; foot?: number } = {}) {
+  const half: V3 = [w / 2, h / 2, d / 2], c: V3 = [x, y + h / 2, z], skip = o.skip ?? "y-", lit = o.lit ?? 1, foot = o.foot ?? lit;
+  SIX.forEach(([n, a, b], i) => { if (skip.includes("xyz"[i >> 1]! + "+-"[i & 1]!)) return; const P = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([p, q]): V3 => s.put([0, 1, 2].map((e) => c[e]! + (n[e]! + a[e]! * p + b[e]! * q) * half[e]!) as V3)); face(g, P, s.way(n), tint, b[1] ? [foot, foot, lit, lit] : n[1] > 0 ? lit : foot, o.part); });
+}
+
+// ---------------------------------------------------------------- bent tube
+
+/** Rounds the corners of a line off by `r`, and sharp ones by enough to bend a tube of radius `w` round. */
+export function bend(p: readonly V2[], r: number, steps: number, closed = false, w = 0): V2[] {
+  const n = p.length, out: V2[] = [], L = (a: V2, b: V2) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  for (let i = 0; i < n; i++) {
+    const c = p[i]!; if (!closed && (!i || i === n - 1)) { out.push(c); continue; } const a = p[(i + n - 1) % n]!, b = p[(i + 1) % n]!, la = L(a, c), lb = L(c, b), cos = ((a[0] - c[0]) * (b[0] - c[0]) + (a[1] - c[1]) * (b[1] - c[1])) / (la * lb), q = Math.min(Math.max(r, 1.3 * w * Math.sqrt((1 + cos) / Math.max(1e-6, 1 - cos))), la * 0.45, lb * 0.45), s: V2 = [c[0] + ((a[0] - c[0]) * q) / la, c[1] + ((a[1] - c[1]) * q) / la], e: V2 = [c[0] + ((b[0] - c[0]) * q) / lb, c[1] + ((b[1] - c[1]) * q) / lb];
+    for (let j = 0; j <= steps; j++) { const t = j / steps, u = 1 - t; out.push([u * u * s[0] + 2 * u * t * c[0] + t * t * e[0], u * u * s[1] + 2 * u * t * c[1] + t * t * e[1]]); }
+  }
+  return out;
+}
+/** Glass tube with gas in it, laid along a line on a board: hot down the middle, its colour at the sides, and dark where it goes in at the ends, or at those of them `tips` says. `put` takes a point of the board and how far off it. 4 triangles a leg. */
+export function glow(g: Kit, line: readonly V2[], closed: boolean, r: number, colour: number, core: number, put: (u: number, v: number, o: number) => V3, tips: readonly [boolean, boolean] = [true, true]) {
+  const n = line.length, zero = put(0, 0, 0), way = (u: number, v: number, o: number) => unit(sub(put(u, v, o), zero)), out = way(0, 0, 1), P: { p: V2; m: V2; end: boolean }[] = [];
+  const dir = (a: V2, b: V2): V2 => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  for (let i = 0; i < n + (closed ? 1 : 0); i++) { const c = line[i % n]!, d0 = closed || i ? dir(line[(i + n - 1) % n]!, c) : dir(c, line[1]!), d1 = closed || i < n - 1 ? dir(c, line[(i + 1) % n]!) : d0, m: V2 = [-(d0[1] + d1[1]), d0[0] + d1[0]], l = Math.max(0.5, Math.hypot(...m)), e = 2 / (l * l); P.push({ p: c, m: [m[0] * e, m[1] * e], end: false }); if (!closed && (i ? i === n - 1 && tips[1] : tips[0])) { const s = i ? 1 : -1, q = { p: [c[0] + d0[0] * r * 1.5 * s, c[1] + d0[1] * r * 1.5 * s] as V2, m: P[P.length - 1]!.m, end: true }; if (i) P.push(q); else P.unshift(q); } }
+  const DARK = 0x2a2624, row = P.map(({ p: [u, v], m: [a, b], end }) => ({ l: put(u + a * r, v + b * r, 0), c: put(u, v, r * (end ? 0.4 : 1.1)), r: put(u - a * r, v - b * r, 0), nl: way(a, b, 0.6), nr: way(-a, -b, 0.6), end }));
+  for (let i = 0; i + 1 < row.length; i++) { const a = row[i]!, b = row[i + 1]!, e = a.end || b.end, S = e ? DARK : colour, C = e ? 0x6a5a50 : core, ls = e ? 1 : 4.2, lc = e ? 1 : 9.5;
+    face(g, [a.l, b.l, b.c, a.c], [a.nl, b.nl, out, out], [S, S, C, C], [ls, ls, lc, lc]); face(g, [a.c, b.c, b.r, a.r], [out, out, b.nr, a.nr], [C, C, S, S], [lc, lc, ls, ls]); }
+}
+/** A hose, a wire or a bent rail through some points, without a twist in it. */
+export function hose(g: Kit, part: DrinkPart, pts: readonly V3[], r: number, seg: number, tint: number, o: { closed?: boolean; lit?: Lit; ends?: boolean } = {}) {
+  as(g, part, () => {
+    const b = batch(g, "drinks"), base = b.pos.length / 3, n = pts.length, c = rgb(tint), dir = (i: number) => unit(sub(pts[o.closed ? (i + 1) % n : Math.min(n - 1, i + 1)]!, pts[o.closed ? (i + n - 1) % n : Math.max(0, i - 1)]!)); let e = frame(dir(0))[0];
+    for (let i = 0; i < n; i++) { const d = dir(i); e = unit(add(e, d, -dot(e, d))); const f = cross(d, e); for (let j = 0; j < seg; j++) { const a = (j / seg) * Math.PI * 2, w = add([e[0] * Math.cos(a), e[1] * Math.cos(a), e[2] * Math.cos(a)], f, Math.sin(a)); b.pos.push(...add(pts[i]!, w, r)); b.nor.push(...w); b.uv.push(0, 0); b.col.push(...c); } }
+    const legs = o.closed ? n : n - 1; for (let i = 0; i < legs; i++) for (let j = 0; j < seg; j++) { const p = base + i * seg + j, q = base + i * seg + ((j + 1) % seg), i2 = (i + 1) % n, s = base + i2 * seg + j, t = base + i2 * seg + ((j + 1) % seg); b.idx.push(p, q, t, p, t, s); }
+    if (o.ends) for (const [i, d] of [[0, -1], [n - 1, 1]] as const) { const v = b.pos.length / 3, w = dir(i), m: V3 = [w[0] * d, w[1] * d, w[2] * d]; for (let j = 0; j < seg; j++) { const q = (base + i * seg + j) * 3; b.pos.push(b.pos[q]!, b.pos[q + 1]!, b.pos[q + 2]!); b.nor.push(...m); b.uv.push(0, 0); b.col.push(...c); } for (let j = 1; j < seg - 1; j++) b.idx.push(v, v + (d > 0 ? j : j + 1), v + (d > 0 ? j + 1 : j)); }
+  }, o.lit);
+}
