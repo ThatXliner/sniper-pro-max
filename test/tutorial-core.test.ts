@@ -111,16 +111,12 @@ describe("under Core, every movement lesson is done by a person's hands, drills,
   test("the slide hop is coming up running out of a slide landing, then the chain, then the chain at full speed", () => {
     expect(drive(["chain"], HANDS.chain!).stages).toEqual(["Come up running", "Chain", "Full speed"]);
   });
-  test("the slide hop slows time for the slide straight after the jump and the sprint as you land, and not for the jump, which isn't timed", () => {
-    const tut = new Tutorial(runOf(["chain"]), "core"); tut.drill = 1; const p = new Player(world), i = pad(), slowed = new Set<string>();
-    p.physics = "core"; p.tireless = true; p.place(new THREE.Vector3(...STANDS.field.at), STANDS.field.yaw, 0);
-    const c = new Cadence(tut.part.beats!, tut.part.loop), seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt });
-    p.onEvent = (e) => c.heard(e);
-    for (let t = 0; t < 4; t += D) {
-      const s = seen(D), lights = c.lights(s); if (c.dip(s) < 1) slowed.add(c.beats[lights.findIndex((l) => l !== "done" && l !== "next")]!.name);
-      pf()({ p, i, t, tut }); for (const a of [...i.hit]) c.press(a, s); p.update(D, i as unknown as Input, 0, 1); i.pass(D); c.tick(seen(D));
-    }
-    expect([...slowed].sort()).toEqual(["As you land", "Straight after"]);
+  test("the slide hop's timed presses come with time well slowed: the slide straight after the jump as much as the sprint as you land", () => {
+    // how fast time ran the first time each key went down, on the first drill
+    const at = new Map<string, number>(), hands = pf();
+    drive(["chain"], (q) => { hands(q); if (q.tut.drill === 0) for (const a of q.i.hit) if (!at.has(a)) at.set(a, q.tut.time); }, 6);
+    expect(at.get("slide")!).toBeLessThan(0.5); expect(at.get("sprint")!).toBeLessThan(0.5);
+    expect(Math.abs(at.get("slide")! - at.get("sprint")!)).toBeLessThan(0.1);
   });
   test("carving is left, then both ways, then past the mark", () => expect(drive(["carve"], HANDS.carve!).stages).toEqual(["Left", "Both ways", "Past the mark", "Full speed"]));
 });

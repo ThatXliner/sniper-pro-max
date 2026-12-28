@@ -76,6 +76,7 @@ export interface Beat {
   /** a word on what to do instead, after "Too early" or "Too late" */ tips?: { early?: string; late?: string };
   /** a press out of time says nothing, for keys you hold rather than tap */ quiet?: boolean;
   /** its moment is coming or here, so time slows for it. A beat without one never slows anything */ soon?: (s: Seen) => boolean;
+  /** pressed straight after the beat before it, too soon for time to slow in between, so time slows for it while that one is ready to press */ follows?: boolean;
 }
 /** How a beat's key looks on the card. */
 export type Light = "done" | "wait" | "open" | "best" | "gone" | "next";
@@ -286,8 +287,8 @@ const HOP_PUSHED: Beat = {
 const up = (p: Player) => { const m = air(p); return !!m && !m.dived; };
 /** The jump, from a run: to start, and again once you've come up running out of the slide and run a moment. Not timed, so time doesn't slow for it. */
 const PF_JUMP: Beat = { name: "Jump", keys: ["jump"], here: ground, open: ({ p }) => p.speed > RUNNING, early: always, does: "jump", tips: { early: "Sprint first." } };
-/** Slide in the air, best straight after the jump, almost with it. */
-const AIR_SLIDE: Beat = { name: "Straight after", keys: ["slide"], here: ({ p }) => up(p) && !p.sliding, open: always, best: ({ p }) => (air(p)?.since ?? 1) < 0.15, soon: always, quiet: true };
+/** Slide in the air, best straight after the jump, almost with it, so time is already slowed for it while the jump is ready. */
+const AIR_SLIDE: Beat = { name: "Straight after", keys: ["slide"], here: ({ p }) => up(p) && !p.sliding, open: always, best: ({ p }) => (air(p)?.since ?? 1) < 0.15, soon: always, follows: true, quiet: true };
 /** Sprint pressed as you hit the ground in a slide, to come up running while it's still fast. */
 const LAND_SPRINT: Beat = {
   name: "As you land", keys: ["sprint"], here: ({ p }) => (up(p) && p.sliding) || p.move.at === "slide",
@@ -529,6 +530,8 @@ export const CHEER = 1.4;
 export const DIPS = [0.4, 0.7] as const;
 /** How quickly time eases down into a dip and back up out of it, per second of real time: down quick enough to be there by the moment, up quicker, so it reads as a cue and not a slow lesson. */
 const INTO = 10, OUT = 14;
+/** How quickly time eases down for a beat that follows straight on from the one before, whose moment is a blink after that press: quick enough to be most of the way down by then. */
+const SNAP = 30;
 /** Near enough full speed for the last go to count as at full speed. */
 const FULL = 0.92;
 /** Seconds of game time a missed beat stays missed, so a press just after counts as late, and a press waits to see whether its beat comes, as a jump buffered before landing does. Seconds a note stays up. */
@@ -556,8 +559,13 @@ export class Cadence {
   /** A move happened. A press waiting on it was in time after all. */
   heard(e: MoveEvent) { const w = this.waiting; if (w && this.beats[w.beat]!.does === e) { this.hit(w.beat); this.waiting = null; } }
   private hit(i: number) { const b = this.beats[i]!; this.pressed[i] = true; this.right.set(b.name, (this.right.get(b.name) ?? 0) + 1); if (!this.beats[i]!.quiet) this.hits++; }
-  /** How fast time should run now: slowed while the beat you're at has its moment coming and you've yet to press it, by less each time you've got it right. */
-  dip(s: Seen) { const i = this.find(s), b = this.beats[i]; return b && !this.pressed[i] && b.soon?.(s) ? (DIPS[this.right.get(b.name) ?? 0] ?? 1) : 1; }
+  /** How fast time should run now: slowed while the beat you're at has its moment coming and you've yet to press it, by less each time you've got it right. `snap` when it's for a beat that follows straight on, so time should get there quickly. */
+  dip(s: Seen): { to: number; snap: boolean } {
+    const i = this.find(s), b = this.beats[i]; if (!b || this.pressed[i]) return { to: 1, snap: false };
+    // a beat that follows straight on is slowed for already, while the one before it is ready, so time is down by the moment it comes
+    const next = this.beats[this.after(i)], c = b.soon?.(s) ? b : next?.follows && b.open(s) ? next : null;
+    return { to: c ? (DIPS[this.right.get(c.name) ?? 0] ?? 1) : 1, snap: !!c?.follows };
+  }
   /** Each frame. Says what a waiting press missed once it's clear it did. */
   tick(s: Seen): Missed | null {
     const i = this.find(s);
@@ -640,7 +648,7 @@ export class Tutorial {
   press(a: Action, s: Seen) { if (!this.busy || !this.cadence) return; const m = this.cadence.press(a, s); if (m) this.miss(m); this.nice(); }
   hear(c: Cue, s: Seen) { if (c.kind === "move") { this.cadence?.heard(c.e); this.nice(); } if (this.busy && this.judge !== this.slowJudge && this.judge.hear?.(c, s)) this.won(); }
   tick(s: Seen) {
-    const real = s.dt / this.time, to = this.busy && this.tries === 0 ? (this.cadence?.dip(s) ?? 1) : 1; this.time += (to - this.time) * (1 - Math.exp(-(to < this.time ? INTO : OUT) * real));
+    const real = s.dt / this.time, d = this.busy && this.tries === 0 ? this.cadence?.dip(s) : undefined, to = d?.to ?? 1; this.time += (to - this.time) * (1 - Math.exp(-(to < this.time ? (d?.snap ? SNAP : INTO) : OUT) * real));
     if (this.told && (this.told.left -= real) <= 0) this.told = null;
     this.still = s.p.grounded && s.p.speed < 0.6 ? this.still + real : 0; if (s.p.speed > RUNNING) this.moved = true;
     if (this.cheer > 0) { this.cheer -= s.dt; if (this.cheer <= 0) { if (this.at + 1 < this.run.length) this.go(this.at + 1, false); else this.end(); } return; }
