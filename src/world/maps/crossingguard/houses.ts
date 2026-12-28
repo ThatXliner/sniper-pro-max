@@ -8,6 +8,7 @@ import { crock } from "../../parts/odds";
 import { colonnade } from "../../parts/masonry";
 import { tank } from "../../parts/steel";
 import { flat } from "../../shapes";
+import { drawBoxes } from "./joints";
 import { capped } from "./thin";
 import { shade as shadeOf } from "../../steelwork";
 
@@ -28,7 +29,10 @@ export function bar(k: Kit, [x0, x1, z0, z1]: Rect, y: number, out: number, sout
 /** A room somebody built across the lane. Run under it, or over its tiles from one roof to the next. */
 export function across(k: Kit, [x0, x1, z0, z1]: Rect, y: number, south: boolean) {
   const st = bare(STYLES.cottage, { storey: 2.7, wall: south ? paint("wood", 0xb89878) : paint("siding", 0xa8c0bc), base: undefined, quoins: false, chimney: undefined, window: { ...STYLES.cottage.window, every: 2.2 }, roof: { kind: "gable", m: paint("roof", 0xf0e0d8), pitch: 0.55, over: 0.4 } });
-  mass(k, { x0, x1, z0, z1, y, floors: 1, style: st, faces: ["z-", "z+"], ridge: "x" });
+  // At the ridge the two fascia boards meet. Recess the inside face of one.
+  drawBoxes(k, (s, _x, _y, _z, w, h, _d, o) => s === "wood" && w === 0.06 && h === 0.3 && o?.yaw === 0
+    ? { min: [0.006, 0, 0], max: [-0.006, 0, 0] } : undefined,
+    () => mass(k, { x0, x1, z0, z1, y, floors: 1, style: st, faces: ["z-", "z+"], ridge: "x" }));
   for (const z of [z0 + 0.3, (z0 + z1) / 2, z1 - 0.3]) { beam(k, paint("wood", 0x8a6a50), [x0, y - 0.12, z], [x1, y - 0.12, z], 0.22, 0.24); for (const [a, b] of [[x0, x0 + 0.9], [x1, x1 - 0.9]] as const) beam(k, paint("wood", 0x8a6a50), [a, y - 1, z], [b, y - 0.2, z], 0.16, 0.16); }
 }
 /** A round turret on a corner, from the first floor up past the roof. */
@@ -58,7 +62,9 @@ export function crest(k: Kit, x: number, z: number, y: number, w: number, m: Pai
 export function unfinished(k: Kit, [x0, x1, z0, z1]: Rect, y: number) {
   const C = paint("concrete", 0xe0d8cc), H = 2.9, xs = [x0 + 0.2, (x0 + x1) / 2, x1 - 0.2], zs = [z0 + 0.2, z1 - 0.2];
   for (const x of xs) for (const z of zs) { k.box(C.surf, x, y, z, 0.36, H, 0.36, { tint: C.tint, bevel: 0.02, draw: { max: [0, -0.03, 0] } }); if (x === xs[2]) for (const [a, b] of [[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]] as const) pole(k, paint("rust"), [x + a, y + H, z + b], [x + a * 1.8, y + H + 0.9, z + b * 1.4], 0.015); }
-  for (const z of zs) beam(k, C, [x0, y + H - 0.16, z], [x1, y + H - 0.16, z], 0.3, 0.32, true); for (const x of xs) beam(k, C, [x, y + H - 0.16, z0], [x, y + H - 0.16, z1], 0.3, 0.32, true); k.slab(C.surf, x0 - 0.15, xs[1]! + 0.4, y + H, y + H + 0.16, z0 - 0.15, z1 + 0.15, { tint: C.tint, bevel: 0.02 });
+  for (const z of zs) beam(k, C, [x0, y + H - 0.16, z], [x1, y + H - 0.16, z], 0.3, 0.32, true); // The crossbeams sit within the depth of the main beams.
+  for (const x of xs) k.box(C.surf, x, y + H - 0.16 - 0.32 / 2, (z0 + z1) / 2, 0.3, 0.32, z1 - z0,
+    { yaw: 0, pitch: -0, tint: C.tint, solid: true, bevel: 0, draw: { min: [0, 0.006, 0], max: [0, -0.006, 0] } }); k.slab(C.surf, x0 - 0.15, xs[1]! + 0.4, y + H, y + H + 0.16, z0 - 0.15, z1 + 0.15, { tint: C.tint, bevel: 0.02 });
   for (let i = 0; i < 4; i++) k.slab("blocks", x0 + 0.4, xs[1]! - 0.2 - i * 0.5, y + i * 0.24, y + (i + 1) * 0.24, z1 - 0.3, z1 - 0.1, { bevel: 0.01, tint: 0xd0c8c0 });
 }
 /** An attic on the bit of a block that still has walls: a tall tiled gable, or a tin box with a water tank on it. */

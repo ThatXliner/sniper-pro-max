@@ -9,6 +9,7 @@ import { clamp, hash, limb, mix, noise, skin, smooth } from "../../parts/mesh";
 import { duck } from "../../parts/odds";
 import { rail, stairs } from "../../parts/ways";
 import { flat } from "../../shapes";
+import { drawBoxes } from "./joints";
 import { hung } from "./rooms";
 import { spill, teeth, type Height } from "./rubble";
 
@@ -46,7 +47,8 @@ export function flats(k: Kit, f: Flats) {
   for (let i = 1; i < 4; i++) {
     const s: SurfaceId = i === 3 ? "tarRoof" : "parquet", y = tops[i]!, n = 18; for (let j = 0; j < n; j++) { const a = mix(x0 + T, x1 - T, j / n), b = mix(x0 + T, x1 - T, (j + 1) / n), c = (a + b) / 2, whole = i < 3 && (west ? c < gone[0] : c > gone[1]), e = whole ? z0 + T : edge(i, c); k.slab(s, a, b, y - 0.06, y, e, z2, { bevel: 0, tint: i === 3 ? 0xe8e0d8 : 0xd8c0a4 }); k.slab("limewash", a, b, y - 0.26, y - 0.06, e + 0.14 * k.rand(), z2, { bevel: 0, tint: 0xe0d4c8 }); if (!whole && j % 2) beam(k, paint("wood", 0x8a6a50), [c, y - 0.1, e + 0.4], [c, y - 0.12 - 0.25 * k.rand(), e - 0.35 - 0.9 * k.rand()], 0.12, 0.18); }
     for (const [a, b] of [[x0 + T, w0], [w1, x1 - T]] as const) { k.slab(s, a, b, y - 0.26, y, z2, z1 - T, { bevel: 0, tint: i === 3 ? 0xe8e0d8 : 0xd8c0a4 }); }
-    stairs(k, sx, tops[i - 1]!, zs, west ? "x+" : "x-", 1.36, H, { kind: "open", above: i > 1, m: paint("woodLight", 0xc8a888) }); rail(k, [w0, y, z2 - 0.03], [w1, y, z2 - 0.03], "wood"); /* the next flight goes over this end of the well, so only the roof has a rail across it */ if (i === 3) rail(k, [well[0], y, z2], [well[0], y, z1 - T], "wood");
+    stairs(k, sx, tops[i - 1]!, zs, west ? "x+" : "x-", 1.36, H, { kind: "open", above: i > 1, hideStringerEnd: true, m: paint("woodLight", 0xc8a888) }); rail(k, [w0, y, z2 - 0.03], [w1, y, z2 - 0.03], "wood"); /* the next flight goes over this end of the well, so only the roof has a rail across it */ if (i === 3) drawBoxes(k, (s, _x, _y, z, w) => s === "wood" && z === z2 && w === 0.09
+      ? { min: [0.006, 0, 0], max: [-0.006, 0, 0] } : undefined, () => rail(k, [well[0], y, z2], [well[0], y, z1 - T], "wood"));
   }
   // the roof has a parapet where there's still a wall under it
   k.wall(m.surf, "x", z1 - T / 2, x0, x1, tops[3]!, tops[3]! + 0.9, T, [], { tint: m.tint }); k.slab("limewash", x0 - 0.06, x1 + 0.06, tops[3]! + 0.9, tops[3]! + 1, z1 - T - 0.06, z1 + 0.06, { tint: 0xe8dccb }); for (const x of [x0 + T / 2, x1 - T / 2]) for (let j = 0; j < 6; j++) k.box(m.surf, x, tops[3]!, z1 - 0.5 - j, T, j < 3 ? 0.95 : 0.95 - (j - 2) * k.rand(0.1, 0.24), 1, { bevel: 0, tint: m.tint }); k.box("oldBrick", west ? x1 - 2.2 : x0 + 2.2, tops[3]!, z1 - 1, 1.6, 1.9, 0.8, {}); for (const e of [-0.4, 0.4]) k.cyl("terracotta", (west ? x1 - 2.2 : x0 + 2.2) + e, tops[3]! + 1.9, z1 - 1, 0.17, 0.13, 0.5, 10, { solid: false });

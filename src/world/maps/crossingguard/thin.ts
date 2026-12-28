@@ -3,6 +3,7 @@ import type { Kit } from "../../kit";
 import { IRON } from "../../parts/forms";
 import { sizes, squeeze } from "../../parts/hand";
 import type { SurfaceId } from "../../surfaces";
+import { repeatPost, trimDraw } from "./joints";
 
 export interface Thin { min: readonly number[]; max: readonly number[]; /** which way the sun is, which still needs the faces it lands on */ sun: readonly number[]; /** houses: x from and to, z from and to, and how thick their walls are. What's flat against a wall has its back to it */ houses: readonly (readonly [number, number, number, number, number])[]; /** the highest floor at or under this spot. Null where nothing goes */ floor: (x: number, y: number, z: number) => number | null }
 /** Lower than anybody's eyes get, sliding included. */
@@ -12,9 +13,12 @@ const WORTH: readonly SurfaceId[] = ["enamel", "wood", "limewash", "woodLight", 
 
 /** Boxes get square edges where a rounded one would never show: across the wall round the map, and on bars so thin the rounding is a centimetre and a half. Feet and the bake always had square ones. Of the square ones, only the sides that show are drawn. */
 export function square(k: Kit, x0: number, x1: number, z1: number) {
-  const box = k.box.bind(k); k.box = (s, x, y, z, w, h, d, o = {}) => {
+  const box = k.box.bind(k), batches = k.batches, posts = new Set<string>(); k.box = (s, x, y, z, w, h, d, o = {}) => {
     const far = Math.abs(z) > z1 || x < x0 || x > x1, plain = o.bevel === 0 || far || Math.min(o.bevel ?? 0.025, w / 4, h / 4, d / 4) < (s === "enamel" || Math.min(w, h, d) * 6 < Math.max(w, h, d) ? 0.0165 : 0.0105);
-    box(s, x, y, z, w, h, d, plain && o.bevel !== 0 ? { ...o, bevel: 0 } : o); if (!plain || o.yaw || o.pitch || o.roll) return;
+    const draw = trimDraw(s, w, h, d, o);
+    box(s, x, y, z, w, h, d, draw || (plain && o.bevel !== 0) ? { ...o, bevel: plain ? 0 : o.bevel, draw: draw ?? o.draw } : o);
+    if (k.batches === batches && repeatPost(posts, s, x, y, z, w, h, d, o)) { without(k, s, 0b111111); return; }
+    if (!plain || o.yaw || o.pitch || o.roll) return;
     const thinX = w < d, bar = !o.solid && Math.min(w, d) < 0.1; let drop = 0;
     // the dark behind a shut window is packed in between the glass and the room
     if (o.tint === 0x333333 && Math.min(w, d) < 0.4 && o.bevel === 0) drop |= thinX ? 0b111100 : 0b001111;
