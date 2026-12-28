@@ -27,6 +27,15 @@ export class Hud {
   private tape = el("tape"); private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<p><b></b><small></small></p><u><s></s><i></i></u>"); private life = 1; private score = el("score"); private kit = el("kit"); private buzz = el("buzz"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private back = el("back"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private speedo = el("speedo"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE); private coachEl = el("coach");
   private pool: HTMLElement[] = []; private pins: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
   constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.aims, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.finale, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.buzz, this.hp, this.speedo, this.hint, this.coachEl, this.dead, this.back, this.picker, this.board); this.picker.inert = true; }
+  private ticker = el("fps"); private lapse = 0; private frames = 0; private shown = false;
+  /** Frame rate from real frame times, rewritten twice a second and only while it's on, so it costs the DOM nothing in between. */
+  fps(raw: number, on: boolean) {
+    if (on !== this.shown) { this.shown = on; this.ticker.style.display = on ? "" : "none"; this.lapse = this.frames = 0; if (on && !this.ticker.isConnected) this.root.append(this.ticker); }
+    if (!on) return;
+    this.lapse += raw; this.frames++;
+    if (this.lapse < 0.5) return;
+    this.ticker.textContent = `${Math.round(this.frames / this.lapse)} fps · ${(this.lapse / this.frames * 1000).toFixed(1)} ms`; this.lapse = this.frames = 0;
+  }
   private set(k: string, e: Element, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
   private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
   reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.finale.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
