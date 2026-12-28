@@ -1,7 +1,7 @@
 /** Tidies up what the shared parts have drawn: ground that shows through floors, faces nobody can see, and paint that reads as the wrong thing. Only the picture changes. */
 import type { Batch, Kit } from "../../kit";
 import type { V2, V3 } from "../../parts/mesh";
-import { batch } from "../../parts/mesh";
+import { batch, cross, unit } from "../../parts/mesh";
 import { sizes, squeeze } from "../../parts/hand";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
 
@@ -48,17 +48,17 @@ export function strip<T>(k: Kit, only: SurfaceId, make: () => T, gone: (a: V3, b
   idx.length = w; squeeze(b, was[0], was[1]); return out;
 }
 /** `strip` on every surface but ground, by the middle of each triangle. */
-export function pick<T>(k: Kit, make: () => T, gone: (p: V3, n: V3) => boolean): T {
+export function pick<T>(k: Kit, make: () => T, gone: (p: V3, n: V3, /** which way it really faces: a chamfer goes by the normal of the side it's on */ face: () => V3) => boolean): T {
   const was = sizes(k), out = make(), p: V3 = [0, 0, 0], n: V3 = [0, 0, 0];
   for (const [s, b] of k.batches) { const [v0, i0] = was.get(s) ?? [0, 0], { idx, pos, nor } = b; if (b.fade || idx.length === i0) continue; let w = i0;
-    for (let i = i0; i < idx.length; i += 3) { const u = idx[i]! * 3, v = idx[i + 1]! * 3, q = idx[i + 2]! * 3; for (let j = 0; j < 3; j++) { p[j] = (pos[u + j]! + pos[v + j]! + pos[q + j]!) / 3; n[j] = nor[u + j]!; } if (gone(p, n)) continue; for (let j = 0; j < 3; j++) idx[w++] = idx[i + j]!; }
+    for (let i = i0; i < idx.length; i += 3) { const u = idx[i]! * 3, v = idx[i + 1]! * 3, q = idx[i + 2]! * 3; for (let j = 0; j < 3; j++) { p[j] = (pos[u + j]! + pos[v + j]! + pos[q + j]!) / 3; n[j] = nor[u + j]!; } if (gone(p, n, () => unit(cross([pos[v]! - pos[u]!, pos[v + 1]! - pos[u + 1]!, pos[v + 2]! - pos[u + 2]!], [pos[q]! - pos[u]!, pos[q + 1]! - pos[u + 1]!, pos[q + 2]! - pos[u + 2]!])))) continue; for (let j = 0; j < 3; j++) idx[w++] = idx[i + j]!; }
     if (w < idx.length) { idx.length = w; squeeze(b, v0, i0); } }
   return out;
 }
 /** Builds a wall in pieces along a straight line, without what only the pieces see of each other, or their undersides. */
-export function wallAlong(k: Kit, line: readonly V2[], make: () => void) {
+export function wallAlong(k: Kit, line: readonly V2[], make: () => void, /** its stones stand far enough apart to see their chamfers */ apart = false) {
   const a = line[0]!, b = line[line.length - 1]!, L = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L] as const;
-  pick(k, make, (p, n) => { if (n[1] < -0.3) return true; if (Math.abs(n[0] * d[0] + n[2] * d[1]) < 0.93) return false; const t = (p[0] - a[0]) * d[0] + (p[2] - a[1]) * d[1]; return t > 0.12 && t < L - 0.12; });
+  pick(k, make, (p, n, face) => { if (n[1] < -0.3) return true; if (Math.abs(n[0] * d[0] + n[2] * d[1]) < 0.93) return false; const f = apart ? face() : n; if (f[1] > -0.3 && Math.abs(f[0] * d[0] + f[2] * d[1]) < 0.93) return false; const t = (p[0] - a[0]) * d[0] + (p[2] - a[1]) * d[1]; return t > 0.12 && t < L - 0.12; });
 }
 /** Builds a house with dressed stones at its corners, without the side of each stone that lies on the next and is turned from the eye. */
 export const quoined = <T>(k: Kit, [x0, x1, z0, z1]: readonly [number, number, number, number], y: number, top: number, make: () => T): T => pick(k, make, (p, n) => Math.min(Math.abs(p[0] - x0), Math.abs(p[0] - x1)) < 0.54 && Math.min(Math.abs(p[2] - z0), Math.abs(p[2] - z1)) < 0.54 && p[1] < top && (p[0] < x0 || p[0] > x1 || p[2] < z0 || p[2] > z1) && (p[1] > y + 1.8 ? n[1] > 0.3 : n[1] < -0.3));
@@ -76,6 +76,25 @@ export function repaint(k: Kit, from: SurfaceId, to: SurfaceId) {
   const a = k.batches.get(from); if (!a) return; const b = batch(k, to), base = b.pos.length / 3, f = surfaceOf(from).tile / surfaceOf(to).tile;
   for (const v of a.pos) b.pos.push(v); for (const v of a.nor) b.nor.push(v); for (const v of a.col) b.col.push(v); for (const v of a.uv) b.uv.push(v * f); for (const v of a.idx) b.idx.push(v + base); if (b.fade) for (let i = 0; i < a.pos.length / 3; i++) b.fade.push(2); k.batches.delete(from);
 }
+/** Those faces on one surface that the test picks go over to another, in the colour given. */
+export function regrain(k: Kit, from: SurfaceId, to: SurfaceId, tint: V3, which: (p: V3, n: V3) => boolean) {
+  const a = k.batches.get(from); if (!a) return; const b = batch(k, to), f = surfaceOf(from).tile / surfaceOf(to).tile, { idx, pos, nor, uv } = a; let w = 0;
+  for (let i = 0; i < idx.length; i += 3) {
+    const t = [idx[i]!, idx[i + 1]!, idx[i + 2]!], q = t[0]! * 3; if (!which([0, 1, 2].map((j) => (pos[t[0]! * 3 + j]! + pos[t[1]! * 3 + j]! + pos[t[2]! * 3 + j]!) / 3) as V3, [nor[q]!, nor[q + 1]!, nor[q + 2]!])) { for (const v of t) idx[w++] = v; continue; }
+    for (const v of t) { b.idx.push(b.pos.length / 3); for (let j = 0; j < 3; j++) { b.pos.push(pos[v * 3 + j]!); b.nor.push(nor[v * 3 + j]!); b.col.push(tint[j]!); } b.uv.push(uv[v * 2]! * f, uv[v * 2 + 1]! * f); if (b.fade) b.fade.push(2); }
+  } idx.length = w;
+}
+/** Where two faces of the parts lie in one plane and would flicker, the one on `s` through each of these points goes 4 mm into what it belongs to. */
+export function settle(k: Kit, spots: readonly (readonly [SurfaceId, readonly V3[]])[]) {
+  for (const [s, at] of spots) { const b = k.batches.get(s); if (!b) continue; const { pos, idx } = b, left = new Set(at);
+    for (let i = 0; i < idx.length && left.size; i += 3) { const u = idx[i]! * 3, v = idx[i + 1]! * 3, w = idx[i + 2]! * 3, ux = pos[u]!, uy = pos[u + 1]!, uz = pos[u + 2]!;
+      for (const p of left) { let near = true; for (let j = 0; near && j < 3; j++) { const c = p[j]!, d = pos[u + j]!, e = pos[v + j]!, f = pos[w + j]!; near = !((d < c - 0.002 && e < c - 0.002 && f < c - 0.002) || (d > c + 0.002 && e > c + 0.002 && f > c + 0.002)); } if (!near) continue;
+        const n = unit(cross([pos[v]! - ux, pos[v + 1]! - uy, pos[v + 2]! - uz], [pos[w]! - ux, pos[w + 1]! - uy, pos[w + 2]! - uz])); if (Math.abs((p[0] - ux) * n[0] + (p[1] - uy) * n[1] + (p[2] - uz) * n[2]) > 0.0009) continue; const X = Math.abs(n[0]) > 0.7 ? 1 : 0, Y = Math.abs(n[1]) > 0.7 ? 2 : X ? 2 : 1, side = (c: number, d: number) => (pos[d + X]! - pos[c + X]!) * (p[Y]! - pos[c + Y]!) - (pos[d + Y]! - pos[c + Y]!) * (p[X]! - pos[c + X]!), A = side(u, v), B = side(v, w), C = side(w, u);
+        if (Math.min(A, B, C) < -1e-6 && Math.max(A, B, C) > 1e-6) continue; left.delete(p);
+        // and the other half of its square with it
+        const all = new Set([u, v, w]); for (let j = Math.max(0, i - 3); j < Math.min(idx.length, i + 6); j += 3) { const o = [idx[j]! * 3, idx[j + 1]! * 3, idx[j + 2]! * 3]; if (o.filter((c) => all.has(c)).length > 1) for (const c of o) all.add(c); } for (const c of all) for (let j = 0; j < 3; j++) pos[c + j]! -= n[j]! * 0.004; break; } }
+  }
+}
 /** For `pare`: the underside of loose stones and copings, and the edge that rounds it off. */
 export const below = (_x: number, y: number) => y < -0.3;
 /** The specks that close the corners of a chamfer a centimetre and a half wide: smaller than a pixel from two paces, and eight to a stone. */
@@ -83,3 +102,23 @@ export function specks(k: Kit, on: readonly SurfaceId[]) {
   for (const s of on) { const b = k.batches.get(s); if (!b || b.fade) continue; const { idx, pos } = b, d = (u: number, v: number) => (pos[u]! - pos[v]!) ** 2 + (pos[u + 1]! - pos[v + 1]!) ** 2 + (pos[u + 2]! - pos[v + 2]!) ** 2, most = 0.0215 ** 2; let w = 0;
     for (let i = 0; i < idx.length; i += 3) { const x = idx[i]! * 3, y = idx[i + 1]! * 3, z = idx[i + 2]! * 3; if (d(x, y) < most && d(y, z) < most && d(x, z) < most) continue; idx[w++] = idx[i]!; idx[w++] = idx[i + 1]!; idx[w++] = idx[i + 2]!; } idx.length = w; }
 }
+/** Faces that lie on top of another within a millimetre and would flicker from across the map: a point on each, for `settle`. `tools/flicker.ts` finds them. */
+export const TWICE: Parameters<typeof settle>[1] = [
+  ["blocks", [[-25.675, 4.627, -13.219], [-21.944, 4.528, -9.925], [-21.524, 5.036, -9.925], [-20.474, 5.043, -9.925], [-20.071, 4.531, -9.925], [-16.325, 4.625, -22.198], [-16.325, 4.627, -20.619], [-16.325, 5.038, -21.832], [-16.325, 5.061, -20.958], [-14.883, 10.8, -12.34], [-14.532, 5.55, -10.576], [-14.532, 9.75, -10.576], [-12.626, 4.5, -9.555], [-12.626, 8.7, -9.555], [-12.455, 3.45, -12.891], [-11.555, 7.65, -12.174]]],
+  ["cloth", [[-11.532, 3.257, -56.381], [-11.513, 3.257, -56.314], [-1.088, 1.866, -24.252], [-1.058, 1.866, -24.329], [-0.954, 1.862, -24.328]]],
+  ["enamel", [[-29.36, 6.525, -56.24], [-29.32, 6.525, -56.24], [-1.31, 10.183, 46.97], [1.31, 10.183, 46.97], [2.94, 6.425, -68.18], [2.94, 6.425, -68.14], [18.75, 3.95, -55.925], [20.844, 4.241, -55.953], [20.864, 4.326, -55.935], [20.979, 3.93, -55.925]]],
+  ["greyRock", [[-28.623, 3.416, -22.001], [-28.36, 3.422, -11.996], [-13.455, 3.421, -22.969], [-13.316, 3.42, -22.983], [-13.085, 3.42, -18.388]]],
+  ["limewash", [[-13.68, 8.362, 50.512], [-5.488, 8.362, 59.68], [-1.843, 3.9, -46.55], [-1.843, 3.9, -43.85], [-1.678, 4.273, -46.55], [-1.678, 4.273, -43.85], [-0.619, 8.365, 48.32], [0.823, 9.26, 47.932], [1.713, 4.292, -46.55], [1.713, 4.292, -43.85], [1.849, 3.905, -46.55], [1.849, 3.905, -43.85]]],
+  ["ochre", [[-13.68, 14.744, 53.002], [-12.873, 14.9, 53.009], [-12.38, 14.744, 53.002], [22.3, 6.963, -59.29], [22.793, 7.7, -59.293], [23.5, 6.963, -59.29]]],
+  ["paint", [[-4.497, 7.802, 56.197], [1.995, 7.934, 59.627], [5.497, 7.804, 53.387], [5.704, 8.367, 55.596]]],
+  ["parquet", [[-13.037, 12.541, 53.972]]],
+  ["sandstone", [[-14.226, 3.92, 15.685], [-14.091, 3.92, 15.633], [25.775, 3.92, 15.685], [25.909, 3.92, 15.633]]],
+  ["wood", [[-39.805, 6.825, 46.06], [-39.715, 6.825, 46.06], [-4.666, 8.2, 57.721], [-4.666, 11.6, 51.121], [-4.534, 8.2, 50.279], [-4.532, 7.201, 49.725], [-4.532, 7.201, 51.075], [-4.532, 7.201, 56.925], [-4.532, 7.201, 58.275], [-4.532, 10.601, 50.325], [-4.532, 10.601, 51.675], [-4.066, 4.6, -62.279], [-3.933, 3.361, -61.725], [-3.933, 3.601, -63.075], [-1.877, 7.034, 48.44], [5.534, 11.6, 54.721], [5.668, 7.201, 50.725], [5.668, 7.201, 52.075], [5.668, 10.601, 53.925], [5.668, 10.601, 55.275], [16.027, 3.785, -56.52], [24.09, 0.397, -4.366], [24.09, 0.397, -3.452], [25.91, 0.397, -3.452]]],
+  ["blocks", [[-25.675, 4.625, -14.798]]],
+  ["cloth", [[-1.059, 1.862, -24.33]]],
+  ["enamel", [[20.969, 4.134, -55.935]]],
+  ["limewash", [[-1.678, 4.273, -46.546], [-1.678, 4.273, -43.854], [1.849, 3.905, -46.546], [1.849, 3.905, -43.854]]],
+  ["wood", [[-4.668, 7.088, 49.725], [-4.668, 7.088, 51.075], [-4.668, 7.088, 56.925], [-4.668, 7.088, 58.275], [-4.668, 10.488, 50.325], [-4.068, 3.486, -63.075], [-4.068, 3.486, -61.725], [5.532, 10.488, 53.925], [24.094, 0.373, -2.637], [24.094, 0.397, -3.148], [25.906, 0.397, -3.148], [25.906, 0.397, -2.541]]],
+  ["enamel", [[20.969, 3.814, -55.935]]],
+  ["enamel", [[20.864, 3.686, -55.935]]],
+];
