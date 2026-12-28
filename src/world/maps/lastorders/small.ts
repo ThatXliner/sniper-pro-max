@@ -59,3 +59,10 @@ export function hose(g: Kit, part: DrinkPart, pts: readonly V3[], r: number, seg
     if (o.ends) for (const [i, d] of [[0, -1], [n - 1, 1]] as const) { const v = b.pos.length / 3, w = dir(i), m: V3 = [w[0] * d, w[1] * d, w[2] * d]; for (let j = 0; j < seg; j++) { const q = (base + i * seg + j) * 3; b.pos.push(b.pos[q]!, b.pos[q + 1]!, b.pos[q + 2]!); b.nor.push(...m); b.uv.push(0, 0); b.col.push(...c); } for (let j = 1; j < seg - 1; j++) b.idx.push(v, v + (d > 0 ? j : j + 1), v + (d > 0 ? j + 1 : j)); }
   }, o.lit);
 }
+
+/** Cloth that lies on something: a real weave, and a colour at each corner. The `drinks` sheet lets dust settle on whatever looks up, which is right for a bottle and wrong for a rug. */
+export function woven(g: Kit, pts: readonly V3[], n: V3, tint: number | readonly number[]) {
+  const back = dot(cross(sub(pts[1]!, pts[0]!), sub(pts[2]!, pts[0]!)), n) < 0, order = pts.map((_, i) => (back ? pts.length - 1 - i : i)), P = order.map((i) => pts[i]!), flat = Math.abs(n[1]) > 0.5;
+  g.poly("cloth", P, n, P.map((p): V2 => (flat ? [p[0], p[2]] : [p[0] + p[2], p[1]])), 0xffffff, false, false);
+  const b = batch(g, "cloth"), from = b.col.length - P.length * 3; order.forEach((i, at) => rgb(typeof tint === "number" ? tint : tint[i]!).forEach((c, j) => { b.col[from + at * 3 + j] = c; }));
+}

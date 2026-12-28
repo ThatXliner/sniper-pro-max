@@ -1,10 +1,10 @@
 import type { Kit } from "../../kit";
 import { beam, on, paint, prism, sign, spot, yawOf, type Face, type V2, type V3 } from "../../parts/forms";
-import { blend, instead, luck, near, type Luck } from "../../parts/hand";
-import { rgb } from "../../parts/mesh";
+import { instead, luck, near, type Luck } from "../../parts/hand";
 import { drink, nuts } from "./bar";
 import { chalk } from "./neon";
-import { at, block, face, hose, on2, round } from "./small";
+import { at, block, face, hose, on2, round, woven } from "./small";
+import { cushion } from "./rooms";
 import { porthole } from "./street";
 
 /** Rooms to sleep in, one bed each, bolted to the corner of a block and up past its roof. Each sticks out as much as it likes, so there's a way up. */
@@ -31,8 +31,8 @@ export function roofBar(k: Kit, x0: number, x1: number, z0: number, z1: number, 
   k.cable([x0 + 0.2, y + 2.3, z0 + 0.3], [x1 - 0.8, y + 2.5, z1 - 0.3], 0.2, 0.012); instead(k, () => { for (let i = 1; i < 6; i++) k.cyl("lampWarm", x0 + 0.2 + ((x1 - x0 - 1) * i) / 6, y + 2.12 + i * 0.03, z0 + 0.3 + ((z1 - z0 - 0.6) * i) / 6, 0.05, 0.04, 0.1, 8, { solid: false }); }, (g) => {
     const l = luck([x0, y, z0], 52); for (let i = 1; i < 6; i++) { const t = i / 6, p: V3 = [x0 + 0.2 + (x1 - x0 - 1) * t, y + 2.3 + 0.2 * t - 0.8 * t * (1 - t) - 0.012, z0 + 0.3 + (z1 - z0 - 0.6) * t]; round(g, "matt", p, [[0.02, -0.05], [0.024, -0.02], [0.014, 0.005]], { seg: 8, tint: 0x1c1a18 }); round(g, "plain", p, [[0, -0.17], [0.03, -0.155], [0.045, -0.12], [0.036, -0.08], [0.02, -0.05]], { seg: 10, tint: l.pick([0xffc070, 0xffb060, 0xff9a50]) }, 7); }
     // a mat, a low table made of a crate lid, cushions and what's left of last night
-    const cx = (x0 + x1) / 2 - 0.25, cz = (z0 + z1) / 2, m = at([cx, y, cz], 0.06), up: V3 = [0, 1, 0], mat = (a: number, b: number, h: number) => [m.put([-a, h, b]), m.put([a, h, b]), m.put([a, h, -b]), m.put([-a, h, -b])]; face(g, mat(1.12, 0.92, 0.008), up, 0x6a5a34, 1, "matt"); face(g, mat(1.04, 0.84, 0.0095), up, 0xb8a468, 1, "matt"); for (let i = 0; i < 9; i++) face(g, [m.put([-1.04, 0.0105, -0.8 + i * 0.2]), m.put([1.04, 0.0105, -0.8 + i * 0.2]), m.put([1.04, 0.0105, -0.785 + i * 0.2]), m.put([-1.04, 0.0105, -0.785 + i * 0.2])], up, 0x8c7a48, 1, "matt");
-    for (const [x, z, t] of [[-0.62, 0.5, tints[0]!], [0.55, 0.56, 0x3a6a78], [0.66, -0.42, tints[1]!], [-0.58, -0.5, 0xd8a040]] as const) { const q = m.put([x + l(-0.08, 0.08), 0.01, z + l(-0.08, 0.08)]), c = near(l, t, 0.1); round(g, "matt", q, [[0.19, 0], [0.235, 0.035], [0.22, 0.07], [0.13, 0.095], [0.02, 0.078], [0, 0.074]], { seg: 16, yaw: l(0, 6), tint: (_, j) => rgb(j === 1 ? blend(c, 0xffffff, 0.25) : j > 3 ? blend(c, 0, 0.4) : c) }); }
+    const cx = (x0 + x1) / 2 - 0.25, cz = (z0 + z1) / 2, m = at([cx, y, cz], 0.06), up: V3 = [0, 1, 0], mat = (a: number, b: number, h: number) => [m.put([-a, h, b]), m.put([a, h, b]), m.put([a, h, -b]), m.put([-a, h, -b])]; woven(g, mat(1.12, 0.92, 0.008), up, 0x6a5a34); woven(g, mat(1.04, 0.84, 0.0095), up, 0xb8a468); for (let i = 0; i < 9; i++) face(g, [m.put([-1.04, 0.0105, -0.8 + i * 0.2]), m.put([1.04, 0.0105, -0.8 + i * 0.2]), m.put([1.04, 0.0105, -0.785 + i * 0.2]), m.put([-1.04, 0.0105, -0.785 + i * 0.2])], up, 0x8c7a48, 1, "matt");
+    for (const [x, z, t] of [[-0.62, 0.5, tints[0]!], [0.55, 0.56, 0x3a6a78], [0.66, -0.42, tints[1]!], [-0.58, -0.5, 0xd8a040]] as const) { const q = m.put([x + l(-0.08, 0.08), 0.01, z + l(-0.08, 0.08)]), c = near(l, t, 0.1); cushion(g, q, c, l); }
     block(g, m, 0, 0.1, 0, 0.62, 0.03, 0.44, 0x8a5a38, { part: "gloss", skip: "" }); for (const e of [-1, 1]) block(g, m, e * 0.24, 0.01, 0, 0.04, 0.09, 0.38, 0x5a3622, { part: "gloss" }); drink(g, m.put([-0.16, 0.131, 0.08]), l); drink(g, m.put([0.19, 0.131, -0.06]), l); nuts(g, on2(m, [0.02, 0.131, 0.12]), l);
   }); k.lamp([(x0 + x1) / 2, y + 1.8, (z0 + z1) / 2], 0xffb070, 14, 7);
 }

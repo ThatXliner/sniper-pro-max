@@ -21,7 +21,7 @@ export function puddle(g: Kit, x: number, z: number, a: number, b: number) {
     const tilt = (v: number, m: number): V3 => { const q: V3 = [Math.cos(v) * m, 1, Math.sin(v) * m], L = Math.hypot(...q); return [q[0] / L, q[1] / L, q[2] / L]; };
     for (let i = 0; i < n; i++) { const t = T[i]!, u = T[(i + 1) % n]!; g.poly("glass", [[cx, y, cz], P(t, 0.72, y), P(u, 0.72, y)], [up, tilt(t, 0.05), tilt(u, 0.05)], [uv, uv, uv], 0xffffff, false, false); g.poly("glass", [P(t, 0.72, y), P(t, 0.975, y), P(u, 0.975, y), P(u, 0.72, y)], [tilt(t, 0.05), tilt(t, 0.2), tilt(u, 0.2), tilt(u, 0.05)], [uv, uv, uv, uv], 0xffffff, false, false); g.poly("glass", [P(t, 0.975, y), P(t, 1, 0.001), P(u, 1, 0.001), P(u, 0.975, y)], [tilt(t, 0.2), tilt(t, 0.7), tilt(u, 0.7), tilt(u, 0.2)], [uv, uv, uv, uv], 0xe0dcdc, false, false); }
   };
-  blot(x, z, a, b, 40); for (let i = 0; i < 3; i++) { const t = l(0, 6.28), f = l(1.05, 1.3), r = l(0.06, 0.2); blot(x + Math.cos(t) * a * f, z + Math.sin(t) * b * f, r, r * l(0.6, 1.3), 14); }
+  blot(x, z, a, b, 30); for (let i = 0; i < 3; i++) { const t = l(0, 6.28), f = l(1.05, 1.3), r = l(0.06, 0.2); blot(x + Math.cos(t) * a * f, z + Math.sin(t) * b * f, r, r * l(0.6, 1.3), 8); }
 }
 /** A cast iron lid: a rim round it, bars across, and two holes for the hook. */
 export function manhole(g: Kit, x: number, z: number) {
@@ -55,7 +55,7 @@ export function sandwich(g: Kit, s: Spot, lines: readonly string[], draw: (text:
     for (const x of [-W + 0.015, W - 0.015]) block(g, f, x, 0, 0.004, 0.034, 0.92, 0.03, wood, { part: "gloss", foot: 0.55 }); for (const [y, h] of [[0.1, 0.05], [0.87, 0.04]] as const) block(g, f, 0, y, 0.004, W * 2 - 0.05, h, 0.026, wood, { part: "gloss", skip: "x+x-" });
     for (const x of [-0.17, 0.17]) block(g, f, x, 0.905, -0.012, 0.05, 0.024, 0.03, 0xb09050, { part: "metal", skip: "" });
     // half rubbed out, and written over
-    mark2(g, f, -0.02, 0.44, 0.44, 0.3); lines.forEach((t, i) => draw(t, 0, 0.7 - i * 0.135, i ? 0.075 : 0.1, (u, v) => f.put([u, v + u * 0.03, 0.0145]), n, i === 1 ? 0xf0d070 : 0xe8ece8)); const U = (a: number, b: number) => f.put([a, b, 0.0145]); for (const [x, y, w] of [[0, 0.655, 0.36], [0.03, 0.245, 0.2]] as const) face(g, [U(x - w / 2, y), U(x + w / 2, y + 0.014), U(x + w / 2, y + 0.02), U(x - w / 2, y + 0.005)], n, 0xd86a5a, 1, "matt");
+    mark2(g, f, -0.02, 0.44, 0.44, 0.3); lines.forEach((t, i) => draw(t, 0, 0.7 - i * 0.135, Math.min(i ? 0.075 : 0.1, 0.42 / (t.length * 0.95)), (u, v) => f.put([u, v + u * 0.03, 0.0145]), n, i === 1 ? 0xf0d070 : 0xe8ece8)); const U = (a: number, b: number) => f.put([a, b, 0.0145]); for (const [x, y, w] of [[0, 0.655, 0.36], [0.03, 0.245, 0.2]] as const) face(g, [U(x - w / 2, y), U(x + w / 2, y + 0.014), U(x + w / 2, y + 0.02), U(x - w / 2, y + 0.005)], n, 0xd86a5a, 1, "matt");
   }
   for (const x of [-W + 0.02, W - 0.02]) hose(g, "metal", [0, 0.25, 0.5, 0.75, 1].map((t) => s.put([x, 0.42 - Math.sin(t * Math.PI) * 0.07, mix(-0.15, 0.15, t)])), 0.005, 3, 0xa8aeb4);
 }
