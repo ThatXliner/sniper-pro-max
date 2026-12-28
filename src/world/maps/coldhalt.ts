@@ -58,7 +58,7 @@ function box(k: Kit): Built {
   // the lever frame
   for (let i = 0; i < 9; i++) { const z = 31.4 + i * 0.36; pole(k, paint("enamel", [0xb83a30, 0x2f5f8f, 0xf0ece0][i % 3]!), [11.7, 3.2, z], [11.6 + (i % 4 ? 0 : 0.3), 4.35, z], 0.022); k.box("enamel", 11.7, 3.2, z, 0.5, 0.16, 0.3, { solid: false, bevel: 0.02, tint: 0x33383c }); } pendant(k, 12.8, 6.1, 33.2, 0.4, 14);
   // outside steps, up to the door that looks down the line
-  landing(k, 10.6, 13.4, 3.2, 28.1, 29.4, { kind: "wood", rails: ["z0", "x1"], rail: "wood", legs: 0 }); stairs(k, 6.2, 0, 28.75, "x+", 1.2, 3.2, { kind: "open", m: paint("woodLight", 0xd0bca0), rails: [1, -1], rail: "wood", run: 4.4 });
+  landing(k, 10.6, 13.4, 3.2, 28.1, 29.4, { kind: "wood", rails: ["z0", "x1"], rail: "wood", legs: 0 }); stairs(k, 6.2, 0, 28.75, "x+", 1.2, 3.2, { kind: "open", hideStringerEnd: true, m: paint("woodLight", 0xd0bca0), rails: [1, -1], rail: "wood", run: 4.4 });
   snowHip(k, { ...spot, y: 6.4, pitch: 0.55, over: 0.6 }); icicles({ k, side: "x-", at: 10 }, 29, 37.6, 6.35, 0.6);
   return b;
 }

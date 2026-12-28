@@ -75,7 +75,7 @@ function lodge(k: Kit, st: Style, accent: number) {
     doors: [["z-", -9.5, 0, { w: 1.8 }], ["z-", 9.5, 0, { w: 1.8 }], ["z+", 0, 0, { w: 2.4 }], ["x+", 95.5], ["x-", 95.5], ["z-", 0, 1, { w: 2.4 }], ["z+", 9.5, 1]], windows: [["z-", 0], ["z-", -10.6, 1], ["z-", 10.6, 1]],
     stairs: [{ side: "x-", from: 104.9, toward: "-" }], walls: [["z", -5, [95.5]], ["z", 5, [95.5]], ["z", -5, [95.5], 1], ["z", 5, [95.5], 1]], dress: ["tavern", "bedroom"], chimneys: [[-8, 101], [9, 101]] });
   // out at the back, a stair down from upstairs
-  landing(k, 7.4, 12.4, DECK, 106, 107.8, { kind: "wood", rails: ["x1", "z1"], legs: LODGE }); stairs(k, 7.4 - UP * 1.42, LODGE, 106.9, "x+", 1.5, UP, { kind: "open", rails: [1], rail: "wood", m: paint("woodLight", 0xd8b890) });
+  landing(k, 7.4, 12.4, DECK, 106, 107.8, { kind: "wood", rails: ["x1", "z1"], legs: LODGE }); stairs(k, 7.4 - UP * 1.42, LODGE, 106.9, "x+", 1.5, UP, { kind: "open", hideStringerEnd: true, rails: [1], rail: "wood", m: paint("woodLight", 0xd8b890) });
   // the terrace in front
   for (const s of [-1, 1]) { k.slab("blocks", s > 0 ? 5.4 : -16, s > 0 ? 16 : -5.4, LODGE - 0.6, LODGE + 0.04, 83.4, 92, { bevel: 0, tint: 0xd4dae0, draw: { max: [0, -0.018, 0] } }); for (const [x, z] of [[8.4, 86], [12.8, 87.4]] as const) { k.prop("wooden_picnic_table", s * x, LODGE + 0.04, z, 0.2 * s); if (x > 9) umbrella(k, [s * (x + 0.1), LODGE + 0.04, z - 1.9], { tints: [accent, 0xf4eee0] }); } skis(k, [s * 13.2, LODGE + 0.04, 91.2], Math.PI); }
   for (const s of [-1, 1]) berm(k, land, [[s * 16.6, 91], [s * 17, 84], [s * 9, 82.4]], 1, 1.1);
@@ -96,7 +96,7 @@ function lift(k: Kit, accent: number) {
   // the station: a deck off the lodge's upstairs, a wheel, and a roof you can get onto
   landing(k, -5, 5, DECK, 78, 92, { kind: "wood", legs: LODGE - 0.3, rails: [] }); for (const s of [-1, 1]) { rail(k, [s * 4.95, DECK, 78], [s * 4.95, DECK, s > 0 ? 89.3 : 91.9], "wood"); }
   rail(k, [-1.5, DECK, 78.05], [1.5, DECK, 78.05], "wood"); for (const s of [-1, 1]) takeoff(k, [s * LINE - 0.9, 78.1], [s * LINE + 0.9, 78.1], DECK);
-  stairs(k, 5 + UP * 1.42, LODGE, 90.7, "x-", 1.5, UP, { kind: "open", rails: [1, -1], rail: "wood", m: paint("woodLight", 0xd8b890) });
+  stairs(k, 5 + UP * 1.42, LODGE, 90.7, "x-", 1.5, UP, { kind: "open", hideStringerEnd: true, rails: [1, -1], rail: "wood", m: paint("woodLight", 0xd8b890) });
   for (const s of [-1, 1]) for (const z of [81.4, 90.2]) { k.box("wood", s * 4.7, DECK, z, 0.26, 3.2, 0.26, { tint: 0xb88a5c }); beam(k, paint("wood", 0xb88a5c), [s * 4.7, DECK + 2.2, z], [s * 3.6, DECK + 3.1, z], 0.14); }
   k.slab("wood", -5.8, 5.8, DECK + 3.1, DECK + 3.3, 80.2, 90.6, { tint: 0xb88a5c, bevel: 0.03 }); k.slab("snow", -5.7, 5.7, DECK + 3.3, DECK + 3.56, 80.3, 90.5, { bevel: 0.1 }); icicles(k, [-5.7, DECK + 3.1, 80.22], [5.7, DECK + 3.1, 80.22], 26);
   bullwheel(k, 0, DECK + 2.6, 85.4, 2.78, accent, DECK + 3.1, 88); engine(k, 0, DECK, 88, accent, DECK + 3.1);
@@ -129,7 +129,7 @@ function hamlet(k: Kit, st: Style) {
     if (i < 1) item(k, "barrels", mx + 3.6, h.y, h.z0 - 0.05, Math.PI);
   }
   // steps up onto the lowest roof, by the woodshed
-  const w = HOUSES[0]; landing(k, 32, 35, w.y + 2.3, 39, 45, { kind: "wood", legs: 0 }); { const z = 48.4, y = land.y(33.5, z); stairs(k, 33.5, y, z, "z-", 1.5, w.y + 2.3 - y, { kind: "open", run: z - 45, rails: [-1], rail: "wood", m: paint("woodLight", 0xd8b890) }); } k.slab("snow", 32.3, 34.9, w.y + 2.28, w.y + 2.4, 39.1, 42, { bevel: 0.05 });
+  const w = HOUSES[0]; landing(k, 32, 35, w.y + 2.3, 39, 45, { kind: "wood", legs: 0 }); { const z = 48.4, y = land.y(33.5, z); stairs(k, 33.5, y, z, "z-", 1.5, w.y + 2.3 - y, { kind: "open", hideStringerEnd: true, run: z - 45, rails: [-1], rail: "wood", m: paint("woodLight", 0xd8b890) }); } k.slab("snow", 32.3, 34.9, w.y + 2.28, w.y + 2.4, 39.1, 42, { bevel: 0.05 });
   unseen(k, () => { for (let i = 0; i < 5; i++) pole(k, paint("wood"), [34.2, w.y + 0.16 + i * 0.28, 40.3], [34.2, w.y + 0.16 + i * 0.28, 41.8], 0.14, true, 7); }); logs(k, 34.32, w.y - 0.06, 40.3, 41.8, 6, 5);
   // the lane between the houses
   bulbs(k, [22, 9.2, 47], [16.5, 8.4, 50], 9, 0.5, 5); pole(k, paint("wood", 0x9a7a5c), at(16.5, 50, -0.3), [16.5, 8.6, 50], 0.09, true);
@@ -212,7 +212,7 @@ function middle(k: Kit) {
   signboard({ k, side: "x+", at: 7.5 }, "HALF WAY", 2.8, HUT + 2.75, 0.4, { board: paint("wood", 0x3a2c24) }); skis(k, [7.6, HUT, 2.6], Math.PI / 2, 8);
   // top of the run: the start hut, on a scaffold. Bottom: the finish
   const sy = land.sit(-62, 0, 3), S = sy + 2.4; landing(k, -66, -60, S, -3, 3, { kind: "wood", legs: sy - 0.6, rails: ["x0"] }); for (const e of [-1, 1]) { for (const [x0, x1] of e > 0 ? [[-66, -63.85], [-62.15, -60]] as const : [[-66, -60]] as const) rail(k, [x0, S, e * 2.95], [x1, S, e * 2.95], "wood"); k.box("wood", -65.6, S, e * 2.6, 0.18, 2.6, 0.18, { tint: 0xb88a5c }); k.box("wood", -61.6, S, e * 2.6, 0.18, 2.6, 0.18, { tint: 0xb88a5c }); } k.slab("snow", -66.4, -61, S + 2.6, S + 2.95, -3.3, 3.3, { bevel: 0.1 }); k.slab("wood", -65.7, -65.55, S, S + 2.6, -2.6, 2.6, { bevel: 0, tint: 0xd84a34 });
-  { const x1 = -54.2, y1 = land.y(x1, 0); prism(k, paint("snow"), "z", -1.7, 1.7, [[-60, S], [x1, y1 + 0.04], [x1, y1 - 0.8], [-60, y1 - 0.8]]); } for (const e of [-1, 1]) k.box("paint", -60.1, S, e * 1.5, 0.1, 1.1, 0.1, { tint: 0xd84a34 }); stairs(k, -63, land.y(-63, 6.6), 3 + 3.6, "z-", 1.5, S - land.y(-63, 6.6), { kind: "open", run: 3.6, rail: "wood", rails: [1], m: paint("woodLight", 0xd8b890) });
+  { const x1 = -54.2, y1 = land.y(x1, 0); prism(k, paint("snow"), "z", -1.7, 1.7, [[-60, S], [x1, y1 + 0.04], [x1, y1 - 0.8], [-60, y1 - 0.8]]); } for (const e of [-1, 1]) k.box("paint", -60.1, S, e * 1.5, 0.1, 1.1, 0.1, { tint: 0xd84a34 }); stairs(k, -63, land.y(-63, 6.6), 3 + 3.6, "z-", 1.5, S - land.y(-63, 6.6), { kind: "open", hideStringerEnd: true, run: 3.6, rail: "wood", rails: [1], m: paint("woodLight", 0xd8b890) });
   startGate(k, -60.1, S); coats(k, [-65.53, S + 1.8, 1.55], Math.PI / 2, 4); wallMap(k, [-65.53, S + 0.85, -1.2], Math.PI / 2, 1.9, 1.2); seen(k, (g) => g.poly("woodLight", [[-66.38, S + 2.594, -3.28], [-61.02, S + 2.594, -3.28], [-61.02, S + 2.594, 3.28], [-66.38, S + 2.594, 3.28]], [0, -1, 0], [[-66.38, -3.28], [-61.02, -3.28], [-61.02, 3.28], [-66.38, 3.28]], 0xf0d0a0, false, false));
   signboard({ k, side: "x+", at: -61 }, "START", 0, S + 2.68, 0.36, { board: paint("paint", 0xc8362c) });
   const fx = 40, fy = land.y(fx, 0); for (const e of [-1, 1]) { k.box("paint", fx, land.y(fx, e * 7) - 0.3, e * 7, 0.9, 5, 0.9, { tint: e > 0 ? 0xd8402c : 0x2f7fa8, bevel: 0.1 }); } k.box("paint", fx, fy + 4.3, 0, 0.8, 1.2, 14.8, { tint: 0xf4f0e8, bevel: 0.1 }); signboard({ k, side: "x-", at: fx - 0.4 }, "FINISH", 0, fy + 4.7, 0.6); signboard({ k, side: "x+", at: fx + 0.4 }, "FINISH", 0, fy + 4.7, 0.6);

@@ -29,7 +29,7 @@ export function siegeTower(k: Kit, p: V3, levels: number, o: { clad?: boolean; /
     const lane = (i: number) => (i % 2 ? 1 : -1), foot = (i: number) => (i % 2 ? -0.95 : -D + 0.95), dir = (i: number) => (i % 2 ? -1 : 1), flights = o.clad ? levels + 1 : levels;
     for (let i = 0; i < flights; i++) {
       const g = dir(i), z = foot(i), end = z + g * LIFT * 1.42, x = lane(i) * 2.15, y = i * LIFT + (i ? 0 : base), Y = (i + 1) * LIFT, a = Math.min(z + g * 0.7, end), b = Math.max(z + g * 0.7, end), half = i === levels, r: [number, number, number, number] = [-W, W, -D, half ? -D + 2.6 : 0];
-      stairs(k, x, y, z, g > 0 ? "z+" : "z-", 1.4, Y - y, { kind: "open", m: RAW, run: LIFT * 1.42 }); for (const [x0, x1, z0, z1] of around(r, half ? [] : [[x - 0.8, x + 0.8, a, b]])) if (x1 - x0 > 0.2 && z1 - z0 > 0.2) planks(k, x0, x1, Y, z0, z1, "z", 0xc8ac8c);
+      stairs(k, x, y, z, g > 0 ? "z+" : "z-", 1.4, Y - y, { kind: "open", hideStringerEnd: true, m: RAW, run: LIFT * 1.42 }); for (const [x0, x1, z0, z1] of around(r, half ? [] : [[x - 0.8, x + 0.8, a, b]])) if (x1 - x0 > 0.2 && z1 - z0 > 0.2) planks(k, x0, x1, Y, z0, z1, "z", 0xc8ac8c);
       for (const zz of [r[2], r[3]]) beam(k, OAK, [-W, Y - 0.1, zz], [W, Y - 0.1, zz], 0.2, 0.26); for (const xx of [-W, W]) beam(k, OAK, [xx, Y - 0.1, r[2]], [xx, Y - 0.1, r[3]], 0.2, 0.26);
       if (!half) { const s = lane(i), e = x - s * 0.8; rail(k, [e, Y, a], [e, Y, b], "wood"); rail(k, [x - 0.75, Y, g > 0 ? a : b], [x + 0.75, Y, g > 0 ? a : b], "wood"); }
     }

@@ -46,7 +46,7 @@ export function trains(k: Kit, plan: Plan) {
   // bellows between the carriages
   for (const s of [-1, 1]) { const a = s * 9.45; k.box("tread", WEST, RAIL + 1.1, a, 1.5, 0.1, 0.98, { bevel: 0 }); for (const e of [-1, 1]) for (let i = 0; i < 4; i++) k.box("rubber", WEST + e * (0.84 + (i % 2) * 0.05), RAIL + 1.15, a - 0.36 + i * 0.24, 0.12, 2.1, 0.25, { bevel: 0, tint: 0x3a3a3a }); k.box("rubber", WEST, RAIL + 3.25, a, 1.8, 0.12, 0.98, { bevel: 0, tint: 0x3a3a3a }); }
   // plates across from the platforms, and steps down between the trains
-  const plate = (x0: number, x1: number, z: number, w: number) => ramp(k, [x0, 1.21, z], [x1, RAIL + 1.21, z], w, { cleats: true }), down = (x: number, z: number, dir: "x+" | "x-", w: number) => stairs(k, x, 0, z, dir, w, RAIL + 1.2, { kind: "open", m: paint("woodLight", 0xd0bca0), run: 1.95 });
+  const plate = (x0: number, x1: number, z: number, w: number) => ramp(k, [x0, 1.21, z], [x1, RAIL + 1.21, z], w, { cleats: true }), down = (x: number, z: number, dir: "x+" | "x-", w: number) => stairs(k, x, 0, z, dir, w, RAIL + 1.2, { kind: "open", hideStringerEnd: true, m: paint("woodLight", 0xd0bca0), run: 1.95 });
   for (const z of [-L - 7, -L, -7, 7, L, L + 7]) plate(-6.5, WEST - 1.38, z, 1.3); for (const z of [-L, 0, L]) down(-0.98, z, "x-", 1.4); for (const s of [-1, 1]) { plate(6.5, EAST + 1.36, s * 11.9, 2); down(1.02, s * 11.9, "x+", 1.8); }
   locomotive(k, [WEST, RAIL, -36.95], Math.PI, { tint: 0x2f4a3c }); locomotive(k, [EAST, RAIL, 38.1], 0, { tint: 0x2a3a52 });
   // vans you can run through, tanks you can run along, and a flat in the middle to land on

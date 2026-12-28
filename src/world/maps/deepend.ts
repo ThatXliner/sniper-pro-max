@@ -183,7 +183,7 @@ function roof(k: Kit) {
 // ---------------------------------------------------------------- the filter rooms
 function under(k: Kit) {
   const y = DEEP, tint = tone(), brick = paint("whiteTile", 0xe8e0cc), X0 = 8.4, X1 = 21.6, Z0 = PZ + 0.34, [wx0, wx1, wz0, wz1] = WELL;
-  k.slab("concrete", 2, X1 + 0.3, y - 0.4, y, Z0 - 0.4, HZ + 0.3, { bevel: 0, tint: 0xd0ccc0 });
+  k.slab("concrete", 2, X1 + 0.3, y - 0.4, y, Z0 - 0.4, HZ + 0.3, { bevel: 0, tint: 0xd0ccc0, draw: { max: [0, 0.018, 0] } });
   k.slab(brick.surf, X0 - 0.3, X1 + 0.3, y - 0.4, -0.35, HZ, HZ + 0.3, { bevel: 0, tint: brick.tint }); k.slab(brick.surf, X1, X1 + 0.3, y - 0.4, -0.35, Z0, HZ, { bevel: 0, tint: brick.tint }); k.wall(brick.surf, "z", X0 - 0.15, Z0, HZ, y - 0.4, -0.35, 0.3, [{ at: 11, w: 1.4, h: 4.05, sill: 0.4 }], { tint: brick.tint }); k.wall(brick.surf, "x", Z0 + 0.15, PX + 0.34, X1, y - 0.4, -0.35, 0.3, [{ at: 18.9, w: 2.2, h: 2.5, sill: 0.4 }], { tint: brick.tint });
   // the stair down, between its own two walls
   for (const z of [wz0, wz1]) k.slab(brick.surf, wx0 - 0.3, wx1 - 0.3, y - 0.4, -0.001, z - (z === wz0 ? 0.3 : 0), z + (z === wz0 ? 0 : 0.3), { bevel: 0, tint: brick.tint }); k.slab(brick.surf, wx0 - 0.3, wx0, y, -0.001, wz0, wz1, { bevel: 0, tint: brick.tint }); stairs(k, 8.8, y, 11, "x-", 1.36, -y, { m: paint("concrete", 0xdcd4c8) });

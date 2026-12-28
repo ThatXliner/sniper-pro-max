@@ -71,7 +71,7 @@ function ship(k: Kit) {
     for (const [z, w] of [[4, 0], [11, 1], [28, 1], [36, 0], [44, 1]] as const) under(k, -45, DECK - 0.2, s * z, 62, 15, w ? 0xffc080 : WHITE);
     // stairs down each open hatch, and the coaming round it
     for (const [z0, z1, head] of [[14, 22, 14], [46, 54, 54]] as const) {
-      const dir = head === z0 ? 1 : -1, foot = head + dir * 6.55, tint = 0xb8c0b8; stairs(k, -47.9, HOLD, s * foot, dir * s > 0 ? "z-" : "z+", 1.8, DECK - HOLD, { kind: "open", m: paint("tread"), rails: [1, -1], rail: "iron" });
+      const dir = head === z0 ? 1 : -1, foot = head + dir * 6.55, tint = 0xb8c0b8; stairs(k, -47.9, HOLD, s * foot, dir * s > 0 ? "z-" : "z+", 1.8, DECK - HOLD, { kind: "open", hideStringerEnd: true, m: paint("tread"), rails: [1, -1], rail: "iron" });
       const y = DECK + 0.92; ribbed(k, (HATCH[0] + HATCH[1]) / 2, (s * (z0 + z1)) / 2, 8.2, 8, DECK, y, tint, 1, undefined, [1, 3]); for (const [x, a, b] of [[HATCH[0], z0, z1], [HATCH[1], z0, z1]] as const) k.slab(P, x - 0.1, x + 0.1, DECK - 0.4, y, s * a, s * b, { tint, bevel: 0.02 }); const far = head === z0 ? z1 : z0; if (far !== 22) k.slab(P, HATCH[0], HATCH[1], DECK - 0.4, y, s * far - 0.1, s * far + 0.1, { tint, bevel: 0.02 }); k.slab(P, -46.8, HATCH[1], DECK - 0.4, y, s * head - 0.1, s * head + 0.1, { tint, bevel: 0.02 });
     }
     // covers, and what's still to come off
@@ -187,7 +187,7 @@ function landside(k: Kit) {
   for (const z of [-4.8, 4.8]) paintOn(new Pen(k, "paint"), wall(32.95, G - 0.42, z, -Math.PI / 2), "DRIVERS REPORT HERE", 0, 0, 0.27, hue(0xf0ece0), { middle: true });
   for (const x of [34, 40.4, 46.8]) for (const z of [-7.2, 7.2]) k.box("paint", x, 0, z, 0.4, G - 0.5, 0.4, { tint: rib, bevel: 0.03 }); for (const z of [-3.8, 3.8]) { k.slab("concrete", 35.4, 45, 0, 0.16, z - 1, z + 1, { bevel: 0.03, tint: 0xd8c890 }); k.box("paint", 39.4, 0.16, z, 3, 2.7, 1.7, { tint: 0xe0dcd0, bevel: 0.04 }); booth(k, 39.4, 0.16, z, z > 0 ? 1 : 2); under(k, 37, G - 0.5, z * 1.5, 34, 13); }
   for (const s of sides) { unseen(k, () => rod(k, [35.6, 1.0, s * 2.7], [35.6, 1.0, s * 0.1], 0.05, 0xe04030)); k.box("paint", 35.6, 0, s * 2.7, 0.3, 1.15, 0.3, { tint: 0xe0b030, bevel: 0.03 }); barrier(k, 35.6, s); unseen(k, () => k.box("zinc", 43, G, s * 4.6, 2, 1.0, 1.6, { tint: 0xc0c8c4, bevel: 0 })); cooler(k, 43, G, s * 4.6, 2, 1, 1.6); }
-  const [hx] = stairs(k, 25.2, 0, 0, "x+", 2.2, G, { kind: "open", rails: [1, -1], rail: "iron" }); landing(k, hx, 33.1, G, -1.2, 1.2, {});
+  const [hx] = stairs(k, 25.2, 0, 0, "x+", 2.2, G, { kind: "open", hideStringerEnd: true, rails: [1, -1], rail: "iron" }); landing(k, hx, 33.1, G, -1.2, 1.2, {});
   // over the fence: a tank farm and somebody else's boxes
   for (const s of sides) { for (const [x, z, q] of [[62, 14, 7], [80, 16, 7], [63, 35, 8], [84, 40, 9], [62, 58, 6]] as const) { tank(k, x, s * z, q, s > 0 ? 0xa8b4b8 : 0xb8aa9c, q); k.box("neonRose", x, q * 1.35 + 0.8, s * z, 0.3, 0.3, 0.3, show); } mast(k, 54, s * 26, 12, 1.2, 160); mast(k, 54, s * 64, 12, 1.2, 160); }
   // the world outside: a town over the water and more cranes down the coast

@@ -23,7 +23,7 @@ export function village(k: Kit, plan: Plan): { inn: Built; forge: Built } {
 function inn(k: Kit, plan: Plan): Built {
   const oak = 0x8a6448, st: Style = { ...STYLES.timbered, wall: STONEY.wall, upper: paint("limewash", plan.by(0xfff2dc, 0xf4d8a8)), storey: LEAD, timber: { tint: oak, from: 1 }, window: { ...STYLES.timbered.window, every: 5.5 }, roof: { kind: "gable", m: plan.by(paint("thatch", 0xf4e8d0), paint("roof", 0xf0dcd0)), pitch: 0.74, over: 0.6 }, chimney: paint("blocks", 0xd8d4d0) };
   let b!: Built; swapped(k, () => (b = building(k, { x0: 18, x1: 30, z0: 14, z1: 24, floors: 2, style: st, ridge: "x", blank: ["x-", ["z+", 18, 24]], doors: [["z-", 23.5], ["z+", 25.5], ["x+", 21.5], ["z-", 24.5, 1, { bare: true }]], windows: [["z-", 21, 1], ["z-", 27.6, 1], ["x-", 18, 1]], stairs: [{ side: "x-", from: 22.8, toward: "-" }], dress: ["tavern", "bedroom"], chimneys: [[28.6, 19]] }))); taproom(k);
-  landing(k, 18, 31.8, LEAD, 12.2, 14, { kind: "wood", legs: 0, rails: ["z0", "x0"], rail: "wood" }); stairs(k, 31, 0, 14 + 4.45, "z-", 1.5, LEAD, { kind: "open", run: 4.45, rails: [-1, 1], rail: "wood", m: paint("woodLight", 0xd0b090) }); rail(k, [31.76, LEAD, 12.2], [31.76, LEAD, 14], "wood");
+  landing(k, 18, 31.8, LEAD, 12.2, 14, { kind: "wood", legs: 0, rails: ["z0", "x0"], rail: "wood" }); stairs(k, 31, 0, 14 + 4.45, "z-", 1.5, LEAD, { kind: "open", hideStringerEnd: true, run: 4.45, rails: [-1, 1], rail: "wood", m: paint("woodLight", 0xd0b090) }); rail(k, [31.76, LEAD, 12.2], [31.76, LEAD, 14], "wood");
   for (const x of [18.4, 22, 26, 29.6]) { pole(k, paint("wood", oak), [x, LEAD, 12.4], [x, LEAD * 2 - 0.2, 12.4], 0.07); }
   prism(k, st.roof.m, "x", 17.6, 30.4, [[11.9, LEAD * 2 - 0.35], [14.1, LEAD * 2 + 0.35], [14.1, LEAD * 2 + 0.5], [11.9, LEAD * 2 - 0.2]]);
   return b;
@@ -67,7 +67,7 @@ function unfinished(k: Kit) {
   const m = paint("rubbleWall", 0xf0e8dc), t = { tint: m.tint }, [x0, x1, z0, z1] = [44, 55, 28.5, 36], wood = paint("woodLight", 0xe8cca0), E = LEAD + 2.7;
   k.wall(m.surf, "x", z0 + 0.2, x0, x1, 0, LEAD - 0.12, 0.4, [{ at: 47.5, w: 1.5, h: 2.3 }, { at: 52.5, w: 1.3, h: 1.3, sill: 0.95 }], t); k.wall(m.surf, "x", z1 - 0.2, x0, x1, 0, LEAD - 0.12, 0.4, [{ at: 46.5, w: 1.3, h: 1.3, sill: 0.95 }], t);
   k.wall(m.surf, "z", x0 + 0.2, z0 + 0.4, z1 - 0.4, 0, LEAD - 0.12, 0.4, [{ at: 32.5, w: 1.5, h: 2.3 }], t); k.wall(m.surf, "z", x1 - 0.2, z0 + 0.4, z1 - 0.4, 0, 1.35, 0.4, [{ at: 30.5, w: 1.6, h: 1.35 }], t);
-  landing(k, x0, 49.4, LEAD, z0, z1, { kind: "wood" }); stairs(k, 53.9, 0, 34.8, "x-", 1.4, LEAD, { kind: "open", run: 4.5, rails: [-1], rail: "wood", m: wood }); rail(k, [49.35, LEAD, z0], [49.35, LEAD, 33.9], "wood");
+  landing(k, x0, 49.4, LEAD, z0, z1, { kind: "wood" }); stairs(k, 53.9, 0, 34.8, "x-", 1.4, LEAD, { kind: "open", hideStringerEnd: true, run: 4.5, rails: [-1], rail: "wood", m: wood }); rail(k, [49.35, LEAD, z0], [49.35, LEAD, 33.9], "wood");
   // the frame, with slates on one corner of it
   for (const x of [44.2, 46.8, 49.2]) for (const z of [z0 + 0.2, z1 - 0.2]) k.box("woodLight", x, LEAD, z, 0.2, E - LEAD, 0.2, { tint: wood.tint }); for (const z of [z0 + 0.2, z1 - 0.2]) k.slab("woodLight", x0, 49.4, E, E + 0.18, z - 0.1, z + 0.1, { tint: wood.tint }); const mid = (z0 + z1) / 2, top = E + 2.75;
   for (let x = 44.2; x < 49.5; x += 1) for (const z of [z0 - 0.2, z1 + 0.2]) beam(k, wood, [x, E, z], [x, top, mid], 0.09, 0.16); beam(k, wood, [x0, top, mid], [49.4, top, mid], 0.1, 0.22);

@@ -63,7 +63,7 @@ function stair(k: Kit, land: Land) {
   const { x0, x1, z0, z1 } = STAIR, y0 = land.y((x0 + x1) / 2, (z0 + z1) / 2), mid = (x0 + x1) / 2, end = 2.1, levels = 5, rise = (DECK - y0) / levels, run = z1 - z0 - end * 2, wood = paint("wood", 0xa8886a), Y = (i: number) => y0 + rise * i;
   for (const x of [x0, x1]) for (const z of [z0, z0 + end, z1 - end, z1]) k.box("wood", x, y0 - 0.3, z, 0.24, DECK - y0 + 1.3, 0.24, { tint: wood.tint });
   for (let i = 0; i < levels; i++) {
-    const up = i % 2 ? -1 : 1, x = up > 0 ? (mid + x1) / 2 : (x0 + mid) / 2, foot = up > 0 ? z0 + end : z1 - end; stairs(k, x, Y(i), foot, up > 0 ? "z+" : "z-", (x1 - x0) / 2 - 0.15, rise, { kind: "open", run, rails: [1, -1], rail: "wood", m: paint("woodLight", 0xd0b090) });
+    const up = i % 2 ? -1 : 1, x = up > 0 ? (mid + x1) / 2 : (x0 + mid) / 2, foot = up > 0 ? z0 + end : z1 - end; stairs(k, x, Y(i), foot, up > 0 ? "z+" : "z-", (x1 - x0) / 2 - 0.15, rise, { kind: "open", hideStringerEnd: true, run, rails: [1, -1], rail: "wood", m: paint("woodLight", 0xd0b090) });
     const [a, b] = up > 0 ? [z1 - end, z1] : [z0, z0 + end], y = Y(i + 1), out = i === 2 || i === 4; landing(k, x0, x1, y, a, b, { kind: "wood", rails: ["x1", up > 0 ? "z1" : "z0", ...(out ? [] : ["x0" as const])], rail: "wood" });
     for (const e of [x0 + 0.17, x1]) { beam(k, wood, [e, Y(i) + 0.2, z0 + end], [e, y - 0.2, z1 - end], 0.1, 0.14); beam(k, wood, [e, Y(i) + 0.2, z1 - end], [e, y - 0.2, z0 + end], 0.1, 0.14); }
   }

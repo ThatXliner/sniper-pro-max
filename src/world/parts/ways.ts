@@ -54,7 +54,7 @@ export function stairs(k: Kit, x: number, y: number, z: number, dir: Dir, w: num
       prismHidden(k, m, w, line(0, run, 0, 0.14));
       if (kind === "open") {
         const stringer = () => prism(k, m, "x", -w / 2 + 0.01, w / 2 - 0.01, [[0.25, 0], [run, rise - 0.3], [run, rise - 0.06], [0.05, 0]], false);
-        if (o.hideStringerEnd) pare(k, stringer, (_x, _y, nz) => nz > 0.99); else stringer();
+        if (o.hideStringerEnd && sh >= 0.14) pare(k, stringer, (_x, _y, nz) => nz > 0.99); else stringer();
       }
       else for (const e of [-1, 1]) prism(k, paint("enamel", o.tint ?? IRON), "x", e * (w / 2 - 0.02) - 0.02, e * (w / 2 - 0.02) + 0.02, line(0, run, 0.03, 0.2), false);
       // nobody can be squeezed into the wedge at the foot
