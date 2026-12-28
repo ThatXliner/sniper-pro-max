@@ -47,7 +47,7 @@ import { BREAK, canShoot, EARLY, LEVER_UP, loads, OUT, POUR, READY, SEAT, SHELLS
 import { PRACTICE, Respawn } from "./respawn";
 import { Player, type MoveEvent } from "./player";
 import { eased, rushFor, speedOf, widen } from "./rush";
-import { DRILL, lend, Tutorial, type Cue as Told, type Lesson, type Seen } from "./tutorial";
+import { DIPS, DRILL, lend, Tutorial, type Cue as Told, type Lesson, type Seen } from "./tutorial";
 import { FACING_LINE } from "../world/maps/yard/layout";
 import { Rig } from "./rig";
 import { Bite, FEEL, Punch, Thump, blowOf } from "./punch";
@@ -431,7 +431,7 @@ export class Game {
   }
   /** How you are this frame, for the tutorial to judge. */
   private seen(dt: number): Seen { const a = this.act; return { p: this.player, held: (k) => this.input.down.has(k), ads: this.ads, aimed: this.adsHeld, dt, reload: a.kind === "reload" ? { t: a.t, seat: loads(this.rifle).seat } : null }; }
-  /** How fast time runs while you play: slowed by the sandbox's switch and by a lesson that's teaching you a sequence. */
+  /** How fast time runs while you play: slowed by the sandbox's switch, and for a moment as a lesson's key lights. */
   private get pace() { return this.phase === "playing" ? (this.sandbox?.slow ? SLOWMO : 1) * (this.tutorial?.time ?? 1) : 1; }
   private hear(c: Told) { this.tutorial?.hear(c, this.seen(0)); }
   /** What the card at the top of the screen says about the lesson. */
@@ -439,11 +439,11 @@ export class Game {
     const t = this.tutorial; if (!t) return null; const l = t.lesson, k = (a: Action) => `<kbd>${this.key(a)}</kbd>`, of = t.run.length > 1 ? `${l.group} · ${t.at + 1} of ${t.run.length}` : l.group;
     if (t.over) return { head: "Tutorial", name: t.run.length > 1 ? "That's the lot" : "Done", say: "Press <kbd>Esc</kbd> to pick more lessons.", state: "over" as const };
     const beats = t.beats(this.seen(0))?.map((b) => ({ ...b, keys: b.keys.map((a) => this.key(a)) })) ?? null;
-    const go = t.goes, count = t.progress, more = [go ? (go.n === 1 ? "Slow motion · go 1 of 2" : "Full speed · go 2 of 2") : t.time < 0.95 ? "Slow motion" : "", count ? `${count.n} of ${count.of} ${count.what}` : ""].filter(Boolean);
-    return { head: [of, ...more].join(" · "), name: l.name, say: `${l.flow ? "Your legs are on Flow for this one. " : ""}${l.say(k)}`, state: t.passed ? ("done" as const) : ("doing" as const), beats, note: t.note };
+    const go = t.goes, count = t.progress, more = [go ? (go.n === 1 ? "Go 1 of 2" : "Full speed · go 2 of 2") : "", count ? `${count.n} of ${count.of} ${count.what}` : ""].filter(Boolean);
+    return { head: [of, ...more].join(" · "), name: l.name, say: `${l.flow ? "Your legs are on Flow for this one. " : ""}${t.say(k)}`, state: t.passed ? ("done" as const) : ("doing" as const), beats, stages: t.stages, note: t.note, slow: t.time < 0.85 };
   }
   /** `keep` leaves you in the private room you're in, in its lobby. */
-  toMenu(keep = false) { this.coda = 0; this.run = null; this.search?.close(); this.search = null; if (keep) this.live?.leaveStage(); else { this.live?.close(); this.live = null; } this.shutBox(); this.setPhase("menu"); this.slot = 0; this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0, rush: 0, veil: null }); this.gadgets?.still(); this.shades?.off(); this.audio.clarity(1); this.indoors(); this.audio.playMusic("music_menu"); this.hold(); }
+  toMenu(keep = false) { this.coda = 0; this.run = null; this.search?.close(); this.search = null; if (keep) this.live?.leaveStage(); else { this.live?.close(); this.live = null; } this.shutBox(); this.setPhase("menu"); this.slot = 0; this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0, rush: 0, veil: null, slow: 0 }); this.gadgets?.still(); this.shades?.off(); this.audio.clarity(1); this.indoors(); this.audio.playMusic("music_menu"); this.hold(); }
 
   /** The row of guns is up, so number keys pick one for your next spawn. `row` is the loadouts in it, set when it comes up so nothing moves while you choose. */
   private picking = false; private shutAt = Infinity; private row: number[] = [];
@@ -981,7 +981,7 @@ export class Game {
     this.bullets.update(dt); this.bells.update(dt); this.panes.update(dt); for (const [who, s] of this.lit) if (!who.alive || this.now > s.until) this.lit.delete(who); else if (!who.human) this.mess.glitter(who as Bot, s.ink, dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.tracker.update(dt, this.cam.position);
     this.vm.loaded = this.chambered; this.vm.lock = this.locks[this.slot]!.seen(this.ammo[this.slot]! > 0); { const t = this.gadgets.trip; this.vm.trip = t && t.cut === null ? t.s : -1; } this.sprinting = live && i.down.has("sprint") && p.speed > 5.6 && !p.sliding && this.trigger <= 0 && this.cool <= 0; this.vm.update(dt, this.cam, p, r, this.ads, this.drawn, this.look, this.sprinting, !live || this.drop > 0.12 || (picture(r) && screen.scope > 0.55), this.cant);
     if (live && r.laser && this.ads < 0.9) { const o = p.eyePos(), h = this.world!.collision.cast(o, this.aimDir(), 90); if (h) this.fx.emit({ pos: h.point.clone().addScaledVector(h.normal, 0.02), color: 0xff2030, life: 0.03, size: 0.02 + h.distance * 0.0028, glow: 9 }); }
-    const k = (a: number) => Math.exp(-a * dt); screen.hurt = Math.max(screen.hurt * k(1.7), live ? Math.max(0, 0.45 - this.self.hp / 110) : flying ? 0 : 0.16); screen.heal *= k(3); screen.flash *= k(26); screen.blink *= k(7.5); screen.dead += ((alive || flying ? 0 : 1) - screen.dead) * (1 - k(6)); screen.speed = flying ? 0 : speedK * (1 - e); this.lines(dt, flying ? 0 : this.haste * (1 - e));
+    const k = (a: number) => Math.exp(-a * dt); screen.hurt = Math.max(screen.hurt * k(1.7), live ? Math.max(0, 0.45 - this.self.hp / 110) : flying ? 0 : 0.16); screen.heal *= k(3); screen.flash *= k(26); screen.blink *= k(7.5); screen.dead += ((alive || flying ? 0 : 1) - screen.dead) * (1 - k(6)); screen.speed = flying ? 0 : speedK * (1 - e); /* eased with time itself, so it comes and goes with the dip */ screen.slow = this.tutorial ? THREE.MathUtils.clamp((1 - this.tutorial.time) / (1 - DIPS[0]), 0, 1) : 0; this.lines(dt, flying ? 0 : this.haste * (1 - e));
     this.dim(); this.deaf = Math.max(0, this.deaf - dt * 0.4); if (live) this.audio.clarity(hushed(screen.veil) * (0.45 + 0.55 * Math.min(1, this.self.hp / 45)) * (1 - 0.75 * Math.min(1, this.deaf * 1.4))); else this.audio.clarity(flying ? 1 : 0.25); this.audio.listen(this.cam.position, this.aimDir());
     if (p.move.at === "hook") { this.hookLoop -= dt; if (this.hookLoop <= 0) { this.hookLoop = 0.09; this.audio.play("zoom", { gain: 0.5, rate: 0.8 + p.vel.length() / 30 }); } }
     if (this.live) { this.standing(); if (this.self.alive) this.live.me({ pos: p.pos, vel: p.vel, yaw: p.yaw, pitch: p.pitch, tall: p.bodyHeight, aim: this.slot === 2 ? 0 : this.ads, air: p.airborne, notice: this.self.notice }); }
@@ -1030,9 +1030,9 @@ export class Game {
     this.hud.update({ rifle: r, reach: this.world!.def.wide?.reach ?? 1, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: (this.slot === 2 && this.back === null ? r.move / this.outfit.guns[this.lastGun].gun.move : 1) - 1, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, ...this.loading(r), through: sonar && sonar.power, swap: this.swap, hp: this.self.hp, most: this.live?.rules?.health ?? 100, you: this.you, them: this.them, goal: this.timeless ? Math.max(this.you, this.them, 1) : this.goal, clock, hurry: left <= FINAL.seconds, tools, buzz: g.buzz > 0 ? { left: g.buzz, share: g.buzz / DRINK.lasts } : null, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.left(this.now) });
     this.hud.out(this.outText, !this.self.alive); this.hud.guns(this.picking ? this.offerText : null, this.settings.loadouts, this.settings.pick, this.row, this.aiming ? this.aimed : -1);
     // every movement lesson shows your speed, and one about speed marks what to beat
-    const lesson = this.tutorial?.over ? null : this.tutorial?.lesson, goal = lesson?.goal;
+    const lesson = this.tutorial?.over ? null : this.tutorial?.lesson, goal = this.tutorial?.goal;
     this.hud.pace(this.sandbox && (this.sandbox.set.speed || lesson?.group === "Movement") ? { now: p.speed, best: this.sandbox.best, last: this.sandbox.last, goal: goal ? { at: goal.at(p), say: goal.say } : null } : null);
-    this.hud.coach(this.coaching); const board = !this.sandbox && this.input.down.has("scores"); this.hud.scoreboard(board, board ? this.table() : "");
+    this.hud.coach(this.coaching); this.hud.gauge(this.tutorial?.meter ?? null); this.hud.demo(lesson?.demo && this.tutorial!.idle ? { id: lesson.id, key: (a) => this.key(a) } : null); const board = !this.sandbox && this.input.down.has("scores"); this.hud.scoreboard(board, board ? this.table() : "");
   }
   /** seconds left when last looked */ private leftWas = 0;
   /** Their level beside a name, for people only. */

@@ -6,11 +6,11 @@ import { cone } from "../parts/odds";
 import { Plan } from "../parts/plan";
 import { planks, rail } from "../parts/ways";
 import { baleStack, barrels, barriers, bench, crate, crates, lampPost, level, pallet, sandbags, tent } from "../parts/yard";
-import { ALLEY, BOOTH, FIELD, LEDGE, RANGE, STANDS, TARGETS, WINDOW } from "./yard/layout";
+import { ALLEY, BOOTH, FIELD, LEDGE, RANGE, SHAFT, STANDS, TARGETS, WINDOW } from "./yard/layout";
 
 /*
  * The tutorial yard: a training yard behind a block wall, with a corner for each kind of lesson. Nobody fights here, so it's drawn once and nothing is mirrored.
- * The open field to run on, the ledge and the window to climb, two tall walls for Flow, and the range: the firing line under its roof, the ply wall to shoot through and the sandbagged pit.
+ * The open field to run on, the ledge and the window to climb, two tall walls for Flow and a narrow shaft to climb between, and the range: the firing line under its roof, the ply wall to shoot through and the sandbagged pit.
  * Where each lesson starts is in layout.ts, which the tutorial reads too.
  */
 const plan = new Plan("none"), ground = level(), W = 44, N = 32, S = -78;
@@ -81,9 +81,24 @@ function climbs(k: Kit) {
   const A = ALLEY; for (const [z0, z1] of [[A.z0 - 1, A.z0], [A.z1, A.z1 + 1]] as V2[]) wall(k, A.x0, A.x1, A.high, z0, z1, "oldBrick", 0xf0dcd0);
   for (let y = 3; y < A.high; y += 3) for (const [z, side] of [[A.z0, "z+"], [A.z1, "z-"]] as const) on({ k, side, at: z }, "paint", (A.x0 + A.x1) / 2, y, 0.005, A.x1 - A.x0, 0.18, 0.01, { tint: y % 6 ? YELLOW : WHITE });
   stand(k, "FLOW", A.x0 - 5, A.z1 + 2.4, "x-"); stripe(k, A.x0 - 0.75, A.x0 - 0.6, A.z0, A.z1, YELLOW);
+  shaft(k);
   // the corner past the walls, and what's kept there
   barrels(k, [-41.6, 0, -76], 3); crates(k, [-36, 0, -75.8], 0.2, 4); tent(k, [-10, 0, -72], 0, { kind: "army" }); pallet(k, [2, 0, -75.6], 0.1, { n: 2, load: "boxes" }); crate(k, [-42.4, 0, -52], 1, 0.4);
   for (const x of [-38, -6]) lampPost(k, [x, 0, -77.4], 0, { kind: "street" });
+}
+
+/** The gap for going wall to wall: two blocks a short hop apart with flat roofs to climb onto, a mark on each wall where you touch it on the way up, a band at each height to climb past, and hazard paint along the lips. */
+function shaft(k: Kit) {
+  const S = SHAFT, mid = (S.x0 + S.x1) / 2, x = STANDS.shaft.at[0], north: Face = { k, side: "z-", at: S.z1 }, south: Face = { k, side: "z+", at: S.z0 };
+  for (const [z0, z1] of [[S.z0 - S.deep, S.z0], [S.z1, S.z1 + S.deep]] as V2[]) wall(k, S.x0, S.x1, S.high - 0.14, z0, z1, "blocks", 0xe8e2d6);
+  for (const y of S.marks.slice(0, -1)) for (const f of [north, south]) on(f, "paint", mid, y, 0.005, S.x1 - S.x0, 0.14, 0.01, { tint: WHITE });
+  // the lip you climb over, striped like the ledge's
+  for (const f of [north, south]) for (let u = S.x0, n = 0; u < S.x1 - 0.1; u += 0.5, n++) on(f, "paint", u + 0.25, S.high - 0.44, 0.006, 0.5, 0.3, 0.012, { tint: n % 2 ? 0x2a2a2a : YELLOW });
+  // where each kick meets a wall when you tap as the key lights: the one beside the ring first, then across, higher each time. They run on a little ahead of the ring, so you see them looking along the gap
+  [1.2, 2.8, 4.4].forEach((feet, n) => { const f = n % 2 ? south : north, u = x + 0.9; on(f, "paint", u, feet + 0.45, 0.005, 2.2, 0.9, 0.01, { tint: 0x2a2a2a }); on(f, "paint", u, feet + 0.55, 0.01, 2, 0.7, 0.01, { tint: YELLOW }); });
+  // a lamp high on each wall either side of the marks, since the gap is in shade most of the day
+  for (const [z, s] of [[S.z1, -1], [S.z0, 1]] as V2[]) for (const u of [x - 2.6, x + 3.4]) { const y = S.high - 1.6; k.box("paint", u, y + 0.1, z + s * 0.09, 0.18, 0.08, 0.18, { tint: STEEL, solid: false }); k.cyl("enamel", u, y - 0.06, z + s * 0.18, 0.16, 0.06, 0.16, 10, { solid: false, tint: 0x2f3a3e }); k.cyl("lampWarm", u, y - 0.12, z + s * 0.18, 0.08, 0.08, 0.06, 10, { solid: false }); k.lamp([u, y - 0.4, z + s * 0.5], 0xffe2b8, 10, 9); }
+  stand(k, "WALL TO WALL", S.x1 + 2.6, (S.z0 + S.z1) / 2, "x-");
 }
 
 /** The range: a roofed firing line, frames for the targets to stand at, the bank that stops it all, and the ply wall and the pit. */

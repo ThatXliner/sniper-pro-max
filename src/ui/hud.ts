@@ -2,7 +2,9 @@ import * as THREE from "three";
 import { screen } from "../engine/pipeline";
 import type { Loadout, Rifle } from "../game/config";
 import type { Award } from "../game/score";
-import type { Light, Note } from "../game/tutorial";
+import type { Action } from "../engine/keys";
+import { at } from "../engine/files";
+import type { Light, Meter, Note } from "../game/tutorial";
 import { rack } from "./lobby";
 import { holds } from "./holds";
 import { RETICLE } from "./reticle";
@@ -24,9 +26,9 @@ const stone = (power: number) => `${Math.ceil(power * 10 - 0.01)} cm`;
 export class Hud {
   readonly root = el("hud");
   private feed = el("feed"); private pops = el("pops"); private multi = el("multi"); private finale = el("finale"); private runEl = el("run"); private cross = el("cross", "<i></i><i></i><i></i><i></i><b></b>"); private hit = el("hit", "<i></i><i></i><i></i><i></i>"); private aims = el("aims");
-  private tape = el("tape"); private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<p><b></b><small></small></p><u><s></s><i></i></u>"); private life = 1; private score = el("score"); private kit = el("kit"); private buzz = el("buzz"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private back = el("back"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private speedo = el("speedo"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE); private coachEl = el("coach");
+  private tape = el("tape"); private scope = el("scope"); private ammo = el("ammo"); private hp = el("hp", "<p><b></b><small></small></p><u><s></s><i></i></u>"); private life = 1; private score = el("score"); private kit = el("kit"); private buzz = el("buzz"); private arcs = el("arcs"); private name = el("nameplate"); private marks = el("marks"); private hint = el("hint"); private board = el("board"); private dead = el("dead"); private back = el("back"); private streak = el("chain", "<i></i>"); private stamina = el("stamina", "<i></i>"); private cook = el("cook"); private speedo = el("speedo"); private picker = el("picker", "<p></p><nav></nav>"); private red = el("reddot"); private white = el("white"); private face = el("face", FACE); private coachEl = el("coach"); private meter = el("gauge", `<div class="turn"><i class="l"><u></u></i><b></b><i class="r"><u></u></i></div><div class="rise"><s class="win"></s><s class="best"></s><i></i><b>Dive</b></div>`); private show = el("demo");
   private pool: HTMLElement[] = []; private pins: HTMLElement[] = []; private last: Record<string, string> = {}; private reticle = "";
-  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.aims, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.finale, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.buzz, this.hp, this.speedo, this.hint, this.coachEl, this.dead, this.back, this.picker, this.board); this.picker.inert = true; }
+  constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.aims, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.finale, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.buzz, this.hp, this.speedo, this.hint, this.coachEl, this.show, this.meter, this.dead, this.back, this.picker, this.board); this.picker.inert = true; }
   private ticker = el("fps"); private lapse = 0; private frames = 0; private shown = false;
   /** Frame rate from real frame times, rewritten twice a second and only while it's on, so it costs the DOM nothing in between. */
   fps(raw: number, on: boolean) {
@@ -84,13 +86,48 @@ export class Hud {
   }
   hurtFrom(angle: number) { const a = el("arc"); a.style.rotate = `${angle}rad`; this.arcs.append(a); setTimeout(() => a.remove(), 900); }
   /** The tutorial's card at the top: where you are in it, what this one's called and what to do. It says so when you've done it. */
-  coach(c: { head: string; name: string; say: string; state: "doing" | "done" | "over"; beats?: { name: string; keys: string[]; light: Light }[] | null; note?: Note | null } | null) {
+  /** `stages` are the parts of a lesson taught a bit at a time, ticked as you get them. `slow` while time's dipped for a key's moment. */
+  coach(c: { head: string; name: string; say: string; state: "doing" | "done" | "over"; beats?: { name: string; keys: string[]; light: Light }[] | null; stages?: { name: string; done: boolean }[] | null; note?: Note | null; slow?: boolean } | null) {
     // the keys are drawn once and only their light changes, so it fades and pulses rather than starting over
-    const beats = c?.beats ? `<div class="beats">${c.beats.map((b) => `<span class="beat">${b.keys.map((k) => `<kbd>${k}</kbd>`).join("")}<em>${b.name}</em></span>`).join("")}</div><div class="note"></div>` : "";
-    this.set("coach", this.coachEl, c ? `<small>${c.head}</small><b>${c.name}${c.state === "done" ? "<i>Done</i>" : ""}</b><p>${c.say}</p>${beats}` : ""); this.coachEl.className = `coach ${c ? `on ${c.state}` : ""}`;
+    const beats = c?.beats ? `<div class="beats">${c.beats.map((b) => `<span class="beat">${b.keys.map((k) => `<kbd>${k}</kbd>`).join("")}<em>${b.name}</em></span>`).join("")}</div><div class="note"></div>` : "", stages = c?.stages ? `<ol class="stages">${c.stages.map((s) => `<li>${s.name}</li>`).join("")}</ol>` : "";
+    this.set("coach", this.coachEl, c ? `<small>${c.head}</small><b>${c.name}${c.state === "done" ? "<i>Done</i>" : ""}</b><p>${c.say}</p>${stages}${beats}` : ""); this.coachEl.className = `coach ${c ? `on ${c.state}` : ""}${c?.slow ? " slow" : ""}`;
+    c?.stages?.forEach((s, i) => { const e = this.coachEl.querySelectorAll(".stages li")[i]!, to = s.done ? "done" : c.stages!.findIndex((x) => !x.done) === i ? "now" : ""; if (e.className !== to) e.className = to; });
     if (!c?.beats) return; const keys = this.coachEl.querySelectorAll(".beat"), note = this.coachEl.querySelector(".note")!;
     c.beats.forEach((b, i) => { const k = keys[i]!, to = `beat ${b.light}`; if (k.className !== to) k.className = to; });
     const say = c.note?.say ?? "", kind = `note${c.note ? " on" : ""}${c.note?.miss ? " miss" : ""}`; if (note.textContent !== say && c.note) note.textContent = say; if (note.className !== kind) note.className = kind;
+  }
+  /** The tutorial's gauge by the crosshair: how you're turning into the key while carving, or how near the top of a jump you are for a dive. Built once, and only its numbers change. */
+  gauge(m: Meter | null) {
+    const e = this.meter, kind = m?.kind ?? ""; if (e.dataset.kind !== kind) e.dataset.kind = kind; if (!m) return;
+    if (m.kind === "turn") {
+      const [l, r] = [e.querySelector(".l") as HTMLElement, e.querySelector(".r") as HTMLElement], way = m.into >= 0 ? m.side : -m.side, f = Math.abs(m.into);
+      // the bar fills on the side you're turning, toward the key's side when it's right
+      l.style.setProperty("--f", way < 0 ? f.toFixed(3) : "0"); r.style.setProperty("--f", way > 0 ? f.toFixed(3) : "0");
+      l.classList.toggle("want", m.side < 0); r.classList.toggle("want", m.side > 0);
+      const state = m.carving ? "good" : m.side && m.into < 0 ? "bad" : ""; if (e.className !== `gauge ${state}`) e.className = `gauge ${state}`;
+      this.set("gaugeText", e.querySelector(".turn b")!, m.carving ? `+${Math.max(0, m.gain).toFixed(1)} m/s` : m.side ? `Turn ${m.side < 0 ? "left" : "right"}` : "Hold left or right");
+    } else {
+      // up the bar as the jump slows toward its top; the gold is when a dive goes high
+      const y = (v: number) => THREE.MathUtils.clamp((1 - v) / (1 - m.shuts), 0, 1), d = e.querySelector(".rise") as HTMLElement;
+      d.style.setProperty("--y", y(m.at).toFixed(3)); d.style.setProperty("--open", y(m.opens).toFixed(3)); d.style.setProperty("--best", y(m.best).toFixed(3));
+      const state = m.pressed ? (m.good ? "good" : "bad") : m.at <= m.opens && m.at > m.shuts ? "now" : ""; if (e.className !== `gauge ${state}`) e.className = `gauge ${state}`;
+    }
+  }
+  /** A move done for real, beside the card, with its keys lit as they're pressed in it. `id` is the lesson's, null puts it away. */
+  private showing = ""; private presses: { a: string; from: number; to: number }[] = [];
+  demo(d: { id: string; key: (a: Action) => string } | null) {
+    const e = this.show, id = d?.id ?? "";
+    if (id !== this.showing) {
+      this.showing = id; this.presses = []; e.innerHTML = ""; e.classList.toggle("on", !!d); if (!d) return;
+      const v = document.createElement("video"); v.muted = v.loop = v.playsInline = v.autoplay = true; v.src = at(`/lessons/${id}.demo.webm`); e.append(el("", "How it goes", "small"), v, el("keys"));
+      void fetch(at(`/lessons/${id}.demo.json`)).then((r) => r.json()).then((p: { a: string; from: number; to: number }[]) => {
+        if (this.showing !== id) return; this.presses = p; const names = [...new Set([...p].sort((x, y) => x.from - y.from).map((x) => x.a))];
+        e.querySelector(".keys")!.innerHTML = names.map((a) => `<kbd data-a="${a}">${a === "look-left" ? "Mouse ←" : a === "look-right" ? "Mouse →" : esc(d.key(a as Action))}</kbd>`).join("");
+      }).catch(() => {});
+      return;
+    }
+    if (!d || !this.presses.length) return; const t = (e.querySelector("video") as HTMLVideoElement).currentTime;
+    e.querySelectorAll("kbd").forEach((k) => { const a = (k as HTMLElement).dataset.a, on = this.presses.some((p) => p.a === a && t >= p.from && t < p.to); if (k.classList.contains("on") !== on) k.classList.toggle("on", on); });
   }
   tip(lines: string[]) { this.hint.innerHTML = lines.map((l, i) => `<p style="animation-delay:${i * 90}ms">${l}</p>`).join(""); }
   /** The guns you can spawn with next, along the bottom: those at `row`, in that order. `say` is the line above them, or null to put them away. */
