@@ -1,7 +1,7 @@
 /**
  * Where a match's long frames come from: `bun tools/spikes.ts <dist> [map] [firefox|chrome|path to a Firefox] [high|medium|low] [seconds] [--quiet] [--cold]`. Needs `bun run build` first.
  * Plays a real match at the size of a Mac's screen and lists every frame over 25 ms with what ran in it. It rings the map's first bell every 20 s, uses everything you carry and watches two kill replays, unless it's --quiet. With --cold the shaders are ones this Mac has never built, as after an update. The page writes everything down for itself, so it works in any Firefox.
- * Lengths depend on what else the machine is doing. Shaders built during the match don't: there should be none, and it fails if there are, or if the page had an error.
+ * Lengths depend on what else the machine is doing. Shaders built during the match don't: there should be none, and it fails if there are, if a body was measured corner by corner while playing, or if the page had an error.
  */
 import { chromium } from "playwright-core";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

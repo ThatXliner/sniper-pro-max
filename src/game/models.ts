@@ -251,7 +251,7 @@ export async function loadHands() {
 /** What a body can have on: a character's own clothes and gear, or the vest and helmet of a bot. */
 export type Kit = Tool | "plain";
 type Cut = [THREE.Material, THREE.BufferGeometry];
-let wardrobe: { bones: string[]; inverses: THREE.Matrix4[]; radius: number; /** by kit, with what everybody wears under "body" */ parts: Map<string, Cut[]>; suits: Map<string, Cut[]> } | undefined, bare: Promise<THREE.Group> | undefined;
+let wardrobe: { bones: string[]; inverses: THREE.Matrix4[]; radius: number; /** Without one, three goes through every corner of the clothes the first time a body is drawn in them, in the middle of a match. It's only for the order things are drawn in, so all bodies share it. */ around: THREE.Sphere; /** by kit, with what everybody wears under "body" */ parts: Map<string, Cut[]>; suits: Map<string, Cut[]> } | undefined, bare: Promise<THREE.Group> | undefined;
 const worn = new WeakMap<THREE.Object3D, { skeleton: THREE.Skeleton; inView?: THREE.SkinnedMesh["intersectsFrustum"]; kit?: Kit; meshes: THREE.SkinnedMesh[] }>(), UNMOVED = new THREE.Matrix4();
 
 /** Every point of the clothes is a blend of positions pulled around by rigid bones. Each bone can move at most twice its reach from the hips, in the bind pose and in the new pose. */
@@ -276,7 +276,7 @@ export function loadSoldier(): Promise<THREE.Group> {
     const parts = new Map<string, Cut[]>(), all: THREE.SkinnedMesh[] = []; scene.traverse((o) => { if (o instanceof THREE.SkinnedMesh) all.push(o); });
     // a kit of one material is a mesh by that name, and of several a group of them
     for (const m of all) { const top = m.parent!.children.some((c) => (c as THREE.Bone).isBone) ? m : m.parent!; parts.set(top.name, [...(parts.get(top.name) ?? []), [m.material as THREE.Material, m.geometry]]); top.removeFromParent(); }
-    const { skeleton } = all[0]!; wardrobe = { bones: skeleton.bones.map((b) => b.name), inverses: skeleton.boneInverses, radius: suitRadius(all, skeleton), parts, suits: new Map() }; return scene;
+    const { skeleton } = all[0]!; const radius = suitRadius(all, skeleton); wardrobe = { bones: skeleton.bones.map((b) => b.name), inverses: skeleton.boneInverses, radius, around: new THREE.Sphere(new THREE.Vector3(0, 1, 0), radius), parts, suits: new Map() }; return scene;
   }));
 }
 /** A kit over the body: one piece for each material. A kit nobody made is the plain one. */
@@ -288,7 +288,7 @@ function suit(kit: Kit): Cut[] {
 /** Changes what a body has on. Every piece hangs on the same set of bones, so they're worked out once a frame and not once a piece. A body that didn't come from `loadSoldier` keeps what it came in. */
 export function wear(root: THREE.Object3D, kit: Kit) {
   if (!wardrobe) return; let on = worn.get(root); if (!on) worn.set(root, (on = { skeleton: new THREE.Skeleton(wardrobe!.bones.map((n) => root.getObjectByName(n) as THREE.Bone), wardrobe!.inverses), meshes: [] })); if (on.kit === kit) return;
-  for (const m of on.meshes) m.removeFromParent(); on.kit = kit; on.meshes = suit(kit).map(([mat, g]) => { const m = new THREE.SkinnedMesh(g, mat); m.bind(on.skeleton, UNMOVED); root.add(m); return m; });
+  for (const m of on.meshes) m.removeFromParent(); on.kit = kit; on.meshes = suit(kit).map(([mat, g]) => { const m = new THREE.SkinnedMesh(g, mat); m.bind(on.skeleton, UNMOVED); m.boundingSphere = wardrobe!.around; root.add(m); return m; });
 }
 /** Everything visible under `root` as one mesh per material, with the lights and shadows of a thing in the world. */
 function flatten(root: THREE.Object3D): THREE.Group {
@@ -361,9 +361,7 @@ export const dressActor = (o: THREE.Object3D, uniform: number, visor: number, ki
   if (kind === "actor" && wornKit && wardrobe) {
     if (!wornKit.inView) {
       const hips = wornKit.skeleton.getBoneByName("hips")!, bounds = new THREE.Sphere(), radius = wardrobe.radius;
-      wornKit.inView = function (this: THREE.SkinnedMesh, view) {
-        // Let three set up its sort key on the same frame as with culling off.
-        if (this.boundingSphere === null) return true;
+      wornKit.inView = (view) => {
         bounds.center.setFromMatrixPosition(hips.matrixWorld);
         bounds.radius = radius * hips.matrixWorld.getMaxScaleOnAxis();
         return view.intersectsSphere(bounds);
