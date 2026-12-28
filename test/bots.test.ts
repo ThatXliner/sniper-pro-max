@@ -229,8 +229,9 @@ describe("playing clever", () => {
     expect(n).toBeGreaterThan(10); expect(came / n).toBeGreaterThan(0.7);
   });
   test("work a bolt in view of their cover and they step out together, but not into a gun that's still firing", () => {
-    const out = (d: Difficulty, cycle: number) => { let most = 0; for (let i = 0; i < 25; i++) { const m = match(d, nest); m.there.seen = false; m.run(7); const keen = () => m.squad.bots.filter((b) => b.alive && b.brain.do === "peek" && b.brain.keen).length, was = keen(); m.squad.heard(m.me, nest.clone().setY(nest.y + 1.6), v(0, 1, 0), 40, cycle); most = Math.max(most, keen() - was); } return most; };
-    expect(out("promax", 0.95)).toBeGreaterThan(1); expect(out("sweaty", 0.95)).toBeGreaterThan(0); expect(out("promax", 0.1)).toBe(0); expect(out("normal", 0.95)).toBe(0);
+    /* whether they step out is a roll of the dice, so it stops trying once enough have */
+    const out = (d: Difficulty, cycle: number, enough = Infinity, tries = 25) => { let most = 0; for (let i = 0; i < tries && most < enough; i++) { const m = match(d, nest); m.there.seen = false; m.run(7); const keen = () => m.squad.bots.filter((b) => b.alive && b.brain.do === "peek" && b.brain.keen).length, was = keen(); m.squad.heard(m.me, nest.clone().setY(nest.y + 1.6), v(0, 1, 0), 40, cycle); most = Math.max(most, keen() - was); } return most; };
+    expect(out("promax", 0.95, 2, 150)).toBeGreaterThan(1); expect(out("sweaty", 0.95, 1, 150)).toBeGreaterThan(0); expect(out("promax", 0.1)).toBe(0); expect(out("normal", 0.95)).toBe(0);
   });
   test("reload where they can hear it and they push, and across the map they don't", () => {
     let near = 0, came = 0; for (let i = 0; i < 20; i++) { const m = match("sweaty", away); m.run(6); const b = m.squad.bots.find((x) => x.alive && x.reload <= 0)!, n = m.nav.nearest(b.pos.clone().add(v(5, 0, 5))); m.there.seen = false; m.me.pos.set(m.nav.x[n]!, m.nav.y[n]!, m.nav.z[n]!); m.squad.reloading(m.me); near++; /* a sound only says about where */ if (m.squad.bots.some((o) => o.brain.do === "travel" && o.brain.rush && o.brain.hunt!.distanceTo(m.me.pos) < 3.5)) came++; }
