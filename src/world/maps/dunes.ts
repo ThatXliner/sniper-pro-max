@@ -212,12 +212,12 @@ function house(k: Kit, o: House) {
   claim(o.x, o.z, Math.max(w, d) / 2 + 2);
   r.box(m, 0, F - 0.7, 0, w - 0.1, 0.7, d - 0.1, { tint: 0xcdbb9f, bevel: 0 });
   for (const g of [1, -1] as const) panel(r, m, -X - 0.18, g * Z, X + 0.18, g * Z, F - 0.6, H, [{ ...door(X + 0.18 - g * q), h: 2.95 }, { ...window(X + 0.18 + g * q), sill: 1.62 }], tint);
-  for (const g of [1, -1] as const) panel(r, m, g * X, -Z, g * X, Z, F - 0.6, H, g === s ? [] : [{ ...window(Z), sill: 1.62 }], tint);
+  for (const g of [1, -1] as const) panel(r, m, g * X, -Z + 0.18, g * X, Z - 0.18, F - 0.6, H, g === s ? [] : [{ ...window(Z - 0.18), sill: 1.62 }], tint);
   // lintels and sills, painted band
-  for (const g of [1, -1] as const) { r.box("wood", -g * q, F + 2.35, g * Z, 2.6, 0.16, 0.44, { solid: false, tint: 0x9a8468 }); r.box("wood", g * q, F + 2.17, g * Z, 1.9, 0.13, 0.44, { solid: false, tint: 0x9a8468 }); if (o.band) for (const [a, b] of [[-X - 0.02, -g * q - 1.06], [-g * q + 1.06, X + 0.02]] as const) { const lo = Math.min(a, b), hi = Math.max(a, b); r.box("plaster", (lo + hi) / 2, F - 0.5, g * (Z + 0.19), hi - lo, 1.38, 0.03, { solid: false, bevel: 0, tint: o.band }); } }
+  for (const g of [1, -1] as const) { r.box("wood", -g * q, F + 2.342, g * Z, 2.6, 0.168, 0.44, { solid: false, tint: 0x9a8468 }); r.box("wood", g * q, F + 2.162, g * Z, 1.9, 0.138, 0.44, { solid: false, tint: 0x9a8468 }); if (o.band) for (const [a, b] of [[-X - 0.02, -g * q - 1.06], [-g * q + 1.06, X + 0.02]] as const) { const lo = Math.min(a, b), hi = Math.max(a, b); r.box("plaster", (lo + hi) / 2, F - 0.5, g * (Z + 0.19), hi - lo, 1.38, 0.03, { solid: false, bevel: 0, tint: o.band }); } }
   if (o.band) r.box("plaster", -s * (X + 0.19), F - 0.5, 0, 0.03, 1.38, d + 0.4, { solid: false, bevel: 0, tint: o.band });
   // the roof, its lip, and the way up
-  r.box(m, 0, H - 0.24, 0, w + 0.34, 0.24, d + 0.34, { tint, bevel: 0 }); for (let i = 0; i < 5; i++) r.tube("wood", [-X + 1 + (i * (w - 2)) / 4, H - 0.36, -Z - 0.45], [-X + 1 + (i * (w - 2)) / 4, H - 0.36, Z + 0.45], 0.075, 0xa08a6c);
+  r.box(m, 0, H - 0.24, 0, w + 0.34, 0.24, d + 0.34, { tint, bevel: 0, draw: { max: [0, 0.008, 0] } }); for (let i = 0; i < 5; i++) r.tube("wood", [-X + 1 + (i * (w - 2)) / 4, H - 0.36, -Z - 0.45], [-X + 1 + (i * (w - 2)) / 4, H - 0.36, Z + 0.45], 0.075, 0xa08a6c);
   const run = STOREY * 1.3, base = F - 0.12, land = steps(k, r, s * (X + 0.18 + 0.95), f * (Z - 1.8 - run - 0.05), f, base, H - base, 1.9, tint, m), gap: Hole = { at: Z + land, w: 1.9, h: LIP, sill: 0 };
   const ux = o.tall ? -s * (X - w * 0.24) : 0, uw = w * 0.48, edge = -s * X + s * uw;
   const lip = (x0: number, z0: number, x1: number, z1: number, y: number, holes: Hole[] = []) => { const e = z0 === z1 ? 0.15 : 0; panel(r, m, x0 - e, z0, x1 + e, z1, y, y + LIP, holes, tint, 0.3); };
@@ -230,8 +230,8 @@ function house(k: Kit, o: House) {
   if (!o.tall) { const tx = -s * (X - 1.4), tz = -f * (Z - 1.4); r.tube("shipPaint", [tx, H + 0.35, tz], [tx, H + 1.45, tz], 0.55, TIN, true, 18); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) r.box("stained", tx + a * 0.35, H, tz + b * 0.35, 0.07, 0.4, 0.07, { solid: false }); r.box("wood", s * 0.6, H, -f * (Z - 0.9), 1.4, 0.5, 0.8, { tint: 0xa9a884, bevel: 0.02 }); return; }
   // a second storey on the half away from the steps
   const U = H + 2.85, ud = f * (Z - 1.5); for (const g of [1, -1] as const) panel(r, m, ux - uw / 2 - 0.18, g * Z, ux + uw / 2 + 0.18, g * Z, H, U, [window(uw / 2 + 0.18)], tint);
-  panel(r, m, -s * X, -Z, -s * X, Z, H, U, [window(Z)], tint); panel(r, m, edge, -Z, edge, Z, H, U, [{ at: Z + ud, w: 2, h: 2.3, sill: 0 }], tint);
-  r.box(m, ux, U - 0.22, 0, uw + 0.36, 0.22, d + 0.36, { tint, bevel: 0 }); for (const g of [1, -1] as const) { lip(ux - uw / 2, g * Z, ux + uw / 2, g * Z, U); post(at(ux + 1.3, H, g * (Z - 1.1)), at(ux, H, g * (Z - 0.9)), { marksman: true, team: team(g) === 0 ? 1 : 0 }); } lip(-s * X, -Z, -s * X, Z, U);
+  panel(r, m, -s * X, -Z + 0.18, -s * X, Z - 0.18, H, U, [window(Z - 0.18)], tint); panel(r, m, edge, -Z + 0.18, edge, Z - 0.18, H, U, [{ at: Z + ud - 0.18, w: 2, h: 2.3, sill: 0 }], tint);
+  r.box(m, ux, U - 0.22, 0, uw + 0.36, 0.22, d + 0.36, { tint, bevel: 0, draw: { min: [-0.008, 0, -0.008], max: [0.008, 0.008, 0.008] } }); for (const g of [1, -1] as const) { lip(ux - uw / 2, g * Z, ux + uw / 2, g * Z, U); post(at(ux + 1.3, H, g * (Z - 1.1)), at(ux, H, g * (Z - 0.9)), { marksman: true, team: team(g) === 0 ? 1 : 0 }); } lip(-s * X, -Z, -s * X, Z, U);
   if (!o.top) { lip(edge, -Z, edge, Z, U); r.box("shipPaint", ux, U, 0, 1.5, 0.9, 1.2, { tint: TIN, bevel: 0.05 }); return; }
   const l2 = steps(k, r, edge + s * 1.08, f * (Z - 2.8), f === 1 ? -1 : 1, H, U - H, 1.7, tint, m); lip(edge, -Z, edge, Z, U, [{ at: Z + l2, w: 1.8, h: LIP, sill: 0 }]);
   for (const g of [1, -1] as const) post(at(ux, U, g * (Z - 2.4)), at(ux, U, g * (Z - 0.85)), { marksman: true, crouch: true, team: team(g) === 0 ? 1 : 0 });
