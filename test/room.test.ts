@@ -95,7 +95,7 @@ describe("a live room", () => {
   });
   test("a musket, its ramrod and its bayonet are let in, and do no more than they can", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), held = { id: "musket", parts: { optic: "acog" }, paint: PAINTS[1]! }; room.hear(a.g, readUp(JSON.stringify({ t: "hold", held }))!); expect(b.last("hold")!.held).toEqual({ ...held, parts: {} });
-    room.hear(a.g, readUp(JSON.stringify({ t: "shot", o: [0, 1, 0], d: [0, 0, 1], speed: 75, w: "ramrod", drop: 14, quiet: false }))!); expect(b.last("shot")).toMatchObject({ id: a.g.id, w: "ramrod", speed: 75, drop: 14 });
+    room.hear(a.g, readUp(JSON.stringify({ t: "shot", o: [0, 1, 0], d: [0, 0, 1], speed: 75, w: "ramrod", left: 5, drop: 14, quiet: false }))!); expect(b.last("shot")).toMatchObject({ id: a.g.id, w: "ramrod", speed: 75, drop: 14, left: 5 });
     for (const [gun, most] of [["Brown Bess", 300], ["Ramrod", 300], ["Bayonet", 240]] as const) { far(room, a.g); far(room, b.g); shoot(room, a.g, b.g, { gun }); expect(b.last("hurt")).toMatchObject({ gun, damage: most, hp: 0 }); expect(a.last("kill")).toMatchObject({ gun }); run(room, 5); }
   });
   test("bots kill with guns you can pick", () => { const room = new Room("t", ground), a = enter(room, "a"); run(room, 90); const names = new Set(RIFLES.map((r) => r.name)), feed = a.got.filter((m) => m.t === "kill"); expect(feed.length).toBeGreaterThan(0); for (const m of feed) expect(names.has(m.gun)).toBe(true); for (const m of a.got) if (m.t === "shot") expect(RIFLES.some((r) => r.id === m.w)).toBe(true); });
@@ -105,7 +105,7 @@ describe("a live room", () => {
       if (i % 20 === 0) { if (!a.g.alive) room.hear(a.g, { t: "spawn", p: at }); room.hear(a.g, { t: "me", p: at, v: [0, 0, 0], yaw: 0, pitch: 0, tall: 1.78, aim: 0, air: false, notice: 0 }); }
       // a kill a second and a half apart from the same spot, so they have a camper to deal with
       if (i % 60 === 0) { const b = room.squad.bots.find((x) => x.team === foe && x.alive); if (b) shoot(room, a.g, b); }
-      if (i % 90 === 45) { const b = room.squad.bots.find((x) => x.team === foe && x.alive); if (b) { const o = new THREE.Vector3(at[0], at[1] + 1.6, at[2]), d = b.chest(new THREE.Vector3()).add(new THREE.Vector3(0, 0.8, 0)).sub(o).normalize(); room.hear(a.g, { t: "shot", o: [o.x, o.y, o.z], d: [d.x, d.y, d.z], speed: 900, w: rifle.id, drop: 0, quiet: false }); } }
+      if (i % 90 === 45) { const b = room.squad.bots.find((x) => x.team === foe && x.alive); if (b) { const o = new THREE.Vector3(at[0], at[1] + 1.6, at[2]), d = b.chest(new THREE.Vector3()).add(new THREE.Vector3(0, 0.8, 0)).sub(o).normalize(); room.hear(a.g, { t: "shot", o: [o.x, o.y, o.z], d: [d.x, d.y, d.z], speed: 900, w: rifle.id, left: 5, drop: 0, quiet: false }); } }
       room.tick(1 / TICKS); if (room.score[0] > 30 || room.score[1] > 30) room.score = [0, 0]; if (a.last("snap")!.b.some((b) => b[14] === 1)) up++; const c = a.last("cue"); if (c) kinds.add(c.kind);
     }
     for (const k of ["pin", "slide", "jump"] as const) expect(kinds).toContain(k); expect(up).toBeGreaterThan(0);
@@ -118,12 +118,12 @@ describe("a live room", () => {
     for (const m of a.got) if (m.t === "cue") expect(["pin", "slide", "jump"]).toContain(m.kind);
   });
   test("what someone's hands start on goes to everyone else, and the server only listens for reloads", () => {
-    for (const a of DEEDS) expect(readUp(JSON.stringify({ t: "act", a }))).toEqual({ t: "act", a }); for (const a of ["dance", "", 3, null]) expect(readUp(JSON.stringify({ t: "act", a }))).toBe(null);
+    for (const a of DEEDS) expect(readUp(JSON.stringify({ t: "act", a, had: 5, from: 0 }))).toEqual({ t: "act", a, had: 5, from: 0 }); for (const a of ["dance", "", 3, null]) expect(readUp(JSON.stringify({ t: "act", a, had: 5, from: 0 }))).toBe(null); expect(readUp(JSON.stringify({ t: "act", a: "reload" }))).toBe(null);
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"); far(room, a.g); far(room, b.g);
-    for (const d of DEEDS) room.hear(a.g, readUp(JSON.stringify({ t: "act", a: d }))!); expect(b.got.filter((m) => m.t === "act")).toEqual(DEEDS.map((d) => ({ t: "act", id: a.g.id, a: d }))); expect(a.got.some((m) => m.t === "act")).toBe(false);
-    room.hear(a.g, { t: "away" }); room.hear(a.g, { t: "act", a: "swing" }); expect(b.got.filter((m) => m.t === "act").length).toBe(DEEDS.length);
+    for (const d of DEEDS) room.hear(a.g, readUp(JSON.stringify({ t: "act", a: d, had: 5, from: 0.4 }))!); expect(b.got.filter((m) => m.t === "act")).toEqual(DEEDS.map((d) => ({ t: "act", id: a.g.id, a: d, had: 5, from: 0.4 }))); expect(a.got.some((m) => m.t === "act")).toBe(false);
+    room.hear(a.g, { t: "away" }); room.hear(a.g, { t: "act", a: "swing", had: 5, from: 0 }); expect(b.got.filter((m) => m.t === "act").length).toBe(DEEDS.length);
   });
-  test("a reload is heard on the server", () => { expect(readUp('{"t":"act","a":"reload"}')).toEqual({ t: "act", a: "reload" }); const room = new Room("t", ground, "sweaty"), a = enter(room, "a"); run(room, 5); let came = 0; for (let i = 0; i < 30; i++) { run(room, 1); const b = room.squad.bots.find((x) => x.alive && x.team !== a.g.team)!; room.hear(a.g, { t: "spawn", p: [b.pos.x, b.pos.y, b.pos.z] }); room.hear(a.g, { t: "act", a: "reload" }); if (room.squad.bots.some((o) => o.team !== a.g.team && o.brain.do === "travel" && o.brain.rush)) came++; room.hear(a.g, { t: "away" }); } expect(came).toBeGreaterThan(3); });
+  test("a reload is heard on the server", () => { expect(readUp('{"t":"act","a":"reload","had":5,"from":0}')).toEqual({ t: "act", a: "reload", had: 5, from: 0 }); const room = new Room("t", ground, "sweaty"), a = enter(room, "a"); run(room, 5); let came = 0; for (let i = 0; i < 30; i++) { run(room, 1); const b = room.squad.bots.find((x) => x.alive && x.team !== a.g.team)!; room.hear(a.g, { t: "spawn", p: [b.pos.x, b.pos.y, b.pos.z] }); room.hear(a.g, { t: "act", a: "reload", had: 5, from: 0 }); if (room.squad.bots.some((o) => o.team !== a.g.team && o.brain.do === "travel" && o.brain.rush)) came++; room.hear(a.g, { t: "away" }); } expect(came).toBeGreaterThan(3); });
   test("someone who goes quiet is taken off the field", () => { const room = new Room("t", ground), a = enter(room, "a"); far(room, a.g); run(room, 2.5); expect(a.g.alive).toBe(true); run(room, 1); expect(a.g.alive).toBe(false); expect(a.last("away")).toBeDefined(); expect(room.people.length).toBe(1); run(room, IDLE); expect(a.last("idle")).toBeDefined(); expect(room.people.length).toBe(0); });
   test("bots play on by themselves, at a cost one core can carry eight times over", () => {
     const room = new Room("t", ground), a = enter(room, "a"); run(room, 5); /* time spent on this, not time spent waiting for a busy machine */ const from = process.cpuUsage().user; run(room, 90); const each = (process.cpuUsage().user - from) / 1000 / (90 * TICKS);

@@ -1,7 +1,7 @@
 import { boltRate, STRIP } from "./acts";
 import { clipFed, type Fitted, type Rifle, type Throw } from "./config";
 import { boltTime, clacks } from "./manner";
-import { BREAK, LEVER_UP, OUT, POUR, READY, SEAT, SHELLS, SHUT, THROWN } from "./reload";
+import { BREAK, LEVER_UP, OUT, POUR, READY, SEAT, SHELLS, SHUT, THROWN, chambered, type Start } from "./reload";
 
 /** How one sound of a gun being worked is played. */
 export interface Clank { gain?: number; rate?: number; vary?: number; delay?: number }
@@ -14,9 +14,9 @@ const STUFF: Record<Throw["what"], [at: number, cue: string][]> = { potato: [[0.
 /** BBs run in this many times over a whole reload. */
 const TRICKLE = 18;
 
-/** The sounds a gun makes being worked by hand, from share `was` to share `t` of the bolt or the reload that follows a shot. Yours and everybody else's come from here, and only from what the gun and its fitted `parts` say, so they can't differ. `eject` is when a case leaves it, `warm` a reload begun with a round still chambered. BBs pouring are left to whoever knows how many go in. */
-export function clatter(r: Rifle, parts: Fitted | undefined, kind: "bolt" | "reload", was: number, t: number, warm: boolean, play: Play, eject: () => void) {
-  const at = (k: number) => was < k && t >= k, reload = kind === "reload", dur = reload ? r.reload : boltTime(r), o = { strip: clipFed(r, parts), warm };
+/** The sounds a gun makes being worked by hand, from share `was` to share `t` of the bolt or the reload that follows a shot. Yours and everybody else's come from here, and only from what the gun and its fitted `parts` say, so they can't differ. `eject` is when a case leaves it, `start` how the reload began: a round still chambered, and BBs pouring stop once the gun is full. */
+export function clatter(r: Rifle, parts: Fitted | undefined, kind: "bolt" | "reload", was: number, t: number, start: Start, play: Play, eject: () => void) {
+  const at = (k: number) => was < k && t >= k, reload = kind === "reload", dur = reload ? r.reload : boltTime(r), o = { strip: clipFed(r, parts), warm: chambered(r, start.had) };
   if (kind === "bolt" && r.action === "bolt") { if (at(0.2)) play("bolt_open", { rate: boltRate(dur) }); if (at(0.42)) eject(); if (at(0.56)) play("bolt_close", { rate: boltRate(dur) }); }
   // a semi-auto .50 still throws a heavy bolt back and slams it home, so the gap after each shot is heard, not just felt
   else if (kind === "bolt" && clacks(r) && at(0.05)) { play("fifty_open", { gain: 0.55, rate: 1.25, vary: 0.03 }); play("fifty_close", { gain: 0.6, rate: 1.2, vary: 0.03, delay: 0.09 }); }
@@ -29,7 +29,7 @@ export function clatter(r: Rifle, parts: Fitted | undefined, kind: "bolt" | "rel
     for (const k of BREAK.out) if (at(k)) { play(`${works}_out`, { vary: 0.04 }); eject(); }
     for (const k of BREAK.in) if (at(k)) play(`${works}_in`, { vary: 0.04 }); if (at(BREAK.shut)) play(`${works}_close`, { vary: 0.02 });
   }
-  if (r.action === "lever") { if (!reload) { if (at(0.08)) play("bb_open", { vary: 0.03 }); if (at(0.6)) play("bb_close", { vary: 0.03 }); } else if (at(POUR[1] + 0.06)) play("bb_close", { gain: 0.7 }); }
+  if (r.action === "lever") { if (!reload) { if (at(0.08)) play("bb_open", { vary: 0.03 }); if (at(0.6)) play("bb_close", { vary: 0.03 }); } else { trickle(was, t, start.full, play); if (at(POUR[1] + 0.06)) play("bb_close", { gain: 0.7 }); } }
   if (!reload) return;
   if (r.flint) { for (const [k, cue] of DRILL_CUES) if (at(k)) play(cue, { vary: 0.03 }); }
   else if (r.throws) { for (const [k, cue] of STUFF[r.throws.what]) if (at(k)) play(cue, { vary: 0.03 }); }
@@ -41,5 +41,5 @@ export function clatter(r: Rifle, parts: Fitted | undefined, kind: "bolt" | "rel
   }
 }
 
-/** BBs running in, for somebody whose count you don't keep: a trickle all the way through the pour. */
-export function trickle(was: number, t: number, play: Play) { if (t > POUR[0] && was < POUR[1] && Math.floor(t * TRICKLE) !== Math.floor(was * TRICKLE)) play("bb_pour", { vary: 0.06 }); }
+/** BBs running in, a trickle all the way through the pour, or up to where the gun filled. */
+function trickle(was: number, t: number, full: number | null, play: Play) { const to = Math.min(t, full ?? 1); if (to > was && to > POUR[0] && was < POUR[1] && Math.floor(to * TRICKLE) !== Math.floor(was * TRICKLE)) play("bb_pour", { vary: 0.06 }); }

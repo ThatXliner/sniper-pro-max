@@ -38,11 +38,11 @@ export type Down =
   | { t: "seats"; seats: Seat[] }
   | { t: "snap"; at: number; clock: number; score: [number, number]; b: Body[] }
   /** `w` is the gun's id */
-  | { t: "shot"; id: number; o: V; d: V; speed: number; w: string; drop?: number; quiet?: boolean }
+  | { t: "shot"; id: number; o: V; d: V; speed: number; w: string; /** rounds it has left */ left: number; drop?: number; quiet?: boolean }
   /** someone switched to something else */
   | { t: "hold"; id: number; held: Held }
   /** somebody's hands started on something */
-  | { t: "act"; id: number; a: Deed }
+  | { t: "act"; id: number; a: Deed; /** rounds still in the gun, and the share of a reload it picks up from */ had: number; from: number }
   /** somebody's level changed */
   | { t: "level"; id: number; n: number }
   /** someone came back as somebody else */
@@ -91,7 +91,7 @@ export type Up =
   /** you gave up the life you paused in the middle of, which counts as a death */ | { t: "respawn" }
   /** still at the keyboard, though not on the field */
   | { t: "here" }
-  | { t: "shot"; o: V; d: V; speed: number; w: string; drop: number; quiet: boolean }
+  | { t: "shot"; o: V; d: V; speed: number; w: string; left: number; drop: number; quiet: boolean }
   | { t: "hit"; v: number; life: number; zone: Zone; damage: number; gun: string; p: V; n: V }
   /** something this player's own screen says hit them: a bot's round, or their own grenade */
   | { t: "ouch"; from: number; damage: number; gun: string; head: boolean; dead: boolean }
@@ -105,7 +105,7 @@ export type Up =
   | { t: "pane"; i: number; p: V; d: V }
   | { t: "decoy"; p: V }
   /** your hands started on something */
-  | { t: "act"; a: Deed }
+  | { t: "act"; a: Deed; had: number; from: number }
   /** where something this player threw has landed */
   | { t: "splat"; w: string; p: V; n: V; on: number }
   | { t: "hold"; held: Held }
@@ -146,8 +146,8 @@ type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held" | "tool" | "
 const UP: Record<Up["t"], Shape> = {
   rules: { p: "any" }, move: { id: "num", team: "num" }, start: {},
   me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {}, respawn: {}, here: {},
-  shot: { o: "vec", d: "vec", speed: "num", w: "str", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
-  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, pane: { i: "num", p: "vec", d: "vec" }, decoy: { p: "vec" }, act: { a: "deed" }, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {}, hook: { p: "vec" }, unhook: { k: "num" }, cue: { kind: "cue" },
+  shot: { o: "vec", d: "vec", speed: "num", w: "str", left: "num", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
+  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, pane: { i: "num", p: "vec", d: "vec" }, decoy: { p: "vec" }, act: { a: "deed", had: "num", from: "num" }, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {}, hook: { p: "vec" }, unhook: { k: "num" }, cue: { kind: "cue" },
 };
 const num = (x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < 1e5;
 const fits = { any: (x: unknown) => !!x && typeof x === "object", num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id), tool: (x: unknown) => CHARACTERS.some((c) => c.tool === x), deed: (x: unknown) => DEEDS.includes(x as Deed), cue: (x: unknown) => OWN.includes(x as Own) };

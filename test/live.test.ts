@@ -4,7 +4,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { Person } from "../src/game/actor";
 import type { Held, Rifle } from "../src/game/config";
 import { Rig } from "../src/game/rig";
-import { clatter, trickle } from "../src/game/clatter";
+import { clatter } from "../src/game/clatter";
+import { POUR, pour, type Start } from "../src/game/reload";
 import { boltTime } from "../src/game/manner";
 import { tread } from "../src/game/bots";
 import { GUNS, manual, weaponOf } from "../src/game/config";
@@ -17,8 +18,8 @@ const awp: Held = { id: "awp", parts: {}, paint: 0 }, ak: Held = { id: "ak47", p
 const seat = (id: number, team: 0 | 1, held: Held): Seat => ({ id, name: `p${id}`, team, real: true, kills: 0, assists: 0, deaths: 0, held });
 /** A seat in a game whose server is this test. */
 function sit(held: Held = awp) {
-  const me = { id: 1, human: true, alive: true, pos: new THREE.Vector3(), kills: 0, deaths: 0 } as unknown as Person, armed: string[] = [], cues: unknown[] = [], dressed: [number, string?][] = [], kills: string[] = [], trips: (string | null)[] = [], ropes: unknown[] = [], struck: [number, boolean, boolean][] = [], deeds: [number, string][] = [], hands: [number, string, number, number][] = [];
-  const stage = { rig: () => new Rig(soldier), free() {}, round() {}, struck: (v: { id: number }, _at: unknown, _dir: unknown, head: boolean, killed: boolean) => struck.push([v.id, head, killed]), did: (b: { id: number }, d: string) => deeds.push([b.id, d]), hands: (b: { id: number }, act: string, was: number, at: number) => hands.push([b.id, act, was, at]), dress: (b: { id: number }, tool?: string) => dressed.push([b.id, tool]), smoke() {}, hook: (b: { id: number }, to: THREE.Vector3) => ropes.push([b.id, "hook", to.toArray()]), unhook: (b: { id: number }, k: number) => ropes.push([b.id, "unhook", k]), left: (b: { id: number }) => ropes.push([b.id, "left"]), drift() {}, trip: (_b: unknown, t: unknown, now?: string) => { if (now || !t) trips.push(now ?? null); }, kill: (_k: unknown, _v: unknown, gun: string) => kills.push(gun), hooks: { arm: (b: { held: Held }) => armed.push(b.held.id), cue: (b: { id: number }, kind: string, at: THREE.Vector3) => cues.push([b.id, kind, at.toArray()]) } } as unknown as Stage;
+  const me = { id: 1, human: true, alive: true, pos: new THREE.Vector3(), kills: 0, deaths: 0 } as unknown as Person, armed: string[] = [], cues: unknown[] = [], dressed: [number, string?][] = [], kills: string[] = [], trips: (string | null)[] = [], ropes: unknown[] = [], struck: [number, boolean, boolean][] = [], deeds: [number, string][] = [], hands: [number, string, number, number, Start][] = [];
+  const stage = { rig: () => new Rig(soldier), free() {}, round() {}, struck: (v: { id: number }, _at: unknown, _dir: unknown, head: boolean, killed: boolean) => struck.push([v.id, head, killed]), did: (b: { id: number }, d: string) => deeds.push([b.id, d]), hands: (b: { id: number; manner: { start: Start } }, act: string, was: number, at: number) => hands.push([b.id, act, was, at, { ...b.manner.start }]), dress: (b: { id: number }, tool?: string) => dressed.push([b.id, tool]), smoke() {}, hook: (b: { id: number }, to: THREE.Vector3) => ropes.push([b.id, "hook", to.toArray()]), unhook: (b: { id: number }, k: number) => ropes.push([b.id, "unhook", k]), left: (b: { id: number }) => ropes.push([b.id, "left"]), drift() {}, trip: (_b: unknown, t: unknown, now?: string) => { if (now || !t) trips.push(now ?? null); }, kill: (_k: unknown, _v: unknown, gun: string) => kills.push(gun), hooks: { arm: (b: { held: Held }) => armed.push(b.held.id), cue: (b: { id: number }, kind: string, at: THREE.Vector3) => cues.push([b.id, kind, at.toArray()]) } } as unknown as Stage;
   const live = new (Live as unknown as new (...a: unknown[]) => Live)({ readyState: 3 }, 1, 0, [seat(1, 0, awp), seat(2, 1, held), seat(3, 0, awp)], [], [], [], "t"); live.enter(stage, me);
   return { live, armed, cues, ropes, kills, trips, dressed, struck, deeds, hands, hear: (m: Down) => (live as unknown as { hear(m: Down): void }).hear(m), who: (id: number) => live.bots.find((b) => b.id === id)! };
 }
@@ -60,31 +61,61 @@ test("a prone snapshot makes the remote hitbox lie flat", () => {
 /** Somebody standing still where the server says, for `secs` seconds of this screen. */
 const stand = (s: ReturnType<typeof sit>, secs: number, clock = { t: 0 }) => { for (let i = 0; i < secs * 60; i++) { clock.t += 1 / 60; if (i % 3 === 0) s.hear({ t: "snap", at: clock.t, clock: clock.t, score: [0, 0], b: [[2, 1, 1, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [3, 1, 1, 100, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] }); s.live.update(1 / 60); } return clock; };
 test("you hear somebody else start a cut, a bayonet thrust, a pin or a drink, but not once they're dead", () => {
-  const s = sit(); s.hear({ t: "act", id: 2, a: "swing" }); expect(s.deeds).toEqual([]); stand(s, 0.3);
-  for (const a of ["swing", "lunge", "frag", "drink"] as const) s.hear({ t: "act", id: 2, a }); expect(s.deeds).toEqual([[2, "swing"], [2, "lunge"], [2, "frag"], [2, "drink"]]);
+  const s = sit(); s.hear({ t: "act", id: 2, a: "swing", had: 5, from: 0 }); expect(s.deeds).toEqual([]); stand(s, 0.3);
+  for (const a of ["swing", "lunge", "frag", "drink"] as const) s.hear({ t: "act", id: 2, a, had: 5, from: 0 }); expect(s.deeds).toEqual([[2, "swing"], [2, "lunge"], [2, "frag"], [2, "drink"]]);
 });
-/** What your own screen plays for a gun's reload or the working after a shot, a frame at a time the way the game steps it. Nothing after a shot for guns that aren't worked. */
-function mine(r: Rifle, kind: "bolt" | "reload"): string[] {
-  const out: string[] = [], play = (cue: string) => out.push(cue); if (kind === "bolt" && !manual(r) && (r.action === "single" || r.action === "break")) return out;
-  const dur = kind === "reload" ? r.reload : boltTime(r); let t = 0;
-  while (t < 1) { const was = t; t += 1 / 60 / dur; clatter(r, {}, kind, was, t, false, play, () => {}); if (kind === "reload" && r.action === "lever") trickle(was, t, play); }
+/** What happened before the sound: rounds in the gun when a reload began, the share of it that was picked up from, and rounds left after a shot. */
+interface Case { had: number; from: number; left: number }
+const seq = () => { const out: string[] = []; return { out, play: (cue: string) => out.push(cue), eject: () => out.push("eject") }; };
+/** What your own screen plays for a gun's reload or the working after a shot, a frame at a time the way the game steps it. Nothing after a shot for a hand-worked gun that's out of rounds, nor for one that isn't worked at all. */
+function mine(r: Rifle, kind: "bolt" | "reload", c: Case): string[] {
+  const { out, play, eject } = seq(); if (kind === "bolt" && (manual(r) ? c.left <= 0 : r.action === "single" || r.action === "break")) return out;
+  const dur = kind === "reload" ? r.reload : boltTime(r), start: Start = { had: c.had, from: c.from, full: null }; let ammo = c.had, t = kind === "reload" ? c.from : 0;
+  while (t < 1) {
+    const was = t, to = (t += 1 / 60 / dur);
+    if (kind === "reload" && r.action === "lever") { const p = pour(r.mag, ammo, was, to); ammo = Math.min(r.mag, ammo + p.more); if (p.end !== null) { start.full = p.end; t = Math.max(t, POUR[1]); } }
+    clatter(r, {}, kind, was, to, start, play, eject);
+  }
   return out;
 }
-/** What the same job sounds like on somebody else's screen, from the shares of it that screen was told of. */
-function theirs(held: Held, kind: "bolt" | "reload"): string[] {
-  const s = sit(held), c = stand(s, 0.3), r = s.who(2).gun, out: string[] = [], play = (cue: string) => out.push(cue);
-  s.hear(kind === "reload" ? { t: "act", id: 2, a: "reload" } : { t: "shot", id: 2, o: [0, 1, 0], d: [0, 0, -1], speed: 900, w: held.id }); stand(s, r.reload + 1.5, c);
-  for (const [, , was, at] of s.hands.filter(([id, act]) => id === 2 && act === kind)) { clatter(r, s.who(2).held.parts, kind, was, at, false, play, () => {}); if (kind === "reload" && r.action === "lever") trickle(was, at, play); }
+/** What the same job sounds like on somebody else's screen, from what that screen was told and the shares of it that it was told of. */
+function theirs(held: Held, kind: "bolt" | "reload", c: Case): string[] {
+  const s = sit(held), clock = stand(s, 0.3), r = s.who(2).gun, { out, play, eject } = seq();
+  s.hear(kind === "reload" ? { t: "act", id: 2, a: "reload", had: c.had, from: c.from } : { t: "shot", id: 2, o: [0, 1, 0], d: [0, 0, -1], speed: 900, w: held.id, left: c.left }); stand(s, r.reload + 1.5, clock);
+  for (const [, , was, at, start] of s.hands.filter(([id, act]) => id === 2 && act === kind)) clatter(r, s.who(2).held.parts, kind, was, at, start, play, eject);
   return out;
 }
-for (const g of GUNS) for (const kind of ["reload", "bolt"] as const) test(`${g.name}'s ${kind === "reload" ? "reload" : "working after a shot"} sounds the same on somebody else's screen as on yours`, () => {
-  const held: Held = { id: g.id, parts: {}, paint: 0 }; expect(theirs(held, kind)).toEqual(mine(weaponOf(g.id)!, kind));
+const held = (id: string, parts: Held["parts"] = {}): Held => ({ id, parts, paint: 0 });
+/** Every way a gun can be in when it's reloaded or fired. */
+const cases = (r: Rifle, kind: "bolt" | "reload"): Case[] => kind === "bolt" ? [{ had: 0, from: 0, left: r.mag - 1 }, { had: 0, from: 0, left: 0 }]
+  : [{ had: 0, from: 0, left: 0 }, { had: 1, from: 0, left: 0 }, { had: Math.max(0, r.mag - 3), from: 0, left: 0 }, ...(r.flint ? [{ had: 0, from: 0.4, left: 0 }] : [])];
+for (const g of GUNS) for (const kind of ["reload", "bolt"] as const) for (const c of cases(g, kind)) test(`${g.name}'s ${kind === "reload" ? "reload" : "working after a shot"} sounds the same on somebody else's screen as on yours, ${JSON.stringify(c)}`, () => {
+  expect(theirs(held(g.id), kind, c)).toEqual(mine(weaponOf(g.id)!, kind, c));
 });
 test("a Mosin's stripper clip and a Barrett's bolt are heard on other screens, and a fitted box is a magazine", () => {
-  const mosin: Held = { id: "mosin", parts: {}, paint: 0 }, boxed: Held = { id: "mosin", parts: { mag: "extended" }, paint: 0 }, barrett: Held = { id: "barrett", parts: {}, paint: 0 };
-  expect(theirs(mosin, "reload")).toEqual(["bolt_open", "round_in", "bolt_close"]); expect(theirs(boxed, "reload")).toContain("mag_in"); expect(theirs(boxed, "reload")).not.toContain("round_in");
-  expect(theirs(barrett, "bolt")).toEqual(["fifty_open", "fifty_close"]); expect(theirs({ id: "ak47", parts: {}, paint: 0 }, "bolt")).toEqual([]);
-  const pump = weaponOf("r870")!, racked: string[] = []; clatter(pump, {}, "bolt", 0, 1, false, (cue) => racked.push(cue), () => {}); expect(racked).toEqual(["pump_back", "pump_fwd"]);
+  const c = { had: 0, from: 0, left: 5 };
+  expect(theirs(held("mosin"), "reload", c)).toEqual(["bolt_open", "round_in", "bolt_close"]); expect(theirs(held("mosin", { mag: "extended" }), "reload", c)).toContain("mag_in"); expect(theirs(held("mosin", { mag: "extended" }), "reload", c)).not.toContain("round_in");
+  expect(theirs(held("barrett"), "bolt", c)).toEqual(["fifty_open", "fifty_close"]); expect(theirs(held("ak47"), "bolt", c)).toEqual([]);
+  const pump = weaponOf("r870")!, racked = seq(); clatter(pump, {}, "bolt", 0, 1, { had: 0, from: 0, full: null }, racked.play, racked.eject); expect(racked.out).toEqual(["pump_back", "eject", "pump_fwd"]);
+});
+test("a reload with a round still chambered doesn't eject one, and one from an empty gun does", () => {
+  const empty = theirs(held("r870"), "reload", { had: 0, from: 0, left: 0 }), warm = theirs(held("r870"), "reload", { had: 3, from: 0, left: 0 });
+  expect(empty.filter((x) => x === "eject")).toHaveLength(1); expect(warm).toEqual(empty.filter((x) => x !== "eject"));
+});
+test("BBs stop running in once the gun is full, and the reload doesn't wait for pouring that isn't needed", () => {
+  const bb = weaponOf("bb")!, pours = (had: number) => theirs(held("bb"), "reload", { had, from: 0, left: 0 }).filter((x) => x === "bb_pour").length;
+  expect(pours(0)).toBeGreaterThan(5); expect(pours(bb.mag - 100)).toBeLessThan(pours(0) / 2); expect(pours(bb.mag - 100)).toBeGreaterThan(0);
+  const done = (had: number) => { const s = sit(held("bb")), clock = stand(s, 0.3); s.hear({ t: "act", id: 2, a: "reload", had, from: 0 }); stand(s, 0.6, clock); return s.who(2).manner.act; };
+  expect(done(0)).toBe("reload"); expect(done(bb.mag - 100)).toBe("reload");
+  const total = (had: number) => { const s = sit(held("bb")), clock = stand(s, 0.3); s.hear({ t: "act", id: 2, a: "reload", had, from: 0 }); let secs = 0; do { stand(s, 1 / 60, clock); secs += 1 / 60; } while (s.who(2).manner.act !== "idle" && secs < 10); return secs; };
+  expect(total(bb.mag - 100)).toBeLessThan(total(0) - 0.3);
+});
+test("a gun that's out of rounds has no bolt to work, though a heavy semi-auto still throws its bolt", () => {
+  expect(theirs(held("awp"), "bolt", { had: 0, from: 0, left: 0 })).toEqual([]); expect(theirs(held("awp"), "bolt", { had: 0, from: 0, left: 3 })).toEqual(["bolt_open", "eject", "bolt_close"]); expect(theirs(held("barrett"), "bolt", { had: 0, from: 0, left: 0 })).toEqual(["fifty_open", "fifty_close"]);
+});
+test("a musket picked up partway is heard from there, not from the start", () => {
+  const whole = theirs(held("musket"), "reload", { had: 0, from: 0, left: 0 }), later = theirs(held("musket"), "reload", { had: 0, from: 0.4, left: 0 });
+  expect(later.length).toBeGreaterThan(0); expect(later.length).toBeLessThan(whole.length); expect(whole.slice(whole.length - later.length)).toEqual(later);
 });
 test("a hit you didn't deal shows on the body it landed on, and a death you didn't deal falls where it happened", () => {
   const s = sit(), v = s.who(2); s.hear({ t: "struck", v: 2, p: [0, 1, 0], n: [0, 0, 1], head: true }); expect(s.struck).toEqual([]); stand(s, 0.3);

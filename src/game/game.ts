@@ -41,9 +41,9 @@ import { hip, kickOf, lift, Recoil, scatter, swayOf, swayed, zeroed } from "./re
 import { Reel } from "./reel";
 import { ACTS, FLAG, MOVES } from "./tape";
 import { FAR, ShootingRange } from "./range";
-import { clatter, trickle, type Play } from "./clatter";
+import { clatter, type Play } from "./clatter";
 import { BEAT, HEARD, boltTime, type Act, type Cue, type Deed } from "./manner";
-import { canShoot, EARLY, loads, POUR, SEAT } from "./reload";
+import { canShoot, chambered, EARLY, loads, pour, POUR, SEAT, type Start } from "./reload";
 import { PRACTICE, Respawn } from "./respawn";
 import { Player, type MoveEvent } from "./player";
 import { eased, rushFor, speedOf, widen } from "./rush";
@@ -705,7 +705,8 @@ export class Game {
   /** Bringing up a fresh bottle to drink and flip round. */
   private startDrink() { this.act = { kind: "reload", t: 0, warm: false }; this.trigger = 0; this.cool = 0; this.did("swig"); }
   /** Tells everyone else what your hands just started on. */
-  private did(d: Deed) { if (!this.kept) this.squad.did(this.self, d); }
+  /** How the reload you're in began, and what everybody else is told of it. */ private began: Start = { had: 0, from: 0, full: null };
+  private did(d: Deed) { if (!this.kept) this.squad.did(this.self, d, d === "reload" ? this.began : { had: this.ammo[this.slot]!, from: 0, full: null }); }
   /** The broken neck flung away: a swish as it leaves the hand, and a moment later it smashes on whatever it hits off to your right, or the ground past it. */
   private litter() {
     const p = this.player, eye = p.eyePos(), way = new THREE.Vector3(Math.cos(p.yaw) * 0.8 - Math.sin(p.yaw) * 0.6, -0.15, -Math.sin(p.yaw) * 0.8 - Math.cos(p.yaw) * 0.6).normalize(), hit = this.world!.collision.cast(eye, way, 8);
@@ -749,7 +750,7 @@ export class Game {
     this.hear({ kind: "shot", scoped });
     const tags: ShotTags = { ...noTags(), scoped: scoped || r.scope === "none" || !!fast, sinceScoped: r.scope === "none" || fast ? 9 : this.now - this.fullAt, airborne: p.airborne, sliding: p.move.at === "slide" };
     const tube = scoped && picture(r), mz = tube ? o.clone().addScaledVector(d, 0.9).add(new THREE.Vector3(0, -0.09, 0)) : this.vm.muzzle.clone();
-    if (!this.kept) { this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, drop: r.drop, power: r.power, from: this.self, gun: r, /* a near miss counts for a shot you lined up, not for a spray that climbed past an ear or a stray pellet */ slack: r.throws ? r.throws.girth : fast || r.pellets || r.bead ? 0 : forgiven(this.mode, this.level), tags, color: 0xffffff, light: !!fast || !!r.pellets, ...(r.throws ? { thrown: this.toss(this.self, r) } : r.tracker ? { trace: this.tracker.follow(mz, d) } : {}) }); this.reel.tape.note("shot", mz, d, r.velocity, r.drop, !r.pellets && !r.throws && !r.bead); this.live?.shot(o, d, r); /* a firework isn't meant to hit anybody, so it can't miss */ if (r.throws?.what !== "firework") this.score.shot(r.name); if (this.score.shots < 2) this.hud.tip([]); /* the tips cover the fight */ }
+    if (!this.kept) { this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, drop: r.drop, power: r.power, from: this.self, gun: r, /* a near miss counts for a shot you lined up, not for a spray that climbed past an ear or a stray pellet */ slack: r.throws ? r.throws.girth : fast || r.pellets || r.bead ? 0 : forgiven(this.mode, this.level), tags, color: 0xffffff, light: !!fast || !!r.pellets, ...(r.throws ? { thrown: this.toss(this.self, r) } : r.tracker ? { trace: this.tracker.follow(mz, d) } : {}) }); this.reel.tape.note("shot", mz, d, r.velocity, r.drop, !r.pellets && !r.throws && !r.bead); this.live?.shot(o, d, r, this.endless(base) ? this.ammo[this.slot]! : this.ammo[this.slot]! - spent); /* a firework isn't meant to hit anybody, so it can't miss */ if (r.throws?.what !== "firework") this.score.shot(r.name); if (this.score.shots < 2) this.hud.tip([]); /* the tips cover the fight */ }
     const kick = kickOf(r, this.braced(r)), /* how much a big round throws you about is up to the shake setting */ much = Math.min(1, this.settings.shake), up = lift(r, much), move = this.recoil.shot(r, kick, scoped, much); if (!this.endless(base)) this.ammo[this.slot]! -= spent;
     // carry the part of a frame that was left over, or the rate would depend on the frame rate
     this.cool = r.cycle + (fast ? THREE.MathUtils.clamp(this.cool, -0.017, 0) : 0);
@@ -775,7 +776,7 @@ export class Game {
     const r = this.rifle, p = this.player, o = p.eyePos(), d = this.leaves(this.spread(), RAMROD), mz = this.vm.muzzle.clone(); this.vm.kick(r.kick * 0.8, 0); this.shake += 0.5; this.fovKick = 2.4; screen.flash = 0.35; this.cool = r.cycle;
     this.fx.muzzle(mz, d, 1); this.audio.play(r.sound.shot, { rate: 1.12, vary: 0.018 }); this.audio.play("rod_fly", { vary: 0.05 }); this.smoulder(mz, d); if (this.kept) return;
     this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: RAMROD.velocity, drop: RAMROD.drop, power: RAMROD.power, from: this.self, gun: RAMROD, slack: forgiven(this.mode, this.level), tags: { ...noTags(), by: "ramrod", airborne: p.airborne, sliding: p.move.at === "slide" }, color: 0, thrown: this.rod() });
-    this.live?.shot(o, d, RAMROD); this.squad.heard(this.self, o, d, earshot(r, false), r.cycle);
+    this.live?.shot(o, d, RAMROD, this.ammo[this.slot]!); this.squad.heard(this.self, o, d, earshot(r, false), r.cycle);
   }
   // ---- silly guns ---------------------------------------------------------
   /** Everyone a firework has caught, and whether it was one of yours, so you see them through walls. */
@@ -816,7 +817,7 @@ export class Game {
     if (b.pos.distanceTo(this.ear) > HANDS_HEARD) return; this.working = b; const g = b.gun;
     if (act === "sip") { for (const [k, e] of SIP) if (was < k && t >= k) this.theirs(e === "crack" ? "can_crack" : "can_gulp", { gain: e === "crack" ? 0.9 : 0.8 }); }
     else if (act === "reload" && g.blade) { swigged(was, t, this.theirs); if (was < SWIG.catch && t >= SWIG.catch) this.theirs("bottle_catch", { vary: 0.03 }); }
-    else if (act === "reload" || act === "bolt") { clatter(g, b.held.parts, act, was, t, false, this.theirs, NOWHERE); if (act === "reload" && g.action === "lever") trickle(was, t, this.theirs); }
+    else if (act === "reload" || act === "bolt") { clatter(g, b.held.parts, act, was, t, b.manner.start, this.theirs, NOWHERE); }
   }
   /** Your own gun's working, heard as it goes. */
   private clank: Play = (cue, o) => this.audio.play(cue, o); private ejector = () => this.eject();
@@ -838,9 +839,9 @@ export class Game {
     if (this.slot === 2 && a.kind === "reload") this.drinking(a, dt);
     else if (a.kind !== "idle") {
       const dur = a.kind === "draw" ? (this.slot === 2 ? 0.3 : drawTime(r)) : a.kind === "swing" ? this.knife.swing : a.kind === "lunge" ? r.flint!.bayonet.swing : a.kind === "reload" ? r.reload : boltTime(r), was = a.t; a.t += dt / dur; const at = (k: number) => was < k && a.t >= k;
-      if (a.kind === "bolt" || a.kind === "reload") clatter(r, this.held.parts, a.kind, was, a.t, a.kind === "reload" && a.warm, this.clank, this.ejector);
-      // they run in a few at a time, and you can shoot with whatever is in there
-      if (a.kind === "reload" && r.action === "lever") { const had = this.ammo[this.slot]!, sum = (t: number) => Math.floor(r.mag * THREE.MathUtils.clamp((t - POUR[0]) / (POUR[1] - POUR[0]), 0, 1)), more = sum(a.t) - sum(was); if (more) { this.ammo[this.slot] = Math.min(r.mag, had + more); a.warm = true; trickle(was, a.t, this.clank); if (had + more >= r.mag) a.t = Math.max(a.t, POUR[1]); } }
+      // they run in a few at a time, and you can shoot with whatever is in there; once it's full the pouring is done
+      const to = a.t; if (a.kind === "reload" && r.action === "lever") { const p = pour(r.mag, this.ammo[this.slot]!, was, to); if (p.more) { this.ammo[this.slot] = Math.min(r.mag, this.ammo[this.slot]! + p.more); a.warm = true; } if (p.end !== null) { this.began.full = p.end; a.t = Math.max(a.t, POUR[1]); } }
+      if (a.kind === "bolt" || a.kind === "reload") clatter(r, this.held.parts, a.kind, was, to, this.began, this.clank, this.ejector);
       if (a.kind === "reload" && r.flint) { if (at(loads(r).seat)) this.ammo[this.slot] = r.mag; lock.drill(a.t); }
       else if (a.kind === "reload" && r.action !== "lever" && at(SEAT)) this.ammo[this.slot] = r.mag;
       if (a.kind === "swing" || a.kind === "lunge") this.chop(was, a.t);
@@ -863,7 +864,7 @@ export class Game {
       return;
     }
     const empty = this.ammo[this.slot]! <= 0;
-    if ((i.take("reload") || (empty && this.cool < EARLY)) && !cooking && !this.cutting && this.act.kind !== "reload" && this.act.kind !== "draw" && (this.ammo[this.slot]! < r.mag || this.endless(r))) { this.act = { kind: "reload", t: r.flint ? lock.from : 0, /* a break-action lies open the whole time, and can't be fired */ warm: !empty && r.action !== "break" }; this.pendingBolt = 0; this.trigger = 0; this.did("reload"); }
+    if ((i.take("reload") || (empty && this.cool < EARLY)) && !cooking && !this.cutting && this.act.kind !== "reload" && this.act.kind !== "draw" && (this.ammo[this.slot]! < r.mag || this.endless(r))) { this.began = { had: this.ammo[this.slot]!, from: r.flint ? lock.from : 0, full: null }; /* a break-action lies open the whole time, and can't be fired */ this.act = { kind: "reload", t: this.began.from, warm: chambered(r, this.began.had) }; this.pendingBolt = 0; this.trigger = 0; this.did("reload"); }
     // A reload stops for a fresh pull of the trigger. Fire held from before doesn't count, or you could never reload mid-spray.
     const load = this.act.kind === "reload" ? this.act : null, { ready } = loads(r);
     if (r.flint && load && load.t < ready && !cooking && lock.pull(load.t, fresh, r.flint.hang)) { this.strike(); return; }

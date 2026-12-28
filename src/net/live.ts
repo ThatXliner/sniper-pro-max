@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Collision } from "../engine/world";
 import type { Hit, Person } from "../game/actor";
 import { Bot, animate, collapse, type Cast, type SquadHooks } from "../game/bots";
+import type { Start } from "../game/reload";
 import { Manner, OWN, type Act, type Deed, type Own } from "../game/manner";
 import type { MoveEvent } from "../game/player";
 import { Crossing, over, type Trip } from "../game/passage";
@@ -120,8 +121,8 @@ export class Live implements Cast {
     const by = (id: number) => this.bots.find((b) => b.id === id);
     if (m.t === "snap") { this.score = m.score; this.clock = m.clock; this.snaps.push({ at: m.at, b: new Map(m.b.map((x) => [x[0], x])) }); if (this.snaps.length > 24) this.snaps.shift(); const gap = m.at - this.t; this.ahead = !Number.isFinite(this.ahead) || Math.abs(gap - this.ahead) > 0.5 ? gap : Math.max(gap, this.ahead - 0.002); }
     else if (m.t === "seats") { this.seat(m.seats); this.onRoom?.(); } else if (m.t === "rated") this.rated = m;
-    else if (m.t === "shot") { const b = by(m.id); if (b?.alive) { b.recoil = 1; s.round(b, m); } }
-    else if (m.t === "act") { const b = by(m.id); if (b?.alive) { b.manner.did(m.a, b.gun); s.did(b, m.a); } }
+    else if (m.t === "shot") { const b = by(m.id); if (b?.alive) { b.recoil = 1; b.manner.fired(m.left); s.round(b, m); } }
+    else if (m.t === "act") { const b = by(m.id); if (b?.alive) { b.manner.did(m.a, b.gun, { had: m.had, from: m.from, full: null }); s.did(b, m.a); } }
     else if (m.t === "level") { const x = this.roster.find((q) => q.id === m.id); if (x) x.level = m.n; }
     else if (m.t === "hold") { const x = this.roster.find((q) => q.id === m.id), b = by(m.id); if (x) x.held = m.held; if (b) this.arm(b, m.held); }
     else if (m.t === "wear") { const x = this.roster.find((q) => q.id === m.id), b = by(m.id); if (x) x.tool = m.tool; if (b) this.clothe(b, m.tool); }
@@ -170,12 +171,12 @@ export class Live implements Cast {
     for (const b of this.bots) { const a = b.away; if (!a) continue; const was = a.here; a.step(b.alive ? b.pos : null, dt); if (over(a.trip)) this.lost(b); else s.trip(b, a.trip, a.here && !was ? "here" : undefined); }
   }
   /** Hands that carry on at something heard as it goes, a reload, a bolt or a drink, are told how far they've got. */
-  private busy(b: Puppet, s: Stage) { const { act, at } = b.manner, was = act === b.hand && at >= b.handAt ? b.handAt : 0; if (act !== "idle" && at > was) s.hands(b, act, was, at); b.hand = act; b.handAt = at; }
+  private busy(b: Puppet, s: Stage) { const { act, at } = b.manner, was = act === b.hand && at >= b.handAt ? b.handAt : b.manner.from; if (act !== "idle" && at > was) s.hands(b, act, was, at); b.hand = act; b.handAt = at; }
   scare(at: THREE.Vector3) { this.send({ t: "land", p: flat(at) }); }
   blind() { /* the server blinds its own bots when it hears the bang */ }
   stagger() { /* and shoves them about */ }
   heard() { /* the server hears it too, from the shot itself */ }
-  did(_: Person, a: Deed) { this.send({ t: "act", a }); }
+  did(_: Person, a: Deed, s: Start) { this.send({ t: "act", a, had: s.had, from: s.from }); }
   hold(held: Held) { this.send({ t: "hold", held }); }
   /** Says what level you are now. */
   level(n: number) { this.send({ t: "lv", n }); }
@@ -199,7 +200,7 @@ export class Live implements Cast {
   /** Gives up this life for a new one. */
   respawn() { this.send({ t: "respawn" }); }
   leaveField() { this.send({ t: "away" }); }
-  shot(o: THREE.Vector3, d: THREE.Vector3, r: { id: string; velocity: number; drop: number; suppressed?: boolean }) { this.send({ t: "shot", o: flat(o), d: unit(d), speed: r.velocity, w: r.id, drop: r.drop, quiet: !!r.suppressed }); }
+  shot(o: THREE.Vector3, d: THREE.Vector3, r: { id: string; velocity: number; drop: number; suppressed?: boolean }, left: number) { this.send({ t: "shot", o: flat(o), d: unit(d), speed: r.velocity, w: r.id, left, drop: r.drop, quiet: !!r.suppressed }); }
   splat(w: string, p: THREE.Vector3, n: THREE.Vector3, on: number) { this.send({ t: "splat", w, p: flat(p), n: unit(n), on }); }
   ouch(h: Hit, dead: boolean) { this.send({ t: "ouch", from: h.from.id, damage: r2(h.damage), gun: h.weapon, head: h.zone === "head", dead }); }
   nade(n: number, kind: Extract<Up, { t: "nade" }>["kind"], p: THREE.Vector3, v: THREE.Vector3) { this.send({ t: "nade", n, kind, p: flat(p), v: flat(v) }); }

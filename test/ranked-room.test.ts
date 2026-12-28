@@ -48,7 +48,7 @@ function pair(metres: number, blocked = false): [V, V] {
 const rifle = RIFLES.find((r) => r.id === "ak47")!, sharp = RIFLES[0]!;
 const dir = (from: V, to: V): V => { const d = new THREE.Vector3(...to).sub(new THREE.Vector3(...from)).normalize(); return [d.x, d.y, d.z]; };
 /** The shooter fires at the other's chest. Returns what the shot said, to build a hit from. */
-function fire(room: Room, by: Seat, from: V, at: V, gun = rifle) { const o = eye(from), c = chest(at); room.hear(by.g, { t: "shot", o, d: dir(o, c), speed: gun.velocity, w: gun.id, drop: gun.drop, quiet: false }); return { o, c }; }
+function fire(room: Room, by: Seat, from: V, at: V, gun = rifle) { const o = eye(from), c = chest(at); room.hear(by.g, { t: "shot", o, d: dir(o, c), speed: gun.velocity, w: gun.id, left: 5, drop: gun.drop, quiet: false }); return { o, c }; }
 const hit = (room: Room, by: Seat, to: Seat, c: V, over = {}) => room.hear(by.g, { t: "hit", v: to.g.id, life: to.g.life, zone: "torso", damage: 999, gun: rifle.name, p: c, n: [0, 0, 1], ...over });
 const hurt = (s: Seat) => s.last("hurt");
 
@@ -119,8 +119,8 @@ describe("the room checks what it's told in a ranked match", () => {
   });
   test("a shot that wasn't aimed that way, or from where its owner wasn't, never hit", () => {
     const { room, a, b, p, q } = fresh(), o = eye(p), c = chest(q), off = new THREE.Vector3(...dir(o, c)).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.5).toArray() as V;
-    room.hear(a.g, { t: "shot", o, d: off, speed: rifle.velocity, w: rifle.id, drop: rifle.drop, quiet: false }); hit(room, a, b, c); expect(b.g.hp).toBe(100);
-    const far = new THREE.Vector3(...o).add(new THREE.Vector3(...dir(o, c)).multiplyScalar(-30)).toArray() as V; run(room, 1); room.hear(a.g, { t: "shot", o: far, d: dir(far, c), speed: rifle.velocity, w: rifle.id, drop: rifle.drop, quiet: false }); hit(room, a, b, c); expect(b.g.hp).toBe(100);
+    room.hear(a.g, { t: "shot", o, d: off, speed: rifle.velocity, w: rifle.id, left: 5, drop: rifle.drop, quiet: false }); hit(room, a, b, c); expect(b.g.hp).toBe(100);
+    const far = new THREE.Vector3(...o).add(new THREE.Vector3(...dir(o, c)).multiplyScalar(-30)).toArray() as V; run(room, 1); room.hear(a.g, { t: "shot", o: far, d: dir(far, c), speed: rifle.velocity, w: rifle.id, left: 5, drop: rifle.drop, quiet: false }); hit(room, a, b, c); expect(b.g.hp).toBe(100);
   });
   test("a hit through a wall dropped, where no gun here could have", () => {
     const [p, q] = pair(20, true), t = start(); put(t.room, t.a.g, p); put(t.room, t.b.g, q); run(t.room, 0.1); const { c } = fire(t.room, t.a, p, q); expect(t.b.got.filter((m) => m.t === "shot").length).toBe(1);
@@ -172,7 +172,7 @@ describe("what a shooter's own screen works out is what the room accepts", () =>
     foe.hurt = (h) => { claims.push(h); return false; };
     const o = new THREE.Vector3(...eye(p)), c = new THREE.Vector3(...chest(q)), flight = o.distanceTo(c) / gun.velocity, d = c.clone().sub(o).add(new THREE.Vector3(0, (gun.drop * flight * flight) / 2, 0)).normalize();
     bullets.fire({ origin: o, muzzle: o, dir: d, speed: gun.velocity, power: gun.power, from: t.a.g, gun, slack: 0, tags: noTags(), color: 0xffffff, drop: gun.drop, rifle: true });
-    const r3 = (n: number) => Math.round(n * 1000) / 1000, vec = (v: THREE.Vector3): V => [r3(v.x), r3(v.y), r3(v.z)]; t.room.hear(t.a.g, { t: "shot", o: vec(o), d: vec(d), speed: gun.velocity, w: gun.id, drop: gun.drop, quiet: false });
+    const r3 = (n: number) => Math.round(n * 1000) / 1000, vec = (v: THREE.Vector3): V => [r3(v.x), r3(v.y), r3(v.z)]; t.room.hear(t.a.g, { t: "shot", o: vec(o), d: vec(d), speed: gun.velocity, w: gun.id, left: 5, drop: gun.drop, quiet: false });
     let seen = 0; for (let i = 0; i < 360 && !claims.length; i++) { bullets.update(1 / 60); seen = i / 60; }
     return { ...t, claims, seen, p, q };
   }

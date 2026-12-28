@@ -15,6 +15,7 @@ import { Haunts, type Haunt } from "./haunts";
 import { aimLob, fly } from "./lob";
 import type { Way } from "./links";
 import { Manner, grip, type Cue, type Deed } from "./manner";
+import type { Start } from "./reload";
 import type { Nav } from "./nav";
 import { eyed, HITBOX, Rig, type Zone } from "./rig";
 import { crossing, shoulder, type Sight } from "./tactics";
@@ -129,7 +130,7 @@ export interface Cast {
   /** Something heavy landed next to it. */ stagger(b: Bot, push: THREE.Vector3): void;
   dropDecoy(who: Person, p: THREE.Vector3): void;
   /** Someone fired from here, this way, and can't fire again for `cycle` seconds. Whoever is within `earshot` metres hears it. */ heard(who: Person, from: THREE.Vector3, dir: THREE.Vector3, earshot: number, cycle: number): void;
-  /** Someone's hands started on something. */ did(who: Person, d: Deed): void;
+  /** Someone's hands started on something. */ did(who: Person, d: Deed, start: Start): void;
 }
 /** The short way round to an angle. */
 const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

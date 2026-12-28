@@ -1,6 +1,7 @@
 import { Vector3 } from "three";
 import { DRINK, NADES, type NadeId, type Rifle } from "./config";
 import type { Move } from "./player";
+import { POUR, pour, type Start } from "./reload";
 
 /** What hands can be busy with. */
 export type Act = "idle" | "bolt" | "reload" | "draw" | "swing" | "lunge" | "cook" | "throw" | "sip";
@@ -27,7 +28,7 @@ export const boltTime = (g: Pick<Rifle, "action" | "cycle">) => (manual(g) ? Mat
 
 /** What a body is up to that nobody says outright, worked out from what everybody gets told anyway: it's low at a run, so it's sliding; it fired, so there's a bolt to work; that was its last round, so it's reloading. What its hands start on that can't be guessed, a cut or a drink, it's told (`did`), and a bottle breaks when the feed says it killed somebody. */
 export class Manner {
-  slide = 0; /** flat out through the air */ dive = 0; /** a hand on a ledge */ climb = 0; /** where that ledge is */ edge: Vector3 | null = null; /** radians it leans to its left, along a wall */ tilt = 0; act: Act = "idle"; at = 0; private was = 0; private since = 9; private shots = 0; private left = 0; private toss = 9; private pin = 0;
+  slide = 0; /** flat out through the air */ dive = 0; /** a hand on a ledge */ climb = 0; /** where that ledge is */ edge: Vector3 | null = null; /** radians it leans to its left, along a wall */ tilt = 0; act: Act = "idle"; at = 0; private was = 0; private since = 9; private shots = 0; private left = 0; /** how the reload it's in began */ start: Start = { had: 0, from: 0, full: null }; private ammo = 0; private prev = 0; /** its last round has gone, so a hand-worked gun has no bolt to work */ private dry = false; private toss = 9; private pin = 0;
   /** which cut it's on */ n = 0; /** a bottle in its hand is down to the neck */ broken = false; private pinned: NadeId = "frag"; private sip = 9; private cut = 9; private blow: "swing" | "lunge" = "swing"; private cutFor = 0;
   /** @param told it says when it reloads, so its shots needn't be counted */ constructor(readonly told = false) {}
   /** It pulled a pin and holds on to what's left. Somebody who says so holds on till they say it's thrown. */ pulls(kind: NadeId = "frag") { this.pin = this.told ? 30 : 3; this.pinned = kind; }
@@ -35,20 +36,31 @@ export class Manner {
   burst() { this.pin = 0; }
   /** A different gun cancels the old reload and its shot count. */
   rearm() { this.left = 0; this.shots = 0; }
+  /** A reload begins, from the share `s.from` of it and with `s.had` rounds still in the gun. */
+  private begin(g: Pick<Rifle, "reload">, s: Start) { this.start = { ...s, full: null }; this.left = g.reload * (1 - s.from); this.ammo = s.had; this.prev = s.from; this.dry = false; }
+  /** It fired, and says how many rounds that left. */
+  fired(left: number) { this.dry = left <= 0; this.ammo = left; }
+  /** The share of what it's doing that it picks up from. */
+  get from() { return this.act === "reload" ? this.start.from : 0; }
   /** Something left its hand, or is about to in `early` seconds. */ throws(early = 0) { this.toss = THROW * GONE - early; this.pin = 0; }
   /** What its left hand has hold of, if anything. */ get palm(): NadeId | "drink" | null { return this.sip < DRINK.sip ? "drink" : this.pin > 0 ? this.pinned : null; }
   /** It started on something, with `g` in its hands. */
-  did(d: Deed, g: Pick<Rifle, "reload" | "blade" | "flint">) {
-    if (d === "reload" || d === "swig") { this.left = g.reload; this.broken = false; } else if (d === "drink") this.sip = 0;
+  did(d: Deed, g: Pick<Rifle, "reload" | "blade" | "flint">, s: Start = { had: 0, from: 0, full: null }) {
+    if (d === "reload" || d === "swig") { this.begin(g, d === "swig" ? { ...s, from: 0 } : s); this.broken = false; } else if (d === "drink") this.sip = 0;
     else if (d === "swing" || d === "lunge") { this.blow = d; this.cut = 0; this.n++; this.cutFor = (d === "lunge" ? g.flint?.bayonet : g.blade)?.swing ?? 0; } else this.pulls(d);
+  }
+  /** BBs run in as it goes, and once the gun is full the reload skips what's left of the pouring, as yours does. */
+  private fill(g: Pick<Rifle, "action" | "mag" | "reload">) {
+    if (g.action === "lever" && this.start.full === null) { const p = pour(g.mag, this.ammo, this.prev, this.at); this.ammo = Math.min(g.mag, this.ammo + p.more); if (p.end !== null) { this.start.full = this.at = p.end; this.left = Math.min(this.left, g.reload * (1 - POUR[1])); } }
+    this.prev = this.at;
   }
   /** @param told seconds of a reload still to go, when somebody knows. `b.doing` is the move its legs are in, when it has legs that say */
   step(dt: number, b: { vel: Vector3; crouch: number; air: number; recoil: number; doing?: Move | null }, g: Pick<Rifle, "action" | "cycle" | "mag" | "reload"> & { sound?: Pick<Rifle["sound"], "works"> }, told?: number) {
     const fast = Math.hypot(b.vel.x, b.vel.z), d = b.doing, k = (rate: number) => 1 - Math.exp(-rate * dt); this.slide += (+(d ? d.at === "slide" : b.crouch > 0.5 && fast > 4.8 && b.air < 0.5) - this.slide) * k(13);
     this.dive += (+(d?.at === "air" && d.dived) - this.dive) * k(11); this.climb += (+(d?.at === "mantle") - this.climb) * k(18); this.tilt += ((d?.at === "wall" ? d.side * 0.38 : 0) - this.tilt) * k(9); if (d?.at === "mantle") this.edge = d.to; else if (this.climb < 0.02) this.edge = null;
-    this.toss += dt; this.pin -= dt; this.since += dt; this.sip += dt; this.cut += dt; this.left = Math.max(0, this.left - dt); if (b.recoil > this.was + 0.25) { this.since = 0; if (!this.told && ++this.shots >= g.mag) { this.shots = 0; this.left = g.reload; } } this.was = b.recoil;
+    this.toss += dt; this.pin -= dt; this.since += dt; this.sip += dt; this.cut += dt; this.left = Math.max(0, this.left - dt); if (b.recoil > this.was + 0.25) { this.since = 0; if (!this.told && ++this.shots >= g.mag) { this.shots = 0; this.begin(g, { had: 0, from: 0, full: null }); } } this.was = b.recoil;
     const load = told ?? this.left, turn = Math.min(g.cycle, 1.1), by = manual(g), work = by ? (this.since - BEAT) / (turn - BEAT) : this.since / boltTime(g);
-    if (this.toss < THROW) { this.act = "throw"; this.at = Math.max(0, this.toss / THROW); } else if (this.sip < DRINK.sip) { this.act = "sip"; this.at = this.sip / DRINK.sip; } else if (this.cut < this.cutFor) { this.act = this.blow; this.at = this.cut / this.cutFor; } else if (this.pin > 0) { this.act = "cook"; this.at = 0; } else if (load > 0) { this.act = "reload"; this.at = Math.min(1, Math.max(0, 1 - load / g.reload)); } else if ((by || clacks(g)) && work >= 0 && work < 1) { this.act = "bolt"; this.at = work; } else { this.act = "idle"; this.at = 0; }
+    if (this.toss < THROW) { this.act = "throw"; this.at = Math.max(0, this.toss / THROW); } else if (this.sip < DRINK.sip) { this.act = "sip"; this.at = this.sip / DRINK.sip; } else if (this.cut < this.cutFor) { this.act = this.blow; this.at = this.cut / this.cutFor; } else if (this.pin > 0) { this.act = "cook"; this.at = 0; } else if (load > 0) { this.act = "reload"; this.at = Math.min(1, Math.max(0, 1 - load / g.reload)); if (told === undefined) this.fill(g); } else if (((by && !this.dry) || clacks(g)) && work >= 0 && work < 1) { this.act = "bolt"; this.at = work; } else { this.act = "idle"; this.at = 0; }
   }
 }
 

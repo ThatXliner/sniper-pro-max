@@ -86,7 +86,7 @@ export class Room {
       panes: { list: this.ground.panes ?? [], onPane: (c, dir, hard) => this.smash(c.i, c.point, dir.clone().multiplyScalar(hard)) },
     });
     this.squad = new Squad(def, collision, nav, DIFFICULTY[this.rules.skill], () => this.people, this.bullets, {
-      shot: (b, round) => { this.quiet = 0; this.tell({ t: "shot", id: b.id, o: flat(round.origin), d: unit(round.dir), speed: r2(round.speed), drop: b.gun.drop, w: b.gun.id, ...(b.gun.suppressed ? { quiet: true } : {}) }); },
+      shot: (b, round) => { this.quiet = 0; this.tell({ t: "shot", id: b.id, o: flat(round.origin), d: unit(round.dir), speed: r2(round.speed), drop: b.gun.drop, w: b.gun.id, left: b.mag, ...(b.gun.suppressed ? { quiet: true } : {}) }); },
       arm: (b) => this.tell({ t: "hold", id: b.id, held: b.held }),
       nade: (b, n, kind, p, v) => this.tell({ t: "nade", id: b.id, n, kind, p: flat(p), v: flat(v) }),
       burst: (b, n, kind, at, damage) => { this.tell({ t: "burst", id: b.id, n, kind, p: flat(at), cooked: 0, damage }); if (kind === "smoke") this.smoke.add(at); else { for (const c of this.walls.blast(at, (m) => damage * Math.max(0, 1 - m / NADES[kind].radius))) this.tell({ t: "chip", ...c }); const from = at.clone().setY(at.y + 0.3); for (const b of blown(this.ground.panes ?? [], at, PUSH[kind], NADES[kind].radius * 1.4, (p) => this.world.clear(from, p))) this.smash(b.i, b.point, b.push); } },
@@ -219,8 +219,8 @@ export class Room {
     else if (m.t === "spawn") { if (this.rest || (!g.alive && !this.waited(g)) || (this.ranked && !this.spot(g, m.p))) return; g.ledger.clear(this.now, m.p, 1.78); g.pos.set(...m.p); g.vel.set(0, 0, 0); g.hp = 100; g.alive = true; g.paused = false; g.life++; g.decoy = null; }
     else if (m.t === "away") { g.paused ||= g.alive; this.away(g); }
     else if (m.t === "respawn") this.giveUp(g);
-    else if (m.t === "shot") { if (this.ranked && !record(g, this.now, m)) return; this.quiet = 0; g.sent = [...g.sent.filter((s) => this.now - s.at < FLY), { at: this.now, o: m.o, d: m.d }].slice(-60); if (weaponOf(m.w)?.throws) { g.thrown.push({ w: m.w, at: this.now, o: vec(m.o) }); if (g.thrown.length > 60) g.thrown.shift(); } this.tell({ t: "shot", id: g.id, o: m.o, d: m.d, speed: m.speed, w: m.w, drop: m.drop, quiet: m.quiet }, g); this.squad.heard(g, vec(m.o), vec(m.d).normalize(), earshot(weaponOf(m.w), m.quiet), weaponOf(m.w)?.cycle ?? 0); }
-    else if (m.t === "act") { if (!g.alive) return; if (m.a === "reload") this.squad.reloading(g); this.tell({ t: "act", id: g.id, a: m.a }, g); }
+    else if (m.t === "shot") { if (this.ranked && !record(g, this.now, m)) return; this.quiet = 0; g.sent = [...g.sent.filter((s) => this.now - s.at < FLY), { at: this.now, o: m.o, d: m.d }].slice(-60); if (weaponOf(m.w)?.throws) { g.thrown.push({ w: m.w, at: this.now, o: vec(m.o) }); if (g.thrown.length > 60) g.thrown.shift(); } this.tell({ t: "shot", id: g.id, o: m.o, d: m.d, speed: m.speed, w: m.w, left: m.left, drop: m.drop, quiet: m.quiet }, g); this.squad.heard(g, vec(m.o), vec(m.d).normalize(), earshot(weaponOf(m.w), m.quiet), weaponOf(m.w)?.cycle ?? 0); }
+    else if (m.t === "act") { if (!g.alive) return; if (m.a === "reload") this.squad.reloading(g); this.tell({ t: "act", id: g.id, a: m.a, had: m.had, from: m.from }, g); }
     else if (m.t === "splat") this.splat(g, m);
     else if (m.t === "lv") { const n = cleanLevel(m.n); if (n !== g.level) { g.level = n; this.tell({ t: "level", id: g.id, n }); } }
     else if (m.t === "hold") { if (JSON.stringify(m.held) === JSON.stringify(g.held)) return; g.held = m.held; this.tell({ t: "hold", id: g.id, held: g.held }, g); }

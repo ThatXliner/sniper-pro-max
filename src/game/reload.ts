@@ -1,3 +1,4 @@
+import type { Rifle } from "./config";
 import { COCKED } from "./flintlock";
 /** Shares of a reload: the old magazine leaves, the full one clicks in, and the gun is ready with a round chambered. */
 export const OUT = 0.16, SEAT = 0.46, READY = 0.84;
@@ -11,6 +12,15 @@ export const LEVER_UP = 0.62;
 export const BREAK = { open: 0.12, out: [0.2, 0.26], in: [0.32, SEAT], shut: 0.74, angle: 0.62 } as const;
 /** BBs are poured in: when the first ones run and when the last do. */
 export const POUR = [0.14, 0.86] as const;
+/** How a reload began, as everybody is told: the rounds still in the gun, the share of the reload it picks up from, and for a gun that's filling with BBs the share where it filled, which is when the pouring stops. */
+export interface Start { had: number; from: number; full: number | null }
+/** A round still in the chamber when the reload began. A break-action lies open the whole time, so it never counts. */
+export const chambered = (r: Pick<Rifle, "action">, had: number) => had > 0 && r.action !== "break";
+/** BBs running into a gun holding `ammo` of `mag`, from share `was` to share `t` of the reload: how many went in, and if that filled it, the share where the last one did. At least one runs in, so a full gun still stops the pour at its first. */
+export function pour(mag: number, ammo: number, was: number, t: number): { more: number; end: number | null } {
+  const run = (u: number) => Math.floor(mag * Math.min(1, Math.max(0, (u - POUR[0]) / (POUR[1] - POUR[0])))), more = run(t) - run(was), take = Math.max(1, mag - ammo);
+  return { more, end: more >= take ? POUR[0] + ((run(was) + take) / mag) * (POUR[1] - POUR[0]) : null };
+}
 /** A potato cannon's reload, as shares of it: a potato is taken in hand and brought up to the muzzle, shoved down, let go of, and then the back end gets a spray, the can coming and going. */
 export const SPUD = { take: [0.03, 0.14], up: [0.1, 0.27], push: [0.3, 0.44], go: [0.46, 0.56], spray: [0.55, 0.63, 0.76, 0.87] } as const;
 /** A firework's: the same, but slid into the bottle, and then a hand at its fuse to light it. The fuse is `fuse` metres from where the firework sits, in the gun's own space. */

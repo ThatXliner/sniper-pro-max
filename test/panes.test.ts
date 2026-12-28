@@ -74,8 +74,8 @@ const off = (i: number, out: number): V => { const s = ground.panes![i]!; return
 test("the server takes a break from somebody who could have done it, once, and tells everybody else", () => {
   const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), stand = (i: number, out: number) => { const p = off(i, out); room.hear(a.g, { t: "spawn", p: [p[0], p[1] - 1.6, p[2]] }); }, claim = (i: number, p = off(i, 0), d = into(i)) => room.hear(a.g, { t: "pane", i, p, d });
   claim(4); expect(b.panes()).toEqual([]); stand(4, 30); claim(4); expect(b.panes()).toEqual([]);
-  room.hear(a.g, { t: "shot", o: off(4, 30), d: into(4).map((v) => -v) as V, speed: 900, w: gun.id, drop: 0, quiet: false }); claim(4); expect(b.panes()).toEqual([]);
-  room.hear(a.g, { t: "shot", o: off(4, 30), d: into(4), speed: 900, w: gun.id, drop: 0, quiet: false }); claim(4, off(4, 1)); for (const i of [99, 1.5, -1]) claim(i, off(4, 0), into(4)); expect(b.panes()).toEqual([]);
+  room.hear(a.g, { t: "shot", o: off(4, 30), d: into(4).map((v) => -v) as V, speed: 900, w: gun.id, left: 5, drop: 0, quiet: false }); claim(4); expect(b.panes()).toEqual([]);
+  room.hear(a.g, { t: "shot", o: off(4, 30), d: into(4), speed: 900, w: gun.id, left: 5, drop: 0, quiet: false }); claim(4, off(4, 1)); for (const i of [99, 1.5, -1]) claim(i, off(4, 0), into(4)); expect(b.panes()).toEqual([]);
   claim(4); claim(4); expect(b.panes()).toHaveLength(1); expect(b.panes()[0]).toMatchObject({ i: 4 }); expect(a.panes()).toEqual([]);
   stand(3, 2); claim(3); expect(b.panes()).toHaveLength(2);
   const late = enter(room, "c"), hi = late.got.find((m) => m.t === "welcome")!; expect(hi.panes.map(([i]) => i)).toEqual([4, 3]);
