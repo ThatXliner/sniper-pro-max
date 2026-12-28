@@ -19,7 +19,7 @@ export function weathered(m: THREE.MeshStandardMaterial, rust: number) {
     Object.assign(s.uniforms, wet);
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>
-        uniform float uRain; uniform float uTime; float spmHash( vec3 p ); ${COVER}
+        uniform float uRain; uniform float uTime; float spmHash( vec3 p ); const mat3 WT_ASKEW = mat3( 0.6, 0.64, -0.48, -0.8, 0.48, -0.36, 0.0, 0.6, 0.8 ); ${COVER}
         vec2 dropRing( vec2 p, float t ) {
           vec2 c = floor( p ), f = fract( p ) - 0.5; float h = spmHash( vec3( c, floor( t + spmHash( vec3( c, 3.0 ) ) ) ) ), a = fract( t + spmHash( vec3( c, 3.0 ) ) );
           f -= ( vec2( h, fract( h * 17.3 ) ) - 0.5 ) * 0.5; float r = length( f ), w = r - a * 0.42;
@@ -27,13 +27,23 @@ export function weathered(m: THREE.MeshStandardMaterial, rust: number) {
         }`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         float wtUp = spmGeoN.y, wtSide = 1.0 - abs( wtUp );
-        float wtA = spmNoise( vSpmPos * vec3( 0.7, 0.7, 0.7 ) ), wtB = spmNoise( vSpmPos * 5.3 ), wtRun = spmNoise( vec3( vSpmPos.x * 5.1, vSpmPos.y * 0.55, vSpmPos.z * 5.1 ) );
-        float wtRust = smoothstep( 0.63, 0.73, wtA * 0.4 + mix( wtB, wtRun, wtSide ) * 0.32 + spmNoise( vSpmPos * vec3( 19.0, mix( 19.0, 3.0, wtSide ), 19.0 ) ) * 0.17 + spmNoise( vSpmPos * 61.0 ) * 0.11 + ${rust.toFixed(3)} );
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.062, 0.028, 0.015 ) * ( 0.45 + wtB * 1.1 ), wtRust * 0.88 );
-        vec2 wtAt = vSpmPos.xz + spmGeoN.xz * 0.3 + ( vec2( wtB, spmNoise( vSpmPos * 4.1 + 9.0 ) ) - 0.5 ) * 0.34 * step( 0.7, wtUp );
-        float wtOut = uRain * smoothstep( -0.32, -0.1, vSpmPos.y - coverAt( wtAt ) ) * step( -0.5, wtUp );
-        float wtPool = wtOut * smoothstep( 0.92, 0.99, wtUp ) * smoothstep( 0.5, 0.6, spmNoise( vec3( vSpmPos.xz * 0.42, 4.0 ) ) * 0.68 + spmNoise( vec3( vSpmPos.xz * 1.9, 1.0 ) ) * 0.32 );
-        diffuseColor.rgb *= mix( 1.0, 0.7, wtOut ) * mix( 1.0, 0.62, wtPool );`)
+        /* On an upright face the runs are all that counts, so the round blotches wait until there's rust to colour. */
+        bool wtSheer = wtSide > 0.98; float wtB = wtSheer ? 0.0 : spmNoise( vSpmPos * 5.3 ), wtRun = wtSide > 0.0 ? spmNoise( vec3( vSpmPos.x * 5.1, vSpmPos.y * 0.55, vSpmPos.z * 5.1 ) ) : 0.0;
+        float wtRust = spmNoise( vSpmPos * 0.7 ) * 0.4 + ( wtSheer ? wtRun : mix( wtB, wtRun, wtSide ) ) * 0.32 + ${rust.toFixed(3)};
+        /* The two finest noises can only add 0.17 and 0.11, so where that can't reach any rust they aren't asked. They lie askew to the world, or the edge of the rust would follow their squares up and across. */
+        if ( wtRust > 0.35 ) {
+          if ( wtSheer ) wtB = spmNoise( vSpmPos * 5.3 );
+          wtRust += spmNoise( WT_ASKEW * ( vSpmPos * vec3( 17.0, mix( 17.0, 4.0, wtSide ), 17.0 ) ) ) * 0.17; if ( wtRust > 0.52 ) wtRust += spmNoise( WT_ASKEW * vSpmPos * 47.0 + wtB * 3.0 ) * 0.11;
+        }
+        wtRust = smoothstep( 0.64, 0.715, wtRust );
+        /* orange where it's young, along the edge */ diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.13, 0.048, 0.018 ), vec3( 0.062, 0.028, 0.015 ), wtRust ) * ( 0.45 + wtB * 1.1 ), wtRust * 0.88 );
+        float wtOut = 0.0, wtPool = 0.0;
+        if ( uRain > 0.0 ) {
+          vec2 wtAt = vSpmPos.xz + spmGeoN.xz * 0.3 + ( vec2( wtB, spmNoise( vSpmPos * 4.1 + 9.0 ) ) - 0.5 ) * 0.34 * step( 0.7, wtUp );
+          wtOut = uRain * smoothstep( -0.32, -0.1, vSpmPos.y - coverAt( wtAt ) ) * step( -0.5, wtUp );
+          wtPool = wtOut * smoothstep( 0.92, 0.99, wtUp ) * smoothstep( 0.5, 0.6, spmNoise( vec3( vSpmPos.xz * 0.42, 4.0 ) ) * 0.68 + spmNoise( vec3( vSpmPos.xz * 1.9, 1.0 ) ) * 0.32 );
+          diffuseColor.rgb *= mix( 1.0, 0.7, wtOut ) * mix( 1.0, 0.62, wtPool );
+        }`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
         roughnessFactor = mix( roughnessFactor, 0.95, wtRust * 0.8 );
         roughnessFactor = mix( roughnessFactor, roughnessFactor * 0.42 + 0.06, wtOut );
@@ -48,7 +58,7 @@ export function weathered(m: THREE.MeshStandardMaterial, rust: number) {
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
         {
           /* baked lamps only reach the diffuse term. The probes know which way most light comes from, so wet steel can glint with it */
-          vec3 gq = spmGiUv( vSpmPos + spmGeoN * 0.42 ); vec4 gr = texture( uGiR, gq ), gg = texture( uGiG, gq ), gb = texture( uGiB, gq );
+          vec4 gr = spmSeenR, gg = spmSeenG, gb = spmSeenB;
           vec3 gd = gr.yzw * 0.3 + gg.yzw * 0.55 + gb.yzw * 0.15; float gl = length( gd ); gd /= max( gl, 1e-4 );
           vec3 gv = normalize( spmToWorld( geometryViewDir ) ), gh = normalize( gd + gv );
           float ga = max( material.roughness, 0.24 ); ga *= ga; float nh = max( dot( spmWN, gh ), 0.0 ), dd = nh * nh * ( ga * ga - 1.0 ) + 1.0;
