@@ -20,7 +20,7 @@ const REACH = 30;
 /** Looking this near to where your rope already is, in metres, isn't asking for another. */
 const SAME = 5;
 /** Where in getting a can down, as a share of it, each sound is heard. */
-const SIP: [at: number, e: "crack" | "gulp"][] = [[0.26, "crack"], [0.46, "gulp"], [0.64, "gulp"], [0.82, "gulp"]];
+export const SIP: [at: number, e: "crack" | "gulp"][] = [[0.26, "crack"], [0.46, "gulp"], [0.64, "gulp"], [0.82, "gulp"]];
 const ARC = 26, AMBER = new THREE.Color(0xffc94a).multiplyScalar(2.2);
 
 

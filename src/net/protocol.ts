@@ -54,6 +54,8 @@ export type Down =
   /** somebody let go of the rope, with `k` of a full throw left in it: the harness vents that much gas */
   | { t: "unhook"; id: number; k: number }
   | { t: "hurt"; from: number; hp: number; damage: number; gun: string; head: boolean }
+  /** somebody took a hit that didn't kill them, there, going that way. Whoever dealt it and whoever took it already know */
+  | { t: "struck"; v: number; p: V; n: V; head: boolean }
   | { t: "kill"; k: number; v: number; life: number; gun: string; head: boolean; p: V; n: V; kills: number; deaths: number; /** who else was paid for it: a kill if they did most of the damage, else an assist, with their count of that */ help: { id: number; kill: boolean; n: number; /** what they took off */ damage: number }[] }
   | { t: "nade"; id: number; n: number; kind: NadeId; p: V; v: V }
   /** `damage` is what a bot's does in the middle; people work out their own */

@@ -81,7 +81,7 @@ export class Room {
     const { def, nav, soldier } = this.ground, collision = this.world = this.ground.collision.apart(), still = { impact() {}, trail() {} } as unknown as Fx;
     this.panes.clear(); this.walls = new Walls(collision); this.smoke = new Smoke(collision, Array.from({ length: 6 }, () => new THREE.Vector4()));
     this.bullets = new Bullets(collision, still, () => this.squad.bots, () => new THREE.Vector3(0, -999, 0), {
-      onHit: (b, v, zone, p, killed) => { if (killed) this.kill(b.from as Bot, v as Bot, b.gun.name, zone === "head", p, new THREE.Vector3().subVectors(p, b.from.pos).normalize()); },
+      onHit: (b, v, zone, p, killed) => { const n = new THREE.Vector3().subVectors(p, b.from.pos).normalize(); if (killed) this.kill(b.from as Bot, v as Bot, b.gun.name, zone === "head", p, n); else this.struck(v as Bot, p, n, zone === "head"); },
       onImpact() {}, onNearMiss() {}, smokeOnLine: () => false, onBlock: (b, damage) => { const c = this.walls.hurt(b, damage); if (c) this.tell({ t: "chip", ...c }); },
       panes: { list: this.ground.panes ?? [], onPane: (c, dir, hard) => this.smash(c.i, c.point, dir.clone().multiplyScalar(hard)) },
     });
@@ -90,7 +90,7 @@ export class Room {
       arm: (b) => this.tell({ t: "hold", id: b.id, held: b.held }),
       nade: (b, n, kind, p, v) => this.tell({ t: "nade", id: b.id, n, kind, p: flat(p), v: flat(v) }),
       burst: (b, n, kind, at, damage) => { this.tell({ t: "burst", id: b.id, n, kind, p: flat(at), cooked: 0, damage }); if (kind === "smoke") this.smoke.add(at); else { for (const c of this.walls.blast(at, (m) => damage * Math.max(0, 1 - m / NADES[kind].radius))) this.tell({ t: "chip", ...c }); const from = at.clone().setY(at.y + 0.3); for (const b of blown(this.ground.panes ?? [], at, PUSH[kind], NADES[kind].radius * 1.4, (p) => this.world.clear(from, p))) this.smash(b.i, b.point, b.push); } },
-      hit: (b, v, killed, at) => { if (killed) this.kill(b, v, NADES.frag.name, false, at, new THREE.Vector3().subVectors(at, b.pos).normalize()); },
+      hit: (b, v, killed, at) => { const n = new THREE.Vector3().subVectors(at, b.pos).normalize(); if (killed) this.kill(b, v, NADES.frag.name, false, at, n); else this.struck(v, at, n, false); },
       // a dive goes out as the jump it starts with. Screens work out landings for themselves
       cue: (b, kind, at) => { if (kind !== "land" && kind !== "mantle") this.tell({ t: "cue", id: b.id, kind: kind === "dive" ? "jump" : kind, p: flat(at) }); },
       step() {}, smoked: (a, b) => this.smoke.blocks(a, b),
@@ -197,6 +197,8 @@ export class Room {
     this.tell({ t: "kill", k: k.id, v: v.id, life: v.life, gun, head, p: flat(p), n: unit(n), kills: k.kills, deaths: v.deaths, help });
     this.settle();
   }
+  /** Somebody took a hit that didn't kill them, so everyone else sees them bleed. `but` already has: they dealt it, or took it on their own screen. */
+  private struck(v: Guest | Bot, at: THREE.Vector3, n: THREE.Vector3, head: boolean, but?: Guest) { this.tell({ t: "struck", v: v.id, p: flat(at), n: unit(n), head }, but); }
   /** Somebody asked for a new life. It costs what blowing yourself up does, a death and a point to the other side, except that whoever had hurt them gets nothing for it. */
   private giveUp(g: Guest) {
     if (this.rest || (!g.alive && !g.paused)) return; this.away(g); g.paused = false; g.deaths++; g.credit.settle(g, g);
@@ -233,7 +235,8 @@ export class Room {
       // nobody else is there to hurt you, so it can only be your own blast
       if (this.ranked && (from !== g || !g.ledger.bursts.some((b) => NADES[b.kind].name === m.gun && this.now - b.at < 1.5))) return;
       g.hitAt = this.now; const damage = m.dead ? 999 : THREE.MathUtils.clamp(m.damage, 0, 400);
-      if (g.hurt({ zone: m.head ? "head" : "torso", point: g.pos, dir: g.vel, damage, from, weapon: m.gun, distance: 0, tags: null! })) this.kill(from, g, Object.hasOwn(MOST, m.gun) ? m.gun : from instanceof Guest ? "Frag" : from.gun.name, m.head, g.chest(new THREE.Vector3()), new THREE.Vector3().subVectors(g.pos, from.pos).normalize());
+      const at = g.chest(new THREE.Vector3()), n = new THREE.Vector3().subVectors(g.pos, from.pos).normalize();
+      if (g.hurt({ zone: m.head ? "head" : "torso", point: g.pos, dir: g.vel, damage, from, weapon: m.gun, distance: 0, tags: null! })) this.kill(from, g, Object.hasOwn(MOST, m.gun) ? m.gun : from instanceof Guest ? "Frag" : from.gun.name, m.head, at, n); else this.struck(g, at, n, m.head, g);
     }
     else if (m.t === "nade") this.tell({ t: "nade", id: g.id, n: m.n, kind: m.kind, p: m.p, v: m.v }, g);
     else if (m.t === "land") this.squad.scare(vec(m.p), 8, NADES.frag.fuse, g.team);
@@ -280,7 +283,7 @@ export class Room {
     const point = vec(m.p), dir = vec(m.n), dead = v.hurt({ zone: m.zone, point, dir, damage, from: g, weapon: m.gun, distance, tags: null! });
     if (v instanceof Guest) { v.hitAt = this.now; v.send({ t: "hurt", from: g.id, hp: Math.max(0, r2(v.hp)), damage: r2(damage), gun: m.gun, head: m.zone === "head" }); }
     const dark = blinds(thrower(m.gun)?.throws, m.zone === "head"); if (dark && !dead && v instanceof Bot) this.squad.blind(v, dark);
-    if (dead) { if (m.zone === "head") g.heads++; this.kill(g, v, m.gun, m.zone === "head", point, dir); }
+    if (dead) { if (m.zone === "head") g.heads++; this.kill(g, v, m.gun, m.zone === "head", point, dir); } else this.struck(v, point, dir, m.zone === "head", g);
   }
 
   tick(dt: number) {

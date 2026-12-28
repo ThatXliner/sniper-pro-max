@@ -1,3 +1,4 @@
+import type { Play } from "./clatter";
 import type { Knife } from "./config";
 
 /**
@@ -35,6 +36,11 @@ export const LONG_BURP = 0.2;
 /** The sound of the burp after a swig, given a roll from 0 to 1: one of the short ones, or now and then one of the long ones. */
 export const burpAfter = (roll = Math.random()) => (roll < LONG_BURP ? "bottle_burp_long" : "bottle_burp");
 /** How long after the neck leaves the hand it smashes somewhere off to the side, in seconds: sooner when there's a wall close by. */
+/** The sounds of a swig from share `was` to share `t` of it, yours or somebody else's. The bottle landing back in the hand is for whoever holds it to say. */
+export function swigged(was: number, t: number, play: Play) {
+  const at = (k: number) => was < k && t >= k; if (at(SWIG.reach[0])) play("bottle_reach", { vary: 0.05 }); if (at(SWIG.pop)) play("bottle_pop", { vary: 0.03 });
+  for (const g of SWIG.glugs) if (at(g)) play("bottle_glug", { vary: 0.05 }); if (at(SWIG.burp)) play(burpAfter(), { gain: 1.2, vary: 0.04 });
+}
 export const smashAfter = (metres: number) => Math.min(0.45, 0.25 + 0.03 * metres);
 /** A bottle in somebody's hand: whole until it kills, then a jagged neck that can't hit anything until they've drunk a new one and caught it by the neck. */
 export class Bottle {

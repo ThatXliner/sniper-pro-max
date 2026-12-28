@@ -48,6 +48,19 @@ describe("a live room", () => {
     shoot(room, a.g, b.g, { damage: 90 }); const left = b.g.hp; expect(left).toBeLessThan(20); expect(left).toBeGreaterThan(0);
     wait(4.8); expect(b.g.hp).toBe(left); wait(1.2); const first = b.g.hp; wait(1); const second = b.g.hp; wait(1); expect(first).toBeGreaterThan(left); expect(b.g.hp - second).toBeGreaterThan((second - first) * 2); expect(b.g.hp).toBeLessThan(100 - HEAL.peak * 3); wait(100 / HEAL.peak); expect(b.g.hp).toBe(100);
   });
+  test("everyone else sees a hit that didn't kill, whoever dealt it and whoever took it, and a kill isn't told twice", () => {
+    const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), c = enter(room, "c"); for (const x of [a, b, c]) far(room, x.g);
+    shoot(room, a.g, b.g, { damage: 20, zone: "torso", p: [1, 2, 3], n: [0, 0, 1] }); const seen: Down = { t: "struck", v: b.g.id, p: [1, 2, 3], n: [0, 0, 1], head: false };
+    expect(c.last("struck")).toEqual(seen); expect(b.last("struck")).toEqual(seen); expect(a.last("struck")).toBeUndefined();
+    const bot = room.squad.bots.find((x) => x.team !== c.g.team)!; c.got.length = 0; room.hear(c.g, { t: "ouch", from: bot.id, damage: 10, gun: bot.gun.name, head: true, dead: false });
+    expect(a.last("struck")).toMatchObject({ v: c.g.id, head: true }); expect(c.last("struck")).toBeUndefined();
+    a.got.length = 0; shoot(room, b.g, a.g); expect(a.last("kill")).toBeDefined(); expect(c.got.filter((m) => m.t === "struck" && m.v === a.g.id)).toEqual([]);
+  });
+  test("a bot's round that wounds another bot is shown to everyone", () => {
+    const room = new Room("t", ground), a = enter(room, "a"); far(room, a.g); a.got.length = 0; let t = 0;
+    while (!a.got.some((m) => m.t === "struck") && t++ < 120 * TICKS) room.tick(1 / TICKS);
+    expect(a.got.find((m) => m.t === "struck")).toMatchObject({ t: "struck", head: expect.any(Boolean) });
+  });
   test("others are told somebody is on their way through the dark, but not where to, and not once they're dead", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"), fade = readUp(JSON.stringify({ t: "fade", to: [1, 2, 3] }))!; far(room, a.g); far(room, b.g); room.hear(a.g, fade); expect(b.last("fade")).toEqual({ t: "fade", id: a.g.id }); expect(a.last("fade")).toBeUndefined();
     shoot(room, a.g, b.g); room.hear(b.g, fade); expect(a.last("fade")).toBeUndefined();

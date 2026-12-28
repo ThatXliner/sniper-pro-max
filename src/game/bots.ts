@@ -9,7 +9,7 @@ import { allows, ruled, strike, type Rules } from "../net/rules";
 import { FINAL, NADES, aims, blastAt, drawTime, fightOf, fitted, holdover, manual, picture, rapid, unscopes, weaponOf, RIFLES, VIEW, type BotSkill, type Held, type Legs, type NadeId, type Physics, type Rifle } from "./config";
 import { Focus, Past } from "./focus";
 import { AIMED, Recoil, kickOf, scatter, spreadOf, swayOf, swayed, zeroed, type Gait } from "./recoil";
-import { WALK } from "./player";
+import { SPRINT, WALK } from "./player";
 import { Feet, Ground, TURN, type Exit, type MoveName, type Order } from "./footwork";
 import { Haunts, type Haunt } from "./haunts";
 import { aimLob, fly } from "./lob";
@@ -102,6 +102,8 @@ export class Bot implements Actor {
   }
 }
 
+/** How loud somebody's footfall is, 0 to 1, by how fast they go and how low: a sprint is the loudest, a walk is quiet and a crouch quietest of all. */
+export const tread = (speed: number, crouch: number) => (0.25 + 0.75 * Math.min(1, speed / SPRINT) ** 1.5) * (1 - 0.5 * THREE.MathUtils.clamp(crouch, 0, 1));
 /** One frame of a living body: recoil, the pose and the sound of each foot as it comes down. */
 export function animate(b: Bot, dt: number, onStep: (b: Bot) => void) {
   b.recoil *= Math.exp(-14 * dt); b.flinch *= Math.exp(-7 * dt);

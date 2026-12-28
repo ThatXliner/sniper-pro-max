@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Collision } from "../engine/world";
 import type { Hit, Person } from "../game/actor";
 import { Bot, animate, collapse, type Cast, type SquadHooks } from "../game/bots";
-import { Manner, OWN, type Deed, type Own } from "../game/manner";
+import { Manner, OWN, type Act, type Deed, type Own } from "../game/manner";
 import type { MoveEvent } from "../game/player";
 import { Crossing, over, type Trip } from "../game/passage";
 import type { Rig } from "../game/rig";
@@ -24,7 +24,7 @@ const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a)
 /** Someone in the match who is simulated elsewhere. Hitting them here takes effect at once, and the server is told. */
 class Puppet extends Bot {
   override readonly puppet = true;
-  /** when this screen last hurt them, and whether the server has agreed they're dead */ struck = -9; sure = true; /** the life that ended */ over = -1; /** its hands have been given something */ armed = false; /** whose clothes it has on, if anybody's */ tool?: Tool; /** its way through the dark, if it's on one */ away: Crossing | null = null;
+  /** when this screen last hurt them, and whether the server has agreed they're dead */ struck = -9; sure = true; /** the life that ended */ over = -1; /** its hands have been given something */ armed = false; /** whose clothes it has on, if anybody's */ tool?: Tool; /** its way through the dark, if it's on one */ away: Crossing | null = null; /** what its hands were on last frame, and how far into it */ hand: Act = "idle"; handAt = 0;
   constructor(seat: Seat, team: Team, rig: Rig, private claim: (p: Puppet, h: Hit) => void) { super(seat.id, seat.name, team, rig); this.real = seat.real; this.manner = new Manner(seat.real); this.kills = seat.kills; this.assists = seat.assists; this.deaths = seat.deaths; }
   override hurt(h: Hit) { if (!this.alive) return false; this.claim(this, h); const dead = super.hurt(h); if (dead) this.over = this.life; return dead; }
 }
@@ -34,6 +34,9 @@ export interface Stage {
   /** somebody is a character now, or with no `tool` is nobody again */ dress(b: Bot, tool?: Tool): void;
   /** somebody else fired */ round(b: Bot, m: Extract<Down, { t: "shot" }>): void;
   /** the server says you were hit and what's left of you */ hurt(from: Bot, m: Extract<Down, { t: "hurt" }>): void;
+  /** somebody else's hit landed on somebody, there, going that way, or killed them: blood, and a body falling */ struck(v: Bot, at: THREE.Vector3, dir: THREE.Vector3, head: boolean, killed: boolean): void;
+  /** somebody's hands just started on something: a cut, a thrust, a pin, a drink */ did(b: Bot, d: Deed): void;
+  /** somebody's hands are still at it, from share `was` to share `at` of it: a reload, a bolt worked, a drink going down */ hands(b: Bot, act: Act, was: number, at: number): void;
   /** somebody else finished someone you hurt: an assist, or a kill of yours too if you did most of it */ helped(v: Bot, gun: string, kill: boolean, damage: number): void;
   /** the feed: ids already turned into names, sides as you see them */ kill(k: { name: string; team: Team; you: boolean }, v: { name: string; team: Team; you: boolean }, gun: string, head: boolean, /** where it happened, and which way the blow went */ at: THREE.Vector3, dir: THREE.Vector3, /** how far the shot went, when the killer can be placed */ far: number | null): void;
   nade(key: string, m: Extract<Down, { t: "nade" }>, by: Bot | undefined): void; burst(key: string, m: Extract<Down, { t: "burst" }>, foe: boolean, by: Bot | undefined): void; smoke(at: THREE.Vector3, age: number): void; wall(key: string, at: THREE.Vector3, yaw: number, age?: number, gone?: number): void; chip(c: Chip): void;
@@ -118,7 +121,7 @@ export class Live implements Cast {
     if (m.t === "snap") { this.score = m.score; this.clock = m.clock; this.snaps.push({ at: m.at, b: new Map(m.b.map((x) => [x[0], x])) }); if (this.snaps.length > 24) this.snaps.shift(); const gap = m.at - this.t; this.ahead = !Number.isFinite(this.ahead) || Math.abs(gap - this.ahead) > 0.5 ? gap : Math.max(gap, this.ahead - 0.002); }
     else if (m.t === "seats") { this.seat(m.seats); this.onRoom?.(); } else if (m.t === "rated") this.rated = m;
     else if (m.t === "shot") { const b = by(m.id); if (b?.alive) { b.recoil = 1; s.round(b, m); } }
-    else if (m.t === "act") { const b = by(m.id); if (b?.alive) b.manner.did(m.a, b.gun); }
+    else if (m.t === "act") { const b = by(m.id); if (b?.alive) { b.manner.did(m.a, b.gun); s.did(b, m.a); } }
     else if (m.t === "level") { const x = this.roster.find((q) => q.id === m.id); if (x) x.level = m.n; }
     else if (m.t === "hold") { const x = this.roster.find((q) => q.id === m.id), b = by(m.id); if (x) x.held = m.held; if (b) this.arm(b, m.held); }
     else if (m.t === "wear") { const x = this.roster.find((q) => q.id === m.id), b = by(m.id); if (x) x.tool = m.tool; if (b) this.clothe(b, m.tool); }
@@ -126,10 +129,12 @@ export class Live implements Cast {
     else if (m.t === "hook") { const b = by(m.id); if (b?.alive) s.hook(b, new THREE.Vector3(...m.p)); }
     else if (m.t === "unhook") { const b = by(m.id); if (b) s.unhook(b, m.k); }
     else if (m.t === "hurt") { const b = by(m.from); if (b) s.hurt(b, m); }
+    else if (m.t === "struck") { const b = by(m.v); if (b?.alive) { b.flinch = 1; s.struck(b, new THREE.Vector3(...m.p), new THREE.Vector3(...m.n), m.head, false); } }
     else if (m.t === "kill") {
       const k = by(m.k), v = by(m.v), name = (b: Puppet | undefined, id: number) => { const x = this.roster.find((q) => q.id === id); return { name: x?.name ?? "Someone", team: b?.team ?? (0 as Team), you: id === this.id }; };
       if (k) { k.kills = m.kills; if (shatters(m.gun)) k.manner.broken = true; } else if (m.k === this.id && this.who) this.who.kills = m.kills;
-      if (v) { if (v.alive && v.life === m.life) { v.over = v.life; Bot.prototype.hurt.call(v, { zone: m.head ? "head" : "torso", point: new THREE.Vector3(...m.p), dir: new THREE.Vector3(...m.n), damage: 9999, from: { human: true, pos: k?.pos ?? this.who!.pos } as Person, weapon: m.gun, distance: 0, tags: null! }); } v.sure = true; v.deaths = m.deaths; }
+      // a death this screen didn't deal: it falls here as it did there
+      if (v) { if (v.alive && v.life === m.life) { v.over = v.life; const point = new THREE.Vector3(...m.p), dir = new THREE.Vector3(...m.n); Bot.prototype.hurt.call(v, { zone: m.head ? "head" : "torso", point, dir, damage: 9999, from: { human: true, pos: k?.pos ?? this.who!.pos } as Person, weapon: m.gun, distance: 0, tags: null! }); s.struck(v, point, dir, m.head, true); } v.sure = true; v.deaths = m.deaths; }
       // the server counted you out over something this screen thought you lived through
       else if (m.v === this.id && k && this.who?.alive && this.t - this.born > 1) s.hurt(k, { t: "hurt", from: m.k, hp: 0, damage: 0, gun: m.gun, head: m.head });
       for (const h of m.help) { const x = by(h.id), me = h.id === this.id && this.who; if (x) { if (h.kill) x.kills = h.n; else x.assists = h.n; } else if (me) { if (h.kill) me.kills = h.n; else me.assists = h.n; } if (me && v) s.helped(v, m.gun, h.kill, h.damage); }
@@ -159,11 +164,13 @@ export class Live implements Cast {
       const jump = Math.hypot(q[4] - p[4], q[5] - p[5], q[6] - p[6]) > (b.away && !b.away.here ? 1.5 : 4) || p[1] !== q[1], u = jump ? 1 : k, mix = (i: 4 | 5 | 6 | 8 | 9 | 10 | 11 | 12 | 13 | 16) => p[i] + (q[i] - p[i]) * u;
       b.pos.set(mix(4), mix(5), mix(6)); b.vel.set(mix(9), mix(10), mix(11)); b.yaw = turn(p[7], q[7], u); b.pitch = mix(8); b.crouch = mix(12); b.prone = mix(16); b.aim = mix(13); const was = b.air; b.air += (q[14] - b.air) * (1 - Math.exp(-14 * dt)); if (!b.real && was > 0.6 && b.air <= 0.6) s.hooks.cue(b, "land", b.pos);
       b.target = q[15] === this.id ? this.who : null; b.seen = !!b.target; if (b.target) b.lastSeen = this.t;
-      animate(b, dt, s.hooks.step);
+      animate(b, dt, s.hooks.step); if (b.real) this.busy(b, s);
     }
     s.drift(dt);
     for (const b of this.bots) { const a = b.away; if (!a) continue; const was = a.here; a.step(b.alive ? b.pos : null, dt); if (over(a.trip)) this.lost(b); else s.trip(b, a.trip, a.here && !was ? "here" : undefined); }
   }
+  /** Hands that carry on at something heard as it goes, a reload, a bolt or a drink, are told how far they've got. */
+  private busy(b: Puppet, s: Stage) { const { act, at } = b.manner, was = act === b.hand && at >= b.handAt ? b.handAt : 0; if (act !== "idle" && at > was) s.hands(b, act, was, at); b.hand = act; b.handAt = at; }
   scare(at: THREE.Vector3) { this.send({ t: "land", p: flat(at) }); }
   blind() { /* the server blinds its own bots when it hears the bang */ }
   stagger() { /* and shoves them about */ }
