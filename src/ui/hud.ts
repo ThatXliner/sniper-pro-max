@@ -94,10 +94,11 @@ export class Hud {
   }
   tip(lines: string[]) { this.hint.innerHTML = lines.map((l, i) => `<p style="animation-delay:${i * 90}ms">${l}</p>`).join(""); }
   /** The guns you can spawn with next, along the bottom: those at `row`, in that order. `say` is the line above them, or null to put them away. */
-  guns(say: string | null, all: Loadout[], now: number, row: number[]) {
+  /** `aimed` is the selector's card while you're dead, -1 when there isn't one; the gun you've picked is marked apart from it. */
+  guns(say: string | null, all: Loadout[], now: number, row: number[], aimed = -1) {
     this.root.classList.toggle("picking", say !== null); if (say === null) return; this.set("say", this.picker.firstElementChild!, say);
-    const nav = this.picker.lastElementChild!; if (this.last.guns !== `${row}`) { this.last.guns = `${row}`; nav.replaceWith(rack(all, now, () => {}, row)); return; }
-    Array.from(nav.children).forEach((c, at) => { const on = row[at] === now; c.classList.toggle("on", on); c.setAttribute("aria-pressed", String(on)); });
+    const nav = this.picker.lastElementChild!; if (this.last.guns !== `${row}`) { this.last.guns = `${row}`; nav.replaceWith(rack(all, now, () => {}, row)); }
+    Array.from(this.picker.lastElementChild!.children).forEach((c, at) => { const picked = row[at] === now, on = aimed < 0 ? picked : at === aimed; c.classList.toggle("on", on); c.classList.toggle("kept", picked && !on); c.setAttribute("aria-pressed", String(picked)); });
   }
   /** How fast you're going, in a sandbox. The best turns gold once it beats the time before. */
   /** Your speed along the bottom, and with a `goal`, a bar that fills toward its mark and goes gold past it. */

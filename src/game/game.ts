@@ -449,24 +449,30 @@ export class Game {
   private picking = false; private shutAt = Infinity; private row: number[] = [];
   private offer(on: boolean) {
     const s = this.settings, uses = on ? this.uses() : {}; this.picking = on; this.shutAt = Infinity; if (on) this.row = favourites(s.loadouts, (l) => uses[rifleOf(l).name]?.kills ?? 0, s.pick);
-    this.input.onGun = on ? (key) => { const i = this.row[key]; if (i !== undefined) this.choose(i); } : null; this.travel = 0;
+    this.input.onGun = on ? (key) => { const i = this.row[key]; if (i !== undefined) { this.choose(i); this.aimed = key; } } : null; this.travel = 0; this.aimed = Math.max(0, this.row.indexOf(s.pick));
   }
   /** Sideways mouse not yet worth a card. */
   private travel = 0;
-  /** Moving the mouse sideways while dead moves the pick along the row, a card at a time. */
+  /** The card the mouse is on while you're dead. A click takes it; Space comes back with what you'd already picked. */
+  private aimed = 0;
+  /** Moving the mouse sideways while dead moves the selector along the row, a card at a time. */
   private slide(dx: number) {
-    const at = this.row.indexOf(this.settings.pick); if (at < 0 || !this.wait.picks) return;
-    const [to, left] = snapAlong(at, this.row.length, this.travel + dx); this.travel = left; if (to !== at) this.choose(this.row[to]!, true);
+    if (!this.wait.picks) return;
+    const [to, left] = snapAlong(this.aimed, this.row.length, this.travel + dx); this.travel = left; if (to !== this.aimed) { this.aimed = to; this.audio.play("ui_hover", { bus: "ui", gain: 0.45, over: "snap" }); }
   }
-  private choose(i: number, quiet = false) {
+  /** The selector, while you're dead and it's yours to move. */
+  private get aiming() { return !this.self.alive && this.picking && !this.fly.on; }
+  private choose(i: number) {
     if (!this.settings.loadouts[i] || (!this.self.alive && !this.wait.picks)) return;
     // it goes away by itself once you've picked, so the number keys are soon back to swapping weapons
-    takeFirst(this.settings, i); this.audio.play(quiet ? "ui_hover" : "ui_click", quiet ? { bus: "ui", gain: 0.45, over: "snap" } : { bus: "ui" }); if (this.sandbox) this.refit(); if (this.self.alive) this.shutAt = this.now + 1.6;
+    takeFirst(this.settings, i); this.audio.play("ui_click", { bus: "ui" }); if (this.sandbox) this.refit(); if (this.self.alive) this.shutAt = this.now + 1.6;
   }
   private get offerText() {
     const k = (a: Action) => `<kbd>${this.key(a)}</kbd>`, { changed, name } = this.next, b = `<b>${name}</b>`, also = keysFrom(this.settings.keys).loadout.length > 0;
     if (this.self.alive && this.sandbox) return `Number keys swap your gun${also ? `. ${k("loadout")} closes this` : ""}`;
     if (this.self.alive) return changed ? `${b} when you next spawn` : `Number keys pick a gun for your next spawn${also ? `. ${k("loadout")} closes this` : ""}`;
+    const aimed = this.row[this.aimed], there = aimed !== undefined && aimed !== this.settings.pick && this.settings.loadouts[aimed];
+    if (this.aiming && there) return `Click for <b>${rifleOf(there).name}</b>, ${k(this.comeback)} keeps ${b}`;
     return `Coming back with ${b}. Move the mouse or press a number to change it, <kbd>Esc</kbd> for your loadout`;
   }
   /** No wait between lives where nothing is at stake: the sandbox, and offline bots too easy to count toward your level. */
@@ -965,7 +971,7 @@ export class Game {
       if (this.now - this.self.hitAt > HEAL.after && this.self.hp < 100) { this.self.hp = healed(this.self.hp, dt, this.now - this.self.hitAt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
     } else {
       p.update(dt, null, 0, 1); this.fallRoll += (0.9 - this.fallRoll) * (1 - Math.exp(-5 * dt)); if (this.killer) { const d = new THREE.Vector3().subVectors(this.killer.chest(new THREE.Vector3()), p.pos), y = Math.atan2(-d.x, -d.z); p.yaw += Math.atan2(Math.sin(y - p.yaw), Math.cos(y - p.yaw)) * (1 - Math.exp(-4 * dt)); }
-      const jump = i.take("jump"), fire = i.take("fire"); if (this.picking && !this.fly.on) { this.slide(i.dx); if (fire && !this.wait.ready) this.choose(this.settings.pick); } /* a click in the air is somebody looking at something */ if (this.wait.step(dt, jump || (fire && !(flying && this.comeback === "jump")))) this.spawn(); else if (i.dx || i.dy || i.down.size) this.live?.here();
+      const jump = i.take("jump"), fire = i.take("fire"); if (this.picking && !this.fly.on) { this.slide(i.dx); const aimed = this.row[this.aimed]; if (fire && aimed !== undefined) this.choose(aimed); } /* a click in the air is somebody looking at something */ if (this.wait.step(dt, jump || (fire && !(flying && this.comeback === "jump")))) this.spawn(); else if (i.dx || i.dy || i.down.size) this.live?.here();
     }
     // whatever you just spawned with, not what you had when the frame began
     r = this.rifle; const { lit } = this.locks[this.slot]!; if (lit) i.keep("nade", "smoke"); this.grenades(live && !lit); this.self.notice = r.notice ?? 0;
@@ -1022,7 +1028,7 @@ export class Game {
     if (left <= FINAL.seconds && this.leftWas > FINAL.seconds && !over) { this.hud.final(FINAL.seconds); this.audio.play("finale", { bus: "ui" }); } this.leftWas = left;
     this.hud.aim(r.tracker && this.slot !== 2 && this.ads > 0.62 && this.act.kind !== "reload" && this.act.kind !== "draw" ? [aimMark(this.world!.collision, this.cam, eye, this.squad.enemies, this.self.team, r, 150 * (this.world!.def.wide?.reach ?? 1))].filter((m) => !!m) : [], this.cam);
     this.hud.update({ rifle: r, reach: this.world!.def.wide?.reach ?? 1, ads: this.ads, spread: this.spread(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: (this.slot === 2 && this.back === null ? r.move / this.outfit.guns[this.lastGun].gun.move : 1) - 1, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, ...this.loading(r), through: sonar && sonar.power, swap: this.swap, hp: this.self.hp, most: this.live?.rules?.health ?? 100, you: this.you, them: this.them, goal: this.timeless ? Math.max(this.you, this.them, 1) : this.goal, clock, hurry: left <= FINAL.seconds, tools, buzz: g.buzz > 0 ? { left: g.buzz, share: g.buzz / DRINK.lasts } : null, markers, target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.left(this.now) });
-    this.hud.out(this.outText, !this.self.alive); this.hud.guns(this.picking ? this.offerText : null, this.settings.loadouts, this.settings.pick, this.row);
+    this.hud.out(this.outText, !this.self.alive); this.hud.guns(this.picking ? this.offerText : null, this.settings.loadouts, this.settings.pick, this.row, this.aiming ? this.aimed : -1);
     // every movement lesson shows your speed, and one about speed marks what to beat
     const lesson = this.tutorial?.over ? null : this.tutorial?.lesson, goal = lesson?.goal;
     this.hud.pace(this.sandbox && (this.sandbox.set.speed || lesson?.group === "Movement") ? { now: p.speed, best: this.sandbox.best, last: this.sandbox.last, goal: goal ? { at: goal.at(p), say: goal.say } : null } : null);
