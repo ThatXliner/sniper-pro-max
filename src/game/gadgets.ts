@@ -6,7 +6,7 @@ import { LAYER, lit } from "../engine/lighting";
 import type { Fx } from "./fx";
 import type { Player, Route } from "./player";
 import { characterOf, HOOK_RANGE } from "./characters";
-import { DRINK, NADES, PACKS, type NadeId, type Tool } from "./config";
+import { DRINK, NADE_GAP, NADES, PACKS, type NadeId, type Tool } from "./config";
 import { loadGear } from "./models";
 import { FADE, PULL, over, type Trip } from "./passage";
 import type { Shade } from "./shade";
@@ -50,7 +50,7 @@ export class Gadgets {
   mark: Mark | null = null;
   /** your trip through the dark, from the moment you go until the last of it has blown away */ trip: Trip | null = null;
   /** whose power it is */ kind: Tool = "none"; tool = new Pocket(0, 1); /** seconds left of a power that runs for a while */ running = 0; private charges = new Map<Tool, Pocket>(); /** how many times as fast charges come back */ quick = 1;
-  /** in the air or lying about */ cans: Can[] = []; /** where your rope ends, while it's out */ end: THREE.Vector3 | null = null; private smoke: Smoke; private thrown = 0;
+  /** in the air or lying about */ cans: Can[] = []; /** where your rope ends, while it's out */ end: THREE.Vector3 | null = null; private smoke: Smoke; private thrown = 0; /** seconds since the last one left your hand */ private since = Infinity;
   private dots: THREE.InstancedMesh; private rope = new Rope();
   /** where you'd step out */ private spot = new THREE.Vector3(); private glow = new THREE.Color(); /** there's somewhere to step out */ private shown = false;
   readonly walls: Walls; private ice = new Ice(); private raised = 0; /** who you are in a live game, so everyone calls your walls the same thing */ id = 0;
@@ -79,7 +79,7 @@ export class Gadgets {
   /** Nobody's playing any more, so nothing is left hanging in the air. */
   still() { this.rest(); this.trip = null; this.shade?.off(); this.walls.clear(); }
   /** Pull the pin. The fuse is running from here on. */
-  pull(kind: NadeId, p: Player) { if (this.busy) return false; if (!this.pockets[kind].use()) { this.onEvent("empty", p.pos); return false; } this.cooking = { kind, t: 0 }; this.onEvent("pin", p.pos); return true; }
+  pull(kind: NadeId, p: Player) { if (this.busy || this.since < NADE_GAP) return false; if (!this.pockets[kind].use()) { this.onEvent("empty", p.pos); return false; } this.cooking = { kind, t: 0 }; this.onEvent("pin", p.pos); return true; }
   /** Crack a can open and get it down. It does nothing to anybody, and your hands are full until it's gone. */
   drink(p: Player) { if (this.busy || this.buzz > 0 || !this.pockets.drink.use()) { this.onEvent("empty", p.pos); return false; } this.sipping = 0; return true; }
   /** 0 to 1: how far into the buzz you are. It builds up as the can goes down and wears off before the end, so nothing snaps. */
@@ -91,7 +91,7 @@ export class Gadgets {
   toss(p: Player, drop = false) {
     const c = this.cooking; if (!c) return; this.cooking = null;
     const { pos, vel } = this.aim(p); if (drop) vel.set(0, 1, 0);
-    this.onThrow(this.spawnCan(c.kind, pos, vel, c.t), c.kind, pos, vel); if (!drop) this.onEvent("throw", p.pos);
+    this.onThrow(this.spawnCan(c.kind, pos, vel, c.t), c.kind, pos, vel); if (!drop) { this.onEvent("throw", p.pos); this.since = 0; }
   }
   private spawnCan(kind: NadeId, pos: THREE.Vector3, vel: THREE.Vector3, t: number, key: string | null = null) {
     const mesh = new THREE.Group(); mesh.position.copy(pos); this.group.add(mesh); void loadGear("prop").then((g) => { const m = g.nade(kind); m.traverse((o) => o.layers.enable(LAYER.dynShadow)); mesh.add(m); });
@@ -154,7 +154,7 @@ export class Gadgets {
   foreignBurst(key: string, kind: NadeId, at: THREE.Vector3) { this.cans = this.cans.filter((c) => { if (c.key !== key) return true; this.group.remove(c.mesh); return false; }); if (kind === "smoke") this.cloud(at); }
   cloud(at: THREE.Vector3, age = 0) { const c = this.smoke.add(at, age); if (!age) { this.fx.puff(c, 0xe8e8ea, 24, 5, 1); this.onEvent("pop", c); } }
   update(dt: number, p: Player, hand: THREE.Vector3) {
-    for (const k of Object.values(this.pockets)) k.tick(dt * this.quick); this.running = Math.max(0, this.running - dt); // Reel gets a burst of swings, not a life in the air, so hooks wait for the ground
+    for (const k of Object.values(this.pockets)) k.tick(dt * this.quick); this.since += dt; this.running = Math.max(0, this.running - dt); // Reel gets a burst of swings, not a life in the air, so hooks wait for the ground
     for (const c of this.charges.values()) if (c !== this.tool || (!this.running && (this.kind !== "grapple" || p.grounded))) c.tick(dt * this.quick);
     if (this.sipping !== null) { const was = this.sipping / DRINK.sip; this.sipping += dt; const now = this.sipping / DRINK.sip; for (const [at, e] of SIP) if (was < at && now >= at) this.onEvent(e, p.pos); if (now >= 1) { this.sipping = null; this.buzz = DRINK.lasts; } }
     this.buzz = Math.max(0, this.buzz - dt); p.haste = 1 + (DRINK.speed - 1) * this.rush; p.agile = 1 + (DRINK.agile - 1) * this.rush;

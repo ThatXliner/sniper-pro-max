@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import type { Pipeline } from "../src/engine/pipeline";
 import type { Fx } from "../src/game/fx";
-import { NADES, type NadeId } from "../src/game/config";
+import { NADE_GAP, NADES, type NadeId } from "../src/game/config";
 import { Player } from "../src/game/player";
 import { Kit } from "../src/world/kit";
 const models = { ...(await import("../src/game/models")) }; mock.module("../src/game/models", () => ({ loadGear: async () => ({ nade: () => new THREE.Object3D() }) }));
@@ -26,7 +26,8 @@ test("a frag goes off four seconds after its pin, however long you cooked it", (
 test("holding it too long blows up in your hand", () => { g.pull("frag", p); step(4.1); expect(went.length).toBe(1); expect(went[0]!.at.distanceTo(p.eyePos())).toBeLessThan(1); expect(g.cooking).toBeNull(); });
 test("dying with the pin out drops it at your feet", () => { g.pull("frag", p); step(1); g.toss(p, true); step(3.2); expect(went.length).toBe(1); expect(Math.hypot(went[0]!.at.x, went[0]!.at.z)).toBeLessThan(2); });
 test("an impact grenade goes off on the wall it hits", () => { p.pos.z = -18; p.pitch = 0.12; g.pull("impact", p); g.toss(p); step(2.5); expect(went.length).toBe(1); expect(went[0]!.at.z).toBeCloseTo(-30, 0); expect(went[0]!.t).toBeLessThan(2.5); });
-test("you run out, then they refill one at a time", () => { for (let i = 0; i < NADES.frag.carry; i++) { expect(g.pull("frag", p)).toBe(true); g.toss(p); } expect(g.pull("frag", p)).toBe(false); step(NADES.frag.refill + 0.1); expect(g.pockets.frag.n).toBe(1); });
+test("you run out, then they refill one at a time", () => { for (let i = 0; i < NADES.frag.carry; i++) { expect(g.pull("frag", p)).toBe(true); g.toss(p); step(NADE_GAP); } expect(g.pull("frag", p)).toBe(false); step(NADES.frag.refill + 0.1); expect(g.pockets.frag.n).toBe(1); });
+test("right after a throw, the next pin stays in for a moment", () => { g.pull("smoke", p); g.toss(p); expect(g.pull("smoke", p)).toBe(false); expect(g.pull("frag", p)).toBe(false); step(NADE_GAP); expect(g.pull("smoke", p)).toBe(true); expect(g.pockets.smoke.n).toBe(NADES.smoke.carry - 2); });
 test("smoke hides you across a street but not from someone beside you in it", () => {
   p.pitch = -0.6; g.pull("smoke", p); g.toss(p); step(2.2); const c = (g as unknown as { smoke: { clouds: { at: THREE.Vector3 }[] } }).smoke.clouds[0]!.at, eye = c.clone();
   expect(g.blocks(eye.clone().add(v(0, 0, 14)), eye.clone().add(v(0, 0, -14)))).toBe(true); expect(g.blocks(eye.clone().add(v(12, 0, 14)), eye.clone().add(v(12, 0, -14)))).toBe(false);
