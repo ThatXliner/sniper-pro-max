@@ -3,6 +3,7 @@ import { paint, prism, type V2, type V3 } from "../../parts/forms";
 import { blend, lathe, luck, lump, near, pare, seen, under, uneven, type Luck } from "../../parts/hand";
 import { clamp, limb, mix, noise, placed, rgb, skin } from "../../parts/mesh";
 import { sheet } from "./snow";
+import { slat } from "./lean";
 
 /*
  * What stands on the ice, seen from close to. All of it is only drawn: feet, bullets and the bake still get what was there before.
@@ -23,7 +24,7 @@ export function ice(g: Kit, X: number, Z: number, y: number, holes: readonly V2[
     for (let i = 0; i < rim.length; i++) { const j = (i + 1) % rim.length, [a, b, c, d] = [rim[i]!, rim[j]!, edge[j]!, edge[i]!], pts: V3[] = [[a[0], y, a[1]], [b[0], y, b[1]]], C = [hx, hz], corner = Math.abs(Math.abs(c[0] - C[0]!) - Math.abs(d[0] - C[0]!)) > 0.001 && Math.abs(Math.abs(c[1] - C[1]!) - Math.abs(d[1] - C[1]!)) > 0.001; pts.push([c[0], y, c[1]]); if (corner) pts.push([hx + Math.sign(c[0] + d[0] - 2 * hx) * R, y, hz + Math.sign(c[1] + d[1] - 2 * hz) * R]); pts.push([d[0], y, d[1]]); flat(g, "packIce", pts, up, tint); }
     // how thick it is, and the water under it
     for (let i = 0; i < rim.length; i++) { const a = rim[i]!, b = rim[(i + 1) % rim.length]!, L = Math.hypot(b[0] - a[0], b[1] - a[1]); g.poly("packIce", [[a[0], y - 0.1, a[1]], [b[0], y - 0.1, b[1]], [b[0], y, b[1]], [a[0], y, a[1]]], [-(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L], [[0, 0], [L, 0], [L, 0.1], [0, 0.1]], 0xbfe6f4, false, false); }
-    flat(g, "water", [...rim].reverse().map(([u, v]): V3 => [u, y - 0.075, v]), up, 0x3c6878);
+    { const round = [...rim].reverse(); flat(g, "water", [[hx, hz] as V2, ...round, round[0]!].map(([u, v]): V3 => [u, y - 0.075, v]), up, 0x3c6878); }
   }
   quad(-X, X, z, Z);
 }
@@ -69,7 +70,7 @@ export function rowboat(g: Kit, p: V3, yaw: number, tint: number, over = false) 
     limb(g, "wood", [[0, keel(-1.72) - 0.03, -1.72], [0, -0.235, -1], [0, -0.235, 0.9], [0, keel(1.4) - 0.03, 1.42], [0, keel(1.74), 1.79], [0, rim(1.78) + 0.07, 1.86]], () => 0.032, 4, { ...show, cap: true, tint: 0x9a7450 });
     for (const e of [-1, 1]) limb(g, "wood", Z.map((z): V3 => [e * (half(z) + 0.004), rim(z) + 0.004, z]), () => 0.026, 5, { ...show, cap: true, tint: 0xe0c8a0 });
     if (over) return;
-    for (const z of [-1.15, -0.1, 0.85]) { const w = half(z) * 2 - 0.06; pare(g, () => g.box("wood", 0, 0.2, z, w, 0.035, 0.24, { ...bare, tint: 0xd8b890 }), (nx) => Math.abs(nx) > 0.9); } pare(g, () => { for (const q of [-0.18, 0, 0.18]) g.box("wood", q, -0.125, -0.2, 0.16, 0.022, 2.2, { ...bare, tint: near(l, 0xb09070, 0.08) }); }, under);
+    for (const z of [-1.15, -0.1, 0.85]) { const w = half(z) * 2 - 0.06; slat(g, "wood", 0, 0.2, z, w, 0.035, 0.24, { tint: 0xd8b890 }, (nx) => Math.abs(nx) > 0.9); } pare(g, () => { for (const q of [-0.18, 0, 0.18]) g.box("wood", q, -0.125, -0.2, 0.16, 0.022, 2.2, { ...bare, tint: near(l, 0xb09070, 0.08) }); }, under);
     for (const e of [-1, 1]) { const A: V3 = [e * 0.22, 0.262, 1.1], B: V3 = [e * 0.3, 0.27, -1.0]; limb(g, "wood", [A, B], () => 0.022, 6, { ...show, cap: true, tint: 0xd8c098 }); g.box("wood", B[0], 0.26, B[2] - 0.28, 0.13, 0.02, 0.6, { ...bare, yaw: 0, tint: 0xe8d8b0 }); }
   }, over ? { roll: Math.PI } : {});
   // the snow that has settled along her bottom

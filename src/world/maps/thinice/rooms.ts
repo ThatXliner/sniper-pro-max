@@ -1,10 +1,11 @@
 import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
-import { on, spot, type Face, type V2, type V3 } from "../../parts/forms";
+import { spot, type Face, type V2, type V3 } from "../../parts/forms";
 import { lathe, luck, lump, near, pare, seen, under, type Luck } from "../../parts/hand";
 import { limb, placed, rgb, skin } from "../../parts/mesh";
 import { cat, crock, mug, posy, scrap, write } from "../../parts/odds";
 import type { Plan } from "../../parts/plan";
+import { slat } from "./lean";
 
 /*
  * Who lives and trades along the canal. The rooms, the furniture and where you can stand are the houses' own; this is what's on the walls and the tables. Nothing here stands on the floor where there wasn't something before, and nothing sticks out farther than a hand.
@@ -14,15 +15,16 @@ const bare = { solid: false, bevel: 0 } as const, ghost = { solid: false, soup: 
 const along = (f: Face): V3 => ({ "z+": [1, 0, 0], "z-": [-1, 0, 0], "x+": [0, 0, -1], "x-": [0, 0, 1] } as const)[f.side].slice() as V3;
 const say = (f: Face, text: string, u: number, y: number, high: number, tint: number, o = 0.02, l?: Luck) => write(f.k, text, spot(f, u, y, o), along(f), [0, 1, 0], high, tint, { middle: true, l });
 /** A flat piece on a wall without the back nobody sees. */
-const bit = (f: Face, s: SurfaceId, u: number, y: number, o: number, w: number, h: number, d: number, tint: number) => on(f, s, u, y, o, w, h, d, { ...bare, tint });
+const bit = (f: Face, s: SurfaceId, u: number, y: number, o: number, w: number, h: number, d: number, tint: number) => { const p = spot(f, u, y, o), X = f.side[0] === "x"; slat(f.k, s, p[0], p[1], p[2], X ? d : w, h, X ? w : d, { tint }, behind); };
 const back = (f: Face) => { const [x, z] = { "z+": [0, 1], "z-": [0, -1], "x+": [1, 0], "x-": [-1, 0] }[f.side] as V2; return (nx: number, _y: number, nz: number) => nx * x! + nz * z! < -0.9; };
-const flush = (f: Face, make: () => void) => pare(f.k, make, back(f));
+let behind: ReturnType<typeof back> = () => false;
+const flush = (f: Face, make: () => void) => { behind = back(f); make(); behind = () => false; };
 
 /** A ladder-backed chair with a rush seat, where a garden chair stood. */
 function chair(g: Kit, p: V3, yaw: number) {
-  placed(g, p, yaw, () => { const l = luck([0, 0, 0], 80), hex = near(l, l.pick([0x8a5a3a, 0x3f6a5a, 0x9a4a34, 0x4a6a80]), 0.08), leg = (x: number, z: number, h: number, lean = 0) => pare(g, () => g.box("wood", x, 0, z, 0.036, h, 0.036, { ...bare, pitch: lean, tint: hex }), under);
-    for (const e of [-1, 1]) { leg(e * 0.19, 0.18, 0.46); leg(e * 0.185, -0.2, 0.98, -0.07); for (const y of [0.16, 0.3]) pare(g, () => g.box("wood", e * 0.19, y, -0.01, 0.02, 0.022, 0.36, { ...bare, tint: hex }), (_x, _y, z) => Math.abs(z) > 0.9); } for (const y of [0.2, 0.34]) pare(g, () => g.box("wood", 0, y, 0.18, 0.35, 0.022, 0.02, { ...bare, tint: hex }), (x) => Math.abs(x) > 0.9);
-    g.box("thatch", 0, 0.43, 0, 0.43, 0.045, 0.41, { ...bare, bevel: 0.012, tint: 0xf0dcae }); for (let i = 0; i < 3; i++) { const y = 0.58 + i * 0.13; pare(g, () => g.box("wood", 0, y, -0.2 - (y - 0.49) * 0.07, 0.34, 0.075, 0.016, { ...bare, pitch: -0.07, tint: hex }), (x) => Math.abs(x) > 0.9); }
+  placed(g, p, yaw, () => { const l = luck([0, 0, 0], 80), hex = near(l, l.pick([0x8a5a3a, 0x3f6a5a, 0x9a4a34, 0x4a6a80]), 0.08), leg = (x: number, z: number, h: number, lean = 0) => slat(g, "wood", x, 0, z, 0.036, h, 0.036, { pitch: lean, tint: hex }, under);
+    for (const e of [-1, 1]) { leg(e * 0.19, 0.18, 0.46); leg(e * 0.185, -0.2, 0.98, -0.07); for (const y of [0.16, 0.3]) slat(g, "wood", e * 0.19, y, -0.01, 0.02, 0.022, 0.36, { tint: hex }, (_x, _y, z) => Math.abs(z) > 0.9); } for (const y of [0.2, 0.34]) slat(g, "wood", 0, y, 0.18, 0.35, 0.022, 0.02, { tint: hex }, (x) => Math.abs(x) > 0.9);
+    g.box("thatch", 0, 0.43, 0, 0.43, 0.045, 0.41, { ...bare, bevel: 0.012, tint: 0xf0dcae }); for (let i = 0; i < 3; i++) { const y = 0.58 + i * 0.13; slat(g, "wood", 0, y, -0.2 - (y - 0.49) * 0.07, 0.34, 0.075, 0.016, { pitch: -0.07, tint: hex }, (x) => Math.abs(x) > 0.9); }
   });
 }
 const plate = (g: Kit, p: V3, r = 0.115, tint = 0xf0ece0) => lathe(g, "paint", p, [[r * 0.6, 0], [r, 0.016], [r * 0.96, 0.019], [0, 0.008]], { seg: 10, tint: (_u, j) => rgb(j === 1 ? 0x3f6f9a : tint) });

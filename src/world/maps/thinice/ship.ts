@@ -1,10 +1,11 @@
 import type { Kit } from "../../kit";
-import { instead, lathe, luck, near, pare, under } from "../../parts/hand";
+import { lathe, luck, near, pare, under } from "../../parts/hand";
 import { lerp, limb, noise, rgb, skin, type V2 } from "../../parts/mesh";
 import { beam, paint, pole, solid, type V3 } from "../../parts/forms";
 import { landing, rail, ramp } from "../../parts/ways";
 import type { Plan } from "../../parts/plan";
 import { cushion } from "./snow";
+import { instead } from "./lean";
 
 /*
  * The Patience, a sailing barge the ice lifted and jammed from bank to bank. Her stern is down on the west side and her bow rests over the east quay.

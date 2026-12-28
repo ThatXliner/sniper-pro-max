@@ -1,8 +1,9 @@
 import type { Kit } from "../../kit";
 import { beam, paint, solid, type Face, type V2, type V3, on, spot } from "../../parts/forms";
-import { instead, lathe, luck, near, pare, seen, turned, type Luck } from "../../parts/hand";
-import { batch, clamp, limb, loft, mix, noise, rgb, skin, smooth } from "../../parts/mesh";
+import { lathe, luck, near, seen, turned, type Luck } from "../../parts/hand";
+import { batch, clamp, limb, loft, mix, noise, rgb, smooth } from "../../parts/mesh";
 import { place } from "../../parts/plan";
+import { felt, instead, slat } from "./lean";
 
 const SNOW = paint("snow"), TILE = 3.6, TAU = Math.PI * 2;
 /** Moves a spot back to where snow can lie, off the far side of a wall. */
@@ -27,7 +28,7 @@ export function sheet(g: Kit, P: readonly (readonly V3[])[], lies: (i: number, j
 }
 /** A low heap: how high it is and how much of it lies there, from the middle out. */
 type Heap = readonly (readonly [r: number, high: number, lies: number])[];
-const FLAT: Heap = [[0, 1, 1.1], [0.62, 0.8, 1], [1, 0.1, 0]], SOFT: Heap = [[0, 1, 2], [0.4, 0.8, 2], [0.76, 0.24, 1.15], [1.12, 0.02, 0]];
+const FLAT: Heap = [[0, 1, 2], [0.54, 0.8, 1.6], [1, 0.1, 0]], SOFT: Heap = [[0, 1, 2], [0.4, 0.8, 2], [0.76, 0.24, 1.15], [1.12, 0.02, 0]];
 function heap(g: Kit, l: Luck, x: number, y: number, z: number, rx: number, rz: number, yaw: number, high: number, line: Heap, n: number, keep: Within) {
   const s = l(0, 90), c = Math.cos(yaw), e = Math.sin(yaw); sheet(g, Array.from({ length: n + 1 }, (_, i) => { const a = ((i % n) / n) * TAU, wob = 0.74 + 0.52 * noise(Math.cos(a) * 1.5 + s, Math.sin(a) * 1.5 + 4); return line.map(([r, h], j): V3 => { const q = r * wob, u = Math.cos(a) * q * rx, v = Math.sin(a) * q * rz, [X, Z] = keep(x + c * u + e * v, z - e * u + c * v), up = high * h * (j ? 0.84 + 0.32 * noise(X * 2.2 + s, Z * 2.2) : 1); return [X, y + up, Z]; }); }), (_, j) => line[j]![2]);
 }
@@ -54,7 +55,7 @@ export function bank(k: Kit, a: V2, b: V2, y = 0, high = 0.95, w = 1.5, spade = 
   place(k, { x: a[0], y, z: a[1], yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) }, () => {
     const at = (i: number, j: number): V3 => { const t = i / n, end = Math.min(1, Math.min(t, 1 - t) * n * 0.42), up = Math.sqrt(end * (2 - end)), u = 1 - (j / 4), wob = 0.86 + 0.24 * noise(t * L * 1.1 + s, j * 0.7); return [u * (w / 2) * (0.35 + 0.65 * up) * (0.94 + 0.12 * noise(t * L + s, u > 0 ? 3 : 8)), -0.05 + (high + 0.05) * (0.1 + 0.9 * up) * Math.max(0, 1 - Math.abs(u) ** 3.2) * (Math.abs(u) < 0.6 ? wob * 1.02 : 1), t * L]; }, P = Array.from({ length: 9 }, (_, j) => Array.from({ length: n + 1 }, (_, i) => at(i, j)));
     // bullets meet the plain bank. What's drawn follows it a hair inside, thrown up a shovelful at a time, and runs out over the ground
-    instead(k, () => skin(k, "snow", P, { crease: -1 }), (g) => {
+    instead(k, () => felt(k, "snow", P, true), (g) => {
       const l = luck([0, 0, L / 2], 61), N = Math.round(n * 1.5), row = (i: number): V3[] => { const t = (i / N) * n, i0 = Math.min(n - 1, Math.floor(t)), f = t - i0, end = i === 0 || i === N; return Array.from({ length: 11 }, (_, q): V3 => { const r = q === 0 || q === 10 ? 0 : (q - 1); const j = clamp(r, 0, 8), p = at(i0, j), o = at(i0 + 1, j), v: V3 = [mix(p[0], o[0], f), mix(p[1], o[1], f), mix(p[2], o[2], f)]; if (q === 0 || q === 10) { const e = q ? -1 : 1; return [e * (Math.abs(q ? mix(at(i0, 8)[0], at(i0 + 1, 8)[0], f) : v[0]) + 0.16 + 0.16 * noise(i * 0.8 + s, q)), 0.006, v[2] + (i === 0 ? -0.2 : i === N ? 0.2 : 0)]; }
         const m = (q - 5) / 4, dip = 0.05 * noise(v[2] * 3.4 + s, m * 2.6 + 9) * (1 - Math.abs(m) ** 6) + (end ? 0.02 : 0); return [v[0] * (1 - 0.03 * noise(v[2] * 2.7, m * 3 + s)), Math.max(q === 1 || q === 9 ? 0.02 : 0.03, v[1] - dip), v[2]]; }); }, rows = Array.from({ length: N + 1 }, (_, i) => row(i));
       const cap = (r: V3[], d: number): V3[] => r.map((p, q): V3 => [p[0] * (q === 0 || q === 10 ? 0.9 : 1.1), 0.006, p[2] + d * (0.16 + 0.12 * (1 - Math.abs(q - 5) / 5))]);
@@ -65,7 +66,7 @@ export function bank(k: Kit, a: V2, b: V2, y = 0, high = 0.95, w = 1.5, spade = 
 }
 /** Trodden snow over stone: flat, ragged at the edge, too thin to feel. */
 export function patch(k: Kit, x: number, y: number, z: number, rx: number, rz: number, yaw = 0, keep: Within = (u, v) => [u, v]) {
-  const n = 18, s = k.rand(0, 90), h = 0.03 + k.rand(0, 0.012); instead(k, () => place(k, { x, y, z, yaw }, () => { const ring = (q: number, up: number) => Array.from({ length: n + 1 }, (_, i): V3 => { const a = ((i % n) / n) * Math.PI * 2, r = q * (0.72 + 0.5 * noise(Math.cos(a) * 1.7 + s, Math.sin(a) * 1.7)); return [Math.cos(a) * r * rx, up, Math.sin(a) * r * rz]; }); skin(k, "snow", [ring(1, -0.02), ring(0.88, h * 0.8), ring(0.02, h)], { solid: false, crease: 0.1 }); }), (g) => { const l = luck([x, 0, z], 62); heap(g, l, x, y + 0.006, z, rx * 1.2, rz * 1.2, yaw, 0.022, FLAT, 12, keep); });
+  const n = 18, s = k.rand(0, 90), h = 0.03 + k.rand(0, 0.012); instead(k, () => place(k, { x, y, z, yaw }, () => { const ring = (q: number, up: number) => Array.from({ length: n + 1 }, (_, i): V3 => { const a = ((i % n) / n) * Math.PI * 2, r = q * (0.72 + 0.5 * noise(Math.cos(a) * 1.7 + s, Math.sin(a) * 1.7)); return [Math.cos(a) * r * rx, up, Math.sin(a) * r * rz]; }); felt(k, "snow", [ring(1, -0.02), ring(0.88, h * 0.8), ring(0.02, h)], false); }), (g) => { const l = luck([x, 0, z], 62); heap(g, l, x, y + 0.006, z, rx * 1.2, rz * 1.2, yaw, 0.022, FLAT, 12, keep); });
 }
 /** A soft heap, for corners and the feet of walls. Too low to stop anybody. */
 export function drift(k: Kit, x: number, y: number, z: number, r = 1, squash = 0.3, keep: Within = (u, v) => [u, v]) { instead(k, () => k.dome("snow", x, y - 0.04, z, r, squash, 0xffffff, false), (g) => { const l = luck([x, y, z], 63); heap(g, l, x, y + 0.004, z, r * l(1, 1.25), r * l(0.85, 1.05), l(0, 6), r * squash * 0.86, SOFT, 12, keep); }); }
@@ -103,7 +104,7 @@ function drawn(g: Kit, load: "wood" | "sacks" | null) {
   for (const e of [-0.36, 0.36]) {
     const side = (y0: number, y1: number, w: number) => RUN.map(([z, y], i): V3[] => { const p = RUN[Math.max(0, i - 1)]!, q = RUN[Math.min(RUN.length - 1, i + 1)]!, L = Math.hypot(q[0] - p[0], q[1] - p[1]), n: V2 = [-(q[1] - p[1]) / L, (q[0] - p[0]) / L], P = (o: number, u: number): V3 => [e + u, y + n[1] * o, z + n[0] * o]; return [P(y0, -w), P(y0, w), P(y1, w), P(y1, -w)]; });
     loft(g, "wood", side(-0.055, 0.02, 0.026), { solid: false, soup: false, crease: 0.8, tint: near(l, wood, 0.06) }); loft(g, "plating", side(-0.068, -0.055, 0.02), { solid: false, soup: false, ends: false, crease: 0.8, tint: 0x5a5e64 });
-    pare(g, () => { for (const q of [-0.68, 0.02, 0.62]) g.box("wood", e, 0.08, q, 0.05, 0.19, 0.055, { bevel: 0, tint: near(l, wood, 0.08) }); }, (_x, y) => Math.abs(y) > 0.9);
+    for (const q of [-0.68, 0.02, 0.62]) slat(g, "wood", e, 0.08, q, 0.05, 0.19, 0.055, { tint: near(l, wood, 0.08) }, (_x, y) => Math.abs(y) > 0.9);
   }
   for (const q of [-0.68, 0.02, 0.62]) g.box("wood", 0, 0.262, q, 0.82, 0.045, 0.06, { bevel: 0, tint: near(l, wood, 0.08) }); limb(g, "wood", [[-0.38, 0.4, 1.09], [0.38, 0.4, 1.09]], () => 0.02, 6, { solid: false, soup: false, cap: true, tint: wood });
   for (let i = 0; i < 5; i++) g.box("wood", -0.32 + i * 0.16, 0.307, -0.06 + l(-0.025, 0.025), 0.135, 0.026, 1.72, { bevel: 0, tint: near(l, 0xd8b088, 0.1) });
@@ -111,7 +112,7 @@ function drawn(g: Kit, load: "wood" | "sacks" | null) {
   limb(g, "cloth", [[-0.3, 0.4, 1.1], [-0.27, 0.12, 1.3], [-0.12, 0.012, 1.55], [0.1, 0.012, 1.62], [0.25, 0.1, 1.34], [0.3, 0.4, 1.1]], () => 0.011, 4, { solid: false, soup: false, tint: 0xc8b088 });
   const lash = (z: number, w: number, y: number) => limb(g, "cloth", [[-0.4, 0.3, z], [-w, y - 0.09, z], [-w * 0.55, y, z], [w * 0.55, y, z], [w, y - 0.09, z], [0.4, 0.3, z]], () => 0.013, 4, { solid: false, soup: false, tint: 0xb89a6c });
   if (load === "wood") {
-    for (let i = 0; i < 7; i++) { const up = i > 3, r = l(0.066, 0.086), X = -0.255 + (i % 4) * 0.17 + (up ? 0.085 : 0), Y = 0.333 + r + (up ? 0.142 : 0), z0 = -0.72 + l(-0.05, 0.05), L = l(1.2, 1.36), P = l(0, 6), cut = near(l, 0xe8c898, 0.08), wob = l(0, 9), out = (u: number) => 0.93 + 0.14 * noise(u * 5 + wob, 3); lathe(g, "bark", [X, Y, z0], [[r, 0], [r * 0.95, L]], { seg: 8, yaw: 0, pitch: Math.PI / 2, roll: 0, dent: out, tint: near(l, 0xb89878, 0.14) }); for (const e of [0, 1]) { const pts = Array.from({ length: 8 }, (_, j): V3 => { const a = (j / 8) * TAU, q = r * (e ? 0.95 : 1) * out(j / 8); return [X + Math.cos(a) * q, Y - Math.sin(a) * q, z0 + e * L]; }), uv = pts.map((p): V2 => [p[0] * 3 + P, p[1] * 3]); if (e) { pts.reverse(); uv.reverse(); } g.poly("woodLight", pts, [0, 0, e ? 1 : -1], uv, cut, false, false); } }
+    for (let i = 0; i < 7; i++) { const up = i > 3, r = l(0.066, 0.086), X = -0.255 + (i % 4) * 0.17 + (up ? 0.085 : 0), Y = 0.333 + r + (up ? 0.142 : 0), z0 = -0.72 + l(-0.05, 0.05), L = l(1.2, 1.36), P = l(0, 6), cut = near(l, 0xe8c898, 0.08), wob = l(0, 9), bent = Array.from({ length: 8 }, (_, j) => 0.93 + 0.14 * noise((j / 8) * 5 + wob, 3)), out = (u: number) => bent[Math.round(u * 8) % 8]!; lathe(g, "bark", [X, Y, z0], [[r, 0], [r * 0.95, L]], { seg: 8, yaw: 0, pitch: Math.PI / 2, roll: 0, dent: out, tint: near(l, 0xb89878, 0.14) }); for (const e of [0, 1]) { const pts = Array.from({ length: 8 }, (_, j): V3 => { const a = (j / 8) * TAU, q = r * (e ? 0.95 : 1) * out(j / 8); return [X + Math.cos(a) * q, Y - Math.sin(a) * q, z0 + e * L]; }), uv = pts.map((p): V2 => [p[0] * 3 + P, p[1] * 3]); if (e) { pts.reverse(); uv.reverse(); } g.poly("woodLight", pts, [0, 0, e ? 1 : -1], uv, cut, false, false); } }
     for (const z of [-0.42, 0.3]) lash(z, 0.33, 0.62);
   } else if (load === "sacks") {
     [-0.5, 0.2].forEach((q, i) => { const hex = near(l, 0xc8b48c, 0.08), t = l(-0.1, 0.1), a = turned([0, 0.33, q], t), rows = [[-0.4, 0.05, 0.1], [-0.36, 0.13, 0.24], [-0.2, 0.175, 0.29], [0.05, 0.18, 0.3], [0.25, 0.165, 0.27], [0.35, 0.09, 0.15], [0.385, 0.035, 0.055], [0.44, 0.06, 0.1]] as const; loft(g, "cloth", rows.map(([x, h, d], r) => Array.from({ length: 10 }, (_, j): V3 => { const w = (j / 10) * TAU, c = Math.cos(w), s = Math.sin(w), fold = 1 + 0.05 * Math.sin(j * 3 + r * 1.7 + i * 2); return a.put([x, Math.max(0, 0.17 + (Math.sign(s) * Math.abs(s) ** 0.75) * h * fold - (r > 4 ? 0.02 : 0)), -(Math.sign(c) * Math.abs(c) ** 0.75) * d * fold]); })), { solid: false, soup: false, crease: 0.1, tint: hex }); const p = a.put([0.385, 0.16, 0]); lathe(g, "cloth", [p[0] - 0.012, p[1], p[2]], [[0.062, 0], [0.066, 0.012], [0.062, 0.024]], { seg: 8, roll: -Math.PI / 2, yaw: t, tint: 0x8a5a3a }); });
