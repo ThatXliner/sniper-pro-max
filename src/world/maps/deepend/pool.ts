@@ -76,7 +76,7 @@ export function ladder(g: Kit, x: number, z: number, y0: number, y1: number) {
 export function pitWindow(g: Kit, x: number, y0: number, y1: number, w: number) {
   const T = 0.13, z = w / 2, put = (a: number, b: number, c: number, d: number) => bit(g, "paint", [x - 0.05, x + 0.03, a, b, c, d], 0x3f6070, "X"); put(y0 - T, y0, -z - T, z + T); put(y1, y1 + T, -z - T, z + T); put(y0, y1, -z - T, -z); put(y0, y1, z, z + T);
   const bolt = (y: number, u: number) => lathe(g, "paint", [x - 0.05, y, u], [[0.026, 0], [0.02, 0.02], [0, 0.026]], { seg: 6, tint: STEEL, roll: PI / 2, yaw: 0 }); for (let i = 0; i <= 6; i++) for (const y of [y0 - T / 2, y1 + T / 2]) bolt(y, -z - T / 2 + ((w + T) * i) / 6); for (const y of [y0 + 0.38, y1 - 0.38]) for (const u of [-z - T / 2, z + T / 2]) bolt(y, u);
-  for (const [a, b, c, d] of [[y0, -z, 0.34, 0.22], [y0, z, 0.18, -0.5], [y1, -z, -0.16, 0.42], [y1, z, -0.3, -0.16]] as const) { const p: V3[] = [[x + 0.1, a, b], [x + 0.1, a, b + d], [x + 0.1, a + c * 0.45, b + d * 0.35], [x + 0.1, a + c, b]]; face(g, "glass", p, 0xb8d8d8); face(g, "glass", [...p].reverse(), 0xb8d8d8); }
+  for (const [a, b, c, d] of [[y0, -z, 0.34, 0.22], [y0, z, 0.18, -0.5], [y1, -z, -0.16, 0.42], [y1, z, -0.3, -0.16]] as const) { const p: V3[] = [[x + 0.1, a, b], [x + 0.1, a, b + d], [x + 0.1, a + c * 0.45, b + d * 0.35], [x + 0.1, a + c, b]]; face(g, "glass", p, 0xb8d8d8); face(g, "glass", [p[0]!, p[3]!, p[2]!, p[1]!], 0xb8d8d8); }
   // painted sill
   bit(g, "paint", [x - 0.06, x + 0.36, y0 - 0.002, y0 + 0.018, -z, z], 0x4a6a78, "yX");
 }
@@ -133,7 +133,7 @@ export function clock(g: Kit, x: number, y: number, z: number, r: number) {
 export function coal(g: Kit, heaps: readonly (readonly [number, number, number])[], y: number, l: Luck) {
   const tone = (l2: Luck) => near(l2, 0x3a3a42, 0.25); for (const [x, z, s] of heaps) {
     const bump = uneven(luck([x, 0, z], 3), 0.13), N = 11, P = Array.from({ length: N }, (_, i) => ([[1.04, -0.05], [0.76, 0.26], [0.4, 0.58], [0, 0.8]] as const).map(([q, h], j): V3 => { const a = (-i / N) * PI * 2 + s, d = q * s * bump(i / N, j); return [x + Math.cos(a) * d, y + h * s, z + Math.sin(a) * d]; }));
-    skin(g, "cobble", P, { closed: true, solid: false, soup: false, tint: 0x3c3c44, uv: (i, j) => { const p = P[i % N]![j]!; return [p[0] * 1.7, (p[2] + p[1] * 0.8) * 1.7]; } });
+    skin(g, "rubble", P, { closed: true, solid: false, soup: false, tint: 0x46464e, uv: (i, j) => [(i / N) * 9 * s, [0, 0.42, 0.9, 1.35][j]! * s * 1.6] });
   }
-  for (let i = 0; i < 26; i++) { const [x, z, s] = heaps[i % heaps.length]!, a = l(0, 6.28), q = i % 2 ? l(0.5, 0.85) : l(0.95, 1.25), h = y + Math.max(0, (1.02 - q) * 0.86 * s), r = l(0.05, 0.12); lump(g, "paint", [x + Math.cos(a) * q * s, h + r * 0.2, z + Math.sin(a) * q * s], [r, r * 0.75, r * 0.9], tone(l), { seg: 5, rows: 2, yaw: a, dent: uneven(l, 0.2) }); }
+  for (let i = 0; i < 34; i++) { const [x, z, s] = heaps[i % heaps.length]!, a = l(0, 6.28), q = i % 3 ? l(0.3, 0.9) : l(0.95, 1.25), h = y + Math.max(0, (1.02 - q) * 0.86 * s), r = l(0.05, 0.15); lump(g, "paint", [x + Math.cos(a) * q * s, h, z + Math.sin(a) * q * s], [r, r * 0.75, r * 0.9], tone(l), { seg: 5, rows: 2, yaw: a, dent: uneven(l, 0.2) }); }
 }

@@ -9,11 +9,12 @@ import { pipes, tank } from "../parts/steel";
 import { van, car } from "../parts/vehicles";
 import { catwalk, landing, planks, rail, ramp, spread, stairs, takeoff, wallLamp } from "../parts/ways";
 import { bench, lampPost } from "../parts/yard";
-import { instead, luck, seen } from "../parts/hand";
+import { instead, lathe, luck, seen, uneven } from "../parts/hand";
 import { placed } from "../parts/mesh";
-import { clock, coal, column, cubicleRow, depth, gallerySeats, ladder, pallet, pitWindow, scales, skirting, towelCounter, trolley } from "./deepend/pool";
-import { bath, billiards, board, boiler, booth, crateCupboard, dado, filter, lost, pump, screen, washstand } from "./deepend/rooms";
-import { rod, thinEdge, turnedAway, without, type Gone } from "./deepend/draw";
+import { clock, coal, column, cubicleRow, depth, gallerySeats, ladder, pallet, pitWindow, scales, skirting, STEEL, towelCounter, trolley } from "./deepend/pool";
+import { chest, doorway, gully, louvres, manhole, painted, paintTin, pavement, spears, treeGrate } from "./deepend/outside";
+import { bath, billiards, board, boiler, booth, crateCupboard, dado, filter, lost, pump, screen, seascape, washstand } from "./deepend/rooms";
+import { bit, rod, thinEdge, turnedAway, without, type Gone } from "./deepend/draw";
 
 /*
  * Edwardian swimming baths, drained. The pool runs along x, shallow at the west and deep at the east, so both sides look over the same slope: gentlemen came in from the south (z > 0), ladies from the north.
@@ -69,6 +70,9 @@ function trimmings(g: Kit, tile: number) {
   const a = 14.38, b = 25.62, h = 0.84; dado(g, [["x", a, 1, -6.93, -1.45], ["x", a, 1, 1.45, 6.93], ["x", b, -1, -6.93, -1.45], ["x", b, -1, 1.45, 6.93], ["z", -6.93, 1, a, 15.7], ["z", -6.93, 1, 17.1, b], ["z", 6.93, -1, a, 15.7], ["z", 6.93, -1, 17.1, b]], 0, h, tile, 0x7a3c26);
   dado(g, [["x", a, 1, -23.62, -18.45], ["x", a, 1, -16.35, -7.07], ["z", -7.07, -1, a, 15.7], ["z", -7.07, -1, 17.1, 23], ["z", -23.62, 1, a, b], ["x", b, -1, -23.62, -21.65], ["x", b, -1, -19.55, -17.2]], 0, h, 0xd4ece8, tile);
   dado(g, [["x", a, 1, 7.07, 17.95], ["x", a, 1, 20.05, 23.62], ["z", 7.07, 1, a, 15.7], ["z", 7.07, 1, 17.1, b], ["z", 23.62, -1, a, b], ["x", b, -1, 7.07, 13.55], ["x", b, -1, 15.65, 23.62]], 0, h, 0xe0d0a8, 0x3a4a44);
+  // upstairs: panelling for the members, green paint for the clerks, blue for whoever lives here
+  dado(g, [["x", a, 1, -23.62, -13.05], ["x", a, 1, -10.95, -7.67], ["z", -7.67, -1, a, 16.9], ["z", -7.67, -1, 18.3, b], ["z", -23.62, 1, a, b], ["x", b, -1, -23.62, -17.3]], UP, 0.86, 0x7a4630, 0x5a3020, "paint"); dado(g, [["x", a, 1, -7.53, 6.93], ["z", -7.53, 1, a, 16.9], ["z", -7.53, 1, 18.3, b], ["z", 6.93, -1, a, 16.9], ["z", 6.93, -1, 18.3, b], ["x", b, -1, -7.53, 6.93]], UP, 0.86, 0x5a7a68, 0x3a5648, "paint"); dado(g, [["x", a, 1, 7.07, 10.95], ["x", a, 1, 13.05, 23.62], ["z", 7.07, 1, a, 16.9], ["z", 7.07, 1, 18.3, b], ["z", 23.62, -1, a, b], ["x", b, -1, 7.07, 23.62]], UP, 0.86, 0x6a8a9a, 0xe8e0d0, "paint");
+  board(g, [-7.67, UP + 1.75, 21.4], [0, 0, 1], [-1, 0, 0], 1.25, [["D DUCK", "1"], ["P LUNGE", "2"], ["B FLOP", "3"], ["A NCHOR", "0"]], "CHAMPIONS", 0x7a3c26); board(g, [6.93, UP + 1.75, 21.8], [0, 0, 1], [-1, 0, 0], 1.1, [["COLD TAP", "ON"], ["HOT TAP", "NO"], ["DUCK", "IN"]], "TODAY", 0x3a5648); for (const [x, w, y] of [[8.6, 0.5, 1.7], [16.6, 0.8, 1.75], [18, 0.5, 1.68]] as const) seascape(g, x, UP + y, a, w, w * 0.72, luck([x, UP, a], 3));
   board(g, [6.93, 1.72, 20.4], [0, 0, 1], [-1, 0, 0], 1.25, [["PLUNGE", "2"], ["SLIPPER BATH", "5"], ["TOWEL", "1"], ["SOAP", "1"], ["RESCUE", "10"]], "PRICES", tile); lost(g, -5.6, 0.9, 25.6, luck([-5.6, 0, 25.6], 2)); washstand(g, -10.4, a, tile, luck([-10.4, 0, a], 2));
 }
 
@@ -131,7 +135,7 @@ function gallery(k: Kit) {
   // the painters' cradles, hung from the roof and left there
   const y = UP - 0.2; planks(k, CRADLE - 1.5, CRADLE + 1.5, y, 3.85, 7.4, "x"); takeoff(k, [CRADLE - 1.2, FLAT - 0.02], [CRADLE + 1.2, FLAT - 0.02], UP); takeoff(k, [CRADLE - 1.3, 7.3], [CRADLE + 1.3, 7.3], y); takeoff(k, [CRADLE - 1.3, 3.95], [CRADLE + 1.3, 3.95], y);
   for (const e of [-1, 1]) for (const z of [4.1, 7.2]) taut(k, [CRADLE + e * 1.42, y - 0.1, z], [CRADLE + e * 1.42, slope(z) - 0.2, z], 0.016); for (const e of [-1, 1]) rail(k, [CRADLE + e * 1.44, y, 3.95], [CRADLE + e * 1.44, y, 7.3], "rope");
-  for (const [x, c] of [[-1.1, 0xf4ece0], [-0.8, tile]] as const) k.cyl("enamel", CRADLE + x, y, 6.9, 0.13, 0.14, 0.28, 12, { solid: false, tint: c });
+  for (const [x, c] of [[-1.1, 0xf4ece0], [-0.8, tile]] as const) instead(k, () => k.cyl("enamel", CRADLE + x, y, 6.9, 0.13, 0.14, 0.28, 12, { solid: false, tint: c }), (g) => paintTin(g, [CRADLE + x, y, 6.9], c, x < -1));
 }
 
 /** Two rows of changing cubicles. Some doors stand open, and those are the ones to watch. */
@@ -168,8 +172,10 @@ function roof(k: Kit) {
   // the walk along the ridge, either side of the slot where the vents were
   k.slab("zinc", -HX, HX, RIDGE - 0.14, RIDGE, SLOT, LIP + 0.06, { bevel: 0.02, tint: 0xd4dce0 }); for (const x of [-13.5, 16.5]) takeoff(k, [x - 1, SLOT + 0.08], [x + 1, SLOT + 0.08], RIDGE);
   // things to hide behind up here
-  for (const x of [-19, -3.4, 11.6]) { k.box("zinc", x, TOP, 11.6, 1.5, 0.95, 1.1, { tint: 0xb8c4c4, bevel: 0.03 }); k.box("zinc", x, TOP + 1.05, 11.6, 1.8, 0.1, 1.4, { tint: 0xc8d0d0, bevel: 0.02 }); for (const e of [-0.6, 0.6]) k.box("rubber", x + e, TOP + 0.93, 11.6, 0.1, 0.14, 0.9, { solid: false, bevel: 0 }); }
-  for (const x of [-9.5, 14]) { k.box("enamel", x, RIDGE, LIP - 0.42, 1.5, 0.95, 0.6, { tint: tone(), bevel: 0.03 }); for (const y of [0.2, 0.45, 0.7]) k.box("rubber", x, RIDGE + y, LIP - 0.11, 1.2, 0.06, 0.03, { solid: false, bevel: 0 }); }
+  for (const x of [-19, -3.4, 11.6]) instead(k, () => { k.box("zinc", x, TOP, 11.6, 1.5, 0.95, 1.1, { tint: 0xb8c4c4, bevel: 0.03 }); k.box("zinc", x, TOP + 1.05, 11.6, 1.8, 0.1, 1.4, { tint: 0xc8d0d0, bevel: 0.02 }); for (const e of [-0.6, 0.6]) k.box("rubber", x + e, TOP + 0.93, 11.6, 0.1, 0.14, 0.9, { solid: false, bevel: 0 }); }, (g) => louvres(g, x, TOP, 11.6, [1.5, 0.95, 1.1], 0x9aa8a6));
+  const paintwork = tone(); for (const x of [-9.5, 14]) instead(k, () => { k.box("enamel", x, RIDGE, LIP - 0.42, 1.5, 0.95, 0.6, { tint: paintwork, bevel: 0.03 }); for (const y of [0.2, 0.45, 0.7]) k.box("rubber", x, RIDGE + y, LIP - 0.11, 1.2, 0.06, 0.03, { solid: false, bevel: 0 }); }, (g) => chest(g, x, RIDGE, LIP - 0.42, [1.5, 0.95, 0.6], 1, paintwork, x < 0 ? "PANES" : "PUTTY"));
+  // lead over the seam where the leads meet the roof of the front, and stone on the end of the wall
+  seen(k, (g) => { bit(g, "paint", [-HX - 0.35, HX, TOP - 0.02, TOP + 0.025, HZ - 0.12, HZ + 0.5], 0xa8b0b4, "y"); bit(g, "limewash", [-HX - 0.4, -HX + 0.06, TOP - 0.02, TOP + 0.06, FLAT, HZ - 0.12], STONE, "yZ"); });
 }
 
 // ---------------------------------------------------------------- the filter rooms
@@ -196,14 +202,15 @@ const edges = thinEdge(0), overTheWall: Gone = (x, y, z, nx, ny, nz, b, i) => ed
 const frontage = thinEdge(2), upstairs: Gone = (x, y, z, nx, ny, nz, b, i) => y > 4.1 && frontage(x, y, z, nx, ny, nz, b, i);
 const street = (k: Kit) => without(k, () => outdoors(k), turnedAway);
 function outdoors(k: Kit) {
-  const z0 = 26; k.slab("slab", LANE, HX + 0.4, -0.5, -0.0, z0, 29.4, { bevel: 0, tint: 0xe4dcd0 }); k.slab("blocks", LANE, HX + 0.4, -0.5, 0.015, 29.4, 29.65, { bevel: 0, tint: 0xd8d0c4 }); k.slab("cobble", LANE, HX + 0.4, -0.5, -0.12, 29.65, END + 0.4, { bevel: 0, tint: 0xe8dcd0 }); k.slab("cobble", LANE, -HX, -0.5, 0, 0, z0, { bevel: 0, tint: 0xe0d8d0 });
+  const z0 = 26; instead(k, () => { k.slab("slab", LANE, HX + 0.4, -0.5, -0.0, z0, 29.4, { bevel: 0, tint: 0xe4dcd0 }); k.slab("blocks", LANE, HX + 0.4, -0.5, 0.015, 29.4, 29.65, { bevel: 0, tint: 0xd8d0c4 }); }, (g) => { pavement(g, LANE, HX + 0.4, z0, 29.4, 29.65); for (const x of [-16.5, 2, 14]) gully(g, x, -0.12, 29.85); manhole(g, -4.6, -0.12, 31.4); }); k.slab("cobble", LANE, HX + 0.4, -0.5, -0.12, 29.65, END + 0.4, { bevel: 0, tint: 0xe8dcd0 }); k.slab("cobble", LANE, -HX, -0.5, 0, 0, z0, { bevel: 0, tint: 0xe0d8d0 });
   // the terrace over the road, behind its railings
   for (const [a, b, style, floors] of [[-32, -19, "tenement", 2], [-18.6, -5, "townhouse", 3], [-4.4, 11, "tenement", 3], [11.4, 26, "townhouse", 2]] as const) without(k, () => mass(k, { x0: a, x1: b, z0: END + 2.4, z1: END + 11, floors, style, faces: ["z-"], ridge: "x", chimneys: [[a + 2, END + 7]] }), upstairs);
-  k.slab("oldBrick", LANE, HX + 0.4, -0.4, 0.7, END, END + 0.35, { bevel: 0, tint: 0xe8d8cc }); k.slab("limewash", LANE, HX + 0.4, 0.7, 0.8, END - 0.06, END + 0.41, { tint: STONE }); for (let x = LANE + 0.4; x < HX; x += 0.42) k.box("enamel", x, 0.8, END + 0.17, 0.035, 1.05, 0.035, { solid: false, bevel: 0, tint: IRON }); k.slab("enamel", LANE, HX, 1.75, 1.8, END + 0.14, END + 0.2, { solid: false, bevel: 0, tint: IRON }); k.slab("slab", LANE, HX + 0.4, -0.5, -0.1, END + 0.3, END + 2.5, { bevel: 0, solid: false });
+  k.slab("oldBrick", LANE, HX + 0.4, -0.4, 0.7, END, END + 0.35, { bevel: 0, tint: 0xe8d8cc }); k.slab("limewash", LANE, HX + 0.4, 0.7, 0.8, END - 0.06, END + 0.41, { tint: STONE }); instead(k, () => { for (let x = LANE + 0.4; x < HX; x += 0.42) k.box("enamel", x, 0.8, END + 0.17, 0.035, 1.05, 0.035, { solid: false, bevel: 0, tint: IRON }); k.slab("enamel", LANE, HX, 1.75, 1.8, END + 0.14, END + 0.2, { solid: false, bevel: 0, tint: IRON }); }, (g) => spears(g, LANE + 0.4, HX, 0.42, 0.8, 1.05, END + 0.17, IRON)); k.slab("slab", LANE, HX + 0.4, -0.5, -0.1, END + 0.3, END + 2.5, { bevel: 0, solid: false });
   if (plan.side > 0) { van(k, [11.6, -0.12, 32], Math.PI / 2 + 0.03, { tint: 0x3f6a78 }); car(k, [-12.4, -0.12, 33.6], Math.PI / 2, { kind: "saloon", tint: 0xe8e0d0 }); } else { car(k, [11.8, -0.12, 32.2], Math.PI / 2 + 0.05, { kind: "estate", tint: 0x8a3a30 }); van(k, [-12.2, -0.12, 33.4], Math.PI / 2, { tint: 0xe0d4bc }); }
-  for (const x of [-21, 4.6, 21]) lampPost(k, [x, 0, 28.9], 0, { kind: "old" }); for (const x of [-9.4, 17]) { broadleaf(k, [x, 0, 28.4], { h: 7.4, wide: 0.8 }); k.box("blocks", x, -0.02, 28.4, 1.3, 0.08, 1.3, { solid: false, tint: 0xc8c0b4 }); } bench(k, [-5.4, 0, 27.2], 0); bench(k, [8.6, 0, 27.2], 0);
+  for (const x of [-21, 4.6, 21]) lampPost(k, [x, 0, 28.9], 0, { kind: "old" }); for (const x of [-9.4, 17]) { broadleaf(k, [x, 0, 28.4], { h: 7.4, wide: 0.8 }); instead(k, () => k.box("blocks", x, -0.02, 28.4, 1.3, 0.08, 1.3, { solid: false, tint: 0xc8c0b4 }), (g) => treeGrate(g, x, 28.4)); } bench(k, [-5.4, 0, 27.2], 0); bench(k, [8.6, 0, 27.2], 0);
   // coal lane: what the boilers ate, and what the kitchens threw out
   lowWall(k, [LANE + 0.2, 20], [-27.6, 20], 0, 0.95, paint("oldBrick", 0xe0d4c8)); lowWall(k, [-26.6, 9], [-HX - 0.4, 9], 0, 0.95, paint("oldBrick", 0xe0d4c8)); k.prop("Barrel_01", -29.6, 0, 6.6, 0); k.prop("Barrel_01", -29.7, 0, 7.4, 2); item(k, "crates", -24.45, 0, 14.6, -Math.PI / 2); const heaps = [[-29.4, 13.8, 1.2], [-29.8, 12.8, 0.9], [-29, 14.7, 0.8]] as const; instead(k, () => { for (const [x, z, s] of heaps) k.cyl("rubble", x, -0.1, z, s, 0.1, s * 0.8, 9, { tint: 0x3a3a40 }); }, (g) => coal(g, heaps, 0, luck([-29.4, 0, 13.8], 6))); k.prop("metal_trash_can", -24.9, 0, 17.4, 1); k.prop("trashbag", -25, 0, 18.1, 2);
+  seen(k, (g) => { doorway(g, -HX - 0.35, -HX + 0.04, 10.8, 1.8, 2.6); painted(g, ["NO BATHING", "IN THE", "COAL"], [LANE + 0.006, 3.3, 9.75], [0, 0, -1], 0.5, 0xd8b8a0, luck([LANE, 0, 9.75])); });
   const f: Face = { k, side: "x-", at: -HX - 0.35 }; wallLamp(f, 12, 3); wallLamp({ k, side: "z+", at: 26 }, -2.9, 2.6); wallLamp({ k, side: "z+", at: 26 }, 2.9, 2.6);
   k.slab("oldBrick", LANE - 0.35, LANE, -0.5, 4.2, 0, END + 0.4, { bevel: 0, tint: 0xe8d8cc }); k.slab("limewash", LANE - 0.42, LANE + 0.07, 4.2, 4.32, 0, END + 0.4, { tint: STONE }); for (let z = 3; z < END; z += 4.5) k.box("oldBrick", LANE + 0.02, 0, z, 0.24, 4.2, 0.5, { solid: false, bevel: 0.02, tint: 0xd8c8bc });
   for (const [a, b, style] of [[1, 15, "townhouse"], [16, 30, "tenement"]] as const) without(k, () => mass(k, { x0: LANE - 13, x1: LANE - 3.6, z0: a, z1: b, floors: 2, style, faces: ["x+", "z+", "z-"], ridge: "z", chimneys: [[LANE - 8, a + 2]] }), overTheWall);
@@ -229,7 +236,7 @@ function ends(k: Kit) {
   k.slab("whiteTile", PX - 0.02, PX + 0.012, -0.32, -0.18, -PZ, PZ, { solid: false, bevel: 0, tint: 0x2f5f78 }); instead(k, () => { for (const y of [2.1, 0.83]) on({ k, side: "x-", at: PX }, "zinc", 0, DEEP + y, 0.02, 2.9, 0.12, 0.08); }, (g) => pitWindow(g, PX, DEEP + 0.95, DEEP + 2.1, 2.6));
   for (const z of [-1, 1]) { stairs(k, -PX + 1.5, bed(-PX + 1.5), z * 2.9, "x-", 3, -bed(-PX + 1.5), { m: paint("whiteTile", 0xf0f4ec), run: 1.5 }); }
   // what's left of the water, and who's left in it
-  k.slab("water", 9.6, PX - 0.03, DEEP + 0.012, DEEP + 0.035, -4.4, 3.6, { solid: false, bevel: 0 }); k.prop("rubber_duck_toy", 12.6, DEEP - 0.04, -0.3, -2.2, 8.4); unseen(k, () => { k.cyl("cloth", 12.6, DEEP, -0.3, 1.05, 1, 1.3, 12); k.cyl("cloth", 12.3, DEEP + 1.3, -0.6, 0.62, 0.55, 1.1, 10); }); k.prop("football", 15.6, DEEP, 4.4, 0); k.prop("lifebuoy", 10.4, DEEP + 0.46, PZ - 0.1, 0);
+  instead(k, () => k.slab("water", 9.6, PX - 0.03, DEEP + 0.012, DEEP + 0.035, -4.4, 3.6, { solid: false, bevel: 0 }), (g) => { const wet = uneven(luck([13, DEEP, 0]), 0.09); lathe(g, "water", [13.2, DEEP + 0.03, -0.4], [[3.85, 0], [0, 0.0001]], { seg: 26, dent: (u, j) => wet(u, j) }); }); k.prop("rubber_duck_toy", 12.6, DEEP - 0.04, -0.3, -2.2, 8.4); unseen(k, () => { k.cyl("cloth", 12.6, DEEP, -0.3, 1.05, 1, 1.3, 12); k.cyl("cloth", 12.3, DEEP + 1.3, -0.6, 0.62, 0.55, 1.1, 10); }); k.prop("football", 15.6, DEEP, 4.4, 0); k.prop("lifebuoy", 10.4, DEEP + 0.46, PZ - 0.1, 0);
   k.prop("old_tyre", -2.48, bed(-2.48) + 0.29, -2.6, Math.PI / 2 + 0.14); k.prop("wooden_crate_02", 3.2, bed(3.2) - 0.05, 2.8, 0.5); k.prop("wooden_crate_02", 3.6, bed(3.6) - 0.05, -3, 1.2); k.box("whiteTile", -10.4, bed(-10.4) - 0.1, 0, 0.8, 1.05, 2.6, { tint: 0xd8f0f0 }); k.box("limewash", -10.4, bed(-10.4) + 0.95, 0, 0.92, 0.08, 2.72, { tint: WHITE });
   tower(k); walk(k);
 }
@@ -237,9 +244,9 @@ function ends(k: Kit) {
 function tower(k: Kit) {
   const white = paint("limewash", 0xfaf6ec), Y2 = 7.8; k.slab(white.surf, 13.6, 20.42, UP - 0.24, UP, -2.6, 2.6, { tint: white.tint, bevel: 0.03 });
   for (const z of [-2.2, 2.2]) for (const x of [17.8, 20]) k.box(white.surf, x, 0, z, 0.4, UP - 0.2, 0.4, { tint: white.tint, bevel: 0.04 }); for (const z of [-2.2, 2.2]) beam(k, white, [17.8, 2, z], [14.2, UP - 0.24, z], 0.24, 0.3);
-  for (const s of [-1, 1]) { rail(k, [13.7, UP, s * 2.54], [20.36, UP, s * 2.54], "bars", GREEN); rail(k, [13.66, UP, s * 0.8], [13.66, UP, s * 2.54], "bars", GREEN); } k.box("woodLight", 12.9, UP, 0, 3.4, 0.07, 0.62, { tint: 0xe0c8a0 }); k.box("rubber", 12.6, UP + 0.07, 0, 2.6, 0.012, 0.56, { solid: false, bevel: 0, tint: 0x9a4a38 }); takeoff(k, [11.3, -0.28], [11.3, 0.28], UP + 0.08);
+  for (const s of [-1, 1]) { rail(k, [13.7, UP, s * 2.54], [20.36, UP, s * 2.54], "bars", GREEN); rail(k, [13.66, UP, s * 0.8], [13.66, UP, s * 2.54], "bars", GREEN); } k.box("woodLight", 12.9, UP, 0, 3.4, 0.07, 0.62, { tint: 0xe0c8a0 }); instead(k, () => k.box("rubber", 12.6, UP + 0.07, 0, 2.6, 0.012, 0.56, { solid: false, bevel: 0, tint: 0x9a4a38 }), (g) => { bit(g, "paint", [11.35, 13.85, UP + 0.07, UP + 0.082, -0.27, 0.27], 0x8a4030, "y"); for (const x of [14.1, 14.42]) { bit(g, "paint", [x - 0.05, x + 0.05, UP + 0.07, UP + 0.085, -0.31, 0.31], STEEL, "y"); for (const z of [-0.2, 0.2]) lathe(g, "paint", [x, UP + 0.085, z], [[0.03, 0], [0.026, 0.02], [0, 0.022]], { seg: 6, tint: 0xb8924c }); } bit(g, "paint", [13.5, 13.62, UP - 0.1, UP, -0.36, 0.36], STEEL, "Y"); }); takeoff(k, [11.3, -0.28], [11.3, 0.28], UP + 0.08);
   const [hx] = stairs(k, 21.5, UP, 0, "x-", 1.2, Y2 - UP, { kind: "iron", rails: [1, -1], tint: GREEN }); k.slab(white.surf, 12.4, hx, Y2 - 0.22, Y2, -1.9, 1.9, { tint: white.tint, bevel: 0.03 });
-  for (const z of [-1.55, 1.55]) for (const x of [14, 16]) k.box(white.surf, x, UP, z, 0.26, Y2 - UP - 0.2, 0.26, { tint: white.tint, bevel: 0.03 }); for (const s of [-1, 1]) { rail(k, [12.5, Y2, s * 1.84], [hx, Y2, s * 1.84], "bars", GREEN); rail(k, [hx - 0.05, Y2, s * 0.66], [hx - 0.05, Y2, s * 1.84], "bars", GREEN); } k.box("enamel", 14.6, Y2, 1.4, 1.2, 0.95, 0.5, { tint: WHITE }); k.box("enamel", 14.6, Y2, -1.4, 1.2, 0.95, 0.5, { tint: WHITE });
+  for (const z of [-1.55, 1.55]) for (const x of [14, 16]) k.box(white.surf, x, UP, z, 0.26, Y2 - UP - 0.2, 0.26, { tint: white.tint, bevel: 0.03 }); for (const s of [-1, 1]) { rail(k, [12.5, Y2, s * 1.84], [hx, Y2, s * 1.84], "bars", GREEN); rail(k, [hx - 0.05, Y2, s * 0.66], [hx - 0.05, Y2, s * 1.84], "bars", GREEN); } instead(k, () => { k.box("enamel", 14.6, Y2, 1.4, 1.2, 0.95, 0.5, { tint: WHITE }); k.box("enamel", 14.6, Y2, -1.4, 1.2, 0.95, 0.5, { tint: WHITE }); }, (g) => { chest(g, 14.6, Y2, 1.4, [1.2, 0.95, 0.5], -1, 0x3f6a86, "ROPES"); chest(g, 14.6, Y2, -1.4, [1.2, 0.95, 0.5], 1, 0xb8402c, "NERVE"); });
   takeoff(k, [12.5, -1.4], [12.5, 1.4], Y2);
 }
 /** The lamp man's walk under the ridge, and the cradle that hangs below it. */
