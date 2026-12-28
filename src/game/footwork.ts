@@ -29,12 +29,15 @@ const RUNUP = WALK * 1.22;
 const SLIDE = 0.27, PUSH = 0.13, DIVE = 0.31, DOUBLE = 0.26;
 /** Seconds the grid is all a bot trusts after a jump goes wrong, and seconds before anyone tries that jump again. */
 const SHAKEN = 4, BAN = 40;
+/** Seconds held off the floor it knows, or wedged in the air, before it gives up and starts again somewhere else, as you would. */
+const STRANDED = 4;
 const flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z - b.z), smooth = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 /** What the legs on one map know between them. */
 export class Ground {
-  readonly leaps: Leaps; legs: Legs = "classic"; /** the ones this level knows */ moves: readonly Trick[] = []; /** how hard it pulls down, as a share of normal */ gravity = 1; now = 0; readonly banned = new Map<Link, number>();
+  readonly leaps: Leaps; legs: Legs = "classic"; /** the ones this level knows */ moves: readonly Trick[] = []; /** how hard it pulls down, as a share of normal */ gravity = 1; /** stamina is off in this match, so a move costs a wait instead */ paced = false; now = 0; readonly banned = new Map<Link, number>();
   /** how often each thing happened, for `tools/legs.ts` */ readonly tally: Record<string, number> = {};
+  /** @param floor below this somebody has fallen out of the world */
   constructor(readonly world: Collision, readonly nav: Nav, map: Pick<MapDef, "links">, readonly floor: number) { this.leaps = leaps(nav, linksOf(map, nav)); }
   /** places somebody has been caught on twice running, and until when everyone goes round them */ readonly bad: { x: number; y: number; z: number; until: number }[] = [];
   /** `toll` with those in it. */
@@ -48,14 +51,16 @@ export class Ground {
 export class Feet {
   readonly body: Player; private pad = new Pad(); private act: Generator<void, unknown> | null = null; trick: Trick | null = null;
   /** it has its head down and runs that way, so the gun is down and the eyes are ahead */ heading: number | null = null;
-  /** its way didn't work out, so it needs another */ lost = false; private o!: Order; private dt = 0; private t = 0; private next = 0; private beat = 0; private mood: Order["mood"] = "idle"; private at: unknown = null; private spent: unknown = null; private fled: unknown = null; private raced = -9; private caught = 0; private hopped = -9; private jam = 0; private high = 0; private went = -9; private crawl = -9; /** the last it stood on */ private edge = new THREE.Vector3(); /** the jump it is in the middle of */ private over: Link | null = null; private strict = -9; private mark = new THREE.Vector3(); /** the bit of floor it backs off to when it has caught on something */ private nook: { at: THREE.Vector3; until: number } | null = null; private side = 1; private turn = 0; private coast = 0; private off = 0; private shaken = -9; private safe = new THREE.Vector3(); private home: THREE.Vector3 | null = null;
+  /** its way didn't work out, so it needs another */ lost = false; /** it fell out of the world or can't get back to a floor, so it needs to start again */ stranded = false; private o!: Order; private dt = 0; private t = 0; private next = 0; private beat = 0; private mood: Order["mood"] = "idle"; private at: unknown = null; private spent: unknown = null; private fled: unknown = null; private raced = -9; private caught = 0; private hopped = -9; private jam = 0; private high = 0; private went = -9; private crawl = -9; /** the last it stood on */ private edge = new THREE.Vector3(); /** the jump it is in the middle of */ private over: Link | null = null; private strict = -9; private mark = new THREE.Vector3(); /** the bit of floor it backs off to when it has caught on something */ private nook: { at: THREE.Vector3; until: number } | null = null; private side = 1; private turn = 0; private coast = 0; private off = 0; private shaken = -9; private safe = new THREE.Vector3(); private home: THREE.Vector3 | null = null;
   /** what this one likes doing, so no two get about the same */ private taste: { chain: number; slide: number; hop: number; dive: number; climb: number };
   constructor(private b: Bot, private g: Ground, private tell: (kind: Cue, at: THREE.Vector3) => void) {
     this.body = new Player(g.world); this.body.onEvent = (e, power) => this.heard(e, power); this.taste = this.born();
+    // it has no power to use, and yours fills faster without one
+    this.body.fresh = 2;
   }
   private born() { let s = (this.b.id * 7919 + this.b.life * 104729) >>> 0; const r = () => { s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x297a2d39) >>> 0; return (s % 1000) / 1000; }; r(); return { chain: 0.35 + r() * 0.6, slide: 0.45 + r() * 0.5, hop: 0.12 + r() * 0.3, dive: 0.15 + r() * 0.45, climb: 0.7 + r() * 0.7 }; }
   /** Stands it here with fresh legs. */
-  place(at: THREE.Vector3, yaw: number) { this.body.place(at, yaw, 0); this.body.stamina = 1; this.act = this.trick = this.heading = this.home = this.nook = this.over = null; this.taste = this.born(); this.off = 0; this.shaken = -9; this.safe.copy(at); }
+  place(at: THREE.Vector3, yaw: number) { this.body.place(at, yaw, 0); this.body.stamina = 1; this.act = this.trick = this.heading = this.home = this.nook = this.over = null; this.taste = this.born(); this.off = this.jam = 0; this.shaken = -9; this.stranded = false; this.safe.copy(at); }
   get name(): MoveName { return this.body.move.at; }
   get airborne() { return this.body.airborne; }
   /** How much wider it shoots than somebody strafing at a duel's pace. The same sums your own gun does: speed opens it up and being in the air opens it more. */
@@ -63,7 +68,7 @@ export class Feet {
   /** A way there that may jump, climb and drop. */
   path(to: THREE.Vector3, toll?: (x: number, z: number) => number) {
     // one that just missed walks if there's any way to
-    const { nav, leaps, banned, now, legs } = this.g, shy = now < this.shaken, { pos } = this.body, under = this.body.grounded ? null : this.g.world.cast(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), new THREE.Vector3(0, -1, 0), 9); return nav.path(under?.point ?? pos, to, this.g.round(pos, toll), leaps, ({ cost, link }) => (shy || (banned.get(link) ?? 0) > now || (link.kind === "double" && (legs !== "flow" || this.body.stamina < DOUBLE)) ? 1e4 : cost * this.taste.climb));
+    const { nav, leaps, banned, now, legs } = this.g, shy = now < this.shaken, { pos } = this.body, under = this.body.grounded ? null : this.g.world.cast(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), new THREE.Vector3(0, -1, 0), 9); return nav.path(under?.point ?? pos, to, this.g.round(pos, toll), this.knows("link") ? leaps : undefined, ({ cost, link }) => (shy || (banned.get(link) ?? 0) > now || (link.kind === "double" && (legs !== "flow" || this.body.stamina < DOUBLE)) ? 1e4 : cost * this.taste.climb));
   }
   /** Something heavy landed next to it. */
   knock(push: THREE.Vector3, up: number) { this.act = this.trick = this.over = null; this.body.knock(push, up); }
@@ -71,12 +76,12 @@ export class Feet {
   exit(at: THREE.Vector3, keen: boolean, odds: number): Exit | undefined {
     const { pos, stamina } = this.body; if (this.sheer(at.x - pos.x, at.z - pos.z, flat(at, pos) + 3)) return; const L = flat(at, pos), r = Math.random(); if (Math.random() >= odds || L < 0.5) return; const d = new THREE.Vector3().subVectors(at, pos).setY(0).normalize(), on = at.clone().addScaledVector(d, 1.5);
     if (r < (keen ? 0.62 : 0.4) && stamina > SLIDE && this.knows("across") && this.g.nav.open(at, on)) return "slide";
-    if (this.g.world.cast(pos.clone().setY(pos.y + 1), UP, 2.3)) return; return r > (keen ? 0.8 : 0.62) && stamina > DIVE && this.knows("pop") ? "pop" : "hop";
+    if (this.g.world.cast(pos.clone().setY(pos.y + 1), UP, 2.3)) return; return r > (keen ? 0.8 : 0.62) && stamina > DIVE && this.knows("pop") ? "pop" : this.knows("hop") ? "hop" : undefined;
   }
 
   /** One frame. */
   step(dt: number, o: Order) {
-    const { b, body, pad, g } = this; this.o = o; this.dt = dt; this.t += dt; pad.clear(); this.heading = null; body.legs = g.legs; body.gravity = g.gravity;
+    const { b, body, pad, g } = this; this.o = o; this.dt = dt; this.t += dt; pad.clear(); this.heading = null; body.legs = g.legs; body.gravity = g.gravity; body.paced = g.paced;
     if (o.mood !== this.mood) { this.mood = o.mood; this.next = Math.min(this.next, this.t + 0.1); this.beat = this.t + 0.15 + Math.random() * 0.4; }
     for (let k = 0; k < 2; k++) { if (!this.act && !(this.act = this.pick())) { this.plain(); break; } if (!this.act.next().done) break; this.act = this.trick = null; pad.clear(); }
     this.brake(); if (pad.down.has("sprint")) this.raced = this.t;
@@ -84,14 +89,14 @@ export class Feet {
     if (body.grounded) this.edge.copy(body.pos); this.mind(dt); b.pos.copy(body.pos); if (body.move.at === "mantle") b.vel.subVectors(body.pos, was).divideScalar(dt || 1); else b.vel.copy(body.vel);
     b.air += (+(body.airborne || body.move.at === "mantle") - b.air) * smooth(14, dt); b.crouch = THREE.MathUtils.clamp((1.78 - body.bodyHeight) / 0.78, 0, 1);
   }
-  /** Keeps it on the map. Somewhere without a floor it knows, it heads for the nearest that has one, and only if all that fails is it put back. */
+  /** Keeps it on the map. Somewhere without a floor it knows, it heads for the nearest that has one. Out of the world, or held where its keys can't get it out, it starts again. */
   private mind(dt: number) {
-    const { body, g } = this, { pos } = body; if (pos.y < g.floor) { g.count("fell"); /* the edge it went over will be there next time too */ if (!this.over && !g.bad.some((b) => b.until === Infinity && this.edge.distanceTo(PROBE.set(b.x, b.y, b.z)) < 0.5)) g.bad.push({ x: this.edge.x, y: this.edge.y, z: this.edge.z, until: Infinity }); this.back(); return; }
+    const { body, g } = this, { pos } = body; if (pos.y < g.floor) { g.count("fell"); /* the edge it went over will be there next time too */ if (!this.over && !g.bad.some((b) => b.until === Infinity && this.edge.distanceTo(PROBE.set(b.x, b.y, b.z)) < 0.5)) g.bad.push({ x: this.edge.x, y: this.edge.y, z: this.edge.z, until: Infinity }); this.strand(); return; }
     // falling and not getting any lower: it's jammed between two slopes
-    if (!body.grounded) { this.jam = body.vel.y < -5 && Math.abs(this.high - pos.y) < 0.01 ? this.jam + dt : 0; this.high = pos.y; /* one that hops all the way back is hardly ever on the floor, so the time it has runs in the air too */ if (this.home) this.off += dt; if (this.jam > 0.5 || this.off > 3) { this.jam = 0; g.count("rescued"); this.back(); } return; } const n = g.nav.nearest(pos, 1, g.leaps.open), near = n >= 0 && Math.hypot(g.nav.x[n]! - pos.x, g.nav.z[n]! - pos.z) < 1.15 && Math.abs(g.nav.y[n]! - pos.y) < 0.7;
+    if (!body.grounded) { this.jam = body.vel.y < -5 && Math.abs(this.high - pos.y) < 0.01 ? this.jam + dt : 0; this.high = pos.y; /* one that hops all the way back is hardly ever on the floor, so the time it has runs in the air too */ if (this.home) this.off += dt; if (this.jam > STRANDED || this.off > STRANDED) { g.count("stranded"); this.strand(); } return; } const n = g.nav.nearest(pos, 1, g.leaps.open), near = n >= 0 && Math.hypot(g.nav.x[n]! - pos.x, g.nav.z[n]! - pos.z) < 1.15 && Math.abs(g.nav.y[n]! - pos.y) < 0.7;
     if (near) { this.off = 0; this.home = null; this.safe.set(g.nav.x[n]!, g.nav.y[n]!, g.nav.z[n]!); return; }
     if (this.act) return; this.off += dt; if (this.off > 0.4 && !this.home) { const m = this.way(); this.home = m < 0 ? this.safe.clone() : new THREE.Vector3(g.nav.x[m]!, g.nav.y[m]!, g.nav.z[m]!); g.count("strayed"); }
-    if (this.off > 3) { g.count("rescued"); this.back(); }
+    if (this.off > STRANDED) { g.count("stranded"); this.strand(); }
   }
   /** The nearest floor it knows that it can walk straight out over, knees to head, since the nearest of all can be on the far side of a wall it climbed. It can't be any higher than a step, and it has to have room for a body all the way down onto it, since the nearest of all can be right over its head or right under whatever it's standing on. */
   private way() {
@@ -114,8 +119,8 @@ export class Feet {
     const { body, pad } = this, { pos, vel, speed } = body; if (!body.grounded || this.trick === "link" || speed < 1) return; const on = 0.3 + speed * 0.14; if (!this.void(pos.x + (vel.x / speed) * on, pos.z + (vel.z / speed) * on)) return;
     this.g.count("braked"); this.strict = this.t + 2.5; this.act = this.trick = this.heading = null; pad.clear(); if (body.move.at === "slide") pad.tap("sprint"); const x = this.safe.x - pos.x, z = this.safe.z - pos.z; if (Math.hypot(x, z) > 0.2 && x * vel.x + z * vel.z <= 0) this.walk(x, z); else this.walk(-vel.x, -vel.z);
   }
-  /** Puts it back on the last floor it knew. The way it was on may start across the drop it just fell down, so it needs another. */
-  private back() { const { stamina } = this.body; const l = this.over; this.over = null; if (l) { /* missed before, and it may be the only way off here, so it is let across */ if (this.g.banned.get(l) === Infinity) this.safe.copy(l.to); this.g.banned.set(l, Infinity); } this.body.place(this.safe, this.b.yaw, 0); this.body.stamina = stamina; this.act = this.trick = this.home = null; this.off = 0; this.lost = true; this.shaken = this.g.now + SHAKEN; }
+  /** It is done for here, and starts again somewhere else. Whatever jump it was in the middle of is never tried again. */
+  private strand() { const l = this.over; this.over = null; if (l) this.g.banned.set(l, Infinity); this.act = this.trick = this.home = null; this.stranded = true; }
   private heard(e: MoveEvent, power: number) {
     const kind = e === "slide" ? (power > 0.4 ? "slide" : null) : e === "tuck" || e === "dive" || e === "double" ? "dive" : e === "jump" || e === "mantle" ? e : e === "land" ? (power > 0.2 ? "land" : null) : e === "wall" ? "land" : null; if (kind) this.tell(kind, this.body.pos);
   }
@@ -163,7 +168,8 @@ export class Feet {
   }
   /** Something ahead that's only in the way of its head. */
   private beam(x: number, z: number) { const { pos } = this.body, L = Math.hypot(x, z) || 1, d = new THREE.Vector3(x / L, 0, z / L), at = (h: number) => this.g.world.cast(new THREE.Vector3(pos.x, pos.y + h, pos.z), d, 0.8, 0, true); return !!(at(1.3) ?? at(1.5) ?? at(1.7)) && !at(0.5) && !at(0.9); }
-  private duck(x: number, z: number) { if (!this.body.ducked && this.body.move.at === "ground") this.pad.tap("slide"); this.walk(x, z); }
+  /** Crouch is slide at a run, so one that never learnt to slide only ducks once it's slow enough. */
+  private duck(x: number, z: number) { if (!this.body.ducked && this.body.move.at === "ground" && (this.knows("slide") || (!this.quick() && this.t - this.raced > 0.3))) this.pad.tap("slide"); this.walk(x, z); }
   private quick() { return this.body.speed > RUNUP * this.b.gun.move; }
 
   /** Nothing clever: goes where it's told, or stands. */
@@ -175,7 +181,7 @@ export class Feet {
     if (b.brain.do !== "think") this.coast = 0; else if ((this.coast += this.dt) < 0.2 && this.t - this.raced < 0.25 && body.speed > 4) { const s = body.speed, x = body.vel.x / s, z = body.vel.z / s; if (this.room(x, z, 1.5)) { this.run(x, z); return; } }
     if (body.move.at === "slide" && !o.run) { pad.tap(o.low ? "slide" : "sprint"); return; }
     if (o.way && want.lengthSq()) this.along(); else if (want.lengthSq()) { if (o.run) this.run(want.x, want.z); else if (body.airborne || o.mood === "peek" || o.mood === "hide" || this.room(want.x, want.z, 0.8)) this.walk(want.x, want.z); }
-    else if (o.mood === "peek" && o.peek && o.gaze && !o.low && b.seen && b.drill.charge === 0) this.jiggle(o.peek.at, o.gaze);
+    else if (o.mood === "peek" && o.peek && o.gaze && !o.low && b.seen && b.drill.charge === 0 && this.knows("strafe")) this.jiggle(o.peek.at, o.gaze);
     if (!o.run && body.move.at === "ground" && o.low !== body.ducked && body.speed < 5.4 && this.t - this.raced > 0.3) pad.tap("slide");
   }
 

@@ -293,9 +293,9 @@ export const toolOf = (name: unknown): Tool | null => { const t = RETOOLED[name 
 export type Legs = "classic" | "flow";
 export type Difficulty = "ducks" | "braindead" | "chill" | "normal" | "sharp" | "sweaty" | "promax";
 /** Something a bot does with its legs on purpose. */
-export type Trick = "link" | "chain" | "slide" | "round" | "hop" | "pop" | "across" | "dive" | "wall";
+export type Trick = "link" | "chain" | "slide" | "round" | "hop" | "pop" | "across" | "dive" | "wall" | /** side to side on its spot while it shoots */ "strafe";
 /** What anybody picks up in their first few matches: climb and drop, and slide into cover. */
-const BASICS: readonly Trick[] = ["link", "slide"], EVERYTHING: readonly Trick[] = [...BASICS, "round", "hop", "across", "chain", "pop", "dive", "wall"];
+const BASICS: readonly Trick[] = ["link", "slide", "strafe"], EVERYTHING: readonly Trick[] = [...BASICS, "round", "hop", "across", "chain", "pop", "dive", "wall"];
 /** What good players do besides shooting straight. A level without it does none of this. */
 export interface Craft {
   /** the soonest one ever fires after it sees you, in seconds, however ready it was */ quickest: number;
@@ -312,7 +312,7 @@ export interface BotSkill {
   /** 0 to 1, how often one caught out dodges, takes cover or comes after you, and how hard it dances when it does. At 0 it walks its route whatever happens */ fight: number;
   /** bots here aren't all alike: most draw their fight from `low` to `high`, and a `sweaty` share of them keep the full `fight` */ mixed?: { low: number; high: number; sweaty: number };
   /** 0 to 1, how often it moves on to somewhere else when a peek ends, rather than ducking back and peeking the same spot again. Left out, it moves on now and then, more once you've gone quiet */ roam?: number;
-  /** what it does on legs like yours: footwork.ts. With none it only walks and runs */ moves: readonly Trick[];
+  /** what it does on legs like yours: footwork.ts. With none it walks, sprints and crouches, and hops only to get over something it has caught on */ moves: readonly Trick[];
   /** 0 to 1, the share of its scoped shots it stands still for, moving only between them. The rest it takes on the run. Anything without a scope fires on the run at every level */ steady: number;
   craft?: Craft;
   /** what it has become by the time you reach `GROWN`, for the numbers that change. Below that it's partway there */ grown?: Grown;

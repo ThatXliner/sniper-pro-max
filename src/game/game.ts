@@ -62,7 +62,7 @@ import { Live, type Stage } from "../net/live";
 import { Search, type Found } from "../net/search";
 import { ViewModel, type Bench, type GunAct } from "./viewmodel";
 import { surfaceOf } from "../world/surfaces";
-import type { Bell, Toll } from "../world/kit";
+import { below, type Bell, type Toll } from "../world/kit";
 import type { Part } from "../ui/boot";
 
 export type Phase = "menu" | "playing" | "paused" | "over";
@@ -410,7 +410,7 @@ export class Game {
   /** You're in the middle of a life, even if pausing took you off a live field. */
   get living() { return !this.wait.out; }
   /** Below this you've fallen out of the map: 12 m down, or further on a map dug deeper than that, like the bottom of a mine. */
-  private get under() { return Math.min(-12, (this.world?.def.bounds.min[1] ?? 0) - 5); }
+  private get under() { return this.world ? below(this.world.def) : -12; }
   private giveUp() { this.live?.respawn(); this.self.hp = 0; this.self.credit.settle(this.self, this.self); this.die(this.self, "Respawn", false, 0, "<b>Respawning</b>"); }
   /** Your legs and how hard the world pulls on you: yours, unless a private room says otherwise. */
   private physics() { const r = this.live?.rules, legs = this.tutorial?.legs ?? (r && legsOf(r)) ?? this.settings.legs; this.player.legs = legs; this.player.gravity = (r?.gravity ?? 100) / 100; if (this.squad instanceof Squad) this.squad.legs = legs; }
@@ -956,7 +956,7 @@ export class Game {
   private playFrame(dt: number) {
     if (this.input.take("fly")) this.takeOff();
     // while you fly your body stays where it is, and nothing you press reaches it
-    const { input: i, player: p, settings: s } = this, alive = this.self.alive, flying = this.fly.busy, live = alive && !flying, { tool } = this.outfit; let r = this.rifle; this.clock += dt; if (this.settle()) return; this.score.seconds += dt; const rush = this.rush; p.stout = rush ? FINAL.stamina : 1; this.gadgets.quick = rush ? FINAL.refill : 1; if (this.squad instanceof Squad) this.squad.rush = rush;
+    const { input: i, player: p, settings: s } = this, alive = this.self.alive, flying = this.fly.busy, live = alive && !flying, { tool } = this.outfit; let r = this.rifle; this.clock += dt; if (this.settle()) return; this.score.seconds += dt; const rush = this.rush; p.stout = rush ? FINAL.stamina : 1; this.gadgets.quick = rush ? FINAL.refill : 1; if (this.squad instanceof Squad) { this.squad.rush = rush; this.squad.paced = !s.stamina; }
     this.thump.update(dt); this.bite.update(dt, this.act.kind === "lunge" ? r.flint!.bayonet.swing : this.knife.swing);
     if (i.take("record")) this.reel.record(); if (i.take("keep")) this.reel.keep();
     if (i.take("loadout")) this.offer(!this.picking); if (live && this.now > this.shutAt) this.offer(false);

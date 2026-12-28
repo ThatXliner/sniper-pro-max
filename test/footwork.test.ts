@@ -6,6 +6,7 @@ import { DIFFICULTY, LEVELS, type Difficulty, type Legs, type Trick } from "../s
 import { KINDS } from "../src/game/links";
 import { Nav } from "../src/game/nav";
 import { Pad, facing } from "../src/game/pad";
+import { Player, SPRINT, WALK } from "../src/game/player";
 import { buildKit } from "../src/world/build";
 import type { MapDef } from "../src/world/kit";
 import { MAPS } from "./originals";
@@ -45,16 +46,31 @@ describe("what they do with them", () => {
       if (b.aloft && w.climbed) w.ground = b.pos.y; w.climbed = b.move === "mantle"; if (!b.aloft && !w.climbed) w.ground = b.pos.y; else if (b.aloft && !w.knocked) up = Math.max(up, b.pos.y - w.ground);
       if ((w.t += dt) < 0.25) return; if (!w.knocked) far = Math.max(far, Math.hypot(b.pos.x - w.p.x, b.pos.z - w.p.z) / w.t / b.gun.move); w.p.copy(b.pos); w.t = 0; w.knocked = b.flinch > 0;
     });
-    expect(far).toBeGreaterThan(10); expect(far).toBeLessThan(TOP * 1.02); expect(rest).toBeLessThan(0.33); expect(spent).toBeGreaterThan(0.25); expect(up).toBeGreaterThan(1); expect(up).toBeLessThan(3.2);
+    // with no power to use, yours fills twice as fast, and so does theirs
+    expect(far).toBeGreaterThan(10); expect(far).toBeLessThan(TOP * 1.02); expect(rest).toBeLessThan(0.65); expect(spent).toBeGreaterThan(0.25); expect(up).toBeGreaterThan(1); expect(up).toBeLessThan(3.2);
   });
-  test("their body is where their legs are, and doesn't skip about", () => { const was = new Map<Bot, { p: THREE.Vector3; life: number }>(); let skip = 0; watch(SOUK, 60, (b, dt, s) => { const w = was.get(b); expect(b.pos.distanceTo(b.feet!.body.pos)).toBe(0); if (w?.life === b.life && !s.tally.fell && !s.tally.rescued) skip = Math.max(skip, Math.hypot(b.pos.x - w.p.x, b.pos.z - w.p.z) - 0.02); was.set(b, { p: b.pos.clone(), life: b.life }); void dt; }); expect(skip).toBeLessThan(0.4); });
+  test("their body is where their legs are, and doesn't skip about", () => { const was = new Map<Bot, { p: THREE.Vector3; life: number }>(); let skip = 0; watch(SOUK, 60, (b, dt, s) => { const w = was.get(b); expect(b.pos.distanceTo(b.feet!.body.pos)).toBe(0); if (w?.life === b.life) skip = Math.max(skip, Math.hypot(b.pos.x - w.p.x, b.pos.z - w.p.z) - 0.02); was.set(b, { p: b.pos.clone(), life: b.life }); void dt; }); expect(skip).toBeLessThan(0.4); });
   test("a gun that's down doesn't fire, and one on the move is worse than one that isn't", () => {
     let fired = 0, ran = 0; const mag = new Map<Bot, number>(), wobble = { still: [] as number[], up: [] as number[], slid: [] as number[] };
     watch(SOUK, 60, (b) => { const f = b.feet!, was = mag.get(b); if (f.heading !== null) { ran++; if (was !== undefined && b.mag < was) fired++; expect(b.aim).toBeLessThan(1); } mag.set(b, b.mag); (b.aloft ? wobble.up : b.move === "slide" ? wobble.slid : f.body.speed < 0.5 ? wobble.still : []).push(f.wobble); });
     const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length; expect(ran).toBeGreaterThan(1000); expect(fired).toBe(0); expect(mean(wobble.still)).toBeCloseTo(1, 1); expect(mean(wobble.slid)).toBeGreaterThan(1.2); expect(mean(wobble.up)).toBeGreaterThan(1.5);
   });
-  test("below Normal nobody has any of it", () => {
-    const { world, nav } = worlds.get("souk")!; for (const d of LEVELS) { expect(DIFFICULTY[d].moves.length > 0).toBe(!["ducks", "braindead", "chill"].includes(d)); if (DIFFICULTY[d].moves.length) continue; let moved = 0; play(SOUK, world, nav, d, 15, (s) => { s.legs = "flow"; expect(Object.keys(s.tally).length).toBe(0); for (const b of s.bots) { expect(b.feet).toBe(null); expect(["mantle", "wall"]).not.toContain(b.move); moved = Math.max(moved, Math.hypot(b.vel.x, b.vel.z)); } }); expect(moved).toBeLessThan(10); }
+  test("below Normal they have the same legs, and only walk, sprint and crouch on them", () => {
+    const { world, nav } = worlds.get("souk")!, tricks = new Set<string>([...DIFFICULTY.promax.moves, ...KINDS]);
+    for (const d of LEVELS) {
+      expect(DIFFICULTY[d].moves.length > 0).toBe(!["ducks", "braindead", "chill"].includes(d)); if (DIFFICULTY[d].moves.length) continue; const moves = new Set<string>();
+      play(SOUK, world, nav, d, 15, (s) => { s.legs = "flow"; for (const b of s.bots) { expect(b.feet).not.toBe(null); if (b.alive) moves.add(b.move); } expect(Object.keys(s.tally).filter((k) => tricks.has(k.replace("missed ", "")))).toEqual([]); });
+      // a hop to get over something can still run along a wall on Flow legs, as yours would
+      expect([d, moves.has("slide")]).toEqual([d, false]);
+    }
+  });
+  test("a Chill bot is never quicker than you would be with its gun and the keys it presses", () => {
+    // you, on the same street, holding sprint and forward
+    const { world } = worlds.get("souk")!, you = new Player(world), pad = new Pad(); let yours = 0; you.place(new THREE.Vector3(...SOUK.spawns[0][0]!), 0, 0); pad.hold("forward", "sprint"); for (let i = 0; i < 90; i++) { you.update(1 / 60, pad.input, 0, 1); yours = Math.max(yours, you.speed); }
+    // a sprint jump that bends in the air picks up a little, as yours does, and the ground takes it back off within a second
+    const down = new Map<Bot, number>(); let ground = 0, top = 0, ran = 0;
+    watch(SOUK, 60, (b, dt) => { const sp = Math.hypot(b.vel.x, b.vel.z) / b.gun.move, on = b.move === "ground" && b.flinch === 0 ? (down.get(b) ?? 0) + dt : 0; down.set(b, on); top = Math.max(top, sp); if (on > 1) ground = Math.max(ground, sp); if (b.feet!.heading !== null) ran++; }, "classic", "chill");
+    expect(yours).toBeCloseTo(SPRINT, 1); expect(ran).toBeGreaterThan(100); expect(ground).toBeGreaterThan(WALK); expect(ground).toBeLessThan(yours * 1.01); expect(top).toBeLessThan(yours * 1.2);
   });
   for (const d of ["normal", "sharp"] as const) test(`${d}: they sprint, climb and slide, hop if they've learnt it, and do nothing they haven't`, () => {
     let fast = 0; const s = watch(SOUK, 90, (b) => { if (b.feet?.heading != null) fast = Math.max(fast, Math.hypot(b.vel.x, b.vel.z)); }, "flow", d), t = s.tally, knows = DIFFICULTY[d].moves; expect(fast).toBeGreaterThan(6);
@@ -63,13 +79,17 @@ describe("what they do with them", () => {
   test("over a canyon, one that falls doesn't get put back only to walk off again", async () => {
     const [map] = await pick("staredown"), world = new Collision(buildKit(map!).soup), nav = new Nav(world, map!); let squad!: Squad; play(map!, world, nav, "normal", 90, (s) => { squad = s; }); expect(squad.tally.fell ?? 0).toBeLessThan(25);
   });
-  test("changing the level in the middle gives them legs or takes them away", () => { const { world, nav } = worlds.get("souk")!; let t = 0; play(SOUK, world, nav, "chill", 12, (s, dt) => { const was = t; t += dt; if (was < 4 && t >= 4) s.train(DIFFICULTY.promax); if (was < 8 && t >= 8) s.train(DIFFICULTY.chill); if (t > 4.1 && t < 7.9) for (const b of s.bots) if (b.alive) expect(b.feet).not.toBe(null); if (t > 8.1) for (const b of s.bots) if (b.alive) { expect(b.feet).toBe(null); } }); expect(t).toBeGreaterThan(11); });
+  test("changing the level in the middle changes what they do, not their legs", () => {
+    const { world, nav } = worlds.get("souk")!, legs = new Map<Bot, Bot["feet"]>(); let t = 0, after = 0;
+    play(SOUK, world, nav, "chill", 14, (s, dt) => { const was = t; t += dt; if (was < 4 && t >= 4) s.train(DIFFICULTY.promax); if (was < 8 && t >= 8) s.train(DIFFICULTY.chill); for (const b of s.bots) { if (!legs.has(b)) legs.set(b, b.feet); expect(b.feet).toBe(legs.get(b) ?? null); } if (was < 9 && t >= 9) after = s.tally.slide ?? 0; if (t > 9) expect(s.tally.slide ?? 0).toBe(after); });
+    expect(t).toBeGreaterThan(13);
+  });
   // rooftops is left out: a climb can carry a body up through a thin ceiling there, about one match in fifty, and nothing about it shows in play
   for (const def of MAPS.filter((m) => m.id !== "rooftops")) test(`${def.id}: nobody gets stuck, goes out of bounds or falls out of the world`, () => {
     const { min, max } = def.bounds, last = new Map<Bot, { x: number; z: number; life: number; t: number }>(); let worst = 0, out = 0;
     const s = watch(def, 60, (b, dt) => {
       if (b.pos.y < min[1] - 0.5 || b.pos.x < min[0] - 1 || b.pos.x > max[0] + 1 || b.pos.z < min[2] - 1 || b.pos.z > max[2] + 1) out += dt;
       const wants = (b.brain.do === "travel" && !b.brain.hold) || b.brain.do === "think", l = last.get(b); if (!wants || l?.life !== b.life || Math.hypot(b.pos.x - l.x, b.pos.z - l.z) > 0.3) { last.set(b, { x: b.pos.x, z: b.pos.z, life: b.life, t: 0 }); return; } worst = Math.max(worst, (l.t += dt));
-    }); expect(out).toBe(0); expect(worst).toBeLessThan(5); expect(s.tally.rescued ?? 0).toBeLessThanOrEqual(1); expect(s.tally.fell ?? 0).toBeLessThanOrEqual(1);
+    }); expect(out).toBe(0); expect(worst).toBeLessThan(5); expect(s.tally.stranded ?? 0).toBeLessThanOrEqual(1); expect(s.tally.fell ?? 0).toBeLessThanOrEqual(1);
   });
 });

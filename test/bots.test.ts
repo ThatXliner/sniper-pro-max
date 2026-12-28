@@ -96,8 +96,8 @@ test("normal bots aren't all alike: most fight less than sharp ones, and a few a
 });
 test("chill bots take every scoped shot standing still", () => {
   const moving = (d: Difficulty) => { const m = match(d, nest); let shots = 0, ran = 0, seen = 0; m.run(120, () => { for (const { b } of m.shots.slice(seen)) if (scoped(b.held)) { shots++; if (Math.hypot(b.vel.x, b.vel.z) > 1) ran++; } seen = m.shots.length; if (Math.random() < 0.02) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b); } }); return { shots, ran }; };
-  // one match has few scoped shots or many, so count them across three
-  let shots = 0; for (const d of ["chill", "chill", "chill"] as const) { const r = moving(d); shots += r.shots; expect(r.ran).toBe(0); } expect(shots).toBeGreaterThan(10);
+  // one match has few scoped shots or many, so it plays them until there are enough to count
+  let shots = 0; for (let i = 0; i < 6 && shots <= 10; i++) { const r = moving("chill"); shots += r.shots; expect(r.ran).toBe(0); } expect(shots).toBeGreaterThan(10);
 
 });
 test("a calm bot strafes to its own beat, and a sweaty one breaks it", () => {
@@ -125,7 +125,7 @@ for (const def of MAPS) test(`${def.id}: no bot freezes on an edge`, () => {
 test("one sent along the side of the crashed plane on Dunes doesn't stand leaning on its curve", () => {
   // the hull bulges out over the sand, so what the body meets there faces down and counts as a ceiling
   const def = MAPS.find((d) => d.id === "dunes")!, m = match("chill", v(0, -60, 0), def); m.run(3); const b = m.squad.bots.find((x) => x.alive)!, from = v(-33.63, 0.38, 3.99); let left = false;
-  b.pos.copy(from); b.vel.set(0, 0, 0); b.brain = { do: "travel", path: [v(-39.5, 0.23, -5.5), v(-41.5, 0.25, -4.5)], i: 0, post: null, stuck: 0 };
+  b.pos.copy(from); b.feet!.place(from, b.yaw); b.brain = { do: "travel", path: [v(-39.5, 0.23, -5.5), v(-41.5, 0.25, -4.5)], i: 0, post: null, stuck: 0 };
   m.run(5, () => { if (!b.alive || b.pos.distanceTo(from) > 0.4) left = true; }); expect(left).toBe(true);
 });
 
@@ -139,7 +139,7 @@ for (const d of LEVELS) test(`${d}: they only ever get about on foot, camped on 
   m.run(60, () => {
     if (Math.random() < 0.05) m.squad.haunts[1].sign(ME, nest); if (Math.random() < 0.05) { const b = m.squad.enemies.find((x) => x.alive && m.world.clear(from, x.chest(v(0, 0, 0)))); if (b) m.squad.heard(m.me, from, b.chest(v(0, 0, 0)).add(v(0, 0.8, 0)).sub(from).normalize(), 40, 0.95); }
     for (const b of m.squad.bots) { const l = last.get(b); if (b.alive && l?.life === b.life) far = Math.max(far, flat(b.pos, l.at)); if (b.alive) last.set(b, { at: b.pos.clone(), life: b.life }); else last.delete(b); }
-  }); expect(far).toBeGreaterThan(0.05); /* one that strays off the floor is put back on it, under a metre away */ expect(far).toBeLessThan(1.5);
+  }); expect(far).toBeGreaterThan(0.05); /* one that can't get back starts a new life, so nothing jumps within one */ expect(far).toBeLessThan(1.5);
 });
 test("the .50s are heard from farther off than other guns, and nothing is heard through a suppressor", () => {
   const gun = (id: string, ...parts: string[]) => fitted(RIFLES.find((r) => r.id === id)!, Object.fromEntries(parts.map((p) => ["muzzle", p]))), far = (r: ReturnType<typeof gun>) => earshot(r, r.suppressed);
@@ -153,7 +153,7 @@ test("the .50s are heard from farther off than other guns, and nothing is heard 
 describe("playing clever", () => {
   test("only the top three levels do any of it", () => {
     expect(PLAIN).toEqual(["ducks", "braindead", "chill", "normal"]);
-    for (const d of PLAIN) { const m = match(d, nest, MAPS[0], [6, 8]); m.run(45, () => { for (const b of m.squad.bots) if (b.alive && (b.lift || b.cook || b.brain.do === "bait" || (b.brain.do === "travel" && (b.brain.rush || b.brain.hold)))) throw new Error(`${d}: ${b.brain.do}`); if (Math.random() < 0.05) m.squad.reloading(m.me); if (Math.random() < 0.03) { const b = m.squad.enemies.find((x) => x.alive); if (b) m.kill(b); } }); expect(m.cues.filter((c) => c.kind === "pin").length).toBe(0); expect(m.nades.filter((g) => g.b.team === 0).length).toBe(0); }
+    for (const d of PLAIN) { const m = match(d, nest, MAPS[0], [6, 8]); m.run(45, () => { for (const b of m.squad.bots) if (b.alive && (b.cook || b.brain.do === "bait" || (b.brain.do === "travel" && (b.brain.rush || b.brain.hold)))) throw new Error(`${d}: ${b.brain.do}`); if (Math.random() < 0.05) m.squad.reloading(m.me); if (Math.random() < 0.03) { const b = m.squad.enemies.find((x) => x.alive); if (b) m.kill(b); } }); expect(m.cues.filter((c) => c.kind === "pin").length).toBe(0); expect(m.nades.filter((g) => g.b.team === 0).length).toBe(0); }
   });
   for (const d of CLEVER) test(`${d}: nobody fires sooner than ${DIFFICULTY[d].craft!.quickest} s after seeing you, however loud your gun`, () => {
     const m = match(d, nest), since = new Map<Bot, number>(), last = new Map<Bot, number>(), took: number[] = []; m.me.notice = -0.22; let counted = 0;
@@ -195,7 +195,7 @@ describe("playing clever", () => {
     let near = 0, came = 0; for (let i = 0; i < 20; i++) { const m = match("sweaty", away); m.run(6); const b = m.squad.bots.find((x) => x.alive && x.reload <= 0)!, n = m.nav.nearest(b.pos.clone().add(v(5, 0, 5))); m.there.seen = false; m.me.pos.set(m.nav.x[n]!, m.nav.y[n]!, m.nav.z[n]!); m.squad.reloading(m.me); near++; if (m.squad.bots.some((o) => o.brain.do === "travel" && o.brain.rush && o.brain.hunt!.distanceTo(m.me.pos) < 1)) came++; }
     expect(came / near).toBeGreaterThan(0.6); const m = match("sweaty", away); m.run(6); m.squad.reloading(m.me); expect(m.squad.bots.some((o) => o.brain.do === "travel" && o.brain.rush)).toBe(false);
   });
-  for (const d of CLEVER) test(`${d}: some come out sliding and some jumping, and they land where they can stand`, () => { const m = match(d, nest); let low = 9, high = 0; m.run(60, () => { for (const b of m.squad.bots) if (b.alive) { const g = m.nav.floor(b.pos.clone().setY(b.pos.y - b.lift)); if (g === null) continue; const h = b.head(v(0, 0, 0)).y - g; low = Math.min(low, h); high = Math.max(high, h); if (b.lift) expect(b.lift).toBeLessThan(0.9); } }); expect(m.cues.some((c) => c.kind === "slide")).toBe(true); expect(m.cues.some((c) => c.kind === "jump")).toBe(true); expect(high - low).toBeGreaterThan(0.8); });
+  for (const d of CLEVER) test(`${d}: some come out sliding and some jumping, and they land where they can stand`, () => { const m = match(d, nest); let low = 9, high = 0; m.run(60, () => { for (const b of m.squad.bots) if (b.alive) { const g = m.nav.floor(b.pos); if (g === null) continue; const h = b.head(v(0, 0, 0)).y - g; low = Math.min(low, h); high = Math.max(high, h); } }); expect(m.cues.some((c) => c.kind === "slide")).toBe(true); expect(m.cues.some((c) => c.kind === "jump")).toBe(true); expect(high - low).toBeGreaterThan(0.8); });
   test("while one has you in its sights another comes round", () => { const pairs = (d: Difficulty) => { let n = 0; for (let i = 0; i < 8; i++) { const m = match(d, nest); m.run(12, () => { if (m.squad.bots.some((b) => b.alive && b.seen && b.target === m.me) && m.squad.bots.some((o) => o.alive && !o.seen && o.brain.do === "travel" && o.brain.rush)) n++; }); } return n; }; expect(pairs("promax")).toBeGreaterThan(20); expect(pairs("sweaty")).toBeGreaterThan(20); expect(pairs("normal")).toBe(0); });
   test("step out where Pro Max was watching and it's half way to a good shot already, and Normal starts from nothing", () => {
     const best = (d: Difficulty) => { const m = match(d, nest), had = new Map<Bot, boolean>(); let heat = 0; for (let i = 0; i < 40; i++) { m.there.seen = i % 2 === 0; m.run(i % 2 ? 1.6 : 0.6, () => { for (const b of m.squad.enemies) { const has = b.alive && !!b.target; if (has && !had.get(b)) heat = Math.max(heat, b.heat); had.set(b, has); } }); } return heat; };
@@ -206,18 +206,18 @@ describe("playing clever", () => {
   test("Pro Max hears a sprint close by, nobody hears a walk, and Sharp hears neither", () => { expect(noticed("promax", 7.2)).toBeGreaterThan(0.8); expect(noticed("promax", 5.2)).toBe(0); expect(noticed("sharp", 7.2)).toBe(0); });
 });
 
-// a wall stands from the waist to over the head. Railings are thin enough for the grid to miss, so now and then a way runs along one and the bot has to be let through
+// a wall stands from the waist to over the head. A climb carries the body in over the ledge it's climbing, as it does yours, so that doesn't count
 describe("walls", () => {
   const ROUND = Array.from({ length: 8 }, (_, i) => v(Math.cos((i * Math.PI) / 4), 0, Math.sin((i * Math.PI) / 4)));
   for (const [map, d] of [["annex", "braindead"], ["annex", "sweaty"], ["souk", "sweaty"], ["rooftops", "chill"]] as const) test(`${map}, ${d}: nobody walks into or through one`, () => {
-    const def = MAPS.find((x) => x.id === map)!, m = match(d, v(...def.lanes[0]![1]!), def), last = new Map<Bot, { p: THREE.Vector3; life: number }>(), through: string[] = [], lets = new Set<string>();
+    const def = MAPS.find((x) => x.id === map)!, m = match(d, v(...def.lanes[0]![1]!), def), last = new Map<Bot, { p: THREE.Vector3; life: number }>(), through: string[] = [];
     m.run(45, () => {
       if (Math.round(m.clock.t * 40) % 400 === 0) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b); }
-      for (const b of m.squad.bots) { const was = last.get(b); last.set(b, { p: b.pos.clone(), life: b.life }); if (b.snag.free > 0) lets.add(`${b.id} ${b.snag.free}`); if (b.feet || !b.alive || !was || was.life !== b.life || Math.abs(b.pos.y - was.p.y) > 0.3 || b.snag.free > m.clock.t - 0.05) continue;
+      for (const b of m.squad.bots) { const was = last.get(b); last.set(b, { p: b.pos.clone(), life: b.life }); if (!b.alive || !was || was.life !== b.life || Math.abs(b.pos.y - was.p.y) > 0.3 || b.move === "mantle") continue;
         const y = Math.max(b.pos.y, was.p.y), LIFTS = [0.9, 1.6]; if (LIFTS.every((h) => !m.world.clear(v(was.p.x, y + h, was.p.z), v(b.pos.x, y + h, b.pos.z)))) through.push(`${b.brain.do} ${b.pos.toArray().map((n) => n.toFixed(2))}`);
         else if (ROUND.some((r) => LIFTS.every((h) => m.world.cast(v(b.pos.x, y + h, b.pos.z), r, 0.2)))) through.push(`${b.brain.do} in a wall at ${b.pos.toArray().map((n) => n.toFixed(2))}`); }
     });
-    expect(through).toEqual([]); expect(lets.size).toBeLessThan(15);
+    expect(through).toEqual([]);
   });
 });
 
