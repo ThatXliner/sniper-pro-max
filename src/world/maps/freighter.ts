@@ -124,12 +124,12 @@ function midships(k: Kit) {
   for (const s of [1, -1] as const) {
     const S = side(k, s), at = S.at, H = DECK + 0.9;
     for (const e of [1, -1]) {
-      S.slab("shipPaint", e * 7, e * 7.2, DECK - 0.4, H, 3.8, 16.2, { tint: C }); S.slab("shipPaint", e * 6.94, e * 7.3, H - 0.05, H + 0.02, 3.76, 16.24, { solid: false, tint: shade(C, 0.8) });
+      S.slab("shipPaint", e * 7, e * 7.2, DECK - 0.4, H, 3.8, 16.2, { tint: C, draw: e * s > 0 ? { min: [-0.035, 0, 0] } : { max: [0.035, 0, 0] } }); S.slab("shipPaint", e * 6.94, e * 7.3, H - 0.05, H + 0.02, 3.76, 16.24, { solid: false, tint: shade(C, 0.8) });
       for (let z = 4.6; z < 16; z += 1.42) { S.slab("shipPaint", e * 7.2, e * 7.36, DECK, H - 0.05, z, z + 0.02, { solid: false, bevel: 0, tint: C }); }
       rod(k, S.at([e * 7.27, DECK + 0.42, 3.9]), S.at([e * 7.27, DECK + 0.42, 16.1]), 0.03, shade(C, 0.7));
     }
-    S.slab("shipPaint", -7.2, 7.2, DECK - 0.4, H, 3.8, 4, { tint: C }); S.slab("shipPaint", -7.24, 7.24, H - 0.05, H + 0.02, 3.72, 4.06, { solid: false, tint: shade(C, 0.8) });
-    for (const [a, b] of [[-7.2, -6.92], [-5.28, 5.28], [6.92, 7.2]] as const) { S.slab("shipPaint", a, b, DECK - 0.4, H, 16, 16.2, { tint: C }); S.slab("shipPaint", a, b, H - 0.05, H + 0.02, 15.94, 16.28, { solid: false, tint: shade(C, 0.8) }); }
+    S.slab("shipPaint", -7.2, 7.2, DECK - 0.4, H, 3.8, 4, { tint: C, draw: s > 0 ? { max: [0, 0, 0.035] } : { min: [0, 0, -0.035] } }); S.slab("shipPaint", -7.24, 7.24, H - 0.05, H + 0.02, 3.72, 4.06, { solid: false, tint: shade(C, 0.8) });
+    for (const [a, b] of [[-7.2, -6.92], [-5.28, 5.28], [6.92, 7.2]] as const) { S.slab("shipPaint", a, b, DECK - 0.4, H, 16, 16.2, { tint: C, draw: s > 0 ? { min: [0, 0, -0.035] } : { max: [0, 0, 0.035] } }); S.slab("shipPaint", a, b, H - 0.05, H + 0.02, 15.94, 16.28, { solid: false, tint: shade(C, 0.8) }); }
     // one cover panel still on
     S.slab("shipPaint", -7.3, 7.3, H + 0.02, H + 0.3, 3.7, 7.6, { tint: 0x5c6d68, bevel: 0.05 }); for (const x of [-5.4, -1.8, 1.8, 5.4]) S.slab("shipPaint", x - 0.05, x + 0.05, H + 0.3, H + 0.34, 3.9, 7.4, { solid: false, tint: 0x5c6d68 }); beam(k, "x", s * 7.45, -6.95, 6.95, H + 0.02, 0.34, 0.16, 0x5c6d68);
     // paint on the deck: walkway edges, and a word of warning by the hole
