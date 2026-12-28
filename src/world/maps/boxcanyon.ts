@@ -12,7 +12,7 @@ import { lattice } from "../parts/steel";
 import { boxTruck, van } from "../parts/vehicles";
 import { landing, ramp, takeoff } from "../parts/ways";
 import { barrels, barriers, crate, crates, sandbags, tent, umbrella } from "../parts/yard";
-import { canyon, cave, chimney, collar, hoodoo, mesa, span, stations, within, type Tube, spine } from "./boxcanyon/rock";
+import { canyon, cave, chimney, collar, hoodoo, mesa, pebbles, span, stations, within, without, worn, type Tube, spine } from "./boxcanyon/rock";
 import * as up from "./boxcanyon/props";
 
 /*
@@ -31,9 +31,11 @@ const LEDGE = (z: number) => clamp(DECK * (1 - (Math.abs(z) - 10) / 66), -3, DEC
 const S = stations(LOOP, roll, (x, z) => (x < -20 ? { y: LEDGE(z), w: SHELF - 1.2 * smooth(20, 45, Math.abs(z)) + 1.6 * smooth(12, 0, Math.abs(z)) } : { y: -3, w: 0.6 }), (x, z) => 23 + 7 * noise(x / 15, Math.abs(z) / 15));
 const behind = (x: number, z: number) => { let d = Infinity, out = 0; for (const s of S) { const q = (x - s.p[0]) ** 2 + (z - s.p[1]) ** 2; if (q < d) { d = q; out = -((x - s.p[0]) * s.n[0] + (z - s.p[1]) * s.n[1]); } } return out; };
 const GREY = (x: number, z: number) => smooth(44, 58, -z + 7 * (noise(x / 9, z / 9) - 0.5)) * smooth(110, 60, -z - 40) + smooth(70, 74, -z);
+/** How far into the rock each corner of the land is, kept because it's slow to work out. */
+const SUNK = new Float32Array(66 * 122).fill(9), sunk = (x: number, z: number) => (z / 2 + 60) * 66 + x / 2 + 32;
 const land = ground({
   x: [-60, 60], z: [-120, 120], step: 2, s: "sand", tint: 0xd8a888, beyond: 0, steep: null, rim: null,
-  height: (x, z) => { const b = behind(x, z); return mix(roll(x, z), -2.6, smooth(1.5, 4, b)); },
+  height: (x, z) => { const b = behind(x, z); if (!(x % 2) && !(z % 2)) SUNK[sunk(x, z)] = b; return mix(roll(x, z), -2.6, smooth(1.5, 4, b)); },
   ways: [{ pts: both(TRACK), w: 3, s: "grit", tint: 0xd8906c, track: true, shoulder: 3 }],
   rivers: [{ pts: both(CREEK), w: 3.4, depth: 1.5, bank: 3.4, bed: "cracked", dry: true, level: -0.5 }],
   pads: [1, -1].flatMap((s) => [{ x: 15, z: s * 93, w: 28, d: 24, y: B - 0.03, fade: 6 }, { x: -20, z: s * 92, w: 24, d: 18, y: 0.8, fade: 6 }]),
@@ -43,6 +45,8 @@ const land = ground({
   ],
 });
 const at = (x: number, z: number, up = 0): V3 => land.at(x, z, up);
+/** Land that lies inside the canyon wall or under the ledge, where nobody will ever see it. */
+const inside = (x: number, _y: number, z: number) => { const q = sunk(Math.floor(x / 2) * 2, Math.floor(z / 2) * 2), deep = x < -20 && Math.abs(z) < 56 ? -3 : 3; return SUNK[q]! > deep && SUNK[q + 1]! > deep && SUNK[q + 66]! > deep && SUNK[q + 67]! > deep; };
 
 // ---------------------------------------------------------------- caves
 /** Up through the rock from the floor by the base to the far end of the bridge. Drawn whole, because both halves are one cave. */
@@ -53,10 +57,12 @@ const main: Tube = { path: bore(both(MAIN), (_, z) => rise(z)), r: () => 2.9, h:
 const door: Tube = { path: bore([[43, 0], [33.6, 0]], () => DECK + 0.02), r: () => 2.7, h: () => 3.6 };
 const window = (s: number): Tube => ({ path: bore([[51.2, s * 30.4], [35, s * 30.4]], (x) => mix(roll(36, 30) + 0.25, 8.02, clamp((x - 36.5) / 13.5))), r: () => 2.5, h: (t) => 3.4 + 0.8 * t });
 const TUBES = [main, door, window(1), window(-1)], SKY = 2.4;
+/** Where a cave's own wall would show outside the thick rock round the way in, or hang across the daylight shaft. */
+const inRock = (i: number, p: V3) => (i === 0 ? (Math.abs(p[2]) > 66 && p[0] - 46 - 0.75 * (Math.abs(p[2]) - 72.3) < 0) || (p[1] > DECK + 5 && Math.hypot(p[0] - CHAMBER[0], p[2]) < SKY + 1.5) : p[0] < (i === 1 ? 34.4 : 36.7));
 function caves(k: Kit) {
   const well = (p: V3) => p[1] > DECK + 5.5 && Math.hypot(p[0] - CHAMBER[0], p[2]) < SKY + 0.5;
-  canyon(k, S, (p) => TUBES.some((t) => within(t, p, -0.4)) || well(p));
-  TUBES.forEach((t, i) => cave(k, t, (p) => TUBES.some((o, j) => j !== i && within(o, p, 0.15)) || well(p), i * 7 + 1)); chimney(k, ...CHAMBER, SKY, DECK + 6.4, 31);
+  canyon(k, S, (p) => p[0] > 28 && (TUBES.some((t) => within(t, p, -0.4)) || well(p)), (x, z) => clamp(GREY(x, z)));
+  TUBES.forEach((t, i) => cave(k, t, (p) => TUBES.some((o, j) => j !== i && within(o, p, 0.15)) || well(p), i * 7 + 1, (p) => inRock(i, p))); chimney(k, ...CHAMBER, SKY, DECK + 6.4, 31);
   k.clip(CHAMBER[0] - 4, CHAMBER[0] + 4, DECK + 8.5, DECK + 9.5, -4, 4);
   for (const s of [-1, 1]) { collar(k, [46, rise(72) + 0.1, s * 72.3], [1, -0.75 * s], 3, 3.8, 1.25, s + 3); collar(k, [36.7, roll(36, 30) + 0.2, s * 30.4], [1, 0], 2.6, 3.7, 1.15, s + 6); collar(k, [50.6, 8, s * 30.4], [1, 0], 2.5, 3.4, 0.55, s + 9); }
   collar(k, [34.4, DECK, 0], [1, 0], 2.8, 3.7, 1, 2); collar(k, [40.8, DECK, 0], [1, 0], 2.8, 3.7, 0.7, 5);
@@ -70,9 +76,9 @@ function caves(k: Kit) {
 const arcs = [[-22.5, 15.5], [17.5, 16.3]] as const, under = (x: number) => { for (const [c, a] of arcs) { const t = (x - c) / a; if (Math.abs(t) < 1) return -2 + (DECK - 0.6) * (1 - Math.abs(t) ** 2.6) ** 0.62; } return -2.4; };
 function bridge(k: Kit) {
   span(k, -40.4, 35, () => 0, () => DECK + 0.05, 3, under);
-  boulder(k, [-3, DECK - 0.1, 0], 1.25, 3, { s: "cliff", tint: 0xf0a888 });
+  worn(k, (k) => boulder(k, [-3, DECK - 0.1, 0], 1.25, 3, { s: "cliff", tint: 0xf0a888 }));
   // rocks along the top: never a whole line of them, and always from both sides
-  spine(k, -37.5, -5.2, 0, DECK, 2.8, 3); spine(k, -0.8, 31.6, 0, DECK, 2.8, 8); for (const s of [-1, 1]) spine(k, -49.5, -43.6, s * 11.3, 17, 3.2, 5); for (const [x, z, r] of [[-14.5, -2.7, 0.6], [8, 2.7, 0.6]] as const) boulder(k, [x, DECK - 0.1, z], r, 1.25, { s: "cliff", tint: 0xf0a888 });
+  spine(k, -37.5, -5.2, 0, DECK, 2.8, 3); spine(k, -0.8, 31.6, 0, DECK, 2.8, 8); for (const s of [-1, 1]) spine(k, -49.5, -43.6, s * 11.3, 17, 3.2, 5); for (const [x, z, r] of [[-14.5, -2.7, 0.6], [8, 2.7, 0.6]] as const) worn(k, (k) => boulder(k, [x, DECK - 0.1, z], r, 1.25, { s: "cliff", tint: 0xf0a888 }));
 }
 
 // ---------------------------------------------------------------- one film crew
@@ -119,7 +125,8 @@ function yard(k: Kit) {
   // costumes, out to dry
   for (const x of [22.5, 29.5]) pole(k, paint("wood", 0xc8a888), at(x, 108), at(x, 108, 2.3), 0.06, true); k.cable(at(22.5, 108, 2.25), at(29.5, 108, 2.25), 0.12); instead(k, () => { for (const x of [23.6, 25.6, 27.6]) { const y = land.y(x, 108); k.drape([x - 0.35, y + 2.1, 108], [x - 0.35, y + 0.75, 108], [x + 0.35, y + 0.75, 108], [x + 0.35, y + 2.1, 108], 0.05, plan.by([0xe0703a], [0xf0f0ec])); k.drape([x - 0.75, y + 1.95, 108.02], [x - 0.75, y + 1.7, 108.02], [x + 0.75, y + 1.7, 108.02], [x + 0.75, y + 1.95, 108.02], 0.02, plan.by([0xe0703a], [0xf0f0ec])); } }, (g) => { [23.6, 25.6, 27.6].forEach((x, i) => up.suit(g, [x, land.y(x, 108) + 2.03, 108], i)); up.helmet(g, at(22.5, 108, 2.3), 0.4, g.mirrored ? 0xf0f0ec : up.ORANGE); up.helmet(g, at(28.7, 108.5), 2.6, 0xf0f0ec); });
   // out in front: somewhere to stop between the doors and the open
-  const low = { y: land.y }; sandbags(k, low, [[1, 77.5], [6, 76]], 5); sandbags(k, low, [[17, 76], [23, 77]], 5); barriers(k, low, [[-7, 73], [-1, 75]], "concrete"); barriers(k, low, [[27, 78], [32, 80]], "concrete"); crate(k, at(10, 79.4), 1.1, 0.3); crate(k, at(29.5, 86), 1.2, 0.1); crate(k, at(30.6, 86.7), 0.9, 0.5); barrels(k, at(0, 83.6), 3);
+  const low = { y: land.y }; // the side a bag lies on
+  without(k, () => { sandbags(k, low, [[1, 77.5], [6, 76]], 5); sandbags(k, low, [[17, 76], [23, 77]], 5); }, (_x, _y, _z, up) => up < -0.45); barriers(k, low, [[-7, 73], [-1, 75]], "concrete"); barriers(k, low, [[27, 78], [32, 80]], "concrete"); crate(k, at(10, 79.4), 1.1, 0.3); crate(k, at(29.5, 86), 1.2, 0.1); crate(k, at(30.6, 86.7), 0.9, 0.5); barrels(k, at(0, 83.6), 3);
   { const g = at(-2, 66.4); for (const x of [-3.6, -0.4]) k.box("wood", x, g[1] - 0.4, g[2] + 0.1, 0.12, 2.7, 0.12, { tint: 0xb89878 }); }
   // paint pots where the grey stops, and pumps where the red one's been touched up
   for (const [x, z] of [[-14, 49], [-13.3, 49.7], [16, 52], [-30, 47]] as const) instead(k, () => { k.cyl("zinc", ...at(x, z), 0.17, 0.17, 0.36, 12, {}); k.cyl("enamel", ...at(x, z, 0.36), 0.15, 0.15, 0.012, 12, { solid: false, tint: plan.by(0xc85028, 0xc4ccd4) }); }, (g) => up.tin(g, at(x, z), g.mirrored ? 0xc4ccd4 : 0xc85028));
@@ -133,12 +140,12 @@ function rocks(k: Kit) {
   { const p = shelfAt(40, 5.1); takeoff(k, [-46.75, 39.2], [-46.75, 40.8], p[1] + 0.02); }
   // big ones that stand by themselves
   hoodoo(k, 9, 34, land.sit(9, 34, 2) - 0.1, 7.4, 2.2, 31); hoodoo(k, 36.5, 47, land.sit(36.5, 47, 2) - 0.1, 7.2, 1.9, 37); hoodoo(k, -38, 76, land.sit(-38, 76, 2) - 0.1, 6.6, 2.1, 43);
-  const red = { s: "cliff", tint: 0xf0a888 } as const; for (const [x, z, r, h] of [[-32, 60, 2.4, 2.2], [-28.6, 62, 1.3, 1.2], [-20, 68, 1.6, 1.5], [-40, 56, 1.7, 1.5], [16, 63, 2, 1.9], [18.4, 61.4, 1.1, 1.1], [-3, 40, 1.7, 1.5], [1, 28, 2.1, 1.6], [3.4, 29.6, 1.1, 1.1], [-34, 23, 2.2, 1.7], [-13, 19, 1.7, 1.4], [12, 15, 2.1, 1.8], [9.4, 13.6, 1.1, 1], [30, 20, 1.8, 1.5], [15.4, 45, 1.4, 1.3], [40, 66, 1.6, 1.5], [-6, 9, 1.7, 1.5], [-33, 9, 1.5, 1.3], [37.6, 88, 1.8, 1.6], [-44, 88, 2, 1.7], [-24, 50, 1.2, 1.2], [26, 70, 1.5, 1.4]] as const) { boulder(k, at(x, z, -0.05), r, h, red); if (r > 1.6) stones(k, land, x, z, r * 1.9, 9, "cliff", 0xe89a78); }
+  const red = { s: "cliff", tint: 0xf0a888 } as const; for (const [x, z, r, h] of [[-32, 60, 2.4, 2.2], [-28.6, 62, 1.3, 1.2], [-20, 68, 1.6, 1.5], [-40, 56, 1.7, 1.5], [16, 63, 2, 1.9], [18.4, 61.4, 1.1, 1.1], [-3, 40, 1.7, 1.5], [1, 28, 2.1, 1.6], [3.4, 29.6, 1.1, 1.1], [-34, 23, 2.2, 1.7], [-13, 19, 1.7, 1.4], [12, 15, 2.1, 1.8], [9.4, 13.6, 1.1, 1], [30, 20, 1.8, 1.5], [15.4, 45, 1.4, 1.3], [40, 66, 1.6, 1.5], [-6, 9, 1.7, 1.5], [-33, 9, 1.5, 1.3], [37.6, 88, 1.8, 1.6], [-44, 88, 2, 1.7], [-24, 50, 1.2, 1.2], [26, 70, 1.5, 1.4]] as const) { worn(k, (k) => boulder(k, at(x, z, -0.05), r, h, red), k.mirrored && z > 48 ? 1 : 0); if (r > 1.6) pebbles(k, (k) => stones(k, land, x, z, r * 1.9, 9, "cliff", 0xe89a78)); }
   // on the ledge: along the lip, with room to get by
-  for (const [z, o, r] of [[66, 4.4, 0.8], [54, 4.6, 0.95], [47, 1.2, 0.9], [30, 5.2, 0.95], [21, 1.4, 0.9], [12, 5.8, 0.95]] as const) { const s = S.find((q) => q.p[0] < -20 && q.p[1] <= z && q.p[1] > 0) ?? S[0]!; const w = [...S].filter((q) => q.p[0] < -20 && q.p[1] > 0).sort((a, b) => Math.abs(a.p[1] - z) - Math.abs(b.p[1] - z))[0] ?? s; boulder(k, [w.p[0] + w.n[0] * o, w.ledge - 0.1, w.p[1] + w.n[1] * o], r, 1.15, red); }
+  for (const [z, o, r] of [[66, 4.4, 0.8], [54, 4.6, 0.95], [47, 1.2, 0.9], [30, 5.2, 0.95], [21, 1.4, 0.9], [12, 5.8, 0.95]] as const) { const s = S.find((q) => q.p[0] < -20 && q.p[1] <= z && q.p[1] > 0) ?? S[0]!; const w = [...S].filter((q) => q.p[0] < -20 && q.p[1] > 0).sort((a, b) => Math.abs(a.p[1] - z) - Math.abs(b.p[1] - z))[0] ?? s; worn(k, (k) => boulder(k, [w.p[0] + w.n[0] * o, w.ledge - 0.1, w.p[1] + w.n[1] * o], r, 1.15, red), k.mirrored && z > 50 ? 1 : 0); }
 }
 function growth(k: Kit) {
-  scatter(k, land, [-46, 44], [6, 112], 170, 6, (p, i) => { if (Math.abs(behind(p[0], p[2])) < 2) return; if (i % 9 === 0) k.prop("quiver_tree_01", p[0], p[1] - 0.08, p[2], i, k.rand(1, 1.7)); else if (i % 3 === 0) k.prop("wild_rooibos_bush", p[0], p[1] - 0.03, p[2], i, k.rand(0.5, 1)); else if (i % 3 === 1) stones(k, land, p[0], p[2], 1.6, 7, "cliff", 0xe89a78); else for (let j = 0; j < 4; j++) { const u = p[0] + k.rand(-1.2, 1.2), v = p[2] + k.rand(-1.2, 1.2); clump(k, land.at(u, v), "straw", k.rand(0.7, 1.2), 0xe8c890); } }, (x, z) => !(x > 0 && x < 34 && z > 78 && z < 106) && !(x < 0 && z > 78 && z < 106 && x > -34) && behind(x, z) < -1.5);
+  scatter(k, land, [-46, 44], [6, 112], 170, 6, (p, i) => { if (Math.abs(behind(p[0], p[2])) < 2) return; if (i % 9 === 0) k.prop("quiver_tree_01", p[0], p[1] - 0.08, p[2], i, k.rand(1, 1.7)); else if (i % 3 === 0) k.prop("wild_rooibos_bush", p[0], p[1] - 0.03, p[2], i, k.rand(0.5, 1)); else if (i % 3 === 1) pebbles(k, (k) => stones(k, land, p[0], p[2], 1.6, 7, "cliff", 0xe89a78)); else for (let j = 0; j < 4; j++) { const u = p[0] + k.rand(-1.2, 1.2), v = p[2] + k.rand(-1.2, 1.2); clump(k, land.at(u, v), "straw", k.rand(0.7, 1.2), 0xe8c890); } }, (x, z) => !(x > 0 && x < 34 && z > 78 && z < 106) && !(x < 0 && z > 78 && z < 106 && x > -34) && behind(x, z) < -1.5);
   tufts(k, land, [-44, 40], [4, 80], 420, { cell: "straw", tint: 0xe8c890, size: 0.85, ok: (x, z) => behind(x, z) < -1.5 }); for (const [x, z] of [[27, 55], [17, 27], [36, 80]] as const) bush(k, at(x, z), { cell: "olive", r: 1, tint: 0xd8d8a0 }); deadTree(k, at(33, 60), { h: 5 }); deadTree(k, at(-46, 98), { h: 6 });
 }
 function half(k: Kit) { const c = base(k); lander(k, 5, 53); yard(k); rocks(k); growth(k); fights(c); }
@@ -156,7 +163,7 @@ function rover(k: Kit, x: number, z: number, yaw: number) {
 /** Nobody stands on the rim: from up there you'd see everything, and nobody could do a thing about it. */
 const rim = (s: (typeof S)[number]): [number, number, number, number, number, number] => { const back = 1.6 + s.high * 0.1, x = s.p[0] - s.n[0] * back, z = s.p[1] - s.n[1] * back; return [x - 1.6, x + 1.6, 16.6, 31, z - 1.6, z + 1.6]; };
 function middle(k: Kit) {
-  land.build(k); caves(k); bridge(k); rover(k, -21, 0.4, 1.25);
+  without(k, () => land.build(k), inside); caves(k); bridge(k); rover(k, -21, 0.4, 1.25);
   // the set around it
   flood(k, -27.5, 5.2, 3.6, [-21, 0]); flood(k, -28.6, -4.6, 3.2, [-21, 0]); flood(k, -13.4, -6.2, 3.8, [-21, 0]); camera(k, -13, 3.6, -1.9); camera(k, -29.4, 0.4, 1.5); for (const [x, z, yaw] of [[-11.4, 4.8, -1.8], [-11.8, 2.6, -1.6], [-30.8, 1.8, 1.4]] as const) k.prop("plastic_monobloc_chair_01", ...at(x, z), yaw); umbrella(k, at(-11, 3.6), {}); crate(k, at(-12.6, -9.4), 1.1, 0.3); crate(k, at(-11.6, -10), 0.8, 0.1); k.prop("boombox", ...at(-12.6, -9.4, 1.1), 1);
   instead(k, () => { const g = at(-16.4, 2.9); k.box("wood", g[0], g[1], g[2], 0.9, 0.7, 0.05, { yaw: -0.7, pitch: -0.2, tint: 0x2a2a2a, solid: false }); k.box("limewash", g[0] + 0.05, g[1] + 0.7, g[2] - 0.05, 0.9, 0.1, 0.05, { yaw: -0.7, roll: 0.25, solid: false }); }, () => {});
