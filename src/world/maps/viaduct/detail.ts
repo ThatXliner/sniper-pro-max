@@ -40,17 +40,24 @@ function sharp(k: Kit, s: SurfaceId, x: number, y: number, z: number, w: number,
   }
   if (!k.drawnOnly) block(k, s, c, o.solid ?? true);
 }
+/** A plank along each of the three axes: for every corner its side along, across and up, whether each of the last two is drawn in by the bevel, which way it faces, and the axis its picture lies along. */
+const PLANKS = [0, 1, 2].map((L) => {
+  // round the section: a flat side, the corner after it, and so on. Two corners in a row that lie on one flat side share the way it faces, so the corner between two sides shades from one to the other
+  const U = (L + 1) % 3, V = (L + 2) % 3, ring = [[1, 0, -1, 1, 0], [1, 0, 1, 1, 0], [1, 1, 1, 0, 1], [-1, 1, 1, 0, 1], [-1, 0, 1, 1, 2], [-1, 0, -1, 1, 2], [-1, 1, -1, 0, 3], [1, 1, -1, 0, 3]] as const, way = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const, out: number[] = [];
+  for (let i = 0; i < 8; i++) { const p = ring[i]!, q = ring[(i + 1) % 8]!, ax = p[4] === q[4] ? (p[4] % 2 ? V : U) : U; for (const [e, sg] of [[p, -1], [q, -1], [q, 1], [p, 1]] as const) out.push(sg, e[0], e[1], e[2], e[3], 0, way[e[4]]![0], way[e[4]]![1], ax); }
+  for (const sg of [1, -1]) for (let i = 0; i < 4; i++) { const p = i === 1 || i === 2 ? 1 : -1, q = i > 1 ? 1 : -1; out.push(sg, sg > 0 ? p : q, 0, sg > 0 ? q : p, 0, sg, 0, 0, L); }
+  return Float64Array.from(out);
+});
 /** Draws every thin box in `make` as a plank with its long edges rounded and its ends sawn off straight: 20 triangles for 44, and nobody can tell. There are two thousand of them in stairs, rails, wagons and corner stones. The bake and the feet get the plain box they always had. */
 export function planed(k: Kit, make: () => void) {
-  const whole = Kit.prototype.box; k.box = (s, x, y, z, w, h, d, o = {}) => {
-    const size = [w, h, d] as const, thin = Math.min(w, h, d), bv = Math.min(o.bevel ?? 0.025, thin / 4); if (bv <= 0) { sharp(k, s, x, y, z, w, h, d, o); return; } if (bv <= 0.004 || thin >= 0.21) { whole.call(k, s, x, y, z, w, h, d, o); return; }
-    const L = w >= h && w >= d ? 0 : h >= d ? 1 : 2, U = (L + 1) % 3, V = (L + 2) % 3, R = new Turned(o.yaw, o.pitch, o.roll), c = linear(o.tint ?? 0xffffff), b = batch(k, s), tile = surfaceOf(s).tile, hl = size[L]! / 2, hu = size[U]! / 2, hv = size[V]! / 2, cy = y + h / 2, l: V3 = [0, 0, 0], n: V3 = [0, 0, 0];
-    const put = (q: V3, m: V3, ax: number) => vertex(b, x + R.x(q[0], q[1], q[2]), cy + R.y(q[0], q[1], q[2]), z + R.z(q[0], q[1], q[2]), R.x(m[0], m[1], m[2]), R.y(m[0], m[1], m[2]), R.z(m[0], m[1], m[2]), (ax === 0 ? q[2] + z : q[0] + x) / tile, (ax === 1 ? q[2] + z : q[1] + cy) / tile, c);
-    // round the section: a flat side, the corner after it, and so on. Two corners in a row that lie on one flat side share the way it faces, so the corner between two sides shades from one to the other
-    const ring = [[hu, -hv + bv, 0], [hu, hv - bv, 0], [hu - bv, hv, 1], [-hu + bv, hv, 1], [-hu, hv - bv, 2], [-hu, -hv + bv, 2], [-hu + bv, -hv, 3], [hu - bv, -hv, 3]] as const, way = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const, i0 = b.pos.length / 3;
-    for (let i = 0; i < 8; i++) { const p = ring[i]!, q = ring[(i + 1) % 8]!, ax = p[2] === q[2] ? (p[2] % 2 ? V : U) : U; for (const [e, sg] of [[p, -1], [q, -1], [q, 1], [p, 1]] as const) { l[L] = sg * hl; l[U] = e[0]; l[V] = e[1]; n[L] = 0; n[U] = way[e[2]]![0]; n[V] = way[e[2]]![1]; put(l, n, ax); } const at = i0 + i * 4; b.idx.push(at, at + 1, at + 2, at, at + 2, at + 3); }
-    for (const sg of [1, -1]) { const at = b.pos.length / 3; n[L] = sg; n[U] = n[V] = 0; for (let i = 0; i < 4; i++) { const p = i === 1 || i === 2 ? 1 : -1, q = i > 1 ? 1 : -1; l[L] = sg * hl; l[U] = (sg > 0 ? p : q) * hu; l[V] = (sg > 0 ? q : p) * hv; put(l, n, L); } b.idx.push(at, at + 1, at + 2, at, at + 2, at + 3); }
-    if (k.drawnOnly) return; corners(R, x, cy, z, w, h, d); block(k, s, c, o.solid ?? true);
+  const whole = Kit.prototype.box, l = new Float64Array(3), n = new Float64Array(3); k.box = (s, x, y, z, w, h, d, o = {}) => {
+    const thin = Math.min(w, h, d), bv = Math.min(o.bevel ?? 0.025, thin / 4); if (bv <= 0) { sharp(k, s, x, y, z, w, h, d, o); return; } if (bv <= 0.004 || thin >= 0.21) { whole.call(k, s, x, y, z, w, h, d, o); return; }
+    const L = w >= h && w >= d ? 0 : h >= d ? 1 : 2, U = (L + 1) % 3, V = (L + 2) % 3, R = o.yaw || o.pitch || o.roll ? new Turned(o.yaw, o.pitch, o.roll) : null, c = linear(o.tint ?? 0xffffff), { pos, nor, uv, col, idx } = batch(k, s), tile = surfaceOf(s).tile, hw = w / 2, hh = h / 2, hd = d / 2, hl = L === 0 ? hw : L === 1 ? hh : hd, hu = U === 0 ? hw : U === 1 ? hh : hd, hv = V === 0 ? hw : V === 1 ? hh : hd, cy = y + hh, c0 = c[0], c1 = c[1], c2 = c[2], i0 = pos.length / 3, T = PLANKS[L]!;
+    for (let i = 0; i < T.length; i += 9) {
+      l[L] = T[i]! * hl; l[U] = T[i + 1]! * (hu - T[i + 2]! * bv); l[V] = T[i + 3]! * (hv - T[i + 4]! * bv); n[L] = T[i + 5]!; n[U] = T[i + 6]!; n[V] = T[i + 7]!; const a = l[0]!, b = l[1]!, e = l[2]!, p = n[0]!, q = n[1]!, r = n[2]!, ax = T[i + 8]!;
+      if (R) { pos.push(x + R.x(a, b, e), cy + R.y(a, b, e), z + R.z(a, b, e)); nor.push(R.x(p, q, r), R.y(p, q, r), R.z(p, q, r)); } else { pos.push(x + a, cy + b, z + e); nor.push(p, q, r); } uv.push((ax === 0 ? e + z : a + x) / tile, (ax === 1 ? e + z : b + cy) / tile); col.push(c0, c1, c2);
+    }
+    for (let at = i0; at < i0 + 40; at += 4) idx.push(at, at + 1, at + 2, at, at + 2, at + 3); if (k.drawnOnly) return; corners(R, x, cy, z, w, h, d); block(k, s, c, o.solid ?? true);
   };
   try { make(); } finally { delete (k as Partial<Kit>).box; }
 }
