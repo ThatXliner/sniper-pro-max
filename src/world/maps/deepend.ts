@@ -14,7 +14,7 @@ import { placed } from "../parts/mesh";
 import { clock, coal, column, cubicleRow, depth, gallerySeats, ladder, pallet, pitWindow, scales, skirting, STEEL, towelCounter, trolley } from "./deepend/pool";
 import { chest, doorway, gully, louvres, manhole, painted, paintTin, pavement, spears, treeGrate } from "./deepend/outside";
 import { bath, billiards, board, boiler, booth, crateCupboard, dado, filter, lost, pump, screen, seascape, washstand } from "./deepend/rooms";
-import { bit, rod, swap, thinEdge, turnedAway, without, type Gone } from "./deepend/draw";
+import { bit, rod, row, swap, thinEdge, turnedAway, without, type Gone } from "./deepend/draw";
 
 /*
  * Edwardian swimming baths, drained. The pool runs along x, shallow at the west and deep at the east, so both sides look over the same slope: gentlemen came in from the south (z > 0), ladies from the north.
@@ -128,7 +128,7 @@ function gallery(k: Kit) {
   deck(-HX, HX, FLAT, HZ); deck(-HX, -20.4, 0, FLAT); deck(20.4, HX, 0, FLAT);
   front(k, "x", FLAT + 0.04, -20.4, 20.4, -1, [{ at: -14.7, w: 1.36 }, { at: CRADLE, w: 2.6 }], tile); front(k, "z", -20.44, 0.95, FLAT, 1, [], tile); front(k, "z", 20.44, 2.6, FLAT, -1, [], tile);
   // iron columns that carry it, and the roof above it
-  for (const x of [-20.2, -12, -7.5, 0.6, 9.6, 14.6, 20.2]) swap(k, () => { k.cyl("enamel", x, 0, FLAT + 0.14, 0.13, 0.11, TOP - 0.2, 12, { tint: tile }); for (const y of [0, UP - 0.5, UP + 0.02, TOP - 0.5]) k.cyl("enamel", x, y, FLAT + 0.14, y ? 0.12 : 0.24, y % UP > 1 ? 0.24 : 0.14, 0.24, 12, { solid: false, tint: WHITE }); for (const e of [-1, 1]) { beam(k, paint("enamel", tile), [x, UP - 1, FLAT + 0.14], [x + e * 0.8, UP - 0.28, FLAT + 0.14], 0.05, 0.08); beam(k, paint("enamel", tile), [x, TOP - 1.2, FLAT + 0.14], [x + e * 1, TOP - 0.3, FLAT + 0.14], 0.05, 0.08); } }, (g) => column(g, x, FLAT + 0.14, UP, TOP, tile));
+  const posts = [-20.2, -12, -7.5, 0.6, 9.6, 14.6, 20.2]; swap(k, () => { for (const x of posts) { k.cyl("enamel", x, 0, FLAT + 0.14, 0.13, 0.11, TOP - 0.2, 12, { tint: tile }); for (const y of [0, UP - 0.5, UP + 0.02, TOP - 0.5]) k.cyl("enamel", x, y, FLAT + 0.14, y ? 0.12 : 0.24, y % UP > 1 ? 0.24 : 0.14, 0.24, 12, { solid: false, tint: WHITE }); for (const e of [-1, 1]) { beam(k, paint("enamel", tile), [x, UP - 1, FLAT + 0.14], [x + e * 0.8, UP - 0.28, FLAT + 0.14], 0.05, 0.08); beam(k, paint("enamel", tile), [x, TOP - 1.2, FLAT + 0.14], [x + e * 1, TOP - 0.3, FLAT + 0.14], 0.05, 0.08); } } }, (g) => row(g, "paint", posts, (x) => column(g, x, FLAT + 0.14, UP, TOP, tile)));
   // two steps of benches along the back
   for (const [a, b] of [[-23.4, -13.6], [-10.4, 10.4], [13.6, 23.4]] as const) swap(k, () => { k.slab("wood", a, b, UP, UP + 0.4, 12.7, 13.9, { tint: 0xc09070, bevel: 0.02 }); k.slab("wood", a, b, UP + 0.4, UP + 0.8, 13.3, 13.9, { tint: 0xc09070, bevel: 0.02 }); for (const x of spread(a + 0.1, b - 0.1, 2.2)) k.slab("wood", x - 0.04, x + 0.04, UP, UP + 0.41, 12.68, 12.7, { solid: false, bevel: 0, tint: 0x7a4a34 }); }, (g) => gallerySeats(g, a, b, UP, Math.round((a + 24) / 1.6) + 1));
   for (const z of [3.4, 7]) k.prop("painted_wooden_bench", z < 5 ? 23.5 : -23.5, UP, z, z < 5 ? -Math.PI / 2 : Math.PI / 2);

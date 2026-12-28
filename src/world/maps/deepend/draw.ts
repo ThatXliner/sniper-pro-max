@@ -1,20 +1,20 @@
 /** What the close-up detail of Deep End is drawn with, and what pays for it: leaving out faces that nobody can get to see. */
-import type { Batch, Kit } from "../../kit";
+import { linear, Turned, type Batch, type Kit } from "../../kit";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
 import type { V2, V3 } from "../../parts/forms";
 import { blend, instead, lathe, sizes } from "../../parts/hand";
 import { batch, rgb } from "../../parts/mesh";
 
-/** Drops the corners from `v0` on that no triangle from `i0` on still uses. Like `squeeze`, and it takes the marks' strength along. */
+/** Drops the corners from `v0` on that no triangle from `i0` on still uses, and moves the last ones into the gaps. The marks' strength goes along. */
 function close(b: Batch, v0: number, i0: number) {
-  const { pos, nor, col, uv, idx, fade } = b, n = pos.length / 3, end = idx.length, move = new Int32Array(n - v0); let w = v0;
+  const { pos, nor, col, uv, idx, fade } = b, n = pos.length / 3, end = idx.length, move = new Int32Array(n - v0); let w = v0, v = n - 1;
   for (let i = i0; i < end; i++) move[idx[i]! - v0] = 1;
-  for (let v = v0; v < n; v++) {
-    if (!move[v - v0]) continue; move[v - v0] = w;
-    if (w !== v) { const p = w * 3, q = v * 3; pos[p] = pos[q]!; pos[p + 1] = pos[q + 1]!; pos[p + 2] = pos[q + 2]!; nor[p] = nor[q]!; nor[p + 1] = nor[q + 1]!; nor[p + 2] = nor[q + 2]!; col[p] = col[q]!; col[p + 1] = col[q + 1]!; col[p + 2] = col[q + 2]!; uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; if (fade && v < fade.length) fade[w] = fade[v]!; }
-    w++;
+  for (;;) {
+    while (w <= v && move[w - v0]) w++; while (v > w && !move[v - v0]) v--; if (v <= w) break;
+    const p = w * 3, q = v * 3; pos[p] = pos[q]!; pos[p + 1] = pos[q + 1]!; pos[p + 2] = pos[q + 2]!; nor[p] = nor[q]!; nor[p + 1] = nor[q + 1]!; nor[p + 2] = nor[q + 2]!; col[p] = col[q]!; col[p + 1] = col[q + 1]!; col[p + 2] = col[q + 2]!; uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; if (fade) fade[w] = fade[v]!;
+    move[v - v0] = -1 - w; move[w - v0] = 1; v--;
   }
-  if (w === n) return; pos.length = nor.length = col.length = w * 3; uv.length = w * 2; if (fade && fade.length > w) fade.length = w; for (let i = i0; i < end; i++) idx[i] = move[idx[i]! - v0]!;
+  if (w === n) return; pos.length = nor.length = col.length = w * 3; uv.length = w * 2; if (fade) fade.length = w; for (let i = i0; i < end; i++) { const to = move[idx[i]! - v0]!; if (to < 0) idx[i] = -1 - to; }
 }
 export type Gone = (x: number, y: number, z: number, nx: number, ny: number, nz: number, b: Batch, i: number) => boolean;
 /** Batches that lost triangles inside another `without`: the outermost one closes their gaps, once. */
@@ -29,10 +29,17 @@ export function without(k: Kit, make: () => void, gone: Gone) {
     if (w !== end) { idx.length = w; cut.add(b); } if (!inner && cut.has(b)) close(b, v0, i0);
   }
 }
-/** `instead`, for less: what's under the picture is built without its bevels and lids, which only an eye would have noticed. */
+/** A box's sides in the order the kit tells feet and bullets about them. A corner's number has 1 in it for +x, 2 for +y and 4 for +z. */
+const SIDES = [[5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4], [4, 5, 7, 6], [1, 0, 2, 3]] as const;
+/** `instead`, for less: what's under the picture is built without what only an eye would have noticed. */
 export function swap(k: Kit, was: () => void, now: (g: Kit) => void) {
   instead(k, () => {
-    const { box, cyl } = k; k.box = (s, x, y, z, w, h, d, o) => box.call(k, s, x, y, z, w, h, d, { ...o, bevel: 0 }); k.cyl = (s, x, y, z, r0, r1, h, seg, o) => cyl.call(k, s, x, y, z, r0, r1, h, seg, { ...o, caps: false });
+    const { box, cyl } = k; k.cyl = (s, x, y, z, r0, r1, h, seg, o) => cyl.call(k, s, x, y, z, r0, r1, h, seg, { ...o, caps: false });
+    k.box = (s, x, y, z, w, h, d, o = {}) => {
+      const R = new Turned(o.yaw, o.pitch, o.roll), c = linear(o.tint ?? 0xffffff), cy = y + h / 2, solid = o.solid ?? true, P: V3[] = [];
+      for (let i = 0; i < 8; i++) { const lx = i & 1 ? w / 2 : -w / 2, ly = i & 2 ? h / 2 : -h / 2, lz = i & 4 ? d / 2 : -d / 2; P.push([x + R.x(lx, ly, lz), cy + R.y(lx, ly, lz), z + R.z(lx, ly, lz)]); }
+      for (const [a, b, e, f] of SIDES) { k.tri(s, P[a]!, P[b]!, P[e]!, c, solid); k.tri(s, P[a]!, P[e]!, P[f]!, c, solid); }
+    };
     try { was(); } finally { k.box = box; k.cyl = cyl; }
   }, now);
 }
@@ -78,6 +85,15 @@ export function cloth(g: Kit, [a, b, c, d]: readonly [V3, V3, V3, V3], tint: num
 export function rug(g: Kit, [x0, x1, z0, z1]: readonly [number, number, number, number], y: number, tint: number, trim: number) {
   const n = Math.max(3, Math.round((z1 - z0) / 0.42)), d = (z1 - z0) / n; for (let i = 0; i < n; i++) { const a = z0 + d * i, b = a + d, edge = i === 0 || i === n - 1; cloth(g, [[x0, y, a], [x0, y, b], [x1, y, b], [x1, y, a]], edge ? trim : i % 2 ? tint : blend(tint, 0xf0e4cc, 0.16)); }
   for (const [p, q] of [[x0 - 0.07, x0], [x1, x1 + 0.07]] as const) for (let i = 0; i < n * 3; i++) { const a = z0 + (d * (i + 0.15)) / 3, b = a + (d * 0.7) / 3; cloth(g, [[p, y, a], [p, y, b], [q, y, b], [q, y, a]], 0xe8dcc0); }
+}
+/** Draws a thing in one surface once, and copies it to the other places along x. */
+export function row(g: Kit, s: SurfaceId, [first, ...rest]: readonly number[], make: (x: number) => void) {
+  const b = batch(g, s), { pos, nor, uv, col, idx } = b, v0 = pos.length / 3, i0 = idx.length; make(first!); const v1 = pos.length / 3, i1 = idx.length;
+  rest.forEach((x, n) => {
+    const dx = x - first!, on = (v1 - v0) * (n + 1);
+    for (let i = v0 * 3; i < v1 * 3; i += 3) { pos.push(pos[i]! + dx, pos[i + 1]!, pos[i + 2]!); nor.push(nor[i]!, nor[i + 1]!, nor[i + 2]!); col.push(col[i]!, col[i + 1]!, col[i + 2]!); }
+    for (let i = v0 * 2; i < v1 * 2; i += 2) uv.push(uv[i]!, uv[i + 1]!); for (let i = i0; i < i1; i += 3) idx.push(idx[i]! + on, idx[i + 1]! + on, idx[i + 2]! + on);
+  });
 }
 /** A disc on the end of something round, or a dial: it looks along `way`. */
 export function disc(g: Kit, s: SurfaceId, at: V3, way: "x-" | "x+" | "z-" | "z+" | "y", r: number, tint: number, seg = 12) {
