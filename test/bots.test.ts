@@ -268,3 +268,9 @@ test("chill bots hold their spots: they stand still for over a quarter of the ma
   // they used to stand for about a fifth of it
   expect(still / n).toBeGreaterThan(0.26);
 });
+
+test("on Core physics bots run on Core too, and nobody freezes", () => {
+  const def = MAPS[0]!, m = match("sharp", v(...def.lanes[0]![1]!), def); m.squad.physics = "core"; const last = new Map<Bot, { at: THREE.Vector3; t: number }>(); let worst = 0;
+  m.run(60, () => { for (const b of m.squad.bots) { const l = last.get(b); if (b.alive && l) expect(b.feet!.body.physics).toBe("core"); if (!b.alive || b.brain.do === "hide" || b.brain.do === "peek" || !l || l.at.distanceTo(b.pos) > 0.4) { last.set(b, { at: b.pos.clone(), t: 0 }); continue; } l.t += 1 / 40; worst = Math.max(worst, l.t); } });
+  expect(worst).toBeLessThan(6);
+});

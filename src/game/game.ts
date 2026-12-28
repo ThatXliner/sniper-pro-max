@@ -418,7 +418,7 @@ export class Game {
   private get under() { return this.world ? below(this.world.def) : -12; }
   private giveUp() { this.live?.respawn(); this.self.hp = 0; this.self.credit.settle(this.self, this.self); this.die(this.self, "Respawn", false, 0, "<b>Respawning</b>"); }
   /** Your legs and how hard the world pulls on you: yours, unless a private room says otherwise. */
-  private physics() { const r = this.live?.rules, legs = this.tutorial?.legs ?? (r && legsOf(r)) ?? this.settings.legs; this.player.legs = legs; this.player.physics = this.tutorial?.physics ?? this.settings.physics; this.player.gravity = (r?.gravity ?? 100) / 100; if (this.squad instanceof Squad) this.squad.legs = legs; }
+  private physics() { const r = this.live?.rules, legs = this.tutorial?.legs ?? (r && legsOf(r)) ?? this.settings.legs; this.player.legs = legs; this.player.physics = this.tutorial?.physics ?? this.settings.physics; this.player.gravity = (r?.gravity ?? 100) / 100; if (this.squad instanceof Squad) { this.squad.legs = legs; this.squad.physics = this.player.physics; } }
   /** The sandbox is over, and takes its marker and its switches with it. */
   private shutBox() { this.sandbox?.group.removeFromParent(); this.sandbox = null; this.tutorial = null; this.hud.coach(null); this.hud.root.classList.remove("sandbox"); }
   /** Starts the run the menu picked at its first lesson. */
