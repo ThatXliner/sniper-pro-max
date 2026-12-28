@@ -331,9 +331,11 @@ export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: st
 export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
 /** The player level where Normal and Sharp reach full strength, about sixty matches in: before it they go easier on you. Normal at its best is still short of Sharp at its least. */
 export const GROWN = 30;
+/** How far from where they start to `GROWN`, 0 to 1, bots are for somebody at `level`. */
+export const grownBy = (level: number) => Math.min(1, Math.max(0, (level - 1) / (GROWN - 1)));
 /** Bots of this skill against somebody at `level`: they keep up with you until `GROWN`. */
 export function seasoned(s: BotSkill, level: number): BotSkill {
-  const t = Math.min(1, Math.max(0, (level - 1) / (GROWN - 1))); if (!s.grown || !t) return s;
+  const t = grownBy(level); if (!s.grown || !t) return s;
   const mix = <T extends object>(a: T, b: Partial<T>): T => { const out = { ...a } as Record<string, unknown>; for (const [k, v] of Object.entries(b)) { const was = out[k]; out[k] = typeof v === "number" && typeof was === "number" ? was + (v - was) * t : v && typeof v === "object" && was && typeof was === "object" ? mix(was, v) : was; } return out as T; };
   const { grown, ...rest } = s; return mix(rest as BotSkill, grown as Partial<BotSkill>);
 }
@@ -341,6 +343,10 @@ export function seasoned(s: BotSkill, level: number): BotSkill {
 export const fightOf = (s: BotSkill, nerve: number) => { const m = s.mixed; return !m || nerve < m.sweaty ? s.fight : m.low + (m.high - m.low) * (nerve - m.sweaty) / (1 - m.sweaty); };
 /** How many times its points a kill on bots this good adds to your level. Easier ones are for warming up and add nothing. */
 export const XP_RATE: Record<Difficulty, number> = { ducks: 0, braindead: 0, chill: 0, normal: 1, sharp: 1.25, sweaty: 1.75, promax: 2 };
+/** What a level whose bots grow with you pays once they're grown. Each stays short of the next level up at its least, as the bots do. */
+const XP_GROWN: Partial<Record<Difficulty, number>> = { normal: 1.15, sharp: 1.5 };
+/** What kills on these bots pay against somebody at `level`, rising with the bots. */
+export const xpRateAt = (d: Difficulty, level: number) => { const g = XP_GROWN[d], r = XP_RATE[d]; return g === undefined ? r : r + (g - r) * grownBy(level); };
 /** In the order the menu shows them. */
 export const MODES = ["skirmish", "endless", "sandbox", "live", "private", "ranked"] as const;
 /** Those, or the tutorial, which is only ever played as a run of lessons picked from its gallery and so is never the one you've picked. */

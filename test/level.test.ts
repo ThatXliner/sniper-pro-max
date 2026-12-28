@@ -41,6 +41,12 @@ test("a level crossed mid-match is told once, and banking the match doesn't tell
 });
 test("practice earns nothing toward the level shown", () => { const s = new Score(true); s.kill({ zone: "head", distance: 20, tags: noTags(), revenge: false, saved: false, weapon: "AWP" }, 0); expect(new Career({ getItem: () => null, setItem: () => {} }).pending(s)).toBe(0); });
 test("kills count toward your level from Normal up, and the harder bots pay more", () => { const { XP_RATE, LEVELS } = require("../src/game/config"); expect(LEVELS.filter((d: string) => XP_RATE[d] > 0)).toEqual(["normal", "sharp", "sweaty", "promax"]); const paid = LEVELS.map((d: string) => XP_RATE[d]).filter((r: number) => r > 0); for (let i = 1; i < paid.length; i++) expect(paid[i]).toBeGreaterThan(paid[i - 1]); });
+test("normal and sharp pay more as their bots grow with you, and never as much as the level above", () => {
+  const { XP_RATE, LEVELS, GROWN, xpRateAt } = require("../src/game/config");
+  for (const d of LEVELS) expect(xpRateAt(d, 1)).toBe(XP_RATE[d]);
+  expect(xpRateAt("normal", GROWN)).toBeGreaterThan(xpRateAt("normal", 1)); expect(xpRateAt("normal", GROWN + 40)).toBe(xpRateAt("normal", GROWN)); expect(xpRateAt("normal", GROWN)).toBeLessThan(XP_RATE.sharp);
+  expect(xpRateAt("sharp", GROWN)).toBeGreaterThan(XP_RATE.sharp); expect(xpRateAt("sharp", GROWN)).toBeLessThan(XP_RATE.sweaty); expect(xpRateAt("chill", GROWN)).toBe(0); expect(xpRateAt("sweaty", GROWN)).toBe(XP_RATE.sweaty);
+});
 test("a kill on harder bots adds its points times the level's rate, and the points stay the same", () => {
   const kill = (rate: number) => { const s = new Score(); s.kill({ zone: "head", distance: 20, tags: noTags(), revenge: false, saved: false, weapon: "AWP" }, 0, rate); return s; };
   const once = kill(1), sweaty = kill(2), none = kill(0); expect(sweaty.xp).toBe(once.xp * 2); expect(none.xp).toBe(0); expect([sweaty.points, none.points]).toEqual([once.points, once.points]); expect(Number.isInteger(kill(1.25).xp)).toBe(true);

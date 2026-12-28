@@ -14,7 +14,7 @@ import { Credit } from "./credit";
 import { Squad, tracer, type Bot, type Cast, type Cue, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
-import { aims, seasoned, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, KNIVES, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, zeroLift, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
+import { aims, seasoned, xpRateAt, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, KNIVES, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, zeroLift, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Freecam, flies } from "./freecam";
@@ -130,11 +130,11 @@ export class Game {
   get mode(): Mode { return this.run ? "tutorial" : this.settings.mode; }
   /** How good the bots are in it. */
   private get level() { return levelOf({ ...this.settings, mode: this.mode }); }
-  private xpRate(real: boolean) { return real ? 1 : XP_RATE[this.level]; }
+  private xpRate(real: boolean) { return real ? 1 : xpRateAt(this.level, levelFor(this.xp())); }
   /** The awards, then the chain's bonus and the level's, so the XP shown adds up to what the bar gains. */
   private xpLines(awards: Award[], chain: number, earned: number, rate: number): Award[] {
     const lines = chain ? [...awards, { text: "Chain bonus", points: chain }] : [...awards], extra = earned - lines.reduce((n, a) => n + a.points, 0);
-    return extra > 0 ? [...lines, { text: `${DIFFICULTY[this.level].name} ×${rate}`, points: extra }] : lines;
+    return extra > 0 ? [...lines, { text: `${DIFFICULTY[this.level].name} ×${+rate.toFixed(2)}`, points: extra }] : lines;
   }
   private setPhase(p: Phase, r?: Result) { if (p === "menu" || p === "over") this.land(); if (p === "menu") this.reel.leave(); else if (p !== "playing" && !this.coda) this.reel.rest(p === "over" || !!this.live); this.phase = p; if (p !== "playing") { this.offer(false); /* a key you were holding is let go of by the pause, which isn't asking for a wall */ if (this.gadgets?.mark?.to === "wall") this.gadgets.mark = null; } this.hud.root.classList.toggle("on", p === "playing"); this.onPhase(p, r); }
   /** What you carry in this life. Everything about play reads this, and `loadout`, `base` and `primary` are for the menus, which show what's saved. */
