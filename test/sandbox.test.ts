@@ -131,6 +131,7 @@ describe("its bots", () => {
   });
   test("one put down by hand isn't there next time", () => { const f = field(); f.aim(); f.box.put(f.p); expect(f.set.bots).toBe(0); });
   test("it says so when there's no room, or nowhere to stand", () => { const f = field({ bots: FIELD }); f.aim(); expect(f.box.put(f.p)).toBe("full"); expect(f.box.count).toBe(FIELD); f.box.crowd(0); f.p.pitch = 1.5; expect(f.box.put(f.p)).toBe("nowhere"); expect(f.box.count).toBe(0); });
-  test("sitting ducks never shoot, and you can wake them up while playing", () => { const f = field({ bots: 6 }); f.go(25); expect(f.shots.length).toBe(0); f.box.train("sharp" satisfies Difficulty); expect(f.set.level).toBe("sharp"); f.go(60); expect(f.shots.length).toBeGreaterThan(0); expect(f.box.count).toBe(6); });
+  // one stands in plain view, since bots only know what they see or hear and the rest may not find somebody standing still and silent within the minute
+  test("sitting ducks never shoot, and you can wake them up while playing", () => { const f = field({ bots: 5 }); f.aim(); expect(f.box.put(f.p)).toBe("stood"); f.go(25); expect(f.shots.length).toBe(0); f.box.train("sharp" satisfies Difficulty); expect(f.set.level).toBe("sharp"); f.go(60); expect(f.shots.length).toBeGreaterThan(0); expect(f.box.count).toBe(6); });
   test("bots in a match aren't tied to a spot", () => { const f = field(); for (let i = 0; i < 4; i++) f.squad.add(1); expect(f.squad.bots.every((b) => b.home === null)).toBe(true); });
 });
