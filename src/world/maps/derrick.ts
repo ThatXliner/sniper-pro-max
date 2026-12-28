@@ -10,6 +10,7 @@ import { Plan } from "../parts/plan";
 import { lattice, tank } from "../parts/steel";
 import { car, van } from "../parts/vehicles";
 import { catwalk, landing, rail, ramp, stairs, takeoff } from "../parts/ways";
+import { bars, pebbles, sacks, sink, wires } from "./derrick/thrift";
 import { barrels, crates, lampPost, pallet, poles, sandbags } from "../parts/yard";
 
 /*
@@ -74,14 +75,14 @@ function stand(k: Kit) {
 }
 /** What there's only one of: the frame under the floor, the well, the decks, the mast. */
 function middle(k: Kit) {
-  land.build(k);
+  land.build(k); sink(k, ["sand", "grit", "cracked"], (x, z) => { const e = z > 0 ? 1 : -1; return x * e > -21 && x * e < -12.6 && z * e > 15.2 && z * e < 22.4; }, 0.09);
   for (const x of [-6.9, 0, 6.9]) for (const z of [-5, 5]) { if (x) { k.box("shipPaint", x, 0, z, 0.42, FLOOR - 0.5, 0.42, { tint: OCHRE, bevel: 0.02 }); } k.box("concrete", x || 0, -0.1, z, 1, x ? 0.24 : 0.02, 1, { solid: false, tint: 0xd8ccb8, bevel: 0.02 }); }
   for (const e of [-1, 1]) { k.box("shipPaint", e * 3.4, 0, 0, 0.36, FLOOR - 0.5, 0.36, { tint: OCHRE, bevel: 0.02 }); for (const f of [-1, 1]) beam(k, steel(OCHRE), [e * 6.9, 2.7, f * 5], [e * 6.9, FLOOR - 0.5, f * 1.6], 0.16, 0.16); beam(k, steel(OCHRE), [e * 6.9, 2.8, e * 5], [e * 3.2, FLOOR - 0.5, e * 5], 0.16, 0.16); beam(k, steel(OCHRE), [-e * 6.9, 2.8, e * 5], [-e * 3.2, FLOOR - 0.5, e * 5], 0.16, 0.16); }
   for (const z of [-5, 0, 5]) k.slab("shipPaint", -X, X, FLOOR - 0.55, FLOOR - 0.12, z - 0.16, z + 0.16, { tint: OCHRE, bevel: 0.01 }); for (const x of [-7.2, -3.4, 3.4, 7.2]) k.slab("shipPaint", x - 0.12, x + 0.12, FLOOR - 0.5, FLOOR - 0.12, -Z, Z, { tint: OCHRE, bevel: 0.01 });
   k.slab("enamel", -X, X, FLOOR - 0.12, FLOOR, -Z, Z, { bevel: 0, tint: 0xb8ac9a });
   // the well: valves the size of a man on a head nobody has ever needed to open
   k.cyl("concrete", 0, -0.02, 0, 1.5, 1.4, 0.22, 20, { tint: 0xd8ccb8 }); for (const [y, r, h, t] of [[0.2, 0.62, 0.3, GREY], [0.5, 0.42, 0.5, RED], [1, 0.62, 0.7, RED], [1.7, 0.42, 0.3, GREY], [2, 0.62, 0.7, RED], [2.7, 0.5, 1.1, OCHRE], [3.8, 0.24, 0.8, GREY]] as const) k.cyl("shipPaint", 0, y, 0, r, r, h, 16, { tint: t }); for (const y of [1.1, 2.1]) for (const e of [-1, 1]) k.box("shipPaint", e * 0.95, y, 0, 0.9, 0.5, 0.5, { tint: RED, bevel: 0.05 });
-  mast(k); outside(k);
+  bars(k, () => mast(k)); outside(k);
 }
 function mast(k: Kit) {
   const m = steel(0xd8d0c0), mark = steel(RED), T = 19.6, C = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const, P = (y: number, a: number, b: number): V3 => [a * half(y), y, b * half(y)], rows = [FLOOR, 7.7, BOARD, 12.6, MONKEY, 17, T];
@@ -109,7 +110,7 @@ function west(k: Kit): Built {
   const st = { ...STYLES.shed, wall: paint("corrugated", plan.by(0xe8c8b0, 0xb8d4d0)), trim: paint("zinc", own), roof: { kind: "flat", m: paint("tarRoof", 0xe8dcd0) }, storey: 3.3, door: { ...STYLES.shed.door, tint: own } } as typeof STYLES.shed;
   const house = building(k, { x0: -21, x1: -12.6, z0: 15.2, z1: 22.4, floors: 1, style: st, doors: [["x+", 17.4, 0, { w: 2, h: 2.5 }], ["z+", -18.6, 0, { w: 1.8, h: 2.4 }]], windows: [["z-", -14.6]], stairs: [{ side: "x-", from: 16.1, toward: "+" }], head: "open", dress: ["workshop"], gaps: [["z-", -16.9, 3.4], ["x+", 20.6, 2]] });
   signboard({ k, side: "x+", at: -12.6 }, plan.by("PUMPS", "OUR PUMPS"), 20, 2.35, 0.42, { board: paint("wood", own) });
-  lowWall(k, [-11.6, 18.4], [-8.4, 18.4], 0, 0.95, paint("blocks", 0xe8d4b8)); lowWall(k, [-10.6, 9.6], [-7.6, 9.6], 0, 0.95, paint("blocks", 0xe8d4b8)); sandbags(k, land, [[-19.6, 0.8], [-16.6, 0.8]], 5); barrels(k, [-8.2, 0, 13], 4); pallet(k, [-11.4, 0, 1.2], 0.2, { load: "sacks" }); pallet(k, [-11.2, 0, 7.3], 1.5, { n: 2, load: "sacks" });
+  lowWall(k, [-11.6, 18.4], [-8.4, 18.4], 0, 0.95, paint("blocks", 0xe8d4b8)); lowWall(k, [-10.6, 9.6], [-7.6, 9.6], 0, 0.95, paint("blocks", 0xe8d4b8)); sandbags(k, land, [[-19.6, 0.8], [-16.6, 0.8]], 5); barrels(k, [-8.2, 0, 13], 4); sacks(k, () => { pallet(k, [-11.4, 0, 1.2], 0.2, { load: "sacks" }); pallet(k, [-11.2, 0, 7.3], 1.5, { n: 2, load: "sacks" }); });
   return house;
 }
 /** A long steel tank of brown water with a grating over it to walk on. */
@@ -148,7 +149,7 @@ function home(k: Kit) {
   tank(k, 19.8, 0, 25.4, { r: 1.2, high: 1.7, legs: 2.2 }); k.prop("portable_generator", 9.6, 0, 28.8, 0.2); k.prop("stone_fire_pit", 1.4, 0, 27.4, 0); for (const [x, z, r] of [[0.2, 28, 2.4], [2.6, 28.2, -2.2], [1.6, 26, 0.2]] as const) k.prop("plastic_monobloc_chair_01", x, 0, z, r); k.prop("boombox", 3.4, 0, 27.2, -1.2); k.prop("quiver_tree_01", -19.6, 0, 26.6, 0.4); k.prop("metal_jerrycan", 8.2, 0, 26.8, 0.4); k.prop("metal_jerrycan", 8.4, 0, 27.2, 1.4); k.prop("old_tyre", -9.6, 0, 27.8, 0); k.prop("old_tyre", -9.6, 0.2, 27.8, 1);
   for (const [x, z] of [[-21, 13.8], [21.2, 21], [-11, 21.6], [20.8, 28.4], [-16, 24.4], [7, 16.6]] as const) k.prop("wild_rooibos_bush", x, 0, z, x * z, 0.8);
   // posts and two wires, which is all that says where the pad ends
-  const edge: V2[] = [[SIDE, 0.6], [SIDE, END], [-SIDE, END], [-SIDE, 0.6]]; for (let i = 0; i < 3; i++) { const [a, b] = [edge[i]!, edge[i + 1]!], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3), P = (j: number, y: number): V3 => { const x = mix(a[0], b[0], j / n), z = mix(a[1], b[1], j / n); return [x, land.y(x, z) + y, z]; }; for (let j = 0; j <= n; j++) { const p = P(j, 0); k.box("wood", p[0], p[1] - 0.2, p[2], 0.11, 1.35 + 0.12 * Math.sin(j * 5), 0.11, { solid: false, bevel: 0, tint: 0xb8a084, roll: Math.sin(j * 3) * 0.05 }); if (j < n) for (const y of [0.55, 0.98]) k.cable(P(j, y), P(j + 1, y), 0.04, 0.008); } }
+  const edge: V2[] = [[SIDE, 0.6], [SIDE, END], [-SIDE, END], [-SIDE, 0.6]]; for (let i = 0; i < 3; i++) { const [a, b] = [edge[i]!, edge[i + 1]!], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3), P = (j: number, y: number): V3 => { const x = mix(a[0], b[0], j / n), z = mix(a[1], b[1], j / n); return [x, land.y(x, z) + y, z]; }; for (let j = 0; j <= n; j++) { const p = P(j, 0); k.box("wood", p[0], p[1] - 0.2, p[2], 0.11, 1.35 + 0.12 * Math.sin(j * 5), 0.11, { solid: false, bevel: 0, tint: 0xb8a084, roll: Math.sin(j * 3) * 0.05 }); if (j < n) for (const y of [0.55, 0.98]) wires(k, () => k.cable(P(j, y), P(j + 1, y), 0.04, 0.008)); } }
 }
 /** Where the crew sleeps: a caravan on blocks. You can get on the roof from the step. */
 function trailer(k: Kit, x: number, z: number, yaw: number, own: number) {
@@ -163,17 +164,19 @@ function trailer(k: Kit, x: number, z: number, yaw: number, own: number) {
 // ---------------------------------------------------------------- the desert round it
 function outside(k: Kit) {
   // the pumps next door, which do work
-  for (const [x, z, yaw, s] of [[-44, 16, 0.5, 1.3], [-52, -22, 2.2, 1.2], [47, -10, -0.8, 1.3], [40, 48, 1.2, 1.1], [-30, -56, 0.2, 1.2]] as const) pumpjack(k, x, land.y(x, z) - 0.1, z, yaw, s);
-  for (const [x, z, h] of [[96, -60, 26], [-110, 70, 30], [30, -130, 28], [-60, -140, 26]] as const) { const n = k.soup.solid.length; lattice(k, x, land.y(x, z), z, h, 7, 1.6, { tint: 0x8a7a6c, leg: 0.4 }); k.soup.solid.fill(0, n); }
-  poles(k, land, [[-34, -70], [-33, -35], [-34, 0], [-32, 36], [-34, 72]], { h: 8 }); const y = (x: number, z: number) => land.y(x, z);
+  for (const [x, z, yaw, s] of [[-44, 16, 0.5, 1.3], [-52, -22, 2.2, 1.2], [47, -10, -0.8, 1.3], [40, 48, 1.2, 1.1], [-30, -56, 0.2, 1.2]] as const) bars(k, () => pumpjack(k, x, land.y(x, z) - 0.1, z, yaw, s), true);
+  for (const [x, z, h] of [[96, -60, 26], [-110, 70, 30], [30, -130, 28], [-60, -140, 26]] as const) { const n = k.soup.solid.length; bars(k, () => lattice(k, x, land.y(x, z), z, h, 7, 1.6, { tint: 0x8a7a6c, leg: 0.4 }), true); k.soup.solid.fill(0, n); }
+  wires(k, () => poles(k, land, [[-34, -70], [-33, -35], [-34, 0], [-32, 36], [-34, 72]], { h: 8 })); const y = (x: number, z: number) => land.y(x, z);
   // the flare
   k.cyl("shipPaint", 33, y(33, 30) - 0.3, 30, 0.35, 0.28, 17, 12, { solid: false, tint: 0x6a5a50 }); k.cyl("lampAmber", 33, y(33, 30) + 16.7, 30, 0.35, 0.75, 1.1, 9, { solid: false }); k.cyl("lampAmber", 33.1, y(33, 30) + 17.8, 30.1, 0.75, 0.05, 2.4, 9, { solid: false }); for (let i = 0; i < 3; i++) rod(k, [33, y(33, 30) + 12, 30], [33 + Math.cos(i * 2.1) * 8, y(33 + Math.cos(i * 2.1) * 8, 30 + Math.sin(i * 2.1) * 8), 30 + Math.sin(i * 2.1) * 8], 0.03, 0x4a4a4a);
   pole(k, steel(0x9a6a50), [30, 1.6, -70], [30, 1.6, 26], 0.4, false, 12);
-  for (const e of [-1, 1]) for (let i = 0; i < 5; i++) stones(k, land, e * (25 + i), -28 + i * 14, 3, 9, "cliff", 0xf0d8c0);
-  scatter(k, land, [-60, 60], [-70, 70], 240, 5, (p, i) => (i % 3 ? k.prop("wild_rooibos_bush", ...p, i, k.rand(0.7, 1.4)) : stones(k, land, p[0], p[2], 1.6, 6, "cliff", 0xf0d8c0)), (x, z) => Math.abs(x) > SIDE + 2 || Math.abs(z) > END + 2);
+  for (const e of [-1, 1]) for (let i = 0; i < 5; i++) pebbles(k, close, () => stones(k, land, e * (25 + i), -28 + i * 14, 3, 9, "cliff", 0xf0d8c0));
+  scatter(k, land, [-60, 60], [-70, 70], 240, 5, (p, i) => (i % 3 ? k.prop("wild_rooibos_bush", ...p, i, k.rand(0.7, 1.4)) : pebbles(k, close, () => stones(k, land, p[0], p[2], 1.6, 6, "cliff", 0xf0d8c0))), (x, z) => Math.abs(x) > SIDE + 2 || Math.abs(z) > END + 2);
   horizon(k, "mountains", { r: 420, high: 0.42, s: "butte", tint: 0xf0d0b0 });
   for (const s of [-1, 1]) { k.clip(Math.min(s * (SIDE + 0.1), s * (SIDE + 2)), Math.max(s * (SIDE + 0.1), s * (SIDE + 2)), -3, 34, -END - 3, END + 3); k.clip(-SIDE - 3, SIDE + 3, -3, 34, Math.min(s * (END + 0.1), s * (END + 2)), Math.max(s * (END + 0.1), s * (END + 2))); } k.clip(-SIDE - 3, SIDE + 3, 33, 34, -END - 3, END + 3);
 }
+/** Near enough to the fence to tell a round stone from a square one. */
+const close = (x: number, z: number) => Math.abs(x) < SIDE + 7 && Math.abs(z) < END + 7;
 /** A nodding donkey, `s` times life size. */
 function pumpjack(k: Kit, x: number, y: number, z: number, yaw: number, s: number) {
   const n = k.soup.solid.length, m = steel(0x4a4844), t = steel(OCHRE), at = (a: number, b: number, c: number): V3 => [x + (Math.cos(yaw) * a + Math.sin(yaw) * c) * s, y + b * s, z + (-Math.sin(yaw) * a + Math.cos(yaw) * c) * s], g = (p: Paint3, a: V3, b: V3, w: number) => beam(k, p, at(...a), at(...b), w * s, w * s);
