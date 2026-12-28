@@ -504,7 +504,7 @@ function walkUp(h: Half, p: Paint) {
   // storey between, floors, stairwell partition
   h.slab("concrete", IX, E, -3.3, -0.06, S, T, { bevel: 0, tint: 0xe8e4dc }); h.slab("parquet", IX, E, -0.06, 0, S, T, { bevel: 0 });
   h.slab("parquet", -6 + 0.02, 6 - 0.02, -0.05, -0.002, Z0 + 0.02, Z0 + 0.3, { bevel: 0, solid: false });
-  for (const [x, z, w] of [[-2.5, Z0 + 0.15, 1.45], [2.5, Z1 - 0.15, 1.45], [-2.2, Z1 - 0.15, 1.9]] as const) h.box(TRIM, x, -0.1, z, w, 0.1, 0.34, { tint: STONE, bevel: 0 });
+  for (const [x, z, w] of [[-2.5, Z0 + 0.15, 1.45], [2.5, Z1 - 0.15, 1.45], [-2.2, Z1 - 0.15, 1.9]] as const) h.box(TRIM, x, -0.1, z, w, 0.1, 0.34, { tint: STONE, bevel: 0, draw: { max: [0, 0.018, 0] } });
   h.slab("floorTile", IX - 0.2, E, ST - 0.02, ST + 0.012, S, T, { bevel: 0, tint: 0xd8e0e0 }); h.slab("floorTile", W, IX, ST - 0.02, ST + 0.012, 35.2, T, { bevel: 0, tint: 0xc8b8a8 });
   h.slab("limewash", W, E, 2.68, 2.74, S, 30.9, { bevel: 0, tint: 0xf0e8dc }); h.slab("limewash", IX - 0.2, E, 2.68, 2.74, 30.9, T, { bevel: 0, tint: 0xf0e8dc }); h.slab("limewash", W, IX - 0.2, 2.68, 2.74, 34.2, T, { bevel: 0, tint: 0xf0e8dc });
   h.skin("limewash", "z", IX - 0.1, S, T, ST, 2.68, 0.2, [at(36, ST, 1.3, 2.2), at(36, 0, 1.3, 2.15), at(23.9, 0, 1.4, 2.15)], { tint: 0xe0d4c0 });

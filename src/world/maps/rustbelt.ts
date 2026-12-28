@@ -157,7 +157,7 @@ function railYard(k: Kit, own: number) {
 }
 /** Two gas mains on trestles with a walk between them, going the length of the yard. The break in the middle is a jump. */
 function pipeBridge(k: Kit) {
-  const x = CATCHER; for (const [a, b] of [[4.15, 23.2], [24.8, 41.2]] as const) { k.slab("tread", x - 0.75, x + 0.75, WALK - 0.08, WALK, a, b, { bevel: 0 }); } landing(k, x - 0.75, x + 0.75, WALK, 23.1, 24.9);
+  const x = CATCHER; for (const [a, b] of [[4.15, 23.2], [24.8, 41.2]] as const) { k.slab("tread", x - 0.75, x + 0.75, WALK - 0.08, WALK, a, b, { bevel: 0, draw: a < 20 ? { max: [0, 0, -0.1] } : { min: [0, 0, 0.1] } }); } landing(k, x - 0.75, x + 0.75, WALK, 23.1, 24.9);
   for (const s of [-1, 1]) { pipes(k, [[x + s * 1.25, WALK - 0.1, 5.4], [x + s * 1.25, WALK - 0.1, s < 0 ? 22.6 : 40.6]], 0.45, { tints: [s < 0 ? 0xa86a50 : 0x8a8a78] }); if (s < 0) pipes(k, [[x + s * 1.25, WALK - 0.1, 25.4], [x + s * 1.25, WALK - 0.1, 40.6]], 0.45, { tints: [0xa86a50] }); }
   for (const z of [8, 16, 30, 38]) { for (const s of [-1, 1]) { post(k, x + s * 1.5, 0, z, 0.24, WALK - 0.6, 0.24, { tint: STEEL, plate: 0.3 }); beam(k, paint("enamel", STEEL), [x - s * 1.5, 0.6, z], [x + s * 1.5, WALK - 0.8, z], 0.08); k.box("concrete", x + s * 1.5, 0, z, 0.6, 0.3, 0.6, { tint: 0xb0a8a0, bevel: 0.02 }); } k.box("enamel", x, WALK - 0.72, z, 3.6, 0.2, 0.26, { tint: STEEL, solid: false }); }
   stairs(k, x, 0, 41.1 + 9.94, "z-", 1.5, WALK, { kind: "iron", rails: [1, -1] });

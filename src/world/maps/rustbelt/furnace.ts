@@ -55,7 +55,7 @@ export function furnace(k: Kit) {
   ringDeck(k, 0, RUNWAY, 0, 5, 7.9, { open: [[-0.3, 0.3], [2.84, 3.44], [3.5, 4.0]] });
   ringDeck(k, 0, RING, 0, 4.5, 7.5, { open: [[0.3, 0.72], [-0.72, -0.3], [0.94, 1.85], [-1.85, -0.94], [2.2, 2.85]] });
   ringDeck(k, 0, CROWN, 0, 3.1, 6.4, { open: [[0.35, 0.9], [-0.9, -0.35], [2.7, 3.6]] });
-  for (const s of [-1, 1]) { landing(k, Math.min(s * 7.4, s * 11.1), Math.max(s * 7.4, s * 11.1), RUNWAY, -1.1, 1.1, { rails: ["z0", "z1"] }); takeoff(k, [-0.9, s * 7.36], [0.9, s * 7.36], RING); }
+  for (const s of [-1, 1]) { landing(k, Math.min(s * 7.4, s * 11.1), Math.max(s * 7.4, s * 11.1), RUNWAY, -1.1, 1.1, { rails: ["z0", "z1"], draw: { min: [0, -0.018, 0], max: [0, -0.018, 0] } }); takeoff(k, [-0.9, s * 7.36], [0.9, s * 7.36], RING); }
   for (const s of [-1, 1]) ramp(k, [4.1, RING, s * 5.9], [4.1, 11.08, s * 9.6], 1.3, { rails: "wood" }); // and a gangplank to the hall roof
   // ring to ring, on the west
   landing(k, -10.6, -6.2, RUNWAY, -6.1, -4.2, { rails: ["z0"] }); stairs(k, -9.5, RUNWAY, -4.25, "z+", 1.4, RING - RUNWAY, { kind: "iron", rails: [1, -1] }); landing(k, -10.3, -5.4, RING, 4.2, 6.1, { rails: ["x0", "z1"] });

@@ -44,7 +44,7 @@ function ground(k: Kit) {
   k.slab("tarmac", -W, -17.4, -0.5, 0, 0, END, flat); // what's drawn of it stops at the houses, whose own floors are at the same height
   const apron = (g: Kit, z0: number, z1: number, x1 = -7) => g.slab("concrete", -17.4, x1, -0.5, 0.012, z0, z1, { ...flat, tint: 0xd8d0c4 }); instead(k, () => apron(k, 0, END), (g) => { apron(g, 0, 14); apron(g, 22, 25); apron(g, 38.5, END); apron(g, 14, 22, -16.98); apron(g, 25, 38.5, -16.98); }); for (let z = 1.5; z < END; z += 4) k.slab("limewash", -21.3, -21.18, -0.01, 0.012, z, z + 2, { ...flat, solid: false, tint: 0xf0e8d0 });
   k.slab("cobble", -7, 6, -0.5, LOW, 14, END, { ...flat, tint: 0xf4e8dc }); k.slab("soil", -7, 7.2, -0.5, LOW - 0.006, 0, 14, { ...flat, tint: 0xf4d4b0, draw: { max: [-0.018, 0, 0] } });
-  k.slab("concrete", 6, 19, 0, HIGH, 14, END, { ...flat, tint: 0xf0e4d8 }); k.slab("concrete", 7.2, 19, 0, HIGH, 0, 14, { ...flat, tint: 0xf0e4d8 }); k.slab("cobble", 19, W + 8, 0, TOP, 0, END, { ...flat, tint: 0xf4e4d4 });
+  k.slab("concrete", 6, 19, 0, HIGH, 14, END, { ...flat, tint: 0xf0e4d8, draw: { min: [0, 0, -0.018] } }); k.slab("concrete", 7.2, 19, 0, HIGH, 0, 14, { ...flat, tint: 0xf0e4d8 }); k.slab("cobble", 19, W + 8, 0, TOP, 0, END, { ...flat, tint: 0xf4e4d4 });
   // the faces of the steps where no house hides them
   face(-7, 0, 38.5, 49.5); face(6, LOW, 38.5, END); face(6, LOW, 14, 16); face(19, HIGH, 42.5, END); face(19, HIGH, 0, 14);
 }
@@ -171,7 +171,7 @@ function pitch(k: Kit) {
   // things to get behind
   lowWall(k, [-13.6, 5.6], [-10.4, 5.6], LOW, 0.95, paint("limewash", warm(2))); lowWall(k, [-3.6, 7.4], [-0.6, 7.4], LOW, 0.95, paint("limewash", warm(3))); pallet(k, [-0.6, LOW, 11.2], 0.2, { load: "bricks" }); pallet(k, [-13.8, LOW, 10.6], 1.4, { load: "sacks" }); k.prop("old_tyre", -12.4, LOW, 11.6, 0.4); k.prop("old_tyre", -12.3, LOW + 0.2, 11.7, 1.4); bench(k, [-15.6, LOW, 3], Math.PI / 2, 0x4a8ab0); item(k, "crates", 1.4, LOW, 13.6, Math.PI);
   // the stands
-  const { x0, x1, z } = STAND, n = 8, t = (x1 - x0) / n; for (let i = 0; i < n; i++) { k.slab("concrete", x0 + t * i, x1, LOW + (H / n) * i - (i ? 0.01 : 0.2), LOW + (H / n) * (i + 1), 0, z, { ...flat, tint: i % 2 ? 0xf0e4d4 : 0xe0d4c4 }); if (i % 2) for (let q = 0.4; q < z - 1; q += 1.5) if (k.rand() < 0.85) k.slab("limewash", x0 + t * i + 0.03, x0 + t * i + 0.36, LOW + (H / n) * (i + 1) - 0.01, LOW + (H / n) * (i + 1) + 0.012, q, q + 1.25, { ...flat, solid: false, tint: [warm(1), warm(2), 0xf4ece0][Math.floor(q) % 3]! }); }
+  const { x0, x1, z } = STAND, n = 8, t = (x1 - x0) / n; for (let i = 0; i < n; i++) { k.slab("concrete", x0 + t * i, x1, LOW + (H / n) * i - (i ? 0.01 : 0.2), LOW + (H / n) * (i + 1), 0, z, { ...flat, tint: i % 2 ? 0xf0e4d4 : 0xe0d4c4, draw: i ? { min: [0, 0.01, 0] } : undefined }); if (i % 2) for (let q = 0.4; q < z - 1; q += 1.5) if (k.rand() < 0.85) k.slab("limewash", x0 + t * i + 0.03, x0 + t * i + 0.36, LOW + (H / n) * (i + 1) - 0.01, LOW + (H / n) * (i + 1) + 0.012, q, q + 1.25, { ...flat, solid: false, tint: [warm(1), warm(2), 0xf4ece0][Math.floor(q) % 3]! }); }
   lowWall(k, [7.35, 3.2], [7.35, 6], HIGH, 0.95, paint("limewash", warm(0)), 0.3); lowWall(k, [7.35, 8.6], [7.35, 11.2], HIGH, 0.95, paint("limewash", warm(0)), 0.3); umbrella(k, [4.7, LOW + 1.4, 9.4], { tints: [warm(1), 0xf4ece0] });
 }
 /** Under the pitch: where the vans get mended. Open to the road, and to the houses at both ends. */
