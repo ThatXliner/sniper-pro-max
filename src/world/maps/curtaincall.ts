@@ -335,7 +335,7 @@ const lanes: V3[][] = [
   [[-11, 0, 29.4], [-14, 0, 28.4], [-14, T1, 33.6], [-8, T1, 32], [-6.5, T1, 28.4], [-6.5, T1, 25.4], [-12.8, T1, 18], [-12.8, T1, 22], [-6.5, T1, 25.4], [-6.5, T1, 28.4], [-9, T1, 33.8], [-12, T1, 35], [-12, T2, 29.4], [-6.5, T2, 28.6], [-6.5, T2, 25.4], [-12.8, T2, 18], [-12, T2, 8], [-13, T2, -1.8], [-12.4, T2, -4.5], [0, T2, -4.5], [12.4, T2, -4.5], [12.4, T2, -12.7], [0, T2, -12.7], [-12.4, T2, -12.7], [-12.4, T2, -17.6], [-11.9, T2, -20.8], [-11.9, T1, -26.2], [-5.5, T1, -19], [-5.5, T1, -15.4], [2, T1, -15.3], [2, DECK, -9.4], [5, DECK, -9.6], [9, 0, -9.6], [11.4, 0, -14], [11.4, 0, -17], [9, 0, -23]],
 ];
 const opera: MapPlan = {
-  id: "curtaincall", sound: { music: "souk", bed: "annex", space: { open: { ir: "ir_hall", wet: 0.3 }, shut: { ir: "ir_hall", wet: 0.38 } } },
+  id: "curtaincall", sound: { music: "souk", bed: "annex", space: { open: { ir: "ir_hall", wet: 0.3 }, shut: 0.38 } },
   bounds: { min: [-15, -4.3, -27], max: [15, 13.2, 36] },
   sky: { ...MOODS.indoorWarm.sky, sunColor: [0.4, 0.4, 0.5] }, look: { ...MOODS.indoorWarm.look, exposure: 1.12, shafts: 0.3, fogTint: [1.02, 1, 0.98], gain: [0.98, 1, 1.06], saturation: 1 },
   wide: { cell: 0.5, roof: 9.6, reach: 1, snipers: 2 }, uniform: { enemy: 0xd8a030, friend: 0x3f8a9c },

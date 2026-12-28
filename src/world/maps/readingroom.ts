@@ -197,7 +197,7 @@ function fights() {
 }
 const through = (...l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 const library: MapPlan = {
-  id: "readingroom", sound: { music: "quarry", bed: "annex", space: { open: { ir: "ir_hall", wet: 0.34 }, shut: { ir: "ir_hall", wet: 0.42 } } },
+  id: "readingroom", sound: { music: "quarry", bed: "annex", space: { open: { ir: "ir_hall", wet: 0.34 }, shut: 0.42 } },
   bounds: { min: [-21, -2, -34], max: [21, 12.6, 34] },
   sky: { ...MOODS.morning.sky, sunAzimuth: 1.35, sunColor: [15, 12, 8], skyScale: 1.5 },
   look: { ...MOODS.indoorWarm.look, exposure: 1.02, fogTint: [1, 0.97, 0.92], gain: [0.99, 1, 1.05], saturation: 1.04 },

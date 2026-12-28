@@ -27,7 +27,7 @@ for (const { id, size, blurb } of CATALOGUE) describe(id, () => {
   test("it's in the catalogue under its own name, with its picture, its light and its sounds", () => {
     const { def } = on!; expect(def.id).toBe(id); expect(SIZES).toContain(size); expect(blurb.length).toBeGreaterThan(20); expect(blurb.length).toBeLessThan(110);
     expect(missing([`ui/map-${id}.webp`, `bake/${id}.json`, `bake/${id}.bin`, `tex/${def.sky.hdr}.hdr`, `audio/music_${def.sound.music}.webm`, `audio/amb_${def.sound.bed}.webm`])).toEqual([]);
-    const { open, shut } = def.sound.space; for (const t of [open, shut]) { expect(IR_NAMES).toContain(t.ir); expect(t.wet).toBeGreaterThan(0); expect(t.wet).toBeLessThan(0.7); } expect(shut.wet).toBeGreaterThanOrEqual(open.wet);
+    const { open, shut } = def.sound.space; expect(IR_NAMES).toContain(open.ir); for (const wet of [open.wet, shut]) { expect(wet).toBeGreaterThan(0); expect(wet).toBeLessThan(0.7); } expect(shut).toBeGreaterThanOrEqual(open.wet);
   });
   test("sounds come from two to four places inside it, and each has its recording", () => {
     const { ambience: list = [], bounds: { min, max } } = on!.def; expect(list.length).toBeGreaterThanOrEqual(2); expect(list.length).toBeLessThanOrEqual(4); expect(missing(list.map((e) => `audio/place_${e.cue}.webm`))).toEqual([]);
