@@ -319,7 +319,7 @@ export class Game {
       nade: (b, n, kind, p, v) => this.lobbed(`${b.id}:${n}`, b, kind, p, v), burst: (b, n, kind, at, damage) => this.landed(`${b.id}:${n}`, b, kind, at, damage),
       hit: (b, v, killed, at) => this.onHit(b, noTags(), v, "torso", at, killed, b.pos.distanceTo(v.pos), NADES.frag.name), cue: (b, kind, at) => this.onCue(kind, at, b.team === 1),
       // a person's feet are as loud as they move: a sprint carries, a crouch hardly does
-      step: (b) => { if (b.pos.distanceTo(this.ear) < 17) this.audio.play("step", { at: b.pos, gain: (b.team === 1 ? 1.5 : 0.6) * (b.real ? tread(Math.hypot(b.vel.x, b.vel.z), b.crouch) : 1), vary: 0.09 }); },
+      step: (b) => { if (b.pos.distanceTo(this.ear) < 17) this.audio.play("step", { at: b.pos, gain: (b.team === 1 ? 1.5 : 0.6) * (b.real ? tread(Math.hypot(b.vel.x, b.vel.z), Math.max(b.crouch, b.prone)) : 1), vary: 0.09 }); },
       smoked: (a, b) => this.gadgets.blocks(a, b),
     }, spare = [this.rigs.slice(9), this.rigs.slice(0, 9)] as const, rig = (team: 0 | 1) => spare[team].shift()!;
     if (live) { this.squad = live; live.enter(this.stage(hooks, rig, (team, r) => spare[team].push(r)), this.self); }
