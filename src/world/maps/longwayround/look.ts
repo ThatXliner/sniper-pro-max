@@ -38,7 +38,7 @@ export function sails(k: Kit, x0: number, x1: number, z0: number, z1: number, y:
 /** One leaf of the big doors, hung at `x,z` and standing open by `yaw`. It hangs toward +x before it's turned. */
 export function gateLeaf(k: Kit, x: number, y: number, z: number, yaw: number, wide: number, high: number, tint = DOOR) {
   const c = Math.cos(yaw), s = Math.sin(yaw), put = (u: number, q: number, o: number): V3 => [x + c * u + s * o, y + 0.06 + q, z - s * u + c * o];
-  instead(k, () => boarded(k, x, y, z, yaw, wide, high, tint), (g) => { const m = put(wide / 2, 0, 0); g.box("siding", ...m, wide, high, 0.14, { yaw, tint: shade(tint, 0.4), solid: false, bevel: 0 }); for (const e of [-1, 1] as const) studded(g, (u, q, o) => put(u, q, o * e), [s * e, 0, c * e], wide, high, tint, luck([x, y, z], 4 + e)); for (const q of [0.5, high - 0.6]) g.cyl("enamel", x, y + q, z, 0.09, 0.09, 0.34, 8, { solid: false, tint: 0x39434a }); });
+  instead(k, () => boarded(k, x, y, z, yaw, wide, high, tint), (g) => { const m = put(wide / 2, 0, 0); g.box("paint", ...m, wide, high, 0.14, { yaw, tint: shade(tint, 0.55), solid: false, bevel: 0 }); for (const e of [-1, 1] as const) studded(g, (u, q, o) => put(u, q, o * e), [s * e, 0, c * e], wide, high, tint, luck([x, y, z], 4 + e)); for (const q of [0.5, high - 0.6]) g.cyl("enamel", x, y + q, z, 0.09, 0.09, 0.34, 8, { solid: false, tint: 0x39434a }); });
 }
 /** The leaf the light was baked with. */
 function boarded(k: Kit, x: number, y: number, z: number, yaw: number, wide: number, high: number, tint: number) {

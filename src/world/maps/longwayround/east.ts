@@ -20,7 +20,7 @@ export interface Blocks { press: Built; khan: Built; customs: Built }
 export function blocks(k: Kit): Blocks {
   const x1 = ROAD.x0, x0 = 11.6;
   // the walk along the west side covers the foot of these walls, and whatever windows are in it
-  const buried = <T>(make: () => T): T => { let out: T; without(k, () => { out = make(); }, inside([11.2, 11.95, -0.4, 2.8, -14.1, 24])); return out!; };
+  const buried = <T>(make: () => T): T => { let out: T; without(k, () => { out = make(); }, (...t) => foot(...t) || (t.some((p) => p[0] < 11.598) && t.every((p) => p[0] > 10.9 && p[0] < 11.72 && p[1] < 3.62))); return out!; }, foot = inside([11.2, 11.95, -0.4, 2.8, -14.1, 24]);
   // low roofs over the south street, then the inn, the alley, the print shop, and low roofs again down to the plaza
   mass(k, { x0: 7.6, x1, z0: 31, z1: 45, floors: 1, style: earth(3, { wall: EARTH[2]! }), faces: ["x-", "x+", "z+", "z-"], bare: [], doors: [["x-", 35], ["x+", 34.4], ["z+", 12]], gaps: [["z+", 24.7, 2.2], ["x-", 42, 2.2], ["z-", 20, 5]], blank: [["z+", 16, 27]] });
   buried(() => mass(k, { x0, x1, z0: 20, z1: 31, floors: 1, style: earth(5), faces: ["x-", "x+"], bare: ["z-", "z+"], doors: [["x+", 26]], gaps: [["x-", 22.4, 2.2]] }));

@@ -12,7 +12,7 @@ import { tank } from "../parts/steel";
 import { bus, boxTruck, car } from "../parts/vehicles";
 import { landing, stairs } from "../parts/ways";
 import { barrels, bench, crates, pallet, stall, tent } from "../parts/yard";
-import { basin, embers, planter, spreadTable, teaParty, turnedAway, tyres, underfoot, without } from "./longwayround/craft";
+import { swept, basin, embers, planter, spreadTable, teaParty, turnedAway, tyres, underfoot, without } from "./longwayround/craft";
 import { blocks, longRoad, plaza, PIT, type Blocks } from "./longwayround/east";
 import { barrel, front, vents, type Front } from "./longwayround/houses";
 import { brush, chalk, earth, EARTH, facing, gateLeaf, HIGH, jars, NORTH_CLOTH, S, sails, SOUTH_CLOTH, tiled, TOP, vigas } from "./longwayround/look";
@@ -65,7 +65,7 @@ function middle(k: Kit) {
   // south of the doors
   crates(k, [5.8, 0, 9.6], 0.1, 6); car(k, [-3.6, 0, 26.6], 0.3, { kind: "estate", tint: 0xc87048 }); stall(k, [-5.2, 0, 11], Math.PI / 2, { tints: [0xc8502e, 0xf4e4c4], wares: "cloth" }); lowWall(k, [-1.4, 17.4], [2.2, 17.4], 0, 0.95, EARTH[0]!); lowWall(k, [2.4, 33], [5.4, 33], 0, 0.95, EARTH[0]!); barrels(k, [-5.8, 0, 38.6], 4); pallet(k, [5.6, 0, 22.4], 0.2, { load: "sacks", n: 2 }); k.prop("hand_truck", 6.6, 0, 29.8, 2.6); jars(k, 6.8, 0, 40.4, 4); sails(k, -6.8, 7.9, 34.4, 40, 6.2, SOUTH_CLOTH, 0.9, [[1, S]]);
   // north of them
-  crates(k, [-5.6, 0, -8.4], 0.2, 6); lowWall(k, [-1.8, -14.6], [1.8, -14.6], 0, 0.95, paint("limewash", 0xf4ecdc)); boxTruck(k, [1.6, 0, -33.6], 0.35, { tint: 0x3f86a0 }); lowWall(k, [-5.8, -27.6], [-3, -27.6], 0, 0.95, paint("limewash", 0xf4ecdc)); barrels(k, [6.4, 0, -11], 3, true); instead(k, () => { k.cyl("limewash", -1.6, 0, -22, 1.2, 1.1, 0.7, 16, { tint: 0xf0e6d4 }); k.cyl("soil", -1.6, 0.62, -22, 0.96, 0.96, 0.1, 16, { solid: false }); }, (g) => planter(g, "limewash", [-1.6, 0, -22], 1.2, 0.7, 0xf0e6d4)); palm(k, [-1.6, 0.6, -22], { h: 8.4, lean: 1 }); stall(k, [5.6, 0, -39.4], -Math.PI / 2, { tints: [0x2f7fa8, 0xf4ecd8], wares: "pots" }); jars(k, -6.2, 0, -34, 4); jars(k, 6.6, 0, -46, 3); sails(k, -6.8, 7.4, -47.6, -42, 6.4, NORTH_CLOTH, 0.9); lowWall(k, [-4.4, -40], [-1, -40], 0, 0.95, paint("limewash", 0xf4ecdc));
+  crates(k, [-5.6, 0, -8.4], 0.2, 6); lowWall(k, [-1.8, -14.6], [1.8, -14.6], 0, 0.95, paint("limewash", 0xf4ecdc)); boxTruck(k, [1.6, 0, -33.6], 0.35, { tint: 0x3f86a0 }); lowWall(k, [-5.8, -27.6], [-3, -27.6], 0, 0.95, paint("limewash", 0xf4ecdc)); barrels(k, [6.4, 0, -11], 3, true); instead(k, () => { k.cyl("limewash", -1.6, 0, -22, 1.2, 1.1, 0.7, 16, { tint: 0xf0e6d4 }); k.cyl("soil", -1.6, 0.62, -22, 0.96, 0.96, 0.1, 16, { solid: false }); }, (g) => planter(g, "limewash", [-1.6, 0, -22], 1.2, 0.7, 0xf0e6d4)); swept(k, -1.6, -22, () => palm(k, [-1.6, 0.6, -22], { h: 8.4, lean: 1 }), 0.6); stall(k, [5.6, 0, -39.4], -Math.PI / 2, { tints: [0x2f7fa8, 0xf4ecd8], wares: "pots" }); jars(k, -6.2, 0, -34, 4); jars(k, 6.6, 0, -46, 3); sails(k, -6.8, 7.4, -47.6, -42, 6.4, NORTH_CLOTH, 0.9); lowWall(k, [-4.4, -40], [-1, -40], 0, 0.95, paint("limewash", 0xf4ecdc));
   bulbs(k, [-6.9, 5.6, 14], [11.5, 6.4, 16], 14, 0.7, 5); bulbs(k, [-6.9, 5.4, -30], [7.6, 5.6, -36], 14, 0.7, 5);
 }
 
