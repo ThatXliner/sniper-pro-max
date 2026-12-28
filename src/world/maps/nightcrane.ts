@@ -58,7 +58,7 @@ function ground(k: Kit) {
 const HATCH = [-49, -41] as const, OPEN: Rect[] = sides.map((s) => [HATCH[0], HATCH[1], s > 0 ? 14 : -22, s > 0 ? 22 : -14]).concat(sides.map((s) => [HATCH[0], HATCH[1], s > 0 ? 46 : -54, s > 0 ? 54 : -46])) as Rect[];
 function ship(k: Kit) {
   const [W, E] = HULL, P = "shipPaint" as const, hull = 0x2b4a5c, pale = 0xe0e0d8, low = SEA - 0.4;
-  for (const [a, b, p, q] of around([W, E, -72, 72], OPEN)) k.slab("deckPaint", a, b, DECK - 0.2, DECK, p, q, { bevel: 0, tint: 0xc8dcd4 });
+  for (const [a, b, p, q] of around([W, E, -72, 72], OPEN)) k.slab("deckPaint", a, b, DECK - 0.2, DECK, p, q, { bevel: 0, tint: 0xc8dcd4, draw: { min: [a === W ? 0.01 : 0, 0, 0], max: [b === E ? -0.01 : 0, 0.008, 0] } });
   for (const [x, e] of [[E, 1], [W, -1]] as const) { k.slab(P, x - e * 0.25, x, SEA + 0.7, DECK, -73, 73, { bevel: 0, tint: hull }); k.slab(P, x - e * 0.24, x + e * 0.02, low, SEA + 0.75, -73, 73, { ...show, tint: 0x8a3a30 }); for (let z = -72; z < 73; z += 6) k.slab(P, x, x + e * 0.012, SEA + 0.7, DECK, z, z + 0.04, { ...show, tint: 0x24404f }); k.slab(P, x, x + e * 0.1, DECK - 0.55, DECK - 0.35, -73, 73, { ...show, tint: 0xd8d8cc }); }
   // the hold: one long room under the hatches
   k.slab("plating", W + 0.25, E - 0.25, HOLD - 0.2, HOLD, -56, 56, { bevel: 0, tint: 0xa8b0b0 }); for (const s of sides) k.slab("stained", W, E, HOLD, DECK - 0.2, s * 56, s * 56.3, { bevel: 0, tint: 0xa8b0a8 }); for (const x of [W + 0.3, E - 0.3]) k.slab("stained", x - 0.05, x + 0.05, HOLD, DECK - 0.2, -56, 56, { bevel: 0, tint: 0xa8b0a8 });

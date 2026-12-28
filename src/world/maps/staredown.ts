@@ -50,9 +50,9 @@ function island(k: Kit) {
 const HOLE = [3.4, 9.3, 45.7, 47.3] as const;
 function terrace(k: Kit) {
   const m = paint("blocks", plan.by(0xd0daea, 0xdcd0c8)), X = 13, [z0, z1] = [39.4, 47.8], f: Face = { k, side: "z-", at: z0 };
-  for (const [a, b, c, d] of around([-X, X, z0, z1], [[...HOLE]])) k.slab("cobble", a, b, -0.45, 0, c, d, { bevel: 0, tint: 0xd6deec });
+  for (const [a, b, c, d] of around([-X, X, z0, z1], [[...HOLE]])) k.slab("cobble", a, b, -0.45, 0, c, d, { bevel: 0, tint: 0xd6deec, draw: { max: [0, 0.008, 0] } });
   k.wall(m.surf, "x", z0 + 0.35, -X, X, LOW - 0.4, -0.44, 0.7, [{ at: cx(39.6), w: 2.8, h: 2.9, sill: 0.4 }, { at: -7.6, w: 2.2, h: 1.7, sill: 1.35 }, { at: 7.8, w: 2.2, h: 1.7, sill: 1.35 }], { tint: m.tint }); k.wall(m.surf, "x", z1 + 0.2, -X, X, LOW - 0.4, -0.44, 0.4, [], { tint: m.tint }); for (const s of [-1, 1]) k.wall(m.surf, "z", s * (X - 0.35), z0, z1 + 0.3, LOW - 0.4, -0.44, 0.7, [], { tint: m.tint });
-  gateway(f, cx(39.6), LOW, 2.8, 2.9); k.slab("slab", -X, X, LOW - 0.4, LOW, z0, z1, { bevel: 0, tint: 0xf0e4d8 });
+  gateway(f, cx(39.6), LOW, 2.8, 2.9); k.slab("slab", -X, X, LOW - 0.4, LOW, z0, z1, { bevel: 0, tint: 0xf0e4d8, draw: { min: [0.01, 0, 0.01], max: [-0.01, 0.008, -0.01] } });
   // the wall goes on down, propped, till the cloud takes it
   k.slab(m.surf, -X, X, -32, LOW - 0.38, z0, z1 + 4, { bevel: 0, tint: m.tint }); for (const x of [-12, -6, 6, 12]) prism(k, m, "x", x - 0.9, x + 0.9, [[z0 + 0.1, -1.6], [z0 - 0.9, -7], [z0 - 1.5, -26], [z0 + 0.1, -26]]); k.slab("limewash", -X - 0.12, X + 0.12, -0.44, -0.2, z0 - 0.14, z0 + 0.1, { solid: false, tint: 0xe8dccb });
   for (const x of [-9, -4.6, 4.6]) column(k, x, LOW, 43.4, 0.34, -LOW - 0.45, { m: paint("sandstone", 0xf0e4d4) });
