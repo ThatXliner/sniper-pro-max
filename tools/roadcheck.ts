@@ -13,6 +13,7 @@ const paving = new Set<SurfaceId>(["asphalt", "tarmac", "cracked", "slab", "conc
 const terrain = new Set<SurfaceId>(["sand", "grit", "cracked", "gravel", "mud", "rubble", "grass", "meadow", "soil", "snow", "needles", "jungle", "leafLitter"]);
 const down = new Vector3(0, -1, 0);
 const forward = { down: new Set(["forward"]), take: () => false, axis: (_: string, to: string) => Number(to === "forward") } as unknown as Input;
+const run = { ...forward, down: new Set(["forward", "sprint"]) } as unknown as Input;
 const ground = (world: Collision, p: Vector3) => world.cast(p.clone().addScaledVector(down, -1.3), down, 2.6);
 const at = (p: Vector3) => p.toArray().map((v) => v.toFixed(2)).join(", ");
 
@@ -41,11 +42,11 @@ function perimeter({ pos, surface, solid }: Kit["soup"]) {
 }
 
 /** Holds forward until the player is standing on the far side or runs out of time. */
-export function walkAcross(world: Collision, edge: Vector3, inward: Vector3, direction: Vector3, start: Vector3, goalY: number) {
+export function walkAcross(world: Collision, edge: Vector3, inward: Vector3, direction: Vector3, start: Vector3, goalY: number, sprint = false) {
   const player = new Player(world);
   player.place(start, Math.atan2(-direction.x, -direction.z), 0);
   for (let frame = 0; frame < 72; frame++) {
-    player.update(1 / 60, forward, 0, 1);
+    player.update(1 / 60, sprint ? run : forward, 0, 1);
     const depth = (player.pos.x - edge.x) * inward.x + (player.pos.z - edge.z) * inward.z;
     if (depth > BODY_RADIUS && player.grounded && player.pos.y > goalY - 0.12) return { crossed: true, player };
   }

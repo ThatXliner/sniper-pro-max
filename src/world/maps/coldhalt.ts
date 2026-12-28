@@ -2,7 +2,7 @@ import type { Kit, MapPlan } from "../kit";
 import { building, STYLES, type Built, type Style } from "../parts/buildings";
 import { beam, IRON, paint, pole, prism, STONE, type Face, type V3 } from "../parts/forms";
 import { pine } from "../parts/green";
-import { ground, noise } from "../parts/ground";
+import { ground, mix, noise, smooth } from "../parts/ground";
 import { item, pendant } from "../parts/inside";
 import { lit } from "../parts/moods";
 import { Plan } from "../parts/plan";
@@ -19,8 +19,27 @@ import { bank, drift, icicles, patch, sledge, snowGable, snowHip } from "./thini
  * Ways over: the forecourt lane behind the station, the long platform, the seats of the passenger train, both trains' roofs, the gap between them, the goods dock and shed, and the track through the pines.
  */
 const plan = new Plan("mirror"), DOCK = 1.2, SIDE = 30, END = 57;
+const rampFoot = 0.01;
+const platformRamps = [
+  { x: -9.4, foot: 43.6, head: 38, width: 6.3 },
+  { x: 7.8, foot: 29, head: 24, width: 3.1 },
+];
 
-const land = ground({ x: [-SIDE, SIDE], z: [-END, END], step: 2, s: "snow", height: (x, z) => (Math.abs(x) > 22 ? (noise(x / 5, z / 7) - 0.35) * 0.5 * Math.min(1, (Math.abs(x) - 22) / 3) : 0), rim: { h: 12, w: 20 }, steep: "greyRock", beyond: 110 });
+function snowHeight(x: number, z: number) {
+  const end = Math.abs(z);
+  let y = (noise(x / 5, z / 7) - 0.35) * 0.5 * Math.max(0, Math.min(1, (Math.abs(x) - 22) / 3));
+  for (const approach of platformRamps) {
+    const side = Math.abs(x - approach.x) - approach.width / 2;
+    if (end < approach.head || end > approach.foot || side >= 2.7) continue;
+    const rise = (approach.foot - end) / (approach.foot - approach.head);
+    // Pack snow under the slab and let it fall away across the shoulder.
+    const shoulder = (mix(rampFoot, DOCK, rise) - 0.05) * (1 - smooth(1, 2.7, side));
+    y = Math.max(y, shoulder);
+  }
+  return y;
+}
+
+const land = ground({ x: [-SIDE, SIDE], z: [-END, END], step: 2, s: "snow", height: snowHeight, rim: { h: 12, w: 20 }, steep: "greyRock", beyond: 110 });
 
 function half(k: Kit) { platforms(k); const p = pub(k), b = box(k); yard(k); woods(k); gantry(k); fights(p, b); }
 
@@ -30,7 +49,9 @@ function platforms(k: Kit) {
   edge(-21, -6.25, 0, 20); edge(-12.6, -6.25, 20, 38); edge(6.25, 22.6, 0, 18); edge(6.25, 9.4, 18, 24);
   // white line, and a stone lip over the rails
   for (const [s, z1] of [[-1, 38], [1, 24]] as const) { k.slab("limewash", Math.min(s * 6.25, s * 6.75), Math.max(s * 6.25, s * 6.75), DOCK - 0.1, DOCK + 0.014, 0, z1, { bevel: 0, tint: STONE }); k.slab("limewash", Math.min(s * 7, s * 7.12), Math.max(s * 7, s * 7.12), DOCK, DOCK + 0.016, 0, z1, { solid: false, bevel: 0, tint: 0xf6d060 }); }
-  ramp(k, [-9.4, 0.01, 43.6], [-9.4, DOCK, 38], 6.3, { m: top, cleats: false, thick: 0.5 }); ramp(k, [7.8, 0.01, 29], [7.8, DOCK, 24], 3.1, { m: top, cleats: false, thick: 0.5 }); ramp(k, [16.5, 0.01, 23], [16.5, DOCK, 18], 4, { cleats: true, m: paint("woodLight", 0xc8b498) });
+  for (const { x, foot, head, width } of platformRamps)
+    ramp(k, [x, rampFoot, foot], [x, DOCK, head], width, { m: top, cleats: false, thick: 0.5 });
+  ramp(k, [16.5, rampFoot, 23], [16.5, DOCK, 18], 4, { cleats: true, m: paint("woodLight", 0xc8b498) });
   stairs(k, -22.7, 0, 17, "x+", 3, DOCK, { m: paint("blocks", 0xe0dcd8), rails: [1, -1], rail: "iron" });
   // swept paths between heaps
   for (let i = 0; i < 9; i++) patch(k, k.rand(-12, -10.4), DOCK + i * 0.001, 22.4 + i * 2.6, k.rand(0.6, 1), k.rand(1, 1.6)); for (const [x, z] of [[-18, 18.4], [-15, 16.4], [-19.6, 15.4], [9.6, 16.4], [13.6, 16.8], [20, 16.6], [8.4, 9]] as const) patch(k, x, DOCK, z, k.rand(0.9, 1.6), k.rand(0.7, 1.2));
@@ -72,7 +93,7 @@ function yard(k: Kit) {
   for (const x of [-4.4, 4.4]) { k.slab("wood", x - 0.6, x + 0.6, 0, 0.26, 45.6, 48.4, { bevel: 0.02, tint: 0xa89078 }); for (const e of [-1, 1]) prism(k, paint("wood", 0xa89078), "z", 45.6, 48.4, [[x + e * 0.8, 0.26], [x + e * 1.9, 0.02], [x + e * 0.8, 0]]); }
   // west: the lane behind the station
   fence(k, land, [[-28.6, 4], [-28.6, 20]], { kind: "rail" }); fence(k, land, [[-28.8, 27], [-28.8, 42]], { kind: "rail" }); bank(k, [-24.6, 9.4], [-22.2, 9]); bank(k, [-27.8, 23.4], [-25.2, 23]); bank(k, [-24.2, 37], [-22.8, 38.6]); k.prop("covered_car", -26.4, 0, 14.4, 0.1); k.dome("snow", -26.4, 1.2, 14, 0.85, 0.2, 0xffffff, false); sledge(k, -24.4, 0, 28.4, 0.3, "wood"); lampPost(k, [-23, 0, 21.6], 0, { kind: "old", on: true, power: 14 }); for (let i = 0; i < 9; i++) k.cyl("bark", -22.9 + (i % 5) * 0.02, 0.12 + Math.floor(i / 4) * 0.2, 1 + (i % 4) * 0.24 + (i > 3 ? 0.1 : 0), 0.11, 0.11, 1.2, 7, { roll: Math.PI / 2, solid: false, tint: 0xd8b898 });
-  bank(k, [-17.6, 21.6], [-15, 22]); barrels(k, [-20.6, 0, 22.4], 3, true); item(k, "bench", -17.8, 0, 35.7, 0); sledge(k, -15.4, 0, 38.8, 1.2, "sacks"); bank(k, [-18, 40.4], [-14.8, 40]); snowman(k, -20, 39.4, plan.by(0xc84a34, 0x3f7a9c));
+  bank(k, [-17.6, 21.6], [-15, 22]); barrels(k, [-20.6, 0, 22.4], 3, true); item(k, "bench", -17.8, 0, 35.7, 0); sledge(k, -17.4, 0, 38.8, 1.2, "sacks"); bank(k, [-18, 40.4], [-14.8, 40]); snowman(k, -20, 39.4, plan.by(0xc84a34, 0x3f7a9c));
   // east: timber, coal and the water tower
   tank(k, 20.4, 0, 27.6, { r: 2, high: 2.4, legs: 4.4 }); k.slab("snow", 19.3, 21.5, 7.6, 7.72, 26.6, 28.6, { solid: false, bevel: 0.06 }); logs(k, 24.6, 6, 5.4, 4); logs(k, 19, 34.2, 4.6, 3); crates(k, [12.4, 0, 21.4], 0.4, 6); bank(k, [17, 29.4], [18.6, 31.2]); bank(k, [22.6, 20.6], [25, 20.2]); bank(k, [11, 25], [13.4, 25.4]); bank(k, [9.4, 41.2], [12.2, 41]); bank(k, [24, 36.4], [26.4, 36.8]); silo(k, 25.8, 0, 14.6, 1.5, 4.6, 0xc8d0cc); campfire(k, [16, 0.05, 41.6], true); for (const [x, yaw] of [[14.2, Math.PI / 2], [17.8, -Math.PI / 2]] as const) bench(k, [x, 0, 41.6], yaw); sledge(k, 13.4, 0, 45, 2.2, "wood"); k.box("rubble", 21.6, -0.1, 22.6, 3, 0.9, 2, { tint: 0x4a4a50, bevel: 0.2 }); drift(k, 21.6, 0.72, 22.6, 1.1, 0.18);
   poles(k, land, [[-24.6, 0], [-24.6, 26], [-23.6, 50]], { h: 7.5 }); patch(k, 0, 0.02, 47, 2, 3); for (const x of [-26, -10, 10, 18, 26]) drift(k, x, 0, 55, k.rand(1.2, 2.2), 0.4);
