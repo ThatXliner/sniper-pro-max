@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { carveHop, downhill, hops, rig, slide, spend } from "../tools/core";
+import { SLIDE_START } from "../src/game/core";
+import { SPRINT } from "../src/game/player";
+import { chain } from "../tools/hop";
+import { airSlide, carveHop, downhill, hops, pfChain, rig, slide, spend, superJump } from "../tools/core";
 
 describe("Core physics", () => {
   test("only contact slows you: the air keeps your speed, a slide rubs a little off, the ground a lot", () => {
@@ -31,16 +34,17 @@ describe("Core physics", () => {
     const s = slide("core"); expect(s.start).toBeGreaterThan(11); expect(s.seconds).toBeGreaterThan(0.5); expect(s.seconds).toBeLessThan(2);
     const d = downhill("core", 10); expect(d.at).toBe("slide"); expect(d.end).toBeGreaterThan(d.start);
   });
-  test("tucking redirects the fall on contact, with more speed from a harder landing", () => {
+  test("tucking above slide speed redirects the fall on contact, with more speed from a harder landing", () => {
+    const fast = SLIDE_START + 0.3;
     const land = (fall: number, tuck: boolean) => {
       const { p, tap, step } = rig("core");
       p.pos.y = 0.5;
-      p.vel.set(0, -fall, -11);
+      p.vel.set(0, -fall, -fast);
       p.move = { at: "air", since: 0.3, dived: false };
       if (tuck) tap("slide");
       step();
       expect(p.airborne).toBe(true);
-      expect(p.speed).toBeCloseTo(11, 5);
+      expect(p.speed).toBeCloseTo(fast, 5);
       for (let n = 0; p.airborne && n < 60; n++) step();
       expect(p.grounded).toBe(true);
       return p.speed;
@@ -67,5 +71,33 @@ describe("Core physics", () => {
     }
     const { p, down, tap, step } = rig("core"); down.add("forward").add("sprint"); step(60); tap("jump"); step(); while (p.vel.y > 0.5) step(); tap("dive"); step();
     while (!p.landsWithin(0.05)) step(); tap("jump"); for (let n = 0; n < 30; n++) step(); expect(p.prone).toBe(true); expect(p.airborne).toBe(false);
+  });
+  test("a slide pressed in the air starts at slide speed there, so the earlier you press it the further you go", () => {
+    const at = [0.03, 0.15, 0.3].map((t) => airSlide("core", t).landed), never = airSlide("core", null).landed;
+    expect(at[0]!).toBeGreaterThan(at[1]! + 0.3); expect(at[1]!).toBeGreaterThan(at[2]! + 0.3); expect(at[2]!).toBeGreaterThan(never);
+  });
+  test("sprint pressed in the air does nothing: a slide pressed in the air still lands you in one", () => {
+    const { p, down, tap, step } = rig("core"); down.add("forward").add("sprint"); step(60); tap("jump"); step(3); tap("slide"); step(); tap("sprint"); step();
+    expect(p.sliding).toBe(true); let slid = false; p.onEvent = (e) => { if (e === "slide") slid = true; }; for (let n = 0; p.airborne && n < 120; n++) step(); expect(slid).toBe(true);
+  });
+  test("in the Phantom Forces chain, sprint pressed as you touch down keeps the most speed, and every moment later loses some", () => {
+    const at = [0, 0.1, 0.2].map((t) => pfChain("core", t)), never = pfChain("core", null);
+    for (let i = 1; i < at.length; i++) expect(at[i - 1]!).toBeGreaterThan(at[i]! + 0.3);
+    expect(at[0]!).toBeGreaterThan(never + 1);
+  });
+  test("in the Phantom Forces chain, a slide pressed right after the jump beats one pressed late", () => {
+    expect(pfChain("core", 0)).toBeGreaterThan(pfChain("core", 0, { slideAt: 0.25 }) + 0.2);
+  });
+  test("the Phantom Forces chain goes about as fast as Current's chain, and no faster", () => {
+    const pf = pfChain("core", 0), c = chain(6, 60), current = c.metres / c.seconds;
+    expect(pf).toBeGreaterThan(current - 1); expect(pf).toBeLessThan(current + 0.5);
+  });
+  test("after a super jump, sprint pressed as you land stands you up running instead of stopping you", () => {
+    const up = superJump("core", 0), flat = superJump("core", null);
+    expect(up.speed).toBeGreaterThan(SPRINT * 0.95); expect(flat.speed).toBe(0); expect(up.second - up.landed).toBeGreaterThan(flat.second - flat.landed + 4);
+  });
+  test("a dive in the air sends you the way you're holding, so turned round it takes you back the way you came", () => {
+    const back = superJump("core", null, { back: true }), ahead = superJump("core", null);
+    expect(ahead.landed).toBeGreaterThan(2); expect(back.landed).toBeLessThan(-1);
   });
 });

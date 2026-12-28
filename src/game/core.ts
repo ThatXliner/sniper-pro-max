@@ -2,8 +2,9 @@
  * Core physics: one small set of rules for the ground, a slide and the air, so the moves come out of how they meet instead of a rule each.
  * - The ground grips at running speed and lets faster movement coast. Sliding trades grip for momentum, and slopes can carry a slide as fast as normal slide speed.
  * - The air only adds speed along your input and up to a cap, so turning through a strafe builds speed.
- * - Tucking prepares a low landing. A low landing redirects some of the fall along the ground, with less room to gain as you approach the cap.
- * - Each stance has its own grip. Lying flat grips hardest, so a dive puts you down and stops you, and only a slide turns a fall into speed.
+ * - A slide starts you at slide speed wherever you press it, the air included, so the sooner in a jump the further it carries. Pressed in the air it also tucks you for a low landing, which redirects some of the fall along the ground, with less room to gain as you approach the cap.
+ * - A slide rubs harder than running coasts, so standing up out of one sooner keeps more speed.
+ * - Each stance has its own grip. Lying flat grips hardest, so a dive puts you down and stops you, and only a slide turns a fall into speed. A dive in the air turns your speed the way you're holding.
  * It's a trial against the current rules: Player uses it when `physics` is "core". `bun tools/core.ts` measures it.
  */
 import type * as THREE from "three";

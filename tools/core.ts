@@ -21,13 +21,13 @@ function floor(tilt = 0) {
 }
 const FLAT = floor();
 
-export function rig(physics: Physics, world = FLAT, stamina: "on" | "off" = "on") {
+export function rig(physics: Physics, world = FLAT, stamina: "on" | "off" = "on", hz = HZ) {
   const p = new Player(world), down = new Set<Action>(), hit = new Set<Action>();
   const input = { down, take: (a: Action) => hit.delete(a), axis: (n: Action, q: Action) => Number(down.has(q)) - Number(down.has(n)) } as unknown as Input;
   p.legs = "flow"; p.physics = physics; p.paced = stamina === "off";
   p.place(new THREE.Vector3(0, 0, 150), 0, 0);
   const tap = (a: Action) => { hit.add(a); };
-  const step = (n = 1) => { for (let i = 0; i < n; i++) p.update(DT, input, 0, 1); };
+  const step = (n = 1) => { for (let i = 0; i < n; i++) p.update(1 / hz, input, 0, 1); };
   return { p, down, tap, step };
 }
 
@@ -126,6 +126,41 @@ export function downhill(physics: Physics, deg: number, seconds = 2) {
   return { run, start, end: p.speed, at: p.move.at };
 }
 
+/** Runs `step` until you touch down, at most `max` frames. True when you did. */
+function land(p: Player, step: (n?: number) => void, max = HZ * 3) { for (let n = 0; p.airborne && n < max; n++) step(); return !p.airborne; }
+
+/**
+ * Phantom Forces' chain, on the rhythm read off the PF guide's key overlay: from a sprint, jump, press slide `slideAt` s later, let go of sprint `release` s after the jump,
+ * press it again `shift` s after touching down (or never, with null), and run `run` s from there before the next jump. Average speed over the ground across `links` jumps.
+ */
+export function pfChain(physics: Physics, shift: number | null, { slideAt = 0.06, release = 0.35, run = 0.6, links = 6, hz = HZ } = {}) {
+  const { p, down, tap, step } = rig(physics, FLAT, "on", hz), dt = 1 / hz; down.add("forward").add("sprint"); step(hz);
+  const from = p.pos.clone(); let frames = 0; const go = () => { step(); frames++; };
+  for (let i = 0; i < links; i++) {
+    tap("jump"); go();
+    for (let f = 1; p.airborne && f < hz * 3; f++) { if (f === Math.round(slideAt * hz)) tap("slide"); if (f === Math.round(release * hz)) down.delete("sprint"); go(); }
+    const press = shift === null ? 0 : Math.round(shift * hz), end = press + Math.round(run * hz);
+    for (let f = 0; f < end; f++) { if (f === press && shift !== null) { down.add("sprint"); tap("sprint"); } go(); }
+    down.add("sprint");
+  }
+  return Math.hypot(p.pos.x - from.x, p.pos.z - from.z) / (frames * dt);
+}
+
+/** From a sprint, jump and press slide `at` s into the air, or never with null. How far you got along the ground by touchdown, and by a second after the jump. */
+export function airSlide(physics: Physics, at: number | null) {
+  const { p, down, tap, step } = rig(physics); down.add("forward").add("sprint"); step(HZ); const z = p.pos.z; tap("jump"); let n = 0;
+  for (; p.airborne || n === 0; n++) { if (at !== null && n === Math.round(at * HZ)) tap("slide"); step(); }
+  const landed = z - p.pos.z; step(HZ - n); return { landed, second: z - p.pos.z };
+}
+
+/** From a sprint, jump and dive `dive` s in. If `back`, turn round just before the dive, still holding forward. Press sprint `shift` s after touching down, or never with null. How far you went along your first heading by touchdown, and a second after it. */
+export function superJump(physics: Physics, shift: number | null, { dive = 0.17, back = false } = {}) {
+  const { p, down, tap, step } = rig(physics); down.add("forward").add("sprint"); step(HZ); const z = p.pos.z; tap("jump");
+  step(Math.round(dive * HZ)); if (back) p.yaw += Math.PI; tap("dive"); land(p, step); const landed = z - p.pos.z;
+  for (let f = 0; f < HZ; f++) { if (shift !== null && f === Math.round(shift * HZ)) tap("sprint"); step(); }
+  return { landed, second: z - p.pos.z, speed: p.speed };
+}
+
 if (import.meta.main) {
   const f = (n: number) => n.toFixed(1), both = ["current", "core"] as const;
   console.log("Flow legs. Speeds in m/s, heights and distances in metres.\n");
@@ -145,6 +180,12 @@ if (import.meta.main) {
   for (const ph of both) { const s = sling(ph); console.log(`${ph.padEnd(7)} leaves at ${f(s.off)}, flies ${f(s.flown)} m, ${f(s.total)} m from where it hooked`); }
   console.log("\nSlide, jump, tap sprint: speed just after");
   for (const ph of both) console.log(`${ph.padEnd(7)} no tap ${f(shift(ph, null))}, tap at 0.1 s ${f(shift(ph, 0.1))}`);
+  console.log("\nPhantom Forces chain on the guide's rhythm (jump, slide, let go of sprint in the air, press it after touching down, run, again): average m/s");
+  for (const hz of [60, 144]) for (const ph of both) console.log(`${String(hz).padStart(3)} Hz ${ph.padEnd(7)} on time ${f(pfChain(ph, 0, { hz }))}, late slide ${f(pfChain(ph, 0, { slideAt: 0.25, hz }))}, sprint pressed after ${[0.05, 0.1, 0.2, 0.4].map((t) => `${t * 1000} ms ${f(pfChain(ph, t, { hz }))}`).join(", ")}, never ${f(pfChain(ph, null, { hz }))}`);
+  console.log("\nSprint jump, slide pressed in the air: metres by touchdown | a second after the jump");
+  for (const ph of both) console.log(`${ph.padEnd(7)} never ${f(airSlide(ph, null).landed)} | ${[0.03, 0.1, 0.2, 0.3, 0.4].map((t) => { const a = airSlide(ph, t); return `${t}s ${f(a.landed)}|${f(a.second)}`; }).join("  ")}`);
+  console.log("\nSuper jump, then sprint on landing: metres a second after touchdown, speed then");
+  for (const ph of both) console.log(`${ph.padEnd(7)} ${[null, 0, 0.1].map((t) => { const j = superJump(ph, t); return `${t === null ? "no press" : `${t * 1000} ms`} ${f(j.second - j.landed)} m at ${f(j.speed)}`; }).join("  ")}   backwards: ${f(superJump(ph, 0, { back: true }).landed)} m along the run by touchdown`);
   console.log("\nSlide down a slope, sprint let go: speed at the start and 2 s on");
   for (const deg of [5, 10, 20]) for (const ph of both) { const d = downhill(ph, deg); console.log(`${String(deg).padStart(2)}° ${ph.padEnd(7)} run ${f(d.run)}, slide ${f(d.start)} → ${f(d.end)} (${d.at})`); }
   if (!process.argv.includes("--quick")) {

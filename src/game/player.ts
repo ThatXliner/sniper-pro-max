@@ -145,8 +145,7 @@ export class Player {
       if (m.at === "slide") this.move = { at: "ground" };
       // you only get up off the floor: once you've dived you stay flat until you land
       if (this.grounded) this.flat = false;
-      if (this.core) { if (m.at === "air") this.slideNext = false; }
-      else if (m.at === "air" && this.slideNext) m.up = true;
+      if (!this.core && m.at === "air" && this.slideNext) m.up = true;
       if (!this.core && m.at === "air" && m.slid && m.since < 0.45) { m.slid = false; const s = this.speed, to = Math.max(s, Math.min(TOP * mobility, s + KICK)); if (s > 0.1) { this.vel.x *= to / s; this.vel.z *= to / s; } }
     }
     if (this.tireless) this.stamina = 1; else if (this.paced) this.stamina = Math.min(1, this.stamina + dt / this.wait); else if ((this.rest -= dt) <= 0) this.stamina = Math.min(1, this.stamina + REFILL * this.fresh * dt);
@@ -159,7 +158,7 @@ export class Player {
   }
 
   private lowTap(wish: THREE.Vector3, mob: number) {
-    if (this.move.at === "air" && this.core) this.coreTuck();
+    if (this.move.at === "air" && this.core) this.coreTuck(wish, mob);
     else if (this.move.at === "air") {
       if (this.slideNext) return; this.slideNext = true; const { vel, move } = this, s = this.speed; if (move.dived || s <= RUNUP * mob || !this.spend(PUSH_COST)) return;
       const to = Math.max(s, Math.min(TOP * mob, Math.max(SLIDE * mob, s + PUSH))), held = vel.x * wish.x + vel.z * wish.z > 0; move.pushed = true; this.onEvent("tuck", 1);
@@ -377,36 +376,43 @@ export class Player {
     const { pos, vel } = this; if (vel.y >= 0) return false;
     return !!this.world.cast(new THREE.Vector3(pos.x, pos.y + 0.1, pos.z), DOWN, 0.1 - vel.y * t + 0.5 * G * this.gravity * t * t);
   }
-  private coreTuck() {
+  /** A slide in the air starts like one on the floor, from a run-up, and you land in it. */
+  private coreTuck(wish: THREE.Vector3, mob: number) {
     if (this.slideNext || this.flat) return;
+    if (Math.max(this.pace, this.speed) > RUNUP * mob) this.slideSpeed(wish, mob, 0);
     this.slideNext = true;
     this.onEvent("tuck", 1);
   }
 
   /** A slide keeps the way you're going and redirects part of a landing's fall. */
   private coreSlide(wish: THREE.Vector3, mob: number, fall = 0) {
+    const boosted = this.slideSpeed(wish, mob, fall);
+    this.crouched = this.slideNext = false;
+    this.move = { at: "slide", since: 0 };
+    this.onEvent("slide", boosted ? 1 : 0.5);
+  }
+  /** A slide starts you at slide speed if you're slower, and a landing in one turns part of the fall into speed. Each is paid for in stamina. It goes the way you're going, or along `wish` from a stop. True when it sped you up. */
+  private slideSpeed(wish: THREE.Vector3, mob: number, fall: number) {
     const { vel } = this, s = this.speed, start = SLIDE_START * mob;
     const carried = carryLanding(s, fall, LAND_TOP * mob);
     let to = s;
     if (s < start && this.spend(SLIDE_COST)) to = Math.max(start, carried);
     else if (carried > s && this.spend(LAND_COST)) to = carried;
-    if (to > s) {
-      const d = s > 0.5 ? new THREE.Vector3(vel.x / s, 0, vel.z / s) : wish;
-      vel.x = d.x * to;
-      vel.z = d.z * to;
-    }
-    this.crouched = this.slideNext = false;
-    this.move = { at: "slide", since: 0 };
-    this.onEvent("slide", to > s ? 1 : 0.5);
+    if (to <= s) return false;
+    const d = s > 0.5 ? new THREE.Vector3(vel.x / s, 0, vel.z / s) : wish;
+    vel.x = d.x * to;
+    vel.z = d.z * to;
+    return true;
   }
 
-  /** A dive lays you flat. On the floor that's all it does, and lying flat stops you. In the air it also throws you up again, from wherever you are, and you land flat. */
+  /** A dive lays you flat. On the floor that's all it does, and lying flat stops you. In the air it also throws you up again, from wherever you are, turns your speed the way you're holding, and you land flat. */
   private coreDive(wish: THREE.Vector3) {
     const m = this.move;
     if (this.flat) return;
     if (m.at === "ground" || m.at === "slide") { this.lieDown(); this.move = { at: "ground" }; this.onEvent("dive", 1); return; }
     if (m.at !== "air" || wish.lengthSq() === 0) return;
-    if (m.dived || !this.spend(DIVE_COST)) return this.coreTuck();
+    if (m.dived || !this.spend(DIVE_COST)) return this.coreTuck(wish, this.mob);
+    const s = this.speed; this.vel.x = wish.x * s; this.vel.z = wish.z * s;
     this.vel.y = Math.max(this.vel.y, JUMP * 0.95);
     this.lieDown(); this.move = { at: "air", since: m.since, dived: true }; this.onEvent("dive", 1);
   }
