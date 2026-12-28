@@ -3,7 +3,7 @@ import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 import { balcony, mass, STYLES, type Style } from "../../parts/buildings";
 import { beam, IRON, on, paint, pole, prism, spot, STONE, type Face, type Paint, type Rect, type V2, type V3 } from "../../parts/forms";
-import { instead, luck, near, seen } from "../../parts/hand";
+import { instead, luck, near } from "../../parts/hand";
 import { crock } from "../../parts/odds";
 import { colonnade } from "../../parts/masonry";
 import { tank } from "../../parts/steel";
@@ -39,14 +39,18 @@ export function across(k: Kit, [x0, x1, z0, z1]: Rect, y: number, south: boolean
 export function turret(k: Kit, x: number, y: number, z: number, r: number, high: number, wall: Paint, cone: Paint) {
   const trim = paint("limewash", STONE); k.cyl(trim.surf, x, y - 0.9, z, 0.35, r, 0.9, 20, { tint: trim.tint }); k.cyl(wall.surf, x, y, z, r, r, high, 20, { tint: wall.tint }); for (const h of [0, 3.4, high - 0.3]) { const ring = (g: Kit, v: number) => g.cyl(trim.surf, x, v, z, r + 0.12, r + 0.12, 0.2, 20, { solid: false, tint: trim.tint }); if (h) ring(k, y + h); else /* a hair lower than the wall it goes round */ instead(k, () => ring(k, y), (g) => ring(g, y - 0.012)); }
   k.cyl(cone.surf, x, y + high, z, r + 0.4, 0.05, r * 2.1, 20, { tint: cone.tint }); k.cyl("enamel", x, y + high + r * 2.1 - 0.1, z, 0.03, 0.02, 1.1, 6, { solid: false, tint: 0xd8b04a });
-  for (let h = 0.75; h < high - 1.8; h += 3.4) for (let i = 0; i < 5; i++) { const a = -Math.PI * (0.9 - i * 0.2), c = Math.cos(a), s = Math.sin(a); const lit = (g: Kit, surf: "limewash" | "pane", w: number, e: number, d: number, t: number) => g.box(surf, x + c * (r * 0.985 + d), y + h + (1.86 - e) / 2, z + s * (r * 0.985 + d), w, e, 0.08, { yaw: Math.PI / 2 - a, solid: false, bevel: 0, tint: t }); lit(k, "limewash", 0.86, 1.86, 0, STONE);
-    /* the glass lies in the frame, not on it */ instead(k, () => lit(k, "pane", 0.62, 1.6, 0.05, 0xffffff), (g) => flat(g, "pane", ([[0.31, 0], [-0.31, 0], [-0.31, 1.6], [0.31, 1.6]] as V2[]).map(([u, v]): V3 => [x + c * (r * 0.985 + 0.046) - s * u, y + h + 0.13 + v, z + s * (r * 0.985 + 0.046) + c * u]), 0xffffff, false)); seen(k, (g) => sash(g, [x + c * r * 0.985, y + h + 0.13, z + s * r * 0.985], a, Math.round(h) + i)); }
+  for (let h = 0.75; h < high - 1.8; h += 3.4) for (let i = 0; i < 5; i++) { const a = -Math.PI * (0.9 - i * 0.2), c = Math.cos(a), s = Math.sin(a), R = r * 0.985;
+    instead(k, () => { for (const [surf, w, e, d, t] of [["limewash", 0.86, 1.86, 0, STONE], ["pane", 0.62, 1.6, 0.05, 0xffffff]] as const) k.box(surf, x + c * (R + d), y + h + (1.86 - e) / 2, z + s * (R + d), w, e, 0.08, { yaw: Math.PI / 2 - a, solid: false, bevel: 0, tint: t }); }, (g) => sash(g, [x + c * R, y + h + 0.13, z + s * R], a, Math.round(h) + i)); }
 }
-/** What makes a dark pane a window: bars, a sill with a pot on it, and curtains somebody drew. `a` is the way it looks. */
+/** A window in a turret: a stone frame, glass between curtains somebody drew, bars, and a sill with a pot on it. Nothing's drawn behind anything else, and it's all one stone wash, since paint costs more to draw than its wall does. `p` is the foot of the glass and `a` is the way it looks. */
 function sash(g: Kit, p: V3, a: number, n: number) {
-  const l = luck(p, n), c = Math.cos(a), s = Math.sin(a), at = (u: number, v: number, o: number): V3 => [p[0] + c * (0.047 + o) - s * u, p[1] + v, p[2] + s * (0.047 + o) + c * u], quad = (surf: "limewash" | "cloth" | "paint", u0: number, u1: number, v0: number, v1: number, o: number, t: number) => flat(g, surf, [at(u1, v0, o), at(u0, v0, o), at(u0, v1, o), at(u1, v1, o)], t, false), W = 0.31, H = 1.6;
-  for (const e of [-1, 1]) if (!l.one(5)) { const w = l(0.08, 0.22), t = near(l, 0xd8c0a0, 0.15); quad("cloth", e > 0 ? W - w : -W, e > 0 ? W : -W + w, 0.02, H, 0.006, t); } quad("paint", -0.016, 0.016, 0, H, 0.014, 0xe8dcc8); for (const v of [0.4, 0.8, 1.2]) quad("paint", -W, W, v - 0.014, v + 0.014 + (v === 0.8 ? 0.03 : 0), 0.013, 0xe8dcc8);
-  g.box("limewash", ...at(0, -0.15, -0.03), 0.84, 0.06, 0.13, { yaw: Math.PI / 2 - a, solid: false, bevel: 0, tint: STONE }); if (l.one(4)) crock(g, "planter", at(l(-0.2, 0.2), -0.09, -0.02), 0.045, 0.1, l, { seg: 7 });
+  const l = luck(p, n), c = Math.cos(a), s = Math.sin(a), W = 0.31, H = 1.6, E = 0.43, LO = -0.13, HI = 1.73, F = 0.046, at = (u: number, v: number, o: number): V3 => [p[0] + c * o - s * u, p[1] + v, p[2] + s * o + c * u];
+  const quad = (surf: "pane" | "limewash", u0: number, u1: number, v0: number, v1: number, tint: number, o = F) => flat(g, surf, [at(u1, v0, o), at(u0, v0, o), at(u0, v1, o), at(u1, v1, o)], tint, false);
+  for (const [u0, u1, v0, v1] of [[-E, -W, -0.09, HI], [W, E, -0.09, HI], [-W, W, H, HI], [-W, W, -0.09, 0]] as const) quad("limewash", u0, u1, v0, v1, STONE);
+  for (const e of [-E, E]) flat(g, "limewash", ([[-0.04, LO], [F, LO], [F, HI], [-0.04, HI]] as V2[]).map(([o, v]) => at(e, v, o))[e > 0 ? "slice" : "reverse"](), STONE, false); flat(g, "limewash", [at(E, HI, F), at(-E, HI, F), at(-E, HI, -0.04), at(E, HI, -0.04)], STONE, false);
+  const drawn = [-1, 1].map((e) => { if (l.one(5)) return 0; const w = l(0.08, 0.22), t = near(l, 0xd8c0a0, 0.15), m = w * l(0.4, 0.65), fold = shadeOf(t, 0.78); if (e < 0) { quad("limewash", -W, -W + m, 0, H, t); quad("limewash", -W + m, -W + w, 0, H, fold); } else { quad("limewash", W - m, W, 0, H, t); quad("limewash", W - w, W - m, 0, H, fold); } return w; }) as [number, number];
+  quad("pane", -W + drawn[0], W - drawn[1], 0, H, 0xffffff); quad("limewash", -0.016, 0.016, 0, H, 0xe8dcc8, 0.06); for (const v of [0.4, 0.8, 1.2]) quad("limewash", -W, W, v - 0.014, v + (v === 0.8 ? 0.044 : 0.014), 0xe8dcc8, 0.059);
+  g.box("limewash", ...at(0, -0.15, 0.017), 0.92, 0.06, 0.13, { yaw: Math.PI / 2 - a, solid: false, bevel: 0, tint: STONE }); if (l.one(4)) crock(g, "planter", at(l(-0.2, 0.2), -0.09, 0.027), 0.045, 0.1, l, { seg: 7 });
 }
 /** Four columns and a flat lid over a front door. The lid is a terrace under the first-floor windows. */
 export function portico(k: Kit, x: number, z: number, out: number, y: number, top: number, tint: number) {

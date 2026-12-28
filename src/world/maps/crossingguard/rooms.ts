@@ -1,7 +1,7 @@
 /** Inside the hotel and the bank: what's papered, panelled and hung on the walls, where it's come off, and what stands where people used to queue. */
 import { Kit } from "../../kit";
 import type { Built } from "../../parts/buildings";
-import { opposite, paint, pole, sign, spot, step, type Dir, type Face, type Gap, type Paint, type Rect, type V2, type V3 } from "../../parts/forms";
+import { opposite, paint, sign, spot, step, type Dir, type Face, type Gap, type Paint, type Rect, type V2, type V3 } from "../../parts/forms";
 import { lathe, luck, near, seen, turned, type Luck } from "../../parts/hand";
 import { propOf } from "../../props";
 import { item, poster } from "../../parts/inside";
@@ -12,10 +12,8 @@ import { flat } from "../../shapes";
 import { framed, put, words } from "./kerbside";
 import { strewn } from "./rubble";
 
-/** What the bank and the post office painted their panels, and the trim round them. */
+/** What the bank and the post office painted their office's panels, and the trim round them. */
 const COAT = [0x3c5a4c, 0x6a3430] as const, TRIM = 0x4a3024;
-/** Solid, and there for the light, but drawn by something else. */
-const felt = (k: Kit, make: (g: Kit) => void) => { const g = new Kit(); g.soup = k.soup; g.mirrored = k.mirrored; make(g); };
 /** Something solid added after the map's own dice were cast, so everything built later still lands where it did. */
 export function extra(k: Kit, make: (g: Kit) => void) { const g = new Kit(); g.batches = k.batches; g.soup = k.soup; g.props = k.props; g.lamps = k.lamps; g.mirrored = k.mirrored; make(g); }
 
@@ -83,11 +81,10 @@ export function runner(g: Kit, line: readonly V2[], y: number, wide: number, tin
   for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i]!, line[i + 1]!], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L, n = Math.max(2, Math.round(L / 0.8)), c = rgb(tint); for (const [lo, hi, hex, up] of [[-1, 1, 0xc8a050, 0.022], [-0.86, 0.86, tint, 0.028]] as const) { const base = hex === tint ? c : rgb(hex), P = [lo, 0, hi].map((s) => Array.from({ length: n + 1 }, (_, j): V3 => [mix(a[0], b[0], j / n) + (nx * wide * s) / 2, y + up + i * 0.002, mix(a[1], b[1], j / n) + (nz * wide * s) / 2])); skin(g, "cloth", P, { solid: false, soup: false, flip: true, tint: (p, j) => { const v = (p === 1 ? 0.6 : 0.95) * (0.85 + 0.3 * noise(j * 1.7, p + i * 5)); return [base[0] * v, base[1] * v, base[2] * v]; } }); } }
 }
 
-/** A counter people stand behind: `a` to `b` along z, its front toward `dir`. Solid. A bank's has painted panels and a marble top, which cost less to draw than boards when they fill the screen. */
-function desk(k: Kit, x: number, a: number, b: number, y: number, dir: 1 | -1, front: number, top: number, bank?: number) {
-  const m = (a + b) / 2, L = b - a; if (bank !== undefined) seen(k, (g) => { g.box("paint", x, y, m, 0.62, 1.02, L, { bevel: 0, tint: bank }); g.box("marbleRaw", x, y + 1.02, m, 0.78, 0.06, L + 0.12, { bevel: 0.015, tint: 0xf4ece0 }); });
-  (bank === undefined ? extra : felt)(k, (g) => { g.box("wood", x, y, m, 0.62, 1.02, L, { bevel: 0, tint: front }); g.box("wood", x, y + 1.02, m, 0.78, 0.06, L + 0.12, { bevel: 0.015, tint: top }); });
-  seen(k, (g) => { const l = luck([x, y, m], 3), trim = bank === undefined ? "wood" : "paint", rail = bank === undefined ? top : TRIM; for (const s of [1, -1] as const) { const f: Face = { k: g, side: s * dir > 0 ? "x+" : "x-", at: x + s * dir * 0.31 }, n = Math.round(L / 0.8); put(f, trim, m, y, L, 0.12, 0.03, near(l, bank === undefined ? front : TRIM, 0.1)); put(f, trim, m, y + 0.92, L, 0.08, 0.03, near(l, rail)); for (let i = 0; i <= n; i++) put(f, trim, mix(a + 0.04, b - 0.04, i / n), y + 0.12, 0.08, 0.8, 0.025, near(l, rail)); if (s < 0) for (let i = 0; i < n; i++) { const c = mix(a, b, (i + 0.5) / n); put(f, "wood", c, y + 0.66, 0.6, 0.2, 0.02 + (l.one(3) ? 0.14 : 0), near(l, 0xb88858)); } else if (bank === undefined) strip(f, "grime", a, b, y, 0.5, { tint: 0x1c140c, strength: 0.6, out: 0.032 }); } });
+/** A counter people stand behind: `a` to `b` along z, its front toward `dir`. Solid. */
+function desk(k: Kit, x: number, a: number, b: number, y: number, dir: 1 | -1, front: number, top: number) {
+  const m = (a + b) / 2, L = b - a; extra(k, (g) => { g.box("wood", x, y, m, 0.62, 1.02, L, { bevel: 0, tint: front }); g.box("wood", x, y + 1.02, m, 0.78, 0.06, L + 0.12, { bevel: 0.015, tint: top }); });
+  seen(k, (g) => { const l = luck([x, y, m], 3); for (const s of [1, -1] as const) { const f: Face = { k: g, side: s * dir > 0 ? "x+" : "x-", at: x + s * dir * 0.31 }, n = Math.round(L / 0.8); put(f, "wood", m, y, L, 0.12, 0.03, near(l, front, 0.1)); put(f, "wood", m, y + 0.92, L, 0.08, 0.03, near(l, top)); for (let i = 0; i <= n; i++) put(f, "wood", mix(a + 0.04, b - 0.04, i / n), y + 0.12, 0.08, 0.8, 0.025, near(l, top)); if (s < 0) for (let i = 0; i < n; i++) { const c = mix(a, b, (i + 0.5) / n); put(f, "wood", c, y + 0.66, 0.6, 0.2, 0.02 + (l.one(3) ? 0.14 : 0), near(l, 0xb88858)); } else strip(f, "grime", a, b, y, 0.5, { tint: 0x1c140c, strength: 0.6, out: 0.032 }); } });
 }
 const papers = (g: Kit, l: Luck, p: V3, n: number, spread: number) => { for (let i = 0; i < n; i++) { const a = l(0, 6), c = Math.cos(a), s = Math.sin(a), u = p[0] + l(-spread, spread) * 0.4, v = p[2] + l(-spread, spread); scrap(g, ([[-0.1, -0.14], [-0.1, 0.14], [0.1, 0.14], [0.1, -0.14]] as V2[]).map(([q, r]): V3 => [u + q * c - r * s, p[1] + 0.003 + i * 0.002, v + q * s + r * c]), near(l, l.pick([0xf0e8d4, 0xe8dcb8, 0xd8e0dc]))); } };
 
@@ -99,20 +96,6 @@ function reception(k: Kit, x0: number, z0: number, y: number, south: boolean) {
     // a bell nobody answers, the book, and tea gone cold
     lathe(g, "paint", [x + 0.12, T, a + 0.7], [[0.07, 0], [0.07, 0.012], [0.058, 0.03], [0.03, 0.062], [0.01, 0.068], [0.01, 0.085], [0, 0.088]], { seg: 11, tint: 0xd8b458 }); for (const s of [-1, 1]) g.box("limewash", x, T, a + 1.5 + s * 0.155, 0.4, 0.035, 0.3, { solid: false, bevel: 0, tint: 0xf0e6cc, pitch: s * -0.06 }); g.box("wood", x, T - 0.004, a + 1.5, 0.44, 0.016, 0.64, { solid: false, bevel: 0, tint: 0x5a2c24 }); mug(g, [x - 0.18, T, a + 2.1], l); posy(g, [x + 0.18, T, b - 0.35], l, 6); papers(g, l, [x, T, a + 2.45], 4, 0.25); cat(g, [x - 0.05, T, b - 0.75], 0.6, l);
     framed({ k: g, side: "x+", at: x0 }, l, a + 3.3, y + 1.25, 0.5, 0.72, south ? "dancing" : "pigeons", 0x7a5038); });
-}
-/** Tellers behind brass, a door in the wall that weighs more than the wall, and what was dropped on the way out of it. */
-function tellers(k: Kit, x: number, x1: number, y: number, south: boolean) {
-  const a = 10.7, b = 15.9, T = y + 1.08; desk(k, x, a, b, y, -1, south ? 0x7a5038 : 0x8a6244, 0xa87048, south ? COAT[0] : COAT[1]);
-  seen(k, (g) => { const l = luck([x, y, a], 7), B = 0xc09a50, brass = paint("paint", B);
-    for (let i = 0; i <= 3; i++) { const z = mix(a + 0.1, b - 0.1, i / 3); g.box("wood", x, T, z, 0.09, 0.92, 0.09, { solid: false, bevel: 0, tint: 0xa87048 }); lathe(g, "paint", [x, T + 0.92, z], [[0.04, 0], [0.055, 0.03], [0.04, 0.08], [0, 0.1]], { seg: 7, tint: B }); } g.box("wood", x, T + 0.84, (a + b) / 2, 0.07, 0.07, b - a - 0.2, { solid: false, bevel: 0, tint: 0xa87048 });
-    for (let i = 0; i < 3; i++) { const p = mix(a + 0.1, b - 0.1, i / 3), q = mix(a + 0.1, b - 0.1, (i + 1) / 3), m = (p + q) / 2; for (let j = 1; j < 14; j++) { const z = mix(p, q, j / 14), hole = Math.abs(z - m) < 0.27; if (i === 1 && j > 8 && j < 11) continue; pole(g, brass, [x, T + (hole ? 0.34 : 0), z], [x, T + 0.84, z], 0.009, false, 4); } pole(g, brass, [x, T + 0.34, m - 0.28], [x, T + 0.34, m + 0.28], 0.012, false, 5); for (const s of [-1, 1] as const) { const f: Face = { k: g, side: s < 0 ? "x-" : "x+", at: x + s * 0.03 }; put(f, "paint", m, T + 0.68, 0.62, 0.15, 0.015, 0x2a3c38); words(f, ["CLOSED", "NEXT", south ? "LOANS" : "PARCELS"][i]!, m, T + 0.755, 0.08, 0xf0e0b0, 0.018); } papers(g, l, [x, T, m], 3, 0.3); lathe(g, "wood", [x + 0.2, T, m + 0.42], [[0.03, 0], [0.032, 0.03], [0.012, 0.045], [0.02, 0.09], [0, 0.1]], { seg: 7, tint: 0x8a4a34 }); }
-    const f: Face = { k: g, side: "x-", at: x1 };
-    if (south) { // the vault
-      const c = 13.2, v = y + 1.18, disc = (r: number, d0: number, d: number, t: number, seg = 24) => lathe(g, "paint", [x1 - d0, v, c], [[r, 0], [r, d], [0, d]], { seg, roll: Math.PI / 2, tint: t }); put(f, "plating", c, y, 2.7, 2.42, 0.06, 0xb0aca4); disc(1.08, 0.04, 0.1, 0x6a6c6e); disc(0.96, 0.13, 0.1, 0x9a9c9c); disc(0.5, 0.22, 0.04, 0x74787a); for (let i = 0; i < 12; i++) { const t = (i / 12) * 6.283; lathe(g, "paint", [x1 - 0.22, v + Math.sin(t) * 0.8, c + Math.cos(t) * 0.8], [[0.05, 0], [0.045, 0.04], [0, 0.045]], { seg: 6, roll: Math.PI / 2, tint: B }); } for (let i = 0; i < 3; i++) { const t = (i / 3) * Math.PI + 0.3; pole(g, brass, [x1 - 0.36, v + Math.sin(t) * 0.36, c + Math.cos(t) * 0.36], [x1 - 0.36, v - Math.sin(t) * 0.36, c - Math.cos(t) * 0.36], 0.02, false, 6); } limb(g, "paint", Array.from({ length: 15 }, (_, i): V3 => { const t = (i / 14) * 6.283; return [x1 - 0.36, v + Math.sin(t) * 0.33, c + Math.cos(t) * 0.33]; }), () => 0.018, 5, { solid: false, soup: false, tint: B }); words({ k: g, side: "x-", at: x1 - 0.06 }, "STAFF ONLY", c, y + 2.33, 0.1, 0x3a3a38);
-      for (let i = 0; i < 40; i++) { const p: V3 = [l(x + 1, x1 - 0.5), y, l(11.4, 15.4)], t = l(0, 6), u = Math.cos(t), w = Math.sin(t); if (i % 3) lathe(g, "paint", [p[0], y + 0.012, p[2]], [[0.018, 0], [0.018, 0.004], [0, 0.004]], { seg: 6, tint: l.pick([B, 0xc8c8c0]) }); else scrap(g, ([[-0.075, -0.035], [-0.075, 0.035], [0.075, 0.035], [0.075, -0.035]] as V2[]).map(([q, r]): V3 => [p[0] + q * u - r * w, y + 0.015 + i * 0.0002, p[2] + q * w + r * u]), near(l, 0xa8c098)); } }
-    else { // the sorting office
-      put(f, "wood", 13.2, y + 0.7, 3.6, 1.62, 0.03, 0x6a4430); for (let i = 0; i <= 9; i++) put(f, "wood", 11.4 + i * 0.4, y + 0.7, 0.025, 1.62, 0.24, near(l, 0xa87850)); for (let j = 0; j <= 5; j++) put(f, "wood", 13.2, y + 0.7 + j * 0.32, 3.62, 0.025, 0.25, near(l, 0xa87850)); for (let i = 0; i < 9; i++) for (let j = 0; j < 5; j++) if (!l.one(3)) put(f, "limewash", 11.6 + i * 0.4 + l(-0.06, 0.06), y + 0.725 + j * 0.32, l(0.16, 0.28), l(0.03, 0.17), l(0.12, 0.2), near(l, l.pick([0xf0e8d4, 0xe0d0a8, 0xc8d8dc]))); words(f, "SORTED  -  NEARLY", 13.2, y + 2.46, 0.12, 0x5a3024);
-      for (let i = 0; i < 9; i++) { const s = l(0.2, 0.42), h = l(0.14, 0.34), p: V3 = [l(x + 0.7, x + 1.3), y, 11.2 + i * 0.5], yaw = l(-0.4, 0.4); g.box("woodLight", p[0], y, p[2], s, h, s * l(0.7, 1.1), { solid: false, bevel: 0, tint: near(l, 0xd8b080, 0.12), yaw }); g.box("cloth", p[0], y + 0.001, p[2], s + 0.006, h + 0.003, 0.012, { solid: false, bevel: 0, tint: 0x8a6a40, yaw }); } } });
 }
 /** A mattress against a window, sagging, ticking stripes and all. */
 function mattress(g: Kit, p: V3, side: Dir, lean = 0.22) {
@@ -166,12 +149,9 @@ export function plainer(k: Kit) {
   const made = { classic_laptop: typewriter, electric_stove: cooker }, own = k.props.filter((p) => p.id in made); k.props = k.props.filter((p) => !own.includes(p));
   seen(k, (g) => { for (const p of own) made[p.id as keyof typeof made](g, p.pos, p.yaw, luck(p.pos, 40)); });
 }
-/** The bank, or the post office: a hall with a counter across it, and rooms over the top. */
+/** The bank, or the post office: an open hall with a papered office off it, and rooms over the top. */
 export function bank(k: Kit, b: Built, south: boolean) {
-  const [X0, X1, Z0, Z1] = [10.36, 29.64, 9.36, 20.64], H = 4 - 0.26, [y0, y1] = b.y as [number, number], coat = south ? COAT[0] : COAT[1]; tellers(k, 24.4, X1, y0, south);
-  const hall: Look = south ? { dado: 0x6a4a38, rail: 0xa87048, paper: 0xe8d4a8, line: 0xb08a50, torn: 0.26, painted: coat } : { dado: 0x90b0a0, rail: 0x8a6448, paper: 0xe8dcc0, line: 0x8aa088, torn: 0.36, painted: coat };
-  seen(k, (g) => { const l = luck([X0, y0, Z0], south ? 1 : 2); walls(g, b, [X0, 16.53, Z0, Z1], y0, H, hall, { "x+": [14] }); walls(g, b, [16.67, X1, Z0, Z1], y0, H, hall, { "x-": [14] }, { "x+": [[11.2, 15.2]], "x-": [[10.3, 12.5], [15.9, 19.4]] }); walls(g, b, [X0, 18.33, Z0, Z1], y1, H, south ? ROSE : BLUE, { "x+": [16] }); walls(g, b, [18.47, X1, Z0, Z1], y1, H, south ? BLUE : ROSE, { "x-": [16] }, { "x+": [[15.1, 16.9]] }); boxed(g, "z-", Z1 - 1.37, 28.9, 23.22, y0, 4, 0x7a5038, coat);
-    // somewhere to queue, and somewhere to fill the form in
-    runner(g, [[20, 9.5], [20, 20.4]], y0, 1.5, south ? 0x2f5a48 : 0x8a2f34); for (const z of [11.6, 13.4, 15.2]) lathe(g, "paint", [22.6, y0, z], [[0.16, 0], [0.15, 0.03], [0.025, 0.05], [0.025, 0.92], [0.045, 0.95], [0, 1]], { seg: 9, tint: 0xc09a50 }); for (const z of [11.6, 13.4]) limb(g, "cloth", [0, 0.25, 0.5, 0.75, 1].map((t): V3 => [22.6, y0 + 0.9 - 0.25 * (1 - (2 * t - 1) ** 2), mix(z, z + 1.8, t)]), () => 0.022, 5, { solid: false, soup: false, tint: 0x8a2a30 });
-    papers(g, l, [21.8, y0 + 0.012, 14], 9, 2.6); strewn(g, Array.from({ length: 16 }, (): V2 => [l(17.2, 24), l(9.8, 18.6)]), () => y0 + 0.012, [paint("limewash", 0xe8d4a8)]); const f: Face = { k: g, side: "x+", at: 16.67 }; framed(f, l, 10.8, y0 + 1.3, 0.62, 0.9, "nobody", 0x7a5038); framed(f, l, 12, y0 + 1.3, 0.55, 0.8, "slipper", 0x7a5038); words(f, south ? "SAVE SOMETHING" : "LETTERS", 18, y0 + 2.6, 0.2, 0x8a5a30, 0.02); });
+  const [X0, X1, Z0, Z1] = [10.36, 29.64, 9.36, 20.64], H = 4 - 0.26, [y0, y1] = b.y as [number, number], coat = south ? COAT[0] : COAT[1];
+  const office: Look = south ? { dado: 0x6a4a38, rail: 0xa87048, paper: 0xe8d4a8, line: 0xb08a50, torn: 0.26, painted: coat } : { dado: 0x90b0a0, rail: 0x8a6448, paper: 0xe8dcc0, line: 0x8aa088, torn: 0.36, painted: coat };
+  seen(k, (g) => { walls(g, b, [X0, 16.53, Z0, Z1], y0, H, office, { "x+": [14] }); walls(g, b, [X0, 18.33, Z0, Z1], y1, H, south ? ROSE : BLUE, { "x+": [16] }); walls(g, b, [18.47, X1, Z0, Z1], y1, H, south ? BLUE : ROSE, { "x-": [16] }, { "x+": [[15.1, 16.9]] }); boxed(g, "z-", Z1 - 1.37, 28.9, 23.22, y0, 4, 0x7a5038, 0xb0583c); });
 }
