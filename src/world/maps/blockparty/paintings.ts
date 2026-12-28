@@ -9,14 +9,14 @@ import { blend } from "./soft";
 type Ink = readonly number[];
 /** A picture `w` by `h` with its bottom edge at y: `u` and `v` run from 0 to 1 over it. */
 class Canvas {
-  private depth = 0.042; readonly right: boolean;
+  private depth = 0.043; readonly right: boolean;
   constructor(readonly f: Face, readonly u: number, readonly y: number, readonly w: number, readonly h: number) { this.right = f.side === "z+" || f.side === "x-"; }
   /** A band of paint across it, from `low` to `high`, brushed from one colour up to another. */
   band(low: (u: number) => number, high: (u: number) => number, from: number, to: number, n = 6, m = 2, streak = 0.12) {
-    const o = (this.depth += 0.0006), { f, w, h } = this; skin(f.k, "paint", Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j): V3 => { const p = this.right ? i / n : 1 - i / n, a = low(p), b = Math.max(a, high(p)); return spot(f, this.u + (p - 0.5) * w, this.y + mix(a, b, j / m) * h, o); })), { soup: false, tint: (i, j) => rgb(blend(from, to, j / m), 1 - streak / 2 + hash(i + Math.round(this.u * 7), j * 3 + Math.round(this.y)) * streak) });
+    const o = (this.depth += 0.002), { f, w, h } = this; skin(f.k, "paint", Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j): V3 => { const p = this.right ? i / n : 1 - i / n, a = low(p), b = Math.max(a, high(p)); return spot(f, this.u + (p - 0.5) * w, this.y + mix(a, b, j / m) * h, o); })), { soup: false, tint: (i, j) => rgb(blend(from, to, j / m), 1 - streak / 2 + hash(i + Math.round(this.u * 7), j * 3 + Math.round(this.y)) * streak) });
   }
   /** One flat stroke. Corners go round it without a hollow. */
-  dab(tint: number, ring: V2[]) { this.depth += 0.0006; shape(this.f, "paint", ring.map(([p, q]) => [this.u + (p - 0.5) * this.w, this.y + q * this.h]), this.depth, tint); }
+  dab(tint: number, ring: V2[]) { this.depth += 0.002; shape(this.f, "paint", ring.map(([p, q]) => [this.u + (p - 0.5) * this.w, this.y + q * this.h]), this.depth, tint); }
   /** Round on the wall however wide the picture is. */
   blob(tint: number, p: number, q: number, r: number, tall = 1, n = 7, turn = 0.2) { const s = Math.min(this.w, this.h); this.dab(tint, Array.from({ length: n }, (_, i) => { const a = turn + (i / n) * Math.PI * 2; return [p + (Math.cos(a) * r * s) / this.w, q + (Math.sin(a) * r * s * tall) / this.h]; })); }
 }
@@ -52,8 +52,8 @@ function flowers(c: Canvas, s: number) {
 }
 /** One in its frame, `i` saying what of. Its frame stands out from the wall, and the side the light doesn't reach is darker. */
 export function painting(f: Face, u: number, y: number, w: number, h: number, i: number, frame: number) {
-  const s = Math.floor(hash(Math.round(u * 10 + f.at * 3), Math.round(y * 10) + i) * 997), c = new Canvas(f, u, y, w, h), g = 0.075, [a, b, d, e] = [u - w / 2, u + w / 2, y, y + h], out = 0.078; [hills, flowers, ship, sitter][h > w * 1.1 ? 3 : i % 4]!(c, s);
+  const s = Math.floor(hash(Math.round(u * 10 + f.at * 3), Math.round(y * 10) + i) * 997), c = new Canvas(f, u, y, w, h), g = 0.075, [a, b, d, e] = [u - w / 2, u + w / 2, y, y + h], out = 0.097; [hills, flowers, ship, sitter][h > w * 1.1 ? 3 : i % 4]!(c, s);
   const side = (tint: number, ring: [number, number, number][]) => { const [l, r, m, k] = ring.map(([p, q, o]) => spot(f, p, q, o)) as [V3, V3, V3, V3]; skin(f.k, "wood", c.right ? [[l, k], [r, m]] : [[r, m], [l, k]], { soup: false, tint }); };
   const O: V2[] = [[a - g, d - g], [b + g, d - g], [b + g, e + g], [a - g, e + g]], I: V2[] = [[a, d], [b, d], [b, e], [a, e]];
-  for (let q = 0; q < 4; q++) { const n = (q + 1) % 4, lit = [0.82, 0.92, 1.1, 1][q]!, t = blend(frame, lit < 1 ? 0x000000 : 0xffffff, Math.abs(1 - lit)); side(t, [[...O[q]!, out], [...O[n]!, out], [...I[n]!, 0.06], [...I[q]!, 0.06]]); side(blend(frame, 0x000000, 0.45), [[...O[q]!, 0.02], [...O[n]!, 0.02], [...O[n]!, out], [...O[q]!, out]]); }
+  for (let q = 0; q < 4; q++) { const n = (q + 1) % 4, lit = [0.82, 0.92, 1.1, 1][q]!, t = blend(frame, lit < 1 ? 0x000000 : 0xffffff, Math.abs(1 - lit)); side(t, [[...O[q]!, out], [...O[n]!, out], [...I[n]!, 0.085], [...I[q]!, 0.085]]); side(blend(frame, 0x000000, 0.45), [[...O[q]!, 0.02], [...O[n]!, 0.02], [...O[n]!, out], [...O[q]!, out]]); }
 }

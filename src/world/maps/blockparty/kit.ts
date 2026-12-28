@@ -36,9 +36,10 @@ let sign = 0, far = 0;
 /** The first shop gets the first name again, or they'd all change hands each time the map is built. */
 export const renamed = () => { sign = 0; far = 0; };
 /** A flat patch on a wall, `o` out from it: what glass, sash bars and paint are from across a street, for two triangles. */
-export function sheet(f: Face, surf: Paint["surf"], u: number, y: number, o: number, w: number, h: number, tint = 0xffffff) {
+export function sheet(f: Face, surf: Paint["surf"], u: number, y: number, o: number, w: number, h: number, tint = 0xffffff, proud = 0) {
   const ring = [spot(f, u - w / 2, y, o), spot(f, u + w / 2, y, o), spot(f, u + w / 2, y + h, o), spot(f, u - w / 2, y + h, o)], [nx, nz] = step(f.side), n: V3 = [nx, 0, nz], uv: [number, number][] = [[u - w / 2, y], [u + w / 2, y], [u + w / 2, y + h], [u - w / 2, y + h]], round = facing(ring, n);
   f.k.poly(surf, round ? ring : ring.reverse(), n, round ? uv : uv.reverse(), tint, false);
+  if (proud) { const { pos } = f.k.batch(surf); for (let i = pos.length - 12; i < pos.length; i += 3) { pos[i]! += nx * proud; pos[i + 2]! += nz * proud; } }
 }
 /** Downtown by the storey: windows are bands and strips, so ten floors cost what one furnished room does. Solid, with a roof to stand on. */
 export function tower(k: Kit, t: Tower) {
