@@ -1,7 +1,7 @@
 import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 import { IRON, paint, pole, type V2, type V3 } from "../../parts/forms";
-import { blend, lathe, luck, near, sizes, turned, type Luck } from "../../parts/hand";
+import { blend, lathe, luck, near, seen, sizes, turned, type Luck } from "../../parts/hand";
 import { add, cross, hash, lerp, limb, mix, noise, rgb, skin, smooth, stick, sub, unit } from "../../parts/mesh";
 
 /*
@@ -21,9 +21,9 @@ const rope = (g: Kit, pts: V3[], r = 0.012, tint = ROPE, seg = 4) => limb(g, "cl
 const hang = (a: V3, b: V3, sag: number, n = 10): V3[] => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, p = lerp(a, b, t); return [p[0], p[1] - 4 * t * (1 - t) * sag, p[2]]; });
 
 /** Takes back triangles that nobody can get to see: `gone` is asked for the corners of each one `make` drew. Feet and the bake keep them. */
-export function bury(k: Kit, make: () => void, gone: (a: V3, b: V3, c: V3, s: SurfaceId) => boolean) {
+export function bury(k: Kit, make: () => void, gone: (a: V3, b: V3, c: V3) => boolean, only?: SurfaceId) {
   const was = sizes(k); make();
-  for (const [s, { idx, pos }] of k.batches) { const from = was.get(s)?.[1] ?? 0, at = (i: number): V3 => { const q = idx[i]! * 3; return [pos[q]!, pos[q + 1]!, pos[q + 2]!]; }; let w = from; for (let i = from; i < idx.length; i += 3) { if (gone(at(i), at(i + 1), at(i + 2), s)) continue; for (let j = 0; j < 3; j++) idx[w++] = idx[i + j]!; } idx.length = w; }
+  for (const [s, { idx, pos }] of k.batches) { if (only && s !== only) continue; const from = was.get(s)?.[1] ?? 0, at = (i: number): V3 => { const q = idx[i]! * 3; return [pos[q]!, pos[q + 1]!, pos[q + 2]!]; }; let w = from; for (let i = from; i < idx.length; i += 3) { if (gone(at(i), at(i + 1), at(i + 2))) continue; if (w !== i) { idx[w] = idx[i]!; idx[w + 1] = idx[i + 1]!; idx[w + 2] = idx[i + 2]!; } w += 3; } idx.length = w; }
 }
 
 /** Runs `make`, which lays the land, and leaves out the ground that has other ground solidly over it. Where a covering is whole for a step all round it's marked as whole, so no grain wears a hole in it. */
@@ -37,6 +37,38 @@ export function bared(k: Kit, make: () => void, over: SurfaceId[]) {
     for (let i = from; i < idx.length; i += 3) if (fade[idx[i]!] === 2 && fade[idx[i + 1]!] === 2 && fade[idx[i + 2]!] === 2) covered.set(spot(pos, idx, i), over.indexOf(s) * 1e7 + i);
   }
   for (const [s, { idx, pos }] of k.batches) { const from = was.get(s)?.[1] ?? 0, mine = over.indexOf(s) * 1e7; let w = from; for (let i = from; i < idx.length; i += 3) { const c = covered.get(spot(pos, idx, i)); if (c !== undefined && (mine < 0 || (c >= mine && c < mine + 1e7 && c > mine + i))) continue; for (let j = 0; j < 3; j++) idx[w++] = idx[i + j]!; } idx.length = w; }
+}
+
+type Box = readonly [x0: number, x1: number, z0: number, z1: number];
+/** Leaves out what no eye on this rock can meet: undersides at the ankle, the hidden side of walls that are lined or solid (`walls`: a building and how thick it's built), and rock under the sea or turned away from everywhere in `play`. The bake keeps it all. */
+export function unmet(k: Kit, walls: readonly [Box, number][], sea: number, play: readonly [V3, V3]) {
+  const eyes = [0, 1, 2, 3, 4, 5, 6, 7].map((i): V3 => [play[i & 1]![0], play[(i >> 1) & 1]![1], play[(i >> 2) & 1]![2]]), soft = new Set<SurfaceId>(["cloth", "leaves", "grass", "wear", "sea", "river"]);
+  for (const [s, { idx, pos }] of k.batches) {
+    if (soft.has(s)) continue; let w = 0; const rock = s === "greyRock" || s === "castle";
+    for (let i = 0; i < idx.length; i += 3) {
+      const a = idx[i]! * 3, b = idx[i + 1]! * 3, c = idx[i + 2]! * 3, ax = pos[a]!, ay = pos[a + 1]!, az = pos[a + 2]!, X = Math.abs(ax - pos[b]!) < 0.002 && Math.abs(ax - pos[c]!) < 0.002, Z = Math.abs(az - pos[b + 2]!) < 0.002 && Math.abs(az - pos[c + 2]!) < 0.002; let gone = false;
+      if (X || Z) { const z = Math.abs(az); for (const [[x0, x1, z0, z1], t] of walls) if (ax > x0 && ax < x1 && z > z0 && z < z1 && ((X && (Math.abs(ax - x0 - t) < 0.003 || Math.abs(ax - x1 + t) < 0.003)) || (Z && (Math.abs(z - z0 - t) < 0.003 || Math.abs(z - z1 + t) < 0.003)))) { gone = true; break; } }
+      const far = rock && (Math.abs(ax) > 20 || Math.abs(az) > 30);
+      if (!gone && (ay < 0.3 || far)) {
+        const by = pos[b + 1]!, cy = pos[c + 1]!, ux = pos[b]! - ax, uy = by - ay, uz = pos[b + 2]! - az, vx = pos[c]! - ax, vy = cy - ay, vz = pos[c + 2]! - az, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        gone = (ay < sea && by < sea && cy < sea) || (ax < 11 && ny < 0 && ay < 0.3 && by < 0.3 && cy < 0.3 && ny * ny > 0.9 * (nx * nx + ny * ny + nz * nz)) || (far && eyes.every((e) => (e[0] - ax) * nx + (e[1] - ay) * ny + (e[2] - az) * nz <= 0));
+      }
+      if (gone) continue; if (w !== i) { idx[w] = idx[i]!; idx[w + 1] = idx[i + 1]!; idx[w + 2] = idx[i + 2]!; } w += 3;
+    }
+    idx.length = w;
+  }
+}
+
+/** The kit's corner stones are two plates that miss each other at the corner. These are stones: each goes round it, long on one side and short on the other, turn about. */
+export function quoins(k: Kit, make: () => void, b: Box, from: number, top: number, tint: number) {
+  const [x0, x1, z0, z1] = b, corners = [[x0, z0, 1, 1], [x1, z0, -1, 1], [x1, z1, -1, -1], [x0, z1, 1, -1]] as const, on = (p: V3) => p[1] > from - 0.005 && corners.some(([x, z]) => { const u = Math.abs(p[0] - x), v = Math.abs(p[2] - z); return (u < 0.53 && v < 0.06) || (v < 0.53 && u < 0.06); });
+  bury(k, make, (p, q, r) => on(p) && on(q) && on(r), "concrete");
+  seen(k, (g) => { for (const [x, z, sx, sz] of corners) for (let y = from, i = 0; y < top - 0.5; y += 0.42, i++) {
+    const l = luck([x, y, z], 72), [A, B] = i % 2 ? [0.5, 0.29] : [0.29, 0.5], O = 0.05 + l(-0.006, 0.006), e = 0.012, line: V2[] = [[0, 0], [O - e, 0], [O, e], [O, 0.39 - e], [O - e, 0.39], [0, 0.39]], c = near(l, tint, 0.09), P = (u: number, v: number, h: number): V3 => [x + sx * u, y + h, z + sz * v];
+    const path = [(o: number, h: number) => P(A, -o, h), (o: number, h: number) => P(-o + e, -o, h), (o: number, h: number) => P(-o, -o + e, h), (o: number, h: number) => P(-o, B, h)].map((f) => line.map(([o, h]) => f(o, h))); if (sx * sz < 0) path.reverse();
+    skin(g, "concrete", path, { solid: false, soup: false, crease: 0.9, tint: c });
+    for (const [f, n] of [[(o: number, h: number) => P(A, -o, h), [sx, 0, 0]], [(o: number, h: number) => P(-o, B, h), [0, 0, sz]]] as const) { const q = [f(0, 0), f(O - e / 2, 0), f(O - e / 2, 0.39), f(0, 0.39)], t = cross(sub(q[1]!, q[0]!), sub(q[2]!, q[0]!)); if (t[0] * n[0] + t[2] * n[2] < 0) q.reverse(); g.poly("concrete", q, n as unknown as V3, q.map((v): V2 => [v[0] + v[2], v[1]]), c, false, false); }
+  } });
 }
 
 // ---------------------------------------------------------------- the fog signal
@@ -101,9 +133,9 @@ export function upturned(g: Kit, p: V3, yaw: number, tint: number) {
 }
 /** One side of a whale's jaw, in the plane z = `z`, from the ground at `x` to a pin at `top`. */
 export function jaw(g: Kit, x: number, top: V3, bulge: number) {
-  const n = 15, seg = 10, way = Math.sign(x - top[0]), path = (t: number): V2 => { const a = t * 1.5708; return [top[0] + (x - top[0]) * Math.cos(a) ** 0.8 * (1 + bulge * Math.sin(t * Math.PI)) - way * 0.05 * smooth(0.9, 1, t), -0.25 + (top[1] + 0.25) * Math.sin(a)]; }, c = rgb(0xe4dcc4), old: V3 = [0.2, 0.17, 0.1];
+  const n = 15, seg = 10, way = Math.sign(x - top[0]), path = (t: number): V2 => { const a = t * 1.5708; return [top[0] + (x - top[0]) * Math.max(0, Math.cos(a)) ** 0.8 * (1 + bulge * Math.sin(t * Math.PI)) - way * 0.05 * smooth(0.9, 1, t), -0.25 + (top[1] + 0.25) * Math.sin(a)]; }, c = rgb(0xe4dcc4), old: V3 = [0.2, 0.17, 0.1];
   const rings = Array.from({ length: n + 1 }, (_, i) => { const t = i / n, [px, py] = path(t), [ax, ay] = path(Math.max(0, t - 0.02)), [bx, by] = path(Math.min(1, t + 0.02)), L = Math.hypot(bx - ax, by - ay), nx = (by - ay) / L, ny = -(bx - ax) / L, r = mix(0.2, 0.1, t ** 0.8) * (1 + 0.16 * smooth(0.08, 0, t)); return Array.from({ length: seg }, (_, j): V3 => { const a = (j / seg) * TAU, u = Math.cos(a) * r * 1.18, v = Math.sin(a) * r * 0.86; return [px + nx * u, py + ny * u, top[2] + v]; }); });
-  skin(g, "paint", Array.from({ length: seg }, (_, j) => rings.map((r) => r[way > 0 ? j : seg - 1 - j]!)), { ...dress, closed: true, crease: -0.2, tint: (j, i) => { const w = 0.5 * smooth(0.45, 0.75, noise(j * 1.1 + x, i * 0.45)) + 0.45 * smooth(3, 0, i); return c.map((v, q) => mix(v, old[q]!, Math.min(1, w))) as V3; } });
+  skin(g, "paint", Array.from({ length: seg }, (_, j) => rings.map((r) => r[seg - 1 - j]!)), { ...dress, closed: true, crease: -0.2, tint: (j, i) => { const w = 0.5 * smooth(0.45, 0.75, noise(j * 1.1 + x, i * 0.45)) + 0.45 * smooth(3, 0, i); return c.map((v, q) => mix(v, old[q]!, Math.min(1, w))) as V3; } });
 }
 /** The iron that holds two jaws together at the top. */
 export function pin(g: Kit, p: V3) { for (const e of [-1, 1]) { g.box("enamel", p[0], p[1] - 0.13, p[2] + e * 0.1, 0.56, 0.12, 0.02, { solid: false, bevel: 0, tint: 0x5a4438 }); for (const u of [-0.2, 0.2]) lathe(g, "enamel", [p[0] + u, p[1] - 0.07, p[2] + e * 0.11], [[0.03, 0], [0.026, 0.02], [0, 0.026]], { seg: 6, pitch: (e * Math.PI) / 2, tint: IRON }); } }
