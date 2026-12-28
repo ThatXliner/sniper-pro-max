@@ -48,7 +48,6 @@ const times = (c: Readonly<V3>, t: V3, f = 1): V3 => [c[0] * t[0] * f, c[1] * t[
 // ---------------------------------------------------------------- pictures cut from a grid
 
 interface Cut { loops: V2[][]; /** corners of the front, all loops in one list */ pts: V2[]; tris: number[]; w: number; h: number }
-const cuts = new Map<string, Cut>();
 /** Walks round every patch of `ink` in the picture, with stone on the left. Corners are cut off by up to half a square, so steps of one square come out as a slope. */
 function trace(rows: readonly string[], ink: string, cut: number): Cut {
   const H = rows.length, W = Math.max(...rows.map((r) => r.length)), on = (x: number, y: number) => ink.includes(rows[H - 1 - y]?.[x] ?? ".") && x >= 0 && y >= 0, next = new Map<string, V2[]>(), key = (p: V2) => `${p[0]},${p[1]}`, edge = (a: V2, b: V2) => { const q = next.get(key(a)); if (q) q.push(b); else next.set(key(a), [b]); };
@@ -90,18 +89,29 @@ function fill(loops: V2[][]): Omit<Cut, "w" | "h"> {
 }
 export interface Picture { rows: readonly string[]; /** which squares are stone. Everything that isn't a dot or a blank unless told otherwise */ ink?: string; /** how much comes off each corner, in squares */ cut?: number }
 export interface Stamp { /** metres a square */ cell: number; deep: number; tint: number | V3; flip?: boolean; green?: number; /** no edges, for paint */ flat?: boolean; /** how far the edges lean in, in squares */ lean?: number; s?: SurfaceId; plain?: boolean }
-/** Puts a picture on a board, its foot in the middle at the board's own point. Carved, with edges that lean in and go dark at the bottom, or flat for a painting. */
-export function stamp(g: Kit, at: Board, pic: Picture, o: Stamp) {
-  const id = pic.rows.join("|") + (pic.ink ?? "") + (pic.cut ?? 0.5); let c = cuts.get(id); if (!c) cuts.set(id, (c = trace(pic.rows, pic.ink ?? "#", pic.cut ?? 0.5)));
-  const s = o.s ?? "concrete", b = batch(g, s), tile = surfaceOf(s).tile, col = typeof o.tint === "number" ? rgb(o.tint) : o.tint, q = o.cell, f = o.flip ? -1 : 1, X = (x: number) => (x - c.w / 2) * q * f, lean = o.flat ? 0 : (o.lean ?? 0.1), D = o.deep, { r, u, n } = at;
-  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, shade: number) => { const p = upon(at, x, y, z), a = o.plain ? ([1, 1, 1] as V3) : age(p, o.green); vertex(b, p[0], p[1], p[2], r[0] * nx + u[0] * ny + n[0] * nz, r[1] * nx + u[1] * ny + n[1] * nz, r[2] * nx + u[2] * ny + n[2] * nz, (p[0] * r[0] + p[1] * r[1] + p[2] * r[2] + z * nx) / tile, (p[0] * u[0] + p[1] * u[1] + p[2] * u[2] + z * ny) / tile, times(col, a, shade)); };
-  const face = b.pos.length / 3; let e = 0; const inset: V2[] = [];
+/** A picture ready to be put down: for every corner, where it is in squares, how far out (0 or 1), which way it faces and how light it is; then the triangles. */
+interface Block { at: Float32Array; idx: number[]; w: number; h: number }
+const blocks = new WeakMap<Picture, Map<number, Block>>();
+function block(pic: Picture, flat: boolean, lean: number): Block {
+  let mine = blocks.get(pic); if (!mine) blocks.set(pic, (mine = new Map())); const id = flat ? -1 : lean, had = mine.get(id); if (had) return had;
+  const c = trace(pic.rows, pic.ink ?? "#", pic.cut ?? 0.5), out: number[] = [], idx = [...c.tris], inset: V2[] = [];
   for (const l of c.loops) for (let i = 0; i < l.length; i++) { const p = l[i]!; if (!lean) { inset.push(p); continue; } const a = l[(i + l.length - 1) % l.length]!, z = l[(i + 1) % l.length]!, d = unit([p[0] - a[0], p[1] - a[1], 0]), w = unit([z[0] - p[0], z[1] - p[1], 0]), m: V2 = [-d[1] - w[1], d[0] + w[0]], k = lean / Math.max(0.5, (m[0] * m[0] + m[1] * m[1]) / 2); inset.push([p[0] + m[0] * k, p[1] + m[1] * k]); }
-  for (const p of inset) put(X(p[0]), p[1] * q, D, 0, 0, 1, 1);
-  for (let i = 0; i < c.tris.length; i += 3) b.idx.push(face + c.tris[i]!, face + c.tris[i + (o.flip ? 2 : 1)]!, face + c.tris[i + (o.flip ? 1 : 2)]!);
-  if (o.flat) return;
-  for (const l of c.loops) { for (let i = 0; i < l.length; i++) { const j = (i + 1) % l.length, p = l[i]!, w = l[j]!, P = inset[e + i]!, Q = inset[e + j]!, d = unit([w[0] - p[0], w[1] - p[1], 0]), nx = d[1] * f * 0.94, ny = -d[0] * 0.94, k = b.pos.length / 3; put(X(p[0]), p[1] * q, 0, nx, ny, 0.34, 0.5); put(X(w[0]), w[1] * q, 0, nx, ny, 0.34, 0.5); put(X(Q[0]), Q[1] * q, D, nx, ny, 0.34, 0.92); put(X(P[0]), P[1] * q, D, nx, ny, 0.34, 0.92); if (o.flip) b.idx.push(k, k + 2, k + 1, k, k + 3, k + 2); else b.idx.push(k, k + 1, k + 2, k, k + 2, k + 3); } e += l.length; }
+  for (const p of inset) out.push(p[0] - c.w / 2, p[1], 1, 0, 0, 1, 1);
+  let e = 0; if (!flat) for (const l of c.loops) { for (let i = 0; i < l.length; i++) { const j = (i + 1) % l.length, d = unit([l[j]![0] - l[i]![0], l[j]![1] - l[i]![1], 0]), nx = d[1] * 0.94, ny = -d[0] * 0.94, k = out.length / 7; for (const [p, z, s] of [[l[i]!, 0, 0.5], [l[j]!, 0, 0.5], [inset[e + j]!, 1, 0.92], [inset[e + i]!, 1, 0.92]] as const) out.push(p[0] - c.w / 2, p[1], z, nx, ny, 0.34, s); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); } e += l.length; }
+  const made = { at: Float32Array.from(out), idx, w: c.w, h: c.h }; mine.set(id, made); return made;
 }
+/** Puts a picture on a board, its foot in the middle at the board's own point. Carved, with edges that lean in and go dark at the bottom, or flat for a painting. */
+export function stamp(g: Kit, board: Board, pic: Picture, o: Stamp) {
+  const c = block(pic, !!o.flat, o.flat ? 0 : (o.lean ?? 0.1)), s = o.s ?? "concrete", b = batch(g, s), tile = surfaceOf(s).tile, col = typeof o.tint === "number" ? rgb(o.tint) : o.tint, q = o.cell, f = o.flip ? -1 : 1, { r, u, n } = board, base = b.pos.length / 3, A = c.at, high = c.h * q;
+  const lo = o.plain ? ONE : age(board.o, o.green), hi = o.plain ? ONE : age(upon(board, 0, high), o.green);
+  for (let i = 0; i < A.length; i += 7) {
+    const x = A[i]! * q * f, y = A[i + 1]! * q, z = A[i + 2]! * o.deep, nx = A[i + 3]! * f, ny = A[i + 4]!, nz = A[i + 5]!, d = A[i + 6]!, t = y / high, px = board.o[0] + r[0] * x + u[0] * y + n[0] * z, py = board.o[1] + r[1] * x + u[1] * y + n[1] * z, pz = board.o[2] + r[2] * x + u[2] * y + n[2] * z;
+    b.pos.push(px, py, pz); b.nor.push(r[0] * nx + u[0] * ny + n[0] * nz, r[1] * nx + u[1] * ny + n[1] * nz, r[2] * nx + u[2] * ny + n[2] * nz); b.uv.push((px * r[0] + py * r[1] + pz * r[2] + z * nx) / tile, (px * u[0] + py * u[1] + pz * u[2] + z * ny) / tile);
+    b.col.push(col[0] * d * (lo[0] + (hi[0] - lo[0]) * t), col[1] * d * (lo[1] + (hi[1] - lo[1]) * t), col[2] * d * (lo[2] + (hi[2] - lo[2]) * t));
+  }
+  const I = c.idx; for (let i = 0; i < I.length; i += 3) if (o.flip) b.idx.push(base + I[i]!, base + I[i + 2]!, base + I[i + 1]!); else b.idx.push(base + I[i]!, base + I[i + 1]!, base + I[i + 2]!);
+}
+const ONE: V3 = [1, 1, 1];
 /** Four mitred stones round a rectangle whose foot is in the middle at the board's point. */
 export function frame(g: Kit, at: Board, w: number, h: number, band: number, deep: number, tint: number, s: SurfaceId = "concrete") {
   const q = (z: number, i: number): V3[] => [upon(at, -w / 2 + i, i, z), upon(at, w / 2 - i, i, z), upon(at, w / 2 - i, h - i, z), upon(at, -w / 2 + i, h - i, z)], e = Math.min(0.03, band * 0.2), R = [q(0, 0), q(deep, e), q(deep, band - e), q(0, band)], c = rgb(tint);
@@ -109,8 +119,8 @@ export function frame(g: Kit, at: Board, w: number, h: number, band: number, dee
 }
 /** Three or four corners, counter-clockwise from the front, with a colour for each: `f` gets the corner's place, and how far along and up it is from 0 to 1. */
 export function quad(g: Kit, s: SurfaceId, P: readonly V3[], f: Tone, shiftUv: V2 = [0, 0]) {
-  const b = batch(g, s), t = surfaceOf(s).tile, [A, B] = P as [V3, V3], D = P[P.length - 1]!, m = cross([B[0] - A[0], B[1] - A[1], B[2] - A[2]], [D[0] - A[0], D[1] - A[1], D[2] - A[2]]); if (Math.abs(m[0]) + Math.abs(m[1]) + Math.abs(m[2]) < 1e-9) return; const n = unit(m), a = n.map(Math.abs) as V3, i = b.pos.length / 3;
-  P.forEach((p, j) => { const [u, v] = a[1] > 0.75 ? [p[0], p[2]] : a[0] > a[2] ? [p[2], p[1]] : [p[0], p[1]]; vertex(b, p[0], p[1], p[2], n[0], n[1], n[2], u / t + shiftUv[0], v / t + shiftUv[1], f(p, j === 1 || j === 2 ? 1 : 0, j > 1 ? 1 : 0)); });
+  const b = batch(g, s), t = surfaceOf(s).tile, [A, B] = P as [V3, V3], D = P[P.length - 1]!, m = cross([B[0] - A[0], B[1] - A[1], B[2] - A[2]], [D[0] - A[0], D[1] - A[1], D[2] - A[2]]); if (Math.abs(m[0]) + Math.abs(m[1]) + Math.abs(m[2]) < 1e-9) return; const n = unit(m), a: V3 = [Math.abs(n[0]), Math.abs(n[1]), Math.abs(n[2])], i = b.pos.length / 3;
+  const flat = a[1] > 0.75, side = a[0] > a[2]; for (let j = 0; j < P.length; j++) { const p = P[j]!; vertex(b, p[0], p[1], p[2], n[0], n[1], n[2], (!flat && side ? p[2] : p[0]) / t + shiftUv[0], (flat ? p[2] : p[1]) / t + shiftUv[1], f(p, j === 1 || j === 2 ? 1 : 0, j > 1 ? 1 : 0)); }
   b.idx.push(i, i + 1, i + 2); if (P.length > 3) b.idx.push(i, i + 2, i + 3);
 }
 /** A stretch of a board in squares, so its colour can change across it. */
@@ -127,8 +137,9 @@ export function slabs(g: Kit, s: SurfaceId, at: Board, w: number, h: number, lon
 }
 /** One slab with worn edges: 10 triangles, or 2 with no `rim`. */
 export function stone(g: Kit, s: SurfaceId, at: Board, a: number, b: number, y0: number, y1: number, up: number, rim: number, f: (p: V3) => V3, uv: V2 = [0, 0]) {
-  const r = Math.min(rim, (b - a) / 4, (y1 - y0) / 4), O = [upon(at, a, y0), upon(at, b, y0), upon(at, b, y1), upon(at, a, y1)], I = [upon(at, a + r, y0 + r, up), upon(at, b - r, y0 + r, up), upon(at, b - r, y1 - r, up), upon(at, a + r, y1 - r, up)]; quad(g, s, I, f, uv); if (!rim) return;
-  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(g, s, [O[i]!, O[j]!, I[j]!, I[i]!], (p, _x, y) => { const q = f(p), d = y ? 1.06 : 0.5; return [q[0] * d, q[1] * d, q[2] * d]; }, uv); }
+  const r = Math.min(rim, (b - a) / 4, (y1 - y0) / 4), I = [upon(at, a + r, y0 + r, up), upon(at, b - r, y0 + r, up), upon(at, b - r, y1 - r, up), upon(at, a + r, y1 - r, up)], C = I.map(f); let n = 0; quad(g, s, I, () => C[n++]!, uv); if (!rim) return;
+  const O = [upon(at, a, y0), upon(at, b, y0), upon(at, b, y1), upon(at, a, y1)];
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(g, s, [O[i]!, O[j]!, I[j]!, I[i]!], (_p, x, y) => { const q = C[x ? j : i]!, d = y ? 1.06 : 0.5; return [q[0] * d, q[1] * d, q[2] * d]; }, uv); }
 }
 /** A ragged patch where paint or plaster has come away, or where some is left. `edge` keeps it from going past a line, 1 for the top of a band and -1 for its foot. */
 export function flake(g: Kit, s: SurfaceId, at: Board, x: number, y: number, rx: number, ry: number, tint: number, l: Luck, n = 8, edge = 0) {
@@ -144,7 +155,8 @@ export function rock(g: Kit, p: V3, w: number, h: number, d: number, tint: numbe
   const s = o.s ?? "concrete", b = batch(g, s), t = surfaceOf(s).tile, l = luck(p, 77), c = rgb(tint, l(0.92, 1.06) * (s === "greyRock" ? 2.5 : 1)), R = new Turned(o.yaw), r = Math.min(o.round ?? 0.05, w / 4, d / 4), e = Math.min(o.rim ?? 0.04, h / 4), du = l(0, 3), dv = l(0, 3), T = o.taper ?? 0;
   const X = w / 2, Z = d / 2, ring: [number, number, number, number][] = [[X - r, Z, 0, 1], [r - X, Z, 0, 1], [-X, Z - r, -1, 0], [-X, r - Z, -1, 0], [r - X, -Z, 0, -1], [X - r, -Z, 0, -1], [X, r - Z, 1, 0], [X, Z - r, 1, 0]];
   const rows: [number, number, number, number][] = [...(o.foot ? [[0, e, -1, 0.62] as [number, number, number, number]] : []), [o.foot ? e : 0, 0, 0, o.low ?? 0.72], ...(o.topless && !o.foot ? [[h, 0, 0, 1] as [number, number, number, number]] : [[h - e, 0, 0, 1], [h, e, 1, 1.08]] as [number, number, number, number][])];
-  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, side: boolean, f: number) => { const px = R.x(x, 0, z) + p[0], pz = R.z(x, 0, z) + p[2], a = o.plain ? ([1, 1, 1] as V3) : age([px, p[1] + y, pz], o.green); vertex(b, px, p[1] + y, pz, R.x(nx, 0, nz), ny, R.z(nx, 0, nz), (side ? z : x) / t + du, (ny > 0.9 ? z : y) / t + dv, times(c, a, f)); };
+  /* it ages by its four sides, foot and top, which is enough for one stone */ const worn = [0, 1, 2, 3].map((i): V3 => (o.plain ? ONE : age([p[0] + (i & 1 ? X : -X), p[1] + (i & 2 ? h : 0), p[2] + (i & 1 ? Z : -Z)], o.green))) as [V3, V3, V3, V3];
+  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, side: boolean, f: number) => { const px = R.x(x, 0, z) + p[0], pz = R.z(x, 0, z) + p[2], u = (x / X + z / Z) / 4 + 0.5, w = y / h, m = (j: 0 | 1 | 2) => (worn[0][j] * (1 - u) + worn[1][j] * u) * (1 - w) + (worn[2][j] * (1 - u) + worn[3][j] * u) * w, a: V3 = [m(0), m(1), m(2)]; vertex(b, px, p[1] + y, pz, R.x(nx, 0, nz), ny, R.z(nx, 0, nz), (side ? z : x) / t + du, (ny > 0.9 ? z : y) / t + dv, times(c, a, f)); };
   for (let i = 0; i < 8; i++) { const A = ring[i]!, B = ring[(i + 1) % 8]!, side = Math.abs(A[2]) + Math.abs(B[2]) > Math.abs(A[3]) + Math.abs(B[3]); for (let j = 0; j + 1 < rows.length; j++) { const k = b.pos.length / 3; for (const [v, q] of [[A, rows[j]!], [A, rows[j + 1]!], [B, rows[j + 1]!], [B, rows[j]!]] as const) { const m = q[1] + T * (q[0] / h), x = v[0] - Math.sign(v[0]) * Math.min(m, Math.abs(v[0])), z = v[1] - Math.sign(v[1]) * Math.min(m, Math.abs(v[1])), up = q[2]; put(x, q[0], z, up ? v[2] * 0.4 : v[2], up * 0.92, up ? v[3] * 0.4 : v[3], side, q[3]); } b.idx.push(k, k + 1, k + 2, k, k + 2, k + 3); } }
   if (o.under) { const k = b.pos.length / 3, m = o.foot ? e : 0; for (const v of ring) put(v[0] - Math.sign(v[0]) * m, 0, v[1] - Math.sign(v[1]) * m, 0, -1, 0, false, 0.55); for (let i = 1; i < 7; i++) b.idx.push(k, k + i, k + i + 1); }
   if (o.topless) return; const k = b.pos.length / 3; for (const v of ring) { const m = e + T; put(v[0] - Math.sign(v[0]) * m, h, v[1] - Math.sign(v[1]) * m, 0, 1, 0, false, 1.04); } for (let i = 1; i < 7; i++) b.idx.push(k, k + i + 1, k + i);
