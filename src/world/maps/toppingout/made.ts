@@ -20,9 +20,9 @@ export function shaft(k: Kit, s: SurfaceId, x: number, y: number, z: number, w: 
   if (k.drawnOnly) return; const P: V3[] = []; for (let i = 0; i < 8; i++) P.push([i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0]);
   for (const [e, f, g, h] of [[5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4], [4, 5, 7, 6], [1, 0, 2, 3]] as const) { k.tri(s, P[e]!, P[f]!, P[g]!, c, o.solid ?? false); k.tri(s, P[e]!, P[g]!, P[h]!, c, o.solid ?? false); }
 }
-/** One flat face: a corner, the way along it and the way up it, as you see it from in front. `off` slides the scan along, so two of a thing don't share a stain. `turn` lays the scan on its side. */
+/** One flat face: a corner, the way along it and the way up it, as you see it from in front. `off` slides the scan along, so two of a thing don't share a stain. `turn` lays the scan on its side. Card, paper and board are the plaster scan drawn out until its trowel marks are only a change of shade. */
 export function face(g: Kit, s: SurfaceId, o: V3, u: V3, v: V3, tint: number, off = 0, turn = false) {
-  const lu = Math.hypot(u[0], u[1], u[2]), lv = Math.hypot(v[0], v[1], v[2]), n = unit(cross(u, v)), a = plus(o, u), T = (p: number, q: number): V2 => (turn ? [q + off * 0.37, p + off] : [p + off, q + off * 0.37]);
+  const lu = Math.hypot(u[0], u[1], u[2]), lv = Math.hypot(v[0], v[1], v[2]), n = unit(cross(u, v)), a = plus(o, u), m = s === "clay" ? 0.02 : 1, T = (p: number, q: number): V2 => (turn ? [q * m + off * 0.37, p * m + off] : [p * m + off, q * m + off * 0.37]);
   g.poly(s, [o, a, plus(a, v), plus(o, v)], n, [T(0, 0), T(lu, 0), T(lu, lv), T(0, lv)], tint, false, false);
 }
 /** A squared bar from `a` to `b`, `w` across and `h` the way `up` points, with the grain along it. */
@@ -42,10 +42,10 @@ export function tube(g: Kit, s: SurfaceId, a: V3, b: V3, r: number, seg: number,
   for (let i = 0; i <= seg; i++) { const t = (i / seg) * Math.PI * 2, x = Math.cos(t), y = Math.sin(t), n: V3 = [e[0] * x + f[0] * y, e[1] * x + f[1] * y, e[2] * x + f[2] * y]; for (let j = 0; j < 2; j++) { const p = plus(j ? b : a, n, j ? r1 : r); vertex(q, p[0], p[1], p[2], n[0], n[1], n[2], (t * r + off * 1.7) / tile, (j * L + off) / tile, c); } }
   for (let i = 0; i < seg; i++) { const v = base + i * 2; q.idx.push(v, v + 2, v + 3, v, v + 3, v + 1); }
 }
-/** A bent sheet, `U` by `V` faces, with rounded shading. Seen from the side where the first number runs right and the second runs up. */
+/** A bent sheet, `U` by `V` faces, with rounded shading, read just short of the edges in case it closes to a point there. Seen from the side where the first number runs right and the second runs up. */
 export function sheet(g: Kit, s: SurfaceId, U: number, V: number, at: (u: number, v: number) => V3, tint: number | ((u: number, v: number) => number), size: V2 = [1, 1], off = 0) {
   const b = batch(g, s), base = b.pos.length / 3, tile = surfaceOf(s).tile, e = 0.02;
-  for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { const u = i / U, v = j / V, p = at(u, v), n = unit(cross(sub(at(u + e, v), at(u - e, v)), sub(at(u, v + e), at(u, v - e)))); vertex(b, p[0], p[1], p[2], n[0], n[1], n[2], (u * size[0] + off) / tile, (v * size[1] + off) / tile, linear(typeof tint === "number" ? tint : tint(u, v))); }
+  for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { const u = i / U, v = j / V, p = at(u, v), w = Math.min(0.97, Math.max(0.03, v)), n = unit(cross(sub(at(u + e, w), at(u - e, w)), sub(at(u, w + e), at(u, w - e)))); vertex(b, p[0], p[1], p[2], n[0], n[1], n[2], (u * size[0] + off) / tile, (v * size[1] + off) / tile, linear(typeof tint === "number" ? tint : tint(u, v))); }
   for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const q = base + j * (U + 1) + i; b.idx.push(q, q + 1, q + U + 2, q, q + U + 2, q + U + 1); }
 }
 

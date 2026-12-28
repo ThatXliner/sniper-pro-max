@@ -119,7 +119,7 @@ function front(k: Kit) {
   // site cabins, one to run through
   container(k, -3.4, 0, 27.6, 6.06, "x", { tint: f.box, open: true }); container(k, 18.6, 0, 27.4, 6.06, "z", { tint: plan.by(0xe8e0d0, 0xc8d4d8), doors: 1 }); container(k, 18.6, 2.6, 26.8, 6.06, "z", { tint: f.box, doors: -1 }); stairs(k, 16.2, 0, 24.9, "z+", 1.2, 2.6, { kind: "iron", rails: [1], tint: f.steel }); landing(k, 15.6, 17.4, 2.6, 28.6, 32.2, { legs: 0, tint: f.steel, rails: ["x0"] }); takeoff(k, [15.7, 32.1], [17.3, 32.1], 2.6);
   // shutters waiting for a pour, and columns waiting for a floor
-  shutter(k, "x", 19.6, -2.6, 2.6, 0, 2.6, 1); shutter(k, "z", -7.2, 17.2, 21, 0, 2.6, -1); shutter(k, "z", 5.4, 26.4, 30.4, 0, 0.95, -1); shutter(k, "x", 24, 11.2, 14.8, 0, 0.95, 1); for (const [x, z, h] of [[-17, 18.6, 1.1], [11, 18.4, 1.1], [22, 19.6, 1.1], [-8.4, 24.4, 1.1], [2.8, 23.4, 1.1], [-22.6, 27, 1.1]] as const) starter(k, x, 0, z, h);
+  shutter(k, "x", 19.6, -2.6, 2.6, 0, 2.6, 1, ""); shutter(k, "z", -7.2, 17.2, 21, 0, 2.6, -1); shutter(k, "z", 5.4, 26.4, 30.4, 0, 0.95, -1); shutter(k, "x", 24, 11.2, 14.8, 0, 0.95, 1); for (const [x, z, h] of [[-17, 18.6, 1.1], [11, 18.4, 1.1], [22, 19.6, 1.1], [-8.4, 24.4, 1.1], [2.8, 23.4, 1.1], [-22.6, 27, 1.1]] as const) starter(k, x, 0, z, h);
 }
 /** The floor under the deck. */
 function below(k: Kit) {
