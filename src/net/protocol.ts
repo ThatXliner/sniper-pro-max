@@ -26,7 +26,7 @@ export const GRACE = 20;
 export type Team = 0 | 1;
 export type V = [number, number, number];
 /** One body in a picture of the match. */
-export type Body = [id: number, life: number, alive: 0 | 1, hp: number, x: number, y: number, z: number, yaw: number, pitch: number, vx: number, vy: number, vz: number, crouch: number, aim: number, air: 0 | 1, glint: number, target: number];
+export type Body = [id: number, life: number, alive: 0 | 1, hp: number, x: number, y: number, z: number, yaw: number, pitch: number, vx: number, vy: number, vz: number, crouch: number, aim: number, air: 0 | 1, target: number];
 export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; assists: number; deaths: number; /** what's in their hands */ held: Held; /** how much they've played, as they say. Missing for bots and for browsers that don't send it */ level?: number; /** whose clothes they have on. A bot has nobody's */ tool?: Tool }
 
 export type Down =

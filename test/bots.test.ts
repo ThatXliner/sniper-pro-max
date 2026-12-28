@@ -6,7 +6,7 @@ import type { Person } from "../src/game/actor";
 import { SNIPERS, choose, scoped } from "../src/game/arsenal";
 import { Squad, type Bot, type Cue, type SquadHooks } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, GROWN, LEVELS, fightOf, seasoned, NADES, PARTS, RIFLES, earshot, fitted, picture, weaponOf, zeroLift, type BotSkill, type Difficulty, type NadeId } from "../src/game/config";
+import { DIFFICULTY, GROWN, LEVELS, fightOf, seasoned, NADES, PARTS, RIFLES, earshot, fitted, weaponOf, zeroLift, type BotSkill, type Difficulty, type NadeId } from "../src/game/config";
 import { AIMED, hip } from "../src/game/recoil";
 import type { Fx } from "../src/game/fx";
 import { Haunts, SPOT } from "../src/game/haunts";
@@ -61,16 +61,6 @@ describe("what they fire", () => {
       const x = first.get(ours)!, y = first.get(theirs)!; expect(x).toBeDefined(); expect(y).toBeDefined(); expect(Math.abs(x.t - y.t)).toBeLessThan(0.03); expect(Math.abs(x.off - y.off)).toBeLessThan(0.003);
     } finally { Math.random = rand; }
   });
-  test("a raised scope glints at you the whole time it's on you, with no wait before the shot", () => {
-    // a match has few scoped shots or many, so play until there are some
-    const lead: number[] = []; let glints = 0;
-    for (let i = 0; i < 5 && lead.length < 4; i++) {
-      const m = match("sharp", nest), shown = new Map<Bot, number>();
-      m.squad["hooks"].glint = (b: Bot) => { glints++; expect(picture(b.gun)).toBe(true); expect(b.ads).toBeGreaterThanOrEqual(AIMED); expect(b.target).toBe(m.me); if (!shown.has(b)) shown.set(b, m.clock.t); };
-      m.run(120, () => { for (const { b, t } of m.shots.splice(0)) if (scoped(b.held) && shown.has(b)) lead.push(t - shown.get(b)!); for (const b of m.squad.bots) if (!b.alive || !b.seen || b.glint === 0) shown.delete(b); if (Math.random() < 0.02) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b); } });
-    }
-    expect(glints).toBeGreaterThan(0); expect(lead.length).toBeGreaterThan(3); expect(Math.min(...lead)).toBeLessThan(1);
-  });
 });
 
 describe("what they carry", () => {
@@ -88,7 +78,7 @@ class Bones extends Rig { constructor() { super(soldier); } override setVisible(
 /** A match with one person in it who never gets hurt, on the spot given. `seen` false hides their body and leaves the rest. */
 function match(difficulty: Difficulty, at: THREE.Vector3, map = MAPS[0]!, sizes: [number, number] = [0, 8], skill: BotSkill = DIFFICULTY[difficulty]) {
   const { world, nav } = worlds.get(map.id)!, thrown: NadeId[] = [], nades: { b: Bot; n: number; kind: NadeId; p: THREE.Vector3; lands: THREE.Vector3; t: number; gone?: number }[] = [], cues: { b: Bot; kind: Cue; at: THREE.Vector3; t: number }[] = [], shots: { b: Bot; t: number }[] = [], hits: { b: Bot; v: Bot }[] = [], there = { seen: true }, y = (up: number) => (there.seen ? me.pos.y + up : -60), clock = { t: 0 }, me = { id: ME, name: "You", team: 0, human: true, alive: true, kills: 0, deaths: 0, heads: 0, notice: 0, decoy: null, pos: at.clone(), vel: v(0, 0, 0), eye: (o: THREE.Vector3) => o.copy(me.pos).setY(y(1.62)), head: (o: THREE.Vector3) => me.eye(o), chest: (o: THREE.Vector3) => o.copy(me.pos).setY(y(1.17)), trace: () => null, hurt: () => false } as unknown as Person;
-  const hooks: SquadHooks = { shot: (b) => shots.push({ b, t: clock.t }), arm() {}, nade: (b, n, kind, p, vel) => { thrown.push(kind); const q = p.clone(), u = vel.clone(); let lands: THREE.Vector3 | null = null; for (let i = 0; i < 200 && !lands; i++) lands = fly(world, q, u, 1 / 40); nades.push({ b, n, kind, p, lands: lands ?? q, t: clock.t }); }, burst: (_b, n) => { nades.find((g) => g.n === n)!.gone = clock.t; }, hit: (b, o) => hits.push({ b, v: o }), cue: (b, kind, from) => cues.push({ b, kind, at: from.clone(), t: clock.t }), glint() {}, step() {}, smoked: () => false }, still = { impact() {}, trail() {} } as unknown as Fx;
+  const hooks: SquadHooks = { shot: (b) => shots.push({ b, t: clock.t }), arm() {}, nade: (b, n, kind, p, vel) => { thrown.push(kind); const q = p.clone(), u = vel.clone(); let lands: THREE.Vector3 | null = null; for (let i = 0; i < 200 && !lands; i++) lands = fly(world, q, u, 1 / 40); nades.push({ b, n, kind, p, lands: lands ?? q, t: clock.t }); }, burst: (_b, n) => { nades.find((g) => g.n === n)!.gone = clock.t; }, hit: (b, o) => hits.push({ b, v: o }), cue: (b, kind, from) => cues.push({ b, kind, at: from.clone(), t: clock.t }), step() {}, smoked: () => false }, still = { impact() {}, trail() {} } as unknown as Fx;
   const bullets = new Bullets(world, still, () => squad.bots, () => v(0, -999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false }), squad: Squad = new Squad(map, world, nav, skill, () => [me], bullets, hooks, () => new Bones(), sizes), rounds: Parameters<Bullets["fire"]>[0][] = [], fire = bullets.fire.bind(bullets); bullets.fire = (o) => { rounds.push(o); fire(o); };
   const run = (s: number, each: () => void = () => {}) => { for (let i = 0; i < s * 40; i++) { clock.t += 1 / 40; squad.update(1 / 40); bullets.update(1 / 40); each(); } };
   const kill = (b: Bot, from = me.pos) => { const was = me.pos.clone(); me.pos.copy(from); b.hurt({ zone: "torso", point: b.pos.clone(), dir: v(0, 0, -1), damage: 999, from: me, weapon: "Intervention", distance: 30, tags: null! }); me.pos.copy(was); };

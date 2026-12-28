@@ -108,7 +108,7 @@ describe("its bots", () => {
   const field = (over: Partial<SandboxSetup> = {}) => {
     const set = setup(over), p = new Player(world); p.spawn(me.clone(), 0); let out = 0; const shots: Bot[] = [];
     const you = { id: 1, name: "You", team: 0, human: true, alive: true, kills: 0, deaths: 0, heads: 0, notice: 0, decoy: null, pos: p.pos, vel: p.vel, eye: (o: THREE.Vector3) => p.eyePos(o), head: (o: THREE.Vector3) => p.eyePos(o), chest: (o: THREE.Vector3) => o.copy(p.pos).setY(p.pos.y + 1.17), trace: () => null, hurt: () => false } as unknown as Person;
-    const hooks = { shot: (b: Bot) => shots.push(b), arm() {}, nade() {}, burst() {}, hit() {}, cue() {}, glint() {}, step() {}, smoked: () => false } as unknown as SquadHooks;
+    const hooks = { shot: (b: Bot) => shots.push(b), arm() {}, nade() {}, burst() {}, hit() {}, cue() {}, step() {}, smoked: () => false } as unknown as SquadHooks;
     const bullets = new Bullets(world, { impact() {}, trail() {} } as unknown as Fx, () => squad.bots, () => v(0, -999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false });
     const squad: Squad = new Squad(map, world, nav, DIFFICULTY[set.level], () => [you], bullets, hooks, () => { if (++out > FIELD) throw new Error("no bodies left"); return new Bones(); }, [0, set.bots]);
     const box = new Sandbox(set, world, nav, squad, new Map(), map.id, () => { out--; }), go = (s: number) => { for (let i = 0; i < s * 40; i++) { squad.update(1 / 40); bullets.update(1 / 40); } };
