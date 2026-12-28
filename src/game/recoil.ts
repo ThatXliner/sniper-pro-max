@@ -40,6 +40,15 @@ export interface Gait { airborne: boolean; sliding: boolean; speed: number }
 export const hip = (r: Pick<Rifle, "hipSpread" | "flint">, g: Gait, ads: number) => r.hipSpread * (g.airborne ? 1.7 : g.sliding ? 0.8 : STILL + g.speed * 0.07) * (1 - ads * 0.8) + (r.flint?.wander ?? 0);
 /** Degrees a shot can go off for anybody holding `r`: with the sight up only what firing left behind, otherwise the hip. `heat` is the bloom from firing. */
 export const spreadOf = (r: Pick<Rifle, "hipSpread" | "flint">, g: Gait, ads: number, heat: number) => (ads > AIMED ? r.flint?.wander ?? 0 : hip(r, g, ads)) + heat;
+/** Where a bipod's legs can go on something in front of you: this far ahead of the eye, and the top they stand on this far below it, low enough to look over and high enough not to be the floor you're stood on. */
+const LEGS = [0.35, 0.5, 0.65], SILL = { over: 0.12, under: 0.8, /** above your feet, so a step or a kerb isn't one */ up: 0.45 };
+const DOWN = new THREE.Vector3(0, -1, 0);
+/** Whether there's a ledge, a sill or a crate top in front of `eye` to set a bipod down on, looking along `look`, standing at height `feet`. */
+export function ledged(walls: { cast(o: THREE.Vector3, d: THREE.Vector3, far: number): { distance: number } | null }, eye: THREE.Vector3, look: THREE.Vector3, feet: number) {
+  const flat = new THREE.Vector3(look.x, 0, look.z); if (flat.lengthSq() < 1e-6) return false; flat.normalize();
+  const clear = walls.cast(eye, flat, LEGS.at(-1)!)?.distance ?? Infinity;
+  return LEGS.some((d) => { if (clear < d) return false; const top = walls.cast(eye.clone().addScaledVector(flat, d), DOWN, SILL.under); return !!top && top.distance > SILL.over && eye.y - top.distance > feet + SILL.up; });
+}
 /** How much a round kicks somebody with a bipod down, or not. */
 export const kickOf = (r: Rifle, braced: boolean) => r.kick * (braced ? 0.35 : 1);
 /** Radians a raised sight drifts about, `e` of the way up, moving at `speed`. Open sights barely do and a bipod holds it still. */

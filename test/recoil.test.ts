@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { type Rifle, RIFLES } from "../src/game/config";
-import { pattern, Range, Recoil } from "../src/game/recoil";
+import * as THREE from "three";
+import { ledged, pattern, Range, Recoil } from "../src/game/recoil";
 import { flip } from "../src/ui/recoil";
 
 const ak = RIFLES.find((r) => r.name === "AK-47")!, burst = RIFLES.find((r) => r.name === "M16")!, bolt = RIFLES.find((r) => r.action === "bolt")!, height = (h: { up: number }[]) => Math.max(...h.map((q) => q.up));
@@ -19,3 +20,14 @@ test("a big round throws you further and holds you up longer, and is off your ai
 });
 test("turning camera shake off takes away a big round's extra jump", () => { for (const r of RIFLES.filter((g) => g.blow)) { const plain = left({ ...r, blow: undefined }).top; expect(left(r, 0).top).toBeCloseTo(plain, 5); expect(left(r, 1).top).toBeGreaterThan(left(r, 0.5).top); } });
 test("shooting before it has come down never throws it off for good", () => { const r = RIFLES.find((g) => g.blow)!, g = new Recoil(() => 1); for (let n = 0; n < 6; n++) { g.shot(r, r.kick, true); for (let i = 0; i < 40; i++) g.settle(1 / 240); } for (let i = 0; i < 480; i++) g.settle(1 / 240); expect(Math.hypot(g.up, g.right)).toBeLessThan(0.02); });
+
+// a bipod sets down on a waist-high wall in front of you, but not on the floor, not on a wall too high to see over, and not with nothing there
+test("a bipod rests on a ledge in front of you, and only a ledge", () => {
+  const box = (lo: THREE.Vector3, hi: THREE.Vector3) => ({ cast: (o: THREE.Vector3, d: THREE.Vector3, far: number) => { const t = new THREE.Ray(o, d).intersectBox(new THREE.Box3(lo, hi), new THREE.Vector3()); const k = t ? t.distanceTo(o) : Infinity; return k <= far ? { distance: k } : null; } });
+  const eye = new THREE.Vector3(0, 1.6, 0), north = new THREE.Vector3(0, -0.1, -1).normalize(), wall = (top: number) => box(new THREE.Vector3(-2, 0, -0.9), new THREE.Vector3(2, top, -0.4));
+  expect(ledged(wall(1.1), eye, north, 0)).toBe(true);
+  expect(ledged(wall(0.3), eye, north, 0)).toBe(false);
+  expect(ledged(wall(2.5), eye, north, 0)).toBe(false);
+  expect(ledged(wall(1.1), eye, north.clone().negate(), 0)).toBe(false);
+  expect(ledged(box(new THREE.Vector3(-9, -1, -9), new THREE.Vector3(9, 0, 9)), new THREE.Vector3(0, 0.6, 0), north, 0)).toBe(false);
+});

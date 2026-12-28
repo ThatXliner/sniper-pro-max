@@ -37,7 +37,7 @@ import { Powder } from "./powder";
 import { built, compare, favourites, outfit, picked, snapAlong, takeFirst, type Outfit } from "./outfit";
 import { practice, saveSettings, type Mode, type Settings as Setup } from "./config";
 import type { Guns } from "./totals";
-import { hip, kickOf, lift, Recoil, scatter, swayOf, swayed, zeroed } from "./recoil";
+import { hip, kickOf, ledged, lift, Recoil, scatter, swayOf, swayed, zeroed } from "./recoil";
 import { Reel } from "./reel";
 import { ACTS, FLAG, MOVES } from "./tape";
 import { FAR, ShootingRange } from "./range";
@@ -805,8 +805,8 @@ export class Game {
   private light(all: Actor[], from: Actor, glow: number) { for (const who of all) { if (!who.alive) continue; this.lit.set(who, { until: this.now + glow, ours: from.team === 0, ink: inkOf(from.id) }); if (who === this.self) this.hud.runText("You're sparkling. They can see you through walls"); } }
   /** A ramrod that rings where it lands. */
   private rod(): Thrown { const rod = this.fx.rod(); return { at: rod.at, stick: (p, d, on) => { rod.stick(p, d, on); this.audio.play("rod_land", { at: p, gain: 1.6, vary: 0.04 }); } }; }
-  /** Bipod down: crouched, still and on the ground. */
-  private braced(r: Rifle) { const p = this.player; return !!r.bipod && p.move.at === "ground" && p.bodyHeight < 1.3 && p.speed < 0.7; }
+  /** Bipod down: still and on the ground, and crouched or resting it on a ledge in front of you. */
+  private braced(r: Rifle) { const p = this.player; return !!r.bipod && p.move.at === "ground" && p.speed < 0.7 && (p.bodyHeight < 1.3 || ledged(this.world!.collision, p.eyePos(), this.aimDir(), p.pos.y)); }
   /** Somebody else's hands, heard from where they stand: a cut or a thrust as it starts, and a pin as it's pulled. */
   private theirDeed(b: Bot, d: Deed) {
     if (b.pos.distanceTo(this.ear) > HANDS_HEARD) return; if (d in NADES) { this.onCue("pin", b.pos, b.team === 1); return; }
