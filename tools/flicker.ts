@@ -29,9 +29,9 @@ function clip(p: P[], edges: P[]) {
   return out;
 }
 
-interface Face { s: SurfaceId; b: Batch; i: number; v: V[]; n: V; d: number; ax: number; layered: boolean }
-const project = (f: Face, ax: number): P[] => f.v.map((p) => [p[(ax + 1) % 3]!, p[(ax + 2) % 3]!]);
-const ccw = (p: P[]) => area(p) < 0 ? p.reverse() : p;
+interface Face { s: SurfaceId; b: Batch; i: number; v: V[]; n: V; d: number; ax: number; p: P[]; winding: P[]; layered: boolean }
+const project = (v: V[], ax: number): P[] => v.map((p) => [p[(ax + 1) % 3]!, p[(ax + 2) % 3]!]);
+const ccw = (p: P[]) => cross(p[0]!, p[1]!, p[2]!) < 0 ? [p[2]!, p[1]!, p[0]!] : p;
 function onPlane(f: Face, p: P): V {
   const at: V = [0, 0, 0], a = f.ax, u = (a + 1) % 3, v = (a + 2) % 3;
   at[u] = p[0]; at[v] = p[1]; at[a] = (f.d - f.n[u]! * p[0] - f.n[v]! * p[1]) / f.n[a]!;
@@ -50,7 +50,8 @@ function faces(k: Kit) {
       const n = b.divideScalar(length).toArray(), ax = AXES.reduce((best, k) => Math.abs(n[k]) > Math.abs(n[best]) ? k : best);
       const layered = !def.bound && [0, 1, 2].some((j) => (q.fade?.[q.idx[i + j]!] ?? 2) < 1.5);
       if (layered && [0, 1, 2].every((j) => (q.fade?.[q.idx[i + j]!] ?? 2) <= 0.002)) continue;
-      all.push({ s, b: q, i, v, n, d: dot(n, v[0]!), ax, layered });
+      const p = project(v, ax);
+      all.push({ s, b: q, i, v, n, d: dot(n, v[0]!), ax, p, winding: ccw(p), layered });
     }
   }
   return all;
@@ -65,7 +66,7 @@ function tree(faces: Face[]) {
 
 function matches(a: Face, b: Face, p: P[]) {
   if (a.s !== b.s) return false;
-  const def = surfaceOf(a.s), pa = project(a, a.ax), pb = project(b, a.ax);
+  const def = surfaceOf(a.s), pa = a.p, pb = b.ax === a.ax ? b.p : project(b.v, a.ax);
   const at = (f: Face, v: P[], q: P, data: number[], size: number, k: number, fill = 0) => {
     const d = cross(v[0]!, v[1]!, v[2]!), x = cross(v[0]!, q, v[2]!) / d, y = cross(v[0]!, v[1]!, q) / d;
     const get = (j: number) => data[f.b.idx[f.i + j]! * size + k] ?? fill;
@@ -132,7 +133,9 @@ export function flicker(def: MapDef, kit = buildKit(def)) {
         for (let k = start; k < start + count; k++) {
           const j = nearby.resolveTriangleIndex(k); if (j <= i) continue;
           const b = all[j]!; if (a.layered !== b.layered || dot(a.n, b.n) < 0.99999) continue;
-          const poly = clip(ccw(project(a, a.ax)), ccw(project(b, a.ax))), size = area(poly) / Math.abs(a.n[a.ax]!);
+          const d0 = dot(b.n, a.v[0]!) - b.d, d1 = dot(b.n, a.v[1]!) - b.d, d2 = dot(b.n, a.v[2]!) - b.d;
+          if (Math.min(d0, d1, d2) > DEPTH || Math.max(d0, d1, d2) < -DEPTH) continue;
+          const poly = clip(a.winding, b.ax === a.ax ? b.winding : ccw(project(b.v, a.ax))), size = area(poly) / Math.abs(a.n[a.ax]!);
           if (size < MIN_PATCH || poly.some((q) => Math.abs(dot(b.n, onPlane(a, q)) - b.d) > DEPTH) || matches(a, b, poly)) continue;
           const center = poly.reduce<P>((c, q) => [c[0] + q[0] / poly.length, c[1] + q[1] / poly.length], [0, 0]);
           const sides = !!surfaceOf(a.s).doubleSide && !!surfaceOf(b.s).doubleSide, pair = [label(a), label(b)].sort() as Spot["pair"];

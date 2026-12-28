@@ -55,7 +55,7 @@ export function ply(k: Kit, axis: "x" | "z", at: number, a: number, b: number, t
     for (const h of holes) {
       // a lining right round the hole, sawn a bit proud of both faces
       const lo = y + (h.sill ?? 0), hi = Math.min(top, lo + h.h), O = 0.07, w = 0.09, tint = near(l, 0xf4dcb0, 0.05), p = h.at - h.w / 2, q = h.at + h.w / 2, base = h.sill ? lo - w : lo; const both = (x0: number, x1: number, y0: number, y1: number, show: string) => box(g, "woodLight", cross(x0, x1, y0, y1, -O, O), tint, show); const faces = axis === "x" ? "zZ" : "xX";
-      both(p - w, p + 0.004, base, hi + w, faces + sides); both(q - 0.004, q + w, base, hi + w, faces + sides); both(p, q, hi - 0.004, hi + w, faces + "yY"); if (h.sill) both(p, q, lo - w, lo + 0.004, faces + "yY");
+      both(p - w, p, base, hi + w, faces + sides); both(q, q + w, base, hi + w, faces + sides); both(p, q, hi - 0.004, hi + w, faces + "yY"); if (h.sill) both(p, q, lo - w, lo + 0.004, faces + "yY");
     }
   });
 }

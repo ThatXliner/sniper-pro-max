@@ -75,8 +75,8 @@ export const say = (g: Kit, f: Flat, text: string, a: number, b: number, high: n
 /** A bullet went in here: a pale tear with a black middle. 6 triangles. */
 export function hole(g: Kit, f: Flat, a: number, b: number, o: number, l: Luck, r = 0.012) { const t = l(0, 6); disc(g, f, a, b, r * l(1.7, 2.6), o, 0xf8e4bc, 4, r * l(1.5, 2.8), t); disc(g, f, a, b, r, o + 0.0015, 0x14100c, 6); }
 /** Lifts a rectangle off its wall by `d`: a front, and the edges named in `show` (l, r, t, b). */
-export function slabOn(g: Kit, f: Flat, s: SurfaceId, a0: number, b0: number, a1: number, b1: number, o: number, d: number, tint: number, show = "lrt") {
-  rect(g, f, s, a0, b0, a1, b1, o + d, tint); const b = batch(g, s), c = s === "woodLight" ? pale(linear(tint)) : linear(tint), tile = surfaceOf(s).tile;
+export function slabOn(g: Kit, f: Flat, s: SurfaceId, a0: number, b0: number, a1: number, b1: number, o: number, d: number, tint: number, show = "lrt", front = true) {
+  if (front) rect(g, f, s, a0, b0, a1, b1, o + d, tint); const b = batch(g, s), c = s === "woodLight" ? pale(linear(tint)) : linear(tint), tile = surfaceOf(s).tile;
   const edge = (p: V2, q: V2, n: V3) => { const base = b.pos.length / 3; ([[p, 0], [q, 0], [q, d], [p, d]] as const).forEach(([w, e]) => { const v = f.P(w[0], w[1], o + e); vertex(b, v[0], v[1], v[2], n[0], n[1], n[2], (w[0] + w[1]) / tile, e / tile, c); }); b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3); }, R = f.right, U = upOf(f), neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
   for (const e of show) if (e === "b") edge([a0, b0], [a1, b0], neg(U)); else if (e === "r") edge([a1, b0], [a1, b1], R); else if (e === "t") edge([a1, b1], [a0, b1], U); else edge([a0, b1], [a0, b0], neg(R));
 }
