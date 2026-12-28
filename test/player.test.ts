@@ -275,6 +275,24 @@ describe("the end of a grapple", () => {
     const far = strength(30, true), near = strength(5, true), end = strength(8, false);
     expect(far).toBeGreaterThan(0.8); expect(far).toBeLessThanOrEqual(1); expect(near).toBeLessThan(far - 0.4); expect(end).toBe(0);
   });
+  describe("letting go early on open ground", () => {
+    // sprint, hook a point 20 m ahead and 8 m up, let go with jump after `reel` s looking `pitch` up: how far and how high the throw carries you from where you let go
+    const open = (() => { const k = new Kit(); k.slab("cobble", -200, 200, -1, 0, -200, 200); return new Collision(k.soup); })();
+    const sling = (reel: number, pitch: number) => {
+      const p = new Player(open), i = pad(); p.legs = "flow"; p.place(new THREE.Vector3(0, 0, 150), 0, 0); i.down.add("forward").add("sprint"); run(p, i, 1);
+      p.hook(new THREE.Vector3(0, 9.6, p.pos.z - 20)); run(p, i, reel); expect(p.move.at).toBe("hook"); p.pitch = pitch; i.hit.add("jump"); run(p, i, 1 / 60);
+      const y = p.pos.y, z = p.pos.z; let peak = 0; run(p, i, 6, () => { if (p.airborne) peak = Math.max(peak, p.pos.y - y); }); return { flown: z - p.pos.z, peak };
+    };
+    test("throws you well up and a long way, far more than the old throw did (3 m up, 26 m along)", () => {
+      const s = sling(0.2, 0.25); expect(s.peak).toBeGreaterThan(5); expect(s.flown).toBeGreaterThan(35);
+    });
+    test("an early release flings you further and higher than a late one, with less rope left to give", () => {
+      const early = sling(0.2, 0.25), late = sling(0.8, 0.25); expect(early.flown).toBeGreaterThan(late.flown + 3); expect(early.peak).toBeGreaterThan(late.peak + 1);
+    });
+    test("looking higher as you let go throws you higher and further", () => {
+      const flat = sling(0.3, 0), up = sling(0.3, 0.6); expect(up.peak).toBeGreaterThan(flat.peak + 2); expect(up.flown).toBeGreaterThan(flat.flown);
+    });
+  });
   test("a roof out of reach isn't climbed to", () => {
     const k = new Kit(); k.slab("cobble", 0, 100, -1, 0, -20, 20); k.slab("cobble", 40, 42, 0, 14, -3, 3);
     const p = new Player(new Collision(k.soup)); p.spawn(new THREE.Vector3(36, 0, 0), 0); run(p, pad(), 0.2); p.hook(new THREE.Vector3(39.95, 6, 0)); let was = false; run(p, pad(), 3, () => { was ||= p.move.at === "mantle"; }); expect(was).toBe(false); expect(p.pos.y).toBeLessThan(13);
