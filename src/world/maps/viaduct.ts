@@ -48,7 +48,7 @@ function houses(k: Kit): Houses {
   const bothy = kept(k, () => building(k, { x0: -44, x1: -34, z0: 63, z1: 71, y: BOTHY, floors: 1, style: STONEY, ridge: "x", doors: [["z+", -38.5], ["x+", 66.5]], windows: [["z-", -41.5], ["z-", -37.5]], dress: ["home"], chimneys: [[-42.8, 67]], blank: ["x-"] }));
   const box = kept(k, () => building(k, { x0: -15.1, x1: -7, z0: 125, z1: 134, y: HALT, floors: 2, style: { ...BRICK, upper: paint("siding", 0xf0ece0), storey: 3.2, window: { ...BRICK.window, w: 1.6, every: 4 } }, ridge: "z", doors: [["x+", 130.5], ["z+", -10.5]], windows: [["z-", -9, 1], ["x+", 128, 1]], stairs: [{ side: "x-", from: 132.6, toward: "-" }], dress: ["store", "office"] }));
   mass(k, { x0: 9, x1: 19, z0: 126, z1: 134, y: HALT, floors: 1, style: { ...STONEY, trim: paint("wood", 0x4f7a68) }, ridge: "z", faces: ["x-", "z-", "x+"], doors: [["x-", 129.5]], chimneys: [[14, 133]] });
-  seen(k, (g) => { flags(g, "wood", [-14.8, -7.3, 125.3, 133.7], HALT + 0.034, 0xc8a888, { cell: 2 }); });
+  seen(k, (g) => { flags(g, "wood", [-15, -7.03, 125.05, 133.97], HALT + 0.034, 0xc8a888, { cell: 2 }); });
   return { inn, forge, farm, box, bothy };
 }
 function village(k: Kit) {
