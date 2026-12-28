@@ -9,7 +9,7 @@ import { blend } from "./soft";
 type Ink = readonly number[];
 /** A picture `w` by `h` with its bottom edge at y: `u` and `v` run from 0 to 1 over it. */
 class Canvas {
-  private depth = 0.043; readonly right: boolean;
+  private depth = 0.050; readonly right: boolean;
   constructor(readonly f: Face, readonly u: number, readonly y: number, readonly w: number, readonly h: number) { this.right = f.side === "z+" || f.side === "x-"; }
   /** A band of paint across it, from `low` to `high`, brushed from one colour up to another. */
   band(low: (u: number) => number, high: (u: number) => number, from: number, to: number, n = 6, m = 2, streak = 0.12) {
