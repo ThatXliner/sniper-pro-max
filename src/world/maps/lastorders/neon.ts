@@ -1,10 +1,11 @@
 /** Signs, tubes, awnings and machines: everything on the street that's switched on. */
 import type { Kit } from "../../kit";
-import { beam, GLOW, on, paint, prism, sign, spot, unseen, yawOf, type Face, type V2, type V3 } from "../../parts/forms";
-import { machine, necks, standing } from "../../parts/drinks";
-import { blend, instead, luck, seen } from "../../parts/hand";
+import { beam, GLOW, on, paint, prism, sign, spot, yawOf, type Face, type V2, type V3 } from "../../parts/forms";
+import { machine } from "../../parts/drinks";
+import { blend, instead, luck, near } from "../../parts/hand";
 import { dot, sub, unit } from "../../parts/mesh";
 import { letters, textWidth, write } from "../../steelwork";
+import { crates } from "./street";
 import { at as stand, bend, block, face, glow, hose } from "./small";
 
 export type Hue = "rose" | "teal" | "amber" | "blue";
@@ -75,15 +76,29 @@ export function blade(f: Face, u: number, y: number, text: string, hue: Hue, o: 
   }
   k.lamp(X ? [f.at + s * (deep + 1), y + high / 2, u] : [u, y + high / 2, f.at + s * (deep + 1)], LIGHT[hue], 11, 8);
 }
+/** Words written by hand on something flat, `u` their middle. */
+export function chalk(g: Kit, text: string, u: number, v: number, size: number, put: (u: number, v: number) => V3, n: V3, tint: number) { const w = textWidth(text, size), e = g.mirrored ? -1 : 1, l = luck(put(u, v), text.length); [...text].forEach((ch, i) => { const o = u - w / 2 + (i * 5.6 * size) / 6, up = v + l(-0.05, 0.05) * size, q = size * l(0.92, 1.06); for (const { line, closed } of strokesOf(ch)) flatLine(g, bend(line.map(([a, b]): V2 => [o + (a * q) / 0.3, up + (b * q) / 0.3]), size * 0.12, 1, closed), closed, size * 0.05, tint, (a, b) => put(a * e, b), n); }); }
 /** A painted line of one width with its corners joined. */
 function flatLine(g: Kit, line: readonly V2[], closed: boolean, r: number, tint: number, put: (u: number, v: number) => V3, n: V3) {
   const N = line.length, dir = (a: V2, b: V2): V2 => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, P = Array.from({ length: N + (closed ? 1 : 0) }, (_, i): [V3, V3] => { const c = line[i % N]!, d0 = closed || i ? dir(line[(i + N - 1) % N]!, c) : dir(c, line[1]!), d1 = closed || i < N - 1 ? dir(c, line[(i + 1) % N]!) : d0, m: V2 = [-(d0[1] + d1[1]), d0[0] + d1[0]], l = Math.max(0.5, Math.hypot(...m)), e = (2 * r) / (l * l), end = closed || (i && i < N - 1) ? 0 : i ? r : -r, q: V2 = [c[0] + d0[0] * end, c[1] + d0[1] * end]; return [put(q[0] + m[0] * e, q[1] + m[1] * e), put(q[0] - m[0] * e, q[1] - m[1] * e)]; });
   for (let i = 0; i + 1 < P.length; i++) face(g, [P[i]![0], P[i + 1]![0], P[i + 1]![1], P[i]![1]], n, tint, 1);
 }
-/** A canvas awning you can land on. It hangs from `y` on the wall and comes down 0.45. */
+/** A canvas awning you can land on. It hangs from `y` on the wall and comes down 0.45, over a bent steel frame, with a scalloped edge. */
 export function awning(f: Face, u: number, w: number, y: number, tints: number[], deep = 1.15) {
-  const { k } = f, P = (a: number, h: number, d: number) => spot(f, a, h, d), l = u - w / 2, r = u + w / 2, lo = y - 0.45, stripes = Math.max(4, Math.round(w / 0.4)); k.drape(P(l, y, 0.02), P(r, y, 0.02), P(r, lo, deep), P(l, lo, deep), 0.02, tints, stripes); k.drape(P(l, lo, deep), P(r, lo, deep), P(r, lo - 0.24, deep + 0.01), P(l, lo - 0.24, deep + 0.01), 0.01, tints, stripes);
-  const a = f.at, b = f.at + sign(f.side) * deep, line: V2[] = [[a, y - 0.03], [b, lo - 0.03], [b, lo - 0.1], [a, y - 0.1]]; unseen(k, () => prism(k, paint("cloth"), f.side[0] === "x" ? "z" : "x", l, r, line)); for (const c of [l + 0.03, r - 0.03]) { beam(k, paint("enamel", 0x4a5056), P(c, y - 0.06, 0.02), P(c, lo - 0.06, deep), 0.035); beam(k, paint("enamel", 0x4a5056), P(c, lo - 0.7, 0.02), P(c, lo - 0.08, deep * 0.9), 0.03); }
+  const { k } = f, P = (a: number, h: number, d: number) => spot(f, a, h, d), L = u - w / 2, R = u + w / 2, lo = y - 0.45, stripes = Math.max(4, Math.round(w / 0.4)), steel = 0x4a5056;
+  const a = f.at, b = f.at + sign(f.side) * deep, line: V2[] = [[a, y - 0.03], [b, lo - 0.03], [b, lo - 0.1], [a, y - 0.1]];
+  instead(k, () => { k.drape(P(L, y, 0.02), P(R, y, 0.02), P(R, lo, deep), P(L, lo, deep), 0.02, tints, stripes); k.drape(P(L, lo, deep), P(R, lo, deep), P(R, lo - 0.24, deep + 0.01), P(L, lo - 0.24, deep + 0.01), 0.01, tints, stripes); prism(k, paint("cloth"), f.side[0] === "x" ? "z" : "x", L, R, line); for (const c of [L + 0.03, R - 0.03]) { beam(k, paint("enamel", steel), P(c, y - 0.06, 0.02), P(c, lo - 0.06, deep), 0.035); beam(k, paint("enamel", steel), P(c, lo - 0.7, 0.02), P(c, lo - 0.08, deep * 0.9), 0.03); } }, (g) => {
+    const l = luck(P(u, y, 0), 41), s = stand(P(u, 0, 0), yawOf(f.side)), W = w / 2, wide = w / stripes, rows = 4, H = (x: number, t: number) => y - 0.45 * t - 0.035 * Math.sin(t * Math.PI) * Math.abs(Math.sin(((x + W) / w) * Math.PI * 2)) - 0.004, up = s.way([0, 0.93, 0.36]), down: V3 = [-up[0], -up[1], -up[2]], out = s.way([0, 0, 1]), rain = l(0, 9);
+    for (let i = 0; i < stripes; i++) {
+      const x0 = -W + i * wide, x1 = x0 + wide, t = near(l, tints[i % tints.length]!, 0.05), wet = (x: number, v: number) => blend(t, 0x2c2420, 0.1 + 0.32 * v * v + 0.1 * Math.sin(x * 9 + rain)), drop = 0.2 + l(-0.012, 0.012);
+      for (let j = 0; j < rows; j++) for (const [xa, xb] of [[x0, (x0 + x1) / 2], [(x0 + x1) / 2, x1]] as const) { const v0 = j / rows, v1 = (j + 1) / rows, q = [s.put([xa, H(xa, v1), 0.02 + v1 * (deep - 0.02)]), s.put([xb, H(xb, v1), 0.02 + v1 * (deep - 0.02)]), s.put([xb, H(xb, v0), 0.02 + v0 * (deep - 0.02)]), s.put([xa, H(xa, v0), 0.02 + v0 * (deep - 0.02)])], c = [wet(xa, v1), wet(xb, v1), wet(xb, v0), wet(xa, v0)]; face(g, q, up, c, 1, "matt"); face(g, q.map((p): V3 => [p[0], p[1] - 0.004, p[2]]), down, c.map((h) => blend(h, 0x201410, 0.35)), 1, "matt"); }
+      // the scallop, bound along its edge
+      const N = 7, zf = deep + 0.008, edge = Array.from({ length: N + 1 }, (_, e): V2 => [x0 + (wide * e) / N, lo - drop * (0.62 + 0.38 * Math.sin((e / N) * Math.PI)) + 0.015]); for (const d of [1, -1]) { const z = zf + d * 0.002, n: V3 = [out[0] * d, out[1] * d, out[2] * d]; face(g, [s.put([x1, lo, z]), s.put([x0, lo, z]), ...edge.map(([x, h]) => s.put([x, h, z]))], n, [t, t, ...edge.map(() => blend(t, 0x2c2420, 0.28))], 1, "matt"); if (d > 0) for (let e = 0; e < N; e++) { const [p, q] = [edge[e]!, edge[e + 1]!]; face(g, [s.put([p[0], p[1] - 0.004, z + 0.002]), s.put([q[0], q[1] - 0.004, z + 0.002]), s.put([q[0], q[1] + 0.012, z + 0.002]), s.put([p[0], p[1] + 0.012, z + 0.002])], n, blend(t, 0xf0e4d0, 0.55), 1, "matt"); } }
+    }
+    // the frame it's laced to, and the two arms that swing it out
+    hose(g, "metal", [[-W + 0.02, y - 0.03, 0.03], [-W + 0.02, lo - 0.02, deep - 0.05], [-W + 0.06, lo - 0.025, deep - 0.012], [W - 0.06, lo - 0.025, deep - 0.012], [W - 0.02, lo - 0.02, deep - 0.05], [W - 0.02, y - 0.03, 0.03]].map((p) => s.put(p as V3)), 0.014, 6, 0x7a8086); block(g, s, 0, y - 0.03, 0.03, w + 0.04, 0.07, 0.06, steel, { part: "metal", skip: "z-" });
+    for (const e of [-1, 1]) { const x = e * (W - 0.05); hose(g, "metal", [s.put([x, lo - 0.7, 0.03]), s.put([x, lo - 0.05, deep * 0.9])], 0.012, 6, 0x7a8086); block(g, s, x, lo - 0.77, 0.012, 0.06, 0.14, 0.024, steel, { part: "metal", skip: "z-" }); block(g, s, x, lo - 0.725, 0.03, 0.03, 0.05, 0.04, 0x9aa0a6, { part: "metal", skip: "z-" }); }
+  });
 }
 /** Drinks machine with its front lit, back against `f`. Its top is 1.85 up. The baked light and the map's dice still have the plain one it used to be. */
 export function vending(f: Face, u: number, y: number, tint: number) {
@@ -91,10 +106,9 @@ export function vending(f: Face, u: number, y: number, tint: number) {
     on(f, "enamel", u, y, 0.4, 1, 1.85, 0.78, { solid: true, tint, bevel: 0.03 }); on(f, "winBlue", u - 0.08, y + 0.85, 0.795, 0.74, 0.86, 0.02); for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) on(f, "enamel", u - 0.37 + i * 0.116, y + 0.88 + r * 0.29, 0.815, 0.07, 0.17, 0.03, { tint: f.k.pick([0xd04438, 0xe8b040, 0x3f8f5a, 0xf0ece0, 0x4a7ac0]) }); on(f, "rubber", u - 0.08, y + 0.3, 0.795, 0.7, 0.24, 0.02); on(f, "lampTeal", u + 0.39, y + 1.2, 0.8, 0.07, 0.16, 0.02); f.k.lamp(spot(f, u, y + 1.4, GLOW + 0.5), 0xb8ccff, 7, 6);
   }, (k) => machine({ ...f, k }, u, y, tint));
 }
-/** Yellow crates of empties, the top one with its necks showing. */
+/** A stack of brewery crates, the top one with its necks showing. */
 export function empties(k: Kit, x: number, y: number, z: number, yaw = 0, n = 3) {
-  for (let i = 0; i < n; i++) { const t = i % 2 ? 0xd8483a : 0xe8b838; k.box("enamel", x, y + i * 0.3, z, 0.46, 0.29, 0.36, { yaw: yaw + i * 0.06, tint: t, bevel: 0.02 }); for (const e of [-1, 1]) k.box("rubber", x, y + i * 0.3 + 0.16, z, 0.16, 0.05, 0.37, { yaw: yaw + i * 0.06, solid: false, bevel: 0 }), void e; }
-  seen(k, (g) => necks(standing(g, [x, y + (n - 1) * 0.3 + 0.29, z], yaw + (n - 1) * 0.06), 0.46, 0.36, luck([x, y, z], 7)));
+  instead(k, () => { for (let i = 0; i < n; i++) { const t = i % 2 ? 0xd8483a : 0xe8b838; k.box("enamel", x, y + i * 0.3, z, 0.46, 0.29, 0.36, { yaw: yaw + i * 0.06, tint: t, bevel: 0.02 }); for (let e = 0; e < 2; e++) k.box("rubber", x, y + i * 0.3 + 0.16, z, 0.16, 0.05, 0.37, { yaw: yaw + i * 0.06, solid: false, bevel: 0 }); } }, (g) => crates(g, x, y, z, yaw, n));
 }
 
 /** The big glass over the crossing: five metres of beer, tipped, with the foam running over. It's square, so there's a glass to see from every side. */

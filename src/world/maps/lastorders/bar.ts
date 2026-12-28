@@ -25,18 +25,11 @@ function wooden(g: Kit, p: V3, l: Luck) {
   for (let i = 0; i < 4; i++) { hose(g, "gloss", [P(i, 0), P(i, 0.3), P(i, 1)], 0.014, 6, wood); const y = i % 2 ? 0.28 : 0.38; hose(g, "gloss", [P(i, y), P(i + 1, y)], 0.009, 5, blend(wood, 0xd8b080, 0.4)); }
 }
 /** A stool at a bar. Out of `turned` ones, one in seven has come from somebody's kitchen. */
-export const stool = (k: Kit, x: number, y: number, z: number, tint = 0xa83c34, o: { coat?: boolean; shift?: V2 } = {}) => {
+export const stool = (k: Kit, x: number, y: number, z: number, tint = 0xa83c34, o: { shift?: V2 } = {}) => {
   instead(k, () => { k.cyl("enamel", x, y, z, 0.17, 0.14, 0.04, 10, { solid: false, tint: 0x8a9096 }); k.cyl("enamel", x, y, z, 0.03, 0.03, 0.62, 8, { solid: false, tint: 0x8a9096 }); k.cyl("cloth", x, y + 0.62, z, 0.18, 0.17, 0.09, 12, { solid: false, tint }); }, (g) => {
-    const l = luck([x, y, z], 3), [dx, dz] = o.shift ?? [l(-0.05, 0.05), l(-0.04, 0.04)], p: V3 = [x + dx, y, z + dz]; if (!o.coat && l.one(7)) wooden(g, p, l); else pedestal(g, p, tint, l); if (o.coat) coat(g, p);
+    const l = luck([x, y, z], 3), [dx, dz] = o.shift ?? [l(-0.05, 0.05), l(-0.04, 0.04)], p: V3 = [x + dx, y, z + dz]; if (l.one(7)) wooden(g, p, l); else pedestal(g, p, tint, l);
   });
 };
-/** Left over a stool by somebody who said they'd be right back. */
-function coat(g: Kit, p: V3) {
-  const s = at([p[0], p[1], p[2]], 0.7), N = 18, H = 0.72, fall = (u: number) => 0.34 + 0.13 * Math.sin(u * Math.PI * 4 + 0.6) + 0.06 * Math.sin(u * Math.PI * 14), r = (u: number, t: number) => 0.196 + t * (0.03 + 0.035 * Math.sin(u * Math.PI * 12)) , P = (i: number, t: number): V3 => { const u = (i % N) / N, a = u * Math.PI * 2; return s.put([Math.cos(a) * r(u, t), H - t * fall(u), Math.sin(a) * r(u, t)]); }, tone = (i: number, t: number) => { const f = Math.sin(((i % N) / N) * Math.PI * 12); return blend(0x34506a, f > 0 ? 0x5a7a96 : 0x182634, Math.abs(f) * 0.6 * t); };
-  for (let i = 0; i < N; i++) { const n = [i, i + 1].map((e) => s.way([Math.cos((e / N) * 6.283), 0.15, Math.sin((e / N) * 6.283)])); for (const [a, b] of [[0, 0.5], [0.5, 1]] as const) face(g, [P(i, b), P(i + 1, b), P(i + 1, a), P(i, a)], [n[0]!, n[1]!, n[1]!, n[0]!], [tone(i, b), tone(i + 1, b), tone(i + 1, a), tone(i, a)], [1 - b * 0.35, 1 - b * 0.35, 1, 1], "matt"); face(g, [P(i, 0), P(i + 1, 0), s.put([0, H + 0.012, 0])], [0, 1, 0], 0x3a5872, 1, "matt"); }
-  hose(g, "matt", [[-0.12, H + 0.012, -0.05], [-0.05, H + 0.04, 0.09], [0.06, H + 0.04, 0.1], [0.13, H + 0.012, -0.03]].map((q) => s.put(q as V3)), 0.024, 5, 0x243a50);
-}
-
 // ---------------------------------------------------------------- on the counter
 
 /** Something to drink. What's in it glows a little, as beer does with a lamp behind it. `left` is how much of it there is. */
