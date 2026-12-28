@@ -28,7 +28,7 @@ import { Lounge } from "./lounge";
 import { howto, type Tab } from "./howto";
 import { rack } from "./lobby";
 import { MapPicker } from "./maps";
-import { line, record, tally } from "./record";
+import { far, line, record, tally } from "./record";
 import type { Highlights, ReelScreen } from "./reel";
 import { cap, crowd, switches, tools } from "./sandbox";
 import { connected, kept } from "../engine/offline";
@@ -305,7 +305,7 @@ export class Menu {
     const s = r.score, d = h("section", r.rated ? "report ranked" : "report", `<h1${r.won ? "" : ' class="lost"'}>${r.won ? "You won" : `${r.foe ?? "They"} won`}</h1><p class="line">${r.you} to ${r.them} in ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, "0")}</p>`);
     const x = r.rated; if (x) d.querySelector("h1")!.after(h("p", `rated ${x.change >= 0 ? "up" : "down"}`, `<b>${x.change > 0 ? "+" : x.change < 0 ? "−" : "±"}${Math.abs(x.change)}</b> · ${label(x.r, x.rd)}`), ...(x.why === "forfeit" ? [h("p", "why", x.won ? "They left the match, so it counts as a win." : "You left the match, so it counts as a loss.")] : []), ...(x.rd > PLACED ? [h("p", "why", "A few more matches to get a rank.")] : []));
     if (x) { d.append(button("link", "Back to the menu", () => { this.click(); this.game.toMenu(); })); return d; }
-    d.append(h("dl", "", [["Kills", s.kills], ["Assists", s.assists], ["Headshots", s.kills ? `${s.heads} (${Math.round((s.heads / s.kills) * 100)}%)` : 0], ["Deaths", s.deaths], ["Accuracy", `${Math.round(s.accuracy * 100)}%`], ["Longest", `${Math.round(s.longest)} m`], ["Best run", s.best], ["Points", s.points.toLocaleString("en")]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")));
+    d.append(h("dl", "", [["Kills", s.kills], ["Assists", s.assists], ["Headshots", s.kills ? `${s.heads} (${Math.round((s.heads / s.kills) * 100)}%)` : 0], ["Deaths", s.deaths], ["Accuracy", `${Math.round(s.accuracy * 100)}%`], ["Longest", far(s) || "–"], ["Best run", s.best], ["Points", s.points.toLocaleString("en")]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")));
     const used = Object.entries(s.guns).filter(([, g]) => g.kills || g.shots).sort((a, b) => b[1].kills - a[1].kills || b[1].shots - a[1].shots);
     if (used.length) d.append(h("ul", "used", used.map(([name, g]) => `<li><b>${name}</b> ${line(g, "No kills")}</li>`).join("")));
     if (!s.practice) d.append(rank(this.account.totals.xp, s.xp)); return d;
