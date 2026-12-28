@@ -1,9 +1,9 @@
 /** Curves for the rides: shells, pipes and tubs, with some weather on them. All of it is only drawn. */
-import type { Kit } from "../../kit";
-import type { SurfaceId } from "../../surfaces";
-import { sizes, squeeze } from "../../parts/hand";
+import { type Kit, vertex } from "../../kit";
+import { type SurfaceId, surfaceOf } from "../../surfaces";
+import { squeeze } from "../../parts/hand";
 import { letters, textWidth } from "../../steelwork";
-import { add, cross, mix, noise, rgb, skin, sub, unit, type V2, type V3 } from "../../parts/mesh";
+import { add, batch, cross, mix, noise, rgb, skin, sub, unit, type V2, type V3 } from "../../parts/mesh";
 
 export type Tone = (p: V3) => V3;
 const TAU = Math.PI * 2;
@@ -12,8 +12,24 @@ export const aged = (hex: number, y0 = 0, high = 1, much = 0.6): Tone => { const
 const tone = (t: number | Tone) => { if (typeof t !== "number") return t; const c = rgb(t); return () => c; };
 const BARE = { solid: false, soup: false } as const;
 
-/** A sheet through a grid of points, coloured by where they are. */
-export function sheet(g: Kit, s: SurfaceId, P: V3[][], t: number | Tone, o: { closed?: boolean; crease?: number; flip?: boolean } = {}) { const f = tone(t); skin(g, s, P, { ...BARE, crease: 0.5, ...o, tint: (i, j) => f(P[i]![j]!) }); }
+/** A sheet through a grid of points, coloured by where they are: what `skin` draws, but faces that lie smooth share their corners, so there's a quarter as much to work out and to load. */
+export function sheet(g: Kit, s: SurfaceId, P: V3[][], t: number | Tone, o: { closed?: boolean; crease?: number; flip?: boolean } = {}) {
+  const n = P.length, m = P[0]!.length, U = o.closed ? n : n - 1, V = m - 1, b = batch(g, s), tile = surfaceOf(s).tile, crease = o.crease ?? 0.5, sg = o.flip ? -1 : 1, f = tone(t), N = new Float64Array(U * V * 3), at = (i: number, j: number) => P[i === n ? 0 : i]![j]!;
+  for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) { const p = at(i, j), q = at(i + 1, j), r = at(i + 1, j + 1), e = at(i, j + 1), ax = r[0] - p[0], ay = r[1] - p[1], az = r[2] - p[2], bx = e[0] - q[0], by = e[1] - q[1], bz = e[2] - q[2], x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.sqrt(x * x + y * y + z * z), k = (i * V + j) * 3; if (l > 1e-9) { N[k] = x / l; N[k + 1] = y / l; N[k + 2] = z / l; } }
+  const far = (a: V3, c: V3) => Math.sqrt((a[0] - c[0]) ** 2 + (a[1] - c[1]) ** 2 + (a[2] - c[2]) ** 2), lu = [0], lv = [0], mid = m >> 1, half = n >> 1;
+  for (let i = 1; i <= U; i++) lu.push(lu[i - 1]! + Math.max(far(at(i, 0), at(i - 1, 0)), far(at(i, mid), at(i - 1, mid)), far(at(i, V), at(i - 1, V)))); for (let j = 1; j < m; j++) lv.push(lv[j - 1]! + Math.max(far(at(0, j), at(0, j - 1)), far(at(half, j), at(half, j - 1))));
+  const made = new Int32Array((U + 1) * m).fill(-1), T: V3[] = new Array(n * m);
+  /** The corner at a,c as face `k` sees it: with the faces round it that lie smooth with this one. */
+  const put = (a: number, c: number, k: number): number => {
+    const w = a * m + c; if (made[w]! >= 0) return made[w]!; let x = 0, y = 0, z = 0, all = true;
+    for (let dc = c - 1; dc <= c; dc++) for (let da = a - 1; da <= a; da++) { if (dc < 0 || dc >= V) continue; const i = o.closed ? (da + U) % U : da; if (i < 0 || i >= U) continue; const q = (i * V + dc) * 3; if (N[q]! * N[k]! + N[q + 1]! * N[k + 1]! + N[q + 2]! * N[k + 2]! > crease) { x += N[q]!; y += N[q + 1]!; z += N[q + 2]!; } else all = false; }
+    const l = Math.sqrt(x * x + y * y + z * z) || 1, p = at(a, c), e = (a === n ? 0 : a) * m + c, v = b.pos.length / 3; vertex(b, p[0], p[1], p[2], (x / l) * sg, (y / l) * sg, (z / l) * sg, lu[a]! / tile, lv[c]! / tile, (T[e] ??= f(p))); if (all) made[w] = v; return v;
+  };
+  for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) {
+    const k = (i * V + j) * 3, q = [put(i, j, k), put(i + 1, j, k), put(i + 1, j + 1, k), put(i, j + 1, k)] as const;
+    for (let h = 1; h < 3; h++) { const p = at(i, j), r = at(i + 1, j + (h - 1)), e = at(i + (h === 1 ? 1 : 0), j + 1); if (Math.hypot((r[1] - p[1]) * (e[2] - p[2]) - (r[2] - p[2]) * (e[1] - p[1]), (r[2] - p[2]) * (e[0] - p[0]) - (r[0] - p[0]) * (e[2] - p[2]), (r[0] - p[0]) * (e[1] - p[1]) - (r[1] - p[1]) * (e[0] - p[0])) < 1e-7) continue; if (o.flip) b.idx.push(q[0], q[h + 1]!, q[h]!); else b.idx.push(q[h]!, q[h + 1]!, q[0]); }
+  }
+}
 /** An outline of [radius, height] swept round `c` from angle `a` to `b`, which run from +x to +z. It faces outward where the outline climbs, and in where it falls. */
 export function shell(g: Kit, s: SurfaceId, c: V3, line: readonly V2[], t: number | Tone, n: number, a = 0, b = TAU) { const full = b - a > TAU - 1e-6; sheet(g, s, Array.from({ length: full ? n : n + 1 }, (_, i) => { const q = b - ((b - a) * i) / n, x = Math.cos(q), z = Math.sin(q); return line.map(([r, y]): V3 => [c[0] + x * r, c[1] + y, c[2] + z * r]); }), t, { closed: full }); }
 /** The same bend through a few points, with `n` pieces between each two. */
@@ -29,8 +45,13 @@ const tintOf = (t: number | Tone, _p: V3) => (typeof t === "number" ? t : 0xb8b0
 export function wheel(g: Kit, s: SurfaceId, c: V3, way: V3, r: number, thick: number, t: number, n = 14, seg = 5) { const e = unit(Math.abs(way[1]) > 0.98 ? [1, 0, 0] : cross([0, 1, 0], way)), f = cross(way, e); pipe(g, s, Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU; return add(add(c, e, Math.cos(a) * r), f, Math.sin(a) * r); }), way, thick, t, { seg, loop: true }); }
 /** A flat round plate facing along `way`. */
 export function disc(g: Kit, s: SurfaceId, c: V3, way: V3, r: number, t: number, n = 14) { const e = unit(Math.abs(way[1]) > 0.98 ? [1, 0, 0] : cross([0, 1, 0], way)), f = cross(way, e), P = Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * TAU; return add(add(c, e, Math.cos(a) * r), f, Math.sin(a) * r); }); g.poly(s, P, way, P.map((_, i): V2 => { const a = (i / n) * TAU; return [Math.cos(a) * r, Math.sin(a) * r]; }), t, false, false); }
-/** A flat shape: `pts` are [right, up] from `at`, counter-clockwise as you read it. */
-export function flat(g: Kit, s: SurfaceId, at: V3, right: V3, up: V3, pts: readonly V2[], t: number, out = 0) { const n = cross(right, up); g.poly(s, pts.map(([a, b]) => add(add(add(at, right, a), up, b), n, out)), n, pts as V2[], t, false, false); }
+/** An outline the right way round, from a corner that sees all the others: shapes are filled as a fan from the first. */
+function fan(q: readonly V2[]): readonly V2[] {
+  const n = q.length; let area = 0; for (let i = 0; i < n; i++) { const a = q[i]!, b = q[(i + 1) % n]!; area += a[0] * b[1] - a[1] * b[0]; } const p = area < 0 ? [...q].reverse() : q;
+  for (let s = 0; s < n; s++) { const o = p[s]!; let ok = true; for (let i = 1; ok && i < n - 1; i++) { const a = p[(s + i) % n]!, b = p[(s + i + 1) % n]!; ok = (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]) > -1e-9; } if (ok) return s ? [...p.slice(s), ...p.slice(0, s)] : p; } return p;
+}
+/** A flat shape: `pts` are [right, up] from `at`. */
+export function flat(g: Kit, s: SurfaceId, at: V3, right: V3, up: V3, q: readonly V2[], t: number, out = 0) { const n = cross(right, up), pts = fan(q); g.poly(s, pts.map(([a, b]) => add(add(add(at, right, a), up, b), n, out)), n, pts as V2[], t, false, false); }
 /** Words painted round something round, from the outside. `a` is the angle in the middle of them. */
 export function wrapped(g: Kit, text: string, c: V3, r: (y: number) => number, a: number, y: number, size: number, t: number, s: SurfaceId = "limewash") {
   const w = textWidth(text, size); const cut = (q: V2[]): V2[][] => { if (q.length !== 4) return [q]; const n = Math.max(1, Math.round(Math.hypot(q[1]![0] - q[0]![0], q[1]![1] - q[0]![1]) / 0.09)), at = (a: V2, b: V2, t: number): V2 => [mix(a[0], b[0], t), mix(a[1], b[1], t)]; return Array.from({ length: n }, (_, i) => [at(q[0]!, q[1]!, i / n), at(q[0]!, q[1]!, (i + 1) / n), at(q[3]!, q[2]!, (i + 1) / n), at(q[3]!, q[2]!, i / n)]); }; for (const q of letters(text, -w / 2, y, size, 0.15).flatMap(cut)) { const m = q.reduce((v, p) => v + p[0], 0) / q.length, R = r(y + size / 2) + 0.014, A = a - m / R; g.poly(s, q.map(([u, v]): V3 => { const b = a - u / R, k = r(v) + 0.014; return [c[0] + Math.cos(b) * k, c[1] + v, c[2] + Math.sin(b) * k]; }), [Math.cos(A), 0, Math.sin(A)], q, t, false, false); }
@@ -47,45 +68,29 @@ export function tub(g: Kit, s: SurfaceId, o: Tub) {
     const nose: V3 = [0, o.crown, Math.min(peak, p[1])], well: V3 = [0, o.floor, Math.max(o.z0 + 0.12, p[1])];
     const t = o.top(p[1]), q = (off: number, y: number): V3 => [p[0] - n[0] * off, y, p[1] - n[1] * off], edge = q(0.09, t - 0.02), front = p[1] > o.dash;
     return [q(0.07, o.y0), q(0.005, o.y0 + 0.1), q(0, mix(o.y0, t, 0.6)), q(0.012, t - 0.05), q(0.045, t), edge, front ? [mix(edge[0], nose[0], 0.5), mix(edge[1], nose[1], 0.8), mix(edge[2], nose[2], 0.5)] : q(0.12, o.floor), front ? nose : well];
-  }), trim = rgb(o.trim), inside = rgb(o.inside);
+  }), inside = rgb(o.inside);
   const cut = (a: number, b: number, tint: (i: number, j: number) => V3) => skin(g, s, rows.map((r) => r.slice(a, b + 1)), { ...BARE, closed: true, crease: 0.45, tint }), body = (i: number, j: number) => o.body(rows[i]![j]!);
-  cut(0, 3, body); cut(3, 5, () => trim); const front = (i: number) => at[i % at.length]!.p[1] > o.dash && at[(i + 1) % at.length]!.p[1] > o.dash; cut(5, 7, (i, j) => (front(i) ? body(i, j + 5) : inside));
+  const plain = (a: number, b: number, t: number | Tone) => sheet(g, s, rows.map((r) => r.slice(a, b + 1)), t, { closed: true, crease: 0.45 }); plain(0, 3, o.body); plain(3, 5, o.trim); const front = (i: number) => at[i % at.length]!.p[1] > o.dash && at[(i + 1) % at.length]!.p[1] > o.dash; cut(5, 7, (i, j) => (front(i) ? body(i, j + 5) : inside));
 }
 
-/** Says a face can go, by its surface, its middle, the way it points, its longest edge and its place in the list. */
-export type Gone = (s: SurfaceId, x: number, y: number, z: number, nx: number, ny: number, nz: number, long: number, i: number) => boolean;
-const marks = new WeakMap<Kit, Map<SurfaceId, [from: number, to: number, gone: Gone][]>>();
-/** Builds something that has sides nobody can get to see. `spare` takes them away. */
-export function hides<T>(k: Kit, make: () => T, gone: Gone): T {
-  const was = sizes(k), made = make(), all = marks.get(k); if (!all) return made;
-  for (const [s, b] of k.batches) { const i0 = was.get(s)?.[1] ?? 0; if (b.idx.length > i0) { const l = all.get(s); if (l) l.push([i0, b.idx.length, gone]); else all.set(s, [[i0, b.idx.length, gone]]); } }
-  return made;
-}
-/** Surfaces drawn from both sides. */
-const THIN = new Set<SurfaceId>(["leaves", "cloth", "glass", "water"]);
-/** Builds a whole map, then goes over it once and leaves out what `gone` and every `hides` in it say nobody can see, and what turns its back on the whole `yard` people are kept in: x, height and z. The bake and the bullets keep it. */
-export function spare(k: Kit, make: () => void, yard: V3, gone: Gone) {
-  const all = new Map<SurfaceId, [number, number, Gone][]>(); marks.set(k, all); make(); marks.delete(k);
-  for (const [s, b] of k.batches) {
-    if (b.fade) continue; const { idx, nor, pos } = b, n = idx.length, thin = THIN.has(s), l = all.get(s) ?? []; let w = 0, m = 0;
-    for (let i = 0; i < n; i += 3) {
-      const a = idx[i]!, c = idx[i + 1]!, d = idx[i + 2]!, A = a * 3, C = c * 3, D = d * 3, ax = pos[A]!, ay = pos[A + 1]!, az = pos[A + 2]!, cx = pos[C]!, cy = pos[C + 1]!, cz = pos[C + 2]!, dx = pos[D]!, dy = pos[D + 1]!, dz = pos[D + 2]!, x = (ax + cx + dx) / 3, y = (ay + cy + dy) / 3, z = (az + cz + dz) / 3, nx = nor[A]!, ny = nor[A + 1]!, nz = nor[A + 2]!;
-      while (m < l.length && i >= l[m]![1]) m++;
-      const ux = cx - ax, uy = cy - ay, uz = cz - az, vx = dx - ax, vy = dy - ay, vz = dz - az, fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
-      if ((!thin && Math.abs(fx) * yard[0] + Math.max(0, fy) * yard[1] + Math.abs(fz) * yard[2] <= fx * ax + fy * ay + fz * az) || gone(s, x, y, z, nx, ny, nz, 0, i) || (m < l.length && i >= l[m]![0] && l[m]![2](s, x, y, z, nx, ny, nz, Math.sqrt(Math.max((ax - cx) ** 2 + (ay - cy) ** 2 + (az - cz) ** 2, (cx - dx) ** 2 + (cy - dy) ** 2 + (cz - dz) ** 2, (ax - dx) ** 2 + (ay - dy) ** 2 + (az - dz) ** 2)), i))) continue;
+/** Says a face can go, by its surface, its middle, the way it points and its longest edge. */
+export type Gone = (s: SurfaceId, x: number, y: number, z: number, nx: number, ny: number, nz: number, long: number) => boolean;
+/** Builds something that has sides nobody can get to see, and leaves those out. The bake and the bullets keep them. Only faces of `of` are looked at. */
+export function hides<T>(k: Kit, of: readonly SurfaceId[], make: () => T, gone: Gone): T {
+  const was = of.map((s) => { const b = k.batches.get(s); return b ? [b.pos.length / 3, b.idx.length] as const : [0, 0] as const; }), made = make();
+  for (const [h, s] of of.entries()) {
+    const b = k.batches.get(s); if (!b) continue; const [v0, i0] = was[h]!, { idx, nor, pos, fade } = b, n = idx.length; let w = i0; if (n === i0 || fade) continue;
+    for (let i = i0; i < n; i += 3) {
+      const a = idx[i]!, c = idx[i + 1]!, d = idx[i + 2]!, A = a * 3, C = c * 3, D = d * 3, ax = pos[A]!, ay = pos[A + 1]!, az = pos[A + 2]!, cx = pos[C]!, cy = pos[C + 1]!, cz = pos[C + 2]!, dx = pos[D]!, dy = pos[D + 1]!, dz = pos[D + 2]!;
+      const long = Math.sqrt(Math.max((ax - cx) ** 2 + (ay - cy) ** 2 + (az - cz) ** 2, (cx - dx) ** 2 + (cy - dy) ** 2 + (cz - dz) ** 2, (ax - dx) ** 2 + (ay - dy) ** 2 + (az - dz) ** 2));
+      if (gone(s, (ax + cx + dx) / 3, (ay + cy + dy) / 3, (az + cz + dz) / 3, nor[A]!, nor[A + 1]!, nor[A + 2]!, long)) continue;
       idx[w] = a; idx[w + 1] = c; idx[w + 2] = d; w += 3;
     }
-    if (w < n) { idx.length = w; squeeze(b, 0, 0); }
+    if (w < n) { idx.length = w; squeeze(b, v0, i0); }
   }
+  return made;
 }
-/** Which edges of the planks in a fence lean shut against the next plank, all the way up. The others let you see past, so they stay. Planks stand along the edge of a yard `W` by `L`. */
-export function butted(k: Kit, from: number, W: number, L: number): Set<number> {
-  const b = k.batches.get("wood")!, { idx, pos, nor } = b, sides: { i: number; low: number; high: number }[][] = Array.from({ length: 8 }, () => []), shut = new Set<number>();
-  for (let i = from; i < idx.length; i += 3) {
-    const a = idx[i]! * 3, end = L - Math.abs(pos[a + 2]!) < W - Math.abs(pos[a]!), n = end ? nor[a]! : nor[a + 2]!, off = [0, 1, 2].map((j) => pos[idx[i + j]! * 3 + (end ? 2 : 0)]!); if (Math.abs(n) < 0.9 || Math.max(...off) - Math.min(...off) > 0.035) continue; // the posts are thicker
-    let lo = a, hi = a; for (const j of [1, 2]) { const v = idx[i + j]! * 3; if (pos[v + 1]! < pos[lo + 1]!) lo = v; if (pos[v + 1]! > pos[hi + 1]!) hi = v; } if (pos[hi + 1]! - pos[lo + 1]! < 2) continue;
-    const q = end ? 0 : 2; sides[(end ? 0 : 4) + (pos[a + (end ? 2 : 0)]! > 0 ? 2 : 0) + (n > 0 ? 1 : 0)]!.push({ i, low: pos[lo + q]!, high: pos[hi + q]! });
-  }
-  for (let w = 0; w < 8; w += 2) { const [left, right] = [sides[w]!, sides[w + 1]!].map((l) => l.sort((a, b) => a.low - b.low)) as [typeof sides[0], typeof sides[0]]; let at = 0; for (const r of right) { while (at < left.length && left[at]!.low < r.low - 0.05) at++; for (let j = at; j < left.length && left[j]!.low < r.low + 0.004; j++) if (left[j]!.high < r.high + 0.012) { shut.add(r.i); shut.add(left[j]!.i); } } }
-  return shut;
+/** Leaves out the undersides of all that stands on the ground, once a map is built. Not on `keep`: letters are read back by their place in the list. */
+export function grounded(k: Kit, keep: readonly SurfaceId[]) {
+  for (const [s, { idx, pos, nor, fade }] of k.batches) { if (fade || keep.includes(s)) continue; let w = 0; for (let i = 0; i < idx.length; i += 3) { const a = idx[i]!; if (nor[a * 3 + 1]! < -0.9 && pos[a * 3 + 1]! < 0.12) continue; if (w !== i) { idx[w] = a; idx[w + 1] = idx[i + 1]!; idx[w + 2] = idx[i + 2]!; } w += 3; } idx.length = w; }
 }

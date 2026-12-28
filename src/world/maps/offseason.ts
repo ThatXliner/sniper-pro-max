@@ -11,7 +11,8 @@ import { bus, boxTruck, car, van } from "../parts/vehicles";
 import { landing, rail, ramp, stairs, takeoff } from "../parts/ways";
 import { barriers, bench, carousel, coaster, crates, fence, ferrisWheel, lampPost, stall, umbrella } from "../parts/yard";
 import { coffin, goldfish, island, portrait, range, servery, tickets, turnstile, web } from "./offseason/rooms";
-import { butted, type Gone, hides, spare } from "./offseason/shape";
+import { paling } from "./offseason/paling";
+import { type Gone, grounded, hides } from "./offseason/shape";
 import { counter, headstone, kiosk, photo, pumpHouse, tallEnough } from "./offseason/stalls";
 import { chute, coasterCar, dodgem, helter, logBoat, planter, striker, swings, teacups } from "./offseason/rides";
 
@@ -126,28 +127,26 @@ function home(k: Kit) {
 }
 
 // ---------------------------------------------------------------- what nobody can see
-/** The fence round the edge: its back and foot, the tops of the planks, the ends of the rails in the posts, and the edges of planks that lean shut. */
-const unseenFence = (shut: Set<number>): Gone => (s, x, _y, z, nx, ny, nz, long, i) => { const end = L - Math.abs(z) < W - Math.abs(x), off = Math.abs(end ? Math.abs(z) - L : Math.abs(x) - W); return ny < -0.9 || (end ? nz * Math.sign(z) : nx * Math.sign(x)) > 0.5 || shut.has(i) || (s === "wood" && ((ny > 0.9 && off > 0.02 && off < 0.05 && long < 0.5) || (long < 0.12 && Math.abs(ny) < 0.3))); };
 /** Ends of beams that run into others, the bottom of the rails, and what lies against the deck. */
 const unseenTrack: Gone = (s, _x, _y, _z, _nx, ny, _nz, long) => (s === "siding" ? long < 0.24 || (ny > 0.8 && long < 1.35) : s === "paint" && ny < -0.8);
 /** The ends of rods and lamp cases, which are sunk in what holds them up. */
 const unseenEnds: Gone = (s, _x, _y, _z, _nx, ny, _nz, long) => long < 0.15 && ((s === "enamel" && Math.abs(ny) < 0.9) || (s === "lampWarm" && ny > -0.9));
-const string = (k: Kit, a: V3, b: V3, n: number, sag: number, power: number) => hides(k, () => bulbs(k, a, b, n, sag, power), (s, _x, _y, _z, _nx, ny, _nz, long) => s === "rubber" && (ny < -0.9 || long < 0.03));
-const shop = (k: Kit, b: Parameters<typeof building>[1]) => hides(k, () => building(k, b), unseenEnds);
+const string = (k: Kit, a: V3, b: V3, n: number, sag: number, power: number) => hides(k, ["rubber"], () => bulbs(k, a, b, n, sag, power), (_s, _x, _y, _z, _nx, ny, _nz, long) => ny < -0.9 || long < 0.03);
+const shop = (k: Kit, b: Parameters<typeof building>[1]) => hides(k, ["enamel", "lampWarm"], () => building(k, b), unseenEnds);
 /** Tarmac without holes over a whole square of the ground, which is 2 m across. */
 const sealed = (x: number, z: number) => [0, 2].every((u) => [0, 2].every((v) => tarred(x + u, z + v) > 0.9999));
-/** Undersides on the ground, the far slope and the foot of the hills, the plain they stand on, and meadow under tarmac that has no holes in it. */
-const unseenAnywhere: Gone = (s, x, y, z, nx, ny, nz) => (ny < -0.9 && y < 0.12) || (s === "meadow" && (Math.hypot(x, z) > 188 ? nx * x + nz * z > 0.05 * Math.hypot(x, z) || (ny > 0.99 && y < 1 && Math.hypot(x, z) > 245) || (y < 2 && Math.hypot(x, z) > 355) : Math.abs(x) < 30 && Math.abs(z) < 80 && sealed(Math.floor(x / 2) * 2, Math.floor(z / 2) * 2)));
+/** The far slope and the foot of the hills, the plain they stand on, and meadow under tarmac that has no holes in it. */
+const unseenLand: Gone = (_s, x, y, z, nx, ny, nz) => { const far = x * x + z * z; return far > 188 ** 2 ? nx * x + nz * z > 0.05 * Math.sqrt(far) || (ny > 0.99 && y < 1 && far > 245 ** 2) || (y < 2 && far > 355 ** 2) : x < 30 && x > -30 && z < 80 && z > -80 && tarred(x, z) > 0.99 && sealed(Math.floor(x / 2) * 2, Math.floor(z / 2) * 2); };
 
 // ---------------------------------------------------------------- the middle
 function middle(k: Kit) {
-  land.build(k); hides(k, () => coaster(k, land, LOOP, { closed: true, tint: 0xf0e8d8, rail: RED }), unseenTrack);
-  hides(k, () => ferrisWheel(k, [0, 0, 0], Math.PI / 2, { r: WHEEL, cars: 12, tint: 0xf4ece0 }), (s, _x, _y, _z, _nx, ny, _nz, long) => s === "paint" && long < 0.15 && Math.abs(ny) < 0.9);
+  hides(k, ["meadow", "greyRock"], () => land.build(k), unseenLand); hides(k, ["siding", "paint"], () => coaster(k, land, LOOP, { closed: true, tint: 0xf0e8d8, rail: RED }), unseenTrack);
+  hides(k, ["paint"], () => ferrisWheel(k, [0, 0, 0], Math.PI / 2, { r: WHEEL, cars: 12, tint: 0xf4ece0 }), (_s, _x, _y, _z, _nx, ny, _nz, long) => long < 0.15 && Math.abs(ny) < 0.9);
   // the high cars are boarded up at the ends for the winter, so whoever sits up there sees the midway and little else
   for (let i = 1; i < 6; i++) { const a = (i / 12) * Math.PI * 2, x = Math.cos(a) * WHEEL, y = WHEEL + 2.3 + Math.sin(a) * WHEEL - 1.75; for (const e of [-1, 1]) for (let j = 0; j < 3; j++) k.box("woodLight", x + e * 0.62, y + 0.72 + j * 0.31, 0, 0.05, 0.29, 1.3, { tint: [0xd8c4a0, 0xc8b08c, 0xe0ccaa][(i + j) % 3]!, bevel: 0, roll: 0 }); }
   for (const e of [-1, 1] as const) { counter(k, e * 3.6, 0, e, e > 0 ? "NO DOGS" : "ONE AT A TIME"); k.prop("wooden_crate_02", e * 4.4, 0, e * 1.4, 0.3); fence(k, level0, [[e * 6.4, -1.6], [e * 6.4, 1.6]], { kind: "iron", h: 1 }); }
   haunted(k); flume(k); platforms(k); wood(k);
-  hemIn(k, [-W, W], [-L, L], 44); const from = k.batches.get("wood")?.idx.length ?? 0, shut = new Set<number>(); hides(k, () => { fence(k, land, [[-W, -L], [W, -L], [W, L], [-W, L], [-W, -L]], { kind: "board", h: 3, tint: 0xb8ac98, worn: 0.4 }); for (const i of butted(k, from, W, L)) shut.add(i); }, unseenFence(shut)); horizon(k, "hills", { r: 190, y: -4 });
+  hemIn(k, [-W, W], [-L, L], 44); paling(k, land, [[-W, -L], [W, -L], [W, L], [-W, L], [-W, -L]]); hides(k, ["meadow"], () => horizon(k, "hills", { r: 190, y: -4 }), unseenLand);
 }
 
 function haunted(k: Kit) {
@@ -216,6 +215,6 @@ const offseason: MapPlan = {
   spawns: plan.spawns([[-7, 0, 69], [-2, 0, 71], [3, 0, 69], [8, 0, 71], [13, 0, 69.6], [-23, 0, 68.6], [32, 0, 68], [-1, 0, 67]]),
   posts: plan.posts, menu: { pos: [-7.6, 2.4, 44], look: [2, 8, 0] },
   ambience: [{ cue: "creak", at: [0, 14, 0], radius: 34, gain: 0.7 }, { cue: "wind", at: [-36, 8, 38], radius: 40, gain: 0.5 }, { cue: "wind", at: [36, 8, -38], radius: 40, gain: 0.5 }, { cue: "fountain", at: [15, 0.4, 0], radius: 18, gain: 0.35 }],
-  build: (k) => spare(k, () => plan.build(k, half, middle), [W, 44, L], unseenAnywhere),
+  build: (k) => { plan.build(k, half, middle); grounded(k, ["paint", "limewash"]); },
 };
 export default offseason;
