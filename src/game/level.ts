@@ -1,4 +1,4 @@
-/** A flex and nothing more: how much you've played, as a number. Nothing in the game reads it. */
+/** How much you've played, as a number. Mostly a flex: the only thing that reads it is how good Normal and Sharp bots are, `seasoned` in config.ts. */
 /** XP in one typical match on Normal. */
 const MATCH = 5550, MOST = 1e12;
 /** How many matches it takes to get from level `n` to the next: two levels a match at first, settling at five matches a level. */
