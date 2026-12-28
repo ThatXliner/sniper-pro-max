@@ -15,7 +15,7 @@ import { boards, both, picnic, roofed, unit } from "./roofs";
 const G = KERB;
 /** East of the avenue between the railway and the cross street: grass, a fountain, a bandstand and what's left of the party. */
 export function park(k: Kit) {
-  k.slab("grass", 13, 78, -0.2, G + 0.03, 9, 38, { bevel: 0, tint: 0xdcecc0 });
+  k.slab("grass", 13, 78, -0.2, G + 0.03, 9, 38, { bevel: 0, tint: 0xdcecc0, draw: { min: [0.035, 0, 0], max: [-0.035, 0, -0.035] } });
   const walk = (a: number, b: number, c: number, d: number) => k.slab("gravel", a, b, G, G + 0.045, c, d, { bevel: 0, tint: 0xf4e4c8 }); walk(13, 78, 21.4, 24.6); walk(45.4, 48.6, 9, 38); k.cyl("gravel", 47, G - 0.1, 23, 8.2, 8.2, 0.155, 32, { tint: 0xf4e4c8 });
   // low wall and hedge round it, open at the middles
   for (const [a, b] of [[13, 23.2], [28.8, 44.6], [49.4, 78]] as const) { k.slab("blocks", a, b, 0, 0.62, 37.6, 38, { bevel: 0, tint: 0xe0d4c4 }); k.slab("limewash", a - 0.05, b + 0.05, 0.62, 0.72, 37.52, 38.08, { tint: 0xe8dccb }); } for (const [a, b] of [[9, 20.8], [25.2, 38]] as const) for (const x of [13.2, 77.8]) { k.slab("blocks", x - 0.2, x + 0.2, 0, 0.62, a, b, { bevel: 0, tint: 0xe0d4c4 }); k.slab("limewash", x - 0.28, x + 0.28, 0.62, 0.72, a, b, { tint: 0xe8dccb }); }
