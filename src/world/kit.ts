@@ -123,6 +123,8 @@ export interface MapPlan {
   hanging?: { pivot: V3; length: number; /** radians */ swing: number; build(k: Kit): void }[];
 }
 /** A map ready to play on, as `loadMap` hands it over. */
+/** Below this you've fallen out of the map, and so has a bot: you start again. */
+export const below = (def: Pick<MapDef, "bounds">) => Math.min(-12, def.bounds.min[1] - 5);
 export interface MapDef extends MapPlan {
   name: string; blurb: string; size: Size; sound: Required<MapPlan["sound"]>;
   /** the ways round it that can't be walked, as `tools/links.ts` wrote them down */ links: { cells: number; rows: number[][] } | null;

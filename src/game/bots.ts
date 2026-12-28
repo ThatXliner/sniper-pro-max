@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { newContact, type Collision } from "../engine/world";
-import type { MapDef, Post } from "../world/kit";
+import type { Collision } from "../engine/world";
+import { below, type MapDef, type Post } from "../world/kit";
 import { noTags, segSeg, type Actor, type Hit, type Person } from "./actor";
 import { Credit } from "./credit";
 import type { Bullets } from "./bullets";
@@ -27,7 +27,7 @@ type Brain =
   | { do: "travel"; path: Way[]; i: number; post: Post | null; stuck: number; /** the person whose spot this is a way round to */ after?: number; /** running for cover, so nothing slows it down */ bolt?: boolean; /** going to look where it last saw somebody */ hunt?: THREE.Vector3; /** and flat out, because now is the time */ rush?: boolean; /** waits until then for its smoke to open */ hold?: number; /** the closest it has come to the next stop on its way, which one that is, and since when */ best?: { i: number; far: number; since: number } }
   | { do: "duel"; until: number; /** which way it's dodging, and when it turns back */ side: 1 | -1; flip: number; low: boolean; /** stands still until then, between one way and the other */ still?: number }
   | { do: "hide"; post: Post; until: number }
-  | { do: "peek"; post: Post; until: number; /** where to lean out to, and how low */ at: THREE.Vector3; low: number; /** steps out fast */ keen?: boolean; /** sliding out until then */ slide?: number; /** how legs of its own mean to get it there */ how?: Exit }
+  | { do: "peek"; post: Post; until: number; /** where to lean out to, and whether it crouches there */ at: THREE.Vector3; low: boolean; /** steps out fast */ keen?: boolean; /** how its legs mean to get it there */ how?: Exit }
   | { do: "bait"; post: Post; /** shows a shoulder here until `back` */ at: THREE.Vector3; back: number; /** then waits this long for a shot. Once one comes it's when to swing */ until: number; taken: boolean }
   | { do: "think" }
   /** put here by hand, so it stays */
@@ -57,17 +57,16 @@ export class Bot implements Actor {
   gunVel = new THREE.Vector3();
   /** what it carries, with the parts on, and how it works it */ held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; gun: Rifle = RIFLES[0]!; drill: Drill = drillOf(RIFLES[0]!.id); mag = 0; /** seconds until it's loaded again */ reload = 0;
   /** who last hurt it, and from where */ wound: { by: Actor; from: THREE.Vector3; weapon: string } | null = null; /** the last wound it did something about */ felt: Bot["wound"] = null; /** an enemy came into view and it hasn't decided what to do yet */ fresh = false; /** lost sight of someone and means to go after them */ chase = false; /** rounds that came close since it last moved on */ shy = 0; /** a place worth watching for a while */ mind: { at: THREE.Vector3; until: number } | null = null; /** a spot it was shot out of */ burnt: Post | null = null; /** who it saw last */ quarry: number | undefined = undefined; /** where it last saw someone, and until when that matters */ lost: { at: THREE.Vector3; until: number } | null = null;
-  /** height off the ground in a jump, and how fast that's growing */ lift = 0; rise = 0; /** holding a frag with the pin out */ cook: { to: THREE.Vector3; who?: number; from: number; until: number } | null = null; /** when it last tried a bait */ baited = -99; /** where somebody stood it. It holds that spot and comes back to it */ home: { at: THREE.Vector3; yaw: number } | null = null;
-  /** legs like yours, at the levels that have them */ feet: Feet | null = null;
-  /** where a wall has held it up, for how long, and until when it walks through one */ snag = { at: new THREE.Vector3(), held: 0, free: -9 };
+  /** holding a frag with the pin out */ cook: { to: THREE.Vector3; who?: number; from: number; until: number } | null = null; /** when it last tried a bait */ baited = -99; /** where somebody stood it. It holds that spot and comes back to it */ home: { at: THREE.Vector3; yaw: number } | null = null;
+  /** legs like yours, the same at every level. A puppet has none: somebody else's move it */ feet: Feet | null = null;
   /** what this room does to a gun, and to a hit on whoever's holding it */ ruled: (g: Rifle) => Rifle = (g) => g; strike: (h: Hit) => number = (h) => h.damage;
   constructor(readonly id: number, readonly name: string, readonly team: 0 | 1, readonly rig: Rig) { rig.setVisible(false); }
   /** What its body is doing, by the names in tape.ts. */
-  get move(): MoveName { return this.feet ? this.feet.name : this.lift ? "air" : this.manner.slide > 0.5 ? "slide" : "ground"; }
+  get move(): MoveName { return this.feet ? this.feet.name : this.manner.slide > 0.5 ? "slide" : "ground"; }
   /** The move it's in the middle of, when it knows better than its manner could guess. */
   get doing() { return this.feet?.body.move ?? null; }
   /** Off the ground. */
-  get aloft() { return this.lift > 0 || !!this.feet?.airborne; }
+  get aloft() { return !!this.feet?.airborne; }
   /** Puts something else in its hands. */
   wear(h: Held) { this.held = h; this.manner.broken = false; this.gun = this.ruled(fitted(weaponOf(h.id)!, h.parts)); this.drill = drillOf(h.id); this.mag = this.gun.mag; this.reload = 0; }
   head(o: THREE.Vector3) { return o.copy(this.rig.j.head).lerp(this.rig.j.neck, 0.45); }
@@ -126,12 +125,6 @@ const FUSE = 3.6, NADE_GAP = 15;
 const EARSHOT = 17, LIE = 1.3;
 /** Metres a sprint carries, how fast counts as one, and seconds between two chances to notice it. */
 const FOOTFALL = 14, LOUD = WALK * 1.15, HARK = 0.4;
-/** How hard a jump starts and is pulled down, about as high as somebody's chest. */
-const HOP = 4.6, PULL = 14;
-/** The body walls keep out: as wide as yours, from above the tallest step to the top of the head. */
-const GIRTH = 0.3, SHIN = 0.45, CROWN = 1.75;
-/** Seconds a way has held it against something before it gives up on it, and seconds it then walks through. The grid runs a few ways along a handrail, where nobody fits, and a way there would leave it standing for good. */
-const HELD = 0.6, LET = 1;
 
 /** `who` is the one it's meant for. */
 interface Throw { kind: NadeId; to: THREE.Vector3; who?: number }
@@ -141,18 +134,18 @@ interface Duo { pin: Bot; move: Bot; until: number }
 export class Squad implements Cast {
   bots: Bot[] = [];
   private taken = new Map<Post, Bot>(); private now = 0; /** seconds since each person last had an enemy in view */ private quiet = new Map<number, number>(); private made = 0; private pathBudget = 0;
-  private e = new THREE.Vector3(); private h = new THREE.Vector3(); private d = new THREE.Vector3(); private c = newContact();
+  private e = new THREE.Vector3(); private h = new THREE.Vector3(); private d = new THREE.Vector3();
   /** how much farther apart fights are here than on a map the size of a street, for scoped rifles and for the rest */ private reach: number; private near: number;
   /** what each side knows about where people keep killing it from */ readonly haunts: [Haunts, Haunts]; /** the last half-minute, set by whoever keeps the clock */ rush = false; private rallied = [-99, -99]; private lobbed = [-99, -99]; private cans: { b: Bot; n: number; kind: NadeId; pos: THREE.Vector3; vel: THREE.Vector3; t: number; down: boolean; to: THREE.Vector3; /** who it was meant for */ who?: number }[] = []; private thrown = 0;
   /** the last each side saw or heard of every enemy */ private sights = [new Map<number, Sight>(), new Map<number, Sight>()] as const; /** one of each side firing at a corner while another goes round it */ private duo: [Duo | null, Duo | null] = [null, null];
-  /** what legs like yours know about this map. Only there at the levels that have them */ private ground: Ground | null = null; /** which legs you're playing with, so theirs are never better */ legs: Legs = "classic"; /** how hard everything is pulled down, as a share of normal, and what a room does to guns and hits */ gravity = 1; private room: Rules | null = null;
+  /** what legs like yours know about this map */ private ground: Ground; /** which legs you're playing with, so theirs are never better */ legs: Legs = "classic"; /** stamina is off in this match, so their moves cost a wait as yours do */ paced = false; /** how hard everything is pulled down, as a share of normal, and what a room does to guns and hits */ gravity = 1; private room: Rules | null = null;
   constructor(private def: MapDef, private world: Collision, private nav: Nav, private skill: BotSkill, /** never empty while this runs */ private people: () => Person[], private bullets: Bullets, private hooks: SquadHooks, private makeRig: (team: 0 | 1) => Rig, sizes: [number, number], /** true when people play on both sides, so neither side's bots go easy */ private even = false) {
-    this.reach = def.wide?.reach ?? 1; this.near = Math.sqrt(this.reach); this.haunts = [new Haunts(skill.camp), new Haunts(skill.camp)];
+    this.reach = def.wide?.reach ?? 1; this.near = Math.sqrt(this.reach); this.haunts = [new Haunts(skill.camp), new Haunts(skill.camp)]; this.ground = new Ground(world, nav, def, below(def));
     for (let i = 0; i < sizes[1]; i++) this.add(1); for (let i = 0; i < sizes[0]; i++) this.add(0);
   }
   add(team: 0 | 1) {
     const i = this.made++, used = new Set(this.bots.map((b) => b.name)), name = NAMES[team]!.find((n) => !used.has(n)) ?? `bot_${i}`, b = new Bot(100 + i, name, team, this.makeRig(team));
-    b.brain = { do: "dead", at: this.now - 9 + (i % 5) * 0.5 }; this.dress(b); this.bots.push(b); return b;
+    b.brain = { do: "dead", at: this.now - 9 + (i % 5) * 0.5 }; b.feet = new Feet(b, this.ground, (kind, at) => this.hooks.cue(b, kind, at)); this.dress(b); this.bots.push(b); return b;
   }
   private dress(b: Bot) { const r = this.room; if (r) { b.ruled = (g) => ruled(g, r); b.strike = (h) => strike(r, h.zone, h.weapon, h.damage); } }
   /** Plays by a private room's rules from now on. */
@@ -160,16 +153,11 @@ export class Squad implements Cast {
   /** Stands one here, facing this way. */
   put(team: 0 | 1, at: THREE.Vector3, yaw: number) { const b = this.add(team); b.home = { at: at.clone(), yaw }; this.spawn(b); animate(b, 0, () => {}); return b; }
   /** Makes them all this good from now on. What they'd worked out about anyone is forgotten. */
-  train(skill: BotSkill) { this.skill = skill; this.haunts[0] = new Haunts(skill.camp); this.haunts[1] = new Haunts(skill.camp); this.duo = [null, null]; for (const b of this.bots) { if (b.alive) this.shoe(b); if (b.brain.do === "bait") b.brain = { do: "think" }; } }
-  /** Gives it legs like yours, or takes them off it, whichever this level says. */
-  private shoe(b: Bot) {
-    if (!this.skill.moves.length) { if (b.feet) { b.feet = null; b.brain = { do: "think" }; } return; }
-    this.ground ??= new Ground(this.world, this.nav, this.def, this.def.bounds.min[1] - 3); b.lift = b.rise = 0; b.feet ??= new Feet(b, this.ground, (kind, at) => this.hooks.cue(b, kind, at)); b.feet.place(b.pos, b.yaw);
-  }
+  train(skill: BotSkill) { this.skill = skill; this.haunts[0] = new Haunts(skill.camp); this.haunts[1] = new Haunts(skill.camp); this.duo = [null, null]; for (const b of this.bots) if (b.brain.do === "bait") b.brain = { do: "think" }; }
   /** How often its legs did each thing, for the reports. */
-  get tally() { return this.ground?.tally ?? {}; }
-  /** The way there, with the jumps and climbs in it if it has the legs. */
-  private way(b: Bot, to: THREE.Vector3, toll?: (x: number, z: number) => number): Way[] | null { const round = this.round(toll); return b.feet ? b.feet.path(to, round) : this.nav.path(b.pos, to, round); }
+  get tally() { return this.ground.tally; }
+  /** The way there, with the jumps and climbs in it if it knows them. */
+  private way(b: Bot, to: THREE.Vector3, toll?: (x: number, z: number) => number): Way[] | null { return b.feet!.path(to, this.round(toll)); }
   /** `toll` with whatever stands on the map just now in it, so a way goes round a wall while there is a way round. */
   private round(toll?: (x: number, z: number) => number) { const w = this.world; return w.blocks.length ? (x: number, z: number) => (toll ? toll(x, z) : 1) * (w.walled(x, z, 0.6) ? 60 : 1) : toll; }
   /** Something went up or came down. Whoever was on their way through there thinks again. */
@@ -199,9 +187,9 @@ export class Squad implements Cast {
     }
     const n = this.nav.nearest(b.home?.at ?? best); if (n < 0) return;
     b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.life++; b.heat = 0; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.charge = 0; b.flinch = 0; b.blind = -9; b.flee = null; b.steady = Math.random() < this.skill.steady;
-    b.wound = b.felt = b.mind = b.burnt = b.lost = null; b.quarry = undefined; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.lift = b.rise = 0; b.cook = null; b.manner = new Manner();
+    b.wound = b.felt = b.mind = b.burnt = b.lost = null; b.quarry = undefined; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.cook = null; b.manner = new Manner();
     const was = b.held; b.wear(choose({ allow: this.room ? (id) => allows(this.room!, id) : undefined, snipers: this.bots.filter((o) => o !== b && o.alive && o.team === b.team && scoped(o.held)).length, most: this.def.wide?.snipers, last: b.life > 1 ? was : null, push: !!this.hot(b) && Math.random() < 0.5 })); if (b.held !== was || b.life === 1) this.hooks.arm(b);
-    b.yaw = b.home?.yaw ?? (b.team === 1 ? Math.PI : 0); b.pitch = 0; b.brain = { do: "think" }; this.shoe(b); b.rig.setVisible(true);
+    b.yaw = b.home?.yaw ?? (b.team === 1 ? Math.PI : 0); b.pitch = 0; b.brain = { do: "think" }; b.feet!.place(b.pos, b.yaw); b.rig.setVisible(true);
   }
 
   private release(b: Bot) { for (const [p, o] of this.taken) if (o === b) this.taken.delete(p); }
@@ -249,11 +237,11 @@ export class Squad implements Cast {
   }
 
   update(dt: number) {
-    this.now += dt; this.pathBudget = 2; this.barred(); if (this.ground) { this.ground.now = this.now; this.ground.legs = this.legs; this.ground.gravity = this.gravity; this.ground.moves = this.skill.moves; }
+    this.now += dt; this.pathBudget = 2; this.barred(); const g = this.ground; g.now = this.now; g.legs = this.legs; g.gravity = this.gravity; g.paced = this.paced; g.moves = this.skill.moves;
     for (const p of this.people()) { this.quiet.set(p.id, (this.quiet.get(p.id) ?? 0) + dt); if (p.decoy && p.decoy.until < this.now) p.decoy = null; if (!p.alive) for (const h of this.haunts) h.forget(p.id); }
     for (const h of this.haunts) h.update(dt); if (this.skill.craft) { this.keep(); this.hark(); } this.nades(dt);
     for (const b of this.bots) {
-      if (b.feet) b.feet.body.stout = this.rush ? FINAL.stamina : 1;
+      b.feet!.body.stout = this.rush ? FINAL.stamina : 1;
       if (!b.alive) {
         if (b.brain.do !== "dead") { this.release(b); this.mourn(b); b.brain = { do: "dead", at: this.now }; }
         const since = this.now - (b.brain as { at: number }).at;
@@ -362,7 +350,7 @@ export class Squad implements Cast {
     for (const team of [0, 1] as const) {
       if (this.now - this.lobbed[team]! < (this.skill.craft?.gap ?? NADE_GAP) / (this.rush ? FINAL.refill : 1)) continue; const b = this.bots[Math.floor(Math.random() * this.bots.length)]; if (!b?.alive || b.team !== team || b.target || b.reload > 0 || this.now < b.blind) continue;
       if (!this.skill.craft) { const t = this.eject(b); if (t) this.lob(b, t); continue; }
-      if (b.flee || b.cook || b.lift || b.brain.do === "bait") continue;
+      if (b.flee || b.cook || b.brain.do === "bait") continue;
       // smoke before stepping into a street, then whoever has dug in, then whoever just ducked
       if (this.cross(b)) continue; const t = this.eject(b); if (t && this.sole(team, t) && this.ready(b, t)) continue; const f = this.flush(b); if (f) this.ready(b, f);
     }
@@ -418,7 +406,7 @@ export class Squad implements Cast {
   scare(at: THREE.Vector3, radius: number, fuse: number, team: 0 | 1 = 0) {
     for (const b of this.bots) if (b.team !== team && b.alive && this.now > b.blind && b.pos.distanceTo(at) < radius && this.world.clear(b.head(new THREE.Vector3()), at.clone().add(new THREE.Vector3(0, 0.25, 0)))) b.flee = { from: at.clone(), at: this.now + 0.35 + this.skill.react * (0.5 + Math.random() * 1.2), until: this.now + fuse };
   }
-  stagger(b: Bot, push: THREE.Vector3) { if (b.feet) b.feet.knock(push, KNOCK); else b.vel.add(push); b.flinch = 1; b.heat = b.charge = b.burst = 0; b.react = Math.max(b.react, FRIGHT); }
+  stagger(b: Bot, push: THREE.Vector3) { b.feet!.knock(push, KNOCK); b.flinch = 1; b.heat = b.charge = b.burst = 0; b.react = Math.max(b.react, FRIGHT); }
   blind(b: Bot, seconds: number) { b.blind = Math.max(b.blind, this.now + seconds); b.target = null; b.seen = false; b.heat = b.charge = 0; b.flee = null; }
   dropDecoy(who: Person, p: THREE.Vector3) { who.decoy = { pos: p.clone(), until: this.now + 1.3 }; for (const b of this.bots) if (b.target === who) b.heat *= 0.3; }
 
@@ -474,7 +462,7 @@ export class Squad implements Cast {
     // caught out in the open: dodge and shoot, or get behind something
     if (b.brain.do !== "travel" || b.brain.bolt) return;
     if (!clever) return;
-    if ((b.drill.charge > 0 || b.reload > 0 || b.hp < 60 || (!b.brain.rush && Math.random() < (b.feet && b.target.pos.distanceTo(b.pos) > 26 * this.near ? /* a street's length away is no place to stand and dance */ 0.75 : 0.35))) && this.bolt(b, b.target.pos)) return;
+    if ((b.drill.charge > 0 || b.reload > 0 || b.hp < 60 || (!b.brain.rush && Math.random() < (b.target.pos.distanceTo(b.pos) > 26 * this.near ? /* a street's length away is no place to stand and dance */ 0.75 : 0.35))) && this.bolt(b, b.target.pos)) return;
     this.release(b); b.brain = { do: "duel", until: this.now + 1.4 + Math.random() * 1.6, side: Math.random() < 0.5 ? 1 : -1, flip: this.now + 0.3 + Math.random() * 0.5, low: false };
   }
   /** Stands still to take its next shot with what it's holding. */
@@ -499,12 +487,8 @@ export class Squad implements Cast {
   /** Steps out of cover. `keen` means now, and all the way. */
   private out(b: Bot, post: Post, keen = false) {
     // sometimes a quick look, sometimes a long one, not always as far out or as tall
-    const br = b.brain = { do: "peek" as const, post, until: this.now + (Math.random() < this.skill.wits * 0.3 ? 0.9 : 1.5 + Math.random() * 1.5) * this.skill.peek + b.drill.charge * 0.6, at: new THREE.Vector3(...post.cover).lerp(this.d.set(...post.peek), 0.8 + Math.random() * 0.2), low: post.crouch ? 0.75 : Math.random() < this.skill.wits * 0.25 ? 0.7 : 0, keen, slide: 0 };
-    if (keen) { br.at.set(...post.peek); br.until = Math.max(br.until, this.now + 1.6); } if (b.feet) { const how = b.feet.exit(br.at, keen, keen ? 0.85 : this.skill.craft?.leap ?? 0); b.brain = { ...br, how }; if (how) b.brain.low = 0; return; } const c = this.craft(b.team); if (!c || Math.random() >= c.leap) return;
-    if (Math.random() < 0.35) { if (this.world.clear(this.h.copy(b.pos).setY(b.pos.y + 1.2), this.d.copy(b.pos).setY(b.pos.y + 2.7))) { b.rise = HOP; b.lift = 1e-3; br.low = 0; this.hooks.cue(b, "jump", b.pos); } return; }
-    // a slide carries on past where it would have stopped, if there's floor to slide on
-    const on = br.at.clone().addScaledVector(this.d.subVectors(br.at, b.pos).setY(0).normalize(), 1.4), y = this.nav.floor(on); if (y !== null && Math.abs(y - br.at.y) < 0.3 && this.world.clear(this.h.copy(br.at).setY(br.at.y + 0.7), this.d.copy(on).setY(on.y + 0.7))) br.at = on;
-    br.slide = this.now + 0.6; b.crouch = Math.max(b.crouch, 0.5); this.hooks.cue(b, "slide", b.pos);
+    const br = b.brain = { do: "peek" as const, post, until: this.now + (Math.random() < this.skill.wits * 0.3 ? 0.9 : 1.5 + Math.random() * 1.5) * this.skill.peek + b.drill.charge * 0.6, at: new THREE.Vector3(...post.cover).lerp(this.d.set(...post.peek), 0.8 + Math.random() * 0.2), low: !!post.crouch || Math.random() < this.skill.wits * 0.25, keen };
+    if (keen) { br.at.set(...post.peek); br.until = Math.max(br.until, this.now + 1.6); } const how = b.feet!.exit(br.at, keen, keen ? 0.85 : this.skill.craft?.leap ?? 0); b.brain = { ...br, how }; if (how) b.brain.low = false;
   }
   /** Shows a shoulder to somebody who was watching a moment ago. Not twice in a row, or nobody would fall for it. */
   private tease(b: Bot, post: Post) {
@@ -513,9 +497,9 @@ export class Squad implements Cast {
   }
   private act(b: Bot, dt: number) {
     if (b.chase && !b.home && !b.target && b.brain.do !== "think" && b.brain.do !== "bait" && b.reload <= 0 && this.pathBudget > 0 && !(b.brain.do === "travel" && b.brain.bolt)) this.hunt(b);
-    const br = b.brain, after = br.do === "travel" && br.after !== undefined ? this.haunts[b.team].of(br.after) : undefined, want = new THREE.Vector3(); let speed = 0, crouch = 0;
+    const br = b.brain, after = br.do === "travel" && br.after !== undefined ? this.haunts[b.team].of(br.after) : undefined, want = new THREE.Vector3(); let go = false, run = false, low = false;
     if (br.do === "bait") {
-      const g = br.taken || this.now > br.back ? this.d.set(...br.post.cover) : br.at; want.subVectors(g, b.pos).setY(0); const L = want.length(); if (L > 0.12) { want.divideScalar(L); speed = 3.6; }
+      const g = br.taken || this.now > br.back ? this.d.set(...br.post.cover) : br.at; go = want.subVectors(g, b.pos).setY(0).length() > 0.12;
       if (this.now > br.until) { if (br.taken) this.out(b, br.post, true); else b.brain = { do: "hide", post: br.post, until: this.now + 0.2 + Math.random() * 0.6 }; }
     }
     else if (br.do === "think") { if (this.pathBudget-- > 0) this.plan(b); }
@@ -528,58 +512,46 @@ export class Squad implements Cast {
         // the sweaty ones cut back and forth hard; the rest sway, slower and less often. Each keeps its own beat, so you can learn it and match it, and the sweatier one is the more it breaks the beat once you have
         const f = this.fight(b), mix = f ** 4; if (this.now > br.flip) { br.side = br.side === 1 ? -1 : 1; br.flip = this.now + b.beat * (2.5 - 1.5 * f) * (1 + mix * (Math.random() - 0.5)); br.low = Math.random() < f * f * 0.25; if (Math.random() > f) br.still = this.now + 0.25 + Math.random() * 0.3; }
         const to = this.d.subVectors(t.pos, b.pos).setY(0), L = to.length(); to.divideScalar(L || 1); const step = () => want.set(-to.z * br.side, 0, to.x * br.side).addScaledVector(to, L > b.drill.range * 1.2 ? 0.5 : L < 7 ? -0.5 : 0).normalize(), open = () => this.nav.floor(this.h.copy(b.pos).addScaledVector(want, 0.8)) !== null;
-        step(); speed = br.still && this.now < br.still ? 0 : br.low ? 1.8 : 3.9 * (0.3 + 0.7 * f); crouch = br.low ? 0.7 : 0; if (!open()) { br.side = br.side === 1 ? -1 : 1; step(); if (!open()) speed = 0; }
+        step(); go = !(br.still && this.now < br.still); low = br.low; if (!open()) { br.side = br.side === 1 ? -1 : 1; step(); if (!open()) go = false; }
       }
     } else if (br.do === "travel") {
       const p = br.path[br.i];
-      if (b.feet?.lost) { b.feet.lost = false; b.brain = { do: "think" }; } else if (!p) { b.brain = br.post ? { do: "hide", post: br.post, until: this.now + 0.2 + Math.random() * 0.7 } : { do: "think" }; }
+      if (b.feet!.lost) { b.feet!.lost = false; b.brain = { do: "think" }; } else if (!p) { b.brain = br.post ? { do: "hide", post: br.post, until: this.now + 0.2 + Math.random() * 0.7 } : { do: "think" }; }
       else {
-        want.subVectors(p, b.pos).setY(0); const L = want.length();
-        if (L < 0.35 && !b.feet) br.i++; else { want.divideScalar(L); speed = br.bolt ? 5.9 : br.hunt && !br.rush && br.hunt.distanceTo(b.pos) < 12 ? 3.4 : b.seen && b.react <= 0 && b.reload <= 0 ? (after && b.target!.pos.distanceTo(b.pos) < 6 ? 1.2 : 3.1) : 5.3; }
-        if (br.hold && this.now < br.hold) { speed = 0; crouch = 0.6; }
+        const L = want.subVectors(p, b.pos).setY(0).length(); go = true;
+        // the gun comes up for a fight, and for the last few metres to where it last saw somebody
+        run = !(b.seen && b.react <= 0 && b.reload <= 0) && !(br.hunt && !br.rush && br.hunt.distanceTo(b.pos) < 12);
+        if (br.hold && this.now < br.hold) { go = false; low = true; }
         // a sitting duck stops where it is when it sees you
-        const duck = !this.skill.shoots && b.seen && !!b.target?.human; if (duck) speed = 0;
+        const duck = !this.skill.shoots && b.seen && !!b.target?.human; if (duck) go = false;
         br.stuck = !duck && !(br.hold && this.now < br.hold) && b.vel.lengthSq() < 0.3 ? br.stuck + dt : 0; // one that slid down a bank keeps running at it and sliding back, never still and never any closer
-        if (!br.best || br.best.i !== br.i || duck || speed === 0 || L < br.best.far - 0.3) br.best = { i: br.i, far: L, since: this.now };
+        if (!br.best || br.best.i !== br.i || duck || !go || L < br.best.far - 0.3) br.best = { i: br.i, far: L, since: this.now };
         if (br.stuck > 1.1 || this.now - br.best.since > 3) b.brain = { do: "think" };
       }
     } else if (br.do === "hide") {
-      const g = this.d.set(...br.post.cover); want.subVectors(g, b.pos).setY(0); const L = want.length(); if (L > 0.25) { want.divideScalar(L); speed = 3.4; }
-      crouch = br.post.crouch ? 0.6 : 0;
+      go = want.subVectors(this.d.set(...br.post.cover), b.pos).setY(0).length() > 0.25; low = !!br.post.crouch;
       if (this.now > br.until && b.reload <= 0 && !b.cook && !this.tease(b, br.post)) this.out(b, br.post);
     } else if (br.do === "peek") {
-      want.subVectors(br.at, b.pos).setY(0); const L = want.length();
-      if (L > 0.22) { want.divideScalar(L); speed = br.slide && this.now < br.slide ? 6.4 : br.keen ? 4.6 : 2.9; } else crouch = br.low; if (br.slide && this.now < br.slide) crouch = 1; else if (b.lift) speed = Math.max(speed, L > 0.22 ? 4.2 : 0);
+      if (want.subVectors(br.at, b.pos).setY(0).length() > 0.22) go = true; else low = br.low;
       if (b.reload > 0) b.brain = { do: "hide", post: br.post, until: this.now + b.reload }; else if (this.now > br.until) b.brain = Math.random() < (this.skill.roam ?? (!this.skill.fight ? 0.3 : this.now - b.lastSeen > 4 ? 0.55 : 0.25)) ? { do: "think" } : { do: "hide", post: br.post, until: this.now + (0.5 + Math.random() * 1.0) / Math.sqrt(this.skill.peek) };
     }
-    const blind = this.now < b.blind;
-    if (b.cook) speed = crouch = 0;
+    if (b.cook) go = low = false;
     // most scoped shots below Sweaty are taken standing still: it moves while the bolt goes back, then plants its feet for the next one. Running for cover it doesn't shoot those at all
-    if (this.plants(b) && b.seen && b.react <= 0.15 && b.reload <= 0 && (b.drill.charge > 0 ? b.charge > -0.3 : b.nextShot < 0.3) && !(br.do === "travel" && br.bolt)) speed = 0;
-    if (blind) { speed *= 0.25; crouch = 0.5; } else if (b.flee) { if (this.now > b.flee.until) { b.flee = null; b.brain = { do: "think" }; } else if (this.now > b.flee.at) { want.subVectors(b.pos, b.flee.from).setY(0).normalize(); speed = 5.8; crouch = 0; } }
-    for (const o of this.bots) if (o !== b && o.alive) { const dx = b.pos.x - o.pos.x, dz = b.pos.z - o.pos.z, d2 = dx * dx + dz * dz; if (d2 < 0.7 && d2 > 1e-4 && Math.abs(b.pos.y - o.pos.y) < 1) { const k = (0.7 - d2) * 1.6; want.x += dx * k; want.z += dz * k; speed = Math.max(speed, 1.2); } }
-    if (b.feet) { this.tread(b, b.feet, want, speed, crouch, dt); return; }
-    const e = 1 - Math.exp(-9 * dt); b.vel.x += (want.x * speed - b.vel.x) * e; b.vel.z += (want.z * speed - b.vel.z) * e;
-    // these legs go where the floor is, and nothing else stops them, so a wall has to. One that came up around it lets it out
-    if (this.world.walled(b.pos.x + b.vel.x * dt, b.pos.z + b.vel.z * dt, 0.3, b.pos.y) && !this.world.walled(b.pos.x, b.pos.z, 0.3, b.pos.y)) b.vel.set(0, 0, 0);
-    const g = b.pos.y - b.lift, next = this.d.set(b.pos.x + b.vel.x * dt, g + SHIN, b.pos.z + b.vel.z * dt), sn = b.snag;
-    if (this.now >= sn.free) { const x = next.x, z = next.z, c = this.world.capsule(next, GIRTH, CROWN - SHIN, this.c, false);
-      // anything that pushes it back across the floor holds it up, bar the edge of a step it's climbing. A stair's underside or a hull's curve counts as a ceiling, and a wall on each side reads as no wall at all, yet left at full speed against either it stands there for good
-      const px = next.x - x, pz = next.z - z, push = Math.hypot(px, pz), held = push > 1e-4 && !(c.ground && !c.wall && !c.ceil);
-      if (held) { const into = (b.vel.x * px + b.vel.z * pz) / push; if (into < 0) { b.vel.x -= (px / push) * into; b.vel.z -= (pz / push) * into; } }
-      if (!held || speed < 0.5 || b.brain.do !== "travel" || Math.hypot(next.x - sn.at.x, next.z - sn.at.z) > 0.15) { sn.at.copy(next); sn.held = 0; } else if ((sn.held += dt) > HELD) { sn.held = 0; sn.free = this.now + LET; } }
-    next.y = g; const y = this.nav.floor(next); if (b.lift) { b.rise -= PULL * this.gravity * dt; b.lift = Math.max(0, b.lift + b.rise * dt); }
-    if (y !== null) { b.pos.set(next.x, g + (y - g) * Math.min(1, 16 * dt) + b.lift, next.z); } else if (b.flee) { const s = b.pos.x * 7 + b.id; b.vel.set(Math.cos(s) * 3, 0, Math.sin(s) * 3); }
-    // cut a corner over nothing: back onto the walkable cell beside it, or every new plan would step off the same edge
-    else { const n = this.nav.nearest(b.pos); if (n >= 0) b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.lift = 0; b.brain = { do: "think" }; }
-    b.air += ((b.lift ? 1 : 0) - b.air) * (1 - Math.exp(-14 * dt)); b.crouch += (crouch - b.crouch) * (1 - Math.exp(-8 * dt));
+    if (this.plants(b) && b.seen && b.react <= 0.15 && b.reload <= 0 && (b.drill.charge > 0 ? b.charge > -0.3 : b.nextShot < 0.3) && !(br.do === "travel" && br.bolt)) go = false;
+    if (this.now < b.blind) low = true; else if (b.flee) { if (this.now > b.flee.until) { b.flee = null; b.brain = { do: "think" }; } else if (this.now > b.flee.at) { want.subVectors(b.pos, b.flee.from); go = true; low = false; } }
+    if (go) want.setY(0).normalize(); else want.set(0, 0, 0);
+    // one standing in another steps out of it
+    for (const o of this.bots) if (o !== b && o.alive) { const dx = b.pos.x - o.pos.x, dz = b.pos.z - o.pos.z, d2 = dx * dx + dz * dz; if (d2 < 0.7 && d2 > 1e-4 && Math.abs(b.pos.y - o.pos.y) < 1) { const k = (0.7 - d2) * 1.6; want.x += dx * k; want.z += dz * k; go = true; } }
+    this.tread(b, want, go, run, low, dt);
   }
 
-  /** Tells legs like yours what the head wants. How fast that is and what it looks like is up to them. */
-  private tread(b: Bot, f: Feet, want: THREE.Vector3, speed: number, crouch: number, dt: number) {
-    const br = b.brain, fled = !!b.flee && this.now > b.flee.at, fighting = b.seen && b.react <= 0 && b.reload <= 0, mood: Order["mood"] = fled ? "flee" : br.do === "travel" ? (br.bolt ? "bolt" : "travel") : br.do === "duel" || br.do === "peek" || br.do === "hide" ? br.do : "idle"; want.y = 0; if (speed > 0 && want.lengthSq() > 1e-4) want.normalize(); else want.set(0, 0, 0);
+  /** Tells its legs what the head wants: which way, whether flat out, whether low. How fast that is and what it looks like is up to them, the same as yours. */
+  private tread(b: Bot, want: THREE.Vector3, go: boolean, run: boolean, low: boolean, dt: number) {
+    const br = b.brain, f = b.feet!, fled = !!b.flee && this.now > b.flee.at, mood: Order["mood"] = fled ? "flee" : br.do === "travel" ? (br.bolt ? "bolt" : "travel") : br.do === "duel" || br.do === "peek" || br.do === "hide" ? br.do : "idle"; want.y = 0; if (go && want.lengthSq() > 1e-4) want.normalize(); else want.set(0, 0, 0);
     const trouble = b.target ? (b.seen ? b.target.pos : b.lost?.at) : b.mind && this.now < b.mind.until ? b.mind.at : b.lost && this.now < b.lost.until ? b.lost.at : null, post = "post" in br ? br.post : null;
-    f.step(dt, { mood, want, run: this.now > b.blind && (mood === "flee" || mood === "bolt" || (mood === "travel" && speed > 4.5 && !fighting)), low: crouch > 0.4, gaze: trouble ?? null, home: !!post, cover: post ? this.h.set(...post.cover).clone() : undefined, way: br.do === "travel" && !fled && speed > 0 ? br : undefined, peek: br.do === "peek" ? br : undefined });
+    f.step(dt, { mood, want, run: this.now > b.blind && (mood === "flee" || mood === "bolt" || (mood === "travel" && go && run)), low, gaze: trouble ?? null, home: !!post, cover: post ? this.h.set(...post.cover).clone() : undefined, way: br.do === "travel" && !fled && go ? br : undefined, peek: br.do === "peek" ? br : undefined });
+    // out of the world, or stuck where no key gets it out: it starts again, as you would
+    if (f.stranded) this.spawn(b);
   }
 
   /** Close enough to see the spot for itself. If nobody's there, word gets round. */
@@ -587,7 +559,7 @@ export class Squad implements Cast {
 
   private shoot(b: Bot, dt: number) {
     const t = b.target, sp = Math.hypot(b.vel.x, b.vel.z), up = b.aim; let ty: number, tp = 0; b.react -= dt; b.nextShot -= dt;
-    const { gun, drill } = b, marks = drill.charge > 0, pins = this.pins(b), busy = !!b.cook || (b.lift > 0 && b.rise > 0) || (!!b.feet && (b.feet.heading !== null || b.move === "mantle" || (b.aloft && b.vel.y > 0))) || b.brain.do === "bait";
+    const { gun, drill } = b, marks = drill.charge > 0, pins = this.pins(b), busy = !!b.cook || (!!b.feet && (b.feet.heading !== null || b.move === "mantle" || (b.aloft && b.vel.y > 0))) || b.brain.do === "bait";
     if (b.reload > 0) { b.reload -= dt; if (b.reload <= 0) b.mag = gun.mag; } else if (b.mag <= 0 || (!t && b.mag < gun.mag * 0.4 && this.now - b.lastSeen > 2)) { b.reload = gun.reload; b.burst = 0; b.charge = 0; }
     if (t && (b.seen || this.now - b.lastSeen < (pins ? 2.5 : 0.8))) {
       const decoy = t.human ? (t as Person).decoy : null, c = decoy ? this.h.copy(decoy.pos).setY(decoy.pos.y + 1.2) : b.seen || !b.lost ? t.chest(this.h) : /* out of sight: the corner they went behind, not where they are now */ this.h.copy(b.lost.at).setY(b.lost.at.y + 1.2), from = b.rig.j.chest;
