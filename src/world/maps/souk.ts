@@ -56,7 +56,7 @@ function house(k: Kit, b: House) {
   for (const at of b.back) doorway(k, b, bx, -out, at, false);
   for (const at of b.frontWin) {
     const wx = fx + out * 0.03;
-    k.box("wood", wx, 0.95, at, 0.3, 0.1, 1.6, { solid: false });
+    k.box("wood", wx, 0.95, at, 0.3, 0.1, 1.6, { solid: false, draw: { max: [0, 0.015, 0] } });
     k.box("wood", wx, 2.4, at, 0.16, 0.12, 1.62, { solid: false });
     const shut = k.pick([0x7fb0ac, 0xb98f5a, 0x8aa39a]);
     for (const s of [-1, 1]) k.box("woodLight", fx + out * 0.09, 1.07, at + s * 1.04, 0.06, 1.3, 0.64, { solid: false, tint: shut, yaw: out * s * 0.12 });
@@ -228,7 +228,7 @@ function build(k: Kit) {
 
   // town beyond the walls
   for (const s of [-1, 1]) {
-    k.wall("sandstone", "x", s * 55, -22, 19.5, 0, 7.5, 0.8);
+    k.wall("sandstone", "x", s * 55, -22, 19.5, 0, 7.5, 0.8, [], { draw: { max: [-0.035, 0, 0] } });
     for (let x = -21; x < 19; x += 2.2) k.box("sandstone", x, 7.5, s * 55, 1.2, 0.7, 0.8);
     k.wall("ochre", "z", -21.3, Math.min(s * 46, s * 55), Math.max(s * 46, s * 55), 0, 6.8, 0.6);
     k.wall("plaster", "z", 19.2, Math.min(s * 46, s * 55), Math.max(s * 46, s * 55), 0, 6.8, 0.6);

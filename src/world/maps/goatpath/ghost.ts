@@ -24,8 +24,9 @@ function draw(b: Batch, m: readonly number[], x: number, y: number, z: number, h
 const ghosts = new WeakMap<Kit, { on: boolean }>();
 /** Makes the kit quicker at what this map asks of it most: boxes, and shapes that feet, bullets and the bake go by and nobody sees. They come out the kit's own, number for number. */
 export function quick(k: Kit) {
-  const had = ghosts.get(k); if (had) return had; const G = { on: false }; ghosts.set(k, G); const { poly, cyl, drape } = k;
+  const had = ghosts.get(k); if (had) return had; const G = { on: false }; ghosts.set(k, G); const { box, poly, cyl, drape } = k;
   k.box = function (s, x, y, z, w, h, d, o = {}) {
+    if (o.draw && !G.on) return box.call(k, s, x, y, z, w, h, d, o);
     const a = w / 2, b = h / 2, e = d / 2, cy = y + b, c = linear(o.tint ?? 0xffffff), R = o.yaw || o.pitch || o.roll ? new Turned(o.yaw, o.pitch, o.roll) : null; if (!G.on) draw(batch(k, s), R ? [...R.all(1, 0, 0), ...R.all(0, 1, 0), ...R.all(0, 0, 1)] : UPRIGHT, x, cy, z, [a, b, e], Math.min(o.bevel ?? 0.025, w / 4, h / 4, d / 4), SURFACES[s].tile, c); if (k.drawnOnly) return;
     const P: V3[] = [], hard = o.solid ?? true; for (let i = 0; i < 8; i++) { const lx = i & 1 ? a : -a, ly = i & 2 ? b : -b, lz = i & 4 ? e : -e; P.push(R ? [x + R.x(lx, ly, lz), cy + R.y(lx, ly, lz), z + R.z(lx, ly, lz)] : [x + lx, cy + ly, z + lz]); }
     for (const q of SIDES) { k.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, hard); k.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, hard); }

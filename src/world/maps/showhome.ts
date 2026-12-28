@@ -71,7 +71,7 @@ function mailbox(k: Kit, x: number, z: number) { k.box("wood", x, 0, z, 0.1, 1.0
 function front(k: Kit) {
   // the drive, with the new car on it
   k.slab("concrete", 6.4, 10.6, -0.04, 0.045, 6.4, 13.3, { solid: false, bevel: 0, tint: 0xf4ece4 }); car(k, [8.8, 0, 8.6], Math.PI + 0.06, { kind: "saloon", tint: plan.by(0xf0b8a8, 0x9ad4cc) });
-  k.slab("concrete", -3.6, -1.8, -0.04, 0.045, 7, 8.99, { solid: false, bevel: 0, tint: 0xf4e4d4 });
+  k.slab("concrete", -3.6, -1.8, -0.04, 0.045, 7, 8.99, { solid: false, bevel: 0, tint: 0xf4e4d4, draw: { max: [0, -0.03, 0] } });
   lorry(k, -1.6, 5.2, () => boxTruck(k, [-1.6, 0, 5.2], Math.PI / 2, { tint: plan.by(0xd8584a, 0x3a8a8c), box: plan.by(0xf6e6c8, 0xf6e6c8), open: true })); lorryMarks(k, -1.6, 5.2, plan.by(0xd8584a, 0x3a8a8c)); for (const z of [4.16, 6.24]) takeoff(k, [-5, z], [-0.6, z], 3.35);
   signboard({ k, side: "z+", at: 6.33 }, "GENTLY DOES IT", -2.8, 2.3, 0.34, { board: paint("paint", plan.by(0xd8584a, 0x3a8a8c)) }); signboard({ k, side: "z-", at: 4.07 }, "GENTLY DOES IT", -2.8, 2.3, 0.34, { board: paint("paint", plan.by(0xd8584a, 0x3a8a8c)) });
   // what they've got off it so far
@@ -155,8 +155,8 @@ function middle(k: Kit) {
   for (const s of [-1, 1]) { k.wall(m.surf, "x", s * (W + 0.1), -X, X, LOW - 0.3, -0.5, 0.2, [{ at: s * 16.2, w: HALL * 2 + 0.02, h: 2.65 }], { tint: m.tint }); k.slab(m.surf, s * X, s * (X + 0.2), LOW - 0.3, -0.5, -W, W, { bevel: 0, tint: m.tint }); } });
   k.wall("limewash", "z", 0, -W, W, LOW, -0.95, 0.16, [{ at: 0, w: 2, h: 2.05 }], { tint: 0xf4e8d4 }); signboard({ k, side: "x+", at: 0.08 }, "KNOCK FIRST", -2.2, LOW + 1.3, 0.2); signboard({ k, side: "x-", at: -0.08 }, "KNOCK FIRST", 2.2, LOW + 1.3, 0.2);
   // the turning circle, and the road out to the rest of the estate
-  k.cyl("concrete", 0, -0.02, 0, 10.6, 10.6, 0.05, 48, { solid: false, tint: 0xf4ece4 }); k.slab("concrete", 0, 60, -0.02, 0.028, -6.2, 6.2, { solid: false, bevel: 0, tint: 0xf4ece4 }); k.slab("concrete", -15.2, 0, -0.02, 0.028, -6.2, 6.2, { solid: false, bevel: 0, tint: 0xf4ece4 });
-  k.cyl("tarmac", 0, -0.02, 0, 8.9, 8.9, 0.066, 48, { solid: false, tint: 0xd8d4d8 }); k.slab("tarmac", 0, 60, -0.02, 0.044, -4.6, 4.6, { solid: false, bevel: 0, tint: 0xd8d4d8 }); k.slab("tarmac", -15.2, 0, -0.02, 0.044, -4.6, 4.6, { solid: false, bevel: 0, tint: 0xd8d4d8 }); for (let x = 10; x < 58; x += 3) k.box("limewash", x, 0.03, 0, 1.4, 0.02, 0.12, { solid: false, bevel: 0 });
+  pare(k, () => k.cyl("concrete", 0, -0.02, 0, 10.6, 10.6, 0.05, 48, { solid: false, tint: 0xf4ece4 }), (_x, y) => y < -0.99); k.slab("concrete", 0, 60, -0.02, 0.028, -6.2, 6.2, { solid: false, bevel: 0, tint: 0xf4ece4 }); k.slab("concrete", -15.2, 0, -0.02, 0.028, -6.2, 6.2, { solid: false, bevel: 0, tint: 0xf4ece4 });
+  pare(k, () => k.cyl("tarmac", 0, -0.02, 0, 8.9, 8.9, 0.066, 48, { solid: false, tint: 0xd8d4d8 }), (_x, y) => y < -0.99); k.slab("tarmac", 0, 60, -0.02, 0.044, -4.6, 4.6, { solid: false, bevel: 0, tint: 0xd8d4d8 }); k.slab("tarmac", -15.2, 0, -0.02, 0.044, -4.6, 4.6, { solid: false, bevel: 0, tint: 0xd8d4d8 }); for (let x = 10; x < 58; x += 3) k.box("limewash", x, 0.03, 0, 1.4, 0.02, 0.12, { solid: false, bevel: 0 });
   k.slab("gravel", -SIDE, -15.2, -0.02, 0.03, -6.6, 6.6, { solid: false, bevel: 0, tint: 0xe4e4e4 });
   busSides(k, () => bus(k, [0, 0, 0], Math.PI / 2, { tint: 0xf2c85a })); unseen(k, () => k.slab("panel", -5.2, 5.2, 2.8, 3, -1.24, 1.24, { bevel: 0 })); for (const s of [-1, 1]) takeoff(k, [-4.6, s * 1.16], [4.6, s * 1.16], 3);
   signboard({ k, side: "z-", at: -1.26 }, "THE NEW ESTATE", 1.4, 2.62, 0.22, { board: paint("paint", 0xf2c85a), ink: 0x8a3a2c });

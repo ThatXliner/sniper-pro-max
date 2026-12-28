@@ -47,7 +47,7 @@ function plainWheel(k: Kit, x: number, y: number, z: number, r: number) {
 export function digger(k: Kit, plan: Plan) {
   // tracks, and the frame that stands on them. You can run straight through underneath
   for (const x of [-9.2, 9.2]) for (const z of [-8.5, 8.5]) crawler(k, x, z);
-  for (const x of [-9.2, 9.2]) { k.box("shipPaint", x, 2.4, 0, 1.6, RING - 2.65, 22, { tint: RED, bevel: 0.08 }); for (const z of [-8.5, 8.5]) k.box("shipPaint", x, 2.3, z, 2.4, RING - 2.6, 3, { tint: RED, bevel: 0.08 }); }
+  for (const x of [-9.2, 9.2]) { k.box("shipPaint", x, 2.4, 0, 1.6, RING - 2.65, 22, { tint: RED, bevel: 0.08, draw: { min: [0, 0.035, 0] } }); for (const z of [-8.5, 8.5]) k.box("shipPaint", x, 2.3, z, 2.4, RING - 2.6, 3, { tint: RED, bevel: 0.08, draw: { min: [0, 0.035, 0] } }); }
   for (const z of [-8.5, 0, 8.5]) k.box("shipPaint", 0, RING - 1.3, z, 18, 1.05, 1.5, { tint: RED, bevel: 0.06 });
   for (const x of [-4.5, 4.5]) for (const z of [-9, 0, 9]) { k.box("lampCool", x, RING - 1.42, z, 0.9, 0.08, 0.3, { solid: false, bevel: 0 }); k.lamp([x, 1.8, z], 0xffe6c0, 60, 13); }
   for (const s of [-1, 1]) for (const e of [-1, 1]) { k.box("lampCool", s * 6.6, MAIN - 0.62, e * 6.6, 0.8, 0.08, 0.3, { solid: false, bevel: 0 }); k.lamp([s * 7.2, RING + 1.8, e * 7.2], 0xffe6c0, 24, 9); }

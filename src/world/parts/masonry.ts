@@ -68,10 +68,23 @@ export function gateway(f: Face, u: number, y: number, w: number, h: number, o: 
   for (let i = 0; i <= 12; i++) { const a = (Math.PI * i) / 12, r = w / 2 + 0.2, c = Math.cos(a) * r, s = Math.sin(a) * (rise + 0.22), p = a - Math.PI / 2; own(f.k, l, () => on(f, t.surf, u + c, spring + s - 0.2, 0.06, w * 0.13 + 0.06, 0.42, 0.18, { tint: i % 2 ? t.tint : shade(t.tint, 0.92), bevel: 0.02, ...(f.side[0] === "x" ? { pitch: -p } : { roll: p }) }), 0.13); }
 }
 /** Row of arches on columns from `a` to `b` with a wall over them, along z when `side` is x. Walk through anywhere. */
-export function colonnade(k: Kit, side: Dir, at: number, a: number, b: number, y: number, o: { bay?: number; high?: number; top?: number; m?: Paint; trim?: Paint; thick?: number; round?: boolean } = {}) {
+export function colonnade(k: Kit, side: Dir, at: number, a: number, b: number, y: number, o: { bay?: number; high?: number; top?: number; m?: Paint; trim?: Paint; thick?: number; round?: boolean; join?: { start?: { post?: false; cap?: number }; end?: { post?: false; cap?: number } } } = {}) {
   const X = side[0] === "x", H = o.high ?? 2.6, top = y + (o.top ?? H + 1.9), m = o.m ?? paint("sandstone", 0xf4ece0), t = o.trim ?? DRESSED, T = o.thick ?? 0.55, n = Math.max(1, Math.round((b - a) / (o.bay ?? 3.2))), p = (b - a) / n, put = (u: number, Y: number, w: number, h: number, s: Paint, hard = true, bevel = 0.03) => k.box(s.surf, X ? at : u, Y, X ? u : at, w, h, w, { tint: s.tint, solid: hard, bevel });
-  for (let i = 0; i <= n; i++) { const u = a + p * i, l = luck(X ? [at, y, u] : [u, y, at], 72), f0 = l(0.86, 1.08); seen(k, (g) => { if (l.one(7)) gull(g, X ? [at, top + 0.14, u + 0.4] : [u + 0.4, top + 0.14, at], l(0, 6)); else if (l.one(4)) weeds(g, l, X ? [at + T * 0.7, y, u] : [u, y, at + T * 0.7], 4); }); stain(k, () => { if (o.round) k.cyl(m.surf, X ? at : u, y + 0.24, X ? u : at, T * 0.46, T * 0.4, H - 0.44, 16, { tint: m.tint }); else put(u, y + 0.24, T * 0.86, H - 0.44, m, true, 0.05); }, (v) => (v[1] < y + 0.6 ? f0 * 0.85 : f0)); put(u, y, T * 1.3, 0.24, t, false); put(u, y + H - 0.22, T * 1.2, 0.24, t); const e = [Math.max(a - T / 2, u - T / 2), Math.min(b + T / 2, u + T / 2)] as const; if (X) k.slab(m.surf, at - T / 2, at + T / 2, y + H, top, e[0], e[1], { bevel: 0, tint: m.tint }); else k.slab(m.surf, e[0], e[1], y + H, top, at - T / 2, at + T / 2, { bevel: 0, tint: m.tint }); if (i < n) k.arch(m.surf, X ? "z" : "x", at, u + p / 2, p - T, y + H, top, T, 0.05, m.tint); }
-  if (X) k.slab(t.surf, at - T / 2 - 0.08, at + T / 2 + 0.08, top - 0.02, top + 0.14, a - T / 2, b + T / 2, { tint: t.tint }); else k.slab(t.surf, a - T / 2, b + T / 2, top - 0.02, top + 0.14, at - T / 2 - 0.08, at + T / 2 + 0.08, { tint: t.tint });
+  for (let i = 0; i <= n; i++) {
+    const u = a + p * i, l = luck(X ? [at, y, u] : [u, y, at], 72), f0 = l(0.86, 1.08), join = i === 0 ? o.join?.start : i === n ? o.join?.end : undefined;
+    seen(k, (g) => { if (l.one(7)) gull(g, X ? [at, top + 0.14, u + 0.4] : [u + 0.4, top + 0.14, at], l(0, 6)); else if (l.one(4)) weeds(g, l, X ? [at + T * 0.7, y, u] : [u, y, at + T * 0.7], 4); });
+    const post = () => {
+      stain(k, () => { if (o.round) k.cyl(m.surf, X ? at : u, y + 0.24, X ? u : at, T * 0.46, T * 0.4, H - 0.44, 16, { tint: m.tint }); else put(u, y + 0.24, T * 0.86, H - 0.44, m, true, 0.05); }, (v) => (v[1] < y + 0.6 ? f0 * 0.85 : f0));
+      put(u, y, T * 1.3, 0.24, t, false); put(u, y + H - 0.22, T * 1.2, 0.24, t);
+      const e0 = Math.max(a - T / 2, u - T / 2), e1 = Math.min(b + T / 2, u + T / 2);
+      if (X) k.slab(m.surf, at - T / 2, at + T / 2, y + H, top, e0, e1, { bevel: 0, tint: m.tint }); else k.slab(m.surf, e0, e1, y + H, top, at - T / 2, at + T / 2, { bevel: 0, tint: m.tint });
+    };
+    if (join?.post === false) unseen(k, post); else post();
+    if (i < n) k.arch(m.surf, X ? "z" : "x", at, u + p / 2, p - T, y + H, top, T, 0.05, m.tint);
+  }
+  const start = o.join?.start?.cap ?? 0, end = o.join?.end?.cap ?? 0;
+  if (X) k.slab(t.surf, at - T / 2 - 0.08, at + T / 2 + 0.08, top - 0.02, top + 0.14, a - T / 2, b + T / 2, { tint: t.tint, draw: start || end ? { min: [0, 0, start], max: [0, 0, -end] } : undefined });
+  else k.slab(t.surf, a - T / 2, b + T / 2, top - 0.02, top + 0.14, at - T / 2 - 0.08, at + T / 2 + 0.08, { tint: t.tint, draw: start || end ? { min: [start, 0, 0], max: [-end, 0, 0] } : undefined });
 }
 /** Barrel vault over a hall: ribs on brackets and a flat top you can stand on, `top` high. `spring` is where the curve starts. It runs along `axis` from `a` to `b`. */
 export function vault(k: Kit, axis: "x" | "z", mid: number, w: number, a: number, b: number, spring: number, top: number, m: Paint = paint("sandstone", 0xf4ece0), bay = 4) {

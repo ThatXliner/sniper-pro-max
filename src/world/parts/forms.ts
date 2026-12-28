@@ -44,9 +44,9 @@ export function solid(k: Kit, m: Paint, faces: V3[][], collide = true, hide: num
   });
 }
 /** A convex outline in the upright plane, stretched from `c0` to `c1` along `axis`. Points are [along the other axis, height]. */
-export function prism(k: Kit, m: Paint, axis: "x" | "z", c0: number, c1: number, outline: V2[], collide = true, hide?: number[]) {
+export function prism(k: Kit, m: Paint, axis: "x" | "z", c0: number, c1: number, outline: V2[], collide = true) {
   const at = ([u, y]: V2, c: number): V3 => (axis === "x" ? [c, y, u] : [u, y, c]);
-  solid(k, m, [outline.map((p) => at(p, c0)), outline.map((p) => at(p, c1)), ...outline.map((p, i) => { const q = outline[(i + 1) % outline.length]!; return [at(p, c0), at(q, c0), at(q, c1), at(p, c1)]; })], collide, hide);
+  solid(k, m, [outline.map((p) => at(p, c0)), outline.map((p) => at(p, c1)), ...outline.map((p, i) => { const q = outline[(i + 1) % outline.length]!; return [at(p, c0), at(q, c0), at(q, c1), at(p, c1)]; })], collide);
 }
 /** Straight bar between two points: `w` across, `h` deep. */
 export function beam(k: Kit, m: Paint, a: V3, b: V3, w: number, h = w, collide = false) {

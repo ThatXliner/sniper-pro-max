@@ -1,5 +1,5 @@
 import type { Kit, MapPlan } from "../kit";
-import { luck, pare, seen } from "../parts/hand";
+import { instead, luck, pare, seen } from "../parts/hand";
 import { strip } from "../parts/wear";
 import { broadleaf } from "../parts/green";
 import { skin, skyline, surround } from "../parts/buildings";
@@ -90,7 +90,7 @@ function galleries(k: Kit, hue: ReturnType<typeof paint>) {
 function lobby(k: Kit, hue: ReturnType<typeof paint>, cloth: number) {
   const doors = [[0, 2.8], [-AISLE, 2], [AISLE, 2], [-18.8, 1.8], [18.8, 1.8]] as const, H = L1 - 0.3;
   k.wall(hue.surf, "x", WALL + 0.2, -X, X, 0, H, 0.4, doors.map(([at, w]) => ({ at, w, h: 2.7 })), { tint: hue.tint });
-  for (const [side, at] of [["z-", WALL], ["z+", WALL + 0.4]] as const) { const f: Face = { k, side, at }; for (const [u, w] of doors) surround(f, u, 0, w, 2.7, { m: paint("wood", DARK) }); let from = -X; for (const [u, w] of [...doors].sort((a, b) => a[0] - b[0])) { panel(f, from, u - w / 2 - 0.2); from = u + w / 2 + 0.2; } panel(f, from, X); }
+  for (const [side, at] of [["z-", WALL], ["z+", WALL + 0.4]] as const) { const f: Face = { k, side, at }; for (const [u, w] of doors) instead(k, () => surround(f, u, 0, w, 2.7, { m: paint("wood", DARK) }), (g) => surround({ ...f, k: g }, u, 0, w, 2.7, { m: paint("wood", DARK), inside: false })); let from = -X; for (const [u, w] of [...doors].sort((a, b) => a[0] - b[0])) { panel(f, from, u - w / 2 - 0.2); from = u + w / 2 + 0.2; } panel(f, from, X); }
   const hall: Face = { k, side: "z-", at: WALL }, inside: Face = { k, side: "z+", at: WALL + 0.4 }, back: Face = { k, side: "z-", at: END }, first = plan.by(0, 2);
   [-15.4, -13.4, -7.2, -3.6, 3.6, 7.2, 13.4, 15.4].forEach((u, i) => { portrait(hall, u, 1.86, i % 2 ? 1.5 : 1.25, first + i); portrait(inside, u, 1.86, i % 2 ? 1.25 : 1.5, first + i + 3); }); [-14.4, -10.4, -1, 12.6].forEach((u, i) => portrait(back, u, 1.9, 1.4, first + i * 2));
   signboard(hall, plan.by("NO RUNNING", "NO SHOUTING"), 0, 3.05, 0.34, { board: paint("paint", 0x2f4a40), ink: 0xf0d890 });
@@ -170,7 +170,7 @@ function middle(k: Kit) {
   // east: windows to the garden, three high. West: books, three high, and a fire
   const at = [4, 12, 20, 28].flatMap((z) => [-z, z]), tiers = [[1.1, 3.5], [L1 + 0.95, 7.7], [L2 + 0.95, 11.85]] as const, W = 2.8; skin(k, cream, "z", X + 0.25, -END - 0.5, END + 0.5, 0, SPRING, 0.5, at.flatMap((z) => tiers.map(([lo, hi]) => ({ at: z, w: W, lo, hi })))); const e: Face = { k, side: "x-", at: X };
   pare(k, () => { for (const z of at) for (const [lo, hi] of tiers) {
-    surround(e, z, lo, W, hi - lo, { m: paint("limewash", 0xf0dcb8), sill: true }); const n = 5, m = 5; for (let i = 0; i <= n; i++) k.box("enamel", X + 0.3, lo, z - W / 2 + (W * i) / n, 0.05, hi - lo, i % n ? 0.03 : 0.08, { solid: false, bevel: 0, tint: 0x4a5a54 }); for (let j = 0; j <= m; j++) k.box("enamel", X + 0.3, lo + ((hi - lo) * j) / m - 0.02, z, 0.05, j % m ? 0.03 : 0.08, W, { solid: false, bevel: 0, tint: 0x4a5a54 });
+    instead(k, () => surround(e, z, lo, W, hi - lo, { m: paint("limewash", 0xf0dcb8), sill: true }), (g) => surround({ ...e, k: g }, z, lo, W, hi - lo, { m: paint("limewash", 0xf0dcb8), sill: true, thick: 0.5 })); const n = 5, m = 5; for (let i = 0; i <= n; i++) k.box("enamel", X + 0.3, lo, z - W / 2 + (W * i) / n, 0.05, hi - lo, i % n ? 0.03 : 0.08, { solid: false, bevel: 0, tint: 0x4a5a54 }); for (let j = 0; j <= m; j++) k.box("enamel", X + 0.3, lo + ((hi - lo) * j) / m - 0.02, z, 0.05, j % m ? 0.03 : 0.08, W, { solid: false, bevel: 0, tint: 0x4a5a54 });
     barrier(k, () => k.slab("pane", X + 0.2, X + 0.4, lo - 0.05, hi + 0.05, z - W / 2 - 0.05, z + W / 2 + 0.05, { bevel: 0 }));
   } }, (x) => x > 0.9);
   for (const z of at) { k.slab("wood", X - 0.5, X, 0, 0.5, z - W / 2, z + W / 2, { tint: OAK }); k.slab("carpet", X - 0.48, X - 0.02, 0.5, 0.56, z - W / 2 + 0.04, z + W / 2 - 0.04, { solid: false, tint: z > 0 ? 0x9c3434 : 0x2f6a58, bevel: 0.02 }); }

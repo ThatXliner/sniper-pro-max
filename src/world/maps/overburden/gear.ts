@@ -103,7 +103,7 @@ export function haulTruck(g: Kit, tint: number) {
   // the body it carries: a floor with bearers under it, ribbed sides worn bright inside, and what's left of the last load
   cut(g, "plating", -W, W, F, F + 0.14, -3.6, 1.2, 0x8a8478); for (const z of [-3.1, -2.2, -1.5, -0.5, 0.3]) cut(g, "plating", -1.3, 1.3, F - 0.09, F, z - 0.06, z + 0.06, 0x4a4640, "y+");
   for (const e of [-1, 1]) {
-    const o = e * (W + 0.05), i = e * (W - 0.05), [a, b] = e > 0 ? [i, o] : [o, i], inner = e > 0 ? "x-" : "x+"; cut(g, s, a, b, F, 2.7, -3.6, 1.2, body, inner); facing(g, "plating", [[i, F + 0.14, -3.6], [i, F + 0.14, 1.12], [i, 2.7, 1.12], [i, 2.7, -3.6]], [-e, 0, 0], 0xa89c8c);
+    const o = e * (W + 0.05), i = e * (W - 0.05), [a, b] = e > 0 ? [i, o] : [o, i], inner = e > 0 ? "x-" : "x+"; cut(g, s, a, b, F + 0.018, 2.7, -3.6, 1.2, body, inner); facing(g, "plating", [[i, F + 0.14, -3.6], [i, F + 0.14, 1.12], [i, 2.7, 1.12], [i, 2.7, -3.6]], [-e, 0, 0], 0xa89c8c);
     for (let n = 0; n < 6; n++) { const z = -3.45 + n * 0.86; cut(g, s, e > 0 ? o : o - 0.1, e > 0 ? o + 0.1 : o, F - 0.04, 2.62, z - 0.06, z + 0.06, dim(tint, 0.86), inner); } cut(g, s, e > 0 ? a - 0.02 : a - 0.12, e > 0 ? b + 0.12 : b + 0.02, 2.62, 2.74, -3.62, 1.22, dim(tint, 0.92)); cut(g, s, e > 0 ? o : o - 0.12, e > 0 ? o + 0.12 : o, F - 0.06, F + 0.06, -3.6, 1.2, dim(tint, 0.8), inner);
     write(g, no, [o + e * 0.012, 2.12, -1.3], [0, 0, -e], UP, 0.48, 0x2a2622, { middle: true }); cut(g, "paint", e * 1.2 - 0.09, e * 1.2 + 0.09, 1.2, 1.36, -3.66, -3.6, 0xa82018); cut(g, "tyre", e > 0 ? 0.92 : -1.4, e > 0 ? 1.4 : -0.92, 0.5, F, -3.5, -3.47, 0x2c2b2a, "y+");
   }

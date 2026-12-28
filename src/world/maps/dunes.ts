@@ -1,3 +1,4 @@
+import { instead } from "../parts/hand";
 import type { Kit, MapPlan, Post } from "../kit";
 import { block8, flat, rig, tube, unseen } from "../shapes";
 import { flight, railing } from "../steelwork";
@@ -246,8 +247,8 @@ function trench(k: Kit) {
     if (i) flat(k, "concrete", Array.from({ length: 14 }, (_, j): V3 => [ax + Math.cos((j / 14) * 6.283) * (DW + 0.1), ay - 0.006, az - Math.sin((j / 14) * 6.283) * (DW + 0.1)]), 0xe8cfae);
     for (const s of [1, -1] as const) for (let j = 0; j < n; j++) {
       const t0 = (j * L) / n - (j ? 0 : 0.3), t1 = ((j + 1) * L) / n + (j === n - 1 ? 0.3 : 0), mid = p((t0 + t1) / 2, s * (DW + 0.2), 0); if (DITCH.some((w) => w !== way && ditchTo(mid[0], mid[2], [w]) < DW - 0.22)) continue;
-      const slab = (o0: number, o1: number, lo0: number, lo1: number, hi: number, tint: number) => { const [a, b] = s > 0 ? [o0, o1] : [-o1, -o0]; block8(k, "concrete", [p(t0, a, lo0), p(t0, b, lo0), p(t1, b, lo1), p(t1, a, lo1), p(t0, a, hi), p(t0, b, hi), p(t1, b, hi), p(t1, a, hi)], tint); };
-      slab(DW, DW + 0.35, fl(t0) - 0.4, fl(t1) - 0.4, G + 0.3, j % 6 ? 0xe6cdaa : 0xd8bf9c); if (!DITCH.some((w) => w !== way && ditchTo(mid[0] + nx * s * 0.45, mid[2] + nz * s * 0.45, [w]) < DW + 0.6)) slab(DW + 0.3, DW + 1, G - 0.5, G - 0.5, G + 0.13, 0xefd8b6);
+      const slab = (g: Kit, o0: number, o1: number, lo0: number, lo1: number, hi: number, tint: number) => { const [a, b] = s > 0 ? [o0, o1] : [-o1, -o0]; block8(g, "concrete", [p(t0, a, lo0), p(t0, b, lo0), p(t1, b, lo1), p(t1, a, lo1), p(t0, a, hi), p(t0, b, hi), p(t1, b, hi), p(t1, a, hi)], tint); };
+      slab(k, DW, DW + 0.35, fl(t0) - 0.4, fl(t1) - 0.4, G + 0.3, j % 6 ? 0xe6cdaa : 0xd8bf9c); if (!DITCH.some((w) => w !== way && ditchTo(mid[0] + nx * s * 0.45, mid[2] + nz * s * 0.45, [w]) < DW + 0.6)) instead(k, () => slab(k, DW + 0.3, DW + 1, G - 0.5, G - 0.5, G + 0.13, 0xefd8b6), (g) => slab(g, DW + 0.35, DW + 1, G - 0.5, G - 0.5, G + 0.13, 0xefd8b6));
     }
     if (i) { const s: Side = i % 2 ? 1 : -1; post([ax + nx * s * 1.05 + ux * 1.7, ay, az + nz * s * 1.05 + uz * 1.7], [ax - nx * s * 0.4, ay, az - nz * s * 0.4]); post([ax - nx * s * 1.05 - ux * 1.7, ay, az - nz * s * 1.05 - uz * 1.7], [ax + nx * s * 0.4, ay, az + nz * s * 0.4]); }
   }

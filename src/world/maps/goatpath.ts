@@ -164,11 +164,12 @@ function mill(k: Kit) {
   top(-28, -19.3, 0, 11); top(-19.3, -16, 0, 4.4); stairs(k, -17.8, UP, 9.55, "z-", 2.6, 3.6, { m: TREADS }); k.slab("limewash", -16.5, -16.1, UP, UP + 0.7, 4.4, 9.4, { tint: 0xffffff });
   lowWall(k, [-16.2, 2], [-16.2, 4.3], LEDGE, 0.95, paint("limewash", 0xffffff)); rail(k, [-19.25, LEDGE, 4.6], [-19.25, LEDGE, 10.8], "wood");
   // up to the gallery, from the goats' side
-  stairs(k, -22.4, LEDGE, 8.9, "z-", 1.4, 3.3, { m: TREADS, rails: [1, -1], rail: "wood" }); k.slab("woodLight", -23.1, -21.7, LEDGE + 3.14, LEDGE + 3.3, 3, 4.25, { bevel: 0, tint: 0xd8c0a0 });
+  stairs(k, -22.4, LEDGE, 8.9, "z-", 1.4, 3.3, { m: TREADS, rails: [1, -1], rail: "wood" }); k.slab("woodLight", -23.1, -21.7, LEDGE + 3.14, LEDGE + 3.3, 3, 4.25, { bevel: 0, tint: 0xd8c0a0, draw: { max: [0, -0.017, 0] } });
 }
 function windmill(k: Kit) {
   const [x, z] = HUB, y = LEDGE, high = 7.6, N = 20, at = (i: number, r: number, h: number): V3 => { const a = (i / N) * Math.PI * 2; return [x + Math.cos(a) * r, h, z + Math.sin(a) * r]; }, G = y + 3.3;
-  k.cyl("limewash", x, y - 0.1, z, 2.75, 2.35, high, 28, { tint: 0xffffff }); instead(k, () => k.cyl("rubble", x, y - 0.05, z, 2.85, 2.8, 0.7, 28, { caps: false, solid: false, tint: 0xf0e4d4 }), (g) => g.cyl("rubbleWall", x, y - 0.05, z, 2.85, 2.8, 0.7, 28, { tint: 0xf4e8d8 })); k.cyl("wood", x, y + high - 0.15, z, 2.65, 2.65, 0.25, 28, { tint: 0xa88868 }); k.cyl("thatch", x, y + high + 0.1, z, 3, 0.15, 2.5, 28, { tint: 0xf0e0c0 });
+  const tower = (g: Kit, foot: number) => g.cyl("limewash", x, y - 0.1 - foot, z, 2.75, 2.35, high + foot, 28, { tint: 0xffffff });
+  instead(k, () => tower(k, 0), (g) => tower(g, 0.035)); instead(k, () => k.cyl("rubble", x, y - 0.05, z, 2.85, 2.8, 0.7, 28, { caps: false, solid: false, tint: 0xf0e4d4 }), (g) => g.cyl("rubbleWall", x, y - 0.05, z, 2.85, 2.8, 0.7, 28, { tint: 0xf4e8d8 })); k.cyl("wood", x, y + high - 0.15, z, 2.65, 2.65, 0.25, 28, { tint: 0xa88868 }); k.cyl("thatch", x, y + high + 0.1, z, 3, 0.15, 2.5, 28, { tint: 0xf0e0c0 });
   for (let i = 0; i < N; i++) {
     const lo = [at(i, 2.3, G - 0.16), at(i + 1, 2.3, G - 0.16), at(i + 1, 4.15, G - 0.16), at(i, 4.15, G - 0.16)], hi = lo.map((p): V3 => [p[0], G, p[2]]); solid(k, paint("woodLight", i % 2 ? 0xd8c0a0 : 0xc8b090), [lo, hi, ...lo.map((_, j) => [lo[j]!, lo[(j + 1) % 4]!, hi[(j + 1) % 4]!, hi[j]!])]);
     const mid = ((i + 0.5) / N) * 360, gate = Math.min(Math.abs(mid - 109), Math.abs(mid - 251)) < 13; if (!gate) rail(k, at(i, 4.08, G), at(i + 1, 4.08, G), "wood"); if (i % 2) beam(k, paint("wood", 0xa88868), at(i, 2.5, G - 1.5), at(i, 3.9, G - 0.2), 0.12);
