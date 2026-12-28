@@ -131,10 +131,11 @@ export function balcony(f: Face, u: number, y: number, w: number, deep = 1.1, o:
 // ---------------------------------------------------------------- roofs
 
 export interface FlatRoof { x0: number; x1: number; z0: number; z1: number; y: number; wall: Paint; floor?: Paint; coping?: Paint; /** "merlons" gives you teeth to hide behind and gaps to shoot through */ edge?: "parapet" | "merlons" | "none"; high?: number; gaps?: [Dir, number, number][]; bare?: Dir[]; holes?: Rect[] }
+export const ROOF_FINISH = 0.008;
 /** A deck to fight on, inside a parapet with gaps where people cross. Returns the gaps between merlons. */
 export function flatRoof(k: Kit, r: FlatRoof): Spot[] {
   const { x0, x1, z0, z1, y } = r, T = 0.3, m = r.floor ?? paint("tarRoof"), cop = r.coping ?? paint("limewash", STONE), edge = r.edge ?? "parapet", teeth = edge === "merlons", PH = r.high ?? (teeth ? 0.92 : 0.6), out: Spot[] = [];
-  const IN = 0.01, felt = 0.008; // keep the roof finish clear of the wall caps
+  const IN = 0.01, felt = ROOF_FINISH; // keep the roof finish clear of the wall caps
   for (const [a, b, c, d] of around([x0 + IN, x1 - IN, z0 + IN, z1 - IN], r.holes)) k.slab(m.surf, a, b, y - 0.26, y, c, d, { bevel: 0, tint: m.tint, draw: { max: [0, felt, 0] } });
   if (edge !== "none") for (const side of ["x-", "x+", "z-", "z+"] as const) {
     if (r.bare?.includes(side)) continue; const X = side[0] === "x", [a, b] = X ? [z0, z1] : [x0 + T, x1 - T], c = box(r, side) - (sign(side) * T) / 2, gaps = (r.gaps ?? []).filter((g) => g[0] === side).map(([, at, w]) => ({ at, w, h: PH })).sort((p, q) => p.at - q.at), f: Face = { k, side, at: box(r, side) };

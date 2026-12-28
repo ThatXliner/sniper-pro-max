@@ -15,6 +15,7 @@ import { BANK, bankRooms, churchRoom, OFFICE, officeRooms, SHED, shedRoom } from
 import { hotelRooms, walkupRooms } from "./lodgings";
 import { ALL, balloons, KERB as G, name, panes, plan, tower, rope } from "./kit";
 import { boards, both, drain, picnic, pool, roofed } from "./roofs";
+import { without } from "./layers";
 
 const flat = { solid: false, bevel: 0 } as const;
 /** The two blocks between the cross street and the back street. */
@@ -56,7 +57,10 @@ function carpark(k: Kit) {
     const finish = i ? 0 : 0.01;
     for (const [a, b, c, d] of around([x0, x1, z0, z1], holes)) { k.slab("concrete", a, b, y - 0.28, y, c, d, { bevel: 0, tint: 0xe0dcd4, draw: i ? undefined : { max: [0, finish, 0] } }); if (i) k.slab("limewash", a, b, y - 0.3, y - 0.28, c, d, { ...flat, tint: 0xf0ece4 }); }
     // bays painted on the floor, and the number of the floor on a post
-    for (const s of [0, 1]) for (let x = 20.6; x < 36; x += 2.6) k.slab("limewash", x - 0.05, x + 0.05, y, y + 0.01, s ? 84 : 58, s ? 89 : 63, { ...flat, tint: 0xf4f0e4, draw: i ? undefined : { max: [0, finish, 0] } }); if (i) for (const x of [21.9, 29.7]) for (let z = 68; z < 82; z += 2.6) if (i < LEVELS || z < 76) k.slab("limewash", x - 2.4, x + 2.4, y, y + 0.01, z - 0.05, z + 0.05, { ...flat, tint: 0xf4f0e4 });
+    without(k, () => {
+      for (const s of [0, 1]) for (let x = 20.6; x < 36; x += 2.6) k.slab("limewash", x - 0.05, x + 0.05, y, y + 0.01, s ? 84 : 58, s ? 89 : 63, { ...flat, tint: 0xf4f0e4, draw: i ? undefined : { max: [0, finish, 0] } });
+      if (i) for (const x of [21.9, 29.7]) for (let z = 68; z < 82; z += 2.6) if (i < LEVELS || z < 76) k.slab("limewash", x - 2.4, x + 2.4, y, y + 0.01, z - 0.05, z + 0.05, { ...flat, tint: 0xf4f0e4 });
+    }, () => (_, ...p) => p.some((v) => v[1] < y + 0.01 + finish - 1e-4), ["limewash"]);
     const lip = (axis: "x" | "z", at: number, a: number, b: number, gaps: readonly (readonly [number, number])[]) => { let from = a; for (const [g, w] of [...gaps, [b + 9, 18] as const]) { const to = Math.min(b, g - w / 2); if (to - from > 0.1) { if (axis === "x") k.slab(conc.surf, from, to, y - 0.5, y + 0.95, at - 0.13, at + 0.13, { bevel: 0, tint: conc.tint }); else k.slab(conc.surf, at - 0.13, at + 0.13, y - 0.5, y + 0.95, from, to, { bevel: 0, tint: conc.tint }); } from = g + w / 2; } };
     lip("z", x0 + 0.13, z0, z1, i === 0 ? [[80, 3]] : i === 3 ? [[65, 2.6]] : []); lip("z", x1 - 0.13, z0, z1, i === 0 ? [[84, 6]] : i === 4 ? [[65, 2.6]] : []); lip("x", z0 + 0.13, x0, x1, i === 0 ? [[26, 6]] : i === 2 ? [[26, 2.4]] : []); lip("x", z1 - 0.13, x0, x1, i === 0 ? [[24, 3]] : []);
     if (i === LEVELS) break;
