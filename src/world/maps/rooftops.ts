@@ -172,7 +172,7 @@ function ramp(h: Half, m: SurfaceId, a: V3, b: V3, w: number, o: { tint?: number
   // the slab hangs under the line from a to b
   const c = [(a[0] + b[0]) / 2 + (dx / flat) * (dy / L) * (T / 2), (a[1] + b[1]) / 2 - (flat / L) * (T / 2), (a[2] + b[2]) / 2 + (dz / flat) * (dy / L) * (T / 2)] as const;
   const put = (s: SurfaceId, side: number, up: number, ww: number, hh: number, ll: number, along: number, opt: Opts) => { const y = c[1] + (flat / L) * (T / 2 + up + hh / 2) + (dy / L) * along, back = (dy / L) * (T / 2 + up + hh / 2); h.box(s, c[0] + (dx / flat) * ((flat / L) * along - back) + (dz / flat) * side, y - hh / 2, c[2] + (dz / flat) * ((flat / L) * along - back) - (dx / flat) * side, ww, hh, ll, { yaw, pitch, bevel: 0, ...opt }); };
-  h.box(m, c[0], c[1] - T / 2, c[2], w, T, L, { yaw, pitch, bevel: 0, tint: o.tint ?? 0xffffff });
+  h.box(m, c[0], c[1] - T / 2, c[2], w, T, L, { yaw, pitch, bevel: 0, tint: o.tint ?? 0xffffff, draw: dy === 0 ? { max: [0, 0.016, 0] } : undefined });
   if (o.cleats !== false) for (let t = -L / 2 + 0.2; t < L / 2 - 0.1; t += 0.36) put(m, 0, 0, w - 0.08, 0.025, 0.05, t, { solid: false, tint: 0xb0aaa0 });
   for (const e of [-1, 1]) {
     put("enamel", e * (w / 2 - 0.02), -T - 0.06, 0.05, 0.16, L, 0, { solid: false, tint: IRON });
@@ -195,7 +195,7 @@ function fireStairs(h: Half, x: number, y: number, z: number, dir: Dir, w: numbe
 }
 /** Steel landing on brackets with a rail along the open sides. */
 function landing(h: Half, x0: number, x1: number, y: number, z0: number, z1: number, rails: ("x0" | "x1" | "z0" | "z1")[] = []) {
-  h.slab("tread", x0, x1, y - 0.08, y, z0, z1, { bevel: 0.01 }); h.slab("enamel", x0 + 0.05, x1 - 0.05, y - 0.2, y - 0.08, z0 + 0.05, z1 - 0.05, { bevel: 0, tint: IRON });
+  h.slab("tread", x0, x1, y - 0.08, y, z0, z1, { bevel: 0.01, draw: { max: [0, 0.016, 0] } }); h.slab("enamel", x0 + 0.05, x1 - 0.05, y - 0.2, y - 0.08, z0 + 0.05, z1 - 0.05, { bevel: 0, tint: IRON });
   for (const r of rails) for (const [q, solid] of [[0.92, true], [0.5, true]] as const) { const t = 0.022; if (r[0] === "x") { const c = r === "x0" ? x0 + 0.03 : x1 - 0.03; h.slab("enamel", c - t, c + t, y + q, y + q + 0.045, z0, z1, { bevel: 0, solid, tint: IRON }); if (q > 0.6) for (const z of [z0 + 0.03, (z0 + z1) / 2, z1 - 0.03]) h.box("enamel", c, y, z, 0.04, 0.94, 0.04, { solid: false, bevel: 0, tint: IRON }); } else { const c = r === "z0" ? z0 + 0.03 : z1 - 0.03; h.slab("enamel", x0, x1, y + q, y + q + 0.045, c - t, c + t, { bevel: 0, solid, tint: IRON }); if (q > 0.6) for (const x of [x0 + 0.03, (x0 + x1) / 2, x1 - 0.03]) h.box("enamel", x, y, c, 0.04, 0.94, 0.04, { solid: false, bevel: 0, tint: IRON }); } }
 }
 
@@ -215,7 +215,7 @@ function tub(h: Half, x: number, y: number, z: number, r: number, bloom?: number
 /** Long planter of old boards you can crouch behind. */
 function planter(h: Half, x: number, y: number, z: number, w: number, d: number, bloom?: number) {
   h.box("wood", x, y, z, w, 0.62, d, { tint: 0xf0d8b8 }); h.box("gravel", x, y + 0.6, z, w - 0.1, 0.04, d - 0.1, { solid: false, bevel: 0, tint: 0x5a4436 });
-  for (const e of [-1, 1]) h.box("wood", x + (w > d ? e * (w / 2 - 0.05) : 0), y, z + (w > d ? 0 : e * (d / 2 - 0.05)), w > d ? 0.1 : w + 0.06, 0.68, w > d ? d + 0.06 : 0.1, { solid: false });
+  for (const e of [-1, 1]) h.box("wood", x + (w > d ? e * (w / 2 - 0.042) : 0), y, z + (w > d ? 0 : e * (d / 2 - 0.042)), w > d ? 0.1 : w + 0.06, 0.68, w > d ? d + 0.06 : 0.1, { solid: false });
   const L = Math.max(w, d), n = Math.round(L / 0.5); for (let i = 0; i < n; i++) { const t = ((i + 0.5) / n - 0.5) * (L - 0.2); shrub(h, x + (w > d ? t : 0), y + 0.6, z + (w > d ? 0 : t), 0.34, h.k.rand(0.35, 0.8), 30, bloom); }
 }
 /** Timber water tank on steel legs. The city keeps one on every tall roof. */
@@ -409,7 +409,7 @@ function crossing(h: Half, p: Paint) {
 
 /** A real way through a wall: stone or timber round the hole, both sides. */
 function surround(f: Face, u: number, y: number, w: number, high: number, sill: boolean, thick = 0.3) {
-  for (const o of [0.02, -thick - 0.02]) {
+  for (const o of [0.02, -thick - 0.028]) {
     for (const e of [-1, 1]) on(f, TRIM, u + e * (w / 2 + 0.07), y, o, 0.14, high, 0.08, { tint: STONE });
     on(f, TRIM, u, y + high, o, w + 0.3, 0.16, 0.1, { tint: STONE });
   }
