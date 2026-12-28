@@ -208,8 +208,8 @@ export function plainWall(k: Kit, l: number, up: number, high: number, tint: num
 }
 /** One leg of a pier: `x0` to `x1` at the foot, `x2` to `x3` at the top. Green and dark from the ground up. */
 export function leg(g: Kit, m: Paint, [x0, x1, x2, x3]: readonly [number, number, number, number], z0: number, z1: number, y0: number, y1: number, ground: number) {
-  const c = linear(m.tint), ys = [y0, ground + 2.4, ground + 5.2, y1], ring = (y: number): V3[] => { const t = (y - y0) / (y1 - y0), a = mix(x0, x2, t), b = mix(x1, x3, t); return [[a, y, z0], [b, y, z0], [b, y, z1], [a, y, z1]]; }, tone = (p: V3) => { const u = Math.max(0, 1 - (p[1] - ground - 1.5) / 4); return shaded(c, 1 - 0.3 * u, 0.75 * u * (0.5 + noise(p[0] * 0.8, p[2] * 0.6 + 3) * 0.8)); };
-  for (let i = 0; i < 3; i++) { const A = ring(ys[i]!), B = ring(ys[i + 1]!); for (let j = 0; j < 4; j++) { const q: V3[] = [A[j]!, A[(j + 1) % 4]!, B[(j + 1) % 4]!, B[j]!]; wind2(g, m.surf, q, [[0, 0, -1], [Math.sign(x1 - x0), 0, 0], [0, 0, 1], [Math.sign(x0 - x1), 0, 0]][j] as V3, q.map(tone)); } }
+  const c = linear(m.tint), ys = [y0, ...[ground + 2.4, ground + 5.2].filter((y) => y < y1 - 0.1), y1], ring = (y: number): V3[] => { const t = (y - y0) / (y1 - y0), a = mix(x0, x2, t), b = mix(x1, x3, t); return [[a, y, z0], [b, y, z0], [b, y, z1], [a, y, z1]]; }, tone = (p: V3) => { const u = Math.max(0, 1 - (p[1] - ground - 1.5) / 4); return shaded(c, 1 - 0.3 * u, 0.75 * u * (0.5 + noise(p[0] * 0.8, p[2] * 0.6 + 3) * 0.8)); };
+  for (let i = 0; i < ys.length - 1; i++) { const A = ring(ys[i]!), B = ring(ys[i + 1]!); for (let j = 0; j < 4; j++) { const q: V3[] = [A[j]!, A[(j + 1) % 4]!, B[(j + 1) % 4]!, B[j]!]; wind2(g, m.surf, q, [[0, 0, -1], [Math.sign(x1 - x0), 0, 0], [0, 0, 1], [Math.sign(x0 - x1), 0, 0]][j] as V3, q.map(tone)); } }
 }
 export { limbs, OAK, IRON, plain };
 
@@ -231,6 +231,8 @@ export function luggage(g: Kit) {
     for (const o of [0.99, 1.12]) limbs(g, [e * o, F + 1.86, z0], [e * o, F + 1.86, z1], 0.012, brass, "paint", 5); limbs(g, [e * 0.96, F + 1.94, z0], [e * 0.96, F + 1.94, z1], 0.012, brass, "paint", 5); for (const z of [z0 + 0.1, (z0 + z1) / 2, z1 - 0.1]) limb(g, "paint", [[e * 1.35, F + 1.72, z], [e * 1.12, F + 1.84, z], [e * 0.96, F + 1.86, z], [e * 0.96, F + 1.95, z]], () => 0.013, 4, { tint: brass, solid: false });
     for (let z = z0 + 0.35; z < z1 - 0.5; ) { const w = l(0.42, 0.72), kind = l(); if (kind > 0.3) suitcase(g, [e * 1.15, F + 1.875, z + w / 2], w, l(0.15, 0.24), Math.PI / 2 + l(-0.08, 0.08), l); z += w + l(0.15, 1.1); }
   }
+  // the curved tops of the end walls only faced out, so from a seat there was sky over the door
+  for (const e of [-1, 1] as const) { const top = Array.from({ length: 11 }, (_, i): V3 => { const a = (i / 10) * Math.PI; return [Math.cos(a) * 1.47, 3.55 + Math.sin(a) ** 0.8 * 0.38, e * 8.96]; }); if (e > 0) top.reverse(); g.poly("panel", top, [0, 0, -e], top.map(([x, y]): V2 => [x, y]), 0xeadfc4, false); }
   for (const [x, z, w, h] of [[-0.95, 7.5, 0.7, 0.46], [0.98, -7.4, 0.62, 0.4], [0.9, -6.9, 0.5, 0.5]] as const) suitcase(g, [x, F + 0.004, z], w, h, l(-0.4, 0.4), l, true); for (const z of [-5, 0, 5]) { lathe(g, "paint", [0, 3.72, z], [[0.1, 0.16], [0.1, 0.13], [0.03, 0.1], [0.03, 0]], { seg: 10, tint: brass }); lathe(g, "limewash", [0, 3.52, z], [[0, 0], [0.09, 0.05], [0.12, 0.13], [0.07, 0.21]], { seg: 10, tint: 0xfff4dc }); }
   for (const [w, y, tint] of [[0.42, 0.006, 0x3a2a24], [0.38, 0.009, 0x7a3434]] as const) g.poly("cloth", [[-w, F + y, 8.7], [w, F + y, 8.7], [w, F + y, -8.7], [-w, F + y, -8.7]], [0, 1, 0], [[0, 0], [w * 2, 0], [w * 2, 17.4], [0, 17.4]], tint, false);
 }
