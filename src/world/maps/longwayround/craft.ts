@@ -36,10 +36,10 @@ export const turnedAway = ([ax, ay, az]: V3, [bx, by, bz]: V3, [cx, cy, cz]: V3)
   const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az, x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
   return x * ((x > 0 ? 47 : -47.5) - ax) + y * ((y > 0 ? 60 : -8) - ay) + z * ((z > 0 ? 79.5 : -79.5) - az) <= 0;
 };
-/** Takes out everything that's under the ground and every underside that lies on it, away from the `holes` in it. */
+/** Takes out everything that's under the ground and every underside that lies on it, away from the `holes` in it. Not from `limewash`: the signs are written in it, and the tests find each word by its place in the list. */
 export function underfoot(k: Kit, holes: readonly Rect[]) {
-  for (const b of k.batches.values()) {
-    const { idx, pos } = b, n = idx.length; let w = 0;
+  for (const [s, b] of k.batches) {
+    if (s === "limewash") continue; const { idx, pos } = b, n = idx.length; let w = 0;
     for (let i = 0; i < n; i += 3) {
       const p = idx[i]! * 3, q = idx[i + 1]! * 3, r = idx[i + 2]! * 3; let gone = false;
       if (pos[p + 1]! <= 0.031 && pos[q + 1]! <= 0.031 && pos[r + 1]! <= 0.031) {
