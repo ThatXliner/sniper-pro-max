@@ -24,7 +24,7 @@ const NAMES = [
 ];
 
 type Brain =
-  | { do: "travel"; path: Way[]; i: number; post: Post | null; stuck: number; /** the person whose spot this is a way round to */ after?: number; /** running for cover, so nothing slows it down */ bolt?: boolean; /** going to look where it last saw somebody */ hunt?: THREE.Vector3; /** and flat out, because now is the time */ rush?: boolean; /** stands where it is to take its shot until then */ plant?: number; /** waits until then for its smoke to open */ hold?: number; /** the closest it has come to the next stop on its way, which one that is, and since when */ best?: { i: number; far: number; since: number } }
+  | { do: "travel"; path: Way[]; i: number; post: Post | null; stuck: number; /** the person whose spot this is a way round to */ after?: number; /** running for cover, so nothing slows it down */ bolt?: boolean; /** going to look where it last saw somebody */ hunt?: THREE.Vector3; /** and flat out, because now is the time */ rush?: boolean; /** waits until then for its smoke to open */ hold?: number; /** the closest it has come to the next stop on its way, which one that is, and since when */ best?: { i: number; far: number; since: number } }
   | { do: "duel"; until: number; /** which way it's dodging, and when it turns back */ side: 1 | -1; flip: number; low: boolean; /** stands still until then, between one way and the other */ still?: number }
   | { do: "hide"; post: Post; until: number }
   | { do: "peek"; post: Post; until: number; /** where to lean out to, and how low */ at: THREE.Vector3; low: number; /** steps out fast */ keen?: boolean; /** sliding out until then */ slide?: number; /** how legs of its own mean to get it there */ how?: Exit }
@@ -52,7 +52,7 @@ export class Bot implements Actor {
   pos = new THREE.Vector3(0, -50, 0); vel = new THREE.Vector3(); yaw = 0; pitch = 0;
   brain: Brain = { do: "dead", at: -99 };
   target: Actor | null = null; seen = false; heat = 0; react = 0; burst = 0; nextShot = 0; charge = 0;
-  aim = 0; crouch = 0; manner = new Manner(); /** somebody else moves it, and all that's known is what they send */ readonly puppet: boolean = false; phase = Math.random(); recoil = 0; flinch = 0; /** seconds a body still hangs where it was hit before it falls */ hang = 0; strafe = 0; strafeAt = 0; /** 0 to 1, its own temper, kept for the match: at levels where bots differ, whether this is one of the sweaty ones */ nerve = Math.random(); stride = 0; lastSeen = -99; nextLook = Math.random();
+  aim = 0; crouch = 0; manner = new Manner(); /** somebody else moves it, and all that's known is what they send */ readonly puppet: boolean = false; phase = Math.random(); recoil = 0; flinch = 0; /** seconds a body still hangs where it was hit before it falls */ hang = 0; strafe = 0; strafeAt = 0; /** 0 to 1, its own temper, kept for the match: at levels where bots differ, whether this is one of the sweaty ones */ nerve = Math.random(); /** stands still for its next scoped shot */ steady = true; stride = 0; lastSeen = -99; nextLook = Math.random();
   /** can't see until then */ blind = -9; /** running from a grenade */ flee: { from: THREE.Vector3; at: number; until: number } | null = null;
   gunVel = new THREE.Vector3();
   /** what it carries, with the parts on, and how it works it */ held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; gun: Rifle = RIFLES[0]!; drill: Drill = drillOf(RIFLES[0]!.id); mag = 0; /** seconds until it's loaded again */ reload = 0;
@@ -198,7 +198,7 @@ export class Squad implements Cast {
       if (v > bs) { bs = v; best = s; }
     }
     const n = this.nav.nearest(b.home?.at ?? best); if (n < 0) return;
-    b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.life++; b.heat = 0; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.charge = 0; b.flinch = 0; b.blind = -9; b.flee = null;
+    b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.life++; b.heat = 0; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.charge = 0; b.flinch = 0; b.blind = -9; b.flee = null; b.steady = Math.random() < this.skill.steady;
     b.wound = b.felt = b.mind = b.burnt = b.lost = null; b.quarry = undefined; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.lift = b.rise = 0; b.cook = null; b.manner = new Manner();
     const was = b.held; b.wear(choose({ allow: this.room ? (id) => allows(this.room!, id) : undefined, snipers: this.bots.filter((o) => o !== b && o.alive && o.team === b.team && scoped(o.held)).length, most: this.def.wide?.snipers, last: b.life > 1 ? was : null, push: !!this.hot(b) && Math.random() < 0.5 })); if (b.held !== was || b.life === 1) this.hooks.arm(b);
     b.yaw = b.home?.yaw ?? (b.team === 1 ? Math.PI : 0); b.pitch = 0; b.brain = { do: "think" }; this.shoe(b); b.rig.setVisible(true);
@@ -473,11 +473,12 @@ export class Squad implements Cast {
     if (!b.fresh || !b.seen || !b.target || b.react > 0.12) return; b.fresh = false;
     // caught out in the open: dodge and shoot, or get behind something
     if (b.brain.do !== "travel" || b.brain.bolt) return;
-    // one with no fight in it often stops dead to take its shot, which is what you were waiting for
-    if (!clever) { if (Math.random() < 0.7) b.brain.plant = this.now + 0.8 + Math.random(); return; }
+    if (!clever) return;
     if ((b.drill.charge > 0 || b.reload > 0 || b.hp < 60 || (!b.brain.rush && Math.random() < (b.feet && b.target.pos.distanceTo(b.pos) > 26 * this.near ? /* a street's length away is no place to stand and dance */ 0.75 : 0.35))) && this.bolt(b, b.target.pos)) return;
     this.release(b); b.brain = { do: "duel", until: this.now + 1.4 + Math.random() * 1.6, side: Math.random() < 0.5 ? 1 : -1, flip: this.now + 0.3 + Math.random() * 0.5, low: false };
   }
+  /** Stands still to take its next shot with what it's holding. */
+  private plants(b: Bot) { return b.steady && scoped(b.held); }
   /** How much fight this one has: at some levels they differ. */
   private fight(b: Bot) { return fightOf(this.skill, b.nerve); }
   /** Runs for the nearest cover that hides it from there. */
@@ -536,10 +537,9 @@ export class Squad implements Cast {
         want.subVectors(p, b.pos).setY(0); const L = want.length();
         if (L < 0.35 && !b.feet) br.i++; else { want.divideScalar(L); speed = br.bolt ? 5.9 : br.hunt && !br.rush && br.hunt.distanceTo(b.pos) < 12 ? 3.4 : b.seen && b.react <= 0 && b.reload <= 0 ? (after && b.target!.pos.distanceTo(b.pos) < 6 ? 1.2 : 3.1) : 5.3; }
         if (br.hold && this.now < br.hold) { speed = 0; crouch = 0.6; }
-        if (br.plant && this.now < br.plant) { if (b.seen) speed = 0; else br.plant = 0; }
         // a sitting duck stops where it is when it sees you
         const duck = !this.skill.shoots && b.seen && !!b.target?.human; if (duck) speed = 0;
-        br.stuck = !duck && !(br.hold && this.now < br.hold) && !(br.plant && this.now < br.plant) && b.vel.lengthSq() < 0.3 ? br.stuck + dt : 0; // one that slid down a bank keeps running at it and sliding back, never still and never any closer
+        br.stuck = !duck && !(br.hold && this.now < br.hold) && b.vel.lengthSq() < 0.3 ? br.stuck + dt : 0; // one that slid down a bank keeps running at it and sliding back, never still and never any closer
         if (!br.best || br.best.i !== br.i || duck || speed === 0 || L < br.best.far - 0.3) br.best = { i: br.i, far: L, since: this.now };
         if (br.stuck > 1.1 || this.now - br.best.since > 3) b.brain = { do: "think" };
       }
@@ -554,6 +554,8 @@ export class Squad implements Cast {
     }
     const blind = this.now < b.blind;
     if (b.cook) speed = crouch = 0;
+    // most scoped shots below Sweaty are taken standing still: it moves while the bolt goes back, then plants its feet for the next one. Running for cover it doesn't shoot those at all
+    if (this.plants(b) && b.seen && b.react <= 0.15 && b.reload <= 0 && (b.drill.charge > 0 ? b.charge > -0.3 : b.nextShot < 0.3) && !(br.do === "travel" && br.bolt)) speed = 0;
     if (blind) { speed *= 0.25; crouch = 0.5; } else if (b.flee) { if (this.now > b.flee.until) { b.flee = null; b.brain = { do: "think" }; } else if (this.now > b.flee.at) { want.subVectors(b.pos, b.flee.from).setY(0).normalize(); speed = 5.8; crouch = 0; } }
     for (const o of this.bots) if (o !== b && o.alive) { const dx = b.pos.x - o.pos.x, dz = b.pos.z - o.pos.z, d2 = dx * dx + dz * dz; if (d2 < 0.7 && d2 > 1e-4 && Math.abs(b.pos.y - o.pos.y) < 1) { const k = (0.7 - d2) * 1.6; want.x += dx * k; want.z += dz * k; speed = Math.max(speed, 1.2); } }
     if (b.feet) { this.tread(b, b.feet, want, speed, crouch, dt); return; }
@@ -595,8 +597,8 @@ export class Squad implements Cast {
       const run = Math.hypot(t.vel.x, t.vel.z); b.heat = THREE.MathUtils.clamp(b.heat + ((this.skill.fight ? 0.85 - 0.95 * Math.min(1, run / 10) * (1 - this.track(b)) : /* the easy ones only ever find somebody standing */ 0.75 - Math.min(1, run / 7.5)) / this.skill.settle) * dt, 0, 1);
       b.aim += ((b.reload > 0 ? 0.3 : 1) - b.aim) * (1 - Math.exp(-10 * dt));
       const off = Math.abs(Math.atan2(Math.sin(ty - b.yaw), Math.cos(ty - b.yaw)));
-      if (b.react <= 0 && (b.seen || (!marks && this.fight(b) > 0.5 && this.now - b.lastSeen < (pins ? 2.5 : 0.5))) && off < 0.16 && b.reload <= 0 && !busy && this.skill.shoots) {
-        const pulls = () => { b.burst = b.burst > 0 ? b.burst - 1 : drill.pull[0] + Math.floor(Math.random() * (drill.pull[1] - drill.pull[0] + 1)) - 1; this.fire(b); }, rest = () => drill.rest[0] + Math.random() * (drill.rest[1] - drill.rest[0]);
+      if (b.react <= 0 && (b.seen || (!marks && this.fight(b) > 0.5 && this.now - b.lastSeen < (pins ? 2.5 : 0.5))) && off < 0.16 && b.reload <= 0 && !busy && this.skill.shoots && !(this.plants(b) && sp > 1)) {
+        const pulls = () => { b.burst = b.burst > 0 ? b.burst - 1 : drill.pull[0] + Math.floor(Math.random() * (drill.pull[1] - drill.pull[0] + 1)) - 1; this.fire(b); b.steady = Math.random() < this.skill.steady; }, rest = () => drill.rest[0] + Math.random() * (drill.rest[1] - drill.rest[0]);
         // the glint gives you time to move; steadying a scope on the run takes longer
         if (marks) { b.charge += dt * (sp > 2.5 ? 0.5 : 1); if (b.charge > 0) this.hooks.glint(b); if (b.charge > drill.charge && b.nextShot <= 0) { pulls(); b.charge = b.burst > 0 ? drill.charge - 0.5 : -rest(); } }
         else if (b.nextShot <= 0) { const late = Math.max(b.nextShot, -0.02); pulls(); b.nextShot = b.burst > 0 ? gun.cycle + late : rest(); }
