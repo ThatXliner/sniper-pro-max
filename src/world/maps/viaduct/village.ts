@@ -12,7 +12,7 @@ import { anvil, crumbs, heap, prune, swapped } from "./detail";
 import { bagged, sanctuary, smithy, taproom } from "./rooms";
 
 const SLATE = paint("slate", 0xd8dce4), LEAD = 3.1;
-export const STONEY: Style = { ...STYLES.cottage, wall: paint("rubbleWall", 0xe8e8ec), trim: paint("limewash", 0xe8dcc8), storey: LEAD, chimney: paint("rubble"), window: { ...STYLES.cottage.window, every: 4.6 }, roof: { kind: "gable", m: SLATE, pitch: 0.72, over: 0.3 } };
+export const STONEY: Style = { ...STYLES.cottage, wall: paint("rubbleWall", 0xe8e8ec), trim: paint("limewash", 0xe8dcc8), storey: LEAD, base: { ...paint("blocks", 0xb8b8bc), high: STYLES.cottage.base?.high ?? 0.5 }, chimney: paint("blocks", 0xd8d4d0), window: { ...STYLES.cottage.window, every: 4.6 }, roof: { kind: "gable", m: SLATE, pitch: 0.72, over: 0.3 } };
 export const BRICK: Style = { ...STONEY, wall: paint("oldBrick", 0xf0dcd0), quoins: false, roof: { ...STONEY.roof, m: paint("roof", 0xf0dcd0) } };
 
 export function village(k: Kit, plan: Plan): { inn: Built; forge: Built } {
@@ -21,7 +21,7 @@ export function village(k: Kit, plan: Plan): { inn: Built; forge: Built } {
 
 /** Timber over stone, with a gallery along the front that the road runs under the edge of. */
 function inn(k: Kit, plan: Plan): Built {
-  const oak = 0x8a6448, st: Style = { ...STYLES.timbered, wall: STONEY.wall, upper: paint("limewash", plan.by(0xfff2dc, 0xf4d8a8)), storey: LEAD, timber: { tint: oak, from: 1 }, window: { ...STYLES.timbered.window, every: 5.5 }, roof: { kind: "gable", m: plan.by(paint("thatch", 0xf4e8d0), paint("roof", 0xf0dcd0)), pitch: 0.74, over: 0.6 }, chimney: paint("rubble") };
+  const oak = 0x8a6448, st: Style = { ...STYLES.timbered, wall: STONEY.wall, upper: paint("limewash", plan.by(0xfff2dc, 0xf4d8a8)), storey: LEAD, timber: { tint: oak, from: 1 }, window: { ...STYLES.timbered.window, every: 5.5 }, roof: { kind: "gable", m: plan.by(paint("thatch", 0xf4e8d0), paint("roof", 0xf0dcd0)), pitch: 0.74, over: 0.6 }, chimney: paint("blocks", 0xd8d4d0) };
   let b!: Built; swapped(k, () => (b = building(k, { x0: 18, x1: 30, z0: 14, z1: 24, floors: 2, style: st, ridge: "x", blank: ["x-", ["z+", 18, 24]], doors: [["z-", 23.5], ["z+", 25.5], ["x+", 21.5], ["z-", 24.5, 1, { bare: true }]], windows: [["z-", 21, 1], ["z-", 27.6, 1], ["x-", 18, 1]], stairs: [{ side: "x-", from: 22.8, toward: "-" }], dress: ["tavern", "bedroom"], chimneys: [[28.6, 19]] }))); taproom(k);
   landing(k, 18, 31.8, LEAD, 12.2, 14, { kind: "wood", legs: 0, rails: ["z0", "x0"], rail: "wood" }); stairs(k, 31, 0, 14 + 4.45, "z-", 1.5, LEAD, { kind: "open", run: 4.45, rails: [-1, 1], rail: "wood", m: paint("woodLight", 0xd0b090) }); rail(k, [31.76, LEAD, 12.2], [31.76, LEAD, 14], "wood");
   for (const x of [18.4, 22, 26, 29.6]) { pole(k, paint("wood", oak), [x, LEAD, 12.4], [x, LEAD * 2 - 0.2, 12.4], 0.07); }

@@ -21,17 +21,24 @@ const SIDES = [[5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4], [4, 5, 7,
 /** The same sides in the order the kit draws them, and the way each of them faces: which axis, and whether it looks along it or back. */
 const DRAWN = [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]].map(([ax, sg]) => ({ ax: ax!, sg: sg!, at: [0, 1, 2, 3].map((i) => { const p = i === 1 || i === 2 ? 1 : 0, q = i > 1 ? 1 : 0, u = (ax! + 1) % 3, v = (ax! + 2) % 3; return ((sg! > 0 ? 1 : 0) << ax!) | ((sg! > 0 ? p : q) << u) | ((sg! > 0 ? q : p) << v); }) }));
 const X = new Float64Array(8), Y = new Float64Array(8), Z = new Float64Array(8);
+/** Where the eight corners of a box end up, in X, Y and Z. */
+function corners(R: Turned | null, x: number, cy: number, z: number, w: number, h: number, d: number) { for (let i = 0; i < 8; i++) { const lx = i & 1 ? w / 2 : -w / 2, ly = i & 2 ? h / 2 : -h / 2, lz = i & 4 ? d / 2 : -d / 2; X[i] = x + (R ? R.x(lx, ly, lz) : lx); Y[i] = cy + (R ? R.y(lx, ly, lz) : ly); Z[i] = z + (R ? R.z(lx, ly, lz) : lz); } }
+/** The box round those corners, for feet, bullets and the bake. The kit looks up the surface for the first triangle, and the other eleven copy it. */
+function block(k: Kit, s: SurfaceId, c: Readonly<V3>, stops: boolean) {
+  const { pos, surface, albedo, solid } = k.soup, at = (i: number): V3 => [X[i]!, Y[i]!, Z[i]!]; k.tri(s, at(SIDES[0][0]), at(SIDES[0][1]), at(SIDES[0][2]), c, stops); const n = albedo.length, id = surface[surface.length - 1]!, r = albedo[n - 3]!, g = albedo[n - 2]!, b = albedo[n - 1]!, f = stops ? 1 : 0;
+  for (let j = 0; j < 6; j++) { const [p, q, t, u] = SIDES[j]!; if (j) { pos.push(X[p]!, Y[p]!, Z[p]!, X[q]!, Y[q]!, Z[q]!, X[t]!, Y[t]!, Z[t]!); surface.push(id); albedo.push(r, g, b); solid.push(f); } pos.push(X[p]!, Y[p]!, Z[p]!, X[t]!, Y[t]!, Z[t]!, X[u]!, Y[u]!, Z[u]!); surface.push(id); albedo.push(r, g, b); solid.push(f); }
+}
 /** A box with sharp edges, exactly as the kit draws it, without an array for each corner. Half of a big map's build is boxes. */
 function sharp(k: Kit, s: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, o: NonNullable<Parameters<Kit["box"]>[7]>) {
   const c = linear(o.tint ?? 0xffffff), b = batch(k, s), tile = surfaceOf(s).tile, cy = y + h / 2, turned = !!(o.yaw || o.pitch || o.roll), R = turned ? new Turned(o.yaw, o.pitch, o.roll) : null, { pos, nor, uv, col, idx } = b;
-  for (let i = 0; i < 8; i++) { const lx = i & 1 ? w / 2 : -w / 2, ly = i & 2 ? h / 2 : -h / 2, lz = i & 4 ? d / 2 : -d / 2; X[i] = x + (R ? R.x(lx, ly, lz) : lx); Y[i] = cy + (R ? R.y(lx, ly, lz) : ly); Z[i] = z + (R ? R.z(lx, ly, lz) : lz); }
+  corners(R, x, cy, z, w, h, d);
+  const c0 = c[0], c1 = c[1], c2 = c[2], x0 = (x - w / 2) / tile, x1 = (x + w / 2) / tile, y0 = y / tile, y1 = (y + h) / tile, z0 = (z - d / 2) / tile, z1 = (z + d / 2) / tile;
   for (const { ax, sg, at } of DRAWN) {
-    const ex = ax === 0 ? sg : 0, ey = ax === 1 ? sg : 0, ez = ax === 2 ? sg : 0, nx = R ? R.x(ex, ey, ez) : ex, ny = R ? R.y(ex, ey, ez) : ey, nz = R ? R.z(ex, ey, ez) : ez, i0 = pos.length / 3;
-    for (let i = 0; i < 4; i++) { const q = at[i]!, lz = (q & 4 ? d / 2 : -d / 2) + z; pos.push(X[q]!, Y[q]!, Z[q]!); nor.push(nx, ny, nz); uv.push((ax === 0 ? lz : (q & 1 ? w / 2 : -w / 2) + x) / tile, (ax === 1 ? lz : (q & 2 ? h / 2 : -h / 2) + cy) / tile); col.push(c[0], c[1], c[2]); }
-    idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
+    const ex = ax === 0 ? sg : 0, ey = ax === 1 ? sg : 0, ez = ax === 2 ? sg : 0, nx = R ? R.x(ex, ey, ez) : ex, ny = R ? R.y(ex, ey, ez) : ey, nz = R ? R.z(ex, ey, ez) : ez, i0 = pos.length / 3, p = at[0]!, q = at[1]!, r = at[2]!, t = at[3]!;
+    pos.push(X[p]!, Y[p]!, Z[p]!, X[q]!, Y[q]!, Z[q]!, X[r]!, Y[r]!, Z[r]!, X[t]!, Y[t]!, Z[t]!); nor.push(nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz); col.push(c0, c1, c2, c0, c1, c2, c0, c1, c2, c0, c1, c2); idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
+    if (ax === 0) uv.push(p & 4 ? z1 : z0, p & 2 ? y1 : y0, q & 4 ? z1 : z0, q & 2 ? y1 : y0, r & 4 ? z1 : z0, r & 2 ? y1 : y0, t & 4 ? z1 : z0, t & 2 ? y1 : y0); else if (ax === 1) uv.push(p & 1 ? x1 : x0, p & 4 ? z1 : z0, q & 1 ? x1 : x0, q & 4 ? z1 : z0, r & 1 ? x1 : x0, r & 4 ? z1 : z0, t & 1 ? x1 : x0, t & 4 ? z1 : z0); else uv.push(p & 1 ? x1 : x0, p & 2 ? y1 : y0, q & 1 ? x1 : x0, q & 2 ? y1 : y0, r & 1 ? x1 : x0, r & 2 ? y1 : y0, t & 1 ? x1 : x0, t & 2 ? y1 : y0);
   }
-  if (k.drawnOnly) return; const P: V3[] = []; for (let i = 0; i < 8; i++) P.push([X[i]!, Y[i]!, Z[i]!]); const stops = o.solid ?? true;
-  for (const q of SIDES) { k.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, stops); k.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, stops); }
+  if (!k.drawnOnly) block(k, s, c, o.solid ?? true);
 }
 /** Draws every thin box in `make` as a plank with its long edges rounded and its ends sawn off straight: 20 triangles for 44, and nobody can tell. There are two thousand of them in stairs, rails, wagons and corner stones. The bake and the feet get the plain box they always had. */
 export function planed(k: Kit, make: () => void) {
@@ -43,8 +50,7 @@ export function planed(k: Kit, make: () => void) {
     const ring = [[hu, -hv + bv, 0], [hu, hv - bv, 0], [hu - bv, hv, 1], [-hu + bv, hv, 1], [-hu, hv - bv, 2], [-hu, -hv + bv, 2], [-hu + bv, -hv, 3], [hu - bv, -hv, 3]] as const, way = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const, i0 = b.pos.length / 3;
     for (let i = 0; i < 8; i++) { const p = ring[i]!, q = ring[(i + 1) % 8]!, ax = p[2] === q[2] ? (p[2] % 2 ? V : U) : U; for (const [e, sg] of [[p, -1], [q, -1], [q, 1], [p, 1]] as const) { l[L] = sg * hl; l[U] = e[0]; l[V] = e[1]; n[L] = 0; n[U] = way[e[2]]![0]; n[V] = way[e[2]]![1]; put(l, n, ax); } const at = i0 + i * 4; b.idx.push(at, at + 1, at + 2, at, at + 2, at + 3); }
     for (const sg of [1, -1]) { const at = b.pos.length / 3; n[L] = sg; n[U] = n[V] = 0; for (let i = 0; i < 4; i++) { const p = i === 1 || i === 2 ? 1 : -1, q = i > 1 ? 1 : -1; l[L] = sg * hl; l[U] = (sg > 0 ? p : q) * hu; l[V] = (sg > 0 ? q : p) * hv; put(l, n, L); } b.idx.push(at, at + 1, at + 2, at, at + 2, at + 3); }
-    if (k.drawnOnly) return; const P: V3[] = []; for (let i = 0; i < 8; i++) { const q = R.all(i & 1 ? w / 2 : -w / 2, i & 2 ? h / 2 : -h / 2, i & 4 ? d / 2 : -d / 2); P.push([x + q[0], cy + q[1], z + q[2]]); }
-    for (const q of SIDES) { k.tri(s, P[q[0]]!, P[q[1]]!, P[q[2]]!, c, o.solid ?? true); k.tri(s, P[q[0]]!, P[q[2]]!, P[q[3]]!, c, o.solid ?? true); }
+    if (k.drawnOnly) return; corners(R, x, cy, z, w, h, d); block(k, s, c, o.solid ?? true);
   };
   try { make(); } finally { delete (k as Partial<Kit>).box; }
 }
@@ -214,7 +220,7 @@ export function bufferFaces(g: Kit, z: number, way: 1 | -1, y = 0.98) { for (con
 /** What a flat smokebox was missing: the round door in its ring, two strap hinges, the wheel that shuts it, and steps up to it. The engine stands at 0,0,0 facing +z. */
 export function smokebox(g: Kit) {
   const y = 2.35, iron = 0x55585a; lathe(g, "enamel", [0, y, 4.74], [[0.74, 0], [0.74, 0.05], [0.66, 0.06], [0.64, 0.09], [0.4, 0.17], [0, 0.2]], { seg: 20, pitch: Math.PI / 2, tint: (_u, j) => rgb(j < 2 ? 0x26282a : j > 3 ? 0x4a4e52 : 0x34383c) });
-  for (const e of [0.24, -0.24]) { g.box("enamel", 0.24, y + e - 0.035, 4.885, 0.74, 0.07, 0.03, { ...plain, yaw: 0.22, tint: 0x8a8e92 }); limbs(g, [0.62, y + e - 0.08, 4.83], [0.62, y + e + 0.08, 4.83], 0.03, 0x8a8e92, "enamel", 6); } lathe(g, "enamel", [0, y, 4.9], [[0.05, 0], [0.045, 0.12], [0, 0.13]], { seg: 8, pitch: Math.PI / 2, tint: 0x9a9ea0 }); for (const a of [0.5, 2.3]) limbs(g, [Math.cos(a) * -0.02, y, 5.0], [Math.cos(a) * 0.24, y - Math.sin(a) * 0.24, 5.0], 0.016, 0xc0c4c8, "enamel", 5);
+  for (const e of [0.24, -0.24]) { beam(g, paint("enamel", 0x8a8e92), [-0.1, y + e + 0.035, 4.96], [0.42, y + e + 0.035, 4.93], 0.03, 0.07); beam(g, paint("enamel", 0x8a8e92), [0.41, y + e + 0.035, 4.93], [0.64, y + e + 0.035, 4.85], 0.03, 0.07); limbs(g, [0.62, y + e - 0.08, 4.83], [0.62, y + e + 0.08, 4.83], 0.03, 0x8a8e92, "enamel", 6); } lathe(g, "enamel", [0, y, 4.9], [[0.05, 0], [0.045, 0.12], [0, 0.13]], { seg: 8, pitch: Math.PI / 2, tint: 0x9a9ea0 }); for (const a of [0.5, 2.3]) limbs(g, [Math.cos(a) * -0.02, y, 5.0], [Math.cos(a) * 0.24, y - Math.sin(a) * 0.24, 5.0], 0.016, 0xc0c4c8, "enamel", 5);
   for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; lathe(g, "plating", [Math.cos(a) * 0.79, y + Math.sin(a) * 0.79, 4.68], [[0.022, 0], [0, 0.02]], { seg: 5, pitch: Math.PI / 2, tint: 0x5a5c5e }); }
   for (const e of [-1, 1]) { g.box("plating", e * 0.62, 1.32, 4.98, 0.3, 0.03, 0.22, { ...plain, tint: iron }); limbs(g, [e * 0.7, 1.66, 4.55], [e * 0.98, 1.3, 5.2], 0.022, 0x3a3634, "plating", 5); lathe(g, "paint", [e * 0.95, 1.2, 5.16], [[0.07, 0], [0.07, 0.13], [0.03, 0.16], [0.03, 0.2]], { seg: 8, tint: 0x2a2a2c }); lathe(g, "lens", [e * 0.95, 1.27, 5.23], [[0.05, 0], [0, 0.02]], { seg: 10, pitch: Math.PI / 2, tint: 0xf8f0d8 }); }
   limb(g, "plating", [[0, 0.98, 5.31], [0, 0.98, 5.5], [0, 0.86, 5.54], [0, 0.82, 5.46]], () => 0.03, 6, { tint: 0x4a4644, cap: true, solid: false }); for (let i = 0; i < 3; i++) g.box("plating", 0, 0.62 - i * 0.13, 5.45, i % 2 ? 0.03 : 0.09, 0.16, i % 2 ? 0.09 : 0.03, { ...plain, tint: 0x3a3634 }); bufferFaces(g, 5.7, 1);
