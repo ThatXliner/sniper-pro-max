@@ -418,12 +418,12 @@ export class Game {
   private get under() { return this.world ? below(this.world.def) : -12; }
   private giveUp() { this.live?.respawn(); this.self.hp = 0; this.self.credit.settle(this.self, this.self); this.die(this.self, "Respawn", false, 0, "<b>Respawning</b>"); }
   /** Your legs and how hard the world pulls on you: yours, unless a private room says otherwise. */
-  private physics() { const r = this.live?.rules, legs = this.tutorial?.legs ?? (r && legsOf(r)) ?? this.settings.legs; this.player.legs = legs; this.player.physics = this.tutorial ? "current" : this.settings.physics; this.player.gravity = (r?.gravity ?? 100) / 100; if (this.squad instanceof Squad) this.squad.legs = legs; }
+  private physics() { const r = this.live?.rules, legs = this.tutorial?.legs ?? (r && legsOf(r)) ?? this.settings.legs; this.player.legs = legs; this.player.physics = this.tutorial?.physics ?? this.settings.physics; this.player.gravity = (r?.gravity ?? 100) / 100; if (this.squad instanceof Squad) this.squad.legs = legs; }
   /** The sandbox is over, and takes its marker and its switches with it. */
   private shutBox() { this.sandbox?.group.removeFromParent(); this.sandbox = null; this.tutorial = null; this.hud.coach(null); this.hud.root.classList.remove("sandbox"); }
   /** Starts the run the menu picked at its first lesson. */
   private guide() {
-    const t = this.tutorial = new Tutorial(this.run!); t.onGo = (_, move) => this.lesson(move);
+    const t = this.tutorial = new Tutorial(this.run!, this.settings.physics); t.onGo = (_, move) => this.lesson(move);
     t.onTry = () => this.audio.play("ready", { bus: "ui" });
     t.onPass = (l, last) => { this.audio.play(last ? "levelup" : "ready", { bus: "ui" }); const s = this.settings; if (!s.lessons.includes(l.id)) { s.lessons = [...s.lessons, l.id]; saveSettings(s); } };
     // the last one done, back to the gallery to pick more

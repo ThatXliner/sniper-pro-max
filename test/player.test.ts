@@ -148,6 +148,13 @@ describe("movement", () => {
     expect(dive(0.5)).toBe(false); expect(dive(1)).toBe(true);
   });
   test("stamina on always goes at least as far as stamina off, however fast you chain", () => { for (const again of [0.02, 0.1, 0.3, 0.6]) for (const n of [2, 6, 12, 30]) expect(chain(n, 120, "on", again).metres).toBeGreaterThanOrEqual(chain(n, 120, "off", again).metres - 0.01); });
+  test("Core with stamina on always goes at least as far as with stamina off", () => {
+    for (const again of [0.02, 0.1, 0.3, 0.6]) {
+      for (const links of [2, 6, 12, 30]) {
+        expect(chain(links, 120, "on", again, "core").metres).toBeGreaterThanOrEqual(chain(links, 120, "off", again, "core").metres - 0.01);
+      }
+    }
+  });
   test("a super jump goes highest when pressed near the top of the jump", () => { const top = (wait: number) => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, wait); i.down.delete("jump"); i.tap("dive"); let y = 0; run(p, i, 1, () => (y = Math.max(y, p.pos.y))); return y; }; expect(top(0.17)).toBeGreaterThan(top(0.05) + 0.1); });
   test("tapping sprint just after hopping out of a slide adds speed once", () => {
     const hop = (tap: boolean) => { const { p, i } = sprintAt(); i.tap("slide"); run(p, i, 0.1); i.down.delete("sprint"); i.tap("jump"); run(p, i, 0.05); i.down.delete("jump"); if (tap) { i.tap("sprint"); run(p, i, 0.04); i.down.delete("sprint"); i.tap("sprint"); } run(p, i, 0.06); return p.speed; };

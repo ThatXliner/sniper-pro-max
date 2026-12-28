@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { downhill, hops, rig, slide, spend } from "../tools/core";
+import { carveHop, downhill, hops, rig, slide, spend } from "../tools/core";
 
 describe("Core physics", () => {
   test("only contact slows you: the air keeps your speed, a slide rubs a little off, the ground a lot", () => {
@@ -13,6 +13,12 @@ describe("Core physics", () => {
     const skilled = hops("core", "skilled"), straight = hops("core", "forward only"), sloppy = hops("core", "sloppy");
     expect(skilled.top).toBeGreaterThan(straight.top + 3); expect(skilled.mean).toBeGreaterThan(straight.mean + 2); expect(straight.mean).toBeGreaterThan(sloppy.mean + 2);
   });
+  test("carving adds speed across human turn rates", () => {
+    const straight = carveHop("core", 0);
+    for (const rate of [1, 1.5, 2, 2.5, 3, 3.5, 4]) {
+      expect(carveHop("core", rate)).toBeGreaterThan(straight + 0.2);
+    }
+  });
   test("holding jump doesn't hop again on landing; a press just before it does, and keeps every bit of speed", () => {
     const held = rig("core"); held.down.add("forward").add("sprint").add("jump"); held.step(60); held.tap("jump"); held.step(); let hops = 0; held.p.onEvent = (e) => { if (e === "jump") hops++; }; held.step(60);
     expect(hops).toBe(0); expect(held.p.grounded).toBe(true);
@@ -24,6 +30,24 @@ describe("Core physics", () => {
   test("a slide starts you at slide speed from a sprint, fades, and gains going downhill", () => {
     const s = slide("core"); expect(s.start).toBeGreaterThan(11); expect(s.seconds).toBeGreaterThan(0.5); expect(s.seconds).toBeLessThan(2);
     const d = downhill("core", 10); expect(d.at).toBe("slide"); expect(d.end).toBeGreaterThan(d.start);
+  });
+  test("tucking redirects the fall on contact, with more speed from a harder landing", () => {
+    const land = (fall: number, tuck: boolean) => {
+      const { p, tap, step } = rig("core");
+      p.pos.y = 0.5;
+      p.vel.set(0, -fall, -11);
+      p.move = { at: "air", since: 0.3, dived: false };
+      if (tuck) tap("slide");
+      step();
+      expect(p.airborne).toBe(true);
+      expect(p.speed).toBeCloseTo(11, 5);
+      for (let n = 0; p.airborne && n < 60; n++) step();
+      expect(p.grounded).toBe(true);
+      return p.speed;
+    };
+    const standing = land(5, false), low = land(5, true), hard = land(12, true);
+    expect(low).toBeGreaterThan(standing);
+    expect(hard).toBeGreaterThan(low);
   });
   test("stamina on moves at least as well as off", () => { expect(spend("core", "on")).toBeGreaterThanOrEqual(spend("core", "off")); });
 });

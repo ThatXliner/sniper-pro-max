@@ -1,0 +1,221 @@
+import { beforeAll, describe, expect, test } from "bun:test";
+import * as THREE from "three";
+import type { Action, Input } from "../src/engine/input";
+import { Collision } from "../src/engine/world";
+import { JUMP, Player } from "../src/game/player";
+import { Cadence, CHEER, LESSONS, runOf, Tutorial, under, type Lesson, type Light, type Meter, type Seen } from "../src/game/tutorial";
+import yard from "../src/world/maps/yard";
+import { ALLEY, LEDGE, STANDS, WINDOW } from "../src/world/maps/yard/layout";
+import { Lettered } from "./lettered";
+
+/*
+ * The tutorial under Core physics. Every movement lesson is played whole, as the game runs it, by hands a person could have:
+ * each key goes down for PRESS and comes back up, and a key pressed for a landing goes down LEAD before you touch.
+ */
+const D = 1 / 60, PRESS = 0.08, LEAD = 0.08, /** seconds from a key lighting to a person pressing it */ REACT = 0.12;
+let world: Collision;
+beforeAll(() => { world = new Collision(new Lettered(yard.build).soup); });
+
+/** Keys as a person presses them: `tap` puts one down for PRESS seconds of real time. */
+const pad = () => {
+  const down = new Set<Action>(), hit = new Set<Action>(), ups = new Map<Action, number>();
+  return { down, hit, take: (a: Action) => hit.delete(a), axis: (n: Action, p: Action) => (down.has(p) ? 1 : 0) - (down.has(n) ? 1 : 0),
+    tap(a: Action) { if (ups.has(a)) return; hit.add(a); down.add(a); ups.set(a, PRESS); },
+    up(a: Action) { down.delete(a); ups.delete(a); },
+    /** real time passing, letting go of taps that are over */ pass(dt: number) { for (const [a, left] of ups) if (left - dt <= 1e-9) { ups.delete(a); down.delete(a); } else ups.set(a, left - dt); } };
+};
+type Pad = ReturnType<typeof pad>;
+const core = (id: string) => under(LESSONS.find((l) => l.id === id)!, "core");
+const run = (i: Pad) => i.down.add("forward").add("sprint");
+/** About to touch down, by LEAD: what a person sees coming and presses for. */
+const landing = (p: Player) => p.move.at === "air" && p.vel.y < 0 && p.landsWithin(LEAD);
+type Hands = (q: { p: Player; i: Pad; t: number; tut: Tutorial }) => void;
+
+/** A run of lessons as the game plays it under Core: every frame is D of real time, slowed by the tutorial's pace. What it said, the stages it ticked, how slow time got, and the lessons done. */
+function drive(ids: string[], hands: Hands, secs = 20) {
+  const tut = new Tutorial(runOf(ids), "core"), done: string[] = [], p = new Player(world), i = pad(), notes: string[] = [], stages: string[] = [], meters: Meter[] = [];
+  const put = () => { p.place(new THREE.Vector3(...tut.stand.at), tut.stand.yaw, 0); p.legs = tut.legs ?? "classic"; };
+  p.physics = tut.physics; p.tireless = true; put(); let slowest = 1;
+  const seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt });
+  p.onEvent = (e, power) => tut.hear({ kind: "move", e, power }, seen(0));
+  tut.onGo = (_, move) => { if (move) put(); }; tut.onPass = (l) => done.push(l.id);
+  for (let t = 0; t < secs && !tut.over; t += D) {
+    if (tut.passed) { tut.tick(seen(D)); continue; }
+    hands({ p, i, t, tut }); for (const a of tut.keys) if (i.hit.has(a)) tut.press(a, seen(0));
+    const dt = D * tut.time; p.update(dt, i as unknown as Input, 0, 1); i.pass(D); tut.tick(seen(dt)); slowest = Math.min(slowest, tut.time);
+    if (tut.note && notes.at(-1) !== tut.note.say) notes.push(tut.note.say); for (const st of tut.stages ?? []) if (st.done && !stages.includes(st.name)) stages.push(st.name);
+    const m = tut.meter; if (m) meters.push(m);
+  }
+  for (let s = 0; s < CHEER + 0.1; s += D) tut.tick(seen(D));
+  return { done, notes, stages, slowest, meters, tut };
+}
+
+/** Slides whenever you're running on the ground, and jumps out of it a moment in. */
+const slideJump = (q: { p: Player; i: Pad }) => { const { p, i } = q; run(i); if (p.move.at === "ground" && p.could("slide")) i.tap("slide"); if (p.move.at === "slide" && p.move.since > 0.12) i.tap("jump"); };
+/** The slide hop: slide, jump, and each time you're about to touch down, jump; with `low`, slide in the air first. */
+const slideHop = (low: (tut: Tutorial) => boolean): Hands => ({ p, i, tut }) => {
+  slideJump({ p, i });
+  if (p.move.at === "air" && !p.move.dived && low(tut) && !p.sliding && p.vel.y > 0) i.tap("slide");
+  if (landing(p)) i.tap("jump");
+};
+/** Jumps from a run, and dives at the top, where the gauge is gold. */
+const superJump = (slide: boolean) => ({ p, i, tut }: { p: Player; i: Pad; t: number; tut: Tutorial }) => {
+  run(i); const plain = !slide || tut.part.name === "Dive at the top";
+  if (p.move.at === "ground" && (plain ? p.speed > 6 : p.could("slide"))) i.tap(plain ? "jump" : "slide");
+  if (p.move.at === "slide" && p.move.since > 0.12) i.tap("jump");
+  if (p.move.at === "air" && !p.move.dived && p.move.since > 0.1 && Math.abs(p.vel.y) < 0.1 * JUMP) i.tap("dive");
+};
+/** Air strafes the way the card says: a sprint jump, then only the strafe key, the mouse turning that way at `rate`. Back on the ground, it faces the field and runs straight before jumping again, as a jump with the run still swinging off to one side loses speed to the turn. Left in the first drill, then a side a jump, and for the whole move left, circling, a hop as you land to keep going until the speedometer's past the mark. */
+const strafer = (rate = 1.5) => { let n = 0, since = -1, ground = 0; return ({ p, i, tut }: { p: Player; i: Pad; t: number; tut: Tutorial }) => {
+  const m = p.move; if (m.at === "air" && (since < 0 || m.since < since)) n++; since = m.at === "air" ? m.since : -1;
+  const key = tut.drill !== 1 || n % 2 ? "left" : "right";
+  if (m.at === "air") { ground = 0; i.down.delete("forward"); i.down.delete("sprint"); i.down.add(key); i.down.delete(key === "left" ? "right" : "left"); p.yaw += (key === "left" ? rate : -rate) * D; if (landing(p) && tut.drill >= 2 && p.speed < (tut.goal?.at(p) ?? 0)) i.tap("jump"); return; }
+  i.down.delete("left"); i.down.delete("right"); run(i); p.yaw += (STANDS.field.yaw - p.yaw) * 0.2; ground += D; const along = Math.atan2(-p.vel.x, -p.vel.z) - p.yaw; if (ground > 0.3 && Math.abs(STANDS.field.yaw - p.yaw) < 0.05 && Math.abs(Math.atan2(Math.sin(along), Math.cos(along))) < 0.05 && p.speed > 6.5 && p.speed < 7.4) i.tap("jump");
+}; };
+/** On Flow legs, into the alley wall on your right. */
+const alley = (i: Pad, p: Player) => { run(i); if (p.pos.x > ALLEY.x0 + 1) i.down.add("right"); if (p.move.at === "ground" && p.pos.x > ALLEY.x0 + 3) i.tap("jump"); };
+
+const HANDS: Record<string, Hands> = {
+  sprint: ({ i }) => run(i),
+  slide: ({ i, t }) => { run(i); if (t > 0.8) i.tap("slide"); },
+  hop: slideJump,
+  dive: ({ i, p }) => { run(i); if (p.move.at === "ground" && p.speed > 6) i.tap("dive"); },
+  ledge: ({ i, p }) => { run(i); if (LEDGE.face - p.pos.z > -1.9) i.tap("jump"); },
+  window: ({ i, p }) => { i.down.add("forward"); if (p.pos.z - WINDOW.z < 1.2) i.tap("jump"); },
+  chain: slideHop((tut) => tut.drill > 0),
+  carve: strafer(),
+  super: superJump(false),
+  slidesuper: superJump(true),
+  wallrun: ({ i, p }) => alley(i, p),
+  walljump: ({ i, p }) => { alley(i, p); if (p.move.at === "wall" && p.move.since > 0.3) i.tap("jump"); },
+  double: ({ i, p }) => { i.down.add("forward"); if (p.move.at === "ground") i.tap("jump"); if (p.move.at === "air" && p.move.since > 0.2 && p.vel.y < 4) i.tap("jump"); },
+  // no move keys and no turning: jump, then tap a person's reaction after each kick lights; on the ground away from the wall, step across to it
+  climb: (() => { let lit = -1; return ({ i, p, t }) => {
+    const away = Math.abs(p.pos.z - STANDS.shaft.at[2]) > 0.15; if (p.move.at === "ground" && away) i.down.add("right"); else i.down.delete("right"); if (p.move.at === "ground" && !away && t > 0.2) i.tap("jump");
+    const can = p.could("kick") && !(p.move.at === "air" && p.move.since < 0.1); if (!can) lit = -1; else if (lit < 0) lit = t; else if (t - lit >= REACT) { i.tap("jump"); lit = -1; }
+  }; })(),
+};
+
+describe("under Core, every movement lesson is done by a person's hands, drills, slow motion and all", () => {
+  const movement = LESSONS.filter((l) => l.group === "Movement");
+  test("there are hands for each", () => expect(movement.map((l) => l.id).filter((id) => !HANDS[id])).toEqual([]));
+  for (const l of movement) test(l.id, () => {
+    const r = drive([l.id], HANDS[l.id]!, l.id === "climb" ? 40 : 25);
+    expect([l.id, r.done, r.notes.filter((n) => n.startsWith("Too"))]).toEqual([l.id, [l.id], []]);
+    // under Core the carve's turn doesn't slow time, see TURN
+    if (l.beats && l.id !== "carve") expect([l.id, r.slowest < 0.65]).toEqual([l.id, true]);
+  });
+  test("the slide hop is a hop, then a landing in a slide, then a chain, then the chain at full speed", () => {
+    expect(drive(["chain"], HANDS.chain!).stages).toEqual(["Hop", "Land in a slide", "Chain", "Full speed"]);
+  });
+  test("carving is left, then both ways, then past the mark", () => expect(drive(["carve"], HANDS.carve!).stages).toEqual(["Left", "Both ways", "Past the mark", "Full speed"]));
+});
+
+describe("under Core, the lessons teach Core's moves", () => {
+  test("a run under Core gets Core's lessons and a run under Current today's", () => {
+    expect(new Tutorial(runOf(["chain"]), "core").part.name).toBe("Hop"); expect(new Tutorial(runOf(["chain"])).part.name).toBe("Push");
+    expect(new Tutorial(runOf(["chain"])).physics).toBe("current");
+  });
+  test("no Core lesson asks for a push, held jump or the land-running sprint tap", () => {
+    for (const l of LESSONS.map((x) => under(x, "core"))) for (const part of [l, ...(l.drills ?? [])]) {
+      const say = part.say((a) => `<kbd>${a}</kbd>`); expect([l.id, /push|keep <kbd>jump<\/kbd> held|hold <kbd>jump<\/kbd> down|press <kbd>sprint<\/kbd> again/i.test(say)]).toEqual([l.id, false]);
+      for (const b of part.beats ?? []) expect([l.id, b.name]).not.toEqual([l.id, "Push"]);
+    }
+  });
+  test("the slide hop's recording is of today's move, so Core doesn't show it", () => { expect(core("chain").demo).toBe(false); expect(core("carve").demo).toBe(true); });
+  test("its words name the player's own keys and no number a rebalance would change", () => {
+    for (const l of LESSONS.map((x) => under(x, "core"))) for (const part of [l, ...(l.drills ?? [])]) {
+      const say = part.say((a) => `<kbd>${a}</kbd>`); expect(say + l.blurb + l.name).not.toMatch(/\d/); expect([l.id, part.name, say.length < 220]).toEqual([l.id, part.name, true]);
+      for (const b of part.beats ?? []) expect(b.name + (b.tips?.early ?? "") + (b.tips?.late ?? "")).not.toMatch(/\d/);
+    }
+  });
+  test("could() follows Core: a push in the air is a tuck, and a jump just before landing is a hop, not a double jump", () => {
+    const p = new Player(world); p.physics = "core"; p.legs = "flow"; p.tireless = true; p.place(new THREE.Vector3(...STANDS.field.at), STANDS.field.yaw, 0);
+    const i = pad(); run(i); for (let k = 0; k < 60; k++) p.update(D, i as unknown as Input, 0, 1);
+    i.tap("jump"); let pushable = false, doubled = 0, hopNear = 0;
+    for (let k = 0; k < 40; k++) { if (p.could("push")) pushable = true; if (p.move.at === "air" && p.landsWithin(0.1)) { if (p.could("double")) doubled++; if (p.could("hop")) hopNear++; } p.update(D, i as unknown as Input, 0, 1); i.pass(D); }
+    expect(pushable).toBe(true); expect(doubled).toBe(0); expect(hopNear).toBeGreaterThan(2);
+  });
+});
+
+/** One go at a Core lesson's whole sequence with its own cadence: says whether the judge saw it done, and how the card lit each tap. */
+function timed(l: Lesson, press: (q: { p: Player; i: Pad; t: number }) => void, secs = 4) {
+  const c = new Cadence(l.beats!, l.loop), judge = l.watch(() => {}), p = new Player(world), i = pad(), taps: { key: Action; light: Light }[] = [], said: string[] = []; let done = false;
+  p.place(new THREE.Vector3(...STANDS[l.at].at), STANDS[l.at].yaw, 0); p.physics = "core"; p.tireless = true;
+  const seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt });
+  p.onEvent = (e, power) => { c.heard(e); if (judge.hear?.({ kind: "move", e, power }, seen(0))) done = true; };
+  for (let t = 0; t < secs && !done; t += D) {
+    press({ p, i, t }); const s = seen(D), lights = c.lights(s);
+    for (const a of i.hit) { const j = c.beats.findIndex((b, k) => b.keys.includes(a) && lights[k] !== "done" && lights[k] !== "next"); if (j >= 0) taps.push({ key: a, light: lights[j]! }); const m = c.press(a, s); if (m) said.push(m.miss); }
+    p.update(D, i as unknown as Input, 0, 1); i.pass(D); const m = c.tick(seen(D)); if (m) said.push(m.miss); if (judge.tick?.(seen(D))) done = true;
+  }
+  return { done, taps, said };
+}
+const lit = (l: Light | undefined) => l === "open" || l === "best";
+
+describe("under Core, a key lights when pressing it works", () => {
+  test("the hop's jump lights as the landing comes, and only a press while it's lit hops with your speed", () => {
+    // slide, jump out of it, then press jump `lead` seconds before that jump lands, or after with a lead below nought
+    const drill = core("chain").drills![0]!, hop = { ...core("chain"), beats: drill.beats, loop: drill.loop, watch: drill.watch };
+    const go = (lead: number) => timed(hop, ({ i, t }) => {
+      run(i); if (Math.round((t - 0.6) / D) === 0) i.tap("slide"); if (Math.round((t - 0.75) / D) === 0) i.tap("jump");
+      if (Math.round((t - (LANDS - lead)) / D) === 0) i.tap("jump");
+    });
+    // the same go with no second press, to see when it lands
+    let LANDS = 0; timed(hop, ({ p, i, t }) => { run(i); if (Math.round((t - 0.6) / D) === 0) i.tap("slide"); if (Math.round((t - 0.75) / D) === 0) i.tap("jump"); if (!LANDS && t > 0.8 && p.move.at !== "air") LANDS = t; }, 1.6);
+    expect(LANDS).toBeGreaterThan(1);
+    let yes = 0, no = 0;
+    for (let lead = -0.1; lead <= 0.3; lead += D) {
+      const r = go(lead), press = r.taps.filter((x) => x.key === "jump")[1];
+      expect([lead.toFixed(2), lit(press?.light)]).toEqual([lead.toFixed(2), r.done]); if (r.done) yes++; else no++;
+      // a press out of time says which way it missed
+      if (!r.done) expect([lead.toFixed(2), r.said[0]]).toEqual([lead.toFixed(2), lead > 0 ? "early" : "late"]);
+    }
+    expect(yes).toBeGreaterThan(4); expect(no).toBeGreaterThan(8);
+  });
+  test("the super jump's dive lights around the top, and only a dive while it's lit goes high", () => {
+    let inside = 0, outside = 0;
+    for (let w = 0.02; w < 0.42; w += D) {
+      const r = timed(core("super"), ({ i, t }) => { run(i); if (Math.round((t - 0.8) / D) === 0) i.tap("jump"); if (Math.round((t - 0.8 - w) / D) === 0) i.tap("dive"); });
+      const dive = r.taps.find((x) => x.key === "dive"); expect([w.toFixed(3), lit(dive?.light)]).toEqual([w.toFixed(3), r.done]); if (r.done) inside++; else outside++;
+    }
+    expect(inside).toBeGreaterThan(5); expect(outside).toBeGreaterThan(5);
+  });
+});
+
+describe("under Core, a try that doesn't count says why", () => {
+  /** The slide hop's first drill: slide and jump out of it, and from then on `after` with the keys, forward and sprint held. Its notes. */
+  const hopNotes = (after: (p: Player, i: Pad, t: number) => void) => { let out = false; return drive(["chain"], ({ p, i, t }) => { if (p.move.at === "air") out = true; if (!out) slideJump({ p, i }); else { run(i); after(p, i, t); } }, 2).notes; };
+  test("a jump pressed after touching down is too late, and says you lost speed", () => {
+    let down = -1; expect(hopNotes((p, i, t) => { if (down < 0 && p.move.at === "ground") down = t; if (Math.round((t - down - 0.1) / D) === 0) i.tap("jump"); })).toContain("Too late. You touched down first and lost speed.");
+  });
+  test("one pressed well before the landing is too early", () => {
+    expect(hopNotes((p, i) => { if (p.vel.y < 0 && p.landsWithin(0.2) && !p.landsWithin(0.16)) i.tap("jump"); })).toContain("Too early. Wait until you're nearly down.");
+  });
+  test("holding jump through the landing, as Current lets you, says it doesn't hop", () => {
+    // jump stays down from the press that jumped out of the slide
+    expect(hopNotes((_, i) => { i.up("jump"); i.down.add("jump"); })).toContain("Holding jump doesn't hop. Press it again as you land.");
+  });
+  test("no jump at all says to press it", () => expect(hopNotes(() => {})).toContain("No hop. Press jump just before you land."));
+  /** The carve's first drill, playing `hands` in the air after a sprint jump. */
+  const carveNotes = (air: (p: Player, i: Pad) => void) => drive(["carve"], ({ p, i }) => { if (p.move.at === "air") { i.down.delete("sprint"); air(p, i); return; } i.down.clear(); run(i); if (p.speed > 6.5) i.tap("jump"); }, 3);
+  test("carving with forward held says to let go of it", () => {
+    // forward and a strafe key push you on at an angle, so a turn that would carve with the strafe key alone adds nothing
+    const r = carveNotes((p, i) => { i.down.add("left"); p.yaw += 1.2 * D; });
+    expect(r.notes).toContain("Let go of forward. Hold only the strafe key."); expect(r.meters.some((m) => m.kind === "turn" && m.say === "Let go of forward")).toBe(true);
+    expect(carveNotes((p, i) => { i.down.delete("forward"); i.down.add("left"); p.yaw += 1.2 * D; }).notes).not.toContain("Let go of forward. Hold only the strafe key.");
+  });
+  test("turning far too fast says to ease off, and the gauge says so as you do it", () => {
+    const r = carveNotes((p, i) => { i.down.delete("forward"); i.down.add("left"); p.yaw += 8 * D; });
+    expect(r.notes).toContain("Too fast a turn. Ease off the mouse."); expect(r.meters.some((m) => m.kind === "turn" && m.say === "Ease off")).toBe(true);
+  });
+  test("carving's gauge goes green only while the air is really adding speed, and shows what it's added", () => {
+    const good = carveNotes((p, i) => { i.down.delete("forward"); i.down.add("left"); p.yaw += 1.5 * D; }).meters, still = carveNotes((p, i) => { i.down.delete("forward"); i.down.add("left"); }).meters;
+    expect(good.some((m) => m.kind === "turn" && m.carving && m.gain > 0.1)).toBe(true);
+    expect(still.filter((m) => m.kind === "turn" && m.carving).length).toBeLessThan(3);
+  });
+});
+
+describe("under Current, nothing changes", () => {
+  test("a run is today's lessons, as they are", () => { const t = new Tutorial(runOf(LESSONS.map((l) => l.id))); expect(t.run).toEqual(runOf(LESSONS.map((l) => l.id))); });
+});
