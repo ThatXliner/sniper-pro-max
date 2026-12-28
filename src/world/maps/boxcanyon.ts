@@ -3,8 +3,9 @@ import { building, STYLES, type Built, type Style } from "../parts/buildings";
 import { beam, IRON, paint, pole, type V2, type V3 } from "../parts/forms";
 import { bush, clump, deadTree, tufts } from "../parts/green";
 import { boulder, clamp, ground, mix, noise, scatter, smooth, stones } from "../parts/ground";
+import { instead, seen } from "../parts/hand";
 import { item, signboard } from "../parts/inside";
-import { skin } from "../parts/mesh";
+import { placed, skin } from "../parts/mesh";
 import { lit } from "../parts/moods";
 import { Plan } from "../parts/plan";
 import { lattice } from "../parts/steel";
@@ -12,6 +13,7 @@ import { boxTruck, van } from "../parts/vehicles";
 import { landing, ramp, takeoff } from "../parts/ways";
 import { barrels, barriers, crate, crates, sandbags, tent, umbrella } from "../parts/yard";
 import { canyon, cave, chimney, collar, hoodoo, mesa, span, stations, within, type Tube, spine } from "./boxcanyon/rock";
+import * as up from "./boxcanyon/props";
 
 /*
  * A red canyon shut at both ends. One film crew is making Mars at the south end; the other is making the moon at the north, and has painted the desert grey.
@@ -82,30 +84,31 @@ function base(k: Kit): Camp {
   // two ways up outside, one from the back and one from the front
   const deck = { kind: "steel", legs: B } as const; ramp(k, [2.9, B, 95.4], [2.9, B + F, 88.2], 1.9, { m: paint("tread"), rails: "iron" }); landing(k, 1.95, 4.02, B + F, 85, 88.2, { ...deck, rails: ["x0", "z0"] }); ramp(k, [25.1, B, 81.6], [25.1, B + F, 89], 1.9, { m: paint("tread"), rails: "iron" }); landing(k, 23.98, 26.05, B + F, 89, 92.6, { ...deck, rails: ["x1", "z1"] });
   // the dish: which way home is, from anywhere
-  lattice(k, 30.5, B, 98, 7, 2, 1.1, { tint: 0xe8e4dc }); dish(k, [30.5, B + 8.4, 98], 4.2, plan.by(0xe0703a, 0x3f8fa0)); k.box("enamel", 28.4, B, 98.8, 1.2, 1.5, 0.7, { tint: 0xd8d4cc });
+  lattice(k, 30.5, B, 98, 7, 2, 1.1, { tint: 0xe8e4dc }); dish(k, [30.5, B + 8.4, 98], 4.2, plan.by(0xe0703a, 0x3f8fa0)); instead(k, () => k.box("enamel", 28.4, B, 98.8, 1.2, 1.5, 0.7, { tint: 0xd8d4cc }), (g) => placed(g, [28.4, B, 98.8], 0, () => up.cabinet(g, 1.2, 1.5, 0.7)));
   pole(k, paint("enamel", 0xe8e4dc), [5, B + F, 94], [5, B + F + 7, 94], 0.06); k.drape([5.05, B + F + 6.9, 94], [5.05, B + F + 5.3, 94], [8, B + F + 5.2, 93.6], [8, B + F + 6.8, 93.6], 0.14, plan.by([0xe0602c, 0xf6eedc, 0xe0602c], [0x3f8fa0, 0xf6eedc, 0x3f8fa0]), 3);
-  k.prop("exterior_aircon_unit", 8, B + F, 91.6, 0); crate(k, [21, B + F, 85.6], 1.1, 0.2); crate(k, [12.4, B + F, 90], 1.1, -0.1); k.box("enamel", 15, B + F, 91.5, 2.4, 1.1, 1.2, { tint: 0xc8ccc8, bevel: 0.03 });
+  k.prop("exterior_aircon_unit", 8, B + F, 91.6, 0); crate(k, [21, B + F, 85.6], 1.1, 0.2); crate(k, [12.4, B + F, 90], 1.1, -0.1); instead(k, () => k.box("enamel", 15, B + F, 91.5, 2.4, 1.1, 1.2, { tint: 0xc8ccc8, bevel: 0.03 }), (g) => placed(g, [15, B + F, 91.5], 0, () => up.plant(g, 2.4, 1.1, 1.2))); seen(k, (g) => up.roof(g, B + F));
   return { hall, tower };
 }
 /** A radio dish, looking up at nothing. */
 function dish(k: Kit, p: V3, r: number, tint: number) {
   const N = 20, tip = 0.62, put = (a: number, q: number, up: number): V3 => { const x = Math.cos(a) * q, y = up, z = Math.sin(a) * q; return [p[0] + x, p[1] + y * Math.cos(tip) + z * Math.sin(tip), p[2] + z * Math.cos(tip) - y * Math.sin(tip)]; };
-  for (const [back, t] of [[0, 0xf4f0e8], [0.12, tint]] as const) skin(k, "enamel", Array.from({ length: N + 1 }, (_, i) => [0.02, 0.3, 0.6, 0.85, 1].map((q) => put((-(i % N) / N) * Math.PI * 2, r * q, 1.5 * q * q - back))), { closed: false, flip: !back, crease: 0.5, tint: t });
-  for (let i = 0; i < 3; i++) beam(k, paint("enamel", 0xd8d4cc), put(i * 2.09, r * 0.86, 1.1), put(0, 0, 3.1), 0.08); k.box("enamel", ...put(0, 0, 2.9), 0.5, 0.5, 0.5, { tint: 0x3a4044, solid: false }); k.cyl("enamel", p[0], p[1] - 1.5, p[2], 0.55, 0.4, 1.5, 12, { tint: 0xd8d4cc });
+  instead(k, () => { for (const [back, t] of [[0, 0xf4f0e8], [0.12, tint]] as const) skin(k, "enamel", Array.from({ length: N + 1 }, (_, i) => [0.02, 0.3, 0.6, 0.85, 1].map((q) => put((-(i % N) / N) * Math.PI * 2, r * q, 1.5 * q * q - back))), { closed: false, flip: !back, crease: 0.5, tint: t });
+  for (let i = 0; i < 3; i++) beam(k, paint("enamel", 0xd8d4cc), put(i * 2.09, r * 0.86, 1.1), put(0, 0, 3.1), 0.08); k.box("enamel", ...put(0, 0, 2.9), 0.5, 0.5, 0.5, { tint: 0x3a4044, solid: false }); k.cyl("enamel", p[0], p[1] - 1.5, p[2], 0.55, 0.4, 1.5, 12, { tint: 0xd8d4cc }); }, (g) => up.dish(g, p, put, r, tint));
 }
 /** Four legs, a tin can and a ladder. One is painted for the moon and one for Mars, and neither has been anywhere. */
 function lander(k: Kit, x: number, z: number) {
-  const y = land.y(x, z), foil = paint("zinc", plan.by(0xe8a050, 0xf0d070)), skinned = paint("enamel", plan.by(0xe88850, 0xf4f4f0)), dark = paint("enamel", 0x3a4044);
+  const y = land.y(x, z); instead(k, () => { const foil = paint("zinc", plan.by(0xe8a050, 0xf0d070)), skinned = paint("enamel", plan.by(0xe88850, 0xf4f4f0)), dark = paint("enamel", 0x3a4044);
   k.cyl(foil.surf, x, y + 1.95, z, 2.5, 2.5, 1.5, 8, { tint: foil.tint, yaw: 0.39 }); k.cyl("tread", x, y + 3.45, z, 2.75, 2.75, 0.1, 8, { yaw: 0.39 }); k.cyl(skinned.surf, x, y + 3.55, z - 0.3, 1.5, 1.35, 1.5, 8, { tint: skinned.tint, yaw: 0.39 }); k.cyl("enamel", x, y + 5.05, z - 0.3, 0.6, 0.5, 0.25, 10, { tint: 0xd8d4cc }); k.cyl("enamel", x, y + 1.1, z, 1.05, 0.5, 0.85, 14, { tint: 0x4a4e52 });
   for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) { const u = x + a * 3, v = z + b * 3, g = land.y(u, v); pole(k, paint("zinc", 0xe0dcd0), [x + a * 1.7, y + 3.1, z + b * 1.7], [u, g + 0.2, v], 0.13, true); beam(k, foil, [x + a * 1.6, y + 2, z + b * 1.6], [x + a * 2.7, g + 0.9, z + b * 2.7], 0.08); k.cyl("zinc", u, g - 0.05, v, 0.5, 0.42, 0.2, 12, { solid: false, tint: 0xe0dcd0 }); }
-  for (const e of [-0.6, 0.6]) k.box("glass", x + e, y + 4.1, z + 1.03, 0.5, 0.55, 0.1, { solid: false, yaw: 0 }); pole(k, dark, [x + 1, y + 5, z - 0.6], [x + 1.2, y + 6.8, z - 0.6], 0.03);
-  ramp(k, [x, land.y(x, z + 7.6) + 0.04, z + 7.6], [x, y + 3.52, z + 2.5], 1.3, { m: paint("tread"), cleats: true }); k.drape([x - 2.45, y + 3.1, z + 1], [x - 2.45, y + 2.1, z + 1], [x - 2.45, y + 2.1, z - 0.8], [x - 2.45, y + 3.1, z - 0.8], 0.02, plan.by([0xe0602c, 0xf6eedc], [0x3f8fa0, 0xf6eedc]), 3);
+    for (const e of [-0.6, 0.6]) k.box("glass", x + e, y + 4.1, z + 1.03, 0.5, 0.55, 0.1, { solid: false, yaw: 0 }); pole(k, dark, [x + 1, y + 5, z - 0.6], [x + 1.2, y + 6.8, z - 0.6], 0.03);
+  }, (g) => up.lander(g, x, y, z, land.y));
+  ramp(k, [x, land.y(x, z + 7.6) + 0.04, z + 7.6], [x, y + 3.52, z + 2.5], 1.3, { m: paint("tread"), cleats: true }); instead(k, () => k.drape([x - 2.45, y + 3.1, z + 1], [x - 2.45, y + 2.1, z + 1], [x - 2.45, y + 2.1, z - 0.8], [x - 2.45, y + 3.1, z - 0.8], 0.02, plan.by([0xe0602c, 0xf6eedc], [0x3f8fa0, 0xf6eedc]), 3), () => {});
 }
 /** Panels to the sun: something to hide behind that you can see under. */
-function solar(k: Kit, x: number, z: number, yaw: number) { const y = land.y(x, z), c = Math.cos(yaw), s = Math.sin(yaw); k.box("enamel", x, y + 0.75, z, 4.2, 0.09, 2.3, { yaw, pitch: 0.5, tint: 0xe0dcd4, bevel: 0 }); for (let i = 0; i < 4; i++) for (const j of [-0.55, 0.55]) k.box("glass", x + c * (-1.55 + i * 1.03) + s * j * 0.88, y + 0.83 - j * 0.48, z - s * (-1.55 + i * 1.03) + c * j * 0.88, 0.95, 0.03, 1.02, { yaw, pitch: 0.5, tint: 0x5a78c8, bevel: 0, solid: false }); for (const e of [-1.6, 1.6]) { beam(k, paint("zinc"), [x + c * e, y - 0.2, z - s * e], [x + c * e, y + 0.8, z - s * e], 0.1); } }
+function solar(k: Kit, x: number, z: number, yaw: number) { const y = land.y(x, z), c = Math.cos(yaw), s = Math.sin(yaw); instead(k, () => { k.box("enamel", x, y + 0.75, z, 4.2, 0.09, 2.3, { yaw, pitch: 0.5, tint: 0xe0dcd4, bevel: 0 }); for (let i = 0; i < 4; i++) for (const j of [-0.55, 0.55]) k.box("glass", x + c * (-1.55 + i * 1.03) + s * j * 0.88, y + 0.83 - j * 0.48, z - s * (-1.55 + i * 1.03) + c * j * 0.88, 0.95, 0.03, 1.02, { yaw, pitch: 0.5, tint: 0x5a78c8, bevel: 0, solid: false }); for (const e of [-1.6, 1.6]) { beam(k, paint("zinc"), [x + c * e, y - 0.2, z - s * e], [x + c * e, y + 0.8, z - s * e], 0.1); } }, (g) => placed(g, [x, y, z], yaw, () => up.solar(g))); }
 /** A lamp on a stand, for pretending it's day in the day. */
-function flood(k: Kit, x: number, z: number, h: number, to: V2) { const y = land.y(x, z), yaw = Math.atan2(to[0] - x, to[1] - z); for (let i = 0; i < 3; i++) { const a = i * 2.09 + yaw; pole(k, paint("enamel", IRON), [x + Math.cos(a) * 0.7, land.y(x + Math.cos(a) * 0.7, z + Math.sin(a) * 0.7), z + Math.sin(a) * 0.7], [x, y + 1.3, z], 0.025); } pole(k, paint("enamel", IRON), [x, y + 0.6, z], [x, y + h, z], 0.04); k.box("enamel", x, y + h, z, 0.95, 0.7, 0.35, { yaw, pitch: 0.25, tint: 0x3a4044, solid: false }); k.box("lampWarm", x + Math.sin(yaw) * 0.2, y + h + 0.03, z + Math.cos(yaw) * 0.2, 0.82, 0.58, 0.02, { yaw, pitch: 0.25, solid: false }); for (const e of [-0.55, 0.55]) k.box("enamel", x + Math.cos(yaw) * e + Math.sin(yaw) * 0.3, y + h, z - Math.sin(yaw) * e + Math.cos(yaw) * 0.3, 0.03, 0.66, 0.4, { yaw: yaw + e * 0.7, pitch: 0.25, tint: 0x3a4044, solid: false }); }
-const camera = (k: Kit, x: number, z: number, yaw: number) => { const y = land.y(x, z); for (let i = 0; i < 3; i++) { const a = i * 2.09 + yaw; pole(k, paint("wood", 0xb89068), [x + Math.cos(a) * 0.6, land.y(x + Math.cos(a) * 0.6, z + Math.sin(a) * 0.6), z + Math.sin(a) * 0.6], [x, y + 1.25, z], 0.03); } k.box("enamel", x, y + 1.25, z, 0.28, 0.42, 0.7, { yaw, tint: 0x2a2e30 }); for (const e of [-0.18, 0.2]) k.cyl("enamel", x + Math.sin(yaw) * e, y + 1.68, z + Math.cos(yaw) * e, 0.19, 0.19, 0.1, 14, { yaw: yaw + Math.PI / 2, pitch: Math.PI / 2, tint: 0x2a2e30, solid: false }); k.cyl("enamel", x + Math.sin(yaw) * 0.35, y + 1.46, z + Math.cos(yaw) * 0.35, 0.09, 0.13, 0.25, 12, { yaw, pitch: Math.PI / 2, tint: 0x1a1c1e, solid: false }); };
+function flood(k: Kit, x: number, z: number, h: number, to: V2) { const y = land.y(x, z), yaw = Math.atan2(to[0] - x, to[1] - z); instead(k, () => { for (let i = 0; i < 3; i++) { const a = i * 2.09 + yaw; pole(k, paint("enamel", IRON), [x + Math.cos(a) * 0.7, land.y(x + Math.cos(a) * 0.7, z + Math.sin(a) * 0.7), z + Math.sin(a) * 0.7], [x, y + 1.3, z], 0.025); } pole(k, paint("enamel", IRON), [x, y + 0.6, z], [x, y + h, z], 0.04); k.box("enamel", x, y + h, z, 0.95, 0.7, 0.35, { yaw, pitch: 0.25, tint: 0x3a4044, solid: false }); k.box("lampWarm", x + Math.sin(yaw) * 0.2, y + h + 0.03, z + Math.cos(yaw) * 0.2, 0.82, 0.58, 0.02, { yaw, pitch: 0.25, solid: false }); for (const e of [-0.55, 0.55]) k.box("enamel", x + Math.cos(yaw) * e + Math.sin(yaw) * 0.3, y + h, z - Math.sin(yaw) * e + Math.cos(yaw) * 0.3, 0.03, 0.66, 0.4, { yaw: yaw + e * 0.7, pitch: 0.25, tint: 0x3a4044, solid: false }); }, (g) => up.flood(g, [x, y, z], h, yaw, land.y)); }
+const camera = (k: Kit, x: number, z: number, yaw: number) => { const y = land.y(x, z); instead(k, () => { for (let i = 0; i < 3; i++) { const a = i * 2.09 + yaw; pole(k, paint("wood", 0xb89068), [x + Math.cos(a) * 0.6, land.y(x + Math.cos(a) * 0.6, z + Math.sin(a) * 0.6), z + Math.sin(a) * 0.6], [x, y + 1.25, z], 0.03); } k.box("enamel", x, y + 1.25, z, 0.28, 0.42, 0.7, { yaw, tint: 0x2a2e30 }); for (const e of [-0.18, 0.2]) k.cyl("enamel", x + Math.sin(yaw) * e, y + 1.68, z + Math.cos(yaw) * e, 0.19, 0.19, 0.1, 14, { yaw: yaw + Math.PI / 2, pitch: Math.PI / 2, tint: 0x2a2e30, solid: false }); k.cyl("enamel", x + Math.sin(yaw) * 0.35, y + 1.46, z + Math.cos(yaw) * 0.35, 0.09, 0.13, 0.25, 12, { yaw, pitch: Math.PI / 2, tint: 0x1a1c1e, solid: false }); }, (g) => up.camera(g, [x, y, z], yaw, land.y)); };
 
 function yard(k: Kit) {
   // the back lot, where the crew gets up
@@ -114,12 +117,12 @@ function yard(k: Kit) {
   k.prop("wooden_picnic_table", ...at(-8, 98), 0.3); k.prop("wooden_picnic_table", ...at(-9.6, 101.4), 1.2); umbrella(k, at(-8, 98), {}); k.prop("CoffeeCart_01", ...at(-3.5, 101), 2.6); k.prop("portable_generator", ...at(11.4, 97, 0.02), 0.2); barrels(k, at(13.6, 98.6), 4); k.prop("metal_trash_can", ...at(-5, 97.6), 1); crates(k, at(3, 104.5), 0.4, 5); item(k, "toolcart", 14.9, B, 95.05, 0);
   for (const [x, z, yaw] of [[-13, 81.5, 0.1], [-19.5, 80.5, -0.05], [-13.6, 86.6, 0.1]] as const) solar(k, x, z, Math.PI + yaw);
   // costumes, out to dry
-  for (const x of [22.5, 29.5]) pole(k, paint("wood", 0xc8a888), at(x, 108), at(x, 108, 2.3), 0.06, true); k.cable(at(22.5, 108, 2.25), at(29.5, 108, 2.25), 0.12); for (const x of [23.6, 25.6, 27.6]) { const y = land.y(x, 108); k.drape([x - 0.35, y + 2.1, 108], [x - 0.35, y + 0.75, 108], [x + 0.35, y + 0.75, 108], [x + 0.35, y + 2.1, 108], 0.05, plan.by([0xe0703a], [0xf0f0ec])); k.drape([x - 0.75, y + 1.95, 108.02], [x - 0.75, y + 1.7, 108.02], [x + 0.75, y + 1.7, 108.02], [x + 0.75, y + 1.95, 108.02], 0.02, plan.by([0xe0703a], [0xf0f0ec])); }
+  for (const x of [22.5, 29.5]) pole(k, paint("wood", 0xc8a888), at(x, 108), at(x, 108, 2.3), 0.06, true); k.cable(at(22.5, 108, 2.25), at(29.5, 108, 2.25), 0.12); instead(k, () => { for (const x of [23.6, 25.6, 27.6]) { const y = land.y(x, 108); k.drape([x - 0.35, y + 2.1, 108], [x - 0.35, y + 0.75, 108], [x + 0.35, y + 0.75, 108], [x + 0.35, y + 2.1, 108], 0.05, plan.by([0xe0703a], [0xf0f0ec])); k.drape([x - 0.75, y + 1.95, 108.02], [x - 0.75, y + 1.7, 108.02], [x + 0.75, y + 1.7, 108.02], [x + 0.75, y + 1.95, 108.02], 0.02, plan.by([0xe0703a], [0xf0f0ec])); } }, (g) => { [23.6, 25.6, 27.6].forEach((x, i) => up.suit(g, [x, land.y(x, 108) + 2.03, 108], i)); up.helmet(g, at(22.5, 108, 2.3), 0.4, g.mirrored ? 0xf0f0ec : up.ORANGE); up.helmet(g, at(28.7, 108.5), 2.6, 0xf0f0ec); });
   // out in front: somewhere to stop between the doors and the open
   const low = { y: land.y }; sandbags(k, low, [[1, 77.5], [6, 76]], 5); sandbags(k, low, [[17, 76], [23, 77]], 5); barriers(k, low, [[-7, 73], [-1, 75]], "concrete"); barriers(k, low, [[27, 78], [32, 80]], "concrete"); crate(k, at(10, 79.4), 1.1, 0.3); crate(k, at(29.5, 86), 1.2, 0.1); crate(k, at(30.6, 86.7), 0.9, 0.5); barrels(k, at(0, 83.6), 3);
   { const g = at(-2, 66.4); for (const x of [-3.6, -0.4]) k.box("wood", x, g[1] - 0.4, g[2] + 0.1, 0.12, 2.7, 0.12, { tint: 0xb89878 }); }
   // paint pots where the grey stops, and pumps where the red one's been touched up
-  for (const [x, z] of [[-14, 49], [-13.3, 49.7], [16, 52], [-30, 47]] as const) { k.cyl("zinc", ...at(x, z), 0.17, 0.17, 0.36, 12, {}); k.cyl("enamel", ...at(x, z, 0.36), 0.15, 0.15, 0.012, 12, { solid: false, tint: plan.by(0xc85028, 0xc4ccd4) }); }
+  for (const [x, z] of [[-14, 49], [-13.3, 49.7], [16, 52], [-30, 47]] as const) instead(k, () => { k.cyl("zinc", ...at(x, z), 0.17, 0.17, 0.36, 12, {}); k.cyl("enamel", ...at(x, z, 0.36), 0.15, 0.15, 0.012, 12, { solid: false, tint: plan.by(0xc85028, 0xc4ccd4) }); }, (g) => up.tin(g, at(x, z), g.mirrored ? 0xc4ccd4 : 0xc85028));
 }
 
 /** Standing stones, a jump apart, from the ledge down to the middle of the canyon. */
@@ -143,12 +146,12 @@ function half(k: Kit) { const c = base(k); lander(k, 5, 53); yard(k); rocks(k); 
 // ---------------------------------------------------------------- the middle
 /** The rover from both films. It stopped working on the first day of the first one. */
 function rover(k: Kit, x: number, z: number, yaw: number) {
-  const y = land.y(x, z); plan.at({ x, y, z, yaw }, () => {
+  const y = land.y(x, z), C = Math.cos(yaw), N = Math.sin(yaw), low = (u: number, v: number) => land.y(x + C * u + N * v, z - N * u + C * v) - y; instead(k, () => plan.at({ x, y, z, yaw }, () => {
     k.box("enamel", 0, 0.85, 0, 2.6, 0.75, 5.6, { tint: 0xf4eee2, bevel: 0.06 }); k.box("zinc", 0, 0.7, 0, 2.2, 0.2, 5.2, { tint: 0xc8c0b0 }); k.box("enamel", 0, 1.6, -0.9, 2.3, 0.75, 2.8, { tint: 0xe8dccc, bevel: 0.05 }); k.box("glass", 0, 1.7, 0.53, 2, 0.5, 0.06, { solid: false }); k.box("enamel", 0, 1.6, 2, 2.5, 0.05, 1.4, { tint: 0xd8642c, solid: false });
     for (const [s, t] of [[-1, 0], [1, 1]] as const) for (const z0 of [-2.2, 0, 2.2]) { const flat = t && z0 > 1 ? 0.12 : 0; k.cyl("tyre", s * 1.42 - 0.3, 0.62 - flat, z0, 0.66, 0.66, 0.6, 18, { yaw: Math.PI / 2, pitch: Math.PI / 2, tint: 0x9a9088 }); k.cyl("zinc", s * 1.42 - 0.32, 0.62 - flat, z0, 0.36, 0.36, 0.64, 12, { yaw: Math.PI / 2, pitch: Math.PI / 2, solid: false }); }
     pole(k, paint("zinc", 0xe8e4dc), [0.8, 1.6, 2.2], [0.8, 3.5, 2.2], 0.06); k.box("enamel", 0.8, 3.5, 2.25, 0.7, 0.32, 0.3, { tint: 0xf0ece0, solid: false }); for (const e of [0.62, 0.98]) k.cyl("rubber", e, 3.66, 2.4, 0.09, 0.09, 0.06, 10, { pitch: Math.PI / 2, solid: false, tint: 0x444444 });
     for (const [a, b] of [[-0.7, 0], [0.5, 0]] as const) k.box("glass", a, 2.4, -0.9 + b, 1.05, 0.04, 2.5, { tint: 0x5a78c8, solid: false, bevel: 0 }); pole(k, paint("zinc", 0xe8e4dc), [-0.7, 1.4, 2.8], [-1.3, 1.9, 4], 0.05); pole(k, paint("zinc", 0xe8e4dc), [-1.3, 1.9, 4], [-1.1, 0.5, 4.8], 0.05); k.box("zinc", -1.1, 0.3, 4.85, 0.4, 0.24, 0.3, { solid: false });
-  });
+  }), (g) => placed(g, [x, y, z], yaw, () => up.rover(g, low)));
 }
 /** Nobody stands on the rim: from up there you'd see everything, and nobody could do a thing about it. */
 const rim = (s: (typeof S)[number]): [number, number, number, number, number, number] => { const back = 1.6 + s.high * 0.1, x = s.p[0] - s.n[0] * back, z = s.p[1] - s.n[1] * back; return [x - 1.6, x + 1.6, 16.6, 31, z - 1.6, z + 1.6]; };
@@ -156,7 +159,7 @@ function middle(k: Kit) {
   land.build(k); caves(k); bridge(k); rover(k, -21, 0.4, 1.25);
   // the set around it
   flood(k, -27.5, 5.2, 3.6, [-21, 0]); flood(k, -28.6, -4.6, 3.2, [-21, 0]); flood(k, -13.4, -6.2, 3.8, [-21, 0]); camera(k, -13, 3.6, -1.9); camera(k, -29.4, 0.4, 1.5); for (const [x, z, yaw] of [[-11.4, 4.8, -1.8], [-11.8, 2.6, -1.6], [-30.8, 1.8, 1.4]] as const) k.prop("plastic_monobloc_chair_01", ...at(x, z), yaw); umbrella(k, at(-11, 3.6), {}); crate(k, at(-12.6, -9.4), 1.1, 0.3); crate(k, at(-11.6, -10), 0.8, 0.1); k.prop("boombox", ...at(-12.6, -9.4, 1.1), 1);
-  { const g = at(-16.4, 2.9); k.box("wood", g[0], g[1], g[2], 0.9, 0.7, 0.05, { yaw: -0.7, pitch: -0.2, tint: 0x2a2a2a, solid: false }); k.box("limewash", g[0] + 0.05, g[1] + 0.7, g[2] - 0.05, 0.9, 0.1, 0.05, { yaw: -0.7, roll: 0.25, solid: false }); }
+  instead(k, () => { const g = at(-16.4, 2.9); k.box("wood", g[0], g[1], g[2], 0.9, 0.7, 0.05, { yaw: -0.7, pitch: -0.2, tint: 0x2a2a2a, solid: false }); k.box("limewash", g[0] + 0.05, g[1] + 0.7, g[2] - 0.05, 0.9, 0.1, 0.05, { yaw: -0.7, roll: 0.25, solid: false }); }, () => {});
   for (const s of [-1, 1]) { const p = at(-19, s * 9); signboard({ k, side: s > 0 ? "z+" : "z-", at: p[2] }, "TAKE 47", p[0], p[1] + 1.2, 0.34, { board: paint("wood", 0x2e2e30) }); for (const e of [-0.8, 0.8]) k.box("wood", p[0] + e, p[1] - 0.2, p[2] - s * 0.09, 0.08, 1.9, 0.08, { tint: 0xb89878 }); }
   // words, which mirroring would turn back to front
   for (const [s, big, small, tint] of [[1, "MARS", "MARS - WIPE YOUR FEET", 0xd8642c], [-1, "MOON", "MOON - WET PAINT", 0x2f8094]] as const) { const side = s > 0 ? "z-" : "z+"; signboard({ k, side, at: s * 83 }, big, 13.6, B + 2.72, 0.75, { board: paint("enamel", tint) }); signboard({ k, side, at: s * 66.4 }, small, -2, land.y(-2, 66.4) + 1.55, 0.3, { board: paint("enamel", 0xf4ecdc), ink: tint }); }
