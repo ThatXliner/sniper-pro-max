@@ -12,6 +12,7 @@ import { GUNS, KNIVES, NADES, RIFLES, fade } from "../src/game/config";
 import { Nav } from "../src/game/nav";
 import { AGAIN, BREAK, QUIET, RULES, TICKS, type Down, type V } from "../src/net/protocol";
 import { buildKit, loadMap } from "../src/world/build";
+import { WALL } from "../src/game/wall";
 
 setDefaultTimeout(60_000);
 let ground: Ground;
@@ -125,6 +126,12 @@ describe("the room checks what it's told in a ranked match", () => {
   test("a hit through a wall dropped, where no gun here could have", () => {
     const [p, q] = pair(20, true), t = start(); put(t.room, t.a.g, p); put(t.room, t.b.g, q); run(t.room, 0.1); const { c } = fire(t.room, t.a, p, q); expect(t.b.got.filter((m) => m.t === "shot").length).toBe(1);
     hit(t.room, t.a, t.b, c); expect(t.b.g.hp).toBe(100);
+  });
+  test("a hit through Shift's own ice goes in, and one from the other side of it is dropped", () => {
+    const { room, a, b, p, q } = fresh(8), mid = new THREE.Vector3(...p).lerp(new THREE.Vector3(...q), 0.5), yaw = Math.atan2(-(q[0] - p[0]), -(q[2] - p[2]));
+    room.hear(a.g, { t: "wall", n: 1, p: [mid.x, mid.y, mid.z], yaw }); expect(b.last("wall")).toMatchObject({ id: a.g.id, n: 1 }); run(room, WALL.rise + 0.1);
+    const back = fire(room, b, q, p); hit(room, b, a, back.c); expect(a.g.hp).toBe(100);
+    const { c } = fire(room, a, p, q); hit(room, a, b, c); expect(b.g.hp).toBeLessThan(100);
   });
   test("a hit that comes long after its shot is dropped", () => {
     const { room, a, b, p, q } = fresh(150), { c } = fire(room, a, p, q); run(room, 8); hit(room, a, b, c); expect(b.g.hp).toBe(100);
