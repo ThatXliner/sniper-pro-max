@@ -29,6 +29,8 @@ export class Glove {
   readonly root: THREE.Object3D; private fingers: { o: THREE.Object3D; rest: THREE.Quaternion }[]; private arm: { o: THREE.Object3D; rest: THREE.Quaternion; up: THREE.Quaternion; along: THREE.Vector3 }; private e = new THREE.Euler(); private q = new THREE.Quaternion();
   /** where the wrist is, in the hand's own space */ readonly wrist: THREE.Vector3;
   constructor(rig: HandRig, /** 1 for a right hand, -1 for a left */ readonly side: 1 | -1) {
+    // without this, three goes through every corner of the skin the first time it draws a hand. It's only for the order things are drawn in
+    rig.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.boundingSphere = o.geometry.boundingSphere; } });
     this.root = rig.root; const S = side > 0 ? "R" : "L", bone = (n: string) => { const o = rig.root.getObjectByName(n + S)!; return { o, rest: o.quaternion.clone() }; };
     this.fingers = [...FINGERS, "thumb"].flatMap((f) => [0, 1, 2].map((i) => bone(f + i))); const a = bone("arm"); /* thin enough to stay inside a sleeve when the wrist bends */ a.o.scale.set(0.84, 1, 0.84); rig.root.position.set(0, 0, 0); rig.root.quaternion.identity(); rig.root.updateMatrixWorld(true);
     this.wrist = a.o.getWorldPosition(v()); const up = a.o.parent!.getWorldQuaternion(new THREE.Quaternion()); this.arm = { ...a, up: up.invert(), along: v(0, 1, 0).applyQuaternion(a.o.getWorldQuaternion(new THREE.Quaternion())) };
