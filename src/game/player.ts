@@ -170,7 +170,7 @@ export class Player {
   }
 
   private lowTap(wish: THREE.Vector3, mob: number) {
-    if (this.move.at === "air" && this.core) this.coreTuck(wish, mob);
+    if (this.core && (this.move.at === "air" || this.move.at === "wall")) { this.offWall(); this.coreTuck(wish, mob); }
     else if (this.move.at === "air") {
       // a dive lands you flat, so a slide asked for after it doesn't change where you come down
       if (this.slideNext || this.move.dived) return; this.slideNext = true; const { vel, move } = this, s = this.speed; if (s <= RUNUP * mob || !this.spend(PUSH_COST)) return;
@@ -445,14 +445,20 @@ export class Player {
 
   /** A dive lays you flat. On the floor that's all it does, and lying flat stops you. In the air it also throws you up again, from wherever you are, turns your speed the way you're holding, and you land flat. */
   private coreDive(wish: THREE.Vector3) {
-    const m = this.move;
     if (this.flat) return;
-    if (m.at === "ground" || m.at === "slide") { this.lieDown(); this.move = { at: "ground" }; this.onEvent("dive", 1); return; }
+    if (this.move.at === "ground" || this.move.at === "slide") { this.lieDown(); this.move = { at: "ground" }; this.onEvent("dive", 1); return; }
+    this.offWall(); const m = this.move;
     if (m.at !== "air" || wish.lengthSq() === 0) return;
     if (m.dived || !this.spend(DIVE_COST)) return this.coreTuck(wish, this.mob);
     const s = this.speed; this.vel.x = wish.x * s; this.vel.z = wish.z * s;
     this.vel.y = Math.max(this.vel.y, JUMP * 0.95);
     this.lieDown(); this.move = { at: "air", since: m.since, dived: true }; this.onEvent("dive", 1);
+  }
+  /** Under Core a tuck or a dive on a wall run lets go of the wall first, going on the way you were along it, and then does what it does in the air. */
+  private offWall() {
+    const m = this.move; if (m.at !== "wall") return;
+    const { vel } = this, into = vel.x * m.n.x + vel.z * m.n.z; if (into < 0) { vel.x -= m.n.x * into; vel.z -= m.n.z * into; }
+    this.wallLock = 0.35; this.move = { at: "air", since: 0.3, dived: false };
   }
   private lieDown() { this.flat = true; this.crouched = this.slideNext = false; }
 
@@ -540,7 +546,7 @@ export class Player {
     if (m === "carve") return this.speed > WALK * mob;
     // the buffer runs down a step at a time from the press, and is checked as each step lands, so it reaches a landing up to a step short of all of it
     if (m === "hop") return ((mv.at === "ground" || mv.at === "slide") && !this.flat) || (mv.at === "air" && this.vel.y < 0 && this.landsWithin(JUMP_BUFFER * this.agile - 1 / 120));
-    if (mv.at === "wall") return m === "kick" && this.legs === "flow";
+    if (mv.at === "wall") return (m === "kick" && this.legs === "flow") || (m === "push" && this.core && !this.slideNext && !this.flat);
     if (mv.at !== "air") return false;
     if (m === "push") return !this.slideNext && !this.flat && (this.core || (!mv.dived && this.speed > RUNUP * mob));
     if (this.legs !== "flow" || mv.since + buffer <= 0.08) return false;
