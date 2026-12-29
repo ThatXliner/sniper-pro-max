@@ -106,6 +106,7 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 **hung.ts.** `hung(k, pivot, draw, o)` swings from its pivot. `light` lets somebody running by stir it, and `soft` makes a hit thud instead of ring. It gives back its number, for a machine's `bells` and for `loose` things that hang on it.
 - `light` with a `yoke` and the pivot at its foot is a painted flat that rocks away from whoever runs along it.
 - `mount` names something solid it hangs from. That never moves, so people can stand on it, but a shot or a hard landing there sets the rest going: `const on = hung(k, [x, top, z], () => strings(k), { toll: "crystal", most: 0.03, mount: { at: [x, y, z], outline: [[2, 0], [2, 0.3]] } });`
+- `spins` winds it up by whole turns that it makes as it runs down, and a shared `train` sets off everything on the same clockwork: `hung(k, top, planet, { spins: 3, train: "sky", cry: ["clockwork", 1.2] }); hung(k, hub, hoop, { spins: -5, train: "sky" });`
 - `flats(k, [{ lo, hi, along, most }])`, called when the map is drawn, makes everything inside each box wobble on its foot. Keep `most`, in metres, to a few centimetres, or people will see bullets stop beside it.
 - `const on = cable(k, points, held, draw)` draws a wire a stretch at a time. Whatever hangs from it gets `strung: on(top)`, and a knock on one runs along to the rest. `held` says at which points something holds the wire still. Give it a point every couple of metres. `seat` is where people stand on what hangs: with somebody there, it hardly swings.
 
@@ -133,6 +134,7 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - `books(face, row)` stands a row. `board`, `post`, `recess` and `shelfCard` are the case round it. None of it is solid, in the bake or on the kit's dice, so it can go on a map that's already baked.
 - About 5 triangles a book, or 2 for a row that isn't `close`. Leave `close` off shelves over people's heads.
 - The case needs something plain behind it for bullets: `unseen(k, () => k.box(...))`.
+- A round, a blade or a blast bursts loose pages out of one and topples its neighbours. Every upright book does it on every map, with nothing to ask for, and the ones that stand cost nothing. Lying piles stay.
 - The art comes from `bun tools/books.ts`.
 
 **Cloth and plants that move.** They sway in the wind, swing as somebody runs past and flick as a round goes through. Everything in `leaves` does it, and so does any `k.drape(...)`, which works out for itself where it's held.

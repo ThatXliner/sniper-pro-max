@@ -76,7 +76,8 @@ export class Bells {
     const [x, y, z] = bell.at, lip = bell.pivot[1] > y ? y : y + bell.outline.at(-1)![1], lever = THREE.MathUtils.clamp((bell.pivot[1] - at.y) / (bell.pivot[1] - lip), 0.2, 1), w = beat(bell), v = (w * lever) / bell.weight, R = bell.outline[0]![0];
     let vx = push.x * v, vz = push.z * v; if (bell.yoke) { const [ux, uz] = bell.yoke, along = vx * ux + vz * uz; const held = nailed(bell) ? 1 : 0.7; vx -= along * ux * held; vz -= along * uz * held; }
     s.vx += vx; s.vz += vz; if (!nailed(bell)) s.vturn += (((at.z - z) * push.x - (at.x - x) * push.z) / R / bell.weight) * w * (bell.yoke ? 0.25 : 1);
-    const twist = "sway" in bell ? bell.sway.twist : 1; if (twist > 1) s.vturn += Math.sign(s.vturn || 1) * (twist - 1) * 0.5 * hard * w; s.soft = 0; this.settle(bell, s); s.vturn = THREE.MathUtils.clamp(s.vturn, -0.7 * w * twist, 0.7 * w * twist); s.struck = 0; if (!s.moving) { s.moving = true; this.live++; }
+    const twist = "sway" in bell ? bell.sway.twist : 1; if (twist > 1) s.vturn += Math.sign(s.vturn || 1) * (twist - 1) * 0.5 * hard * w; s.soft = 0; this.settle(bell, s); s.vturn = THREE.MathUtils.clamp(s.vturn, -0.7 * w * twist, 0.7 * w * twist); s.struck = 0; this.wake(s);
+    const train = "sway" in bell && bell.sway.train; this.wind(i); if (train) this.list.forEach((o, j) => { if (j === i || !("sway" in o) || o.sway.train !== train) return; this.wind(j); this.nudge(j, push); });
   }
   /** Keeps a swing within bounds. */
   private settle(bell: Bell | Hung, s: State) {
@@ -103,7 +104,7 @@ export class Bells {
       for (const i of this.hangers[this.wires.indexOf(j.wire)]!) {
         if (i === j.who) continue; const b = this.list[i] as Hung, off = b.strung!.from - j.at, d = Math.abs(off); if (d < was || d >= now) continue; const hard = j.hard * PASSES * Math.exp(-d / j.far); if (hard < 0.004) continue;
         const s = this.state[i]!, from = (this.list[j.who] as Hung).pivot, x = b.pivot[0] - from[0], z = b.pivot[2] - from[2], L = Math.hypot(x, z) || 1, w = beat(b); s.vx += ((x / L) * hard * 0.8 + (j.x * hard) / (j.hard || 1) * 0.6) * w / b.weight; s.vz += ((z / L) * hard * 0.8 + (j.z * hard) / (j.hard || 1) * 0.6) * w / b.weight; if (j.far > FEET) s.soft = 0; else if (!s.moving) s.soft = 1;
-        this.settle(b, s); if (j.far > FEET) this.ring(i, loudness(hard) * 0.5); if (!s.moving) { s.moving = true; this.live++; }
+        this.settle(b, s); if (j.far > FEET) this.ring(i, loudness(hard) * 0.5); this.wake(s);
       }
     }
     this.jolts = this.jolts.filter((j) => j.age < (Math.min(j.far * 3.5, j.wire.holds.at(-1)!) / FAST) + RINGS * 5);
@@ -126,9 +127,14 @@ export class Bells {
   }
   /** Somebody gets on `i` or off it. `push` is which way that shoves it, as long as it'll lean. */
   board(i: number, push: THREE.Vector3, on: boolean) {
-    const b = this.list[i], s = this.state[i]; if (!b || !s || !("sway" in b)) return; s.rider = +on; if (on) this.ridden.add(i); else this.ridden.delete(i); const w = beat(b), hard = push.length(); if (!s.moving) { s.moving = true; this.live++; s.soft = 1; }
+    const b = this.list[i], s = this.state[i]; if (!b || !s || !("sway" in b)) return; s.rider = +on; if (on) this.ridden.add(i); else this.ridden.delete(i); const w = beat(b), hard = push.length(); if (!s.moving) { this.wake(s); s.soft = 1; }
     if (hard) { s.vx += push.x * w; s.vz += push.z * w; this.settle(b, s); if (b.strung) this.jolt(i, new THREE.Vector3(...b.pivot), push, hard, FEET); }
   }
+  private wake(s: State) { if (!s.moving) { s.moving = true; this.live++; } }
+  /** Turns the spring of one that runs by clockwork. One that's still running gets a turn more. */
+  private wind(i: number) { const b = this.list[i]!, s = this.state[i]!, spins = "sway" in b ? b.sway.spins ?? 0 : 0; if (!spins) return; const way = Math.sign(spins), left = (-s.turn * way) / TAU; s.turn -= way * TAU * (left < 0.5 ? Math.abs(spins) : left < Math.abs(spins) + 1 ? 1 : 0); s.soft = 0; this.wake(s); }
+  /** The rest of a train feels a little of what hit one of them. */
+  private nudge(i: number, push: THREE.Vector3) { const b = this.list[i]!, s = this.state[i]!, w = beat(b), v = Math.min(0.2, b.most * 0.5) * w; if (!b.most) return; const k = v / Math.max(0.3, push.length()); s.vx += push.x * k; s.vz += push.z * k; this.wake(s); }
   /** Where on something light somebody passes closest, and which way that pushes it. What rocks on a long foot, like a painted flat, is as long as it's wide, and leans away from them, twice as far. Everything else is as good as a point, goes along with them, and has to be well off the floor. */
   private pass(i: number, { pos, vel }: Goer) {
     const { at: [x, y, z], pivot, yoke } = this.list[i]!, chest = pos.clone().setY(pos.y + 1.2), along = new THREE.Vector3(vel.x, 0, vel.z).normalize(); if (!yoke || pivot[1] > y) return y < pos.y + 0.3 ? null : { chest, near: this.face(i, chest), far: chest.distanceTo(S.set(x, y, z)), along };
@@ -169,7 +175,7 @@ export class Bells {
     const w = beat(b), sway = "sway" in b ? b.sway : BELL, lean = Math.hypot(s.x, s.z), pull = lean > 1e-6 ? (-w * w * Math.sin(lean)) / lean : -w * w, drag = Math.exp(-(sway.dies * w + s.soft * 2.8) * STEP), rub = 0.007 * w * w * STEP * Math.min(1, Math.hypot(lean, s.vx / w, s.vz / w) / 0.03);
     let ax = s.x * pull, az = s.z * pull; if (b.yoke) { const [ux, uz] = b.yoke, stiff = (s.x * ux + s.z * uz) * -3 * w * w; ax += ux * stiff; az += uz * stiff; }
     s.vx = (s.vx + ax * STEP) * drag; s.vz = (s.vz + az * STEP) * drag; const v = Math.hypot(s.vx, s.vz), k = v > rub ? 1 - rub / v : 0; s.vx *= k; s.vz *= k; s.x += s.vx * STEP; s.z += s.vz * STEP;
-    const tw = (w * 1.3) / sway.twist; s.vturn = (s.vturn - tw * tw * s.turn * STEP) * Math.exp((-0.5 * w * STEP) / sway.twist); s.turn += s.vturn * STEP; s.struck += STEP; if (s.grip !== s.rider) { s.grip += (s.rider - s.grip) * (1 - Math.exp(-STEP / 0.08)); if (Math.abs(s.grip - s.rider) < 0.002) s.grip = s.rider; }
+    const wound = "spins" in sway && !!sway.spins, tw = wound ? RUNS : (w * 1.3) / sway.twist; s.vturn = (s.vturn - tw * tw * s.turn * STEP) * Math.exp(wound ? -2 * RUNS * STEP : (-0.5 * w * STEP) / sway.twist); s.turn += s.vturn * STEP; s.struck += STEP; if (s.grip !== s.rider) { s.grip += (s.rider - s.grip) * (1 - Math.exp(-STEP / 0.08)); if (Math.abs(s.grip - s.rider) < 0.002) s.grip = s.rider; }
     if (b.clapper) {
       // it hangs from inside the crown, which is itself on the move
       const wc = Math.sqrt(G / b.clapper.long), hung = Math.max(0, b.pivot[1] - b.clapper.pivot[1]) / b.clapper.long, slow = Math.exp(-0.25 * wc * STEP); s.vcx = (s.vcx - (wc * wc * Math.sin(s.cx) + hung * ax) * STEP) * slow; s.vcz = (s.vcz - (wc * wc * Math.sin(s.cz) + hung * az) * STEP) * slow; s.cx += s.vcx * STEP; s.cz += s.vcz * STEP;
@@ -185,6 +191,8 @@ export class Bells {
   save(): number[][] { const rows = this.live || this.seats.size ? this.state.flatMap((s, i) => (s.moving || s.rider ? [[i, ...FIELDS.map((f) => s[f])]] : [])) : []; for (const j of this.jolts) rows.push([-1 - this.wires.indexOf(j.wire), j.at, j.who, j.hard, j.x, j.z, j.far, j.age]); return rows; }
   load(rows: readonly number[][]) { this.clear(); for (const [i, ...row] of rows) { if (i! < 0) { const wire = this.wires[-1 - i!], [at, who, hard, x, z, far, age] = row as [number, number, number, number, number, number, number]; if (wire) this.jolts.push({ wire, at, who, hard, x, z, far, age }); continue; } const s = this.state[i!]; if (!s) continue; FIELDS.forEach((f, k) => (s[f] = row[k] ?? 0)); s.moving = true; this.live++; if (s.rider) this.ridden.add(i!); } }
 }
+/** How fast clockwork runs down, in 1/s: it's quickest a second or so after it's wound, and creeps for the last few. */
+const RUNS = 0.85, TAU = Math.PI * 2;
 const BELL = { dies: 0.32, twist: 1 };
 const nailed = (b: Bell | Hung) => "sway" in b && b.sway.nailed;
 /** How much of its swing is seen: with somebody on it hardly any, since what they stand on stays put. */
