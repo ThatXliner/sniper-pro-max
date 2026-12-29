@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import type { Collision } from "../engine/world";
-import type { Physics } from "./config";
 import type { MapDef } from "../world/kit";
 import type { Nav } from "./nav";
 import { FLICK, Pad, facing, turned } from "./pad";
@@ -15,8 +14,8 @@ export type Way = THREE.Vector3 & { via?: Link };
 /** The jumps a search may take from each cell, and which cut-off places they lead into and back out of. */
 export interface Leaps { from: Map<number, { to: number; cost: number; link: Link }[]>; open: Set<number> }
 
-/** Seconds after a jump when a dive makes it a super jump, when a slide gives Current's push, and when Flow's second jump goes highest. */
-const SUPER = 0.17, PUSH = 0.1, AGAIN = 0.19, RUN = 7;
+/** Seconds after a jump when a dive makes it a super jump, and when Flow's second jump goes highest. */
+const SUPER = 0.17, AGAIN = 0.19, RUN = 7;
 /** Metres short of the take-off where a jump across drops into the slide it jumps out of. */
 const SLIDE_AHEAD = 1.2;
 /** Seconds on its feet after a jump before it has missed, long enough to turn back from overrunning the landing. */
@@ -27,8 +26,6 @@ const LATE = 2.6, SPARE = 0.6;
 /** Does it, a tick at a time, pressing keys as it goes. The same keys that proved the link when it was found. Says whether it got there. */
 export function* perform(l: Link, p: Player, pad: Pad, look: (yaw: number) => void, dt: () => number): Generator<void, boolean> {
   const dx = l.to.x - l.from.x, dz = l.to.z - l.from.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, mounts = l.kind !== "drop" && l.kind !== "gap" && l.kind !== "leap"; let up = -1, slid = false, twice = false, climbed = false, still = 0;
-  // Current's air steers enough to jump from anywhere, and gives a wide jump its push in the air. Core's doesn't, so the push comes from a slide first
-  const core = p.physics === "core";
   for (let t = 0; t < (l.secs ? l.secs + SPARE : LATE); t += dt()) {
     const on = (p.pos.x - l.from.x) * ux + (p.pos.z - l.from.z) * uz, gone = up >= 0 || climbed || p.airborne;
     // before the jump it follows the line, after it the landing
@@ -40,13 +37,13 @@ export function* perform(l: Link, p: Player, pad: Pad, look: (yaw: number) => vo
     // past the landing, or down short of it, whichever key points at it, so coming in too fast it presses back the way you would
     else if (gone && (left < 0 || p.grounded) && Math.hypot(ax, az) > 0.3) pad.steer(ax, az, p.yaw);
     // the air only bends a jump a little, so a jump up onto something waits until it's there
-    const near = !core || !mounts || on > l.at + 1.5 || reach(p, ux, uz);
-    // a slide goes the way the keys point, so it holds the line's, not the ones still steering back onto it
-    if (core && l.kind === "leap" && !slid && up < 0 && p.move.at === "ground" && on >= l.at - SLIDE_AHEAD && off < 0.35) { slid = true; for (const k of ["forward", "back", "left", "right"] as const) pad.down.delete(k); pad.steer(ux, uz, p.yaw); pad.tap("slide"); }
+    const near = !mounts || on > l.at + 1.5 || reach(p, ux, uz);
+    // the air doesn't steer enough to jump from anywhere, so a wide jump's push comes from a slide first. A slide goes the way the keys point, so it holds the line's, not the ones still steering back onto it
+    if (l.kind === "leap" && !slid && up < 0 && p.move.at === "ground" && on >= l.at - SLIDE_AHEAD && off < 0.35) { slid = true; for (const k of ["forward", "back", "left", "right"] as const) pad.down.delete(k); pad.steer(ux, uz, p.yaw); pad.tap("slide"); }
     else if (l.kind !== "drop" && up < 0 && !climbed && on >= l.at && near && off < 0.35 && p.grounded) { pad.tap("jump"); up = 0; }
     else if (up >= 0) {
       up += dt();
-      if (l.kind === "super" && !slid && up >= SUPER) { slid = true; pad.tap("dive"); } if (!core && l.kind === "leap" && !slid && up >= PUSH) { slid = true; pad.tap("slide"); } if (l.kind === "double" && !twice && up >= AGAIN) { twice = true; pad.tap("jump"); }
+      if (l.kind === "super" && !slid && up >= SUPER) { slid = true; pad.tap("dive"); } if (l.kind === "double" && !twice && up >= AGAIN) { twice = true; pad.tap("jump"); }
     }
     // held, jump grabs a ledge as soon as there's one in reach
     if (mounts && up >= 0 && !climbed) pad.hold("jump");
@@ -57,9 +54,9 @@ export function* perform(l: Link, p: Player, pad: Pad, look: (yaw: number) => vo
 function reach(p: Player, ux: number, uz: number) { const far = 0.45 + p.speed * 0.1; return [0.5, 1].some((h) => p.world.cast(AT.set(p.pos.x, p.pos.y + h, p.pos.z), ALONG.set(ux, 0, uz), far)); }
 const AT = new THREE.Vector3(), ALONG = new THREE.Vector3();
 /** Tries it for real from a little off to one side, at this speed, with a gun this heavy. Where they end up, or null. */
-export function attempt(world: Collision, l: Link, { aside = 0, speed = 0, skew = 0, weight = 1, flow = l.kind === "double", hz = 60, physics = "core" as Physics } = {}): { at: THREE.Vector3; secs: number; ok: boolean } {
+export function attempt(world: Collision, l: Link, { aside = 0, speed = 0, skew = 0, weight = 1, flow = l.kind === "double", hz = 60 } = {}): { at: THREE.Vector3; secs: number; ok: boolean } {
   const p = new Player(world), pad = new Pad(), d = new THREE.Vector3().subVectors(l.to, l.from).setY(0).normalize(), yaw = facing(d.x, d.z), dt = 1 / hz; let to = yaw, secs = 0;
-  p.legs = flow ? "flow" : "classic"; p.physics = physics; p.place(new THREE.Vector3(l.from.x - d.z * aside, l.from.y + 0.02, l.from.z + d.x * aside), yaw + skew, 0); p.vel.set(d.x * speed, 0, d.z * speed);
+  p.legs = flow ? "flow" : "classic"; p.place(new THREE.Vector3(l.from.x - d.z * aside, l.from.y + 0.02, l.from.z + d.x * aside), yaw + skew, 0); p.vel.set(d.x * speed, 0, d.z * speed);
   const run = perform(l, p, pad, (y) => (to = y), () => dt); let r = run.next(); for (; !r.done && secs < LATE + 1; r = run.next()) { p.yaw += turned(to - p.yaw) * (1 - Math.exp(-FLICK * dt)); p.update(dt, pad.input, 0, weight); pad.clear(); secs += dt; }
   return { at: p.pos.clone(), secs, ok: !!r.done && !!r.value };
 }

@@ -3,13 +3,13 @@ import * as THREE from "three";
 import type { Action, Input } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
 import { JUMP, Player } from "../src/game/player";
-import { Cadence, CHEER, LESSONS, runOf, Tutorial, under, type Lesson, type Light, type Meter, type Seen } from "../src/game/tutorial";
+import { Cadence, CHEER, LESSONS, runOf, Tutorial, type Lesson, type Light, type Meter, type Seen } from "../src/game/tutorial";
 import yard from "../src/world/maps/yard";
 import { ALLEY, LEDGE, STANDS, WINDOW } from "../src/world/maps/yard/layout";
 import { Lettered } from "./lettered";
 
 /*
- * The tutorial under Core physics. Every movement lesson is played whole, as the game runs it, by hands a person could have:
+ * The tutorial. Every movement lesson is played whole, as the game runs it, by hands a person could have:
  * each key goes down for PRESS and comes back up, and a key pressed for a landing goes down LEAD before you touch.
  */
 const D = 1 / 60, PRESS = 0.08, LEAD = 0.08, /** seconds from a key lighting to a person pressing it */ REACT = 0.12;
@@ -25,17 +25,17 @@ const pad = () => {
     /** real time passing, letting go of taps that are over */ pass(dt: number) { for (const [a, left] of ups) if (left - dt <= 1e-9) { ups.delete(a); down.delete(a); } else ups.set(a, left - dt); } };
 };
 type Pad = ReturnType<typeof pad>;
-const core = (id: string) => under(LESSONS.find((l) => l.id === id)!, "core");
+const lessonOf = (id: string) => LESSONS.find((l) => l.id === id)!;
 const run = (i: Pad) => i.down.add("forward").add("sprint");
 /** About to touch down, by LEAD: what a person sees coming and presses for. */
 const landing = (p: Player) => p.move.at === "air" && p.vel.y < 0 && p.landsWithin(LEAD);
 type Hands = (q: { p: Player; i: Pad; t: number; tut: Tutorial }) => void;
 
-/** A run of lessons as the game plays it under Core: every frame is D of real time, slowed by the tutorial's pace. What it said, the stages it ticked, how slow time got, and the lessons done. */
+/** A run of lessons as the game plays it: every frame is D of real time, slowed by the tutorial's pace. What it said, the stages it ticked, how slow time got, and the lessons done. */
 function drive(ids: string[], hands: Hands, secs = 20) {
-  const tut = new Tutorial(runOf(ids), "core"), done: string[] = [], p = new Player(world), i = pad(), notes: string[] = [], stages: string[] = [], meters: Meter[] = [], stops: string[] = [];
+  const tut = new Tutorial(runOf(ids)), done: string[] = [], p = new Player(world), i = pad(), notes: string[] = [], stages: string[] = [], meters: Meter[] = [], stops: string[] = [];
   const put = () => { p.place(new THREE.Vector3(...tut.stand.at), tut.stand.yaw, 0); p.legs = tut.legs ?? "classic"; };
-  p.physics = tut.physics; p.tireless = true; put(); let slowest = 1, stopped = 0;
+  p.tireless = true; put(); let slowest = 1, stopped = 0;
   const seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt });
   p.onEvent = (e, power) => tut.hear({ kind: "move", e, power }, seen(0));
   tut.onGo = (_, move) => { if (move) put(); }; tut.onPass = (l) => done.push(l.id);
@@ -108,7 +108,7 @@ const HANDS: Record<string, Hands> = {
   }; })(),
 };
 
-describe("under Core, every movement lesson is done by a person's hands, drills, slow motion and all", () => {
+describe("every movement lesson is done by a person's hands, drills, slow motion and all", () => {
   const movement = LESSONS.filter((l) => l.group === "Movement");
   test("there are hands for each", () => expect(movement.map((l) => l.id).filter((id) => !HANDS[id])).toEqual([]));
   for (const l of movement) test(l.id, () => {
@@ -143,7 +143,7 @@ describe("under Core, every movement lesson is done by a person's hands, drills,
     // in game time the turn is the hand's
     expect(turns.length).toBeGreaterThan(10); for (const w of turns) expect(w).toBeCloseTo(1.5, 5);
   });
-  test("at full speed the mouse is as it always is", () => { const t = new Tutorial(runOf(["carve"]), "core"); expect(t.look).toBe(1); });
+  test("at full speed the mouse is as it always is", () => { const t = new Tutorial(runOf(["carve"])); expect(t.look).toBe(1); });
   test("the whole move lights jump and slows time as each landing comes, and a hop there carries the turn on, the gauge still showing the speed gained since the jump that started it", () => {
     // turning too gently to pass the mark in one jump, so it takes a hop or two
     const gentle = strafer(0.8), lights: Light[] = [], slowed: number[] = [], starts: number[] = []; let hops = 0;
@@ -159,31 +159,28 @@ describe("under Core, every movement lesson is done by a person's hands, drills,
     expect(r.done).toEqual(["carve"]); expect(r.notes.filter((n) => n.startsWith("Too"))).toEqual([]);
     expect(hops).toBeGreaterThan(0);
     expect(lights.some(lit)).toBe(true); expect(slowed[0]).toBeLessThan(0.65);
-    expect(core("carve").beats!.map((b) => b.name)).toEqual(["Jump", "Turn", "Jump"]);
+    expect(lessonOf("carve").beats!.map((b) => b.name)).toEqual(["Jump", "Turn", "Jump"]);
     expect(Math.max(...starts) - Math.min(...starts)).toBeLessThan(1e-9);
   });
 });
 
-describe("under Core, the lessons teach Core's moves", () => {
-  test("a run under Core gets Core's lessons and a run under Current today's", () => {
-    expect(new Tutorial(runOf(["chain"])).part.name).toBe("Come up running"); expect(new Tutorial(runOf(["chain"]), "current").part.name).toBe("Push");
-    expect(new Tutorial(runOf(["chain"])).physics).toBe("core");
-  });
-  test("no Core lesson asks for a push or held jump", () => {
-    for (const l of LESSONS.map((x) => under(x, "core"))) for (const part of [l, ...(l.drills ?? [])]) {
+describe("the lessons teach the moves as they are", () => {
+  test("the slide hop starts with coming up running", () => { expect(new Tutorial(runOf(["chain"])).part.name).toBe("Come up running"); });
+  test("no lesson asks for a push or held jump", () => {
+    for (const l of LESSONS) for (const part of [l, ...(l.drills ?? [])]) {
       const say = part.say((a) => `<kbd>${a}</kbd>`); expect([l.id, /push|keep <kbd>jump<\/kbd> held|hold <kbd>jump<\/kbd> down/i.test(say)]).toEqual([l.id, false]);
       for (const b of part.beats ?? []) expect([l.id, b.name]).not.toEqual([l.id, "Push"]);
     }
   });
-  test("every recorded move has a recording of its own under Core, since Current's shows Current's move", () => { for (const l of LESSONS.filter((l) => l.demo)) expect([l.id, core(l.id).demo]).toEqual([l.id, `${l.id}.core`]); });
+  test("every recorded move's recording is named after its lesson", () => { for (const l of LESSONS.filter((l) => l.demo)) expect([l.id, l.demo]).toEqual([l.id, l.id]); });
   test("its words name the player's own keys and no number a rebalance would change", () => {
-    for (const l of LESSONS.map((x) => under(x, "core"))) for (const part of [l, ...(l.drills ?? [])]) {
+    for (const l of LESSONS) for (const part of [l, ...(l.drills ?? [])]) {
       const say = part.say((a) => `<kbd>${a}</kbd>`); expect(say + l.blurb + l.name).not.toMatch(/\d/); expect([l.id, part.name, say.length < 220]).toEqual([l.id, part.name, true]);
       for (const b of part.beats ?? []) expect(b.name + (b.tips?.early ?? "") + (b.tips?.late ?? "")).not.toMatch(/\d/);
     }
   });
-  test("could() follows Core: a push in the air is a tuck, and a jump just before landing is a hop, not a double jump", () => {
-    const p = new Player(world); p.physics = "core"; p.legs = "flow"; p.tireless = true; p.place(new THREE.Vector3(...STANDS.field.at), STANDS.field.yaw, 0);
+  test("could(): a push in the air is a tuck, and a jump just before landing is a hop, not a double jump", () => {
+    const p = new Player(world); p.legs = "flow"; p.tireless = true; p.place(new THREE.Vector3(...STANDS.field.at), STANDS.field.yaw, 0);
     const i = pad(); run(i); for (let k = 0; k < 60; k++) p.update(D, i as unknown as Input, 0, 1);
     i.tap("jump"); let pushable = false, doubled = 0, hopNear = 0;
     for (let k = 0; k < 40; k++) { if (p.could("push")) pushable = true; if (p.move.at === "air" && p.landsWithin(0.1)) { if (p.could("double")) doubled++; if (p.could("hop")) hopNear++; } p.update(D, i as unknown as Input, 0, 1); i.pass(D); }
@@ -191,10 +188,10 @@ describe("under Core, the lessons teach Core's moves", () => {
   });
 });
 
-/** One go at a Core lesson's whole sequence with its own cadence: says whether the judge saw it done, and how the card lit each tap. */
+/** One go at a lesson's whole sequence with its own cadence: says whether the judge saw it done, and how the card lit each tap. */
 function timed(l: Lesson, press: (q: { p: Player; i: Pad; t: number }) => void, secs = 4) {
   const c = new Cadence(l.beats!, l.loop), judge = l.watch(() => {}), p = new Player(world), i = pad(), taps: { key: Action; light: Light }[] = [], said: string[] = []; let done = false;
-  p.place(new THREE.Vector3(...STANDS[l.at].at), STANDS[l.at].yaw, 0); p.physics = "core"; p.tireless = true;
+  p.place(new THREE.Vector3(...STANDS[l.at].at), STANDS[l.at].yaw, 0); p.tireless = true;
   const seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt });
   p.onEvent = (e, power) => { c.heard(e); if (judge.hear?.({ kind: "move", e, power }, seen(0))) done = true; };
   for (let t = 0; t < secs && !done; t += D) {
@@ -206,10 +203,10 @@ function timed(l: Lesson, press: (q: { p: Player; i: Pad; t: number }) => void, 
 }
 const lit = (l: Light | undefined) => l === "open" || l === "best";
 
-describe("under Core, a key lights when pressing it works", () => {
+describe("a key lights when pressing it works", () => {
   test("sprint lights once you're down in the slide, and only a press while it's lit brings you up running past a sprint", () => {
     // sprint and jump, slide early in the air with sprint let go, then press sprint `after` seconds from touching down, or before it with `after` below nought
-    const go = (after: number) => { let down = -1; return timed({ ...core("chain"), watch: core("chain").drills![0]!.watch }, ({ p, i, t }) => {
+    const go = (after: number) => { let down = -1; return timed({ ...lessonOf("chain"), watch: lessonOf("chain").drills![0]!.watch }, ({ p, i, t }) => {
       i.down.add("forward"); if (t < 0.5) i.down.add("sprint"); if (Math.round((t - 0.5) / D) === 0) { i.up("sprint"); i.tap("jump"); } if (Math.round((t - 0.6) / D) === 0) i.tap("slide");
       if (down < 0 && t > 0.6 && p.move.at !== "air") down = t; if (after < 0 ? p.move.at === "air" && t > 0.7 && p.landsWithin(-after) && !i.hit.size && down < 0 && !p.landsWithin(-after - D * 1.5) : down >= 0 && Math.round((t - down - after) / D) === 0) i.tap("sprint");
     }); };
@@ -224,14 +221,14 @@ describe("under Core, a key lights when pressing it works", () => {
   test("the super jump's dive lights around the top, and only a dive while it's lit goes high", () => {
     let inside = 0, outside = 0;
     for (let w = 0.02; w < 0.42; w += D) {
-      const r = timed(core("super"), ({ i, t }) => { run(i); if (Math.round((t - 0.8) / D) === 0) i.tap("jump"); if (Math.round((t - 0.8 - w) / D) === 0) i.tap("dive"); });
+      const r = timed(lessonOf("super"), ({ i, t }) => { run(i); if (Math.round((t - 0.8) / D) === 0) i.tap("jump"); if (Math.round((t - 0.8 - w) / D) === 0) i.tap("dive"); });
       const dive = r.taps.find((x) => x.key === "dive"); expect([w.toFixed(3), lit(dive?.light)]).toEqual([w.toFixed(3), r.done]); if (r.done) inside++; else outside++;
     }
     expect(inside).toBeGreaterThan(5); expect(outside).toBeGreaterThan(5);
   });
 });
 
-describe("under Core, a try that doesn't count says why", () => {
+describe("a try that doesn't count says why", () => {
   /** The slide hop with a step of the PF chain left out. Its notes. */
   // the first time, time stops on each key and waits for it, so it's the go after that a step can be left out of
   const pfNotes = (skip: Parameters<typeof pf>[0]) => drive(["chain"], (q) => (skip === "jump" && q.tut.drill === 0 ? pf() : pf(skip))(q), 12).notes;
@@ -256,8 +253,4 @@ describe("under Core, a try that doesn't count says why", () => {
     expect(good.some((m) => m.kind === "turn" && m.carving && m.gain > 0.1)).toBe(true);
     expect(still.filter((m) => m.kind === "turn" && m.carving).length).toBeLessThan(3);
   });
-});
-
-describe("under Current, nothing changes", () => {
-  test("a run is today's lessons, as they are", () => { const t = new Tutorial(runOf(LESSONS.map((l) => l.id)), "current"); expect(t.run).toEqual(runOf(LESSONS.map((l) => l.id))); });
 });

@@ -1,12 +1,10 @@
 import { at } from "../engine/files";
 import { PRESETS } from "../game/presets";
-import type { Physics } from "../game/config";
-import { GROUPS, LESSONS, under, type Tutorial } from "../game/tutorial";
+import { GROUPS, LESSONS, type Tutorial } from "../game/tutorial";
 import { button, h } from "./dom";
 
 export interface Shelf {
   /** ids of the lessons you've done */ done: readonly string[];
-  /** the rules the lessons teach, from the Physics setting */ physics: Physics;
   /** ids ticked to play together */ picked: ReadonlySet<string>;
   /** plays these, in gallery order */ play: (ids: string[]) => void;
   /** ticks or unticks one */ pick: (id: string) => void;
@@ -16,7 +14,7 @@ export interface Shelf {
 /** The tutorial's gallery: a row of ready-made runs, then a card for each lesson on the Movement and Guns shelves. A card plays its lesson on its own; ticked ones play back to back. */
 export function gallery(s: Shelf) {
   const d = h("section", "sheet gallery", "<h2>Tutorial</h2>"), done = new Set(s.done), n = s.picked.size, cardOf = new Map<string, HTMLElement>();
-  d.append(h("p", "lead", `Each lesson is one move or one trick, on a quiet yard where nothing shoots back. Start with a set below, click a card to play just that one, or tick a few and play them in one go.${s.physics === "current" ? " Physics is on Current, the old movement, so the movement lessons teach its rules." : ""}`));
+  d.append(h("p", "lead", `Each lesson is one move or one trick, on a quiet yard where nothing shoots back. Start with a set below, click a card to play just that one, or tick a few and play them in one go.`));
   // a set lights up the cards it would play
   const light = (ids: readonly string[] | null) => { d.classList.toggle("lighting", !!ids); for (const [id, c] of cardOf) c.classList.toggle("lit", !!ids?.includes(id)); };
   const sets = h("div", "presets");
@@ -29,7 +27,7 @@ export function gallery(s: Shelf) {
   d.append(sets);
   for (const g of GROUPS) {
     const shelf = h("div", "shelf", `<h3>${g}</h3>`), cards = h("div", "cards");
-    for (const l of LESSONS.map((x) => under(x, s.physics))) {
+    for (const l of LESSONS) {
       if (l.group !== g) continue;
       const on = s.picked.has(l.id), card = h("div", `lesson${on ? " on" : ""}${done.has(l.id) ? " done" : ""}`);
       const go = button("open", `<img src="${at(`/lessons/${l.id}.webp`)}" alt="" width="480" height="270" loading="lazy" decoding="async"><b>${l.name}${l.flow ? "<i>Flow</i>" : ""}</b><span>${l.blurb}</span>`, () => s.play([l.id]));

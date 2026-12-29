@@ -8,11 +8,11 @@ import { loadMap } from "../src/world/build";
 import { shutIn, trapped } from "../tools/trapped";
 
 setDefaultTimeout(120_000);
-/** Holds forward, sprint and jump at a wall two metres off, on a floor with `build` on it, and says how it went. */
+/** Runs at a wall two metres off, holding jump and pressing it once you're near, on a floor with `build` on it, and says how it went. */
 function climb(build: (k: Kit) => void, s = 1.5) {
-  const k = new Kit(); k.slab("cobble", -20, 20, -1, 0, -20, 20); build(k); const world = new Collision(k.soup), p = new Player(world, "current"), down = new Set<Action>(["forward", "sprint", "jump"]), hit = new Set<Action>(["jump"]);
+  const k = new Kit(); k.slab("cobble", -20, 20, -1, 0, -20, 20); build(k); const world = new Collision(k.soup), p = new Player(world), down = new Set<Action>(["forward", "sprint", "jump"]), hit = new Set<Action>();
   const pad = { down, take: (a: Action) => hit.delete(a), axis: (n: Action, q: Action) => (down.has(q) ? 1 : 0) - (down.has(n) ? 1 : 0) } as unknown as Input; p.spawn(new THREE.Vector3(0, 0, 0), 0);
-  let through = 0, top = 0, mantled = false; const was = new THREE.Vector3(), now = new THREE.Vector3(); for (let t = 0; t < s; t += 1 / 60) { was.copy(p.pos).setY(p.pos.y + 0.5); p.update(1 / 60, pad, 0, 1); if (p.move.at === "mantle") mantled = true; if (world.crossed(was, now.copy(p.pos).setY(p.pos.y + 0.5))) through++; top = Math.max(top, p.pos.y); }
+  let through = 0, top = 0, mantled = false; const was = new THREE.Vector3(), now = new THREE.Vector3(); for (let t = 0; t < s; t += 1 / 60) { if (p.pos.z < -0.8) hit.add("jump"); was.copy(p.pos).setY(p.pos.y + 0.5); p.update(1 / 60, pad, 0, 1); if (p.move.at === "mantle") mantled = true; if (world.crossed(was, now.copy(p.pos).setY(p.pos.y + 0.5))) through++; top = Math.max(top, p.pos.y); }
   return { p, world, through, top, mantled };
 }
 

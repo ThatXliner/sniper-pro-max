@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { ACTIONS, DEFAULT_KEYS, keyName, keysFrom, type Action } from "../src/engine/keys";
 import { CHARACTERS } from "../src/game/characters";
-import { PHYSICS, type Legs, type Tool } from "../src/game/config";
+import type { Legs, Tool } from "../src/game/config";
 import { PAGES, say, TABS, type Ctx } from "../src/ui/howto";
 
 const key = (a: Action) => keyName(keysFrom()[a][0]);
 /** Every way the settings can change what the page says. */
-const ctxs: Ctx[] = [false, true].flatMap((stamina) => [false, true].flatMap((toggleAds) => (["classic", "flow"] as Legs[]).flatMap((legs) => PHYSICS.flatMap((physics) => CHARACTERS.map((c) => ({ key, legs, stamina, toggleAds, tool: c.tool as Tool, physics }))))));
+const ctxs: Ctx[] = [false, true].flatMap((stamina) => [false, true].flatMap((toggleAds) => (["classic", "flow"] as Legs[]).flatMap((legs) => CHARACTERS.map((c) => ({ key, legs, stamina, toggleAds, tool: c.tool as Tool })))));
 const lines = (c: Ctx) => TABS.flatMap((t) => PAGES[t.id].flatMap((g) => [g.title, g.note?.(c) ?? "", ...g.entries.flatMap((e) => [e.title, e.text(c)])]));
 
 test("every key a line names is an action that has a key out of the box", () => {

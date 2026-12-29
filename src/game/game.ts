@@ -62,7 +62,7 @@ import { Score, type Award } from "./score";
 import { Shade, Shades } from "./shade";
 import { blinds, caught, inkOf, HOP, SHOVE, thrower } from "./throws";
 import { GRACE, RULES, SEATS, settled, type Down } from "../net/protocol";
-import { legsOf, strike, LIVE_PHYSICS } from "../net/rules";
+import { legsOf, strike } from "../net/rules";
 import { Live, type Stage } from "../net/live";
 import { Search, type Found } from "../net/search";
 import { Tethers } from "./tether";
@@ -376,7 +376,7 @@ export class Game {
       const people = this.watch ? [] : [this.self], box = this.mode === "sandbox" ? s.sandbox : this.mode === "tutorial" ? { ...DRILL } : null, squad = this.squad = new Squad(w.def, w.collision, this.nav, skill, () => people, this.bullets, hooks, rig, this.watch ? [SEATS, SEATS] : box ? [0, box.bots] : this.warm ? [0, 1] : [SEATS - 1, SEATS], this.watch ? "nobody" : "one side");
       if (box) { this.sandbox = new Sandbox(box, w.collision, this.nav, squad, this.spots, w.def.id, (b) => { b.rig.setVisible(false); spare[1].push(b.rig); }); this.scene.add(this.sandbox.group); this.hud.root.classList.add("sandbox"); if (this.mode === "tutorial") this.guide(); }
     }
-    this.physics(); this.player.onEvent = (ev, p) => this.onMove(ev, p);
+    this.fitLegs(); this.player.onEvent = (ev, p) => this.onMove(ev, p);
     if (!this.watch) this.spawn(true); this.setPhase("playing"); this.audio.playMusic(`music_${w.def.sound.music}`); this.outdoors();
     const who = characterOf(s.tool), k = (a: Action) => `<kbd>${this.key(a)}</kbd>`;
     this.hud.tip(this.search || this.tutorial || this.watch ? [] : this.sandbox ? TIPS : [...(this.primary.side ? [`${k("sight")} swaps between your main and backup sight, even while aiming`] : []), ...(unscopes(this.primary, true) ? [`Working the bolt knocks you out of the scope. Hold ${k("ads")} to come back in, or fit a straight-pull bolt in the loadout`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} drops you flat. Press it near the top of a jump to go higher`, ...(blastOf(this.primary) ? [`${k("barrels")} fires both barrels of the ${this.primary.name} at once. It kicks like a mule and leaves you reloading`] : []), ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("loadout")} picks another gun for your next spawn`, this.loadout.nade === "drink" ? `${k("nade")} drinks your energy drink, ${k("smoke")} throws smoke` : `${k("nade")} ${PACKS[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut, or hold it to keep the knife out`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
@@ -475,19 +475,19 @@ export class Game {
   /** Reads the score off the server, with your side first. */
   private standing() { const l = this.live; if (!l) return; this.you = l.score[l.side]; this.them = l.score[l.side ? 0 : 1]; this.clock = l.clock; }
   /** Back into the match. `fresh` gives up the life you paused in for a new one, with whatever you've picked, and counts as a death. Without it a live game puts you at a spawn, because pausing took you off the field. If you were dead when you paused you still are, and come back when you like. */
-  resume(fresh = false) { this.kept?.(); if (!this.wait.out) { if (fresh) this.giveUp(); else if (this.live) this.spawn(); else if (this.sandbox) this.refit(); } this.physics(); this.hold(); this.reel.carryOn(!!this.live); this.setPhase("playing"); if (!this.self.alive && !this.fly.on && !this.watch) this.offer(true); }
+  resume(fresh = false) { this.kept?.(); if (!this.wait.out) { if (fresh) this.giveUp(); else if (this.live) this.spawn(); else if (this.sandbox) this.refit(); } this.fitLegs(); this.hold(); this.reel.carryOn(!!this.live); this.setPhase("playing"); if (!this.self.alive && !this.fly.on && !this.watch) this.offer(true); }
   /** You're in the middle of a life, even if pausing took you off a live field. */
   get living() { return !this.watch && !this.wait.out; }
   /** Below this you've fallen out of the map: 12 m down, or further on a map dug deeper than that, like the bottom of a mine. */
   private get under() { return this.world ? below(this.world.def) : -12; }
   private giveUp() { this.live?.respawn(); this.self.hp = 0; this.self.credit.settle(this.self, this.self); this.die(this.self, "Respawn", false, 0, "<b>Respawning</b>"); }
   /** Your legs and how hard the world pulls on you: yours, unless a private room says otherwise. */
-  private physics() { const r = this.live?.rules, legs = this.tutorial?.legs ?? (r && legsOf(r)) ?? this.settings.legs; this.player.legs = legs; this.player.physics = this.tutorial?.physics ?? (this.live ? LIVE_PHYSICS : this.settings.physics); this.player.gravity = (r?.gravity ?? 100) / 100; if (this.squad instanceof Squad) { this.squad.legs = legs; this.squad.physics = this.player.physics; } }
+  private fitLegs() { const r = this.live?.rules, legs = this.tutorial?.legs ?? (r && legsOf(r)) ?? this.settings.legs; this.player.legs = legs; this.player.gravity = (r?.gravity ?? 100) / 100; if (this.squad instanceof Squad) this.squad.legs = legs; }
   /** The sandbox is over, and takes its marker and its switches with it. */
   private shutBox() { this.sandbox?.group.removeFromParent(); this.sandbox = null; this.tutorial = null; this.hud.coach(null); this.hud.root.classList.remove("sandbox"); }
   /** Starts the run the menu picked at its first lesson. */
   private guide() {
-    const t = this.tutorial = new Tutorial(this.run!, this.settings.physics); t.onGo = (_, move) => this.lesson(move);
+    const t = this.tutorial = new Tutorial(this.run!); t.onGo = (_, move) => this.lesson(move);
     t.onTry = () => this.audio.play("ready", { bus: "ui" });
     t.onPass = (l, last) => { this.audio.play(last ? "levelup" : "ready", { bus: "ui" }); const s = this.settings; if (!s.lessons.includes(l.id)) { s.lessons = [...s.lessons, l.id]; saveSettings(s); } };
     // the last one done, back to the gallery to pick more
@@ -496,7 +496,7 @@ export class Game {
   /** Gets the tutorial's lesson ready: its spot, its targets, your legs and gun for it, and you on the spot when `move`. */
   private lesson(move: boolean) {
     const t = this.tutorial!, b = this.sandbox!, { at, yaw } = t.stand; b.mark(new THREE.Vector3(...at), yaw); b.crowd(0); for (const p of t.lesson.targets ?? []) b.stand(new THREE.Vector3(...p), FACING_LINE);
-    this.physics(); this.refit(); if (move) { this.gadgets.rest(); b.back(this.player); this.shake = this.drop = 0; }
+    this.fitLegs(); this.refit(); if (move) { this.gadgets.rest(); b.back(this.player); this.shake = this.drop = 0; }
   }
   /** How you are this frame, for the tutorial to judge. */
   private seen(dt: number): Seen { const a = this.act; return { p: this.player, held: (k) => this.input.down.has(k), ads: this.ads, aimed: this.adsHeld, dt, reload: a.kind === "reload" ? { t: a.t, seat: loads(this.rifle).seat } : null }; }
