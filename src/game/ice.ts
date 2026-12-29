@@ -41,17 +41,28 @@ const CLEAR = /* glsl */ `
     /* metres to the rim: the open ends, the sides of a gap, the foot and the crest. A line drawn there is kept a couple of dots wide, so from afar the wall still has an outline */
     float dot1 = length( fwidth( p ) ), toEnd = joined > 0.5 || top > 0.5 ? 9.0 : side > 0.5 ? 0.0 : ( 0.5 - abs( x ) ) * vWide, toRim = min( toEnd, min( up, under ) ), away = smoothstep( 4.0, 14.0, length( eye ) );
     float line = smoothstep( max( 0.035, 3.0 * dot1 ), 0.0, toRim ) * away;
-    /* like a thick rounded rim: the middle is plain air to aim through, and the band at the rim shows what lies just past it, as the rim of a lens would, red and blue a little apart.
-       It's last frame's picture, which has this ice in it, so it only ever looks past the rim: drawn from its own picture, the ice would feed on itself */
-    float band = max( 0.3, 7.0 * dot1 );
+    /* a thick slab with a rounded rim. Its middle is where you aim, so nothing in it is moved: it's milky ice, cloudier in drifts and toward the rim, and cool blue so it reads as a wall at any range.
+       The rim is a lens: a band along it shows what lies past the edge, mirrored, blown up at the very edge and squeezed further in, red and blue pulled apart. That's last frame's picture, which has this ice in it,
+       so the band only ever looks past the rim, and not even there where it finds ice: the ice leaves its mark in that picture's alpha. Drawn from its own picture, the ice would feed on itself */
+    float band = clamp( 12.0 * dot1, 0.55, 0.75 ), lens = 0.0;
     if ( toRim < band && top + side < 0.5 ) { float s = toRim / band, eEnd = pow( max( 1.0 - toEnd / band, 0.0 ), 2.0 ), eFoot = pow( max( 1.0 - up / band, 0.0 ), 2.0 ), eTop = pow( max( 1.0 - under / band, 0.0 ), 2.0 );
-      vec3 past = sign( x ) * vAlong * eEnd + vec3( 0.0, eTop - eFoot, 0.0 ); float reach = toRim + max( 0.04, 2.5 * dot1 ), deep = 1.4 * toRim;
-      if ( dot( past, past ) > 1e-4 ) { past = normalize( past ); vec4 r = uSeenFrom * vec4( p + past * ( reach + deep * 0.85 ), 1.0 ), g = uSeenFrom * vec4( p + past * ( reach + deep ), 1.0 ), b = uSeenFrom * vec4( p + past * ( reach + deep * 1.15 ), 1.0 );
+      vec3 past = sign( x ) * vAlong * eEnd + vec3( 0.0, eTop - eFoot, 0.0 ); lens = 1.0 - smoothstep( 0.72, 1.0, s );
+      if ( dot( past, past ) > 1e-4 ) { past = normalize( past );
+        /* red and blue are what the rim shows a couple of dots further in and further out, so they part by a couple of dots wherever it is, however much the lens has blown it up */
+        vec3 k = clamp( s + vec3( -1.0, 0.0, 1.0 ) * ( 1.0 + 1.5 * s ) * dot1 / band, 0.0, 1.0 ), reach = band * ( k + 0.02 + 0.3 * k + k * k );
+        vec4 r = uSeenFrom * vec4( p + past * reach.x, 1.0 ), g = uSeenFrom * vec4( p + past * reach.y, 1.0 ), b = uSeenFrom * vec4( p + past * reach.z, 1.0 );
         if ( r.w > 0.0 && b.w > 0.0 ) { vec2 ur = r.xy / r.w * 0.5 + 0.5, ug = g.xy / g.w * 0.5 + 0.5, ub = b.xy / b.w * 0.5 + 0.5, edge = min( min( ur, ub ), 1.0 - max( ur, ub ) );
-          iceBend = vec4( textureLod( uSeen, ur, 0.0 ).r, textureLod( uSeen, ug, 0.0 ).g, textureLod( uSeen, ub, 0.0 ).b, pow( 1.0 - s, 2.0 ) * smoothstep( 0.0, 0.02, min( edge.x, edge.y ) ) ); } }
-      iceGlint = smoothstep( max( 0.025, 1.2 * dot1 ), 0.0, toRim ) * ( 0.55 + 0.45 * max( eTop, eEnd ) ); }
-    diffuseColor.rgb = mix( mix( vec3( 0.8, 0.9, 0.98 ), vec3( 0.95, 0.98, 1.0 ), iceFrost ), vec3( 0.5, 0.75, 1.0 ), line );
-    diffuseColor.a = mix( clamp( 0.03 + 0.06 * far + iceFrost * ( 0.16 + 0.55 * fine ) * ( 1.0 + 0.5 * away ) + line * 0.7 + lines + rim * 0.1, 0.0, 1.0 ), 0.45 + 0.3 * fine, top ); }`;
+          vec4 sr = textureLod( uSeen, ur, 0.0 ), sg = textureLod( uSeen, ug, 0.0 ), sb = textureLod( uSeen, ub, 0.0 );
+          iceBend = vec4( min( vec3( sr.r, sg.g, sb.b ), vec3( 2.5 ) ) * vec3( 0.94, 1.0, 1.08 ) * mix( 1.18, 0.9, s ), 0.92 * lens * smoothstep( 0.0, 0.02, min( edge.x, edge.y ) ) * smoothstep( 0.6, 0.95, min( sg.a, min( sr.a, sb.a ) ) ) ); } }
+      /* a bright line at the very edge and a fainter one where the rim rounds off into the flat */
+      iceGlint = smoothstep( max( 0.03, 1.4 * dot1 ), 0.0, toRim ) * ( 0.6 + 0.4 * max( eTop, eEnd ) ) + 0.3 * ( 1.0 - away ) * smoothstep( max( 0.02, 1.2 * dot1 ), 0.0, abs( toRim - 0.86 * band ) ); }
+    float milk = 0.0;
+    if ( top + side < 0.5 ) { float drift = spmNoise( vec3( uv.x * 1.3, uv.y * 0.55, 7.0 ) ) * 0.65 + spmNoise( vec3( uv.x * 3.7, uv.y * 1.9, 3.0 ) ) * 0.35;
+      milk = ( 0.22 + 0.14 * drift + 0.08 * smoothstep( 2.0 * band, band, toRim ) ) * ( 1.0 - 0.3 * lens ); }
+    diffuseColor.rgb = mix( mix( vec3( 0.66, 0.84, 1.0 ), vec3( 0.95, 0.98, 1.0 ), iceFrost ), vec3( 0.5, 0.75, 1.0 ), line );
+    diffuseColor.a = mix( clamp( milk + 0.08 * far + iceFrost * ( 0.16 + 0.55 * fine ) * ( 1.0 + 0.5 * away ) + line * 0.7 + lines + rim * 0.1, 0.0, 1.0 ), 0.45 + 0.3 * fine, top ); }`;
+/** Blends like any premultiplied sheet, but zeroes the picture's alpha wherever it's drawn, so whatever reads that picture next frame can tell the ice from what's behind it. */
+const MARKS = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.ZeroFactor } as const;
 /** Lets a material read `vJoin` and `vTall`, roughens it where it's frosted, and lets what shines off it show however clear it is. */
 function sheet(m: THREE.MeshStandardMaterial) {
   const base = m.onBeforeCompile, key = m.customProgramCacheKey();
@@ -93,7 +104,7 @@ export class Ice {
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private c = new THREE.Color(); private a = new THREE.Vector3(); private b = new THREE.Vector3(); private x = new THREE.Vector3(); private z = new THREE.Vector3();
   constructor() {
     const geo = slab(), ice = lit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.16, metalness: 0, emissive: 0x2c6f9e, emissiveIntensity: 0.5 }), "prop", { extraFragment: VEINS });
-    const glass = sheet(lit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0, emissive: 0x2c6f9e, emissiveIntensity: 0.25, transparent: true, premultipliedAlpha: true, depthWrite: false }), "prop", { extraFragment: CLEAR }));
+    const glass = sheet(lit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0, emissive: 0x2c6f9e, emissiveIntensity: 0.25, transparent: true, premultipliedAlpha: true, depthWrite: false, ...MARKS }), "prop", { extraFragment: CLEAR }));
     const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0); quad.setAttribute("aBody", this.body); quad.setAttribute("aSoft", this.soft);
     const pane = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0); pane.setAttribute("aJoin", this.join);
     this.solid = new THREE.InstancedMesh(geo, ice, MOST); this.clear = new THREE.InstancedMesh(pane, glass, MOST); this.shapes = new THREE.InstancedMesh(quad, shapeMaterial(), MOST); this.ghost = new THREE.InstancedMesh(geo, this.glow, WALL.parts); this.solid.layers.enable(LAYER.dynShadow); this.ghost.renderOrder = 4;

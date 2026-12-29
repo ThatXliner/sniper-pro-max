@@ -7,6 +7,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { KNIVES, RIFLES, clipFed, partsFor, partsOf, weaponOf, type Fitted, type Held, type NadeId, type Tool } from "./config";
 import { FLAME, GRIP } from "./handling";
 import type { HeldModel } from "./rig";
+import { LEGS, SHAPES, hinge, shapesIn, showLegs, standLegs } from "./bipod";
 
 type Mats = Record<string, THREE.MeshStandardMaterial>;
 
@@ -63,7 +64,7 @@ function dress(root: THREE.Object3D, kind: LitKind, paint = 0x4a4f45, visor = 0x
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const n = (o.material as THREE.Material).name;
-    mats[n] ??= gearMaterial(n, kind, paint, visor, vest);
+    mats[n] ??= Object.assign(gearMaterial(n, kind, paint, visor, vest), { userData: { gear: n } });
     o.material = mats[n]!;
     o.frustumCulled = false;
     if (kind === "actor") o.layers.enable(LAYER.dynShadow);
@@ -80,6 +81,8 @@ export interface GunModel {
   laser?: THREE.Vector3 | null;
   /** aiming point of the extra sight, if it has one, and how far it leans over to the right: `LEAN` for a side sight, 0 for one on top */
   side?: THREE.Vector3 | null; lean?: number;
+  /** a bipod's legs, each turning about its knuckle: see `standLegs` */
+  legs?: THREE.Object3D[] | null;
   /** the pin a break-action's barrels drop about, in gun space */
   hinge?: THREE.Vector3 | null;
   /** the parts of a gun you load one round at a time */
@@ -220,11 +223,13 @@ function irons(g: GunModel, like: THREE.Object3D, m: { rail: [y: number, z: numb
   // the eye sits well back from the notch, as far as it would be from a real rear sight out on the barrel, so it frames the post instead of filling the screen
   g.at.sight.set(0, y, rear + 0.26);
 }
+/** Gives every mesh under `parts` the first material made for the same thing among them, so a part built in pieces is drawn as one once flattened. */
+function share(parts: THREE.Object3D[]) { const by = new Map<string, THREE.Material>(); for (const o of parts) o.traverse((m) => { if (!(m instanceof THREE.Mesh)) return; const mat = m.material as THREE.Material, key = mat.userData.gear as string | undefined, had = key === undefined ? undefined : by.get(key); if (had) m.material = had; else if (key !== undefined) by.set(key, mat); }); }
 /** Bolts the chosen parts onto a rifle and moves its aiming point and muzzle to match. */
 export async function fit(g: GunModel, model: string, parts: Fitted) {
   const gear = await loadGear(g.kind), m = MOUNT[model], base = (g.root.userData.stock ??= { muzzle: g.at.muzzle.clone(), sight: g.at.sight.clone(), fore: g.at.fore.clone() }) as Pick<GunModel["at"], "muzzle" | "sight" | "fore">;
   for (const o of (g.root.userData.parts ?? []) as THREE.Object3D[]) o.removeFromParent();
-  g.at.muzzle.copy(base.muzzle); g.at.sight.copy(base.sight); g.at.fore.copy(base.fore); g.laser = g.side = null; g.lean = 0; if (g.mag) g.mag.scale.setScalar(1);
+  g.at.muzzle.copy(base.muzzle); g.at.sight.copy(base.sight); g.at.fore.copy(base.fore); g.laser = g.side = null; g.legs = null; g.lean = 0; if (g.mag) g.mag.scale.setScalar(1);
   const on: THREE.Object3D[] = (g.root.userData.parts = []), put = (n: string, x: number, y: number, z: number, k = 1) => { const o = gear.take(n); o.position.set(x, y, z); o.scale.setScalar(k); g.root.add(o); on.push(o); return o; };
   const gun = RIFLES.find((r) => r.model === model), chosen = m ? (gun ? partsFor(gun, parts) : partsOf(parts)) : [], has = (id: string) => chosen.some((p) => p.id === id);
   const bare = !chosen.some((p) => p.slot === "optic"), post = g.root.getObjectByName("front"); if (g.scope) g.scope.visible = bare; if (post) post.visible = bare || has("irons"); if (g.flint?.irons) g.flint.irons.visible = !has("noirons"); if (!m) return;
@@ -233,7 +238,7 @@ export async function fit(g: GunModel, model: string, parts: Fitted) {
     else if (p.slot === "optic" && p.id !== "noirons") { const [y, z] = m.rail, at = z - (p.id === "longscope" ? 0.07 : 0); put(p.id, 0, y, at); if (p.id === "reddot") put("reddot_glass", 0, y, at); g.at.sight.copy(gear.mark(`${p.id}_sight`)).add(new THREE.Vector3(0, y, at + (p.id === "reddot" ? 0.09 : 0))); }
     if (p.alt === "side") { const at = new THREE.Vector3(0, m.rail[0], m.rail[1] - AHEAD), on = (n: string) => (put(n, at.x, at.y, at.z).rotation.z = -LEAN); on(p.id); if (p.id === "sidedot") on("sidedot_glass"); g.lean = LEAN; g.side = gear.mark(`${p.id}_sight`).applyAxisAngle(new THREE.Vector3(0, 0, 1), -LEAN).add(at); if (p.id === "sidedot") g.side.z += 0.09; }
     if (p.slot === "muzzle") { const back = p.id === "suppressor" ? 0.012 : 0.03; put(p.id, base.muzzle.x, base.muzzle.y, base.muzzle.z + back, m.bore); g.at.muzzle.z += back - (p.id === "suppressor" ? 0.2 : 0.078) * (m.bore ?? 1); }
-    if (p.slot === "under" && !p.alt) { const node = model === "musket" && p.id === "laser" ? "musket_laser" : p.id; put(node, 0, m.under[0], m.under[1]); if (p.id === "laser") g.laser = gear.mark(`${node}_eye`).add(new THREE.Vector3(0, ...m.under)); }
+    if (p.slot === "under" && !p.alt) { const node = model === "musket" && p.id === "laser" ? "musket_laser" : p.id; const it = put(node, 0, m.under[0], m.under[1]); if (p.id === "bipod") g.legs = LEGS.map((n) => { const o = gear.take(n); o.position.copy(gear.mark(n)).add(new THREE.Vector3(0, ...m.under)); hinge(o); g.root.add(o); on.push(o); return o; }), share([it, ...g.legs]); if (p.id === "laser") g.laser = gear.mark(`${node}_eye`).add(new THREE.Vector3(0, ...m.under)); }
   }
   if (model === "bolt_action_rifle_7_62") { /* a box if you fitted one, or else five on a strip that only shows on its way in */ if (g.mag) { const box = !clipFed(gun!, parts), o = gear.take(box ? "mosin_mag" : "mosin_clip"); if (box) o.position.set(0, 0.002, -0.115); else { o.position.set(0, 0.034, -0.03); o.rotation.x = -Math.PI / 2; } g.mag.add(o); on.push(o); g.mag.visible = box; g.mag.userData.shy = !box; } return; }
   if (model === "ppsh") { if (g.mag) { const k = has("extended") ? 1.2 : has("quickmag") ? 0.8 : 1; g.mag.scale.set(k, k, 1); } return; }
@@ -312,10 +317,16 @@ export async function heldModel(h: Held, kind: LitKind = "actor"): Promise<HeldM
       const gear = await loadGear(kind), whole = flatten(gear.take(r.id)), root = r.blade?.breaks ? new THREE.Group().add(Object.assign(whole, { name: "whole" }), Object.assign(flatten(gear.take(`${r.id}_broken`)), { name: "neck", visible: false })) : whole;
       return { root, grip: "blade", butt: 0, fore: new THREE.Vector3(), muzzle: new THREE.Vector3(0, 0.2, 0), gun: r };
     }
-    const g = await loadGun(r.model, h.paint, kind); await fit(g, r.model, h.parts); const load = loading(g, kind), root = flatten(g.root); if (load) root.add(...load.parts);
+    const g = await loadGun(r.model, h.paint, kind); await fit(g, r.model, h.parts); const load = loading(g, kind), root = g.legs ? bipod(g, g.legs) : flatten(g.root); if (load) root.add(...load.parts);
     return { root, grip: r.handgun ? "pistol" : "long", butt: new THREE.Box3().setFromObject(root).max.z, fore: g.at.fore, muzzle: g.at.muzzle, feed: load?.feed, gun: r };
   })()));
   const { root, ...rest } = await m; return { ...rest, root: root.clone(true) };
+}
+/** A gun with a bipod as other people see it, in the shapes `showLegs` picks between, with its legs folded. */
+function bipod(g: GunModel, legs: THREE.Object3D[]): THREE.Group {
+  const shape = (name: string) => Object.assign(flatten(g.root), { name }), down = (standLegs(legs, 1), shape(SHAPES.down)), up = (standLegs(legs, 0), shape(SHAPES.up));
+  const apart = legs.map((o) => { o.quaternion.identity(); const p = piece(o, o.position, o.name); p.userData.fold = o.userData.fold; return p; }), moving = shape(SHAPES.moving), root = new THREE.Group().add(up, down, moving, ...apart);
+  showLegs(shapesIn(root)!, 0); return root;
 }
 /** `o` as one mesh per material, turning about `about` in the gun's own space, and named. */
 function piece(o: THREE.Object3D, about: THREE.Vector3, name: string): THREE.Group {

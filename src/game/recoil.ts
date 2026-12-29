@@ -36,6 +36,8 @@ export const loose = (r: Rifle) => r.hipSpread * STILL + (r.flint?.wander ?? 0);
 export const AIMED = 0.3;
 /** How far up the sight has to be for a shot to go true: AIMED, or the moment it starts up with a bipod braced, since a rested rifle is already lined up. */
 export const trueFrom = (braced: boolean) => (braced ? 0 : AIMED);
+/** How far the gun has swung onto the line of the shot, 0 to 1, with the sight `ads` of the way up: all the way by the time a shot goes true, so the rest of the raise only brings the sight up to the eye. A braced rifle is on the line already. For looks only. */
+export const lineUp = (ads: number, braced = false) => (braced ? 1 : THREE.MathUtils.smoothstep(ads, 0, trueFrom(false)));
 /** Whether a shot with the sight `ads` of the way up goes where the sight looks. */
 export const aimed = (ads: number, braced = false) => ads > trueFrom(braced);
 /** What anybody's body is doing, as far as their gun cares. */

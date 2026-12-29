@@ -26,6 +26,7 @@ import type { Move, Player } from "./player";
 import { Punch, type Blow } from "./punch";
 import { crossings, headed, passages, reached, under, veil, FADE, type Passage, type Theirs, type Trip } from "./passage";
 import { Powder } from "./powder";
+import { bracedIn } from "./bipod";
 import { Rig, type HeldModel } from "./rig";
 import { Shade, Shades, fade } from "./shade";
 import { LIFE, Smoke } from "./smoke";
@@ -166,7 +167,7 @@ export class Replay {
       let w = this.manners[i]; if (!w || w.life !== a.life || t < w.t) this.manners[i] = w = { life: a.life, t, it: new Manner() }; const m = w.it, vel = v(mix("vx"), mix("vy"), mix("vz")), crouch = mix("crouch"), air = mix("air"), recoil = mix("recoil"), gun = this.guns.get(`${i} ${this.inHand[i]}`)?.gun; w.t = t;
       m.step(dt, { vel, crouch, air, recoil }, gun ?? BARE);
       const pos = v(mix("x"), mix("y"), mix("z")), shape = this.shapeOf(i, r); shape.pos.copy(pos); this.standing.push(shape); this.stirs.follow(i, pos, vel);
-      r.pose({ dt, pos, yaw: turned, pitch: clamp(mix("pitch"), -0.9, 0.9), vel, phase: stride, crouch: crouch * (1 - m.slide), slide: m.slide, dive: mix("dive"), prone: mix("prone"), tilt: mix("tilt"), climb: mix("climb"), reach: mix("climb"), rope: a.edge ? grip(v(mix("edgeX"), mix("edgeY"), mix("edgeZ")), turned) : undefined, aim: mix("aim"), recoil, air, flinch: mix("flinch"), act: DOING[a.act], at: u && b!.act === a.act && b!.at >= a.at ? mix("at") : a.at });
+      r.pose({ dt, pos, yaw: turned, pitch: clamp(mix("pitch"), -0.9, 0.9), vel, phase: stride, crouch: crouch * (1 - m.slide), slide: m.slide, dive: mix("dive"), prone: mix("prone"), tilt: mix("tilt"), climb: mix("climb"), reach: mix("climb"), rope: a.edge ? grip(v(mix("edgeX"), mix("edgeY"), mix("edgeZ")), turned) : undefined, aim: mix("aim"), recoil, air, flinch: mix("flinch"), braced: bracedIn(vel, crouch * (1 - m.slide) > 0.5, air, m.slide), act: DOING[a.act], at: u && b!.act === a.act && b!.at >= a.at ? mix("at") : a.at });
     }
     for (const [i, r] of this.rigs.entries()) { const p = under(this.theirs.filter((q) => q.rig === i), t), at = p && r.root.visible ? tripOf(p, t) : null; /* through your own eyes you couldn't see where they were headed */ if (at && at.s < FADE && this.view === "eyes") at.to.y = -500; this.shades.show(r, at, story.bodies.get(i)?.[Math.max(0, last(story.bodies.get(i)!, t))]?.y); }
   }

@@ -2,7 +2,9 @@ import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { Collision } from "../engine/world";
 import type { Rifle } from "./config";
+import { lowerLegs, shapesIn, showLegs, type Shapes } from "./bipod";
 import { Gait, type Foot } from "./gait";
+import { lineUp } from "./recoil";
 import { SWIG } from "./melee";
 import { BELLY, job, work, type Hand, type Job, type Load, type Prop } from "./handling";
 import type { Act } from "./manner";
@@ -48,6 +50,7 @@ export interface PoseInput {
   /** world velocity */
   vel: THREE.Vector3; crouch: number; aim: number; recoil: number; air: number; flinch: number;
   /** 0 to 1: down on one hip with the legs out in front */ slide?: number; /** 0 to 1: flat out through the air */ dive?: number; /** 0 to 1: lying flat on the floor */ prone?: number; /** radians the whole body leans to its left, along a wall */ tilt?: number; /** 0 to 1: tipped forward over a ledge, on that hand */ climb?: number; /** where it was in its stride, 0 to 1, when that was written down */ phase?: number; /** 0 to 1: the left arm up to `rope`, a hook's end or a ledge */ reach?: number; rope?: THREE.Vector3;
+  /** a bipod on the gun is down, so its legs swing down to stand */ braced?: boolean;
   /** what the hands are doing, how far through it they are and, for a slash, which one it is */ act?: Act; at?: number; n?: number; /** a bottle in the hand is down to its jagged neck */ broken?: boolean;
 }
 
@@ -116,7 +119,8 @@ export class Rig {
 
   /** Swaps what the hands hold. */
   get holding(): HeldModel | null { const root = this.gun.children[0]; return root ? { ...this.held, root } : null; }
-  take(m: HeldModel) { this.gun.clear(); this.gun.add(m.root); this.held = m; const whole = m.root.getObjectByName("whole"), neck = m.root.getObjectByName("neck"); this.glass = whole && neck ? { whole, neck } : null; this.kit = Object.fromEntries(KIT.map((n) => [n, m.root.getObjectByName(n)]).filter(([, o]) => o)); }
+  take(m: HeldModel) { this.gun.clear(); this.gun.add(m.root); this.held = m; const whole = m.root.getObjectByName("whole"), neck = m.root.getObjectByName("neck"); this.glass = whole && neck ? { whole, neck } : null; this.kit = Object.fromEntries(KIT.map((n) => [n, m.root.getObjectByName(n)]).filter(([, o]) => o)); this.bipod = shapesIn(m.root); if (this.bipod) showLegs(this.bipod, this.down); }
+  /** a bipod, if the gun has one, and how far down its legs are */ private bipod: Shapes | null = null; private down = 0;
   /** what a silly gun's reload shows, by name, if it has any */ private kit: Partial<Record<(typeof KIT)[number], THREE.Object3D>> = {};
   /** a bottle, whole and broken */ private glass: { whole: THREE.Object3D; neck: THREE.Object3D } | null = null; /** its neck in the air, thrown away */ private flung: { o: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number } | null = null; private swig = -1;
   /** Stands exactly as another one does. */
@@ -127,7 +131,7 @@ export class Rig {
 
   readonly gait = new Gait(); private posed = false; private was = V(); private sag = 0; private gunAt = V(); private gunQ = new THREE.Quaternion(); /** the way the right hand runs into its fist, as the body sees it */ private grip = new THREE.Vector3(0, 0, -1); private busy = job(); private bend = [new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, -1)] as const;
   pose(p: PoseInput) {
-    const fresh = p.dt === Infinity || !!this.rag || !this.posed || this.was.distanceToSquared(p.pos) > 6, dt = fresh ? 0 : p.dt, { j, rest, gait } = this, r = gait.row; this.rag = null; this.posed = true; this.was.copy(p.pos); gait.update(p, dt, fresh);
+    const fresh = p.dt === Infinity || !!this.rag || !this.posed || this.was.distanceToSquared(p.pos) > 6, dt = fresh ? 0 : p.dt, { j, rest, gait } = this, r = gait.row; this.rag = null; this.posed = true; this.was.copy(p.pos); gait.update(p, dt, fresh); if (this.bipod) { const was = this.down; this.down = fresh ? +!!p.braced : lowerLegs(was, !!p.braced, dt); if (this.down !== was || fresh) showLegs(this.bipod, this.down); }
     const { aim } = p, knock = push.copy(this.shove), hard = min(1, knock.length()), flinch = p.flinch * (1 - hard), { air, slide, tilt, crouch } = gait.in, /* flat out, in the air or on the floor */ dive = max(gait.in.dive, gait.in.prone), sp = gait.go.length(), free = max(dive, min(1, slide + air * 0.8)), on = 1 - max(dive, min(1, slide + air)), k = (rate: number) => (fresh ? 1 : 1 - Math.exp(-rate * dt)); Y.setFromAxisAngle(up, p.yaw); knock.applyQuaternion(q1.copy(Y).invert());
 
     // ---- hips, back and head: the recorded motion, leaning into whatever the speed is doing
@@ -196,7 +200,7 @@ export class Rig {
   private hold(p: PoseInput, dt: number, fresh: boolean, sp: number) {
     const { j, len, busy, held: { grip, butt, fore } } = this, aim = p.aim * (1 - busy.move), { air, slide, prone } = this.gait.in, dive = max(this.gait.in.dive, prone), r = this.gait.row, rush = max(smooth(3, 5.4, sp), min(1, air + slide + prone)) * (1 - aim), arm = (len.upperArmL! + len.foreArmL!) * 0.985, { shL, shR, wrL, wrR } = j;
     const aimed = to.set(0, sin(p.pitch), -cos(p.pitch)); if (p.recoil) aimed.y += p.recoil * 0.035;
-    if (grip === "blade") dir.set(0, 0.72, -0.7); else { dir.set(grip === "pistol" ? -0.2 : -0.5, grip === "pistol" ? -0.75 : -0.42, -0.75).normalize(); if (rush) { a1.set(-0.62, 0.52, -0.6).lerp(a2.set(-0.3, 0.3, -0.9), slide).lerp(a2.set(-0.12, 1, -0.2), dive).normalize().applyQuaternion(chestQ); if (grip === "pistol") a1.set(-0.12, -0.25, -0.96).applyQuaternion(chestQ); dir.lerp(a1, rush).normalize(); } dir.lerp(aimed, aim).normalize(); } if (busy.move && grip !== "blade") dir.lerp(a1.copy(busy.dir).applyQuaternion(chestQ), busy.move).normalize();
+    if (grip === "blade") dir.set(0, 0.72, -0.7); else { dir.set(grip === "pistol" ? -0.2 : -0.5, grip === "pistol" ? -0.75 : -0.42, -0.75).normalize(); if (rush) { a1.set(-0.62, 0.52, -0.6).lerp(a2.set(-0.3, 0.3, -0.9), slide).lerp(a2.set(-0.12, 1, -0.2), dive).normalize().applyQuaternion(chestQ); if (grip === "pistol") a1.set(-0.12, -0.25, -0.96).applyQuaternion(chestQ); dir.lerp(a1, rush).normalize(); } /* on the line of the shot by the time it goes true, then up to the eye */ dir.lerp(aimed, lineUp(aim, p.braced)).normalize(); } if (busy.move && grip !== "blade") dir.lerp(a1.copy(busy.dir).applyQuaternion(chestQ), busy.move).normalize();
     if (grip === "long") { at.copy(shR); a1.set(-0.05 - 0.02 * aim, -0.05 - 0.12 * (1 - aim), 0.02).addScaledVector(dir, butt - p.recoil * 0.05); if (rush) a1.lerp(a2.set(-0.09, -0.25, -0.23 + (r[ARM[1] + 2]! - r[ARM[0] + 2]!) * 0.13).lerp(a3.set(-0.02, -0.26, -0.26), slide).lerp(a3.set(-0.1, 0.22, -0.28), dive).applyQuaternion(chestQ), rush); at.add(a1); }
     else if (grip === "pistol") at.copy(shR).add(a1.set(-0.13, 0.03 - 0.2 * (1 - aim), 0)).addScaledVector(dir, 0.44 - p.recoil * 0.05); else at.copy(shR).add(a1.set(-0.02, -0.33, -0.3));
     if (busy.move) { at.lerp(a1.copy(busy.at).applyQuaternion(chestQ).add(shR), busy.move); /* a gun stood on its butt stands on the ground */ if (dir.y > 0.8) at.y = max(at.y, butt + 0.03); }

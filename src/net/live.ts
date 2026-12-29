@@ -167,7 +167,7 @@ export class Live implements Cast {
       const jump = Math.hypot(q[4] - p[4], q[5] - p[5], q[6] - p[6]) > (b.away && !b.away.here ? 1.5 : 4) || p[1] !== q[1], u = jump ? 1 : k, mix = (i: 4 | 5 | 6 | 8 | 9 | 10 | 11 | 12 | 13 | 16) => p[i] + (q[i] - p[i]) * u;
       b.pos.set(mix(4), mix(5), mix(6)); b.vel.set(mix(9), mix(10), mix(11)); b.yaw = turn(p[7], q[7], u); b.pitch = mix(8); b.crouch = mix(12); b.prone = mix(16); b.aim = mix(13); const was = b.air; b.air += (q[14] - b.air) * (1 - Math.exp(-14 * dt)); if (!b.real && was > 0.6 && b.air <= 0.6) s.hooks.cue(b, "land", b.pos);
       b.target = q[15] === this.id ? this.who : null; b.seen = !!b.target; if (b.target) b.lastSeen = this.t;
-      animate(b, dt, s.hooks.step); if (b.real) this.busy(b, s);
+      animate(b, dt, s.hooks.step, s.world); if (b.real) this.busy(b, s);
     }
     s.drift(dt);
     for (const b of this.bots) { const a = b.away; if (!a) continue; const was = a.here; a.step(b.alive ? b.pos : null, dt); if (over(a.trip)) this.lost(b); else s.trip(b, a.trip, a.here && !was ? "here" : undefined); }

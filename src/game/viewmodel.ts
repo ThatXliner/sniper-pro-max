@@ -8,6 +8,8 @@ import { clamp, Glide, IN, IO, OUT, seg, Settle, Spring } from "./ease";
 import type { Player } from "./player";
 import { handAt, HALF, lockAt, PAPER, rodAt, stance, steadyAt } from "./drill";
 import { COCKED, during, rodded, type Lock } from "./flintlock";
+import { lineUp } from "./recoil";
+import { lowerLegs, standLegs } from "./bipod";
 import { BREAK, POD, POUR, ROCKET, SEAT, SPUD } from "./reload";
 import { SWIG } from "./melee";
 import { shared } from "../engine/lighting";
@@ -154,10 +156,15 @@ export class ViewModel {
     const g = this.gun; if (cut && g && g.root.parent === this.holder && g.root.visible && !this.was.hidden) { this.drop(); const box = new THREE.Group(); box.position.copy(this.holder.position); box.quaternion.copy(this.holder.quaternion); this.root.add(box); box.add(g.root); this.gone = { root: g.root, box, t: 0 }; }
     const o = this.gone; if (!o) return; if (o.root.parent !== o.box) { this.drop(); return; } o.t += dt; const u = o.t / 0.13; o.box.position.y -= dt * (0.9 + 4.6 * u); o.box.position.x += dt * 0.3; o.box.rotation.x -= dt * 3.4; o.box.rotation.z += dt * 1.6; if (u >= 1) this.drop();
   }
+  /** Swings the bipod's legs, if the gun has one, down while it's braced and back up along the barrel when it isn't. */
+  legs(on: boolean, dt: number) { const legs = this.gun?.legs; if (!legs) return; this.legsDown = lowerLegs(this.legsDown, on, dt); standLegs(legs, this.legsDown); }
+  private legsDown = 0;
   /** It's loaded from a strip of rounds pushed in from above. */
   get clip() { return this.shown === "bolt_action_rifle_7_62" && !!this.gun?.mag?.userData.shy; }
   /** How long this job takes, as near as the hands need to know: it sets where in it each sound is heard. */
   private lasts(r: Rifle, kind: GunAct["kind"]) { return kind === "reload" ? r.reload : kind === "draw" ? drawTime(r) : kind === "bolt" ? boltTime(r) : 1; }
+  /** A bipod is down, so the gun rests on the line of the shot from the start of the raise. */
+  braced = false; private rested = 0;
   update(dt: number, cam: THREE.PerspectiveCamera, p: Player, r: Rifle, ads: number, act: GunAct, look: { x: number; y: number }, sprinting: boolean, hidden: boolean, /** 0 on the main sight, 1 on the side one */ cant = 0) {
     const g = this.gun, h = this.hands; if (!g || !h) return;
     this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion); this.root.visible = !hidden;
@@ -166,10 +173,12 @@ export class ViewModel {
     this.away(dt, (fresh && act.kind === "draw") || (!!this.blade && g.root.visible)); this.stir(dt, cam, p, ads, sprinting && act.kind === "idle", hidden);
     this.raise += ((this.pinned ? 1 : 0) - this.raise) * (1 - Math.exp(-13 * dt)); this.tossed += dt; this.took = grab(this.trip < 0 ? 9 : this.trip); const lift = Math.max(this.raise, this.took.up);
     if (this.blade) { this.knife(dt, p, act, look); this.finish(dt, cam, p, fresh); this.was = { move: p.move.at, hidden }; return; }
+    // it swings onto the line of the shot by the time a shot goes true, and the rest of the raise brings the sight up to the eye
+    this.rested += ((this.braced ? 1 : 0) - this.rested) * (1 - Math.exp(-12 * dt)); const astray = 1 - Math.max(lineUp(ads), this.rested);
     const e = ease(ads), free = 1 - e, pistol = !!r.handgun, over = g.side ? ease(cant) : 0, lean = (g.lean ?? 0) * over, eye = g.at.sight.clone().lerp(g.side ?? g.at.sight, over).applyAxisAngle(v(0, 0, 1), lean), bare = !!(g.flint && r.bare);
     // without its irons the Bess is held level and low, its top line just under the crosshair
     if (g.flint?.irons) g.flint.irons.visible = !bare; if (bare) eye.y += BARE; else if (g.flint) eye.applyAxisAngle(v(1, 0, 0), level(g));
-    const target = (pistol ? v(0.12, -0.15, -0.4) : v(0.15, -0.205, -0.4)).lerp(v(-eye.x, -eye.y, -eye.z - (pistol ? 0.3 : g.flint ? 0.24 : 0.075)), e), rot = v(0.035 * (1 - ads), 0.06 * (1 - ads), lean * THREE.MathUtils.lerp(0.2, 1, e));
+    const target = (pistol ? v(0.12, -0.15, -0.4) : v(0.15, -0.205, -0.4)).lerp(v(-eye.x, -eye.y, -eye.z - (pistol ? 0.3 : g.flint ? 0.24 : 0.075)), e), rot = v(0.035 * astray, 0.06 * astray, lean * THREE.MathUtils.lerp(0.2, 1, e));
     target.add(v(0.004, -0.014, 0.012).multiplyScalar(Math.sin(over * Math.PI) * ads)).add(v(0.05, -0.05, 0.05).multiplyScalar(lift)); rot.add(v(-0.12, 0.1, -0.35).multiplyScalar(lift));
     const heft = r.heft ?? 0, slack = dt / (1 + 0.45 * heft); this.carry(p, ads, pistol, target, rot, heft);
     // what the job in hand adds. Aiming, the gun hardly moves for it
