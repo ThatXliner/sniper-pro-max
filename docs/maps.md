@@ -111,6 +111,9 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - `piecemeal()` in hand.ts makes a sign die a letter at a time: the one that's hit goes, then the others flicker out after it. Draw each letter through what it returns, numbered from 1. Two faces of one letter share a number.
   - `const piece = piecemeal(); [..."GIN"].forEach((ch, i) => piece(g, i + 1, () => drawLetter(ch, i)));`
 - `const on = cable(k, points, held, draw)` draws a wire a stretch at a time. Whatever hangs from it gets `strung: on(top)`, and a knock on one runs along to the rest. `held` says at which points something holds the wire still. Give it a point every couple of metres. `seat` is where people stand on what hangs: with somebody there, it hardly swings.
+  - A last number is how fast the knock goes, in metres a second. Left out, it's a steel rope and over at once. At 6 you can watch it go from lantern to lantern.
+  - `const on = row(a, b, 6)` is the same for a row of things under something stiff, like a beam, which doesn't dip.
+- A light in something `soft` is a flame behind paper: hit, it goes out with a wisp of smoke, and no glass breaks.
 
 **loose.ts.** `loose(k, "pot", draw)` comes off when it's shot and stays off until the next round. `suitcase` bursts into clothes, and `wheelie` rolls off the way it was hit until it meets a wall or an edge. The rest are in `LOOSE`, and `bottled(0x7a4a1c)` is a bottle of that colour of glass. With `hangs` it swings along with something `hung`, and a knock on that shakes some of them off: `for (const p of drops) loose(k, "crystal", (g) => drop(g, p), { hangs: on });`
 - `comesOff(k, "pot", () => k.cyl(...))` does the same for something the map already has. Feet, bullets and the bake go by it as before.

@@ -235,7 +235,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   stage("Waiting on textures"); await texturesReady(); stage("Building the map", "map");
   pipe.setLook(def.look, def.sky.sunColor);
   const collision = new Collision(kit.soup); const lit = new Set(kit.lights.flatMap((l) => l.corners.map((c) => c.surf))), /* before the windows are taken out of it */ drawn = new Map([...kit.batches].flatMap(([id, { pos, idx }]) => (lit.has(id) ? [[id, { pos, idx }] as const] : []))), rooms = furnish(kit, collision, def.bounds, group, surfaceMaterial("winWarm") as THREE.MeshStandardMaterial), behind = Map.groupBy(rooms?.from.map((f, i) => ({ ...f, i })) ?? [], (f) => f.surf), homes = new Map([...behind].map(([id, all]) => [id, new Map(all.map((f) => [f.v, f.i]))]));
-  const fittings = new Fittings({ lights: kit.lights, works: kit.works, batches: drawn, hung: kit.hung.map((h) => h.drawn.body) }, movers, kit.hung.length, (on, id, list) => {
+  const fittings = new Fittings({ lights: kit.lights, works: kit.works, batches: drawn, hung: kit.hung.map((h) => h.drawn.body), paper: new Set(kit.hung.flatMap((h, i) => (h.soft ? [i] : []))) }, movers, kit.hung.length, (on, id, list) => {
     if (on >= 0) { const { geo, first, rest } = movers.shape(on, id); return [{ geo, rest, list: list.map((v) => v + first) }]; } const room = homes.get(id), inside = room ? list.flatMap((v) => room.get(v) ?? []) : [], { pos } = kit.batches.get(id)!;
     return [{ geo: (group.getObjectByName(id) as THREE.Mesh).geometry, rest: pos, list }, ...(inside.length ? [{ geo: rooms!.geo, rest: rooms!.geo.getAttribute("position").array, list: inside }] : [])];
   });
