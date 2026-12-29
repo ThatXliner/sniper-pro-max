@@ -1,12 +1,12 @@
 import type { Kit, LooseKind } from "../../kit";
 import { luck, near, turned } from "../../parts/hand";
 import { rgb, type V2, type V3 } from "../../parts/mesh";
-import { duck, mug } from "../../parts/odds";
+import { duck, mug, write } from "../../parts/odds";
 import { cull } from "./afar";
 import { TAU, dim } from "./bends";
 import { LOOSE, loose } from "../../parts/loose";
 import { notice, prize, sweets, urn } from "./toys";
-import { flat, lathe, lump } from "./quick";
+import { flat, lathe, lump, tube } from "./quick";
 
 /** What's for sale in the tea tent and what you could win in the arcade. All drawn: the counters are in fairground.ts. */
 const CREAM = 0xf4e8cc, GOLD = 0xe0a63c, INK = 0x2a2426, show = { solid: false, bevel: 0 } as const;
@@ -32,6 +32,29 @@ export function flames(g: Kit, p: V3) {
   const l = luck(p, 103); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + l(0, 0.6), r = i ? 0.13 : 0, high = i % 2 ? l(0.34, 0.46) : l(0.5, 0.66), w = l(0.06, 0.09), at = (t: number, y: number, e: number): V3 => [p[0] + Math.cos(a) * r * t - Math.sin(a) * e, p[1] + y, p[2] + Math.sin(a) * r * t + Math.cos(a) * e], lean = l(-0.05, 0.05), foot = [at(1, 0.06, -w * 0.6), at(1, 0.06, w * 0.6)] as const, mid = [at(1.25, high * 0.42, w), at(1.25, high * 0.42, -w)] as const, tip = at(0.5, high, lean);
     for (const [f, c] of [[[foot[0], foot[1], mid[0], mid[1]], 0xffa040], [[mid[1], mid[0], tip], 0xe04810]] as const) { flat(g, "lampAmber", [...f], c, false); flat(g, "lampAmber", [...f].reverse(), c, false); } }
 }
+/** How a till's sides go: how high, and how far forward and back it reaches there. */
+const SIDE = [[0.105, 0.19, -0.18], [0.15, 0.188, -0.188], [0.185, 0.165, -0.192], [0.225, 0.115, -0.192], [0.265, 0.07, -0.186], [0.305, 0.035, -0.172], [0.34, 0.012, -0.15], [0.365, -0.005, -0.12]] as const;
+/** A cash register older than anybody working here: cast, painted ox-blood and trimmed with brass, on an oak drawer. The keys face `yaw`, and whoever's paying gets the pretty side and a flag with what it came to. 1,150 triangles. */
+function till(g: Kit, p: V3, yaw: number) {
+  const { put, way } = turned(p, yaw), RED = 0x8a2c2a, DARK = 0x2c2220, BRASS = 0xc8963c, W = 0.2, f = (pts: V3[], tint: number) => flat(g, "enamel", pts.map(put), tint, false);
+  const box = (s: "enamel" | "woodLight", a: number, y: number, c: number, w: number, h: number, d: number, tint: number) => g.box(s, ...put([a, y, c]), w, h, d, { ...show, yaw, tint });
+  /** a plate cut to a shape, from `c0` forward to `c1` */ const plate = (line: V2[], c0: number, c1: number, tint: number, edge: number) => { f(line.map(([a, y]) => [a, y, c1]), tint); f(line.map(([a, y]): V3 => [a, y, c0]).reverse(), tint); line.forEach(([a, y], i) => { const [b, z] = line[(i + 1) % line.length]!; f([[a, y, c1], [a, y, c0], [b, z, c0], [b, z, c1]], edge); }); };
+  // the drawer, with a cup to pull it by, and a brass foot and lip round it
+  box("woodLight", 0, 0.012, 0, 0.44, 0.08, 0.4, 0x8a5a38); box("enamel", 0, 0, 0, 0.46, 0.014, 0.42, BRASS); box("enamel", 0, 0.092, 0, 0.46, 0.014, 0.42, BRASS); box("woodLight", 0, 0.022, 0.203, 0.38, 0.06, 0.008, 0xa87048); lathe(g, "enamel", put([0, 0.05, 0.207]), [[0.03, 0], [0.024, 0.014], [0, 0.02]], { seg: 10, yaw, pitch: Math.PI / 2, tint: BRASS });
+  // the body, bowed at the front where the keys are
+  for (let i = 0; i + 1 < SIDE.length; i++) { const [y, c, b] = SIDE[i]!, [z, d, e] = SIDE[i + 1]!; f([[-W, y, c], [W, y, c], [W, z, d], [-W, z, d]], RED); f([[W, y, b], [-W, y, b], [-W, z, e], [W, z, e]], RED); for (const s of [1, -1]) { const q: V3[] = [[W * s, y, c], [W * s, y, b], [W * s, z, e], [W * s, z, d]]; f(s > 0 ? q : q.reverse(), RED); for (const [m, n, o] of [[c, d, 1], [b, e, -1]] as const) { const r: V3[] = [[(W - 0.016) * s, y, m + 0.003 * o], [W * s, y, m + 0.003 * o], [W * s, z, n + 0.003 * o], [(W - 0.016) * s, z, n + 0.003 * o]]; f(s * o > 0 ? r : r.reverse(), BRASS); } } }
+  f([[-W, 0.365, -0.005], [W, 0.365, -0.005], [W, 0.365, -0.12], [-W, 0.365, -0.12]], BRASS);
+  // three rows of keys up the slope, and one that's been replaced
+  for (let i = 0; i < 18; i++) { const r = Math.floor(i / 6), at = put([-0.14 + (i % 6) * 0.056, 0.178 + r * 0.038, 0.168 - r * 0.046]); lathe(g, "enamel", at, [[0.005, 0], [0.0165, 0.024], [0, 0.031]], { seg: 7, yaw, pitch: 0.75, tint: i === 8 ? 0xc83c34 : i % 6 === 5 ? DARK : CREAM }); }
+  // the window on top under its crest, with a flag up on both sides
+  const top = Array.from({ length: 9 }, (_, i): V2 => { const a = (i / 8) * Math.PI; return [Math.cos(a) * 0.165, 0.455 + Math.sin(a) * 0.055]; }); plate([[-0.165, 0.365], [0.165, 0.365], ...top], -0.115, -0.03, RED, BRASS);
+  for (const s of [1, -1]) { const c = s > 0 ? -0.03 : -0.115, pane = (w: number, y0: number, y1: number, out: number, tint: number) => { const q: V3[] = [[-w, y0, c + out * s], [w, y0, c + out * s], [w, y1, c + out * s], [-w, y1, c + out * s]]; f(s > 0 ? q : q.reverse(), tint); }; pane(0.142, 0.38, 0.462, 0.002, BRASS); pane(0.132, 0.388, 0.454, 0.004, DARK); pane(0.104, 0.392, 0.442, 0.006, CREAM); write(g, "NO SALE", put([0, 0.417, c + 0.008 * s]), way([s, 0, 0]), way([0, 1, 0]), 0.032, INK, { middle: true }); lathe(g, "enamel", put([0, 0.484, c]), [[0.016, 0], [0.01, 0.006], [0, 0.008]], { seg: 8, yaw, pitch: (Math.PI / 2) * s, tint: BRASS }); }
+  // the side for the customer: a brass frame round a rose, cast in one with the back
+  for (const [a, y, w, h] of [[0, 0.125, 0.33, 0.008], [0, 0.275, 0.33, 0.008], [-0.161, 0.133, 0.008, 0.142], [0.161, 0.133, 0.008, 0.142]] as const) box("enamel", a, y, -0.19, w, h, 0.01, BRASS);
+  for (const [a, r, seg] of [[0, 0.055, 14], [-0.108, 0.026, 8], [0.108, 0.026, 8]] as const) lathe(g, "enamel", put([a, 0.204, -0.189]), [[r, 0], [r * 0.86, 0.008], [r * 0.6, 0.004], [r * 0.34, 0.011], [0, 0.014]], { seg, yaw, pitch: -Math.PI / 2, tint: (u, j) => rgb(j < 2 && Math.round(u * seg) % 2 ? 0x94682a : BRASS) });
+  // and the crank
+  lathe(g, "enamel", put([W, 0.2, -0.06]), [[0.03, 0], [0.026, 0.012], [0.012, 0.014], [0.012, 0.03], [0, 0.03]], { seg: 10, yaw, roll: -Math.PI / 2, tint: BRASS }); tube(g, "enamel", [[W + 0.024, 0.2, -0.06], [W + 0.028, 0.24, -0.03], [W + 0.028, 0.3, -0.01]].map((q) => put(q as V3)), () => 0.007, 6, { tint: BRASS }); lathe(g, "enamel", put([W + 0.018, 0.305, -0.01]), [[0, 0], [0.012, 0.004], [0.015, 0.035], [0.011, 0.062], [0, 0.066]], { seg: 8, yaw, roll: -Math.PI / 2, tint: DARK });
+}
 /** The arcade's prize corner: a shelf nobody has enough tickets for, a till, and who's best. `x` is the wall behind, `back` the wall at the far end. */
 export function prizes(g: Kit, x: number, back: number) {
   const l = luck([x, 1, 0], 102); for (const y of [1.32, 1.82]) { g.box("woodLight", x - 0.15, y, 11.62, 0.3, 0.035, 1.3, { ...show, tint: 0xd8c0a0 }); for (const z of [11.15, 12.1]) flat(g, "enamel", [[x - 0.004, y - 0.16, z], [x - 0.24, y, z], [x - 0.004, y, z]], 0x3a3634, false); }
@@ -42,9 +65,7 @@ export function prizes(g: Kit, x: number, back: number) {
   }, (nx) => nx > 0.45);
   notice(g, [x - 0.005, 2.62, 11.6], -Math.PI / 2, ["PRIZES", "1000 TICKETS"], 0.13, 0xb83a30, 0xffe6b0, { l, border: GOLD });
   // on the counter: the till, a stack of coins and a roll of tickets running out
-  const T = turned([-11.35, 0.97, 12.45], -Math.PI / 2), box = (a: number, y: number, c: number, w: number, h: number, d: number, tint: number, pitch = 0) => g.box("enamel", ...T.put([a, y, c]), w, h, d, { solid: false, bevel: 0, yaw: -Math.PI / 2, pitch, tint });
-  box(0, 0, 0, 0.42, 0.13, 0.4, 0x2f5f6a); box(0, 0.12, -0.05, 0.4, 0.16, 0.22, 0x3a707a); box(0, 0.28, -0.08, 0.3, 0.1, 0.08, 0x2f5f6a); flat(g, "enamel", [[-0.17, 0.02, 0.202], [0.17, 0.02, 0.202], [0.17, 0.105, 0.202], [-0.17, 0.105, 0.202]].map(([a, b, c]) => T.put([a!, b!, c!])), 0xb8a878, false);
-  for (let i = 0; i < 8; i++) { const a = -0.105 + (i % 4) * 0.07, y = 0.165 + Math.floor(i / 4) * 0.06; flat(g, "enamel", [[a - 0.022, y - 0.02, 0.064], [a + 0.022, y - 0.02, 0.064], [a + 0.022, y + 0.02, 0.064], [a - 0.022, y + 0.02, 0.064]].map((q) => T.put(q as V3)), i === 5 ? 0xc83c34 : CREAM, false); }
+  till(g, [-11.35, 0.97, 12.45], -Math.PI / 2);
   [9, 15, 5].forEach((n, i) => lathe(g, "enamel", [-11.66 + (i % 2) * 0.07, 0.97, 11.72 + i * 0.075], [[0.028, 0], [0.028, n * 0.007], [0, n * 0.007]], { seg: 9, tint: i === 1 ? 0xc89a48 : 0xb8bcc0 }));
   lathe(g, "enamel", [-11.45, 0.97, 11.4], [[0.085, 0], [0.085, 0.045], [0.03, 0.045], [0.03, 0.02], [0, 0.02]], { seg: 12, tint: (_, j) => (j === 1 ? [0.85, 0.7, 0.55] : [0.78, 0.36, 0.28]) }); flat(g, "cloth", [[-11.5, 0.975, 11.33], [-11.47, 0.975, 11.31], [-11.72, 0.973, 11.2], [-11.75, 0.973, 11.23]], 0xd87860, false);
   notice(g, [-11.805, 0.55, 12], -Math.PI / 2, ["CHANGE", "MAY VARY"], 0.12, CREAM, INK, { l, tilt: -0.025 });
