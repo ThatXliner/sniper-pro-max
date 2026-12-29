@@ -10,6 +10,7 @@ import { barriers, crates, fence, level, pallet } from "../parts/yard";
 import { CAN_H, FT20, FT40, rod } from "../steelwork";
 import { CRANE, SODIUM, WHITE, block, bollard, crane, dashes, hawser, lastLift, lifted, lorry, mast, stairTower, under, type S } from "./nightcrane/port";
 import { Stacks, loose, openTop, type Look } from "./nightcrane/box";
+import { beyond, bulkhead } from "./nightcrane/beyond";
 import { Pen, chance, floor, hue, paintOn, wall } from "./nightcrane/draw";
 import { bin, cabin, fender, ribbed, vent, winch } from "./nightcrane/gear";
 import { hold, offices, ship as cabins, workshop } from "./nightcrane/rooms";
@@ -54,7 +55,7 @@ function ground(k: Kit) {
   // the pontoon: tarred timber you can sprint along with only the top of your head showing
   k.slab("wood", HULL[1], QUAY, PONT - 0.5, PONT, -60, 60, { bevel: 0, tint: 0xb0a090 }); for (let z = -59; z < 60; z += 2) k.slab("wood", HULL[1] + 0.05, QUAY - 0.05, PONT, PONT + 0.012, z, z + 0.05, { ...show, tint: 0x5a4c40 });
   for (const s of sides) for (const [x, z] of [[-36.4, 11], [-34.7, 21.5], [-36.4, 31], [-34.7, 50]] as const) { unseen(k, () => k.cyl("tyre", x, PONT, s * z, 0.52, 0.52, 1.15, 16)); lathe(k, "tyre", [x, PONT, s * z], [0, 1, 2, 3].flatMap((i): V2[] => [[0.44, i * 0.27], [0.52, i * 0.27 + 0.06], [0.52, i * 0.27 + 0.2], [0.44, i * 0.27 + 0.26]]).concat([[0.26, 1.06]]), { seg: 16, tint: 0xc8c8c8 }); lathe(k, "wood", [x, PONT + 1, s * z], [[0.25, 0], [0.25, 0.2], [0.21, 0.24], [0, 0.25]], { seg: 10, tint: 0xa89078 }); }
-  for (const z of [-44, -26, -9, 9, 26, 44]) { k.box("lampWarm", QUAY - 0.05, -0.42, z, 0.06, 0.12, 0.5, show); k.lamp([QUAY - 1.3, -0.5, z], 0xffb870, 20, 11); }
+  for (const z of [-44, -26, -9, 9, 26, 44]) { k.box("lampWarm", QUAY - 0.05, -0.42, z, 0.06, 0.12, 0.5, show); k.lamp([QUAY - 1.3, -0.5, z], 0xffb870, 20, 11); bulkhead(k, QUAY, z, -0.42); }
 }
 
 // ---------------------------------------------------------------- the ship
@@ -193,6 +194,7 @@ function landside(k: Kit) {
   const [hx] = stairs(k, 25.2, 0, 0, "x+", 2.2, G, { kind: "open", hideStringerEnd: true, rails: [1, -1], rail: "iron" }); landing(k, hx, 33.1, G, -1.2, 1.2, {});
   // over the fence: a tank farm and somebody else's boxes
   for (const s of sides) { for (const [x, z, q] of [[62, 14, 7], [80, 16, 7], [63, 35, 8], [84, 40, 9], [62, 58, 6]] as const) { tank(k, x, s * z, q, s > 0 ? 0xa8b4b8 : 0xb8aa9c, q); k.box("neonRose", x, q * 1.35 + 0.8, s * z, 0.3, 0.3, 0.3, show); } mast(k, 54, s * 26, 12, 1.2, 160); mast(k, 54, s * 64, 12, 1.2, 160); }
+  for (const s of sides) beyond(k, s, END, s > 0 ? COLD : WARM);
   // the world outside: a town over the water and more cranes down the coast
   horizon(k, "city", { r: 350, y: -2, high: 0.62, lit: true, tint: 0x4a5264 }); for (const [x, z, t] of [[-20, 150, 0x33404c], [-22, 215, 0x2e3a46], [-20, -160, 0x4a3430], [-24, -230, 0x3a302e]] as const) far(k, x, z, t);
   for (const x of [HULL[0] - 0.1, EAST + 0.1]) k.clip(x, x + Math.sign(x) * 3, -5, 40, -END - 3, END + 3); for (const s of sides) { k.clip(-57, EAST + 3, -5, 40, s * END, s * (END + 3)); k.clip(-57, QUAY - 0.01, -5, 40, s * 73, s * (END + 3)); } k.clip(-57, EAST + 3, 39.5, 41, -END - 3, END + 3);
