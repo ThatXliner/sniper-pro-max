@@ -1068,7 +1068,8 @@ export class Game {
   private watchFrame(dt: number) {
     const { input: i, watch: w, squad: { bots } } = this, k = (a: Action) => `<kbd>${this.key(a)}</kbd>`; if (!w) return; this.clock += dt; if (this.squad instanceof Squad) this.squad.paced = !this.settings.stamina;
     if (i.take("fly")) this.takeOff();
-    const picked = i.take("fire") ? 1 : i.take("ads") ? -1 : 0; if (picked) w.step(bots, picked, this.now); if (i.take("jump")) w.swap(); if (i.take("reload")) w.auto = !w.auto; if (this.fly.on && (picked || i.has("jump"))) this.takeOff();
+    // the arrows are the freecam's to steer with while it flies
+    const right = i.take("right"), left = i.take("left"), picked = this.fly.on ? 0 : right ? 1 : left ? -1 : 0; if (picked) w.step(bots, picked, this.now); if (i.take("jump")) w.swap(); if (i.take("reload")) w.auto = !w.auto; if (this.fly.on && i.has("jump")) this.takeOff();
     this.field(dt); w.pick(bots, this.now);
     const scope = w.place(this.cam, this.world!.collision, dt, this.now, this.settings.view); if (this.fly.busy) this.flyFrame(this.secs); this.hud.fly(this.fly.busy);
     // from behind their eyes their gun is in hands like yours, doing what theirs do
@@ -1078,7 +1079,7 @@ export class Game {
     const shown = Math.floor(this.clock), board = this.input.down.has("scores");
     if (b) this.hud.update({ rifle: b.gun, reach: this.world!.def.wide?.reach ?? 1, ads: b.ads, spread: 0, braced: false, trueFrom: trueFrom(false), ammo: b.mag, faster: 0, mag: b.gun.mag, stamina: 1, cook: 0, reloading: b.reload > 0 ? 1 - b.reload / b.gun.reload : -1, seated: false, step: "", through: null, swap: "", hp: b.alive ? b.hp : 0, most: 100, you: this.you, them: this.them, goal: Math.max(this.you, this.them, 1), clock: `${Math.floor(shown / 60)}:${String(shown % 60).padStart(2, "0")}`, hurry: false, tools: [], buzz: null, markers: [], target: null, cam: this.cam, canHook: false, dot: this.settings.dot, chain: 0 });
     this.hud.watch(b && { name: b.name, team: b.team, kills: b.kills, deaths: b.deaths, auto: w.auto, eyes: w.view === "eyes" && !this.fly.busy });
-    this.hud.out(`<i>${k("fire")}${k("ads")}next or last player ${k("jump")}${w.view === "eyes" ? "over the shoulder" : "through their eyes"} ${k("reload")}auto camera ${w.auto ? "off" : "on"} ${k("fly")}${this.fly.on ? "stop flying" : "fly"}</i>`, false); this.hud.scoreboard(board, board ? this.table() : "");
+    this.hud.out(`<i>${this.fly.on ? "" : "<kbd>←</kbd><kbd>→</kbd>last or next player "}${k("jump")}${w.view === "eyes" ? "over the shoulder" : "through their eyes"} ${k("reload")}auto camera ${w.auto ? "off" : "on"} ${k("fly")}${this.fly.on ? "stop flying" : "fly"}</i>`, false); this.hud.scoreboard(board, board ? this.table() : "");
   }
 
   /** How far along a reload is. A musket's says which step it's on, since that's what a pull of the trigger depends on. */
