@@ -3,7 +3,7 @@
  * It's only the picture that goes. Something people can stand on or hide behind keeps its solid, so save this for what's too small for that.
  */
 import * as THREE from "three";
-import type { Kit, LooseKind, LooseThing, Part, PropPlacement } from "../kit";
+import type { Kit, LooseKind, LooseThing, Part, PropPlacement, Sheet } from "../kit";
 import type { PropId } from "../props";
 import { seen, sizes } from "./hand";
 import { cross, mix, unit, type V3 } from "./mesh";
@@ -29,6 +29,7 @@ export const LOOSE = {
   mortar: { does: "trickles", dust: { n: 7, hex: 0xd6ceb4 }, bits: [{ n: 7, size: 0.045, hex: 0xb8b098 }], off: ["hit_sand", 0.5] },
   /** a small tin of paint, and a drum of it that runs out where it's hit. `painted` gives them another colour */ tin: { does: "drops", leaves: "whole", flies: 1.8, bits: [{ n: 7, size: 0.03, hex: 0xd0583a }], dust: { n: 2, hex: 0xd0583a }, off: ["can_clank", 0.9], land: ["can_drop", 0.9] },
   paint: { does: "trickles", bits: [{ n: 7, size: 0.03, hex: 0xd0583a }], dust: { n: 6, hex: 0xd0583a }, off: ["paint_pour", 1.1] },
+  straw: { does: "trickles", dust: { n: 4, hex: 0xd8c08a }, bits: [{ n: 12, size: 0.06, hex: 0xd8b868, cloth: true }], off: ["leaf_burst", 0.5] },
   spice: { does: "spills", dust: { n: 24, hex: 0xd98e1f }, off: ["hit_sand", 1] },
   basket: { does: "drops", leaves: "whole", flies: 2, off: ["hit_wood", 0.35, 1.4], land: ["hit_wood", 0.3, 1.5] },
   brass: { does: "drops", leaves: "whole", flies: 1.8, off: ["can_clank", 0.9, 0.8], land: ["can_drop", 0.9, 0.75] },
@@ -85,10 +86,24 @@ export function laden(k: Kit, p: V3, h: number, wide: number, draw: () => void) 
 }
 /** How long a stretch of old stone lets go of its dust at once, in metres. */
 const JOINT = 5;
-/** Lets dust and crumbs pour out of old stone for a while wherever it's shot, or paint out of a drum. Nothing is drawn: `lo` and `hi` are the corners of what's built already. */
-export function crumbles(k: Kit, lo: V3, hi: V3, kind: LooseKind = LOOSE.mortar) {
+/** Lets dust and crumbs pour out of old stone for a while wherever it's shot, or paint out of a drum, or straw out of what's stuffed with it. Nothing is drawn: `lo` and `hi` are the corners of what's built already. */
+export function crumbles(k: Kit, lo: V3, hi: V3, kind: LooseKind = LOOSE.mortar, of: "mortar" | "straw" = "mortar") {
   const long = hi[0] - lo[0] > hi[2] - lo[2] ? 0 : 2, n = Math.max(1, Math.round((hi[long]! - lo[long]!) / JOINT)), half = lo.map((v, j) => (hi[j]! - v) / 2 / (j === long ? n : 1) + 0.015) as V3;
   for (let i = 0; i < n; i++) k.looseThings.push({ kind, at: lo.map((v, j) => (j === long ? mix(v, hi[j]!, (i + 0.5) / n) : (v + hi[j]!) / 2)) as V3, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half, far: 0, drawn: new Map() });
+}
+/** Cloth that comes off at one corner. */
+const TEARS: LooseKind = { does: "tears", dust: { n: 5, hex: 0xd8ccb8 }, off: ["cloth_rip", 1], land: ["cloth_flap", 0.8] };
+/**
+ * Lets cloth tear loose where it's hung up. Hit near one end of the edge it hangs from, it rips from there to the other end, drops, swings from the corner that's left and hangs there askew until the next round.
+ * `corners` are the four that `draw` gives to `k.drape`: the two ends of that edge first. Whatever `draw` puts on the cloth, in `cloth` too, comes along. It stays part of the map's own cloth, so it costs nothing until it's hit.
+ * `out` points away from the wall behind it, which it then never swings through. `only` is the one end that may come off, 0 or 1, where it would hang in front of a window or a doorway from the other.
+ * Leave out cloth that somebody can stand behind: it wouldn't hide them any more.
+ */
+export function tears(k: Kit, corners: Sheet["corners"], draw: () => void, { out, only }: Pick<Sheet, "out" | "only"> = {}) {
+  const count = () => sizes(k).get("cloth")?.[0] ?? 0, from = count(); draw(); const to = count(), b = k.batches.get("cloth"); if (to === from || !b || k.still) return;
+  const [p, q, , d] = corners, less = (x: V3, y: V3): V3 => [x[0] - y[0], x[1] - y[1], x[2] - y[2]], edge = less(q, p), down = less(d, p), wide = Math.hypot(...edge), long = Math.hypot(...down), along = unit(edge), face = unit(cross(edge, down)), under = cross(face, along), /* anywhere along the top will do, since nobody can aim at a corner from fifty metres */ deep = Math.min(long * 0.45, Math.max(0.6, wide * 0.5));
+  const hex = new THREE.Color(b.col[from * 3]!, b.col[from * 3 + 1]!, b.col[from * 3 + 2]!).getHex(), sign = under[0] * down[0] + under[1] * down[1] + under[2] * down[2] < 0 ? -1 : 1;
+  k.looseThings.push({ kind: { ...TEARS, bits: [{ n: 4, size: 0.07, hex, cloth: true }] }, at: p.map((v, j) => v + edge[j]! / 2 + (under[j]! * sign * deep) / 2) as V3, axes: [along, under, face], half: [wide / 2 + EASY, deep / 2 + EASY, 0.05 + EASY], far: 0, drawn: new Map(), sheet: { corners, out, only, from, to } });
 }
 /** How far round a spot among the leaves a round may pass and still count as a hit on them. */
 const CLUMP = 0.9;

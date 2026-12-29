@@ -490,6 +490,9 @@ for i, (a, d) in enumerate(((7.42, .95), (8.72, .68), (12.5, .75), (11.05, .9)),
 for i, (a, d) in enumerate(((36.14, 2.2), (42.3, 2.2), (19.28, 2.2)), 1): out(f"box_empty{i}", LOOSE(870788, 18412227, a, d, 45), -13, 96, i=.001, o=1.1)
 for i, a in enumerate((.68, 2.62, 4.52), 1): out(f"box_full{i}", LOOSE(445775, 8292592, a, .7, 40), -14, 88, i=.001, o=.35)
 for i, (n, user, a, d) in enumerate(((496836, 9847211, 1.55, 2.0), (878048, 14225658, 2.35, 2.3), (878048, 14225658, 7.6, 2.5)), 1): out(f"load_groan{i}", LOOSE(n, user, a, d, 60), -21, 80, i=.25, o=.9)
+# cloth torn off a wall, both CC0 and at the speed they were made: a bed sheet ripped close to the microphone (Clothes - fabric - tear - rip - bedsheet - close) by ValentinPetiteau, and a flag thrown open (flap flag throw unfurl dramatically) by kyles for the drop
+for i, (a, d) in enumerate(((17.1, .52), (13.38, .54), (8.98, .62)), 1): out(f"cloth_rip{i}", LOOSE(627626, 10443988, a, d, 120), -16, 80, i=.004, o=.12)
+for i, (a, d) in enumerate(((1.18, 1.1), (2.85, 1.0)), 1): out(f"cloth_flap{i}", LOOSE(637534, 612689, a, d, 70), -19, 80, i=.03, o=.45)
 # a neon sign that has been shot, buzzing until its last letter goes: a real sign (neon sign buzz hum frizzy mono3) by kyles, CC0, at the speed it was recorded
 out("neon_buzz", flt(S(freesound(637729, 637, 612689, "lastorders"), 8, 4.4), 90), -25, 72, i=.004, o=2.4)
 

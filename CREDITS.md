@@ -96,6 +96,8 @@ The rudders and elevators on Boneyard's old planes creak with these, both CC0 an
 - [Metal Creak 1](https://freesound.org/people/ingudios/sounds/119465/) by ingudios
 - [Creaking Metal Wire of Wooden Gate](https://freesound.org/people/qubodup/sounds/861827/) by qubodup
 
+Banners rip with [Clothes - fabric - tear - rip - bedsheet - close](https://freesound.org/people/ValentinPetiteau/sounds/627626/) by ValentinPetiteau and drop with [flap flag throw unfurl dramatically, or laundry sheet or blanket](https://freesound.org/people/kyles/sounds/637534/) by kyles, both CC0, cut and levelled at the speed they were recorded.
+
 The windmill on Goat Path creaks with [S30-12 Windmill turning and creaking](https://freesound.org/people/craigsmith/sounds/675532/) by craigsmith, CC0, cut and levelled at the speed it was recorded.
 
 Block Party's noises are cut from these, all CC0 and all at the speed they were recorded, though a smaller duck plays faster:

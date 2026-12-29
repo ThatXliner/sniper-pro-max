@@ -3,6 +3,7 @@ import { pare } from "../../parts/hand";
 import { flatRoof } from "../../parts/buildings";
 import { on, paint, pole, sign, step, type Dir, type Face, type V3 } from "../../parts/forms";
 import { buttress, gateway } from "../../parts/masonry";
+import { tears } from "../../parts/loose";
 import type { Spot } from "../../parts/plan";
 import { rail, runOf, stairs } from "../../parts/ways";
 import { shade } from "../../steelwork";
@@ -65,9 +66,11 @@ export function banner(k: Kit, p: V3, tints: number[], high = 4.5, along: [numbe
   const [a, b] = along, y = p[1] + high; pole(k, paint("wood", 0xc8b090), p, [p[0], y + 0.2, p[2]], 0.06); k.cyl("zinc", p[0], y + 0.2, p[2], 0.09, 0.02, 0.24, 8, { solid: false, tint: 0xe8c878 });
   k.drape([p[0], y, p[2]], [p[0], y - 1.5, p[2]], [p[0] + a * long, y - 1.25, p[2] + b * long], [p[0] + a * long, y - 0.35, p[2] + b * long], 0.16, tints, 3);
 }
-/** Cloth hung flat down a wall, with a swallow tail. */
-export function hanging(f: Face, u: number, top: number, w: number, long: number, tints: number[]) {
+/** Cloth hung flat down a wall, with a swallow tail. Shot near the top, it tears off at that corner. `only` is the one end that may, 0 for the lower number along the wall, where there's a window beside the other. */
+export function hanging(f: Face, u: number, top: number, w: number, long: number, tints: number[], only?: 0 | 1) {
   const [ox, oz] = step(f.side), X = f.side[0] === "x", P = (v: number, y: number): V3 => X ? [f.at + ox * 0.1, y, v] : [v, y, f.at + oz * 0.1]; on(f, "wood", u, top, 0.1, w + 0.3, 0.07, 0.07, { tint: OAK });
-  f.k.drape(P(u - w / 2, top), P(u + w / 2, top), P(u + w / 2, top - long), P(u - w / 2, top - long), 0.02, tints, tints.length > 1 ? 3 : 1, "wall");
-  on(f, "cloth", u, top - long * 0.5, 0.05, w * 0.36, w * 0.36, 0.02, { tint: 0xe8c060, ...(X ? { pitch: Math.PI / 4 } : { roll: Math.PI / 4 }) });
+  const at: [V3, V3, V3, V3] = [P(u - w / 2, top), P(u + w / 2, top), P(u + w / 2, top - long), P(u - w / 2, top - long)]; tears(f.k, at, () => {
+    f.k.drape(...at, 0.02, tints, tints.length > 1 ? 3 : 1, "wall");
+    on(f, "cloth", u, top - long * 0.5, 0.05, w * 0.36, w * 0.36, 0.02, { tint: 0xe8c060, ...(X ? { pitch: Math.PI / 4 } : { roll: Math.PI / 4 }) });
+  }, { out: [ox, 0, oz], only });
 }

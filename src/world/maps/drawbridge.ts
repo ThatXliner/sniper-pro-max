@@ -7,6 +7,8 @@ import { boulder, clamp, ground, hemIn, mix, noise, scatter, stones, type Land }
 import { item, signboard } from "../parts/inside";
 import { lowWall, ruin } from "../parts/masonry";
 import { lit } from "../parts/moods";
+import { cable, hung } from "../parts/hung";
+import { crumbles } from "../parts/loose";
 import { Plan, type Spot } from "../parts/plan";
 import { skiff } from "../parts/vehicles";
 import { bridge, landing, mouth, rail, stairs, takeoff, tunnel, wallLamp } from "../parts/ways";
@@ -43,6 +45,11 @@ const PLASTER: Style = { ...STYLES.timbered, thick: 0.3 }, OCHRE: Style = { ...P
 const low = (k: Kit, a: V2, b: V2, y: number) => lowWall(k, a, b, y, 0.95, paint("rubbleWall", 0xf4ece0));
 interface Stones { south: Spot[]; sides: Spot[]; gate: Built; west: Built; east: Built; keep: Built; drums: Spot[]; inn: Built; hall: Built; bakery: Built }
 
+/** Furnishes the keep, whose rooms are laid out as if their corners were square. The first two barrels would stand inside the round one, so they go further along the wall. The dice never hear of it. */
+function clearOfTurret<T>(k: Kit, make: () => T): T {
+  const prop = k.prop; let moved = 0; k.prop = (id, x, ...rest) => { prop.call(k, id, id === "barrel_03" && moved++ < 2 ? x + 1.1 : x, ...rest); }; try { return make(); } finally { k.prop = prop; }
+}
+
 function castle(k: Kit): Stones {
   floor(k);
   const slit = { w: 1.1, h: 1.45, sill: 0.95 };
@@ -63,12 +70,12 @@ function castle(k: Kit): Stones {
   // steps from the gatehouse roof up to its round towers, and from the walk to the corner ones
   for (const s of [-1, 1]) { k.box("wood", s * 6.6, 10.5, -0.35, 1.3, 0.85, 1.1, { tint: 0xa88868 }); k.box("slab", s * 33.6, WALK, 75.5, 1.2, 0.7, 1.2, { tint: SLABS.tint }); }
   breach(k); gateworks(k);
-  const K = 12, keep = building(k, { x0: -9, x1: 9, z0: 44, z1: 60, floors: 3, style: KEEP, doors: [["z-", 0, 0, { w: 2.2 }], ["z+", 0, 0, { w: 1.8 }], ["x-", 51.6, 1, { w: 1.5 }], ["z+", 0, 2, { w: 1.5, bare: true }]], windows: [["z-", -4.4, 1, slit], ["z-", 4.4, 2, slit], ["x+", 52, 1, slit]], balconies: [["z-", 0, 1, { w: 1.7 }]], stairs: [{ side: "x+", from: 58.2, toward: "-" }], dress: ["tavern", "home", "barracks"], clear: [[-2, 2, 44, 60]], chimneys: [] });
+  const K = 12, keep = clearOfTurret(k, () => building(k, { x0: -9, x1: 9, z0: 44, z1: 60, floors: 3, style: KEEP, doors: [["z-", 0, 0, { w: 2.2 }], ["z+", 0, 0, { w: 1.8 }], ["x-", 51.6, 1, { w: 1.5 }], ["z+", 0, 2, { w: 1.5, bare: true }]], windows: [["z-", -4.4, 1, slit], ["z-", 4.4, 2, slit], ["x+", 52, 1, slit]], balconies: [["z-", 0, 1, { w: 1.7 }]], stairs: [{ side: "x+", from: 58.2, toward: "-" }], dress: ["tavern", "home", "barracks"], clear: [[-2, 2, 44, 60]], chimneys: [] }));
   const turrets = ([[-9, 44, 100, 350], [9, 44, 190, 440], [-9, 60, 10, 260], [9, 60, -80, 170]] as const).flatMap(([x, z, a, b]) => drum(k, x, z, 2, 0, K + 1.7, [[a, b]])); drums.push(...turrets.filter((_, i) => i % 2 === 0));
   // the outside stair to the keep's first floor, and the bridge from the wall at the back to its second
   const [, , hz] = stairs(k, -10.1, 0, 44.6 + 1.6, "z+", 1.6, 4, { m: paint("castle", 0xfff4e4), rails: [1], run: 4.4, rail: "wood" }); k.slab("slab", -11, -9, 3.7, 4, hz - 0.02, 53, { bevel: 0, tint: SLABS.tint }); rail(k, [-10.95, 4, hz], [-10.95, 4, 53], "wood"); rail(k, [-10.95, 4, 52.95], [-9.05, 4, 52.95], "wood"); for (const z of [hz + 0.2, 52.7]) k.box("blocks", -10.8, 0, z, 0.4, 3.7, 0.4, { tint: 0xe8dccc });
   bridge(k, [0, WALK, BACK - DEEP], [0, 8, 60], { kind: "plank", w: 2.2, bed: 0 });
-  hanging({ k, side: "z-", at: 44 }, -3, 10.8, 1.5, 4.6, BLUE); hanging({ k, side: "z-", at: 44 }, 3, 10.8, 1.5, 4.6, BLUE); hanging({ k, side: "z-", at: -1.5 }, 0, 9.6, 2.1, 3.6, BLUE);
+  hanging({ k, side: "z-", at: 44 }, -3, 10.8, 1.5, 4.6, BLUE, 0); hanging({ k, side: "z-", at: 44 }, 3, 10.8, 1.5, 4.6, BLUE, 1); hanging({ k, side: "z-", at: -1.5 }, 0, 9.6, 2.1, 3.6, BLUE);
   banner(k, [-9, K + 1.7, 44], BLUE, 5); banner(k, [9, K + 1.7, 60], BLUE, 5); banner(k, [-39, 10.5, -2.9], BLUE, 3.6); banner(k, [39, 10.5, -2.9], BLUE, 3.6); banner(k, [9.4, 12.2, -4.2], BLUE, 4.2);
   return { south, sides, gate, west, east, keep, drums, ...bailey(k) };
 }
@@ -102,8 +109,11 @@ function breach(k: Kit) {
 
 /** Drawbridge, chains, portcullis and what the porter keeps. */
 function gateworks(k: Kit) {
-  bridge(k, [0, 0.04, -11.6], [0, 0.04, -1.4], { kind: "plank", w: 4.6, bed: BED }); for (const s of [-1, 1]) { const a: V3 = [s * 2.15, 5.7, -1.6], b: V3 = [s * 2.15, 0.15, -8.6]; for (let i = 0; i < 26; i++) { const t = (i + 0.5) / 26; k.box("rust", mix(a[0], b[0], t), mix(a[1], b[1], t) - 0.35 * 4 * t * (1 - t), mix(a[2], b[2], t), i % 2 ? 0.13 : 0.05, 0.05, 0.3, { pitch: 0.67, solid: false, bevel: 0, tint: 0x9a9088 }); } k.box("limewash", s * 2.15, 5.5, -1.56, 0.5, 0.5, 0.2, { solid: false, tint: STONE }); }
-  for (let x = -1.7; x < 1.8; x += 0.425) { k.box("rust", x, 2.45, -0.4, 0.09, 1.1, 0.09, { solid: false, bevel: 0, tint: 0x8a8480 }); k.cyl("rust", x, 2.25, -0.4, 0.01, 0.06, 0.2, 4, { solid: false, tint: 0x8a8480 }); } for (const y of [2.6, 2.95]) k.box("rust", 0, y, -0.4, 3.5, 0.08, 0.06, { solid: false, bevel: 0, tint: 0x8a8480 });
+  bridge(k, [0, 0.04, -11.6], [0, 0.04, -1.4], { kind: "plank", w: 4.6, bed: BED }); for (const s of [-1, 1]) { const a: V3 = [s * 2.15, 5.7, -1.6], b: V3 = [s * 2.15, 0.15, -8.6]; const at = (t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t) - 0.35 * 4 * t * (1 - t), mix(a[2], b[2], t)];
+    // two links to a stretch: a knock runs down it to the bridge and back
+    cable(k, Array.from({ length: 14 }, (_, i) => at(i / 13)), (_, i) => i === 0 || i === 13, (_, _b, j) => { for (const i of [j * 2, j * 2 + 1]) k.box("rust", ...at((i + 0.5) / 26), i % 2 ? 0.13 : 0.05, 0.05, 0.3, { pitch: 0.67, solid: false, bevel: 0, tint: 0x9a9088 }); }, 9);
+    k.box("limewash", s * 2.15, 5.5, -1.56, 0.5, 0.5, 0.2, { solid: false, tint: STONE }); }
+  hung(k, [0, 3.55, -0.4], () => { for (let x = -1.7; x < 1.8; x += 0.425) { k.box("rust", x, 2.45, -0.4, 0.09, 1.1, 0.09, { solid: false, bevel: 0, tint: 0x8a8480 }); k.cyl("rust", x, 2.25, -0.4, 0.01, 0.06, 0.2, 4, { solid: false, tint: 0x8a8480 }); } for (const y of [2.6, 2.95]) k.box("rust", 0, y, -0.4, 3.5, 0.08, 0.06, { solid: false, bevel: 0, tint: 0x8a8480 }); }, { yoke: [0, 1], weight: 1, most: 0.05, dies: 0.9 });
   wallLamp({ k, side: "x+", at: -2.5 }, 6, 2.1, 9); wallLamp({ k, side: "x-", at: 2.5 }, 6, 2.1, 9); for (const s of [-1, 1]) { k.box("wood", s * 1.9, 0, 10.9, 0.12, 3, 1.7, { yaw: s * 0.35, tint: 0x8a6a50 }); }
   k.slab("cobble", -1.8, 1.8, -0.01, 0.03, -1.6, 10.6, { bevel: 0, solid: false, tint: 0xe8dccc });
 }
@@ -135,7 +145,7 @@ function bailey(k: Kit) {
   crates(k, [-23.4, 0, 33], 1.2, 4); k.prop("wooden_crate_02", -24.6, 0, 38.4, 0.2); for (let i = 0; i < 6; i++) pole(k, paint("bark", 0xd8c0a8), [-31.6 + (i % 3) * 0.42 + (i > 2 ? 0.2 : 0), 0.2 + (i > 2 ? 0.36 : 0), 58.4], [-31.6 + (i % 3) * 0.42 + (i > 2 ? 0.2 : 0), 0.2 + (i > 2 ? 0.36 : 0), 61], 0.2, true, 8);
   for (const [a, b, c, d] of [[-24, -19.6, 28.6, 36], [-12, -6, 12, 18], [22, 28, 28, 34], [10, 17, 45, 54], [-18, -12, 44, 52]] as Rect[]) k.slab("soil", a, b, -0.02, 0.01, c, d, { bevel: 0, solid: false, tint: 0xf0e4d4 });
   // where the garrison gets up: behind the keep, with straw men to hit
-  for (const [x, z] of [[16, 70], [19, 71.4], [22, 70]] as const) { k.box("woodLight", x, 0, z, 0.1, 1.5, 0.1, { tint: 0xa88868 }); k.box("wood", x, 1.3, z, 1.1, 0.09, 0.09, { solid: false, tint: 0xa88868 }); k.cyl("thatch", x, 0.8, z, 0.24, 0.28, 0.72, 10); k.sack("cloth", x, 1.55, z, 0.3, 0.34, 0.3, 0, 0xd8c8a4); }
+  for (const [x, z] of [[16, 70], [19, 71.4], [22, 70]] as const) { k.box("woodLight", x, 0, z, 0.1, 1.5, 0.1, { tint: 0xa88868 }); k.box("wood", x, 1.3, z, 1.1, 0.09, 0.09, { solid: false, tint: 0xa88868 }); k.cyl("thatch", x, 0.8, z, 0.24, 0.28, 0.72, 10); k.sack("cloth", x, 1.55, z, 0.3, 0.34, 0.3, 0, 0xd8c8a4); crumbles(k, [x - 0.28, 0.8, z - 0.28], [x + 0.28, 1.89, z + 0.28], "straw"); }
   mass(k, { x0: 24.6, x1: IN, z0: 64.4, z1: 73, floors: 1, style: { ...PLASTER, storey: 3.2 }, faces: ["x-", "z-", "z+"], ridge: "z", doors: [["x-", 68]] }); mass(k, { x0: -23.6, x1: -15, z0: 66.4, z1: 73, floors: 1, style: { ...ROSE, storey: 3.2 }, faces: ["x+", "z-", "x-"], ridge: "x", doors: [["z-", -19]] });
   item(k, "bench", -4, 0, 60.1, 0); item(k, "barrels", 5, 0, 60.1, 0); crates(k, [12.6, 0, 62], 0.4, 4); item(k, "hay", -12.8, 0, 58, -Math.PI / 2); low(k, [11, 58], [15, 58], 0); low(k, [-19, 60.6], [-15, 60.6], 0); wallLamp({ k, side: "z+", at: 60 }, 3, 2.7, 20); barrels(k, [13, 0, 52.4], 3, true); item(k, "sacks", 9.05, 0, 49, Math.PI / 2);
   const dirt = { y: () => 0, clear: () => 9, slope: () => 0, at: (x: number, z: number, up = 0): V3 => [x, up, z] } as unknown as Land; tufts(k, dirt, [22.8, IN], [10, 26], 150); tufts(k, dirt, [-IN, -20], [60, 74], 90); tufts(k, dirt, [11, 24], [66, 74], 110); tufts(k, dirt, [-32.6, -21], [6, 30], 60, { size: 0.8 });

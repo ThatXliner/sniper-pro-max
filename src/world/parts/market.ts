@@ -1,6 +1,7 @@
 /** What lies on a market stall, set out by hand. Only looked at, and different on every stall. The stall itself is in `yard.ts`: its table is 0.88 high, 2.6 long and runs from z -0.32 to 0.62, with customers at +z. */
-import type { Kit } from "../kit";
+import type { Kit, LooseKind } from "../kit";
 import { blend, ends, lathe, luck, near, pare, turned, under, uneven, type Luck } from "./hand";
+import { LOOSE, loose } from "./loose";
 import { noise, placed, stick, type V2, type V3 } from "./mesh";
 import { FRUIT, bottle, cat, crock, duck, fruit, potPlant, priceCard, scrap, type Fruit } from "./odds";
 
@@ -35,13 +36,17 @@ function greengrocer(g: Kit, l: Luck) {
 /** A dial with a pan hung under it. */
 function scales(g: Kit, l: Luck) { const x = l.pick([-0.98, 0.98]) + l(-0.08, 0.08), z = -0.6, y = 1.95; stick(g, "rubber", [x, 2.55, z], [x, y + 0.1, z], 0.012, 0.012, 0x3a3a3a); g.cyl("paint", x, y, z - 0.03, 0.1, 0.1, 0.06, 12, { solid: false, pitch: Math.PI / 2, tint: 0xb8342a }); g.cyl("paint", x, y, z + 0.032, 0.084, 0.084, 0.012, 12, { solid: false, pitch: Math.PI / 2, tint: 0xf4f0e4 }); stick(g, "paint", [x, y, z + 0.058], [x + 0.055, y + 0.03, z + 0.058], 0.01, 0.01, 0x1a1a1a); const Y = y - 0.42; for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.4; stick(g, "rubber", [x, y - 0.09, z], [x + Math.cos(a) * 0.15, Y + 0.04, z + Math.sin(a) * 0.15], 0.006, 0.006, 0x55565a); } lathe(g, "paint", [x, Y, z], [[0, 0], [0.1, 0.005], [0.16, 0.045], [0.155, 0.05], [0, 0.012]], { seg: 10, tint: 0xa8acb0 }); if (l.one(2)) fruit(g, "orange", [x + 0.03, Y + 0.075, z], l, { whole: true }); }
 
+/** Glazed clay, in pieces of its own colour. */
+const CLAY: LooseKind = { ...LOOSE.pot, bits: [{ n: 9, size: 0.07, cloth: true }, { n: 12, size: 0.02 }], dust: { n: 5, hex: 0xd8c4a8 }, off: ["pot_smash", 0.9, 1.1] };
+/** One that smashes when it's shot. */
+const pot = (g: Kit, ...o: Parameters<typeof crock> extends [Kit, ...infer R] ? R : never) => loose(g, CLAY, (q) => crock(q, ...o));
 function potter(g: Kit, l: Luck) {
   const shop = l.pick([undefined, undefined, 0xb8613a, 0x4a7a8a]), tint = () => (shop && !l.one(4) ? shop : undefined); for (let i = 0; i < 4; i++) { const x = -0.96 + i * 0.64, kind = l(), at = (u: number, z: number): V3 => [x + u + l(-0.03, 0.03), TOP, z + l(-0.03, 0.03)];
-    if (kind < 0.28) for (const z of [-0.12, 0.36]) for (const u of z < 0 ? [0] : [-0.14, 0.14]) crock(g, l.pick(z < 0 ? ["jar", "vase", "jug"] : ["bowl", "jar", "jug", "vase"]), at(u, z), z < 0 ? l(0.14, 0.18) : l(0.075, 0.11), z < 0 ? l(0.3, 0.44) : l(0.12, 0.24), l, { tint: tint() });
-    else if (kind < 0.5) { let y = TOP; const p = at(-0.02, 0.32), n = l.pick([2, 3, 4]), hex = tint() ?? l.pick([0xe8dcc4, 0x4a7a8a, 0xb8613a]); for (let j = 0; j < n; j++) { const h = l(0.025, 0.055); crock(g, "plates", [p[0] + l(-0.008, 0.008), y, p[2]], 0.15 - j * 0.017, h, l, { tint: hex }); y += h * 0.9; } crock(g, "bowl", [p[0], y, p[2]], 0.095, 0.08, l, { tint: hex }); crock(g, "vase", at(0.05, -0.1), 0.13, l(0.34, 0.46), l, { tint: tint() }); }
-    else if (kind < 0.68) for (let j = 0; j < 6; j++) { if (l.one(5)) continue; crock(g, l.pick(["bowl", "jug", "jar"]), at(-0.18 + (j % 3) * 0.18, j < 3 ? 0.06 : 0.4), 0.068, l(0.09, 0.15), l, { tint: tint() }); }
-    else if (kind < 0.84) { crock(g, l.pick(["jar", "vase"]), at(0, 0.02), l(0.19, 0.23), l(0.42, 0.55), l, { tint: tint(), seg: 11 }); if (!l.one(3)) crock(g, "bowl", at(l(-0.1, 0.1), 0.44), 0.09, 0.09, l, { tint: tint() }); }
-    else { potPlant(g, at(-0.06, 0.05), l, 0.13, l(0.25, 0.4)); crock(g, "jug", at(0.12, 0.42), 0.075, 0.16, l, { tint: tint(), over: l.one(2) }); } if (!l.one(3)) priceCard(g, [x + l(-0.2, 0.2), TOP, 0.56], l(-0.3, 0.3), l, l(0.02, 0.08)); }
+    if (kind < 0.28) for (const z of [-0.12, 0.36]) for (const u of z < 0 ? [0] : [-0.14, 0.14]) pot(g, l.pick(z < 0 ? ["jar", "vase", "jug"] : ["bowl", "jar", "jug", "vase"]), at(u, z), z < 0 ? l(0.14, 0.18) : l(0.075, 0.11), z < 0 ? l(0.3, 0.44) : l(0.12, 0.24), l, { tint: tint() });
+    else if (kind < 0.5) { let y = TOP; const p = at(-0.02, 0.32), n = l.pick([2, 3, 4]), hex = tint() ?? l.pick([0xe8dcc4, 0x4a7a8a, 0xb8613a]); loose(g, CLAY, (g) => { for (let j = 0; j < n; j++) { const h = l(0.025, 0.055); crock(g, "plates", [p[0] + l(-0.008, 0.008), y, p[2]], 0.15 - j * 0.017, h, l, { tint: hex }); y += h * 0.9; } crock(g, "bowl", [p[0], y, p[2]], 0.095, 0.08, l, { tint: hex }); }); pot(g, "vase", at(0.05, -0.1), 0.13, l(0.34, 0.46), l, { tint: tint() }); }
+    else if (kind < 0.68) for (let j = 0; j < 6; j++) { if (l.one(5)) continue; pot(g, l.pick(["bowl", "jug", "jar"]), at(-0.18 + (j % 3) * 0.18, j < 3 ? 0.06 : 0.4), 0.068, l(0.09, 0.15), l, { tint: tint() }); }
+    else if (kind < 0.84) { pot(g, l.pick(["jar", "vase"]), at(0, 0.02), l(0.19, 0.23), l(0.42, 0.55), l, { tint: tint(), seg: 11 }); if (!l.one(3)) pot(g, "bowl", at(l(-0.1, 0.1), 0.44), 0.09, 0.09, l, { tint: tint() }); }
+    else { potPlant(g, at(-0.06, 0.05), l, 0.13, l(0.25, 0.4)); pot(g, "jug", at(0.12, 0.42), 0.075, 0.16, l, { tint: tint(), over: l.one(2) }); } if (!l.one(3)) priceCard(g, [x + l(-0.2, 0.2), TOP, 0.56], l(-0.3, 0.3), l, l(0.02, 0.08)); }
   // you break it, you've bought it
   if (l.one(8)) { const x = l(-0.9, 0.9), z = l(0.85, 1.05), hex = l.pick([0xb8613a, 0x4a7a8a, 0xe8dcc4]); for (let i = 0; i < 6; i++) { const a = i * 2.4, q = 0.05 + i * 0.03, e = turned([x + Math.cos(a) * q, 0.02, z + Math.sin(a) * q], a, l(-0.5, 0.5)).put; scrap(g, [e([-0.04, 0, -0.03]), e([0.05, 0, -0.02]), e([0.01, 0.015, 0.05])], near(l, hex, 0.12)); } }
 }

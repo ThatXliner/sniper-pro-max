@@ -144,7 +144,12 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - `leafy(k, draw, { leaf, many, times })` round any tree, bush or hedge makes it burst into leaves where it's shot. They drift down for a few seconds and lie there until the next round. The ones it was drawn with stay, so it hides just as much, and an autumn tree sheds leaves in its own colour: `leafy(k, () => broadleaf(k, p, { tint: 0xd08a3c }), { leaf: 0.2, many: 120 });`
   - `leaf` is their length in metres. Go for bigger than life, since people see them from 20 m off: 0.46 on Green Stone's giants, 0.24 on its bushes. `many` is how many fly at a hit from a big gun, and `times` how often it can happen in a round. All the leaves on a map are one draw call, and there's none until the first hit.
   - Wrap each tree by itself, and only those a round can get to.
-- `crumbles(k, lo, hi)` has dust and crumbs pour out of old stone for a couple of seconds wherever it's shot. It draws nothing and keeps the bullet marks: give it the corners of a wall you've built already.
+- `crumbles(k, lo, hi)` has dust and crumbs pour out of old stone for a couple of seconds wherever it's shot. It draws nothing and keeps the bullet marks: give it the corners of a wall you've built already. With `"straw"` last, straw flies out instead, for a straw man or a bale.
+- `tears(k, corners, draw, { out, only })` round a banner lets it tear. Shot along its top, it rips from the nearer corner, drops, swings from the other one and hangs there askew until the next round. `corners` are the four `k.drape` gets, the two it hangs from first, and anything else `draw` puts on it in `cloth` comes along:
+  - `const at: [V3, V3, V3, V3] = [[-1, 6, 0.1], [1, 6, 0.1], [1, 3, 0.1], [-1, 3, 0.1]];`
+  - `tears(k, at, () => k.drape(...at, 0.02, [0x3355aa], 1, "wall"), { out: [0, 0, 1] });`
+  - `out` points away from the wall, and the cloth never goes through that. It ends up about half as wide, over to the side of the corner that holds, and hangs lower by up to half its width. Where that would cover a window, `only: 0` or `only: 1` names the one end that may come off. test/tears.test.ts checks Drawbridge's.
+  - Leave out cloth that somebody can stand behind, since it wouldn't hide them any more. It stays part of the map's own cloth, so it adds no draw call.
 - `jungleTree(k, p, { vines: "swing" })` hangs its vines so they swing when they're shot or run past. Hang your own with `VINE` from green.ts: `hung(k, [x, top, z], (g) => drawVine(g), VINE);`
 
 **Thin ice.** Say where it is in the map's plan, beside `ambience`. Shots and grenades crack it, the cracks stay until the next round, and it creaks under whoever walks on it, for them alone. It's still as solid as you built it.
@@ -163,6 +168,7 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
   - `machine(k, 5.4, plates.map((p) => hops(p.middle, p.up, 0.2, () => plate(k, p))), { cue: null, hull, under: 0.1, echo: [0, -12, 0] });`
   - `machine(k, 5, [runs(at, () => trace(k))], { cue: null, hears: true });` is a screen that jumps whenever something with an echo is hit, and for nothing else.
 - A pipe that hisses: `machine(k, 5, [], { cue: "steam_hiss", steam: true, feel: () => rod(k, a, b, 0.09, 0) })`. Every steam `locomotive` has one down each side.
+- Old timber that groans when it's shot: `machine(k, 1.6, [], { cue: "mill_creak", feel: () => k.box("wood", 0, 0, 0, 0.4, 5, 0.4) })`. `feel` goes a little proud of the wood, since a round has to meet it first.
 - A target: `machine(k, 2.6, [falls([x, top, z], [1, 0, 0], 0.25, drawBoard)], { cue: "hit_wood" })`. Anything made of wood spits splinters by itself.
 - A dead escalator that grinds on by one step: `machine(k, ESCALATOR, [grinds(up, pitch, drawSteps), sprouts(foot, up, pitch, drawFirstStep)], { cue: "escalator_grind", hull, spills: { what: "grit", at, way } })`. `pitch` is from one step to the next, so it ends up looking as you drew it. `escalator` in closingdown/fittings.ts is a whole one.
 - `once` leaves it as it ended until the next round. `spread: { speed, dust }` has it run outward from the hit, that many metres a second, and lets a blast set it off.

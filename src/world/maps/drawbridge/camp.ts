@@ -3,6 +3,7 @@ import type { Kit } from "../../kit";
 import { around, beam, paint, pole, prism, type V3 } from "../../parts/forms";
 import type { Land } from "../../parts/ground";
 import { place } from "../../parts/plan";
+import { machine } from "../../parts/machine";
 import { landing, planks, rail, stairs } from "../../parts/ways";
 import { shade } from "../../steelwork";
 
@@ -14,6 +15,8 @@ function boards(k: Kit, axis: "x" | "z", at: number, a: number, b: number, y0: n
   const n = Math.max(1, Math.round((b - a) / 0.34)), p = (b - a) / n; for (let i = 0; i < n; i++) { const c0 = a + p * i + 0.01, c1 = c0 + p - 0.02, lo = y0 - k.rand(0, 0.08), hi = y1 + k.rand(-0.02, 0.1), o = { bevel: 0, tint: shade(tint, k.rand(0.72, 1.12)), solid: false } as const; if (axis === "x") k.slab("woodLight", c0, c1, lo, hi, at - 0.04, at + 0.04, o); else k.slab("woodLight", at - 0.04, at + 0.04, lo, hi, c0, c1, o); }
   const drawn = k.batches; k.batches = new Map(); if (axis === "x") k.slab("wood", a, b, y0, y1, at - 0.05, at + 0.05, { bevel: 0 }); else k.slab("wood", at - 0.05, at + 0.05, y0, y1, a, b, { bevel: 0 }); k.batches = drawn;
 }
+/** Old timber that groans when a round goes into it. `feel` draws roughly what's wood, a little proud of it. */
+const groans = (k: Kit, feel: () => void) => machine(k, 1.6, [], { cue: "mill_creak", feel });
 /**
  * A tower on wheels, 6 m by 7, facing +z with its front at z 0. A stair goes up to every deck, one side and then the other.
  * `levels` decks 2.6 m apart. `clad` has hides on it, a deck at the very top, and its front lowered onto a wall `reach` metres off.
@@ -24,6 +27,7 @@ export function siegeTower(k: Kit, p: V3, levels: number, o: { clad?: boolean; /
     for (const x of [-W, W]) for (const z of [-D, -D / 2, 0]) k.box("woodLight", x, 0, z, 0.26, top + (z === -D || o.clad ? 0.95 : 0.4) - (o.clad && z > -D / 2 - 0.1 ? LIFT - 0.4 : 0), 0.26, { tint: 0xc49c78, bevel: 0.02 });
     for (const x of [-W, W]) for (let i = 0; i < levels; i++) { const [a, b] = i % 2 ? [-D, 0] : [0, -D]; beam(k, OAK, [x * 1.03, i * LIFT + 0.2, a], [x * 1.03, (i + 1) * LIFT - 0.1, b], 0.1, 0.18); }
     for (const x of [-W - 0.35, W + 0.35]) for (const z of [-D + 1, -1]) { k.cyl("wood", x + 0.13, 0.62, z, 0.62, 0.62, 0.26, 16, { roll: Math.PI / 2, tint: 0xb08c68 }); k.cyl("rust", x + 0.17, 0.62, z, 0.16, 0.16, 0.34, 10, { roll: Math.PI / 2, solid: false }); }
+    groans(k, () => { for (const x of [-W, W]) { for (const z of [-D, -D / 2, 0]) k.box("wood", x, 0, z, 0.36, top, 0.36); if (o.clad) k.box("wood", x, 0.1, -D / 2, 0.42, T, D); } k.box("wood", 0, 0.3, 0.02, W * 2, o.clad ? T : LIFT + 1.4, 0.36); });
     planks(k, -W, W, base, -D, 0, "z", 0xb89c80);
     // each deck leaves a hole over the stair that comes up through it
     const lane = (i: number) => (i % 2 ? 1 : -1), foot = (i: number) => (i % 2 ? -0.95 : -D + 0.95), dir = (i: number) => (i % 2 ? -1 : 1), flights = o.clad ? levels + 1 : levels;
@@ -48,6 +52,7 @@ export function trebuchet(k: Kit, p: V3, yaw = 0) {
     const Y = 5.2; for (const x of [-1.5, 1.5]) { beam(k, OAK, [x, 0.34, -4.2], [x, 0.34, 4.2], 0.36, 0.34, true); for (const z of [-3.2, 3.2]) beam(k, OAK, [x, 0.3, z], [x, Y + 0.3, z * 0.06], 0.3, 0.34, true); beam(k, OAK, [x, 2.4, -1.9], [x, 2.4, 1.9], 0.2, 0.24); beam(k, OAK, [x * 2, 0.2, 0], [x, 3.4, 0], 0.18, 0.2); } for (const z of [-4, -1.6, 1.6, 4]) k.box("woodLight", 0, 0, z, 6.2 - Math.abs(z) * 0.6, 0.26, 0.34, { tint: 0xc49c78 });
     pole(k, paint("rust"), [-1.9, Y, 0], [1.9, Y, 0], 0.14, true); const at = (z: number): number => Y + 0.45 + z * 0.56; // the arm
     prism(k, RAW, "x", -0.46, 0.46, [[-8.9, at(-8.9)], [3, at(3)], [3, at(3) - 0.5], [-8.9, at(-8.9) - 0.22]]); for (let z = -8.4; z < 3; z += 0.55) beam(k, paint("wood", 0x9a7a5c), [-0.46, at(z) + 0.03, z], [0.46, at(z) + 0.03, z], 0.07, 0.05); for (const z of [-6, -3, 1.2]) prism(k, paint("rust"), "x", -0.5, 0.5, [[z, at(z) + 0.02], [z + 0.2, at(z + 0.2) + 0.02], [z + 0.2, at(z + 0.2) - 0.5], [z, at(z) - 0.5]], false);
+    groans(k, () => { prism(k, RAW, "x", -0.52, 0.52, [[-8.9, at(-8.9) + 0.06], [3, at(3) + 0.06], [3, at(3) - 0.56], [-8.9, at(-8.9) - 0.28]]); for (const x of [-1.5, 1.5]) for (const z of [-3.2, 3.2]) beam(k, OAK, [x, 0.3, z], [x, Y + 0.3, z * 0.06], 0.42, 0.46); k.box("wood", 0, 1.45, 2.4, 2.14, 2.2, 2.04); });
     landing(k, -0.95, 0.95, at(3), 2.9, 4.7, { kind: "wood", rails: ["x0", "x1"] }); boards(k, "x", 4.68, -0.95, 0.95, at(3) - 0.1, at(3) + 0.95);
     // the box of stones that does the work
     for (const x of [-0.6, 0.6]) beam(k, OAK, [x, at(2.4) - 0.3, 2.4], [x, 3.6, 2.4], 0.1, 0.1); k.box("woodLight", 0, 1.5, 2.4, 2, 2.1, 1.9, { tint: 0xa08060 }); for (const y of [1.6, 3.3]) k.box("rust", 0, y, 2.4, 2.08, 0.14, 1.98, { solid: false }); for (let i = 0; i < 8; i++) k.box("greyRock", k.rand(-0.7, 0.7), 3.45, 2.4 + k.rand(-0.6, 0.6), 0.5, 0.36, 0.45, { yaw: k.rand(0, 3), bevel: 0.1, solid: false });
