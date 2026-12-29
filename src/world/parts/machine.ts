@@ -1,12 +1,13 @@
 import type { Batch, Kit, LooseKind, Part, Work } from "../kit";
 import type { SurfaceId } from "../surfaces";
 import type { V3 } from "./forms";
+import { sizes } from "./hand";
 import { hung, type Hang } from "./hung";
 import { LOOSE, loose } from "./loose";
 
 type Timing = { wait?: number; secs?: number };
 const part = (move: Part["move"], pivot: V3, axis: V3, by: number, draw: () => void, o: Timing & { times?: number } = {}) => ({ move, pivot, axis, by, times: o.times ?? 1, wait: o.wait ?? 0, secs: o.secs, draw });
-type Made = ReturnType<typeof part> & { way?: Part["way"]; bursts?: LooseKind | keyof typeof LOOSE; hang?: Hang };
+type Made = ReturnType<typeof part> & { way?: Part["way"]; bursts?: LooseKind | keyof typeof LOOSE; hang?: Hang; of?: number; hung?: number };
 /** Goes round `by` times about `axis` through `pivot`. A half turn stays turned. */
 export const turns = (pivot: V3, axis: V3, by: number, draw: () => void, o?: Timing) => part("turn", pivot, axis, by, draw, o);
 /** Shuts with a snap, `by` of the way round `axis` through `pivot`, and eases open again. */
@@ -35,6 +36,18 @@ export const sways = (pivot: V3, axis: V3, by: number, times: number, draw: () =
 export const falls = (pivot: V3, axis: V3, by: number, draw: () => void, o?: Timing) => part("fall", pivot, axis, by, draw, o);
 /** Drawn as it will hang from `pivot`, and out of sight until the machine lets it fall the last `far` metres and swing about `axis`. From then on it's `hung` like anything else. */
 export const drops = (pivot: V3, axis: V3, far: number, draw: () => void, hang: Hang = {}, o?: Timing): Made => ({ ...part("drop", pivot, axis, far, draw, o), hang });
+/**
+ * One place on a split-flap board, such as a letter: its leaves fall one after another, `steps` of them, and go round and round the `of` things it can say. It stops on number `steps % of`.
+ * `half` draws the upper or lower half of number `n`, as it's read, with `axis` running to the right of whoever reads it and `pivot` in the crack between the halves. Three leaves is the least it can have.
+ */
+export const flaps = (k: Kit, pivot: V3, axis: V3, of: number, steps: number, half: (n: number, upper: boolean) => void, o?: Timing): Made[] => Array.from({ length: of }, (_, n) => ({ ...part("flap", pivot, axis, n, () => {
+  half(n, true); const was = sizes(k); half((n + 1) % of, false); // on its back is the foot of the next, folded up behind it
+  for (const [s, { pos, nor }] of k.batches) for (let i = (was.get(s)?.[0] ?? 0) * 3; i < pos.length; i += 3) for (const [a, p] of [[pos, pivot], [nor, [0, 0, 0]]] as const) { const v = [0, 1, 2].map((j) => a[i + j]! - p[j]!), d = 2 * v.reduce((q, w, j) => q + w * axis[j]!, 0); for (let j = 0; j < 3; j++) a[i + j] = p[j]! + d * axis[j]! - v[j]!; }
+}, { ...o, times: steps }), of }));
+/** Drops one end of what's `hung` at place `on` in the kit, `by` radians about the other, and leaves it there. */
+export const sags = (k: Kit, on: number, axis: V3, by: number, o?: Timing): Made => ({ ...part("sag", k.hung[on]!.pivot, axis, by, () => {}, o), hung: on });
+/** Has what's `hung` at place `on` tremble, `times` to and fro about `axis`: a train goes by. */
+export const shakes = (k: Kit, on: number, axis: V3, by: number, times: number, o?: Timing): Made => ({ ...part("shake", k.hung[on]!.pivot, axis, by, () => {}, { ...o, times }), hung: on });
 /** Somewhere old that lets go of dust and a few crumbs of stone, along a line `by` metres either way of `at`: the underside of an arch. Give the machine a `spread`, which says what colour. */
 export const sheds = (at: V3, axis: V3, by: number, o?: Timing) => part("shed", at, axis, by, () => {}, o);
 /** Only there while the machine runs, and grows from `from`: water out of a tap. */
