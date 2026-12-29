@@ -1,9 +1,13 @@
 /** What people brought to the telescope and what holds it together, up close: cabinets, cable drums, sockets, radio gear. All of it is only looked at, so draw it on the kit that `seen` or `instead` hands you. */
 import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
+import type { LooseKind } from "../../kit";
 import { beam, paint, prism, unseen, type V2, type V3 } from "../../parts/forms";
 import { blend, ends, lathe, luck, near, pare, seen, under, type Luck } from "../../parts/hand";
+import { hung as swings } from "../../parts/hung";
 import { dish as lit } from "../../parts/lamps";
+import { comesOff } from "../../parts/loose";
+import { ECHOES, hullOf, machine, runs } from "../../parts/machine";
 import { card, limb, noise, placed } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 import { flat } from "../../shapes";
@@ -23,6 +27,15 @@ export function stand(k: Kit, p: V3, yaw: number, [w, h, d]: V3, m: SurfaceId, t
 const NAMES = ["AMP 1", "AMP 2", "HV", "PUMP", "LNA 3", "FAN", "SPARE", "TEA", "AMP 7", "MOTOR", "NOT TEA", "LOUD"] as const;
 /** A round flat face that looks along +z. */
 export const disc = (g: Kit, m: SurfaceId, x: number, y: number, z: number, r: number, n: number, tint: number, turn = 0) => g.poly(m, Array.from({ length: n }, (_, i): V3 => [x + Math.cos(turn + (i / n) * TAU) * r, y + Math.sin(turn + (i / n) * TAU) * r, z]), [0, 0, 1], Array.from({ length: n }, (_, i): V2 => [Math.cos((i / n) * TAU) * r, Math.sin((i / n) * TAU) * r]), tint, false, false);
+/** Sheets of paper: a hit sends them all over the room. */
+export const PAPERS: LooseKind = { does: "bursts", bits: [{ n: 9, size: 0.2, hex: 0xf0ead8, cloth: true }, { n: 4, size: 0.12, hex: 0xe0dcc8, cloth: true }], off: ["page_burst", 0.9] };
+/** Something live, `w` by `h` by `d` with its foot at the origin: it spits when it's hit. */
+export const live = (g: Kit, w: number, h: number, d: number) => machine(g, 1.2, [], { cue: "wire_zap", sparks: true, under: 0.05, hull: hullOf([-w / 2, 0, -d / 2], [w / 2, h, d / 2]) });
+/** What a round screen that looks along +z shows while the dish rings and plays it back: one spike for the hit and one for every echo. `hull` is what else sets it off. */
+export function spikes(g: Kit, x: number, y: number, z: number, r: number, hull?: ReturnType<typeof hullOf>) {
+  const trace = (tall: number) => () => { const pts = [-0.88, -0.5, -0.3, -0.2, -0.08, 0.04, 0.16, 0.28, 0.5, 0.88].map((u, i): V2 => [x + u * r, y + [0, 0.04, -0.1, 0.24, -0.5, 0.86, -0.72, 0.3, -0.06, 0][i]! * r * tall]); for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i]!, b = pts[i + 1]!, L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = (-(b[1] - a[1]) / L) * r * 0.045, v = ((b[0] - a[0]) / L) * r * 0.045; flat(g, "paint", [[a[0] - u, a[1] - v, z + 0.006], [b[0] - u, b[1] - v, z + 0.006], [b[0] + u, b[1] + v, z + 0.006], [a[0] + u, a[1] + v, z + 0.006]], 0xc8ffd8, false); } };
+  machine(g, 5.4, [runs([x, y, z], () => disc(g, "paint", x, y, z, r, 14, 0x1f4a38)), ...[{ after: 0, loud: 1 }, ...ECHOES].map(({ after, loud }) => runs([x, y, z], trace(0.25 + 0.75 * loud), { wait: after, secs: 0.7 }))], { cue: hull ? "wire_zap" : null, sparks: !!hull, under: 0.05, hull: hull ?? { pos: [], idx: [] }, hears: true });
+}
 /** A steel cabinet of electronics, `w` by `h` by `d`, doors along both its long sides, which run along z. It fits inside a plain box of that size. 260 triangles for one two metres long. */
 export function cabinet(g: Kit, l: Luck, w: number, h: number, d: number, hex: number) {
   const tint = near(l, hex, 0.07), dull = blend(tint, 0x3a3a34, 0.35), light = blend(tint, 0xffffff, 0.16), X = w / 2 - 0.035, n = Math.max(1, Math.round(d / 0.95)), wide = (d - 0.14) / n, named = Math.floor(l(0, n)), side = l.pick([-1, 1]);
@@ -34,6 +47,7 @@ export function cabinet(g: Kit, l: Luck, w: number, h: number, d: number, hex: n
     if (i === named) { const y = h * 0.74, name = l.pick(NAMES), half = Math.min(wide * 0.36, name.length * 0.036 + 0.03); plate(g, "paint", s, face, [y - 0.06, y + 0.06], [m - half, m + half], CREAM); write(g, name, [face + s * 0.004, y, m], [0, 0, -s], UP, 0.07, INK, { middle: true }); }
     else if (l.one(2)) { const y = h * 0.62, at = (a: number, b: number): V3 => [face, y + b, m - s * a]; flat(g, "paint", [at(-0.1, 0), at(0.1, 0), at(0, 0.17)], HAZARD, false); for (const q of [[0.055, 0.115], [0.025, 0.042]] as const) plate(g, "rubber", s, face + s * 0.004, [y + q[0], y + q[1]], [m - 0.009, m + 0.009], INK); }
   }
+  live(g, w, h, d);
   // eyes to lift it by, and where its cables go down
   for (const e of [-1, 1]) bit(g, "rubber", e * (w / 2 - 0.12), h - 0.002, e * (d / 2 - 0.12), 0.03, 0.05, 0.09, 0x707070);
   const z = side * (d / 2 - 0.021); front(g, "rubber", z, [-w * 0.26, w * 0.26], [h * 0.5, h * 0.76], DARK, side); for (let j = 0; j < 4; j++) front(g, "paint", z + side * 0.006, [-w * 0.26, w * 0.26], [h * 0.52 + j * h * 0.062, h * 0.545 + j * h * 0.062], light, side);
@@ -88,7 +102,7 @@ export function drum(g: Kit, l: Luck) {
 
 /** A lamp under the dish: a rod from the rib, a deep shade and the glass in it. `y` is the panel over it and `top` where the light hangs. */
 export function underLamp(g: Kit, x: number, y: number, z: number, top: number) {
-  taper(g, "rubber", [x, top + 0.1, z], [x, y, z], 0.018, 0.018, 0x50585a, 4, false); bit(g, "plating", x, y - 0.05, z, 0.24, 0.04, 0.24, 0x8a8078); lathe(g, "enamel", [x, top - 0.1, z], [[0.32, 0], [0.24, 0.12], [0.08, 0.18], [0.05, 0.28]], { seg: 9, tint: 0x3f5a50 }); lathe(g, "paint", [x, top - 0.1, z], [[0.09, 0.15], [0.31, 0]], { seg: 9, tint: 0xf4ecd8 }); lit(g, x, top - 0.07, z, 0.2);
+  bit(g, "plating", x, y - 0.05, z, 0.24, 0.04, 0.24, 0x8a8078); swings(g, [x, y - 0.03, z], () => { taper(g, "rubber", [x, top + 0.1, z], [x, y, z], 0.018, 0.018, 0x50585a, 4, false); lathe(g, "enamel", [x, top - 0.1, z], [[0.32, 0], [0.24, 0.12], [0.08, 0.18], [0.05, 0.28]], { seg: 9, tint: 0x3f5a50 }); lathe(g, "paint", [x, top - 0.1, z], [[0.09, 0.15], [0.31, 0]], { seg: 9, tint: 0xf4ecd8 }); lit(g, x, top - 0.07, z, 0.2); }, { light: true, weight: 0.4, most: 0.6, cry: ["hit_metal", 0.4, 1.2] });
 }
 
 /** What the end of a thick cable is poured into: a cone, a collar and the pin it hangs by. `from` is where the rope goes off to. */
@@ -116,14 +130,14 @@ export function bay(g: Kit, l: Luck, x: number, kind: "tape" | "dials" | "scope"
   const lights = (m: number) => { for (let i = 0; i < 6; i++) front(g, i === 2 || l.one(3) ? "lampAmber" : "rubber", z + 0.002, [x - 0.17 + i * 0.06, x - 0.15 + i * 0.06], [m - 0.01, m + 0.01], 0x606060); };
   unit(0.24, vents); unit(0.2, (m) => knobs(m, 5));
   if (kind === "tape") { unit(0.62, (m) => { reel(g, l, x - 0.13, m + 0.13, z, 0.12); reel(g, l, x + 0.13, m + 0.13, z, 0.12); bit(g, "paint", x, m - 0.14, z, 0.2, 0.07, 0.04); for (const e of [-1, 1]) flat(g, "rubber", [[x + e * 0.11, m - 0.1, z + 0.012], [x + e * 0.11 + 0.012, m - 0.1, z + 0.012], [x + e * 0.2 + 0.012, m + 0.05, z + 0.012], [x + e * 0.2, m + 0.05, z + 0.012]], 0x6a4a38, false); knobs(m - 0.24); }); unit(0.36, (m) => { dial(g, l, x - 0.14, m, z, 0.075); dial(g, l, x + 0.06, m, z, 0.075); knobs(m - 0.13, 3); }); }
-  else if (kind === "scope") { unit(0.3, (m) => { lights(m + 0.06); knobs(m - 0.05); }); unit(0.44, (m) => { disc(g, "rubber", x - 0.08, m + 0.03, z + 0.01, 0.15, 16, 0x404040); disc(g, "paint", x - 0.08, m + 0.03, z + 0.02, 0.125, 16, 0x1f4a38); const wave = Array.from({ length: 9 }, (_, i): V2 => [x - 0.19 + i * 0.0275, m + 0.03 + (i === 5 ? 0.09 : l(-0.014, 0.014))]); for (let i = 0; i < 8; i++) { const a = wave[i]!, b = wave[i + 1]!; flat(g, "paint", [[a[0], a[1] - 0.005, z + 0.034], [b[0], b[1] - 0.005, z + 0.034], [b[0], b[1] + 0.005, z + 0.034], [a[0], a[1] + 0.005, z + 0.034]], 0x9cf4b8, false); } for (const e of [-0.1, 0, 0.1]) knob(g, x + 0.17, m + 0.03 + e, z, 0.022, 0x404448); }); unit(0.24, vents); }
+  else if (kind === "scope") { unit(0.3, (m) => { lights(m + 0.06); knobs(m - 0.05); }); unit(0.44, (m) => { disc(g, "rubber", x - 0.08, m + 0.03, z + 0.01, 0.15, 16, 0x404040); disc(g, "paint", x - 0.08, m + 0.03, z + 0.02, 0.125, 16, 0x1f4a38); spikes(g, x - 0.08, m + 0.03, z + 0.04, 0.122, hullOf([x - 0.3, 0, 0], [x + 0.3, 1.9, 0.5])); const wave = Array.from({ length: 9 }, (_, i): V2 => [x - 0.19 + i * 0.0275, m + 0.03 + (i === 5 ? 0.09 : l(-0.014, 0.014))]); for (let i = 0; i < 8; i++) { const a = wave[i]!, b = wave[i + 1]!; flat(g, "paint", [[a[0], a[1] - 0.005, z + 0.034], [b[0], b[1] - 0.005, z + 0.034], [b[0], b[1] + 0.005, z + 0.034], [a[0], a[1] + 0.005, z + 0.034]], 0x9cf4b8, false); } for (const e of [-0.1, 0, 0.1]) knob(g, x + 0.17, m + 0.03 + e, z, 0.022, 0x404448); }); unit(0.24, vents); }
   else { unit(0.34, (m) => { for (const e of [-0.17, 0, 0.17]) dial(g, l, x + e, m + 0.03, z, 0.066); lights(m - 0.1); }); unit(0.34, (m) => { for (const e of [-0.12, 0.12]) dial(g, l, x + e, m, z, 0.09); }); unit(0.3, (m) => { knobs(m + 0.05, 5); lights(m - 0.06); }); }
   unit(Math.max(0.1, 1.86 - y), (m) => { front(g, "paint", z + 0.002, [x - 0.13, x + 0.13], [m - 0.04, m + 0.04], CREAM); write(g, l.pick(["HISS", "HUM", "BEEP", "MOON", "TAXI", "EAR 2", "SHH"]), [x, m, z + 0.005], [1, 0, 0], UP, 0.055, INK, { middle: true }); });
 }
 
 /** Earphones lying on something. */
 export function phones(g: Kit, p: V3, yaw: number) { placed(g, p, yaw, () => { limb(g, "rubber", Array.from({ length: 7 }, (_, i): V3 => { const a = Math.PI * (i / 6); return [Math.cos(a) * 0.09, 0.03, Math.sin(a) * 0.12]; }), () => 0.011, 4, { solid: false, soup: false, crease: -1, tint: 0x3a3a3c }); for (const e of [-1, 1]) { g.cyl("rubber", e * 0.09 - 0.02, 0.036, -0.01, 0.036, 0.036, 0.04, 9, { roll: -Math.PI / 2, solid: false, tint: 0x5a3028 }); } }); }
-export const mug = (g: Kit, p: V3, tint: number) => { lathe(g, "paint", p, [[0.036, 0], [0.04, 0.09], [0.033, 0.086], [0, 0.074]], { seg: 7, tint: (_, j) => (j > 2 ? [0.03, 0.015, 0.006] : [((tint >> 16) & 255) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255]) }); limb(g, "paint", [[p[0] + 0.038, p[1] + 0.075, p[2]], [p[0] + 0.07, p[1] + 0.06, p[2]], [p[0] + 0.065, p[1] + 0.03, p[2]], [p[0] + 0.037, p[1] + 0.02, p[2]]], () => 0.007, 3, { solid: false, soup: false, crease: -1, tint }); };
+export const mug = (g: Kit, p: V3, tint: number) => comesOff(g, "crockery", () => { lathe(g, "paint", p, [[0.036, 0], [0.04, 0.09], [0.033, 0.086], [0, 0.074]], { seg: 7, tint: (_, j) => (j > 2 ? [0.03, 0.015, 0.006] : [((tint >> 16) & 255) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255]) }); limb(g, "paint", [[p[0] + 0.038, p[1] + 0.075, p[2]], [p[0] + 0.07, p[1] + 0.06, p[2]], [p[0] + 0.065, p[1] + 0.03, p[2]], [p[0] + 0.037, p[1] + 0.02, p[2]]], () => 0.007, 3, { solid: false, soup: false, crease: -1, tint }); });
 
 /** A pen recorder and the paper it has let run on to the floor, with the one spike anybody ever ringed. Sits on a table `high` up, over the edge at `edge`. */
 export function recorder(g: Kit, l: Luck, x: number, high: number, edge: number) {
@@ -141,7 +155,7 @@ export function console(g: Kit, l: Luck) {
   const H = 0.78, wood = near(l, 0xb88058, 0.08); bit(g, "wood", 0, H - 0.06, 0, 3.6, 0.06, 0.8, wood); for (const x of [-1.72, -0.55, 0.75, 1.72]) bit(g, "wood", x, 0, 0, 0.06, H - 0.06, 0.7, 0x8a5c40); bit(g, "wood", 0, 0.1, -0.33, 3.4, H - 0.16, 0.03, 0x7a5038);
   for (const [x, w, h] of [[-1.35, 0.6, 0.46], [-0.55, 0.7, 0.56], [0.3, 0.7, 0.5]] as const) for (let i = 0; i < 5; i++) front(g, "rubber", -0.362, [x - w / 2, x + w / 2], [H + h - 0.09 - i * 0.045, H + h - 0.068 - i * 0.045], DARK, -1); for (const [x, y] of [[-1.5, 0.1], [-1.2, 0.14], [-0.75, 0.12], [-0.3, 0.08], [0.45, 0.1]] as const) limb(g, "rubber", [[x, H + y, -0.36], [x, H + y - 0.03, -0.44], [x + 0.05, 0.4, -0.43], [x * 0.8, 0.03, -0.5], [0.1, 0.02, -0.62]], () => 0.013, 3, { solid: false, soup: false, crease: -1, tint: l.pick([0x34383a, 0x34383a, 0x8a3a2c]) });
   for (const [x, w, h] of [[-1.35, 0.7, 0.46], [-0.55, 0.8, 0.56], [0.3, 0.8, 0.5]] as const) { const t = l.pick([0x8a9894, 0x9c9a88, 0x6f8288]); bit(g, "enamel", x, H, -0.2, w, h, 0.32, t); front(g, "paint", -0.038, [x - w / 2 + 0.02, x + w / 2 - 0.02], [H + 0.02, H + h - 0.02], blend(t, 0xffffff, 0.2)); if (h > 0.55) { for (const e of [-0.2, 0.2]) reel(g, l, x + e, H + 0.34, -0.036, 0.17); bit(g, "paint", x, H + 0.08, -0.02, 0.24, 0.07, 0.04, 0xb0b4b4); } else for (let i = 0; i < 3; i++) dial(g, l, x - w * 0.28 + i * w * 0.28, H + h * 0.66, -0.036, 0.075); for (let i = 0; i < 5; i++) knob(g, x - w * 0.32 + i * w * 0.16, H + 0.12 - (h > 0.55 ? 0.07 : 0), -0.036, 0.018, i === 3 ? 0xa83428 : 0x505458); }
-  recorder(g, l, 1.3, H, 0.4); phones(g, [-0.7, H, 0.2], 0.4); mug(g, [0.1, H, 0.25], l.pick([0xd8a03a, 0x3f7f9c])); mug(g, [0.24, H, 0.17], 0xe8e4da); bit(g, "cloth", -1.25, H, 0.2, 0.3, 0.02, 0.22, 0xf0ead8, { yaw: 0.2 }); bit(g, "cloth", -1.2, H + 0.02, 0.21, 0.3, 0.015, 0.22, 0xe0dcc8, { yaw: -0.1 }); write(g, "WOW?", [-1.2, H + 0.037, 0.2], [1, 0, 0], [0, 0, -1], 0.07, 0x2f4f8f, { middle: true, l });
+  recorder(g, l, 1.3, H, 0.4); phones(g, [-0.7, H, 0.2], 0.4); mug(g, [0.1, H, 0.25], l.pick([0xd8a03a, 0x3f7f9c])); mug(g, [0.24, H, 0.17], 0xe8e4da); comesOff(g, PAPERS, () => { bit(g, "cloth", -1.25, H, 0.2, 0.3, 0.02, 0.22, 0xf0ead8, { yaw: 0.2 }); bit(g, "cloth", -1.2, H + 0.02, 0.21, 0.3, 0.015, 0.22, 0xe0dcc8, { yaw: -0.1 }); write(g, "WOW?", [-1.2, H + 0.037, 0.2], [1, 0, 0], [0, 0, -1], 0.07, 0x2f4f8f, { middle: true, l }); });
 }
 
 /** Tapes in their boxes on open shelves, seen from both sides: 3 along x, 0.5 deep, 1.9 high. 700 triangles. */
@@ -171,7 +185,7 @@ export function mending(g: Kit, l: Luck) {
 /** Somebody's log, on a table 1.6 by 0.8 and 0.78 high: the pen that never stops, and what they made of it. 480 triangles. */
 export function logbook(g: Kit, l: Luck) {
   bit(g, "wood", 0, 0.72, 0, 1.6, 0.06, 0.8, 0xb88058); for (const x of [-0.72, 0.72]) for (const z of [-0.33, 0.33]) bit(g, "wood", x, 0, z, 0.07, 0.72, 0.07, 0x8a5c40); for (const z of [-0.33, 0.33]) bit(g, "wood", 0, 0.6, z, 1.38, 0.12, 0.03, 0x9a6a48);
-  recorder(g, l, 0.36, 0.78, 0.4); mug(g, [-0.62, 0.78, 0.24], l.pick([0xd8a03a, 0x3f7f9c, 0xb8402c])); phones(g, [-0.2, 0.78, -0.12], l(-0.6, 0.6)); for (let i = 0; i < 4; i++) bit(g, "cloth", -0.45 + l(-0.05, 0.05), 0.78 + i * 0.012, 0.08 + l(-0.05, 0.05), 0.3, 0.012, 0.22, i % 2 ? 0xf4eedc : 0xe4dcc4, { yaw: l(-0.3, 0.3) }); write(g, l.pick(["HISS", "HELLO?", "FROGS"]), [-0.45, 0.832, 0.08], [1, 0, 0], [0, 0, -1], 0.06, 0x2f4f8f, { middle: true, l });
+  recorder(g, l, 0.36, 0.78, 0.4); mug(g, [-0.62, 0.78, 0.24], l.pick([0xd8a03a, 0x3f7f9c, 0xb8402c])); phones(g, [-0.2, 0.78, -0.12], l(-0.6, 0.6)); comesOff(g, PAPERS, () => { for (let i = 0; i < 4; i++) bit(g, "cloth", -0.45 + l(-0.05, 0.05), 0.78 + i * 0.012, 0.08 + l(-0.05, 0.05), 0.3, 0.012, 0.22, i % 2 ? 0xf4eedc : 0xe4dcc4, { yaw: l(-0.3, 0.3) }); write(g, l.pick(["HISS", "HELLO?", "FROGS"]), [-0.45, 0.832, 0.08], [1, 0, 0], [0, 0, -1], 0.06, 0x2f4f8f, { middle: true, l }); });
 }
 
 // ---------------------------------------------------------------- buildings and gardens
@@ -212,5 +226,5 @@ export function little(g: Kit, l: Luck) {
 export function strands(g: Kit, land: { y(x: number, z: number): number }, line: readonly V2[], h: number) {
   const [a, b] = line as [V2, V2], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3), l = luck([a[0], h, Math.abs(a[1])], 6), P = (i: number, up: number): V3 => { const x = a[0] + ((b[0] - a[0]) * i) / n, z = a[1] + ((b[1] - a[1]) * i) / n; return [x, land.y(x, z) + up, z]; };
   for (let i = 0; i <= n; i++) { bit(g, "wood", ...P(i, -0.2), 0.12, h + 0.3, 0.12, near(l, 0x9a8f80, 0.12), { yaw: l(-0.2, 0.2), roll: l(-0.03, 0.03), pitch: l(-0.03, 0.03) }); if (i < n) for (const y of [0.58, 1.17, 1.75]) { const mid = P(i + 0.5, y - l(0.02, 0.09)), from = P(i, y), to = P(i + 1, y); taper(g, "rubber", from, mid, 0.011, 0.011, 0x8a8a84, 3, false); taper(g, "rubber", mid, to, 0.011, 0.011, 0x8a8a84, 3, false); } }
-  const q = P((n >> 1) + 0.5, 0.92); bit(g, "paint", q[0], q[1], q[2], 0.03, 0.4, 0.9, CREAM); for (const e of [-1, 1]) write(g, "NO DOGS", [q[0] + e * 0.019, q[1] + 0.2, q[2]], [0, 0, -e], UP, 0.15, RED, { middle: true, l });
+  const q = P((n >> 1) + 0.5, 0.92); swings(g, [q[0], q[1] + 0.4, q[2]], () => { bit(g, "paint", q[0], q[1], q[2], 0.03, 0.4, 0.9, CREAM); for (const e of [-1, 1]) write(g, "NO DOGS", [q[0] + e * 0.019, q[1] + 0.2, q[2]], [0, 0, -e], UP, 0.15, RED, { middle: true, l }); }, { yoke: [0, 1], weight: 0.3, most: 1, cry: ["hit_metal", 0.6, 1.15] });
 }

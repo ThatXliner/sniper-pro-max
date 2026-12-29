@@ -2,6 +2,8 @@
 import type { Kit } from "../../kit";
 import { beam, paint, pole, type V2, type V3 } from "../../parts/forms";
 import { blend, instead, lathe, luck, near, pare, seen, squeeze, stain, there } from "../../parts/hand";
+import { cable } from "../../parts/hung";
+import { hops, machine } from "../../parts/machine";
 import { hash, limb, noise, placed, skin } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 import type { Plan } from "../../parts/plan";
@@ -48,14 +50,15 @@ export function dish(k: Kit) {
   const under = (g: Kit, j: number, i: number, tint: number) => flat(g, "limewash", [at(j, i, -0.07), at(j + 1, i, -0.07), at(j + 1, i + 1, -0.07), at(j, i + 1, -0.07)], tint);
   // a lip wherever the next one is missing
   const lips = (g: Kit, j: number, i: number) => { if (gone(j, i + 1)) bar(g, LIP, at(j, i + 1, 0.02), at(j + 1, i + 1, 0.02), 0.09, 0.16); if (j + 1 < RINGS && gone(j + 1, i)) bar(g, LIP, at(j + 1, i, 0.02), at(j + 1, i + 1, 0.02), 0.09, 0.16); if (gone(j, i - 1)) bar(g, LIP, at(j, i, 0.02), at(j + 1, i, 0.02), 0.09, 0.16); if (j === 0 || gone(j - 1, i)) bar(g, LIP, at(j, i, 0.02), at(j, i + 1, 0.02), 0.09, 0.16); };
-  instead(k, () => { for (const [j, i] of panels) { const v = 0.84 + 0.16 * hash(j * 3.7, i * 1.9) - (hash(i, j) > 0.93 ? 0.2 : 0), c = Math.round(v * 246); flat(k, "limewash", [at(j, i, 0), at(j, i + 1, 0), at(j + 1, i + 1, 0), at(j + 1, i, 0)], (c << 16) | (c << 8) | Math.round(c * 0.96)); under(k, j, i, 0xb4bab4); } }, (g) => stain(g, () => {
-    for (const [j, i] of panels) {
+  // it hears whatever hits it, and says it again from the middle, and its plates lie loose on their ribs
+  const hull = { pos: [] as number[], idx: [] as number[] }; for (const [j, i] of panels) { const o = hull.pos.length / 3; hull.pos.push(...at(j, i, 0), ...at(j, i + 1, 0), ...at(j + 1, i + 1, 0), ...at(j + 1, i, 0)); hull.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+  instead(k, () => { for (const [j, i] of panels) { const v = 0.84 + 0.16 * hash(j * 3.7, i * 1.9) - (hash(i, j) > 0.93 ? 0.2 : 0), c = Math.round(v * 246); flat(k, "limewash", [at(j, i, 0), at(j, i + 1, 0), at(j + 1, i + 1, 0), at(j + 1, i, 0)], (c << 16) | (c << 8) | Math.round(c * 0.96)); under(k, j, i, 0xb4bab4); } }, (g) => machine(g, 5.4, panels.map(([j, i]) => {
+      const mid = at(j + 0.5, i + 0.5, 0), n = mid.map((v, a) => ((a === 1 ? dishY(0) + BALL : 0) - v) / BALL) as V3; return hops(mid, n, 0.2, () => stain(g, () => {
       const q = hash(j * 5.1, folded(i) * 2.3), v = 0.87 + 0.13 * hash(j * 3.7, i * 1.9), c = Math.round(v * 250), odd = q > 0.955, tint = odd ? (q > 0.985 ? 0xe0a878 : 0xc4d4d4) : (c << 16) | (c << 8) | Math.round(c * (0.95 + 0.05 * hash(i, j * 2.2))), m = odd || q < 0.05 ? "shipPaint" : "limewash";
       // far out they are too wide to press in one
       if (j >= 6) { sheet(g, at, j, j + 1, i, i + 0.5, m, tint, true); sheet(g, at, j, j + 1, i + 0.5, i + 1, m, q > 0.5 ? tint : blend(tint, 0xb8b4a4, 0.14), true); } else sheet(g, at, j, j + 1, i, i + 1, m, tint, j > 0);
       under(g, j, i, blend(0xaab0aa, 0x8f8a7c, hash(i * 1.3, j * 4.1) * 0.6)); lips(g, j, i);
-    }
-  }, weather));
+      }, weather)); }), { cue: null, hull, under: 0.1, echo: [0, dishY(0) + 1.5, 0] }));
   // ribs and hoops underneath, and the posts they rest on
   const rust = paint("shipPaint", 0x9a5a40);
   for (let i = 0; i < SPOKES; i += 3) for (let j = 1; j < RINGS; j += 2) { if (gone(j, i) && gone(j, i - 1)) continue; bar(k, rust, at(j, i, -0.09), at(Math.min(RINGS, j + 2), i, -0.09), 0.14, 0.3); }
@@ -149,6 +152,8 @@ function ball(g: Kit) {
   }
 }
 
+/** One of the great cables. It hums when it's hit, and the knock runs along it. */
+function wire(g: Kit, a: V3, b: V3, r: number, tint: number) { const n = 12, pts = Array.from({ length: n + 1 }, (_, i) => a.map((v, j) => v + ((b[j]! - v) * i) / n) as V3); cable(g, pts, (_, i) => i === 0 || i === n, (p, q) => taper(g, "shipPaint", p, q, r, r, tint, 8, false), { cry: ["bell_temple", 0.4] }); }
 /** One tower, drawn with the platform away along -x: the concrete, the stair up the back of it, the footbridge out, and the cables both ways. */
 export function tower(k: Kit, anchor?: number) {
   const c = paint("concrete", 0xe0dccc); k.box("concrete", 0, -1, 0, 9, 1.5, 9, { tint: 0xd0ccbc, bevel: 0.06 }); for (const [a, b, q0, q1] of [[-1, 15, 4.2, 3.8], [15, 31, 3.6, 3.2], [31, TOP, 3, 2.6]] as const) { k.cyl(c.surf, 0, a, 0, (q0 / 2) * 1.41, (q1 / 2) * 1.41, b - a, 4, { yaw: Math.PI / 4, tint: c.tint }); k.box("concrete", 0, b - 0.2, 0, q1 + 0.5, 0.4, q1 + 0.5, { tint: 0xc8c4b4, bevel: 0.04 }); } k.box("shipPaint", 0, TOP + 0.2, 0, 2.2, 0.7, 2.8, { tint: 0xd8583a, bevel: 0.06 }); k.cyl("shipPaint", 0, TOP + 0.9, 0, 1.9, 0.05, 2.6, 4, { yaw: Math.PI / 4, tint: 0xd8583a });
@@ -161,8 +166,8 @@ export function tower(k: Kit, anchor?: number) {
     for (const e of [-1, 1]) { const z = e * W * 1.25, a = P(0, z, 7.4), b = P(1, z, 7.4); bar(g, GREY, a, [-1.55, GATE + 9.3, e * 1.2], 0.07); bit(g, "plating", -1.62, GATE + 9.05, e * 1.2, 0.12, 0.5, 0.4, 0x8a5a48); taper(g, "shipPaint", [b[0], DECK, z], [b[0], b[1] + 0.12, z], 0.12, 0.08, 0xd8583a, 10); bit(g, "plating", b[0], DECK, z, 0.5, 0.05, 0.5, 0x8a8078); bar(g, GREY, b, [b[0] - 6, DECK + 0.1, e * 1.27], 0.06); for (const h of [2.9, 5.2]) if (e > 0) bar(g, paint("shipPaint", 0xd8583a), [b[0], DECK + h, -z], [b[0], DECK + h, z], 0.12); }
   });
   // what really holds the platform up, and what holds the tower up against it
-  const rope = paint("shipPaint", 0x5a6064), foot: V3 = [-(TOWERS[0].x - SPAN) + 0.6, DECK + 0.2, 0]; for (const e of [-0.9, -0.3, 0.3, 0.9]) instead(k, () => pole(k, rope, [-1, TOP + 0.6, e], [foot[0], foot[1], e], 0.09, false, 6), (g) => { const head: V3 = [-1, TOP + 0.6, e], end: V3 = [foot[0], DECK + 0.32, e]; taper(g, rope.surf, end, head, 0.09, 0.09, rope.tint, 8, false); socket(g, end, head, 0.09); cheeks(g, [end[0], DECK, e], 0.34, 0.46); });
-  const ends = anchor === undefined ? 2 : anchor + 0.36, wide = anchor === undefined ? 2.4 : 1.1; for (const e of [-1, 1]) instead(k, () => pole(k, rope, [1, TOP + 0.6, e * 0.8], [47, 2, e * 2.4], 0.11, false, 6), (g) => { const head: V3 = [1, TOP + 0.6, e * 0.8], end: V3 = [47, ends, e * wide]; taper(g, rope.surf, end, head, 0.11, 0.11, rope.tint, 8, false); if (anchor !== undefined) { socket(g, end, head, 0.11); cheeks(g, [47, anchor - 0.02, e * wide], 0.42, 0.56); } });
+  const rope = paint("shipPaint", 0x5a6064), foot: V3 = [-(TOWERS[0].x - SPAN) + 0.6, DECK + 0.2, 0]; for (const e of [-0.9, -0.3, 0.3, 0.9]) instead(k, () => pole(k, rope, [-1, TOP + 0.6, e], [foot[0], foot[1], e], 0.09, false, 6), (g) => { const head: V3 = [-1, TOP + 0.6, e], end: V3 = [foot[0], DECK + 0.32, e]; wire(g, end, head, 0.09, rope.tint); socket(g, end, head, 0.09); cheeks(g, [end[0], DECK, e], 0.34, 0.46); });
+  const ends = anchor === undefined ? 2 : anchor + 0.36, wide = anchor === undefined ? 2.4 : 1.1; for (const e of [-1, 1]) instead(k, () => pole(k, rope, [1, TOP + 0.6, e * 0.8], [47, 2, e * 2.4], 0.11, false, 6), (g) => { const head: V3 = [1, TOP + 0.6, e * 0.8], end: V3 = [47, ends, e * wide]; wire(g, end, head, 0.11, rope.tint); if (anchor !== undefined) { socket(g, end, head, 0.11); cheeks(g, [47, anchor - 0.02, e * wide], 0.42, 0.56); } });
   seen(k, (g) => {
     bit(g, "plating", foot[0], DECK, 0, 1.1, 0.04, 2.5, 0x7a7068); const c = there([0, 0, 0]); for (const e of [-0.9, -0.3, 0.3, 0.9]) g.cyl("plating", -1.02, TOP + 0.52, e - 0.07, 0.46, 0.46, 0.14, 9, { pitch: Math.PI / 2, solid: false, tint: 0x8a8078 }); for (const e of [-0.8, 0.8]) g.cyl("plating", 1.02, TOP + 0.5, e - 0.08, 0.5, 0.5, 0.16, 9, { pitch: Math.PI / 2, solid: false, tint: 0x8a8078 });
     // which one it is, for whoever is out on the dish; and plates over the gap round the shaft

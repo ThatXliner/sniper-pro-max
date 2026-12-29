@@ -46,11 +46,17 @@ export function crates(g: Kit, x: number, y: number, z: number, yaw: number, n: 
 function crate(g: Kit, brand: DrinkCell, top: boolean) {
   const s = at([0, 0, 0]), [t, deep, in1, dark, white] = [1, 2, 3, 4, 5]; {
     for (const [wide, half, turn] of [[W, D / 2, 0], [D, W / 2, Math.PI / 2], [W, D / 2, Math.PI], [D, W / 2, -Math.PI / 2]] as const) {
-      const f = on2(s, [0, 0, 0], turn), w = wide / 2, N = front(f), panel = half - 0.016, long = wide === W;
+      const f = on2(s, [0, 0, 0], turn), w = wide / 2, N = front(f), panel = half - 0.016, /* how far in the rim goes: the top one is as thick as its wall */ back = top ? half - 0.031 : panel, long = wide === W;
       // wall, set back between a band at the foot and a rim at the top
-      face(g, quad(f, -w + 0.02, w - 0.02, 0.05, H - 0.085, panel), N, [deep, deep, in1, in1], [0.75, 0.75, 1, 1]); for (const [a, b, c] of [[0, 0.05, 0], [H - 0.085, H - 0.055, 1], [H - 0.02, H, 2]] as const) { face(g, quad(f, -w, w, a, b, half), N, c ? t : [deep, deep, t, t], 1, "gloss"); if (c === (top ? 2 : 1)) face(g, [[-w, b, half], [w, b, half], [w, b, panel], [-w, b, panel]].map((q) => f.put(q as V3)), [0, 1, 0], t, 1, "gloss"); }
+      face(g, quad(f, -w + 0.02, w - 0.02, 0.05, H - 0.085, panel), N, [deep, deep, in1, in1], [0.75, 0.75, 1, 1]); for (const [a, b, c] of [[0, 0.05, 0], [H - 0.085, H - 0.055, 1], [H - 0.02, H, 2]] as const) { face(g, quad(f, -w, w, a, b, half), N, c ? t : [deep, deep, t, t], 1, "gloss"); if (c === (top ? 2 : 1)) face(g, [[-w, b, half], [w, b, half], [w, b, back], [-w, b, back]].map((q) => f.put(q as V3)), [0, 1, 0], t, 1, "gloss"); }
       const hole = long ? 0.075 : 0.06; for (const e of [-1, 1]) face(g, quad(f, e < 0 ? -w : hole, e < 0 ? -hole : w, H - 0.055, H - 0.02, half), N, t, 1, "gloss"); face(g, quad(f, -hole, hole, H - 0.055, H - 0.02, half - 0.03), N, dark, 0.5);
       for (const e of [-1, 1]) block(g, f, e * (w - 0.017), 0.05, half - 0.009, 0.034, H - 0.135, 0.018, t, { part: "gloss", skip: e > 0 ? "y-y+z-x+" : "y-y+z-x-", foot: 0.85 }); if (long) { for (const e of [-0.115, 0.115]) face(g, quad(f, e - 0.007, e + 0.007, 0.05, H - 0.085, half - 0.007), N, t, 0.95); face(g, quad(f, -0.1, 0.1, 0.075, 0.165, panel + 0.002), N, white, 1, "plain", brand); }
+    }
+    // the inside of the top one, for when its bottles have gone: walls, a floor, and the cells they stood in
+    if (top) {
+      const X = W / 2 - 0.031, Z = D / 2 - 0.031, foot = 0.03, rise = 0.15; face(g, [[-X, foot, Z], [X, foot, Z], [X, foot, -Z], [-X, foot, -Z]].map((q) => s.put(q as V3)), [0, 1, 0], deep, 0.45);
+      for (const [w, d, turn] of [[X, Z, 0], [Z, X, Math.PI / 2], [X, Z, Math.PI], [Z, X, -Math.PI / 2]] as const) { const f = on2(s, [0, 0, 0], turn); face(g, quad(f, -w, w, foot, H, -d), front(f), [deep, deep, in1, in1], [0.4, 0.4, 0.95, 0.95], "gloss"); }
+      for (const [n, wide, room, turn] of [[4, Z, X, Math.PI / 2], [3, X, Z, 0]] as const) for (let i = 1; i < n; i++) block(g, on2(s, [0, 0, 0], turn), 0, foot, room * ((2 * i) / n - 1), wide * 2, rise, 0.006, in1, { part: "gloss", skip: "y-x-x+", foot: 0.45 });
     }
     if (!top) face(g, [[-W / 2, H, D / 2], [W / 2, H, D / 2], [W / 2, H, -D / 2], [-W / 2, H, -D / 2]].map((q) => s.put(q as V3)), [0, 1, 0], deep, 0.7);
   }

@@ -2,7 +2,10 @@ import type { Kit, MapPlan, Opening, Post } from "../kit";
 import type { PropId } from "../props";
 import type { Face } from "../parts/forms";
 import { instead, luck, seen } from "../parts/hand";
+import { hung } from "../parts/hung";
 import { tubes } from "../parts/lamps";
+import { LOOSE, loose } from "../parts/loose";
+import { machine, sags } from "../parts/machine";
 import { batch, type V2 } from "../parts/mesh";
 import { unseen } from "../steelwork";
 import { block, box, hang, HIDE, on, placed, shape, slabShape, stairShape, STEEL, tube, tubeShape } from "./annex/bits";
@@ -27,7 +30,7 @@ const ROOMS: Record<"w" | "e", Room[]> = {
       for (let i = 0; i < 4; i++) { const z = 19 + i * 0.95; instead(k, () => shape(k, "enamel", x(0.95), 0, z, 0.5, 2, 0.9, { tint: 0x5f8f92 }), (g) => gear.lockers(g, [x(0.95), 0, z], (-s * Math.PI) / 2, i)); }
     } },
     { name: "BREAK ROOM", paint: 0xd89a4a, z0: 4, z1: 18, doors: [7, 15.4], windows: [11.2], back: 6, pass: 0.3, floor: "whiteTile", dress: (k, x) => {
-      k.prop("party/CoffeeCart_01", x(0.6), 0, 17.3, 0); k.prop("party/wooden_table_02", x(0.5), 0, 9.4, 0.2); k.prop("party/wooden_table_02", x(0.62), 0, 13.2, 1.5); k.prop("party/rubber_duck_toy", x(0.62), 0.8, 13.2, 2.1);
+      k.prop("party/CoffeeCart_01", x(0.6), 0, 17.3, 0); k.prop("party/wooden_table_02", x(0.5), 0, 9.4, 0.2); k.prop("party/wooden_table_02", x(0.62), 0, 13.2, 1.5); k.prop("party/rubber_duck_toy", x(0.62), 0.8, 13.2, 2.1); loose(k, { ...LOOSE.duck, flies: 2.2 }, undefined, { prop: k.props.at(-1)!, size: [0.12, 0.28] });
       for (const [a, b, r] of [[0.4, 8.6, 0.4], [0.6, 10.2, 3.5], [0.5, 13.6, 1.2], [0.72, 12.6, 4.6]] as const) k.prop("party/plastic_monobloc_chair_01", x(a), 0, b, r);
       instead(k, () => shape(k, "enamel", x(0.92), 0, 12, 0.75, 1.05, 3.2, { tint: 0xbfc9c8 }), (g) => gear.kitchen(g, [x(0.92), 0, 12], Math.PI / 2, 12 + x(0.92))); k.prop("party/boombox", x(0.92), 1.05, 12.4, 1.5); k.prop("party/potted_plant_02", x(0.92), 0, 16.8, 0, 1.4);
     } },
@@ -82,10 +85,15 @@ function screens(k: Kit, x: number, z: number, axis: "x" | "z", jobs: Job[]) {
   });
 }
 
-/** Ceiling fitting: a glowing tube in a metal tray, and the light it throws. */
+/** How far the loose end of a strip light drops, in metres, under a low ceiling and under the station's. Both leave it well over anybody's head. */
+const DROP = [0.5, 1.1] as const;
+/** Ceiling fitting: a glowing tube in a metal tray, and the light it throws. Shoot one and it goes out, and every other one comes off its hook at one end as well. */
 function strip(k: Kit, x: number, y: number, z: number, along: "x" | "z", len: number, power: number, kind: "lampCool" | "lampWarm" | "lampAmber" | "lampTeal" = "lampCool") {
   const w = along === "x" ? len : 0.16, d = along === "x" ? 0.16 : len;
-  block(k, "panel", x, y - 0.05, z, w + 0.12, 0.05, d + 0.12, { solid: false, tint: 0x70767c }, HIDE.top); if (kind === "lampCool" || kind === "lampWarm") tubes(k, x, y - 0.1, z, w, 0.05, d, kind === "lampWarm" ? "warm" : "cool"); else k.box(kind, x, y - 0.1, z, w, 0.05, d, { solid: false, bevel: 0.01 });
+  const l = luck([x, y, z], 7), hue = kind === "lampWarm" ? "warm" : "cool", lamp = (g: Kit, hide: number) => { block(g, "panel", x, y - 0.05, z, w + 0.12, 0.05, d + 0.12, { solid: false, tint: 0x70767c }, hide); if (kind === "lampCool" || kind === "lampWarm") tubes(g, x, y - 0.1, z, w, 0.05, d, hue); else g.box(kind, x, y - 0.1, z, w, 0.05, d, { solid: false, bevel: 0.01 }); };
+  if (y < 3.4 || !l.one(2)) lamp(k, HIDE.top); else instead(k, () => lamp(k, HIDE.top), (g) => {
+    const e = l.one(2) ? 1 : -1, by = Math.asin(DROP[y > 5 ? 1 : 0] / len), end = (e * len) / 2, on = hung(g, along === "x" ? [x + end, y - 0.03, z] : [x, y - 0.03, z + end], () => lamp(g, 0), { weight: 1.4, most: 0.02 }); machine(g, 1.6, [sags(g, on, along === "x" ? [0, 0, e] : [-e, 0, 0], by)], { once: true, cue: "can_clank", bells: [on] });
+  });
   k.lamp([x, y - 0.35, z], { lampCool: 0xd6e6ff, lampWarm: 0xffdcb4, lampAmber: 0xff9a4a, lampTeal: 0x6fe6dc }[kind], power, 9);
 }
 
