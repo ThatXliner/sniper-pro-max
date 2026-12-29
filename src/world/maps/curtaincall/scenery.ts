@@ -15,15 +15,15 @@ const PINE = 0xf0d0a4, GILTY = 0xe0b458, FOAM = 0xf0f8f8, TAU = Math.PI * 2;
 const rows = (...hex: number[]) => { const c = hex.map((h) => rgb(h)); return (_: number, j: number): V3 => c[Math.min(j, c.length - 1)]!; };
 /** A bag of sand, tied at the neck. 35 triangles. */
 export const sandbag = (g: Kit, x: number, y: number, z: number, yaw: number, s = 1) => plush(g, () => lathe(g, "carpet", [x, y, z], [[0.15 * s, 0], [0.17 * s, 0.09 * s], [0.04 * s, 0.17 * s], [0.07 * s, 0.22 * s]], { seg: 7, yaw, tint: rows(0x8a7450, 0xc0a478, 0xb89c70, 0xd0b488), dent: (u) => 1 + 0.18 * Math.sin(u * TAU * 2) }));
-/** Timber that holds a flat up from behind: a sloping brace, a foot, and a weight on it. */
-function brace(g: Kit, x: number, z: number, deep: number, high: number) { beam(g, paint("woodLight", PINE), [x, 0.05, z - deep], [x, high, z - 0.05], 0.06); g.box("woodLight", x, 0, z - deep / 2, 0.08, 0.06, deep, { bevel: 0, tint: PINE }); sandbag(g, x, 0.05, z - deep + 0.08, x * 7); }
-
-/** A piece of painted ply standing on its frame, which wobbles to and fro when it's hit or somebody runs by. `most` is as far as it leans. */
-const rocks = (g: Kit, x: number, z: number, most: number, draw: () => void) => hung(g, [x, 0, z], draw, { yoke: [1, 0], most, weight: 3, beat: 7, dies: 0.1, light: true, solid: true });
+/** Timber that holds a flat up from behind: a sloping brace and a foot, with `ballast` to go on it. */
+function brace(g: Kit, x: number, z: number, deep: number, high: number) { beam(g, paint("woodLight", PINE), [x, 0.05, z - deep], [x, high, z - 0.05], 0.06); g.box("woodLight", x, 0, z - deep / 2, 0.08, 0.06, deep, { bevel: 0, tint: PINE }); }
+const ballast = (g: Kit, x: number, z: number, deep: number) => sandbag(g, x, 0.05, z - deep + 0.08, x * 7);
 
 /** Painted sea, cut out of ply: a wave you can crouch behind, with the timber showing on the side the public never sees. */
 export function waves(k: Kit, x0: number, x1: number, z: number, tint: number, high = 0.96) {
-  instead(k, () => k.slab("woodLight", x0, x1, 0, high, z - 0.05, z + 0.05, { bevel: 0 }), (g) => { rocks(g, (x0 + x1) / 2, z, 0.07, () => {
+  instead(k, () => k.slab("woodLight", x0, x1, 0, high, z - 0.05, z + 0.05, { bevel: 0 }), (g) => { 
+    // it rocks on its foot when it's hit or somebody runs along it. The bags that hold it down stay put
+    hung(g, [(x0 + x1) / 2, 0, z], () => {
     const n = Math.max(2, Math.round((x1 - x0) / 1.05)), p = (x1 - x0) / n, fine = 6, N = n * fine, X = (i: number) => x0 + (i / fine) * p, bow = (i: number, off = 0) => { const t = (((i / fine + off) % 1) + 1) % 1; return (Math.abs(t - 0.5) * 2) ** 1.7; };
     // every crest a little different, and each leans the way the wind goes
     const top = (i: number) => high - 0.05 + bow(i) * (0.2 + 0.06 * Math.sin(Math.round(i / fine) * 2.4)), lean = (i: number, h: number) => X(i) + (i % N ? 0.12 * bow(i) * Math.max(0, h - 0.6) : 0), strip = (o: number, low: (i: number) => number, hi: (i: number) => number, c: Lathe["tint"], mid?: (i: number) => number) => skin(g, "paint", Array.from({ length: N + 1 }, (_, i) => (mid ? [low, mid, hi] : [low, hi]).map((f): V3 => [lean(i, f(i)), f(i), z + o])), { tint: c, soup: false, solid: false });
@@ -32,21 +32,20 @@ export function waves(k: Kit, x0: number, x1: number, z: number, tint: number, h
     skin(g, "woodLight", Array.from({ length: N + 1 }, (_, i) => [[lean(N - i, 0), 0, z - 0.05], [lean(N - i, top(N - i)), top(N - i), z - 0.05], [lean(N - i, top(N - i)), top(N - i), z + 0.05]] as V3[]), { tint: PINE, soup: false, solid: false, crease: 0.8 });
     for (const e of [0, 1]) { const x = e ? x1 : x0, c: V3[] = [[x, 0, z - 0.05], [x, 0, z + 0.05], [x, top(e * N), z + 0.05], [x, top(e * N), z - 0.05]]; g.poly("woodLight", e ? c.reverse() : c, [e ? 1 : -1, 0, 0], c.map((q) => [q[2], q[1]]), PINE, false); }
     for (let x = x0 + 0.5; x < x1; x += 1.7) brace(g, x, z, 0.62, high - 0.15);
-  });
+    }, { yoke: [1, 0], most: 0.07, weight: 3, beat: 7, dies: 0.1, light: true, solid: true }); for (let x = x0 + 0.5; x < x1; x += 1.7) ballast(g, x, z, 0.62);
   });
 }
 /** A skerry of painted ply on a braced frame, taller than a person and thick enough to stop a round. Cut in facets, lit from the left, and somebody has moved in on top. */
 export function rock(k: Kit, x: number, z: number, w: number, high: number, tint = 0x6a7888) {
   const at = (u: number, v: number): V2 => [x + u * w, v * high], shape = [at(-0.5, 0), at(0.5, 0), at(0.42, 0.62), at(0.12, 1), at(-0.24, 0.9), at(-0.46, 0.5)];
-  instead(k, () => prism(k, paint("paint", tint), "z", z - 0.05, z + 0.05, shape), (g) => { rocks(g, x, z, 0.035, () => {
+  instead(k, () => prism(k, paint("paint", tint), "z", z - 0.05, z + 0.05, shape), (g) => {
     const l = luck([x, 0, z], 3), f: Face = { k: g, side: "z+", at: z }, edge: V2[] = [[-0.5, 0], [-0.17, 0], [0.17, 0], [0.5, 0], [0.48, 0.32], [0.41, 0.6], [0.3, 0.7], [0.13, 1], [-0.02, 0.92], [-0.13, 0.96], [-0.27, 0.84], [-0.36, 0.55], [-0.46, 0.45]], A: V2 = [-0.2, 0.42], B: V2 = [0.2, 0.36], C: V2 = [0.02, 0.7];
     const tri = (p: V2, q: V2, r: V2, t: number) => cut(f, "paint", [p, q, r].map(([u, v]) => at(u, v)), 0.05, blend(shade(tint, t * l(0.92, 1.08)), 0x8a70a0, t < 0.8 ? 0.2 : 0)), E = (i: number) => edge[i]!;
     for (const [i, j, m, t] of [[0, 1, A, 0.75], [1, 2, B, 0.6], [2, 3, B, 0.45], [3, 4, B, 0.5], [4, 5, B, 0.6], [5, 6, B, 0.72], [6, 7, C, 0.7], [7, 8, C, 1.15], [8, 9, C, 1.6], [9, 10, C, 1.75], [10, 11, A, 1.5], [11, 12, A, 1.3], [12, 0, A, 1.05]] as const) tri(E(i), E(j), m, t); tri(A, E(1), B, 0.85); tri(A, B, C, 1.05); tri(B, E(6), C, 0.8); tri(C, E(10), A, 1.35);
     // the edge of the ply, the bare back, spray round its foot
     skin(g, "woodLight", [...edge.slice(3), E(0)].map(([u, v]) => { const [a, b] = at(u, v); return [[a, b, z - 0.05], [a, b, z + 0.05]] as V3[]; }), { tint: PINE, soup: false, solid: false, crease: 0.99 }); cut({ k: g, side: "z-", at: z - 0.05 }, "woodLight", edge.map(([u, v]) => at(u, v)), 0, PINE);
     const n = 12; for (const [o, h, c, s] of [[0.066, 0.3, 0xa8ccd4, 1], [0.08, 0.2, FOAM, 2.3]] as const) skin(g, "paint", Array.from({ length: n + 1 }, (_, i): V3[] => { const u = -0.52 + (1.04 * i) / n; return [[x + u * w, 0, z + o], [x + u * w, h * (0.45 + 0.55 * Math.abs(Math.sin(i * 1.3 + s + x))), z + o]]; }), { tint: c, soup: false, solid: false });
-    for (const e of [-0.25, 0.25]) brace(g, x + e * w, z, 0.82, high * 0.7); gull(g, [x + 0.11 * w, high * 0.985, z], l(-0.6, 0.6));
-  });
+    for (const e of [-0.25, 0.25]) { brace(g, x + e * w, z, 0.82, high * 0.7); ballast(g, x + e * w, z, 0.82); } gull(g, [x + 0.11 * w, high * 0.985, z], l(-0.6, 0.6));
   });
 }
 export const DECK = 2.2;

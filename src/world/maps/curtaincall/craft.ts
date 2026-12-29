@@ -134,6 +134,8 @@ export function sconce(g: Kit, p: V3, out: V2, s = 1) {
 }
 /** The lamp on a flex that the rest of the world has, as an opera house would have it: a warm glass bowl in a gilt collar. */
 export function globe(k: Kit, x: number, top: number, z: number, drop = 0.4, power = 16) { instead(k, () => pendant(k, x, top, z, drop, power), (g) => hung(g, [x, top, z], () => bowl(g, [x, top - drop - 0.05, z], top), SHADE)); }
+/** The lamp backstage: a pendant on a stiff cord, painted like everything else that's cheap here, which saves a surface. */
+export function worklight(k: Kit, x: number, top: number, z: number, drop: number, power: number, tint: number) { instead(k, () => pendant(k, x, top, z, drop, power, tint), (g) => hung(g, [x, top, z], () => { rod(g, "enamel", [x, top - drop, z], [x, top, z], 0.01, 0x202020, 3); g.cyl("enamel", x, top - drop - 0.2, z, 0.26, 0.07, 0.22, 16, { solid: false, tint }); g.cyl("lampWarm", x, top - drop - 0.2, z, 0.08, 0.06, 0.1, 10, { solid: false }); }, SHADE)); }
 export function bowl(g: Kit, p: V3, top: number, s = 1) {
   rod(g, "enamel", [p[0], p[1], p[2]], [p[0], top, p[2]], 0.012, GOLD, 3); lathe(g, "enamel", [p[0], top - 0.05, p[2]], [[0.03, 0], [0.09, 0.05]], { seg: 6, tint: GOLD });
   lathe(g, "enamel", p, [[0.175 * s, -0.07 * s], [0.165 * s, -0.035 * s], [0.02 * s, 0.09 * s]], { seg: 8, tint: GOLD }); lathe(g, "lampWarm", p, [[0, -0.21 * s], [0.1 * s, -0.175 * s], [0.155 * s, -0.07 * s]], { seg: 8, tint: 0xd8c0a0 }); lathe(g, "enamel", [p[0], p[1] - 0.25 * s, p[2]], [[0, 0], [0.028 * s, 0.05 * s]], { seg: 4, tint: GOLD });
@@ -150,7 +152,7 @@ export function programme(g: Kit, x: number, y: number, z: number, yaw: number, 
 /** Top hat, brim down. */
 export const topper = (g: Kit, p: V3, tint = 0x202024) => { lathe(g, "paint", p, [[0.15, 0.012], [0.094, 0.02], [0.0938, 0.0205], [0.091, 0.055], [0.0912, 0.0555], [0.1, 0.18], [0, 0.182]], { seg: 8, tint: (_, j) => rgb(j === 2 || j === 3 ? 0xa83238 : tint) }); };
 /** Champagne glass, with some left in it or none. */
-export const flute = (g: Kit, p: V3, full: boolean) => lathe(g, "limewash", p, [[0.03, 0.003], [0.005, 0.012], [0.006, 0.09], [0.027, 0.13], [0.024, 0.21], [0, full ? 0.19 : 0.1]], { seg: 6, tint: (_, j) => rgb(j > 3 ? (full ? 0xf0c860 : 0x9aa0a4) : 0xe0e8ec) });
+export const flute = (g: Kit, p: V3, full: boolean) => lathe(g, "marble", p, [[0.03, 0.003], [0.005, 0.012], [0.006, 0.09], [0.027, 0.13], [0.024, 0.21], [0, full ? 0.19 : 0.1]], { seg: 6, tint: (_, j) => rgb(j > 3 ? (full ? 0xf0c860 : 0x9aa0a4) : 0xe0e8ec) });
 /** An ice from the interval, or what's left of one. */
 export function ice(g: Kit, p: V3, l: Luck) { const c = l.pick([0xf0b8c0, 0xf4e8c8, 0x7a4c34, 0xb8dca8]); lathe(g, "paint", p, [[0.03, 0], [0.045, 0.06], [0.036, 0.055], [0, 0.05 + l(0, 0.03)]], { seg: 7, tint: (_, j) => (j > 1 ? rgb(c) : rgb(0xf4ead4)) }); if (l.one(2)) rod(g, "woodLight", [p[0] + 0.01, p[1] + 0.05, p[2]], [p[0] + 0.05, p[1] + 0.12, p[2] + 0.02], 0.005, 0xf0dcb0, 3); }
 /** A cut-glass drop of eight faces, hung by its top. */

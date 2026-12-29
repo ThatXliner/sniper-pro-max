@@ -1,7 +1,7 @@
 import type { Kit, MapPlan } from "../kit";
 import { skin, surround } from "../parts/buildings";
 import { around, beam, mix, on, paint, type Face, type Rect, type V3 } from "../parts/forms";
-import { item, pendant, poster, signboard } from "../parts/inside";
+import { item, poster, signboard } from "../parts/inside";
 import { blend, instead, lathe, luck, near, seen, turned } from "../parts/hand";
 import { flat } from "../shapes";
 import { shade } from "../steelwork";
@@ -13,7 +13,7 @@ import { place, Plan } from "../parts/plan";
 import { loose } from "../parts/loose";
 import { landing, rail as railing, stairs, takeoff } from "../parts/ways";
 import { chandelier, curve, deck, BOWL, BRIDGE, FLY, GEM, GILT, LID, LOW, PIT, proscenium, rake, seat, stalls, T1, T2, tier, WINE, X } from "./curtaincall/house";
-import { ball, bracket, cord, cut, doorway, flute, globe, hoop, ice, lying, panel, oval, panels, plush, portrait, programme, rod, sharp, sheet, slack, slim, topper, trim } from "./curtaincall/craft";
+import { ball, bracket, cord, cut, doorway, flute, globe, hoop, ice, lying, panel, oval, panels, plush, portrait, programme, rod, sharp, sheet, slack, slim, topper, trim, worklight } from "./curtaincall/craft";
 import { cloud, cloudlet, costumes, DECK, flat as wingFlat, hamper, moon, pegs, props, rock, rolls, serpent, ship, tailor, vanity, waves } from "./curtaincall/scenery";
 
 /*
@@ -285,7 +285,7 @@ function behind(k: Kit) {
     for (const x of [8.2, 9.8]) vanity(k, s * x, 0, BACK, 0); seat(k, s * 8.2, 0, BACK + 1.1, Math.PI); costumes(k, s * 7.1, 0, -20.2, Math.PI / 2); hamper(k, s * 10.6, 0, -18.4, 0.3);
     for (const x of [2, 4.4]) costumes(k, s * x, T1, -24.6, 0.1); vanity(k, s * 7, T1, BACK, 0); vanity(k, s * 8.6, T1, BACK, 0); props(k, s * 4.6, T1, BACK, 0); costumes(k, s * 8.4, T1, -20.4, 1.4); hamper(k, s * 2.4, T1, -18.4, 0.2); item(k, "bench", s * 1.4, T1, BACK, 0);
     rolls(k, s * 7.4 - 0.4, T2, -25.6, 4); hamper(k, s * 9.2, T2, -18, 0.4); hamper(k, s * 4.4, T2, -20.6, 1.1); k.prop("wooden_crate_02", s * 2.2, T2, -23, 0.4); k.prop("wooden_crate_01", s * 2.3, T2 + 0.45, -23, 0.9); costumes(k, s * 13.8, T2, -23.6, 1.6); props(k, s * 3.4, T2, BACK, 0); flat2(k, s * 9.6, T2, BACK + 0.3);
-    for (const [x, y, z] of [[3.4, T1 - 0.3, -24.4], [9.4, T1 - 0.3, -22.4], [4, T2 - 0.3, -21], [10, T2 - 0.3, -19]] as const) pendant(k, s * x, y, z, 0.3, 26, 0x4a7a70); k.lamp([s * 6, T2 + 2.6, -21.4], 0xffd0a0, 34, 13); k.lamp([s * 3.4, 1.7, -20], 0xffe4c0, 22, 9); k.lamp([s * 3, T1 + 1.6, -19], 0xffe4c0, 16, 9); k.lamp([s * 13, 2, -24.6], 0xffd8a8, 14, 7);
+    for (const [x, y, z] of [[3.4, T1 - 0.3, -24.4], [9.4, T1 - 0.3, -22.4], [4, T2 - 0.3, -21], [10, T2 - 0.3, -19]] as const) worklight(k, s * x, y, z, 0.3, 26, 0x4a7a70); k.lamp([s * 6, T2 + 2.6, -21.4], 0xffd0a0, 34, 13); k.lamp([s * 3.4, 1.7, -20], 0xffe4c0, 22, 9); k.lamp([s * 3, T1 + 1.6, -19], 0xffe4c0, 16, 9); k.lamp([s * 13, 2, -24.6], 0xffd8a8, 14, 7);
   }
   seen(k, (g) => {
     for (const s of [-1, 1]) for (const [x, y, z, w, d, a, c] of [[10.4, 0, -22.4, 2.6, 1.8, 0.12, 0x9a3a40], [3.4, 0, -22.6, 2.9, 2, -0.2, 0x3f5a80], [8, T1, -22.6, 3, 2, 0.1, 0x4a6a58], [3.6, T1, -21.2, 2.6, 1.7, -0.14, 0x9a5a3a]] as const) rug(g, s * x, y + 0.004, z, s * a, w, d, c); const f: Face = { k: g, side: "z+", at: BACK }; on(f, "wood", 0, T2 + 2.75, 0.05, 5, 0.07, 0.07, { tint: 0xd8b088 }); cut(f, "limewash", [[-2.4, T2 + 0.35], [2.4, T2 + 0.35], [2.4, T2 + 2.76], [-2.4, T2 + 2.76]], 0.03, 0xb8d0d0); cut(f, "paint", [[-2.4, T2 + 0.35], [2.4, T2 + 0.35], [2.4, T2 + 0.9], [-2.4, T2 + 0.9]], 0.034, 0x3f7a90); serpent({ ...f, at: BACK + 0.03 }, 0.1, T2 + 0.8, 1.02); write(g, "SCENE DOCK", [0, T2 + 4.6, BACK + 0.02], [1, 0, 0], [0, 1, 0], 1.25, 0xc8a890, { l: luck([1, T2, BACK], 4), middle: true, thick: 0.2, s: "limewash" }); write(g, "ALL TREES MUST BE PUT BACK", [0, T2 + 3.42, BACK + 0.02], [1, 0, 0], [0, 1, 0], 0.4, 0xc8a890, { l: luck([2, T2, BACK], 4), middle: true, thick: 0.06, s: "limewash" }); write(g, "BOO", [1.25, T2 + 1.95, BACK + 0.045], [1, 0, 0], [0, 1, 0], 0.3, 0xa83a34, { l: luck([0, T2, BACK], 4) });
