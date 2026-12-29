@@ -8,7 +8,7 @@ type V3 = [number, number, number];
 type V2 = [number, number];
 
 /** Growable vertex streams for one surface; becomes a single draw call. */
-export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; /** for ground that thins out over other ground: how much of it there is at each corner, 0 to 1, or 2 where it's simply there. On a decal, how strong it is. Shorter than the rest when nothing after it needs one */ fade?: number[]; /** how far each corner can move in the wind or as somebody runs by. On cloth, the metres of it there are to whatever holds it. On leaves, how far up the plant, for one that's more than a single card. Nothing means it's held, and like `fade` it may be the shorter */ free?: number[] }
+export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; /** for ground that thins out over other ground: how much of it there is at each corner, 0 to 1, or 2 where it's simply there. On a decal, how strong it is. Shorter than the rest when nothing after it needs one */ fade?: number[]; /** how far each corner can move in the wind or as somebody runs by. On cloth, the metres of it there are to whatever holds it. On leaves, how far up the plant, for one that's more than a single card. Nothing means it's held, and like `fade` it may be the shorter */ free?: number[]; /** which piece of which sign a corner is part of, see `piecemeal` in parts/hand.ts. Nothing means none, and it may be the shorter too */ piece?: number[] }
 
 export interface PropPlacement { id: PropId; pos: V3; yaw: number; scale: number }
 
