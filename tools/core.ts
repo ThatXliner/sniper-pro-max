@@ -231,6 +231,13 @@ export function circle(physics: Physics, from: Start, rate: number) {
   };
   return run(rate) / run(0);
 }
+/** Come down at `speed` m/s heading -z while holding `keys`, facing `deg` degrees right of the way you go and turning right at `rate` rad/s. Speed every tenth of a second for 1.5 s after touchdown. */
+export function coastDown(physics: Physics, keys: Action[], { speed = 13, deg = 0, rate = 0 } = {}) {
+  const { p, down, step } = rig(physics); step(10); p.place(new THREE.Vector3(0, 0.4, 150), (-deg * Math.PI) / 180, 0); p.vel.set(0, -2, -speed);
+  for (const k of keys) down.add(k); let n = 0; for (; p.airborne && n < HZ; n++) { p.yaw -= rate * DT; step(); }
+  const at: number[] = []; for (let f = 1; f <= 1.5 * HZ; f++) { p.yaw -= rate * DT; step(); if (f % (HZ / 10) === 0) at.push(p.speed); }
+  return at;
+}
 /** From standing, hold forward and sprint: seconds to 95% of sprint. Then hold back instead: seconds until you're going back at 95% of what back settles at. */
 export function snap(physics: Physics) {
   const { p, down, step } = rig(physics); down.add("forward").add("sprint"); let up = 0; step(); while (up < 3 && p.speed < 0.95 * SPRINT) { step(); up += DT; }

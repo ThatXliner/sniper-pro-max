@@ -5,7 +5,7 @@ import { Kit } from "../src/world/kit";
 import { SLIDE_START, SLIDE_TURN } from "../src/game/core";
 import { SPRINT } from "../src/game/player";
 import { chain } from "../tools/hop";
-import { airSlide, bump, carveHop, circle, downhill, hops, pfChain, rig, slide, slideFrom, slideLook, slideTurn, spend, stop, superJump, wallChain, wallOff } from "../tools/core";
+import { airSlide, bump, carveHop, circle, coastDown, downhill, hops, pfChain, rig, slide, slideFrom, slideLook, slideTurn, spend, stop, superJump, wallChain, wallOff } from "../tools/core";
 
 describe("Core physics", () => {
   test("only contact slows you: the air keeps your speed, a slide rubs a little off, the ground a lot", () => {
@@ -21,6 +21,13 @@ describe("Core physics", () => {
   });
   test("on the ground, turning while you run never takes you past running straight, walking, sprinting or crouched", () => {
     for (const from of ["walk", "sprint", "crouch"] as const) for (let rate = 1; rate <= 10; rate++) expect({ from, rate, over: circle("core", from, rate) < 1.01 }).toEqual({ from, rate, over: true });
+  });
+  test("speed carried onto the ground from a 13 m/s carve coasts down as before, only friction taking it off, whatever keys you hold", () => {
+    // what it did before the keys stopped adding past sprint: speed 0.5 s and 1.5 s after touchdown
+    const cases: [Parameters<typeof coastDown>[1], number, number, number][] = [[["forward", "sprint"], 0, 11.6, 8.8], [["forward", "sprint"], 30, 9.86, 7.23], [["right", "sprint"], -45, 7.8, 5.16], [["right", "sprint"], -80, 11.4, 8.6], [["forward", "right", "sprint"], -45, 11.6, 8.8], [[], 0, 0, 0]];
+    for (const [keys, deg, half, end] of cases) { const at = coastDown("core", keys, { deg }); expect({ keys, deg, half: Math.abs(at[4]! - half) <= 0.02 * half, end: Math.abs(at[14]! - end) <= 0.02 * end }).toEqual({ keys, deg, half: true, end: true }); }
+    // turning as you coast lets friction take you down to sprint, and no further gain
+    for (const rate of [2, 4, 8]) expect(coastDown("core", ["forward", "sprint"], { rate }).at(-1)!).toBeCloseTo(SPRINT, 1);
   });
   test("carving adds speed across human turn rates", () => {
     const straight = carveHop("core", 0);
