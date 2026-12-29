@@ -14,11 +14,12 @@ export const TAPERS: Record<string, (x: number) => number> = {
   "none": () => 1,
   "straight line": (x) => 1 - x,
   "x^1.5": (x) => 1 - x ** 1.5,
-  "quarter circle": (x) => Math.sqrt(1 - x * x),
+  "quarter circle (live)": (x) => Math.sqrt(1 - x * x),
+  "cosine": (x) => Math.cos(Math.PI / 2 * x),
   "fitted to sketch": (x) => Math.max(0, 1 - x ** 2.5) ** 0.4,
   "smoothstep": SMOOTH,
   "smoothstep from 8 m/s": late(SMOOTH, 8),
-  "bell (live)": BELL,
+  "bell": BELL,
   "bell from 8 m/s": late(BELL, 8),
 };
 
