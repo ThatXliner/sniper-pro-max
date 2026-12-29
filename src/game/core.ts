@@ -13,7 +13,7 @@ import type * as THREE from "three";
 /** How hard the ground slows you, per second, and the speed under which it stops you as fast as from this. */
 const RUB = 7, STOP = 2.5;
 const LATERAL_GRIP = 6;
-/** Speed lost per second when coasting above sprint speed the way you're holding. */
+/** Speed lost per second when coasting above sprint speed, holding the way you're going. */
 const COAST_DRAG = 2.8;
 /** How many times harder than on your feet the ground holds you when you lie flat. */
 export const PRONE_GRIP = 6;
@@ -30,13 +30,13 @@ export const SLIDE_TURN = 4, SLIDE_SKID = 1.2;
 /** Air acceleration redirects you quickly. The cap along the input limits the speed that redirection can add. */
 export const AIR = 54, AIR_CAP = 0.82, AIR_TOP = 13.95;
 
-/** Only speed you're still asking for coasts: the part along the way you're holding, above `run`. The rest gets normal grip, so letting go or pushing back stops you, and grip pulls you across onto the way you're holding. `grip` scales all of it for a stance that holds you harder. */
+/** Speed above `run` coasts while you hold the way you're going, and drags harder the further your keys turn from it. Let go or push back and it all gets normal grip, which stops you. Grip also pulls you across onto the way you're holding. `grip` scales all of it for a stance that holds you harder. */
 export function rub(vel: THREE.Vector3, wish: THREE.Vector3, run: number, dt: number, grip = 1) {
   const speed = Math.hypot(vel.x, vel.z);
   if (speed < 1e-4) return;
-  const asked = vel.x * wish.x + vel.z * wish.z;
-  const coast = Math.min(dt, Math.max(0, asked - run) / (COAST_DRAG * grip));
-  const s = speed - COAST_DRAG * grip * coast;
+  const along = (vel.x * wish.x + vel.z * wish.z) / speed, drop = (COAST_DRAG * grip) / along;
+  const coast = along > 0 ? Math.min(dt, Math.max(0, speed - run) / drop) : 0;
+  const s = speed - (coast > 0 ? drop * coast : 0);
   const k = Math.max(0, s - Math.max(s, STOP) * RUB * grip * (dt - coast)) / speed;
   vel.x *= k;
   vel.z *= k;
