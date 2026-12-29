@@ -6,7 +6,7 @@ import { CREAM, IRON, STONE, around, beam, on, paint, pole, prism, solid, type D
 import { dressed } from "../parts/fronts";
 import { cypress, ivy, olive } from "../parts/green";
 import { floating, instead, lathe, luck, seen } from "../parts/hand";
-import { afloat } from "../parts/hung";
+import { afloat, flats } from "../parts/hung";
 import { furnish, signboard, type Dress } from "../parts/inside";
 import { colonnade, lowWall } from "../parts/masonry";
 import { mix, rgb, skin } from "../parts/mesh";
@@ -199,6 +199,8 @@ function crossings(k: Kit) {
   landing(k, EAST - 1.4, EAST, 0.04, 43.2, 46, { kind: "wood", legs: BED }); landing(k, WEST, WEST + 1.4, 0.04, 43.2, 46, { kind: "wood", legs: BED }); takeoff(k, [EAST - 1.32, 43.4], [EAST - 1.32, 45.8], 0.04); takeoff(k, [WEST + 1.32, 43.4], [WEST + 1.32, 45.8], 0.04); barge(k, -2.5, 44.4, 0, 3.4, 10, "greens"); barge(k, 8.8, 9.8, 0, 2.6, 6.4, "sand");
   for (const [x, z, yaw, covered] of [[-5.1, 25.6, 0.04, true], [1.6, 25.4, 3.1, false], [-10.7, 5, 0.03, false]] as const) afloat(k, [x, WATER, z], yaw, 0.05, () => gondola(k, [x, WATER, z], yaw, covered));
   afloat(k, [-6.8, WATER, 16.4], 0.1, 0.045, () => skiff(k, [-6.8, WATER, 16.4], 0.1, { tint: 0x3f6f8a }), [-0.04, 0.35, 1.1]);
+  // the bottle left in it would be the only paint on the move, and enamel is the same thing
+  const rolls = k.hung.at(-1)!.drawn.body, bottle = rolls.get("paint"); if (bottle) { rolls.delete("paint"); rolls.set("enamel", bottle); }
 }
 const GREENS = ["cabbage", "tomato", "aubergine", "orange", "pepper", "carrot", "onion", "lemon"] as const;
 /** A flat-bottomed working boat you can run over. Its deck is a step above the quay. */
@@ -360,6 +362,8 @@ function fights(h: Houses) {
   plan.row(ARCADE, far, [22.6, 34.4, 21.5, 33], [12, 44.8, 13.6, 43.6], [17, 4, 16.8, 5.8], [-17.4, 2, -16, 4]); plan.row(F1, {}, [-5, 19.6, -2.6, 19], [6, 20, 4.6, 20.2]); plan.row(TOP, far, [10.4, 20.4, 8.4, 18.2], [-16, 10.4, -14, 9.7], [13.4, 20.6, 12.6, 18.2]); plan.row(8 * 1.85, far, [2, 0.7, 2.2, -0.4]);
 }
 
+/** The boats that lie upside down on trestles, on one side of the map: they rock when they're shot. */
+const UPTURNED = [[-17.2, 33.4, 0.1], [-10.6, 38.4, 0.1], [-10.4, 28.6, 1.4]] as const;
 const across = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 const FRONT: V3[] = [[5, 0, 52.6], [4.6, 0, 45], [5.2, 0, 39.6], [5.4, 0, 28], [5, 0, 16], [11, 0, 15.6], [13, 0, 8]], LEFT: V3[] = [[4.2, 0, 53.4], [-9.4, 0, 53.4], [-11, 0, 44.6], [-10.6, 0, 40.8], [-10.8, 0, 33.4], [-10.6, 0, 23.6], [-10.6, 0, 15.6], [-14, 0, 15.6], [-15, 0, 11], [-15, 0, 7.4]];
 const highwater: MapPlan = {
@@ -378,6 +382,6 @@ const highwater: MapPlan = {
   spawns: plan.spawns([[8, 0, 53.6], [9.6, 0, 55.6], [10.4, 0, 51.8], [15.4, 0, 55.4], [15.6, 0, 52.6], [18, 0, 54], [19.4, 0, 52], [12.4, 0, 56]]),
   posts: plan.posts, menu: { pos: [0, 12, 43], look: [0, 1.6, 0] },
   ambience: [{ cue: "waves", at: [0, 0, 20], radius: 22, gain: 0.35 }, { cue: "waves", at: [0, 0, -20], radius: 22, gain: 0.35 }, { cue: "creak", at: [-2.5, 1, 44], radius: 14, gain: 0.5 }, { cue: "creak", at: [2.5, 1, -44], radius: 14, gain: 0.5 }],
-  build: (k) => plan.build(k, half, middle),
+  build: (k) => { plan.build(k, half, middle); flats(k, UPTURNED.flatMap(([x, z, yaw]) => [1, -1].map((s) => { const w = Math.abs(Math.sin(yaw)) * 1.2 + 0.85, d = Math.abs(Math.cos(yaw)) * 1.2 + 0.85; return { lo: [s * x - w, -0.2, s * z - d] as V3, hi: [s * x + w, 1.4, s * z + d] as V3, along: [Math.sin(yaw), Math.cos(yaw)] as V2, most: 0.03 }; }))); },
 };
 export default highwater;
