@@ -30,7 +30,7 @@ export const LOOSE = {
   /** one off a shelf, see src/game/shelves.ts. No map has to ask for it */ book: { does: "slides", leaves: "whole", flies: 1.9, dust: { n: 3, hex: 0xb8a890 }, off: ["page_burst", 0.9], land: ["book_drop", 0.9] },
   shield: { does: "drops", leaves: "whole", off: ["hit_metal", 0.6], land: ["hit_metal", 1.1, 0.8] },
   laden: { does: "sheds", dust: { n: 26, hex: 0xf2f6ff }, bits: [{ n: 9, size: 0.09, hex: 0xf4f8ff }], off: ["snow_drop", 0.5, 1.15], land: ["snow_drop", 1] },
-  leafy: { does: "scatters", dust: { n: 14, hex: 0xa8b878 }, off: ["page_burst", 0.9] },
+  leafy: { does: "scatters", dust: { n: 14, hex: 0xa8b878 }, off: ["leaf_burst", 1] },
   balloon: { does: "bursts", bits: [{ n: 7, size: 0.05, hex: 0xd8303a }], off: ["balloon_pop", 1] },
   suitcase: { does: "bursts", bits: [{ n: 5, size: 0.17, cloth: true }, { n: 3, size: 0.24, hex: 0xe8e0d0, cloth: true }, { n: 2, size: 0.2, hex: 0xc8402f, cloth: true }, { n: 2, size: 0.22, hex: 0x3a78a8, cloth: true }, { n: 2, size: 0.18, hex: 0xe0a838, cloth: true }, { n: 2, size: 0.12, hex: 0x4a8a58, cloth: true }], dust: { n: 4, hex: 0xb8ac98 }, off: ["hit_cloth", 1.3, 0.85] },
   wheelie: { does: "rolls", leaves: "whole", off: ["bag_roll", 1], land: ["hit_cloth", 1.1, 0.8] },

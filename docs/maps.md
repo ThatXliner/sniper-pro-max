@@ -114,6 +114,11 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 
 **loose.ts.** `loose(k, "pot", draw)` comes off when it's shot and stays off until the next round. `suitcase` bursts into clothes, and `wheelie` rolls off the way it was hit until it meets a wall or an edge. The rest are in `LOOSE`, and `bottled(0x7a4a1c)` is a bottle of that colour of glass. With `hangs` it swings along with something `hung`, and a knock on that shakes some of them off: `for (const p of drops) loose(k, "crystal", (g) => drop(g, p), { hangs: on });`
 - `pine(k, p, { snow: true })` drops its snow when it's shot, on every map. For another kind of tree, wrap what draws it in `laden(k, p, height, width, draw)`.
+- `leafy(k, draw, { leaf, many, times })` round any tree, bush or hedge makes it burst into leaves where it's shot. They drift down for a few seconds and lie there until the next round. The ones it was drawn with stay, so it hides just as much, and an autumn tree sheds leaves in its own colour: `leafy(k, () => broadleaf(k, p, { tint: 0xd08a3c }), { leaf: 0.2, many: 120 });`
+  - `leaf` is their length in metres. Go for bigger than life, since people see them from 20 m off: 0.46 on Green Stone's giants, 0.24 on its bushes. `many` is how many fly at a hit from a big gun, and `times` how often it can happen in a round. All the leaves on a map are one draw call, and there's none until the first hit.
+  - Wrap each tree by itself, and only those a round can get to.
+- `crumbles(k, lo, hi)` has dust and crumbs pour out of old stone for a couple of seconds wherever it's shot. It draws nothing and keeps the bullet marks: give it the corners of a wall you've built already.
+- `jungleTree(k, p, { vines: "swing" })` hangs its vines so they swing when they're shot or run past. Hang your own with `VINE` from green.ts: `hung(k, [x, top, z], (g) => drawVine(g), VINE);`
 
 **machine.ts.** `machine(k, secs, parts, o)` is something a hit sets going for a while: a tap, a fan, a baggage belt.
 - Parts: `turns`, `slides`, `shifts`, `snaps` (a clapperboard), `spins` (a fan that coasts to a stop), `sways` (leans away from the hit and rocks back), `drops` (out of sight until it falls to where you drew it, then hangs like anything `hung`) and `runs`, which only shows while the machine goes. Lamps that come on light nothing round them, since that's baked.
