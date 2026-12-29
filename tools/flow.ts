@@ -68,7 +68,7 @@ type Event = MoveEvent | "shoot" | "miss" | "empty" | "bite";
 
 /** Read only for diagnostics. Inputs and setup use the same public entry points as play. */
 function internals(p: Player) {
-  return p as unknown as { pace: number; jumps: number; slideReady: number; wallLock: number; c: { wall: boolean; ceil: boolean }; lastWall: Vector3 };
+  return p as unknown as { pace: number; jumps: number; wallLock: number; c: { wall: boolean; ceil: boolean }; lastWall: Vector3 };
 }
 
 function driver(join: Join, hz: number, tireless = false) {
@@ -107,7 +107,7 @@ function driver(join: Join, hz: number, tireless = false) {
       at, events: [...events], speed: p.speed, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, x: p.pos.x, y: p.pos.y, z: p.pos.z,
       prone: p.prone, ducked: p.ducked, sliding: p.sliding, grounded: p.grounded, shooting, sprint: down.has("sprint"),
       dived: p.move.at === "air" && p.move.dived, height: p.bodyHeight, stamina: p.stamina, jumps: i.jumps,
-      runUp: Math.max(i.pace, p.speed) > WALK * 1.2, slideReady: i.slideReady, wallLock: i.wallLock, usedWall: i.lastWall.lengthSq() > 0,
+      runUp: Math.max(i.pace, p.speed) > WALK * 1.2, wallLock: i.wallLock, usedWall: i.lastWall.lengthSq() > 0,
       contact: i.c.wall || i.c.ceil, charges: fixture === "hook" ? gadgets.tool.n : 0,
     };
   }

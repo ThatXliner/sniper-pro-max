@@ -248,6 +248,9 @@ describe("a try that doesn't count says why", () => {
     const r = carveNotes((p, i, step) => { i.down.delete("forward"); i.down.add("left"); p.yaw += 8 * step; });
     expect(r.notes).toContain("Too fast a turn. Ease off the mouse."); expect(r.meters.some((m) => m.kind === "turn" && m.say === "Ease off")).toBe(true);
   });
+  test("turning away from the strafe key says which way to turn", () => {
+    expect(carveNotes((p, i, step) => { i.down.delete("forward"); i.down.add("left"); p.yaw -= 1.4 * step; }).notes).toContain("Turn the way of the key you hold: left key, mouse left.");
+  });
   test("carving's gauge goes green only while the air is really adding speed, and shows what it's added", () => {
     const good = carveNotes((p, i, step) => { i.down.delete("forward"); i.down.add("left"); p.yaw += 1.5 * step; }).meters, still = carveNotes((p, i) => { i.down.delete("forward"); i.down.add("left"); }).meters;
     expect(good.some((m) => m.kind === "turn" && m.carving && m.gain > 0.1)).toBe(true);

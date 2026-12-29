@@ -54,7 +54,7 @@ export function carveHop(rate: number, forward = false) {
 type Style = "skilled" | "sloppy" | "forward only" | "strafe, no turning";
 /**
  * Sprint, slide, jump out of it, then hop for `seconds`, playing one of these:
- * Current hops by holding jump, as it lets you; Core has to press it.
+ * Holding jump never hops, so each hop is pressed.
  * - skilled: holds one strafe key and turns at the angle that adds the most, swapping sides each hop; jumps buffered just before landing.
  * - sloppy: holds forward and a strafe key and turns at a steady 1.5 rad/s, swapping sides each hop; jumps three frames after landing.
  * - forward only: forward held, no turning, jumps buffered.
@@ -193,7 +193,7 @@ export function superJump(shift: number | null, { dive = 0.17, back = false } = 
 }
 
 /**
- * Sprint, slide, and turn the view `deg` degrees: at once with `sweep` null, or at `sweep` degrees a second. Forward stays held and sprint is let go, so the slide lasts the whole turn; Current steers only with sprint held, so it keeps it.
+ * Sprint, slide, and turn the view `deg` degrees: at once with `sweep` null, or at `sweep` degrees a second. Forward stays held and sprint is let go, so the slide lasts the whole turn.
  * How fast the slide's path turns in the tenth of a second after the snap (°/s), where it points 0.45 s on, and the speed lost then next to a slide that doesn't turn.
  */
 export function slideTurn(deg: number, sweep: number | null) {

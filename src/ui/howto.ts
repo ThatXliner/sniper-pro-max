@@ -30,18 +30,17 @@ const MOVEMENT: Group[] = [
     { title: "Climb ledges and windows", text: () => "Run at a ledge and press {jump}. You can also hold {jump} in the air as you reach one. A window you can't stand through, you tuck up small and climb out the other side." },
   ] },
   { title: "Speed", entries: [
-    { title: "Slide", text: () => "Tap {slide} while you sprint. Hold {sprint} to steer it. Let go and it goes straight, so you can look around. Tap {sprint} again to stand up, or {slide} to crouch." },
+    { title: "Slide", text: () => "Tap {slide} while you sprint. It turns toward the keys you hold, and snapping round costs more speed than sweeping round. Let go of them and it goes straight, so you can look around. Tap {sprint} to stand up, or {slide} to crouch." },
     { title: "Jump out of a slide", text: () => "Press {jump} mid-slide and you keep the speed through the air." },
-    { title: "Slide-hop chain", text: () => "Sprint, jump, then tap {slide} in the air for a push. Land, tap {sprint} to get up without losing the speed, and jump again. Do it over and over to go faster than a plain sprint." },
-    { title: "Kick", text: () => "Tap {sprint} just after you hop out of a slide to add a little kick." },
+    { title: "Slide-hop chain", text: () => "Sprint, jump, then tap {slide} straight after so you land in a slide. Let go of {sprint} in the air and press it as you touch down to come up running, faster. Run a moment and jump again. Do it over and over to go faster than a plain sprint." },
   ] },
   { title: "In the air", entries: [
-    { title: "Carve", text: () => "Hold a strafe key ({left} or {right}) in the air and turn your mouse the same way. Your speed builds as you curve." },
+    { title: "Carve", text: () => "In the air, let go of {forward}, hold a strafe key ({left} or {right}) and turn your mouse the same way, smoothly. Your speed builds as you curve." },
     { title: "Dive", text: () => "Tap {dive} while you run or slide to drop flat. Lying flat stops you almost at once. {jump} or {sprint} gets you up." },
     { title: "Super jump", text: () => "Sprint, jump, and tap {dive} at the top of the jump. It throws you up again from there, and you land flat." },
   ] },
   { title: "Stamina", note: (c) => (c.stamina ? "Stamina is on, which is the default." : "Stamina is off in Settings, so you wait between moves instead."), entries: [
-    { title: "What uses it up", text: (c) => c.stamina ? "Walking, sprinting and hopping are free. A slide, a dive, a push in the air and a double jump each take a bite. It fills again when you ease off." : "Walking, sprinting and hopping are free. A slide, a dive, a push in the air and a double jump each make you wait before you can do another, and the bigger the move, the longer the wait." },
+    { title: "What uses it up", text: (c) => c.stamina ? "Walking, sprinting and hopping are free. A slide, on the ground or in the air, a dive and a double jump each take a bite. It fills again when you ease off." : "Walking, sprinting and hopping are free. A slide, on the ground or in the air, a dive and a double jump each make you wait before you can do another, and the bigger the move, the longer the wait." },
   ] },
   { title: "Flow legs", note: (c) => (c.legs === "flow" ? "You're on Flow legs, so all of these work." : "You're on Classic legs, so these don't work yet. Pick Flow in the Legs choice on the Play page."), entries: [
     { title: "Run along a wall", flow: true, text: () => "In the air, fly at a wall with {forward} held. You run along it for a while." },

@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
+import { availableParallelism } from "node:os";
 import * as THREE from "three";
 import type { Audio } from "../src/engine/audio";
 import { Fittings, stance } from "../src/engine/fittings";
@@ -11,14 +12,66 @@ import { DYING, Fixtures, type Board } from "../src/game/fixtures";
 import type { Fx } from "../src/game/fx";
 import { Reel } from "../src/game/reel";
 import { FLAG, pack, read, unpack, type Me } from "../src/game/tape";
-import { buildKit, loadMap } from "../src/world/build";
-import { CATALOGUE } from "../src/world/catalogue";
+import { CATALOGUE, SIZES } from "../src/world/catalogue";
 import { Kit, type Batch } from "../src/world/kit";
 import { lightsOf } from "../src/world/lights";
 import { aglow, piecemeal } from "../src/world/parts/hand";
 import { hung } from "../src/world/parts/hung";
 import { button, hops, flaps, machine, runs, sags, shakes, sheds, shifts, slides, snaps, sways, turns } from "../src/world/parts/machine";
 import { place } from "../src/world/parts/plan";
+import type { FixtureMap, FixtureReport } from "./fixtures.worker";
+
+const reports = new Map<string, Promise<FixtureReport>>();
+const workerLimit = Math.min(8, availableParallelism());
+const workers: Worker[] = [];
+type MapJob = { id: string; resolve: (report: FixtureReport) => void };
+const queue: MapJob[] = [];
+const idle: ((job: MapJob) => void)[] = [];
+
+/** Share one full build per map between the catalogue sweep and the map-specific tests. */
+function readMap(id: string) {
+  const cached = reports.get(id);
+  if (cached) return cached;
+  const { promise, resolve } = Promise.withResolvers<FixtureReport>();
+  reports.set(id, promise);
+  const job = { id, resolve };
+  const reuse = idle.pop();
+  if (reuse) reuse(job);
+  else if (workers.length >= workerLimit) queue.push(job);
+  else {
+    const worker = new Worker(new URL("./fixtures.worker.ts", import.meta.url));
+    workers.push(worker);
+    let active: MapJob;
+    const run = (job: MapJob) => { active = job; worker.postMessage(job.id); };
+    worker.onmessage = ({ data }: MessageEvent<FixtureReport>) => {
+      active.resolve(data);
+      const next = queue.shift();
+      if (next) run(next);
+      else idle.push(run);
+    };
+    worker.onerror = (error) => {
+      const report = { error: error.message || "Fixture map worker failed" };
+      active.resolve(report);
+      for (const job of queue.splice(0)) job.resolve(report);
+      worker.terminate();
+      workers.splice(workers.indexOf(worker), 1);
+    };
+    run(job);
+  }
+  return promise;
+}
+
+afterAll(() => { for (const worker of workers) worker.terminate(); });
+
+async function mapReport(id: string) {
+  const report = await readMap(id);
+  if ("error" in report) throw new Error(`${id}: ${report.error}`);
+  return report;
+}
+
+async function fixtureMap(id: FixtureMap) {
+  return (await mapReport(id)).fixture!;
+}
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), OUT = V(0, 0, 1);
 const board = (k: Kit): Board => { const pieces = k.hung.map((h) => h.drawn.body); return { lights: lightsOf(k.batches, pieces), works: k.works, batches: k.batches, hung: pieces }; };
@@ -105,8 +158,21 @@ test("what hears an echo jumps for that and nothing else, a hit elsewhere isn't 
   f.strike(0, V(1, 0, 0), V(0, 1, 0)); run(0.3); fit.show(f); const lit = now(); expect(lit).not.toBe(rest); const clip = new Fixtures(b); clip.load(f.save()); fit.show(clip); expect(now()).toBe(lit);
   const n = heard.length; f.clear(); run(3); fit.show(f); expect(now()).toBe(rest); expect(heard.length).toBe(n);
 });
+test("every map's lights are found, each corner belongs to one, and none is a whole ceiling", async () => {
+  // Start the biggest maps first while workers are free.
+  for (const size of SIZES.toReversed()) {
+    for (const map of CATALOGUE) if (map.size === size) readMap(map.id);
+  }
+  let maps = 0;
+  for (const { id } of CATALOGUE) {
+    const { radii } = await mapReport(id);
+    if (radii.length) maps++;
+    for (const radius of radii) expect(radius).toBeLessThan(13);
+  }
+  expect(maps).toBeGreaterThan(40);
+}, 300000);
 test("Big Ear's dish answers wherever it's shot, from above and from underneath, and nothing round it does", async () => {
-  const b = board(buildKit(await loadMap("bigear"))), ear = b.works.findIndex((w) => w.echo) + b.lights.length, f = new Fixtures(b); expect(b.works.filter((w) => w.echo).length).toBe(1); expect(b.works.some((w) => w.hears)).toBe(true);
+  const b = (await fixtureMap("bigear")).board, ear = b.works.findIndex((w) => w.echo) + b.lights.length, f = new Fixtures(b); expect(b.works.filter((w) => w.echo).length).toBe(1); expect(b.works.some((w) => w.hears)).toBe(true);
   let over = 0, under = 0; for (let x = -45; x <= 45; x += 5.3) for (let z = -45; z <= 45; z += 5.3) { if (f.meet(V(x, 6, z), V(0, -1, 0), 30)?.who === ear) over++; if (f.meet(V(x, -22, z), V(0, 1, 0), 26)?.who === ear) under++; } expect(over).toBeGreaterThan(150); expect(under).toBeGreaterThan(50);
   expect(f.meet(V(-3.2, 9.4, 105.3), V(2.8, -0.4, 1.9).normalize(), 6)?.who).not.toBe(ear); expect(f.meet(V(0, 6, 80), V(0, -1, 0), 30)?.who).not.toBe(ear);
 });
@@ -146,7 +212,7 @@ test("a clip that starts with a sign halfway out goes on exactly as the match di
   for (let i = 0; i < 300; i++) { expect(all(clip)).toEqual(all(f)); clip.update(1 / 60); f.update(1 / 60); } expect(all(clip).every((g) => g === 1)).toBe(true);
 });
 test("every sign on Last Orders dies all the way, whichever letter is hit, and takes no window or lamp with it", async () => {
-  const b = board(buildKit(await loadMap("lastorders"))), signs = new Map<number, number[]>(); b.lights.forEach((l, i) => { if (l.sign) signs.set(l.sign, [...(signs.get(l.sign) ?? []), i]); }); expect(signs.size).toBeGreaterThan(30);
+  const b = (await fixtureMap("lastorders")).board, signs = new Map<number, number[]>(); b.lights.forEach((l, i) => { if (l.sign) signs.set(l.sign, [...(signs.get(l.sign) ?? []), i]); }); expect(signs.size).toBeGreaterThan(30);
   for (const all of signs.values()) { const f = new Fixtures(b), i = all[all.length >> 1]!; f.strike(i, V(...b.lights[i]!.at), OUT); for (let t = 0; t < 7; t += 0.05) f.update(0.05); expect(b.lights.flatMap((_, j) => (f.gone(j) ? [j] : []))).toEqual(all); expect(all.every((j) => f.gone(j) === 1)).toBe(true); }
 });
 test("a clip starts with what was already out, shows what goes out in it, and a new round lights it all", async () => {
@@ -158,15 +224,8 @@ test("a clip starts with what was already out, shows what goes out in it, and a 
   play(4); f.strike(0, V(-1, 3, 0), OUT); play(5); f.strike(1, V(1, 3, 0), OUT); play(4); const both = reel.tape.now; expect(await at(both - 12, both)).toEqual([1, 1]); expect(await at(both - 3, both)).toEqual([1, 1]); expect((await at(both - 12, both - 6))[1]).toBe(0);
   f.clear(); play(3); expect(await at(both - 2, reel.tape.now)).toEqual([0, 0]);
 });
-test("every map's lights are found, each corner belongs to one, and none is a whole ceiling", async () => {
-  let maps = 0; for (const { id } of CATALOGUE) {
-    const k = buildKit(await loadMap(id)), b = board(k); if (b.lights.length) maps++;
-    for (const on of new Set(b.lights.map((l) => l.on))) { const seen = new Map<string, Set<number>>(); for (const l of b.lights) if (l.on === on) for (const { surf, list } of l.corners) { const s = seen.get(surf) ?? new Set<number>(); seen.set(surf, s); for (const v of list) { if (s.has(v)) throw Error(`${id} ${surf} ${v} is in two lights`); s.add(v); } } }
-    for (const l of b.lights) expect(l.r).toBeLessThan(13);
-  } expect(maps).toBeGreaterThan(40);
-}, 300000);
 test("Night Shift's tubes, screens, taps and departures, and Blue Hour's windows and neon, all answer", async () => {
-  const annex = board(buildKit(await loadMap("annex"))), roofs = board(buildKit(await loadMap("rooftops"))), has = (b: Board, s: string) => b.lights.filter((l) => l.corners.some((c) => c.surf === s)).length;
+  const annex = (await fixtureMap("annex")).board, roofs = (await fixtureMap("rooftops")).board, has = (b: Board, s: string) => b.lights.filter((l) => l.corners.some((c) => c.surf === s)).length;
   expect(has(annex, "lampCool") + has(annex, "lens")).toBeGreaterThan(20); expect(has(annex, "drinks")).toBeGreaterThan(20); expect(annex.works.filter((w) => w.parts.some((p) => p.move === "flap")).length).toBe(2); expect(annex.works.filter((w) => w.parts.some((p) => p.move === "run")).length).toBe(4);
   expect(has(roofs, "winWarm")).toBeGreaterThan(50); expect(has(roofs, "neonRose")).toBeGreaterThan(5);
 }, 120000);
@@ -186,12 +245,12 @@ test("a lamp that comes off its hook is dark and hangs there until the next roun
   f.strike(b.lights.length + 1, V(9, 1, 0), OUT); f.update(1.52); fit.show(f); expect(now()).not.toBe(rest); f.update(2); fit.show(f); expect(now()).toBe(rest);
 });
 test("Night Shift's boards go from wherever they're hit, and no strip light comes down to where anybody's head is", async () => {
-  const k = buildKit(await loadMap("annex")), b = board(k), f = new Fixtures(b), first = b.lights.length, boards = b.works.flatMap((w, j) => (w.cue === "flap_board" ? [first + j] : [])); expect(boards.length).toBe(2);
+  const { board: b } = await fixtureMap("annex"), f = new Fixtures(b), first = b.lights.length, boards = b.works.flatMap((w, j) => (w.cue === "flap_board" ? [first + j] : [])); expect(boards.length).toBe(2);
   for (const [n, z] of [[boards[0]!, 6], [boards[1]!, -6]] as const) for (const side of [-1, 1]) for (const [x, y] of [[-15, 3.3], [-14.05, 3.6], [-13.1, 4], [-14.4, 4.1]] as const) expect(f.meet(V(x, y, z + side * 3), V(0, 0, -side), 6)?.who).toBe(n);
-  const lamps = b.works.filter((w) => w.parts.some((p) => p.move === "sag")); expect(lamps.length).toBeGreaterThan(10); for (const w of lamps) { const p = w.parts[0]!, m = stance(p, Infinity)!; let low = Infinity; for (const q of k.hung[p.hung!]!.drawn.body.values()) for (let i = 0; i < q.pos.length; i += 3) low = Math.min(low, V(q.pos[i]!, q.pos[i + 1]!, q.pos[i + 2]!).applyMatrix4(m).y); expect(low).toBeGreaterThan(2.6); expect(low).toBeLessThan(p.pivot[1] - 0.4); }
+  const lamps = b.works.filter((w) => w.parts.some((p) => p.move === "sag")); expect(lamps.length).toBeGreaterThan(10); for (const w of lamps) { const p = w.parts[0]!, m = stance(p, Infinity)!; let low = Infinity; for (const q of b.hung[p.hung!]!.values()) for (let i = 0; i < q.pos.length; i += 3) low = Math.min(low, V(q.pos[i]!, q.pos[i + 1]!, q.pos[i + 2]!).applyMatrix4(m).y); expect(low).toBeGreaterThan(2.6); expect(low).toBeLessThan(p.pivot[1] - 0.4); }
 }, 60000);
 test("Crossing Guard's four gongs each wake the tram they're on, either box by the road changes the lights, and its wires are live", async () => {
-  const b = board(buildKit(await loadMap("crossingguard"))), f = new Fixtures(b), first = b.lights.length, running = () => b.works.flatMap((_, j) => (f.hits[first + j] ? [j] : []));
+  const b = (await fixtureMap("crossingguard")).board, f = new Fixtures(b), first = b.lights.length, running = () => b.works.flatMap((_, j) => (f.hits[first + j] ? [j] : []));
   const trams = b.works.flatMap((w) => w.bells ?? []); expect(trams.length).toBe(4); const woke = trams.map((n) => { f.clear(); f.jolt(n, V(0, 0, 0), OUT); return running(); }); expect(woke.map((w) => w.length)).toEqual([1, 1, 1, 1]); expect(new Set(woke.flat()).size).toBe(2);
   // from the road, at the box on each side of it
   for (const side of [1, -1]) { f.clear(); const hit = f.meet(V(8, 6.6, 0), V(2.86, 0, side * 8.9).normalize(), 12); expect(hit?.who).toBeGreaterThanOrEqual(first); expect(b.works[hit!.who - first]!.button).toBe(true); }
@@ -222,11 +281,11 @@ test("a clip hears a bell ring in the middle of it and brings the dust down too,
   const a = falls(b), late = falls(b); a.f.toll(0, V(0, 8, 0)); a.run(0.5); late.f.load(a.f.save()); late.run(2); expect(late.all.some((p) => p.x > 20)).toBe(true);
 });
 test("one shot at Evensong's good bell brings dust down on both halves, never so much that nothing else is drawn", async () => {
-  const k = buildKit(await loadMap("evensong")), b = board(k), rung = b.works.filter((w) => w.rung !== undefined); expect(rung.length).toBe(1); expect(k.bells[rung[0]!.rung!]!.toll).toBe("church");
-  const { f, all, run } = falls(b), at = V(...k.bells[rung[0]!.rung!]!.at); f.eye = V(0, 1.7, 0); f.toll(rung[0]!.rung!, at); run(4); expect(all.some((p) => p.x > 3)).toBe(true); expect(all.some((p) => p.x < -3)).toBe(true); expect(all.length).toBeLessThan(1000);
+  const { board: b, bells } = await fixtureMap("evensong"), rung = b.works.filter((w) => w.rung !== undefined); expect(rung.length).toBe(1); expect(bells[rung[0]!.rung!]!.toll).toBe("church");
+  const { f, all, run } = falls(b), at = V(...bells[rung[0]!.rung!]!.at); f.eye = V(0, 1.7, 0); f.toll(rung[0]!.rung!, at); run(4); expect(all.some((p) => p.x > 3)).toBe(true); expect(all.some((p) => p.x < -3)).toBe(true); expect(all.length).toBeLessThan(1000);
 });
 test("a round into a steam engine's pipe lets a jet out of the hole for a few seconds, too thin to hide anybody, and it can be hit again", async () => {
-  const k = buildKit(await loadMap("coldhalt")), b = board(k), puffs: { pos: THREE.Vector3; vel: THREE.Vector3; life: number; size: number; grow: number; alpha: number; drag: number; left: number }[] = [], heard: string[] = []; expect(b.works.filter((w) => w.steam).length).toBe(4);
+  const { board: b } = await fixtureMap("coldhalt"), puffs: { pos: THREE.Vector3; vel: THREE.Vector3; life: number; size: number; grow: number; alpha: number; drag: number; left: number }[] = [], heard: string[] = []; expect(b.works.filter((w) => w.steam).length).toBe(4);
   const f = new Fixtures(b, { emit: (o: never) => puffs.push({ ...(o as (typeof puffs)[number]), left: (o as { life: number }).life }) } as unknown as Fx, (cue) => heard.push(cue)), from = V(0.2, 2.2, -37), hit = f.meet(from, V(-3.5, 3.01, -39).sub(from).normalize(), 9)!; expect(b.works[hit.who - b.lights.length]!.steam).toBe(true);
   f.strike(hit.who, hit.point, hit.normal); expect(heard).toEqual(["steam_hiss"]); let far = 0;
   for (let i = 0; i < 360; i++) { f.update(1 / 60); for (const p of puffs) { p.left -= 1 / 60; p.vel.multiplyScalar(Math.exp(-p.drag / 60)); p.pos.addScaledVector(p.vel, 1 / 60); if (p.left > 0) far = Math.max(far, p.pos.distanceTo(hit.point) + p.size + p.grow * (p.life - p.left)); } }
@@ -235,27 +294,27 @@ test("a round into a steam engine's pipe lets a jet out of the hole for a few se
   expect(f.moving).toBe(false); const n = puffs.length; f.update(1); expect(puffs.length).toBe(n); f.strike(hit.who, hit.point, hit.normal); expect(heard.length).toBe(2); f.update(0.5); expect(puffs.length).toBeGreaterThan(n);
 });
 /** Something to fire Barrett rounds with, which lets each fly for half a second. */
-function range(k: Kit, f: Fixtures) {
+function range(world: Collision, f: Fixtures) {
   const fx = { impact() {}, whiz() {}, tracer() {}, puff() {}, trail() {}, streak() {} } as unknown as Fx, gun = GUNS.find((g) => g.id === "barrett")!, me = { id: 1, human: true, team: 0, alive: true, pos: V(0, 0, 0) } as unknown as Actor;
-  const q = new Bullets(new Collision(k.soup), fx, () => [], () => V(0, 999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false, fixtures: f });
+  const q = new Bullets(world, fx, () => [], () => V(0, 999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false, fixtures: f });
   return (from: THREE.Vector3, dir: THREE.Vector3) => { q.fire({ origin: from, muzzle: from, dir, speed: gun.velocity, drop: 0, power: gun.power, from: me, gun, slack: 0, tags: noTags(), color: 0 }); for (let i = 0; i < 30; i++) q.update(1 / 60); };
 }
 const north = V(0, 0, -1);
 const out = (b: Board, f: Fixtures) => b.lights.filter((_, i) => f.hits[i]).map((l) => [+l.at[0].toFixed(1), +l.at[2].toFixed(1)]);
 test("one window of a pair goes dark by itself, with glass falling out, and none behind it goes too", () => {
   const k = new Kit(); for (const z of [0, -10]) for (const x of [-0.5, 0.5]) k.box("winWarm", x, 3, z, 0.9, 1.3, 0.02, { solid: false }); // a metre from middle to middle, as on the houses across the water
-  let glass = 0; const b = board(k), heard: string[] = [], f = new Fixtures(b, { emit() {}, bit: () => void glass++ } as never, (cue) => heard.push(cue)); expect(b.lights.length).toBe(4); const fire = range(k, f);
+  let glass = 0; const b = board(k), heard: string[] = [], f = new Fixtures(b, { emit() {}, bit: () => void glass++ } as never, (cue) => heard.push(cue)); expect(b.lights.length).toBe(4); const fire = range(new Collision(k.soup), f);
   fire(V(0.5, 3.2, 20), north); expect(out(b, f)).toEqual([[0.5, 0]]); expect(glass).toBeGreaterThan(5); expect(heard).toContain("bottle_break");
   fire(V(0.5, 3.2, 20), north); expect(out(b, f)).toEqual([[0.5, 0]]); // the hole hides them still
 });
 test("a round through a wall still puts out what's in the room behind, window or no window", () => {
   const k = new Kit(); k.box("winWarm", 0, 3, 0.1, 0.9, 1.3, 0.02, { solid: false }); k.box("wood", 0, 3, 0, 4, 4, 0.05); k.box("lampCool", 0, 3, -2, 1, 0.06, 0.06, { solid: false }); const b = board(k), f = new Fixtures(b);
-  range(k, f)(V(0, 3, 20), north); expect(out(b, f).length).toBe(2);
+  range(new Collision(k.soup), f)(V(0, 3, 20), north); expect(out(b, f).length).toBe(2);
 });
 test("every lit window of Blue Hour in plain view of a roof goes out when it's shot, and no other window with it", async () => {
-  const k = buildKit(await loadMap("rooftops")), b = board(k), world = new Collision(k.soup), f = new Fixtures(b), fire = range(k, f); let shot = 0;
+  const { board: b, soup } = await fixtureMap("rooftops"), world = new Collision(soup!), f = new Fixtures(b), fire = range(world, f); let shot = 0;
   for (const eye of [V(-3, 1.6, 49), V(3, 1.6, -49), V(3, 4.6, 28), V(-15, 6, 18)]) for (const [i, l] of b.lights.entries()) {
-    const { surf, list } = l.corners[0]!, pos = k.batches.get(surf)?.pos; if (!l.pane || !pos) continue;
+    const { surf, list } = l.corners[0]!, pos = b.batches.get(surf)?.pos; if (!l.pane || !pos) continue;
     // the middle of one pane, since there's a bar across the middle of the window
     const at = V(0, 0, 0); for (const v of list.slice(0, 4)) at.add(V(pos[v * 3]!, pos[v * 3 + 1]!, pos[v * 3 + 2]!)); at.divideScalar(4); const d = at.sub(eye), far = d.length(); d.divideScalar(far);
     if (far > 200 || world.cast(eye, d, far - 0.2) || f.meet(eye, d, far + 1)?.who !== i) continue;
