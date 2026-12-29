@@ -17,7 +17,7 @@ import { Kit, type Batch } from "../src/world/kit";
 import { lightsOf } from "../src/world/lights";
 import { aglow, piecemeal } from "../src/world/parts/hand";
 import { hung } from "../src/world/parts/hung";
-import { button, machine, runs, shifts, slides, snaps, sways, turns } from "../src/world/parts/machine";
+import { button, machine, runs, sheds, shifts, slides, snaps, sways, turns } from "../src/world/parts/machine";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), OUT = V(0, 0, 1);
 const board = (k: Kit): Board => { const pieces = k.hung.map((h) => h.drawn.body); return { lights: lightsOf(k.batches, pieces), works: k.works, batches: k.batches, hung: pieces }; };
@@ -151,6 +151,27 @@ test("a clapperboard claps shut at once, eases open again, and can be clapped ag
   const k = new Kit(); machine(k, 1.3, [snaps([0, 1, 0], [0, 0, 1], -0.06, () => k.box("wood", 0.5, 1, 0, 1, 0.07, 0.03, { solid: false }))], { cue: "slate_clap" }); const { b, fit, now } = draw(k), heard: string[] = [], f = new Fixtures(b, null, (cue) => heard.push(cue)), open = now(); const at = (secs: number) => { f.update(secs); fit.show(f); return now(); };
   const hit = () => f.strike(b.lights.length, V(0.5, 1, 0), OUT); hit(); const shut = at(0.06); expect(shut).not.toBe(open); expect(at(0.3)).toBe(shut); const half = at(0.6); expect(half).not.toBe(shut); expect(half).not.toBe(open); expect(at(1)).toBe(open); hit(); expect(at(0.06)).toBe(shut); expect(heard).toEqual(["slate_clap", "slate_clap"]);
   f.clear(); fit.show(f); expect(now()).toBe(open);
+});
+/** Two arches, 5 m and 25 m from a bell, that let dust down as it rings. */
+const arches = () => { const k = new Kit(); hung(k, [0, 9, 0], () => k.box("rust", 0, 8, 0, 1, 1, 1, { solid: false }), { toll: "church" }); machine(k, 4, [sheds([5, 8, 0], [0, 0, 1], 1), sheds([25, 8, 0], [0, 0, 1], 1)], { rung: 0, cue: null, spread: { speed: 33, dust: 0xffffff } }); return k; };
+/** What falls in a board, and when. */
+function falls(b: Board) { const all: { t: number; x: number }[] = [], at = { t: 0 }, f = new Fixtures(b, { emit: (o: { pos: THREE.Vector3 }) => all.push({ t: at.t, x: o.pos.x }), bit() {} } as unknown as Fx); return { f, all, run: (secs: number) => { for (let i = 0; i < secs * 60; i++) { at.t += 1 / 60; f.update(1 / 60); } } }; }
+test("a ringing bell shakes dust from the near arch first, then the far one, and it's over in seconds", () => {
+  const { f, all, run } = falls(board(arches())); f.blast(V(5, 7, 0), 9, () => true); run(1); expect(all.length).toBe(0); // a grenade under an arch isn't a bell
+  expect(f.toll(1, V(0, 8, 0))).toBe(0); expect(f.toll(0, V(0, 8, 0))).toBeCloseTo(25, 5); run(5); const from = (x: number) => all.filter((p) => Math.abs(p.x - x) < 2).map((p) => p.t - 1);
+  expect(Math.min(...from(5))).toBeLessThan(0.3); expect(Math.min(...from(25))).toBeGreaterThan(0.7); expect(Math.max(...all.map((p) => p.t - 1))).toBeLessThan(2.5); expect(f.moving).toBe(false);
+  const n = all.length; f.toll(0, V(0, 8, 0)); run(0.3); f.clear(); const cut = all.length; expect(cut).toBeGreaterThan(n); run(2); expect(all.length).toBe(cut); // a new round
+});
+test("a clip hears a bell ring in the middle of it and brings the dust down too, and one that opens while it falls goes on with it", async () => {
+  const b = board(arches()), live = falls(b).f, reel = new Reel({} as Audio, { clips: true, tool: "none", name: "" } as Settings, () => []), me = new Proxy({} as Me, { get: (_, n) => (n === "flags" ? FLAG.alive : 0) }); reel.begin("lastorders", 7); reel.tape.watch({ fixtures: live });
+  const play = (secs: number) => { for (let i = 0; i < secs * 60; i++) { reel.tick(1 / 60); live.update(1 / 60); reel.frame(me, [], false); } }; play(5); live.toll(0, V(0, 8, 0)); play(5);
+  const s = read(await unpack(await pack({ map: "lastorders", shape: 7, format: 0, who: "", ...reel.tape.cut(reel.tape.now - 7, reel.tape.now)! }))), rings = s.events.filter((q) => q.op === "fixtures.strike"); expect(rings.length).toBe(1);
+  const clip = falls(b); clip.f.strike(...(rings[0]!.args as [number, THREE.Vector3, THREE.Vector3])); clip.run(4); for (const x of [5, 25]) expect(clip.all.some((p) => Math.abs(p.x - x) < 2)).toBe(true);
+  const a = falls(b), late = falls(b); a.f.toll(0, V(0, 8, 0)); a.run(0.5); late.f.load(a.f.save()); late.run(2); expect(late.all.some((p) => p.x > 20)).toBe(true);
+});
+test("one shot at Evensong's good bell brings dust down on both halves, never so much that nothing else is drawn", async () => {
+  const k = buildKit(await loadMap("evensong")), b = board(k), rung = b.works.filter((w) => w.rung !== undefined); expect(rung.length).toBe(1); expect(k.bells[rung[0]!.rung!]!.toll).toBe("church");
+  const { f, all, run } = falls(b), at = V(...k.bells[rung[0]!.rung!]!.at); f.eye = V(0, 1.7, 0); f.toll(rung[0]!.rung!, at); run(4); expect(all.some((p) => p.x > 3)).toBe(true); expect(all.some((p) => p.x < -3)).toBe(true); expect(all.length).toBeLessThan(1000);
 });
 test("a round into a steam engine's pipe lets a jet out of the hole for a few seconds, too thin to hide anybody, and it can be hit again", async () => {
   const k = buildKit(await loadMap("coldhalt")), b = board(k), puffs: { pos: THREE.Vector3; vel: THREE.Vector3; life: number; size: number; grow: number; alpha: number; drag: number; left: number }[] = [], heard: string[] = []; expect(b.works.filter((w) => w.steam).length).toBe(4);
