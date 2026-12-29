@@ -640,7 +640,7 @@ export class Squad implements Cast {
     const moving = Math.min(1, Math.hypot(a.vel.x, a.vel.z) / 5), firing = (a.human ? this.now - (this.loud.get(a.id) ?? -99) < 1 : (a as Bot).recoil > 0.05) ? 1 : 0, low = head.y - a.pos.y < 1.25 ? 0.5 : 1, near = THREE.MathUtils.clamp(20 / D, 0.12, 4);
     // somebody turning up where it was already looking for them is seen at once
     const sought = [b.mind && this.now < b.mind.until ? b.mind.at : null, b.lost && this.now < b.lost.until ? b.lost.at : null].some((p) => p && p.distanceTo(a.pos) < 5) ? 5 : 1;
-    return (edge ? 3 * moving + 5 * firing : (0.7 + 3 * moving + 5 * firing) * (1 + 0.8 * (1 - side / ACROSS))) * near * low * sought * (1 + 4 * Math.max(0, 1 - off / FOVEA)) * b.skill.eyes;
+    return (edge ? 3 * moving + 5 * firing : (0.7 + 3 * moving + 5 * firing) * (1 + 0.8 * (1 - side / ACROSS))) * near * low * sought * (1 + 4 * b.skill.keen * Math.max(0, 1 - off / FOVEA)) * b.skill.eyes;
   }
 
   /** How well it follows somebody crossing its view, the same on either side. */
@@ -816,7 +816,7 @@ export class Squad implements Cast {
     if (b.react > 0 || this.now - b.since < sk.lag || !(b.seen || (!marks && b.skill.fight > 0.5 && this.now - b.lastSeen < (pins ? 2.5 : 0.5))) || b.reload > 0 || b.draw > 0 || b.cool > 0 || b.mag <= 0 || busy || !sk.shoots || (this.plants(b) && sp > 1 && !hip)) return;
     const pulls = () => { b.burst = b.burst > 0 ? b.burst - 1 : drill.pull[0] + Math.floor(Math.random() * (drill.pull[1] - drill.pull[0] + 1)) - 1; this.fire(b); b.steady = Math.random() < sk.steady; }, rest = () => drill.rest[0] + Math.random() * (drill.rest[1] - drill.rest[0]);
     // the rest of a burst goes with the trigger held; a fresh pull waits for the sight to be up and the aim to settle, as far as the level wants or as far as it will go
-    if (b.burst > 0 || (b.nextShot <= 0 && (b.ads >= this.sighted(b, gun) || far < (picture(gun) ? HIP : CLOSE)) && ((b.focus.wide + behind) * far <= sk.sure * (1 + (this.now - b.since) / (sk.settle * PATIENT)) || (b.focus.wide < least * 1.15 && behind < b.focus.wide)))) { pulls(); b.snap = Math.random() < sk.quick; if (b.burst <= 0) b.nextShot = rest(); }
+    if (b.burst > 0 || (b.nextShot <= 0 && (b.ads >= this.sighted(b, gun) || far < (picture(gun) ? HIP : CLOSE)) && ((b.focus.wide + behind) * far <= sk.sure * (1 + sk.keen * (this.now - b.since) / (sk.settle * PATIENT)) || (b.focus.wide < least * 1.15 && behind < b.focus.wide)))) { pulls(); b.snap = Math.random() < sk.quick; if (b.burst <= 0) b.nextShot = rest(); }
   }
   private fire(b: Bot) {
     const g = b.gun, o = b.rig.j.head.clone(), gait = b.gait, d = b.view(new THREE.Vector3(), this.now), deg = Math.PI / 180;
