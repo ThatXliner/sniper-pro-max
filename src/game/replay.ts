@@ -6,7 +6,7 @@ import { MAX_SMOKE, ROOM, screen, type Pipeline } from "../engine/pipeline";
 import { turns } from "../engine/rehearse";
 import type { World } from "../engine/world";
 import type { Actor } from "./actor";
-import { Bells } from "./bells";
+import { Bells, type Leg } from "./bells";
 import { Fixtures } from "./fixtures";
 import { Cracks } from "./cracks";
 import { LooseThings } from "./loose";
@@ -41,7 +41,7 @@ import { WALL, plan, stand, type Plan } from "./wall";
 export type View = "eyes" | "film";
 const /** what a body that isn't there any more is given before it's hidden, in seconds */ GONE = 0.12, /** the longest step it takes at once */ STRIDE = 1 / 45, /** seconds run through before a jump to somewhere else in the clip */ RUNUP = 2, BARE = { action: "semi", cycle: 1, mag: 1e9, reload: 1 } as const;
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
-const heard = (a: unknown[]): Voice => { const [pick, gain, rate, delay, muffle, ui, over, placed, at] = a as [string, number, number, number, number, boolean, string, boolean, THREE.Vector3]; return { pick, gain, rate, delay, muffle, ui, over: over || undefined, at: placed ? at : undefined }; };
+const heard = (a: unknown[]): Voice => { const [pick, gain, rate, delay, muffle, ui, over, placed, at, legs] = a as [string, number, number, number, number, boolean, string, boolean, THREE.Vector3, string?]; return { pick, gain, rate, delay, muffle, ui, over: over || undefined, at: placed ? at : undefined, ...(legs ? { legs: JSON.parse(legs) as Leg[] } : {}) }; };
 const tripOf = (p: Parameters<typeof reached>[0], t: number): Trip => ({ s: reached(p, p.cut !== null ? Math.min(t, p.cut) : t), from: v(p.from.x, p.from.y, p.from.z), to: v(p.to.x, p.to.y, p.to.z), cut: p.cut !== null && t > p.cut ? t - p.cut : null });
 
 /** Plays a clip with the game's own bodies, guns, smoke and sparks, all of them its own, so a match can go on around it. It only ever draws: nobody can be hurt in here and nothing is counted. */
@@ -125,7 +125,7 @@ export class Replay {
   private late(v: Voice, t: number) { if (v.delay && !v.ui && this.view === "film" && !this.rider) v.delay = this.film.lasts(t, t + v.delay); return v; }
   private happen(op: string, a: unknown[]) {
     const [who, what] = op.split(".") as [string, string], film = this.view === "film"; switch (op) {
-      case "sound": this.onSound(this.late(heard(a), this.t)); return;
+      case "sound": case "run": this.onSound(this.late(heard(a), this.t)); return;
       case "dip": this.onDip(a[0] as number, a[1] as number); return; case "can": case "shot": case "hit": case "kill": return;
       case "gadgets.cloud": if (!a[1]) this.fx.puff(this.rise(a[0] as THREE.Vector3), 0xe8e8ea, 24, 5, 1); return;
       case "gadgets.wall": if (!a[3]) for (const q of this.parts(this.wallOf(a[2] as string), WALL.rise)) if (q) burstUp(this.fx, q.block); return;
@@ -258,7 +258,7 @@ export class Replay {
   get clear() { return this.clearAt(this.t); }
   clearAt(t: number) { return this.view === "film" ? 1 : between(this.story.me, t).clear; }
   /** A sound as the camera hears it, with its place measured from there. */
-  voice(e: Event): Voice { const v = this.late(heard(e.args), e.t); if (v.at) { this.place(e.t); v.at = v.at.clone().applyMatrix4(this.cam.matrixWorldInverse); } return v; }
+  voice(e: Event): Voice { const v = this.late(heard(e.args), e.t); if (v.at) { this.place(e.t); v.at = v.at.clone().applyMatrix4(this.cam.matrixWorldInverse); v.legs = v.legs?.map(([t, ...p]) => [t, ...new THREE.Vector3(...p).applyMatrix4(this.cam.matrixWorldInverse).toArray()]); } return v; }
   /** What goes over the picture. `caption` is shown from the moment it was earned, a little before `to`. */
   over(caption: string, to: number): Look {
     const { t, story, roll } = this, m = between(story.me, t), film = this.view === "film", h = this.grasp(), r = h && this.sight(h.grip, m); let hit: Look["hit"] = null; const kills: Look["kills"] = []; for (const e of story.events) { if (e.t > t) break; if (e.op === "hit") hit = { at: e.t, head: !!e.args[0], kill: !!e.args[1] }; else if (e.op === "kill" && t - e.t < 4) kills.push({ at: e.t, who: roll.who, gun: e.args[0] as string, whom: e.args[1] as string, head: !!e.args[2] }); }

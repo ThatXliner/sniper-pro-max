@@ -30,7 +30,7 @@ const FIRST = {
   sound: "wnnnnbwbv", dip: "nn", can: "nwvnn", hold: "w", arm: "nw", pin: "w", wear: "w", shot: "vvnnb", hit: "bb", kill: "wwbnvvn",
 } as const;
 /** Things added since. They go after the rest and stay out of FORMAT, so the clips people kept before there were any still play. */
-const OPS = { ...FIRST, "gadgets.wall": "vnwnn", crack: "wn", suit: "nw", "bells.strike": "nvv", "punch.land": "avvwnnb", "vm.bump": "n", "panes.strike": "nvv", "panes.fell": "nvvn", "panes.clear": "", "panes.fling": "vn", ours: "w", "stirs.round": "vv", "stirs.blast": "vnn", "bells.brush": "nv", "fixtures.strike": "nvv", "fixtures.clear": "", "loose.strike": "nvv", "loose.shed": "nvvn", "loose.clear": "", "bells.board": "nvb", "cracks.strike": "vn", "cracks.clear": "" } as const;
+const OPS = { ...FIRST, "gadgets.wall": "vnwnn", crack: "wn", suit: "nw", "bells.strike": "nvv", "punch.land": "avvwnnb", "vm.bump": "n", "panes.strike": "nvv", "panes.fell": "nvvn", "panes.clear": "", "panes.fling": "vn", ours: "w", "stirs.round": "vv", "stirs.blast": "vnn", "bells.brush": "nv", "fixtures.strike": "nvv", "fixtures.clear": "", "loose.strike": "nvv", "loose.shed": "nvvn", "loose.clear": "", "bells.board": "nvb", "cracks.strike": "vn", "cracks.clear": "", /** a sound that moves, and its way as text */ run: "wnnnnbwbvw" } as const;
 export type Op = keyof typeof OPS;
 const NAMES = Object.keys(OPS) as Op[], CODE = Object.fromEntries(NAMES.map((n, i) => [n, i])) as Record<Op, number>;
 const SPARK = ["life", "size", "grow", "alpha", "drag", "grav", "glow", "stretch"] as const, BLANK = [0, 0.2, 0, 1, 1, 0, 0, 0];
@@ -123,7 +123,7 @@ export class Tape {
       }
     }
   }
-  heard(v: Voice) { this.note("sound", v.pick, v.gain, v.rate, v.delay, v.muffle, v.ui, v.over ?? "", !!v.at, v.at ?? O); }
+  heard(v: Voice) { this.note(v.legs ? "run" : "sound", v.pick, v.gain, v.rate, v.delay, v.muffle, v.ui, v.over ?? "", !!v.at, v.at ?? O, ...(v.legs ? [JSON.stringify(v.legs.map((l) => l.map((n) => Math.round(n * 100) / 100)))] : [])); }
   /** Listens in on what draws the match. Whatever one of these does by way of another is only noted once, since playing back the first does the second too. */
   watch(all: Watched) {
     this.bells = all.bells; this.panes = all.panes; this.fixtures = all.fixtures; this.loose = all.loose; this.cracks = all.cracks;
@@ -149,7 +149,7 @@ export function* soundNames(roll: Roll) {
   for (const { log, words } of roll.pieces) for (let i = 0; i < log.length; ) {
     const code = log[i]!, width = LOG_WIDTH[code];
     if (!width || i + width > log.length) throw new Error("Invalid event in clip");
-    if (code === CODE.sound) yield words[log[i + 2]!]!;
+    if (code === CODE.sound || code === CODE.run) yield words[log[i + 2]!]!;
     i += width;
   }
 }

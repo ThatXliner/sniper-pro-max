@@ -121,7 +121,7 @@ export class Theatre {
   /** Every sound in a clip, at the time it falls on screen, placed as the camera hears it. */
   private score(r: Replay, times: number[]): Score {
     const last = times.at(-1)!, when = (t: number) => { let lo = 0, hi = times.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (times[m]! < t) lo = m + 1; else hi = m; } const a = times[lo - 1]; return (a === undefined ? 0 : lo - 1 + (t - a) / (times[lo]! - a)) / RATE; }, out: Score = { seconds: times.length / RATE, bed: `amb_${r.world.def.sound.bed}`, voices: [], dips: [], clear: [] };
-    for (const e of r.story.events) { if (e.t < times[0]! || e.t > last) continue; if (e.op === "sound") out.voices.push({ t: when(e.t), v: r.voice(e) }); else if (e.op === "dip") out.dips.push({ t: when(e.t) + (e.args[0] as number), to: e.args[1] as number }); }
+    for (const e of r.story.events) { if (e.t < times[0]! || e.t > last) continue; if (e.op === "sound" || e.op === "run") out.voices.push({ t: when(e.t), v: r.voice(e) }); else if (e.op === "dip") out.dips.push({ t: when(e.t) + (e.args[0] as number), to: e.args[1] as number }); }
     for (let i = 0; i < times.length; i += 6) out.clear.push({ t: i / RATE, k: r.clearAt(times[i]!) }); return out;
   }
 }

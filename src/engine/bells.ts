@@ -9,7 +9,7 @@ import { ripple } from "./water";
 const UP = new THREE.Vector3(0, 1, 0);
 /** Everything a map's bells are drawn with. A still one is part of the map like any other wall, sun shadow and all, and costs nothing. Whatever else hangs comes after the bells in `list`, and is drawn by the `movers` in the same order. */
 export class Belfry {
-  private hung: { bell: Bell; body: THREE.Mesh[]; clapper: THREE.Mesh[]; props: { all: THREE.InstancedMesh; i: number; rest: THREE.Matrix4 }[]; moved: boolean }[]; private at = new THREE.Matrix4(); private turn = new THREE.Matrix4(); private q = new THREE.Quaternion(); private spin = new THREE.Quaternion(); private axis = new THREE.Vector3(); private inner = new THREE.Vector3(); private size = new THREE.Vector3(); private back = new THREE.Matrix4(); private awake = false; private odd = 0;
+  private hung: { bell: Bell; body: THREE.Mesh[]; clapper: THREE.Mesh[]; props: { all: THREE.InstancedMesh; i: number; rest: THREE.Matrix4 }[]; moved: boolean }[]; private at = new THREE.Matrix4(); private turn = new THREE.Matrix4(); private q = new THREE.Quaternion(); private spin = new THREE.Quaternion(); private axis = new THREE.Vector3(); private inner = new THREE.Vector3(); private size = new THREE.Vector3(); private back = new THREE.Matrix4(); private one = new THREE.Vector3(); private other = new THREE.Vector3(); private awake = false; private odd = 0;
   /** @param recast draws the sun shadows of whatever stands still again */
   constructor(readonly list: readonly (Bell | Hung)[], private movers: Movers, group: THREE.Group, mesh: (id: SurfaceId, b: Batch) => THREE.Mesh, private recast: () => void) {
     ripple([]); const make = (m: Map<SurfaceId, Batch>) => [...m].map(([id, b]) => { const o = mesh(id, b); group.add(o); return o; });
@@ -29,15 +29,18 @@ export class Belfry {
       if (bell.clapper) { const p = bell.clapper.pivot, tongue = this.pose(p, this.inner.set(...p).applyMatrix4(h.body[0]!.matrix).toArray(), s.cx, s.cz, s.turn); for (const m of h.clapper) m.matrixWorld.copy(m.matrix.copy(tongue)); }
     });
     for (let i = this.hung.length, n = 0; i < this.list.length; i++, n++) {
-      const s = all[i]!, { pivot, at, sway, strung } = this.list[i] as Hung, up = strung ? bells.heave(strung.wire, strung.from) : 0;
-      if (strung && strung.to > strung.from) { const end = bells.heave(strung.wire, strung.to); this.movers.pose(n, up || end ? this.dip(pivot, strung.way, up, end) : null); continue; } if (!s.moving && !up) { this.movers.pose(n, null); continue; }
+      const s = all[i]!, { pivot, at, sway, strung } = this.list[i] as Hung, up = !!strung && bells.give(strung.wire, strung.from, this.one);
+      if (strung && strung.to > strung.from) { const end = bells.give(strung.wire, strung.to, this.other); this.movers.pose(n, up || end ? this.dip(pivot, strung.way, this.one, this.other) : null); continue; } if (!s.moving && !up) { this.movers.pose(n, null); continue; }
       /* a boat has thousands of corners and rolls slowly, so every other frame does */ if (sway.afloat && this.movers.at(n) && (n & 1) === this.odd) continue;
-      const k = loosely(s), down = pivot[1] > at[1] ? k : -k; this.movers.pose(n, sway.nailed ? this.give(pivot[1], s.x, s.z) : this.pose(pivot, up ? this.inner.set(pivot[0], pivot[1] + up * k, pivot[2]).toArray() : pivot, s.x * down, s.z * down, s.turn * k));
+      const k = loosely(s), down = pivot[1] > at[1] ? k : -k; this.movers.pose(n, sway.nailed ? this.give(pivot[1], s.x, s.z) : this.pose(pivot, up ? this.inner.set(...pivot).addScaledVector(this.one, k).toArray() : pivot, s.x * down, s.z * down, s.turn * k));
     }
     this.movers.send(); if (changed) this.recast();
   }
-  /** Moves a stretch of wire that starts at `p` and goes `way`: one end `a` metres up, the other `b`. */
-  private dip(p: readonly number[], way: readonly number[], a: number, b: number) { const [x, y, z] = way as [number, number, number], k = (b - a) / (x * x + y * y + z * z); return this.at.set(1, 0, 0, 0, x * k, 1 + y * k, z * k, a - (x * p[0]! + y * p[1]! + z * p[2]!) * k, 0, 0, 1, 0, 0, 0, 0, 1); }
+  /** Moves a stretch of wire that starts at `p` and goes `way`: one end by `a`, the other by `b`. */
+  private dip(p: readonly number[], way: readonly number[], a: THREE.Vector3, b: THREE.Vector3) {
+    const [x, y, z] = way as [number, number, number], far = x * x + y * y + z * z, from = (x * p[0]! + y * p[1]! + z * p[2]!) / far, u = (b.x - a.x) / far, v = (b.y - a.y) / far, w = (b.z - a.z) / far;
+    return this.at.set(1 + x * u, y * u, z * u, a.x - (b.x - a.x) * from, x * v, 1 + y * v, z * v, a.y - (b.y - a.y) * from, x * w, y * w, 1 + z * w, a.z - (b.z - a.z) * from, 0, 0, 0, 1);
+  }
   /** Pushes a flat over by `x,z` for each metre up from `foot`, where it's nailed down. Turned instead, it would lift off the ground along one side. */
   private give(foot: number, x: number, z: number) { return this.at.set(1, x, 0, -x * foot, 0, 1, 0, 0, 0, z, 1, -z * foot, 0, 0, 0, 1); }
   /** Turns something about `pivot`, so what hangs under it goes the way of `x,z`, and carries the pivot to `to`. What's squashed gets lower, and wider to make up for it. */

@@ -1,7 +1,8 @@
-import type { Kit, MapPlan } from "../kit";
+import type { Kit, MapPlan, Taut } from "../kit";
 import { shade } from "../steelwork";
 import { building, STYLES, type Style } from "../parts/buildings";
 import { around, beam, IRON, paint, pole, prism, unseen, type Paint, type Rect, type V2, type V3 } from "../parts/forms";
+import { cable, hung } from "../parts/hung";
 import { horizon, noise, smooth, stones, type Land } from "../parts/ground";
 import { bush, pine } from "../parts/green";
 import { signboard } from "../parts/inside";
@@ -93,15 +94,38 @@ function tower(k: Kit) {
   k.box(s.surf, 0, TOP, TZ, 4.6, 2.5, 3, { tint: shade(own(), 1.08), bevel: 0.05 }); k.box("zinc", 0, TOP + 2.5, TZ, 5, 0.14, 3.4, { tint: 0xd8dcd8, bevel: 0.02 }); for (const e of [-1, 1]) k.box("pane", e * 1.2, TOP + 1.1, TZ, 0.9, 0.8, 3.04, { solid: false, bevel: 0 }); pole(k, paint("enamel", 0xe8e4d8), [0, TOP + 2.6, TZ], [0, TOP + 9, TZ], 0.07, true); k.drape([0.08, TOP + 8.8, TZ], [0.08, TOP + 6.9, TZ], [3.4, TOP + 6.7, TZ + 0.5], [3.4, TOP + 8.6, TZ + 0.5], 0.14, plan.by([RED, 0xf4ece0, RED], [GREEN, 0xf4ece0, GREEN]), 3); unseen(k, () => k.box("lampAmber", 1.8, TOP + 2.64, TZ, 0.4, 0.5, 0.4, { solid: false })); motorRoom(k);
   for (const g of [-1, 1]) { unseen(k, () => k.box("shutter", g * 8, TOP, TZ + g * 1.2, 1.8, 1.1, 1, { tint: 0xd8d8cc })); chest(k, [g * 8, TOP, TZ + g * 1.2], g > 0 ? Math.PI : 0, { w: 1.8, h: 1.1, d: 1, tint: g > 0 ? 0xb8b49c : 0x5a7a9a, label: g > 0 ? "FLAGS" : "LIFE VESTS", back: "TOP", ink: g > 0 ? 0x2a2622 : 0xece4d0 }); lampPost(k, [g * 9.4, 0.0, TZ - 5.2], g > 0 ? -Math.PI / 2 : Math.PI / 2, { h: 7, on: true }); }
 }
+/** How the cables quiver when they're hit, and how the pairs of ropes that hang from them do. A knock takes just over a second from the middle to a tower. */
+const CABLE: Taut = { fast: 60, most: 0.1, beat: 23, rings: 0.28, far: 50, cry: ["cable_twang", 1.6] }, HANGER = { fast: 45, most: 0.13, rings: 0.3, far: 40 };
+/** The hand lines on both sides of a stretch of the walk, and the posts at its start. */
+const handline = (k: Kit, x: number, z0: number, z1: number) => { const [y0, y1] = [cableY(z0), cableY(z1)]; for (const e of [-0.8, 0.8]) { beam(k, paint("rubber", 0xd8d0c0), [x + e, y0 + 0.95, z0], [x + e, y1 + 0.95, z1], 0.03); k.box("enamel", x + e, y0 - 0.06, z0, 0.04, 1.02, 0.04, { solid: false, bevel: 0, tint: 0xd8d8cc }); } };
+/** What there is to see of one cable from `from` to `to`, all of which quivers when any of it is hit: the tube, the hand lines, the clamps and the ropes that hold the road up. The walk on top is for feet, so that stays put. */
+function rope(k: Kit, x: number, from: number, to: number, own: (z: number) => number) {
+  const n = from < 0 ? Math.round(to / 3) * 2 : Math.round((to - from) / 3), N = 16, pts = Array.from({ length: n + 1 }, (_, i): V3 => { const z = from + ((to - from) * i) / n; return [x, cableY(z) - ROPE - 0.1, z]; }), far = pts.reduce<number[]>((a, p, i) => [...a, i ? a[i - 1]! + Math.hypot(p[1] - pts[i - 1]![1], p[2] - pts[i - 1]![2]) : 0], []);
+  // round, with the way each corner faces shared by the stretches either side, so nobody sees where they join
+  const way = (i: number, a: number): V3 => { const [, y0, z0] = pts[Math.max(0, i - 1)]!, [, y1, z1] = pts[Math.min(n, i + 1)]!, L = Math.hypot(y1 - y0, z1 - z0), [c, s] = [(z1 - z0) / L, (y1 - y0) / L], m = Math.hypot(Math.cos(a) * c, Math.sin(a) * c, Math.sin(a) * s); return [(Math.cos(a) * c) / m, (Math.sin(a) * c) / m, (-Math.sin(a) * s) / m]; };
+  const on = cable(k, pts, (_p, i) => !i || i === n, (a, b, i) => seen(k, (q) => {
+    const at = ([, y, z]: V3, t: number): V3 => [x + Math.cos(t) * ROPE, y + Math.sin(t) * ROPE, z], tint = shade(own((a[2] + b[2]) / 2), 1.05);
+    for (let j = 0; j < N; j++) { const [u, v] = [(j / N) * 6.28318, ((j + 1) / N) * 6.28318]; q.poly("shipPaint", [at(a, u), at(b, u), at(b, v), at(a, v)].reverse(), [way(i, u), way(i + 1, u), way(i + 1, v), way(i, v)].reverse(), ([[u, far[i]!], [u, far[i + 1]!], [v, far[i + 1]!], [v, far[i]!]] as V2[]).map(([s, t]): V2 => [s * ROPE, t]).reverse(), tint, false, false); }
+    if (from < 0 && a[2] * b[2] === 0) meeting(q, Math.sign(x), Math.sign(a[2] + b[2]));
+  }), { taut: CABLE, under: 0.3 });
+  for (let i = 0; i < n; i++) { const [a, b] = [pts[i]!, pts[i + 1]!]; hung(k, a, () => seen(k, (q) => pare(q, () => handline(q, x, a[2], b[2]), (_x, ny, nz) => Math.abs(nz) > 0.76 && Math.abs(ny) > 0.02)), { most: 0, strung: { ...on(a), to: on(b).from, way: [0, b[1] - a[1], b[2] - a[2]] } }); }
+  for (let z = Math.ceil(from / 8) * 8; z < Math.min(to, SHORE); z += 8) {
+    const c = cableY(z) - ROPE - 0.1, foot = 0.6, top = c - ROPE - 0.1; if (cableY(z) - 0.9 < 1.2) continue; hung(k, [x, c, z], () => seen(k, (q) => band(q, [x, c, z], Math.atan2(cableY(z + 0.5) - cableY(z - 0.5), 1), shade(own(z), 0.84))), { most: 0, strung: on([x, c, z]) });
+    // a long rope quivers in as many halves as fit, about six metres each, and a short one all in one
+    const L = top - foot, m = Math.max(4, Math.round(L / 1.5)), beat = (Math.max(1, Math.round(L / 6)) * Math.PI * HANGER.fast) / L;
+    cable(k, Array.from({ length: m + 1 }, (_, i): V3 => [x, foot + (L * i) / m, z]), (_p, i) => !i || i === m, (a, b) => seen(k, (q) => pare(q, () => { for (const e of [-0.22, 0.22]) bit(q, "rubber", x + e, a[1], z, 0.07, b[1] - a[1], 0.07, 0xd8d0c4); }, (_x, ny) => Math.abs(ny) > 0.9)), { taut: { ...HANGER, beat, cry: ["cable_twang", 1.4, 1 + 0.2 * Math.max(0, 1 - L / 20)], on: on([x, c, z]) } });
+  }
+}
 /** The big ropes. A tube to look at, a grated walk along the top to run on, hand lines you can jump over, and the wires that hold the road up. */
 function cables(k: Kit) {
   const spans: V2[] = [[0, TZ - HALF], [TZ + HALF, ANCHOR]]; for (const g of [-1, 1]) for (const [from, to] of spans) {
     const n = Math.round((to - from) / 3), at = (i: number) => from + ((to - from) * i) / n, x = g * CX, R = ROPE;
-    const tube = (m: Kit, N: number) => loft(m, "shipPaint", Array.from({ length: n + 1 }, (_, i) => { const z = at(i), y = cableY(z) - R - 0.1; return Array.from({ length: N }, (_, j): V3 => { const q = (j / N) * 6.28318; return [x + Math.cos(q) * R, y + Math.sin(q) * R, z]; }); }), { tint: shade(own(), 1.05), crease: 0.3 }); instead(k, () => tube(k, 12), (q) => tube(q, 16));
-    for (let i = 0; i < n; i++) { const [z0, z1] = [at(i), at(i + 1)], [y0, y1] = [cableY(z0), cableY(z1)]; pare(k, () => { prism(k, paint("plating", 0xd8dcd8), "x", x - 0.85, x + 0.85, [[z0, y0], [z1, y1], [z1, y1 - 0.08], [z0, y0 - 0.08]]); for (const e of [-0.8, 0.8]) { beam(k, paint("rubber", 0xd8d0c0), [x + e, y0 + 0.95, z0], [x + e, y1 + 0.95, z1], 0.03); k.box("enamel", x + e, y0 - 0.06, z0, 0.04, 1.02, 0.04, { solid: false, bevel: 0, tint: 0xd8d8cc }); } }, (nx, ny, nz) => Math.abs(nz) > 0.76 && Math.abs(ny) > 0.02); }
+    const N = 12, tube = (m: Kit) => loft(m, "shipPaint", Array.from({ length: n + 1 }, (_, i) => { const z = at(i), y = cableY(z) - R - 0.1; return Array.from({ length: N }, (_, j): V3 => { const q = (j / N) * 6.28318; return [x + Math.cos(q) * R, y + Math.sin(q) * R, z]; }); }), { tint: shade(own(), 1.05), crease: 0.3 }); instead(k, () => tube(k), () => {});
+    for (let i = 0; i < n; i++) { const [z0, z1] = [at(i), at(i + 1)], [y0, y1] = [cableY(z0), cableY(z1)]; pare(k, () => prism(k, paint("plating", 0xd8dcd8), "x", x - 0.85, x + 0.85, [[z0, y0], [z1, y1], [z1, y1 - 0.08], [z0, y0 - 0.08]]), (nx, ny, nz) => Math.abs(nz) > 0.76 && Math.abs(ny) > 0.02); unseen(k, () => handline(k, x, z0, z1)); }
     seen(k, (q) => { for (const e of [-0.8, 0.8]) for (const z of [from, to]) { const y = cableY(z), i = z === from ? 1 : -1; if (z < 1) continue; bit(q, "enamel", x + e, y - 0.02, z, 0.07, 1.04, 0.07, 0xd8d8cc); bit(q, "plating", x + e, y - 0.02, z, 0.2, 0.05, 0.2, 0x8a8a84); beam(q, paint("enamel", 0xd8d8cc), [x + e, y + 0.8, z], [x + e, cableY(z + i * 0.9) + 0.05, z + i * 0.9], 0.04); } });
-    for (let z = from ? 88 : 8; z < Math.min(to, SHORE); z += 8) { const y = cableY(z) - 0.9; if (y < 1.2) continue; const c = cableY(z) - R - 0.1, up = Math.atan2(cableY(z + 0.5) - cableY(z - 0.5), 1); seen(k, (q) => { pare(q, () => { for (const e of [-0.22, 0.22]) bit(q, "rubber", x + e, 0.6, z, 0.07, c - R - 0.7, 0.07, 0xd8d0c4); }, (_x, n) => Math.abs(n) > 0.9); band(q, [x, c, z], up, shade(own(), 0.84)); sockets(q, luck([x, 0, z], 42), x, 0.14, z, shade(own(), 0.8)); }); unseen(k, () => k.box("rubber", x, 0.1, z, 0.12, Math.min(3, y), 0.12, { bevel: 0 })); }
+    for (let z = from ? 88 : 8; z < Math.min(to, SHORE); z += 8) { const y = cableY(z) - 0.9; if (y < 1.2) continue; seen(k, (q) => { sockets(q, luck([x, 0, z], 42), x, 0.14, z, shade(own(), 0.8)); }); unseen(k, () => k.box("rubber", x, 0.1, z, 0.12, Math.min(3, y), 0.12, { bevel: 0 })); }
   }
+  for (const g of [-1, 1]) rope(k, g * CX, TZ + HALF, ANCHOR, own);
   // paint on the way up says where it's worth stopping
   for (const g of [-1, 1]) for (const z of [30, 52]) { const y = cableY(z); unseen(k, () => k.box("shutter", g * CX - g * 0.75, y - 0.05, z, 0.35, 0.95, 1.2, { tint: 0xe8b43c })); harnessBox(k, [g * CX - g * 0.75, y - 0.05, z], (g * Math.PI) / 2, cableY(z + 0.5) - cableY(z - 0.5)); }
 }
@@ -174,15 +198,10 @@ function bulkhead(k: Kit) {
 function buoys(k: Kit) {
   seen(k, (g) => { for (const [x, z] of [[17.7, 60], [-17.7, 20]] as const) { const s = Math.sign(x), q = x + s * 0.13; bit(g, "wood", q, 0.14, z, 0.09, 1.62, 0.09, 0xb8a890); bit(g, "paint", q - s * 0.05, 0.72, z, 0.03, 0.74, 0.62, 0xe8e0d0); for (const e of [-1, 1]) bit(g, "paint", q, 1.68, z + e * 0.21, 0.34, 0.03, 0.46, own(), { pitch: e * 0.24 }); stencil(g, luck([x, 0, z], 46), "THROW", [q - s * 0.066, 1.37, z], [-s, 0], 0.1, 0xa8302a); } });
 }
-/** Where the two paints meet. Whoever had the red had the bigger brush, and stopped for lunch in the middle of a stroke. */
-function meeting(k: Kit) {
-  seen(k, (g) => {
-    const l = luck([0, 0, 0], 47);
-    for (const s of [-1, 1]) {
-      const N = 16, at = (q: number, z: number): V3 => { const a = (q / N) * 6.28318; return [s * CX + Math.cos(a) * (ROPE + 0.004), cableY(z) - ROPE - 0.1 + Math.sin(a) * (ROPE + 0.004), z]; };
-      for (let j = 0; j < N; j++) { if (Math.sin(((j + 0.5) / N) * 6.28) > 0.93) continue; const over = l.one(3) ? 1 : -1, long = l(0.15, 0.95) * over, a = l(0.05, 0.25), b = l(0.75, 0.95), q = [at(j, 0), at(j + 1, 0), at(j + b, long), at(j + a, long * l(0.8, 1))]; flat(g, "shipPaint", over > 0 ? q : q.reverse(), shade(over > 0 ? GREEN : RED, 1.05), false); }
-    }
-  });
+/** Where the two paints meet, on the cable at the side `s` and the half `half`. Whoever had the red had the bigger brush, and stopped for lunch in the middle of a stroke. */
+function meeting(g: Kit, s: number, half: number) {
+  const l = luck([0, 0, 0], 47), N = 16, at = (q: number, z: number): V3 => { const a = (q / N) * 6.28318; return [s * CX + Math.cos(a) * (ROPE + 0.004), cableY(z) - ROPE - 0.1 + Math.sin(a) * (ROPE + 0.004), z]; };
+  for (const e of [-1, 1]) for (let j = 0; j < N; j++) { if (Math.sin(((j + 0.5) / N) * 6.28) > 0.93) continue; const over = l.one(3) ? 1 : -1, long = l(0.15, 0.95) * over, a = l(0.05, 0.25), b = l(0.75, 0.95), q = [at(j, 0), at(j + 1, 0), at(j + b, long), at(j + a, long * l(0.8, 1))]; if (over === half && e === s) flat(g, "shipPaint", over > 0 ? q : q.reverse(), shade(over > 0 ? GREEN : RED, 1.05), false); }
 }
 
 // ---------------------------------------------------------------- what's stopped on it
@@ -246,7 +265,7 @@ function behindIt(k: Kit) {
 function middle(k: Kit) {
   // the painters' scaffold: two runs of it with a deck between, over both roads
   for (const e of [-1, 1]) without(k, [[e * 1.4 - 0.06, e * 1.4 + 0.06, 6.95, 7.93, -1.37, 1.37]], () => scaffold(k, e > 0 ? 1.4 : -9.4, e > 0 ? 9.4 : -1.4, 0, -1.4, 1.4, 3, { lift: 2.3, open: e > 0 ? "z+" : "z-", netting: e > 0 ? RED : GREEN })); landing(k, -1.6, 1.6, 6.9, -1.4, 1.4, { kind: "wood", rails: ["z0", "z1"] });
-  for (const [x, z, t] of [[-10, 3.4, RED], [-9.2, 3.8, GREEN], [10, -3.6, RED], [3, 4.2, GREEN], [-3.4, -4, RED], [2.4, 4.9, RED]] as const) { unseen(k, () => { k.cyl("shutter", x, 0, z, 0.3, 0.3, 0.42, 14, { tint: 0xc8ccc8 }); k.cyl("shipPaint", x, 0.42, z, 0.26, 0.26, 0.01, 14, { solid: false, tint: t }); }); drum(k, x, 0, z, t); } seen(k, (q) => { for (const [x, z, r, t] of [[-9, 4.6, 0.9, GREEN], [3.4, 5.6, 0.7, RED], [9, -5.2, 1.1, RED], [16.8, -1.2, 0.5, GREEN], [-17.4, 1.6, 0.6, RED]] as const) spill(q, luck([x, 0, z], 43), x, Math.abs(x) > ROAD ? 0.14 : 0, z, r, t); }); meeting(k);
+  for (const [x, z, t] of [[-10, 3.4, RED], [-9.2, 3.8, GREEN], [10, -3.6, RED], [3, 4.2, GREEN], [-3.4, -4, RED], [2.4, 4.9, RED]] as const) { unseen(k, () => { k.cyl("shutter", x, 0, z, 0.3, 0.3, 0.42, 14, { tint: 0xc8ccc8 }); k.cyl("shipPaint", x, 0.42, z, 0.26, 0.26, 0.01, 14, { solid: false, tint: t }); }); drum(k, x, 0, z, t); } seen(k, (q) => { for (const [x, z, r, t] of [[-9, 4.6, 0.9, GREEN], [3.4, 5.6, 0.7, RED], [9, -5.2, 1.1, RED], [16.8, -1.2, 0.5, GREEN], [-17.4, 1.6, 0.6, RED]] as const) spill(q, luck([x, 0, z], 43), x, Math.abs(x) > ROAD ? 0.14 : 0, z, r, t); }); for (const g of [-1, 1]) rope(k, g * CX, HALF - TZ, TZ - HALF, (z) => (z > 0 ? RED : GREEN));
   excavator(k, [-6.4, 0, 8.4], 0.4, { turn: 1.2 }); car(k, [6.2, 0, -8.4], 0.2, { kind: "pickup", tint: 0xe8e4da }); crates(k, [5, 0, 7.6], 0.3, 5); crates(k, [-5, 0, -7.8], 0.3, 5); for (const e of [-1, 1]) { barriers(k, yard, [[e * 2.4, 6 * e], [e * 2.4 + 2, 6 * e]], "striped"); k.box("concrete", e * 16, 0.14, e * 5, 1.4, 1, 1, { tint: 0xd8d4cc, bevel: 0.05 }); }
   // up onto the cables at their lowest
   for (const g of [-1, 1]) { landing(k, g * CX - 0.9, g * CX + 0.9, SAG + 0.01, -1.6, 1.6, { legs: 0.14, tint: 0xd8d8cc }); stairs(k, g * (CX + 0.9 + 2.66), 0.14, 0.5, g > 0 ? "x-" : "x+", 1.6, SAG - 0.13, { kind: "iron", rails: [1, -1], tint: 0xd8d8cc }); }
