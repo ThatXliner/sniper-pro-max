@@ -199,6 +199,14 @@ export function turn(physics: Physics, from: Start, seconds = 0.3) {
   return { was, left: p.speed, ahead: -p.vel.z };
 }
 
+/** Get going, let go, hold `keys` and slide. Where the slide heads just after (degrees right of the run, 180 is straight back), its speed then, and how far it goes before it ends, in all and along that heading. */
+export function slideFrom(physics: Physics, from: Start, keys: Action[]) {
+  const { p, down, tap, step } = getGoing(physics, from), was = p.pos.clone(); for (const k of keys) down.add(k); tap("slide"); step(2);
+  const heading = (Math.atan2(p.vel.x, -p.vel.z) * 180) / Math.PI, speed = p.speed, d = p.vel.clone().setY(0).normalize(); let t = 0;
+  while (p.move.at === "slide" && t < 5) { step(); t += DT; }
+  const moved = p.pos.clone().sub(was).setY(0); return { heading, speed, seconds: t, metres: moved.length(), along: moved.dot(d) };
+}
+
 /** A floor with a box whose face lies along z = 0, facing +z, and a pole 0.15 m round standing at x = 20, z = 0. */
 const BUMPS = (() => { const k = new Kit(); k.slab("cobble", -200, 200, -1, 0, -200, 200); k.slab("cobble", -10, 10, 0, 3, -4, 0); k.cyl("cobble", 20, 0, 0, 0.15, 0.15, 3, 24); k.slab("cobble", 30, 39.5, 0, 3, -0.2, 0); k.slab("cobble", 40.5, 50, 0, 3, -0.2, 0); return new Collision(k.soup); })();
 /**
@@ -260,6 +268,10 @@ if (import.meta.main) {
   for (const from of ["walk", "crouch", "sprint", "chain"] as Start[]) for (const ph of both) {
     const g = stop(ph, from, "let go"), b = stop(ph, from, "back"), t = turn(ph, from);
     console.log(`${from.padEnd(6)} ${ph.padEnd(7)} from ${f(g.was)}: let go ${g.seconds.toFixed(2)} s ${g.metres.toFixed(2)} m | back ${b.seconds.toFixed(2)} s ${b.metres.toFixed(2)} m | turn keeps ${f(t.left)}, ${f(t.ahead)} of it still ahead`);
+  }
+  console.log("\nSlide with keys held, from a sprint or a chain: heading (° right of the run), speed just after, seconds and metres to the end of the slide");
+  for (const from of ["sprint", "chain"] as Start[]) for (const keys of [[], ["forward"], ["right"], ["back"]] as Action[][]) for (const ph of both) {
+    const s = slideFrom(ph, from, keys); console.log(`${from.padEnd(6)} ${(keys[0] ?? "no keys").padEnd(7)} ${ph.padEnd(7)} ${s.heading.toFixed(0).padStart(4)}°  ${f(s.speed)}  ${s.seconds.toFixed(2)} s  ${f(s.metres)} m`);
   }
   console.log("\nBumping into things: share of speed kept, into a box at degrees off head-on, and past a round pole aimed off its middle by a share of its width");
   for (const how of ["sprint", "slide"] as const) for (const ph of both) console.log(`${how.padEnd(6)} ${ph.padEnd(7)} box ${[0, 30, 60, 85].map((a) => `${a}° ${bump(ph, how, "box", a).kept.toFixed(2)}`).join("  ")} | pole ${[0, 0.5, 0.9].map((b) => `${b} ${bump(ph, how, "pole", b).kept.toFixed(2)}`).join("  ")} | door ${[2, 5, 10].map((cm) => `${cm} cm ${bump(ph, how, "door", cm).kept.toFixed(2)}`).join("  ")}`);

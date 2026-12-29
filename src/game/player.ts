@@ -402,30 +402,42 @@ export class Player {
     const { pos, vel } = this; if (vel.y >= 0) return false;
     return !!this.world.cast(new THREE.Vector3(pos.x, pos.y + 0.1, pos.z), DOWN, 0.1 - vel.y * t + 0.5 * G * this.gravity * t * t);
   }
-  /** A slide in the air starts like one on the floor, from a run-up, and you land in it. */
+  /** A slide in the air starts like one on the floor, from a run-up, and you land in it. It keeps the way you're going: the landing is where it turns toward your keys. */
   private coreTuck(wish: THREE.Vector3, mob: number) {
     if (this.slideNext || this.flat) return;
-    if (Math.max(this.pace, this.speed) > RUNUP * mob) this.slideSpeed(wish, mob, 0);
+    if (Math.max(this.pace, this.speed) > RUNUP * mob) this.slideSpeed(null, mob, 0);
     this.slideNext = true;
     this.onEvent("tuck", 1);
   }
 
-  /** A slide keeps the way you're going and redirects part of a landing's fall. */
+  /** A slide goes the way your keys point, or the way you're going with none held, and redirects part of a landing's fall. */
   private coreSlide(wish: THREE.Vector3, mob: number, fall = 0) {
     const boosted = this.slideSpeed(wish, mob, fall);
     this.crouched = this.slideNext = false;
     this.move = { at: "slide", since: 0 };
     this.onEvent("slide", boosted ? 1 : 0.5);
   }
-  /** A slide starts you at slide speed if you're slower, and a landing in one turns part of the fall into speed. Each is paid for in stamina. It goes the way you're going, or along `wish` from a stop. True when it sped you up. */
-  private slideSpeed(wish: THREE.Vector3, mob: number, fall: number) {
-    const { vel } = this, s = this.speed, start = SLIDE_START * mob;
-    const carried = carryLanding(s, fall, LAND_TOP * mob);
-    let to = s;
-    if (s < start && this.spend(SLIDE_COST)) to = Math.max(start, carried);
-    else if (carried > s && this.spend(LAND_COST)) to = carried;
-    if (to <= s) return false;
-    const d = s > 0.5 ? new THREE.Vector3(vel.x / s, 0, vel.z / s) : wish;
+  /**
+   * A slide starts you at slide speed if you're slower, and a landing in one turns part of the fall into speed. Each is paid for in stamina. True when it sped you up.
+   * It heads along `wish` when that holds a direction, counting only the speed you already carry that way, so a slide out of a run can go sideways but a fast one swung round starts over at slide speed.
+   * Against a wall it goes along the wall rather than into it. With no direction, or `wish` null, it keeps the way you're going. With no speed-up it leaves your path alone.
+   */
+  private slideSpeed(wish: THREE.Vector3 | null, mob: number, fall: number) {
+    const { vel, c } = this, start = SLIDE_START * mob, d = new THREE.Vector3();
+    if (wish && wish.lengthSq() > 0) {
+      d.copy(wish); const into = c.wall ? d.x * c.wallN.x + d.z * c.wallN.z : 0;
+      if (into < 0) { d.x -= c.wallN.x * into; d.z -= c.wallN.z * into; }
+    }
+    // keys straight into a wall, or none, keep the way you're going
+    if (d.lengthSq() < 0.01) d.set(vel.x, 0, vel.z);
+    if (d.lengthSq() < 0.25) return false;
+    d.normalize();
+    const along = Math.max(0, vel.x * d.x + vel.z * d.z), carried = carryLanding(along, fall, LAND_TOP * mob);
+    let to = along;
+    // a hair under slide speed counts as there, so rounding never charges a fresh slide for a landing
+    if (along < start - 1e-6 && this.spend(SLIDE_COST)) to = Math.max(start, carried);
+    else if (carried > along && this.spend(LAND_COST)) to = carried;
+    if (to <= along) return false;
     vel.x = d.x * to;
     vel.z = d.z * to;
     return true;

@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import * as THREE from "three";
+import { Collision } from "../src/engine/world";
+import { Kit } from "../src/world/kit";
 import { SLIDE_START, SLIDE_TURN } from "../src/game/core";
 import { SPRINT } from "../src/game/player";
 import { chain } from "../tools/hop";
-import { airSlide, bump, carveHop, downhill, hops, pfChain, rig, slide, slideLook, slideTurn, spend, stop, superJump } from "../tools/core";
+import { airSlide, bump, carveHop, downhill, hops, pfChain, rig, slide, slideFrom, slideLook, slideTurn, spend, stop, superJump } from "../tools/core";
 
 describe("Core physics", () => {
   test("only contact slows you: the air keeps your speed, a slide rubs a little off, the ground a lot", () => {
@@ -48,6 +51,24 @@ describe("Core physics", () => {
     };
     const d = go("right", 18); expect(d.p.move.at).toBe("slide"); expect(d.turned).toBeCloseTo(-SLIDE_TURN * 0.3, 2);
     const back = go("back", 18); expect(Math.abs(back.turned)).toBeCloseTo(SLIDE_TURN * 0.3, 2); expect(back.lost).toBeGreaterThan(d.lost);
+  });
+  test("a slide out of a sprint starts the way your keys point: A slides you left at full slide speed, S straight back", () => {
+    const left = slideFrom("core", "sprint", ["left"]), back = slideFrom("core", "sprint", ["back"]), ahead = slideFrom("core", "sprint", []);
+    expect(left.heading).toBeCloseTo(-90, 0); expect(left.speed).toBeCloseTo(ahead.speed, 1); expect(left.metres).toBeCloseTo(ahead.metres, 0);
+    expect(Math.abs(back.heading)).toBeCloseTo(180, 0); expect(back.speed).toBeCloseTo(ahead.speed, 1);
+  });
+  test("with no keys held a slide keeps the way you were going", () => {
+    for (const from of ["sprint", "chain"] as const) expect(Math.abs(slideFrom("core", from, []).heading)).toBeLessThan(1);
+  });
+  test("swinging a chain's slide 90° keeps none of the chain's speed: it starts at slide speed, like one out of a sprint", () => {
+    const ahead = slideFrom("core", "chain", []), side = slideFrom("core", "chain", ["right"]), sprint = slideFrom("core", "sprint", ["right"]);
+    expect(ahead.speed).toBeGreaterThan(SLIDE_START + 0.5); expect(side.heading).toBeCloseTo(90, 0);
+    expect(side.speed).toBeLessThan(SLIDE_START); expect(side.speed).toBeCloseTo(sprint.speed, 1);
+  });
+  test("a slide with your keys half into a wall you're running along goes along it at slide speed", () => {
+    const k = new Kit(); k.slab("cobble", -200, 200, -1, 0, -200, 200); k.slab("cobble", -3, -0.6, 0, 3, -200, 200);
+    const { p, down, tap, step } = rig("core", new Collision(k.soup)); p.place(new THREE.Vector3(0, 0, 150), 0, 0); down.add("forward").add("left").add("sprint"); step(60); tap("slide"); step(2);
+    expect(p.move.at).toBe("slide"); expect(p.speed).toBeGreaterThan(SLIDE_START - 1); expect(Math.abs(p.vel.x)).toBeLessThan(0.5);
   });
   test("with no keys held a slide goes straight while you look round", () => {
     const { p, down, tap, step } = rig("core"); down.add("forward").add("sprint"); step(60); tap("slide"); step(2); down.clear();
