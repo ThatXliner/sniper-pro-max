@@ -27,7 +27,7 @@ export const loudness = (kick: number) => Math.min(1, Math.sqrt(kick / 0.4));
 
 /** The bells of a map and whatever else hangs in it: what meets them, how they swing and when they ring. Every screen works it out for itself from the rounds it already sees fly. A bell's solid shape stays put while the picture of it swings. */
 export class Bells {
-  readonly state: State[]; private wide: number[]; private live = 0; private now = 0; private left = 0; private bells: number; private faces: Faces; private paths = new Map<number, number[]>();
+  readonly state: State[]; /** whether the `i`th is packed away, so that nothing can meet it yet */ stowed: (i: number) => boolean = () => false; private wide: number[]; private live = 0; private now = 0; private left = 0; private bells: number; private faces: Faces; private paths = new Map<number, number[]>();
   /** @param toll one rings, this loud from 0 to 1 */
   constructor(readonly list: readonly (Bell | Hung)[], private toll: (b: Bell, i: number, loud: number) => void = () => {}) {
     this.state = list.map(still); this.wide = list.map((b) => Math.max(...b.outline.map(([r]) => r))); const first = list.findIndex((b) => "sway" in b); this.bells = first < 0 ? list.length : first;
@@ -50,7 +50,7 @@ export class Bells {
         for (const t of Math.abs(a) < 1e-9 ? [-c / (2 * b)] : [(-b - Math.sqrt(q)) / a, (-b + Math.sqrt(q)) / a]) { const h = oy + d.y * t; if (h < y0 || h > y1) continue; const nx = ox + d.x * t, nz = oz + d.z * t; take(t, nx, -s * Math.hypot(nx, nz), nz); }
       }
     }
-    const h = this.bells < this.list.length ? this.faces.cast(p, d, best?.distance ?? reach, past) : null;
+    const h = this.bells < this.list.length ? this.faces.cast(p, d, best?.distance ?? reach, { has: (i) => !!past?.has(i) || this.stowed(i) }) : null;
     return h ? { i: h.who, bell: this.list[h.who]!, point: h.point, normal: h.normal, distance: h.distance } : best;
   }
   /** Whether a spot is on a bell that can swing, where a mark would be left hanging in the air. */
@@ -74,7 +74,7 @@ export class Bells {
   stir({ alive, pos, vel }: Goer, sees: (a: THREE.Vector3, b: THREE.Vector3) => boolean) {
     const fast = vel.lengthSq(); if (!alive || fast < RUN * RUN) return; const by = this.paths.get(cell(pos.x, pos.z)); if (!by) return;
     for (const i of by) {
-      const s = this.state[i]!, [x, y, z] = this.list[i]!.at; if (s.moving || y < pos.y + 0.3 || Math.hypot(x - pos.x, y - pos.y - 1.2, z - pos.z) > REACH) continue;
+      const s = this.state[i]!, [x, y, z] = this.list[i]!.at; if (s.moving || this.stowed(i) || y < pos.y + 0.3 || Math.hypot(x - pos.x, y - pos.y - 1.2, z - pos.z) > REACH) continue;
       const chest = pos.clone().setY(pos.y + 1.2); if (sees(chest, this.face(i, chest))) this.brush(i, new THREE.Vector3(vel.x, 0, vel.z).multiplyScalar(STIR / Math.max(8, Math.sqrt(fast))));
     }
   }

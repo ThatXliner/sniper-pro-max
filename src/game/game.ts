@@ -235,7 +235,7 @@ export class Game {
     this.nav = w.nav;
     this.shade ??= new Shade(s, characterOf("blink").visor); this.shades = new Shades(s, characterOf("blink").visor, w.collision); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool, this.shade); this.scene.add(this.gadgets.group, this.shades.group);
     this.bells = new Bells(w.belfry.list, (b, i, loud) => this.peal(b, i, loud)); this.panes = new Panes(w.glazing.list, w.collision, this.fx, (cue, at, gain) => { if (cue === "pane_break" || at.distanceTo(this.ear) < 30) this.audio.play(cue, { at, gain: cue === "pane_break" ? 1.6 * gain : gain, vary: 0.05 }); }); this.loose = new LooseThings(w.looseDrawn.list, w.collision, this.fx, ([cue, gain, rate = 1], at) => { if (at.distanceTo(this.ear) < 45) this.audio.play(cue, { at, gain, rate, vary: 0.12 }); }); this.fx.loose = (p) => this.bells.on(p) || this.panes.on(p) || this.loose.on(p);
-    this.fixtures = new Fixtures(w.fittings.board, this.fx, (cue, at, gain) => { if (at.distanceTo(this.ear) < 40) this.audio.play(cue, { at, gain, vary: 0.06 }); });
+    this.fixtures = new Fixtures(w.fittings.board, this.fx, (cue, at, gain) => { if (at.distanceTo(this.ear) < 40) this.audio.play(cue, { at, gain, vary: 0.06 }); }); this.bells.stowed = (i) => this.fixtures.stowed(this.hangs(i));
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
     for (let i = 0; i < 17; i++) { const r = new Rig(s); this.rigs.push(r); this.suit(r, "plain"); r.setVisible(false); this.scene.add(r.root, r.gun, r.palm); }
     this.self = new Self(this.player, (h) => this.onHurt(h));
