@@ -19,21 +19,22 @@ export const LOOSE = {
   plaster: { does: "drops", bits: [{ n: 8, size: 0.045, hex: 0xe8e0d0 }], dust: { n: 8, hex: 0xe8e0d0 }, off: ["hit_stone", 0.4], land: ["hit_stone", 0.7] },
   sand: { does: "trickles", dust: { n: 3, hex: 0xd8b880 }, off: ["hit_sand", 0.7] },
   shield: { does: "drops", leaves: "whole", off: ["hit_metal", 0.6], land: ["hit_metal", 1.1, 0.8] },
-  balloon: { does: "bursts", bits: [{ n: 5, size: 0.03, hex: 0xd8303a }], off: ["bottle_pop", 1.2] },
+  balloon: { does: "bursts", bits: [{ n: 7, size: 0.05, hex: 0xd8303a }], off: ["balloon_pop", 1] },
 } as const satisfies Record<string, LooseKind>;
 
 interface Loosely {
   /** for one that slides: which way is down the roof, and how far there is to go from the middle of it until it's over the edge. `either` if it could as well go off the other side */ slope?: { down: V3; far: number; either?: boolean };
   /** the model it's drawn with, the last one put down, say, and how big round and high that is */ prop?: PropPlacement; size?: readonly [r: number, high: number];
+  /** goes when it does but can't be hit itself: a balloon's string */ tail?: (g: Kit) => void;
 }
 /** How much bigger than it looks a thing is to a bullet, all round. Thin ones would be hopeless to hit otherwise. */
 const EASY = 0.03;
 /** Draws something that comes off when it's shot. What `draw` puts down is only looked at. */
-export function loose(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: (g: Kit) => void = () => {}, { slope, prop, size: [r, high] = [0.2, 0.4] }: Loosely = {}) {
+export function loose(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: (g: Kit) => void = () => {}, { slope, prop, tail, size: [r, high] = [0.2, 0.4] }: Loosely = {}) {
   const drawn: LooseThing["drawn"] = new Map(); seen(k, (g) => g.apart(drawn, () => draw(g), true));
   const down = slope && unit(slope.down), along = down && unit(cross([0, 1, 0], down)), axes: LooseThing["axes"] = down && along ? [along, unit(cross(down, along)), down] : [[1, 0, 0], [0, 1, 0], [0, 0, 1]], lo: V3 = [Infinity, Infinity, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity];
   const reach = (x: number, y: number, z: number) => axes.forEach((a, i) => { const d = a[0] * x + a[1] * y + a[2] * z; lo[i] = Math.min(lo[i]!, d); hi[i] = Math.max(hi[i]!, d); });
-  for (const { pos } of drawn.values()) for (let i = 0; i < pos.length; i += 3) reach(pos[i]!, pos[i + 1]!, pos[i + 2]!); if (prop) for (const e of [-1, 1]) reach(prop.pos[0] + e * r, prop.pos[1] + (e > 0 ? high : 0), prop.pos[2] + e * r); if (lo[0] > hi[0]) return;
+  for (const { pos } of drawn.values()) for (let i = 0; i < pos.length; i += 3) reach(pos[i]!, pos[i + 1]!, pos[i + 2]!); if (prop) for (const e of [-1, 1]) reach(prop.pos[0] + e * r, prop.pos[1] + (e > 0 ? high : 0), prop.pos[2] + e * r); if (lo[0] > hi[0]) return; if (tail) seen(k, (g) => g.apart(drawn, () => tail(g), true));
   const mid = lo.map((v, i) => (v + hi[i]!) / 2), at = [0, 1, 2].map((j) => axes.reduce((s, a, i) => s + a[j]! * mid[i]!, 0)) as V3;
   k.looseThings.push({ kind: typeof kind === "string" ? LOOSE[kind] : kind, at, axes, half: lo.map((v, i) => (hi[i]! - v) / 2 + EASY) as V3, far: slope?.far ?? 0, either: slope?.either, prop, drawn });
 }

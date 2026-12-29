@@ -13,13 +13,15 @@ export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number
 export interface PropPlacement { id: PropId; pos: V3; yaw: number; scale: number }
 
 /** Which recording a bell rings with. A cracked one only clanks. */
-export type Toll = "church" | "chapel" | "temple" | "cracked" | "lantern";
+export type Toll = "church" | "chapel" | "temple" | "cracked" | "lantern" | "duck";
 /** A bell that rings when something hits it. What stops bullets, feet and light is in the soup with the rest of the map and never moves. What's drawn is kept apart from it, so that can swing. */
 export interface Bell {
   toll: Toll; /** the model it's drawn with, when it's one of those and `drawn` is empty */ prop?: PropPlacement; /** how much faster the recording plays for a smaller bell, from 1 up */ pitch: number;
   /** the middle of its mouth */ at: V3; /** its outline, mouth first: how far out it is, and how far above the mouth */ outline: V2[]; /** bullets stop on it */ solid: boolean;
   /** what it swings from, straight over the middle, or under it for one on a spring */ pivot: V3; /** which way the beam it's hung from runs. It hardly swings along that. Null when it's free both ways */ yoke: V2 | null;
   /** 1 for one as big as a person. Less swings further */ weight: number; /** as far as it leans, in radians. 0 for one that can't */ most: number; /** radians a second it rocks at, or null for a pendulum's own time */ beat: number | null;
+  /** it's rubber, so it squashes and springs back as it rocks. 0 or nothing for metal */ squash?: number;
+  /** its own shape, for one that isn't round. Then that's what gets hit, and not its outline */ hull?: { pos: number[]; idx: number[] };
   /** where the clapper hangs from, and how long it is */ clapper: { pivot: V3; long: number } | null;
   /** what's drawn, as it hangs still */ drawn: { body: Map<SurfaceId, Batch>; clapper: Map<SurfaceId, Batch> };
 }
@@ -35,7 +37,7 @@ export interface Hung extends Omit<Bell, "toll"> {
  */
 export interface Part { move: "turn" | "slide" | "shift" | "press" | "run"; pivot: V3; axis: V3; by: number; times: number; /** seconds before it starts, and how long it takes */ wait: number; secs: number; drawn: Map<SurfaceId, Batch> }
 /** Something with a switch: a hit on its switch, or on any of it when it has none, sets it going for a while. */
-export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | null }
+export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | "coin_spill" | "hydrant" | null; /** the shape that has to be hit, when it isn't the parts themselves */ hull?: { pos: number[]; idx: number[] }; /** what comes out of it while it runs, from where and which way */ spills?: { what: "coins" | "water"; at: V3; way: V3 } }
 
 /** Something that stands behind a pane and can be knocked over: a can on a shelf. */
 export interface Good {
@@ -236,8 +238,9 @@ export class Kit {
     const drawn = (all: Iterable<Batch>) => { for (const q of all) { each(q.pos, put); each(q.nor, turn); if (o.flip) for (let i = 0; i < q.idx.length; i += 3) [q.idx[i + 1], q.idx[i + 2]] = [q.idx[i + 2]!, q.idx[i + 1]!]; } };
     for (const b of [...this.bells.slice(from.bells), ...this.hung.slice(from.hung)]) {
       b.at = put(b.at); b.pivot = put(b.pivot); b.outline = b.outline.map(([r, y]) => [r * g, y * g]); if (b.yoke) { const t = turn([b.yoke[0], 0, b.yoke[1]]); b.yoke = [t[0], t[2]]; } if (b.clapper) b.clapper = { pivot: put(b.clapper.pivot), long: b.clapper.long * g };
-      drawn([...b.drawn.body.values(), ...b.drawn.clapper.values()]);
+      if ("hull" in b && b.hull) each(b.hull.pos, put); drawn([...b.drawn.body.values(), ...b.drawn.clapper.values()]);
     }
+    for (const { spills, hull } of this.works.slice(from.works)) { if (hull) each(hull.pos, put); if (spills) { spills.at = put(spills.at); spills.way = turn(spills.way); } }
     for (const p of this.works.slice(from.works).flatMap((w) => w.parts)) { p.pivot = put(p.pivot); p.axis = turn(p.axis); if (p.move !== "turn" && p.move !== "run") p.by *= g; drawn(p.drawn.values()); }
     for (const p of this.panes.slice(from.panes)) {
       p.at = put(p.at); p.right = turn(p.right); p.up = turn(p.up); p.out = turn(p.out); p.half = [p.half[0] * g, p.half[1] * g]; p.deep *= g; for (const q of p.goods) { q.at = put(q.at); q.up = turn(q.up); q.r *= g; q.high *= g; }

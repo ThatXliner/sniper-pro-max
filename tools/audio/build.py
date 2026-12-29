@@ -450,6 +450,13 @@ for i, (a, d) in enumerate(((15.46, .7), (43.32, .6), (52.4, .85)), 1): out(f"sn
 for i, (a, d, slap, end) in enumerate(((39.62, 1.1, 167076, .9), (33.6, .8, 167080, .7), (46.32, .7, 167076, .9)), 1): out(f"snow_drop{i}", mix(1.2, (LOOSE(775014, 13973196, a, d, 60), 0, 1), (LOOSE(slap, 1535323, 0, end, 90), 0, .5)), -15, 80, i=.004, o=.3)
 for i, (a, d) in enumerate(((5.12, .4), (7.85, .34), (9.16, .32), (10.62, .4)), 1): out(f"icicle_smash{i}", LOOSE(677718, 1934171, a, d, 250), -20, 80, i=.002, o=.12)
 for i, (a, d) in enumerate(((2.93, .9), (.49, .6), (8.81, .8)), 1): out(f"pot_smash{i}", LOOSE(399080, 2247456, a, d, 90), -14, 96, i=.001, o=.2)
+# Block Party, recordings at the speed they were made, all CC0. A rubber duck squeezed and let go (rubber duck -CsG-) by csaszi, which every duck on every map squeaks with. Two balloons popped, by Lukeo135 and belanhud.
+# Change coming out of a machine with the rest of the arcade behind it (Arcade Change) by HarryPeeks, and a real hydrant opened onto the street (Fire Hydrant Flushing) by jdr3productions, which is turned down at the end as the water gives out
+PARTY = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "party"), a, d), lo))
+for i, (a, d) in enumerate(((.06, .6), (8.32, .48), (10.68, .92), (1.57, .5)), 1): out(f"bell_duck{i}", PARTY(350917, 1147184, a, d, 300), -13, 80, i=.004, o=.03)
+for i, (n, user, a, d) in enumerate(((563197, 9271584, .0, .4), (537897, 11979494, .14, .4)), 1): out(f"balloon_pop{i}", PARTY(n, user, a, d, 90), -13, 96, i=.001, o=.12)
+out("coin_spill", PARTY(242138, 2979316, 1.85, 4.75, 250), -16, 80, i=.01, o=.3)
+out("hydrant", PARTY(637125, 6361379, 10, 8, 120), -20, 80, i=.08, o=2.2)
 # the last half-minute: a short zap as the title lands, a tesla coil's discharge crackling under the strikes, a Jacob's ladder's sizzle on top
 zap, coil, rung = (pk(freesound(n, g, u, "electric")) for n, g, u in ((136542, 136, 1206321), (415960, 415, 6668765), (449013, 449, 1036771)))
 out("finale", flt(mix(1.9, (flt(zap, 120), 0, .9), (flt(S(coil, 9.25, 1.7), 150) * lvl(1.7, [0, .03, .9, 1.7], [0, 1, .7, 0]), .04, .8), (flt(S(rung, 1.2, 1.5), 1500) * lvl(1.5, [0, .05, .8, 1.5], [0, 1, .6, 0]), .08, .5)), hi=9000), -21, 112, o=.4)

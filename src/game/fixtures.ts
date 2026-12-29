@@ -9,7 +9,7 @@ type Drawn = { pos: ArrayLike<number>; idx: ArrayLike<number> };
 /** Everything on a map that a hit switches off or on: its lights first, then its machines. */
 export interface Board { lights: readonly Light[]; works: readonly Work[]; /** what the lights that stand still are drawn with, and what each that hangs is */ batches: ReadonlyMap<SurfaceId, Drawn>; hung: readonly ReadonlyMap<SurfaceId, Batch>[] }
 /** What it sounds like, how loud, and where. */
-export type Noise = (cue: "tube_click" | "bottle_break" | "can_clank", at: THREE.Vector3, gain: number) => void;
+export type Noise = (cue: "bottle_break" | NonNullable<Work["cue"]>, at: THREE.Vector3, gain: number) => void;
 /** A hit on something: where, which way that side faces, and how long ago. */
 export interface Hit { point: THREE.Vector3; out: THREE.Vector3; age: number }
 
@@ -22,17 +22,18 @@ const SPARKS = 5, NOISES = 2;
 const JOLT = 0.3;
 /** Clips keep how things stand as numbers, and this is a light that went long ago. */
 const LONG = 99;
+const G = 9.8, /** how far under where it comes out water lands */ DOWN = 0.42;
 
 /** The lights and machines of a map. Each screen works it out for itself from the rounds it sees fly. What a lamp lights up is baked and never changes: only what glows goes dark. */
 export class Fixtures {
   readonly hits: (Hit | null)[]; /** goes up whenever anything looks different */ turn = 0; private live = new Set<number>(); private mute = false; private faces: Faces; private inside = new Map<number, number[]>();
-  constructor(readonly board: Board, private fx: Pick<Fx, "emit"> | null = null, private noise: Noise = () => {}) {
+  constructor(readonly board: Board, private fx: Pick<Fx, "emit" | "bit"> | null = null, private noise: Noise = () => {}) {
     const { lights, works, batches, hung } = board; this.hits = [...lights, ...works].map(() => null); lights.forEach((l, i) => { if (l.on >= 0) this.inside.set(l.on, [...(this.inside.get(l.on) ?? []), i]); });
     this.faces = new Faces(board, () => {
       const skins: Skin[] = [], own = new Map<Drawn, Int32Array>();
       lights.forEach(({ on, corners }, i) => { for (const { surf, list } of corners) { if (surf === "lampAir") continue; const b = (on < 0 ? batches : hung[on]!).get(surf)!; let who = own.get(b); if (!who) own.set(b, (who = new Int32Array(b.pos.length / 3).fill(-1))); for (const v of list) who[v] = i; } });
       for (const [b, who] of own) skins.push({ pos: b.pos, idx: b.idx, who: (v) => who[v]! });
-      works.forEach((w, j) => { for (const p of w.button ? w.parts.slice(0, 1) : w.parts) for (const b of p.drawn.values()) skins.push({ pos: b.pos, idx: b.idx, who: () => lights.length + j }); });
+      works.forEach((w, j) => { if (w.hull) skins.push({ ...w.hull, who: () => lights.length + j }); else for (const p of w.button ? w.parts.slice(0, 1) : w.parts) for (const b of p.drawn.values()) skins.push({ pos: b.pos, idx: b.idx, who: () => lights.length + j }); });
       return skins;
     }); this.faces.grow();
   }
@@ -63,7 +64,19 @@ export class Fixtures {
     if (!this.live.size) return; const { lights, works } = this.board; this.turn++;
     for (const i of this.live) {
       const h = this.hits[i]!, was = h.age, work = works[i - lights.length]; h.age += dt; if (!work) { if (was < LAST && h.age >= LAST && this.live.size <= SPARKS) this.spark(h.point, h.out, 6); if (h.age > DYING * 1.2) this.live.delete(i); continue; }
+      if (work.spills) this.spill(work.spills, Math.min(was, work.secs), Math.min(h.age, work.secs), work.secs);
       if (h.age >= work.secs) { this.live.delete(i); if (!work.once) this.hits[i] = null; }
+    }
+  }
+  /** What came out of a machine between two moments of its run. Water starts hard and gives out, and splashes where it comes down. Coins come in fits. */
+  private spill({ what, at, way }: NonNullable<Work["spills"]>, from: number, to: number, secs: number) {
+    if (this.mute || !this.fx) return; const wet = what === "water", rate = wet ? 150 : 12, r = () => Math.random() - 0.5, pos = new THREE.Vector3(), vel = new THREE.Vector3();
+    for (let i = Math.ceil(from * rate); i < to * rate; i++) {
+      const t = i / rate / secs; pos.fromArray(at); vel.fromArray(way);
+      if (!wet) { if (t < 0.85 && i % 9 < 6) this.fx.bit(0, pos, vel.multiplyScalar(0.7 + Math.random() * 1.1).add(new THREE.Vector3(r() * 0.8, 1 + Math.random() * 1.6, r() * 0.8)), new THREE.Vector3(0.042, 0.006, 0.042), 7 + Math.random() * 3); continue; }
+      vel.multiplyScalar(Math.min(1, t * 20) * Math.min(1, (1 - t) * 3) ** 0.5); const falls = (vel.y + Math.sqrt(vel.y ** 2 + 2 * G * DOWN)) / G;
+      if (i % 4 === 0 && t * secs > falls) this.fx.emit({ pos: pos.addScaledVector(vel, falls).add(new THREE.Vector3(r() * 0.7, -vel.y * falls - DOWN, r() * 0.7)), vel: new THREE.Vector3(r() * 2, 0.7 + Math.random(), r() * 2), color: 0xe8f4fa, life: 0.3 + Math.random() * 0.25, size: 0.07, grow: 0.7, alpha: 0.4, drag: 1, grav: G });
+      else this.fx.emit({ pos, vel: vel.multiplyScalar(0.93 + Math.random() * 0.12).add(new THREE.Vector3(r(), r(), r()).multiplyScalar(0.35)), color: i % 3 ? 0xd8ecf6 : 0xffffff, life: falls, size: 0.05, grow: 0.09, alpha: 0.85, drag: 0, grav: G, stretch: 0.045 });
     }
   }
   private say(cue: Parameters<Noise>[0], at: THREE.Vector3, gain: number) { if (!this.mute) this.noise(cue, at.clone(), gain); }

@@ -73,6 +73,13 @@ Snow, icicles and flowerpots that come off when they're shot are cut from these,
 - [Breaking icicles 4](https://freesound.org/people/AugustSandberg/sounds/677718/) by AugustSandberg: an icicle smashing
 - [Clay Pottery Drop 'n' Break](https://freesound.org/people/Kinoton/sounds/399080/) by Kinoton: a flowerpot
 
+Block Party's noises are cut from these, all CC0 and all at the speed they were recorded, though a smaller duck plays faster:
+
+- [rubber duck -CsG-](https://freesound.org/people/csaszi/sounds/350917/) by csaszi: every rubber duck you can shoot
+- [Balloon Pop](https://freesound.org/people/Lukeo135/sounds/563197/) by Lukeo135, and [Balloon Pop One](https://freesound.org/people/belanhud/sounds/537897/) by belanhud: the balloons
+- [Arcade Change](https://freesound.org/people/HarryPeeks/sounds/242138/) by HarryPeeks: coins pouring out of a machine
+- [Fire Hydrant Flushing to street](https://freesound.org/people/jdr3productions/sounds/637125/) by jdr3productions: a hydrant going off
+
 The melee weapons are trimmed, filtered and level-matched from these, all at the speed they were recorded. CC0 unless marked:
 
 - [Swinging a Large Knife or Sword](https://freesound.org/people/MoveAwayPodcast/sounds/555732/) by MoveAwayPodcast, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the machete's swing
