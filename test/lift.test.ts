@@ -80,8 +80,8 @@ test("every snowy pine on every map sheds its own branches and nobody else's", a
 });
 
 test("the snow gun coughs twice, then blows, all of it the way its drum points, and then it's quiet", () => {
-  const k = new Kit(); place(k, { x: 5, yaw: Math.PI / 2 }, () => machine(k, 3.2, [button([0, 0, -1], () => k.box("paint", 0, 1, 0, 0.5, 0.5, 0.5, { solid: false }), 0.05)], { cue: "can_clank", blows: { at: [0, 1.2, 0.5], way: [0, 0, 1], hex: 0xffffff } }));
-  const puffs: { t: number; v: THREE.Vector3; p: THREE.Vector3 }[] = [], heard: string[] = []; let t = 0; const f = new Fixtures({ lights: lightsOf(k.batches, []), works: k.works, batches: k.batches, hung: [] } as Board, { emit: (o: { pos: THREE.Vector3; vel?: THREE.Vector3 }) => void puffs.push({ t, v: o.vel!.clone(), p: o.pos.clone() }) } as unknown as Fx, (cue) => heard.push(cue)), way = at(k.works[0]!.blows!.way), i = f.hits.length - 1;
+  const k = new Kit(); place(k, { x: 5, yaw: Math.PI / 2 }, () => machine(k, 3.2, [button([0, 0, -1], () => k.box("paint", 0, 1, 0, 0.5, 0.5, 0.5, { solid: false }), 0.05)], { cue: "can_clank", spills: { what: "snow", at: [0, 1.2, 0.5], way: [0, 0, 1] } }));
+  const puffs: { t: number; v: THREE.Vector3; p: THREE.Vector3 }[] = [], heard: string[] = []; let t = 0; const f = new Fixtures({ lights: lightsOf(k.batches, []), works: k.works, batches: k.batches, hung: [] } as Board, { emit: (o: { pos: THREE.Vector3; vel?: THREE.Vector3 }) => void puffs.push({ t, v: o.vel!.clone(), p: o.pos.clone() }) } as unknown as Fx, (cue) => heard.push(cue)), way = at(k.works[0]!.spills!.way), i = f.hits.length - 1;
   expect(Math.abs(way.x)).toBeCloseTo(1, 5); f.strike(i, V(5, 1, 0), V(0, 0, 1)); for (; t < 6; t += 1 / 60) f.update(1 / 60); const gaps = puffs.filter((p, n) => n && p.t - puffs[n - 1]!.t > 0.25).length; expect(gaps).toBe(2); expect(heard).toEqual(["can_clank", "hairspray", "hairspray", "hairspray"]); for (const p of puffs) { expect(p.v.dot(way)).toBeGreaterThan(3); expect(p.p.distanceTo(V(5, 1.2, 0))).toBeLessThan(0.6); } expect(puffs.at(-1)!.t).toBeLessThan(3.2); expect(f.moving).toBe(false);
 });
 

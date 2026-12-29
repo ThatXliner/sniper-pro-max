@@ -1,9 +1,10 @@
-import type { Kit } from "../../kit";
+import type { Kit, LooseKind } from "../../kit";
 import type { V3 } from "../../parts/forms";
 import { blend, lathe, luck, near } from "../../parts/hand";
-import { button, machine, shifts, slides } from "../../parts/machine";
+import { loose } from "../../parts/loose";
+import { button, lengthOf, machine, onLine, rides, runs, slides, turns } from "../../parts/machine";
 import { duck, write } from "../../parts/odds";
-import { bag, lone, sizeOf, type Sort } from "./luggage";
+import { bag, lone, single, sizeOf, type Sort } from "./luggage";
 import { band, block, disc, inner, ribbon, sheet, shell, spotAt, wheel, type Spot } from "./shape";
 
 /*
@@ -20,21 +21,47 @@ export function hazard(s: Spot, x: number, y: number, z: number, w: number, h: n
 /** A small wheel for a trolley. 40 triangles. */
 function castor(g: Kit, at: V3, r: number, w: number, out: 1 | -1, rim: number, seg = 10) { lathe(g, "paint", at, [[r, 0], [r, w], [r * 0.4, w]], { seg, roll: -out * (PI / 2), tint: 0x2c2b2b }); const s = spotAt(g, at, out * (PI / 2)); disc(s, "paint", [0, 0, w + 0.002], r * 0.56, rim, 8); disc(s, "paint", [0, 0, w + 0.004], r * 0.2, 0x3a3e42, 5); }
 
-/** A belt in its trough, with whatever is going round on it. */
-export function trough(g: Kit, [x0, x1, z0, z1]: readonly [number, number, number, number], y: number, high: number, o: { bags?: number; ends?: string } = {}) {
+const SWITCH: V3 = [0, 0, 1];
+/** A red button in a black ring on a wall that faces z, to be drawn as a machine's `button`. */
+const knob = (s: Spot, x: number, y: number, z: number, r: number) => () => { disc(s, "paint", [x, y, z], r * 1.2, 0x2a2420, 12); disc(s, "paint", [x, y, z + 0.005], r, 0xc02a20, 12); };
+type Trough = readonly [x0: number, x1: number, z0: number, z1: number];
+/** A belt in its trough, empty. Gives back what it's moved by: its slats, how far apart they are, and its buttons, if it has any. */
+function trough(g: Kit, [x0, x1, z0, z1]: Trough, y: number, high: number) {
   const X = x1 - x0 > z1 - z0, long = X ? x1 - x0 : z1 - z0, wide = X ? z1 - z0 : x1 - x0, s = spotAt(g, [(x0 + x1) / 2, y, (z0 + z1) / 2], X ? 0 : -PI / 2), l = luck([x0, y, z0], 5), H = wide / 2, tint = near(l, STEEL, 0.05);
   block(s, "paint", 0, 0, 0, long - 0.1, 0.1, wide - 0.14, BLACK, { bare: "tu" }); block(s, "paint", 0, 0.09, 0, long, high - 0.09, wide, tint, { bare: "tu", low: 0.7 });
   // the steel lip, then the belt a hair under your feet
   const top = high + 0.004, lip = 0.12, T = blend(tint, 0xffffff, 0.15); for (const [a, b, c, d] of [[-long / 2, long / 2, H - lip, H], [-long / 2, long / 2, -H, lip - H], [-long / 2, lip - long / 2, lip - H, H - lip], [long / 2 - lip, long / 2, lip - H, H - lip]] as const) sheet(s, "paint", [[a, top, d], [b, top, d], [b, top, c], [a, top, c]], T);
   const a = long / 2 - lip, h = H - lip, up = high + 0.012; sheet(s, "rubber", [[-a, up, h], [a, up, h], [a, up, -h], [-a, up, -h]], 0x5a5e62); const n = Math.round((2 * a) / 0.34), pitch = (2 * a) / n, slats = () => { for (let i = 0; i < n; i++) { const u = -a + i * pitch; sheet(s, "paint", [[u, up + 0.002, h], [u + 0.022, up + 0.002, h], [u + 0.022, up + 0.002, -h], [u, up + 0.002, -h]], 0x17181a); } }, buttons: (() => void)[] = [];
   // both long sides: a rubber rail that takes the knocks, the joins between panels, and a red button nobody may press. Shooting it is another matter
-  for (const f of [0, 1]) { const q = inner(s, [0, 0, 0], f * PI); block(q, "paint", 0, high - 0.17, H + 0.012, long, 0.07, 0.03, BLACK, { bare: "bu" }); const m = Math.max(1, Math.round(long / 1.6)); for (let i = 1; i < m; i++) card(q, -long / 2 + (i / m) * long - 0.006, 0.1, H + 0.002, 0.012, high - 0.28, 0x33383c); for (let i = 0; i < m; i++) if (l.one(5)) { const u = -long / 2 + ((i + 0.5) / m) * long; if (high > 0.7 || l.one(2)) { block(q, "paint", u, high - 0.36, H + 0.02, 0.12, 0.13, 0.05, YELLOW, { bare: "bu" }); buttons.push(() => disc(q, "paint", [u, high - 0.295, H + 0.052], 0.038, 0xc02a20, 8)); } else for (let j = 0; j < 4; j++) card(q, u - 0.2, 0.15 + j * 0.035, H + 0.002, 0.4, 0.014, 0x22262a); } }
-  const space = Math.floor(long / 1.5), bags: { u: number; draw: () => void }[] = []; for (let i = 0; i < space; i++) if (l() < (o.bags ?? 0.7)) { const u = (i + l(0.25, 0.75)) * 1.5, yaw = (X ? PI / 2 : 0) + l(-0.35, 0.35); bags.push({ u, draw: () => lone(g, X ? [x0 + u, y + up, (z0 + z1) / 2] : [(x0 + x1) / 2, y + up, z0 + u], yaw, i) }); }
-  if (!buttons.length) { slats(); for (const b of bags) b.draw(); return; }
-  // it moves on three slats and takes the bags along, as far as the end or the next one lets them
-  const along: V3 = X ? [1, 0, 0] : [0, 0, 1]; let room = long - 0.45; const ride = bags.reverse().map(({ u, draw }) => { const far = Math.max(0, Math.min(3 * pitch, room - u)); room = u + far - 0.75; return shifts(along, far, draw); });
-  machine(g, 3, [button(X ? [0, 0, 1] : [1, 0, 0], () => { for (const b of buttons) b(); }, 0), slides(along, pitch, 3, slats), ...ride], { once: true });
+  for (const f of [0, 1]) { const q = inner(s, [0, 0, 0], f * PI); block(q, "paint", 0, high - 0.17, H + 0.012, long, 0.07, 0.03, BLACK, { bare: "bu" }); const m = Math.max(1, Math.round(long / 1.6)); for (let i = 1; i < m; i++) card(q, -long / 2 + (i / m) * long - 0.006, 0.1, H + 0.002, 0.012, high - 0.28, 0x33383c); for (let i = 0; i < m; i++) if (l.one(5)) { const u = -long / 2 + ((i + 0.5) / m) * long; if (high > 0.7 || l.one(2)) { block(q, "paint", u, high - 0.36, H + 0.02, 0.12, 0.13, 0.05, YELLOW, { bare: "bu" }); buttons.push(knob(q, u, high - 0.295, H + 0.047, 0.038)); } else for (let j = 0; j < 4; j++) card(q, u - 0.2, 0.15 + j * 0.035, H + 0.002, 0.4, 0.014, 0x22262a); } }
+  return { slats, pitch, buttons, up: y + up, long, along: (X ? [1, 0, 0] : [0, 0, 1]) as V3 };
 }
+/** A belt with whatever is lying on it. Its button takes it all along, until the first is at the end and the rest have bunched up behind. */
+export function belt(g: Kit, at: Trough, y: number, high: number) {
+  const { slats, pitch, buttons, up, long, along } = trough(g, at, y, high), [x0, x1, z0, z1] = at, l = luck([x0, y, z0], 6), X = !!along[0], line: V3[] = X ? [[x0, up, (z0 + z1) / 2], [x1, up, (z0 + z1) / 2]] : [[(x0 + x1) / 2, up, z0], [(x0 + x1) / 2, up, z1]], bags: { u: number; yaw: number; i: number }[] = [];
+  for (let i = 0; i < Math.floor(long / 1.5); i++) if (l() < 0.7) bags.push({ u: (i + l(0.25, 0.75)) * 1.5, yaw: (X ? PI / 2 : 0) + l(-0.35, 0.35), i }); const put = (u: number): V3 => [line[0]![0] + along[0] * u, up, line[0]![2] + along[2] * u];
+  if (!buttons.length) { slats(); for (const { u, yaw, i } of bags) lone(g, put(u), yaw, i); return; }
+  const times = Math.max(6, Math.round((long * 0.4) / pitch)), far = times * pitch, secs = 1.5 + far / PACE; let room = long - 0.45;
+  machine(g, secs, [button(SWITCH, () => { for (const b of buttons) b(); }, 0), slides(along, pitch, times, slats), ...bags.reverse().map(({ u, yaw, i }) => { const by = Math.max(0, Math.min(far, room - u)); room = u + by - 0.78; return rides(line, u, far, by, () => single(g, put(u), yaw, i), "suitcase"); })], { once: true, hum: "belt_run" });
+}
+/** Metres a second a belt runs at. */
+const PACE = 2;
+/** The reclaim: four belts round an island, which a button on any of them or on the island sets going. Everything on them goes all the way round once, so it can be hit again. `isle` is the island's middle and size. */
+export function carousel(g: Kit, sides: { at: Trough; way: 1 | -1 }[], high: number, isle: V3, [w, h, d]: V3) {
+  const xs = sides.map(({ at }) => (at[0] + at[1]) / 2), zs = sides.map(({ at }) => (at[2] + at[3]) / 2), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), up = high + 0.012, C = 1.65;
+  // round the corners where one belt meets the next, not over the gap outside them
+  const line = ([[x0, z0 + C], [x0, z1 - C], [x0 + C, z1], [x1 - C, z1], [x1, z1 - C], [x1, z0 + C], [x1 - C, z0], [x0 + C, z0], [x0, z0 + C]] as const).map(([x, z]): V3 => [x, up, z]), lap = lengthOf(line), l = luck(isle, 9), secs = lap / PACE + 1, presses: (() => void)[] = [], parts: Parameters<typeof machine>[2] = [];
+  for (const { at, way } of sides) { const t = trough(g, at, 0, high); presses.push(...t.buttons); parts.push(slides(t.along, t.pitch * way, Math.round(lap / t.pitch), t.slats)); }
+  // one big one on each side of the island, where you can't miss it, and a lamp at each end that goes round while the belts do
+  for (const f of [-1, 1]) { const s = spotAt(g, isle, f * (PI / 2)); block(s, "paint", -1.72, 0.74, w / 2 + 0.006, 0.52, 0.56, 0.012, YELLOW, { bare: "bu" }); hazard(s, -1.98, 0.74, w / 2 + 0.014, 0.52, 0.09, 0.13); write(g, "DO NOT", s.put([-1.72, 1.21, w / 2 + 0.016]), s.way([1, 0, 0]), s.way([0, 1, 0]), 0.085, BLACK, { middle: true }); presses.push(knob(s, -1.72, 1.01, w / 2 + 0.015, 0.09)); }
+  for (const e of [-1, 1]) {
+    const p: V3 = [isle[0], isle[1] + h, isle[2] + e * (d / 2 - 0.4)], dome = [[0.13, 0.08], [0.13, 0.26], [0.08, 0.34], [0, 0.36]] as [number, number][]; lathe(g, "paint", p, [[0.18, 0], [0.18, 0.06], [0.14, 0.08]], { seg: 10, tint: 0x2c3034 }); lathe(g, "paint", p, dome, { seg: 10, tint: 0x9a4a10 });
+    parts.push(runs([p[0], p[1] + 0.1, p[2]], () => lathe(g, "lampWarm", p, dome.map(([r, y]) => [r && r + 0.004, y + 0.002]), { seg: 10, tint: 0xff5a08 })), turns(p, [0, 1, 0], Math.round(secs * 0.9), () => { for (let i = 0; i < 5; i++) { const [a, b] = [i, i + 1].map((j) => (j / 5) * PI * 1.15), r = 0.146; sheet(spotAt(g, p), "paint", [[Math.cos(b!) * r, 0.08, Math.sin(b!) * r], [Math.cos(a!) * r, 0.08, Math.sin(a!) * r], [Math.cos(a!) * r, 0.28, Math.sin(a!) * r], [Math.cos(b!) * r, 0.28, Math.sin(b!) * r]], 0x7a3a0c, { both: true }); } }));
+  }
+  const n = Math.floor(lap / 1.9); for (let i = 0; i < n; i++) if (i % 5 !== 3) { const u = ((i + l(0.3, 0.7)) / n) * lap, { at, yaw } = onLine(line, u); parts.push(rides(line, u, lap, lap, i === 2 ? () => duck(g, at, yaw, 5) : () => single(g, at, yaw + l(-0.35, 0.35), i), i === 2 ? DUCK : "suitcase")); }
+  machine(g, secs, [button(SWITCH, () => { for (const b of presses) b(); }, 0), ...parts], { hum: "belt_run" });
+}
+const DUCK: LooseKind = { does: "bursts", bits: [{ n: 12, size: 0.09 }], off: ["bottle_pop", 1.2, 0.7] };
 /** The island in the middle of the reclaim, `w` by `h` by `d`: steel panels, and a mouth with rubber strips at each end of both sides where the bags come out. */
 export function island(g: Kit, [x, y, z]: V3, [w, h, d]: V3) {
   const l = luck([x, y, z]); for (const [long, deep, yaw] of [[d, w, PI / 2], [d, w, -PI / 2], [w, d, 0], [w, d, PI]] as const) {
@@ -42,7 +69,7 @@ export function island(g: Kit, [x, y, z]: V3, [w, h, d]: V3) {
     const n = Math.round(long / 1.3); for (let i = 1; i < n; i++) card(s, -long / 2 + (i / n) * long - 0.007, 0.02, Z + 0.002, 0.014, h - 0.1, 0x3a4248); if (!flank) continue;
     for (const e of [-1, 1]) { const c = e * (long / 2 - 1), W = 1.3; card(s, c - W / 2, 0.52, Z + 0.004, W, 0.72, 0x0c0d0f); for (let i = 0; i < 9; i++) { const u = c - W / 2 + (i / 9) * W, k = l(-0.02, 0.05); sheet(s, "paint", [[u + 0.008 + k * 0.3, 0.54, Z + 0.05 + k], [u + W / 9 - 0.006 + k * 0.3, 0.54, Z + 0.05 + k], [u + W / 9 - 0.004, 1.22, Z + 0.012], [u + 0.004, 1.22, Z + 0.012]], [0x26282c, 0x26282c, 0x16181a, 0x16181a], { both: true }); } block(s, "paint", c, 1.22, Z + 0.03, W + 0.1, 0.07, 0.06, 0x59626a, { bare: "b" }); for (const q of [-1, 1]) block(s, "paint", c + q * (W / 2 + 0.025), 0.5, Z + 0.015, 0.05, 0.74, 0.03, 0x59626a, { bare: "bu" }); }
   }
-  const s = spotAt(g, [x, y, z]); sheet(s, "paint", [[-w / 2, h, d / 2], [w / 2, h, d / 2], [w / 2, h, -d / 2], [-w / 2, h, -d / 2]], 0x7c868c); for (let i = 1; i < 6; i++) { const u = -d / 2 + (i / 6) * d; sheet(s, "paint", [[-w / 2, h + 0.002, u + 0.008], [w / 2, h + 0.002, u + 0.008], [w / 2, h + 0.002, u - 0.008], [-w / 2, h + 0.002, u - 0.008]], 0x3a4248); } duck(g, [x + l(-0.6, 0.6), y + h, z + l(-2, 2)], l(0, 6), 2.2);
+  const s = spotAt(g, [x, y, z]); sheet(s, "paint", [[-w / 2, h, d / 2], [w / 2, h, d / 2], [w / 2, h, -d / 2], [-w / 2, h, -d / 2]], 0x7c868c); for (let i = 1; i < 6; i++) { const u = -d / 2 + (i / 6) * d; sheet(s, "paint", [[-w / 2, h + 0.002, u + 0.008], [w / 2, h + 0.002, u + 0.008], [w / 2, h + 0.002, u - 0.008], [-w / 2, h + 0.002, u - 0.008]], 0x3a4248); } loose(g, "duck", (q) => duck(q, [x + l(-0.6, 0.6), y + h, z + l(-2, 2)], l(0, 6), 2.2));
 }
 /** Luggage trolleys pushed into each other, their handles in a row. `long` runs along z. */
 export function rack(g: Kit, [x, y, z]: V3, long: number, tint: number) {

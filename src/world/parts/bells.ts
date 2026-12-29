@@ -44,6 +44,19 @@ export function bell(k: Kit, o: Casting): { hang(draw: () => void): void } {
   k.bells.push({ toll: o.toll, pitch: o.pitch ?? 1, at: [x, y, z], outline: outline.map(([r, h]) => [r, h]), solid, pivot, yoke: o.yoke ?? null, weight: o.weight ?? 1, most: o.most ?? 0.5, beat: o.beat ?? null, clapper, drawn: { body, clapper: tongue } });
   return { hang: (draw) => k.apart(body, draw) };
 }
+/** The model of a rubber duck at a scale of 1, a hair inside it, from the bottom up: height, half its width, and how far it goes back and forward. */
+const DUCK = [[0.1, 2.9, -4.3, 4.1], [1.7, 3.6, -5, 5.2], [3.5, 3.1, -4.8, 4.9], [4.7, 1.6, -3.4, 3.7], [5.4, 1.5, -1.2, 2.6], [7.7, 2.45, -1.5, 3], [9.1, 1.9, -0.9, 3], [10.15, 0.8, 0.1, 1.9]] as const, HUGE = 36;
+/** The solid shape of a duck, a slice at a time, each as the faces round it. For one people can stand on, or that stops bullets. */
+export function duckShape([x, y, z]: V3, yaw: number, scale: number): V3[][][] {
+  const n = 12, g = scale / HUGE, c = Math.cos(yaw), s = Math.sin(yaw), ring = ([h, w, a, b]: (typeof DUCK)[number]): V3[] => Array.from({ length: n }, (_, i) => { const t = (i / n) * Math.PI * 2, u = Math.cos(t) * w * g, v = ((a + b) / 2 + (Math.sin(t) * (b - a)) / 2) * g; return [x + u * c + v * s, y + h * g, z - u * s + v * c]; });
+  return DUCK.slice(1).map((r, j) => { const p = ring(DUCK[j]!), q = ring(r); return [p, q, ...p.map((_, i) => [p[i]!, p[(i + 1) % n]!, q[(i + 1) % n]!, q[i]!])]; });
+}
+/** A rubber duck that squeaks, squashes and rocks when it's hit, and the bigger it is the lower and the farther you hear it. 36 is the size of a house. Only the picture moves: `solid` says that bullets stop on something inside it, which is for its caller to build. */
+export function duck(k: Kit, at: V3, yaw = 0, scale = 1, { solid = false }: { solid?: boolean } = {}) {
+  k.prop("rubber_duck_toy", at[0], at[1], at[2], yaw, scale); const g = scale / HUGE, hull = { pos: [] as number[], idx: [] as number[] };
+  for (const f of duckShape(at, yaw, scale).flat()) { const o = hull.pos.length / 3; for (const p of f) hull.pos.push(...p); for (let i = 1; i + 1 < f.length; i++) hull.idx.push(o, o + i, o + i + 1); }
+  k.bells.push({ toll: "duck", pitch: Math.max(1, g ** -0.2), at: [...at], outline: [[4.4 * g, 0], [2 * g, 10.15 * g]], solid, pivot: [...at], yoke: null, weight: Math.min(3, Math.max(0.6, scale / 12)), most: Math.min(0.3, Math.max(0.05, 0.9 / scale)), beat: Math.min(16, 5.5 * g ** -0.4), squash: scale < 12 ? 0.9 : 1.3, hull, clapper: null, drawn: { body: new Map(), clapper: new Map() }, prop: k.props.at(-1)! });
+}
 /** How big the hanging lanterns are at a scale of 1: how far they reach above and below where they're put, and out. */
 const LANTERNS = { Lantern_01: { up: 0.29, down: 0, out: 0.07 }, lantern_chandelier_01: { up: 0.01, down: 0.86, out: 0.28 } };
 /** A lantern hanging by its top. It clinks and swings when it's shot. */

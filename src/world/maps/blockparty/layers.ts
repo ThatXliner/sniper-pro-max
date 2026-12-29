@@ -14,7 +14,7 @@ export function later(k: Kit, draw: () => void) {
   soup.pos.length = tris * 9; soup.albedo.length = tris * 3; soup.surface.length = tris; soup.solid.length = tris; k.lamps.length = lamps; dice.seed = seed; for (const p of k.props.slice(props)) if (propOf(p.id).box) throw new Error(`${p.id} is solid, so it can't be drawn later`);
 }
 export function ghost<T>(k: Kit, draw: () => T): T {
-  const was = new Map([...k.batches].map(([s, b]) => [s, b.idx.length])), made = draw(); for (const [s, b] of k.batches) { const from = was.get(s) ?? 0; if (b.idx.length > from) { const l = hidden.get(b); if (l) l.push([from, b.idx.length]); else hidden.set(b, [[from, b.idx.length]]); } } return made;
+  const was = new Map([...k.batches].map(([s, b]) => [s, b.idx.length])), hangs = k.hung.length, made = draw(); k.hung.length = hangs; for (const [s, b] of k.batches) { const from = was.get(s) ?? 0; if (b.idx.length > from) { const l = hidden.get(b); if (l) l.push([from, b.idx.length]); else hidden.set(b, [[from, b.idx.length]]); } } return made;
 }
 /** Draws, then takes out of the picture whichever triangles `gone` picks once it knows what came back. They're as solid as ever. `only` says which surfaces to look at. */
 export function without<T>(k: Kit, draw: () => T, gone: (made: T) => (surf: string, a: V3, b: V3, c: V3) => boolean, only?: string[]): T {

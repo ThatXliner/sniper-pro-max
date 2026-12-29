@@ -2,6 +2,9 @@
 import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 import { lathe, luck, lump, turned, type Luck } from "../../parts/hand";
+import { hung } from "../../parts/hung";
+import { LOOSE, loose } from "../../parts/loose";
+import { machine, snaps, turns } from "../../parts/machine";
 import { add, cross, hash, hoop, limb, loft, mix, noise, placed, rgb, skin, stick, unit, type V2, type V3 } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 
@@ -64,7 +67,7 @@ export function rover(g: Kit, low: (x: number, z: number) => number) {
   { const f = board(g, [0, 1.24, 2.83]); f.rect(-0.42, -0.1, 0.42, 0.1, DARK, 0.006); for (let i = 0; i < 6; i++) f.line([-0.38, -0.08 + i * 0.032], [0.38, -0.08 + i * 0.032], 0.012, 0x6a6e70, 0.01); }
   { const f = board(g, [0, 1.24, -2.83], [-1, 0, 0], Y); f.rect(-0.3, -0.09, 0.3, 0.09, 0xf0c848, 0.006); f.text("MARS 1", 0, 0, 0.1, DARK, { out: 0.012 }); for (const x of [-0.85, 0.85]) { f.rect(x - 0.12, -0.06, x + 0.12, 0.06, DARK, 0.006); f.rect(x - 0.1, -0.045, x + 0.1, 0.045, 0xb82a20, 0.012); } }
   { const f = board(g, [0, 1.95, -2.33], [-1, 0, 0], Y), l = luck([0, 1, 0]); f.frame(-0.86, -0.26, 0.86, 0.26, 0.016, 0x6a5448); f.text("ALSO AVAILABLE", 0, 0.1, 0.1, 0xf8f0e4, { l, thick: 0.018 }); f.text("IN CLEAN", 0, -0.09, 0.14, 0xf8f0e4, { l, thick: 0.024 }); for (const u of [-0.7, 0.7]) { bit(g, "paint", -u, 1.7, -2.36, 0.08, 0.1, 0.04, 0x4a4038); } }
-  pipe(g, "paint", [[-0.95, 2.3, -2.05], [-0.98, 3.1, -2.1], [-1.06, 3.9, -2.24]], 0.012, 0x3a3e42, 4); lump(g, "paint", [-1.06, 3.9, -2.24], [0.04, 0.04, 0.04], () => rgb(ORANGE), { seg: 6, rows: 2, whole: true });
+  hung(g, [-0.95, 2.3, -2.05], () => { pipe(g, "paint", [[-0.95, 2.3, -2.05], [-0.98, 3.1, -2.1], [-1.06, 3.9, -2.24]], 0.012, 0x3a3e42, 4); lump(g, "paint", [-1.06, 3.9, -2.24], [0.04, 0.04, 0.04], () => rgb(ORANGE), { seg: 6, rows: 2, whole: true }); }, { beat: 15, dies: 0.04, most: 0.3 });
   // the deck in front of the cab: a lid with handles, a toolbox, and the stripe the first film had
   { const f = board(g, [0, 1.605, 1.6], X, [0, 0, -1]); f.rect(-1.12, -0.62, 1.12, 0.62, ORANGE, 0.004); f.frame(-0.85, -0.42, 0.3, 0.42, 0.03, 0x7a3418, 0.01); for (const u of [-0.68, 0.12]) for (const v of [-0.3, 0.3]) f.disc(u, v, 0.03, STEEL, 0.012, 6); f.text("NO STEP", -0.28, 0, 0.14, WHITE, { out: 0.011 }); } pipe(g, "paint", [[-0.4, 1.6, 2.08], [-0.4, 1.66, 2.1], [-0.16, 1.66, 2.1], [-0.16, 1.6, 2.08]], 0.014, STEEL, 4);
   bit(g, "paint", 0.72, 1.6, 1.25, 0.5, 0.22, 0.26, 0x3f6f8a, { bevel: 0.02 }); bit(g, "paint", 0.72, 1.74, 1.385, 0.08, 0.05, 0.02, STEEL);
@@ -78,13 +81,16 @@ export function rover(g: Kit, low: (x: number, z: number) => number) {
   for (const e of [-1, 1]) { stick(g, "paint", add(W, [0, -0.02, 0.05]), add(W, [0, -0.09 + e * 0.06, 0.18]), 0.07, 0.03, STEEL); stick(g, "paint", add(W, [0, -0.09 + e * 0.06, 0.18]), add(W, [0, -0.13 + e * 0.02, 0.32]), 0.06, 0.025, 0x6a6e70); }
   { const y = low(-1.2, 5) + 0.02, at: V3 = [-1.1, y, 5]; slate(g, at, 0.12); }
 }
-/** A clapperboard on its foot at `p`, facing +z. */
+/** How far a clapperboard's stick stands open. */
+const OPEN = 0.36;
+/** A clapperboard on its foot at `p`, facing +z. A round anywhere on it brings the stick down. */
 export function slate(g: Kit, p: V3, lean = 0) {
-  placed(g, p, 0, () => {
+  const bar = (y: number, a: number) => { const { put, way } = turned([-0.46, y, 0], 0, 0, a), s = board(g, put([0, 0.035, 0.02]), way(X), way(Y)); bit(g, "wood", ...put([0.46, 0, 0]), 0.92, 0.07, 0.035, 0xe8e4d8, { roll: a }); for (let i = 0; i < 5; i++) s.poly([[0.04 + i * 0.18, -0.034], [0.13 + i * 0.18, -0.034], [0.17 + i * 0.18, 0.034], [0.08 + i * 0.18, 0.034]], 0x1c1c1e, 0.003); };
+  placed(g, p, 0, () => machine(g, 1.3, [snaps([-0.46, 0.775, 0], [0, 0, 1], -OPEN / TAU, () => bar(0.775, OPEN)), turns([0, 0, 0], Y, 0, () => {
     bit(g, "wood", 0, 0, 0, 0.92, 0.7, 0.035, 0x2c2c2e); const f = board(g, [0, 0.35, 0.018]); f.frame(-0.45, -0.34, 0.45, 0.34, 0.012, 0xd8d4c8); f.line([-0.45, 0.08], [0.45, 0.08], 0.01, 0xd8d4c8); f.line([-0.15, 0.08], [-0.15, -0.34], 0.01, 0xd8d4c8); f.line([0.15, 0.08], [0.15, -0.34], 0.01, 0xd8d4c8); const l = luck(p); f.text("MARS OR MOON", 0, 0.2, 0.09, WHITE, { l, thick: 0.012 }); for (const [u, a, b] of [[-0.3, "SCENE", "1"], [0, "TAKE", "47"], [0.3, "ROLL", "9"]] as const) { f.text(a, u, 0.03, 0.045, 0xb8b4a8, { thick: 0.006 }); f.text(b, u, -0.15, 0.2, WHITE, { l, thick: 0.022 }); }
-    for (const [y, a] of [[0.7, 0], [0.775, 0.36]] as const) { const { put, way } = turned([-0.46, y, 0], 0, 0, a), s = board(g, put([0, 0.035, 0.02]), way(X), way(Y)); bit(g, "wood", ...put([0.46, 0.0, 0]).map((v, i) => (i === 1 ? v - 0.0 : v)) as V3, 0.92, 0.07, 0.035, 0xe8e4d8, { roll: a }); for (let i = 0; i < 5; i++) s.poly([[0.04 + i * 0.18, -0.034], [0.13 + i * 0.18, -0.034], [0.17 + i * 0.18, 0.034], [0.08 + i * 0.18, 0.034]], 0x1c1c1e, 0.003); }
+    bar(0.7, 0);
     stick(g, "wood", [0.2, 0.5, -0.02], [0.24, 0.02, -0.26], 0.05, 0.03, 0xb08458);
-  }, { pitch: -lean });
+  })], { cue: "slate_clap" }), { pitch: -lean });
 }
 
 // ---------------------------------------------------------------- the landers
@@ -156,10 +162,10 @@ export function flood(g: Kit, at: V3, h: number, yaw: number, foot: (x: number, 
     }, { pitch: 0.25 });
   }); lead(g, [at[0], at[1] + h - 0.1, at[2]], [at[0] - Math.sin(yaw) * 0.2, at[1] + 0.5, at[2] - Math.cos(yaw) * 0.2], 0.12); lead(g, [at[0] - Math.sin(yaw) * 0.2, at[1] + 0.5, at[2] - Math.cos(yaw) * 0.2], [at[0] - Math.sin(yaw) * 1.6, foot(at[0] - Math.sin(yaw) * 1.6, at[2] - Math.cos(yaw) * 1.6) + 0.015, at[2] - Math.cos(yaw) * 1.6], 0.2, 0.014, 0x2a2a2c, 6);
 }
-/** A helmet with a gold visor, on whatever `p` is. */
-export function helmet(g: Kit, p: V3, yaw: number, tint: number) { const f = turned(p, yaw).put, c = rgb(tint); lathe(g, "paint", p, [[0.15, 0], [0.17, 0.02], [0.17, 0.05], [0.13, 0.06]], { seg: 14, tint: STEEL }); lump(g, "paint", f([0, 0.2, 0]), [0.17, 0.18, 0.18], () => c, { seg: 14, rows: 6, whole: true, yaw }); lump(g, "pane", f([0, 0.2, 0.05]), [0.14, 0.13, 0.155], () => [9, 5.4, 1.6], { seg: 14, rows: 5, whole: true, yaw }); for (const s of [-1, 1]) lathe(g, "paint", f([s * 0.16, 0.2, 0]), [[0.045, 0], [0.045, 0.03], [0, 0.035]], { seg: 8, yaw, roll: (-s * Math.PI) / 2, tint: 0x6a6e70 }); }
+/** A helmet with a gold visor, on whatever `p` is, until somebody shoots it off. */
+export function helmet(k: Kit, p: V3, yaw: number, tint: number) { loose(k, "hat", (g) => { const f = turned(p, yaw).put, c = rgb(tint); lathe(g, "paint", p, [[0.15, 0], [0.17, 0.02], [0.17, 0.05], [0.13, 0.06]], { seg: 14, tint: STEEL }); lump(g, "paint", f([0, 0.2, 0]), [0.17, 0.18, 0.18], () => c, { seg: 14, rows: 6, whole: true, yaw }); lump(g, "pane", f([0, 0.2, 0.05]), [0.14, 0.13, 0.155], () => [9, 5.4, 1.6], { seg: 14, rows: 5, whole: true, yaw }); for (const s of [-1, 1]) lathe(g, "paint", f([s * 0.16, 0.2, 0]), [[0.045, 0], [0.045, 0.03], [0, 0.035]], { seg: 8, yaw, roll: (-s * Math.PI) / 2, tint: 0x6a6e70 }); }); }
 /** A spacesuit pegged out by its shoulders. `p` is on the line, and it hangs 1.5 m. */
-export function suit(g: Kit, p: V3, n: number) {
+export function suit(g: Kit, p: V3, n: number) { hung(g, [p[0], p[1] + 0.09, p[2]], () => {
   const l = luck(p, 9), moon = g.mirrored, c = rgb(moon ? (n === 1 ? 0xe8a8b0 : 0xe8e8e4) : 0xd8703a), dark = by(c, 0.62), sway = l(-0.08, 0.08), P = (x: number, y: number, z = 0): V3 => [p[0] + x + sway * y * -0.4, p[1] + y, p[2] + z + 0.05 * Math.sin(y * 3 + n)], fold = (i: number, j: number): V3 => by(c, 0.78 + 0.3 * hash(i, j + n)), accent = moon ? TEAL : 0xf0e4cc;
   const ring = (y: number, w: number, d: number, dx = 0): V3[] => Array.from({ length: 10 }, (_, i): V3 => { const a = (-i / 10) * TAU, q = 1 + 0.12 * (noise(i * 0.9 + n * 7, y * 5) - 0.5); return P(dx + Math.cos(a) * w * q, y, Math.sin(a) * d * q); });
   loft(g, "cloth", [ring(0.0, 0.17, 0.07), ring(-0.05, 0.27, 0.12), ring(-0.22, 0.25, 0.15), ring(-0.45, 0.22, 0.12), ring(-0.62, 0.25, 0.14), ring(-0.72, 0.2, 0.1)], { ...out, crease: 0.3, tint: fold });
@@ -168,13 +174,13 @@ export function suit(g: Kit, p: V3, n: number) {
   // the collar that the helmet clips to, a chest box with a hose, a badge, and the pegs
   lathe(g, "paint", P(0, 0.0), [[0.125, 0], [0.14, 0.01], [0.14, 0.05], [0.12, 0.055], [0.11, 0.0]], { seg: 12, tint: STEEL }); for (const s of [-1, 1]) for (const e of [-0.008, 0.008]) stick(g, "woodLight", P(s * 0.2, 0.09, e), P(s * 0.2, -0.05, e * 2), 0.018, 0.01, 0xe0b880); for (const s of [-1, 1]) stick(g, "tyre", P(s * 0.2, 0.09), P(s * 0.15, 0.01), 0.012, 0.012, 0x4a4a4a);
   bit(g, "paint", ...P(0, -0.4, 0.17), 0.24, 0.18, 0.09, moon ? 0xd0d4d4 : 0xe0d0b8, { bevel: 0.015 }); const f = board(g, P(0, -0.31, 0.215)); f.disc(-0.06, 0.03, 0.03, 0x1c1e20, 0.004, 8); f.disc(0.02, 0.03, 0.018, 0xb82a20, 0.004, 7); f.disc(0.07, 0.03, 0.018, 0xe0b040, 0.004, 7); f.rect(-0.09, -0.06, 0.09, -0.025, accent === TEAL ? TEAL : ORANGE, 0.004); pipe(g, "tyre", [P(0.12, -0.32, 0.17), P(0.24, -0.42, 0.18), P(0.2, -0.56, 0.12)], 0.018, 0x6a6a6a, 5); void dark;
-}
+}, { light: true, yoke: [1, 0], weight: 0.6, cry: ["hit_cloth", 0.6] }); }
 /** A tin of paint somebody left where they stopped. */
-export function tin(g: Kit, p: V3, tint: number) {
+export function tin(k: Kit, p: V3, tint: number) { loose(k, { ...LOOSE.sand, dust: { n: 3, hex: tint }, off: ["can_clank", 0.9] }, (g) => {
   const l = luck(p, 4), c = rgb(tint), d = rgb(0xb0b4b6), paper = rgb(0xe0dccc), a = l(0, TAU); lathe(g, "paint", p, [[0.165, 0], [0.172, 0.012], [0.163, 0.03], [0.163, 0.07], [0.163, 0.07], [0.163, 0.25], [0.163, 0.25], [0.163, 0.325], [0.175, 0.34], [0.175, 0.36], [0.15, 0.36], [0.146, 0.31], [0, 0.31]], { seg: 14, yaw: a, tint: (u, j) => (j > 10 ? c : j > 6 && hash(Math.round(u * 14), 5) > 0.55 ? c : j === 4 || j === 5 ? (u > 0.25 && u < 0.6 ? c : paper) : d) });
   const f = turned(p, a).put; pipe(g, "paint", [f([0.17, 0.3, 0]), f([0.2, 0.2, 0.1]), f([0.12, 0.14, 0.2]), f([-0.12, 0.14, 0.2]), f([-0.2, 0.2, 0.1]), f([-0.17, 0.3, 0])], 0.006, 0x8a8e90, 4);
   if (!l.one(3)) { const h = turned([p[0], p[1] + 0.365, p[2]], a + 0.8).put; stick(g, "wood", h([-0.26, 0.018, 0.02]), h([0.06, 0.012, 0.02]), 0.03, 0.016, 0xc89868); stick(g, "paint", h([0.06, 0.012, 0.02]), h([0.13, 0.012, 0.02]), 0.055, 0.02, STEEL); stick(g, "cloth", h([0.13, 0.012, 0.02]), h([0.24, 0.0, 0.02]), 0.055, 0.022, tint); }
-}
+}); }
 /** Four sun panels on a frame, tipped to the sun, seen from both sides. In its own place: the middle is 0.8 m up. */
 export function solar(g: Kit) {
   const P = 0.5, c = Math.cos(P), s = Math.sin(P), l = luck([0, 0, 0], 3), f = board(g, [0, 0.8, 0], X, [0, s, -c]), b = board(g, [0, 0.78, 0], [-1, 0, 0], [0, s, -c]);
