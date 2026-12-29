@@ -43,8 +43,8 @@ export function rolled(f: Face, u: number, ground: number, w: number, ink: Ink |
   if (ink) { const c = INK[ink], a = Math.min(X * 0.93, 1.25), h = (a * 2 * c[3]) / c[2]; /* on a band of the shop's colour, or it's lost among the slats */ daubs.picture(s, [-X, X, 1.2, 1.36 + h], z + 0.0004, INK.blob, { tint: shade(tint, 0.5), lit: 0.85, at: cut(0.45, 0.55, 0.45, 0.55) }); daubs.picture(s, [-a, a, 1.28, 1.28 + h], z + 0.001, c, { lit: 0.95 }); }
   if (o.low) { const c = INK[o.low], a = 0.42; daubs.picture(moved(s, [l(-0.4, 0.4), 0, 0], 0, 0, l(-0.08, 0.08)), [-a, a, 0.55, 0.55 + (a * 2 * c[3]) / c[2]], z + 0.001, c, { tint: 0x2a2436, lit: 0.8 }); }
   daubs.picture(s, [-X, X, 0.04, 0.6], z + 0.0005, INK.streak, { tint: 0x2a1810, lit: 0.45, at: [[0, 1], [1, 1], [1, 0], [0, 0]] }); crate(s, [-X, X, 0.02, 0.11, 0.1, 0.16], 0x5a585e, { show: "ft", cell: ART.metal, foot: 0.7 });
-  for (const e of [-1, 1]) bar(s, [[e * X * 0.4 - 0.08, 0.2, 0.128], [e * X * 0.4 - 0.08, 0.2, 0.165], [e * X * 0.4 + 0.08, 0.2, 0.165], [e * X * 0.4 + 0.08, 0.2, 0.128]], 0.009, { seg: 5, tint: 0x8a8a90, cell: ART.metal });
-  { const p = moved(s, [0, 0.075, 0.165]); crate(p, [-0.035, 0.035, -0.045, 0.015, 0, 0.026], BRASS, { show: "flrtu", cell: ART.brass, foot: 0.8 }); bar(p, [[-0.02, 0.012, 0.013], [-0.018, 0.05, 0.013], [0.018, 0.05, 0.013], [0.02, 0.012, 0.013]], 0.006, { seg: 5, tint: 0xb8b8bc, cell: ART.metal }); }
+  for (const e of [-1, 1]) bar(s, Array.from({ length: 7 }, (_, i): V3 => [e * X * 0.4 - Math.cos((i / 6) * Math.PI) * 0.08, 0.2, 0.128 + Math.sin((i / 6) * Math.PI) * 0.04]), 0.009, { seg: 5, tint: 0x8a8a90, cell: ART.metal });
+  { const p = moved(s, [0, 0.075, 0.165]); crate(p, [-0.035, 0.035, -0.045, 0.015, 0, 0.026], BRASS, { show: "flrtu", cell: ART.brass, foot: 0.8 }); bar(p, Array.from({ length: 7 }, (_, i): V3 => [-Math.cos((i / 6) * Math.PI) * 0.02, 0.012 + Math.sin((i / 6) * Math.PI) * 0.04, 0.013]), 0.006, { seg: 5, tint: 0xb8b8bc, cell: ART.metal }); }
 }
 
 /** Glazed tiles along the foot of a wall from `a` to `b`, with a border and a rail. A few have gone. */
