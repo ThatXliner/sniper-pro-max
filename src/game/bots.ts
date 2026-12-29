@@ -4,7 +4,7 @@ import { below, type MapDef, type Post } from "../world/kit";
 import { noTags, segSeg, type Actor, type Hit, type Person } from "./actor";
 import { Credit } from "./credit";
 import type { Bullets } from "./bullets";
-import { choose, drillOf, scoped, snipersFor, type Drill } from "./arsenal";
+import { choose, drillOf, scoped, type Drill } from "./arsenal";
 import { allows, ruled, strike, type Rules } from "../net/rules";
 import { FINAL, NADES, aims, blastAt, drawTime, fightOf, fitted, holdover, manual, picture, rapid, unscopes, weaponOf, RIFLES, VIEW, type BotSkill, type Held, type Legs, type NadeId, type Physics, type Rifle } from "./config";
 import { Focus, Past } from "./focus";
@@ -220,7 +220,7 @@ export class Squad implements Cast {
     const n = this.nav.nearest(b.home?.at ?? best); if (n < 0) return;
     b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.life++; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.focus.reset(this.wide); b.flinch = 0; b.blind = -9; b.flee = null; b.steady = Math.random() < this.skill.steady;
     b.wound = b.felt = b.mind = b.burnt = b.lost = null; b.spot.clear(); b.quarry = undefined; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.cook = null; b.manner = new Manner();
-    const was = b.held; b.wear(choose({ allow: this.room ? (id) => allows(this.room!, id) : undefined, snipers: this.bots.filter((o) => o !== b && o.alive && o.team === b.team && scoped(o.held)).length, most: snipersFor(this.bots.filter((o) => o.team === b.team).length), last: b.life > 1 ? was : null, push: !!this.hot(b) && Math.random() < 0.5 })); if (b.held !== was || b.life === 1) this.hooks.arm(b);
+    const was = b.held; b.wear(choose({ allow: this.room ? (id) => allows(this.room!, id) : undefined, last: b.life > 1 ? was : null })); if (b.held !== was || b.life === 1) this.hooks.arm(b);
     b.yaw = b.home?.yaw ?? (b.team === 1 ? Math.PI : 0); b.pitch = 0; b.brain = { do: "think" }; b.feet!.place(b.pos, b.yaw); b.rig.setVisible(true);
   }
 

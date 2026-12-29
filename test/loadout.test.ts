@@ -147,7 +147,7 @@ test("someone else's Mosin with a side dot and a quick mag arrives without them"
 });
 test("a bot never carries a Mosin with a part it refuses", () => {
   let seed = 1; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 4000; i++) { const h = choose({ snipers: 0, rand }); if (h.id === "mosin") expect(Object.values(h.parts).filter((id) => refused.includes(id!))).toEqual([]); }
+  for (let i = 0; i < 4000; i++) { const h = choose({ rand }); if (h.id === "mosin") expect(Object.values(h.parts).filter((id) => refused.includes(id!))).toEqual([]); }
 });
 
 const irons = PARTS.find((p) => p.id === "irons")!;

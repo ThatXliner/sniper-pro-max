@@ -119,7 +119,7 @@ test("its smoke clears by itself and uses none of the slots grenades do", () => 
   powder.puff(new THREE.Vector3(0, 1.5, -1), new THREE.Vector3(0, 0, -1)); for (let i = 0; i < 30; i++) powder.update(1 / 60); expect(powder.hides(near, far)).toBe(true); expect(powder.hides(near, new THREE.Vector3(20, 1.6, 0))).toBe(false); expect(slots.slice(0, 6).every((s) => s.w === 0)).toBe(true);
   for (let i = 0; i < 360; i++) powder.update(1 / 60); expect(powder.hides(near, far)).toBe(false); expect(slots.every((s) => s.w === 0)).toBe(true);
 });
-test("bots never carry one", () => { for (let i = 0; i < 3000; i++) expect(choose({ snipers: 0 }).id).not.toBe("musket"); });
+test("bots never carry one", () => { for (let i = 0; i < 3000; i++) expect(choose().id).not.toBe("musket"); });
 test("others can see it, and a server lets it do no more than it does", () => { expect(weaponOf("musket")).toBe(musket); expect([MOST["Brown Bess"], MOST.Ramrod, MOST.Bayonet]).toEqual([300, 300, 240]); });
 test("it has a model, a picture and all its sounds", () => { for (const f of ["models/musket.glb", "ui/musket.webp", ...["shot_musket", "flint", "bite", "prime", "frizzen", "pour", "rod_out", "rod_ram1", "rod_home", "cock", "rod_fly", "rod_land"].map((n) => `audio/${n}.webm`)]) expect(existsSync(`public/${f}`) || f).toBe(true); });
 

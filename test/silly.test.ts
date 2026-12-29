@@ -76,7 +76,7 @@ test("a firework wanders but still goes where it was sent", () => {
 test("the potato cannon goes in slot 1 and the other two in slot 2", () => { expect(RIFLES).toContain(potato); expect(SIDEARMS).not.toContain(potato); for (const r of [paint, firework]) { expect(SIDEARMS).toContain(r); expect(RIFLES).not.toContain(r); } });
 test("nothing fits on them, bots never carry them, and others can see them", () => {
   for (const r of SILLY) { expect(slotsOf(r)).toEqual([]); for (const p of PARTS) expect(fitted(r, { [p.slot]: p.id })).toEqual(r); expect(weaponOf(r.id)).toBe(r); }
-  for (let i = 0; i < 3000; i++) expect(SILLY.map((r) => r.id)).not.toContain(choose({ snipers: 0 }).id);
+  for (let i = 0; i < 3000; i++) expect(SILLY.map((r) => r.id)).not.toContain(choose().id);
 });
 test("they have models, pictures and all their sounds", () => { for (const r of SILLY) for (const f of [`models/${r.id}.glb`, `ui/${r.id}.webp`]) expect(existsSync(`public/${f}`) || f).toBe(true); for (const n of ["shot_potato", "potato_hit1", "potato_hit2", "potato_in", "hairspray", "igniter", "shot_paint1", "shot_paint2", "shot_paint3", "paint_hit1", "paint_hit2", "paint_hit3", "lid_open", "lid_close", "paint_pour", "shot_firework", "whistle", "firework_burst", "rocket_in", "lighter"]) expect(existsSync(`public/audio/${n}.webm`) || n).toBe(true); });
 test("a potato aimed level still lands on the mark at the distance its sight is set for", () => { const at = new THREE.Vector3(0, EYE.y, -potato.zero!), wall = new Kit(); wall.slab("plaster", -5, 5, 0, 4, at.z - 1, at.z); const { ends } = pull({ ...potato }, at, [], wall); expect(Math.abs(ends[0]!.p.y - EYE.y)).toBeLessThan(0.05); expect(zeroLift(potato)).toBeGreaterThan(0); });
