@@ -7,6 +7,8 @@ const part = (move: Part["move"], pivot: V3, axis: V3, by: number, draw: () => v
 type Made = ReturnType<typeof part>;
 /** Goes round `by` times about `axis` through `pivot`. A half turn stays turned. */
 export const turns = (pivot: V3, axis: V3, by: number, draw: () => void, o?: Timing) => part("turn", pivot, axis, by, draw, o);
+/** Shuts with a snap, `by` of the way round `axis` through `pivot`, and eases open again. */
+export const snaps = (pivot: V3, axis: V3, by: number, draw: () => void, o?: Timing) => part("snap", pivot, axis, by, draw, o);
 /** Moves on by `pitch` metres along `axis`, `times` over: slats or stripes that far apart look like a belt that runs. */
 export const slides = (axis: V3, pitch: number, times: number, draw: () => void, o?: Timing) => part("slide", [0, 0, 0], axis, pitch, draw, { ...o, times });
 /** Goes `far` metres along `axis` and stays there: what rides on such a belt. */

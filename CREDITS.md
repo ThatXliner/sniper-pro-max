@@ -73,6 +73,8 @@ Snow, icicles and flowerpots that come off when they're shot are cut from these,
 - [Breaking icicles 4](https://freesound.org/people/AugustSandberg/sounds/677718/) by AugustSandberg: an icicle smashing
 - [Clay Pottery Drop 'n' Break](https://freesound.org/people/Kinoton/sounds/399080/) by Kinoton: a flowerpot
 
+The clapperboard on the film set is [Clapboard sound](https://freesound.org/people/uEffects/sounds/207867/) by uEffects, CC0, only cut and levelled.
+
 The melee weapons are trimmed, filtered and level-matched from these, all at the speed they were recorded. CC0 unless marked:
 
 - [Swinging a Large Knife or Sword](https://freesound.org/people/MoveAwayPodcast/sounds/555732/) by MoveAwayPodcast, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the machete's swing

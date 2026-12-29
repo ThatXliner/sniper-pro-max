@@ -9,12 +9,14 @@ import type { Movers } from "./movers";
 interface Spot { geo: THREE.BufferGeometry; list: ArrayLike<number>; /** every corner of it as it was built */ rest: ArrayLike<number> }
 const smooth = (t: number) => t * t * (3 - 2 * t), clamp = THREE.MathUtils.clamp;
 const M = new THREE.Matrix4(), N = new THREE.Matrix4(), A = new THREE.Vector3();
+/** Seconds the stick of a clapperboard takes to come down. */
+const SNAP = 0.05;
 /** Where one part of a machine is, `age` seconds after it was set going, or null for where it was built. */
 export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs }: Part, age: number | null): THREE.Matrix4 | null {
   const t = age === null ? 0 : clamp((age - wait) / secs, 0, 1); A.set(...axis);
   if (move === "run") { const big = age === null ? 0 : Math.min(1, t * secs * 8, (1 - t) * secs * 8); return big === 1 ? null : M.makeTranslation(x, y, z).multiply(N.makeScale(big, big, big)).multiply(N.makeTranslation(-x, -y, -z)); }
   if (!t || (t === 1 && move !== "shift" && (move !== "turn" || Number.isInteger(by)))) return null;
-  if (move === "turn") return M.makeTranslation(x, y, z).multiply(N.makeRotationAxis(A, smooth(t) * by * Math.PI * 2)).multiply(N.makeTranslation(-x, -y, -z));
+  const s = t * secs, shut = move === "snap" ? (s < SNAP ? (s / SNAP) ** 2 : 1 - smooth(clamp((t - 0.45) / 0.55, 0, 1))) : smooth(t); if (move === "turn" || move === "snap") return M.makeTranslation(x, y, z).multiply(N.makeRotationAxis(A, shut * by * Math.PI * 2)).multiply(N.makeTranslation(-x, -y, -z));
   const far = move === "press" ? by * Math.sin(Math.PI * t) : move === "shift" ? by * smooth(t) : ((smooth(t) * times) % 1) * by; return M.makeTranslation(A.multiplyScalar(far));
 }
 

@@ -1,6 +1,7 @@
 import type { Batch, Hung, Kit } from "../kit";
-import type { SurfaceId } from "../surfaces";
+import { surfaceOf, type SurfaceId } from "../surfaces";
 import type { V3 } from "./forms";
+import { squeeze } from "./hand";
 
 export interface Hang {
   /** what it sounds like when it's hit, over the knock itself. Nothing unless told otherwise */ toll?: Hung["toll"]; pitch?: number;
@@ -8,6 +9,7 @@ export interface Hang {
   /** radians a second it rocks at. What hangs goes by how long it is, and what stands is springy, unless told otherwise */ beat?: number;
   /** which way the bar it hangs from runs, for a sign that only swings to and fro */ yoke?: Hung["yoke"];
   /** it's light enough to stir when somebody runs by */ light?: boolean; /** how fast it dies down: a bell is 0.32, and a thin rod that sings is 0.05 */ dies?: number; /** how loosely it turns about its pivot, from 1 up */ twist?: number;
+  /** what it sounds like when it's hit, over the knock itself, for one that isn't a bell */ cry?: Hung["cry"];
   /** bullets stop on it, or on something plain inside it */ solid?: boolean;
 }
 /**
@@ -18,5 +20,30 @@ export function hung(k: Kit, pivot: V3, draw: () => void, o: Hang = {}) {
   if (k.still) return draw(); const body = new Map<SurfaceId, Batch>(); k.apart(body, draw); let lo = Infinity, hi = -Infinity, out = 0.03;
   for (const { pos } of body.values()) for (let i = 0; i < pos.length; i += 3) { lo = Math.min(lo, pos[i + 1]!); hi = Math.max(hi, pos[i + 1]!); out = Math.max(out, Math.hypot(pos[i]! - pivot[0], pos[i + 2]! - pivot[2])); }
   if (hi < lo) return; const stands = (lo + hi) / 2 > pivot[1], foot = stands ? pivot[1] : lo, tall = Math.max(0.05, hi - foot);
-  k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.yoke ?? null, weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1 } });
+  k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.yoke ?? null, weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false }, cry: o.cry ?? null });
+}
+
+/** Something flat that stands on its foot: everything drawn between two corners of the map. */
+export interface Flat { lo: V3; hi: V3; /** which way it's flat along, for one that only gives to and fro. Left out, it gives all round */ along?: Hung["yoke"]; /** metres its top goes at most */ most?: number; /** how high it is, for one with something thin sticking up out of it */ tall?: number; cry?: Hung["cry"] }
+/**
+ * Lets the flat fronts of a film set wobble when they're hit. Call it once the map is drawn: it takes what lies wholly inside each box out of the map and nails it down along its foot, `lo`'s height.
+ * Feet and bullets go by what was built, which stays put, so keep `most` to a few centimetres. Leaves stay behind: they have a wind of their own.
+ */
+export function flats(k: Kit, list: readonly Flat[]) {
+  if (k.still) return; const bodies = list.map(() => new Map<SurfaceId, Batch>());
+  for (const [s, b] of k.batches) {
+    if (surfaceOf(s).leaf) continue; const { pos, idx } = b, moved = new Map<number, number>(); let w = 0;
+    for (let i = 0; i < idx.length; i += 3) {
+      const n = list.findIndex(({ lo, hi }) => { for (let j = 0; j < 3; j++) { const v = idx[i + j]! * 3; if (pos[v]! < lo[0] || pos[v]! > hi[0] || pos[v + 2]! < lo[2] || pos[v + 2]! > hi[2] || pos[v + 1]! < lo[1] || pos[v + 1]! > hi[1]) return false; } return true; });
+      if (n < 0) { if (w !== i) { idx[w] = idx[i]!; idx[w + 1] = idx[i + 1]!; idx[w + 2] = idx[i + 2]!; } w += 3; continue; }
+      let to = bodies[n]!.get(s); if (!to) bodies[n]!.set(s, (to = { pos: [], nor: [], uv: [], col: [], idx: [], ...(b.fade ? { fade: [] } : {}) }));
+      for (let j = 0; j < 3; j++) { const v = idx[i + j]!; let at = moved.get(v); if (at === undefined) { moved.set(v, (at = to.pos.length / 3)); for (const key of ["pos", "nor", "col"] as const) for (let c = 0; c < 3; c++) to[key].push(b[key][v * 3 + c]!); to.uv.push(b.uv[v * 2]!, b.uv[v * 2 + 1]!); if (b.fade) to.fade!.push(b.fade[v] ?? 2); } to.idx.push(at); }
+    }
+    idx.length = w; if (moved.size && !b.fade) squeeze(b, 0, 0);
+  }
+  list.forEach(({ lo, hi, along, most = 0.05, tall = hi[1] - lo[1], cry }, n) => {
+    const body = bodies[n]!; if (!body.size) return; const mid: V3 = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], lean = most / tall;
+    // a big rifle halfway up takes it nearly as far as it goes, and it's still again in two seconds
+    k.hung.push({ toll: null, pitch: 1, at: mid, outline: [[0.1, 0], [0.1, tall]], solid: true, pivot: [...mid], yoke: along ?? null, weight: 0.12 / lean, most: lean, beat: 16 / Math.sqrt(tall), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: false, dies: 0.16, twist: 1, nailed: true }, cry: cry ?? ["hit_wood", 0.7] });
+  });
 }

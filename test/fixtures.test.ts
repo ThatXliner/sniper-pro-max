@@ -17,7 +17,7 @@ import { Kit, type Batch } from "../src/world/kit";
 import { lightsOf } from "../src/world/lights";
 import { aglow } from "../src/world/parts/hand";
 import { hung } from "../src/world/parts/hung";
-import { button, machine, runs, shifts, slides, turns } from "../src/world/parts/machine";
+import { button, machine, runs, shifts, slides, snaps, turns } from "../src/world/parts/machine";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), OUT = V(0, 0, 1);
 const board = (k: Kit): Board => { const pieces = k.hung.map((h) => h.drawn.body); return { lights: lightsOf(k.batches, pieces), works: k.works, batches: k.batches, hung: pieces }; };
@@ -98,3 +98,8 @@ test("Night Shift's tubes, screens, taps and departures, and Blue Hour's windows
   expect(has(annex, "lampCool") + has(annex, "lens")).toBeGreaterThan(20); expect(has(annex, "drinks")).toBeGreaterThan(20); expect(annex.works.filter((w) => w.parts.some((p) => p.move === "turn")).length).toBe(2); expect(annex.works.filter((w) => w.parts.some((p) => p.move === "run")).length).toBe(4);
   expect(has(roofs, "winWarm")).toBeGreaterThan(50); expect(has(roofs, "neonRose")).toBeGreaterThan(5);
 }, 120000);
+test("a clapperboard claps shut at once, eases open again, and can be clapped again", () => {
+  const k = new Kit(); machine(k, 1.3, [snaps([0, 1, 0], [0, 0, 1], -0.06, () => k.box("wood", 0.5, 1, 0, 1, 0.07, 0.03, { solid: false }))], { cue: "slate_clap" }); const { b, fit, now } = draw(k), heard: string[] = [], f = new Fixtures(b, null, (cue) => heard.push(cue)), open = now(); const at = (secs: number) => { f.update(secs); fit.show(f); return now(); };
+  const hit = () => f.strike(b.lights.length, V(0.5, 1, 0), OUT); hit(); const shut = at(0.06); expect(shut).not.toBe(open); expect(at(0.3)).toBe(shut); const half = at(0.6); expect(half).not.toBe(shut); expect(half).not.toBe(open); expect(at(1)).toBe(open); hit(); expect(at(0.06)).toBe(shut); expect(heard).toEqual(["slate_clap", "slate_clap"]);
+  f.clear(); fit.show(f); expect(now()).toBe(open);
+});

@@ -9,7 +9,7 @@ type Drawn = { pos: ArrayLike<number>; idx: ArrayLike<number> };
 /** Everything on a map that a hit switches off or on: its lights first, then its machines. */
 export interface Board { lights: readonly Light[]; works: readonly Work[]; /** what the lights that stand still are drawn with, and what each that hangs is */ batches: ReadonlyMap<SurfaceId, Drawn>; hung: readonly ReadonlyMap<SurfaceId, Batch>[] }
 /** What it sounds like, how loud, and where. */
-export type Noise = (cue: "tube_click" | "bottle_break" | "can_clank", at: THREE.Vector3, gain: number) => void;
+export type Noise = (cue: "tube_click" | "bottle_break" | "can_clank" | "slate_clap", at: THREE.Vector3, gain: number) => void;
 /** A hit on something: where, which way that side faces, and how long ago. */
 export interface Hit { point: THREE.Vector3; out: THREE.Vector3; age: number }
 

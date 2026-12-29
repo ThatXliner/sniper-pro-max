@@ -26,16 +26,17 @@ export interface Bell {
 
 /** Something light that hangs from its pivot, or stands on it like an aerial, and swings when it's hit: a lamp on its flex, a shop sign, a planet on its axle. It's a bell that's drawn together with all the others like it, and met just where it's drawn. `src/world/parts/hung.ts` makes them. */
 export interface Hung extends Omit<Bell, "toll"> {
-  toll: Toll | null; sway: { /** it stirs when somebody runs by */ light: boolean; /** how fast it dies down, where a bell is 0.32 */ dies: number; /** how loosely it turns about its pivot, from 1 up */ twist: number };
+  toll: Toll | null; sway: { /** it stirs when somebody runs by */ light: boolean; /** how fast it dies down, where a bell is 0.32 */ dies: number; /** how loosely it turns about its pivot, from 1 up */ twist: number; /** it's a flat, nailed down along its foot: the top gives and the foot stays, and it never turns. A mark stays on it, since it moves so little */ nailed: boolean };
+  /** what it sounds like when it's hit, over the knock itself, for one that isn't a bell */ cry: Cry | null;
 }
 
 /**
  * How one part of a machine moves once it has been set going. All of it follows from the seconds since, so it can be put at any moment without playing up to it.
- * `turn` goes round `by` times, and ends as it began if that's a whole number. `slide` moves on by `by` metres `times` over, for a belt that looks the same one slat on. `shift` goes `by` metres and stays there, like what lies on the belt. `press` goes in by `by` metres and comes back out. `run` is only there while the machine runs, and grows from its pivot.
+ * `turn` goes round `by` times, and ends as it began if that's a whole number. `slide` moves on by `by` metres `times` over, for a belt that looks the same one slat on. `shift` goes `by` metres and stays there, like what lies on the belt. `press` goes in by `by` metres and comes back out. `snap` turns by `by` in a twentieth of a second, stays there, and eases open again, like the stick of a clapperboard. `run` is only there while the machine runs, and grows from its pivot.
  */
-export interface Part { move: "turn" | "slide" | "shift" | "press" | "run"; pivot: V3; axis: V3; by: number; times: number; /** seconds before it starts, and how long it takes */ wait: number; secs: number; drawn: Map<SurfaceId, Batch> }
+export interface Part { move: "turn" | "snap" | "slide" | "shift" | "press" | "run"; pivot: V3; axis: V3; by: number; times: number; /** seconds before it starts, and how long it takes */ wait: number; secs: number; drawn: Map<SurfaceId, Batch> }
 /** Something with a switch: a hit on its switch, or on any of it when it has none, sets it going for a while. */
-export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | null }
+export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | "slate_clap" | null }
 
 /** Something that stands behind a pane and can be knocked over: a can on a shelf. */
 export interface Good {
@@ -60,6 +61,7 @@ export interface LooseKind {
   /** the puff that goes with it: how much, and what colour */ dust?: { n: number; hex: number };
   /** what stays lying where it lands: a low heap, or the thing itself after a hop or two. Nothing unless told otherwise */ leaves?: "heap" | "whole";
   /** how near another of its sort has to be, in metres, to come along when one goes. Those that do also mind somebody landing hard close by */ shy?: number;
+  /** how fast it's thrown up as it's hit, in m/s, for something light. It goes farther too. Only for one that drops */ pops?: number;
   /** as it comes off, and as it lands */ off?: Cry; land?: Cry;
 }
 /** Something that comes off when it's shot. It's only a picture: feet, bullets and light go by what's in the soup, whether it's still there or not. */
@@ -238,7 +240,7 @@ export class Kit {
       b.at = put(b.at); b.pivot = put(b.pivot); b.outline = b.outline.map(([r, y]) => [r * g, y * g]); if (b.yoke) { const t = turn([b.yoke[0], 0, b.yoke[1]]); b.yoke = [t[0], t[2]]; } if (b.clapper) b.clapper = { pivot: put(b.clapper.pivot), long: b.clapper.long * g };
       drawn([...b.drawn.body.values(), ...b.drawn.clapper.values()]);
     }
-    for (const p of this.works.slice(from.works).flatMap((w) => w.parts)) { p.pivot = put(p.pivot); p.axis = turn(p.axis); if (p.move !== "turn" && p.move !== "run") p.by *= g; drawn(p.drawn.values()); }
+    for (const p of this.works.slice(from.works).flatMap((w) => w.parts)) { p.pivot = put(p.pivot); p.axis = turn(p.axis); if (p.move !== "turn" && p.move !== "snap" && p.move !== "run") p.by *= g; drawn(p.drawn.values()); }
     for (const p of this.panes.slice(from.panes)) {
       p.at = put(p.at); p.right = turn(p.right); p.up = turn(p.up); p.out = turn(p.out); p.half = [p.half[0] * g, p.half[1] * g]; p.deep *= g; for (const q of p.goods) { q.at = put(q.at); q.up = turn(q.up); q.r *= g; q.high *= g; }
       drawn([...p.drawn.glass.values(), ...p.drawn.behind.values()]);

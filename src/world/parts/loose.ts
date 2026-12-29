@@ -12,7 +12,10 @@ export const LOOSE = {
   icicle: { does: "drops", bits: [{ n: 5, size: 0.05, hex: 0xe8f6ff, glass: true }], dust: { n: 2, hex: 0xeaf4ff }, shy: 0.22, off: ["hit_ice", 0.5, 1.25], land: ["icicle_smash", 0.7] },
   tile: { does: "slides", bits: [{ n: 7, size: 0.06, hex: 0xa8583c }], dust: { n: 4, hex: 0xb89078 }, off: ["hit_tile", 0.6], land: ["hit_tile", 1, 0.85] },
   pot: { does: "bursts", bits: [{ n: 13, size: 0.075, hex: 0x8c4a30 }, { n: 7, size: 0.05, hex: 0x4a382c }, { n: 9, size: 0.055, hex: 0x3a5a26 }], dust: { n: 9, hex: 0x5a4434 }, off: ["pot_smash", 1.1] },
-  bottle: { does: "bursts", bits: [{ n: 10, size: 0.03, hex: 0xd8f0e0, glass: true }], off: ["bottle_break", 0.7] },
+  /** sugar glass: a few big flakes, a lot of little ones, and a puff of sugar. `bottled` gives it another colour */ bottle: { does: "bursts", bits: [{ n: 9, size: 0.055, hex: 0xa8d8b8, glass: true }, { n: 18, size: 0.026, hex: 0xa8d8b8, glass: true }, { n: 14, size: 0.012, hex: 0xffffff }], dust: { n: 6, hex: 0xf4faf6 }, off: ["bottle_break", 1] },
+  crockery: { does: "bursts", bits: [{ n: 8, size: 0.035, hex: 0xf0ece4 }, { n: 10, size: 0.016, hex: 0xf0ece4 }], dust: { n: 4, hex: 0xf4f0e8 }, off: ["pot_smash", 0.5, 1.25] },
+  hat: { does: "drops", leaves: "whole", pops: 4.2, off: ["hit_metal", 0.5, 1.25], land: ["hit_metal", 0.45, 1.1] },
+  card: { does: "drops", leaves: "whole", off: ["hit_wood", 0.6, 1.1], land: ["hit_wood", 0.45, 1.2] },
   fruit: { does: "bursts", bits: [{ n: 7, size: 0.028, hex: 0xe8a040 }], dust: { n: 5, hex: 0xf0c070 }, off: ["potato_hit", 0.7, 1.2] },
   coconut: { does: "drops", leaves: "whole", off: ["hit_wood", 0.5, 1.2], land: ["hit_wood", 0.8, 0.85] },
   fish: { does: "drops", leaves: "whole", shy: 0.2, off: ["hit_cloth", 0.5], land: ["potato_hit", 0.6] },
@@ -21,6 +24,9 @@ export const LOOSE = {
   shield: { does: "drops", leaves: "whole", off: ["hit_metal", 0.6], land: ["hit_metal", 1.1, 0.8] },
   balloon: { does: "bursts", bits: [{ n: 5, size: 0.03, hex: 0xd8303a }], off: ["bottle_pop", 1.2] },
 } as const satisfies Record<string, LooseKind>;
+
+/** A bottle of this colour. */
+export const bottled = (hex: number): LooseKind => ({ ...LOOSE.bottle, bits: LOOSE.bottle.bits.map((b) => ("glass" in b ? { ...b, hex } : b)) });
 
 interface Loosely {
   /** for one that slides: which way is down the roof, and how far there is to go from the middle of it until it's over the edge. `either` if it could as well go off the other side */ slope?: { down: V3; far: number; either?: boolean };

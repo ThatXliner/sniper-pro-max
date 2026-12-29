@@ -28,10 +28,12 @@ export class Belfry {
       if (bell.clapper) { const p = bell.clapper.pivot, tongue = this.pose(p, this.inner.set(...p).applyMatrix4(h.body[0]!.matrix).toArray(), s.cx, s.cz, s.turn); for (const m of h.clapper) m.matrixWorld.copy(m.matrix.copy(tongue)); }
     });
     for (let i = this.hung.length, n = 0; i < this.list.length; i++, n++) {
-      const s = all[i]!; if (!s.moving) { this.movers.pose(n, null); continue; } const { pivot, at } = this.list[i]!, down = pivot[1] > at[1] ? 1 : -1; this.movers.pose(n, this.pose(pivot, pivot, s.x * down, s.z * down, s.turn));
+      const s = all[i]!; if (!s.moving) { this.movers.pose(n, null); continue; } const { pivot, at, sway } = this.list[i] as Hung, down = pivot[1] > at[1] ? 1 : -1; this.movers.pose(n, sway.nailed ? this.give(pivot[1], s.x, s.z) : this.pose(pivot, pivot, s.x * down, s.z * down, s.turn));
     }
     this.movers.send(); if (changed) this.recast();
   }
+  /** Pushes a flat over by `x,z` for each metre up from `foot`, where it's nailed down. Turned instead, it would lift off the ground along one side. */
+  private give(foot: number, x: number, z: number) { return this.at.set(1, x, 0, -x * foot, 0, 1, 0, 0, 0, z, 1, -z * foot, 0, 0, 0, 1); }
   /** Turns something about `pivot`, so what hangs under it goes the way of `x,z`, and carries the pivot to `to`. */
   private pose(pivot: readonly number[], to: readonly number[], x: number, z: number, turn: number) {
     const lean = Math.hypot(x, z); this.q.setFromAxisAngle(lean > 1e-9 ? this.axis.set(-z / lean, 0, x / lean) : this.axis.set(1, 0, 0), lean).multiply(this.spin.setFromAxisAngle(UP, turn));

@@ -31,6 +31,6 @@ export class Faces {
     }
     return null;
   }
-  /** Whether a spot is within `pad` metres of any of them. */
-  near(p: THREE.Vector3, pad: number) { return !!this.tree?.bvh.closestPointToPoint(p, this.spot, 0, pad); }
+  /** Whose is nearest to a spot, if any is within `pad` metres of it, or -1. */
+  near(p: THREE.Vector3, pad: number) { const t = this.tree; return t?.bvh.closestPointToPoint(p, this.spot, 0, pad) ? t.who[this.spot.faceIndex]! : -1; }
 }
