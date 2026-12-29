@@ -1,13 +1,13 @@
 import { holdover, type Rifle } from "../game/config";
 import { h } from "./dom";
 
-const W = 640, H = 84, L = 6, R = 58, FAR = 160, MEN = [50, 100, 150], TOP = 9, /** pixels to a metre of height */ TALL = 30, /** middle of a head, in metres off the ground, which is where the crosshair is */ EYE = 1.68;
+const W = 640, H = 84, L = 6, R = 58, FAR = 212, MEN = [50, 100, 150, 200], TOP = 9, /** pixels to a metre of height */ TALL = 30, /** middle of a head, in metres off the ground, which is where the crosshair is */ EYE = 1.68;
 const X = (m: number) => L + (m / FAR) * (W - L - R), Y = (up: number) => TOP + (EYE - up) * TALL, GROUND = Y(0);
 /** Metres below the crosshair at `m`. */
 const low = (r: Rifle, m: number) => Math.tan(holdover(r, m)) * m;
 /** What a shot at the head finds after falling this far. */
 const lands = (d: number) => (d < 0.14 ? "the head" : d < 0.62 ? "the chest" : d < 0.88 ? "the belly" : d < EYE ? "the legs" : "the dirt");
-const cm = (d: number) => (d < 10 ? `${Math.round(d * 100)} cm` : `${Math.round(d)} m`);
+const cm = (d: number) => (d < 1.5 ? `${Math.round(d * 100)} cm` : d < 10 ? `${d.toFixed(1)} m` : `${Math.round(d)} m`);
 const man = (m: number) => `<g class="soft" transform="translate(${X(m)} 0)"><circle cy="${Y(EYE)}" r="3.9"/><rect x="-6.5" y="${Y(1.5)}" width="13" height="${0.68 * TALL}" rx="2.5"/><rect x="-5.6" y="${Y(0.8)}" width="5" height="${0.8 * TALL}" rx="1.2"/><rect x=".6" y="${Y(0.8)}" width="5" height="${0.8 * TALL}" rx="1.2"/></g>`;
 const path = (r: Rifle) => { let p = ""; for (let i = 0; i <= 160; i++) { const m = (i / 160) * FAR, y = Y(EYE - low(r, m)); p += `${p ? "L" : "M"}${X(m).toFixed(1)} ${Math.min(y, GROUND).toFixed(1)}`; if (y >= GROUND) break; } return p; };
 
