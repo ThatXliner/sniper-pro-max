@@ -560,33 +560,45 @@ export class Player {
   static kept = (_x: number) => 1;
   /** Whether the throw is held back to land on the floor you're looking at. Swappable so tools/grapple-sweep.ts can compare. */
   static aiming = true;
+  /** How much of your speed along the ground the aim lets you keep on this release (see thrown). */
+  private keep = 1;
   /** Whether you float off this release (see FLOAT). Not when even no throw would float you past the floor you're looking at: then you drop on it at full weight. */
   private floats = true;
   /** The share `k` of the throw that brings your arc down on the floor or roof you're looking at, not past it. All of it with no floor in view, so a throw at the sky is whole; and it only ever holds back the throw, never what you already had. */
   private aimed(k: number): number {
-    this.floats = true; if (!Player.aiming) return k;
+    this.floats = true; this.keep = 1; if (!Player.aiming) return k;
     const eye = this.eyePos(), look = this.dir(), hit = this.world.cast(eye, look, 150); if (!hit) return k; const spot = hit.point.clone();
     // looking at a wall from below its top, you mean the top: two metres in from the edge, if it's in reach. Then the arc has to clear the lip on the way, not just come down in the right place
     let lip: { far: number; y: number } | null = null;
     if (hit.normal.y < 0.6) { if (Math.abs(hit.normal.y) > 0.4) return k; const flat = new THREE.Vector3(look.x, 0, look.z).normalize(), over = hit.point.clone().addScaledVector(flat, 2); over.y += HOOK_TOP + 1; const top = this.world.cast(over, DOWN, HOOK_TOP + 1.2); if (!top || top.normal.y < 0.6 || top.point.y < hit.point.y + 0.3) return k; spot.copy(top.point); lip = { far: Math.hypot(hit.point.x - this.pos.x, hit.point.z - this.pos.z) - R, y: top.point.y + LIP }; }
     const dx = spot.x - this.pos.x, dz = spot.z - this.pos.z, far = Math.hypot(dx, dz), v = new THREE.Vector3();
-    let g = G * this.gravity * FLOAT; const arc = (j: number) => { v.copy(this.vel); v.y = Math.max(v.y, 0) + POP + LOFT * j; v.addScaledVector(look, FLING * j); if (v.length() > LAUNCH) v.setLength(LAUNCH); return v; };
+    let g = G * this.gravity * FLOAT; const arc = (j: number, keep = 1) => Player.thrown(v.copy(this.vel), look, j, keep);
     // whether your feet are over the lip by the time you reach the wall
-    const clears = (j: number) => { if (!lip) return true; const v = arc(j), along = (v.x * dx + v.z * dz) / (far || 1); if (along <= 0) return false; const t = Math.max(0, lip.far) / along; return this.pos.y + v.y * t - g * t * t / 2 >= lip.y; };
+    const clears = (j: number, keep = 1) => { if (!lip) return true; const v = arc(j, keep), along = (v.x * dx + v.z * dz) / (far || 1); if (along <= 0) return false; const t = Math.max(0, lip.far) / along; return this.pos.y + v.y * t - g * t * t / 2 >= lip.y; };
     // how far past the spot an arc with `j` of the throw comes down, floating as a throw does; one that never comes down to it, or meets the lip first, falls short
-    const past = (j: number) => { if (!clears(j)) return -1; const v = arc(j), disc = v.y * v.y + 2 * g * (this.pos.y - spot.y); return disc < 0 ? -1 : ((v.x * dx + v.z * dz) / (far || 1)) * ((v.y + Math.sqrt(disc)) / g) - far; };
-    if (past(k) <= 0) return k; let j: number;
-    if (past(0) >= 0) { this.floats = false; g = G * this.gravity; j = past(0) >= 0 ? 0 : this.trim(past, k); } else j = this.trim(past, k);
-    // short of the lip, more throw: a landing past the spot can be steered back, one into the wall can't
-    if (clears(j)) return j; if (!clears(k)) return k; let lo = j, hi = k; for (let n = 0; n < 12; n++) { const mid = (lo + hi) / 2; if (clears(mid)) hi = mid; else lo = mid; } return hi;
+    const past = (j: number, keep = 1) => { if (!clears(j, keep)) return -1; const v = arc(j, keep), disc = v.y * v.y + 2 * g * (this.pos.y - spot.y); return disc < 0 ? -1 : ((v.x * dx + v.z * dz) / (far || 1)) * ((v.y + Math.sqrt(disc)) / g) - far; };
+    if (clears(k) && past(k) <= 0) return k; if (past(0) >= 0) { this.floats = false; g = G * this.gravity; }
+    // the most of the throw that comes down on the spot or short of it, over the lip. When none does, keep less of your speed along the ground (see thrown), as much as lands you there: the throw for height, less ground speed for distance, as close under a high lip. Failing all that, the least overshoot that still clears the lip: a landing past the spot can be steered back, one into the wall can't
+    let least = Infinity, over: [number, number] = [k, 1];
+    for (let a = 24; a >= 0; a--) { const keep = a / 24; let best = NaN, next = NaN; for (let n = 0; n <= 24; n++) { const j = k * n / 24; if (!clears(j, keep)) continue; const d = past(j, keep); if (d <= 0) best = j; else { if (Number.isNaN(next) && !Number.isNaN(best)) next = j; if (d < least) { least = d; over = [j, keep]; } } }
+      if (Number.isNaN(best)) continue; this.keep = keep; if (Number.isNaN(next)) return best; for (let n = 0; n < 10; n++) { const mid = (best + next) / 2; if (clears(mid, keep) && past(mid, keep) <= 0) best = mid; else next = mid; } return best; }
+    this.keep = over[1]; return over[0];
   }
 
-  /** The most of `k` whose arc comes down short of the spot or on it. */
-  private trim(past: (j: number) => number, k: number) {
-    let lo = 0, hi = k; for (let n = 0; n < 12; n++) { const mid = (lo + hi) / 2; if (past(mid) > 0) hi = mid; else lo = mid; } return lo;
+  /** The rope ran out at a hook on something you can stand on, a roof, say: you've got there, so the reel's speed carries you only as far as the hook and the hop puts you down on it, not over the ridge and off the far side. */
+  private arrive(to: THREE.Vector3) {
+    const floor = this.world.cast(new THREE.Vector3(to.x, to.y + 0.3, to.z), DOWN, 0.6); if (!floor || floor.normal.y < 0.6) return;
+    const { pos, vel } = this, dx = floor.point.x - pos.x, dz = floor.point.z - pos.z, far = Math.hypot(dx, dz), along = far > 0.01 ? (vel.x * dx + vel.z * dz) / far : 0, flat = Math.hypot(vel.x, vel.z); if (flat < 0.01) return;
+    const g = G * this.gravity * (this.floats ? FLOAT : 1), disc = vel.y * vel.y + 2 * g * (pos.y - floor.point.y); if (disc < 0) return;
+    // what would just reach the hook in the time it takes to come down to it, never more than you had; swung past it already, you stop over it
+    const t = (vel.y + Math.sqrt(disc)) / g, want = far / t, s = along <= 0 ? 0 : along > want ? want / along : 1; if (s < 1) { vel.x *= s; vel.z *= s; }
   }
   /** `end`: the rope ran out rather than you letting go, so only the hop, with nothing earned for the reel. */
-  releaseHook(boost: boolean, end = false) { if (this.move.at !== "hook") return; this.jumps = 1; const share = boost ? Math.min(1, SLING * Math.max(0, this.move.len - 2.1, end ? 0 : this.move.from - this.move.len) / FLING) : 0; if (boost && this.hookTop(this.move.to)) { this.onEvent("unhook", 0); return; } if (boost) { const k = this.aimed(share * Player.kept(Math.min(1, this.vel.length() / LAUNCH))); this.vel.y = Math.max(this.vel.y, 0) + POP + LOFT * k; this.vel.addScaledVector(this.dir(), FLING * k); if (this.vel.length() > LAUNCH) this.vel.setLength(LAUNCH); } this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: this.floats }; this.floats = true; this.onEvent("unhook", share); }
+  /** Your velocity `v` as you let go with `k` of the throw: the hop and LOFT up, FLING along your look, never faster than LAUNCH, and then only `keep` of it along the ground, which is how the aim stops a short rope or a high lip carrying you past where you look. */
+  static thrown(v: THREE.Vector3, look: THREE.Vector3, k: number, keep = 1) {
+    v.y = Math.max(v.y, 0) + POP + LOFT * k; v.addScaledVector(look, FLING * k); if (v.length() > LAUNCH) v.setLength(LAUNCH); v.x *= keep; v.z *= keep; return v;
+  }
+  releaseHook(boost: boolean, end = false) { if (this.move.at !== "hook") return; this.jumps = 1; const share = boost ? Math.min(1, SLING * Math.max(0, this.move.len - 2.1, end ? 0 : this.move.from - this.move.len) / FLING) : 0; if (boost && this.hookTop(this.move.to)) { this.onEvent("unhook", 0); return; } if (boost) { const k = this.aimed(share * Player.kept(Math.min(1, this.vel.length() / LAUNCH))); Player.thrown(this.vel, this.dir(), k, this.keep); this.keep = 1; if (end) this.arrive(this.move.to); } this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: this.floats }; this.floats = true; this.onEvent("unhook", share); }
 
   /** Finds where you'd stand if you went where you're looking, or null when there's no room. The top of a wall means on top of it, the rest of a wall means its foot, and open air means whatever is below. The path is the drop from where you're looking to there. */
   point(range: number): Route | null {

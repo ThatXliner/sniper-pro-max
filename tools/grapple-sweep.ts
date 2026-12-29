@@ -27,7 +27,7 @@ export const TAPERS: Record<string, (x: number) => number> = {
 type Approach = "stand" | "walk" | "sprint" | "jump" | "chain" | "fall";
 const APPROACHES: Approach[] = ["stand", "walk", "sprint", "jump", "chain", "fall"];
 export interface Shot { approach: Approach; dist: number; height: number; depth: number; hook: "face" | "roof"; below: number; side: number; left: number; /** where on the roof you look as you let go, as a share of its depth */ spot: number; seed: number }
-export interface Result { taper: string; /** steered in the air for the middle of the roof after letting go */ steer: boolean; /** the throw held back to land where you look */ aiming: boolean; seed: number; approach: Approach; out: "on" | "short" | "over"; /** rode the rope to its end rather than letting go */ held: boolean; lift: number; past: number }
+export interface Result { taper: string; /** steered in the air for the middle of the roof after letting go */ steer: boolean; /** the throw held back to land where you look */ aiming: boolean; seed: number; approach: Approach; out: "on" | "short" | "over"; /** rode the rope to its end rather than letting go */ held: boolean; lift: number; past: number; /** how far past the spot you looked at you first touched down, short of it if negative */ beyond: number }
 
 /** A seeded generator, so every shard and every taper sees the same releases. */
 const rng = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -56,7 +56,7 @@ export function fire(s: Shot, taper: string, steer = false, aiming = true): Resu
   function land(from: number): Result {
     let lift = 0, g = 20, vy = p.vel.y; if (steer) i.down.clear();
     for (let k = 0; k < 8 / DT && (p.airborne || p.move.at === "mantle"); k++) { if (steer && !held && p.move.at === "air") aimFor(); step(1); if (p.move.at === "air" && p.vel.y < vy) g = g * 0.8 + 0.2 * Math.min(40, (vy - p.vel.y) / DT); vy = p.vel.y; lift = Math.max(lift, p.pos.y - from); }
-    i.down.clear(); step(60); // hands off on touchdown, then a second to settle: a landing too fast for the roof still carries you off its far side
+    const touched = p.pos.x - aim.x; i.down.clear(); step(60); // hands off on touchdown, then a second to settle: a landing too fast for the roof still carries you off its far side
     function aimFor() {
       // where this arc comes down to the roof, from speed and gravity alone: forward if short of the spot, back if past it
       const dx = aim.x - p.pos.x, dz = aim.z - p.pos.z, far = Math.hypot(dx, dz), up = p.pos.y - s.height, disc = p.vel.y * p.vel.y + 2 * g * up; p.yaw = Math.atan2(-dx, -dz);
@@ -64,7 +64,7 @@ export function fire(s: Shot, taper: string, steer = false, aiming = true): Resu
       i.down.delete("forward"); i.down.delete("back"); if (disc < 0 || carry < far - 0.5) i.down.add("forward"); else if (carry > far + 0.5) i.down.add("back");
     }
     const on = p.pos.y > s.height - 0.3 && p.pos.x > -0.1 && p.pos.x < s.depth + 0.1;
-    return { taper, steer, aiming, seed: s.seed, approach: s.approach, out: on ? "on" : p.pos.x >= s.depth ? "over" : "short", held, lift, past: Math.max(0, p.pos.x - s.depth) };
+    return { taper, steer, aiming, seed: s.seed, approach: s.approach, out: on ? "on" : p.pos.x >= s.depth ? "over" : "short", held, lift, past: Math.max(0, p.pos.x - s.depth), beyond: touched };
   }
 }
 
