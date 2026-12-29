@@ -21,10 +21,10 @@ const KEPT = /^\/(audio|bake|models|tex|ui|icons)\//;
 /** How long the page waits on the network before starting from what it has. */
 const PATIENCE = 4000;
 
-/** The one address a public file is kept under, whatever query it was asked for with, so a new build's file replaces the old one's. Null for anything not kept. */
+/** The one address a public file is kept under, so a new build's file replaces the old one's. The version the page asks for wins over this worker's own: a page from a newer build than its worker (the minutes after a deploy) must never be handed the old file. Null for anything not kept. */
 function keyOf(url: URL) {
   if (url.origin !== location.origin || !KEPT.test(url.pathname)) return null;
-  const v = HASHES[url.pathname]; return v ? `${url.pathname}?v=${v}` : null;
+  const v = url.searchParams.get("v") ?? HASHES[url.pathname]; return v ? `${url.pathname}?v=${v}` : null;
 }
 
 sw.addEventListener("install", (e) => e.waitUntil((async () => {
