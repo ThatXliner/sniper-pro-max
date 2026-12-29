@@ -33,7 +33,7 @@ export const loudness = (kick: number) => Math.min(1, Math.sqrt(kick / 0.4));
 
 /** The bells of a map and whatever else hangs in it: what meets them, how they swing and when they ring. Every screen works it out for itself from the rounds it already sees fly. A bell's solid shape stays put while the picture of it swings. */
 export class Bells {
-  readonly state: State[]; private wide: number[]; private live = 0; private now = 0; private left = 0; private bells: number; private faces: Faces; private paths = new Map<number, number[]>(); private seats = new Map<number, number[]>(); private under = new Set<number>(); private wires: Wire[]; /** what hangs from each wire */ private hangers: number[][]; private jolts: Jolt[] = [];
+  readonly state: State[]; private wide: number[]; private live = 0; private now = 0; private left = 0; private bells: number; private faces: Faces; private paths = new Map<number, number[]>(); private seats = new Map<number, number[]>(); private under = new Set<number>(); /** what somebody stood on a frame ago */ private ridden = new Set<number>(); private wires: Wire[]; /** what hangs from each wire */ private hangers: number[][]; private jolts: Jolt[] = [];
   /** @param toll one rings, this loud from 0 to 1 */
   constructor(readonly list: readonly (Bell | Hung)[], private toll: (b: Bell, i: number, loud: number) => void = () => {}) {
     this.state = list.map(still); this.wide = list.map((b) => Math.max(...b.outline.map(([r]) => r))); const first = list.findIndex((b) => "sway" in b); this.bells = first < 0 ? list.length : first;
@@ -43,7 +43,7 @@ export class Bells {
     list.forEach((b, i) => { if (!("sway" in b) || !b.sway.light) return; const [x, , z] = b.at, seen = new Set<number>(); for (const u of [-REACH, 0, REACH]) for (const w of [-REACH, 0, REACH]) seen.add(cell(x + u, z + w)); for (const c of seen) { const all = this.paths.get(c); if (all) all.push(i); else this.paths.set(c, [i]); } });
   }
   get moving() { return this.live > 0 || this.jolts.length > 0; }
-  clear() { this.live = 0; this.jolts = []; for (const s of this.state) Object.assign(s, still()); }
+  clear() { this.live = 0; this.jolts = []; this.ridden.clear(); for (const s of this.state) Object.assign(s, still()); }
 
   /** The first bell between `p` and `reach` metres on, other than the ones in `past`. */
   meet(p: THREE.Vector3, d: THREE.Vector3, reach: number, past?: ReadonlySet<number>): Met | null {
@@ -108,10 +108,10 @@ export class Bells {
   /** Sees who stands on what, once a frame. Whatever somebody lands on or jumps off gives a little and is soon still, and only the ones either side of it notice. `me` is whoever is listening: nobody else hears it. */
   tread(me: Goer, others: readonly Goer[]) {
     if (!this.seats.size) return; const { under } = this; under.clear(); this.sit(me, true); for (const o of others) this.sit(o, false);
-    for (const all of this.seats.values()) for (const i of all) if (this.state[i]!.rider && !under.has(i)) this.board(i, this.gone(i, me, others), false);
+    for (const i of this.ridden) if (!under.has(i)) this.board(i, this.gone(i, me, others), false);
   }
   private sit({ alive, pos, vel }: Goer, mine: boolean) {
-    if (!alive) return; for (const i of this.seats.get(cell(pos.x, pos.z)) ?? []) {
+    if (!alive) return; const near = this.seats.get(cell(pos.x, pos.z)); if (near) for (const i of near) {
       const { at: [x, y, z], half: [w, d] } = (this.list[i] as Hung).seat!; if (Math.abs(pos.y - y) > 0.12 || Math.abs(pos.x - x) > w + EDGE || Math.abs(pos.z - z) > d + EDGE) continue;
       this.under.add(i); if (this.state[i]!.rider) return; const fast = Math.hypot(vel.x, vel.z); this.board(i, fast < RUN ? new THREE.Vector3() : new THREE.Vector3(vel.x, 0, vel.z).multiplyScalar(STEP_ON / Math.max(8, fast)), true); if (mine && fast >= RUN) this.ring(i, 0.4); return;
     }
@@ -123,7 +123,7 @@ export class Bells {
   }
   /** Somebody gets on `i` or off it. `push` is which way that shoves it, as long as it'll lean. */
   board(i: number, push: THREE.Vector3, on: boolean) {
-    const b = this.list[i], s = this.state[i]; if (!b || !s || !("sway" in b)) return; s.rider = +on; const w = beat(b), hard = push.length(); if (!s.moving) { s.moving = true; this.live++; s.soft = 1; }
+    const b = this.list[i], s = this.state[i]; if (!b || !s || !("sway" in b)) return; s.rider = +on; if (on) this.ridden.add(i); else this.ridden.delete(i); const w = beat(b), hard = push.length(); if (!s.moving) { s.moving = true; this.live++; s.soft = 1; }
     if (hard) { s.vx += push.x * w; s.vz += push.z * w; this.settle(b, s); if (b.strung) this.jolt(i, new THREE.Vector3(...b.pivot), push, hard, FEET); }
   }
   /** Somebody goes by. What's light stirs a little when they run under it or come down beside it, without a sound, and is still again a second later. `sees` says whether there's nothing between two points. */
@@ -171,7 +171,7 @@ export class Bells {
 
   /** The bells that are moving or have somebody on them, as rows of numbers, for a clip that starts while one is. The knocks on their way along a wire come after, counted down from -1. */
   save(): number[][] { const rows = this.live || this.seats.size ? this.state.flatMap((s, i) => (s.moving || s.rider ? [[i, ...FIELDS.map((f) => s[f])]] : [])) : []; for (const j of this.jolts) rows.push([-1 - this.wires.indexOf(j.wire), j.at, j.who, j.hard, j.x, j.z, j.far, j.age]); return rows; }
-  load(rows: readonly number[][]) { this.clear(); for (const [i, ...row] of rows) { if (i! < 0) { const wire = this.wires[-1 - i!], [at, who, hard, x, z, far, age] = row as [number, number, number, number, number, number, number]; if (wire) this.jolts.push({ wire, at, who, hard, x, z, far, age }); continue; } const s = this.state[i!]; if (!s) continue; FIELDS.forEach((f, k) => (s[f] = row[k] ?? 0)); s.moving = true; this.live++; } }
+  load(rows: readonly number[][]) { this.clear(); for (const [i, ...row] of rows) { if (i! < 0) { const wire = this.wires[-1 - i!], [at, who, hard, x, z, far, age] = row as [number, number, number, number, number, number, number]; if (wire) this.jolts.push({ wire, at, who, hard, x, z, far, age }); continue; } const s = this.state[i!]; if (!s) continue; FIELDS.forEach((f, k) => (s[f] = row[k] ?? 0)); s.moving = true; this.live++; if (s.rider) this.ridden.add(i!); } }
 }
 const BELL = { dies: 0.32, twist: 1 };
 /** How much of its swing is seen: with somebody on it hardly any, since what they stand on stays put. */
