@@ -256,7 +256,8 @@ export class Menu {
     d.append(this.choice("Graphics", [{ v: "auto", label: "Auto" }, { v: "high", label: "High" }, { v: "medium", label: "Medium" }, { v: "low", label: "Low" }, ...(now === "custom" ? [{ v: "custom" as const, label: "Custom" }] : [])], now, (v) => { if (v === "auto") { s.auto = true; this.game.retune(); } else if (v !== "custom") set({ ...PRESETS[v] }); }, `Auto: tunes itself to your computer, and leaves alone what you pick in Advanced.\nHigh: everything on.\nMedium: a slightly softer picture. A frame takes about ${presetSaves("medium")} less time.\nLow: for laptops on battery. A frame takes about ${presetSaves("low")} less time.${now === "custom" ? "\nCustom: your own mix from Advanced." : ""}`));
     if (s.auto) {
       const { tuned } = this.game; d.append(h("p", "auto", report(tuned)));
-      if (tuned?.saved) d.append(button("link", "Reset auto-tune", () => { this.game.forget(); this.save(); this.click(); this.render(); }));
+      const row = h("div", "tuning"), act = (label: string, f: () => void) => button("link", label, () => { f(); this.save(); this.click(); this.render(); });
+      row.append(act("Bake", () => set({ ...s.graphics })), info("Keeps the graphics as they are now, as your own mix, and turns Auto off.", "Bake")); if (tuned?.saved) row.append(act("Reset auto-tune", () => this.game.forget())); d.append(row);
     }
     const more = button("link", this.advanced ? "Hide advanced" : "Advanced", () => { this.advanced = !this.advanced; this.click(); this.render(); }); more.setAttribute("aria-expanded", String(this.advanced)); d.append(more); if (!this.advanced) return d;
     const first = h("p", "measured", "Costliest first"); first.append(info(measuredOn(), "the costs"));
