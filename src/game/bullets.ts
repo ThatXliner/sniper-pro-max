@@ -4,6 +4,7 @@ import { surfaceOf } from "../world/surfaces";
 import type { Actor, Hit, ShotTags } from "./actor";
 import { kick, type Bells, type Met } from "./bells";
 import type { Fixtures } from "./fixtures";
+import type { Cracks } from "./cracks";
 import type { LooseThings, Touch } from "./loose";
 import { meets, type Crossing, type Sheet } from "./panes";
 import type { Fx } from "./fx";
@@ -63,6 +64,7 @@ export interface BulletHooks {
   /** the bells it can ring, and what to do when one is hit, `hard` as `kick` has it */ bells?: { list: Bells; onBell(m: Met, dir: THREE.Vector3, hard: number): void };
   /** the panes it can go through, whole or broken, and what to do when it does */ panes?: { list: readonly Sheet[]; onPane(c: Crossing, dir: THREE.Vector3, hard: number, from: Actor): void };
   /** the lights it can put out and the switches it can press */ fixtures?: Pick<Fixtures, "meet" | "strike">;
+  /** the thin ice it cracks */ cracks?: Pick<Cracks, "on" | "strike">;
   /** what it can knock off on its way, which has to be gone once `onLoose` has been told */ loose?: { list: LooseThings; onLoose(t: Touch, dir: THREE.Vector3, hard: number): void };
 }
 
@@ -168,11 +170,11 @@ export class Bullets {
       if (wall.block) this.hooks.onBlock?.(wall.block, this.bite(b, wall.point), b.from);
       if (b.gun.bead) { const kept = this.bounce(b, wall, b.gun.bead.bounces); left = (left - reach) * kept; b.travelled += reach; alive = kept > 0; continue; }
       if (t) { b.thrown?.stick(wall.point, b.d, { n: wall.normal, who: null }); return false; }
-      const s = surfaceOf(wall.surface);
+      const s = surfaceOf(wall.surface), thin = !!this.hooks.cracks?.on(wall.point), what = thin ? "ice" : s.impact; if (thin) this.hooks.cracks!.strike(wall.point, kick(b.gun, fade(b.gun, b.start.distanceTo(wall.point)) * through(b.spent, b.gun.power)));
       const debris = b.gun.power >= HEAVY && s.impact === "stone";
-      this.fx.impact(wall.point, wall.normal, s.impact, b.shell ? 0.3 : b.rifle ? Math.min(1.7, 0.6 + b.power * 0.25) : 0.5, debris);
+      this.fx.impact(wall.point, wall.normal, what, b.shell ? 0.3 : b.rifle ? Math.min(1.7, 0.6 + b.power * 0.25) : 0.5, debris);
       // a mark for every pellet, but three knocks are as many as an ear picks out
-      if (!b.shell || b.shell.knocks++ < 3) this.hooks.onImpact(wall.point, s.impact, b.from.human);
+      if (!b.shell || b.shell.knocks++ < 3) this.hooks.onImpact(wall.point, what, b.from.human);
       b.thrown?.stick(wall.point, b.d, { n: wall.normal, who: null }); const back = !b.thrown ? punch(this.world, wall, b.d) : null;
       if (!back || back.cost > b.power) { b.p.copy(wall.point); alive = false; break; }
       b.power -= back.cost; b.spent += back.cost; b.tags = { ...b.tags, walls: b.tags.walls + 1 };

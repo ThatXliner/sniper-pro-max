@@ -354,6 +354,9 @@ out("wall_rise", mix(1.45, (pk(stone), 0, .85), (pk(S(thud, .535, .5)), 0, .7), 
 for i, x in enumerate((stone, S(puddle, .04, .5), chunk)): out(f"hit_ice{i + 1}", pk(flt(x, 90)), -19, 80, o=.08)
 out("wall_break", mix(1.5, (pk(broke), 0, .9), (pk(S(icicles, 2.28, 1.1)), .03, .6), (pk(S(icicles, 5.0, .9)), .35, .35)), -12, o=.4)
 out("wall_melt", mix(1.3, (pk(S(icicles, 7.42, 1.3)), 0, .8), (flt(pk(S(creak, 9.3, 1.2)), 200), .05, .3)), -21, 96, o=.5)
+# thin ice that's been shot, from the same two recordings of ice cracking: cracks running out from the hit, and it giving under somebody's feet
+for i, (a, d) in enumerate(((3.9, .5), (4.45, .75), (2.45, .7)), 1): out(f"ice_crack{i}", pk(flt(S(cracked, a, d), 110)), -18, 80, i=.004, o=.2)
+for i, (a, d) in enumerate(((10.7, .8), (12.95, .65), (15.6, .7)), 1): out(f"ice_creak{i}", pk(flt(S(creak, a, d), 90)), -22, 80, i=.05, o=.25)
 # the .50's reload, at the speed it was recorded: the M82A1's own charging handle, a box magazine going in, and a clunk with some iron behind it
 handle, box, deck, deck2, field = (freesound(n, n // 1000, u, "fifty") for n, u in ((855598, 71257), (855601, 71257), (855597, 71257), (855596, 71257), (169170, 1050391)))
 clunk, iron = head(pk(S(thud, 2.0, .3))), pk(flt(S(load(glob.glob(f"{SRC}musket/391794_*.mp3")[0]), 9.56, .2), 150))

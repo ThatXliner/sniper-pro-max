@@ -62,7 +62,7 @@ Skip's teleport is cut and mixed from these, all CC0:
 
 Shift's wall is cut and mixed from these, all CC0 and all at the speed they were recorded:
 
-- [Ice cracking](https://freesound.org/people/timbreknight/sounds/342546/) by timbreknight, and [ice_cracking_01](https://freesound.org/people/Mooe/sounds/169897/) by Mooe: the wall coming up, and its creak as it melts
+- [Ice cracking](https://freesound.org/people/timbreknight/sounds/342546/) by timbreknight, and [ice_cracking_01](https://freesound.org/people/Mooe/sounds/169897/) by Mooe: the wall coming up, and its creak as it melts. Also thin ice cracking where it's shot, and creaking under your feet
 - [rock hitting icy lake](https://freesound.org/people/ultraaxvii/sounds/591152/) by ultraaxvii, [Ice Piece Drop On Frozen Puddle](https://freesound.org/people/jakubp.jp/sounds/557110/) by jakubp.jp, and [ice break on ice](https://freesound.org/people/itinerantmonk108/sounds/668786/) by itinerantmonk108: bullets hitting it
 - [ICEBrk_Break04](https://freesound.org/people/InMotionAudio/sounds/719973/) by InMotionAudio, and [Breaking icicles 4](https://freesound.org/people/AugustSandberg/sounds/677718/) by AugustSandberg: a part shot down, and the wall going when its time is up
 

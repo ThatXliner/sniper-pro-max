@@ -137,6 +137,8 @@ export interface Wide {
 }
 
 /** What a map's own file says. Its name and blurb are in the catalogue. */
+/** A level sheet of thin ice that shots crack, from one x and z to another, with its top at `y`. `holes` are where there's water instead: x, z and how far across from the middle. Your map draws the ice and holds people up on it, as with any floor. */
+export interface Ice { x: V2; z: V2; y: number; holes?: [x: number, z: number, r: number][] }
 export interface MapPlan {
   id: string;
   /** which recordings play here, and how sound rings in the open and under cover. The bed's own way of ringing unless told otherwise */
@@ -157,6 +159,8 @@ export interface MapPlan {
   water?: "calm" | "rough";
   /** rain from 0 to 1, and which way the wind carries it in m/s along x and z */
   weather?: { rain: number; wind: V2; /** falling snow from 0 to 1, which wets nothing */ snow?: number };
+  /** ice that cracks where it's shot, and creaks under whoever walks on it */
+  ice?: Ice[];
   /** sounds that come from places in the map, over the flat bed */
   ambience?: Emitter[];
   /** things that sway. Each is built around its own pivot at 0,0,0 and hangs down from there. Dressing only. */
