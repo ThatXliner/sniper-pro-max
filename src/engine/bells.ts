@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Batch, Bell, Hung, PropPlacement, Wire } from "../world/kit";
 import type { SurfaceId } from "../world/surfaces";
-import { borne, loosely, rolls, squashed, whipped, type Bells, type Lean } from "../game/bells";
+import { borne, loosely, rolls, squashed, TRAILS, whipped, type Bells, type Lean } from "../game/bells";
 import { LAYER } from "./lighting";
 import type { Movers } from "./movers";
 import { ripple } from "./water";
@@ -9,7 +9,7 @@ import { ripple } from "./water";
 const UP = new THREE.Vector3(0, 1, 0);
 /** Everything a map's bells are drawn with. A still one is part of the map like any other wall, sun shadow and all, and costs nothing. Whatever else hangs comes after the bells in `list`, and is drawn by the `movers` in the same order. */
 export class Belfry {
-  private hung: { bell: Bell; body: THREE.Mesh[]; clapper: THREE.Mesh[]; props: { all: THREE.InstancedMesh; i: number; rest: THREE.Matrix4 }[]; moved: boolean }[]; private at = new THREE.Matrix4(); private turn = new THREE.Matrix4(); private q = new THREE.Quaternion(); private spin = new THREE.Quaternion(); private axis = new THREE.Vector3(); private inner = new THREE.Vector3(); private size = new THREE.Vector3(); private far = new THREE.Vector3(); private back = new THREE.Matrix4(); /** the spots of each wire that something is drawn from, and how far off each is just now */ private wires: { wire: Wire; at: number[]; off: THREE.Vector3[]; moved: boolean }[]; /** where in those each piece that's on a wire begins and ends */ private ends: ([w: number, from: number, to: number] | null)[]; private awake = false; /** counts frames, four at a time */ private beat = 0;
+  private hung: { bell: Bell; body: THREE.Mesh[]; clapper: THREE.Mesh[]; props: { all: THREE.InstancedMesh; i: number; rest: THREE.Matrix4 }[]; moved: boolean }[]; private at = new THREE.Matrix4(); private turn = new THREE.Matrix4(); private q = new THREE.Quaternion(); private spin = new THREE.Quaternion(); private axis = new THREE.Vector3(); private inner = new THREE.Vector3(); private size = new THREE.Vector3(); private far = new THREE.Vector3(); private back = new THREE.Matrix4(); /** the spots of each wire that something is drawn from, and how far off each is just now */ private wires: { wire: Wire; at: number[]; off: THREE.Vector3[]; moved: boolean }[]; /** where in those each piece that's on a wire begins and ends */ private ends: ([w: number, from: number, to: number] | null)[]; private hem = new THREE.Matrix4(); private awake = false; /** counts frames, four at a time */ private beat = 0;
   /** @param recast draws the sun shadows of whatever stands still again */
   constructor(readonly list: readonly (Bell | Hung)[], private movers: Movers, group: THREE.Group, mesh: (id: SurfaceId, b: Batch) => THREE.Mesh, private recast: () => void) {
     ripple([]); const make = (m: Map<SurfaceId, Batch>) => [...m].map(([id, b]) => { const o = mesh(id, b); group.add(o); return o; });
@@ -36,7 +36,7 @@ export class Belfry {
       /* the load itself has as many, and never goes half a millimetre in a frame, so every fourth does */ if (slung) { const load = all[bells.leads(i)]!; if (load.moving && !slung.part && slung.held[0]![1] < 1 && this.movers.at(n) && (n & 3) !== this.beat) continue; this.movers.pose(n, !load.moving ? null : slung.part ? this.pull(this.list[i] as Hung, load) : this.bear(this.list[i] as Hung, load)); continue; }
       if (strung && strung.to > strung.from) { const other = one && wire!.off[ends![2]]!; this.movers.pose(n, other && (up || other.lengthSq() > 1e-9) ? this.dip(pivot, strung.way, one, other) : null); continue; } if (!s.moving && !up) { this.movers.pose(n, null); continue; }
       /* a boat has thousands of corners and rolls slowly, so every other frame does */ if (sway.afloat && this.movers.at(n) && (n & 1) === (this.beat & 1)) continue; if (wheel) { this.movers.pose(n, this.round(pivot, wheel.axis, s.turn)); continue; }
-      const k = loosely(s), down = pivot[1] > at[1] ? k : -k; this.movers.pose(n, sway.nailed ? this.give(pivot[1], s.x, s.z) : this.pose(pivot, up ? this.inner.set(...pivot).addScaledVector(one!, k).toArray() : pivot, s.x * down, s.z * down, s.turn * k));
+      const k = loosely(s), down = pivot[1] > at[1] ? k : -k, to = up ? this.inner.set(pivot[0], pivot[1] + up * k, pivot[2]).toArray() : pivot; if (sway.cloth) { this.hem.copy(this.pose(pivot, to, s.x - s.vx * TRAILS, s.z - s.vz * TRAILS, 0)); this.movers.pose(n, this.pose(pivot, to, s.x, s.z, 0), this.hem); continue; } this.movers.pose(n, sway.nailed ? this.give(pivot[1], s.x, s.z) : this.pose(pivot, to, s.x * down, s.z * down, s.turn * k));
     }
     this.movers.send(); if (changed) this.recast();
   }
@@ -60,6 +60,6 @@ export class Belfry {
   /** Turns something about `pivot`, so what hangs under it goes the way of `x,z`, and carries the pivot to `to`. What's squashed gets lower, and wider to make up for it. */
   private pose(pivot: readonly number[], to: readonly number[], x: number, z: number, turn: number, squash = 0) {
     const lean = Math.hypot(x, z); this.q.setFromAxisAngle(lean > 1e-9 ? this.axis.set(-z / lean, 0, x / lean) : this.axis.set(1, 0, 0), lean).multiply(this.spin.setFromAxisAngle(UP, turn));
-    return this.at.makeTranslation(to[0]!, to[1]!, to[2]!).multiply(this.turn.makeRotationFromQuaternion(this.q)).scale(this.size.set(1 + squash / 2, 1 - squash, 1 + squash / 2)).multiply(this.back.makeTranslation(-pivot[0]!, -pivot[1]!, -pivot[2]!));
+    const m = this.at.makeRotationFromQuaternion(this.q); if (squash) m.scale(this.size.set(1 + squash / 2, 1 - squash, 1 + squash / 2)); const e = m.elements, [a, b, c] = pivot as [number, number, number]; return m.setPosition(to[0]! - e[0]! * a - e[4]! * b - e[8]! * c, to[1]! - e[1]! * a - e[5]! * b - e[9]! * c, to[2]! - e[2]! * a - e[6]! * b - e[10]! * c);
   }
 }

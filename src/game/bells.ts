@@ -32,6 +32,10 @@ const THUD = 0.12, FLOOR = 0.6;
 const FAST = 24, FAR = 30, FEET = 4, DIP = 0.34, BOUNCE = 7.5, RINGS = 0.75, /** metres from where it's held to where it gives all it can */ GIVES = 7, /** how much of a knock the next one on the wire gets */ PASSES = 0.75, /** how many a wire carries at once */ KNOCKS = 6;
 /** Seconds the sound of a tight wire runs along it, seconds between looks at where it has got to, and how much of a knock another wire tied to it gets. */
 const SINGS = 2.1, LEG = 0.15, TIED = 0.7, /** how much further it goes off to the side than straight on */ ASIDE = 1.5;
+/** Metres between two flags that are heard to snap. */
+const FLAPS = 5, /** how fast the air of somebody running by turns a wheel, against how far it would lean a lamp */ NUDGE = 90;
+/** Seconds the hem of a flag is behind the rest of it. */
+export const TRAILS = 0.075;
 /** How rings go over water: metres a second, how many sets of them there can be at once, and how far they roll a boat. */
 export const RIPPLE = { fast: 9, most: 6, roll: 0.05 } as const;
 /** Metres behind the first ring until the water is flat again. */
@@ -54,16 +58,17 @@ export const struck = (all: readonly Hollow[], p: THREE.Vector3) => all.findInde
 
 /** The bells of a map and whatever else hangs in it: what meets them, how they swing and when they ring. Every screen works it out for itself from the rounds it already sees fly. A bell's solid shape stays put while the picture of it swings. */
 export class Bells {
-  readonly state: State[]; /** where the ones that aren't bells begin */ private first: number; /** whether the `i`th is packed away, so that nothing can meet it yet */ stowed: (i: number) => boolean = () => false; private wide: number[]; private live = 0; private now = 0; private left = 0; /** the plain outlines a line can meet: every bell without a shape of its own, and whatever solid thing something else hangs from */ private round: { i: number; at: readonly number[]; outline: Bell["outline"]; wide: number }[]; private faces: Faces; /** the furthest behind what's solid anything here feels a hit */ private deep: number; /** some of them are met just where they are, and not by their outline */ private shaped: boolean; private paths = new Map<number, number[]>(); private seats = new Map<number, number[]>(); private under = new Set<number>(); /** what somebody stood on a frame ago */ private ridden = new Set<number>(); private wires: Wire[]; /** what hangs from each wire */ private hangers: number[][]; /** the tight ones tied to each */ private tied: { wire: Wire; from: number }[][]; /** the corners of each, from its start */ private lines: { far: number; p: THREE.Vector3 }[][]; /** when each last sang, and how loud */ private sang: { at: number; loud: number }[]; private jolts: Jolt[] = []; private ripples: Ripple[] = []; private boats: number[]; private wheels: number[];
+  readonly state: State[]; /** where the ones that aren't bells begin */ private first: number; /** whether the `i`th is packed away, so that nothing can meet it yet */ stowed: (i: number) => boolean = () => false; private wide: number[]; private live = 0; private now = 0; private left = 0; /** the plain outlines a line can meet: every bell without a shape of its own, and whatever solid thing something else hangs from */ private round: { i: number; at: readonly number[]; outline: Bell["outline"]; wide: number }[]; private faces: Faces; /** the furthest behind what's solid anything here feels a hit */ private deep: number; /** some of them are met just where they are, and not by their outline */ private shaped: boolean; private paths = new Map<number, number[]>(); private seats = new Map<number, number[]>(); private under = new Set<number>(); /** what somebody stood on a frame ago */ private ridden = new Set<number>(); private wires: Wire[]; /** what hangs from each wire */ private hangers: number[][]; /** the tight ones tied to each */ private tied: { wire: Wire; from: number }[][]; /** the corners of each, from its start */ private lines: { far: number; p: THREE.Vector3 }[][]; /** when each last sang, and how loud */ private sang: { at: number; loud: number }[]; private jolts: Jolt[] = []; private ripples: Ripple[] = []; private boats: number[]; private wheels: number[]; /** the flags heard as a knock gets to them, one every few metres */ private flaps: Set<number>;
   /** @param toll one rings, this loud from 0 to 1. `noise` is what the rest make as they're hit */
   constructor(readonly list: readonly (Bell | Hung)[], private toll: (b: Bell, i: number, loud: number) => void = () => {}, private noise: (cry: Cry, at: THREE.Vector3, run?: Run) => void = () => {}) {
     this.first = list.findIndex((b) => "sway" in b); this.deep = Math.max(0, ...list.map((b) => b.under ?? 0)); this.state = list.map(still); this.wide = list.map((b) => Math.max(...b.outline.map(([r]) => r)));
     this.round = list.flatMap((b, i) => { const o = "sway" in b ? b.mount : b.hull ? null : b; return o ? [{ i, at: o.at, outline: o.outline, wide: Math.max(...o.outline.map(([r]) => r)) }] : []; });
-    const own = (b: Bell | Hung) => ("sway" in b ? [...b.drawn.body.values()] : b.hull ? [b.hull] : []); this.shaped = list.some((b) => own(b).length); this.faces = new Faces(list, () => list.flatMap((b, i) => own(b).map(({ pos, idx }) => ({ pos, idx, who: () => i })))); this.faces.grow();
+    const own = (b: Bell | Hung) => ("sway" in b && !b.hull ? [...b.drawn.body.values()] : b.hull ? [b.hull] : []); this.shaped = list.some((b) => own(b).length); this.faces = new Faces(list, () => list.flatMap((b, i) => own(b).map(({ pos, idx }) => ({ pos, idx, who: () => i })))); this.faces.grow();
     this.boats = list.flatMap((b, i) => ("sway" in b && b.sway.afloat ? [i] : []));
     this.wheels = list.flatMap((b, i) => (wheelOf(b) ? [i] : [])); this.wires = [...new Set(list.flatMap((b) => ("sway" in b && b.strung ? [b.strung.wire] : [])))]; this.hangers = this.wires.map((w) => list.flatMap((b, i) => ("sway" in b && b.strung?.wire === w && b.most ? [i] : [])));
     this.tied = this.wires.map((w) => this.wires.flatMap((wire) => (wire.taut?.on?.wire === w ? [{ wire, from: wire.taut.on.from }] : []))); this.sang = this.wires.map(() => ({ at: -9, loud: 0 }));
     this.lines = this.wires.map((w) => { const all = list.flatMap((b) => ("sway" in b && b.strung?.wire === w && b.strung.to > b.strung.from ? [b] : [])).sort((a, b) => a.strung!.from - b.strung!.from), end = all.at(-1); return [...all.map((b) => ({ far: b.strung!.from, p: new THREE.Vector3(...b.pivot) })), ...(end ? [{ far: end.strung!.to, p: new THREE.Vector3(...end.pivot).add(S.set(...end.strung!.way)) }] : [])]; });
+    this.flaps = new Set(this.hangers.flatMap((all) => { const heard = new Set<number>(); return all.filter((i) => { const { sway, strung } = list[i] as Hung, n = Math.floor(strung!.from / FLAPS); return !!sway.cloth && !heard.has(n) && !!heard.add(n); }); }));
     list.forEach((b, i) => { if (!("sway" in b) || !b.seat) return; const { at: [x, , z], half: [w, d] } = b.seat; for (let u = Math.floor((x - w - EDGE) / CELL); u <= Math.floor((x + w + EDGE) / CELL); u++) for (let v = Math.floor((z - d - EDGE) / CELL); v <= Math.floor((z + d + EDGE) / CELL); v++) { const c = cell(u * CELL, v * CELL), all = this.seats.get(c); if (all) all.push(i); else this.seats.set(c, [i]); } });
     list.forEach((b, i) => { if (!("sway" in b) || !b.sway.light) return; const [x, , z] = b.at, seen = new Set<number>(), [ux, uz] = b.yoke ?? [0, 0], long = b.yoke ? this.wide[i]! : 0; for (let d = -long; d <= long; d += CELL) for (const u of [-REACH, 0, REACH]) for (const w of [-REACH, 0, REACH]) seen.add(cell(x + ux * d + u, z + uz * d + w)); for (const c of seen) { const all = this.paths.get(c); if (all) all.push(i); else this.paths.set(c, [i]); } });
   }
@@ -97,7 +102,7 @@ export class Bells {
   /** Something knocks bell `i` at a point. `push` is which way, as long as the knock is hard (see `kick`). A bell already swinging takes it on top. */
   strike(i: number, at: THREE.Vector3, push: THREE.Vector3): void {
     const load = this.list[i] && this.leads(i); if (load !== undefined && load !== i) return this.strike(load, at, push);
-    const bell = this.list[i], s = this.state[i]; if (!bell || !s) return; const hard = push.length(); this.ring(i, loudness(hard)); if ("sway" in bell && bell.cry && !(s.moving && s.struck < 0.12)) this.noise([bell.cry[0], bell.cry[1] * loudness(hard), bell.cry[2]], at); if ("sway" in bell && bell.strung) this.pluck(i, bell.strung, at, push, hard); if (wheelOf(bell)) return this.shove(bell, s, at, push); if (!bell.most) return;
+    const bell = this.list[i], s = this.state[i]; if (!bell || !s) return; const hard = push.length(); this.ring(i, loudness(hard)); /* a blast gets to a lot of one wire at once, and that's one knock */ const first = !("sway" in bell && bell.strung) || this.jolt(i, at, push, hard, bell.strung.wire.far ?? FAR); if (first && "sway" in bell && bell.cry && !(s.moving && s.struck < 0.12)) this.noise([bell.cry[0], bell.cry[1] * loudness(hard), bell.cry[2]], at); if (wheelOf(bell)) return this.shove(bell, s, at, push); if (!bell.most) return this.wind(i); if (flag(bell)) { this.stream(bell as Hung, s, push.x, push.z, hard); this.settle(bell, s); s.soft = 0; s.struck = 0; return this.wake(s); }
     // the further from what it hangs on, the more it swings, and off to one side it turns as well
     const [x, y, z] = bell.at, lip = bell.pivot[1] > y ? y : y + bell.outline.at(-1)![1], lever = THREE.MathUtils.clamp((bell.pivot[1] - at.y) / (bell.pivot[1] - lip), 0.2, 1), w = beat(bell), v = (w * lever) / bell.weight, R = bell.outline[0]![0], door = hinged(bell), rocks = "sway" in bell && bell.sway.rocks;
     let vx = push.x * v, vz = push.z * v; if (bell.yoke) { const [ux, uz] = bell.yoke, along = vx * ux + vz * uz; const held = nailed(bell) ? 1 : 0.7; vx -= along * ux * held; vz -= along * uz * held; }
@@ -127,10 +132,12 @@ export class Bells {
   }
 
   // ---- wires ---------------------------------------------------------------
-  /** A round or a blast meets a wire, or something on it. A tight one quivers across itself, sings, and sends some of it on along the one it's tied to. */
+  /** Throws a flag up on the side a knock went, however little of it was across the rope. */
+  private stream(b: Hung, s: State, x: number, z: number, hard: number) { const [ux, uz] = b.yoke!, v = ((x * uz - z * ux < 0 ? -1 : 1) * hard * beat(b)) / b.weight; s.vx += uz * v; s.vz -= ux * v; }
+  /** A round or a blast meets a wire, or something on it. A tight one quivers across itself, sings, and sends some of it on along the one it's tied to. Says whether this is a new one. */
   private pluck(i: number, { wire }: Strung, at: THREE.Vector3, push: THREE.Vector3, hard: number) {
     const { taut } = wire; if (!taut) { this.jolt(i, at, push, hard, FAR); return; } const j = this.jolt(i, at, push, hard, taut.far); if (!j) return; const { on } = taut;
-    if (on?.wire.taut) this.send({ ...j, wire: on.wire, at: on.from, hard: hard * TIED, x: j.x * TIED, y: j.y * TIED, z: j.z * TIED, far: on.wire.taut.far, age: (j.at - wire.holds.at(-1)!) / taut.fast }); this.sing(j, taut);
+    if (on?.wire.taut) this.send({ ...j, wire: on.wire, at: on.from, hard: hard * TIED, x: j.x * TIED, y: j.y * TIED, z: j.z * TIED, far: on.wire.taut.far, age: (j.at - wire.holds.at(-1)!) / taut.fast }) false; this.sing(j, taut); return !same;
   }
   /** What's heard of a knock: it starts where that was, runs to the nearer end, and comes back past it. From a wire that's tied to another it goes on along that one. */
   private sing({ wire, at, hard }: Jolt, taut: Taut) {
@@ -159,8 +166,8 @@ export class Bells {
   }
   /** The same for a slack one, which only goes up and down. */
   heave(wire: Wire, at: number) {
-    let y = 0; for (const j of this.jolts) { if (j.wire !== wire) continue; const d = Math.abs(at - j.at), t = j.age - d / pace(wire); if (t > 0) y -= DIP * Math.tanh(j.hard / 0.2) * Math.exp(-d / j.far - t / RINGS) * Math.sin(BOUNCE * t); } if (!y) return 0;
-    let near = Infinity; for (const h of wire.holds) near = Math.min(near, Math.abs(at - h)); const give = Math.min(1, near / GIVES); return THREE.MathUtils.clamp(y, -DIP, DIP) * give * (2 - give);
+    const { dip = DIP, gives = GIVES } = wire; let y = 0; for (const j of this.jolts) { if (j.wire !== wire) continue; const d = Math.abs(at - j.at), t = j.age - d / pace(wire); if (t > 0) y -= dip * Math.tanh(j.hard / 0.2) * Math.exp(-d / j.far - t / RINGS) * Math.sin(BOUNCE * t); } if (!y) return 0;
+    let near = Infinity; for (const h of wire.holds) near = Math.min(near, Math.abs(at - h)); const give = Math.min(1, near / gives); return THREE.MathUtils.clamp(y, -dip, dip) * give * (2 - give);
   }
   /** One step of every knock. Whatever it gets to in that time swings, away from where it came from. */
   private carry() {
@@ -170,7 +177,8 @@ export class Bells {
       const w = this.wires.indexOf(j.wire), taut = j.wire.taut; if (taut) { const on = this.list[j.who] as Hung; for (const { wire, from } of this.tied[w]!) { const d = Math.abs(from - j.at), a = (j.age - STEP) * taut.fast, hard = j.hard * TIED * Math.exp(-d / j.far); if (d < a || d >= j.age * taut.fast || hard < 0.01 || wire === on.strung!.wire) continue; const L = Math.hypot(j.x, j.z) || 1; more.push({ ...j, wire, at: wire.holds.at(-1)! * 0.7, hard, x: (j.x * hard) / L, y: 0, z: (j.z * hard) / L, far: wire.taut!.far, age: 0 }); } continue; }
       for (const i of this.hangers[w]!) {
         if (i === j.who) continue; const b = this.list[i] as Hung, off = b.strung!.from - j.at, d = Math.abs(off); if (d < was || d >= now) continue; const hard = j.hard * PASSES * Math.exp(-d / j.far); if (hard < 0.004) continue;
-        const s = this.state[i]!, from = (this.list[j.who] as Hung).pivot, x = b.pivot[0] - from[0], z = b.pivot[2] - from[2], L = Math.hypot(x, z) || 1, ux = x / L, uz = z / L, /* the push goes on the way the knock does, so it's as strong both ways along the wire */ back = 2 * Math.min(0, j.x * ux + j.z * uz), w = beat(b), v = (hard * w) / b.weight, h = j.hard || 1; s.vx += (ux * 0.8 + ((j.x - back * ux) / h) * 0.6) * v; s.vz += (uz * 0.8 + ((j.z - back * uz) / h) * 0.6) * v; if (j.far > FEET) s.soft = 0; else if (!s.moving) s.soft = 1;
+        const s = this.state[i]!; if (flag(b)) { this.stream(b, s, j.x, j.z, hard); this.settle(b, s); s.soft = 0; this.wake(s); if (b.cry && this.flaps.has(i)) this.noise([b.cry[0], b.cry[1] * loudness(hard), b.cry[2]], new THREE.Vector3(...b.pivot)); continue; }
+        const from = (this.list[j.who] as Hung).pivot, x = b.pivot[0] - from[0], z = b.pivot[2] - from[2], L = Math.hypot(x, z) || 1, ux = x / L, uz = z / L, /* the push goes on the way the knock does, so it's as strong both ways along the wire */ back = 2 * Math.min(0, j.x * ux + j.z * uz), w = beat(b), v = (hard * w) / b.weight, h = j.hard || 1; s.vx += (ux * 0.8 + ((j.x - back * ux) / h) * 0.6) * v; s.vz += (uz * 0.8 + ((j.z - back * uz) / h) * 0.6) * v; if (j.far > FEET) s.soft = 0; else if (!s.moving) s.soft = 1;
         this.settle(b, s); if (j.far > FEET) this.ring(i, loudness(hard) * 0.5); this.wake(s);
       }
     }
@@ -230,10 +238,10 @@ export class Bells {
     for (const i of by) { if (this.state[i]!.moving || this.stowed(i)) continue; const met = this.pass(i, who); if (!met || met.far > REACH || !sees(met.chest, met.near)) continue; const creak = own && hinged(this.list[i]!); if (creak) this.noise(creak, met.near); this.brush(i, met.along.multiplyScalar(STIR * Math.min(1, Math.sqrt(fast) / 8))); }
   }
   /** The air of somebody going by moves one that hung still. `push` is which way, as long as it'll lean. */
-  brush(i: number, push: THREE.Vector3) { const b = this.list[i], s = this.state[i]; if (!b || !s || s.moving || !b.most) return; const w = beat(b); if (hinged(b)) s.vturn = (b.yoke![1] * push.x - b.yoke![0] * push.z) * w * 1.3; else { s.vx = push.x * w; s.vz = push.z * w; } s.soft = 1; s.moving = true; this.live++; }
+  brush(i: number, push: THREE.Vector3) { const b = this.list[i], s = this.state[i]; if (!b || !s || s.moving || !(b.most || wheels(b))) return; const w = beat(b); if (wheels(b)) s.vturn = Math.sign((b as Hung).sway.spins!) * push.length() * NUDGE; else if (hinged(b)) s.vturn = (b.yoke![1] * push.x - b.yoke![0] * push.z) * w * 1.3; else { s.vx = push.x * w; s.vz = push.z * w; } s.soft = 1; s.moving = true; this.live++; }
   /** Somebody lands hard. What hangs right under that floor feels it. */
   thud(at: THREE.Vector3) {
-    this.list.forEach((b, i) => { if (!("sway" in b) || b.strung?.wire.taut || b.slung || this.stowed(i)) return; const [x, y, z] = b.at, down = at.y - y - b.outline.at(-1)![1], off = new THREE.Vector3(at.x - x, 0, at.z - z), far = off.length(); if (down < 0 || down > FLOOR || far > this.wide[i]!) return; if (far < 0.01) off.x = 1; this.strike(i, new THREE.Vector3(at.x, y, at.z), off.setLength(THUD)); });
+    this.list.forEach((b, i) => { if (!("sway" in b) || b.strung?.wire.taut || b.slung || this.stowed(i) || (b.strung && !b.seat)) return; const [x, y, z] = b.at, down = at.y - y - b.outline.at(-1)![1], off = new THREE.Vector3(at.x - x, 0, at.z - z), far = off.length(); if (down < 0 || down > FLOOR || far > this.wide[i]!) return; if (far < 0.01) off.x = 1; this.strike(i, new THREE.Vector3(at.x, y, at.z), off.setLength(THUD)); });
   }
   /** A grenade goes off. `reaches` says whether anything stands between it and a point. */
   blast(at: THREE.Vector3, hard: number, radius: number, reaches: (p: THREE.Vector3) => boolean) {
@@ -260,7 +268,7 @@ export class Bells {
     const out = s.x * s.vx + s.z * s.vz; let ax = s.x * pull, az = s.z * pull; if (b.yoke) { const [ux, uz] = b.yoke, stiff = (s.x * ux + s.z * uz) * -3 * w * w; ax += ux * stiff; az += uz * stiff; }
     s.vx = (s.vx + ax * STEP) * drag; s.vz = (s.vz + az * STEP) * drag; const v = Math.hypot(s.vx, s.vz), k = v > rub ? 1 - rub / v : 0; s.vx *= k; s.vz *= k; s.x += s.vx * STEP; s.z += s.vz * STEP;
     const load = slungOf(b); if (load) { s.jolted += STEP; if (out > 0 && s.x * s.vx + s.z * s.vz <= 0 && lean > b.most * 0.12 && this.now - s.rung > GROANS) { s.rung = this.now; this.noise([load.groans[0], load.groans[1] * Math.min(1, 0.3 + lean / b.most), load.groans[2]], new THREE.Vector3(...b.at)); } }
-    const wound = "spins" in sway && !!sway.spins, tw = wound ? RUNS : (w * 1.3) / sway.twist; s.vturn = (s.vturn - tw * tw * s.turn * STEP) * Math.exp(wound ? -2 * RUNS * STEP : ((hinged(b) ? -1.1 : -0.5) * w * STEP) / sway.twist); s.turn += s.vturn * STEP; s.struck += STEP; if (s.grip !== rider) { s.grip += (rider - s.grip) * (1 - Math.exp(-STEP / 0.08)); if (Math.abs(s.grip - rider) < 0.002) s.grip = rider; }
+    const wound = "spins" in sway && !!sway.spins, runs = RUNS * (1 + 3 * s.soft), tw = wound ? runs : (w * 1.3) / sway.twist; s.vturn = (s.vturn - tw * tw * s.turn * STEP) * Math.exp(wound ? -2 * runs * STEP : ((hinged(b) ? -1.1 : -0.5) * w * STEP) / sway.twist); s.turn += s.vturn * STEP; s.struck += STEP; if (s.grip !== rider) { s.grip += (rider - s.grip) * (1 - Math.exp(-STEP / 0.08)); if (Math.abs(s.grip - rider) < 0.002) s.grip = rider; }
     if (b.clapper) {
       // it hangs from inside the crown, which is itself on the move
       const wc = Math.sqrt(G / b.clapper.long), hung = Math.max(0, b.pivot[1] - b.clapper.pivot[1]) / b.clapper.long, slow = Math.exp(-0.25 * wc * STEP); s.vcx = (s.vcx - (wc * wc * Math.sin(s.cx) + hung * ax) * STEP) * slow; s.vcz = (s.vcz - (wc * wc * Math.sin(s.cz) + hung * az) * STEP) * slow; s.cx += s.vcx * STEP; s.cz += s.vcz * STEP;
@@ -301,6 +309,9 @@ export function borne(b: Pick<Hung, "pivot" | "yoke">, [[x, y, z], share]: Slung
 export function whipped({ deep, part }: Slung, t: number, s: Lean, to: THREE.Vector3) { const hard = Math.hypot(s.jx, s.jz), far = part![2] * Math.sin(Math.PI * t), sings = hard ? (Math.tanh(hard / 0.25) / hard) * Math.exp(-s.jolted / WHIP) * Math.sin(Math.min(SHARPEST, TWANG / deep) * TAU * s.jolted) : 0; return to.set(far * (s.jx * sings + s.x * 5), 0, far * (s.jz * sings + s.z * 5)); }
 /** How fast clockwork runs down, in 1/s: it's quickest a second or so after it's wound, and creeps for the last few. */
 const RUNS = 0.85, TAU = Math.PI * 2;
+const flag = (b: Bell | Hung) => "sway" in b && !!b.sway.cloth;
+/** It goes round on an axle and does nothing else, like a prayer wheel. */
+const wheels = (b: Bell | Hung) => "sway" in b && !!b.sway.spins && !b.most;
 const BELL = { dies: 0.32, twist: 1 };
 const floats = (b: Bell | Hung) => "sway" in b && !!b.sway.afloat;
 const wheelOf = (b: Bell | Hung) => ("sway" in b ? b.wheel : undefined);

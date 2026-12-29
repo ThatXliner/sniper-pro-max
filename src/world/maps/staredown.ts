@@ -7,13 +7,14 @@ import { boulder, horizon } from "../parts/ground";
 import { item } from "../parts/inside";
 import { column, gateway, lowWall as wallOf } from "../parts/masonry";
 import { instead, luck, near, seen } from "../parts/hand";
+import { hung } from "../parts/hung";
 import { lit } from "../parts/moods";
 import { Plan } from "../parts/plan";
 import { tub } from "../parts/pool";
 import { bridge, catwalk, landing, rail, stairs, takeoff, wallLamp } from "../parts/ways";
 import { barrels, bench, campfire, crate, crates, pallet, stall, tent } from "../parts/yard";
 import { books, dorm, guests, kitchen, order, prayerHall, refectory, sandRoom } from "./staredown/rooms";
-import { bed, bosses, courtRoof, crypt, goats, logs, pebble, planter, relief, rug, shelter, shoulder, spring, striker, thinRope, wheelWall } from "./staredown/outside";
+import { bed, bosses, courtRoof, crypt, goats, logs, pebble, planter, relief, rug, shelter, shoulder, slung, spring, striker, thinRope, wheelWall } from "./staredown/outside";
 import { bunting, clouds, FLAGS, oval, rock, rounded } from "./staredown/rock";
 import { bedroll, cushion, eyes, finial, flame, lamplet, sheetOn, trunk } from "./staredown/temple";
 
@@ -37,7 +38,7 @@ const GOLD = paint("paint", 0xe8b040), JADE = paint("paint", 0x5fa890);
 
 function half(k: Kit) {
   const st = plan.by(WHITE, EARTH), band = plan.by(paint("paint", RED), paint("limewash", 0xfff4e4)), cap = plan.by(GOLD, JADE);
-  island(k); terrace(k); const b = houses(k, st, band, cap); causeway(k, cap); walk(k); thinRope(k, () => ropes(k)); needle(k, cap); yard(k, cap); lines(k); fights(b);
+  island(k); terrace(k); const b = houses(k, st, band, cap); causeway(k, cap); walk(k); ropes(k); needle(k, cap); yard(k, cap); lines(k); fights(b);
 }
 
 // ---------------------------------------------------------------- the rock
@@ -175,7 +176,7 @@ function walk(k: Kit) {
 /** Right: two rope bridges by way of a pillar, and the stones that lead to it from the causeway. */
 const POST: V3 = [36, -2.5, 30], STONES = [[14.3, -0.65], [20.5, -1.25], [26.7, -1.85]] as const;
 function ropes(k: Kit) {
-  rock(k, oval(POST[0], POST[2], 5, 5.2, 2.4), POST[1], { top: "meadow", green: 0xe0dcb8 }); bridge(k, [33, 0, 46.4], [36.4, POST[1], 34.6], { kind: "rope", w: 2.4 }); bridge(k, [35.4, POST[1], 25.3], [33.2, PATH, 10.6], { kind: "rope", w: 2.4 });
+  rock(k, oval(POST[0], POST[2], 5, 5.2, 2.4), POST[1], { top: "meadow", green: 0xe0dcb8 }); slung(k, () => bridge(k, [33, 0, 46.4], [36.4, POST[1], 34.6], { kind: "rope", w: 2.4 })); slung(k, () => bridge(k, [35.4, POST[1], 25.3], [33.2, PATH, 10.6], { kind: "rope", w: 2.4 }));
   for (const [x, y] of STONES) { rock(k, oval(x, 30, 1.85, 1.95, 3.4), y, { rough: 0.35, top: "greyRock", green: 0xe0e4e8 }); for (const e of [-1, 1]) takeoff(k, [x + e * 1.74, 29], [x + e * 1.74, 31], y); } takeoff(k, [POST[0] - 4.8, 29], [POST[0] - 4.8, 31], POST[1]);
   lowWall(k, [33.6, 27.6], [33.6, 32], POST[1], 1.0); boulder(k, [38.6, POST[1], 27.6], 1.1, 1.5); pine(k, [39.4, POST[1], 31.4], { scots: true, h: 7 }); crate(k, [36.4, POST[1], 32.4], 0.95, 0.5); for (const [x, z] of [[31.6, 33.6], [40, 29], [34.2, 26.4]] as const) clump(k, [x, POST[1], z], "straw", 0.8);
 }
@@ -197,7 +198,7 @@ function yard(k: Kit, cap: Paint) {
   unseen(k, () => tub(k, "blocks", [-8, 0, 77.4], [[1.52, 0], [1.52, 0.66], [1.24, 0.66], [1.2, 0.26], [0, 0.26]], 16, 0xccd6e4)); k.box("blocks", -8, 0, 79, 1.2, 1.86, 0.6, { tint: 0xccd6e4, bevel: 0 }); spring(k, -8, 77.4, cap.tint);
   unseen(k, () => { for (let i = 0; i < 12; i++) pole(k, paint("bark", 0xc8a890), [6 + (i % 4) * 0.36, 0.16 + Math.floor(i / 4) * 0.3, 78.4], [6 + (i % 4) * 0.36, 0.16 + Math.floor(i / 4) * 0.3, 80.2], 0.17, true, 8); }); logs(k, 6, 78.4, 80.2, 4); crates(k, [22, 0, 72.6], 0.4, 5); item(k, "hay", 27.4, 0, 70.4, -Math.PI / 2); bench(k, [3, 0, 72], 0); barrels(k, [-13.4, 0, 72.2], 3, true); campfire(k, [15.6, 0, 78]); for (const [x, y] of [[13.8, 0.9], [17, -1.2]] as const) bench(k, [x, 0, 79.4], y);
   // rugs out to air, a tent for whoever walked up here, and the cart that brings the rice
-  for (const [x, z, yaw, ts] of [[-20.4, 74.6, 0.2, [0xb83a30, 0xe8b83c, 0xb83a30]], [-16.6, 77.4, -0.3, [0x2f6f8f, 0xf2e8d4, 0x2f6f8f]], [9.6, 74.4, 0.15, [0x8c3a30, 0xf0dcb8, 0x3f7a4a]]] as const) { const c = Math.cos(yaw), n = Math.sin(yaw), at = (u: number, y: number, v = 0): V3 => [x + c * u + n * v, y, z - n * u + c * v]; for (const e of [-1.3, 1.3]) for (const g of [-0.5, 0.5]) beam(k, paint("wood", 0xb08868), at(e, 0, g), at(e, 1.75, 0), 0.08, 0.08); pole(k, paint("wood", 0xb08868), at(-1.5, 1.72), at(1.5, 1.72), 0.05); seen(k, (d) => { for (const g of [-1, 1]) { const a = at(-g * 1.1, 1.785, g * 0.055), b = at(g * 1.1, 1.785, g * 0.055), foot = at(-g * 1.1, 0.5, g * 0.4); rug(d, a, b, [foot[0] - a[0], foot[1] - a[1], foot[2] - a[2]], [ts[0], ts[1], ts[2] === ts[0] ? 0x2f4f5a : ts[2]], g > 0 ? 0 : 1); } }); }
+  for (const [x, z, yaw, ts] of [[-20.4, 74.6, 0.2, [0xb83a30, 0xe8b83c, 0xb83a30]], [-16.6, 77.4, -0.3, [0x2f6f8f, 0xf2e8d4, 0x2f6f8f]], [9.6, 74.4, 0.15, [0x8c3a30, 0xf0dcb8, 0x3f7a4a]]] as const) { const c = Math.cos(yaw), n = Math.sin(yaw), at = (u: number, y: number, v = 0): V3 => [x + c * u + n * v, y, z - n * u + c * v]; for (const e of [-1.3, 1.3]) for (const g of [-0.5, 0.5]) beam(k, paint("wood", 0xb08868), at(e, 0, g), at(e, 1.75, 0), 0.08, 0.08); pole(k, paint("wood", 0xb08868), at(-1.5, 1.72), at(1.5, 1.72), 0.05); seen(k, (d) => { for (const g of [-1, 1]) { hung(d, at(0, 1.785), () => { const a = at(-g * 1.1, 1.785, g * 0.055), b = at(g * 1.1, 1.785, g * 0.055), foot = at(-g * 1.1, 0.5, g * 0.4); rug(d, a, b, [foot[0] - a[0], foot[1] - a[1], foot[2] - a[2]], [ts[0], ts[1], ts[2] === ts[0] ? 0x2f4f5a : ts[2]], g > 0 ? 0 : 1); }, { yoke: [c, -n], soft: true, most: 0.2, weight: 0.8, cry: ["hit_cloth", 0.6, 0.85] }); } }); }
   tent(k, [-24, 0, 77.6], Math.PI - 0.5, { kind: "bell" }); tent(k, [27.4, 0, 78.4], Math.PI + 0.6, { kind: "ridge", tint: 0xc8643a }); stall(k, [-2.6, 0, 84], Math.PI, { wares: "pots", tints: plan.by([0xb83a30, 0xf2e8d4], [0x4f9a8a, 0xf2e8d4]) }); pallet(k, [16.4, 0, 72.4], 0.3, { n: 2, load: "sacks" }); k.prop("hand_truck", 18, 0, 73, 0.6);
   // a row of each thing that grows this high up, and none of it doing equally well
   for (const [i, z] of [70.6, 72.4, 74.2].entries()) { unseen(k, () => k.slab("soil", -34, -28.6, -0.05, 0.22, z - 0.55, z + 0.55, { bevel: 0.05, tint: 0xd8c0a8 })); bed(k, -34, -28.6, z, 1.1, 0.22); for (let x = -33.6; x < -28.8; x += 0.7) { const l = luck([x, i, z], 38); bush(k, [x + l(-0.09, 0.09), 0.2, z + l(-0.12, 0.12)], { r: l(0.26, 0.41), h: l(0.16, 0.5) * [1, 0.7, 1.25][i]!, cell: "olive", tint: near(l, [0xb8d890, 0x90b8a0, 0xd8c878][i]!, 0.14) }); } }
@@ -209,13 +210,15 @@ function yard(k: Kit, cap: Paint) {
   for (let i = 0; i < 260; i++) { const a = k.rand(0, 6.283), q = k.rand(0.6, 0.96), x = Math.cos(a) * 38 * q, z = 64 + Math.sin(a) * 20 * q; if (z < 52 || (Math.abs(x) < 28.6 && z < 77.4)) continue; clump(k, [x, 0, z], k.pick(["grass", "straw", "grass", "flower"] as const), k.rand(0.5, 0.9), 0xf0e8c8); }
   for (const s of [-1, 1]) { unseen(k, () => k.cyl(cap.surf, s * 4.2, 0, 44.6, 0.42, 0.55, 0.9, 14)); planter(k, [s * 4.2, 0, 44.6]); bush(k, [s * 4.2, 0.85, 44.6], { r: 0.55, tint: 0xd8e8b0 }); }
 }
+/** South's half of the long line, for north's to be tied to at the bell. */
+let over: ReturnType<typeof bunting> | null = null;
 function lines(k: Kit) { thinRope(k, () => strung(k)); }
 function strung(k: Kit) {
   const own = plan.by(FLAGS, [0xf4efe4, 0xe8b83c, 0x4f9a8a, 0xf4efe4, 0xc8643a]); for (const s of [-1, 1]) { bunting(k, [s * 6.6, TOP + 1.7, 55.4], [s > 0 ? 23 : -24.4, 5.9, s > 0 ? 48.4 : 49.6], 1.6, own); bunting(k, [s * 2.4, TOP + 2.6, 60.6], [s * 6.4, TOP + 1.7, 55.6], 0.3, own); } 
   // these two went through a bedroom and across a roof at neck height, so now they come down from the back of the tower
   for (const [a, b, to] of [[[-24.4, 5.9, 49.6], [-16, 5.9, 73.6], [-6.4, TOP + 1.7, 67.8]], [[23, 5.9, 48.4], [28.8, 5.9, 74.6], [6.4, TOP + 1.7, 67.8]]] as [V3, V3, V3][]) instead(k, () => bunting(k, a, b, 1.4, own), (g) => thinRope(g, () => bunting(g, b, to, 1.6, own)));
-  // the long one: roof to bell
-  bunting(k, [0, TOP + 5.6, 62.9], [0.4, 8, 0.6], 7, own, 1.25);
+  // the long one: roof to bell, and on from there to the other roof, so a shot at either end goes over the whole causeway
+  const bell: V3 = [0.4, 8, 0.6]; if (plan.side > 0) over = null; over = bunting(k, [0, TOP + 5.6, 62.9], bell, 7, own, 1.25, over?.(bell));
 }
 
 // ---------------------------------------------------------------- bots
