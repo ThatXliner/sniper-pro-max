@@ -4,7 +4,7 @@ import { surfaceOf } from "../../surfaces";
 import { type Face, type V2, type V3 } from "../../parts/forms";
 import { hoop as roundBar } from "../../parts/round";
 import { lathe } from "../../parts/hand";
-import { machine, turns } from "../../parts/machine";
+import { machine, spins } from "../../parts/machine";
 import { batch, clamp, hash, mix, noise, rgb, smooth, unit } from "../../parts/mesh";
 import { BRASS, OAK } from "./books";
 import { boardOn, fan, hoopBar, moulding, on3, rect, shape, turnOf } from "./joinery";
@@ -95,7 +95,7 @@ export function rings(g: Kit, p: V3) {
 export function standing(g: Kit, p: V3, r: number) {
   const yaw = -Math.atan2(0.92, 0.39), tilt = 23.4 * RAD, R = r + 0.09, side: V3 = [Math.sin(yaw), 0, Math.cos(yaw)], flat: V3 = [Math.cos(yaw), 0, -Math.sin(yaw)];
   // it spins on its own two pins
-  machine(g, 6, [turns(p, [flat[0] * Math.sin(tilt), Math.cos(tilt), flat[2] * Math.sin(tilt)], 3, () => earth(g, p, r, yaw, tilt))], { cue: null });
+  machine(g, 6, [spins(p, [flat[0] * Math.sin(tilt), Math.cos(tilt), flat[2] * Math.sin(tilt)], 3, () => earth(g, p, r, yaw, tilt))], { cue: null });
   hoopBar(g, "wood", (t) => [p[0] + Math.cos(t) * R, p[1], p[2] + Math.sin(t) * R], (t) => [Math.cos(t), 0, Math.sin(t)], () => [0, 1, 0], 0.13, 0.05, 44, OAK); roundBar(g, "enamel", p[0], p[1] + 0.026, p[2], R - 0.045, 0.008, BRASS, 0, TAU, 4);
   const out = (t: number): V3 => [flat[0] * Math.cos(t), Math.sin(t), flat[2] * Math.cos(t)]; hoopBar(g, "enamel", (t) => { const d = out(t); return [p[0] + d[0] * (R - 0.02), p[1] + d[1] * (R - 0.02), p[2] + d[2] * (R - 0.02)]; }, () => side, out, 0.045, 0.028, 48, BRASS);
   for (const e of [-1, 1]) { const d: V3 = [flat[0] * Math.sin(tilt) * e, Math.cos(tilt) * e, flat[2] * Math.sin(tilt) * e]; lathe(g, "enamel", [p[0] + d[0] * (r - 0.01), p[1] + d[1] * (r - 0.01), p[2] + d[2] * (r - 0.01)], [[0.035, 0], [0.02, 0.05], [0.026, 0.09], [0, 0.12]], { seg: 8, yaw, roll: -tilt + (e < 0 ? Math.PI : 0), tint: BRASS }); }

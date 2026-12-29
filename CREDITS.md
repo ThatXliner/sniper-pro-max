@@ -24,7 +24,7 @@ CC0 sound libraries:
 - [Bottle and drink sounds](https://opengameart.org/content/liquid-bottle-drink-set) by qubodup, CC0: the energy drink's cap cracking and hissing, and the swallows (`tools/audio/build.py`)
 - Dirty Weather's rain and sea, from OpenGameArt: [amb_rain_loop_2](https://opengameart.org/content/amb-rain-loop-2), [Rain gutter loop](https://opengameart.org/content/rain-gutter-loop), [Beach ocean waves](https://opengameart.org/content/beach-ocean-waves) by jasinski
 
-- The last half-minute's crackle, CC0 recordings from Freesound: JoelAudio's [ELECTRIC_ZAP_001](https://freesound.org/s/136542/), follytowers' [high-voltage-discharge-1](https://freesound.org/s/415960/) (a tesla coil at Kew) and parabolix's [jacobs ladder from side](https://freesound.org/s/449013/)
+- The last half-minute's crackle, and the zap and discharge of a tram wire that's been hit, CC0 recordings from Freesound: JoelAudio's [ELECTRIC_ZAP_001](https://freesound.org/s/136542/), follytowers' [high-voltage-discharge-1](https://freesound.org/s/415960/) (a tesla coil at Kew) and parabolix's [jacobs ladder from side](https://freesound.org/s/449013/)
 - Positional ambience (fountain, air conditioner, generator, wind, engine room, waves, hull creak, traffic, station hum), all CC0 recordings from Freesound, cut into loops and level-matched by `tools/audio/places.py`: roman_cgr ([415027](https://freesound.org/people/roman_cgr/sounds/415027/), fountain), MATRIXXX_ ([515859](https://freesound.org/people/MATRIXXX_/sounds/515859/), air conditioner), jameswrowles ([516759](https://freesound.org/people/jameswrowles/sounds/516759/), diesel generator), felix.blume ([216892](https://freesound.org/people/felix.blume/sounds/216892/), wind), mrmayo ([74915](https://freesound.org/people/mrmayo/sounds/74915/), ferry engine room), tiennotg ([551436](https://freesound.org/people/tiennotg/sounds/551436/), waves on a hull), ericnorcross81 ([555134](https://freesound.org/people/ericnorcross81/sounds/555134/), barges rubbing), risto_alcinov ([371261](https://freesound.org/people/risto_alcinov/sounds/371261/), distant traffic), kyles ([450899](https://freesound.org/people/kyles/sounds/450899/), metro station hum)
 
 Each map's reverb convolves the world's sounds with real impulse responses from [OpenAIR](https://www.openair.hosting.york.ac.uk/), Audio Lab, University of York, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Trimmed, with the direct sound removed and the tail faded (`tools/fetch-irs.ts`):
@@ -73,6 +73,11 @@ Snow, icicles and flowerpots that come off when they're shot are cut from these,
 - [Breaking icicles 4](https://freesound.org/people/AugustSandberg/sounds/677718/) by AugustSandberg: an icicle smashing
 - [Clay Pottery Drop 'n' Break](https://freesound.org/people/Kinoton/sounds/399080/) by Kinoton: a flowerpot
 
+Final Call's luggage is cut from these, both CC0 and both at the speed they were recorded:
+
+- [Industrial Conveyor Belt](https://freesound.org/people/Kinoton/sounds/519027/) by Kinoton: the baggage belts running
+- [Rolling suitcase 5](https://freesound.org/people/Aurelon/sounds/423702/) by Aurelon: a wheelie bag rolling away
+
 The clapperboard on the film set is [Clapboard sound](https://freesound.org/people/uEffects/sounds/207867/) by uEffects, CC0, only cut and levelled.
 
 The reading room's pages, books and clockwork are recordings from Freesound, all CC0, cut, layered and levelled, at the speed they were recorded:
@@ -81,6 +86,18 @@ The reading room's pages, books and clockwork are recordings from Freesound, all
 - [Falling Book](https://freesound.org/people/JGarc/sounds/427290/) by JGarc: a book landing
 - [clockwork](https://freesound.org/people/ChemiCatz/sounds/586150/) by ChemiCatz and [Clockwork motor](https://freesound.org/people/robindouglasjohnson/sounds/698991/) by robindouglasjohnson: the hanging planets winding up and running down
 - [Small clock fast tick tock](https://freesound.org/people/TRP/sounds/574400/) by TRP: the hall clock racing
+
+The rudders and elevators on Boneyard's old planes creak with these, both CC0 and at the speed they were recorded:
+
+- [Metal Creak 1](https://freesound.org/people/ingudios/sounds/119465/) by ingudios
+- [Creaking Metal Wire of Wooden Gate](https://freesound.org/people/qubodup/sounds/861827/) by qubodup
+
+Block Party's noises are cut from these, all CC0 and all at the speed they were recorded, though a smaller duck plays faster:
+
+- [rubber duck -CsG-](https://freesound.org/people/csaszi/sounds/350917/) by csaszi: every rubber duck you can shoot
+- [Balloon Pop](https://freesound.org/people/Lukeo135/sounds/563197/) by Lukeo135, and [Balloon Pop One](https://freesound.org/people/belanhud/sounds/537897/) by belanhud: the balloons
+- [Arcade Change](https://freesound.org/people/HarryPeeks/sounds/242138/) by HarryPeeks: coins pouring out of a machine
+- [Fire Hydrant Flushing to street](https://freesound.org/people/jdr3productions/sounds/637125/) by jdr3productions: a hydrant going off
 
 The melee weapons are trimmed, filtered and level-matched from these, all at the speed they were recorded. CC0 unless marked:
 
@@ -103,6 +120,7 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [Window break](https://freesound.org/s/648134/) by 5plus5equalspatata, [IMPACT_GLASS_BIG_WINDOW_PANE_SMASH_HAMMER](https://freesound.org/s/155620/) by samueljustice00 and [window breaking](https://freesound.org/s/613879/) by RangoAnimations, all CC0: the glass of a vending machine going
 - [soda_can_full](https://freesound.org/s/829239/) by j1987, CC0: its cans rocking and hitting the ground
 - [Fluorescent Light Clicks](https://freesound.org/s/875944/) by loganzsound, CC0: its light flickering
+- [tram bell.wav](https://freesound.org/s/448366/) by AmazingRolo, CC0: the trams' gongs, rung on a tram in Edinburgh
 - [Percussion on an Old Electric Lantern](https://freesound.org/s/506273/) by f-r-a-g-i-l-e, CC0: the hanging lanterns
 
 ## How bodies move

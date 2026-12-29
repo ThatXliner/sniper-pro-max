@@ -23,7 +23,7 @@ export class Faces {
     made.set(this.of, t); return t === "none" ? null : t;
   }
   /** The first one between `p` and `reach` metres on, from either side, other than the ones in `past`. */
-  cast(p: THREE.Vector3, d: THREE.Vector3, reach: number, past?: ReadonlySet<number>): Touch | null {
+  cast(p: THREE.Vector3, d: THREE.Vector3, reach: number, past?: { has(who: number): boolean }): Touch | null {
     const t = this.tree; if (!t) return null; this.ray.origin.copy(p); this.ray.direction.copy(d);
     for (let near = 0; near < reach; ) {
       const h = t.bvh.raycastFirst(this.ray, THREE.DoubleSide, near, reach); if (!h) return null; const who = t.who[h.faceIndex!]!; if (past?.has(who)) { near = h.distance + 1e-3; continue; }

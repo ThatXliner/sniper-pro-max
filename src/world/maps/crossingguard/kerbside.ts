@@ -3,6 +3,7 @@ import type { Kit } from "../../kit";
 import { IRON, paint, pole, spot, step, type Dir, type Face, type V2, type V3 } from "../../parts/forms";
 import { lathe, luck, near, turned, type Luck } from "../../parts/hand";
 import { poster } from "../../parts/inside";
+import { hung } from "../../parts/hung";
 import { limb, mix, noise, rgb, skin } from "../../parts/mesh";
 import { bird, cup, mug, scrap, write } from "../../parts/odds";
 import { mark, strip } from "../../parts/wear";
@@ -45,8 +46,11 @@ export function hopscotch(g: Kit, x: number, z: number, y: Height) {
 export function lollipop(g: Kit, p: V3, chair: V3, turn: number) {
   const l = luck(p, 4), r = 0.4, top = p[1] + 2.46;
   for (let i = 0; i < 7; i++) pole(g, paint("paint", i % 2 ? 0x24262a : 0xf4efe2), [p[0], p[1] + i * 0.3, p[2]], [p[0], p[1] + (i + 1) * 0.3, p[2]], 0.021, false, 8);
-  for (const s of [-1, 1]) { const lay = (q: number, out: number, t: number, seg = 26) => { const c: V3 = [p[0] + s * out, top, p[2]], ring = Array.from({ length: seg }, (_, i): V3 => { const a = (i / seg) * Math.PI * 2 * s; return [c[0], c[1] + Math.cos(a) * q, c[2] + Math.sin(a) * q]; }); g.poly("paint", ring, [s, 0, 0], ring.map((v): V2 => [v[2], v[1]]), t, false, false); }; lay(r, 0.013, 0x24262a); lay(r - 0.025, 0.0145, 0xf0c838); lay(r - 0.075, 0.016, 0xf8f4ea); const f: Face = { k: g, side: s > 0 ? "x+" : "x-", at: p[0] }; words(f, "STOP", p[2], top + 0.12, 0.2, 0xb8302a, 0.018); put(f, "paint", p[2], top - 0.035, 0.52, 0.045, 0.004, 0x24262a, 0.014); words(f, "CHILDREN", p[2], top - 0.14, 0.095, 0x24262a, 0.018); }
-  lathe(g, "paint", [p[0] - 0.013, top, p[2]], [[r, 0], [r, 0.026]], { seg: 26, roll: -Math.PI / 2, tint: 0x24262a });
+  // a round anywhere on it sends the disc round and round on its pole
+  hung(g, [p[0], p[1] + 1.95, p[2]], () => {
+    for (const s of [-1, 1]) { const lay = (q: number, out: number, t: number, seg = 26) => { const c: V3 = [p[0] + s * out, top, p[2]], ring = Array.from({ length: seg }, (_, i): V3 => { const a = (i / seg) * Math.PI * 2 * s; return [c[0], c[1] + Math.cos(a) * q, c[2] + Math.sin(a) * q]; }); g.poly("paint", ring, [s, 0, 0], ring.map((v): V2 => [v[2], v[1]]), t, false, false); }; lay(r, 0.013, 0x24262a); lay(r - 0.025, 0.0145, 0xf0c838); lay(r - 0.075, 0.016, 0xf8f4ea); const f: Face = { k: g, side: s > 0 ? "x+" : "x-", at: p[0] }; words(f, "STOP", p[2], top + 0.12, 0.2, 0xb8302a, 0.018); put(f, "paint", p[2], top - 0.035, 0.52, 0.045, 0.004, 0x24262a, 0.014); words(f, "CHILDREN", p[2], top - 0.14, 0.095, 0x24262a, 0.018); }
+    lathe(g, "paint", [p[0] - 0.013, top, p[2]], [[r, 0], [r, 0.026]], { seg: 26, roll: -Math.PI / 2, tint: 0x24262a });
+  }, { toll: "cracked", pitch: 1.5, weight: 0.3, most: 0.05, beat: 8, twist: 7 });
   for (const y of [0.35, 0.36]) g.box("paint", p[0], p[1] + y * 6.2, p[2], 0.05, 0.02, 0.09, { solid: false, bevel: 0, tint: 0x8a8c90 }); lathe(g, "blocks", p, [[0.17, 0], [0.16, 0.05], [0.03, 0.07]], { seg: 9, tint: 0xd8d0c4 });
   // the coat over the back of the chair, her cap on the seat, tea, and a bag somebody never came back for
   const { put: at } = turned(chair, turn), coat = (hex: number, a: V2, b: V2, y0: number, y1: number, out: number) => { const c = rgb(hex), n = 6, P = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: 5 }, (_, j): V3 => { const u = mix(a[0], b[0], i / n), t = j / 4; return at([u * (1 + 0.12 * t), mix(y1, y0, t), out * (1 + 0.5 * t) + 0.02 * Math.sin(i * 2.1 + t * 2) * t]); })); skin(g, "cloth", P, { solid: false, soup: false, tint: (i, j) => { const v = 0.8 + 0.35 * noise(i * 1.3, j * 0.9); return [c[0] * v, c[1] * v, c[2] * v]; } }); };

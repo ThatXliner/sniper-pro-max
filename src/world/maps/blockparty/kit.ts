@@ -1,4 +1,5 @@
-import { billows } from "../../parts/hand";
+import { billows, lathe } from "../../parts/hand";
+import { LOOSE, loose } from "../../parts/loose";
 import type { Kit } from "../../kit";
 import { flatRoof, skin as wrap } from "../../parts/buildings";
 import { CREAM, on, opposite, paint, spot, step, STONE, yawOf, type Dir, type Face, type Paint, type Rect, type V3 } from "../../parts/forms";
@@ -129,7 +130,9 @@ export function bunting(k: Kit, a: V3, b: V3, sag: number, cloth = [0xe0483a, 0x
 }
 const string = (k: Kit, a: V3, b: V3) => { const e = 0.008; for (const s of [1, -1]) k.poly("cloth", s > 0 ? [[a[0] - e, a[1], a[2]], [a[0] + e, a[1], a[2]], b] : [b, [a[0] + e, a[1], a[2]], [a[0] - e, a[1], a[2]]], [0, 0, s], [[0, 0], [0.01, 0], [0, 1]], 0xf4ece0, false); };
 /** Balloons on strings, tied to something. */
-export function balloons(k: Kit, p: V3, n = 5) { for (let i = 0; i < n; i++) { const a = i * 2.4, r = 0.18 + i * 0.05, q: V3 = [p[0] + Math.cos(a) * r, p[1] + 1.5 + (i % 3) * 0.3, p[2] + Math.sin(a) * r], c = k.pick([0xe0483a, 0xf0c040, 0x3a90a8, 0xe88ab0, 0x58a060, 0xf4ece0]); string(k, p, [q[0], q[1] - 0.24, q[2]]); ball(k, q, 0.2, c); } }
+export function balloons(k: Kit, p: V3, n = 5) { for (let i = 0; i < n; i++) { const a = i * 2.4, r = 0.18 + i * 0.05, q: V3 = [p[0] + Math.cos(a) * r, p[1] + 1.5 + (i % 3) * 0.3, p[2] + Math.sin(a) * r], c = k.pick([0xe0483a, 0xf0c040, 0x3a90a8, 0xe88ab0, 0x58a060, 0xf4ece0]); const tie: V3 = [q[0], q[1] - 0.24, q[2]]; ghost(k, () => { string(k, p, tie); ball(k, q, 0.2, c); }); loose(k, { ...LOOSE.balloon, bits: [{ ...LOOSE.balloon.bits[0], hex: c }] }, (g) => balloon(g, q, 0.2, c), { tail: (g) => string(g, p, tie) }); } }
+/** Fat at the top, drawn in to a knot. */
+const balloon = (g: Kit, [x, y, z]: V3, r: number, tint: number) => lathe(g, "paint", [x, y, z], [[0.03, -1.32], [0.17, -1.3], [0.06, -1.18], [0.42, -0.86], [0.8, -0.42], [0.99, 0.08], [0.88, 0.6], [0.5, 0.94], [0, 1.06]].map(([a, b]): V2 => [a! * r, b! * r]), { seg: 9, tint });
 /** Something round, for a tenth of a dome, and less than that when it's the size of an egg. */
 export function ball(k: Kit, [x, y, z]: V3, r: number, tint: number, seg = r < 0.12 ? 5 : 8) {
   ghost(k, () => { for (const [r0, r1, a, b] of r < 0.12 ? ([[0.3, 1, -0.95, 0], [1, 0.3, 0, 0.95]] as const) : ([[0.1, 0.9, -1.25, -0.4], [0.9, 0.95, -0.4, 0.4], [0.95, 0.1, 0.4, 1.05]] as const)) k.cyl("paint", x, y + a * r, z, r0 * r, r1 * r, (b - a) * r, seg, { solid: false, caps: false, tint }); });

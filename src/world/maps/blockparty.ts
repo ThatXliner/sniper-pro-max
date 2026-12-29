@@ -31,7 +31,7 @@ function fights() {
 }
 
 /** All of it, with nothing taken out yet. */
-export function draw(k: Kit) { k.still = true; renamed(); plainer(0.13, () => plan.build(k, half, middle)); }
+export function draw(k: Kit) { renamed(); plainer(0.13, () => plan.build(k, half, middle)); }
 const across = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 /** The gold light, from a sun high enough to get down between the buildings. */
 const evening = lit("morning", 0.62, { exposure: 0.88, fogDensity: 0.0024, haze: 0.0011, fogTint: [1.08, 0.97, 0.86], gain: [1.02, 1, 0.97] });

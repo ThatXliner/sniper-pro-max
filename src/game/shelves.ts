@@ -84,12 +84,14 @@ export class Shelf {
   near(p: THREE.Vector3, r: number) { const all: { i: number; far: number }[] = []; this.round(p, r, new Set(), (i) => { const [x, y, z] = this.middle(i), far = Math.hypot(x - p.x, y - p.y, z - p.z); if (far < r) all.push({ i, far }); }); return all.sort((a, b) => a.far - b.far || a.i - b.i); }
   /** The first spine between `p` and `reach` metres on that `gone` doesn't rule out. */
   meet(p: THREE.Vector3, d: THREE.Vector3, reach: number, gone: (i: number) => boolean) {
-    let who = -1, far = reach + SUNK; if (!this.count) return null; const seen = new Set<number>(), at = new THREE.Vector3(), { of } = this;
+    let who = -1, far = 0, best = Infinity; if (!this.count) return null; const seen = new Set<number>(), at = new THREE.Vector3(), { of } = this;
     for (let t = 0; ; t += CELL / 2) {
       const s = Math.min(t, reach + SUNK); this.round(at.copy(p).addScaledVector(d, s), CELL * 0.3, seen, (i) => {
-        const o = i * EACH, into = -(d.x * of[o + 9]! + d.y * of[o + 10]! + d.z * of[o + 11]!); if (into < 0.05) return; const x = p.x - of[o]!, y = p.y - of[o + 1]!, z = p.z - of[o + 2]!, f = (x * of[o + 9]! + y * of[o + 10]! + z * of[o + 11]!) / into; if (f < 0 || f >= far) return;
-        const u = x + d.x * f, v = y + d.y * f, w = z + d.z * f, up = u * of[o + 6]! + v * of[o + 7]! + w * of[o + 8]!; if (up < 0 || up > of[o + 13]! + OVER || Math.abs(u * of[o + 3]! + v * of[o + 4]! + w * of[o + 5]!) > of[o + 12]! / 2 + ROUND || gone(i)) return; who = i; far = f;
-      }); if (s < t || t >= far) break;
+        const o = i * EACH, into = -(d.x * of[o + 9]! + d.y * of[o + 10]! + d.z * of[o + 11]!); if (into < 0.05) return; const x = p.x - of[o]!, y = p.y - of[o + 1]!, z = p.z - of[o + 2]!, f = (x * of[o + 9]! + y * of[o + 10]! + z * of[o + 11]!) / into; if (f < 0 || f >= Math.min(best, reach + SUNK)) return;
+        const u = x + d.x * f, v = y + d.y * f, w = z + d.z * f, up = u * of[o + 6]! + v * of[o + 7]! + w * of[o + 8]!, over = Math.max(0, up - of[o + 13]!), past = Math.max(0, Math.abs(u * of[o + 3]! + v * of[o + 4]! + w * of[o + 5]!) - of[o + 12]! / 2); if (up < 0 || over > OVER || past > ROUND || gone(i)) return;
+        // one it goes right into comes before one it only goes by
+        const score = f + over + past; if (score >= best) return; who = i; far = f; best = score;
+      }); if (s < t || t >= best) break;
     }
     return who < 0 ? null : { i: who, distance: far };
   }
