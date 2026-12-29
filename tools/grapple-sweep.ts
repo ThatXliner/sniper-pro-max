@@ -11,10 +11,10 @@ const BELL = (x: number) => (Math.exp(-3 * x * x) - Math.exp(-3)) / (1 - Math.ex
 const SMOOTH = (x: number) => 1 - x * x * (3 - 2 * x);
 const late = (f: (x: number) => number, from: number) => (x: number) => f(Math.max(0, x * 34 - from) / (34 - from));
 export const TAPERS: Record<string, (x: number) => number> = {
-  "none": () => 1,
+  "none (live)": () => 1,
   "straight line": (x) => 1 - x,
   "x^1.5": (x) => 1 - x ** 1.5,
-  "quarter circle (live)": (x) => Math.sqrt(1 - x * x),
+  "quarter circle": (x) => Math.sqrt(1 - x * x),
   "cosine": (x) => Math.cos(Math.PI / 2 * x),
   "fitted to sketch": (x) => Math.max(0, 1 - x ** 2.5) ** 0.4,
   "smoothstep": SMOOTH,

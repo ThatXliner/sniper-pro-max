@@ -270,10 +270,9 @@ describe("the end of a grapple", () => {
     const far = kick(30), near = kick(5);
     expect(far).toBeGreaterThan(12); expect(near).toBeLessThan(far - 8);
   });
-  test("the faster you already go, the less letting go throws you, so a quick pull doesn't carry you past where you meant to land", () => {
-    const gain = (speed: number) => { const { p, i } = place(30, 10); run(p, i, 0.1); p.vel.setLength(speed); const was = p.vel.length(); i.tap("jump"); run(p, i, 1 / 60); return p.vel.length() - was; };
-    const slow = gain(8), quick = gain(24), flat = gain(33.5);
-    expect(slow).toBeGreaterThan(quick + 6); expect(flat).toBeLessThan(1);
+  test("letting go throws you whole however fast you already go, and never past the speed limit", () => {
+    const after = (speed: number) => { const { p, i } = place(30, 10); run(p, i, 0.1); p.vel.setLength(speed); i.tap("jump"); run(p, i, 1 / 60); return p.vel.length(); };
+    expect(after(8)).toBeGreaterThan(8 + 15); expect(after(20)).toBeGreaterThan(33); expect(after(33.5)).toBeLessThan(34.5);
   });
   test("letting go says how hard it threw you: most with lots of rope left, nothing at the end of it", () => {
     const strength = (y: number, letGo: boolean) => { const { p, i } = place(y, 10); let said = -1; p.onEvent = (e, k) => { if (e === "unhook") said = k; }; run(p, i, 0.1); if (letGo) i.tap("jump"); run(p, i, letGo ? 1 / 60 : 3); return said; };
