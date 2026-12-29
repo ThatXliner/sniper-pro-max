@@ -6,6 +6,7 @@ import { birch, broadleaf, bush, cypress, ivy, tufts, flowers } from "../parts/g
 import { boulder, ground, horizon, stones } from "../parts/ground";
 import { luck, mossy, near, seen, stain, there } from "../parts/hand";
 import { item, signboard } from "../parts/inside";
+import { machine, sheds } from "../parts/machine";
 import { colonnade, column, curtainWall, lowWall, ruin } from "../parts/masonry";
 import { noise, placed, skin, stick } from "../parts/mesh";
 import { write } from "../parts/odds";
@@ -146,7 +147,7 @@ function middle(k: Kit) {
   flagged(k, PAVE, TOP, [[-TX + 0.45, TX - 0.45, -TZ + 0.45, TZ - 0.45]], () => k.slab(PAVE.surf, -TX + 0.45, TX - 0.45, TOP - 0.45, TOP, -TZ + 0.45, TZ - 0.45, { bevel: 0, tint: PAVE.tint }), { size: 0.95 }); seen(k, vaulted); for (const s of [-1, 1]) for (let i = 0; i < 8; i++) { const P = (q: number): V3 => { const u = -1 + (2 * q) / 8; return [u * (TX - 0.6), 3.6 + 3.9 * Math.sqrt(1 - u * u * 0.98), s * u * (TZ - 0.6)]; }; beam(k, DRESSED, P(i), P(i + 1), 0.34, 0.36); }
   flagged(k, PAVE, ROOF, around([-TX - 0.15, TX + 0.15, -TZ - 0.15, TZ + 0.15], STAIRS_OPEN), () => { teeth = flatRoof(k, { x0: -TX - 0.45, x1: TX + 0.45, z0: -TZ - 0.45, z1: TZ + 0.45, y: ROOF, wall: ASHLAR, floor: PAVE, coping: DRESSED, edge: "merlons", holes: STAIRS_OPEN }); }, { size: 0.95 }); k.slab("wood", -TX + 2.1, TX - 2.1, ROOF - 0.5, ROOF - 0.27, -0.2, 0.2, { tint: 0x9a8878, bevel: 0 });
   // the bell in its frame, big enough to stand behind
-  for (const s of [-1, 1]) { for (const e of [-1, 1]) { beam(k, paint("wood", 0xb09070), [s * 1.5, TOP, e * 1.3], [s * 1.3, TOP + 3.4, e * 0.15], 0.26, 0.26, true); } k.box("wood", s * 1.5, TOP, 0, 0.34, 0.24, 3.2, { tint: 0xa08468 }); } k.box("wood", 0, TOP + 3.3, 0, 3.2, 0.36, 0.4, { tint: 0xa08468 }); abbeyBell(k, 0, TOP + 0.85, 0, true);
+  for (const s of [-1, 1]) { for (const e of [-1, 1]) { beam(k, paint("wood", 0xb09070), [s * 1.5, TOP, e * 1.3], [s * 1.3, TOP + 3.4, e * 0.15], 0.26, 0.26, true); } k.box("wood", s * 1.5, TOP, 0, 0.34, 0.24, 3.2, { tint: 0xa08468 }); } k.box("wood", 0, TOP + 3.3, 0, 3.2, 0.36, 0.4, { tint: 0xa08468 }); shaken(k, abbeyBell(k, 0, TOP + 0.85, 0, true));
   // the one that came down
   k.cyl("rust", 2.6, -0.04, -0.4, 1.0, 1.0, 0.12, 20, { tint: 0xb8c4a0 }); abbeyBell(k, 2.6, 0.02, -0.4, false); stones(k, land, 2.6, -0.4, 1.9, 12, "castle", 0xfff0e0);
   swap(k, "castle", [-2.4, 0, 0.2, 1.3, 1.0, 2.4], { tint: 0xfff2e2 }, (g) => quoined(g, ASHLAR, TRIM, [-2.4, 0, 0.2, 1.3, 1.0, 2.4], { rows: 0.33 })); k.box(DRESSED.surf, -2.4, 1.0, 0.2, 1.5, 0.14, 2.6, { tint: DRESSED.tint, bevel: 0.03 }); for (const [z, h] of [[-0.6, 0.3], [-0.3, 0.2], [0.9, 0.26]] as const) instead(k, () => { k.cyl("limewash", -2.4, 1.14, z, 0.05, 0.045, h, 8, { solid: false, tint: 0xf8ecd0 }); k.cyl("lampAmber", -2.4, 1.14 + h, z, 0.02, 0.004, 0.08, 6, { solid: false }); }, (g) => candle(g, [-2.4, 1.14, z], 0.045, h, luck([-2.4, 1, z], 49))); seen(k, altar); k.lamp([-2.4, 3.4, 0.2], 0xffb060, 8, 7);
@@ -173,8 +174,21 @@ function ropes(g: Kit) {
 }
 /** Lathe-turned, mouth at `y`. */
 function abbeyBell(k: Kit, x: number, y: number, z: number, hung: boolean) {
-  bell(k, { at: [x, y, z], outline: [[0.98, 0], [0.86, 0.16], [0.7, 0.5], [0.6, 1.0], [0.55, 1.4], [0.42, 1.66], [0.1, 1.78]], m: paint("rust", 0xc8c090), seg: 20, bands: [[0.2, 0.87, 0.84, 0.06], [1.3, 0.6, 0.59, 0.06]], band: paint("rust", 0xe8d8a0), pivot: y + 2.5, yoke: [1, 0], weight: 0.8, ...(hung ? { toll: "church" } : { toll: "cracked", most: 0, clapper: false }) })
-    .hang(() => k.cyl("rust", x, y + 1.74, z, 0.14, 0.14, 0.4, 8, { tint: 0xa8a080, solid: false })); unseen(k, () => k.cyl("rust", x, y - 0.12, z, 0.14, 0.05, 0.7, 10, { tint: 0x807868, solid: false }));
+  const { hang, n } = bell(k, { at: [x, y, z], outline: [[0.98, 0], [0.86, 0.16], [0.7, 0.5], [0.6, 1.0], [0.55, 1.4], [0.42, 1.66], [0.1, 1.78]], m: paint("rust", 0xc8c090), seg: 20, bands: [[0.2, 0.87, 0.84, 0.06], [1.3, 0.6, 0.59, 0.06]], band: paint("rust", 0xe8d8a0), pivot: y + 2.5, yoke: [1, 0], weight: 0.8, ...(hung ? { toll: "church" } : { toll: "cracked", most: 0, clapper: false }) });
+  hang(() => k.cyl("rust", x, y + 1.74, z, 0.14, 0.14, 0.4, 8, { tint: 0xa8a080, solid: false })); unseen(k, () => k.cyl("rust", x, y - 0.12, z, 0.14, 0.05, 0.7, 10, { tint: 0x807868, solid: false })); return n;
+}
+/** When the good bell rings, the abbey feels it. Dust and crumbs come down from under every arch and ledge as the sound gets there, from the tower out to the west fronts. */
+function shaken(k: Kit, n: number) {
+  const own: [V3, V3, number][] = [], ledge = (at: V3, way: V3, long: number) => own.push([at, way, long / 2]);
+  // two lines from the point of an arch down either side of it, just clear of the stone
+  const under = ([x, y, z]: V3, along: "x" | "z", w: number, drop: number) => { for (const s of [-1, 1]) { const u = s * w * 0.15, L = Math.hypot(u, drop / 2), at: V3 = [x, y - drop / 2 - 0.06, z], way: V3 = [0, -drop / 2 / L, 0], i = along === "x" ? 0 : 2; at[i] += u; way[i] = u / L; own.push([at, way, L]); } };
+  under([0, 6.72, TZ], "x", 9, 2); under([-TX, 6.28, 0], "z", 7.4, 1.7); under([0, TOP + 4.22, TZ], "x", 3.2, 0.7); under([0, 4.76, FRONT], "x", 3.4, 0.75); ledge([0, 13.2, FRONT], [1, 0, 0], 2); ledge([0, ROOF - 0.55, 0.4], [1, 0, 0], 7);
+  for (const s of [-1, 1]) {
+    ledge([s * 8.3, 7.7, FRONT + 1.25], [1, 0, 0], 2); for (const z of PIERS.slice(1, 5)) ledge([s * (NAVE - 1.72), 7.2, z], [1, 0, 0], 0.3);
+    for (let i = 0; i + 1 < PIERS.length; i++) { const c = (PIERS[i]! + PIERS[i + 1]!) / 2, w = PIERS[i + 1]! - PIERS[i]! - 1.3; under([s * NAVE, 3 + w * 0.575, c], "z", w, w * 0.185); if (s < 0 || i !== 2) ledge([s * (NAVE - 0.85), TOP - 0.22, c], [0, 0, 1], w * 0.8); ledge([s * (NAVE - 0.68), 5.06, c], [0, 0, 1], w * 0.8); }
+  }
+  for (const [x, y, z] of [[-9.6, 4.9, 11.5], [-9.6, 4.9, 20.7], [10, 5, 25.3]] as V3[]) ledge([x, y, z], [1, 0, 0], 2.8);
+  machine(k, 4, own.flatMap(([at, way, by]) => [sheds(at, way, by), sheds(plan.twinOf(at), way, by)]), { rung: n, cue: null, spread: { speed: 33, dust: 0xf4dcb0 } });
 }
 
 // ---------------------------------------------------------------- the cloister, and the way up from it

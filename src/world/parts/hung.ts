@@ -13,6 +13,7 @@ export interface Hang {
   /** what it sounds like when it's hit, over the knock itself, for one that isn't a bell */ cry?: Hung["cry"];
   /** bullets stop on it, or on something plain inside it */ solid?: boolean; /** cloth or rubber, so a round into it thuds and doesn't spark */ soft?: boolean;
   /** something solid it hangs from, which stays where it is but passes a knock on: where the middle of its foot is, and its outline from there up as [radius, height] */ mount?: Hung["mount"];
+  /** it's a wheel on an axle through the pivot: a windmill's sails. A hit shoves it round, harder the farther out, and it's heavy */ wheel?: Hung["wheel"];
   /** the cable it hangs from, as `cable` gives it */ strung?: Strung; /** where people can stand on it */ seat?: Hung["seat"];
 }
 /**
@@ -24,7 +25,7 @@ export function hung(k: Kit, pivot: V3, draw: () => void, o: Hang = {}): number 
   if (k.still) { draw(); return -1; } const body = new Map<SurfaceId, Batch>(); k.apart(body, draw); let lo = Infinity, hi = -Infinity, out = 0.03;
   for (const { pos } of body.values()) for (let i = 0; i < pos.length; i += 3) { lo = Math.min(lo, pos[i + 1]!); hi = Math.max(hi, pos[i + 1]!); out = Math.max(out, Math.hypot(pos[i]! - pivot[0], pos[i + 2]! - pivot[2])); }
   if (hi < lo) return -1; const stands = (lo + hi) / 2 > pivot[1], foot = stands ? pivot[1] : lo, tall = Math.max(0.05, hi - foot);
-  return k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.yoke ?? null, weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false, spins: o.spins, train: o.train }, strung: o.strung ?? null, seat: o.seat ?? null, cry: o.cry ?? null, soft: o.soft, mount: o.mount ?? null }) - 1;
+  return k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.yoke ?? null, weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false, spins: o.spins, train: o.train }, strung: o.strung ?? null, seat: o.seat ?? null, cry: o.cry ?? null, soft: o.soft, wheel: o.wheel, mount: o.mount ?? null }) - 1;
 }
 /**
  * A cable through `pts` that dips when something on it is knocked, and passes that on along its whole length. It's fast at every point `held` names, such as where it goes over a wheel, and gives most half way between.
