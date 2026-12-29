@@ -46,7 +46,7 @@ export class Fixtures {
   readonly hits: (Hit | null)[]; /** goes up whenever anything looks different */ turn = 0; private live = new Set<number>(); private mute = false; private faces: Faces; private inside = new Map<number, number[]>(); /** the lights of each sign */ private signs = new Map<number, number[]>(); /** what a machine lets down, by its place in the kit's `hung` */ private packed = new Map<number, { i: number; w: Work; p: Part }>(); /** the furthest behind a wall anything here feels a hit */ private deep: number;
   constructor(readonly board: Board, private fx: Pick<Fx, "emit" | "bit"> | null = null, private noise: Noise = () => {}) {
     const { lights, works, batches, hung } = board; this.hits = [...lights, ...works].map(() => null); lights.forEach((l, i) => { if (l.sign) this.signs.set(l.sign, [...(this.signs.get(l.sign) ?? []), i]); if (l.on >= 0) this.inside.set(l.on, [...(this.inside.get(l.on) ?? []), i]); });
-    works.forEach((w, j) => { for (const p of w.parts) if (p.hung !== undefined) this.packed.set(p.hung, { i: lights.length + j, w, p }); }); this.deep = Math.max(0, ...works.map((w) => w.under ?? 0));
+    works.forEach((w, j) => { for (const p of w.parts) if (p.move === "drop") this.packed.set(p.hung!, { i: lights.length + j, w, p }); }); this.deep = Math.max(0, ...works.map((w) => w.under ?? 0));
     this.faces = new Faces(board, () => {
       const skins: Skin[] = [], own = new Map<Drawn, Int32Array>();
       lights.forEach(({ on, corners }, i) => { for (const { surf, list } of corners) { if (surf === "lampAir") continue; const b = (on < 0 ? batches : hung[on]!).get(surf)!; let who = own.get(b); if (!who) own.set(b, (who = new Int32Array(b.pos.length / 3).fill(-1))); for (const v of list) who[v] = i; } });

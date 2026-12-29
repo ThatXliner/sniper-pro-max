@@ -18,8 +18,12 @@ const M = new THREE.Matrix4(), N = new THREE.Matrix4(), A = new THREE.Vector3(),
 const G = 9.81, FLUNG = 0.42;
 /** Seconds the stick of a clapperboard takes to come down. */
 const SNAP = 0.05;
+/** How much of a leaf's turn it takes to fall. Then it lies there a moment, or nobody could read it. */
+const FALLS = 0.75;
+/** Seconds a lamp takes to swing down off its hook. */
+const SAGS = 0.34;
 /** Where one part of a machine is, `age` seconds after it was set going, or null for where it was built. `lean` is 1 or -1, for what leans whichever way it's pushed. */
-export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, way }: Part, age: number | null, lean = 1): THREE.Matrix4 | null {
+export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, way, of = 1 }: Part, age: number | null, lean = 1): THREE.Matrix4 | null {
   const t = age === null ? 0 : clamp((age - wait) / secs, 0, 1); A.set(...axis);
   if (move === "run") { const big = age === null ? 0 : Math.min(1, t * secs * 8, (1 - t) * secs * 8); return big === 1 ? null : M.makeTranslation(x, y, z).multiply(N.makeScale(big, big, big)).multiply(N.makeTranslation(-x, -y, -z)); }
   const about = (turn: number, up = 0) => M.makeTranslation(x, y + up, z).multiply(N.makeRotationAxis(A, turn)).multiply(N.makeTranslation(-x, -y, -z));
@@ -28,8 +32,14 @@ export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, wa
     // down to the end of its hose, a couple of bounces on it, and it swings about under them
     const s = t * secs, fall = Math.sqrt((2 * by) / G), up = s < fall ? by - (G * s * s) / 2 : by * 0.34 * Math.abs(Math.sin((s - fall) * 10)) * Math.exp((fall - s) * 4); return about(FLUNG * Math.sin(s * Math.sqrt(G / by)) * Math.exp(-0.75 * s) * (1 - t), up);
   }
+  if (move === "flap") {
+    const s = t * times, on = Math.min(times, Math.floor(s)), fall = Math.min(1, (s - on) / FALLS) ** 2, after = (((by - on) % of) + of) % of;
+    if (after === 0) return fall ? about(fall * Math.PI) : null; if (after === of - 1 && fall < 1) return about(Math.PI); return after === 1 && fall ? null : M.makeScale(0, 0, 0); // once it has landed, the one it landed on is covered
+  }
+  if (move === "sag") { if (!t) return null; const s = t * secs, on = s - SAGS; return about(by * (on < 0 ? (s / SAGS) ** 2 : 1 - 0.3 * Math.abs(Math.sin(on * 9)) * Math.exp(-3.5 * on) * (1 - t))); }
   if (!t || (t === 1 && move !== "shift" && move !== "ride" && (move !== "turn" || Number.isInteger(by)))) return null;
   if (move === "turn") return about(smooth(t) * by * Math.PI * 2); if (move === "snap") { const s = t * secs; return about((s < SNAP ? (s / SNAP) ** 2 : 1 - smooth(clamp((t - 0.45) / 0.55, 0, 1))) * by * Math.PI * 2); }
+  if (move === "shake") return about(by * Math.sin(t * times * Math.PI * 2) * Math.sin(t * Math.PI) ** 2);
   if (move === "spin") return about((1 - (1 - t) ** 3) * by * Math.PI * 2); if (move === "sway") return about(lean * by * Math.sin(t * times * Math.PI * 2) * Math.exp(-2.6 * t) * (1 - t));
   if (move === "ride") { const { line, from, belt } = way!, a = onLine(line, from), b = onLine(line, from + Math.min(by, belt * steady(t, secs))); return M.makeTranslation(...b.at).multiply(N.makeRotationY(b.yaw - a.yaw)).multiply(N.makeTranslation(-a.at[0], -a.at[1], -a.at[2])); }
   const far = move === "press" ? by * Math.sin(Math.PI * t) : move === "shift" ? by * steady(t, secs) : ((steady(t, secs) * times) % 1) * by; return M.makeTranslation(A.multiplyScalar(far));
