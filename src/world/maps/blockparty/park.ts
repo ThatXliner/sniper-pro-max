@@ -4,6 +4,7 @@ import { paint, solid, type V3 } from "../../parts/forms";
 import { duck } from "../../parts/bells";
 import { broadleaf, bush, hedge } from "../../parts/green";
 import { bulbs, item, signboard } from "../../parts/inside";
+import { tub } from "../../parts/pool";
 import { landing, rail, ramp, stairs, takeoff } from "../../parts/ways";
 import { bench, lampPost, tent } from "../../parts/yard";
 import { weatherHouse } from "../../parts/wear";
@@ -29,7 +30,7 @@ export function park(k: Kit) {
   kiosk(k); office(k);
 }
 function fountain(k: Kit, x: number, z: number) {
-  const m = paint("limewash", 0xece0cc); k.cyl(m.surf, x, G - 0.05, z, 3.6, 3.5, 0.62, 28, { tint: m.tint }); k.cyl("water", x, G + 0.5, z, 3.15, 3.15, 0.09, 28, { solid: false }); k.cyl(m.surf, x, G + 0.5, z, 0.55, 0.4, 1.3, 14, { tint: m.tint }); k.cyl(m.surf, x, G + 1.75, z, 0.5, 1.6, 0.3, 22, { tint: m.tint }); k.cyl("water", x, G + 2, z, 1.4, 1.4, 0.07, 22, { solid: false }); k.cyl(m.surf, x, G + 2.0, z, 0.3, 0.2, 0.9, 12, { tint: m.tint }); k.cyl(m.surf, x, G + 2.85, z, 0.25, 0.8, 0.2, 18, { tint: m.tint }); k.dome(m.surf, x, G + 3.05, z, 0.4, 1.2, m.tint); duck(k, [x + 2.2, G + 0.6, z - 0.9], 1, 3); duck(k, [x - 1.6, G + 0.6, z + 1.9], 3.8, 2.4);
+  const m = paint("limewash", 0xece0cc); /* two steps down into it, and a bowl over your head with a floor of its own */ tub(k, m.surf, [x, G, z], [[3.6, -0.05], [3.5, 0.57], [3.12, 0.57], [3.1, 0.3], [2.7, 0.3], [2.68, 0.06], [0, 0.06]], 40, m.tint); k.cyl("water", x, G + 0.47, z, 3.12, 3.12, 0.03, 40, { solid: false }); k.cyl(m.surf, x, G + 0.05, z, 0.6, 0.55, 0.45, 14, { tint: m.tint }); k.cyl(m.surf, x, G + 0.5, z, 0.55, 0.4, 1.3, 14, { tint: m.tint }); tub(k, m.surf, [x, G, z], [[0.3, 1.75], [0.5, 1.75], [1.6, 2.05], [1.6, 2.1], [1.42, 2.1], [1.3, 1.84], [0, 1.84]], 22, m.tint); k.cyl("water", x, G + 2.02, z, 1.39, 1.39, 0.03, 22, { solid: false }); k.cyl(m.surf, x, G + 1.83, z, 0.32, 0.2, 1.07, 12, { tint: m.tint }); k.cyl(m.surf, x, G + 2.85, z, 0.25, 0.8, 0.2, 18, { tint: m.tint }); k.dome(m.surf, x, G + 3.05, z, 0.4, 1.2, m.tint); duck(k, [x + 2.2, G + 0.48, z - 0.9], 1, 3); duck(k, [x - 1.6, G + 0.48, z + 1.9], 3.8, 2.4);
 }
 /** Eight posts and a copper hat you can climb onto. */
 function bandstand(k: Kit, x: number, z: number) {
