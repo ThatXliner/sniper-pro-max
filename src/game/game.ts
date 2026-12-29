@@ -308,7 +308,9 @@ export class Game {
   private bounce(p: number) { const at = this.player.pos, down = new THREE.Vector3(0, -1, 0), m = this.bells.meet(at.clone().setY(at.y + 0.3), down, 0.7); if (m?.bell.squash) this.bells.strike(m.i, m.point, new THREE.Vector3(this.player.vel.x + 0.01, 0, this.player.vel.z).setLength(0.03 + 0.05 * p)); }
   /** Anyone else's shot, as you see and hear it. */
   /** The barrels of a gun fired together land a hair apart and one lower, so it sounds like more than a louder shot. */
-  private stack(r: Rifle, o: { at?: THREE.Vector3; muffle?: number }) { for (let i = 1; i < (r.sound.stack ?? 1); i++) this.audio.play(r.sound.shot, { ...o, rate: r.sound.pitch * (1 - 0.1 * i), gain: 1.2, delay: 0.012 * i, vary: 0.03 }); }
+  /** How loud the room rings beside your own shot. A rifle at your shoulder is mostly the shot itself, but the deep heavy guns fill the room. */
+  private roomOf = (r: Rifle) => (r.suppressed ? undefined : 0.2 + 0.8 * THREE.MathUtils.clamp((r.sound.low - 1) / 0.5, 0, 1));
+  private stack(r: Rifle, o: { at?: THREE.Vector3; muffle?: number; ring?: number }) { for (let i = 1; i < (r.sound.stack ?? 1); i++) this.audio.play(r.sound.shot, { ...o, rate: r.sound.pitch * (1 - 0.1 * i), gain: 1.2, delay: 0.012 * i, vary: 0.03 }); }
   private report(b: Bot, dir: THREE.Vector3, r: Rifle, quiet: boolean) {
     const d = b.pos.distanceTo(this.ear), fast = rapid(r); if (r.throws) this.whoosh(r.throws.what, b, b.rig.muzzle, dir); else if (!r.bead) this.fx.muzzle(b.rig.muzzle, dir, quiet ? 0.15 : fast ? 0.5 : 0.9); if (r.flint) this.powder.puff(b.rig.muzzle, dir); if (r.blow && !quiet && d < 60) this.fx.billow(b.rig.muzzle, dir, r.blow.dust);
     // bots fire far more than people do, so they sit further back in the mix
@@ -814,7 +816,7 @@ export class Game {
       const deg = Math.PI / 180; p.pitch = Math.min(1.54, p.pitch + move.up * deg); p.yaw -= move.right * deg;
       this.vm.kick(kick * 0.6, this.ads); this.shake += 0.16 * kick; this.fovKick = Math.max(this.fovKick, kick); screen.flash = Math.max(screen.flash, r.suppressed ? 0.02 : 0.08);
     } else { this.vm.kick(kick * (r.handgun ? 0.55 : 1), this.ads); this.shake += 0.32 * kick * up; this.fovKick = 1.9 * kick * up; screen.flash = r.bead || r.throws ? 0 : r.suppressed ? 0.08 : 0.5; }
-    if (r.throws) this.whoosh(r.throws.what, this.self, mz, d); else if (!r.bead) this.fx.muzzle(mz, d, (tube ? 0.16 : r.handgun ? 0.44 + r.kick * 0.4 : fast ? 0.45 : 0.75 + r.kick * 0.35) * (r.suppressed ? 0.18 : 1)); if (r.suppressed && !r.bead && !r.throws) this.audio.play("shot_quiet", { gain: 2, rate: r.sound.pitch * (1.12 - r.sound.low * 0.12), vary: 0.03, ...(fast ? { over: "you" } : {}) }); else { this.audio.play(r.sound.shot, { rate: r.sound.pitch, vary: 0.018, ...(fast ? { over: "you" } : {}) }); this.stack(r, {}); }
+    if (r.throws) this.whoosh(r.throws.what, this.self, mz, d); else if (!r.bead) this.fx.muzzle(mz, d, (tube ? 0.16 : r.handgun ? 0.44 + r.kick * 0.4 : fast ? 0.45 : 0.75 + r.kick * 0.35) * (r.suppressed ? 0.18 : 1)); if (r.suppressed && !r.bead && !r.throws) this.audio.play("shot_quiet", { gain: 2, rate: r.sound.pitch * (1.12 - r.sound.low * 0.12), vary: 0.03, ...(fast ? { over: "you" } : {}) }); else { const ring = this.roomOf(r); this.audio.play(r.sound.shot, { rate: r.sound.pitch, vary: 0.018, ring, ...(fast ? { over: "you" } : {}) }); this.stack(r, { ring }); }
     if (r.blow && !r.suppressed) this.fx.billow(mz, d, r.blow.dust);
     if (manual(r)) { if (this.ammo[this.slot]! > 0) this.pendingBolt = BEAT; } else if (r.action !== "single" && r.action !== "break") { this.act = { kind: "bolt", t: 0 }; if (!r.throws) this.eject(); }
     if (r.flint) this.smoulder(mz, d);
