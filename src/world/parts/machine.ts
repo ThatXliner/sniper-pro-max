@@ -40,7 +40,11 @@ export const runs = (from: V3, draw: () => void, o?: Timing) => part("run", from
  * Something a hit sets going for `secs`. A `button` among its parts is what has to be hit, and without one it's any of them.
  * It's only drawn. Whatever stops bullets or gives shade is for its caller to build, and never moves.
  */
-export function machine(k: Kit, secs: number, parts: Made[], o: { once?: boolean } & Partial<Pick<Work, "cue" | "hum" | "spread" | "under">> = {}) {
+export function machine(k: Kit, secs: number, parts: Made[], o: { once?: boolean } & Partial<Pick<Work, "cue" | "hum" | "spread" | "under" | "spills" | "hull">> = {}) {
   const made = [...parts].sort((a, b) => +(b.move === "press") - +(a.move === "press")).map(({ draw, bursts, hang, ...p }): Part => { const drawn = new Map<SurfaceId, Batch>(), at = k.hung.length; if (p.move === "drop") { hung(k, p.pivot, draw, hang); return { ...p, secs: p.secs ?? secs - p.wait, drawn, hung: at }; } k.apart(drawn, draw, true); const it: Part = { ...p, secs: p.secs ?? secs - p.wait, drawn }; if (bursts) loose(k, bursts, undefined, { on: it }); return it; });
-  k.works.push({ parts: made, button: made[0]?.move === "press", secs, once: o.once ?? false, cue: o.cue === undefined ? "tube_click" : o.cue, hum: o.hum ?? null, spread: o.spread, under: o.under });
+  k.works.push({ parts: made, button: made[0]?.move === "press", secs, once: o.once ?? false, cue: o.cue === undefined ? "tube_click" : o.cue, hum: o.hum ?? null, spread: o.spread, under: o.under, spills: o.spills, hull: o.hull });
+}
+/** A box to be a machine's `hull`, from one corner to the other. */
+export function hullOf([x0, y0, z0]: V3, [x1, y1, z1]: V3): NonNullable<Work["hull"]> {
+  const pos = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0]); return { pos, idx: [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]].flatMap(([a, b, c, d]) => [a!, b!, c!, a!, c!, d!]) };
 }

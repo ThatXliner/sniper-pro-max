@@ -2,13 +2,13 @@ import { expect, test } from "bun:test";
 import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import { noTags, type Actor } from "../src/game/actor";
-import { Bells, kick } from "../src/game/bells";
+import { Bells, kick, squashed } from "../src/game/bells";
 import { Bullets } from "../src/game/bullets";
 import { GUNS, PISTOL, RIFLES } from "../src/game/config";
 import { Fx } from "../src/game/fx";
 import { buildKit, loadMap } from "../src/world/build";
 import { Kit } from "../src/world/kit";
-import { bell, type Casting } from "../src/world/parts/bells";
+import { bell, duck, type Casting } from "../src/world/parts/bells";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), fifty = RIFLES.find((r) => r.id === "barrett")!;
 const cast = (o: Partial<Casting> = {}) => { const k = new Kit(); bell(k, { at: [0, 5, 0], outline: [[0.6, 0], [0.4, 0.5], [0.3, 0.9]], m: { surf: "zinc", tint: 0xffffff }, pivot: 6, toll: "church", ...o }); return k; };
@@ -71,4 +71,17 @@ test("a lantern on a string swings with the model it's drawn with, wherever that
   const k = buildKit(await loadMap("souk")), hung = k.bells.filter((b) => b.toll === "lantern"); expect(hung.length).toBeGreaterThan(20);
   for (const b of hung) { expect(k.props).toContain(b.prop!); expect(Math.hypot(b.prop!.pos[0] - b.pivot[0], b.prop!.pos[2] - b.pivot[2])).toBeLessThan(1e-6); expect(Math.abs(b.prop!.pos[1] - b.pivot[1])).toBeLessThan(0.6); }
   const { bells, met } = shoot(k, V(hung[0]!.pivot[0], hung[0]!.pivot[1] - 0.2, hung[0]!.pivot[2] + 0.6), V(hung[0]!.pivot[0], hung[0]!.pivot[1] - 0.2, hung[0]!.pivot[2])); expect(met.length).toBeGreaterThan(0); expect(bells.moving).toBe(true);
+});
+
+test("a rubber duck of any size squeaks once and rocks away from a round from any side, and one that passes beside its neck leaves it alone", () => {
+  for (const g of [1, 12, 36]) {
+    const k = new Kit(); duck(k, [0, 5, 0], 0.4, g); const s = g / 36, mid = V(0, 5 + 3 * s, 0);
+    for (let a = 0; a < 6; a++) { const way = V(Math.cos(a), 0, Math.sin(a)), { bells, met } = shoot(k, mid.clone().addScaledVector(way, 9 * s + 1), mid); expect(met).toEqual([0]); const { most, way: to } = peak(bells); expect(most).toBeGreaterThan(0.005); expect(most).toBeLessThan(0.35); expect(to.normalize().dot(way)).toBeLessThan(-0.5); }
+    expect(shoot(k, V(5 * s, 5 + 5.2 * s, 30), V(5 * s, 5 + 5.2 * s, 0)).met).toEqual([]);
+  }
+});
+test("a rubber one gets shorter and taller as it rocks and ends up the size it was, and metal keeps its shape", () => {
+  const k = new Kit(); duck(k, [0, 0, 0], 0, 36); const b = new Bells(k.bells), all: number[] = []; b.strike(0, V(0, 8, 2), V(0, 0, -kick(fifty))); let t = 0; for (; b.moving && t < 30; t += 1 / 60) { b.update(1 / 60); all.push(squashed(k.bells[0]!, b.state[0]!)); }
+  expect(Math.max(...all)).toBeGreaterThan(0.01); expect(Math.min(...all)).toBeLessThan(-0.01); expect(Math.max(...all.map(Math.abs))).toBeLessThan(0.1); expect(t).toBeGreaterThan(1); expect(t).toBeLessThan(15); expect(squashed(k.bells[0]!, b.state[0]!)).toBe(0);
+  const m = cast(), c = new Bells(m.bells); c.strike(0, V(0.5, 5.1, 0), V(-0.4, 0, 0)); c.update(0.1); expect(squashed(m.bells[0]!, c.state[0]!)).toBe(0);
 });

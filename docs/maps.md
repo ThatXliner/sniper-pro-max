@@ -98,6 +98,11 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 **ways.ts.** `stairs` (solid, open, iron), `ramp`, `landing`, `catwalk`, `rail`, `ledge`, `bridge` (plank, stone, covered, rope, steel), `tunnel`, `mouth`, `wallLamp`, `takeoff`. A `rail` stops feet and lets bullets through.
 
 **bells.ts.** `bell` casts one that rings and swings when something hits it. Give it its mouth, its outline and the height it swings from, and draw the yoke or rod in `hang`. `toll` picks the recording. `most: 0` keeps it still, for one that's fallen. Its solid shape never moves. `lantern` hangs a lantern that clinks and swings.
+- `duck` puts down a rubber duck that squeaks, squashes and rocks when it's shot, and squeaks for you alone when you land on it. A small one is heard in the next room, and one the size of a house (36) blocks away.
+- `duck(k, [0, 0.4, 0], 1.2, 3);` is all it takes. For one that people stand on, add `{ solid: true }` and build its solid out of sight: `unseen(k, () => { for (const s of duckShape([0, 17, 0], 0, 36)) solid(k, paint("paint"), s); });`
+
+**machine.ts.** `machine` is something a hit sets going for a while, made of parts that turn, slide or only show while it runs. It's only drawn, so the solid is yours to build.
+- `spills` throws coins or water out of it, `cue` is what's heard, and `hull` is what has to be hit when that isn't the parts themselves.
 
 **Things that answer a round.** All of them are only pictures: what stops feet and bullets stays where it was, and nothing needs baking again.
 - `hung(k, pivot, draw, o)` in hung.ts swings from its pivot. `light` lets somebody running by stir it.

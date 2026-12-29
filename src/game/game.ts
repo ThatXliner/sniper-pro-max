@@ -79,7 +79,7 @@ export interface Result { won: boolean; you: number; them: number; score: Score;
 /** How hard each grenade knocks a bell right beside it, see `kick`. */
 const BELLS: Record<NadeId, number> = { frag: 0.45, impact: 0.35, stun: 0.15, smoke: 0 };
 /** How loud each is when it's hit as hard as can be, and how fast that's lost with distance. Everything else loses 1.1. */
-const CARRY: Record<Toll, { gain: number; lost: number }> = { church: { gain: 1.5, lost: 0.025 }, chapel: { gain: 1.3, lost: 0.04 }, temple: { gain: 1.5, lost: 0.025 }, cracked: { gain: 1.3, lost: 0.15 }, lantern: { gain: 1.25, lost: 0.08 } };
+const CARRY: Record<Toll, { gain: number; lost: number }> = { church: { gain: 1.5, lost: 0.025 }, chapel: { gain: 1.3, lost: 0.04 }, temple: { gain: 1.5, lost: 0.025 }, cracked: { gain: 1.3, lost: 0.15 }, lantern: { gain: 1.25, lost: 0.08 }, duck: { gain: 1.4, lost: 0.025 } };
 /** Metres off that somebody else's hands are still heard working. */
 const HANDS_HEARD = 30;
 /** The harness venting: its gain with no throw, and what a full throw adds. Even the gentlest release is a bang you hear over your legs, and only 6 dB under the hardest; somebody else's is a little quieter than yours, before the distance takes its share. */
@@ -280,12 +280,14 @@ export class Game {
   /** A bell rings. It has to be heard from one end of the map to the other, so it loses hardly anything on the way, but it does get duller. The panner stops taking any off at 200 m, so nothing is given back past that. */
   private peal(b: Bell, i: number, loud: number) {
     const eye = this.cam.position, at = this.bells.face(i, eye), d = at.distanceTo(eye), far = Math.max(0, d - 5);
-    this.audio.play(`bell_${b.toll}`, { at, gain: CARRY[b.toll].gain * loud * ((5 + 1.1 * Math.min(far, 195)) / (5 + CARRY[b.toll].lost * far)), rate: b.pitch, vary: 0, muffle: Math.min(0.4, d / 600 + 0.25 * (1 - loud)), over: `bell${i}` });
+    this.audio.play(`bell_${b.toll}`, { at, gain: CARRY[b.toll].gain * loud * ((5 + 1.1 * Math.min(far, 195)) / (5 + CARRY[b.toll].lost * (/* a toy duck is only heard in the next room */ b.squash ? b.pitch ** 4 : 1) * far)), rate: b.pitch, vary: 0, muffle: Math.min(0.4, d / 600 + 0.25 * (1 - loud)), over: `bell${i}` });
   }
   /** Which of the things that hang one in the bells' list is, counting from the first of them. */
   private hangs(i: number) { return i - this.world!.belfry.first; }
   /** Your hook bites something. If that's a bell, it gets a tug. */
   private snag(at: THREE.Vector3) { const d = at.clone().sub(this.player.eyePos()).normalize(), m = this.bells.meet(at.clone().addScaledVector(d, -0.4), d, 0.8); if (m) this.bells.strike(m.i, m.point, d.multiplyScalar(0.1)); }
+  /** You come down on something rubber. Nobody else hears it, or it'd say where you are. */
+  private bounce(p: number) { const at = this.player.pos, down = new THREE.Vector3(0, -1, 0), m = this.bells.meet(at.clone().setY(at.y + 0.3), down, 0.7); if (m?.bell.squash) this.bells.strike(m.i, m.point, new THREE.Vector3(this.player.vel.x + 0.01, 0, this.player.vel.z).setLength(0.03 + 0.05 * p)); }
   /** Anyone else's shot, as you see and hear it. */
   /** The barrels of a gun fired together land a hair apart and one lower, so it sounds like more than a louder shot. */
   private stack(r: Rifle, o: { at?: THREE.Vector3; muffle?: number }) { for (let i = 1; i < (r.sound.stack ?? 1); i++) this.audio.play(r.sound.shot, { ...o, rate: r.sound.pitch * (1 - 0.1 * i), gain: 1.2, delay: 0.012 * i, vary: 0.03 }); }
@@ -584,7 +586,7 @@ export class Game {
   private teach(lines: string[] | null) { this.gliderTip = !!lines; this.hud.tip(lines ?? []); }
   private onMove(e: string, p: number) {
     const a = this.audio; this.hear({ kind: "move", e: e as MoveEvent, power: p }); this.live?.cue(e as MoveEvent);
-    if (e === "land") { this.reel.land(); if (p > 0.4) this.loose.thud(this.player.pos); if (this.gliderTip) this.teach(null); } if (e === "step") { const heft = this.heft; a.play("step", { gain: (0.4 + 0.5 * p) * (1 + 0.4 * heft), vary: 0.08 }); if (p > 0.8 || heft) a.play("rustle", { gain: 0.8 + 0.5 * heft, vary: 0.12 }); } else if (e === "land") { a.play("land", { gain: 0.35 + p }); this.vm.jolt(-0.5 - p); this.shake += p * 0.3; if (p > 0.4) this.fx.puff(this.player.pos, 0xd9c4a5, 8, 1.6, 0.2); }
+    if (e === "land") { this.reel.land(); if (p > 0.4) this.loose.thud(this.player.pos); this.bounce(p); if (this.gliderTip) this.teach(null); } if (e === "step") { const heft = this.heft; a.play("step", { gain: (0.4 + 0.5 * p) * (1 + 0.4 * heft), vary: 0.08 }); if (p > 0.8 || heft) a.play("rustle", { gain: 0.8 + 0.5 * heft, vary: 0.12 }); } else if (e === "land") { a.play("land", { gain: 0.35 + p }); this.vm.jolt(-0.5 - p); this.shake += p * 0.3; if (p > 0.4) this.fx.puff(this.player.pos, 0xd9c4a5, 8, 1.6, 0.2); }
     else if (e === "slide") { a.play("slide", { gain: 1.1 * p + 0.3 }); this.fx.puff(this.player.pos, 0xd9c4a5, 10, 1.8, 0.3); } else if (e === "tuck") { a.play("dive", { rate: 1.12 }); this.fovKick = Math.max(this.fovKick, 5); } else if (e === "double") a.play("dive", { rate: 1.25 }); else if (e === "wall") a.play("land", { gain: 0.5 }); else if (e === "walljump") this.reel.hop(p > 0); else if (e === "glide" || e === "drop") { learn(e); if (this.gliderTip) this.teach(null); } else if (e === "unhook") { this.vented(p); this.live?.unhook(p); } else if (e === "hook") { if (this.player.move.at === "hook") this.live?.hook(this.player.move.to); } else if (e === "blink") { /* gadget sounds cover this */ } else a.play(e);
   }
   /** Let go of the rope with `k` of a full throw left in it: the harness vents, as loud and as big as the throw, and the view punches out with it as far as the shake setting allows. */
