@@ -4,7 +4,7 @@
  */
 import * as THREE from "three";
 import type { Kit, LooseKind, LooseThing, Part, PropPlacement } from "../kit";
-import { seen } from "./hand";
+import { seen, sizes } from "./hand";
 import { cross, unit, type V3 } from "./mesh";
 
 /** The common sorts. Change one for a single map by spreading it: `{ ...LOOSE.pot, bits: [...] }`. */
@@ -27,6 +27,7 @@ export const LOOSE = {
   brass: { does: "drops", leaves: "whole", flies: 1.8, off: ["can_clank", 0.9, 0.8], land: ["can_drop", 0.9, 0.75] },
   /** one off a shelf, see src/game/shelves.ts. No map has to ask for it */ book: { does: "slides", leaves: "whole", flies: 1.9, dust: { n: 3, hex: 0xb8a890 }, off: ["page_burst", 0.9], land: ["book_drop", 0.9] },
   shield: { does: "drops", leaves: "whole", off: ["hit_metal", 0.6], land: ["hit_metal", 1.1, 0.8] },
+  laden: { does: "sheds", dust: { n: 26, hex: 0xf2f6ff }, bits: [{ n: 9, size: 0.09, hex: 0xf4f8ff }], off: ["snow_drop", 0.5, 1.15], land: ["snow_drop", 1] },
   balloon: { does: "bursts", bits: [{ n: 7, size: 0.05, hex: 0xd8303a }], off: ["balloon_pop", 1] },
   suitcase: { does: "bursts", bits: [{ n: 5, size: 0.17, cloth: true }, { n: 3, size: 0.24, hex: 0xe8e0d0, cloth: true }, { n: 2, size: 0.2, hex: 0xc8402f, cloth: true }, { n: 2, size: 0.22, hex: 0x3a78a8, cloth: true }, { n: 2, size: 0.18, hex: 0xe0a838, cloth: true }, { n: 2, size: 0.12, hex: 0x4a8a58, cloth: true }], dust: { n: 4, hex: 0xb8ac98 }, off: ["hit_cloth", 1.3, 0.85] },
   wheelie: { does: "rolls", leaves: "whole", off: ["bag_roll", 1], land: ["hit_cloth", 1.1, 0.8] },
@@ -55,4 +56,9 @@ export function loose(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: (g: Ki
   const mid = lo.map((v, i) => (v + hi[i]!) / 2), at = [0, 1, 2].map((j) => axes.reduce((s, a, i) => s + a[j]! * mid[i]!, 0)) as V3;
   const sort: LooseKind = typeof kind === "string" ? LOOSE[kind] : kind, own = sort.bits?.some((b) => b.hex === undefined) ? mainly(drawn) : 0;
   k.looseThings.push({ kind: own ? { ...sort, bits: sort.bits!.map((b) => ({ hex: own, ...b })) } : sort, at, axes, half: lo.map((v, i) => (hi[i]! - v) / 2 + EASY) as V3, far: slope?.far ?? 0, either: slope?.either, prop, drawn: on ? new Map() : drawn, on });
+}
+/** Draws a tree with snow on it, standing at `p` and `h` high, that lets go of it when a round goes through or something goes off beside it. It's the same tree after, only green from there on down, so it costs nothing until then. `wide` is how far its lowest branches reach. */
+export function laden(k: Kit, p: V3, h: number, wide: number, draw: () => void) {
+  const count = () => sizes(k).get("leaves")?.[0] ?? 0, from = count(); draw(); const to = count(); if (to === from) return; const low = h * 0.1, high = h * 0.85, half: V3 = [wide * 0.6, (high - low) / 2, wide * 0.6];
+  k.looseThings.push({ kind: LOOSE.laden, at: [p[0], p[1] + (low + high) / 2, p[2]], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half, far: 0, drawn: new Map(), leaves: [from, to] });
 }

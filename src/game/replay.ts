@@ -131,6 +131,7 @@ export class Replay {
       case "stirs.round": this.stirs.round(...(a as [THREE.Vector3, THREE.Vector3])); return; case "stirs.blast": this.stirs.blast(...(a as [THREE.Vector3, number, number])); return;
       case "bells.strike": this.bells.strike(...(a as [number, THREE.Vector3, THREE.Vector3])); return;
       case "bells.brush": this.bells.brush(...(a as [number, THREE.Vector3])); return;
+      case "bells.board": this.bells.board(...(a as [number, THREE.Vector3, boolean])); return;
       case "fixtures.strike": this.fixtures.strike(...(a as [number, THREE.Vector3, THREE.Vector3])); return; case "fixtures.clear": this.fixtures.clear(); return;
       case "loose.strike": this.loose.strike(...(a as [number, THREE.Vector3, THREE.Vector3])); return; case "loose.shed": this.loose.shed(...(a as [number, THREE.Vector3, THREE.Vector3, number])); return; case "loose.clear": this.loose.clear(); return;
       case "panes.strike": this.panes.strike(...(a as [number, THREE.Vector3, THREE.Vector3])); return; case "panes.clear": this.panes.clear(); return; case "panes.fling": this.panes.fling(a[0] as THREE.Vector3, a[1] as number); return; case "panes.fell": this.panes.fell(...(a as [number, THREE.Vector3, THREE.Vector3, number])); return;
