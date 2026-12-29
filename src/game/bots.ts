@@ -168,6 +168,8 @@ const POP = 20, SCREEN = 4.5;
 const NEAR_SHOT = 15;
 /** Metres inside which a shot it hears always turns it to look, though only a nearer one makes it do more. */
 const HEARD = 30;
+/** How often, times its wits, it bothers to look round at a shot farther off than `HEARD`. Gunfire far off is the noise of any match, and most players tune it out. */
+const FAR_HEED = 0.15;
 /** Seconds a round going past stays on its mind: one stray only turns it to look, a second inside this makes it do something about it. */
 const RATTLE = 4;
 /** Metres, on a map of ordinary size, inside which a bot can take in a teammate going down and do something about it itself, without waiting to be told. */
@@ -439,7 +441,7 @@ export class Squad implements Cast {
     this.loud.set(who.id, this.now); let near: Bot | null = null, nd = Infinity;
     for (const b of this.bots) {
       if (!b.alive || b.team === who.team) continue; const c = b.chest(this.h).sub(from), D = c.length(), along = c.dot(dir), off = along > 2 ? c.addScaledVector(dir, -along).length() : Infinity, br = b.brain;
-      if (D < earshot) { if (D < nd) { nd = D; near = b; } if (!b.target) { b.nextLook = 0; if (D < NEAR_SHOT) this.startle(b, from); else if (D < HEARD && b.skill.shoots) this.alert(b, this.guess(b, from), 2.5, this.beat(b), true); else if (Math.random() < b.skill.wits * 0.5) b.mind = { at: this.guess(b, from), until: this.now + 2 }; } }
+      if (D < earshot) { if (D < nd) { nd = D; near = b; } if (!b.target) { b.nextLook = 0; if (D < NEAR_SHOT) this.startle(b, from); else if (D < HEARD && b.skill.shoots) this.alert(b, this.guess(b, from), 2.5, this.beat(b), true); else if (Math.random() < b.skill.wits * FAR_HEED) b.mind = { at: this.guess(b, from), until: this.now + 2 }; } }
       if (off >= 1.1 && (along <= 2 || !b.skill.craft)) continue; if (off < 1.1) { this.spook(b, from); b.rattle = (this.now - b.rattled < RATTLE ? b.rattle : 0) + 1; b.rattled = this.now; if (!b.target) { if (off < 0.5 || b.rattle >= 2) this.startle(b, from); else if (b.skill.shoots) this.alert(b, this.guess(b, from), 2.5, this.beat(b), true); } } if (!b.skill.craft) continue;
       // it fell for the shoulder, and has a bolt to work before the next one
       if (br.do === "bait" && !br.taken && off < 2.6 && cycle > 0.4) { br.taken = true; br.until = this.now + b.skill.lag; }
