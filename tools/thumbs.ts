@@ -4,15 +4,16 @@
  *  Writes public/lessons/<id>.webp and <id>.webm. PORT=5188 picks the dev server, RAW=1 also keeps a full-size png of each in playtest/thumbs, and
  *  LOOK=1 writes a sheet of them all there. Run it again whenever the game looks or moves differently.
  *  DEMO=1 makes the hard moves' recordings instead, played on the lesson's card while you stand still: each move in DEMOS done whole through your own eyes,
- *  as public/lessons/<id>.demo.webm, with when each key was down in <id>.demo.json, so the card lights them as the recording plays. */
+ *  as public/lessons/<name>.demo.webm, with when each key was down in <name>.demo.json, so the card lights them as the recording plays. A lesson names its recording,
+ *  and can name another under Core. `bun tools/thumbs.ts climb.core` with DEMO=1 makes just that one. */
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { $ } from "bun";
 import { chromium } from "playwright-core";
 import sharp from "sharp";
-import { holdover, weaponOf } from "../src/game/config";
+import { holdover, PHYSICS, weaponOf, type Physics } from "../src/game/config";
 import { JUMP } from "../src/game/player";
 import { SEAT } from "../src/game/reload";
-import { LESSONS } from "../src/game/tutorial";
+import { LESSONS, under } from "../src/game/tutorial";
 import { ALLEY, LEDGE, STANDS, TARGETS, WINDOW } from "../src/world/maps/yard/layout";
 
 type V3 = [number, number, number];
@@ -25,7 +26,7 @@ interface Shot {
   /** Says when the frame to keep has come, on the same names and `g` the game. */
   at: string;
   view: View;
-  /** at full speed throughout, as a demo is */ full?: boolean;
+  /** at full speed throughout, as a demo is */ full?: boolean; /** the rules your legs follow in it, Core when it isn't said */ physics?: Physics;
   /** where to start, if not the lesson's own spot, and which way to face */ from?: V3; yaw?: number;
   /** a point to look at before it starts, with the sights up when `aim` */ face?: V3; aim?: boolean; /** what `s` starts with */ pad?: Record<string, number>;
   /** the part of the frame kept, as shares of it: left, top and width, the height going with it. Never under half, so nothing is blown up. */ crop?: [number, number, number];
@@ -38,8 +39,10 @@ const run = "hold('forward'); hold('sprint');";
 const SIDE: View = { from: [3.6, 1.2, 0.8], to: [0, 1, -0.6], fov: 50 };
 /** In the alley you run east, turn in at the wall on your right, jump at it and run along it. */
 const ALLEY_IN = `${run} if (p.pos.x > ${ALLEY.x0 + 1} && !s.in) { s.in = 1; p.yaw -= 0.45; } if (s.in && p.pos.z > ${ALLEY.z1 - 1.2}) hold('jump'); if (p.move.at === 'wall' && !s.along) { s.along = 1; p.yaw += 0.45; }`;
-/** Wall to wall the lesson's way: no keys held, a tap each time a kick would work. */
-const CLIMBING = "s.wait = (s.wait ?? 0) - 1; if (near(t, 0.1)) { tap('jump'); return; } if (t > 0.2 && s.wait < 0 && p.could('kick') && !(p.move.at === 'air' && p.move.since < 0.1)) { tap('jump'); s.wait = 6; }";
+/** Wall to wall the lesson's way: no keys held, a jump at `from` seconds, then a tap each time a kick would work. */
+const climbing = (from: number) => `s.wait = (s.wait ?? 0) - 1; if (near(t, ${from})) { tap('jump'); return; } if (t > ${from + 0.1} && s.wait < 0 && p.could('kick') && !(p.move.at === 'air' && p.move.since < 0.1)) { tap('jump'); s.wait = 6; }`;
+/** Under Core: from looking along the gap, turn to look across at the far wall, and keep looking there while you climb. The turn comes after the frames a demo skips. */
+const ACROSS = "if (t > 0.5 && t < 1.05) p.yaw = (-Math.PI / 2) * (1 + Math.cos(Math.PI * Math.min(1, (t - 0.5) / 0.5))) / 2;";
 /** Notes when a climb starts, in `s.up`. */
 const CLIMBED = "if (p.move.at === 'mantle') s.up ??= t;";
 /** How far over the far target the drop shot aims, for the Sharps' sights as they're set. */
@@ -64,7 +67,7 @@ const SHOTS: Record<string, Shot> = {
   double: { go: `${run} if (near(t, 0.6)) tap('jump'); if (near(t, 0.85)) tap('jump');`, at: "t > 0.98", view: SIDE },
   climb: {
     // seen through your own eyes halfway up, looking along the gap
-    go: CLIMBING,
+    go: climbing(0.1), physics: "current",
     at: "p.pos.y > 3.9 && p.vel.y > 0", view: "eye",
   },
   scope: { face: chest(TARGETS.near[1]!, 1.45), aim: true, go: "if (near(t, 0.5)) i.wheel = -1;", at: "t > 0.9", view: "eye" },
@@ -78,19 +81,23 @@ const SHOTS: Record<string, Shot> = {
 
 /** The hard moves done whole, the way each lesson teaches it, for the recording on its card. Ends once `at` holds. */
 const TOP = `p.move.at === 'air' && !p.move.dived && p.move.since > 0.1 && p.vel.y < ${(JUMP * 0.12).toFixed(2)}`;
+/** Keyed by the recording's name. Those made before Core became the default are Current's. */
 const DEMOS: Record<string, Shot> = {
   // jump held the whole way, a push each time you're up
-  chain: { go: `${run} if (t > 0.5) hold('jump'); if (p.move.at === 'air' && !p.move.pushed && p.move.since > 0.12) tap('slide');`, at: "t > 3.2", view: "eye" },
+  chain: { physics: "current", go: `${run} if (t > 0.5) hold('jump'); if (p.move.at === 'air' && !p.move.pushed && p.move.since > 0.12) tap('slide');`, at: "t > 3.2", view: "eye" },
   // left with the mouse left, then right with the mouse right, a jump each, the strafe key let go between
   carve: {
+    physics: "current",
     go: `${run} const up = p.move.at === 'air'; if (near(t, 0.6) || near(t, 1.3)) tap('jump'); const side = t < 1.2 ? 'left' : 'right'; if (up && t > 0.62) { hold(side); p.yaw += (side === 'left' ? 1.5 : -1.5) / 60; } else { i.release('left'); i.release('right'); }`,
     at: "t > 2.0", view: "eye",
   },
-  climb: { go: CLIMBING, at: "t > 0.5 && p.move.at === 'ground' && p.pos.y > 6", view: "eye" },
-  super: { go: `${run} if (near(t, 0.6)) tap('jump'); if (${TOP}) tap('dive');`, at: "t > 0.9 && p.move.at === 'ground'", view: "eye" },
-  slidesuper: { go: `${run} if (near(t, 0.5)) tap('slide'); if (near(t, 0.75)) tap('jump'); if (t > 0.8 && ${TOP}) tap('dive');`, at: "t > 1.0 && p.move.at === 'ground'", view: "eye" },
+  climb: { physics: "current", go: climbing(0.1), at: "t > 0.5 && p.move.at === 'ground' && p.pos.y > 6", view: "eye" },
+  "climb.core": { go: `${ACROSS} ${climbing(1.25)}`, at: "t > 1.5 && p.move.at === 'ground' && p.pos.y > 6", view: "eye" },
+  super: { physics: "current", go: `${run} if (near(t, 0.6)) tap('jump'); if (${TOP}) tap('dive');`, at: "t > 0.9 && p.move.at === 'ground'", view: "eye" },
+  slidesuper: { physics: "current", go: `${run} if (near(t, 0.5)) tap('slide'); if (near(t, 0.75)) tap('jump'); if (t > 0.8 && ${TOP}) tap('dive');`, at: "t > 1.0 && p.move.at === 'ground'", view: "eye" },
 };
-const demos = !!process.env.DEMO, missingDemo = LESSONS.filter((l) => l.demo && !DEMOS[l.id]).map((l) => l.id); if (missingDemo.length) throw new Error(`no demo for ${missingDemo.join(", ")}`);
+const recordings = new Map(PHYSICS.flatMap((physics) => LESSONS.map((l) => under(l, physics))).flatMap((l) => (l.demo ? [[l.demo, l.id] as const] : [])));
+const demos = !!process.env.DEMO, missingDemo = [...recordings.keys()].filter((name) => !DEMOS[name]); if (missingDemo.length) throw new Error(`no demo for ${missingDemo.join(", ")}`);
 const env = process.env, want = process.argv[2]?.split(","), OUT = "public/lessons", RAW = "playtest/thumbs", W = 960, H = 540;
 /** Twice the card's picture, which is about 240 by 135, and the loop smaller still, as it's only seen moving. */
 const STILL = { w: 480, h: 270 }, LOOP = { w: 384, h: 216, secs: 1.4, fps: 20 };
@@ -131,7 +138,7 @@ await p.evaluate(async () => {
   /** Gets one lesson's take ready to play from its first frame. */
   f.ready = async (id: string, s: Any) => {
     // models load in real time, so the clock runs while the lesson hands you its gun
-    f.on = false; g.toMenu(); g.run = runOf([id]); g.start(); const i = g.input, pl = g.player; i.down.clear();
+    f.on = false; g.toMenu(); g.settings.physics = s.physics ?? "core"; g.run = runOf([id]); g.start(); const i = g.input, pl = g.player; i.down.clear();
     if (rig) g.scene.remove(rig.root, rig.gun); g.scene.remove(marks); marks.clear(); rig = new Rig(g.soldier); dressActor(rig.root, who.cloth, who.visor, "actor", who.vest, g.settings.tool); g.scene.add(rig.root, rig.gun); rig.take(await heldModel(g.primed));
     for (let k = 0; k < 20; k++) { once(); await new Promise((r) => setTimeout(r, 50)); } f.freeze();
     // a demo is the move at full speed, with no key's moment to slow time for
@@ -179,21 +186,21 @@ await p.evaluate(async () => {
 if (demos) {
   // every other frame, so 30 a second, kept whole
   const DEMO = { w: 384, h: 216, fps: 30 };
-  for (const l of LESSONS) {
-    if (!l.demo || (want && !want.includes(l.id))) continue;
-    await p.evaluate(([id, s]) => (window as Any).film.ready(id, s), [l.id, { ...DEMOS[l.id], full: true }] as const);
+  for (const [name, id] of recordings) {
+    if (want && !want.includes(name)) continue;
+    await p.evaluate(([id, s]) => (window as Any).film.ready(id, s), [id, { ...DEMOS[name], full: true }] as const);
     // the first frames still show the take before, and the end stays up a moment so you see where it got you
-    const tmp = `${RAW}/.${l.id}.demo`, SKIP = 20, AFTER = 24; rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp); let n = 0, ended = -1;
+    const tmp = `${RAW}/.${name}.demo`, SKIP = 20, AFTER = 24; rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp); let n = 0, ended = -1;
     for (let k = 0; ; k++) {
-      const end = await p.evaluate(() => (window as Any).film.step()) as unknown; if (end && ended < 0) { ended = k; console.log(l.id, JSON.stringify(end)); }
+      const end = await p.evaluate(() => (window as Any).film.step()) as unknown; if (end && ended < 0) { ended = k; console.log(name, JSON.stringify(end)); }
       if (k >= SKIP && k % (60 / DEMO.fps) === 0) { await p.evaluate(() => (window as Any).film.real()); writeFileSync(`${tmp}/${String(n++).padStart(3, "0")}.png`, new Uint8Array(await p.screenshot({ type: "png" }))); }
       if (ended >= 0 && k >= ended + AFTER) break;
     }
     // a tap is a frame long, too quick to see lit, so every press shows for a moment
-    const keys = (await p.evaluate(() => (window as Any).film.keys())) as { a: string; from: number; to: number }[], out = `${OUT}/${l.id}.demo`;
+    const keys = (await p.evaluate(() => (window as Any).film.keys())) as { a: string; from: number; to: number }[], out = `${OUT}/${name}.demo`;
     writeFileSync(`${out}.json`, JSON.stringify(keys.filter((k) => !["forward", "sprint"].includes(k.a) || k.to - k.from > 0.1).map((k) => ({ a: k.a, from: +Math.max(0, k.from - SKIP / 60).toFixed(2), to: +(Math.max(k.to, k.from + 0.22) - SKIP / 60).toFixed(2) }))));
     await $`ffmpeg -loglevel error -y -framerate ${DEMO.fps} -i ${tmp}/%03d.png -vf scale=${DEMO.w}:${DEMO.h}:flags=lanczos -c:v libvpx-vp9 -b:v 0 -crf 46 -deadline good -row-mt 1 -an -pix_fmt yuv420p ${out}.webm`; rmSync(tmp, { recursive: true });
-    console.log(`${l.id}: demo ${(statSync(`${out}.webm`).size / 1024).toFixed(1)} KB, ${n} frames`);
+    console.log(`${name}: demo ${(statSync(`${out}.webm`).size / 1024).toFixed(1)} KB, ${n} frames`);
   }
   await b.close(); process.exit(0);
 }

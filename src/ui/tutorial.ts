@@ -16,7 +16,7 @@ export interface Shelf {
 /** The tutorial's gallery: a row of ready-made runs, then a card for each lesson on the Movement and Guns shelves. A card plays its lesson on its own; ticked ones play back to back. */
 export function gallery(s: Shelf) {
   const d = h("section", "sheet gallery", "<h2>Tutorial</h2>"), done = new Set(s.done), n = s.picked.size, cardOf = new Map<string, HTMLElement>();
-  d.append(h("p", "lead", `Each lesson is one move or one trick, on a quiet yard where nothing shoots back. Start with a set below, click a card to play just that one, or tick a few and play them in one go.${s.physics === "core" ? " Physics is on Core, so the movement lessons teach its rules." : ""}`));
+  d.append(h("p", "lead", `Each lesson is one move or one trick, on a quiet yard where nothing shoots back. Start with a set below, click a card to play just that one, or tick a few and play them in one go.${s.physics === "current" ? " Physics is on Current, the old movement, so the movement lessons teach its rules." : ""}`));
   // a set lights up the cards it would play
   const light = (ids: readonly string[] | null) => { d.classList.toggle("lighting", !!ids); for (const [id, c] of cardOf) c.classList.toggle("lit", !!ids?.includes(id)); };
   const sets = h("div", "presets");

@@ -58,7 +58,7 @@ export interface Lesson {
   /** its parts, each practised and passed on its own before the whole move */ drills?: readonly Drill[];
   /** the whole move's name on the card, after its drills */ whole?: string;
   /** how to start over, said once you've come to a stop */ fresh?: string;
-  /** has a recording of the move done for real, public/lessons/<id>.demo.webm with the keys in <id>.demo.json, played on the card while you stand still */ demo?: boolean;
+  /** the name of its recording of the move done for real, public/lessons/<name>.demo.webm with the keys in <name>.demo.json, played on the card while you stand still */ demo?: string;
   /** what's different under Core physics, where its rules make the move go another way */ core?: Partial<Pick<Lesson, "blurb" | "say" | "watch" | "goal" | "beats" | "loop" | "drills" | "whole" | "fresh" | "demo" | "restart">>;
 }
 /** The lesson as it's taught under these physics. */
@@ -407,7 +407,7 @@ export const LESSONS: Lesson[] = [
   { id: "ledge", group: "Movement", name: "Climb", blurb: "Pull yourself up onto a ledge.", at: "ledge", say: (k) => `Run at the ledge, jump and keep holding ${k("jump")}. You pull yourself up.`, watch: () => once("mantle") },
   { id: "window", group: "Movement", name: "Window", blurb: "Vault through a window.", at: "window", say: (k) => `Jump at the window while holding ${k("forward")} to climb through it.`, watch: () => once("mantle", ({ p }) => p.move.at === "mantle" && !!p.move.low) },
   {
-    id: "chain", group: "Movement", name: "Slide hop", blurb: "Chain pushes and keep going fast.", at: "field", demo: true, fresh: "Sprint, then jump.",
+    id: "chain", group: "Movement", name: "Slide hop", blurb: "Chain pushes and keep going fast.", at: "field", demo: "chain", fresh: "Sprint, then jump.",
     drills: [
       { name: "Push", say: (k) => `Sprint and jump. While you're in the air, tap ${k("slide")}. That's a push: it throws you forward faster.`, beats: [SPRINT_JUMP, PUSH], goal: PAST_SPRINT, watch: pushOnce },
       { name: "Bounce", say: (k) => `Now push in the air with ${k("slide")} and press ${k("jump")} just before you land. You hop straight back up, still fast. Holding it doesn't hop.`, beats: [SPRINT_JUMP, PUSH, HOP_PUSHED], goal: PAST_SPRINT, watch: bounced },
@@ -417,7 +417,7 @@ export const LESSONS: Lesson[] = [
     beats: [SPRINT_JUMP, PUSH, HOP_PUSHED], goal: PAST_SLIDE, watch: chained,
     // no push in the air and no hop from holding jump: the PF chain, a slide landing you come up running out of, faster than a sprint
     core: {
-      blurb: "Land in a slide, come up running faster, and jump again.", fresh: "Sprint, then jump.", demo: false,
+      blurb: "Land in a slide, come up running faster, and jump again.", fresh: "Sprint, then jump.", demo: undefined,
       // the chain covers ground, so the go at full speed starts back on the spot rather than at the far wall
       restart: true,
       drills: [
@@ -428,7 +428,7 @@ export const LESSONS: Lesson[] = [
     },
   },
   {
-    id: "carve", group: "Movement", name: "Carve", blurb: "Turn in the air to build speed.", at: "field", demo: true, fresh: "Sprint, then jump.",
+    id: "carve", group: "Movement", name: "Carve", blurb: "Turn in the air to build speed.", at: "field", demo: "carve", fresh: "Sprint, then jump.",
     drills: [
       { name: "Left", say: (k) => `Sprint and jump. In the air, hold ${k("left")} and sweep the mouse left, smoothly, until you land. The gauge under the crosshair goes green while it's working.`, beats: [CARVE_JUMP, { ...TURN, keys: ["left"] }], watch: (fail) => swept([-1], fail) },
       { name: "Both ways", say: (k) => `Now the other way too: ${k("right")} with the mouse right, and ${k("left")} with the mouse left. One jump each.`, beats: [CARVE_JUMP, TURN], watch: (fail) => swept([-1, 1], fail) },
@@ -464,10 +464,10 @@ export const LESSONS: Lesson[] = [
       beats: [CARVE_JUMP, TURN, LAND_HOP], loop: 1, watch: strafed,
     },
   },
-  { id: "super", group: "Movement", name: "Super jump", blurb: "Dive at the top of a jump to go higher.", at: "field", demo: true, say: (k) => `Jump, then press ${k("dive")} near the top, while the marker by the crosshair is in the gold. The later you press it, the higher you go. You land flat, and ${k("sprint")} gets you up.`, watch: (fail) => lofted(false, fail), beats: [BEAT.start, BEAT.dive(false)],
+  { id: "super", group: "Movement", name: "Super jump", blurb: "Dive at the top of a jump to go higher.", at: "field", demo: "super", say: (k) => `Jump, then press ${k("dive")} near the top, while the marker by the crosshair is in the gold. The later you press it, the higher you go. You land flat, and ${k("sprint")} gets you up.`, watch: (fail) => lofted(false, fail), beats: [BEAT.start, BEAT.dive(false)],
     core: { say: (k) => `Sprint, jump, and press ${k("dive")} at the very top, while the marker by the crosshair is in the gold. It throws you up again from there. You land flat, and ${k("sprint")} gets you up.` } },
   {
-    id: "slidesuper", group: "Movement", name: "Slide super jump", blurb: "The big one: slide, jump, dive, fly.", at: "field", demo: true, fresh: "Sprint to start again.",
+    id: "slidesuper", group: "Movement", name: "Slide super jump", blurb: "The big one: slide, jump, dive, fly.", at: "field", demo: "slidesuper", fresh: "Sprint to start again.",
     drills: [
       { name: "Jump from a slide", say: (k) => `Sprint, tap ${k("slide")}, then jump with ${k("jump")} while the slide is still fast.`, beats: [BEAT.slide, BEAT.hopOut], goal: PAST_SPRINT, watch: hopped },
       { name: "Dive at the top", say: (k) => `Now a plain jump with ${k("jump")}, and press ${k("dive")} near the top, while the marker by the crosshair is in the gold.`, beats: [BEAT.start, BEAT.dive(false)], watch: (fail) => lofted(false, fail) },
@@ -481,11 +481,11 @@ export const LESSONS: Lesson[] = [
   { id: "double", group: "Movement", flow: true, name: "Double jump", blurb: "A second jump in the air.", at: "alley", say: (k) => `Jump, then press ${k("jump")} again in the air to jump a second time.`, watch: () => once("double"), beats: [BEAT.start, { name: "Again", keys: ["jump"], here: ({ p }) => p.move.at === "air", open: ({ p }) => p.could("double"), soon: ({ p }) => p.could("double"), does: "double" }] },
   {
     // no turning: a kick finds a wall beside or behind you, and with no keys held nothing steers you back to the wall you left
-    id: "climb", group: "Movement", flow: true, name: "Wall to wall", blurb: "Bounce between two walls to climb.", at: "shaft", demo: true,
+    id: "climb", group: "Movement", flow: true, name: "Wall to wall", blurb: "Bounce between two walls to climb.", at: "shaft", demo: "climb",
     say: (k) => `Look along the gap, not at a wall, and let go of the move keys. Jump, then tap ${k("jump")} each time it lights, just before you touch a wall. No need to turn. Climb onto a roof.`,
     beats: [{ ...BEAT.start, open: byWall, early: always, quiet: false, tips: { early: "Step right up to a wall first." } }, BEAT.kick], loop: 1, restart: true, watch: (fail) => climbing(fail),
     // under Core you leave a wall toward where you look: looking across sends you to the far wall, and off it, since you look into it, straight back
-    core: { demo: false, say: (k) => `Look across the gap at the far wall and let go of the move keys. Jump, then tap ${k("jump")} each time it lights, just before you touch a wall. You leave toward where you look. Climb onto a roof.` },
+    core: { demo: "climb.core", say: (k) => `Look across the gap at the far wall and let go of the move keys. Jump, then tap ${k("jump")} each time it lights, just before you touch a wall. You leave toward where you look. Climb onto a roof.` },
   },
   {
     id: "scope", group: "Guns", name: "Scope and zoom", blurb: "Aim down the scope and zoom.", at: "range", gun: "intervention", targets: TARGETS.near, say: (k) => `Hold ${k("ads")} to look through the scope. While you're in it, roll the mouse wheel to zoom in or out.`,
@@ -629,7 +629,7 @@ export class Tutorial {
   /** what a judge says when a try doesn't count, shown unless the lesson's between goes */
   private fail: Fail = (why) => { if (why && this.busy && this.judge !== this.slowJudge) this.tell(why, true); };
   /** the lessons, as they're taught under `physics` */ readonly run: readonly Lesson[];
-  constructor(run: readonly Lesson[], /** the rules your legs follow for the whole run */ readonly physics: Physics = "current") { if (!run.length) throw new Error("a run needs a lesson"); this.run = run.map((l) => under(l, physics)); this.judge = this.part.watch(this.fail); this.ready(); }
+  constructor(run: readonly Lesson[], /** the rules your legs follow for the whole run */ readonly physics: Physics = "core") { if (!run.length) throw new Error("a run needs a lesson"); this.run = run.map((l) => under(l, physics)); this.judge = this.part.watch(this.fail); this.ready(); }
   get lesson() { return this.run[this.at]!; }
   /** the drill you're on, or the whole move once they're done */
   get part(): Drill { const l = this.lesson, d = l.drills?.[this.drill]; return d ?? { name: l.whole ?? l.name, say: l.say, watch: l.watch, beats: l.beats, loop: l.loop, goal: l.goal }; }

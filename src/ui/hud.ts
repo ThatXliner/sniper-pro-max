@@ -116,7 +116,7 @@ export class Hud {
       const state = m.pressed ? (m.good ? "good" : "bad") : m.at <= m.opens && m.at > m.shuts ? "now" : ""; if (e.className !== `gauge ${state}`) e.className = `gauge ${state}`;
     }
   }
-  /** A move done for real, beside the card, with its keys lit as they're pressed in it. `id` is the lesson's, null puts it away. */
+  /** A move done for real, beside the card, with its keys lit as they're pressed in it. `id` names the recording, null puts it away. */
   private showing = ""; private presses: { a: string; from: number; to: number }[] = [];
   demo(d: { id: string; key: (a: Action) => string } | null) {
     const e = this.show, id = d?.id ?? "";

@@ -15,7 +15,7 @@ const run = (p: Player, i: Pad, s: number, each?: () => void) => { for (let t = 
 
 let world: Collision;
 beforeAll(() => { const k = new Kit(); k.slab("cobble", -80, 80, -1, 0, -120, 80); world = new Collision(k.soup); });
-const sprinting = (z = 60) => { const p = new Player(world), i = pad(); p.spawn(new THREE.Vector3(0, 0, z), 0); run(p, i, 0.3); i.down.add("forward").add("sprint"); run(p, i, 1); return { p, i }; };
+const sprinting = (z = 60) => { const p = new Player(world, "current"), i = pad(); p.spawn(new THREE.Vector3(0, 0, z), 0); run(p, i, 0.3); i.down.add("forward").add("sprint"); run(p, i, 1); return { p, i }; };
 /** Plays until you're falling and about to land, then calls `before` and stops. Says whether it got there. */
 const untilLanding = (p: Player, i: Pad, before: () => void, limit = 3) => {
   for (let t = 0; t < limit; t += 1 / 60) { if (p.move.at === "air" && p.vel.y < 0 && p.landsWithin(0.08)) { before(); return true; } p.update(1 / 60, i as unknown as Input, 0, 1); }
@@ -34,7 +34,7 @@ describe("a dive from a sprint or a slide", () => {
   });
   test("works from a slide, and a standstill dive does nothing", () => {
     const { p, i } = sprinting(); i.tap("slide"); run(p, i, 0.1); expect(p.move.at).toBe("slide"); i.tap("dive"); run(p, i, 0.05); expect(p.prone).toBe(true); expect(p.move.at).toBe("ground"); run(p, i, 0.8); expect(p.speed).toBeLessThan(0.2);
-    const q = new Player(world), j = pad(); q.spawn(new THREE.Vector3(0, 0, 60), 0); run(q, j, 0.5); j.tap("dive"); run(q, j, 0.2); expect(q.prone).toBe(false);
+    const q = new Player(world, "current"), j = pad(); q.spawn(new THREE.Vector3(0, 0, 60), 0); run(q, j, 0.5); j.tap("dive"); run(q, j, 0.2); expect(q.prone).toBe(false);
   });
   test("costs nothing, with stamina on or off", () => {
     for (const paced of [false, true]) { const { p, i } = sprinting(); p.paced = paced; run(p, i, 0.2); const was = p.stamina; i.tap("dive"); run(p, i, 0.1); expect([paced, p.prone, p.stamina]).toEqual([paced, true, was]); }

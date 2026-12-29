@@ -166,8 +166,8 @@ describe("under Core, every movement lesson is done by a person's hands, drills,
 
 describe("under Core, the lessons teach Core's moves", () => {
   test("a run under Core gets Core's lessons and a run under Current today's", () => {
-    expect(new Tutorial(runOf(["chain"]), "core").part.name).toBe("Come up running"); expect(new Tutorial(runOf(["chain"])).part.name).toBe("Push");
-    expect(new Tutorial(runOf(["chain"])).physics).toBe("current");
+    expect(new Tutorial(runOf(["chain"])).part.name).toBe("Come up running"); expect(new Tutorial(runOf(["chain"]), "current").part.name).toBe("Push");
+    expect(new Tutorial(runOf(["chain"])).physics).toBe("core");
   });
   test("no Core lesson asks for a push or held jump", () => {
     for (const l of LESSONS.map((x) => under(x, "core"))) for (const part of [l, ...(l.drills ?? [])]) {
@@ -175,7 +175,7 @@ describe("under Core, the lessons teach Core's moves", () => {
       for (const b of part.beats ?? []) expect([l.id, b.name]).not.toEqual([l.id, "Push"]);
     }
   });
-  test("the slide hop's recording is of today's move, so Core doesn't show it", () => { expect(core("chain").demo).toBe(false); expect(core("carve").demo).toBe(true); });
+  test("the slide hop's recording is of Current's move, so Core doesn't show it, and wall to wall has a recording of its own under Core", () => { expect(core("chain").demo).toBeUndefined(); expect(core("carve").demo).toBe("carve"); expect(core("climb").demo).toBe("climb.core"); });
   test("its words name the player's own keys and no number a rebalance would change", () => {
     for (const l of LESSONS.map((x) => under(x, "core"))) for (const part of [l, ...(l.drills ?? [])]) {
       const say = part.say((a) => `<kbd>${a}</kbd>`); expect(say + l.blurb + l.name).not.toMatch(/\d/); expect([l.id, part.name, say.length < 220]).toEqual([l.id, part.name, true]);
@@ -259,5 +259,5 @@ describe("under Core, a try that doesn't count says why", () => {
 });
 
 describe("under Current, nothing changes", () => {
-  test("a run is today's lessons, as they are", () => { const t = new Tutorial(runOf(LESSONS.map((l) => l.id))); expect(t.run).toEqual(runOf(LESSONS.map((l) => l.id))); });
+  test("a run is today's lessons, as they are", () => { const t = new Tutorial(runOf(LESSONS.map((l) => l.id)), "current"); expect(t.run).toEqual(runOf(LESSONS.map((l) => l.id))); });
 });

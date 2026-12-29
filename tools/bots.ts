@@ -6,7 +6,7 @@ import { Collision } from "../src/engine/world";
 import { segSeg, type Hit, type Person } from "../src/game/actor";
 import { Squad, type Bot } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, HEAL, LEVELS, NADES, healed, type Difficulty, type NadeId } from "../src/game/config";
+import { DIFFICULTY, HEAL, LEVELS, NADES, healed, type Difficulty, type NadeId, type Physics } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
@@ -21,7 +21,7 @@ const soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models
 class Bones extends Rig { constructor() { super(soldier); } override setVisible() { this.root.visible = false; } override startRagdoll() {} }
 
 /** @param watch called after every tick, to count other things */
-export function play(map: MapDef, world: Collision, nav: Nav, difficulty: Difficulty, secs: number, watch: (squad: Squad, dt: number) => void = () => {}, skill = DIFFICULTY[difficulty], lobby: ConstructorParameters<typeof Squad>[10] = []) {
+export function play(map: MapDef, world: Collision, nav: Nav, difficulty: Difficulty, secs: number, watch: (squad: Squad, dt: number) => void = () => {}, skill = DIFFICULTY[difficulty], lobby: ConstructorParameters<typeof Squad>[10] = [], physics: Physics = "core") {
   if (process.env.SEED) Math.random = seeded(+process.env.SEED);
   let hp = 100, hurtAt = -9, now = 0, deaths = 0, took = 0, back = 0, best = 0, run = 0, shots = 0, hits = 0, frags = 0, smokes = 0, blown = 0, left = 7, loaded = 0; const live = new Map<number, { at: THREE.Vector3; t: number }>(), smoke = new Smoke(world, Array.from({ length: 6 }, () => new THREE.Vector4())); const fell = { n: 0, silent: 0, strolling: 0, blind: 0 }, fired = new Set<string>(), knew = new Set<string>(), key = (b: Bot) => `${b.id}.${b.life}`;
   const pos = v(map.spawns[0][0]!), vel = new THREE.Vector3(), chest = (o: THREE.Vector3) => o.copy(pos).setY(pos.y + 1.25);
@@ -31,7 +31,7 @@ export function play(map: MapDef, world: Collision, nav: Nav, difficulty: Diffic
   const hooks = { shot: (b: Bot) => { if (b.target === me) { shots++; fired.add(key(b)); } }, arm() {}, step() {}, cue() {}, hit() {}, smoked: (a: THREE.Vector3, b: THREE.Vector3) => smoke.blocks(a, b),
     nade: (b: Bot, n: number, kind: NadeId, p: THREE.Vector3) => { if (kind === "smoke") smokes++; else frags++; if (kind !== "smoke" && b.team === 1) live.set(n, { at: p, t: now }); },
     burst: (b: Bot, n: number, kind: NadeId, at: THREE.Vector3, damage: number) => { live.delete(n); if (kind === "smoke") { smoke.add(at); return; } const d = Math.min(at.distanceTo(chest(new THREE.Vector3())), at.distanceTo(pos)), hurt = damage * Math.max(0, 1 - d / NADES.frag.radius); if (b.team === 1 && hurt > 1 && me.alive && world.clear(at.clone().setY(at.y + 0.3), me.eye(new THREE.Vector3()))) me.hurt({ zone: "torso", point: at, dir: at, damage: hurt, from: b, weapon: NADES.frag.name, distance: d, tags: null! }); } }, still = { impact() {}, trail() {} } as unknown as Fx;
-  const bullets = new Bullets(world, still, () => [...squad.bots, me], () => v([0, -999, 0]), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false }), squad: Squad = new Squad(map, world, nav, skill, () => [me], bullets, hooks, () => new Bones(), [SEATS - 1, SEATS], "one side", lobby);
+  const bullets = new Bullets(world, still, () => [...squad.bots, me], () => v([0, -999, 0]), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false }), squad: Squad = new Squad(map, world, nav, skill, () => [me], bullets, hooks, () => new Bones(), [SEATS - 1, SEATS], "one side", lobby); squad.physics = physics;
   // a camper steps between the cover and the view of the post that looks at the most of theirs
   const eyeAt = (p: readonly number[]) => v(p).setY(p[1]! + 1.6), post = CAMP ? map.posts.filter((q) => q.team === 0).map((q) => ({ q, n: map.posts.filter((o) => o.team === 1 && v(o.peek).distanceTo(v(q.peek)) > 12 && world.clear(eyeAt(q.peek), eyeAt(o.peek))).length })).sort((a, b) => b.n - a.n)[0]!.q : null;
   const gaze = new THREE.Vector3(); if (post) { const far = map.posts.filter((o) => o.team === 1 && world.clear(eyeAt(post.peek), eyeAt(o.peek))); for (const o of far) gaze.add(v(o.peek)); gaze.divideScalar(far.length || 1); }

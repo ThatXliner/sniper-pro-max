@@ -18,7 +18,7 @@ function alley(gap: number, twoWalls = true) {
   return new Collision(k.soup);
 }
 
-function driver(world: Collision, x: number, yaw: number, physics: Physics = "current") {
+function driver(world: Collision, x: number, yaw: number, physics: Physics = "core") {
   const p = new Player(world), down = new Set<Action>(), hit = new Set<Action>();
   const input = { down, take: (a: Action) => hit.delete(a), axis: (n: Action, q: Action) => Number(down.has(q)) - Number(down.has(n)) } as unknown as Input;
   p.legs = "flow"; p.physics = physics;
@@ -37,7 +37,7 @@ function timing(seed: number | undefined) {
   };
 }
 
-function climb(world: Collision, gap: number, style: "straight" | "turning" | "one wall", seed?: number, physics: Physics = "current") {
+function climb(world: Collision, gap: number, style: "straight" | "turning" | "one wall", seed?: number, physics: Physics = "core") {
   const straight = style === "straight", half = gap / 2;
   const { p, down, step, jump } = driver(world, -half + 0.5, straight ? 0 : -Math.PI / 2, physics);
   if (!straight) down.add("forward").add("sprint");
@@ -80,7 +80,7 @@ function climb(world: Collision, gap: number, style: "straight" | "turning" | "o
 }
 
 /** Share the sweep with the regression test, including the success threshold and seeds. */
-export function measureClimb(gap: number, style: "straight" | "turning" = "straight", physics: Physics = "current") {
+export function measureClimb(gap: number, style: "straight" | "turning" = "straight", physics: Physics = "core") {
   const world = alley(gap);
   const nominal = climb(world, gap, style, undefined, physics);
   let successes = 0, totalHeight = 0;

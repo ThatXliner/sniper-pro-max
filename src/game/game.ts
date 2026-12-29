@@ -62,7 +62,7 @@ import { Score, type Award } from "./score";
 import { Shade, Shades } from "./shade";
 import { blinds, caught, inkOf, HOP, SHOVE, thrower } from "./throws";
 import { GRACE, RULES, SEATS, settled, type Down } from "../net/protocol";
-import { legsOf, strike } from "../net/rules";
+import { legsOf, strike, LIVE_PHYSICS } from "../net/rules";
 import { Live, type Stage } from "../net/live";
 import { Search, type Found } from "../net/search";
 import { Tethers } from "./tether";
@@ -478,7 +478,7 @@ export class Game {
   private get under() { return this.world ? below(this.world.def) : -12; }
   private giveUp() { this.live?.respawn(); this.self.hp = 0; this.self.credit.settle(this.self, this.self); this.die(this.self, "Respawn", false, 0, "<b>Respawning</b>"); }
   /** Your legs and how hard the world pulls on you: yours, unless a private room says otherwise. */
-  private physics() { const r = this.live?.rules, legs = this.tutorial?.legs ?? (r && legsOf(r)) ?? this.settings.legs; this.player.legs = legs; this.player.physics = this.tutorial?.physics ?? this.settings.physics; this.player.gravity = (r?.gravity ?? 100) / 100; if (this.squad instanceof Squad) { this.squad.legs = legs; this.squad.physics = this.player.physics; } }
+  private physics() { const r = this.live?.rules, legs = this.tutorial?.legs ?? (r && legsOf(r)) ?? this.settings.legs; this.player.legs = legs; this.player.physics = this.tutorial?.physics ?? (this.live ? LIVE_PHYSICS : this.settings.physics); this.player.gravity = (r?.gravity ?? 100) / 100; if (this.squad instanceof Squad) { this.squad.legs = legs; this.squad.physics = this.player.physics; } }
   /** The sandbox is over, and takes its marker and its switches with it. */
   private shutBox() { this.sandbox?.group.removeFromParent(); this.sandbox = null; this.tutorial = null; this.hud.coach(null); this.hud.root.classList.remove("sandbox"); }
   /** Starts the run the menu picked at its first lesson. */
@@ -1175,7 +1175,7 @@ export class Game {
     // every movement lesson shows your speed, and one about speed marks what to beat
     const lesson = this.tutorial?.over ? null : this.tutorial?.lesson, goal = this.tutorial?.goal;
     this.hud.pace(this.sandbox && (this.sandbox.set.speed || lesson?.group === "Movement") ? { now: p.speed, best: this.sandbox.best, last: this.sandbox.last, goal: goal ? { at: goal.at(p), say: goal.say } : null } : null);
-    this.hud.coach(this.coaching); this.hud.gauge(this.tutorial?.meter ?? null); this.hud.demo(lesson?.demo && this.tutorial!.idle ? { id: lesson.id, key: (a) => this.key(a) } : null); const board = !this.sandbox && this.input.down.has("scores"); this.hud.scoreboard(board, board ? this.table() : "");
+    this.hud.coach(this.coaching); this.hud.gauge(this.tutorial?.meter ?? null); this.hud.demo(lesson?.demo && this.tutorial!.idle ? { id: lesson.demo, key: (a) => this.key(a) } : null); const board = !this.sandbox && this.input.down.has("scores"); this.hud.scoreboard(board, board ? this.table() : "");
   }
   /** seconds left when last looked */ private leftWas = 0;
   /** Their level beside a name, for people only. */

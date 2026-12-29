@@ -4,7 +4,7 @@ import type { Legs, Physics, Tool } from "../game/config";
 import { button, h } from "./dom";
 
 /** What the page needs to know about you right now, so it never says a key you haven't got or a move your settings leave out. */
-export interface Ctx { key: (a: Action) => string; legs: Legs; stamina: boolean; toggleAds: boolean; tool: Tool; /** Current when it isn't said */ physics?: Physics }
+export interface Ctx { key: (a: Action) => string; legs: Legs; stamina: boolean; toggleAds: boolean; tool: Tool; physics: Physics }
 export type Tab = "movement" | "guns";
 /** `text` names keys as `{jump}`, which become the player's own key for that action. Nothing a rebalance would change goes in a title or a line: no damage, metres, seconds or percentages. */
 export interface Entry { title: string; text: (c: Ctx) => string; /** only with the Flow legs setting */ flow?: true; /** the character's power, which is the one you play as */ tool?: Tool }
