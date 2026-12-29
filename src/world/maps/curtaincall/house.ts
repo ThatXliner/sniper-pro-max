@@ -150,7 +150,7 @@ export function proscenium(k: Kit) {
   seen(k, (g) => {
     for (const s of [-1, 1]) {
       const n = 32, a = s < 0 ? -OPEN - 0.3 : OPEN - 1.78, b = s < 0 ? -OPEN + 1.78 : OPEN + 0.3, pleat = (i: number) => Math.sin(i * 1.571 + Math.sin(i * 0.7) * 0.5), hang = (rows: readonly number[], z: (h: number) => number, deep: number, free: (p: V3) => number) => velvet(g, Array.from({ length: n + 1 }, (_, i) => rows.map((h): V3 => [mix(a, b, i / n), h, z(h) + pleat(i) * deep * mix(1, 0.64, h / TALL)])), (i, j) => { const w = 0.72 + 0.4 * pleat(i), c = rows[j]! < 0.2 ? gold : red; return [c[0] * w, c[1] * w, c[2] * w]; }, free);
-      hang([0.02, 0.2, 0.22, 0.9, 1.7, 2.6, 3.6, 5, 6.6, TALL - 0.1], (h) => -0.8 - 0.15 * smooth(4.5, 7, h), 0.11, ([x, y]) => 1.3 * held(x, a, b, 0.4) * smooth(0, 1.8, TALL - 0.1 - y) * mix(0.3, 1, smooth(0, 0.9, y)));
+      hang([0.02, 0.2, 0.22, 0.9, 1.7, 2.6, 3.6, 5, 6.6, TALL - 0.1], (h) => -0.8 - 0.15 * smooth(4.5, 7, h), 0.11, ([x, y]) => 0.85 * held(x, a, b, 0.7) * smooth(0, 1.8, TALL - 0.1 - y) * mix(0.3, 1, smooth(0, 0.9, y)));
       // the lining, which never stirs. Whatever blows the velvet about, nobody behind it shows
       hang([0.02, 0.2, 0.22, TALL - 0.1], () => -1.06, 0.04, () => 0);
     }
