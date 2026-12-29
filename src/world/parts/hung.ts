@@ -1,4 +1,4 @@
-import type { Batch, Cry, Hung, Kit, Strung, Wire } from "../kit";
+import type { Batch, Cry, Hung, Kit, Slung, Strung, Wire } from "../kit";
 import { surfaceOf, type SurfaceId } from "../surfaces";
 import type { V3 } from "./forms";
 import { squeeze } from "./hand";
@@ -13,7 +13,7 @@ export interface Hang {
   /** what it sounds like when it's hit, over the knock itself, for one that isn't a bell */ cry?: Hung["cry"];
   /** bullets stop on it, or on something plain inside it */ solid?: boolean; /** cloth or rubber, so a round into it thuds and doesn't spark */ soft?: boolean;
   /** something solid it hangs from, which stays where it is but passes a knock on: where the middle of its foot is, and its outline from there up as [radius, height] */ mount?: Hung["mount"];
-  /** it's a boat, see `afloat` */ afloat?: boolean; /** it's a wheel on an axle through the pivot: a windmill's sails. A hit shoves it round, harder the farther out, and it's heavy */ wheel?: Hung["wheel"];
+  /** it's a piece of a load on a crane, see `slung` */ slung?: Hung["slung"]; /** it's a boat, see `afloat` */ afloat?: boolean; /** it's a wheel on an axle through the pivot: a windmill's sails. A hit shoves it round, harder the farther out, and it's heavy */ wheel?: Hung["wheel"];
   /** the cable it hangs from, as `cable` gives it */ strung?: Strung; /** where people can stand on it */ seat?: Hung["seat"];
   /** it's a door that stands open: `pivot` is its hinge and it only goes round that, to and fro. This is how it creaks */ hinge?: Cry;
   /** it's flat and big, and rocks from end to end however it's hit. `yoke` is the way its face looks */ rocks?: boolean;
@@ -27,7 +27,7 @@ export function hung(k: Kit, pivot: V3, draw: () => void, o: Hang = {}): number 
   if (k.still) { draw(); return -1; } const body = new Map<SurfaceId, Batch>(); k.apart(body, draw); let lo = Infinity, hi = -Infinity, out = 0.03, ux = 0, uz = 0;
   for (const { pos } of body.values()) for (let i = 0; i < pos.length; i += 3) { lo = Math.min(lo, pos[i + 1]!); hi = Math.max(hi, pos[i + 1]!); ux += pos[i]! - pivot[0]; uz += pos[i + 2]! - pivot[2]; out = Math.max(out, Math.hypot(pos[i]! - pivot[0], pos[i + 2]! - pivot[2])); }
   if (hi < lo) return -1; const stands = o.afloat || (lo + hi) / 2 > pivot[1], foot = stands ? pivot[1] : lo, tall = Math.max(0.05, hi - foot);
-  return k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.hinge ? [ux / Math.hypot(ux, uz), uz / Math.hypot(ux, uz)] : (o.yoke ?? null), weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false, hinge: o.hinge, rocks: o.rocks, spins: o.spins, train: o.train, afloat: o.afloat }, strung: o.strung ?? null, seat: o.seat ?? null, cry: o.cry ?? null, soft: o.soft, wheel: o.wheel, mount: o.mount ?? null }) - 1;
+  return k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.hinge ? [ux / Math.hypot(ux, uz), uz / Math.hypot(ux, uz)] : (o.yoke ?? null), weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false, hinge: o.hinge, rocks: o.rocks, spins: o.spins, train: o.train, afloat: o.afloat }, strung: o.strung ?? null, seat: o.seat ?? null, cry: o.cry ?? null, soft: o.soft, wheel: o.wheel, slung: o.slung, mount: o.mount ?? null }) - 1;
 }
 /**
  * A boat on the water, lying along `yaw`. `p` is its middle, at the water line. It rolls when it's shot, when somebody jumps on or off `deck`, and as the rings from a bell go under it.
@@ -35,6 +35,20 @@ export function hung(k: Kit, pivot: V3, draw: () => void, o: Hang = {}): number 
  */
 export function afloat(k: Kit, p: V3, yaw: number, most: number, draw: () => void, /** where people stand: how high over the water, and half its width and length. Left out, nobody can */ deck?: V3) {
   hung(k, p, draw, { afloat: true, most, yoke: [Math.sin(yaw), Math.cos(yaw)], beat: 2.4, dies: 0.12, twist: 0.05, weight: 1, soft: true, cry: ["hit_wood", 0.7], solid: !!deck, seat: deck && { at: [p[0], p[1] + deck[0], p[2]], half: [deck[1], deck[2]] } });
+}
+/** How far a load leans at most, in radians, and turns, and how far a rope whips for each metre of it. */
+const LEANS = 0.15, TURNS = 0.035, WHIPS = 0.012, /** and how long a stretch of rope is drawn in one piece, in metres */ STRETCH = 1.2;
+/**
+ * A heavy load on a crane, hanging from `top` and lying along z. A shot at any of it sets it swinging, slowly, all of it together, and it groans at the end of each swing until it has settled.
+ * People can stand on `load`, so its picture goes no further than `gives` metres from where it was built. The swing is all in what nobody can touch: the `beam` over it, and the ropes that go `up` from the beam to the crane and `down` to the load. Without a beam the ropes hold the load itself, and only they move much.
+ * Gives back the place of every piece in `k.hung`, for the `bells` of a machine.
+ */
+export function slung(k: Kit, top: V3, { load, beam, up, down = [], rope, gives = 0.018, long = 6 }: { load: () => void; beam?: { y: number; draw: () => void }; /** from the crane to the beam */ up: [V3, V3][]; /** from the beam to the load */ down?: [V3, V3][]; rope: (a: V3, b: V3) => void; gives?: number; /** metres from the middle of it to its end */ long?: number }): number[] {
+  const on = k.hung.length, deep = top[1] - (beam?.y ?? up[0]![1][1]), small = gives / (LEANS * deep + TURNS * long), all: number[] = [];
+  const piece = (draw: () => void, solid: boolean, held: Slung["held"], part?: Slung["part"]) => all.push(hung(k, top, draw, { most: LEANS, weight: 2, beat: 1.75, dies: 0.2, yoke: [0, 1], solid, slung: { on, deep, held, part, groans: ["load_groan", 1] } }));
+  piece(load, true, [[top, small]]); if (beam) piece(beam.draw, false, [[[top[0], beam.y, top[2]], 1]]);
+  const run = (a: V3, b: V3, from: number, to: number, whips: number) => { const L = Math.hypot(...b.map((v, i) => v - a[i]!)), n = whips ? Math.max(2, Math.round(L / STRETCH)) : 1, at = (t: number) => a.map((v, i) => v + (b[i]! - v) * t) as V3; for (let i = 0; i < n; i++) piece(() => rope(at(i / n), at((i + 1) / n)), false, [[a, from], [b, to]], [i / n, (i + 1) / n, whips * L]); };
+  for (const [a, b] of up) run(a, b, 0, beam ? 1 : small, WHIPS); for (const [a, b] of down) run(a, b, 1, small, 0); return all;
 }
 /**
  * A cable through `pts` that dips when something on it is knocked, and passes that on along its whole length. It's fast at every point `held` names, such as where it goes over a wheel, and gives most half way between.

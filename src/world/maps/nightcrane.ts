@@ -1,13 +1,14 @@
-import type { Kit, MapPlan } from "../kit";
+import type { Kit, LooseKind, MapPlan } from "../kit";
 import { building, STYLES, type Style } from "../parts/buildings";
 import { around, beam, paint, pole, unseen, type Rect, type V2, type V3 } from "../parts/forms";
 import { horizon } from "../parts/ground";
-import { lathe, pare } from "../parts/hand";
+import { instead, lathe, pare, seen } from "../parts/hand";
+import { comesOff } from "../parts/loose";
 import { Plan } from "../parts/plan";
 import { bridge, landing, rail, ramp, stairs, takeoff, type StairOpts } from "../parts/ways";
 import { barriers, crates, fence, level, pallet } from "../parts/yard";
 import { CAN_H, FT20, FT40, rod } from "../steelwork";
-import { CRANE, SODIUM, WHITE, block, bollard, crane, dashes, hawser, lorry, mast, stairTower, under, type S } from "./nightcrane/port";
+import { CRANE, SODIUM, WHITE, block, bollard, crane, dashes, hawser, lastLift, lifted, lorry, mast, stairTower, under, type S } from "./nightcrane/port";
 import { Stacks, loose, openTop, type Look } from "./nightcrane/box";
 import { Pen, chance, floor, hue, paintOn, wall } from "./nightcrane/draw";
 import { bin, cabin, fender, ribbed, vent, winch } from "./nightcrane/gear";
@@ -25,6 +26,8 @@ const c = (tint: number, brand?: string, dark = 0xe8e6dc): Look => ({ tint, bran
 const COLD = [c(0x2f8f98, "TARN"), c(0x33558c, "GANNET"), c(0xd0d4cc, "ORSKA", 0x2b4468), c(0x2f8f98, "TARN"), c(0x5f9fb8, "SMELT"), c(0x33558c), c(0x5a8a5c, "FEN")], WARM = [c(0xb04a32, "VOLE"), c(0xd08a30, "HERON"), c(0xd0c8b4, "ORSKA", 0x7a2f2a), c(0xb04a32, "VOLE"), c(0x8a3a3c, "MADDER"), c(0xd08a30), c(0x9a6a44, "FALLOW")];
 const both = (y: number, extra: Parameters<Plan["row"]>[1], ...list: [number, number, number, number][]) => { for (const s of sides) plan.row(y, extra, ...list.map(([a, b, p, q]): [number, number, number, number] => [a, s * b, p, s * q])); };
 
+/** A road cone: rubber, so it bounds off. */
+const CONE: LooseKind = { does: "drops", leaves: "whole", flies: 2.4, off: ["hit_cloth", 0.8, 0.85], land: ["hit_cloth", 0.6, 1.1] };
 const LOAD = { x: 0, y: 1.2, axis: "z", doors: -1, sat: true } as const;
 let nth = 0; const boxes = new Stacks();
 /** One box of a stack. The `dear` ones have small print too: they stand where people run past. `air` ones hang. */
@@ -104,7 +107,7 @@ function quay(k: Kit) {
   for (const x of [CRANE.water, CRANE.land]) { k.slab("plating", x - 0.07, x + 0.07, -0.02, 0.035, -END, END, { ...show, tint: 0xb0b4b4 }); for (const e of [-0.3, 0.3]) k.slab("limewash", x + e - 0.05, x + e + 0.05, -0.02, 0.012, -END, END, { ...show, tint: 0xd8a830 }); }
   for (const s of sides) {
     crane(k, s, s > 0 ? { main: 0x3a7fb4, dark: 0x274f70, shell: 0xb8d0e0 } : { main: 0xc8543a, dark: 0x7c3628, shell: 0xe8c8b0 });
-    const { x, y, z } = CRANE.box; can(k, s, x, y, z, FT40, { open: true, pick: 1, air: true });
+    const { x, y, z } = CRANE.box; can(k, s, x, y, z, FT40, { open: true, pick: 1, air: true }); const held = boxes.take(); seen(k, (g) => lifted(g, s, held));
     under(k, -22, 15.9, s * CRANE.z, 330, 34); under(k, -44, 15.9, s * CRANE.z, 260, 32, WHITE); for (const x of [CRANE.house[0] - 2, CRANE.house[1] + 2]) k.lamp([x, CRANE.boom + 3.4, s * CRANE.z], 0xffd0a0, 26, 10); under(k, -30, 7.4, s * (CRANE.z + 5), 70, 17); under(k, -17, 7.4, s * (CRANE.z - 5), 70, 17);
     // hatch covers set down on the quay, waiting to go back on
     for (const [cx, cz, n] of [[-23.4, 7, 2], [-19.5, 49.5, 3], [-26, 66, 2]] as const) for (let i = 0; i < n; i++) { k.box("shipPaint", cx + i * 0.12, i * 0.52, s * cz, 7.4, 0.42, 4.6, { tint: i % 2 ? 0x4f6c6a : 0x5c7a78, bevel: 0.04 }); ribbed(k, cx + i * 0.12, s * cz, 7.4, 4.6, i * 0.52, i * 0.52 + 0.42, i % 2 ? 0x4f6c6a : 0x5c7a78, 1.15); if (i) for (const e of [-1, 1]) k.box("wood", cx + e * 2.8, i * 0.52 - 0.1, s * cz, 0.3, 0.1, 4.4, { ...show, tint: 0xb39c80 }); }
@@ -112,7 +115,7 @@ function quay(k: Kit) {
     lorry(k, -19.6, s * 15.6, s > 0 ? Math.PI : 0, s > 0 ? 0x2f8f98 : 0xd08a30); for (const [bx, bz] of [[-12, 6], [-11.6, 45], [-32.2, 56]] as const) { unseen(k, () => k.box("paint", bx, 0, s * bz, 1.5, 1.0, 1.1, { tint: 0xc89a30, bevel: 0 })); bin(k, bx, s * bz, 1.5, 1, 1.1, 0xc89a30, (i) => chance(bx, bz, i + (s > 0 ? 0 : 99))); }
     barriers(k, level(), [[-28, s * 44], [-28, s * 48.2]], "concrete"); barriers(k, level(), [[-12, s * 60], [-16, s * 60]], "concrete"); barriers(k, level(), [[-31, s * 3], [-27, s * 3]], "plastic");
     for (const [px, pz] of [[-11.4, 40], [-12.2, 41.4], [-29, 55]] as const) stack(k, [px, 0, s * pz], px, { n: 2, load: "boxes" });
-    for (let i = 0; i < 6; i++) { const p = [-24 + i * 1.3, 38.6 + (i % 2) * 0.3] as const; k.cyl("paint", p[0], 0, s * p[1], 0.14, 0.03, 0.55, 10, { solid: false, tint: 0xe86a2a }); k.box("tyre", p[0], 0, s * p[1], 0.38, 0.04, 0.38, show); }
+    for (let i = 0; i < 6; i++) { const p = [-24 + i * 1.3, 38.6 + (i % 2) * 0.3] as const; comesOff(k, CONE, () => { k.cyl("paint", p[0], 0, s * p[1], 0.14, 0.03, 0.55, 10, { solid: false, tint: 0xe86a2a }); k.box("tyre", p[0], 0, s * p[1], 0.38, 0.04, 0.38, show); }); }
     // paint underfoot
     for (const lx of [-27.4, -20.6]) dashes(k, [lx, s * 1], [lx, s * 76], 0.14, 2.4, 2.4, 0xe0dcd0);
     for (const [t, x, z] of [["LOOK UP", -24, 40.6], ["NO WALKING", -26, 60], ["NO RUNNING", 27, 70]] as const) paintOn(new Pen(k, "limewash"), floor(x, 0, s * z, s > 0 ? 0 : Math.PI), t, 0, -0.75, 1.5, hue(0xe0dcd0), { middle: true, lift: 0.012 });
@@ -159,7 +162,7 @@ function stacks(k: Kit) {
   // the yard crane over the middle, and the box it's holding: jump in one end, run through, jump out of the other
   const Y = 12, x0 = -1.2, x1 = 13.2, tint = 0xd8a830; for (const x of [x0 + 0.5, x1 - 0.5]) { for (const z of [-3.6, 3.6]) { k.box("paint", x, 1.2, z, 0.7, Y - 2, 0.7, { tint, bevel: 0.04 }); unseen(k, () => k.box("paint", x, 0.35, z, 0.9, 1, 2.6, { tint: 0x3f474c, bevel: 0 })); foot(k, x, z, tint); } k.slab("paint", x - 0.4, x + 0.4, Y - 1, Y - 0.1, -4, 4, { tint, bevel: 0.03 }); for (const e of [-1, 1]) beam(k, paint("paint", tint), [x, 4, e * 3.6], [x, Y - 1, -e * 3.6], 0.2); }
   k.slab("tread", x0, x1 + 0.1, Y - 0.1, Y, -2.4, 2.4, { bevel: 0 }); for (const z of [-2, 2]) k.slab("paint", x0, x1, Y - 1, Y - 0.1, z - 0.3, z + 0.3, { tint, bevel: 0.03 }); for (const e of [-1, 1]) { rail(k, [x0, Y, e * 2.36], [4.6, Y, e * 2.36], "iron", 0x8a6a20); rail(k, [7, Y, e * 2.36], [x1, Y, e * 2.36], "iron", 0x8a6a20); } rail(k, [x0, Y, -2.36], [x0, Y, 2.36], "iron", 0x8a6a20); for (const e of [-1, 1]) rail(k, [x1, Y, e * 0.8], [x1, Y, e * 2.36], "iron", 0x8a6a20); unseen(k, () => k.box("paint", 5.75, Y, 0, 2.6, 1.3, 2, { tint: 0x3f474c, bevel: 0 })); for (const e of [-1, 1]) winch(k, 5.75, Y, e * 0.52, 2.6, 1.3, 0.96, "x", 0x3f474c); for (const [x, z] of [[1, 1.4], [10.4, -1.4]] as const) block(k, x, Y, z, 1.6, 1.05, 0.7, 0x4a5a62, x < 5 ? "LIFT" : "TRAVEL"); unseen(k, () => k.box("paint", 1.4, Y - 2.9, 0, 1.6, 1.9, 1.7, { tint: 0xe8e4d8, bevel: 0 })); cabin(k, 1.4, Y - 2.9, 0, 1.6, 1.9, 1.7, 0xe8e4d8);
-  openTop(k, 5.75, T2 - 0.12, 0, FT40, 0xd8dcd4, "LAST LIFT"); k.box("paint", 5.75, T3 + 1, 0, 1.6, 0.4, 11.6, { ...show, tint: 0xe0b030 }); for (const e of [-1, 1]) for (const f of [-1, 1]) rod(k, [5.75 + e * 0.7, T3 + 1.1, f * 5.6], [5.75 + e * 1.15, T3 - 0.15, f * 6], 0.02, 0x8a8f90); for (const e of [-1, 1]) for (const f of [-1, 1]) rod(k, [5.75 + e * 0.9, Y - 0.1, f * 1.2], [5.75 + e * 0.6, T3 + 1.3, f * 2], 0.025, 0x2a2e30); k.box("lampWarm", 5.75, T3 + 0.95, 0, 0.3, 0.05, 6, show); k.lamp([5.75, T3 + 0.4, 0], 0xffc888, 30, 11);
+  instead(k, () => { openTop(k, 5.75, T2 - 0.12, 0, FT40, 0xd8dcd4, "LAST LIFT"); k.box("paint", 5.75, T3 + 1, 0, 1.6, 0.4, 11.6, { ...show, tint: 0xe0b030 }); for (const e of [-1, 1]) for (const f of [-1, 1]) rod(k, [5.75 + e * 0.7, T3 + 1.1, f * 5.6], [5.75 + e * 1.15, T3 - 0.15, f * 6], 0.02, 0x8a8f90); for (const e of [-1, 1]) for (const f of [-1, 1]) rod(k, [5.75 + e * 0.9, Y - 0.1, f * 1.2], [5.75 + e * 0.6, T3 + 1.3, f * 2], 0.025, 0x2a2e30); k.box("lampWarm", 5.75, T3 + 0.95, 0, 0.3, 0.05, 6, show); k.lamp([5.75, T3 + 0.4, 0], 0xffc888, 30, 11); }, (g) => lastLift(g, 5.75, T2 - 0.12, 0, Y - 0.1));
   stairTower(k, 16.9, 0, Math.PI / 2, 4, Y / 4, 0x8a6a20, [[4, "end"]]); under(k, 2.6, Y - 1, 0, 120, 22); under(k, 10, Y - 1, 0, 120, 22);
 }
 

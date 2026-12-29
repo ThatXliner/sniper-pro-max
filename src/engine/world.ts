@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { raise, type Drawn } from "./raise";
-import type { MapDef } from "../world/kit";
+import type { Hollow, MapDef } from "../world/kit";
 import { RAISED, surfaceAlbedo, surfaceOf, type Surface, type SurfaceId } from "../world/surfaces";
 import { propOf, type PropId } from "../world/props";
 import { Belfry } from "./bells";
@@ -126,7 +126,7 @@ let shade: THREE.MeshBasicMaterial | null = null;
 /** Leaves cast the shadow of a leaf and not of the card it's on. */
 const leafShade = () => (shade ??= Object.assign(new THREE.MeshBasicMaterial({ alphaMap: surfaceMap("leaves", "arm"), alphaTest: 0.4, colorWrite: false, side: THREE.DoubleSide }), { allowOverride: false }));
 
-export interface World { def: MapDef; group: THREE.Group; collision: Collision; /** where feet can go on it */ nav: Nav; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry; glazing: Glazing; fittings: Fittings; looseDrawn: LooseDrawn; cracksDrawn: CracksDrawn }
+export interface World { def: MapDef; group: THREE.Group; collision: Collision; /** where feet can go on it */ nav: Nav; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry; glazing: Glazing; fittings: Fittings; looseDrawn: LooseDrawn; cracksDrawn: CracksDrawn; /** the steel boxes that boom */ hollows: readonly Hollow[] }
 
 const propCache = new Map<PropId, Promise<THREE.Mesh[]>>();
 function propMeshes(id: PropId) {
@@ -245,5 +245,5 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   setRoom(await room); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   await swap({ group, sky: hdr, light });
   const nav = (await floor)(collision);
-  return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing, fittings, looseDrawn, cracksDrawn: new CracksDrawn(def.ice ?? [], group) };
+  return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing, fittings, looseDrawn, cracksDrawn: new CracksDrawn(def.ice ?? [], group), hollows: kit.hollows };
 }

@@ -121,9 +121,10 @@ function chiller(p: Pen, f: Sheet, soot: Ink, steel: Ink) {
   for (const r of [0.13, 0.16, 0.19]) p.disc(f, 1.78, 0.4, r, 0.006, [0.02, 0.02, 0.022], 14, r - 0.02); p.boss(f, 1.72, 1.84, 0.52, 0.6, -0.03, 0.03, [0.6, 0.2, 0.02]);
 }
 
-/** What stops feet and bullets: the same plain blocks as ever. */
+/** What stops feet and bullets: the same plain blocks as ever. It booms when it's shot, or thuds if it was loaded. */
 export function solidBox(k: Kit, b: Box) {
   const turn = b.axis === "x", block = (a: number, y: number, w: number, h: number) => k.box("shipPaint", turn ? b.x : b.x + a, b.y + y, turn ? b.z - a : b.z, turn ? b.L : w, h, turn ? w : b.L, { tint: b.tint, bevel: 0 });
+  k.hollows.push({ at: [b.x, b.y + H / 2, b.z], half: [turn ? b.L / 2 : W, H / 2, turn ? W : b.L / 2], full: !b.open && (!!b.cold || chance(b.x + b.y * 3.1, b.z, 78) > 0.4) });
   unseen(k, () => { if (!b.open) return block(0, 0, CAN_W, H); for (const s of [1, -1]) block(s * (W - 0.05), 0, 0.1, H); block(0, H - 0.1, CAN_W, 0.1); block(0, 0, CAN_W, 0.12); });
 }
 
@@ -131,6 +132,8 @@ export function solidBox(k: Kit, b: Box) {
 export class Stacks {
   readonly all: Box[] = [];
   put(k: Kit, b: Omit<Box, "tint" | "no">) { const box = note(k, b); this.all.push(box); solidBox(k, box); }
+  /** The last one put down, for a crane to hang on to. It's drawn with that, and not with the rest. */
+  take() { return this.all.pop()!; }
   draw(k: Kit) { for (const b of this.all) drawBox(k, b, this.all); this.all.length = 0; }
 }
 const note = (k: Kit, b: Omit<Box, "tint" | "no">): Box => { const dear = b.open || b.near; return { ...b, tint: shade(b.look.tint, k.rand(dear ? 0.88 : 0.86, 1.08)), no: dear ? Math.floor(k.rand(100000, 999999)) : 100000 + Math.floor(chance(b.x + b.y, b.z, 77) * 899999) }; };
@@ -139,7 +142,7 @@ export function loose(k: Kit, b: Omit<Box, "tint" | "no">) { const box = note(k,
 
 /** An open-topped container with both ends off: a trench in the air to run along, hidden from the sides and open to anybody above. */
 export function openTop(k: Kit, x: number, y: number, z: number, L: number, tint: number, name: string) {
-  k.box("wood", x, y, z, CAN_W, 0.12, L, { tint: 0xb8a48c, bevel: 0 }); unseen(k, () => { for (const e of [-1, 1]) k.box("shipPaint", x + e * (W - 0.06), y, z, 0.08, CAN_H, L, { tint, bevel: 0 }); });
+  k.hollows.push({ at: [x, y + H / 2, z], half: [W, H / 2 + 0.14, L / 2], full: false }); k.box("wood", x, y, z, CAN_W, 0.12, L, { tint: 0xb8a48c, bevel: 0 }); unseen(k, () => { for (const e of [-1, 1]) k.box("shipPaint", x + e * (W - 0.06), y, z, 0.08, CAN_H, L, { tint, bevel: 0 }); });
   const p = new Pen(k, "shipPaint"), c = hue(tint), low = tone(c, 0.66), frame = tone(c, 0.6), dark = tone(c, 0.35), roll = (i: number) => chance(x, z, i), foot = (i: number) => tone(low, 0.8 + roll(i) * 0.4), head = (i: number) => tone(c, 0.94 + roll(i + 30) * 0.12), w = L - EDGE * 2;
   for (const s of [1, -1]) {
     const f: Sheet = { o: [x + s * W, y, z + (s * L) / 2], u: [0, 0, -s], v: [0, 1, 0], n: [s, 0, 0], su: s, sv: 2 }, g: Sheet = { o: [x + s * (W - 0.1), y, z - (s * L) / 2], u: [0, 0, s], v: [0, 1, 0], n: [-s, 0, 0], su: s * 3, sv: 1 }, high = 1.4; pressed(p, { ...f, o: [x + s * (W - 0.012), y, z + (s * w) / 2] }, w, H - 0.1, PITCH, 0.036, foot, head, [[0, w]], [{ ink: hue(0x2a3338), shapes: words(name, (w - wide(name, high)) / 2, 0.55, high) }]); pressed(p, { ...g, o: [x + s * (W - 0.1), y + 0.12, z - (s * w) / 2] }, w, H - 0.22, PITCH, 0.03, foot, head);

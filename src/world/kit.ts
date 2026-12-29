@@ -34,12 +34,19 @@ export interface Wheel { axis: V3; alike: number; /** what it sounds like as its
 export interface Wire { holds: number[]; fast?: number }
 /** Where on a wire something is, in metres from its start. For what hangs from it `from` and `to` are the same, and a stretch of the wire itself goes `way` from its pivot. */
 export interface Strung { wire: Wire; from: number; to: number; way: V3 }
+/**
+ * One piece of a heavy load on a crane: the load, the beam that holds it, or a stretch of rope. They all go by how the load swings, which `on` names by its place in the kit's `hung`.
+ * `held` is what moves it: a place, and how much of the swing it has there, from 0 to 1. What keeps its shape has one, and a rope has its two ends. The beam is what has all of it.
+ */
+export interface Slung { on: number; /** metres from what it hangs on down to the beam */ deep: number; held: [at: V3, share: number][]; /** for a stretch of rope, how far along the rope it starts and stops, from 0 to 1, and how many metres the middle of the rope whips */ part?: [from: number, to: number, whip: number]; /** what it sounds like as it gets to the end of a swing */ groans: Cry }
+/** A big steel box that booms when it's shot, by its middle and half its size. A full one only thuds. */
+export interface Hollow { at: V3; half: V3; full: boolean }
 /** Something light that hangs from its pivot, or stands on it like an aerial, and swings when it's hit: a lamp on its flex, a shop sign, a planet on its axle. It's a bell that's drawn together with all the others like it, and met just where it's drawn. `src/world/parts/hung.ts` makes them. */
 export interface Hung extends Omit<Bell, "toll"> {
   toll: Toll | null; sway: { /** it stirs when somebody runs by */ light: boolean; /** how fast it dies down, where a bell is 0.32 */ dies: number; /** how loosely it turns about its pivot, from 1 up */ twist: number; /** it's a flat, nailed down along its foot: the top gives and the foot stays, and it never turns. A mark stays on it, since it moves so little */ nailed: boolean; /** it's a door: it only goes round its hinge, and `yoke` is the way it lies from there. This is how it creaks, for whoever ran by it and nobody else */ hinge?: Cry; /** it's flat, across `yoke`, and rocks along itself however it's hit, so its face never leaves the light it stands in */ rocks?: boolean; /** whole turns a hit winds it up by, which it then makes, slow at first and slow at the end. Under 0 it goes round the other way */ spins?: number; /** what runs on the same clockwork: a hit on one sets them all turning */ train?: string; /** it's a boat: the rings from a bell rock it, and so does whoever jumps on */ afloat?: boolean }; /** it's a wheel, see `Wheel` */ wheel?: Wheel; /** a round into it thuds instead of ringing */ soft?: boolean;
   /** what it sounds like when it's hit, over the knock itself, for one that isn't a bell */ cry: Cry | null;
   /** something solid it hangs from that never moves, as an outline round an upright axis. A knock on that sets it going too */ mount: { at: V3; outline: V2[] } | null;
-  /** the cable it hangs from, or is a part of */ strung: Strung | null; /** where people can stand on it: the middle of the top, and half its size along x and z. While somebody does it hardly moves, since what holds them up never does */ seat: { at: V3; half: V2 } | null;
+  /** it's a piece of a load on a crane, see `Slung` */ slung?: Slung; /** the cable it hangs from, or is a part of */ strung: Strung | null; /** where people can stand on it: the middle of the top, and half its size along x and z. While somebody does it hardly moves, since what holds them up never does */ seat: { at: V3; half: V2 } | null;
 }
 
 /**
@@ -229,6 +236,7 @@ export class Kit {
   flights: { foot: V3; head: V3; w: number }[] = [];
   panes: Pane[] = [];
   looseThings: LooseThing[] = [];
+  hollows: Hollow[] = [];
   /** true while drawing something that will be swapped left for right, so writing can be put down backwards and come out readable */
   mirrored = false;
   /** true for a kit whose things are only looked at: feet, bullets and the bake never hear of them */
@@ -255,14 +263,14 @@ export class Kit {
     try { draw(); } finally { this.batches = batches; this.soup = soup; }
   }
   /** How many things that move by themselves there are so far, for `carry`. */
-  get loose() { return { bells: this.bells.length, hung: this.hung.length, works: this.works.length, panes: this.panes.length, looseThings: this.looseThings.length }; }
+  get loose() { return { bells: this.bells.length, hung: this.hung.length, works: this.works.length, panes: this.panes.length, looseThings: this.looseThings.length, hollows: this.hollows.length }; }
   /** Takes the bells, panes, machines, loose things and whatever hangs made since `from` along with whatever else was just drawn and is being moved. */
   carry(from: Kit["loose"], put: (p: V3) => V3, turn: (p: V3) => V3, o: { flip?: boolean; scale?: number } = {}) {
     const g = o.scale ?? 1, each = (a: number[], f: (p: V3) => V3) => { for (let i = 0; i < a.length; i += 3) { const p = f([a[i]!, a[i + 1]!, a[i + 2]!]); a[i] = p[0]; a[i + 1] = p[1]; a[i + 2] = p[2]; } };
     const drawn = (all: Iterable<Batch>) => { for (const q of all) { each(q.pos, put); each(q.nor, turn); if (o.flip) for (let i = 0; i < q.idx.length; i += 3) [q.idx[i + 1], q.idx[i + 2]] = [q.idx[i + 2]!, q.idx[i + 1]!]; } };
     for (const b of [...this.bells.slice(from.bells), ...this.hung.slice(from.hung)]) {
       b.at = put(b.at); b.pivot = put(b.pivot); b.outline = b.outline.map(([r, y]) => [r * g, y * g]); if (b.yoke) { const t = turn([b.yoke[0], 0, b.yoke[1]]); b.yoke = [t[0], t[2]]; } if (b.clapper) b.clapper = { pivot: put(b.clapper.pivot), long: b.clapper.long * g }; if ("mount" in b && b.mount) b.mount = { at: put(b.mount.at), outline: b.mount.outline.map(([r, y]) => [r * g, y * g]) };
-      if ("sway" in b) { if (b.wheel) b.wheel = { ...b.wheel, axis: turn(b.wheel.axis) }; if (b.strung) b.strung = { ...b.strung, way: turn(b.strung.way) }; if (b.seat) { const [w, , d] = turn([b.seat.half[0] * g, 0, b.seat.half[1] * g]); b.seat = { at: put(b.seat.at), half: [Math.abs(w), Math.abs(d)] }; } }
+      if ("sway" in b) { if (b.wheel) b.wheel = { ...b.wheel, axis: turn(b.wheel.axis) }; if (b.strung) b.strung = { ...b.strung, way: turn(b.strung.way) }; if (b.slung) b.slung = { ...b.slung, held: b.slung.held.map(([p, share]) => [put(p), share]), part: b.slung.part && [b.slung.part[0], b.slung.part[1], b.slung.part[2] * g], deep: b.slung.deep * g }; if (b.seat) { const [w, , d] = turn([b.seat.half[0] * g, 0, b.seat.half[1] * g]); b.seat = { at: put(b.seat.at), half: [Math.abs(w), Math.abs(d)] }; } }
       if ("hull" in b && b.hull) each(b.hull.pos, put); drawn([...b.drawn.body.values(), ...b.drawn.clapper.values()]);
     }
     for (const { spills, hull } of this.works.slice(from.works)) { if (hull) each(hull.pos, put); if (spills) { spills.at = put(spills.at); spills.way = turn(spills.way); } }
@@ -271,6 +279,7 @@ export class Kit {
       p.at = put(p.at); p.right = turn(p.right); p.up = turn(p.up); p.out = turn(p.out); p.half = [p.half[0] * g, p.half[1] * g]; p.deep *= g; for (const q of p.goods) { q.at = put(q.at); q.up = turn(q.up); q.r *= g; q.high *= g; }
       drawn([...p.drawn.glass.values(), ...p.drawn.behind.values()]);
     }
+    for (const h of this.hollows.slice(from.hollows)) { h.at = put(h.at); h.half = turn(h.half).map((v) => Math.abs(v) * g) as V3; }
     for (const c of new Set(this.looseThings.slice(from.looseThings).flatMap((t) => t.crown ?? []))) { c.clumps = c.clumps.map(put); c.r *= g; c.leaf *= g; }
     for (const t of this.looseThings.slice(from.looseThings)) { t.at = put(t.at); t.axes = [turn(t.axes[0]), turn(t.axes[1]), turn(t.axes[2])]; t.half = [t.half[0] * g, t.half[1] * g, t.half[2] * g]; t.far *= g; drawn(t.drawn.values()); }
   }

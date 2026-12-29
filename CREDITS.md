@@ -131,6 +131,9 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [Percussion on an Old Electric Lantern](https://freesound.org/s/506273/) by f-r-a-g-i-l-e, CC0: the hanging lanterns
 - [Glass Chandelier Rattle](https://freesound.org/s/345745/) by PhilllChabbb, CC0: the chandelier in Curtain Call
 - [Two Barges Rubbing Against One-Another In Choppy Water](https://freesound.org/s/555134/) by ericnorcross81, CC0, cut to three short creaks: the ski lift's chairs
+- [Metal Water Tank Hits](https://freesound.org/s/870788/) by CHallSmith, CC0: a round into an empty container
+- [Metal thud](https://freesound.org/s/445775/) by DDT197, CC0: a round into a full one
+- [Metallic Groan](https://freesound.org/s/496836/) by hinchinbrook and [Long Metal creaking](https://freesound.org/s/878048/) by AyaDrevis, both CC0: a container groaning as it sways under a crane
 
 ## How bodies move
 The strides are recordings of real people, retimed, evened out and cut down to the few numbers a body needs (`tools/motion.ts`):

@@ -20,7 +20,7 @@ import { Entrance, arrival } from "./entrance";
 import { Freecam, flies } from "./freecam";
 import { Watch, hands } from "./watch";
 import { Fx } from "./fx";
-import { Bells, type Met } from "./bells";
+import { Bells, loudness, struck, type Met } from "./bells";
 import { Fixtures } from "./fixtures";
 import { Cracks } from "./cracks";
 import { LooseThings, type Touch } from "./loose";
@@ -295,6 +295,8 @@ export class Game {
   private rap(m: Met, push: THREE.Vector3) { const n = this.hangs(m.i); this.bells.strike(m.i, m.point, push); this.fixtures.jolt(n, m.point, m.normal); this.loose.shake(n, m.point, push); }
   /** Something knocks off what's loose. If that hung on something, it swings. */
   private pluck(t: Touch, push: THREE.Vector3) { const on = this.loose.list[t.i]!.hangs; this.loose.strike(t.i, t.point, push); if (on !== undefined) this.bells.strike(on + this.world!.belfry.first, t.point, push); }
+  /** A round into a big steel box booms, or thuds if it's full. Feet on one sound as they do anywhere. */
+  private boom(p: THREE.Vector3, hard: number, own: boolean) { if (!own && p.distanceTo(this.ear) > 45) return; const { hollows } = this.world!, i = struck(hollows, p); if (i >= 0) this.audio.play(hollows[i]!.full ? "box_full" : "box_empty", { at: p, gain: (own ? 1 : 0.8) * (0.25 + 0.75 * loudness(hard)), vary: 0.06, over: `box${i}` }); }
   /** Your hook bites something. If that's a bell, it gets a tug. */
   private snag(at: THREE.Vector3) { const d = at.clone().sub(this.player.eyePos()).normalize(), m = this.bells.meet(at.clone().addScaledVector(d, -0.4), d, 0.8); if (m) this.bells.strike(m.i, m.point, d.multiplyScalar(0.1)); }
   /** Thin ice creaks as you go over it, more where it's cracked, and always when you come down hard. Nobody else hears it, or it'd say where you are. */
@@ -341,7 +343,7 @@ export class Game {
     this.self = new Self(this.player, (h) => this.onHurt(h), live?.id); const room = live?.rules; if (room) this.self.strike = (h) => strike(room, h.zone, h.weapon, h.damage); this.wait = new Respawn(this.atEase ? PRACTICE : room?.respawn);
     this.bullets = new Bullets(w.collision, this.fx, () => [this.self, ...this.squad.bots], () => this.lens, {
       onHit: (b, v, zone, p, killed, d) => { if (b.from === this.self) this.hear({ kind: "hit", walls: b.tags.walls, gun: b.gun.name }); this.onHit(b.from, b.tags, v, zone, p, killed, d, b.gun.name); const dark = blinds(b.gun.throws, zone === "head"); if (dark && !killed && !v.human) this.squad.blind(v as Bot, dark); },
-      onImpact: (p, kind, own) => { if (own || p.distanceTo(this.ear) < 22) this.audio.play(`hit_${kind}`, { at: p, gain: own ? 1 : 0.6, vary: 0.12 }); },
+      onImpact: (p, kind, own, hard) => { if (own || p.distanceTo(this.ear) < 22) this.audio.play(`hit_${kind}`, { at: p, gain: own ? 1 : 0.6, vary: 0.12 }); if (hard) this.boom(p, hard, own); },
       onNearMiss: (p, _d, speed) => { this.audio.play("whiz", { at: p, gain: 0.9, vary: 0.14, instant: true, passing: speed }); this.shake += 0.12; },
       smokeOnLine: (a, b) => this.gadgets.blocks(a, b),
       // in a live game each wall is worn down by whoever's rounds they are: yours here, a bot's on the server
