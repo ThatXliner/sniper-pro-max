@@ -2,7 +2,8 @@
  * Things that come off when they're shot, and stay off until the next round: snow on a roof, an icicle, a flowerpot. Say what sort of thing it is and draw it, and the rest is seen to.
  * It's only the picture that goes. Something people can stand on or hide behind keeps its solid, so save this for what's too small for that.
  */
-import type { Kit, LooseKind, LooseThing, PropPlacement } from "../kit";
+import * as THREE from "three";
+import type { Kit, LooseKind, LooseThing, Part, PropPlacement } from "../kit";
 import { seen } from "./hand";
 import { cross, unit, type V3 } from "./mesh";
 
@@ -12,30 +13,47 @@ export const LOOSE = {
   icicle: { does: "drops", bits: [{ n: 5, size: 0.05, hex: 0xe8f6ff, glass: true }], dust: { n: 2, hex: 0xeaf4ff }, shy: 0.22, off: ["hit_ice", 0.5, 1.25], land: ["icicle_smash", 0.7] },
   tile: { does: "slides", bits: [{ n: 7, size: 0.06, hex: 0xa8583c }], dust: { n: 4, hex: 0xb89078 }, off: ["hit_tile", 0.6], land: ["hit_tile", 1, 0.85] },
   pot: { does: "bursts", bits: [{ n: 13, size: 0.075, hex: 0x8c4a30 }, { n: 7, size: 0.05, hex: 0x4a382c }, { n: 9, size: 0.055, hex: 0x3a5a26 }], dust: { n: 9, hex: 0x5a4434 }, off: ["pot_smash", 1.1] },
-  bottle: { does: "bursts", bits: [{ n: 10, size: 0.03, hex: 0xd8f0e0, glass: true }], off: ["bottle_break", 0.7] },
+  /** sugar glass: a few big flakes, a lot of little ones, and a puff of sugar. `bottled` gives it another colour */ bottle: { does: "bursts", bits: [{ n: 9, size: 0.055, hex: 0xa8d8b8, glass: true }, { n: 18, size: 0.026, hex: 0xa8d8b8, glass: true }, { n: 14, size: 0.012, hex: 0xffffff }], dust: { n: 6, hex: 0xf4faf6 }, off: ["bottle_break", 1] },
+  crockery: { does: "bursts", bits: [{ n: 8, size: 0.035, hex: 0xf0ece4 }, { n: 10, size: 0.016, hex: 0xf0ece4 }], dust: { n: 4, hex: 0xf4f0e8 }, off: ["pot_smash", 0.5, 1.25] },
+  hat: { does: "drops", leaves: "whole", pops: 4.2, off: ["hit_metal", 0.5, 1.25], land: ["hit_metal", 0.45, 1.1] },
+  card: { does: "drops", leaves: "whole", off: ["hit_wood", 0.6, 1.1], land: ["hit_wood", 0.45, 1.2] },
   fruit: { does: "bursts", bits: [{ n: 7, size: 0.028, hex: 0xe8a040 }], dust: { n: 5, hex: 0xf0c070 }, off: ["potato_hit", 0.7, 1.2] },
   crystal: { does: "drops", bits: [{ n: 2, size: 0.035, hex: 0xffffff }, { n: 1, size: 0.05, hex: 0xf4f8ff, glass: true }], glints: [0xfff0c8, 0xffffff, 0xc8e0ff, 0xffd0d8], shy: 0.7, off: ["hit_ice", 0.35, 1.3], land: ["icicle_smash", 0.5, 1.2] },
   coconut: { does: "drops", leaves: "whole", off: ["hit_wood", 0.5, 1.2], land: ["hit_wood", 0.8, 0.85] },
   fish: { does: "drops", leaves: "whole", shy: 0.2, off: ["hit_cloth", 0.5], land: ["potato_hit", 0.6] },
   plaster: { does: "drops", bits: [{ n: 8, size: 0.045, hex: 0xe8e0d0 }], dust: { n: 8, hex: 0xe8e0d0 }, off: ["hit_stone", 0.4], land: ["hit_stone", 0.7] },
   sand: { does: "trickles", dust: { n: 3, hex: 0xd8b880 }, off: ["hit_sand", 0.7] },
+  spice: { does: "spills", dust: { n: 24, hex: 0xd98e1f }, off: ["hit_sand", 1] },
+  basket: { does: "drops", leaves: "whole", flies: 2, off: ["hit_wood", 0.35, 1.4], land: ["hit_wood", 0.3, 1.5] },
+  brass: { does: "drops", leaves: "whole", flies: 1.8, off: ["can_clank", 0.9, 0.8], land: ["can_drop", 0.9, 0.75] },
   shield: { does: "drops", leaves: "whole", off: ["hit_metal", 0.6], land: ["hit_metal", 1.1, 0.8] },
-  balloon: { does: "bursts", bits: [{ n: 5, size: 0.03, hex: 0xd8303a }], off: ["bottle_pop", 1.2] },
+  balloon: { does: "bursts", bits: [{ n: 7, size: 0.05, hex: 0xd8303a }], off: ["balloon_pop", 1] },
+  suitcase: { does: "bursts", bits: [{ n: 5, size: 0.17, cloth: true }, { n: 3, size: 0.24, hex: 0xe8e0d0, cloth: true }, { n: 2, size: 0.2, hex: 0xc8402f, cloth: true }, { n: 2, size: 0.22, hex: 0x3a78a8, cloth: true }, { n: 2, size: 0.18, hex: 0xe0a838, cloth: true }, { n: 2, size: 0.12, hex: 0x4a8a58, cloth: true }], dust: { n: 4, hex: 0xb8ac98 }, off: ["hit_cloth", 1.3, 0.85] },
+  wheelie: { does: "rolls", leaves: "whole", off: ["bag_roll", 1], land: ["hit_cloth", 1.1, 0.8] },
+  duck: { does: "drops", leaves: "whole", off: ["bell_duck", 0.8, 1.3], land: ["hit_cloth", 0.5, 1.3] },
 } as const satisfies Record<string, LooseKind>;
+
+/** A bottle of this colour. */
+export const bottled = (hex: number): LooseKind => ({ ...LOOSE.bottle, bits: LOOSE.bottle.bits.map((b) => ("glass" in b ? { ...b, hex } : b)) });
 
 interface Loosely {
   /** for one that slides: which way is down the roof, and how far there is to go from the middle of it until it's over the edge. `either` if it could as well go off the other side */ slope?: { down: V3; far: number; either?: boolean };
   /** the model it's drawn with, the last one put down, say, and how big round and high that is */ prop?: PropPlacement; size?: readonly [r: number, high: number];
-  /** what it hangs on, as `hung` gave it back: it swings along, and a knock on that shakes some of them off */ on?: number;
+  /** what it hangs on, as `hung` gave it back: it swings along, and a knock on that shakes some of them off */ hangs?: number;
+  /** goes when it does but can't be hit itself: a balloon's string */ tail?: (g: Kit) => void;
+  /** the part of a machine it is, which has drawn it already */ on?: Part;
 }
+/** The colour there's most of in what was drawn, near enough. */
+const mainly = (drawn: LooseThing["drawn"]) => { const b = [...drawn.values()].sort((p, q) => q.pos.length - p.pos.length)[0], c = [0, 0, 0], n = (b?.col.length ?? 0) / 3; for (let i = 0; i < n * 3; i++) c[i % 3]! += b!.col[i]! / n; return new THREE.Color(...(c as V3)).getHex(); };
 /** How much bigger than it looks a thing is to a bullet, all round. Thin ones would be hopeless to hit otherwise. */
 const EASY = 0.03;
 /** Draws something that comes off when it's shot. What `draw` puts down is only looked at. */
-export function loose(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: (g: Kit) => void = () => {}, { slope, prop, size: [r, high] = [0.2, 0.4], on }: Loosely = {}) {
-  const drawn: LooseThing["drawn"] = new Map(); seen(k, (g) => g.apart(drawn, () => draw(g), true));
+export function loose(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: (g: Kit) => void = () => {}, { slope, prop, tail, size: [r, high] = [0.2, 0.4], hangs, on }: Loosely = {}) {
+  const drawn: LooseThing["drawn"] = on?.drawn ?? new Map(); if (!on) seen(k, (g) => g.apart(drawn, () => draw(g), true));
   const down = slope && unit(slope.down), along = down && unit(cross([0, 1, 0], down)), axes: LooseThing["axes"] = down && along ? [along, unit(cross(down, along)), down] : [[1, 0, 0], [0, 1, 0], [0, 0, 1]], lo: V3 = [Infinity, Infinity, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity];
   const reach = (x: number, y: number, z: number) => axes.forEach((a, i) => { const d = a[0] * x + a[1] * y + a[2] * z; lo[i] = Math.min(lo[i]!, d); hi[i] = Math.max(hi[i]!, d); });
-  for (const { pos } of drawn.values()) for (let i = 0; i < pos.length; i += 3) reach(pos[i]!, pos[i + 1]!, pos[i + 2]!); if (prop) for (const e of [-1, 1]) reach(prop.pos[0] + e * r, prop.pos[1] + (e > 0 ? high : 0), prop.pos[2] + e * r); if (lo[0] > hi[0]) return;
+  for (const { pos } of drawn.values()) for (let i = 0; i < pos.length; i += 3) reach(pos[i]!, pos[i + 1]!, pos[i + 2]!); if (prop) for (const e of [-1, 1]) reach(prop.pos[0] + e * r, prop.pos[1] + (e > 0 ? high : 0), prop.pos[2] + e * r); if (lo[0] > hi[0]) return; if (tail && !on) seen(k, (g) => g.apart(drawn, () => tail(g), true));
   const mid = lo.map((v, i) => (v + hi[i]!) / 2), at = [0, 1, 2].map((j) => axes.reduce((s, a, i) => s + a[j]! * mid[i]!, 0)) as V3;
-  k.looseThings.push({ kind: typeof kind === "string" ? LOOSE[kind] : kind, at, axes, half: lo.map((v, i) => (hi[i]! - v) / 2 + EASY) as V3, far: slope?.far ?? 0, either: slope?.either, prop, on, drawn });
+  const sort: LooseKind = typeof kind === "string" ? LOOSE[kind] : kind, own = sort.bits?.some((b) => b.hex === undefined) ? mainly(drawn) : 0;
+  k.looseThings.push({ kind: own ? { ...sort, bits: sort.bits!.map((b) => ({ hex: own, ...b })) } : sort, at, axes, half: lo.map((v, i) => (hi[i]! - v) / 2 + EASY) as V3, far: slope?.far ?? 0, either: slope?.either, prop, hangs, drawn: on ? new Map() : drawn, on });
 }

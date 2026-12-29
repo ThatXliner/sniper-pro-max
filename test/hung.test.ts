@@ -13,7 +13,7 @@ import { Reel } from "../src/game/reel";
 import { FLAG, pack, read, unpack, type Me } from "../src/game/tape";
 import { buildKit, loadMap, stamp } from "../src/world/build";
 import { Kit, type Batch } from "../src/world/kit";
-import { hung, type Hang } from "../src/world/parts/hung";
+import { flats, hung, type Hang } from "../src/world/parts/hung";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), clear = () => true;
 /** A lamp on a metre of flex, its shade 3 m up. */
@@ -79,3 +79,14 @@ test("Quiet Please's planets, Blue Hour's aerials and Night Shift's signs can al
     k.hung.forEach((h, i) => { const q = [...h.drawn.body.values()][0]!, [a, c, e] = [0, 1, 2].map((n) => new THREE.Vector3().fromArray(q.pos, q.idx[n]! * 3)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3], mid = a.clone().add(c).add(e).divideScalar(3), out = c.clone().sub(a).cross(e.clone().sub(a)).normalize(), m = b.meet(mid.clone().addScaledVector(out, 0.03), out.clone().negate(), 0.1); if (m) { b.strike(m.i, m.point, out.multiplyScalar(-0.3)); hit++; } }); expect(hit).toBe(k.hung.length); b.update(0.1); expect(b.moving).toBe(true); expect(stamp(k)).toBe(stamp(buildKit(await loadMap(id))));
   }
 }, 120000);
+/** A wall five metres high and ten long, with a sign on it, that wobbles, beside one that doesn't. */
+const front = (loose = true) => { const k = new Kit(); k.slab("concrete", -5, 5, 0, 5, -0.2, 0); k.box("paint", 0, 4, 0.05, 2, 0.5, 0.06, { solid: false }); k.slab("concrete", 8, 12, 0, 5, -0.2, 0); if (loose) flats(k, [{ lo: [-6, -0.5, -0.5], hi: [6, 6, 0.5], along: [1, 0], most: 0.06, tall: 5 }]); return k; };
+test("a flat front gives a few centimetres at the top and nothing at its foot, sign and all, and comes to rest exactly where it stood", () => {
+  const k = front(), group = new THREE.Group(), movers = new Movers(k.hung.map((h) => h.drawn.body), group, box as never), bel = new Belfry(k.hung, movers, group, box as never, () => {}), b = new Bells(k.hung), at = () => group.children.flatMap((m) => [...(m as THREE.Mesh).geometry.getAttribute("position").array]), rest = at();
+  b.strike(0, V(2, 2.5, 0), V(0.2, 0, -0.35)); let top = 0; while (b.moving) { b.update(1 / 60); bel.show(b); const now = at(); for (let i = 0; i < now.length; i += 3) { const d = Math.abs(now[i + 2]! - rest[i + 2]!); expect(now[i]).toBe(rest[i]!); expect(now[i + 1]).toBe(rest[i + 1]!); if (rest[i + 1]! < 0.01) expect(d).toBeLessThan(0.007); if (rest[i + 1]! <= 5) top = Math.max(top, d); } }
+  expect(top).toBeGreaterThan(0.03); expect(top).toBeLessThanOrEqual(0.0601); expect(at()).toEqual(rest); expect(settle(b).secs).toBe(0);
+});
+test("a front that wobbles stops a round where a plain one does, keeps the mark, and knocks like wood", () => {
+  const a = shoot(front(), V(1, 3, 20), V(1, 3, 0)), bare = shoot(front(false), V(1, 3, 20), V(1, 3, 0)); expect(a.met).toEqual([0]); expect(a.walls.map((p) => p.toArray())).toEqual(bare.walls.map((p) => p.toArray())); expect(a.bells.on(a.walls[0]!)).toBe(false); expect(stamp(front())).toBe(stamp(front(false)));
+  const heard: string[] = [], b = new Bells(front().hung, () => {}, ([cue]) => heard.push(cue)); for (let i = 0; i < 4; i++) b.strike(0, V(1, 3, 0), V(0, 0, -0.35)); expect(heard).toEqual(["hit_wood"]);
+});

@@ -9,7 +9,9 @@ import { barriers, bench, lampPost, level, stall, umbrella } from "../../parts/y
 import { bay, falseFront } from "./fronts";
 import { ball, balloons, bunting, KERB, litter, name, plan, tower } from "./kit";
 import { ghost, later, over, without } from "./layers";
+import { hydrant } from "./machines";
 import { lathe } from "./soft";
+import { at, redrawn } from "./things";
 
 const flat = { solid: false, bevel: 0 } as const, WHITE = 0xe8e4dc, YELLOW = 0xe8b83c;
 
@@ -59,7 +61,7 @@ function party(k: Kit) {
   for (const [x, z, y] of [[9, 28, -1.57], [9, 60, -1.57], [9, 82, -1.57], [9, 104, -1.57], [-9, 18, 1.57], [-9, 70, 1.57], [-9, 94, 1.57], [82 - 3, 20, 1.57], [79, 66, 1.57], [79, 98, 1.57], [-79, 30, -1.57], [-79, 76, -1.57], [-79, 106, -1.57], [30, 40, 0], [60, 40, 0], [-50, 40, 0], [40, 112, 0], [-30, 112, 0], [-66, 112, 0]] as const) (Math.abs(x) < 10 ? lampPost : sideLamp)(k, [x, KERB, z], y, { tint: plan.by(0x3a4a48, 0x5a3a34) });
   for (const [x, z, y] of [[10.4, 78, -1.57], [-10.4, 62, 1.57], [-10.4, 104, 1.57], [22, 40, 0], [-64, 40, 0]] as const) bench(k, [x, KERB, z], y); for (const [x, z] of [[9.4, 70], [-9.4, 90], [9.4, 95.4], [-9.4, 56], [-9.4, 35]] as const) { k.box("concrete", x, KERB, z, 1.2, 0.62, 1.2, { tint: 0xd8d0c4 }); k.box("soil", x, KERB + 0.6, z, 1, 0.04, 1, flat); k.prop("potted_plant_02", x, KERB + 0.5, z, x + z, 1.7); }
   // hydrants, post boxes, a box office
-  for (const [x, z] of [[8.7, 68], [-8.7, 82], [81.2 - 2, 90], [-36, 51.6]] as const) { k.cyl("paint", x, KERB, z, 0.14, 0.12, 0.62, 10, { tint: 0xd84a34 }); k.dome("paint", x, KERB + 0.62, z, 0.14, 0.8, 0xd84a34, false); k.box("paint", x, KERB + 0.4, z, 0.44, 0.12, 0.12, { solid: false, tint: 0xd84a34 }); }
+  for (const [x, z, y] of [[8.7, 68, -Math.PI / 2], [-8.7, 82, Math.PI / 2], [81.2 - 2, 90, Math.PI / 2], [-36, 51.6, Math.PI]] as const) { redrawn(k, () => { k.cyl("paint", x, KERB, z, 0.14, 0.12, 0.62, 10, { tint: 0xd84a34 }); k.dome("paint", x, KERB + 0.62, z, 0.14, 0.8, 0xd84a34, false); k.box("paint", x, KERB + 0.4, z, 0.44, 0.12, 0.12, { solid: false, tint: 0xd84a34 }); }, () => at(k, x, KERB, z, y, (k) => hydrant(k, 0xd84a34))); }
 }
 /** A lamp post off the avenue: the same one to walk into, drawn with a quarter of the triangles. */
 function sideLamp(k: Kit, p: V3, yaw: number, o: { tint: number }) {

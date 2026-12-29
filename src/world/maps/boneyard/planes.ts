@@ -1,13 +1,15 @@
-import type { Kit } from "../../kit";
+import type { Kit, LooseKind } from "../../kit";
 import type { V2, V3 } from "../../parts/forms";
 import { blend, luck, near, seen, type Luck } from "../../parts/hand";
+import { loose } from "../../parts/loose";
+import { machine, spins } from "../../parts/machine";
 import { mix, placed, rgb } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 import type { airliner } from "../../parts/vehicles";
 import type { SurfaceId } from "../../surfaces";
 import { cabin } from "./cabin";
 import { airframe } from "./solid";
-import { Foil, FIN, Hull, ROUND, WING, isDoor, aged, crate, cutCorners, face, ragged, sheet, spin, times, DEG, TAU, type Across } from "./skin";
+import { Foil, Hull, ROUND, WING, isDoor, aged, crate, cutCorners, face, flapped, ragged, sheet, spin, times, DEG, TAU, type Across } from "./skin";
 
 /*
  * The planes as you see them. Feet, bullets and the light still go by the plain airliner everybody shares (`vehicles.ts`), so these keep to its shape and only add what a plain one hasn't got:
@@ -51,8 +53,10 @@ export function turbofan(g: Kit, at: V3, tint: number, l: Luck, o: { off?: boole
   } else spin(g, "paint", at, [[0, -2.0 + b], [0.24, -1.45], [0.4, -1.45], [0.38, -1.78 + b], [0.43, -1.76 + b], [0.49, -1.2], [0.6, -1.2], [0.58, -1.36], [0.61, -1.38], [0.71, -0.7], [0.79, 0.1], [0.81, 1.22]], N, (j) => [0x6a625a, NIGHT, 0x4a4440, 0x9a8a78, 0x8a8078, NIGHT, 0x5a5c5e, 0xa8acac, tint, tint, tint][j]!, { dirt: soot });
   const z = at[2] + 0.98; if (o.shut) { spin(g, "cloth", at, [[0.63, 1.3], [0.6, 1.36], [0, 1.37]], 16, 0xb8382c); write(g, l.pick(["REMOVE", "OUT", "NO"]), [at[0], at[1], at[2] + 1.385], [1, 0, 0], [0, 1, 0], 0.2, 0xf0ece0, { middle: true }); return; }
   spin(g, "tyre", at, [[0.625, 0.985], [0, 0.985]], N, NIGHT); const B = 15, lost = l.one(3) ? Math.floor(l(0, B)) : -1;
-  for (let i = 0; i < B; i++) { if (i === lost) continue; const a = (i / B) * TAU, w = [0.2, 0.17] as const, P = (q: number, r: number, h: number): V3 => [at[0] + Math.cos(q) * r, at[1] + Math.sin(q) * r, z + h]; face(g, "plating", [P(a, 0.15, 0.09), P(a + 0.05, 0.615, 0.11), P(a + w[0] + 0.12, 0.615, 0.012), P(a + w[1] * 1.9, 0.15, 0.012)], [0xa8acae, 0x9a9ea2, 0xb0b4b4][i % 3]!); }
-  spin(g, "paint", at, [[0.17, 1.02], [0.12, 1.2], [0, 1.31]], 10, 0x3a3e42); for (let i = 0; i < 3; i++) { const a = i * 1.1, P = (q: number, t: number): V3 => { const r = mix(0.155, 0.02, t) + 0.012; return [at[0] + Math.cos(q) * r, at[1] + Math.sin(q) * r, at[2] + mix(1.07, 1.3, t)]; }; face(g, "paint", [P(a, i * 0.28), P(a + 1.1, i * 0.28 + 0.24), P(a + 1.1, i * 0.28 + 0.42), P(a, i * 0.28 + 0.2)], 0xf4f0e4); }
+  const fan = () => { for (let i = 0; i < B; i++) { if (i === lost) continue; const a = (i / B) * TAU, w = [0.2, 0.17] as const, P = (q: number, r: number, h: number): V3 => [at[0] + Math.cos(q) * r, at[1] + Math.sin(q) * r, z + h]; face(g, "plating", [P(a, 0.15, 0.09), P(a + 0.05, 0.615, 0.11), P(a + w[0] + 0.12, 0.615, 0.012), P(a + w[1] * 1.9, 0.15, 0.012)], [0xa8acae, 0x9a9ea2, 0xb0b4b4][i % 3]!); }
+  spin(g, "paint", at, [[0.17, 1.02], [0.12, 1.2], [0, 1.31]], 10, 0x3a3e42); for (let i = 0; i < 3; i++) { const a = i * 1.1, P = (q: number, t: number): V3 => { const r = mix(0.155, 0.02, t) + 0.012; return [at[0] + Math.cos(q) * r, at[1] + Math.sin(q) * r, at[2] + mix(1.07, 1.3, t)]; }; face(g, "paint", [P(a, i * 0.28), P(a + 1.1, i * 0.28 + 0.24), P(a + 1.1, i * 0.28 + 0.42), P(a, i * 0.28 + 0.2)], 0xf4f0e4); } };
+  // a round down its throat sets it turning. Bullets stop level with the lip
+  machine(g, 7, [spins([at[0], at[1], z], [0, 0, 1], 5, fan)], { cue: null, under: 0.8 });
 }
 
 // ---------------------------------------------------------------- parts of a plane
@@ -71,7 +75,8 @@ function build(g: Kit, o: Plane, lies = false) {
   if (has("cabin")) {
     const Z = [-9, -8, -7, -2.5, 2.5, 7, 8, 9]; hull.lay(g, s, ROUND, Z, 0, paint, { skip: (i, j) => (lies && (!i || i === 29)) || (isDoor(i) && (j === 1 || j === 5)) });
     // panels that came off another one, or never got painted again
-    for (let i = 0; i < 3; i++) { const q = l.pick([1, 2, 10, 11, 12, 15, 17, 18, 26, 27]), z = l(-6.4, 5), c = l.pick([ZINC, BARE, 0xb8bcb0, 0x8a9a6a, tint]); hull.lay(g, s, [ROUND[q]!, ROUND[q + 1]!, ROUND[q + 2]!], [z, z + l(0.7, 1.7)], 0.005, times(rgb(c), l(0.75, 0.95))); }
+    for (let i = 0; i < 3; i++) { const q = l.pick([1, 2, 10, 11, 12, 15, 17, 18, 26, 27]), z = l(-6.4, 5), c = l.pick([ZINC, BARE, 0xb8bcb0, 0x8a9a6a, tint]); const z1 = z + l(0.7, 1.7), hue = times(rgb(c), l(0.75, 0.95)); if (q > 3 && q < 25) panel(g, hull, s, q, z, z1, hue); else hull.lay(g, s, [ROUND[q]!, ROUND[q + 1]!, ROUND[q + 2]!], [z, z1], 0.005, hue); }
+    { const m = luck([0, 0, 0], 78); for (const q of [11, 16]) { const z = m(-6.2, 4.8); panel(g, hull, s, q, z, z + m(0.6, 1.1), times(main, m(0.8, 0.92))); } }
     for (const e of [-1, 1] as const) {
       const A = (d: number) => (e > 0 ? d : 180 - d) * DEG;
       for (let z = -6.6; z < 6.6; z += 0.75) { const blind = l(), a = A(9.2); hull.sticker(g, s, a, z, cutCorners(0.245, 0.185, 0.1), 0.006, blend(tint, 0x6a6e70, 0.35)); if (blind < 0.05) hull.sticker(g, s, a, z, cutCorners(0.2, 0.14, 0.07), 0.012, BARE); else hull.sticker(g, blind < 0.3 ? "paint" : "glass", a, z, cutCorners(0.2, 0.14, 0.07), 0.012, blind < 0.3 ? 0xd8d4c4 : 0xffffff); if (blind > 0.8) { const h = mix(0.02, 0.12, l()); hull.sticker(g, "paint", a, z, (e > 0 ? [[h, -0.13], [0.19, -0.13], [0.19, 0.13], [h, 0.13]] : [[-0.19, -0.13], [-h, -0.13], [-h, 0.13], [-0.19, 0.13]]) as V2[], 0.016, 0xe0dccc); } }
@@ -91,6 +96,12 @@ function build(g: Kit, o: Plane, lies = false) {
   if (has("nose")) nose(g, hull, l, { paint, stripe, F, gear: !!o.gear, loose: !has("cabin"), tint, cy });
   if (has("tail")) tail(g, hull, l, { paint, stripe, second, F, loose: !has("cabin"), tint, cy, tall: !!o.tall, badge: o.badge ?? l.pick(["sun", "bird", "star", "egg", "moon", "bolt"] as const), old });
   for (const e of [-1, 1] as const) if (has(e > 0 ? "right" : "left")) wing(g, e, cy, l, { stripe, loose: !has("cabin") && !(o.gear && has("tail")), old, second });
+}
+/** Its rivets went years ago. A round sends it sliding down the side to clatter on the ground, and there's the frame it was on. */
+const PANEL: LooseKind = { does: "slides", leaves: "whole", dust: { n: 10, hex: DUST }, off: ["hit_metal", 0.7], land: ["hit_metal", 1.1] };
+function panel(g: Kit, h: Hull, s: SurfaceId, q: number, z0: number, z1: number, col: V3) {
+  const A = [ROUND[q]!, ROUND[q + 1]!, ROUND[q + 2]!], in1 = 0.03, B = [A[0]! + in1, A[1]!, A[2]! - in1], m = A[1]!, e = Math.cos(m) < 0 ? -1 : 1; h.lay(g, "paint", B, [z0 + 0.06, z1 - 0.06], 0.004, rgb(0x55583c)); for (let i = 1; i < 3; i++) { const z = mix(z0, z1, i / 3); h.lay(g, "paint", B, [z - 0.025, z + 0.025], 0.009, rgb(ZINC)); }
+  loose(g, PANEL, (k) => { h.lay(k, s, A, [z0, z1], 0.017, col); h.lay(k, "paint", A, [z0, z1], 0.013, rgb(ZINC), { flip: true }); }, { slope: { down: [e * Math.sin(m), -Math.abs(Math.cos(m)), 0], far: 0.9 } });
 }
 /** A round strut. */
 const post = (g: Kit, a: V3, b: V3, r: number, tint: number) => { const n = 7, d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], flatY = Math.abs(d[1]) > Math.abs(d[2]), P = (q: V3, i: number): V3 => { const t = (i / n) * TAU, c = Math.cos(t) * r, h = Math.sin(t) * r; return flatY ? [q[0] + c, q[1], q[2] - h] : [q[0] + c, q[1] + h, q[2]]; }; for (let i = 0; i < n; i++) face(g, "paint", [P(a, i), P(a, i + 1), P(b, i + 1), P(b, i)], tint); };
@@ -142,9 +153,9 @@ function tail(g: Kit, h: Hull, l: Luck, o: Coat & { second: number; tall: boolea
   // where everybody queued: the back wall, with its little door
   h.lay(g, "paint", ROUND.slice(4, 27), [-10.7, -9], -0.09, (_, a) => times(rgb(o.loose ? ZINC : 0xd8d4c8), 0.75 + 0.25 * Math.sin(a)), { flip: true }); crate(g, "tyre", -1.62, 1.62, F - 0.1, F, -10.8, -9, 0x7a7c7a, "y-x+x-z+z-"); face(g, "panel", ROUND.slice(4, 27).map((a) => { const p = h.at(a, -10.7, -0.085); return p; }), 0xdcd8cc); const Z = -10.69; face(g, "paint", [[-0.36, F, Z], [0.36, F, Z], [0.36, F + 1.88, Z], [-0.36, F + 1.88, Z]], 0xb8c0b8); for (const x of [-0.37, 0.35]) face(g, "tyre", [[x, F, Z + 0.004], [x + 0.02, F, Z + 0.004], [x + 0.02, F + 1.9, Z + 0.004], [x, F + 1.9, Z + 0.004]], 0x4a4c4c); write(g, l.pick(["TOILET", "TAKEN", "NO", "STILL TAKEN"]), [0, F + 1.62, Z + 0.008], [1, 0, 0], [0, 1, 0], 0.09, 0xb03a34, { middle: true }); crate(g, "plating", 0.22, 0.27, F + 0.92, F + 0.97, Z, Z + 0.05, 0x8a8e90, "z-"); crate(g, "panel", -1.4, -0.55, F, F + 1.05, Z, Z + 0.5, 0xc8ccc8, "y-z-x-"); crate(g, "panel", 0.6, 1.4, F, F + 1.5, Z, Z + 0.4, 0xb8bcb8, "y-z-x+");
   // the fin
-  const up = 5.2, span: Across[] = (o.tall ? [[0, -12.3, -17.35], [0.42, -12.5, -17.75], [0.72, -12.95, -18.05], [0.88, -13.7, -18.25], [0.97, -15, -18.35], [1, -16.4, -18.4]] : [[0, -12.45, -17.4], [0.35, -13.85, -17.82], [0.7, -15.25, -18.24], [0.94, -16.2, -18.52], [1, -16.95, -18.58]]).map(([t, a, b]) => ({ le: [0, y + up * t!, a!], te: [0, y + up * t!, b!], n: [1, 0, 0], h: mix(0.155, 0.068, t!) * (t === 1 ? 0.5 : 1) })), f = new Foil(span, FIN), band = [o.stripe, o.stripe, o.tint, o.stripe, o.stripe].map((c) => rgb(c)); f.skin(g, "paint", (k, _, p, t) => times(band[k]!, o.old(p, 0.4) * (t > 0.95 ? 0.85 : 1)), { tip: o.stripe }); const last = span.length - 1.35;
-  for (const e of [-1, 1] as const) { f.gap(g, [0.05, 0.74], [last, 0.72], e, 0.035); f.gap(g, [last, 0.72], [last, 1], e, 0.035); if (!o.tall) f.gap(g, [1.2, 0.74], [1.2, 1], e, 0.03); } if (o.tall) tailBadge(g, f, 1.02, 0.4, 0.98, 5.2, 1.85, o.badge, o.second, blend(o.stripe, DARK, 0.2)); else tailBadge(g, f, 0.7, 0.4, 0.62, 4.1, 1.82, o.badge, o.second, o.stripe);
-  for (const e of [-1, 1]) { const w: Across[] = [[0.4, -14.25, -17.15, -0.18], [2.9, -15.45, -17.55, -0.02], [4.9, -16.4, -17.88, 0.12], [5.35, -16.95, -17.97, 0.15]].map(([x, a, b, v]) => ({ le: [e * x!, y + v!, a!], te: [e * x!, y + v!, b!], n: [0, 1, 0], h: mix(0.115, 0.05, x! / 5.4) })), q = new Foil(w, FIN); q.skin(g, "paint", (k, _, p) => times(rgb(k === 2 ? o.stripe : 0xd4d8da), o.old(p, p[1] > y ? 0.4 : -0.3)), { tip: o.stripe, root: 0x3a3c3c }); for (const v of [-1, 1] as const) q.gap(g, [0.15, 0.68], [1.9, 0.68], v, 0.03); }
+  const up = 5.2, span: Across[] = (o.tall ? [[0, -12.3, -17.35], [0.42, -12.5, -17.75], [0.72, -12.95, -18.05], [0.88, -13.7, -18.25], [0.97, -15, -18.35], [1, -16.4, -18.4]] : [[0, -12.45, -17.4], [0.35, -13.85, -17.82], [0.7, -15.25, -18.24], [0.94, -16.2, -18.52], [1, -16.95, -18.58]]).map(([t, a, b]) => ({ le: [0, y + up * t!, a!], te: [0, y + up * t!, b!], n: [1, 0, 0], h: mix(0.155, 0.068, t!) * (t === 1 ? 0.5 : 1) })), band = [o.stripe, o.stripe, o.tint, o.stripe, o.stripe].map((c) => rgb(c)), last = span.length - 1.35, f = flapped(g, span, [0.05, last], 0.74, (k, _, p, t) => times(band[k]!, o.old(p, 0.4) * (t > 0.95 ? 0.85 : 1)), { tip: o.stripe }, (w) => { if (!o.tall) for (const e of [-1, 1] as const) w.gap(g, [1.2, 0.76], [1.2, 1], e, 0.03); });
+  if (o.tall) tailBadge(g, f, 1.02, 0.4, 0.98, 5.2, 1.85, o.badge, o.second, blend(o.stripe, DARK, 0.2)); else tailBadge(g, f, 0.7, 0.4, 0.62, 4.1, 1.82, o.badge, o.second, o.stripe);
+  for (const e of [-1, 1]) { const w: Across[] = [[0.4, -14.25, -17.15, -0.18], [2.9, -15.45, -17.55, -0.02], [4.9, -16.4, -17.88, 0.12], [5.35, -16.95, -17.97, 0.15]].map(([x, a, b, v]) => ({ le: [e * x!, y + v!, a!], te: [e * x!, y + v!, b!], n: [0, 1, 0], h: mix(0.115, 0.05, x! / 5.4) })), paint = [rgb(0xd4d8da), rgb(o.stripe)]; flapped(g, w, [0.15, 1.9], 0.68, (k, _, p) => times(paint[k === 2 ? 1 : 0]!, o.old(p, p[1] > y ? 0.4 : -0.3)), { tip: o.stripe, root: 0x3a3c3c }); }
   if (o.loose) cut(g, h, -9, 1, l, F);
 }
 function wing(g: Kit, e: 1 | -1, cy: number, l: Luck, o: { stripe: number; second: number; loose: boolean; old: (p: V3, up: number) => number }) {
@@ -175,9 +186,9 @@ function root(g: Kit, f: Foil, e: 1 | -1, l: Luck) {
 // ---------------------------------------------------------------- tails and engines on their own
 /** A fin that somebody has stood up on its foot, `h` high, along z from its front to its back. `bands` from the ground up. */
 export function standing(g: Kit, h: number, bands: readonly number[], o: { disc?: number; lean?: number; badge: Badge; ink: number; name?: string }) {
-  const n = bands.length, l = luck([0, 0, 0], 72), old = aged(l(0, 60), 0.9), W = h * 0.028, T = [...bands.map((_, i) => i / n), 0.94, 1], lean = o.lean ?? 0, span = T.map((t, i): Across => { const v = t * h, u0 = h * (-0.42 - 0.08 * t), u1 = h * (0.42 - 0.44 * t), end = i === T.length - 1; return { le: [0, v, u1 + lean * v - (end ? h * 0.13 : 0)], te: [0, v, u0 + lean * v + (end ? h * 0.01 : 0)], n: [1, 0, 0], h: W * (1 - 0.55 * t) * (end ? 0.45 : 0.98) }; }), f = new Foil(span, FIN), col = [...bands, bands[n - 1]!].map((c) => rgb(near(l, c, 0.05)));
-  f.skin(g, "paint", (k, _, p, t) => times(col[k]!, old(p, 0.3) * (t > 0.95 ? 0.86 : 1) * (p[1] < 0.02 ? 0.72 : 1)), { tip: bands[n - 1]! }); const K = (t: number) => { let i = 0; while (i < T.length - 2 && t > T[i + 1]!) i++; return i + (t - T[i]!) / (T[i + 1]! - T[i]!); };
-  for (const e of [-1, 1] as const) { f.gap(g, [K(0.06), 0.75], [K(0.93), 0.73], e, 0.045); f.gap(g, [K(0.93), 0.73], [K(0.93), 1], e, 0.04); f.gap(g, [K(0.5), 0.745], [K(0.5), 1], e, 0.04); f.gap(g, [K(0.05), 0.12], [K(0.05), 0.95], e, 0.03); for (const t of [0.2, 0.42, 0.66]) { const a = f.on(K(t), 0.75, e, 0.012); crate(g, "plating", a[0] - 0.02, a[0] + 0.02, a[1] - 0.07, a[1] + 0.07, a[2] - 0.16, a[2] + 0.1, 0x9a9e9c, ""); } if (h <= 6.5 && l.one(2)) { const t = l(0.1, 0.35), q = l(0.15, 0.4); f.patch(g, "panel", [[K(t), q], [K(t), q + 0.18], [K(t + 0.13), q + 0.18], [K(t + 0.13), q]], e, l.pick([ZINC, BARE, 0x9aa07a]), 0.006); } if (o.name && h > 6.5) { const m = f.on(K(0.17), 0.4, e, 0.012); write(g, o.name, m, [0, 0, -e], [0, 1, 0], h * 0.06, 0x3a3c40, { middle: true }); } }
+  const n = bands.length, l = luck([0, 0, 0], 72), old = aged(l(0, 60), 0.9), W = h * 0.028, T = [...bands.map((_, i) => i / n), 0.94, 1], lean = o.lean ?? 0, span = T.map((t, i): Across => { const v = t * h, u0 = h * (-0.42 - 0.08 * t), u1 = h * (0.42 - 0.44 * t), end = i === T.length - 1; return { le: [0, v, u1 + lean * v - (end ? h * 0.13 : 0)], te: [0, v, u0 + lean * v + (end ? h * 0.01 : 0)], n: [1, 0, 0], h: W * (1 - 0.55 * t) * (end ? 0.45 : 0.98) }; }), col = [...bands, bands[n - 1]!].map((c) => rgb(near(l, c, 0.05))), K = (t: number) => { let i = 0; while (i < T.length - 2 && t > T[i + 1]!) i++; return i + (t - T[i]!) / (T[i + 1]! - T[i]!); };
+  const f = flapped(g, span, [K(0.06), K(0.93)], 0.75, (k, _, p, t) => times(col[k]!, old(p, 0.3) * (t > 0.95 ? 0.86 : 1) * (p[1] < 0.02 ? 0.72 : 1)), { tip: bands[n - 1]! }, (w) => { for (const e of [-1, 1] as const) w.gap(g, [K(0.5), 0.77], [K(0.5), 1], e, 0.04); });
+  for (const e of [-1, 1] as const) { f.gap(g, [K(0.05), 0.12], [K(0.05), 0.95], e, 0.03); for (const t of [0.2, 0.42, 0.66]) { const a = f.on(K(t), 0.75, e, 0.012); crate(g, "plating", a[0] - 0.02, a[0] + 0.02, a[1] - 0.07, a[1] + 0.07, a[2] - 0.16, a[2] + 0.1, 0x9a9e9c, ""); } if (h <= 6.5 && l.one(2)) { const t = l(0.1, 0.35), q = l(0.15, 0.4); f.patch(g, "panel", [[K(t), q], [K(t), q + 0.18], [K(t + 0.13), q + 0.18], [K(t + 0.13), q]], e, l.pick([ZINC, BARE, 0x9aa07a]), 0.006); } if (o.name && h > 6.5) { const m = f.on(K(0.17), 0.4, e, 0.012); write(g, o.name, m, [0, 0, -e], [0, 1, 0], h * 0.06, 0x3a3c40, { middle: true }); } }
   if (o.disc !== undefined) tailBadge(g, f, K(0.52), 0.38, h * 0.135, h * 0.63, h / n, o.badge, o.disc, o.ink);
   // the bolts and the stubs it stood on
   for (const z of [-0.26, 0.02, 0.24]) crate(g, "plating", -W * 1.25, W * 1.25, 0, 0.16, z * h - 0.14, z * h + 0.14, 0x9a9688, "y-");

@@ -13,9 +13,8 @@ export function spin(rest: Float32Array, now: Float32Array, from: number, to: nu
  * A piece that moves has its own few corners worked out again and sent. While they're all still nothing is, and the map's own big meshes are never touched.
  */
 export class Movers {
-  private skins: { id: SurfaceId; mesh: THREE.Mesh; pos: Track; nor: Track; /** where each piece's corners are */ at: [from: number, to: number][] }[] = []; /** how each piece that has moved lies now */ private now: (THREE.Matrix4 | null)[]; private away: boolean[];
+  private skins: { id: SurfaceId; mesh: THREE.Mesh; pos: Track; nor: Track; /** where each piece's corners are */ at: [from: number, to: number][] }[] = []; private own = new Map<number, THREE.Matrix4>(); private lifts = new Map<number, THREE.Matrix4>(); private both = new THREE.Matrix4();
   constructor(readonly pieces: readonly ReadonlyMap<SurfaceId, Batch>[], group: THREE.Group, mesh: (id: SurfaceId, b: Batch) => THREE.Mesh) {
-    this.away = pieces.map(() => false); this.now = pieces.map(() => null);
     for (const id of new Set(pieces.flatMap((p) => [...p.keys()]))) {
       const all: Batch = { pos: [], nor: [], uv: [], col: [], idx: [] }, at: [number, number][] = [], fades = pieces.some((p) => p.get(id)?.fade), whole = surfaceOf(id).bound ? 1 : 2; if (fades) all.fade = [];
       for (const p of pieces) {
@@ -28,10 +27,14 @@ export class Movers {
   /** What piece `i` is drawn with in one surface, and which of its corners is the piece's first. */
   shape(i: number, id: SurfaceId) { const s = this.skins.find((q) => q.id === id)!; return { geo: s.mesh.geometry, first: s.at[i]![0], rest: s.pos.rest }; }
   /** What moves piece `i` from where it was built to where it is, or null while it hasn't moved. */
-  at(i: number) { return this.away[i] ? this.now[i]! : null; }
+  at(i: number) { return this.own.get(i) ?? null; }
   /** Moves piece `i` from where it was built by `m`, or puts it back there. */
-  pose(i: number, m: THREE.Matrix4 | null) {
-    if (!m && !this.away[i]) return; this.away[i] = !!m; if (m) (this.now[i] ??= new THREE.Matrix4()).copy(m);
+  pose(i: number, m: THREE.Matrix4 | null) { this.keep(this.own, i, m); }
+  /** Moves all of piece `i`, however it's posed, for something that's let down while it swings. */
+  lift(i: number, m: THREE.Matrix4 | null) { this.keep(this.lifts, i, m); }
+  private keep(all: Map<number, THREE.Matrix4>, i: number, to: THREE.Matrix4 | null) {
+    const was = all.get(i); if (!to && !was) return; if (!to) all.delete(i); else if (was) was.copy(to); else all.set(i, to.clone());
+    const own = this.own.get(i), lift = this.lifts.get(i), m = own && lift ? this.both.multiplyMatrices(lift, own) : (own ?? lift);
     for (const { pos, nor, at } of this.skins) {
       const [from, to] = at[i]!; if (from === to) continue;
       if (m) { spin(pos.rest, pos.now, from * 3, to * 3, m.elements, 1); spin(nor.rest, nor.now, from * 3, to * 3, m.elements, 0); }

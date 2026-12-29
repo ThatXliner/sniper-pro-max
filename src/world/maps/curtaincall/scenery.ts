@@ -96,7 +96,7 @@ export function cloud(k: Kit, x: number, y: number, z: number, w: number, d: num
   for (const e of [-1, 1]) takeoff(k, [x - w / 2 + 0.3, z + e * (d / 2 - 0.12)], [x + w / 2 - 0.3, z + e * (d / 2 - 0.12)], y + 0.003);
 }
 /** A small one that only hangs there. */
-export function cloudlet(k: Kit, x: number, y: number, z: number, s: number, up: number) { seen(k, (g) => hung(g, [x, up, z], () => { const l = luck([x, y, z], 5); for (const [a, b, r, o] of [[0, 0.25, 0.8, 0], [-0.9, 0, 0.6, 0.05], [0.9, 0, 0.55, 0.06], [0.3, -0.1, 0.5, 0.1]] as const) puff(g, x + a * s, y + b * s, z + o, r * s, 1, l, true); for (const e of [-0.8, 0.8]) rod(g, "enamel", [x + e * s, y + 0.3, z], [x + e * s, up, z], 0.012, 0xb89c70, 3); }, { weight: 1.5, most: 0.25, dies: 0.08, hit: "cloth" })); }
+export function cloudlet(k: Kit, x: number, y: number, z: number, s: number, up: number) { seen(k, (g) => hung(g, [x, up, z], () => { const l = luck([x, y, z], 5); for (const [a, b, r, o] of [[0, 0.25, 0.8, 0], [-0.9, 0, 0.6, 0.05], [0.9, 0, 0.55, 0.06], [0.3, -0.1, 0.5, 0.1]] as const) puff(g, x + a * s, y + b * s, z + o, r * s, 1, l, true); for (const e of [-0.8, 0.8]) rod(g, "enamel", [x + e * s, y + 0.3, z], [x + e * s, up, z], 0.012, 0xb89c70, 3); }, { weight: 1.5, most: 0.25, dies: 0.08, soft: true })); }
 /** The moon: ply, muslin and a lot of light bulbs. She's dozed off, it's a long opera. */
 export function moon(k: Kit, x: number, y: number, z: number, r: number, up: number) {
   seen(k, (g) => { hung(g, [x, up, z], () => {
@@ -105,7 +105,7 @@ export function moon(k: Kit, x: number, y: number, z: number, r: number, up: num
     const arc = (cx: number, cy: number, a: number, b: number, from: number, to: number, w: number, t: number, m = 8) => { for (let i = 0; i < m; i++) { const P = (j: number, q: number): V2 => { const e = mix(from, to, j / m), wide = q * w * Math.sin(Math.PI * Math.max(0.12, Math.min(0.88, j / m))); return [cx + Math.cos(e) * (a + wide), cy + Math.sin(e) * (b + wide)]; }; put([P(i, -0.5), P(i, 0.5), P(i + 1, 0.5), P(i + 1, -0.5)], 0.018, t); } };
     for (const e of [-1, 1]) { put(oval(e * 0.42, -0.14, 0.13, 0.09, 12), 0.008, 0xf4c0b0); arc(e * 0.28, 0.16, 0.13, 0.1, Math.PI, TAU, 0.045, 0x6a5060); arc(e * 0.28, 0.2, 0.17, 0.15, Math.PI * 0.2, Math.PI * 0.8, 0.03, 0xb09880, 6); } arc(0, -0.2, 0.22, 0.16, Math.PI * 1.12, Math.PI * 1.88, 0.05, 0xa05050); put([[-0.03, 0.02], [-0.07, -0.13], [0.05, -0.12]], 0.018, 0xe0c8a8);
     for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; lathe(g, "lampWarm", [x + Math.cos(a) * r * 0.955, y + Math.sin(a) * r * 0.955, z + 0.08], [[0.055, 0], [0, 0.08]], { seg: 5, pitch: Math.PI / 2 }); } for (const e of [-1, 1]) rod(g, "enamel", [x + e * r * 0.6, y + r * 0.78, z], [x + e * r * 0.6, up, z], 0.02, 0xb89c70, 4);
-  }, { yoke: [1, 0], weight: 3, most: 0.09, dies: 0.05, hit: "wood" });
+  }, { yoke: [1, 0], weight: 3, most: 0.09, dies: 0.05, soft: true });
   });
   for (const e of [-1, 1]) k.lamp([x + e * 1.6, y - 0.4, z + 2.2], 0xe0e8ff, 60, 18);
 }

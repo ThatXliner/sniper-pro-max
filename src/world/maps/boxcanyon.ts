@@ -4,6 +4,7 @@ import { beam, IRON, paint, pole, type V2, type V3 } from "../parts/forms";
 import { bush, clump, deadTree, tufts } from "../parts/green";
 import { boulder, clamp, ground, mix, noise, scatter, smooth, stones } from "../parts/ground";
 import { instead, seen } from "../parts/hand";
+import { flats, type Flat } from "../parts/hung";
 import { item, signboard } from "../parts/inside";
 import { placed, skin } from "../parts/mesh";
 import { lit } from "../parts/moods";
@@ -181,6 +182,13 @@ function middle(k: Kit) {
   for (const q of S) k.clip(...rim(q)); k.clip(33.2, 39, 16.8, 31, -4.5, 4.5); k.clip(-90, 90, 25, 36, -150, 150);
 }
 
+/** What's only a front: both crews' halls, which are a wall held up by the rest, the cabins on the landers, and the boards out on the set. */
+function fronts(k: Kit) {
+  const list = [1, -1].flatMap((s): Flat[] => { const z = (a: number, b: number) => [Math.min(s * a, s * b), Math.max(s * a, s * b)] as const, [h0, h1] = z(82.6, 83.36), [c0, c1] = z(50.75, 54.6), [t0, t1] = z(8.7, 9.3), [w0, w1] = z(66.1, 66.8), y = land.y(5, 53) + 3.54, t = at(-19, s * 9)[1], w = land.y(-2, 66.4);
+    return [{ lo: [3.9, B - 0.4, h0], hi: [24.1, B + 6, h1], along: [1, 0], most: 0.075, tall: 5 }, { lo: [3.05, y, c0], hi: [6.95, y + 4, c1], most: 0.05, tall: 1.8 }, { lo: [-21.2, t - 0.6, t0], hi: [-16.8, t + 2.2, t1], along: [1, 0], most: 0.07, tall: 1.9 }, { lo: [-6.5, w - 0.6, w0], hi: [2.5, w + 2.6, w1], along: [1, 0], most: 0.07, tall: 2.3 }]; });
+  flats(k, list);
+}
+
 // ---------------------------------------------------------------- bots
 const shelfAt = (z: number, o = 3): V3 => { const s = S.filter((q) => q.p[0] < -20).sort((a, b) => Math.abs(a.p[1] - z) - Math.abs(b.p[1] - z))[0]!; return [s.p[0] + s.n[0] * o, Math.max(s.ledge + 0.03, land.y(s.p[0] + s.n[0] * o, s.p[1] + s.n[1] * o)), s.p[1] + s.n[1] * o]; };
 function fights({ hall, tower }: Camp) {
@@ -205,6 +213,6 @@ const boxcanyon: MapPlan = {
   spawns: plan.spawns(([[-24, 106], [-16, 107], [-11, 109], [2, 109], [8, 107], [14, 109], [20, 108], [30, 106]] as const).map(([x, z]) => at(x, z))),
   posts: plan.posts, menu: { pos: [-30, 9, 62], look: [2, 7, -4] },
   ambience: [{ cue: "wind", at: [-3, DECK, 2.1], radius: 45, gain: 0.8 }, { cue: "wind", at: [46, 9, 30], radius: 22, gain: 0.6 }, { cue: "wind", at: [46, 9, -30], radius: 22, gain: 0.6 }, { cue: "creak", at: [-21, 2, 0], radius: 18, gain: 0.5 }],
-  build: (k) => plan.build(k, half, middle),
+  build: (k) => { plan.build(k, half, middle); fronts(k); },
 };
 export default boxcanyon;

@@ -19,7 +19,7 @@ const box = (_: unknown, b: Batch) => { const g = new THREE.BufferGeometry(); fo
 function light() {
   const k = new Kit(); k.slab("concrete", -9, 9, -0.2, 0, -9, 9); k.cyl("enamel", 0, 5, 0, 2, 2, 0.3, 16);
   const on = hung(k, [0, 6, 0], () => k.box("enamel", 0, 4.8, 0, 3.6, 0.04, 0.04, { solid: false }), { toll: "crystal", most: 0.05, weight: 4, mount: { at: [0, 5, 0], outline: [[2, 0], [2, 0.3]] } });
-  for (let i = 0; i < 60; i++) loose(k, "crystal", (g) => g.box("limewash", ((i % 12) - 5.5) * 0.3, 4.4, (Math.floor(i / 12) - 2) * 0.3, 0.06, 0.1, 0.06, { bevel: 0 }), { on }); return k;
+  for (let i = 0; i < 60; i++) loose(k, "crystal", (g) => g.box("limewash", ((i % 12) - 5.5) * 0.3, 4.4, (Math.floor(i / 12) - 2) * 0.3, 0.06, 0.1, 0.06, { bevel: 0 }), { hangs: on }); return k;
 }
 const parts = (k: Kit) => ({ bells: new Bells(k.hung), falls: new LooseThings(k.looseThings, new Collision(k.soup), null, () => {}) });
 /** How many have let go by now. */
@@ -53,7 +53,7 @@ test("a long painted flat rocks away from whoever runs along it, at either end, 
   expect(lean(0, 0.7, 3)).toBe(0); expect(lean(0, 2.4)).toBe(0); expect(lean(6, 0.7)).toBe(0); expect(lean(0, 0.7, 8, () => false)).toBe(0);
 });
 test("Curtain Call: shooting the chandelier's hoop shakes crystals off it, and nothing drawn there got in anybody's way", async () => {
-  const k = buildKit(await loadMap("curtaincall")), { bells, falls } = parts(k), m = bells.meet(V(1.2, 1.2, 17), V(0, 6.7, -4.4).normalize(), 20)!, crystals = falls.list.filter((t) => t.on === m.i).length; expect(m).not.toBeNull(); expect(crystals).toBeGreaterThan(100);
+  const k = buildKit(await loadMap("curtaincall")), { bells, falls } = parts(k), m = bells.meet(V(1.2, 1.2, 17), V(0, 6.7, -4.4).normalize(), 20)!, crystals = falls.list.filter((t) => t.hangs === m.i).length; expect(m).not.toBeNull(); expect(crystals).toBeGreaterThan(100);
   bells.strike(m.i, m.point, V(0, 0.3, -0.2)); falls.shake(m.i, m.point, V(0, 0.3, -0.2)); run(6, bells, falls); expect(fallen(falls)).toBeGreaterThan(10); expect(fallen(falls)).toBeLessThan(40);
   // and so does the leap onto it from the lighting bridge
   const b = new Bells(k.hung); b.thud(V(0.9, 7.95, 9.6)); expect(b.moving).toBe(true);
