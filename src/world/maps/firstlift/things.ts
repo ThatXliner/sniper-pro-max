@@ -1,8 +1,11 @@
-import type { Kit } from "../../kit";
+import type { Kit, Strung } from "../../kit";
 import { beam, IRON, paint, pole, prism, type V2, type V3 } from "../../parts/forms";
-import { blend, lathe, luck, lump, near, seen, uneven } from "../../parts/hand";
+import { blend, instead, lathe, luck, lump, near, seen, uneven } from "../../parts/hand";
 import { noise, placed, rgb, skin, smooth, type V3 as P3 } from "../../parts/mesh";
 import { trace, type Land } from "../../parts/ground";
+import { cable, hung } from "../../parts/hung";
+import { loose } from "../../parts/loose";
+import { button, machine, turns } from "../../parts/machine";
 import { landing, rail, stairs } from "../../parts/ways";
 import { letters, textWidth, write } from "../../steelwork";
 import { unseen } from "../../shapes";
@@ -12,9 +15,10 @@ import { stave, bit, face, OAK, pair } from "./rooms";
 /** What a ski village is made of and nothing else needs. */
 
 const SLAT = [0xd8a868, 0xcc9a5c, 0xe0b478];
-/** A bench for two that rides sideways, like the lifts of the fifties: you sit looking down the valley, so the bench is long enough to land on. `out` is the side its back is on, and `no` is painted on it. */
-export function chair(k: Kit, x: number, y: number, z: number, out: 1 | -1, cable: number, tint: number, long = 3.2, no = 0) {
+/** A bench for two that rides sideways, like the lifts of the fifties: you sit looking down the valley, so the bench is long enough to land on. `out` is the side its back is on, and `no` is painted on it. It swings from the rope when it's shot, but not so far that you'd miss it. */
+export function chair(k: Kit, x: number, y: number, z: number, out: 1 | -1, cable: number, tint: number, long = 3.2, no = 0, strung?: Strung) {
   const w = 1.35, h = long / 2, m = paint("paint", tint), X = x + out * (w / 2 - 0.05);
+  hung(k, [x, cable, z], () => {
   unseen(k, () => { k.slab("wood", x - w / 2, x + w / 2, y - 0.14, y, z - h, z + h, { bevel: 0 }); k.box("wood", X, y, z, 0.1, 0.9, long - 0.1, { bevel: 0 }); });
   seen(k, (g) => {
     const l = luck([x, y, z], 20); for (let i = 0; i < 6; i++) bit(g, "woodLight", x - w / 2 + (i + 0.5) * (w / 6), y - 0.05, z, w / 6 - 0.02, 0.05, long, near(l, SLAT[i % 3]!, 0.12), 0, true); for (const u of [0.16, 0.42, 0.68]) bit(g, "woodLight", X, y + u, z, 0.05, 0.2, long - 0.12, near(l, SLAT[u > 0.4 ? 1 : 2]!, 0.12), 0, true);
@@ -26,9 +30,10 @@ export function chair(k: Kit, x: number, y: number, z: number, out: 1 | -1, cabl
     if (no) { const t = String(no), s = 0.17, wide = textWidth(t, s), u = X - out * 0.027, v = X + out * 0.03; bit(g, "paint", X, y + 0.7, z, 0.058, 0.2, 0.38, 0xf4ecd8); for (const [q, n] of [[u - out * 0.004, -out], [v + out * 0.002, out]] as const) write(g, "paint", letters(t, -wide / 2, 0, s, 0.17), 0, (a, b) => [q, y + 0.715 + b, z - n * a], [n, 0, 0], 0x24282e); }
     if (l.one(5)) for (const e of [0, 0.13]) g.box("cloth", x + 0.1 * out + e, y, z + 0.6 + e, 0.1, 0.045, 0.19, { solid: false, bevel: 0, tint: 0x2f6fb0, yaw: e * 5 }); // somebody will miss those
   });
+  }, { toll: "chair", weight: 1, most: 0.15, dies: 0.13, strung, seat: { at: [x, y, z], half: [w / 2, h] } });
 }
-/** The lift's rope: one thin three-sided strip through all of its points. */
-export function rope(k: Kit, pts: V3[], r = 0.026) { seen(k, (g) => { const ring = pts.map((p): V3[] => [0, 1, 2].map((i): V3 => { const a = (i / 3) * Math.PI * 2 + Math.PI / 6; return [p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r, p[2]]; })); for (let i = 0; i + 1 < pts.length; i++) for (let e = 0; e < 3; e++) { const f = (e + 1) % 3, a = ((e + 0.5) / 3) * Math.PI * 2 + Math.PI / 6; face(g, "rubber", [ring[i]![e]!, ring[i]![f]!, ring[i + 1]![f]!, ring[i + 1]![e]!], [Math.cos(a), Math.sin(a), 0], 0xa0a4a8); } }); }
+/** The lift's rope, a thin three-sided strip that dips when it or a chair on it is hit. `held` says where it's on a wheel. */
+export const rope = (k: Kit, pts: V3[], held: (z: number) => boolean, r = 0.026) => cable(k, pts, ([, , z]) => held(z), (p, q) => seen(k, (g) => { const at = ([x, y, z]: V3, i: number): V3 => { const a = (i / 3) * Math.PI * 2 + Math.PI / 6; return [x + Math.cos(a) * r, y + Math.sin(a) * r, z]; }; for (let e = 0; e < 3; e++) { const a = ((e + 0.5) / 3) * Math.PI * 2 + Math.PI / 6; face(g, "rubber", [at(p, e), at(p, e + 1), at(q, e + 1), at(q, e)], [Math.cos(a), Math.sin(a), 0], 0xa0a4a8); } }));
 /** A wheel the rope runs over, on its side: a rubber liner in the groove, spokes you can count, a greased hub. */
 const sheave = (g: Kit, x: number, y: number, z: number) => { lathe(g, "tyre", [x - 0.055, y, z], [[0.1, 0.02], [0.17, 0], [0.18, 0.02], [0.155, 0.055], [0.18, 0.09], [0.17, 0.11], [0.1, 0.09]], { seg: 12, roll: -Math.PI / 2, tint: (_u, j) => rgb(j > 1 && j < 5 ? 0x5a5c60 : 0xa8acb0) }); lathe(g, "plating", [x - 0.075, y, z], [[0.05, 0], [0.05, 0.15], [0, 0.15]], { seg: 6, roll: -Math.PI / 2, tint: 0xd8b060 }); bit(g, "plating", x, y - 0.1, z, 0.03, 0.2, 0.05, 0x9aa0a4); bit(g, "plating", x, y - 0.025, z, 0.03, 0.05, 0.2, 0x9aa0a4); };
 /** Four of them on their rocker, hung from the end of a crossarm. */
@@ -87,7 +92,7 @@ export function groomer(k: Kit, p: V3, yaw: number, tint = 0xd8402c) {
   });
 }
 
-/** A snow gun on a post, its drum pointing up the slope. You can hide behind the box and stand on nothing. */
+/** A snow gun on a post, its drum pointing up the slope. Hit the drum and it coughs twice, then blows for a bit. You can hide behind the box and stand on nothing. */
 export function snowGun(k: Kit, p: V3, yaw: number, tint = 0xf0c83a) {
   placed(k, p, yaw, () => {
     const aim = Math.PI / 2 - 0.35; unseen(k, () => { k.box("paint", 0, 0.08, -0.35, 1.05, 0.95, 0.8, { bevel: 0 }); k.cyl("paint", 0, 1.35, -0.55, 0.46, 0.4, 1.25, 16, { pitch: aim }); });
@@ -95,8 +100,10 @@ export function snowGun(k: Kit, p: V3, yaw: number, tint = 0xf0c83a) {
       // the box: a door ajar in its frame, a handle, two gauges, a warning, a cap of snow
       g.box("paint", 0, 0.1, -0.35, 1.05, 0.9, 0.8, { solid: false, bevel: 0.03, tint: 0xe8e6e0 }); bit(g, "paint", 0, 0.2, -0.762, 0.86, 0.7, 0.02, 0xd0cec6); bit(g, "plating", 0.36, 0.5, -0.785, 0.04, 0.16, 0.04, 0x8a9096); for (const u of [-0.24, 0]) { disc(g, "paint", [u, 0.74, -0.786], [0, 0, -1], 0.08, 0xfafaf4, 12); g.box("rubber", u + 0.02, 0.74, -0.79, 0.01, 0.065, 0.004, { solid: false, bevel: 0, roll: -0.6 }); } bit(g, "paint", -0.12, 0.34, -0.775, 0.42, 0.2, 0.01, tint); for (let i = 0; i < 4; i++) g.box("paint", -0.27 + i * 0.1, 0.36, -0.782, 0.035, 0.16, 0.006, { solid: false, bevel: 0, roll: -0.5, tint: 0x20242a }); for (const e of [-1, 1]) for (let i = 0; i < 4; i++) bit(g, "rubber", e * 0.527, 0.3 + i * 0.1, -0.35, 0.01, 0.045, 0.5, 0x303438); lump(g, "snow", [-0.2, 1.0, -0.4], [0.34, 0.09, 0.32], 0xf4f7fc, { rows: 2, seg: 8, dent: uneven(l, 0.2) });
       // the drum: open at the front, a fan inside, water jets round its lip, a cage behind
-      const at: V3 = [0, 1.35, -0.55]; lathe(g, "paint", at, [[0.31, 0.35], [0.33, -0.09], [0.35, -0.1], [0.46, 0.04], [0.46, 0.3], [0.4, 0.5], [0.4, 1.12], [0.47, 1.25], [0.44, 1.27], [0.36, 1.1], [0.34, 0.45], [0, 0.44]], { seg: 16, pitch: aim, tint: (_u, j) => rgb(j === 6 || j === 7 ? 0xf0ece4 : j > 8 || j < 2 ? 0x24282c : tint) });
-      placed(g, at, 0, () => { for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.box("plating", Math.cos(a) * 0.19, 0.78, Math.sin(a) * 0.19, 0.28, 0.015, 0.13, { solid: false, bevel: 0, yaw: -a, pitch: 0.5, tint: 0xc8ccd0 }); } lathe(g, "paint", [0, 0.74, 0], [[0.09, 0], [0.08, 0.1], [0, 0.2]], { seg: 8, tint }); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; bit(g, "plating", Math.cos(a) * 0.41, 1.24, Math.sin(a) * 0.41, 0.035, 0.07, 0.035, 0xd8b060); } for (const r of [0.12, 0.24]) lathe(g, "plating", [0, -0.12, 0], [[r, 0], [r + 0.02, 0.006], [r, 0.012]], { seg: 10, tint: 0x9a9ea2 }); for (const a of [0, 0.785, 1.57, 2.356]) g.box("plating", 0, -0.11, 0, 0.68, 0.014, 0.014, { solid: false, bevel: 0, yaw: a, tint: 0x9a9ea2 }); }, { pitch: aim });
+      const at: V3 = [0, 1.35, -0.55], way: V3 = [0, Math.cos(aim), Math.sin(aim)]; let fan = () => {}; const drum = () => { lathe(g, "paint", at, [[0.31, 0.35], [0.33, -0.09], [0.35, -0.1], [0.46, 0.04], [0.46, 0.3], [0.4, 0.5], [0.4, 1.12], [0.47, 1.25], [0.44, 1.27], [0.36, 1.1], [0.34, 0.45], [0, 0.44]], { seg: 16, pitch: aim, tint: (_u, j) => rgb(j === 6 || j === 7 ? 0xf0ece4 : j > 8 || j < 2 ? 0x24282c : tint) });
+      fan = () => placed(g, at, 0, () => { for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.box("plating", Math.cos(a) * 0.19, 0.78, Math.sin(a) * 0.19, 0.28, 0.015, 0.13, { solid: false, bevel: 0, yaw: -a, pitch: 0.5, tint: 0xc8ccd0 }); } lathe(g, "paint", [0, 0.74, 0], [[0.09, 0], [0.08, 0.1], [0, 0.2]], { seg: 8, tint }); }, { pitch: aim });
+      placed(g, at, 0, () => { for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; bit(g, "plating", Math.cos(a) * 0.41, 1.24, Math.sin(a) * 0.41, 0.035, 0.07, 0.035, 0xd8b060); } for (const r of [0.12, 0.24]) lathe(g, "plating", [0, -0.12, 0], [[r, 0], [r + 0.02, 0.006], [r, 0.012]], { seg: 10, tint: 0x9a9ea2 }); for (const a of [0, 0.785, 1.57, 2.356]) g.box("plating", 0, -0.11, 0, 0.68, 0.014, 0.014, { solid: false, bevel: 0, yaw: a, tint: 0x9a9ea2 }); }, { pitch: aim }); };
+      machine(g, 3.2, [button([0, -way[1], -way[2]], drum, 0.07), turns([at[0], at[1], at[2]], way, 14, () => fan())], { cue: "can_clank", blows: { at: [at[0], at[1] + way[1] * 1.3, at[2] + way[2] * 1.3], way, hex: 0xf4f8ff } });
       // its hose, off over the snow
       const H: V3[] = [[0.2, 0.3, -0.76], [0.24, 0.06, -1.0], [0.6, 0.03, -1.5], [0.5, 0.0, -2.2], [0.9, -0.05, -2.7]]; for (let i = 0; i + 1 < H.length; i++) pole(g, paint("rubber", 0x3a5a7a), H[i]!, H[i + 1]!, 0.045, false, 6); });
   });
@@ -116,8 +123,8 @@ export function snowFence(k: Kit, land: Land, a: V2, b: V2, drift: 1 | -1) {
   const nx = Math.cos(yaw) * drift, nz = -Math.sin(yaw) * drift; berm(k, land, [[a[0] + nx * 1.3, a[1] + nz * 1.3], [(a[0] + b[0]) / 2 + nx * 1.5, (a[1] + b[1]) / 2 + nz * 1.5], [b[0] + nx * 1.3, b[1] + nz * 1.3]], 0.9, 1.5);
 }
 
-/** Icicles along an eave, from `a` to `b`. */
-export function icicles(k: Kit, a: V3, b: V3, n = 16) { for (let i = 0; i < n; i++) { const t = (i + k.rand(0.1, 0.9)) / n, h = k.rand(0.15, 0.6); k.cyl("packIce", a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - h, a[2] + (b[2] - a[2]) * t, 0.005, 0.035, h, 5, { solid: false, caps: false }); } }
+/** Icicles along an eave, from `a` to `b`. Each snaps off when it's shot. */
+export function icicles(k: Kit, a: V3, b: V3, n = 16) { for (let i = 0; i < n; i++) { const t = (i + k.rand(0.1, 0.9)) / n, h = k.rand(0.15, 0.6), draw = (g: Kit) => g.cyl("packIce", a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - h, a[2] + (b[2] - a[2]) * t, 0.005, 0.035, h, 5, { solid: false, caps: false }); instead(k, () => draw(k), (g) => loose(g, "icicle", draw)); } }
 
 /** A rack of skis outside a door. Their sizes come off the kit's dice, as they always did. */
 export function skis(k: Kit, p: V3, yaw: number, n = 9) {
