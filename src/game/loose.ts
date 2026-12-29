@@ -83,9 +83,9 @@ export class LooseThings {
   private step(i: number, f: Fall, dt: number) {
     const was = f.age; f.age += dt; if (f.age < f.wait) return; const { kind } = this.list[i]!, first = !f.way; f.way ??= this.route(i, f); const w = f.way, t = f.age - f.wait, before = first ? 0 : was - f.wait, quiet = this.mute;
     if (first && !quiet) this.leave(i, f);
-    if (kind.does === "trickles") { if (!quiet && kind.dust && Math.floor(t * 40) > Math.floor(before * 40)) this.pour(i, f, t); } else if (kind.does === "slides" && t < w.slide && !quiet && kind.dust) this.dust(this.spot(i, t), 1, kind.dust.hex, 0.5, 0.5);
+    if (kind.does === "trickles") { if (!quiet && kind.dust && Math.floor(t * 40) > Math.floor(before * 40)) this.pour(i, f, t); } else if (kind.does === "slides" && t < w.slide && !quiet && kind.dust && Math.floor(t * 20) > Math.floor(before * 20)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.5, 0.5);
     // what will be a heap comes apart as it goes over the edge, and trails after itself
-    if (kind.leaves === "heap" && t >= w.slide && t < w.lands && !quiet) { if (before <= w.slide) this.crumbs(i, this.spot(i, t), 0.9); if (kind.dust && Math.floor(t * 30) > Math.floor(before * 30)) this.dust(this.spot(i, t), 1, kind.dust.hex, 0.6, 0.6); }
+    if (kind.leaves === "heap" && t >= w.slide && t < w.lands && !quiet) { if (before <= w.slide) this.crumbs(i, this.spot(i, t), 0.9); if (kind.dust && Math.floor(t * 30) > Math.floor(before * 30)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.6, 0.6); }
     if (kind.does !== "bursts" && kind.does !== "trickles" && before < w.lands && t >= w.lands && w.rest && !quiet) this.arrive(i, w);
     if (t < w.ends) return; this.live.delete(i); if (kind.does === "trickles") this.falls.delete(i); else f.done = true;
   }
@@ -94,7 +94,7 @@ export class LooseThings {
   private route(i: number, f: Fall): Way {
     const t = this.list[i]!, { kind } = t, roll = dice(i, 11, f.point), at = V(t.at), thin = t.half.indexOf(Math.min(...t.half)), way: Way = { down: V(t.axes[2]), slide: 0, legs: [], lands: 0, ends: 0, rest: null, lie: new THREE.Quaternion(), axis: V(t.axes[0]), spin: 0, room: 1 };
     if (kind.does === "bursts") { way.ends = 0.01; return way; } if (kind.does === "trickles") { way.ends = RUNS; return way; }
-    const slope = way.down, v = new THREE.Vector3(); if (t.either && slope.dot(f.push) < 0) slope.negate(); const a = kind.does === "slides" && t.far > 0 ? G * Math.max(0.3, -slope.y * 0.6) : 0;
+    const slope = way.down, v = new THREE.Vector3(); if (t.either && slope.dot(f.push) < 0) slope.negate(); const a = kind.does === "slides" && t.far > 0 ? G * Math.max(0.2, -slope.y * 0.6) : 0;
     if (a) { way.slide = Math.sqrt((2 * t.far) / a); v.copy(slope).multiplyScalar(a * way.slide); at.addScaledVector(slope, t.far); way.spin = roll(0.5, 1.6); } else { v.copy(f.push).multiplyScalar(2.2); v.y *= 0.4; if (v.length() > 1.6) v.setLength(1.6); way.axis.set(roll(-1, 1), 0.15, roll(-1, 1)).normalize(); way.spin = roll(0.6, 2.4) * (roll() < 0.5 ? -1 : 1); }
     let now = way.slide, hops = 0; const p = at.clone(), go = () => { way.legs.push({ t: now, p: p.clone(), v: v.clone() }); };
     for (go(); way.legs.length < 7; go()) {
@@ -131,7 +131,7 @@ export class LooseThings {
 
   // ---- what flies off it ----------------------------------------------------
   private say(cry: Cry | undefined, at: THREE.Vector3) { if (!cry || this.clock - (this.said.get(cry[0]) ?? -9) < APART) return; this.said.set(cry[0], this.clock); this.noise(cry, at.clone()); }
-  private dust(at: THREE.Vector3, n: number, color: number, spread: number, size: number) { const r = () => Math.random() - 0.5; for (let k = 0; k < n; k++) this.fx?.emit({ pos: at.clone().add(S1.set(r(), r() * 0.3, r()).multiplyScalar(spread)), vel: S2.set(r() * 3.4, 0.2 + Math.random() * 1.1, r() * 3.4).multiplyScalar(spread), color, life: 0.6 + Math.random() * 0.9, size: 0.1 + 0.12 * size, grow: 0.9 * size, alpha: 0.4, drag: 3, grav: 0.8 }); }
+  private dust(at: THREE.Vector3, n: number, color: number, spread: number, size: number) { const r = () => Math.random() - 0.5; for (let k = 0; k < n; k++) this.fx?.emit({ pos: S1.set(r(), r() * 0.3, r()).multiplyScalar(spread).add(at), vel: S2.set(r() * 3.4, 0.2 + Math.random() * 1.1, r() * 3.4).multiplyScalar(spread), color, life: 0.6 + Math.random() * 0.9, size: 0.1 + 0.12 * size, grow: 0.9 * size, alpha: 0.4, drag: 3, grav: 0.8 }); }
   private crumbs(i: number, at: THREE.Vector3, fling: number, push?: THREE.Vector3) {
     const { kind, half } = this.list[i]!, r = () => (Math.random() - 0.5) * 2, big = Math.min(0.35, Math.max(...half) * 0.6);
     for (const bits of kind.bits ?? []) for (let k = 0; k < bits.n; k++) { const v = S2.set(r() * fling, 0.5 + Math.random() * fling, r() * fling); if (push) v.addScaledVector(push, 4); const s = bits.size * (0.5 + Math.random()); this.fx?.bit(bits.glass ? 4 : 2, S1.set(r(), Math.abs(r()) * 0.5, r()).multiplyScalar(big).add(at), v, S3.set(s, s * (0.35 + Math.random() * 0.5), s * (0.6 + Math.random() * 0.5)), 2.5 + Math.random(), 0, bits.hex); }
@@ -148,4 +148,4 @@ export class LooseThings {
   /** Does something with nothing heard and nothing thrown about. */
   quietly(f: () => void) { this.mute = true; try { f(); } finally { this.mute = false; } }
 }
-const S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), S3 = new THREE.Vector3(), S4 = new THREE.Vector3(), ASIS = { size: 1, lump: 0, heap: 0 }, GONE = { size: 0, lump: 0, heap: 0 };
+const S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), S3 = new THREE.Vector3(), S4 = new THREE.Vector3(), S5 = new THREE.Vector3(), ASIS = { size: 1, lump: 0, heap: 0 }, GONE = { size: 0, lump: 0, heap: 0 };

@@ -11,7 +11,7 @@ export const LOOSE = {
   snow: { does: "slides", dust: { n: 26, hex: 0xf2f6ff }, bits: [{ n: 8, size: 0.075, hex: 0xf4f8ff }], leaves: "heap", shy: 1.5, off: ["snow_slip", 0.8], land: ["snow_drop", 1.1] },
   icicle: { does: "drops", bits: [{ n: 5, size: 0.05, hex: 0xe8f6ff, glass: true }], dust: { n: 2, hex: 0xeaf4ff }, shy: 0.22, off: ["hit_ice", 0.5, 1.25], land: ["icicle_smash", 0.7] },
   tile: { does: "slides", bits: [{ n: 7, size: 0.06, hex: 0xa8583c }], dust: { n: 4, hex: 0xb89078 }, off: ["hit_tile", 0.6], land: ["hit_tile", 1, 0.85] },
-  pot: { does: "bursts", bits: [{ n: 13, size: 0.075, hex: 0xa05434 }, { n: 7, size: 0.05, hex: 0x4a382c }, { n: 9, size: 0.055, hex: 0x4e7a30 }], dust: { n: 9, hex: 0x5a4434 }, off: ["pot_smash", 1.1] },
+  pot: { does: "bursts", bits: [{ n: 13, size: 0.075, hex: 0x8c4a30 }, { n: 7, size: 0.05, hex: 0x4a382c }, { n: 9, size: 0.055, hex: 0x3a5a26 }], dust: { n: 9, hex: 0x5a4434 }, off: ["pot_smash", 1.1] },
   bottle: { does: "bursts", bits: [{ n: 10, size: 0.03, hex: 0xd8f0e0, glass: true }], off: ["bottle_break", 0.7] },
   fruit: { does: "bursts", bits: [{ n: 7, size: 0.028, hex: 0xe8a040 }], dust: { n: 5, hex: 0xf0c070 }, off: ["potato_hit", 0.7, 1.2] },
   coconut: { does: "drops", leaves: "whole", off: ["hit_wood", 0.5, 1.2], land: ["hit_wood", 0.8, 0.85] },
