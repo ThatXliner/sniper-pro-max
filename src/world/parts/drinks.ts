@@ -86,6 +86,8 @@ export function litter(g: Kit, p: V3, l: Luck) { const s = standing(g, p, l(0, 6
 // ---------------------------------------------------------------- the machine
 
 const W = 0.5, H = 1.85, F = 0.79, BEVEL = 0.02, WINDOW: Rect = [-0.44, 0.44, 0.858, 1.602], HEAD: Rect = [-0.44, 0.44, 1.627, 1.819], ADVERT: Rect = [-0.44, 0.09, 0.48, 0.81], HATCH: Rect = [-0.32, 0.22, 0.17, 0.35], COLUMNS = 10, PITCH = 0.086, FLOORS = [0.915, 1.15, 1.385], DEEP = 0.3;
+/** How far round the second row goes. It's hidden until what stands in front is knocked off, and then it's seen from well to the side. */
+const BEHIND = 1.7;
 const columnAt = (i: number) => (i - (COLUMNS - 1) / 2) * PITCH;
 interface Dent { x: number; y: number; r: number; deep: number }
 /** Painted steel. It takes a dent, which costs it 60 triangles or so. The baked light is too soft to show one, so the top of it is painted darker and the bottom lighter. */
@@ -129,11 +131,11 @@ function display(s: Stand, l: Luck, on: boolean, ware: (at: Stand, w: Ware, draw
       const x = columnAt(i), dead = l.one(16), rub = l.one(9), b: DrinkPart = !on || dead ? "buttonDead" : !slot ? "buttonSoldOut" : rub ? "buttonWorn" : "buttonLit", push = b === "buttonWorn" ? 0.002 : 0.009, e = F + push, a: Rect = [x - 0.026, x + 0.026, y - 0.0285, y - 0.0025];
       picture(s, a, e, PARTS[b], b === "buttonLit" ? 1.7 : b === "buttonSoldOut" ? 2.6 : 1); flat(s, [[a[0], a[3], e], [a[1], a[3], e], [a[1], a[3], F - 0.004], [a[0], a[3], F - 0.004]], UP, 0x565c64, 1);
       if (!slot) { const lit = [light(0.1), light(0.1), light(0), light(0)], back = F - 0.23, h = y + 0.055; for (const e of [-0.026, 0.026]) flat(s, [[x + e - 0.004, y + 0.004, F - 0.02], [x + e + 0.004, y + 0.004, F - 0.02], [x + e + 0.004, y + 0.004, back], [x + e - 0.004, y + 0.004, back]], UP, 0x50565e, lit); flat(s, [[x - 0.034, y, back], [x + 0.034, y, back], [x + 0.034, h, back + 0.02], [x - 0.034, h, back + 0.02]], unit([0, -0.3, 1]), 0x3c424a, light(0.02)); return; }
-      const at = moved(s, [x, y, F - 0.064]), lit: V2 = [light(0.3), light(0.8)], q: Drawn = { lit, turn: l(-0.28, 0.28) }, tin = "tall" in slot ? null : { r: CAN.r, high: CAN.high, ink: INK[slot.drink], surf: "drinks" as const }; if ("tall" in slot) { ware(at, { r: BOTTLE.r, high: BOTTLE.high, ink: DRINK[slot.drink].full, surf: "drinks", glass: true }, () => bottle(at, slot.drink, q)); if (!l.one(3)) bottle(moved(at, [0, 0, -0.076]), slot.drink, { lit: [light(0.1), light(0.45)], show: 1, seg: 6 }); return; }
+      const at = moved(s, [x, y, F - 0.064]), lit: V2 = [light(0.3), light(0.8)], q: Drawn = { lit, turn: l(-0.28, 0.28) }, tin = "tall" in slot ? null : { r: CAN.r, high: CAN.high, ink: INK[slot.drink], surf: "drinks" as const }; if ("tall" in slot) { ware(at, { r: BOTTLE.r, high: BOTTLE.high, ink: DRINK[slot.drink].full, surf: "drinks", glass: true }, () => bottle(at, slot.drink, q)); if (!l.one(3)) bottle(moved(at, [0, 0, -0.076]), slot.drink, { lit: [light(0.1), light(0.45)], show: BEHIND, seg: 5 }); return; }
       const how = odd.get(r * COLUMNS + i);
       const stand = how === "fallen" ? moved(s, [x, y + 0.012, F - 0.078], 0, 0.42, l(-0.12, 0.12)) : how === "side" ? moved(s, [x, y + CAN.r, F - 0.125], 0, Math.PI / 2) : at, turn = how === "side" ? l(0, 6) : how === "backwards" ? Math.PI + l(-0.2, 0.2) : how ? 0 : q.turn;
       ware(stand, { ...tin!, slumped: how === "fallen" || how === "side" }, () => can(stand, slot.drink, { lit, turn }));
-      if (how !== "side") can(moved(at, [0, 0, -0.074]), slot.drink, { lit: [light(0.05), light(0.4)], show: 0.9, stood: true, seg: 7, turn: l(-0.6, 0.6) });
+      if (how !== "side") can(moved(at, [0, 0, -0.074]), slot.drink, { lit: [light(0.05), light(0.4)], show: BEHIND, stood: true, seg: 6, turn: l(-0.6, 0.6) });
     });
   });
   // the tube along the top, behind the edge of the window

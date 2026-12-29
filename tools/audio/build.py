@@ -490,6 +490,11 @@ for i, (n, user, a, d) in enumerate(((320913, 2636846, 17.86, .75), (382654, 429
 for i, a in enumerate((18.29, 32.48, 41.08), 1): out(f"book_drop{i}", mix(.4, (LOOSE(427290, 6102266, a, .35, 60), 0, 1), (LOOSE(382654, 4297074, 13.28, .2, 300), 0, .3)), -17, 80, i=.001, o=.12)
 out("clockwork", mix(7, (flt(LOOSE(586150, 59530, 3.55, 1.7, 200), None, 9000), 0, .8), (flt(LOOSE(698991, 4452941, 10, 6.8, 200), None, 7000) * np.interp(np.arange(int(6.8 * SR)) / SR, [0, .8, 2.5, 6.8], [0, 1, .8, 0])[:, None], .2, .5)), -21, 80, i=.002, o=.4)
 out("clock_race", mix(6, *((LOOSE(574400, 97550, 10 + j * 7, 6 - 1.4 * j, 150), .02 + j * .775, 1) for j in range(4))), -19, 80, i=.002, o=.3)
+# Night Shift, both CC0 and at the speed they were recorded. A real split-flap display (Split Flap Display) by ngruber: its start, run into the end of another go so that it stops when the picture does, then turned down for the one letter that can't make up its mind, and one last leaf for the title.
+# And a subway train heard through the wall of an office (room tone large office +subway train passing heard through the wall or ceiling) by kyles, only its rumble, so that steps are still heard over it
+FLAPS, METRO = freesound(261244, 261, 2736862, "annex"), freesound(451063, 451, 612689, "annex"); cut = lambda a, d, i, o: fade(S(FLAPS, a, d), i, o)
+out("flap_board", flt(mix(5.7, (cut(64.4, 1.9, .004, .15), 0, 1), (cut(33.72, 2.0, .15, .12), 1.75, 1), (cut(41, 1.5, .1, .2), 3.55, .22), (cut(29.12, .22, .004, .1), 5.12, .8)), 120), -21, 80, i=.002, o=.1)
+out("train_by", flt(S(METRO, 107.6, 6.4), 30, 400, 3), -29, 72, i=1.6, o=2.8)
 # the last half-minute: a short zap as the title lands, a tesla coil's discharge crackling under the strikes, a Jacob's ladder's sizzle on top
 zap, coil, rung = (pk(freesound(n, g, u, "electric")) for n, g, u in ((136542, 136, 1206321), (415960, 415, 6668765), (449013, 449, 1036771)))
 # the zap by itself, for a live wire that's been hit

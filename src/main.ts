@@ -46,7 +46,8 @@ try {
   menu.show("menu");
   addEventListener("pointerdown", () => void game.audio.start(), { once: true });
   let last = performance.now();
-  const loop = (t: number) => { const dt = (t - last) / 1000; last = t; game.frame(dt); requestAnimationFrame(loop); };
+  // the next frame is asked for first, so one that goes wrong is a frame lost and not the end of the game
+  const loop = (t: number) => { requestAnimationFrame(loop); const dt = (t - last) / 1000; last = t; game.frame(dt); };
   requestAnimationFrame(loop);
   requestAnimationFrame(() => requestAnimationFrame(() => boot.done()));
   Object.assign(window, { game, menu, ready: true });
