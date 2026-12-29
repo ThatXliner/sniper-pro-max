@@ -168,8 +168,10 @@ const POP = 20, SCREEN = 4.5;
 const NEAR_SHOT = 15;
 /** Seconds a round going past stays on its mind: one stray can be shrugged off, a second inside this can't. */
 const RATTLE = 4;
-/** Metres inside which a bot sees a teammate go down and does something about it itself, without waiting to be told. */
-const BESIDE = 8;
+/** Metres, on a map of ordinary size, inside which a bot can take in a teammate going down and do something about it itself, without waiting to be told. */
+const SIGHTED = 15;
+/** Looking right at a body or its shooter, a bot never misses it, so one seeing it out of the corner of its eye misses this many times as often as its level's share of drops in view that go past it. */
+const ASIDE = 1.8;
 /** The least share of the time a bot takes in what a teammate shouts. Sharper ones take in more of it. */
 const HEED = 0.6;
 /** Spreads tempers as evenly as they can be over however many there are. */
@@ -382,8 +384,7 @@ export class Squad implements Cast {
   private mourn(b: Bot) {
     const s = b.wound; if (!s || Object.values(NADES).some((n) => n.name === s.weapon)) return;
     if (this.rival(s.by)) this.haunts[b.team].killed(s.by.id, s.from, b.pos, s.by.human && (s.by as Person).notice > 0.3 ? 0.6 : 1); else if (this.craft(b)) this.haunts[b.team].killed(s.by.id, s.from, b.pos);
-    // anybody right beside it sees it drop
-    for (const o of this.bots) if (o !== b && o.alive && o.team === b.team && !o.target && o.pos.distanceTo(b.pos) < BESIDE && this.world.clear(o.head(this.e), b.chest(this.h))) this.startle(o, s.from);
+    for (const o of this.bots) if (o !== b && o.alive && o.team === b.team && !o.target && this.sawDrop(o, b, s.from)) this.startle(o, s.from);
     // it saw where that came from as it went down, as you would, and says so
     this.say(() => { this.bots.filter((o) => o.alive && o.team === b.team && !o.target && o.pos.distanceTo(b.pos) < 30).forEach((o) => { if (Math.random() < HEED + (1 - HEED) * o.skill.wits) this.alert(o, s.from, 3); });
       if (this.rival(s.by) && s.by.alive) this.trade(b, s.from); });
@@ -439,6 +440,13 @@ export class Squad implements Cast {
     if (cycle > 0.4) this.storm(team, at, near.skill.craft?.pairs ? 3 : 2, (o) => o.skill.craft?.punish ?? 0);
   }
   /** A shot close by, or a round past its head: whatever it was doing, a moment later it does something about it. Its nerve says what: the brave go looking for whoever it was, others get behind something, and the rest turn and look, ducking if they were out. */
+  /** Whether `o` takes in `b` going down: only with the body in view and nothing between them, and even then one looking elsewhere, busier the more it's reloading, can miss it. Looking right at the body or the shooter, it never does. */
+  private sawDrop(o: Bot, b: Bot, from: THREE.Vector3) {
+    const eye = o.head(new THREE.Vector3()), body = b.chest(new THREE.Vector3()), off = (p: THREE.Vector3) => Math.abs(turn(Math.atan2(-(p.x - eye.x), -(p.z - eye.z)) - o.yaw));
+    if (eye.distanceTo(body) > SIGHTED * this.near || off(body) > ACROSS + CORNER || !this.world.clear(eye, body, -1, o.team) || this.hooks.smoked(eye, body)) return false;
+    if (off(body) < FOVEA || off(from) < FOVEA) return true;
+    return Math.random() >= Math.min(1, o.skill.heedless * ASIDE * (o.reload > 0 ? 2 : 1));
+  }
   private startle(b: Bot, from: THREE.Vector3) {
     b.shrug = null; if (this.now < b.blind || b.flee || this.now < b.jumped) return; b.jumped = this.now + 1.5; const at = this.floored(this.guess(b, from));
     this.said.push({ t: this.now + this.beat(b), go: () => {
@@ -785,7 +793,7 @@ export class Squad implements Cast {
         : last ? Math.atan2(-(last.x - b.pos.x), -(last.z - b.pos.z)) : (b.home?.yaw ?? (b.team === 1 ? Math.PI : 0)) + Math.sin(this.now * 0.6 + b.id) * 0.8;
       b.aim += ((b.reload > 0 ? 0 : b.brain.do === "peek" || m || wary ? 0.85 : 0) - b.aim) * (1 - Math.exp(-6 * dt));
       // a fresh cloud it means to shoot into gets its sight and its rounds, which go as wide as its aim does
-      if (b.fog && this.now < b.fog.until && b.fog.fire && b.fog.left > 0 && b.reload <= 0) { fog = b.fog; const v = this.d.copy(fog.at).setY(fog.at.y + 1.2).sub(b.rig.j.head); ty = Math.atan2(-v.x, -v.z); tp = Math.atan2(v.y, Math.hypot(v.x, v.z)); on = true; b.aim = Math.max(b.aim, 0.9); }
+      if (b.fog && this.now < b.fog.until && b.fog.fire && b.fog.left > 0 && b.reload <= 0) { fog = b.fog; const v = this.d.copy(fog.at).setY(fog.at.y + 1.2).sub(b.rig.j.head); far = v.length(); ty = Math.atan2(-v.x, -v.z); tp = Math.atan2(v.y, Math.hypot(v.x, v.z)); on = true; b.aim = Math.max(b.aim, 0.9); }
     }
     // you can't sprint with your eyes and your gun somewhere else, and neither can they
     if (b.feet && b.feet.heading !== null) { ty = b.feet.heading; tp = 0; b.aim = up * Math.exp(-14 * dt); on = false; b.flick = null; }

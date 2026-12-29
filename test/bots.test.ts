@@ -368,6 +368,19 @@ describe("smoke", () => {
     const fired = (d: Difficulty) => { let n = 0; for (let i = 0; i < 8; i++) { const { m, at } = lone(d), cloud = at.clone().add(v(0, 0, -9)); m.squad.fog(cloud, 0); m.run(3); n += m.rounds.filter((r) => r.dir.z < -0.8).length; } return n; };
     expect(fired("sweaty")).toBeGreaterThan(3); expect(fired("normal")).toBe(0);
   });
+  describe("a teammate going down", () => {
+    /** Of one facing -z with a mate dropping 6 m off, `aside` in the corner of its eye or `behind` it, shot from behind it so it isn't looking at the shooter either, and nobody saying a word: the share that turned toward the shot or went looking. */
+    const noticed = (d: Difficulty, where: "aside" | "behind") => {
+      let n = 0, did = 0;
+      for (let i = 0; i < 30; i++) {
+        const { m, b, at } = lone(d), spot = at.clone().add(where === "aside" ? v(-2.6, 0, -6) : v(0, 0, 6)), y = m.nav.floor(spot); if (y === null || !m.world.clear(at.clone().setY(at.y + 1.6), spot.clone().setY(y + 1.2))) continue;
+        (m.squad as unknown as { say(go: () => void): void }).say = () => {}; const mate = m.squad.put(1, spot.setY(y), 0), from = at.clone().add(v(6, 0, 24)), was = b.mind; m.run(0.3); n++;
+        m.kill(mate, from); let looked = false; m.run(2, () => { looked ||= b.mind !== was && !!b.mind && b.mind.at.distanceTo(from) < 10; }); if (looked) did++;
+      } expect(n).toBeGreaterThan(20); return did / n;
+    };
+    test("one it saw drop out of the corner of its eye: a Chill bot misses it now and then, a sweat hardly ever", () => { const chill = noticed("chill", "aside"), sweaty = noticed("sweaty", "aside"); expect(1 - chill).toBeGreaterThan(0.35); expect(1 - chill).toBeLessThan(0.85); expect(1 - sweaty).toBeLessThan(0.15); });
+    test("one that dropped behind its back it doesn't know of from the death alone", () => { expect(noticed("sweaty", "behind")).toBe(0); });
+  });
   test("what one sees go up it tells the others", () => {
     const { m, at } = lone("sweaty"), o = m.squad.put(1, at.clone().add(v(0, 0, 15)), Math.PI), cloud = at.clone().add(v(0, 0, -9)); if (o.pos.distanceTo(cloud) < 21) return;
     m.squad.fog(cloud, 0); expect(o.mind).toBe(null); m.run(1.3); expect(!!o.mind && o.mind.at.distanceTo(cloud) < 1).toBe(true);
