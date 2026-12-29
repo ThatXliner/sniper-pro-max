@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import { posed } from "../src/engine/fittings";
+import { Bells, kick } from "../src/game/bells";
+import { GUNS } from "../src/game/config";
 import { Fixtures } from "../src/game/fixtures";
 import { LooseThings } from "../src/game/loose";
 import { buildKit, loadMap } from "../src/world/build";
@@ -43,4 +45,23 @@ test("a shop dummy goes over stiff as a board, away from the round if there's ro
     const was = p.clone(), rows = l.save(); l.clear(); l.pose(i, p, q); expect(p.distanceTo(mid)).toBeLessThan(1e-6); l.load(rows); l.pose(i, p, q); expect(p.distanceTo(was)).toBeLessThan(0.01); l.clear();
   }
   expect(flat).toBeGreaterThan(tries * 0.9); expect(away).toBeGreaterThan(tries * 0.7);
+}, 60_000);
+test("a round into a shelf knocks off what it was aimed at, from the front at any slant, and it ends up on the floor or on top of something", async () => {
+  const k = await kit(), c = new Collision(k.soup), l = new LooseThings(k.looseThings, c), p = V(0, 0, 0), q = new THREE.Quaternion(); let hit = 0, tries = 0, out = 0;
+  l.list.forEach((t, i) => { if (!t.front || i % 9) return; for (const [side, up] of [[0, 0.1], [0.7, 0.8], [-0.9, 0.5]] as const) {
+    const at = V(...t.at), down = V(...t.axes[2]), eye = at.clone().addScaledVector(down, 1.6).addScaledVector(V(...t.axes[0]), side).setY(at.y + up), way = at.clone().sub(eye).normalize(), wall = c.cast(eye, way, 9); if (!wall) continue; const near = wall.point.clone().sub(at).dot(down); if (near > t.front + 0.03) continue;
+    tries++; const met = l.meet(eye, way, wall.distance + 0.02); expect(met).not.toBeNull(); if (met!.i !== i) continue; hit++; expect(l.on(wall.point)).toBe(true); l.strike(i, met!.point, way.clone().multiplyScalar(0.2)); expect(l.whole(i)).toBe(false); for (let s = 0; s < 6; s += 1 / 20) l.update(1 / 20);
+    if (l.pose(i, p, q).size && p.clone().sub(at).dot(down) > t.front) { out++; expect(c.cast(p.clone().setY(p.y + 0.02), V(0, -1, 0), 0.6)).not.toBeNull(); } else if (t.kind.leaves) expect(l.pose(i, p, q).size).toBe(0); l.clear();
+  } });
+  // something always goes, though it may be a neighbour that's in the way
+  expect(tries).toBeGreaterThan(200); expect(hit).toBeGreaterThan(tries * 0.5); expect(out).toBeGreaterThan(hit * 0.4);
+}, 60_000);
+test("take the bottom one out of a stack and the rest of it comes down, and what's beside it stays", async () => {
+  const k = await kit(), l = new LooseThings(k.looseThings, new Collision(k.soup)), boxes = l.list.flatMap((t, i) => (t.kind.stands && t.half[1] > 0.07 && t.half[0] > 0.15 ? [i] : [])), above = (i: number) => boxes.filter((j) => { const [a, b] = [l.list[i]!, l.list[j]!]; return Math.abs(b.at[1] - a.at[1] - 0.116) < 0.02 && Math.hypot(b.at[0] - a.at[0], b.at[2] - a.at[2]) < 0.05; }); let stacks = 0;
+  for (const i of boxes) { const on = above(i); if (!on.length) continue; stacks++; l.strike(i, V(...l.list[i]!.at), V(0.1, 0, 0.1)); for (const j of on) expect(l.whole(j)).toBe(false); expect(l.falls.size).toBeLessThan(6); l.clear(); } expect(stacks).toBeGreaterThan(5);
+});
+test("every sign, banner and rail of coats moves when it's shot and hangs as it did after", async () => {
+  const k = await kit(), all = [...k.bells, ...k.hung], b = new Bells(all, () => {}), hard = kick(GUNS.find((g) => g.id === "scout")!); let signs = 0;
+  all.forEach((h, i) => { if (h.toll || !h.yoke) return; signs++; const [x, y, z] = h.pivot, side = h.sway?.rocks ? [h.yoke[0], h.yoke[1]] : [-h.yoke[1], h.yoke[0]], way = V(-side[0]!, 0, -side[1]!), at = V(x, (y + h.at[1]) / 2, z).add(h.sway?.rocks ? V(side[1]! * 0.3, 0, side[0]! * 0.3) : V(0, 0, 0)); b.strike(i, at, way.multiplyScalar(hard)); let most = 0; for (let t = 0; t < 40; t += 1 / 30) { b.update(1 / 30); const s = b.state[i]!; most = Math.max(most, Math.hypot(s.x, s.z), Math.abs(s.turn)); } expect(most).toBeGreaterThan(0.008); expect(most).toBeLessThan(0.75); expect(b.state[i]!.moving).toBe(false); });
+  expect(signs).toBeGreaterThan(90);
 }, 60_000);

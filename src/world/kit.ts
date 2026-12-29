@@ -71,7 +71,7 @@ export interface LooseKind {
   /** what it breaks into: how many of each, how long one is in metres, and what colour, which is its own unless told otherwise. Glass can be seen through, and cloth is thin and lies about for a while */ bits?: readonly { n: number; size: number; hex?: number; glass?: boolean; cloth?: boolean }[];
   /** the puff that goes with it: how much, and what colour */ dust?: { n: number; hex: number };
   /** cut glass, that flashes in these colours as it falls */ glints?: readonly number[];
-  /** what stays lying where it lands: a low heap, or the thing itself after a hop or two. Nothing unless told otherwise */ leaves?: "heap" | "whole";
+  /** what stays lying where it lands: a low heap, or the thing itself after a hop or two. Nothing unless told otherwise */ leaves?: "heap" | "whole"; /** it lies the way up it stood, and whatever stood on top of it comes down after it */ stands?: boolean;
   /** how near another of its sort has to be, in metres, to come along when one goes. Those that do also mind somebody landing hard close by */ shy?: number;
   /** it's one piece with every other of its sort that it touches, and when one goes they all do, this many metres a second outward from the hit: the snow on a whole carriage */ runs?: number;
   /** how fast it's thrown up as it's hit, in m/s, for something light: a hat jumps nearly straight up. Only for one that drops */ pops?: number;

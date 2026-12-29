@@ -118,6 +118,7 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - `comesOff(k, "pot", () => k.cyl(...))` does the same for something the map already has. Feet, bullets and the bake go by it as before.
 - `ware(k, "jug_01", x, y, z)` puts down a small model that smashes or gets knocked over. The models are in `WARES`.
 - `loose(k, "dummy", draw)` is for something tall that stands on a foot. It goes over in one piece, away from the hit or whichever way there's room, and leans if there's a wall.
+- `loose(k, "ware", draw)` is stock on a counter or a table. It lands the way up it stood, and what was stacked on it follows. On a shelf that's one solid box, give it `slope: { down: [0, 0, 1], far: 0 }, front: 0.42`, the way it faces and where its front is, so that a round that stops on the box still gets it.
 - `wallTile` is a few tiles off a wall. Draw them a few millimetres clear of it with the bare bed behind, as `looseTiles` in deepend/pool.ts does.
 - `pine(k, p, { snow: true })` drops its snow when it's shot, on every map. For another kind of tree, wrap what draws it in `laden(k, p, height, width, draw)`.
 
