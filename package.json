@@ -16,6 +16,7 @@
     "balance": "bun tools/balance.ts",
     "spikes": "bun tools/spikes.ts",
     "test": "bun test",
+    "test:all": "bun tools/test-parallel.ts",
     "test:head": "sh tools/test-head.sh"
   },
   "dependencies": {
