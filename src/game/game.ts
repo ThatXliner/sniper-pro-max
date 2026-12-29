@@ -70,6 +70,7 @@ import { Vent } from "./vent";
 import { ViewModel, type Bench, type GunAct } from "./viewmodel";
 import { owner } from "./wall";
 import { FALL, found, frame } from "./deathcam";
+import { describe, tunedFor, tunerFor, type Autotune } from "../engine/autotune";
 import { Killcam } from "./killcam";
 import { surfaceOf } from "../world/surfaces";
 import { below, type Bell, type Toll } from "../world/kit";
@@ -135,7 +136,7 @@ export class Game {
 
   constructor(canvas: HTMLCanvasElement, public settings: Settings) {
     this.outfit = outfit(settings); this.pipe = new Pipeline(canvas, settings.graphics); this.killcam = new Killcam(this.pipe, this.scene); this.input = new Input(canvas, keysFrom(settings.keys)); this.reel = new Reel(this.audio, settings, () => this.rigs); this.reel.onSay = (t) => this.hud.runText(t);
-    this.scene.add(this.vm.root);
+    this.scene.add(this.vm.root); this.retune();
     this.input.raw = settings.rawMouse; this.input.wheelMode = settings.wheel; this.input.onLock = (l) => { if (!l) this.endTour(); if (!l && this.phase === "playing") { this.setPhase("paused"); this.live?.leaveField(); if (this.live) this.self.alive = false; } };
   }
   /** Whether anybody you can shoot here counts toward your level. Real people always do. */
@@ -158,7 +159,7 @@ export class Game {
     const lines = chain ? [...awards, { text: "Chain bonus", points: chain }] : [...awards], extra = earned - lines.reduce((n, a) => n + a.points, 0);
     return extra > 0 ? [...lines, { text: `${DIFFICULTY[this.level].name} ×${+rate.toFixed(2)}`, points: extra }] : lines;
   }
-  private setPhase(p: Phase, r?: Result) { if (p === "menu" || p === "over") this.killcam.stop(); if (p === "menu" || p === "over") this.land(); if (p === "menu") this.reel.leave(); else if (p !== "playing" && !this.coda) this.reel.rest(p === "over" || !!this.live); this.phase = p; if (p !== "playing") { this.offer(false); /* a key you were holding is let go of by the pause, which isn't asking for a wall */ if (this.gadgets?.mark?.to === "wall") this.gadgets.mark = null; } this.hud.root.classList.toggle("on", p === "playing"); this.onPhase(p, r); }
+  private setPhase(p: Phase, r?: Result) { if (p === "menu" || p === "over") this.killcam.stop(); if (p === "menu" || p === "over") this.land(); if (p === "menu") this.reel.leave(); else if (p !== "playing" && !this.coda) this.reel.rest(p === "over" || !!this.live); this.phase = p; if (p === "menu" && this.pipe.computer !== this.computer) this.retune(); if (p !== "playing") { this.offer(false); /* a key you were holding is let go of by the pause, which isn't asking for a wall */ if (this.gadgets?.mark?.to === "wall") this.gadgets.mark = null; } this.hud.root.classList.toggle("on", p === "playing"); this.onPhase(p, r); }
   /** What you carry in this life. Everything about play reads this, and `loadout`, `base` and `primary` are for the menus, which show what's saved. */
   private outfit: Outfit;
   /** What you'd come back with if you spawned now. */
@@ -236,7 +237,7 @@ export class Game {
     if (this.world) { this.scene.remove(this.world.group); for (const r of this.rigs) { this.scene.remove(r.root, r.gun, r.palm); unload(r.root); } for (const { group } of [this.fx, this.mess, this.gadgets, this.shades]) { this.scene.remove(group); unload(group); } this.scene.remove(this.tracker.group); this.rigs = []; }
     /* your gun and the gear its parts come from are only fitted once the world is in, but they download now, beside it (their loaders cache the result) */ void this.vm.ready(this.base, this.paint()); void loadGear(); const guns = this.stock();
     const [w, s] = await Promise.all([loadWorld(def, this.scene, this.pipe, this.onStage), this.soldier ?? loadSoldier(), (this.vm.gun ? Promise.resolve() : this.vm.init()).then(() => this.vm.equip(this.base, this.paint(), this.loadout.parts))]);
-    this.world = w; this.audio.sees = (a, b) => w.collision.clear(a, b); this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.vent = new Vent(this.fx); this.tethers = new Tethers(this.fx); this.punch = new Punch(this.fx); if (this.grand) { this.grand.group.removeFromParent(); unload(this.grand.group); this.grand = null; } this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group, this.tethers.group, this.tracker.group); this.tracker.clear(); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
+    this.world = w; this.tuner?.fresh(); this.audio.sees = (a, b) => w.collision.clear(a, b); this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.vent = new Vent(this.fx); this.tethers = new Tethers(this.fx); this.punch = new Punch(this.fx); if (this.grand) { this.grand.group.removeFromParent(); unload(this.grand.group); this.grand = null; } this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group, this.tethers.group, this.tracker.group); this.tracker.clear(); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
     this.nav = w.nav;
     this.shade ??= new Shade(s, characterOf("blink").visor); this.shades = new Shades(s, characterOf("blink").visor, w.collision); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool, this.shade); this.scene.add(this.gadgets.group, this.shades.group);
     this.tolled = []; this.bells = new Bells(w.belfry.list, (b, i, loud) => { this.peal(b, i, loud); if (loud > SHAKES) this.tolled.push(i); }, ([cue, gain, rate = 1], at, run) => { /* what runs along a wire can come to you from a long way off */ if (run || at.distanceTo(this.ear) < 45) this.audio.play(cue, { at, gain, rate, vary: run ? 0.02 : 0.08, ...run }); }); this.panes = new Panes(w.glazing.list, w.collision, this.fx, (cue, at, gain) => { if (cue === "pane_break" || at.distanceTo(this.ear) < 30) this.audio.play(cue, { at, gain: cue === "pane_break" ? 1.6 * gain : gain, vary: 0.05 }); }); this.loose = new LooseThings(w.looseDrawn.list, w.collision, this.fx, ([cue, gain, rate = 1], at) => { if (at.distanceTo(this.ear) < 45) this.audio.play(cue, { at, gain, rate, vary: 0.12 }); }, (p) => this.fixtures.where(p), w.looseDrawn.books?.shelf, (at, reach, hard) => this.stirs.blast(at, reach, hard)); this.fx.loose = (p) => this.bells.on(p) || this.panes.on(p) || this.loose.on(p);
@@ -933,10 +934,36 @@ export class Game {
     if (pull && !busy && this.cool <= 0 && !empty) { this.trigger = 0; if (this.act.kind === "reload") this.act = { kind: "idle" }; if (r.flint) { lock.pull(null, true, r.flint.hang); this.strike(); } else this.fire(); } else if (this.trigger > 0 && empty && /* it's always loading its next one */ r.action !== "single") { this.trigger = 0; this.audio.play("dry"); }
   }
 
+  // ---- graphics ----------------------------------------------------------
+  /** works out the best picture this computer keeps up with, unless you've picked your own */ private tuner: Autotune | null = null; private computer = ""; private turning = false; private timed = 0; /** what it changed, to tell you once you're back on your feet */ private changed = "";
+  /** What Auto knows about this computer so far, and whether any of it is saved. */
+  get tuned() { return this.tuner && { ...this.tuner.found, saved: !!tunedFor(this.settings, this.computer) }; }
+  /** Picks up what the settings say about graphics: your own levels, or Auto from wherever it had got to on this computer. */
+  retune() {
+    const s = this.settings; this.computer = this.pipe.computer; this.changed = "";
+    this.tuner = tunerFor(s, this.computer, (sharp) => this.pipe.dots(sharp), () => saveSettings(s)); void this.pipe.setGraphics(s.graphics);
+  }
+  /** Auto starts over on this computer, from High. */
+  forget() { delete this.settings.tuned[this.computer]; this.retune(); }
+  private tune(raw: number) {
+    const t = this.tuner, card = this.pipe.clock.read(); if (!t) return; if (card !== null) t.card(card);
+    const still = this.pipe.held || !!this.show || !!this.bench, playing = !still && this.phase === "playing" && this.self.alive && !this.watch && !this.fly.busy && this.pace === 1 && !document.hidden && document.hasFocus();
+    if (playing && this.changed) { this.hud.tuned(this.changed); this.changed = ""; }
+    t.frame(raw, playing); if (playing && t.curious && ++this.timed % 12 === 0) this.pipe.clock.ask();
+    const next = t.next; if (!next || this.turning) return;
+    // the picture stands still for a moment, so it waits until you're dead or not playing. More to draw waits until the match is over
+    const calm = () => t === this.tuner && !this.pipe.held && !this.show && !this.bench && (this.phase === "menu" || (this.phase === "over" && !this.coda) || (!next.up && (this.phase === "paused" || (this.phase === "playing" && !this.self.alive && !this.watching && !this.fly.busy))));
+    if (!calm()) return; this.turning = true;
+    void this.pipe.setGraphics(next.graphics, calm).then((done) => {
+      if (!done || t !== this.tuner) return; t.made(); this.settings.graphics = next.graphics;
+      this.changed = next.gaveUp ? "Lower graphics didn't make it any smoother, so they're back on High." : `Graphics are now ${describe(next.graphics)}, ${next.up ? "since there was room for more" : "to run smoother"}. Change it in Settings.`;
+    }).finally(() => { this.turning = false; });
+  }
+
   // ---- frame -------------------------------------------------------------
   frame(raw: number) {
     if (!this.world) return;
-    this.hud.fps(raw, this.settings.fps);
+    this.hud.fps(raw, this.settings.fps); this.tune(raw);
     this.secs = Math.min(0.05, raw); const real = this.secs * this.pace; this.now += real; if (this.phase === "playing" || this.coda > 0) this.reel.tick(real); shared.uTime.value += real;
     // running dry shouldn't cost you a streak, but only once a kill, or you could reload forever to keep it. Topping up is your own choice
     if (this.phase === "paused" && this.live) this.wait.pass(real);

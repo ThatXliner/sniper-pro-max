@@ -40,6 +40,8 @@ export function costOf(id: ControlId, costs = COSTS): Cost {
   if (id === "shadows" || id === "smoothing") { const mb = costs.memory[id]; says.push(`${names[0]} frees ${id === "smoothing" ? "up to " : ""}${Math.round((mb[top]! - mb[names[0]!]!) / 10) * 10} MB of graphics memory.`); }
   return { size, saves, says: says.join(" ") };
 }
+/** The share of a frame a level saves over High anywhere, whatever is in sight. */
+export const levelSaves = (id: ControlId, level: number, costs = COSTS) => Math.max(0, saved(costs.levels[id][CONTROLS[id].levels[level]![0]]!, costs));
 /** What a preset saves over High. */
 export const presetSaves = (id: Exclude<PresetId, "high">, costs = COSTS) => percent(saved(costs.presets[id], costs));
 /** The controls with the one that saves the most first. */

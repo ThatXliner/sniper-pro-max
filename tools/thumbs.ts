@@ -101,7 +101,7 @@ const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--u
 p.setDefaultTimeout(600000); p.on("pageerror", (e) => console.log("pageerror", e.message)); p.on("console", (m) => { if (m.type() === "error" && !/404|ERR_|50\d|WebSocket/.test(m.text())) console.log(m.text().slice(0, 300)); });
 await p.route("**/analytics.bryanhu.com/**", (r) => r.abort());
 await p.addInitScript(readFileSync(new URL("film/clock.js", import.meta.url), "utf8"));
-await p.addInitScript(() => localStorage.setItem("sniper-pro-max", JSON.stringify({ toured: true, clips: false, view: 80 })));
+await p.addInitScript(() => localStorage.setItem("sniper-pro-max", JSON.stringify({ toured: true, auto: false, clips: false, view: 80 })));
 // the dev server reloads the page when a file changes, which would spoil a take
 await p.addInitScript(() => { const Real = WebSocket; window.WebSocket = new Proxy(Real, { construct: (R, [url, kind]) => (String(kind).startsWith("vite") ? Object.assign(new EventTarget(), { send() {}, close() {}, readyState: 1 }) : new R(url, kind)) as WebSocket }); });
 await p.goto(`http://localhost:${env.PORT ?? 5188}/`); await p.waitForFunction("window.ready", null, { timeout: 600000 });

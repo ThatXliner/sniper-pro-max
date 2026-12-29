@@ -6,6 +6,7 @@ import type { Look } from "../world/kit";
 import type { Veil } from "../game/passage";
 import { PRESETS, qualityOf, type Graphics, type Quality } from "./graphics";
 import { fire } from "./fire";
+import { CardClock } from "./cardclock";
 import { setLooks, unfit } from "./looks";
 import { hang, ready, rehearse, warm, type Part } from "./rehearse";
 import { RAYS, setSun, sun as sunLook, sunGlow } from "./rays";
@@ -110,7 +111,7 @@ export class Pipeline {
   quality!: Quality;
 
   constructor(canvas: HTMLCanvasElement, graphics: Graphics = PRESETS.high) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false, depth: false });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false, depth: false }); this.clock = new CardClock(this.renderer.getContext() as WebGL2RenderingContext);
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.autoClear = true;
@@ -421,13 +422,14 @@ export class Pipeline {
   }
 
   /** the last picture asked for, and how many times the settings have changed */ private last: [THREE.Scene, THREE.PerspectiveCamera] | null = null; private asked = 0;
-  /** Only rebuilds what changed. It takes effect on the next frame, unless it needs other shaders: the game goes on with the ones it has until those are built. */
-  setGraphics(g: Graphics) {
-    const n = ++this.asked, q = qualityOf(g); if (!this.last) return this.apply(q);
+  /** Only rebuilds what changed. It takes effect on the next frame, unless it needs other shaders: the game goes on with the ones it has until those are built. If `may` says no by then nothing changes, and it can be asked again without the wait. Says whether it was done. */
+  async setGraphics(g: Graphics, may = () => true): Promise<boolean> {
+    const n = ++this.asked, q = qualityOf(g); if (!this.last) { this.apply(q); return true; }
     const v = this.volume.material as THREE.ShaderMaterial, march = this.march(q), other = unfit(q.rays, q.rich); if (march.STEPS !== v.defines.STEPS || "BEAMS" in march !== "BEAMS" in v.defines) other.set(v, march);
-    const [scene, cam] = this.last; if (!other.size) { const { smoothing } = this.quality; this.apply(q); /* the card sets itself up afresh for these */ if (smoothing !== q.smoothing) void this.warm(scene, cam, []); return; }
+    const [scene, cam] = this.last; if (!other.size) { const { smoothing } = this.quality; this.apply(q); /* the card sets itself up afresh for these */ if (smoothing !== q.smoothing) void this.warm(scene, cam, []); return true; }
     const parts = rehearse(this.renderer, this.offstage(scene, cam), [scene]).filter((p) => other.has(p.material));
-    void ready(this.renderer, parts.map((p) => ({ ...p, material: Object.create(p.material, { defines: { value: other.get(p.material) } }) as THREE.Material }))).then(() => { if (n === this.asked) { this.apply(q); void this.warm(scene, cam, []); } });
+    await ready(this.renderer, parts.map((p) => ({ ...p, material: Object.create(p.material, { defines: { value: other.get(p.material) } }) as THREE.Material })));
+    if (n !== this.asked || !may()) return false; this.apply(q); void this.warm(scene, cam, []); return true;
   }
   /** What the shader for the air is built with. Beams stay in it once they've been on. */
   private march(q: Quality): Record<string, string | number> { return { STEPS: q.fog, ...(q.rays > 0 || "BEAMS" in (this.volume.material as THREE.ShaderMaterial).defines ? { BEAMS: "" } : {}) }; }
@@ -468,13 +470,17 @@ export class Pipeline {
     v.uniforms.uFlashPos!.value.copy(p); v.uniforms.uFlashCol!.value.set(1, 0.7, 0.4).multiplyScalar(k);
   }
 
+  /** Dots drawn for each of the page's own. About 1440p worth of them is plenty. */
+  private dpr(w: number, h: number, sharpness: number) { return Math.min(Math.min(devicePixelRatio, 2) * sharpness, Math.sqrt(3.7e6 / (w * h))); }
+  /** How many dots a sharpness draws in this window, as a share of what Full does. */
+  dots(sharpness: number) { return (this.dpr(innerWidth, innerHeight, sharpness) / this.dpr(innerWidth, innerHeight, 1)) ** 2; }
+  /** This graphics card and screen, by name. */
+  get computer() { const gl = this.renderer.getContext(), more = gl.getExtension("WEBGL_debug_renderer_info"); return `${gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}, ${globalThis.screen.width} by ${globalThis.screen.height}`; }
   /** draws at exactly this size, whatever the window is */ fixed: { w: number; h: number } | null = null;
   resize(force = false) {
     const el = this.renderer.domElement, w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight;
-    const dpr = Math.min(devicePixelRatio, 2) * this.quality.sharpness;
-    // about 1440p worth of pixels is plenty
-    const k = Math.min(1, Math.sqrt(3.7e6 / (w * h * dpr * dpr)));
-    const W = this.fixed?.w ?? Math.max(2, Math.round(w * dpr * k)), H = this.fixed?.h ?? Math.max(2, Math.round(h * dpr * k));
+    const dpr = this.dpr(w, h, this.quality.sharpness);
+    const W = this.fixed?.w ?? Math.max(2, Math.round(w * dpr)), H = this.fixed?.h ?? Math.max(2, Math.round(h * dpr));
     if (!force && this.size.x === W && this.size.y === H) return;
     this.size.set(W, H);
     this.renderer.setSize(W, H, false);
@@ -490,7 +496,8 @@ export class Pipeline {
 
   private run(q: FullScreenQuad, target: THREE.WebGLRenderTarget | null) { this.renderer.setRenderTarget(target); q.render(this.renderer); }
 
-  private holds = 0;
+  private holds = 0; /** the picture is standing still */ get held() { return this.holds > 0; }
+  /** times the card, for whoever asks it to */ readonly clock: CardClock;
   /** Nothing new is drawn until this is over, or the page would wait for whatever isn't ready yet. */
   async hold<T>(until: () => Promise<T>) { this.holds++; try { return await until(); } finally { this.holds--; } }
   /** Somewhere to draw what nobody should see. While it's in use every pass takes part, also those the settings leave out. */ private aside: THREE.WebGLRenderTarget | null = null; private spare = new THREE.WebGLRenderTarget(16, 16, { depthBuffer: false });
@@ -509,7 +516,7 @@ export class Pipeline {
   /** Sends the card everything `build` built shaders for, a little at a time. The picture stands still meanwhile, but the page doesn't. */
   warm(scene: THREE.Scene, cam: THREE.PerspectiveCamera, more: THREE.Object3D[] | null, tell?: (share: number) => void, still?: () => boolean) { return this.hold(() => warm(this.renderer, this.pass(scene, cam, more), scene, more ?? [], tell, still, !!more)); }
   private pass(scene: THREE.Scene, cam: THREE.PerspectiveCamera, more: THREE.Object3D[] | null) { return more ? this.offstage(scene, cam, more) : () => this.draw(scene, cam, cam.position); }
-  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) { if (this.holds) return; this.last = [scene, cam]; this.draw(scene, cam, focus); }
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) { if (this.holds) return; this.last = [scene, cam]; const timed = this.clock.start(); this.draw(scene, cam, focus); if (timed) this.clock.stop(); }
   private draw(scene: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) {
     const r = this.renderer, U = (q: FullScreenQuad) => (q.material as THREE.ShaderMaterial).uniforms;
     r.info.reset();

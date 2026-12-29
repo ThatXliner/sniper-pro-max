@@ -1,4 +1,5 @@
 import { at as file } from "../engine/files";
+import { report } from "../engine/autotune";
 import { CONTROLS, PRESETS, presetOf, type Graphics } from "../engine/graphics";
 import { costliest, measuredOn, presetSaves } from "../engine/cost";
 import { SLOTS, slotFor } from "../engine/own";
@@ -251,8 +252,12 @@ export class Menu {
   }
   /** Whether the controls under the graphics presets are out. */ private advanced = false;
   private graphics() {
-    const s = this.s, now = presetOf(s.graphics), set = (g: Graphics) => { s.graphics = g; this.game.pipe.setGraphics(g); }, d = h("div", "graphics");
-    d.append(this.choice("Graphics", [{ v: "high", label: "High" }, { v: "medium", label: "Medium" }, { v: "low", label: "Low" }, ...(now === "custom" ? [{ v: "custom" as const, label: "Custom" }] : [])], now, (v) => { if (v !== "custom") set({ ...PRESETS[v] }); }, `High: everything on.\nMedium: a slightly softer picture. A frame takes about ${presetSaves("medium")} less time.\nLow: for laptops on battery. A frame takes about ${presetSaves("low")} less time.${now === "custom" ? "\nCustom: your own mix from Advanced." : ""}`));
+    const s = this.s, own = presetOf(s.graphics), now = s.auto ? "auto" : own, set = (g: Graphics) => { s.auto = false; s.graphics = g; this.game.retune(); }, d = h("div", "graphics");
+    d.append(this.choice("Graphics", [{ v: "auto", label: "Auto" }, { v: "high", label: "High" }, { v: "medium", label: "Medium" }, { v: "low", label: "Low" }, ...(now === "custom" ? [{ v: "custom" as const, label: "Custom" }] : [])], now, (v) => { if (v === "auto") { s.auto = true; this.game.retune(); } else if (v !== "custom") set({ ...PRESETS[v] }); }, `Auto: tunes itself to your computer.\nHigh: everything on.\nMedium: a slightly softer picture. A frame takes about ${presetSaves("medium")} less time.\nLow: for laptops on battery. A frame takes about ${presetSaves("low")} less time.${now === "custom" ? "\nCustom: your own mix from Advanced." : ""}`));
+    if (s.auto) {
+      const { tuned } = this.game; d.append(h("p", "auto", report(tuned)));
+      if (tuned?.saved) d.append(button("link", "Reset auto-tune", () => { this.game.forget(); this.save(); this.click(); this.render(); }));
+    }
     const more = button("link", this.advanced ? "Hide advanced" : "Advanced", () => { this.advanced = !this.advanced; this.click(); this.render(); }); more.setAttribute("aria-expanded", String(this.advanced)); d.append(more); if (!this.advanced) return d;
     const first = h("p", "measured", "Costliest first"); first.append(info(measuredOn(), "the costs"));
     d.append(first, ...costliest().map(({ id, size, says }) => { const { label, note, levels } = CONTROLS[id], f = this.choice(`${label} <small${size === "Big cost" ? ' class="big"' : ""}>${size}</small>`, levels.map(([name], i) => ({ v: String(i), label: name })), String(s.graphics[id]), (v) => set({ ...s.graphics, [id]: +v }), `${note}\n${says}`); f.classList.add("dial"); return f; }));

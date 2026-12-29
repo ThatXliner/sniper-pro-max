@@ -40,7 +40,7 @@ const errors: string[] = [];
 async function open(map: string, g: Graphics): Promise<Page> {
   const c = await chrome.newContext({ viewport: { width: PICTURE[0], height: PICTURE[1] }, serviceWorkers: "block" }), p = await c.newPage(); p.on("pageerror", (e) => errors.push(e.message)); p.on("console", (m) => { if (/shader|WebGL|GL_/.test(m.text())) errors.push(m.text().slice(0, 200)); });
   await p.route((u) => u.hostname !== "localhost", (r) => r.abort());
-  await p.addInitScript(`localStorage.setItem("sniper-pro-max", ${JSON.stringify(JSON.stringify({ map, graphics: g, clips: false }))})`);
+  await p.addInitScript(`localStorage.setItem("sniper-pro-max", ${JSON.stringify(JSON.stringify({ map, graphics: g, auto: false, clips: false }))})`);
   await p.goto(`http://localhost:${server.port}/`); await p.waitForFunction("window.ready", null, { timeout: 300_000 }); await p.waitForTimeout(1500);
   await p.evaluate(`(() => {
     const g = game, pipe = g.pipe, r = pipe.renderer, gl = r.getContext(), px = new Uint8Array(4), c = g.cam; g.show = () => {}; for (const o of g.actors) o.visible = false; window.requestAnimationFrame = () => 0;

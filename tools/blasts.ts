@@ -37,7 +37,7 @@ function stage({ far, zoom }: { far: number; zoom: number }) {
 async function open(dir: string): Promise<Page> {
   const server = Bun.serve({ port: 0, idleTimeout: 120, async fetch(r) { const p = new URL(r.url).pathname, f = Bun.file(dir + (p === "/" ? "/index.html" : p)); return (await f.exists()) ? new Response(f) : new Response("", { status: 404 }); } }); servers.push(server);
   const p = await chrome.newPage({ viewport: { width: 1280, height: 720 } }); p.on("pageerror", (e) => console.log("page error", e.message)); p.on("console", (m) => { if (m.type() === "error" && !m.text().includes("404") && !m.text().includes("Failed to load")) console.log("console", m.text().slice(0, 600)); }); await p.route("**/analytics.bryanhu.com/**", (r) => r.abort());
-  await p.addInitScript(`localStorage.setItem("sniper-pro-max", ${JSON.stringify(JSON.stringify({ map, clips: false, graphics }))})`); await p.goto(`http://localhost:${server.port}/`); await p.waitForFunction("window.ready && !document.querySelector('#boot:not(.out)')", null, { timeout: 180_000 });
+  await p.addInitScript(`localStorage.setItem("sniper-pro-max", ${JSON.stringify(JSON.stringify({ map, clips: false, graphics, auto: false }))})`); await p.goto(`http://localhost:${server.port}/`); await p.waitForFunction("window.ready && !document.querySelector('#boot:not(.out)')", null, { timeout: 180_000 });
   console.log(dir, JSON.stringify(await p.evaluate(stage, { far: +o.far!, zoom: +o.zoom! })), "shaders", await p.evaluate("game.pipe.renderer.info.programs.length")); return p;
 }
 const middle = (a: number[]) => a.toSorted((x, y) => x - y)[a.length >> 1]!, f = (n: number) => n.toFixed(2).padStart(7);

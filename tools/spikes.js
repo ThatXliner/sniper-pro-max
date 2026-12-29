@@ -1,5 +1,5 @@
 // Runs in the page, for tools/spikes.ts, which puts SET (map, graphics, secs, quiet) in front of it. Plays a match and keeps the length of every frame and what ran in it.
-localStorage.setItem("sniper-pro-max", JSON.stringify({ map: SET.map, graphics: SET.graphics, mode: "endless", difficulty: "normal", tool: "blink", clips: true }));
+localStorage.setItem("sniper-pro-max", JSON.stringify({ map: SET.map, graphics: SET.graphics, auto: false, mode: "endless", difficulty: "normal", tool: "blink", clips: true }));
 const say = (o) => fetch("/__spikes", { method: "POST", body: JSON.stringify(o) }), errors = [];
 addEventListener("error", (e) => errors.push(e.message)); addEventListener("unhandledrejection", (e) => errors.push(String(e.reason)));
 const now = () => performance.now(), GL = WebGL2RenderingContext.prototype; let ran = {}, notes = [], depth = 0;
