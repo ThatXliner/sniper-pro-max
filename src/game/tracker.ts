@@ -6,7 +6,7 @@ const FADE = 1.5, MOST = 6, /** how thick the line is at the gun, and how much t
 
 /** What a ball did, recorded as it flew: every spot it was at, ending where it came down. */
 export interface Flown { path: THREE.Vector3[]; /** the way you aimed */ aim: THREE.Vector3 }
-interface Shown { group: THREE.Group; age: number; mats: THREE.Material[]; label: THREE.Sprite }
+interface Shown { group: THREE.Group; age: number; mats: THREE.Material[] }
 
 /** The Ballistic tracker: draws where each ball you fire really went, and where it came down, so you can learn how far it drops. Only you see it, and it shows nothing before you shoot. */
 export class Tracker {
@@ -24,26 +24,17 @@ export class Tracker {
     f.path.slice(1).forEach((b, i) => { const a = f.path[i]!, d = new THREE.Vector3().subVectors(b, a), len = d.length() || 1e-3; q.setFromUnitVectors(up, d.divideScalar(len)); sticks.setMatrixAt(i, at.compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, len, 1).multiply(thick(f.path[0]!.distanceTo(a))))); });
     sticks.frustumCulled = false; sticks.renderOrder = 8;
     const end = f.path[f.path.length - 1]!, mark = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), ball); mark.position.copy(end); mark.renderOrder = 9;
-    const label = text(`${Math.round(f.path[0]!.distanceTo(end))} m`); label.position.copy(end);
-    group.add(sticks, mark, label); this.group.add(group); this.shown.push({ group, age: 0, mats: [tube, ball, label.material], label });
+    group.add(sticks, mark); this.group.add(group); this.shown.push({ group, age: 0, mats: [tube, ball] });
     while (this.shown.length > MOST) this.drop(this.shown.shift()!);
   }
-  private drop(s: Shown) { s.group.removeFromParent(); s.group.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.InstancedMesh) o.geometry.dispose(); }); for (const m of s.mats) { (m as THREE.SpriteMaterial).map?.dispose(); m.dispose(); } }
-  /** Keeps each label a readable size from where you stand. */
+  private drop(s: Shown) { s.group.removeFromParent(); s.group.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.InstancedMesh) o.geometry.dispose(); }); for (const m of s.mats) m.dispose(); }
+  /** Keeps each landing mark a readable size from where you stand. */
   update(dt: number, eye: THREE.Vector3) {
     this.shown = this.shown.filter((s) => {
       s.age += dt; if (s.age > LINGER) { this.drop(s); return false; }
       const o = Math.min(1, (LINGER - s.age) / FADE); s.mats.forEach((m, i) => (m.opacity = i === 0 ? 0.85 * o : o));
-      const mark = s.group.children[1]!, at = mark.position, far = Math.max(6, at.distanceTo(eye)); mark.scale.setScalar(Math.max(1, far * 0.2)); s.label.scale.set(far * 0.3, far * 0.075, 1); s.label.position.set(at.x, at.y + 0.3 + far * 0.02, at.z); return true;
+      const mark = s.group.children[1]!, at = mark.position, far = Math.max(6, at.distanceTo(eye)); mark.scale.setScalar(Math.max(1, far * 0.2)); return true;
     });
   }
   clear() { for (const s of this.shown) this.drop(s); this.shown = []; }
-}
-
-/** A line of words that always faces you, and shows through walls. */
-function text(words: string): THREE.Sprite {
-  if (typeof document === "undefined") return new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false }));
-  const c = document.createElement("canvas"); c.width = 512; c.height = 128; const g = c.getContext("2d")!;
-  g.font = "bold 62px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 12; g.strokeStyle = "rgba(10,8,6,0.85)"; g.strokeText(words, 256, 64); g.fillStyle = "#ffe2b0"; g.fillText(words, 256, 64);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); s.renderOrder = 10; return s;
 }
