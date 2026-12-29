@@ -22,6 +22,7 @@ const wall = (only?: 0 | 1, at?: { x: number; z: number; yaw: number; mirror?: b
 const open = (k: Kit, heard: string[] = []) => new LooseThings(k.looseThings, new Collision(k.soup), null, ([cue]) => heard.push(cue));
 const run = (l: LooseThings, secs: number, hz = 60) => { for (let i = 0; i < Math.round(secs * hz); i++) l.update(1 / hz); };
 const shoot = (l: LooseThings, x: number, y = 5.8) => { const t = l.meet(V(x, y, 5), V(0, 0, -1), 9); if (t) l.strike(t.i, t.point, V(0, 0, -0.3)); return t; };
+const spot = (l: LooseThings, i: number) => l.pose(i, V(0, 0, 0), new THREE.Quaternion()).size;
 /** What's drawn of all the cloth on the map, as it is now. */
 const drawing = (k: Kit) => {
   const b = k.batches.get("cloth")!, geo = new THREE.BufferGeometry(); for (const [name, from, each] of [["position", b.pos, 3], ["normal", b.nor, 3], ["free", b.free ?? b.pos.filter((_, i) => i % 3 === 0).map(() => 0), 1]] as const) geo.setAttribute(name, new THREE.Float32BufferAttribute(from, each));
@@ -62,4 +63,9 @@ test("no banner on Drawbridge hangs in front of a window or a doorway once it's 
     const l = open(k), O = V(...out!), A = V(...held[0]), at = V(...held[end]!); l.strike(i, at, O.clone().multiplyScalar(-push)); run(l, 9); const { knots } = l.falls.get(i)!.way!.torn!;
     for (let n = 0; n < knots.length; n += 3) { const p = V(knots[n]!, knots[n + 1]!, knots[n + 2]!), flat = p.clone().addScaledVector(O, 0.05 - p.clone().sub(A).dot(O)); expect(c.cast(flat, O.clone().negate(), 0.4)).not.toBeNull(); expect(c.cast(p, V(0, -1, 0), 2.2)).toBeNull(); }
   }
+});
+test("Drawbridge's chains, gate and straw men move when they're shot, its pots smash and its siege towers and trebuchets groan", async () => {
+  const k = buildKit(await loadMap("drawbridge")), l = open(k), at = (x: number, y: number, z: number) => k.hung.some((h) => Math.hypot(h.pivot[0] - x, h.pivot[1] - y, h.pivot[2] - z) < 0.6);
+  for (const s of [-1, 1]) expect(at(s * 2.15, 5.7, -1.6)).toBe(true); expect(at(0, 3.55, -0.4)).toBe(true); for (const [x, z] of [[16, 70], [19, 71.4], [22, 70]] as const) expect(at(x, 0, z)).toBe(true); expect(k.works.filter((w) => w.cue === "mill_creak").length).toBe(4);
+  const jug = l.list.findIndex((t) => t.kind.off?.[0] === "pot_smash"); l.strike(jug, V(...l.list[jug]!.at), V(0.1, 0, 0.1)); run(l, 1); expect(spot(l, jug)).toBe(0); l.clear(); expect(spot(l, jug)).toBe(1);
 });
