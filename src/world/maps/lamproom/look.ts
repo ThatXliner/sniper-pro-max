@@ -70,7 +70,7 @@ function stair(g: Kit, t: Shell, turn: number) {
 function gallery(g: Kit, t: Shell) {
   const deck = t.base + t.rise, r1 = t.gallery - 0.05, wall = within(t.outer(deck), N) - 0.03;
   for (let i = 0; i < N; i++) {
-    const a = i * sector, b = a + sector, door = t.holes(i).some(([p]) => p === deck), east = i < 2 || i > 21, c = rgb(0xe8e8e4, 0.9 + 0.12 * hash(i >> 1, 91));
+    const a = i * sector, b = a + sector, door = t.holes(i).some(([p]) => p === deck), east = i < 3 || i > 20, c = rgb(0xe8e8e4, 0.9 + 0.12 * hash(i >> 1, 91));
     sweep(g, "concrete", [[r1, deck], [door ? t.inner : wall, deck]], { m: 3, a: [a, b], flat: true, tint: () => c });
     // the bracket: two sides and the slope under them
     const p = a + 0.08, q = a + 0.17, y0 = deck - 1.3, y1 = deck - 0.34, f = within(t.outer(y0), N) - 0.03, F = within(t.outer(y1), N) - 0.03, o = t.gallery - 0.34; for (const [e, way] of [[p, -1], [q, 1]] as const) { const l = [at(e, f, y0), at(e, f + 0.14, y0), at(e, mix(f, o, 0.42), mix(y0, y1, 0.62)), at(e, o, y1 - 0.12), at(e, o, y1), at(e, F, y1)]; if (way < 0) l.reverse(); else l.unshift(l.pop()!); g.poly("paint", l, [-Math.sin(e) * way, 0, Math.cos(e) * way], l.map((v): V2 => [Math.hypot(v[0], v[2]), v[1]]), 0xe8e2d4, false, false); } sweep(g, "paint", [[f, y0], [f + 0.14, y0], [mix(f, o, 0.42), mix(y0, y1, 0.62)], [o, y1 - 0.12], [o, y1]], { m: 1, a: [p, q], tint: 0xe0d8c8, crease: 0.9 });

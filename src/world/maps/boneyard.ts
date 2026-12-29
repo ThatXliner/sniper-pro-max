@@ -128,13 +128,15 @@ function footholds(k: Kit, curved: boolean, x: number, z: number, flatly: () => 
   if (!curved) { flatly(); return; } swap(k, flatly, (g) => { const l = luck([x, LOG, z], 74), R = 1.932, c = LOG - 1.95; for (let i = 0; i < 5; i++) { if (l.one(8)) continue; const a = -0.4 + i * 0.17, b = a + 0.12, P = (t: number, w: number): V3 => [x + Math.sin(t) * R, c + Math.cos(t) * R, z + w]; face(g, "limewash", [P(a, 0.07), P(b, 0.07), P(b, -0.07), P(a, -0.07)], 0xe8b43c); } });
 }
 const TRAIN: [x: number, z: number, stripe: number, seats: boolean][] = [[-37, 10.5, 0x2f7f8f, false], [-39, 31.5, 0xd06a2c, true], [-37, 52.5, 0x3a4a8a, false], [-39, 73.5, 0xb03a34, true], [-37, 94.5, 0x4a7a4a, false]];
+/** How far the boards on a roof sit off its top, toward the line between the roofs. */
+const BOARDS = 0.6;
 function train(k: Kit) {
   TRAIN.forEach(([x, z, stripe, seats], i) => {
     piece(k, "cabin", x, 0, z, 0, { stripe, seats, lit: i % 2 === 0, tint: [0xf0ece0, 0xe4e8ec, 0xf4ecd8, 0xe8f0f0, 0xf0f0ec][i], worn: 0.5, airline: i + 3, inside: (["bare", undefined, "home", undefined, "masks"] as const)[i] }); for (const e of [-1, 1]) for (const u of [-6, 6]) k.box("wood", x + e * 1.5, 0, z + u, 0.5, 0.5, 0.9, { tint: 0xa89070, solid: false });
     if (!seats) { for (const [u, v, a] of [[-0.95, -4, 0.2], [1.0, 1, -0.1], [-0.95, 4.6, 0]] as const) { k.prop("old_military_crate", x + u, TUBE, z + v, a + Math.PI / 2); if (v > 0) k.prop("cardboard_box_01", x + u, TUBE + 0.31, z + v, a); } }
     for (const e of [-1, 1]) if (i || e > 0) footholds(k, e < 0, x, z - 8.9, () => takeoff(k, [x - 0.7, z + e * 8.9 + (e > 0 ? 1.3 : 0)], [x + 0.7, z + e * 8.9 + (e > 0 ? 1.3 : 0)], LOG + (e > 0 ? 0.06 : 0)));
-    // a springboard on the end of each roof: without it the gap is too far for a plain sprint
-    k.box("woodLight", x + Math.sign(-38 - x) * 0.3, LOG - 0.06, z + 8.8, 1.9, 0.12, 3, { tint: 0xd8c4a8, bevel: 0.02 }); seen(k, (g) => { for (const u of [-1, 1]) for (const v of [7.6, 8.8]) { const q = x + Math.sign(-38 - x) * 0.3 + u * 0.8, d = Math.min(1.9, Math.abs(q - x)); g.box("wood", q, LOG - 1.95 + Math.sqrt(3.72 - d * d) - 0.04, z + v, 0.14, 1.95 - Math.sqrt(3.72 - d * d) - 0.02, 0.5, { bevel: 0, tint: 0x9a7a5c }); } });
+    // boards along the top, out to a springboard on the end: without them the gap is too far for a plain sprint, and the line between the roofs runs down the curve
+    const cx = x + Math.sign(-38 - x) * BOARDS; k.box("woodLight", cx, LOG - 0.06, z + 1.05, 1.6, 0.12, 18.5, { tint: 0xd8c4a8, bevel: 0.02 }); seen(k, (g) => { for (const u of [-1, 1]) for (const v of [-7.6, -3.8, 0, 3.8, 7.6, 8.8]) { const q = cx + u * 0.65, d = Math.min(1.9, Math.abs(q - x)); g.box("wood", q, LOG - 1.95 + Math.sqrt(3.72 - d * d) - 0.04, z + v, 0.14, 1.95 - Math.sqrt(3.72 - d * d) - 0.02, 0.5, { bevel: 0, tint: 0x9a7a5c }); } });
     // boards from one to the next, and a way down to the ground beside them
     if (i + 1 < TRAIN.length) { const s = i % 2 ? 1 : -1, g = z + 10.5; landing(k, -40.2, -35.8, TUBE, g - 1.52, g + 1.52, { kind: "wood", legs: 0 }); for (const e of [-1, 1]) ramp(k, [-38 + e * 4.3, 0, g], [-38 + e * 2.2, TUBE, g], 2, { m: paint("woodLight", 0xd8c4a8) }); if (s > 0) barrels(k, [-33, 0, g - 3], 3); }
   });

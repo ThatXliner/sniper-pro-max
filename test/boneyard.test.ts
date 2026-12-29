@@ -78,5 +78,5 @@ test("a plane stops feet, bullets and light just as the shared airliner does", (
 await jumps("boneyard", [
   { name: "wing tip to the stand", from: [38.2, 3.23, 9], toward: "z+", edge: 15, lands: 3.23, past: 16.9 },
   { name: "stand to the next wing tip", from: [38.2, 3.23, 17.1], toward: "z+", edge: 20.1, lands: 3.2, past: 22 },
-  { name: "roof to roof along the train", from: [-38, 3.8, 45], toward: "z+", edge: 62.6, lands: 3.4, past: 64.6, core: "it only works by jumping late: the roof ends at 61.5, a metre short of the edge painted here, and Current makes it with the jump pressed inside its coyote time while Core leaves the roof a few frames sooner and misses that window; from the true edge neither does" },
+  { name: "roof to roof along the train", from: [-38, 3.8, 45], toward: "z+", edge: 62.6, lands: 3.4, past: 64.6 },
 ]);

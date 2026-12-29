@@ -105,7 +105,7 @@ function stilted(k: Kit) {
 function topRow(k: Kit) {
   const f = { k, side: "x-", at: W } as const, faces = ["x-", "z-", "z+"] as const, row = (z0: number, z1: number, ...levels: Parameters<typeof stack>[2]) => stack(k, { x0: W, x1: W + 7, z0, z1, y: TOP, faces: [...faces] }, levels), up = TOP + H;
   // a long low house under clay tiles, with a tin veranda you can land on from the station
-  const low = row(1.4, 11.4, { style: house(warm(3), { foot: warm(0), win: "shutters", door: 0x4a7a50, roof: CLAY }), doors: [["x-", 8]] }); tin(k, { x0: 22.3, x1: W + 0.05, z0: 1.6, z1: 9, y: TOP + 2.75, fall: 0.35, down: "x-", posts: [[22.5, TOP, 1.8], [22.5, TOP, 5.3], [22.5, TOP, 8.8]], skirt: warm(1) });
+  const low = row(1.4, 11.4, { style: house(warm(3), { foot: warm(0), win: "shutters", door: 0x4a7a50, roof: CLAY }), doors: [["x-", 8]] }); tin(k, { x0: 22.3, x1: W + 0.05, z0: 1.6, z1: 9, y: TOP + 2.6, fall: 0.35, down: "x-", posts: [[22.5, TOP, 1.8], [22.5, TOP, 5.3], [22.5, TOP, 8.8]], skirt: warm(1) });
   // the one that took more of the street with every floor
   const wide = row(12, 21.4, { style: house(BRICK, { foot: warm(5), high: 1.9, kind: "roller", door: 0xc8d4d0, win: "small" }), doors: [["x-", 14.4, 0, { w: 2.4 }], ["x-", 18.8, 0, { w: 1 }]] }, { style: house(warm(1), { foot: null, win: "sliding" }), out: { "x-": 1.1 } }, { style: house(HOLLOW, { foot: null, win: "small" }), out: { "x-": 0.5, "z-": -3.6 } }); breeze({ k, side: "x-", at: W - 1.1 }, 13.2, up + 0.7, 1.1, 1.7, warm(5));
   // the tall one: arches along the street, a gallery, and a wall with nothing on it over that

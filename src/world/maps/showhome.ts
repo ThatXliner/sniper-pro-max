@@ -163,7 +163,7 @@ function middle(k: Kit) {
   crane(k); billows(k); outlet(k); world(k);
 }
 /** The crane at the dead end. You run up its jib. */
-const FOOT: V3 = [-18.2, 2.25, 0], TIP: V3 = [-1.2, 12.6, 0];
+const FOOT: V3 = [-18.2, 2.25, 0], TIP: V3 = [-1.2, 13.5, 0];
 function crane(k: Kit) {
   const Y = paint("paint", 0xf0b030), dark = paint("tyre", 0x3a3c40); for (const s of [-1, 1]) { k.box("tyre", -19.4, 0, s * 1.55, 5, 0.95, 0.7, { tint: 0x45484c, bevel: 0.2 }); }
   craneMarks(k, () => { for (const s of [-1, 1]) for (let i = 0; i < 6; i++) k.cyl("plating", -21.3 + i * 0.77, 0.38, s * 1.55 - 0.37, 0.24, 0.24, 0.74, 10, { pitch: Math.PI / 2, solid: false, tint: 0x8a8e90 }); }, 0xf0b030);
@@ -177,14 +177,14 @@ function crane(k: Kit) {
   landing(k, TIP[0] - 0.1, TIP[0] + 1.5, TIP[1], -0.65, 0.65, { rails: ["x1"], tint: 0xf0b030 }); k.cyl("plating", TIP[0] + 1.2, TIP[1] - 0.6, -0.2, 0.42, 0.42, 0.4, 16, { pitch: Math.PI / 2, solid: false, tint: 0x5a5e62 });
   for (const z of [-1.2, 1.2]) { beam(k, Y, [-21.8, 2.2, z], [-21, 6, z * 0.7], 0.14); beam(k, Y, [-19.8, 2.2, z], [-21, 6, z * 0.7], 0.1); k.cable([-21, 6, z * 0.7], at(0.97, 1, z * 0.55), 0.25, 0.03); } beam(k, Y, [-21, 6, -0.85], [-21, 6, 0.85], 0.14);
 }
-/** Number three. It has a roof, a sofa and nowhere to be. */
-const HANG = 6.6;
+/** Number three. It has a roof, a sofa and nowhere to be. High enough that you can jump between the van and the bus under it. */
+const HANG = 7.4;
 function billows(k: Kit) {
   const st: Style = { ...home, wall: paint("siding", BUTTER), upper: undefined, base: undefined, storey: 2.7, thick: 0.18, window: { ...home.window, w: 1.4, h: 1.2, shutters: [CORAL] }, roof: { kind: "gable", m: paint("slate", 0x9ad0c8), pitch: 0.42, over: 0.3 } };
   place(k, { x: 0, z: 0, yaw: 0.32 }, () => {
     hangingRoom(k, HANG, () => building(k, { x0: -3.4, x1: 3.4, z0: -2.5, z1: 2.5, y: HANG, floors: 1, style: st, ridge: "x", doors: [["z-", -1.2], ["z+", 1.2]], windows: [["x-", 0], ["x+", 0]], blank: ["z-", "z+"], dress: [null] }));
     item(k, "sofa", 2, HANG, -2.3, 0); item(k, "cabinet", -2.2, HANG, 2.3, Math.PI); pendant(k, 0, HANG + 2.4, 0, 0.3, 14, TEAL); k.box("carpet", 0, HANG + 0.012, 0, 2.8, 0.015, 1.9, { solid: false, tint: 0xf0b0a0 });
-    for (const s of [-1, 1]) { k.slab("wood", -3.5, 3.5, HANG - 0.55, HANG - 0.3, s * 1.8 - 0.12, s * 1.8 + 0.12, { tint: 0xc8a880 }); for (const x of [-2.9, 2.9]) { k.cable([x, HANG - 0.5, s * 2.72], [x, HANG + 2.9, s * 2.86], 0, 0.03); k.cable([x, HANG + 2.9, s * 2.86], [0, 12, 0], 0, 0.03); } signboard({ k, side: s > 0 ? "z+" : "z-", at: s * 2.5 }, s > 0 ? "PLOT 3" : "THIS WAY UP", s * -1.5, HANG + 1.3, 0.34, { board: paint("wood", CORAL) }); }
+    for (const s of [-1, 1]) { k.slab("wood", -3.5, 3.5, HANG - 0.55, HANG - 0.3, s * 1.8 - 0.12, s * 1.8 + 0.12, { tint: 0xc8a880 }); for (const x of [-2.9, 2.9]) { k.cable([x, HANG - 0.5, s * 2.72], [x, HANG + 2.9, s * 2.86], 0, 0.03); k.cable([x, HANG + 2.9, s * 2.86], [0, TIP[1] - 0.6, 0], 0, 0.03); } signboard({ k, side: s > 0 ? "z+" : "z-", at: s * 2.5 }, s > 0 ? "PLOT 3" : "THIS WAY UP", s * -1.5, HANG + 1.3, 0.34, { board: paint("wood", CORAL) }); }
     hanging(k, HANG); for (const x of [-3.2, -2.2]) k.box("tanBrick", x, HANG - 0.55, 2.2, 0.4, 0.2, 0.2, { solid: false }); chimney(k, 2.6, HANG + 2.9, 0.9, 1.4, paint("tanBrick", 0xf4e0d0), 0.6, 0.6);
   });
 }
