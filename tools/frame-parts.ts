@@ -28,7 +28,7 @@ const OUT: Record<string, string> = {
   "the gun in your hands": "hide((o) => under(o, game.vm.root))",
   "people": "hide((o) => game.rigs.some((r) => under(o, r.root) || under(o, r.gun)))",
   "shadows of what moves": "(() => { const s = game.pipe.shadows; s.renderDynamic = () => {}; return () => { delete s.renderDynamic; }; })()",
-  "bloom": "skip(['down', 'up'])", "corner shading": "skip(['ao', 'aoBlur'])", "fog and beams": "skip(['volume', 'volBlur'])", "blur of the fog": "skip(['volBlur'])",
+  "bloom": "skip(['down', 'up'])", "corner shading": "skip(['ao', 'aoBlur'])", "fog and beams": "skip(['volume', 'fogLift', 'volBlur'])", "blur of the fog": "skip(['fogLift', 'volBlur'])",
 };
 /** Taken out of the shaders as they're built, so each needs a page of its own. */
 const CUT: Record<string, readonly (readonly [RegExp, string])[]> = {

@@ -114,7 +114,7 @@ export class Pipeline {
   private vol!: THREE.WebGLRenderTarget; private volB!: THREE.WebGLRenderTarget; private fogMarch: THREE.WebGLRenderTarget | null = null;
   private mips: THREE.WebGLRenderTarget[] = [];
   private ups: THREE.WebGLRenderTarget[] = [];
-  private ao; private aoBlur; private volume; private volBlur; private down; private up; private final;
+  private ao; private aoBlur; private volume; private volBlur; private fogLift; private down; private up; private final;
   private size = new THREE.Vector2();
   quality!: Quality;
 
@@ -273,27 +273,30 @@ export class Pipeline {
       uFlashPos: { value: new THREE.Vector3() }, uFlashCol: { value: new THREE.Vector3() }, uSmokeEnd: { value: 0 },
     });
     this.volBlur = pass(/* glsl */ `
-      varying vec2 vUv; uniform sampler2D uTex; uniform highp sampler2D uDepth; uniform vec2 uDir; uniform vec2 uMarchSize; ${DEPTH}
+      varying vec2 vUv; uniform sampler2D uTex; uniform highp sampler2D uDepth; uniform vec2 uDir; ${DEPTH}
       void main() {
         float z = -viewZ( texture2D( uDepth, vUv ).x ), w = 0.0; vec4 s = vec4( 0.0 );
-        if ( uMarchSize.x > 0.0 ) {
-          /* Lift the air to the blur grid, reading depth at the same centres as the march. */
-          vec2 xy = vUv * uMarchSize - 0.5, base = floor( xy ), f = fract( xy ), texel = 1.0 / uMarchSize;
-          float scale = texel.x / uDir.x, range = z * 0.06 + 0.1;
-          for ( int x = -1; x <= 2; x++ ) {
-            float dx = ( float( x ) - f.x ) * scale, wx = exp( -dx * dx * 0.12 );
-            for ( int y = 0; y <= 1; y++ ) {
-              vec2 q = ( clamp( base + vec2( x, y ), vec2( 0.0 ), uMarchSize - 1.0 ) + 0.5 ) * texel;
-              float zi = -viewZ( texture2D( uDepth, q ).x );
-              float k = wx * ( 1.0 - abs( float( y ) - f.y ) ) / ( 0.05 + abs( zi - z ) / range );
-              s += texture2D( uTex, q ) * k; w += k;
-            }
+        for ( int i = -3; i <= 3; i++ ) { vec2 q = vUv + uDir * float( i ); float zi = -viewZ( texture2D( uDepth, q ).x ); float k = exp( -float( i * i ) * 0.12 ) / ( 0.05 + abs( zi - z ) / ( z * 0.06 + 0.1 ) ); s += texture2D( uTex, q ) * k; w += k; }
+        gl_FragColor = s / w;
+      }`, { uTex: { value: null }, uDepth: rec.uDepth, uDir: { value: new THREE.Vector2() }, uInvProj: rec.uInvProj });
+    this.fogLift = pass(/* glsl */ `
+      varying vec2 vUv; uniform sampler2D uTex; uniform highp sampler2D uDepth; uniform float uStride; ${DEPTH}
+      void main() {
+        float z = -viewZ( texture2D( uDepth, vUv ).x ), w = 0.0; vec4 s = vec4( 0.0 );
+        /* Lift the air to the blur grid, reading depth at the same centres as the march. */
+        vec2 size = vec2( textureSize( uTex, 0 ) ), xy = vUv * size - 0.5, base = floor( xy ), f = fract( xy ), texel = 1.0 / size;
+        float range = z * 0.06 + 0.1;
+        for ( int x = -1; x <= 2; x++ ) {
+          float dx = ( float( x ) - f.x ) * uStride, wx = exp( -dx * dx * 0.12 );
+          for ( int y = 0; y <= 1; y++ ) {
+            vec2 q = ( clamp( base + vec2( x, y ), vec2( 0.0 ), size - 1.0 ) + 0.5 ) * texel;
+            float zi = -viewZ( texture2D( uDepth, q ).x );
+            float k = wx * ( 1.0 - abs( float( y ) - f.y ) ) / ( 0.05 + abs( zi - z ) / range );
+            s += texture2D( uTex, q ) * k; w += k;
           }
-        } else {
-          for ( int i = -3; i <= 3; i++ ) { vec2 q = vUv + uDir * float( i ); float zi = -viewZ( texture2D( uDepth, q ).x ); float k = exp( -float( i * i ) * 0.12 ) / ( 0.05 + abs( zi - z ) / ( z * 0.06 + 0.1 ) ); s += texture2D( uTex, q ) * k; w += k; }
         }
         gl_FragColor = s / w;
-      }`, { uTex: { value: null }, uDepth: rec.uDepth, uDir: { value: new THREE.Vector2() }, uMarchSize: { value: new THREE.Vector2() }, uInvProj: rec.uInvProj });
+      }`, { uTex: { value: null }, uDepth: rec.uDepth, uStride: { value: 1 }, uInvProj: rec.uInvProj });
 
     this.down = pass(/* glsl */ `
       varying vec2 vUv; uniform sampler2D uTex; uniform vec2 uTexel; uniform float uFirst;
@@ -514,10 +517,12 @@ export class Pipeline {
     const { smoothing: samples } = this.quality, picture = () => { const t = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples, depthBuffer: true }); t.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType); return t; };
     this.hdr = picture(); this.before = samples ? null : picture();
     this.aoA = mk(W / 2, H / 2); this.aoB = mk(W / 2, H / 2); this.vol = mk(W / 2, H / 2); this.volB = mk(W / 2, H / 2);
-    // On a large back buffer the air can use fewer pixels without blurring the scene.
-    // Keep at least 640 by 360 worth of samples when the half-size buffer has that many.
+    // Only upsample when enough march pixels go away to pay for it.
     const airScale = Math.max(0.25, Math.sqrt((640 * 360) / (W * H)));
-    this.fogMarch = airScale < 0.5 ? mk(W * airScale, H * airScale) : null;
+    this.fogMarch = airScale <= 3 / 8 ? mk(W * airScale, H * airScale) : null;
+    const lift = (this.fogLift.material as THREE.ShaderMaterial).uniforms;
+    lift.uTex!.value = this.fogMarch?.texture ?? null;
+    if (this.fogMarch) lift.uStride!.value = this.vol.width / this.fogMarch.width;
     for (const t of [this.aoA, this.aoB]) t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter;
     this.mips = []; this.ups = [];
     for (let i = 1; i <= 6; i++) { this.mips.push(mk(W >> i, H >> i)); if (i < 6) this.ups.push(mk(W >> i, H >> i)); }
@@ -576,11 +581,11 @@ export class Pipeline {
     U(this.volume).uSmokeEnd!.value = smokeEnd;
     const march = smokeEnd ? this.vol : this.fogMarch ?? this.vol, blur = U(this.volBlur);
     this.run(this.volume, march);
-    blur.uTex!.value = march.texture; blur.uDir!.value.set(1 / this.vol.width, 0);
-    blur.uMarchSize!.value.set(march === this.fogMarch ? march.width : 0, march.height);
-    this.run(this.volBlur, this.volB);
+    if (march === this.vol) {
+      blur.uTex!.value = this.vol.texture; blur.uDir!.value.set(1 / this.vol.width, 0);
+      this.run(this.volBlur, this.volB);
+    } else this.run(this.fogLift, this.volB);
     blur.uTex!.value = this.volB.texture; blur.uDir!.value.set(0, 1 / this.vol.height);
-    blur.uMarchSize!.value.set(0, 0);
     this.run(this.volBlur, this.vol);
 
     let src: THREE.Texture = this.hdr.texture, sw = W, sh = H;
