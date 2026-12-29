@@ -361,10 +361,12 @@ describe("playing clever", () => {
   });
   test("a Normal bot's frags are a rookie's: most lie there a good while, some go wide", () => {
     // thrown by hand at you, so only the throw itself is under test
+    // most go the moment the pin is out and burn the whole fuse after the throw; the rest are held, to land late. How long each lies once down hangs on how far it flew too, and that split sat right on the old 2.2 s mark
+    const FUSE_WHOLE = NADES.frag.fuse - 0.1;
     const m = match("normal", nest), down = new Map<number, number>(); m.run(2); const b = m.squad.bots.find((x) => x.alive && x.team === 1)!, lob = (m.squad as unknown as { lob(b: Bot, t: { kind: NadeId; to: THREE.Vector3 }): boolean }).lob.bind(m.squad);
     for (let i = 0; i < 60; i++) { b.pos.copy(nest).add(v(0, 0, -16)); lob(b, { kind: "frag", to: nest.clone() }); m.run(5, () => { for (const g of m.nades) if (!down.has(g.n) && g.p.distanceTo(g.lands) < 0.6) down.set(g.n, m.clock.t); }); }
     const frags = m.nades.filter((g) => g.kind === "frag" && g.b === b && g.gone !== undefined && down.has(g.n)), lie = frags.map((g) => g.gone! - down.get(g.n)!), wide = frags.filter((g) => flat(g.lands, nest) > 3.5).length;
-    expect(frags.length).toBeGreaterThan(30); expect(Math.min(...lie)).toBeGreaterThan(1.2); expect(lie.filter((t) => t > 2.2).length / lie.length).toBeGreaterThan(0.5); expect(lie.filter((t) => t < 2.2).length).toBeGreaterThan(5); expect(wide / frags.length).toBeGreaterThan(0.15); expect(wide / frags.length).toBeLessThan(0.5);
+    expect(frags.length).toBeGreaterThan(30); expect(Math.min(...lie)).toBeGreaterThan(1.2); expect(frags.filter((g) => g.gone! - g.t > FUSE_WHOLE).length / frags.length).toBeGreaterThan(0.6); expect(lie.filter((t) => t < 2.2).length).toBeGreaterThan(5); expect(wide / frags.length).toBeGreaterThan(0.15); expect(wide / frags.length).toBeLessThan(0.5);
   });
   let throwingSpots: THREE.Vector3[] | undefined;
   const placesToThrow = () => {
