@@ -27,8 +27,8 @@ export const LOOSE = {
   plaster: { does: "drops", bits: [{ n: 8, size: 0.045, hex: 0xe8e0d0 }], dust: { n: 8, hex: 0xe8e0d0 }, off: ["hit_stone", 0.4], land: ["hit_stone", 0.7] },
   sand: { does: "trickles", dust: { n: 3, hex: 0xd8b880 }, off: ["hit_sand", 0.7] },
   mortar: { does: "trickles", dust: { n: 7, hex: 0xd6ceb4 }, bits: [{ n: 7, size: 0.045, hex: 0xb8b098 }], off: ["hit_sand", 0.5] },
-  /** a small tin of paint: `painted` says which */ tin: { does: "drops", leaves: "whole", flies: 1.8, off: ["can_clank", 0.9], land: ["can_drop", 0.9] },
-  paint: { does: "trickles", off: ["paint_pour", 1.1] },
+  /** a small tin of paint, and a drum of it that runs out where it's hit. `painted` gives them another colour */ tin: { does: "drops", leaves: "whole", flies: 1.8, bits: [{ n: 7, size: 0.03, hex: 0xd0583a }], dust: { n: 2, hex: 0xd0583a }, off: ["can_clank", 0.9], land: ["can_drop", 0.9] },
+  paint: { does: "trickles", bits: [{ n: 7, size: 0.03, hex: 0xd0583a }], dust: { n: 6, hex: 0xd0583a }, off: ["paint_pour", 1.1] },
   spice: { does: "spills", dust: { n: 24, hex: 0xd98e1f }, off: ["hit_sand", 1] },
   basket: { does: "drops", leaves: "whole", flies: 2, off: ["hit_wood", 0.35, 1.4], land: ["hit_wood", 0.3, 1.5] },
   brass: { does: "drops", leaves: "whole", flies: 1.8, off: ["can_clank", 0.9, 0.8], land: ["can_drop", 0.9, 0.75] },
@@ -45,8 +45,8 @@ export const LOOSE = {
 /** A bottle of this colour. */
 export const bottled = (hex: number): LooseKind => ({ ...LOOSE.bottle, bits: LOOSE.bottle.bits.map((b) => ("glass" in b ? { ...b, hex } : b)) });
 
-/** `tin` or `paint` with this colour in it: it flies out, or runs out of the hole. */
-export const painted = (sort: "tin" | "paint", hex: number): LooseKind => ({ ...LOOSE[sort], dust: { n: sort === "tin" ? 2 : 6, hex }, bits: [{ n: 7, size: 0.03, hex }] });
+/** A `tin` or a drum of `paint` in this colour. */
+export const painted = (sort: "tin" | "paint", hex: number): LooseKind => ({ ...LOOSE[sort], bits: LOOSE[sort].bits.map((b) => ({ ...b, hex })), dust: { ...LOOSE[sort].dust, hex } });
 
 interface Loosely {
   /** for one that slides: which way is down the roof, and how far there is to go from the middle of it until it's over the edge. `either` if it could as well go off the other side */ slope?: { down: V3; far: number; either?: boolean };

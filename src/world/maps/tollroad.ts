@@ -2,7 +2,7 @@ import type { Kit, MapPlan, Taut } from "../kit";
 import { shade } from "../steelwork";
 import { building, STYLES, type Style } from "../parts/buildings";
 import { around, beam, IRON, paint, pole, prism, unseen, type Paint, type Rect, type V2, type V3 } from "../parts/forms";
-import { cable, flats, hung } from "../parts/hung";
+import { cable, hung } from "../parts/hung";
 import { horizon, noise, smooth, stones, type Land } from "../parts/ground";
 import { bush, pine } from "../parts/green";
 import { signboard } from "../parts/inside";
@@ -55,7 +55,7 @@ function deck(k: Kit) {
   // what's left of the wall up the middle: enough to run along, first one side of you and then the other
   for (const [x, a, b] of [[1, 9, 20], [-1, 34, 42], [1, 46, 52], [-1, 56, 66], [1, 88, 100]] as const) barriers(k, yard, [[x, a], [x, b]], "concrete");
   // roadworks round the way down
-  HOLES.forEach(([a, b, c, d], i) => { for (const x of [a, b]) rail(k, [x + (x === a ? -0.06 : 0.06), 0, c], [x + (x === a ? -0.06 : 0.06), 0, d], "iron", 0xe8b43c); rail(k, [a - 0.06, 0, c], [b + 0.06, 0, c], "iron", 0xe8b43c); const x = (a + b) / 2; stairs(k, x, LOW, d - 9.23, "z+", 1.6, -LOW, { kind: "iron", rails: [1, -1], tint: 0xe8b43c }); const s = Math.sign(x); barriers(k, yard, [[x - s * 0.2 - 1, c - 1.6], [x - s * 0.2 + 1.1, c - 1.6]], "striped"); sign({ k, side: "z-", at: c - 0.1 }, "MIND THE HOLE", x, 0.35, 0.16, { board: paint("wood", 0xe0903a) }); if (!i) { pallet(k, [7.6, 0, 26], 0.2, { load: "bricks" }); barrels(k, [8, 0, 29], 3); } });
+  HOLES.forEach(([a, b, c, d], i) => { for (const x of [a, b]) rail(k, [x + (x === a ? -0.06 : 0.06), 0, c], [x + (x === a ? -0.06 : 0.06), 0, d], "iron", 0xe8b43c); rail(k, [a - 0.06, 0, c], [b + 0.06, 0, c], "iron", 0xe8b43c); const x = (a + b) / 2; stairs(k, x, LOW, d - 9.23, "z+", 1.6, -LOW, { kind: "iron", rails: [1, -1], tint: 0xe8b43c }); const s = Math.sign(x); bouncer(k, x - s * 0.2 - 1, x - s * 0.2 + 1.1, c - 1.6); sign({ k, side: "z-", at: c - 0.1 }, "MIND THE HOLE", x, 0.35, 0.16, { board: paint("wood", 0xe0903a) }); if (!i) { pallet(k, [7.6, 0, 26], 0.2, { load: "bricks" }); barrels(k, [8, 0, 29], 3); } });
 }
 /** What's in the painters' lockers, by how far along they stand, and what's written round the back. */
 const STORES: [number, string, string][] = [[9, "BRUSHES", "7"], [19, "ROPE", "KEEP DRY"], [37, "RED", "NOT GREEN"], [47, "OVERALLS", "12"], [58, "BOLTS", "SPARE BOLTS"], [68, "GREEN", "NOT RED"], [84, "LUNCH", "3"], [94, "NETS", "MIND BACKS"]];
@@ -94,6 +94,8 @@ function tower(k: Kit) {
   k.box(s.surf, 0, TOP, TZ, 4.6, 2.5, 3, { tint: shade(own(), 1.08), bevel: 0.05 }); k.box("zinc", 0, TOP + 2.5, TZ, 5, 0.14, 3.4, { tint: 0xd8dcd8, bevel: 0.02 }); for (const e of [-1, 1]) k.box("pane", e * 1.2, TOP + 1.1, TZ, 0.9, 0.8, 3.04, { solid: false, bevel: 0 }); pole(k, paint("enamel", 0xe8e4d8), [0, TOP + 2.6, TZ], [0, TOP + 9, TZ], 0.07, true); k.drape([0.08, TOP + 8.8, TZ], [0.08, TOP + 6.9, TZ], [3.4, TOP + 6.7, TZ + 0.5], [3.4, TOP + 8.6, TZ + 0.5], 0.14, plan.by([RED, 0xf4ece0, RED], [GREEN, 0xf4ece0, GREEN]), 3); unseen(k, () => k.box("lampAmber", 1.8, TOP + 2.64, TZ, 0.4, 0.5, 0.4, { solid: false })); motorRoom(k);
   for (const g of [-1, 1]) { unseen(k, () => k.box("shutter", g * 8, TOP, TZ + g * 1.2, 1.8, 1.1, 1, { tint: 0xd8d8cc })); chest(k, [g * 8, TOP, TZ + g * 1.2], g > 0 ? Math.PI : 0, { w: 1.8, h: 1.1, d: 1, tint: g > 0 ? 0xb8b49c : 0x5a7a9a, label: g > 0 ? "FLAGS" : "LIFE VESTS", back: "TOP", ink: g > 0 ? 0x2a2622 : 0xece4d0 }); lampPost(k, [g * 9.4, 0.0, TZ - 5.2], g > 0 ? -Math.PI / 2 : Math.PI / 2, { h: 7, on: true }); }
 }
+/** A striped barrier across the road. Hit, it bounces from one leg to the other, by no more than hides where the round really stopped. */
+const bouncer = (k: Kit, x0: number, x1: number, z: number) => hung(k, [(x0 + x1) / 2, 0, z], () => barriers(k, yard, [[x0, z], [x1, z]], "striped"), { rocks: true, yoke: [0, 1], solid: true, under: 0.06, most: 0.08, weight: 1.5, beat: 15, dies: 0.16, cry: ["hit_wood", 0.7] });
 /** How the cables quiver when they're hit, and how the pairs of ropes that hang from them do. A knock takes just over a second from the middle to a tower. */
 const CABLE: Taut = { fast: 60, most: 0.1, beat: 23, rings: 0.28, far: 50, cry: ["cable_twang", 1.6] }, HANGER = { fast: 45, most: 0.13, rings: 0.3, far: 40 };
 /** The hand lines on both sides of a stretch of the walk, and the posts at its start. */
@@ -266,7 +268,7 @@ function middle(k: Kit) {
   // the painters' scaffold: two runs of it with a deck between, over both roads
   for (const e of [-1, 1]) without(k, [[e * 1.4 - 0.06, e * 1.4 + 0.06, 6.95, 7.93, -1.37, 1.37]], () => scaffold(k, e > 0 ? 1.4 : -9.4, e > 0 ? 9.4 : -1.4, 0, -1.4, 1.4, 3, { lift: 2.3, open: e > 0 ? "z+" : "z-", netting: e > 0 ? RED : GREEN })); landing(k, -1.6, 1.6, 6.9, -1.4, 1.4, { kind: "wood", rails: ["z0", "z1"] });
   for (const [x, z, t] of [[-10, 3.4, RED], [-9.2, 3.8, GREEN], [10, -3.6, RED], [3, 4.2, GREEN], [-3.4, -4, RED], [2.4, 4.9, RED]] as const) { unseen(k, () => { k.cyl("shutter", x, 0, z, 0.3, 0.3, 0.42, 14, { tint: 0xc8ccc8 }); k.cyl("shipPaint", x, 0.42, z, 0.26, 0.26, 0.01, 14, { solid: false, tint: t }); }); drum(k, x, 0, z, t); } seen(k, (q) => { for (const [x, z, r, t] of [[-9, 4.6, 0.9, GREEN], [3.4, 5.6, 0.7, RED], [9, -5.2, 1.1, RED], [16.8, -1.2, 0.5, GREEN], [-17.4, 1.6, 0.6, RED]] as const) spill(q, luck([x, 0, z], 43), x, Math.abs(x) > ROAD ? 0.14 : 0, z, r, t); }); for (const g of [-1, 1]) rope(k, g * CX, HALF - TZ, TZ - HALF, (z) => (z > 0 ? RED : GREEN));
-  excavator(k, [-6.4, 0, 8.4], 0.4, { turn: 1.2 }); car(k, [6.2, 0, -8.4], 0.2, { kind: "pickup", tint: 0xe8e4da }); crates(k, [5, 0, 7.6], 0.3, 5); crates(k, [-5, 0, -7.8], 0.3, 5); for (const e of [-1, 1]) { barriers(k, yard, [[e * 2.4, 6 * e], [e * 2.4 + 2, 6 * e]], "striped"); k.box("concrete", e * 16, 0.14, e * 5, 1.4, 1, 1, { tint: 0xd8d4cc, bevel: 0.05 }); }
+  excavator(k, [-6.4, 0, 8.4], 0.4, { turn: 1.2 }); car(k, [6.2, 0, -8.4], 0.2, { kind: "pickup", tint: 0xe8e4da }); crates(k, [5, 0, 7.6], 0.3, 5); crates(k, [-5, 0, -7.8], 0.3, 5); for (const e of [-1, 1]) { bouncer(k, e * 2.4, e * 2.4 + 2, 6 * e); k.box("concrete", e * 16, 0.14, e * 5, 1.4, 1, 1, { tint: 0xd8d4cc, bevel: 0.05 }); }
   // up onto the cables at their lowest
   for (const g of [-1, 1]) { landing(k, g * CX - 0.9, g * CX + 0.9, SAG + 0.01, -1.6, 1.6, { legs: 0.14, tint: 0xd8d8cc }); stairs(k, g * (CX + 0.9 + 2.66), 0.14, 0.5, g > 0 ? "x-" : "x+", 1.6, SAG - 0.13, { kind: "iron", rails: [1, -1], tint: 0xd8d8cc }); }
   crates(k, [-2.6, LOW, 1], 0.4, 4); barrels(k, [3, LOW, -1.4], 4);
@@ -294,11 +296,6 @@ const tollroad: MapPlan = {
   spawns: plan.spawns([[-13, 0, 161], [-6, 0, 162.4], [0, 0, 162], [6, 0, 163], [18, 0, 161], [-19, 0, 160.6], [-16, 0, 165.6], [22, 0, 160]]),
   posts: plan.posts, menu: { pos: [22, 7.5, 34], look: [4, 12, -60] },
   ambience: [{ cue: "wind", at: [0, 28, TZ], radius: 60, gain: 0.8 }, { cue: "wind", at: [0, 28, -TZ], radius: 60, gain: 0.8 }, { cue: "creak", at: [0, -4, 0], radius: 40, gain: 0.7 }, { cue: "waves", at: [0, -7, 60], radius: 50, gain: 0.3 }],
-  build: (k) => {
-    plan.build(k, half, middle);
-    // the striped barriers bounce from one leg to the other, by no more than hides where a round really stopped
-    const at: V2[] = [[3.4, 6], [-1.4, -6], ...HOLES.map(([a, b, c]): V2 => { const x = (a + b) / 2; return [x - Math.sign(x) * 0.2 + 0.05, c - 1.6]; }).flatMap(([x, z]): V2[] => [[x, z], [-x, -z], [x, -z], [-x, z]])];
-    flats(k, at.map(([x, z]) => ({ lo: [x - 1.12, -0.01, z - 0.34], hi: [x + 1.12, 1.15, z + 0.34], along: [0, 1], most: 0.09, rocks: true, under: 0.06 })));
-  },
+  build: (k) => plan.build(k, half, middle),
 };
 export default tollroad;
