@@ -68,8 +68,14 @@ export class Bells {
     const twist = "sway" in bell ? bell.sway.twist : 1; if (twist > 1) s.vturn += Math.sign(s.vturn || 1) * (twist - 1) * 0.5 * hard * w; s.soft = 0;
     // it takes more and more to get it the last of the way
     const lean = Math.hypot(s.x, s.z, s.vx / w, s.vz / w), knee = bell.most * 0.7, room = bell.most - knee; if (lean > knee) { const k = (knee + room * Math.tanh((lean - knee) / room)) / lean; s.vx *= k; s.vz *= k; s.x *= k; s.z *= k; }
-    s.vturn = THREE.MathUtils.clamp(s.vturn, -0.7 * w * twist, 0.7 * w * twist); s.struck = 0; if (!s.moving) { s.moving = true; this.live++; }
+    s.vturn = THREE.MathUtils.clamp(s.vturn, -0.7 * w * twist, 0.7 * w * twist); s.struck = 0; this.wake(s);
+    const train = "sway" in bell && bell.sway.train; this.wind(i); if (train) this.list.forEach((o, j) => { if (j === i || !("sway" in o) || o.sway.train !== train) return; this.wind(j); this.nudge(j, push); });
   }
+  private wake(s: State) { if (!s.moving) { s.moving = true; this.live++; } }
+  /** Turns the spring of one that runs by clockwork. One that's still running gets a turn more. */
+  private wind(i: number) { const b = this.list[i]!, s = this.state[i]!, spins = "sway" in b ? b.sway.spins ?? 0 : 0; if (!spins) return; const way = Math.sign(spins), left = (-s.turn * way) / TAU; s.turn -= way * TAU * (left < 0.5 ? Math.abs(spins) : left < Math.abs(spins) + 1 ? 1 : 0); s.soft = 0; this.wake(s); }
+  /** The rest of a train feels a little of what hit one of them. */
+  private nudge(i: number, push: THREE.Vector3) { const b = this.list[i]!, s = this.state[i]!, w = beat(b), v = Math.min(0.2, b.most * 0.5) * w; if (!b.most) return; const k = v / Math.max(0.3, push.length()); s.vx += push.x * k; s.vz += push.z * k; this.wake(s); }
   /** Somebody goes by. What's light stirs a little when they run under it or come down beside it, without a sound, and is still again a second later. `sees` says whether there's nothing between two points. */
   stir({ alive, pos, vel }: Goer, sees: (a: THREE.Vector3, b: THREE.Vector3) => boolean) {
     const fast = vel.lengthSq(); if (!alive || fast < RUN * RUN) return; const by = this.paths.get(cell(pos.x, pos.z)); if (!by) return;
@@ -101,7 +107,7 @@ export class Bells {
     const w = beat(b), sway = "sway" in b ? b.sway : BELL, lean = Math.hypot(s.x, s.z), pull = lean > 1e-6 ? (-w * w * Math.sin(lean)) / lean : -w * w, drag = Math.exp(-(sway.dies * w + s.soft * 2.8) * STEP), rub = 0.007 * w * w * STEP * Math.min(1, Math.hypot(lean, s.vx / w, s.vz / w) / 0.03);
     let ax = s.x * pull, az = s.z * pull; if (b.yoke) { const [ux, uz] = b.yoke, stiff = (s.x * ux + s.z * uz) * -3 * w * w; ax += ux * stiff; az += uz * stiff; }
     s.vx = (s.vx + ax * STEP) * drag; s.vz = (s.vz + az * STEP) * drag; const v = Math.hypot(s.vx, s.vz), k = v > rub ? 1 - rub / v : 0; s.vx *= k; s.vz *= k; s.x += s.vx * STEP; s.z += s.vz * STEP;
-    const tw = (w * 1.3) / sway.twist; s.vturn = (s.vturn - tw * tw * s.turn * STEP) * Math.exp((-0.5 * w * STEP) / sway.twist); s.turn += s.vturn * STEP; s.struck += STEP;
+    const wound = "spins" in sway && !!sway.spins, tw = wound ? RUNS : (w * 1.3) / sway.twist; s.vturn = (s.vturn - tw * tw * s.turn * STEP) * Math.exp(wound ? -2 * RUNS * STEP : (-0.5 * w * STEP) / sway.twist); s.turn += s.vturn * STEP; s.struck += STEP;
     if (b.clapper) {
       // it hangs from inside the crown, which is itself on the move
       const wc = Math.sqrt(G / b.clapper.long), hung = Math.max(0, b.pivot[1] - b.clapper.pivot[1]) / b.clapper.long, slow = Math.exp(-0.25 * wc * STEP); s.vcx = (s.vcx - (wc * wc * Math.sin(s.cx) + hung * ax) * STEP) * slow; s.vcz = (s.vcz - (wc * wc * Math.sin(s.cz) + hung * az) * STEP) * slow; s.cx += s.vcx * STEP; s.cz += s.vcz * STEP;
@@ -117,6 +123,8 @@ export class Bells {
   save(): number[][] { return this.live ? this.state.flatMap((s, i) => (s.moving ? [[i, ...FIELDS.map((f) => s[f])]] : [])) : []; }
   load(rows: readonly number[][]) { this.clear(); for (const [i, ...row] of rows) { const s = this.state[i!]; if (!s) continue; FIELDS.forEach((f, k) => (s[f] = row[k] ?? 0)); s.moving = true; this.live++; } }
 }
+/** How fast clockwork runs down, in 1/s: it's quickest a second or so after it's wound, and creeps for the last few. */
+const RUNS = 0.85, TAU = Math.PI * 2;
 const BELL = { dies: 0.32, twist: 1 };
 const nailed = (b: Bell | Hung) => "sway" in b && b.sway.nailed;
 const rings = (b: Bell | Hung): b is Bell => !!b.toll;

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Batch, LooseThing, PropPlacement } from "../world/kit";
 import type { SurfaceId } from "../world/surfaces";
 import type { Fall, LooseThings } from "../game/loose";
+import type { BooksDrawn } from "./shelves";
 
 interface Skin { pos: THREE.BufferAttribute; nor: THREE.BufferAttribute; /** both as they were built */ rest: { pos: Float32Array; nor: Float32Array }; /** where each thing's corners are */ at: [from: number, to: number][] }
 
@@ -17,7 +18,7 @@ function spares(t: LooseThing, b: Batch, all: Batch) {
 /** Every loose thing on a map: one mesh for each surface they're made of, however many there are. While they stay put it's a wall like any other, and nothing is worked out or sent. */
 export class LooseDrawn {
   private skins: Skin[] = []; private held = new Map<number, { all: THREE.InstancedMesh; j: number; rest: THREE.Matrix4 }[]>(); private who: LooseThings | null = null; private turn = -1; /** the sun shadows still have something in them that has moved */ private stale = false; /** what isn't where it was built, and the fall it was last drawn for once that was over */ private moved = new Map<number, Fall | null>();
-  constructor(readonly list: readonly LooseThing[], group: THREE.Group, /** `casts` says whether it's in everybody's sun shadow */ mesh: (id: SurfaceId, b: Batch, casts: boolean) => THREE.Mesh, /** draws the sun shadows of whatever stands still again */ private recast: () => void) {
+  constructor(readonly list: readonly LooseThing[], group: THREE.Group, /** `casts` says whether it's in everybody's sun shadow */ mesh: (id: SurfaceId, b: Batch, casts: boolean) => THREE.Mesh, /** draws the sun shadows of whatever stands still again */ private recast: () => void, /** the books, which are drawn on their own */ readonly books: BooksDrawn | null = null) {
     for (const id of new Set(list.flatMap((t) => [...t.drawn.keys()]))) {
       const all: Batch = { pos: [], nor: [], uv: [], col: [], idx: [] }, at: Skin["at"] = [];
       for (const t of list) { const b = t.drawn.get(id), from = all.pos.length / 3; if (b) { for (const k of ["pos", "nor", "uv", "col"] as const) for (const v of b[k]) all[k].push(v); for (const v of b.idx) all.idx.push(v + from); if (t.kind.does === "spills") spares(t, b, all); } at.push([from, all.pos.length / 3]); }
@@ -29,9 +30,10 @@ export class LooseDrawn {
   hold(list: readonly PropPlacement[], all: THREE.InstancedMesh) { this.list.forEach((t, i) => { const j = t.prop ? list.indexOf(t.prop) : -1; if (j < 0) return; const rest = new THREE.Matrix4(); all.getMatrixAt(j, rest); this.held.set(i, [...(this.held.get(i) ?? []), { all, j, rest }]); }); }
   /** Draws them as they are now. A match and a clip of it each have their own, and whoever is about to draw shows theirs. */
   show(who: LooseThings) {
+    this.books?.show(who);
     if (who === this.who && who.turn === this.turn) return; if (who !== this.who) for (const i of this.moved.keys()) this.moved.set(i, null); this.who = who; this.turn = who.turn;
     for (const i of this.moved.keys()) if (who.whole(i)) { this.put(i, null); this.moved.delete(i); }
-    for (const [i, f] of who.falls) { if (f.age < f.wait || this.list[i]!.kind.does === "trickles" || (f.done && this.moved.get(i) === f)) continue; this.put(i, who); this.moved.set(i, f.done ? f : null); }
+    for (const [i, f] of who.falls) { if (i >= this.list.length || f.age < f.wait || this.list[i]!.kind.does === "trickles" || (f.done && this.moved.get(i) === f)) continue; this.put(i, who); this.moved.set(i, f.done ? f : null); }
     // once for the lot, when they've all come to rest
     if (this.stale && !who.moving) { this.stale = false; this.recast(); }
   }

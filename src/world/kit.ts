@@ -26,7 +26,7 @@ export interface Bell {
 
 /** Something light that hangs from its pivot, or stands on it like an aerial, and swings when it's hit: a lamp on its flex, a shop sign, a planet on its axle. It's a bell that's drawn together with all the others like it, and met just where it's drawn. `src/world/parts/hung.ts` makes them. */
 export interface Hung extends Omit<Bell, "toll"> {
-  toll: Toll | null; sway: { /** it stirs when somebody runs by */ light: boolean; /** how fast it dies down, where a bell is 0.32 */ dies: number; /** how loosely it turns about its pivot, from 1 up */ twist: number; /** it's a flat, nailed down along its foot: the top gives and the foot stays, and it never turns. A mark stays on it, since it moves so little */ nailed: boolean };
+  toll: Toll | null; sway: { /** it stirs when somebody runs by */ light: boolean; /** how fast it dies down, where a bell is 0.32 */ dies: number; /** how loosely it turns about its pivot, from 1 up */ twist: number; /** it's a flat, nailed down along its foot: the top gives and the foot stays, and it never turns. A mark stays on it, since it moves so little */ nailed: boolean; /** whole turns a hit winds it up by, which it then makes, slow at first and slow at the end. Under 0 it goes round the other way */ spins?: number; /** what runs on the same clockwork: a hit on one sets them all turning */ train?: string };
   /** what it sounds like when it's hit, over the knock itself, for one that isn't a bell */ cry: Cry | null;
 }
 
@@ -36,7 +36,7 @@ export interface Hung extends Omit<Bell, "toll"> {
  */
 export interface Part { move: "turn" | "snap" | "slide" | "shift" | "press" | "run"; pivot: V3; axis: V3; by: number; times: number; /** seconds before it starts, and how long it takes */ wait: number; secs: number; drawn: Map<SurfaceId, Batch> }
 /** Something with a switch: a hit on its switch, or on any of it when it has none, sets it going for a while. */
-export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | "slate_clap" | null }
+export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | "slate_clap" | "clock_race" | null }
 
 /** Something that stands behind a pane and can be knocked over: a can on a shelf. */
 export interface Good {
@@ -62,7 +62,7 @@ export interface LooseKind {
   /** what stays lying where it lands: a low heap, or the thing itself after a hop or two. Nothing unless told otherwise */ leaves?: "heap" | "whole";
   /** how near another of its sort has to be, in metres, to come along when one goes. Those that do also mind somebody landing hard close by */ shy?: number;
   /** how fast it's thrown up as it's hit, in m/s, for something light: a hat jumps nearly straight up. Only for one that drops */ pops?: number;
-  /** metres a second it's knocked up and away at, for something light on a table: a basket leaves the counter. Left out, it mostly just falls */ flies?: number;
+  /** metres a second it's knocked up and away at, for something light on a table: a basket leaves the counter. For one that slides, how fast it comes out over the edge. Left out, it mostly just falls */ flies?: number;
   /** as it comes off, and as it lands */ off?: Cry; land?: Cry;
 }
 /** Something that comes off when it's shot. It's only a picture: feet, bullets and light go by what's in the soup, whether it's still there or not. */

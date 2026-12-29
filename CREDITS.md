@@ -75,6 +75,13 @@ Snow, icicles and flowerpots that come off when they're shot are cut from these,
 
 The clapperboard on the film set is [Clapboard sound](https://freesound.org/people/uEffects/sounds/207867/) by uEffects, CC0, only cut and levelled.
 
+The reading room's pages, books and clockwork are recordings from Freesound, all CC0, cut, layered and levelled, at the speed they were recorded:
+
+- [Paper Flutter](https://freesound.org/people/mickdow/sounds/320913/) by mickdow and [Paper Fluttering](https://freesound.org/people/bbrocer/sounds/382654/) by bbrocer: pages coming out of a book
+- [Falling Book](https://freesound.org/people/JGarc/sounds/427290/) by JGarc: a book landing
+- [clockwork](https://freesound.org/people/ChemiCatz/sounds/586150/) by ChemiCatz and [Clockwork motor](https://freesound.org/people/robindouglasjohnson/sounds/698991/) by robindouglasjohnson: the hanging planets winding up and running down
+- [Small clock fast tick tock](https://freesound.org/people/TRP/sounds/574400/) by TRP: the hall clock racing
+
 The melee weapons are trimmed, filtered and level-matched from these, all at the speed they were recorded. CC0 unless marked:
 
 - [Swinging a Large Knife or Sword](https://freesound.org/people/MoveAwayPodcast/sounds/555732/) by MoveAwayPodcast, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the machete's swing

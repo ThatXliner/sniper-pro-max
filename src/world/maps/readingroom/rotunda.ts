@@ -1,7 +1,8 @@
 import type { Kit } from "../../kit";
 import { beam, mix, paint, solid, type Face, type Paint, type V3 } from "../../parts/forms";
 import { luck, seen } from "../../parts/hand";
-import { hung } from "../../parts/hung";
+import { hung, type Hang } from "../../parts/hung";
+import { machine, turns } from "../../parts/machine";
 import { bow } from "../../parts/round";
 import { place } from "../../parts/plan";
 import { rail } from "../../parts/ways";
@@ -56,6 +57,8 @@ export function dome(k: Kit) {
   return top;
 }
 
+/** One clockwork drives all of it. */
+const HEAVENS = { train: "heavens", cry: ["clockwork", 1.2] } as const satisfies Hang;
 /** How high the orrery's walk is, and from which radius to which. */
 export const ORB = { y: 8.05, r0: 3.7, r1: 6.4 };
 /** Clockwork heavens hung under the dome: a lit sun, and a brass road round it wide enough to run on. The planets are the only cover up there. */
@@ -66,15 +69,15 @@ export function orrery(k: Kit, top: number) {
   for (let i = 0; i < 8; i++) { const a = i * 45 + 22.5; beam(k, brass, polar(r1 - 0.1, a, y), polar(1.6, a, top - 0.2), 0.05); }
   for (let i = 0; i < 4; i++) { const a = i * 90 + 45; beam(k, brass, polar(0.5, a, y + 0.02), polar(r0 + 0.05, a, y + 0.02), 0.62, 0.14, true); }
   k.cyl("enamel", 0, y - 0.5, 0, 0.25, 0.95, 0.5, 20, { tint: BRASS }); k.cyl("enamel", 0, y, 0, 0.16, 0.3, 0.5, 14, { tint: BRASS }); k.cyl("enamel", 0, y - 1.1, 0, 0.04, 0.25, 0.62, 14, { solid: false, tint: BRASS });
-  globe(k, [0, y + 1.5, 0], 1.12, (g) => orb(g, "lampWarm", [0, y + 1.5, 0], 1.12, () => [1, 1, 1], 36, 18)); k.cyl("enamel", 0, y + 2.5, 0, 0.07, 0.07, top - y - 2.6, 8, { solid: false, tint: BRASS });
-  // the hoops round the sun turn about it when they're hit
-  for (const tilt of [0.5, -0.4]) seen(k, (g) => hung(g, [0, y + 1.5, 0], () => { const r = tilt > 0 ? 2.1 : 1.75, out = (t: number): V3 => [Math.cos(t), Math.sin(t) * Math.sin(tilt), Math.sin(t) * Math.cos(tilt)]; hoopBar(g, "enamel", (t) => { const d = out(t); return [d[0] * r, y + 1.5 + d[1] * r, d[2] * r]; }, () => [0, Math.cos(tilt), -Math.sin(tilt)], out, 0.09, 0.05, 64, BRASS); }, { toll: "lantern", weight: 0.7, most: 0.35, beat: 1.9, dies: 0.12, twist: 2 }));
+  hung(k, [0, y + 2.6, 0], () => globe(k, [0, y + 1.5, 0], 1.12, (g) => orb(g, "lampWarm", [0, y + 1.5, 0], 1.12, () => [1, 1, 1], 36, 18)), { weight: 2, most: 0.05, dies: 0.16, solid: true, ...HEAVENS }); k.cyl("enamel", 0, y + 2.5, 0, 0.07, 0.07, top - y - 2.6, 8, { solid: false, tint: BRASS });
+  // hit any of it and the whole of heaven runs: the hoops wheel round the sun, one each way, and every planet turns on its axle
+  for (const tilt of [0.5, -0.4]) seen(k, (g) => hung(g, [0, y + 1.5, 0], () => { const r = tilt > 0 ? 2.1 : 1.75, out = (t: number): V3 => [Math.cos(t), Math.sin(t) * Math.sin(tilt), Math.sin(t) * Math.cos(tilt)]; hoopBar(g, "enamel", (t) => { const d = out(t); return [d[0] * r, y + 1.5 + d[1] * r, d[2] * r]; }, () => [0, Math.cos(tilt), -Math.sin(tilt)], out, 0.09, 0.05, 64, BRASS); }, { toll: "lantern", weight: 0.7, most: 0.35, beat: 1.9, dies: 0.12, ...HEAVENS, spins: tilt > 0 ? 4 : -5 }));
   felt(k, (k) => { for (const tilt of [0.5, -0.4]) for (let i = 0; i < 32; i++) { const P = (q: number): V3 => { const a = (q / 32) * Math.PI * 2, r = tilt > 0 ? 2.1 : 1.75, z = Math.sin(a) * r; return [Math.cos(a) * r, y + 1.5 + z * Math.sin(tilt), z * Math.cos(tilt)]; }; beam(k, brass, P(i), P(i + 1), 0.07, 0.07); } });
   for (const a of [0, 90, 180, 270]) { k.lamp(polar(2.9, a, y + 2.1), 0xffe0b8, 22, 16); k.lamp(polar(8, a + 45, y + 2.4), 0xffe0b8, 26, 12); } for (const a of [45, 225]) k.lamp(polar(3, a, y - 1.6), 0xffe0b8, 22, 11);
   // planets, one to a corner, standing on their axles, where they rock and turn
   ([[42, 0.86], [138, 0.74], [222, 0.8], [318, 0.78]] as const).forEach(([a, r], i) => {
     const p = polar((r0 + r1) / 2, a, y + r + 0.12); k.cyl("enamel", p[0], y, p[2], 0.3, 0.16, 0.24, 14, { solid: false, tint: BRASS });
-    hung(k, [p[0], y + 0.2, p[2]], () => { globe(k, p, r, (g) => { orb(g, "paint", p, r, PLANETS[i]!, 32, 16); if (i === 3) rings(g, p); }); k.cyl("enamel", p[0], p[1] + r, p[2], 0.05, 0.03, 0.3, 8, { solid: false, tint: BRASS }); }, { weight: 0.9, most: 0.2, beat: 2.6, dies: 0.16, twist: 2.2, solid: true });
+    hung(k, [p[0], y + 0.2, p[2]], () => { globe(k, p, r, (g) => { orb(g, "paint", p, r, PLANETS[i]!, 32, 16); if (i === 3) rings(g, p); }); k.cyl("enamel", p[0], p[1] + r, p[2], 0.05, 0.03, 0.3, 8, { solid: false, tint: BRASS }); }, { weight: 0.9, most: 0.2, beat: 2.6, dies: 0.16, solid: true, ...HEAVENS, spins: [3, -4, 4, -3][i]! });
   });
 }
 
@@ -98,10 +101,12 @@ export function desk(k: Kit) {
   // card index, a drawer for every book
   k.cyl("wood", 0, 0.12, 0, 1.5, 1.5, 2.3, 24, { tint: OAK }); k.cyl("wood", 0, 2.42, 0, 1.68, 1.68, 0.14, 24, { tint: DARK }); k.cyl("wood", 0, 0.12, 0, 1.6, 1.6, 0.18, 24, { solid: false, tint: DARK });
   for (let i = 0; i < 24; i++) for (let j = 0; j < 6; j++) { const a = i * 15 + 7.5, p = polar(1.5, a, 0), yaw = Math.PI / 2 - a * RAD, y = 0.42 + j * 0.32; seen(k, (g) => drawer(boardAt(g, polar(1.487, a, y + 0.135), yaw), 0.33, 0.27, luck(polar(1.5, a, y), 5))); felt(k, (k) => { k.box("wood", p[0], y, p[2], 0.32, 0.27, 0.03, { yaw, solid: false, bevel: 0, tint: j % 2 ? 0xffd8a8 : 0xf0c898 }); const h = polar(1.53, a, 0); k.box("enamel", h[0], y + 0.1, h[2], 0.09, 0.05, 0.03, { yaw, solid: false, bevel: 0, tint: BRASS }); }); }
-  // the clock
+  // the clock. Hit a face and the hands of all four race through half a day
+  const faces: Face[] = [];
   k.box("wood", 0, 2.56, 0, 0.7, 0.5, 0.7, { tint: DARK }); k.box("wood", 0, 3.06, 0, 1.15, 1.15, 1.15, { tint: OAK, bevel: 0.04 }); k.box("wood", 0, 4.21, 0, 1.35, 0.14, 1.35, { tint: DARK, bevel: 0.03 }); k.cyl("enamel", 0, 4.35, 0, 0.5, 0.06, 0.5, 4, { solid: false, yaw: 0.785, tint: BRASS });
-  (["x+", "z+", "x-", "z-"] as const).forEach((side, i) => { const f: Face = { k, side, at: side[1] === "+" ? 0.575 : -0.575 }, X = side[0] === "x", o = side[1] === "+" ? 1 : -1; seen(k, (g) => { const b = boardOn(g, f, 0, 3.635); dial(b, 0.44, [4.62, 9.13, 7.4, 1.86][i]!); for (const e of [-1, 1]) { lug(b, "wood", e * 0.53, 0, 0.09, 1.12, 0, 0.03, DARK, 0.008); lug(b, "wood", 0, e * 0.53, 0.97, 0.09, 0, 0.026, DARK, 0.008); } }); felt(k, (k) => { k.cyl("limewash", X ? o * 0.57 : 0, 3.635, X ? 0 : o * 0.57, 0.48, 0.48, 0.03, 24, { solid: false, ...(X ? { roll: -o * Math.PI / 2 } : { pitch: o * Math.PI / 2 }), tint: 0xfffaf0 });
+  (["x+", "z+", "x-", "z-"] as const).forEach((side, i) => { const f: Face = { k, side, at: side[1] === "+" ? 0.575 : -0.575 }, X = side[0] === "x", o = side[1] === "+" ? 1 : -1; seen(k, (g) => { const b = boardOn(g, f, 0, 3.635); faces.push(f); for (const e of [-1, 1]) { lug(b, "wood", e * 0.53, 0, 0.09, 1.12, 0, 0.03, DARK, 0.008); lug(b, "wood", 0, e * 0.53, 0.97, 0.09, 0, 0.026, DARK, 0.008); } }); felt(k, (k) => { k.cyl("limewash", X ? o * 0.57 : 0, 3.635, X ? 0 : o * 0.57, 0.48, 0.48, 0.03, 24, { solid: false, ...(X ? { roll: -o * Math.PI / 2 } : { pitch: o * Math.PI / 2 }), tint: 0xfffaf0 });
     for (const [len, t] of [[0.3, i * 1.7 + 0.6], [0.42, i * 2.9 + 2]] as const) { const u = Math.sin(t) * len, v = Math.cos(t) * len, g = X ? -o : o, at = (q: number): V3 => (X ? [f.at + o * 0.045, 3.635 + v * q, g * u * q] : [g * u * q, 3.635 + v * q, f.at + o * 0.045]); beam(k, paint("rubber", 0x222222), at(-0.15), at(1), 0.03); } }); });
+  seen(k, (g) => machine(g, 6, faces.flatMap((f, i) => { const b = boardOn(g, f, 0, 3.635); return ([["face", 0], ["hour", 1], ["minute", 12]] as const).map(([part, by]) => turns(b.c, [-b.n[0], -b.n[1], -b.n[2]], by, () => dial(b, 0.44, [4.62, 9.13, 7.4, 1.86][i]!, part))); }), { cue: "clock_race" }));
 }
 /** The front of the desk: boards bent round, five raised panels, a black foot, and the inside where the librarian sits. */
 function counter(g: Kit, a: number, b: number) {
