@@ -99,7 +99,7 @@ function hold(k: Kit) {
 
   for (const s of [1, -1] as const) {
     const S = side(k, s);
-    S.stair(6.1, 1.5, 16, DECK, 11, HOLD, [-1, 1]); S.stair(-6.1, 1.5, 16, DECK, 11, HOLD, [-1, 1]);
+    S.stair(6.1, 1.5, 11, HOLD, 16, DECK, [-1, 1]); S.stair(-6.1, 1.5, 11, HOLD, 16, DECK, [-1, 1]);
     S.can(2.6, HOLD, 10.4, FT20, "z", s > 0 ? ORSKA : FEN); S.can(-2.4, HOLD, 5.6, FT20, "x", s > 0 ? VOLE : GANNET);
     S.can(8.35, HOLD, 5.6, FT20, "z", s > 0 ? { ...TARN, open: true } : { ...OXBLOOD, open: true });
     S.can(-1.6, HOLD, 19.6, FT20, "x", s > 0 ? GANNET : VOLE);
