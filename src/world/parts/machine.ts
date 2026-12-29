@@ -16,11 +16,16 @@ export const button = (axis: V3, draw: () => void, by = 0.008) => part("press", 
 /** Only there while the machine runs, and grows from `from`: water out of a tap. */
 export const runs = (from: V3, draw: () => void, o?: Timing) => part("run", from, [0, -1, 0], 1, draw, o);
 
+/** Rocks to and fro about `axis` through `pivot`, `by` radians at first and then less and less: a wire held at both ends, when the axis goes through them. */
+export const sways = (pivot: V3, axis: V3, by: number, times: number, draw: () => void, o?: Timing) => part("sway", pivot, axis, by, draw, { ...o, times });
+
 /**
- * Something a hit sets going for `secs`. A `button` among its parts is what has to be hit, and without one it's any of them.
+ * Something a hit sets going for `secs`. A `button` among its parts is what has to be hit, and without one it's any of them. With `bells` it's a knock on one of those instead, which are things made with `hung`.
+ * `feel` draws what a hit has to meet when what's drawn is too thin for anybody to hit. `sparks` is for something live.
  * It's only drawn. Whatever stops bullets or gives shade is for its caller to build, and never moves.
  */
-export function machine(k: Kit, secs: number, parts: Made[], o: { once?: boolean; cue?: Work["cue"] } = {}) {
+export function machine(k: Kit, secs: number, parts: Made[], o: { once?: boolean; cue?: Work["cue"]; bells?: number[]; feel?: () => void; sparks?: boolean } = {}) {
   const made = [...parts].sort((a, b) => +(b.move === "press") - +(a.move === "press")).map(({ draw, ...p }): Part => { const drawn = new Map<SurfaceId, Batch>(); k.apart(drawn, draw, true); return { ...p, secs: p.secs ?? secs - p.wait, drawn }; });
-  k.works.push({ parts: made, button: made[0]?.move === "press", secs, once: o.once ?? false, cue: o.cue === undefined ? "tube_click" : o.cue });
+  const feel = o.feel && new Map<SurfaceId, Batch>(); if (feel) k.apart(feel, o.feel!, true);
+  k.works.push({ parts: made, button: made[0]?.move === "press", secs, once: o.once ?? false, cue: o.cue === undefined ? "tube_click" : o.cue, bells: o.bells, feel, sparks: o.sparks });
 }

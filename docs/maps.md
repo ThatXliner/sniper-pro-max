@@ -99,6 +99,11 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 
 **bells.ts.** `bell` casts one that rings and swings when something hits it. Give it its mouth, its outline and the height it swings from, and draw the yoke or rod in `hang`. `toll` picks the recording. `most: 0` keeps it still, for one that's fallen. Its solid shape never moves. `lantern` hangs a lantern that clinks and swings.
 
+**machine.ts.** `machine(k, secs, parts, o)` is something a hit sets going for a while. It's only a picture and the same for everybody. Build its parts from `button`, `turns`, `slides`, `shifts`, `sways` and `runs`, which only shows while it's going.
+- With a `button`, only that has to be hit. With `bells`, it's a knock on something made with `hung`, which gives back the number to pass: `const gong = hung(k, at, () => ...)`, then `machine(k, 5.5, [runs(at, () => lamps())], { bells: [gong] })`.
+- `feel` is a fatter shape to hit for something thin, such as a wire. `sparks` is for something live.
+- Lamps that come on don't light anything round them, since that's baked.
+
 **panes.ts.** `pane` puts glass in an opening that breaks once, for everybody in the game. It's only a picture, so put something solid behind it if bullets should stop there. `shine` draws the glass while it's whole. `behind` draws what flickers with its light or falls out, on surfaces that fade like `drinks`. Pass anything that can be knocked off through `ware`, drawn all the way round: the far side is only drawn once that pane is broken. A map with any number of panes pays three draw calls for them, and nothing per frame while nothing moves. `vending` uses it.
 
 **steel.ts.** `lattice`, `trussTower` (stairs inside), `pylon` (returns where its wires hang), `gantry`, `towerCrane`, `scaffold` (a ramp to every lift), `pipes`, `tank`, `silo`, `conveyor`, `hoarding`.

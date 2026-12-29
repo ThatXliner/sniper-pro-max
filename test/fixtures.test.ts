@@ -17,7 +17,7 @@ import { Kit, type Batch } from "../src/world/kit";
 import { lightsOf } from "../src/world/lights";
 import { aglow } from "../src/world/parts/hand";
 import { hung } from "../src/world/parts/hung";
-import { button, machine, runs, shifts, slides, turns } from "../src/world/parts/machine";
+import { button, machine, runs, shifts, slides, sways, turns } from "../src/world/parts/machine";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), OUT = V(0, 0, 1);
 const board = (k: Kit): Board => { const pieces = k.hung.map((h) => h.drawn.body); return { lights: lightsOf(k.batches, pieces), works: k.works, batches: k.batches, hung: pieces }; };
@@ -70,6 +70,20 @@ test("a machine runs when its button is hit, not its belt, and is then as it was
 test("a tap that may be hit again shuts itself off and draws exactly as it did", () => {
   const k = new Kit(); machine(k, 1, [button([0, -1, 0], () => k.box("paint", 0, 1, 0, 0.1, 0.1, 0.1, { solid: false })), runs([0, 1, 0.2], () => k.box("paint", 0, 0.8, 0.2, 0.02, 0.4, 0.02, { solid: false }))]); const { b, fit, now } = draw(k), f = new Fixtures(b), rest = now();
   for (let n = 0; n < 2; n++) { f.strike(0, V(0, 1, 0), OUT); f.update(0.5); fit.show(f); expect(now()).not.toBe(rest); f.update(0.6); fit.show(f); expect(now()).toBe(rest); }
+});
+test("a live wire is hit by a round that only just misses it, spits, whips about and hangs as it did", () => {
+  const k = new Kit(), strung = (r: number) => k.cable([0, 4, -3], [0, 4, 3], 0.3, r); machine(k, 2, [sways([0, 4, 0], [0, 0, 1], 0.5, 6, () => strung(0.01))], { cue: "wire_zap", sparks: true, feel: () => strung(0.08) });
+  const { b, fit, now } = draw(k), spat: number[] = [], heard: string[] = [], f = new Fixtures(b, { emit: () => spat.push(1) } as unknown as Fx, (cue) => heard.push(cue)), rest = now(), low = V(5, 3.7, 0);
+  expect(f.meet(low.clone().setY(3.76), V(-1, 0, 0), 9)?.who).toBe(0); expect(f.meet(low.clone().setY(3.3), V(-1, 0, 0), 9)).toBeNull();
+  f.strike(0, V(0, 3.7, 0), OUT); expect(heard).toEqual(["wire_zap"]); const first = spat.length; expect(first).toBeGreaterThan(5); f.update(0.1); fit.show(f); expect(now()).not.toBe(rest);
+  for (let i = 0; i < 60; i++) f.update(1 / 60); expect(spat.length).toBeGreaterThan(first); f.update(1); fit.show(f); expect(now()).toBe(rest); expect(f.moving).toBe(false);
+});
+test("what waits for a bell starts when that bell is knocked and by nothing else, and a clip that opens halfway shows it", () => {
+  const k = new Kit(), bell = (x: number) => hung(k, [x, 3, 0], () => k.box("enamel", x, 2.8, 0, 0.2, 0.2, 0.2, { solid: false })), mine = bell(0); bell(2);
+  machine(k, 2, [runs([0, 1, 0], () => k.box("lampWarm", 0, 1, 0, 0.5, 0.3, 0.1, { solid: false }))], { bells: [mine] }); const { b, fit, now } = draw(k), f = new Fixtures(b), rest = now(), who = b.lights.length;
+  expect(f.meet(V(0, 1, 5), V(0, 0, -1), 9)).toBeNull(); f.jolt(mine + 1, V(2, 2.8, 0), OUT); expect(f.hits[who]).toBeNull(); f.jolt(mine, V(0, 2.8, 0), OUT); f.update(1); fit.show(f); const lit = now(); expect(lit).not.toBe(rest);
+  const clip = new Fixtures(b); clip.load(f.save()); fit.show(clip); expect(now()).toBe(lit); f.update(1.1); fit.show(f); expect(now()).toBe(rest);
+  f.jolt(mine, V(0, 2.8, 0), OUT); f.update(0.5); f.clear(); fit.show(f); expect(now()).toBe(rest); // a new round
 });
 test("the picture of a hit light goes back exactly with a new round, and a clip shows its own without spoiling the match's", () => {
   const { b, fit, now } = draw(tubes()), f = new Fixtures(b), rest = now(); f.strike(0, V(-1, 3, 0.08), OUT); f.update(2); fit.show(f); const dark = now(); expect(dark).not.toBe(rest); const clip = new Fixtures(b); fit.show(clip); expect(now()).not.toBe(dark); fit.show(f); expect(now()).toBe(dark);

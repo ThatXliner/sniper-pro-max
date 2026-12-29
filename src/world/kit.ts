@@ -13,7 +13,7 @@ export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number
 export interface PropPlacement { id: PropId; pos: V3; yaw: number; scale: number }
 
 /** Which recording a bell rings with. A cracked one only clanks. */
-export type Toll = "church" | "chapel" | "temple" | "cracked" | "lantern";
+export type Toll = "church" | "chapel" | "temple" | "cracked" | "lantern" | "tram";
 /** A bell that rings when something hits it. What stops bullets, feet and light is in the soup with the rest of the map and never moves. What's drawn is kept apart from it, so that can swing. */
 export interface Bell {
   toll: Toll; /** the model it's drawn with, when it's one of those and `drawn` is empty */ prop?: PropPlacement; /** how much faster the recording plays for a smaller bell, from 1 up */ pitch: number;
@@ -31,11 +31,12 @@ export interface Hung extends Omit<Bell, "toll"> {
 
 /**
  * How one part of a machine moves once it has been set going. All of it follows from the seconds since, so it can be put at any moment without playing up to it.
- * `turn` goes round `by` times, and ends as it began if that's a whole number. `slide` moves on by `by` metres `times` over, for a belt that looks the same one slat on. `shift` goes `by` metres and stays there, like what lies on the belt. `press` goes in by `by` metres and comes back out. `run` is only there while the machine runs, and grows from its pivot.
+ * `turn` goes round `by` times, and ends as it began if that's a whole number. `slide` moves on by `by` metres `times` over, for a belt that looks the same one slat on. `shift` goes `by` metres and stays there, like what lies on the belt. `press` goes in by `by` metres and comes back out. `run` is only there while the machine runs, and grows from its pivot. `sway` rocks `by` radians either way, `times` over, and dies down.
  */
-export interface Part { move: "turn" | "slide" | "shift" | "press" | "run"; pivot: V3; axis: V3; by: number; times: number; /** seconds before it starts, and how long it takes */ wait: number; secs: number; drawn: Map<SurfaceId, Batch> }
+export interface Part { move: "turn" | "slide" | "shift" | "press" | "run" | "sway"; pivot: V3; axis: V3; by: number; times: number; /** seconds before it starts, and how long it takes */ wait: number; secs: number; drawn: Map<SurfaceId, Batch> }
 /** Something with a switch: a hit on its switch, or on any of it when it has none, sets it going for a while. */
-export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | null }
+export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | "wire_zap" | null;
+  /** a knock on any of these sets it going, by their place in the kit's `hung`, and nothing else does */ bells?: number[]; /** what a hit has to meet, where that's fatter than what's drawn. It never shows */ feel?: Map<SurfaceId, Batch>; /** it's live, and spits sparks where it's hit */ sparks?: boolean }
 
 /** Something that stands behind a pane and can be knocked over: a can on a shelf. */
 export interface Good {
@@ -238,7 +239,8 @@ export class Kit {
       b.at = put(b.at); b.pivot = put(b.pivot); b.outline = b.outline.map(([r, y]) => [r * g, y * g]); if (b.yoke) { const t = turn([b.yoke[0], 0, b.yoke[1]]); b.yoke = [t[0], t[2]]; } if (b.clapper) b.clapper = { pivot: put(b.clapper.pivot), long: b.clapper.long * g };
       drawn([...b.drawn.body.values(), ...b.drawn.clapper.values()]);
     }
-    for (const p of this.works.slice(from.works).flatMap((w) => w.parts)) { p.pivot = put(p.pivot); p.axis = turn(p.axis); if (p.move !== "turn" && p.move !== "run") p.by *= g; drawn(p.drawn.values()); }
+    for (const p of this.works.slice(from.works).flatMap((w) => w.parts)) { p.pivot = put(p.pivot); p.axis = turn(p.axis); if (p.move !== "turn" && p.move !== "run" && p.move !== "sway") p.by *= g; drawn(p.drawn.values()); }
+    for (const { feel } of this.works.slice(from.works)) if (feel) drawn(feel.values());
     for (const p of this.panes.slice(from.panes)) {
       p.at = put(p.at); p.right = turn(p.right); p.up = turn(p.up); p.out = turn(p.out); p.half = [p.half[0] * g, p.half[1] * g]; p.deep *= g; for (const q of p.goods) { q.at = put(q.at); q.up = turn(q.up); q.r *= g; q.high *= g; }
       drawn([...p.drawn.glass.values(), ...p.drawn.behind.values()]);

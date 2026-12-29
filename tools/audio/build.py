@@ -436,6 +436,8 @@ out("bell_temple", BELL(516052, 843915, 6.163, 13, 60) * decay(13 * SR, 7), -13,
 out("bell_cracked", BELL(554175, 2397507, .234, .9, 150), -15, 80, i=.001, o=.35)
 # the hanging lanterns: knocks on a real one (Percussion on an Old Electric Lantern) by f-r-a-g-i-l-e, CC0
 for i, a in enumerate((23.862, 18.772, 33.122)): out(f"bell_lantern{i + 1}", BELL(506273, 8466114, a, .6, 200), -17, 72, i=.001, o=.2)
+# a tram's gong, hammered the way the driver's pedal does it (tram bell.wav, a tram in Edinburgh) by AmazingRolo, CC0: three goes at it, at the speed they were recorded
+for i, (a, d) in enumerate(((1.46, .8), (6.64, .85), (3.96, .8)), 1): out(f"bell_tram{i}", BELL(448366, 456, a, d, 250), -14, 80, i=.002, o=.2)
 # a vending machine being shot, recordings at the speed they were made, all CC0. Three real windows going: Window break by 5plus5equalspatata, a hammer through a big pane by samueljustice00, window breaking by RangoAnimations.
 # Full cans of soda set down hard on a counter by j1987, short ones for a knock on the shelf and long ones for the ground. And the clicks of a fluorescent tube by loganzsound
 VEND = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "vending"), a, d), lo))
@@ -452,6 +454,8 @@ for i, (a, d) in enumerate(((5.12, .4), (7.85, .34), (9.16, .32), (10.62, .4)), 
 for i, (a, d) in enumerate(((2.93, .9), (.49, .6), (8.81, .8)), 1): out(f"pot_smash{i}", LOOSE(399080, 2247456, a, d, 90), -14, 96, i=.001, o=.2)
 # the last half-minute: a short zap as the title lands, a tesla coil's discharge crackling under the strikes, a Jacob's ladder's sizzle on top
 zap, coil, rung = (pk(freesound(n, g, u, "electric")) for n, g, u in ((136542, 136, 1206321), (415960, 415, 6668765), (449013, 449, 1036771)))
+# the zap by itself, for a live wire that's been hit
+out("wire_zap", flt(mix(.6, (flt(S(zap, 0, .6), 150), 0, 1), (flt(S(coil, 9.25, .5), 400) * lvl(.5, [0, .05, .5], [0, 1, 0]), .06, .5)), hi=10000), -18, 80, o=.15)
 out("finale", flt(mix(1.9, (flt(zap, 120), 0, .9), (flt(S(coil, 9.25, 1.7), 150) * lvl(1.7, [0, .03, .9, 1.7], [0, 1, .7, 0]), .04, .8), (flt(S(rung, 1.2, 1.5), 1500) * lvl(1.5, [0, .05, .8, 1.5], [0, 1, .6, 0]), .08, .5)), hi=9000), -21, 112, o=.4)
 # the level-up: brass, then celesta and piano over it for sparkle, all recordings, built by its own script
 if not ONLY or "levelup".startswith(ONLY): subprocess.run([sys.executable, "tools/audio/levelup_inst.py", "brass-sparkle", OUT + "levelup.webm"], check=True); meta["levelup"] = [1.44, "brass-sparkle"]

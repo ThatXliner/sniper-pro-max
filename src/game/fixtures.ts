@@ -9,7 +9,7 @@ type Drawn = { pos: ArrayLike<number>; idx: ArrayLike<number> };
 /** Everything on a map that a hit switches off or on: its lights first, then its machines. */
 export interface Board { lights: readonly Light[]; works: readonly Work[]; /** what the lights that stand still are drawn with, and what each that hangs is */ batches: ReadonlyMap<SurfaceId, Drawn>; hung: readonly ReadonlyMap<SurfaceId, Batch>[] }
 /** What it sounds like, how loud, and where. */
-export type Noise = (cue: "tube_click" | "bottle_break" | "can_clank", at: THREE.Vector3, gain: number) => void;
+export type Noise = (cue: "tube_click" | "bottle_break" | "can_clank" | "wire_zap", at: THREE.Vector3, gain: number) => void;
 /** A hit on something: where, which way that side faces, and how long ago. */
 export interface Hit { point: THREE.Vector3; out: THREE.Vector3; age: number }
 
@@ -18,6 +18,8 @@ export const DYING = 0.75;
 const GOING = [[0, -0.4], [0.07, 0.94], [0.3, 0.25], [0.44, 0.97], [0.62, 0.5], [0.74, 0.98]] as const, /** it drops a second lot of sparks as it goes for good */ LAST = 0.74 * DYING;
 /** Lights that may spark and be heard at once, when a blast takes out a street of them. */
 const SPARKS = 5, NOISES = 2;
+/** Seconds after a hit on something live that it spits again. With the hit itself that's three flashes in a second, and no more. */
+const SPITS = [0.36, 0.78] as const;
 /** Metres from a light within which a knock on whatever it hangs in puts it out too: nobody has to thread a bullet up a lampshade. */
 const JOLT = 0.3;
 /** Clips keep how things stand as numbers, and this is a light that went long ago. */
@@ -32,7 +34,7 @@ export class Fixtures {
       const skins: Skin[] = [], own = new Map<Drawn, Int32Array>();
       lights.forEach(({ on, corners }, i) => { for (const { surf, list } of corners) { if (surf === "lampAir") continue; const b = (on < 0 ? batches : hung[on]!).get(surf)!; let who = own.get(b); if (!who) own.set(b, (who = new Int32Array(b.pos.length / 3).fill(-1))); for (const v of list) who[v] = i; } });
       for (const [b, who] of own) skins.push({ pos: b.pos, idx: b.idx, who: (v) => who[v]! });
-      works.forEach((w, j) => { for (const p of w.button ? w.parts.slice(0, 1) : w.parts) for (const b of p.drawn.values()) skins.push({ pos: b.pos, idx: b.idx, who: () => lights.length + j }); });
+      works.forEach((w, j) => { for (const m of w.feel ? [w.feel] : w.bells ? [] : (w.button ? w.parts.slice(0, 1) : w.parts).map((p) => p.drawn)) for (const b of m.values()) skins.push({ pos: b.pos, idx: b.idx, who: () => lights.length + j }); });
       return skins;
     }); this.faces.grow();
   }
@@ -44,11 +46,11 @@ export class Fixtures {
   /** Something hits light or machine `i`. `out` is which way that side of it faces. A light that's out stays out, and a machine that's running runs on. */
   strike(i: number, point: THREE.Vector3, out: THREE.Vector3) {
     if (i >= this.hits.length || this.hits[i]) return; const { lights, works } = this.board, work = works[i - lights.length]; this.hits[i] = { point: point.clone(), out: out.clone(), age: 0 }; this.live.add(i); this.turn++;
-    if (work) { if (work.cue) this.say(work.cue, point, 0.9); return; }
+    if (work) { if (work.cue) this.say(work.cue, point, 0.9); if (work.sparks) this.spark(point, out, 26, true); return; }
     const now = this.fresh; if (now <= SPARKS) this.spark(point, out, 14); if (now <= NOISES) { this.say("tube_click", point, 1); this.say("bottle_break", point, 0.45); }
   }
-  /** A knock on the `n`th thing that hangs. Whatever light it has right there goes with it. */
-  jolt(n: number, point: THREE.Vector3, out: THREE.Vector3) { for (const i of this.inside.get(n) ?? []) { const { at, r } = this.board.lights[i]!; if (Math.hypot(at[0] - point.x, at[1] - point.y, at[2] - point.z) < r + JOLT) this.strike(i, point, out); } }
+  /** A knock on the `n`th thing that hangs. Whatever light it has right there goes with it, and a machine that waits for it starts. */
+  jolt(n: number, point: THREE.Vector3, out: THREE.Vector3) { for (const i of this.inside.get(n) ?? []) { const { at, r } = this.board.lights[i]!; if (Math.hypot(at[0] - point.x, at[1] - point.y, at[2] - point.z) < r + JOLT) this.strike(i, point, out); } const { lights, works } = this.board; works.forEach((w, j) => { if (w.bells?.includes(n)) this.strike(lights.length + j, point, out); }); }
   /** A blast puts out the lights near it that it can get to, nearest first. */
   blast(at: THREE.Vector3, reach: number, sees: (p: THREE.Vector3) => boolean) {
     const near = this.board.lights.flatMap((l, i) => { const mid = new THREE.Vector3(...l.at), far = mid.distanceTo(at); return !this.hits[i] && far - l.r < reach ? [{ i, mid, far }] : []; }).sort((a, b) => a.far - b.far);
@@ -63,13 +65,14 @@ export class Fixtures {
     if (!this.live.size) return; const { lights, works } = this.board; this.turn++;
     for (const i of this.live) {
       const h = this.hits[i]!, was = h.age, work = works[i - lights.length]; h.age += dt; if (!work) { if (was < LAST && h.age >= LAST && this.live.size <= SPARKS) this.spark(h.point, h.out, 6); if (h.age > DYING * 1.2) this.live.delete(i); continue; }
+      if (work.sparks) for (const at of SPITS) if (was < at && h.age >= at) this.spark(h.point, h.out, 9, true);
       if (h.age >= work.secs) { this.live.delete(i); if (!work.once) this.hits[i] = null; }
     }
   }
   private say(cue: Parameters<Noise>[0], at: THREE.Vector3, gain: number) { if (!this.mute) this.noise(cue, at.clone(), gain); }
-  private spark(at: THREE.Vector3, out: THREE.Vector3, n: number) {
-    if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5, pos = at.clone().addScaledVector(out, 0.02);
-    for (let i = 0; i < n; i++) this.fx.emit({ pos, vel: new THREE.Vector3(r() * 2.4, r() * 1.6, r() * 2.4).addScaledVector(out, 0.5 + Math.random() * 1.6), color: i % 3 ? 0xffb45a : 0xfff0d0, life: 0.35 + Math.random() * 0.5, size: 0.007, glow: 9, drag: 0.8, grav: 9, stretch: 0.014 });
+  private spark(at: THREE.Vector3, out: THREE.Vector3, n: number, live = false) {
+    if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5, pos = at.clone().addScaledVector(out, 0.02); if (live) this.fx.emit({ pos, color: 0xc8e0ff, life: 0.12, size: 0.25 + 0.012 * n, glow: 16 });
+    for (let i = 0; i < n; i++) this.fx.emit({ pos, vel: new THREE.Vector3(r() * 2.4, r() * 1.6, r() * 2.4).addScaledVector(out, 0.5 + Math.random() * 1.6), color: live ? (i % 3 ? 0xa8d0ff : 0xffffff) : i % 3 ? 0xffb45a : 0xfff0d0, life: (0.35 + Math.random() * 0.5) * (live ? 1.5 : 1), size: live ? 0.022 : 0.007, glow: 9, drag: 0.8, grav: 9, stretch: 0.014 });
   }
 
   /** Whatever isn't as it was built, as rows of numbers, for a clip that starts here. */

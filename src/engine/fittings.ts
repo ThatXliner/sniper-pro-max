@@ -15,6 +15,7 @@ export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs }: 
   if (move === "run") { const big = age === null ? 0 : Math.min(1, t * secs * 8, (1 - t) * secs * 8); return big === 1 ? null : M.makeTranslation(x, y, z).multiply(N.makeScale(big, big, big)).multiply(N.makeTranslation(-x, -y, -z)); }
   if (!t || (t === 1 && move !== "shift" && (move !== "turn" || Number.isInteger(by)))) return null;
   if (move === "turn") return M.makeTranslation(x, y, z).multiply(N.makeRotationAxis(A, smooth(t) * by * Math.PI * 2)).multiply(N.makeTranslation(-x, -y, -z));
+  if (move === "sway") return M.makeTranslation(x, y, z).multiply(N.makeRotationAxis(A, by * Math.sin(Math.PI * 2 * times * t) * (1 - t) ** 2)).multiply(N.makeTranslation(-x, -y, -z));
   const far = move === "press" ? by * Math.sin(Math.PI * t) : move === "shift" ? by * smooth(t) : ((smooth(t) * times) % 1) * by; return M.makeTranslation(A.multiplyScalar(far));
 }
 
