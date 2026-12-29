@@ -11,6 +11,7 @@ import { Belfry } from "./bells";
 import { Fittings } from "./fittings";
 import { Movers } from "./movers";
 import { Collision } from "./collision";
+import { LooseDrawn } from "./loose";
 import { Glazing } from "./panes";
 import { fallsMaterial } from "./falls";
 import { lampAirMaterial, lensMaterial } from "./lens";
@@ -121,7 +122,7 @@ let shade: THREE.MeshBasicMaterial | null = null;
 /** Leaves cast the shadow of a leaf and not of the card it's on. */
 const leafShade = () => (shade ??= Object.assign(new THREE.MeshBasicMaterial({ alphaMap: surfaceMap("leaves", "arm"), alphaTest: 0.4, colorWrite: false, side: THREE.DoubleSide }), { allowOverride: false }));
 
-export interface World { def: MapDef; group: THREE.Group; collision: Collision; /** where feet can go on it */ nav: Nav; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry; glazing: Glazing; fittings: Fittings }
+export interface World { def: MapDef; group: THREE.Group; collision: Collision; /** where feet can go on it */ nav: Nav; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry; glazing: Glazing; fittings: Fittings; looseDrawn: LooseDrawn }
 
 const propCache = new Map<PropId, Promise<THREE.Mesh[]>>();
 function propMeshes(id: PropId) {
@@ -190,12 +191,13 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   const movers = new Movers([...kit.hung.map((h) => h.drawn.body), ...kit.works.flatMap((w) => w.parts.map((p) => p.drawn))], group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id, !!b.fade && !surfaceOf(id).bound)), { decal, airy } = surfaceOf(id); if (decal) m.renderOrder = -1; else if (!airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.frustumCulled = false; return m; });
   const belfry = new Belfry([...kit.bells, ...kit.hung], movers, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)); m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds));
   const glazing = new Glazing(kit.panes, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id, true)); if (surfaceOf(id).decal) m.renderOrder = -1; m.matrixAutoUpdate = m.frustumCulled = false; return m; });
+  const looseDrawn = new LooseDrawn(kit.looseThings, group, (id, b, casts) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)), { leaf, airy } = surfaceOf(id); if (leaf) { const cast = new THREE.Mesh(m.geometry, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = cast.frustumCulled = false; group.add(cast); } else if (casts && !airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds));
   const byProp = Map.groupBy(kit.props, (p) => p.id);
   await Promise.all([...byProp].map(async ([id, list]) => {
     for (const src of await propMeshes(id)) {
       const im = new THREE.InstancedMesh(src.geometry, src.material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion();
       list.forEach((p, i) => im.setMatrixAt(i, m.compose(new THREE.Vector3(...p.pos), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw), new THREE.Vector3().setScalar(p.scale)).multiply(src.matrix)));
-      im.layers.enable(LAYER.staticShadow); im.matrixAutoUpdate = false; im.computeBoundingSphere(); belfry.hold(list, im);
+      im.layers.enable(LAYER.staticShadow); im.matrixAutoUpdate = false; im.computeBoundingSphere(); belfry.hold(list, im); looseDrawn.hold(list, im);
       group.add(im);
     }
   }));
@@ -238,5 +240,5 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   setRoom(await room); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   await swap({ group, sky: hdr, light });
   const nav = (await floor)(collision);
-  return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing, fittings };
+  return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing, fittings, looseDrawn };
 }

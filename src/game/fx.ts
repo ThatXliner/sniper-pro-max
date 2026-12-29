@@ -14,7 +14,7 @@ const AWAY = 0.03, POP = 0.083;
 /** Used again for every hit. */
 const S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), S3 = new THREE.Vector3(), S4 = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), C1 = new THREE.Color(), C2 = new THREE.Color(), M1 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), NEAR: RayHit[] = [];
 interface P { life: number; max: number; pos: THREE.Vector3; vel: THREE.Vector3; size: number; grow: number; color: THREE.Color; alpha: number; drag: number; grav: number; glow: number; stretch: number; rot: number; /** seconds it hangs in the air once it's a frame or so on its way */ hang: number; /** thousands of kelvin a ball of fire starts at, or 0 for anything else. The rest is only for those: seconds it takes to cool to a third, how fast it floats up in the end, how far it rolls over and round what, and how much of its glow shows without any smoke */ heat: number; cool: number; rise: number; from: THREE.Vector3; roll: THREE.Vector3; bare: number }
-interface Bit { pos: THREE.Vector3; vel: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3; life: number; size: THREE.Vector3; kind: number; /** the kind it was last drawn as, or -1 when it isn't */ drawn: number; tink: boolean; hang: number }
+interface Bit { pos: THREE.Vector3; vel: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3; life: number; size: THREE.Vector3; kind: number; /** the kind it was last drawn as, or -1 when it isn't */ drawn: number; tink: boolean; hang: number; /** it lies where it came to rest, until something shoves it */ still: boolean }
 
 const DUST: Record<Impact, [number, number]> = { stone: [0xd9c4a5, 0xb79f80], wood: [0xa9835a, 0x6d4d31], metal: [0xffc27a, 0x99a0a8], cloth: [0xe8dcc6, 0xcbb890], sand: [0xdfc094, 0xb79264], tile: [0xe6dccd, 0xb9aa98], ice: [0xeaf6ff, 0xa9d4f2] };
 
@@ -83,7 +83,7 @@ export class Fx {
       chip = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), "prop"), rock = lump(); this.dyes = new THREE.InstancedBufferAttribute(new Float32Array((BITS + CHUNKS) * 3).fill(1), 3).setUsage(THREE.DynamicDrawUsage); rock.setAttribute("color", this.dyes);
     this.bitMeshes = [new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), brass, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), shard, BITS), new THREE.InstancedMesh(rock, chip, BITS + CHUNKS), new THREE.InstancedMesh(shell, plastic, BITS), new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.6), glass, BITS)];
     for (const m of this.bitMeshes) { m.frustumCulled = false; m.layers.enable(LAYER.dynShadow); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < m.count; i++) m.setMatrixAt(i, zero); }
-    for (let i = 0; i < BITS; i++) this.bits.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), life: 0, size: new THREE.Vector3(), kind: 0, drawn: -1, tink: false, hang: 0 });
+    for (let i = 0; i < BITS; i++) this.bits.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), life: 0, size: new THREE.Vector3(), kind: 0, drawn: -1, tink: false, hang: 0, still: false });
     this.chunks = new Chunks(world, (i, p, q, size) => this.bitMeshes[2]!.setMatrixAt(BITS + i, M1.compose(p, q, S1.setScalar(size))), (p, k) => this.flame(p, S1.set(0, 0.3, 0), { size: k * 1.5, grow: -0.08, life: 0.28, heat: 2.2, cool: 0.3, alpha: 0, bare: 0.45 }));
     // a musket's ramrod, tip at the origin and pointing along z. Twice as thick as it is in the hand, or nobody would see it
     const rod = new THREE.LatheGeometry([[0, 0], [0.018, 0], [0.021, 0.014], [0.012, 0.045], [0.0105, 1.02], [0, 1.02]].map(([x, y]) => new THREE.Vector2(x, y)), 10).rotateX(-Math.PI / 2), steel = lit(new THREE.MeshStandardMaterial({ color: 0xd2d4d6, metalness: 0.3, roughness: 0.35, side: THREE.DoubleSide }), "prop");
@@ -142,7 +142,7 @@ export class Fx {
     const size = 0.006 + away * 0.009; this.emit({ pos: b, color: 0xd8743a, life: dt * 1.6, size: size * 1.3, alpha: 1 }); this.emit({ pos: b, color: 0xffa060, life: dt * 1.6, size, glow: 8 });
     this.trail(a, b, 0xe08a4c, 0.004, 0.16, false, 1.8);
   }
-  bit(kind: 0 | 1 | 2 | 3 | 4, p: THREE.Vector3, v: THREE.Vector3, size: THREE.Vector3, life: number, hang = 0, hex = 0xb59b7b) { if (kind === 2) this.dye(this.bi - BITS, C1.set(hex)); const b = this.bits[this.bi]!; this.bi = (this.bi + 1) % BITS; b.pos.copy(p); b.vel.copy(v); b.size.copy(size); b.life = life; b.hang = hang; b.kind = kind; b.tink = kind === 0 || kind === 3; b.q.random(); this.rv(14, b.w); }
+  bit(kind: 0 | 1 | 2 | 3 | 4, p: THREE.Vector3, v: THREE.Vector3, size: THREE.Vector3, life: number, hang = 0, hex = 0xb59b7b) { if (kind === 2) this.dye(this.bi - BITS, C1.set(hex)); const b = this.bits[this.bi]!; this.bi = (this.bi + 1) % BITS; b.pos.copy(p); b.vel.copy(v); b.size.copy(size); b.life = life; b.hang = hang; b.kind = kind; b.still = false; b.tink = kind === 0 || kind === 3; b.q.random(); this.rv(14, b.w); }
 
   /** Colours a chunk, or a chip, which come before the chunks. */
   private dye = (i: number, c: THREE.Color) => { this.dyes.setXYZ(BITS + i, c.r, c.g, c.b); this.dyes.needsUpdate = true; };
@@ -244,10 +244,10 @@ export class Fx {
     for (const n of ["iA", "iB", "iC", "iT"]) (this.trails.attributes[n] as THREE.BufferAttribute).needsUpdate = true;
     const m = M1, dq = Q1, step = S1; let moved = false;
     for (let i = 0; i < BITS; i++) {
-      const b = this.bits[i]!, kind = b.life > 0 ? b.kind : -1; if (b.drawn !== kind) { if (b.drawn >= 0) this.bitMeshes[b.drawn]!.setMatrixAt(i, m.makeScale(0, 0, 0)); b.drawn = kind; moved = true; } if (kind < 0) continue; moved = true;
+      const b = this.bits[i]!, kind = b.life > 0 ? b.kind : -1; if (b.drawn !== kind) { if (b.drawn >= 0) this.bitMeshes[b.drawn]!.setMatrixAt(i, m.makeScale(0, 0, 0)); b.drawn = kind; moved = true; } if (kind < 0) continue; if (b.still && !b.vel.lengthSq()) { b.life -= dt; if (b.life > 0.33) continue; } else b.still = false; moved = true;
       if (b.hang > 0) { if (b.hang < POP) { b.hang -= dt; this.bitMeshes[b.kind]!.setMatrixAt(i, m.compose(b.pos, b.q, b.size)); continue; } b.hang -= dt; }
-      b.life -= dt; if (bounce(this.world, b.pos, b.vel, b.w, dt, 0.012)) { if (b.tink) { b.tink = false; this.onTink(b.pos); } if (b.vel.lengthSq() < 0.08) { b.vel.set(0, 0, 0); b.w.set(0, 0, 0); } }
-      tumble(b.q, b.w, dt); this.bitMeshes[b.kind]!.setMatrixAt(i, m.compose(b.pos, b.q, step.copy(b.size).multiplyScalar(Math.max(0, Math.min(1, b.life * 3)))));
+      if (!b.still) { b.life -= dt; if (bounce(this.world, b.pos, b.vel, b.w, dt, 0.012)) { if (b.tink) { b.tink = false; this.onTink(b.pos); } if (b.vel.lengthSq() < 0.08) { b.vel.set(0, 0, 0); b.w.set(0, 0, 0); b.still = true; } } tumble(b.q, b.w, dt); }
+      this.bitMeshes[b.kind]!.setMatrixAt(i, m.compose(b.pos, b.q, step.copy(b.size).multiplyScalar(Math.max(0, Math.min(1, b.life * 3)))));
     }
     if (this.chunks.update(dt)) moved = true;
     if (moved) for (const k of this.bitMeshes) k.instanceMatrix.needsUpdate = true;

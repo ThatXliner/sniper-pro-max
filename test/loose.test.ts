@@ -1,0 +1,85 @@
+import { expect, setDefaultTimeout, test } from "bun:test";
+import * as THREE from "three";
+import type { Audio } from "../src/engine/audio";
+import cues from "../src/engine/cues.json";
+import { Collision } from "../src/engine/world";
+import { noTags, type Actor } from "../src/game/actor";
+import { Bullets } from "../src/game/bullets";
+import { GUNS, type Settings } from "../src/game/config";
+import type { Fx } from "../src/game/fx";
+import { LooseThings } from "../src/game/loose";
+import { Reel } from "../src/game/reel";
+import { FLAG, pack, read, unpack, type Me } from "../src/game/tape";
+import { buildKit, loadMap } from "../src/world/build";
+import { Kit, type LooseKind } from "../src/world/kit";
+import { LOOSE, loose } from "../src/world/parts/loose";
+import { place } from "../src/world/parts/plan";
+import { clod, crest } from "../src/world/maps/thinice/snow";
+import { luck } from "../src/world/parts/hand";
+
+setDefaultTimeout(60_000);
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), gun = GUNS.find((g) => g.id === "barrett")!;
+/** A wall to the north with a row of little things hung on it four metres up, over a floor. */
+const row = (kind: LooseKind | keyof typeof LOOSE = "icicle", n = 5, gap = 0.6) => { const k = new Kit(); k.slab("concrete", -9, 9, -0.2, 0, -9, 9); k.slab("concrete", -9, 9, 0, 6, -1, 0); for (let i = 0; i < n; i++) loose(k, kind, (g) => g.box("wood", (i - (n - 1) / 2) * gap, 4, 0.15, 0.1, 0.4, 0.1, { bevel: 0 })); return k; };
+/** A roof sloping south from a ridge at z 0, its eaves three metres up at z 3, with six lumps of snow side by side on its lower half. */
+const roof = () => { const k = new Kit(); k.slab("concrete", -9, 9, -0.2, 0, -9, 9); for (let i = 0; i < 6; i++) clod(k, (u, v) => [i - 3 + u, 4 - v, 2 + v], () => 0.12, 0.9); return k; };
+const open = (k = row(), heard: string[] = []) => new LooseThings(k.looseThings, new Collision(k.soup), null, ([cue]) => heard.push(cue));
+const run = (l: LooseThings, secs: number, hz = 60) => { for (let i = 0; i < Math.round(secs * hz); i++) l.update(1 / hz); };
+const off = (l: LooseThings) => l.list.map((_, i) => i).filter((i) => !l.whole(i));
+const spot = (l: LooseThings, i: number) => { const p = V(0, 0, 0), s = l.pose(i, p, new THREE.Quaternion()); return { p, ...s }; };
+const rows = (l: LooseThings) => l.list.map((_, i) => { const { p, size, heap } = spot(l, i); return [l.whole(i), size, heap, ...p.toArray().map((v) => Math.round(v * 1e3) / 1e3)]; });
+const poke = (l: LooseThings, x: number, y = 4.2, push = 0.3) => { const t = l.meet(V(x, y, 5), V(0, 0, -1), 9); if (t) l.strike(t.i, t.point, V(0, 0, -push)); return t; };
+
+test("a round knocks it off and goes on to be stopped where it always was, and leaves no mark hanging where it was", () => {
+  const k = row(), l = open(k), marks: THREE.Vector3[] = [], me = { id: 1, human: true, team: 0, alive: true, pos: V(0, 0, 0) } as unknown as Actor, fx = { impact: (q: THREE.Vector3) => marks.push(q.clone()), whiz() {}, tracer() {}, puff() {}, trail() {} } as unknown as Fx;
+  const shots = (list: LooseThings | null) => { marks.length = 0; const b = new Bullets(new Collision(k.soup), fx, () => [], () => V(0, 999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false, ...(list && { loose: { list, onLoose: (t, d, h) => list.strike(t.i, t.point, d.clone().multiplyScalar(h)) } }) }); b.fire({ origin: V(0, 4.2, 5), muzzle: V(0, 4.2, 5), dir: V(0, 0, -1), speed: gun.velocity, drop: 0, power: gun.power, from: me, gun, slack: 0, tags: noTags(), color: 0 }); for (let i = 0; i < 20; i++) b.update(1 / 60); return marks.map((m) => m.toArray()); };
+  const plain = shots(null); expect(plain.length).toBeGreaterThan(0); expect(l.whole(2)).toBe(true); expect(shots(l)).toEqual(plain); expect(off(l)).toEqual([2]);
+  expect(l.on(V(0, 4.2, 0.2))).toBe(true); expect(l.on(V(0.3, 4.2, 0))).toBe(false);
+});
+test("it falls, lands on what's under it and stays gone, and a new round has it back where it was", () => {
+  const heard: string[] = [], l = open(row(), heard), was = rows(l); poke(l, 0); let y = 9; for (let i = 0; i < 40; i++) { l.update(1 / 60); const s = spot(l, 2); if (s.size) { expect(s.p.y).toBeLessThanOrEqual(y); expect(s.p.y).toBeGreaterThan(-0.05); y = s.p.y; } } expect(y).toBeLessThan(3);
+  run(l, 60); expect(l.moving).toBe(false); expect(l.whole(2)).toBe(false); expect(spot(l, 2).size).toBe(0); expect(l.meet(V(0, 4.2, 5), V(0, 0, -1), 9)).toBeNull(); expect(heard).toEqual(["hit_ice", "icicle_smash"]); expect(off(l)).toEqual([2]);
+  l.clear(); expect(rows(l)).toEqual(was); expect(poke(l, 0)?.i).toBe(2);
+});
+test("every common sort comes to rest, does something to see, and has its sounds", () => {
+  for (const [name, kind] of Object.entries(LOOSE) as [keyof typeof LOOSE, LooseKind][]) {
+    let puffs = 0; const bits: unknown[] = [], k = row(name, 1), l = new LooseThings(k.looseThings, new Collision(k.soup), { emit: () => puffs++, bit: () => bits.push(0) } as unknown as Fx); poke(l, 0); run(l, 12); expect(l.moving).toBe(false); expect(puffs + bits.length + (kind.leaves === "whole" ? 1 : 0)).toBeGreaterThan(0);
+    expect(l.whole(0)).toBe(kind.does === "trickles"); const end = spot(l, 0); expect(end.size > 0).toBe(!!kind.leaves || kind.does === "trickles"); if (kind.leaves) expect(end.p.y).toBeLessThan(0.3);
+    for (const cry of [kind.off, kind.land]) if (cry) expect((cues as string[]).some((c) => c.replace(/\d+$/, "") === cry[0])).toBe(true);
+  }
+});
+test("snow goes down the roof and over its edge into a heap in front, and may take some of the rest with it but not all of it", () => {
+  const l = open(roof()), mid = l.list[2]!; l.strike(2, V(...mid.at), V(0, 0, -0.3)); l.update(0.2); const early = spot(l, 2).p; expect(early.z).toBeGreaterThan(mid.at[2]); expect((early.z - mid.at[2]) / (mid.at[1] - early.y)).toBeCloseTo(1, 1);
+  run(l, 6); const end = spot(l, 2); expect(end.heap).toBe(1); expect(end.p.y).toBeCloseTo(0, 1); expect(end.p.z).toBeGreaterThan(3); expect(l.whole(5)).toBe(true); expect(off(l).every((i) => Math.abs(i - 2) <= 2)).toBe(true);
+});
+test("snow along the top of a wall goes off whichever side it's pushed", () => {
+  for (const way of [1, -1]) { const k = new Kit(); k.slab("concrete", -9, 9, -0.2, 0, -9, 9); k.slab("concrete", -2, 2, 0, 2, -0.2, 0.2); crest(k, luck([0, 2, 0], 1), (t) => [t * 4 - 2, 2, 0], 10, [0, 0, 1], 0.36); const l = open(k); l.strike(1, V(...l.list[1]!.at), V(0, 0, way * 0.3)); run(l, 6); const { p } = spot(l, 1); expect(p.z * way).toBeGreaterThan(0.2); expect(p.y).toBeLessThan(0.1); }
+});
+test("a blast brings down what it can get to and no more than a couple of dozen, and a hard landing only what's right there", () => {
+  const l = open(row("icicle", 60, 0.12)); l.blast(V(0, 4, 2), 0.45, 9, () => false); expect(off(l)).toEqual([]); l.blast(V(0, 4, 2), 0.45, 9, () => true); expect(off(l).length).toBeGreaterThan(8); expect(off(l).length).toBeLessThanOrEqual(24); expect(l.whole(0) && l.whole(59)).toBe(true);
+  const f = open(row("icicle", 60, 0.12)); f.thud(V(0, 0, 0.5)); expect(off(f)).toEqual([]); f.thud(V(0, 3.6, 0.5)); expect(off(f).length).toBeGreaterThan(0); expect(off(f).length).toBeLessThanOrEqual(8);
+  const pots = open(row("pot")); pots.thud(V(0, 3.8, 0.5)); expect(off(pots)).toEqual([]);
+});
+test("two screens told of the same hits show the same thing, however fast they run", () => {
+  const a = open(roof()), b = open(roof()); for (const [l, hz] of [[a, 60], [b, 144]] as const) { l.strike(1, V(-1.5, 3.5, 2.5), V(0, 0, -0.3)); run(l, 1, hz); } expect(rows(a).map((r) => r[0])).toEqual(rows(b).map((r) => r[0])); for (const i of off(a)) expect(spot(a, i).p.distanceTo(spot(b, i).p)).toBeLessThan(0.01); for (const [l, hz] of [[a, 60], [b, 144]] as const) { l.strike(4, V(1.5, 3.5, 2.5), V(0, 0, -0.3)); run(l, 9, hz); } expect(rows(b)).toEqual(rows(a));
+});
+test("it goes along with whatever it's part of, on the mirrored half too, and slides down that roof", () => {
+  for (const flip of [false, true]) {
+    const k = new Kit(); k.slab("concrete", -30, 30, -0.2, 0, -30, 30); let was: number[] = []; place(k, { x: 10, yaw: 1, flip }, () => { clod(k, (u, v) => [u, 4 - v, 2 + v], () => 0.12, 0.9); }); const t = k.looseThings[0]!, mid = new THREE.Box3(); for (const b of t.drawn.values()) for (let i = 0; i < b.pos.length; i += 3) mid.expandByPoint(V(b.pos[i]!, b.pos[i + 1]!, b.pos[i + 2]!)); was = t.at;
+    expect(mid.containsPoint(V(...(was as [number, number, number])))).toBe(true); expect(t.axes[2][1]).toBeLessThan(-0.5); for (const b of t.drawn.values()) for (let i = 0; i < b.pos.length; i += 3) expect(t.axes.every((a, n) => Math.abs(a[0] * (b.pos[i]! - t.at[0]) + a[1] * (b.pos[i + 1]! - t.at[1]) + a[2] * (b.pos[i + 2]! - t.at[2])) <= t.half[n]! + 1e-6)).toBe(true);
+    const l = open(k); l.strike(0, V(...t.at), V(0, 0, 0)); run(l, 6); const { p } = spot(l, 0), out = p.sub(V(...t.at)); expect(out.x * t.axes[2][0] + out.z * t.axes[2][2]).toBeGreaterThan(0.9);
+  }
+});
+test("a clip starts with it up before the hit, shows it go, and one from after it starts with it gone, and the match keeps its own", async () => {
+  const k = roof(), l = open(k), reel = new Reel({} as Audio, { clips: true, tool: "none", name: "" } as Settings, () => []), me = new Proxy({} as Me, { get: (_, n) => (n === "flags" ? FLAG.alive : 0) }); reel.begin("thinice", 7); reel.tape.watch({ loose: l });
+  const play = (secs: number) => { for (let i = 0; i < secs * 60; i++) { reel.tick(1 / 60); l.update(1 / 60); reel.frame(me, [], false); } }; play(4); l.strike(1, V(-1.5, 3.5, 2.5), V(0, 0, -0.3)); play(4); l.blast(V(2.5, 3.5, 5), 0.45, 4, () => true); play(4); const now = reel.tape.now, mine = rows(l);
+  const roll = async (from: number, to: number) => read(await unpack(await pack({ map: "thinice", shape: 7, format: 0, who: "", ...reel.tape.cut(from, to)! }))), whole = await roll(now - 11, now), late = await roll(now - 5, now); expect(whole.roll.pieces[0]!.start.loose).toBeUndefined(); expect(late.roll.pieces[0]!.start.loose!.length).toBeGreaterThan(0);
+  for (const s of [whole, late]) { const q = open(k), first = s.roll.pieces[0]!; let t = first.from; q.load(first.start.loose ?? []); expect(q.whole(1)).toBe(s === whole); for (const e of s.events) { if (!e.op.startsWith("loose.")) continue; q.update(e.t - t); t = e.t; (q as unknown as Record<string, (...a: unknown[]) => void>)[e.op.slice(6)]!(...e.args); } q.update(now - t); run(q, 9); expect(off(q)).toEqual(off(l)); for (const i of off(l)) expect(spot(q, i).p.distanceTo(spot(l, i).p)).toBeLessThan(0.06); }
+  expect(rows(l)).toEqual(mine);
+});
+test("Thin Ice, Cold Halt and Goat Path have theirs, none of it's in the way, and nothing is left hanging when it's all been shot", async () => {
+  for (const [id, least] of [["thinice", 900], ["coldhalt", 800], ["goatpath", 20]] as const) {
+    const k = buildKit(await loadMap(id)), l = new LooseThings(k.looseThings, new Collision(k.soup)); expect(l.list.length).toBeGreaterThanOrEqual(least);
+    l.list.forEach((t, i) => l.shed(i, V(...t.at), V(0.1, 0, 0.1), 0)); run(l, 12, 30); expect(l.moving).toBe(false); const c = new Collision(k.soup); let held = 0; l.list.forEach((_, i) => { const s = spot(l, i); if (!s.size) return; held++; expect(c.cast(s.p.clone().add(V(0, 0.2, 0)), V(0, -1, 0), 0.5)).not.toBeNull(); }); expect(held).toBeGreaterThan(id === "goatpath" ? -1 : 300);
+  }
+});

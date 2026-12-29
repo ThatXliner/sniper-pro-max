@@ -22,6 +22,7 @@ import { Watch, hands } from "./watch";
 import { Fx } from "./fx";
 import { Bells } from "./bells";
 import { Fixtures } from "./fixtures";
+import { LooseThings } from "./loose";
 import { Panes, blown } from "./panes";
 import { Stirs } from "./stirs";
 import { Bottle, SWIG, Swing, blunt, canSwing, smashAfter, swigged } from "./melee";
@@ -233,7 +234,7 @@ export class Game {
     this.world = w; this.audio.sees = (a, b) => w.collision.clear(a, b); this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.vent = new Vent(this.fx); this.tethers = new Tethers(this.fx); this.punch = new Punch(this.fx); if (this.grand) { this.grand.group.removeFromParent(); unload(this.grand.group); this.grand = null; } this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group, this.tethers.group, this.tracker.group); this.tracker.clear(); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
     this.nav = w.nav;
     this.shade ??= new Shade(s, characterOf("blink").visor); this.shades = new Shades(s, characterOf("blink").visor, w.collision); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool, this.shade); this.scene.add(this.gadgets.group, this.shades.group);
-    this.bells = new Bells(w.belfry.list, (b, i, loud) => this.peal(b, i, loud)); this.panes = new Panes(w.glazing.list, w.collision, this.fx, (cue, at, gain) => { if (cue === "pane_break" || at.distanceTo(this.ear) < 30) this.audio.play(cue, { at, gain: cue === "pane_break" ? 1.6 * gain : gain, vary: 0.05 }); }); this.fx.loose = (p) => this.bells.on(p) || this.panes.on(p);
+    this.bells = new Bells(w.belfry.list, (b, i, loud) => this.peal(b, i, loud)); this.panes = new Panes(w.glazing.list, w.collision, this.fx, (cue, at, gain) => { if (cue === "pane_break" || at.distanceTo(this.ear) < 30) this.audio.play(cue, { at, gain: cue === "pane_break" ? 1.6 * gain : gain, vary: 0.05 }); }); this.loose = new LooseThings(w.looseDrawn.list, w.collision, this.fx, ([cue, gain, rate = 1], at) => { if (at.distanceTo(this.ear) < 45) this.audio.play(cue, { at, gain, rate, vary: 0.12 }); }); this.fx.loose = (p) => this.bells.on(p) || this.panes.on(p) || this.loose.on(p);
     this.fixtures = new Fixtures(w.fittings.board, this.fx, (cue, at, gain) => { if (at.distanceTo(this.ear) < 40) this.audio.play(cue, { at, gain, vary: 0.06 }); });
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
     for (let i = 0; i < 17; i++) { const r = new Rig(s); this.rigs.push(r); this.suit(r, "plain"); r.setVisible(false); this.scene.add(r.root, r.gun, r.palm); }
@@ -271,7 +272,7 @@ export class Game {
   private suit(r: Rig, kit: Kit) { const foe = this.rigs.indexOf(r) < 9, u = this.world!.def.uniform; dressActor(r.root, foe ? u.enemy : u.friend, foe ? 0xff1f52 : 0x2fd0ff, "actor", undefined, kit); this.reel.tape.suit(r, kit); }
   /** Puts what a body carries into its hands, once the model is here. */
   private async arm(b: Bot) { const h = b.held, m = await heldModel(h); if (b.held === h && this.squad.bots.includes(b)) { b.rig.take(m); this.reel.tape.arm(b.rig, h); } }
-  private bells!: Bells; private panes!: Panes; private stirs = new Stirs(); private fixtures!: Fixtures;
+  private bells!: Bells; private panes!: Panes; private stirs = new Stirs(); private fixtures!: Fixtures; private loose!: LooseThings;
   /** Something goes through a pane. In a live game the glass goes when whoever did it says so, bots by way of the server, so it's whole or broken for everybody. The cans behind it are only for show, and each screen shakes its own. */
   /** Everybody moves the cloth and the plants they run past. */
   private stir(dt: number) { this.stirs.update(dt); const { self, stirs } = this; stirs.follow(self.id, self.pos, self.vel, self.alive); for (const b of this.squad.bots) stirs.follow(b.id, b.pos, b.vel, b.alive); }
@@ -314,13 +315,13 @@ export class Game {
 
   start() {
     this.kept?.(); this.wrap(); this.land(); const live = this.live, s = this.settings, w = this.world!, skill = this.warm ? DIFFICULTY.normal : this.skill; this.trained = this.level; this.killcam.ready(w); this.diedAt = null; this.watch?.end(); this.watch = this.mode === "watch" ? new Watch() : null; this.hud.watch(null); /* bots that stand still for you aren't highlights */ this.reel.begin(w.def.id, w.stamp, !practice(this.mode)); this.shutBox();
-    this.score = new Score(practice(this.mode) || this.warm); this.you = this.them = 0; this.clock = 0; this.hud.reset(); this.killer = this.nemesis = null; this.marks.clear(); this.pinged = -9; this.fizz.clear(); this.lit.clear(); this.mess.clear(); this.tethers.clear(); this.punch.clear(); this.thump.still(); this.bite.still(); this.powder.clear(); this.bells.clear(); this.panes.clear(); this.stirs.clear(); this.fixtures.clear(); this.pipe.smoke.forEach((q) => (q.w = 0));
+    this.score = new Score(practice(this.mode) || this.warm); this.you = this.them = 0; this.clock = 0; this.hud.reset(); this.killer = this.nemesis = null; this.marks.clear(); this.pinged = -9; this.fizz.clear(); this.lit.clear(); this.mess.clear(); this.tethers.clear(); this.punch.clear(); this.thump.still(); this.bite.still(); this.powder.clear(); this.bells.clear(); this.panes.clear(); this.stirs.clear(); this.fixtures.clear(); this.loose.clear(); this.pipe.smoke.forEach((q) => (q.w = 0));
     this.scene.remove(this.gadgets.group); unload(this.gadgets.group); this.gadgets.still(); this.shades.off(); Object.assign(screen, { blink: 0, veil: null }); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, s.tool, this.shade); this.scene.add(this.gadgets.group); this.gadgets.onEvent = (e, at) => this.onGadget(e, at); this.gadgets.onBlast = (k, at, cooked) => this.onBlast(k, at, cooked); this.gadgets.onStep = (from) => this.squad.dropDecoy(this.self, from); this.back = null; this.deaf = 0;
     // a wall's parts all melt on the same frame, and that is one sound
     this.gadgets.onBroke = (key, i, at, shot) => { if (shot) { this.audio.play("wall_break", { at, gain: 1.5 }); this.reel.tape.note("crack", key, i); } else if (key !== this.thawed) { this.thawed = key; this.audio.play("wall_melt", { at, gain: 0.8 }); } };
     this.gadgets.bodies = () => [this.self, ...this.squad.bots];
     if (live) { this.gadgets.id = live.id; this.gadgets.side = (key) => live.sideOf(owner(key)); this.gadgets.onThrow = (n, k, p, v) => live.nade(n, k, p, v); this.gadgets.onBurst = (n, k, at, c) => live.burst(n, k, at, c); this.gadgets.onWall = (n, at, yaw) => live.wall(n, at, yaw); }
-    this.reel.tape.watch({ fx: this.fx, mess: this.mess, powder: this.powder, gadgets: this.gadgets, vm: this.vm, punch: this.punch, bells: this.bells, panes: this.panes, stirs: this.stirs, fixtures: this.fixtures });
+    this.reel.tape.watch({ fx: this.fx, mess: this.mess, powder: this.powder, gadgets: this.gadgets, vm: this.vm, punch: this.punch, bells: this.bells, panes: this.panes, stirs: this.stirs, fixtures: this.fixtures, loose: this.loose });
     this.rigs.forEach((r) => r.setVisible(false));
     this.self = new Self(this.player, (h) => this.onHurt(h), live?.id); const room = live?.rules; if (room) this.self.strike = (h) => strike(room, h.zone, h.weapon, h.damage); this.wait = new Respawn(this.atEase ? PRACTICE : room?.respawn);
     this.bullets = new Bullets(w.collision, this.fx, () => [this.self, ...this.squad.bots], () => this.lens, {
@@ -334,6 +335,7 @@ export class Game {
       // everybody's rounds land here as they did on the screen that fired them, so every screen rings the same bells without being told
       bells: { list: this.bells, onBell: (m, dir, hard) => { this.bells.strike(m.i, m.point, dir.clone().multiplyScalar(hard)); this.fixtures.jolt(this.hangs(m.i), m.point, m.normal); } },
       fixtures: this.fixtures,
+      loose: { list: this.loose, onLoose: (t, dir, hard) => this.loose.strike(t.i, t.point, dir.clone().multiplyScalar(hard)) },
       panes: { list: this.panes.list, onPane: (c, dir, hard, from) => this.glass(c.i, c.point, dir.clone().multiplyScalar(hard), from === this.self) },
     });
     const hooks: SquadHooks = {
@@ -416,7 +418,7 @@ export class Game {
       away: () => { if (this.phase === "playing" && this.self.alive) this.spawn(); },
       over: () => { if (this.phase === "playing" || this.phase === "paused") { this.standing(); this.finish(); } },
       lobby: () => { this.toMenu(true); },
-      round0: () => { this.panes.clear(); this.stirs.clear(); this.fixtures.clear(); this.onScore(this.score); this.score = new Score(); this.pinged = -9; if (this.phase === "playing") setTimeout(() => this.facing()); },
+      round0: () => { this.panes.clear(); this.stirs.clear(); this.fixtures.clear(); this.loose.clear(); this.onScore(this.score); this.score = new Score(); this.pinged = -9; if (this.phase === "playing") setTimeout(() => this.facing()); },
       ping: () => { this.pinged = this.now; const foe = this.squad.enemies.find((e) => e.alive); if (this.phase === "playing" && foe) this.hud.runText(`All quiet. ${foe.name} is ${this.where(foe.pos)}, and sees you too.`); },
       link: (up) => this.hud.runText(up ? "Back in the match." : "Lost the connection. Trying to get back in."),
       lost: (why) => { this.live = null; if (this.phase !== "menu") this.toMenu(); document.exitPointerLock?.(); this.onLost(why); },
@@ -582,7 +584,7 @@ export class Game {
   private teach(lines: string[] | null) { this.gliderTip = !!lines; this.hud.tip(lines ?? []); }
   private onMove(e: string, p: number) {
     const a = this.audio; this.hear({ kind: "move", e: e as MoveEvent, power: p }); this.live?.cue(e as MoveEvent);
-    if (e === "land") { this.reel.land(); if (this.gliderTip) this.teach(null); } if (e === "step") { const heft = this.heft; a.play("step", { gain: (0.4 + 0.5 * p) * (1 + 0.4 * heft), vary: 0.08 }); if (p > 0.8 || heft) a.play("rustle", { gain: 0.8 + 0.5 * heft, vary: 0.12 }); } else if (e === "land") { a.play("land", { gain: 0.35 + p }); this.vm.jolt(-0.5 - p); this.shake += p * 0.3; if (p > 0.4) this.fx.puff(this.player.pos, 0xd9c4a5, 8, 1.6, 0.2); }
+    if (e === "land") { this.reel.land(); if (p > 0.4) this.loose.thud(this.player.pos); if (this.gliderTip) this.teach(null); } if (e === "step") { const heft = this.heft; a.play("step", { gain: (0.4 + 0.5 * p) * (1 + 0.4 * heft), vary: 0.08 }); if (p > 0.8 || heft) a.play("rustle", { gain: 0.8 + 0.5 * heft, vary: 0.12 }); } else if (e === "land") { a.play("land", { gain: 0.35 + p }); this.vm.jolt(-0.5 - p); this.shake += p * 0.3; if (p > 0.4) this.fx.puff(this.player.pos, 0xd9c4a5, 8, 1.6, 0.2); }
     else if (e === "slide") { a.play("slide", { gain: 1.1 * p + 0.3 }); this.fx.puff(this.player.pos, 0xd9c4a5, 10, 1.8, 0.3); } else if (e === "tuck") { a.play("dive", { rate: 1.12 }); this.fovKick = Math.max(this.fovKick, 5); } else if (e === "double") a.play("dive", { rate: 1.25 }); else if (e === "wall") a.play("land", { gain: 0.5 }); else if (e === "walljump") this.reel.hop(p > 0); else if (e === "glide" || e === "drop") { learn(e); if (this.gliderTip) this.teach(null); } else if (e === "unhook") { this.vented(p); this.live?.unhook(p); } else if (e === "hook") { if (this.player.move.at === "hook") this.live?.hook(this.player.move.to); } else if (e === "blink") { /* gadget sounds cover this */ } else a.play(e);
   }
   /** Let go of the rope with `k` of a full throw left in it: the harness vents, as loud and as big as the throw, and the view punches out with it as far as the shake setting allows. */
@@ -632,7 +634,7 @@ export class Game {
   private wrap() { if (this.coda <= 0) return; this.coda = 0; this.reel.rest(true); this.clearField(); }
   /** The last kill falls and the smoke clears behind the results, so the clip of it has an ending. Nobody can hurt you any more. */
   private codaFrame(dt: number) {
-    this.coda -= dt; this.self.alive = false; const r = this.rifle, p = this.player, scoped = picture(r) && screen.scope > 0.55; this.camera(dt, this.ads * this.ads * (3 - 2 * this.ads), r); this.powder.update(dt); this.squad.update(dt); this.bullets.update(dt); this.bells.update(dt); this.panes.update(dt); this.stir(dt); this.fixtures.update(dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt);
+    this.coda -= dt; this.self.alive = false; const r = this.rifle, p = this.player, scoped = picture(r) && screen.scope > 0.55; this.camera(dt, this.ads * this.ads * (3 - 2 * this.ads), r); this.powder.update(dt); this.squad.update(dt); this.bullets.update(dt); this.bells.update(dt); this.panes.update(dt); this.stir(dt); this.fixtures.update(dt); this.loose.update(dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt);
     this.vm.update(dt, this.cam, p, r, this.ads, this.drawn, { x: 0, y: 0 }, false, scoped, this.cant); screen.flash *= Math.exp(-26 * dt); screen.hurt *= Math.exp(-1.7 * dt); this.audio.listen(this.cam.position, this.aimDir()); if (this.coda <= 0) { this.coda = 1; this.wrap(); }
   }
 
@@ -686,7 +688,7 @@ export class Game {
       this.afterCut(k, b, killed, f);
     }
     // the wall it finds is marked once, a little way in, and not at all if it hit someone
-    if (!s.hits && !s.wall && now >= 0.3) { s.wall = true; const w = this.world!.collision.cast(o, f, k.reach * 0.85); const bell = this.bells.meet(o, f, k.reach * 0.85); if (bell) { this.bells.strike(bell.i, bell.point, f.clone().multiplyScalar(blunt(k) ? 0.14 : 0.05)); this.fixtures.jolt(this.hangs(bell.i), bell.point, bell.normal); } const lit = this.fixtures.meet(o, f, Math.min(k.reach * 0.85, (w?.distance ?? 99) + 0.03)); if (lit) this.fixtures.strike(lit.who, lit.point, lit.normal); const pane = this.panes.meet(o, f, k.reach * 0.85); if (pane && (!w || w.distance > pane.distance - 0.02)) this.glass(pane.i, pane.point, f.clone().multiplyScalar(blunt(k) ? 0.18 : 0.08), true); if (w) { const kind = surfaceOf(w.surface).impact; this.fx.impact(w.point, w.normal, kind, 0.4); this.audio.play(`hit_${kind}`, { at: w.point, gain: 0.8, vary: 0.12 }); this.shake += 0.15; } }
+    if (!s.hits && !s.wall && now >= 0.3) { s.wall = true; const w = this.world!.collision.cast(o, f, k.reach * 0.85); const bell = this.bells.meet(o, f, k.reach * 0.85); if (bell) { this.bells.strike(bell.i, bell.point, f.clone().multiplyScalar(blunt(k) ? 0.14 : 0.05)); this.fixtures.jolt(this.hangs(bell.i), bell.point, bell.normal); } const lit = this.fixtures.meet(o, f, Math.min(k.reach * 0.85, (w?.distance ?? 99) + 0.03)); if (lit) this.fixtures.strike(lit.who, lit.point, lit.normal); const off = this.loose.meet(o, f, Math.min(k.reach * 0.85, (w?.distance ?? 9) + 0.02)); if (off) this.loose.strike(off.i, off.point, f.clone().multiplyScalar(0.1)); const pane = this.panes.meet(o, f, k.reach * 0.85); if (pane && (!w || w.distance > pane.distance - 0.02)) this.glass(pane.i, pane.point, f.clone().multiplyScalar(blunt(k) ? 0.18 : 0.08), true); if (w) { const kind = surfaceOf(w.surface).impact; this.fx.impact(w.point, w.normal, kind, 0.4); this.audio.play(`hit_${kind}`, { at: w.point, gain: 0.8, vary: 0.12 }); this.shake += 0.15; } }
   }
   /** What a weapon does to somebody it has just hit, besides the damage. The place for a weapon's own trick. */
   private afterCut(k: Knife, b: Bot, killed: boolean, dir: THREE.Vector3) {
@@ -700,7 +702,7 @@ export class Game {
   /** `whose` it was decides who it hurts: other people's grenades do their damage from their own screens. */
   private onBlast(kind: NadeId, at: THREE.Vector3, cooked: number, whose: "mine" | "friend" | "foe" = "mine") {
     const n = NADES[kind], from = at.clone().add(new THREE.Vector3(0, 0.3, 0)), world = this.world!.collision, eye = this.player.eyePos(), d = at.distanceTo(eye), seen = world.clear(from, eye);
-    if (!this.kept) this.bells.blast(at, BELLS[kind], n.radius * 1.4, (p) => world.clear(from, p));
+    if (!this.kept) for (const it of [this.bells, this.loose]) it.blast(at, BELLS[kind], n.radius * 1.4, (p) => world.clear(from, p));
     if (!this.kept && kind !== "stun") this.fixtures.blast(at, n.radius * 0.6, (p) => world.clear(from, p));
     if (!this.kept) for (const b of blown(this.panes.list, at, BELLS[kind], n.radius * 1.4, (p) => world.clear(from, p))) this.glass(b.i, b.point, b.push, whose === "mine");
     if (!this.kept) this.stirs.blast(at, n.radius * 1.2, BELLS[kind] ? 1 : 0);
@@ -916,7 +918,7 @@ export class Game {
     this.cam.aspect = innerWidth / innerHeight;
     if (this.bench) this.wrap(); if (this.show) { if (this.live && this.phase === "paused") this.squad.update(real); this.show(real); this.input.endFrame(); return; }
     if (this.phase === "over" && this.coda > 0) this.codaFrame(real); else if (this.phase === "menu" || this.phase === "over" || (this.bench && this.phase === "paused")) this.menuFrame(real); else if (this.dismiss(), this.phase === "playing") { if (this.watch) this.watchFrame(real); else this.playFrame(real); } else if (this.live) this.squad.update(real);
-    if ((this.phase === "playing" || this.coda > 0) && !this.watch) this.jot(); this.world!.belfry.show(this.bells); this.world!.glazing.show(this.panes); this.stirs.show(this.cam.position); this.world!.fittings.show(this.fixtures); this.pipe.setFlash(this.fx.flash.position, this.fx.flash.intensity); if (this.watching) this.killcam.draw(this.cam.aspect, this.actors); else this.pipe.render(this.scene, this.cam, this.cam.position); this.hud.root.toggleAttribute("data-killcam", this.watching); this.input.endFrame();
+    if ((this.phase === "playing" || this.coda > 0) && !this.watch) this.jot(); this.world!.belfry.show(this.bells); this.world!.glazing.show(this.panes); this.stirs.show(this.cam.position); this.world!.fittings.show(this.fixtures); this.world!.looseDrawn.show(this.loose); this.pipe.setFlash(this.fx.flash.position, this.fx.flash.intensity); if (this.watching) this.killcam.draw(this.cam.aspect, this.actors); else this.pipe.render(this.scene, this.cam, this.cam.position); this.hud.root.toggleAttribute("data-killcam", this.watching); this.input.endFrame();
   }
   private overKill(markers: Marker[]) { const you = this.watching && this.killcam.you; return you ? { markers: [{ pos: you.pos, alpha: 1, self: true }], markCam: you.cam } : { markers: this.watching ? [] : markers }; }
   /** The kill is playing again, in place of the match. */
@@ -1053,7 +1055,7 @@ export class Game {
   private field(dt: number) {
     this.gadgets.update(dt, this.player, this.vm.offHand); this.powder.update(dt); this.squad.update(dt); this.palms();
     for (const [key, f] of this.fizz) { f.t += dt; fly(this.world!.collision, f.pos, f.vel, dt); if (f.t > 6) this.fizz.delete(key); else if (f.t % 0.24 < 0.12) this.fx.emit({ pos: f.pos.clone().add(new THREE.Vector3(0, 0.08, 0)), color: 0xff2a3c, life: 0.05, size: 0.16 + f.pos.distanceTo(this.ear) * 0.012, glow: 6 }); }
-    this.bullets.update(dt); this.bells.stir(this.self, this.audio.sees!); for (const b of this.squad.bots) this.bells.stir(b, this.audio.sees!); this.bells.update(dt); this.panes.update(dt); this.stir(dt); this.fixtures.update(dt); for (const [who, s] of this.lit) if (!who.alive || this.now > s.until) this.lit.delete(who); else if (!who.human) this.mess.glitter(who as Bot, s.ink, dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.tracker.update(dt, this.cam.position);
+    this.bullets.update(dt); this.bells.stir(this.self, this.audio.sees!); for (const b of this.squad.bots) this.bells.stir(b, this.audio.sees!); this.bells.update(dt); this.panes.update(dt); this.stir(dt); this.fixtures.update(dt); this.loose.update(dt); for (const [who, s] of this.lit) if (!who.alive || this.now > s.until) this.lit.delete(who); else if (!who.human) this.mess.glitter(who as Bot, s.ink, dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.tracker.update(dt, this.cam.position);
   }
   /** One frame of a match you only watch. The bots play it; you pick who to follow and how, or leave that to the auto camera. */
   private watchFrame(dt: number) {

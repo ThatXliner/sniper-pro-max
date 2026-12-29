@@ -40,7 +40,7 @@ function onPlane(f: Face, p: P): V {
 
 function faces(k: Kit) {
   const all: Face[] = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  const batches = [...k.batches, ...[...k.bells, ...k.hung].flatMap((b) => [...b.drawn.body, ...b.drawn.clapper]), ...k.works.flatMap((w) => w.parts.flatMap((p) => [...p.drawn])), ...k.panes.flatMap((p) => [...p.drawn.behind])];
+  const batches = [...k.batches, ...[...k.bells, ...k.hung].flatMap((b) => [...b.drawn.body, ...b.drawn.clapper]), ...k.works.flatMap((w) => w.parts.flatMap((p) => [...p.drawn])), ...k.panes.flatMap((p) => [...p.drawn.behind]), ...k.looseThings.flatMap((t) => [...t.drawn])];
   for (const [s, q] of batches) {
     const def = surfaceOf(s); if (def.decal || def.airy || def.leaf || isWet(s) || s === "lens" || s === "falls" || s === "glass") continue;
     for (let i = 0; i < q.idx.length; i += 3) {
@@ -175,7 +175,7 @@ export const flicker = (def: MapDef, kit?: Kit) => [...overlaps(def, kit)].sort(
 export function measure(kit: Kit) {
   const count = (batches: Iterable<Batch>) => [...batches].reduce((n, b) => n + b.idx.length / 3, 0);
   const drawn = count(kit.batches.values()) + [...kit.bells, ...kit.hung].reduce((n, b) => n + count(b.drawn.body.values()) + count(b.drawn.clapper.values()), 0) + kit.works.reduce((n, w) => n + w.parts.reduce((m, p) => m + count(p.drawn.values()), 0), 0)
-    + kit.panes.reduce((n, p) => n + count(p.drawn.glass.values()) + count(p.drawn.behind.values()), 0);
+    + kit.panes.reduce((n, p) => n + count(p.drawn.glass.values()) + count(p.drawn.behind.values()), 0) + kit.looseThings.reduce((n, t) => n + count(t.drawn.values()), 0);
   return { drawn, soup: kit.soup.solid.length, props: kit.props.length };
 }
 

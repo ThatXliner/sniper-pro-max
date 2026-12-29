@@ -23,7 +23,7 @@ export function luck(p: readonly [number, number, number], salt = 0): Luck {
   return Object.assign((a = 0, b = 1) => a + (b - a) * roll(), { pick: <T>(xs: readonly T[]): T => xs[Math.floor(roll() * xs.length)]!, one: (n: number) => roll() * n < 1 });
 }
 /** Draws what's only looked at. Feet, bullets, the bake, the lamps and the kit's dice never hear of it. A pane in it still breaks, and what hangs in it still swings. */
-export function seen(k: Kit, make: (g: Kit) => void) { const g = new Kit(); g.drawnOnly = true; g.batches = k.batches; g.mirrored = k.mirrored; g.panes = k.panes; g.hung = k.hung; g.works = k.works; g.still = k.still; make(g); }
+export function seen(k: Kit, make: (g: Kit) => void) { const g = new Kit(); g.drawnOnly = true; g.batches = k.batches; g.mirrored = k.mirrored; g.panes = k.panes; g.hung = k.hung; g.works = k.works; g.still = k.still; g.looseThings = k.looseThings; make(g); }
 /** Draws something that glows from heat: a flame, coals, hot iron. A bullet doesn't put it out, the way it does a lamp. */
 export function aglow(k: Kit, draw: () => void) { const was = sizes(k); draw(); for (const [s, b] of k.batches) if (surfaceOf(s).emissive !== undefined) b.col.fill(-1, (was.get(s)?.[0] ?? 0) * 3); }
 /** Keeps `was` for feet, bullets, the bake and the dice, and shows `now` in its place. */

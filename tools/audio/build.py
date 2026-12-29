@@ -443,6 +443,13 @@ for i, (n, user, a, d) in enumerate(((648134, 13481362, .02, 2.4), (155620, 2123
 for i, a in enumerate((3.893, 5.503, 34.103, 43.723), 1): out(f"can_clank{i}", VEND(829239, 367313, a, .24, 120), -19, 80, i=.001, o=.08)
 for i, a in enumerate((45.183, 49.893, 52.293), 1): out(f"can_drop{i}", VEND(829239, 367313, a, .5, 100), -15, 80, i=.001, o=.15)
 for i, a in enumerate((2.993, 7.763, 14.643), 1): out(f"tube_click{i}", VEND(875944, 16682330, a, .13, 400), -24, 64, i=.001, o=.05)
+# things that come off when they're shot, recordings at the speed they were made, all CC0. Snow giving way and coming down (Snow - Collapse and fall) by Vrymaa, with snow thrown on cement (JM_IMPACT_01a and 01c) by Julien_Matthey for the slap as it lands.
+# Icicles knocked off a rock face (Breaking icicles 4) by AugustSandberg, and pottery dropped on concrete (Clay Pottery Drop 'n' Break) by Kinoton
+LOOSE = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "loose"), a, d), lo))
+for i, (a, d) in enumerate(((15.46, .7), (43.32, .6), (52.4, .85)), 1): out(f"snow_slip{i}", LOOSE(775014, 13973196, a, d, 110), -21, 80, i=.02, o=.25)
+for i, (a, d, slap, end) in enumerate(((39.62, 1.1, 167076, .9), (33.6, .8, 167080, .7), (46.32, .7, 167076, .9)), 1): out(f"snow_drop{i}", mix(1.2, (LOOSE(775014, 13973196, a, d, 60), 0, 1), (LOOSE(slap, 1535323, 0, end, 90), 0, .5)), -15, 80, i=.004, o=.3)
+for i, (a, d) in enumerate(((5.12, .4), (7.85, .34), (9.16, .32), (10.62, .4)), 1): out(f"icicle_smash{i}", LOOSE(677718, 1934171, a, d, 250), -20, 80, i=.002, o=.12)
+for i, (a, d) in enumerate(((2.93, .9), (.49, .6), (8.81, .8)), 1): out(f"pot_smash{i}", LOOSE(399080, 2247456, a, d, 90), -14, 96, i=.001, o=.2)
 # the last half-minute: a short zap as the title lands, a tesla coil's discharge crackling under the strikes, a Jacob's ladder's sizzle on top
 zap, coil, rung = (pk(freesound(n, g, u, "electric")) for n, g, u in ((136542, 136, 1206321), (415960, 415, 6668765), (449013, 449, 1036771)))
 out("finale", flt(mix(1.9, (flt(zap, 120), 0, .9), (flt(S(coil, 9.25, 1.7), 150) * lvl(1.7, [0, .03, .9, 1.7], [0, 1, .7, 0]), .04, .8), (flt(S(rung, 1.2, 1.5), 1500) * lvl(1.5, [0, .05, .8, 1.5], [0, 1, .6, 0]), .08, .5)), hi=9000), -21, 112, o=.4)

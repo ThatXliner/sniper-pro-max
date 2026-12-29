@@ -51,6 +51,24 @@ export interface Pane {
   /** what's drawn: the shine on the glass, which goes with it, and everything behind it */ drawn: { glass: Map<SurfaceId, Batch>; behind: Map<SurfaceId, Batch> };
 }
 
+/** A sound: which recording, how loud, and how much faster it plays than it was recorded. */
+export type Cry = readonly [cue: string, gain: number, rate?: number];
+/** One sort of thing that comes off when it's shot, and stays off until the next round. The common ones are in parts/loose.ts. */
+export interface LooseKind {
+  /** `slides` goes down the slope it lies on and over the edge, `drops` falls, `bursts` goes to pieces where it is, and `trickles` stays put and lets something run out of the hole for a while */ does: "slides" | "drops" | "bursts" | "trickles";
+  /** what it breaks into: how many of each, how long one is in metres, and what colour. Glass can be seen through */ bits?: readonly { n: number; size: number; hex: number; glass?: boolean }[];
+  /** the puff that goes with it: how much, and what colour */ dust?: { n: number; hex: number };
+  /** what stays lying where it lands: a low heap, or the thing itself after a hop or two. Nothing unless told otherwise */ leaves?: "heap" | "whole";
+  /** how near another of its sort has to be, in metres, to come along when one goes. Those that do also mind somebody landing hard close by */ shy?: number;
+  /** as it comes off, and as it lands */ off?: Cry; land?: Cry;
+}
+/** Something that comes off when it's shot. It's only a picture: feet, bullets and light go by what's in the soup, whether it's still there or not. */
+export interface LooseThing {
+  kind: LooseKind; /** the middle of the box round it */ at: V3; /** which way the box's sides face: along, up and out, or down the slope for one that slides */ axes: [V3, V3, V3]; /** half its size along each */ half: V3;
+  /** how far its middle slides before there's nothing under it. 0 for one that doesn't */ far: number; /** it's as far to the other side, so it goes whichever way it's pushed */ either?: boolean; /** the model it's drawn with, if it's one of those */ prop?: PropPlacement;
+  /** what's drawn, as it was built */ drawn: Map<SurfaceId, Batch>;
+}
+
 /** A spot a bot can fight from: it hides at `cover` and shoots from `peek`. */
 export interface Post { cover: V3; peek: V3; team?: 0 | 1; crouch?: boolean; marksman?: boolean }
 
@@ -184,6 +202,7 @@ export class Kit {
   /** Every stair and gangway, from the middle of its foot to the middle of its head, so a test can walk them. */
   flights: { foot: V3; head: V3; w: number }[] = [];
   panes: Pane[] = [];
+  looseThings: LooseThing[] = [];
   /** true while drawing something that will be swapped left for right, so writing can be put down backwards and come out readable */
   mirrored = false;
   /** true for a kit whose things are only looked at: feet, bullets and the bake never hear of them */
@@ -210,8 +229,8 @@ export class Kit {
     try { draw(); } finally { this.batches = batches; this.soup = soup; }
   }
   /** How many things that move by themselves there are so far, for `carry`. */
-  get loose() { return { bells: this.bells.length, hung: this.hung.length, works: this.works.length, panes: this.panes.length }; }
-  /** Takes the bells, panes, machines and whatever hangs made since `from` along with whatever else was just drawn and is being moved. */
+  get loose() { return { bells: this.bells.length, hung: this.hung.length, works: this.works.length, panes: this.panes.length, looseThings: this.looseThings.length }; }
+  /** Takes the bells, panes, machines, loose things and whatever hangs made since `from` along with whatever else was just drawn and is being moved. */
   carry(from: Kit["loose"], put: (p: V3) => V3, turn: (p: V3) => V3, o: { flip?: boolean; scale?: number } = {}) {
     const g = o.scale ?? 1, each = (a: number[], f: (p: V3) => V3) => { for (let i = 0; i < a.length; i += 3) { const p = f([a[i]!, a[i + 1]!, a[i + 2]!]); a[i] = p[0]; a[i + 1] = p[1]; a[i + 2] = p[2]; } };
     const drawn = (all: Iterable<Batch>) => { for (const q of all) { each(q.pos, put); each(q.nor, turn); if (o.flip) for (let i = 0; i < q.idx.length; i += 3) [q.idx[i + 1], q.idx[i + 2]] = [q.idx[i + 2]!, q.idx[i + 1]!]; } };
@@ -224,6 +243,7 @@ export class Kit {
       p.at = put(p.at); p.right = turn(p.right); p.up = turn(p.up); p.out = turn(p.out); p.half = [p.half[0] * g, p.half[1] * g]; p.deep *= g; for (const q of p.goods) { q.at = put(q.at); q.up = turn(q.up); q.r *= g; q.high *= g; }
       drawn([...p.drawn.glass.values(), ...p.drawn.behind.values()]);
     }
+    for (const t of this.looseThings.slice(from.looseThings)) { t.at = put(t.at); t.axes = [turn(t.axes[0]), turn(t.axes[1]), turn(t.axes[2])]; t.half = [t.half[0] * g, t.half[1] * g, t.half[2] * g]; t.far *= g; drawn(t.drawn.values()); }
   }
 
   /** Adds a convex polygon with an explicit normal, or one for each corner, and per-vertex uv (metres). */

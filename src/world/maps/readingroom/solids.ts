@@ -9,7 +9,7 @@ const SIDES = [[5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4], [4, 5, 7,
 
 /** A kit that draws nothing, for what feet, bullets and the bake know but the eye doesn't. Most of this room is drawn by hand over plain shapes, and drawing those too, only to throw them away, took a third of the time it takes to build. */
 class Solids extends Kit {
-  constructor(private of: Kit) { super(); this.soup = of.soup; this.props = of.props; this.lamps = of.lamps; this.bells = of.bells; this.panes = of.panes; this.hung = of.hung; this.flights = of.flights; this.mirrored = of.mirrored; }
+  constructor(private of: Kit) { super(); this.soup = of.soup; this.props = of.props; this.lamps = of.lamps; this.bells = of.bells; this.panes = of.panes; this.hung = of.hung; this.looseThings = of.looseThings; this.flights = of.flights; this.mirrored = of.mirrored; }
   override rand(a = 0, b = 1) { return this.of.rand(a, b); }
   override poly(s: SurfaceId, pts: V3[], _n: V3 | V3[], _uv: V2[], tint = 0xffffff, solid = true, soup = true) { if (soup) for (let i = 1; i < pts.length - 1; i++) this.tri(s, pts[0]!, pts[i]!, pts[i + 1]!, linear(tint), solid); }
   override box(s: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, o: BoxOpts = {}) {
