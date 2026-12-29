@@ -1,15 +1,16 @@
 import * as THREE from "three";
-import type { Batch, Work } from "../world/kit";
+import type { Batch, Part, Work } from "../world/kit";
 import type { Light } from "../world/lights";
 import type { SurfaceId } from "../world/surfaces";
 import { Faces, type Skin, type Touch } from "./faces";
 import type { Fx } from "./fx";
+import { stance } from "../engine/fittings";
 
 type Drawn = { pos: ArrayLike<number>; idx: ArrayLike<number> };
 /** Everything on a map that a hit switches off or on: its lights first, then its machines. */
 export interface Board { lights: readonly Light[]; works: readonly Work[]; /** what the lights that stand still are drawn with, and what each that hangs is */ batches: ReadonlyMap<SurfaceId, Drawn>; hung: readonly ReadonlyMap<SurfaceId, Batch>[] }
 /** What it sounds like, how loud, and where. */
-export type Noise = (cue: "tube_click" | "bottle_break" | "can_clank", at: THREE.Vector3, gain: number) => void;
+export type Noise = (cue: "tube_click" | "bottle_break" | "can_clank" | "belt_run", at: THREE.Vector3, gain: number) => void;
 /** A hit on something: where, which way that side faces, and how long ago. */
 export interface Hit { point: THREE.Vector3; out: THREE.Vector3; age: number }
 
@@ -20,6 +21,8 @@ const GOING = [[0, -0.4], [0.07, 0.94], [0.3, 0.25], [0.44, 0.97], [0.62, 0.5], 
 const SPARKS = 5, NOISES = 2;
 /** Metres from a light within which a knock on whatever it hangs in puts it out too: nobody has to thread a bullet up a lampshade. */
 const JOLT = 0.3;
+/** Seconds between two lengths of a machine's hum, which run into each other. */
+const HUM = 3;
 /** Clips keep how things stand as numbers, and this is a light that went long ago. */
 const LONG = 99;
 
@@ -47,6 +50,9 @@ export class Fixtures {
     if (work) { if (work.cue) this.say(work.cue, point, 0.9); return; }
     const now = this.fresh; if (now <= SPARKS) this.spark(point, out, 14); if (now <= NOISES) { this.say("tube_click", point, 1); this.say("bottle_break", point, 0.45); }
   }
+  /** Where a part of a machine has got to, or null while it's where it was built. */
+  where(p: Part) { this.parts ??= new Map(this.board.works.flatMap((w, j) => w.parts.map((q) => [q, j] as const))); const h = this.hits[this.board.lights.length + (this.parts.get(p) ?? NaN)]; return h ? stance(p, h.age) : null; }
+  private parts: Map<Part, number> | null = null;
   /** A knock on the `n`th thing that hangs. Whatever light it has right there goes with it. */
   jolt(n: number, point: THREE.Vector3, out: THREE.Vector3) { for (const i of this.inside.get(n) ?? []) { const { at, r } = this.board.lights[i]!; if (Math.hypot(at[0] - point.x, at[1] - point.y, at[2] - point.z) < r + JOLT) this.strike(i, point, out); } }
   /** A blast puts out the lights near it that it can get to, nearest first. */
@@ -63,6 +69,7 @@ export class Fixtures {
     if (!this.live.size) return; const { lights, works } = this.board; this.turn++;
     for (const i of this.live) {
       const h = this.hits[i]!, was = h.age, work = works[i - lights.length]; h.age += dt; if (!work) { if (was < LAST && h.age >= LAST && this.live.size <= SPARKS) this.spark(h.point, h.out, 6); if (h.age > DYING * 1.2) this.live.delete(i); continue; }
+      if (work.hum && h.age < work.secs - HUM / 2 && Math.ceil(h.age / HUM) > Math.ceil(was / HUM)) this.say(work.hum, h.point, 0.9);
       if (h.age >= work.secs) { this.live.delete(i); if (!work.once) this.hits[i] = null; }
     }
   }

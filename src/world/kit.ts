@@ -31,11 +31,11 @@ export interface Hung extends Omit<Bell, "toll"> {
 
 /**
  * How one part of a machine moves once it has been set going. All of it follows from the seconds since, so it can be put at any moment without playing up to it.
- * `turn` goes round `by` times, and ends as it began if that's a whole number. `slide` moves on by `by` metres `times` over, for a belt that looks the same one slat on. `shift` goes `by` metres and stays there, like what lies on the belt. `press` goes in by `by` metres and comes back out. `run` is only there while the machine runs, and grows from its pivot.
+ * `turn` goes round `by` times, and ends as it began if that's a whole number. `slide` moves on by `by` metres `times` over, for a belt that looks the same one slat on. `shift` goes `by` metres and stays there, like what lies on the belt. `ride` goes `by` metres along a line, bends and all. `press` goes in by `by` metres and comes back out. `run` is only there while the machine runs, and grows from its pivot.
  */
-export interface Part { move: "turn" | "slide" | "shift" | "press" | "run"; pivot: V3; axis: V3; by: number; times: number; /** seconds before it starts, and how long it takes */ wait: number; secs: number; drawn: Map<SurfaceId, Batch> }
+export interface Part { move: "turn" | "slide" | "shift" | "ride" | "press" | "run"; /** the line it rides along, from how far along, and how far the belt under it goes. A line that ends where it began goes round and round */ way?: { line: V3[]; from: number; belt: number }; pivot: V3; axis: V3; by: number; times: number; /** seconds before it starts, and how long it takes */ wait: number; secs: number; drawn: Map<SurfaceId, Batch> }
 /** Something with a switch: a hit on its switch, or on any of it when it has none, sets it going for a while. */
-export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | null }
+export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | null; /** what's heard for as long as it runs */ hum: "belt_run" | null }
 
 /** Something that stands behind a pane and can be knocked over: a can on a shelf. */
 export interface Good {
@@ -55,8 +55,8 @@ export interface Pane {
 export type Cry = readonly [cue: string, gain: number, rate?: number];
 /** One sort of thing that comes off when it's shot, and stays off until the next round. The common ones are in parts/loose.ts. */
 export interface LooseKind {
-  /** `slides` goes down the slope it lies on and over the edge, `drops` falls, `bursts` goes to pieces where it is, and `trickles` stays put and lets something run out of the hole for a while */ does: "slides" | "drops" | "bursts" | "trickles";
-  /** what it breaks into: how many of each, how long one is in metres, and what colour. Glass can be seen through */ bits?: readonly { n: number; size: number; hex: number; glass?: boolean }[];
+  /** `slides` goes down the slope it lies on and over the edge, `drops` falls, `bursts` goes to pieces where it is, `trickles` stays put and lets something run out of the hole for a while, and `rolls` goes off on its wheels the way it was pushed, until it runs out of go, floor or room */ does: "slides" | "drops" | "bursts" | "trickles" | "rolls";
+  /** what it breaks into: how many of each, how long one is in metres, and what colour, which is its own unless told otherwise. Glass can be seen through, and cloth is thin and lies about for a while */ bits?: readonly { n: number; size: number; hex?: number; glass?: boolean; cloth?: boolean }[];
   /** the puff that goes with it: how much, and what colour */ dust?: { n: number; hex: number };
   /** what stays lying where it lands: a low heap, or the thing itself after a hop or two. Nothing unless told otherwise */ leaves?: "heap" | "whole";
   /** how near another of its sort has to be, in metres, to come along when one goes. Those that do also mind somebody landing hard close by */ shy?: number;
@@ -66,7 +66,7 @@ export interface LooseKind {
 export interface LooseThing {
   kind: LooseKind; /** the middle of the box round it */ at: V3; /** which way the box's sides face: along, up and out, or down the slope for one that slides */ axes: [V3, V3, V3]; /** half its size along each */ half: V3;
   /** how far its middle slides before there's nothing under it. 0 for one that doesn't */ far: number; /** it's as far to the other side, so it goes whichever way it's pushed */ either?: boolean; /** the model it's drawn with, if it's one of those */ prop?: PropPlacement;
-  /** what's drawn, as it was built */ drawn: Map<SurfaceId, Batch>;
+  /** what's drawn, as it was built. Nothing for one that a machine moves, since the machine draws it */ drawn: Map<SurfaceId, Batch>; /** the part of a machine it is, so it can be hit wherever that has got to */ on?: Part;
 }
 
 /** A spot a bot can fight from: it hides at `cover` and shoots from `peek`. */
@@ -238,7 +238,7 @@ export class Kit {
       b.at = put(b.at); b.pivot = put(b.pivot); b.outline = b.outline.map(([r, y]) => [r * g, y * g]); if (b.yoke) { const t = turn([b.yoke[0], 0, b.yoke[1]]); b.yoke = [t[0], t[2]]; } if (b.clapper) b.clapper = { pivot: put(b.clapper.pivot), long: b.clapper.long * g };
       drawn([...b.drawn.body.values(), ...b.drawn.clapper.values()]);
     }
-    for (const p of this.works.slice(from.works).flatMap((w) => w.parts)) { p.pivot = put(p.pivot); p.axis = turn(p.axis); if (p.move !== "turn" && p.move !== "run") p.by *= g; drawn(p.drawn.values()); }
+    for (const p of this.works.slice(from.works).flatMap((w) => w.parts)) { p.pivot = put(p.pivot); p.axis = turn(p.axis); if (p.way) p.way = { line: p.way.line.map(put), from: p.way.from * g, belt: p.way.belt * g }; if (p.move !== "turn" && p.move !== "run") p.by *= g; drawn(p.drawn.values()); }
     for (const p of this.panes.slice(from.panes)) {
       p.at = put(p.at); p.right = turn(p.right); p.up = turn(p.up); p.out = turn(p.out); p.half = [p.half[0] * g, p.half[1] * g]; p.deep *= g; for (const q of p.goods) { q.at = put(q.at); q.up = turn(q.up); q.r *= g; q.high *= g; }
       drawn([...p.drawn.glass.values(), ...p.drawn.behind.values()]);
