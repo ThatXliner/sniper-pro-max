@@ -1,6 +1,6 @@
 /**
  * Core physics: one small set of rules for the ground, a slide and the air, so the moves come out of how they meet instead of a rule each.
- * - The ground grips at running speed and lets faster movement coast. Sliding trades grip for momentum, and slopes can carry a slide as fast as normal slide speed.
+ * - The ground grips at running speed and lets faster movement coast while you hold the way you're going. Let go or push back and it grips you to a stop. Sliding trades grip for momentum, and slopes can carry a slide as fast as normal slide speed.
  * - The air only adds speed along your input and up to a cap, so turning through a strafe builds speed.
  * - A slide starts you at slide speed wherever you press it, the air included, so the sooner in a jump the further it carries. Pressed in the air it also tucks you for a low landing, which redirects some of the fall along the ground, with less room to gain as you approach the cap.
  * - A slide turns toward the way you're holding at a fixed rate and skids while it lags behind, so snapping round costs more speed than sweeping round.
@@ -13,7 +13,7 @@ import type * as THREE from "three";
 /** How hard the ground slows you, per second, and the speed under which it stops you as fast as from this. */
 const RUB = 7, STOP = 2.5;
 const LATERAL_GRIP = 6;
-/** Speed lost per second when coasting above sprint speed. */
+/** Speed lost per second when coasting above sprint speed, holding the way you're going. */
 const COAST_DRAG = 2.8;
 /** How many times harder than on your feet the ground holds you when you lie flat. */
 export const PRONE_GRIP = 6;
@@ -30,12 +30,13 @@ export const SLIDE_TURN = 4, SLIDE_SKID = 1.2;
 /** Air acceleration redirects you quickly. The cap along the input limits the speed that redirection can add. */
 export const AIR = 54, AIR_CAP = 0.82, AIR_TOP = 13.95;
 
-/** Slows surplus speed gently, with normal grip at a run and across the direction you're holding. `grip` scales both for a stance that holds you harder. */
+/** Speed above `run` coasts while you hold the way you're going, and drags harder the further your keys turn from it. Let go or push back and it all gets normal grip, which stops you. Grip also pulls you across onto the way you're holding. `grip` scales all of it for a stance that holds you harder. */
 export function rub(vel: THREE.Vector3, wish: THREE.Vector3, run: number, dt: number, grip = 1) {
   const speed = Math.hypot(vel.x, vel.z);
   if (speed < 1e-4) return;
-  const coast = Math.min(dt, Math.max(0, speed - run) / (COAST_DRAG * grip));
-  const s = speed - COAST_DRAG * grip * coast;
+  const along = (vel.x * wish.x + vel.z * wish.z) / speed, drop = (COAST_DRAG * grip) / along;
+  const coast = along > 0 ? Math.min(dt, Math.max(0, speed - run) / drop) : 0;
+  const s = speed - (coast > 0 ? drop * coast : 0);
   const k = Math.max(0, s - Math.max(s, STOP) * RUB * grip * (dt - coast)) / speed;
   vel.x *= k;
   vel.z *= k;
