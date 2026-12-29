@@ -57,6 +57,8 @@ export function billows(k: Kit, make: () => void, free?: (p: V3) => number, what
   const { pos } = b, loose = freed(b); let top = -Infinity; if (!free) for (let i = was + 1; i < pos.length; i += 3) top = Math.max(top, pos[i]!);
   for (let i = was; i < pos.length; i += 3) loose[i / 3] = free ? Math.max(0, free([pos[i]!, pos[i + 1]!, pos[i + 2]!])) : top - pos[i + 1]!;
 }
+/** Builds, and lets the small cloth things it drew, leaves or paper, float: they lie still until somebody runs by within a couple of metres, slide up to `far` metres out of the way, and come back. */
+export function floating(k: Kit, make: () => void, far = 0.6) { const was = k.batches.get("cloth")?.pos.length ?? 0; make(); const b = k.batches.get("cloth"); if (b && b.pos.length > was) freed(b).fill(-far, was / 3); }
 /** Signs may have this many pieces each. */
 export const PIECES = 1024;
 let signs = 0;

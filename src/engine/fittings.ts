@@ -31,7 +31,7 @@ function ground(s: number, secs: number, by: number) {
 /** Where one part of a machine is, `age` seconds after it was set going, or null for where it was built. `lean` is 1 or -1, for what leans whichever way it's pushed. */
 export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, way }: Part, age: number | null, lean = 1): THREE.Matrix4 | null {
   const t = age === null ? 0 : clamp((age - wait) / secs, 0, 1); A.set(...axis);
-  if (move === "run") { const big = age === null ? 0 : Math.min(1, t * secs * 8, (1 - t) * secs * 8); return big === 1 ? null : M.makeTranslation(x, y, z).multiply(N.makeScale(big, big, big)).multiply(N.makeTranslation(-x, -y, -z)); }
+  if (move === "shed") return null; if (move === "run") { const big = age === null ? 0 : Math.min(1, t * secs * 8, (1 - t) * secs * 8); return big === 1 ? null : M.makeTranslation(x, y, z).multiply(N.makeScale(big, big, big)).multiply(N.makeTranslation(-x, -y, -z)); }
   if (move === "sprout") { const big = t % 1 ? Math.max(0, ground(t * secs, secs, by)) : 0, [a, b, c] = axis.map((v) => (Math.abs(v) > 1e-3 ? big : +(big > 0))) as [number, number, number]; return M.makeTranslation(x, y, z).multiply(N.makeScale(a, b, c)).multiply(N.makeTranslation(-x, -y, -z)); }
   const about = (turn: number, up = 0) => M.makeTranslation(x, y + up, z).multiply(N.makeRotationAxis(A, turn)).multiply(N.makeTranslation(-x, -y, -z));
   if (move === "drop") {

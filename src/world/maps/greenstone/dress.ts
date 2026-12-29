@@ -1,6 +1,7 @@
-import type { Kit } from "../../kit";
+import type { Kit, LooseKind } from "../../kit";
 import { on, type Face, type Paint, type V2, type V3 } from "../../parts/forms";
 import { aglow, lathe, luck, type Luck, lump, turned } from "../../parts/hand";
+import { loose, LOOSE } from "../../parts/loose";
 import { rgb } from "../../parts/mesh";
 import { crock, write } from "../../parts/odds";
 import { weeds } from "../../parts/used";
@@ -13,6 +14,10 @@ const tone = (hex: number, f = 1) => { const c = rgb(hex, f); return (p: V3): V3
 /** Paint on stone after a thousand rains: strong in places, nearly gone in others. */
 export const faded = (dye: number, bare: number) => { const d = rgb(dye), b = rgb(bare); return (p: V3): V3 => { const t = Math.max(0, Math.min(1, (grain(p[0] * 1.3 + p[1] * 0.7 + 11, p[2] * 1.3 + p[1] * 1.9) - 0.28) * 3.4)), a = age(p); return [0, 1, 2].map((i) => (b[i]! + (d[i]! - b[i]!) * t) * a[i]!) as V3; }; };
 
+/** Fired clay, which goes to thin pieces that lie about for a while, with a little dust. */
+const CLAY: LooseKind = { ...LOOSE.pot, bits: [{ n: 12, size: 0.085, hex: 0x9a4a2c, cloth: true }, { n: 6, size: 0.05, hex: 0x6e3220, cloth: true }, { n: 14, size: 0.018, hex: 0xa8583a }], dust: { n: 6, hex: 0xc8a888 }, off: ["pot_smash", 0.9, 1.1] };
+/** A pot that stands by itself, and smashes when it's shot. */
+export const jar = (g: Kit, ...o: Parameters<typeof crock> extends [Kit, ...infer R] ? R : never) => loose(g, CLAY, (q) => crock(q, ...o));
 /** The old fret, for the light and the dice of it. */
 export function fretShape(f: Face, u: number, y: number, s: number, m: Paint, turn: 1 | -1 = 1) {
   const p = (a: number, b: number, w: number, h: number) => on(f, m.surf, u + turn * a * s, y + b * s, 0.035, w * s, h * s, 0.09, { tint: m.tint }); p(0, 0, 1, 0.16); p(-0.42, 0.16, 0.16, 0.68); p(0.02, 0.84, 1.04, 0.16); p(0.46, 0.42, 0.16, 0.42); p(0.2, 0.42, 0.4, 0.16); p(0.08, 0.26, 0.16, 0.16);
@@ -88,7 +93,8 @@ const TAU = Math.PI * 2;
 /** Beeswax, burnt down. The flame is only there if somebody has been today. */
 export function candle(g: Kit, p: V3, h: number, lit: boolean, tint = 0xf0e4c4) { lathe(g, "paint", p, [[0.055, 0], [0.026, 0.012], [0.024, h], [0.008, h - 0.006]], { seg: 6, tint }); if (lit) aglow(g, () => lathe(g, "lampAmber", [p[0], p[1] + h, p[2]], [[0.004, 0], [0.012, 0.018], [0, 0.055]], { seg: 5 })); }
 export function cob(g: Kit, p: V3, yaw: number, l: Luck, pitch = Math.PI / 2) { const c = rgb(l.pick([0xe8b83a, 0xe8b83a, 0xd88a2a, 0x7a2a34, 0xf0e4c0])); lathe(g, "paint", p, [[0.014, 0], [0.031, 0.04], [0.027, 0.12], [0, 0.18]], { seg: 5, yaw, pitch, tint: (u, j) => { const f = 0.75 + 0.35 * ((Math.round(u * 5) + j) % 2); return [c[0] * f, c[1] * f, c[2] * f]; } }); lathe(g, "thatch", p, [[0, -0.09], [0.034, 0.05]], { seg: 5, yaw, pitch, tint: 0xc8c08a }); }
-export function basket(g: Kit, p: V3, r: number, h: number, l: Luck) { const c = rgb(l.pick([0xc8a060, 0xb08848, 0xd0b478])), d = rgb(0x7a3a28); lathe(g, "thatch", p, [[r * 0.78, 0], [r, h * 0.45], [r * 1.02, h * 0.62], [r * 0.94, h], [r * 0.86, h * 0.97], [r * 0.7, h * 0.25], [0, h * 0.25]], { seg: 10, yaw: l(0, TAU), tint: (u, j) => { const q = (j === 1 || j === 2) && Math.round(u * 10) % 2 ? d : c, f = j > 4 ? 0.35 : 0.9; return [q[0] * f, q[1] * f, q[2] * f]; } }); }
+/** A basket, which jumps when it's shot and takes along what's in it. */
+export function basket(k: Kit, p: V3, r: number, h: number, l: Luck, full: (g: Kit) => void = () => {}) { loose(k, "basket", (g) => { const c = rgb(l.pick([0xc8a060, 0xb08848, 0xd0b478])), d = rgb(0x7a3a28); lathe(g, "thatch", p, [[r * 0.78, 0], [r, h * 0.45], [r * 1.02, h * 0.62], [r * 0.94, h], [r * 0.86, h * 0.97], [r * 0.7, h * 0.25], [0, h * 0.25]], { seg: 10, yaw: l(0, TAU), tint: (u, j) => { const q = (j === 1 || j === 2) && Math.round(u * 10) % 2 ? d : c, f = j > 4 ? 0.35 : 0.9; return [q[0] * f, q[1] * f, q[2] * f]; } }); full(g); }); }
 /** Reeds woven two ways, with a frayed end. */
 export function mat(g: Kit, at: Board, w: number, h: number, l: Luck) { const a = rgb(l.pick([0xd8bc80, 0xc8a868])), b = rgb(l.pick([0x9a4a34, 0x4a7a64, 0xa88848])), n = Math.max(3, Math.round(w / 0.2)); for (let i = 0; i < n; i++) sheet(g, "thatch", shift(at, 0, 0, (i % 2) * 0.003), -w / 2 + (w * i) / n, -w / 2 + (w * (i + 1)) / n, i % 2 ? 0.01 : 0, h - (i % 2) * 0.01, 1, 1, () => (i % 3 === 1 ? b : a)); }
 /** The stone they ground maize on, with its roller and today's flour. */
@@ -96,7 +102,7 @@ export function metate(g: Kit, p: V3, yaw: number) { const f = turned(p, yaw).pu
 /** The ball they played with: solid rubber, and as heavy as a cat. */
 export function ball(g: Kit, p: V3, r: number, l: Luck) { lump(g, "paint", [p[0], p[1] + r * 0.98, p[2]], [r, r, r], (u, j) => { const f = 0.7 + 0.4 * grain(u * 9, j * 1.3); return [0.05 * f, 0.038 * f, 0.03 * f]; }, { seg: 12, rows: 6, whole: true, yaw: l(0, 6), pitch: 0.4 }); }
 /** An offering shelf: whatever was in the house, set out nicely. `w` is how long the shelf is, along x turned by `yaw`. */
-export function offerings(g: Kit, p: V3, yaw: number, w: number, l: Luck, lit: boolean) { const f = turned(p, yaw).put; for (let u = -w / 2 + 0.1; u < w / 2 - 0.05; ) { const n = l(), z = l(-0.1, 0.1); if (n < 0.45) { const m = l.one(3) ? 3 : 2; for (let i = 0; i < m; i++) candle(g, f([u + i * 0.07, 0, z + (i % 2) * 0.08]), l(0.03, 0.16), lit && l.one(2), l.pick([0xf0e4c4, 0xe8d4a0, 0xc8483a])); u += m * 0.07 + 0.08; } else if (n < 0.62) { cob(g, f([u, 0.03, z - 0.05]), yaw + l(-0.4, 0.4), l); cob(g, f([u + 0.09, 0.03, z - 0.04]), yaw + l(-0.4, 0.4), l); u += 0.22; } else { crock(g, l.pick(["bowl", "jar", "bowl"] as const), f([u + 0.06, 0, z]), l(0.06, 0.1), l(0.07, 0.17), l, { tint: l.pick([0xa8482c, 0xc87a48, 0x7a3a2c, 0xd8b088]), seg: 8 }); u += 0.26; } } }
+export function offerings(g: Kit, p: V3, yaw: number, w: number, l: Luck, lit: boolean) { const f = turned(p, yaw).put; for (let u = -w / 2 + 0.1; u < w / 2 - 0.05; ) { const n = l(), z = l(-0.1, 0.1); if (n < 0.45) { const m = l.one(3) ? 3 : 2; for (let i = 0; i < m; i++) candle(g, f([u + i * 0.07, 0, z + (i % 2) * 0.08]), l(0.03, 0.16), lit && l.one(2), l.pick([0xf0e4c4, 0xe8d4a0, 0xc8483a])); u += m * 0.07 + 0.08; } else if (n < 0.62) { cob(g, f([u, 0.03, z - 0.05]), yaw + l(-0.4, 0.4), l); cob(g, f([u + 0.09, 0.03, z - 0.04]), yaw + l(-0.4, 0.4), l); u += 0.22; } else { jar(g, l.pick(["bowl", "jar", "bowl"] as const), f([u + 0.06, 0, z]), l(0.06, 0.1), l(0.07, 0.17), l, { tint: l.pick([0xa8482c, 0xc87a48, 0x7a3a2c, 0xd8b088]), seg: 8 }); u += 0.26; } } }
 
 /** Lime plaster with a painting on it, what's left of it: a king, and people bringing him things. */
 export function mural(k: Kit, f: Face, u0: number, u1: number, y0: number, y1: number, q: Quarry, from = 0) {
