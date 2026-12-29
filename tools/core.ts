@@ -17,10 +17,10 @@ function floor(tilt = 0) {
 }
 const FLAT = floor();
 
-export function rig(world = FLAT, stamina: "on" | "off" = "on", hz = HZ) {
+export function rig(world = FLAT, hz = HZ) {
   const p = new Player(world), down = new Set<Action>(), hit = new Set<Action>();
   const input = { down, take: (a: Action) => hit.delete(a), axis: (n: Action, q: Action) => Number(down.has(q)) - Number(down.has(n)) } as unknown as Input;
-  p.legs = "flow"; p.paced = stamina === "off";
+  p.legs = "flow";
   p.place(new THREE.Vector3(0, 0, 150), 0, 0);
   const tap = (a: Action) => { hit.add(a); };
   const step = (n = 1) => { for (let i = 0; i < n; i++) p.update(1 / hz, input, 0, 1); };
@@ -60,8 +60,8 @@ type Style = "skilled" | "sloppy" | "forward only" | "strafe, no turning";
  * - forward only: forward held, no turning, jumps buffered.
  * - strafe, no turning: forward and a strafe key, no turning, jumps buffered.
  */
-export function hops(style: Style, seconds = 8, stamina: "on" | "off" = "on") {
-  const { p, down, tap, step } = rig(FLAT, stamina); down.add("forward").add("sprint"); step(HZ); tap("slide"); step(6); tap("jump"); step();
+export function hops(style: Style, seconds = 8) {
+  const { p, down, tap, step } = rig(); down.add("forward").add("sprint"); step(HZ); tap("slide"); step(6); tap("jump"); step();
   const from = p.pos.clone(), at: number[] = []; let side = 1, landed = -1, top = 0, frames = 0, f = 0;
   const heading = (a: number) => new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a));
   const aimAlong = AIR_CAP - AIR * SUB * 1.1;
@@ -87,8 +87,8 @@ export function hops(style: Style, seconds = 8, stamina: "on" | "off" = "on") {
 }
 
 /** Spends stamina as fast as it can for `seconds`: jump, dive near the top, land in the slide that makes, jump out of it, again. Distance covered. */
-export function spend(stamina: "on" | "off", seconds = 10) {
-  const { p, down, tap, step } = rig(FLAT, stamina), z = p.pos.z; down.add("forward").add("sprint"); step(HZ); let t = 0;
+export function spend(seconds = 10) {
+  const { p, down, tap, step } = rig(), z = p.pos.z; down.add("forward").add("sprint"); step(HZ); let t = 0;
   while (t < seconds) { tap("jump"); step(); t += DT; for (let n = 0; p.airborne && n < HZ; n++) { if (n === 12) tap("dive"); if (p.vel.y < 0 && p.pos.y + p.vel.y * 0.06 < 0.05) tap("jump"); step(); t += DT; } step(); t += DT; }
   return z - p.pos.z;
 }
@@ -130,7 +130,7 @@ function land(p: Player, step: (n?: number) => void, max = HZ * 3) { for (let n 
  * press it again `shift` s after touching down (or never, with null), and run `run` s from there before the next jump. Average speed over the ground across `links` jumps.
  */
 export function pfChain(shift: number | null, { slideAt = 0.06, release = 0.35, run = 0.6, links = 6, hz = HZ } = {}) {
-  const { p, down, tap, step } = rig(FLAT, "on", hz), dt = 1 / hz; down.add("forward").add("sprint"); step(hz);
+  const { p, down, tap, step } = rig(FLAT, hz), dt = 1 / hz; down.add("forward").add("sprint"); step(hz);
   const from = p.pos.clone(); let frames = 0; const go = () => { step(); frames++; };
   for (let i = 0; i < links; i++) {
     tap("jump"); go();
@@ -149,8 +149,8 @@ const WALL = (() => { const k = new Kit(); k.slab("cobble", -200, 200, -1, 0, -2
  * Sprint along the wall, jump onto it, run on it `after` s, then press slide, dive, or let go of forward. With stamina "empty" it's all spent at the press. Speed at the press, on touchdown,
  * whether you were off the wall a step after the press and landed in a slide, and metres along the wall from the press to touchdown and to two seconds after the press, holding forward and sprint again once down.
  */
-export function wallOff(how: "slide" | "dive" | "let go", { after = 0.5, stamina = "on" as "on" | "off" | "empty" } = {}) {
-  const { p, down, tap, step } = rig(WALL, stamina === "off" ? "off" : "on"); p.place(new THREE.Vector3(4.48, 0, 150), 0, 0); down.add("forward").add("sprint").add("right"); step(HZ);
+export function wallOff(how: "slide" | "dive" | "let go", { after = 0.5, stamina = "on" as "on" | "empty" } = {}) {
+  const { p, down, tap, step } = rig(WALL); p.place(new THREE.Vector3(4.48, 0, 150), 0, 0); down.add("forward").add("sprint").add("right"); step(HZ);
   tap("jump"); let n = 0; for (; p.move.at !== "wall" && n < HZ; n++) step(); if (p.move.at !== "wall") return null;
   step(Math.round(after * HZ)); if (p.move.at !== "wall") return null;
   if (stamina === "empty") p.stamina = 0;
@@ -300,7 +300,7 @@ if (import.meta.main) {
   { const h = hops("skilled", 20); console.log(`skilled, 20 s: top ${f(h.top)}, avg ${f(h.mean)}`); }
   console.log("\nSpeed gained over one sprint jump, by turn rate (rad/s)");
   for (const rate of [1, 1.5, 2, 2.5, 3, 3.5, 4]) console.log(`${rate.toFixed(1)}  ${carveHop(rate).toFixed(2)}   with forward ${carveHop(rate, true).toFixed(2)}`);
-  console.log(`dive and slide hop for 10 s: stamina on ${f(spend("on"))} m, off ${f(spend("off"))} m`);
+  console.log(`dive and slide hop for 10 s: ${f(spend())} m`);
   console.log("\nDive in the air: peak height by when it's pressed (plain jump first)");
   console.log(`plain ${dive(null).toFixed(2)} | ${[0.05, 0.1, 0.15, 0.2, 0.25, 0.3].map((t) => `${t}s ${dive(t).toFixed(2)}`).join("  ")}`);
   console.log("\nGrapple sling (hook 20 m out, 8 m up, reel 0.5 s, let go with jump)");
@@ -312,7 +312,7 @@ if (import.meta.main) {
   console.log("\nSprint jump, slide pressed in the air: metres by touchdown | a second after the jump");
   console.log(`never ${f(airSlide(null).landed)} | ${[0.03, 0.1, 0.2, 0.3, 0.4].map((t) => { const a = airSlide(t); return `${t}s ${f(a.landed)}|${f(a.second)}`; }).join("  ")}`);
   console.log("\nOff a wall run after 0.5 s: speed at the press → on touchdown (how you land), metres along the wall by touchdown | 2 s after the press");
-  for (const how of ["let go", "slide", "dive"] as const) for (const st of ["on", "off", "empty"] as const) { const w = wallOff(how, { stamina: st }); console.log(`${how.padEnd(6)} stamina ${st.padEnd(3)} ${w ? `${f(w.press)} → ${f(w.landed)} (${w.flat ? "flat" : w.at}), ${f(w.metres)} | ${f(w.second2)} m` : "no wall run"}`); }
+  for (const how of ["let go", "slide", "dive"] as const) for (const st of ["on", "empty"] as const) { const w = wallOff(how, { stamina: st }); console.log(`${how.padEnd(6)} stamina ${st.padEnd(3)} ${w ? `${f(w.press)} → ${f(w.landed)} (${w.flat ? "flat" : w.at}), ${f(w.metres)} | ${f(w.second2)} m` : "no wall run"}`); }
   console.log(`wall run, slide off, jump back on, 24 times: ${[0.2, 0.5, 1].map((t) => { const c = wallChain(t, 24); return `${t} s on it ${f(c.mps)} m/s (${c.ran} runs)`; }).join(", ")}; same hops with no wall ${f(wallChain(0, 24, false).mps)}; PF chain ${f(pfChain(0, { links: 24 }))}`);
   console.log("\nSuper jump, then sprint on landing: metres a second after touchdown, speed then");
   console.log(`${[null, 0, 0.1].map((t) => { const j = superJump(t); return `${t === null ? "no press" : `${t * 1000} ms`} ${f(j.second - j.landed)} m at ${f(j.speed)}`; }).join("  ")}   backwards: ${f(superJump(0, { back: true }).landed)} m along the run by touchdown`);

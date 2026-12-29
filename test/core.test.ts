@@ -5,7 +5,7 @@ import { Kit } from "../src/world/kit";
 import { SLIDE_START, SLIDE_TURN } from "../src/game/core";
 import { SPRINT } from "../src/game/player";
 import { chain } from "../tools/hop";
-import { airSlide, bump, carveHop, circle, coastDown, downhill, hops, pfChain, rig, slide, slideFrom, slideLook, slideTurn, spend, stop, superJump, wallChain, wallOff } from "../tools/core";
+import { airSlide, bump, carveHop, circle, coastDown, downhill, hops, pfChain, rig, slide, slideFrom, slideLook, slideTurn, stop, superJump, wallChain, wallOff } from "../tools/core";
 
 describe("movement", () => {
   test("only contact slows you: the air keeps your speed, a slide rubs a little off, the ground a lot", () => {
@@ -121,7 +121,6 @@ describe("movement", () => {
   test("with no keys held, turning the view during a slide leaves it on its line, so you can aim freely", () => {
     expect(Math.abs(slideLook([], Math.PI / 2).turned)).toBeLessThan(1);
   });
-  test("stamina on moves at least as well as off", () => { expect(spend("on")).toBeGreaterThanOrEqual(spend("off")); });
   test("a dive from a sprint lays you flat and stops you, never throwing you forward, and costs nothing", () => {
     const { p, down, tap, step } = rig(); down.add("forward").add("sprint"); step(60); const was = p.speed, stamina = p.stamina; tap("dive"); step();
     expect(p.airborne).toBe(false); expect(p.prone).toBe(true); expect(p.speed).toBeLessThanOrEqual(was); expect(p.stamina).toBe(stamina);

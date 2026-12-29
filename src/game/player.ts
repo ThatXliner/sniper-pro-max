@@ -89,8 +89,8 @@ export class Player {
   /** where you are in your stride, in radians */ get gait() { return (this.bob / STEP) * Math.PI * 2; }
   eye = 1.62; roll = 0; dip = 0; bob = 0; bobAmp = 0;
   legs: Legs = "classic"; /** how hard the world pulls you down, as a share of normal */ gravity = 1;
-  /** 0 to 1. `tireless` keeps it full. `paced` swaps the bar for a wait: a move empties it and it fills again over as long as the bar would take to pay for that move, so stamina off can never outlast stamina on. */
-  stamina = 1; tireless = false; paced = false; private wait = 1;
+  /** 0 to 1. `tireless` keeps it full. */
+  stamina = 1; tireless = false;
   /** holding jump on the way down slows the fall */
   glider = false; /** an updraft glides you down by itself until you tap jump or touch something */ floating = false; /** jump went down to let go of a glide and hasn't come up yet, so holding it on doesn't glide */ private letGo = false; private gliding = false;
   /** how fast stamina comes back, as a multiple */
@@ -131,8 +131,8 @@ export class Player {
     // under something low you come back ducked, or you'd be shoved out of the floor
     if (this.world.cast(new THREE.Vector3(at.x, at.y + LOW - 0.1, at.z), up, STAND - LOW + 0.1)) { this.height = LOW; this.eye = LOW - 0.16; }
   }
-  private affords(n: number) { return this.tireless || this.stamina >= (this.paced ? 1 : n / this.stout); }
-  private spend(n: number) { if (!this.affords(n)) return false; if (this.tireless) return true; n /= this.stout; if (this.paced) { this.stamina = 0; this.wait = REST + n / REFILL; return true; } this.stamina -= n; this.rest = REST; return true; }
+  private affords(n: number) { return this.tireless || this.stamina >= n / this.stout; }
+  private spend(n: number) { if (!this.affords(n)) return false; if (this.tireless) return true; n /= this.stout; this.stamina -= n; this.rest = REST; return true; }
 
   update(dt: number, inp: Input | null, aiming: number, mobility: number) {
     mobility *= this.haste; this.mob = mobility;
@@ -149,7 +149,7 @@ export class Player {
       // you only get up off the floor: once you've dived you stay flat until you land
       if (this.grounded) this.flat = false;
     }
-    if (this.tireless) this.stamina = 1; else if (this.paced) this.stamina = Math.min(1, this.stamina + dt / this.wait); else if ((this.rest -= dt) <= 0) this.stamina = Math.min(1, this.stamina + REFILL * this.fresh * dt);
+    if (this.tireless) this.stamina = 1; else if ((this.rest -= dt) <= 0) this.stamina = Math.min(1, this.stamina + REFILL * this.fresh * dt);
     if (inp?.take("slide")) this.lowTap(wish, mobility);
     if (inp?.take("dive")) this.dive(wish);
     for (let i = 0; i < steps; i++) this.step(h, wish, fwd, side, sprint, aiming, mobility, !!inp?.down.has("jump"));

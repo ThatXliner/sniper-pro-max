@@ -1074,7 +1074,7 @@ export class Game {
   private playFrame(dt: number) {
     if (this.input.take("fly")) this.takeOff();
     // while you fly your body stays where it is, and nothing you press reaches it
-    const { input: i, player: p, settings: s } = this, alive = this.self.alive, flying = this.fly.busy, live = alive && !flying, { tool } = this.outfit; let r = this.rifle; this.clock += dt; if (this.settle()) return; this.score.seconds += dt; const rush = this.rush; p.stout = rush ? FINAL.stamina : 1; this.gadgets.quick = rush ? FINAL.refill : 1; if (this.squad instanceof Squad) { this.squad.rush = rush; this.squad.paced = !s.stamina; }
+    const { input: i, player: p } = this, alive = this.self.alive, flying = this.fly.busy, live = alive && !flying, { tool } = this.outfit; let r = this.rifle; this.clock += dt; if (this.settle()) return; this.score.seconds += dt; const rush = this.rush; p.stout = rush ? FINAL.stamina : 1; this.gadgets.quick = rush ? FINAL.refill : 1; if (this.squad instanceof Squad) { this.squad.rush = rush; }
     this.thump.update(dt); this.bite.update(dt, this.act.kind === "lunge" ? r.flint!.bayonet.swing : this.knife.swing);
     if (i.take("record")) this.reel.record(); if (i.take("keep")) this.reel.keep();
     if (i.take("loadout")) this.offer(!this.picking); if (live && this.now > this.shutAt) this.offer(false);
@@ -1082,7 +1082,7 @@ export class Game {
     if (live && this.tutorial) for (const a of this.tutorial.keys) if (i.has(a)) this.tutorial.press(a, this.seen(0));
     const { e, speedK } = this.aim(dt, live, r);
     if (alive) {
-      if (live && i.take("tool")) this.gadgets.useTool(p); p.tireless = !!this.sandbox?.set.stamina; p.paced = !s.stamina; p.glider = tool === "updraft"; p.fresh = tool === "none" ? 2 : 1;
+      if (live && i.take("tool")) this.gadgets.useTool(p); p.tireless = !!this.sandbox?.set.stamina; p.glider = tool === "updraft"; p.fresh = tool === "none" ? 2 : 1;
       if (live && p.glider && p.airborne && !p.floating && p.vel.y < -6 && !this.gliderTip && !learned("glide")) this.teach([`Hold ${this.key("jump")} to glide`]);
       p.update(dt, flying || this.gadgets.going ? null : i, this.ads, r.move); this.tutorial?.tick(this.seen(dt), this.secs * this.played);
       if (p.pos.y < this.under) { if (this.sandbox) this.toSpot(); else this.spawn(); } this.sandbox?.track(p);
@@ -1118,7 +1118,7 @@ export class Game {
   }
   /** One frame of a match you only watch. The bots play it; you pick who to follow and how, or leave that to the auto camera. */
   private watchFrame(dt: number) {
-    const { input: i, watch: w, squad: { bots } } = this, k = (a: Action) => `<kbd>${this.key(a)}</kbd>`; if (!w) return; this.clock += dt; if (this.squad instanceof Squad) this.squad.paced = !this.settings.stamina;
+    const { input: i, watch: w, squad: { bots } } = this, k = (a: Action) => `<kbd>${this.key(a)}</kbd>`; if (!w) return; this.clock += dt;
     if (i.take("fly")) this.takeOff();
     // the arrows are the freecam's to steer with while it flies
     const right = i.take("right"), left = i.take("left"), picked = this.fly.on ? 0 : right ? 1 : left ? -1 : 0; if (picked) w.step(bots, picked, this.now); if (i.take("jump")) w.swap(); if (i.take("reload")) w.auto = !w.auto; if (this.fly.on && i.has("jump")) this.takeOff();

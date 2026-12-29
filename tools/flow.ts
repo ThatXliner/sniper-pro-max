@@ -73,7 +73,7 @@ function internals(p: Player) {
 
 function driver(join: Join, hz: number, tireless = false) {
   const fixture = join.fixture ?? "flat";
-  const { p, down, tap, step } = rig(worlds[fixture], "on", hz);
+  const { p, down, tap, step } = rig(worlds[fixture], hz);
   p.tireless = tireless;
   const events: Event[] = [];
   let shooting = false;

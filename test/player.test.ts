@@ -113,19 +113,17 @@ describe("movement", () => {
       expect(go(0.05)).toHaveLength(1);
     });
     // a climb, pressing as each wall comes up: `turn` looks back across the gap after every kick, else you keep facing one wall and get sent back at it
-    const ride = (turn: boolean, bar: "on" | "off") => {
-      const { p, i } = enter(); p.paced = bar === "off"; let kicks = 0, top = 0, wait = 0, low = 1;
+    const ride = (turn: boolean) => {
+      const { p, i } = enter(); let kicks = 0, top = 0, wait = 0, low = 1;
       p.onEvent = (e) => { if (e === "walljump") { kicks++; } };
       press(p, i);
       for (let n = 0; n < 480 && p.airborne; n++) { wait--; if (wait < 0 && 2 - Math.abs(p.pos.x) < 0.7 && p.vel.x * p.pos.x >= 0) { press(p, i); wait = 9; if (turn) p.yaw += Math.PI; else { run(p, i, 0.1); p.vel.x = 8; } } else run(p, i, 1 / 60); top = Math.max(top, p.pos.y); low = Math.min(low, p.stamina); }
       return { kicks, top, low };
     };
-    test("going wall to wall costs no stamina, however long it goes on", () => { const on = ride(true, "on"); expect(on.kicks).toBeGreaterThan(8); expect(on.low).toBe(1); expect(on.top).toBeGreaterThan(8); });
-    test("climbing one wall runs out after a handful of kicks, and stamina off climbs no more than the bar", () => {
-      const on = ride(false, "on"), off = ride(false, "off");
+    test("going wall to wall costs no stamina, however long it goes on", () => { const on = ride(true); expect(on.kicks).toBeGreaterThan(8); expect(on.low).toBe(1); expect(on.top).toBeGreaterThan(8); });
+    test("climbing one wall runs out after a handful of kicks", () => {
+      const on = ride(false);
       expect(on.kicks).toBeGreaterThanOrEqual(4); expect(on.kicks).toBeLessThanOrEqual(7); expect(on.low).toBeLessThan(0.2);
-      expect(off.kicks).toBeLessThanOrEqual(on.kicks); expect(off.top).toBeLessThanOrEqual(on.top + 0.01);
-      for (const turn of [true, false]) { const a = ride(turn, "on"), b = ride(turn, "off"); expect(b.kicks).toBeLessThanOrEqual(a.kicks); expect(b.top).toBeLessThanOrEqual(a.top + 0.01); }
     });
     test("nothing to hop off out in the open", () => { const p = at(0, 0, 40), i = pad(); p.legs = "flow"; let off = 0; p.onEvent = (e) => { if (e === "wall") off++; }; i.down.add("forward").add("sprint"); press(p, i); run(p, i, 0.15); press(p, i); run(p, i, 0.2); expect(off).toBe(0); });
   });
@@ -158,11 +156,6 @@ describe("movement", () => {
     expect(slide(2)).toBeCloseTo(slide(1) / 2, 2);
   });
   test("with endless stamina the bar stays full while you slide and dive", () => { const { p, i } = sprintAt(); p.tireless = true; i.tap("slide"); run(p, i, 0.3); expect(p.stamina).toBe(1); i.tap("jump"); run(p, i, 0.15); i.tap("dive"); run(p, i, 0.5); expect(p.stamina).toBe(1); });
-  test("with stamina off, a move too soon after the last does nothing", () => {
-    const dive = (wait: number) => { const r = at(0, 0, 40), j = pad(), log: string[] = []; r.paced = true; r.legs = "flow"; r.onEvent = (e) => log.push(e); j.down.add("forward").add("sprint"); run(r, j, 0.5); j.tap("jump"); run(r, j, 0.1); j.down.delete("jump"); j.tap("jump"); run(r, j, 1 / 60); j.down.delete("jump"); expect(log).toContain("double"); r.stamina = wait; j.tap("dive"); run(r, j, 0.05); return log.includes("dive"); };
-    expect(dive(0.5)).toBe(false); expect(dive(1)).toBe(true);
-  });
-  test("stamina on always goes at least as far as stamina off, however fast you chain", () => { for (const again of [0.02, 0.1, 0.3, 0.6]) for (const n of [2, 6, 12, 30]) expect(chain(n, 120, "on", again).metres).toBeGreaterThanOrEqual(chain(n, 120, "off", again).metres - 0.01); });
   test("a super jump goes highest when pressed near the top of the jump", () => { const top = (wait: number) => { const { p, i } = sprintAt(); i.tap("jump"); run(p, i, wait); i.down.delete("jump"); i.tap("dive"); let y = 0; run(p, i, 1, () => (y = Math.max(y, p.pos.y))); return y; }; expect(top(0.17)).toBeGreaterThan(top(0.05) + 0.1); });
   test("speed has a ceiling however you chain slides, dives, and hops", () => {
     let top = 0; hopping((q, i, t) => { const n = Math.round(t * 60); if (n % 14 === 0) i.tap("slide"); if (n % 23 === 0) i.tap("dive"); i.down.add("left"); q.yaw += 1.4 / 60; top = Math.max(top, q.speed); }, 12); expect(top).toBeLessThan(16);

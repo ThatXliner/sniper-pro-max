@@ -6,7 +6,7 @@ import { PAGES, say, TABS, type Ctx } from "../src/ui/howto";
 
 const key = (a: Action) => keyName(keysFrom()[a][0]);
 /** Every way the settings can change what the page says. */
-const ctxs: Ctx[] = [false, true].flatMap((stamina) => [false, true].flatMap((toggleAds) => (["classic", "flow"] as Legs[]).flatMap((legs) => CHARACTERS.map((c) => ({ key, legs, stamina, toggleAds, tool: c.tool as Tool })))));
+const ctxs: Ctx[] = [false, true].flatMap((toggleAds) => (["classic", "flow"] as Legs[]).flatMap((legs) => CHARACTERS.map((c) => ({ key, legs, toggleAds, tool: c.tool as Tool }))));
 const lines = (c: Ctx) => TABS.flatMap((t) => PAGES[t.id].flatMap((g) => [g.title, g.note?.(c) ?? "", ...g.entries.flatMap((e) => [e.title, e.text(c)])]));
 
 test("every key a line names is an action that has a key out of the box", () => {
@@ -17,10 +17,6 @@ test("no number appears anywhere, since a rebalance would make it wrong", () => 
 test("the player's own keys are what the page shows", () => {
   const mine = (a: Action) => (a === "jump" ? "Banana" : key(a)), page = PAGES.movement.flatMap((g) => g.entries).find((e) => e.title === "Move and jump")!;
   expect(say(page.text(ctxs[0]!), mine)).toContain("<kbd>Banana</kbd> jumps"); expect(say(page.text(ctxs[0]!), key)).toContain("<kbd>Space</kbd> jumps"); expect(say("{sprint}", () => "none")).toBe("<kbd>none</kbd>");
-});
-test("the stamina setting changes what the page says about stamina", () => {
-  const entry = PAGES.movement.find((g) => g.title === "Stamina")!, on = { ...ctxs[0]!, stamina: true }, off = { ...on, stamina: false };
-  expect(entry.note!(on)).not.toBe(entry.note!(off)); expect(entry.entries[0]!.text(on)).not.toBe(entry.entries[0]!.text(off));
 });
 test("every Flow move is marked, and nothing else is", () => {
   const flow = PAGES.movement.find((g) => g.title === "Flow legs")!;

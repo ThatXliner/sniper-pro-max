@@ -413,7 +413,7 @@ export const rifleOf = (l: Loadout) => GUNS.find((r) => r.id === l.rifle) ?? RIF
 /** How Highlights lists them: the shelf's own order, by date either way, or by name. */
 export const ORDERS = ["best", "new", "old", "name"] as const; export type Order = (typeof ORDERS)[number];
 export interface Settings {
-  /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the sidearm in slot 2, whichever rifle is in slot 1 */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** false turns the stamina bar off */ stamina: boolean; /** ids of the tutorial lessons you've done */ lessons: string[]; /** you've opened the Tutorial page, so its tab stops flashing */ toured: boolean;
+  /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the sidearm in slot 2, whichever rifle is in slot 1 */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** ids of the tutorial lessons you've done */ lessons: string[]; /** you've opened the Tutorial page, so its tab stops flashing */ toured: boolean;
   tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; sandbox: SandboxSetup; /** how good the bots are in a match you watch, apart from the ones you play */ watch: Difficulty; map: string; /** what other people call you */ name: string; /** the code of the private game you play in */ code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; /** use the OS pointer speed and acceleration instead of raw mouse counts; off by default since Chrome adds false jumps to adjusted input */ systemMouse: boolean; /** whether a roll of the wheel or each click of it is one swap or zoom step */ wheel: Wheel; volume: number; music: number; /** how much of the picture is drawn, a level for each control */ graphics: Graphics; /** the game picks the levels itself, by how smoothly it runs. Off once you pick a preset */ auto: boolean; /** the levels you picked with that on, which it leaves alone */ pins: Pins; /** what it found out, by graphics card and screen */ tuned: Record<string, Tuned>;
   /** only the actions this player changed */ keys: Partial<Keys>;
@@ -422,7 +422,7 @@ export interface Settings {
 /** The view everybody starts with, in vertical degrees. Bots see as much as this shows */
 export const VIEW = 80;
 const DEFAULTS: Settings = {
-  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, lessons: [], toured: false, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, watch: "sweaty", map: "souk", name: "", code: "",
+  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, lessons: [], toured: false, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, watch: "sweaty", map: "souk", name: "", code: "",
   sens: 1, scopeSens: 1, view: VIEW, systemMouse: false, wheel: "kinetic", volume: 0.8, music: 0.45, graphics: PRESETS.high, auto: true, pins: {}, tuned: {}, keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, fps: false, shake: 1, speedFx: false, clips: true, order: "best",
 };
 /** Radians turned per mouse count at sensitivity 1. */
@@ -434,9 +434,9 @@ const KEY = "sniper-pro-max";
 const RENAMED: Record<string, string> = { longhaul: "intervention", skipjack: "scout", redwood: "mosin", metronome: "dragunov", doorstop: "barrett" };
 const fuss = (l: Loadout) => Object.keys(l.parts).length + +(l.knife !== "kabar") + +(l.nade !== "frag");
 /** Fills in what's missing and brings old names up to date. */
-function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown; physics?: unknown }): Settings {
-  // before loadouts there was one saved rifle; it becomes the pick. There was once a choice of movement rules too, gone now
-  const { rifle, known: _, physics: __, ...saved } = raw, s: Settings = { ...structuredClone(DEFAULTS), ...saved }, now = (id: string) => RENAMED[id] ?? id;
+function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown; physics?: unknown; stamina?: unknown }): Settings {
+  // before loadouts there was one saved rifle; it becomes the pick. There was once a choice of movement rules too, and a switch to turn the stamina bar off; both are gone now
+  const { rifle, known: _, physics: __, stamina: ___, ...saved } = raw, s: Settings = { ...structuredClone(DEFAULTS), ...saved }, now = (id: string) => RENAMED[id] ?? id;
   s.tool = toolOf(s.tool) ?? DEFAULTS.tool; if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty; if (!LEVELS.includes(s.watch)) s.watch = DEFAULTS.watch; if (!(MODES as readonly string[]).includes(s.mode)) s.mode = DEFAULTS.mode; s.lessons = Array.isArray(s.lessons) ? [...new Set(s.lessons.filter((l) => typeof l === "string"))] : []; if (!ORDERS.includes(s.order)) s.order = DEFAULTS.order; if (!WHEELS.includes(s.wheel)) s.wheel = DEFAULTS.wheel; s.graphics = graphicsFrom(saved.graphics); s.pins = pinsFrom(saved.pins);
   const box: SandboxSetup = { ...DEFAULTS.sandbox, ...saved.sandbox }; s.sandbox = { ...box, bots: Math.min(FIELD, Math.max(0, Math.floor(box.bots) || 0)), level: LEVELS.includes(box.level) ? box.level : DEFAULTS.sandbox.level };
   // a loadout's gun could once be swapped, leaving two of one gun and none of another; the one in use wins, then the one with the most done to it
@@ -461,7 +461,7 @@ export const onSettings = new Set<() => void>();
 export const saveSettings = (s: Settings) => { localStorage.setItem(KEY, JSON.stringify(s)); for (const f of onSettings) f(); };
 
 /** The settings that belong to you and not to the computer, so an account carries them. Picture quality and volume stay behind. */
-const YOURS = ["loadouts", "pick", "second", "tunes", "paints", "stamina", "lessons", "toured", "tool", "legs", "difficulty", "name", "sens", "scopeSens", "view", "keys", "toggleAds", "invertY", "markers", "dot", "shake", "speedFx"] as const;
+const YOURS = ["loadouts", "pick", "second", "tunes", "paints", "lessons", "toured", "tool", "legs", "difficulty", "name", "sens", "scopeSens", "view", "keys", "toggleAds", "invertY", "markers", "dot", "shake", "speedFx"] as const;
 export type Prefs = Pick<Settings, (typeof YOURS)[number]>;
 export const prefsOf = (s: Settings): Prefs => structuredClone(Object.fromEntries(YOURS.map((k) => [k, s[k]]))) as Prefs;
 export const stockPrefs = () => prefsOf(tidy({}));
@@ -472,7 +472,7 @@ export function readPrefs(raw: unknown): Prefs {
 }
 /** What sets two setups apart, in a player's words. Which guns were last out and how good the bots are don't count. */
 export function apart(a: Prefs, b: Prefs): string[] {
-  const parts: [string, (keyof Prefs)[]][] = [["loadouts", ["loadouts", "tunes", "paints"]], ["character", ["tool", "legs"]], ["keys", ["keys"]], ["sensitivity", ["sens", "scopeSens"]], ["name", ["name"]], ["other settings", ["stamina", "view", "toggleAds", "invertY", "markers", "dot", "shake", "speedFx"]]];
+  const parts: [string, (keyof Prefs)[]][] = [["loadouts", ["loadouts", "tunes", "paints"]], ["character", ["tool", "legs"]], ["keys", ["keys"]], ["sensitivity", ["sens", "scopeSens"]], ["name", ["name"]], ["other settings", ["view", "toggleAds", "invertY", "markers", "dot", "shake", "speedFx"]]];
   return parts.filter(([, ks]) => ks.some((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))).map(([what]) => what);
 }
 export function tuned(r: Rifle, tune: Partial<Tune> = {}): Rifle {

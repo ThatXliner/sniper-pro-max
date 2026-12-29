@@ -35,8 +35,8 @@ describe("a dive from a sprint or a slide", () => {
   test("works from a slide", () => {
     const { p, i } = sprinting(); i.tap("slide"); run(p, i, 0.1); expect(p.move.at).toBe("slide"); i.tap("dive"); run(p, i, 0.05); expect(p.prone).toBe(true); expect(p.move.at).toBe("ground"); run(p, i, 0.8); expect(p.speed).toBeLessThan(0.2);
   });
-  test("costs nothing, with stamina on or off", () => {
-    for (const paced of [false, true]) { const { p, i } = sprinting(); p.paced = paced; run(p, i, 0.2); const was = p.stamina; i.tap("dive"); run(p, i, 0.1); expect([paced, p.prone, p.stamina]).toEqual([paced, true, was]); }
+  test("costs nothing", () => {
+    const { p, i } = sprinting(); run(p, i, 0.2); const was = p.stamina; i.tap("dive"); run(p, i, 0.1); expect([p.prone, p.stamina]).toEqual([true, was]);
   });
 });
 
