@@ -125,12 +125,12 @@ export class LooseThings {
 
   update(dt: number) { this.clock += dt; if (!this.live.size) return; this.turn++; for (const i of this.live) this.step(i, this.falls.get(i)!, dt); }
   private step(i: number, f: Fall, dt: number) {
-    const was = f.age; f.age += dt; if (f.age < f.wait) return; const { kind } = this.thing(i)!, first = !f.way; f.way ??= this.route(i, f); const w = f.way, t = f.age - f.wait, before = first ? 0 : was - f.wait, quiet = this.mute;
+    const was = f.age; f.age += dt; if (f.age < f.wait) return; const { kind } = this.thing(i)!, first = !f.way; f.way ??= this.route(i, f); const w = f.way, t = f.age - f.wait, before = first ? 0 : was - f.wait, quiet = this.mute, /** a whole roof of it trails less from each lump */ puffs = kind.runs ? 8 : 20;
     if (first && !quiet) this.leave(i, f);
-    if (kind.does === "spills") { if (!quiet && w.edge && Math.floor(t * 40) > Math.floor(before * 40)) this.run(i, w, t); } else if (kind.does === "trickles") { if (!quiet && kind.dust && Math.floor(t * 40) > Math.floor(before * 40)) this.pour(i, f, t); } else if (kind.does === "slides" && t < w.slide && !quiet && kind.dust && Math.floor(t * 20) > Math.floor(before * 20)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.5, 0.5);
+    if (kind.does === "spills") { if (!quiet && w.edge && Math.floor(t * 40) > Math.floor(before * 40)) this.run(i, w, t); } else if (kind.does === "trickles") { if (!quiet && kind.dust && Math.floor(t * 40) > Math.floor(before * 40)) this.pour(i, f, t); } else if (kind.does === "slides" && t < w.slide && !quiet && kind.dust && Math.floor(t * puffs) > Math.floor(before * puffs)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.5, 0.5);
     if (kind.does === "sheds" && !quiet && t < w.lands && Math.floor(t * 30) > Math.floor(before * 30)) this.cascade(i, t);
     // what will be a heap comes apart as it goes over the edge, and trails after itself
-    if (kind.leaves === "heap" && t >= w.slide && t < w.lands && !quiet) { if (before <= w.slide) this.crumbs(i, this.spot(i, t), 0.9); if (kind.dust && Math.floor(t * 30) > Math.floor(before * 30)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.6, 0.6); }
+    if (kind.leaves === "heap" && t >= w.slide && t < w.lands && !quiet) { if (before <= w.slide) this.crumbs(i, this.spot(i, t), 0.9); if (kind.dust && Math.floor(t * 1.5 * puffs) > Math.floor(before * 1.5 * puffs)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.6, 0.6); }
     if (kind.glints && t < w.lands && !quiet && Math.floor(t * 40) > Math.floor(before * 40)) this.glint(this.spot(i, t, S5), t, kind.glints[(i + Math.floor(t * 40)) % kind.glints.length]!);
     if (kind.does !== "bursts" && kind.does !== "trickles" && kind.does !== "spills" && (!w.roll || w.legs.length || w.roll.tips) && before < w.lands && t >= w.lands && w.rest && !quiet) this.arrive(i, w);
     if (t < w.still) return; this.live.delete(i); if (kind.does === "trickles") this.falls.delete(i); else f.done = true;
