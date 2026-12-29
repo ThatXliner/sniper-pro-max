@@ -5,7 +5,7 @@ import { noTags, segSeg, type Actor, type Hit, type Person } from "./actor";
 import { Credit } from "./credit";
 import type { Bullets } from "./bullets";
 import { choose, drillOf, scoped, type Drill } from "./arsenal";
-import { allows, ruled, strike, type Rules } from "../net/rules";
+import { allows, ruled, strike, LIVE_PHYSICS, type Rules } from "../net/rules";
 import { DIFFICULTY, FINAL, NADES, aims, earshot, blastAt, drawTime, fitted, own, holdover, manual, picture, rapid, unscopes, weaponOf, RIFLES, VIEW, type BotSkill, type Held, type Legs, type NadeId, type Physics, type Rifle } from "./config";
 import { Focus, Past } from "./focus";
 import { AIMED, Recoil, aimed, bracing, kickOf, ledged, scatter, spreadOf, swayOf, swayed, zeroed, type Gait } from "./recoil";
@@ -215,7 +215,7 @@ export class Squad implements Cast {
   /** how much farther apart fights are here than on a map the size of a street, for scoped rifles and for the rest */ private reach: number; private near: number;
   /** what each side knows about where people keep killing it from */ readonly haunts: [Haunts, Haunts]; /** the last half-minute, set by whoever keeps the clock */ rush = false; private rallied = [-99, -99]; private lobbed = [-99, -99]; private cans: { b: Bot; n: number; kind: NadeId; pos: THREE.Vector3; vel: THREE.Vector3; t: number; down: boolean; to: THREE.Vector3; /** who it was meant for */ who?: number }[] = []; private thrown = 0;
   /** the last each side saw or heard of every enemy */ private sights = [new Map<number, Sight>(), new Map<number, Sight>()] as const; /** one of each side firing at a corner while another goes round it */ private duo: [Duo | null, Duo | null] = [null, null];
-  /** what legs like yours know about this map */ private ground: Ground; /** which legs you're playing with, so theirs are never better */ legs: Legs = "classic"; /** and the rules under them */ physics: Physics = "current"; /** stamina is off in this match, so their moves cost a wait as yours do */ paced = false; /** how hard everything is pulled down, as a share of normal, and what a room does to guns and hits */ gravity = 1; private room: Rules | null = null;
+  /** what legs like yours know about this map */ private ground: Ground; /** which legs you're playing with, so theirs are never better */ legs: Legs = "classic"; /** and the rules under them */ physics: Physics = "core"; /** stamina is off in this match, so their moves cost a wait as yours do */ paced = false; /** how hard everything is pulled down, as a share of normal, and what a room does to guns and hits */ gravity = 1; private room: Rules | null = null;
   constructor(private def: MapDef, private world: Collision, private nav: Nav, private skill: BotSkill, private people: () => Person[], private bullets: Bullets, private hooks: SquadHooks, private makeRig: (team: 0 | 1) => Rig, sizes: [number, number], private playing: Playing = "one side", /** levels other than `skill` that a share of them are, as in a lobby of people */ private lobby: readonly { skill: BotSkill; share: number }[] = []) {
     this.reach = def.wide?.reach ?? 1; this.near = Math.sqrt(this.reach); this.haunts = [new Haunts(skill.camp), new Haunts(skill.camp)]; this.ground = new Ground(world, nav, def, below(def));
     for (let i = 0; i < sizes[1]; i++) this.add(1); for (let i = 0; i < sizes[0]; i++) this.add(0);
@@ -237,7 +237,7 @@ export class Squad implements Cast {
   private deal(nerve: number): BotSkill { let n = nerve; for (const { skill, share } of this.lobby) { if (n < share) return own(skill, n / share); n -= share; } return own(this.skill, n / (1 - this.lobby.reduce((t, l) => t + l.share, 0))); }
   private dress(b: Bot) { const r = this.room; if (r) { b.ruled = (g) => ruled(g, r); b.strike = (h) => strike(r, h.zone, h.weapon, h.damage); } }
   /** Plays by a private room's rules from now on. */
-  rule(r: Rules) { this.room = r; this.gravity = r.gravity / 100; this.legs = r.feet === "own" ? "classic" : r.feet; for (const b of this.bots) this.dress(b); }
+  rule(r: Rules) { this.room = r; this.physics = LIVE_PHYSICS; this.gravity = r.gravity / 100; this.legs = r.feet === "own" ? "classic" : r.feet; for (const b of this.bots) this.dress(b); }
   /** Stands one here, facing this way. */
   put(team: 0 | 1, at: THREE.Vector3, yaw: number) { const b = this.add(team); b.home = { at: at.clone(), yaw }; this.spawn(b); animate(b, 0, () => {}); return b; }
   /** Makes them all this good from now on. What they'd worked out about anyone is forgotten. */

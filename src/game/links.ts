@@ -57,7 +57,7 @@ export function* perform(l: Link, p: Player, pad: Pad, look: (yaw: number) => vo
 function reach(p: Player, ux: number, uz: number) { const far = 0.45 + p.speed * 0.1; return [0.5, 1].some((h) => p.world.cast(AT.set(p.pos.x, p.pos.y + h, p.pos.z), ALONG.set(ux, 0, uz), far)); }
 const AT = new THREE.Vector3(), ALONG = new THREE.Vector3();
 /** Tries it for real from a little off to one side, at this speed, with a gun this heavy. Where they end up, or null. */
-export function attempt(world: Collision, l: Link, { aside = 0, speed = 0, skew = 0, weight = 1, flow = l.kind === "double", hz = 60, physics = "current" as Physics } = {}): { at: THREE.Vector3; secs: number; ok: boolean } {
+export function attempt(world: Collision, l: Link, { aside = 0, speed = 0, skew = 0, weight = 1, flow = l.kind === "double", hz = 60, physics = "core" as Physics } = {}): { at: THREE.Vector3; secs: number; ok: boolean } {
   const p = new Player(world), pad = new Pad(), d = new THREE.Vector3().subVectors(l.to, l.from).setY(0).normalize(), yaw = facing(d.x, d.z), dt = 1 / hz; let to = yaw, secs = 0;
   p.legs = flow ? "flow" : "classic"; p.physics = physics; p.place(new THREE.Vector3(l.from.x - d.z * aside, l.from.y + 0.02, l.from.z + d.x * aside), yaw + skew, 0); p.vel.set(d.x * speed, 0, d.z * speed);
   const run = perform(l, p, pad, (y) => (to = y), () => dt); let r = run.next(); for (; !r.done && secs < LATE + 1; r = run.next()) { p.yaw += turned(to - p.yaw) * (1 - Math.exp(-FLICK * dt)); p.update(dt, pad.input, 0, weight); pad.clear(); secs += dt; }

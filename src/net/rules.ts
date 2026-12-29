@@ -1,4 +1,4 @@
-import { KNIVES, LEVELS, NADES, PARTS, RIFLES, SIDEARMS, STOCK, TUNE_RANGE, tuned, type Difficulty, type Rifle, type Tune } from "../game/config";
+import { KNIVES, LEVELS, NADES, PARTS, RIFLES, SIDEARMS, STOCK, TUNE_RANGE, tuned, type Difficulty, type Physics, type Rifle, type Tune } from "../game/config";
 import { CHARACTERS } from "../game/characters";
 import { WAIT } from "../game/respawn";
 
@@ -97,5 +97,7 @@ export function ruled(g: Rifle, r: Rules, own?: Partial<Tune>): Rifle {
 const GUNS = new Set([...RIFLES, ...SIDEARMS].map((g) => g.name));
 /** How much of a hit lands: a headshot-only room ignores a gun's hit anywhere else, and the more health a body has the less any hit is of it. Blasts and blades are no shots. */
 export const strike = (r: Pick<Rules, "headshots" | "health">, zone: string, weapon: string, damage: number) => (r.headshots && zone !== "head" && GUNS.has(weapon) ? 0 : (damage * 100) / r.health);
+/** The rules under everybody's legs in a live match, people's and bots' alike, whatever each picked to play on their own. */
+export const LIVE_PHYSICS: Physics = "core";
 /** The legs everybody has, or undefined when each has their own. */
 export const legsOf = (r: Rules) => (r.feet === "own" ? undefined : r.feet);

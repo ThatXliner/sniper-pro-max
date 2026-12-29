@@ -98,7 +98,7 @@ export class Player {
   /** smoothed presentation values the camera and gun read */
   /** where you are in your stride, in radians */ get gait() { return (this.bob / STEP) * Math.PI * 2; }
   eye = 1.62; roll = 0; dip = 0; bob = 0; bobAmp = 0;
-  legs: Legs = "classic"; /** the rules underneath either legs: today's, or the trial in core.ts */ physics: Physics = "current"; /** how hard the world pulls you down, as a share of normal */ gravity = 1;
+  legs: Legs = "classic"; /** the rules underneath either legs: Core (core.ts), or the old Current */ physics: Physics = "core"; /** how hard the world pulls you down, as a share of normal */ gravity = 1;
   /** 0 to 1. `tireless` keeps it full. `paced` swaps the bar for a wait: a move empties it and it fills again over as long as the bar would take to pay for that move, so stamina off can never outlast stamina on. */
   stamina = 1; tireless = false; paced = false; private wait = 1;
   /** holding jump on the way down slows the fall */

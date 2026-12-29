@@ -296,8 +296,9 @@ const RETOOLED: Record<string, Tool> = { shift: "wall" };
 /** A power by whatever name it was saved or filmed under. */
 export const toolOf = (name: unknown): Tool | null => { const t = RETOOLED[name as string] ?? name; return TOOLS.includes(t as Tool) ? (t as Tool) : null; };
 export type Legs = "classic" | "flow";
-/** The rules underneath either legs: today's, or Core (core.ts), on trial to replace them. */
+/** The rules underneath either legs: Core (core.ts), or Current, the old movement, kept to fall back on. */
 export type Physics = "current" | "core";
+export const PHYSICS: readonly Physics[] = ["core", "current"];
 export type Difficulty = "ducks" | "braindead" | "chill" | "normal" | "sharp" | "sweaty" | "promax";
 /** Something a bot does with its legs on purpose. */
 export type Trick = "link" | "chain" | "slide" | "round" | "hop" | "pop" | "across" | "wall" | /** side to side on its spot while it shoots */ "strafe";
@@ -422,7 +423,7 @@ export interface Settings {
 /** The view everybody starts with, in vertical degrees. Bots see as much as this shows */
 export const VIEW = 80;
 const DEFAULTS: Settings = {
-  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, lessons: [], toured: false, tool: "grapple", legs: "classic", physics: "current", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, watch: "sweaty", map: "souk", name: "", code: "",
+  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, stamina: true, lessons: [], toured: false, tool: "grapple", legs: "classic", physics: "core", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, watch: "sweaty", map: "souk", name: "", code: "",
   sens: 1, scopeSens: 1, view: VIEW, systemMouse: false, wheel: "kinetic", volume: 0.8, music: 0.45, graphics: PRESETS.high, auto: true, tuned: {}, keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, fps: false, shake: 1, speedFx: false, clips: true, order: "best",
 };
 /** Radians turned per mouse count at sensitivity 1. */
@@ -437,7 +438,7 @@ const fuss = (l: Loadout) => Object.keys(l.parts).length + +(l.knife !== "kabar"
 function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown }): Settings {
   // before loadouts there was one saved rifle; it becomes the pick
   const { rifle, known: _, ...saved } = raw, s: Settings = { ...structuredClone(DEFAULTS), ...saved }, now = (id: string) => RENAMED[id] ?? id;
-  s.tool = toolOf(s.tool) ?? DEFAULTS.tool; if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty; if (!LEVELS.includes(s.watch)) s.watch = DEFAULTS.watch; if (!(MODES as readonly string[]).includes(s.mode)) s.mode = DEFAULTS.mode; s.lessons = Array.isArray(s.lessons) ? [...new Set(s.lessons.filter((l) => typeof l === "string"))] : []; if (!ORDERS.includes(s.order)) s.order = DEFAULTS.order; if (!WHEELS.includes(s.wheel)) s.wheel = DEFAULTS.wheel; if (s.physics !== "core") s.physics = DEFAULTS.physics; s.graphics = graphicsFrom(saved.graphics);
+  s.tool = toolOf(s.tool) ?? DEFAULTS.tool; if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty; if (!LEVELS.includes(s.watch)) s.watch = DEFAULTS.watch; if (!(MODES as readonly string[]).includes(s.mode)) s.mode = DEFAULTS.mode; s.lessons = Array.isArray(s.lessons) ? [...new Set(s.lessons.filter((l) => typeof l === "string"))] : []; if (!ORDERS.includes(s.order)) s.order = DEFAULTS.order; if (!WHEELS.includes(s.wheel)) s.wheel = DEFAULTS.wheel; if (!PHYSICS.includes(s.physics)) s.physics = DEFAULTS.physics; s.graphics = graphicsFrom(saved.graphics);
   const box: SandboxSetup = { ...DEFAULTS.sandbox, ...saved.sandbox }; s.sandbox = { ...box, bots: Math.min(FIELD, Math.max(0, Math.floor(box.bots) || 0)), level: LEVELS.includes(box.level) ? box.level : DEFAULTS.sandbox.level };
   // a loadout's gun could once be swapped, leaving two of one gun and none of another; the one in use wins, then the one with the most done to it
   const held = s.loadouts[s.pick], rank = (l: Loadout) => (l === held ? 99 : fuss(l));

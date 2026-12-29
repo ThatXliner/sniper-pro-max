@@ -629,7 +629,7 @@ export class Tutorial {
   /** what a judge says when a try doesn't count, shown unless the lesson's between goes */
   private fail: Fail = (why) => { if (why && this.busy && this.judge !== this.slowJudge) this.tell(why, true); };
   /** the lessons, as they're taught under `physics` */ readonly run: readonly Lesson[];
-  constructor(run: readonly Lesson[], /** the rules your legs follow for the whole run */ readonly physics: Physics = "current") { if (!run.length) throw new Error("a run needs a lesson"); this.run = run.map((l) => under(l, physics)); this.judge = this.part.watch(this.fail); this.ready(); }
+  constructor(run: readonly Lesson[], /** the rules your legs follow for the whole run */ readonly physics: Physics = "core") { if (!run.length) throw new Error("a run needs a lesson"); this.run = run.map((l) => under(l, physics)); this.judge = this.part.watch(this.fail); this.ready(); }
   get lesson() { return this.run[this.at]!; }
   /** the drill you're on, or the whole move once they're done */
   get part(): Drill { const l = this.lesson, d = l.drills?.[this.drill]; return d ?? { name: l.whole ?? l.name, say: l.say, watch: l.watch, beats: l.beats, loop: l.loop, goal: l.goal }; }

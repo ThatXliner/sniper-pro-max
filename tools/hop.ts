@@ -8,7 +8,7 @@ import { Kit } from "../src/world/kit";
 
 /** Presses land about when a person's would: slide TAP seconds into the jump, sprint GETUP after landing, jump AGAIN after that. */
 const TAP = 0.12, GETUP = 0.08, AGAIN = 0.1;
-export function chain(links: number, hz = 120, stamina: "on" | "off" = "on", again = AGAIN, physics: Physics = "current") {
+export function chain(links: number, hz = 120, stamina: "on" | "off" = "on", again = AGAIN, physics: Physics = "core") {
   const k = new Kit(); k.slab("cobble", -60, 60, -1, 0, -200, 60); const p = new Player(new Collision(k.soup)), down = new Set<Action>(), hit = new Set<Action>(), i = { down, take: (a: Action) => hit.delete(a), axis: (n: Action, q: Action) => (down.has(q) ? 1 : 0) - (down.has(n) ? 1 : 0) } as unknown as Input;
   const out: { t: number; speed: number; at: string; stamina: number }[] = [], tops: number[] = []; let t = 0, on = false;
   const go = (s: number) => { for (let n = 0; n < Math.round(s * hz); n++) { p.update(1 / hz, i, 0, 1); if (on) out.push({ t: (t += 1 / hz), speed: p.speed, at: p.move.at, stamina: p.stamina }); } };

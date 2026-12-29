@@ -276,7 +276,7 @@ if (import.meta.main) {
   for (const ph of both) { const s = slide(ph); console.log(`${ph.padEnd(7)} sprint ${f(s.run)}, slide starts ${f(s.start)}, lasts ${s.seconds.toFixed(2)} s over ${f(s.metres)} m`); }
   console.log("Slide turned with forward held: path turn rate °/s in the first 0.1 s, heading and speed lost 0.45 s on, snapped | swept at 200 °/s");
   for (const deg of [45, 90]) for (const ph of both) { const a = slideTurn(ph, deg, null), b = slideTurn(ph, deg, 200); console.log(`${deg}° ${ph.padEnd(7)} snap ${a.rate.toFixed(0)} °/s, ${a.heading.toFixed(0)}°, -${f(a.lost)} | sweep ${b.rate.toFixed(0)} °/s, ${b.heading.toFixed(0)}°, -${f(b.lost)}`); }
-  const c = chain(6); console.log(`current hop.ts chain (sprint, jump, slide-push, land, sprint, again): best link ${f(Math.max(...c.links))}, ${f(c.metres / c.seconds)} average`);
+  const c = chain(6, undefined, undefined, undefined, "current"); console.log(`current hop.ts chain (sprint, jump, slide-push, land, sprint, again): best link ${f(Math.max(...c.links))}, ${f(c.metres / c.seconds)} average`);
   console.log("\nHopping for 8 s after a slide-jump: speed at each second, top, and average over the ground");
   for (const style of ["skilled", "sloppy", "strafe, no turning", "forward only"] as Style[]) for (const ph of both) {
     const h = hops(ph, style); console.log(`${style.padEnd(19)} ${ph.padEnd(7)} ${h.at.map(f).join(" ")}  top ${f(h.top)}  avg ${f(h.mean)}`);

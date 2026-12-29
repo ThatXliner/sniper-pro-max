@@ -166,8 +166,8 @@ describe("under Core, every movement lesson is done by a person's hands, drills,
 
 describe("under Core, the lessons teach Core's moves", () => {
   test("a run under Core gets Core's lessons and a run under Current today's", () => {
-    expect(new Tutorial(runOf(["chain"]), "core").part.name).toBe("Come up running"); expect(new Tutorial(runOf(["chain"])).part.name).toBe("Push");
-    expect(new Tutorial(runOf(["chain"])).physics).toBe("current");
+    expect(new Tutorial(runOf(["chain"])).part.name).toBe("Come up running"); expect(new Tutorial(runOf(["chain"]), "current").part.name).toBe("Push");
+    expect(new Tutorial(runOf(["chain"])).physics).toBe("core");
   });
   test("no Core lesson asks for a push or held jump", () => {
     for (const l of LESSONS.map((x) => under(x, "core"))) for (const part of [l, ...(l.drills ?? [])]) {
@@ -175,7 +175,7 @@ describe("under Core, the lessons teach Core's moves", () => {
       for (const b of part.beats ?? []) expect([l.id, b.name]).not.toEqual([l.id, "Push"]);
     }
   });
-  test("the slide hop's recording is of today's move, so Core doesn't show it", () => { expect(core("chain").demo).toBe(false); expect(core("carve").demo).toBe(true); });
+  test("the slide hop's recording is of Current's move, so Core doesn't show it", () => { expect(core("chain").demo).toBe(false); expect(core("carve").demo).toBe(true); });
   test("its words name the player's own keys and no number a rebalance would change", () => {
     for (const l of LESSONS.map((x) => under(x, "core"))) for (const part of [l, ...(l.drills ?? [])]) {
       const say = part.say((a) => `<kbd>${a}</kbd>`); expect(say + l.blurb + l.name).not.toMatch(/\d/); expect([l.id, part.name, say.length < 220]).toEqual([l.id, part.name, true]);
