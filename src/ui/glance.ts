@@ -27,7 +27,7 @@ const magazine = (n: number) => {
   return svg(Array.from({ length: n }, (_, i) => { const x = left + (i % cols) * w, y = top + Math.floor(i / cols) * tall, a = w * 0.7, b = tall * 0.84; return `<path d="M${x.toFixed(1)} ${(y + b).toFixed(1)}v${(-b * 0.66).toFixed(1)}q0 ${(-b * 0.2).toFixed(1)} ${(a / 2).toFixed(1)} ${(-b * 0.34).toFixed(1)}q${(a / 2).toFixed(1)} ${(b * 0.14).toFixed(1)} ${(a / 2).toFixed(1)} ${(b * 0.34).toFixed(1)}v${(b * 0.66).toFixed(1)}z"/>`; }).join(""));
 };
 const flight = (cm: number) => { const d = Math.min(30, cm * 0.42); return svg(`<path class="soft-line dash" d="M4 13H92"/><path class="line" d="M4 13Q50 13 92 ${(13 + d).toFixed(1)}"/><circle class="hole" cx="92" cy="${(13 + d).toFixed(1)}" r="3"/>`); };
-const hands = (r: Rifle) => { const bar = (y: number, share: number, say: string) => `<text x="2" y="${y}">${say}</text><rect class="soft" x="2" y="${y + 4}" width="92" height="4" rx="2"/><rect x="2" y="${y + 4}" width="${(92 * Math.min(1, share)).toFixed(1)}" height="4" rx="2"/>`; return svg(bar(15, r.ads / 0.42, `Aim ${r.ads.toFixed(2)} s`) + bar(40, r.reload / 4, `Reload ${r.reload.toFixed(1)} s`)); };
+const hands = (r: Rifle) => { const bar = (y: number, share: number, say: string) => `<text x="2" y="${y}">${say}</text><rect class="soft" x="2" y="${y + 4}" width="92" height="4" rx="2"/><rect x="2" y="${y + 4}" width="${(92 * Math.min(1, share)).toFixed(1)}" height="4" rx="2"/>`; return svg(bar(15, r.ads / 0.386, `Aim ${r.ads.toFixed(2)} s`) + bar(40, r.reload / 4, `Reload ${r.reload.toFixed(1)} s`)); };
 
 /** What's on a gun and goes with it, in pictures. Pointing at one says what it is; pressing one takes you to where you change it. */
 export function gear(l: Loadout, go: (at: Bench) => void) {
