@@ -24,7 +24,7 @@ export const FLAG = { alive: 1, hidden: 2, sprint: 4, loaded: 8, lit: 16, warm: 
 
 /** Everything that happens in between, and what each needs told: v a place or a direction, n a number, b yes or no, w a word, a somebody, e a puff of something. */
 const FIRST = {
-  "fx.emit": "e", "fx.impact": "vvwn", "fx.peck": "vvw", "fx.roll": "vv", "fx.bead": "vvnn", "fx.bit": "nvvvn", "fx.headshot": "vvn", "fx.body": "vv", "fx.muzzle": "vvn", "fx.pan": "v", "fx.explode": "vn", "fx.stun": "v", "fx.puff": "vnnnn", "fx.trail": "vvnnnbn",
+  "fx.emit": "e", "fx.laser": "vn", "fx.impact": "vvwn", "fx.peck": "vvw", "fx.roll": "vv", "fx.bead": "vvnn", "fx.bit": "nvvvn", "fx.headshot": "vvn", "fx.body": "vv", "fx.muzzle": "vvn", "fx.pan": "v", "fx.explode": "vn", "fx.stun": "v", "fx.puff": "vnnnn", "fx.trail": "vvnnnbn",
   "mess.splat": "vvna", "mess.mash": "vva", "mess.cough": "wvv", "mess.burst": "vvn", "mess.glitter": "ann", "powder.puff": "vv", "gadgets.cloud": "vn", "vm.kick": "nn", "vm.jolt": "n",
   "rod.at": "nvv", "rod.stick": "nvv", "fly.at": "nwnvv",
   sound: "wnnnnbwbv", dip: "nn", can: "nwvnn", hold: "w", arm: "nw", pin: "w", wear: "w", shot: "vvnnb", hit: "bb", kill: "wwbnvvn",
