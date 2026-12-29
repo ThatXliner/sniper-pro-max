@@ -104,7 +104,7 @@ export function cooler(k: Kit, p: V3, yaw: number, w: number, h: number, d: numb
 export function brush(g: Kit, l: Luck, p: V3, tint: number) { placed(g, p, l(0, 6), () => { bit(g, "wood", 0, 0.012, -0.12, 0.035, 0.022, 0.2, 0xc89a60); bit(g, "enamel", 0, 0.008, 0.01, 0.085, 0.03, 0.06, STEEL); bit(g, "cloth", 0, 0.004, 0.08, 0.08, 0.032, 0.085, tint); }); }
 /** A small tin with its lid off and a run down the side. It's knocked off what it stands on when it's shot, and throws its paint. */
 export function tin(k: Kit, l: Luck, p: V3, tint: number, s = 1) {
-  const r = 0.11 * s, h = 0.2 * s; loose(k, painted("tin", tint), (g) => { lathe(g, "enamel", p, [[r, 0], [r, h], [r * 0.9, h], [r * 0.9, h * 0.82]], { seg: 9, tint: 0xc8c4bc }); lathe(g, "shipPaint", [p[0], p[1] + h * 0.8, p[2]], [[r * 0.92, 0], [0, 0.001]], { seg: 9, tint }); drips(g, l, p, r, h, tint, 3); });
+  const r = 0.11 * s, h = 0.2 * s; loose(k, painted("pail", tint), (g) => { lathe(g, "enamel", p, [[r, 0], [r, h], [r * 0.9, h], [r * 0.9, h * 0.82]], { seg: 9, tint: 0xc8c4bc }); lathe(g, "shipPaint", [p[0], p[1] + h * 0.8, p[2]], [[r * 0.92, 0], [0, 0.001]], { seg: 9, tint }); drips(g, l, p, r, h, tint, 3); });
 }
 /** Paint that ran over the rim of something round, `r` across and `h` high. */
 function drips(g: Kit, l: Luck, p: V3, r: number, h: number, tint: number, n: number) { const a0 = l(0, 6); for (let i = 0; i < n; i++) { const a = a0 + i * l(0.35, 0.6), w = l(0.1, 0.2), long = h * l(0.25, 0.8), P = (q: number, y: number): V3 => [p[0] + Math.sin(q) * (r + 0.004), p[1] + y, p[2] + Math.cos(q) * (r + 0.004)]; flat(g, "shipPaint", [P(a - w, h), P(a - w * 0.45, h - long), P(a + w * 0.45, h - long), P(a + w, h)], tint, false); } }

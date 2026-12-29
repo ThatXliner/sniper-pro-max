@@ -102,7 +102,7 @@ export class Bells {
   /** Something knocks bell `i` at a point. `push` is which way, as long as the knock is hard (see `kick`). A bell already swinging takes it on top. */
   strike(i: number, at: THREE.Vector3, push: THREE.Vector3): void {
     const load = this.list[i] && this.leads(i); if (load !== undefined && load !== i) return this.strike(load, at, push);
-    const bell = this.list[i], s = this.state[i]; if (!bell || !s) return; const hard = push.length(); this.ring(i, loudness(hard)); /* a blast gets to a lot of one wire at once, and that's one knock */ const first = !("sway" in bell && bell.strung) || this.jolt(i, at, push, hard, bell.strung.wire.far ?? FAR); if (first && "sway" in bell && bell.cry && !(s.moving && s.struck < 0.12)) this.noise([bell.cry[0], bell.cry[1] * loudness(hard), bell.cry[2]], at); if (wheelOf(bell)) return this.shove(bell, s, at, push); if (!bell.most) return this.wind(i); if (flag(bell)) { this.stream(bell as Hung, s, push.x, push.z, hard); this.settle(bell, s); s.soft = 0; s.struck = 0; return this.wake(s); }
+    const bell = this.list[i], s = this.state[i]; if (!bell || !s) return; const hard = push.length(); this.ring(i, loudness(hard)); /* a blast gets to a lot of one wire at once, and that's one knock */ const first = !("sway" in bell && bell.strung) || this.pluck(i, bell.strung, at, push, hard); if (first && "sway" in bell && bell.cry && !(s.moving && s.struck < 0.12)) this.noise([bell.cry[0], bell.cry[1] * loudness(hard), bell.cry[2]], at); if (wheelOf(bell)) return this.shove(bell, s, at, push); if (!bell.most) return this.wind(i); if (flag(bell)) { this.stream(bell as Hung, s, push.x, push.z, hard); this.settle(bell, s); s.soft = 0; s.struck = 0; return this.wake(s); }
     // the further from what it hangs on, the more it swings, and off to one side it turns as well
     const [x, y, z] = bell.at, lip = bell.pivot[1] > y ? y : y + bell.outline.at(-1)![1], lever = THREE.MathUtils.clamp((bell.pivot[1] - at.y) / (bell.pivot[1] - lip), 0.2, 1), w = beat(bell), v = (w * lever) / bell.weight, R = bell.outline[0]![0], door = hinged(bell), rocks = "sway" in bell && bell.sway.rocks;
     let vx = push.x * v, vz = push.z * v; if (bell.yoke) { const [ux, uz] = bell.yoke, along = vx * ux + vz * uz; const held = nailed(bell) ? 1 : 0.7; vx -= along * ux * held; vz -= along * uz * held; }
@@ -135,9 +135,9 @@ export class Bells {
   /** Throws a flag up on the side a knock went, however little of it was across the rope. */
   private stream(b: Hung, s: State, x: number, z: number, hard: number) { const [ux, uz] = b.yoke!, v = ((x * uz - z * ux < 0 ? -1 : 1) * hard * beat(b)) / b.weight; s.vx += uz * v; s.vz -= ux * v; }
   /** A round or a blast meets a wire, or something on it. A tight one quivers across itself, sings, and sends some of it on along the one it's tied to. Says whether this is a new one. */
-  private pluck(i: number, { wire }: Strung, at: THREE.Vector3, push: THREE.Vector3, hard: number) {
-    const { taut } = wire; if (!taut) { this.jolt(i, at, push, hard, FAR); return; } const j = this.jolt(i, at, push, hard, taut.far); if (!j) return; const { on } = taut;
-    if (on?.wire.taut) this.send({ ...j, wire: on.wire, at: on.from, hard: hard * TIED, x: j.x * TIED, y: j.y * TIED, z: j.z * TIED, far: on.wire.taut.far, age: (j.at - wire.holds.at(-1)!) / taut.fast }) false; this.sing(j, taut); return !same;
+  private pluck(i: number, { wire }: Strung, at: THREE.Vector3, push: THREE.Vector3, hard: number): boolean {
+    const { taut } = wire, hit = this.jolt(i, at, push, hard, taut?.far ?? wire.far ?? FAR); if (!hit) return false; if (!taut) return hit.fresh; const { j } = hit, { on } = taut;
+    if (on?.wire.taut) this.send({ ...j, wire: on.wire, at: on.from, hard: hard * TIED, x: j.x * TIED, y: j.y * TIED, z: j.z * TIED, far: on.wire.taut.far, age: (j.at - wire.holds.at(-1)!) / taut.fast }); this.sing(j, taut); return hit.fresh;
   }
   /** What's heard of a knock: it starts where that was, runs to the nearer end, and comes back past it. From a wire that's tied to another it goes on along that one. */
   private sing({ wire, at, hard }: Jolt, taut: Taut) {
@@ -148,12 +148,12 @@ export class Bells {
   /** The place `far` metres along a wire that hangs still. */
   private spot(wire: Wire, far: number) { const line = this.lines[this.wires.indexOf(wire)]!, n = THREE.MathUtils.clamp(line.findIndex((c) => c.far >= far), 1, line.length - 1), a = line[n - 1]!, b = line[n]!; return a.p.clone().lerp(b.p, THREE.MathUtils.clamp((far - a.far) / (b.far - a.far), 0, 1)); }
   /** Sets a knock going along the wire that `i` is on. What lands at the same spot in the same moment is one knock, the hardest of them. */
-  private jolt(i: number, at: THREE.Vector3, push: THREE.Vector3, hard: number, far: number): Jolt | null {
+  private jolt(i: number, at: THREE.Vector3, push: THREE.Vector3, hard: number, far: number): { j: Jolt; /** nothing else had just landed there */ fresh: boolean } | null {
     const { strung, pivot } = this.list[i] as Hung, { wire, from, to, way } = strung!, L = to - from, on = from + (L ? THREE.MathUtils.clamp(((at.x - pivot[0]) * way[0] + (at.y - pivot[1]) * way[1] + (at.z - pivot[2]) * way[2]) / L, 0, L) : 0), all = this.jolts.filter((j) => j.wire === wire), same = all.find((j) => j.age < 0.05 && Math.abs(j.at - on) < 8);
     if (same) { if (same.hard >= hard) return null; this.jolts.splice(this.jolts.indexOf(same), 1); } const j: Jolt = { wire, at: on, who: i, hard, x: push.x, y: push.y, z: push.z, far, age: 0 };
     if (wire.taut) { S.set(...way); if (S.lengthSq() < 1e-9) S.copy(this.spot(wire, on + 0.5)).sub(this.spot(wire, on - 0.5)); S.normalize(); const along = push.dot(S), across = push.clone().addScaledVector(S, -along); if (across.length() < 0.2 * hard) across.set(0, 1, 0); across.setLength(hard);
       // nobody hits it dead centre, so it goes off to that side too, which is what whoever shot it gets to see
-      const off = at.clone().sub(this.spot(wire, on)), side = S.cross(across); Object.assign(j, across.addScaledVector(side, off.dot(side) < 0 ? -ASIDE : ASIDE).setLength(hard)); } this.send(j); return j;
+      const off = at.clone().sub(this.spot(wire, on)), side = S.cross(across); Object.assign(j, across.addScaledVector(side, off.dot(side) < 0 ? -ASIDE : ASIDE).setLength(hard)); } this.send(j); return { j, fresh: !same };
   }
   /** Puts a knock on its wire. When that has too many the oldest goes. */
   private send(j: Jolt) { const all = this.jolts.filter((o) => o.wire === j.wire); if (all.length >= KNOCKS) this.jolts.splice(this.jolts.indexOf(all[0]!), 1); this.jolts.push(j); }

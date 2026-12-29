@@ -111,7 +111,7 @@ function breach(k: Kit) {
 function gateworks(k: Kit) {
   bridge(k, [0, 0.04, -11.6], [0, 0.04, -1.4], { kind: "plank", w: 4.6, bed: BED }); for (const s of [-1, 1]) { const a: V3 = [s * 2.15, 5.7, -1.6], b: V3 = [s * 2.15, 0.15, -8.6]; const at = (t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t) - 0.35 * 4 * t * (1 - t), mix(a[2], b[2], t)];
     // two links to a stretch: a knock runs down it to the bridge and back
-    cable(k, Array.from({ length: 14 }, (_, i) => at(i / 13)), (_, i) => i === 0 || i === 13, (_, _b, j) => { for (const i of [j * 2, j * 2 + 1]) k.box("rust", ...at((i + 0.5) / 26), i % 2 ? 0.13 : 0.05, 0.05, 0.3, { pitch: 0.67, solid: false, bevel: 0, tint: 0x9a9088 }); }, 9);
+    cable(k, Array.from({ length: 14 }, (_, i) => at(i / 13)), (_, i) => i === 0 || i === 13, (_, _b, j) => { for (const i of [j * 2, j * 2 + 1]) k.box("rust", ...at((i + 0.5) / 26), i % 2 ? 0.13 : 0.05, 0.05, 0.3, { pitch: 0.67, solid: false, bevel: 0, tint: 0x9a9088 }); }, { fast: 9 });
     k.box("limewash", s * 2.15, 5.5, -1.56, 0.5, 0.5, 0.2, { solid: false, tint: STONE }); }
   hung(k, [0, 3.55, -0.4], () => { for (let x = -1.7; x < 1.8; x += 0.425) { k.box("rust", x, 2.45, -0.4, 0.09, 1.1, 0.09, { solid: false, bevel: 0, tint: 0x8a8480 }); k.cyl("rust", x, 2.25, -0.4, 0.01, 0.06, 0.2, 4, { solid: false, tint: 0x8a8480 }); } for (const y of [2.6, 2.95]) k.box("rust", 0, y, -0.4, 3.5, 0.08, 0.06, { solid: false, bevel: 0, tint: 0x8a8480 }); }, { yoke: [0, 1], weight: 1, most: 0.05, dies: 0.9 });
   wallLamp({ k, side: "x+", at: -2.5 }, 6, 2.1, 9); wallLamp({ k, side: "x-", at: 2.5 }, 6, 2.1, 9); for (const s of [-1, 1]) { k.box("wood", s * 1.9, 0, 10.9, 0.12, 3, 1.7, { yaw: s * 0.35, tint: 0x8a6a50 }); }
