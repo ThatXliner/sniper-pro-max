@@ -13,6 +13,7 @@ const POOLS: Pool[] = [
   { name: "the bath house", map: "paperlanterns", at: [20.4, 22.9], water: 0.34, deep: 0.74, reach: [2, 3.1] },
   { name: "the other bath house", map: "paperlanterns", at: [-20.4, -22.9], water: 0.34, deep: 0.74, reach: [2, 3.1] },
   { name: "the garden pond", map: "paperlanterns", at: [22.4, 35.3], water: -0.08, deep: 0.5, reach: [2.4, 2.4], jump: true },
+  { name: "the villa's pool", map: "harvest", at: [30, 53.5], water: 6.08, deep: 0.74, reach: [4.7, 3.2] },
 ];
 const SIDES = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4), DOWN = new THREE.Vector3(0, -1, 0);
 const keys = (down: Set<Action>, jump = false) => ({ down, take: (a: Action) => jump && a === "jump", axis: (n: Action, p: Action) => (down.has(p) ? 1 : 0) - (down.has(n) ? 1 : 0) }) as unknown as Input;
