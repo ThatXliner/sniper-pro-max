@@ -175,7 +175,7 @@ describe("under Core, the lessons teach Core's moves", () => {
       for (const b of part.beats ?? []) expect([l.id, b.name]).not.toEqual([l.id, "Push"]);
     }
   });
-  test("the slide hop's recording is of Current's move, so Core doesn't show it, and wall to wall has a recording of its own under Core", () => { expect(core("chain").demo).toBeUndefined(); expect(core("carve").demo).toBe("carve"); expect(core("climb").demo).toBe("climb.core"); });
+  test("every recorded move has a recording of its own under Core, since Current's shows Current's move", () => { for (const l of LESSONS.filter((l) => l.demo)) expect([l.id, core(l.id).demo]).toEqual([l.id, `${l.id}.core`]); });
   test("its words name the player's own keys and no number a rebalance would change", () => {
     for (const l of LESSONS.map((x) => under(x, "core"))) for (const part of [l, ...(l.drills ?? [])]) {
       const say = part.say((a) => `<kbd>${a}</kbd>`); expect(say + l.blurb + l.name).not.toMatch(/\d/); expect([l.id, part.name, say.length < 220]).toEqual([l.id, part.name, true]);

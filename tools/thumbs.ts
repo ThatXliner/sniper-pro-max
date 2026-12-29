@@ -81,6 +81,12 @@ const SHOTS: Record<string, Shot> = {
 
 /** The hard moves done whole, the way each lesson teaches it, for the recording on its card. Ends once `at` holds. */
 const TOP = `p.move.at === 'air' && !p.move.dived && p.move.since > 0.1 && p.vel.y < ${(JUMP * 0.12).toFixed(2)}`;
+/** Under Core the dive throws you up again only at the very top. */
+const PEAK = `p.move.at === 'air' && !p.move.dived && p.move.since > 0.1 && Math.abs(p.vel.y) < ${(JUMP * 0.1).toFixed(2)}`;
+/** Running, and once you've landed flat, sprint let go a moment and pressed again to get up, as the lesson says. */
+const GET_UP = "if (p.prone && p.grounded) { s.flat = (s.flat ?? 0) + 1; if (s.flat < 18) i.release('sprint'); } hold('forward'); if (!(p.prone && (s.flat ?? 0) < 18)) hold('sprint');";
+/** Up off the floor after a super jump. */
+const UP = "t > 0.9 && p.move.at === 'ground' && !p.prone && s.flat > 0";
 /** Keyed by the recording's name. Those made before Core became the default are Current's. */
 const DEMOS: Record<string, Shot> = {
   // jump held the whole way, a push each time you're up
@@ -92,6 +98,20 @@ const DEMOS: Record<string, Shot> = {
     at: "t > 2.0", view: "eye",
   },
   climb: { physics: "current", go: climbing(0.1), at: "t > 0.5 && p.move.at === 'ground' && p.pos.y > 6", view: "eye" },
+  // Core's slide hop in its rhythm: jump, slide straight after, sprint let go in the air and pressed again in the slide, run a moment, again, three times, ending on the run
+  "chain.core": {
+    go: "hold('forward'); const m = p.move.at; if (m === 'air') { s.ran = 0; i.release('sprint'); if (!s.slid && !p.sliding && !p.move.dived && p.move.since > 0.05) { tap('slide'); s.slid = 1; } } else if (m === 'slide') hold('sprint'); else { hold('sprint'); s.slid = 0; s.ran = (s.ran ?? 0) + 1 / 60; if (t > 0.45 && t < 3.3 && p.speed > 6 && (p.speed < 8 || s.ran >= 0.6)) tap('jump'); }",
+    at: "t > 3.4", view: "eye",
+  },
+  // Core's air strafe: forward and sprint let go in the air, left with the mouse left, a hop as you land, then right with the mouse right
+  "carve.core": {
+    go: `const up = p.move.at === 'air'; if (up && (s.since === undefined || s.since < 0 || p.move.since < s.since)) s.n = (s.n ?? -1) + 1; s.since = up ? p.move.since : -1; const n = s.n ?? -1;
+      if (!up) { i.release('left'); i.release('right'); if (n < 0 || n >= 1) { hold('forward'); hold('sprint'); } if (near(t, 0.6)) tap('jump'); }
+      else { i.release('forward'); i.release('sprint'); const side = n % 2 ? 'right' : 'left'; i.release(side === 'left' ? 'right' : 'left'); hold(side); p.yaw += (side === 'left' ? 1.5 : -1.5) / 60; if (n === 0 && p.vel.y < 0 && p.landsWithin(0.08) && !s.hop) { tap('jump'); s.hop = 1; } }`,
+    at: "(s.n ?? -1) >= 1 && p.move.at === 'ground' && t > 2", view: "eye",
+  },
+  "super.core": { go: `${GET_UP} if (near(t, 0.6)) tap('jump'); if (${PEAK}) tap('dive');`, at: UP, view: "eye" },
+  "slidesuper.core": { go: `${GET_UP} if (near(t, 0.5)) tap('slide'); if (p.move.at === 'slide' && p.move.since > 0.12 && !s.hop) { tap('jump'); s.hop = 1; } if (s.hop && ${PEAK}) tap('dive');`, at: UP, view: "eye" },
   "climb.core": { go: `${ACROSS} ${climbing(1.25)}`, at: "t > 1.5 && p.move.at === 'ground' && p.pos.y > 6", view: "eye" },
   super: { physics: "current", go: `${run} if (near(t, 0.6)) tap('jump'); if (${TOP}) tap('dive');`, at: "t > 0.9 && p.move.at === 'ground'", view: "eye" },
   slidesuper: { physics: "current", go: `${run} if (near(t, 0.5)) tap('slide'); if (near(t, 0.75)) tap('jump'); if (t > 0.8 && ${TOP}) tap('dive');`, at: "t > 1.0 && p.move.at === 'ground'", view: "eye" },

@@ -417,7 +417,7 @@ export const LESSONS: Lesson[] = [
     beats: [SPRINT_JUMP, PUSH, HOP_PUSHED], goal: PAST_SLIDE, watch: chained,
     // no push in the air and no hop from holding jump: the PF chain, a slide landing you come up running out of, faster than a sprint
     core: {
-      blurb: "Land in a slide, come up running faster, and jump again.", fresh: "Sprint, then jump.", demo: undefined,
+      blurb: "Land in a slide, come up running faster, and jump again.", fresh: "Sprint, then jump.", demo: "chain.core",
       // the chain covers ground, so the go at full speed starts back on the spot rather than at the far wall
       restart: true,
       drills: [
@@ -455,7 +455,7 @@ export const LESSONS: Lesson[] = [
     }; },
     // air strafing: forward held cancels it, and turning too fast adds nothing, so the gauge reads the speed you're really gaining
     core: {
-      blurb: "Strafe and turn in the air to build speed.",
+      blurb: "Strafe and turn in the air to build speed.", demo: "carve.core",
       drills: [
         { name: "Left", say: (k) => `Sprint and jump. In the air let go of ${k("forward")}, hold ${k("left")} and sweep the mouse left, smoothly. The gauge under the crosshair goes green while it adds speed. If it says ease off, turn slower.`, beats: [CARVE_JUMP, { ...TURN, keys: ["left"] }], watch: (fail) => swept([-1], fail) },
         { name: "Both ways", say: (k) => `Now the other way too: ${k("right")} with the mouse right, and ${k("left")} with the mouse left. One jump each, no ${k("forward")}.`, beats: [CARVE_JUMP, TURN], watch: (fail) => swept([-1, 1], fail) },
@@ -465,7 +465,7 @@ export const LESSONS: Lesson[] = [
     },
   },
   { id: "super", group: "Movement", name: "Super jump", blurb: "Dive at the top of a jump to go higher.", at: "field", demo: "super", say: (k) => `Jump, then press ${k("dive")} near the top, while the marker by the crosshair is in the gold. The later you press it, the higher you go. You land flat, and ${k("sprint")} gets you up.`, watch: (fail) => lofted(false, fail), beats: [BEAT.start, BEAT.dive(false)],
-    core: { say: (k) => `Sprint, jump, and press ${k("dive")} at the very top, while the marker by the crosshair is in the gold. It throws you up again from there. You land flat, and ${k("sprint")} gets you up.` } },
+    core: { demo: "super.core", say: (k) => `Sprint, jump, and press ${k("dive")} at the very top, while the marker by the crosshair is in the gold. It throws you up again from there. You land flat, and ${k("sprint")} gets you up.` } },
   {
     id: "slidesuper", group: "Movement", name: "Slide super jump", blurb: "The big one: slide, jump, dive, fly.", at: "field", demo: "slidesuper", fresh: "Sprint to start again.",
     drills: [
@@ -474,6 +474,7 @@ export const LESSONS: Lesson[] = [
     ],
     whole: "Together",
     say: (k) => `Sprint, tap ${k("slide")}, and jump out of the slide with ${k("jump")}. Near the top of that jump, press ${k("dive")}. You go up and a long way forward, and land flat. ${k("sprint")} gets you up.`, watch: (fail) => lofted(true, fail), goal: PAST_SPRINT, beats: [BEAT.slide, BEAT.hopOut, BEAT.dive(true)],
+    core: { demo: "slidesuper.core" },
   },
   { id: "wallrun", group: "Movement", flow: true, name: "Wall run", blurb: "Run along a wall.", at: "alley", say: (k) => `Run at a wall at a slant, jump, and keep holding ${k("forward")} to run along it.`, watch: () => hold(0.5, ({ p }) => p.move.at === "wall"),
     core: { say: (k) => `Run at a wall at a slant, jump, and keep holding ${k("forward")} to run along it. ${k("slide")} drops you off it into a slide.` } },
