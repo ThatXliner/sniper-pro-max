@@ -5,7 +5,8 @@ import { beam, on, paint, spot, type Face, type Paint, type V2, type V3 } from "
 import { blend, aglow, instead, lathe, type Luck, near, pare, seen } from "../../parts/hand";
 import { batch, mix, rgb, skin } from "../../parts/mesh";
 import { surround } from "../../parts/buildings";
-import { pendant } from "../../parts/inside";
+import { hung } from "../../parts/hung";
+import { pendant, SHADE } from "../../parts/inside";
 import { shade } from "../../steelwork";
 import { wallLamp } from "../../parts/ways";
 
@@ -132,7 +133,7 @@ export function sconce(g: Kit, p: V3, out: V2, s = 1) {
   for (const e of [-1, 1]) { cord(g, "enamel", [P(0, -0.02, 0.03), P(e * 0.08, -0.09, 0.12), P(e * 0.15, -0.04, 0.17), P(e * 0.15, 0.03, 0.17)], 0.012 * s, GOLD); candle(g, P(e * 0.15, 0.08, 0.17), s); }
 }
 /** The lamp on a flex that the rest of the world has, as an opera house would have it: a warm glass bowl in a gilt collar. */
-export function globe(k: Kit, x: number, top: number, z: number, drop = 0.4, power = 16) { instead(k, () => pendant(k, x, top, z, drop, power), (g) => bowl(g, [x, top - drop - 0.05, z], top)); }
+export function globe(k: Kit, x: number, top: number, z: number, drop = 0.4, power = 16) { instead(k, () => pendant(k, x, top, z, drop, power), (g) => hung(g, [x, top, z], () => bowl(g, [x, top - drop - 0.05, z], top), SHADE)); }
 export function bowl(g: Kit, p: V3, top: number, s = 1) {
   rod(g, "enamel", [p[0], p[1], p[2]], [p[0], top, p[2]], 0.012, GOLD, 3); lathe(g, "enamel", [p[0], top - 0.05, p[2]], [[0.03, 0], [0.09, 0.05]], { seg: 6, tint: GOLD });
   lathe(g, "enamel", p, [[0.175 * s, -0.07 * s], [0.165 * s, -0.035 * s], [0.02 * s, 0.09 * s]], { seg: 8, tint: GOLD }); lathe(g, "lampWarm", p, [[0, -0.21 * s], [0.1 * s, -0.175 * s], [0.155 * s, -0.07 * s]], { seg: 8, tint: 0xd8c0a0 }); lathe(g, "enamel", [p[0], p[1] - 0.25 * s, p[2]], [[0, 0], [0.028 * s, 0.05 * s]], { seg: 4, tint: GOLD });

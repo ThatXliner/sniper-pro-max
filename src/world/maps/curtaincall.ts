@@ -10,6 +10,7 @@ import { bow } from "../parts/round";
 import { rgb, skin as bent } from "../parts/mesh";
 import { MOODS } from "../parts/moods";
 import { place, Plan } from "../parts/plan";
+import { loose } from "../parts/loose";
 import { landing, rail as railing, stairs, takeoff } from "../parts/ways";
 import { chandelier, curve, deck, BOWL, BRIDGE, FLY, GEM, GILT, LID, LOW, PIT, proscenium, rake, seat, stalls, T1, T2, tier, WINE, X } from "./curtaincall/house";
 import { ball, bracket, cord, cut, doorway, flute, globe, hoop, ice, lying, panel, oval, panels, plush, portrait, programme, rod, sharp, sheet, slack, slim, topper, trim } from "./curtaincall/craft";
@@ -71,7 +72,7 @@ function plinth(k: Kit, x: number, y: number, z: number, yaw: number) {
 /** How tall the bust is. */
 const BUST = 0.44;
 /** What the interval left on the two bars. Nobody has come back for their ices. */
-function bars(k: Kit) { seen(k, (g) => { for (const s of [-1, 1]) { const l = luck([s, 0, 26], 12), y = 1.053, at = (u: number, v: number): V3 => [s * 8.6 + u, y, 25.67 + v]; for (let i = 0; i < 7; i++) flute(g, at(-1 + (i % 4) * 0.1 + l(-0.02, 0.02), -0.12 + Math.floor(i / 4) * 0.12), l.one(2)); lathe(g, "enamel", at(0.55, 0), [[0.2, 0], [0.24, 0.02], [0, 0.022]], { seg: 10, tint: 0xd8dce0 }); for (let i = 0; i < 5; i++) { const a = i * 1.26; ice(g, [s * 8.6 + 0.55 + Math.cos(a) * 0.13, y + 0.022, 25.67 + Math.sin(a) * 0.13], l); } ice(g, at(0.98, 0.1), l); for (let i = 0; i < 3; i++) sheet(g, s * 8.6 - 0.35 + l(-0.05, 0.05), y + 0.004 + i * 0.003, 25.65, l(-0.3, 0.3), 0.16, 0.22, 0xf4ead4); write(g, "ICES 2", [s * 8.6 + 0.05, y + 0.15, 25.55], [-1, 0, 0], [0, 1, 0], 0.09, 0x8a2c34, { middle: true }); cut({ k: g, side: "z-", at: 25.56 }, "limewash", [[s * 8.6 - 0.2, y], [s * 8.6 + 0.3, y], [s * 8.6 + 0.3, y + 0.28], [s * 8.6 - 0.2, y + 0.28]], 0, 0xf4ead4); } }); }
+function bars(k: Kit) { seen(k, (g) => { for (const s of [-1, 1]) { const l = luck([s, 0, 26], 12), y = 1.053, at = (u: number, v: number): V3 => [s * 8.6 + u, y, 25.67 + v]; for (let i = 0; i < 7; i++) loose(g, "bottle", (h) => flute(h, at(-1 + (i % 4) * 0.1 + l(-0.02, 0.02), -0.12 + Math.floor(i / 4) * 0.12), l.one(2))); lathe(g, "enamel", at(0.55, 0), [[0.2, 0], [0.24, 0.02], [0, 0.022]], { seg: 10, tint: 0xd8dce0 }); for (let i = 0; i < 5; i++) { const a = i * 1.26; ice(g, [s * 8.6 + 0.55 + Math.cos(a) * 0.13, y + 0.022, 25.67 + Math.sin(a) * 0.13], l); } ice(g, at(0.98, 0.1), l); for (let i = 0; i < 3; i++) sheet(g, s * 8.6 - 0.35 + l(-0.05, 0.05), y + 0.004 + i * 0.003, 25.65, l(-0.3, 0.3), 0.16, 0.22, 0xf4ead4); write(g, "ICES 2", [s * 8.6 + 0.05, y + 0.15, 25.55], [-1, 0, 0], [0, 1, 0], 0.09, 0x8a2c34, { middle: true }); cut({ k: g, side: "z-", at: 25.56 }, "limewash", [[s * 8.6 - 0.2, y], [s * 8.6 + 0.3, y], [s * 8.6 + 0.3, y + 0.28], [s * 8.6 - 0.2, y + 0.28]], 0, 0xf4ead4); } }); }
 
 /** The orchestra, gone in a hurry. Their stands, chairs and one harp are still here. */
 function pit(k: Kit) {

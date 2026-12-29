@@ -27,6 +27,7 @@ export interface Bell {
 /** Something light that hangs from its pivot, or stands on it like an aerial, and swings when it's hit: a lamp on its flex, a shop sign, a planet on its axle. It's a bell that's drawn together with all the others like it, and met just where it's drawn. `src/world/parts/hung.ts` makes them. */
 export interface Hung extends Omit<Bell, "toll"> {
   toll: Toll | null; sway: { /** it stirs when somebody runs by */ light: boolean; /** how fast it dies down, where a bell is 0.32 */ dies: number; /** how loosely it turns about its pivot, from 1 up */ twist: number };
+  /** what it sounds and splinters like when a bullet meets it and it isn't `solid` */ hit: Impact;
   /** something solid it hangs from that never moves, as an outline round an upright axis. A knock on that sets it going too */ mount: { at: V3; outline: V2[] } | null;
 }
 

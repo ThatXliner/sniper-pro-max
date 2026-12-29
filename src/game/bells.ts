@@ -9,7 +9,7 @@ interface State extends Swing { vx: number; vz: number; vturn: number; vcx: numb
 /** Where something met a bell. */
 export interface Met { i: number; bell: Bell | Hung; point: THREE.Vector3; normal: THREE.Vector3; distance: number }
 
-const STEP = 1 / 120, G = 9.81, /** a lean this small can't be seen, so it's called still */ STILL = 0.0015, /** how far the clapper is from the metal */ GAP = 0.055;
+const S = new THREE.Vector3(), STEP = 1 / 120, G = 9.81, /** a lean this small can't be seen, so it's called still */ STILL = 0.0015, /** how far the clapper is from the metal */ GAP = 0.055;
 /** Seconds each recording takes to fade to a third. */
 const FADES: Record<Toll, number> = { church: 1.6, chapel: 1, temple: 4, cracked: 0.15, lantern: 0.12, crystal: 0.9 };
 const still = (): State => ({ moving: false, x: 0, z: 0, turn: 0, cx: 0, cz: 0, vx: 0, vz: 0, vturn: 0, vcx: 0, vcz: 0, soft: 0, struck: 0, loud: 0, rung: -99 });
@@ -35,7 +35,7 @@ export class Bells {
     this.state = list.map(still); this.wide = list.map((b) => Math.max(...b.outline.map(([r]) => r))); const first = list.findIndex((b) => "sway" in b); this.bells = first < 0 ? list.length : first;
     this.round = list.flatMap((b, i) => { const o = "sway" in b ? b.mount : b; return o ? [{ i, at: o.at, outline: o.outline, wide: Math.max(...o.outline.map(([r]) => r)) }] : []; });
     this.faces = new Faces(list, () => list.flatMap((b, i) => ("sway" in b ? [...b.drawn.body.values()].map((q) => ({ pos: q.pos, idx: q.idx, who: () => i })) : []))); this.faces.grow();
-    list.forEach((b, i) => { if (!("sway" in b) || !b.sway.light) return; const [x, , z] = b.at, seen = new Set<number>(); for (const u of [-REACH, 0, REACH]) for (const w of [-REACH, 0, REACH]) seen.add(cell(x + u, z + w)); for (const c of seen) { const all = this.paths.get(c); if (all) all.push(i); else this.paths.set(c, [i]); } });
+    list.forEach((b, i) => { if (!("sway" in b) || !b.sway.light) return; const [x, , z] = b.at, seen = new Set<number>(), [ux, uz] = b.yoke ?? [0, 0], long = b.yoke ? this.wide[i]! : 0; for (let d = -long; d <= long; d += CELL) for (const u of [-REACH, 0, REACH]) for (const w of [-REACH, 0, REACH]) seen.add(cell(x + ux * d + u, z + uz * d + w)); for (const c of seen) { const all = this.paths.get(c); if (all) all.push(i); else this.paths.set(c, [i]); } });
   }
   get moving() { return this.live > 0; }
   clear() { this.live = 0; for (const s of this.state) Object.assign(s, still()); }
@@ -73,13 +73,16 @@ export class Bells {
     const lean = Math.hypot(s.x, s.z, s.vx / w, s.vz / w), knee = bell.most * 0.7, room = bell.most - knee; if (lean > knee) { const k = (knee + room * Math.tanh((lean - knee) / room)) / lean; s.vx *= k; s.vz *= k; s.x *= k; s.z *= k; }
     s.vturn = THREE.MathUtils.clamp(s.vturn, -0.7 * w * twist, 0.7 * w * twist); s.struck = 0; if (!s.moving) { s.moving = true; this.live++; }
   }
+  /** Where on something light somebody passes closest, and which way that pushes it. What rocks on a long foot, like a painted flat, is as long as it's wide, and leans away from them, twice as far. Everything else is as good as a point, goes along with them, and has to be well off the floor. */
+  private pass(i: number, { pos, vel }: Goer) {
+    const { at: [x, y, z], pivot, yoke } = this.list[i]!, chest = pos.clone().setY(pos.y + 1.2), along = new THREE.Vector3(vel.x, 0, vel.z).normalize(); if (!yoke || pivot[1] > y) return y < pos.y + 0.3 ? null : { chest, near: this.face(i, chest), far: chest.distanceTo(S.set(x, y, z)), along };
+    const [ux, uz] = yoke, dx = pos.x - x, dz = pos.z - z, wide = this.wide[i]!, d = THREE.MathUtils.clamp(dx * ux + dz * uz, -wide, wide), side = Math.sign(dz * ux - dx * uz) || 1, tall = this.list[i]!.outline.at(-1)![1], near = new THREE.Vector3(x + ux * d - uz * side * 0.15, y + Math.min(tall * 0.8, 1.2), z + uz * d + ux * side * 0.15);
+    return { chest, near, far: near.distanceTo(chest), along: along.set(uz * side, 0, -ux * side).multiplyScalar(2) };
+  }
   /** Somebody goes by. What's light stirs a little when they run under it or come down beside it, without a sound, and is still again a second later. `sees` says whether there's nothing between two points. */
-  stir({ alive, pos, vel }: Goer, sees: (a: THREE.Vector3, b: THREE.Vector3) => boolean) {
-    const fast = vel.lengthSq(); if (!alive || fast < RUN * RUN) return; const by = this.paths.get(cell(pos.x, pos.z)); if (!by) return;
-    for (const i of by) {
-      const s = this.state[i]!, [x, y, z] = this.list[i]!.at; if (s.moving || y < pos.y + 0.3 || Math.hypot(x - pos.x, y - pos.y - 1.2, z - pos.z) > REACH) continue;
-      const chest = pos.clone().setY(pos.y + 1.2); if (sees(chest, this.face(i, chest))) this.brush(i, new THREE.Vector3(vel.x, 0, vel.z).multiplyScalar(STIR / Math.max(8, Math.sqrt(fast))));
-    }
+  stir(who: Goer, sees: (a: THREE.Vector3, b: THREE.Vector3) => boolean) {
+    const { alive, pos, vel } = who, fast = vel.lengthSq(); if (!alive || fast < RUN * RUN) return; const by = this.paths.get(cell(pos.x, pos.z)); if (!by) return;
+    for (const i of by) { if (this.state[i]!.moving) continue; const met = this.pass(i, who); if (met && met.far <= REACH && sees(met.chest, met.near)) this.brush(i, met.along.multiplyScalar(STIR * Math.min(1, Math.sqrt(fast) / 8))); }
   }
   /** The air of somebody going by moves one that hung still. `push` is which way, as long as it'll lean. */
   brush(i: number, push: THREE.Vector3) { const b = this.list[i], s = this.state[i]; if (!b || !s || s.moving || !b.most) return; const w = beat(b); s.vx = push.x * w; s.vz = push.z * w; s.soft = 1; s.moving = true; this.live++; }

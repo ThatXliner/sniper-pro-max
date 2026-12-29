@@ -4,12 +4,12 @@ import { around, beam, mix, on, paint, prism, solid, unseen, type Face, type Pai
 import { skin } from "../../parts/buildings";
 import { hash } from "../../parts/mesh";
 import { place } from "../../parts/plan";
-import { ends, instead, lathe, luck, near, pare, seen, under } from "../../parts/hand";
+import { billows, ends, instead, lathe, luck, near, pare, seen, under } from "../../parts/hand";
 import { hung } from "../../parts/hung";
 import { loose } from "../../parts/loose";
 import { bow } from "../../parts/round";
 import { write } from "../../parts/odds";
-import { rgb, skin as bent } from "../../parts/mesh";
+import { rgb, skin as bent, smooth } from "../../parts/mesh";
 import { candle, cast, doorway, drop, faded, lying, mould, panel, plush, programme, rod, sconce, tassel, topper, type Copy } from "./craft";
 
 export const GILT = 0xe0b458, RED = 0xa83238, CREAM = paint("paint", 0xf4e2c4), WINE = paint("rosePlaster", 0xc06058), BOARD = paint("wood", 0xd8a87c);
@@ -145,11 +145,17 @@ export function proscenium(k: Kit) {
   // a shield over the middle
   k.cyl("enamel", 0, TALL + 0.7, 0.05, 1.05, 1.05, 0.16, 24, { pitch: Math.PI / 2, solid: false, tint: GILT }); k.cyl("paint", 0, TALL + 0.7, 0.18, 0.85, 0.85, 0.08, 24, { pitch: Math.PI / 2, solid: false, tint: 0x2f4a78 }); for (const [r, y] of [[0.45, 0], [0.3, 0.1]] as const) k.cyl(r > 0.4 ? "enamel" : "paint", r > 0.4 ? 0 : 0.16, TALL + 0.7 + y, 0.25 + (r < 0.4 ? 0.02 : 0), r, r, 0.03, 20, { pitch: Math.PI / 2, solid: false, tint: r > 0.4 ? 0xf0d890 : 0x2f4a78 });
   // curtains: heavy pleats at the sides with gold at the hem, a swagged border over the top. The deck behind sees the back of them
-  const velvet = (g: Kit, P: V3[][], tint: (i: number, j: number) => V3) => plush(g, () => { for (const flip of [false, true]) bent(g, "carpet", flip ? [...P].reverse() : P, { soup: false, solid: false, crease: 0.2, tint: flip ? (i, j) => tint(P.length - 1 - i, j).map((v) => v * 0.7) as V3 : tint }); }), red = rgb(RED), gold = rgb(GILT);
+  // The velvet is held at both edges and stirs in between
+  const velvet = (g: Kit, P: V3[][], tint: (i: number, j: number) => V3, free: (p: V3) => number) => billows(g, () => bent(g, "cloth", P, { soup: false, solid: false, crease: 0.2, tint }), free), held = (x: number, a: number, b: number, by: number) => smooth(0, by, x - a) * smooth(0, by, b - x), red = rgb(shade(RED, 0.62)), gold = rgb(shade(GILT, 0.85));
   seen(k, (g) => {
-    for (const s of [-1, 1]) { const n = 32, a = s < 0 ? -OPEN - 0.3 : OPEN - 1.78, b = s < 0 ? -OPEN + 1.78 : OPEN + 0.3; velvet(g, Array.from({ length: n + 1 }, (_, i) => { const x = mix(a, b, i / n), w = Math.sin(i * 1.571 + Math.sin(i * 0.7) * 0.5); return [[0.02, 0.11], [0.2, 0.1], [0.22, 0.1], [TALL - 0.1, 0.07]].map(([h, q]): V3 => [x, h!, -0.99 + w * q!]); }), (i, j) => { const w = 0.72 + 0.4 * Math.sin(i * 1.571 + Math.sin(i * 0.7) * 0.5), c = j < 2 ? gold : red; return [c[0] * w, c[1] * w, c[2] * w]; }); }
+    for (const s of [-1, 1]) {
+      const n = 32, a = s < 0 ? -OPEN - 0.3 : OPEN - 1.78, b = s < 0 ? -OPEN + 1.78 : OPEN + 0.3, pleat = (i: number) => Math.sin(i * 1.571 + Math.sin(i * 0.7) * 0.5), hang = (rows: readonly number[], z: (h: number) => number, deep: number, free: (p: V3) => number) => velvet(g, Array.from({ length: n + 1 }, (_, i) => rows.map((h): V3 => [mix(a, b, i / n), h, z(h) + pleat(i) * deep * mix(1, 0.64, h / TALL)])), (i, j) => { const w = 0.72 + 0.4 * pleat(i), c = rows[j]! < 0.2 ? gold : red; return [c[0] * w, c[1] * w, c[2] * w]; }, free);
+      hang([0.02, 0.2, 0.22, 0.9, 1.7, 2.6, 3.6, 5, 6.6, TALL - 0.1], (h) => -0.8 - 0.15 * smooth(4.5, 7, h), 0.11, ([x, y]) => 1.3 * held(x, a, b, 0.4) * smooth(0, 1.8, TALL - 0.1 - y) * mix(0.3, 1, smooth(0, 0.9, y)));
+      // the lining, which never stirs. Whatever blows the velvet about, nobody behind it shows
+      hang([0.02, 0.2, 0.22, TALL - 0.1], () => -1.06, 0.04, () => 0);
+    }
     for (let i = 0; i < 5; i++) { const w = (OPEN * 2) / 5, a = -OPEN + w * i, n = 10, m = 5, P = Array.from({ length: n + 1 }, (_, u) => { const t = u / n, sag = 4 * t * (1 - t); return Array.from({ length: m + 1 }, (_, v): V3 => { const d = 1 - v / m; return [a + w * t, TALL + 0.1 - d * (0.72 + 0.62 * sag), -0.8 + 0.07 * Math.sin(d * 13 + 1) * (0.3 + 0.7 * sag) + 0.05 * sag]; }); });
-      velvet(g, P, (_, j) => { const q = 0.85 + 0.25 * Math.sin((1 - j / m) * 13 + 1); return [red[0] * q, red[1] * q, red[2] * q]; }); velvet(g, P.map((c, u) => { const e = c[0]!; return [[e[0], e[1] - 0.15 - (u % 2) * 0.03, e[2] + 0.01], [e[0], e[1] + 0.03, e[2] + 0.014]] as V3[]; }), (i, j) => { const q = j ? 1 : 0.55 + 0.3 * (i % 2); return [gold[0] * q, gold[1] * q, gold[2] * q]; }); }
+      const free = ([x, y]: V3) => 0.5 * held(x, a, a + w, w / 2) * Math.max(0, TALL + 0.1 - y); velvet(g, P, (_, j) => { const q = 0.85 + 0.25 * Math.sin((1 - j / m) * 13 + 1); return [red[0] * q, red[1] * q, red[2] * q]; }, free); velvet(g, P.map((c, u) => { const e = c[0]!; return [[e[0], e[1] - 0.15 - (u % 2) * 0.03, e[2] + 0.01], [e[0], e[1] + 0.03, e[2] + 0.014]] as V3[]; }), (i, j) => { const q = j ? 1 : 0.55 + 0.3 * (i % 2); return [gold[0] * q, gold[1] * q, gold[2] * q]; }, free); }
     for (let i = 1; i < 5; i++) { const x = -OPEN + ((OPEN * 2) / 5) * i; tassel(g, [x, TALL - 0.42, -0.72], 1.5); lathe(g, "enamel", [x, TALL - 0.45, -0.72], [[0, 0], [0.07, 0.05], [0.05, 0.12], [0, 0.16]], { seg: 7, tint: GILT }); }
   });
   for (const s of [-1, 1]) unseen(k, () => k.slab("cloth", Math.min(s * OPEN, s * (OPEN - 1.75)), Math.max(s * OPEN, s * (OPEN - 1.75)), 0, TALL, -1.1, -0.85, { bevel: 0 }));
