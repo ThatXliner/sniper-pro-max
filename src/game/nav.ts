@@ -113,6 +113,8 @@ export class Nav {
     for (let s = 1; s <= n; s++) { const px = this.x[a]! + (dx * s) / n, pz = this.z[a]! + (dz * s) / n; const c = this.col.get(Math.floor((pz - this.min.z) / CELL) * this.nx + Math.floor((px - this.min.x) / CELL)); const hit = c?.find((i) => Math.abs(this.y[i]! - y) < slack); if (hit === undefined) return false; y = this.y[hit]!; }
     return Math.abs(y - this.y[b]!) < slack;
   }
+  /** The nearest place to `p` that somebody can stand on and walk away from, or `p` itself with none in reach. Furniture gets put on spots that were picked by hand, and whoever came back in it would be stuck there. */
+  footing(p: THREE.Vector3, reach = 5) { const i = this.nearest(p, reach); return i < 0 ? p : new THREE.Vector3(this.x[i]!, this.y[i]!, this.z[i]!); }
   /** Height of the ground under p. A ray can slip through a crack between two pieces of the map, so a walkable cell there counts too. */
   floor(p: THREE.Vector3): number | null {
     const h = this.world.cast(new THREE.Vector3(p.x, p.y + 0.6, p.z), new THREE.Vector3(0, -1, 0), 1.6); if (h) return h.point.y;

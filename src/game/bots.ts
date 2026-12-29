@@ -487,8 +487,7 @@ export class Squad implements Cast {
   /** How far out a bot's ear can be about a sound from `at`. */
   private blur(b: Bot, at: THREE.Vector3) { const ear = b.head(new THREE.Vector3()), D = ear.distanceTo(at), walled = !this.world.clear(ear, new THREE.Vector3(at.x, Math.max(at.y, ear.y - 0.5), at.z)); return D * (walled ? 0.12 : 0.05) + (walled ? 1.2 : 0.2); }
   /** The floor nearest a guess, so there's a way to it. */
-  private floored(p: THREE.Vector3) { const n = this.nav.nearest(p, 2); return n < 0 ? p : new THREE.Vector3(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!);
-  }
+  private floored(p: THREE.Vector3) { return this.nav.footing(p, 2); }
   /** Able to drop what it's doing. */
   private free(b: Bot) { return b.alive && !b.home && b.reload <= 0 && !b.cook && !b.flee && this.now > b.blind; }
   /** Runs at where someone was seen or heard. `keep` makes some ground cost more, for going round. */

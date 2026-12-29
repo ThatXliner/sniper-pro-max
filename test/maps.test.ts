@@ -4,10 +4,12 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
 import * as THREE from "three";
+import type { Action, Input } from "../src/engine/input";
 import { IR_NAMES } from "../src/engine/space";
 import { Collision } from "../src/engine/world";
 import { TRIALS, attempt, leaps, linksOf } from "../src/game/links";
 import { Nav } from "../src/game/nav";
+import { Player } from "../src/game/player";
 import { loadMap } from "../src/world/build";
 import { CATALOGUE, SIZES, type Card } from "../src/world/catalogue";
 import { Kit, type MapDef } from "../src/world/kit";
@@ -51,6 +53,12 @@ function mapChecks({ id, size, blurb }: Card): [string, MapCheck][] {
       const { def, world, nav } = on, off = (p: number[]) => { const q = v(p), i = nav.nearest(q); return i < 0 ? 99 : Math.hypot(nav.x[i]! - q.x, nav.y[i]! - q.y, nav.z[i]! - q.z); };
       const lost = [...def.posts.flatMap((p) => [p.cover, p.peek]), ...def.spawns.flat(), ...def.lanes.flat()].filter((p) => off(p) > 1.1).map((p) => p.map((x) => +x.toFixed(1)).join(",")); expect(lost).toEqual([]);
       const peeks = def.posts.map((p) => v(p.peek, 1.5)), blind = peeks.filter((a) => !peeks.some((b) => a !== b && a.distanceTo(b) > 12 && world.clear(a, b))); expect(blind.length / peeks.length).toBeLessThan(0.08);
+    }],
+    ["wherever you come back to life, you can walk away", (on) => {
+      const { def, world, nav } = on, down = new Set<Action>(["forward", "sprint"]), pad = { down, take: () => false, axis: (n: Action, q: Action) => (down.has(q) ? 1 : 0) - (down.has(n) ? 1 : 0) } as unknown as Input;
+      /** How far from `at` a run gets you in a second, whichever way goes furthest. */
+      const away = (at: THREE.Vector3) => { let far = 0; for (let way = 0; way < 8 && far < 2; way++) { const p = new Player(world); p.spawn(at.clone().setY(at.y + 0.05), (way * Math.PI) / 4); for (let i = 0; i < 60 && far < 2; i++) { p.update(1 / 60, pad, 0, 1); far = Math.max(far, Math.hypot(p.pos.x - at.x, p.pos.z - at.z)); } } return far; };
+      const stuck = [...def.spawns.flat(), ...def.posts.map((p) => p.cover)].filter((p) => away(nav.footing(v(p))) < 2).map((p) => p.map((x) => +x.toFixed(1)).join(",")); expect(stuck).toEqual([]);
     }],
     [`the ways round it that can't be walked still come off, however you get there. If not, run \`bun tools/links.ts ${id}\``, (on) => {
       const { def, world, nav } = on, links = linksOf(def, nav); expect(links.length).toBeGreaterThan(20);
