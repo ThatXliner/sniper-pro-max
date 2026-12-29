@@ -46,7 +46,7 @@ const MOVEMENT: Group[] = [
   { title: "Flow legs", note: (c) => (c.legs === "flow" ? "You're on Flow legs, so all of these work." : "You're on Classic legs, so these don't work yet. Pick Flow in the Legs choice on the Play page."), entries: [
     { title: "Run along a wall", flow: true, text: () => "In the air, fly at a wall with {forward} held. You run along it for a while." },
     { title: "Jump off a wall", flow: true, text: () => "Press {jump} against a wall in the air to hop off it. The faster you hit it, the faster you leave." },
-    { title: "Wall to wall", flow: true, text: () => "Hop from one wall to another to climb. Using the same wall again gives you less each time." },
+    { title: "Wall to wall", flow: true, text: (c) => c.physics === "core" ? `Hop from one wall to another to climb. You can hop off the same wall again too${c.stamina ? ", but every hop costs stamina, so the bar decides how high you get" : ""}.` : "Hop from one wall to another to climb. Using the same wall again gives you less each time." },
     { title: "Double jump", flow: true, text: (c) => `Press {jump} again in the air. You get one each time you leave the ground or a new wall${c.stamina ? ", and it costs stamina" : ""}.` },
   ] },
 ];

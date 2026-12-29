@@ -41,11 +41,11 @@ const HANG = 0.6;
 const FLOAT = 0.35;
 /** Carving: turn into the strafe key in the air, at least this fast (rad/s), and speed builds by CARVE m/s each second. */
 export const CARVE = 1.5, TURNING = 0.35;
-/** Stamina, as shares of a full bar. Walking, sprinting and hopping are free; slides, air pushes, dives and double jumps each take a bite. */
-const SLIDE_COST = 0.26, PUSH_COST = 0.12, DIVE_COST = 0.3, DOUBLE_COST = 0.25, REFILL = 0.32, REST = 0.55;
+/** Stamina, as shares of a full bar. Walking, sprinting and hopping are free; slides, air pushes, dives and double jumps each take a bite, and so does every wall kick under Core. */
+const SLIDE_COST = 0.26, PUSH_COST = 0.12, DIVE_COST = 0.3, DOUBLE_COST = 0.25, KICK_COST = 0.18, REFILL = 0.32, REST = 0.55;
 /** Stamina to brace a low landing that doesn't need a full slide boost. */
 const LAND_COST = 0.16;
-/** Jumping off a wall: how fast it sends you away at least, and how much of each jump is left when you use the same wall again. */
+/** Jumping off a wall: how fast it sends you away at least, and under Current, how much of each jump is left when you use the same wall again. */
 const SHOVE = 7.475, TIRED = 0.7;
 /** How long a jump pressed early waits for something to jump off (s), before agility. */
 export const JUMP_BUFFER = 0.13;
@@ -141,7 +141,8 @@ export class Player {
     // under something low you come back ducked, or you'd be shoved out of the floor
     if (this.world.cast(new THREE.Vector3(at.x, at.y + LOW - 0.1, at.z), up, STAND - LOW + 0.1)) { this.height = LOW; this.eye = LOW - 0.16; }
   }
-  private spend(n: number) { if (this.tireless) return true; n /= this.stout; if (this.paced) { if (this.stamina < 1) return false; this.stamina = 0; this.wait = REST + n / REFILL; return true; } if (this.stamina < n) return false; this.stamina -= n; this.rest = REST; return true; }
+  private affords(n: number) { return this.tireless || this.stamina >= (this.paced ? 1 : n / this.stout); }
+  private spend(n: number) { if (!this.affords(n)) return false; if (this.tireless) return true; n /= this.stout; if (this.paced) { this.stamina = 0; this.wait = REST + n / REFILL; return true; } this.stamina -= n; this.rest = REST; return true; }
 
   update(dt: number, inp: Input | null, aiming: number, mobility: number) {
     mobility *= this.haste; this.mob = mobility;
@@ -518,18 +519,21 @@ export class Player {
     }
   }
 
-  /** Jumps off a wall beside, ahead or behind. The faster you hit it the faster you leave, and the speed you had along it stays. True when there was one, or is about to be, so the press isn't spent on a double jump just short of it. */
   /** The wall a jump in the air kicks off: its outward normal, "soon" when you'll reach one within `ahead` seconds, or null. */
   private wallFor(wish: THREE.Vector3, ahead: number): THREE.Vector3 | "soon" | null {
     const { vel, pos } = this, s = this.speed, right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), heading = new THREE.Vector3(vel.x, 0, vel.z), o = new THREE.Vector3(pos.x, pos.y + 0.8, pos.z); let n: THREE.Vector3 | null = null, best = R + 0.4;
     for (const d of [heading, wish, right, right.clone().negate(), new THREE.Vector3(-right.z, 0, right.x), new THREE.Vector3(right.z, 0, -right.x)]) { if (d.lengthSq() < 0.01) continue; const h = this.world.cast(o, d.clone().normalize(), best); if (h && Math.abs(h.normal.y) < 0.3) { n = h.normal.setY(0).normalize(); best = h.distance; } }
     if (n) return n; const soon = s > 3 && this.world.cast(o, heading.normalize(), best + s * ahead); return soon && Math.abs(soon.normal.y) < 0.3 ? "soon" : null;
   }
+  /** Jumps off a wall beside, ahead or behind. The faster you hit it the faster you leave, and the speed you had along it stays. True when there was one, or is about to be, so the press isn't spent on a double jump just short of it.
+   *  Under Core every kick costs stamina, the same wall again included, and one you can't pay for is no kick, so the press goes to a double jump. Current lets you kick only off a fresh wall at full height, and each repeat off the same one jumps less. */
   private kick(wish: THREE.Vector3, mob: number): boolean {
+    if (this.core && !this.affords(KICK_COST)) return false;
     const n = this.wallFor(wish, this.buffered); if (!n) return false; if (n === "soon") return true;
-    if (this.core && n.dot(this.lastWall) > 0.9) return false;
-    const { vel } = this, s = this.speed, into = -(vel.x * n.x + vel.z * n.z), away = Math.max(SHOVE, -into, 0.9 * Math.max(into, this.ram.ago < 0.2 ? this.ram.into : 0)), same = n.dot(this.lastWall) > 0.9;
-    vel.addScaledVector(n, into + away); if (this.core) this.aimOff(n); this.limit(Math.max(s, TOP * mob)); this.kicks = same ? this.kicks + 1 : 0; if (!same) this.jumps = 1;
+    const same = n.dot(this.lastWall) > 0.9, fresh = !same || this.core;
+    if (this.core) this.spend(KICK_COST);
+    const { vel } = this, s = this.speed, into = -(vel.x * n.x + vel.z * n.z), away = Math.max(SHOVE, -into, 0.9 * Math.max(into, this.ram.ago < 0.2 ? this.ram.into : 0));
+    vel.addScaledVector(n, into + away); if (this.core) this.aimOff(n); this.limit(Math.max(s, TOP * mob)); this.kicks = fresh ? 0 : this.kicks + 1; if (fresh) this.jumps = 1;
     this.lastWall.copy(n); this.slideNext = false; this.wallLock = 0.22; this.flung = 0.25; this.jump(JUMP * 1.05 * TIRED ** this.kicks); this.onEvent("wall", 1); this.onEvent("walljump", +!same); return true;
   }
   /** Under Core you leave a wall toward where you look, at the speed the jump gave: a look into the wall is mirrored off it, and one along it still takes you OFF_WALL out. */
@@ -550,7 +554,7 @@ export class Player {
     if (mv.at !== "air") return false;
     if (m === "push") return !this.slideNext && !this.flat && (this.core || (!mv.dived && this.speed > RUNUP * mob));
     if (this.legs !== "flow" || mv.since + buffer <= 0.08) return false;
-    if (m === "kick") { const n = this.wallFor(new THREE.Vector3(), buffer); return n === "soon" || (!!n && !(this.core && n.dot(this.lastWall) > 0.9)); }
+    if (m === "kick") return !(this.core && !this.affords(KICK_COST)) && !!this.wallFor(new THREE.Vector3(), buffer);
     return this.jumps > 0 && !this.floating && !(this.core && this.landsWithin(buffer));
   }
 

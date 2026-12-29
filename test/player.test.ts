@@ -116,6 +116,12 @@ describe("movement", () => {
     });
     test("going wall to wall makes a run of wall jumps, and one wall alone doesn't", () => { const longest = (turn: boolean) => { const { p, i } = enter(); let wait = 0, row = 0, most = 0; p.onEvent = (e, fresh) => { if (e === "land") row = 0; if (e === "walljump" && fresh) most = Math.max(most, ++row); }; press(p, i); for (let n = 0; n < 200; n++) { wait--; if (wait < 0 && 2 - Math.abs(p.pos.x) < 0.7 && p.vel.x * p.pos.x >= 0) { press(p, i); wait = 9; if (turn) p.yaw += Math.PI; } else run(p, i, 1 / 60); } return most; }; expect(longest(true)).toBeGreaterThan(4); expect(longest(false)).toBe(1); });
     test("a double jump costs stamina, and a tired one doesn't happen", () => { const go = (stamina: number) => { const p = at(0, 0, 40), i = pad(); p.legs = "flow"; const log: string[] = []; p.onEvent = (e) => log.push(e); i.down.add("forward").add("sprint"); press(p, i); run(p, i, 0.15); p.stamina = stamina; press(p, i); run(p, i, 0.05); return { p, log }; }; const fresh = go(1); expect(fresh.log).toContain("double"); expect(fresh.p.stamina).toBeLessThan(0.8); expect(go(0.1).log).not.toContain("double"); });
+    test("under Core you can kick off the same wall again, every kick costs stamina, and one you can't pay for doesn't happen", () => {
+      // kick off the right-hand wall, then get sent straight back at it in the air
+      const go = (stamina: number) => { const { p, i } = enter(); p.physics = "core"; const kicks: number[] = []; p.onEvent = (e) => { if (e === "walljump") kicks.push(p.stamina); }; press(p, i); until(p, i, 1.3); press(p, i); run(p, i, 0.1); p.stamina = stamina; p.vel.x = 8; until(p, i, 1.3); press(p, i); return kicks; };
+      const fresh = go(1); expect(fresh).toHaveLength(2); expect(fresh[1]!).toBeLessThan(1 - 0.1);
+      expect(go(0.05)).toHaveLength(1);
+    });
     test("nothing to hop off out in the open", () => { const p = at(0, 0, 40), i = pad(); p.legs = "flow"; let off = 0; p.onEvent = (e) => { if (e === "wall") off++; }; i.down.add("forward").add("sprint"); press(p, i); run(p, i, 0.15); press(p, i); run(p, i, 0.2); expect(off).toBe(0); });
   });
   const hopping = (each: (p: Player, i: Pad, t: number) => void, seconds = 4) => { const p = at(0, 0, 50), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.6); i.tap("slide"); run(p, i, 0.1); i.down.delete("slide"); i.tap("jump"); let t = 0; run(p, i, seconds, () => { rehop(p, i); each(p, i, (t += 1 / 60)); }); return p; };
