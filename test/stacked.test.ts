@@ -22,7 +22,7 @@ const own: Jump[] = [
   { name: "balcony to the bar's tin", from: [8.6, 9, 29.5], toward: "x-", edge: 7.9, lands: 8.5, past: 6.5 },
   { name: "bar's tin to the balcony", from: [2, 8.6, 29.5], toward: "x+", edge: 6.5, lands: 9, past: 7.9 },
   { name: "over the top lane to the shop's tin", from: [14.6, 12, 24.8], toward: "x+", edge: 19, lands: 11.35, past: 22.3 },
-  { name: "station to the veranda", from: [15.6, 12, 6], toward: "x+", edge: 19, lands: 11.35, past: 22.3 },
+  { name: "station to the veranda", from: [15.6, 12, 6], toward: "x+", edge: 19, lands: 11.35, past: 22.3, core: "a sprint reaches the veranda wall 0.3 below the lip and isn't caught, where the same gap from the top lane is" },
   { name: "off the pitch into the road", from: [-12, 3, 7.6], toward: "x-", edge: -17, lands: 0, past: -18 },
 ];
 /** The other side is the same in a mirror, but for the air conditioners. */

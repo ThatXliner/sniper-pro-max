@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import * as THREE from "three";
 import type { Action, Input } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
+import type { Physics } from "../src/game/config";
 import { Player } from "../src/game/player";
 import { buildKit, loadMap } from "../src/world/build";
 import { lightsOf } from "../src/world/lights";
@@ -26,9 +27,9 @@ const JUMPS: Jump[] = [
   { name: "hotel roof down to the terrace", from: [2.5, 5.9, 4], toward: "z+", edge: 9, lands: 0, past: 9.5 },
 ];
 
-function leap(j: Jump, how: "sprint" | "slide") {
+function leap(j: Jump, how: "sprint" | "slide", physics: Physics) {
   const down = new Set<Action>(), hit = new Set<Action>(), pad = { down, take: (a: Action) => hit.delete(a), axis: (n: Action, p: Action) => (down.has(p) ? 1 : 0) - (down.has(n) ? 1 : 0) } as unknown as Input;
-  const yaw = { "z-": 0, "z+": Math.PI, "x+": -Math.PI / 2, "x-": Math.PI / 2 }[j.toward], sg = j.toward[1] === "+" ? 1 : -1, axis = j.toward[0] as "x" | "z", p = new Player(world);
+  const yaw = { "z-": 0, "z+": Math.PI, "x+": -Math.PI / 2, "x-": Math.PI / 2 }[j.toward], sg = j.toward[1] === "+" ? 1 : -1, axis = j.toward[0] as "x" | "z", p = new Player(world, physics);
   p.spawn(new THREE.Vector3(...j.from), yaw); down.add("forward").add("sprint");
   let jumped = false, slid = false;
   for (let t = 0; t < 4; t += 1 / 60) {
@@ -42,9 +43,9 @@ function leap(j: Jump, how: "sprint" | "slide") {
   return { y: p.pos.y, across: (p.pos[axis] - j.past) * sg };
 }
 
-for (const j of JUMPS) test(`jump: ${j.name}`, () => {
-  const a = leap(j, "sprint"), b = leap(j, "slide");
-  console.log(j.name, { sprint: [+a.y.toFixed(2), +a.across.toFixed(2)], slide: [+b.y.toFixed(2), +b.across.toFixed(2)] });
+for (const j of JUMPS) for (const physics of ["core", "current"] as const) test(`jump: ${j.name} (${physics})`, () => {
+  const a = leap(j, "sprint", physics), b = leap(j, "slide", physics);
+  console.log(j.name, physics, { sprint: [+a.y.toFixed(2), +a.across.toFixed(2)], slide: [+b.y.toFixed(2), +b.across.toFixed(2)] });
   for (const r of [a, b]) { expect(r.across).toBeGreaterThan(-0.35); expect(r.y).toBeGreaterThan(j.lands - 0.1); }
 });
 
