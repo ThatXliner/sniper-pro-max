@@ -2,6 +2,7 @@
 import { linear, vertex, type Batch, type Kit } from "../../kit";
 import { MARKS, MARK_SHEET, type MarkId } from "../../marks";
 import { batch, cross, hash, lerp, mix, noise, rgb, sub, unit, type V2, type V3 } from "../../parts/mesh";
+import { machine, sways } from "../../parts/machine";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
 
 export const DEG = Math.PI / 180, TAU = Math.PI * 2;
@@ -79,6 +80,8 @@ export function spin(g: Kit, s: SurfaceId, [x, y, z]: V3, line: readonly V2[], n
 export interface Across { le: V3; te: V3; n: V3; h: number }
 /** Even on both sides, for a tail. How far back, and how far out. */
 export const FIN: V2[] = [[1, -0.14], [0.6, -1], [0.22, -1], [0.07, -0.7], [0.015, -0.34], [0, 0], [0.015, 0.34], [0.07, 0.7], [0.22, 1], [0.6, 1], [1, 0.14]];
+/** It cut in two `t` of the way back, for a flap with a gap you can see through. */
+const cutAt = (t: number, gap = 0.008): [front: V2[], back: V2[]] => { const v = mix(1, 0.14, (t - 0.6) / 0.4); return [[[t - gap, -v], ...FIN.slice(1, -1), [t - gap, v]], [[1, -0.14], [t + gap, -v], [t + gap, v], [1, 0.14]]]; };
 /** Flat along the top, where people walk, and sharp at the back. */
 export const WING: V2[] = [[1, 0.86], [0.7, -0.1], [0.42, -0.92], [0.2, -0.94], [0.06, -0.62], [0.012, -0.1], [0, 0.2], [0.014, 0.52], [0.06, 0.84], [0.16, 0.99], [1, 0.99]];
 export class Foil {
@@ -90,19 +93,29 @@ export class Foil {
   skin(g: Kit, s: SurfaceId, col: (k: number, j: number, p: V3, t: number) => Readonly<V3>, caps: { root?: number; tip?: number } = {}) {
     const b = batch(g, s), tile = surfaceOf(s).tile, P = this.prof, m = P.length, R = this.span.map((_, k) => P.map(([t, v]) => this.put(k, t, v))), mid = (r: V3[]): V3 => { let c: V3 = [0, 0, 0]; for (const p of r) c = [c[0] + p[0] / m, c[1] + p[1] / m, c[2] + p[2] / m]; return c; };
     const N = R.slice(1).map((r, k) => P.map((_, j) => unit(cross(sub(r[j]!, R[k]![j]!), sub(R[k]![(j + 1) % m]!, R[k]![j]!))))), c0 = mid(R[0]!), j0 = 3, turn = N[0]![j0]!.reduce((a, v, i) => a + v * (R[0]![j0]![i]! - c0[i]!), 0) < 0 ? -1 : 1;
-    let along = 0; for (let k = 0; k < R.length - 1; k++) { const step = Math.hypot(...sub(R[k + 1]![5]!, R[k]![5]!)); for (let j = 0; j < m; j++) {
+    let along = 0; for (let k = 0; k < R.length - 1; k++) { const step = Math.hypot(...sub(R[k + 1]![Math.min(5, m - 1)]!, R[k]![Math.min(5, m - 1)]!)); for (let j = 0; j < m; j++) {
       const n = N[k]![j]!, ways = [j - 1, j + 1].map((h) => { const o = N[k]![(h + m) % m]!; return o[0] * n[0] + o[1] * n[1] + o[2] * n[2] > 0.55 ? unit([o[0] + n[0], o[1] + n[1], o[2] + n[2]]) : n; });
       for (const [e, h] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) { const i = (j + h) % m, p = R[k + e]![i]!, w = ways[h]!, c = col(k, j, p, P[i]![0]); vertex(b, p[0], p[1], p[2], w[0] * turn, w[1] * turn, w[2] * turn, (along + e * step) / tile, (P[i]![0] * 4) / tile, c); }
       four(b); if (turn < 0) { const q = b.idx.length; for (let i = q - 6; i < q; i += 3) [b.idx[i + 1], b.idx[i + 2]] = [b.idx[i + 2]!, b.idx[i + 1]!]; }
     } along += step; }
     const cap = (r: V3[], tint: number, far: boolean) => face(g, s, (turn > 0) === far ? [...r].reverse() : r, tint); if (caps.root !== undefined) cap([...R[0]!], caps.root, false); if (caps.tip !== undefined) cap([...R[R.length - 1]!], caps.tip, true);
   }
+  /** Part of it, from `a` to `b` sections out, and which section each of its own came from. */
+  part(a: number, b: number) { const ks = [a, ...this.span.map((_, i) => i).filter((i) => i > a + 1e-6 && i < b - 1e-6), b], at = (k: number): Across => { const i = Math.min(this.span.length - 2, Math.floor(k)), p = this.span[i]!, q = this.span[i + 1]!, f = k - i; return { le: lerp(p.le, q.le, f), te: lerp(p.te, q.te, f), n: p.n, h: mix(p.h, q.h, f) }; }; return { span: ks.map(at), from: ks.map((k) => Math.floor(k + 1e-6)) }; }
   /** Something thin laid on one face: corners as [k, t]. */
   patch(g: Kit, s: SurfaceId, pts: readonly V2[], side: 1 | -1, tint: number, out = 0.01) { const p = pts.map(([k, t]) => this.on(k, t, side, out)), n = cross(sub(p[1]!, p[0]!), sub(p[2]!, p[0]!)), w = this.span[0]!.n; face(g, s, (n[0] * w[0] + n[1] * w[1] + n[2] * w[2]) * side > 0 ? p : p.reverse(), tint); }
   /** A gap between two panels, `wide` metres. */
   gap(g: Kit, a: V2, b: V2, side: 1 | -1, wide = 0.03, tint = 0x3a3c3e) {
     const p = this.on(a[0], a[1], side, 0.009), q = this.on(b[0], b[1], side, 0.009), w = this.span[0]!.n, d = unit(sub(q, p)), e = unit(cross(d, w)), h = (wide / 2) * side, c: V3[] = [[p[0] - e[0] * h, p[1] - e[1] * h, p[2] - e[2] * h], [q[0] - e[0] * h, q[1] - e[1] * h, q[2] - e[2] * h], [q[0] + e[0] * h, q[1] + e[1] * h, q[2] + e[2] * h], [p[0] + e[0] * h, p[1] + e[1] * h, p[2] + e[2] * h]], n = cross(sub(c[1]!, c[0]!), sub(c[2]!, c[0]!)); face(g, "tyre", (n[0] * w[0] + n[1] * w[1] + n[2] * w[2]) * side > 0 ? c : c.reverse(), tint);
   }
+}
+
+/** A fin whose flap, from `a` to `b` sections out and all that's more than `t` of the way back, hangs on hinges, and creaks to and fro when it's hit. `on` draws what's painted on the flap. */
+export function flapped(g: Kit, span: readonly Across[], [a, b]: V2, t: number, col: Parameters<Foil["skin"]>[2], caps: { root?: number; tip?: number }, on: (whole: Foil) => void = () => {}) {
+  const whole = new Foil(span, FIN), [front, back] = cutAt(t), end = span.length - 1, piece = (k0: number, k1: number, prof: V2[], c: { root?: number; tip?: number }) => { const { span: s, from } = whole.part(k0, k1); new Foil(s, prof).skin(g, "paint", (k, j, p, u) => col(from[k]!, j, p, u), c); };
+  if (a > 0) piece(0, a, FIN, { root: caps.root, tip: 0x3a3c3e }); piece(a, b, front, {}); if (b < end) piece(b, end, FIN, { root: 0x3a3c3e, tip: caps.tip });
+  const hinge = (k: number) => { const { le, te } = whole.part(k, end).span[0]!; return lerp(le, te, t); }, p = hinge(a), q = hinge(b);
+  machine(g, 3.4, [sways(p, unit(sub(q, p)), 0.2, 3, () => { piece(a, b, back, { root: 0x3a3c3e, tip: 0x3a3c3e }); on(whole); })], { cue: "flap_creak", under: 0.25 }); return whole;
 }
 
 // ---------------------------------------------------------------- years in the desert

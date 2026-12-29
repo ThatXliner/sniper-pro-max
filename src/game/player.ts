@@ -31,6 +31,8 @@ const BLEED = 2.5;
 const PUSH = 5 * STUD;
 /** The most you're moved aside, in metres, to get past the end of something. Enough when your middle is a hand's width wide of the gap. */
 const SLIP = 0.55;
+/** Hitting something rubs speed off along it: this many m/s for each m/s you came into it with. */
+const BUMP = 0.5;
 /** The tallest kerb, step or lip of trim you walk up without a jump. */
 const RISER = 0.45, /** how far short of a step's face your middle is when your foot rests on its edge */ EDGE = 0.2;
 /** Gravity on the way up in a super jump. */
@@ -108,7 +110,7 @@ export class Player {
   /** a multiple on how quickly you pick up speed, bend it in the air and steer a slide */
   agile = 1;
   onEvent: (e: MoveEvent, power: number) => void = () => {};
-  private c = newContact(); private spare = newContact(); private from = new THREE.Vector3(); private barA = new THREE.Vector3(); private barB = new THREE.Vector3(); /** where you last found no way past, and which way you were heading */ private shut = { at: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3() };
+  private c = newContact(); private spare = newContact(); private from = new THREE.Vector3(); /** your speed across the ground as a step began, before your legs added to it */ private carried = new THREE.Vector3(); private barA = new THREE.Vector3(); private barB = new THREE.Vector3(); /** where you last found no way past, and which way you were heading */ private shut = { at: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3() };
   private mob = 1; private crouched = false; private lastYaw = 0; private turn = 0; private carved = 0; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private squeezed = false; private flat = false; private stepAcc = 0; private dipV = 0;
   private lastWall = new THREE.Vector3(); private rest = 0; private kicks = 0; /** seconds left of being thrown off a wall, when holding a key toward it can't pull you back */ private flung = 0; /** how fast you last ran into something, and how long ago */ private ram = { into: 0, ago: 9 };
 
@@ -212,6 +214,7 @@ export class Player {
   private step(dt: number, wish: THREE.Vector3, fwd: number, side: number, sprint: boolean, aiming: number, mob: number, spun: number, holdJump: boolean) {
     if (this.move.at !== "air") this.floating = this.gliding = false;
     const { vel, pos, c } = this, m = this.move;
+    this.carried.set(vel.x, 0, vel.z);
     if (!this.core) this.slideReady -= dt;
     this.buffered -= dt; this.coyote -= dt; this.carved -= dt; this.wallLock -= dt; this.flung -= dt; this.ram.ago += dt;
     if (m.at !== "ground") (m as { since: number }).since += dt;
@@ -307,7 +310,7 @@ export class Player {
     const pushed = c.wall || c.ceil;
     if (c.wall && wasGround && this.stepUp(from, wish)) { c.wall = false; c.ground = true; c.groundN.set(0, 1, 0); }
     if (c.ceil && vel.y > 0) vel.y = 0;
-    if (c.wall) { const into = vel.x * c.wallN.x + vel.z * c.wallN.z; if (into < -2) this.ram = { into: -into, ago: 0 }; if (into < 0) { vel.x -= c.wallN.x * into; vel.z -= c.wallN.z * into; } if (run > 0.05 && aiming < 0.5 && !this.crouched && (this.grounded || this.move.at === "air") && vel.x * wish.x + vel.z * wish.z < run * 0.6) this.slip(wish, Math.max(run, WALK * mob)); }
+    if (c.wall) { const into = vel.x * c.wallN.x + vel.z * c.wallN.z; if (into < -2) this.ram = { into: -into, ago: 0 }; if (into < 0) { vel.x -= c.wallN.x * into; vel.z -= c.wallN.z * into; } const stuck = run > 0.05 && aiming < 0.5 && !this.crouched && (this.grounded || this.move.at === "air") && vel.x * wish.x + vel.z * wish.z < run * 0.6; this.scrape(c.wallN); if (stuck) this.slip(wish, Math.max(this.speed, WALK * mob)); }
     const rising = !this.grounded && vel.y > 1.5;
     if (!c.ground && wasGround && this.grounded && !rising) {
       // the front of your foot as well as your middle, so a step you're halfway onto doesn't drop you back off it
@@ -334,7 +337,7 @@ export class Player {
       vel.y = Math.max(vel.y, -2);
     } else if (this.grounded) { this.coyote = wasGround ? 0.1 * this.agile : 0; vel.y = Math.min(vel.y, 1); this.move = { at: "air", since: 0.05, dived: false }; }
     // being pushed out of a thin surface goes to whichever side your middle is on, so your middle may never get to the far one
-    if (pushed) { const n = this.barred(from, pos, this.height, this.height); if (n) { pos.copy(from); const into = vel.dot(n); if (into < 0) vel.addScaledVector(n, -into); } }
+    if (pushed) { const n = this.barred(from, pos, this.height, this.height); if (n) { pos.copy(from); const into = vel.dot(n); if (into < 0) vel.addScaledVector(n, -into); this.scrape(n); } }
 
     if (this.legs === "flow" && this.move.at === "air" && this.wallLock <= 0 && fwd > 0 && vel.y < 11 && !this.flat) this.tryWall(side);
     if (this.move.at === "wall") {
@@ -458,7 +461,12 @@ export class Player {
     this.eye -= p.y - from.y; pos.copy(p); vel.y = Math.max(vel.y, 0); return true;
   }
 
-  /** You ran into the end of a rail, a post or the edge of a door, and there's room beside it. Goes round it at the speed you had, or a walk if you were already stopped against it, by whichever side is nearer and doesn't drop you off anything. */
+  /** Hitting something costs speed along it in proportion to how hard you hit it, so a head-on hit stops you and a graze keeps most of your speed. How hard is the speed you brought into it, not what your legs add while you lean on it. */
+  private scrape(n: THREE.Vector3) {
+    const { carried } = this, hit = -(carried.x * n.x + carried.z * n.z); if (hit <= 0) return;
+    carried.x += n.x * hit; carried.z += n.z * hit; drag(this.vel, BUMP * hit, 1);
+  }
+  /** You ran into the end of a rail, a post or the edge of a door, and there's room beside it. Goes round it at the speed the hit left you, or a walk if that was less, by whichever side is nearer and doesn't drop you off anything. */
   private slip(d: THREE.Vector3, run: number) {
     const p = new THREE.Vector3(), { pos, spare: t, shut } = this; if (shut.at.distanceToSquared(pos) < 0.0004 && shut.d.dot(d) > 0.999) return;
     for (let a = 0.06; a <= SLIP; a += 0.06) for (const g of [1, -1]) {

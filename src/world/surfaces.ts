@@ -152,6 +152,8 @@ export const SURFACES = def({
   // what people and weather do to a wall, for src/world/parts/wear.ts
   wear: { tex: "wear", tile: 1, rough: 0.92, impact: "stone", soft: 0.12, decal: "relief" },
   murals: { tex: "murals", tile: 1, rough: 0.88, impact: "stone", soft: 0.12, decal: "flat" },
+  // a light that says stop
+  lampRed: { tex: "plaster", tile: 1, impact: "tile", soft: 1, emissive: 0xff2410, glow: 7 },
   // falling water, which only src/world/parts/falls.ts draws. See src/engine/falls.ts
   falls: { tex: "plaster", tile: 1, impact: "sand", soft: 5, airy: true },
   // the covers of lamps, and the glow and moths round them, which only src/world/parts/lamps.ts draws. See src/engine/lens.ts

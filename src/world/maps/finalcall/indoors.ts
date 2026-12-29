@@ -2,6 +2,7 @@ import type { Kit } from "../../kit";
 import type { Face, V3 } from "../../parts/forms";
 import { blend, lathe, luck, near } from "../../parts/hand";
 import { poster } from "../../parts/inside";
+import { machine, turns } from "../../parts/machine";
 import { bottle, cup, mug, potPlant, write } from "../../parts/odds";
 import { hazard } from "./ramp";
 import { block, disc, inner, ribbon, sheet, shell, spotAt, type Spot } from "./shape";
@@ -83,10 +84,12 @@ export function scanner(g: Kit, [x, y, z]: V3, [w, h, d]: V3) {
 /** A round tub, wider at its foot than its neck like the solid one, with earth in it and stems coming out of the earth. */
 export function tub(g: Kit, [x, y, z]: V3) { const l = luck([x, y, z]); lathe(g, "limewash", [x, y, z], [[0.47, 0], [0.5, 0.05], [0.415, 0.6], [0.44, 0.63], [0.44, 0.75], [0.37, 0.76], [0.36, 0.7], [0, 0.72]], { seg: 22, tint: (_, j) => (j > 5 ? [0.05, 0.032, 0.02] : j > 2 && j < 5 ? [0.62, 0.6, 0.55] : [0.72, 0.7, 0.65]) }); const s = spotAt(g, [x, y, z]); for (let i = 0; i < 6; i++) { const a = i * 1.05 + l(0, 0.5), r = l(0.03, 0.12), o = l(0.18, 0.34); ribbon(s, "paint", [[Math.cos(a) * r, 0.7, Math.sin(a) * r], [Math.cos(a) * o, l(1.0, 1.25), Math.sin(a) * o]], [-Math.sin(a), 0, Math.cos(a)], 0.024, 0x4a3a28); } }
 /** A board of flights: when, where, and how late. */
-export function flights(g: Kit, side: Face["side"], at: number, u: number, y: number, rows: readonly string[]) {
+export function flights(g: Kit, side: Face["side"], at: number, u: number, y: number, rows: readonly string[], /** what they say once somebody has shot one */ then: readonly string[]) {
   const s = onWall(g, side, at, u, y), w = 5.2, h = 0.5 + rows.length * 0.42, l = luck([at, y, u]); block(s, "paint", 0, 0, 0.1, w, h, 0.18, 0x20242a, { bare: "b" }); for (const e of [-1, 1]) block(s, "paint", e * (w / 2), -0.03, 0.11, 0.07, h + 0.06, 0.24, IRON, { bare: "b" }); for (const v of [-0.03, h - 0.03]) block(s, "paint", 0, v, 0.11, w, 0.06, 0.24, IRON, { bare: "blr" });
   card(s, -w / 2 + 0.04, h - 0.36, 0.192, w - 0.08, 0.31, 0xd8a83c); say(s, "TO", -1.62, h - 0.28, 0.195, 0.15, BLACK, false); say(s, "WHEN", -w / 2 + 0.12, h - 0.28, 0.195, 0.15, BLACK, false); say(s, "GATE", 0.62, h - 0.28, 0.195, 0.15, BLACK, false);
-  rows.forEach((r, i) => { const v = h - 0.76 - i * 0.42, [to, how] = r.split(/\s{2,}/) as [string, string], late = !how.includes("TIME"); card(s, -w / 2 + 0.04, v - 0.03, 0.192, w - 0.08, 0.36, i % 2 ? 0x14161a : 0x1a1d22); say(s, `${6 + i * 2}-${l.pick(["05", "20", "35", "50"])}`, -w / 2 + 0.12, v + 0.05, 0.195, 0.18, 0xd8d4c0, false); say(s, to, -1.62, v + 0.05, 0.195, 0.2, 0xf4e8c0, false); say(s, l.pick(["1", "2", "?"]), 0.8, v + 0.05, 0.195, 0.2, 0xf4e8c0, false); say(s, how, 1.3, v + 0.05, 0.195, 0.2, late ? 0xf09030 : 0x7ac06a, false); });
+  // each row is a flap with something else on its back
+  machine(g, 1.7 + rows.length * 0.16, rows.map((r, i) => { const v = h - 0.61 - i * 0.42, p = s.put([0, v, 0.196]), side = (text: string, when: string, gate: string, over: number) => { const q = inner(s, [0, v, 0.196], 0, over), [to, how] = text.split(/\s{2,}/) as [string, string]; card(q, -w / 2 + 0.04, -0.18, 0.004, w - 0.08, 0.36, i % 2 ? 0x14161a : 0x1a1d22); for (const [t, x, high, tint] of [[when, -w / 2 + 0.12, 0.18, 0xd8d4c0], [to, -1.62, 0.2, 0xf4e8c0], [gate, 0.8, 0.2, 0xf4e8c0], [how, 1.3, 0.2, /LATE|LOST/.test(how) ? 0xf09030 : 0x7ac06a]] as const) say(q, t, x, -0.1, 0.007, high, tint, false); };
+    const front = [`${6 + i * 2}-${l.pick(["05", "20", "35", "50"])}`, l.pick(["1", "2", "?"])] as const; return turns(p, s.way([1, 0, 0]), 1.5, () => { side(r, ...front, 0); side(then[i]!, ["NOW", "SOON", "25-70", "NEVER"][i % 4]!, l.pick(["?", "44", "-1"]), PI); }, { wait: i * 0.16, secs: 1.3 }); }), { once: true, cue: "can_clank" });
 }
 /** The bar nobody is behind: a top, a rail for your foot, and what's left on the shelf. The solid part is `w` by 1.05 by `d`; the wall is `back` behind the middle of it. */
 export function bar(g: Kit, [x, y, z]: V3, w: number, d: number, back: number) {

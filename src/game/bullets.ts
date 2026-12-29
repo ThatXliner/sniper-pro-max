@@ -158,7 +158,7 @@ export class Bullets {
       if (this.hooks.bells) for (let met; (met = this.hooks.bells.list.meet(b.p, b.d, reach + 0.02, b.rung)); ) {
         b.rung.add(met.i); this.hooks.bells.onBell(met, b.d, kick(b.gun, fade(b.gun, b.start.distanceTo(met.point)) * through(b.spent, b.gun.power)));
         // most small ones only look solid, so nothing below will mark it
-        if (!met.bell.solid && !(b.shell && b.shell.knocks++ > 3)) { this.fx.impact(met.point, met.normal, "metal", 0.5, false); this.hooks.onImpact(met.point, "metal", b.from.human); }
+        if (!met.bell.solid && !(b.shell && b.shell.knocks++ > 3)) { const what = met.bell.squash || ("soft" in met.bell && met.bell.soft) ? "cloth" : "metal"; this.fx.impact(met.point, met.normal, what, 0.5, false); this.hooks.onImpact(met.point, what, b.from.human); }
       }
       if (this.hooks.panes?.list.length) for (let met; (met = meets(this.hooks.panes.list, b.p, b.d, reach + 0.02, b.glazed)); ) { b.glazed.add(met.i); this.hooks.panes.onPane(met, b.d, kick(b.gun, fade(b.gun, b.start.distanceTo(met.point)) * through(b.spent, b.gun.power)), b.from); }
       if (this.hooks.fixtures) for (let met; !b.indoors && (met = this.hooks.fixtures.meet(b.p, b.d, reach + 0.03, b.lit)); ) { b.lit.add(met.who); b.indoors = this.hooks.fixtures.strike(met.who, met.point, met.normal); }

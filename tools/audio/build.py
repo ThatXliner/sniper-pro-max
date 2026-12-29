@@ -436,6 +436,8 @@ out("bell_temple", BELL(516052, 843915, 6.163, 13, 60) * decay(13 * SR, 7), -13,
 out("bell_cracked", BELL(554175, 2397507, .234, .9, 150), -15, 80, i=.001, o=.35)
 # the hanging lanterns: knocks on a real one (Percussion on an Old Electric Lantern) by f-r-a-g-i-l-e, CC0
 for i, a in enumerate((23.862, 18.772, 33.122)): out(f"bell_lantern{i + 1}", BELL(506273, 8466114, a, .6, 200), -17, 72, i=.001, o=.2)
+# a tram's gong, hammered the way the driver's pedal does it (tram bell.wav, a tram in Edinburgh) by AmazingRolo, CC0: three goes at it, at the speed they were recorded
+for i, (a, d) in enumerate(((1.46, .8), (6.64, .85), (3.96, .8)), 1): out(f"bell_tram{i}", BELL(448366, 456, a, d, 250), -14, 80, i=.002, o=.2)
 # a vending machine being shot, recordings at the speed they were made, all CC0. Three real windows going: Window break by 5plus5equalspatata, a hammer through a big pane by samueljustice00, window breaking by RangoAnimations.
 # Full cans of soda set down hard on a counter by j1987, short ones for a knock on the shelf and long ones for the ground. And the clicks of a fluorescent tube by loganzsound
 VEND = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "vending"), a, d), lo))
@@ -452,8 +454,23 @@ for i, (a, d) in enumerate(((5.12, .4), (7.85, .34), (9.16, .32), (10.62, .4)), 
 for i, (a, d) in enumerate(((2.93, .9), (.49, .6), (8.81, .8)), 1): out(f"pot_smash{i}", LOOSE(399080, 2247456, a, d, 90), -14, 96, i=.001, o=.2)
 # a clapperboard, one real one (Clapboard sound) by uEffects, CC0
 out("slate_clap", LOOSE(207867, 2901073, 0, .38, 120), -13, 96, i=.0004, o=.05)
+# an airport's luggage, recordings at the speed they were made, both CC0. A belt running (Industrial Conveyor Belt) by Kinoton, in lengths that fade into each other for as long as it goes, and a suitcase let go on its wheels (Rolling suitcase 5) by Aurelon
+BAG = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "finalcall"), a, d), lo))
+for i, a in enumerate((6, 21, 52), 1): out(f"belt_run{i}", BAG(519027, 2247456, a, 4, 70), -24, 72, i=.9, o=1.1)
+out("bag_roll", BAG(423702, 8455865, .2, 3.3, 90), -18, 80, i=.02, o=.6)
+# a rudder knocked about on dry hinges, both CC0 and at the speed they were made: Metal Creak 1 by ingudios, and a wooden gate's wire (Creaking Metal Wire of Wooden Gate) by qubodup
+for i, (n, user, a, d) in enumerate(((119465, 1819253, .08, .95), (861827, 71257, .08, 1.6), (861827, 71257, 1.76, .62)), 1): out(f"flap_creak{i}", LOOSE(n, user, a, d, 140), -19, 80, i=.01, o=.2)
+# Block Party, recordings at the speed they were made, all CC0. A rubber duck squeezed and let go (rubber duck -CsG-) by csaszi, which every duck on every map squeaks with. Two balloons popped, by Lukeo135 and belanhud.
+# Change coming out of a machine with the rest of the arcade behind it (Arcade Change) by HarryPeeks, and a real hydrant opened onto the street (Fire Hydrant Flushing) by jdr3productions, which is turned down at the end as the water gives out
+PARTY = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "party"), a, d), lo))
+for i, (a, d) in enumerate(((.06, .6), (8.32, .48), (10.68, .92), (1.57, .5)), 1): out(f"bell_duck{i}", PARTY(350917, 1147184, a, d, 300), -13, 80, i=.004, o=.03)
+for i, (n, user, a, d) in enumerate(((563197, 9271584, .0, .4), (537897, 11979494, .14, .4)), 1): out(f"balloon_pop{i}", PARTY(n, user, a, d, 90), -13, 96, i=.001, o=.12)
+out("coin_spill", PARTY(242138, 2979316, 1.85, 4.75, 250), -16, 80, i=.01, o=.3)
+out("hydrant", PARTY(637125, 6361379, 10, 8, 120), -20, 80, i=.08, o=2.2)
 # the last half-minute: a short zap as the title lands, a tesla coil's discharge crackling under the strikes, a Jacob's ladder's sizzle on top
 zap, coil, rung = (pk(freesound(n, g, u, "electric")) for n, g, u in ((136542, 136, 1206321), (415960, 415, 6668765), (449013, 449, 1036771)))
+# the zap by itself, for a live wire that's been hit
+out("wire_zap", flt(mix(.6, (flt(S(zap, 0, .6), 150), 0, 1), (flt(S(coil, 9.25, .5), 400) * lvl(.5, [0, .05, .5], [0, 1, 0]), .06, .5)), hi=10000), -18, 80, o=.15)
 out("finale", flt(mix(1.9, (flt(zap, 120), 0, .9), (flt(S(coil, 9.25, 1.7), 150) * lvl(1.7, [0, .03, .9, 1.7], [0, 1, .7, 0]), .04, .8), (flt(S(rung, 1.2, 1.5), 1500) * lvl(1.5, [0, .05, .8, 1.5], [0, 1, .6, 0]), .08, .5)), hi=9000), -21, 112, o=.4)
 # the level-up: brass, then celesta and piano over it for sparkle, all recordings, built by its own script
 if not ONLY or "levelup".startswith(ONLY): subprocess.run([sys.executable, "tools/audio/levelup_inst.py", "brass-sparkle", OUT + "levelup.webm"], check=True); meta["levelup"] = [1.44, "brass-sparkle"]

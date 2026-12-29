@@ -1,6 +1,7 @@
 import type { Kit } from "../../kit";
 import type { V2, V3 } from "../../parts/forms";
 import { blend, luck, near, type Luck } from "../../parts/hand";
+import { loose } from "../../parts/loose";
 import { duck, write } from "../../parts/odds";
 import { band, block, inner, pad, ribbon, sheet, shell, spotAt, type Spot } from "./shape";
 
@@ -55,8 +56,14 @@ function lying(g: Kit, [x, y, z]: V3, yaw: number, l: Luck, kind: Sort, room?: V
   const size = sizeOf(kind, l); if (kind === "holdall" || kind === "carton") { bag(spotAt(g, [x, y, z], yaw), kind, l, size); return size[1]; }
   const [, h, d] = size, f = room ? Math.min(1.3, room[1] / h) : 1, e = room ? Math.min(1.3, room[0] / size[0]) : 1; bag(inner(spotAt(g, [x, y, z], yaw), [0, d / 2 - (kind === "hard" ? 0 : 0.004), (h * f) / 2], 0, -Math.PI / 2), kind, l, [size[0] * e, h * f, d], { back: true, flat: true }); return d;
 }
-/** Something on its own, on a belt or on the way down a chute. */
-export function lone(g: Kit, at: V3, yaw: number, salt = 0) { const l = luck(at, salt), kind = l.one(16) ? "guitar" : l.pick(MIX); lying(g, at, yaw, l, kind); if (l.one(9) && kind === "carton") duck(g, [at[0], at[1] + 0.4, at[2]], l(0, TAU), 1.3); }
+/** Something on its own, on a belt or a trolley. It bursts when it's shot. */
+export const lone = (g: Kit, at: V3, yaw: number, salt = 0) => loose(g, "suitcase", (q) => single(q, at, yaw, salt));
+/** One lying on a slope that goes down toward +z, `far` metres from the foot of it. A round sends it down. */
+export function sliding(g: Kit, at: V3, pitch: number, yaw: number, far: number) { const l = luck(at, 3), kind = l.pick(["hard", "trunk"] as const), size = sizeOf(kind, l); loose(g, { does: "slides", leaves: "whole", off: ["hit_cloth", 1, 0.85], land: ["hit_cloth", 1.3, 0.75] }, (q) => bag(inner(spotAt(q, at, 0, pitch), [0, size[2] / 2, 0], yaw, -Math.PI / 2), kind, l, size, { flat: true }), { slope: { down: [0, -Math.sin(pitch), Math.cos(pitch)], far } }); }
+/** What `lone` draws, for a belt that takes it along. */
+export function single(g: Kit, at: V3, yaw: number, salt = 0) { const l = luck(at, salt), kind = l.one(16) ? "guitar" : l.pick(MIX); lying(g, at, yaw, l, kind); if (l.one(9) && kind === "carton") duck(g, [at[0], at[1] + 0.4, at[2]], l(0, TAU), 1.3); }
+/** A case standing on its wheels, its handle pulled out. */
+function wheeled(g: Kit, p: V3, yaw: number, l: Luck) { const s = spotAt(g, p, yaw), kind = l.pick(["hard", "soft"] as const), size = sizeOf(kind, l), [, h, d] = size, z = -d / 2 + 0.05; bag(s, kind, l, size); for (const e of [-1, 1]) block(s, "paint", e * 0.1, h - 0.03, z, 0.016, 0.36, 0.016, 0xb8bec2, { bare: "tu" }); block(s, "paint", 0, h + 0.32, z, 0.25, 0.035, 0.03, BLACK); }
 /** Luggage stacked round and over a solid block `w` by `h` by `d` that nobody gets to see: a wall of it standing on edge, a layer lying on top, then whatever was thrown on last. */
 export function pile(g: Kit, [x, y, z]: V3, [w, h, d]: V3, o: { /** how far up the first layer lies */ loose?: number; /** nobody sees these sides: x-, x+, z-, z+ */ bare?: string; tidy?: boolean } = {}) {
   const l = luck([x, y, z], 7); block(spotAt(g, [x, y, z]), "cloth", 0, 0, 0, w - 0.2, h - 0.2, d - 0.2, 0x1c1b1a, { bare: "u" });
@@ -69,8 +76,8 @@ export function pile(g: Kit, [x, y, z]: V3, [w, h, d]: V3, o: { /** how far up t
     }
   }
   // the layer on top. Its undersides never show
-  const nx = Math.max(1, Math.round(w / 0.72)), nz = Math.max(1, Math.round(d / 0.84)), top = h - 0.24; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) lying(g, [x + ((i + 0.5) / nx - 0.5) * w, y + top + l(-0.02, 0.03), z + ((j + 0.5) / nz - 0.5) * d], l.one(2) ? 0 : Math.PI + l(-0.14, 0.14), l, l.pick(["hard", "soft", "trunk", "soft", "hard"] as const), [(w / nx) * 1.02, (d / nz) * 1.08]);
-  if (o.tidy) return; const R = Math.min(w, d) * 0.3; for (let i = 0, n = Math.round(w * d * 0.45); i < n; i++) { const a = i * 2.4 + l(0, 1), q = Math.sqrt((i + 0.4) / n) * R, p: V3 = [x + Math.cos(a) * q, y + h + 0.03, z + Math.sin(a) * q]; if (i === 0 && l.one(4)) bag(inner(spotAt(g, p, l(0, TAU)), [0, 0.07, -0.5], 0, -Math.PI / 2), "guitar", l, sizeOf("guitar", l)); else if (l.one(3)) bag(spotAt(g, p, l(0, TAU)), "pack", l, sizeOf("pack", l)); else lying(g, p, l(0, TAU), l, l.pick(MIX)); }
-  // and one or two that slid off
-  for (let i = 0; i < (w > 2 ? 2 : 1); i++) { const a = l(0, TAU), side = l.one(2), p: V3 = [x + (side ? Math.sign(Math.cos(a)) * (w / 2 + 0.46) : Math.cos(a) * w * 0.4), y, z + (side ? Math.sin(a) * d * 0.4 : Math.sign(Math.sin(a)) * (d / 2 + 0.46))]; if (o.bare && ((o.bare.includes("x-") && p[0] < x - w / 2) || (o.bare.includes("x+") && p[0] > x + w / 2))) continue; lying(g, p, l(0, TAU), l, l.pick(MIX)); }
+  const nx = Math.max(1, Math.round(w / 0.72)), nz = Math.max(1, Math.round(d / 0.84)), top = h - 0.24; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) loose(g, "suitcase", (q) => lying(q, [x + ((i + 0.5) / nx - 0.5) * w, y + top + l(-0.02, 0.03), z + ((j + 0.5) / nz - 0.5) * d], l.one(2) ? 0 : Math.PI + l(-0.14, 0.14), l, l.pick(["hard", "soft", "trunk", "soft", "hard"] as const), [(w / nx) * 1.02, (d / nz) * 1.08]));
+  if (o.tidy) return; const R = Math.min(w, d) * 0.3; for (let i = 0, n = Math.round(w * d * 0.45); i < n; i++) { const a = i * 2.4 + l(0, 1), q = Math.sqrt((i + 0.4) / n) * R, p: V3 = [x + Math.cos(a) * q, y + h + 0.03, z + Math.sin(a) * q]; loose(g, "suitcase", (g) => { if (i === 0 && l.one(4)) bag(inner(spotAt(g, p, l(0, TAU)), [0, 0.07, -0.5], 0, -Math.PI / 2), "guitar", l, sizeOf("guitar", l)); else if (l.one(3)) bag(spotAt(g, p, l(0, TAU)), "pack", l, sizeOf("pack", l)); else lying(g, p, l(0, TAU), l, l.pick(MIX)); }); }
+  // and one or two that slid off. The first still stands on its wheels with its handle up, and goes off when it's hit
+  for (let i = 0; i < (w > 2 ? 2 : 1); i++) { const a = l(0, TAU), side = l.one(2), p: V3 = [x + (side ? Math.sign(Math.cos(a)) * (w / 2 + (i ? 0.46 : 0.62)) : Math.cos(a) * w * 0.4), y, z + (side ? Math.sin(a) * d * 0.4 : Math.sign(Math.sin(a)) * (d / 2 + (i ? 0.46 : 0.62)))]; if (o.bare && ((o.bare.includes("x-") && p[0] < x - w / 2) || (o.bare.includes("x+") && p[0] > x + w / 2))) continue; if (i) loose(g, "suitcase", (q) => lying(q, p, l(0, TAU), l, l.pick(MIX))); else loose(g, "wheelie", (q) => wheeled(q, p, l(0, TAU), l)); }
 }

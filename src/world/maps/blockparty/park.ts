@@ -1,6 +1,7 @@
 import type { Kit } from "../../kit";
 import { building, STYLES, type Style } from "../../parts/buildings";
 import { paint, solid, type V3 } from "../../parts/forms";
+import { duck } from "../../parts/bells";
 import { broadleaf, bush, hedge } from "../../parts/green";
 import { bulbs, item, signboard } from "../../parts/inside";
 import { landing, rail, ramp, stairs, takeoff } from "../../parts/ways";
@@ -28,7 +29,7 @@ export function park(k: Kit) {
   kiosk(k); office(k);
 }
 function fountain(k: Kit, x: number, z: number) {
-  const m = paint("limewash", 0xece0cc); k.cyl(m.surf, x, G - 0.05, z, 3.6, 3.5, 0.62, 28, { tint: m.tint }); k.cyl("water", x, G + 0.5, z, 3.15, 3.15, 0.09, 28, { solid: false }); k.cyl(m.surf, x, G + 0.5, z, 0.55, 0.4, 1.3, 14, { tint: m.tint }); k.cyl(m.surf, x, G + 1.75, z, 0.5, 1.6, 0.3, 22, { tint: m.tint }); k.cyl("water", x, G + 2, z, 1.4, 1.4, 0.07, 22, { solid: false }); k.cyl(m.surf, x, G + 2.0, z, 0.3, 0.2, 0.9, 12, { tint: m.tint }); k.cyl(m.surf, x, G + 2.85, z, 0.25, 0.8, 0.2, 18, { tint: m.tint }); k.dome(m.surf, x, G + 3.05, z, 0.4, 1.2, m.tint); k.prop("rubber_duck_toy", x + 2.2, G + 0.6, z - 0.9, 1, 3); k.prop("rubber_duck_toy", x - 1.6, G + 0.6, z + 1.9, 3.8, 2.4);
+  const m = paint("limewash", 0xece0cc); k.cyl(m.surf, x, G - 0.05, z, 3.6, 3.5, 0.62, 28, { tint: m.tint }); k.cyl("water", x, G + 0.5, z, 3.15, 3.15, 0.09, 28, { solid: false }); k.cyl(m.surf, x, G + 0.5, z, 0.55, 0.4, 1.3, 14, { tint: m.tint }); k.cyl(m.surf, x, G + 1.75, z, 0.5, 1.6, 0.3, 22, { tint: m.tint }); k.cyl("water", x, G + 2, z, 1.4, 1.4, 0.07, 22, { solid: false }); k.cyl(m.surf, x, G + 2.0, z, 0.3, 0.2, 0.9, 12, { tint: m.tint }); k.cyl(m.surf, x, G + 2.85, z, 0.25, 0.8, 0.2, 18, { tint: m.tint }); k.dome(m.surf, x, G + 3.05, z, 0.4, 1.2, m.tint); duck(k, [x + 2.2, G + 0.6, z - 0.9], 1, 3); duck(k, [x - 1.6, G + 0.6, z + 1.9], 3.8, 2.4);
 }
 /** Eight posts and a copper hat you can climb onto. */
 function bandstand(k: Kit, x: number, z: number) {
