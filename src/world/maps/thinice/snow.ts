@@ -1,7 +1,8 @@
 import { vertex, type Kit } from "../../kit";
 import { beam, paint, solid, type Face, type V2, type V3, on, spot } from "../../parts/forms";
 import { lathe, luck, near, seen, turned, type Luck } from "../../parts/hand";
-import { batch, clamp, limb, loft, mix, noise, rgb, smooth } from "../../parts/mesh";
+import { loose } from "../../parts/loose";
+import { batch, clamp, limb, loft, mix, noise, rgb, smooth, unit, cross } from "../../parts/mesh";
 import { MARKS, MARK_SHEET } from "../../marks";
 import { surfaceAlbedo } from "../../surfaces";
 import { place } from "../../parts/plan";
@@ -58,10 +59,11 @@ function heap(g: Kit, l: Luck, x: number, y: number, z: number, rx: number, rz: 
 }
 /** A thin blow of it, drawn and nothing more. */
 export const blown = (g: Kit, l: Luck, x: number, y: number, z: number, rx: number, rz: number, yaw = 0, keep: Within = (u, v) => [u, v]) => heap(g, l, x, y, z, rx, rz, yaw, 0.012, FLAT, 6, 12, keep);
+const ridge = (l: Luck, at: (t: number) => V3, n: number, side: V3, deep: number, high: number, ends: boolean) => {
+  const s = l(0, 90); return Array.from({ length: n + 1 }, (_, i) => { const t = i / n, p = at(t), e = ends ? Math.sqrt(clamp(Math.min(t, 1 - t) * n * 0.7 + 0.04)) : 1, h = high * e * (0.62 + 0.76 * noise(i * 0.7 + s, 2)), a = 0.5 - 0.09 * noise(i * 0.9 + s, 7), b = 0.5 - 0.09 * noise(i * 0.9 + s, 11); return ([[-a, 0], [-a * 0.93, 0.62], [-a * 0.45, 1], [b * 0.45, 1], [b * 0.93, 0.62], [b, 0]] as const).map(([u, v]): V3 => [p[0] + side[0] * u * deep, p[1] + v * h, p[2] + side[2] * u * deep]); });
+};
 /** Snow with a rounded top along a ledge: `at` is the middle of it, from one end to the other, and `deep` how far it reaches across, along `side`. It wanders, and thins away at both ends. */
-export function loaf(g: Kit, l: Luck, at: (t: number) => V3, n: number, side: V3, deep: number, high = 0.09, ends = true) {
-  const s = l(0, 90); sheet(g, Array.from({ length: n + 1 }, (_, i) => { const t = i / n, p = at(t), e = ends ? Math.sqrt(clamp(Math.min(t, 1 - t) * n * 0.7 + 0.04)) : 1, h = high * e * (0.62 + 0.76 * noise(i * 0.7 + s, 2)), a = 0.5 - 0.09 * noise(i * 0.9 + s, 7), b = 0.5 - 0.09 * noise(i * 0.9 + s, 11); return ([[-a, 0], [-a * 0.93, 0.62], [-a * 0.45, 1], [b * 0.45, 1], [b * 0.93, 0.62], [b, 0]] as const).map(([u, v]): V3 => [p[0] + side[0] * u * deep, p[1] + v * h, p[2] + side[2] * u * deep]); }));
-}
+export function loaf(g: Kit, l: Luck, at: (t: number) => V3, n: number, side: V3, deep: number, high = 0.09, ends = true) { sheet(g, ridge(l, at, n, side, deep, high, ends)); }
 /** The same on something with a flat top, such as a crate: pressed down round the rim, deepest off the middle. */
 export function cushion(g: Kit, l: Luck, x: number, y: number, z: number, w: number, d: number, high = 0.1, yaw = 0) {
   const s = l(0, 90), c = Math.cos(yaw), e = Math.sin(yaw), K = [-0.5, -0.47, -0.3, 0.02, 0.32, 0.47, 0.5]; sheet(g, K.map((u) => K.map((v): V3 => { const r = Math.max(Math.abs(u), Math.abs(v)), k = 0.95 + 0.07 * noise(u * 3 + s, v * 3), X = u * w * k, Z = v * d * k, h = r > 0.49 ? 0 : (r > 0.4 ? 0.58 : 1) * (0.66 + 0.6 * noise(u * 2.6 + s, v * 2.6 + 3)); return [x + c * X + e * Z, y + h * high, z - e * X + c * Z]; })));
@@ -102,21 +104,61 @@ export function trodden(k: Kit, x: number, y: number, z: number, rx: number, rz:
 export function patch(k: Kit, x: number, y: number, z: number, rx: number, rz: number, yaw = 0, keep: Within = (u, v) => [u, v]) { trodden(k, x, y, z, rx, rz, yaw); seen(k, (g) => heap(g, luck([x, 0, z], 62), x, y + 0.006, z, rx * 1.2, rz * 1.2, yaw, 0.03, FLAT, 9, 18, keep)); }
 /** A soft heap, for corners and the feet of walls. Too low to stop anybody. */
 export function drift(k: Kit, x: number, y: number, z: number, r = 1, squash = 0.3, keep: Within = (u, v) => [u, v]) { instead(k, () => k.dome("snow", x, y - 0.04, z, r, squash, 0xffffff, false), (g) => { const l = luck([x, y, z], 63); heap(g, l, x, y + 0.004, z, r * l(1, 1.25), r * l(0.85, 1.05), l(0, 6), r * squash * 0.86, SOFT, 12, 12, keep); }); }
-/** Snow lying on two slopes, short of the eaves so the tiles show. The numbers are the roof's own. */
-export function snowGable(k: Kit, r: { x0: number; x1: number; z0: number; z1: number; y: number; pitch: number; over: number; ridge: "x" | "z" }, thick = 0.13) {
+/** The flat bottom of something, for when it falls and you're underneath. */
+const under = (g: Kit, p: V3[]) => { const [a, b, , d] = p as [V3, V3, V3, V3], N = unit(cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - a[0], d[1] - a[1], d[2] - a[2]])), q = N[1] > 0 ? [...p].reverse() : p; g.poly("snow", q, N[1] > 0 ? [-N[0], -N[1], -N[2]] : N, q.map((o): V2 => [o[0], o[2]])); };
+/** How long a lump that comes off a roof is, down the slope, and how wide. */
+const LUMP = 1.25, WIDE = 1.1;
+/** Snow lying on something: `at` says where that is, `u` along and `v` down from 0 to 1, and `deep` how thick it lies there. Its sides go right down. `fine` is how many squares it's drawn with each way. */
+type Bed = (u: number, v: number) => V3; type Deep = (p: V3, v: number) => number;
+function lay(g: Kit, at: Bed, deep: Deep, [n, m]: V2 = [1, 1]) {
+  const low = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j) => at(i / n, j / m))), top = low.map((r) => r.map((p, j): V3 => [p[0], p[1] + deep(p, j / m), p[2]])), mid = at(0.5, 0.5); sheet(g, top); under(g, [low[0]![0]!, low[n]![0]!, low[n]![m]!, low[0]![m]!]);
+  const side = (cells: V2[]) => { for (let i = 0; i + 1 < cells.length; i++) { const [[p, q], [r, s]] = [cells[i]!, cells[i + 1]!], A = low[p]![q]!, B = low[r]![s]!, C = top[r]![s]!, D = top[p]![q]!, L = Math.hypot(B[0] - A[0], B[2] - A[2]) || 1, N: V3 = [-(B[2] - A[2]) / L, 0, (B[0] - A[0]) / L], out = N[0] * (A[0] - mid[0]) + N[2] * (A[2] - mid[2]) > 0; g.poly("snow", out ? [A, B, C, D] : [B, A, D, C], out ? N : [-N[0], 0, -N[2]], out ? [[0, A[1]], [L, B[1]], [L, C[1]], [0, D[1]]] : [[L, B[1]], [0, A[1]], [0, D[1]], [L, C[1]]]); } };
+  for (const e of [0, m]) side(Array.from({ length: n + 1 }, (_, i): V2 => [i, e])); for (const e of [0, n]) side(Array.from({ length: m + 1 }, (_, i): V2 => [e, i]));
+}
+/** One lump of it that slides off when it's shot. `far` is how many metres it is from the middle of it to clear air. */
+export function clod(k: Kit, at: Bed, deep: Deep, far: number, fine: V2 = [3, 3]) { const a = at(0.5, 0), b = at(0.5, 1); loose(k, "snow", (g) => lay(g, at, deep, fine), { slope: { down: [b[0] - a[0], b[1] - a[1], b[2] - a[2]], far } }); }
+/** How thick snow lies on a slope: as `thick` says where it meets the rest, and up and down from there to a soft edge. */
+const lying = (thick: number) => (p: V3, v: number) => thick * mix(1, (0.72 + 0.5 * noise(p[0] * 1.7 + 3, p[2] * 1.7)) * (v > 0.99 ? 0.75 : 1), smooth(0, 0.35, v));
+/** From `a` to `b` in lumps about as wide as each other. */
+const lumps = (l: Luck, a: number, b: number, wide = WIDE) => { const n = Math.max(1, Math.round((b - a) / wide)); return Array.from({ length: n }, (_, i) => i).reduce<number[]>((q, i) => [...q, i === n - 1 ? b : a + ((b - a) * (i + 1 + l(-0.18, 0.18))) / n], [a]); };
+/** Snow lying on two slopes, short of the eaves so the tiles show. The numbers are the roof's own. Its lower edge comes off in lumps when it's shot, and so does all of it at the gable ends, which is what you see of it from the street. `shown` is the stretch anybody can shoot at. */
+export function snowGable(k: Kit, r: { x0: number; x1: number; z0: number; z1: number; y: number; pitch: number; over: number; ridge: "x" | "z" }, thick = 0.13, shown: V2 = [-Infinity, Infinity]) {
   const X = r.ridge === "x", half = (X ? r.z1 - r.z0 : r.x1 - r.x0) / 2, mid = X ? (r.z0 + r.z1) / 2 : (r.x0 + r.x1) / 2, [a, b] = X ? [r.x0, r.x1] : [r.z0, r.z1], reach = half + r.over - 0.32, top = r.y + half * r.pitch + 0.15, n = Math.max(2, Math.round((b - a) / 1.9)), at = (c: number, u: number, h: number): V3 => (X ? [c, h, mid + u] : [mid + u, h, c]);
+  const steep = Math.hypot(1, r.pitch), rest = reach - LUMP / steep < 0.9 ? 0 : reach - LUMP / steep, A = a - 0.382, B = b + 0.382;
   // the lower edge wanders, as it does when some has slid off
-  for (const e of [-1, 1]) { const lip = Array.from({ length: n + 1 }, () => reach - k.rand(0, 0.35)); for (let i = 0; i < n; i++) { const c0 = a - 0.4 + ((b - a + 0.8) * i) / n, c1 = a - 0.4 + ((b - a + 0.8) * (i + 1)) / n, u0 = e * lip[i]!, u1 = e * lip[i + 1]!, q = (c: number, u: number, up: number) => at(c, u, top - Math.abs(u) * r.pitch + up); const slab = (g: Kit, a: number, b: number) => solid(g, SNOW, [[q(a, 0, thick), q(b, 0, thick), q(b, u1, thick), q(a, u0, thick)], [q(a, 0, 0), q(b, 0, 0), q(b, u1, 0), q(a, u0, 0)], [q(a, u0, 0), q(b, u1, 0), q(b, u1, thick), q(a, u0, thick)], [q(a, 0, 0), q(a, u0, 0), q(a, u0, thick), q(a, 0, thick)], [q(b, 0, 0), q(b, u1, 0), q(b, u1, thick), q(b, 0, thick)]]); if (i === 0 || i === n - 1) instead(k, () => slab(k, c0, c1), (g) => slab(g, i === 0 ? c0 + 0.018 : c0, i === n - 1 ? c1 - 0.018 : c1)); else slab(k, c0, c1); } }
+  for (const e of [-1, 1]) {
+    const lip = Array.from({ length: n + 1 }, () => reach - k.rand(0, 0.35)), q = (c: number, u: number, up: number) => at(c, u, top - Math.abs(u) * r.pitch + up), slab = (g: Kit, a: number, b: number, u0: number, u1: number) => solid(g, SNOW, [[q(a, 0, thick), q(b, 0, thick), q(b, u1, thick), q(a, u0, thick)], [q(a, 0, 0), q(b, 0, 0), q(b, u1, 0), q(a, u0, 0)], [q(a, u0, 0), q(b, u1, 0), q(b, u1, thick), q(a, u0, thick)], [q(a, 0, 0), q(a, u0, 0), q(a, u0, thick), q(a, 0, thick)], [q(b, 0, 0), q(b, u1, 0), q(b, u1, thick), q(b, 0, thick)]]);
+    instead(k, () => { for (let i = 0; i < n; i++) slab(k, a - 0.4 + ((b - a + 0.8) * i) / n, a - 0.4 + ((b - a + 0.8) * (i + 1)) / n, e * lip[i]!, e * lip[i + 1]!); }, (g) => {
+      const l = luck(q(a, e * reach, 0), 66), edge = (c: number) => { const t = clamp((c - a + 0.4) / (b - a + 0.8)) * n, i = Math.min(n - 1, Math.floor(t)); return mix(lip[i]!, lip[i + 1]!, t - i) - 0.12 * noise(c * 2.3, e * 5 + mid); }, cuts = lumps(l, A, B), deep = lying(thick), out = half + r.over + 0.12;
+      // it breaks off the rest along a ragged line, and from the ones beside it too
+      const N = cuts.length - 1, torn = cuts.map((c) => (rest ? Math.min(edge(c) - 0.5, rest + l(-0.2, 0.2)) : 0)), tear = (i: number, v: number) => cuts[i]! + (i && i < N ? 0.5 * (noise(cuts[i]! * 3.1 + e, v * 2.3 + 5) - 0.5) * smooth(0, 0.4, v) : 0);
+      const lump = (i: number, f0: number, f1: number) => { const f = (u: number, v: number) => { const last = f0 === 1, c = last ? mix(tear(i, v), tear(i + 1, v), u) : mix(cuts[i]!, cuts[i + 1]!, u), to = mix(torn[i]!, torn[i + 1]!, u); return q(c, e * (last ? mix(to, edge(c), v) : to * mix(f0, f1, v)), 0); }, w = f(0.5, 0.5), on = Math.abs((X ? w[2] : w[0]) - mid); clod(g, f, f0 === 1 ? deep : () => thick, (out - on) * steep); };
+      for (let i = 0; i < N; i++) {
+        const c0 = cuts[i]!, c1 = cuts[i + 1]!; if (c1 < shown[0] || c0 > shown[1]) { seen(g, (o) => slab(o, c0, c1, e * edge(c0), e * edge(c1))); continue; }
+        lump(i, 1, 1); if (!rest) continue; if (!((!i && shown[0] < a) || (i === N - 1 && shown[1] > b))) { lay(g, (u, v) => q(mix(c0, c1, u), e * v * mix(torn[i]!, torn[i + 1]!, u), 0), () => thick); continue; }
+        const m = Math.max(1, Math.round((rest * steep) / LUMP)); for (let j = 0; j < m; j++) lump(i, j / m, (j + 1) / m);
+      }
+    });
+  }
 }
 /** The same for a roof with four slopes. Hand it what you handed `hipRoof`. */
 export function snowHip(k: Kit, r: { x0: number; x1: number; z0: number; z1: number; y: number; pitch: number; over: number }, back = 0.4, thick = 0.1) {
-  const o = r.over - back, [x0, x1, z0, z1] = [r.x0 - o, r.x1 + o, r.z0 - o, r.z1 + o], half = Math.min(x1 - x0, z1 - z0) / 2, lo = r.y + 0.12 + back * r.pitch + thick, top = lo + half * r.pitch, X = x1 - x0 >= z1 - z0, a: V3 = X ? [x0 + half, top, (z0 + z1) / 2] : [(x0 + x1) / 2, top, z0 + half], b: V3 = X ? [Math.max(x0 + half, x1 - half), top, (z0 + z1) / 2] : [(x0 + x1) / 2, top, Math.max(z0 + half, z1 - half)], C = (y: number): V3[] => [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [c, d] = [C(lo) as [V3, V3, V3, V3], C(lo - thick * 1.5) as [V3, V3, V3, V3]];
-  solid(k, SNOW, [...(X ? [[c[0], a, c[3]], [c[1], b, c[2]], [c[0], c[1], b, a], [c[3], c[2], b, a]] : [[c[0], a, c[1]], [c[3], b, c[2]], [c[0], c[3], b, a], [c[1], c[2], b, a]]), d, ...[0, 1, 2, 3].map((i) => [c[i]!, c[(i + 1) % 4]!, d[(i + 1) % 4]!, d[i]!])]);
+  const X = r.x1 - r.x0 >= r.z1 - r.z0, ring = (back: number) => { const o = r.over - back; return { x0: r.x0 - o, x1: r.x1 + o, z0: r.z0 - o, z1: r.z1 + o, lo: r.y + 0.12 + back * r.pitch + thick }; }, corners = (back: number, y: number): [V3, V3, V3, V3] => { const { x0, x1, z0, z1, lo } = ring(back); return [[x0, lo + y, z0], [x1, lo + y, z0], [x1, lo + y, z1], [x0, lo + y, z1]]; };
+  const heap = (g: Kit, back: number) => { const { x0, x1, z0, z1, lo } = ring(back), half = Math.min(x1 - x0, z1 - z0) / 2, top = lo + half * r.pitch, a: V3 = X ? [x0 + half, top, (z0 + z1) / 2] : [(x0 + x1) / 2, top, z0 + half], b: V3 = X ? [Math.max(x0 + half, x1 - half), top, (z0 + z1) / 2] : [(x0 + x1) / 2, top, Math.max(z0 + half, z1 - half)], c = corners(back, 0), d = corners(back, -thick * 1.5); solid(g, SNOW, [...(X ? [[c[0], a, c[3]], [c[1], b, c[2]], [c[0], c[1], b, a], [c[3], c[2], b, a]] : [[c[0], a, c[1]], [c[3], b, c[2]], [c[0], c[3], b, a], [c[1], c[2], b, a]]), d, ...[0, 1, 2, 3].map((i) => [c[i]!, c[(i + 1) % 4]!, d[(i + 1) % 4]!, d[i]!])]); };
+  instead(k, () => heap(k, back), (g) => {
+    const steep = Math.hypot(1, r.pitch), cut = Math.min(LUMP / steep, Math.min(r.x1 - r.x0, r.z1 - r.z0) / 2 + r.over - back - 0.2), c = corners(back, -thick), d = corners(back + cut, -thick); heap(g, back + cut);
+    for (let i = 0; i < 4; i++) { const p = c[i]!, q = c[(i + 1) % 4]!, s = d[i]!, t = d[(i + 1) % 4]!, L = Math.hypot(q[0] - p[0], q[2] - p[2]), cuts = lumps(luck(p, 67), 0, 1, WIDE / L); for (let j = 0; j + 1 < cuts.length; j++) clod(g, (u, v) => { const w = mix(cuts[j]!, cuts[j + 1]!, u); return [0, 1, 2].map((o) => mix(mix(s[o]!, t[o]!, w), mix(p[o]!, q[o]!, w), v)) as V3; }, lying(thick), (cut / 2 + back + 0.12) * steep); }
+  });
 }
-/** Icicles under an edge at height `y`, `o` out from a wall. They hang in bunches, from the edge that's really there: at `edge`, `lip` out. */
+/** Snow along the top of something narrow that comes off in pieces, whichever way it's pushed. It's given as `loaf` is, with where its rows of points go. */
+export function crest(k: Kit, l: Luck, at: (t: number) => V3, n: number, side: V3, deep: number, high = 0.09, ends = true) {
+  const P = ridge(l, at, n, side, deep, high, ends), step = Math.max(1, Math.round(n / Math.max(1, Math.round(n / 2.5))));
+  for (let i = 0; i < n; i += step) { const rows = P.slice(i, i + step + 1); if (rows.length < 2) break; loose(k, "snow", (g) => { sheet(g, rows); under(g, [rows[0]![0]!, rows.at(-1)![0]!, rows.at(-1)![5]!, rows[0]![5]!]); for (const [r, o] of [[rows[0]!, rows[1]!], [rows.at(-1)!, rows.at(-2)!]] as const) { const N = unit([r[0]![0] - o[0]![0], 0, r[0]![2] - o[0]![2]]), pts = [...r], turn = (pts[5]![0] - pts[0]![0]) * N[2] - (pts[5]![2] - pts[0]![2]) * N[0]; if (turn < 0) pts.reverse(); if (r[2]![1] - r[0]![1] > 0.01) g.poly("snow", pts, N, pts.map((p): V2 => [p[0] + p[2], p[1]])); } }, { slope: { down: side, far: deep / 2 + 0.12, either: true } }); }
+}
+/** Icicles under an edge at height `y`, `o` out from a wall. They hang in bunches, from the edge that's really there: at `edge`, `lip` out. Each snaps off when it's shot. */
 export function icicles(f: Face, a: number, b: number, y: number, o = 0.2, edge = y, lip = o, n = Math.round((b - a) * 1.6)) {
   instead(f.k, () => { for (let i = 0; i < n; i++) { const u = f.k.rand(a, b), L = f.k.rand(0.15, 0.6), p = spot(f, u, y - L, o); f.k.cyl("packIce", p[0], p[1], p[2], 0.004, 0.035, L, 5, { solid: false, caps: false, tint: 0xe8f6ff }); } }, (g) => {
-    const l = luck(spot(f, a, edge, 0), 64), s = l(0, 90); for (let u = a + l(0, 0.4); u < b;) { const deep = noise(u * 0.75 + s, 3); if (deep < 0.4) { u += 0.3; continue; } const m = 2 + Math.floor(l(0, 4)), long = (deep - 0.3) * l(0.7, 1.5); for (let i = 0; i < m && u < b; i++) { const L = Math.max(0.07, long * l(0.25, 1.05)), r = 0.012 + L * 0.042; lathe(g, "packIce", spot(f, u, edge + 0.008, lip - r * 0.6), [[0, -L], [r * 0.5, -L * 0.52], [r, 0]], { seg: 5, yaw: l(0, 6), roll: l(-0.03, 0.03), tint: near(l, 0xe8f6ff, 0.05) }); u += r * l(1.7, 3.4); } u += l(0.12, 0.7); }
+    const l = luck(spot(f, a, edge, 0), 64), s = l(0, 90); for (let u = a + l(0, 0.4); u < b;) { const deep = noise(u * 0.75 + s, 3); if (deep < 0.4) { u += 0.3; continue; } const m = 2 + Math.floor(l(0, 4)), long = (deep - 0.3) * l(0.7, 1.5); for (let i = 0; i < m && u < b; i++) { const L = Math.max(0.07, long * l(0.25, 1.05)), r = 0.012 + L * 0.042; const o = { seg: 5, yaw: l(0, 6), roll: l(-0.03, 0.03), tint: near(l, 0xe8f6ff, 0.05) }, p = spot(f, u, edge + 0.008, lip - r * 0.6); loose(g, "icicle", (q) => lathe(q, "packIce", p, [[0, -L], [r * 0.5, -L * 0.52], [r, 0]], o)); u += r * l(1.7, 3.4); } u += l(0.12, 0.7); }
   });
 }
 /** A line of snow along the top of something. */

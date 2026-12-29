@@ -40,7 +40,7 @@ export function facing(g: Kit, s: SurfaceId, pts: readonly V3[], out: V3, tint: 
 }
 let pen: Kit | null = null;
 /** `seen` and `instead` with one kit that serves every drawing: a new one for each of a few hundred stones and rollers costs more than the stones do. */
-export function sketch(k: Kit, draw: (g: Kit) => void) { const g = (pen ??= new Kit()); g.drawnOnly = true; g.batches = k.batches; g.mirrored = k.mirrored; g.panes = k.panes; try { draw(g); } finally { g.batches = new Map(); g.panes = []; } }
+export function sketch(k: Kit, draw: (g: Kit) => void) { const g = (pen ??= new Kit()); g.drawnOnly = true; g.batches = k.batches; g.mirrored = k.mirrored; g.panes = k.panes; g.looseThings = k.looseThings; try { draw(g); } finally { g.batches = new Map(); g.panes = []; } }
 export function redrawn(k: Kit, was: () => void, now: (g: Kit) => void) { const drawn = k.batches; k.batches = new Map(); try { was(); } finally { k.batches = drawn; } sketch(k, now); }
 /** Something turned, lying along an axis: `line` is [radius, distance along] from its near end. */
 export const along = (g: Kit, s: SurfaceId, axis: "x" | "y" | "z", at: V3, line: readonly V2[], seg: number, tint: number | ((u: number, j: number) => V3)) => lathe(g, s, at, line, { seg, tint, ...(axis === "x" ? { roll: -Math.PI / 2 } : axis === "z" ? { pitch: Math.PI / 2 } : {}) });

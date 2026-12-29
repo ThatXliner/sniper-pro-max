@@ -3,6 +3,7 @@ import type { Block, Collision, RayHit } from "../engine/world";
 import { surfaceOf } from "../world/surfaces";
 import type { Actor, Hit, ShotTags } from "./actor";
 import { kick, type Bells, type Met } from "./bells";
+import type { LooseThings, Touch } from "./loose";
 import { meets, type Crossing, type Sheet } from "./panes";
 import type { Fx } from "./fx";
 import { HEADFUL, fade, through, type Flight, type Rifle } from "./config";
@@ -59,6 +60,7 @@ export interface BulletHooks {
   /** a round met something that isn't the map, with this much left in it at that distance */ onBlock?(b: Block, damage: number, from: Actor): void;
   /** the bells it can ring, and what to do when one is hit, `hard` as `kick` has it */ bells?: { list: Bells; onBell(m: Met, dir: THREE.Vector3, hard: number): void };
   /** the panes it can go through, whole or broken, and what to do when it does */ panes?: { list: readonly Sheet[]; onPane(c: Crossing, dir: THREE.Vector3, hard: number, from: Actor): void };
+  /** what it can knock off on its way, which has to be gone once `onLoose` has been told */ loose?: { list: LooseThings; onLoose(t: Touch, dir: THREE.Vector3, hard: number): void };
 }
 
 export class Bullets {
@@ -154,6 +156,7 @@ export class Bullets {
         if (!met.bell.solid && !(b.shell && b.shell.knocks++ > 3)) { this.fx.impact(met.point, met.normal, "metal", 0.5, false); this.hooks.onImpact(met.point, "metal", b.from.human); }
       }
       if (this.hooks.panes?.list.length) for (let met; (met = meets(this.hooks.panes.list, b.p, b.d, reach + 0.02, b.glazed)); ) { b.glazed.add(met.i); this.hooks.panes.onPane(met, b.d, kick(b.gun, fade(b.gun, b.start.distanceTo(met.point)) * through(b.spent, b.gun.power)), b.from); }
+      if (this.hooks.loose) for (let met; (met = this.hooks.loose.list.meet(b.p, b.d, reach + 0.02)); ) this.hooks.loose.onLoose(met, b.d, kick(b.gun, fade(b.gun, b.start.distanceTo(met.point)) * through(b.spent, b.gun.power)));
       this.thaw(b, reach);
       if (!wall) { b.p.copy(end); b.travelled += reach; left = 0; break; }
       if (wall.block) this.hooks.onBlock?.(wall.block, this.bite(b, wall.point), b.from);

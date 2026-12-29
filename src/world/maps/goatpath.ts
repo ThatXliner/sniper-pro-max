@@ -9,6 +9,7 @@ import { luck, pare, near, seen, sizes, squeeze, uneven } from "../parts/hand";
 import { lowWall } from "../parts/masonry";
 import { add, mix, noise, smooth, rgb } from "../parts/mesh";
 import { lit } from "../parts/moods";
+import { loose } from "../parts/loose";
 import { place, Plan } from "../parts/plan";
 import { fishingBoat, skiff } from "../parts/vehicles";
 import { shade } from "../steelwork";
@@ -249,7 +250,7 @@ function streets(k: Kit) {
   table(k, 10, 0, 21.8, 2); lowWall(k, [9, 25], [11.4, 25], 0, 0.95, paint("limewash", 0xffffff)); octopus(k, 9.2, 0, 12.6);
   // upper street
   instead(k, () => { k.box("limewash", -13.2, UP, 6, 1.1, 0.95, 2, { tint: 0xffffff, bevel: 0 }); k.box("water", -13.2, UP + 0.9, 6, 0.8, 0.07, 1.7, { solid: false, bevel: 0 }); }, (g) => trough(g, luck([-13.2, UP, 6], 12), -13.2, UP, 6, 1.1, 0.95, 2, -12.52)); lowWall(k, [-15.8, 22], [-14.2, 22], UP, 0.95, paint("limewash", 0xffffff)); k.prop("wine_barrel_01", -13, UP, 30.8, 0.4); k.prop("wine_barrel_01", -13, UP, 31.6, 1.4); k.prop("wicker_basket_01", -13.2, UP, 32.4, 0.3); crates(k, [-14.9, UP, 37], 1.2, 3);
-  for (const [x, y, z] of [[-4.2, MID, 6.2], [-4.2, MID, 13.6], [-4.1, MID, 23.2], [-4.2, MID, 30.6], [-15.7, UP, 19.3], [-15.7, UP, 25.2], [-15.7, UP, 29.8], [8.3, QUAY, 7.4], [8.3, QUAY, 20.6], [8.3, QUAY, 33]] as V3[]) { k.prop("planter_pot_clay", x, y, z, z); instead(k, () => bush(k, [x, y + 0.42, z], { r: 0.34, tint: k.pick([hot, 0xffffff, 0xf4e8d0]), cell: "broad" }), (g) => { const l = luck([x, y, z], 13); potted(g, l, [x, y + 0.4, z], 0.34, l.pick([hot, 0xf4f0e4, 0xe8b83a, 0xd8405a])); }); }
+  for (const [x, y, z] of [[-4.2, MID, 6.2], [-4.2, MID, 13.6], [-4.1, MID, 23.2], [-4.2, MID, 30.6], [-15.7, UP, 19.3], [-15.7, UP, 25.2], [-15.7, UP, 29.8], [8.3, QUAY, 7.4], [8.3, QUAY, 20.6], [8.3, QUAY, 33]] as V3[]) { k.prop("planter_pot_clay", x, y, z, z); const pot = k.props.at(-1)!; instead(k, () => bush(k, [x, y + 0.42, z], { r: 0.34, tint: k.pick([hot, 0xffffff, 0xf4e8d0]), cell: "broad" }), (g) => { const l = luck([x, y, z], 13), hue = l.pick([hot, 0xf4f0e4, 0xe8b83a, 0xd8405a]); loose(g, "pot", (o) => potted(o, l, [x, y + 0.4, z], 0.34, hue), { prop: pot, size: [0.26, 0.45] }); }); }
   // bougainvillea, where there's a blank wall for it
   blossom(sea(-4.5), 3.3, 6.6, MID, 6.2, hot); blossom(sea(8), 10.8, 13, 0, 3.4, hot); blossom(sea(-16), 32.9, 34.6, UP, 6.4, hot); blossom(sea(-4.5), 37.4, 40, MID, 6.4, hot);
   // washing over the streets, on lines that go somewhere

@@ -9,6 +9,7 @@ import { RAISED, surfaceAlbedo, surfaceOf, type Surface, type SurfaceId } from "
 import { propOf, type PropId } from "../world/props";
 import { Belfry } from "./bells";
 import { Collision } from "./collision";
+import { LooseDrawn } from "./loose";
 import { Glazing } from "./panes";
 import { fallsMaterial } from "./falls";
 import { lampAirMaterial, lensMaterial } from "./lens";
@@ -119,7 +120,7 @@ let shade: THREE.MeshBasicMaterial | null = null;
 /** Leaves cast the shadow of a leaf and not of the card it's on. */
 const leafShade = () => (shade ??= Object.assign(new THREE.MeshBasicMaterial({ alphaMap: surfaceMap("leaves", "arm"), alphaTest: 0.4, colorWrite: false, side: THREE.DoubleSide }), { allowOverride: false }));
 
-export interface World { def: MapDef; group: THREE.Group; collision: Collision; /** where feet can go on it */ nav: Nav; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry; glazing: Glazing }
+export interface World { def: MapDef; group: THREE.Group; collision: Collision; /** where feet can go on it */ nav: Nav; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry; glazing: Glazing; looseDrawn: LooseDrawn }
 
 const propCache = new Map<PropId, Promise<THREE.Mesh[]>>();
 function propMeshes(id: PropId) {
@@ -186,12 +187,13 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
   const belfry = new Belfry(kit.bells, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)); m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds));
   const glazing = new Glazing(kit.panes, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id, true)); if (surfaceOf(id).decal) m.renderOrder = -1; m.matrixAutoUpdate = m.frustumCulled = false; return m; });
+  const looseDrawn = new LooseDrawn(kit.looseThings, group, (id, b, casts) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)), { leaf, airy } = surfaceOf(id); if (leaf) { const cast = new THREE.Mesh(m.geometry, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = cast.frustumCulled = false; group.add(cast); } else if (casts && !airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds));
   const byProp = Map.groupBy(kit.props, (p) => p.id);
   await Promise.all([...byProp].map(async ([id, list]) => {
     for (const src of await propMeshes(id)) {
       const im = new THREE.InstancedMesh(src.geometry, src.material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion();
       list.forEach((p, i) => im.setMatrixAt(i, m.compose(new THREE.Vector3(...p.pos), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw), new THREE.Vector3().setScalar(p.scale)).multiply(src.matrix)));
-      im.layers.enable(LAYER.staticShadow); im.matrixAutoUpdate = false; im.computeBoundingSphere(); belfry.hold(list, im);
+      im.layers.enable(LAYER.staticShadow); im.matrixAutoUpdate = false; im.computeBoundingSphere(); belfry.hold(list, im); looseDrawn.hold(list, im);
       group.add(im);
     }
   }));
@@ -230,5 +232,5 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   setRoom(await room); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   await swap({ group, sky: hdr, light });
   const nav = (await floor)(collision);
-  return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing };
+  return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing, looseDrawn };
 }

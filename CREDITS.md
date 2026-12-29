@@ -66,6 +66,13 @@ Shift's wall is cut and mixed from these, all CC0 and all at the speed they were
 - [rock hitting icy lake](https://freesound.org/people/ultraaxvii/sounds/591152/) by ultraaxvii, [Ice Piece Drop On Frozen Puddle](https://freesound.org/people/jakubp.jp/sounds/557110/) by jakubp.jp, and [ice break on ice](https://freesound.org/people/itinerantmonk108/sounds/668786/) by itinerantmonk108: bullets hitting it
 - [ICEBrk_Break04](https://freesound.org/people/InMotionAudio/sounds/719973/) by InMotionAudio, and [Breaking icicles 4](https://freesound.org/people/AugustSandberg/sounds/677718/) by AugustSandberg: a part shot down, and the wall going when its time is up
 
+Snow, icicles and flowerpots that come off when they're shot are cut from these, all CC0 and all at the speed they were recorded:
+
+- [Snow - Collapse and fall](https://freesound.org/people/Vrymaa/sounds/775014/) by Vrymaa: snow letting go of a roof, and coming down
+- JM_IMPACT_01a and 01c, Snow on cement ([167076](https://freesound.org/people/Julien_Matthey/sounds/167076/), [167080](https://freesound.org/people/Julien_Matthey/sounds/167080/)) by Julien_Matthey: the slap as it lands
+- [Breaking icicles 4](https://freesound.org/people/AugustSandberg/sounds/677718/) by AugustSandberg: an icicle smashing
+- [Clay Pottery Drop 'n' Break](https://freesound.org/people/Kinoton/sounds/399080/) by Kinoton: a flowerpot
+
 The melee weapons are trimmed, filtered and level-matched from these, all at the speed they were recorded. CC0 unless marked:
 
 - [Swinging a Large Knife or Sword](https://freesound.org/people/MoveAwayPodcast/sounds/555732/) by MoveAwayPodcast, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the machete's swing

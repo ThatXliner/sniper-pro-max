@@ -1,16 +1,19 @@
 import type { Kit } from "../../kit";
 import { on, paint, prism, type Dir, type Face, type V3 } from "../../parts/forms";
-import { instead } from "../../parts/hand";
-import { skin } from "../../parts/mesh";
+import { instead, luck } from "../../parts/hand";
+import { mix, noise, skin } from "../../parts/mesh";
 import { place, type Plan } from "../../parts/plan";
 import { locomotive, track, wagon } from "../../parts/vehicles";
 import { ramp, stairs, takeoff } from "../../parts/ways";
-import { drift } from "../thinice/snow";
+import { clod, crest, drift } from "../thinice/snow";
 import { tubes } from "../../parts/lamps";
 
 const BED = 0.1, RAIL = BED + 0.16, WEST = -4.4, EAST = 4.4;
-/** Snow along the top of something, rounded off at its long edges. */
-const lid = (k: Kit, x: number, y: number, z0: number, z1: number, w: number, h = 0.1) => prism(k, paint("snow"), "z", z0, z1, [[x - w, y - 0.12], [x - w * 0.55, y + h * 0.7], [x, y + h], [x + w * 0.55, y + h * 0.7], [x + w, y - 0.12]], false);
+/** Snow along the top of something, rounded off at its long edges. It lies in lumps, each of which slides off its own side when it's shot, over an edge `out` from the middle. */
+const lid = (k: Kit, x: number, y: number, z0: number, z1: number, w: number, out: number, h = 0.1) => instead(k, () => prism(k, paint("snow"), "z", z0, z1, [[x - w, y - 0.12], [x - w * 0.55, y + h * 0.7], [x, y + h], [x + w * 0.55, y + h * 0.7], [x + w, y - 0.12]], false), (g) => {
+  const n = Math.round((z1 - z0) / 1.2), l = luck([x, y, z0], 68), cut = Array.from({ length: n + 1 }, (_, i) => z0 + ((z1 - z0) * (i + (i && i < n ? l(-0.2, 0.2) : 0))) / n), top = (v: number) => (v < 0.55 ? mix(h, h * 0.7, v / 0.55) : mix(h * 0.7, -0.12, (v - 0.55) / 0.45));
+  for (const e of [-1, 1]) for (let i = 0; i < n; i++) clod(g, (u, v) => { const z = mix(cut[i]!, cut[i + 1]!, u); return [x + e * w * v * (0.94 + 0.12 * noise(z * 1.9, e * 4 + x)), y - 0.13 - 0.02 * v, z]; }, (p, v) => 0.13 + 0.02 * v + top(v) + (0.09 * noise(p[0] * 2 + 7, p[2] * 1.4) - 0.02) * (v < 0.99 ? 1 : 0), out - w / 2 + 0.15);
+});
 
 /**
  * A third-class carriage: wider doors than the ones in the parts, three to a side, benches down one wall only, and open ends. A whole team can run the length of the train in here.
@@ -42,7 +45,7 @@ function carriage(k: Kit, z: number, tint: number) {
 /** The passenger train on the west line faces north, the goods on the east line faces south. Neither is going anywhere. */
 export function trains(k: Kit, plan: Plan) {
   for (const x of [WEST, EAST]) track(k, [x, BED, -57], [x, BED, 57], { tint: 0xe8e8ec });
-  const L = 18.9; [-L, 0, L].forEach((z, i) => { carriage(k, z, i === 1 ? 0x2f5a4a : 0x8a3438); lid(k, WEST, RAIL + 3.9, z - 9, z + 9, 0.95); });
+  const L = 18.9; [-L, 0, L].forEach((z, i) => { carriage(k, z, i === 1 ? 0x2f5a4a : 0x8a3438); lid(k, WEST, RAIL + 3.9, z - 9, z + 9, 0.95, W + 0.05); });
   // bellows between the carriages
   for (const s of [-1, 1]) { const a = s * 9.45; k.box("tread", WEST, RAIL + 1.1, a, 1.5, 0.1, 0.98, { bevel: 0 }); for (const e of [-1, 1]) for (let i = 0; i < 4; i++) k.box("rubber", WEST + e * (0.84 + (i % 2) * 0.05), RAIL + 1.15, a - 0.36 + i * 0.24, 0.12, 2.1, 0.25, { bevel: 0, tint: 0x3a3a3a }); k.box("rubber", WEST, RAIL + 3.25, a, 1.8, 0.12, 0.98, { bevel: 0, tint: 0x3a3a3a }); }
   // plates across from the platforms, and steps down between the trains
@@ -50,7 +53,7 @@ export function trains(k: Kit, plan: Plan) {
   for (const z of [-L - 7, -L, -7, 7, L, L + 7]) plate(-6.5, WEST - 1.38, z, 1.3); for (const z of [-L, 0, L]) down(-0.98, z, "x-", 1.4); for (const s of [-1, 1]) { plate(6.5, EAST + 1.36, s * 11.9, 2); down(1.02, s * 11.9, "x+", 1.8); }
   locomotive(k, [WEST, RAIL, -36.95], Math.PI, { tint: 0x2f4a3c }); locomotive(k, [EAST, RAIL, 38.1], 0, { tint: 0x2a3a52 });
   // vans you can run through, tanks you can run along, and a flat in the middle to land on
-  for (const s of [-1, 1]) { wagon(k, [EAST, RAIL, s * 11.9], 0, { kind: "box", tint: s > 0 ? 0x8a3f30 : 0x5a6a4a }); lid(k, EAST, RAIL + 4.0, s * 11.9 - 5, s * 11.9 + 5, 0.95); wagon(k, [EAST, RAIL, s * 23.8], 0, { kind: "tank", tint: s > 0 ? 0xc8c0a8 : 0x3a4a56 }); for (const e of [-1, 1]) k.box("snow", EAST + e * 0.62, RAIL + 3.62, s * 23.8, 0.3, 0.12, 8, { solid: false, bevel: 0.05 }); }
+  for (const s of [-1, 1]) { wagon(k, [EAST, RAIL, s * 11.9], 0, { kind: "box", tint: s > 0 ? 0x8a3f30 : 0x5a6a4a }); lid(k, EAST, RAIL + 4.0, s * 11.9 - 5, s * 11.9 + 5, 0.95, 1.35); wagon(k, [EAST, RAIL, s * 23.8], 0, { kind: "tank", tint: s > 0 ? 0xc8c0a8 : 0x3a4a56 }); for (const e of [-1, 1]) instead(k, () => k.box("snow", EAST + e * 0.62, RAIL + 3.62, s * 23.8, 0.3, 0.12, 8, { solid: false, bevel: 0.05 }), (g) => crest(g, luck([EAST + e, RAIL, s * 23.8], 72), (t) => [EAST + e * 0.62, RAIL + 3.6, s * 23.8 - 4 + 8 * t], 20, [e, -0.3, 0], 0.32, 0.13)); }
   wagon(k, [EAST, RAIL, 0], 0, { kind: "flat" }); for (const z of [-2.55, -0.85, 0.85, 2.55]) { k.box("wood", EAST, RAIL + 1.2, z, 2.1, 1.0, 1.69, { tint: z * z < 1 ? 0xc8a078 : 0xb89068, bevel: 0.03 }); for (const e of [-0.6, 0.6]) k.box("wood", EAST + e, RAIL + 1.2, z, 0.14, 1.015, 1.7, { solid: false, bevel: 0, tint: 0x8a6848 }); } k.box("snow", EAST + 0.1, RAIL + 2.2, -0.2, 1.7, 0.05, 5, { solid: false, bevel: 0.02 });
   for (const s of [-1, 1]) { for (const z of [6.5, 17.3]) takeoff(k, [EAST - 0.9, s * z], [EAST + 0.9, s * z], RAIL + 4.05); takeoff(k, [EAST - 0.9, s * 3.32], [EAST + 0.9, s * 3.32], RAIL + 2.215); }
   // boards laid from roof to roof, and over from the canopy

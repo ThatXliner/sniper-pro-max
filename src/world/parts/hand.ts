@@ -23,7 +23,7 @@ export function luck(p: readonly [number, number, number], salt = 0): Luck {
   return Object.assign((a = 0, b = 1) => a + (b - a) * roll(), { pick: <T>(xs: readonly T[]): T => xs[Math.floor(roll() * xs.length)]!, one: (n: number) => roll() * n < 1 });
 }
 /** Draws what's only looked at. Feet, bullets, the bake, the lamps and the kit's dice never hear of it. A pane in it still breaks. */
-export function seen(k: Kit, make: (g: Kit) => void) { const g = new Kit(); g.drawnOnly = true; g.batches = k.batches; g.mirrored = k.mirrored; g.panes = k.panes; make(g); }
+export function seen(k: Kit, make: (g: Kit) => void) { const g = new Kit(); g.drawnOnly = true; g.batches = k.batches; g.mirrored = k.mirrored; g.panes = k.panes; g.looseThings = k.looseThings; make(g); }
 /** Keeps `was` for feet, bullets, the bake and the dice, and shows `now` in its place. */
 export function instead(k: Kit, was: () => void, now: (g: Kit) => void) { const drawn = k.batches; k.batches = new Map(); try { was(); } finally { k.batches = drawn; } seen(k, now); }
 /** How much every batch holds so far, in corners and in triangle ends, to tell later what was added. */
