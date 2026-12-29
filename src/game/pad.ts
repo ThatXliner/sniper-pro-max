@@ -13,6 +13,8 @@ export class Pad {
   readonly down = new Set<Action>(); private hit = new Set<Action>(); /** the way the keys last pointed, in eighths of a turn from ahead */ private was = 0;
   /** what the legs read */ get input() { return this as unknown as Input; }
   take(a: Action) { return this.hit.delete(a); }
+  /** Whether it's been tapped and not yet taken. */
+  tapped(a: Action) { return this.hit.has(a); }
   axis(neg: Action, pos: Action) { return (this.down.has(pos) ? 1 : 0) - (this.down.has(neg) ? 1 : 0); }
   /** Lets go of everything. */
   clear() { this.down.clear(); this.hit.clear(); }
