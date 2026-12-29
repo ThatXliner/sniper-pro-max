@@ -296,6 +296,15 @@ describe("the end of a grapple", () => {
     test("looking higher as you let go throws you higher and further", () => {
       const flat = sling(0.3, 0), up = sling(0.3, 0.6); expect(up.peak).toBeGreaterThan(flat.peak + 1); expect(up.flown).toBeGreaterThan(flat.flown);
     });
+    test("letting go while looking at a spot on the ground comes down there, not past it, holding forward the whole way", () => {
+      // where you first touch down, past the spot `ahead` m in front of where you let go: with the throw aimed, and with it whole
+      const past = (ahead: number, aiming: boolean) => {
+        const p = new Player(open), i = pad(); p.legs = "flow"; p.place(new THREE.Vector3(0, 0, 150), 0, 0); i.down.add("forward").add("sprint"); run(p, i, 1);
+        p.hook(new THREE.Vector3(0, 9.6, p.pos.z - 30)); run(p, i, 0.2); const spot = p.pos.z - ahead, eye = p.eyePos(); p.pitch = -Math.atan2(eye.y, ahead);
+        Player.aiming = aiming; i.hit.add("jump"); run(p, i, 1 / 60); Player.aiming = true; let at = NaN; run(p, i, 6, () => { if (Number.isNaN(at) && !p.airborne) at = spot - p.pos.z; }); return at;
+      };
+      for (const ahead of [12, 25]) { expect(past(ahead, true)).toBeLessThan(3); expect(past(ahead, false)).toBeGreaterThan(past(ahead, true) + 5); }
+    });
   });
   describe("getting where you hooked grabs the top and climbs over", () => {
     // a 10 m block from x=40, a run up from x=20

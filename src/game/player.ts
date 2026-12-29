@@ -35,6 +35,8 @@ const SLIP = 0.55;
 const RISER = 0.45, /** how far short of a step's face your middle is when your foot rests on its edge */ EDGE = 0.2;
 /** Gravity on the way up in a super jump. */
 const HANG = 0.6;
+/** Gravity, as a share, while you float on a throw: off a rope or up an updraft, until you land or tap jump to drop. */
+const FLOAT = 0.35;
 /** Carving: turn into the strafe key in the air, at least this fast (rad/s), and speed builds by CARVE m/s each second. */
 export const CARVE = 1.5, TURNING = 0.35;
 /** Stamina, as shares of a full bar. Walking, sprinting and hopping are free; slides, air pushes, dives and double jumps each take a bite. */
@@ -259,7 +261,7 @@ export class Player {
         // Bending your path never costs speed. Pushing back against it does.
         const n = this.speed, keep = Math.min(s, Math.max(to, glide ? s : 0)); if (ahead > -0.3 * s && n > 0.1 && n < keep) { vel.x *= keep / n; vel.z *= keep / n; }
       }
-      vel.y -= G * this.gravity * (m.flung ? 0.35 : m.high && vel.y > 0 ? HANG : 1) * dt;
+      vel.y -= G * this.gravity * (m.flung ? FLOAT : m.high && vel.y > 0 ? HANG : 1) * dt;
       this.glide(dt, m, holdJump);
       if (this.buffered > 0 && this.coyote > 0) this.jump();
       else if (this.buffered > 0 && this.tryMantle(wish)) return;
@@ -376,7 +378,7 @@ export class Player {
       return false;
     }
     accelerate(vel, wish, AIR_CAP * mob, AIR * this.agile, top, dt);
-    vel.y -= G * this.gravity * (m.flung ? 0.35 : 1) * dt; this.glide(dt, m, holdJump);
+    vel.y -= G * this.gravity * (m.flung ? FLOAT : 1) * dt; this.glide(dt, m, holdJump);
     if (this.buffered > 0 && this.coyote > 0) this.jump();
     else if (this.buffered > 0 && this.tryMantle(wish)) return true;
     else if (this.buffered > 0 && this.legs === "flow" && m.since > 0.08 && this.kick(wish, mob)) { /* off the wall, or about to be */ }
@@ -581,7 +583,27 @@ export class Player {
   hook(to: THREE.Vector3) { this.flat = false; this.move = { at: "hook", since: 0, to, len: 0 }; this.vel.y = Math.max(this.vel.y, 3); this.onEvent("hook", 1); }
   /** How much of the release boost you keep, at `x` of the way to LAUNCH: all of it. tools/grapple-sweep.ts tried tapering it by speed, and every taper only left more releases short of the roof: an overshoot you can steer back out of in the air, and a shortfall you can't. Swappable so the sweep can try others. */
   static kept = (_x: number) => 1;
-  releaseHook(boost: boolean) { if (this.move.at !== "hook") return; this.jumps = 1; const share = boost ? Math.min(1, SLING * Math.max(0, this.move.len - 2.1) / FLING) : 0; if (boost && this.hookTop(this.move.to)) { this.onEvent("unhook", 0); return; } if (boost) { const k = share * Player.kept(Math.min(1, this.vel.length() / LAUNCH)); this.vel.y = Math.max(this.vel.y, 0) + POP + LOFT * k; this.vel.addScaledVector(this.dir(), FLING * k); if (this.vel.length() > LAUNCH) this.vel.setLength(LAUNCH); } this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: true }; this.onEvent("unhook", share); }
+  /** Whether the throw is held back to land on the floor you're looking at. Swappable so tools/grapple-sweep.ts can compare. */
+  static aiming = true;
+  /** Whether you float off this release (see FLOAT). Not when even no throw would float you past the floor you're looking at: then you drop on it at full weight. */
+  private floats = true;
+  /** The share `k` of the throw that brings your arc down on the floor or roof you're looking at, not past it. All of it with no floor in view, so a throw at the sky is whole; and it only ever holds back the throw, never what you already had. */
+  private aimed(k: number): number {
+    this.floats = true; if (!Player.aiming) return k;
+    const eye = this.eyePos(), look = this.dir(), hit = this.world.cast(eye, look, 150); if (!hit) return k; const spot = hit.point.clone();
+    // looking at a wall from below its top, you mean the top: two metres in from the edge, if it's in reach
+    if (hit.normal.y < 0.6) { if (Math.abs(hit.normal.y) > 0.4) return k; const flat = new THREE.Vector3(look.x, 0, look.z).normalize(), over = hit.point.clone().addScaledVector(flat, 2); over.y += HOOK_TOP + 1; const top = this.world.cast(over, DOWN, HOOK_TOP + 1.2); if (!top || top.normal.y < 0.6 || top.point.y < hit.point.y + 0.3) return k; spot.copy(top.point); }
+    const dx = spot.x - this.pos.x, dz = spot.z - this.pos.z, far = Math.hypot(dx, dz), v = new THREE.Vector3();
+    // how far past the spot an arc with `j` of the throw comes down, floating as a throw does; one that never comes down to it falls short
+    let g = G * this.gravity * FLOAT; const past = (j: number) => { v.copy(this.vel); v.y = Math.max(v.y, 0) + POP + LOFT * j; v.addScaledVector(look, FLING * j); if (v.length() > LAUNCH) v.setLength(LAUNCH); const disc = v.y * v.y + 2 * g * (this.pos.y - spot.y); return disc < 0 ? -1 : ((v.x * dx + v.z * dz) / (far || 1)) * ((v.y + Math.sqrt(disc)) / g) - far; };
+    if (past(k) <= 0) return k; if (past(0) >= 0) { this.floats = false; g = G * this.gravity; return past(0) >= 0 ? 0 : this.trim(past, k); }
+    return this.trim(past, k);
+  }
+  /** The most of `k` whose arc comes down short of the spot or on it. */
+  private trim(past: (j: number) => number, k: number) {
+    let lo = 0, hi = k; for (let n = 0; n < 12; n++) { const mid = (lo + hi) / 2; if (past(mid) > 0) hi = mid; else lo = mid; } return lo;
+  }
+  releaseHook(boost: boolean) { if (this.move.at !== "hook") return; this.jumps = 1; const share = boost ? Math.min(1, SLING * Math.max(0, this.move.len - 2.1) / FLING) : 0; if (boost && this.hookTop(this.move.to)) { this.onEvent("unhook", 0); return; } if (boost) { const k = this.aimed(share * Player.kept(Math.min(1, this.vel.length() / LAUNCH))); this.vel.y = Math.max(this.vel.y, 0) + POP + LOFT * k; this.vel.addScaledVector(this.dir(), FLING * k); if (this.vel.length() > LAUNCH) this.vel.setLength(LAUNCH); } this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: this.floats }; this.floats = true; this.onEvent("unhook", share); }
 
   /** Finds where you'd stand if you went where you're looking, or null when there's no room. The top of a wall means on top of it, the rest of a wall means its foot, and open air means whatever is below. The path is the drop from where you're looking to there. */
   point(range: number): Route | null {
