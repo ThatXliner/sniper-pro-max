@@ -5,25 +5,19 @@ description: Thirteen rules for the ground, slides, the air and walls, where eve
 draft: true
 ---
 
-I rewrote the movement in December. This post goes through how it works, rule by rule, then where each move comes from, the bugs I hit, and how it sits next to the shooters I've played and borrowed from.
-
-Every number here comes from scripted inputs. I ran them through the real player code and wrote down what came out. A rebalance will move them, so read them as "at the time of writing".
+I rewrote the movement in December, and this post walks through how it works now: the rules, the moves that come out of them, a couple of bugs I ran into, and how it compares to the shooters I've played and borrowed from. All the numbers come from scripted inputs that I ran through the real player code, so they're right at the time of writing, though a rebalance will probably move some of them.
 
 ## Why I threw the old movement away
 
-The old physics grew one rule per trick.
+The old physics had grown one rule per trick. Tapping slide in the air gave you a push, pressing Shift within 0.45 seconds of jumping out of a slide gave you a sprint "kick", and turning faster than a set rate switched on a carve rule. On top of that there was a slide cooldown, a scripted hang curve for the super jump, and a wall run that forced you up to 9.2 m/s whatever speed you came in at.
 
-There was a push when you tapped slide in the air. There was a sprint "kick" if you pressed Shift within 0.45 seconds of jumping out of a slide. There was a carve rule that switched on when you turned faster than a set rate. There was a slide cooldown, a scripted hang curve for the super jump, and a wall run that forced you up to 9.2 m/s whatever speed you came in at.
+Each of those made one move work, but none of them talked to each other, and some of them were cheese. In the Phantom Forces style chain, the fastest thing you could do under the old physics was never press Shift at all, which is the opposite of what the move is supposed to teach.
 
-Each one made a single move work, and none of them talked to each other. Each needed its own tutorial step, and some of them were cheese. In the Phantom Forces style chain, the fastest thing you could do under the old physics was never press Shift at all, which is the opposite of what the move is supposed to teach.
-
-So I set myself a goal: get the same moves out of a few general rules, and let the tricks fall out of how those rules meet. No rule exists for one move. No code watches for a sequence of keys and hands out a bonus. If you're fast, it's because of friction and acceleration. Good timing pays because being late costs you speed, and there are no timing windows.
-
-The catch was that my promo videos had already sold the old feel, so the new physics had to reproduce it. I re-ran every shot from the promo reels under the new rules, and all five still work.
+So the goal for the rewrite was to get the same moves out of a few general rules and let the tricks come from how those rules meet. No rule exists for a single move, and nothing in the code watches for a sequence of keys and hands out a bonus. Speed comes from friction and acceleration, and good timing pays off because being late costs you speed, since there are no timing windows. The catch was that my promo videos had already sold the old feel, so I re-ran every shot from the promo reels under the new rules, and all five still work.
 
 ## The 13 rules
 
-Default keys are WASD, Space to jump, Shift to sprint, C to slide and X to dive. If you've rebound them, read your own keys in their place.
+The default keys are WASD, Space to jump, Shift to sprint, C to slide and X to dive, so if you've rebound them, read your own keys in their place. The figure below links each rule to the moves it feeds, and tapping a move explains how it works.
 
 <figure class="rf" id="rules-moves" aria-labelledby="rf-cap">
 <div class="rf-chart">
@@ -57,61 +51,61 @@ Default keys are WASD, Space to jump, Shift to sprint, C to slide and X to dive.
 <button type="button" data-rules="9 10 12" data-how="A wall run keeps the speed you came in with, and tapping C lets go of the wall already tucked at slide speed. You land sliding, and the landing turns part of the fall into a little more speed.">Wall run into a tuck</button>
 </div>
 </div>
-<figcaption id="rf-cap" aria-live="polite">Gold lines feed the PF chain, the game's main speed technique. Every other move draws on the same rules. Point at or tap a move or a rule to trace its lines.</figcaption>
+<figcaption id="rf-cap" aria-live="polite">The gold lines show the rules behind the PF chain, the game's main speed technique, and every other move draws on the same set. Point at or tap a move or a rule to trace its lines.</figcaption>
 </figure>
 
 ### On the ground
 
-**1. You run toward your keys, up to run pace.** Walk is 5.2 m/s and sprint is 7.2. The ground pushes you the way your keys point until your speed reaches that pace, and no further. It's your whole speed that's capped, so running in circles never gets you past a straight sprint.
+**1. You run toward your keys, up to run pace.** Walk is 5.2 m/s and sprint is 7.2, and the ground pushes you the way your keys point until you reach that pace and no further. Because the cap is on your whole speed, running in circles never gets you past a straight sprint.
 
-**2. Ground friction lets you coast only while your keys point the way you're going.** If you're faster than a sprint, say off a landing, the extra speed drains slowly as long as you hold the way you're moving. The further your keys turn off your path, the harder it drags. Let go, or press across or back, and the ground grips you to a stop.
+**2. Ground friction only lets you coast along your keys.** If you're going faster than a sprint, say off a landing, the extra speed drains slowly as long as you hold the way you're moving, and it drags harder the further your keys turn off your path. If you let go, or press across or back, the ground grips you to a stop.
 
 **3. Each stance grips.** Standing, crouching and lying flat each have their own grip. Lying flat grips six times harder than standing, which is why a dive on the ground stops you dead.
 
 ### Sliding
 
-**4. A slide starts toward your keys.** Tap C while sprinting and you slide at about 11.7 m/s in the direction your keys point. Hold A while you tap it and you slide sideways.
+**4. A slide starts toward your keys.** Tap C while sprinting and you slide at about 11.7 m/s in whatever direction your keys point. If you hold A while you tap it, you slide sideways, which makes a quick way to peek out of cover.
 
-**5. Slide friction.** A slide loses 7.5 m/s every second on the flat. That's a lot harder than the coast in rule 2, and that difference is what most of the moves below are built on. A slide from a sprint lasts a bit under 0.6 s and covers about 5.7 m. On a slope, a slide only picks up speed along your keys, as far as they point downhill, and it slows going uphill.
+**5. Slides lose speed fast.** A slide loses 7.5 m/s every second on the flat, which is a lot harder than the coast in rule 2, and most of the moves below are built on that difference. A slide from a sprint lasts a bit under 0.6 s.
 
-**6. A slide steers toward your keys, with skid.** It turns at a fixed rate, and while your path and your keys point different ways, you lose speed. Snap 90° and you lose 2.7 m/s. Sweep round smoothly and you lose 0.2.
+**6. A slide steers toward your keys, with some skid.** It turns at a fixed rate and loses speed while your path and your keys point different ways. Snapping 90° costs you 2.7 m/s, while sweeping round smoothly costs only 0.2.
 
-**7. Shift or jump stands you up.** Tap either mid-slide and you're back on your feet, keeping your speed. Now rule 2 takes over, and rule 2 is gentle. Jump never launches you straight out of a slide. It stands you up, and the next press jumps. A jump pressed just before you land in a slide stands you up too.
+**7. Shift or jump stands you up.** Tapping either one mid-slide puts you back on your feet with your speed intact, and from there the much gentler rule 2 takes over. Jump never launches you straight out of a slide; it stands you up, and the next press jumps. The same goes for a jump pressed just before you land in a slide.
 
 ### In the air
 
-**8. The air rule, from Quake.** In the air, your keys can add speed in their direction, but only while your speed along them is under a small cap of 0.82 m/s. Hold W while already moving forward fast and it adds nothing. Turn, so that your keys point a bit off your path, and there's room under the cap again, so speed goes in. Air speed tops out at about 14 m/s. That's how carve works, and I'll come back to it.
+**8. The air rule comes from Quake.** In the air your keys can add speed in their direction, but only while your speed along them is under a small cap of 0.82 m/s. Holding W while you're already moving forward fast adds nothing, but if you turn so that your keys point a bit off your path, there's room under the cap again and speed goes in. Air speed tops out at about 14 m/s, and this rule is the whole of carve, which I'll come back to.
 
-**9. C in the air gives you slide speed at once.** Tap C in the air while you're moving fast and you're at slide speed straight away, still heading the way you were going. You land already sliding. The sooner you press it, the longer you fly at that speed. Pressed straight after a sprint jump, you're 4.7 m along by touchdown. Pressed 0.4 s in, 3.1 m. Not pressed at all, 3.0.
+**9. C in the air gives you slide speed at once.** If you tap C in the air while moving fast, you're at slide speed straight away, still heading the way you were going, and you land already sliding. The sooner you press it, the longer you fly at that speed.
 
-**10. Landing in a slide boosts.** When you land in a slide, part of the fall turns into forward speed, tapering off toward 13.5 m/s. A harder landing gives more.
+**10. Landing in a slide boosts you.** When you land in a slide, part of the fall turns into forward speed, tapering off toward 13.5 m/s. A harder landing gives you more of it.
 
-**11. A dive in the air throws you.** Press X in the air and it throws you upward again from wherever you are, swings your speed the way your keys point, and you land flat. You get one per jump.
+**11. A dive in the air throws you.** Pressing X in the air throws you upward again from wherever you are and swings your speed the way your keys point, and then you land flat. You only get one dive per jump.
 
 ### Walls
 
-These need Flow legs. Classic is still the default; you pick Flow in the Legs choice on the Play page.
+The wall rules only apply with Flow legs. Classic is still the default, so you need to pick Flow in the Legs choice on the Play page.
 
-**12. A wall run keeps your speed.** Jump at a wall at a slant holding W and you run along it for up to about 1.6 s. You keep the speed you came in with. The old physics boosted you to 9.2 m/s whatever you brought.
+**12. A wall run keeps your speed.** If you jump at a wall at a slant while holding W, you run along it for up to about 1.6 s at whatever speed you came in with. The old physics boosted you to 9.2 m/s no matter what you brought, which made wall runs a free source of speed, and I didn't want one.
 
-**13. A wall kick goes where you look.** Press Space on or next to a wall and you leave toward your view. Look into the wall and it mirrors you off it. Look along it and you still leave at 45° or more. A kick off a different wall from your last one is free. The same wall again costs stamina.
+**13. A wall kick goes where you look.** Pressing Space on or next to a wall sends you off toward your view. If you look into the wall it mirrors you off it, and if you look along it you still leave at 45° or more. A kick off a different wall from your last one is free, but kicking off the same wall again costs stamina.
 
 ## What falls out of them
 
-None of the moves below has a rule of its own. Each one is a few of the rules above, met in a particular order, and the figure at the top draws the same links.
+None of the moves has a rule of its own, since each one is a few of the rules above meeting in a particular order. The figure above shows which rules go into which move, so here I'll only go through the ones its captions can't cover.
 
 ### The PF chain
 
-This is the main speed technique, and it's lifted from Phantom Forces. I had an agent read the key overlay of a Phantom Forces movement guide frame by frame, across nine cycles, to get the rhythm right. It isn't a bunny hop. There's a short run between hops:
+This is the main speed technique, and I took it from Phantom Forces. I had an agent read the key overlay of a Phantom Forces movement guide frame by frame to get the rhythm right, and it turned out not to be a bunny hop, because there's a short run between hops:
 
 1. Sprint, jump, and tap C straight after.
 2. Let go of Shift in the air.
 3. Press Shift again as you land. Space works too.
 4. Run for a moment, then go again.
 
-Here's what's going on. Rule 9 puts you at slide speed in the air. Rule 10 adds a little when you land in the slide. Rule 7 stands you up. Rule 2 lets you coast at that speed because you're holding forward, and rule 1 carries you into the next jump.
+Rule 9 puts you at slide speed in the air, rule 10 adds a little when you land in the slide, and rule 7 stands you up. After that, rule 2 lets you coast at that speed because you're holding forward, and rule 1 carries you into the next jump.
 
-The timing pays off through friction. Between landing and standing up you're in a slide, and rule 5 eats 7.5 m/s every second you stay in it. So pressing late costs you a little at a time, and there's no window to hit.
+The timing pays off through friction. Between landing and standing up you're in a slide, and rule 5 eats 7.5 m/s for every second you stay in it, so pressing late costs you a little at a time and there's no window to hit.
 
 <figure class="tc" id="shift-timing" aria-labelledby="tc-cap">
 <div class="tc-plot" role="img" aria-label="Average speed over six links of the PF chain, by when you stand up after landing. On landing: 12.0 metres per second. 50 milliseconds late: 11.5. 100 late: 11.2. 200 late: 10.6. 400 late: 10.0. Never: 9.8. A plain sprint is 7.2.">
@@ -126,88 +120,36 @@ The timing pays off through friction. Between landing and standing up you're in 
 <div class="tc-axis" aria-hidden="true"><span style="--x:0">0</span><span style="--x:2">2</span><span style="--x:4">4</span><span style="--x:6">6</span><span style="--x:8">8</span><span style="--x:10">10</span><span style="--x:12">12</span></div>
 <span class="tc-unit" aria-hidden="true">Average speed, m/s</span>
 </div>
-<figcaption id="tc-cap">When you press Shift after landing in the chain's slide, and the average speed over six links. Each step later costs a little; none of them falls off a cliff. Measured from scripted inputs at 60 frames a second; at 144 the numbers match to within 0.1.</figcaption>
+<figcaption id="tc-cap">How late you press Shift after landing in the chain's slide, against the average speed over six links. Each step later costs a little, and none of them falls off a cliff. I measured these from scripted inputs at 60 frames a second, and at 144 the numbers match to within 0.1.</figcaption>
 </figure>
 
-Under the old physics, "never" was the fastest. That's the result that convinced me the rewrite was right.
+Under the old physics, "never" was the fastest row on this chart. Seeing it end up at the bottom is what convinced me the rewrite was right.
 
-### Air slide
+### Super jumps
 
-Tap C in the air on its own and you land sliding at slide speed. Rule 9 gets you there, rule 10 adds a little on landing, and rule 5 takes it back the longer you stay down. It's the first half of the PF chain.
+Sprint, jump, and press X at the very top, and rule 11 throws you up again from there. A plain jump peaks at about 1.5 m, while a dive pressed 0.2 s in, near the top, takes you to about 2.7 m. Then rule 3 takes over, because you land flat and lying flat grips so hard that you stop until Shift or Space gets you up.
 
-### Super jump
-
-Sprint, jump, and press X at the very top. Rule 11 throws you up again from there. A plain jump peaks at about 1.5 m. A dive pressed 0.2 s in, near the top, takes you to about 2.7 m. Rule 3 decides what happens next: you land flat, and lying flat grips hard, so you stop. Shift or Space gets you up.
-
-Hold S as you press X and rule 11 swings your speed backwards, so you get a backwards super jump for free. Turned round, the same dive lands you 2.2 m behind where you took off.
-
-### Slide super jump
-
-Sprint, tap C, stand up with Shift or Space, jump, and dive at the top. That's rules 4, 5, 7, 11 and 3 in a row. The slide starts you faster than a sprint, rule 7 stands you up with that speed before slide friction wears it down, and you leave the ground at 10.9 m/s instead of 7.2. You go just as high as a super jump and land about 7.4 m out, where a super jump from a sprint lands about 4.9 m out. Then you're flat, and you stop.
+A slide first gets you much further. If you sprint, tap C, stand up with Shift or Space, then jump and dive at the top, you leave the ground at 10.9 m/s instead of 7.2, because rule 7 stood you up with the slide's speed before slide friction could wear it down. You go just as high as a super jump from a sprint, but you land about 7.4 m out instead of about 4.9 m.
 
 ### Carve
 
-Carve has no rule of its own. It comes from rule 8, with rule 2 to carry the speed between hops.
+Carve comes from rule 8, with rule 2 carrying the speed between hops. You sprint, jump, let go of W, then hold A and sweep the mouse left smoothly. Every frame your path lags a little behind where your keys point, so the air rule finds room under the cap and adds speed, but if you turn too hard your keys point away from where you're going and you lose more than you gain. The tutorial has a gauge under the crosshair that goes green while it's working.
 
-Sprint, jump, let go of W, hold A and sweep the mouse left, smoothly. Each frame your path is a little behind where your keys point, so the air rule finds room under the cap and adds speed. Turn too hard and your keys point away from where you're going, and you lose more than you gain. Land holding the way you're going and rule 2 lets you coast into the next hop. The tutorial has a gauge under the crosshair that goes green while it's working.
-
-Done well and chained with hops, carve holds about 13.4 m/s over 20 seconds, topping out at 14. Done sloppily, with W held and a steady turn, you sink back to sprint pace within a few hops. Holding W cuts the gain because you're already near the cap along W. Going straight, it adds nothing at all.
-
-### Wall to wall
-
-Bounce between two walls to climb. Rule 13 sends you toward where you look, so the trick is to look across at the far wall and press Space just before you touch each wall. Since you're then looking into the far wall, the next kick bounces you straight back. Kicks between different walls are free, so a narrow alley never runs you out. With my scripted timing jittered by up to 0.15 s, nearly every try climbs 8 m in a 2 m alley and about nine in ten do at 2.5 m. At 3.5 m it's under one in five, and at 4 m none make it.
-
-### Wall climb
-
-Climbing a single wall uses the same kick. Look at the wall and rule 13 bounces you off it. Hold W in the air and rule 8 eases you back for the next kick. Each kick off the same wall costs stamina, so the bar decides how high you get: one free kick and about five paid ones.
-
-### Wall run into a tuck
-
-Tap C on a wall run and you let go of the wall already tucked at slide speed, then land sliding. That's rule 12 holding your speed and rules 9 and 10 doing the rest, off a wall instead of off a jump. Half a second into a wall run at 6.3 m/s, letting go lands you at 6.3. Tapping C lands you sliding at 13.3.
-
-### Sideways peek
-
-Sprint, hold A, tap C. Rule 4 sends you sideways at slide speed, rule 6 keeps steering toward A as you look round the corner, and rule 5 runs it down.
-
-### Stopping
-
-Stopping comes from rules 2 and 3. Let go of everything from a sprint and you stop in 0.8 m. Press back and it's 0.24 m. Let go at chain speed and it's 1.6 m.
+Done well and chained with hops, carve holds about 13.4 m/s over 20 seconds. If you do it sloppily, with W held and a steady turn, you sink back to sprint pace within a few hops, because holding W keeps you near the cap along W.
 
 ## Stamina
 
-Stamina is a bar that pays for the moves that would otherwise be spammable: a slide, a dive, a double jump, the boost from landing in a slide, and a kick off the same wall you just kicked off. Walking, sprinting, standing up, hopping and carving are free.
+Stamina is a bar that pays for the moves that would otherwise be spammable, which are a slide, a dive, a double jump, the boost from landing in a slide, and a kick off the same wall you just kicked off. Walking, sprinting, standing up, hopping and carving are all free. The bar starts refilling just over half a second after you stop spending and fills from empty in about three seconds, or half that if you play without a power. There's no setting to turn it off, but the sandbox has an "Endless stamina" switch for practice.
 
-The bar starts refilling just over half a second after you stop spending, and fills from empty in about three seconds, or half that if you play without a power. There's no setting to turn it off. The sandbox has an "Endless stamina" switch for practice.
+## Two bugs that only showed up when I played it
 
-## Bugs that only showed up when I played it
+For a while, running in circles beat sprinting. The ground used the air's cap, which only checks your speed along your keys, so if you held W and Shift while turning, the sideways part of your speed slipped past the check, and at 8 rad/s you reached 1.48 times sprint speed. Now rule 1 caps your whole speed, and turning at any rate from 2 to 10 rad/s holds you at exactly a sprint.
 
-**The hockey puck.** Slide into a wall and you used to bounce off at full speed, like a puck off the boards. Now a hit costs speed in proportion to how hard you hit. Slide into a box at 30° off head-on and you keep 6% of your speed. Graze it at 85° and you keep 94%.
-
-**I couldn't stop.** The first version let you coast at full speed with no keys held. After a chain landing you'd let go and slide about 21 m across the map. Now coasting only lasts while your keys point the way you're going, and the same landing stops you in 1.6 m.
-
-**Slides barely steered.** I'd given the slide the air rule, and with a cap that small, aiming less than about 85° off your path did nothing. Rule 6 replaced it.
-
-**Running in circles beat sprinting.** The ground used the air's cap, which only checks your speed along your keys. Hold W and Shift while turning and the sideways part of your speed slipped past the check. At 8 rad/s you reached 1.48 times sprint speed. Now rule 1 caps your whole speed, and turning at any rate from 2 to 10 rad/s holds you at exactly a sprint. Speed you carry in from a carve, a slide or a kick still coasts down under rule 2 as before.
-
-**Roofs threw you off.** A slide on a roof used to run downhill by itself, whichever way you held, and carry you off the edge. A tuck landing across a 35° roof with no keys held went 20 m downhill. Now a slope only speeds a slide along your keys, so the same landing stays where it lands.
-
-**Bots kicked off walls while staring at enemies.** Rule 13 sends you where you look, and bots look at whoever they're shooting. So the first bots on the new rules kicked off walls and flew off sideways toward their target, off their route. They now glance where they're going just before a kick.
-
-**Kept because it's funny.** A wall run bends round a pillar. It's not realistic. I like it.
-
-## Loose ends
-
-Some things I decided against:
-
-- Holding C to slide. C stays a tap.
-- Steering in the air with W. The air rule is what gives carve its speed, so holding W in the air still doesn't bend you.
-- Steering a tuck. Once you've tapped C in the air, you keep going the way you were going. The landing is where it turns.
-
-One thing is still lopsided. The plain loop of jump, tap C, land sliding, stand up and jump again sustains about 13.2 m/s if you stand up the instant you land, with Shift or a second press of Space. The PF chain on the guide's rhythm is 11.9, because of the run between hops. Making jump in a slide only stand you up was partly about this: jumping once out of each landing used to hold 13.0, and now it only stands you up, so it drops to 10.7. Two quick presses still beat the chain. I want the chain on top, but I'm not touching balance again until I have numbers from real players.
+The other one was the bots. Rule 13 sends you where you look, and bots look at whoever they're shooting, so the first bots on the new rules would kick off a wall and fly sideways toward their target, well off their route. They now glance where they're going just before a kick.
 
 ## How it compares to other shooters
 
-I didn't invent any of this. Most of it is borrowed, and the bits that weren't are mostly smaller than what the big games do. For each game below I've tried to say what its movement rewards, where its tricks come from, and where this game differs. Every claim about another game links to where I checked it.
+Most of this is borrowed, and the parts that weren't are mostly smaller versions of what the big games do. The cards below sum up what each game's movement rewards, where its tricks come from and how this game differs, and after them I go into the five that are closest to it. Every claim about another game links to where I checked it.
 
 <figure class="cg" aria-labelledby="cg-cap">
 <div class="cg-grid">
@@ -220,96 +162,50 @@ I didn't invent any of this. Most of it is borrowed, and the bits that weren't a
 <div class="cg-card"><strong>Phantom Forces</strong><dl><dt>Rewards</dt><dd>A slide, jump and dive rhythm</dd><dt>Tricks from</dt><dd>Slides, dives and vaults</dd><dt>Here</dt><dd>The direct ancestor of the PF chain and the super jump</dd></dl></div>
 <div class="cg-card"><strong>Ultrakill</strong><dl><dt>Rewards</dt><dd>Never standing still</dd><dt>Tricks from</dt><dd>Dashes, slams, wall jumps and stamina</dd><dt>Here</dt><dd>Much slower and more grounded, because you have to be hittable</dd></dl></div>
 </div>
-<figcaption id="cg-cap">Eight shooters, what their movement rewards, where their tricks come from, and how this game differs. The sections below go through each one.</figcaption>
+<figcaption id="cg-cap">Eight shooters, with what their movement rewards, where their tricks come from, and how this game differs. The five closest get their own sections below.</figcaption>
 </figure>
 
 ### Quake
 
-Quake is where rule 8 comes from, nearly line for line.
+Quake is where rule 8 comes from, nearly line for line. In Quake's [`SV_AirAccelerate`](https://github.com/id-Software/Quake/blob/master/WinQuake/sv_user.c#L207-L225), the speed your keys ask for is clamped to 30 units, and the game only adds speed while your speed *along your keys* is under that, without ever checking your total speed. So if you hold a strafe key and turn the mouse, your keys always point a bit off your path, there's always room under the cap, and you keep getting faster. Nobody wrote strafe-jumping as a rule, and it only exists as a side effect of that one function.
 
-In Quake's [`SV_AirAccelerate`](https://github.com/id-Software/Quake/blob/master/WinQuake/sv_user.c#L207-L225), the speed your keys ask for is clamped to 30 units, and the game only adds speed while your speed *along your keys* is under that. Your total speed is never checked. So if you hold a strafe key and turn the mouse, your keys always point a bit off your path, there's always room under the cap, and you get faster. Nobody wrote a "strafe-jump" rule. It's a side effect of one function.
-
-My cap is 0.82 m/s against a sprint of 7.2, about a ninth. Quake's is 30 against a [run of 320](https://github.com/id-Software/Quake/blob/master/WinQuake/sv_user.c#L167), a bit under a tenth. I didn't plan that, but it's close.
-
-Quake III also [checks for a jump before it applies ground friction](https://github.com/id-Software/Quake-III-Arena/blob/master/code/game/bg_pmove.c#L710-L720), so a jump pressed as you land keeps all your speed. I do the same thing a different way. A jump pressed just before landing is held for about 0.13 s, and it fires the instant you touch down, before the ground gets to grip you.
-
-Where I'm weaker: Quake's air rule lets good players keep getting faster, long past a run. Mine stops adding air speed at about 14 m/s, because this is a sniper game and people need to be hittable. There's also no rocket jumping, a combo that [PC Gamer says](https://www.pcgamer.com/quake-champions-movement-guide) "surprised id".
+Where mine is weaker is that Quake's air rule lets good players keep getting faster long past a run, while mine stops adding air speed at about 14 m/s, because this is a sniper game and people need to be hittable. There's also no rocket jumping, which is a combo that [PC Gamer says](https://www.pcgamer.com/quake-champions-movement-guide) "surprised id".
 
 ### Counter-Strike
 
-Counter-Strike's engine, GoldSrc, is [a heavily modified Quake engine](https://en.wikipedia.org/wiki/GoldSrc), so the family resemblance is real. Its movement rewards the opposite thing, though, which is stopping.
+Counter-Strike's engine, GoldSrc, is [a heavily modified Quake engine](https://en.wikipedia.org/wiki/GoldSrc), so the family resemblance is real, but its movement rewards the opposite thing, which is stopping. Your shots get far less accurate while you move, and the [Counter-Strike wiki](https://counterstrikewiki.com/Movement_Mechanics) says moving while firing made the AK-47 and other rifles in CS:GO "so inaccurate that they were close to useless". That makes the core skill counter-strafing, where you tap the opposite key to cancel your speed and shoot while you're still.
 
-Your shots get far less accurate while you move. The [Counter-Strike wiki](https://counterstrikewiki.com/Movement_Mechanics) says moving while firing made the AK-47 and other rifles in CS:GO "so inaccurate that they were close to useless". So the core skill is counter-strafing: tapping the opposite key to cancel your speed and shoot while you're still. Valve has backed that up. In August 2024 it [started kicking players who automate their inputs](https://steamcommunity.com/ogg/730/announcements/detail/6500469346429600837), naming keyboards' "Snap Tap" modes that can do the counter-strafe for you, and said "Developing one's coordination and reaction time has always been key to mastering Counter-Strike."
+Valve has backed that up, and in August 2024 it [started kicking players who automate their inputs](https://steamcommunity.com/ogg/730/announcements/detail/6500469346429600837), naming keyboards' "Snap Tap" modes that can do the counter-strafe for you. Bunny hopping exists but is kept in check, and CS2's [patch notes for June 30, 2023](https://steamcommunity.com/ogg/730/announcements/detail/3650779172087295220) say "Bunnyhopping once again has a speedlimit".
 
-Bunny hopping exists but is held down. CS2's [patch notes for June 30, 2023](https://steamcommunity.com/ogg/730/announcements/detail/3650779172087295220) say "Bunnyhopping once again has a speedlimit". Its jumping has kept changing since: a [January 2026 update](https://www.dust2.us/news/69852/revamped-anubis-movement-improvements-two-new-care-packages-go-live-in-january-21st-cs2-update) calculated landing time with sub-tick precision and stopped jumping and landing from affecting stamina.
-
-Your gun also sets your speed. On the [same wiki](https://counterstrikewiki.com/Movement_Mechanics), the knife runs at 250 units and the AWP at 200, halved to 100 when scoped.
-
-How this game differs: my ground is closer to Counter-Strike's than to Quake's. Rule 1 caps you at run pace and rule 2 stops you quickly, as in CS. The air is Quake's. And moving costs you much less when you shoot. Outside hip-fire, an aimed shot goes where the crosshair is, with two exceptions: automatic guns bloom as you hold the trigger, and the Brown Bess wanders a little. Moving only makes a scope sway more, about two and a half times as much at a run as standing still, and that sway is smooth, so you can aim through it. The stop-to-shoot skill that defines Counter-Strike is mostly absent. That makes this game easier to start, and it means a fast player is harder to punish. I'd rather admit that than pretend it's balanced the same way.
-
-The gun you carry scales your speed here too, from the Barrett at 0.82 of normal up to the Karambit at 1.3.
+My ground is actually closer to Counter-Strike's than to Quake's, since rule 1 caps you at run pace and rule 2 stops you quickly, while the air is Quake's. The big difference is that moving costs you much less when you shoot. Outside hip-fire, an aimed shot goes where the crosshair is, with two exceptions: automatic guns bloom as you hold the trigger, and the Brown Bess wanders a little. Moving only makes a scope sway more, about two and a half times as much at a run as standing still, and because that sway is smooth you can aim through it. So the stop-to-shoot skill that defines Counter-Strike is mostly missing here, which makes the game easier to start but also makes a fast player harder to punish. I'd rather admit that than pretend it's balanced the same way.
 
 ### Titanfall
 
-Titanfall is the game people think of when they hear "movement shooter", and it does a lot more than I do.
+Titanfall is the game people think of when they hear "movement shooter", and it does a lot more than mine does. [Game Developer's piece on Titanfall's controls](https://www.gamedeveloper.com/design/designer-interview-getting-i-titanfall-i-s-controls-just-right) says wall running gives a boost, jumping off a wall boosts you further, and the slide gives a small boost of its own. The same piece calls air-strafing "an inheritance from the Source engine", so Titanfall mixes designed boosts with physics it inherited.
 
-[Game Developer's piece on Titanfall's controls](https://www.gamedeveloper.com/design/designer-interview-getting-i-titanfall-i-s-controls-just-right) says wall running gives a boost, jumping off a wall boosts you further, and the slide grants a small boost of its own. Lead software engineer John Haggerty says he "threw in a basic slide, and people loved it". The same piece calls air-strafing "an inheritance from the Source engine". So Titanfall mixes designed boosts with inherited physics.
+Titanfall 2's [slide hop](https://titanfall.wiki.gg/wiki/Slide_Hop) is close to my jump, tuck and land loop, since you press crouch before you land, jump the moment you touch down, and keep your speed or sometimes gain it. The difference is that its jump goes straight out of the slide, where rule 7 makes mine stand you up first.
 
-Titanfall 2's [slide hop](https://titanfall.wiki.gg/wiki/Slide_Hop) is close to my jump, tuck, land loop: press crouch before you land, jump the moment you touch down, and you keep your speed, sometimes gain it. The difference is that its jump goes straight out of the slide, where rule 7 makes mine stand you up first. Its [grapple](https://titanfall.wiki.gg/wiki/Grapple) swings, and swinging below the anchor speeds you up.
-
-How this game differs: rule 12 means my wall run gives no speed at all. It keeps what you bring. That's deliberate. The old physics forced you to 9.2 m/s on a wall, which made wall runs a free speed source, and I didn't want one. The cost is that wall running here is a way to get somewhere, not a way to go faster. My wall runs last up to about 1.6 s, a touch shorter than [the first Titanfall's 1.75 s](https://titanfall.wiki.gg/wiki/Wall_Running).
-
-There's a grapple here too, but it's one character's power, not part of the movement rules.
+Because of rule 12, my wall run adds no speed at all, so here it's a way to get somewhere rather than a way to go faster. It also lasts up to about 1.6 s, a touch shorter than [the first Titanfall's 1.75 s](https://titanfall.wiki.gg/wiki/Wall_Running).
 
 ### Apex Legends
 
-Apex is the closest big game to what I've got, because it's slide-based. Its [movement page](https://apexlegends.wiki.gg/wiki/Movement) puts sprint at 7.59 m/s, a hair faster than mine, and says a slide on flat ground lasts "about a second". Jumping out of a slide keeps your momentum longer than jumping out of a sprint, and since slowing down "is based on friction", staying in the air keeps your speed. That's the same thing that makes my PF chain work.
+Apex is the closest big game to what I've got, because it's built around slides. Its [movement page](https://apexlegends.wiki.gg/wiki/Movement) puts sprint at 7.59 m/s, a hair faster than mine, and says a slide on flat ground lasts "about a second". Jumping out of a slide keeps your momentum longer than jumping out of a sprint, and since slowing down "is based on friction", staying in the air keeps your speed, which is the same thing that makes my PF chain work.
 
-The difference is in the hard tech. Apex has tap-strafing and the superglide, a jump and crouch pressed together at the top of a mantle, in what the same page calls "a very slim window". Respawn has been uneasy about some of it. In 2021 it said it would remove tap-strafing because "It's inaccessible, lacks readability/counterplay" ([PC Gamer](https://www.pcgamer.com/apex-legends-tap-strafing-removed)), then [delayed the change](https://www.pcgamer.com/apex-legends-tap-strafing-nerf-has-been-delayed). In January 2025 it added a buffer to tap strafes and [reverted it a day later](https://dexerto.com/apex-legends/apex-legends-devs-quickly-revert-tap-strafing-nerf-amid-wave-of-backlash-3025874), saying "This change affected more than we intended." And in November 2025 the [Amped patch](https://www.ea.com/games/apex-legends/apex-legends/news/amped-patch-notes) gave every Legend a Mantle Boost, "granting velocity on a timed input after a mantle", which reads to me like an official take on the superglide.
+Where it differs is the hard tech. Apex has tap-strafing and the superglide, a jump and crouch pressed together at the top of a mantle in what the same page calls "a very slim window", and Respawn has been uneasy about some of it. In 2021 it said it would remove tap-strafing because "It's inaccessible, lacks readability/counterplay" ([PC Gamer](https://www.pcgamer.com/apex-legends-tap-strafing-removed)), then [delayed the change](https://www.pcgamer.com/apex-legends-tap-strafing-nerf-has-been-delayed), and in November 2025 the [Amped patch](https://www.ea.com/games/apex-legends/apex-legends/news/amped-patch-notes) gave every Legend a Mantle Boost, "granting velocity on a timed input after a mantle", which reads to me like an official take on the superglide.
 
-How this game differs: I've tried to avoid tricks that need a tight input window. Here, late timing costs you speed a little at a time. That's a tradeoff. Apex's tech has a very high ceiling and gives the best players something to master for years. Mine has a lower ceiling and is easier to learn. There's no mantle tech here at all. A climb is just a climb.
-
-### Call of Duty: Black Ops 6
-
-Black Ops 6 calls its system Omnimovement. Treyarch's [own blog](https://www.callofduty.com/blog/2024/08/call-of-duty-next-black-ops-6-reveal-global-systems-key-innovations-announcement) says it "allows you to Sprint, Slide, and Dive in any direction", with "a newly enhanced supine prone", all with "a full 360 degrees range of motion".
-
-The moves are designed as moves. The same blog names "The 180 Degree Combat Dive" as "a technique designed to show off Omnimovement". Call of Duty has also flip-flopped on tech players found: [GGRecon](https://www.ggrecon.com/guides/modern-warfare-3-slide-cancel/) notes slide canceling was removed in Modern Warfare II and came back in Modern Warfare III, where it no longer resets tactical sprint.
-
-How this game differs: rule 4 gives you the same any-direction slide, and rule 11 gives you a dive that goes where your keys point. You can't lie on your back. Black Ops 6 has a far bigger animation budget, and it reads much better to the person watching. What I have on top is the Quake air rule, so a jump can build speed.
-
-### Valorant
-
-Valorant is close to the opposite of this game, and I find that useful.
-
-A Riot developer [wrote in 2020](https://devtrackers.gg/valorant/p/f29d0021-walking-running-accuracy-too-high) that "most weapons (shotguns excluded) are not reliable when shooting in a full movement state", and shared community testing that put a counter-strafe from a run to a full stop with the Phantom at about 0.16 s. In [patch 1.09](https://playvalorant.com/en-us/news/game-updates/valorant-patch-notes-1-09) Riot made landing from a jump inaccurate for longer, 0.225 s, because "players landing from a jump are able to shoot accurately sooner than is reasonable".
-
-The whole point is that movement positions you, and then you stop to fight. Movement isn't meant to be a skill you show off mid-fight.
-
-How this game differs: here, movement and shooting overlap. That makes fights more chaotic and less readable than Valorant's. If you like how Valorant makes everyone stop to shoot, this game will feel unfair to you. It's a deliberate choice, but it's a real cost.
+I've tried to stay away from tricks that need a tight input window, so here late timing costs you speed a little at a time, and there's no mantle tech at all. That's a tradeoff, because Apex's tech has a very high ceiling and gives the best players something to master for years, while mine has a lower ceiling and is easier to learn.
 
 ### Phantom Forces
 
-Phantom Forces is the direct ancestor. The PF chain is named after it.
+Phantom Forces is the direct ancestor, and the PF chain is named after it. On its [wiki](https://roblox-phantom-forces.fandom.com/wiki/Mechanics), the dive (X while sprinting) launches you as if you'd jumped and lands you prone. Its "super jump" is a jump with a dive "within a few frames" for a small boost to height, and near certain walls the game can read it as a vault, which makes me think it was found rather than designed.
 
-Its [wiki](https://roblox-phantom-forces.fandom.com/wiki/Mechanics) describes two slides: one you can steer while holding sprint, and one sideways or backward from tapping C just after you let go of Shift. Its dive, X while sprinting, launches you as if you'd jumped and lands you prone. Its "super jump" is a jump with a dive "within a few frames", for a small boost to height, and near certain walls the game can read it as a vault, which makes me think it was found rather than designed. Sliding before a vault can give you a speed boost after it.
-
-How this game differs: I copied the keys and the rhythm, and then built the physics underneath from rules. The PF chain here is measured against the rhythm in a real Phantom Forces guide. My super jump works best pressed at the top of the jump, where Phantom Forces' comes a few frames after takeoff, because my dive throws you up from wherever you are. I haven't measured Phantom Forces' own speeds, so I can't tell you which is faster.
-
-### Ultrakill
-
-Ultrakill is the other end of the scale. Its [wiki](https://ultrakill.wiki.gg/wiki/Stamina) has you walking at 16.5 units a second, sliding at 24 and dashing at 49.5. A dash costs one of three stamina pips, and you get at most three wall jumps in the air. Slam storage, where you slide against a wall, slam, and quickly wall jump off to keep the slam for later, is the kind of trick that comes from simple rules meeting.
-
-How this game differs: I'm much slower and much more grounded, because you're meant to be able to snipe people. The stamina idea is similar, though. Both games put a few big moves on a meter and leave basic movement free.
+I copied the keys and the rhythm and then built the physics underneath from rules, and the PF chain here is measured against the rhythm in a real Phantom Forces guide. My super jump works best pressed at the top of the jump, where Phantom Forces' comes a few frames after takeoff, because my dive throws you up from wherever you are. I haven't measured Phantom Forces' own speeds, so I can't tell you which one is faster.
 
 ## Where that leaves it
 
-It's simpler than Titanfall or Apex. There's less to master, and no years-deep tech. The ceiling is lower, and capped on purpose at about 14 m/s.
+Next to Titanfall or Apex it's simpler, with less to master and no years-deep tech, and its ceiling is capped on purpose at about 14 m/s. Next to Counter-Strike or Valorant it's more mobile, and since moving costs you much less when you shoot, fights get more chaotic and harder to read.
 
-It's more mobile than Counter-Strike or Valorant, and moving costs you much less when you shoot. That makes it more chaotic and harder to read.
-
-What it does have is a small set of rules that all the moves come from, with timing that pays off in speed instead of in windows. You can learn each rule once and then find combinations I didn't plan. That was the point of the rewrite.
-
-If you want to try it, the tutorial has a lesson for each move, with slow motion on every timed press.
+What I wanted from the rewrite was a small set of rules that all the moves come from, where timing pays off in speed instead of in windows, so you can learn each rule once and then find combinations I didn't plan. If you want to try it, the tutorial has a lesson for each move, with slow motion on every timed press.
 
 <style>
 .tc { margin: 8px 0 32px; --max: 13; }
