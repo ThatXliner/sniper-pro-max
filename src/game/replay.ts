@@ -41,7 +41,7 @@ const tripOf = (p: Parameters<typeof reached>[0], t: number): Trip => ({ s: reac
 
 /** Plays a clip with the game's own bodies, guns, smoke and sparks, all of them its own, so a match can go on around it. It only ever draws: nobody can be hurt in here and nothing is counted. */
 export class Replay {
-  readonly group = new THREE.Group(); readonly cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.06, 1500); view: View = "eyes";
+  readonly group = new THREE.Group(); readonly cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.06, 1500); view: View = "eyes"; /** somebody to see it all as, in place of the film's own camera: their body, half the tangent of their plain view, and of the view through a scope with no zoom */ rider: { rig: number; wide: number; glass: number } | null = null; /** how far the rider's eyes are taken over, which only happens while they can see you */ private eyed = 0;
   /** makes a sound, at a moment of the match */ onSound: (v: Voice) => void = () => {}; onDip: (delay: number, to: number) => void = () => {};
   film!: Film; story!: Story; t = 0; private roll!: Roll; private guns = new Map<string, HeldModel>(); private rigs: Rig[] = []; private inHand: string[] = []; /** what each body has on */ private clad: Kit[] = []; private self: Rig; /** one of you for everybody you were */ private selves = new Map<string, Rig>(); private selfHeld = ""; private stances: Stance[] = []; /** when you threw something, which only the thing thrown remembers */ private tosses: number[] = []; private manners: { life: number; t: number; it: Manner }[] = []; private deaths: Me[] = []; private fell = -1;
   private fx: Fx; private punch: Punch; private bells: Bells; private panes: Panes; private mess: Mess; private slots = Array.from({ length: 9 }, () => new THREE.Vector4(0, -100, 0, 0)); private thick = new Float32Array(9).fill(1); private room = new Float32Array(MAX_SMOKE * ROOM); private powder: Powder; private smoke: Smoke; private vm = new ViewModel(); private rope = new Rope(); private ice = new Ice(); /** where each wall in the clip stands */ private plans = new Map<Story["walls"][number], Plan | null>(); /** the wall you're choosing a place for */ private choosing: Plan | null = null; private shade: Shade; private shades: Shades; private trips: Passage[] = []; private theirs: Theirs[] = []; private figured: Passage | null = null; private shaped = ""; private cans = new Map<number, { mesh: THREE.Group; kind: NadeId; at: { t: number; p: THREE.Vector3; x: number; z: number }[] }>();
@@ -70,7 +70,7 @@ export class Replay {
   /** Gets everything a clip needs, so nothing turns up late once it's playing. It's nowhere yet until it's told to `arrive`. */
   async load(s: Story, film?: Film) {
     const { roll } = s;
-    const turn = turns(); this.roll = roll; this.story = s; this.film = film ?? await Film.plan(s, roll.from, roll.to, this.world.collision); await turn(); this.stances = stances(s.me, s.events.filter((e) => e.op === "shot")); this.deaths = deaths(s.me); await turn(); this.trips = passages(s); this.theirs = crossings(s); await turn();
+    const turn = turns(); this.roll = roll; this.story = s; this.eyed = 0; this.film = film ?? await Film.plan(s, roll.from, roll.to, this.world.collision); await turn(); this.stances = stances(s.me, s.events.filter((e) => e.op === "shot")); this.deaths = deaths(s.me); await turn(); this.trips = passages(s); this.theirs = crossings(s); await turn();
     this.plans = new Map(s.walls.map((w) => [w, plan(this.world.collision.bare, w.p, w.yaw)])); this.shades.off(); this.figured = null; this.shaped = "";
     for (const c of this.cans.values()) this.group.remove(c.mesh); this.cans.clear(); for (const e of s.events) if (e.op === "can") { const [n, kind, p, x, z] = e.args as [number, NadeId, THREE.Vector3, number, number]; let c = this.cans.get(n); if (!c) { const mesh = new THREE.Group(); mesh.visible = false; this.group.add(mesh); this.cans.set(n, (c = { mesh, kind, at: [] })); } c.at.push({ t: e.t, p, x, z }); }
     this.tosses = [...this.cans.values()].flatMap(({ at: [a] }) => (a && this.near(a.t, a.p) === -1 ? [a.t] : []));
@@ -115,7 +115,7 @@ export class Replay {
   /** From outside, whatever left your own gun has to leave the one you can see. */
   private mine(p: THREE.Vector3) { if (this.view !== "film") return p; const m = between(this.story.me, this.t); return p.distanceToSquared(v(m.cx, m.cy, m.cz)) < 2.2 ? this.self.muzzle : p; }
   /** A sound that comes a while after what made it, like a body landing, waits for the slow motion too. */
-  private late(v: Voice, t: number) { if (v.delay && !v.ui && this.view === "film") v.delay = this.film.lasts(t, t + v.delay); return v; }
+  private late(v: Voice, t: number) { if (v.delay && !v.ui && this.view === "film" && !this.rider) v.delay = this.film.lasts(t, t + v.delay); return v; }
   private happen(op: string, a: unknown[]) {
     const [who, what] = op.split(".") as [string, string], film = this.view === "film"; switch (op) {
       case "sound": this.onSound(this.late(heard(a), this.t)); return;
@@ -217,7 +217,20 @@ export class Replay {
   private frost() { this.ice.draw(this.story.walls.flatMap((w) => (w.at <= this.t && this.t - w.at < WALL.life ? [{ t: this.t - w.at, parts: this.parts(w, this.t - w.at), team: w.ours ? 0 : 1 }] : [])), this.choosing, new THREE.Color(characterOf("wall").visor).multiplyScalar(1.7), { team: 0, eye: this.cam.position, bodies: this.seenBehind() }); }
   private haze() { const up = this.story.clouds.filter((c) => c.at <= this.t && this.t - c.at < LIFE); for (let i = 0; i < MAX_SMOKE; i++) this.slots[i]!.w = 0; this.smoke.clouds = up.slice(-MAX_SMOKE).map((c, slot) => ({ at: c.up ? c.p : this.rise(c.p), t: this.t - c.at, slot })); this.smoke.update(0); }
   /** Puts the camera where it belongs at a moment. */
-  private place(t: number) { const s = this.view === "film" ? this.film.shot(t) : null, c = this.cam; if (!s) { this.look(between(this.story.me, t)); return s; } c.position.copy(s.pos); c.up.set(0, 1, 0); c.lookAt(s.look); c.fov = s.fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); return s; }
+  private place(t: number) { if (this.rider && this.ride(t, this.rider)) return null; const s = this.view === "film" ? this.film.shot(t) : null, c = this.cam; if (!s) { this.look(between(this.story.me, t)); return s; } c.position.copy(s.pos); c.up.set(0, 1, 0); c.lookAt(s.look); c.fov = s.fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); return s; }
+  /** Over the shoulder of somebody else, looking where they looked, and through their scope while it's up. False if they weren't there. */
+  private ride(t: number, { rig, wide, glass }: NonNullable<Replay["rider"]>) {
+    const rows = this.story.bodies.get(rig) ?? [], n = last(rows, t), a = rows[n], b = rows[n + 1], r = this.rigs[rig]!; if (!a) return false;
+    const u = b && b.life === a.life && b.t > a.t ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 0, mix = (k: keyof Body) => (u ? a[k] + (b![k] - a[k]) * u : a[k]), yaw = u ? a.yaw + wrap(b!.yaw - a.yaw) * u : a.yaw, pitch = clamp(mix("pitch"), -1.54, 1.54), aim = clamp(mix("aim"), 0, 1);
+    const held = this.inHand[rig], gun = held ? weaponOf((JSON.parse(held) as Held).id) : undefined, zoom = gun && "zoom" in gun ? gun.zoom[0] : 1;
+    const ahead = v(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)), eye = r.root.visible && a.state ? r.j.head.clone() : v(a.x, a.y + 1.6, a.z), me = between(this.story.me, t);
+    // a scope on a wall shows nothing, so it only looks through theirs while you're in sight
+    this.eyed += ((this.world.collision.clear(eye, v(me.x, me.y + 1.4, me.z)) ? aim : 0) - this.eyed) * 0.2; const e = this.eyed * this.eyed * (3 - 2 * this.eyed), back = 1 - e;
+    // behind their head while they look about, in it once their sight is up, and never through a wall
+    const want = v(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(0.55 * back).addScaledVector(ahead, -1.6 * back).add(v(0, 0.4 * back, 0)), L = want.length(), hit = L > 0.01 ? this.world.collision.cast(eye, want.clone().divideScalar(L), L + 0.15) : null, c = this.cam;
+    c.position.copy(eye).addScaledVector(want, hit ? Math.max(0, hit.distance - 0.15) / L : 1); c.up.set(0, 1, 0); c.rotation.set(pitch, yaw, 0, "YXZ"); c.fov = THREE.MathUtils.radToDeg(2 * Math.atan(wide ** (1 - e) * (glass / zoom) ** e)); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    if (e > 0.5) r.setVisible(false); return true;
+  }
   /** Puts the camera and the lens where they belong for this moment, and draws. Whatever the game had on the lens is put back after. */
   draw(aspect: number, hide: readonly THREE.Object3D[]) {
     const { t, cam, pipe } = this, m = between(this.story.me, t), film = this.view === "film"; cam.aspect = aspect; const shot = this.place(t); this.frost();
