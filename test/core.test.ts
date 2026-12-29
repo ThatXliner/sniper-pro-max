@@ -217,4 +217,10 @@ describe("slopes and roofs", () => {
     const k = new Kit(), t = 0.4, a = (35 * Math.PI) / 180; k.slab("cobble", -200, 200, -1, 0, -200, 200); k.box("cobble", 0, 10 - (t / 2) * Math.cos(a) - t / 2, -(t / 2) * Math.sin(a), 200, t, 60, { pitch: a, bevel: 0 }); k.slab("cobble", 1, 2, 0, 20, -30, 30);
     expect(Math.abs(still(new Collision(k.soup), new THREE.Vector3(0.4, 10.05, 0), "stand", 5, ["forward"]))).toBeLessThan(1e-3);
   });
+  test("a slope speeds a slide only along your keys: let go on a roof and it rubs out where you are; hold them downhill and it's as fast as ever", () => {
+    const { p, down, tap, step } = rig(plane(35, 60)); p.place(new THREE.Vector3(0, 11.25, 0), -Math.PI / 2, 0); p.vel.set(SPRINT * 1.25, -7, 0); p.move = { at: "air", since: 0.3, dived: false };
+    down.add("forward").add("sprint"); tap("slide"); while (!p.grounded) step(); down.clear(); const z = p.pos.z; step(120);
+    expect(Math.abs(p.pos.z - z)).toBeLessThan(0.5); expect(p.speed).toBeLessThan(0.1);
+    expect(downhill(20).end).toBeCloseTo(12.1, 1); expect(downhill(10).end).toBeCloseTo(12.1, 1);
+  });
 });

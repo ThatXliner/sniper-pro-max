@@ -278,13 +278,13 @@ export class Player {
       return this.move.at === "mantle";
     }
     if (m.at === "slide") {
-      // A slope can build slide speed. Surplus speed coasts down under slide friction.
+      // A slope speeds a slide only the way your keys point down it, and slows one going up it. Surplus speed coasts down under slide friction.
       drag(vel, SLIDE_RUB, dt);
       const slideTop = SLIDE * mob;
       if (c.ground) {
-        const coasting = this.speed, g = G * this.gravity * c.groundN.y * dt;
-        vel.x += c.groundN.x * g;
-        vel.z += c.groundN.z * g;
+        const coasting = this.speed, g = G * this.gravity * c.groundN.y * dt, down = Math.max(0, c.groundN.x * wish.x + c.groundN.z * wish.z) * g, up = Math.min(0, c.groundN.x * vel.x + c.groundN.z * vel.z) * g / Math.max(coasting * coasting, 1e-8);
+        vel.x += wish.x * down + vel.x * up;
+        vel.z += wish.z * down + vel.z * up;
         this.limit(Math.max(coasting, slideTop));
       }
       steer(vel, wish, SLIDE_TURN * this.agile, SLIDE_SKID, dt); this.hug(dt); this.pace = Math.min(this.speed, SPRINT * mob);
