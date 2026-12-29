@@ -821,7 +821,10 @@ export class Game {
   /** A ramrod that rings where it lands. */
   private rod(): Thrown { const rod = this.fx.rod(); return { at: rod.at, stick: (p, d, on) => { rod.stick(p, d, on); this.audio.play("rod_land", { at: p, gain: 1.6, vary: 0.04 }); } }; }
   /** Bipod down: still and on the ground, and crouched or resting it on a ledge in front of you. */
-  private braced(r: Rifle = this.rifle) { const p = this.player; return p.move.at === "ground" && bracing(r, this.gait(), p.bodyHeight < 1.3, () => ledged(this.world!.collision, p.eyePos(), this.aimDir(), p.pos.y)); }
+  private braced(r: Rifle = this.rifle) { const p = this.player; return p.move.at === "ground" && bracing(r, this.gait(), p.bodyHeight < 1.3, () => this.sill()); }
+  /** Whether there's a ledge in front to rest a bipod on. The gun, its legs, the sight and the shot all ask in the same frame, so it's looked for once a frame. */
+  private sill() { if (this.silled.at !== this.now) this.silled = { at: this.now, on: ledged(this.world!.collision, this.player.eyePos(), this.aimDir(), this.player.pos.y) }; return this.silled.on; }
+  private silled = { at: -1, on: false };
   private gait() { const p = this.player; return { airborne: p.airborne, sliding: p.move.at === "slide", speed: p.speed }; }
   /** Somebody else's hands, heard from where they stand: a cut or a thrust as it starts, and a pin as it's pulled. */
   private theirDeed(b: Bot, d: Deed) {
@@ -1031,6 +1034,7 @@ export class Game {
     r = this.rifle; const { lit } = this.locks[this.slot]!; if (lit) i.keep("nade", "smoke"); this.grenades(live && !lit); this.self.notice = r.notice ?? 0;
     this.camera(dt, e, r); this.guns(dt); this.camera(0, e, r); if (this.fly.busy) this.flyFrame(this.secs); this.hud.fly(this.fly.busy);
     this.field(dt);
+    this.vm.braced = live && this.braced();
     this.vm.loaded = this.chambered; this.vm.lock = this.locks[this.slot]!.seen(this.ammo[this.slot]! > 0); { const t = this.gadgets.trip; this.vm.trip = t && t.cut === null ? t.s : -1; } this.sprinting = live && i.down.has("sprint") && p.speed > 5.6 && !p.sliding && this.trigger <= 0 && this.cool <= 0; this.vm.update(dt, this.cam, p, r, this.ads, this.drawn, this.look, this.sprinting, !live || this.drop > 0.12 || (picture(r) && screen.scope > 0.55), this.cant);
     if (live && r.laser && this.ads < 0.9) { const h = this.world!.collision.cast(p.eyePos(), this.aimDir(), 90); if (h) this.fx.laser(h.point.clone().addScaledVector(h.normal, 0.02), 0.02 + h.distance * 0.0028); }
     const k = (a: number) => Math.exp(-a * dt); screen.hurt = Math.max(screen.hurt * k(1.7), live ? Math.max(0, 0.45 - this.self.hp / 110) : flying ? 0 : 0.16); screen.heal *= k(3); screen.flash *= k(26); screen.blink *= k(7.5); screen.dead += ((alive || flying ? 0 : 1 - 0.5 * this.onKiller) - screen.dead) * (1 - k(6)); screen.speed = flying ? 0 : speedK * (1 - e); /* eased with time itself, so it comes and goes with the dip */ screen.slow = this.tutorial ? THREE.MathUtils.clamp((1 - this.tutorial.time) / (1 - DIPS[1]), 0, 1) : 0; this.lines(dt, flying ? 0 : this.haste * (1 - e));

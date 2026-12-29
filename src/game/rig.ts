@@ -3,6 +3,7 @@ import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { Collision } from "../engine/world";
 import type { Rifle } from "./config";
 import { Gait, type Foot } from "./gait";
+import { lineUp } from "./recoil";
 import { SWIG } from "./melee";
 import { BELLY, job, work, type Hand, type Job, type Load, type Prop } from "./handling";
 import type { Act } from "./manner";
@@ -48,6 +49,7 @@ export interface PoseInput {
   /** world velocity */
   vel: THREE.Vector3; crouch: number; aim: number; recoil: number; air: number; flinch: number;
   /** 0 to 1: down on one hip with the legs out in front */ slide?: number; /** 0 to 1: flat out through the air */ dive?: number; /** 0 to 1: lying flat on the floor */ prone?: number; /** radians the whole body leans to its left, along a wall */ tilt?: number; /** 0 to 1: tipped forward over a ledge, on that hand */ climb?: number; /** where it was in its stride, 0 to 1, when that was written down */ phase?: number; /** 0 to 1: the left arm up to `rope`, a hook's end or a ledge */ reach?: number; rope?: THREE.Vector3;
+  /** a bipod on the gun is down, so its legs swing down to stand */ braced?: boolean;
   /** what the hands are doing, how far through it they are and, for a slash, which one it is */ act?: Act; at?: number; n?: number; /** a bottle in the hand is down to its jagged neck */ broken?: boolean;
 }
 
@@ -196,7 +198,7 @@ export class Rig {
   private hold(p: PoseInput, dt: number, fresh: boolean, sp: number) {
     const { j, len, busy, held: { grip, butt, fore } } = this, aim = p.aim * (1 - busy.move), { air, slide, prone } = this.gait.in, dive = max(this.gait.in.dive, prone), r = this.gait.row, rush = max(smooth(3, 5.4, sp), min(1, air + slide + prone)) * (1 - aim), arm = (len.upperArmL! + len.foreArmL!) * 0.985, { shL, shR, wrL, wrR } = j;
     const aimed = to.set(0, sin(p.pitch), -cos(p.pitch)); if (p.recoil) aimed.y += p.recoil * 0.035;
-    if (grip === "blade") dir.set(0, 0.72, -0.7); else { dir.set(grip === "pistol" ? -0.2 : -0.5, grip === "pistol" ? -0.75 : -0.42, -0.75).normalize(); if (rush) { a1.set(-0.62, 0.52, -0.6).lerp(a2.set(-0.3, 0.3, -0.9), slide).lerp(a2.set(-0.12, 1, -0.2), dive).normalize().applyQuaternion(chestQ); if (grip === "pistol") a1.set(-0.12, -0.25, -0.96).applyQuaternion(chestQ); dir.lerp(a1, rush).normalize(); } dir.lerp(aimed, aim).normalize(); } if (busy.move && grip !== "blade") dir.lerp(a1.copy(busy.dir).applyQuaternion(chestQ), busy.move).normalize();
+    if (grip === "blade") dir.set(0, 0.72, -0.7); else { dir.set(grip === "pistol" ? -0.2 : -0.5, grip === "pistol" ? -0.75 : -0.42, -0.75).normalize(); if (rush) { a1.set(-0.62, 0.52, -0.6).lerp(a2.set(-0.3, 0.3, -0.9), slide).lerp(a2.set(-0.12, 1, -0.2), dive).normalize().applyQuaternion(chestQ); if (grip === "pistol") a1.set(-0.12, -0.25, -0.96).applyQuaternion(chestQ); dir.lerp(a1, rush).normalize(); } /* on the line of the shot by the time it goes true, then up to the eye */ dir.lerp(aimed, lineUp(aim, p.braced)).normalize(); } if (busy.move && grip !== "blade") dir.lerp(a1.copy(busy.dir).applyQuaternion(chestQ), busy.move).normalize();
     if (grip === "long") { at.copy(shR); a1.set(-0.05 - 0.02 * aim, -0.05 - 0.12 * (1 - aim), 0.02).addScaledVector(dir, butt - p.recoil * 0.05); if (rush) a1.lerp(a2.set(-0.09, -0.25, -0.23 + (r[ARM[1] + 2]! - r[ARM[0] + 2]!) * 0.13).lerp(a3.set(-0.02, -0.26, -0.26), slide).lerp(a3.set(-0.1, 0.22, -0.28), dive).applyQuaternion(chestQ), rush); at.add(a1); }
     else if (grip === "pistol") at.copy(shR).add(a1.set(-0.13, 0.03 - 0.2 * (1 - aim), 0)).addScaledVector(dir, 0.44 - p.recoil * 0.05); else at.copy(shR).add(a1.set(-0.02, -0.33, -0.3));
     if (busy.move) { at.lerp(a1.copy(busy.at).applyQuaternion(chestQ).add(shR), busy.move); /* a gun stood on its butt stands on the ground */ if (dir.y > 0.8) at.y = max(at.y, butt + 0.03); }
