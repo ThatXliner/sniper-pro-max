@@ -1,4 +1,5 @@
 import type { Kit, MapPlan } from "../kit";
+import { duck } from "../parts/bells";
 import { mass, skin, skyline, STYLES, building, type Built, type Style } from "../parts/buildings";
 import { around, beam, IRON, on, paint, pole, prism, STONE, unseen, type Face, type Rect, type V2, type V3 } from "../parts/forms";
 import { broadleaf } from "../parts/green";
@@ -11,7 +12,7 @@ import { catwalk, landing, planks, rail, ramp, spread, stairs, takeoff, wallLamp
 import { bench, lampPost } from "../parts/yard";
 import { lathe, luck, seen, uneven } from "../parts/hand";
 import { placed } from "../parts/mesh";
-import { clock, coal, column, cubicleRow, depth, gallerySeats, ladder, pallet, pitWindow, scales, skirting, STEEL, towelCounter, trolley } from "./deepend/pool";
+import { clock, coal, column, cubicleRow, depth, gallerySeats, ladder, looseTiles, pallet, pitWindow, scales, skirting, STEEL, towelCounter, trolley } from "./deepend/pool";
 import { chest, doorway, gully, louvres, manhole, painted, paintTin, pavement, spears, treeGrate } from "./deepend/outside";
 import { bath, billiards, board, boiler, booth, crateCupboard, dado, filter, lost, pump, screen, seascape, washstand } from "./deepend/rooms";
 import { bit, rod, row, swap, thinEdge, turnedAway, without, type Gone } from "./deepend/draw";
@@ -89,6 +90,7 @@ function hall(k: Kit) {
   // pool wall, tiled, with the arch down in the pit
   k.wall("whiteTile", "x", PZ + 0.17, -PX - 0.34, PX + 0.34, DEEP - 0.4, -0.001, 0.34, [{ at: 13, w: 2.4, h: 2.4, sill: 0.4 }], { tint: 0xd8f0f0 }); k.slab("whiteTile", -PX, PX, -0.32, -0.18, PZ - 0.012, PZ + 0.02, { solid: false, bevel: 0, tint: tile });
   swap(k, () => { for (const x of [-9, -1, 15.8]) for (let y = -0.35; y > Math.max(bed(x), -2.6); y -= 0.32) k.box("zinc", x, y, PZ - 0.1, 0.5, 0.035, 0.05, { solid: false, bevel: 0 }); }, (g) => { for (const x of [-9, -1, 15.8]) ladder(g, x, PZ, Math.max(bed(x), -2.7), -0.03); for (const [x, t] of [[-14, "3 FT"], [-3.6, "5 FT"], [2.4, "7 FT"], [11, "13 FT"]] as const) depth(g, x, -0.58, PZ, t); });
+  looseTiles(k, "z-", PZ, [[-15.6, -0.68, 0.4, 4], [-12.3, -0.76, 0.55], [-10.4, -0.8, 0.45], [-5.2, -0.8, 0.5, 6], [-2.3, -0.9, 0.42], [0.5, -0.95, 0.5, 6], [4, -1.25, 0.6, 6], [5.7, -2.2, 0.5], [7.3, -1.1, 0.6, 6], [8.3, -2.6, 0.6, 6], [9.7, -1.5, 0.5], [10.5, -2.7, 0.5, 6], [12.8, -0.8, 0.6], [15, -2.6, 0.45, 6]], 0xd8f0f0);
   // lanes along the bottom
   for (const z of [1.7, 4.7]) for (const [a, b] of [[-14.4, 1], [1, 9], [9, 15.6]] as const) prism(k, paint("whiteTile", 0x2f5f78), "z", z - 0.13, z + 0.13, [[a, bed(a) + 0.012], [b, bed(b) + 0.012], [b, bed(b) - 0.05], [a, bed(a) - 0.05]], false);
   // builders' ramp down into it
@@ -235,10 +237,11 @@ function ends(k: Kit) {
   // the bottom of the pool
   const floor = (a: number, b: number) => prism(k, paint("whiteTile", 0xc4e4e4), "z", -PZ, PZ, [[a, bed(a)], [b, bed(b)], [b, bed(b) - 0.4], [a, bed(a) - 0.4]]); floor(-PX, 1); floor(1, 9); floor(9, PX);
   k.slab("whiteTile", -PX - 0.34, -PX, -1.6, -0.001, -PZ, PZ, { bevel: 0, tint: 0xd8f0f0 }); k.wall("whiteTile", "z", PX + 0.17, -PZ, PZ, DEEP - 0.4, -0.001, 0.34, [{ at: 0, w: 2.6, h: 1.15, sill: 1.35 }], { tint: 0xd8f0f0 }); for (const s of [-1, 1]) { k.slab("limewash", Math.min(s * (PX - 0.04), s * (PX + 0.42)), Math.max(s * (PX - 0.04), s * (PX + 0.42)), -0.02, 0.035, -PZ, PZ, { solid: false, tint: WHITE, bevel: 0.015 }); }
+  looseTiles(k, "x-", PX, [[-4.6, -1.3, 0.6, 6], [-2.8, -2.7, 0.55], [3.2, -1.2, 0.55, 6], [4.8, -2.8, 0.6, 6]], 0xd8f0f0); looseTiles(k, "x+", -PX, [[-5.4, -0.68, 0.5, 4], [0.2, -0.68, 0.55, 4], [5.5, -0.68, 0.45, 4]], 0xd8f0f0);
   k.slab("whiteTile", PX - 0.02, PX + 0.012, -0.32, -0.18, -PZ, PZ, { solid: false, bevel: 0, tint: 0x2f5f78 }); swap(k, () => { for (const y of [2.1, 0.83]) on({ k, side: "x-", at: PX }, "zinc", 0, DEEP + y, 0.02, 2.9, 0.12, 0.08); }, (g) => pitWindow(g, PX, DEEP + 0.95, DEEP + 2.1, 2.6));
   for (const z of [-1, 1]) { stairs(k, -PX + 1.5, bed(-PX + 1.5), z * 2.9, "x-", 3, -bed(-PX + 1.5), { m: paint("whiteTile", 0xf0f4ec), run: 1.5 }); }
   // what's left of the water, and who's left in it
-  swap(k, () => k.slab("water", 9.6, PX - 0.03, DEEP + 0.012, DEEP + 0.035, -4.4, 3.6, { solid: false, bevel: 0 }), (g) => { const wet = uneven(luck([13, DEEP, 0]), 0.09); lathe(g, "water", [13.2, DEEP + 0.03, -0.4], [[3.85, 0], [0, 0.0001]], { seg: 26, dent: (u, j) => wet(u, j) }); }); k.prop("rubber_duck_toy", 12.6, DEEP - 0.04, -0.3, -2.2, 8.4); unseen(k, () => { k.cyl("cloth", 12.6, DEEP, -0.3, 1.05, 1, 1.3, 12); k.cyl("cloth", 12.3, DEEP + 1.3, -0.6, 0.62, 0.55, 1.1, 10); }); k.prop("football", 15.6, DEEP, 4.4, 0); k.prop("lifebuoy", 10.4, DEEP + 0.46, PZ - 0.1, 0);
+  swap(k, () => k.slab("water", 9.6, PX - 0.03, DEEP + 0.012, DEEP + 0.035, -4.4, 3.6, { solid: false, bevel: 0 }), (g) => { const wet = uneven(luck([13, DEEP, 0]), 0.09); lathe(g, "water", [13.2, DEEP + 0.03, -0.4], [[3.85, 0], [0, 0.0001]], { seg: 26, dent: (u, j) => wet(u, j) }); }); duck(k, [12.6, DEEP - 0.04, -0.3], -2.2, 8.4, { solid: true, under: 0.6 }); unseen(k, () => { k.cyl("cloth", 12.6, DEEP, -0.3, 1.05, 1, 1.3, 12); k.cyl("cloth", 12.3, DEEP + 1.3, -0.6, 0.62, 0.55, 1.1, 10); }); k.prop("football", 15.6, DEEP, 4.4, 0); k.prop("lifebuoy", 10.4, DEEP + 0.46, PZ - 0.1, 0);
   k.prop("old_tyre", -2.48, bed(-2.48) + 0.29, -2.6, Math.PI / 2 + 0.14); k.prop("wooden_crate_02", 3.2, bed(3.2) - 0.05, 2.8, 0.5); k.prop("wooden_crate_02", 3.6, bed(3.6) - 0.05, -3, 1.2); k.box("whiteTile", -10.4, bed(-10.4) - 0.1, 0, 0.8, 1.05, 2.6, { tint: 0xd8f0f0 }); k.box("limewash", -10.4, bed(-10.4) + 0.95, 0, 0.92, 0.08, 2.72, { tint: WHITE });
   tower(k); walk(k);
 }

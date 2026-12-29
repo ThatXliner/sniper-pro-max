@@ -27,7 +27,7 @@ function screen(room: Room, name: string, heard: [number, string][] = []) {
   const g = room.join(name, (m) => { if (live) (live as unknown as { hear(m: Down): void }).hear(m); else early.push(m); });
   const hello = early.find((m): m is Extract<Down, { t: "welcome" }> => m.t === "welcome")!, ws = { readyState: WebSocket.OPEN, send: (raw: string) => { const m = readUp(raw); if (m) room.hear(g, m); } };
   live = new (Live as unknown as new (...a: unknown[]) => Live)(ws, g.id, g.team, hello.seats, [], [], [], "t", {}, false);
-  const stage = { rig: () => new Rig(ground.soldier), free() {}, dress() {}, smoke() {}, wall() {}, left() {}, drift() {}, hooks: { arm() {}, cue: (b: { id: number }, kind: string) => heard.push([b.id, kind]) } } as unknown as Stage;
+  const stage = { rig: () => new Rig(ground.soldier), free() {}, dress() {}, smoke() {}, wall() {}, left() {}, drift() {}, nade() {}, burst() {}, hooks: { arm() {}, cue: (b: { id: number }, kind: string) => heard.push([b.id, kind]) } } as unknown as Stage;
   live.enter(stage, { id: g.id, human: true, alive: true, pos: new THREE.Vector3() } as unknown as Person); for (const m of early.splice(0)) if (m.t === "seats") (live as unknown as { hear(m: Down): void }).hear(m);
   room.hear(g, { t: "spawn", p: [0, -50, 0] });
   return { g, live, heard, see: (id: number) => (live!.bots.find((b) => b.id === id)!.alive = true) };
