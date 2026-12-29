@@ -13,6 +13,7 @@ import { Reel } from "../src/game/reel";
 import { FLAG, pack, read, unpack, type Me } from "../src/game/tape";
 import { buildKit, loadMap, stamp } from "../src/world/build";
 import { Kit, type Batch } from "../src/world/kit";
+import { placed } from "../src/world/parts/mesh";
 import { flats, hung, type Hang } from "../src/world/parts/hung";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), clear = () => true;
@@ -94,4 +95,28 @@ test("hit one of a train and all of it runs: each goes round its own whole turns
   const k = new Kit(); [3, -5, 0].forEach((spins, i) => hung(k, [i * 4, 4, 0], () => k.box("enamel", i * 4, 3, 0, 0.4, 0.4, 0.4, { solid: false }), { most: 0.2, ...(i < 2 ? { spins, train: "sky" } : {}) }));
   const b = new Bells(k.hung), turned = [0, 0, 0], was = b.state.map((s) => s.turn); b.strike(0, V(0, 3, 0.2), V(0, 0, -0.35)); b.state.forEach((s, i) => (was[i] = s.turn)); let secs = 0; for (; b.moving && secs < 60; secs += 1 / 60) { b.update(1 / 60); b.state.forEach((s, i) => { turned[i]! += s.turn - was[i]!; was[i] = s.turn; }); }
   expect(turned[0]! / Math.PI / 2).toBeCloseTo(3, 1); expect(turned[1]! / Math.PI / 2).toBeCloseTo(-5, 1); expect(turned[2]).toBe(0); expect(secs).toBeGreaterThan(5); expect(secs).toBeLessThan(40); for (const s of b.state) expect(s).toMatchObject({ x: 0, z: 0, turn: 0 });
+});
+/** A windmill's wheel on an axle along x, four arms 4 m long. */
+const mill = () => { const k = new Kit(), hub: [number, number, number] = [0, 6, 0]; hung(k, hub, () => { for (let q = 0; q < 4; q++) placed(k, hub, 0, () => k.box("wood", 0, 0, 0, 0.2, 4, 0.5, { solid: false }), { pitch: (q * Math.PI) / 2 }); }, { wheel: { axis: [1, 0, 0], alike: 4, creaks: ["mill_creak", 1] }, cry: ["mill_jerk", 1], weight: 1, soft: true }); return k; };
+const drawn = (k: Kit) => { const group = new THREE.Group(), movers = new Movers(k.hung.map((h) => h.drawn.body), group, box as never), bel = new Belfry(k.hung, movers, group, box as never, () => {}); return { show: (b: Bells) => bel.show(b), at: () => [...(group.children[0] as THREE.Mesh).geometry.getAttribute("position").array] }; };
+test("a shot at a windmill's sail jerks the wheel round, harder the farther out, and it creaks to rest looking just as it was built", () => {
+  const go = (r: number) => { const heard: string[] = [], b = new Bells(mill().hung, () => {}, ([cue]) => heard.push(cue)); let turned = 0, last = 0, secs = 0; b.strike(0, V(0.1, 6 + r, 0), V(-0.35, 0, 0)); for (; b.moving && secs < 90; secs += 1 / 60) { b.update(1 / 60); const t = b.state[0]!.turn; if (b.moving) turned += Math.abs(t - last); last = t; } return { heard, turned, secs }; };
+  const tip = go(3.8), root = go(1); expect(tip.turned).toBeGreaterThan(0.5); expect(tip.turned).toBeGreaterThan(root.turned); expect(tip.secs).toBeGreaterThan(2); expect(tip.secs).toBeLessThan(30); expect(tip.heard[0]).toBe("mill_jerk"); expect(tip.heard).toContain("mill_creak"); expect(tip.heard.length).toBeLessThan(25);
+  const k = mill(), { show, at } = drawn(k), rest = at(), b = new Bells(k.hung); b.strike(0, V(0.1, 9.8, 0), V(-0.35, 0, 0)); b.update(0.5); show(b); expect(at()).not.toEqual(rest); while (b.moving) b.update(1 / 60); show(b); expect(at()).toEqual(rest);
+  b.strike(0, V(0.1, 9.8, 0), V(-0.35, 0, 0)); b.update(0.5); b.clear(); show(b); expect(at()).toEqual(rest); // a new round
+});
+test("a turning wheel is shot where it's drawn, can be shoved again and slowed, and never stops a round", () => {
+  const k = mill(), b = new Bells(k.hung), { show, at } = drawn(k), ray = (a: number) => b.meet(V(9, 6 + Math.cos(a) * 3.5, Math.sin(a) * 3.5), V(-1, 0, 0), 20); expect(ray(0)).not.toBeNull(); expect(ray(Math.PI / 4)).toBeNull();
+  b.strike(0, V(0.1, 9.8, 0), V(0, 0, 1)); while (Math.abs(b.state[0]!.turn) < Math.PI / 4) b.update(1 / 240); show(b); const p = at(); let far = -1; for (let i = 0; i < p.length; i += 3) far = Math.max(far, Math.hypot(p[i + 1]! - 6, p[i + 2]!) > 3.9 ? Math.abs(Math.sin(2 * Math.atan2(p[i + 2]!, p[i + 1]! - 6))) : -1);
+  expect(far).toBeGreaterThan(0.9); expect(ray(0)).toBeNull(); const hit = ray(Math.PI / 4)!; expect(hit.i).toBe(0); expect(hit.point.x).toBeCloseTo(0.1, 5);
+  const v = b.state[0]!.vturn, push = V(0, 0, 0.2); b.strike(0, hit.point, push); expect(Math.abs(b.state[0]!.vturn - v)).toBeGreaterThan(0.1); expect(k.hung[0]!.solid).toBe(false);
+  // however often it's hit, it's a windmill and not a fan
+  for (let i = 0; i < 40; i++) { b.strike(0, V(0.1, 9.8, 0), V(0, 0, 1)); b.update(0.05); expect(Math.abs(b.state[0]!.vturn)).toBeLessThan(4); }
+});
+test("a clip that opens while the wheel is going round shows it where it was", () => {
+  const k = mill(), a = new Bells(k.hung), c = new Bells(k.hung); a.strike(0, V(0.1, 9.8, 0), V(-0.35, 0, 0)); a.update(0.7); c.load(structuredClone(a.save())); for (let i = 0; i < 60; i++) { a.update(1 / 60); c.update(1 / 60); } expect(a.state[0]!.turn).not.toBe(0); expect(c.state[0]!.turn).toBeCloseTo(a.state[0]!.turn, 1);
+});
+test("Goat Path's mill turns when it's shot, and all of the herd's bells hang", async () => {
+  const k = buildKit(await loadMap("goatpath")), n = k.hung.findIndex((h) => h.wheel), b = new Bells(k.hung); expect(k.hung.filter((h) => h.cry?.[0] === "can_clank").length).toBe(10);
+  const at = V(...k.hung[n]!.pivot), hit = [...Array(24).keys()].map((i) => b.meet(at.clone().add(V(9, Math.cos(i / 3.8) * 3, Math.sin(i / 3.8) * 3)), V(-1, 0, 0), 12)).filter((m) => m?.i === n); expect(hit.length).toBeGreaterThan(8); b.strike(n, hit[0]!.point, V(-0.35, 0, 0)); b.update(0.3); expect(Math.abs(b.state[n]!.turn)).toBeGreaterThan(0.1);
 });

@@ -48,6 +48,11 @@ test("nobody who stands still, creeps or takes aim gives themselves away, and a 
   const aim = new Stirs(); let most = 0; pass(aim, WALK * 0.7, () => { most = Math.max(most, gone(aim, "plant", V(0, 1, 0.5)).length()); }); expect(most).toBeLessThan(0.05);
   const s = new Stirs(), far = V(0, 1, 2), rest = still(far); pass(s, RUN * 1.5, () => { expect(gone(s, "cloth", far).distanceTo(rest)).toBeLessThan(1e-6); expect(gone(s, "plant", far).length()).toBe(0); });
 });
+test("leaves on the water lie still until somebody runs by, slide out of their way without leaving the water, and drift back", () => {
+  const leaf = V(0.5, -0.13, 0), up = { x: 0, y: 1, z: 0 }, at = (s: Stirs) => gone(s, "cloth", leaf, -0.6, 3, leaf, up); expect(at(new Stirs()).length()).toBe(0);
+  const pass = (x: number, speed: number) => { const s = new Stirs(); let most = V(0, 0, 0); for (let z = -4; z < 4; z += speed * DT) { s.follow(1, V(x, -0.6, z), V(0, 0, speed)); s.update(DT); const m = at(s); if (m.length() > most.length()) most = m; } for (let i = 0; i < 120; i++) s.update(DT); expect(at(s).length()).toBeLessThan(0.01); return most; };
+  const near = pass(0, RUN); expect(near.x).toBeGreaterThan(0.03); expect(near.length()).toBeGreaterThan(0.1); expect(near.length()).toBeLessThan(0.6); expect(near.y).toBe(0); expect(pass(-2, RUN).length()).toBe(0); expect(pass(0, WALK * 0.5).length()).toBe(0);
+});
 test("what's pinned never moves, and nothing jumps from one frame to the next, whichever way somebody turns", () => {
   const s = new Stirs(), p = V(0, 0, 0), vel = V(0, 0, 0), spots = [HEM, V(1.5, 1, 0.4), V(-1, 1, -1)], was = spots.map((q) => ({ cloth: gone(s, "cloth", q), plant: gone(s, "plant", q) })); let most = 0;
   for (let t = 0; t < 9; t += DT) {

@@ -459,6 +459,8 @@ for i, (a, d) in enumerate(((15.46, .7), (43.32, .6), (52.4, .85)), 1): out(f"sn
 for i, (a, d, slap, end) in enumerate(((39.62, 1.1, 167076, .9), (33.6, .8, 167080, .7), (46.32, .7, 167076, .9)), 1): out(f"snow_drop{i}", mix(1.2, (LOOSE(775014, 13973196, a, d, 60), 0, 1), (LOOSE(slap, 1535323, 0, end, 90), 0, .5)), -15, 80, i=.004, o=.3)
 for i, (a, d) in enumerate(((5.12, .4), (7.85, .34), (9.16, .32), (10.62, .4)), 1): out(f"icicle_smash{i}", LOOSE(677718, 1934171, a, d, 250), -20, 80, i=.002, o=.12)
 for i, (a, d) in enumerate(((2.93, .9), (.49, .6), (8.81, .8)), 1): out(f"pot_smash{i}", LOOSE(399080, 2247456, a, d, 90), -14, 96, i=.001, o=.2)
+# a tree or a bush that's shot, one recording at the speed it was made (Plants or ferns - Manipulation & Hit) by Vrymaa, CC0: a real plant struck, with its leaves still rustling after
+for i, (a, d, r) in enumerate(((18.13, .95, 8.0), (20.57, .55, 9.0), (14.57, .5, 7.7)), 1): out(f"leaf_burst{i}", mix(1.3, (LOOSE(770112, 13973196, a, d, 160), 0, 1), (fade(LOOSE(770112, 13973196, r, 1.1, 250), .25, .6), .15, .3)), -17, 80, i=.002, o=.35)
 # a clapperboard, one real one (Clapboard sound) by uEffects, CC0
 out("slate_clap", LOOSE(207867, 2901073, 0, .38, 120), -13, 96, i=.0004, o=.05)
 # an airport's luggage, recordings at the speed they were made, both CC0. A belt running (Industrial Conveyor Belt) by Kinoton, in lengths that fade into each other for as long as it goes, and a suitcase let go on its wheels (Rolling suitcase 5) by Aurelon
@@ -469,6 +471,9 @@ out("bag_roll", BAG(423702, 8455865, .2, 3.3, 90), -18, 80, i=.02, o=.6)
 out("steam_hiss", pk(flt(S(freesound(575649, 575, 2061858, "steam"), 26.05, 5.4), 260)), -20, 80, i=.006, o=2.6)
 # a rudder knocked about on dry hinges, both CC0 and at the speed they were made: Metal Creak 1 by ingudios, and a wooden gate's wire (Creaking Metal Wire of Wooden Gate) by qubodup
 for i, (n, user, a, d) in enumerate(((119465, 1819253, .08, .95), (861827, 71257, .08, 1.6), (861827, 71257, 1.76, .62)), 1): out(f"flap_creak{i}", LOOSE(n, user, a, d, 140), -19, 80, i=.01, o=.2)
+# a windmill's sails shoved round, and creaking as they turn, one real windmill (S30-12 Windmill turning and creaking) by craigsmith, CC0 and at the speed it was made
+out("mill_jerk", LOOSE(675532, 2524442, 9.5, 1.4, 60), -17, 80, i=.004, o=.4)
+for i, (a, d) in enumerate(((7.42, .95), (8.72, .68), (12.5, .75), (11.05, .9)), 1): out(f"mill_creak{i}", LOOSE(675532, 2524442, a, d, 60), -20, 80, i=.02, o=.2)
 # a neon sign that has been shot, buzzing until its last letter goes: a real sign (neon sign buzz hum frizzy mono3) by kyles, CC0, at the speed it was recorded
 out("neon_buzz", flt(S(freesound(637729, 637, 612689, "lastorders"), 8, 4.4), 90), -25, 72, i=.004, o=2.4)
 

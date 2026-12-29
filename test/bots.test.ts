@@ -441,15 +441,16 @@ describe("a shot close by", () => {
 
 describe("looking round", () => {
   /** A shot 8 m behind a bot that hadn't seen anybody: the median seconds until it faces where it came from, and the median radians it swings past that before pulling back. Those that set off running first are left out, as they look where they're going. */
-  const round = (d: Difficulty) => {
+  const round = (d: Difficulty, seed = 1) => seeded(seed, () => {
     const took: number[] = [], past: number[] = []; const side = (b: Bot, p: THREE.Vector3) => { const a = Math.atan2(-(p.x - b.pos.x), -(p.z - b.pos.z)) - b.yaw; return Math.atan2(Math.sin(a), Math.cos(a)); };
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 60; i++) {
       const m = match(d, away); m.there.seen = false; m.run(6); const b = m.squad.enemies.find((x) => x.alive && !x.target && !x.mind && x.brain.do !== "travel"); if (!b) continue;
       const from = b.pos.clone().add(v(Math.sin(b.yaw) * 8, 1.5, Math.cos(b.yaw) * 8).applyAxisAngle(v(0, 1, 0), (i % 2 ? 1 : -1) * 0.5)), t0 = m.clock.t, s0 = Math.sign(side(b, from)); let at = -1, most = 0, ran = false;
       m.squad.heard(m.me, from, from.clone().sub(b.pos).setY(0).normalize(), 40, 0.95);
       m.run(2.5, () => { const o = side(b, from), t = m.clock.t - t0; ran ||= at < 0 && b.feet?.heading != null; if (at < 0 && Math.abs(o) < 0.35) at = t; if (Math.sign(o) === -s0 && (at < 0 || t < at + 0.4) && b.feet?.heading == null) most = Math.max(most, Math.abs(o)); }); if (at >= 0 && !ran) { took.push(at); past.push(most); }
-    } expect(took.length).toBeGreaterThan(6); const mid = (xs: number[]) => xs.sort((x, y) => x - y)[Math.floor(xs.length / 2)]!; return { took: mid(took), past: mid(past) };
-  };
+    } expect(took.length).toBeGreaterThan(15); const mid = (xs: number[]) => xs.sort((x, y) => x - y)[Math.floor(xs.length / 2)]!; return { took: mid(took), past: mid(past) };
+  });
+  // seeded, and over enough bots that any seed clears these
   test("a sweat snaps round to a shot behind it; a Normal one looks round slower and swings further past", () => { const sweaty = round("sweaty"), normal = round("normal"); expect(normal.took).toBeGreaterThan(sweaty.took + 0.3); expect(normal.past).toBeGreaterThan(sweaty.past * 2); expect(normal.past).toBeGreaterThan(0.15); });
 });
 describe("rounds going past", () => {
@@ -468,7 +469,7 @@ describe("rounds going past", () => {
 
 describe("running past one", () => {
   /** Goes past bots 1.5 m off: head on as one runs down the street at you, or along behind the back of one standing looking away. The shares that fought (fired by 3 s after you passed), ran for it first, left you be and carried on, or never noticed you, and the median seconds from passing it, as it would be standing still, to the first round. */
-  const pass = (d: Difficulty, how: "at" | "back", speed: number, lanes = 12) => {
+  const pass = (d: Difficulty, how: "at" | "back", speed: number, lanes = 48, seed = 1) => seeded(seed, () => {
     const def = MAPS[0]!, { world, nav } = worlds.get(def.id)!, RUN = 14, at = (i: number) => v(nav.x[i]!, nav.y[i]!, nav.z[i]!), took: number[] = []; let n = 0, fought = 0, fled = 0, kept = 0, missed = 0;
     for (let i = 0; i < nav.x.length && n < lanes; i += 7) {
       const a = at(i), ang = (i * 2.399) % 6.283, dir = v(Math.cos(ang), 0, Math.sin(ang)), side = v(-dir.z, 0, dir.x).multiplyScalar(1.5); let ok = true;
@@ -479,9 +480,10 @@ describe("running past one", () => {
       let ran = false, noticed = false, shrugged = false;
       until(m, 2 * RUN / speed + 3, () => { if (m.me.pos.distanceTo(from) < RUN * 2) m.me.pos.addScaledVector(m.me.vel, 1 / 40); else m.me.vel.set(0, 0, 0); shrugged ||= !!b.shrug; noticed ||= !!b.target || b.mind !== watched; ran ||= !m.shots.length && b.brain.do === "travel" && !!b.brain.scared; return ran || m.shots.length > 0; });
       if (ran) fled++; else if (m.shots.length) { fought++; took.push(m.shots[0]!.t - t0 - RUN / speed); } else if (shrugged) kept++; else if (!noticed) missed++;
-    } expect(n).toBeGreaterThan(8); return { fought: fought / n, fled: fled / n, kept: kept / n, missed: missed / n, after: took.sort((x, y) => x - y)[Math.floor(took.length / 2)] ?? 9 };
-  };
+    } expect(n).toBeGreaterThan(lanes * 0.6); return { fought: fought / n, fled: fled / n, kept: kept / n, missed: missed / n, after: took.sort((x, y) => x - y)[Math.floor(took.length / 2)] ?? 9 };
+  });
+  // seeded, and past enough bots that any seed clears these
   test("sprint along behind one's back and a sweat turns and fires at once, a Normal one only after a lazy look round", () => { const sweaty = pass("sweaty", "back", 7), normal = pass("normal", "back", 7); expect(sweaty.fought).toBeGreaterThan(0.8); expect(normal.fought).toBeGreaterThan(0.4); expect(normal.after).toBeGreaterThan(sweaty.after + 0.8); });
   test("walk along behind one's back and it never knows you were there", () => { expect(pass("normal", "back", 4.5).missed).toBeGreaterThan(0.8); });
-  test("run head on past one and below the sweats some panic and run for it or leave you be, a sweat never does either", () => { const chill = pass("chill", "at", 7, 30), sweaty = pass("sweaty", "at", 7, 30); expect(chill.fled).toBeGreaterThan(0.1); expect(chill.fled + chill.kept).toBeGreaterThan(0.3); expect(sweaty.fled + sweaty.kept).toBe(0); });
+  test("run head on past one and below the sweats some panic and run for it or leave you be, a sweat never does either", () => { const chill = pass("chill", "at", 7), sweaty = pass("sweaty", "at", 7); expect(chill.fled).toBeGreaterThan(0.1); expect(chill.fled + chill.kept).toBeGreaterThan(0.3); expect(sweaty.fled + sweaty.kept).toBe(0); });
 });

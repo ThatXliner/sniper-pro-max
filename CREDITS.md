@@ -80,6 +80,8 @@ Final Call's luggage is cut from these, both CC0 and both at the speed they were
 - [Industrial Conveyor Belt](https://freesound.org/people/Kinoton/sounds/519027/) by Kinoton: the baggage belts running
 - [Rolling suitcase 5](https://freesound.org/people/Aurelon/sounds/423702/) by Aurelon: a wheelie bag rolling away
 
+A tree bursting into leaves when it's shot is cut from [Plants or ferns - Manipulation & Hit](https://freesound.org/people/Vrymaa/sounds/770112/) by Vrymaa, CC0, at the speed it was recorded.
+
 The clapperboard on the film set is [Clapboard sound](https://freesound.org/people/uEffects/sounds/207867/) by uEffects, CC0, only cut and levelled.
 
 The reading room's pages, books and clockwork are recordings from Freesound, all CC0, cut, layered and levelled, at the speed they were recorded:
@@ -93,6 +95,8 @@ The rudders and elevators on Boneyard's old planes creak with these, both CC0 an
 
 - [Metal Creak 1](https://freesound.org/people/ingudios/sounds/119465/) by ingudios
 - [Creaking Metal Wire of Wooden Gate](https://freesound.org/people/qubodup/sounds/861827/) by qubodup
+
+The windmill on Goat Path creaks with [S30-12 Windmill turning and creaking](https://freesound.org/people/craigsmith/sounds/675532/) by craigsmith, CC0, cut and levelled at the speed it was recorded.
 
 Block Party's noises are cut from these, all CC0 and all at the speed they were recorded, though a smaller duck plays faster:
 
