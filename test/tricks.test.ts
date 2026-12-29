@@ -11,11 +11,11 @@ setDefaultTimeout(2_400_000);
 // each map is played from a few seeds: a mean a hair over its bound on one seed's dice can fall under it on the next, whatever changed
 const SEEDS = [1, 2, 3, 4];
 const PHYSICS = ["current", "core"] as const, LEGS = ["classic", "flow"] as const;
-const seat = () => ({ done: [] as Done[], carves: [] as Carve[], flee: 0, fleeProne: 0 }), played = { current: { classic: seat(), flow: seat() }, core: { classic: seat(), flow: seat() } };
+const seat = () => ({ done: [] as Done[], carves: [] as Carve[], flee: 0, fleeProne: 0, runs: 0, runsFlat: 0 }), played = { current: { classic: seat(), flow: seat() }, core: { classic: seat(), flow: seat() } };
 beforeAll(() => {
   for (const def of MAPS) {
     const world = new Collision(buildKit(def).soup), nav = new Nav(world, def);
-    for (const physics of PHYSICS) for (const legs of LEGS) { const p = played[physics][legs]; for (const seed of SEEDS) { const m = match(def, world, nav, physics, legs, 60, "promax", seed); p.done.push(...m.done); p.carves.push(...m.carves); p.flee += m.flee; p.fleeProne += m.fleeProne; } }
+    for (const physics of PHYSICS) for (const legs of LEGS) { const p = played[physics][legs]; for (const seed of SEEDS) { const m = match(def, world, nav, physics, legs, 60, "promax", seed); p.done.push(...m.done); p.carves.push(...m.carves); p.flee += m.flee; p.fleeProne += m.fleeProne; p.runs += m.runs; p.runsFlat += m.runsFlat; } }
   }
 });
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
@@ -29,6 +29,8 @@ for (const physics of PHYSICS) describe(`every trick a bot knows, under ${physic
     test(`${legs}: a jump on the way somewhere nearly always gets there`, () => { const l = played[physics][legs].done.filter((d) => d.trick === "link"); expect(l.length).toBeGreaterThan(80); expect(l.filter((d) => d.missed).length / l.length).toBeLessThan(0.1); });
     test(`${legs}: nobody lies flat in the open: not running from a grenade, not popping out of cover, only after a super jump`, () => {
       const p = played[physics][legs]; expect(p.flee).toBeGreaterThan(5); expect(p.fleeProne).toBe(0);
+      // a bot running from a grenade over a super jump dives flat, which is a mistake anybody makes. Measured over eight seeds on every map it's about one run in three hundred, and it has to stay rare
+      expect(p.runs).toBeGreaterThan(40); expect(p.runsFlat / p.runs).toBeLessThan(0.05);
       expect(p.done.filter((d) => d.prone > 0 && d.trick !== "link").map((d) => d.trick)).toEqual([]);
     });
     test(`${legs}: a chain keeps up a slide's pace once it lands the first one`, () => {

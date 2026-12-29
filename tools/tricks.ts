@@ -44,7 +44,7 @@ export interface Carve { gain: number; turn: number; trick: Trick | null }
 /** A match on `map` at `level`, and every trick anybody did in it. */
 export function match(map: MapDef, world: Collision, nav: Nav, physics: Physics, legs: Legs, secs: number, level: Difficulty = "promax", seed = 1) {
   const rand = Math.random, done: Done[] = [], carves: Carve[] = [], open = new Map<Bot, Open>(), closing: Open[] = [], air = new Map<Bot, { v: number; yaw: number; turn: number; trick: Trick | null }>(), flat: Record<string, number> = {};
-  let squad!: Squad, cost = 0, frames = 0, prone = 0, flee = 0, fleeProne = 0, travel = 0, far = 0, now = 0, missed = 0;
+  const runs = new Map<object, { flat: boolean }>(); let squad!: Squad, cost = 0, frames = 0, prone = 0, flee = 0, fleeProne = 0, travel = 0, far = 0, now = 0, missed = 0;
   Math.random = seeded(seed);
   try {
     play(map, world, nav, level, secs, (s) => {
@@ -58,7 +58,11 @@ export function match(map: MapDef, world: Collision, nav: Nav, physics: Physics,
         const { body } = f, speed = body.speed / (body.mobility || 1), a = air.get(b);
         if (body.prone) { prone += STEP; const k = `${b.brain.do}/${f.trick ?? closing.find((c) => c.b === b)?.trick ?? "-"}`; flat[k] = (flat[k] ?? 0) + STEP; }
         if (b.brain.do === "travel" && speed > 0.6) { travel += STEP; far += speed * STEP; }
-        if (b.flee && now > b.flee.at) { flee += STEP; if (body.prone && f.trick !== "link") fleeProne += STEP; }
+        if (b.flee && now > b.flee.at) {
+          flee += STEP; if (body.prone && f.trick !== "link") fleeProne += STEP;
+          // one run from one grenade: whether it ever lay flat over a way round, which one now and then does by design
+          const r = runs.get(b.flee) ?? runs.set(b.flee, { flat: false }).get(b.flee)!; if (body.prone && f.trick === "link") r.flat = true;
+        }
         if (body.airborne) { if (!a) air.set(b, { v: speed, yaw: body.yaw, turn: 0, trick: f.trick }); else { a.turn += Math.abs(turned(body.yaw - a.yaw)); a.yaw = body.yaw; } }
         else if (a) { air.delete(b); if (a.turn > CARVE && body.move.at !== "mantle") carves.push({ gain: speed - a.v, turn: a.turn, trick: a.trick }); }
         if (!o && f.trick) { o = { trick: f.trick, secs: 0, gone: 0, mean: 0, top: 0, carried: 0, prone: 0, stalled: 0, missed: false, b, life: b.life, from: body.pos.clone(), ended: -1, landed: 0, flew: false, down: false, sum: 0 }; open.set(b, o); }
@@ -77,7 +81,7 @@ export function match(map: MapDef, world: Collision, nav: Nav, physics: Physics,
     }, DIFFICULTY[level]);
   } finally { Math.random = rand; }
   for (const c of [...closing, ...open.values()]) done.push(finish(c));
-  return { done, carves, flat, tally: squad.tally, ms: cost / frames, prone, flee, fleeProne, travel: far / (travel || 1) };
+  return { done, carves, flat, tally: squad.tally, ms: cost / frames, prone, flee, fleeProne, runs: runs.size, runsFlat: [...runs.values()].filter((r) => r.flat).length, travel: far / (travel || 1) };
 }
 function finish(o: Open): Done { const { trick, secs, gone, top, prone, stalled, missed } = o; return { trick, secs, gone, mean: o.sum / (secs || 1), top, carried: o.landed ? o.carried / o.landed : 0, prone, stalled: GOES.includes(trick) ? stalled : 0, missed }; }
 
