@@ -259,21 +259,20 @@ describe("the end of a grapple", () => {
     const { p, i } = place(8, 56); let was = false, rise = 0, from = 0; run(p, i, 3, () => { was ||= p.move.at === "mantle"; if (p.move.at === "air" && !from) from = p.pos.y; if (from) rise = Math.max(rise, p.pos.y - from); });
     expect(was).toBe(false); expect(p.pos.x).toBeLessThan(60); expect(rise).toBeGreaterThan(9.5);
   });
-  test("letting go with rope still to reel throws you where you're looking, harder the more rope was left", () => {
-    const kick = (y: number) => { const { p, i } = place(y, 10); run(p, i, 0.1); const was = p.vel.x; i.tap("jump"); run(p, i, 1 / 60); expect(p.move.at).toBe("air"); return p.vel.x - was; };
-    const far = kick(30), near = kick(5);
-    expect(far).toBeGreaterThan(12); expect(near).toBeLessThan(far - 8);
+  test("letting go throws you where you're looking, harder the further the rope has reeled you: hooking and letting go at once is only the hop", () => {
+    const kick = (reel: number) => { const { p, i } = place(30, 10); run(p, i, reel); expect(p.move.at).toBe("hook"); const was = p.vel.x; i.tap("jump"); run(p, i, 1 / 60); expect(p.move.at).toBe("air"); return p.vel.x - was; };
+    expect(kick(1.2)).toBeGreaterThan(10); expect(kick(0.05)).toBeLessThan(1);
   });
   test("letting go throws you whole however fast you already go, and never past the speed limit", () => {
-    const after = (speed: number) => { const { p, i } = place(30, 10); run(p, i, 0.1); p.vel.setLength(speed); i.tap("jump"); run(p, i, 1 / 60); return p.vel.length(); };
+    const after = (speed: number) => { const { p, i } = place(30, 10); run(p, i, 1.2); p.vel.setLength(speed); i.tap("jump"); run(p, i, 1 / 60); return p.vel.length(); };
     expect(after(8)).toBeGreaterThan(8 + 15); expect(after(20)).toBeGreaterThan(33); expect(after(33.5)).toBeLessThan(34.5);
   });
-  test("letting go says how hard it threw you: most with lots of rope left, nothing at the end of it", () => {
-    const strength = (y: number, letGo: boolean) => { const { p, i } = place(y, 10); let said = -1; p.onEvent = (e, k) => { if (e === "unhook") said = k; }; run(p, i, 0.1); if (letGo) i.tap("jump"); run(p, i, letGo ? 1 / 60 : 3); return said; };
-    const far = strength(30, true), near = strength(5, true), end = strength(8, false);
-    expect(far).toBeGreaterThan(0.8); expect(far).toBeLessThanOrEqual(1); expect(near).toBeLessThan(far - 0.4); expect(end).toBe(0);
+  test("letting go says how hard it threw you: most after riding most of the rope, next to nothing at once, nothing when it runs out", () => {
+    const strength = (reel: number, letGo: boolean) => { const { p, i } = place(30, 10); let said = -1; p.onEvent = (e, k) => { if (e === "unhook") said = k; }; run(p, i, reel); if (letGo) i.tap("jump"); run(p, i, letGo ? 1 / 60 : 3); return said; };
+    const late = strength(1.2, true), soon = strength(0.05, true), end = strength(0.05, false);
+    expect(late).toBeGreaterThan(0.6); expect(late).toBeLessThanOrEqual(1); expect(soon).toBeLessThan(0.05); expect(end).toBe(0);
   });
-  describe("letting go early on open ground", () => {
+  describe("letting go on open ground", () => {
     // sprint, hook a point 20 m ahead and 8 m up, let go with jump after `reel` s looking `pitch` up: how far and how high the throw carries you from where you let go
     const open = (() => { const k = new Kit(); k.slab("cobble", -200, 200, -1, 0, -200, 200); return new Collision(k.soup); })();
     const sling = (reel: number, pitch: number) => {
@@ -284,8 +283,8 @@ describe("the end of a grapple", () => {
     test("throws you well up and a long way, more than the old throw did (3 m up, 26 m along), even with a sprint's worth of speed already", () => {
       const s = sling(0.2, 0.25); expect(s.peak).toBeGreaterThan(4); expect(s.flown).toBeGreaterThan(35);
     });
-    test("waiting out the reel earns a throw too: a late release flings you about as far as an early one", () => {
-      const early = sling(0.2, 0.25), late = sling(0.8, 0.25); expect(late.flown).toBeGreaterThan(early.flown - 5);
+    test("the throw is earned on the rope: a late release flings you further and higher than an early one", () => {
+      const early = sling(0.2, 0.25), late = sling(0.8, 0.25); expect(late.flown).toBeGreaterThan(early.flown + 1.5); expect(late.peak).toBeGreaterThan(early.peak + 0.5);
     });
     test("looking higher as you let go throws you higher", () => {
       const flat = sling(0.3, 0), up = sling(0.3, 0.6); expect(up.peak).toBeGreaterThan(flat.peak + 1);
@@ -294,7 +293,7 @@ describe("the end of a grapple", () => {
       // where you first touch down, past the spot `ahead` m in front of where you let go: with the throw aimed, and with it whole
       const past = (ahead: number, aiming: boolean) => {
         const p = new Player(open), i = pad(); p.legs = "flow"; p.place(new THREE.Vector3(0, 0, 150), 0, 0); i.down.add("forward").add("sprint"); run(p, i, 1);
-        p.hook(new THREE.Vector3(0, 9.6, p.pos.z - 30)); run(p, i, 0.2); const spot = p.pos.z - ahead, eye = p.eyePos(); p.pitch = -Math.atan2(eye.y, ahead);
+        p.hook(new THREE.Vector3(0, 9.6, p.pos.z - 30)); run(p, i, 0.7); expect(p.move.at).toBe("hook"); const spot = p.pos.z - ahead, eye = p.eyePos(); p.pitch = -Math.atan2(eye.y, ahead);
         Player.aiming = aiming; i.hit.add("jump"); run(p, i, 1 / 60); Player.aiming = true; let at = NaN; run(p, i, 6, () => { if (Number.isNaN(at) && !p.airborne) at = spot - p.pos.z; }); return at;
       };
       for (const ahead of [12, 25]) { expect(past(ahead, true)).toBeLessThan(3); expect(past(ahead, false)).toBeGreaterThan(past(ahead, true) + 5); }
