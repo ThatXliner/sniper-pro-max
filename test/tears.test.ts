@@ -64,8 +64,8 @@ test("no banner on Drawbridge hangs in front of a window or a doorway once it's 
     for (let n = 0; n < knots.length; n += 3) { const p = V(knots[n]!, knots[n + 1]!, knots[n + 2]!), flat = p.clone().addScaledVector(O, 0.05 - p.clone().sub(A).dot(O)); expect(c.cast(flat, O.clone().negate(), 0.4)).not.toBeNull(); expect(c.cast(p, V(0, -1, 0), 2.2)).toBeNull(); }
   }
 });
-test("Drawbridge's chains, gate and straw men move when they're shot, its pots smash and its siege towers and trebuchets groan", async () => {
+test("Drawbridge's chains and gate move when they're shot, its straw men lose straw, its pots smash and its siege towers and trebuchets groan", async () => {
   const k = buildKit(await loadMap("drawbridge")), l = open(k), at = (x: number, y: number, z: number) => k.hung.some((h) => Math.hypot(h.pivot[0] - x, h.pivot[1] - y, h.pivot[2] - z) < 0.6);
-  for (const s of [-1, 1]) expect(at(s * 2.15, 5.7, -1.6)).toBe(true); expect(at(0, 3.55, -0.4)).toBe(true); for (const [x, z] of [[16, 70], [19, 71.4], [22, 70]] as const) expect(at(x, 0, z)).toBe(true); expect(k.works.filter((w) => w.cue === "mill_creak").length).toBe(4);
+  for (const s of [-1, 1]) expect(at(s * 2.15, 5.7, -1.6)).toBe(true); expect(at(0, 3.55, -0.4)).toBe(true); for (const x of [16, 19, 22]) expect(l.meet(V(x, 1.2, 60), V(0, 0, 1), 20)).not.toBeNull(); expect(k.works.filter((w) => w.cue === "mill_creak").length).toBe(4);
   const jug = l.list.findIndex((t) => t.kind.off?.[0] === "pot_smash"); l.strike(jug, V(...l.list[jug]!.at), V(0.1, 0, 0.1)); run(l, 1); expect(spot(l, jug)).toBe(0); l.clear(); expect(spot(l, jug)).toBe(1);
 });
