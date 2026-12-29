@@ -15,7 +15,8 @@
     "bake": "bun tools/bake.ts",
     "balance": "bun tools/balance.ts",
     "spikes": "bun tools/spikes.ts",
-    "test": "bun test"
+    "test": "bun test",
+    "test:head": "sh tools/test-head.sh"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
