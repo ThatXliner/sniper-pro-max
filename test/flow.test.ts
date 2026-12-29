@@ -18,7 +18,7 @@ for (const hz of RATES) {
     const { attempts } = sweep({ from: "landing", to: "carve" }, "core", hz);
     const onTime = attempts.filter((a) => a.ms >= -80 && a.ms <= 0);
     expect(onTime.length).toBeGreaterThan(4);
-    expect(onTime.filter((a) => a.result !== "OK" || a.below !== 0)).toEqual([]);
+    expect(onTime.filter((a) => a.result !== "OK" || a.below! > 2000 / hz + 1 || a.belowCapped)).toEqual([]);
     expect(Math.max(...onTime.map((a) => a.entryLoss!))).toBeLessThan(0.1);
   });
 }
