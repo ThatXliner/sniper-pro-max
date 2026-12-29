@@ -4,11 +4,14 @@ import { unseen } from "../shapes";
 import type { SurfaceId } from "../surfaces";
 import type { Land } from "./ground";
 import { luck, lump, seen } from "./hand";
+import { hung } from "./hung";
 import { laden } from "./loose";
 import { bird, football } from "./odds";
 import { frog, leafMarks, treeMarks } from "./used";
 import { add, card, cross, frame, hash, limb, mix, noise, rgb, skin, smooth, sub, unit, type Leaf, type V2, type V3 } from "./mesh";
 
+/** How anything that dangles from a tree or a ledge swings: a little as somebody runs by, and far when it's shot. */
+export const VINE = { light: true, soft: true, weight: 0.35, most: 0.5 };
 interface Tree { /** metres tall */ h?: number; tint?: number; far?: boolean; /** how wide the crown is, 1 as it comes */ wide?: number }
 const TAU = Math.PI * 2, spin = (a: number, y = 0): V3 => unit([Math.cos(a), y, Math.sin(a)]), shade = (c: V3, f: number): V3 => [c[0] * f, c[1] * f, c[2] * f];
 const vary = (k: Kit, hex: number, by = 0.16): V3 => { const c = rgb(hex), v = k.rand(1 - by, 1 + by), w = k.rand(-by, by) * 0.5; return [c[0] * (v + w), c[1] * v, c[2] * (v - w)]; };
@@ -69,11 +72,11 @@ export function deadTree(k: Kit, p: V3, o: { h?: number; tint?: number; snow?: b
   grow(add(p, [0, -0.25, 0]), [k.rand(-0.1, 0.1), 1, k.rand(-0.1, 0.1)], h * 0.8, h * 0.032 + 0.04, 0);
 }
 /** A forest giant: roots like walls you can take cover behind, a clean trunk, and a roof of leaves. 970 triangles, 150 far. */
-export function jungleTree(k: Kit, p: V3, o: Tree & { vines?: boolean } = {}) {
+export function jungleTree(k: Kit, p: V3, o: Tree & { /** false for none, and "swing" for ones that swing when they're shot or run past */ vines?: boolean | "swing" } = {}) {
   const h = o.h ?? k.rand(15, 21), r = h * 0.03 + 0.12, pts = stem(k, p, h * 0.82, o.far ? 1 : 5, 0.04), bark = vary(k, 0xb4ac94, 0.1), tint = vary(k, o.tint ?? 0xf4fff0); trunk(k, pts, r, r * 0.6, bark, o.far ? 5 : 9);
   if (!o.far) for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + k.rand(-0.25, 0.25), L = r * k.rand(3.2, 5), H = r * k.rand(4.5, 7), d = spin(a), e = spin(a + 1.57), bend = k.rand(-0.5, 0.5), P = (t: number, s: number, up: number): V3 => { const w = mix(0.16, 0.05, t) * r * 2.4 * s, b = bend * t * t * L * 0.4; return [p[0] + d[0] * (r * 0.4 + L * t) + e[0] * (w + b), p[1] - 0.4 + up, p[2] + d[2] * (r * 0.4 + L * t) + e[2] * (w + b)]; }, top = (t: number) => 0.4 + H * (1 - t) ** 2.2 + 0.12; skin(k, "bark", [0, 0.2, 0.45, 0.75, 1].map((t) => [P(t, 1, 0), P(t, 0.8, top(t) * 0.7), P(t, 0.15, top(t)), P(t, -0.15, top(t)), P(t, -0.8, top(t) * 0.7), P(t, -1, 0)]), { crease: 0.3, flip: false, tint: (_, j) => shade(bark, j === 0 || j === 5 ? 0.55 : 0.95) }); }
   crown(k, pts, { cell: "jungle", from: 0.72, boughs: o.far ? 5 : 9, reach: h * 0.27 * (o.wide ?? 1), rise: 0.55, clumps: o.far ? 1 : 2, each: o.far ? 7 : 12, size: h * (o.far ? 0.17 : 0.115), tint, bark, r: r * 0.8, flat: 0.5, far: o.far });
-  if (!o.far && o.vines !== false) for (let i = 0; i < 4; i++) { const a = k.rand(0, TAU), at = add(on(pts, 0.86), spin(a, 0.3), h * k.rand(0.08, 0.2)), L = h * k.rand(0.25, 0.55); limb(k, "bark", [at, add(at, [k.rand(-0.2, 0.2), -L * 0.5, k.rand(-0.2, 0.2)]), add(at, [k.rand(-0.3, 0.3), -L, k.rand(-0.3, 0.3)])], () => 0.022, 3, { solid: false, soup: false, tint: () => shade(bark, 0.7) }); }
+  if (!o.far && o.vines !== false) for (let i = 0; i < 4; i++) { const a = k.rand(0, TAU), at = add(on(pts, 0.86), spin(a, 0.3), h * k.rand(0.08, 0.2)), L = h * k.rand(0.25, 0.55); const vine = () => limb(k, "bark", [at, add(at, [k.rand(-0.2, 0.2), -L * 0.5, k.rand(-0.2, 0.2)]), add(at, [k.rand(-0.3, 0.3), -L, k.rand(-0.3, 0.3)])], () => 0.022, 3, { solid: false, soup: false, tint: () => shade(bark, 0.7) }); if (o.vines === "swing") hung(k, at, vine, VINE); else vine(); }
 }
 
 // ---------------------------------------------------------------- lower down

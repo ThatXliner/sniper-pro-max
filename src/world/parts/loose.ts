@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import type { Kit, LooseKind, LooseThing, Part, PropPlacement } from "../kit";
 import { seen, sizes } from "./hand";
-import { cross, unit, type V3 } from "./mesh";
+import { cross, mix, unit, type V3 } from "./mesh";
 
 /** The common sorts. Change one for a single map by spreading it: `{ ...LOOSE.pot, bits: [...] }`. */
 export const LOOSE = {
@@ -23,6 +23,7 @@ export const LOOSE = {
   fish: { does: "drops", leaves: "whole", shy: 0.2, off: ["hit_cloth", 0.5], land: ["potato_hit", 0.6] },
   plaster: { does: "drops", bits: [{ n: 8, size: 0.045, hex: 0xe8e0d0 }], dust: { n: 8, hex: 0xe8e0d0 }, off: ["hit_stone", 0.4], land: ["hit_stone", 0.7] },
   sand: { does: "trickles", dust: { n: 3, hex: 0xd8b880 }, off: ["hit_sand", 0.7] },
+  mortar: { does: "trickles", dust: { n: 7, hex: 0xd6ceb4 }, bits: [{ n: 7, size: 0.045, hex: 0xb8b098 }], off: ["hit_sand", 0.5] },
   spice: { does: "spills", dust: { n: 24, hex: 0xd98e1f }, off: ["hit_sand", 1] },
   basket: { does: "drops", leaves: "whole", flies: 2, off: ["hit_wood", 0.35, 1.4], land: ["hit_wood", 0.3, 1.5] },
   brass: { does: "drops", leaves: "whole", flies: 1.8, off: ["can_clank", 0.9, 0.8], land: ["can_drop", 0.9, 0.75] },
@@ -64,6 +65,13 @@ export function loose(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: (g: Ki
 export function laden(k: Kit, p: V3, h: number, wide: number, draw: () => void) {
   const count = () => sizes(k).get("leaves")?.[0] ?? 0, from = count(); draw(); const to = count(); if (to === from) return; const low = h * 0.1, high = h * 0.85, half: V3 = [wide * 0.6, (high - low) / 2, wide * 0.6];
   k.looseThings.push({ kind: LOOSE.laden, at: [p[0], p[1] + (low + high) / 2, p[2]], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half, far: 0, drawn: new Map(), leaves: [from, to] });
+}
+/** How long a stretch of old stone lets go of its dust at once, in metres. */
+const JOINT = 5;
+/** Lets dust and crumbs pour out of old stone for a while wherever it's shot. Nothing is drawn: `lo` and `hi` are the corners of what's built already. */
+export function crumbles(k: Kit, lo: V3, hi: V3) {
+  const long = hi[0] - lo[0] > hi[2] - lo[2] ? 0 : 2, n = Math.max(1, Math.round((hi[long]! - lo[long]!) / JOINT)), half = lo.map((v, j) => (hi[j]! - v) / 2 / (j === long ? n : 1) + 0.015) as V3;
+  for (let i = 0; i < n; i++) k.looseThings.push({ kind: LOOSE.mortar, at: lo.map((v, j) => (j === long ? mix(v, hi[j]!, (i + 0.5) / n) : (v + hi[j]!) / 2)) as V3, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half, far: 0, drawn: new Map() });
 }
 /** How far round a spot among the leaves a round may pass and still count as a hit on them. */
 const CLUMP = 0.9;

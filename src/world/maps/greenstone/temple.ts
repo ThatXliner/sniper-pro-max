@@ -1,14 +1,14 @@
 import type { Kit } from "../../kit";
 import { around, on, paint, prism, sign, spot, type Face, type Paint, type Rect, type V2, type V3 } from "../../parts/forms";
 import { lathe, luck } from "../../parts/hand";
+import { crumbles } from "../../parts/loose";
 import { rgb } from "../../parts/mesh";
-import { crock } from "../../parts/odds";
 import { weeds } from "../../parts/used";
 import type { Spot } from "../../parts/plan";
 import { stairs } from "../../parts/ways";
 import { shade } from "../../steelwork";
 import { age, board, cord, flake, ghost, lying, quad, rock, seen, shed, sheet, shift, slabs, slope, stamp, steps } from "./carve";
-import { ball, basket, faded, fretShape, kingstone, mark, mat, mural, offerings, panel, peel, serpent } from "./dress";
+import { ball, basket, faded, fretShape, jar, kingstone, mark, mat, mural, offerings, panel, peel, serpent } from "./dress";
 import { BEASTS, SUN } from "./pictures";
 
 /** What one city was built of: its wall stone, the dressed stone round edges, and what's left of its paint. */
@@ -34,7 +34,7 @@ export function pyramid(k: Kit, q: Quarry): { doors: Spot[]; gaps: Spot[] } {
   for (let i = 0; i < TIERS; i++) {
     const h = halfOf(i), y = i * TIER, wall = i % 2 && q.stucco ? q.stucco : q.wall, holes: Rect[] = [[-inside, inside, foot - (y + TIER) * G, Math.min(foot + 0.01, foot - (y - 2.7) * G)]]; if (i > 3) for (const e of [-1, 1]) holes.push([Math.min(e * inside, e * h), Math.max(e * inside, e * h), WAY - 1, WAY + 1]); if (i < 2) holes.push([-4, 4, foot, foot + 2.6], [-1.15, 1.15, foot + 2.6, MID + h + 0.1]);
     const edge = (v: number, w: number) => Math.abs(v - w) < 1e-4; shed(k, () => { for (const [a, b, c, d] of around([-h, h, MID - h, MID + h], holes)) k.slab(wall.surf, a, b, y - (i ? 0 : 0.6), y + TIER, c, d, { bevel: 0, tint: shade(wall.tint, 1 - (i % 2) * 0.05), draw: i === 1 && edge(d, holes[0]![2]) ? { max: [0, 0, 0.018] } : undefined }); }, (x, _y, z, nx, _ny, nz) => (nx > 0.9 && edge(x, h)) || (nx < -0.9 && edge(x, -h)) || (nz > 0.9 && edge(z, MID + h)) || (nz < -0.9 && edge(z, MID - h)));
-    skinOf(k, q, i, h, y, !!(i % 2 && q.stucco));
+    skinOf(k, q, i, h, y, !!(i % 2 && q.stucco)); for (const e of [-1, 1]) { crumbles(k, [e > 0 ? h - 0.3 : -h, y, MID - h], [e > 0 ? h : 0.3 - h, y + TIER, MID + h]); crumbles(k, [-h, y, MID + (e > 0 ? h - 0.3 : -h)], [h, y + TIER, MID + (e > 0 ? h : 0.3 - h)]); }
     // a moulding round the top of each tier, a plinth round its foot, and carved panels between
     for (const side of ["x-", "x+", "z-", "z+"] as const) {
       const f: Face = { k, side, at: side[0] === "x" ? sign(side) * h : MID + sign(side) * h }, m = side[0] === "x" ? MID : 0, front = side === "z-", back = side === "z+" && i < 2;
@@ -53,7 +53,7 @@ export function pyramid(k: Kit, q: Quarry): { doors: Spot[]; gaps: Spot[] } {
   const B = MID + HALF; for (const e of [-1, 1]) { k.slab(q.wall.surf, e * 1.15, e * 2.5, -0.3, 4, B, B + 1.5, { tint: q.wall.tint, bevel: 0.04 }); k.slab(q.wall.surf, e * 1.15, e * 2.5, 2, 4, B - STEP, B, { tint: q.wall.tint, bevel: 0 }); } k.slab(q.trim.surf, -2.7, 2.7, 2.55, 3.05, B - STEP, B + 1.7, { tint: q.trim.tint, bevel: 0.03 }); k.slab(q.wall.surf, -2.5, 2.5, 3.05, 4, B - STEP, B + 1.5, { tint: q.wall.tint, bevel: 0 }); for (const e of [-1, 1]) tablet({ k, side: "z+", at: B + 1.5 }, e * 1.2, 3.12, 0.82, q.dye, e as 1 | -1, 1.3, 3.07, 0.92, q.dye, q.trim, 1);
   for (const [y, z] of [[2.9, foot + 1.2], [5.2, foot - 4], [9, foot - 9.5]] as const) { k.lamp([0, y, z], 0xffdcb4, 14, 11); }
   for (const e of [-1, 1]) for (const z of [foot + 0.4, foot - 5.6, foot - 11.2]) { const y = Math.max(0, (foot - z) / G) + 1.55; k.box("rust", e * (z > foot ? 3.9 : 1.22), y, z, 0.12, 0.08, 0.26, { solid: false, bevel: 0 }); k.cyl("lampAmber", e * (z > foot ? 3.78 : 1.14), y + 0.08, z, 0.05, 0.02, 0.16, 7, { solid: false }); }
-  ghost(k, () => k.box(q.trim.surf, -2.9, 0, foot + 1.3, 1.1, 0.8, 1.6, { tint: q.trim.tint })); altar(k, q, -2.9, 0, foot + 1.3, 1.1, 0.8, 1.6); seen(k, (g) => { const l = luck([-2.9, 0, foot], 8); basket(g, [-3.6, 0, foot + 0.4], 0.24, 0.3, l); crock(g, "jar", [3.5, 0, foot + 0.5], 0.2, 0.46, l, { tint: 0xb0603c, seg: 10 }); crock(g, "jar", [3.1, 0, foot + 0.35], 0.15, 0.32, l, { tint: 0xc88a58, seg: 9 }); offerings(g, [-2.55, 0.81, foot + 1.3], Math.PI / 2, 1.4, l, true); mat(g, lying([2.9, 0.012, foot + 1.2], 0.2), 1.1, 1.5, l); }); k.prop("antique_ceramic_vase_01", -2.9, 0.8, foot + 1.0); k.prop("jug_01", -2.8, 0.8, foot + 1.6, 1);
+  ghost(k, () => k.box(q.trim.surf, -2.9, 0, foot + 1.3, 1.1, 0.8, 1.6, { tint: q.trim.tint })); altar(k, q, -2.9, 0, foot + 1.3, 1.1, 0.8, 1.6); seen(k, (g) => { const l = luck([-2.9, 0, foot], 8); basket(g, [-3.6, 0, foot + 0.4], 0.24, 0.3, l); jar(g, "jar", [3.5, 0, foot + 0.5], 0.2, 0.46, l, { tint: 0xb0603c, seg: 10 }); jar(g, "jar", [3.1, 0, foot + 0.35], 0.15, 0.32, l, { tint: 0xc88a58, seg: 9 }); offerings(g, [-2.55, 0.81, foot + 1.3], Math.PI / 2, 1.4, l, true); mat(g, lying([2.9, 0.012, foot + 1.2], 0.2), 1.1, 1.5, l); }); k.prop("antique_ceramic_vase_01", -2.9, 0.8, foot + 1.0); k.prop("jug_01", -2.8, 0.8, foot + 1.6, 1);
   return temple(k, q);
 }
 
@@ -77,6 +77,7 @@ function temple(k: Kit, q: Quarry) {
 /** Half of the ball court: a sloped bench and a high wall either side of an alley, its stone rings, and stairs up the outside. */
 export function court(k: Kit, q: Quarry) {
   const L = 13, y = 4.4; for (const s of [-1, 1]) {
+    crumbles(k, [s > 0 ? 6.6 : -6.9, 2.4, 0], [s > 0 ? 6.9 : -6.6, y, L]); crumbles(k, [s > 0 ? 11.7 : -12, 0, 0], [s > 0 ? 12 : -11.7, y, L]);
     ghost(k, () => prism(k, q.paving, "z", 0, L, [[s * 4, -0.3], [s * 4, 0.7], [s * 6.62, 2.4], [s * 6.62, -0.3]])); bank(k, q, s, L); shed(k, () => k.slab(q.wall.surf, s * 6.6, s * 12, -0.4, y, 0, L, { bevel: 0, tint: q.wall.tint }), (_x, _y, _z, _nx, ny, nz) => Math.abs(ny) > 0.9 || nz < -0.9); ghost(k, () => k.slab(q.paving.surf, s * 6.6, s * 12, y, y + 0.012, 0, L, { solid: false, bevel: 0, tint: q.paving.tint })); roofing(k, q, s > 0 ? 12 : -6.6, y, 0, 5.4, L);
     const f: Face = { k, side: s > 0 ? "x-" : "x+", at: s * 6.6 }, out: Face = { k, side: s > 0 ? "x+" : "x-", at: s * 12 }; for (const g of [f, out]) on(g, q.trim.surf, L / 2, y - 0.26, 0.07, L, 0.26, 0.2, { tint: q.trim.tint, bevel: 0.03 }); on(f, q.dye.surf, L / 2, 2.4, 0.03, L, 0.5, 0.06, { tint: q.dye.tint }); peel(f, 0.2, L, 2.42, 2.88, q.wall, 0.066, 1.1); for (let u = 3.6, j = 0; u < L - 0.8; u += 2.3, j++) tablet(f, u, 3, 0.95, q.trim, s as 1 | -1, 1.7, 2.95, 1.18, q.dye, q.trim, j * 2 + (s > 0 ? 1 : 5)); for (let u = 1.6, j = 0; u < L; u += 2.6, j++) if (Math.abs(u - 9) > 1.7) tablet(out, u, 1.4, 1.2, q.trim, s as 1 | -1, 2.3, 1.1, 1.6, q.dye, q.trim, j + (s > 0 ? 3 : 8));
     ghost(k, () => on(f, q.trim.surf, L / 2, 0, 2.62, L, 0.72, 0.06, { tint: q.trim.tint })); steps(k, [-s, 0], () => stairs(k, s * (12 + (y + 0.3) * 1.42), -0.3, 9, s > 0 ? "x-" : "x+", 2.4, y + 0.3, { m: q.wall })); // walls along the top to duck behind, with room to run between them
@@ -148,7 +149,7 @@ function inTemple(k: Kit, q: Quarry, y: number, roof: number) {
   roofing(k, q, 5.51, roof, 42.39, 11.02, 9.32, (_x, z) => Math.abs(z - 48.4) < 0.5);
   seen(k, (g) => {
     const l = luck([0, y, 46], 19); for (const [x, z, w, d] of [[4.48, 43.42, 8.96, 1.56], [4.48, 44.98, 3.08, 4.12], [-1.4, 44.98, 3.08, 4.12], [4.48, 49.1, 8.96, 1.58]] as const) slabs(g, "limewash", lying([x, y + 0.004, z]), w, d, 1.3, 1.2, shade(q.paving.tint, 0.6), { up: 0.004, rim: 0, green: 0.2 });
-    for (const e of [-1, 1]) { offerings(g, [e * 3.6, y + 0.71, 49.05], 0, 0.9, l, true); offerings(g, [e * 3.6, y + 0.006, 48.6], 0, 1.3, l, true); mat(g, lying([e * 3.4, y + 0.012, 46.4], e * 0.15), 0.9, 1.6, l); crock(g, "jar", [e * 4.15, y, 50.4], 0.18, 0.42, l, { tint: 0xa8583a, seg: 10 }); basket(g, [e * 2.7, y, 50.35], 0.22, 0.26, l); }
+    for (const e of [-1, 1]) { offerings(g, [e * 3.6, y + 0.71, 49.05], 0, 0.9, l, true); offerings(g, [e * 3.6, y + 0.006, 48.6], 0, 1.3, l, true); mat(g, lying([e * 3.4, y + 0.012, 46.4], e * 0.15), 0.9, 1.6, l); jar(g, "jar", [e * 4.15, y, 50.4], 0.18, 0.42, l, { tint: 0xa8583a, seg: 10 }); basket(g, [e * 2.7, y, 50.35], 0.22, 0.26, l); }
     for (const [i, u] of [-3.72, -1.875, 0, 1.875, 3.72].entries()) { const pic = BEASTS[[3, 1, 0, 1, 3][i]!]!; stamp(g, board({ k: g, side: "z-", at: 48 }, u, roof + 0.62), pic, { cell: 0.07, deep: 0.05, tint: q.trim.tint, flip: u > 0, green: 0.5 }); }
   });
 }
