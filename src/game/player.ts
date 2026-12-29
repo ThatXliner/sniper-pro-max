@@ -217,6 +217,8 @@ export class Player {
     const from = this.from.copy(pos); pos.addScaledVector(vel, dt); const run = vel.x * wish.x + vel.z * wish.z;
     const wasGround = this.grounded, vy = vel.y;
     this.world.capsule(pos, R, this.height, c);
+    // on a slope the floor pushes you out along its slant, which would creep you downhill however still you stand: on the floor already, it lifts you straight up instead
+    if (wasGround && c.ground && !c.ceil) { const { x, z } = c.slip; pos.x -= x; pos.z -= z; pos.y += (c.groundN.x * x + c.groundN.z * z) / c.groundN.y; }
     const pushed = c.wall || c.ceil;
     if (c.wall && wasGround && this.stepUp(from, wish)) { c.wall = false; c.ground = true; c.groundN.set(0, 1, 0); }
     if (c.ceil && vel.y > 0) vel.y = 0;

@@ -170,7 +170,7 @@ export class Collision {
   /** Pushes a vertical capsule (feet at `p`) out of the world. Returns the summed contact normal info.
    * @param clips false to pass through clip volumes, as bots that walk the grid always have */
   capsule(p: THREE.Vector3, radius: number, height: number, out: Contact, clips = true): Contact {
-    out.ground = false; out.wall = false; out.ceil = false; out.groundN.set(0, 0, 0); out.wallN.set(0, 0, 0);
+    out.ground = false; out.wall = false; out.ceil = false; out.groundN.set(0, 0, 0); out.wallN.set(0, 0, 0); out.slip.set(0, 0, 0);
     for (let it = 0; it < 4; it++) {
       this.moved = false;
       this.seg.start.set(p.x, p.y + radius, p.z); this.seg.end.set(p.x, p.y + Math.max(radius + 0.01, height - radius), p.z);
@@ -197,7 +197,7 @@ export class Collision {
         n.set(lx - Math.max(-k.wide, Math.min(k.wide, lx)), lo > k.tall ? lo - k.tall : hi < 0 ? hi : 0, lz - Math.max(-k.deep, Math.min(k.deep, lz))); const d = n.length(); if (d >= radius) continue;
         let push = radius - d; if (d > 1e-6) n.divideScalar(d); else { const up = k.tall - lo, x = k.wide - Math.abs(lx), z = k.deep - Math.abs(lz), least = Math.min(up, x, z); push = least + radius; if (least === up) n.set(0, 1, 0); else if (least === x) n.set(Math.sign(lx) || 1, 0, 0); else n.set(0, 0, Math.sign(lz) || 1); }
         n.set(n.x * k.ux - n.z * k.uz, n.y, n.x * k.uz + n.z * k.ux); this.seg.start.addScaledVector(n, push); this.seg.end.addScaledVector(n, push); moved = true;
-        if (n.y > 0.64) { out.ground = true; out.groundN.add(n); } else if (n.y < -0.5) out.ceil = true; else { out.wall = true; out.wallN.add(n); }
+        if (n.y > 0.64) { out.ground = true; out.groundN.add(n); out.slip.x += n.x * push; out.slip.z += n.z * push; } else if (n.y < -0.5) out.ceil = true; else { out.wall = true; out.wallN.add(n); }
       }
       p.set(this.seg.start.x, this.seg.start.y - radius, this.seg.start.z);
       if (!moved) break;
@@ -218,7 +218,7 @@ export class Collision {
     const push = radius - d;
     this.seg.start.addScaledVector(n, push); this.seg.end.addScaledVector(n, push);
     this.moved = true;
-    if (n.y > 0.64) { out.ground = true; out.groundN.add(n); } else if (n.y < -0.5) out.ceil = true; else { out.wall = true; out.wallN.add(n); }
+    if (n.y > 0.64) { out.ground = true; out.groundN.add(n); out.slip.x += n.x * push; out.slip.z += n.z * push; } else if (n.y < -0.5) out.ceil = true; else { out.wall = true; out.wallN.add(n); }
     return false;
   }
   /** Every body is pushed out of the map three times a frame, nearly where it was last time, so it walks the tree once for a bigger box and reuses that for a few frames. Null for a box too big to keep. */
@@ -261,5 +261,5 @@ export interface Nearby {
   /** Whether `crossed(a, b)` would find something. */
   crosses(a: THREE.Vector3, b: THREE.Vector3): boolean;
 }
-export interface Contact { ground: boolean; wall: boolean; ceil: boolean; groundN: THREE.Vector3; wallN: THREE.Vector3 }
-export const newContact = (): Contact => ({ ground: false, wall: false, ceil: false, groundN: new THREE.Vector3(), wallN: new THREE.Vector3() });
+export interface Contact { ground: boolean; wall: boolean; ceil: boolean; groundN: THREE.Vector3; wallN: THREE.Vector3; /** how far the floor alone pushed the body across, along its slant: x and z */ slip: THREE.Vector3 }
+export const newContact = (): Contact => ({ ground: false, wall: false, ceil: false, groundN: new THREE.Vector3(), wallN: new THREE.Vector3(), slip: new THREE.Vector3() });

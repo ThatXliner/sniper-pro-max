@@ -6,6 +6,7 @@ import { SLIDE_START, SLIDE_TURN } from "../src/game/core";
 import { SPRINT } from "../src/game/player";
 import { chain } from "../tools/hop";
 import { airSlide, bump, carveHop, circle, coastDown, downhill, hops, pfChain, rig, slide, slideFrom, slideLook, slideTurn, stop, superJump, wallChain, wallOff } from "../tools/core";
+import { barrel, plane, ridge } from "../tools/roofgrip/slopes";
 
 describe("movement", () => {
   test("only contact slows you: the air keeps your speed, a slide rubs a little off, the ground a lot", () => {
@@ -197,5 +198,23 @@ describe("bumping into things", () => {
   });
   test(`a slide through a doorway that clips the frame still gets through with most of its speed`, () => {
     expect(bump("slide", "door", 2).kept).toBeGreaterThan(0.8);
+  });
+});
+
+describe("slopes and roofs", () => {
+  /** Stands still on `world` from `at`, facing +x, for `secs`, in a stance, holding `keys`. How far you went across the ground, and how far of that was downhill, toward +z. */
+  const still = (world: Parameters<typeof rig>[0], at: THREE.Vector3, stance: "stand" | "crouch" | "prone" = "stand", secs = 5, keys: "forward"[] = []) => {
+    const { p, down, tap, step } = rig(world); p.place(at, -Math.PI / 2, 0); step(30); if (stance === "crouch") tap("slide"); if (stance === "prone") tap("dive"); step(30);
+    for (const k of keys) down.add(k); step(30); const from = p.pos.clone(); step(secs * 60); return keys.length ? p.pos.z - from.z : Math.hypot(p.pos.x - from.x, p.pos.z - from.z);
+  };
+  test("standing still never creeps you downhill, in any stance, on a plane, a ridge or a curved roof", () => {
+    for (const deg of [21, 35, 45]) for (const stance of ["stand", "crouch", "prone"] as const) expect({ deg, stance, moved: still(plane(deg), new THREE.Vector3(0, 10.05, 0), stance) < 1e-3 }).toEqual({ deg, stance, moved: true });
+    expect(still(ridge(40), new THREE.Vector3(0, 10 - Math.tan((40 * Math.PI) / 180) * 0.6 + 0.05, 0.6))).toBeLessThan(1e-3);
+    for (const r of [1.6, 6]) expect(still(barrel(r), new THREE.Vector3(0, 10 - r + Math.sqrt(r * r - 0.09) + 0.05, 0.3))).toBeLessThan(1e-3);
+  });
+  test("nor does leaning into a wall on a roof", () => {
+    // a 35° roof falling toward +z with a gable wall across it at x = 1, the way real roofs have, and forward held into the wall
+    const k = new Kit(), t = 0.4, a = (35 * Math.PI) / 180; k.slab("cobble", -200, 200, -1, 0, -200, 200); k.box("cobble", 0, 10 - (t / 2) * Math.cos(a) - t / 2, -(t / 2) * Math.sin(a), 200, t, 60, { pitch: a, bevel: 0 }); k.slab("cobble", 1, 2, 0, 20, -30, 30);
+    expect(Math.abs(still(new Collision(k.soup), new THREE.Vector3(0.4, 10.05, 0), "stand", 5, ["forward"]))).toBeLessThan(1e-3);
   });
 });
