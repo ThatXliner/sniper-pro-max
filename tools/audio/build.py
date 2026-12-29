@@ -458,6 +458,8 @@ for i, a in enumerate((6, 21, 52), 1): out(f"belt_run{i}", BAG(519027, 2247456, 
 out("bag_roll", BAG(423702, 8455865, .2, 3.3, 90), -18, 80, i=.02, o=.6)
 # a rudder knocked about on dry hinges, both CC0 and at the speed they were made: Metal Creak 1 by ingudios, and a wooden gate's wire (Creaking Metal Wire of Wooden Gate) by qubodup
 for i, (n, user, a, d) in enumerate(((119465, 1819253, .08, .95), (861827, 71257, .08, 1.6), (861827, 71257, 1.76, .62)), 1): out(f"flap_creak{i}", LOOSE(n, user, a, d, 140), -19, 80, i=.01, o=.2)
+# a neon sign that has been shot, buzzing until its last letter goes: a real sign (neon sign buzz hum frizzy mono3) by kyles, CC0, at the speed it was recorded
+out("neon_buzz", flt(S(freesound(637729, 637, 612689, "lastorders"), 8, 4.4), 90), -25, 72, i=.004, o=2.4)
 # the last half-minute: a short zap as the title lands, a tesla coil's discharge crackling under the strikes, a Jacob's ladder's sizzle on top
 zap, coil, rung = (pk(freesound(n, g, u, "electric")) for n, g, u in ((136542, 136, 1206321), (415960, 415, 6668765), (449013, 449, 1036771)))
 out("finale", flt(mix(1.9, (flt(zap, 120), 0, .9), (flt(S(coil, 9.25, 1.7), 150) * lvl(1.7, [0, .03, .9, 1.7], [0, 1, .7, 0]), .04, .8), (flt(S(rung, 1.2, 1.5), 1500) * lvl(1.5, [0, .05, .8, 1.5], [0, 1, .6, 0]), .08, .5)), hi=9000), -21, 112, o=.4)

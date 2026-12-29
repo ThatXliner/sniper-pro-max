@@ -103,6 +103,8 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - `hung(k, pivot, draw, o)` in hung.ts swings from its pivot. `light` lets somebody running by stir it.
 - `flats(k, [{ lo, hi, along, most }])`, called when the map is drawn, makes everything inside each box wobble on its foot. Keep `most`, in metres, to a few centimetres, or people will see bullets stop beside it.
 - `loose(k, "hat", draw)` in loose.ts comes off for the round. The kinds are in `LOOSE`, and `bottled(0x7a4a1c)` is a bottle of that colour of glass.
+- `piecemeal()` in hand.ts makes a sign die a letter at a time: the one that's hit goes, then the others flicker out after it. Draw each letter through what it returns, numbered from 1. Two faces of one letter share a number.
+  - `const piece = piecemeal(); [..."GIN"].forEach((ch, i) => piece(g, i + 1, () => drawLetter(ch, i)));`
 - `machine(k, secs, [snaps(pivot, axis, by, draw)], { cue })` in machine.ts runs once when it's hit. `turns`, `slides` and `shifts` are its other moves.
 
 **machine.ts.** `machine(k, secs, parts)` is something a hit sets going: a tap, a flap board, a belt. A `button` among its parts is what has to be hit. It's only a picture, so whatever is solid stays where it is.

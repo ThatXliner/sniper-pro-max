@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Batch, LooseThing, PropPlacement } from "../world/kit";
-import type { SurfaceId } from "../world/surfaces";
+import { surfaceOf, type SurfaceId } from "../world/surfaces";
 import type { Fall, LooseThings } from "../game/loose";
 
 interface Skin { pos: THREE.BufferAttribute; nor: THREE.BufferAttribute; /** both as they were built */ rest: { pos: Float32Array; nor: Float32Array }; /** where each thing's corners are */ at: [from: number, to: number][] }
@@ -19,8 +19,8 @@ export class LooseDrawn {
   private skins: Skin[] = []; private held = new Map<number, { all: THREE.InstancedMesh; j: number; rest: THREE.Matrix4 }[]>(); private who: LooseThings | null = null; private turn = -1; /** the sun shadows still have something in them that has moved */ private stale = false; /** what isn't where it was built, and the fall it was last drawn for once that was over */ private moved = new Map<number, Fall | null>();
   constructor(readonly list: readonly LooseThing[], group: THREE.Group, /** `casts` says whether it's in everybody's sun shadow */ mesh: (id: SurfaceId, b: Batch, casts: boolean) => THREE.Mesh, /** draws the sun shadows of whatever stands still again */ private recast: () => void) {
     for (const id of new Set(list.flatMap((t) => [...t.drawn.keys()]))) {
-      const all: Batch = { pos: [], nor: [], uv: [], col: [], idx: [] }, at: Skin["at"] = [];
-      for (const t of list) { const b = t.drawn.get(id), from = all.pos.length / 3; if (b) { for (const k of ["pos", "nor", "uv", "col"] as const) for (const v of b[k]) all[k].push(v); for (const v of b.idx) all.idx.push(v + from); if (t.kind.does === "spills") spares(t, b, all); } at.push([from, all.pos.length / 3]); }
+      const lit = list.some((t) => t.drawn.get(id)?.fade), all: Batch = { pos: [], nor: [], uv: [], col: [], idx: [], ...(lit && { fade: [] }) }, at: Skin["at"] = [];
+      for (const t of list) { const b = t.drawn.get(id), from = all.pos.length / 3; if (b) { for (const k of ["pos", "nor", "uv", "col"] as const) for (const v of b[k]) all[k].push(v); for (const v of b.idx) all.idx.push(v + from); if (t.kind.does === "spills") spares(t, b, all); if (lit) for (let i = from, n = all.pos.length / 3; i < n; i++) all.fade!.push(b.fade?.[(i - from) % (b.pos.length / 3)] ?? (surfaceOf(id).bound ? 1 : 2)); } at.push([from, all.pos.length / 3]); }
       // what lies on a roof is in the roof's own shadow, and cast there it would leave one behind on the bare tiles
       const o = mesh(id, all, list.some((t) => casts(t) && t.drawn.has(id))), get = (n: string) => { const a = o.geometry.getAttribute(n) as THREE.BufferAttribute; a.setUsage(THREE.DynamicDrawUsage); return a; }, pos = get("position"), nor = get("normal"); this.skins.push({ pos, nor, at, rest: { pos: (pos.array as Float32Array).slice(), nor: (nor.array as Float32Array).slice() } }); group.add(o);
     }
