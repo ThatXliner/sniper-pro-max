@@ -33,7 +33,7 @@ export const STILL = 0.55;
 /** How far off a shot from the hip can go while you stand still, in degrees. */
 export const loose = (r: Rifle) => r.hipSpread * STILL + (r.flint?.wander ?? 0);
 /** How far up a sight has to come before a shot goes where it looks. */
-export const AIMED = 0.62;
+export const AIMED = 0.3;
 /** What anybody's body is doing, as far as their gun cares. */
 export interface Gait { airborne: boolean; sliding: boolean; speed: number }
 /** Degrees a shot can go off from the hip, before firing adds to it: wider on the move and wider still in the air, and a fifth of that with the sight `ads` of the way up. */

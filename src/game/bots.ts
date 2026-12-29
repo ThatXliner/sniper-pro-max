@@ -135,6 +135,8 @@ export interface Cast {
 /** The short way round to an angle. */
 const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Seconds a frag burns after it leaves a bot's hand, and the least between two grenades from one side. */
+/** How far up its sight a bot waits before it chooses to fire. A shot is true from AIMED on, which is lower, so the window for quickscopes stays a player trick and bot pacing stays where it was. */
+const READY = 0.62;
 const FUSE = 3.6, NADE_GAP = 15;
 /** Metres a reload carries. Seconds a frag always lies there before it goes off, however long it was cooked. */
 const EARSHOT = 17, LIE = 1.3;
@@ -645,7 +647,7 @@ export class Squad implements Cast {
     if (b.react > 0 || this.now - b.since < sk.lag || !(b.seen || (!marks && this.fight(b) > 0.5 && this.now - b.lastSeen < (pins ? 2.5 : 0.5))) || b.reload > 0 || b.draw > 0 || b.cool > 0 || b.mag <= 0 || busy || !sk.shoots || (this.plants(b) && sp > 1)) return;
     const pulls = () => { b.burst = b.burst > 0 ? b.burst - 1 : drill.pull[0] + Math.floor(Math.random() * (drill.pull[1] - drill.pull[0] + 1)) - 1; this.fire(b); b.steady = Math.random() < sk.steady; }, rest = () => drill.rest[0] + Math.random() * (drill.rest[1] - drill.rest[0]);
     // the rest of a burst goes with the trigger held; a fresh pull waits for the sight to be up and the aim to settle, as far as the level wants or as far as it will go
-    if (b.burst > 0 || (b.nextShot <= 0 && (b.ads >= AIMED || (!picture(gun) && far < CLOSE)) && ((b.focus.wide + behind) * far <= sk.sure || (b.focus.wide < least * 1.15 && behind < b.focus.wide)))) { pulls(); if (b.burst <= 0) b.nextShot = rest(); }
+    if (b.burst > 0 || (b.nextShot <= 0 && (b.ads >= READY || (!picture(gun) && far < CLOSE)) && ((b.focus.wide + behind) * far <= sk.sure || (b.focus.wide < least * 1.15 && behind < b.focus.wide)))) { pulls(); if (b.burst <= 0) b.nextShot = rest(); }
   }
   private fire(b: Bot) {
     const g = b.gun, o = b.rig.j.head.clone(), gait = b.gait, d = b.view(new THREE.Vector3(), this.now), deg = Math.PI / 180;
