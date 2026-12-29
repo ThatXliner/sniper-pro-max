@@ -294,7 +294,7 @@ export class Game {
   /** Something knocks a bell, or whatever else hangs. The light in it goes out, and what hangs on it is shaken off. */
   private rap(m: Met, push: THREE.Vector3) { const n = this.hangs(m.i); this.bells.strike(m.i, m.point, push); this.fixtures.jolt(n, m.point, m.normal); this.loose.shake(n, m.point, push); }
   /** Something knocks off what's loose. If that hung on something, it swings. */
-  private pluck(t: Touch, push: THREE.Vector3) { const on = this.loose.list[t.i]!.hangs; this.loose.strike(t.i, t.point, push); if (on !== undefined) this.bells.strike(on + this.world!.belfry.first, t.point, push); }
+  private pluck(t: Touch, push: THREE.Vector3) { const on = this.loose.hangs(t.i); this.loose.strike(t.i, t.point, push); if (on !== undefined) this.bells.strike(on + this.world!.belfry.first, t.point, push); }
   /** Your hook bites something. If that's a bell, it gets a tug. */
   private snag(at: THREE.Vector3) { const d = at.clone().sub(this.player.eyePos()).normalize(), m = this.bells.meet(at.clone().addScaledVector(d, -0.4), d, 0.8); if (m) this.bells.strike(m.i, m.point, d.multiplyScalar(0.1)); }
   /** Thin ice creaks as you go over it, more where it's cracked, and always when you come down hard. Nobody else hears it, or it'd say where you are. */

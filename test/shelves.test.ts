@@ -33,6 +33,9 @@ test("a book that's shot comes off its shelf with a few of its neighbours, loses
     expect(shoot(it, 30)?.i).not.toBe(30);
   }
 });
+test("whatever a round or a blade meets can be asked what it hangs from, books too: that once froze the game", () => {
+  const it = open(shelves()), t = shoot(it, 30)!; expect(t.i).toBeGreaterThanOrEqual(it.l.list.length); expect(it.l.hangs(t.i)).toBeUndefined();
+});
 test("a round into the dark over the books still brings one down, and one that misses the shelf doesn't", () => {
   expect(shoot(open(shelves()), 30, 0.2)).not.toBeNull(); expect(shoot(open(shelves()), 30, 3)).toBeNull();
 });
