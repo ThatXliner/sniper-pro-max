@@ -29,7 +29,7 @@ const ACTION: Record<Rifle["action"], string> = { bolt: "Bolt-action", pump: "Pu
 const GUN: Stat<Rifle>[] = [
   { label: "Rounds", of: (r) => Math.sqrt(r.mag), text: (r) => `${r.mag}`, span: [0, 9] },
   { label: "Fires", of: (r) => Math.sqrt(pace(r)), text: (r) => `${Math.round(pace(r))} a minute`, span: [0, 32] },
-  { label: "Aims in", of: (r) => r.ads, text: (r) => s2(r.ads), span: [0.386, 0.04] },
+  { label: "Aims in", of: (r) => r.ads, text: (r) => s2(r.ads), span: [0.454, 0.04] },
   { label: "Reloads", of: (r) => r.reload, text: (r) => s2(r.reload), span: [4, 0.6] },
   { label: "Moves", of: (r) => r.move, text: (r) => `${(r.move * WALK).toFixed(1)} m/s`, span: [0.78, 1.14] },
   { label: "Bullet", of: (r) => r.velocity, text: (r) => `${Math.round(r.velocity)} m/s`, span: [250, 1750] },
