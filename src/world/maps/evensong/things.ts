@@ -1,6 +1,6 @@
 import type { Kit } from "../../kit";
 import { paint, type Paint, type V2, type V3 } from "../../parts/forms";
-import { blend, near, own, uneven, type Luck } from "../../parts/hand";
+import { aglow, blend, near, own, uneven, type Luck } from "../../parts/hand";
 import { noise, skin, stick } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 import { arched, chunk, cut, E, face, N, S, spin, TOP, UNDER, W, warp } from "./stone";
@@ -76,7 +76,7 @@ export function openBook(g: Kit, at: V3, yaw: number, size: number, cover = 0x6a
 export function candle(g: Kit, at: V3, r: number, h: number, l: Luck, lit = true) {
   const dent = uneven(l, 0.1); spin(g, paint("limewash", 0xfff4dc), at, [[r * 2.4, 0], [r * 1.9, 0.012], [r * 1.15, 0.02], [r, h * 0.5], [r * 1.04, h - 0.015], [r * 0.82, h], [r * 0.5, h - 0.012], [0, h - 0.014]], { seg: 9, dent, off: l(0, 5) }); spin(g, paint("paint", 0x1c1614), at, [[0.003, h - 0.014], [0.003, h + 0.014]], { seg: 4 });
   for (let i = 0; i < 2; i++) { const a = l(0, TAU), q = l(0.3, 0.75) * h; spin(g, paint("limewash", 0xfff0d0), [at[0] + Math.cos(a) * r * 0.96, at[1] + h - q, at[2] + Math.sin(a) * r * 0.96], [[0, -0.006], [r * 0.28, 0.006], [r * 0.16, q - 0.01], [0, q]], { seg: 5 }); }
-  if (lit) spin(g, paint("lampAmber", 0xffffff), at, [[0.004, h + 0.004], [0.013, h + 0.022], [0.009, h + 0.045], [0, h + 0.082]], { seg: 6 });
+  if (lit) aglow(g, () => spin(g, paint("lampAmber", 0xffffff), at, [[0.004, h + 0.004], [0.013, h + 0.022], [0.009, h + 0.045], [0, h + 0.082]], { seg: 6 }));
 }
 
 /** The well in the garth, round 0,0: a kerb of cut stones worn by the rope, water a long way down, and a windlass with its bucket up. The posts are 0.98 out along x. */
