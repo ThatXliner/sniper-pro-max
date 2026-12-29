@@ -45,6 +45,11 @@ const PLASTER: Style = { ...STYLES.timbered, thick: 0.3 }, OCHRE: Style = { ...P
 const low = (k: Kit, a: V2, b: V2, y: number) => lowWall(k, a, b, y, 0.95, paint("rubbleWall", 0xf4ece0));
 interface Stones { south: Spot[]; sides: Spot[]; gate: Built; west: Built; east: Built; keep: Built; drums: Spot[]; inn: Built; hall: Built; bakery: Built }
 
+/** Furnishes the keep, whose rooms are laid out as if their corners were square. The first two barrels would stand inside the round one, so they go further along the wall. The dice never hear of it. */
+function clearOfTurret<T>(k: Kit, make: () => T): T {
+  const prop = k.prop; let moved = 0; k.prop = (id, x, ...rest) => { prop.call(k, id, id === "barrel_03" && moved++ < 2 ? x + 1.1 : x, ...rest); }; try { return make(); } finally { k.prop = prop; }
+}
+
 function castle(k: Kit): Stones {
   floor(k);
   const slit = { w: 1.1, h: 1.45, sill: 0.95 };
@@ -65,7 +70,7 @@ function castle(k: Kit): Stones {
   // steps from the gatehouse roof up to its round towers, and from the walk to the corner ones
   for (const s of [-1, 1]) { k.box("wood", s * 6.6, 10.5, -0.35, 1.3, 0.85, 1.1, { tint: 0xa88868 }); k.box("slab", s * 33.6, WALK, 75.5, 1.2, 0.7, 1.2, { tint: SLABS.tint }); }
   breach(k); gateworks(k);
-  const K = 12, keep = building(k, { x0: -9, x1: 9, z0: 44, z1: 60, floors: 3, style: KEEP, doors: [["z-", 0, 0, { w: 2.2 }], ["z+", 0, 0, { w: 1.8 }], ["x-", 51.6, 1, { w: 1.5 }], ["z+", 0, 2, { w: 1.5, bare: true }]], windows: [["z-", -4.4, 1, slit], ["z-", 4.4, 2, slit], ["x+", 52, 1, slit]], balconies: [["z-", 0, 1, { w: 1.7 }]], stairs: [{ side: "x+", from: 58.2, toward: "-" }], dress: ["tavern", "home", "barracks"], clear: [[-2, 2, 44, 60]], chimneys: [] });
+  const K = 12, keep = clearOfTurret(k, () => building(k, { x0: -9, x1: 9, z0: 44, z1: 60, floors: 3, style: KEEP, doors: [["z-", 0, 0, { w: 2.2 }], ["z+", 0, 0, { w: 1.8 }], ["x-", 51.6, 1, { w: 1.5 }], ["z+", 0, 2, { w: 1.5, bare: true }]], windows: [["z-", -4.4, 1, slit], ["z-", 4.4, 2, slit], ["x+", 52, 1, slit]], balconies: [["z-", 0, 1, { w: 1.7 }]], stairs: [{ side: "x+", from: 58.2, toward: "-" }], dress: ["tavern", "home", "barracks"], clear: [[-2, 2, 44, 60]], chimneys: [] }));
   const turrets = ([[-9, 44, 100, 350], [9, 44, 190, 440], [-9, 60, 10, 260], [9, 60, -80, 170]] as const).flatMap(([x, z, a, b]) => drum(k, x, z, 2, 0, K + 1.7, [[a, b]])); drums.push(...turrets.filter((_, i) => i % 2 === 0));
   // the outside stair to the keep's first floor, and the bridge from the wall at the back to its second
   const [, , hz] = stairs(k, -10.1, 0, 44.6 + 1.6, "z+", 1.6, 4, { m: paint("castle", 0xfff4e4), rails: [1], run: 4.4, rail: "wood" }); k.slab("slab", -11, -9, 3.7, 4, hz - 0.02, 53, { bevel: 0, tint: SLABS.tint }); rail(k, [-10.95, 4, hz], [-10.95, 4, 53], "wood"); rail(k, [-10.95, 4, 52.95], [-9.05, 4, 52.95], "wood"); for (const z of [hz + 0.2, 52.7]) k.box("blocks", -10.8, 0, z, 0.4, 3.7, 0.4, { tint: 0xe8dccc });
