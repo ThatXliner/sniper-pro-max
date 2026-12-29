@@ -80,6 +80,11 @@ Final Call's luggage is cut from these, both CC0 and both at the speed they were
 
 The clapperboard on the film set is [Clapboard sound](https://freesound.org/people/uEffects/sounds/207867/) by uEffects, CC0, only cut and levelled.
 
+The rudders and elevators on Boneyard's old planes creak with these, both CC0 and at the speed they were recorded:
+
+- [Metal Creak 1](https://freesound.org/people/ingudios/sounds/119465/) by ingudios
+- [Creaking Metal Wire of Wooden Gate](https://freesound.org/people/qubodup/sounds/861827/) by qubodup
+
 The melee weapons are trimmed, filtered and level-matched from these, all at the speed they were recorded. CC0 unless marked:
 
 - [Swinging a Large Knife or Sword](https://freesound.org/people/MoveAwayPodcast/sounds/555732/) by MoveAwayPodcast, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the machete's swing

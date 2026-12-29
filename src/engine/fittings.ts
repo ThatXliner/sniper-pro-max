@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Board, Fixtures, Hit } from "../game/fixtures";
+import { opens } from "../game/fixtures";
 import type { LooseThings } from "../game/loose";
 import type { Part, Work } from "../world/kit";
 import { onLine } from "../world/parts/machine";
@@ -12,22 +13,35 @@ interface Spot { geo: THREE.BufferGeometry; list: ArrayLike<number>; /** every c
 const smooth = (t: number) => t * t * (3 - 2 * t), clamp = THREE.MathUtils.clamp;
 /** How far a belt has got, from 0 to 1: up to speed in a second, then steady, then down again. */
 const steady = (t: number, secs: number) => { const r = Math.min(1, secs / 3) / secs, v = 1 / (1 - r); return t < r ? (v * t * t) / (2 * r) : t > 1 - r ? 1 - (v * (1 - t) ** 2) / (2 * r) : v * (t - r / 2); };
-const M = new THREE.Matrix4(), N = new THREE.Matrix4(), A = new THREE.Vector3();
+const M = new THREE.Matrix4(), N = new THREE.Matrix4(), A = new THREE.Vector3(), P = new THREE.Vector3();
+/** Metres a second a second, and radians of the first swing of something that has just dropped. */
+const G = 9.81, FLUNG = 0.42;
 /** Seconds the stick of a clapperboard takes to come down. */
 const SNAP = 0.05;
-/** Where one part of a machine is, `age` seconds after it was set going, or null for where it was built. */
-export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, way }: Part, age: number | null): THREE.Matrix4 | null {
+/** Where one part of a machine is, `age` seconds after it was set going, or null for where it was built. `lean` is 1 or -1, for what leans whichever way it's pushed. */
+export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, way }: Part, age: number | null, lean = 1): THREE.Matrix4 | null {
   const t = age === null ? 0 : clamp((age - wait) / secs, 0, 1); A.set(...axis);
   if (move === "run") { const big = age === null ? 0 : Math.min(1, t * secs * 8, (1 - t) * secs * 8); return big === 1 ? null : M.makeTranslation(x, y, z).multiply(N.makeScale(big, big, big)).multiply(N.makeTranslation(-x, -y, -z)); }
+  const about = (turn: number, up = 0) => M.makeTranslation(x, y + up, z).multiply(N.makeRotationAxis(A, turn)).multiply(N.makeTranslation(-x, -y, -z));
+  if (move === "drop") {
+    if (!t) return M.makeTranslation(x, y, z).multiply(N.makeScale(0, 0, 0)).multiply(N.makeTranslation(-x, -y, -z)); if (t === 1) return null;
+    // down to the end of its hose, a couple of bounces on it, and it swings about under them
+    const s = t * secs, fall = Math.sqrt((2 * by) / G), up = s < fall ? by - (G * s * s) / 2 : by * 0.34 * Math.abs(Math.sin((s - fall) * 10)) * Math.exp((fall - s) * 4); return about(FLUNG * Math.sin(s * Math.sqrt(G / by)) * Math.exp(-0.75 * s) * (1 - t), up);
+  }
   if (!t || (t === 1 && move !== "shift" && move !== "ride" && (move !== "turn" || Number.isInteger(by)))) return null;
-  const s = t * secs, shut = move === "snap" ? (s < SNAP ? (s / SNAP) ** 2 : 1 - smooth(clamp((t - 0.45) / 0.55, 0, 1))) : smooth(t); if (move === "turn" || move === "snap") return M.makeTranslation(x, y, z).multiply(N.makeRotationAxis(A, shut * by * Math.PI * 2)).multiply(N.makeTranslation(-x, -y, -z));
+  if (move === "turn") return about(smooth(t) * by * Math.PI * 2); if (move === "snap") { const s = t * secs; return about((s < SNAP ? (s / SNAP) ** 2 : 1 - smooth(clamp((t - 0.45) / 0.55, 0, 1))) * by * Math.PI * 2); }
+  if (move === "spin") return about((1 - (1 - t) ** 3) * by * Math.PI * 2); if (move === "sway") return about(lean * by * Math.sin(t * times * Math.PI * 2) * Math.exp(-2.6 * t) * (1 - t));
   if (move === "ride") { const { line, from, belt } = way!, a = onLine(line, from), b = onLine(line, from + Math.min(by, belt * steady(t, secs))); return M.makeTranslation(...b.at).multiply(N.makeRotationY(b.yaw - a.yaw)).multiply(N.makeTranslation(-a.at[0], -a.at[1], -a.at[2])); }
   const far = move === "press" ? by * Math.sin(Math.PI * t) : move === "shift" ? by * steady(t, secs) : ((steady(t, secs) * times) % 1) * by; return M.makeTranslation(A.multiplyScalar(far));
 }
 
+/** Which way round its hinge a hit pushes something. */
+const leans = ({ pivot, axis }: Part, { point, out }: Hit) => (A.set(...axis).cross(P.set(point.x - pivot[0], point.y - pivot[1], point.z - pivot[2])).dot(out) > 0 ? -1 : 1);
+/** Where one part of a machine is after hit `h` on it, or null for where it was built. */
+export const posed = (w: Work, p: Part, h: Hit | null) => stance(p, h && (h.age < w.secs ? h.age - opens(w, p, h.point) + p.wait : Infinity), h && p.move === "sway" ? leans(p, h) : 1);
 /** Draws a map's lights as they've been shot and its machines as they run. While nothing is hit it does nothing, and only what changed is sent. */
 export class Fittings {
-  private spots: Spot[][]; private shown: { hit: Hit | null; gone: number }[]; private who: Fixtures | null = null; private turn = -1; /** loose things that machines carry, by the part that is one */ private riders: Map<Part, number> | null = null; private off = -1; private seed: number[];
+  private spots: Spot[][]; private shown: { hit: Hit | null; gone: number }[]; private who: Fixtures | null = null; private turn = -1; /** loose things that machines carry, by the part that is one */ private riders: Map<Part, number> | null = null; private off = -1; private seed: number[]; /** what each machine was last drawn for */ private ran: { hit: Hit | null; age: number; off: number }[] = [];
   /**
    * @param skins the shapes a surface is drawn with, and which corner of each a corner of the map's own became
    * @param base where the machines' parts start among the movers
@@ -43,9 +57,14 @@ export class Fittings {
     this.riders ??= new Map(loose?.list.flatMap((t, i) => (t.on ? [[t.on, i] as const] : []))); const off = loose && this.riders.size ? loose.turn : -1;
     if (this.who === who && this.turn === who.turn && this.off === off) return; this.who = who; this.turn = who.turn; this.off = off;
     this.shown.forEach((s, i) => { const hit = who.hits[i]!, gone = hit && calm() ? 1 : who.gone(i); if (s.hit === hit && s.gone === gone) return; const moved = s.hit !== hit; s.hit = hit; s.gone = gone; this.light(i, hit, gone, moved); });
-    this.run((_, j) => who.hits[this.shown.length + j]?.age ?? null, (p) => { const i = this.riders!.get(p); return i !== undefined && !loose!.whole(i); }); this.movers.send();
+    this.run((j) => who.hits[this.shown.length + j] ?? null, (p) => { const i = this.riders!.get(p); return i !== undefined && !loose!.whole(i); }); this.movers.send();
   }
-  private run(age: (w: Work, j: number) => number | null, gone: (p: Part) => boolean = () => false) { let n = this.base; this.board.works.forEach((w, j) => { const t = age(w, j); for (const p of w.parts) this.movers.pose(n++, gone(p) ? M.makeScale(0, 0, 0) : stance(p, t)); }); }
+  private run(hit: (j: number) => Hit | null, gone: (p: Part) => boolean = () => false) {
+    const { off } = this; let n = this.base; this.board.works.forEach((w, j) => {
+      const h = hit(j), age = h?.age ?? -1, was = this.ran[j], from = n; n += w.parts.length; if (was && was.hit === h && was.age === age && was.off === off) return; this.ran[j] = { hit: h, age, off };
+      w.parts.forEach((p, i) => { const m = gone(p) ? M.makeScale(0, 0, 0) : posed(w, p, h); if (p.hung === undefined) this.movers.pose(from + i, m); else this.movers.lift(p.hung, m); });
+    });
+  }
   private light(i: number, hit: Hit | null, gone: number, moved: boolean) {
     const u = new THREE.Vector3(), v = new THREE.Vector3(), p = new THREE.Vector3(); if (hit) { u.set(0, 1, 0).cross(hit.out); if (u.lengthSq() < 0.01) u.set(1, 0, 0); u.normalize(); v.crossVectors(hit.out, u); }
     for (const { geo, list, rest } of this.spots[i]!) {

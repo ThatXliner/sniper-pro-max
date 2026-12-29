@@ -114,6 +114,11 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 
 **panes.ts.** `pane` puts glass in an opening that breaks once, for everybody in the game. It's only a picture, so put something solid behind it if bullets should stop there. `shine` draws the glass while it's whole. `behind` draws what flickers with its light or falls out, on surfaces that fade like `drinks`. Pass anything that can be knocked off through `ware`, drawn all the way round: the far side is only drawn once that pane is broken. A map with any number of panes pays three draw calls for them, and nothing per frame while nothing moves. `vending` uses it.
 
+**machine.ts.** `machine(k, secs, parts, o)` is something a hit sets going: a tap, a fan, a conveyor. It's only drawn, so the solid shape is yours to build, and it costs nothing while it's still. Every machine on a map shares its draw calls with everything that's `hung`.
+- Parts: `turns`, `slides`, `shifts`, `runs`, `spins` (a fan that coasts to a stop), `sways` (a rudder or shutter that leans away from the hit and rocks back) and `drops` (stowed out of sight until it falls to where you drew it, then hangs like anything `hung`). With a `button`, only a hit on that starts it.
+- `once` leaves it as it ended until the next round. `spread: { speed, dust }` has it run outward from the hit, that many metres a second, and lets a blast set it off. `under` is how far behind the wall that stops the bullet a part may be.
+- A ceiling that lets a mask down: `machine(k, 8, [button([0, 1, 0], drawCeiling, 0), drops([x, top, z], [1, 0, 0], 0.45, drawMask, { light: true, soft: true }, { secs: 5 })], { once: true, spread: { speed: 8, dust: 0xd8c09a } })`. Nobody can shoot or stir what's still stowed.
+
 **steel.ts.** `lattice`, `trussTower` (stairs inside), `pylon` (returns where its wires hang), `gantry`, `towerCrane`, `scaffold` (a ramp to every lift), `pipes`, `tank`, `silo`, `conveyor`, `hoarding`.
 
 **masonry.ts.** `roundTower` (a stair up to its roof, or a `cone`), `curtainWall` (gate, stairs and a walk along the top), `gateway`, `colonnade`, `vault`, `buttress`, `ruin`, `column`, `lowWall`.
