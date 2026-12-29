@@ -73,6 +73,12 @@ export class Bot implements Actor {
   get aloft() { return !!this.feet?.airborne; }
   /** Puts something else in its hands. */
   wear(h: Held) { this.held = h; this.manner.broken = false; this.manner.rearm(); this.gun = this.ruled(fitted(weaponOf(h.id)!, h.parts)); this.drill = drillOf(h.id); this.mag = this.gun.mag; this.reload = 0; this.draw = drawTime(this.gun); this.ads = this.cool = 0; this.kick.reset(); }
+  /** Whether its bipod is down, by the rule yours goes by, for its legs to show. The ledge in front is only looked for a few times a second. */
+  braced(world: Collision, dt: number) {
+    if (!this.alive || !this.gun.bipod) return false; const g = this.gait;
+    return bracing(this.gun, g, this.crouch > 0.5, () => { if ((this.sill.t -= dt) <= 0) { this.sill.t = 0.25; this.sill.on = ledged(world, this.rig.j.head, this.facing.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), this.pos.y); } return this.sill.on; });
+  }
+  /** when it next looks for a ledge in front, and whether there was one */ private sill = { t: 0, on: false }; private facing = new THREE.Vector3();
   /** What its body is doing, as far as its gun cares. */
   get gait(): Gait { const f = this.feet?.body; return f ? { airborne: f.airborne, sliding: f.move.at === "slide", speed: f.speed } : { airborne: this.air > 0.5, sliding: this.manner.slide > 0.5, speed: Math.hypot(this.vel.x, this.vel.z) }; }
   /** Which way it is looking, with whatever firing and the sway of its sight do to that. Its rounds leave this way. */
@@ -107,10 +113,10 @@ export class Bot implements Actor {
 /** How loud somebody's footfall is, 0 to 1, by how fast they go and how low: a sprint is the loudest, a walk is quiet and a crouch quietest of all. */
 export const tread = (speed: number, crouch: number) => (0.25 + 0.75 * Math.min(1, speed / SPRINT) ** 1.5) * (1 - 0.5 * THREE.MathUtils.clamp(crouch, 0, 1));
 /** One frame of a living body: recoil, the pose and the sound of each foot as it comes down. */
-export function animate(b: Bot, dt: number, onStep: (b: Bot) => void) {
+export function animate(b: Bot, dt: number, onStep: (b: Bot) => void, world?: Collision) {
   b.recoil *= Math.exp(-14 * dt); b.flinch *= Math.exp(-7 * dt);
   const m = b.manner; m.step(dt, b, b.gun, b.reload > 0 ? b.reload : b.puppet ? undefined : 0);
-  b.rig.pose({ dt, pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, crouch: b.crouch * (1 - m.slide), slide: m.slide, dive: m.dive, prone: b.feet ? +b.feet.body.prone : b.prone, tilt: m.tilt, climb: m.climb, reach: m.climb, rope: m.edge ? grip(m.edge, b.yaw) : undefined, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch, act: m.act, at: m.at, n: m.n, broken: m.broken });
+  b.rig.pose({ dt, pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, crouch: b.crouch * (1 - m.slide), slide: m.slide, dive: m.dive, prone: b.feet ? +b.feet.body.prone : b.prone, tilt: m.tilt, climb: m.climb, reach: m.climb, rope: m.edge ? grip(m.edge, b.yaw) : undefined, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch, act: m.act, at: m.at, n: m.n, broken: m.broken, braced: !!world && b.braced(world, dt) });
   const before = b.phase; b.phase = b.rig.gait.phase; if (b.air < 0.5 && !(m.slide > 0.5 && (b.feet || b.puppet)) && Math.hypot(b.vel.x, b.vel.z) > 1.5 && (b.phase < before - 0.5 || (before < 0.5 && b.phase >= 0.5))) onStep(b);
 }
 /** One frame of a dead one: the body settles and the gun falls. */
@@ -298,7 +304,7 @@ export class Squad implements Cast {
         if (since > (b.team === 1 || this.even ? 2.4 : 3.2)) this.spawn(b);
         continue;
       }
-      this.look(b, dt); this.wake(b); this.act(b, dt); this.shoot(b, dt); animate(b, dt, this.hooks.step);
+      this.look(b, dt); this.wake(b); this.act(b, dt); this.shoot(b, dt); animate(b, dt, this.hooks.step, this.world);
     }
   }
   /** Forgets whoever died, and lets a pair split up once it's over. */

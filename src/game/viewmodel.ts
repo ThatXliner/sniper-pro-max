@@ -9,6 +9,7 @@ import type { Player } from "./player";
 import { handAt, HALF, lockAt, PAPER, rodAt, stance, steadyAt } from "./drill";
 import { COCKED, during, rodded, type Lock } from "./flintlock";
 import { lineUp } from "./recoil";
+import { lowerLegs, standLegs } from "./bipod";
 import { BREAK, POD, POUR, ROCKET, SEAT, SPUD } from "./reload";
 import { SWIG } from "./melee";
 import { shared } from "../engine/lighting";
@@ -155,6 +156,9 @@ export class ViewModel {
     const g = this.gun; if (cut && g && g.root.parent === this.holder && g.root.visible && !this.was.hidden) { this.drop(); const box = new THREE.Group(); box.position.copy(this.holder.position); box.quaternion.copy(this.holder.quaternion); this.root.add(box); box.add(g.root); this.gone = { root: g.root, box, t: 0 }; }
     const o = this.gone; if (!o) return; if (o.root.parent !== o.box) { this.drop(); return; } o.t += dt; const u = o.t / 0.13; o.box.position.y -= dt * (0.9 + 4.6 * u); o.box.position.x += dt * 0.3; o.box.rotation.x -= dt * 3.4; o.box.rotation.z += dt * 1.6; if (u >= 1) this.drop();
   }
+  /** Swings the bipod's legs, if the gun has one, down while it's braced and back up along the barrel when it isn't. */
+  legs(on: boolean, dt: number) { const legs = this.gun?.legs; if (!legs) return; this.legsDown = lowerLegs(this.legsDown, on, dt); standLegs(legs, this.legsDown); }
+  private legsDown = 0;
   /** It's loaded from a strip of rounds pushed in from above. */
   get clip() { return this.shown === "bolt_action_rifle_7_62" && !!this.gun?.mag?.userData.shy; }
   /** How long this job takes, as near as the hands need to know: it sets where in it each sound is heard. */

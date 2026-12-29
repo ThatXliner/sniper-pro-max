@@ -2,6 +2,7 @@ import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { Collision } from "../engine/world";
 import type { Rifle } from "./config";
+import { lowerLegs, shapesIn, showLegs, type Shapes } from "./bipod";
 import { Gait, type Foot } from "./gait";
 import { lineUp } from "./recoil";
 import { SWIG } from "./melee";
@@ -118,7 +119,8 @@ export class Rig {
 
   /** Swaps what the hands hold. */
   get holding(): HeldModel | null { const root = this.gun.children[0]; return root ? { ...this.held, root } : null; }
-  take(m: HeldModel) { this.gun.clear(); this.gun.add(m.root); this.held = m; const whole = m.root.getObjectByName("whole"), neck = m.root.getObjectByName("neck"); this.glass = whole && neck ? { whole, neck } : null; this.kit = Object.fromEntries(KIT.map((n) => [n, m.root.getObjectByName(n)]).filter(([, o]) => o)); }
+  take(m: HeldModel) { this.gun.clear(); this.gun.add(m.root); this.held = m; const whole = m.root.getObjectByName("whole"), neck = m.root.getObjectByName("neck"); this.glass = whole && neck ? { whole, neck } : null; this.kit = Object.fromEntries(KIT.map((n) => [n, m.root.getObjectByName(n)]).filter(([, o]) => o)); this.bipod = shapesIn(m.root); if (this.bipod) showLegs(this.bipod, this.down); }
+  /** a bipod, if the gun has one, and how far down its legs are */ private bipod: Shapes | null = null; private down = 0;
   /** what a silly gun's reload shows, by name, if it has any */ private kit: Partial<Record<(typeof KIT)[number], THREE.Object3D>> = {};
   /** a bottle, whole and broken */ private glass: { whole: THREE.Object3D; neck: THREE.Object3D } | null = null; /** its neck in the air, thrown away */ private flung: { o: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number } | null = null; private swig = -1;
   /** Stands exactly as another one does. */
@@ -129,7 +131,7 @@ export class Rig {
 
   readonly gait = new Gait(); private posed = false; private was = V(); private sag = 0; private gunAt = V(); private gunQ = new THREE.Quaternion(); /** the way the right hand runs into its fist, as the body sees it */ private grip = new THREE.Vector3(0, 0, -1); private busy = job(); private bend = [new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, -1)] as const;
   pose(p: PoseInput) {
-    const fresh = p.dt === Infinity || !!this.rag || !this.posed || this.was.distanceToSquared(p.pos) > 6, dt = fresh ? 0 : p.dt, { j, rest, gait } = this, r = gait.row; this.rag = null; this.posed = true; this.was.copy(p.pos); gait.update(p, dt, fresh);
+    const fresh = p.dt === Infinity || !!this.rag || !this.posed || this.was.distanceToSquared(p.pos) > 6, dt = fresh ? 0 : p.dt, { j, rest, gait } = this, r = gait.row; this.rag = null; this.posed = true; this.was.copy(p.pos); gait.update(p, dt, fresh); if (this.bipod) { const was = this.down; this.down = fresh ? +!!p.braced : lowerLegs(was, !!p.braced, dt); if (this.down !== was || fresh) showLegs(this.bipod, this.down); }
     const { aim } = p, knock = push.copy(this.shove), hard = min(1, knock.length()), flinch = p.flinch * (1 - hard), { air, slide, tilt, crouch } = gait.in, /* flat out, in the air or on the floor */ dive = max(gait.in.dive, gait.in.prone), sp = gait.go.length(), free = max(dive, min(1, slide + air * 0.8)), on = 1 - max(dive, min(1, slide + air)), k = (rate: number) => (fresh ? 1 : 1 - Math.exp(-rate * dt)); Y.setFromAxisAngle(up, p.yaw); knock.applyQuaternion(q1.copy(Y).invert());
 
     // ---- hips, back and head: the recorded motion, leaning into whatever the speed is doing

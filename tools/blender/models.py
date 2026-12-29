@@ -1180,8 +1180,12 @@ def parts():
     # long-range: the big tube with a sunshade
     b0 = scope(-.2, .042, .46, .0178, .0315, turret=.0165, name="s1"); bpy.data.objects.remove(bpy.data.objects["sight"]); join([b0, lathe([(0, .0325), (.075, .0325), (.075, .0305)], .258, 0, .042, "black", 32), box((0, 0, -.001), (.026, .2, .007), "steel", .0015)], "longscope"); empty("longscope_sight", (0, -.204, .042))
     # under the barrel
+    # the bipod: a clamp with a knuckle each side, and each leg a part of its own hinged at its knuckle, standing as it does braced, a rubber cap on its end. The game folds them forward along the barrel
     b = [box((0, 0, -.009), (.024, .04, .018), "black", .003)]
-    for sx in (-1, 1): b += [rod((sx * .013, 0, -.014), (sx * .075, .045, -.165), .0062, .0056, "steel", 14), rod((sx * .055, .03, -.115), (sx * .0815, .05, -.18), .0078, .0078, "black", 14), box((sx * .083, .051, -.184), (.022, .02, .01), "rubber", .004)]
+    for sx in (-1, 1):
+        hinge = (sx * .013, 0, -.014); b += [rod((sx * .0085, 0, -.014), (sx * .0215, 0, -.014), .0062, .0062, "steel", 16)]
+        leg = join([rod((sx * .016, .001, -.017), (sx * .075, .045, -.165), .0058, .0052, "steel", 14), rod((sx * .055, .03, -.115), (sx * .0815, .05, -.18), .0078, .0078, "black", 14), rod((sx * .08, .0489, -.1764), (sx * .0873, .0544, -.1942), .0092, .0104, "rubber", 16, .0025)], "bipod_leg" + ("L" if sx < 0 else "R"))
+        origin(leg, hinge)
     join(b, "bipod")
     join([box((0, 0, -.005), (.026, .062, .01), "black", .002), plate([(-.02, -.008), (.02, -.008), (.0165, -.03), (.02, -.05), (.0165, -.085), (.012, -.095), (-.012, -.095), (-.0165, -.085), (-.02, -.05), (-.0165, -.03)], -.0145, .0145, "black", .006)] + [box((0, 0, -.028 - i * .013), (.0305, .034, .003), "rubber", .001) for i in range(5)], "foregrip")
     join([box((0, 0, -.004), (.024, .05, .008), "steel", .0015), box((0, 0, -.019), (.032, .07, .024), "black", .004), rod((-.007, .03, -.019), (-.007, .0375, -.019), .0062, .0062, "steel", 18), rod((.0085, .03, -.019), (.0085, .037, -.019), .0045, .0045, "accent", 14)], "laser"); empty("laser_eye", (-.007, .038, -.019))
