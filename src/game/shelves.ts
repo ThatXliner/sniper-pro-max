@@ -100,19 +100,19 @@ export class Shelf {
 }
 
 /** One loose page. Like everything that falls, where it is depends only on how long ago it came out. */
-export interface Sheet { wait: number; from: THREE.Vector3; v: THREE.Vector3; /** seconds in the air, and where it ends up */ lands: number; floor: number; yaw: number; axis: THREE.Vector3; tumble: number; /** which way it rocks, how far and how fast */ side: THREE.Vector3; wide: number; beat: number; phase: number }
+export interface Sheet { wait: number; from: THREE.Vector3; v: THREE.Vector3; /** seconds in the air, and where it ends up */ lands: number; floor: number; yaw: number; axis: THREE.Vector3; tumble: number; /** which way it rocks, how far and how fast */ side: THREE.Vector3; wide: number; beat: number; phase: number; /** for a leaf, which rocks further than paper: how soon the air stops it and how fast it sinks */ leaf?: { drag: number; sink: number } }
 /** How soon the air stops a page, in 1/s, and how fast it sinks once it has, in m/s. */
 const DRAG = 2.6, SINK = 0.95;
-const drift = (t: number) => (1 - Math.exp(-DRAG * t)) / DRAG;
-const height = (s: Sheet, t: number) => s.from.y + s.v.y * drift(t) - SINK * (t - drift(t));
+const drift = ({ leaf }: Pick<Sheet, "leaf">, t: number) => { const drag = leaf?.drag ?? DRAG; return (1 - Math.exp(-drag * t)) / drag; };
+const height = (s: Sheet, t: number) => { const e = drift(s, t); return s.from.y + s.v.y * e - (s.leaf?.sink ?? SINK) * (t - e); };
 /** Seconds until a page thrown like this is down on `floor`. */
 export function airtime(s: Sheet) { let a = 0, b = 16; for (let n = 0; n < 24; n++) { const m = (a + b) / 2; if (height(s, m) > s.floor || (s.v.y > 0 && m < 0.25)) a = m; else b = m; } return b; }
 /** Where a page would come to a stop if there were no floor. */
-export const reaches = (s: Pick<Sheet, "from" | "v">) => s.from.clone().addScaledVector(s.v, 1 / DRAG);
-const Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+export const reaches = (s: Pick<Sheet, "from" | "v" | "leaf">) => s.from.clone().addScaledVector(s.v, 1 / (s.leaf?.drag ?? DRAG));
+const Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ROCKS = new THREE.Vector3();
 /** Puts `p` and `q` where a page is `t` seconds after it came loose, lying flat for a page that hasn't moved. Says how much it curls, or null if it isn't out yet. */
 export function flutter(s: Sheet, t: number, p: THREE.Vector3, q: THREE.Quaternion): number | null {
-  t -= s.wait; if (t < 0) return null; const u = Math.min(t, s.lands), left = Math.min(1, (s.lands - u) * 2.5), sway = Math.min(1, u) * left, swing = s.beat * u + s.phase, e = drift(u);
+  t -= s.wait; if (t < 0) return null; const u = Math.min(t, s.lands), left = Math.min(1, (s.lands - u) * 2.5), sway = Math.min(1, u) * left, swing = s.beat * u + s.phase, e = drift(s, u);
   p.set(s.from.x + s.v.x * e, Math.max(s.floor, height(s, u)), s.from.z + s.v.z * e).addScaledVector(s.side, Math.sin(swing) * s.wide * sway); q.setFromAxisAngle(UP, s.yaw); if (left <= 0) return 0.012;
-  q.premultiply(Q.setFromAxisAngle(s.axis, s.tumble * Math.exp(-1.5 * u) * left)).premultiply(Q.setFromAxisAngle(new THREE.Vector3(-s.side.z, 0, s.side.x), Math.cos(swing) * 0.65 * sway)); return 0.012 + 0.03 * left * Math.sin(swing * 1.3 + 1);
+  q.premultiply(Q.setFromAxisAngle(s.axis, s.tumble * Math.exp(-1.5 * u) * left)).premultiply(Q.setFromAxisAngle(ROCKS.set(-s.side.z, 0, s.side.x), Math.cos(swing) * (s.leaf ? 1.05 : 0.65) * sway)); return 0.012 + 0.03 * left * Math.sin(swing * 1.3 + 1);
 }

@@ -11,7 +11,7 @@ import { Stirs } from "../src/game/stirs";
 import { Tape, read } from "../src/game/tape";
 import { buildKit, loadMap } from "../src/world/build";
 import { CATALOGUE } from "../src/world/catalogue";
-import { Kit } from "../src/world/kit";
+import { FLOATS, Kit } from "../src/world/kit";
 import { billows, pare, taut } from "../src/world/parts/hand";
 import { LEAF, card } from "../src/world/parts/mesh";
 
@@ -48,6 +48,11 @@ test("nobody who stands still, creeps or takes aim gives themselves away, and a 
   const aim = new Stirs(); let most = 0; pass(aim, WALK * 0.7, () => { most = Math.max(most, gone(aim, "plant", V(0, 1, 0.5)).length()); }); expect(most).toBeLessThan(0.05);
   const s = new Stirs(), far = V(0, 1, 2), rest = still(far); pass(s, RUN * 1.5, () => { expect(gone(s, "cloth", far).distanceTo(rest)).toBeLessThan(1e-6); expect(gone(s, "plant", far).length()).toBe(0); });
 });
+test("leaves on the water lie still until somebody runs by, slide out of their way without leaving the water, and drift back", () => {
+  const leaf = V(0.5, -0.13, 0), up = { x: 0, y: 1, z: 0 }, at = (s: Stirs) => gone(s, "cloth", leaf, -FLOATS - 0.6, 3, leaf, up); expect(at(new Stirs()).length()).toBe(0);
+  const pass = (x: number, speed: number) => { const s = new Stirs(); let most = V(0, 0, 0); for (let z = -4; z < 4; z += speed * DT) { s.follow(1, V(x, -0.6, z), V(0, 0, speed)); s.update(DT); const m = at(s); if (m.length() > most.length()) most = m; } for (let i = 0; i < 120; i++) s.update(DT); expect(at(s).length()).toBeLessThan(0.01); return most; };
+  const near = pass(0, RUN); expect(near.x).toBeGreaterThan(0.03); expect(near.length()).toBeGreaterThan(0.1); expect(near.length()).toBeLessThan(0.6); expect(near.y).toBe(0); expect(pass(-2, RUN).length()).toBe(0); expect(pass(0, WALK * 0.5).length()).toBe(0);
+});
 test("what's pinned never moves, and nothing jumps from one frame to the next, whichever way somebody turns", () => {
   const s = new Stirs(), p = V(0, 0, 0), vel = V(0, 0, 0), spots = [HEM, V(1.5, 1, 0.4), V(-1, 1, -1)], was = spots.map((q) => ({ cloth: gone(s, "cloth", q), plant: gone(s, "plant", q) })); let most = 0;
   for (let t = 0; t < 9; t += DT) {
@@ -74,6 +79,9 @@ test("a tent roof dips a hand's breadth under somebody who lands on it, near the
   const under = dips(-7, V(0, 3, 0)); expect(under).toBeGreaterThan(0.04); expect(under).toBeLessThan(0.13); expect(dips(-3.5, V(0, 3, 0))).toBeLessThan(under); expect(dips(-7, V(1.6, 3, 0))).toBe(0); expect(dips(-1, V(0, 3, 0))).toBe(0); expect(dips(-7, V(0, 3, 0), false)).toBe(0);
   // and neither the wind nor anybody running underneath can be seen on it
   const s = new Stirs(); pass(s, RUN, (t) => { expect(gone(s, "cloth", V(0, 1.5, 0.3), -1, t, undefined, lies).length()).toBe(0); });
+});
+test("a landing dips a tent roof and leaves alone what floats", () => {
+  const p = V(0, 0.5, 0.3), s = new Stirs(() => true); s.follow(1, V(0, 1, 0), V(0, -7, 0)); s.update(DT); s.follow(1, V(0, 0.5, 0), V(0, 0, 0)); s.update(0.05); expect(gone(s, "cloth", p, -1).y).toBeLessThan(-0.02); expect(gone(s, "cloth", p, -FLOATS - 0.6).length()).toBe(0);
 });
 test("cloth stretched tight is cut finer without looking any different, and gives only in the middle", () => {
   const make = (tight: boolean) => { const k = new Kit(), draw = () => k.poly("cloth", [[0, 3, 0], [0, 3, 4], [4, 3, 4], [4, 3, 0]], [0, 1, 0], [[0, 0], [0, 4], [4, 4], [4, 0]], 0xc04030, false, false); if (tight) taut(k, draw, ([x, , z]) => Math.min(x, z, 4 - x, 4 - z)); else draw(); return k.batches.get("cloth")!; }, was = make(false), now = make(true);

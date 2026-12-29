@@ -21,6 +21,7 @@ export interface Bell {
   /** what it swings from, straight over the middle, or under it for one on a spring */ pivot: V3; /** which way the beam it's hung from runs. It hardly swings along that. Null when it's free both ways */ yoke: V2 | null;
   /** 1 for one as big as a person. Less swings further */ weight: number; /** as far as it leans, in radians. 0 for one that can't */ most: number; /** radians a second it rocks at, or null for a pendulum's own time */ beat: number | null;
   /** it's rubber, so it squashes and springs back as it rocks. 0 or nothing for metal */ squash?: number;
+  /** when it rings, rings spread over the still water round it, this many metres out */ ripples?: number;
   /** how far what's solid stands out in front of it, in metres, and it still feels the hit */ under?: number;
   /** its own shape, for one that isn't round. Then that's what gets hit, and not its outline */ hull?: { pos: number[]; idx: number[] };
   /** where the clapper hangs from, and how long it is */ clapper: { pivot: V3; long: number } | null;
@@ -33,7 +34,7 @@ export interface Wire { holds: number[] }
 export interface Strung { wire: Wire; from: number; to: number; way: V3 }
 /** Something light that hangs from its pivot, or stands on it like an aerial, and swings when it's hit: a lamp on its flex, a shop sign, a planet on its axle. It's a bell that's drawn together with all the others like it, and met just where it's drawn. `src/world/parts/hung.ts` makes them. */
 export interface Hung extends Omit<Bell, "toll"> {
-  toll: Toll | null; sway: { /** it stirs when somebody runs by */ light: boolean; /** how fast it dies down, where a bell is 0.32 */ dies: number; /** how loosely it turns about its pivot, from 1 up */ twist: number; /** it's a flat, nailed down along its foot: the top gives and the foot stays, and it never turns. A mark stays on it, since it moves so little */ nailed: boolean; /** it's a door: it only goes round its hinge, and `yoke` is the way it lies from there. This is how it creaks, for whoever ran by it and nobody else */ hinge?: Cry; /** it's flat, across `yoke`, and rocks along itself however it's hit, so its face never leaves the light it stands in */ rocks?: boolean; /** whole turns a hit winds it up by, which it then makes, slow at first and slow at the end. Under 0 it goes round the other way */ spins?: number; /** what runs on the same clockwork: a hit on one sets them all turning */ train?: string }; /** a round into it thuds instead of ringing */ soft?: boolean;
+  toll: Toll | null; sway: { /** it stirs when somebody runs by */ light: boolean; /** how fast it dies down, where a bell is 0.32 */ dies: number; /** how loosely it turns about its pivot, from 1 up */ twist: number; /** it's a flat, nailed down along its foot: the top gives and the foot stays, and it never turns. A mark stays on it, since it moves so little */ nailed: boolean; /** it's a door: it only goes round its hinge, and `yoke` is the way it lies from there. This is how it creaks, for whoever ran by it and nobody else */ hinge?: Cry; /** it's flat, across `yoke`, and rocks along itself however it's hit, so its face never leaves the light it stands in */ rocks?: boolean; /** whole turns a hit winds it up by, which it then makes, slow at first and slow at the end. Under 0 it goes round the other way */ spins?: number; /** what runs on the same clockwork: a hit on one sets them all turning */ train?: string; /** it's a boat: the rings from a bell rock it, and so does whoever jumps on */ afloat?: boolean }; /** a round into it thuds instead of ringing */ soft?: boolean;
   /** what it sounds like when it's hit, over the knock itself, for one that isn't a bell */ cry: Cry | null;
   /** something solid it hangs from that never moves, as an outline round an upright axis. A knock on that sets it going too */ mount: { at: V3; outline: V2[] } | null;
   /** the cable it hangs from, or is a part of */ strung: Strung | null; /** where people can stand on it: the middle of the top, and half its size along x and z. While somebody does it hardly moves, since what holds them up never does */ seat: { at: V3; half: V2 } | null;
@@ -66,7 +67,7 @@ export interface Pane {
 export type Cry = readonly [cue: string, gain: number, rate?: number];
 /** One sort of thing that comes off when it's shot, and stays off until the next round. The common ones are in parts/loose.ts. */
 export interface LooseKind {
-  /** `slides` goes down the slope it lies on and over the edge, `drops` falls, `bursts` goes to pieces where it is, `trickles` stays put and lets something run out of the hole for a while, `spills` is a mound that sinks as it runs over the edge of whatever it stands on, into a pile below, `sheds` is a tree that stays and loses what lies on its branches, from where it was hit on down, and `rolls` goes off on its wheels the way it was pushed, until it runs out of go, floor or room */ does: "slides" | "drops" | "bursts" | "trickles" | "sheds" | "spills" | "rolls";
+  /** `slides` goes down the slope it lies on and over the edge, `drops` falls, `bursts` goes to pieces where it is, `trickles` stays put and lets something run out of the hole for a while, `spills` is a mound that sinks as it runs over the edge of whatever it stands on, into a pile below, `sheds` is a tree that stays and loses what lies on its branches, from where it was hit on down, `scatters` is a tree that keeps every leaf it has while others burst out of it, and `rolls` goes off on its wheels the way it was pushed, until it runs out of go, floor or room */ does: "slides" | "drops" | "bursts" | "trickles" | "sheds" | "scatters" | "spills" | "rolls";
   /** what it breaks into: how many of each, how long one is in metres, and what colour, which is its own unless told otherwise. Glass can be seen through, and cloth is thin and lies about for a while */ bits?: readonly { n: number; size: number; hex?: number; glass?: boolean; cloth?: boolean }[];
   /** the puff that goes with it: how much, and what colour */ dust?: { n: number; hex: number };
   /** cut glass, that flashes in these colours as it falls */ glints?: readonly number[];
@@ -77,12 +78,15 @@ export interface LooseKind {
   /** metres a second it's knocked up and away at, for something light on a table: a basket leaves the counter. With a wall close behind it comes back off that. For one that slides, how fast it comes out over the edge. Left out, it mostly just falls */ flies?: number;
   /** as it comes off, and as it lands */ off?: Cry; land?: Cry;
 }
+/** The leaves of a tree, for one that scatters them. */
+export interface Crown { /** balls that between them hold every leaf, all as big as `r` */ clumps: V3[]; r: number; /** how long one leaf is in metres, how many fly out at a hit from a big gun, their colour, and which spray on the sheet of leaves it was drawn with */ leaf: number; many: number; tint: V3; spray: readonly [col: number, row: number] }
 /** Something that comes off when it's shot. It's only a picture: feet, bullets and light go by what's in the soup, whether it's still there or not. */
 export interface LooseThing {
   kind: LooseKind; /** the middle of the box round it */ at: V3; /** which way the box's sides face: along, up and out, or down the slope for one that slides */ axes: [V3, V3, V3]; /** half its size along each */ half: V3;
   /** how far its middle slides before there's nothing under it. 0 for one that doesn't */ far: number; /** it's as far to the other side, so it goes whichever way it's pushed */ either?: boolean; /** the model it's drawn with, if it's one of those */ prop?: PropPlacement;
   /** it swings along with the thing at this place in the kit's `hung`, until it comes off */ hangs?: number;
   /** what's drawn, as it was built. Nothing for one that a machine moves, since the machine draws it */ drawn: Map<SurfaceId, Batch>; /** the part of a machine it is, so it can be hit wherever that has got to */ on?: Part; /** for one that sheds: its corners among the map's own leaves, from the first to just past the last */ leaves?: [from: number, to: number];
+  /** for one that scatters. It's in the list as many times as it can burst in one round, and they all share this */ crown?: Crown;
 }
 
 /** A spot a bot can fight from: it hides at `cover` and shoots from `peek`. */
@@ -201,6 +205,8 @@ const baked = (s: SurfaceId) => { let q = surfaces.get(s); if (!q) surfaces.set(
 export const vertex = (b: Batch, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, c: Readonly<V3>) => { b.pos.push(x, y, z); b.nor.push(nx, ny, nz); b.uv.push(u, v); b.col.push(c[0], c[1], c[2]); };
 /** How much of its looseness cloth keeps when there's a wall behind it, as with a curtain at a window, so that it never swings through. */
 export const WALLED = 0.2;
+/** What floats is this much under 0 in `free`, and then as much again as it may be pushed about, in metres. Cloth that's stretched tight is under 0 too, by a few metres at most. */
+export const FLOATS = 100;
 /** How free each corner of a batch is, with nothing for those that never said, ready for the next to be added. */
 export const freed = (b: Batch) => { const free = (b.free ??= []); if (free.length > b.pos.length / 3) free.length = b.pos.length / 3; while (free.length < b.pos.length / 3) free.push(0); return free; };
 /** Fills in between the last `n` corners, as one face. */
@@ -265,6 +271,7 @@ export class Kit {
       p.at = put(p.at); p.right = turn(p.right); p.up = turn(p.up); p.out = turn(p.out); p.half = [p.half[0] * g, p.half[1] * g]; p.deep *= g; for (const q of p.goods) { q.at = put(q.at); q.up = turn(q.up); q.r *= g; q.high *= g; }
       drawn([...p.drawn.glass.values(), ...p.drawn.behind.values()]);
     }
+    for (const c of new Set(this.looseThings.slice(from.looseThings).flatMap((t) => t.crown ?? []))) { c.clumps = c.clumps.map(put); c.r *= g; c.leaf *= g; }
     for (const t of this.looseThings.slice(from.looseThings)) { t.at = put(t.at); t.axes = [turn(t.axes[0]), turn(t.axes[1]), turn(t.axes[2])]; t.half = [t.half[0] * g, t.half[1] * g, t.half[2] * g]; t.far *= g; drawn(t.drawn.values()); }
   }
 

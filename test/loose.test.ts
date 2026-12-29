@@ -7,13 +7,15 @@ import { noTags, type Actor } from "../src/game/actor";
 import { Bullets } from "../src/game/bullets";
 import { GUNS, type Settings } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
+import { LeavesDrawn } from "../src/engine/leaves";
 import { LooseDrawn } from "../src/engine/loose";
 import { LooseThings } from "../src/game/loose";
 import { Reel } from "../src/game/reel";
 import { FLAG, pack, read, unpack, type Me } from "../src/game/tape";
 import { buildKit, loadMap } from "../src/world/build";
-import { Kit, type LooseKind } from "../src/world/kit";
-import { LOOSE, comesOff, loose, ware } from "../src/world/parts/loose";
+import { Kit, type Batch, type LooseKind } from "../src/world/kit";
+import { jungleTree } from "../src/world/parts/green";
+import { comesOff, crumbles, leafy, LOOSE, loose, ware } from "../src/world/parts/loose";
 import { place } from "../src/world/parts/plan";
 import { clod, crest } from "../src/world/maps/thinice/snow";
 import { luck } from "../src/world/parts/hand";
@@ -108,6 +110,35 @@ test("what glows a little goes on glowing when it can be knocked off", () => {
 });
 test("a hat goes up off its peg before it comes down, and lies there", () => {
   const l = open(row("hat", 1)), from = spot(l, 0).p.y; poke(l, 0); let top = 0; for (let i = 0; i < 60; i++) { l.update(1 / 60); top = Math.max(top, spot(l, 0).p.y); } expect(top - from).toBeGreaterThan(0.4); expect(top - from).toBeLessThan(1.5); run(l, 10); const end = spot(l, 0); expect(end.size).toBe(1); expect(end.p.y).toBeLessThan(0.4);
+});
+/** One big tree on a wide floor, and what's drawn of the leaves that have come out of it: where every one of their corners is. */
+const tree = () => { const k = new Kit(); k.slab("concrete", -30, 30, -0.2, 0, -30, 30); leafy(k, () => jungleTree(k, [0, 0, 0], { h: 9 })); const { clumps } = k.looseThings[0]!.crown!; return { k, clumps, mid: V(...clumps[0]!) }; };
+const litter = () => {
+  const group = new THREE.Group(), d = new LeavesDrawn(group, (b: Batch) => { const g = new THREE.BufferGeometry(); for (const [n, a, size] of [["position", b.pos, 3], ["normal", b.nor, 3], ["uv", b.uv, 2], ["color", b.col, 3]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, size)); g.setIndex(b.idx); return new THREE.Mesh(g); }), mesh = group.children[0] as THREE.Mesh;
+  return (l: LooseThings) => { d.show(l); if (!mesh.visible) return []; const { array } = mesh.geometry.getAttribute("position"), all: THREE.Vector3[] = []; for (let i = 0; i < array.length; i += 3) if (array[i] || array[i + 1] || array[i + 2]) all.push(V(array[i]!, array[i + 1]!, array[i + 2]!)); return all; };
+};
+const shoot = (l: LooseThings, at: THREE.Vector3) => { const from = at.clone().add(V(0, 0, 20)), t = l.meet(from, V(0, 0, -1), 60); if (t) l.strike(t.i, t.point, V(0, 0, -0.35)); return t; };
+test("a tree that's shot bursts into leaves where the round went in, and they come down and lie there until the next round", () => {
+  const { k, mid } = tree(), heard: string[] = [], l = open(k, heard), leaves = litter(), built = JSON.stringify([...k.batches.get("leaves")!.pos]); expect(leaves(l)).toEqual([]);
+  const hit = shoot(l, mid)!; run(l, 0.06); const first = leaves(l); expect(heard).toEqual(["leaf_burst"]); expect(first.length).toBeGreaterThan(200); expect(first.filter((p) => p.distanceTo(hit.point) < 3).length).toBeGreaterThan(first.length * 0.6);
+  run(l, 2); expect(l.moving).toBe(true); expect(leaves(l).some((p) => p.y > 1)).toBe(true); run(l, 14); expect(l.moving).toBe(false); const down = leaves(l); expect(down.length).toBeGreaterThan(200); const c = new Collision(k.soup); for (let i = 0; i < down.length; i += 6) { const mid = down.slice(i, i + 6).reduce((a, p) => a.add(p), V(0, 0, 0)).divideScalar(6); expect(c.cast(mid.add(V(0, 0.2, 0)), V(0, -1, 0), 0.4)).not.toBeNull(); }
+  run(l, 60); expect(leaves(l)).toEqual(down); expect(JSON.stringify([...k.batches.get("leaves")!.pos])).toBe(built); l.clear(); expect(leaves(l)).toEqual([]);
+});
+test("a load of shot is one burst of leaves, a second later there's another, and a round beside the tree does nothing", () => {
+  const { k, clumps, mid } = tree(), heard: string[] = [], l = open(k, heard); expect(shoot(l, V(25, 5, 0))).toBeNull(); expect(shoot(l, mid)).not.toBeNull(); for (let i = 1; i < 9; i++) shoot(l, V(...clumps[i % clumps.length]!)); expect(heard.length + off(l).length).toBeLessThanOrEqual(2); run(l, 0.1); expect(shoot(l, mid)).toBeNull(); expect(off(l).length).toBe(1);
+  run(l, 1); expect(shoot(l, mid)).not.toBeNull(); run(l, 0.1); expect(off(l).length).toBe(2); expect(heard).toEqual(["leaf_burst", "leaf_burst"]);
+});
+test("a blast beside a tree shakes leaves out of it, and a clip that starts later has the same ones lying about", () => {
+  const { k, mid } = tree(), l = open(k); l.blast(mid.clone().add(V(0, 0, 3)), 0.45, 9, () => true); expect(off(l).length).toBe(1); run(l, 1.5); shoot(l, mid); run(l, 1.2); const clip = open(k); clip.load(l.save()); run(l, 16); run(clip, 16);
+  const mine = litter()(l), theirs = litter()(clip); expect(mine.length).toBeGreaterThan(200); expect(theirs.length).toBe(mine.length); for (const [i, p] of mine.entries()) expect(p.distanceTo(theirs[i]!)).toBeLessThan(0.05); const both = litter(); expect(both(l).length).toBe(mine.length); expect(both(open(k))).toEqual([]); expect(both(l).length).toBe(mine.length);
+});
+test("old stone pours dust from wherever it's shot, keeps the mark, and can be shot again", () => {
+  const k = new Kit(); k.slab("concrete", -9, 9, 0, 6, -1, 0); crumbles(k, [-9, 0, -1], [9, 6, 0]); const puffs: THREE.Vector3[] = [], heard: string[] = [], l = new LooseThings(k.looseThings, new Collision(k.soup), { emit: (o: { pos: THREE.Vector3 }) => puffs.push(o.pos.clone()), bit() {} } as unknown as Fx, ([cue]) => heard.push(cue));
+  const at = V(3, 2, 0); expect(l.on(at)).toBe(false); expect(poke(l, 3, 2)).not.toBeNull(); run(l, 0.5); expect(puffs.length).toBeGreaterThan(20); for (const p of puffs) expect(p.distanceTo(at)).toBeLessThan(1); run(l, 6); expect(l.moving).toBe(false); const n = puffs.length; run(l, 2); expect(puffs.length).toBe(n); expect(poke(l, 3, 2)).not.toBeNull(); run(l, 0.1); expect(puffs.length).toBeGreaterThan(n); expect(heard).toEqual(["hit_sand", "hit_sand"]);
+});
+test("Green Stone's trees all burst where a round finds their leaves, and every leaf ends up lying on something", async () => {
+  const k = buildKit(await loadMap("greenstone")), c = new Collision(k.soup), l = new LooseThings(k.looseThings, c), trees = [...new Set(l.list.flatMap((t) => (t.crown ? [t.crown] : [])))]; expect(trees.length).toBeGreaterThanOrEqual(12);
+  for (const crown of trees) { l.clear(); const i = l.list.findIndex((t) => t.crown === crown); l.strike(i, V(...crown.clumps[0]!), V(0.2, 0, 0.2)); run(l, 0.1); const { sheets } = l.falls.get(i)!.way!; expect(sheets.length).toBeGreaterThan(crown.many * 0.3); for (const s of sheets) expect(s.floor).toBeLessThan(s.from.y + 0.1); run(l, 24, 30); expect(l.moving).toBe(false); }
 });
 /** Snow along two flat roofs a metre apart, eight lumps a side on each, three metres up. */
 const train = () => { const k = new Kit(); k.slab("concrete", -9, 9, -0.2, 0, -30, 30); for (const z0 of [-10.5, 0.5]) for (const e of [-1, 1]) for (let i = 0; i < 8; i++) clod(k, (u, v) => [e * v, 3 - v * 0.2, z0 + (i + u) * 1.2], () => 0.12, 0.7, [3, 3], "slab"); return k; };

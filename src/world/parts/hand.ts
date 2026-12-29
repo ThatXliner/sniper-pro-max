@@ -2,7 +2,7 @@
  * What makes one of a thing differ from the next, without moving anything that matters. A finished map has its light baked and its bots' jumps worked out, so its solid shapes and the kit's own dice have to come out exactly as they were.
  * Take chances from `luck`, which goes by where on the map a thing stands, and draw with `seen` or `instead`, which only add to the picture.
  */
-import { Kit, Turned, freed, vertex, type Batch } from "../kit";
+import { FLOATS, Kit, Turned, freed, vertex, type Batch } from "../kit";
 import { surfaceOf, type SurfaceId } from "../surfaces";
 import { batch, hash, mix, noise, rgb, type V2, type V3 } from "./mesh";
 
@@ -70,6 +70,8 @@ export function taut(k: Kit, make: () => void, free: (p: V3) => number) {
 }
 /** The longest edge in cloth that's stretched tight, in metres. */
 const PIECE = 0.75;
+/** Builds, and lets the small cloth things it drew, leaves or paper, float: they lie still until somebody runs by within a couple of metres, slide up to `far` metres out of the way, and come back. */
+export function floating(k: Kit, make: () => void, far = 0.6) { const was = k.batches.get("cloth")?.pos.length ?? 0; make(); const b = k.batches.get("cloth"); if (b && b.pos.length > was) freed(b).fill(-FLOATS - far, was / 3); }
 /** Signs may have this many pieces each. */
 export const PIECES = 1024;
 let signs = 0;

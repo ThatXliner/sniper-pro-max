@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { FLOATS } from "../world/kit";
 
 /** How many stirs the picture can show at once. */
 export const MOST = 16;
@@ -41,7 +42,7 @@ vec3 spmStir( float px, float py, float pz, float lag, float over, bool plant ) 
 }`;
 /** Metres a tent roof dips where somebody lands on it hard. Their feet stay on what was built, so it's no more than a hand's breadth. */
 const DIP = 0.12;
-/** Each place in its own slow time, stronger as a gust comes over. `free` is how many metres of cloth there are between a corner and what holds it. What lies flat goes up and down, and lifts when somebody runs under it. What hangs goes to and fro. Less than nothing free is a tent roof: no wind gets into it, but it dips under somebody's feet, a hand's breadth at most, and springs back. */
+/** Each place in its own slow time, stronger as a gust comes over. `free` is how many metres of cloth there are between a corner and what holds it. What lies flat goes up and down, and lifts when somebody runs under it. What hangs goes to and fro. Less than nothing free is a tent roof: no wind gets into it, but it dips under somebody's feet, a hand's breadth at most, and springs back. From -FLOATS down it floats: it's still until somebody runs by, and is pushed aside over the water, at most as many metres as it's under that. */
 const CLOTH = /* glsl */ `
   vec3 spmMoved = vec3( 0.0, 0.0, 0.0 );
   if ( free > 0.0 ) {
@@ -50,7 +51,8 @@ const CLOTH = /* glsl */ `
     vec3 push = spmStir( position.x, position.y, position.z, free * 0.7, lies * ${OVER}, false );
     float hang = 1.0 - 0.7 * lies, x = ( ax + push.x * 0.5 ) * hang, z = ( az + push.z * 0.5 ) * hang, y = push.y * ( 0.1 + 0.6 * lies ) + ( ( ax + az ) * 0.6 + ( push.x + push.z ) * 0.15 ) * lies - free * ( x * x + z * z ) * 0.4 * ( 1.0 - lies );
     spmMoved = vec3( x * far, y * far, z * far ); objectNormal = normalize( vec3( objectNormal.x, objectNormal.y + objectNormal.x * x + objectNormal.z * z, objectNormal.z ) );
-  } else if ( free < 0.0 && uStirs > 0 ) {
+  } else if ( free <= -${FLOATS}.0 ) { float far = -free - ${FLOATS}.0; vec3 push = spmStir( position.x, position.y, position.z, 0.0, 0.0, true ); spmMoved = vec3( push.x * far, 0.0, push.z * far ); }
+  else if ( free < 0.0 && uStirs > 0 ) {
     float dip = 0.0, tx = 0.0, tz = 0.0, up = objectNormal.y < 0.0 ? -1.0 : 1.0;
     for ( int i = 0; i < uStirs; i ++ ) {
       vec4 a = uStir[ i * 3 ], c = uStir[ i * 3 + 2 ]; if ( c.w < 2.5 ) continue;
