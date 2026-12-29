@@ -24,6 +24,7 @@ const POOLS: Pool[] = [
   { name: "the other park fountain", map: "blockparty", at: [-48.6, -24], water: 0.62, deep: 0.42, reach: [5.4, 4.8] },
   { name: "the bowl over it", map: "blockparty", at: [48.1, 23], water: 2.17, deep: 0.09, reach: [2.9, 1.8], jump: true },
   { name: "the duck tank", map: "blockparty", at: [-20.3, 17.5], water: 0.67, deep: 0.3, reach: [1.1, 1.1], jump: true },
+  { name: "the square's fountain", map: "souk", at: [1.3, 0.6], water: 0.48, deep: 0.3, reach: [3.9, 3.2], jump: true },
 ];
 const SIDES = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4), DOWN = new THREE.Vector3(0, -1, 0);
 const keys = (down: Set<Action>, jump = false) => ({ down, take: (a: Action) => jump && a === "jump", axis: (n: Action, p: Action) => (down.has(p) ? 1 : 0) - (down.has(n) ? 1 : 0) }) as unknown as Input;

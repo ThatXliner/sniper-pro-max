@@ -3,6 +3,7 @@ import type { SurfaceId } from "../surfaces";
 import { lantern } from "../parts/bells";
 import { instead } from "../parts/hand";
 import { LOOSE, loose, ware } from "../parts/loose";
+import { tub } from "../parts/pool";
 
 const SAILS = [0xe0a85a, 0x4f9d98, 0xefe6d2, 0x5a74ad, 0xd08f5c, 0x7fb8b0, 0xe9d7ae];
 const WALLS: [SurfaceId, number][] = [["plaster", 0xffffff], ["ochre", 0xfff4e4], ["plaster", 0xf6ece4], ["blue", 0xffffff], ["plaster", 0xffeedd], ["clay", 0xf6dcc4], ["sandstone", 0xffffff]];
@@ -205,10 +206,10 @@ function build(k: Kit) {
   }
 
   // fountain square
-  k.cyl("blocks", 0, 0, 0, 2.4, 2.4, 0.55, 8); k.cyl("floorTile", 0, 0.45, 0, 2.15, 2.15, 0.12, 8, { tint: 0x4fb3b8, solid: false });
+  tub(k, "blocks", [0, 0, 0], [[2.4, 0], [2.4, 0.55], [2.15, 0.55], [2.15, 0.5]], 8, 0xffffff); tub(k, "floorTile", [0, 0, 0], [[2.15, 0.5], [2.15, 0.15], [0, 0.15]], 8, 0x4fb3b8); k.cyl("water", 0, 0.45, 0, 2.15, 2.15, 0.03, 8, { solid: false });
   k.cyl("sandstone", 0, 0, 0, 0.34, 0.26, 1.7, 12); k.cyl("blocks", 0, 1.6, 0, 0.3, 0.95, 0.3, 16);
   for (const [x, z] of [[7.4, 5.2], [7.4, -11.2], [-5.2, 0], [7.5, -3.6]] as const) k.prop("potted_plant_02", x, 0, z, x + z, 1.6);
-  ware(k, "rubber_duck_toy", 1.3, 0.57, 0.9, 0.7);
+  ware(k, "rubber_duck_toy", 1.3, 0.46, 0.9, 0.7);
   k.prop("painted_wooden_bench", 7.9, 0, 0.6, -Math.PI / 2);
 
   // sails and lantern strings above the street
