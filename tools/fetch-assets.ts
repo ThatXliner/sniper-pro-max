@@ -10,6 +10,7 @@ import { duskSky } from "./dusk-sky";
 import { signs } from "./signs";
 import { bluehour } from "./bluehour";
 import { books } from "./books";
+import { bills } from "./bills";
 import { drinks } from "./drinks";
 import { party } from "./party";
 import { letters } from "./party/letters";
@@ -108,6 +109,7 @@ albedo.wear = await wear(); // out of the old brick above
 albedo.murals = await murals();
 albedo.books = await books();
 albedo.drinks = await drinks();
+albedo.bills = await bills();
 albedo.party = await party(); // out of the books and signs above
 albedo.partyink = await letters(); // out of the murals above
 albedo.bluehour = await bluehour();

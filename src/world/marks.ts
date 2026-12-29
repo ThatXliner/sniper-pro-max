@@ -68,3 +68,9 @@ export type DrinkCell = readonly [x: number, y: number, w: number, h: number];
 export type CanId = keyof typeof CANS;
 export type BottleId = keyof typeof BOTTLES;
 export type DrinkPart = keyof typeof DRINK_PARTS;
+
+/** The `bills` sheet, which `tools/bills.ts` puts together: what's stuck to the walls of Last Orders. Rows of five, 5 by 7 each. */
+export const BILL_SHEET = 2048;
+export const BILLS = ["gig-tonight", "last-gig", "lost-cat", "lost-dog", "mime-act", "jazz", "free-hat", "twice-nightly", "no-singing", "karaoke", "last-train", "no-train", "cat-no", "found-cat", "count-twice", "count-dave", "not-even-dave", "especially-dave"] as const;
+export type BillId = (typeof BILLS)[number];
+export const billCell = (id: BillId): DrinkCell => { const i = BILLS.indexOf(id); return [(i % 5) * 409, Math.floor(i / 5) * 512, 350, 490]; };

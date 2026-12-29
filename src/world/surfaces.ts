@@ -170,6 +170,8 @@ export const SURFACES = def({
   // what the shops of Blue Hour sell and what is screwed to its walls, and the paint and shadows laid over both, for src/world/maps/rooftops/
   wares: { tex: "bluehour", tile: 1, gain: 1.15, impact: "wood", soft: 0.4, bound: true, clean: true },
   daubs: { tex: "bluehour", tile: 1, rough: 0.9, impact: "stone", soft: 0.12, decal: "flat" },
+  // the posters in Last Orders, for src/world/maps/lastorders/rooms.ts
+  bills: { tex: "bills", tile: 1, impact: "cloth", soft: 5, bound: true, clean: true },
 });
 
 export type SurfaceId = keyof typeof SURFACES;

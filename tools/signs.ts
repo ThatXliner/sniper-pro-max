@@ -2,6 +2,7 @@
 import { join } from "node:path";
 import sharp from "sharp";
 import { SIGNS, SIGN_SHEET as SIZE, type SignId } from "../src/world/signs";
+import { onPaper } from "./paper";
 
 const RAW = "assets-src/polyhaven";
 
@@ -9,7 +10,10 @@ const text = (s: string, x: number, y: number, size: number, font: string, fill:
 const rays = (cx: number, cy: number, r: number, n: number, fill: string) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI, b = ((i + 0.5) / n) * 2 * Math.PI; return `<path d="M${cx} ${cy}L${cx + Math.cos(a) * r} ${cy + Math.sin(a) * r}L${cx + Math.cos(b) * r} ${cy + Math.sin(b) * r}Z" fill="${fill}"/>`; }).join("");
 const fish = (x: number, y: number, s: number, fill: string, eye: string) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-150 0C-90 -62 60 -66 130 -6L196 -54C184 -20 184 24 196 58L130 8C60 66 -90 62 -150 0Z" fill="${fill}"/><circle cx="-98" cy="-10" r="9" fill="${eye}"/><path d="M-62 -34Q-44 0 -62 34" stroke="${eye}" stroke-width="6" fill="none"/><path d="M-20 -14H92M-20 8H84" stroke="${eye}" stroke-width="5" opacity=".55"/></g>`;
 
-const ART: Record<SignId, (w: number, h: number) => string> = {
+/** Paper posters, which are pictures in `tools/signs/` made with OpenAI's image generation. Everything else is drawn here. */
+type Pasted = "tejados" | "slipper" | "nobody";
+type Drawn = Exclude<SignId, Pasted>;
+const ART: Record<Drawn, (w: number, h: number) => string> = {
   orbit: (w, h) => `<rect x="10" y="10" width="${w - 20}" height="${h - 20}" fill="#1d3f58"/><rect x="26" y="26" width="${w - 52}" height="${h - 52}" fill="none" stroke="#e9d9b4" stroke-width="7"/>
     <g fill="none" stroke="#e9b44c" stroke-width="9"><ellipse cx="158" cy="206" rx="106" ry="38" transform="rotate(-24 158 206)"/><circle cx="158" cy="206" r="58" fill="#c8503c" stroke="none"/></g>
     ${text("ORBIT", 628, 250, 188, "Futura", "#f0e2bf", 'font-weight="bold" letter-spacing="14"')}${text("RADIOS & TELEVISIONS", 528, 364, 62, "Futura", "#e9b44c", 'letter-spacing="6"')}${text("mended while you wait", 540, 446, 56, "Snell Roundhand", "#f0e2bf", 'font-weight="bold"')}`,
@@ -23,9 +27,6 @@ const ART: Record<SignId, (w: number, h: number) => string> = {
   bread: (w, h) => `<rect width="${w}" height="${h}" fill="#8c2f2b"/><rect x="10" y="10" width="${w - 20}" height="${h - 20}" fill="none" stroke="#edc77a" stroke-width="5"/>${text("Pan de Ayer", 318, 124, 98, "Snell Roundhand", "#f6e4b8", 'font-weight="bold"')}${text("YESTERDAY'S BREAD", 800, 86, 31, "Futura", "#edc77a", 'letter-spacing="3"')}${text("HALF PRICE", 800, 134, 42, "Futura", "#f6e4b8", 'font-weight="bold" letter-spacing="6"')}`,
   cafe: (w, h) => `<rect width="${w}" height="${h}" fill="#20352c"/><rect y="0" width="${w}" height="14" fill="#c99a4b"/><rect y="${h - 14}" width="${w}" height="14" fill="#c99a4b"/>${text("CAFÉ EL ÚLTIMO", 512, 128, 98, "Bodoni 72", "#f0dfb6", 'font-weight="bold" letter-spacing="6"')}`,
   keys: (w, h) => `<rect width="${w}" height="${h}" fill="#e2b23c"/><g fill="#2b2a28"><circle cx="82" cy="94" r="42"/><circle cx="82" cy="94" r="17" fill="#e2b23c"/><rect x="118" y="84" width="112" height="20"/><rect x="186" y="100" width="16" height="30"/><rect x="212" y="100" width="16" height="22"/></g>${text("KEYS · SHOES · UMBRELLAS", 628, 116, 50, "Rockwell", "#2b2a28", 'font-weight="bold"')}`,
-  tejados: (w, h) => `<rect width="${w}" height="${h}" fill="#f1d9b2"/><circle cx="128" cy="150" r="92" fill="#d9483b"/><path d="M0 250L46 200L92 250L128 190L172 250L214 206L256 250V300H0Z" fill="#23324d"/>${text("LOS TEJADOS", 128, 50, 30, "Futura", "#23324d", 'font-weight="bold"')}${text("ONE NIGHT ONLY", 128, 326, 23, "Futura", "#d9483b", 'font-weight="bold"')}${text("again", 128, 366, 38, "Brush Script MT", "#23324d")}`,
-  slipper: (w, h) => `<rect width="${w}" height="${h}" fill="#efece2"/>${text("LOST", 128, 78, 76, "Impact", "#1d1d1d", 'letter-spacing="6"')}<rect x="28" y="100" width="200" height="146" fill="#c9c4b4"/><path d="M62 212C70 168 104 150 146 158C190 166 206 186 206 206C206 222 190 226 160 226H78C66 226 60 222 62 212Z" fill="#7a5a86"/><path d="M146 158C190 166 206 186 206 206L132 200C128 180 134 164 146 158Z" fill="#a585b3"/>${text("one slipper, left", 128, 288, 32, "Marker Felt", "#1d1d1d")}${text("last seen Building 3B", 128, 328, 25, "Marker Felt", "#1d1d1d")}${text("SENTIMENTAL", 128, 366, 24, "Marker Felt", "#b03527")}`,
-  nobody: (w, h) => `<rect width="${w}" height="${h}" fill="#2f6f9e"/><rect y="256" width="${w}" height="128" fill="#f2efe4"/><circle cx="128" cy="150" r="58" fill="none" stroke="#f2efe4" stroke-width="6" stroke-dasharray="14 9"/><path d="M48 256C52 214 88 206 128 206S204 214 208 256" fill="none" stroke="#f2efe4" stroke-width="6" stroke-dasharray="14 9"/>${text("VOTE", 128, 62, 46, "Futura", "#f2efe4", 'font-weight="bold" letter-spacing="8"')}${text("NOBODY", 128, 316, 46, "Futura", "#b03527", 'font-weight="bold"')}${text("nobody keeps promises", 128, 358, 22, "Futura", "#2b2a28")}`,
   pigeons: (w, h) => `<rect width="${w}" height="${h}" rx="18" fill="#f2efe4"/><rect x="12" y="12" width="${w - 24}" height="${h - 24}" rx="12" fill="none" stroke="#b03527" stroke-width="9"/>${text("BEWARE", 128, 84, 42, "Futura", "#b03527", 'font-weight="bold"')}${text("OF THE", 128, 126, 30, "Futura", "#2b2a28")}${text("PIGEONS", 128, 174, 40, "Futura", "#b03527", 'font-weight="bold"')}<path d="M70 300C76 252 116 236 148 250C156 226 186 222 192 242L212 250L192 256C190 294 160 318 124 318L52 338Z" fill="#2b2a28"/>`,
   dancing: (w, h) => `<rect width="${w}" height="${h}" rx="18" fill="#1f4f8f"/><rect x="12" y="12" width="${w - 24}" height="${h - 24}" rx="12" fill="none" stroke="#f2efe4" stroke-width="6"/>${text("NO", 128, 118, 96, "Futura", "#f2efe4", 'font-weight="bold"')}${text("DANCING", 128, 184, 38, "Futura", "#f2efe4", 'font-weight="bold"')}${text("ON THE ROOF", 128, 232, 30, "Futura", "#f2efe4")}${text("before ten", 128, 306, 48, "Brush Script MT", "#f7cf6b")}`,
   street: (w, h) => `<rect width="${w}" height="${h}" rx="10" fill="#1c3f77"/><rect x="9" y="9" width="${w - 18}" height="${h - 18}" rx="6" fill="none" stroke="#f2efe4" stroke-width="5"/>${text("CALLE LARGA", 256, 92, 62, "Futura", "#f2efe4", 'font-weight="bold" letter-spacing="3"')}`,
@@ -41,7 +42,7 @@ export async function signs() {
   const maps = { diff: Buffer.alloc(SIZE * SIZE * 3, 60), nor: Buffer.alloc(SIZE * SIZE * 3), arm: Buffer.alloc(SIZE * SIZE * 3) };
   for (let i = 0; i < SIZE * SIZE; i++) { maps.nor.set([128, 128, 255], i * 3); maps.arm.set([255, 150, 0], i * 3); }
   for (const [id, [x0, y0, w, h, metres]] of Object.entries(SIGNS) as [SignId, (typeof SIGNS)[SignId]][]) {
-    const art = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${ART[id](w, h)}</svg>`)).ensureAlpha().raw().toBuffer();
+    const drawn = await (id in ART ? sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${ART[id as Drawn](w, h)}</svg>`)) : sharp(join(import.meta.dir, "signs", `${id}.webp`)).resize(w, h, { fit: "fill", kernel: "lanczos3" })).ensureAlpha().raw().toBuffer(), art = id in ART ? drawn : onPaper(drawn, 4);
     const wall = PAINTED[id], px = wall ? Math.round((w / metres) * wall.metres) : 0;
     const under = wall ? await Promise.all((["diff", "nor", "arm"] as const).map((k) => raw(join(RAW, wall.brick, `${k}.jpg`), px, px))) : null;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
