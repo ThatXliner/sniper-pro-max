@@ -814,7 +814,7 @@ export class Squad implements Cast {
     let flicking = false; const fl = b.flick;
     if (fl && this.now < fl.at) { ty = b.yaw; tp = b.pitch; on = false; } else if (fl) {
       if (!fl.from || !fl.to) { const dy = turn(ty - b.yaw), dp = tp - b.pitch, A = Math.hypot(dy, dp); fl.from = [b.yaw, b.pitch]; fl.to = [b.yaw + dy * (1 + sk.rough), b.pitch + dp * (1 + sk.rough)]; fl.dur = Math.max(sk.flick * Math.sqrt(A / (Math.PI / 2)), A / sk.turn); fl.at = this.now; }
-      const k = Math.min(1, (this.now - fl.at) / fl.dur), e = 1 - (1 - k) ** 3; ty = fl.from[0] + (fl.to[0] - fl.from[0]) * e; tp = fl.from[1] + (fl.to[1] - fl.from[1]) * e; on = false; flicking = true;
+      /* a flick toward where it already looks takes no time, and a quick one's time is nothing but that */ const k = fl.dur > 0 ? Math.min(1, (this.now - fl.at) / fl.dur) : 1, e = 1 - (1 - k) ** 3; ty = fl.from[0] + (fl.to[0] - fl.from[0]) * e; tp = fl.from[1] + (fl.to[1] - fl.from[1]) * e; on = false; flicking = true;
       if (k >= 1) { b.flick = null; b.focus.shake(1); }
     }
     // its eyes go where it means to look, off by however much its aim has yet to settle
