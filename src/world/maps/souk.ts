@@ -1,23 +1,15 @@
-import type { Kit, LooseKind, MapPlan, Opening, Post } from "../kit";
+import type { Kit, MapPlan, Opening, Post } from "../kit";
 import type { SurfaceId } from "../surfaces";
 import { lantern } from "../parts/bells";
 import { instead } from "../parts/hand";
-import { LOOSE, loose } from "../parts/loose";
-import type { PropId } from "../props";
+import { LOOSE, loose, ware } from "../parts/loose";
 
 const SAILS = [0xe0a85a, 0x4f9d98, 0xefe6d2, 0x5a74ad, 0xd08f5c, 0x7fb8b0, 0xe9d7ae];
 const WALLS: [SurfaceId, number][] = [["plaster", 0xffffff], ["ochre", 0xfff4e4], ["plaster", 0xf6ece4], ["blue", 0xffffff], ["plaster", 0xffeedd], ["clay", 0xf6dcc4], ["sandstone", 0xffffff]];
 const SPICE = [0xd98e1f, 0xc9a227, 0x7a4a22, 0x557a2b, 0xe3c06a, 0x9c5a1e];
 
-const JUG: LooseKind = { ...LOOSE.pot, bits: [{ n: 14, size: 0.07, hex: 0xd8d0c0 }, { n: 8, size: 0.035, hex: 0xb8ae9c }], dust: { n: 5, hex: 0xd8d0c0 } };
-/** What stands about on the stalls and tables, how it goes when it's shot, and how big round and high it is. */
-const WARES = {
-  wicker_basket_01: [LOOSE.basket, 0.25, 0.18], brass_vase_03: [LOOSE.brass, 0.08, 0.36], jug_01: [JUG, 0.14, 0.3], antique_ceramic_vase_01: [JUG, 0.13, 0.44],
-  rubber_duck_toy: [{ ...LOOSE.coconut, flies: 2.2, off: ["hit_cloth", 0.7, 1.3], land: ["hit_cloth", 0.5, 1.3] }, 0.12, 0.28],
-} as const satisfies Partial<Record<PropId, readonly [LooseKind, r: number, high: number]>>;
 /** The powder in the air goes by the colour of the heap, which is redder than its tint. */
 const powder = (hex: number) => (((hex >> 16) & 255) << 16) | (Math.round(((hex >> 8) & 255) * 0.76) << 8) | Math.round((hex & 255) * 0.55);
-function ware(k: Kit, id: keyof typeof WARES, x: number, y: number, z: number, yaw = 0, scale = 1) { const [kind, r, high] = WARES[id]; k.prop(id, x, y, z, yaw, scale); loose(k, kind, undefined, { prop: k.props.at(-1)!, size: [r * scale, high * scale] }); }
 
 const posts: Post[] = [];
 const post = (cover: Post["cover"], peek: Post["peek"], extra: Partial<Post> = {}) => posts.push({ cover, peek, team: peek[2] > 0 ? 0 : 1, ...extra });

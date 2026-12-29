@@ -94,7 +94,9 @@ export function glowing(m: THREE.MeshStandardMaterial) {
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vPane; flat varying vec3 vRoom;").replace("#include <color_fragment>", `#include <color_fragment>${ROOM}\nif ( vShot.w >= 2.0 ) diffuseColor.rgb = shotGlass( diffuseColor.rgb + 0.05 * clamp( vShot.x, 0.0, 1.0 ) );`)
       // no two panes sit quite straight in their frames, so each has its own bit of sky in it
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nif ( vRoom.x > 0.0 ) normal = normalize( normal + spmToEye( inSide * ( inOwn - 0.5 ) * 0.05 + vec3( 0.0, ( fract( inOwn * 17.0 ) - 0.5 ) * 0.05, 0.0 ) ) );")
-      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = ( totalEmissiveRadiance + inGlow ) * shotLeft();");
+      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = ( totalEmissiveRadiance + inGlow ) * shotLeft();")
+      // with the glass out there's a dark room, and hardly any of the evening sky that whole glass shows. The cracks stay light
+      .replace("#include <opaque_fragment>", "if ( vRoom.x > 0.0 && vShot.w >= 2.0 ) outgoingLight *= mix( 1.0, shotCrack() > 0.3 ? 0.8 : 0.3, clamp( vShot.x, 0.0, 1.0 ) );\n#include <opaque_fragment>");
   };
   m.customProgramCacheKey = () => `glow${key}`;
 }

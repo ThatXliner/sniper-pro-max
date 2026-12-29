@@ -26,7 +26,7 @@ const LONG = 99;
 /** The lights and machines of a map. Each screen works it out for itself from the rounds it sees fly. What a lamp lights up is baked and never changes: only what glows goes dark. */
 export class Fixtures {
   readonly hits: (Hit | null)[]; /** goes up whenever anything looks different */ turn = 0; private live = new Set<number>(); private mute = false; private faces: Faces; private inside = new Map<number, number[]>();
-  constructor(readonly board: Board, private fx: Pick<Fx, "emit"> | null = null, private noise: Noise = () => {}) {
+  constructor(readonly board: Board, private fx: Pick<Fx, "emit" | "bit"> | null = null, private noise: Noise = () => {}) {
     const { lights, works, batches, hung } = board; this.hits = [...lights, ...works].map(() => null); lights.forEach((l, i) => { if (l.on >= 0) this.inside.set(l.on, [...(this.inside.get(l.on) ?? []), i]); });
     this.faces = new Faces(board, () => {
       const skins: Skin[] = [], own = new Map<Drawn, Int32Array>();
@@ -41,11 +41,11 @@ export class Fixtures {
   get moving() { return this.live.size > 0; }
   meet(p: THREE.Vector3, d: THREE.Vector3, reach: number, past?: ReadonlySet<number>): Touch | null { return this.hits.length ? this.faces.cast(p, d, reach, past) : null; }
 
-  /** Something hits light or machine `i`. `out` is which way that side of it faces. A light that's out stays out, and a machine that's running runs on. */
-  strike(i: number, point: THREE.Vector3, out: THREE.Vector3) {
-    if (i >= this.hits.length || this.hits[i]) return; const { lights, works } = this.board, work = works[i - lights.length]; this.hits[i] = { point: point.clone(), out: out.clone(), age: 0 }; this.live.add(i); this.turn++;
-    if (work) { if (work.cue) this.say(work.cue, point, 0.9); return; }
-    const now = this.fresh; if (now <= SPARKS) this.spark(point, out, 14); if (now <= NOISES) { this.say("tube_click", point, 1); this.say("bottle_break", point, 0.45); }
+  /** Something hits light or machine `i`. `out` is which way that side of it faces. A light that's out stays out, and a machine that's running runs on. Says whether it hides what's behind it, as a window does. */
+  strike(i: number, point: THREE.Vector3, out: THREE.Vector3): boolean {
+    const { lights, works } = this.board, pane = lights[i]?.pane ?? false; if (i >= this.hits.length || this.hits[i]) return pane; const work = works[i - lights.length]; this.hits[i] = { point: point.clone(), out: out.clone(), age: 0 }; this.live.add(i); this.turn++;
+    if (work) { if (work.cue) this.say(work.cue, point, 0.9); return pane; }
+    const now = this.fresh; if (now <= SPARKS) { this.spark(point, out, pane ? 4 : 14); if (pane) this.shards(point, out); } if (now <= NOISES) { this.say("tube_click", point, 1); this.say("bottle_break", point, pane ? 0.9 : 0.45); } return pane;
   }
   /** A knock on the `n`th thing that hangs. Whatever light it has right there goes with it. */
   jolt(n: number, point: THREE.Vector3, out: THREE.Vector3) { for (const i of this.inside.get(n) ?? []) { const { at, r } = this.board.lights[i]!; if (Math.hypot(at[0] - point.x, at[1] - point.y, at[2] - point.z) < r + JOLT) this.strike(i, point, out); } }
@@ -70,6 +70,12 @@ export class Fixtures {
   private spark(at: THREE.Vector3, out: THREE.Vector3, n: number) {
     if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5, pos = at.clone().addScaledVector(out, 0.02);
     for (let i = 0; i < n; i++) this.fx.emit({ pos, vel: new THREE.Vector3(r() * 2.4, r() * 1.6, r() * 2.4).addScaledVector(out, 0.5 + Math.random() * 1.6), color: i % 3 ? 0xffb45a : 0xfff0d0, life: 0.35 + Math.random() * 0.5, size: 0.007, glow: 9, drag: 0.8, grav: 9, stretch: 0.014 });
+  }
+
+  /** Glass out of a window, falling down the front of the house. */
+  private shards(at: THREE.Vector3, out: THREE.Vector3) {
+    if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5;
+    for (let i = 0; i < 26; i++) { const long = 0.025 + Math.random() ** 2 * 0.1; this.fx.bit(4, new THREE.Vector3(r(), r(), r()).multiplyScalar(0.25).addScaledVector(out, 0.08).add(at), new THREE.Vector3(r() * 2.4, r() * 2, r() * 2.4).addScaledVector(out, 0.5 + Math.random() * 1.5), new THREE.Vector3(long, 0.006, long * (0.4 + Math.random() * 0.4)), 2.5 + Math.random(), 0, 0xe4f2f4); }
   }
 
   /** Whatever isn't as it was built, as rows of numbers, for a clip that starts here. */
