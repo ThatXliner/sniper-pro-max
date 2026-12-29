@@ -62,7 +62,7 @@ Skip's teleport is cut and mixed from these, all CC0:
 
 Shift's wall is cut and mixed from these, all CC0 and all at the speed they were recorded:
 
-- [Ice cracking](https://freesound.org/people/timbreknight/sounds/342546/) by timbreknight, and [ice_cracking_01](https://freesound.org/people/Mooe/sounds/169897/) by Mooe: the wall coming up, and its creak as it melts
+- [Ice cracking](https://freesound.org/people/timbreknight/sounds/342546/) by timbreknight, and [ice_cracking_01](https://freesound.org/people/Mooe/sounds/169897/) by Mooe: the wall coming up, and its creak as it melts. Also thin ice cracking where it's shot, and creaking under your feet
 - [rock hitting icy lake](https://freesound.org/people/ultraaxvii/sounds/591152/) by ultraaxvii, [Ice Piece Drop On Frozen Puddle](https://freesound.org/people/jakubp.jp/sounds/557110/) by jakubp.jp, and [ice break on ice](https://freesound.org/people/itinerantmonk108/sounds/668786/) by itinerantmonk108: bullets hitting it
 - [ICEBrk_Break04](https://freesound.org/people/InMotionAudio/sounds/719973/) by InMotionAudio, and [Breaking icicles 4](https://freesound.org/people/AugustSandberg/sounds/677718/) by AugustSandberg: a part shot down, and the wall going when its time is up
 
@@ -73,12 +73,21 @@ Snow, icicles and flowerpots that come off when they're shot are cut from these,
 - [Breaking icicles 4](https://freesound.org/people/AugustSandberg/sounds/677718/) by AugustSandberg: an icicle smashing
 - [Clay Pottery Drop 'n' Break](https://freesound.org/people/Kinoton/sounds/399080/) by Kinoton: a flowerpot
 
+A steam engine's pipe that's hit is [small steam locomotive hiss and honk](https://freesound.org/people/Garuda1982/sounds/575649/) by Garuda1982, CC0 and at the speed it was recorded.
+
 Final Call's luggage is cut from these, both CC0 and both at the speed they were recorded:
 
 - [Industrial Conveyor Belt](https://freesound.org/people/Kinoton/sounds/519027/) by Kinoton: the baggage belts running
 - [Rolling suitcase 5](https://freesound.org/people/Aurelon/sounds/423702/) by Aurelon: a wheelie bag rolling away
 
 The clapperboard on the film set is [Clapboard sound](https://freesound.org/people/uEffects/sounds/207867/) by uEffects, CC0, only cut and levelled.
+
+The reading room's pages, books and clockwork are recordings from Freesound, all CC0, cut, layered and levelled, at the speed they were recorded:
+
+- [Paper Flutter](https://freesound.org/people/mickdow/sounds/320913/) by mickdow and [Paper Fluttering](https://freesound.org/people/bbrocer/sounds/382654/) by bbrocer: pages coming out of a book
+- [Falling Book](https://freesound.org/people/JGarc/sounds/427290/) by JGarc: a book landing
+- [clockwork](https://freesound.org/people/ChemiCatz/sounds/586150/) by ChemiCatz and [Clockwork motor](https://freesound.org/people/robindouglasjohnson/sounds/698991/) by robindouglasjohnson: the hanging planets winding up and running down
+- [Small clock fast tick tock](https://freesound.org/people/TRP/sounds/574400/) by TRP: the hall clock racing
 
 The rudders and elevators on Boneyard's old planes creak with these, both CC0 and at the speed they were recorded:
 
@@ -113,6 +122,7 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [Window break](https://freesound.org/s/648134/) by 5plus5equalspatata, [IMPACT_GLASS_BIG_WINDOW_PANE_SMASH_HAMMER](https://freesound.org/s/155620/) by samueljustice00 and [window breaking](https://freesound.org/s/613879/) by RangoAnimations, all CC0: the glass of a vending machine going
 - [soda_can_full](https://freesound.org/s/829239/) by j1987, CC0: its cans rocking and hitting the ground
 - [Fluorescent Light Clicks](https://freesound.org/s/875944/) by loganzsound, CC0: its light flickering
+- [neon sign buzz hum frizzy mono3.flac](https://freesound.org/s/637729/) by kyles, CC0: a neon sign buzzing as it goes out
 - [tram bell.wav](https://freesound.org/s/448366/) by AmazingRolo, CC0: the trams' gongs, rung on a tram in Edinburgh
 - [Percussion on an Old Electric Lantern](https://freesound.org/s/506273/) by f-r-a-g-i-l-e, CC0: the hanging lanterns
 - [Glass Chandelier Rattle](https://freesound.org/s/345745/) by PhilllChabbb, CC0: the chandelier in Curtain Call

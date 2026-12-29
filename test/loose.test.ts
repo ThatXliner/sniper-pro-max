@@ -13,7 +13,7 @@ import { Reel } from "../src/game/reel";
 import { FLAG, pack, read, unpack, type Me } from "../src/game/tape";
 import { buildKit, loadMap } from "../src/world/build";
 import { Kit, type LooseKind } from "../src/world/kit";
-import { LOOSE, loose } from "../src/world/parts/loose";
+import { LOOSE, comesOff, loose, ware } from "../src/world/parts/loose";
 import { place } from "../src/world/parts/plan";
 import { clod, crest } from "../src/world/maps/thinice/snow";
 import { luck } from "../src/world/parts/hand";
@@ -101,6 +101,37 @@ test("Thin Ice, Cold Halt and Goat Path have theirs, none of it's in the way, an
     l.list.forEach((t, i) => l.shed(i, V(...t.at), V(0.1, 0, 0.1), 0)); run(l, 12, 30); expect(l.moving).toBe(false); const c = new Collision(k.soup); let held = 0; l.list.forEach((_, i) => { const s = spot(l, i); if (!s.size) return; held++; expect(c.cast(s.p.clone().add(V(0, 0.2, 0)), V(0, -1, 0), 0.5)).not.toBeNull(); }); expect(held).toBeGreaterThan(id === "goatpath" ? -1 : 300);
   }
 });
+test("what glows a little goes on glowing when it can be knocked off", () => {
+  const k = new Kit(); for (const [x, much] of [[0, 0.6], [1, 1]] as const) loose(k, "icicle", (g) => { g.box("drinks", x, 4, 0, 0.1, 0.4, 0.1, { solid: false }); const b = g.batches.get("drinks")!; b.fade = Array(b.pos.length / 3).fill(much); });
+  const drawn: number[][] = []; new LooseDrawn(k.looseThings, new THREE.Group(), (_, b) => { drawn.push([...(b.fade ?? [])]); const geo = new THREE.BufferGeometry(); for (const [n, a] of [["position", b.pos], ["normal", b.nor]] as const) geo.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); return new THREE.Mesh(geo); }, () => {});
+  expect(drawn.length).toBe(1); expect(new Set(drawn[0])).toEqual(new Set([0.6, 1]));
+});
 test("a hat goes up off its peg before it comes down, and lies there", () => {
   const l = open(row("hat", 1)), from = spot(l, 0).p.y; poke(l, 0); let top = 0; for (let i = 0; i < 60; i++) { l.update(1 / 60); top = Math.max(top, spot(l, 0).p.y); } expect(top - from).toBeGreaterThan(0.4); expect(top - from).toBeLessThan(1.5); run(l, 10); const end = spot(l, 0); expect(end.size).toBe(1); expect(end.p.y).toBeLessThan(0.4);
+});
+/** Snow along two flat roofs a metre apart, eight lumps a side on each, three metres up. */
+const train = () => { const k = new Kit(); k.slab("concrete", -9, 9, -0.2, 0, -30, 30); for (const z0 of [-10.5, 0.5]) for (const e of [-1, 1]) for (let i = 0; i < 8; i++) clod(k, (u, v) => [e * v, 3 - v * 0.2, z0 + (i + u) * 1.2], () => 0.12, 0.7, [3, 3], "slab"); return k; };
+test("snow on something long all goes when any of it does, the nearest first, off both sides, and what's across a gap stays", () => {
+  const k = train(), hit = V(0.5, 3, 1), push = V(0.3, 0, 0); for (const how of ["round", "blast"]) {
+    const l = open(k), mine = l.list.flatMap((t, i) => (t.at[2] > 0 ? [i] : [])); if (how === "round") { const t = l.meet(V(0.5, 6, 1), V(0, -1, 0), 9)!; l.strike(t.i, t.point, push); } else l.blast(hit.clone().setY(3.6), 1, 0.9, () => true);
+    expect(off(l)).toEqual(mine); const moved = (i: number) => spot(l, i).p.distanceTo(V(...l.list[i]!.at)) > 0.01; run(l, 0.35); const soon = mine.filter(moved); expect(soon.length).toBeGreaterThan(0); expect(soon.length).toBeLessThan(mine.length); expect(Math.max(...soon.map((i) => l.list[i]!.at[2]))).toBeLessThan(6);
+    run(l, 8); expect(l.moving).toBe(false); for (const i of mine) { const { p } = spot(l, i); expect(p.y).toBeLessThan(0.3); expect(Math.sign(p.x)).toBe(Math.sign(l.list[i]!.at[0])); } const clip = open(k); clip.load(l.save()); expect(rows(clip)).toEqual(rows(l)); l.clear(); expect(off(l)).toEqual([]);
+  }
+});
+test("Cold Halt's five snowy roofs each lose all their snow to one round, and only their own", async () => {
+  const k = buildKit(await loadMap("coldhalt")), l = open(k), slabs = l.list.filter((t) => t.kind.runs).length; let gone = 0;
+  for (const [x, z, long] of [[-4.4, -18.9, 9], [-4.4, 0, 9], [-4.4, 18.9, 9], [4.4, -11.9, 5], [4.4, 11.9, 5]] as const) { l.clear(); const t = l.meet(V(x + 0.3, 9, z + 3), V(0, -1, 0), 9)!; l.strike(t.i, t.point, V(0, -0.3, 0)); const went = off(l); gone += went.length; expect(went.length).toBeGreaterThan(long * 1.5); for (const i of went) { expect(Math.abs(l.list[i]!.at[0] - x)).toBeLessThan(1.5); expect(Math.abs(l.list[i]!.at[2] - z)).toBeLessThan(long); } }
+  expect(gone).toBe(slabs);
+});
+test("something the map always had can be made to come off without moving what feet and bullets go by", () => {
+  const pot = (k: Kit) => k.box("wood", 0, 0.3, 0, 0.4, 0.6, 0.4), plain = new Kit(), k = new Kit(); pot(plain); comesOff(k, "pot", () => pot(k)); expect(k.looseThings.length).toBe(1); expect(JSON.stringify(k.soup)).toBe(JSON.stringify(plain.soup));
+  const heard: string[] = [], l = open(k, heard), t = l.meet(V(0, 0.3, 5), V(0, 0, -1), 9)!; l.strike(t.i, t.point, V(0, 0, -0.3)); run(l, 0.2); expect(l.whole(0)).toBe(false); expect(heard).toContain("pot_smash");
+});
+test("a jug smashes and a watering can is knocked over, and a new round has both back", () => {
+  const k = new Kit(); k.slab("concrete", -9, 9, -0.2, 0, -9, 9); ware(k, "jug_01", -1, 0, 0); ware(k, "watering_can_metal_01", 1, 0, 0); const l = open(k); for (const x of [-1, 1]) { const t = l.meet(V(x, 0.1, 5), V(0, 0, -1), 9)!; l.strike(t.i, t.point, V(0, 0, -0.3)); } run(l, 6);
+  expect(off(l)).toEqual([0, 1]); expect(spot(l, 0).size).toBe(0); expect(spot(l, 1).size).toBe(1); l.clear(); expect(off(l)).toEqual([]);
+});
+test("Blue Hour's pots, bottles and jugs can all be shot off, and none of it hangs in the air after", async () => {
+  const k = buildKit(await loadMap("rooftops")), l = new LooseThings(k.looseThings, new Collision(k.soup)); expect(l.list.length).toBeGreaterThan(80); l.list.forEach((t, i) => l.shed(i, V(...t.at), V(0.1, 0, 0.1), 0)); run(l, 12, 30); expect(l.moving).toBe(false);
+  const c = new Collision(k.soup); l.list.forEach((_, i) => { const s = spot(l, i); if (s.size) expect(c.cast(s.p.clone().add(V(0, 0.3, 0)), V(0, -1, 0), 0.8)).not.toBeNull(); });
 });

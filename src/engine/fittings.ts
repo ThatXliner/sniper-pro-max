@@ -18,6 +18,9 @@ const M = new THREE.Matrix4(), N = new THREE.Matrix4(), A = new THREE.Vector3(),
 const G = 9.81, FLUNG = 0.42;
 /** Seconds the stick of a clapperboard takes to come down. */
 const SNAP = 0.05;
+/** Seconds what falls flat takes to go down, and to pop up and stop wobbling. */
+const FLAT = 0.16;
+export const POPS = 0.8;
 /** Where one part of a machine is, `age` seconds after it was set going, or null for where it was built. `lean` is 1 or -1, for what leans whichever way it's pushed. */
 export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, way }: Part, age: number | null, lean = 1): THREE.Matrix4 | null {
   const t = age === null ? 0 : clamp((age - wait) / secs, 0, 1); A.set(...axis);
@@ -30,6 +33,10 @@ export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, wa
   }
   if (!t || (t === 1 && move !== "shift" && move !== "ride" && (move !== "turn" || Number.isInteger(by)))) return null;
   if (move === "turn") return about(smooth(t) * by * Math.PI * 2); if (move === "snap") { const s = t * secs; return about((s < SNAP ? (s / SNAP) ** 2 : 1 - smooth(clamp((t - 0.45) / 0.55, 0, 1))) * by * Math.PI * 2); }
+  if (move === "fall") {
+    // it slaps down and jumps a little, and springs back up past where it was
+    const s = t * secs, up = s - secs + POPS, far = s < FLAT ? (s / FLAT) ** 2 : up < 0 ? 1 - 0.14 * Math.abs(Math.sin((s - FLAT) * 14)) * Math.exp((FLAT - s) * 9) : Math.exp(-7 * up) * Math.cos(up * 15) * (1 - up / POPS); return about(lean * far * by * Math.PI * 2);
+  }
   if (move === "spin") return about((1 - (1 - t) ** 3) * by * Math.PI * 2); if (move === "sway") return about(lean * by * Math.sin(t * times * Math.PI * 2) * Math.exp(-2.6 * t) * (1 - t));
   if (move === "ride") { const { line, from, belt } = way!, a = onLine(line, from), b = onLine(line, from + Math.min(by, belt * steady(t, secs))); return M.makeTranslation(...b.at).multiply(N.makeRotationY(b.yaw - a.yaw)).multiply(N.makeTranslation(-a.at[0], -a.at[1], -a.at[2])); }
   const far = move === "press" ? by * Math.sin(Math.PI * t) : move === "shift" ? by * steady(t, secs) : ((steady(t, secs) * times) % 1) * by; return M.makeTranslation(A.multiplyScalar(far));
@@ -38,7 +45,7 @@ export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, wa
 /** Which way round its hinge a hit pushes something. */
 const leans = ({ pivot, axis }: Part, { point, out }: Hit) => (A.set(...axis).cross(P.set(point.x - pivot[0], point.y - pivot[1], point.z - pivot[2])).dot(out) > 0 ? -1 : 1);
 /** Where one part of a machine is after hit `h` on it, or null for where it was built. */
-export const posed = (w: Work, p: Part, h: Hit | null) => stance(p, h && (h.age < w.secs ? h.age - opens(w, p, h.point) + p.wait : Infinity), h && p.move === "sway" ? leans(p, h) : 1);
+export const posed = (w: Work, p: Part, h: Hit | null) => stance(p, h && (h.age < w.secs ? h.age - opens(w, p, h.point) + p.wait : Infinity), h && (p.move === "sway" || p.move === "fall") ? leans(p, h) : 1);
 /** Draws a map's lights as they've been shot and its machines as they run. While nothing is hit it does nothing, and only what changed is sent. */
 export class Fittings {
   private spots: Spot[][]; private shown: { hit: Hit | null; gone: number }[]; private who: Fixtures | null = null; private turn = -1; /** loose things that machines carry, by the part that is one */ private riders: Map<Part, number> | null = null; private off = -1; private seed: number[]; /** what each machine was last drawn for */ private ran: { hit: Hit | null; age: number; off: number }[] = [];
@@ -56,7 +63,7 @@ export class Fittings {
   show(who: Fixtures, loose?: LooseThings) {
     this.riders ??= new Map(loose?.list.flatMap((t, i) => (t.on ? [[t.on, i] as const] : []))); const off = loose && this.riders.size ? loose.turn : -1;
     if (this.who === who && this.turn === who.turn && this.off === off) return; this.who = who; this.turn = who.turn; this.off = off;
-    this.shown.forEach((s, i) => { const hit = who.hits[i]!, gone = hit && calm() ? 1 : who.gone(i); if (s.hit === hit && s.gone === gone) return; const moved = s.hit !== hit; s.hit = hit; s.gone = gone; this.light(i, hit, gone, moved); });
+    this.shown.forEach((s, i) => { const hit = who.hits[i]!, gone = hit && calm() ? +(hit.age >= 0) : who.gone(i); if (s.hit === hit && s.gone === gone) return; const moved = s.hit !== hit; s.hit = hit; s.gone = gone; this.light(i, hit, gone, moved); });
     this.run((j) => who.hits[this.shown.length + j] ?? null, (p) => { const i = this.riders!.get(p); return i !== undefined && !loose!.whole(i); }); this.movers.send();
   }
   private run(hit: (j: number) => Hit | null, gone: (p: Part) => boolean = () => false) {
@@ -66,10 +73,11 @@ export class Fittings {
     });
   }
   private light(i: number, hit: Hit | null, gone: number, moved: boolean) {
+    /* it went by itself, so there's no hole in it: that's far off to the side */ const whole = hit && !hit.out.lengthSq();
     const u = new THREE.Vector3(), v = new THREE.Vector3(), p = new THREE.Vector3(); if (hit) { u.set(0, 1, 0).cross(hit.out); if (u.lengthSq() < 0.01) u.set(1, 0, 0); u.normalize(); v.crossVectors(hit.out, u); }
     for (const { geo, list, rest } of this.spots[i]!) {
       const at = geo.getAttribute("shot") as THREE.BufferAttribute, to = at.array as Float32Array; let lo = Infinity, hi = -1;
-      for (let k = 0; k < list.length; k++) { const c = list[k]!; lo = Math.min(lo, c); hi = Math.max(hi, c); to[c * 4] = gone; if (!moved) continue; if (hit) { p.set(rest[c * 3]!, rest[c * 3 + 1]!, rest[c * 3 + 2]!).sub(hit.point); to[c * 4 + 1] = p.dot(u); to[c * 4 + 2] = p.dot(v); } to[c * 4 + 3] = hit ? this.seed[i]! : 0; }
+      for (let k = 0; k < list.length; k++) { const c = list[k]!; lo = Math.min(lo, c); hi = Math.max(hi, c); to[c * 4] = gone; if (!moved) continue; if (whole) to[c * 4 + 1] = to[c * 4 + 2] = 9; else if (hit) { p.set(rest[c * 3]!, rest[c * 3 + 1]!, rest[c * 3 + 2]!).sub(hit.point); to[c * 4 + 1] = p.dot(u); to[c * 4 + 2] = p.dot(v); } to[c * 4 + 3] = hit ? this.seed[i]! : 0; }
       if (hi >= 0) { at.addUpdateRange(lo * 4, (hi - lo + 1) * 4); at.needsUpdate = true; }
     }
   }

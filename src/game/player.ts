@@ -47,6 +47,8 @@ const SLIDE_COST = 0.26, PUSH_COST = 0.12, DIVE_COST = 0.3, DOUBLE_COST = 0.25, 
 const LAND_COST = 0.16;
 /** Jumping off a wall: how fast it sends you away at least, and how much of each jump is left when you use the same wall again. */
 const SHOVE = 7.475, TIRED = 0.7;
+/** How long a jump pressed early waits for something to jump off (s), before agility. */
+export const JUMP_BUFFER = 0.13;
 /** Under Core, the least a jump off a wall leaves at, out from the wall's face, however close along it you look (radians). */
 const OFF_WALL = Math.PI / 4;
 /** Pressing sprint again just after hopping out of a slide. */
@@ -148,7 +150,7 @@ export class Player {
     const wish = new THREE.Vector3(side * Math.cos(this.yaw) - fwd * Math.sin(this.yaw), 0, -side * Math.sin(this.yaw) - fwd * Math.cos(this.yaw));
     if (wish.lengthSq() > 0) wish.normalize();
     const sprint = !!inp?.down.has("sprint") && fwd > 0 && aiming < 0.3;
-    if (inp?.take("jump")) { if (this.floating && this.move.at === "air") { this.floating = false; this.letGo = true; this.move.flung = false; this.onEvent("drop", 1); } else if (this.flat && this.grounded) this.flat = false; else this.buffered = 0.13 * this.agile; }
+    if (inp?.take("jump")) { if (this.floating && this.move.at === "air") { this.floating = false; this.letGo = true; this.move.flung = false; this.onEvent("drop", 1); } else if (this.flat && this.grounded) this.flat = false; else this.buffered = JUMP_BUFFER * this.agile; }
     if (!inp?.down.has("jump")) this.letGo = false;
     if (inp?.take("sprint")) {
       this.crouched = false; const m = this.move;
@@ -521,11 +523,11 @@ export class Player {
   /** Whether pressing that move's key right now does it, by the same checks the move makes, so the tutorial can light the key. It changes nothing. A jump pressed a moment early still counts, as the jump buffer lets it, less a frame, since the buffer has begun to run down by the time it's first checked.
    *  `hop` is a jump that keeps all your speed: off the floor or a slide at once, or in the air pressed late enough that the buffer carries it to the landing. */
   could(m: "slide" | "push" | "carve" | "double" | "kick" | "hop"): boolean {
-    const mv = this.move, mob = this.mob, buffer = 0.13 * this.agile - 1 / 60;
+    const mv = this.move, mob = this.mob, buffer = JUMP_BUFFER * this.agile - 1 / 60;
     if (m === "slide") return mv.at === "ground" && !this.flat && Math.max(this.pace, this.speed) > RUNUP * mob;
     if (m === "carve") return this.speed > WALK * mob;
     // the buffer runs down a step at a time from the press, and is checked as each step lands, so it reaches a landing up to a step short of all of it
-    if (m === "hop") return ((mv.at === "ground" || mv.at === "slide") && !this.flat) || (mv.at === "air" && this.vel.y < 0 && this.landsWithin(0.13 * this.agile - 1 / 120));
+    if (m === "hop") return ((mv.at === "ground" || mv.at === "slide") && !this.flat) || (mv.at === "air" && this.vel.y < 0 && this.landsWithin(JUMP_BUFFER * this.agile - 1 / 120));
     if (mv.at === "wall") return m === "kick" && this.legs === "flow";
     if (mv.at !== "air") return false;
     if (m === "push") return !this.slideNext && !this.flat && (this.core || (!mv.dived && this.speed > RUNUP * mob));

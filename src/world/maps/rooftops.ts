@@ -6,6 +6,8 @@ import { spirit, standing } from "../parts/drinks";
 import { instead, luck, seen } from "../parts/hand";
 import { hung } from "../parts/hung";
 import { SHADE } from "../parts/inside";
+import { tub as basin } from "../parts/pool";
+import { bottled, comesOff, loose, ware } from "../parts/loose";
 import { jar, tubes } from "../parts/lamps";
 import type { SurfaceId } from "../surfaces";
 
@@ -54,6 +56,7 @@ class Half {
   flight(m: SurfaceId, x: number, y: number, z: number, dir: Dir, w: number, run: number, rise: number, o: Opts = {}) { this.k.stairs(m, x * this.s, y, z * this.s, this.dir(dir), w, run, rise, o); }
   dir(d: Dir): Dir { return this.s > 0 ? d : ((d[0]! + (d[1] === "+" ? "-" : "+")) as Dir); }
   prop(id: PropId, x: number, y: number, z: number, yaw = 0, scale = 1) { this.k.prop(id, x * this.s, y, z * this.s, yaw + (this.s < 0 ? Math.PI : 0), scale); }
+  ware(id: Parameters<typeof ware>[1], x: number, y: number, z: number, yaw = 0, scale = 1) { ware(this.k, id, x * this.s, y, z * this.s, yaw + (this.s < 0 ? Math.PI : 0), scale); }
   cable(a: V3, b: V3, sag: number, r?: number) { const p = this.k.cable(this.at(a), this.at(b), sag, r); return (t: number) => this.at(p(t)); }
   drape(a: V3, b: V3, c: V3, d: V3, sag: number, tints: number[], stripes = 1, held: Parameters<Kit["drape"]>[7] = 0) { this.k.drape(this.at(a), this.at(b), this.at(c), this.at(d), sag, tints, stripes, held); }
   lamp(p: V3, hex: number, power: number, r = 9) { this.k.lamp(this.at(p), hex, power, r); }
@@ -213,7 +216,8 @@ function shrub(h: Half, x: number, y: number, z: number, r: number, high: number
     k.poly("cloth", [P(0, 0), P(l * 0.5, w), P(l, 0), P(l * 0.5, -w)], h.at([-up * Math.cos(a) * 0.7, 0.8, -up * Math.sin(a) * 0.7]), [[0, 0], [0.1, 0.1], [0.2, 0], [0.1, -0.1]], bloom && i % 5 === 0 && t > 0.5 ? bloom : k.pick(G), false);
   }
 }
-function tub(h: Half, x: number, y: number, z: number, r: number, bloom?: number, high = r * 3) { h.cyl("terracotta", x, y, z, r * 0.74, r, r * 1.5, 12, { solid: r > 0.24, tint: 0xffffff }); h.cyl("gravel", x, y + r * 1.42, z, r * 0.86, r * 0.86, 0.02, 10, { solid: false, tint: 0x5a4436 }); shrub(h, x, y + r * 1.4, z, r * 1.5, high, r > 0.24 ? 60 : 22, bloom); }
+/** A pot with something growing in it. The big ones are for hiding behind and stay put, and the small ones smash. */
+function tub(h: Half, x: number, y: number, z: number, r: number, bloom?: number, high = r * 3) { const draw = () => { h.cyl("terracotta", x, y, z, r * 0.74, r, r * 1.5, 12, { solid: r > 0.24, tint: 0xffffff }); h.cyl("gravel", x, y + r * 1.42, z, r * 0.86, r * 0.86, 0.02, 10, { solid: false, tint: 0x5a4436 }); shrub(h, x, y + r * 1.4, z, r * 1.5, high, r > 0.24 ? 60 : 22, bloom); }; if (r > 0.24) draw(); else comesOff(h.k, "pot", draw); }
 /** Long planter of old boards you can crouch behind. */
 function planter(h: Half, x: number, y: number, z: number, w: number, d: number, bloom?: number) {
   h.box("wood", x, y, z, w, 0.62, d, { tint: 0xf0d8b8 }); h.box("gravel", x, y + 0.6, z, w - 0.1, 0.04, d - 0.1, { solid: false, bevel: 0, tint: 0x5a4436 });
@@ -247,9 +251,11 @@ function comb(h: Half, x: number, y: number, z: number, high: number, yaw: numbe
 function guys(h: Half, x: number, y: number, z: number, high: number) {
   for (const a of [0.5, 2.6, 4.7]) h.cable([x, y + high * 0.7, z], [x + Math.cos(a) * high * 0.34, y, z + Math.sin(a) * high * 0.34], 0.02, 0.006);
 }
-function dish(h: Half, x: number, y: number, z: number, yaw: number) {
+/** It rings and shivers on its pole when it's hit. */
+function dish(h: Half, x: number, y: number, z: number, yaw: number) { hung(h.k, h.at([x, y, z]), () => {
   h.cyl("enamel", x, y, z, 0.035, 0.035, 0.8, 8, { solid: false, tint: 0x70767c }); h.cyl("enamel", x, y + 0.8, z, 0.06, 0.42, 0.16, 18, { yaw, pitch: 1.05, solid: false, tint: 0xd8d8d4 });
   const s = Math.sin(yaw), c = Math.cos(yaw); h.box("enamel", x + s * 0.3, y + 0.9, z + c * 0.3, 0.03, 0.03, 0.6, { yaw, pitch: -0.45, solid: false, bevel: 0, tint: 0x70767c }); h.box("rubber", x + s * 0.56, y + 1.02, z + c * 0.56, 0.07, 0.07, 0.12, { yaw, solid: false });
+}, { weight: 0.7, most: 0.12, beat: 15, dies: 0.1, cry: ["hit_metal", 0.5] });
 }
 function vent(h: Half, x: number, y: number, z: number, high = 0.8) { h.cyl("zinc", x, y, z, 0.17, 0.17, high, 12, { tint: 0xc4c8cc }); h.cyl("zinc", x, y + high + 0.06, z, 0.3, 0.06, 0.18, 12, { solid: false, tint: 0xb0b4b8 }); for (const e of [-1, 1]) h.box("enamel", x + e * 0.12, y + high - 0.02, z, 0.02, 0.12, 0.02, { solid: false, bevel: 0 }); h.box("rubber", x, y, z, 0.62, 0.05, 0.62, { solid: false, tint: 0x8a8a90 }); }
 /** Outdoor unit standing on y. The scan sits off to one side of its own origin. */
@@ -287,7 +293,7 @@ function laundry(h: Half, a: V3, b: V3, wind = 0.22, first = 0.25) {
   }
 }
 /** Little bulbs along a wire. */
-function bulbs(h: Half, a: V3, b: V3, n: number, sag = 0.4, power = 7) { const p = h.cable(a, b, sag, 0.008); for (let i = 1; i < n; i++) { const q = p(i / n); h.box("rubber", q[0], q[1] - 0.09, q[2], 0.04, 0.07, 0.04, { solid: false, bevel: 0 }); h.cyl("lampWarm", q[0], q[1] - 0.17, q[2], 0.028, 0.045, 0.09, 7, { solid: false }); } for (const t of [0.3, 0.7]) { const q = p(t); h.lamp([q[0], q[1] - 0.3, q[2]], 0xffb870, power, 8); } }
+function bulbs(h: Half, a: V3, b: V3, n: number, sag = 0.4, power = 7) { const p = h.cable(a, b, sag, 0.008); for (let i = 1; i < n; i++) { const q = p(i / n); hung(h.k, h.at(q), () => { h.box("rubber", q[0], q[1] - 0.09, q[2], 0.04, 0.07, 0.04, { solid: false, bevel: 0 }); h.cyl("lampWarm", q[0], q[1] - 0.17, q[2], 0.028, 0.045, 0.09, 7, { solid: false }); }, { ...SHADE, most: 1 }); } for (const t of [0.3, 0.7]) { const q = p(t); h.lamp([q[0], q[1] - 0.3, q[2]], 0xffb870, power, 8); } }
 function billboard(h: Half, id: SignId, x: number, y: number, z: number, face: Dir, legs: number) {
   const w = 6.5, f: Face = { h, side: face, at: z };
   on(f, "zinc", x, y + legs, -0.07, w + 0.16, 3.36, 0.1, { solid: true, tint: 0xe8dcd0 }); const p = spot(f, x, y + legs + 1.68, 0.0); h.sign(id, p[0], p[1], p[2], yawOf(face));
@@ -475,7 +481,7 @@ function bar(h: Half) {
   const N = h.s > 0;
   h.box("wood", 1.9, 0, 15.2, 3.4, 1.08, 0.5, { tint: 0xd8a878 }); h.box("woodLight", 1.9, 1.08, 15.2, 3.7, 0.07, 0.72); h.box("wood", 3.4, 0, 16.2, 0.5, 1.08, 1.6, { tint: 0xd8a878 }); h.box("woodLight", 3.4, 1.08, 16.2, 0.72, 0.07, 1.7);
   leanTo(h, -0.2, 4.2, 0, 14.6, 17.6, 2.75, 2.4, h.by(0xc8e0dc, 0xf0c8b0)); h.box("wood", 1.9, 0, 17.45, 3.2, 1.9, 0.3, { tint: 0xc89870 });
-  for (const y of [0.7, 1.15, 1.6]) { h.box("woodLight", 1.9, y, 17.22, 3.1, 0.04, 0.26, { solid: false }); for (let i = 0; i < 11; i++) if (h.k.rand() < 0.8) { const x = 0.55 + i * 0.27, t = h.k.pick([0x2f6a4a, 0x8c4a2a, 0xc8a050, 0x4a6a8a]); const at: [number, number, number] = [h.s * x, y + 0.04, h.s * 17.2]; instead(h.k, () => { h.cyl("enamel", x, y + 0.04, 17.2, 0.035, 0.035, 0.2, 8, { solid: false, tint: t }); h.cyl("enamel", x, y + 0.24, 17.2, 0.014, 0.012, 0.08, 6, { solid: false, tint: t }); }, (g) => { const l = luck(at); spirit(standing(g, at, h.s > 0 ? Math.PI : 0), l, l(0.24, 0.31), 0.037); }); } }
+  for (const y of [0.7, 1.15, 1.6]) { h.box("woodLight", 1.9, y, 17.22, 3.1, 0.04, 0.26, { solid: false }); for (let i = 0; i < 11; i++) if (h.k.rand() < 0.8) { const x = 0.55 + i * 0.27, t = h.k.pick([0x2f6a4a, 0x8c4a2a, 0xc8a050, 0x4a6a8a]); const at: [number, number, number] = [h.s * x, y + 0.04, h.s * 17.2]; instead(h.k, () => { h.cyl("enamel", x, y + 0.04, 17.2, 0.035, 0.035, 0.2, 8, { solid: false, tint: t }); h.cyl("enamel", x, y + 0.24, 17.2, 0.014, 0.012, 0.08, 6, { solid: false, tint: t }); }, (g) => { const l = luck(at); loose(g, bottled(t), (g) => spirit(standing(g, at, h.s > 0 ? Math.PI : 0), l, l(0.24, 0.31), 0.037)); }); } }
   h.sign("tejados", 1.0, 1.15, 17.62, 0, 1); h.sign("slipper", 2.1, 1.2, 17.62, 0, 0.9); for (const [x, y, a] of [[3.0, 0, 0.1], [3.0, 0.27, 0.3], [2.3, 0, -0.2]] as const) h.prop("plastic_crate_02", x, y, 17.95, a);
   pendant(h, 1.0, 2.5, 15.4, 0.35, 14); pendant(h, 3.0, 2.4, 15.4, 0.3, 14);
   for (const x of [0.7, 1.7, 2.7]) { h.cyl("enamel", x, 0, 14.5, 0.17, 0.03, 0.05, 12, { solid: false, tint: IRON }); h.cyl("enamel", x, 0, 14.5, 0.025, 0.025, 0.7, 8, { solid: false, tint: IRON }); h.cyl("wood", x, 0.7, 14.5, 0.18, 0.18, 0.06, 14, { solid: false, tint: 0xb85a40 }); }
@@ -483,7 +489,7 @@ function bar(h: Half) {
   planter(h, -4.8, 0, 17.4, 0.6, 2.4, 0xd8506a); planter(h, 0.4, 0, 11.6, 2.6, 0.6); tub(h, 5.3, 0, 9.7, 0.34, 0xe8b04a, 1.3); tub(h, 1.6, 0, 9.6, 0.3); tub(h, -5.2, 0, 14.9, 0.3, 0xc06fb8);
   bulbs(h, [-5.8, 2.7, 18.8], [2.5, 3.3, 9.05], 14, 0.45); bulbs(h, [5.8, 2.7, 18.8], [-2.5, 3.3, 9.05], 14, 0.45, 5);
   for (const x of [-5.8, 5.8]) h.cyl("enamel", x, 0, 18.8, 0.035, 0.03, 2.8, 8, { tint: IRON });
-  if (N) h.prop("boombox", 2.6, 1.15, 15.2, 2.9); else h.prop("jug_01", 2.8, 1.15, 15.2, 0.4);
+  if (N) h.prop("boombox", 2.6, 1.15, 15.2, 2.9); else h.ware("jug_01", 2.8, 1.15, 15.2, 0.4);
   h.sign("tejados", -4.38, 1.4, 12.3, Math.PI / 2, 1.3);
 }
 
@@ -541,7 +547,7 @@ function laundromat(h: Half) {
   const k = h.k, y = ST;
   h.slab("panel", -4, 5.7, -3.36, -3.3, 22.3, 36.7, { bevel: 0, tint: 0xf0f0ec });
   h.slab("whiteTile", -1.4, 3.0, y, y + 0.1, 28.9, 30.5, { bevel: 0.01 }); for (let i = 0; i < 6; i++) { washer(h, -1.0 + i * 0.73, y + 0.1, 29.33, -1, k.rand() < 0.4); washer(h, -1.0 + i * 0.73, y + 0.1, 30.05, 1, k.rand() < 0.4); }
-  h.box("enamel", 0.82, y + 1.12, 29.69, 4.4, 0.05, 1.42, { tint: 0xb8c8c8 }); h.prop("wicker_basket_01", 2.2, y + 1.17, 29.6, 0.4); h.prop("wicker_basket_01", -0.6, y + 1.17, 29.8, 1.4);
+  h.box("enamel", 0.82, y + 1.12, 29.69, 4.4, 0.05, 1.42, { tint: 0xb8c8c8 }); h.ware("wicker_basket_01", 2.2, y + 1.17, 29.6, 0.4); h.ware("wicker_basket_01", -0.6, y + 1.17, 29.8, 1.4);
   for (const z of [24.2, 24.95, 25.7]) { h.box("enamel", -3.62, y, z, 0.72, 2.0, 0.72, { tint: 0xe0e4e0 }); for (const q of [0.5, 1.45]) { h.cyl("zinc", -3.25, y + q, z, 0.27, 0.27, 0.03, 20, { roll: -Math.PI / 2, solid: false }); h.cyl("pane", -3.235, y + q, z, 0.22, 0.22, 0.03, 18, { roll: -Math.PI / 2, solid: false }); } }
   h.prop("painted_wooden_bench", 4.9, y, 30.2, Math.PI / 2); h.prop("painted_wooden_bench", -3.5, y, 32.2, Math.PI / 2); h.prop("plastic_monobloc_chair_01", -3.2, y, 28.2, 1.3);
   h.box("wood", 4.2, y, 24.3, 1.8, 0.9, 0.8, { tint: 0xd8c0a0 }); h.drape([3.4, y + 0.98, 24.0], [4.2, y + 0.98, 24.0], [4.2, y + 0.95, 24.6], [3.4, y + 0.95, 24.6], 0.0, [0xe9a6a0]);
@@ -557,9 +563,9 @@ function flat(h: Half, kitchen: Paint, living: Paint) {
   for (const x of [-2.2, 4.3]) for (const z of [29.6, 29.8]) { for (const e of [-1, 1]) h.box("wood", x + e * 0.8, 0, z, 0.12, 2.2, 0.05, { solid: false, tint: 0xe8ded0 }); h.box("wood", x, 2.15, z, 1.72, 0.13, 0.05, { solid: false, tint: 0xe8ded0 }); }
   // kitchen
   h.prop("electric_stove", 0.6, 0, 30.12, 0); for (const [x, w] of [[1.5, 1.2], [2.65, 1.0]] as const) { h.box("wood", x, 0, 30.1, w, 0.86, 0.6, { tint: h.by(0x9fb8a8, 0xe0c890) }); h.box("granite", x, 0.86, 30.1, w + 0.04, 0.05, 0.66); for (const e of [-0.24, 0.24]) h.box("wood", x + e * w, 0.1, 30.41, w * 0.44, 0.68, 0.02, { solid: false, tint: h.by(0xb4ccbc, 0xf0dca8) }); }
-  h.box("wood", 1.9, 1.55, 29.95, 2.2, 0.7, 0.34, { tint: h.by(0x9fb8a8, 0xe0c890) }); h.prop("jug_01", 2.6, 0.91, 30.1, 1); h.cyl("zinc", 0.6, 0.87, 30.1, 0.13, 0.15, 0.16, 14, { solid: false });
+  h.box("wood", 1.9, 1.55, 29.95, 2.2, 0.7, 0.34, { tint: h.by(0x9fb8a8, 0xe0c890) }); h.ware("jug_01", 2.6, 0.91, 30.1, 1); h.cyl("zinc", 0.6, 0.87, 30.1, 0.13, 0.15, 0.16, 14, { solid: false });
   h.slab("whiteTile", 0.2, 3.2, 0.9, 1.5, 29.785, 29.8, { solid: false, bevel: 0 });
-  h.prop("wooden_table_02", 0.2, 0, 33.6, 0.1); h.prop("plastic_monobloc_chair_01", 0.3, 0, 34.5, Math.PI + 0.3); h.prop("plastic_monobloc_chair_01", -0.6, 0, 32.9, 0.6); h.prop("jug_01", 0.35, 0.8, 33.6, 0.3); pendant(h, 0.2, 2.68, 33.6, 0.6, 20, h.by(0x4a7a70, 0xc86a3c));
+  h.prop("wooden_table_02", 0.2, 0, 33.6, 0.1); h.prop("plastic_monobloc_chair_01", 0.3, 0, 34.5, Math.PI + 0.3); h.prop("plastic_monobloc_chair_01", -0.6, 0, 32.9, 0.6); h.ware("jug_01", 0.35, 0.8, 33.6, 0.3); pendant(h, 0.2, 2.68, 33.6, 0.6, 20, h.by(0x4a7a70, 0xc86a3c));
   h.prop("painted_wooden_cabinet", 5.35, 0, 34.8, -Math.PI / 2); h.prop("steel_frame_shelves_01", -3.65, 0, 32.4, Math.PI / 2);
   // sitting room
   h.prop("sofa_02", 1.6, 0, 26.2, 0); h.box("cloth", 1.4, 0.0, 27.4, 3.4, 0.018, 2.4, { solid: false, bevel: 0, tint: h.by(0xa04a3a, 0x3f6a78) }); h.box("cloth", 1.4, 0.012, 27.4, 3.0, 0.012, 2.0, { solid: false, bevel: 0, tint: h.by(0xd8a868, 0xc8b088) });
@@ -597,7 +603,7 @@ function eastRoofs(h: Half) {
 function garden(h: Half) {
   planter(h, 14.2, 0, 40.0, 3.0, 0.7, 0xd8506a); planter(h, 21.6, 0, 43.4, 0.8, 3.0, 0xe8b04a); planter(h, 15.0, 0, 45.4, 2.6, 0.7);
   leanTo(h, 23.6, 20.8, 0, 34.6, 38.0, 2.4, 1.9, 0xc8dcd8); h.box("wood", 23.2, 0, 36.2, 0.6, 0.8, 2.6); for (let i = 0; i < 5; i++) tub(h, 23.2, 0.8, 35.2 + i * 0.5, 0.13, i % 2 ? 0xd8506a : undefined);
-  h.prop("garden_gnome", 14.6, 0, 39.2, 0.9); h.prop("watering_can_metal_01", 20.8, 0, 42.6, 2.0); tub(h, 12.2, 0, 41.4, 0.36, 0xc06fb8, 1.4); tub(h, 12.0, 0, 46.4, 0.32, undefined, 1.2); tub(h, 22.9, 0, 47.8, 0.36, 0xe8b04a, 1.5);
+  h.ware("garden_gnome", 14.6, 0, 39.2, 0.9); h.ware("watering_can_metal_01", 20.8, 0, 42.6, 2.0); tub(h, 12.2, 0, 41.4, 0.36, 0xc06fb8, 1.4); tub(h, 12.0, 0, 46.4, 0.32, undefined, 1.2); tub(h, 22.9, 0, 47.8, 0.36, 0xe8b04a, 1.5);
   h.prop("plastic_monobloc_chair_01", 21.9, 0, 39.8, 2.4); h.prop("wooden_ladder", 17.0, 0, 48.9, 0.2);
 }
 function party(h: Half) {
@@ -624,7 +630,7 @@ function corner(h: Half, p: Paint) {
     h.wall(m, "x", -4.975, X0 + 0.3, I - 0.05, y0, y1, 0.05, [{ at: 14.5, w: 1.5, h: m === "whiteTile" ? 1.3 : 1.0 }], { tint: t });
   }
   h.box("wood", 15.1, ST, 1.0, 0.6, 1.05, 3.2, { tint: 0xb87850 }); h.box("granite", 15.1, ST + 1.05, 1.0, 0.76, 0.06, 3.4); h.prop("CoffeeCart_01", 16.9, ST, 1.4, -Math.PI / 2); for (const y of [1.35, 1.8]) { h.box("woodLight", 17.3, ST + y, 1.6, 0.26, 0.04, 3.4, { solid: false }); for (let i = 0; i < 9; i++) if (k.rand() < 0.8) h.cyl("enamel", 17.28, ST + y + 0.04, 0.2 + i * 0.34, 0.06, 0.07, k.rand(0.1, 0.22), 8, { solid: false, tint: k.pick([0xf0e8d8, 0xc87850, 0x4a7a70]) }); }
-  for (const [x, z] of [[12.7, -0.6], [16.4, -3.2]] as const) { h.cyl("enamel", x, ST, z, 0.24, 0.04, 0.05, 14, { tint: IRON }); h.cyl("enamel", x, ST, z, 0.03, 0.03, 0.74, 8, { tint: IRON }); h.cyl("granite", x, ST + 0.74, z, 0.4, 0.4, 0.04, 22); h.prop("plastic_monobloc_chair_01", x, ST, z + 0.75, Math.PI); h.prop("jug_01", x + 0.1, ST + 0.78, z, 1); }
+  for (const [x, z] of [[12.7, -0.6], [16.4, -3.2]] as const) { h.cyl("enamel", x, ST, z, 0.24, 0.04, 0.05, 14, { tint: IRON }); h.cyl("enamel", x, ST, z, 0.03, 0.03, 0.74, 8, { tint: IRON }); h.cyl("granite", x, ST + 0.74, z, 0.4, 0.4, 0.04, 22); h.prop("plastic_monobloc_chair_01", x, ST, z + 0.75, Math.PI); h.ware("jug_01", x + 0.1, ST + 0.78, z, 1); }
   for (const z of [-0.1, 1.9]) pendant(h, 15.1, C - 0.05, z, 0.5, 15, h.by(0x3f6a60, 0xb8543c)); pendant(h, 13.0, C - 0.05, -3.2, 0.5, 14);
   h.sign(N ? "nobody" : "pigeons", 14.0, ST + 1.95, 3.93, Math.PI, 0.9);
   on(west, "enamel", -0.55, ST + 2.72, 0.08, 4.3, 0.84, 0.16, { tint: 0x3a3a3e }); { const q = spot(west, -0.55, ST + 3.12, 0.17); h.sign("cafe", ...q, -Math.PI / 2); } wallLamp(h, "x-", X0, 0.9, ST + 2.5, 18);
@@ -637,7 +643,7 @@ function corner(h: Half, p: Paint) {
   fireStairs(h, 19.9, 0, -0.15, "z-", 1.45, 3.32, Y); for (const y of [0.92, 0.5]) { h.slab("enamel", 19.0, 19.04, Y + y, Y + y + 0.04, -7, -3.5, { bevel: 0, tint: IRON }); h.slab("enamel", 20.7, 23.7, Y + y, Y + y + 0.04, -3.52, -3.48, { bevel: 0, tint: IRON }); } for (const [x, z] of [[19.02, -6.9], [19.02, -5.2], [19.02, -3.5], [20.72, -3.5], [22.2, -3.5], [23.66, -3.5]] as const) h.box("enamel", x, Y, z, 0.04, 0.95, 0.04, { solid: false, bevel: 0, tint: IRON });
   hut(h, 14.4, 16.9, 0, 4.4, 7.0, 2.5, p, { side: "z-", at: 15.6 }, false); aerial(h, 15.4, 2.64, 6.2, 3.4, 1.9); chimney(h, 23.1, 0, 8.6, 1.9); chimney(h, 12.0, 0, -4.2, 1.7, 0.7, 1.1, p); vent(h, 17.8, 0, 9.4); vent(h, 13.2, 0, 7.6, 0.6); skylight(h, 14.2, 0, -1.2, 1.8, 2.4); planter(h, 19.2, 0, 11.4, 2.6, 0.6, 0xd8506a); dish(h, 22.9, 0, 11.6, 2.0);
   if (N) { pigeonLoft(h, 20.4, 0, 4.6); h.sign("pigeons", 15.0, 1.6, 4.385, Math.PI, 1); h.prop("concrete_cat_statue", 18.6, 0, 3.6, 0.4); for (let i = 0; i < 7; i++) pigeon(h, k.rand(18.6, 22), 0, k.rand(1.4, 3.4), k.rand(0, 6)); laundry(h, [17.0, 2.35, 8.6], [23.8, 2.3, 8.2]); }
-  else { for (const z of [2.4, 5.0]) { for (const x of [18.2, 23.7]) { h.box("wood", x, 0, z, 0.09, 2.3, 0.09); h.box("wood", x, 2.2, z, 0.09, 0.07, 0.7, { solid: false }); } laundry(h, [18.2, 2.22, z], [23.7, 2.22, z]); laundry(h, [18.2, 2.22, z + 0.33], [23.7, 2.22, z + 0.33], 0.22, 1.8); } h.prop("wicker_basket_01", 20.6, 0, 3.7, 0.5); }
+  else { for (const z of [2.4, 5.0]) { for (const x of [18.2, 23.7]) { h.box("wood", x, 0, z, 0.09, 2.3, 0.09); h.box("wood", x, 2.2, z, 0.09, 0.07, 0.7, { solid: false }); } laundry(h, [18.2, 2.22, z], [23.7, 2.22, z]); laundry(h, [18.2, 2.22, z + 0.33], [23.7, 2.22, z + 0.33], 0.22, 1.8); } h.ware("wicker_basket_01", 20.6, 0, 3.7, 0.5); }
 }
 
 // ---------------------------------------------------------------- streets
@@ -716,13 +722,13 @@ function hotel(k: Kit) {
   // front desk, back to back with the bar
   k.box("wood", 0, 0, 0.75, 3.8, 1.08, 0.5, { tint: 0xc07850 }); k.box("granite", 0, 1.08, 0.75, 4.0, 0.06, 0.72); k.box("wood", 0, 0, -0.75, 3.8, 1.08, 0.5, { tint: 0xc07850 }); k.box("granite", 0, 1.08, -0.75, 4.0, 0.06, 0.72); k.box("wood", 0, 0, 0, 4.2, 2.94, 0.3, { tint: 0xa86848 });
   for (const s of [-1, 1]) { for (const y of [1.4, 1.75, 2.1]) { k.box("woodLight", 0, y, s * 0.2, 3.4, 0.03, 0.14, { solid: false }); for (let i = 0; i < 12; i++) if (k.rand() < 0.75) { if (s > 0) { k.box("zinc", -1.55 + i * 0.28, y + 0.12, 0.17, 0.03, 0.12, 0.02, { solid: false, bevel: 0 }); k.box("cloth", -1.55 + i * 0.28, y + 0.05, 0.18, 0.05, 0.08, 0.015, { solid: false, bevel: 0, tint: 0xc85a6a }); } else k.cyl("enamel", -1.55 + i * 0.28, y + 0.03, -0.21, 0.035, 0.03, 0.22, 7, { solid: false, tint: k.pick([0x2f6a4a, 0x8c4a2a, 0xc8a050]) }); } } k.lamp([0, 2.3, s * 0.9], 0xffb080, 12, 6); }
-  k.prop("brass_vase_03", 1.5, 1.14, 0.75, 0); k.cyl("zinc", -0.6, 1.14, 0.8, 0.09, 0.02, 0.06, 12, { solid: false, tint: 0xe8c870 }); k.box("cloth", 0.3, 1.14, 0.78, 0.42, 0.04, 0.3, { solid: false, tint: 0x7a2f3a });
+  ware(k, "brass_vase_03", 1.5, 1.14, 0.75, 0); k.cyl("zinc", -0.6, 1.14, 0.8, 0.09, 0.02, 0.06, 12, { solid: false, tint: 0xe8c870 }); k.box("cloth", 0.3, 1.14, 0.78, 0.42, 0.04, 0.3, { solid: false, tint: 0x7a2f3a });
   // roof with the sign and a paddling pool
   const top = H[0]; roof(top, { x0: -6, x1: 6, z0: -9, z1: 9, y: RY, paint: P, ph: 0.65, gaps: [{ side: "z1", at: -5.2, w: 1.45 }, { side: "z0", at: 5.2, w: 1.45 }, { side: "z1", at: 2.5, w: 2.6 }, { side: "z0", at: -2.5, w: 2.6 }] }); for (const h of H) takeoff(h, 1.3, 3.7, RY, 8.8, 8.94);
   neon(k, "PALOMA", 0, RY + 1.35, 0, 1.05, 0.42);
   for (let i = 0; i < 7; i++) { const x = -4.5 + i * 1.5; k.box("enamel", x, RY, -0.02, 0.1, 3.5, 0.1, { tint: 0x4a3f3c }); } for (const y of [1.2, 2.35, 3.45]) k.box("enamel", 0, RY + y, 0, 9.2, 0.07, 0.06, { solid: false, tint: 0x4a3f3c });
   for (const s of [-1, 1]) for (const x of [-4.5, 0, 4.5]) k.box("enamel", x, RY + 0.95, s * 0.95, 0.06, 0.06, 2.6, { pitch: s * 0.8, solid: false, bevel: 0, tint: 0x4a3f3c });
-  k.cyl("enamel", 4.2, RY, 4.8, 1.15, 1.2, 0.34, 26, { tint: 0x6ab4c8, caps: false }); k.cyl("enamel", 4.2, RY, 4.8, 1.12, 1.12, 0.03, 26, { solid: false, tint: 0x8accd8 }); k.cyl("water", 4.2, RY + 0.22, 4.8, 1.12, 1.12, 0.03, 26, { solid: false }); k.prop("rubber_duck_toy", 4.5, RY + 0.2, 4.5, 0.6, 1.3); k.prop("plastic_monobloc_chair_01", 4.9, RY, 6.5, -2.4);
+  basin(k, "enamel", [4.2, RY, 4.8], [[1.15, 0], [1.2, 0.34], [1.15, 0.34], [1.11, 0.025], [0, 0.025]], 26, 0x6ab4c8); k.cyl("enamel", 4.2, RY, 4.8, 1.12, 1.12, 0.03, 26, { solid: false, tint: 0x8accd8 }); k.cyl("water", 4.2, RY + 0.22, 4.8, 1.12, 1.12, 0.03, 26, { solid: false }); ware(k, "rubber_duck_toy", 4.5, RY + 0.2, 4.5, 0.6, 1.3); k.prop("plastic_monobloc_chair_01", 4.9, RY, 6.5, -2.4);
   for (const h of H) { hut(h, -3.0, -0.6, RY, 3.0, 5.4, 2.4, P, { side: "x-", at: 4.2 }, false); vent(h, 4.9, RY, 2.4); vent(h, 5.0, RY, 1.6, 0.55); chimney(h, -5.0, RY, 2.2, 1.7, 0.7, 1.1, P); aerial(h, -1.2, RY + 2.54, 4.6, 2.6, h.by(0.5, 1.9)); aircon(h, 5.1, RY + 0.1, 7.8, -Math.PI / 2); }
   skylight(H[1], 2.4, RY, 5.2, 2.0, 1.6);
 }
@@ -731,7 +737,7 @@ function lobby(h: Half, win: number[], doors: Opening[]) {
   skirting(h, "z", -5.68, -8.7, 8.7, 0, [], 0x7a4a38); skirting(h, "x", 8.68, -5.7, 5.7, 0, [[2.2, 3.8]], 0x7a4a38);
   for (const x of [-3.7, 3.7]) { h.cyl(TRIM, x, 0, 3.6, 0.24, 0.21, 2.94, 18, { tint: STONE }); h.box(TRIM, x, 0, 3.6, 0.6, 0.18, 0.6, { tint: STONE }); h.box(TRIM, x, 2.74, 3.6, 0.62, 0.2, 0.62, { tint: STONE }); }
   h.box("cloth", 0.2, 0, 5.4, 4.0, 0.016, 3.0, { solid: false, bevel: 0, tint: 0x7a2f3a }); h.box("cloth", 0.2, 0.01, 5.4, 3.5, 0.012, 2.5, { solid: false, bevel: 0, tint: 0xc8a070 });
-  h.prop("sofa_02", -0.4, 0, 6.9, Math.PI); h.prop("wooden_table_02", -0.4, 0, 5.0, 0); h.prop("antique_ceramic_vase_01", -0.4, 0.81, 5.0, 0); h.prop("potted_plant_02", -5.1, 0, 8.1, 0.4); h.prop("potted_plant_02", 5.1, 0, 4.5, 1.7);
+  h.prop("sofa_02", -0.4, 0, 6.9, Math.PI); h.prop("wooden_table_02", -0.4, 0, 5.0, 0); h.ware("antique_ceramic_vase_01", -0.4, 0.81, 5.0, 0); h.prop("potted_plant_02", -5.1, 0, 8.1, 0.4); h.prop("potted_plant_02", 5.1, 0, 4.5, 1.7);
   pendant(h, 0, 2.94, 5.2, 0.35, 26, 0xc8a050); pendant(h, 3.8, 2.94, 6.6, 0.3, 14, 0xc8a050); h.lamp([-4.6, 2.2, 2.0], 0xffa878, 10, 6);
 }
 

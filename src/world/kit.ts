@@ -8,7 +8,7 @@ type V3 = [number, number, number];
 type V2 = [number, number];
 
 /** Growable vertex streams for one surface; becomes a single draw call. */
-export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; /** for ground that thins out over other ground: how much of it there is at each corner, 0 to 1, or 2 where it's simply there. On a decal, how strong it is. Shorter than the rest when nothing after it needs one */ fade?: number[]; /** how far each corner can move in the wind or as somebody runs by. On cloth, the metres of it there are to whatever holds it. On leaves, how far up the plant, for one that's more than a single card. Nothing means it's held, and like `fade` it may be the shorter */ free?: number[] }
+export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; /** for ground that thins out over other ground: how much of it there is at each corner, 0 to 1, or 2 where it's simply there. On a decal, how strong it is. Shorter than the rest when nothing after it needs one */ fade?: number[]; /** how far each corner can move in the wind or as somebody runs by. On cloth, the metres of it there are to whatever holds it. On leaves, how far up the plant, for one that's more than a single card. Nothing means it's held, and like `fade` it may be the shorter */ free?: number[]; /** which piece of which sign a corner is part of, see `piecemeal` in parts/hand.ts. Nothing means none, and it may be the shorter too */ piece?: number[] }
 
 export interface PropPlacement { id: PropId; pos: V3; yaw: number; scale: number }
 
@@ -22,6 +22,7 @@ export interface Bell {
   /** 1 for one as big as a person. Less swings further */ weight: number; /** as far as it leans, in radians. 0 for one that can't */ most: number; /** radians a second it rocks at, or null for a pendulum's own time */ beat: number | null;
   /** it's rubber, so it squashes and springs back as it rocks. 0 or nothing for metal */ squash?: number;
   /** when it rings, rings spread over the still water round it, this many metres out */ ripples?: number;
+  /** how far what's solid stands out in front of it, in metres, and it still feels the hit */ under?: number;
   /** its own shape, for one that isn't round. Then that's what gets hit, and not its outline */ hull?: { pos: number[]; idx: number[] };
   /** where the clapper hangs from, and how long it is */ clapper: { pivot: V3; long: number } | null;
   /** what's drawn, as it hangs still */ drawn: { body: Map<SurfaceId, Batch>; clapper: Map<SurfaceId, Batch> };
@@ -33,7 +34,7 @@ export interface Wire { holds: number[] }
 export interface Strung { wire: Wire; from: number; to: number; way: V3 }
 /** Something light that hangs from its pivot, or stands on it like an aerial, and swings when it's hit: a lamp on its flex, a shop sign, a planet on its axle. It's a bell that's drawn together with all the others like it, and met just where it's drawn. `src/world/parts/hung.ts` makes them. */
 export interface Hung extends Omit<Bell, "toll"> {
-  toll: Toll | null; sway: { /** it stirs when somebody runs by */ light: boolean; /** how fast it dies down, where a bell is 0.32 */ dies: number; /** how loosely it turns about its pivot, from 1 up */ twist: number; /** it's a flat, nailed down along its foot: the top gives and the foot stays, and it never turns. A mark stays on it, since it moves so little */ nailed: boolean; /** it's a boat: the rings from a bell rock it, and so does whoever jumps on */ afloat?: boolean }; /** a round into it thuds instead of ringing */ soft?: boolean;
+  toll: Toll | null; sway: { /** it stirs when somebody runs by */ light: boolean; /** how fast it dies down, where a bell is 0.32 */ dies: number; /** how loosely it turns about its pivot, from 1 up */ twist: number; /** it's a flat, nailed down along its foot: the top gives and the foot stays, and it never turns. A mark stays on it, since it moves so little */ nailed: boolean; /** it's a door: it only goes round its hinge, and `yoke` is the way it lies from there. This is how it creaks, for whoever ran by it and nobody else */ hinge?: Cry; /** it's flat, across `yoke`, and rocks along itself however it's hit, so its face never leaves the light it stands in */ rocks?: boolean; /** whole turns a hit winds it up by, which it then makes, slow at first and slow at the end. Under 0 it goes round the other way */ spins?: number; /** what runs on the same clockwork: a hit on one sets them all turning */ train?: string; /** it's a boat: the rings from a bell rock it, and so does whoever jumps on */ afloat?: boolean }; /** a round into it thuds instead of ringing */ soft?: boolean;
   /** what it sounds like when it's hit, over the knock itself, for one that isn't a bell */ cry: Cry | null;
   /** something solid it hangs from that never moves, as an outline round an upright axis. A knock on that sets it going too */ mount: { at: V3; outline: V2[] } | null;
   /** the cable it hangs from, or is a part of */ strung: Strung | null; /** where people can stand on it: the middle of the top, and half its size along x and z. While somebody does it hardly moves, since what holds them up never does */ seat: { at: V3; half: V2 } | null;
@@ -41,12 +42,12 @@ export interface Hung extends Omit<Bell, "toll"> {
 
 /**
  * How one part of a machine moves once it has been set going. All of it follows from the seconds since, so it can be put at any moment without playing up to it.
- * `spin` goes round `by` whole turns, quick at first. `sway` leans `by` radians, away from whatever hit it, and rocks back to rest `times` over. `drop` is something that hangs, stowed out of sight until it falls the last `by` metres to where it was built.
+ * `spin` goes round `by` whole turns, quick at first. `sway` leans `by` radians, away from whatever hit it, and rocks back to rest `times` over. `drop` is something that hangs, stowed out of sight until it falls the last `by` metres to where it was built. `fall` goes flat about its hinge, away from whatever hit it, lies there, and pops back up at the end.
  * `turn` goes round `by` times, and ends as it began if that's a whole number. `slide` moves on by `by` metres `times` over, for a belt that looks the same one slat on. `shift` goes `by` metres and stays there, like what lies on the belt. `ride` goes `by` metres along a line, bends and all. `press` goes in by `by` metres and comes back out. `snap` turns by `by` in a twentieth of a second, stays there, and eases open again, like the stick of a clapperboard. `run` is only there while the machine runs, and grows from its pivot.
  */
-export interface Part { move: "turn" | "snap" | "slide" | "shift" | "ride" | "press" | "run" | "spin" | "sway" | "drop"; /** the line it rides along, from how far along, and how far the belt under it goes. A line that ends where it began goes round and round */ way?: { line: V3[]; from: number; belt: number }; pivot: V3; axis: V3; by: number; times: number; /** seconds before it starts, and how long it takes */ wait: number; secs: number; drawn: Map<SurfaceId, Batch>; /** for a `drop`, which of the kit's `hung` it is */ hung?: number }
+export interface Part { move: "turn" | "snap" | "slide" | "shift" | "ride" | "press" | "run" | "spin" | "sway" | "drop" | "fall"; /** the line it rides along, from how far along, and how far the belt under it goes. A line that ends where it began goes round and round */ way?: { line: V3[]; from: number; belt: number }; pivot: V3; axis: V3; by: number; times: number; /** seconds before it starts, and how long it takes */ wait: number; secs: number; drawn: Map<SurfaceId, Batch>; /** for a `drop`, which of the kit's `hung` it is */ hung?: number }
 /** Something with a switch: a hit on its switch, or on any of it when it has none, sets it going for a while. */
-export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | "slate_clap" | "flap_creak" | "coin_spill" | "hydrant" | "wire_zap" | null; /** what's heard for as long as it runs */ hum: "belt_run" | null; /** it runs outward from where it was hit, this many metres a second, and a blast sets it off too. Whatever opens on the way clicks, and lets out dust of this colour */ spread?: { speed: number; dust: number }; /** how far behind whatever stops the bullet it may be, in metres, and still feel it */ under?: number; /** a knock on any of these sets it going, by their place in the kit's `hung`, and nothing else does */ bells?: number[]; /** it's live, and spits sparks where it's hit */ sparks?: boolean; /** the shape that has to be hit, when it isn't the parts themselves */ hull?: { pos: number[]; idx: number[] }; /** what comes out of it while it runs, from where and which way */ spills?: { what: "coins" | "water" | /** in two coughs, and then for a while */ "snow"; at: V3; way: V3 } }
+export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | "slate_clap" | "clock_race" | "flap_creak" | "coin_spill" | "hydrant" | "wire_zap" | "steam_hiss" | "hit_wood" | null; /** what's heard for as long as it runs */ hum: "belt_run" | null; /** it runs outward from where it was hit, this many metres a second, and a blast sets it off too. Whatever opens on the way clicks, and lets out dust of this colour */ spread?: { speed: number; dust: number }; /** how far behind whatever stops the bullet it may be, in metres, and still feel it */ under?: number; /** a knock on any of these sets it going, by their place in the kit's `hung`, and nothing else does */ bells?: number[]; /** it's live, and spits sparks where it's hit */ sparks?: boolean; /** it's full of steam, which hisses out in a thin jet wherever it's hit, for as long as it runs */ steam?: boolean; /** the shape that has to be hit, when it isn't the parts themselves */ hull?: { pos: number[]; idx: number[] }; /** what comes out of it while it runs, from where and which way */ spills?: { what: "coins" | "water" | /** in two coughs, and then for a while */ "snow"; at: V3; way: V3 } }
 
 /** Something that stands behind a pane and can be knocked over: a can on a shelf. */
 export interface Good {
@@ -72,8 +73,9 @@ export interface LooseKind {
   /** cut glass, that flashes in these colours as it falls */ glints?: readonly number[];
   /** what stays lying where it lands: a low heap, or the thing itself after a hop or two. Nothing unless told otherwise */ leaves?: "heap" | "whole";
   /** how near another of its sort has to be, in metres, to come along when one goes. Those that do also mind somebody landing hard close by */ shy?: number;
+  /** it's one piece with every other of its sort that it touches, and when one goes they all do, this many metres a second outward from the hit: the snow on a whole carriage */ runs?: number;
   /** how fast it's thrown up as it's hit, in m/s, for something light: a hat jumps nearly straight up. Only for one that drops */ pops?: number;
-  /** metres a second it's knocked up and away at, for something light on a table: a basket leaves the counter. Left out, it mostly just falls */ flies?: number;
+  /** metres a second it's knocked up and away at, for something light on a table: a basket leaves the counter. For one that slides, how fast it comes out over the edge. Left out, it mostly just falls */ flies?: number;
   /** as it comes off, and as it lands */ off?: Cry; land?: Cry;
 }
 /** Something that comes off when it's shot. It's only a picture: feet, bullets and light go by what's in the soup, whether it's still there or not. */
@@ -141,6 +143,8 @@ export interface Wide {
 }
 
 /** What a map's own file says. Its name and blurb are in the catalogue. */
+/** A level sheet of thin ice that shots crack, from one x and z to another, with its top at `y`. `holes` are where there's water instead: x, z and how far across from the middle. Your map draws the ice and holds people up on it, as with any floor. */
+export interface Ice { x: V2; z: V2; y: number; holes?: [x: number, z: number, r: number][] }
 export interface MapPlan {
   id: string;
   /** which recordings play here, and how sound rings in the open and under cover. The bed's own way of ringing unless told otherwise */
@@ -161,6 +165,8 @@ export interface MapPlan {
   water?: "calm" | "rough";
   /** rain from 0 to 1, and which way the wind carries it in m/s along x and z */
   weather?: { rain: number; wind: V2; /** falling snow from 0 to 1, which wets nothing */ snow?: number };
+  /** ice that cracks where it's shot, and creaks under whoever walks on it */
+  ice?: Ice[];
   /** sounds that come from places in the map, over the flat bed */
   ambience?: Emitter[];
   /** things that sway. Each is built around its own pivot at 0,0,0 and hangs down from there. Dressing only. */
@@ -255,7 +261,7 @@ export class Kit {
       if ("hull" in b && b.hull) each(b.hull.pos, put); drawn([...b.drawn.body.values(), ...b.drawn.clapper.values()]);
     }
     for (const { spills, hull } of this.works.slice(from.works)) { if (hull) each(hull.pos, put); if (spills) { spills.at = put(spills.at); spills.way = turn(spills.way); } }
-    for (const p of this.works.slice(from.works).flatMap((w) => w.parts)) { p.pivot = put(p.pivot); p.axis = turn(p.axis); if (p.way) p.way = { line: p.way.line.map(put), from: p.way.from * g, belt: p.way.belt * g }; if (["slide", "shift", "ride", "press", "drop"].includes(p.move)) p.by *= g; /* in a mirror things turn the other way, but for what goes by the hit */ else if (o.flip && p.move !== "sway") p.by *= -1; drawn(p.drawn.values()); }
+    for (const p of this.works.slice(from.works).flatMap((w) => w.parts)) { p.pivot = put(p.pivot); p.axis = turn(p.axis); if (p.way) p.way = { line: p.way.line.map(put), from: p.way.from * g, belt: p.way.belt * g }; if (["slide", "shift", "ride", "press", "drop"].includes(p.move)) p.by *= g; /* in a mirror things turn the other way, but for what goes by the hit */ else if (o.flip && p.move !== "sway" && p.move !== "fall") p.by *= -1; drawn(p.drawn.values()); }
     for (const p of this.panes.slice(from.panes)) {
       p.at = put(p.at); p.right = turn(p.right); p.up = turn(p.up); p.out = turn(p.out); p.half = [p.half[0] * g, p.half[1] * g]; p.deep *= g; for (const q of p.goods) { q.at = put(q.at); q.up = turn(q.up); q.r *= g; q.high *= g; }
       drawn([...p.drawn.glass.values(), ...p.drawn.behind.values()]);

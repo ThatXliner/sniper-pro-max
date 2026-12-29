@@ -32,10 +32,10 @@ export function instead(k: Kit, was: () => void, now: (g: Kit) => void) { const 
 export const sizes = (k: Kit) => { const was = new Map<SurfaceId, readonly [number, number]>(); for (const [s, b] of k.batches) was.set(s, [b.pos.length / 3, b.idx.length]); return was; };
 /** Closes the gaps where faces went: drops the corners from `v0` on that no triangle from `i0` on still uses. */
 export function squeeze(b: Batch, v0: number, i0: number) {
-  const { pos, nor, col, uv, idx, free } = b, n = pos.length / 3, move = new Int32Array(n - v0).fill(-1); let w = v0;
+  const { pos, nor, col, uv, idx, free, piece } = b, n = pos.length / 3, move = new Int32Array(n - v0).fill(-1); let w = v0;
   for (let i = i0; i < idx.length; i++) move[idx[i]! - v0] = 1;
-  for (let v = v0; v < n; v++) if (move[v - v0]! > 0) { move[v - v0] = w; if (w !== v) { for (let j = 0; j < 3; j++) { pos[w * 3 + j] = pos[v * 3 + j]!; nor[w * 3 + j] = nor[v * 3 + j]!; col[w * 3 + j] = col[v * 3 + j]!; } uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; if (free) free[w] = free[v] ?? 0; } w++; }
-  if (w === n) return; pos.length = nor.length = col.length = w * 3; uv.length = w * 2; if (free && free.length > w) free.length = w; for (let i = i0; i < idx.length; i++) idx[i] = move[idx[i]! - v0]!;
+  for (let v = v0; v < n; v++) if (move[v - v0]! > 0) { move[v - v0] = w; if (w !== v) { for (let j = 0; j < 3; j++) { pos[w * 3 + j] = pos[v * 3 + j]!; nor[w * 3 + j] = nor[v * 3 + j]!; col[w * 3 + j] = col[v * 3 + j]!; } uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; if (free) free[w] = free[v] ?? 0; if (piece) piece[w] = piece[v] ?? 0; } w++; }
+  if (w === n) return; pos.length = nor.length = col.length = w * 3; uv.length = w * 2; if (free && free.length > w) free.length = w; if (piece && piece.length > w) piece.length = w; for (let i = i0; i < idx.length; i++) idx[i] = move[idx[i]! - v0]!;
 }
 /** Builds, then takes away the faces that point the way `hidden` says, for sides that nobody can get to see. The bake keeps them. */
 export function pare(k: Kit, make: () => void, hidden: (x: number, y: number, z: number) => boolean) {
@@ -59,6 +59,16 @@ export function billows(k: Kit, make: () => void, free?: (p: V3) => number, what
 }
 /** Builds, and lets the small cloth things it drew, leaves or paper, float: they lie still until somebody runs by within a couple of metres, slide up to `far` metres out of the way, and come back. */
 export function floating(k: Kit, make: () => void, far = 0.6) { const was = k.batches.get("cloth")?.pos.length ?? 0; make(); const b = k.batches.get("cloth"); if (b && b.pos.length > was) freed(b).fill(-far, was / 3); }
+/** Signs may have this many pieces each. */
+export const PIECES = 1024;
+let signs = 0;
+/**
+ * A sign that dies a piece at a time: the letter that's hit goes first, and the others flicker out after it. Call it once for the sign, then draw each letter through what it returns, under a number of its own from 1 up.
+ * The same number again adds to that piece, for a letter that shows on both sides or the glow behind it. Whatever's drawn some other way stays out of it.
+ */
+export function piecemeal() {
+  const id = ++signs * PIECES; return (k: Kit, n: number, draw: () => void) => { const was = sizes(k); draw(); for (const [s, b] of k.batches) { const from = was.get(s)?.[0] ?? 0, to = b.pos.length / 3; if (from === to) continue; const piece = (b.piece ??= []); while (piece.length < from) piece.push(0); for (let i = from; i < to; i++) piece[i] = id + n; } };
+}
 /** One piece among many like it, cut from its own bit of wood or stone. One in `odd` was put in later and never matched. */
 export function own(k: Kit, l: Luck, make: () => void, by = 0.12, odd = 0) { const f = odd && l.one(odd) ? l.pick([0.55, 1.45, 1.6]) : l(1 - by, 1 + by), w = l(-by, by) * 0.35; stain(k, make, () => [f + w, f, f - w]); }
 /** Green and dark where the damp gets at it: low down and in patches. `y0` is the ground and `high` how far up it creeps. */

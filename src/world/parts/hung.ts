@@ -1,4 +1,4 @@
-import type { Batch, Hung, Kit, Strung, Wire } from "../kit";
+import type { Batch, Cry, Hung, Kit, Strung, Wire } from "../kit";
 import { surfaceOf, type SurfaceId } from "../surfaces";
 import type { V3 } from "./forms";
 import { squeeze } from "./hand";
@@ -9,10 +9,13 @@ export interface Hang {
   /** radians a second it rocks at. What hangs goes by how long it is, and what stands is springy, unless told otherwise */ beat?: number;
   /** which way the bar it hangs from runs, for a sign that only swings to and fro */ yoke?: Hung["yoke"];
   /** it's light enough to stir when somebody runs by */ light?: boolean; /** how fast it dies down: a bell is 0.32, and a thin rod that sings is 0.05 */ dies?: number; /** how loosely it turns about its pivot, from 1 up */ twist?: number;
+  /** whole turns a hit winds it up by, and then it runs down over ten seconds or so. Under 0 for the other way round */ spins?: number; /** a name shared by whatever runs on the same clockwork: hit one and they all go */ train?: string;
   /** what it sounds like when it's hit, over the knock itself, for one that isn't a bell */ cry?: Hung["cry"];
   /** bullets stop on it, or on something plain inside it */ solid?: boolean; /** cloth or rubber, so a round into it thuds and doesn't spark */ soft?: boolean;
   /** something solid it hangs from, which stays where it is but passes a knock on: where the middle of its foot is, and its outline from there up as [radius, height] */ mount?: Hung["mount"];
   /** it's a boat, see `afloat` */ afloat?: boolean; /** the cable it hangs from, as `cable` gives it */ strung?: Strung; /** where people can stand on it */ seat?: Hung["seat"];
+  /** it's a door that stands open: `pivot` is its hinge and it only goes round that, to and fro. This is how it creaks */ hinge?: Cry;
+  /** it's flat and big, and rocks from end to end however it's hit. `yoke` is the way its face looks */ rocks?: boolean;
 }
 /**
  * Something that hangs from `pivot` and swings when it's hit, or stands on it and sways, as an aerial does. `draw` draws it as it hangs still, where it hangs.
@@ -20,10 +23,10 @@ export interface Hang {
  * Gives back its place in `k.hung`, for a machine that starts when it's knocked (see `bells` in machine.ts) and for `loose` things that swing along with it.
  */
 export function hung(k: Kit, pivot: V3, draw: () => void, o: Hang = {}): number {
-  if (k.still) { draw(); return -1; } const body = new Map<SurfaceId, Batch>(); k.apart(body, draw); let lo = Infinity, hi = -Infinity, out = 0.03;
-  for (const { pos } of body.values()) for (let i = 0; i < pos.length; i += 3) { lo = Math.min(lo, pos[i + 1]!); hi = Math.max(hi, pos[i + 1]!); out = Math.max(out, Math.hypot(pos[i]! - pivot[0], pos[i + 2]! - pivot[2])); }
+  if (k.still) { draw(); return -1; } const body = new Map<SurfaceId, Batch>(); k.apart(body, draw); let lo = Infinity, hi = -Infinity, out = 0.03, ux = 0, uz = 0;
+  for (const { pos } of body.values()) for (let i = 0; i < pos.length; i += 3) { lo = Math.min(lo, pos[i + 1]!); hi = Math.max(hi, pos[i + 1]!); ux += pos[i]! - pivot[0]; uz += pos[i + 2]! - pivot[2]; out = Math.max(out, Math.hypot(pos[i]! - pivot[0], pos[i + 2]! - pivot[2])); }
   if (hi < lo) return -1; const stands = o.afloat || (lo + hi) / 2 > pivot[1], foot = stands ? pivot[1] : lo, tall = Math.max(0.05, hi - foot);
-  return k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.yoke ?? null, weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false, afloat: o.afloat }, strung: o.strung ?? null, seat: o.seat ?? null, cry: o.cry ?? null, soft: o.soft, mount: o.mount ?? null }) - 1;
+  return k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.hinge ? [ux / Math.hypot(ux, uz), uz / Math.hypot(ux, uz)] : (o.yoke ?? null), weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false, hinge: o.hinge, rocks: o.rocks, spins: o.spins, train: o.train, afloat: o.afloat }, strung: o.strung ?? null, seat: o.seat ?? null, cry: o.cry ?? null, soft: o.soft, mount: o.mount ?? null }) - 1;
 }
 /**
  * A boat on the water, lying along `yaw`. `p` is its middle, at the water line. It rolls when it's shot, when somebody jumps on or off `deck`, and as the rings from a bell go under it.
