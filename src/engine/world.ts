@@ -8,6 +8,8 @@ import type { MapDef } from "../world/kit";
 import { RAISED, surfaceAlbedo, surfaceOf, type Surface, type SurfaceId } from "../world/surfaces";
 import { propOf, type PropId } from "../world/props";
 import { Belfry } from "./bells";
+import { Fittings } from "./fittings";
+import { Movers } from "./movers";
 import { Collision } from "./collision";
 import { Glazing } from "./panes";
 import { fallsMaterial } from "./falls";
@@ -119,7 +121,7 @@ let shade: THREE.MeshBasicMaterial | null = null;
 /** Leaves cast the shadow of a leaf and not of the card it's on. */
 const leafShade = () => (shade ??= Object.assign(new THREE.MeshBasicMaterial({ alphaMap: surfaceMap("leaves", "arm"), alphaTest: 0.4, colorWrite: false, side: THREE.DoubleSide }), { allowOverride: false }));
 
-export interface World { def: MapDef; group: THREE.Group; collision: Collision; /** where feet can go on it */ nav: Nav; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry; glazing: Glazing }
+export interface World { def: MapDef; group: THREE.Group; collision: Collision; /** where feet can go on it */ nav: Nav; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry; glazing: Glazing; fittings: Fittings }
 
 const propCache = new Map<PropId, Promise<THREE.Mesh[]>>();
 function propMeshes(id: PropId) {
@@ -184,7 +186,8 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
     m.name = id; group.add(m);
   }
   const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
-  const belfry = new Belfry(kit.bells, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)); m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds));
+  const movers = new Movers([...kit.hung.map((h) => h.drawn.body), ...kit.works.flatMap((w) => w.parts.map((p) => p.drawn))], group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id, !!b.fade && !surfaceOf(id).bound)), { decal, airy } = surfaceOf(id); if (decal) m.renderOrder = -1; else if (!airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.frustumCulled = false; return m; });
+  const belfry = new Belfry([...kit.bells, ...kit.hung], movers, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)); m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds));
   const glazing = new Glazing(kit.panes, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id, true)); if (surfaceOf(id).decal) m.renderOrder = -1; m.matrixAutoUpdate = m.frustumCulled = false; return m; });
   const byProp = Map.groupBy(kit.props, (p) => p.id);
   await Promise.all([...byProp].map(async ([id, list]) => {
@@ -225,10 +228,14 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   scene.add(group);
   stage("Waiting on textures"); await texturesReady(); stage("Building the map", "map");
   pipe.setLook(def.look, def.sky.sunColor);
-  const collision = new Collision(kit.soup); furnish(kit, collision, def.bounds, group, surfaceMaterial("winWarm") as THREE.MeshStandardMaterial);
+  const collision = new Collision(kit.soup); const lit = new Set(kit.lights.flatMap((l) => l.corners.map((c) => c.surf))), /* before the windows are taken out of it */ drawn = new Map([...kit.batches].flatMap(([id, { pos, idx }]) => (lit.has(id) ? [[id, { pos, idx }] as const] : []))), rooms = furnish(kit, collision, def.bounds, group, surfaceMaterial("winWarm") as THREE.MeshStandardMaterial), behind = Map.groupBy(rooms?.from.map((f, i) => ({ ...f, i })) ?? [], (f) => f.surf), homes = new Map([...behind].map(([id, all]) => [id, new Map(all.map((f) => [f.v, f.i]))]));
+  const fittings = new Fittings({ lights: kit.lights, works: kit.works, batches: drawn, hung: kit.hung.map((h) => h.drawn.body) }, movers, kit.hung.length, (on, id, list) => {
+    if (on >= 0) { const { geo, first, rest } = movers.shape(on, id); return [{ geo, rest, list: list.map((v) => v + first) }]; } const room = homes.get(id), inside = room ? list.flatMap((v) => room.get(v) ?? []) : [], { pos } = kit.batches.get(id)!;
+    return [{ geo: (group.getObjectByName(id) as THREE.Mesh).geometry, rest: pos, list }, ...(inside.length ? [{ geo: rooms!.geo, rest: rooms!.geo.getAttribute("position").array, list: inside }] : [])];
+  });
   const shade = () => pipe.shadows.renderStatic(scene, bounds); await ready(pipe.renderer, rehearse(pipe.renderer, shade)); shade();
   setRoom(await room); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   await swap({ group, sky: hdr, light });
   const nav = (await floor)(collision);
-  return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing };
+  return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing, fittings };
 }

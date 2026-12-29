@@ -2,6 +2,7 @@
 import type { Kit } from "../../kit";
 import { barrier, beam, mix, on, paint, pole, solid, spot, step, unseen, type Dir, type Face, type Paint, type V2, type V3 } from "../../parts/forms";
 import { instead, luck, near, seen } from "../../parts/hand";
+import { hung } from "../../parts/hung";
 import { rgb, unit, cross } from "../../parts/mesh";
 import { landing, takeoff } from "../../parts/ways";
 import type { SurfaceId } from "../../surfaces";
@@ -13,13 +14,15 @@ const HEMP = rgb(0x8a6a44);
 export type Glow = "warm" | "cool";
 const PAPER: Record<Glow, readonly SurfaceId[]> = { warm: ["winDim", "winWarm", "winDim"], cool: ["winBlue", "winBlue", "winWarm"] }, LIGHT = { warm: 0xffa058, cool: 0xa8c4ff };
 
+/** Paper weighs nothing, and the air soon stops it. */
+const PAPERY = { light: true, weight: 0.35, most: 0.9, dies: 0.5 } as const;
 /** A round paper lantern hanging from `p`, `r` across the middle to its side. `light` puts a real lamp in it. */
 export function lantern(k: Kit, p: V3, r = 0.24, glow: Glow = "warm", light = 0) {
-  instead(k, () => oldLantern(k, p, r, glow, light), (g) => {
+  instead(k, () => oldLantern(k, p, r, glow, light), (g) => hung(g, p, () => {
     const l = luck(p, 1), slim = l(), h = r * (slim < 0.2 ? 2.7 : slim < 0.35 ? 1.75 : 2.15), y = p[1] - 0.07, big = r >= 0.28, out = !light && !big && l.one(16), lean = big ? 0 : l(-0.09, 0.09);
     paper(g, { p: [p[0], y, p[2]], r: slim < 0.2 ? r * 0.88 : r, h, neck: slim < 0.2 ? 0.3 : 0.44, hoops: big ? 6 : light ? 4 : 3, seg: big ? 11 : light ? 9 : 8, dye: dye(l, glow === "cool"), lit: out ? 0 : l(0.85, 1.1), lean, word: big ? l.pick([0, 1, 2, 4]) : undefined });
     cord(g, [p[0], y - 0.01, p[2]], [p[0], p[1] + 0.015, p[2]]); if (big || l.one(3)) { const x = p[0] + Math.sin(lean) * h, b = y - h; cord(g, [x, b - 0.05, p[2]], [x, b, p[2]]); g.cyl("cloth", x, b - 0.05 - r * 0.45, p[2], r * 0.1, r * 0.04, r * 0.45, 5, { caps: false, tint: glow === "warm" ? 0xb8281c : 0x2c4c9c }); }
-  });
+  }, PAPERY));
 }
 /** What feet, the bake and the dice know of it. */
 function oldLantern(k: Kit, p: V3, r: number, glow: Glow, light: number) {
@@ -29,8 +32,8 @@ function oldLantern(k: Kit, p: V3, r: number, glow: Glow, light: number) {
 /** A long one with a word on it, as they hang outside shops, on an arm that comes `arm` metres out of the wall. */
 export function tall(k: Kit, p: V3, glow: Glow = "warm", arm = 0, r = 0.2, h = 0.72) {
   instead(k, () => oldTall(k, p, glow, r, h), (g) => {
-    const l = luck(p, 2), ink = rgb(glow === "warm" ? 0xe8361c : 0x2c62d8), sheet = rgb(glow === "warm" ? 0xffdc98 : 0xcfe0ff), kind = l(); paper(g, { p: [p[0], p[1] - 0.05, p[2]], r: r * 0.95, h, neck: 0.16, hoops: 7, seg: 9, dye: kind < 0.6 ? (t) => (t < 0.14 || t > 0.86 ? ink : sheet) : () => sheet, word: l.pick([0, 1, 2, 3, 4]), yaw: arm ? (arm > 0 ? Math.PI : 0) + Math.PI / 2 : 0, lit: l(0.85, 1.05) });
-    if (arm) { cord(g, [p[0], p[1] - 0.06, p[2]], [p[0], p[1] + 0.05, p[2]]); beam(g, paint("wood", DARKWOOD), [p[0] - Math.sign(arm) * 0.07, p[1] + 0.07, p[2]], [p[0] + arm, p[1] + 0.07, p[2]], 0.035, 0.045); beam(g, paint("wood", DARKWOOD), [p[0] + arm * 0.45, p[1] + 0.05, p[2]], [p[0] + arm, p[1] - 0.2, p[2]], 0.025, 0.03); }
+    const l = luck(p, 2); hung(g, [p[0], p[1] + 0.05, p[2]], () => { const ink = rgb(glow === "warm" ? 0xe8361c : 0x2c62d8), sheet = rgb(glow === "warm" ? 0xffdc98 : 0xcfe0ff), kind = l(); paper(g, { p: [p[0], p[1] - 0.05, p[2]], r: r * 0.95, h, neck: 0.16, hoops: 7, seg: 9, dye: kind < 0.6 ? (t) => (t < 0.14 || t > 0.86 ? ink : sheet) : () => sheet, word: l.pick([0, 1, 2, 3, 4]), yaw: arm ? (arm > 0 ? Math.PI : 0) + Math.PI / 2 : 0, lit: l(0.85, 1.05) }); if (arm) cord(g, [p[0], p[1] - 0.06, p[2]], [p[0], p[1] + 0.05, p[2]]); }, PAPERY);
+    if (arm) { beam(g, paint("wood", DARKWOOD), [p[0] - Math.sign(arm) * 0.07, p[1] + 0.07, p[2]], [p[0] + arm, p[1] + 0.07, p[2]], 0.035, 0.045); beam(g, paint("wood", DARKWOOD), [p[0] + arm * 0.45, p[1] + 0.05, p[2]], [p[0] + arm, p[1] - 0.2, p[2]], 0.025, 0.03); }
   });
 }
 function oldTall(k: Kit, p: V3, glow: Glow, r: number, h: number) { const y = p[1] - h - 0.05; k.cyl(PAPER[glow][glow === "warm" ? 1 : 0]!, p[0], y, p[2], r, r, h, 9, { solid: false, caps: false }); for (const t of [0, 0.31, 0.62, 0.93]) k.cyl("enamel", p[0], y + h * t, p[2], r * 1.03, r * 1.03, 0.045, 9, { solid: false, tint: 0x2a2426 }); }

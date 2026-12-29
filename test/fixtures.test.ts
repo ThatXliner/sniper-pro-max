@@ -1,0 +1,100 @@
+import { expect, test } from "bun:test";
+import * as THREE from "three";
+import type { Audio } from "../src/engine/audio";
+import { Fittings } from "../src/engine/fittings";
+import { Movers } from "../src/engine/movers";
+import { Collision } from "../src/engine/world";
+import { noTags, type Actor } from "../src/game/actor";
+import { Bullets } from "../src/game/bullets";
+import { GUNS, type Settings } from "../src/game/config";
+import { DYING, Fixtures, type Board } from "../src/game/fixtures";
+import type { Fx } from "../src/game/fx";
+import { Reel } from "../src/game/reel";
+import { FLAG, pack, read, unpack, type Me } from "../src/game/tape";
+import { buildKit, loadMap } from "../src/world/build";
+import { CATALOGUE } from "../src/world/catalogue";
+import { Kit, type Batch } from "../src/world/kit";
+import { lightsOf } from "../src/world/lights";
+import { aglow } from "../src/world/parts/hand";
+import { hung } from "../src/world/parts/hung";
+import { button, machine, runs, shifts, slides, turns } from "../src/world/parts/machine";
+
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), OUT = V(0, 0, 1);
+const board = (k: Kit): Board => { const pieces = k.hung.map((h) => h.drawn.body); return { lights: lightsOf(k.batches, pieces), works: k.works, batches: k.batches, hung: pieces }; };
+/** Two tubes on a wall, a metre apart. */
+const tubes = () => { const k = new Kit(); k.slab("concrete", -5, 5, 0, 6, -1, 0); for (const x of [-1, 1]) k.box("lampCool", x, 3, 0.05, 1, 0.06, 0.06, { solid: false }); return k; };
+/** The nth light from the left. */
+const lit = (b: Board, n: number) => b.lights.map((l, i) => ({ i, x: l.at[0] })).sort((p, q) => p.x - q.x)[n]!.i;
+const mesh = (_: never, b: Batch) => { const g = new THREE.BufferGeometry(); for (const [n, a] of [["position", b.pos], ["normal", b.nor]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); return new THREE.Mesh(g, new THREE.MeshBasicMaterial()); };
+/** Draws a board the way the world does. */
+function draw(k: Kit) {
+  const b = board(k), group = new THREE.Group(), movers = new Movers([...b.hung, ...k.works.flatMap((w) => w.parts.map((p) => p.drawn))], group, mesh as never), geos = new Map([...k.batches].map(([id, q]) => [id, mesh(id as never, q).geometry]));
+  const fit = new Fittings(b, movers, k.hung.length, (on, id, list) => { if (on < 0) return [{ geo: geos.get(id)!, rest: k.batches.get(id)!.pos, list }]; const { geo, first, rest } = movers.shape(on, id); return [{ geo, rest, list: list.map((v) => v + first) }]; });
+  return { b, fit, now: () => JSON.stringify([...geos.values(), ...group.children.map((m) => (m as THREE.Mesh).geometry)].map((g) => ["position", "shot"].map((n) => [...(g.getAttribute(n)?.array ?? [])]))) };
+}
+
+test("a round into a tube puts that one out for good, not the one beside it, and still lands where it would have", () => {
+  const k = tubes(), b = board(k), f = new Fixtures(b); expect(b.lights.length).toBe(2); const walls: THREE.Vector3[] = [], me = { id: 1, human: true, team: 0, alive: true, pos: V(0, 0, 0) } as unknown as Actor, gun = GUNS.find((g) => g.id === "barrett")!;
+  const fx = { impact: (p: THREE.Vector3) => walls.push(p.clone()), whiz() {}, tracer() {}, puff() {}, trail() {}, streak() {} } as unknown as Fx, q = new Bullets(new Collision(k.soup), fx, () => [], () => V(0, 999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false, fixtures: f });
+  const shot = (x: number) => { q.fire({ origin: V(x, 3, 20), muzzle: V(x, 3, 20), dir: V(0, 0, -1), speed: gun.velocity, drop: 0, power: gun.power, from: me, gun, slack: 0, tags: noTags(), color: 0 }); for (let i = 0; i < 30; i++) q.update(1 / 60); };
+  shot(0); expect(f.hits.some(Boolean)).toBe(false); shot(-1); const left = lit(b, 0), right = lit(b, 1); expect(!!f.hits[left]).toBe(true); expect(f.hits[right]).toBeNull(); expect(walls[1]!.x).toBeCloseTo(-1, 5); expect(walls[1]!.z).toBeCloseTo(0, 5);
+  for (let i = 0; i < 60 * 120; i++) f.update(1 / 60); expect(f.gone(left)).toBe(1); expect(f.gone(right)).toBe(0); expect(f.moving).toBe(false); f.clear(); expect(f.gone(left)).toBe(0);
+});
+test("it flickers as it goes, never more than three times in a second, and ends dark", () => {
+  const b = board(tubes()), f = new Fixtures(b); for (const i of [0, 1]) {
+    f.strike(i, V(0, 3, 0), OUT); let rises = 0, was = 1, dark = 0; for (let t = 0; t < 1.5; t += 1 / 240) { const g = f.gone(i); if (g < 0.8 && was >= 0.8) rises++; if (g > 0.9) dark++; was = g; f.update(1 / 240); }
+    expect(rises).toBeGreaterThan(1); expect(rises).toBeLessThanOrEqual(3); expect(dark).toBeGreaterThan(0); expect(f.gone(i)).toBe(1);
+  }
+  f.clear(); f.strike(0, V(0, 3, 0), OUT); f.update(0.5); const mid = f.hits[0]!.age; f.strike(0, V(0, 3, 0), OUT); expect(f.hits[0]!.age).toBe(mid); expect(DYING).toBeLessThan(1);
+});
+test("a shot-up street makes a few sounds, not one for every light", () => {
+  const k = new Kit(); for (let i = 0; i < 40; i++) k.box("lampWarm", i * 0.4, 3, 0, 0.1, 0.1, 0.1, { solid: false }); let heard = 0; const f = new Fixtures(board(k), null, () => heard++); f.blast(V(8, 3, 1), 30, () => true); expect(f.hits.filter(Boolean).length).toBe(40); expect(heard).toBeLessThanOrEqual(4);
+});
+test("a blast only puts out what it reaches and can see", () => {
+  const b = board(tubes()), out = (reach: number, sees: (p: THREE.Vector3) => boolean) => { const f = new Fixtures(b); f.blast(V(-1, 3, 1.5), reach, sees); return [lit(b, 0), lit(b, 1)].map((i) => !!f.hits[i]); };
+  expect(out(1.6, () => true)).toEqual([true, false]); expect(out(9, () => true)).toEqual([true, true]); expect(out(9, () => false)).toEqual([false, false]);
+});
+test("a knock on a lampshade takes its bulb with it, and one far up the flex doesn't", () => {
+  const make = () => { const k = new Kit(); hung(k, [0, 5, 0], () => { k.box("enamel", 0, 3, 0, 0.4, 0.2, 0.4, { solid: false }); k.box("lampWarm", 0, 2.88, 0, 0.1, 0.04, 0.1, { solid: false }); k.box("rubber", 0, 4, 0, 0.02, 2, 0.02, { solid: false }); }); return new Fixtures(board(k)); };
+  const a = make(), c = make(); a.jolt(0, V(0.2, 3, 0), OUT); expect(a.hits.filter(Boolean).length).toBe(1); c.jolt(0, V(0, 4.6, 0), OUT); expect(c.hits.some(Boolean)).toBe(false);
+});
+test("a fire isn't a light bulb: nothing puts it out", () => {
+  const k = new Kit(); aglow(k, () => k.box("lampWarm", 0, 1, 0, 0.3, 0.3, 0.3, { solid: false })); expect(board(k).lights.length).toBe(0);
+});
+test("a machine runs when its button is hit, not its belt, and is then as it was, or stays where it got to", () => {
+  const make = (once: boolean) => { const k = new Kit(); machine(k, 2, [slides([1, 0, 0], 0.5, 3, () => k.box("rubber", 0, 1, 0, 2, 0.05, 0.5, { solid: false })), shifts([1, 0, 0], 1.5, () => k.box("wood", 0, 1.2, 0, 0.4, 0.3, 0.3, { solid: false })), turns([3, 1, 0], [0, 0, 1], once ? 0.5 : 1, () => k.box("wood", 3, 1, 0, 0.5, 0.2, 0.1, { solid: false })), button([0, 0, -1], () => k.box("paint", 5, 1, 0, 0.1, 0.1, 0.1, { solid: false })), runs([6, 2, 0], () => k.box("paint", 6, 1.5, 0, 0.02, 1, 0.02, { solid: false }))], { once }); return k; };
+  const k = make(true), { b, fit, now } = draw(k), f = new Fixtures(b), rest = now(); expect(f.meet(V(0, 1.2, 5), V(0, 0, -1), 9)).toBeNull(); expect(f.meet(V(5, 1, 5), V(0, 0, -1), 9)?.who).toBe(0);
+  f.strike(0, V(5, 1, 0), OUT); f.update(1); fit.show(f); const mid = now(); expect(mid).not.toBe(rest); for (let i = 0; i < 90; i++) f.update(1 / 60); fit.show(f); const done = now(); expect(done).not.toBe(rest); expect(done).not.toBe(mid); expect(f.moving).toBe(false);
+  f.strike(0, V(5, 1, 0), OUT); fit.show(f); expect(now()).toBe(done); f.clear(); fit.show(f); expect(now()).toBe(rest); // a new round
+});
+test("a tap that may be hit again shuts itself off and draws exactly as it did", () => {
+  const k = new Kit(); machine(k, 1, [button([0, -1, 0], () => k.box("paint", 0, 1, 0, 0.1, 0.1, 0.1, { solid: false })), runs([0, 1, 0.2], () => k.box("paint", 0, 0.8, 0.2, 0.02, 0.4, 0.02, { solid: false }))]); const { b, fit, now } = draw(k), f = new Fixtures(b), rest = now();
+  for (let n = 0; n < 2; n++) { f.strike(0, V(0, 1, 0), OUT); f.update(0.5); fit.show(f); expect(now()).not.toBe(rest); f.update(0.6); fit.show(f); expect(now()).toBe(rest); }
+});
+test("the picture of a hit light goes back exactly with a new round, and a clip shows its own without spoiling the match's", () => {
+  const { b, fit, now } = draw(tubes()), f = new Fixtures(b), rest = now(); f.strike(0, V(-1, 3, 0.08), OUT); f.update(2); fit.show(f); const dark = now(); expect(dark).not.toBe(rest); const clip = new Fixtures(b); fit.show(clip); expect(now()).not.toBe(dark); fit.show(f); expect(now()).toBe(dark);
+  clip.load(f.save()); fit.show(clip); expect(now()).toBe(dark); expect(clip.gone(0)).toBe(1); f.clear(); fit.show(f); const { shot } = { shot: JSON.parse(now()).flat(1).flat() as number[] }, was = JSON.parse(rest).flat(1).flat() as number[]; expect(shot.length).toBe(was.length);
+  // nothing gone and no hole anywhere, which is all the shader asks
+  const light = new Fixtures(b); fit.show(light); for (const i of [0, 1]) expect(light.gone(i)).toBe(0); f.strike(1, V(1, 3, 0.08), OUT); fit.show(f); f.clear(); fit.show(f); expect(JSON.parse(now()).map((g: number[][]) => g[1]!.filter((_, i) => i % 4 === 0 || i % 4 === 3).some(Boolean))).not.toContain(true);
+});
+test("a clip starts with what was already out, shows what goes out in it, and a new round lights it all", async () => {
+  const b = board(tubes()), f = new Fixtures(b), reel = new Reel({} as Audio, { clips: true, tool: "none", name: "" } as Settings, () => []), me = new Proxy({} as Me, { get: (_, n) => (n === "flags" ? FLAG.alive : 0) }); reel.begin("lastorders", 7); reel.tape.watch({ fixtures: f });
+  const play = (secs: number) => { for (let i = 0; i < secs * 60; i++) { reel.tick(1 / 60); f.update(1 / 60); reel.frame(me, [], false); } }, at = async (from: number, to: number) => {
+    const s = read(await unpack(await pack({ map: "lastorders", shape: 7, format: 0, who: "", ...reel.tape.cut(from, to)! }))), first = s.roll.pieces[0]!, q = new Fixtures(b); let t = first.from; q.load(first.start.fixtures ?? []);
+    for (const e of s.events) if (e.op.startsWith("fixtures.") && e.t <= to) { q.update(e.t - t); t = e.t; if (e.op === "fixtures.clear") q.clear(); else q.strike(...(e.args as [number, THREE.Vector3, THREE.Vector3])); } q.update(to - t); return [0, 1].map((i) => q.gone(i));
+  };
+  play(4); f.strike(0, V(-1, 3, 0), OUT); play(5); f.strike(1, V(1, 3, 0), OUT); play(4); const both = reel.tape.now; expect(await at(both - 12, both)).toEqual([1, 1]); expect(await at(both - 3, both)).toEqual([1, 1]); expect((await at(both - 12, both - 6))[1]).toBe(0);
+  f.clear(); play(3); expect(await at(both - 2, reel.tape.now)).toEqual([0, 0]);
+});
+test("every map's lights are found, each corner belongs to one, and none is a whole ceiling", async () => {
+  let maps = 0; for (const { id } of CATALOGUE) {
+    const k = buildKit(await loadMap(id)), b = board(k); if (b.lights.length) maps++;
+    for (const on of new Set(b.lights.map((l) => l.on))) { const seen = new Map<string, Set<number>>(); for (const l of b.lights) if (l.on === on) for (const { surf, list } of l.corners) { const s = seen.get(surf) ?? new Set<number>(); seen.set(surf, s); for (const v of list) { if (s.has(v)) throw Error(`${id} ${surf} ${v} is in two lights`); s.add(v); } } }
+    for (const l of b.lights) expect(l.r).toBeLessThan(13);
+  } expect(maps).toBeGreaterThan(40);
+}, 300000);
+test("Night Shift's tubes, screens, taps and departures, and Blue Hour's windows and neon, all answer", async () => {
+  const annex = board(buildKit(await loadMap("annex"))), roofs = board(buildKit(await loadMap("rooftops"))), has = (b: Board, s: string) => b.lights.filter((l) => l.corners.some((c) => c.surf === s)).length;
+  expect(has(annex, "lampCool") + has(annex, "lens")).toBeGreaterThan(20); expect(has(annex, "drinks")).toBeGreaterThan(20); expect(annex.works.filter((w) => w.parts.some((p) => p.move === "turn")).length).toBe(2); expect(annex.works.filter((w) => w.parts.some((p) => p.move === "run")).length).toBe(4);
+  expect(has(roofs, "winWarm")).toBeGreaterThan(50); expect(has(roofs, "neonRose")).toBeGreaterThan(5);
+}, 120000);

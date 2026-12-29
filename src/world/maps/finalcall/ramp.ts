@@ -1,6 +1,7 @@
 import type { Kit } from "../../kit";
 import type { V3 } from "../../parts/forms";
 import { blend, lathe, luck, near } from "../../parts/hand";
+import { button, machine, shifts, slides } from "../../parts/machine";
 import { duck, write } from "../../parts/odds";
 import { bag, lone, sizeOf, type Sort } from "./luggage";
 import { band, block, disc, inner, ribbon, sheet, shell, spotAt, wheel, type Spot } from "./shape";
@@ -25,10 +26,14 @@ export function trough(g: Kit, [x0, x1, z0, z1]: readonly [number, number, numbe
   block(s, "paint", 0, 0, 0, long - 0.1, 0.1, wide - 0.14, BLACK, { bare: "tu" }); block(s, "paint", 0, 0.09, 0, long, high - 0.09, wide, tint, { bare: "tu", low: 0.7 });
   // the steel lip, then the belt a hair under your feet
   const top = high + 0.004, lip = 0.12, T = blend(tint, 0xffffff, 0.15); for (const [a, b, c, d] of [[-long / 2, long / 2, H - lip, H], [-long / 2, long / 2, -H, lip - H], [-long / 2, lip - long / 2, lip - H, H - lip], [long / 2 - lip, long / 2, lip - H, H - lip]] as const) sheet(s, "paint", [[a, top, d], [b, top, d], [b, top, c], [a, top, c]], T);
-  const a = long / 2 - lip, h = H - lip, up = high + 0.012; sheet(s, "rubber", [[-a, up, h], [a, up, h], [a, up, -h], [-a, up, -h]], 0x5a5e62); const n = Math.round((2 * a) / 0.34); for (let i = 0; i < n; i++) { const u = -a + 0.05 + (i / n) * 2 * a; sheet(s, "paint", [[u, up + 0.002, h], [u + 0.022, up + 0.002, h], [u + 0.022, up + 0.002, -h], [u, up + 0.002, -h]], 0x17181a); }
-  // both long sides: a rubber rail that takes the knocks, the joins between panels, and a red button nobody may press
-  for (const f of [0, 1]) { const q = inner(s, [0, 0, 0], f * PI); block(q, "paint", 0, high - 0.17, H + 0.012, long, 0.07, 0.03, BLACK, { bare: "bu" }); const m = Math.max(1, Math.round(long / 1.6)); for (let i = 1; i < m; i++) card(q, -long / 2 + (i / m) * long - 0.006, 0.1, H + 0.002, 0.012, high - 0.28, 0x33383c); for (let i = 0; i < m; i++) if (l.one(5)) { const u = -long / 2 + ((i + 0.5) / m) * long; if (high > 0.7 || l.one(2)) { block(q, "paint", u, high - 0.36, H + 0.02, 0.12, 0.13, 0.05, YELLOW, { bare: "bu" }); disc(q, "paint", [u, high - 0.295, H + 0.052], 0.038, 0xc02a20, 8); } else for (let j = 0; j < 4; j++) card(q, u - 0.2, 0.15 + j * 0.035, H + 0.002, 0.4, 0.014, 0x22262a); } }
-  const space = Math.floor(long / 1.5); for (let i = 0; i < space; i++) if (l() < (o.bags ?? 0.7)) { const u = (i + l(0.25, 0.75)) * 1.5; lone(g, X ? [x0 + u, y + up, (z0 + z1) / 2] : [(x0 + x1) / 2, y + up, z0 + u], (X ? PI / 2 : 0) + l(-0.35, 0.35), i); }
+  const a = long / 2 - lip, h = H - lip, up = high + 0.012; sheet(s, "rubber", [[-a, up, h], [a, up, h], [a, up, -h], [-a, up, -h]], 0x5a5e62); const n = Math.round((2 * a) / 0.34), pitch = (2 * a) / n, slats = () => { for (let i = 0; i < n; i++) { const u = -a + i * pitch; sheet(s, "paint", [[u, up + 0.002, h], [u + 0.022, up + 0.002, h], [u + 0.022, up + 0.002, -h], [u, up + 0.002, -h]], 0x17181a); } }, buttons: (() => void)[] = [];
+  // both long sides: a rubber rail that takes the knocks, the joins between panels, and a red button nobody may press. Shooting it is another matter
+  for (const f of [0, 1]) { const q = inner(s, [0, 0, 0], f * PI); block(q, "paint", 0, high - 0.17, H + 0.012, long, 0.07, 0.03, BLACK, { bare: "bu" }); const m = Math.max(1, Math.round(long / 1.6)); for (let i = 1; i < m; i++) card(q, -long / 2 + (i / m) * long - 0.006, 0.1, H + 0.002, 0.012, high - 0.28, 0x33383c); for (let i = 0; i < m; i++) if (l.one(5)) { const u = -long / 2 + ((i + 0.5) / m) * long; if (high > 0.7 || l.one(2)) { block(q, "paint", u, high - 0.36, H + 0.02, 0.12, 0.13, 0.05, YELLOW, { bare: "bu" }); buttons.push(() => disc(q, "paint", [u, high - 0.295, H + 0.052], 0.038, 0xc02a20, 8)); } else for (let j = 0; j < 4; j++) card(q, u - 0.2, 0.15 + j * 0.035, H + 0.002, 0.4, 0.014, 0x22262a); } }
+  const space = Math.floor(long / 1.5), bags: { u: number; draw: () => void }[] = []; for (let i = 0; i < space; i++) if (l() < (o.bags ?? 0.7)) { const u = (i + l(0.25, 0.75)) * 1.5, yaw = (X ? PI / 2 : 0) + l(-0.35, 0.35); bags.push({ u, draw: () => lone(g, X ? [x0 + u, y + up, (z0 + z1) / 2] : [(x0 + x1) / 2, y + up, z0 + u], yaw, i) }); }
+  if (!buttons.length) { slats(); for (const b of bags) b.draw(); return; }
+  // it moves on three slats and takes the bags along, as far as the end or the next one lets them
+  const along: V3 = X ? [1, 0, 0] : [0, 0, 1]; let room = long - 0.45; const ride = bags.reverse().map(({ u, draw }) => { const far = Math.max(0, Math.min(3 * pitch, room - u)); room = u + far - 0.75; return shifts(along, far, draw); });
+  machine(g, 3, [button(X ? [0, 0, 1] : [1, 0, 0], () => { for (const b of buttons) b(); }, 0), slides(along, pitch, 3, slats), ...ride], { once: true });
 }
 /** The island in the middle of the reclaim, `w` by `h` by `d`: steel panels, and a mouth with rubber strips at each end of both sides where the bags come out. */
 export function island(g: Kit, [x, y, z]: V3, [w, h, d]: V3) {

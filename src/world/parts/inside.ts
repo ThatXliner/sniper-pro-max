@@ -7,6 +7,7 @@ import { bookcase, type Volume } from "./books";
 import { GLOW, IRON, on, paint, spot, unseen, yawOf, type BoxOpts, type Face, type Paint, type Rect, type V3 } from "./forms";
 import { spirit, standing } from "./drinks";
 import { instead, luck } from "./hand";
+import { hung } from "./hung";
 import { tubes } from "./lamps";
 import { place } from "./plan";
 
@@ -85,14 +86,16 @@ export function furnish(k: Kit, kind: Dress, room: Rect, y: number, high: number
 const UNDER = 1.3;
 /** How high a roof is at x, z, from inside. */
 export type Under = (x: number, z: number) => number;
+/** How a shade on a flex swings. */
+export const SHADE = { light: true, toll: "lantern", weight: 0.45, most: 0.8 } as const;
 /** Flex up to an open roof, for a light with no ceiling at `top` to hang from. */
 const flex = (k: Kit, x: number, top: number, z: number, under: Under) => k.cyl("rubber", x, top, z, 0.012, 0.012, under(x, z) - top, 5, { solid: false, caps: false });
-/** Shade on a flex from a ceiling at `top`, or from the roof `under` says is over it. */
-export function pendant(k: Kit, x: number, top: number, z: number, drop = 0.4, power = 16, tint = 0x9c3f34, under?: Under) { if (under) flex(k, x, top, z, under); k.cyl("rubber", x, top - drop, z, 0.01, 0.01, drop, 5, { solid: false }); k.cyl("enamel", x, top - drop - 0.2, z, 0.26, 0.07, 0.22, 16, { solid: false, tint }); k.cyl("lampWarm", x, top - drop - 0.2, z, 0.08, 0.06, 0.1, 10, { solid: false }); k.lamp([x, top - Math.max(drop + 0.42, UNDER), z], 0xffcf9c, power, 8); }
-/** Strip light against a ceiling at `top`, or on two flexes from the roof `under` says is over it. */
-export function tubeLight(k: Kit, x: number, top: number, z: number, long: number, axis: "x" | "z", tint = 0xe4ecff, power = 15, under?: Under) { if (under) for (const e of [-0.4, 0.4]) flex(k, x + (axis === "x" ? e * long : 0), top, z + (axis === "z" ? e * long : 0), under); const [w, d] = axis === "x" ? [long, 0.16] : [0.16, long]; bit(k, "enamel", x, top - 0.07, z, w + 0.08, 0.07, d + 0.06); tubes(k, x, top - 0.1, z, axis === "x" ? w - 0.06 : 0.07, 0.04, axis === "x" ? 0.07 : d - 0.06, "cool"); k.lamp([x, top - UNDER, z], tint, power, 8); }
-/** Little bulbs on a sagging wire, out of doors. */
-export function bulbs(k: Kit, a: V3, b: V3, n = 14, sag = 0.4, power = 7) { const p = k.cable(a, b, sag, 0.008); for (let i = 1; i < n; i++) { const q = p(i / n); bit(k, "rubber", q[0], q[1] - 0.09, q[2], 0.04, 0.07, 0.04); k.cyl("lampWarm", q[0], q[1] - 0.17, q[2], 0.028, 0.045, 0.09, 7, { solid: false }); } for (const t of [0.3, 0.7]) { const q = p(t); k.lamp([q[0], q[1] - 0.3, q[2]], 0xffb870, power, 8); } }
+/** Shade on a flex from a ceiling at `top`, or from the roof `under` says is over it. It swings. */
+export function pendant(k: Kit, x: number, top: number, z: number, drop = 0.4, power = 16, tint = 0x9c3f34, under?: Under) { hung(k, [x, under ? under(x, z) : top, z], () => { if (under) flex(k, x, top, z, under); k.cyl("rubber", x, top - drop, z, 0.01, 0.01, drop, 5, { solid: false }); k.cyl("enamel", x, top - drop - 0.2, z, 0.26, 0.07, 0.22, 16, { solid: false, tint }); k.cyl("lampWarm", x, top - drop - 0.2, z, 0.08, 0.06, 0.1, 10, { solid: false }); }, SHADE); k.lamp([x, top - Math.max(drop + 0.42, UNDER), z], 0xffcf9c, power, 8); }
+/** Strip light against a ceiling at `top`, or on two flexes from the roof `under` says is over it, when it swings. */
+export function tubeLight(k: Kit, x: number, top: number, z: number, long: number, axis: "x" | "z", tint = 0xe4ecff, power = 15, under?: Under) { const draw = () => { if (under) for (const e of [-0.4, 0.4]) flex(k, x + (axis === "x" ? e * long : 0), top, z + (axis === "z" ? e * long : 0), under); const [w, d] = axis === "x" ? [long, 0.16] : [0.16, long]; bit(k, "enamel", x, top - 0.07, z, w + 0.08, 0.07, d + 0.06); tubes(k, x, top - 0.1, z, axis === "x" ? w - 0.06 : 0.07, 0.04, axis === "x" ? 0.07 : d - 0.06, "cool"); }; if (under) hung(k, [x, under(x, z), z], draw, { yoke: axis === "x" ? [1, 0] : [0, 1], light: true, weight: 0.7, most: 0.45 }); else draw(); k.lamp([x, top - UNDER, z], tint, power, 8); }
+/** Little bulbs on a sagging wire, out of doors. Each swings by itself. */
+export function bulbs(k: Kit, a: V3, b: V3, n = 14, sag = 0.4, power = 7) { const p = k.cable(a, b, sag, 0.008); for (let i = 1; i < n; i++) { const q = p(i / n); hung(k, q, () => { bit(k, "rubber", q[0], q[1] - 0.09, q[2], 0.04, 0.07, 0.04); k.cyl("lampWarm", q[0], q[1] - 0.17, q[2], 0.028, 0.045, 0.09, 7, { solid: false }); }, { ...SHADE, most: 1 }); } for (const t of [0.3, 0.7]) { const q = p(t); k.lamp([q[0], q[1] - 0.3, q[2]], 0xffb870, power, 8); } }
 
 /** A picture from the sign sheet, centred on a wall `y` up. */
 export function poster(f: Face, id: SignId, u: number, y: number, scale = 1, o = 0.012) {

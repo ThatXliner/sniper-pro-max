@@ -1,6 +1,6 @@
 import type { Kit } from "../../kit";
 import { paint, prism, type V2, type V3 } from "../../parts/forms";
-import { blend, lathe, luck, lump, near, pare, seen, under, uneven, type Luck } from "../../parts/hand";
+import { blend, aglow, lathe, type Luck, luck, lump, near, pare, seen, under, uneven } from "../../parts/hand";
 import { clamp, limb, mix, noise, placed, rgb, skin } from "../../parts/mesh";
 import { fringe, sheet } from "./snow";
 import { slat } from "./lean";
@@ -51,7 +51,7 @@ export function fire(g: Kit, p: V3) {
   // ash, and wet ice where it has melted
   g.cyl("rubber", x, y - 0.045, z, 0.44, 0.4, 0.05, 11, { ...bare, tint: 0x6a625c });
   for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + l(-0.2, 0.2), c = Math.cos(a), s = Math.sin(a), A: V3 = [x + c * 0.4, y + 0.02, z + s * 0.4], B: V3 = [x - c * 0.05 - s * 0.05, y + l(0.22, 0.3), z - s * 0.05 + c * 0.05], hex = rgb(0xa88868); limb(g, "bark", [A, [mix(A[0], B[0], 0.45), mix(A[1], B[1], 0.45), mix(A[2], B[2], 0.45)], B], (t) => 0.052 - 0.014 * t, 6, { ...show, cap: true, tint: (_i, j) => hex.map((v) => v * [1, 0.35, 0.1][Math.min(2, j)]!) as V3 }); }
-  for (let i = 0; i < 6; i++) { const a = i * 2.4 + 0.3, r = i ? 0.12 : 0, h = (i ? l(0.34, 0.52) : 0.72), w = i ? 0.075 : 0.125, lean = l(-0.12, 0.12); lathe(g, i % 3 ? "lampAmber" : "lampWarm", [x + Math.cos(a) * r, y + 0.03, z + Math.sin(a) * r], [[w * 0.5, 0], [w, h * 0.25], [w * 0.62, h * 0.6], [0, h]], { seg: 6, yaw: a, pitch: lean, roll: l(-0.12, 0.12), dent: (u, j) => 1 + 0.25 * Math.sin(u * TAU * 2 + j) }); }
+  for (let i = 0; i < 6; i++) { const a = i * 2.4 + 0.3, r = i ? 0.12 : 0, h = (i ? l(0.34, 0.52) : 0.72), w = i ? 0.075 : 0.125, lean = l(-0.12, 0.12); aglow(g, () => lathe(g, i % 3 ? "lampAmber" : "lampWarm", [x + Math.cos(a) * r, y + 0.03, z + Math.sin(a) * r], [[w * 0.5, 0], [w, h * 0.25], [w * 0.62, h * 0.6], [0, h]], { seg: 6, yaw: a, pitch: lean, roll: l(-0.12, 0.12), dent: (u, j) => 1 + 0.25 * Math.sin(u * TAU * 2 + j) })); }
   // embers under the logs
   for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.5, r = l(0.18, 0.34); lump(g, "lampAmber", [x + Math.cos(a) * r, y + 0.006, z + Math.sin(a) * r], [0.03, 0.02, 0.04], 0xffffff, { seg: 5, rows: 1, yaw: a }); }
 }

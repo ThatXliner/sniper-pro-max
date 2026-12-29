@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import type { Raised } from "./raise";
-import { hexLinear, surfaceOf } from "../world/surfaces";
+import { hexLinear, surfaceOf, type SurfaceId } from "../world/surfaces";
 import type { V3 } from "../world/parts/forms";
 import { luck } from "../world/parts/hand";
 import { LAYER, lit } from "./lighting";
+import { shootable } from "./shot";
 import type { Collision } from "./world";
 
 /** The glass a room can be behind, in the order the shader counts them: nobody home, a lamp on, and a dim one. */
@@ -12,14 +13,14 @@ const GLASS = ["pane", "winWarm", "winDim"] as const;
 const LEAST = 0.55, TALLEST = 4, WIDE = 3.4, /** how far behind the glass its wall may be */ WALL = 0.35, /** how light a room looks by day from out in the street. A wall in the sun is five times that */ DIM = 0.055;
 
 /** Glass with a make-believe room behind it. `room` has its width and height, or one bay's when it's wide, and which of GLASS it is plus a fraction of its own. */
-export interface Indoors { pos: number[]; nor: number[]; col: number[]; uv: number[]; room: number[]; idx: number[] }
+export interface Indoors { pos: number[]; nor: number[]; col: number[]; uv: number[]; room: number[]; idx: number[]; /** which corner of which glass each of its own was */ from: { surf: SurfaceId; v: number }[] }
 
 /**
  * Takes the window panes out of a map that's about to be drawn and hands them back for `furnish`. Feet, bullets and the bake never hear of it.
  * Only glass that's upright, out of doors, and has a solid wall right behind all of it, so nobody can ever stand, look or shoot where the room seems to be.
  */
 export function indoors(k: Pick<Raised, "batches">, world: Collision, { min, max }: { min: V3; max: V3 }): Indoors {
-  const out: Indoors = { pos: [], nor: [], col: [], uv: [], room: [], idx: [] }, v = () => new THREE.Vector3(), P = [v(), v(), v(), v()], n = v(), side = v(), mid = v(), from = v(), way = v(), up = new THREE.Vector3(0, 1, 0);
+  const out: Indoors = { pos: [], nor: [], col: [], uv: [], room: [], idx: [], from: [] }, v = () => new THREE.Vector3(), P = [v(), v(), v(), v()], n = v(), side = v(), mid = v(), from = v(), way = v(), up = new THREE.Vector3(0, 1, 0);
   const sky = [[0, 0.6], [0, 1.5], [0.7, 0.8], [-0.7, 0.8], [1.6, 1], [-1.6, 1]] as const;
   const walled = (p: THREE.Vector3) => { way.copy(n).negate(); for (let near = 0; ;) { const hit = world.cast(p, way, WALL, near); if (!hit) return false; if (!(GLASS as readonly string[]).includes(hit.surface)) return true; near = hit.distance + 0.001; } };
   GLASS.forEach((id, kind) => {
@@ -36,7 +37,7 @@ export function indoors(k: Pick<Raised, "batches">, world: Collision, { min, max
       const backed = () => [[0, 0], [0.45, 0.45], [-0.45, 0.45], [0.45, -0.45], [-0.45, -0.45]].every(([s, y]) => walled(from.copy(mid).addScaledVector(n, 0.02).addScaledVector(side, s! * w).addScaledVector(up, y! * h)));
       if (!fits || (!beyond && !(backed() && open()))) { keep.push(a, a + 1, a + 2, a, a + 2, a + 3); continue; }
       const bay = w / Math.max(1, Math.round(w / (w > WIDE ? 3 : w))), code = kind + luck([mid.x, mid.y, mid.z], 41)() * 0.999, base = out.pos.length / 3;
-      P.forEach((p, j) => { out.pos.push(p.x, p.y, p.z); out.nor.push(n.x, n.y, n.z); out.col.push(b.col[(a + j) * 3]!, b.col[(a + j) * 3 + 1]!, b.col[(a + j) * 3 + 2]!); out.uv.push(along[j]! - lo, p.y - foot); out.room.push(bay, h, code); });
+      P.forEach((p, j) => { out.pos.push(p.x, p.y, p.z); out.nor.push(n.x, n.y, n.z); out.col.push(b.col[(a + j) * 3]!, b.col[(a + j) * 3 + 1]!, b.col[(a + j) * 3 + 2]!); out.uv.push(along[j]! - lo, p.y - foot); out.room.push(bay, h, code); out.from.push({ surf: id, v: a + j }); });
       out.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
     b.idx = keep;
@@ -89,11 +90,11 @@ export function glowing(m: THREE.MeshStandardMaterial) {
   const base = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (s, r) => {
     base.call(m, s, r);
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 room; varying vec2 vPane; flat varying vec3 vRoom;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPane = uv; vRoom = room;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vPane; flat varying vec3 vRoom;").replace("#include <color_fragment>", `#include <color_fragment>${ROOM}`)
+    shootable(s); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 room; varying vec2 vPane; flat varying vec3 vRoom;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPane = uv; vRoom = room;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vPane; flat varying vec3 vRoom;").replace("#include <color_fragment>", `#include <color_fragment>${ROOM}\nif ( vShot.w >= 2.0 ) diffuseColor.rgb = shotGlass( diffuseColor.rgb + 0.05 * clamp( vShot.x, 0.0, 1.0 ) );`)
       // no two panes sit quite straight in their frames, so each has its own bit of sky in it
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nif ( vRoom.x > 0.0 ) normal = normalize( normal + spmToEye( inSide * ( inOwn - 0.5 ) * 0.05 + vec3( 0.0, ( fract( inOwn * 17.0 ) - 0.5 ) * 0.05, 0.0 ) ) );")
-      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += inGlow;");
+      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = ( totalEmissiveRadiance + inGlow ) * shotLeft();");
   };
   m.customProgramCacheKey = () => `glow${key}`;
 }
@@ -107,10 +108,10 @@ let on = true, change = () => {};
 /** Shows the rooms or the plain glass, from the graphics settings, which can change while a map is up. Plain glass costs just what it did before there were rooms. */
 export const lookIn = (yes: boolean) => { on = yes; change(); };
 /** Puts rooms behind a map's windows, once it has been put together and before it's first drawn. Each surface's mesh goes by the surface's name, and `lamp` is what anything glowing is made of. */
-export function furnish(k: Pick<Raised, "batches">, world: Collision, bounds: { min: V3; max: V3 }, group: THREE.Group, lamp: THREE.MeshStandardMaterial) {
-  change = () => {}; const r = indoors(k, world, bounds); if (!r.idx.length) return;
+export function furnish(k: Pick<Raised, "batches">, world: Collision, bounds: { min: V3; max: V3 }, group: THREE.Group, lamp: THREE.MeshStandardMaterial): { geo: THREE.BufferGeometry; from: Indoors["from"] } | null {
+  change = () => {}; const r = indoors(k, world, bounds); if (!r.idx.length) return null;
   const g = new THREE.BufferGeometry(); for (const [name, from, size] of [["position", r.pos, 3], ["normal", r.nor, 3], ["color", r.col, 3], ["uv", r.uv, 2], ["room", r.room, 3]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(from, size)); g.setIndex(r.idx);
   const m = new THREE.Mesh(g, material(lamp)); m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.frustumCulled = false; group.add(m);
   const panes = GLASS.flatMap((id) => { const was = group.getObjectByName(id); return was instanceof THREE.Mesh ? [{ shape: was.geometry as THREE.BufferGeometry, all: was.geometry.index as THREE.BufferAttribute, rest: new THREE.Uint32BufferAttribute(k.batches.get(id)!.idx, 1) }] : []; });
-  change = () => { m.visible = on; for (const p of panes) p.shape.setIndex(on ? p.rest : p.all); }; change();
+  change = () => { m.visible = on; for (const p of panes) p.shape.setIndex(on ? p.rest : p.all); }; change(); return { geo: g, from: r.from };
 }

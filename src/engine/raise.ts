@@ -1,5 +1,6 @@
 import { buildKit, stamp } from "../world/build";
-import type { Bell, MapDef, MapPlan, Pane, PropPlacement } from "../world/kit";
+import type { Bell, Hung, MapDef, MapPlan, Pane, PropPlacement, Work } from "../world/kit";
+import { lightsOf, type Light } from "../world/lights";
 import type { SurfaceId } from "../world/surfaces";
 import { survey, type Survey } from "./shore";
 import { isRough } from "./water";
@@ -11,14 +12,14 @@ type Numbers = ArrayLike<number>;
 export interface Drawn { pos: Numbers; nor: Numbers; uv: Numbers; col: Numbers; idx: Numbers; fade?: Numbers }
 /** A map as the game shows it and walks on it. */
 export interface Raised {
-  batches: Map<SurfaceId, Drawn>; soup: { pos: Numbers; surface: Numbers; solid: Numbers }; props: PropPlacement[]; bells: Bell[]; panes: Pane[];
+  batches: Map<SurfaceId, Drawn>; soup: { pos: Numbers; surface: Numbers; solid: Numbers }; props: PropPlacement[]; bells: Bell[]; hung: Hung[]; works: Work[]; lights: Light[]; panes: Pane[];
   /** what a plan only has right once it has been built */ filled: Pick<MapPlan, (typeof FILLED)[number]>; shore: Survey | null; /** what the shape of it comes to, as `stamp` says it */ stamp: number;
 }
 
 /** Builds a map and everything that's worked out from its walls right away. */
 export function raised(def: MapPlan): Raised {
-  const kit = buildKit(def), { batches, soup, props, bells, panes } = kit;
-  return { batches, soup, props, bells, panes, filled: { posts: def.posts, lanes: def.lanes, spawns: def.spawns }, shore: isRough(def) ? null : survey(kit, def.bounds), stamp: stamp(kit) };
+  const kit = buildKit(def), { batches, soup, props, bells, hung, works, panes } = kit;
+  return { batches, soup, props, bells, hung, works, lights: lightsOf(batches, hung.map((h) => h.drawn.body)), panes, filled: { posts: def.posts, lanes: def.lanes, spawns: def.spawns }, shore: isRough(def) ? null : survey(kit, def.bounds), stamp: stamp(kit) };
 }
 /** The same with every long list as a block of memory, which another thread can hand over without anybody copying it. The numbers are the ones the graphics card would have been given. */
 export function packed(r: Raised): { made: Raised; owned: ArrayBuffer[] } {

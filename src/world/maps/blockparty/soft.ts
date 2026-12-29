@@ -1,3 +1,4 @@
+import { aglow } from "../../parts/hand";
 import type { Kit } from "../../kit";
 import { spot, type Face, type Paint, type Rect } from "../../parts/forms";
 import { hash, limb, loft, mix, noise, rgb, skin, smooth, type V2, type V3 } from "../../parts/mesh";
@@ -68,7 +69,7 @@ export const bottle = (k: Kit, p: V3, h: number, tint: number, i: number) => { c
 /** A tumbler somebody meant to come back to. */
 export function tumbler(k: Kit, [x, y, z]: V3, tint: number, full = 0.45, tall = 0.11) { const r = 0.034, shell = rgb(tall > 0.1 && tint % 3 === 0 ? 0xc84038 : 0xe4e8e4), wet = rgb(tint), h = tall * full, rows: V2[] = [[r * 0.76, 0], [r, tall], [r * 0.8, h + 0.004], [0.0005, h]]; skin(k, "paint", Array.from({ length: 6 }, (_, i) => rows.map(([q, v]): V3 => { const a = (-i / 6) * TAU; return [x + Math.cos(a) * q, y + v, z + Math.sin(a) * q]; })), { closed: true, soup, crease: 0.3, tint: (_, j) => (j < 2 ? shell : wet) }); }
 /** A candle that's been burning a while, in what it's dripped. */
-export function candle(k: Kit, p: V3, h: number) { lathe(k, "limewash", p, [[0.045, 0], [0.022, 0.014], [0.019, h], [0.0005, h]], 6, 0xf6ecd8); lathe(k, "lampWarm", [p[0], p[1] + h, p[2]], [[0.009, 0.002], [0.0005, 0.045]], 4, 0xffffff); }
+export function candle(k: Kit, p: V3, h: number) { lathe(k, "limewash", p, [[0.045, 0], [0.022, 0.014], [0.019, h], [0.0005, h]], 6, 0xf6ecd8); aglow(k, () => lathe(k, "lampWarm", [p[0], p[1] + h, p[2]], [[0.009, 0.002], [0.0005, 0.045]], 4, 0xffffff)); }
 export function plate(k: Kit, p: V3, r = 0.13, tint = 0xf4f0e6) { lathe(k, "paint", p, [[r * 0.6, 0], [r, 0.018], [r * 0.93, 0.02], [r * 0.62, 0.008], [0.001, 0.008]], 11, tint, { crease: 0.1 }); }
 /** One shoe, on its side if you like. */
 export function shoe(k: Kit, [x, y, z]: V3, yaw: number, tint: number) {

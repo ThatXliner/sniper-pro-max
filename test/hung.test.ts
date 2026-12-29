@@ -1,0 +1,81 @@
+import { expect, test } from "bun:test";
+import * as THREE from "three";
+import { Movers } from "../src/engine/movers";
+import { Belfry } from "../src/engine/bells";
+import { Collision } from "../src/engine/world";
+import { noTags, type Actor } from "../src/game/actor";
+import type { Audio } from "../src/engine/audio";
+import { Bells } from "../src/game/bells";
+import { Bullets } from "../src/game/bullets";
+import { GUNS, type Settings } from "../src/game/config";
+import type { Fx } from "../src/game/fx";
+import { Reel } from "../src/game/reel";
+import { FLAG, pack, read, unpack, type Me } from "../src/game/tape";
+import { buildKit, loadMap, stamp } from "../src/world/build";
+import { Kit, type Batch } from "../src/world/kit";
+import { hung, type Hang } from "../src/world/parts/hung";
+
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), clear = () => true;
+/** A lamp on a metre of flex, its shade 3 m up. */
+const lamp = (o: Hang = {}) => { const k = new Kit(); hung(k, [0, 4, 0], () => k.box("enamel", 0, 3, 0, 0.4, 0.2, 0.4, { solid: false }), { light: true, ...o }); return k; };
+const lean = (b: Bells, i = 0) => Math.hypot(b.state[i]!.x, b.state[i]!.z);
+/** The furthest it leans, and how long until it hangs still. */
+function settle(b: Bells, dt = 1 / 60) { let most = 0, secs = 0; for (; b.moving && secs < 90; secs += dt) { b.update(dt); most = Math.max(most, lean(b)); } return { most, secs }; }
+const runner = (x: number, z: number, vx: number, vz = 0, y = 0) => ({ alive: true, pos: V(x, y, z), vel: V(vx, 0, vz) });
+const box = (id: never, b: Batch) => { const g = new THREE.BufferGeometry(); for (const [n, a] of [["position", b.pos], ["normal", b.nor]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); return new THREE.Mesh(g, new THREE.MeshBasicMaterial()); };
+
+/** One round fired across a kit, and what it met on the way. */
+function shoot(k: Kit, from: THREE.Vector3, at: THREE.Vector3) {
+  const bells = new Bells(k.hung), met: number[] = [], walls: THREE.Vector3[] = [], me = { id: 1, human: true, team: 0, alive: true, pos: V(0, 0, 0) } as unknown as Actor, gun = GUNS.find((g) => g.id === "barrett")!;
+  const fx = { impact: (p: THREE.Vector3) => walls.push(p.clone()), whiz() {}, tracer() {}, puff() {}, trail() {}, streak() {} } as unknown as Fx, b = new Bullets(new Collision(k.soup), fx, () => [], () => V(0, 999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false, bells: { list: bells, onBell: (m, d, hard) => { met.push(m.i); bells.strike(m.i, m.point, d.clone().multiplyScalar(hard)); } } });
+  b.fire({ origin: from, muzzle: from, dir: at.clone().sub(from).normalize(), speed: gun.velocity, drop: 0, power: gun.power, from: me, gun, slack: 0, tags: noTags(), color: 0 }); for (let i = 0; i < 60; i++) b.update(1 / 60); return { bells, met, walls };
+}
+
+test("a round through a hanging lamp swings it the way it flew, and still lands on the wall behind where it always did", () => {
+  const at = (k: Kit) => { k.slab("concrete", -5, 5, 0, 6, -9, -8); return shoot(k, V(0, 3.1, 20), V(0.1, 3.1, 0)); }, with_ = at(lamp()), bare = at(new Kit());
+  expect(with_.met).toEqual([0]); with_.bells.update(0.1); expect(with_.bells.state[0]!.z).toBeLessThan(-0.02); const wall = (all: THREE.Vector3[]) => all.filter((p) => p.z < -7); expect(wall(with_.walls)[0]!.distanceTo(wall(bare.walls)[0]!)).toBeLessThan(1e-6);
+  expect(at(lamp()).bells.meet(V(0.6, 3.1, 20), V(0, 0, -1), 40)).toBeNull();
+});
+test("it swings a good way when it's shot, never past its most, and comes to rest where it hung", () => {
+  const b = new Bells(lamp().hung); b.strike(0, V(0, 3, 0.2), V(0, 0, -0.35)); const { most, secs } = settle(b); expect(most).toBeGreaterThan(0.2); expect(secs).toBeGreaterThan(2); expect(secs).toBeLessThan(25); expect(b.state[0]).toMatchObject({ x: 0, z: 0, turn: 0 });
+  for (let i = 0; i < 30; i++) { b.strike(0, V(0, 3, 0.2), V(0, 0, -1)); b.update(0.05); expect(lean(b)).toBeLessThanOrEqual(0.72); }
+});
+test("what stands on its foot goes over the way it's pushed, and a thin rod sings on longer than a lamp swings", () => {
+  const k = new Kit(); hung(k, [0, 4, 0], () => k.box("enamel", 0, 4, 0, 0.05, 1.5, 0.05, { solid: false }), { beat: 17, dies: 0.02, most: 0.3 }); const b = new Bells(k.hung); b.strike(0, V(0, 5.4, 0), V(0, 0, -0.3)); b.update(0.03); expect(b.state[0]!.z).toBeLessThan(0);
+  const group = new THREE.Group(), movers = new Movers(k.hung.map((h) => h.drawn.body), group, box as never), bel = new Belfry(k.hung, movers, group, box as never, () => {}); bel.show(b); const p = (group.children[0] as THREE.Mesh).geometry.getAttribute("position"); let top = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) > 5) top = Math.min(top, p.getZ(i)); expect(top).toBeLessThan(-0.04);
+});
+test("somebody running underneath stirs what's light: a few degrees at most, without a sound, and it's still again within two seconds", () => {
+  let heard = 0; const b = new Bells(lamp({ toll: "lantern" }).hung, () => heard++); b.stir(runner(0.4, 0.3, 8), clear); expect(b.moving).toBe(true); const { most, secs } = settle(b); expect(most).toBeGreaterThan(0.01); expect(most).toBeLessThan(0.06); expect(secs).toBeLessThan(2); expect(heard).toBe(0);
+  // as fast as anybody can go, and round and round under it
+  const mad = new Bells(lamp().hung); for (let i = 0; i < 300; i++) { mad.stir(runner(0.2, 0, i % 40 < 20 ? 25 : -25), clear); mad.update(1 / 60); expect(lean(mad)).toBeLessThan(0.06); }
+});
+test("nobody's given away: not by walking, nor from two metres off, nor from behind a wall, nor dead, nor by what's heavy", () => {
+  const stirred = (o: Hang, who: ReturnType<typeof runner>, sees = clear) => { const b = new Bells(lamp(o).hung); b.stir(who, sees); return b.moving; };
+  expect(stirred({}, runner(0, 0, 8))).toBe(true); expect(stirred({}, runner(0, 0, 3))).toBe(false); expect(stirred({}, runner(2.1, 0, 8))).toBe(false); expect(stirred({}, runner(0, 0, 8), () => false)).toBe(false); expect(stirred({}, { ...runner(0, 0, 8), alive: false })).toBe(false); expect(stirred({ light: false }, runner(0, 0, 8))).toBe(false);
+  expect(stirred({}, runner(0, 0, 8, 0, -4))).toBe(false); // on the floor below
+});
+test("a shot swings one that's only stirring as far as one hanging still, and nobody going by calms it", () => {
+  const hit = (b: Bells) => { b.strike(0, V(0, 3, 0.2), V(0, 0, -0.35)); return b; }, calm = settle(hit(new Bells(lamp().hung))), a = new Bells(lamp().hung); a.stir(runner(0, 0, 8), clear); hit(a); for (let i = 0; i < 30; i++) { a.stir(runner(0, 0, 8), clear); a.update(1 / 60); } expect(settle(a).secs).toBeGreaterThan(calm.secs * 0.6);
+});
+test("the drawing follows, hands back every corner exactly when it's still, and a new round puts it straight back", () => {
+  const k = lamp(), group = new THREE.Group(), movers = new Movers(k.hung.map((h) => h.drawn.body), group, box as never), bel = new Belfry(k.hung, movers, group, box as never, () => {}), at = () => [...(group.children[0] as THREE.Mesh).geometry.getAttribute("position").array], rest = at(), b = new Bells(k.hung);
+  const hit = () => { b.strike(0, V(0, 3, 0.2), V(0, 0, -0.35)); b.update(0.2); bel.show(b); }; hit(); expect(at()).not.toEqual(rest); while (b.moving) b.update(1 / 60); bel.show(b); expect(at()).toEqual(rest);
+  hit(); b.clear(); bel.show(b); expect(at()).toEqual(rest);
+  // a clip shows its own, and the match's come back after
+  hit(); const mid = at(), clip = new Bells(k.hung); bel.show(clip); bel.show(b); expect(at()).toEqual(mid);
+});
+test("a clip plays a hit and a stir as they were, wherever it starts", async () => {
+  const k = lamp(), b = new Bells(k.hung), reel = new Reel({} as Audio, { clips: true, tool: "none", name: "" } as Settings, () => []), me = new Proxy({} as Me, { get: (_, n) => (n === "flags" ? FLAG.alive : 0) }); reel.begin("lastorders", 7); reel.tape.watch({ bells: b });
+  const play = (secs: number) => { for (let i = 0; i < secs * 60; i++) { reel.tick(1 / 60); b.update(1 / 60); reel.frame(me, [], false); } }; play(4); b.stir(runner(0, 0, 8), clear); play(3); b.strike(0, V(0, 3, 0.2), V(0, 0, -0.35)); play(4); b.strike(0, V(0.2, 3, 0), V(-0.2, 0, 0)); play(2); const now = reel.tape.now;
+  for (const from of [now - 12, now - 4]) {
+    const s = read(await unpack(await pack({ map: "lastorders", shape: 7, format: 0, who: "", ...reel.tape.cut(from, now)! }))), first = s.roll.pieces[0]!, q = new Bells(k.hung); let t = first.from, seen = 0; q.load(first.start.bells ?? []);
+    for (const e of s.events) if (e.op.startsWith("bells.")) { q.update(e.t - t); t = e.t; seen++; if (e.op === "bells.brush") q.brush(...(e.args as [number, THREE.Vector3])); else q.strike(...(e.args as [number, THREE.Vector3, THREE.Vector3])); } q.update(now - t); if (from < now - 10) expect(seen).toBe(3);
+    expect(q.state[0]!.x).toBeCloseTo(b.state[0]!.x, 1); expect(q.state[0]!.z).toBeCloseTo(b.state[0]!.z, 1);
+  }
+});
+test("Quiet Please's planets, Blue Hour's aerials and Night Shift's signs can all be shot, and none of it is solid", async () => {
+  for (const [id, least] of [["readingroom", 9], ["rooftops", 20], ["annex", 2]] as const) {
+    const k = buildKit(await loadMap(id)); expect(k.hung.length).toBeGreaterThanOrEqual(least); const b = new Bells(k.hung); let hit = 0;
+    k.hung.forEach((h, i) => { const q = [...h.drawn.body.values()][0]!, [a, c, e] = [0, 1, 2].map((n) => new THREE.Vector3().fromArray(q.pos, q.idx[n]! * 3)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3], mid = a.clone().add(c).add(e).divideScalar(3), out = c.clone().sub(a).cross(e.clone().sub(a)).normalize(), m = b.meet(mid.clone().addScaledVector(out, 0.03), out.clone().negate(), 0.1); if (m) { b.strike(m.i, m.point, out.multiplyScalar(-0.3)); hit++; } }); expect(hit).toBe(k.hung.length); b.update(0.1); expect(b.moving).toBe(true); expect(stamp(k)).toBe(stamp(buildKit(await loadMap(id))));
+  }
+}, 120000);

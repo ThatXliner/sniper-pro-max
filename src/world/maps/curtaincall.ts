@@ -342,6 +342,6 @@ const opera: MapPlan = {
   lanes, spawns: plan.spawns([[-8.6, 0, 33.8], [-5.6, 0, 33.4], [-3.4, 0, 34.6], [0, 0, 34.2], [3.4, 0, 34.6], [5.6, 0, 33.4], [8.6, 0, 33.8], [-10.4, 0, 31.4]], [[-9.4, 0, -24.8], [-8.6, 0, -21.6], [-4.6, 0, -25], [-2.6, 0, -23.4], [2.6, 0, -23.4], [4.6, 0, -25], [8.6, 0, -21.6], [9.4, 0, -24.8]]),
   posts: plan.posts, menu: { pos: [0, 8.6, 24], look: [0, 4, -6] },
   ambience: [{ cue: "creak", at: [0, 8, -8], radius: 18, gain: 0.55 }, { cue: "creak", at: [0, 9, 11], radius: 12, gain: 0.35 }, { cue: "waves", at: [0, -1.6, -9.6], radius: 9, gain: 0.3 }, { cue: "aircon", at: [0, 3, 32], radius: 12, gain: 0.25 }],
-  build: (k) => plan.build(k, build),
+  build: (k) => { k.still = true; plan.build(k, build); },
 };
 export default opera;

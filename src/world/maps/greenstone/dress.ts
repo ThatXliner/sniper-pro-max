@@ -1,6 +1,6 @@
 import type { Kit } from "../../kit";
 import { on, type Face, type Paint, type V2, type V3 } from "../../parts/forms";
-import { lathe, luck, lump, turned, type Luck } from "../../parts/hand";
+import { aglow, lathe, luck, type Luck, lump, turned } from "../../parts/hand";
 import { rgb } from "../../parts/mesh";
 import { crock, write } from "../../parts/odds";
 import { weeds } from "../../parts/used";
@@ -86,7 +86,7 @@ export function idol(k: Kit, x: number, y: number, z: number, yaw: number) {
 
 const TAU = Math.PI * 2;
 /** Beeswax, burnt down. The flame is only there if somebody has been today. */
-export function candle(g: Kit, p: V3, h: number, lit: boolean, tint = 0xf0e4c4) { lathe(g, "paint", p, [[0.055, 0], [0.026, 0.012], [0.024, h], [0.008, h - 0.006]], { seg: 6, tint }); if (lit) lathe(g, "lampAmber", [p[0], p[1] + h, p[2]], [[0.004, 0], [0.012, 0.018], [0, 0.055]], { seg: 5 }); }
+export function candle(g: Kit, p: V3, h: number, lit: boolean, tint = 0xf0e4c4) { lathe(g, "paint", p, [[0.055, 0], [0.026, 0.012], [0.024, h], [0.008, h - 0.006]], { seg: 6, tint }); if (lit) aglow(g, () => lathe(g, "lampAmber", [p[0], p[1] + h, p[2]], [[0.004, 0], [0.012, 0.018], [0, 0.055]], { seg: 5 })); }
 export function cob(g: Kit, p: V3, yaw: number, l: Luck, pitch = Math.PI / 2) { const c = rgb(l.pick([0xe8b83a, 0xe8b83a, 0xd88a2a, 0x7a2a34, 0xf0e4c0])); lathe(g, "paint", p, [[0.014, 0], [0.031, 0.04], [0.027, 0.12], [0, 0.18]], { seg: 5, yaw, pitch, tint: (u, j) => { const f = 0.75 + 0.35 * ((Math.round(u * 5) + j) % 2); return [c[0] * f, c[1] * f, c[2] * f]; } }); lathe(g, "thatch", p, [[0, -0.09], [0.034, 0.05]], { seg: 5, yaw, pitch, tint: 0xc8c08a }); }
 export function basket(g: Kit, p: V3, r: number, h: number, l: Luck) { const c = rgb(l.pick([0xc8a060, 0xb08848, 0xd0b478])), d = rgb(0x7a3a28); lathe(g, "thatch", p, [[r * 0.78, 0], [r, h * 0.45], [r * 1.02, h * 0.62], [r * 0.94, h], [r * 0.86, h * 0.97], [r * 0.7, h * 0.25], [0, h * 0.25]], { seg: 10, yaw: l(0, TAU), tint: (u, j) => { const q = (j === 1 || j === 2) && Math.round(u * 10) % 2 ? d : c, f = j > 4 ? 0.35 : 0.9; return [q[0] * f, q[1] * f, q[2] * f]; } }); }
 /** Reeds woven two ways, with a frayed end. */

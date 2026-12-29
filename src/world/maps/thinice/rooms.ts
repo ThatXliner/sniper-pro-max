@@ -1,7 +1,7 @@
 import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 import { spot, type Face, type V2, type V3 } from "../../parts/forms";
-import { lathe, luck, lump, near, pare, seen, under, type Luck } from "../../parts/hand";
+import { aglow, lathe, type Luck, luck, lump, near, pare, seen, under } from "../../parts/hand";
 import { limb, placed, rgb, skin } from "../../parts/mesh";
 import { cat, crock, mug, posy, scrap, write } from "../../parts/odds";
 import type { Plan } from "../../parts/plan";
@@ -28,7 +28,7 @@ function chair(g: Kit, p: V3, yaw: number) {
   });
 }
 const plate = (g: Kit, p: V3, r = 0.115, tint = 0xf0ece0) => lathe(g, "paint", p, [[r * 0.6, 0], [r, 0.016], [r * 0.96, 0.019], [0, 0.008]], { seg: 10, tint: (_u, j) => rgb(j === 1 ? 0x3f6f9a : tint) });
-function candle(g: Kit, p: V3, l: Luck) { lathe(g, "zinc", p, [[0.06, 0], [0.062, 0.012], [0.02, 0.018], [0.02, 0.05], [0, 0.05]], { seg: 8, tint: 0xd8b050 }); const h = l(0.06, 0.13); g.cyl("limewash", p[0], p[1] + 0.045, p[2], 0.014, 0.012, h, 6, { ...bare, tint: 0xfff4dc }); lathe(g, "lampWarm", [p[0], p[1] + 0.05 + h, p[2]], [[0, 0], [0.008, 0.014], [0, 0.042]], { seg: 5 }); }
+function candle(g: Kit, p: V3, l: Luck) { lathe(g, "zinc", p, [[0.06, 0], [0.062, 0.012], [0.02, 0.018], [0.02, 0.05], [0, 0.05]], { seg: 8, tint: 0xd8b050 }); const h = l(0.06, 0.13); g.cyl("limewash", p[0], p[1] + 0.045, p[2], 0.014, 0.012, h, 6, { ...bare, tint: 0xfff4dc }); aglow(g, () => lathe(g, "lampWarm", [p[0], p[1] + 0.05 + h, p[2]], [[0, 0], [0.008, 0.014], [0, 0.042]], { seg: 5 })); }
 function herring(g: Kit, p: V3, yaw: number, s = 1) { lathe(g, "zinc", p, [[0, -0.13 * s], [0.018 * s, -0.08 * s], [0.026 * s, 0], [0.012 * s, 0.09 * s], [0, 0.1 * s]], { seg: 6, yaw, pitch: Math.PI / 2, tint: (u) => (u > 0.25 && u < 0.75 ? [0.75, 0.8, 0.85] : [0.16, 0.24, 0.32]) }); const c = Math.cos(yaw), e = Math.sin(yaw), P = (a: number, b: number): V3 => [p[0] + e * a + c * b, p[1] + 0.006, p[2] + c * a - e * b]; scrap(g, [P(0.088 * s, 0), P(0.15 * s, -0.035 * s), P(0.125 * s, 0), P(0.15 * s, 0.035 * s)], 0x7a8a94); }
 /** What's on a table with its top at `p`. */
 function laid(g: Kit, p: V3, what: "herring" | "soup" | "home") {
