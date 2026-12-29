@@ -284,8 +284,8 @@ describe("the end of a grapple", () => {
     test("throws you well up and a long way, more than the old throw did (3 m up, 26 m along), even with a sprint's worth of speed already", () => {
       const s = sling(0.2, 0.25); expect(s.peak).toBeGreaterThan(4); expect(s.flown).toBeGreaterThan(35);
     });
-    test("an early release flings you further and higher than a late one, with less rope left to give", () => {
-      const early = sling(0.2, 0.25), late = sling(0.8, 0.25); expect(early.flown).toBeGreaterThan(late.flown + 1.5); expect(early.peak).toBeGreaterThan(late.peak + 0.5);
+    test("waiting out the reel earns a throw too: a late release flings you about as far as an early one", () => {
+      const early = sling(0.2, 0.25), late = sling(0.8, 0.25); expect(late.flown).toBeGreaterThan(early.flown - 5);
     });
     test("looking higher as you let go throws you higher", () => {
       const flat = sling(0.3, 0), up = sling(0.3, 0.6); expect(up.peak).toBeGreaterThan(flat.peak + 1);
