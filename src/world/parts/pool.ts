@@ -37,8 +37,8 @@ export function pool(k: Kit, p: Pool) {
 }
 const slabOf = ([a, b, c, d]: Rect, y0: number, y1: number) => [a, b, y0, y1, c, d] as const;
 /** Something round that you can stand in. `line` is [radius, height] from the foot of the wall up, over the rim, down the inside and in to the middle. */
-export function tub(k: Kit, s: SurfaceId, [x, y, z]: V3, line: readonly V2[], seg: number, tint: number) {
-  skin(k, s, Array.from({ length: seg }, (_, i) => { const a = (-i / seg) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a); return line.map(([r, h]): V3 => [x + c * r, y + h, z + n * r]); }), { closed: true, crease: 0.4, tint });
+export function tub(k: Kit, s: SurfaceId, [x, y, z]: V3, line: readonly V2[], seg: number, tint: number, solid = true) {
+  skin(k, s, Array.from({ length: seg }, (_, i) => { const a = (-i / seg) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a); return line.map(([r, h]): V3 => [x + c * r, y + h, z + n * r]); }), { closed: true, crease: 0.4, tint, solid });
 }
 /** Flat ground at `y` from the edge of something round out to the hole it stands in, a square with the same middle. */
 export function collar(k: Kit, s: SurfaceId, hole: Rect, { x, z, r }: { x: number; z: number; r: number }, y: number, tint: number, N = 32) {
