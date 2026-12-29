@@ -71,6 +71,8 @@ const climb = ({ from, to, dur, ox, oz, out, over }: Climb, t: number, at: THREE
 const WAYS = [[0, 0], [0.3, 0], [0.6, 0], [1, 0], [0, 0.6], [0.35, 0.6], [0, 1]] as const;
 /** How far up you a point is that's inside you however low you are, and how many straight bits a mantle's curve is checked in. */
 const MIDDLE = 0.5, BITS = 10;
+/** Seconds between looks at whether you've ended up inside something solid. */
+const LOOK = 0.1;
 
 export type Move =
   | { at: "ground" }
@@ -108,6 +110,8 @@ export class Player {
   private mob = 1; private crouched = false; private lastYaw = 0; private turn = 0; private carved = 0; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private squeezed = false; private flat = false; private stepAcc = 0; private dipV = 0;
   private lastWall = new THREE.Vector3(); private rest = 0; private kicks = 0; /** seconds left of being thrown off a wall, when holding a key toward it can't pull you back */ private flung = 0; /** how fast you last ran into something, and how long ago */ private ram = { into: 0, ago: 9 };
 
+  /** the last place you stood that you'd got to with nothing in between */ private sound = new THREE.Vector3(); /** where you were at the last look, in the air or not */ private came = new THREE.Vector3(); private look = 0;
+
   constructor(public world: Collision) {}
 
   /** how fast the gun in your hands lets you go, as a share of bare-handed, at the last update */ get mobility() { return this.mob; }
@@ -123,7 +127,7 @@ export class Player {
   dir(out = new THREE.Vector3()) { return out.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
   eyePos(out = new THREE.Vector3()) { return out.set(this.pos.x, this.pos.y + this.eye, this.pos.z); }
 
-  spawn(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.move = { at: "air", since: 0, dived: true }; this.height = STAND; this.eye = 1.62; this.crouched = this.slideNext = this.flat = false; this.pace = 0; this.lastYaw = yaw; this.turn = 0; this.stamina = 1; this.floating = this.letGo = this.gliding = false; }
+  spawn(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.sound.copy(p); this.came.copy(p); this.look = 0; this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.move = { at: "air", since: 0, dived: true }; this.height = STAND; this.eye = 1.62; this.crouched = this.slideNext = this.flat = false; this.pace = 0; this.lastYaw = yaw; this.turn = 0; this.stamina = 1; this.floating = this.letGo = this.gliding = false; }
   /** Stands you here at once, at rest, with nothing left over from before. The same jump from the same spot always starts the same way. */
   place(at: THREE.Vector3, yaw: number, pitch: number) {
     this.spawn(at, yaw); this.pitch = pitch; this.move = { at: "ground" }; this.c = newContact(); this.jumps = 1; this.squeezed = false;
@@ -156,7 +160,7 @@ export class Player {
     const spun = Math.atan2(Math.sin(this.yaw - this.lastYaw), Math.cos(this.yaw - this.lastYaw)); this.lastYaw = this.yaw;
     if (dt > 0) this.turn += (spun / dt - this.turn) * (1 - Math.exp(-18 * dt));
     for (let i = 0; i < steps; i++) this.step(h, wish, fwd, side, sprint, aiming, mobility, spun / steps, !!inp?.down.has("jump"));
-    this.present(dt, side, aiming);
+    this.dig(dt); this.present(dt, side, aiming);
   }
 
   private lowTap(wish: THREE.Vector3, mob: number) {
@@ -529,6 +533,13 @@ export class Player {
     return this.vault(top.point, look, rise, THREE.MathUtils.clamp(this.speed, WALK, SLIDE), low);
   }
 
+  /** Walls are hollow, and thick ones have room for you. Whatever got you in there, you're put back where you last stood. Somewhere open you walked into can look the same, but then there's nothing between here and there. */
+  private dig(dt: number) {
+    if ((this.look -= dt) > 0 || this.move.at === "mantle") return; this.look = LOOK; const { pos, sound, barA: p, barB: q } = this;
+    const inside = this.world.buried(p.set(pos.x, pos.y + MIDDLE, pos.z)) && this.world.buried(p.setY(pos.y + this.height - R));
+    if (!inside || !this.world.crossed(q.copy(this.came).setY(this.came.y + MIDDLE), p.setY(pos.y + MIDDLE))) { this.came.copy(pos); if (this.grounded) sound.copy(pos); return; }
+    pos.copy(sound); this.came.copy(sound); this.vel.set(0, 0, 0); this.move = { at: "air", since: 0.3, dived: false };
+  }
   /** The surface your middle or your head would go through between two places, given how tall you are at each. */
   private barred(a: THREE.Vector3, b: THREE.Vector3, tallA: number, tallB: number): THREE.Vector3 | null {
     const p = this.barA, q = this.barB; return this.world.crossed(p.set(a.x, a.y + MIDDLE, a.z), q.set(b.x, b.y + MIDDLE, b.z)) ?? this.world.crossed(p.setY(a.y + tallA - R), q.setY(b.y + tallB - R));

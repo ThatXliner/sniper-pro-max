@@ -15,6 +15,8 @@ const SHAPE = 22;
 /** Metres across a square of the grid that finds clip triangles. */
 const FENCE = 4;
 
+/** Eight ways round, a little off square so none runs along a wall. */
+const ROUND = Array.from({ length: 8 }, (_, i) => new THREE.Vector3(Math.cos((i * Math.PI) / 4 + 0.1), 0, Math.sin((i * Math.PI) / 4 + 0.1)));
 /** The map, and whatever else stands on it for a while: raycasts for bullets and sight, capsule sweeps for bodies. */
 export class Collision {
   readonly bvh: MeshBVH;
@@ -105,6 +107,12 @@ export class Collision {
   crossed(a: THREE.Vector3, b: THREE.Vector3): THREE.Vector3 | null {
     const d = this.ray.direction.subVectors(b, a), far = d.length(); if (far < 1e-6) return null; d.divideScalar(far); this.ray.origin.copy(a);
     for (let near = 0; ;) { const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, near, far); if (!h) return null; const n = h.face!.normal, out = n.dot(d) > 0; if (out && this.clip[h.faceIndex!]) { near = h.distance + 1e-4; continue; } return out ? n.clone().negate() : n.clone(); }
+  }
+  /** True when nearly every way you look from `p` along the level you see the back of a surface: you're inside something solid. Two that butt together show each other's ends, so a couple of fronts are let off. Out in the open the first three looks settle it. */
+  buried(p: THREE.Vector3): boolean {
+    let fronts = 0; this.ray.origin.copy(p);
+    for (const d of ROUND) { this.ray.direction.copy(d); for (let near = 0; ;) { const h = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, near, 60); if (h && this.clip[h.faceIndex!]) { near = h.distance + 0.01; continue; } if ((!h || h.face!.normal.dot(d) < 0.02) && ++fronts > 2) return false; break; } }
+    return true;
   }
   /** True when `p` is inside a clip volume. They're closed boxes, so straight up from inside one there are more of their faces to leave through than to come in by, however they overlap. */
   fenced(p: THREE.Vector3): boolean {
