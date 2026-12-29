@@ -106,9 +106,11 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 
 **Things that answer a round.** All of them are only pictures: what stops feet and bullets stays where it was, and nothing needs baking again.
 - `hung(k, pivot, draw, o)` in hung.ts swings from its pivot. `light` lets somebody running by stir it.
+- A door that stands open: `hung(k, hinge, drawDoor, { hinge: ["flap_creak", 0.3], light: true, solid: true, most: 0.3, beat: 3 })`. It only goes round its hinge, and gives a little as somebody runs by, which only they hear. Something big and flat takes `rocks: true` and `yoke`, the way its face looks, and rocks from end to end.
 - `flats(k, [{ lo, hi, along, most }])`, called when the map is drawn, makes everything inside each box wobble on its foot. Keep `most`, in metres, to a few centimetres, or people will see bullets stop beside it.
-- `loose(k, "hat", draw)` in loose.ts comes off for the round. The kinds are in `LOOSE`, and `bottled(0x7a4a1c)` is a bottle of that colour of glass.
-- `machine(k, secs, [snaps(pivot, axis, by, draw)], { cue })` in machine.ts runs once when it's hit. `turns`, `slides` and `shifts` are its other moves.
+- `loose(k, "hat", draw)` in loose.ts comes off for the round. `wallTile` is a few tiles off a wall: draw it a few millimetres clear of the wall and put the bare bed behind it, as `looseTiles` in deepend/pool.ts does. The kinds are in `LOOSE`, and `bottled(0x7a4a1c)` is a bottle of that colour of glass.
+- `machine(k, secs, [snaps(pivot, axis, by, draw)], { cue })` in machine.ts runs once when it's hit. `turns`, `slides` and `shifts` are its other moves. `machine(k, 2.6, [falls(pivot, axis, 0.25, draw)], { cue: "hit_wood" })` is a target: it goes flat away from the hit and pops back up.
+- Anything made of wood spits splinters by itself.
 
 **machine.ts.** `machine(k, secs, parts)` is something a hit sets going: a tap, a flap board, a belt. A `button` among its parts is what has to be hit. It's only a picture, so whatever is solid stays where it is.
 - `turns`, `slides`, `shifts` and `runs` each move one part. `hum: "belt_run"` is heard for as long as it goes.

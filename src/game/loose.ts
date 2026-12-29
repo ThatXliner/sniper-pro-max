@@ -186,7 +186,7 @@ export class LooseThings {
   /** It lets go. */
   private leave(i: number, f: Fall) { const { kind } = this.list[i]!, mid = this.mid(i); this.say(kind.off, mid); if (kind.does === "bursts") { this.crumbs(i, mid, 1.8, f.push); if (kind.dust) this.dust(mid, kind.dust.n, kind.dust.hex, 0.5, 0.6); } else if (kind.does === "spills") this.spray(f, kind.dust!); else if (kind.dust && kind.does !== "trickles") this.dust(f.point, Math.ceil(kind.dust.n / 4), kind.dust.hex, 0.4, 0.6); }
   /** It lands. */
-  private arrive(i: number, w: Way) { const { kind } = this.list[i]!, at = w.legs.find((l) => l.t >= w.lands)?.p ?? w.rest!; this.say(kind.land, at); if (kind.leaves !== "whole") this.crumbs(i, at, 1.5); if (kind.dust) this.dust(S4.copy(at).setY(at.y + 0.08), kind.dust.n, kind.dust.hex, 0.75, 1); }
+  private arrive(i: number, w: Way) { const { kind } = this.list[i]!, at = w.legs.find((l) => l.t >= w.lands)?.p ?? w.rest!; this.say(kind.land, at); this.crumbs(i, at, 1.5); if (kind.dust) this.dust(S4.copy(at).setY(at.y + 0.08), kind.dust.n, kind.dust.hex, 0.75, 1); }
   /** A round goes through a mound: a cloud of it out of both sides, and grains flung up and away. */
   private spray(f: Fall, { n, hex }: { n: number; hex: number }) {
     const r = () => Math.random() - 0.5, d = S4.copy(f.push).normalize(); for (let k = 0; k < n; k++) this.fx?.emit({ pos: S1.set(r() * 0.16, r() * 0.1, r() * 0.16).add(f.point), vel: S2.set(r() * 2.2, 0.3 + Math.random() * 1.7, r() * 2.2).addScaledVector(d, k % 3 ? Math.random() * 3.2 : -Math.random() * 1.6), color: hex, life: 0.4 + Math.random() * 0.65, size: 0.1, grow: 0.8, alpha: 0.6, drag: 4, grav: 0.7 });
