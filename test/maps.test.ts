@@ -49,9 +49,9 @@ for (const { id, size, blurb } of CATALOGUE) describe(id, () => {
     const lost = [...def.posts.flatMap((p) => [p.cover, p.peek]), ...def.spawns.flat(), ...def.lanes.flat()].filter((p) => off(p) > 1.1).map((p) => p.map((x) => +x.toFixed(1)).join(",")); expect(lost).toEqual([]);
     const peeks = def.posts.map((p) => v(p.peek, 1.5)), blind = peeks.filter((a) => !peeks.some((b) => a !== b && a.distanceTo(b) > 12 && world.clear(a, b))); expect(blind.length / peeks.length).toBeLessThan(0.08);
   });
-  test(`the ways round it that can't be walked still come off, however you get there. If not, run \`bun tools/links.ts ${id}\``, () => {
+  test(`the ways round it that can't be walked still come off, however you get there and under either physics. If not, run \`bun tools/links.ts ${id}\``, () => {
     const { def, world, nav } = on!, links = linksOf(def, nav); expect(links.length).toBeGreaterThan(20);
-    const some = links.filter((_, i) => i % Math.ceil(links.length / 25) === 0), missed = some.filter((l) => !TRIALS.every((t) => attempt(world, l, { ...t, flow: l.kind === "double" || t.flow, physics: "core" }).ok)); expect(missed.length).toBeLessThanOrEqual(1);
+    const some = links.filter((_, i) => i % Math.ceil(links.length / 25) === 0), missed = some.filter((l) => !(["current", "core"] as const).every((physics) => TRIALS.every((t) => attempt(world, l, { ...t, flow: l.kind === "double" || t.flow, physics }).ok))); expect(missed.length).toBeLessThanOrEqual(1);
     // nowhere they can jump into is somewhere they can't leave
     const { from, open } = leaps(nav, links), out = new Map<number, Set<number>>(); for (const [a, to] of from) for (const { to: b } of to) { const r = nav.region[a]!; out.set(r, (out.get(r) ?? new Set()).add(nav.region[b]!)); }
     for (const r of open) { const seen = new Set([r]), q = [r]; for (let i = q.pop(); i !== undefined; i = q.pop()) for (const n of out.get(i) ?? []) if (!seen.has(n)) { seen.add(n); q.push(n); } expect(seen.has(nav.main)).toBe(true); }
