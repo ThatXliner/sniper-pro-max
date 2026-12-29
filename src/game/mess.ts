@@ -20,7 +20,7 @@ function rocket() {
   for (let i = 0; i < 6; i++) out.push(tube(0.024, 0.024, -0.07 - i * 0.03, 0.03, i % 2 ? 0xf4efe2 : 0xd3222f)); out.push(tint(new THREE.BoxGeometry(0.009, 0.009, 0.62).translate(0.027, 0, -0.44), 0xc99a5e)); return mergeGeometries(out);
 }
 interface Flyer { mesh: THREE.Mesh; life: number }
-interface Blob { b: Bot; life: number; p: Joint; q: Joint; along: number; /** out from the bone, seen from the body: right, up, ahead */ out: THREE.Vector3; size: number }
+interface Blob { b: Bot; life: number; p: Joint; q: Joint; along: number; /** out from the bone, seen from the body: right, up, ahead */ out: THREE.Vector3; size: number; color: THREE.Color }
 
 /** The mess silly guns make: what they throw, what it leaves on walls and on people, and what a firework does to the sky. Only a picture. What it does to anyone is in throws.ts. */
 export class Mess {
@@ -41,7 +41,7 @@ export class Mess {
     for (const m of [this.stains, this.blobs]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < m.count; i++) m.setColorAt(i, new THREE.Color(0xffffff)); this.group.add(m); }
     this.stains.renderOrder = 1; this.clear();
   }
-  clear() { const none = new THREE.Matrix4().makeScale(0, 0, 0); for (const m of [this.stains, this.blobs]) { for (let i = 0; i < m.count; i++) m.setMatrixAt(i, none); m.instanceMatrix.needsUpdate = true; } this.worn.fill(null); this.late = []; for (const f of Object.values(this.air).flat()) { f.life = 0; f.mesh.visible = false; } }
+  clear() { const none = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < this.stains.count; i++) this.stains.setMatrixAt(i, none); this.stains.instanceMatrix.needsUpdate = true; this.blobs.count = 0; this.worn.fill(null); this.late = []; for (const f of Object.values(this.air).flat()) { f.life = 0; f.mesh.visible = false; } }
   private ink(hex: number) { let m = this.inks.get(hex); if (!m) this.inks.set(hex, (m = lit(new THREE.MeshStandardMaterial({ color: hex, roughness: 0.25, emissive: hex, emissiveIntensity: 0.35 }), "prop"))); return m; }
 
   /** One of them to put in the air. It's gone as soon as nobody moves it. */
@@ -77,9 +77,9 @@ export class Mess {
   private frame(r: Rig) { const j = r.j, up = v().subVectors(j.neck, j.pelvis).normalize(), side = v().subVectors(j.shR, j.shL); side.addScaledVector(up, -side.dot(up)).normalize(); return new THREE.Matrix4().makeBasis(side, up, v().crossVectors(up, side)); }
   /** Sticks to the nearest part of somebody and stays until they come back clean. */
   wear(who: Actor, p: THREE.Vector3, hex: number, size: number) {
-    if (who.human) return; const b = who as Bot; let best = Infinity, at: Omit<Blob, "b" | "life" | "size"> | null = null; const line = new THREE.Line3(), c = v(), frame = this.frame(b.rig).transpose();
+    if (who.human) return; const b = who as Bot; let best = Infinity, at: Omit<Blob, "b" | "life" | "size" | "color"> | null = null; const line = new THREE.Line3(), c = v(), frame = this.frame(b.rig).transpose();
     for (const [a, z, r] of HITBOX) { line.set(b.rig.j[a], b.rig.j[z]); const along = line.closestPointToPointParameter(p, true); line.at(along, c); const off = v().subVectors(p, c), d = off.length() - r; if (d < best) { best = d; at = { p: a, q: z, along, out: off.setLength(r * (a === "neck" ? 1.02 : 0.94)).transformDirection(frame).multiplyScalar(r * (a === "neck" ? 1.02 : 0.94)) }; } }
-    if (!at) return; this.worn[this.wi] = { ...at, b, life: b.life, size }; this.blobs.setColorAt(this.wi, new THREE.Color(hex)); this.blobs.instanceColor!.needsUpdate = true; this.wi = (this.wi + 1) % BLOBS;
+    if (!at) return; this.worn[this.wi] = { ...at, b, life: b.life, size, color: new THREE.Color(hex) }; this.wi = (this.wi + 1) % BLOBS;
   }
 
   /** What comes out of the barrel with it. */
@@ -104,11 +104,16 @@ export class Mess {
   update(dt: number) {
     for (const f of Object.values(this.air).flat()) if (f.life > 0 && --f.life <= 0) f.mesh.visible = false;
     this.late = this.late.filter((s) => { if ((s.t -= dt) > 0) return true; for (let i = 0; i < 5; i++) this.fx.emit({ pos: s.p, vel: any(2.6), color: i ? s.hex : 0xffffff, life: 0.08 + Math.random() * 0.14, size: 0.03, glow: 11, drag: 3, stretch: 0.02 }); return false; });
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), at = v(), out = v(), frames = new Map<Bot, THREE.Matrix4>(); let moved = false;
+    const blobs = this.blobs;
+    blobs.count = 0;
+    if (!this.worn.some(Boolean)) return;
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), at = v(), out = v(), frames = new Map<Bot, THREE.Matrix4>();
     this.worn.forEach((w, i) => {
-      if (!w) return; moved = true; if (w.b.life !== w.life || !w.b.rig.root.visible) { this.worn[i] = null; this.blobs.setMatrixAt(i, m.makeScale(0, 0, 0)); return; }
-      let f = frames.get(w.b); if (!f) frames.set(w.b, (f = this.frame(w.b.rig))); out.copy(w.out).applyMatrix4(f); at.lerpVectors(w.b.rig.j[w.p], w.b.rig.j[w.q], w.along).add(out); this.blobs.setMatrixAt(i, m.compose(at, q.setFromUnitVectors(Z, out.normalize()), v(w.size, w.size * 0.85, w.size * 0.42)));
+      if (!w) return; if (w.b.life !== w.life || !w.b.rig.root.visible) { this.worn[i] = null; return; }
+      let f = frames.get(w.b); if (!f) frames.set(w.b, (f = this.frame(w.b.rig))); out.copy(w.out).applyMatrix4(f); at.lerpVectors(w.b.rig.j[w.p], w.b.rig.j[w.q], w.along).add(out);
+      blobs.setColorAt(blobs.count, w.color);
+      blobs.setMatrixAt(blobs.count++, m.compose(at, q.setFromUnitVectors(Z, out.normalize()), v(w.size, w.size * 0.85, w.size * 0.42)));
     });
-    if (moved) this.blobs.instanceMatrix.needsUpdate = true;
+    if (blobs.count) blobs.instanceMatrix.needsUpdate = blobs.instanceColor!.needsUpdate = true;
   }
 }
