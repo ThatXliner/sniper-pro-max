@@ -307,6 +307,20 @@ describe("the end of a grapple", () => {
       for (const ahead of [12, 25]) { expect(past(ahead, true)).toBeLessThan(3); expect(past(ahead, false)).toBeGreaterThan(past(ahead, true) + 5); }
     });
   });
+  describe("letting go while looking at a wall", () => {
+    // a block `tall` m high whose face is at z=100, facing you as you sprint at it from z=150: hook its face 1 m under the top, reel for `reel` s, and let go looking `under` m below its top
+    const block = (tall: number) => { const k = new Kit(); k.slab("cobble", -200, 200, -1, 0, -200, 200); k.slab("cobble", -20, 20, 0, tall, 85, 100); return new Collision(k.soup); };
+    const release = (tall: number, reel: number, under: number) => {
+      const p = new Player(block(tall)), i = pad(); p.legs = "flow"; p.place(new THREE.Vector3(0, 0, 150), 0, 0); i.down.add("forward").add("sprint"); run(p, i, 1);
+      p.hook(new THREE.Vector3(0, tall - 1, 100.05)); run(p, i, reel); expect(p.move.at).toBe("hook"); const eye = p.eyePos(); p.pitch = Math.atan2(tall - under - eye.y, eye.z - 100);
+      i.hit.add("jump"); run(p, i, 1 / 60); let touch: THREE.Vector3 | null = null, wall = -1;
+      run(p, i, 6, () => { if (!touch && !p.airborne) touch = p.pos.clone(); if (wall < 0 && p.airborne && p.pos.z < 100.6 && p.pos.y < tall - 0.5) wall = p.pos.y; }); return { touch: touch!, wall };
+    };
+    test("just under its top puts you on the roof", () => { const { touch } = release(4, 1.4, 0.5); expect(touch.y).toBeCloseTo(4, 1); expect(touch.z).toBeLessThan(100); });
+    test("lower down, however far below the top, brings you down at its foot instead of throwing you into it", () => {
+      for (const under of [3, 6, 10]) { const { touch, wall } = release(12, 1, under); expect(touch.y).toBeLessThan(0.1); expect(touch.z).toBeGreaterThan(100); expect(wall).toBeLessThan(1); }
+    });
+  });
   describe("getting where you hooked grabs the top and climbs over", () => {
     // a 10 m block from x=40, a run up from x=20
     const reach = (at: THREE.Vector3) => {

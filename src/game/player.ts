@@ -551,12 +551,17 @@ export class Player {
   private aimed(k: number): number {
     this.floats = true; if (!Player.aiming) return k;
     const eye = this.eyePos(), look = this.dir(), hit = this.world.cast(eye, look, 150); if (!hit) return k; const spot = hit.point.clone();
-    // looking at a wall from below its top, you mean the top: two metres in from the edge, if it's in reach
-    if (hit.normal.y < 0.6) { if (Math.abs(hit.normal.y) > 0.4) return k; const flat = new THREE.Vector3(look.x, 0, look.z).normalize(), over = hit.point.clone().addScaledVector(flat, 2); over.y += HOOK_TOP + 1; const top = this.world.cast(over, DOWN, HOOK_TOP + 1.2); if (!top || top.normal.y < 0.6 || top.point.y < hit.point.y + 0.3) return k; spot.copy(top.point); }
+    // a wall means what it does to Skip's step (see overTop): its roof, two metres in if it goes that far, or its foot. A foot only holds back the throw: up against the wall at the end of the rope, the hop still floats you up it
+    let foot = false;
+    if (hit.normal.y < 0.6) {
+      if (Math.abs(hit.normal.y) > 0.4) return k; const top = this.overTop(hit); foot = !top;
+      const floor = top ? (this.world.cast(top.over.clone().addScaledVector(top.into, 2), DOWN, LEDGE + 0.2) ?? this.world.cast(top.over.clone().addScaledVector(top.into, R + 0.25), DOWN, LEDGE + 0.2)) : this.world.cast(hit.point.clone().addScaledVector(hit.normal, 0.3), DOWN, 150);
+      if (!floor || floor.normal.y < 0.6) return k; spot.copy(floor.point);
+    }
     const dx = spot.x - this.pos.x, dz = spot.z - this.pos.z, far = Math.hypot(dx, dz), v = new THREE.Vector3();
     // how far past the spot an arc with `j` of the throw comes down, floating as a throw does; one that never comes down to it falls short
     let g = G * this.gravity * FLOAT; const past = (j: number) => { v.copy(this.vel); v.y = Math.max(v.y, 0) + POP + LOFT * j; v.addScaledVector(look, FLING * j); if (v.length() > LAUNCH) v.setLength(LAUNCH); const disc = v.y * v.y + 2 * g * (this.pos.y - spot.y); return disc < 0 ? -1 : ((v.x * dx + v.z * dz) / (far || 1)) * ((v.y + Math.sqrt(disc)) / g) - far; };
-    if (past(k) <= 0) return k; if (past(0) >= 0) { this.floats = false; g = G * this.gravity; return past(0) >= 0 ? 0 : this.trim(past, k); }
+    if (past(k) <= 0) return k; if (past(0) >= 0) { if (foot) return 0; this.floats = false; g = G * this.gravity; return past(0) >= 0 ? 0 : this.trim(past, k); }
     return this.trim(past, k);
   }
   /** The most of `k` whose arc comes down short of the spot or on it. */
@@ -565,6 +570,11 @@ export class Player {
   }
   releaseHook(boost: boolean) { if (this.move.at !== "hook") return; this.jumps = 1; const share = boost ? Math.min(1, SLING * Math.max(0, this.move.len - 2.1) / FLING) : 0; if (boost && this.hookTop(this.move.to)) { this.onEvent("unhook", 0); return; } if (boost) { const k = this.aimed(share * Player.kept(Math.min(1, this.vel.length() / LAUNCH))); this.vel.y = Math.max(this.vel.y, 0) + POP + LOFT * k; this.vel.addScaledVector(this.dir(), FLING * k); if (this.vel.length() > LAUNCH) this.vel.setLength(LAUNCH); } this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: this.floats }; this.floats = true; this.onEvent("unhook", share); }
 
+  /** Looking at a wall within LEDGE under its top means on top of it, and anywhere lower its foot: Skip's step and the grapple's throw both read a wall so. Over the edge of that top, and the way into the wall, or null when the top is higher. */
+  private overTop(hit: RayHit): { over: THREE.Vector3; into: THREE.Vector3 } | null {
+    const off = hit.point.clone().addScaledVector(hit.normal, 0.1), over = off.clone().setY(off.y + LEDGE), into = hit.normal.clone().setY(0).normalize().negate();
+    return this.world.cast(off, up, LEDGE, 0, true) || this.world.cast(over, into, R + 0.7, 0, true) ? null : { over, into };
+  }
   /** Finds where you'd stand if you went where you're looking, or null when there's no room. The top of a wall means on top of it, the rest of a wall means its foot, and open air means whatever is below. The path is the drop from where you're looking to there. */
   point(range: number): Route | null {
     const eye = this.eyePos(), look = this.dir(), down = new THREE.Vector3(0, -1, 0), t = newContact(), hit = this.world.cast(eye, look, range, 0, true), far = hit ? hit.distance - 0.05 : range;
@@ -574,10 +584,8 @@ export class Player {
     const aside = (p: THREE.Vector3, q: THREE.Vector3) => { const go = q.clone().sub(p).setY(0), far = go.length(); if (far < 0.001) return true; go.divideScalar(far); return [0.35, 0.9, 1.5].every((y) => !this.world.cast(p.clone().setY(p.y + y), go, far, 0, true)); };
     const fits = (p: THREE.Vector3 | null) => { if (!p || this.world.cast(p.clone().setY(p.y + 0.002), up, STAND, 0, true)) return null; const q = p.clone().setY(p.y + 0.03); this.world.capsule(q, R, STAND, t); if (t.ceil || Math.hypot(q.x - p.x, q.z - p.z) > R + 0.1 || Math.abs(q.y - p.y) > 0.35) return null; const at = q.clone(); this.world.capsule(q, R, STAND, t); return !t.wall && !t.ceil && q.distanceTo(at) < 0.03 && aside(p, at) ? at : null; };
     if (hit && hit.normal.y > 0.7) { const to = fits(floor(hit.point.clone().setY(hit.point.y + 0.3), 0.6)); if (to) return { to, path: [] }; }
-    if (hit && Math.abs(hit.normal.y) < 0.4) {
-      const off = hit.point.clone().addScaledVector(hit.normal, 0.1), over = off.clone().setY(off.y + LEDGE), into = hit.normal.clone().setY(0).normalize().negate();
-      if (!this.world.cast(off, up, LEDGE, 0, true) && !this.world.cast(over, into, R + 0.7, 0, true)) { const to = fits(floor(over.addScaledVector(into, R + 0.25), LEDGE + 0.1)); if (to) return { to, path: [] }; }
-    }
+    const top = hit && Math.abs(hit.normal.y) < 0.4 ? this.overTop(hit) : null;
+    if (top) { const to = fits(floor(top.over.addScaledVector(top.into, R + 0.25), LEDGE + 0.1)); if (to) return { to, path: [] }; }
     for (let d = far; d > 1.2; d -= 0.4) { const at = eye.clone().addScaledVector(look, d), to = fits(floor(at, range)); if (!to) continue; const path: THREE.Vector3[] = []; for (let y = at.y; y > to.y + 1.5; y -= 0.5) path.push(new THREE.Vector3(to.x, y, to.z)); return { to, path }; }
     return null;
   }
