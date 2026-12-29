@@ -268,9 +268,9 @@ export class Room {
   private splat(g: Guest, m: Extract<Up, { t: "splat" }>) {
     const r = weaponOf(m.w), t = r?.throws, i = g.thrown.findIndex((s) => s.w === m.w); if (!r || !t || i < 0 || this.rest) return;
     const [shot] = g.thrown.splice(i, 1), p = vec(m.p), n = vec(m.n).normalize(), all = [...this.people, ...this.squad.bots]; if (p.distanceTo(shot!.o) > (this.now - shot!.at) * r.velocity * 1.3 + STRAY) return;
-    const near = caught(t, p, n, all.filter((a) => a.team !== g.team), this.world);
+    const hot = t.what === "potato" && m.hot, near = caught(t, p, n, all.filter((a) => a.team !== g.team), this.world, hot);
     if (t.what === "potato") for (const c of near) if (c.who instanceof Bot) this.squad.stagger(c.who, c.push.multiplyScalar(SHOVE * c.near));
-    this.tell({ t: "splat", id: g.id, w: m.w, p: m.p, n: unit(n), on: all.some((a) => a.id === m.on) ? m.on : 0, lit: t.what === "firework" ? near.map((c) => c.who.id) : [] });
+    this.tell({ t: "splat", id: g.id, w: m.w, p: m.p, n: unit(n), on: all.some((a) => a.id === m.on) ? m.on : 0, lit: t.what === "firework" ? near.map((c) => c.who.id) : [], hot });
   }
   /** Whether a spawn is at one of the map's own for that player's side. */
   private spot(g: Guest, p: V) { return this.ground.def.spawns[g.team].some((s) => Math.hypot(s[0] - p[0], s[2] - p[2]) < SPOT && Math.abs(s[1] - p[1]) < SPOT); }

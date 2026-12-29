@@ -204,7 +204,7 @@ export class Live implements Cast {
   respawn() { this.send({ t: "respawn" }); }
   leaveField() { this.send({ t: "away" }); }
   shot(o: THREE.Vector3, d: THREE.Vector3, r: { id: string; velocity: number; drop: number; suppressed?: boolean }, left: number) { this.send({ t: "shot", o: flat(o), d: unit(d), speed: r.velocity, w: r.id, left, drop: r.drop, quiet: !!r.suppressed }); }
-  splat(w: string, p: THREE.Vector3, n: THREE.Vector3, on: number) { this.send({ t: "splat", w, p: flat(p), n: unit(n), on }); }
+  splat(w: string, p: THREE.Vector3, n: THREE.Vector3, on: number, hot: boolean) { this.send({ t: "splat", w, p: flat(p), n: unit(n), on, hot }); }
   ouch(h: Hit, dead: boolean) { this.send({ t: "ouch", from: h.from.id, damage: r2(h.damage), gun: h.weapon, head: h.zone === "head", dead }); }
   nade(n: number, kind: Extract<Up, { t: "nade" }>["kind"], p: THREE.Vector3, v: THREE.Vector3) { this.send({ t: "nade", n, kind, p: flat(p), v: flat(v) }); }
   wall(n: number, at: THREE.Vector3, yaw: number) { this.send({ t: "wall", n, p: flat(at), yaw }); }

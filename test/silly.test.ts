@@ -14,7 +14,7 @@ import { Nav } from "../src/game/nav";
 import type { Input } from "../src/engine/input";
 import { Player } from "../src/game/player";
 import { Rig } from "../src/game/rig";
-import { HOP, SHOVE, blinds, caught } from "../src/game/throws";
+import { HOP, SHOVE, blinds, caught, heats } from "../src/game/throws";
 import { MOST, TICKS, readUp, type Down, type V } from "../src/net/protocol";
 import { buildKit, loadMap } from "../src/world/build";
 import { Kit } from "../src/world/kit";
@@ -85,10 +85,10 @@ test("a potato aimed level still lands on the mark at the distance its sight is 
 function room() {
   const r = new Room("t", ground), got: Down[] = [], g = r.join("a", (m) => got.push(m)); r.tick(1 / TICKS); r.hear(g, { t: "spawn", p: [0, -50, 0] }); const b = r.squad.bots.find((x) => x.team !== g.team)!, { x, z } = b.pos, ends = ground.def.lanes.flat().sort((p, q) => Math.hypot(q[0]! - x, q[2]! - z) - Math.hypot(p[0]! - x, p[2]! - z))[0]!, say = (m: unknown) => r.hear(g, readUp(JSON.stringify(m))!);
   const stand = (o: typeof b, u: number, v: number) => { o.pos.set(u, 0, v); o.feet?.place(o.pos, o.yaw); }, hold = () => { for (const o of r.squad.bots) stand(o, ends[0]!, ends[2]!); stand(b, x, z); b.hp = Math.max(b.hp, 1); }, wait = (s: number) => { for (let i = 0; i < s * TICKS; i++) { hold(); r.tick(1 / TICKS); } }; b.alive = true; b.hp = 100; wait(0.1); const beside = [0, 1, 2, 3, 4, 5, 6, 7].map((i): V => [b.pos.x + 0.6 * Math.cos(i * 0.785), b.pos.y + 0.3, b.pos.z + 0.6 * Math.sin(i * 0.785)]), chests = b.chest(new THREE.Vector3()), at = beside.find((p) => ground.collision.clear(new THREE.Vector3(...p).setY(p[1] + 0.12), chests))!.map((n) => Math.round(n * 100) / 100) as V;
-  const throws = (w: Rifle) => say({ t: "shot", o: [at[0], 1.6, at[2] + 8], d: [0, 0, -1], speed: w.velocity, w: w.id, left: 5, drop: w.drop, quiet: false }), lands = (w: Rifle, p: V = at, on = 0) => say({ t: "splat", w: w.id, p, n: [0, 1, 0], on }), splats = () => got.filter((m) => m.t === "splat"); return { r, g, b, say, wait, throws, lands, splats, at, off: [at[0], 1, at[2] - 32] as V };
+  const throws = (w: Rifle) => say({ t: "shot", o: [at[0], 1.6, at[2] + 8], d: [0, 0, -1], speed: w.velocity, w: w.id, left: 5, drop: w.drop, quiet: false }), lands = (w: Rifle, p: V = at, on = 0, hot = false) => say({ t: "splat", w: w.id, p, n: [0, 1, 0], on, hot }), splats = () => got.filter((m) => m.t === "splat"); return { r, g, b, say, wait, throws, lands, splats, at, off: [at[0], 1, at[2] - 32] as V };
 }
 test("a live room says who a firework caught, whatever the shooter claims", () => {
-  const { b, throws, lands, splats, at, g, wait } = room(); throws(firework); wait(0.2); lands(firework, at, 9999); expect(splats()).toEqual([{ t: "splat", id: g.id, w: "firework", p: at, n: [0, 1, 0], on: 0, lit: [b.id] }]);
+  const { b, throws, lands, splats, at, g, wait } = room(); throws(firework); wait(0.2); lands(firework, at, 9999); expect(splats()).toEqual([{ t: "splat", id: g.id, w: "firework", p: at, n: [0, 1, 0], on: 0, lit: [b.id], hot: false }]);
   throws(paint); wait(0.2); lands(paint, at, b.id); expect(splats().at(-1)).toMatchObject({ on: b.id, lit: [] });
 });
 test("a live room lets each shot land once, and only where it could have got to", () => {
@@ -96,6 +96,15 @@ test("a live room lets each shot land once, and only where it could have got to"
   throws(firework); lands(firework, off); expect(splats().length).toBe(1); throws(firework); wait(1); lands(firework, off); expect(splats().length).toBe(2); throws(firework); wait(0.2); lands(firework, at); expect(splats().length).toBe(3);
 });
 test("in a live room a near potato knocks a bot off its aim without hurting it", () => { const { b, throws, lands, wait } = room(); throws(potato); wait(0.2); const going = () => (b.feet?.body ?? b).vel.clone(), was = going(); b.react = 0; b.focus.reset(0.1, 1); lands(potato); expect(b.hp).toBe(100); expect(b.focus.settled).toBe(0); expect(b.react).toBeGreaterThan(0.5); expect(going().distanceTo(was)).toBeGreaterThan(2); });
+test("about one potato in ten comes out hot, and nothing else ever does", () => {
+  let n = 0; for (let i = 0; i < 20000; i++) if (heats(potato.throws)) n++; expect(n / 20000).toBeGreaterThan(0.08); expect(n / 20000).toBeLessThan(0.12);
+  for (const r of [paint, firework]) for (let i = 0; i < 500; i++) expect(heats(r.throws)).toBe(false);
+});
+test("a hot potato reaches people a cold one only lands near", () => {
+  const b = stand(10), { ends, world } = pull(potato, new THREE.Vector3(4.5, 0, -10), [b]), { p, n } = ends[0]!; expect(caught(potato.throws!, p, n, [b], world)).toEqual([]);
+  const hot = caught(potato.throws!, p, n, [b], world, true); expect(hot.length).toBe(1); expect(hot[0]!.near).toBeGreaterThan(0.1); expect(caught(potato.throws!, p, n, [stand(10, 12)], world, true)).toEqual([]);
+});
+test("a live room tells everybody a potato went off", () => { const { throws, lands, splats, wait } = room(); throws(potato); wait(0.2); lands(potato, undefined, 0, true); expect(splats().at(-1)).toMatchObject({ w: "potato", hot: true }); throws(potato); wait(0.2); lands(potato); expect(splats().at(-1)).toMatchObject({ hot: false }); });
 test("in a live room paint in the face blinds a bot, and wears off", () => {
   const { r, b, say, wait } = room(), now = () => (r.squad as unknown as { now: number }).now, hit = (zone: string) => say({ t: "hit", v: b.id, life: b.life, zone, damage: 999, gun: paint.name, p: [0, 1, 0], n: [0, 0, 1] });
   hit("torso"); expect(b.hp).toBe(80); expect(b.blind).toBeLessThan(now()); hit("head"); expect(b.hp).toBe(60); expect(b.blind).toBeGreaterThan(now() + 0.8); expect(b.target).toBeNull(); wait(1.3); expect(b.blind).toBeLessThan(now());
