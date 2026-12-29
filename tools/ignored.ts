@@ -1,18 +1,18 @@
-/** How often a bot ignores you when it shouldn't: bun tools/ignored.ts [levels] [trials]. Each row is the share of tries in which it did nothing in time. "in view" stands you still 25 m off, 10° from where it looks, upright then crouched, and gives it 2 s to pick you out. "hit from behind" gives it 1 s after a hit to turn, duck or move. "mate dropped beside" and "told by a mate" kill one of its side with you 25 m off and give the ones within 8 m, then 8 to 30 m, 2 s to look your way or move. */
+/** How often a bot ignores you when it shouldn't: bun tools/ignored.ts [levels] [trials]. Each row is the share of tries in which it did nothing in time. "in view" stands you still 25 m off, 10° from where it looks, upright then crouched, and gives it 2 s to pick you out. "hit from behind" gives it 1 s after a hit to turn, duck or move. "mate dropped, in view" and "mate dropped, unseen" kill one of its side with you 25 m off and give the ones within 30 m, split by whether the body was within 15 m and in their view with nothing between at the time, 2 s to look your way or move; the unseen ones have only the shot and their side's word to go on. The last column is the in-view case with every callout cut, so it's the death alone. */
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Collision } from "../src/engine/world";
 import type { Person } from "../src/game/actor";
 import { Squad, type Bot, type SquadHooks } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, GROWN, seasoned, type BotSkill, type Difficulty } from "../src/game/config";
+import { DIFFICULTY, GROWN, VIEW, seasoned, type BotSkill, type Difficulty } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { Nav } from "../src/game/nav";
 import { Rig } from "../src/game/rig";
 import { buildKit } from "../src/world/build";
 import { pick } from "./pick";
 
-const [levels = "chill,normal,normal30", trials = "16"] = process.argv.slice(2), STEP = 1 / 40, N = +trials;
+const [levels = "chill,normal,normal30,sharp,sweaty", trials = "16"] = process.argv.slice(2), STEP = 1 / 40, N = +trials;
 const soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene, v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 class Bones extends Rig { constructor() { super(soldier); } override setVisible() { this.root.visible = false; } override startRagdoll() {} }
 const [dunes, souk] = await pick("dunes,souk"), worlds = new Map([dunes!, souk!].map((m) => { const world = new Collision(buildKit(m).soup); return [m.id, { map: m, world, nav: new Nav(world, m) }]; }));
@@ -36,19 +36,21 @@ for (const level of levels.split(",")) {
     }
     row[crouched ? "in view, crouched" : "in view, standing"] = pc(missed, n);
   }
-  let hit = 0, numb = 0, beside = 0, blank = 0, told = 0, deaf = 0;
+  let hit = 0, numb = 0, beside = 0, blank = 0, told = 0, deaf = 0; const cone = Math.atan(Math.tan(THREE.MathUtils.degToRad(VIEW / 2)) * 16 / 9) + THREE.MathUtils.degToRad(20);
   for (let k = 0; k < N; k++) {
     const s = setup("souk", skill, [0, 8]); s.run(6); const b = s.squad.bots.find((x) => x.alive && !x.target && !x.mind); if (!b) continue;
     const back = b.pos.clone().add(v(Math.sin(b.yaw) * 15, 1, Math.cos(b.yaw) * 15)), was = b.pos.clone(), brain = b.brain; kill(b, s.me, back, 30); s.run(1); hit++;
     if (!(off(b, back) < 1 || b.brain !== brain && (b.brain.do === "hide" || (b.brain.do === "travel" && b.brain.bolt)) || b.pos.distanceTo(was) > 3.5 && b.brain !== brain)) numb++;
   }
-  for (let k = 0; k < N * 2; k++) {
-    const s = setup("souk", skill, [0, 8]); s.run(6); const d = s.squad.bots.find((x) => x.alive && s.squad.bots.some((o) => o !== x && o.alive && !o.target && o.pos.distanceTo(x.pos) < 30)); if (!d) continue;
-    const ang = k * 2.399, from = d.pos.clone().add(v(Math.cos(ang) * 25, 0, Math.sin(ang) * 25)), mates = s.squad.bots.filter((o) => o !== d && o.alive && !o.target && !o.mind && o.pos.distanceTo(d.pos) < 30).map((o) => ({ o, near: o.pos.distanceTo(d.pos) < 8, brain: o.brain, at: o.pos.clone() }));
+  let alone = 0, lone = 0;
+  for (let k = 0; k < N * 4; k++) {
+    // every other try nobody says a word, so what's left is the death itself
+    const quiet = k % 2 === 1, s = setup("souk", skill, [0, 8]); s.run(6); if (quiet) (s.squad as unknown as { say(go: () => void): void }).say = () => {}; const d = s.squad.bots.find((x) => x.alive && s.squad.bots.some((o) => o !== x && o.alive && !o.target && o.pos.distanceTo(x.pos) < 30)); if (!d) continue;
+    const ang = k * 2.399, from = d.pos.clone().add(v(Math.cos(ang) * 25, 0, Math.sin(ang) * 25)), mates = s.squad.bots.filter((o) => o !== d && o.alive && !o.target && !o.mind && o.pos.distanceTo(d.pos) < 30).map((o) => ({ o, near: o.pos.distanceTo(d.pos) < 15 && off(o, d.pos) < cone && s.world.clear(o.head(v(0, 0, 0)), d.chest(v(0, 0, 0))), brain: o.brain, at: o.pos.clone() }));
     kill(d, s.me, from); s.run(2);
-    for (const m of mates) { const did = off(m.o, from) < 0.8 || (m.o.brain !== m.brain && m.o.pos.distanceTo(m.at) > 2); if (m.near) { beside++; if (!did) blank++; } else { told++; if (!did) deaf++; } }
+    for (const m of mates) { const did = off(m.o, from) < 0.8 || (m.o.brain !== m.brain && m.o.pos.distanceTo(m.at) > 2); if (quiet) { if (m.near) { lone++; if (!did) alone++; } } else if (m.near) { beside++; if (!did) blank++; } else { told++; if (!did) deaf++; } }
   }
-  row["hit from behind"] = pc(numb, hit); row["mate dropped beside"] = pc(blank, beside); row["told by a mate"] = pc(deaf, told);
+  row["hit from behind"] = pc(numb, hit); row["mate dropped, in view"] = pc(blank, beside); row["mate dropped, unseen"] = pc(deaf, told); row["mate dropped in view, nobody says"] = pc(alone, lone);
   rows.push(row);
 }
 console.table(rows); process.exit(0);
