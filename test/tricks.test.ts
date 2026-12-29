@@ -7,13 +7,15 @@ import { links, match, type Carve, type Done } from "../tools/tricks";
 import { MAPS } from "./originals";
 
 // whole matches are played out in here, which takes a while on a busy machine
-setDefaultTimeout(300_000);
+setDefaultTimeout(2_400_000);
+// each map is played from a few seeds: a mean a hair over its bound on one seed's dice can fall under it on the next, whatever changed
+const SEEDS = [1, 2, 3, 4];
 const PHYSICS = ["current", "core"] as const, LEGS = ["classic", "flow"] as const;
 const seat = () => ({ done: [] as Done[], carves: [] as Carve[], flee: 0, fleeProne: 0 }), played = { current: { classic: seat(), flow: seat() }, core: { classic: seat(), flow: seat() } };
 beforeAll(() => {
   for (const def of MAPS) {
     const world = new Collision(buildKit(def).soup), nav = new Nav(world, def);
-    for (const physics of PHYSICS) for (const legs of LEGS) { const m = match(def, world, nav, physics, legs, 60), p = played[physics][legs]; p.done.push(...m.done); p.carves.push(...m.carves); p.flee += m.flee; p.fleeProne += m.fleeProne; }
+    for (const physics of PHYSICS) for (const legs of LEGS) { const p = played[physics][legs]; for (const seed of SEEDS) { const m = match(def, world, nav, physics, legs, 60, "promax", seed); p.done.push(...m.done); p.carves.push(...m.carves); p.flee += m.flee; p.fleeProne += m.fleeProne; } }
   }
 });
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
