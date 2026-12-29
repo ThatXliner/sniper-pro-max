@@ -34,11 +34,11 @@ const FIST = at(v(), facing([-1, 0.1, -0.25], [-0.15, 0.2, -1]), SHAPE.fist), GU
 /** How each way of holding a thing sits in the hand when it's out, on top of a knife's place. */
 const HELD: Record<Style, { pos: THREE.Vector3; rot: THREE.Vector3 }> = { blade: { pos: v(), rot: v() }, bat: { pos: v(-0.05, -0.04, 0.05), rot: v(0.4, 0.1, -0.35) }, hammer: { pos: v(0, 0, 0), rot: v(0.15, 0, 0) }, stick: { pos: v(-0.03, -0.05, 0.05), rot: v(0.55, 0.1, -0.4) }, bottle: { pos: v(-0.02, -0.02, 0.04), rot: v(0.2, 0.1, -0.2) } };
 /** A swing that isn't a knife's: where the hand and the head of it go while it winds up (from the press until `at`) and while it comes through (to `hit`, then it follows on). */
-const SWUNG: Record<Exclude<Style, "blade">, { at: number; hit: number; windPos: THREE.Vector3; windRot: THREE.Vector3; cutPos: THREE.Vector3; cutRot: THREE.Vector3 }> = {
-  bat: { at: 0.22, hit: 0.5, windPos: v(0.12, 0.05, 0.1), windRot: v(0, -0.5, -0.5), cutPos: v(-0.4, -0.04, -0.2), cutRot: v(0, 1.3, 1.2) },
-  hammer: { at: 0.2, hit: 0.5, windPos: v(0.02, 0.14, 0.06), windRot: v(0.9, 0, 0), cutPos: v(-0.04, -0.1, -0.24), cutRot: v(-1.25, 0, 0) },
-  bottle: { at: 0.2, hit: 0.46, windPos: v(0.1, 0.1, 0.08), windRot: v(0.4, -0.4, -0.45), cutPos: v(-0.3, -0.08, -0.2), cutRot: v(-0.5, 1.0, 1.0) },
-  stick: { at: 0.2, hit: 0.5, windPos: v(0.14, 0.0, 0.1), windRot: v(0, -0.5, -0.4), cutPos: v(-0.42, -0.1, -0.24), cutRot: v(0, 1.4, 1.1) },
+const SWUNG: Record<Exclude<Style, "blade">, { windPos: THREE.Vector3; windRot: THREE.Vector3; cutPos: THREE.Vector3; cutRot: THREE.Vector3 }> = {
+  bat: { windPos: v(0.12, 0.05, 0.1), windRot: v(0, -0.5, -0.5), cutPos: v(-0.4, -0.04, -0.2), cutRot: v(0, 1.3, 1.2) },
+  hammer: { windPos: v(0.02, 0.14, 0.06), windRot: v(0.9, 0, 0), cutPos: v(-0.04, -0.1, -0.24), cutRot: v(-1.25, 0, 0) },
+  bottle: { windPos: v(0.1, 0.1, 0.08), windRot: v(0.4, -0.4, -0.45), cutPos: v(-0.3, -0.08, -0.2), cutRot: v(-0.5, 1.0, 1.0) },
+  stick: { windPos: v(0.14, 0.0, 0.1), windRot: v(0, -0.5, -0.4), cutPos: v(-0.42, -0.1, -0.24), cutRot: v(0, 1.4, 1.1) },
 };
 /** How the bottle turns in the hand: about which line (as the holder sees it), which way, and how far down its body the hand holds it before. */
 const FLIP = { axis: v(0, 0, 1), way: 1, body: 0.13 };
@@ -63,7 +63,7 @@ export class ViewModel {
   private holder = new THREE.Group(); /** grenades, cans and knives, there from `init` on */ private gear: Gear | null = null; private hands: { R: Glove; L: Glove; sleeveR: THREE.Object3D; sleeveL: THREE.Object3D } | null = null; private holds = { grip: hold(), fore: hold() } as ReturnType<typeof holdsOf>;
   private pos = new Spring(240, 22); private rot = new Spring(210, 17); private lag = new Spring(120, 13); private jerk = v();
   private models = new Map<string, Promise<GunModel>>(); private shown = ""; /** where the gun ends behind your hand, and how much height it wants on the loadout screen */ private rear = 0.36; private tall = 0.46;
-  private blade: THREE.Object3D | null = null; /** a bottle's broken neck, shown instead of it */ private stub: THREE.Object3D | null = null; /** how far through the drink and flip, or -1 */ private drink = -1; /** the neck, on its own */ private flung: { vel: THREE.Vector3; spin: THREE.Vector3 } | null = null; private style: Style = "blade"; private pinned: { kind: NadeId | "drink"; mesh: THREE.Object3D } | null = null; /** how far through a can you are, from 0 to 1, or less than 0 with none */ sip = -1; private raise = 0; private tossed = 9; /** how far through a trip in the dark you are, in seconds, or less than 0 */ trip = -1; private murk = new Murk(); private took = grab(9); private lastVel = v(); private beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.35, depthWrite: false }));
+  private blade: THREE.Object3D | null = null; /** when the weapon in hand comes forward and when it goes back */ private cut: Knife["window"] = [0, 1]; /** a bottle's broken neck, shown instead of it */ private stub: THREE.Object3D | null = null; /** how far through the drink and flip, or -1 */ private drink = -1; /** the neck, on its own */ private flung: { vel: THREE.Vector3; spin: THREE.Vector3 } | null = null; private style: Style = "blade"; private pinned: { kind: NadeId | "drink"; mesh: THREE.Object3D } | null = null; /** how far through a can you are, from 0 to 1, or less than 0 with none */ sip = -1; private raise = 0; private tossed = 9; /** how far through a trip in the dark you are, in seconds, or less than 0 */ trip = -1; private murk = new Murk(); private took = grab(9); private lastVel = v(); private beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.35, depthWrite: false }));
   readonly muzzle = v(); /** where a flintlock's priming goes off */ readonly pan = v(); readonly eject = v(); readonly offHand = v(); readonly laser = v();
   constructor() { this.root.add(this.holder, this.murk.mesh); this.beam.frustumCulled = false; }
   async init() { const [h, g] = await Promise.all([loadHands(), loadGear()]); this.gear = g; this.hands = { R: new Glove(h.right, 1), L: new Glove(h.left, -1), sleeveR: h.sleeveR, sleeveL: h.sleeveL }; this.holder.add(this.hands.R.root, this.hands.L.root, h.sleeveR, h.sleeveL); }
@@ -71,7 +71,7 @@ export class ViewModel {
   wear(cloth: number) { this.hands?.sleeveR.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; m?.color?.set(cloth).multiplyScalar(0.7); }); }
   /** Swap to a knife. The gun stays loaded underneath. */
   wield(k: Knife) {
-    this.shown = k.id; this.style = k.style ?? "blade"; const g = this.gear; if (!g || !this.hands) return;
+    this.shown = k.id; this.style = k.style ?? "blade"; this.cut = k.window; const g = this.gear; if (!g || !this.hands) return;
     this.blade?.removeFromParent(); this.blade = g.take(k.id); const low = k.id === "karambit"; this.blade.position.set(0, -0.024, -0.034); this.blade.rotation.set(0, 0, low ? -Math.PI / 2 : Math.PI / 2); this.hands.R.root.add(this.blade); this.stub?.removeFromParent(); this.flung = null; this.stub = k.breaks ? g.take(`${k.id}_broken`) : null; if (this.stub) { this.stub.position.copy(this.blade.position); this.stub.rotation.copy(this.blade.rotation); this.hands.R.root.add(this.stub); } if (this.gun) this.gun.root.visible = false;
   }
   /** What's in the left hand with its pin out, or null. It's there at once, so a replay jumping through a drink or a cook has it in hand the whole way. */
@@ -187,7 +187,7 @@ export class ViewModel {
     if (act.kind === "bolt" && r.scope === "none" && r.action === "bolt" && !r.straight) { const d = ads * seg(t, 0, 0.2, IO) * (1 - seg(t, 0.72, 1, IO)); target.add(v(0.025, -0.085, 0.035).multiplyScalar(d)); rot.add(v(-0.08, 0.06, 0.4).multiplyScalar(d)); }
     const off = this.body.step(dt, s ? s.gun(t).map((n) => n * calm) : NONE, fresh && !still); target.add(v(off[0], off[1], off[2])); rot.add(v(off[3], off[4], off[5]));
     if (s) for (const [k, push, twist] of s.beats) if (from < k && t >= k && (from >= 0 || k > 0.02)) { this.nudge.push(push[0] * calm, push[1] * calm, push[2] * calm); this.tilt.push(twist[0] * calm, twist[1] * calm, twist[2] * calm); }
-    if (g.flint) this.brace(dt, g, act, e, this.run.v * free, target, rot, bare);
+    if (g.flint) this.brace(dt, g, act, e, this.run.v * free, target, rot, bare, r.flint!.bayonet.window);
     const lag = this.lag.step(slack, THREE.MathUtils.clamp(-look.y * 0.0022, -0.07, 0.07) * (1 - ads * 0.8), THREE.MathUtils.clamp(-look.x * 0.0022, -0.09, 0.09) * (1 - ads * 0.8)), kp = this.pos.step(slack), kr = this.rot.step(slack), np = this.nudge.step(slack), nr = this.tilt.step(slack);
     this.holder.position.copy(target).add(kp).add(np).add(v(lag.y * 0.28, -lag.x * 0.2, 0)); this.holder.rotation.set(rot.x + (kr.x + nr.x) * 0.1 + lag.x, rot.y + (kr.y + nr.y) * 0.1 + lag.y, rot.z + (kr.z + nr.z) * 0.1 - lag.y * 0.7, "YXZ");
 
@@ -296,12 +296,12 @@ export class ViewModel {
   lock: Lock = { done: 1, lit: false, rod: "home" };
   private stand = { w: new Glide(19), at: stance(0) }; private lockwork = [1, 0]; private wrist = { w: new Glide(25), at: handAt(0), left: 0 };
   /** Follows the drill's stances, always gliding, so it can be picked up or dropped at any step. The bayonet goes in along the way you're looking. */
-  private brace(dt: number, g: GunModel, act: GunAct, aimed: number, s: number, target: THREE.Vector3, rot: THREE.Vector3, bare: boolean) {
+  private brace(dt: number, g: GunModel, act: GunAct, aimed: number, s: number, target: THREE.Vector3, rot: THREE.Vector3, bare: boolean, [open, close]: Knife["window"]) {
     // aiming, the muzzle comes up until the front sight stands level with the rear one. From the hip it swings in, or all that length would be hidden behind itself
     rot.x += aimed * (bare ? 0 : level(g)); rot.add(v(0.05, 0.14, 0).multiplyScalar((1 - aimed) * (1 - s))); target.add(v(0.02, 0, 0).multiplyScalar(1 - aimed));
     const S = this.stand, on = act.kind === "reload" && act.t < COCKED, k = 1 - Math.exp(-13 * dt); if (on) { const to = stance(act.t); if (S.w.v < 0.02) S.at = to; else S.at = S.at.map((v, i) => v + (to[i]! - v) * k); } S.w.step(dt, +on);
     const [x, y, z, a, b, c] = S.at as [number, number, number, number, number, number]; target.lerp(v(x, y, z), S.w.v); rot.lerp(v(a, b, c), S.w.v);
-    if (act.kind === "lunge") { const back = seg(act.t, 0, 0.2) * (1 - seg(act.t, 0.2, 0.34)), out = seg(act.t, 0.18, 0.34) * (1 - seg(act.t, 0.46, 0.95)); target.add(v(0, 0.02, 0.12).multiplyScalar(back)).add(v(-0.1, 0.06, -0.3).multiplyScalar(out)); rot.add(v(0.02, 0.05, 0.1).multiplyScalar(back)).add(v(-0.03, 0.02, -0.12).multiplyScalar(out)); }
+    if (act.kind === "lunge") { const back = seg(act.t, 0, open + 0.02) * (1 - seg(act.t, open + 0.02, open + 0.16)), out = seg(act.t, open, open + 0.16) * (1 - seg(act.t, close, 0.95)); target.add(v(0, 0.02, 0.12).multiplyScalar(back)).add(v(-0.1, 0.06, -0.3).multiplyScalar(out)); rot.add(v(0.02, 0.05, 0.1).multiplyScalar(back)).add(v(-0.03, 0.02, -0.12).multiplyScalar(out)); }
   }
   private works({ hammer, frizzen, ramrod }: NonNullable<GunModel["flint"]>, cock: number, open: number, [along, lift, side, turn]: number[]) {
     hammer.rotation.x = -(1 - cock) * 0.84; frizzen.rotation.x = -open * 1.22; ramrod.rotation.y = turn!; ramrod.position.set(side! - Math.sin(turn!) * HALF, 0.05 + lift!, -along! - Math.cos(turn!) * HALF);
@@ -337,10 +337,10 @@ export class ViewModel {
       pos.y += -0.62 * down + 0.1 * lift + 0.04 * toss - 0.03 * kick + 0.012 * rummage; pos.x += 0.14 * down - 0.1 * lift; pos.z += 0.08 * down + 0.02 * lift; rot.x += 0.45 * lift + 1.0 * tip + 0.12 * kick - 0.5 * down; rot.z += -0.3 * lift * (1 - tip);
     }
     if (act.kind === "swing" && this.style !== "blade") {
-      const S = SWUNG[this.style], wind = seg(act.t, 0, S.at, OUT) * (1 - seg(act.t, S.at, S.hit, IN)), cut = seg(act.t, S.at - 0.02, S.hit + 0.04, IN) * (1 - seg(act.t, S.hit + 0.12, 1));
+      const S = SWUNG[this.style], [open, close] = this.cut, wind = seg(act.t, 0, open + 0.02, OUT) * (1 - seg(act.t, open + 0.02, close - 0.12, IN)), cut = seg(act.t, open, close - 0.08, IN) * (1 - seg(act.t, close, 1));
       pos.add(S.windPos.clone().multiplyScalar(wind)).add(S.cutPos.clone().multiplyScalar(cut)); rot.add(S.windRot.clone().multiplyScalar(wind)).add(S.cutRot.clone().multiplyScalar(cut));
     } else if (act.kind === "swing") {
-      const wind = seg(act.t, 0, 0.18, OUT) * (1 - seg(act.t, 0.18, 0.36, IN)), cut = seg(act.t, 0.17, 0.4, IN) * (1 - seg(act.t, 0.46, 1)), side = act.n % 2 ? -1 : 1;
+      const [open, close] = this.cut, wind = seg(act.t, 0, open + 0.01, OUT) * (1 - seg(act.t, open + 0.01, open + 0.19, IN)), cut = seg(act.t, open, open + 0.23, IN) * (1 - seg(act.t, close, 1)), side = act.n % 2 ? -1 : 1;
       if (act.n % 3 === 2) { pos.add(v(0.02, -0.01, 0.1).multiplyScalar(wind)).add(v(-0.13, 0.06, -0.22).multiplyScalar(cut)); rot.add(v(back ? 0.3 : -0.3, 0.12, back ? 0.5 : -0.25).multiplyScalar(cut)); }
       else { pos.add(v(0.1 * side, 0.07, 0.04).multiplyScalar(wind)).add(v(side > 0 ? -0.26 : 0.03, side > 0 ? 0.0 : 0.07, -0.12).multiplyScalar(cut)); rot.add(v(0.12, -0.35 * side, -0.7 * side).multiplyScalar(wind)).add(v(-0.1, 0.4 * side, 1.25 * side).multiplyScalar(cut)); }
     }

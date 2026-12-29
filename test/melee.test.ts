@@ -15,7 +15,7 @@ function play(id: string, arcs: (t: number) => string[], fps = 60) {
   return hits;
 }
 
-test("a knife's window opens the moment you press", () => { for (const id of ["kabar", "karambit", "kukri", "machete"]) { const s = new Swing<string>(knife(id)); expect(s.live(0, 0)).toBe(true); expect(s.live(0, 0.02)).toBe(true); } });
+test("nothing is hit while a weapon is still being drawn back, before it starts forward", () => { for (const k of [...KNIVES, RIFLES.find((r) => r.id === "musket")!.flint!.bayonet]) { const s = new Swing<string>(k); expect(k.window[0]).toBeGreaterThan(0.15); expect(s.live(0, 0.1)).toBe(false); } });
 test("the arc is shut before its window opens and after it closes", () => {
   const s = new Swing<string>(knife("bat")), [open, close] = knife("bat").window;
   expect(s.live(0, open - 0.01)).toBe(false); expect(s.live(0, open)).toBe(true); expect(s.live(close - 0.01, close + 0.05)).toBe(true); expect(s.live(close + 0.001, close + 0.05)).toBe(false);
@@ -32,7 +32,7 @@ test("a cleaving weapon hits everyone in the arc, and whoever steps in later, ea
   for (const id of ["kukri", "bat", "hockey_stick"]) expect(play(id, (t) => (t < 0.4 ? ["a", "b"] : ["a", "b", "c"])).map(([b]) => b).sort()).toEqual(["a", "b", "c"]);
 });
 test("each swing starts clean", () => { const a = new Swing<string>(knife("kukri")), b = new Swing<string>(knife("kukri")); expect(a.take([{ b: "x" }])).toHaveLength(1); expect(b.take([{ b: "x" }])).toHaveLength(1); });
-test("a window is a real part of the swing, and a knife stays out longer than the single frame it used to", () => { for (const k of KNIVES) { expect(k.window[0]).toBeGreaterThanOrEqual(0); expect(k.window[1]).toBeLessThanOrEqual(1); expect(k.window[1] - k.window[0]).toBeGreaterThan(0.35); } });
+test("a window is a real part of the swing, and a knife stays out longer than the single frame it used to", () => { for (const k of KNIVES) { expect(k.window[0]).toBeGreaterThanOrEqual(0); expect(k.window[1]).toBeLessThanOrEqual(1); expect(k.window[1] - k.window[0]).toBeGreaterThan(0.25); } });
 
 test("the machete reaches past every other blade and stays open longer than any other weapon", () => {
   const m = knife("machete"), len = (k: typeof m) => k.window[1] - k.window[0];
