@@ -69,7 +69,7 @@ export function taut(k: Kit, make: () => void, free: (p: V3) => number) {
   }
 }
 /** The longest edge in cloth that's stretched tight, in metres. */
-const PIECE = 0.75;
+const PIECE = 1.25;
 /** Builds, and lets the small cloth things it drew, leaves or paper, float: they lie still until somebody runs by within a couple of metres, slide up to `far` metres out of the way, and come back. */
 export function floating(k: Kit, make: () => void, far = 0.6) { const was = k.batches.get("cloth")?.pos.length ?? 0; make(); const b = k.batches.get("cloth"); if (b && b.pos.length > was) freed(b).fill(-FLOATS - far, was / 3); }
 /** Signs may have this many pieces each. */
