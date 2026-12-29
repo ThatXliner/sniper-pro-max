@@ -5,8 +5,8 @@ import { noTags, segSeg, type Actor, type Hit, type Person } from "./actor";
 import { Credit } from "./credit";
 import type { Bullets } from "./bullets";
 import { choose, drillOf, scoped, type Drill } from "./arsenal";
-import { allows, ruled, strike, LIVE_PHYSICS, type Rules } from "../net/rules";
-import { DIFFICULTY, FINAL, NADES, aims, earshot, blastAt, drawTime, fitted, own, holdover, manual, picture, rapid, unscopes, weaponOf, RIFLES, VIEW, type BotSkill, type Held, type Legs, type NadeId, type Physics, type Rifle } from "./config";
+import { allows, ruled, strike, type Rules } from "../net/rules";
+import { DIFFICULTY, FINAL, NADES, aims, earshot, blastAt, drawTime, fitted, own, holdover, manual, picture, rapid, unscopes, weaponOf, RIFLES, VIEW, type BotSkill, type Held, type Legs, type NadeId, type Rifle } from "./config";
 import { Focus, Past } from "./focus";
 import { AIMED, Recoil, aimed, bracing, kickOf, ledged, scatter, spreadOf, swayOf, swayed, zeroed, type Gait } from "./recoil";
 import { SPRINT, WALK } from "./player";
@@ -148,6 +148,8 @@ const READY = 0.62;
 const FUSE = 3.6, NADE_GAP = 15;
 /** Metres a reload carries. Seconds a frag always lies there before it goes off, however long it was cooked. */
 const EARSHOT = 17, LIE = 1.3;
+/** A plain bot's frag: how often it goes in the moment the pin is out, burning the whole fuse a person's does, rather than held to land late; how long a held one lies there; and how often it goes wide, by how far. */
+const EARLY = 0.7, HELD = [1.4, 2.1] as const, WIDE = 0.3, WIDE_BY = [4, 8] as const;
 /** Metres a sprint carries, how fast counts as one, and seconds between two chances to notice it. */
 const FOOTFALL = 14, LOUD = WALK * 1.15, HARK = 0.4;
 /** Metres inside which a sprint going by is heard far likelier than further off, at any level that listens at all. */
@@ -213,9 +215,9 @@ export class Squad implements Cast {
   /** for each two that might see each other, the bit of the map that last stood between them: most of the time it still does */ private hid = new Map<number, number>();
   /** the last second of everyone, so a bot only knows where somebody was a reaction time ago */ private past = new Map<Actor, Past>();
   /** how much farther apart fights are here than on a map the size of a street, for scoped rifles and for the rest */ private reach: number; private near: number;
-  /** what each side knows about where people keep killing it from */ readonly haunts: [Haunts, Haunts]; /** the last half-minute, set by whoever keeps the clock */ rush = false; private rallied = [-99, -99]; private lobbed = [-99, -99]; private cans: { b: Bot; n: number; kind: NadeId; pos: THREE.Vector3; vel: THREE.Vector3; t: number; down: boolean; to: THREE.Vector3; /** who it was meant for */ who?: number }[] = []; private thrown = 0;
+  /** what each side knows about where people keep killing it from */ readonly haunts: [Haunts, Haunts]; /** the last half-minute, set by whoever keeps the clock */ rush = false; private rallied = [-99, -99]; private lobbed = [-99, -99]; private cans: { b: Bot; n: number; kind: NadeId; pos: THREE.Vector3; vel: THREE.Vector3; t: number; /** seconds from the pin to the bang */ fuse: number; down: boolean; to: THREE.Vector3; /** who it was meant for */ who?: number }[] = []; private thrown = 0;
   /** the last each side saw or heard of every enemy */ private sights = [new Map<number, Sight>(), new Map<number, Sight>()] as const; /** one of each side firing at a corner while another goes round it */ private duo: [Duo | null, Duo | null] = [null, null];
-  /** what legs like yours know about this map */ private ground: Ground; /** which legs you're playing with, so theirs are never better */ legs: Legs = "classic"; /** and the rules under them */ physics: Physics = "core"; /** stamina is off in this match, so their moves cost a wait as yours do */ paced = false; /** how hard everything is pulled down, as a share of normal, and what a room does to guns and hits */ gravity = 1; private room: Rules | null = null;
+  /** what legs like yours know about this map */ private ground: Ground; /** which legs you're playing with, so theirs are never better */ legs: Legs = "classic"; /** stamina is off in this match, so their moves cost a wait as yours do */ paced = false; /** how hard everything is pulled down, as a share of normal, and what a room does to guns and hits */ gravity = 1; private room: Rules | null = null;
   constructor(private def: MapDef, private world: Collision, private nav: Nav, private skill: BotSkill, private people: () => Person[], private bullets: Bullets, private hooks: SquadHooks, private makeRig: (team: 0 | 1) => Rig, sizes: [number, number], private playing: Playing = "one side", /** levels other than `skill` that a share of them are, as in a lobby of people */ private lobby: readonly { skill: BotSkill; share: number }[] = []) {
     this.reach = def.wide?.reach ?? 1; this.near = Math.sqrt(this.reach); this.haunts = [new Haunts(skill.camp), new Haunts(skill.camp)]; this.ground = new Ground(world, nav, def, below(def));
     for (let i = 0; i < sizes[1]; i++) this.add(1); for (let i = 0; i < sizes[0]; i++) this.add(0);
@@ -237,7 +239,7 @@ export class Squad implements Cast {
   private deal(nerve: number): BotSkill { let n = nerve; for (const { skill, share } of this.lobby) { if (n < share) return own(skill, n / share); n -= share; } return own(this.skill, n / (1 - this.lobby.reduce((t, l) => t + l.share, 0))); }
   private dress(b: Bot) { const r = this.room; if (r) { b.ruled = (g) => ruled(g, r); b.strike = (h) => strike(r, h.zone, h.weapon, h.damage); } }
   /** Plays by a private room's rules from now on. */
-  rule(r: Rules) { this.room = r; this.physics = LIVE_PHYSICS; this.gravity = r.gravity / 100; this.legs = r.feet === "own" ? "classic" : r.feet; for (const b of this.bots) this.dress(b); }
+  rule(r: Rules) { this.room = r; this.gravity = r.gravity / 100; this.legs = r.feet === "own" ? "classic" : r.feet; for (const b of this.bots) this.dress(b); }
   /** Stands one here, facing this way. */
   put(team: 0 | 1, at: THREE.Vector3, yaw: number) { const b = this.add(team); b.home = { at: at.clone(), yaw }; this.spawn(b); animate(b, 0, () => {}); return b; }
   /** Makes them all this good from now on. What they'd worked out about anyone is forgotten. */
@@ -346,7 +348,7 @@ export class Squad implements Cast {
   }
 
   update(dt: number) {
-    this.now += dt; this.pathBudget = 2; this.barred(); const g = this.ground; g.now = this.now; g.legs = this.legs; g.physics = this.physics; g.gravity = this.gravity; g.paced = this.paced;
+    this.now += dt; this.pathBudget = 2; this.barred(); const g = this.ground; g.now = this.now; g.legs = this.legs; g.gravity = this.gravity; g.paced = this.paced;
     if (this.said.length) { const due = this.said.filter((w) => w.t <= this.now); this.said = this.said.filter((w) => w.t > this.now); for (const w of due) w.go(); }
     for (const p of this.people()) if (p.decoy && p.decoy.until < this.now) p.decoy = null;
     for (const h of this.haunts) h.update(dt); this.keep(); this.hark(); this.nades(dt);
@@ -556,8 +558,8 @@ export class Squad implements Cast {
     }
     for (const b of this.bots) if (b.cook && !b.alive) b.cook = null; else if (b.cook && this.now >= b.cook.until) { const c = b.cook; b.cook = null; this.lob(b, { kind: "frag", ...c }, this.now - c.from); }
     this.cans = this.cans.filter((c) => {
-      c.t += dt; const floor = fly(this.world, c.pos, c.vel, dt); if (floor && !c.down) { c.down = true; if (c.kind === "frag" && c.b.skill.craft) c.t = Math.min(c.t, FUSE - LIE); if (c.kind === "frag") this.scare(floor, 8, FUSE - c.t, c.b.team); }
-      if (c.kind === "smoke" ? !c.down && c.t < 5 : c.t < FUSE) return true; this.hooks.burst(c.b, c.n, c.kind, c.pos, NADES[c.kind].damage); if (c.kind === "smoke") this.fog(c.pos, c.b.team);
+      c.t += dt; const floor = fly(this.world, c.pos, c.vel, dt); if (floor && !c.down) { c.down = true; if (c.kind === "frag" && c.b.skill.craft) c.t = Math.min(c.t, FUSE - LIE); if (c.kind === "frag") this.scare(floor, 8, c.fuse - c.t, c.b.team); }
+      if (c.kind === "smoke" ? !c.down && c.t < 5 : c.t < c.fuse) return true; this.hooks.burst(c.b, c.n, c.kind, c.pos, NADES[c.kind].damage); if (c.kind === "smoke") this.fog(c.pos, c.b.team);
       if (c.kind === "frag" && c.b.skill.craft) this.blast(c.b, c.pos); else if (c.b.brain.do === "travel" && c.b.brain.hold) c.b.brain.hold = this.now + 0.5; return false;
     });
   }
@@ -594,9 +596,13 @@ export class Squad implements Cast {
   }
   private hand(b: Bot) { return b.head(new THREE.Vector3()).add(new THREE.Vector3(0, 0.25, 0)); }
   private lob(b: Bot, { kind, to, who }: Throw, cooked = 0) {
-    const pos = this.hand(b), vel = aimLob(this.world, pos, to); if (!vel) return false;
-    const n = 1e6 + this.thrown++; this.lobbed[b.team] = this.now; b.nextShot = Math.max(b.nextShot, 0.9); b.manner.throws(); this.hooks.nade(b, n, kind, pos, vel); this.cans.push({ b, n, kind, pos, vel: vel.clone(), t: cooked, down: false, to, who }); return true;
+    const pos = this.hand(b), plain = kind === "frag" && !b.skill.craft, wide = plain && Math.random() < WIDE ? this.astray(to) : null, vel = (wide && aimLob(this.world, pos, wide)) || aimLob(this.world, pos, to); if (!vel) return false;
+    // a plain bot mostly lets go the moment the pin is out, and now and then holds it, by feel, to land with little left
+    let fuse = FUSE; if (plain) { fuse = NADES.frag.fuse; if (Math.random() >= EARLY) cooked = Math.max(0, fuse - Math.hypot(to.x - pos.x, to.z - pos.z) / Math.hypot(vel.x, vel.z) - THREE.MathUtils.randFloat(...HELD)); }
+    const n = 1e6 + this.thrown++; this.lobbed[b.team] = this.now; b.nextShot = Math.max(b.nextShot, 0.9); b.manner.throws(); this.hooks.nade(b, n, kind, pos, vel); this.cans.push({ b, n, kind, pos, vel: vel.clone(), t: cooked, fuse, down: false, to, who }); return true;
   }
+  /** Somewhere a fumbled throw lands instead: near enough to hear, too far to kill. */
+  private astray(to: THREE.Vector3) { const a = Math.random() * 6.28, r = THREE.MathUtils.randFloat(...WIDE_BY); return to.clone().add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r)); }
   /** What a frag does to the bots on the other side. People find out for themselves. */
   private blast(by: Bot, at: THREE.Vector3) {
     const from = at.clone().setY(at.y + 0.3);

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Collision } from "../engine/world";
 import type { Bot } from "./bots";
 import type { Cue } from "./manner";
-import type { Legs, Physics, Trick } from "./config";
+import type { Legs, Trick } from "./config";
 import { leaps, linksOf, perform, type Leaps, type Link, type Way } from "./links";
 import type { MapDef } from "../world/kit";
 import type { Nav } from "./nav";
@@ -43,7 +43,7 @@ const flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z -
 
 /** What the legs on one map know between them. */
 export class Ground {
-  readonly leaps: Leaps; legs: Legs = "classic"; physics: Physics = "core"; /** how hard it pulls down, as a share of normal */ gravity = 1; /** stamina is off in this match, so a move costs a wait instead */ paced = false; now = 0; readonly banned = new Map<Link, number>();
+  readonly leaps: Leaps; legs: Legs = "classic"; /** how hard it pulls down, as a share of normal */ gravity = 1; /** stamina is off in this match, so a move costs a wait instead */ paced = false; now = 0; readonly banned = new Map<Link, number>();
   /** how often each thing happened, for `tools/legs.ts` */ readonly tally: Record<string, number> = {};
   /** @param floor below this somebody has fallen out of the world */
   constructor(readonly world: Collision, readonly nav: Nav, map: Pick<MapDef, "links">, readonly floor: number) { this.leaps = leaps(nav, linksOf(map, nav)); }
@@ -89,7 +89,7 @@ export class Feet {
 
   /** One frame. */
   step(dt: number, o: Order) {
-    const { b, body, pad, g } = this; this.o = o; this.dt = dt; this.t += dt; pad.clear(); this.heading = null; body.legs = g.legs; body.physics = g.physics; body.gravity = g.gravity; body.paced = g.paced;
+    const { b, body, pad, g } = this; this.o = o; this.dt = dt; this.t += dt; pad.clear(); this.heading = null; body.legs = g.legs; body.gravity = g.gravity; body.paced = g.paced;
     if (o.mood !== this.mood) { this.mood = o.mood; this.next = Math.min(this.next, this.t + 0.1); this.beat = this.t + 0.15 + Math.random() * 0.4; }
     for (let k = 0; k < 2; k++) { if (!this.act && !(this.act = this.pick())) { this.plain(); break; } if (!this.act.next().done) break; this.act = this.trick = null; pad.clear(); }
     this.brake(); if (pad.down.has("sprint")) this.raced = this.t;
@@ -98,9 +98,9 @@ export class Feet {
     if (body.grounded) this.edge.copy(body.pos); this.mind(dt); b.pos.copy(body.pos); if (body.move.at === "mantle") b.vel.subVectors(body.pos, was).divideScalar(dt || 1); else b.vel.copy(body.vel);
     b.air += (+(body.airborne || body.move.at === "mantle") - b.air) * smooth(14, dt); b.crouch = THREE.MathUtils.clamp((1.78 - body.bodyHeight) / 0.78, 0, 1);
   }
-  /** Under Core a kick off a wall leaves toward where you look, so with a jump pressed that's about to kick, it looks the way it means to go: where its trick is headed, else the next stop on its way, else where it was sent, else on as it's going. */
+  /** A kick off a wall leaves toward where you look, so with a jump pressed that's about to kick, it looks the way it means to go: where its trick is headed, else the next stop on its way, else where it was sent, else on as it's going. */
   private aimKick() {
-    const { b, body, o } = this; if (body.physics !== "core" || body.legs !== "flow" || this.t - this.jumped > JUMP_BUFFER * body.agile || !(body.airborne || body.move.at === "wall") || !body.could("kick")) return;
+    const { b, body, o } = this; if (body.legs !== "flow" || this.t - this.jumped > JUMP_BUFFER * body.agile || !(body.airborne || body.move.at === "wall") || !body.could("kick")) return;
     const next = o.way?.path[o.way.i], [x, z] = next ? [next.x - body.pos.x, next.z - body.pos.z] : o.want.lengthSq() > 0 ? [o.want.x, o.want.z] : [body.vel.x, body.vel.z];
     const yaw = this.heading ?? (Math.hypot(x, z) > 0.1 ? facing(x, z) : null); if (yaw !== null) b.yaw = yaw;
   }
@@ -247,19 +247,18 @@ export class Feet {
   }
   /** Sprint, jump, slide in the air for the push, land and get up running, again. As long as there's ground for it. */
   private *chain(n: number) {
-    const { pad, body } = this, core = body.physics === "core";
+    const { pad, body } = this;
     for (let k = 0; k < n; k++) {
-      this.along(); pad.tap("jump"); yield; const t0 = this.t, tuck = 0.07 + Math.random() * 0.09, wall = this.g.legs === "flow" && this.knows("wall") ? this.beside() : 0; let tucked = false, up = false, rode = 0;
+      this.along(); pad.tap("jump"); yield; const t0 = this.t, tuck = 0.07 + Math.random() * 0.09, wall = this.g.legs === "flow" && this.knows("wall") ? this.beside() : 0; let tucked = false, rode = 0;
       while (!body.grounded && this.t - t0 < 2.5) {
-        const since = this.t - t0; this.along(); if (core && !wall) this.carve(); if (body.move.at === "wall") { this.trick = "wall"; if ((rode += this.dt) > 0.45 || this.ahead().straight < 5) { pad.tap("jump"); rode = -9; } } else if (wall) { this.pad.down.delete(wall > 0 ? "left" : "right"); pad.hold(wall > 0 ? "right" : "left"); }
+        const since = this.t - t0; this.along(); if (!wall) this.carve(); if (body.move.at === "wall") { this.trick = "wall"; if ((rode += this.dt) > 0.45 || this.ahead().straight < 5) { pad.tap("jump"); rode = -9; } } else if (wall) { this.pad.down.delete(wall > 0 ? "left" : "right"); pad.hold(wall > 0 ? "right" : "left"); }
         if (!tucked && !wall && since > tuck && body.stamina > PUSH && this.quick()) { tucked = true; pad.tap("slide"); }
-        // Current's tuck is a push in the air, and landing on its feet keeps the chain going
-        if (!core && tucked && !up && since > 0.25 && k < n - 1 && this.ahead().straight > 6) { up = true; pad.tap("sprint"); } yield;
+        yield;
       }
-      // on Core it lands in a slide that turned the fall into speed, and gets up off it at once, since the ground coasts and a slide rubs
-      if (!this.o.run) return; if (body.move.at === "slide") { yield* this.ride(this.o.home && this.ahead().total < 7 ? 9 : core ? 0.05 + Math.random() * 0.08 : 0.12 + Math.random() * 0.35, !!this.o.home); if (!this.o.run) return; }
-      // another jump has to come down before the next corner, or on Core it would have to brake on the ground for one it flew past
-      const next = this.o.way?.path[this.o.way.i]; if (core ? !next || body.stamina < AGAIN || this.ahead().straight < Math.max(6.5, body.speed * 0.75) || ((next.x - body.pos.x) * body.vel.x + (next.z - body.pos.z) * body.vel.z) < 0.8 * flat(next, body.pos) * body.speed : this.ahead().straight < 6.5) return; for (const until = this.t + 0.03 + Math.random() * 0.1; this.t < until; ) { this.along(); yield; }
+      // it lands in a slide that turned the fall into speed, and gets up off it at once, since the ground coasts and a slide rubs
+      if (!this.o.run) return; if (body.move.at === "slide") { yield* this.ride(this.o.home && this.ahead().total < 7 ? 9 : 0.05 + Math.random() * 0.08, !!this.o.home); if (!this.o.run) return; }
+      // another jump has to come down before the next corner, or it would have to brake on the ground for one it flew past
+      const next = this.o.way?.path[this.o.way.i]; if (!next || body.stamina < AGAIN || this.ahead().straight < Math.max(6.5, body.speed * 0.75) || ((next.x - body.pos.x) * body.vel.x + (next.z - body.pos.z) * body.vel.z) < 0.8 * flat(next, body.pos) * body.speed) return; for (const until = this.t + 0.03 + Math.random() * 0.1; this.t < until; ) { this.along(); yield; }
     }
   }
   /** In the air with its way bending ahead to somewhere it can see: the strafe key on the side it bends to, without forward, and eyes kept a hair behind where it's going as that comes round. The air adds speed along the key while it's nearly square to the way it's going, so the turn adds speed instead of costing it. */

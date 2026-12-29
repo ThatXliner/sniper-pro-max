@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import * as THREE from "three";
 import type { Action, Input } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
-import type { Physics } from "../src/game/config";
 import { Player } from "../src/game/player";
 import { buildKit, loadMap } from "../src/world/build";
 import { jumps } from "./jumps";
@@ -17,8 +16,8 @@ await jumps("firstlift", [
 ]);
 
 /** Runs the whole lift, bench to bench, without touching the snow. */
-function ride(world: Collision, from: [number, number, number], south: boolean, to: number, physics: Physics) {
-  const down = new Set<Action>(["forward", "sprint"]), hit = new Set<Action>(), pad = { down, take: (a: Action) => hit.delete(a), axis: (n: Action, p: Action) => (down.has(p) ? 1 : 0) - (down.has(n) ? 1 : 0) } as unknown as Input, p = new Player(world, physics), g = south ? -1 : 1, ray = new THREE.Vector3(0, -1, 0); p.spawn(new THREE.Vector3(...from), south ? 0 : Math.PI);
+function ride(world: Collision, from: [number, number, number], south: boolean, to: number) {
+  const down = new Set<Action>(["forward", "sprint"]), hit = new Set<Action>(), pad = { down, take: (a: Action) => hit.delete(a), axis: (n: Action, p: Action) => (down.has(p) ? 1 : 0) - (down.has(n) ? 1 : 0) } as unknown as Input, p = new Player(world), g = south ? -1 : 1, ray = new THREE.Vector3(0, -1, 0); p.spawn(new THREE.Vector3(...from), south ? 0 : Math.PI);
   let low = Infinity;
   for (let t = 0; t < 40 && (to - p.pos.z) * g > 0; t += 1 / 60) {
     const ground = p.move.at === "ground" || p.move.at === "slide", over = world.cast(new THREE.Vector3(p.pos.x, p.pos.y + 0.3, p.pos.z + g * 0.45), ray, 1.2);
@@ -27,7 +26,7 @@ function ride(world: Collision, from: [number, number, number], south: boolean, 
   }
   return { low, z: p.pos.z };
 }
-for (const physics of ["core", "current"] as const) test(`the lift can be run from one lodge to the other (${physics})`, async () => {
+test("the lift can be run from one lodge to the other", async () => {
   const world = new Collision(buildKit(await loadMap("firstlift")).soup);
-  for (const x of [2.65, -2.65]) { const a = ride(world, [x, 14.3, 83], true, 8, physics), b = ride(world, [x, 11.9, 4.5], false, 80, physics); console.log({ x, physics, down: a, up: b }); for (const r of [a, b]) expect(r.low).toBeGreaterThan(9.5); expect(a.z).toBeLessThan(8.1); expect(b.z).toBeGreaterThan(79.9); }
+  for (const x of [2.65, -2.65]) { const a = ride(world, [x, 14.3, 83], true, 8), b = ride(world, [x, 11.9, 4.5], false, 80); console.log({ x, down: a, up: b }); for (const r of [a, b]) expect(r.low).toBeGreaterThan(9.5); expect(a.z).toBeLessThan(8.1); expect(b.z).toBeGreaterThan(79.9); }
 }, 60_000);

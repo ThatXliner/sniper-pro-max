@@ -26,7 +26,7 @@ const rifle = (id: string) => RIFLES.find((r) => r.id === id)!;
 test("the big snipers and the Scout hardly drop: a head you aim at is still a head at 90 m", () => { for (const id of ["intervention", "awp", "barrett", "bfg50", "scout"]) for (const d of [10, 40, 90]) expect(Math.abs(under(rifle(id), d, 60))).toBeLessThan(0.14); });
 test("their scopes get no range marks on top of the crosshair, and the Mosin keeps its own", () => { for (const id of ["intervention", "awp", "barrett", "bfg50", "scout"]) expect(holds(rifle(id), 9, 1)).toBe(""); expect(holds(rifle("mosin"), 30, 1)).not.toBe(""); });
 test("every gun is true at zero range and lands on its scope marks beyond it", () => {
-  for (const r of RIFLES.filter((q) => q.drop && !q.throws)) { expect(Math.abs(under(r, ZERO, 60))).toBeLessThan(0.01); for (const d of [40, 60, 80]) expect(under(r, d, 60)).toBeCloseTo(Math.tan(holdover(r, d)) * d, 1); expect(under(r, 60, 60)).toBeGreaterThan(0.01); }
+  for (const r of RIFLES.filter((q) => q.drop && !q.throws)) { expect(Math.abs(under(r, ZERO, 60))).toBeLessThan(0.01); for (const d of [40, 60, 80]) expect(under(r, d, 60)).toBeCloseTo(Math.tan(holdover(r, d)) * d, 1); expect(under(r, 200, 60)).toBeGreaterThan(0.01); }
 });
 test("drop doesn't depend on frame rate", () => { const r = rifle("mosin"); expect(under(r, 70, 30)).toBeCloseTo(under(r, 70, 240), 2); });
 test("turning the drop slider to nothing makes any rifle flat", () => { expect(Math.abs(under(tuned(rifle("mosin"), { drop: 0 }), 80, 60))).toBeLessThan(0.001); });

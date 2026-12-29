@@ -2,7 +2,6 @@
 import * as THREE from "three";
 import type { Action, Input } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
-import type { Physics } from "../src/game/config";
 import { BODY_RADIUS, Player } from "../src/game/player";
 import { Kit } from "../src/world/kit";
 
@@ -18,10 +17,10 @@ function alley(gap: number, twoWalls = true) {
   return new Collision(k.soup);
 }
 
-function driver(world: Collision, x: number, yaw: number, physics: Physics = "core") {
+function driver(world: Collision, x: number, yaw: number) {
   const p = new Player(world), down = new Set<Action>(), hit = new Set<Action>();
   const input = { down, take: (a: Action) => hit.delete(a), axis: (n: Action, q: Action) => Number(down.has(q)) - Number(down.has(n)) } as unknown as Input;
-  p.legs = "flow"; p.physics = physics;
+  p.legs = "flow";
   p.spawn(new THREE.Vector3(x, 0, 40), yaw);
   const step = () => p.update(DT, input, 0, 1);
   const jump = () => { down.add("jump"); hit.add("jump"); step(); down.delete("jump"); };
@@ -37,9 +36,9 @@ function timing(seed: number | undefined) {
   };
 }
 
-function climb(world: Collision, gap: number, style: "straight" | "turning" | "one wall", seed?: number, physics: Physics = "core") {
+function climb(world: Collision, gap: number, style: "straight" | "turning" | "one wall", seed?: number) {
   const straight = style === "straight", half = gap / 2;
-  const { p, down, step, jump } = driver(world, -half + 0.5, straight ? 0 : -Math.PI / 2, physics);
+  const { p, down, step, jump } = driver(world, -half + 0.5, straight ? 0 : -Math.PI / 2);
   if (!straight) down.add("forward").add("sprint");
   for (let n = 0; n < 12; n++) step();
 
@@ -80,12 +79,12 @@ function climb(world: Collision, gap: number, style: "straight" | "turning" | "o
 }
 
 /** Share the sweep with the regression test, including the success threshold and seeds. */
-export function measureClimb(gap: number, style: "straight" | "turning" = "straight", physics: Physics = "core") {
+export function measureClimb(gap: number, style: "straight" | "turning" = "straight") {
   const world = alley(gap);
-  const nominal = climb(world, gap, style, undefined, physics);
+  const nominal = climb(world, gap, style);
   let successes = 0, totalHeight = 0;
   for (let trial = 1; trial <= TRIALS; trial++) {
-    const { peak, kicks } = climb(world, gap, style, Math.imul(trial, 0x9e3779b9), physics);
+    const { peak, kicks } = climb(world, gap, style, Math.imul(trial, 0x9e3779b9));
     if (peak > TARGET_HEIGHT && kicks >= 3) successes++;
     totalHeight += peak;
   }

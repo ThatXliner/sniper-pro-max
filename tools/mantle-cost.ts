@@ -27,7 +27,7 @@ export function run({ world, starts }: Tries, each: (ms: number, p: Player) => v
   for (const s of starts) {
     const held = new Set<Action>(["forward"]), hit = new Set<Action>(), pad = { down: held, take: (a: Action) => hit.delete(a), axis: (n: Action, q: Action) => (held.has(q) ? 1 : 0) - (held.has(n) ? 1 : 0) } as unknown as Input;
     if (s.sprint) held.add("sprint");
-    const p = new Player(world); p.physics = "core"; p.legs = "flow"; p.tireless = true; p.place(s.at.clone().setY(s.at.y + 0.02), s.yaw, 0);
+    const p = new Player(world); p.legs = "flow"; p.tireless = true; p.place(s.at.clone().setY(s.at.y + 0.02), s.yaw, 0);
     for (let t = 0; t < s.hz * 1.5; t++) {
       if (t === s.jumpAt) { held.add("jump"); hit.add("jump"); }
       const t0 = performance.now(); p.update(1 / s.hz, pad, 0, 1); each(performance.now() - t0, p);

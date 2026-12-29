@@ -3,7 +3,6 @@ import { Vector3, Vector4 } from "three";
 import type { Action } from "../src/engine/input";
 import type { Pipeline } from "../src/engine/pipeline";
 import { Collision } from "../src/engine/world";
-import type { Physics } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { Gadgets } from "../src/game/gadgets";
 import { WALK, type MoveEvent, type Player } from "../src/game/player";
@@ -11,7 +10,6 @@ import { Kit } from "../src/world/kit";
 import { rig } from "./core";
 
 export const RATES = [60, 144] as const;
-const MODES = ["core", "current"] as const;
 const POST = 0.3, WATCH = 0.55, WALK_PACE = WALK * 0.95;
 const FIXTURES = ["flat", "wall", "ledge", "high ledge", "hook"] as const;
 type Fixture = (typeof FIXTURES)[number];
@@ -73,9 +71,9 @@ function internals(p: Player) {
   return p as unknown as { pace: number; jumps: number; slideReady: number; wallLock: number; c: { wall: boolean; ceil: boolean }; lastWall: Vector3 };
 }
 
-function driver(join: Join, physics: Physics, hz: number, tireless = false) {
+function driver(join: Join, hz: number, tireless = false) {
   const fixture = join.fixture ?? "flat";
-  const { p, down, tap, step } = rig(physics, worlds[fixture], "on", hz);
+  const { p, down, tap, step } = rig(worlds[fixture], "on", hz);
   p.tireless = tireless;
   const events: Event[] = [];
   let shooting = false;
@@ -116,7 +114,7 @@ function driver(join: Join, physics: Physics, hz: number, tireless = false) {
   const seconds = (s: number) => { for (let f = 0; f < Math.round(s * hz); f++) tick(); };
   function until(ok: () => boolean, limit = 2) {
     for (let f = 0; !ok() && f < Math.ceil(limit * hz); f++) tick();
-    if (!ok()) throw new Error(`${physics} ${hz} Hz ${joinName(join)}: source setup failed (${JSON.stringify(read())})`);
+    if (!ok()) throw new Error(`${hz} Hz ${joinName(join)}: source setup failed (${JSON.stringify(read())})`);
   }
   function carve() { hold("right"); p.yaw -= 2.5 / hz; }
   function prepare() {
@@ -227,34 +225,34 @@ function targetStarted(join: Join, before: Frame, f: Frame, control: Frame) {
   }
 }
 
-function baseline(join: Join, physics: Physics, hz: number) {
-  const d = driver(join, physics, hz), frames = [d.prepare()];
+function baseline(join: Join, hz: number) {
+  const d = driver(join, hz), frames = [d.prepare()];
   const initial = frames[0]!;
   const sourceEvents: Partial<Record<Move, Event>> = { jump: "jump", double: "double", slide: "slide", super: "dive", prone: "dive", mantle: "mantle", fire: "shoot", release: "unhook", "wall kick": "walljump" };
   const event = sourceEvents[join.from];
   if (event && !has(initial, event) || join.from === "tuck" && !initial.sliding || join.from === "wall run" && initial.at !== "wall") {
-    throw new Error(`Wrong source for ${physics} ${hz} Hz ${joinName(join)}: ${JSON.stringify(initial)}`);
+    throw new Error(`Wrong source for ${hz} Hz ${joinName(join)}: ${JSON.stringify(initial)}`);
   }
   d.settleSource();
   while (!sourceComplete(join, frames.at(-1)!, frames.length / hz) && frames.length < hz * 5) {
     d.continueSource(); frames.push(d.tick());
   }
   const last = frames.at(-1)!;
-  if (!sourceComplete(join, last, frames.length / hz)) throw new Error(`No source end for ${physics} ${hz} Hz ${joinName(join)}`);
+  if (!sourceComplete(join, last, frames.length / hz)) throw new Error(`No source end for ${hz} Hz ${joinName(join)}`);
   const end = frames.length - 1;
-  if (end === 0) throw new Error(`No source span for ${physics} ${hz} Hz ${joinName(join)}: ${JSON.stringify(last)}`);
+  if (end === 0) throw new Error(`No source span for ${hz} Hz ${joinName(join)}: ${JSON.stringify(last)}`);
   const next = () => { d.continueSource(); frames.push(d.tick()); };
   let contact = end;
   if (join.to === "landing") {
     while (!has(frames[contact]!, "land") && contact - end < 3 * hz) { next(); contact++; }
-    if (!has(frames[contact]!, "land")) throw new Error(`No landing for ${physics} ${hz} Hz ${joinName(join)}`);
+    if (!has(frames[contact]!, "land")) throw new Error(`No landing for ${hz} Hz ${joinName(join)}`);
   }
   for (let f = 0; f < Math.ceil((POST + WATCH) * hz) + 2; f++) next();
   return { frames, end, contact };
 }
 
-function replay(join: Join, physics: Physics, hz: number, start: number, tireless = false) {
-  const d = driver(join, physics, hz, tireless);
+function replay(join: Join, hz: number, start: number, tireless = false) {
+  const d = driver(join, hz, tireless);
   d.prepare();
   d.settleSource();
   for (let f = 0; f < start; f++) { d.continueSource(); d.tick(); }
@@ -263,7 +261,7 @@ function replay(join: Join, physics: Physics, hz: number, start: number, tireles
 }
 
 /** Clean B references start from their own minimum useful approach, with no previous trick or lock. */
-function clean(join: Join, physics: Physics, hz: number) {
+function clean(join: Join, hz: number) {
   const fixture = join.fixture === "high ledge" ? "ledge" : join.fixture;
   let source: Move = "sprint";
   switch (join.to) {
@@ -276,7 +274,7 @@ function clean(join: Join, physics: Physics, hz: number) {
     case "stand": source = "stand"; break;
   }
   if ((join.to === "jump" || join.to === "carve") && (join.from === "walk" || join.from === "crouch")) source = join.from;
-  const r = driver({ ...join, from: source, fixture }, physics, hz);
+  const r = driver({ ...join, from: source, fixture }, hz);
   let f = r.prepare();
   if (join.to === "release" || join.to === "mantle" || join.to === "stand" || join.to === "wall run") return f.speed;
   if (join.to === "landing") { r.until(() => r.p.grounded); return r.p.speed; }
@@ -363,8 +361,8 @@ function activeAlready(join: Join, before: Frame) {
     || join.to === "wall run" && before.at === "wall";
 }
 
-function trial(join: Join, physics: Physics, hz: number, start: number, control: ReturnType<typeof baseline>, reference: number, tireless = false, exhausted = false) {
-  const d = replay(join, physics, hz, start, tireless);
+function trial(join: Join, hz: number, start: number, control: ReturnType<typeof baseline>, reference: number, tireless = false, exhausted = false) {
+  const d = replay(join, hz, start, tireless);
   if (exhausted) d.p.stamina = 0;
   const before = d.read(), length = Math.ceil(WATCH * hz), sham = control.frames.slice(start, start + length + 1);
   const trace = [before];
@@ -414,11 +412,11 @@ function samples(join: Join, hz: number, { end, contact }: ReturnType<typeof bas
   return Array.from({ length: last - first + 1 }, (_, i) => first + i);
 }
 
-export function sweep(join: Join, physics: Physics, hz: number) {
-  const control = baseline(join, physics, hz), reference = clean(join, physics, hz);
+export function sweep(join: Join, hz: number) {
+  const control = baseline(join, hz), reference = clean(join, hz);
   const attempts = samples(join, hz, control).map((f) => {
-    const a = trial(join, physics, hz, f, control, reference);
-    if (a.reason && powered.has(join.to) && trial(join, physics, hz, f, control, reference, true).result === "OK") a.reason = "stamina";
+    const a = trial(join, hz, f, control, reference);
+    if (a.reason && powered.has(join.to) && trial(join, hz, f, control, reference, true).result === "OK") a.reason = "stamina";
     if (join.from === "landing") a.ms = a.afterEnd;
     return a;
   });
@@ -427,20 +425,20 @@ export function sweep(join: Join, physics: Physics, hz: number) {
   let empty: Attempt | undefined;
   if (working && powered.has(join.to)) {
     const start = Math.round((join.from === "landing" ? working.afterEnd / 1000 + control.end / hz : working.ms / 1000) * hz);
-    empty = trial(join, physics, hz, start, control, reference, false, true);
+    empty = trial(join, hz, start, control, reference, false, true);
     if (join.from === "landing") empty.ms = empty.afterEnd;
     if (empty.result !== "OK") empty.reason = "stamina";
     if (empty.result === "OK" && working.speed! > empty.speed! + 0.2) empty.result = "accepted, less boost";
   }
-  return { join: joinName(join), physics, hz, end: ms(control.end / hz), reference, attempts, empty };
+  return { join: joinName(join), hz, end: ms(control.end / hz), reference, attempts, empty };
 }
 
 type Sweep = ReturnType<typeof sweep>;
-function noControl(join: Join, physics: Physics, hz: number, control: ReturnType<typeof baseline>, start: number) {
+function noControl(join: Join, hz: number, control: ReturnType<typeof baseline>, start: number) {
   const before = control.frames[start]!, next = control.frames[start + 1]!;
   if (before.prone || before.at === "air" && before.vy < 0) return false;
   const probe = (action: "strafe" | "back" | "jump" | "slide" | "sprint" | "dive" | "tool") => {
-    const d = replay(join, physics, hz, start);
+    const d = replay(join, hz, start);
     if (action === "strafe") d.hold("forward", "right");
     else if (action === "back") d.hold("back");
     else if (action === "tool") d.aimHook();
@@ -458,11 +456,11 @@ function noControl(join: Join, physics: Physics, hz: number, control: ReturnType
   return !(probe("strafe") || probe("back") || probe("jump") || probe("slide") || probe("sprint") || probe("dive") || join.fixture === "hook" && probe("tool"));
 }
 
-function deadWindow(join: Join, physics: Physics, hz: number) {
-  const control = baseline(join, physics, hz);
+function deadWindow(join: Join, hz: number) {
+  const control = baseline(join, hz);
   let from = 0, frames = 0, best = { from: 0, ms: 0 };
   for (let f = 0; f <= control.end + Math.round(POST * hz); f++) {
-    if (!noControl(join, physics, hz, control, f)) { frames = 0; continue; }
+    if (!noControl(join, hz, control, f)) { frames = 0; continue; }
     if (frames === 0) from = f;
     frames++;
     if (ms(frames / hz) > best.ms) best = { from: ms((from - (join.from === "landing" ? control.end : 0)) / hz), ms: ms(frames / hz) };
@@ -501,13 +499,13 @@ if (import.meta.main) {
   const rows = [], dead = new Map<string, ReturnType<typeof deadWindow>>();
   const json = args.includes("--json");
   if (!json) console.log("Flow legs. Offsets in ms from the first frame of A (landing source: relative to contact). Each frame through A and 300 ms beyond. Landing as B is passive. Losses are horizontal.\n");
-  for (const join of joins) for (const physics of MODES) for (const hz of RATES) {
-    const row = sweep(join, physics, hz), key = [join.from, join.fixture, join.variant, join.to === "wall run", join.to === "stand" || join.to === "sprint", physics, hz].join("/");
+  for (const join of joins) for (const hz of RATES) {
+    const row = sweep(join, hz), key = [join.from, join.fixture, join.variant, join.to === "wall run", join.to === "stand" || join.to === "sprint", hz].join("/");
     let window = dead.get(key);
-    if (!window) { window = deadWindow(join, physics, hz); dead.set(key, window); }
+    if (!window) { window = deadWindow(join, hz); dead.set(key, window); }
     const metrics = summary(row, window);
     if (json) rows.push({ ...row, dead: window, summary: metrics });
-    else console.log(`${row.join} | ${physics} ${hz}Hz | A ends ${row.end}ms | ${metrics}`);
+    else console.log(`${row.join} | ${hz}Hz | A ends ${row.end}ms | ${metrics}`);
   }
   if (json) console.log(JSON.stringify(rows));
   process.exit(0); // The world module's rehearsal message channel stays open.

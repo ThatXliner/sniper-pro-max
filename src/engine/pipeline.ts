@@ -111,10 +111,10 @@ export class Pipeline {
   readonly smoke = Array.from({ length: CLOUDS }, () => new THREE.Vector4(0, -100, 0, 0)); /** how solid each cloud is, from 1 to 0 */ readonly thick = new Float32Array(CLOUDS).fill(1); /** where walls stop each cloud, ROOM numbers apiece */ readonly room = new Float32Array(CLOUDS * ROOM).fill(99);
   private hdr!: THREE.WebGLRenderTarget; /** The picture before that one, for the water to mirror. Only without edge smoothing: WebGL draws nothing that looks at the texture it is drawn into, and smoothed edges are drawn somewhere else first. */ private before: THREE.WebGLRenderTarget | null = null;
   private aoA!: THREE.WebGLRenderTarget; private aoB!: THREE.WebGLRenderTarget;
-  private vol!: THREE.WebGLRenderTarget; private volB!: THREE.WebGLRenderTarget;
+  private vol!: THREE.WebGLRenderTarget; private volB!: THREE.WebGLRenderTarget; private fogMarch: THREE.WebGLRenderTarget | null = null;
   private mips: THREE.WebGLRenderTarget[] = [];
   private ups: THREE.WebGLRenderTarget[] = [];
-  private ao; private aoBlur; private volume; private volBlur; private down; private up; private final;
+  private ao; private aoBlur; private volume; private volBlur; private fogLift; private down; private up; private final;
   private size = new THREE.Vector2();
   quality!: Quality;
 
@@ -279,6 +279,24 @@ export class Pipeline {
         for ( int i = -3; i <= 3; i++ ) { vec2 q = vUv + uDir * float( i ); float zi = -viewZ( texture2D( uDepth, q ).x ); float k = exp( -float( i * i ) * 0.12 ) / ( 0.05 + abs( zi - z ) / ( z * 0.06 + 0.1 ) ); s += texture2D( uTex, q ) * k; w += k; }
         gl_FragColor = s / w;
       }`, { uTex: { value: null }, uDepth: rec.uDepth, uDir: { value: new THREE.Vector2() }, uInvProj: rec.uInvProj });
+    this.fogLift = pass(/* glsl */ `
+      varying vec2 vUv; uniform sampler2D uTex; uniform highp sampler2D uDepth; uniform float uStride; ${DEPTH}
+      void main() {
+        float z = -viewZ( texture2D( uDepth, vUv ).x ), w = 0.0; vec4 s = vec4( 0.0 );
+        /* Lift the air to the blur grid, reading depth at the same centres as the march. */
+        vec2 size = vec2( textureSize( uTex, 0 ) ), xy = vUv * size - 0.5, base = floor( xy ), f = fract( xy ), texel = 1.0 / size;
+        float range = z * 0.06 + 0.1;
+        for ( int x = -1; x <= 2; x++ ) {
+          float dx = ( float( x ) - f.x ) * uStride, wx = exp( -dx * dx * 0.12 );
+          for ( int y = 0; y <= 1; y++ ) {
+            vec2 q = ( clamp( base + vec2( x, y ), vec2( 0.0 ), size - 1.0 ) + 0.5 ) * texel;
+            float zi = -viewZ( texture2D( uDepth, q ).x );
+            float k = wx * ( 1.0 - abs( float( y ) - f.y ) ) / ( 0.05 + abs( zi - z ) / range );
+            s += texture2D( uTex, q ) * k; w += k;
+          }
+        }
+        gl_FragColor = s / w;
+      }`, { uTex: { value: null }, uDepth: rec.uDepth, uStride: { value: 1 }, uInvProj: rec.uInvProj });
 
     this.down = pass(/* glsl */ `
       varying vec2 vUv; uniform sampler2D uTex; uniform vec2 uTexel; uniform float uFirst;
@@ -494,11 +512,17 @@ export class Pipeline {
     if (!force && this.size.x === W && this.size.y === H) return;
     this.size.set(W, H);
     this.renderer.setSize(W, H, false);
-    for (const t of [this.hdr, this.before, this.aoA, this.aoB, this.vol, this.volB, ...this.mips, ...this.ups]) t?.dispose();
+    for (const t of [this.hdr, this.before, this.aoA, this.aoB, this.vol, this.volB, this.fogMarch, ...this.mips, ...this.ups]) t?.dispose();
     const mk = (a: number, b: number, type: THREE.TextureDataType = THREE.HalfFloatType) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
     const { smoothing: samples } = this.quality, picture = () => { const t = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples, depthBuffer: true }); t.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType); return t; };
     this.hdr = picture(); this.before = samples ? null : picture();
     this.aoA = mk(W / 2, H / 2); this.aoB = mk(W / 2, H / 2); this.vol = mk(W / 2, H / 2); this.volB = mk(W / 2, H / 2);
+    // Only upsample when enough march pixels go away to pay for it.
+    const airScale = Math.max(0.25, Math.sqrt((640 * 360) / (W * H)));
+    this.fogMarch = airScale <= 3 / 8 ? mk(W * airScale, H * airScale) : null;
+    const lift = (this.fogLift.material as THREE.ShaderMaterial).uniforms;
+    lift.uTex!.value = this.fogMarch?.texture ?? null;
+    if (this.fogMarch) lift.uStride!.value = this.vol.width / this.fogMarch.width;
     for (const t of [this.aoA, this.aoB]) t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter;
     this.mips = []; this.ups = [];
     for (let i = 1; i <= 6; i++) { this.mips.push(mk(W >> i, H >> i)); if (i < 6) this.ups.push(mk(W >> i, H >> i)); }
@@ -553,10 +577,16 @@ export class Pipeline {
       U(this.aoBlur).uTex!.value = this.aoB.texture; U(this.aoBlur).uDir!.value.set(0, 1 / this.aoA.height); this.run(this.aoBlur, this.aoA);
     }
     this.stir(scene); U(this.volume).uBeams!.value = this.quality.rays * (1 - 0.7 * screen.scope); U(this.volume).uCam!.value.setFromMatrixPosition(cam.matrixWorld);
-    U(this.volume).uSmokeEnd!.value = this.smoke.findLastIndex((cloud) => cloud.w > 0) + 1;
-    this.run(this.volume, this.vol);
-    U(this.volBlur).uTex!.value = this.vol.texture; U(this.volBlur).uDir!.value.set(1 / this.vol.width, 0); this.run(this.volBlur, this.volB);
-    U(this.volBlur).uTex!.value = this.volB.texture; U(this.volBlur).uDir!.value.set(0, 1 / this.vol.height); this.run(this.volBlur, this.vol);
+    const smokeEnd = this.smoke.findLastIndex((cloud) => cloud.w > 0) + 1;
+    U(this.volume).uSmokeEnd!.value = smokeEnd;
+    const march = smokeEnd ? this.vol : this.fogMarch ?? this.vol, blur = U(this.volBlur);
+    this.run(this.volume, march);
+    if (march === this.vol) {
+      blur.uTex!.value = this.vol.texture; blur.uDir!.value.set(1 / this.vol.width, 0);
+      this.run(this.volBlur, this.volB);
+    } else this.run(this.fogLift, this.volB);
+    blur.uTex!.value = this.volB.texture; blur.uDir!.value.set(0, 1 / this.vol.height);
+    this.run(this.volBlur, this.vol);
 
     let src: THREE.Texture = this.hdr.texture, sw = W, sh = H;
     this.mips.forEach((m, i) => {

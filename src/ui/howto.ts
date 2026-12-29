@@ -1,10 +1,10 @@
 import type { Action } from "../engine/keys";
 import { CHARACTERS } from "../game/characters";
-import type { Legs, Physics, Tool } from "../game/config";
+import type { Legs, Tool } from "../game/config";
 import { button, h } from "./dom";
 
 /** What the page needs to know about you right now, so it never says a key you haven't got or a move your settings leave out. */
-export interface Ctx { key: (a: Action) => string; legs: Legs; stamina: boolean; toggleAds: boolean; tool: Tool; physics: Physics }
+export interface Ctx { key: (a: Action) => string; legs: Legs; stamina: boolean; toggleAds: boolean; tool: Tool }
 export type Tab = "movement" | "guns";
 /** `text` names keys as `{jump}`, which become the player's own key for that action. Nothing a rebalance would change goes in a title or a line: no damage, metres, seconds or percentages. */
 export interface Entry { title: string; text: (c: Ctx) => string; /** only with the Flow legs setting */ flow?: true; /** the character's power, which is the one you play as */ tool?: Tool }
@@ -38,7 +38,7 @@ const MOVEMENT: Group[] = [
   { title: "In the air", entries: [
     { title: "Carve", text: () => "Hold a strafe key ({left} or {right}) in the air and turn your mouse the same way. Your speed builds as you curve." },
     { title: "Dive", text: () => "Tap {dive} while you run or slide to drop flat. Lying flat stops you almost at once. {jump} or {sprint} gets you up." },
-    { title: "Super jump", text: (c) => c.physics === "core" ? "Sprint, jump, and tap {dive} at the top of the jump. It throws you up again from there, and you land flat." : "Tap {dive} while you're going up from a jump. The nearer the top you press it, the higher you go, and you throw yourself the way you're holding. You land flat, and {sprint} gets you up." },
+    { title: "Super jump", text: () => "Sprint, jump, and tap {dive} at the top of the jump. It throws you up again from there, and you land flat." },
   ] },
   { title: "Stamina", note: (c) => (c.stamina ? "Stamina is on, which is the default." : "Stamina is off in Settings, so you wait between moves instead."), entries: [
     { title: "What uses it up", text: (c) => c.stamina ? "Walking, sprinting and hopping are free. A slide, a dive, a push in the air and a double jump each take a bite. It fills again when you ease off." : "Walking, sprinting and hopping are free. A slide, a dive, a push in the air and a double jump each make you wait before you can do another, and the bigger the move, the longer the wait." },
@@ -46,7 +46,7 @@ const MOVEMENT: Group[] = [
   { title: "Flow legs", note: (c) => (c.legs === "flow" ? "You're on Flow legs, so all of these work." : "You're on Classic legs, so these don't work yet. Pick Flow in the Legs choice on the Play page."), entries: [
     { title: "Run along a wall", flow: true, text: () => "In the air, fly at a wall with {forward} held. You run along it for a while." },
     { title: "Jump off a wall", flow: true, text: () => "Press {jump} against a wall in the air to hop off it. The faster you hit it, the faster you leave." },
-    { title: "Wall to wall", flow: true, text: (c) => c.physics === "core" ? `Hop from one wall to another to climb${c.stamina ? ", and it costs nothing" : ""}. You can hop off the same wall again too${c.stamina ? ", but that costs stamina, so the bar decides how high one wall takes you" : ""}.` : "Hop from one wall to another to climb. Using the same wall again gives you less each time." },
+    { title: "Wall to wall", flow: true, text: (c) => `Hop from one wall to another to climb${c.stamina ? ", and it costs nothing" : ""}. You can hop off the same wall again too${c.stamina ? ", but that costs stamina, so the bar decides how high one wall takes you" : ""}.` },
     { title: "Double jump", flow: true, text: (c) => `Press {jump} again in the air. You get one each time you leave the ground or a new wall${c.stamina ? ", and it costs stamina" : ""}.` },
   ] },
 ];
