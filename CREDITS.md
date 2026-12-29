@@ -127,6 +127,8 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [Percussion on an Old Electric Lantern](https://freesound.org/s/506273/) by f-r-a-g-i-l-e, CC0: the hanging lanterns
 - [Glass Chandelier Rattle](https://freesound.org/s/345745/) by PhilllChabbb, CC0: the chandelier in Curtain Call
 - [Two Barges Rubbing Against One-Another In Choppy Water](https://freesound.org/s/555134/) by ericnorcross81, CC0, cut to three short creaks: the ski lift's chairs
+- [metal crank groan](https://freesound.org/s/453333/) by kyles, [Running Gear](https://freesound.org/s/315753/) by Vurca, [Metallic Groan](https://freesound.org/s/496836/) by hinchinbrook, [Plastic Grind Mechanism 1_5](https://freesound.org/s/477630/) by Joao_Janz, [Elevator Stalling 2](https://freesound.org/s/439435/) by maxmaxmaxmaxmaxmaxmax and [Thuds](https://freesound.org/s/434876/) by Nic3_one, all CC0, at the speed they were recorded: a dead escalator grinding round one more step
+- [hollow plastic box, dropped](https://freesound.org/s/697092/) and [another](https://freesound.org/s/697091/) by Lemato, both CC0: a shop dummy hitting the floor
 
 ## How bodies move
 The strides are recordings of real people, retimed, evened out and cut down to the few numbers a body needs (`tools/motion.ts`):

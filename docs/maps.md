@@ -117,6 +117,7 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - Snow on something long goes all at once as `clod(k, at, deep, far, fine, "slab")`, lump after lump away from the hit. A gap of more than 0.3 m stops it. For another sort of thing that does that, say `runs`, in metres a second.
 - `comesOff(k, "pot", () => k.cyl(...))` does the same for something the map already has. Feet, bullets and the bake go by it as before.
 - `ware(k, "jug_01", x, y, z)` puts down a small model that smashes or gets knocked over. The models are in `WARES`.
+- `loose(k, "dummy", draw)` is for something tall that stands on a foot. It goes over in one piece, away from the hit or whichever way there's room, and leans if there's a wall.
 - `wallTile` is a few tiles off a wall. Draw them a few millimetres clear of it with the bare bed behind, as `looseTiles` in deepend/pool.ts does.
 - `pine(k, p, { snow: true })` drops its snow when it's shot, on every map. For another kind of tree, wrap what draws it in `laden(k, p, height, width, draw)`.
 
@@ -130,6 +131,7 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - `cue` is what's heard as it starts and `hum` for as long as it goes. `spills` throws out coins, water or snow, which comes in two coughs before it gets going, `sparks` is for something live, and `steam` lets a thin jet out wherever it's hit, too thin to hide anybody.
 - A pipe that hisses: `machine(k, 5, [], { cue: "steam_hiss", steam: true, feel: () => rod(k, a, b, 0.09, 0) })`. Every steam `locomotive` has one down each side.
 - A target: `machine(k, 2.6, [falls([x, top, z], [1, 0, 0], 0.25, drawBoard)], { cue: "hit_wood" })`. Anything made of wood spits splinters by itself.
+- A dead escalator that grinds on by one step: `machine(k, ESCALATOR, [grinds(up, pitch, drawSteps), sprouts(foot, up, pitch, drawFirstStep)], { cue: "escalator_grind", hull, spills: { what: "grit", at, way } })`. `pitch` is from one step to the next, so it ends up looking as you drew it. `escalator` in closingdown/fittings.ts is a whole one.
 - `once` leaves it as it ended until the next round. `spread: { speed, dust }` has it run outward from the hit, that many metres a second, and lets a blast set it off.
 - `rides(line, from, belt, by, draw, "suitcase")` takes something along a line, corners and all, and it can be shot on the way. Draw it at `onLine(line, from)`: `const t = onLine(line, 4); machine(k, 20, [button([0, 0, 1], knob), rides(line, 4, lengthOf(line), lengthOf(line), () => crate(k, t.at, t.yaw), "suitcase")], { hum: "belt_run" });`
 - A ceiling that lets a mask down: `machine(k, 8, [button([0, 1, 0], drawCeiling, 0), drops([x, top, z], [1, 0, 0], 0.45, drawMask, { light: true, soft: true }, { secs: 5 })], { once: true, spread: { speed: 8, dust: 0xd8c09a } })`.

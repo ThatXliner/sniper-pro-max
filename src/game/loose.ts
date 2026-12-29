@@ -10,7 +10,7 @@ export interface Touch { i: number; point: THREE.Vector3; distance: number }
 /** A stretch of a fall with nothing in the way: from `p` at `t` seconds, setting off at `v`. */
 interface Leg { t: number; p: THREE.Vector3; v: THREE.Vector3 }
 /** How one thing comes down, from start to finish. It's worked out once, when it lets go, so where it is depends only on how long ago that was. */
-interface Way { /** which way it slides, and seconds until it's over the edge */ down: THREE.Vector3; slide: number; legs: Leg[]; /** when it first lands, and when it lies still */ lands: number; ends: number; /** where it ends up, or null if that's nowhere anybody can see */ rest: THREE.Vector3 | null; lie: THREE.Quaternion; axis: THREE.Vector3; spin: number; /** how much of a heap there's room for */ room: number; /** for what spills: the edge it runs over */ edge: THREE.Vector3 | null; /** for one that rolls: how far it would go and in how many seconds, how far it gets, half its depth that way, and whether it falls over there */ roll?: { would: number; secs: number; far: number; deep: number; tips: boolean }; /** for a book: the pages that come out of it */ sheets: Sheet[]; /** when the last of those is down too */ still: number }
+interface Way { /** which way it slides, and seconds until it's over the edge */ down: THREE.Vector3; slide: number; legs: Leg[]; /** when it first lands, and when it lies still */ lands: number; ends: number; /** where it ends up, or null if that's nowhere anybody can see */ rest: THREE.Vector3 | null; lie: THREE.Quaternion; axis: THREE.Vector3; spin: number; /** how much of a heap there's room for */ room: number; /** for what spills: the edge it runs over */ edge: THREE.Vector3 | null; /** for one that rolls: how far it would go and in how many seconds, how far it gets, half its depth that way, and whether it falls over there */ roll?: { would: number; secs: number; far: number; deep: number; tips: boolean }; /** for one that topples: the bit of rim it goes over, how far round it gets, in radians, and in how many seconds */ tip?: { rim: THREE.Vector3; to: number; secs: number }; /** for a book: the pages that come out of it */ sheets: Sheet[]; /** when the last of those is down too */ still: number }
 /** What has happened to one thing since it was hit. */
 export interface Fall { /** seconds since, and how many of those it held on for */ age: number; wait: number; point: THREE.Vector3; push: THREE.Vector3; way: Way | null; /** nothing about it changes any more */ done: boolean }
 
@@ -31,6 +31,10 @@ const SPILLS = 4;
 const PACE = 3.6, GOES = [4, 6.5] as const;
 /** Seconds it takes to fall over against a wall. */
 const TIPS = 0.5;
+/** Seconds something a metre high takes to go over, and how long it knocks about on the floor after. */
+const OVER = 0.78, KNOCKS = 0.75;
+/** Which ways round from the hit something that topples may go, the first with room for it. */
+const ASIDE = [0, 0.4, -0.4, 0.85, -0.85, 1.4, -1.4, 2.2, -2.2, Math.PI] as const;
 /** Seconds after which anything has come to rest. */
 const SETTLED = 16;
 /** Lumps no further apart than this, in metres, lie up against each other. */
@@ -63,8 +67,8 @@ export class LooseThings {
   private near(balls: Float32Array, o: number, p: THREE.Vector3, d: THREE.Vector3, reach: number) { const x = balls[o]! - p.x, y = balls[o + 1]! - p.y, z = balls[o + 2]! - p.z, r = balls[o + 3]!, t = Math.min(reach, Math.max(0, x * d.x + y * d.y + z * d.z)), a = x - d.x * t, b = y - d.y * t, c = z - d.z * t; return a * a + b * b + c * c <= r * r; }
   /** How far along a line thing `i` is, or -1 if it's missed or has gone. */
   private into(i: number, p: THREE.Vector3, d: THREE.Vector3, far: number) {
-    if (!this.near(this.balls, i * 4, p, d, far) || this.falls.has(i)) return -1; const { at, axes, half } = this.list[i]!, x = at[0] - p.x, y = at[1] - p.y, z = at[2] - p.z; let t0 = 0, t1 = far;
-    for (let k = 0; k < 3 && t0 <= t1; k++) { const a = axes[k]!, o = x * a[0] + y * a[1] + z * a[2], s = d.x * a[0] + d.y * a[1] + d.z * a[2], h = half[k]!; if (Math.abs(s) < 1e-7) { if (Math.abs(o) > h) t1 = -1; continue; } const u = (o - h) / s, w = (o + h) / s; t0 = Math.max(t0, Math.min(u, w)); t1 = Math.min(t1, Math.max(u, w)); }
+    if (!this.near(this.balls, i * 4, p, d, far) || this.falls.has(i)) return -1; const { at, axes, half, front = 0 } = this.list[i]!, x = at[0] - p.x, y = at[1] - p.y, z = at[2] - p.z; let t0 = 0, t1 = far;
+    for (let k = 0; k < 3 && t0 <= t1; k++) { const a = axes[k]!, o = x * a[0] + y * a[1] + z * a[2], s = d.x * a[0] + d.y * a[1] + d.z * a[2], h = k === 2 ? Math.max(half[2], front) : half[k]!; if (Math.abs(s) < 1e-7) { if (Math.abs(o) > h) t1 = -1; continue; } const u = (o - h) / s, w = (o + h) / s; t0 = Math.max(t0, Math.min(u, w)); t1 = Math.min(t1, Math.max(u, w)); }
     return t0 <= t1 ? t0 : -1;
   }
   /** A spot as it would be from thing `i` if no machine had moved it, and the middle of thing `i` where it is now. */
@@ -143,6 +147,7 @@ export class LooseThings {
     if (kind.does === "bursts") { way.ends = 0.01; return way; } if (kind.does === "trickles") { way.ends = RUNS; return way; }
     if (kind.does === "spills") { this.brink(t, f, way); way.ends = SPILLS; return way; }
     if (kind.does === "rolls" && this.wheel(i, f, way, roll)) return way;
+    if (kind.does === "topples" && this.tip(t, f, way, roll)) return way;
     if (kind.does === "sheds") { way.rest = at.clone().setY(at.y - t.half[1]); way.lands = Math.min(SHEDS, (this.sill(i) - way.rest.y) / COMES); way.ends = SHEDS; return way; }
     const slope = way.down, v = new THREE.Vector3(); if (t.either && slope.dot(f.push) < 0) slope.negate(); const flies = kind.flies ?? 0, a = kind.does !== "slides" || t.far <= 0 ? 0 : flies ? (flies * roll(0.6, 1.3)) ** 2 / (2 * t.far) : G * Math.max(0.2, -slope.y * 0.6);
     if (a) { way.slide = Math.sqrt((2 * t.far) / a); v.copy(slope).multiplyScalar(a * way.slide); if (kind.runs) v.multiplyScalar(roll(0.65, 1.15)); at.addScaledVector(slope, t.far); way.spin = flies ? roll(1, 4.5) : roll(0.5, 1.6); if (flies) v.addScaledVector(way.axis, roll(-0.5, 0.5)); } else { const pops = kind.pops ?? 0, most = 1.6 + pops * 0.4; v.copy(f.push).multiplyScalar(2.2 + pops); v.y *= 0.4; if (v.length() > most) v.setLength(most); if (pops) v.y += pops * roll(0.85, 1.1); if (kind.flies) { v.copy(f.push).setY(0).normalize().multiplyScalar(kind.flies * Math.min(1, 0.6 + f.push.length())); v.y = kind.flies * 0.8; } way.axis.set(roll(-1, 1), 0.15, roll(-1, 1)).normalize(); way.spin = roll(0.6, 2.4) * (roll() < 0.5 ? -1 : 1); }
@@ -188,6 +193,19 @@ export class LooseThings {
   }
   /** How far a mound has run out: how much of it has gone, how fast it still runs, how far down the first of it has got and how much is on the pile, all from 0 to 1, and where it goes. */
   spill(i: number) { const f = this.falls.get(i), w = f?.way; if (!f || !w || f.age < f.wait || this.thing(i)!.kind.does !== "spills") return null; const t = f.age - f.wait, left = (s: number) => 1 - Math.min(1, Math.max(0, s) / SPILLS), drop = w.edge ? Math.max(0.05, w.edge.y - w.rest!.y) : 1, late = Math.sqrt((2 * drop) / G); return { gone: 1 - 0.7 * left(t) ** 2, flow: w.edge ? left(t) : 0, down: Math.min(1, (t / late) ** 2), piled: 1 - left((t - late) * (SPILLS / (SPILLS - late))) ** 2, way: w.down, edge: w.edge, rest: w.rest }; }
+  /** Finds the way something that stands goes over: away from the hit, unless there's a wall or a drop there. If it can't go flat anywhere it ends up leaning. False if it stands on an edge with nothing to lie on or lean on, and has yet to fall. */
+  private tip(t: LooseThing, f: Fall, way: Way, roll: (a?: number, b?: number) => number) {
+    const foot = V(t.at).setY(t.at[1] - t.half[1] + 0.03), high = (t.half[1] - 0.03) * 2, r = t.foot!, from = f.push.x || f.push.z ? Math.atan2(f.push.z, f.push.x) : roll(0, 6.28), dir = new THREE.Vector3(), up = new THREE.Vector3(), rim = new THREE.Vector3(); let best = -1, to = 0;
+    for (const a of ASIDE) {
+      dir.set(Math.cos(from + a), 0, Math.sin(from + a)); rim.copy(foot).addScaledVector(dir, r);
+      // the first of it to touch the floor holds up the rest
+      let far = Math.PI / 2; if (!t.prop) { far = 1.8; for (const { pos } of t.drawn.values()) for (let i = 0; i < pos.length; i += 3) { const y = pos[i + 1]! - foot.y; if (y > high * 0.25) far = Math.min(far, Math.atan2(y, (pos[i]! - rim.x) * dir.x + (pos[i + 2]! - rim.z) * dir.z)); } }
+      for (let q = 0.1; q < Math.min(far, 1.5); q += 0.07) { up.copy(dir).multiplyScalar(Math.sin(q)).setY(Math.cos(q)); const mid = S4.copy(rim).addScaledVector(dir, -r * Math.cos(q)).setY(rim.y + r * Math.sin(q)).addScaledVector(up, high * 0.2); if (this.world?.cast(mid, up, high * 0.82)) { far = Math.max(0.05, q - 0.12); break; } }
+      const under = this.world?.cast(S4.copy(rim).addScaledVector(dir, high * 0.6).setY(rim.y + 0.3), DOWN, 0.5), flat = !this.world || (!!under && Math.abs(under.point.y - rim.y) < 0.1), good = far > 1.3 ? (flat ? 3 : 0.5) : far; if (good > best) { best = good; to = far; way.down.copy(dir); way.tip = { rim: rim.clone(), to, secs: 0 }; } if (good === 3) break;
+    }
+    if (best === 0.5) { delete way.tip; way.down.fromArray(t.axes[2]); return false; }
+    way.axis.set(way.down.z, 0, -way.down.x); way.lands = way.tip!.secs = OVER * Math.sqrt(high) * Math.sqrt(to / 1.6) * (1 - 0.35 * Math.min(1, f.push.length() * 2)); way.ends = way.lands + KNOCKS; way.lie.setFromAxisAngle(way.axis, to); way.rest = V(t.at).sub(way.tip!.rim).applyQuaternion(way.lie).add(way.tip!.rim); return true;
+  }
   /** Sends a bag off on its wheels. True if that's all that becomes of it, and false if it runs out of floor and has yet to fall. */
   private wheel(i: number, f: Fall, way: Way, roll: (a?: number, b?: number) => number) {
     const { at, axes, half } = this.list[i]!, dir = way.down.copy(f.push).setY(0); if (dir.lengthSq() < 1e-6) dir.set(roll(-1, 1), 0, roll(-1, 1)); dir.normalize(); const deep = axes.reduce((s, a, k) => s + Math.abs(a[0] * dir.x + a[2] * dir.z) * half[k]!, 0), would = roll(...GOES), secs = (2 * would) / PACE, foot = V(at); foot.y -= axes.reduce((s, a, k) => s + Math.abs(a[1]) * half[k]!, 0) - 0.03;
@@ -209,7 +227,12 @@ export class LooseThings {
   }
   /** Puts `p` and `q` where thing `i` is now and how it's turned from how it was built. Says what there is to see of it: how big it is, how far it has crumpled into a lump in the air and how far it has slumped into a heap, both from 0 to 1. */
   pose(i: number, p: THREE.Vector3, q: THREE.Quaternion): { size: number; lump: number; heap: number } {
-    const t = this.thing(i)!, f = this.falls.get(i), w = f?.way, { kind } = t; q.identity(); if (!f || !w || f.age < f.wait || kind.does === "trickles" || kind.does === "spills") { p.fromArray(t.at); return ASIS; } if (kind.does === "bursts") return GONE;
+    const t = this.thing(i)!, f = this.falls.get(i), w = f?.way, { kind, at } = t; q.identity(); if (!f || !w || f.age < f.wait || kind.does === "trickles" || kind.does === "spills") { p.fromArray(t.at); return ASIS; } if (kind.does === "bursts") return GONE;
+    if (w.tip) {
+      // slow off its foot and quick at the end, and it knocks on the floor till it's still
+      const t = f.age - f.wait, { rim, to, secs } = w.tip, u = Math.min(1, t / secs), s = t - secs, on = 0.14 * u + 0.86 * ((Math.cosh(3 * u) - 1) / (Math.cosh(3) - 1)), a = s >= KNOCKS ? to : s > 0 ? to - 0.1 * Math.abs(Math.sin(s * 13)) * Math.exp(-4.5 * s) * (1 - s / KNOCKS) : to * on;
+      q.setFromAxisAngle(w.axis, a); p.fromArray(at).sub(rim).applyQuaternion(q).add(rim); return ASIS;
+    }
     if (w.roll && !w.legs.length) {
       // it wobbles as it goes and turns a little, and against a wall it goes over backwards
       const t = f.age - f.wait, { would, secs, deep, tips } = w.roll, u = Math.min(1, Math.min(t, w.slide) / secs); this.spot(i, t, p); q.setFromAxisAngle(UP, w.spin * u).premultiply(Q1.setFromAxisAngle(w.down, Math.sin(Math.min(t, w.slide) * 11) * 0.06 * (1 - u) * Math.min(1, would)));

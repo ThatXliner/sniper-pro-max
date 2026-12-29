@@ -49,7 +49,7 @@ const SKIN = 0xeee4d6;
 /** A shop dummy with a neck, a waist and somewhere to put its hands. 300 to 480 triangles. */
 export function mannequin(g: Kit, l: Luck, tint: number) {
   const flesh = l.pick([SKIN, SKIN, 0xd8d8d4, 0x3a3836]), second = l.pick([0xe8dcc4, 0x3a4048, 0x8a6a48, 0x5a6a78]), dress = Math.floor(l(0, 4)), nude = l.one(9), lean = l(-0.03, 0.03), step = l(-0.05, 0.07);
-  lathe(g, "paint", [0, 0, 0], [[0.23, 0], [0.225, 0.014], [0, 0.02]], { seg: 16, tint: STEEL }); stick(g, "paint", [0.03, 0.01, -0.07], [0.03, 0.6, -0.06], 0.016, 0.016, STEEL);
+  lathe(g, "paint", [0, 0, 0], [[0, 0.004], [0.23, 0], [0.225, 0.014], [0, 0.02]], { seg: 16, tint: STEEL }); stick(g, "paint", [0.03, 0.01, -0.07], [0.03, 0.6, -0.06], 0.016, 0.016, STEEL);
   for (const e of [-1, 1]) { const fwd = e * step, trousers = dress === 3 && !nude; tube(g, trousers ? "cloth" : "paint", [[e * 0.085, 0.88, 0], [e * 0.095, 0.48, 0.015 + fwd * 0.5], [e * 0.1, trousers ? 0.06 : 0.09, fwd - 0.01]], trousers ? 0.105 : 0.084, trousers ? 0.07 : 0.04, trousers ? second : flesh, 7); lump(g, "paint", [e * 0.1, 0.045, fwd + 0.045], [0.042, 0.055, 0.115], () => dim(nude ? flesh : dress === 3 ? 0x3a2c22 : flesh, 1), { seg: 7, rows: 2 }); }
   hull(g, "paint", local, [[0.82, 0.13, 0.09], [0.93, 0.168, 0.11], [1.1, 0.122, 0.086], [1.28, 0.158, 0.108, 0.012], [1.4, 0.175, 0.082], [1.46, 0.085, 0.06], [1.5, 0.048, 0.046, 0.004], [1.6, 0.045, 0.045, 0.012]], flesh, { seg: 10 });
   if (!l.one(7)) lump(g, "paint", [lean, 1.7, 0.02], [0.078, 0.118, 0.096], () => dim(flesh, 1), { seg: 9, rows: 4, whole: true, yaw: l(-0.4, 0.4) });

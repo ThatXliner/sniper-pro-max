@@ -3,6 +3,7 @@ import type { Kit } from "../../kit";
 import { barrier, beam, on, paint, pole, prism, step, unseen, type Dir, type Face, type Paint, type V2, type V3 } from "../../parts/forms";
 import { bush, fern, bigLeaf, ivy } from "../../parts/green";
 import { blend, instead, luck, seen } from "../../parts/hand";
+import { loose } from "../../parts/loose";
 import { place } from "../../parts/plan";
 import { spread } from "../../parts/ways";
 import { escalatorLook, trolleyLook } from "./fixtures";
@@ -65,7 +66,7 @@ export function rack(k: Kit, x: number, y: number, z: number, yaw: number, tints
 /** A shop dummy, still dressed for a summer long gone. */
 export function dummy(k: Kit, x: number, y: number, z: number, yaw: number, tint: number) {
   const was = () => { const t = { solid: false, tint: 0xf4ece0 } as const; k.cyl("zinc", 0, 0, 0, 0.24, 0.24, 0.03, 14, { solid: false }); for (const e of [-0.09, 0.09]) k.cyl("limewash", e, 0.03, 0, 0.05, 0.085, 0.85, 8, t); k.cyl("cloth", 0, 0.62, 0, 0.24, 0.15, 0.42, 10, { solid: false, tint }); k.cyl("cloth", 0, 1.02, 0, 0.14, 0.2, 0.42, 10, { solid: false, tint }); k.cyl("limewash", 0, 1.43, 0, 0.055, 0.05, 0.12, 8, t); k.cyl("limewash", 0, 1.53, 0, 0.085, 0.09, 0.2, 10, t); for (const e of [-1, 1]) pole(k, paint("limewash", 0xf4ece0), [e * 0.2, 1.4, 0], [e * 0.3, 0.85, 0.08], 0.04); };
-  place(k, { x, y, z, yaw }, () => { const l = luck([0, 0, 0], 2); instead(k, was, (g) => mannequin(g, l, tint)); });
+  place(k, { x, y, z, yaw }, () => { const l = luck([0, 0, 0], 2); instead(k, was, (g) => loose(g, "dummy", (q) => mannequin(q, l, tint))); });
 }
 /** A table piled with whatever wouldn't sell. */
 export function bargains(k: Kit, x: number, y: number, z: number, w = 2.2, d = 1.1, cloth = 0xc8402f) {

@@ -469,6 +469,13 @@ out("bag_roll", BAG(423702, 8455865, .2, 3.3, 90), -18, 80, i=.02, o=.6)
 out("steam_hiss", pk(flt(S(freesound(575649, 575, 2061858, "steam"), 26.05, 5.4), 260)), -20, 80, i=.006, o=2.6)
 # a rudder knocked about on dry hinges, both CC0 and at the speed they were made: Metal Creak 1 by ingudios, and a wooden gate's wire (Creaking Metal Wire of Wooden Gate) by qubodup
 for i, (n, user, a, d) in enumerate(((119465, 1819253, .08, .95), (861827, 71257, .08, 1.6), (861827, 71257, 1.76, .62)), 1): out(f"flap_creak{i}", LOOSE(n, user, a, d, 140), -19, 80, i=.01, o=.2)
+# a dead escalator that's been shot, all real recordings, CC0 and at the speed they were made: it strains (metal crank groan) by kyles, a clunk off the end of a running gear (Running Gear) by Vurca starts each of its fits with a thud under it (Thuds, by Nic3_one), the long one grinds (Metallic Groan) by hinchinbrook over a ratchet's teeth (Plastic Grind Mechanism) by Joao_Janz,
+# and a lift that stalls (Elevator Stalling 2) by maxmaxmaxmaxmaxmaxmax runs down under the end. `FITS` in src/game/fixtures.ts moves the steps in time with this
+MALL = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "closingdown"), a, d), lo))
+clank, teeth = MALL(315753, 3200265, 8.86, .6, 60), MALL(477630, 9961300, 0, 1.25, 120)
+out("escalator_grind", mix(3.9, (clank, 0, .45), (fade(MALL(453333, 612689, .54, 1.0, 60), .08, .12), .06, .55), (clank, .98, 1.2), (clunk, 1.0, .9), (fade(MALL(496836, 9847211, 4.52, 1.35, 60), .01, .25), 1.55, .6), (teeth, 1.5, .4), (clank, 2.88, 1.3), (clunk, 2.9, 1.1), (fade(MALL(439435, 8080193, .52, 1.0, 70), .02, .7), 2.92, .4)), -15, 96, i=.002, o=.5)
+# a shop dummy going over: a hollow plastic box dropped (hollow plastic box, dropped, and the second of them) by Lemato, CC0, at the speed it was recorded
+for i, n in enumerate((697092, 697091), 1): out(f"dummy_drop{i}", MALL(n, 6944547, 0, .46, 60), -17, 80, i=.001, o=.08)
 # a neon sign that has been shot, buzzing until its last letter goes: a real sign (neon sign buzz hum frizzy mono3) by kyles, CC0, at the speed it was recorded
 out("neon_buzz", flt(S(freesound(637729, 637, 612689, "lastorders"), 8, 4.4), 90), -25, 72, i=.004, o=2.4)
 

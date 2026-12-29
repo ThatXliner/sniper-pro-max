@@ -26,6 +26,8 @@ const JOLT = 0.3;
 const HOLDS = 0.55, NEXT = 0.3, ALL = 4;
 /** Seconds between two lengths of a machine's hum, which run into each other. */
 const HUM = 3;
+/** What a dead escalator does when it's hit, which its recording is cut to: it strains for a second, then goes on in three fits. For each, the second it starts, how many it takes, how much of one step it has done by the end, and how many times it sticks on the way. */
+export const FITS = [[1, 0.32, 0.4, 1], [1.55, 1.2, 0.86, 8], [2.9, 0.16, 1, 1]] as const;
 /** Seconds after a hit on something live that it spits again. With the hit itself that's three flashes in a second, and no more. */
 const SPITS = [0.36, 0.78] as const;
 const P = new THREE.Vector3();
@@ -117,7 +119,7 @@ export class Fixtures {
   }
   /** What came out of a machine between two moments of its run. Water starts hard and gives out, and splashes where it comes down. Coins come in fits, and a snow gun coughs before it gets going. */
   private spill({ what, at, way }: NonNullable<Work["spills"]>, from: number, to: number, secs: number) {
-    if (this.mute || !this.fx) return; if (what === "snow") return this.cough(at, way, from, to); const wet = what === "water", rate = wet ? 150 : 12, r = () => Math.random() - 0.5, pos = new THREE.Vector3(), vel = new THREE.Vector3();
+    if (this.mute || !this.fx) return; if (what === "snow") return this.cough(at, way, from, to); if (what === "grit") return this.sift(at, way, from, to); const wet = what === "water", rate = wet ? 150 : 12, r = () => Math.random() - 0.5, pos = new THREE.Vector3(), vel = new THREE.Vector3();
     for (let i = Math.ceil(from * rate); i < to * rate; i++) {
       const t = i / rate / secs; pos.fromArray(at); vel.fromArray(way);
       if (!wet) { if (t < 0.85 && i % 9 < 6) this.fx.bit(0, pos, vel.multiplyScalar(0.7 + Math.random() * 1.1).add(new THREE.Vector3(r() * 0.8, 1 + Math.random() * 1.6, r() * 0.8)), new THREE.Vector3(0.042, 0.006, 0.042), 7 + Math.random() * 3); continue; }
@@ -138,6 +140,14 @@ export class Fixtures {
   private cough(at: readonly number[], way: readonly number[], was: number, now: number) {
     const from = new THREE.Vector3(...at), dir = new THREE.Vector3(...way), r = () => Math.random() - 0.5;
     for (const [t, secs] of COUGHS) { if (was < t && now >= t) this.say("hairspray", from, 0.8); const n = Math.floor(Math.min(now - t, secs) * PUFFS) - Math.floor(Math.max(0, was - t) * PUFFS); for (let i = 0; i < (secs < 0.2 ? 2 : 1) * n; i++) this.fx?.emit({ pos: from, vel: new THREE.Vector3(r(), r(), r()).multiplyScalar(2).addScaledVector(dir, 7 + Math.random() * 5), color: 0xf4f8ff, life: 0.6 + Math.random() * 0.5, size: 0.14, grow: 0.8, alpha: 0.35, drag: 2.6, grav: 1.1 }); }
+  }
+  /** Years of dirt come out of the joints with every fit, all the way up, and a little at the first groan. It's low and thin, and hides nobody. */
+  private sift(at: readonly number[], way: readonly number[], was: number, now: number) {
+    const from = new THREE.Vector3(...at), run = new THREE.Vector3(...way), side = new THREE.Vector3(-way[2]!, 0, way[0]!).normalize(), r = () => Math.random() - 0.5;
+    for (const [t, n] of [[0.1, 14], ...FITS.map(([s]) => [s, 48])] as const) if (was < t && now >= t) for (let i = 0; i < n; i++) {
+      const pos = from.clone().addScaledVector(run, Math.random()).addScaledVector(side, r() * 1.2), fine = i % 3 > 0;
+      this.fx!.emit(fine ? { pos, vel: new THREE.Vector3(r() * 0.5, 0.25 + Math.random() * 0.45, r() * 0.5), color: 0xb8a890, life: 0.8 + Math.random() * 0.9, size: 0.12, grow: 0.5, alpha: 0.1, drag: 2.2, grav: 0.7 } : { pos, vel: new THREE.Vector3(r() * 1.2, 0.9 + Math.random() * 0.9, r() * 1.2), color: i % 2 ? 0x7a4a2a : 0x4a3a30, life: 0.45 + Math.random() * 0.3, size: 0.012, alpha: 1, drag: 0.5, grav: 9 });
+    }
   }
   private spark(at: THREE.Vector3, out: THREE.Vector3, n: number, live = false) {
     if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5, pos = at.clone().addScaledVector(out, 0.02); if (live) this.fx.emit({ pos, color: 0xc8e0ff, life: 0.12, size: 0.25 + 0.012 * n, glow: 16 });
