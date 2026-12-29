@@ -56,12 +56,13 @@ export interface Pane {
 export type Cry = readonly [cue: string, gain: number, rate?: number];
 /** One sort of thing that comes off when it's shot, and stays off until the next round. The common ones are in parts/loose.ts. */
 export interface LooseKind {
-  /** `slides` goes down the slope it lies on and over the edge, `drops` falls, `bursts` goes to pieces where it is, and `trickles` stays put and lets something run out of the hole for a while */ does: "slides" | "drops" | "bursts" | "trickles";
+  /** `slides` goes down the slope it lies on and over the edge, `drops` falls, `bursts` goes to pieces where it is, `trickles` stays put and lets something run out of the hole for a while, and `spills` is a mound that sinks as it runs over the edge of whatever it stands on, into a pile below */ does: "slides" | "drops" | "bursts" | "trickles" | "spills";
   /** what it breaks into: how many of each, how long one is in metres, and what colour. Glass can be seen through */ bits?: readonly { n: number; size: number; hex: number; glass?: boolean }[];
   /** the puff that goes with it: how much, and what colour */ dust?: { n: number; hex: number };
   /** what stays lying where it lands: a low heap, or the thing itself after a hop or two. Nothing unless told otherwise */ leaves?: "heap" | "whole";
   /** how near another of its sort has to be, in metres, to come along when one goes. Those that do also mind somebody landing hard close by */ shy?: number;
-  /** how fast it's thrown up as it's hit, in m/s, for something light. It goes farther too. Only for one that drops */ pops?: number;
+  /** how fast it's thrown up as it's hit, in m/s, for something light: a hat jumps nearly straight up. Only for one that drops */ pops?: number;
+  /** metres a second it's knocked up and away at, for something light on a table: a basket leaves the counter. Left out, it mostly just falls */ flies?: number;
   /** as it comes off, and as it lands */ off?: Cry; land?: Cry;
 }
 /** Something that comes off when it's shot. It's only a picture: feet, bullets and light go by what's in the soup, whether it's still there or not. */
