@@ -14,6 +14,8 @@ const smooth = (t: number) => t * t * (3 - 2 * t), clamp = THREE.MathUtils.clamp
 /** How far a belt has got, from 0 to 1: up to speed in a second, then steady, then down again. */
 const steady = (t: number, secs: number) => { const r = Math.min(1, secs / 3) / secs, v = 1 / (1 - r); return t < r ? (v * t * t) / (2 * r) : t > 1 - r ? 1 - (v * (1 - t) ** 2) / (2 * r) : v * (t - r / 2); };
 const M = new THREE.Matrix4(), N = new THREE.Matrix4(), A = new THREE.Vector3(), P = new THREE.Vector3();
+/** Out of sight. */
+const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
 /** Metres a second a second, and radians of the first swing of something that has just dropped. */
 const G = 9.81, FLUNG = 0.42;
 /** Seconds the stick of a clapperboard takes to come down. */
@@ -27,17 +29,19 @@ const FLAT = 0.16;
 export const POPS = 0.8;
 /** Where one part of a machine is, `age` seconds after it was set going, or null for where it was built. `lean` is 1 or -1, for what leans whichever way it's pushed. */
 export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, way, of = 1 }: Part, age: number | null, lean = 1): THREE.Matrix4 | null {
-  const t = age === null ? 0 : clamp((age - wait) / secs, 0, 1); A.set(...axis);
+  const t = age === null ? 0 : clamp((age - wait) / secs, 0, 1);
+  if (move === "flap") { // first, and without a sum it can spare: a board has hundreds
+    const s = t * times, on = Math.min(times, Math.floor(s)), after = (((by - on) % of) + of) % of, fall = Math.min(1, (s - on) / FALLS) ** 2; if (after === 1 ? fall : !after && !fall) return null;
+    // once a leaf has landed, the one it landed on is covered
+    if (after && (after !== of - 1 || fall === 1)) return GONE; M.makeRotationAxis(A.set(axis[0], axis[1], axis[2]), after ? Math.PI : fall * Math.PI); P.set(x, y, z).applyMatrix4(M); return M.setPosition(x - P.x, y - P.y, z - P.z);
+  }
+  A.set(...axis);
   if (move === "run") { const big = age === null ? 0 : Math.min(1, t * secs * 8, (1 - t) * secs * 8); return big === 1 ? null : M.makeTranslation(x, y, z).multiply(N.makeScale(big, big, big)).multiply(N.makeTranslation(-x, -y, -z)); }
   const about = (turn: number, up = 0) => M.makeTranslation(x, y + up, z).multiply(N.makeRotationAxis(A, turn)).multiply(N.makeTranslation(-x, -y, -z));
   if (move === "drop") {
     if (!t) return M.makeTranslation(x, y, z).multiply(N.makeScale(0, 0, 0)).multiply(N.makeTranslation(-x, -y, -z)); if (t === 1) return null;
     // down to the end of its hose, a couple of bounces on it, and it swings about under them
     const s = t * secs, fall = Math.sqrt((2 * by) / G), up = s < fall ? by - (G * s * s) / 2 : by * 0.34 * Math.abs(Math.sin((s - fall) * 10)) * Math.exp((fall - s) * 4); return about(FLUNG * Math.sin(s * Math.sqrt(G / by)) * Math.exp(-0.75 * s) * (1 - t), up);
-  }
-  if (move === "flap") {
-    const s = t * times, on = Math.min(times, Math.floor(s)), fall = Math.min(1, (s - on) / FALLS) ** 2, after = (((by - on) % of) + of) % of;
-    if (after === 0) return fall ? about(fall * Math.PI) : null; if (after === of - 1 && fall < 1) return about(Math.PI); return after === 1 && fall ? null : M.makeScale(0, 0, 0); // once it has landed, the one it landed on is covered
   }
   if (move === "sag") { if (!t) return null; const s = t * secs, on = s - SAGS; return about(by * (on < 0 ? (s / SAGS) ** 2 : 1 - 0.3 * Math.abs(Math.sin(on * 9)) * Math.exp(-3.5 * on) * (1 - t))); }
   if (!t || (t === 1 && move !== "shift" && move !== "ride" && (move !== "turn" || Number.isInteger(by)))) return null;
