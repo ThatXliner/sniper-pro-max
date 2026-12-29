@@ -9,10 +9,10 @@ import { clod, crest, drift } from "../thinice/snow";
 import { tubes } from "../../parts/lamps";
 
 const BED = 0.1, RAIL = BED + 0.16, WEST = -4.4, EAST = 4.4;
-/** Snow along the top of something, rounded off at its long edges. It lies in lumps, each of which slides off its own side when it's shot, over an edge `out` from the middle. */
+/** Snow along the top of something, rounded off at its long edges. Shoot any of it and the whole roof lets go, lump after lump away from the hit, each off its own side over an edge `out` from the middle. */
 const lid = (k: Kit, x: number, y: number, z0: number, z1: number, w: number, out: number, h = 0.1) => instead(k, () => prism(k, paint("snow"), "z", z0, z1, [[x - w, y - 0.12], [x - w * 0.55, y + h * 0.7], [x, y + h], [x + w * 0.55, y + h * 0.7], [x + w, y - 0.12]], false), (g) => {
   const n = Math.round((z1 - z0) / 1.2), l = luck([x, y, z0], 68), cut = Array.from({ length: n + 1 }, (_, i) => z0 + ((z1 - z0) * (i + (i && i < n ? l(-0.2, 0.2) : 0))) / n), top = (v: number) => (v < 0.55 ? mix(h, h * 0.7, v / 0.55) : mix(h * 0.7, -0.12, (v - 0.55) / 0.45));
-  for (const e of [-1, 1]) for (let i = 0; i < n; i++) clod(g, (u, v) => { const z = mix(cut[i]!, cut[i + 1]!, u); return [x + e * w * v * (0.94 + 0.12 * noise(z * 1.9, e * 4 + x)), y - 0.13 - 0.02 * v, z]; }, (p, v) => 0.13 + 0.02 * v + top(v) + (0.09 * noise(p[0] * 2 + 7, p[2] * 1.4) - 0.02) * (v < 0.99 ? 1 : 0), out - w / 2 + 0.15);
+  for (const e of [-1, 1]) for (let i = 0; i < n; i++) clod(g, (u, v) => { const z = mix(cut[i]!, cut[i + 1]!, u); return [x + e * w * v * (0.94 + 0.12 * noise(z * 1.9, e * 4 + x)), y - 0.13 - 0.02 * v, z]; }, (p, v) => 0.13 + 0.02 * v + top(v) + (0.09 * noise(p[0] * 2 + 7, p[2] * 1.4) - 0.02) * (v < 0.99 ? 1 : 0), out - w / 2 + 0.15, [3, 3], "slab");
 });
 
 /**

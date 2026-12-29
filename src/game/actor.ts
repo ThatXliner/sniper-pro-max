@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Credit } from "./credit";
+import type { Held } from "./config";
 import type { Zone } from "./rig";
 
 export interface Hit { zone: Zone; point: THREE.Vector3; dir: THREE.Vector3; damage: number; from: Actor; weapon: string; distance: number; tags: ShotTags }
@@ -23,6 +24,7 @@ export interface Person extends Actor {
   readonly human: true;
   eye(out: THREE.Vector3): THREE.Vector3;
   /** seconds added before bots react to them, from what's on their rifle */ notice: number;
+  /** what they have in their hands, as anyone looking at them sees */ held?: Held;
   /** where they were before blinking; bots keep shooting at it for a moment */ decoy: { pos: THREE.Vector3; until: number } | null;
 }
 

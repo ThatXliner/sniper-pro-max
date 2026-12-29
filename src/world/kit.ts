@@ -47,7 +47,7 @@ export interface Hung extends Omit<Bell, "toll"> {
  */
 export interface Part { move: "turn" | "snap" | "slide" | "shift" | "ride" | "press" | "run" | "spin" | "sway" | "drop" | "shed"; /** the line it rides along, from how far along, and how far the belt under it goes. A line that ends where it began goes round and round */ way?: { line: V3[]; from: number; belt: number }; pivot: V3; axis: V3; by: number; times: number; /** seconds before it starts, and how long it takes */ wait: number; secs: number; drawn: Map<SurfaceId, Batch>; /** for a `drop`, which of the kit's `hung` it is */ hung?: number }
 /** Something with a switch: a hit on its switch, or on any of it when it has none, sets it going for a while. */
-export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | "slate_clap" | "clock_race" | "flap_creak" | "coin_spill" | "hydrant" | "wire_zap" | null; /** what's heard for as long as it runs */ hum: "belt_run" | null; /** it runs outward from where it was hit, this many metres a second, and a blast sets it off too. Whatever opens on the way clicks, and lets out dust of this colour */ spread?: { speed: number; dust: number }; /** how far behind whatever stops the bullet it may be, in metres, and still feel it */ under?: number; /** a knock on any of these sets it going, by their place in the kit's `hung`, and nothing else does */ bells?: number[]; /** the same for a real bell, by its place in the kit's `bells`: it starts as that rings, however it was rung, and the leaves round about shiver */ rung?: number; /** it's live, and spits sparks where it's hit */ sparks?: boolean; /** the shape that has to be hit, when it isn't the parts themselves */ hull?: { pos: number[]; idx: number[] }; /** what comes out of it while it runs, from where and which way */ spills?: { what: "coins" | "water" | /** in two coughs, and then for a while */ "snow"; at: V3; way: V3 } }
+export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | "slate_clap" | "clock_race" | "flap_creak" | "coin_spill" | "hydrant" | "wire_zap" | "steam_hiss" | null; /** what's heard for as long as it runs */ hum: "belt_run" | null; /** it runs outward from where it was hit, this many metres a second, and a blast sets it off too. Whatever opens on the way clicks, and lets out dust of this colour */ spread?: { speed: number; dust: number }; /** how far behind whatever stops the bullet it may be, in metres, and still feel it */ under?: number; /** a knock on any of these sets it going, by their place in the kit's `hung`, and nothing else does */ bells?: number[]; /** the same for a real bell, by its place in the kit's `bells`: it starts as that rings, however it was rung, and the leaves round about shiver */ rung?: number; /** it's live, and spits sparks where it's hit */ sparks?: boolean; /** it's full of steam, which hisses out in a thin jet wherever it's hit, for as long as it runs */ steam?: boolean; /** the shape that has to be hit, when it isn't the parts themselves */ hull?: { pos: number[]; idx: number[] }; /** what comes out of it while it runs, from where and which way */ spills?: { what: "coins" | "water" | /** in two coughs, and then for a while */ "snow"; at: V3; way: V3 } }
 
 /** Something that stands behind a pane and can be knocked over: a can on a shelf. */
 export interface Good {
@@ -73,6 +73,7 @@ export interface LooseKind {
   /** cut glass, that flashes in these colours as it falls */ glints?: readonly number[];
   /** what stays lying where it lands: a low heap, or the thing itself after a hop or two. Nothing unless told otherwise */ leaves?: "heap" | "whole";
   /** how near another of its sort has to be, in metres, to come along when one goes. Those that do also mind somebody landing hard close by */ shy?: number;
+  /** it's one piece with every other of its sort that it touches, and when one goes they all do, this many metres a second outward from the hit: the snow on a whole carriage */ runs?: number;
   /** how fast it's thrown up as it's hit, in m/s, for something light: a hat jumps nearly straight up. Only for one that drops */ pops?: number;
   /** metres a second it's knocked up and away at, for something light on a table: a basket leaves the counter. For one that slides, how fast it comes out over the edge. Left out, it mostly just falls */ flies?: number;
   /** as it comes off, and as it lands */ off?: Cry; land?: Cry;
@@ -142,6 +143,8 @@ export interface Wide {
 }
 
 /** What a map's own file says. Its name and blurb are in the catalogue. */
+/** A level sheet of thin ice that shots crack, from one x and z to another, with its top at `y`. `holes` are where there's water instead: x, z and how far across from the middle. Your map draws the ice and holds people up on it, as with any floor. */
+export interface Ice { x: V2; z: V2; y: number; holes?: [x: number, z: number, r: number][] }
 export interface MapPlan {
   id: string;
   /** which recordings play here, and how sound rings in the open and under cover. The bed's own way of ringing unless told otherwise */
@@ -162,6 +165,8 @@ export interface MapPlan {
   water?: "calm" | "rough";
   /** rain from 0 to 1, and which way the wind carries it in m/s along x and z */
   weather?: { rain: number; wind: V2; /** falling snow from 0 to 1, which wets nothing */ snow?: number };
+  /** ice that cracks where it's shot, and creaks under whoever walks on it */
+  ice?: Ice[];
   /** sounds that come from places in the map, over the flat bed */
   ambience?: Emitter[];
   /** things that sway. Each is built around its own pivot at 0,0,0 and hangs down from there. Dressing only. */
