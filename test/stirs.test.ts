@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
+import { availableParallelism } from "node:os";
 import * as THREE from "three";
 import { GIVE, stirring } from "../src/engine/stir";
 import { Collision } from "../src/engine/world";
@@ -9,11 +10,11 @@ import { Fx } from "../src/game/fx";
 import { WALK } from "../src/game/player";
 import { Stirs } from "../src/game/stirs";
 import { Tape, read } from "../src/game/tape";
-import { buildKit, loadMap } from "../src/world/build";
 import { CATALOGUE } from "../src/world/catalogue";
 import { FLOATS, Kit } from "../src/world/kit";
 import { billows, pare, taut } from "../src/world/parts/hand";
 import { LEAF, card } from "../src/world/parts/mesh";
+import type { StirBatch } from "./stirs-worker";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), DT = 1 / 60, RUN = WALK * 1.4;
 
@@ -111,9 +112,53 @@ test("what's hung keeps its own looseness when faces round it are taken away", (
   const k = new Kit(); pare(k, () => { k.box("cloth", 5, 0, 0, 1, 1, 1); billows(k, () => k.poly("cloth", [[0, 3, 0], [0, 2, 0], [1, 2, 0], [1, 3, 0]], [0, 0, 1], [[0, 0], [0, 1], [1, 1], [1, 0]], 0xffffff, false, false)); k.box("cloth", 9, 0, 0, 1, 1, 1); }, (_x, y) => y < -0.9); for (const { p, free } of drawn(k)) expect(free).toBeCloseTo(p[0]! <= 1 ? 3 - p[1]! : 0, 5);
   const leaf = new Kit(); billows(leaf, () => card(leaf, { cell: "wheat", at: [0, 1, 0], dir: [0, 1, 0], side: [1, 0, 0], long: 1, wide: 1 }), (p) => p[1], "leaves"); const b = leaf.batches.get("leaves")!; b.free!.forEach((f, i) => expect(f).toBeCloseTo(b.pos[i * 3 + 1]!, 5));
 });
-for (const { id } of CATALOGUE) test(`${id} never tears its cloth or its plants: two corners of a face are no further apart in looseness than in metres`, async () => {
-  for (const [s, b] of buildKit(await loadMap(id)).batches) {
-    if (!b.free) continue; expect(["cloth", "leaves"]).toContain(s); const { pos, idx, free } = b; expect(free.length).toBeLessThanOrEqual(pos.length / 3); let torn = 0;
-    for (let i = 0; i < idx.length; i++) { const p = idx[i]!, q = idx[i % 3 === 2 ? i - 2 : i + 1]!; if (Math.abs((free[p] ?? 0) - (free[q] ?? 0)) > Math.hypot(pos[p * 3]! - pos[q * 3]!, pos[p * 3 + 1]! - pos[q * 3 + 1]!, pos[p * 3 + 2]! - pos[q * 3 + 2]!) * 1.1 + 0.05) torn++; } expect(torn).toBe(0);
+// Map builds are independent and dominate this file's runtime. Keep the full builds
+// on a bounded pool and report each map's results in its own test.
+type MapJob = { id: string } & PromiseWithResolvers<StirBatch[]>;
+const mapWorkers: Worker[] = [];
+const idleWorkers: ((job: MapJob) => void)[] = [];
+const pendingMaps: MapJob[] = [];
+const workerLimit = Math.min(8, availableParallelism());
+
+function checkMap(id: string) {
+  const result = Promise.withResolvers<StirBatch[]>();
+  const next = { id, ...result };
+  const idle = idleWorkers.pop();
+  if (idle) idle(next);
+  else if (mapWorkers.length >= workerLimit) pendingMaps.push(next);
+  else {
+    const worker = new Worker(new URL("./stirs-worker.ts", import.meta.url));
+    mapWorkers.push(worker);
+    let job: MapJob;
+    const start = (next: MapJob) => { job = next; worker.postMessage(job.id); };
+    worker.onmessage = ({ data }: MessageEvent<StirBatch[] | { error: string }>) => {
+      if ("error" in data) job.reject(new Error(data.error));
+      else job.resolve(data);
+      const next = pendingMaps.shift();
+      if (next) start(next);
+      else idleWorkers.push(start);
+    };
+    worker.onerror = (event) => {
+      const error = new Error(event.message);
+      job.reject(error);
+      const idle = idleWorkers.indexOf(start);
+      if (idle !== -1) idleWorkers.splice(idle, 1);
+      mapWorkers.splice(mapWorkers.indexOf(worker), 1);
+      worker.terminate();
+      for (const pending of pendingMaps.splice(0)) pending.reject(error);
+    };
+    start(next);
+  }
+  return result.promise;
+}
+afterAll(() => { for (const worker of mapWorkers) worker.terminate(); });
+
+// Start the largest map first so its build overlaps the smaller ones.
+const maps = [...CATALOGUE].sort((a, b) => Number(b.id === "blockparty") - Number(a.id === "blockparty"));
+for (const { id } of maps) test.concurrent(`${id} never tears its cloth or its plants: two corners of a face are no further apart in looseness than in metres`, async () => {
+  for (const { surface, vertices, loose, torn } of await checkMap(id)) {
+    expect(["cloth", "leaves"]).toContain(surface);
+    expect(loose).toBeLessThanOrEqual(vertices);
+    expect(torn).toBe(0);
   }
 }, 120_000);
