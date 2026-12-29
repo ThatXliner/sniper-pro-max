@@ -2,12 +2,14 @@ import type { Kit, MapPlan } from "../kit";
 import { building, gableRoof, mass, STYLES, type Built, type Style } from "../parts/buildings";
 import { beam, paint, pole, prism, type V2, type V3 } from "../parts/forms";
 import { instead, pare, seen, under } from "../parts/hand";
+import { unseen } from "../shapes";
 import { birch, broadleaf, bush, flowers, pine, reeds, tufts } from "../parts/green";
 import { boulder, ground, hemIn, horizon, mix, scatter, smooth, stones, type Land } from "../parts/ground";
 import { item } from "../parts/inside";
 import { lowWall } from "../parts/masonry";
 import { lit } from "../parts/moods";
 import { place, Plan } from "../parts/plan";
+import { tub } from "../parts/pool";
 import { bridge, landing, stairs } from "../parts/ways";
 import { coach, locomotive, skiff, tractor, track, wagon } from "../parts/vehicles";
 import { bale, barrels, bench, crate, crates, fence, lampPost, level, poles, stall } from "../parts/yard";
@@ -56,7 +58,7 @@ function village(k: Kit) {
   // the quay, the market under the arches, and everybody's gardens
   for (let x = 12; x < 62; x += 2) if (Math.abs(x + 1 - 33) > 3) { k.slab("blocks", x, x + 2, -2, 0.1, 7.2, 7.9, { bevel: 0.02, tint: x % 4 ? 0xd4d8e0 : 0xc8ccd6 }); } for (const [a, b] of [[14, 19], [22, 28], [38, 44], [49, 54]] as const) lowWall(k, [a, 8.1], [b, 8.1], 0.02, 0.95, paint("rubbleWall", 0xf0e4d4));
   for (const x of [15, 29.4, 51]) lampPost(k, [x, 0, 10.4], 0, { kind: "old" }); stall(k, [2.6, 0, 13], Math.PI, { wares: "fruit" }); stall(k, [-2.8, 0, 17.4], 0, { wares: "pots" }); stall(k, [2.2, 0, 34], Math.PI / 2, { wares: "cloth" }); crates(k, [-3, 0, 31], 0.4, 3); barrels(k, [-2.4, 0, 12], 4, true); bench(k, [47, 0, 10], Math.PI); barrels(k, [35.2, 0, 13], 3, true); swapped(k, () => item(k, "barrels", 21, 0, 13.9, Math.PI)); item(k, "crates", 50, 0, 20, 0);
-  k.cyl("blocks", 33, 0, 27.6, 1.7, 1.6, 0.55, 18, { tint: 0xd4d8e0 }); k.cyl("river", 33, 0.5, 27.6, 1.35, 1.35, 0.06, 18, { solid: false, tint: 0xa0c0c0 }); k.box("blocks", 33, 0, 27.6, 0.6, 1.9, 0.6, { tint: 0xe8dcd0 }); k.cyl("limewash", 33, 1.9, 27.6, 0.4, 0.05, 0.4, 4, { tint: 0xe8dcc8, yaw: Math.PI / 4 }); seen(k, (g) => { fountain(g, 33, 0, 27.6); picnic(g, [9.4, land.y(9.4, 10.2) + 0.01, 10.2], 0.5); });
+  unseen(k, () => tub(k, "blocks", [33, 0, 27.6], [[1.7, 0], [1.7, 0.6], [1.38, 0.6], [1.36, 0.2], [0, 0.2]], 18, 0xd4d8e0)); k.cyl("river", 33, 0.5, 27.6, 1.37, 1.37, 0.03, 28, { solid: false, tint: 0xa0c0c0 }); k.box("blocks", 33, 0, 27.6, 0.6, 1.9, 0.6, { tint: 0xe8dcd0 }); k.cyl("limewash", 33, 1.9, 27.6, 0.4, 0.05, 0.4, 4, { tint: 0xe8dcc8, yaw: Math.PI / 4 }); seen(k, (g) => { fountain(g, 33, 0, 27.6); picnic(g, [9.4, land.y(9.4, 10.2) + 0.01, 10.2], 0.5); });
   wall([[12.6, 28], [12.6, 40.8], [16.5, 40.8]]); wall([[20.5, 40.8], [24, 40.8]]); wall([[23.4, 28], [29.6, 28]]); wall([[37, 27], [42, 27]]); wall([[57, 25], [57, 38], [46, 39.6]]); fence(k, g, [[62, 10], [62, 24]], { kind: "picket", h: 1 });
   for (const z of [30, 32.4, 34.8]) { k.slab("soil", 24.6, 29.4, -0.05, 0.2, z - 0.5, z + 0.5, { bevel: 0.05, tint: 0xd8c0a8 }); for (let x = 25; x < 29.4; x += 0.7) bush(k, [x, 0.18, z], { r: 0.3, h: 0.4, tint: 0xd0e0a0 }); } broadleaf(k, [25.4, 0, 38], { h: 7 }); broadleaf(k, [51, 0, 25.4], { h: 8 }); broadleaf(k, [15.4, 0, 26.4], { h: 8.5 }); flowers(k, land, 60, 28, 2);
   item(k, "hay", 10.9, 0, 34, -Math.PI / 2); crate(k, [8, 0, 14], 1, 0.3); crate(k, [8.9, 0, 14.5], 0.8, 0.7); tractor(k, plan.by([-9, 0, 26.6], [-9.4, 0, 28]), 0.4); wall([[-8, 33], [-8, 40]]); wall([[-15, 22], [-10.6, 22]]); bale(k, [-13, 0, 30.4], 0.6); bale(k, [-14.4, 0, 31.6], 1.2);

@@ -17,6 +17,7 @@ const POOLS: Pool[] = [
   { name: "the oasis", map: "longwayround", at: [-14, -67], water: 0.26, deep: 0.7, reach: [4.3, 4.3], jump: true },
   { name: "the tiled fountain", map: "longwayround", at: [-34.4, -21], water: 0.59, deep: 0.2, reach: [2, 1.4], jump: true },
   { name: "the well", map: "longwayround", at: [-31, 30], water: 0.63, deep: 0.23, reach: [1.6, 1.6], jump: true },
+  { name: "the fountain", map: "viaduct", at: [33.9, 27.6], water: 0.53, deep: 0.3, reach: [2.6, 1.8], jump: true },
 ];
 const SIDES = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4), DOWN = new THREE.Vector3(0, -1, 0);
 const keys = (down: Set<Action>, jump = false) => ({ down, take: (a: Action) => jump && a === "jump", axis: (n: Action, p: Action) => (down.has(p) ? 1 : 0) - (down.has(n) ? 1 : 0) }) as unknown as Input;
