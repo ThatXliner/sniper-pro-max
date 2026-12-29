@@ -103,6 +103,9 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - `hung(k, pivot, draw, o)` in hung.ts swings from its pivot. `light` lets somebody running by stir it.
 - `flats(k, [{ lo, hi, along, most }])`, called when the map is drawn, makes everything inside each box wobble on its foot. Keep `most`, in metres, to a few centimetres, or people will see bullets stop beside it.
 - `loose(k, "hat", draw)` in loose.ts comes off for the round. The kinds are in `LOOSE`, and `bottled(0x7a4a1c)` is a bottle of that colour of glass.
+- `comesOff(k, "pot", () => k.cyl(...))` in loose.ts does the same for something the map already has. Feet, bullets and the bake go by it as before.
+- `ware(k, "jug_01", x, y, z)` in loose.ts puts down a small model that smashes or gets knocked over. The models are in `WARES`.
+- Lights and lit windows (`winWarm`, `winDim`, `winBlue`) need nothing from you: a hit puts each out. Leave 0.1 m or more between two windows or they go out together. The light they threw on floors, walls and people is baked and stays.
 - `machine(k, secs, [snaps(pivot, axis, by, draw)], { cue })` in machine.ts runs once when it's hit. `turns`, `slides` and `shifts` are its other moves.
 
 **panes.ts.** `pane` puts glass in an opening that breaks once, for everybody in the game. It's only a picture, so put something solid behind it if bullets should stop there. `shine` draws the glass while it's whole. `behind` draws what flickers with its light or falls out, on surfaces that fade like `drinks`. Pass anything that can be knocked off through `ware`, drawn all the way round: the far side is only drawn once that pane is broken. A map with any number of panes pays three draw calls for them, and nothing per frame while nothing moves. `vending` uses it.
