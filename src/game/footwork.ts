@@ -235,7 +235,7 @@ export class Feet {
     if (stamina > SLIDE + PUSH && r < taste.chain + 0.2 && this.knows("chain")) return this.start("slide", this.slide(false, true));
     return null;
   }
-  private knows(trick: Trick) { return this.g.moves.includes(trick); }
+  private knows(trick: Trick) { return this.b.skill.moves.includes(trick); }
   /** Nothing, if it never learnt that one. */
   private start(trick: Trick, act: Generator<void, unknown>) { if (!this.knows(trick) || (CARRIES.includes(trick) && this.sheer(this.body.vel.x, this.body.vel.z, 7))) return null; this.trick = trick; this.g.count(trick); return act; }
   private toward(p: THREE.Vector3): [number, number] { const { pos } = this.body, L = flat(p, pos) || 1; return [(p.x - pos.x) / L, (p.z - pos.z) / L]; }
